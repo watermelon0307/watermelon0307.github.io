@@ -1,0 +1,568 @@
+/* 餘溫 · 雲端存檔：同一個帳號（同一個信箱）在哪台裝置登入，都是同一個人
+   為什麼：角色、聊天、記憶、設定原本只存在「那一台裝置的瀏覽器」裡，換手機或清掉網站資料後看起來像新的人。
+   做法：把這個身分的資料（App 的虛擬檔案＋localStorage）存到 Supabase（後端見 supabase/migrations/20261206_warmth_cloud_save.sql）。
+   - 檔案本體放 Storage 的私人 bucket「warmth-saves」：<帳號 id>/<範圍>/b/<sha256>[.gz]（內容定址，同樣內容只傳一次）
+   - 清單（manifest）用 RPC warmth_save_commit 寫入，要帶「我上次看到的版本」；版本對不上＝別台先存了，不會默默蓋掉
+   - 範圍 scope＝'origin'（主身分）或小號的 identity_id：各身分的資料互相隔離，存檔也分開
+   規則（這台的紀錄 warmth.cloud.sync＝{uid, rev, sig, at}；「有動過」＝上次同步之後使用者碰過 App 而且內容不一樣）：
+   - 雲端沒變、這台有動過 → 上傳
+   - 雲端比較新、這台沒動過 → 自動換成雲端的（先在這台留一份，可以復原）
+   - 兩邊都變了，或這台第一次遇到這個帳號的存檔 → 讓使用者選，不自動決定
+   不同步的：相簿、畫板、記帳等 App 自己另外開的 IndexedDB，以及語音快取（/tts/）。沒有端對端加密。
+   要使用者自己開啟（warmth.cloud.on＝帳號 id）。只在最上層頁面執行。
+   window.YWCloud：open()、status()、enable()、disable()、syncNow()；狀態改變時 window 會收到 yw-cloud-change。 */
+(function () {
+  'use strict';
+  const W = window;
+  if (W.YWCloud) return;
+  try { if (W.top !== W) return; } catch (e) { return; }
+
+  const cfg = W.YOWEN_AUTH_CONFIG || {};
+  const SB = String(cfg.supabaseUrl || '').replace(/\/+$/, '');
+  const APIKEY = String(cfg.supabasePublishableKey || cfg.supabaseAnonKey || '');
+  const BUCKET = 'warmth-saves';
+  const K_ON = 'warmth.cloud.on', K_ASK = 'warmth.cloud.asked', K_DEV = 'warmth.cloud.dev';            // 帳號／裝置層級（所有身分共用）
+  const K_REC = 'warmth.cloud.sync', K_ACT = 'warmth.cloud.act', K_NOTE = 'warmth.cloud.note';          // 每個身分自己的
+  // 不上傳的 localStorage：同步自己的紀錄、診斷、推播訂閱、這台裝置的一次性旗標
+  const EXCL = /^(warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  const SHARED_FALLBACK = /^(yowen_|yw\.idn|yw_ui$|yw_fx$|yw_asr_lang$|yw_call_|yw-home-hint$|warmth\.lang$|warmth\.coins$|warmth\.coinlog$|warmth\.owned$|warmth\.ui\.tone$|warmth\.lowpower$|warmth\.3d\.quality$|warmth\.install\.hint$|warmth\.intro\.|warmth\.acct\.|yuwen\.onboarding|wos_mode$|sb-)/;
+  const NO_GZ = /\.(png|jpe?g|webp|gif|avif|heic|mp3|m4a|aac|ogg|opus|wav|mp4|webm|mov|zip|gz|woff2?)$/i;
+  const CAN_GZ = typeof W.CompressionStream === 'function' && typeof W.DecompressionStream === 'function';
+
+  // ---------------------------------------------------------------- 文字（五種語言）
+  const LANGS = ['zh-Hant', 'zh-Hans', 'ja', 'ko', 'en'];
+  const T = {
+    title: ['雲端存檔', '云端存档', 'クラウドセーブ', '클라우드 저장', 'Cloud save'],
+    lead: ['登入同一個信箱，角色、聊天和設定就會跟著你；換手機、清掉瀏覽器資料也拿得回來。', '登录同一个邮箱，角色、聊天和设置就会跟着你；换手机、清掉浏览器数据也拿得回来。', '同じメールでログインすれば、キャラクター・会話・設定がついてきます。機種変更やブラウザのデータ消去のあとも元に戻せます。', '같은 이메일로 로그인하면 캐릭터, 대화, 설정이 따라옵니다. 기기를 바꾸거나 브라우저 데이터를 지워도 되찾을 수 있어요.', 'Sign in with the same email and your characters, chats and settings come with you, even on a new phone or after clearing browser data.'],
+    auto: ['自動同步', '自动同步', '自動で同期', '자동 동기화', 'Sync automatically'],
+    st_off: ['未開啟', '未开启', 'オフ', '꺼짐', 'Off'],
+    st_idle: ['已同步 · {t}', '已同步 · {t}', '同期済み · {t}', '동기화됨 · {t}', 'Synced · {t}'],
+    st_ready: ['已開啟', '已开启', 'オン', '켜짐', 'On'],
+    st_sync: ['同步中… {p}%', '同步中… {p}%', '同期中… {p}%', '동기화 중… {p}%', 'Syncing… {p}%'],
+    st_err: ['同步失敗：{m}', '同步失败：{m}', '同期に失敗：{m}', '동기화 실패: {m}', 'Sync failed: {m}'],
+    st_out: ['需要登入', '需要登录', 'ログインが必要です', '로그인이 필요합니다', 'Sign in required'],
+    st_na: ['還沒開通', '还没开通', 'まだ利用できません', '아직 사용할 수 없습니다', 'Not available yet'],
+    st_wait: ['等你決定用哪一份', '等你决定用哪一份', 'どちらを使うか選んでください', '어느 쪽을 쓸지 선택해 주세요', 'Waiting for your choice'],
+    na_body: ['雲端存檔的後端還沒開通，這台的資料不受影響。', '云端存档的后端还没开通，这台的数据不受影响。', 'クラウドセーブのサーバーがまだ用意されていません。この端末のデータはそのままです。', '클라우드 저장 서버가 아직 준비되지 않았습니다. 이 기기의 데이터는 그대로입니다.', 'The cloud save backend is not set up yet. Data on this device is untouched.'],
+    c_none: ['雲端還沒有存檔', '云端还没有存档', 'クラウドにセーブはまだありません', '클라우드에 저장된 데이터가 없습니다', 'No cloud save yet'],
+    c_info: ['雲端的存檔', '云端的存档', 'クラウドのセーブ', '클라우드 저장본', 'Cloud save'],
+    l_info: ['這台裝置', '这台设备', 'この端末', '이 기기', 'This device'],
+    counts: ['{c} 個自創角色 · {v} 段對話', '{c} 个自创角色 · {v} 段对话', '自作キャラ {c} · 会話 {v}', '직접 만든 캐릭터 {c} · 대화 {v}', '{c} custom characters · {v} chats'],
+    b_sync: ['立即同步', '立即同步', '今すぐ同期', '지금 동기화', 'Sync now'],
+    b_pull: ['用雲端的存檔取代這台', '用云端的存档取代这台', 'クラウドのセーブでこの端末を置き換える', '클라우드 저장본으로 이 기기 교체', 'Replace this device with the cloud save'],
+    b_undo: ['復原被換掉的資料', '恢复被换掉的数据', '置き換え前のデータに戻す', '교체 전 데이터로 되돌리기', 'Restore the replaced data'],
+    b_del: ['刪除雲端存檔', '删除云端存档', 'クラウドのセーブを削除', '클라우드 저장본 삭제', 'Delete cloud save'],
+    b_close: ['關閉', '关闭', '閉じる', '닫기', 'Close'],
+    b_ok: ['確定', '确定', 'OK', '확인', 'Confirm'],
+    b_cancel: ['取消', '取消', 'キャンセル', '취소', 'Cancel'],
+    b_enable: ['開啟', '开启', 'オンにする', '켜기', 'Turn on'],
+    b_later: ['先不要', '先不要', 'あとで', '나중에', 'Not now'],
+    b_cloud: ['用雲端的存檔', '用云端的存档', 'クラウドのセーブを使う', '클라우드 저장본 사용', 'Use the cloud save'],
+    b_local: ['保留這台的，蓋掉雲端', '保留这台的，盖掉云端', 'この端末を残してクラウドを上書き', '이 기기를 유지하고 클라우드 덮어쓰기', 'Keep this device, overwrite cloud'],
+    ch_first: ['這個帳號在雲端有存檔', '这个账号在云端有存档', 'このアカウントのセーブが見つかりました', '이 계정의 클라우드 저장본이 있습니다', 'This account has a cloud save'],
+    ch_conf: ['兩邊都有新的內容', '两边都有新的内容', '両方に新しい内容があります', '양쪽 모두 새로운 내용이 있습니다', 'Both sides have new changes'],
+    ch_fresh: ['這台看起來還沒開始用，建議用雲端的存檔。', '这台看起来还没开始用，建议用云端的存档。', 'この端末はまだ使い始めていないようです。クラウドのセーブをおすすめします。', '이 기기는 아직 사용 전인 것 같습니다. 클라우드 저장본을 권장합니다.', 'This device looks new. Using the cloud save is recommended.'],
+    ch_safe: ['被換掉的那一份會先留在這台，可以復原。', '被换掉的那一份会先留在这台，可以恢复。', '置き換えられるデータはこの端末に一時保存され、元に戻せます。', '교체되는 데이터는 이 기기에 임시 보관되어 되돌릴 수 있습니다.', 'The replaced copy is kept on this device so you can undo.'],
+    cf_pull: ['這台現在的資料會換成雲端的那一份。', '这台现在的数据会换成云端的那一份。', 'この端末のデータがクラウドのセーブに置き換わります。', '이 기기의 데이터가 클라우드 저장본으로 교체됩니다.', 'Data on this device will be replaced by the cloud save.'],
+    cf_local: ['雲端的存檔會被這台的資料蓋掉。', '云端的存档会被这台的数据盖掉。', 'クラウドのセーブがこの端末のデータで上書きされます。', '클라우드 저장본이 이 기기의 데이터로 덮어써집니다.', 'The cloud save will be overwritten by this device.'],
+    cf_del: ['雲端的存檔會刪掉並停止同步；這台的資料不會動。', '云端的存档会删掉并停止同步；这台的数据不会动。', 'クラウドのセーブを削除して同期を止めます。この端末のデータはそのままです。', '클라우드 저장본을 삭제하고 동기화를 중지합니다. 이 기기의 데이터는 그대로입니다.', 'The cloud save is deleted and syncing stops. Data on this device stays.'],
+    cf_undo: ['會換回被取代之前的那一份。', '会换回被取代之前的那一份。', '置き換え前のデータに戻します。', '교체 전 데이터로 되돌립니다.', 'This brings back the copy from before the replacement.'],
+    n_scope: ['會同步：角色、聊天、記憶、個人設定與各 App 的偏好。不會同步：相簿、畫板、記帳等 App 另外存的檔案，以及語音快取。', '会同步：角色、聊天、记忆、个人设置与各 App 的偏好。不会同步：相册、画板、记账等 App 另外存的文件，以及语音缓存。', '同期されるもの：キャラクター、会話、記憶、個人設定、各アプリの設定。同期されないもの：アルバム・お絵かき・家計簿などアプリが別に保存するファイル、音声キャッシュ。', '동기화됨: 캐릭터, 대화, 기억, 개인 설정, 각 앱의 환경설정. 동기화 안 됨: 앨범·그림판·가계부 등 앱이 따로 저장하는 파일, 음성 캐시.', 'Synced: characters, chats, memories, your settings and app preferences. Not synced: files that apps such as the album, paint and ledger store separately, and the voice cache.'],
+    n_priv: ['存檔放在你帳號專屬的私人空間，內容包含你在這裡填過的金鑰與連線資料；沒有端對端加密。', '存档放在你账号专属的私人空间，内容包含你在这里填过的密钥与连接数据；没有端对端加密。', 'セーブはあなたのアカウント専用の非公開領域に保存されます。入力した API キーや接続情報も含まれます。エンドツーエンド暗号化ではありません。', '저장본은 계정 전용 비공개 공간에 보관되며, 입력한 API 키와 연결 정보가 포함됩니다. 종단 간 암호화는 아닙니다.', 'The save lives in a private space for your account and includes API keys and connection details you entered here. It is not end-to-end encrypted.'],
+    tp_pull: ['已換成雲端較新的資料（{d}）', '已换成云端较新的数据（{d}）', 'クラウドの新しいデータに切り替えました（{d}）', '클라우드의 최신 데이터로 교체했습니다 ({d})', 'Switched to the newer cloud data ({d})'],
+    tp_undo: ['復原', '恢复', '元に戻す', '되돌리기', 'Undo'],
+    tp_stop: ['雲端存檔已在另一台裝置刪除，這台已停止同步', '云端存档已在另一台设备删除，这台已停止同步', 'クラウドのセーブは別の端末で削除されました。この端末の同期を止めました', '다른 기기에서 클라우드 저장본이 삭제되어 이 기기의 동기화를 중지했습니다', 'The cloud save was deleted on another device; syncing stopped here'],
+    ov_pull: ['正在取回雲端的資料… {p}%', '正在取回云端的数据… {p}%', 'クラウドのデータを取得中… {p}%', '클라우드 데이터를 가져오는 중… {p}%', 'Getting your cloud data… {p}%'],
+    ov_keep: ['請先不要關閉這個畫面', '请先不要关闭这个页面', 'この画面を閉じないでください', '이 화면을 닫지 마세요', 'Please keep this screen open'],
+    e_net: ['連不上雲端', '连不上云端', 'クラウドに接続できません', '클라우드에 연결할 수 없습니다', 'Cannot reach the cloud'],
+    e_big: ['存檔太大', '存档太大', 'セーブが大きすぎます', '저장본이 너무 큽니다', 'The save is too large'],
+    e_old: ['這個瀏覽器太舊，解不開存檔', '这个浏览器太旧，解不开存档', 'このブラウザは古く、セーブを展開できません', '브라우저가 오래되어 저장본을 풀 수 없습니다', 'This browser is too old to unpack the save'],
+    e_bad: ['雲端存檔不完整，這台的資料沒有被更動', '云端存档不完整，这台的数据没有被更动', 'クラウドのセーブが不完全です。この端末のデータは変更していません', '클라우드 저장본이 불완전합니다. 이 기기의 데이터는 변경되지 않았습니다', 'The cloud save is incomplete; nothing on this device was changed'],
+    e_gen: ['請稍後再試', '请稍后再试', 'しばらくしてからお試しください', '잠시 후 다시 시도해 주세요', 'Please try again later'],
+    unknown: ['另一台裝置', '另一台设备', '別の端末', '다른 기기', 'another device']
+  };
+  function lang() { let l = ''; try { l = localStorage.getItem('warmth.lang') || ''; } catch (e) { l = ''; } return LANGS.indexOf(l) >= 0 ? l : 'zh-Hant'; }
+  function t(k, v) { const a = T[k]; let s = a ? a[LANGS.indexOf(lang())] || a[0] : k; if (v) Object.keys(v).forEach(function (x) { s = s.split('{' + x + '}').join(String(v[x])); }); return s; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  // ---------------------------------------------------------------- 小工具
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* 略過 */ } }
+  function jget(k) { try { return JSON.parse(lsGet(k) || 'null'); } catch (e) { return null; } }
+  function mkErr(code, msg, status) { const e = new Error(msg || code); e.code = code; e.status = status || 0; return e; }
+  const enc = function (s) { return new TextEncoder().encode(s); };
+  const dec = function (b) { return new TextDecoder().decode(b); };
+  function fmtSize(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function fmtTime(ts) { const d = new Date(ts); if (isNaN(d)) return ''; try { return d.toLocaleString(lang(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return d.toLocaleString(); } }
+  function scope() { const I = W.YWIdn; return (I && I.scope) || 'origin'; }
+  function local() { const L = W.__yuwenLocal; return L && L.files && L.flush && L.put ? L : null; }
+  function token() { const Y = W.YowenID; if (!Y || typeof Y.accessToken !== 'function') return Promise.resolve(''); return Promise.resolve().then(function () { return Y.accessToken(); }).then(function (x) { return x || ''; }, function () { return ''; }); }
+  function uidOf(tok) { try { let p = String(tok).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); while (p.length % 4) p += '='; return String(JSON.parse(atob(p)).sub || ''); } catch (e) { return ''; } }
+  function device() {
+    let d = jget(K_DEV);
+    if (!d || !d.id) {
+      const u = navigator.userAgent, ipad = /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1);
+      const os = /iPhone/.test(u) ? 'iPhone' : ipad ? 'iPad' : /Android/.test(u) ? 'Android' : /Macintosh/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : /Linux/.test(u) ? 'Linux' : 'Web';
+      const br = /Edg\//.test(u) ? 'Edge' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /FxiOS|Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : '';
+      const a = new Uint8Array(8); crypto.getRandomValues(a);
+      d = { id: Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''), name: br ? os + ' · ' + br : os };
+      lsSet(K_DEV, JSON.stringify(d));
+    }
+    return d;
+  }
+  async function pool(items, n, fn) {
+    let i = 0; const run = async function () { while (i < items.length) { const it = items[i++]; await fn(it); } };
+    const ws = []; for (let k = 0; k < Math.min(n, items.length); k++) ws.push(run());
+    await Promise.all(ws);
+  }
+
+  // ---------------------------------------------------------------- 雲端（Supabase REST／Storage）
+  async function http(method, path, body, headers) {
+    const tok = await token();
+    if (!tok) throw mkErr('SAVE_AUTH');
+    const h = Object.assign({ authorization: 'Bearer ' + tok }, headers || {}); if (APIKEY) h.apikey = APIKEY;
+    let r;
+    try { r = await W.fetch(SB + path, { method: method, headers: h, body: body }); } catch (e) { throw mkErr('SAVE_NET', String(e && e.message || e)); }
+    if (r.ok) return r;
+    let j = null; try { j = await r.json(); } catch (e) { j = null; }
+    const msg = String((j && (j.message || j.error)) || r.statusText || ''), m = /^([A-Z][A-Z_]+):\s*(.*)$/.exec(msg);
+    if (m) throw mkErr(m[1], m[2], r.status);
+    if (/^\/storage\//.test(path)) {
+      if (/bucket not found/i.test(msg)) throw mkErr('SAVE_UNAVAILABLE', msg, r.status);
+      if (r.status === 404 || String(j && j.statusCode) === '404' || /not.?found/i.test(msg)) throw mkErr('SAVE_MISSING', msg, 404);
+    }
+    if (r.status === 404 && /^\/rest\//.test(path)) throw mkErr('SAVE_UNAVAILABLE', msg, 404);
+    if (j && j.code === 'PGRST202') throw mkErr('SAVE_UNAVAILABLE', msg, r.status);
+    if (r.status === 401 || r.status === 403) throw mkErr(/^\/storage\//.test(path) && /bucket/i.test(msg) ? 'SAVE_UNAVAILABLE' : 'SAVE_AUTH', msg, r.status);
+    throw mkErr(r.status === 404 ? 'SAVE_MISSING' : 'SAVE_HTTP', msg, r.status);
+  }
+  function rpc(name, args) { return http('POST', '/rest/v1/rpc/' + name, JSON.stringify(args || {}), { 'content-type': 'application/json' }).then(function (r) { return r.json(); }); }
+  const objPath = function (p) { return p.split('/').map(encodeURIComponent).join('/'); };
+  async function stList(prefix) {
+    const out = new Set();
+    for (let off = 0; ; off += 1000) {
+      const r = await http('POST', '/storage/v1/object/list/' + BUCKET, JSON.stringify({ prefix: prefix, limit: 1000, offset: off, sortBy: { column: 'name', order: 'asc' } }), { 'content-type': 'application/json' });
+      const L = await r.json(); if (!Array.isArray(L)) break;
+      L.forEach(function (o) { if (o && o.name && o.id !== null) out.add(o.name); });
+      if (L.length < 1000) break;
+    }
+    return out;
+  }
+  function stPut(path, bytes) { return http('POST', '/storage/v1/object/' + BUCKET + '/' + objPath(path), bytes, { 'content-type': 'application/octet-stream', 'x-upsert': 'true', 'cache-control': '3600' }); }
+  function stGet(path) { return http('GET', '/storage/v1/object/authenticated/' + BUCKET + '/' + objPath(path)).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return new Uint8Array(b); }); }
+  async function stDel(paths) { for (let i = 0; i < paths.length; i += 100) await http('DELETE', '/storage/v1/object/' + BUCKET, JSON.stringify({ prefixes: paths.slice(i, i + 100) }), { 'content-type': 'application/json' }); }
+
+  // ---------------------------------------------------------------- 這台的資料
+  const hcache = new WeakMap();
+  async function sha(bytes) {
+    const c = hcache.get(bytes); if (c) return c;
+    const b = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    let h = ''; for (let i = 0; i < b.length; i++) h += ('0' + b[i].toString(16)).slice(-2);
+    hcache.set(bytes, h); return h;
+  }
+  function pipe(bytes, Stream) { return new Response(new Blob([bytes]).stream().pipeThrough(new Stream('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
+  function isShared(k) { const I = W.YWIdn; return I && typeof I.shared === 'function' ? !!I.shared(k) : SHARED_FALLBACK.test(k); }
+  function lsKeys() { const a = []; let n = 0; try { n = localStorage.length; } catch (e) { n = 0; } for (let i = 0; i < n; i++) { const k = localStorage.key(i); if (k != null && !isShared(k) && !EXCL.test(k)) a.push(k); } return a.sort(); }
+  function lsExport() { const o = {}; lsKeys().forEach(function (k) { const v = lsGet(k); if (v != null) o[k] = v; }); return o; }
+  function lsApply(o) {
+    lsKeys().forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(o, k)) lsDel(k); });
+    Object.keys(o).forEach(function (k) { if (!isShared(k) && !EXCL.test(k) && typeof o[k] === 'string') lsSet(k, o[k]); });
+  }
+  async function snapshot() {
+    const L = local(); if (!L) throw mkErr('SAVE_LOCAL');
+    await L.flush();
+    const files = [];
+    L.files.forEach(function (bytes, p) { if (String(p).indexOf('/tts/') < 0) files.push({ p: String(p), bytes: bytes }); });
+    files.sort(function (a, b) { return a.p < b.p ? -1 : a.p > b.p ? 1 : 0; });
+    for (const f of files) { f.h = await sha(f.bytes); f.n = f.bytes.byteLength; }
+    const lsObj = lsExport(), lb = enc(JSON.stringify(lsObj, Object.keys(lsObj).sort()));
+    const ls = { p: '#ls', bytes: lb, h: await sha(lb), n: lb.byteLength };
+    const sig = await sha(enc(files.map(function (f) { return f.p + '\n' + f.h; }).join('\n') + '\n#' + ls.h));
+    return { files: files, ls: ls, sig: sig, lsObj: lsObj };
+  }
+  function api(u) { return W.fetch(u).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+  async function summary() {
+    const o = {};
+    const a = await Promise.all([api('/api/characters'), api('/api/conversations'), api('/api/bootstrap')]);
+    if (Array.isArray(a[0])) o.chars = a[0].filter(function (x) { return x && x.kind !== 'official'; }).length;
+    if (Array.isArray(a[1])) { o.convs = a[1].length; o.last = a[1].reduce(function (m, x) { return Math.max(m, Number(x && x.lastMessageAt) || 0); }, 0); }
+    const b = a[2]; o.fresh = !o.chars && !!b && !b.providersConfigured && !(b.user && (b.user.name || b.user.nickname));
+    return o;
+  }
+
+  // 被取代之前的那一份（留在這台，一格；IndexedDB 會照身分自動分開）
+  function undoDb() { return new Promise(function (res, rej) { const q = indexedDB.open('warmth-cloud-undo', 1); q.onupgradeneeded = function () { q.result.createObjectStore('slot'); }; q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); }; }); }
+  async function undoOp(mode, fn) { const db = await undoDb(); try { return await new Promise(function (res, rej) { const tx = db.transaction('slot', mode), rq = fn(tx.objectStore('slot')); tx.oncomplete = function () { res(rq && rq.result); }; tx.onerror = tx.onabort = function () { rej(tx.error); }; }); } finally { db.close(); } }
+  const undoGet = function () { return undoOp('readonly', function (s) { return s.get('last'); }).catch(function () { return null; }); };
+  const undoHas = function () { return undoOp('readonly', function (s) { return s.count('last'); }).then(function (n) { return n > 0; }, function () { return false; }); };
+
+  // ---------------------------------------------------------------- 狀態
+  const S = { state: 'signedout', pct: 0, msg: '', uid: '', cloud: null, snooze: false, pending: null, hasUndo: false };
+  function rec() { const r = jget(K_REC); return r && S.uid && r.uid === S.uid ? r : null; }
+  function setRec(rev, sig) { lsSet(K_REC, JSON.stringify({ uid: S.uid, rev: rev, sig: sig || '', at: Date.now() })); }
+  function isOn() { return !!S.uid && lsGet(K_ON) === S.uid; }
+  function label() {
+    const r = rec();
+    if (S.state === 'signedout') return t('st_out');
+    if (S.state === 'unavailable') return t('st_na');
+    if (S.state === 'syncing') return t('st_sync', { p: Math.round(S.pct * 100) });
+    if (S.state === 'error') return t('st_err', { m: S.msg || t('e_gen') });
+    if (S.state === 'wait') return t('st_wait');
+    if (!isOn()) return t('st_off');
+    return r ? t('st_idle', { t: fmtTime(r.at) }) : t('st_ready');
+  }
+  function status() { const r = rec(); return { on: isOn(), state: S.state, at: r ? r.at : null, label: label(), cloud: S.cloud ? { rev: S.cloud.rev, size: S.cloud.size, device: S.cloud.device_name, at: S.cloud.updated_at } : null }; }
+  function set(state, pct, msg) {
+    S.state = state; S.pct = pct || 0; S.msg = msg || '';
+    try { W.dispatchEvent(new CustomEvent('yw-cloud-change', { detail: status() })); } catch (e) { /* 略過 */ }
+    paint();
+  }
+
+  // 使用者有沒有碰過 App（iframe 裡的操作也算）：用來分辨「人改的」和「背景自己寫的」
+  let actAt = Number(lsGet(K_ACT) || 0) || 0, actSaved = actAt;
+  // 只算真的由人觸發的事件（程式自己派發的不算）
+  function markAct(e) { if (e && e.isTrusted === false) return; actAt = Date.now(); if (actAt - actSaved > 15000) { actSaved = actAt; lsSet(K_ACT, String(actAt)); } }
+  function flushAct() { if (actAt !== actSaved) { actSaved = actAt; lsSet(K_ACT, String(actAt)); } }
+  function userActive(r) { return actAt > ((r && r.at) || 0); }
+  // App 都開在同源的 iframe 裡：每個框架各掛一次監聽（換頁後視窗是新的，下一輪會補上）
+  function hook(win, depth) {
+    try {
+      if (!win.__ywclAct) {
+        win.__ywclAct = 1;
+        win.addEventListener('pointerdown', markAct, { capture: true, passive: true });
+        win.addEventListener('keydown', markAct, { capture: true, passive: true });
+      }
+      if (depth < 3) for (let i = 0; i < win.frames.length; i++) hook(win.frames[i], depth + 1);
+    } catch (e) { /* 不同源的框架碰不到：靠下面的 userActivation */ }
+  }
+  hook(W, 0);
+  setInterval(function () {
+    if (document.visibilityState !== 'visible') return;
+    hook(W, 0);
+    const ua = navigator.userActivation; if (ua && ua.isActive) markAct();
+  }, 2000);
+
+  // ---------------------------------------------------------------- 上傳／取回
+  let busy = null, again = false, timer = 0, firstDirty = 0, dirty = false, retryMs = 0;
+  function schedule(ms) {
+    if (!isOn() || S.state === 'unavailable') return;
+    const now = Date.now(); if (!firstDirty) firstDirty = now;
+    clearTimeout(timer);
+    timer = setTimeout(function () { run('auto'); }, now - firstDirty > 45000 ? 0 : ms);
+  }
+  W.__yuwenDirty = function (p) { if (p && String(p).indexOf('/tts/') >= 0) return; dirty = true; schedule(8000); };
+
+  function run(reason, opt) {
+    if (busy) { again = true; return busy; }
+    clearTimeout(timer); firstDirty = 0;
+    const mine = doSync(reason, opt || {}).then(function () { retryMs = 0; }, onErr).then(function () {
+      if (busy === mine) busy = null;
+      overlay(false);
+      if (again) { again = false; schedule(5000); }
+    });
+    busy = mine;
+    return mine;
+  }
+  function onErr(e) {
+    const c = e && e.code;
+    if (c === 'SAVE_AUTH') { set('signedout'); return; }
+    if (c === 'SAVE_UNAVAILABLE') { set('unavailable'); return; }
+    const m = c === 'SAVE_NET' ? t('e_net') : c === 'SAVE_TOO_BIG' ? t('e_big') : c === 'SAVE_OLD' ? t('e_old') : (c === 'SAVE_MISSING' || c === 'SAVE_CORRUPT' || c === 'SAVE_GONE') ? t('e_bad') : t('e_gen');
+    set('error', 0, m);
+    try { console.warn('[雲端存檔]', c || '', e && e.message); } catch (x) { /* 略過 */ }
+    if (c === 'SAVE_NET' || c === 'SAVE_HTTP') { retryMs = Math.min(retryMs ? retryMs * 2 : 60000, 600000); clearTimeout(timer); timer = setTimeout(function () { run('retry'); }, retryMs); }
+  }
+
+  async function doSync(reason, opt) {
+    const tok = await token(), uid = uidOf(tok);
+    if (!uid) { S.uid = ''; set('signedout'); return; }
+    S.uid = uid;
+    if (!SB) { set('unavailable'); return; }
+    if (!local()) return;
+    const sc = scope();
+    const list = await rpc('warmth_save_list', {});
+    const meta = (Array.isArray(list) ? list : []).filter(function (x) { return x && x.scope === sc; })[0] || null;
+    S.cloud = meta;
+    if (!isOn()) { set('off'); if (reason === 'boot') offer(meta); return; }
+    const r = rec(), cloudRev = meta ? Number(meta.rev) : 0;
+    if (!r) {
+      if (!meta) return push(0);
+      const snap = await snapshot(), full = await rpc('warmth_save_get', { p_scope: sc });
+      if (full && full.manifest && full.manifest.sig === snap.sig) { setRec(full.rev, snap.sig); set('idle'); return; }
+      return choose('first', full || meta, snap, reason);
+    }
+    if (cloudRev === Number(r.rev)) {
+      if (!userActive(r) && !opt.force) { set('idle'); return; }
+      const snap = await snapshot();
+      if (snap.sig === r.sig) { dirty = false; set('idle'); return; }
+      return push(Number(r.rev), snap, opt);
+    }
+    if (!meta) {   // 雲端的存檔在別台被刪了：這台跟著停，資料不動
+      lsDel(K_ON); lsDel(K_REC); set('off'); toast(t('tp_stop')); return;
+    }
+    if (!userActive(r)) return pull('auto');
+    const snap = await snapshot();
+    if (snap.sig === r.sig) return pull('auto');
+    return choose('conflict', meta, snap, reason);
+  }
+
+  async function push(expect, snap, opt) {
+    set('syncing', 0);
+    snap = snap || await snapshot();
+    const base = S.uid + '/' + scope() + '/b';
+    const have = await stList(base);
+    const items = snap.files.concat([snap.ls]);
+    const total = items.reduce(function (n, f) { return n + f.n; }, 0) || 1; let done = 0;
+    await pool(items, 3, async function (f) {
+      if (have.has(f.h + '.gz')) f.z = 1; else if (have.has(f.h)) f.z = 0;
+      else {
+        const gz = CAN_GZ && f.n > 256 && !NO_GZ.test(f.p);
+        await stPut(base + '/' + f.h + (gz ? '.gz' : ''), gz ? await pipe(f.bytes, W.CompressionStream) : f.bytes);
+        f.z = gz ? 1 : 0;
+      }
+      done += f.n; set('syncing', Math.min(0.98, done / total));
+    });
+    const manifest = { v: 1, sig: snap.sig, files: snap.files.map(function (f) { return { p: f.p, h: f.h, n: f.n, z: f.z }; }), ls: { h: snap.ls.h, n: snap.ls.n, z: snap.ls.z } };
+    const sum = await summary(), dev = device();
+    let res;
+    try { res = await rpc('warmth_save_commit', { p_scope: scope(), p_expect: expect, p_manifest: manifest, p_summary: { chars: sum.chars || 0, convs: sum.convs || 0, last: sum.last || 0 }, p_device_id: dev.id, p_device_name: dev.name }); }
+    catch (e) {
+      if (e.code === 'SAVE_CONFLICT' && !(opt && opt.retried)) return doSync('retry', { retried: true, force: true });   // 別台剛好先存了：重新判斷
+      throw e;
+    }
+    setRec(res.rev, snap.sig); S.cloud = res; S.pending = null; dirty = false; set('idle');
+    const keep = new Set(items.map(function (f) { return f.h + (f.z ? '.gz' : ''); })), drop = [];
+    have.forEach(function (n) { if (!keep.has(n)) drop.push(base + '/' + n); });
+    if (drop.length) stDel(drop).catch(function () { /* 下次再清 */ });
+  }
+
+  async function pull(mode) {
+    set('syncing', 0); overlay(true, 0);
+    const sc = scope(), base = S.uid + '/' + sc + '/b';
+    const full = await rpc('warmth_save_get', { p_scope: sc });
+    if (!full || !full.manifest || !Array.isArray(full.manifest.files)) throw mkErr('SAVE_GONE');
+    const m = full.manifest, items = m.files.concat(m.ls ? [Object.assign({ p: '#ls' }, m.ls)] : []);
+    const total = items.reduce(function (n, f) { return n + (Number(f.n) || 0); }, 0) || 1, out = new Map(); let done = 0;
+    // 全部下載、驗證完才動這台的資料：中途失敗＝這台原封不動
+    await pool(items, 4, async function (f) {
+      let b = await stGet(base + '/' + f.h + (f.z ? '.gz' : ''));
+      if (f.z) { if (!CAN_GZ) throw mkErr('SAVE_OLD'); b = await pipe(b, W.DecompressionStream); }
+      if (await sha(b) !== f.h) throw mkErr('SAVE_CORRUPT');
+      out.set(f.p, b); done += Number(f.n) || 0; overlay(true, Math.min(0.98, done / total));
+    });
+    let lsObj = null;
+    if (m.ls) { try { lsObj = JSON.parse(dec(out.get('#ls'))); } catch (e) { throw mkErr('SAVE_CORRUPT'); } }
+    const L = local();
+    try {   // 先把這台現在的留一份
+      const cur = await snapshot();
+      await undoOp('readwrite', function (s) { return s.put({ at: Date.now(), files: cur.files.map(function (f) { return [f.p, f.bytes]; }), ls: cur.lsObj, rec: jget(K_REC) }, 'last'); });
+    } catch (e) { /* 留不了（空間不夠）也照樣取回：使用者已經選了，或這台沒動過 */ }
+    L.halt(); await L.wipe();
+    for (const f of m.files) await L.put(f.p, out.get(f.p));
+    if (lsObj) lsApply(lsObj);
+    lsSet(K_ON, S.uid); setRec(full.rev, m.sig || ''); actAt = actSaved = 0; lsSet(K_ACT, '0');
+    lsSet(K_NOTE, JSON.stringify({ t: 'pulled', dev: full.device_name || '', at: Date.now(), auto: mode === 'auto' }));
+    location.reload(); await new Promise(function () { /* 等重新載入 */ });
+  }
+
+  async function undoRestore() {
+    const slot = await undoGet(); if (!slot || !Array.isArray(slot.files)) return;
+    const L = local(); if (!L) return;
+    overlay(true, 0.5);
+    L.halt(); await L.wipe();
+    for (const f of slot.files) await L.put(f[0], f[1]);
+    if (slot.ls) lsApply(slot.ls);
+    if (slot.rec) lsSet(K_REC, JSON.stringify(Object.assign({}, slot.rec, { sig: '' }))); else lsDel(K_REC);
+    lsSet(K_ACT, String(Date.now()));   // 當成這台有動過：下次同步會問要用哪一份，不會又被自動換掉
+    await undoOp('readwrite', function (s) { return s.delete('last'); }).catch(function () { /* 略過 */ });
+    location.reload(); await new Promise(function () { /* 等重新載入 */ });
+  }
+
+  async function removeCloud() {
+    const sc = scope(), base = S.uid + '/' + sc + '/b';
+    set('syncing', 0);
+    await rpc('warmth_save_delete', { p_scope: sc });
+    try { const have = await stList(base); const all = []; have.forEach(function (n) { all.push(base + '/' + n); }); if (all.length) await stDel(all); } catch (e) { /* 清單已經刪了，剩下的檔案沒有人指向 */ }
+    lsDel(K_ON); lsDel(K_REC); S.cloud = null; set('off');
+  }
+
+  // ---------------------------------------------------------------- 畫面
+  const CSS = '#ywcl,#ywclo,#ywclt{font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Hiragino Sans","Apple SD Gothic Neo",sans-serif;color:var(--wk-ink,#1E2A38);-webkit-font-smoothing:antialiased}' +
+    '#ywcl{position:fixed;inset:0;z-index:10090;display:none}#ywcl.on{display:block}' +
+    '#ywcl .sc{position:absolute;inset:0;background:var(--wk-scrim,rgba(20,28,40,.4));opacity:0;transition:opacity .24s ease}#ywcl.in .sc{opacity:1}' +
+    '#ywcl .sh{position:absolute;left:50%;bottom:0;width:min(100%,460px);max-height:88%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;box-sizing:border-box;padding:10px 20px calc(18px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:var(--wk-surface-solid,#fff);box-shadow:0 -12px 40px -22px rgba(0,0,0,.4);transform:translate(-50%,104%);transition:transform .34s cubic-bezier(.2,.8,.2,1)}' +
+    '#ywcl.in .sh{transform:translate(-50%,0)}' +
+    '@media(min-width:700px){#ywcl .sh{bottom:50%;border-radius:28px;padding-bottom:20px;opacity:0;transform:translate(-50%,52%) scale(.98);transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s ease}#ywcl.in .sh{opacity:1;transform:translate(-50%,50%)}}' +
+    '#ywcl .gb{width:38px;height:4px;border-radius:2px;background:var(--wk-line-2,rgba(30,42,56,.18));margin:0 auto 14px}' +
+    '#ywcl h2{margin:0;font:700 20px/1.3 var(--wk-serif,ui-serif,serif);letter-spacing:.03em}' +
+    '#ywcl p{margin:8px 0 0;font-size:14px;line-height:1.6;color:var(--wk-ink-2,#5A6878);text-wrap:pretty}' +
+    '#ywcl .row{display:flex;align-items:center;gap:12px;min-height:56px;margin-top:14px;padding:0 16px;border-radius:18px;background:var(--wk-surface-2,rgba(30,42,56,.05))}' +
+    '#ywcl .row b{flex:1;min-width:0;font-size:15px;font-weight:600}#ywcl .row small{display:block;margin-top:2px;font-size:12.5px;font-weight:400;color:var(--wk-ink-2,#5A6878);font-variant-numeric:tabular-nums}' +
+    '#ywcl .sw{flex:none;width:50px;height:30px;padding:3px;border:0;border-radius:15px;background:var(--wk-well,rgba(30,42,56,.12));box-shadow:var(--wk-inset,inset 0 1px 3px rgba(0,0,0,.14));cursor:pointer;transition:background .2s ease}' +
+    '#ywcl .sw i{display:block;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .22s cubic-bezier(.2,.8,.2,1)}' +
+    '#ywcl .sw[aria-checked="true"]{background:var(--wk-acc-fill,#7FA3C9)}#ywcl .sw[aria-checked="true"] i{transform:translateX(20px)}' +
+    '#ywcl .cd{margin-top:10px;padding:13px 16px;border-radius:18px;background:var(--wk-surface-2,rgba(30,42,56,.05))}' +
+    '#ywcl .cd b{display:block;font-size:12.5px;font-weight:600;color:var(--wk-ink-2,#5A6878);letter-spacing:.04em}#ywcl .cd span{display:block;margin-top:3px;font-size:14.5px;line-height:1.5;font-variant-numeric:tabular-nums}' +
+    '#ywcl .bs{display:flex;flex-direction:column;gap:8px;margin-top:16px}' +
+    '#ywcl .b{min-height:48px;padding:0 16px;border:0;border-radius:16px;font:600 15px/1.2 inherit;color:var(--wk-ink,#1E2A38);background:var(--wk-surface-2,rgba(30,42,56,.06));cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .16s ease,opacity .2s ease}' +
+    '#ywcl .b:active{transform:scale(.97)}#ywcl .b[disabled]{opacity:.45;pointer-events:none}' +
+    '#ywcl .b.pri{background:var(--wk-btn,#AFC6DD);color:var(--wk-btn-ink,#1F3650);box-shadow:var(--wk-btn-shadow,none);border-radius:var(--wk-btn-r,16px)}' +
+    '#ywcl .b.dan{color:var(--wk-bad,#C2564B)}#ywcl .b.txt{background:none;min-height:42px;color:var(--wk-ink-2,#5A6878);font-weight:500}' +
+    '#ywcl .b:focus-visible,#ywcl .sw:focus-visible,#ywclt button:focus-visible{outline:2px solid var(--wk-acc,#557DA6);outline-offset:2px}' +
+    '#ywcl .nt{margin-top:14px;font-size:12.5px;line-height:1.6;color:var(--wk-ink-3,#7C8896)}' +
+    '#ywclo{position:fixed;inset:0;z-index:10095;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:24px;text-align:center;background:var(--wk-bg0,var(--wk-surface-solid,#F4F7FA))}#ywclo.on{display:flex}' +
+    '#ywclo b{font:700 17px/1.4 var(--wk-serif,ui-serif,serif);font-variant-numeric:tabular-nums}#ywclo small{font-size:13px;color:var(--wk-ink-2,#5A6878)}' +
+    '#ywclo i{width:min(220px,60vw);height:6px;border-radius:3px;background:var(--wk-well,rgba(30,42,56,.12));overflow:hidden}#ywclo i u{display:block;height:100%;width:0;border-radius:3px;background:var(--wk-acc-fill,#7FA3C9);transition:width .3s ease}' +
+    '#ywclt{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));z-index:10085;display:none;align-items:center;gap:12px;max-width:min(92vw,440px);box-sizing:border-box;padding:12px 14px 12px 18px;border-radius:20px;background:var(--wk-surface-solid,#fff);box-shadow:0 12px 34px -16px rgba(0,0,0,.45),inset 0 0 0 1px var(--wk-line,rgba(30,42,56,.08));font-size:14px;line-height:1.45;transform:translate(-50%,16px);opacity:0;transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .2s ease}' +
+    '#ywclt.on{display:flex}#ywclt.in{transform:translate(-50%,0);opacity:1}#ywclt span{flex:1;min-width:0}' +
+    '#ywclt button{flex:none;min-height:36px;padding:0 14px;border:0;border-radius:12px;font:600 13.5px/1 inherit;cursor:pointer;color:var(--wk-ink,#1E2A38);background:var(--wk-surface-2,rgba(30,42,56,.06))}#ywclt button.pri{background:var(--wk-btn,#AFC6DD);color:var(--wk-btn-ink,#1F3650)}' +
+    '@media(prefers-reduced-motion:reduce){#ywcl .sh,#ywcl .sc,#ywclt,#ywcl .sw i,#ywcl .b{transition:none}}';
+  let root = null, ov = null, tst = null, V = null, tT = 0;
+  function mount() {
+    if (root) return;
+    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    root = document.createElement('div'); root.id = 'ywcl'; root.innerHTML = '<div class="sc" data-a="scrim"></div><div class="sh" role="dialog" aria-modal="true" tabindex="-1"></div>';
+    ov = document.createElement('div'); ov.id = 'ywclo'; ov.setAttribute('role', 'status'); ov.innerHTML = '<b></b><i><u></u></i><small></small>';
+    tst = document.createElement('div'); tst.id = 'ywclt'; tst.setAttribute('role', 'status');
+    document.body.appendChild(root); document.body.appendChild(ov); document.body.appendChild(tst);
+    root.addEventListener('click', onClick);
+    tst.addEventListener('click', onClick);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && V && V.mode !== 'choose') close(); });
+  }
+  function overlay(on, pct) {
+    if (!on) { if (ov) ov.classList.remove('on'); return; }
+    mount(); ov.classList.add('on');
+    ov.firstChild.textContent = t('ov_pull', { p: Math.round((pct || 0) * 100) }); ov.querySelector('u').style.width = Math.round((pct || 0) * 100) + '%'; ov.lastChild.textContent = t('ov_keep');
+  }
+  function toast(msg, act) {
+    mount(); clearTimeout(tT);
+    tst.innerHTML = '<span>' + esc(msg) + '</span>' + (act ? '<button type="button" class="' + (act.pri ? 'pri' : '') + '" data-a="' + act.a + '">' + esc(act.n) + '</button>' : '') + (act && act.b ? '<button type="button" data-a="' + act.b.a + '">' + esc(act.b.n) + '</button>' : '');
+    tst.classList.add('on'); void tst.offsetWidth; tst.classList.add('in');
+    if (!act || !act.stay) tT = setTimeout(hideToast, act ? 12000 : 4200);
+  }
+  function hideToast() { if (!tst) return; tst.classList.remove('in'); setTimeout(function () { tst.classList.remove('on'); }, 240); }
+  function show(v) { mount(); V = v; paint(); root.classList.add('on'); void root.offsetWidth; root.classList.add('in'); try { root.lastChild.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }
+  function close() { if (!root || !V) return; V = null; root.classList.remove('in'); setTimeout(function () { if (!V) root.classList.remove('on'); }, 320); }
+  function countsLine(s) { return s && (s.chars != null || s.convs != null) ? t('counts', { c: s.chars || 0, v: s.convs || 0 }) : ''; }
+  function cloudLine(c) { if (!c) return t('c_none'); return esc(c.device_name || t('unknown')) + ' · ' + esc(fmtTime(c.updated_at)) + ' · ' + fmtSize(c.size) + (countsLine(c.summary) ? '<br>' + esc(countsLine(c.summary)) : ''); }
+  function paint() {
+    if (!root || !V) return;
+    const sh = root.lastChild; let h = '<div class="gb"></div>';
+    const btn = function (a, n, cls, dis) { return '<button type="button" class="b ' + (cls || '') + '" data-a="' + a + '"' + (dis ? ' disabled' : '') + '>' + esc(n) + '</button>'; };
+    if (V.mode === 'confirm') {
+      h += '<h2>' + esc(V.title) + '</h2><p>' + esc(V.body) + '</p>' + (V.safe ? '<p>' + esc(t('ch_safe')) + '</p>' : '') + '<div class="bs">' + btn('yes', V.yes || t('b_ok'), V.danger ? 'dan' : 'pri') + btn('back', t('b_cancel'), 'txt') + '</div>';
+    } else if (V.mode === 'choose') {
+      h += '<h2>' + esc(t(V.kind === 'conflict' ? 'ch_conf' : 'ch_first')) + '</h2>' +
+        '<div class="cd"><b>' + esc(t('c_info')) + '</b><span>' + cloudLine(V.cloud) + '</span></div>' +
+        '<div class="cd"><b>' + esc(t('l_info')) + '</b><span>' + esc(device().name) + (countsLine(V.local) ? '<br>' + esc(countsLine(V.local)) : '') + '</span></div>' +
+        (V.kind !== 'conflict' && V.local && V.local.fresh ? '<p>' + esc(t('ch_fresh')) + '</p>' : '') +
+        '<div class="bs">' + btn('use-cloud', t('b_cloud'), 'pri') + btn('use-local', t('b_local')) + btn('later', t('b_later'), 'txt') + '</div><div class="nt">' + esc(t('ch_safe')) + '</div>';
+    } else if (V.mode === 'enable') {
+      h += '<h2>' + esc(t('title')) + '</h2><p>' + esc(t('lead')) + '</p><div class="bs">' + btn('enable', t('b_enable'), 'pri') + btn('later', t('b_later'), 'txt') + '</div><div class="nt">' + esc(t('n_scope')) + '<br>' + esc(t('n_priv')) + '</div>';
+    } else {
+      const on = isOn(), na = S.state === 'unavailable', out = S.state === 'signedout', working = S.state === 'syncing';
+      h += '<h2>' + esc(t('title')) + '</h2><p>' + esc(na ? t('na_body') : t('lead')) + '</p>';
+      if (!na) {
+        h += '<div class="row"><b>' + esc(t('auto')) + '<small>' + esc(label()) + '</small></b><button type="button" class="sw" role="switch" aria-checked="' + on + '" aria-label="' + esc(t('auto')) + '" data-a="toggle"' + (out ? ' disabled' : '') + '><i></i></button></div>' +
+          (out ? '' : '<div class="cd"><b>' + esc(t('c_info')) + '</b><span>' + cloudLine(S.cloud) + '</span></div>') +
+          '<div class="bs">' + (S.state === 'wait' && S.pending ? btn('resolve', t('st_wait'), 'pri') : on ? btn('sync', t('b_sync'), 'pri', working) : '') +
+          (S.cloud && !out ? btn('pull', t('b_pull'), '', working) : '') + (S.hasUndo ? btn('undo', t('b_undo'), '', working) : '') + (S.cloud && !out ? btn('del', t('b_del'), 'dan', working) : '') + btn('close', t('b_close'), 'txt') + '</div>' +
+          '<div class="nt">' + esc(t('n_scope')) + '<br>' + esc(t('n_priv')) + '</div>';
+      } else h += '<div class="bs">' + btn('close', t('b_close'), 'pri') + '</div>';
+    }
+    sh.innerHTML = h; sh.setAttribute('aria-label', t('title'));
+  }
+  function confirmStep(o) { o.mode = 'confirm'; o.prev = V; V = o; paint(); }
+  function onClick(e) {
+    const el = e.target.closest ? e.target.closest('[data-a]') : null; if (!el) return;
+    const a = el.getAttribute('data-a');
+    if (a === 'scrim') { if (V && V.mode === 'main') close(); return; }
+    if (a === 'close') return close();
+    if (a === 'back') { V = (V && V.prev) || { mode: 'main' }; return paint(); }
+    if (a === 'yes') { const f = V && V.run; close(); if (f) f(); return; }
+    if (a === 'toggle') { if (isOn()) disable(); else enable(); return; }
+    if (a === 'enable') { close(); enable(); return; }
+    if (a === 'sync') { run('manual', { force: true }); return; }
+    if (a === 'resolve') { if (S.pending) show(S.pending); return; }
+    if (a === 'later') { lsSet(K_ASK, S.uid); S.snooze = true; if (V && V.mode === 'choose') { S.pending = V; set(isOn() ? 'wait' : 'off'); } close(); return; }
+    if (a === 'use-cloud' || a === 'pull') return confirmStep({ title: t('b_cloud'), body: t('cf_pull'), safe: true, yes: t('b_cloud'), run: function () { S.pending = null; lsSet(K_ON, S.uid); guard(function () { return pull('user'); }); } });
+    if (a === 'use-local') { const v = V; return confirmStep({ title: t('b_local'), body: t('cf_local'), yes: t('b_local'), run: function () { S.pending = null; lsSet(K_ON, S.uid); guard(function () { return push(Number((v.cloud && v.cloud.rev) || 0), null); }); } }); }
+    if (a === 'del') return confirmStep({ title: t('b_del'), body: t('cf_del'), danger: true, yes: t('b_del'), run: function () { guard(removeCloud); } });
+    if (a === 'undo' || a === 't-undo') { hideToast(); if (a === 't-undo' && !V) show({ mode: 'main' }); return confirmStep({ title: t('b_undo'), body: t('cf_undo'), yes: t('b_undo'), run: function () { guard(undoRestore); } }); }
+    if (a === 't-res') { hideToast(); if (S.pending) show(S.pending); return; }
+    if (a === 't-on') { hideToast(); enable(); return; }
+    if (a === 't-no') { hideToast(); lsSet(K_ASK, S.uid); return; }
+  }
+  // 使用者親手按的動作：跟自動同步排同一條隊，不會兩邊同時跑
+  function guard(fn) {
+    const prev = busy || Promise.resolve();
+    clearTimeout(timer);
+    const mine = prev.then(fn).then(function () { retryMs = 0; }, onErr).then(function () { if (busy === mine) busy = null; overlay(false); });
+    busy = mine;
+    return mine;
+  }
+  function choose(kind, cloud, snap, reason) {
+    return summary().then(function (sum) {
+      const v = { mode: 'choose', kind: kind, cloud: cloud, local: sum };
+      S.pending = v; set(isOn() ? 'wait' : 'off');
+      if (V && V.mode !== 'main') return;                       // 使用者正在看別的確認步驟
+      if (reason === 'manual' || reason === 'open' || V) return show(v);
+      if (S.snooze) return;
+      if (reason === 'boot') return show(v);
+      S.snooze = true;                                           // 用到一半才發現：先用一條提示，不突然擋住畫面
+      toast(t(kind === 'conflict' ? 'ch_conf' : 'ch_first'), { a: 't-res', n: t('b_ok'), pri: true, stay: true });
+    });
+  }
+  // 還沒開啟：雲端已經有這個帳號的存檔 → 直接問要不要拿回來；沒有 → 問一次要不要開啟
+  function offer(meta) {
+    if (S.snooze || lsGet(K_ASK) === S.uid) return;
+    if (meta) { S.snooze = true; return summary().then(function (sum) { const v = { mode: 'choose', kind: 'first', cloud: meta, local: sum }; S.pending = v; setTimeout(function () { if (!V && !isOn()) show(v); }, 2500); }); }
+    const other = jget(K_REC); if (other && other.uid && other.uid !== S.uid) return;   // 這台的資料跟過別的帳號：不主動邀請，免得把別人的資料傳上來（設定裡仍可手動開）
+    S.snooze = true;
+    setTimeout(function () { if (!V && !isOn() && S.uid) toast(t('lead'), { a: 't-on', n: t('b_enable'), pri: true, stay: true, b: { a: 't-no', n: t('b_later') } }); }, 9000);
+  }
+  function enable() { if (!S.uid) return; lsSet(K_ON, S.uid); S.snooze = false; set('idle'); return run('manual', { force: true }); }
+  function disable() { lsDel(K_ON); clearTimeout(timer); set('off'); }
+  function open() {
+    mount();
+    undoHas().then(function (h) { S.hasUndo = h; paint(); });
+    if (S.pending && S.state === 'wait') return show(S.pending);
+    show({ mode: 'main' });
+    if (S.uid && S.state !== 'syncing' && S.state !== 'unavailable') run('open');
+  }
+
+  // ---------------------------------------------------------------- 什麼時候同步
+  let started = false, hiddenAt = 0, lsSeen = '', lsAt = 0;
+  function start() {
+    if (started) return; started = true;
+    let n = 0;
+    const wait = setInterval(function () {
+      if (local()) {
+        clearInterval(wait);
+        const note = jget(K_NOTE);
+        if (note && note.t === 'pulled') { lsDel(K_NOTE); undoHas().then(function (h) { S.hasUndo = h; toast(t('tp_pull', { d: note.dev || t('unknown') }), h ? { a: 't-undo', n: t('tp_undo') } : null); }); }
+        run('boot');
+      } else if (++n > 240) clearInterval(wait);
+    }, 500);
+  }
+  document.addEventListener('yowen:authenticated', function () { started = false; S.snooze = false; start(); });
+  document.addEventListener('yowen:logout', function () { started = false; clearTimeout(timer); S.uid = ''; S.cloud = null; S.pending = null; set('signedout'); });
+  try { const Y = W.YowenID; if (Y && Y.session && Y.session() && Y.session().id) start(); } catch (e) { /* 等登入事件 */ }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); flushAct(); if (isOn() && dirty && userActive(rec())) run('hide'); }
+    else if (isOn() && hiddenAt && Date.now() - hiddenAt > 60000) run('focus');
+  });
+  W.addEventListener('pagehide', flushAct);
+  // 各 App 存在 localStorage 的東西沒有寫入通知：使用者有在用的時候，每半分鐘看一次有沒有變
+  setInterval(function () {
+    if (!isOn() || busy || document.visibilityState !== 'visible' || actAt <= lsAt) return;
+    lsAt = Date.now();
+    const o = lsExport(), s = JSON.stringify(o, Object.keys(o).sort());
+    if (lsSeen && s !== lsSeen) schedule(4000);
+    lsSeen = s;
+  }, 30000);
+  setInterval(function () { if (isOn() && !busy && document.visibilityState === 'visible') run('tick'); }, 300000);
+
+  W.YWCloud = { open: open, status: status, enable: enable, disable: disable, syncNow: function () { return run('manual', { force: true }); } };
+})();

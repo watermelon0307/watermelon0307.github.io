@@ -2678,6 +2678,10 @@ async function LIA() {
   });
 }
 function AS(e, A) {
+  try {
+    window.__yuwenDirty && window.__yuwenDirty(e);
+  } catch {
+  }
   return JE ? new Promise((t) => {
     const i = JE.transaction(XI, "readwrite");
     A ? i.objectStore(XI).put(A, e) : i.objectStore(XI).delete(e), i.oncomplete = () => t(), i.onerror = () => {
@@ -45204,7 +45208,7 @@ async function CKA() {
   }));
 }
 function uKA() {
-  window.__yuwenLocal = { backup: IKA, restore: cKA, reset: CKA };
+  window.__yuwenLocal = { backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, files: zs };
 }
 function BKA() {
   const e = oGA(IF), A = new wU();
@@ -65225,6 +65229,7 @@ const $XA = Object.freeze(Object.defineProperty({ __proto__: null, ShareWeb: XXA
       <script src="./yowen-auth-config.js" defer></script>
       <script src="./yowen-supabase.js" defer></script>
       <script src="./yowen-id.js" defer></script>
+      <script src="./yw-cloud-save.js" defer></script>
     <script src="./yw-diag.js" defer></script>
     <script src="./yw-official.js" defer></script>
     <script src="./yw-ads-config.js" defer></script>

@@ -30,7 +30,7 @@
   var rKeys = function () { var a = [], n = rawLen(); for (var i = 0; i < n; i++) { var k = oKey.call(LS, i); if (k != null) a.push(k); } return a; };
 
   // 帳號層級：所有身分共用（登入、語言、介面密度與特效、虹幣與已購買的快取、裝置設定、開機引導、身分清單本身）
-  var SHARED = /^(yowen_|yw\.idn|yw_ui$|yw_fx$|yw_asr_lang$|yw_call_|yw-home-hint$|warmth\.lang$|warmth\.coins$|warmth\.coinlog$|warmth\.owned$|warmth\.ui\.tone$|warmth\.lowpower$|warmth\.3d\.quality$|warmth\.install\.hint$|warmth\.intro\.|warmth\.acct\.|yuwen\.onboarding|wos_mode$|sb-)/;
+  var SHARED = /^(yowen_|yw\.idn|yw_ui$|yw_fx$|yw_asr_lang$|yw_call_|yw-home-hint$|warmth\.lang$|warmth\.coins$|warmth\.coinlog$|warmth\.owned$|warmth\.ui\.tone$|warmth\.lowpower$|warmth\.3d\.quality$|warmth\.install\.hint$|warmth\.intro\.|warmth\.acct\.|warmth\.cloud\.(on|asked|dev)$|yuwen\.onboarding|wos_mode$|sb-)/;
   var SKEY = 'yw.idn';
 
   function readState() { try { return JSON.parse(rGet(SKEY) || 'null'); } catch (e) { return null; } }
@@ -292,6 +292,7 @@
     purgeLocal: purgeLocal,
     localSize: localSize,
     exportLocal: exportLocal,
+    shared: shared,
     copyLocal: copyLocal,
     on: function (fn) { subs.push(fn); return function () { subs = subs.filter(function (f) { return f !== fn; }); }; },
     avatarHTML: avatarHTML,
