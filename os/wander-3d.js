@@ -298,6 +298,11 @@ vec3 wEmis = vec3(0.0);
     wEmis += vec3(1.0, 0.72, 0.40) * diffuseColor.rgb * uNight * uLit.w * 0.85 * fy * fn * (st > 17.5 ? 0.86 : 1.0);
   }
   else if (cls > 4.5 && cls < 5.5) wEmis += diffuseColor.rgb * uNight * uGlow * 1.25;
+  else if (cls > 6.5 && cls < 7.5) {                     // 彩虹燈帶（廣州塔的鋼格）：顏色照高度和方位斜斜地排，慢慢往上流
+    float rh = fract(vWPos.y / 130.0 + (vWPos.x - vWPos.z) / 80.0 - uTimeW * 0.012);
+    vec3 rb = clamp(abs(fract(rh + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+    wEmis += mix(vec3(1.0), rb, 0.82) * uNight * uGlow * 1.15;
+  }
   bool roadish = (st > 7.5 && st < 10.5) || (st > 14.5 && st < 15.5);
   if (roadish) { diffuseColor.rgb *= 1.0 - 0.34 * uWet; wEmis += uSkyCol * uWet * 0.09 + uLampCol * uWet * uNight * 0.07; }
   float sn = uSnow * smoothstep(0.45, 0.85, upf) * (roadish ? 0.5 : 1.0) * (0.78 + 0.22 * wHash(floor(vWPos.xz * 0.45)));
@@ -364,7 +369,7 @@ function mount(el, city, opts) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + '#include <common>').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = pow(vColor.rgb, vec3(2.2));').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD + '#include <common>').replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wEmis;');
   };
-  cmat.customProgramCacheKey = () => 'wander-city-6';
+  cmat.customProgramCacheKey = () => 'wander-city-7';
   const cityMesh = new T.Mesh(geo, cmat); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.frustumCulled = false; cityMesh.matrixAutoUpdate = false; scene.add(cityMesh);
 
   // ---------- 光 ----------

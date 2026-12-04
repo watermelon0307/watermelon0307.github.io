@@ -71,7 +71,7 @@
   var ST = { plain: 0, res: 1, office: 2, curtain: 3, hist: 4, shop: 5, lilong: 6, leaf: 7, road: 8, mark: 9, pave: 10, grass: 11, sign: 12, pond: 14, zebra: 15, roof: 16, tile: 17, stone: 18, brick: 19, palace: 20, redwall: 21, marble: 22 };   // 16 平屋頂（uv 是公尺）17 瓦屋頂 18 石牆 19 胡同灰磚 20 殿身（紅柱槅扇彩畫）21 紅牆 22 漢白玉台基
   var FH = [3.2, 3.1, 3.7, 3.9, 4.4, 3.3, 3.2], BAY = [3.2, 3.2, 3.6, 1.7, 4.2, 3.2, 3.4];
   // 夜間亮燈類別：1 住宅 2 辦公 3 商業 4 地標洗牆光 5 地標彩光 6 招牌
-  var CL = { none: 0, res: 1, office: 2, shop: 3, flood: 4, glow: 5, sign: 6 };
+  var CL = { none: 0, res: 1, office: 2, shop: 3, flood: 4, glow: 5, sign: 6, rainbow: 7 };
 
   function build(def, opts) {
     opts = opts || {};
@@ -1757,17 +1757,30 @@
     };
     /* 廣州塔（小蠻腰）：兩頭寬、中間收腰的塔身，頂上一根天線；晚上塔身一圈一圈的彩燈 */
     LM.canton = function (P, r) {
-      var cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2, H = 450 * hs, n = 16, i, prof = [], RB = [[236, 120, 120], [240, 176, 110], [236, 220, 130], [140, 204, 150], [130, 180, 226], [176, 146, 220]];
-      function rad(t) { return t < 0.62 ? 12 + 18 * Math.pow((0.62 - t) / 0.62, 1.5) : 12 + 6 * Math.pow((t - 0.62) / 0.38, 1.5); }
-      for (i = 0; i <= n; i++) prof.push([rad(i / n), 0.15 + H * i / n]);
-      plathe(cx, cz, prof.map(function (q) { return [q[0] * 0.8, q[1]]; }), 20, { st: ST.curtain, cl: CL.office, c: [188, 198, 208], seed: 41 });
-      if (DET > 0) { var w0 = wp(cx, cz), NB = DET > 0.5 ? 24 : 12;   // 外面一圈鋼格：直的鋼柱從底圈斜著接到頂圈（轉 110 度），自然收出腰身；再套幾道環
-        for (i = 0; i < NB; i++) { var a0 = i / NB * TAU, a1 = a0 + 1.92; beam(w0[0] + Math.cos(a0) * 30, 0.15, w0[1] + Math.sin(a0) * 30, w0[0] + Math.cos(a1) * 18, 0.15 + H, w0[1] + Math.sin(a1) * 18, 0.9, [226, 228, 230]); }
-        [0.12, 0.3, 0.5, 0.7, 0.88].forEach(function (t) { var rr = Math.sqrt(Math.pow((1 - t) * 30, 2) + Math.pow(t * 18, 2) + 2 * t * (1 - t) * 540 * Math.cos(1.92)) + 0.5; lathe(w0[0], w0[1], [[rr, 0.15 + H * t - 0.6], [rr, 0.15 + H * t + 0.6]], 20, [226, 228, 230], M0); });
+      /* 廣州塔：底下一個橢圓、450 公尺高處另一個橢圓，兩個互相扭轉；24 根直鋼柱把它們連起來，腰身是扭出來的。
+         外面套一圈圈橢圓環（越往上越斜，頂圈是斜的）和同一個方向的斜撐；裡面一根細的核心筒，上面掛幾段玻璃樓層；頂上是天線桅杆 */
+      var cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2, H = 450 * hs, i, k, w0 = wp(cx, cz), WH = [232, 234, 236], NC = 24, NR = DET > 0.5 ? 30 : DET > 0 ? 14 : 0;
+      var RB = [[236, 104, 112], [242, 164, 96], [238, 222, 120], [124, 208, 150], [112, 176, 232], [178, 132, 226]], A0 = 30, B0 = 26, A1 = 19, B1 = 16.5, TW = 1.9, ROT = 0.4, TILT = 0.27, MRB = m4(0, 0, CL.rainbow, 0);
+      function cp(i, t) {
+        var a = i / NC * TAU, b = a + TW, x0 = A0 * Math.cos(a), z0 = B0 * Math.sin(a), u = A1 * Math.cos(b), v = B1 * Math.sin(b), x1 = u * Math.cos(ROT) - v * Math.sin(ROT), z1 = u * Math.sin(ROT) + v * Math.cos(ROT);
+        return [w0[0] + x0 + (x1 - x0) * t, 0.15 + (H + TILT * x1) * t, w0[1] + z0 + (z1 - z0) * t];
       }
-      plathe(cx, cz, [[18, 0.15 + H], [19.5, 0.15 + H + 3], [0.05, 0.15 + H + 3.2]], 20, { c: [176, 184, 192] }); plathe(cx, cz, [[2.4, H + 3], [1.4, H + 70], [0.5, 604 * hs]], 6, { c: [200, 204, 208] });
-      for (i = 1; i < 12; i++) { var t = i / 12, a = i * 1.3; var gr = Math.sqrt(Math.pow((1 - t) * 30, 2) + Math.pow(t * 18, 2) + 2 * t * (1 - t) * 540 * Math.cos(1.92)) + 1; [0, 1, 2, 3].forEach(function (q) { pglow(cx + Math.cos(a + q * 1.571) * gr, cz + Math.sin(a + q * 1.571) * gr, H * t, RB[(i + q) % 6], 8, 6); }); }
-      pglow(cx, cz, 604 * hs, [232, 120, 110], 9, 5); mapBox(cx - 21, cz - 21, cx + 21, cz + 21, H);
+      function rmin(t) { var m = 1e9; for (var q = 0; q < NC; q++) { var c = cp(q, t); m = Math.min(m, Math.hypot(c[0] - w0[0], c[2] - w0[1])); } return m; }
+      for (i = 0; i < NC; i++) { var c0 = cp(i, 0), c1 = cp(i, 1); beam(c0[0], c0[1], c0[2], c1[0], c1[1], c1[2], 1.15, WH, MRB); }
+      for (k = 1; k <= NR; k++) for (i = 0; i < NC; i++) {
+        var t = k / NR, p0 = cp(i, t), p1 = cp(i + 1, t); beam(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], 0.55, WH, MRB);
+        if (DET > 0.5) { var q0 = cp(i, (k - 1) / NR); beam(q0[0], q0[1], q0[2], p1[0], p1[1], p1[2], 0.42, WH, MRB); }
+      }
+      plathe(cx, cz, [[4.2, 0.15], [4.2, 0.15 + H * 0.99]], 12, { c: [212, 215, 218] });
+      [[0, 0.055], [0.17, 0.235], [0.33, 0.375], [0.745, 0.80], [0.86, 0.975]].forEach(function (q, j) {
+        var rr = Math.max(5.2, Math.min(rmin(q[0]), rmin(q[1])) * 0.78); plathe(cx, cz, [[rr, 0.15 + H * q[0]], [rr, 0.15 + H * q[1]], [0.05, 0.15 + H * q[1]]], 20, { st: ST.curtain, cl: CL.office, c: [176, 192, 206], seed: 41 + j });
+      });
+      plathe(cx, cz, [[rmin(0.98) * 0.9, 0.15 + H * 0.985], [rmin(0.98) * 0.9, 0.15 + H * 0.985 + 1.2], [0.05, 0.15 + H * 0.985 + 1.4]], 20, { c: [184, 190, 196] });
+      var Y0 = 0.15 + H * 0.985, YT = 604 * hs, MS = [[3.2, 0], [2.6, 0.2], [1.7, 0.42], [1.2, 0.62], [0.75, 0.8], [0.4, 1]];
+      for (i = 0; i < MS.length - 1; i++) plathe(cx, cz, [[MS[i][0], Y0 + (YT - Y0) * MS[i][1]], [MS[i + 1][0], Y0 + (YT - Y0) * MS[i + 1][1]]], 6, { c: i >= 2 && i % 2 === 0 ? [214, 96, 84] : [226, 228, 230] });
+      if (DET > 0) [0.2, 0.42, 0.62].forEach(function (f) { plathe(cx, cz, [[3.4 - f * 2.2, Y0 + (YT - Y0) * f - 0.5], [3.4 - f * 2.2, Y0 + (YT - Y0) * f + 0.5]], 8, { c: [196, 200, 204] }); });
+      for (k = 1; k <= 15; k++) for (i = 0; i < NC; i += 2) { var g = cp(i + (k % 2), k / 15.4); var gc = RB[Math.floor((i / NC + k / 15.4 * 1.6) * 6) % 6]; glows.push(g[0], g[1], g[2], gc[0], gc[1], gc[2], 7.5, 6); }
+      pglow(cx, cz, YT, [232, 120, 110], 9, 5); pglow(cx, cz, Y0 + (YT - Y0) * 0.45, [214, 226, 250], 8, 6); mapBox(cx - 21, cz - 21, cx + 21, cz + 21, H);
       for (i = 0; i < 12; i++) { var b = i / 12 * TAU; ptree(cx + Math.cos(b) * 46, cz + Math.sin(b) * 46, 7, 2.6); }
       return { pos: [cx, cz], top: H + 6 };
     };
