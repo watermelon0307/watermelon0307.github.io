@@ -434,8 +434,8 @@
     commercial: [{ axis: 'z', at: -70, from: -1220, to: -700 }, { axis: 'x', at: -140, from: -460, to: 60 }, { axis: 'z', at: 60, from: -960, to: -140 }, { axis: 'x', at: -700, from: -330, to: 60 }, { axis: 'z', at: -460, from: -700, to: 420 }, { axis: 'x', at: 980, from: -460, to: -200 }, { axis: 'x', at: -140, from: 404, to: 900 }],
     leafy: [{ axis: 'z', at: 196, from: -1500, to: 1700 }, { axis: 'z', at: 404, from: -1500, to: 1700 }, { axis: 'z', at: 130, from: -1500, to: -1220 }, { axis: 'x', at: -1360, from: 60, to: 196 }, { axis: 'x', at: 700, from: -460, to: 60 }, { axis: 'z', at: -200, from: 420, to: 840 }, { axis: 'x', at: 1110, from: -460, to: 196 }, { axis: 'x', at: 1250, from: -460, to: 196 }],
     links: [
-      { a: [-700, 196], b: [-700, 404], type: 'bridge', name: '人民橋' }, { a: [-420, 196], b: [-420, 404], type: 'bridge', name: '解放大橋' }, { a: [-140, 196], b: [-140, 404], type: 'bridge', name: '海珠橋', lm: 'waibaidu' },
-      { a: [420, 196], b: [420, 404], type: 'bridge', name: '海印橋' }, { a: [980, 196], b: [980, 404], type: 'bridge', name: '廣州大橋' }, { a: [1390, 196], b: [1390, 404], type: 'bridge', name: '獵德大橋' }
+      { a: [-700, 196], b: [-700, 404], type: 'bridge', name: '人民橋', lit: true }, { a: [-420, 196], b: [-420, 404], type: 'bridge', name: '解放大橋', lit: true }, { a: [-140, 196], b: [-140, 404], type: 'bridge', name: '海珠橋', lm: 'waibaidu', lit: true },
+      { a: [420, 196], b: [420, 404], type: 'bridge', name: '海印橋', lm: 'cable', lit: true }, { a: [980, 196], b: [980, 404], type: 'bridge', name: '廣州大橋', lit: true }, { a: [1390, 196], b: [1390, 404], type: 'bridge', name: '獵德大橋', lm: 'cable', lit: true }   // lit＝橋上一排燈；cable＝斜張橋的橋塔與拉索
     ],
     ferry: { a: 'pierW', b: 'pierE', period: 14, dock: 3, fare: 2 },   // 過江輪渡：北岸天字碼頭 ↔ 南岸（pierW／pierE 是沿用上海的代號，這裡其實是北、南）
     plan: { views: ['yanjiang', 'cantonview', 'yanjiang', 'huacheng', 'cantonview'], rainViews: ['cafe_river', 'cafe_shamian'], firstView: 'yanjiang', nightCruise: ['cruise', 'yanjiang', 'beijinglu'], night: ['beijinglu', 'shangxiajiu', 'tongsui'],

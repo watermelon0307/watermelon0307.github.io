@@ -1185,6 +1185,15 @@
         }); [1, 2, 3, 4].forEach(function (i) { var za = sp[0] + (sp[1] - sp[0]) * i / 5; pbeam(ax - hw + 0.6, [0, 5.6, 7.6, 7.6, 5.6][i], za, ax + hw - 0.6, [0, 5.6, 7.6, 7.6, 5.6][i], za, 0.35, c); }); });
       } else { pbox(ax - hw, z0, ax - hw + 0.5, z1, 0.5, 1.5, { c: C.bank, noMap: true }); pbox(ax + hw - 0.5, z0, ax + hw, z1, 0.5, 1.5, { c: C.bank, noMap: true }); }
     }
+    /* 橋上的東西（資料裡給 lit／lm:'cable' 才有）：兩側一排燈；斜張橋再加兩座 H 形橋塔和拉索 */
+    function bridgeExtras(l) {
+      var ax = l.a[0], z0 = Math.min(l.a[1], l.b[1]) + 6, z1 = Math.max(l.a[1], l.b[1]) - 6, hw = 9.5, zz, c = [226, 228, 230];
+      if (l.lit) for (zz = z0 + 6; zz < z1; zz += 13) { pglow(ax - hw, zz, 2.4, [255, 220, 160], 3, 6); pglow(ax + hw, zz + 6, 2.4, [255, 220, 160], 3, 6); }
+      if (l.lm === 'cable') [z0 + (z1 - z0) * 0.3, z0 + (z1 - z0) * 0.7].forEach(function (tz) {
+        [-1, 1].forEach(function (s) { pbox(ax + s * (hw + 0.2) - 0.9, tz - 1.1, ax + s * (hw + 0.2) + 0.9, tz + 1.1, 0.5, 34, { c: c, noMap: true }); for (var k = 1; k <= (DET > 0 ? 5 : 2); k++) [-1, 1].forEach(function (d) { pbeam(ax + s * hw, 33 - k * 3.4, tz, ax + s * hw, 1.4, tz + d * k * (z1 - z0) * 0.058, 0.22, c); }); });
+        pbox(ax - hw, tz - 0.8, ax + hw, tz + 0.8, 27, 28.6, { c: c, noMap: true });
+      });
+    }
     function pier(px, pz, dir, id) { // dir：+1 往東伸進江裡、-1 往西
       var x0 = dir > 0 ? px + 3 : px - 27, x1 = x0 + 24;
       pbox(x0, pz - 15, x1, pz + 15, -1.2, 0.2, { c: [176, 180, 182], noMap: true }); pbox(dir > 0 ? px - 1 : px - 3, pz - 2, dir > 0 ? px + 3 : px + 1, pz + 2, 0, 0.35, { c: [160, 164, 166], noMap: true });
@@ -1702,9 +1711,18 @@
           var gr = { x0: f.x0 + (g === 'W' ? arc : 0), x1: f.x1 - (g === 'E' ? arc : 0), z0: f.z0 + (g === 'N' ? arc : 0), z1: f.z1 - (g === 'S' ? arc : 0) };
           if (!sides[g] && r() < 0.45) { pbox(f.x0, f.z0, f.x1, f.z1, 0.15, top, { st: ST.res, cl: CL.res, c: c, seed: sd, par: 1 }); return; }   // 不臨商店街的那幾面，有些就是普通的樓
           pbox(gr.x0, gr.z0, gr.x1, gr.z1, 0.15, 3.95, { st: ST.shop, cl: CL.shop, c: shade(c, 0.93), seed: sd, noMap: true });
-          pbox(f.x0, f.z0, f.x1, f.z1, 3.95, top, { st: ST.res, cl: CL.res, c: c, seed: sd, par: 1, noMap: true }); mapBox(gr.x0, gr.z0, gr.x1, gr.z1, top);
+          pbox(f.x0, f.z0, f.x1, f.z1, 3.95, top, { st: sd % 5 < 2 ? ST.hist : ST.res, cl: CL.res, c: c, seed: sd, par: 1, noMap: true }); mapBox(gr.x0, gr.z0, gr.x1, gr.z1, top);
           pceil(f.x0, f.z0, f.x1, f.z1, 3.95, shade(c, 0.8));
-          [a0 + 0.3, a1 - 0.3].forEach(function (u) { var x = ax ? u : (g === 'W' ? f.x0 + 0.3 : f.x1 - 0.3), z = ax ? (g === 'N' ? f.z0 + 0.3 : f.z1 - 0.3) : u, w = wp(x, z), F = frameAt(x, z); wbox(w[0], w[1], F.ca, F.sa, 0.3, 0.3, 0.15, 3.95, 0, c, M0, c, M0, 99, 99, true); });
+          var cols = [a0 + 0.3, a1 - 0.3], nm = DET > 0 ? Math.max(0, Math.round((a1 - a0) / 4.6) - 1) : 0, q; for (q = 1; q <= nm; q++) cols.push(a0 + 0.3 + (a1 - a0 - 0.6) * q / (nm + 1));   // 騎樓的柱子：兩端加中間每四公尺多一根
+          cols.forEach(function (u) { var x = ax ? u : (g === 'W' ? f.x0 + 0.3 : f.x1 - 0.3), z = ax ? (g === 'N' ? f.z0 + 0.3 : f.z1 - 0.3) : u, w = wp(x, z), F = frameAt(x, z); wbox(w[0], w[1], F.ca, F.sa, 0.3, 0.3, 0.15, 3.95, 0, c, M0, c, M0, 99, 99, true); });
+          if (DET > 0.5) {   // 樓頂正面的山花（一小段高起來的女兒牆）；臨商店街的掛一塊直招牌，晚上亮
+            var m = (a0 + a1) / 2, hw2 = (a1 - a0) * 0.22, ox = g === 'W' ? f.x0 : g === 'E' ? f.x1 : 0, oz = g === 'N' ? f.z0 : g === 'S' ? f.z1 : 0, sg = g === 'N' || g === 'W' ? 1 : -1;
+            if (ax) pbox(m - hw2, oz + (sg > 0 ? 0 : -0.5), m + hw2, oz + (sg > 0 ? 0.5 : 0), top, top + 1.5, { c: shade(c, 1.03), noMap: true }); else pbox(ox + (sg > 0 ? 0 : -0.5), m - hw2, ox + (sg > 0 ? 0.5 : 0), m + hw2, top, top + 1.5, { c: shade(c, 1.03), noMap: true });
+            if (sides[g] && sd % 3 < 2) { var sc = ACC[sd % ACC.length], u2 = a0 + 1.6;
+              if (ax) { pbox(u2 - 0.15, oz + (sg > 0 ? -1 : 0.1), u2 + 0.15, oz + (sg > 0 ? -0.1 : 1), 4.6, 7.8, { c: sc, noMap: true }); pglow(u2, oz - sg * 0.7, 6.2, sc, 4, 6); }
+              else { pbox(ox + (sg > 0 ? -1 : 0.1), u2 - 0.15, ox + (sg > 0 ? -0.1 : 1), u2 + 0.15, 4.6, 7.8, { c: sc, noMap: true }); pglow(ox - sg * 0.7, u2, 6.2, sc, 4, 6); }
+            }
+          }
         });
       });
       var I = inset(B, dep + 2.5); if (I.x1 - I.x0 > 18 && I.z1 - I.z0 > 18) G.rows(I, d, r, res, {});
@@ -1718,7 +1736,7 @@
     }
     /* 花市：一進門是掛紅燈籠的門樓，裡面幾排花檔（紅白篷、一桌一桌的花），兩旁是桃花樹和年桔 */
     ZG.huashi = function (z, P, r) {
-      var cx = (P.x0 + P.x1) / 2, FL = [[232, 150, 170], [214, 84, 80], [240, 206, 96], [236, 150, 84], [176, 146, 204], [240, 236, 228]], i, k, paths = [], rows = [P.z0 + 22, P.z0 + 44, P.z0 + 66, P.z0 + 88].filter(function (q) { return q < P.z1 - 26; });
+      var cx = (P.x0 + P.x1) / 2, FL = [[232, 150, 170], [214, 84, 80], [240, 206, 96], [236, 150, 84], [176, 146, 204], [240, 236, 228]], i, k, paths = [], rows = [0, 1, 2, 3, 4, 5, 6, 7].map(function (q) { return P.z0 + 14 + q * 13; }).filter(function (q) { return q < P.z1 - 26; });   // 一排排花檔，排與排之間是走道
       pslab(P.x0, P.z0, P.x1, P.z1, 0.15, C.plaza, m4(ST.pave, 0, 0, 0));
       [-1, 1].forEach(function (s) { plathe(cx + s * 7, P.z1 - 8, [[0.5, 0.15], [0.5, 0.9], [0.34, 0.9], [0.34, 7]], 6, { c: [176, 70, 60] }); pglow(cx + s * 4, P.z1 - 8, 5.2, [240, 112, 86], 4, 3); });
       pbox(cx - 8, P.z1 - 8.4, cx + 8, P.z1 - 7.6, 6, 7.2, { c: [176, 70, 60], noMap: true }); pbox(cx - 9, P.z1 - 9, cx + 9, P.z1 - 7, 7.2, 7.3, { c: [112, 146, 122], roof: 'gable', rc: [112, 146, 122], rise: 1.1, noMap: true });
@@ -1729,10 +1747,12 @@
           if (i % 3 === 1) pglow(x + 2.3, zz, 2.2, [240, 170, 110], 4, 3);
         }
         mapBox(P.x0 + 8, zz - 1.3, cx - 6, zz + 1.3, 2.6); mapBox(cx + 6, zz - 1.3, P.x1 - 6, zz + 1.3, 2.6);
-        if (j) paths.push([cx, rows[j - 1] + 11, cx, zz + 11]);
+        if (j) paths.push([cx, rows[j - 1] + 6.5, cx, zz + 6.5]);
       });
-      for (i = 0; i < 8; i++) [P.x0 + 4.6, P.x1 - 4.6].forEach(function (x, s) { var zz = P.z0 + 12 + i * 13; if (zz > P.z1 - 14) return; if (i % 2) plathe(x, zz, [[0.4, 0.15], [0.55, 0.7], [0.9, 1.3], [0.6, 2.1], [0.05, 2.4]], 6, { c: [236, 170, 84] }); else { var w = wp(x, zz); tree(w[0], w[1], 4.6, 1.9, [236, 172, 190], false); } });
-      var hub = [cx, P.z1 - 16], last = rows.length ? rows[0] + 11 : P.z0 + 20; paths.push([cx, rows.length ? rows[rows.length - 1] + 11 : last, hub[0], hub[1]]);
+      for (i = 0; i < 8; i++) [P.x0 + 4.6, P.x1 - 4.6].forEach(function (x, s) { var zz = P.z0 + 14 + i * 13; if (zz > P.z1 - 14) return; if (i % 2) plathe(x, zz, [[0.4, 0.15], [0.55, 0.7], [0.9, 1.3], [0.6, 2.1], [0.05, 2.4]], 6, { c: [236, 170, 84] }); else { var w = wp(x, zz); tree(w[0], w[1], 4.6, 1.9, [236, 172, 190], false); } });
+      for (i = 0; i < 9; i++) { pglow(P.x0 + 10 + i * ((P.x1 - P.x0 - 20) / 8), P.z1 - 12, 4.6, [240, 112, 86], 3.4, 3); pglow(cx - 3, P.z0 + 14 + i * 11, 4.4, [240, 112, 86], 3, 3); pglow(cx + 3, P.z0 + 19 + i * 11, 4.4, [240, 112, 86], 3, 3); }   // 一串串紅燈籠
+      if (DET > 0.5) rows.forEach(function (zz, j) { [P.x0 + 4.6, P.x1 - 4.6].forEach(function (x, s) { var pz = zz + 6.5; pquad(x - 1.6, pz - 3, x + 1.6, pz + 3, 0.5, FL[(j + s * 2) % 6], M0); pbox(x - 1.7, pz - 3.1, x + 1.7, pz + 3.1, 0.15, 0.45, { c: [176, 150, 122], noMap: true }); }); });   // 兩側靠邊的花床
+      var hub = [cx, P.z1 - 16], last = rows.length ? rows[0] + 6.5 : P.z0 + 20; paths.push([cx, rows.length ? rows[rows.length - 1] + 6.5 : last, hub[0], hub[1]]);
       return { pos: [cx, (P.z0 + P.z1) / 2], top: 6, hub: hub, spots: [hub, [cx, last]], gates: [[cx, P.z1, hub[0], hub[1]]], paths: paths };
     };
     /* 廣州塔（小蠻腰）：兩頭寬、中間收腰的塔身，頂上一根天線；晚上塔身一圈一圈的彩燈 */
@@ -1740,9 +1760,13 @@
       var cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2, H = 450 * hs, n = 16, i, prof = [], RB = [[236, 120, 120], [240, 176, 110], [236, 220, 130], [140, 204, 150], [130, 180, 226], [176, 146, 220]];
       function rad(t) { return t < 0.62 ? 12 + 18 * Math.pow((0.62 - t) / 0.62, 1.5) : 12 + 6 * Math.pow((t - 0.62) / 0.38, 1.5); }
       for (i = 0; i <= n; i++) prof.push([rad(i / n), 0.15 + H * i / n]);
-      plathe(cx, cz, prof, 20, { st: ST.curtain, cl: CL.office, c: [188, 198, 208], seed: 41 });
+      plathe(cx, cz, prof.map(function (q) { return [q[0] * 0.8, q[1]]; }), 20, { st: ST.curtain, cl: CL.office, c: [188, 198, 208], seed: 41 });
+      if (DET > 0) { var w0 = wp(cx, cz), NB = DET > 0.5 ? 24 : 12;   // 外面一圈鋼格：直的鋼柱從底圈斜著接到頂圈（轉 110 度），自然收出腰身；再套幾道環
+        for (i = 0; i < NB; i++) { var a0 = i / NB * TAU, a1 = a0 + 1.92; beam(w0[0] + Math.cos(a0) * 30, 0.15, w0[1] + Math.sin(a0) * 30, w0[0] + Math.cos(a1) * 18, 0.15 + H, w0[1] + Math.sin(a1) * 18, 0.9, [226, 228, 230]); }
+        [0.12, 0.3, 0.5, 0.7, 0.88].forEach(function (t) { var rr = Math.sqrt(Math.pow((1 - t) * 30, 2) + Math.pow(t * 18, 2) + 2 * t * (1 - t) * 540 * Math.cos(1.92)) + 0.5; lathe(w0[0], w0[1], [[rr, 0.15 + H * t - 0.6], [rr, 0.15 + H * t + 0.6]], 20, [226, 228, 230], M0); });
+      }
       plathe(cx, cz, [[18, 0.15 + H], [19.5, 0.15 + H + 3], [0.05, 0.15 + H + 3.2]], 20, { c: [176, 184, 192] }); plathe(cx, cz, [[2.4, H + 3], [1.4, H + 70], [0.5, 604 * hs]], 6, { c: [200, 204, 208] });
-      for (i = 1; i < 12; i++) { var t = i / 12, a = i * 1.3; pglow(cx + Math.cos(a) * rad(t), cz + Math.sin(a) * rad(t), H * t, RB[i % 6], 9, 6); pglow(cx - Math.cos(a) * rad(t), cz - Math.sin(a) * rad(t), H * t, RB[(i + 3) % 6], 9, 6); }
+      for (i = 1; i < 12; i++) { var t = i / 12, a = i * 1.3; var gr = Math.sqrt(Math.pow((1 - t) * 30, 2) + Math.pow(t * 18, 2) + 2 * t * (1 - t) * 540 * Math.cos(1.92)) + 1; [0, 1, 2, 3].forEach(function (q) { pglow(cx + Math.cos(a + q * 1.571) * gr, cz + Math.sin(a + q * 1.571) * gr, H * t, RB[(i + q) % 6], 8, 6); }); }
       pglow(cx, cz, 604 * hs, [232, 120, 110], 9, 5); mapBox(cx - 21, cz - 21, cx + 21, cz + 21, H);
       for (i = 0; i < 12; i++) { var b = i / 12 * TAU; ptree(cx + Math.cos(b) * 46, cz + Math.sin(b) * 46, 7, 2.6); }
       return { pos: [cx, cz], top: H + 6 };
@@ -1765,7 +1789,8 @@
       pslab(P.x0, P.z0, P.x1, P.z1, 0.15, shade(C.green, 1.0), m4(ST.grass, 0, 0, 0), shade(C.walk, 0.95));
       pbox(cx - 20, cz - 12, cx + 20, cz + 12, 0.15, 2.2, { st: ST.stone, c: [156, 150, 144], cr: [170, 166, 160] }); y = 2.2;
       for (k = 0; k < 5; k++) { phall(cx - 15 + k * 1.1, cz - 8 + k * 0.7, cx + 15 - k * 1.1, cz + 8 - k * 0.7, y, { h: 3.4, rc: TILE.green, gab: k === 4, noMap: true, ov: 1.5, bay: 3.6, rise: k === 4 ? 0 : 2.4 }); y += 4.3; }
-      scatterTrees(inset(P, 4), 16, r, function (x, zz) { return Math.abs(x - cx) < 26 && Math.abs(zz - cz) < 20; }, 7, 10);
+      plathe(cx + 38, cz + 24, [[3.2, 0.15], [2.6, 2.2], [1.6, 3.4], [1.9, 4.6], [1.1, 6.2], [0.5, 7.4], [0.05, 7.8]], 7, { c: [206, 202, 194], map: true }); [[-1.8, 0.6], [1.6, 1], [0.2, -1.8]].forEach(function (q) { plathe(cx + 38 + q[0] * 1.3, cz + 24 + q[1] * 1.3, [[0.9, 0.15], [0.8, 1.5], [0.5, 2.6], [0.05, 3]], 6, { c: [214, 210, 202] }); });   // 五羊石像（簡化成一大四小的石頭）
+      scatterTrees(inset(P, 4), 16, r, function (x, zz) { return (Math.abs(x - cx) < 26 && Math.abs(zz - cz) < 20) || Math.hypot(x - cx - 38, zz - cz - 24) < 8; }, 7, 10);
       return { pos: [cx, cz], top: y + 4 };
     };
     /* 中山紀念堂：八角形的大堂、兩重藍琉璃瓦的頂，前面一座門廊；堂前是草坪 */
@@ -1785,6 +1810,9 @@
       pbox(cx - 10, zn, cx + 10, zs - 8, 0.15, 17, { st: ST.stone, c: G, roof: 'gable', rc: [112, 118, 124], rise: 9, cl: CL.flood });
       [-1, 1].forEach(function (s) { pbox(cx + s * 8.5 - 4.5, zs - 9, cx + s * 8.5 + 4.5, zs, 0.15, 27, { st: ST.stone, c: G, cl: CL.flood }); pfrust(cx + s * 8.5, zs - 4.5, 4.3, 4.3, 27, 0.05, 0.05, SP, { c: shade(G, 0.94), noMap: true, top: false }); });
       pbox(cx - 4, zs - 8.5, cx + 4, zs - 0.4, 0.15, 21, { st: ST.stone, c: G, roof: 'gable', rc: [112, 118, 124], rise: 4, cl: CL.flood });
+      [-8.5, 0, 8.5].forEach(function (dx) { parch(cx + dx, zs - (dx ? 0 : 0.4), dx ? 1.6 : 2.2, 0.15, dx ? 5.2 : 6.6, true, 1, PALC.dark, M0, true); });   // 正面三個尖拱門
+      var rw = wp(cx, zs - 0.33), rd = wallDir(cx, zs, 0, 1), k2; for (k2 = 0; k2 < 10; k2++) { var b0 = k2 / 10 * TAU, b1 = (k2 + 1) / 10 * TAU, W0 = wp(cx + Math.cos(b0) * 3, zs - 0.33), W1 = wp(cx + Math.cos(b1) * 3, zs - 0.33); M.qo([rw[0], 13.5, rw[1]], [W0[0], 13.5 + Math.sin(b0) * 3, W0[1]], [W1[0], 13.5 + Math.sin(b1) * 3, W1[1]], [W1[0], 13.5 + Math.sin(b1) * 3, W1[1]], k2 % 2 ? [150, 170, 196] : [196, 160, 150], 0, 0, 1, 1, m4(0, 0, CL.office, 0), rd[0], 0, rd[1]); }   // 玫瑰花窗
+      if (DET > 0) for (k2 = 0; k2 < 5; k2++) [-1, 1].forEach(function (s) { var bz = zn + 4 + k2 * ((zs - 12 - zn) / 5); pbox(cx + s * 10 + (s > 0 ? 0 : -1.6), bz, cx + s * 10 + (s > 0 ? 1.6 : 0), bz + 1.4, 0.15, 12, { st: ST.stone, c: G, noMap: true }); });   // 兩側的扶壁
       [-1, 1].forEach(function (s) { ptree(cx + s * 30, zs - 20, 8, 2.8); ptree(cx + s * 44, zs - 6, 8, 2.8); });
       return { pos: [cx, (zn + zs) / 2], top: SP };
     };
@@ -2222,7 +2250,7 @@
       else P = { x0: R[0] + halfW('x', R[0], (R[1] + R[3]) / 2), x1: R[2] - halfW('x', R[2], (R[1] + R[3]) / 2), z0: R[1] + halfW('z', R[1], (R[0] + R[2]) / 2), z1: R[3] - halfW('z', R[3], (R[0] + R[2]) / 2) };
       z.P = P; z.info = ZG[z.type] ? ZG[z.type](z, P, r) : null;
     });
-    (def.links || []).forEach(function (l) { if (l.type === 'bridge') bridge(l); });
+    (def.links || []).forEach(function (l) { if (l.type === 'bridge') { bridge(l); if (l.lit || l.lm === 'cable') bridgeExtras(l); } });
     mark('zones');
     // 界外：低細節的街廓，讓城市一路延伸到霧裡
     (function outskirts() {
