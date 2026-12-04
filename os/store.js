@@ -73,7 +73,7 @@
   var ROWS = [['chat', '基礎聊天'], ['adv', '進階聊天'], ['multi', '多角色回覆'], ['memory', '記憶整理'], ['proactive', '主動訊息'], ['social', 'AI 社交生成'], ['voice', '語音分鐘'], ['image', 'AI 生圖'], ['ownApi', '自訂 API'], ['noAds', '去除廣告']];
   var TERMS = [['month', '月費'], ['quarter', '季費'], ['year', '年費']];
   var MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  var S = { name: '', chan: lsGet('warmth.store.chan', ''), buyOpt: null, coins: null, wallet: null, walletErr: '', tasks: null, taskSt: '', pack: 'c30', watch: null, tab: 'member', cat: 'all', q: null, qErr: '', st: null, orders: null, owned: {}, term: {}, planIdx: 0 };
+  var S = { name: '', chan: lsGet('warmth.store.chan', ''), buyOpt: null, coins: null, wallet: null, walletErr: '', walletOff: false, tasks: null, taskSt: '', pack: 'c30', watch: null, tab: 'member', cat: 'all', q: null, qErr: '', st: null, orders: null, owned: {}, term: {}, planIdx: 0 };
   function plan(id) { for (var i = 0; i < DATA.plans.length; i++) if (DATA.plans[i].id === id) return DATA.plans[i]; return DATA.plans[0]; }
   function item(sku) { for (var i = 0; i < DATA.items.length; i++) if (DATA.items[i].sku === sku) return DATA.items[i]; return null; }
 
@@ -725,10 +725,12 @@
       '<div class="wl-month"><small>本月收入 / 支出</small><span class="num" data-n="month">' + (m ? sg(m.i, '+') + ' / ' + sg(m.o, '−') : '—') + '</span></div></div>' +
       '<div class="wl-pair' + (wide ? ' stack' : '') + '">' + cell('paid', '充值虹幣', w ? w.paid : null) + cell('free', '贈送虹幣', w ? w.bonus : null) + '</div></section>';
   }
+  function off() { return !!((S.st && S.st.missing) || S.walletOff); }      // 後端的函式還沒部署（狀態或 /wallet 回 404）
   function whyHtml() {
-    var m = !OF || !OF.base ? '這個網站沒有設定官方後端。' : !OF.signedIn ? '登入餘溫之後才能充值。'
-      : S.wallet || !S.walletErr ? '' : S.st && S.st.missing ? '虹幣服務還沒開放（營運方還沒部署後端），所以現在看不到餘額。' : '現在讀不到錢包（' + S.walletErr + '）。';
-    return m ? '<p class="wl-why" id="stwhy">' + esc(m) + '</p>' : '';
+    var m = !OF || !OF.base ? '這個網站沒有設定官方後端。' : S.wallet ? '' : off() ? '虹幣服務還沒開放，現在看不到餘額。' : !OF.signedIn ? '登入餘溫之後才能充值。'
+      : !S.walletErr ? '' : S.walletErr === '讀不到錢包' ? '現在讀不到錢包。' : '現在讀不到錢包（' + S.walletErr + '）。';
+    var again = !!m && signed() && !S.wallet && !off() && !!S.walletErr;      // 讀失敗（不是還沒開放）才給「再試一次」
+    return m ? '<p class="wl-why" id="stwhy">' + esc(m) + (again ? '<button type="button" class="wl-retry in" data-s="walletretry">再試一次</button>' : '') + '</p>' : '';
   }
   function giftHtml() {
     var w = S.wallet, gift = w && w.welcome && w.welcome.amount && !w.welcome.claimed ? w.welcome.amount : 0;
@@ -753,9 +755,8 @@
   function tasksHtml() {
     var T = S.tasks, st = S.taskSt, right = '', busy = false, body;
     var none = function (m, more) { return '<p class="wl-none">' + m + '</p>' + (more || ''); };
-    if (!OF || !OF.base) body = none('任務還沒開放。');
+    if (!OF || !OF.base || !OF.tasks || st === 'off' || off()) body = none('任務還沒開放。');
     else if (!OF.signedIn || st === 'auth') body = none('登入之後會顯示今天的任務。');
-    else if (!OF.tasks || st === 'off' || (S.st && S.st.missing)) body = none('任務還沒開放。');
     else if (T && T.tasks) {
       right = '<small class="num">' + (T.left > 0 ? '今天還能領 ' + nf(T.left) + ' 虹幣' : T.tasks.length ? '今天的都領完了' : '') + '</small>';
       body = !T.tasks.length ? none('今天沒有任務') : '<div class="wl-tasks">' + T.tasks.map(function (t) {
@@ -785,7 +786,7 @@
       '<div class="wl-io"><div><small>本月收入</small><b class="num">' + (m ? sg(m.i, '+') : '—') + '</b></div><div><small>本月支出</small><b class="num">' + (m ? sg(m.o, '−') : '—') + '</b></div></div>' +
       (m && m.part ? '<p class="wl-foot">這個月的紀錄超過 200 筆，上面只加了最近的 200 筆。</p>' : '') +
       (tx.length ? '<div class="wl-txl">' + tx.map(function (x) { return txRow(x, true); }).join('') + '</div>'
-        : '<p class="wl-none">' + (!OF || !OF.base ? '沒有紀錄可以顯示。' : !OF.signedIn ? '登入之後會顯示在這裡。' : w ? '還沒有紀錄。' : S.walletErr ? '現在讀不到紀錄。' : '讀取中…') + '</p>') + '</section>';
+        : '<p class="wl-none">' + (!OF || !OF.base || (!w && off()) ? '沒有紀錄可以顯示。' : !OF.signedIn ? '登入之後會顯示在這裡。' : w ? '還沒有紀錄。' : S.walletErr ? '現在讀不到紀錄。' : '讀取中…') + '</p>') + '</section>';
   }
   var WSEC = ['stbal', 'stwhy', 'stgift', 'stacts', 'sttasks', 'stio'];
   function walletHtml() { return balHtml() + whyHtml() + giftHtml() + actsHtml() + tasksHtml() + ioHtml(); }
@@ -852,7 +853,8 @@
       '<p class="st-note">付款有問題、扣款了卻沒到帳，把訂單代碼給營運方查。「虹幣錢包」App 裡的虹幣是送給角色的遊戲幣，和這裡充值的帳號虹幣分開。</p>';
     view.innerHTML = '<div>' + html + '</div>';
     if (!signed()) return;
-    loadWallet(); loadTasks();
+    if (!(S.st && S.st.missing)) loadWallet();                        // 後端還沒部署就不用再問一次
+    loadTasks();
   }
   // 讀錢包（餘額、最近 200 筆、本月收支）。同時只有一個請求在跑；quiet＝背景更新，失敗不跳提示
   var walletP = null;
@@ -860,15 +862,15 @@
     if (walletP) return walletP;
     walletP = OF.wallet(200).then(function (w) {
       var popped = S.coins != null && w.coins > S.coins;
-      walletP = null; S.wallet = w; S.txAll = w; S.coins = w.coins; S.walletErr = '';
+      walletP = null; S.wallet = w; S.txAll = w; S.coins = w.coins; S.walletErr = ''; S.walletOff = false;
       if (w.packs) DATA.packs = w.packs;
       if (S.tab !== 'topup') return;
       var y = view.scrollTop; renderTopupSoft(); view.scrollTop = y;
       if (popped) coinPop(0, null, 'pop');
     }, function (e) {
-      walletP = null; S.walletErr = e && e.message ? e.message : '讀不到錢包';
-      if (S.tab === 'topup' && !S.wallet) { var y = view.scrollTop; renderTopupSoft(); view.scrollTop = y; }
-      if (!quiet && !(S.st && S.st.missing)) toast(S.walletErr);
+      walletP = null; S.walletErr = e && e.message ? e.message : '讀不到錢包'; S.walletOff = !!(e && e.status === 404);
+      if (S.tab === 'topup' && !S.wallet) { var y = view.scrollTop; renderTopupSoft(); view.scrollTop = y; }     // 原因寫在卡片下面那一行，不再跳提示
+      else if (!quiet && S.wallet && !off()) toast('現在更新不了錢包，畫面上是剛才讀到的數字');
     });
     return walletP;
   }
@@ -929,7 +931,7 @@
     });
     if (only) return;
     var tg = view.querySelector('.st-tiers'), bt = view.querySelector('[data-s="buy"][data-kind="coins"]');
-    if (tg) { tmp.innerHTML = tiersHtml(); tg.parentNode.replaceChild(tmp.firstChild, tg); }
+    if (tg) { tmp.innerHTML = tiersHtml(); if (tmp.firstChild && tmp.firstChild.outerHTML !== tg.outerHTML) tg.parentNode.replaceChild(tmp.firstChild, tg); }   // 沒變就不換（不打斷正在按的那一格）
     if (bt) { bt.setAttribute('data-sku', S.pack); bt.textContent = buyLabel(); }
     var pay = document.querySelector('.st-pay span'); if (pay) pay.textContent = payNote();
   }
@@ -949,7 +951,7 @@
       '<div class="st-list" id="sttxl"><div class="st-empty">讀取中…</div></div><button type="button" class="st-btn" data-s="close">好</button>', '消費明細');
     if (S.txAll) draw(S.txAll);
     if (!OF || !OF.signedIn) { var el0 = document.getElementById('sttxl'); if (el0) el0.innerHTML = '<div class="st-empty">登入之後會顯示在這裡。</div>'; return; }
-    OF.wallet(200).then(function (w) { S.txAll = w; draw(w); }, function (e) { var el = document.getElementById('sttxl'); if (el) el.innerHTML = '<div class="st-empty">' + esc(e && e.message ? e.message : '讀不到紀錄') + '</div>'; });
+    OF.wallet(200).then(function (w) { S.txAll = w; draw(w); }, function (e) { var el = document.getElementById('sttxl'); if (el && !S.txAll) el.innerHTML = '<div class="st-empty">' + esc(off() || (e && e.status === 404) ? '虹幣服務還沒開放。' : e && e.message ? e.message : '讀不到紀錄') + '</div>'; });
   }
   // 消費上限與未成年保護：調低馬上生效；調高、取消、關掉要等 24 小時
   function limitsSheet() {
@@ -1044,6 +1046,7 @@
     else if (a === 'txlist') txSheet();
     else if (a === 'task') claimTask(b);
     else if (a === 'taskretry') { S.taskSt = 'load'; renderTopupSoft('sttasks'); loadTasks(); }
+    else if (a === 'walletretry') { b.disabled = true; b.textContent = '讀取中…'; loadWallet(); }
     else if (a === 'txf') txSheet(b.getAttribute('data-k'));
     else if (a === 'exchange') { closeSheet(); setTab('shop'); toast('兌換中心：主題、素材、會員都可以直接用虹幣開通'); }
     else if (a === 'limits') limitsSheet();
