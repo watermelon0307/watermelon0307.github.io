@@ -24623,7 +24623,7 @@ function ywMemPut(e, A, t, i) {
   if (!P.prefs && t.kind === "preference") return "off";
   if (P.sensitive && ywSens.test(String(t.content ?? ""))) {
     try {
-      const m = $s(e, A, { ...t, state: "待你同意", source: i.source, sourceMessageId: i.sourceMessageId });
+      const m = $s(e, A, { ...t, state: "待你同意", source: i.source, sourceMessageId: i.sourceMessageId, sourceQuote: i.sourceQuote });
       e.db.run("UPDATE memories SET retracted_at = ? WHERE id = ?", e.now().getTime(), m.id);
     } catch (x) {
     }
@@ -24883,9 +24883,11 @@ const EpA = `你是記憶整理員。閱讀下面這段「角色」與「對方�
 - valence／arousal：這件事發生當下對方的情緒，各是 0 到 1 的數字（valence 0＝很難過、1＝很開心；arousal 0＝很平靜、1＝很激動）；看不出來就不要填。
 - why：只有重要的事（importance 4 以上）才寫，用角色第一人稱寫一句「為什麼我會記住這件事」，40 字內；其他不要填。
 - 既有的事有了新進展，就寫成一條完整的新敘述（包含原本的事和現在的進展），不要另外寫一條「舊的已經不成立」。
-- 也整理「還沒結束的事」（約好要做、等結果、還在煩惱的事），以及哪些舊的未結事項已經結束。
+- 也整理「還沒結束的事」（約好要做、等結果、還在煩惱的事），以及哪些舊的未結事項已經結束。每件可以附上 importance（1–5）、arousal（0–1，對方提起時的情緒強度）；有明確日期就寫 date（YYYY-MM-DD，照輸入裡的「今天」推算），沒有就留空。
+- quote：每條記憶都附上它出自對方哪句話，逐字抄一小段（20 字內，不要改字、不要加引號）；出自角色自己的話、或看不出出自哪句，就留空。
+- corrections：只有對方「明確」說輸入裡「既有記憶」的某一條是錯的（例：你記錯了、不是 A 是 B、我沒這樣說過），或明確說那件事已經改變（例：我已經搬家了、我不在那裡上班了），才寫進來。ref 用既有記憶的代號；quote 逐字抄對方更正的那句話；content 寫更正後完整的新敘述；why 填 wrong（原本就記錯了）或 changed（以前是真的，現在變了）。只是相似、補充細節、聊到不同的事、開玩笑或假設的話，都不算更正。已經寫進 corrections 的事，不要再寫進 memories。沒有就給空陣列。
 - milestones：這段聊天裡如果出現值得做成「回憶卡」的里程碑（告白、第一次吵架、和好、約定的紀念日、對方明確說出的重要喜好），列出來；沒有就給空陣列。title 是 10 字內的標題，line 是 40 字內、當時的一句話或一個畫面。日常閒聊不算里程碑，寧缺勿濫。`, QpA = `只輸出 JSON，格式：
-{"memories":[{"content":"…","state":"…","importance":3,"kind":"event|fact|preference|promise","valence":0.5,"arousal":0.5,"why":"…"}],"unresolved_add":["…"],"unresolved_close":["既有未結事項的 id"],"thread":"一兩句話：這段聊到哪、結束時的氛圍","milestones":[{"title":"…","line":"…"}]`;
+{"memories":[{"content":"…","state":"…","importance":3,"kind":"event|fact|preference|promise","valence":0.5,"arousal":0.5,"why":"…","quote":"…"}],"corrections":[{"ref":"c1","quote":"…","content":"…","state":"…","why":"wrong|changed"}],"unresolved_add":[{"content":"…","importance":3,"arousal":0.5,"date":"","quote":"…"}],"unresolved_close":["既有未結事項的 id"],"thread":"一兩句話：這段聊到哪、結束時的氛圍","milestones":[{"title":"…","line":"…"}]`;
 function dpA(e) {
   const A = [e.emotion ? TmA(e.track) : "", e.growth ? LfA : "", e.facts ? smA : ""].filter(Boolean), t = [e.emotion ? '"interaction":{…}' : "", e.growth ? '"relationship":{…}' : "", e.facts ? '"facts":[…]' : ""].filter(Boolean);
   return `${EpA}${e.speech ? `
@@ -24902,7 +24904,7 @@ async function u$(e, A, t, i) {
   if (B.name === "mock") {
     let L = 0;
     for (const J of i.filter((R) => R.sender === "user")) if (/我(最)?(喜歡|討厭|愛|不吃|不喜歡|怕|想要)|我的生日|我在(準備|考|找)|考試|面試|生病|感冒|搬家|分手|離職|新工作|養了/.test(J.content)) {
-      const R = ywMemPut(e, t, { content: `${a}說：「${J.content.slice(0, 80)}」`, state: "", importance: 3 }, { source: "chat", sourceMessageId: J.id });
+      const R = ywMemPut(e, t, { content: `${a}說：「${J.content.slice(0, 80)}」`, state: "", importance: 3 }, { source: "chat", sourceMessageId: J.id, sourceQuote: J.content.replace(/\s+/g, " ").slice(0, 80) });
       (R === "added" || R === "updated") && L++;
     }
     const x = i.filter((J) => J.sender === "user").slice(-2).map((J) => J.content).join("；");
@@ -24910,35 +24912,48 @@ async function u$(e, A, t, i) {
       const J = i.filter((R) => R.sender === "user" && R.kind === "text" && [...R.content].length >= 12).length;
       J && bx(e, t, { deep: Math.min(5, J) });
     }
+    I && !C && ywMindBond(e, t, null, { deep: Math.min(5, i.filter((R) => R.sender === "user" && R.kind === "text" && [...R.content].length >= 12).length) });
     return I && ZD(e, t), I && pi(n) && Xf(e, t), L;
   }
-  const c = pc(e, t), E = I && hc(n) && !C, d = I && pi(n), f = d ? vMA(e, t) : "", m = await B.stream({ purpose: "task", maxTokens: 2e3, system: dpA({ emotion: E, growth: d, track: wi(e, n), facts: I, speech: oi(e) }), messages: [{ role: "user", content: `角色：${n.name}
+  const c = pc(e, t), ywM = ywMindOn(), ywC = ywM && ywMP(e, t).longTerm ? ywM.candidates(Kl(e, t).filter((L) => Of(L.kind)), r, 10) : [], E = I && hc(n) && !C, d = I && pi(n), f = d ? vMA(e, t) : "", m = await B.stream({ purpose: "task", maxTokens: 2e3, system: dpA({ emotion: E, growth: d, track: wi(e, n), facts: I, speech: oi(e) }), messages: [{ role: "user", content: `角色：${n.name}
 對方：${a}${f ? `
 ${f}` : ""}
 
+今天：${Ye(e.now())}（${SJ[e.now().getDay()]}）
+
 既有未結事項：
 ${c.map((L) => `- [${L.id}] ${L.content}`).join(`
-`) || "（無）"}
+`) || "（無）"}${ywC.length ? `
+
+${ywM.candidateBlock(ywC)}` : ""}
 
 聊天內容：
 ${r}` }], mock: { kind: "extract" } }), p = ms(m);
   if (!p) return 0;
-  let y = 0;
+  let y = 0, ywF = 0;
+  if (ywC.length && Array.isArray(p.corrections)) for (const F of ywM.parseCorrections(p.corrections, ywC, i)) ywMindFix(e, t, F) && ywF++;
+  const ywS = (L) => {
+    const q = ywM && typeof L.quote == "string" ? ywM.findQuote(L.quote, i, { min: 0.6 }) : null;
+    return q ? { source: "chat", sourceMessageId: q.id, sourceQuote: q.quote } : { source: "chat", sourceMessageId: g };
+  };
   const S = $fA((p.memories ?? []).filter((L) => L && typeof L.content == "string" && L.content.trim()), e.data.tuning.dedup);
   for (const L of S) {
-    const x = ywMemPut(e, t, L, { source: "chat", sourceMessageId: g });
+    const x = ywMemPut(e, t, L, ywS(L));
     (x === "added" || x === "updated") && y++;
   }
-  for (const L of p.unresolved_add ?? []) L && Um(e, t, L);
+  for (const L of p.unresolved_add ?? []) {
+    const u = ywM ? ywM.parseLoop(L, e.now().getTime()) : typeof L == "string" && L.trim() ? { content: L } : null, q = u && ywM && u.quote ? ywM.findQuote(u.quote, i, { min: 0.6 }) : null;
+    u && Um(e, t, u.content, u.dueAt ?? null, { importance: u.importance ?? null, arousal: u.arousal ?? null, sourceMessageId: q ? q.id : g });
+  }
   for (const L of p.unresolved_close ?? []) jm(e, L);
-  p.thread && KF(e, A, p.thread), y && Wi(e, t, "memory", `記下了 ${y} 件事`, S.map((L) => L.content).join("；")), I && ZD(e, t);
+  p.thread && KF(e, A, p.thread), y && Wi(e, t, "memory", `記下了 ${y} 件事`, S.map((L) => L.content).join("；")), ywF && Wi(e, t, "memory", `更正了 ${ywF} 件事`, "舊的版本留在記憶館裡，標成已更正"), I && ZD(e, t);
   const b = Ye(e.now());
   for (const L of I ? (p.milestones ?? []).slice(0, 2) : []) {
     const x = String(L?.title ?? "").trim().slice(0, 30), J = String(L?.line ?? "").trim().slice(0, 40);
     !x || !J || B$(e, t, x) || $s(e, t, { kind: "milestone", content: `${x}：${J}`, state: "", importance: 5, source: "chat", sourceMessageId: g, card: { title: x, date: b, line: J, sourceMessageId: g, conversationId: A } });
   }
   return I && p.facts && !C && lmA(e, p.facts), E && p.interaction && await wJ(e, t, p.interaction).catch(() => {
-  }), d && (p.relationship && bx(e, t, C ? hpA(p.relationship) : p.relationship), Xf(e, t)), y;
+  }), d && (p.relationship && bx(e, t, C ? hpA(p.relationship) : p.relationship), Xf(e, t)), I && !C && ywMindBond(e, t, E ? p.interaction : null, d ? p.relationship : null), y;
 }
 function hpA(e) {
   return !e || typeof e != "object" || Array.isArray(e) ? e : { ...e, harsh: 0, landmine: false };
