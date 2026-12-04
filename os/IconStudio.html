@@ -120,6 +120,8 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
 .hdp { border-radius: 20px; padding: 12px 12px 10px; margin-top: 12px; }
 .hdp-h { display: flex; flex-direction: column; gap: 2px; margin: 0 2px 10px; }
 .hdp-h b { font-size: 14px; } .hdp-h small { font-size: 11px; line-height: 15px; color: #B7C3E2; }
+.clp { margin-bottom: 14px; } .clp .clrow { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; } .clp .clrow img { height: 92px; border-radius: 10px; flex: none; }
+.clp .clg { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .clp .clg button { height: 34px; padding: 0 12px; border-radius: 17px; font-size: 12.5px; } .clp .clg button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px currentColor; }
 .hdgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
 .hds { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; text-align: center; }
 .hds > b { font-size: 12px; font-weight: 700; }
@@ -175,6 +177,7 @@ html.is-embed .toast { top: 14px; }
   <section class="sheet gls" id="sheet" aria-modal="true" role="dialog" aria-labelledby="shTitle"></section>
   <input type="file" id="file" accept="image/*" hidden>
   <input type="file" id="hdfile" accept="image/*" hidden>
+  <input type="file" id="clfile" accept="image/*" multiple hidden>
   <div class="toast gls" id="toast" role="status" aria-live="polite"></div>
 </div>
 <script>
@@ -288,6 +291,69 @@ html.is-embed .toast { top: 14px; }
     var g = cv.getContext('2d'); g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
     return cv.toDataURL('image/jpeg', 0.82);
   }
+  // ---------- 拼貼圖一鍵換圖示：選幾張拼貼圖，自動找出格線切開，依序放到每個 App（圖只存在這台裝置，不會上傳） ----------
+  var CL = null;   // { imgs: [Image], grid: 'auto' | 'c×r' }
+  var CL_ORDER = function () { var seen = {}, out = []; DOCK.concat(PV, Object.keys(I.APPS)).forEach(function (id) { if (I.APPS[id] && !seen[id]) { seen[id] = 1; out.push(id); } }); return out; };
+  // 找格線：拼貼圖的格子之間顏色會突然跳一下。量每一直行／橫列和隔壁差多少，看 2、3、4 等分的位置是不是都特別高
+  function clGuess(img) {
+    var W = 300, H = Math.max(1, Math.round(img.naturalHeight * W / img.naturalWidth)), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var g = cv.getContext('2d'); g.drawImage(img, 0, 0, W, H);
+    var d; try { d = g.getImageData(0, 0, W, H).data; } catch (e) { return [1, 1]; }
+    var px = function (x, y) { return (y * W + x) * 4; };
+    var df = function (a, b) { return Math.abs(d[a] - d[b]) + Math.abs(d[a + 1] - d[b + 1]) + Math.abs(d[a + 2] - d[b + 2]); };
+    // D[x]：第 x 和 x+1 直行平均差多少；C[x]：有多少比例的橫列在這裡差很多
+    var prof = function (n, m, at) { var D = [], C = []; for (var i = 0; i < n - 1; i++) { var s = 0, c = 0; for (var j = 0; j < m; j++) { var v = df(at(i, j), at(i + 1, j)); s += v; if (v > 24) c++; } D.push(s / m); C.push(c / m); } return [D, C]; };
+    var col = prof(W, H, function (i, j) { return px(i, j); }), row = prof(H, W, function (i, j) { return px(j, i); });
+    var seam = function (P, b) {   // b 附近 ±3 找最像接縫的位置：比兩旁明顯跳、而且大部分都有跳
+      var D = P[0], C = P[1], best = 0;
+      for (var x = b - 3; x <= b + 3; x++) {
+        if (x < 3 || x > D.length - 4) continue;
+        var nb = (D[x - 3] + D[x - 2] + D[x + 2] + D[x + 3]) / 4 + 2, r = D[x] / nb;
+        if (C[x] >= 0.4 && r > best) best = r;
+      }
+      return best;
+    };
+    var pick = function (P, len) {
+      var sc = {}; [2, 3, 4].forEach(function (k) { var m = Infinity; for (var i = 1; i < k; i++) m = Math.min(m, seam(P, Math.round(len * i / k) - 1)); sc[k] = m; });
+      if (sc[4] > 2 && sc[2] > 2 && sc[3] <= 2) return sc[4] > 2.5 && seam(P, Math.round(len / 4) - 1) > 2 ? 4 : 2;
+      return sc[3] > 2 ? 3 : sc[2] > 2 ? 2 : 1;
+    };
+    return [pick(col, W), pick(row, H)];
+  }
+  function clTiles(img, c, r) {
+    var w = img.naturalWidth / c, h = img.naturalHeight / r, out = [];
+    for (var yy = 0; yy < r; yy++) for (var xx = 0; xx < c; xx++) {
+      var side = Math.min(w, h) * 0.96, sx = xx * w + (w - side) / 2, sy = yy * h + (h - side) / 2, cv = document.createElement('canvas'); cv.width = cv.height = 256;   // 每格內縮一點，不會切到隔壁格的邊
+      var g = cv.getContext('2d'); g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, 256, 256); g.drawImage(img, sx, sy, side, side, 0, 0, 256, 256);
+      out.push(cv.toDataURL('image/jpeg', 0.88));
+    }
+    return out;
+  }
+  function clGrids() { return CL.imgs.map(function (img) { if (CL.grid === 'auto') return clGuess(img); var p = CL.grid.split('x'); return [+p[0], +p[1]]; }); }
+  function clPanel() {
+    if (!CL) return '<div class="hdp gc clp"><div class="hdp-h"><b>用拼貼圖做全部圖示</b><small>選一張或好幾張拼貼圖（例如 3×3 的氛圍圖），自動切成一格一格，依序放到每個 App。圖只存在這台裝置，不會上傳。</small></div>' +
+      '<button class="gbtn bigbtn" data-clpick="1" style="font-size:13.5px;margin-top:0">選拼貼圖</button></div>';
+    var gs = clGrids(), n = gs.reduce(function (a, g) { return a + g[0] * g[1]; }, 0);
+    var opt = [['auto', '自動判斷'], ['2x2', '2×2'], ['2x3', '2×3'], ['3x3', '3×3'], ['3x4', '3×4'], ['4x4', '4×4'], ['1x1', '不切']];
+    return '<div class="hdp gc clp"><div class="hdp-h"><b>用拼貼圖做全部圖示</b><small>' + CL.imgs.length + ' 張圖，切成 ' + gs.map(function (g) { return g[0] + '×' + g[1]; }).join('、') + '，共 ' + n + ' 格；' + CL_ORDER().length + ' 個 App' + (n < CL_ORDER().length ? '，不夠的會從頭輪流' : '') + '</small></div>' +
+      '<div class="clrow">' + CL.imgs.map(function (img) { return '<img alt="" src="' + img.src + '">'; }).join('') + '</div>' +
+      '<div class="clg">' + opt.map(function (o) { return '<button class="gbtn" data-clgrid="' + o[0] + '" aria-pressed="' + (CL.grid === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      '<button class="gbtn bigbtn" data-clgo="1" style="font-size:13.5px">套用到全部圖示</button><button class="gbtn bigbtn" data-clx="1" style="font-size:13px;margin-top:8px;height:40px">取消</button></div>';
+  }
+  function clGo() {
+    var gs = clGrids(), tiles = [];
+    CL.imgs.forEach(function (img, i) { tiles = tiles.concat(clTiles(img, gs[i][0], gs[i][1])); });
+    if (!tiles.length) return;
+    var ids = CL_ORDER(), jobs = ids.map(function (id, i) { var u = tiles[i % tiles.length]; return I.images.set(id, u).then(function () { imgs[id] = u; return id; }, function () { return null; }); });
+    Promise.all(jobs).then(function (done) {
+      done = done.filter(Boolean);
+      if (!done.length) { toast('這台裝置沒辦法存圖片'); return; }
+      snapshot();
+      done.forEach(function (id) { cfg.apps[id] = Object.assign({}, cfg.apps[id] || {}, { mode: 'image', style: null, color: null, frame: 'shape', border: 'none', v: Date.now() % 100000 }); Object.keys(cfg.apps[id]).forEach(function (k) { if (cfg.apps[id][k] === null) delete cfg.apps[id][k]; }); });
+      CL = null; render();
+      if (doApply()) toast(done.length + ' 個圖示換好了，已套用到主畫面');
+    });
+  }
   var hdTarget = '';
   function hdUpload(id, img) {
     if (id === 'home') { if (hdSetHome({ id: 'upload', bg: 'url("' + hdWall(img) + '") center / cover no-repeat', dim: 0 })) { toast('主畫面背景換好了'); renderBody(); renderPreview(); } return; }
@@ -310,7 +376,7 @@ html.is-embed .toast { top: 14px; }
   function paneStyle() {
     var groups = {}, order = [];
     I.STYLES.forEach(function (s) { if (!groups[s.g]) { groups[s.g] = []; order.push(s.g); } groups[s.g].push(s); });
-    return (hdOn() ? hdPanel() : '') + order.map(function (g) {
+    return (hdOn() ? hdPanel() : '') + clPanel() + order.map(function (g) {
       return '<div class="grp">' + esc(g) + '</div><div class="sgrid">' + groups[g].map(function (s) {
         var c = Object.assign({}, cfg, { style: s.id, apps: {} });
         return '<button class="scard gc" data-style="' + s.id + '" aria-pressed="' + (cfg.style === s.id) + '"><span class="ck"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div class="row">' + SAMPLE.map(function (id) { return iconHtml(id, c); }).join('') + '</div><b>' + esc(s.n) + '</b><small>' + esc(s.desc) + '</small></button>';
@@ -504,6 +570,10 @@ html.is-embed .toast { top: 14px; }
     if (t.dataset.hdup) { hdTarget = t.dataset.hdup; $('#hdfile').click(); return; }
     if (t.dataset.hdreset) { hdReset(t.dataset.hdreset); return; }
     if (t.dataset.hdwalls) { hdWalls(); return; }
+    if (t.dataset.clpick) { $('#clfile').click(); return; }
+    if (t.dataset.clgrid) { CL.grid = t.dataset.clgrid; renderBody(); return; }
+    if (t.dataset.clgo) { clGo(); return; }
+    if (t.dataset.clx) { CL = null; renderBody(); return; }
     if (t.dataset.shape) { set({ shape: t.dataset.shape }); return; }
     if (t.dataset.color !== undefined && !t.closest('.sheet')) { set({ color: t.dataset.color }); return; }
     if (t.dataset.deco) { set({ deco: t.dataset.deco }); return; }
@@ -547,6 +617,13 @@ html.is-embed .toast { top: 14px; }
     }
   });
   document.addEventListener('change', function (e) { if (e.target.dataset && e.target.dataset.range && ['scale', 'gloss', 'depth', 'shadow'].indexOf(e.target.dataset.range) >= 0) { snapshot(); renderBody(); } });
+  $('#clfile').addEventListener('change', function () {
+    var fs = Array.prototype.slice.call(this.files || [], 0, 8); this.value = '';
+    if (!fs.length) return;
+    var bad = fs.filter(function (f) { return !/^image\//.test(f.type || '') || f.size > 15 * 1024 * 1024; });
+    if (bad.length) { toast('只能選圖片，每張 15MB 以內'); return; }
+    Promise.all(fs.map(function (f) { return I.fileToDataURL(f).then(I.loadImage); })).then(function (list) { CL = { imgs: list, grid: 'auto' }; tab = 'style'; document.querySelectorAll('.tab').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === 'style')); }); renderBody(); $('#body').scrollTop = 0; }, function (err) { toast((err && err.message) || '讀不到這張圖片'); });
+  });
   $('#hdfile').addEventListener('change', function () {
     var f = this.files && this.files[0], id = hdTarget; this.value = ''; hdTarget = '';
     if (f && id) hdRead(f, function (img) { hdUpload(id, img); });
