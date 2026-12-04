@@ -380,7 +380,7 @@
       var tiles = (CS ? tile(' mist', 'th-mist', '', mist && !styled, '', CS.t('mist'), CS.t('mistSub'), null) : '') +
         tile(' mono', 'th-mono', '', c.mono && !styled, '', '單色玻璃', '黑白玻璃', null) +
         tile(' follow', 'th-follow', '', follow && !styled, X.art(fid), '跟著開場主題', '現在是' + ft.n, ft) +
-        X.list.map(function (t) { return tile('', 'th-pick', t.id, c.id === t.id && !styled, X.art(t.id), t.n, t.en + ' · ' + (X.locked && X.locked(t.id) ? '¥3 · 可預覽' : t.tag), t); }).join('');
+        X.list.map(function (t) { return tile('', 'th-pick', t.id, c.id === t.id && !styled, X.art(t.id), t.n, t.en + ' · ' + t.tag, t); }).join('');
       var inner = (LQ ? LQ.gallery() : '') + '<div class="wxt-grid' + (CS ? '' : ' ns') + '">' + tiles + '</div><div class="wxt-opts">' +
         toggleRow('th-chat', '聊天室也換', '氣泡、聊天背景跟著主題', c.chat) + toggleRow('th-mom', '朋友圈也換', '朋友圈的配色跟著主題', c.moments) +
         '<div class="wxt-hdr"><span><b>頭圖</b><small>' + (c.hdr ? '正在用自己的照片' : '主題插畫，也可以換成自己的照片') + '</small></span><button type="button" data-wx="th-hdr">' + (c.hdr ? '換一張' : '選照片') + '</button>' + (c.hdr ? '<button type="button" data-wx="th-hdr0">還原</button>' : '') + '</div>' +
@@ -788,7 +788,7 @@
       else if (a === 'wt-tab') { wtab = b.getAttribute('data-f'); paint(true); }
       else if (a === 'groups') { W.go('Group.html', b); }
       else if (a === 'themes') openGallery();
-      else if (a === 'th-pick') { var pid = b.getAttribute('data-p'); if (X.locked && X.locked(pid)) { X.ask(pid, W); return; } if (CS) WCS.set('warmth'); X.set({ id: pid, mono: false, follow: false }); afterTheme(true); }
+      else if (a === 'th-pick') { var pid = b.getAttribute('data-p'); if (CS) WCS.set('warmth'); X.set({ id: pid, mono: false, follow: false }); afterTheme(true); }
       else if (a === 'th-follow') { if (CS) WCS.set('warmth'); X.set({ id: '', mono: false, follow: true }); afterTheme(true); }
       else if (a === 'th-mono') { if (CS) WCS.set('warmth'); X.set({ id: '', mono: true, follow: false }); chatClear(); afterTheme(false); }
       else if (a === 'th-mist') { if (CS) WCS.set('warmth'); if (LQ && LQ.on() && window.WXL) window.WXL.set({ on: false }); X.set({ id: '', mono: false, follow: false }); chatClear(); afterTheme(false); }

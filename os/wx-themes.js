@@ -451,7 +451,7 @@
     T.forEach(function (t) {
       var P = t.p, wid = 'wxw_' + t.id;
       wall.push([wid, t.n, tex(t.id) + ' 0 0 / auto, radial-gradient(80% 40% at 50% 0%, ' + hexA(P.ac, t.dark ? 0.16 : 0.12) + ', transparent 70%), linear-gradient(180deg, ' + P.bg0 + ', ' + P.bg1 + ')', t.dark ? 'dark' : 'light']);
-      cth.push(['wxt_' + t.id, t.n, t.en + ' · ' + (t.tag || ''), t.dark ? 'night' : 'cream', t.chat.shape, t.chat.mine.slice(), t.chat.theirs.slice(), wid, t.chat.shape === 'pixel' || t.font === 'mono' ? 'round' : 'circle', locked(t.id) ? '¥3' : (t.tag || '主題')]);
+      cth.push(['wxt_' + t.id, t.n, t.en + ' · ' + (t.tag || ''), t.dark ? 'night' : 'cream', t.chat.shape, t.chat.mine.slice(), t.chat.theirs.slice(), wid, t.chat.shape === 'pixel' || t.font === 'mono' ? 'round' : 'circle', t.tag || '主題']);
     });
     return { cth: cth, wall: wall };
   }
@@ -470,47 +470,19 @@
     }];
   }
 
-  // ---------- 解鎖：24 套裡 20 套免費，另外 4 套在餘溫商城買（¥3／1,500 虹幣），買了永久解鎖 ----------
-  // 網站沒有接上官方後端（沒有商城）時不鎖。已擁有的清單快取在 localStorage 的 warmth.owned（商城買完也會更新）。
-  var FREE = ['dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor'], OWN = 'warmth.owned';
-  function official() { try { return (window.top && window.top.YWOfficial) || window.YWOfficial || null; } catch (e) { return window.YWOfficial || null; } }
-  function ownedList() { try { var l = JSON.parse(localStorage.getItem(OWN) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
-  function locked(id) { var o = official(); return !!(o && o.base && BY[id] && FREE.indexOf(id) < 0 && ownedList().indexOf('chat-' + id) < 0); }
-  function refreshOwned() {
-    var o = official(); if (!o || !o.base || !o.signedIn || !o.quota) return;
-    o.quota(true).then(function (q) { if (q && Array.isArray(q.items)) { try { localStorage.setItem(OWN, JSON.stringify(q.items)); } catch (e) { /* 略過 */ } try { window.dispatchEvent(new CustomEvent('wxt:owned')); } catch (e) { /* 略過 */ } } }, function () { /* 下次再問 */ });
-  }
-  setTimeout(refreshOwned, 1200);
-  // 點到還沒買的主題：說一聲，帶去商城預覽（可以先看再決定）
-  function ask(id, W) {
-    var t = BY[id]; if (!t) return;
-    if (W && W.toast) W.toast('「' + t.n + '」是付費主題（¥3），先帶你去商城預覽');
-    setTimeout(function () { if (W && W.go) W.go('Store.html#item=chat-' + id); }, 450);
-  }
-  // 聊天室的「外觀」、朋友圈的主題表也會選到這些主題：一樣先檢查
-  var guarded = false;
-  function guard(W) {
-    if (guarded || !W || !W.adapt) return;
-    guarded = true;
-    W.adapt('Main', function (inst) {
-      if (!inst || typeof inst.ctUse !== 'function' || inst.__wxtLock) return;
-      inst.__wxtLock = true;
-      var orig = inst.ctUse;
-      inst.ctUse = function (id) { var m = /^wxt_(.+)$/.exec(String(id || '')); if (m && locked(m[1])) { ask(m[1], W); return; } return orig.apply(this, arguments); };
-    });
-    W.adapt('Moments', function (inst) {
-      if (!inst || typeof inst.cfgSet !== 'function' || inst.__wxtLock) return;
-      inst.__wxtLock = true;
-      var orig = inst.cfgSet;
-      inst.cfgSet = function (k, v) { var m = k === 'theme' && /^wxt_(.+)$/.exec(String(v || '')); if (m && locked(m[1])) { ask(m[1], W); return; } return orig.apply(this, arguments); };
-    });
-  }
+  // ---------- 解鎖：2026-12 起 24 套聊天主題（含聊天背景）全部免費，不鎖、不賣 ----------
+  // locked／ask／guard／refreshOwned 留著同樣的名字給舊的呼叫端（os/wx.js、os/adapters.js），只是永遠不鎖。
+  var FREE = T.map(function (t) { return t.id; });
+  function locked() { return false; }
+  function refreshOwned() { /* 不用再查已擁有的主題 */ }
+  function ask() { /* 沒有付費主題了 */ }
+  function guard() { /* 沒有要擋的主題了 */ }
 
-  // ---------- 目前的選擇（還沒買的付費主題不算：退回跟著開場主題） ----------
+  // ---------- 目前的選擇 ----------
   function current() {
     var o = null; try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
     o = o && typeof o === 'object' ? o : {};
-    return { v: 1, id: BY[o.id] && !locked(o.id) ? o.id : '', mono: o.mono === true, follow: o.follow === true, hdr: typeof o.hdr === 'string' ? o.hdr : '', chat: o.chat !== false, moments: o.moments !== false };
+    return { v: 1, id: BY[o.id] ? o.id : '', mono: o.mono === true, follow: o.follow === true, hdr: typeof o.hdr === 'string' ? o.hdr : '', chat: o.chat !== false, moments: o.moments !== false };
   }
   // 預設是「霧」（os/chat-styles.css，不套任何插畫主題）。使用者在選擇器按了「跟著開場主題」（follow）才跟：
   // 深藍夢境配月光湖、蒸汽夢境配蒸汽波、聖誕配冬日溫室、情人節配巧克力情書、薔薇夜宴配絲絨薔薇

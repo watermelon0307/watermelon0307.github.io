@@ -25,8 +25,8 @@
     rate: 500,
     packs: [[6, 0], [30, 0], [68, 5], [98, 6], [128, 8], [198, 10], [328, 12], [648, 15]].map(function (c) { return { sku: 'c' + c[0], cny: c[0], coins: c[0] * 500, pct: c[1], bonus: Math.round(c[0] * 500 * c[1] / 100), first: c[0] !== 6 }; }),
     lens: [['minimal', '極簡模式', 'MINIMAL', 1, 50, 30], ['short', '簡短模式', 'SHORT', 51, 150, 50], ['daily', '日常模式', 'DAILY', 151, 300, 70], ['detailed', '細膩模式', 'DETAILED', 301, 600, 90], ['immersive', '沉浸模式', 'IMMERSIVE', 601, 1000, 150], ['story', '劇情模式', 'STORY', 1001, 2000, 300], ['novel', '長篇小說', 'NOVEL', 2001, 4000, 600]].map(function (l) { return { id: l[0], name: l[1], en: l[2], min: l[3], max: l[4], rc: l[5] }; }),
-    bundles: { starter: { title: '餘溫新手禮包', price: 12, coins: 5000, vouchers: 3, items: ['frame-halo', 'frame-stardust', 'widget-aurora'], desc: '5,000 虹幣＋聊天主題 ×3（任選）＋動態頭像框 ×2＋Widget 套裝 ×1' } },
-    callRc: 600, welcome: 3000, firstMode: 'tier', freeThemes: ['dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor'], minor: { single: 50, month: 200 },
+    bundles: { starter: { title: '餘溫新手禮包', price: 12, coins: 5000, items: ['frame-halo', 'frame-stardust', 'widget-aurora'], desc: '5,000 虹幣＋動態頭像框 ×2＋Widget 套裝 ×1' } },
+    callRc: 600, welcome: 3000, firstMode: 'tier', freeThemes: ['dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor', 'candy', 'crystal', 'backstage', 'cherry'], minor: { single: 50, month: 200 },
     plans: [
       { id: 'free', name: '初見', en: 'FREE', rank: 0, month: 0, quarter: 0, year: 0, limits: L(30, 0, 3, 2, 1, 3, 0, 0, false, false) },
       { id: 'lite', name: '晨曦', en: 'LITE', rank: 1, month: 20, quarter: 58, year: 220, limits: L(50, 2, 5, 2, 1, 5, 1, 0, false, true) },
@@ -36,7 +36,6 @@
       { id: 'infinity', name: '無垠', en: 'INFINITY', rank: 5, month: 168, quarter: 480, year: 1848, limits: L(500, 60, 100, 40, 20, 80, 8, 3, true, true) }
     ],
     shop: [
-      { id: 'chat', name: '聊天主題', en: 'CHAT THEME', preview: '免費預覽', tiers: [[3, '完整聊天主題：聊天室、消息列表、朋友圈一起換（另有 20 套免費主題可自選）']] },
       { id: 'desk', name: '桌面主題', en: 'WARMTH OS', preview: '免費預覽', tiers: [[6, '基礎桌面主題'], [12, '圖標與 Widget 套裝'], [18, '動態桌面及 Dock 動畫'], [28, '全系統沉浸式主題']] },
       { id: 'furniture', name: '3D 家具套裝', en: 'FURNITURE', preview: '3D 互動預覽', tiers: [[6, '小型家具套裝'], [12, '標準家具套裝'], [18, '完整房間家具'], [28, '大型主題家具及互動動畫']] },
       { id: 'board', name: '大型桌遊地圖', en: 'BOARD WORLD', preview: '地圖預覽', tiers: [[12, '標準主題地圖'], [18, '特殊事件地圖'], [22, '大型互動地圖'], [28, '完整世界地圖及專屬玩法']] },
@@ -63,11 +62,15 @@
       { sku: 'motion-basic', cat: 'motion', name: '動畫工作室素材包', en: 'Motion Kit', price: 30, desc: '粒子、動作模板、骨骼預設、轉場、運鏡、物理參數' }
     ]
   };
-  // 聊天主題（os/wx-themes.js 的 24 套）：20 套免費，另外 4 套每套 ¥3
-  var PAID_THEMES = [['candy', '糖果果凍', 'Digital Candy', '糖果'], ['crystal', '水晶訊號', 'Crystal Signal', '全息'], ['backstage', '後台通行證', 'Backstage', '工作證'], ['cherry', '櫻桃日記', 'Cherry Diary', '手帳']];
-  FALLBACK.items = PAID_THEMES.map(function (t) { return { sku: 'chat-' + t[0], cat: 'chat', name: t[1], en: t[2], price: 3, desc: t[3] + ' · 聊天室、消息、朋友圈一起換' }; }).concat(FALLBACK.items);
+  // 聊天主題（os/wx-themes.js 的 24 套）與聊天背景：2026-12 起全部免費，不在商城賣，「主題」分類只放一個免費主題的展示＋去套用的按鈕。
+  // 後端還沒更新時 /plans 可能還帶著 chat 分類與 chat-* 商品：載入時濾掉（見 noChat）
+  function noChat(d) {
+    if (!d) return d;
+    if (Array.isArray(d.items)) d.items = d.items.filter(function (it) { return it && it.cat !== 'chat'; });
+    if (Array.isArray(d.shop)) d.shop = d.shop.filter(function (c) { return c && c.id !== 'chat'; });
+    return d;
+  }
   var EXTRA = { 'bundle-starter': ['餘溫新手禮包', '已購買'], 'frame-halo': ['月暈流光', '動態頭像框'], 'frame-stardust': ['星塵環', '動態頭像框'], 'widget-aurora': ['極光玻璃', 'Widget 套裝'] };
-  function vouchers() { return Object.keys(S.owned).filter(function (k) { return /^voucher-chat-/.test(k); }).length; }
   var DATA = FALLBACK, LIVE = false;
   var TIERC = { free: '#9AAAC3', lite: '#F4C7A6', plus: '#9FE0CF', premium: '#AEC8F5', pro: '#C9B6FF', infinity: '#E9D7AE' };
   var ROWS = [['chat', '基礎聊天'], ['adv', '進階聊天'], ['multi', '多角色回覆'], ['memory', '記憶整理'], ['proactive', '主動訊息'], ['social', 'AI 社交生成'], ['voice', '語音分鐘'], ['image', 'AI 生圖'], ['ownApi', '自訂 API'], ['noAds', '去除廣告']];
@@ -191,11 +194,11 @@
 
   // ---------- 素材 ----------
   var CATS = [['all', '全部'], ['theme', '主題'], ['furniture', '家具'], ['board', '桌遊'], ['brush', '筆刷'], ['motion', '動畫']];
-  function inCat(it) { return S.cat === 'all' || it.cat === S.cat || (S.cat === 'theme' && (it.cat === 'chat' || it.cat === 'desk')); }
+  function inCat(it) { return S.cat === 'all' || it.cat === S.cat || (S.cat === 'theme' && it.cat === 'desk'); }
   function renderShop() {
     var list = DATA.items.filter(inCat);
     var hero = S.cat === 'all' || S.cat === 'furniture' ? item('furniture-rose') : S.cat === 'brush' ? item('brush-butter') : list[list.length - 1];
-    var shopCats = DATA.shop.filter(function (c) { return S.cat === 'all' ? false : c.id === S.cat || (S.cat === 'theme' && (c.id === 'chat' || c.id === 'desk')); });
+    var shopCats = DATA.shop.filter(function (c) { return S.cat === 'all' ? false : c.id === S.cat || (S.cat === 'theme' && c.id === 'desk'); });
     var html = '<div class="st-cats wk-cap-soft" role="group" aria-label="分類" data-wk-capsule="st-cats">' + CATS.map(function (c) { return '<button type="button" data-s="cat" data-k="' + c[0] + '" aria-pressed="' + (S.cat === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
       (hero ? '<button type="button" class="st-hero" data-s="item" data-sku="' + hero.sku + '"><div class="art">' + art(hero, true) + '</div><div class="txt"><small>' + esc(catName(hero.cat)) + '</small><h2>' + esc(hero.name) + '</h2><p>' + esc(hero.en || '') + '</p><div class="tags"><span class="p">¥' + hero.price + '</span><span>' + esc((catOf(hero.cat) || {}).preview || '預覽') + '</span><span>' + (S.owned[hero.sku] ? '已擁有' : '永久解鎖') + '</span></div></div></button>' : '') +
       '<div class="st-grid">' + list.filter(function (it) { return it !== hero; }).map(function (it) {
@@ -204,18 +207,18 @@
           '<div class="meta"><b>' + esc(it.name) + '</b><small>' + esc(it.desc) + '</small><div class="pr"><b>¥' + it.price + '</b><em>' + coins(it.price) + ' 虹幣</em></div></div></button>';
       }).join('') + '</div>' +
       shopCats.map(function (c) { return '<div class="st-h"><b>' + esc(c.name) + '</b><small>價位</small></div><div class="st-price-list">' + c.tiers.map(function (t) { return '<div><b>¥' + t[0] + '</b><span>' + esc(t[1]) + '</span><em>' + coins(t[0]) + ' 虹幣</em></div>'; }).join('') + '</div>'; }).join('') +
-      '<p class="st-note">素材買了就永久解鎖，不會因為會員到期而失效。商品頁可以先免費預覽；筆刷可以先試用 24 小時；聊天主題買了馬上能用。<b>這一版的素材是商城的示意（預覽可以玩），套用到聊天室、桌面、3D 房間的功能會跟著素材陸續上架。</b></p>';
+      '<p class="st-note">素材買了就永久解鎖，不會因為會員到期而失效。商品頁可以先免費預覽；筆刷可以先試用 24 小時；聊天主題與聊天背景全部免費。<b>這一版的素材是商城的示意（預覽可以玩），套用到聊天室、桌面、3D 房間的功能會跟著素材陸續上架。</b></p>';
     if (S.cat === 'all' || S.cat === 'theme') html += freeThemesHtml();
     html += soonHtml() + principlesHtml();
     view.innerHTML = '<div>' + html + '</div>';
   }
   function freeThemesHtml() {
-    var X = window.WXT, ids = DATA.freeThemes || FALLBACK.freeThemes;
-    if (!X) return '';
-    return '<div class="st-h"><b>免費主題</b><small>共 ' + ids.length + ' 套</small></div><div class="st-free">' + ids.map(function (id) {
-      var t = X.get(id); if (!t) return '';
-      return '<div class="t"><i style="background:' + X.art(id) + ' center/cover"></i><b>' + esc(t.n) + '</b><small>' + esc(t.en) + '</small></div>';
-    }).join('') + '</div><p class="st-note">免費主題直接在「消息 → 主題」或聊天室的「外觀」選；14 套基本配色也一直免費。' + (vouchers() ? '你有 <b>' + vouchers() + ' 張聊天主題兌換券</b>，點進任何一套付費主題就能用。' : '') + '</p>';
+    var X = window.WXT;
+    if (!X || !X.list) return '';
+    var list = X.list.filter(function (t) { return t && t.id; });
+    return '<div class="st-h"><b>聊天主題 · 全部免費</b><small>共 ' + list.length + ' 套</small></div><div class="st-free">' + list.map(function (t) {
+      return '<div class="t"><i style="background:' + X.art(t.id) + ' center/cover"></i><b>' + esc(t.n) + '</b><small>' + esc(t.en) + '</small></div>';
+    }).join('') + '</div><p class="st-note">聊天主題與聊天背景全部免費，不用購買：在「消息 → 主題」或聊天室的「外觀」直接套用；14 套基本配色也一直免費。</p>';
   }
   function soonHtml() {
     return '<div class="st-h"><b>準備中</b><small></small></div><div class="st-soon">' +
@@ -224,7 +227,7 @@
   }
   function principlesHtml() {
     return '<div class="st-h"><b>商城營運原則</b><small></small></div><ol class="st-rules">' +
-      '<li>聊天主題統一 ¥3（1,500 虹幣），稀有主題日後可能提高售價。</li><li>數位裝飾商品一次購買、永久使用；已經買過的不會重複扣費。</li><li>所有商品都有完整預覽，並標示人民幣等值價格。</li><li>不做付費隨機抽取，也不做強迫限時消費。</li><li>支援購買紀錄、消費上限與未成年消費保護。</li><li>AI 角色不會主動施壓要你充值或購買。</li><li>基礎聊天、資料管理與安全功能，不會因為沒付費而被不合理限制。</li></ol>';
+      '<li>聊天主題與聊天背景全部免費，不販售。</li><li>數位裝飾商品一次購買、永久使用；已經買過的不會重複扣費。</li><li>所有商品都有完整預覽，並標示人民幣等值價格。</li><li>不做付費隨機抽取，也不做強迫限時消費。</li><li>支援購買紀錄、消費上限與未成年消費保護。</li><li>AI 角色不會主動施壓要你充值或購買。</li><li>基礎聊天、資料管理與安全功能，不會因為沒付費而被不合理限制。</li></ol>';
   }
   function catOf(id) { for (var i = 0; i < DATA.shop.length; i++) if (DATA.shop[i].id === id) return DATA.shop[i]; return null; }
   function catName(id) { var c = catOf(id); return c ? c.name : ''; }
@@ -268,9 +271,7 @@
       '<div style="display:flex;gap:8px;margin-top:14px">' +
         (it.cat === 'brush' && !owned && !trying ? '<button type="button" class="st-btn" style="margin:0" data-s="trial" data-sku="' + sku + '" data-name="' + esc(it.name) + '">試用 24 小時</button>' : '') +
         (it.cat === 'brush' && (owned || trying) ? '<button type="button" class="st-btn" style="margin:0" data-s="paint" data-b="' + bid + '">去畫室畫畫看</button>' : '') +
-        (!owned && it.cat === 'chat' && vouchers() ? '<button type="button" class="st-btn" style="margin:0" data-s="redeem" data-sku="' + sku + '">用兌換券（剩 ' + vouchers() + ' 張）</button>' : '') +
         (owned ? '<button type="button" class="st-btn" style="margin:0" disabled>已擁有</button>' : '<button type="button" class="st-btn pri" style="margin:0" data-s="buy" data-kind="item" data-sku="' + sku + '">購買 ¥' + it.price + '</button>') + '</div>' +
-      (it.cat === 'chat' ? '<p class="st-note">買了馬上可以在「消息 → 主題」或聊天室的「外觀」套用：聊天室、消息列表、朋友圈一起換。</p>' : '') +
       (it.cat === 'brush' ? '<p class="st-note">試用 24 小時：會員免廣告直接試用；已確認成年的人看一支自願的廣告；還沒確認成年的不放廣告，每天可以免費試用一次。到期只會鎖回筆刷，畫好的作品不受影響；不會自動扣款。</p>' : '') +
       (it.cat === 'chat' ? '' : '<p class="st-note">預覽是示意，素材套用到桌面、3D 房間的功能會跟著素材上架。</p>'), it.name);
     mountPreview(it);
@@ -826,8 +827,8 @@
     var bd = (DATA.bundles || FALLBACK.bundles).starter; if (!bd) return '';
     var got = !!S.owned['bundle-starter'];
     return '<section class="st-starter' + (got ? ' got' : '') + '"><div class="t"><small>限購一次</small><b>' + esc(bd.title) + '</b></div>' +
-      '<ul><li>' + coin3d('paid', 24, true) + bd.coins.toLocaleString('en-US') + ' 虹幣</li><li><i class="g th"></i>聊天主題 ×' + bd.vouchers + '<small>任選</small></li><li><i class="g fr"></i>動態頭像框 ×2</li><li><i class="g wg"></i>Widget 套裝 ×1</li></ul>' +
-      '<button type="button" class="st-buy" data-s="' + (got ? 'shopthemes' : 'buy') + '" data-kind="bundle" data-sku="starter">' + (got ? '已購買 · 去用兌換券選主題' : '¥' + bd.price + ' 購買') + '</button></section>';
+      '<ul><li class="w">' + coin3d('paid', 24, true) + bd.coins.toLocaleString('en-US') + ' 虹幣</li><li><i class="g fr"></i>動態頭像框 ×2</li><li><i class="g wg"></i>Widget 套裝 ×1</li></ul>' +
+      (got ? '<button type="button" class="st-buy" data-s="tab" data-t="me">已購買 · 去「我的」看素材</button>' : '<button type="button" class="st-buy" data-s="buy" data-kind="bundle" data-sku="starter">¥' + bd.price + ' 購買</button>') + '</section>';
   }
   function buyLabel() { var p = pack(S.pack); return '充值 ¥' + p.cny + ' · 到帳 ' + arrive(p).toLocaleString('en-US') + ' 虹幣'; }
   function renderTopup() {
@@ -993,8 +994,9 @@
           (o.status === 'pending' ? '<button type="button" class="x" data-s="cancel" data-v="' + esc(o.code) + '">取消</button>' : '') +
           '<span class="stt' + (o.status === 'paid' ? ' paid' : o.status === 'review' ? ' review' : '') + '">' + ({ pending: '待付款', review: '確認中', paid: o.kind === 'coins' ? '已到帳' : '已開通', cancelled: '已取消' }[o.status] || o.status) + '</span></div>';
       }).join('') + (r.pay && !r.online ? '<div class="st-empty" style="padding:12px 14px;text-align:left">' + esc(r.pay) + '</div>' : '') : '<div class="st-empty">還沒有訂單。</div>';
-      var vc = (r.items || []).filter(function (x) { return /^voucher-chat-/.test(x.sku); }).length;
-      we.innerHTML = (r.items || []).length ? (vc ? '<div class="st-li"><div><b>聊天主題兌換券 ×' + vc + '</b><small>任選一套付費聊天主題</small></div><button type="button" class="x" data-s="shopthemes">去選</button></div>' : '') + r.items.filter(function (x) { return !/^voucher-chat-/.test(x.sku); }).map(function (x) { var it = item(x.sku), ex = EXTRA[x.sku]; var gf = window.FrameGift && window.FrameGift.get(x.sku), on = gf && window.FrameGift.wearing() === x.sku;
+      // 聊天主題全部免費了：以前的兌換券（voucher-chat-*）和買過的聊天主題（chat-*）不再列出來
+      var shown = (r.items || []).filter(function (x) { return !/^(voucher-)?chat-/.test(x.sku); });
+      we.innerHTML = shown.length ? shown.map(function (x) { var it = item(x.sku), ex = EXTRA[x.sku]; var gf = window.FrameGift && window.FrameGift.get(x.sku), on = gf && window.FrameGift.wearing() === x.sku;
         return '<div class="st-li"><div><b>' + esc(it ? it.name : ex ? ex[0] : x.sku) + '</b><small>' + esc(gf ? gf.desc : it ? catName(it.cat) + ' · 永久' : ex ? ex[1] : '') + '</small></div>' +
           (gf ? '<button type="button" class="x' + (on ? ' paid' : '') + '" data-s="wear" data-v="' + esc(x.sku) + '">' + (on ? '拿下' : '戴上') + '</button>' : '') + '</div>'; }).join('') : '<div class="st-empty">還沒有素材。去「素材」逛逛，預覽都是免費的。</div>';
       (r.orders || []).forEach(function (o) { if ((o.status === 'pending' && o.method !== 'manual' && o.method !== 'tip') || o.status === 'review') { if (!S.watch) watchOrder(o.code, o.channel === 'alipay' || o.channel === 'wechat'); } });
@@ -1078,10 +1080,6 @@
         renderMe();
       }
     }
-    else if (a === 'redeem') {
-      var rs = b.getAttribute('data-sku'); b.disabled = true; b.textContent = '兌換中…';
-      OF.redeem(rs).then(function (r) { S.owned[rs] = 1; delete S.owned[Object.keys(S.owned).filter(function (k) { return /^voucher-chat-/.test(k); })[0]]; keepOwned(); toast('換到了「' + r.title + '」，剩 ' + r.left + ' 張兌換券'); openItem(rs); if (S.tab === 'shop') renderShop(); }, function (e) { b.disabled = false; b.textContent = '用兌換券'; toast(e && e.message ? e.message : '沒有兌換成功'); });
-    }
     else if (a === 'check') {
       var cc0 = b.getAttribute('data-v'); toast('檢查中…');
       OF.check(cc0).then(function (r) {
@@ -1124,7 +1122,7 @@
   }
   if (signed() && S.tab !== 'topup') loadWallet(true);                    // 別的分頁（確認購買）也要知道餘額；錢包分頁自己會讀
   if (OF && OF.base) {
-    OF.plans().then(function (d) { if (d && d.plans) { DATA = d; LIVE = true; if (S.tab === 'member' || S.tab === 'shop') setTab(S.tab); } }).catch(function () { /* 用備份 */ });
+    OF.plans().then(function (d) { if (d && d.plans) { DATA = noChat(d); LIVE = true; if (S.tab === 'member' || S.tab === 'shop') setTab(S.tab); } }).catch(function () { /* 用備份 */ });
     OF.status().then(function (st) {
       S.st = st;
       if (!OF.signedIn || !st || !st.ready) { if (S.tab !== 'shop') setTab(S.tab); return; }

@@ -66,6 +66,14 @@ SOFTWARE.
 - `os/fonts/`：從開場程式內嵌的字體取出的子集，給手機主畫面、靈動島與提示訊息用：
   - Jost（`jost-*.woff2`）：Copyright 2020 The Jost Project Authors，SIL Open Font License 1.1，全文在 `os/fonts/OFL-Jost.txt`。
   - Cormorant Garamond（`cormorant-garamond-*.woff2`）：Copyright 2015 The Cormorant Project Authors，SIL Open Font License 1.1，全文在 `os/fonts/OFL-CormorantGaramond.txt`。
+- `os/fonts/playfair-display-900.woff2`：Playfair Display Black（拉丁字元，取自 npm 套件 @fontsource/playfair-display 5.3.0，檔案沒有改動，保留字體名稱 "Playfair Display"），
+  給主畫面時鐘的「粗襯線」字體與「手繪灰」套裝用（CSS 裡叫 WarmthDidone）。Copyright 2017 The Playfair Display Project Authors，
+  SIL Open Font License 1.1（Reserved Font Name "Playfair Display"），全文在 `os/fonts/OFL-PlayfairDisplay.txt`。
+
+## 手繪灰套裝（`os/art/handdrawn/`）
+
+六張圖（四個 App 圖示、主畫面桌布、聊天背景）是餘溫自己畫的原創角色（圓滾滾的「餘溫小饅頭」和它的小星星夥伴），
+用程式產生的手繪抖動線條，沒有使用、描摹或改作任何他人的角色或圖檔。
 
 ## 頭像框素材包（`os/frame-pack/`）
 

@@ -514,6 +514,7 @@ a.st-btn { color: inherit; text-decoration: none; }
 .st-starter ul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
 .st-starter li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 14px; font-size: 12.5px; background: rgba(255, 255, 255, .04); }
 .st-starter li small { margin-left: auto; font-size: 10.5px; color: var(--vio); }
+.st-starter li.w { grid-column: 1 / -1; }
 .st-starter .g { flex: none; width: 24px; height: 24px; border-radius: 8px; }
 .st-starter .g.th { background: linear-gradient(135deg, #9CCBFF, #8E9CFF); }
 .st-starter .g.fr { border-radius: 50%; background: conic-gradient(from 0deg, #E9D7AE, #B9A5FF, #9FE0CF, #E9D7AE); box-shadow: inset 0 0 0 5px #141a2a; animation: stSpin 4s linear infinite; }

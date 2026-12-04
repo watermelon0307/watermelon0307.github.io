@@ -55,7 +55,7 @@
 //   POST /llm/spend                   { kind: member|item, sku } 用虹幣買（要登入）
 //   GET  /llm/wallet                  虹幣餘額（充值／贈送分開）、最近的進出、充值檔位與還能首充雙倍的檔位（要登入）
 //   GET  /llm/limits、POST /llm/limits  消費上限與未成年保護（調低馬上生效，調高或關掉 24 小時後生效）
-//   POST /llm/redeem                  { sku } 用聊天主題兌換券換一套付費主題
+//   POST /llm/redeem                  （停用）聊天主題已經全部免費，兌換券不再使用 → 410
 //   POST /llm/welcome                 領初見新人禮（每個帳號一次）
 //   GET  /llm/tasks                   今天的每日任務 { day, left, tasks: [{ id, title, reward, progress, goal, state: todo|ready|claimed }] }（要登入；要先執行 20261207_warmth_tasks.sql）
 //   POST /llm/tasks/claim             { id } 領任務獎勵（贈送虹幣；同一個任務一天一次）→ { ok, reward, coins, paid, bonus, day, left, tasks }
@@ -112,9 +112,10 @@ const PACK = Object.fromEntries(PACKS.map((p) => [p.sku, p]));
 // 營運後台「收款碼」分頁上傳的微信收款碼圖片優先；WARMTH_TIP_WECHAT_CODE 可以換內容；WARMTH_TIP_CODES=off 整個關掉。
 // 營運方提供的「余温app」微信經營收款碼（2026-12 換上）
 export const TIP_WECHAT_CODE = "https://payapp.wechatpay.cn/sjt/qr/AQHgxNOEsxnJNl_lSYS_UfIJ";
-// 禮包：每個帳號只能買一次。coins＝充值虹幣；vouchers＝聊天主題兌換券（任選付費主題）；items＝一起解鎖的素材
-export const BUNDLES: Record<string, { title: string; price: number; coins: number; vouchers: number; items: string[]; desc: string }> = {
-  starter: { title: "餘溫新手禮包", price: 12, coins: 5000, vouchers: 3, items: ["frame-halo", "frame-stardust", "widget-aurora"], desc: "5,000 虹幣＋聊天主題 ×3（任選）＋動態頭像框 ×2＋Widget 套裝 ×1" },
+// 禮包：每個帳號只能買一次。coins＝充值虹幣；items＝一起解鎖的素材
+// （2026-12 起聊天主題全部免費，禮包不再送聊天主題兌換券；之前送出的 voucher-chat-* 留在資料表裡，只是不再有用）
+export const BUNDLES: Record<string, { title: string; price: number; coins: number; items: string[]; desc: string }> = {
+  starter: { title: "餘溫新手禮包", price: 12, coins: 5000, items: ["frame-halo", "frame-stardust", "widget-aurora"], desc: "5,000 虹幣＋動態頭像框 ×2＋Widget 套裝 ×1" },
 };
 
 // 聊天長度（回覆篇幅）：每一種一個價格（虹幣／次）。免費額度內不扣虹幣（只照長度多算一點點數），
@@ -138,22 +139,21 @@ export const lenPoints = (l: Len) => Math.max(1, Math.round(l.rc / 70));
 // 未成年保護：單筆、每月最多花多少錢（人民幣）
 export const MINOR = { single: 50, month: 200 };
 export const SHOP = [
-  { id: "chat", name: "聊天主題", en: "CHAT THEME", preview: "免費預覽", tiers: [[3, "完整聊天主題：聊天室、消息列表、朋友圈一起換（另有 20 套免費主題可自選）"]] },
   { id: "desk", name: "桌面主題", en: "WARMTH OS", preview: "免費預覽", tiers: [[6, "基礎桌面主題"], [12, "圖標與 Widget 套裝"], [18, "動態桌面及 Dock 動畫"], [28, "全系統沉浸式主題"]] },
   { id: "furniture", name: "3D 家具套裝", en: "FURNITURE", preview: "3D 互動預覽", tiers: [[6, "小型家具套裝"], [12, "標準家具套裝"], [18, "完整房間家具"], [28, "大型主題家具及互動動畫"]] },
   { id: "board", name: "大型桌遊地圖", en: "BOARD WORLD", preview: "地圖預覽", tiers: [[12, "標準主題地圖"], [18, "特殊事件地圖"], [22, "大型互動地圖"], [28, "完整世界地圖及專屬玩法"]] },
   { id: "brush", name: "繪畫筆刷", en: "BRUSH STUDIO", preview: "試用 24 小時", tiers: [[6, "基礎材質筆刷"], [8, "進階仿真筆刷"], [10, "特殊效果筆刷"], [12, "高精度複合材質筆刷"]] },
   { id: "motion", name: "動畫素材包", en: "MOTION STUDIO", preview: "素材展示", tiers: [[30, "粒子特效、動作模板、骨骼預設、轉場動畫、攝影機運鏡、物理參數預設"]] },
 ] as const;
-// 聊天主題（os/wx-themes.js 的 24 套）：開放 20 套免費，另外 4 套每套 ¥3（1,500 虹幣），稀有主題日後可能提高售價。
-// 14 套基本配色與 Liquid 不在這裡（一直免費）。
-export const FREE_THEMES = ["dune", "moonlake", "neonrain", "sakura", "seoul", "y2k", "strawberry", "midnight", "angel", "velvet", "archive", "pixel", "ocean", "vapor", "winter", "choco", "forest", "aurora", "ink", "harbor"];
-const PAID_THEMES: [string, string, string, string][] = [
-  ["candy", "糖果果凍", "Digital Candy", "糖果"], ["crystal", "水晶訊號", "Crystal Signal", "全息"], ["backstage", "後台通行證", "Backstage", "工作證"], ["cherry", "櫻桃日記", "Cherry Diary", "手帳"],
-];
+// 聊天主題（os/wx-themes.js 的 24 套）與聊天背景：2026-12 起全部免費，不在商城賣，也不用兌換券。
+// 以前賣過的 4 套（chat-candy、chat-crystal、chat-backstage、chat-cherry）：不能再買（下單、用虹幣買都回 410），
+// 已經付款的舊訂單照樣能開通（不會出錯）；退款見 supabase/migrations/20261211_warmth_free_chat_themes.sql。
+export const FREE_THEMES = ["dune", "moonlake", "neonrain", "sakura", "seoul", "y2k", "strawberry", "midnight", "angel", "velvet", "archive", "pixel", "ocean", "vapor", "winter", "choco", "forest", "aurora", "ink", "harbor", "candy", "crystal", "backstage", "cherry"];
+const isChatTheme = (sku: string) => /^chat-/.test(sku);
+const OLD_CHAT_SKUS = ["chat-candy", "chat-crystal", "chat-backstage", "chat-cherry"];
+const CHAT_FREE_MSG = "聊天主題已經全部免費了，直接在「消息 → 主題」或聊天室的「外觀」套用就好，不用購買";
 // 商品：sku＝分類-編號。價格以這裡為準（前端只是顯示）。
 export const ITEMS: { sku: string; cat: string; name: string; en?: string; price: number; desc: string }[] = [
-  ...PAID_THEMES.map(([id, name, en, tag]) => ({ sku: "chat-" + id, cat: "chat", name, en, price: 3, desc: tag + " · 聊天室、消息、朋友圈一起換" })),
   { sku: "desk-dawn", cat: "desk", name: "晨霧桌面", en: "Dawn Mist", price: 6, desc: "基礎桌面主題" },
   { sku: "desk-iris", cat: "desk", name: "虹膜圖標組", en: "Iris Icons", price: 12, desc: "圖標與 Widget 套裝" },
   { sku: "desk-aurora", cat: "desk", name: "極光 Dock", en: "Aurora Dock", price: 18, desc: "動態桌面及 Dock 動畫" },
@@ -561,6 +561,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       return { amount: bd.price, title: bd.title };
     }
     if (kind === "item") {
+      if (isChatTheme(sku)) return { error: CHAT_FREE_MSG, status: 410 };
       const it = ITEM[sku];
       if (!it) return { error: "沒有這個商品", status: 400 };
       const own = await db("warmth_entitlements?user_id=eq." + uid + "&sku=eq." + encodeURIComponent(sku) + "&select=sku");
@@ -819,21 +820,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     await db("warmth_orders", { method: "POST", body: JSON.stringify({ code, user_id: who.uid, kind, sku, title: pr.title, amount_cny: pr.amount, method: "coins", status: "paid", paid_at: new Date().toISOString() }) });
     return json(req, 200, { ok: true, code, title: pr.title, coins: r.coins });
   }
-  // 聊天主題兌換券（新手禮包送的）：換一套付費聊天主題，留一筆 0 元的紀錄
-  async function redeem(req: Request, who: { uid: string }) {
-    const b = await req.json().catch(() => ({})), sku = String(b.sku || ""), it = ITEM[sku];
-    if (!it || it.cat !== "chat") return json(req, 400, { error: "兌換券只能換聊天主題" });
-    const own = await db("warmth_entitlements?user_id=eq." + who.uid + "&sku=eq." + encodeURIComponent(sku) + "&select=sku");
-    if (own && own.length) return json(req, 409, { error: "你已經擁有這套主題了" });
-    const vs = (await db("warmth_entitlements?user_id=eq." + who.uid + "&sku=like." + encodeURIComponent("voucher-chat-*") + "&select=sku")) || [];
-    for (const v of vs) {
-      const del = await db("warmth_entitlements?user_id=eq." + who.uid + "&sku=eq." + encodeURIComponent(v.sku), { method: "DELETE" });   // 同時兩個請求：只有一個刪得到
-      if (!del || !del.length) continue;
-      await grant(who.uid, "item", sku);
-      await db("warmth_orders", { method: "POST", body: JSON.stringify({ code: genCode(), user_id: who.uid, kind: "item", sku, title: it.name + "（兌換券）", amount_cny: 0, method: "voucher", status: "paid", paid_at: new Date().toISOString() }) });
-      return json(req, 200, { ok: true, sku, title: it.name, left: vs.length - 1 });
-    }
-    return json(req, 402, { error: "沒有聊天主題兌換券了" });
+  // 聊天主題兌換券：聊天主題已經全部免費，兌換券停用（以前送出的 voucher-chat-* 留著不動，不會出錯）
+  async function redeem(req: Request, _who: { uid: string }) {
+    return json(req, 410, { error: CHAT_FREE_MSG, code: "themes_free" });
   }
   async function orders(req: Request, who: { uid: string }) {
     const list = await db("warmth_orders?user_id=eq." + who.uid + "&select=code,kind,sku,title,amount_cny,status,method,channel,note,created_at,paid_at&order=created_at.desc&limit=30");
@@ -1214,8 +1203,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const mark = await db("warmth_entitlements", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ user_id: uid, sku: "bundle-" + sku, source: "order" }) });
       if (!mark || !mark.length) return;                                // 已經開通過（重送）：不重複給
       if (bd.coins) await rpc("warmth_coins_add", { p_user: uid, p_amount: bd.coins, p_bonus: 0, p_kind: "topup", p_ref: ref || "bundle-" + sku, p_note: bd.title });
-      const add = [...bd.items, ...Array.from({ length: bd.vouchers }, (_, i) => `voucher-chat-${sku}-${i + 1}`)];
-      for (const x of add) await db("warmth_entitlements", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ user_id: uid, sku: x, source: "bundle" }) });
+      for (const x of bd.items) await db("warmth_entitlements", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ user_id: uid, sku: x, source: "bundle" }) });
       return;
     }
     const rows = await db("warmth_members?user_id=eq." + uid + "&select=*");
@@ -1234,7 +1222,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const start = m.tier === pid && cur > now ? cur : now;
       Object.assign(m, { tier: pid, tier_until: pid === "free" ? null : new Date(start + d * 86400_000).toISOString() });
     } else if (kind === "item") {
-      if (!ITEM[sku]) throw new Error("沒有這個商品");
+      // 以前賣的聊天主題：改成免費之前就付了款的訂單（Stripe／支付寶晚到的通知、營運方補開通）照樣記一筆，不要報錯
+      if (!ITEM[sku] && !OLD_CHAT_SKUS.includes(sku)) throw new Error("沒有這個商品");
       await db("warmth_entitlements", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ user_id: uid, sku, source: "order" }) });
       return;
     }
