@@ -111,7 +111,8 @@ async function warm() {
 // 剛發現網站有新版（某一頁問伺服器拿到的是新的那份）：接下來兩分鐘，js／css 也都問過伺服器才用，不會新頁配舊程式
 let newAt = 0;
 const updating = () => Date.now() - newAt < 120000;
-const fresh = (res, ms) => { const d = Date.parse(res.headers.get("Date") || ""); return d > 0 && Date.now() - d < ms; };
+// 存下來的時間（伺服器的 Date）在 ms 之內。裝置時鐘比伺服器慢兩分鐘以上時一律當作不新，照樣去問（不會因為時鐘錯了一直用舊的）
+const fresh = (res, ms) => { const d = Date.parse(res.headers.get("Date") || ""), age = Date.now() - d; return d > 0 && age > -120000 && age < ms; };
 function cond(hit) {
   const h = {}, et = hit.headers.get("ETag"), lm = hit.headers.get("Last-Modified");
   if (et) h["If-None-Match"] = et; else if (lm) h["If-Modified-Since"] = lm;
@@ -164,7 +165,7 @@ async function page(event, req, url) {
     let res;
     if (hit) {   // 存過：帶著 ETag 問（沒變＝304，用存的這份）
       res = await fetch(key, { headers: cond(hit), credentials: "same-origin" });
-      if (res.status === 304) return asDoc(hit, 0, same);
+      if (res.status === 304 || res.status >= 500) return asDoc(hit, 0, same);   // 沒變；或伺服器暫時出錯：用上次那份
       if (res.redirected || res.type !== "basic") return fetch(req);
       if (res.status === 200) newAt = Date.now();   // 頁面有新版：接下來的 js／css 也都重問
     } else {     // 沒存過：照一般的方式拿（用得到瀏覽器自己的快取）
