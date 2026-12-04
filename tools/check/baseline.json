@@ -1,0 +1,12 @@
+{
+ "note": "上線前檢查的基準：這些是已知的舊問題，只擋新出現的。修好舊問題後執行 node tools/check/check.mjs --update-baseline 更新。",
+ "known": [
+  "os/Forum.dc.html | 缺檔 | N os/%NB%NBcp.photo%ND%ND",
+  "os/Forum.dc.html | 缺檔 | N os/%NB%NBp.photo%ND%ND",
+  "os/Forum.dc.html | 缺檔 | N os/%NB%NBpd.photo%ND%ND",
+  "os/Letters.dc.html | 缺檔 | N os/%NB%NBpp.photo%ND%ND",
+  "os/Main.dc.html | 缺檔 | N os/%NB%NBstkd.url%ND%ND",
+  "os/Main.dc.html | 缺檔 | N os/%NB%NBstke.url%ND%ND",
+  "os/Studio.dc.html | 缺檔 | N os/%NB%NBmt.map%ND%ND"
+ ]
+}
