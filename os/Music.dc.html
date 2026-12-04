@@ -2269,7 +2269,7 @@ class Component extends DCLogic {
     if (roomVis) { this.fontLoad(fontId); if (k === 'grey') this.fontLoad('dancing'); }
     const name = tw ? tw.name : 'TA';
     const reduce = s.fx.reduce;
-    const spin = playing && !reduce ? 'running' : 'paused';
+    const spin = playing && !reduce && !this.auBusy(so) ? 'running' : 'paused';   // 緩衝中唱片不轉：聲音還沒出來就不要假裝在播
     const wd = this.RWALL.find((w) => w.id === RS.wall);
     const ucss = (src) => { if (!src) return ''; const c = this._uc || (this._uc = []); const hit = c.find((x) => x[0] === src); if (hit) return hit[1]; const val = 'url("' + src + '") center / cover no-repeat'; c.unshift([src, val]); if (c.length > 4) c.length = 4; return val; };
     const wallBg = RS.wall === 'photo' ? ucss(s.rwall) : wd && wd.bg ? wd.bg : '';

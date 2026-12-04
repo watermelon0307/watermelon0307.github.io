@@ -157,6 +157,11 @@
   }
 
   // ---------- 02 你眼中的我 ----------
+  // 這條印象依據的記憶，後來有沒有被更正（記錯了／情況變了／你改過）
+  function outdated(o) {
+    var FIX = MM.FIX || {};
+    return !!(o && o.sources && o.sources.some(function (id) { var m = MM.byId(id); return m && m.supersededBy && FIX[m.fixKind] && FIX[m.fixKind].fix; }));
+  }
   MM.VIEWS.eyes = function () {
     var c = cache(), v = c.versions[c.sel] || c.versions[0];
     var h = MM.tabs() + '<header class="mm-head"><h1>你眼中的我</h1><p>不是一份固定的人格定義，而是隨著對話逐漸更新的印象。每一條都能看到來源，也都可以由你更正。</p></header>';
@@ -172,7 +177,8 @@
       var cls = 'mm-obs' + (fix ? ' fixed' : '') + (!text || fd.k === 'unknown' ? ' fogged' : '');
       h += '<article class="' + cls + '"><div class="k">' +
         (fix ? '<span class="mm-tag ok">你確認過</span>' : o && o.certainty === 'confirmed' ? '<span class="mm-tag ok">你確認過</span>' : text ? '<span class="mm-tag guess">推測</span>' : '') + '</div>' +
-        '<h3>' + esc(fd.zh) + '</h3><p class="tx">' + esc(text || '還沒有足夠的記憶，聊得更多之後會慢慢清楚。') + '</p>';
+        '<h3>' + esc(fd.zh) + '</h3><p class="tx">' + esc(text || '還沒有足夠的記憶，聊得更多之後會慢慢清楚。') + '</p>' +
+        (!fix && outdated(o) ? '<p class="mm-srcnote">這一條依據的記憶後來被更正了；按下面的「重新整理印象」，會照新的版本重寫。</p>' : '');
       if (!fix && o && o.tags && o.tags.length) h += '<div class="tags">' + o.tags.map(function (t) { return '<span class="mm-tag">' + esc(t) + '</span>'; }).join('') + '</div>';
       h += '<div class="row">' + (text && fd.k !== 'unknown' ? '<button class="mm-link" data-m="eyes-why" data-v="' + fd.k + '">為什麼這樣理解我？</button>' : '') + '<button class="mm-link" data-m="eyes-fix" data-v="' + fd.k + '">' + (fd.k === 'unknown' ? '告訴 TA' : '更正') + '</button>' + (fix ? '<button class="mm-link" data-m="eyes-unfix" data-v="' + fd.k + '">還原推測</button>' : '') + '</div></article>';
     });

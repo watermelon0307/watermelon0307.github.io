@@ -9,6 +9,9 @@
 /* ── 夜的預設桌布：星雲的藍紫粉光暈換成冷白的窗光（底色深灰藍不變，是核准過的夜） ── */
 html.wk.wk-night { --nw-o1: rgba(214, 222, 232, .17); --nw-o2: rgba(150, 164, 182, .14); --nw-o3: rgba(196, 206, 220, .09); }
 html.wk.wk-night[data-wos-tone="deep"] { --nw-o1: rgba(200, 210, 226, .15); --nw-o2: rgba(120, 136, 160, .14); --nw-o3: rgba(180, 192, 210, .07); }
+/* 底色往石墨靠（還是一點點藍，像雪夜的天光），深夜更黑；只影響「夜藍」這張預設桌布（WPS[0] 用 --nw-0/1/2） */
+html.wk.wk-night { --nw-0: #2A2F38; --nw-1: #22262E; --nw-2: #1B1E25; }
+html.wk.wk-night[data-wos-tone="deep"] { --nw-0: #15181E; --nw-1: #0F1115; --nw-2: #0A0B0E; }
 
 /* ── 氣氛層（只在預設桌布：霧／粉雲／薄荷雲與夜藍；自己選的桌布、相片不加） ── */
 html.wk .hatmo { position: absolute; inset: 0; overflow: hidden; pointer-events: none; display: none; }
@@ -45,6 +48,10 @@ html.wk .hroot.lt .hatmo i {
 }
 html.wk.wk-lite .hatmo i { display: none; }
 @media (prefers-reduced-motion: reduce) { html.wk .hatmo i { display: none; } }
+
+/* 夜的預設桌布上，沒有自訂圖示的 App 用霧白細線（原本是彩色漸層線），跟雪夜同一個顏色；有插畫的圖示、Icon 工坊的圖不動 */
+html.wk .hroot.wdef:not(.lt) .tile > svg[stroke^="url(#g"] { stroke: var(--hw-ink); stroke-width: 1.6; }
+html.wk .hroot.wdef:not(.lt) .fmini svg[stroke^="url(#g"] { stroke: var(--hw-sub); }
 
 /* ── 大時鐘上的日期：小一點、字距開一點，像印刷品的副標 ── */
 html.wk .hroot .dl { letter-spacing: .12em !important; }

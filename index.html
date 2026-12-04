@@ -24967,7 +24967,7 @@ ${r}` }], mock: { kind: "extract" } }), p = ms(m);
     (x === "added" || x === "updated") && y++;
   }
   for (const L of p.unresolved_add ?? []) {
-    const u = ywM ? ywM.parseLoop(L, e.now().getTime()) : typeof L == "string" && L.trim() ? { content: L } : null, q = u && ywM && u.quote ? ywM.findQuote(u.quote, i, { min: 0.6 }) : null;
+    const u = ywM ? ywM.parseLoop(L, e.now().getTime()) : typeof L == "string" && L.trim() ? { content: L } : L && typeof L.content == "string" && L.content.trim() ? { content: L.content.trim() } : null, q = u && ywM && u.quote ? ywM.findQuote(u.quote, i, { min: 0.6 }) : null;
     u && Um(e, t, u.content, u.dueAt ?? null, { importance: u.importance ?? null, arousal: u.arousal ?? null, sourceMessageId: q ? q.id : g });
   }
   for (const L of p.unresolved_close ?? []) jm(e, L);
