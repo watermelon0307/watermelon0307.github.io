@@ -23,8 +23,24 @@
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1, TEMPLATE: 1 };
   var ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
   function skip(el) { for (var p = el; p && p.nodeType === 1; p = p.parentNode) { if (SKIP[p.tagName] || p.isContentEditable || (p.hasAttribute && p.hasAttribute('data-no-hans'))) return true; } return false; }
-  function text(n) { var v = n.nodeValue, c = conv(v); if (c !== v && !skip(n.parentNode)) n.nodeValue = c; }
-  function attrs(el) { for (var i = 0; i < ATTRS.length; i++) { var k = ATTRS[i], v = el.getAttribute && el.getAttribute(k); if (v) { var c = conv(v); if (c !== v) el.setAttribute(k, c); } } }
+  // 保險絲：別的程式（某一頁自己的 MutationObserver）如果一直把同一塊字改回繁體，兩邊會在同一輪微任務裡互相改個不停，
+  // 計時器永遠輪不到，整個分頁就卡死（開場頁曾經這樣：簡體時按不了「輕觸，進入夢境」）。
+  // 所以：在「計時器還沒輪到」的這一輪裡，同一個元素被轉成同樣的字超過 LIMIT 次，就放過它（那一塊維持原樣），不再跟對方搶。
+  // 正常的更新（AI 逐字回覆、倒數、重畫清單）每次都隔著計時器，或每次的字不一樣，不會被算進來。
+  var LIMIT = 24, burst = null, lost = new WeakSet();
+  function fighting(el, out) {
+    if (!el) return false;
+    if (lost.has(el)) return true;
+    if (!burst) { burst = new Map(); setTimeout(function () { burst = null; }, 0); }
+    var h = burst.get(el); if (!h) burst.set(el, (h = Object.create(null)));
+    var n = h[out] = (h[out] || 0) + 1;
+    if (n <= LIMIT) return false;
+    lost.add(el);
+    try { console.warn('[yw-hans] 有別的程式一直把這段字改回去，這一塊不再轉換：' + String(out).slice(0, 24)); } catch (e) { /* 沒有 console 就算了 */ }
+    return true;
+  }
+  function text(n) { var v = n.nodeValue, c = conv(v); if (c === v) return; var p = n.parentNode; if (skip(p) || fighting(p, c)) return; n.nodeValue = c; }
+  function attrs(el) { for (var i = 0; i < ATTRS.length; i++) { var k = ATTRS[i], v = el.getAttribute && el.getAttribute(k); if (v) { var c = conv(v); if (c !== v && !fighting(el, k + '=' + c)) el.setAttribute(k, c); } } }
   function walk(root) {
     if (!root) return;
     if (root.nodeType === 3) { text(root); return; }

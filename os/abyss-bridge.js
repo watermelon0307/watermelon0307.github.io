@@ -215,20 +215,29 @@
 
   // ---------- 6. 真的 AI 與角色 ----------
   var real = { pill: '', name: '', sub: '', avatar: '' };
+  // 簡體中文時 yw-hans.js 會把畫面上的字轉成簡體。這裡如果還拿繁體原文去比，就會「我改回繁體 → 它又轉成簡體 → 我再改回去」
+  // 永遠停不下來，而且都發生在同一輪微任務裡，整個分頁直接卡死（按不了「輕觸，進入夢境」）。
+  // 所以：要寫的字先轉成畫面上該有的樣子，畫面上已經是那個樣子就不動。
+  function shown(s) { try { var H = window.YWHans; return H && H.on && H.conv ? H.conv(s) : s; } catch (e) { return s; } }
+  function put(el, want) {
+    if (!el || !want) return;
+    var now = el.textContent;
+    if (now === want || now === shown(want)) return;
+    el.textContent = shown(want);
+  }
   function apply() {
-    var pairs = [['#modelPill', real.pill], ['#wAiName', real.name], ['#wAiSub', real.sub]];
-    pairs.forEach(function (p) { var el = document.querySelector(p[0]); if (el && p[1] && el.textContent !== p[1]) el.textContent = p[1]; });
+    put(document.querySelector('#modelPill'), real.pill);
+    put(document.querySelector('#wAiName'), real.name);
+    put(document.querySelector('#wAiSub'), real.sub);
     var av = document.querySelector('#wAiAvatar');
     if (av && real.avatar && av.getAttribute('src') !== real.avatar) av.setAttribute('src', real.avatar);
     var chips = document.querySelector('#welcomeChips');
-    if (chips && real.pill && chips.textContent !== real.pill) { var sp = document.createElement('span'); sp.textContent = real.pill; chips.replaceChildren(sp); }
-    var acct = document.querySelector('#acctLine');
-    var line = '已用 WARMTH 帳號登入' + (nick ? '：' + nick : '');
-    if (acct && acct.textContent !== line) acct.textContent = line;
+    if (chips && real.pill && chips.textContent !== real.pill && chips.textContent !== shown(real.pill)) { var sp = document.createElement('span'); sp.textContent = shown(real.pill); chips.replaceChildren(sp); }
+    put(document.querySelector('#acctLine'), '已用 WARMTH 帳號登入' + (nick ? '：' + nick : ''));
     var lo = document.querySelector('#logoutBtn');
     if (lo && !lo.hidden) lo.hidden = true;
     // 「連結 AI」交給 WARMTH 的 AI 與語音，這兩顆按鈕只改名字與頭像
-    ['#editProfile', '#welcomeEdit'].forEach(function (sel) { var b = document.querySelector(sel); if (b && b.textContent !== '修改名字與頭像') b.textContent = '修改名字與頭像'; });
+    ['#editProfile', '#welcomeEdit'].forEach(function (sel) { put(document.querySelector(sel), '修改名字與頭像'); });
   }
   function loadReal() {
     if (!host || !host.fetch) return;
