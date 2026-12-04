@@ -45,4 +45,14 @@ html.wk [data-sc-name="Letters"] [style*="rgba(20, 32, 68, 0.62)"] { background:
 html.wk [data-sc-name="Letters"] { --wk-dot-glow: none; }
 /* 寄出時間（現在寄出／明天／一週後／聖誕夜）：分段控制＝淡灰藍槽＋白色小膠囊，字是墨色 */
 html.wk [data-sc-name="Letters"] div.gls[style*="height: 46px"][style*="border-radius: 23px"]:not([style*="grid-template-columns: repeat(4"]) { background: var(--wk-surface-2); box-shadow: none; }
-html.wk [data-sc-name="Letters"] .gls > button.pbtn[aria-pressed="true"] { background: var(--wk-surface-solid) !important; color: var(--wk-ink) !important; box-shadow: 0 1px 3px var(--wk-line-2); }
+html.wk [data-sc-name="Letters"] .gls:not(.wk-capbox) > button.pbtn[aria-pressed="true"] { background: var(--wk-surface-solid) !important; color: var(--wk-ink) !important; box-shadow: 0 1px 3px var(--wk-line-2); }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
+/* 信件架的分類（浮在清單上）：玻璃底上一層凹槽＋鼓起的白膠囊；模板自己滑動的底塊交給膠囊 */
+html.wk [data-sc-name="Letters"] .gls[data-wk-capsule="letters-rack"] { background: linear-gradient(var(--wk-well), var(--wk-well)), var(--wk-glass) !important; box-shadow: var(--wk-inset), var(--wk-float-shadow) !important; }
+html.wk [data-sc-name="Letters"] .gls.wk-capbox > span[aria-hidden="true"][style*="position: absolute"] { display: none; }
+/* 寄出時間：凹槽＋鼓起的白膠囊（選中項原本的主要按鈕底色交給膠囊） */
+html.wk [data-sc-name="Letters"] div.gls[data-wk-capsule="letters-when"] { background: var(--wk-well) !important; box-shadow: var(--wk-inset) !important; }
+html.wk [data-sc-name="Letters"] .gls.wk-capbox > button.pbtn { background: transparent !important; box-shadow: none !important; }
+/* 主要按鈕（寄出、存草稿…）：果凍質感（寄出時間列裡的選中項交給膠囊，不套） */
+html.wk [data-sc-name="Letters"] :not(.wk-capbox) > .pbtn { border-radius: var(--wk-btn-r) !important; box-shadow: var(--wk-btn-shadow); }

@@ -28,12 +28,24 @@
     [/流暢優先|流畅优先|備份到檔案|备份到档案|备份到文件|從備份還原|从备份还原/, 'device'],
     [/關於與安全|关于与安全/, 'help']
   ];
-  // 系統配色：霧（預設，淺色）、夜（深色）、跟隨系統，以及在霧上套一層色相的五種。值存在 warmth.ui.tone（霧＝不存）；外殼 warmth-os.js 與 bridge.js 照這個換。
+  // 系統配色：霧（預設，淺色）、夜（深色）、跟隨系統；兩個完整主題「粉 · 草莓牛奶」「薄荷 · 薄荷牛奶」；以及只在霧上換底色與主色的三種淡色。
+  // 值存在 warmth.ui.tone（霧＝不存）；外殼 warmth-os.js 與 bridge.js 照這個換（色票的值在 tools/skin/tones.mjs，這裡的色塊只是預覽）。
+  // [值, 名字的 i18n 鍵, 中文名, 色塊 [底, 主色], 種類 base｜theme｜tint, 主題的預覽 {a 上, b 下, btn 按鈕, deep 按鈕暗部, fill 開關, line 細邊, pat 底紋}]
   var TONES = [
-    ['mist', 'tone.mist', '霧', ['#F4F7FA', '#557DA6']], ['night', 'tone.night', '夜', ['#151B26', '#8FB2D6']], ['auto', 'tone.auto', '跟隨系統', ['#F4F7FA', '#151B26']],
-    ['violet', 'tone.violet', '紫藤', ['#ECE8F5', '#7468A8']], ['sakura', 'tone.sakura', '櫻粉', ['#F3E7EC', '#A8687D']], ['amber', 'tone.amber', '琥珀', ['#F2EADF', '#9A7448']],
-    ['mint', 'tone.mint', '薄荷', ['#E5F0EB', '#4B8573']], ['ocean', 'tone.ocean', '海藍', ['#E2EEF2', '#3D7A90']]
+    ['mist', 'tone.mist', '霧', ['#F4F7FA', '#557DA6'], 'base'], ['night', 'tone.night', '夜', ['#151B26', '#8FB2D6'], 'base'], ['auto', 'tone.auto', '跟隨系統', ['#F4F7FA', '#151B26'], 'base'],
+    ['sakura', 'tone.sakura', '粉', ['#FFE4EC', '#E85F92'], 'theme', { sub: ['tone.sakura.sub', '草莓牛奶'], a: '#FFF6F9', b: '#FFE4EC', btn: '#FF9DBE', deep: '226,84,138', fill: '#E85F92', line: '194,51,107', pat: 'star', patC: '#FFB7CF' }],
+    ['mint', 'tone.mint', '薄荷', ['#DDF3EA', '#2EA685'], 'theme', { sub: ['tone.mint.sub', '薄荷牛奶'], a: '#F4FBF8', b: '#DDF3EA', btn: '#8FDCC0', deep: '38,150,118', fill: '#2EA685', line: '26,122,99', pat: 'spark', patC: '#A9E3CC' }],
+    ['violet', 'tone.violet', '紫藤', ['#ECE8F5', '#7468A8'], 'tint'], ['amber', 'tone.amber', '琥珀', ['#F2EADF', '#9A7448'], 'tint'], ['ocean', 'tone.ocean', '海藍', ['#E2EEF2', '#3D7A90'], 'tint']
   ];
+  // 主題預覽的底紋：兩三顆很淡的星星／閃光（靜態 SVG）
+  function patUrl(kind, c) {
+    var star = function (x, y, r) { var d = ''; for (var i = 0; i < 10; i++) { var a = Math.PI / 5 * i - Math.PI / 2, rr = i % 2 ? r * 0.5 : r; d += (i ? 'L' : 'M') + (x + Math.cos(a) * rr).toFixed(1) + ' ' + (y + Math.sin(a) * rr).toFixed(1); } return '<path d="' + d + 'Z" fill="' + c + '" stroke="' + c + '" stroke-width="' + (r * 0.34).toFixed(1) + '" stroke-linejoin="round"/>'; };
+    var spark = function (x, y, r) { return '<path d="M' + x + ' ' + (y - r) + 'Q' + x + ' ' + y + ' ' + (x + r) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y + r) + 'Q' + x + ' ' + y + ' ' + (x - r) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y - r) + 'Z" fill="' + c + '"/>'; };
+    var f = kind === 'star' ? star : spark;
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="56" viewBox="0 0 160 56"><g opacity=".75">' + f(14, 12, 5) + f(146, 44, 6) + f(122, 9, 3.4) + f(30, 46, 3) + '</g></svg>';
+    return "url('data:image/svg+xml," + encodeURIComponent(svg) + "')";
+  }
+  function toneName(x) { var n = T(x[1], x[2]); return x[5] ? n + ' · ' + T(x[5].sub[0], x[5].sub[1]) : n; }
   function T(k, zh) { try { return window.WarmthI18n && window.WarmthI18n.t ? window.WarmthI18n.t(k, zh) : zh; } catch (e) { return zh; } }
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function icon(d) { return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"></path></svg>'; }
@@ -52,15 +64,25 @@
     var toneCard = document.createElement('div');
     toneCard.className = 'gc sh-tonecard';
     toneCard.setAttribute('data-sh', 'look');
+    function toneBtn(x, t) {
+      var on = x[0] === t, n = T(x[1], x[2]), a = ' type="button" role="radio" data-tone="' + x[0] + '" aria-checked="' + on + '" aria-pressed="' + on + '"';
+      if (x[4] === 'theme') {
+        var v = x[5];
+        // 小預覽：主題的底＋底紋、一顆果凍按鈕、一個打開的開關
+        return '<button class="sh-th"' + a + ' aria-label="' + esc(toneName(x)) + '"><span class="sh-pv" aria-hidden="true" style="background:' + patUrl(v.pat, v.patC) + ' center/100% 100% no-repeat,linear-gradient(180deg,' + v.a + ',' + v.b + ');box-shadow:inset 0 0 0 1px rgba(' + v.line + ',.14)">' +
+          '<i class="sh-pvb" style="background:' + v.btn + ';box-shadow:inset 0 -3px 5px rgba(' + v.deep + ',.38),inset 0 1.5px 1px rgba(255,255,255,.45),0 4px 8px -4px rgba(' + v.deep + ',.6)"></i>' +
+          '<i class="sh-pvs" style="background:' + v.fill + ';box-shadow:inset 0 2px 4px rgba(' + v.deep + ',.35)"></i></span>' +
+          '<b>' + esc(n) + '</b><small>' + esc(T(v.sub[0], v.sub[1])) + '</small></button>';
+      }
+      return '<button class="sh-' + x[4] + '"' + a + '><i style="background:linear-gradient(135deg,' + x[3][0] + ' 0 50%,' + x[3][1] + ' 50%)"></i><b>' + esc(n) +
+        (x[0] === 'mist' ? '<small> · ' + esc(T('tone.default', '預設')) + '</small>' : '') + '</b></button>';
+    }
     function toneHtml() {
       var t = curTone();
+      // 一排選一個 → 流體膠囊（os/skin/motion.js）：選中的那一個後面是淡淡凹下去的主色膠囊，換的時候像水滴流過去
       return '<div class="row sh-on" data-wos="tonecard" style="cursor:default"><span class="tile">' + icon(CATS[0].d) + '</span>' +
         '<span style="flex:1;min-width:0"><span class="rt">' + esc(T('tone.title', '系統配色')) + '</span><span class="rs">' + esc(T('tone.sub', '整個 App 一起換；照片、頭像、封面維持原色')) + '</span></span></div>' +
-        '<div class="sh-tones" role="radiogroup" aria-label="' + esc(T('tone.title', '系統配色')) + '">' + TONES.map(function (x) {
-          var n = T(x[1], x[2]);
-          return '<button type="button" role="radio" data-tone="' + x[0] + '" aria-checked="' + (x[0] === t) + '" aria-pressed="' + (x[0] === t) + '"><i style="background:linear-gradient(135deg,' + x[3][0] + ' 0 50%,' + x[3][1] + ' 50%)"></i><b>' + esc(n) +
-            (x[0] === 'mist' ? '<small> · ' + esc(T('tone.default', '預設')) + '</small>' : '') + '</b></button>';
-        }).join('') + '</div>';
+        '<div class="sh-tones wk-cap-soft" data-wk-capsule="sh-tone" role="radiogroup" aria-label="' + esc(T('tone.title', '系統配色')) + '">' + TONES.map(function (x) { return toneBtn(x, t); }).join('') + '</div>';
     }
     toneCard.innerHTML = toneHtml();
     toneCard.addEventListener('click', function (e) {
@@ -68,9 +90,10 @@
       var k = b.getAttribute('data-tone');
       try { if (k === 'mist') localStorage.removeItem('warmth.ui.tone'); else localStorage.setItem('warmth.ui.tone', k); } catch (er) { /* 存不了 */ }
       try { window.dispatchEvent(new StorageEvent('storage', { key: 'warmth.ui.tone' })); } catch (er) { /* 舊瀏覽器 */ }
-      toneCard.innerHTML = toneHtml();
+      // 只改選中的標記（不整個重畫），膠囊才會從舊的位置流過去
+      Array.prototype.forEach.call(toneCard.querySelectorAll('[data-tone]'), function (el) { var on = el === b; el.setAttribute('aria-checked', String(on)); el.setAttribute('aria-pressed', String(on)); });
       var x = TONES.filter(function (r) { return r[0] === k; })[0];
-      if (W.toast && x) W.toast(T('tone.done', '已換成「{n}」').replace('{n}', T(x[1], x[2])));
+      if (W.toast && x) W.toast(T('tone.done', '已換成「{n}」').replace('{n}', toneName(x)));
     });
 
     // 總覽：搜尋＋分類
@@ -184,7 +207,7 @@
       '.sh-bar b { font: 700 19px/1.3 var(--wk-serif); letter-spacing: .02em; color: var(--wk-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
       '.sh-back { flex: none; display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 12px 0 8px; border: 0; border-radius: 17px; font: 500 14px/1 inherit; color: var(--wk-acc); background: var(--wk-acc-soft); cursor: pointer; }',
       '.sh-hub { margin-top: 20px; }',
-      '.sh-search { position: relative; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px 0 14px; border-radius: 22px; color: var(--wk-ink-3); background: var(--wk-surface); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); box-shadow: var(--wk-edge), 0 6px 18px -12px rgba(60,84,110,.3); }',
+      '.sh-search { position: relative; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px 0 16px; border-radius: 23px; color: var(--wk-ink-3); background: var(--wk-well); box-shadow: var(--wk-inset); }',
       '.sh-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--wk-ink); font: 400 16px/1 inherit; -webkit-appearance: none; appearance: none; }',
       '.sh-search input::placeholder { color: var(--wk-ink-3); opacity: 1; }',
       '.sh-search input::-webkit-search-cancel-button { display: none; }',
@@ -203,13 +226,22 @@
       '.sh-tonecard { border-radius: 24px; overflow: hidden; }',
       '.sh-tonecard .rt { display: block; font-size: 16px; font-weight: 400; }',
       '.sh-tonecard .rs { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--wk-ink-2); }',
-      '.sh-tones { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 6px; padding: 2px 10px 16px; }',
-      '.sh-tones button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 8px 0 6px; border: 0; border-radius: 14px; background: none; color: var(--wk-ink-2); cursor: pointer; }',
-      '.sh-tones i { display: block; width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--wk-line-2); transition: box-shadow .2s; }',
+      '.sh-tones { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px 4px; padding: 4px 12px 16px; }',
+      '.sh-tones button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 68px; padding: 8px 0 7px; border: 0; border-radius: 16px; background: none; color: var(--wk-ink-2); cursor: pointer; grid-column: span 2; }',
+      '.sh-tones button.sh-th { grid-column: span 3; gap: 4px; padding: 6px 6px 9px; border-radius: 20px; }',
+      '.sh-tones i { display: block; width: 32px; height: 32px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--wk-line-2); }',
       '.sh-tones b { font-size: 12.5px; font-weight: 500; white-space: nowrap; }',
-      '.sh-tones small { font-size: 11px; font-weight: 400; color: var(--wk-ink-3); }',
-      '.sh-tones button[aria-pressed="true"] { color: var(--wk-acc); }',
-      '.sh-tones button[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--wk-surface-solid), 0 0 0 3.5px var(--wk-acc); }',
+      '.sh-tones small { font-size: 11px; font-weight: 400; color: var(--wk-ink-2); }',
+      '.sh-tones .sh-th b { margin-top: 4px; font: 600 14px/1.2 var(--wk-serif); letter-spacing: .04em; color: var(--wk-ink); }',
+      '.sh-tones .sh-th small { font-size: 11.5px; color: var(--wk-ink-2); }',
+      '.sh-pv { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 50px; border-radius: 15px; }',
+      '.sh-pv i { flex: none; width: auto; height: auto; box-shadow: none; }',
+      '.sh-pv .sh-pvb { width: 42px; height: 18px; border-radius: 9px; }',
+      '.sh-pv .sh-pvs { position: relative; width: 32px; height: 19px; border-radius: 10px; }',
+      '.sh-pv .sh-pvs::after { content: ""; position: absolute; right: 2px; top: 2px; width: 15px; height: 15px; border-radius: 50%; background: #FFFFFF; box-shadow: inset 0 -1.5px 2px rgba(0,0,0,.12), 0 1.5px 3px rgba(0,0,0,.22); }',
+      '.sh-tones button[aria-checked="true"] { color: var(--sel-ink, var(--wk-acc)); }',
+      '.sh-tones button[aria-checked="true"] b { font-weight: 600; }',
+      '.sh-tones .sh-th[aria-checked="true"] b { color: var(--sel-ink, var(--wk-acc)); }',
       '#stmain.sh-mode-hub > .sh-tonecard { display: none !important; }'
     ].join('\n');
     document.head.appendChild(s);

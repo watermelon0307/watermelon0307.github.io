@@ -3,11 +3,12 @@
    - #m3d：播放模式「立體」。CSS 3D 專輯盒（封面、書背、上下緣、背面、內襯），平常微微漂浮；
      手指拖著可以轉，甩一下會多轉幾圈再停回來；點一下翻到背面看曲目。播放時彩色半透明黑膠從封套滑出來旋轉
      （花紋取自封面），暫停時收回一半、慢慢停下；換歌時專輯翻過去換成下一張。
-   - #mlyr：歌詞換成動態歌詞。網易雲有逐字歌詞（yrc）就逐字亮起，沒有就按時間平均掃過去；
-     離目前這句越遠越模糊（右上角「清晰／模糊」可調，存在 warmth.lyblur），換句時一句一句彈上去；
-     手指拖著可以往前往後看，點一句就跳到那裡；有翻譯就顯示在下面；前奏、間奏顯示三個點。
-   - #m3dbg：網易雲的歌用封面模糊後當背景（外觀選「純色」時不顯示），並向雲端問封面的主色（/api/pal），
-     播放器的色塊、書背、黑膠跟著專輯變色。
+   - #mlyr：歌詞換成動態歌詞。清單本身是 music-lyrics.js 的那一份（全螢幕的沉浸歌詞也用它）：網易雲有逐字歌詞（yrc）就逐字亮起，
+     沒有就按時間平均掃過去；離目前這句越遠越淡（右上角「清晰／淡」可調，存在 warmth.lyblur），換句時一句一句滑上去；
+     手指直接捲（原生捲動）可以往前往後看，點一句就跳到那裡；有翻譯就顯示在下面；前奏、間奏顯示三個點。
+     右上角的框框鈕、或點歌詞旁邊空白的地方：放大成沉浸歌詞。不對每一行做模糊（iPhone 每一格都要重算，會滑不動）。
+   - #m3dbg：網易雲的歌用封面當背景（外觀選「純色」時不顯示）：封面先縮得很小再放大，等於一張已經模糊好的小圖，不用 filter。
+     並向雲端問封面的主色（/api/pal），播放器的色塊、書背、黑膠跟著專輯變色。
    - #m3dfx：場景（雪花、花瓣、流沙、螢光），在「播放器外觀 → 場景」選，存在 warmth.scene。
    減少動態效果（播放器的設定、系統的「減少動態」、WARMTH 的省電模式）開著時：不漂浮、不旋轉、不跑場景，只留靜態的樣子。 */
 (function () {
@@ -46,7 +47,7 @@
       // 立體專輯
       '.m3d{position:absolute;inset:0;perspective:980px;perspective-origin:50% 40%;touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab;outline:none;-webkit-tap-highlight-color:transparent}',
       '.m3d:active{cursor:grabbing}.m3d:focus-visible .m3d-fr{box-shadow:0 0 0 3px rgba(255,255,255,.8)}',
-      '.m3d-sh{position:absolute;left:50%;top:50%;width:260px;height:44px;margin:112px 0 0 -130px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.62),rgba(0,0,0,0));filter:blur(7px);pointer-events:none}',
+      '.m3d-sh{position:absolute;left:50%;top:50%;width:288px;height:56px;margin:106px 0 0 -144px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.5),rgba(0,0,0,.3) 38%,rgba(0,0,0,.1) 68%,rgba(0,0,0,0));pointer-events:none}',
       '.m3d-g{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;will-change:transform}',
       '.m3d-f{position:absolute;box-sizing:border-box;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}',
       '.m3d-fr,.m3d-bk,.m3d-if,.m3d-ib{left:-98px;top:-98px;width:196px;height:196px}',
@@ -86,31 +87,26 @@
       '.m3d-rim{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(from calc(var(--la,205) * 1deg + 140deg),rgba(255,255,255,.6),var(--eg,rgba(255,255,255,.22)) 60deg,rgba(0,0,0,.4) 180deg,var(--eg,rgba(255,255,255,.22)) 300deg,rgba(255,255,255,.6));-webkit-mask:radial-gradient(circle,transparent 0 98.2%,#000 98.9%);mask:radial-gradient(circle,transparent 0 98.2%,#000 98.9%)}',
       '.m3d-rec{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}',
       // 背景與場景
-      '.m3d-bd{position:absolute;inset:-18%;background-position:center;background-size:cover;background-repeat:no-repeat;filter:blur(46px) saturate(1.6) brightness(.9);opacity:0;transition:opacity 1.4s ease;transform:scale(1.15)}',
-      '.m3d-bd.on{opacity:.66}.m3d-bdw.run .m3d-bd{animation:m3dDrift 34s ease-in-out infinite alternate}',
+      '.m3d-bd{position:absolute;left:-18%;top:-18%;width:136%;height:136%;opacity:0;transition:opacity 1.4s ease;transform:scale(1.15)}',
+      '.m3d-bd.on{opacity:.66}.m3d-bdw.run .m3d-bd.on{animation:m3dDrift 60s ease-in-out infinite alternate}',
       '@keyframes m3dDrift{0%{transform:rotate(0deg) scale(1.15)}50%{transform:rotate(9deg) scale(1.32) translate(4%,-3%)}100%{transform:rotate(-7deg) scale(1.22) translate(-3%,3%)}}',
       '.m3d-scn{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}',
       // 動態歌詞
       '#mlyr.yw-dl{overflow:hidden!important;padding:0!important;-webkit-mask:none!important;mask:none!important}',
       '#mlyr.yw-dl>button,#mlyr.yw-dl>div:not(.dl){display:none!important}',
-      '.dl{position:absolute;inset:0;touch-action:none;-webkit-user-select:none;user-select:none}',
-      '.dl-vp{position:absolute;inset:0;overflow:hidden;-webkit-mask:linear-gradient(rgba(0,0,0,0),#000 16%,#000 76%,rgba(0,0,0,0));mask:linear-gradient(rgba(0,0,0,0),#000 16%,#000 76%,rgba(0,0,0,0))}',
-      '.dl-trk{position:relative;padding:0 30px 0 28px}.dl-trk.nt .dl-ln{transition:none!important}',
-      '.dl-ln{position:relative;padding:9px 0 11px;transform-origin:0 50%;color:#fff;cursor:pointer;outline:none;transition:transform .74s cubic-bezier(.2,1.1,.34,1) var(--d,0ms),filter .55s ease,opacity .55s ease}',
-      '.dl-ln:focus-visible{box-shadow:inset 3px 0 0 rgba(255,255,255,.8)}',
-      '.dl-m{margin:0;font-size:26px;line-height:1.34;font-weight:800;letter-spacing:.01em;overflow-wrap:anywhere}',
-      '.dl-t{margin:4px 0 0;font-size:15px;line-height:1.42;font-weight:600;color:rgba(255,255,255,.7)}',
-      '.dl-u{display:inline-block;white-space:pre;transition:transform .45s cubic-bezier(.2,.9,.3,1)}',
-      '.dl-ln.on .dl-u{background-image:linear-gradient(90deg,#fff calc(var(--p,0) * 1% - 30%),rgba(255,255,255,.5) calc(var(--p,0) * 1%));-webkit-background-clip:text;background-clip:text;color:transparent}',
-      '.dl-ln.on .dl-u.s{transform:translateY(-1.5px)}',
-      '.dl.clear .dl-m{font-size:28px}.dl.clear .dl-ln.on .dl-u{background:none;color:#fff}',
-      '.dl-dots{display:inline-flex;gap:9px;padding:12px 2px 8px;transform-origin:0 50%}',
-      '.dl-dots i{width:11px;height:11px;border-radius:50%;background:#fff;opacity:.28;transform:scale(.78);transition:opacity .35s ease,transform .35s ease}',
-      '.dl-dots i.lit{opacity:1;transform:scale(1)}.dl-ln:not(.on) .dl-dots i{opacity:.28;transform:scale(.78)}.dl-ln.on .dl-dots{animation:dlBreath 2.4s ease-in-out infinite}',
-      '@keyframes dlBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}',
-      '.dl-cred{padding:28px 0 60px;font-size:12px;line-height:1.75;white-space:pre-line;color:rgba(255,255,255,.5)}',
-      '.dl-empty{position:absolute;left:28px;right:28px;top:38%;text-align:center;font-size:16px;line-height:1.6;font-weight:700;color:rgba(255,255,255,.68)}',
-      '.dl-ctl{position:absolute;right:16px;top:0;z-index:2;display:flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:15px;font-size:11.5px;font-weight:700;color:rgba(255,255,255,.8);background:rgba(0,0,0,.24);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.13);touch-action:pan-x}',
+      // 歌詞格：清單是 music-lyrics.js 的 .ywl（原生捲動）；這裡只給大小與字
+      '.dl{position:absolute;inset:0;--ywl-fs:25px;--ywl-fw:800;--ywl-pl:28px;--ywl-pr:30px}',
+      '.dl.clear{--ywl-fs:27px}',
+      '.dl-plain{position:absolute;inset:0;box-sizing:border-box;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;padding:46px 30px 70px 28px;font-size:17px;line-height:1.7;font-weight:600;color:rgba(255,255,255,.88)}',
+      '.dl-plain::-webkit-scrollbar{display:none}',
+      '.dl-plain p{margin:0 0 .55em;overflow-wrap:anywhere}',
+      '.dl-plain p.dl-pc{margin-top:1.8em;font-size:12px;line-height:1.75;font-weight:500;white-space:pre-line;color:rgba(255,255,255,.5)}',
+      '.dl-empty{position:absolute;left:28px;right:28px;top:38%;text-align:center;font-size:16px;line-height:1.6;font-weight:700;color:rgba(255,255,255,.68);pointer-events:none}',
+      '.dl-ctl,.dl-exp{position:absolute;top:0;z-index:2;height:30px;border-radius:15px;color:rgba(255,255,255,.84);background:rgba(16,18,28,.46);box-shadow:inset 0 0 0 1px rgba(255,255,255,.13)}',
+      '.dl-ctl{right:54px;display:flex;align-items:center;gap:7px;padding:0 11px;font-size:11.5px;font-weight:700}',
+      '.dl-exp{right:16px;width:30px;padding:0;border:0;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}',
+      '.dl-exp:before{content:"";position:absolute;inset:-7px}',
+      '.dl-exp:focus-visible{outline:2px solid rgba(255,255,255,.8);outline-offset:2px}',
       '.dl-ctl input{-webkit-appearance:none;appearance:none;width:84px;height:22px;margin:0;background:none;cursor:pointer}',
       '.dl-ctl input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#fff var(--v,45%),rgba(255,255,255,.26) var(--v,45%))}',
       '.dl-ctl input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.45)}',
@@ -515,301 +511,108 @@
     }
 
     // ================= 動態歌詞 =================
-    var dl = el('div', 'dl'), vp = el('div', 'dl-vp'), trk = el('div', 'dl-trk'), empty = el('div', 'dl-empty'), ctl = el('div', 'dl-ctl');
-    vp.appendChild(trk); dl.appendChild(vp); dl.appendChild(empty); dl.appendChild(ctl);
-    ctl.innerHTML = '<span aria-hidden="true">清晰</span><input type="range" min="0" max="100" step="1" aria-label="歌詞模糊程度：左邊清晰、右邊模糊"><span aria-hidden="true">模糊</span>';
+    // 清單本身（原生捲動、換句時每一行滑過去、逐字填色、間奏的三個點、點一句跳過去）在 music-lyrics.js，
+    // 全螢幕的沉浸歌詞也是同一份。這裡只管：放進播放器的歌詞格、右上角的明暗滑桿、放大成沉浸歌詞的入口。
+    // 不對每一行做模糊、不自己攔手勢：iPhone 每一格都要重算模糊，會滑不動。
+    var YL = window.YWLyrics, hasYL = !!(YL && typeof YL.view === 'function' && typeof YL.build === 'function');
+    var dl = el('div', 'dl'), plain = el('div', 'dl-plain'), empty = el('div', 'dl-empty'), ctl = el('div', 'dl-ctl'), exp = el('button', 'dl-exp');
+    dl.setAttribute('data-no-hans', '');
+    var ly = { key: '', kind: 'idle', need: false };
+    function isLite() { return document.documentElement.classList.contains('wk-lite') || lsGet('yw_fx') === 'lite'; }
+    function openIm() { if (typeof inst.openImmersive === 'function') inst.openImmersive(); }
+    var lyv = hasYL ? YL.view(dl, {
+      cls: 'dl-v', anchor: 0.36,
+      onSeek: function (t) {
+        if (typeof inst.seekExact === 'function') inst.seekExact(t); else inst.setState({ pos: Math.max(0, t), playing: true });
+        st.lastPos = -1;
+        kick();
+      },
+      onTap: openIm          // 點空白的地方：放大成沉浸歌詞
+    }) : null;
+    dl.appendChild(plain); dl.appendChild(empty); dl.appendChild(ctl); dl.appendChild(exp);
+    exp.type = 'button';
+    exp.setAttribute('aria-label', '沉浸歌詞');
+    exp.innerHTML = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg>';
+    exp.addEventListener('click', function (e) { e.stopPropagation(); openIm(); });
+    ctl.innerHTML = '<span aria-hidden="true">清晰</span><input type="range" min="0" max="100" step="1" aria-label="其他句子的明暗：左邊清楚、右邊淡"><span aria-hidden="true">淡</span>';
     var rng = ctl.querySelector('input');
     rng.value = String(Math.round(st.blur * 100));
     rng.style.setProperty('--v', rng.value + '%');
-    rng.addEventListener('input', function () { st.blur = (+rng.value || 0) / 100; rng.style.setProperty('--v', rng.value + '%'); lsSet(LS_BLUR, String(st.blur)); layoutLyrics(); });
-    ctl.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-    var ly = { key: '', model: null, cur: -2, shift: 0, dragY: 0, vel: 0, browse: false, until: 0, need: false };
-
-    var CREDIT = /^\s*[^\s:：，。,.!?！？]{1,16}\s*[:：]\s*\S/;
-    function jsonCredit(ln) { try { var o = JSON.parse(ln); return (o.c || []).map(function (x) { return x.tx || ''; }).join('').trim(); } catch (e) { return ''; } }
-    function parseLrc(txt, creds) {
-      var out = [];
-      String(txt || '').split('\n').forEach(function (ln) {
-        ln = ln.trim();
-        if (!ln) return;
-        if (ln.charAt(0) === '{') { var c = jsonCredit(ln); if (c && creds) creds.push(c); return; }
-        var re = /\[(\d+):(\d+(?:\.\d+)?)\]/g, m, times = [], text = ln.replace(re, '').trim();
-        while ((m = re.exec(ln))) times.push(+m[1] * 60 + +m[2]);
-        times.forEach(function (t) { out.push({ t: t, text: text }); });
-      });
-      out.sort(function (a, b) { return a.t - b.t; });
-      return out;
-    }
-    // 拆成一格一格：中日韓一個字一格、英文一個字一格，標點黏在前一格，空白另外放
-    function splitUnits(text) {
-      var out = [], re = /(\s+)|([A-Za-z0-9\u00C0-\u024F'’-]+[^\sA-Za-z0-9\u00C0-\u024F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]*)|([\s\S])/g, m;
-      while ((m = re.exec(text))) {
-        if (m[1]) out.push({ text: m[1], sp: true });
-        else if (m[2]) out.push({ text: m[2], w: 0.5 + m[2].length * 0.12 });
-        else if (/[，。、！？：；,.!?;:…」』）)\]】〉》”’~～·]/.test(m[3]) && out.length && !out[out.length - 1].sp) out[out.length - 1].text += m[3];
-        else out.push({ text: m[3], w: 1 });
-      }
-      return out;
-    }
-    function timeUnits(units, t0, t1) {
-      var tot = 0, acc = 0, span = Math.max(0.2, t1 - t0);
-      units.forEach(function (u) { if (!u.sp) tot += u.w; });
-      units.forEach(function (u) {
-        if (u.sp) { u.s = u.e = t0 + span * (acc / (tot || 1)); return; }
-        u.s = t0 + span * (acc / tot); acc += u.w; u.e = t0 + span * (acc / tot);
-      });
-    }
-    function lyKeyOf(so) {
-      if (!so) return 'none';
-      var r = so.lrRaw;
-      return so.id + '|' + (r ? 'r' + String(r.yrc || '').length + ',' + String(r.lrc || '').length + ',' + String(r.tlyric || '').length + (r.pure ? 'p' : '') : 'n' + (so.lrLoaded ? 1 : 0)) + '|' + (so.lr ? so.lr.length + ':' + String((so.lr[so.lr.length - 1] || [])[1] || '').slice(0, 6) : '0');
-    }
-    function buildModel(so) {
-      var model = { lines: [], creds: [], msg: '' };
-      if (!so) { model.msg = '還沒有播放任何歌'; return model; }
-      var r = so.lrRaw, lines = [], creds = model.creds;
-      if (so.ncm && !r) { model.msg = so.lrLoaded ? '歌詞載入中⋯' : '暫時拿不到這首的歌詞'; return model; }
-      if (r && r.yrc) {
-        String(r.yrc).split('\n').forEach(function (ln) {
-          ln = ln.trim();
-          if (!ln) return;
-          if (ln.charAt(0) === '{') { var c = jsonCredit(ln); if (c) creds.push(c); return; }
-          var m = /^\[(\d+),(\d+)\](.*)$/.exec(ln);
-          if (!m) return;
-          var body = m[3], re = /\((\d+),(\d+),-?\d+\)/g, mm, us = [], prev = null, idx = 0, units = [];
-          while ((mm = re.exec(body))) { if (prev) prev.text = body.slice(idx, mm.index); prev = { s: +mm[1] / 1000, e: (+mm[1] + +mm[2]) / 1000, text: '' }; us.push(prev); idx = re.lastIndex; }
-          if (prev) prev.text = body.slice(idx);
-          us.forEach(function (u) {
-            var p = /^(\s*)([\s\S]*?)(\s*)$/.exec(u.text);
-            if (p[1]) units.push({ text: p[1], sp: true, s: u.s, e: u.s });
-            if (p[2]) units.push({ text: p[2], s: u.s, e: Math.max(u.e, u.s + 0.05) });
-            if (p[3]) units.push({ text: p[3], sp: true, s: u.e, e: u.e });
-          });
-          var text = units.map(function (u) { return u.text; }).join('').trim();
-          if (text) lines.push({ t: +m[1] / 1000, e: (+m[1] + +m[2]) / 1000, text: text, units: units });
-        });
-      }
-      if (!lines.length) {
-        var raw = r ? parseLrc(r.lrc, creds) : (so.lr || []).map(function (x) { return { t: +x[0] || 0, text: String(x[1] == null ? '' : x[1]).trim() }; });
-        for (var i = 0; i < raw.length; i++) {
-          var L = raw[i];
-          if (!L.text) continue;
-          var nt = i + 1 < raw.length ? raw[i + 1].t : Math.max(L.t + 4, so.d || 0);
-          var units = splitUnits(L.text), n = 0;
-          units.forEach(function (u) { if (!u.sp) n += u.w; });
-          var end = L.t + Math.min(Math.max(0.3, nt - L.t), Math.max(1.6, n * 0.42 + 0.6));
-          timeUnits(units, L.t, Math.max(L.t + 0.3, end - 0.06));
-          lines.push({ t: L.t, e: end, text: L.text, units: units });
-        }
-      }
-      while (lines.length && lines[0].text.length < 48 && CREDIT.test(lines[0].text)) creds.push(lines.shift().text);
-      if (r && r.tlyric) {
-        var tr = parseLrc(r.tlyric, null).filter(function (x) { return x.text; });
-        if (tr.length) lines.forEach(function (L) {
-          var best = null, bd = 0.8;
-          tr.forEach(function (x) { var d = Math.abs(x.t - L.t); if (d < bd) { bd = d; best = x; } });
-          if (best && best.text !== L.text) L.tr = best.text;
-        });
-      }
-      var out = [], prevEnd = 0;
-      lines.forEach(function (L, k) {
-        if (/^[♪♫♬\s]+$/.test(L.text)) {   // 原本就寫「♪」：整段當間奏
-          var nt2 = k + 1 < lines.length ? lines[k + 1].t : Math.max(L.e, so.d || 0);
-          if (nt2 - L.t >= 2.5) out.push({ t: L.t, e: nt2, dots: true });
-          prevEnd = nt2;
-          return;
-        }
-        var gap0 = out.length ? Math.max(prevEnd, out[out.length - 1].e) : 0;
-        if (L.t - gap0 >= (out.length ? 8 : 3.5)) out.push({ t: gap0 + (out.length ? 0.4 : 0), e: L.t, dots: true });
-        out.push(L);
-        prevEnd = L.e;
-      });
-      if (!out.some(function (L) { return !L.dots; })) {
-        out = [];
-        model.msg = r && r.pure ? '純音樂，請靜靜欣賞' : '這首歌沒有提供歌詞';
-      }
-      model.lines = out;
-      return model;
-    }
-    function seekLine(k) {
-      var L = ly.model && ly.model.lines[k];
-      if (!L) return;
-      if (ly.browse) exitBrowse();
-      inst.setState({ pos: Math.max(0, L.t), playing: true });
-      st.lastPos = -1;
-      kick();
+    rng.addEventListener('input', function () { st.blur = (+rng.value || 0) / 100; rng.style.setProperty('--v', rng.value + '%'); lsSet(LS_BLUR, String(st.blur)); lyLook(); });
+    ctl.addEventListener('click', function (e) { e.stopPropagation(); });
+    plain.addEventListener('click', openIm);
+    // 明暗、逐字填色、縮放：歌詞清晰模式＝不填色、不縮小；簡化特效＝不填色（少一個每格都要重畫的東西）
+    function lyLook() {
+      if (!lyv) return;
+      lyv.set({ soft: st.clear ? 0.1 : 0.2 + st.blur * 0.8, fill: !st.clear && !isLite(), scale: st.clear || st.reduce ? 1 : 0.955, calm: st.reduce, tr: true, roma: false });
     }
     function renderLyrics(model) {
-      trk.textContent = '';
-      ly.model = model;
-      ly.cur = -2;
-      model.lines.forEach(function (L, k) {
-        var e = el('div', 'dl-ln' + (L.dots ? ' dots' : ''));
-        e.setAttribute('data-k', String(k));
-        if (L.dots) {
-          e.innerHTML = '<span class="dl-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
-          L.dEls = e.querySelectorAll('i');
-        } else {
-          e.setAttribute('role', 'button');
-          e.setAttribute('tabindex', '0');
-          e.setAttribute('aria-label', L.text + (L.tr ? '（' + L.tr + '）' : '') + '，跳到這一句');
-          var p = el('p', 'dl-m');
-          L.units.forEach(function (u) {
-            if (u.sp) { p.appendChild(document.createTextNode(u.text)); return; }
-            var sp = el('span', 'dl-u');
-            sp.textContent = u.text;
-            u.el = sp; u.v = -1; u.done = false;
-            p.appendChild(sp);
-          });
-          e.appendChild(p);
-          if (L.tr) { var q = el('p', 'dl-t'); q.textContent = L.tr; e.appendChild(q); }
-        }
-        trk.appendChild(e);
-        L.el = e;
-      });
-      if (model.creds.length) { var c = el('div', 'dl-cred'); c.textContent = model.creds.slice(0, 14).join('\n'); trk.appendChild(c); }
-      empty.textContent = model.msg;
-      empty.style.display = model.msg ? '' : 'none';
-      ly.dragY = 0;
-      trk.style.transition = 'none';
-      trk.style.transform = 'translate3d(0,0,0)';
-      ly.need = true;
-    }
-    trk.addEventListener('keydown', function (e) {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      var ln = e.target.closest && e.target.closest('.dl-ln');
-      if (ln) { e.preventDefault(); seekLine(+ln.getAttribute('data-k')); }
-    });
-    function anchorY() { return (vp.clientHeight || 430) * 0.34; }
-    function layoutLyrics(instant) {
-      var m = ly.model;
-      if (!m || !m.lines.length || !dl.isConnected) return;
-      if (instant) trk.classList.add('nt');
-      var k = ly.cur < 0 ? -1 : ly.cur, L = m.lines[Math.max(0, k)];
-      if (!L || !L.el) return;
-      var shift = anchorY() - (L.el.offsetTop + L.el.offsetHeight / 2);
-      ly.shift = shift;
-      var b = ly.browse || st.clear ? 0 : st.blur, step = b * 1.15, max = b * 5.5;
-      for (var j = 0; j < m.lines.length; j++) {
-        var M = m.lines[j], s = M.el.style, d = k < 0 ? j + 1 : j - k, ad = Math.abs(d), bl = Math.min(max, ad * step);
-        s.setProperty('--d', (ly.browse || d <= 0 ? 0 : Math.min(d, 8) * 36) + 'ms');
-        s.transform = 'translate3d(0,' + shift.toFixed(1) + 'px,0) scale(' + (d === 0 || st.clear ? 1 : 0.955) + ')';
-        s.filter = bl > 0.1 ? 'blur(' + bl.toFixed(2) + 'px)' : 'none';
-        s.opacity = d === 0 ? '1' : ly.browse ? '0.74' : String(ad === 1 ? 0.5 : ad === 2 ? 0.4 : 0.32);
-        s.visibility = ly.browse || ad <= 12 ? '' : 'hidden';
-        M.el.classList.toggle('on', d === 0);
+      var timed = model.kind === 'word' || model.kind === 'line', isPlain = model.kind === 'plain';
+      ly.kind = model.kind;
+      if (lyv) { lyv.el.style.display = timed ? '' : 'none'; lyv.setModel(timed ? model : null); }
+      plain.textContent = '';
+      plain.style.display = isPlain ? '' : 'none';
+      if (isPlain) {
+        var cr = [];
+        model.plain.forEach(function (x) {
+          if (YL.isCredit && YL.isCredit(x, true)) { cr.push(x); return; }
+          var p = el('p'); p.textContent = x; plain.appendChild(p);
+        });
+        cr = cr.concat(model.creds || []);
+        if (cr.length) { var c = el('p', 'dl-pc'); c.textContent = cr.slice(0, 14).join('\n'); plain.appendChild(c); }
+        plain.scrollTop = 0;
       }
-      if (instant) { void trk.offsetHeight; requestAnimationFrame(function () { trk.classList.remove('nt'); }); }
-    }
-    function lineAt(t) {
-      var a = ly.model ? ly.model.lines : [], lo = 0, hi = a.length - 1, r = -1;
-      while (lo <= hi) { var mid = (lo + hi) >> 1; if (a[mid].t <= t + 0.08) { r = mid; lo = mid + 1; } else hi = mid - 1; }
-      return r;
+      var msg = timed || isPlain ? '' : model.msg;
+      empty.textContent = msg;
+      empty.style.display = msg ? '' : 'none';
+      ctl.style.display = timed ? '' : 'none';
+      ly.need = true;
     }
     function curTime() {
       var s = inst.state, so = st.so;
       if (!so) return 0;
       var n = inst._ncm, au = n && n.au;
-      if (so.ncm && au && n.src && n.src() === so.ncm && au.readyState >= 2 && !au.paused && isFinite(au.currentTime)) return au.currentTime;
+      if (so.ncm && au && n.src && n.src() === so.ncm && au.readyState >= 2 && !au.paused && !au.seeking && isFinite(au.currentTime)) return au.currentTime;
       var now = performance.now();
       if (s.pos !== st.lastPos || s.cur !== st.lastPosCur) { st.lastPos = s.pos; st.lastPosCur = s.cur; st.lastPosAt = now; }
       if (!s.playing || s.seeking) return s.pos;
       return s.pos + Math.min(0.3, (now - st.lastPosAt) / 1000);
     }
-    function rubber(y) {
-      var m = ly.model;
-      if (!m || !m.lines.length) return 0;
-      var f = m.lines[0].el, l = m.lines[m.lines.length - 1].el, a = anchorY();
-      var hi = a - (f.offsetTop + f.offsetHeight / 2) - ly.shift, lo = a - (l.offsetTop + l.offsetHeight / 2) - ly.shift;
-      if (y > hi) return hi + (y - hi) * 0.3;
-      if (y < lo) return lo + (y - lo) * 0.3;
-      return y;
+    function lyricFrame(t) {
+      if (!lyv || (ly.kind !== 'word' && ly.kind !== 'line')) return false;
+      if (ly.need) { ly.need = false; lyv.measure(); }
+      var playing = !!(st.so && inst.state.playing && !inst.state.seeking);
+      lyv.update(t, playing);
+      return playing;
     }
-    function enterBrowse() { ly.browse = true; trk.style.transition = 'none'; layoutLyrics(); }
-    function exitBrowse() {
-      ly.browse = false; ly.vel = 0; ly.dragY = 0;
-      trk.style.transition = st.reduce ? 'none' : 'transform .75s cubic-bezier(.2,1,.3,1)';
-      trk.style.transform = 'translate3d(0,0,0)';
-      layoutLyrics();
-    }
-    var ld = null;
-    dl.addEventListener('pointerdown', function (e) {
-      if (e.button > 0 || !ly.model || !ly.model.lines.length) return;
-      ld = { id: e.pointerId, y0: e.clientY, base: ly.dragY, moved: false, k: scaleOf(dl), hist: [[performance.now(), e.clientY]] };
-      ly.vel = 0;
-    });
-    dl.addEventListener('pointermove', function (e) {
-      if (!ld || e.pointerId !== ld.id) return;
-      var dy = (e.clientY - ld.y0) / ld.k;
-      if (!ld.moved && Math.abs(dy) < 7) return;
-      if (!ld.moved) { ld.moved = true; try { dl.setPointerCapture(e.pointerId); } catch (x) { /* 略過 */ } if (!ly.browse) enterBrowse(); }
-      ly.dragY = rubber(ld.base + dy);
-      trk.style.transform = 'translate3d(0,' + ly.dragY.toFixed(1) + 'px,0)';
-      ld.hist.push([performance.now(), e.clientY]);
-      if (ld.hist.length > 6) ld.hist.shift();
-      ly.until = performance.now() + 2600;
-    });
-    function upLyr(e) {
-      if (!ld || e.pointerId !== ld.id) return;
-      var d = ld;
-      ld = null;
-      if (!d.moved) {
-        if (e.type !== 'pointerup') return;
-        var ln = e.target && e.target.closest ? e.target.closest('.dl-ln') : null;
-        if (ln && !ln.classList.contains('dots')) seekLine(+ln.getAttribute('data-k'));
-        return;
-      }
-      var a = d.hist[0], b = d.hist[d.hist.length - 1], dt = (b[0] - a[0]) / 1000;
-      ly.vel = dt > 0 && performance.now() - b[0] < 90 ? clamp(((b[1] - a[1]) / d.k) / dt, -2600, 2600) : 0;
-      ly.until = performance.now() + 2600;
-      kick();
-    }
-    dl.addEventListener('pointerup', upLyr);
-    dl.addEventListener('pointercancel', upLyr);
-
-    function lyricFrame(t, dt, now) {
-      var m = ly.model;
-      if (!m || !m.lines.length) return false;
-      var busy = false, inst0 = false;
-      if (ly.need) { ly.need = false; ly.cur = -2; inst0 = true; }
-      var k = lineAt(t);
-      if (k !== ly.cur) { ly.cur = k; layoutLyrics(inst0); }
-      if (ly.browse && !ld) {
-        if (Math.abs(ly.vel) > 4 && !st.reduce) {
-          ly.dragY = rubber(ly.dragY + ly.vel * dt);
-          ly.vel *= Math.pow(0.925, dt * 60);
-          trk.style.transform = 'translate3d(0,' + ly.dragY.toFixed(1) + 'px,0)';
-          ly.until = now + 2600;
-        }
-        if (now > ly.until) exitBrowse();
-        busy = true;
-      } else if (ld) busy = true;
-      var L = m.lines[k], playing = !!(st.so && inst.state.playing);
-      if (!L) return busy || playing;
-      if (L.dots) {
-        var pr = clamp((t - L.t) / Math.max(0.5, L.e - L.t), 0, 1);
-        for (var i = 0; i < 3; i++) { var on = pr > (i + 0.6) / 3.4; if (L.dEls[i].__on !== on) { L.dEls[i].__on = on; L.dEls[i].classList.toggle('lit', on); } }
-        return busy || playing;
-      }
-      if (st.clear) return busy || playing;
-      for (var j = 0; j < L.units.length; j++) {
-        var u = L.units[j];
-        if (!u.el) continue;
-        var p = t <= u.s ? 0 : t >= u.e ? 1 : (t - u.s) / (u.e - u.s), v = Math.round(p * 130);
-        if (v !== u.v) {
-          u.v = v;
-          u.el.style.setProperty('--p', String(v));
-          var done = p >= 1;
-          if (done !== u.done) { u.done = done; u.el.classList.toggle('s', done); }
-        }
-      }
-      return busy || playing;
-    }
+    try { if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { ly.need = true; kick(); }); } catch (e) { /* 略過 */ }
 
     // ================= 封面背景、取色 =================
-    var bdw = el('div', 'm3d-bdw'), bdA = el('div', 'm3d-bd'), bdB = el('div', 'm3d-bd'), bd = { url: '', front: bdA };
+    // 封面縮成 14×14 再放大兩次：等於已經模糊過的一張小圖，畫面上只是一個放大的 canvas（不用 filter: blur，iPhone 不必每一格重算）。
+    // 飽和度、壓暗也在畫的時候做完。跨網域的封面一樣能畫（只畫、不讀像素）。
+    var bdw = el('div', 'm3d-bdw'), bdA = el('canvas', 'm3d-bd'), bdB = el('canvas', 'm3d-bd'), bd = { url: '', front: bdA };
     bdw.style.cssText = 'position:absolute;inset:0';
+    bdA.width = bdA.height = bdB.width = bdB.height = 96;
     bdw.appendChild(bdA); bdw.appendChild(bdB);
+    function softTex(cv, im) {
+      var N = cv.width, t = document.createElement('canvas'), m = document.createElement('canvas');
+      t.width = t.height = 14; m.width = m.height = 42;
+      var tg = t.getContext('2d'), mg = m.getContext('2d'), g = cv.getContext('2d');
+      tg.drawImage(im, 0, 0, 14, 14);
+      try { tg.globalCompositeOperation = 'saturation'; tg.globalAlpha = 0.34; tg.fillStyle = '#FF0000'; tg.fillRect(0, 0, 14, 14); } catch (e) { /* 舊瀏覽器沒有這個混色：少一點飽和而已 */ }
+      tg.globalCompositeOperation = 'source-over'; tg.globalAlpha = 0.1; tg.fillStyle = '#000000'; tg.fillRect(0, 0, 14, 14); tg.globalAlpha = 1;
+      mg.imageSmoothingEnabled = true; try { mg.imageSmoothingQuality = 'high'; } catch (e) { /* 略過 */ }
+      mg.drawImage(t, 0, 0, 42, 42);
+      g.imageSmoothingEnabled = true; try { g.imageSmoothingQuality = 'high'; } catch (e) { /* 略過 */ }
+      g.clearRect(0, 0, N, N);
+      g.drawImage(m, 0, 0, N, N);
+      // 再疊幾次錯開一點的自己：把放大後的格子感抹掉
+      var o = [[-5, 0], [5, 0], [0, -5], [0, 5], [-3.5, -3.5], [3.5, 3.5]], c2 = document.createElement('canvas');
+      c2.width = c2.height = N;
+      c2.getContext('2d').drawImage(cv, 0, 0);
+      for (var i = 0; i < o.length; i++) { g.globalAlpha = 1 / (i + 2); g.drawImage(c2, o[i][0], o[i][1]); }
+      g.globalAlpha = 1;
+    }
     function setBackdrop(url) {
       if (url === bd.url) return;
       bd.url = url;
@@ -817,7 +620,7 @@
       var nx = bd.front === bdA ? bdB : bdA, im = new Image();
       im.onload = function () {
         if (bd.url !== url) return;
-        nx.style.backgroundImage = 'url("' + url + '")';
+        try { softTex(nx, im); } catch (e) { return; }
         nx.classList.add('on');
         (nx === bdA ? bdB : bdA).classList.remove('on');
         bd.front = nx;
@@ -934,13 +737,13 @@
     inst.renderVals = function () {
       var v = origVals.apply(this, arguments);
       try {
-        v.lyr = [];   // 歌詞列表由這裡畫；原本的按鈕不產生（也就不會被 componentDidUpdate 捲動）
+        if (hasYL) v.lyr = [];   // 歌詞列表由這裡畫；原本的按鈕不產生（也就不會被 componentDidUpdate 捲動）
         if (v.fp) {
-          var fp = Object.assign({}, v.fp, { lyrNone: false });
+          var fp = Object.assign({}, v.fp, hasYL ? { lyrNone: false } : {});
           if (st.bdOn) { fp.blobOp = (+fp.blobOp || 0) * 0.55; fp.blobOp2 = (+fp.blobOp2 || 0) * 0.55; fp.blobOp3 = (+fp.blobOp3 || 0) * 0.5; }
           v.fp = fp;
         }
-        if (Array.isArray(v.skinRows)) v.skinRows = v.skinRows.concat([{ n: '場景', opts: inst.chips(SCENES, st.scene, setScene) }]);
+        if (Array.isArray(v.skinRows)) v.skinRows = v.skinRows.concat([{ n: '場景', wrap: true, opts: inst.chips(SCENES, st.scene, setScene) }]);
       } catch (e) { /* 略過 */ }
       return v;
     };
@@ -957,7 +760,7 @@
       lastTs = now;
       try {
         if (st.albumOn && stage.isConnected) busy = albumFrame(dt, tm, now) || busy;
-        if (st.lyrOn && dl.isConnected) busy = lyricFrame(curTime(), dt, now) || busy;
+        if (st.lyrOn && dl.isConnected) busy = lyricFrame(curTime()) || busy;
         if (sc.kind !== 'none' && st.open && cvs.isConnected) { sceneFrame(dt, tm); busy = true; }
       } catch (e) { console.warn('[music-3d]', e); }
       if (busy && st.open) raf = requestAnimationFrame(frame);
@@ -981,7 +784,7 @@
         if (st.albumSo !== heroOf(so)) { st.swapPh = 0; P3.sw = 0; P3.sc = 1; buildAlbum(so); }
         kick();
       }
-      if (hl) {
+      if (hl && hasYL) {
         if (!hl.classList.contains('yw-dl')) hl.classList.add('yw-dl');
         if (dl.parentNode !== hl) { hl.appendChild(dl); ly.need = true; kick(); }
         if (hl.scrollTop) hl.scrollTop = 0;
@@ -992,17 +795,18 @@
       var s = inst.state, so = inst.song(s.cur) || null, P = s.pl || {};
       st.reduce = !!(s.fx && s.fx.reduce) || !!(mq && mq.matches) || lsGet('warmth.lowpower') === '1';
       st.clear = !!(s.fx && s.fx.clear);
-      st.open = !!s.open && !document.hidden;
+      st.open = !!s.open && !document.hidden && !inst.__imOpen;   // 沉浸歌詞蓋在上面的時候，底下的專輯、歌詞、場景都停
       var m = mount(), h3 = m.h3, hl = m.hl;
       st.albumOn = !!h3 && st.open;
       st.lyrOn = !!hl && st.open;
       dl.classList.toggle('clear', st.clear);
+      var lk = (st.clear ? 1 : 0) + '|' + (st.reduce ? 1 : 0) + '|' + (isLite() ? 1 : 0);
+      if (lk !== ly.look) { ly.look = lk; lyLook(); ly.need = true; }
       if (so !== st.so) { st.so = so; if (h3) onSong(so); else st.albumSo = null; }
       else if (h3 && st.albumSo && st.swapPh === 0 && st.albumKey !== st.albumSo.id + '|' + (st.albumSo.c || []).join(',')) paintColors(st.albumSo);
       if (h3 && st.albumSo && st.swapPh === 0) discLook(st.albumSo);
       if (st.open && so) { recordLook('m3dvr', so); recordLook('m3dvs', so); }
-      var key = lyKeyOf(so);
-      if (key !== ly.key) { ly.key = key; renderLyrics(buildModel(so)); }
+      if (hasYL) { var key = YL.key(so); if (key !== ly.key) { ly.key = key; renderLyrics(YL.build(so, { gap: 7, intro: 5 })); } }
       var url = so && so.pic && P.bg !== 'solid' ? picUrl(so.pic, 160) : '';
       setBackdrop(url);
       bdw.classList.toggle('run', st.open && !st.reduce);

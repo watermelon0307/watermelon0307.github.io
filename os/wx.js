@@ -687,6 +687,7 @@
       sc.innerHTML = '<div class="wx-ihead"></div><div class="wx-sbox"><label class="wx-search">' + svg('M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20') +
         '<span class="sr">搜尋角色、聊天記錄</span><input id="wx-q" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="搜尋角色、聊天記錄"><button type="button" class="x" data-wx="q-clear" aria-label="清除搜尋" hidden>' + svg('M6 6l12 12M18 6L6 18') + '</button></label></div><div class="wx-ibody"></div>';
       var inp = sc.querySelector('#wx-q'), comp = false;
+      try { if (CS && canon()) inp.placeholder = CS.t('search'); } catch (e) { /* 略過 */ }   // 第一次 tone() 跑的時候搜尋列還沒建好，這裡補上目前語言的提示字
       function onQ() {
         q = inp.value; sc.querySelector('.wx-search .x').hidden = !q;
         clearTimeout(qT);

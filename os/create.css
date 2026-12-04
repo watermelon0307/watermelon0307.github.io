@@ -63,7 +63,7 @@
 .cr-hero h1 { margin: 8px 0 6px; font-size: 27px; line-height: 34px; font-weight: 900; letter-spacing: .04em; background: var(--irid); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .cr-hero p { margin: 0; font-size: 13px; color: var(--sub); }
 .cr-way { position: relative; width: 100%; display: flex; align-items: center; gap: 14px; padding: 18px 16px; margin-top: 12px; border-radius: 26px; text-align: left; background: var(--glass); box-shadow: var(--glass-sh); overflow: hidden; transition: transform .2s; }
-.cr-way:active { transform: scale(.98); }
+
 .cr-way::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: var(--irid); opacity: .55; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
 .cr-way::after { content: ""; position: absolute; top: -40%; bottom: -40%; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .1), transparent); transform: skewX(-18deg); animation: crSheen 6s ease-in-out infinite; pointer-events: none; }
 .cr-way:nth-of-type(2)::after { animation-delay: -2s; } .cr-way:nth-of-type(3)::after { animation-delay: -4s; }
@@ -118,7 +118,7 @@ select.cr-in option { background: #141832; color: #EEF2FF; }
 /* 標籤選擇 */
 .cr-chips { display: flex; flex-wrap: wrap; gap: 7px; }
 .cr-chip { height: 36px; padding: 0 15px; border-radius: 18px; font-size: 13.5px; font-weight: 700; color: #D3DCF5; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px rgba(196, 214, 255, .2); transition: background .2s, color .2s, transform .15s; }
-.cr-chip:active { transform: scale(.95); }
+
 .cr-chip[aria-pressed="true"], .cr-chip[aria-checked="true"] { background: #F4F6FF; color: #12142C; box-shadow: 0 6px 16px -8px rgba(255, 255, 255, .6); }
 .cr-chip.x { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px 0 14px; background: rgba(194, 176, 255, .16); box-shadow: inset 0 0 0 1px rgba(194, 176, 255, .35); color: #EDE6FF; }
 .cr-chip.x i { width: 20px; height: 20px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .12); font-style: normal; font-size: 13px; line-height: 1; }

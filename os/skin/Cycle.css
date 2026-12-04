@@ -51,3 +51,18 @@ html.wk #cyroot .gls[role="status"] { background: var(--wk-surface-2); color: va
 html.wk #cyroot [aria-label="設定月汐"][style*="visibility: hidden"] [style*="visibility: visible"] { visibility: hidden !important; }
 /* 列表左邊的圖示：漸層方塊 → 第二層表面上的單色線條圖示 */
 html.wk #cyroot .ric { background: var(--wk-surface-2) !important; color: var(--wk-ink-2); box-shadow: none; border-radius: 8px; }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
+/* 「經期中？是／否」：凹槽＋鼓起的白膠囊（選中項原本的主色底交給膠囊，字改成墨色） */
+html.wk #cyroot .seg2 { border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #cyroot .seg2 button { border-radius: 999px; }
+html.wk #cyroot .seg2.wk-capbox > button[aria-pressed="true"] { color: var(--wk-ink) !important; }
+html.wk #cyroot .seg2.wk-capbox > button[aria-pressed="false"] { color: var(--wk-ink-2) !important; }
+/* 開關：凹槽軌道、打開＝主色填色（使用者換了月汐主色就用那個顏色）、鼓起的圓鈕、彈簧 */
+html.wk #cyroot [role="switch"] .tog { box-shadow: var(--wk-inset-deep); }
+html.wk #cyroot [role="switch"][aria-checked="false"] .tog { background: var(--wk-well) !important; }
+html.wk #cyroot[style*="--ac: #FF7A9C"] [role="switch"][aria-checked="true"] .tog { background: var(--wk-acc-fill) !important; }
+html.wk #cyroot .tog i { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+/* 主要按鈕：果凍質感 */
+html.wk #cyroot .pbtn { border-radius: var(--wk-btn-r); }
+html.wk #cyroot[style*="--ac: #FF7A9C"] .pbtn { background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }

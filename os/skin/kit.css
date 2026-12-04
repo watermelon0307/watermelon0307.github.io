@@ -27,7 +27,7 @@ html.wk {
   --wk-blur: none;   /* 會捲動、會重複的卡片不模糊（iPhone 每一層都要重算，會滑不動）；模糊只給固定的幾層用 --wk-glass-blur */
   --wk-ink: #27313D;
   --wk-ink-2: #5F6E7E;
-  --wk-ink-3: #9AA6B3;
+  --wk-ink-3: #808E9D;
   --wk-acc: #557DA6;
   --wk-acc-2: #557DA6;
   --wk-acc-soft: rgba(85, 125, 166, .12);
@@ -36,9 +36,9 @@ html.wk {
   --wk-btn: #27313D;
   --wk-btn-ink: #FFFFFF;
   --wk-ok: #4E9B7C;
-  --wk-warn: #B98538;
-  --wk-bad: #C25B55;
-  --wk-bad-soft: rgba(194, 91, 85, .1);
+  --wk-warn: #94682A;
+  --wk-bad: #B84A44;
+  --wk-bad-soft: rgba(184, 74, 68, .1);
   --wk-scrim: rgba(40, 54, 72, .28);
   --wk-r: 24px;
   --wk-r-sm: 16px;
@@ -47,6 +47,7 @@ html.wk {
   /* 材質（規格 v2.1）：只給「會被按、會被填」的控制項用——凹槽（開關與進度的軌道、輸入框、分段控制的槽）與鼓起（圓鈕、選中的膠囊、主要按鈕）。
      卡片、列表不要用。光都從上面來：凹槽上緣暗、下緣一條亮；鼓起的上緣亮、下緣暗。粉、薄荷主題會換成更深的果凍感（tools/skin/tones.mjs）。 */
   --wk-acc-fill: #557DA6;
+  --wk-sel-ink: var(--wk-ink);   /* 選中的字（在 --wk-acc-soft 的淡主色底上）：主色混三成墨色，四個主題都 ≥ 4.5:1；不支援 color-mix 時用墨色 */
   --wk-well: rgba(84, 110, 140, .1);
   --wk-cap: #FFFFFF;
   --wk-inset: inset 0 1.5px 3px rgba(52, 74, 100, .15), inset 0 -1px 0 rgba(255, 255, 255, .85);
@@ -144,6 +145,7 @@ html.wk .wk-progress > i { display: block; height: 100%; border-radius: inherit;
 @supports (transition-timing-function: linear(0, 1)) {
   html.wk { --wk-spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1); }
 }
+@supports (color: color-mix(in srgb, red, blue)) { html.wk { --wk-sel-ink: color-mix(in srgb, var(--wk-acc) 70%, var(--wk-ink)); } }
 @media (prefers-reduced-motion: reduce) { html.wk { --wk-spring: ease; } }
 html.wk.wk-lite { --wk-spring: ease; }
 

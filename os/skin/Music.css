@@ -1,37 +1,179 @@
-/* 音樂（Music）的統一介面：Quiet Night（規格見 os/skin/DESIGN.md）
-   只管「音樂首頁」（#mmain：頂部、搜尋、卡片、區段標題、熱門搜尋籤）、迷你播放列、下方面板的外框。
-   不碰：全螢幕播放器（唱片、封面、播放樣式 os/music-styles.js、背景桌布、播放器面板配色）、
-   一起聽房間（.rmx：使用者選的房間樣式都保留）、專輯封面、CD 牆的立體 CD。
-   英文小標（WARMTH // MUSIC、TONIGHT'S FIRST SONG、FOR YOU…）在 Music.dc.html 裡已經不輸出。
-   頁面是 React 的 inline style，要蓋 inline 的地方才用 !important。 */
-html.wk #mroot { background: var(--wk-bg) !important; font-family: var(--wk-sans) !important; }
-/* 首頁左上的彩色光暈：拿掉 */
-html.wk #mroot > div[aria-hidden="true"][style*="196, 92, 128"] { display: none !important; }
+/* 音樂（Music）的統一介面：霧 Mist v2.1（規格見 os/skin/DESIGN.md；霧／夜／粉／薄荷四種系統配色都走同一組 --wk-* 變數）
+   管的範圍＝有 class="mk" 的地方：音樂首頁（#mmain）、迷你播放列、一起聽的小膠囊、下方面板（#msh）、遮罩、提示。
+   做法：Music.dc.html 裡這些區塊的顏色都寫成 --mk-* 變數（原始值是深色，定義在頁面自己的 <style>），這裡把它們接到 --wk-*。
+   不碰：全螢幕播放器（#mfp：唱片、封面、播放樣式、可選的外觀；預設的外觀「跟著系統」會自己讀 --wk-acc-fill）、
+         一起聽房間（#mrm／.rmx：使用者選的房間樣式）、沉浸歌詞（music-lyrics.js：背景取自封面）。
+   效能：整頁只有迷你播放列一層 backdrop-filter。清單、卡片、小籤一律不模糊；adapters.js 加的上下緣漸進模糊（10 層）在這裡關掉。 */
 
-/* 頂部：36px 實色圓鈕 */
-html.wk #mroot #mmain a.gls.tap[href^="Home"] { width: 36px !important; height: 36px !important; border-radius: 18px !important; background: var(--wk-surface-2); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-html.wk #mroot #mmain .kick { font-size: 13px; line-height: 16px; font-weight: 500; letter-spacing: 0; color: var(--wk-ink-2) !important; }
-/* 卡片、按鈕：實色，沒有高光與模糊 */
-html.wk #mroot #mmain .gc { background: var(--wk-surface); box-shadow: none; border-radius: var(--wk-r) !important; }
-html.wk #mroot #mmain .gbtn { background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink); }
-html.wk #mroot #mmain .gls:not(.tap) { background: var(--wk-surface); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-/* 首頁、迷你播放列、下方面板的珍珠鈕 → 實心近白主要按鈕（全螢幕播放器裡的不動） */
-html.wk #mroot #mmain .pearl, html.wk #mroot > div > .gls[style*="height: 64px"] .pearl, html.wk #mroot > div[role="dialog"] .pearl { background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: none; font-weight: 600 !important; }
-/* 今晚第一首那張大卡：圓角 14、不要彩色重陰影 */
-html.wk #mroot #mmain .in > button:first-child { border-radius: var(--wk-r) !important; box-shadow: none !important; }
-/* 網易雲卡片（adapters.js 插進來的）：按鈕對齊共用的主要／次要按鈕 */
-html.wk #mroot #mmain .wos-ncm { border-radius: var(--wk-r); }
-html.wk #mroot #mmain .wos-ncm button.p, html.wk #mroot #mmain .wos-ncm .ntab button.on { background: var(--wk-btn); color: var(--wk-btn-ink); }
-html.wk #mroot #mmain .wos-ncm .ns2 input { background: var(--wk-surface-2); box-shadow: none; }
-/* 區段標題：13px 次字色，不要發光小點與漸層線 */
-html.wk #mroot #mmain .sec { margin: 24px 0 8px; font-size: 13px; font-weight: 500; color: var(--wk-ink-2); }
-html.wk #mroot #mmain .sec i, html.wk #mroot #mmain .sec em, html.wk #mroot #mmain .sec b { display: none; }
+html.wk #mroot { background: var(--wk-bg) !important; font-family: var(--wk-sans) !important; color: var(--wk-ink) !important; }
+/* 原本深色首頁的光暈與星點：拿掉 */
+html.wk #mroot > div[aria-hidden="true"][style*="196,92,128"], html.wk #mroot > div[aria-hidden="true"][style*="196, 92, 128"], html.wk #mroot > svg[width="390"][height="844"] { display: none !important; }
+/* adapters.js 的「上下緣漸進模糊」是 10 層 backdrop-filter 疊在會捲動的清單上：iPhone 滑不動的主因之一，關掉 */
+html.wk #mroot > .fx-edge { display: none !important; }
+/* 封面牆旁邊幾張原本用 filter: brightness() 壓暗：在捲動區裡每一格都要重算，改成不用 filter */
+html.wk #mroot .fx-cf-item { -webkit-filter: none !important; filter: none !important; }
+html.wk #mroot .fx-drop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* adapters.js 的「專輯取色背景」：留著，但只是淡淡一層，底色還是系統配色（粉色系不會突然冒出一角綠） */
+html.wk #mroot > .fx-tintbg { opacity: .22; }
+html.wk.wk-night #mroot > .fx-tintbg { opacity: .34; }
 
-/* 迷你播放列：浮在內容上，用玻璃 */
-html.wk #mroot > div > .gls[style*="height: 64px"] { background: var(--wk-glass); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), var(--wk-float-shadow); }
+/* ── 變數：接到系統配色 ── */
+html.wk #mroot .mk {
+  --mk-ink: var(--wk-ink); --mk-ink2: var(--wk-ink-2); --mk-ink3: var(--wk-ink-3);
+  --mk-acc: var(--wk-acc); --mk-accf: var(--wk-acc-fill); --mk-acc-soft: var(--wk-acc-soft);
+  --mk-on: var(--wk-acc-fill); --mk-on-ink: #FFFFFF;
+  --mk-fill: var(--wk-surface-2); --mk-fill2: var(--wk-surface-2); --mk-line: var(--wk-line); --mk-line2: var(--wk-line-2);
+  --mk-shc: rgba(40, 54, 72, .38); --mk-ring: var(--wk-surface-solid);
+  --mk-me: var(--wk-surface-solid-2); --mk-me-ink: var(--wk-ink-2);
+  --mk-ok: var(--wk-ok); --mk-warn: var(--wk-warn); --mk-bad: var(--wk-bad); --mk-bad-soft: var(--wk-bad-soft);
+  --mk-scrim: var(--wk-scrim); --mk-float: var(--wk-surface-solid);
+  --mk-well: var(--wk-well); --mk-well-sh: var(--wk-inset); --mk-focus: var(--wk-acc);
+  --mk-knob: var(--wk-cap); --mk-knob-sh: var(--wk-puff);
+  --mk-sw-on: var(--wk-acc-fill); --mk-sw-off: var(--wk-well); --mk-sw-sh: var(--wk-inset-deep);
+  --mk-chip-on: var(--wk-acc-soft); --mk-chip-on-ink: var(--wk-acc); --mk-chip-on-ring: var(--wk-acc);
+  --mk-fillgrad: var(--wk-acc-fill);
+  color: var(--wk-ink);
+}
+html.wk.wk-night #mroot .mk { --mk-on-ink: #0F141C; --mk-shc: rgba(0, 0, 0, .55); }   /* 夜：主色是淺的，上面的勾用深色才看得清楚 */
+html.wk #mroot .mk a { color: inherit; }
+html.wk #mroot .mk input { color: var(--wk-ink); }
+html.wk #mroot .mk input::placeholder { color: var(--wk-ink-3); }
+html.wk #mroot .mk button { font-family: inherit; }
 
-/* 下方面板、遮罩 */
-html.wk #mroot > div[role="dialog"].gls { background: var(--wk-surface) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), var(--wk-float-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 16px 16px 0 0 !important; }
-html.wk #mroot > button[aria-label="關閉面板"] { background: rgba(0, 0, 0, .5) !important; }
-/* 首頁背景的星點：拿掉，底是平的 */
-html.wk #mroot > svg[width="390"][height="844"] { display: none; }
+/* ── 字：展示標題用宋體；其餘的粗細收斂（原本到處 800／900） ── */
+html.wk #mroot .mk .mtt { font-family: var(--wk-serif); color: inherit; }
+html.wk #mroot .mk b { font-weight: 600; }
+html.wk #mroot .mk .mtt { font-weight: 700; }
+html.wk #mroot .mk [style*="font-weight: 800"], html.wk #mroot .mk [style*="font-weight: 900"] { font-weight: 600 !important; }
+html.wk #mroot .mk [style*="font-weight: 700"]:not(.mtt) { font-weight: 600 !important; }
+html.wk #mroot .mk .kick { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .04em; color: var(--wk-acc); }
+/* 區段標題：宋體小標，不要發光小點、英文、漸層線 */
+html.wk #mroot .mk .sec { margin: 28px 2px 12px; font-family: var(--wk-serif); font-size: 17px; line-height: 24px; font-weight: 700 !important; letter-spacing: .02em; color: var(--wk-ink); }
+html.wk #mroot .mk .sec i, html.wk #mroot .mk .sec em, html.wk #mroot .mk .sec b { display: none; }
+html.wk #mroot .mk .tag { height: 20px; padding: 0 7px; border-radius: 10px; font-size: 11px; line-height: 20px; font-weight: 500 !important; }
+
+/* ── 表面：卡片是白玻璃色的實面＋細邊＋一層落影（不模糊）；按鈕是淡淡的實面 ── */
+html.wk #mroot .mk .gc { background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); border-radius: var(--wk-r) !important; }
+html.wk #mroot .mk .gbtn { background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -10px var(--mk-shc); color: var(--wk-ink); }
+html.wk #mroot .mk .gls { background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--wk-ink); }
+html.wk #mroot .mk .gc .gc, html.wk #mroot .mk .gc .gbtn { box-shadow: inset 0 0 0 1px var(--wk-line); background: var(--wk-surface-2); }   /* 卡片裡面不再疊一層落影 */
+/* 主要按鈕（播放、儲存、邀請）：主色實心＋上亮下暗的立體感 */
+html.wk #mroot .mk .pearl { background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); font-weight: 600 !important; }
+/* 凹槽：搜尋列、輸入框 */
+html.wk #mroot .mk .mwell { background: var(--wk-well); color: var(--wk-ink); }
+html.wk #mroot .mk .mwell input { font-size: 16px; }
+/* 首頁頂部：返回是 40 的圓鈕，一起聽是一顆膠囊 */
+html.wk #mroot #mmain > div:first-child > .gbtn { box-shadow: var(--wk-edge), 0 4px 14px -8px var(--mk-shc); color: var(--wk-ink-2); }
+/* 「今晚的第一首」大卡、封面：圓角一致，落影只有一層、不是彩色的 */
+html.wk #mroot #mmain .in > button:first-child { border-radius: var(--wk-r) !important; }
+html.wk #mroot #mmain .in > button:first-child .pearl { background: rgba(255, 255, 255, .94); color: #1F2733; box-shadow: inset 0 -3px 6px rgba(20, 30, 45, .12), 0 6px 14px -8px rgba(0, 0, 0, .5); }
+/* 推薦清單的列：分隔線取代一格一格的底 */
+html.wk #mroot #mmain .in > div[style*="flex-direction: column"] > button { border-radius: 14px !important; }
+
+/* ── 網易雲那一塊（adapters.js 插進來的，原本整塊是深色＋淺字）：整塊換成系統配色 ──
+   白卡；主要按鈕＝主色實心；分頁（發現／每日推薦／我的歌單…）＝凹槽＋流體膠囊；清單用分隔線；不再有流光、心跳、小籤模糊 */
+html.wk #mroot #mmain .wos-ncm { --ink: var(--wk-ink); --sub: var(--wk-ink-2); --line: var(--wk-line); --acc1: var(--wk-acc-fill); --acc2: var(--wk-acc-fill);
+  gap: 10px; padding: 10px 10px 10px 12px; border-radius: var(--wk-r); background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); color: var(--wk-ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk #mroot #mmain .wos-ncm b { color: var(--wk-ink); font-weight: 600; letter-spacing: 0; }
+html.wk #mroot #mmain .wos-ncm small { color: var(--wk-ink-2); }
+html.wk #mroot #mmain .wos-ncm .lg { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45); }
+html.wk #mroot #mmain .wos-ncm .qst { color: var(--wk-ink-2); }
+html.wk #mroot #mmain .wos-ncm .qh { color: var(--wk-ink-3); }
+/* 一般按鈕（發現／收起、取消、登出、返回、看更多） */
+html.wk #mroot #mmain .wos-ncm button { color: var(--wk-ink-2); background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line); font-weight: 600; letter-spacing: 0; }
+html.wk #mroot #mmain .wos-ncm button.p { background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }
+html.wk #mroot #mmain .wos-ncm .nmore { height: 38px; border-radius: 12px; color: var(--wk-ink-2); background: var(--wk-surface-2); box-shadow: none; }
+/* 分頁 */
+html.wk #mroot #mmain .wos-ncm .ntab { gap: 2px; padding: 4px; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #mroot #mmain .wos-ncm .ntab button { height: 34px; padding: 0 10px; border-radius: 999px; color: var(--wk-ink-2); background: transparent; box-shadow: none; }
+html.wk #mroot #mmain .wos-ncm .ntab button.on { color: var(--wk-ink); }
+html.wk #mroot #mmain .wos-ncm .ntab:not(.wk-capbox) button.on { background: var(--wk-cap); box-shadow: var(--wk-puff); }
+html.wk #mroot #mmain .wos-ncm .nsort { padding: 3px; gap: 2px; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #mroot #mmain .wos-ncm .nsort button { height: 28px; border-radius: 999px; color: var(--wk-ink-2); background: transparent; box-shadow: none; }
+html.wk #mroot #mmain .wos-ncm .nsort button.on { color: var(--wk-ink); background: var(--wk-cap); box-shadow: var(--wk-puff); }
+html.wk #mroot #mmain .wos-ncm .ns2 input { height: 40px; background: var(--wk-well); box-shadow: var(--wk-inset); color: var(--wk-ink); font-size: 16px; }
+html.wk #mroot #mmain .wos-ncm .ns2 input::placeholder { color: var(--wk-ink-3); }
+html.wk #mroot #mmain .wos-ncm .ns2 button { height: 40px; border-radius: 20px; }
+html.wk #mroot #mmain .wos-ncm .nph b { font-size: 15px; }
+html.wk #mroot #mmain .wos-ncm .nph small { color: var(--wk-ink-3); }
+/* 心動模式：淡主色的一張卡，不流光、不心跳 */
+html.wk #mroot #mmain .wos-ncm .nheart { border-radius: var(--wk-r-sm); background: var(--wk-acc-soft); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #mroot #mmain .wos-ncm .nheart::after { display: none; animation: none; }
+html.wk #mroot #mmain .wos-ncm .nheart .hh { color: #FFFFFF; background: var(--wk-acc-fill); box-shadow: inset 0 -3px 5px rgba(0, 0, 0, .14), inset 0 1.5px 0 rgba(255, 255, 255, .4); animation: none; }
+html.wk #mroot #mmain .wos-ncm .nheart b { font-size: 15px; color: var(--wk-ink); }
+html.wk #mroot #mmain .wos-ncm .nheart small { color: var(--wk-ink-2); }
+html.wk #mroot #mmain .wos-ncm .nheart .go { color: var(--wk-btn-ink); background: var(--wk-btn); box-shadow: var(--wk-btn-shadow); }
+/* 區段標題：宋體小標 */
+html.wk #mroot #mmain .wos-ncm .nsec h4 { margin: 18px 2px 10px; font-family: var(--wk-serif); font-size: 17px; line-height: 24px; font-weight: 700; letter-spacing: .02em; color: var(--wk-ink); }
+html.wk #mroot #mmain .wos-ncm .nsec h4::before { display: none; }
+html.wk #mroot #mmain .wos-ncm .nsec h4 small { font-family: var(--wk-sans); font-size: 12px; font-weight: 400; letter-spacing: 0; color: var(--wk-ink-3); }
+/* 歌單方塊 */
+html.wk #mroot #mmain .wos-ncm .ntile { color: var(--wk-ink); background: none; box-shadow: none; font-weight: 400; }
+html.wk #mroot #mmain .wos-ncm .ntile:active .nco { transform: none; }
+html.wk #mroot #mmain .wos-ncm .nco { border-radius: var(--wk-r-sm); background: var(--wk-surface-2); box-shadow: 0 10px 20px -14px var(--mk-shc); transition: none; }
+html.wk #mroot #mmain .wos-ncm .nco::after { box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #mroot #mmain .wos-ncm .nco em { color: #FFFFFF; background: rgba(14, 18, 26, .5); -webkit-backdrop-filter: none; backdrop-filter: none; }   /* 每張封面一層模糊：拿掉 */
+html.wk #mroot #mmain .wos-ncm .ntile > b { font-size: 13px; font-weight: 500; color: var(--wk-ink); }
+html.wk #mroot #mmain .wos-ncm .nwho { color: var(--wk-ink-3); }
+html.wk #mroot #mmain .wos-ncm .nwho img, html.wk #mroot #mmain .wos-ncm .nwho i { box-shadow: 0 0 0 1.5px var(--wk-surface-solid); }
+/* 清單：歌、歌單、排行榜 */
+html.wk #mroot #mmain .wos-ncm .nl { gap: 0; }
+html.wk #mroot #mmain .wos-ncm .ni { color: var(--wk-ink); background: transparent; box-shadow: none; font-weight: 400; border-radius: 0; border-bottom: 1px solid var(--wk-line); }
+html.wk #mroot #mmain .wos-ncm .nl > .ni:last-of-type { border-bottom: 0; }
+html.wk #mroot #mmain .wos-ncm .ni b { font-size: 14.5px; font-weight: 500; color: var(--wk-ink); }
+html.wk #mroot #mmain .wos-ncm .ni small { font-size: 12px; color: var(--wk-ink-2); }
+html.wk #mroot #mmain .wos-ncm .ni.on { border-radius: 12px; border-bottom-color: transparent; background: var(--wk-acc-soft); box-shadow: none; }
+html.wk #mroot #mmain .wos-ncm .ni.on b { color: var(--wk-acc); font-weight: 600; }
+html.wk #mroot #mmain .wos-ncm .npl > img, html.wk #mroot #mmain .wos-ncm .npl > .nc0 { border-radius: 12px; background: var(--wk-surface-2); box-shadow: 0 6px 14px -10px var(--mk-shc); }
+html.wk #mroot #mmain .wos-ncm .npl > .rk { font-style: normal; font-weight: 600; color: var(--wk-ink-3); }
+html.wk #mroot #mmain .wos-ncm .npl > .rk.t { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--wk-acc); }
+html.wk #mroot #mmain .wos-ncm .nl2 .ntop { margin-bottom: 8px; padding: 10px; border-radius: var(--wk-r-sm); border-bottom: 0; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #mroot #mmain .wos-ncm .ntop small { color: var(--wk-ink-2); }
+html.wk #mroot #mmain .wos-ncm .ntop small i, html.wk #mroot #mmain .wos-ncm .ntop span > small:nth-of-type(n) i { font-style: normal; font-weight: 600; color: var(--wk-ink-3); }
+html.wk #mroot #mmain .wos-ncm .ntop span > small:nth-of-type(1) i { color: var(--wk-acc); }
+html.wk #mroot #mmain .wos-ncm .ntop b small.nu { color: var(--wk-ink-3); }
+/* 評論 */
+html.wk #mroot #mmain .wos-ncm .nc1 > img, html.wk #mroot #mmain .wos-ncm .nc1 > i { background: var(--wk-surface-2); box-shadow: none; }
+html.wk #mroot #mmain .wos-ncm .nn b { font-size: 13px; font-weight: 600; color: var(--wk-ink-2); }
+html.wk #mroot #mmain .wos-ncm .nn span { color: var(--wk-ink-3); }
+html.wk #mroot #mmain .wos-ncm .nn em { color: var(--wk-ink-3); }
+html.wk #mroot #mmain .wos-ncm .nt { color: var(--wk-ink); }
+html.wk #mroot #mmain .wos-ncm .nr { color: var(--wk-ink-2); background: var(--wk-surface-2); box-shadow: inset 2px 0 0 var(--wk-line-2); }
+/* 封面牆（adapters.js 插的那一段）的標題：和其它區段一樣的宋體小標 */
+html.wk #mroot #mmain .cft { font-family: var(--wk-serif); font-size: 17px !important; font-weight: 700; letter-spacing: .02em; color: var(--wk-ink); }
+html.wk #mroot #mmain .cft + span { color: var(--wk-ink-3) !important; }
+
+/* ── 分段控制（單選的一排）：槽是凹的，選中的是一顆鼓起的膠囊，由 os/skin/motion.js 流過去 ── */
+html.wk #mroot .mk .mseg { gap: 2px; padding: 4px; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #mroot .mk .mseg > button { background: transparent !important; box-shadow: none !important; color: var(--wk-ink-2) !important; border-radius: 999px !important; white-space: nowrap; }
+html.wk #mroot .mk .mseg > button:is([aria-pressed="true"], [aria-selected="true"]) { color: var(--wk-ink) !important; }
+html.wk #mroot .mk .mseg:not(.wk-capbox) > button:is([aria-pressed="true"], [aria-selected="true"]) { background: var(--wk-cap) !important; box-shadow: var(--wk-puff) !important; }   /* motion.js 還沒接上時 */
+
+/* ── 滑桿（等化器、音效）：軌道凹、填主色、圓鈕鼓起 ── */
+html.wk #mroot .mk .sk::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--wk-acc-fill) 0 / var(--p) 100% no-repeat, var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #mroot .mk .sk::-moz-range-track { height: 8px; border-radius: 4px; background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #mroot .mk .sk::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--wk-acc-fill); }
+html.wk #mroot .mk .sk::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -7px; background: var(--wk-cap); box-shadow: var(--wk-puff); }
+html.wk #mroot .mk .sk::-moz-range-thumb { width: 22px; height: 22px; background: var(--wk-cap); box-shadow: var(--wk-puff); }
+/* 開關的圓鈕：彈到另一邊 */
+html.wk #mroot .mk button[role="switch"] > span { transition: transform .44s var(--wk-spring) !important; }
+
+/* ── 迷你播放列：整頁唯一的一層玻璃（固定在底部、只有一個） ── */
+html.wk #mroot #mmini { background: var(--wk-glass); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); box-shadow: var(--wk-edge), var(--wk-float-shadow); border-radius: var(--wk-r) !important; }
+html.wk #mroot #mmini > span[aria-hidden="true"]:first-child { height: 3px !important; border-radius: 0 2px 2px 0; }
+html.wk #mroot #mmini .msub { color: var(--wk-ink-2) !important; }
+html.wk #mroot #mmini .msub[data-tw="1"] { color: var(--wk-ok) !important; }
+html.wk #mroot #mmini .pearl { width: 42px !important; height: 42px !important; border-radius: 21px !important; }
+/* 一起聽的小膠囊：浮起來的實面 */
+html.wk #mroot .mk .mfloat { background: var(--wk-surface-solid) !important; box-shadow: var(--wk-edge), var(--wk-float-shadow); color: var(--wk-ink); }
+
+/* ── 下方面板、遮罩、提示 ── */
+html.wk #mroot #msh { background: var(--wk-surface-solid); color: var(--wk-ink); box-shadow: 0 -18px 40px -24px rgba(20, 30, 45, .5), inset 0 1px 0 rgba(255, 255, 255, .5); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk.wk-night #mroot #msh { box-shadow: 0 -18px 40px -24px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .06); }
+html.wk #mroot #msh > div:first-child { background: var(--wk-line-2) !important; }
+html.wk #mroot #msh .gc { background: var(--wk-surface-solid-2); box-shadow: inset 0 0 0 1px var(--wk-line); border-radius: var(--wk-r-sm) !important; }
+html.wk #mroot #msh .gbtn { background: var(--wk-surface-solid-2); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #mroot .mtoast { background: var(--wk-surface-solid); color: var(--wk-ink); box-shadow: var(--wk-edge), var(--wk-float-shadow); font-weight: 500 !important; }
+
+/* 鍵盤焦點 */
+html.wk #mroot .mk :is(button, a, input):focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 2px; }

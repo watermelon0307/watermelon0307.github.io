@@ -22,3 +22,20 @@ html.wk:not([data-theme=light]) .chip { background: var(--wk-surface-2); border-
 html.wk:not([data-theme=light]) .chip.on { background: var(--wk-btn); color: var(--wk-btn-ink); }
 /* 效能：首頁捲動區留給原生捲動，不把捲動傳到外層 */
 html.wk .home { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數）──
+   GameCreator.html 改由 bridge.js（data-fit="flex"）載入 kit.css：跟著系統的霧／夜／粉／薄荷，也有流體膠囊與按壓手感。
+   膠囊只在跟著系統配色時出現（data-wk-capsule-on 帶著 :root:not([data-theme=light])）；工坊裡選了「淺色」照原本的米色。 */
+/* 分段控制（編輯器分頁、圖層、劇情檢視、預覽樣式）：凹槽＋鼓起的白膠囊 */
+html.wk:not([data-theme=light]) :is(.seg, .modes) { border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk:not([data-theme=light]) :is(.seg, .modes) button { border-radius: 999px; }
+html.wk:not([data-theme=light]) :is(.seg, .modes) button.on { color: var(--wk-ink); }
+/* 手機版底部分頁：選中＝淡淡凹下去的主色膠囊 */
+html.wk:not([data-theme=light]) .mnav button { border-radius: 999px; }
+/* 輸入：凹槽 */
+html.wk:not([data-theme=light]) :is(.in, select.in, textarea.in) { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk:not([data-theme=light]) input[type=color].in { background: var(--wk-surface-2); box-shadow: none; }
+/* 進度條 */
+html.wk:not([data-theme=light]) .dcard .bar { background: var(--wk-well); box-shadow: var(--wk-inset); }
+/* 主要按鈕：果凍質感 */
+html.wk:not([data-theme=light]) :is(.btn.pri, .btn.ai) { border-radius: var(--wk-btn-r); box-shadow: var(--wk-btn-shadow); }

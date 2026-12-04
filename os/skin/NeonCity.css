@@ -36,3 +36,5 @@ html.wk #nroot button[style*="rgba(255, 79, 216, 0.12)"] { background: var(--wk-
 /* 建立角色的步驟膠囊 */
 html.wk #nroot button[style*="rgba(10, 7, 30, 0.94)"] { background: var(--wk-glass) !important; box-shadow: var(--wk-edge) !important; }
 html.wk #nroot .trk i { background: var(--wk-acc); }
+/* v2.1：背包／手帳／圖鑑分頁由 motion.js 的流體膠囊流過去（data-wk-capsule）；遊戲保留原本的配色，膠囊就是原本選中的淡白。 */
+html.wk #nroot [data-wk-capsule="nc-bag"] > .wk-cap { background: #EDF4FC; box-shadow: 0 4px 12px -6px rgba(140, 180, 255, .5); }

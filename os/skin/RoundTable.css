@@ -14,7 +14,7 @@ html.wk #rt {
   background: var(--wk-bg); color: var(--wk-ink);
 }
 /* 頂部圓鈕：38px 白玻璃 */
-html.wk #rt :is(.rt-back, .rt-ic) { width: 38px; height: 38px; color: var(--wk-ink); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk #rt :is(.rt-back, .rt-ic) { width: 38px; height: 38px; color: var(--wk-ink); background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
 html.wk #rt :is(.rt-back, .rt-ic) .rt-i { width: 18px; height: 18px; }
 html.wk #rt .rt-top-gap { width: 38px; }
 
@@ -68,7 +68,7 @@ html.wk #rt .rt-chip { color: var(--wk-ink-2); background: var(--wk-surface-2); 
 html.wk #rt .rt-chip[aria-pressed="true"] { color: var(--wk-acc); background: var(--wk-acc-soft); }
 html.wk #rt .rt-seg { border-radius: var(--wk-r-sm); background: var(--wk-surface-2); box-shadow: none; }
 html.wk #rt .rt-seg button { border-radius: 8px; }
-html.wk #rt .rt-seg [aria-checked="true"] { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: 0 1px 3px rgba(40, 54, 72, .14); }
+html.wk #rt .rt-seg [aria-checked="true"] { color: var(--wk-ink); background: var(--wk-cap); box-shadow: var(--wk-puff); }
 html.wk #rt .rt-seg [aria-checked="true"] small { color: var(--wk-acc); }
 html.wk #rt .rt-sw[aria-checked="true"] { background: var(--wk-acc); }
 html.wk #rt .rt-sw[aria-checked="true"] i { background: #fff; }
@@ -81,7 +81,7 @@ html.wk #rt .rt-tabs {
   background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow);
   -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur);
 }
-html.wk #rt .rt-tabs button { border-radius: 24px; color: var(--wk-ink-3); }
+html.wk #rt .rt-tabs button { border-radius: 24px; color: var(--wk-ink-2); }
 html.wk #rt .rt-tabs b { font: 500 13px/1 var(--wk-sans); letter-spacing: 0; }
 html.wk #rt .rt-tabs [aria-current] { color: var(--wk-acc); background: none; box-shadow: none; }
 html.wk #rt .rt-tabs [aria-current] b { font-weight: 600; }
@@ -102,3 +102,28 @@ html.wk #rt .rt-rtitle small { font: 400 12px/1.3 var(--wk-sans); letter-spacing
    發言卡拿掉模糊後把底色加深一點，字的對比跟原本一樣（座位與發言的樣子本身照舊）。 */
 html.wk #rt :is(.rt-seat .chair, .rt-atlas-zoom button) { -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.wk #rt .rt-speech { background: linear-gradient(180deg, rgba(37, 50, 68, .84), rgba(28, 38, 53, .74)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* v2.1：粉、薄荷主題與果凍材質＋流體膠囊（規格見 DESIGN.md「v2.1 補充」）
+   roundtable.js 加了 data-wk-capsule：底部分頁（wk-cap-soft，淡淡凹下去的主色膠囊）、建立會議裡的每一組分段、挑主持人的小膠囊、
+   紀錄的篩選（全部／進行中／已封存）與會議成果的分頁（結論／完整紀錄／觀點地圖／筆記）。
+   後兩組是文字分頁，膠囊做成底下一條會流過去的主色細線（原本的 ::after 底線收起來），不改成色塊。會議室裡的視圖分頁是場景的一部分，照舊。 */
+html.wk #rt .rt-tabs [aria-current] { color: var(--wk-acc); }
+html.wk #rt .rt-seg { gap: 0; padding: 4px; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #rt .rt-seg button { border-radius: 999px; }
+html.wk #rt .rt-chips > .wk-cap { background: var(--wk-acc-soft); box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
+html.wk #rt :is(.rt-filter, .rt-atabs) [aria-selected="true"]::after { content: none; }
+html.wk #rt :is(.rt-filter, .rt-atabs) > .wk-cap { border-radius: 0 !important; background: none; box-shadow: inset 0 -2px 0 var(--wk-acc); }
+/* 開關：凹下去的軌道、鼓起的圓鈕，打開＝主色填色 */
+html.wk #rt .rt-sw { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #rt .rt-sw i { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring), background .2s; }
+html.wk #rt .rt-sw[aria-checked="true"] { background: var(--wk-acc-fill); }
+html.wk #rt .rt-sw[aria-checked="true"] i { background: var(--wk-cap); }
+/* 主要按鈕：主題的按鈕色＋內陰影，圓角跟主題 */
+html.wk #rt .rt-cta { border-radius: var(--wk-btn-r); box-shadow: var(--wk-btn-shadow); }
+html.wk #rt .rt-btn { border-radius: var(--wk-btn-r); }
+html.wk #rt :is(.rt-btn.p, .rt-demo button) { box-shadow: var(--wk-btn-shadow); }
+/* 會議形式清單：選中的那一列不用左側細條（側邊條是 AI 味），整列淡主色底＋主色編號 */
+html.wk #rt .rt-formats button { padding-left: 10px; border-radius: var(--wk-r-sm); }
+html.wk #rt .rt-formats [aria-pressed="true"] { background: var(--wk-acc-soft); }
+html.wk #rt .rt-formats [aria-pressed="true"]::before { content: none; }
+html.wk #rt .rt-formats [aria-pressed="true"] .no { color: var(--wk-acc); }

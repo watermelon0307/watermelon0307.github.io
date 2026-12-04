@@ -16,8 +16,12 @@ html.wk .sc-host[data-sc-name="Photos"] div.gls:not([role]):not([style*="positio
 /* 底部分頁、選取列：浮起的白玻璃膠囊；選中＝主色字，沒有色塊底 */
 html.wk .sc-host[data-sc-name="Photos"] div.gls[style*="bottom: 20px"] { left: 20px !important; right: 20px !important; bottom: 14px !important; height: 60px !important; border-radius: 30px !important; background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
 html.wk .sc-host[data-sc-name="Photos"] div.gls[style*="bottom: 20px"] > span[aria-hidden="true"] { background: none !important; box-shadow: none !important; }
-html.wk .sc-host[data-sc-name="Photos"] div.gls[style*="bottom: 20px"] > button[aria-current] { position: relative; color: var(--wk-ink-3) !important; }
+html.wk .sc-host[data-sc-name="Photos"] div.gls[style*="bottom: 20px"] > button[aria-current] { position: relative; color: var(--wk-ink-2) !important; }
 html.wk .sc-host[data-sc-name="Photos"] div.gls[style*="bottom: 20px"] > button[aria-current="page"] { color: var(--wk-acc) !important; font-weight: 600 !important; }
 /* 抽屜、遮罩、提示 */
 html.wk .sc-host[data-sc-name="Photos"] [style*="background: rgba(3, 6, 16, 0.55)"] { background: var(--wk-scrim) !important; }
 html.wk .sc-host[data-sc-name="Photos"] .gls[role="dialog"] { background: var(--wk-surface-solid) !important; box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* v2.1：底部分頁（圖庫／回憶／相簿）在 Photos.dc.html 加了 data-wk-capsule＋wk-cap-soft：選中的是一顆淡淡凹下去的主色膠囊，換分頁時像水滴流過去。
+   原本那條會滑的色塊（第一個 span）已經在上面藏起來。頁面自己的 button:active 縮放拿掉了（按壓的彈縮由 bridge.js 統一處理）。 */
+html.wk .sc-host[data-sc-name="Photos"] div.gls[style*="bottom: 20px"] > button[aria-current] { border-radius: 24px; }

@@ -1,3 +1,4 @@
 /* 身分中心（Identity）的統一介面
-   os/identity.css 本來就直接用 kit.css 的 --wk-* 變數（深夜藍液態玻璃），這裡不需要再覆蓋。
-   註：bridge.js 只會載入 SKINS 清單裡列出的頁面的 skin；Identity 不在清單裡也沒關係。 */
+   版面與配色都在 os/identity.css：它直接用 kit.css 的 --wk-* 變數（霧／夜／粉／薄荷四種配色同一份；沒載到 kit 時有淺色的預設值），
+   材質也照規格 v2.1 只用在控制項上（輸入框與 PIN＝凹槽、開關＝深凹槽＋鼓起的圓鈕、主要按鈕＝--wk-btn＋--wk-btn-shadow；身分卡是平的）。
+   所以這裡不需要再覆蓋任何東西；這個檔留著，是因為 bridge.js 的 SKINS 清單有列 Identity，會來載入它。 */

@@ -29,7 +29,7 @@
 .rt-i.fill { fill: currentColor; stroke: none; }
 .rt-view { position: absolute; inset: 0; }
 .rt-page { position: absolute; inset: 0; display: flex; flex-direction: column; }
-.rt-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 var(--rt-pad) 132px; overscroll-behavior: contain; scrollbar-width: none; }
+.rt-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 var(--rt-pad) 132px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .rt-scroll::-webkit-scrollbar { display: none; }
 .rt-enter { animation: rtIn .45s var(--rt-ease) both; }
 @keyframes rtIn { from { opacity: 0; transform: translateY(10px); } }
@@ -196,7 +196,7 @@
 .rt-progress i { height: 1.5px; border-radius: 1px; background: rgba(183, 203, 230, .12); transition: background var(--rt-mid); }
 .rt-progress i.done { background: rgba(169, 189, 216, .45); }
 .rt-progress i.on { background: var(--rt-moon); }
-.rt-cscroll { padding-bottom: 130px; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18px); mask-image: linear-gradient(180deg, transparent 0, #000 18px); }
+.rt-cscroll { padding-bottom: 130px; }   /* 捲動容器不加 mask-image（iPhone 滑起來卡） */
 .rt-step-h { padding: 28px 0 22px; }
 .rt-step-h small { font: 500 9.5px/1.4 var(--rt-sans); letter-spacing: .3em; color: var(--rt-text-muted); }
 .rt-step-h h2 { margin: 10px 0 0; font: 500 27px/1.45 var(--rt-serif); letter-spacing: .08em; text-wrap: balance; }
@@ -526,7 +526,8 @@
 .many .rt-sname:not(.host):not(.front):not(.speaking):not(.you):not(.thinking):not(.pinned) .nm { opacity: 0; }
 .rt-pane { position: relative; z-index: 2; flex: 1; min-height: 0; }
 .rt-pane.swap > * { animation: rtIn .45s var(--rt-ease) both; }
-.rt-pscroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 2px 20px 28px; overscroll-behavior: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 24px), transparent); }
+/* 捲動容器不加 mask-image（iPhone 上會讓整片捲動內容每一格重新合成，滑起來卡）；上下緣原本的淡出拿掉 */
+.rt-pscroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 2px 20px 28px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .rt-pscroll::-webkit-scrollbar { display: none; }
 .v-transcript .rt-pscroll, .v-focus .rt-pscroll { padding-top: 14px; }
 .rt-speech { position: relative; padding: 18px 20px 16px; border-radius: var(--rt-r-l);

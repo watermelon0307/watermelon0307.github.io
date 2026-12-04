@@ -288,7 +288,7 @@
     var act = activeMeeting();
     // 辯論社併進圓桌會議：第五個分頁，點了走進 Debate.html（返回鍵回到這裡）
     var T = [['lobby', '大廳', 'LOBBY'], ['room', '會議室', 'ROOM'], ['records', '紀錄', 'RECORDS'], ['saved', '收藏', 'SAVED'], ['debate', '辯論社', 'DEBATE']];
-    return '<nav class="rt-tabs" aria-label="圓桌分頁">' + T.map(function (t) {
+    return '<nav class="rt-tabs wk-cap-soft" aria-label="圓桌分頁" data-wk-capsule="rt-tabs">' + T.map(function (t) {
       return '<button type="button" data-a="tab" data-v="' + t[0] + '"' + (cur === t[0] ? ' aria-current="page"' : '') + '><b>' + t[1] + '</b>' + (t[0] === 'room' && act ? '<i class="rt-tab-live" aria-label="有進行中的會議"></i>' : '') + '</button>';
     }).join('') + '</nav>';
   }
@@ -409,11 +409,11 @@
       return '<button type="button" class="rt-guest" data-a="c-pick" data-id="' + esc(c.id) + '" aria-pressed="' + on + '">' + av(c, 'lg') + '<b>' + esc(c.name) + '</b><span>' + esc(clip(dd.occupation || dd.tagline || dd.relation || '', 14)) + '</span>' + (on ? '<i class="seatno">' + pad(i + 1) + '</i>' : '') + (c.id === d.hostId ? '<em class="hosttag">主持</em>' : '') + '</button>';
     }).join('') + '</div>';
     if (d.members.length) {
-      h += '<div class="rt-sec-k"><span>主持人</span><small>開場、引導、總結</small></div><div class="rt-chips">' + d.members.map(function (id) { var c = charOf(id) || { name: '?' }; return '<button type="button" class="rt-chip av" data-a="c-host" data-id="' + esc(id) + '" aria-pressed="' + (d.hostId === id) + '">' + av(c, 'xs') + esc(c.name) + '</button>'; }).join('') + '</div>';
+      h += '<div class="rt-sec-k"><span>主持人</span><small>開場、引導、總結</small></div><div class="rt-chips" data-wk-capsule="rt-host">' + d.members.map(function (id) { var c = charOf(id) || { name: '?' }; return '<button type="button" class="rt-chip av" data-a="c-host" data-id="' + esc(id) + '" aria-pressed="' + (d.hostId === id) + '">' + av(c, 'xs') + esc(c.name) + '</button>'; }).join('') + '</div>';
     }
     return h;
   }
-  function seg(act, cur, opts, extra) { return '<div class="rt-seg" role="radiogroup">' + opts.map(function (o) { return '<button type="button" role="radio" data-a="' + act + '" data-v="' + o[0] + '" aria-checked="' + (String(cur) === String(o[0])) + '"' + (o[2] ? ' disabled' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>' + (extra || ''); }
+  function seg(act, cur, opts, extra) { return '<div class="rt-seg" role="radiogroup" data-wk-capsule="rt-seg-' + act + '">' + opts.map(function (o) { return '<button type="button" role="radio" data-a="' + act + '" data-v="' + o[0] + '" aria-checked="' + (String(cur) === String(o[0])) + '"' + (o[2] ? ' disabled' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>' + (extra || ''); }
   function sw(act, on, label) { return '<button type="button" role="switch" class="rt-sw" data-a="' + act + '" aria-checked="' + !!on + '" aria-label="' + esc(label) + '"><i></i></button>'; }
   function step3(d) {
     var lt = d.light === 'auto' ? lightNow() : d.light;
@@ -460,7 +460,7 @@
     var h = '<div class="rt-page rt-records rt-enter"><div class="rt-scroll" id="rtscroll">';
     h += topbar('返回大廳', 'tab-lobby', '<div class="rt-ptitle"><b>會議紀錄</b></div>');
     h += '<div class="rt-lede"><span class="big">' + pad(all.length, 2) + '</span><span>場會議<br><small>存在這台裝置</small></span></div>';
-    h += '<div class="rt-filter" role="tablist">' + [['all', '全部'], ['live', '進行中'], ['archived', '已封存']].map(function (x) { var n = all.filter(function (m) { return x[0] === 'all' ? true : x[0] === 'live' ? m.status !== 'archived' : m.status === 'archived'; }).length; return '<button type="button" role="tab" data-a="rec-filter" data-v="' + x[0] + '" aria-selected="' + (f === x[0]) + '">' + x[1] + '<small>' + n + '</small></button>'; }).join('') + '</div>';
+    h += '<div class="rt-filter" role="tablist" data-wk-capsule="rt-filter">' + [['all', '全部'], ['live', '進行中'], ['archived', '已封存']].map(function (x) { var n = all.filter(function (m) { return x[0] === 'all' ? true : x[0] === 'live' ? m.status !== 'archived' : m.status === 'archived'; }).length; return '<button type="button" role="tab" data-a="rec-filter" data-v="' + x[0] + '" aria-selected="' + (f === x[0]) + '">' + x[1] + '<small>' + n + '</small></button>'; }).join('') + '</div>';
     if (!list.length) {
       var bl = !all.length ? ['還沒有任何會議紀錄', '每一場圓桌結束後，都會封存成一份檔案。'] : f === 'live' ? ['目前沒有進行中的會議', '開一場新的，或從「已封存」回顧過去的討論。'] : ['還沒有封存的會議', '會議結束後按「封存」，就會出現在這裡。'];
       h += '<div class="rt-blank"><p>' + bl[0] + '</p><small>' + bl[1] + '</small><button type="button" class="rt-cta sm" data-a="new"><span>開啟一場新的會議</span>' + ic('arrow') + '</button></div>';
@@ -504,7 +504,7 @@
       '<div class="rt-concl"><small>核心結論</small><p>' + esc(sm.conclusion) + '</p>' + (m.summaryFailed ? '<button type="button" class="rt-link" data-a="a-resum">重新生成結論</button>' : '') + '</div>' +
       '<div class="rt-stamp"><i></i><span>SESSION ARCHIVED · ' + mmss(m.elapsed) + '</span><i></i></div>' +
       '</section>';
-    h += '<div class="rt-atabs" role="tablist">' + [['conclusion', '結論'], ['transcript', '完整紀錄'], ['atlas', '觀點地圖'], ['notes', '筆記']].map(function (t) { return '<button type="button" role="tab" data-a="a-tab" data-v="' + t[0] + '" aria-selected="' + (tab === t[0]) + '">' + t[1] + (t[0] === 'notes' && m.notes.length ? '<small>' + m.notes.length + '</small>' : '') + '</button>'; }).join('') + '</div>';
+    h += '<div class="rt-atabs" role="tablist" data-wk-capsule="rt-atabs">' + [['conclusion', '結論'], ['transcript', '完整紀錄'], ['atlas', '觀點地圖'], ['notes', '筆記']].map(function (t) { return '<button type="button" role="tab" data-a="a-tab" data-v="' + t[0] + '" aria-selected="' + (tab === t[0]) + '">' + t[1] + (t[0] === 'notes' && m.notes.length ? '<small>' + m.notes.length + '</small>' : '') + '</button>'; }).join('') + '</div>';
     h += '<div class="rt-apane" id="rtapane">';
     if (tab === 'conclusion') {
       h += listBlock('共識', 'CONSENSUS', sm.consensus) + listBlock('仍待討論', 'OPEN QUESTIONS', sm.open) + listBlock('下一步', 'NEXT STEPS', sm.todos);

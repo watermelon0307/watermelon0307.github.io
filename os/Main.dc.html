@@ -762,7 +762,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
   </div></sc-if>
 
   <div role="dialog" aria-modal="true" aria-label="紅包" class="cs-dark" style="position: absolute; inset: 0; z-index: 70; visibility: {{rpk.vis}}; opacity: {{rpk.op}}; transition: opacity .35s, visibility .35s">
-    <button aria-label="關閉紅包" sc-camel-on-click="{{rpk.close}}" style="position: absolute; inset: 0; background: radial-gradient(70% 50% at 50% 40%, rgba(150,34,70,.6), rgba(4,6,18,.9) 72%); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px)"></button>
+    <button aria-label="關閉紅包" sc-camel-on-click="{{rpk.close}}" style="position: absolute; inset: 0; background: radial-gradient(70% 50% at 50% 40%, rgba(150,34,70,.6), rgba(4,6,18,.9) 72%)"></button>
     <div style="position: absolute; left: 50%; top: 150px; width: 270px; height: 392px; margin-left: -135px; perspective: 1100px; transform: {{rpk.envT}}; transition: transform .62s cubic-bezier(.2,1.35,.3,1); pointer-events: none">
       <div style="position: absolute; inset: 0; border-radius: 28px; background: {{rpk.env}}; box-shadow: 0 34px 70px -24px {{rpk.glow}}, inset 0 0 0 1px rgba(255,210,170,.2)"></div>
       <div style="position: absolute; left: 18px; right: 18px; top: 30px; height: 300px; z-index: 2; border-radius: 20px; background: linear-gradient(180deg, #FFF9F0, #FFE9D4); color: #6A2232; text-align: center; box-shadow: 0 16px 30px -16px rgba(0,0,0,.55); transform: translateY({{rpk.slipY}}px) scale({{rpk.slipS}}); transition: transform .75s cubic-bezier(.2,1.2,.3,1)">

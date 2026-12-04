@@ -217,7 +217,7 @@
   function seg(name, items, cur) {
     var idx = -1;
     items.forEach(function (it, i) { if (it[0] === cur) idx = i; });
-    return '<div class="vsg" role="group" data-seg="' + name + '" style="--n:' + items.length + ';--i:' + Math.max(0, idx) + '"' + (idx < 0 ? ' data-none' : '') + '>' + items.map(function (it) {
+    return '<div class="vsg" role="group" data-seg="' + name + '" data-wk-capsule="vsg-' + name + '" style="--n:' + items.length + ';--i:' + Math.max(0, idx) + '"' + (idx < 0 ? ' data-none' : '') + '>' + items.map(function (it) {
       return '<button type="button" data-v="' + esc(it[0]) + '" aria-pressed="' + (it[0] === cur) + '"' + (it[2] ? ' disabled' : '') + '>' + esc(it[1]) + '</button>';
     }).join('') + '</div>';
   }
@@ -937,7 +937,7 @@
   function renameSheet() {
     var nm = String(ed.v.voiceName || '');
     sheet('rename', '聲音的名字', '<p>取一個自己記得住的名字，清單和這一頁都會用它。</p><div class="inp"><input type="text" id="nameIn" maxlength="24" value="' + esc(nm) + '" placeholder="' + esc(voiceLabel(ed.c, Object.assign({}, ed.v, { voiceName: '' }))) + '" aria-label="聲音的名字" autocomplete="off"></div>' +
-      '<div class="vchips">' + NAME_IDEAS.map(function (n) { return '<button type="button" class="vchip" data-idea="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>',
+      '<div class="vchips" data-wk-capsule="videa">' + NAME_IDEAS.map(function (n) { return '<button type="button" class="vchip" data-idea="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>',
       '<div class="vfootbar"><button type="button" class="btn p" data-act="rename-ok">好了</button></div>');
   }
   function resetSheet() {
@@ -1031,7 +1031,7 @@
     if (curId && !inLists && curProv !== 'browser' && curProv !== 'openai' && !(pk.pasted && pk.pasted.id === curId)) {
       topRows.push(ja ? { kind: 'cloud', prov: 'elevenlabs', id: curId, name: '目前用的聲音', desc: '', preview: '', keep: true } : { kind: 'cloud', prov: curProv, id: curId, name: voiceLabel(c, v), desc: '目前用的', preview: '', keep: true });
     }
-    if (kinds.length > 1) h += '<div class="vchips" role="group" aria-label="只看哪一家">' + [''].concat(kinds).map(function (k) { return '<button type="button" class="vchip" data-filter="' + (k ? kinds.indexOf(k) : 'all') + '" aria-pressed="' + (pk.filter === k) + '">' + (k ? PROV[k] : '全部') + '</button>'; }).join('') + '</div>';
+    if (kinds.length > 1) h += '<div class="vchips" role="group" aria-label="只看哪一家" data-wk-capsule="vfilter">' + [''].concat(kinds).map(function (k) { return '<button type="button" class="vchip" data-filter="' + (k ? kinds.indexOf(k) : 'all') + '" aria-pressed="' + (pk.filter === k) + '">' + (k ? PROV[k] : '全部') + '</button>'; }).join('') + '</div>';
     if (total > 8) h += '<div class="vsearch">' + I.search + '<input type="search" id="pickQ" placeholder="找名字" aria-label="找聲音的名字" autocomplete="off"></div>';
     if (topRows.length) h += group('', topRows.filter(match));
     kinds.forEach(function (pv) {

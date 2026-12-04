@@ -18,7 +18,7 @@
 /* 頂列 */
 .fbar { position: absolute; left: 0; right: 0; top: 0; height: 56px; z-index: 4; display: flex; align-items: center; gap: 4px; padding: 8px 10px; }
 .ib { width: 40px; height: 40px; flex: none; border-radius: 20px; display: grid; place-items: center; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(233, 207, 158, .14); transition: transform .15s, opacity .2s; }
-.ib:active { transform: scale(.94); }
+
 .ib[disabled] { opacity: .32; cursor: default; }
 .ib svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ib.hi { color: #241A10; background: linear-gradient(140deg, #F6E2B8, #D9B677); box-shadow: 0 8px 20px -10px rgba(233, 207, 158, .9), inset 0 1px 0 rgba(255, 255, 255, .6); }

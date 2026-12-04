@@ -13,7 +13,7 @@ html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valenti
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .bar::after { display: none; }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .bar h1, html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .ed-bar h2 { font-family: var(--wk-serif); font-size: 17px; font-weight: 600; letter-spacing: .02em; }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot :is(.bar, .ed-bar) .pill.back, html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .bar .back { width: 36px; height: 36px; padding: 0; justify-content: center; gap: 0; border-radius: 18px; font-size: 0; color: var(--wk-ink);
-  background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+  background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .bar .back svg { width: 20px; height: 20px; }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .bar .back::before { content: ""; position: absolute; inset: -4px; }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .bar .back { position: relative; }
@@ -40,7 +40,7 @@ html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valenti
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .seg { background: var(--wk-surface-2); box-shadow: none; }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .seg button { color: var(--wk-ink-2); }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .seg button[aria-pressed="true"] { color: var(--wk-ink); }
-html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .seg .thumb { background: var(--wk-surface-solid); box-shadow: 0 1px 3px rgba(40, 54, 72, .14); }
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .seg .thumb { background: var(--wk-cap); box-shadow: var(--wk-puff); }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .sw { background: var(--wk-line-2); }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .sw:checked { background: var(--wk-acc); }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .pick { background: var(--wk-surface-2); box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
@@ -89,3 +89,19 @@ html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valenti
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot details.sc-rc + details.sc-rc:not(:has(+ details.sc-rc)) { box-shadow: var(--wk-edge), inset 0 1px 0 var(--wk-line), var(--wk-shadow); }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .sc-rc .ic, html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .sc-wr .ic { color: var(--wk-ink-2); background: var(--wk-surface-2); box-shadow: none; }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .sc-rc .ic svg, html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .sc-wr .ic svg { stroke: currentColor; }
+
+/* v2.1：粉、薄荷主題與果凍材質＋流體膠囊（規格見 DESIGN.md「v2.1 補充」）。深度只用在會被按、會被填的控制項 */
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .sw { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .sw:checked { background: var(--wk-acc-fill); }
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .sw::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot :is(.inp input, .vta, .vsearch input) { font-size: 16px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .inp input:focus { box-shadow: var(--wk-inset), 0 0 0 2px var(--wk-acc); }
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .btn { border-radius: var(--wk-btn-r); }
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .btn.p { box-shadow: var(--wk-btn-shadow); }
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .seg { border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .seg button { border-radius: 999px; }
+html.wk:is([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot [data-wk-capsule] > .wk-cap { display: none; }
+html.wk #airoot :is(.btn, .pcard, .chip):active { transform: none; }
+/* 單選的小標籤（交給誰、滑多久、誰來提醒；shortcuts-page.js 加了 data-wk-capsule）：選中的是一顆淡主色膠囊，會流過去 */
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .chips > .wk-cap { background: var(--wk-acc-soft); box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .sc-new input { font-size: 16px; background: var(--wk-well); box-shadow: var(--wk-inset); }

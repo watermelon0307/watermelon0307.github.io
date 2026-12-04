@@ -369,8 +369,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13.5px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 </style>
-<script>/* 簡體中文時載入 yw-hans.js */ try { if (localStorage.getItem('warmth.lang') === 'zh-Hans') { var _h = document.createElement('script'); _h.src = '../yw-hans.js'; document.head.appendChild(_h); } } catch (e) {}</script>
-<link rel="stylesheet" href="skin/kit.css"><link rel="stylesheet" href="skin/GameCreator.css"><script>document.documentElement.classList.add('wk')</script><!-- WARMTH OS：統一介面（深夜藍玻璃） -->
+<script src="bridge.js" data-page="GameCreator" data-fit="flex"></script><link rel="stylesheet" href="skin/GameCreator.css"><!-- WARMTH OS：bridge.js 載入 kit.css、系統配色（霧／夜／粉／薄荷）、流體膠囊、按壓手感與簡體中文（yw-hans.js）；這一頁自己排版（data-fit="flex"，不縮放） -->
 </head>
 <body>
 <div id="app"></div>
@@ -3394,7 +3393,7 @@ function shell() {
     app.innerHTML = `<div class="ed">
       <header class="top"><button class="brand" id="go-home" title="回到首頁"><b>WARMTH</b><span>ENGINE</span></button>
         <div class="pname"><input id="pname" aria-label="專案名稱"></div>
-        <nav class="modes" id="modes">${TABS.map(([k, l, i]) => `<button data-tab="${k}" title="${l}">${ic(i)}<span>${l}</span></button>`).join('')}</nav>
+        <nav class="modes" id="modes" data-wk-capsule="gc-modes" data-wk-capsule-on=":root:not([data-theme=light]) .on">${TABS.map(([k, l, i]) => `<button data-tab="${k}" title="${l}">${ic(i)}<span>${l}</span></button>`).join('')}</nav>
         <div class="tact"><button class="ib hide-m" id="b-undo" title="復原 (Ctrl+Z)">${ic('undo')}</button><button class="ib hide-m" id="b-redo" title="重做 (Ctrl+Shift+Z)">${ic('redo')}</button>
           <button class="btn sm hide-m" id="b-pub">${ic('pub')}發布</button><button class="btn sm pri" id="b-play">${ic('play')}<span>試玩</span></button><button class="ib" id="b-more" title="更多">${ic('more')}</button></div></header>
       <aside class="left" id="explorer" aria-label="專案資源"></aside>
@@ -3402,7 +3401,7 @@ function shell() {
       <aside class="right" id="insp" aria-label="屬性檢查器"></aside>
       <footer class="status" id="status"></footer>
       <div class="scrim" id="scrim"></div>
-      <nav class="mnav" id="mnav">${[['x', '資源', 'tree'], ['map', '世界', 'map'], ['story', '劇情', 'story'], ['events', '事件', 'event'], ['play', '試玩', 'play'], ['i', '屬性', 'layers']].map(([k, l, i]) => `<button data-m="${k}">${ic(i)}${l}</button>`).join('')}</nav></div>`;
+      <nav class="mnav wk-cap-soft" id="mnav" data-wk-capsule="gc-mnav" data-wk-capsule-on=":root:not([data-theme=light]) .on">${[['x', '資源', 'tree'], ['map', '世界', 'map'], ['story', '劇情', 'story'], ['events', '事件', 'event'], ['play', '試玩', 'play'], ['i', '屬性', 'layers']].map(([k, l, i]) => `<button data-m="${k}">${ic(i)}${l}</button>`).join('')}</nav></div>`;
     $('#go-home').onclick = () => Home.open();
     $('#pname').onchange = e => { E.P.name = e.target.value.trim() || E.P.name; if (!E.P.theme.title || E.P.theme.title === E.lastName) E.P.theme.title = E.P.name; commit('重新命名'); };
     $('#modes').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); };
@@ -3675,7 +3674,7 @@ const MapEd = {
     if (!tools.some(t => t[0] === E.tool)) E.tool = 'brush';
     c.innerHTML = `<div class="mapv"><div class="pal" id="pal"></div><div class="stage" id="stage"><canvas id="mcv"></canvas>
       <div class="tray" role="toolbar" aria-label="地圖工具">${tools.map(([k, l, i]) => `<button class="ib ${E.tool === k ? 'on' : ''}" data-tool="${k}" title="${l}" aria-label="${l}">${ic(i)}</button>`).join('')}<span class="vr"></span>
-        <div class="seg">${[['ground', '地面'], ['deco', '物件'], ['obj', '事件']].map(([k, l]) => `<button data-layer="${k}" class="${E.layer === k ? 'on' : ''}">${l}</button>`).join('')}</div><span class="vr"></span>
+        <div class="seg" data-wk-capsule="gc-layer" data-wk-capsule-on=":root:not([data-theme=light]) .on">${[['ground', '地面'], ['deco', '物件'], ['obj', '事件']].map(([k, l]) => `<button data-layer="${k}" class="${E.layer === k ? 'on' : ''}">${l}</button>`).join('')}</div><span class="vr"></span>
         <button class="ib ${E.grid ? 'on' : ''}" data-tg="grid" title="格線">${ic('grid')}</button><button class="ib ${E.col ? 'on' : ''}" data-tg="col" title="顯示碰撞區域">${ic('col')}</button><button class="ib ${E.lightPv ? 'on' : ''}" data-tg="lightPv" title="光影預覽">${ic('light')}</button><span class="vr"></span>
         <button class="ib" id="m-play" title="從這張地圖開始試玩">${ic('play')}</button></div>
       <div class="zoomb"><button class="ib" data-z="-1" title="縮小">${ic('zout')}</button><span id="zlab" style="min-width:42px;text-align:center"></span><button class="ib" data-z="1" title="放大">${ic('zin')}</button><button class="ib" data-z="0" title="符合畫面">${ic('fit')}</button></div>
@@ -3974,7 +3973,7 @@ const StoryEd = {
     const st = this.story(); E.storyId = st.id;
     const v = E.storyView;
     c.innerHTML = `<div class="stv"><div class="stbar">${P.stories.map(s => `<button class="chip ${s.id === st.id ? 'on' : ''}" data-st="${esc(s.id)}">${esc(s.title)}</button>`).join('')}<button class="ib" id="st-add" title="新增劇情檔">${ic('plus')}</button>
-        <span class="sp"></span><div class="seg">${[['script', '腳本'], ['split', '分割'], ['graph', '分支圖']].map(([k, l]) => `<button data-v="${k}" class="${v === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <span class="sp"></span><div class="seg" data-wk-capsule="gc-story" data-wk-capsule-on=":root:not([data-theme=light]) .on">${[['script', '腳本'], ['split', '分割'], ['graph', '分支圖']].map(([k, l]) => `<button data-v="${k}" class="${v === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <button class="btn sm" id="sc-add">${ic('plus')}場景</button><button class="btn sm pri" id="sc-play">${ic('play')}試玩此場景</button></div>
       <div class="stbody ${v === 'script' ? 'only-s' : v === 'graph' ? 'only-g' : ''}"><div class="code"><div class="gut" id="gut"></div><textarea id="sta" spellcheck="false" aria-label="劇情腳本"></textarea><div class="perr" id="perr"></div></div><div class="graph" id="graph"></div></div></div>`;
     const ta = $('#sta'); ta.value = st.script;
@@ -4406,7 +4405,7 @@ const UiEd = {
   },
   render(c) {
     c.innerHTML = `<div class="uiv"><div class="row"><b style="font-size:16px">遊戲介面</b><span class="muted" style="font-size:13px">即時預覽 · 與試玩使用同一套執行引擎樣式</span><span class="sp" style="flex:1"></span>
-      <div class="seg" id="pvs">${[['dialog', '對話框'], ['choice', '選項'], ['title', '標題'], ['phone', '手機聊天'], ['nvl', 'NVL'], ['menu', '背包'], ['end', '結局卡']].map(([k, l]) => `<button data-pv="${k}" class="${this.pv === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      <div class="seg" id="pvs" data-wk-capsule="gc-pvs" data-wk-capsule-on=":root:not([data-theme=light]) .on">${[['dialog', '對話框'], ['choice', '選項'], ['title', '標題'], ['phone', '手機聊天'], ['nvl', 'NVL'], ['menu', '背包'], ['end', '結局卡']].map(([k, l]) => `<button data-pv="${k}" class="${this.pv === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="pvw" id="pvw">${this.html()}</div>
       <p class="muted" style="font-size:12.5px;margin:0">可自訂的頁面：遊戲主頁、對話框、選項介面、背包、存讀檔、回顧、結局收藏、設定與手機聊天。材質會套用到所有面板與按鈕，字體可搭配 Google Fonts。</p></div>`;
     $('#pvs').onclick = e => { const b = e.target.closest('[data-pv]'); if (b) { this.pv = b.dataset.pv; this.render(c); } };

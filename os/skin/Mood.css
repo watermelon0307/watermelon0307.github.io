@@ -15,8 +15,21 @@ html.wk .sc-host[data-sc-name="Mood"] button.pbtn[aria-label] { width: 56px !imp
 html.wk .sc-host[data-sc-name="Mood"] .pbtn svg { stroke: var(--wk-btn-ink); }
 html.wk .sc-host[data-sc-name="Mood"] .gc { border-radius: var(--wk-r) !important; }
 /* 開關：打開是主色 */
-html.wk .sc-host[data-sc-name="Mood"] [role="switch"][aria-checked="true"] > span { background: var(--wk-acc) !important; box-shadow: none !important; }
 /* 抽屜遮罩 */
 html.wk .sc-host[data-sc-name="Mood"] [data-dc-tpl="97"] { background: var(--wk-scrim) !important; }
 html.wk .sc-host[data-sc-name="Mood"] [data-dc-tpl="104"] { color: var(--wk-ink-3) !important; }
 html.wk .sc-host[data-sc-name="Mood"] [data-dc-tpl="120"] { border-bottom-color: var(--wk-line-2) !important; }
+/* v2.1 材質（只用在控制項上）：開關＝深凹槽＋膨膨的白色圓鈕（彈簧）；打開是主色填色。
+   留一句話＝凹槽輸入框；主按鈕＝按鈕陰影；選中的心情圈圈、今天的虛線格子跟主色。 */
+html.wk .sc-host[data-sc-name="Mood"] [role="switch"] > span { background: var(--wk-well) !important; box-shadow: var(--wk-inset-deep) !important; }
+html.wk .sc-host[data-sc-name="Mood"] [role="switch"][aria-checked="true"] > span { background: var(--wk-acc-fill) !important; }
+html.wk .sc-host[data-sc-name="Mood"] [role="switch"] > span > span { background: var(--wk-cap) !important; box-shadow: var(--wk-puff) !important; transition: transform .44s var(--wk-spring) !important; }
+html.wk .sc-host[data-sc-name="Mood"] div:has(> #mnote) { border-bottom: 0 !important; }
+html.wk .sc-host[data-sc-name="Mood"] #mnote { padding: 0 16px !important; border-radius: 16px !important; background: var(--wk-well) !important; box-shadow: var(--wk-inset) !important; }
+html.wk .sc-host[data-sc-name="Mood"] #mnote:focus-visible { outline: 2px solid var(--wk-acc) !important; outline-offset: 1px; }
+html.wk .sc-host[data-sc-name="Mood"] button.pbtn { box-shadow: var(--wk-btn-shadow) !important; }
+html.wk .sc-host[data-sc-name="Mood"] button.pbtn:not([aria-label]) { border-radius: var(--wk-btn-r) !important; }
+/* 天空插畫跟著系統配色：淺色主題（霧／櫻／薄荷…）的月亮、閃光用主色淡填，雲是白的；夜間保留原本的暖黃月亮。 */
+html.wk:not(.wk-night) .sc-host[data-sc-name="Mood"] path[fill="#FFE7B0"] { fill: var(--wk-acc-fill); opacity: .34; }
+html.wk:not(.wk-night) .sc-host[data-sc-name="Mood"] path[fill="#BFD9FF"] { fill: var(--wk-acc-fill); opacity: .42; }
+html.wk:not(.wk-night) .sc-host[data-sc-name="Mood"] path[fill="var(--wk-line)"] { fill: var(--wk-surface-solid); }

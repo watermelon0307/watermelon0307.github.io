@@ -9,4 +9,20 @@ html.wk #proot :is(.fld, .num):not(#pvp *):focus { box-shadow: inset 0 0 0 1.5px
 html.wk #proot :is(.fld, .num)::placeholder { color: var(--wk-ink-3); }
 html.wk #proot .rng:not(#pvp *)::-webkit-slider-runnable-track { background: var(--wk-acc) 0 / var(--p) 100% no-repeat, var(--wk-line-2); }
 html.wk #proot .rng:not(#pvp *)::-moz-range-progress { background: var(--wk-acc); }
-html.wk #proot .rng:not(#pvp *)::-webkit-slider-thumb { background: var(--wk-surface-solid); box-shadow: 0 1px 4px rgba(40, 54, 72, .3), 0 0 0 1px var(--wk-line-2); }
+html.wk #proot .rng:not(#pvp *)::-webkit-slider-thumb { background: var(--wk-cap); box-shadow: var(--wk-puff); }
+/* v2.1 材質（只用在控制項上；#pvp 裡的預覽是使用者的設計，不碰）：
+   最近／範本／回收桶、素材分頁、元件分類、字體分類由 motion.js 的流體膠囊代替選中底色（data-wk-capsule）；頁面自己的滑塊藏起來。
+   開關＝深凹槽＋膨膨圓鈕（彈簧）；欄位、拉桿＝凹槽；主按鈕＝按鈕陰影。 */
+html.wk #proot [data-wk-capsule="sp-home"] > span[aria-hidden="true"] { display: none; }
+html.wk #proot [data-wk-capsule="sp-home"] { background: var(--wk-well); box-shadow: var(--wk-inset); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk #proot button[role="switch"]:not(#pvp *) { background: var(--wk-well) !important; box-shadow: var(--wk-inset-deep); }
+html.wk #proot button[role="switch"][aria-checked="true"]:not(#pvp *) { background: var(--wk-acc-fill) !important; }
+html.wk #proot button[role="switch"]:not(#pvp *) > span { background: var(--wk-cap) !important; box-shadow: var(--wk-puff) !important; transition: transform .44s var(--wk-spring) !important; }
+html.wk #proot :is(.fld, .num):not(#pvp *) { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #proot .fld:not(#pvp *) { font-size: 16px; }
+html.wk #proot :is(.fld, .num):not(#pvp *):focus { box-shadow: var(--wk-inset), inset 0 0 0 1.5px var(--wk-acc); }
+html.wk #proot div[style*="padding: 0 6px 0 12px; border-radius: 20px"]:not(#pvp *) { background: var(--wk-well) !important; box-shadow: var(--wk-inset) !important; }
+html.wk #proot div[style*="padding: 0 6px 0 12px; border-radius: 20px"]:not(#pvp *) input { font-size: 16px !important; }
+html.wk #proot .rng:not(#pvp *)::-webkit-slider-runnable-track { background: var(--wk-acc-fill) 0 / var(--p) 100% no-repeat, var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #proot .rng:not(#pvp *)::-moz-range-progress { background: var(--wk-acc-fill); }
+html.wk #proot .pbtn:not(#pvp *) { box-shadow: var(--wk-btn-shadow); }

@@ -34,3 +34,21 @@ html.wk #croot > nav.gls > button[aria-pressed="true"] { color: var(--wk-acc) !i
 html.wk #croot > div[role="dialog"] { background: var(--wk-glass) !important; box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
 html.wk #croot > div[role="dialog"] b[style*="Noto Serif"] { font-family: var(--wk-serif) !important; font-weight: 600; }
 html.wk #croot > div[aria-hidden="true"][style*="z-index: 60"] { background: var(--wk-scrim) !important; }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
+/* 底部分頁：選中＝淡淡凹下去的主色膠囊 */
+html.wk #croot > nav.gls > button { border-radius: 999px !important; }
+/* 單選 chip（分類、商城分類、市場篩選、匯入的類別與保暖度、穿搭模式）：選中＝淡淡凹下去的主色膠囊＋主色字（膠囊的形狀跟著 chip 的圓角） */
+/* 分段控制（排序、商城／市場／願望清單、設計／品牌、換裝／送禮）：模板裡的槽已改成 --wk-well＋--wk-inset，選中＝鼓起的白膠囊 */
+/* 搜尋、輸入：凹槽 */
+html.wk #croot :is(input:not([type]), input[type="text"], input[type="search"], textarea) { background: var(--wk-well) !important; box-shadow: var(--wk-inset) !important; }
+/* 降價提醒的開關：凹槽軌道、打開＝主色填色、鼓起的圓鈕、彈簧 */
+html.wk #croot button[role="switch"] { background: var(--wk-well) !important; box-shadow: var(--wk-inset-deep); }
+html.wk #croot button[role="switch"][aria-checked="true"] { background: var(--wk-acc-fill) !important; }
+html.wk #croot button[role="switch"] > i { background: var(--wk-cap) !important; box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring) !important; }
+/* 滑桿：軌道的顏色是內容（色相、明度）或主色；邊換成凹槽的內陰影，圓鈕鼓起 */
+html.wk #croot .rng { box-shadow: var(--wk-inset); }
+html.wk #croot .rng::-webkit-slider-thumb { background: var(--wk-cap); box-shadow: var(--wk-puff); }
+html.wk #croot .rng::-moz-range-thumb { background: var(--wk-cap); box-shadow: var(--wk-puff); }
+/* 主要按鈕：果凍質感 */
+html.wk #croot .pbtn:not(.rb) { box-shadow: var(--wk-btn-shadow); }

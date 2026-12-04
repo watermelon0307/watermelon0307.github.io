@@ -20,7 +20,7 @@
 body{margin:0}
 a{color:inherit;text-decoration:none}a:hover{color:inherit}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .25s,background .4s,color .4s,box-shadow .3s}
-button:active{transform:scale(.96)}
+
 input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placeholder{color:inherit;opacity:.45}
 .ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -86,7 +86,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       </div>
     </div>
     <div style="height: 1px; background: {{T.line}}; margin: 18px 18px 0"></div>
-    <div id="atfeed" style="display: flex; align-items: center; gap: 18px; padding: 12px 18px 0">
+    <div id="atfeed" class="wk-cap-soft" data-wk-capsule="forum-feed" data-wk-capsule-on=".wos-fit[style*=&quot;background: rgb(18, 20, 24)&quot;] [aria-pressed=&quot;true&quot;]" style="display: flex; align-items: center; gap: 18px; padding: 12px 18px 0">
       <sc-for list="{{feeds}}" as="f" hint-placeholder-count="4">
         <button sc-camel-on-click="{{f.pick}}" aria-pressed="{{f.on}}" style="position: relative; height: 40px; font-size: {{f.fs}}; font-weight: {{f.fw}}; color: {{f.color}}; transition: font-size .25s, color .3s">{{f.name}}<span style="position: absolute; left: 50%; bottom: 3px; width: 16px; height: 3px; margin-left: -8px; border-radius: 2px; background: {{T.accent}}; opacity: {{f.dot}}; transition: opacity .3s"></span></button>
       </sc-for>
@@ -204,7 +204,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
         <span style="flex: 1; font-family: {{T.head}}; font-size: 24px; line-height: 30px; font-weight: 900">訊息中心</span>
         <button sc-camel-on-click="{{readAll}}" style="height: 36px; padding: 0 14px; border-radius: 18px; font-size: 13px; font-weight: 700; color: {{T.accent}}; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}">全部已讀</button>
       </div>
-      <div style="display: flex; gap: 8px">
+      <div class="wk-cap-soft" data-wk-capsule="forum-ntabs" data-wk-capsule-on=".wos-fit[style*=&quot;background: rgb(18, 20, 24)&quot;] [aria-pressed=&quot;true&quot;]" style="display: flex; gap: 8px">
         <sc-for list="{{ntabs}}" as="n" hint-placeholder-count="4">
           <button sc-camel-on-click="{{n.pick}}" aria-pressed="{{n.on}}" style="flex: 1; height: 38px; border-radius: 19px; font-size: 13.5px; font-weight: 700; background: {{n.bg}}; color: {{n.ink}}; box-shadow: {{n.ring}}">{{n.name}}<sc-if value="{{n.hasN}}" hint-placeholder-val="{{false}}"><span style="margin-left: 4px; font-size: 11px; opacity: .8">{{n.cnt}}</span></sc-if></button>
         </sc-for>
@@ -277,7 +277,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
     </div>
   </div>
 
-  <nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; padding-bottom: 14px; box-sizing: border-box; background: {{T.nav}}; backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5); box-shadow: inset 0 1px 0 {{T.line}}; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center">
+  <nav class="wk-cap-soft" data-wk-capsule="forum-nav" data-wk-capsule-on=".wos-fit[style*=&quot;background: rgb(18, 20, 24)&quot;] [aria-pressed=&quot;true&quot;]" style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; padding-bottom: 14px; box-sizing: border-box; background: {{T.nav}}; backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5); box-shadow: inset 0 1px 0 {{T.line}}; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center">
     <sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
       <sc-if value="{{n.isTab}}" hint-placeholder-val="{{true}}">
         <button sc-camel-on-click="{{n.pick}}" aria-pressed="{{n.on}}" style="position: relative; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11.5px; font-weight: 700; color: {{n.ink}}"><svg aria-hidden="true" width="23" height="23" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{n.icon}}"></path></svg>{{n.name}}<sc-if value="{{n.hasBadge}}" hint-placeholder-val="{{false}}"><span style="position: absolute; top: 4px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: {{T.accent}}; color: {{T.accentInk}}; font-size: 10.5px; font-weight: 900; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px {{T.solid}}">{{n.badge}}</span></sc-if></button>
@@ -327,7 +327,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
         <button aria-label="分享" sc-camel-on-click="{{pd.share}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: {{T.muted}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="{{I.share}}"></path></svg></button>
       </div>
       <div style="height: 1px; background: {{T.line}}; margin: 6px 0 4px"></div>
-      <div style="display: flex; align-items: center; padding: 10px 0 2px">
+      <div class="wk-cap-soft" data-wk-capsule="forum-csort" data-wk-capsule-on=".wos-fit[style*=&quot;background: rgb(18, 20, 24)&quot;] [aria-pressed=&quot;true&quot;]" style="display: flex; align-items: center; padding: 10px 0 2px">
         <span style="flex: 1; font-size: 16px; font-weight: 900">留言 {{pd.cn}}</span>
         <sc-for list="{{csorts}}" as="c" hint-placeholder-count="2"><button sc-camel-on-click="{{c.pick}}" aria-pressed="{{c.on}}" style="height: 34px; padding: 0 10px; font-size: 13px; font-weight: {{c.fw}}; color: {{c.ink}}">{{c.name}}</button></sc-for>
       </div>
@@ -363,7 +363,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       <button sc-camel-on-click="{{togglePreview}}" aria-pressed="{{cp.prevOn}}" style="height: 36px; padding: 0 14px; border-radius: 18px; font-size: 13.5px; font-weight: 800; background: {{T.surface2}}; color: {{T.accent}}">{{cp.prevLabel}}</button>
     </div>
     <div class="ns" style="flex: 1; min-height: 0; overflow-y: auto; padding: 4px 18px 16px; display: flex; flex-direction: column; gap: 12px">
-      <div style="display: flex; gap: 6px; padding: 4px; border-radius: 18px; background: {{T.surface2}}">
+      <div data-wk-capsule="forum-ptype" data-wk-capsule-on=".wos-fit[style*=&quot;background: rgb(18, 20, 24)&quot;] [aria-pressed=&quot;true&quot;]" style="display: flex; gap: 6px; padding: 4px; border-radius: 18px; background: {{T.surface2}}">
         <sc-for list="{{cp.types}}" as="t" hint-placeholder-count="4">
           <button sc-camel-on-click="{{t.pick}}" aria-pressed="{{t.on}}" style="flex: 1; height: 38px; border-radius: 14px; font-size: 14px; font-weight: 800; background: {{t.bg}}; color: {{t.ink}}; box-shadow: {{t.sh}}">{{t.name}}</button>
         </sc-for>
@@ -374,7 +374,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
         <svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="transform: {{cp.bArrow}}; transition: transform .3s"><path d="M6 9l6 6 6-6"></path></svg>
       </button>
       <sc-if value="{{cp.bpOn}}" hint-placeholder-val="{{false}}">
-        <div class="in" style="display: flex; flex-wrap: wrap; gap: 8px">
+        <div class="in wk-cap-soft" data-wk-capsule="forum-board" data-wk-capsule-on=".wos-fit[style*=&quot;background: rgb(18, 20, 24)&quot;] [aria-pressed=&quot;true&quot;]" style="display: flex; flex-wrap: wrap; gap: 8px">
           <sc-for list="{{cp.boards}}" as="b" hint-placeholder-count="6">
             <button sc-camel-on-click="{{b.pick}}" aria-pressed="{{b.on}}" style="height: 36px; padding: 0 13px; border-radius: 18px; font-size: 13px; font-weight: 700; background: {{b.bg}}; color: {{b.ink}}; box-shadow: {{b.ring}}">{{b.n}}</button>
           </sc-for>

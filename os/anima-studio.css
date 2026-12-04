@@ -106,7 +106,7 @@
 .tsser .fan .mk:nth-child(1) { left: 9%; transform: rotate(-13deg) translateY(4px); }
 .tsser .fan .mk:nth-child(2) { left: calc(50% - 32px); transform: translateY(-10px); z-index: 2; }
 .tsser .fan .mk:nth-child(3) { right: 9%; transform: rotate(13deg) translateY(4px); }
-.tsser:active .fan { transform: scale(.97); }
+
 .tsser:active .fan .mk:nth-child(1), .tsser:hover .fan .mk:nth-child(1) { transform: rotate(-19deg) translate(-6px, 0); }
 .tsser:active .fan .mk:nth-child(3), .tsser:hover .fan .mk:nth-child(3) { transform: rotate(19deg) translate(6px, 0); }
 .tsser:active .fan .mk:nth-child(2), .tsser:hover .fan .mk:nth-child(2) { transform: translateY(-16px); }
@@ -119,7 +119,7 @@
 .tsths.s3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; }
 .tsth { position: relative; text-align: left; min-width: 0; }
 .tsth .mk { transition: transform .22s cubic-bezier(.3, 1.4, .5, 1), box-shadow .3s; }
-.tsth:active .mk { transform: scale(.96); }
+
 .tsth b { display: block; margin-top: 8px; font: 400 14.5px/1.3 var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tsth small { display: block; color: var(--soft); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tsth .use { position: absolute; left: 7px; top: 7px; z-index: 2; padding: 2px 8px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 10.5px; box-shadow: 0 4px 10px -4px var(--shadow); }
@@ -174,12 +174,12 @@
 .tscol .sws::-webkit-scrollbar { display: none; }
 .tssw { width: 30px; height: 30px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); transition: transform .2s cubic-bezier(.3, 1.4, .5, 1), box-shadow .2s; }
 .tssw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); transform: scale(1.06); }
-.tssw:active { transform: scale(.88); }
+
 .tscust { position: relative; width: 30px; height: 30px; flex: none; border-radius: 50%; background: conic-gradient(#FF6B6B, #FFD93D, #6BCB77, #4D96FF, #B983FF, #FF6B6B); box-shadow: inset 0 0 0 3px var(--sheet); }
 .tscust input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 .tschips { display: flex; flex-wrap: wrap; gap: 8px; }
 .tsc { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px; border-radius: var(--rb, 18px); background: var(--sheet); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; color: var(--ink); transition: transform .18s cubic-bezier(.3, 1.4, .5, 1), box-shadow .2s, background-color .2s; }
-.tsc:active { transform: scale(.94); }
+
 .tsc[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-a, var(--chip)); }
 .tsc .pt { width: 22px; height: 22px; flex: none; border-radius: 6px; background-color: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
 .tsc svg { width: 18px; height: 18px; }
@@ -260,7 +260,7 @@
 
 /* 設定面板裡的入口 */
 .tsentry { display: flex; gap: 16px; align-items: center; width: calc(100% - 32px); margin: 4px 16px 0; padding: 14px; border-radius: 24px; text-align: left; background: var(--sheet); box-shadow: 0 0 0 1px var(--line), 0 14px 28px -20px var(--shadow); transition: transform .2s cubic-bezier(.3, 1.4, .5, 1); }
-.tsentry:active { transform: scale(.98); }
+
 .tsentry .mk { transform: rotate(-3deg); }
 .tsentry > span { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .tsentry small { color: var(--soft); font-size: 12px; }

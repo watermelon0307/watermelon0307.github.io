@@ -16,7 +16,7 @@ html.wk #lroot .sl-bg::after { content: none; }
 /* 頂部：38px 白玻璃圓鈕＋宋體標題 */
 html.wk #lroot .sl-top { grid-template-columns: 38px 1fr 38px; }
 html.wk #lroot .sl-top::before { background: linear-gradient(180deg, var(--wk-bg1) 70%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
-html.wk #lroot .sl-ic { width: 38px; height: 38px; border-radius: 19px; color: var(--wk-ink); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk #lroot .sl-ic { width: 38px; height: 38px; border-radius: 19px; color: var(--wk-ink); background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
 html.wk #lroot .sl-ic svg { width: 18px; height: 18px; stroke-width: 1.8; }
 html.wk #lroot .sl-ttl h1 { margin: 0; font: 600 17px/1.3 var(--wk-serif); letter-spacing: .02em; }
 html.wk #lroot .sl-ttl p { font-size: 12px; letter-spacing: 0; color: var(--wk-ink-3); }
@@ -68,7 +68,7 @@ html.wk #lroot .sl-danger { color: var(--wk-bad); }
 /* 選項：分段、chip、分數 */
 html.wk #lroot :is(.sl-seg, .sl-tabs) { padding: 2px; border-radius: var(--wk-r-sm); background: var(--wk-surface-2); box-shadow: none; }
 html.wk #lroot :is(.sl-seg button, .sl-tabs button) { border-radius: 8px; color: var(--wk-ink-2); }
-html.wk #lroot :is(.sl-seg button[aria-pressed="true"], .sl-tabs button[aria-selected="true"]) { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: 0 1px 3px rgba(40, 54, 72, .14); font-weight: 600; }
+html.wk #lroot :is(.sl-seg button[aria-pressed="true"], .sl-tabs button[aria-selected="true"]) { color: var(--wk-ink); background: var(--wk-cap); box-shadow: var(--wk-puff); font-weight: 600; }
 html.wk #lroot :is(.sl-chips button, .sl-score button) { color: var(--wk-ink-2); background: var(--wk-surface-2); box-shadow: none; }
 html.wk #lroot :is(.sl-chips button, .sl-score button)[aria-checked="true"] { color: var(--wk-acc); background: var(--wk-acc-soft); box-shadow: none; }
 html.wk #lroot .sl-score button.lit { color: var(--wk-acc); box-shadow: inset 0 0 0 1px var(--wk-acc); }
@@ -103,3 +103,15 @@ html.wk #lroot .sl-dial .needle circle { fill: var(--wk-surface-solid); }
 html.wk #lroot .sl-dial .lab { fill: var(--wk-ink-3); }
 html.wk #lroot .sl-read b.na { font-family: var(--wk-serif); }
 html.wk #lroot .sl-ttl h1, html.wk #lroot .sl-sbody h3 { font-family: var(--wk-serif); letter-spacing: .02em; }
+/* v2.1 材質（只用在控制項上）：男聲／女聲、對聽分頁、靜音測試、聽起來、分數由 motion.js 的流體膠囊代替選中底色（data-wk-capsule）。
+   分段＝凹槽＋膨膨的白膠囊；選項＝主色淡膠囊＋細主色框；輸入、選單＝凹槽；主按鈕＝膠囊＋按鈕陰影；播放進度條跟主色填色。 */
+html.wk #lroot :is(.sl-seg, .sl-tabs) { padding: 4px; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #lroot :is(.sl-seg button, .sl-tabs button) { border-radius: 999px; }
+html.wk #lroot :is(.sl-chips, .sl-score)[data-wk-capsule] > .wk-cap { background: var(--wk-acc-soft); box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
+html.wk #lroot :is(.sl-sel select, .sl-say) { background: var(--wk-well); box-shadow: var(--wk-inset); font-size: 16px; }
+html.wk #lroot .sl-sum { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #lroot :is(.sl-sel select, .sl-say):focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 1px; }
+html.wk #lroot .sl-btn { border-radius: var(--wk-btn-r); }
+html.wk #lroot .sl-btn.pri { box-shadow: var(--wk-btn-shadow); }
+html.wk #lroot .sl-seek { accent-color: var(--wk-acc-fill); }
+html.wk #lroot .sl-why { color: var(--wk-ink-2); }   /* --wk-warn（#B98538）在粉／綠底上只有約 3:1，說明文字改用 ink-2 */

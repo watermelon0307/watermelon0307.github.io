@@ -42,3 +42,19 @@ html.wk #groot .g-scard { background: var(--wk-glass); box-shadow: inset 0 1px 0
 html.wk #groot .g-shead b { font-size: 17px; font-weight: 600; }
 html.wk #groot .g-toast { background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
 html.wk #groot .g-warn { background: color-mix(in srgb, var(--wk-warn) 14%, transparent); color: var(--wk-warn); }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
+/* 群頭像、群封面：凹槽＋鼓起的白膠囊（選中的群組色底交給膠囊，字改成墨色） */
+html.wk #groot .g-seg3 { border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #groot .g-seg3 button { border-radius: 999px; }
+html.wk #groot .g-seg3.wk-capbox button[aria-pressed="true"] { color: var(--wk-ink); }
+/* 搜尋、輸入：凹槽 */
+html.wk #groot .g-search, html.wk #groot :is(.g-fld :is(input, textarea), .g-ta, .g-inp, .g-composer textarea) { background: var(--wk-well); box-shadow: var(--wk-inset); }
+/* 開關：凹槽軌道、打開＝群組色（預設＝主色填色）、鼓起的圓鈕、彈簧（原本軌道是白色半透明，淺色底上看不到） */
+html.wk #groot :is(.g-sw > i, .g-swi) { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #groot :is(.g-sw[aria-checked="true"] > i, [aria-checked="true"] > .g-swi) { background: var(--gb); }
+html.wk #groot[style*="--ga: #A0A6B5"] :is(.g-sw[aria-checked="true"] > i, [aria-checked="true"] > .g-swi) { background: var(--wk-acc-fill); }
+html.wk #groot :is(.g-sw > i, .g-swi)::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+/* 主要按鈕（預設的群組色時）：果凍質感 */
+html.wk #groot .g-btn.p { border-radius: var(--wk-btn-r); }
+html.wk #groot[style*="--ga: #A0A6B5"] :is(.g-btn.p, .g-next) { background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }

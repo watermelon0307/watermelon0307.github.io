@@ -229,8 +229,8 @@
   }
   function avatarHTML(d, size) {
     var s = size || 84, name = (d && d.nickname) || '?';
-    var bg = d && d.avatar ? "url('" + String(d.avatar).replace(/['"\\()<>\s]/g, function (c) { return '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'); }) + "') center/cover" : '#D5E0EC';
-    return '<span style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + bg + ';color:#3E5A7A;font:700 ' + Math.round(s * .4) + 'px/1 var(--wk-serif,serif);box-shadow:0 0 0 3px var(--wk-bg1,#F4F7FA),0 14px 36px -18px rgba(50,72,100,.4)">' + (d && d.avatar ? '' : String(name).slice(0, 1).replace(/[&<>"]/g, '')) + '</span>';
+    var bg = d && d.avatar ? "url('" + String(d.avatar).replace(/['"\\()<>\s]/g, function (c) { return '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'); }) + "') center/cover" : 'var(--wos-av-bg,#D5E0EC)';
+    return '<span style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + bg + ';color:var(--wos-av-ink,#3E5A7A);font:700 ' + Math.round(s * .4) + 'px/1 var(--wk-serif,serif);box-shadow:0 0 0 3px var(--wk-bg1,#F4F7FA),0 14px 36px -18px rgba(50,72,100,.4)">' + (d && d.avatar ? '' : String(name).slice(0, 1).replace(/[&<>"]/g, '')) + '</span>';
   }
   function transition(from, to) {
     var doc; try { doc = W.top.document; } catch (e) { doc = document; }

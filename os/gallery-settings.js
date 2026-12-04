@@ -67,7 +67,7 @@
   // ---------- 小零件 ----------
   function sw(on, act, v, label) { return '<button class="igs-row" data-g="' + act + '"' + (v != null ? ' data-v="' + v + '"' : '') + ' role="switch" aria-checked="' + !!on + '"><span>' + esc(label) + '</span><i class="igs-sw' + (on ? ' on' : '') + '" aria-hidden="true"></i></button>'; }
   function rng(k, label, val) { return '<label class="igs-rg"><span>' + esc(label) + '<em>' + Math.round(val * 100) + '</em></span><input type="range" min="0" max="100" value="' + Math.round(val * 100) + '" data-r="' + k + '" aria-label="' + esc(label) + '"></label>'; }
-  function chips(act, cur, items) { return '<div class="ig-row" style="margin-top:8px">' + items.map(function (it) { return '<button class="ig-chip' + (cur === it[0] ? ' on' : '') + '" data-g="' + act + '" data-v="' + it[0] + '" aria-pressed="' + (cur === it[0]) + '">' + esc(it[1]) + '</button>'; }).join('') + '</div>'; }
+  function chips(act, cur, items) { return '<div class="ig-row" data-wk-capsule="igs-' + act + '" data-wk-capsule-on="#igroot[data-hall=midnight] .on" style="margin-top:8px">' + items.map(function (it) { return '<button class="ig-chip' + (cur === it[0] ? ' on' : '') + '" data-g="' + act + '" data-v="' + it[0] + '" aria-pressed="' + (cur === it[0]) + '">' + esc(it[1]) + '</button>'; }).join('') + '</div>'; }
   function sec(k, zh, body) { return '<section class="igs-sec"><h3>' + zh + '</h3>' + body + '</section>'; }   // k：舊的英文小標，已不顯示
 
   // ---------- 設定頁 ----------

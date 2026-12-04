@@ -327,7 +327,7 @@
     var b = E.board(C.boardId), n = b.n;
     if (C.seat > n) C.seat = 0;
     var castList = buildCast(C, n);
-    var seg = function (key, opts, val) { return '<div class="ww-seg" role="radiogroup">' + opts.map(function (o) { return '<button role="radio" aria-checked="' + (val === o[0]) + '" class="' + (val === o[0] ? 'on' : '') + '" data-a="set" data-k="' + key + '" data-v="' + o[0] + '">' + o[1] + (o[2] && /[^A-Z0-9 ·×/-]/.test(o[2]) ? '<small>' + o[2] + '</small>' : '') + '</button>'; }).join('') + '</div>'; };
+    var seg = function (key, opts, val) { return '<div class="ww-seg" data-wk-capsule="ww-set-' + key + '" role="radiogroup">' + opts.map(function (o) { return '<button role="radio" aria-checked="' + (val === o[0]) + '" class="' + (val === o[0] ? 'on' : '') + '" data-a="set" data-k="' + key + '" data-v="' + o[0] + '">' + o[1] + (o[2] && /[^A-Z0-9 ·×/-]/.test(o[2]) ? '<small>' + o[2] + '</small>' : '') + '</button>'; }).join('') + '</div>'; };
     var tgl = function (key, label, sub) { var on = key.indexOf('rules.') === 0 ? C.rules[key.slice(6)] : C[key]; return '<div class="ww-row"><div class="t"><b>' + label + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div><button class="ww-tg' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" aria-label="' + esc(label) + '" data-a="tgl" data-k="' + key + '"></button></div>'; };
     var segRow = function (key, label, sub, opts) { var val = key.indexOf('rules.') === 0 ? C.rules[key.slice(6)] : C[key]; return '<div class="ww-row"><div class="t"><b>' + label + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>' + seg(key, opts, val) + '</div>'; };
     var compIcons = function (bd) {
@@ -1042,7 +1042,7 @@
   // 選單裡的 3D 設定
   function thMenuRows() {
     var m = d3Mode();
-    return '<div class="ww-row"><div class="t"><b>3D 場景</b><span>載不起來或跑不動時會自動改用平面</span></div><div class="ww-seg" role="radiogroup" aria-label="3D 場景">' +
+    return '<div class="ww-row"><div class="t"><b>3D 場景</b><span>載不起來或跑不動時會自動改用平面</span></div><div class="ww-seg" data-wk-capsule="ww-3d" role="radiogroup" aria-label="3D 場景">' +
       [['theater', '劇場'], ['village', '村莊'], ['off', '關閉']].map(function (o) { return '<button role="radio" aria-checked="' + (m === o[0]) + '" class="' + (m === o[0] ? 'on' : '') + '" data-a="d3mode" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="ww-row"><div class="t"><b>劇場鏡頭跟著發言者</b><span>輕輕轉向正在說話的人</span></div><button class="ww-tg' + (SET.thfollow !== false ? ' on' : '') + '" role="switch" aria-checked="' + (SET.thfollow !== false) + '" aria-label="劇場鏡頭跟著發言者" data-a="mtgl" data-k="thfollow"></button></div>';
   }
@@ -1280,7 +1280,7 @@
     var el = document.getElementById('wwspec');
     if (!el) return;
     var vm = run.viewMode;
-    el.innerHTML = '<div class="ww-seg" role="radiogroup" aria-label="觀戰視角">' + [['public', '觀眾'], ['god', '上帝'], ['seat', run.viewSeat ? run.game.player(run.viewSeat).seat + ' 號' : '角色']].map(function (o) { return '<button role="radio" aria-checked="' + (vm === o[0]) + '" class="' + (vm === o[0] ? 'on' : '') + '" data-a="vmode" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+    el.innerHTML = '<div class="ww-seg" data-wk-capsule="ww-view" role="radiogroup" aria-label="觀戰視角">' + [['public', '觀眾'], ['god', '上帝'], ['seat', run.viewSeat ? run.game.player(run.viewSeat).seat + ' 號' : '角色']].map(function (o) { return '<button role="radio" aria-checked="' + (vm === o[0]) + '" class="' + (vm === o[0] ? 'on' : '') + '" data-a="vmode" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
       '<button class="ww-speed" data-a="speed" aria-label="播放速度 ' + run.speed + ' 倍，點一下切換"><b>' + run.speed + '×</b><small>SPEED</small></button>' +
       '<button class="ww-ic' + (run.paused ? ' on' : '') + '" data-a="pause" aria-label="' + (run.paused ? '繼續' : '暫停') + '">' + ic(run.paused ? 'play' : 'pause') + '</button>';
   }
@@ -2357,7 +2357,7 @@
       if (txt) cur.items.push('<p class="' + cls + '">' + txt + '</p>');
     });
     var h = '<div class="ww-scroll ww-in">' + topbar('對局復盤', 'REPLAY · 上帝視角', '返回結算') +
-      '<div class="ww-tabs" style="padding-top:14px">' + Object.keys(RF).map(function (k) { return '<button class="ww-chip' + (k === filter ? ' on' : '') + '" data-a="rf" data-v="' + k + '">' + RF[k] + '</button>'; }).join('') + '</div>' +
+      '<div class="ww-tabs" data-wk-capsule="ww-rf" style="padding-top:14px">' + Object.keys(RF).map(function (k) { return '<button class="ww-chip' + (k === filter ? ' on' : '') + '" data-a="rf" data-v="' + k + '">' + RF[k] + '</button>'; }).join('') + '</div>' +
       '<div class="ww-pad"><div class="ww-tl">' + groups.filter(function (gr) { return gr.items.length; }).map(function (gr) { return '<div class="d">' + gr.title + '</div>' + gr.items.join(''); }).join('') + '</div></div></div>';
     show(h);
     S.screen = 'replay';
@@ -2382,7 +2382,7 @@
     var run = S.run; if (!run) return;
     var tabs = benchTabs(run);
     if (!tabs[BENCH.tab]) BENCH.tab = 'mark';
-    openSheet('<div class="ww-tabs" role="tablist">' + Object.keys(tabs).map(function (k) { return '<button class="ww-chip' + (BENCH.tab === k ? ' on' : '') + '" role="tab" aria-selected="' + (BENCH.tab === k) + '" data-a="btab" data-v="' + k + '">' + tabs[k] + '</button>'; }).join('') + '</div><div class="ww-sbody" id="wwbench">' + benchBody(run) + '</div>', '偵探工作台', 'CASE FILE', { tall: true, rawBody: true });
+    openSheet('<div class="ww-tabs" data-wk-capsule="ww-bench" role="tablist">' + Object.keys(tabs).map(function (k) { return '<button class="ww-chip' + (BENCH.tab === k ? ' on' : '') + '" role="tab" aria-selected="' + (BENCH.tab === k) + '" data-a="btab" data-v="' + k + '">' + tabs[k] + '</button>'; }).join('') + '</div><div class="ww-sbody" id="wwbench">' + benchBody(run) + '</div>', '偵探工作台', 'CASE FILE', { tall: true, rawBody: true });
   }
   // 投票目標的色票：同一個目標同一個顏色（企劃 6.2）
   var TCOL = ['#E9D3A6', '#D88DA3', '#9FC6B6', '#B6A5DA', '#E2AA7C', '#92B7CF', '#CFC08F', '#C79AB8', '#A9C98F', '#E6B7A0', '#8FA8E0', '#D7A6D9'];

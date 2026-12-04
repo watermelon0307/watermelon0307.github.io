@@ -7,7 +7,7 @@ html.wk #rd .rd-prog i { background: var(--wk-ink-2); }
 
 /* 頂部：白玻璃圓鈕＋宋體標題 */
 html.wk #rd .rd-top, html.wk body.night #rd .rd-top { background: linear-gradient(180deg, var(--wk-bg1) 60%, transparent); font-family: var(--wk-sans); }
-html.wk #rd .rd-ib, html.wk body.night #rd .rd-ib { width: 38px; height: 38px; border-radius: 19px; color: var(--wk-ink); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk #rd .rd-ib, html.wk body.night #rd .rd-ib { width: 38px; height: 38px; border-radius: 19px; color: var(--wk-ink); background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
 html.wk #rd .rd-ib svg { width: 18px; height: 18px; stroke-width: 1.8; }
 html.wk #rd .rd-tt { font: 600 17px/1.3 var(--wk-serif); letter-spacing: .02em; color: var(--wk-ink); }
 
@@ -34,3 +34,10 @@ html.wk #rd-sheet .rd-card .bk.on { color: var(--wk-acc); font-weight: 600; back
 html.wk #rd-sheet .rd-card :is(textarea, .row input) { background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink); border-radius: var(--wk-r-sm); }
 html.wk #rd-sheet .rd-card :is(textarea, .row input)::placeholder { color: var(--wk-ink-3); }
 html.wk #rd-sheet .rd-card .row button { border-radius: 16px; background: var(--wk-btn); color: var(--wk-btn-ink); font-weight: 600; }
+
+/* v2.1：粉、薄荷主題與果凍材質（規格見 DESIGN.md「v2.1 補充」）。只用在會被按、會被填的控制項 */
+html.wk #rd .rd-prog i { background: var(--wk-acc-fill); }
+html.wk #rd .rd-ask { border-radius: var(--wk-btn-r); box-shadow: var(--wk-btn-shadow); }
+html.wk #rd-sheet .rd-card .row button { border-radius: var(--wk-btn-r); box-shadow: var(--wk-btn-shadow); }
+html.wk #rd-sheet .rd-card :is(textarea, .row input) { font-size: 16px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #rd-sheet .rd-card :is(textarea, .row input):focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 1px; }

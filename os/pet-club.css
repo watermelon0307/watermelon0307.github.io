@@ -93,7 +93,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 .act i { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 18px; background: color-mix(in srgb, var(--pa) 14%, #fff); transition: transform .15s ease; }
 .act svg { width: 28px; height: 28px; fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .act svg .f { fill: color-mix(in srgb, var(--pa) 45%, #fff); stroke: none; }
-.act:active i { transform: scale(.92); }
 .act[aria-disabled="true"] { opacity: .45; }
 .act .dot { position: absolute; margin: -4px 0 0 40px; width: 10px; height: 10px; border-radius: 50%; background: var(--pa); box-shadow: 0 0 0 2px var(--paper); }
 .today { list-style: none; margin: 0; padding: 0; }
@@ -114,7 +113,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 .btn.acc { background: var(--pa); color: #fff; }
 .btn.warn { background: #FFE3E3; color: #A33A3A; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
-.btn:active:not(:disabled) { transform: scale(.97); }
 .row { display: flex; gap: 8px; }
 .row > .btn { flex: 1; }
 .seg { display: flex; padding: 3px; border-radius: 14px; background: var(--paper2); gap: 2px; }

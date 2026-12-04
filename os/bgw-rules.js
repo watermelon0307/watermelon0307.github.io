@@ -109,7 +109,7 @@
       '<header class="bgw-rule-head"><div class="bgw-rule-name"><h1>' + esc(r.name) + '</h1>' +
         '<p>' + (r.enabled === false ? '<span class="bgw-off">停用中</span>・' : '') + '優先權 ' + (r.priority | 0) + '・' + (r.once && r.once !== 'none' ? vz(r.once) : '每次都觸發') + (cards.length ? '・綁在 ' + cards.length + ' 張卡上' : '') + '</p></div>' +
         '<button type="button" class="bg-ic" data-a="rule-menu" aria-label="這條規則的設定">' + icon('more') + '</button></header>' +
-      '<div class="bg-seg bgw-viewseg" role="tablist" aria-label="檢視方式"><button type="button" class="bg-seg-tab" role="tab" data-a="view" data-v="blocks" aria-selected="' + (view === 'blocks') + '">積木</button><button type="button" class="bg-seg-tab" role="tab" data-a="view" data-v="graph" aria-selected="' + (view === 'graph') + '">節點圖</button>' +
+      '<div class="bg-seg bgw-viewseg wk-cap-soft" data-wk-capsule="bgw-viewseg" role="tablist" aria-label="檢視方式"><button type="button" class="bg-seg-tab" role="tab" data-a="view" data-v="blocks" aria-selected="' + (view === 'blocks') + '">積木</button><button type="button" class="bg-seg-tab" role="tab" data-a="view" data-v="graph" aria-selected="' + (view === 'graph') + '">節點圖</button>' +
         '<span class="bgw-viewnote">' + (r.nodes || []).length + ' 個節點</span></div>' +
       '<div id="bgw-rmarks">' + marksBar(r, mk) + '</div>' +
       '<div id="bgw-rbody"></div></div>';
@@ -516,7 +516,7 @@
     var fams = N.FAMILIES.filter(function (f) { return f.id !== 'trigger'; });
     var start = 'action';
     var d = U.drawer(app.root, { title: from ? '接在後面的是…' : '加一個節點', cls: 'bgw-pal', body:
-      '<div class="bg-seg bgw-famseg" role="tablist" aria-label="節點家族">' + fams.map(function (f) { return '<button type="button" class="bg-seg-tab" role="tab" data-fam="' + f.id + '" aria-selected="' + (f.id === start) + '" style="--c:' + FAM_COLOR[f.id] + '"><i aria-hidden="true"></i>' + esc(f.zh) + '</button>'; }).join('') + '</div>' +
+      '<div class="bg-seg bgw-famseg wk-cap-soft" data-wk-capsule="bgw-famseg" role="tablist" aria-label="節點家族">' + fams.map(function (f) { return '<button type="button" class="bg-seg-tab" role="tab" data-fam="' + f.id + '" aria-selected="' + (f.id === start) + '" style="--c:' + FAM_COLOR[f.id] + '"><i aria-hidden="true"></i>' + esc(f.zh) + '</button>'; }).join('') + '</div>' +
       '<p class="bg-small bgw-famnote" id="bgw-famnote"></p><div class="bgw-pal-list" id="bgw-pal-list"></div>' });
     function show(fid) {
       var f = N.FAMILIES.filter(function (x) { return x.id === fid; })[0];

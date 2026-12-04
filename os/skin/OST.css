@@ -10,7 +10,7 @@ html.wk #ostroot .sky { display: none; }
 /* 頂部：返回＝36px 白玻璃圓鈕（文字「設定」只留給讀螢幕，按鈕本身有 aria-label） */
 html.wk #ostroot .bar { background: linear-gradient(180deg, var(--wk-bg1) 64%, transparent); }
 html.wk #ostroot .bar h1 { font-family: var(--wk-serif); font-size: 17px; font-weight: 600; letter-spacing: .02em; }
-html.wk #ostroot .pill.back { width: 36px; height: 36px; padding: 0; border-radius: 18px; justify-content: center; gap: 0; font-size: 0; color: var(--wk-ink); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk #ostroot .pill.back { width: 36px; height: 36px; padding: 0; border-radius: 18px; justify-content: center; gap: 0; font-size: 0; color: var(--wk-ink); background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
 html.wk #ostroot .pill.back svg { width: 18px; height: 18px; }
 html.wk #ostroot .bar-gap { width: 36px; }
 
@@ -34,7 +34,7 @@ html.wk #ostroot .pp { width: 48px; height: 48px; background: var(--wk-btn); col
 /* 選項、開關、按鈕 */
 html.wk #ostroot .seg { border-radius: var(--wk-r-sm); background: var(--wk-surface-2); box-shadow: none; }
 html.wk #ostroot .seg button { border-radius: 8px; color: var(--wk-ink-2); }
-html.wk #ostroot .seg button[aria-pressed="true"] { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: 0 1px 3px rgba(40, 54, 72, .14); }
+html.wk #ostroot .seg button[aria-pressed="true"] { color: var(--wk-ink); background: var(--wk-cap); box-shadow: var(--wk-puff); }
 html.wk #ostroot .sw { background: var(--wk-line-2); box-shadow: none; }
 html.wk #ostroot .sw:checked { background: var(--wk-acc); box-shadow: none; }
 html.wk #ostroot .sw::after, html.wk #ostroot .sw:checked::after { background: #fff; }
@@ -64,3 +64,21 @@ html.wk #ostroot .opt[aria-checked="true"] .radio { box-shadow: inset 0 0 0 2px 
 html.wk #ostroot .opt[aria-checked="true"] .radio::after { background: var(--wk-acc); }
 html.wk #ostroot .mute { background: var(--wk-surface-2); box-shadow: none; }
 html.wk #ostroot .toast { border-radius: 12px; background: var(--wk-glass); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); color: var(--wk-ink); box-shadow: var(--wk-edge), var(--wk-float-shadow); }
+
+/* v2.1：粉、薄荷主題與果凍材質＋流體膠囊（規格見 DESIGN.md「v2.1 補充」）
+   兩組分段（播放方式、回到 App 時）在 ost-page.js 加了 data-wk-capsule：凹槽裡一顆會流過去的白色膠囊。 */
+html.wk #ostroot .seg { gap: 0; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #ostroot .seg button { border-radius: 999px; }
+html.wk #ostroot .sw { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #ostroot .sw:checked { background: var(--wk-acc-fill); box-shadow: var(--wk-inset-deep); }
+html.wk #ostroot .sw::after, html.wk #ostroot .sw:checked::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+html.wk #ostroot .prog .track { height: 8px; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #ostroot .prog .track i { border-radius: 999px; background: var(--wk-acc-fill); }
+html.wk #ostroot .vol input::-webkit-slider-runnable-track { height: 8px; border-radius: 999px; background: linear-gradient(var(--wk-acc-fill), var(--wk-acc-fill)) 0 / var(--p, 60%) 100% no-repeat, var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #ostroot .vol input::-moz-range-track { height: 8px; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #ostroot .vol input::-moz-range-progress { height: 8px; border-radius: 999px; background: var(--wk-acc-fill); }
+html.wk #ostroot .vol input::-webkit-slider-thumb { margin-top: -8px; background: var(--wk-cap); box-shadow: var(--wk-puff); }
+html.wk #ostroot .vol input::-moz-range-thumb { background: var(--wk-cap); box-shadow: var(--wk-puff); }
+html.wk #ostroot .pp { box-shadow: var(--wk-btn-shadow); }
+html.wk #ostroot .btn { border-radius: var(--wk-btn-r); }
+html.wk #ostroot .btn.p { box-shadow: var(--wk-btn-shadow); }

@@ -135,7 +135,7 @@
     var h = '<section class="sc-hero' + (S.first ? ' sc-in' : '') + '"><div class="sc-tray">' + trayArt(on && st.ready) + '</div><div class="sc-id"><h2>捷徑送來的，<br>TA 都收著</h2><p class="st' + (warn ? ' warn' : '') + '">' + esc(line) + '</p></div></section>';
     if (warn === 'deploy') h += '<div class="sc-warn" role="note"><b>還差一步：在 Supabase 部署收件匣</b><p>' + esc(st.why || '找不到 inbox 函式') + '</p><ol class="sc-steps"><li>Supabase 後台 → Edge Functions → 新增「inbox」，貼上 <code>supabase/functions/inbox/index.ts</code></li><li>函式設定裡關掉「Enforce JWT Verification」</li><li>SQL Editor 貼上 <code>supabase/sql/inbox.sql</code> 按 Run</li></ol><a class="btn sm" href="' + README + '" target="_blank" rel="noopener noreferrer">' + I.out + '完整步驟</a></div>';
     h += '<div class="gc sc-main"><label class="dv-sw"><span><b>收下捷徑送來的東西</b><small>收件匣只存到妳打開餘溫為止，最多 72 小時；交給 TA 就刪</small></span><input type="checkbox" class="sw" data-inbox-on' + (on ? ' checked' : '') + (d && d.privacy.paused ? ' disabled' : '') + '></label>';
-    h += '<div class="sc-to"><p class="lb" id="scToL">交給誰</p><div class="chips" role="radiogroup" aria-labelledby="scToL">' + chipsTo() + '</div></div>';
+    h += '<div class="sc-to"><p class="lb" id="scToL">交給誰</p><div class="chips" role="radiogroup" aria-labelledby="scToL" data-wk-capsule="sc-to">' + chipsTo() + '</div></div>';
     h += '<div class="sc-row"><button type="button" class="btn" data-act="pull"' + (on && st.ready ? '' : ' disabled') + '>現在收一次</button><button type="button" class="btn ghost" data-act="clearbox"' + (st.ready && st.loggedIn ? '' : ' disabled') + '>' + (S.confirm === 'clearbox' ? '確定全部刪掉？' : '刪掉還沒交給 TA 的') + '</button></div></div>';
     return h;
   }
@@ -181,8 +181,8 @@
   function nudgeHTML() {
     var n = S.nudge || {}, rule = (n.rules || [])[0] || null, d = D(), on = !!(d && d.privacy.enabled('nudge')) && !!rule;
     var mins = rule ? rule.afterMin : 30, who = rule ? rule.characterId : (IB() && IB().to) || (S.chars[0] && S.chars[0].id) || '';
-    var h = '<div class="sc-nd"><p class="lb">滑多久提醒</p><div class="chips" role="radiogroup" aria-label="滑多久提醒">' + MINS.map(function (m) { return '<button type="button" role="radio" class="chip' + (m === mins ? ' on' : '') + '" aria-checked="' + (m === mins) + '" data-min="' + m + '">' + m + ' 分鐘</button>'; }).join('') + '</div>';
-    h += '<p class="lb">誰來提醒</p><div class="chips" role="radiogroup" aria-label="誰來提醒">' + S.chars.slice(0, 8).map(function (c) { return '<button type="button" role="radio" class="chip' + (c.id === who ? ' on' : '') + '" aria-checked="' + (c.id === who) + '" data-who="' + esc(c.id) + '">' + esc(c.name) + '</button>'; }).join('') + '</div>';
+    var h = '<div class="sc-nd"><p class="lb">滑多久提醒</p><div class="chips" role="radiogroup" aria-label="滑多久提醒" data-wk-capsule="sc-mins">' + MINS.map(function (m) { return '<button type="button" role="radio" class="chip' + (m === mins ? ' on' : '') + '" aria-checked="' + (m === mins) + '" data-min="' + m + '">' + m + ' 分鐘</button>'; }).join('') + '</div>';
+    h += '<p class="lb">誰來提醒</p><div class="chips" role="radiogroup" aria-label="誰來提醒" data-wk-capsule="sc-who">' + S.chars.slice(0, 8).map(function (c) { return '<button type="button" role="radio" class="chip' + (c.id === who ? ' on' : '') + '" aria-checked="' + (c.id === who) + '" data-who="' + esc(c.id) + '">' + esc(c.name) + '</button>'; }).join('') + '</div>';
     h += '<label class="dv-sw"><span><b>通知帶上提醒的話</b><small>關著只寫「' + esc(nameOf(who) || '沈硯') + '想跟妳說句話」，鎖定畫面看不到內容</small></span><input type="checkbox" class="sw" data-nd-preview' + (n.preview ? ' checked' : '') + '></label>';
     var push = S.push;
     if (push && push.level !== 'yes') h += '<p class="sc-why">提醒是用通知跳出來的：要先在「這台手機」打開「關著也收得到 TA 的訊息」。<button type="button" class="lnk" data-act="device">去打開</button></p>';

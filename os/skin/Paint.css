@@ -11,7 +11,7 @@ html.wk #ptroot {
 /* 頂部 */
 html.wk #ptroot .pt-ic {
   width: 38px; height: 38px; border-radius: 19px; color: var(--wk-ink);
-  background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
+  background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
 }
 html.wk #ptroot .pt-ic svg { width: 18px; height: 18px; stroke-width: 1.9; }
 html.wk #ptroot .pt-tt b { margin: 0; font: 600 17px/1.2 var(--wk-serif); letter-spacing: .02em; padding-left: 0; }
@@ -41,3 +41,9 @@ html.wk #ptroot .pt-btn.ad { background: var(--wk-surface-2); color: var(--wk-ok
 html.wk #ptroot .pt-work.new { background: var(--wk-surface-2); border-color: var(--wk-line-2); }
 html.wk #ptroot .pt-work.cur { box-shadow: 0 0 0 2px var(--wk-acc); }
 html.wk #ptroot .pt-toast { border-radius: 12px; background: var(--wk-glass); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); color: var(--wk-ink); box-shadow: var(--wk-edge), var(--wk-float-shadow); }
+/* v2.1 材質（只用在控制項上）：粗細拉桿＝凹槽軌道＋主色填色＋膨膨白鈕；主按鈕＝膠囊＋按鈕陰影。
+   筆刷是一排卡片（每張有自己的預覽畫布），不是膠囊選項，維持選中框線。 */
+html.wk #ptroot .pt-size { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #ptroot .pt-size input { accent-color: var(--wk-acc-fill); }
+html.wk #ptroot .pt-btn { border-radius: var(--wk-btn-r); }
+html.wk #ptroot .pt-btn.pri { box-shadow: var(--wk-btn-shadow); }

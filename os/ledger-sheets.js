@@ -50,7 +50,7 @@
       return '<button type="button" class="k' + (k === '.' && D.cur().dec === 0 ? ' k-off' : '') + '" data-a="ad-key" data-v="' + k + '"' + (k === '.' && D.cur().dec === 0 ? ' disabled aria-hidden="true"' : '') + '>' + k + '</button>';
     }).join('');
     var h = '<div class="ad">';
-    h += '<div class="ad-top"><button class="sh-x" data-a="sheet-close" aria-label="取消，不儲存">' + IC.close + '</button><div class="ad-types" role="tablist" aria-label="類型">' + [['expense', '支出'], ['income', '收入'], ['transfer', '轉帳']].map(function (t) { return '<button type="button" role="tab" data-a="ad-type" data-v="' + t[0] + '" aria-selected="' + (st.type === t[0]) + '" class="' + (st.type === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div><span class="ad-no">' + (ed ? 'N° ' + D.seqNo(ed.no || 0) : 'NEW · N° ' + D.seqNo((+D.S.settings.seq || 0) + 1)) + '</span></div>';
+    h += '<div class="ad-top"><button class="sh-x" data-a="sheet-close" aria-label="取消，不儲存">' + IC.close + '</button><div class="ad-types" role="tablist" aria-label="類型" data-wk-capsule="lg-adtype" data-wk-capsule-on="#lgroot[data-theme=fragments] .on">' + [['expense', '支出'], ['income', '收入'], ['transfer', '轉帳']].map(function (t) { return '<button type="button" role="tab" data-a="ad-type" data-v="' + t[0] + '" aria-selected="' + (st.type === t[0]) + '" class="' + (st.type === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div><span class="ad-no">' + (ed ? 'N° ' + D.seqNo(ed.no || 0) : 'NEW · N° ' + D.seqNo((+D.S.settings.seq || 0) + 1)) + '</span></div>';
     h += '<div class="ad-ticket" id="adTicket">' + A.ticketBlank() + '<label class="ad-stub"><span class="s-mon" id="adMon"></span><b class="s-day" id="adDay"></b><span class="s-wk" id="adWk"></span><span class="s-tm" id="adTm"></span><span class="s-hint">改日期</span><input type="datetime-local" id="adAt" aria-label="日期與時間" value="' + toLocalInput(st.at) + '" max="' + toLocalInput(Date.now()) + '"></label>';
     h += '<div class="ad-main"><div class="ad-cat" id="adCat"></div><div class="ad-amt" id="adAmtBox" aria-live="polite"><i>' + esc(D.cur().sym) + '</i><b id="adAmt">0</b><u></u></div><input class="ad-note" id="adNote" type="text" maxlength="200" placeholder="備註（可不填）" aria-label="備註" value="' + esc(st.note) + '" enterkeyhint="done"></div><div class="ad-stampbox" id="adStamp" aria-hidden="true"></div></div>';
     h += '<div class="ad-quick" id="adQuick"' + (ed ? ' hidden' : '') + '></div><div class="ad-pick" id="adPick"></div>';
@@ -107,11 +107,11 @@
       if (D.liveAccounts().length < 2) h = '<p class="ad-hint">轉帳需要兩個帳戶。</p><button type="button" class="btn-line" data-a="acct-new">新增一個帳戶</button>';
       else {
         if (!st.toAccount || st.toAccount === st.account) st.toAccount = D.liveAccounts().filter(function (a) { return a.id !== st.account; })[0].id;
-        h = '<div class="ad-row"><span class="ad-rl">從</span><div class="chips">' + acctChips(st.account, 'ad-acct') + '</div></div><div class="ad-row"><span class="ad-rl">到</span><div class="chips">' + acctChips(st.toAccount, 'ad-to', st.account) + '</div></div>';
+        h = '<div class="ad-row"><span class="ad-rl">從</span><div class="chips" data-wk-capsule="lg-from" data-wk-capsule-on="#lgroot[data-theme=fragments] .on">' + acctChips(st.account, 'ad-acct') + '</div></div><div class="ad-row"><span class="ad-rl">到</span><div class="chips" data-wk-capsule="lg-to" data-wk-capsule-on="#lgroot[data-theme=fragments] .on">' + acctChips(st.toAccount, 'ad-to', st.account) + '</div></div>';
       }
     } else {
       h = '<div class="ad-cats" role="listbox" aria-label="分類">' + D.topCats(st.type).map(function (c) { return '<button type="button" role="option" aria-selected="' + (c.id === st.cat) + '" class="cat' + (c.id === st.cat ? ' on' : '') + '" data-a="ad-cat" data-v="' + c.id + '">' + A.catMark(c.id, 20) + '<span>' + c.zh + '</span></button>'; }).join('') + '</div>';
-      h += '<div class="ad-row"><span class="ad-rl">帳戶</span><div class="chips">' + acctChips(st.account, 'ad-acct') + '</div><button type="button" class="ad-morebtn" data-a="ad-more" aria-expanded="' + !!st.more + '">' + (st.more ? '收起' : '商品・照片') + '</button></div>';
+      h += '<div class="ad-row"><span class="ad-rl">帳戶</span><div class="chips" data-wk-capsule="lg-acct" data-wk-capsule-on="#lgroot[data-theme=fragments] .on">' + acctChips(st.account, 'ad-acct') + '</div><button type="button" class="ad-morebtn" data-a="ad-more" aria-expanded="' + !!st.more + '">' + (st.more ? '收起' : '商品・照片') + '</button></div>';
     }
     el.innerHTML = h;
   }
@@ -272,7 +272,7 @@
     h += '<p class="sh-note">已存 ' + D.fmt(saved) + '，離目標還差 ' + D.fmt(left) + '。</p>';
     h += field('這次存多少', '<div class="in-money big"><i>' + esc(D.cur().sym) + '</i><input name="amt" type="text" inputmode="decimal" autofocus placeholder="0" autocomplete="off"></div>');
     h += '<div class="chips dp-quick">' + quick.map(function (v) { return '<button type="button" class="chip" data-a="dp-quick" data-v="' + v + '">' + D.num(v) + '</button>'; }).join('') + (left > 0 ? '<button type="button" class="chip" data-a="dp-quick" data-v="' + left + '">補滿 ' + D.num(left) + '</button>' : '') + '</div>';
-    h += '<div class="fd"><span class="fd-l">從哪個帳戶拿</span><div class="chips" id="dpAccts">' + acctChips(dpSt.account, 'dp-acct') + '</div></div>';
+    h += '<div class="fd"><span class="fd-l">從哪個帳戶拿</span><div class="chips" id="dpAccts" data-wk-capsule="lg-dpacct" data-wk-capsule-on="#lgroot[data-theme=fragments] .on">' + acctChips(dpSt.account, 'dp-acct') + '</div></div>';
     h += '</form><div class="sh-acts"><button class="btn" data-a="dp-save">存入，讓它長大</button></div>';
     app.sheet(h, { label: '存入儲蓄' });
   };

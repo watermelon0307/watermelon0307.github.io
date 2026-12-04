@@ -1,57 +1,108 @@
-/* 朋友圈（Moments）的統一介面：深夜藍玻璃（os/skin/kit.css）
-   預設的兩套換成餘溫夜藍：朋友圈自己的「Midnight City」（重點色 #DDA1B7），以及跟著聊天主題預設走到的「月光湖」（#9CCBFF）。
-   使用者在「主題與樣式」選了 Pink Dream／Black Cathedral／Cyber Neon／Frozen／Astral、其他聊天主題、或用介面工作室改過重點色，就維持原樣。
-   主題變數是 DC 模板寫在 #mroot 的 style 上，所以蓋變數要用 !important。
-   封面照、頭像、貼文裡的照片、城市剪影與月亮是內容／插畫，不動。 */
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) {
-  --acc: #A9C4FF !important; --acc2: #C9B2FF !important;
-  --ink: var(--wk-ink) !important; --sub: var(--wk-ink-2) !important;
-  --gl: var(--wk-card) !important; --edge: var(--wk-line) !important;
-  --base: #0A0F28 !important; --sky: var(--wk-bg) !important;
+/* 朋友圈（Moments）— 霧 Mist，並且跟著聊天介面的排版（os/chat-styles.css 的色票 --c-*）
+   套用的時機：朋友圈用的是預設那兩套（自己的 Midnight City #DDA1B7、跟著聊天主題走到的月光湖 #9CCBFF），
+   或是使用者選了任何一種聊天排版（綠泡泡、藍天…）——這時整個朋友圈換成那一種排版的配色。
+   使用者在「主題與樣式」選了 Pink Dream／Black Cathedral／Cyber Neon…而且聊天排版是預設的「餘溫」時，維持原樣。
+   主題變數是 DC 模板寫在 #mroot 的 style 上，所以蓋變數要用 !important。封面照、頭像、貼文裡的照片是內容，不動。
+   效能：.gl 原本每一塊都帶 backdrop-filter（貼文卡、圓鈕、頭像框…一頁十幾層），全部拿掉；只有不捲動的底部分頁列留一層。 */
+.os .os-ic { display: none; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) {
+  --acc: var(--c-acc) !important; --acc2: var(--c-acc) !important;
+  --ink: var(--c-ink) !important; --sub: var(--c-ink-2) !important;
+  --gl: var(--c-surface) !important; --edge: transparent !important;
+  --base: var(--c-solid) !important; --sky: var(--c-bg2) !important; --blur: 0px !important;
+  font-family: var(--c-sans) !important;
 }
-/* 頂部：玻璃圓鈕、大標題、英文小字 */
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .ib.gl {
-  width: 36px; height: 36px; border: 0; border-radius: 18px; color: var(--wk-ink);
-  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
-  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6);
-}
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .ib.gl::before { display: none; }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .h1 { font-family: var(--wk-sans); font-size: 28px; font-weight: 800; letter-spacing: .04em; }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) :is(.eyb, .lab) { font-size: 10.5px; font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3); }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .os { background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); color: var(--wk-ink-2); }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .tb b { font-size: 17px; font-weight: 800; }
-/* 卡片：玻璃＋細亮邊 */
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .gl { border-color: transparent; box-shadow: var(--wk-edge), var(--wk-shadow); }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .gl::before { background: none; }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) :is(.pc, .card) { border-radius: 22px; }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .stats { border-top-color: var(--wk-line); }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .stats b { font-family: var(--wk-sans); font-weight: 800; }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .qa4 button { border: 0; background: rgba(255, 255, 255, .07); box-shadow: var(--wk-edge); }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .gbar.st { background: rgba(10, 15, 40, .82); box-shadow: inset 0 0 0 1px var(--wk-line), 0 12px 26px -16px rgba(0, 0, 0, .7); }
-/* 選項、徽章 */
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .chip { border: 0; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--wk-line); color: var(--wk-ink-2); }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .chip[aria-pressed="true"] { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: 0 8px 18px -10px rgba(150, 170, 255, .8); }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .chip[aria-pressed="true"] .nw { background: var(--wk-acc-ink); color: var(--wk-ink); }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) :is(.bdg, .chip .nw) { color: var(--wk-acc-ink); }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .bdg { background: var(--wk-bad); box-shadow: 0 0 0 2px #0A0F28; }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .seg { background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px var(--wk-line); }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .seg button[aria-pressed="true"] { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: none; }
-/* 按鈕 */
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .btn { border: 0; background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); color: var(--wk-ink); }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .btn.pri { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: 0 10px 22px -12px rgba(150, 170, 255, .8); }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .btn.dan { background: rgba(255, 143, 163, .14); box-shadow: none; color: var(--wk-bad); }
-/* 底部分頁：浮起的玻璃膠囊（中間的「＋」是主要按鈕） */
-@keyframes wkMoDock { from { transform: translateY(30px); opacity: 0; } }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .dock {
-  left: 12px; right: 12px; bottom: 10px; height: 60px; padding: 6px; border-radius: 30px; justify-content: space-between;
-  transform: none; animation-name: wkMoDock;
-  background: linear-gradient(rgba(255, 255, 255, .1), rgba(255, 255, 255, .03)), rgba(16, 22, 54, .78);
-  box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 14px 30px -14px rgba(0, 0, 0, .8);
-}
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .dock button:not(.pub) { flex: 1; height: 48px; border-radius: 24px; color: var(--wk-ink-3); }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .dock button[aria-pressed="true"] { color: var(--wk-ink); background: rgba(169, 196, 255, .16); box-shadow: inset 0 0 0 1px rgba(169, 196, 255, .22); }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .dock .pub { width: 48px; height: 48px; border-radius: 24px; color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: 0 8px 20px -10px rgba(150, 170, 255, .9), inset 0 1px 0 rgba(255, 255, 255, .5); }
+html.wk #mroot .gl { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.wk #mroot .gbar.st { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.wk #mroot .feed { -webkit-overflow-scrolling: touch; }
+/* 背景：只留一層霧；城市剪影、月亮、底部的彩色光暈拿掉 */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .bgx :is(.far, .mid, .moon, .glow, .fog) { display: none; }
+/* 頂部 */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .stat { height: 44px; margin: -4px -6px 0; justify-content: flex-start; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .stat > span { display: none; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .os { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 22px; background: none; color: var(--c-ink-2); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .os .os-ic { display: block; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .os .os-tx { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .h1 { font: 700 30px/1.25 var(--c-title); letter-spacing: .02em; margin: 0; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .ib.gl { width: 40px; height: 40px; border: 0; border-radius: 20px; color: var(--c-ink-2); background: var(--c-surface); box-shadow: var(--c-edge), var(--c-shadow); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .gl::before { display: none; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .lab { font: 500 13px/1.3 var(--c-sans); letter-spacing: 0; text-transform: none; color: var(--c-ink-2); margin: 20px 6px 10px; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .lab button { font-size: 13px !important; letter-spacing: 0 !important; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .tb b { font: 600 16px/1.3 var(--c-title); letter-spacing: .02em; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .tb.gl { background: var(--c-nav-solid); box-shadow: 0 0 0 1px var(--c-line), var(--c-shadow); border: 0; }
+/* 卡片 */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .gl { border: 0; box-shadow: var(--c-edge), var(--c-shadow); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) :is(.pc, .card) { border-radius: 24px; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .card { animation: none; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .cov { border-radius: 24px 24px 0 0; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .pav { background: var(--c-nav-solid); box-shadow: 0 0 0 1px var(--c-line); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .pav .in { box-shadow: none; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .pav .on { background: var(--c-ok); box-shadow: 0 0 0 3px var(--c-nav-solid); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .stats { border-top-color: var(--c-line); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .stats b { font-family: var(--c-title); font-weight: 700; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .qa4 :is(button, a) { border: 0 !important; background: var(--c-fill) !important; font-weight: 500 !important; color: var(--c-ink); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .qa4 svg { stroke-width: 1.6; color: var(--c-ink-2); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .gbar.st { background: var(--c-nav-solid); box-shadow: 0 0 0 1px var(--c-line), var(--c-shadow); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .tx { color: var(--c-ink); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .act { font-weight: 500; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .act svg { stroke-width: 1.6; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .cmt b { color: var(--c-acc-ink); font-weight: 600; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .stk { filter: none; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .sec { background: var(--c-fill); border: 0; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .cin { background: var(--c-fill) !important; border: 0 !important; box-shadow: inset 0 0 0 1px var(--c-line-2); }
+/* 選項、徽章、按鈕 */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .chip { height: 34px; border: 0; background: var(--c-fill-2); box-shadow: none; color: var(--c-ink-2); font-weight: 500; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .chip[aria-pressed="true"] { background: var(--c-btn); color: var(--c-btn-ink); box-shadow: none; font-weight: 600; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .chip .nw { background: var(--c-badge); color: var(--c-badge-ink); font-weight: 600; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .chip[aria-pressed="true"] .nw { background: var(--c-btn-ink); color: var(--c-btn); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .bdg { background: var(--c-badge); color: var(--c-badge-ink); font-weight: 600; box-shadow: 0 0 0 2px var(--c-solid); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .seg { background: var(--c-fill-2); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .seg button[aria-pressed="true"] { background: var(--c-nav-solid); color: var(--c-ink); box-shadow: 0 1px 3px rgba(40, 60, 90, .16); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .tg { background: var(--c-fill-3); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .tg::after { background: #fff; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .tg[aria-checked="true"] { background: var(--c-acc); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .btn { border: 0; background: var(--c-fill-2); color: var(--c-ink); font-weight: 600; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .btn.pri { background: var(--c-btn); color: var(--c-btn-ink); box-shadow: none; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .btn.dan { background: none; box-shadow: inset 0 0 0 1px var(--c-bad); color: var(--c-bad); }
+/* 底部分頁列：浮起的白色膠囊，中間的「＋」是墨色的主要按鈕（固定的一層，才用模糊） */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .dock.gl { background: var(--c-nav); box-shadow: var(--c-edge), var(--c-float); -webkit-backdrop-filter: blur(20px) saturate(1.3) !important; backdrop-filter: blur(20px) saturate(1.3) !important; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .dock button { color: var(--c-nav-ink); font-weight: 500; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .dock button svg { stroke-width: 1.6; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .dock button[aria-pressed="true"] { color: var(--c-nav-on); background: none; box-shadow: none; font-weight: 600; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .dock .pub { width: 48px; height: 48px; border-radius: 24px; color: var(--c-btn-ink); background: var(--c-btn); box-shadow: none; }
 /* 抽屜、提示 */
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .sheet { background: #0E1434; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line), 0 -10px 40px -10px rgba(0, 0, 0, .6); }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .toast { background: rgba(20, 28, 66, .94); border-color: var(--wk-line-2); color: var(--wk-ink); }
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"]) .shbk { background: rgba(3, 5, 16, .55); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .sheet { background: var(--c-sheet); box-shadow: 0 0 0 1px var(--c-line), var(--c-float); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .toast { background: var(--c-sheet); border: 0; box-shadow: 0 0 0 1px var(--c-line-2), var(--c-shadow); color: var(--c-ink); font-weight: 500; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .shbk { background: var(--c-scrim); }
+
+/* ---------- 跟著聊天排版的版面 ---------- */
+/* 貼著邊的時間軸（墨線、綠泡泡、晚霞、奶油黃、青檸、薄荷、藍天）：貼文不是一張一張的卡，用細線隔開 */
+html.wk:is([data-chat-style="ink"], [data-chat-style="green"], [data-chat-style="dusk"], [data-chat-style="butter"], [data-chat-style="lime"], [data-chat-style="mint"], [data-chat-style="plane"]) #mroot .h1 { font: 700 22px/1.3 var(--c-sans); letter-spacing: 0; }
+html.wk:is([data-chat-style="ink"], [data-chat-style="green"], [data-chat-style="dusk"], [data-chat-style="butter"], [data-chat-style="lime"], [data-chat-style="mint"], [data-chat-style="plane"]) #mroot .card.gl { margin: 0 -12px; padding: 14px 16px 10px; border-radius: 0; background: var(--c-surface); box-shadow: 0 -1px 0 var(--c-line); }
+html.wk:is([data-chat-style="ink"], [data-chat-style="green"], [data-chat-style="dusk"], [data-chat-style="butter"], [data-chat-style="lime"], [data-chat-style="mint"], [data-chat-style="plane"]) #mroot .pc.gl { border-radius: 16px; box-shadow: 0 0 0 1px var(--c-line); }
+html.wk:is([data-chat-style="ink"], [data-chat-style="green"], [data-chat-style="dusk"], [data-chat-style="butter"], [data-chat-style="lime"], [data-chat-style="mint"], [data-chat-style="plane"]) #mroot .cov { border-radius: 16px 16px 0 0; }
+html.wk:is([data-chat-style="ink"], [data-chat-style="green"], [data-chat-style="dusk"], [data-chat-style="butter"], [data-chat-style="lime"], [data-chat-style="mint"], [data-chat-style="plane"]) #mroot .ib.gl { background: none; box-shadow: none; color: var(--c-ink); }
+html.wk:is([data-chat-style="ink"], [data-chat-style="green"], [data-chat-style="dusk"], [data-chat-style="butter"], [data-chat-style="lime"], [data-chat-style="mint"], [data-chat-style="plane"]) #mroot .dock.gl { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: var(--c-nav-solid); box-shadow: 0 0 0 1px var(--c-line), var(--c-float); }
+/* 綠泡泡：名字與留言裡的名字是連結藍，頭像是方的 */
+html.wk[data-chat-style="green"] #mroot :is(.cn, .cmt b) { color: #576B95; }
+html.wk.wk-night[data-chat-style="green"] #mroot :is(.cn, .cmt b) { color: #7D90A9; }
+/* 晴藍、夜談：圓角小一點的卡 */
+html.wk:is([data-chat-style="sky"], [data-chat-style="night"]) #mroot :is(.pc, .card) { border-radius: 14px; }
+html.wk:is([data-chat-style="sky"], [data-chat-style="night"]) #mroot .cov { border-radius: 14px 14px 0 0; }
+html.wk:is([data-chat-style="sky"], [data-chat-style="night"]) #mroot .h1 { font: 700 22px/1.3 var(--c-sans); letter-spacing: 0; }
+
+/* 效能（iPhone 滑動）：上下緣的漸進模糊原本是十層 backdrop-filter，滑動時還會對每張卡片套 filter: blur。
+   這裡只留一層漸層淡出，卡片不再模糊（位移與縮放照舊）。 */
+html.wk #mroot .fx-edge i { display: none; }
+html.wk #mroot #mfeed :is(article, .gbox) { filter: none !important; }
+/* 讚與留言區：填色跟著排版走 */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .soc { background: var(--c-fill); border-radius: 12px; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .cmt b { font-weight: 600; }
+/* 外觀名稱的小標：霧與各排版接手配色後，這個名字已經不是畫面上的樣子，收起來 */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .pcn .tag[style*="255, 255, 255"], html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .pcn .tag[style*="255,255,255"] { display: none; }
+/* 內建的四張封面：淺色時換成同一個構圖的淡色版，城市剪影收起來；自己上傳的封面不動，夜色維持原樣 */
+html.wk:not(.wk-night) #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .cov .cty { display: none; }
+html.wk:not(.wk-night) #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .cov .ci:is([style*="rgb(11, 18, 48)"], [style*="#0B1230"]) { background: radial-gradient(55% 50% at 75% 30%, rgba(255, 214, 170, .55), rgba(255, 214, 170, 0) 70%), linear-gradient(160deg, color-mix(in srgb, var(--c-acc) 34%, #fff), color-mix(in srgb, var(--c-acc) 12%, #fff)) !important; }
+html.wk:not(.wk-night) #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .cov .ci:is([style*="rgb(13, 16, 48)"], [style*="#0D1030"]) { background: radial-gradient(50% 45% at 30% 30%, rgba(190, 176, 255, .5), rgba(190, 176, 255, 0) 70%), radial-gradient(60% 50% at 80% 75%, rgba(255, 186, 214, .45), rgba(255, 186, 214, 0) 70%), linear-gradient(170deg, #ECE9FA, #F6EEF4) !important; }
+html.wk:not(.wk-night) #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .cov .ci:is([style*="rgb(8, 20, 41)"], [style*="#081429"]) { background: repeating-linear-gradient(100deg, rgba(255, 255, 255, 0) 0 18px, rgba(255, 255, 255, .55) 18px 19px), linear-gradient(170deg, #D6E6F3, #EEF3F8) !important; }
+html.wk:not(.wk-night) #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .cov .ci:is([style*="rgb(14, 22, 48)"], [style*="#0E1630"]) { background: linear-gradient(180deg, #DCE3F2 0%, #F3DCCB 60%, #E6EBF3 61%, #F4F6FA 100%) !important; }

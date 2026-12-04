@@ -28,7 +28,7 @@ html.wk #sp .sp-read button { color: var(--wk-ink); }
 
 /* 工具列：浮在畫布上的磨砂白膠囊；選中＝主色圖示與字，不加色塊、不發光 */
 html.wk #sp .sp-dock { bottom: 12px; height: 60px; padding: 0 8px; border-radius: 30px; }
-html.wk #sp .sp-dock button { color: var(--wk-ink-3); }
+html.wk #sp .sp-dock button { color: var(--wk-ink-2); }
 html.wk #sp .sp-dock button[aria-pressed="true"] { color: var(--wk-acc); background: none; box-shadow: none; }
 html.wk #sp .sp-dock button[aria-pressed="true"]::after { content: none; }
 
@@ -38,7 +38,7 @@ html.wk #sp .sp-sheet h2 { font-size: 17px; }
 html.wk #sp :is(.sp-card .row button, .sp-photo .sm, .sp-fail .acts button) { color: var(--wk-ink); background: var(--wk-surface-2); box-shadow: none; border-radius: 14px; }
 html.wk #sp :is(.sp-card .row button.pri, .sp-fail .acts button.pri) { color: var(--wk-btn-ink); font-weight: 600; background: var(--wk-btn); box-shadow: none; }
 html.wk #sp :is(.sp-tray .tabs, .sp-sheet .seg) { border-radius: var(--wk-r-sm); background: var(--wk-surface-2); box-shadow: none; }
-html.wk #sp :is(.sp-tray .tabs button.on, .sp-sheet .seg button.on) { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: 0 1px 3px rgba(40, 54, 72, .14); }
+html.wk #sp :is(.sp-tray .tabs button.on, .sp-sheet .seg button.on) { color: var(--wk-ink); background: var(--wk-cap); box-shadow: var(--wk-puff); }
 html.wk #sp .sp-tray .sw button.on i { box-shadow: inset 0 0 0 2px var(--wk-acc); }
 html.wk #sp .sp-photo .filters button { color: var(--wk-ink-2); background: var(--wk-surface-2); box-shadow: none; }
 html.wk #sp .sp-photo .filters button.on { color: var(--wk-acc); background: var(--wk-acc-soft); box-shadow: none; }
@@ -85,3 +85,16 @@ html.wk #sp .sp-floors button small { color: var(--wk-ink-2); letter-spacing: 0;
 html.wk #sp .sp-floors button i { background: var(--wk-line-2); box-shadow: none; }
 html.wk #sp .sp-floors button.cur i { background: var(--wk-acc); box-shadow: none; }
 html.wk #sp .sp-floors-hint { color: var(--wk-ink-2); letter-spacing: .04em; background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* v2.1 材質（只用在控制項上）：裝修分類、天氣、日夜、畫質、收藏分頁由 motion.js 的流體膠囊代替選中底色（data-wk-capsule）。
+   分段＝凹槽＋膨膨的白膠囊；天氣＝主色淡膠囊＋細主色框；開關＝深凹槽＋膨膨圓鈕（彈簧）；主按鈕＝膠囊＋按鈕陰影。
+   底部工具列是可以同時開好幾個的切換鈕，不是單選，所以不放膠囊。 */
+html.wk #sp :is(.sp-tray .tabs, .sp-sheet .seg) { padding: 4px; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #sp :is(.sp-tray .tabs button, .sp-sheet .seg button) { border-radius: 999px; }
+html.wk #sp .sp-sheet .chips > .wk-cap { background: var(--wk-acc-soft); box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
+html.wk #sp .sp-sheet .sw2 { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #sp .sp-sheet .sw2.on { background: var(--wk-acc-fill); }
+html.wk #sp .sp-sheet .sw2::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+html.wk #sp .sp-sheet .btn { border-radius: var(--wk-btn-r); }
+html.wk #sp .sp-sheet .btn:not(.ghost), html.wk #sp :is(.sp-card .row button.pri, .sp-fail .acts button.pri, .sp-tray .acts button.pri) { box-shadow: var(--wk-btn-shadow); }
+html.wk #sp .sp-photo input[type=range] { height: 8px; border-radius: 4px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #sp .sp-photo input[type=range]::-webkit-slider-thumb { width: 22px; height: 22px; border-radius: 11px; background: var(--wk-cap); box-shadow: var(--wk-puff); }

@@ -15,7 +15,7 @@
   function avatar(c) { var n = Array.from(String(c.name || '?')).slice(-1)[0]; return '<span class="vav">' + (c.avatar ? '<img src="' + esc(c.avatar) + '" alt="">' : esc(n)) + '</span>'; }
   function sw(attr, label, sub, on, cls) { return '<label class="' + (cls || 'psw') + '"><span><b>' + esc(label) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><input type="checkbox" class="sw" ' + attr + (on ? ' checked' : '') + '></label>'; }
   function seg(name, items, cur) {
-    return '<div class="vseg" role="group" data-pseg="' + name + '">' + items.map(function (it) { return '<button type="button" data-v="' + esc(it[0]) + '" aria-pressed="' + (String(it[0]) === String(cur)) + '">' + esc(it[1]) + (it[2] ? '<small>' + esc(it[2]) + '</small>' : '') + '</button>'; }).join('') + '</div>';
+    return '<div class="vseg" role="group" data-pseg="' + name + '" data-wk-capsule="pseg-' + name + '">' + items.map(function (it) { return '<button type="button" data-v="' + esc(it[0]) + '" aria-pressed="' + (String(it[0]) === String(cur)) + '">' + esc(it[1]) + (it[2] ? '<small>' + esc(it[2]) + '</small>' : '') + '</button>'; }).join('') + '</div>';
   }
   var p2 = function (n) { return ('0' + n).slice(-2); };
   // 24 小時制的時、分選單（不用瀏覽器的時間輸入框，避免顯示成 01:00 AM）

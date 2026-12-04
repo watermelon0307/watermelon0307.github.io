@@ -12,7 +12,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800;900&display=swap');
 body { margin: 0; }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .2s cubic-bezier(.2,.8,.2,1), background .3s, box-shadow .3s, color .3s; }
-button:active { transform: scale(.96); }
+
 button:focus-visible, input:focus-visible { outline: 2px solid #CFE0FF; outline-offset: 2px; }
 #isroot { width: 390px; height: 844px; position: relative; overflow: hidden; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: #EAF1FF; background: #070A1A; }
 .orb { position: absolute; border-radius: 50%; pointer-events: none; }
@@ -130,7 +130,7 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
     <div class="pv-dock" id="pvdock"></div>
   </div>
 
-  <div class="tabs gls" role="tablist">
+  <div class="tabs gls" data-wk-capsule="is-tabs" role="tablist">
     <button class="tab" role="tab" data-tab="style" aria-selected="true">風格</button>
     <button class="tab" role="tab" data-tab="tune" aria-selected="false">調整</button>
     <button class="tab" role="tab" data-tab="apps" aria-selected="false">單個 App</button>
@@ -201,7 +201,7 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
   }
   function paneTune() {
     var pct = function (v) { return Math.round(v * 100); };
-    return '<div class="sec">形狀<small>底座外形</small></div><div class="chips">' + I.SHAPES.map(function (s) { return '<button class="chip gbtn" data-shape="' + s.id + '" aria-pressed="' + (cfg.shape === s.id) + '">' + esc(s.n) + '</button>'; }).join('') + '</div>' +
+    return '<div class="sec">形狀<small>底座外形</small></div><div class="chips" data-wk-capsule="is-shape">' + I.SHAPES.map(function (s) { return '<button class="chip gbtn" data-shape="' + s.id + '" aria-pressed="' + (cfg.shape === s.id) + '">' + esc(s.n) + '</button>'; }).join('') + '</div>' +
       '<div class="sec">配色<small>' + (cfg.color ? '統一顏色' : '依每個 App 的顏色') + '</small></div><div class="chips" style="align-items:center">' +
       '<button class="chip gbtn" data-color="" aria-pressed="' + (!cfg.color) + '">依 App</button>' +
       COLORS.map(function (c) { return '<button class="sw" data-color="' + c + '" aria-label="顏色 ' + c + '" aria-pressed="' + (cfg.color.toLowerCase() === c.toLowerCase()) + '" style="background:' + c + '"></button>'; }).join('') +
@@ -211,7 +211,7 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
       range('gloss', '表面光澤', 0, 100, 1, pct(cfg.gloss), function (v) { return v; }) +
       range('depth', '立體厚度', 0, 100, 1, pct(cfg.depth), function (v) { return v; }) +
       range('shadow', '陰影強度', 0, 100, 1, pct(cfg.shadow), function (v) { return v; }) +
-      '<div class="sec">裝飾</div><div class="chips">' + I.DECOS.map(function (s) { return '<button class="chip gbtn" data-deco="' + s.id + '" aria-pressed="' + (cfg.deco === s.id) + '">' + esc(s.n) + '</button>'; }).join('') + '</div>' +
+      '<div class="sec">裝飾</div><div class="chips" data-wk-capsule="is-deco">' + I.DECOS.map(function (s) { return '<button class="chip gbtn" data-deco="' + s.id + '" aria-pressed="' + (cfg.deco === s.id) + '">' + esc(s.n) + '</button>'; }).join('') + '</div>' +
       '<div class="sec">顯示</div><div class="tog gc"><span>顯示 App 名稱</span><button class="sw2" role="switch" id="lab" aria-checked="' + cfg.label + '" aria-label="顯示 App 名稱"></button></div>' +
       '<p class="note">「設計稿原版」不受材質參數影響；其他風格都會即時套用這裡的形狀、配色、光澤、厚度與陰影。</p>';
   }
@@ -270,12 +270,12 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
     if (!ed) return;
     var a = I.APPS[ed.id], u = edPreviewUrl();
     var html = '<div class="sh-h"><div>' + (u ? '<img alt="" src="' + u + '" id="shIcon">' : designTile(ed.id)) + '</div><div style="flex:1;min-width:0"><b id="shTitle" style="font-size:18px">' + esc(a.n) + '</b></div><button class="gls round" id="shClose" aria-label="關閉"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#EAF1FF" stroke-width="2.4" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>' +
-      '<div class="sh-b ns"><div class="seg gc" role="tablist">' +
+      '<div class="sh-b ns"><div class="seg gc" role="tablist" data-wk-capsule="is-mode">' +
       [['follow', '跟隨整套'], ['style', '指定風格'], ['image', '導入圖片']].map(function (t) { return '<button role="tab" data-mode="' + t[0] + '" aria-selected="' + (ed.mode === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
     if (ed.mode === 'follow') {
       html += '<p class="note">這個 App 會跟著整套風格（目前：' + esc((I.STYLES.filter(function (s) { return s.id === cfg.style; })[0] || {}).n || '') + '）。</p>';
     } else if (ed.mode === 'style') {
-      html += '<div class="sec">風格</div><div class="chips">' + I.STYLES.map(function (s) { return '<button class="chip gbtn" data-estyle="' + s.id + '" aria-pressed="' + (ed.style === s.id) + '">' + esc(s.n) + '</button>'; }).join('') + '</div>' +
+      html += '<div class="sec">風格</div><div class="chips" data-wk-capsule="is-estyle">' + I.STYLES.map(function (s) { return '<button class="chip gbtn" data-estyle="' + s.id + '" aria-pressed="' + (ed.style === s.id) + '">' + esc(s.n) + '</button>'; }).join('') + '</div>' +
         '<div class="sec">顏色</div><div class="chips" style="align-items:center"><button class="chip gbtn" data-ecolor="" aria-pressed="' + (!ed.color) + '">跟隨整套</button>' + COLORS.map(function (c) { return '<button class="sw" data-ecolor="' + c + '" aria-label="顏色 ' + c + '" aria-pressed="' + (ed.color.toLowerCase() === c.toLowerCase()) + '" style="background:' + c + '"></button>'; }).join('') + '</div>';
     } else {
       html += '<div class="crop" id="crop" style="' + cropBg() + '">' + (ed.img ? maskSvg() : '<div class="empty"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#9FB0D6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16v11H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15.5 9.5h.01"/></svg>' + (imgs[ed.id] ? '已經有一張圖片<br>可以換一張新的' : '選一張圖片當作這個 App 的圖示') + '</div>') + '</div>' +
@@ -283,8 +283,8 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
         (ed.img ? range('zoom', '縮放', 100, 400, 1, Math.round(ed.zoom * 100), function (v) { return v + '%'; }) + '<p class="note" style="margin-top:-2px">拖曳上面的圖片調整位置。</p>' +
           '<div class="tog gc"><span>去背<small style="display:block;font-size:11px;color:#93A3C9;font-weight:600">自動去掉四周的背景，主體會放大置中</small></span><button class="sw2" role="switch" id="rbg" aria-checked="' + ed.removeBg + '" aria-label="去背"></button></div>' +
           (ed.removeBg ? range('tol', '去背範圍', 4, 120, 1, ed.tol, function (v) { return v; }) + '<p class="note" style="margin-top:-2px">還有背景沒去乾淨？在上面的圖片<b style="color:#fff">點一下那個顏色</b>（已點 <b id="seedn" style="color:#fff">' + ((ed.seeds || []).length) + '</b> 處）<button class="chip gbtn" id="seedclr" style="margin-left:6px;height:26px;padding:0 10px"' + ((ed.seeds || []).length ? '' : ' hidden') + '>清除點選</button></p>' : '') : '') +
-        '<div class="sec">外框</div><div class="chips">' + I.FRAMES.map(function (s) { return '<button class="chip gbtn" data-frame="' + s.id + '" aria-pressed="' + (ed.frame === s.id) + '">' + esc(s.n) + '</button>'; }).join('') + '</div>' +
-        '<div class="sec">邊框</div><div class="chips">' + I.BORDERS.map(function (s) { return '<button class="chip gbtn" data-border="' + s.id + '" aria-pressed="' + (ed.border === s.id) + '">' + esc(s.n) + '</button>'; }).join('') + '</div>' +
+        '<div class="sec">外框</div><div class="chips" data-wk-capsule="is-frame">' + I.FRAMES.map(function (s) { return '<button class="chip gbtn" data-frame="' + s.id + '" aria-pressed="' + (ed.frame === s.id) + '">' + esc(s.n) + '</button>'; }).join('') + '</div>' +
+        '<div class="sec">邊框</div><div class="chips" data-wk-capsule="is-border">' + I.BORDERS.map(function (s) { return '<button class="chip gbtn" data-border="' + s.id + '" aria-pressed="' + (ed.border === s.id) + '">' + esc(s.n) + '</button>'; }).join('') + '</div>' +
         '<p class="note">「保留輪廓」配合去背，可以做出不規則的公仔或貼紙圖示；「裁成形狀」會依整套的形狀（' + esc((I.SHAPES.filter(function (s) { return s.id === cfg.shape; })[0] || {}).n || '') + '）裁切。</p>';
     }
     html += '<div class="out">' + (u ? '<img alt="成品預覽" src="' + u + '" id="outIcon">' : '<span class="ph"></span>') + '<div style="font-size:12px;color:#AEBCDC;line-height:18px">成品預覽<br><b style="color:#fff">' + esc(a.n) + '</b></div></div>' +

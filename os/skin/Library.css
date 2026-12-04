@@ -45,3 +45,14 @@ html.wk #lbroot .lb-btn { border-radius: 16px; background: var(--wk-surface-2); 
 html.wk #lbroot .lb-btn.pri { background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: none; font-weight: 600; }
 html.wk #lbroot .lb-btn.star { color: var(--wk-warn); }
 html.wk #lbroot .lb-toast { background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
+/* 分類（單選）：選中＝淡淡凹下去的主色膠囊＋主色字 */
+html.wk #lbroot .lb-cats .lb-chip { border-radius: 999px; }
+/* 搜尋列：凹槽 */
+html.wk #lbroot .lb-search { background: var(--wk-well); box-shadow: var(--wk-inset); }
+/* 性格條：凹槽軌道（填色是角色分類自己的顏色，是內容） */
+html.wk #lbroot .lb-bars i { height: 6px; border-radius: 3px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #lbroot .lb-bars i::after { border-radius: 3px; }
+/* 主要按鈕：果凍質感 */
+html.wk #lbroot .lb-btn.pri { border-radius: var(--wk-btn-r); box-shadow: var(--wk-btn-shadow); }

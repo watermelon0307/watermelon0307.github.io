@@ -126,7 +126,7 @@ body{margin:0}
 .S{position:relative;width:390px;height:844px;overflow:hidden;color:#E8ECF8;font-family:'Noto Sans TC',sans-serif;-webkit-font-smoothing:antialiased;background:radial-gradient(110% 55% at 0% 0%,rgba(104,124,230,.34),rgba(104,124,230,0) 62%),radial-gradient(80% 45% at 100% 26%,rgba(221,161,183,.2),rgba(221,161,183,0) 62%),radial-gradient(90% 40% at 50% 100%,rgba(120,90,200,.22),rgba(120,90,200,0) 70%),linear-gradient(180deg,#0C1124,#070A17)}
 .S::before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(180,200,255,.035) 1px,rgba(0,0,0,0) 1px) 0 0/22px 22px,linear-gradient(90deg,rgba(180,200,255,.035) 1px,rgba(0,0,0,0) 1px) 0 0/22px 22px;-webkit-mask-image:linear-gradient(180deg,#000,rgba(0,0,0,.2) 60%,rgba(0,0,0,0));mask-image:linear-gradient(180deg,#000,rgba(0,0,0,.2) 60%,rgba(0,0,0,0))}
 :where(.S) button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .25s cubic-bezier(.3,1.5,.5,1),background .3s,opacity .25s,box-shadow .25s}
-:where(.S) button:active{transform:scale(.95)}
+
 :where(.S) button:disabled{opacity:.35;cursor:default}
 .S input,.S textarea{font:inherit;color:inherit;border:0;outline:0;background:none;min-width:0}
 .S input::placeholder,.S textarea::placeholder{color:rgba(200,210,235,.5)}
@@ -344,13 +344,13 @@ body{margin:0}
       <div><div class="h1">鍵盤工作室</div></div>
       <div class="curp lg" aria-label="目前全域鍵盤"><i style="background: {{t.curBg}}"></i><span>{{t.auto}} · {{t.cur}}</span></div>
     </div>
-    <div class="seg lg" role="tablist" aria-label="工作室分頁"><sc-for list="{{t.tabs}}" as="x" hint-placeholder-count="4"><button role="tab" aria-selected="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
+    <div class="seg lg" role="tablist" aria-label="工作室分頁" data-wk-capsule="kb-tabs"><sc-for list="{{t.tabs}}" as="x" hint-placeholder-count="4"><button role="tab" aria-selected="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
   </header>
 
   <main class="ct ns" style="bottom: {{ctB}}px">
     <!-- ================= 主題庫 ================= -->
     <sc-if value="{{isGal}}" hint-placeholder-val="{{true}}">
-      <div class="hs ns" style="margin-top: 4px"><sc-for list="{{gal.sers}}" as="x" hint-placeholder-count="6"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
+      <div class="hs ns" data-wk-capsule="kb-series" style="margin-top: 4px"><sc-for list="{{gal.sers}}" as="x" hint-placeholder-count="6"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
       <div class="grid">
         <sc-for list="{{gal.cards}}" as="x" hint-placeholder-count="4">
           <button class="card lg" aria-pressed="{{x.pv}}" sc-camel-on-click="{{x.go}}" aria-label="預覽 {{x.n}}">
@@ -380,11 +380,11 @@ body{margin:0}
         <sc-if value="{{ed.notUsing}}" hint-placeholder-val="{{true}}"><button class="btn pri" sc-camel-on-click="{{ed.use}}" style="flex: 1"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 12l5 5L20 7"></path></svg> 套用為全域</button></sc-if>
         <sc-if value="{{ed.using}}" hint-placeholder-val="{{false}}"><span class="btn" style="flex: 1; opacity: .7"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 12l5 5L20 7"></path></svg> 正在使用</span></sc-if>
       </div>
-      <div class="hs ns" style="margin-top: 10px" role="tablist" aria-label="編輯分類"><sc-for list="{{ed.etabs}}" as="x" hint-placeholder-count="9"><button class="chip" role="tab" aria-pressed="{{x.on}}" aria-selected="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
+      <div class="hs ns" style="margin-top: 10px" role="tablist" aria-label="編輯分類" data-wk-capsule="kb-etabs"><sc-for list="{{ed.etabs}}" as="x" hint-placeholder-count="9"><button class="chip" role="tab" aria-pressed="{{x.on}}" aria-selected="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
 
       <sc-if value="{{ed.isCap}}" hint-placeholder-val="{{true}}"><div class="sec lg">
         <div class="lab" style="margin-top: 0">鍵帽形狀</div>
-        <div class="chips"><sc-for list="{{ed.cap.shapes}}" as="x" hint-placeholder-count="8"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
+        <div class="chips" data-wk-capsule="kb-shape"><sc-for list="{{ed.cap.shapes}}" as="x" hint-placeholder-count="8"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
         <div class="note">造型只改變外觀，實際觸控範圍仍是規整的矩形，不影響打字準確度。</div>
         <div class="lab">材質</div>
         <div class="chips"><sc-for list="{{ed.cap.mats}}" as="x" hint-placeholder-count="14"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}"><i class="dot" style="background: {{x.sw}}"></i>{{x.n}}</button></sc-for></div>
@@ -412,7 +412,7 @@ body{margin:0}
         <div class="stk" style="grid-template-columns: repeat(4, 1fr)"><sc-for list="{{ed.font.fonts}}" as="x" hint-placeholder-count="8"><button class="fb" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}"><b style="font-family: {{x.ff}}">Aa</b><span>{{x.n}}</span></button></sc-for></div>
         <div class="lab">大小與粗細</div>
         <sc-for list="{{ed.font.sl}}" as="x" hint-placeholder-count="1"><label class="sl"><span>{{x.n}}</span><input type="range" min="{{x.min}}" max="{{x.max}}" step="{{x.step}}" value="{{x.v}}" sc-camel-on-input="{{x.on}}" aria-label="{{x.n}}"><b>{{x.disp}}</b></label></sc-for>
-        <div class="chips" style="margin-top: 6px"><sc-for list="{{ed.font.fws}}" as="x" hint-placeholder-count="4"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
+        <div class="chips" data-wk-capsule="kb-fw" style="margin-top: 6px"><sc-for list="{{ed.font.fws}}" as="x" hint-placeholder-count="4"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
       </div></sc-if>
 
       <sc-if value="{{ed.isFx}}" hint-placeholder-val="{{false}}"><div class="sec lg">
@@ -424,7 +424,7 @@ body{margin:0}
         <div class="lab">字符彈出氣泡</div>
         <div class="chips"><sc-for list="{{ed.fx.bubs}}" as="x" hint-placeholder-count="12"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
         <div class="lab">按鍵動畫</div>
-        <div class="chips"><sc-for list="{{ed.fx.anims}}" as="x" hint-placeholder-count="9"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
+        <div class="chips" data-wk-capsule="kb-anim"><sc-for list="{{ed.fx.anims}}" as="x" hint-placeholder-count="9"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
       </div></sc-if>
 
       <sc-if value="{{ed.isSnd}}" hint-placeholder-val="{{false}}"><div class="sec lg">
@@ -440,11 +440,11 @@ body{margin:0}
 
       <sc-if value="{{ed.isFn}}" hint-placeholder-val="{{false}}"><div class="sec lg">
         <div class="lab" style="margin-top: 0">刪除鍵</div>
-        <div class="chips"><sc-for list="{{ed.fn.dels}}" as="x" hint-placeholder-count="5"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{x.p}}"></path></svg>{{x.n}}</button></sc-for></div>
+        <div class="chips" data-wk-capsule="kb-del"><sc-for list="{{ed.fn.dels}}" as="x" hint-placeholder-count="5"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{x.p}}"></path></svg>{{x.n}}</button></sc-for></div>
         <div class="lab">傳送鍵</div>
-        <div class="chips"><sc-for list="{{ed.fn.sends}}" as="x" hint-placeholder-count="4"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{x.p}}"></path></svg>{{x.n}}</button></sc-for></div>
+        <div class="chips" data-wk-capsule="kb-send"><sc-for list="{{ed.fn.sends}}" as="x" hint-placeholder-count="4"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{x.p}}"></path></svg>{{x.n}}</button></sc-for></div>
         <div class="lab">大寫鍵</div>
-        <div class="chips"><sc-for list="{{ed.fn.shifts}}" as="x" hint-placeholder-count="3"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{x.p}}"></path></svg>{{x.n}}</button></sc-for></div>
+        <div class="chips" data-wk-capsule="kb-shift"><sc-for list="{{ed.fn.shifts}}" as="x" hint-placeholder-count="3"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{x.p}}"></path></svg>{{x.n}}</button></sc-for></div>
         <div class="lab">空白鍵文字</div>
         <input class="tin" value="{{ed.fn.space}}" sc-camel-on-input="{{ed.fn.onSpace}}" placeholder="例如：♡ space ♡" aria-label="空白鍵文字">
         <div class="lab">傳送 / 換行鍵文字</div>
@@ -477,10 +477,10 @@ body{margin:0}
         </div></sc-if>
         <div class="sec lg">
           <div class="lab" style="margin-top: 0">素材庫</div>
-          <div class="hs ns"><sc-for list="{{ed.deco.cats}}" as="x" hint-placeholder-count="6"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
+          <div class="hs ns" data-wk-capsule="kb-deco"><sc-for list="{{ed.deco.cats}}" as="x" hint-placeholder-count="6"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
           <div class="stk" style="margin-top: 8px"><sc-for list="{{ed.deco.stks}}" as="x" hint-placeholder-count="4"><button sc-camel-on-click="{{x.go}}" aria-label="加入{{x.n}}"><svg width="24" height="24" sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="{{x.p}}" fill="#FFD3E3" fill-rule="evenodd"></path></svg></button></sc-for></div>
           <div class="lab">鍵盤寵物</div>
-          <div class="chips"><sc-for list="{{ed.deco.pets}}" as="x" hint-placeholder-count="4"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
+          <div class="chips" data-wk-capsule="kb-pet"><sc-for list="{{ed.deco.pets}}" as="x" hint-placeholder-count="4"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
           <sc-if value="{{ed.deco.petOff}}" hint-placeholder-val="{{false}}"><div class="note">寵物目前在「設定」裡隱藏了。</div></sc-if>
           <div class="note">寵物只依照按鍵動作（打字、刪除、空白、送出、閒置）做反應，不會讀取或保存你輸入的內容。</div>
         </div>
@@ -488,9 +488,9 @@ body{margin:0}
 
       <sc-if value="{{ed.isLay}}" hint-placeholder-val="{{false}}"><div class="sec lg">
         <div class="lab" style="margin-top: 0">預覽布局</div>
-        <div class="chips"><sc-for list="{{ed.lay.lays}}" as="x" hint-placeholder-count="3"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
+        <div class="chips" data-wk-capsule="kb-lay"><sc-for list="{{ed.lay.lays}}" as="x" hint-placeholder-count="3"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
         <div class="lab">單手模式 · 全域</div>
-        <div class="chips"><sc-for list="{{ed.lay.hands}}" as="x" hint-placeholder-count="3"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
+        <div class="chips" data-wk-capsule="kb-hand"><sc-for list="{{ed.lay.hands}}" as="x" hint-placeholder-count="3"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
         <div class="lab">工具列項目 · 全域</div>
         <div class="chips"><sc-for list="{{ed.lay.tools}}" as="x" hint-placeholder-count="5"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
         <div class="lab">中文、日文、韓文</div>
@@ -578,7 +578,7 @@ body{margin:0}
     </sc-if>
   </div>
 
-<sc-if value="{{kb.on}}" hint-placeholder-val="{{false}}"><div id="kbroot" class="{{kb.cls}}" role="group" aria-label="WARMTH 鍵盤 · {{kb.name}}" style="height: {{kb.h}}px; background: {{kb.base}}; color: {{kb.ink}}; font-family: {{kb.font}}">
+<sc-if value="{{kb.on}}" hint-placeholder-val="{{false}}"><div id="kbroot" class="{{kb.cls}}" data-no-press="" role="group" aria-label="WARMTH 鍵盤 · {{kb.name}}" style="height: {{kb.h}}px; background: {{kb.base}}; color: {{kb.ink}}; font-family: {{kb.font}}">
   <sc-if value="{{kb.pet.on}}" hint-placeholder-val="{{false}}"><button class="{{kb.pet.cls}}" sc-camel-on-click="{{kb.pet.tap}}" aria-label="{{kb.pet.lbl}}">
     <sc-if value="{{kb.pet.bunny}}" hint-placeholder-val="{{true}}"><svg sc-camel-view-box="0 0 46 42" width="46" height="42" aria-hidden="true"><path d="M15 16c-3-6-3-13 0-14s5 7 5 12M31 16c3-6 3-13 0-14s-5 7-5 12" fill="#FFFFFF" stroke="#E8B8C8" stroke-width="1.2"></path><path d="M15.5 6c1 3 1.5 6 1.5 9M30.5 6c-1 3-1.5 6-1.5 9" stroke="#FFC0D2" stroke-width="2" stroke-linecap="round"></path><ellipse cx="23" cy="27" rx="15" ry="13" fill="#FFFFFF" stroke="#E8B8C8" stroke-width="1.2"></ellipse><g class="eyes" opacity="{{kb.pet.eye}}"><circle cx="18" cy="26" r="1.8" fill="#3A2A34"></circle><circle cx="28" cy="26" r="1.8" fill="#3A2A34"></circle></g><path d="M16 26.5q2 1.6 4 0M26 26.5q2 1.6 4 0" stroke="#3A2A34" stroke-width="1.3" fill="none" stroke-linecap="round" opacity="{{kb.pet.shut}}"></path><ellipse cx="15" cy="30" rx="2.6" ry="1.6" fill="#FFB8CC"></ellipse><ellipse cx="31" cy="30" rx="2.6" ry="1.6" fill="#FFB8CC"></ellipse><path d="M21.5 30q1.5 1.4 3 0" stroke="#3A2A34" stroke-width="1.2" fill="none" stroke-linecap="round"></path><g opacity="{{kb.pet.er}}"><rect x="33" y="30" width="10" height="6" rx="1.5" fill="#FF9AB8" transform="rotate(-20 38 33)"></rect></g><g opacity="{{kb.pet.env}}"><rect x="31" y="20" width="13" height="9" rx="1.5" fill="#FFF4D8" stroke="#E8B870"></rect><path d="M31.5 20.5l6 5 6-5" stroke="#E8B870" fill="none"></path></g><g opacity="{{kb.pet.kbd}}"><rect x="14" y="36" width="18" height="5" rx="1.5" fill="#C8B8F0"></rect></g><text x="38" y="10" font-size="9" font-weight="900" fill="#FFFFFF" opacity="{{kb.pet.z}}">Z</text></svg></sc-if>
     <sc-if value="{{kb.pet.bear}}" hint-placeholder-val="{{false}}"><svg sc-camel-view-box="0 0 46 42" width="46" height="42" aria-hidden="true"><circle cx="11" cy="12" r="6" fill="#C8925A"></circle><circle cx="35" cy="12" r="6" fill="#C8925A"></circle><circle cx="11" cy="12" r="3" fill="#F2C88E"></circle><circle cx="35" cy="12" r="3" fill="#F2C88E"></circle><ellipse cx="23" cy="25" rx="16" ry="14" fill="#C8925A"></ellipse><ellipse cx="23" cy="30" rx="7" ry="5" fill="#F2DDB8"></ellipse><g class="eyes" opacity="{{kb.pet.eye}}"><circle cx="17" cy="23" r="1.9" fill="#2A1A10"></circle><circle cx="29" cy="23" r="1.9" fill="#2A1A10"></circle></g><path d="M15 23.5q2 1.6 4 0M27 23.5q2 1.6 4 0" stroke="#2A1A10" stroke-width="1.3" fill="none" stroke-linecap="round" opacity="{{kb.pet.shut}}"></path><ellipse cx="23" cy="28.5" rx="2.2" ry="1.5" fill="#2A1A10"></ellipse><g opacity="{{kb.pet.er}}"><rect x="33" y="30" width="10" height="6" rx="1.5" fill="#FF9AB8" transform="rotate(-20 38 33)"></rect></g><g opacity="{{kb.pet.env}}"><rect x="31" y="18" width="13" height="9" rx="1.5" fill="#FFF4D8" stroke="#E8B870"></rect><path d="M31.5 18.5l6 5 6-5" stroke="#E8B870" fill="none"></path></g><g opacity="{{kb.pet.kbd}}"><rect x="14" y="36" width="18" height="5" rx="1.5" fill="#FFE2B0"></rect></g><text x="38" y="8" font-size="9" font-weight="900" fill="#FFFFFF" opacity="{{kb.pet.z}}">Z</text></svg></sc-if>

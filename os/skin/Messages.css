@@ -43,8 +43,28 @@ html.wk .M[style*="rgb(8, 13, 24)"] .divl { color: var(--wk-acc); }
 html.wk .M[style*="rgb(8, 13, 24)"] .divl i { background: var(--wk-line-2); }
 /* 抽屜：玻璃底；遮罩 */
 html.wk .M[style*="rgb(8, 13, 24)"] .shbk { background: rgba(0, 0, 0, .5); }
-html.wk .M[style*="rgb(8, 13, 24)"] .sheet { background: rgba(20, 25, 37, .94) !important; -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); border-radius: 20px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), var(--wk-float-shadow); }
+html.wk .M[style*="rgb(8, 13, 24)"] .sheet { background: var(--wk-surface-solid) !important; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 24px; box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
 html.wk .M[style*="rgb(8, 13, 24)"] .sht { font-size: 17px; font-weight: 600; }
 html.wk .M[style*="rgb(8, 13, 24)"] .shs { color: var(--wk-ink-3); }
 /* 提示 */
-html.wk .M[style*="rgb(8, 13, 24)"] > .lg[role="status"] { background: rgba(27, 33, 48, .94); border-radius: 10px; box-shadow: var(--wk-float-shadow); }
+html.wk .M[style*="rgb(8, 13, 24)"] > .lg[role="status"] { background: var(--wk-surface-solid); color: var(--wk-ink); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
+
+/* ── v2 霧：淺色系統色調（霧、粉、薄荷綠…）下的預設外觀 ──
+   夜色照上面那一套；淺色時把深色的城市剪影、雨絲、暗角整層收起來，其餘跟著 --wk-* 走。 */
+html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] > div[aria-hidden="true"]:first-child { display: none; }
+
+/* 效能（iPhone 滑動，所有外觀都適用）：氣泡不做 backdrop-filter；雨絲不做整頁的循環動畫 */
+html.wk .M .bub .bbg { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.wk .M .rain { animation: none !important; }
+/* 淺色：未讀數、選中的分組膠囊 */
+html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .bdg { background: var(--wk-btn) !important; color: var(--wk-btn-ink); }
+html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .chip[aria-pressed="true"] .bdg { background: var(--wk-btn-ink) !important; color: var(--wk-btn); }
+html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .row:hover { background: var(--wk-well); }
+html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .shbk { background: rgba(30, 40, 60, .32); }
+html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .sep { color: var(--wk-ink-3); }
+/* 淺色：聊天室預設的兩種氣泡（對話自己另外選了氣泡顏色的不動）。對方是白底，自己是淡淡的主色底，字都是墨色 */
+html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .bub { box-shadow: 0 1px 2px rgba(40, 60, 90, .08); }
+html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .bub .bbg:is([style*="28, 37, 55"], [style*="28,37,55"]) { background: var(--wk-surface-solid) !important; opacity: 1 !important; box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .bub .bbg:is([style*="157, 174, 219"], [style*="157,174,219"]) { background: color-mix(in srgb, var(--wk-acc-fill) 24%, var(--wk-surface-solid)) !important; opacity: 1 !important; }
+/* 淺色：主題色票本身是深色的小卡，上面的字維持亮色 */
+html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .opt[style*="background"], html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .opt[style*="background"] * { color: #F1F3FA !important; }

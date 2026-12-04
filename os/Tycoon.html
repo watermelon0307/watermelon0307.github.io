@@ -83,7 +83,7 @@ svg{width:20px;height:20px;flex:none}
 </style>
 <link rel="stylesheet" href="tycoon.css">
 <script>/* 簡體中文時載入 yw-hans.js */ try { if (localStorage.getItem('warmth.lang') === 'zh-Hans') { var _h = document.createElement('script'); _h.src = '../yw-hans.js'; document.head.appendChild(_h); } } catch (e) {}</script>
-<link rel="stylesheet" href="skin/kit.css"><link rel="stylesheet" href="skin/Tycoon.css"><script>document.documentElement.classList.add('wk')</script><!-- WARMTH OS：統一介面（深夜藍玻璃） -->
+<link rel="stylesheet" href="skin/kit.css"><link rel="stylesheet" href="skin/Tycoon.css"><script>document.documentElement.classList.add('wk')</script><script src="skin/motion.js" async></script><!-- 流體膠囊（模式切換）；這頁沒有 bridge.js，所以自己載 --><!-- WARMTH OS：統一介面（深夜藍玻璃） -->
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -158,7 +158,7 @@ svg{width:20px;height:20px;flex:none}
 <div class="app" id="app">
   <header class="top">
     <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i></span><b>骰子大富翁</b></div>
-    <div class="modes" role="tablist" aria-label="模式">
+    <div class="modes" data-wk-capsule="ty-modes" role="tablist" aria-label="模式">
       <button type="button" role="tab" id="tabDice" data-mode="dice" aria-selected="true">擲骰子</button>
       <button type="button" role="tab" id="tabMono" data-mode="mono" aria-selected="false">大富翁</button>
     </div>

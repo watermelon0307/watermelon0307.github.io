@@ -69,3 +69,17 @@ html.wk #crroot .cr-sheet { background: var(--wk-scrim); }
 html.wk #crroot .cr-sheet .card { background: var(--wk-glass); box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
 html.wk #crroot .cr-sheet h3 { font-weight: 600; }
 html.wk #crroot .cr-toast { background: var(--wk-surface-solid); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
+/* 單選 chip（語氣、句子長度、Emoji…）：選中＝淡淡凹下去的主色膠囊＋主色字 */
+html.wk #crroot .cr-chips.wk-capbox > .wk-cap { background: var(--wk-acc-soft); box-shadow: var(--wk-inset); }
+html.wk #crroot .cr-chips.wk-capbox > .cr-chip { border-radius: 999px; }
+html.wk #crroot .cr-chips.wk-capbox > .cr-chip:not([aria-checked="true"]) { box-shadow: none; }
+/* 開關：凹槽軌道、打開＝主色填色、鼓起的圓鈕、彈簧 */
+html.wk #crroot .cr-sw i { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #crroot .cr-sw[aria-checked="true"] i { background: var(--wk-acc-fill); }
+html.wk #crroot .cr-sw i::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+/* 輸入：凹槽 */
+html.wk #crroot .cr-in, html.wk #crroot .cr-times input { background: var(--wk-well); box-shadow: var(--wk-inset); }
+/* 主要按鈕：果凍質感 */
+html.wk #crroot :is(.cr-btn, .cr-pill).p { border-radius: var(--wk-btn-r); background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }

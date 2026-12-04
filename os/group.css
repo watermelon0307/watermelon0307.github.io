@@ -91,7 +91,7 @@
 .g-cfoot .g-btn { flex: 1; }
 .g-types { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .g-type { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px; min-height: 140px; border-radius: 20px; text-align: left; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-bd); transition: box-shadow .25s, background .25s, transform .2s; }
-.g-type:active { transform: scale(.98); }
+
 .g-type .tic { width: 38px; height: 38px; margin-bottom: 8px; border-radius: 12px; display: grid; place-items: center; background: rgba(255, 255, 255, .07); color: var(--ga); }
 .g-type b { font-size: 15px; font-weight: 750; }
 .g-type em { font-style: normal; font-family: "Cormorant Garamond", Georgia, serif; font-size: 12px; letter-spacing: .16em; color: var(--dim); }
@@ -259,7 +259,7 @@
 .g-peek p { margin: 4px 0 0; font-size: 14px; line-height: 1.55; max-height: 4.6em; overflow: hidden; }
 .g-reacts { display: flex; gap: 4px; margin-bottom: 12px; padding: 6px; border-radius: 20px; background: rgba(0, 0, 0, .25); }
 .g-reacts button { flex: 1; height: 44px; border-radius: 15px; font-size: 22px; transition: transform .15s; }
-.g-reacts button:active { transform: scale(.86); }
+
 .g-reacts button[aria-pressed="true"] { background: color-mix(in srgb, var(--ga) 25%, transparent); }
 .g-acts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .g-act { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 66px; border-radius: 17px; background: rgba(255, 255, 255, .045); }

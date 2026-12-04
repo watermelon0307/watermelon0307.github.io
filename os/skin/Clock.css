@@ -60,3 +60,20 @@ html.wk .sc-host[data-sc-name="Clock"] circle[fill="rgba(20,32,68,.45)"] { fill:
 html.wk .sc-host[data-sc-name="Clock"] circle[fill="#6FB4FF"] { fill: var(--wk-acc); filter: none !important; }
 html.wk .sc-host[data-sc-name="Clock"] path[stroke="rgba(190,215,255,.3)"] { stroke: var(--wk-ink-3); }
 html.wk .sc-host[data-sc-name="Clock"] line[stroke="#6FB4FF"] { stroke: var(--wk-acc); }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
+/* 底部分頁：選中＝淡淡凹下去的主色膠囊；模板自己滑動的小底塊交給膠囊 */
+html.wk .sc-host[data-sc-name="Clock"] nav.gls.wk-capbox > span[aria-hidden="true"] { display: none !important; }
+html.wk .sc-host[data-sc-name="Clock"] nav.gls > button { border-radius: 999px !important; }
+/* 鈴聲（單選）：選中＝淡淡凹下去的主色膠囊＋主色字 */
+html.wk .sc-host[data-sc-name="Clock"] [data-wk-capsule="clock-snd"] > button { border-radius: 999px !important; }
+/* 開關（鬧鐘、稍後提醒）：凹槽軌道、打開＝主色填色、鼓起的圓鈕、彈簧 */
+html.wk .sc-host[data-sc-name="Clock"] button[role="switch"] { background: var(--wk-well) !important; box-shadow: var(--wk-inset-deep) !important; }
+html.wk .sc-host[data-sc-name="Clock"] button[role="switch"][aria-checked="true"] { background: var(--wk-acc-fill) !important; }
+html.wk .sc-host[data-sc-name="Clock"] button[role="switch"] > span { background: var(--wk-cap) !important; box-shadow: var(--wk-puff) !important; transition: transform .44s var(--wk-spring) !important; }
+/* 主要按鈕：果凍質感 */
+html.wk .sc-host[data-sc-name="Clock"] .pbtn { border-radius: var(--wk-btn-r) !important; background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }
+/* 計時器／碼錶的圓形主鍵：「開始／繼續」是主要按鈕（果凍質感）；「暫停／停止」保留狀態色，但淺色系把字壓深到 4.5:1 以上 */
+html.wk .sc-host[data-sc-name="Clock"] button[style*="border-radius: 42px"][style*="color: var(--wk-ok"] { background: var(--wk-btn) !important; color: var(--wk-btn-ink) !important; box-shadow: var(--wk-btn-shadow) !important; }
+html.wk:not(.wk-night) .sc-host[data-sc-name="Clock"] button[style*="border-radius: 42px"][style*="color: var(--wk-warn"] { color: color-mix(in srgb, var(--wk-warn) 55%, var(--wk-ink)) !important; }
+html.wk:not(.wk-night) .sc-host[data-sc-name="Clock"] button[style*="border-radius: 42px"][style*="color: var(--wk-bad"] { color: color-mix(in srgb, var(--wk-bad) 75%, var(--wk-ink)) !important; }

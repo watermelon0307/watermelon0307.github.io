@@ -1274,7 +1274,7 @@
     if (!CH.length) { el.innerHTML = '<div class="sl-crow"><span>TA</span><p class="sl-tt"><small>沒有用 ElevenLabs 聲音的角色</small></p></div>'; return; }
     el.innerHTML =
       '<div class="sl-crow"><span id="lbTa">TA 的聲音</span><div class="sl-sel"><select data-in="ta" aria-labelledby="lbTa">' + opt(S.cast.ta, S.cast.ta ? '' : '選一位') + '</select></div></div>' +
-      '<div class="sl-crow"><span id="lbG">TA 唱歌時</span><div class="sl-seg" role="group" aria-labelledby="lbG"><button type="button" data-g="m" aria-pressed="' + (S.cast.g === 'm') + '">男聲</button><button type="button" data-g="f" aria-pressed="' + (S.cast.g === 'f') + '">女聲</button></div></div>' +
+      '<div class="sl-crow"><span id="lbG">TA 唱歌時</span><div class="sl-seg" data-wk-capsule="sl-voice" role="group" aria-labelledby="lbG"><button type="button" data-g="m" aria-pressed="' + (S.cast.g === 'm') + '">男聲</button><button type="button" data-g="f" aria-pressed="' + (S.cast.g === 'f') + '">女聲</button></div></div>' +
       '<div class="sl-crow"><span id="lbTb">對唱搭檔</span><div class="sl-sel"><select data-in="tb" aria-labelledby="lbTb">' + opt(S.cast.tb, S.cast.tb ? '' : '選一位（E4 用）') + '</select></div></div>';
   }
 
@@ -1423,7 +1423,7 @@
     const s = d && d.silent;
     h += '<div class="sl-recbox"><p><b>靜音鍵測試</b>：把 iPhone 側邊的靜音鍵切到靜音（看得到橘色），再按「播一聲」。這是在錄音用的音訊模式（play-and-record）下，用 Web Audio 播 1 秒的「嗶」。</p>' +
       '<div class="sl-act"><button type="button" class="sl-btn sm" data-act="beep"' + (RUN || REC.on ? ' disabled' : '') + '>播一聲</button></div>' +
-      (d && d.silentTry ? '<div class="sl-rate"><b>聽得到嗎？</b><div class="sl-chips" role="radiogroup" aria-label="靜音模式下聽得到嗎">' +
+      (d && d.silentTry ? '<div class="sl-rate"><b>聽得到嗎？</b><div class="sl-chips" data-wk-capsule="sl-silent" role="radiogroup" aria-label="靜音模式下聽得到嗎">' +
         [['heard', '聽得到'], ['not', '聽不到'], ['nosw', '沒有切靜音']].map((c) => '<button type="button" role="radio" data-silent="' + c[0] + '" aria-checked="' + (s === c[0]) + '">' + c[1] + '</button>').join('') + '</div></div>' : '') +
       '</div>';
     return h;
@@ -1455,7 +1455,7 @@
     if (av.length) {
       const k = selKey(id), p = PL.get(k), el = p && p.el, playing = !!(el && !el.paused);
       const dur = el ? el.duration : NaN, cur = el ? el.currentTime : 0;
-      h += '<div class="sl-ab">' + (av.length > 1 ? '<div class="sl-tabs" role="tablist" aria-label="切換對聽">' + av.map((a) => '<button type="button" role="tab" data-ab="' + a[0] + '" aria-selected="' + (a[0] === k) + '">' + esc(a[1]) + '</button>').join('') + '</div>' : '') +
+      h += '<div class="sl-ab">' + (av.length > 1 ? '<div class="sl-tabs" data-wk-capsule="sl-ab" role="tablist" aria-label="切換對聽">' + av.map((a) => '<button type="button" role="tab" data-ab="' + a[0] + '" aria-selected="' + (a[0] === k) + '">' + esc(a[1]) + '</button>').join('') + '</div>' : '') +
         '<div class="sl-pl"><button type="button" class="sl-play" data-act="play" aria-label="' + (playing ? '暫停' : '播放') + '">' + (playing ? ICO.pause : ICO.play) + '</button>' +
         '<input class="sl-seek" type="range" min="0" max="1000" step="1" value="' + (isFinite(dur) && dur > 0 ? Math.round(cur / dur * 1000) : 0) + '" data-seek aria-label="播放位置">' +
         '<span class="sl-time" data-time>' + mmss(cur) + ' / ' + mmss(dur) + '</span></div>' +
@@ -1482,9 +1482,9 @@
   function rateHtml(key, label, kind) {
     const r = S.rate[key] || {};
     let h = '<div class="sl-rate" data-rate="' + key + '"><b>' + esc(label) + '</b>';
-    if (kind && FEEL[kind]) h += '<div class="sl-chips" role="radiogroup" aria-label="' + esc(label) + '聽起來">' + FEEL[kind].map((f) => '<button type="button" role="radio" data-feel="' + f[0] + '" aria-checked="' + (r.f === f[0]) + '">' + f[1] + '</button>').join('') + '</div>';
+    if (kind && FEEL[kind]) h += '<div class="sl-chips" data-wk-capsule="sl-feel-' + key + '" role="radiogroup" aria-label="' + esc(label) + '聽起來">' + FEEL[kind].map((f) => '<button type="button" role="radio" data-feel="' + f[0] + '" aria-checked="' + (r.f === f[0]) + '">' + f[1] + '</button>').join('') + '</div>';
     const en = ENDS[key] || ['很差', '很好'];
-    h += '<div class="sl-score" role="radiogroup" aria-label="' + esc(label) + '的分數，1＝' + esc(en[0]) + '，5＝' + esc(en[1]) + '">' + [1, 2, 3, 4, 5].map((n) => '<button type="button" role="radio" data-score="' + n + '" aria-checked="' + (r.s === n) + '" class="' + (r.s && n < r.s ? 'lit' : '') + '" aria-label="' + n + ' 分">' + n + '</button>').join('') + '</div>' +
+    h += '<div class="sl-score" data-wk-capsule="sl-score-' + key + '" role="radiogroup" aria-label="' + esc(label) + '的分數，1＝' + esc(en[0]) + '，5＝' + esc(en[1]) + '">' + [1, 2, 3, 4, 5].map((n) => '<button type="button" role="radio" data-score="' + n + '" aria-checked="' + (r.s === n) + '" class="' + (r.s && n < r.s ? 'lit' : '') + '" aria-label="' + n + ' 分">' + n + '</button>').join('') + '</div>' +
       '<div class="sl-ends" aria-hidden="true"><span>1＝' + esc(en[0]) + '</span><span>5＝' + esc(en[1]) + '</span></div>';
     h += '<input class="sl-say" type="text" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="一句感想（選填）" aria-label="' + esc(label) + '的一句感想" data-say value="' + esc(r.n || '') + '"></div>';
     return h;

@@ -319,7 +319,8 @@
     var s = String(id || ''), h = 2166136261, i;
     for (i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
     h >>>= 0;
-    var hue = s ? HUES[h % HUES.length] : 208, d = 14 + (h >>> 8) % 14;
+    if (!s) return '';                 // 還沒有 id（建立中的預覽）：用 identity.css 的 --h0，跟著系統配色走
+    var hue = HUES[h % HUES.length], d = 14 + (h >>> 8) % 14;
     return '--h:' + hue + ';--h2:' + (hue + d) % 360 + ';--h3:' + (hue + 360 - d) % 360 + ';--x1:' + (8 + (h >>> 12) % 30) + '%;--x2:' + (68 + (h >>> 17) % 28) + '%';
   }
   function av(d, size) {
@@ -777,10 +778,12 @@
       '<span class="idn-opt-tx"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><i class="idn-radio" aria-hidden="true"></i></button>';
   }
   function optIc(d) { return '<span class="idn-opt-ic" aria-hidden="true">' + svg(d) + '</span>'; }
+  // 誰看得到：三選一的分段控制（凹槽裡一顆鼓起的膠囊；os/skin/motion.js 會讓膠囊流到新選的那一顆），底下一行說明現在選的是什麼
   function fMode(m) {
-    return '<div class="idn-opts" role="radiogroup" aria-label="誰看得到這個身分">' + MODES.map(function (x) {
-      return optHTML('mode', 'data-v="' + x[0] + '"', m.mode === x[0], optIc(x[3]), x[1], x[2]);
-    }).join('') + '</div>';
+    var cur = MODES.filter(function (x) { return x[0] === m.mode; })[0];
+    return '<div class="idn-segc" role="radiogroup" aria-label="誰看得到這個身分" data-wk-capsule="idn-mode">' + MODES.map(function (x) {
+      return '<button type="button" role="radio" aria-checked="' + (m.mode === x[0]) + '" data-a="mode" data-v="' + x[0] + '">' + svg(x[3]) + x[1] + '</button>';
+    }).join('') + '</div><p class="idn-segnote" aria-live="polite">' + (cur ? cur[1] + '：' + cur[2] + '。' : '') + '</p>';
   }
   function fType(m) {
     return '<div class="idn-opts" role="radiogroup" aria-label="身分類型">' + TYPES.map(function (t) {
@@ -814,9 +817,9 @@
   SCREENS.create = function () {
     var D = ensureDraft(), st = Math.max(0, Math.min(5, D.step | 0));
     D.step = st;
-    var h = '<div class="idn-prog" aria-label="第 ' + (st + 1) + ' 步，共 6 步"><div class="idn-prog-bar">' + STEPS.map(function (n, i) {
+    var h = '<div class="idn-prog" aria-label="第 ' + (st + 1) + ' 步，共 6 步"><div class="idn-prog-lb"><b>' + (st + 1) + '</b>／6<span>' + STEPS[st] + '</span></div><div class="idn-prog-bar">' + STEPS.map(function (n, i) {
       return '<button type="button" class="idn-seg' + (i === st ? ' on' : i < st ? ' done' : '') + '" data-a="step" data-v="' + i + '"' + (i > st ? ' disabled' : '') + ' aria-label="' + n + '"></button>';
-    }).join('') + '</div><div class="idn-prog-lb"><b>' + (st + 1) + '</b>／6<span>' + STEPS[st] + '</span></div></div>';
+    }).join('') + '</div></div>';
     h += head(ASK[st][0], ASK[st][1]);
     if (S.restored && draftHasContent(D)) h += '<div class="idn-note"><span>已接著上次沒完成的草稿</span><button type="button" class="idn-link" data-a="restart">重新開始</button></div>';
     if (st === 1 || st === 3 || st === 4) h += previewCard(D, 'slim');

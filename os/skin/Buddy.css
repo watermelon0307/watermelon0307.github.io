@@ -49,3 +49,17 @@ html.wk #bdroot .bd-screen { box-shadow: var(--wk-edge), var(--wk-shadow); }
 html.wk #bdroot .bd-screen::before { background: var(--wk-line-2); }
 /* 背景兩團模糊光暈（filter: blur(60px)＋無限漂移）：光暈是 AI 味，也很耗效能 → 拿掉 */
 html.wk #bdroot .bd-aura { display: none; }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
+/* 看畫面的方式：凹槽＋鼓起的白膠囊 */
+html.wk #bdroot .bd-seg { border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #bdroot .bd-seg button { border-radius: 999px; }
+/* 開關：凹槽軌道、打開＝主色填色、鼓起的圓鈕、彈簧（原本軌道是白色半透明，淺色底上看不到） */
+html.wk #bdroot .bd-sw { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #bdroot [aria-checked="true"] > .bd-sw { background: var(--wk-acc-fill); }
+html.wk #bdroot .bd-sw::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+/* 輸入：凹槽 */
+html.wk #bdroot .bd-in { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #bdroot .bd-in:focus { box-shadow: var(--wk-inset), inset 0 0 0 1.5px var(--wk-acc); }
+/* 主要按鈕：果凍質感 */
+html.wk #bdroot .bd-go, html.wk #bdroot .bd-btns button.pri { border-radius: var(--wk-btn-r); background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }

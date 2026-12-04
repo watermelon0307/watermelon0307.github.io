@@ -453,7 +453,7 @@
   function railHtml(s) {
     const role = live() && ROLE_ZH[s.role];
     let right = '';
-    if (!live()) right = '<div class="rail-speed" role="radiogroup" aria-label="重看速度">' + [1, 1.5, 2].map((x) => '<button type="button" role="radio" aria-checked="' + (E.speed === x) + '" data-a="rp-speed" data-v="' + x + '">' + x + '×</button>').join('') + '</div>';
+    if (!live()) right = '<div class="rail-speed" role="radiogroup" aria-label="重看速度" data-wk-capsule="dc-rail">' + [1, 1.5, 2].map((x) => '<button type="button" role="radio" aria-checked="' + (E.speed === x) + '" data-a="rp-speed" data-v="' + x + '">' + x + '×</button>').join('') + '</div>';
     else if (s.role !== 'host') right = '<button type="button" class="rail-skip" data-a="ch-next" aria-label="略過，直接到下一位">略過' + I('skip') + '</button>';
     return '<div class="rail">' + (s.demo ? '<button type="button" class="rail-demo" data-a="demo-info" aria-label="示範模式：還沒設定 AI，說明">示範</button>' : '') + (role ? '<span class="rail-role">' + role + '</span>' : '') +
       '<ol class="rail-t" aria-label="流程">' + s.plan.map((p, i) => '<li class="' + (p.side || 'host') + (i < s.cursor ? ' done' : i === s.cursor ? ' cur' : '') + '" title="' + p.label + '"><i' + (i === s.cursor ? ' id="rail-cur"' : '') + '></i></li>').join('') + '</ol><span class="rail-n mono"><b id="rail-n">' + pad(Math.max(1, s.cursor + 1)) + '</b>/' + pad(s.plan.length) + '</span>' + right + '</div>';
@@ -466,7 +466,7 @@
       const tabs = tabsOf(s), tab = tabs.some((t) => t[0] === DC.ui.chTab) ? DC.ui.chTab : 'stage', rp = !live();
       DC.ui.chTab = tab;
       let h = DC.top({ back: rp ? '檔案冊' : '大廳', act: rp ? 'rp-exit' : 'home', kicker: (rp ? 'REPLAY' : 'LIVE SESSION') + ' / ' + pad(s.no, 3), title: '<span id="ch-title">' + esc((R.seg(s) || {}).label || '開場') + '</span>' });
-      h += '<nav class="dc-tabs ch-tabs' + (tabs.length > 6 ? ' seven' : '') + '" role="tablist" aria-label="視角">' + tabs.map((t) => '<button type="button" role="tab" aria-selected="' + (tab === t[0]) + '" data-a="chtab" data-v="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav>';
+      h += '<nav class="dc-tabs ch-tabs wk-cap-soft' + (tabs.length > 6 ? ' seven' : '') + '" role="tablist" aria-label="視角" data-wk-capsule="dc-chtabs">' + tabs.map((t) => '<button type="button" role="tab" aria-selected="' + (tab === t[0]) + '" data-a="chtab" data-v="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav>';
       h += railHtml(s);
       h += '<main class="ch-main" id="ch-main" data-tab="' + tab + '">' + mainHtml(s, tab) + '</main>';
       h += barHtml(s);

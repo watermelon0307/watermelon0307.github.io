@@ -65,7 +65,7 @@
 .fb-diag summary { font-size: 12px; color: var(--ice); cursor: pointer; }
 .fb-diag pre { max-height: 220px; overflow: auto; margin: 8px 0 0; padding: 10px; border-radius: 12px; font: 400 10.5px/1.55 var(--mono); color: var(--sub); white-space: pre-wrap; word-break: break-all; background: rgba(0, 0, 0, .25); }
 .fb-go { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 54px; margin-top: 18px; border-radius: 27px; font-size: 15px; font-weight: 700; letter-spacing: .14em; color: #0B1A16; background: linear-gradient(120deg, #DFF7EF, var(--mint)); box-shadow: 0 10px 30px rgba(143, 217, 192, .25); transition: transform .2s var(--ease), opacity .2s; }
-.fb-go:active { transform: scale(.98); }
+
 .fb-go[disabled] { opacity: .5; }
 .fb-note { margin: 12px 4px 0; font-size: 11.5px; line-height: 1.8; color: var(--dim); text-align: center; text-wrap: pretty; }
 .fb-note b { color: var(--sub); font-weight: 500; }

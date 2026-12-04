@@ -12,13 +12,13 @@ html.wk #stroot {
 html.wk #stroot .st-aura, html.wk #stroot .st-wsky, html.wk #stroot .st-wallet::after, html.wk #stroot .st-me::before, html.wk #stroot .st-plan .glow, html.wk #stroot .st-tier::before, html.wk #stroot .st-mycard::before, html.wk #stroot .st-gift .gl { display: none; }
 html.wk #stroot :is(button, a):focus-visible { outline-color: var(--wk-acc); }
 /* 頂部：38px 磨砂白圓鈕＋宋體標題 */
-html.wk #stroot .st-ic { width: 38px; height: 38px; border-radius: 19px; justify-self: center; color: var(--wk-ink-2); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk #stroot .st-ic { width: 38px; height: 38px; border-radius: 19px; justify-self: center; color: var(--wk-ink-2); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px var(--shc,rgba(60, 84, 110, .35)); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
 html.wk #stroot .st-tt b { margin-top: 0; font: 700 18px/1.3 var(--wk-serif); letter-spacing: .06em; }
-/* 分頁：淡灰藍槽裡一顆白色小膠囊 */
-html.wk #stroot .st-tabs { left: 20px; right: 20px; background: var(--wk-surface-2); box-shadow: none; }
-html.wk #stroot .st-tabs button { color: var(--wk-ink-2); letter-spacing: .04em; }
+/* 分頁：凹槽裡一顆鼓起的膠囊（流體膠囊 motion.js：nav 有 data-wk-capsule；原本滑動的 .st-ink 不用了） */
+html.wk #stroot .st-tabs { left: 20px; right: 20px; height: 44px; padding: 4px; box-sizing: border-box; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #stroot .st-tabs button { border-radius: 999px; color: var(--wk-ink-2); letter-spacing: .04em; }
 html.wk #stroot .st-tabs button[aria-selected="true"] { color: var(--wk-ink); font-weight: 600; }
-html.wk #stroot .st-ink { background: var(--wk-surface-solid); box-shadow: 0 1px 4px rgba(40, 60, 90, .16); }
+html.wk #stroot .st-ink { display: none; }
 /* 區塊標題：宋體；右邊的說明是一般的灰色小字 */
 html.wk #stroot .st-h { margin: 32px 4px 12px; }
 html.wk #stroot .st-h b { font: 700 21px/1.3 var(--wk-serif); letter-spacing: .02em; }
@@ -50,8 +50,9 @@ html.wk #stroot .st-table th:first-child { background: var(--wk-surface-solid-2)
 html.wk #stroot .st-rules li::marker { color: var(--wk-acc); }
 html.wk #stroot .st-cost b { font-family: var(--wk-serif); font-weight: 600; color: var(--wk-acc); }
 /* 方案的期數、檔位、付款方式：選中＝主色細框，不發光 */
-html.wk #stroot .st-terms { background: var(--wk-surface-2); }
-html.wk #stroot .st-terms button[aria-pressed="true"] { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: 0 1px 4px rgba(40, 60, 90, .16); }
+html.wk #stroot .st-terms { padding: 4px; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #stroot .st-terms button { border-radius: 999px; }
+html.wk #stroot .st-terms button[aria-pressed="true"] { color: var(--wk-ink); font-weight: 600; background: var(--wk-cap); box-shadow: var(--wk-puff); }
 html.wk #stroot .st-pack[aria-pressed="true"], html.wk #stroot .st-chan[aria-checked="true"] { background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1.5px var(--wk-acc), var(--wk-shadow); }
 html.wk #stroot .st-tier[aria-pressed="true"] { transform: none; background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1.5px var(--wk-acc), var(--wk-shadow); }
 html.wk #stroot .st-tier .y { color: var(--wk-ink); background: var(--wk-surface-2); }
@@ -70,7 +71,7 @@ html.wk #stroot .st-starter.got .st-buy { color: var(--wk-ink-2); background: va
 html.wk #stroot :is(.st-btn:not(.pri), .st-mini, .st-li .x) { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
 /* 選項 */
 html.wk #stroot :is(.st-cats, .st-chips, .st-pvbar) button { color: var(--wk-ink-2); background: var(--wk-surface); letter-spacing: .02em; box-shadow: inset 0 0 0 1px var(--wk-line-2); }
-html.wk #stroot :is(.st-cats, .st-chips, .st-pvbar) button[aria-pressed="true"] { color: var(--wk-btn-ink); font-weight: 600; background: var(--wk-btn); box-shadow: none; }
+html.wk #stroot :is(.st-cats, .st-chips, .st-pvbar) button[aria-pressed="true"] { color: var(--sel-ink); font-weight: 600; background: var(--wk-acc-soft); box-shadow: none; }
 html.wk #stroot .st-dots i { background: var(--wk-line-2); }
 html.wk #stroot .st-dots i.on { background: var(--wk-acc); }
 html.wk #stroot .st-minor i { background: var(--wk-line-2); }
@@ -115,13 +116,13 @@ html.wk #stroot .st-qstate[data-k="expired"] { color: var(--wk-bad); background:
 html.wk #stroot .st-spin { border-top-color: var(--wk-acc); }
 /* 面板、提示 */
 html.wk #stroot .st-dim { background: var(--wk-scrim); }
-html.wk #stroot .st-sheet { border-radius: 28px; background: var(--wk-bg1); box-shadow: var(--wk-edge), 0 -14px 36px -18px rgba(30, 44, 62, .35); }
+html.wk #stroot .st-sheet { border-radius: 28px; background: var(--wk-bg1); box-shadow: var(--wk-edge), 0 -14px 36px -18px var(--shc,rgba(30, 44, 62, .35)); }
 html.wk #stroot .st-grab { background: var(--wk-line-2); }
 html.wk #stroot .st-pvhint { font: 500 11px var(--wk-sans); letter-spacing: .04em; }
 html.wk #stroot .st-toast { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-float-shadow); }
 /* 充值檔位、錢包裡的數字：原本是深底上的香檳白，改成墨色（數字本身不改） */
 html.wk #stroot .st-tier > b, html.wk #stroot .st-wpair > .paid b, html.wk #stroot .st-wpair > .free b, html.wk #stroot .st-lens em b { color: var(--wk-ink); }
-html.wk #stroot .st-tier .bn { color: var(--wk-acc); background: var(--wk-acc-soft); }
+html.wk #stroot .st-tier .bn { color: var(--sel-ink); background: var(--wk-acc-soft); }
 html.wk #stroot .st-tier.first > small { color: var(--wk-acc); }
 html.wk #stroot .st-starter .t small { font: 500 12px var(--wk-sans); letter-spacing: .04em; color: var(--wk-acc); }
 /* 初見新人禮：磨砂白卡，不流光 */
@@ -136,3 +137,7 @@ html.wk:not(.wk-night) #stroot .st-table th[style*="color"] { filter: brightness
 html.wk #stroot :is(.st-dim, .st-sheet, .st-hero .tags span) { -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.wk #stroot .st-hero .tags span:not(.p) { background: rgba(22, 29, 41, .38); }
 html.wk #stroot :is(.st-view, .st-sheet, .st-plans, .st-cats, .st-table .sc) { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+/* 粉、薄荷：落影帶一點主題色（霧、夜照舊） */
+html[data-wos-tone="sakura"]{--shc:rgba(200,70,120,.3)}html[data-wos-tone="mint"]{--shc:rgba(24,110,84,.28)}
+/* 軟膠囊（主色淡底）上選中的字：主色往墨色靠一點，四種配色對淡底都 ≥ 4.5:1 */
+html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}

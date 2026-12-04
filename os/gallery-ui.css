@@ -89,7 +89,7 @@
   border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; scroll-snap-align: none;
   transition: opacity .42s var(--u-ease), transform .5s var(--u-spring); -webkit-tap-highlight-color: transparent;
 }
-#igroot.igui .igu-it:active { transform: scale(.94); transition-duration: .12s; }
+
 #igroot.igui .igu-it .ig-star { position: relative; width: 52px; height: 52px; margin-top: 0; display: block; color: var(--u-tick); }
 #igroot.igui .igu-it .ig-star svg { width: 100%; height: 100%; display: block; overflow: visible; }
 #igroot.igui .igu-it .nm { margin-top: 2px; font: 500 13px/1.25 var(--serif); letter-spacing: .1em; margin-right: -.1em; color: var(--u-ink); white-space: nowrap; transition: color .35s; }
@@ -165,7 +165,7 @@
 #igroot.igui .igu-tools .ig-tool { position: relative; height: 58px; border-radius: 0; gap: 5px; background: none; box-shadow: none; color: var(--u-sub); font: 400 11.5px/1 var(--serif); letter-spacing: .16em; transition: color .35s var(--u-ease), transform .45s var(--u-spring); }
 #igroot.igui .igu-tools .ig-tool span { margin-right: -.16em; }
 #igroot.igui .igu-tools .ig-tool svg { width: 20px; height: 20px; stroke-width: 1.25; transition: transform .45s var(--u-spring); }
-#igroot.igui .igu-tools .ig-tool:active { transform: scale(.9); transition-duration: .1s; }
+
 #igroot.igui .igu-tools .ig-tool.on { color: var(--u-hi); background: none; box-shadow: none; }
 #igroot.igui .igu-lit { position: absolute; left: 50%; top: -2.5px; width: 5px; height: 5px; margin-left: -2.5px; transform: rotate(45deg) scale(0); background: var(--u-acc); box-shadow: 0 0 8px var(--u-glow); transition: transform .45s var(--u-spring); }
 #igroot.igui .ig-tool.on .igu-lit { transform: rotate(45deg) scale(1); }
@@ -265,7 +265,7 @@
 #igroot.igui .igu-dh-en { margin: 4px 0 0; font: 400 16px/1 var(--u-latin); letter-spacing: .1em; color: var(--cl); }
 #igroot.igui .igu-dnav { display: flex; flex-direction: column; align-self: start; }
 #igroot.igui .igu-dn { width: 44px; height: 44px; display: grid; place-items: center; color: var(--u-dim); border-radius: 0; transition: color .25s, transform .4s var(--u-spring); }
-#igroot.igui .igu-dn:active { transform: scale(.86); color: var(--u-ink); }
+#igroot.igui .igu-dn:active { color: var(--u-ink); }
 #igroot.igui .igu-dn svg { width: 17px; height: 17px; stroke-width: 1.3; }
 #igroot.igui .igu-dv { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-top: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--u-line); }
 #igroot.igui .igu-big { display: block; font: 300 60px/1 var(--u-latin); letter-spacing: .01em; color: var(--u-num); margin-bottom: -6px; }
@@ -499,7 +499,7 @@
 #igroot.igui .ig-sheet .ig-chip.on::after { transform: scaleX(1); }
 /* 按鈕：細線方框；主要動作用強調色細線與一顆光點 */
 #igroot.igui .ig-sheet .ig-btn { height: 46px; padding: 0 18px; border-radius: 0; background: none; box-shadow: inset 0 0 0 1px var(--u-line); color: var(--u-ink); font: 500 14px/1 var(--serif); letter-spacing: .16em; transition: box-shadow .35s var(--u-ease), color .3s, transform .3s var(--u-spring); }
-#igroot.igui .ig-sheet .ig-btn:active { transform: scale(.97); }
+
 #igroot.igui .ig-sheet .ig-btn.pri { background: none; color: var(--u-hi); font-weight: 600; box-shadow: inset 0 0 0 1px var(--u-acc); }
 #igroot.igui .ig-sheet .ig-btn.pri::before { content: ""; width: 5px; height: 5px; margin-right: 10px; transform: rotate(45deg); background: var(--u-acc); box-shadow: 0 0 8px var(--u-glow); }
 #igroot.igui .igs-confirm { border-radius: 0; background: none; box-shadow: inset 0 0 0 1px var(--u-line); }
@@ -537,7 +537,7 @@
 #igroot.igui .ig-box svg.ig-chart { height: auto; }
 /* 頂列：圓形按鈕改成細環 */
 #igroot.igui .ig-ic { background: none; box-shadow: inset 0 0 0 1px var(--u-line); transition: box-shadow .35s var(--u-ease), transform .4s var(--u-spring); }
-#igroot.igui .ig-ic:active { transform: scale(.92); }
+
 #igroot.igui .ig-title b { font-weight: 600; }
 #igroot.igui .ig-title small, #igroot.igui .ig-title em { font: 400 10.5px/1 var(--u-latin); letter-spacing: .24em; }
 #igroot.igui .ig-title em { display: none; }
@@ -579,7 +579,7 @@
 /* 午夜序曲的回放控制列：細線、文字、一條時間軸，沒有卡片 */
 #igroot.igui .mid-rp { left: 14px; right: 14px; bottom: 58px; padding: 4px 0 0; gap: 8px; border: 0; border-top: 1px solid var(--u-line); border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--u-ink); }
 #igroot.igui .mid-rp-b { border-radius: 50%; background: none; box-shadow: inset 0 0 0 1px var(--u-line); color: var(--u-ink); transition: transform .35s var(--u-spring), box-shadow .3s; }
-#igroot.igui .mid-rp-b:active { transform: scale(.92); }
+
 #igroot.igui .mid-rp-b svg { width: 14px; height: 14px; }
 #igroot.igui .mid-rp-x { border-radius: 0; background: none; font: 400 13px var(--serif); letter-spacing: .16em; color: var(--u-sub); }
 #igroot.igui .mid-rp-t { font: 400 13px/1.3 var(--u-latin); letter-spacing: .08em; color: var(--u-sub); }

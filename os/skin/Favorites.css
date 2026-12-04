@@ -27,3 +27,5 @@ html.wk #fav .dk-ne { border-radius: 10px; background: var(--wk-surface-2); box-
 html.wk #fav .dk-turn { background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
 /* 星空（全螢幕兩層、一直在閃）：深夜光點是 AI 味，也一直重繪 → 拿掉 */
 html.wk body::before, html.wk body::after { display: none; animation: none; }
+/* v2.1：卡片背面的筆記輸入：凹槽（os/skin/kit.css；四種主題都走變數） */
+html.wk #fav .dk-ne { background: var(--wk-well); box-shadow: var(--wk-inset); }

@@ -196,7 +196,7 @@
         return '<button type="button" class="bd-sty' + (i === 4 ? ' wide' : '') + '" data-b="style" data-k="' + s[0] + '" aria-pressed="' + (CFG.style === s[0]) + '">' + svg(IC[s[0]]) + '<b>' + s[1] + '</b><small>' + s[2] + '</small></button>';
       }).join('') + '</div>' +
       '<div class="bd-lab">' + esc(nm) + ' 怎麼看畫面</div>' +
-      '<div class="bd-seg" role="group" aria-label="看畫面的方式">' +
+      '<div class="bd-seg" role="group" aria-label="看畫面的方式" data-wk-capsule="bd-view">' +
         '<button type="button" data-b="src" data-k="screen" aria-pressed="' + (CFG.src === 'screen') + '"' + (CAN_SCREEN ? '' : ' disabled') + '>' + svg(IC.screen) + '分享畫面</button>' +
         '<button type="button" data-b="src" data-k="cam" aria-pressed="' + (CFG.src === 'cam') + '"' + (CAN_CAM ? '' : ' disabled') + '>' + svg(IC.cam) + '鏡頭拍螢幕</button>' +
         '<button type="button" data-b="src" data-k="none" aria-pressed="' + (CFG.src === 'none') + '">' + svg(IC.chat) + '只聊天</button>' +

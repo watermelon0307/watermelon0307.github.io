@@ -48,3 +48,32 @@ html.wk .S .shs { color: var(--wk-ink-2); }
 html.wk .S .dtip { background: var(--wk-surface-solid); border-color: var(--wk-line-2); }
 /* 底層的格線紋理與滑桿圓鈕的光暈拿掉 */
 html.wk .S::before { display: none; }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
+/* 工作室分頁（主題庫／編輯器／App 皮膚／設定）：凹槽＋鼓起的白膠囊 */
+html.wk .S .seg { background: var(--wk-well); box-shadow: var(--wk-inset); border-color: transparent; border-radius: 999px; }
+html.wk .S .seg button { border-radius: 999px; }
+/* 系列、編輯分類、裝飾分類（單選 chip）：選中＝淡淡凹下去的主色膠囊＋主色字 */
+html.wk .S :is(.hs, .chips).wk-capbox > .wk-cap { background: var(--wk-acc-soft); box-shadow: var(--wk-inset); }
+html.wk .S :is(.hs, .chips).wk-capbox > .chip { border-radius: 999px; }
+/* 開關：凹槽軌道、打開＝主色填色、鼓起的圓鈕、彈簧 */
+html.wk .S .tg { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk .S .tg[aria-checked="true"] { background: var(--wk-acc-fill); }
+html.wk .S .tg::after, html.wk .S .tg[aria-checked="true"]::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+/* 滑桿：凹槽軌道＋鼓起的圓鈕 */
+html.wk .S input[type=range]::-webkit-slider-runnable-track { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk .S input[type=range]::-webkit-slider-thumb { background: var(--wk-cap); box-shadow: var(--wk-puff); }
+html.wk .S input[type=range]::-moz-range-track { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk .S input[type=range]::-moz-range-thumb { background: var(--wk-cap); box-shadow: var(--wk-puff); }
+/* 輸入框：凹槽 */
+html.wk .S :is(.ta, .tin) { background: var(--wk-well) !important; box-shadow: var(--wk-inset); }
+/* 主要按鈕：果凍質感 */
+html.wk .S .btn.pri { border-radius: var(--wk-btn-r); box-shadow: var(--wk-btn-shadow); }
+/* 字體方塊：字型名稱原本是淺色字（淺色底上看不到）；選中＝主色淡底＋主色框 */
+html.wk .S .fb span { color: var(--wk-ink-2); }
+html.wk .S .fb[aria-pressed="true"] { background: var(--wk-acc-soft) !important; border-color: transparent !important; box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
+html.wk .S .fb[aria-pressed="true"] span { color: var(--wk-acc); }
+/* 滑桿右邊的數值、輸入框提示字、設定列的細線：原本是淺色（淺色底上看不到） */
+html.wk .S .sl b { color: var(--wk-ink-2); }
+html.wk .S :is(input, textarea)::placeholder { color: var(--wk-ink-3); }
+html.wk .S .swr { border-top-color: var(--wk-line); }

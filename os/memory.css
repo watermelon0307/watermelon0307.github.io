@@ -79,7 +79,7 @@
 .mm-secthead small { font: 500 10px var(--mono); letter-spacing: .24em; color: var(--dim); }
 .mm-halls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 20px; }
 .mm-hall { position: relative; min-height: 132px; padding: 14px 14px 12px; border-radius: 20px; text-align: left; display: flex; flex-direction: column; overflow: hidden; background: linear-gradient(155deg, rgba(36, 50, 78, .5), rgba(19, 27, 43, .42)); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 rgba(226, 239, 255, .07); transition: transform .32s var(--ease), box-shadow .32s; }
-.mm-hall:active { transform: scale(.97); box-shadow: inset 0 0 0 1px var(--line2); }
+.mm-hall:active { box-shadow: inset 0 0 0 1px var(--line2); }
 .mm-hall::after { content: ""; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px; border-radius: 50%; background: radial-gradient(circle, rgba(174, 200, 245, .16), transparent 70%); pointer-events: none; }
 .mm-hall .n { font: 500 10px var(--mono); letter-spacing: .2em; color: var(--dim); }
 .mm-hall .en { margin-top: 18px; font: 400 17px/1.05 var(--latin); font-style: italic; color: var(--glow); }
@@ -116,7 +116,6 @@
 /* ---------- 展品卡（六種材質） ---------- */
 .mm-list { display: flex; flex-direction: column; gap: 12px; padding: 0 20px; }
 .mm-ex { position: relative; display: block; width: 100%; text-align: left; padding: 16px 16px 13px 18px; border-radius: 20px; overflow: hidden; background: var(--glass); -webkit-backdrop-filter: blur(26px); backdrop-filter: blur(26px); box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 rgba(226, 239, 255, .06); transition: transform .32s var(--ease); }
-.mm-ex:active { transform: scale(.985); }
 .mm-ex::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 2px; border-radius: 2px; background: var(--mat, var(--glow)); box-shadow: 0 0 12px var(--mat, var(--glow)); opacity: .8; }
 .mm-ex .top { display: flex; align-items: center; gap: 8px; font: 500 10px var(--mono); letter-spacing: .16em; color: var(--sub); }
 .mm-ex .top .mat { color: var(--mat, var(--glow)); }

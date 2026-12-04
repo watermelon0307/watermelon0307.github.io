@@ -510,7 +510,7 @@ function renderTray() {
   const names = { wall: '牆面', floor: '地板', frame: '窗框', extra: '氛圍' };
   const list = d[decoTab] || [];
   tray.innerHTML = `<div class="hd"><b>自由裝修</b><span>拖動家具　來回快拖可以搖一搖</span></div>
-  <div class="tabs">${tabs.map((t) => `<button data-tab="${t}" class="${t === decoTab ? 'on' : ''}">${names[t] || t}</button>`).join('')}</div>
+  <div class="tabs" data-wk-capsule="sp-deco">${tabs.map((t) => `<button data-tab="${t}" class="${t === decoTab ? 'on' : ''}">${names[t] || t}</button>`).join('')}</div>
   <div class="sw">${list.map((o) => `<button data-id="${o.id}" class="${(rs[decoTab] || list[0].id) === o.id ? 'on' : ''}" aria-label="${o.name}"><i style="background:${o.css}"></i>${o.name}</button>`).join('')}</div>
   <div class="acts"><button data-do="reset">還原擺設</button><button data-do="mix">混搭</button><button class="pri" data-do="done">完成</button></div>`;
 }
@@ -558,8 +558,8 @@ function weatherSheet() {
   if (live.mode === 'deco') openDeco(false);
   const cur = S.weather, tm = S.time, t = WXT[roomId] || WXT.ocean;
   const s = sheet(`<h2>天氣與時間</h2><p class="sub">${t.sub}</p>
-    <div class="chips">${WEATHER.map(([k]) => `<button data-w="${k}" class="${cur === k ? 'on' : ''}" aria-label="${wxName(k)}">${svg(k === 'clear' ? 'fair' : k)}${wxName(k)}</button>`).join('')}</div>
-    <div class="seg"><button data-t="day" class="${tm === 'day' ? 'on' : ''}">日間</button><button data-t="auto" class="${tm === 'auto' ? 'on' : ''}">跟著時間</button><button data-t="night" class="${tm === 'night' ? 'on' : ''}">夜間</button></div>`);
+    <div class="chips" data-wk-capsule="sp-wx">${WEATHER.map(([k]) => `<button data-w="${k}" class="${cur === k ? 'on' : ''}" aria-label="${wxName(k)}">${svg(k === 'clear' ? 'fair' : k)}${wxName(k)}</button>`).join('')}</div>
+    <div class="seg" data-wk-capsule="sp-tm"><button data-t="day" class="${tm === 'day' ? 'on' : ''}">日間</button><button data-t="auto" class="${tm === 'auto' ? 'on' : ''}">跟著時間</button><button data-t="night" class="${tm === 'night' ? 'on' : ''}">夜間</button></div>`);
   let closeT = 0;
   s.el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; audio && audio.start();
@@ -600,7 +600,7 @@ function moreSheet() {
       ${row('start', '開機後先進房間', '播完開場動畫，直接進這個房間', S.start === 'room')}
     </div>
     <p class="lbl">畫質</p>
-    <div class="seg" id="spq"><button data-q="auto">自動</button><button data-q="ultra">極致</button><button data-q="high">高</button><button data-q="mid">中</button><button data-q="low">低</button></div>
+    <div class="seg" id="spq" data-wk-capsule="sp-q"><button data-q="auto">自動</button><button data-q="ultra">極致</button><button data-q="high">高</button><button data-q="mid">中</button><button data-q="low">低</button></div>
     <button class="btn ghost" data-do="intro" style="margin-top:14px">重播甦醒動畫</button>
     <button class="btn ghost" data-do="home">回到手機桌面</button>`);
   const mark = () => s.el.querySelectorAll('#spq button').forEach((b) => b.classList.toggle('on', b.dataset.q === (S.ultra && W3D.quality === 'high' ? 'ultra' : W3D.quality)));
@@ -772,7 +772,7 @@ function collectSheet(tab = 'mix') {
     return `<div class="citem ${ok ? 'ok' : ''}" style="--i:${i};--bg:${themeCss(c.theme)}"><div class="cv" data-th="col:${c.id}"><img alt="" hidden><em>${c.kind === 'festive' ? '節慶' : '特殊'}</em></div><b>${ok ? c.name : '？？？'}</b><small>${ok ? Collect.THEME_NAME[c.theme] : c.hint}</small>
       ${ok ? `<button data-col="${c.id}">擺放</button>` : `<div class="pg"><i style="width:${pct}%"></i></div><span>${n} / ${c.n}</span>`}</div>`; }).join('')}</div>`;
   const s = sheet(`<h2>收藏與混搭</h2><p class="sub">五個主題的家具可以互相擺放；互動累積到次數，會解鎖特殊家具與節慶擺件。</p>
-    <div class="seg" id="spct"><button data-t="mix" class="${tab === 'mix' ? 'on' : ''}">混搭擺設</button><button data-t="col" class="${tab === 'col' ? 'on' : ''}">模型收藏 ${got}/${all.length}</button></div><div class="pane" id="sppane">${tab === 'mix' ? mixHtml() : colHtml()}</div>`, { cls: 'collect' });
+    <div class="seg" id="spct" data-wk-capsule="sp-ct"><button data-t="mix" class="${tab === 'mix' ? 'on' : ''}">混搭擺設</button><button data-t="col" class="${tab === 'col' ? 'on' : ''}">模型收藏 ${got}/${all.length}</button></div><div class="pane" id="sppane">${tab === 'mix' ? mixHtml() : colHtml()}</div>`, { cls: 'collect' });
   const pane = s.el.querySelector('#sppane');
   let gen = 0;
   const fillThumbs = async () => {

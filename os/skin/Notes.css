@@ -23,3 +23,13 @@ html.wk .sc-host[data-sc-name="Notes"] .gls.glsd[style*="bottom: 16px"] { left: 
 html.wk .sc-host[data-sc-name="Notes"] .gls.glsd[style*="bottom: 0px"] { background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow); }
 html.wk .sc-host[data-sc-name="Notes"] [role="dialog"][aria-modal="true"] { background: var(--wk-surface-solid) !important; box-shadow: var(--wk-edge), var(--wk-float-shadow) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html.wk .sc-host[data-sc-name="Notes"] [style*="background: rgba(2, 5, 16, 0.56)"] { background: var(--wk-scrim) !important; }
+/* v2.1 材質（只用在控制項上）：
+   選項群組（裝飾分頁、封面、模板分頁、上層資料夾、字體、字級、文字字體）由 motion.js 的流體膠囊代替選中底色（data-wk-capsule）。
+   輸入框＝凹槽（well＋inset）、16px 防 iOS 放大；主按鈕＝膠囊＋按鈕陰影；滑桿跟主色。卡片、列不加內陰影。 */
+html.wk .sc-host[data-sc-name="Notes"] :is(input, textarea)[style*="background: var(--wk-surface-2)"],
+html.wk .sc-host[data-sc-name="Notes"] textarea#txdin { background: var(--wk-well) !important; box-shadow: var(--wk-inset) !important; font-size: 16px !important; }
+html.wk .sc-host[data-sc-name="Notes"] :is(input, textarea)[style*="background: var(--wk-surface-2)"]:focus-visible,
+html.wk .sc-host[data-sc-name="Notes"] textarea#txdin:focus-visible { outline: 2px solid var(--wk-acc) !important; outline-offset: 1px; }
+html.wk .sc-host[data-sc-name="Notes"] input[type="range"] { accent-color: var(--wk-acc-fill) !important; }
+html.wk .sc-host[data-sc-name="Notes"] .pbtn[style*="font-weight"]:not([style*="height: 62px"]) { border-radius: var(--wk-btn-r) !important; box-shadow: var(--wk-btn-shadow); }
+html.wk .sc-host[data-sc-name="Notes"] .pbtn[style*="width: 58px"] { box-shadow: var(--wk-btn-shadow); }

@@ -13,3 +13,7 @@ html.wk #ww {
 }
 /* 頁面標題：只剩中文，字距收一點 */
 html.wk #ww .ww-top .ww-ttl b { letter-spacing: .08em; }
+/* v2.1：設定分段、3D 場景、觀戰視角、紀錄篩選、牌庫分頁改由 motion.js 的流體膠囊流過去（data-wk-capsule）。
+   遊戲保留自己的配色：膠囊就是原本選中的古董金，字照舊是深色。 */
+html.wk #ww .ww-seg > .wk-cap { background: linear-gradient(180deg, #E6D1A8, #CDB389); box-shadow: 0 4px 12px -6px rgba(213, 189, 148, .6); }
+html.wk #ww .ww-tabs > .wk-cap { background: #D5BD94; box-shadow: none; }

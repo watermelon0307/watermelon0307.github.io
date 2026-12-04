@@ -19,13 +19,18 @@
 body{margin:0}
 a{color:inherit;text-decoration:none}a:hover{color:inherit}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .18s cubic-bezier(.2,.8,.2,1),opacity .2s,background .35s,color .35s,box-shadow .3s}
-button:active{transform:scale(.95)}
+/* 粉、薄荷：預設頭像換主題色（霧、夜照舊） */
+html[data-wos-tone="sakura"]{--me-av:#FFD3E1;--me-avk:#A8285C}html[data-wos-tone="mint"]{--me-av:#C9EEDD;--me-avk:#17614F}
+/* 軟膠囊（主色淡底）上選中的字：主色往墨色靠一點，四種配色對淡底都 ≥ 4.5:1 */
+html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
 .ns{scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}.ns::-webkit-scrollbar{display:none}
 @keyframes pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
 .in{animation:pop .36s cubic-bezier(.2,.8,.2,1) both}
 .tr{transition:background .24s ease,color .24s ease,border-color .24s ease}
 .mep+.mep{box-shadow:inset 0 1px 0 var(--mel,var(--wk-line))}
-.menav a[aria-current=page]{position:relative}.menav a[aria-current=page]::after{content:'';position:absolute;bottom:6px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:2px;background:var(--mea,var(--wk-acc))}
+.menav a[aria-current=page]{position:relative}
+.meseg>.wk-cap{background:var(--mcap,var(--wk-cap))!important;box-shadow:var(--mcapsh,var(--wk-puff))!important}
+.menav>.wk-cap{background:var(--mnavcap,var(--wk-acc-soft))!important;box-shadow:var(--mnavsh,var(--wk-inset))!important}
 </style>
 </helmet>
 <div class="tr" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; display: flex; flex-direction: column; font-family: 'Noto Sans TC', system-ui, sans-serif; color: {{t.text}}; background: {{t.bg}}; --mel: {{t.line}}; --mea: {{t.accent}}">
@@ -47,8 +52,8 @@ button:active{transform:scale(.95)}
         <div style="font-size: 13px; color: {{t.muted}}">{{me.role}} · {{statusLabel}}</div>
       </div>
       <button role="switch" aria-checked="{{onlineStr}}" aria-label="在線狀態" sc-camel-on-click="{{toggleOnline}}" style="width: 56px; height: 44px; flex: none; display: flex; align-items: center">
-        <span style="position: relative; width: 56px; height: 32px; border-radius: 16px; background: {{swBg}}; transition: background .35s">
-          <span style="position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.25); transform: {{swT}}; transition: transform .22s cubic-bezier(.2,.8,.2,1)"></span>
+        <span style="position: relative; width: 56px; height: 32px; border-radius: 16px; background: {{swBg}}; box-shadow: {{t.swSh}}; transition: background .3s">
+          <span style="position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 13px; background: {{t.knob}}; box-shadow: {{t.knobSh}}; transform: {{swT}}; transition: transform .44s {{t.spring}}"></span>
         </span>
       </button>
     </div>
@@ -75,15 +80,14 @@ button:active{transform:scale(.95)}
         </sc-if>
       </div>
       <sc-if value="{{idnNote}}" hint-placeholder-val="{{false}}">
-        <div style="padding: 0 16px; font-size: 13px; line-height: 1.45; color: {{t.faint}}">{{idnNoteText}}</div>
+        <div style="padding: 0 16px; font-size: 13px; line-height: 1.45; color: {{t.muted}}">{{idnNoteText}}</div>
       </sc-if>
     </div>
 
     <div style="display: flex; flex-direction: column; gap: 12px">
-      <div class="tr" style="position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: 36px; border-radius: 12px; background: {{t.track}}">
-        <span style="position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 2); border-radius: 9px; background: {{t.thumb}}; box-shadow: {{t.thumbSh}}; transform: {{segT}}; transition: transform .22s cubic-bezier(.2,.8,.2,1), background .3s"></span>
+      <div class="tr meseg" data-wk-capsule="me-seg" style="position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: 44px; padding: 4px; box-sizing: border-box; border-radius: {{t.segR}}; background: {{t.track}}; box-shadow: {{t.trackSh}}; --mcap: {{t.capBg}}; --mcapsh: {{t.capSh}}">
         <sc-for list="{{segs}}" as="sg" hint-placeholder-count="2">
-          <button sc-camel-on-click="{{sg.pick}}" style="position: relative; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; color: {{sg.color}}">{{sg.name}}</button>
+          <button sc-camel-on-click="{{sg.pick}}" aria-pressed="{{sg.on}}" style="position: relative; border-radius: {{t.segIR}}; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; color: {{sg.color}}">{{sg.name}}</button>
         </sc-for>
       </div>
       <div class="tr" style="border-radius: 24px; background: {{t.card}}; box-shadow: {{t.cardSh}}; -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); padding: 4px 14px 4px 18px; min-height: 60px">
@@ -95,7 +99,7 @@ button:active{transform:scale(.95)}
           </div>
         </sc-for>
         <sc-if value="{{empty}}" hint-placeholder-val="{{false}}">
-          <div class="in" style="height: 60px; display: flex; align-items: center; font-size: 15px; color: {{t.faint}}">這裡目前沒有人</div>
+          <div class="in" style="height: 60px; display: flex; align-items: center; font-size: 15px; color: {{t.muted}}">這裡目前沒有人</div>
         </sc-if>
       </div>
     </div>
@@ -115,12 +119,12 @@ button:active{transform:scale(.95)}
   </div>
 
   <div style="padding: 0 16px 14px">
-    <nav class="tr menav" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 62px; border-radius: 31px; background: {{t.nav}}; box-shadow: {{t.navShadow}}; -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); font-size: 11px">
-      <a href="Home.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{t.muted}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"></path></svg>主畫面</a>
-      <a href="Moments.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{t.muted}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"></path></svg>動態</a>
-      <a href="Forum.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{t.muted}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"></path><path d="M8 9h8M8 12h5"></path></svg>論壇</a>
-      <a href="Closet.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{t.muted}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8a2 2 0 112-2M12 8v2l9 6v2H3v-2l9-6"></path></svg>衣間</a>
-      <a href="Me.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{t.navOn}}; font-weight: 600"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0116 0"></path></svg>我的</a>
+    <nav class="tr menav wk-cap-soft" data-wk-capsule="me-nav" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 64px; padding: 6px; box-sizing: border-box; border-radius: 32px; --mnavcap: {{t.navCap}}; --mnavsh: {{t.navCapSh}}; background: {{t.nav}}; box-shadow: {{t.navShadow}}; -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); font-size: 11px">
+      <a href="Home.dc.html" style="border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{t.muted}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"></path></svg>主畫面</a>
+      <a href="Moments.dc.html" style="border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{t.muted}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"></path></svg>動態</a>
+      <a href="Forum.dc.html" style="border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{t.muted}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"></path><path d="M8 9h8M8 12h5"></path></svg>論壇</a>
+      <a href="Closet.dc.html" style="border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{t.muted}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8a2 2 0 112-2M12 8v2l9 6v2H3v-2l9-6"></path></svg>衣間</a>
+      <a href="Me.dc.html" aria-current="page" style="border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{t.navOn}}; font-weight: 600"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0116 0"></path></svg>我的</a>
     </nav>
   </div>
 </div>
@@ -129,13 +133,13 @@ button:active{transform:scale(.95)}
 class Component extends DCLogic {
   __wos = (window.WOS && window.WOS.attach) ? window.WOS.attach(this) : null;
   THEMES = [
-    { name: '霧', bg: 'var(--wk-bg)', solid: 'var(--wk-surface-solid)', text: 'var(--wk-ink)', muted: 'var(--wk-ink-2)', faint: 'var(--wk-ink-3)', card: 'var(--wk-surface)', cardSh: 'var(--wk-edge), var(--wk-shadow)', track: 'var(--wk-surface-2)', thumbSh: '0 1px 4px rgba(40,60,90,.16)', line: 'var(--wk-line)', line2: 'var(--wk-line-2)', accent: 'var(--wk-acc)', accentInk: 'var(--wk-acc-ink)', thumb: 'var(--wk-surface-solid)', thumbInk: 'var(--wk-ink)', btn: 'var(--wk-surface-2)', nav: 'var(--wk-glass)', navShadow: 'var(--wk-edge), var(--wk-float-shadow)', navOn: 'var(--wk-acc)' },
+    { name: '霧', bg: 'var(--wk-bg)', solid: 'var(--wk-surface-solid)', text: 'var(--wk-ink)', muted: 'var(--wk-ink-2)', faint: 'var(--wk-ink-3)', card: 'var(--wk-surface)', cardSh: 'var(--wk-edge), var(--wk-shadow)', track: 'var(--wk-well)', trackSh: 'var(--wk-inset)', capBg: 'var(--wk-cap)', capSh: 'var(--wk-puff)', segR: '999px', segIR: '999px', swOn: 'var(--wk-acc-fill)', swOff: 'var(--wk-well)', swSh: 'var(--wk-inset-deep)', knob: 'var(--wk-cap)', knobSh: 'var(--wk-puff)', spring: 'var(--wk-spring)', navCap: 'var(--wk-acc-soft)', navCapSh: 'var(--wk-inset)', thumbSh: 'var(--wk-puff)', line: 'var(--wk-line)', line2: 'var(--wk-line-2)', accent: 'var(--wk-acc)', accentInk: 'var(--wk-acc-ink)', thumb: 'var(--wk-surface-solid)', thumbInk: 'var(--wk-ink)', btn: 'var(--wk-surface-2)', nav: 'var(--wk-glass)', navShadow: 'var(--wk-edge), var(--wk-float-shadow)', navOn: 'var(--sel-ink)' },
     { name: '奶油', bg: '#F7F5F1', solid: '#FFFFFF', text: '#343230', muted: '#6F675E', faint: '#8E867C', card: '#FFFFFF', line: 'rgba(52,50,48,.1)', line2: 'rgba(52,50,48,.2)', accent: '#7A6248', accentInk: '#FFFFFF', thumb: '#7A6248', thumbInk: '#FFFFFF', btn: '#F1EDE6', nav: 'rgba(255,255,255,.86)', navShadow: 'inset 0 0 0 1px rgba(52,50,48,.08), 0 12px 32px -14px rgba(52,50,48,.25)', navOn: '#343230' },
     { name: '霧粉', bg: '#EBD9DD', solid: '#FFF9F6', text: '#3A2F33', muted: '#6E5960', faint: '#8C7880', card: '#FFF9F6', line: 'rgba(58,47,51,.1)', line2: 'rgba(58,47,51,.22)', accent: '#8A5566', accentInk: '#FFFFFF', thumb: '#8A5566', thumbInk: '#FFFFFF', btn: '#F4E8EA', nav: 'rgba(255,249,246,.86)', navShadow: 'inset 0 0 0 1px rgba(58,47,51,.08), 0 12px 32px -14px rgba(58,47,51,.25)', navOn: '#3A2F33' },
     { name: '霓虹', bg: '#0B0B12', solid: '#15151F', text: '#F2F2F7', muted: '#A9A9BD', faint: '#7A7A90', card: '#15151F', line: 'rgba(255,255,255,.07)', line2: 'rgba(255,111,174,.34)', accent: '#FF6FAE', accentInk: '#1A0510', thumb: '#FF6FAE', thumbInk: '#1A0510', btn: '#1F1F2C', nav: 'rgba(21,21,31,.86)', navShadow: 'inset 0 0 0 1px rgba(255,111,174,.2)', navOn: '#FF6FAE' }
   ];
   // 身份小號：真的身分清單（window.YWIdn，多重身分）。切換、建立、管理都交給外殼的快速切換底板與身分中心（Identity.html）
-  IDCOL = [['#D5E0EC', '#3E5A7A'], ['#6E6A8A', '#F4F1FA'], ['#E8DFD3', '#343230'], ['#C99A6E', '#2A1A0C'], ['#7FA59B', '#0E2420'], ['#D6B8C0', '#3A2228'], ['#9C93B8', '#1A1630'], ['#7FA6B3', '#0B2229']];
+  IDCOL = [['var(--me-av,#D5E0EC)', 'var(--me-avk,#3E5A7A)'], ['#6E6A8A', '#F4F1FA'], ['#E8DFD3', '#343230'], ['#C99A6E', '#2A1A0C'], ['#7FA59B', '#0E2420'], ['#D6B8C0', '#3A2228'], ['#9C93B8', '#1A1630'], ['#7FA6B3', '#0B2229']];
   IDTYPE = { main: '主身份', daily: '日常', oc: 'OC', dream: '夢向', creator: '創作', anon: '匿名', story: '劇情', standalone: '獨立' };
   idnApi() { try { if (window.top && window.top.YWIdn) return window.top.YWIdn; } catch (e) { /* 用這一頁自己的 */ } return window.YWIdn || null; }
   shellOS() { try { return (window.parent && window.parent !== window && window.parent.WarmthOS) || null; } catch (e) { return null; } }
@@ -188,20 +192,20 @@ class Component extends DCLogic {
   };
   renderVals() {
     const s = this.state;
-    const t0 = this.THEMES[s.theme] || this.THEMES[0], t = Object.assign({ cardSh: 'none', track: t0.btn, thumbSh: 'none' }, t0);
+    const t0 = this.THEMES[s.theme] || this.THEMES[0], t = Object.assign({ cardSh: 'none', track: t0.btn, thumbSh: 'none', trackSh: 'none', capBg: t0.thumb, capSh: 'none', segR: '14px', segIR: '10px', swOn: t0.accent, swOff: t0.line2, swSh: 'none', knob: '#FFFFFF', knobSh: '0 2px 6px rgba(0,0,0,.25)', spring: 'cubic-bezier(.2,.8,.2,1)', navCap: 'color-mix(in srgb, ' + t0.accent + ' 14%, transparent)', navCapSh: 'none' }, t0);
     const idn = this.idnData();
     const views = idn.list.map((d) => this.idnView(d));
     const curV = idn.cur ? views[0] : null;
     // 沒登入（或清單還沒讀到）：只有主帳號
     const mainName = idn.nick || '我';
-    const me = curV || { id: '', name: mainName, mark: Array.from(mainName)[0] || '我', color: '#D5E0EC', ink: '#3E5A7A', img: '', hasImg: false, noImg: true, role: '主帳號' };
+    const me = curV || { id: '', name: mainName, mark: Array.from(mainName)[0] || '我', color: 'var(--me-av,#D5E0EC)', ink: 'var(--me-avk,#3E5A7A)', img: '', hasImg: false, noImg: true, role: '主帳號' };
     const shown = curV ? views : [me];
     const list = s.people.filter((p) => p.blocked === (s.seg === 1));
     return {
       t, me,
       onlineStr: s.online ? 'true' : 'false', statusLabel: s.online ? '在線' : '隱身',
       dotColor: s.online ? 'var(--wk-ok)' : 'var(--wk-ink-3)', dotAnim: 'none',
-      swBg: s.online ? t.accent : 'var(--wk-line-2)', swT: s.online ? 'translateX(24px)' : 'translateX(0)',
+      swBg: s.online ? t.swOn : t.swOff, swT: s.online ? 'translateX(24px)' : 'translateX(0)',
       toggleOnline: () => this.setState({ online: !s.online }),
       avLabel: '我的頭像：長按切換身份，點兩下回到上一個身份',
       avDown: (e) => {
@@ -232,8 +236,7 @@ class Component extends DCLogic {
       idnNote: !idn.on,
       idnNoteText: '登入雲端帳號後可以建立小號',
       addId: () => { const O = window.WOS; if (O && O.go) O.go('Identity.html#create'); else window.location.href = 'Identity.html#create'; },
-      segT: 'translateX(' + s.seg * 100 + '%)',
-      segs: ['好友 · ' + s.people.filter((p) => !p.blocked).length, '黑名單 · ' + s.people.filter((p) => p.blocked).length].map((name, i) => ({ name, color: i === s.seg ? t.thumbInk : t.muted, pick: () => this.setState({ seg: i }) })),
+      segs: ['好友 · ' + s.people.filter((p) => !p.blocked).length, '黑名單 · ' + s.people.filter((p) => p.blocked).length].map((name, i) => ({ name, on: i === s.seg ? 'true' : 'false', color: i === s.seg ? t.thumbInk : t.muted, pick: () => this.setState({ seg: i }) })),
       people: list.map((p) => ({
         name: p.name, mark: p.mark, color: p.color, ink: p.ink,
         actLabel: p.blocked ? '解除封鎖' : '加入黑名單', actColor: p.blocked ? t.accent : t.text,

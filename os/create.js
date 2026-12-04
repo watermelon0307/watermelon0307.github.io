@@ -249,7 +249,7 @@
   }
   function chipsOne(path, list) {
     var cur = get(path);
-    return '<div class="cr-chips" role="radiogroup">' + list.map(function (o) { var k = Array.isArray(o) ? o[0] : o, n = Array.isArray(o) ? o[1] : o; return '<button type="button" role="radio" class="cr-chip" data-act="one" data-f="' + path + '" data-v="' + esc(k) + '" aria-checked="' + (cur === k) + '">' + esc(n) + '</button>'; }).join('') + '</div>';
+    return '<div class="cr-chips" role="radiogroup" data-wk-capsule="cr-one-' + path + '">' + list.map(function (o) { var k = Array.isArray(o) ? o[0] : o, n = Array.isArray(o) ? o[1] : o; return '<button type="button" role="radio" class="cr-chip" data-act="one" data-f="' + path + '" data-v="' + esc(k) + '" aria-checked="' + (cur === k) + '">' + esc(n) + '</button>'; }).join('') + '</div>';
   }
   function tagIn(path, ph, max, sugg) {
     var cur = get(path) || [];

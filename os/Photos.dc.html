@@ -19,7 +19,6 @@
 body{margin:0}
 a{color:inherit;text-decoration:none}a:hover{color:inherit}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .25s,background .3s,color .3s,box-shadow .3s}
-button:active,a.tap:active{transform:scale(.96)}
 .ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
 .gls{background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow);backdrop-filter:var(--wk-blur);-webkit-backdrop-filter:var(--wk-blur);color:var(--wk-ink)}
 .gc{background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow)}
@@ -113,7 +112,7 @@ button:active,a.tap:active{transform:scale(.96)}
     </div>
   </div>
 
-  <div class="gls" style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 64px; padding: 6px; box-sizing: border-box; border-radius: 28px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); transform: translateY({{nv.y}}px); opacity: {{nv.op}}; transition: transform .45s cubic-bezier(.2,.9,.2,1), opacity .3s">
+  <div class="gls wk-cap-soft" data-wk-capsule="ph-tabs" style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 64px; padding: 6px; box-sizing: border-box; border-radius: 28px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); transform: translateY({{nv.y}}px); opacity: {{nv.op}}; transition: transform .45s cubic-bezier(.2,.9,.2,1), opacity .3s">
     <span aria-hidden="true" style="position: absolute; left: 6px; top: 6px; bottom: 6px; width: calc((100% - 12px) / 3); border-radius: 22px; background: rgba(111,180,255,.18); box-shadow: inset 0 0 0 1px rgba(111,180,255,.26); transform: translateX({{nv.x}}%); transition: transform .45s cubic-bezier(.3,1.25,.5,1)"></span>
     <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button sc-camel-on-click="{{t.go}}" aria-current="{{t.cur}}" style="position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13.5px; font-weight: 800; color: {{t.c}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.icon}}"></path></svg>{{t.n}}</button></sc-for>
   </div>

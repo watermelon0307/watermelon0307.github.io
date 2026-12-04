@@ -67,3 +67,21 @@ html.wk #airoot .sheet { background: var(--wk-scrim); }
 html.wk #airoot .sheet .card { background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
 html.wk #airoot .toast { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
 html.wk #airoot .loading { color: var(--wk-ink-3); letter-spacing: 0; }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
+/* 連線方式：凹槽＋鼓起的白膠囊（原本滑動的 .thumb 交給膠囊） */
+html.wk #airoot .seg { border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #airoot .seg button { border-radius: 999px; }
+html.wk #airoot .seg.wk-capbox .thumb { display: none; }
+/* 單選 chip（平台、辨識方式、思考模式）：選中＝淡淡凹下去的主色膠囊＋主色字 */
+html.wk #airoot .chips.wk-capbox > .wk-cap { background: var(--wk-acc-soft); box-shadow: var(--wk-inset); }
+html.wk #airoot .chips.wk-capbox > .chip { border-radius: 999px; }
+/* 開關：凹槽軌道、打開＝主色填色、鼓起的圓鈕、彈簧 */
+html.wk #airoot .sw { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #airoot .sw:checked { background: var(--wk-acc-fill); }
+html.wk #airoot .sw::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+/* 輸入、搜尋：凹槽 */
+html.wk #airoot .inp input, html.wk #airoot .vta, html.wk #airoot .vsearch input { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #airoot .inp input:focus { box-shadow: var(--wk-inset), inset 0 0 0 1.5px var(--wk-acc); }
+/* 主要按鈕：果凍質感 */
+html.wk #airoot .btn.p { border-radius: var(--wk-btn-r); background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }

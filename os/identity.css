@@ -16,6 +16,18 @@
   --edge: var(--wk-edge, inset 0 0 0 1px rgba(255, 255, 255, .78));
   --shadow: var(--wk-shadow, 0 10px 30px -20px rgba(60, 84, 110, .38)); --float: var(--wk-float-shadow, 0 14px 36px -18px rgba(50, 72, 100, .4));
   --scrim: var(--wk-scrim, rgba(40, 54, 72, .28));
+  /* 材質（規格 v2.1）：只給會被按、會被填的控制項——凹槽（輸入框、PIN、開關與進度的軌道、分段控制的槽）與鼓起（開關圓鈕、選中的膠囊、主要按鈕）。身分卡維持一層、不加 */
+  --accfill: var(--wk-acc-fill, #557DA6); --accink: var(--wk-acc-ink, #FFFFFF);
+  --well: var(--wk-well, rgba(84, 110, 140, .1)); --cap: var(--wk-cap, #FFFFFF);
+  --inset: var(--wk-inset, inset 0 1.5px 3px rgba(52, 74, 100, .15), inset 0 -1px 0 rgba(255, 255, 255, .85));
+  --insetdeep: var(--wk-inset-deep, inset 0 3px 7px rgba(52, 74, 100, .22), inset 0 -1.5px 0 rgba(255, 255, 255, .9));
+  --puff: var(--wk-puff, inset 0 -2px 4px rgba(52, 74, 100, .1), inset 0 1.5px 0 #FFFFFF, 0 3px 8px -3px rgba(52, 74, 100, .32));
+  --btnshadow: var(--wk-btn-shadow, inset 0 -4px 8px rgba(0, 0, 0, .3), inset 0 1.5px 0 rgba(255, 255, 255, .16), 0 8px 16px -10px rgba(39, 49, 61, .6));
+  --btnr: var(--wk-btn-r, 16px); --spring: var(--wk-spring, cubic-bezier(.34, 1.56, .5, 1));
+  /* 當「小字」用的主色與功能色：往墨色靠一點，四種配色下對白卡與底色都 ≥ 4.5:1（原色留給圓點、圖示、填色、外框） */
+  --acct: var(--acc); --warnt: var(--warn); --okt: var(--ok); --badt: var(--bad);
+  /* 水彩暈的色相：沒有 id 的草稿預覽用這個（跟著配色走） */
+  --h0: 208;
   --r: var(--wk-r, 24px); --rsm: var(--wk-r-sm, 16px); --rxs: var(--wk-r-xs, 8px);
   --ease: var(--wk-ease, cubic-bezier(.2, .8, .2, 1));
   --sans: var(--wk-sans, -apple-system, BlinkMacSystemFont, 'PingFang TC', 'PingFang SC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif);
@@ -32,13 +44,19 @@
   background: var(--wk-bg, radial-gradient(90% 46% at 82% 0%, rgba(176, 200, 228, .38), transparent 72%), linear-gradient(180deg, #F4F7FA 0%, #E9EEF4 100%));
 }
 #idn.kb-on { --safe-b: 0px; }                  /* 鍵盤開著的時候，底部的安全區被鍵盤蓋住了，不用再留 */
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  #idn { --acct: color-mix(in srgb, var(--acc) 80%, var(--ink)); --warnt: color-mix(in srgb, var(--warn) 50%, var(--ink)); --okt: color-mix(in srgb, var(--ok) 55%, var(--ink)); --badt: color-mix(in srgb, var(--bad) 80%, var(--ink)); }
+}
 html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%; }
+/* 粉、薄荷：水彩暈調成比較亮的糖果色（在粉底、綠底上灰藍會顯髒），草稿預覽的色相跟著主題 */
+html[data-wos-tone="sakura"] #idn { --ws: 74%; --wl1: 95%; --wl2: 90%; --wl3: 97%; --wink: 36%; --h0: 340; }
+html[data-wos-tone="mint"] #idn { --ws: 62%; --wl1: 94%; --wl2: 88%; --wl3: 97%; --wink: 30%; --h0: 160; }
 :where(#idn) * { box-sizing: border-box; }
-/* 捲動：外殼的 bridge.css 給每個元素都下了 overscroll-behavior: contain，於是任何 overflow: hidden 的盒子（圓角卡片、頭像）
-   都變成「不會動、又不把捲動交給外層」的容器——手指從卡片上開始滑，整頁就滑不動。這裡全部還原成 auto，只留真正會捲的那兩層；
-   純裁切的盒子另外一律用 overflow: clip（不算捲動容器）。 */
-#idn * { overscroll-behavior: auto; }
+/* 捲動：只有 .idn-view 和面板是捲動容器（contain：捲到底不把外層拖走）。純裁切的盒子（圓角卡片、頭像）一律 overflow: clip——
+   overflow: hidden 也算捲動容器，一旦被設了 overscroll-behavior: contain，手指從卡片上開始滑整頁就滑不動（外殼舊版的 bridge.css 就是這樣）。
+   少數一定要 hidden 的（多行截斷的簡介、頂欄標題）明確設回 auto。 */
 #idn .idn-view, #idn .idn-sheet { overscroll-behavior: contain; }
+#idn .idn-bio, #idn .idn-tt b { overscroll-behavior: auto; }
 :where(#idn) button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: left; }
 :where(#idn) :is(input, textarea, select) { font: inherit; color: inherit; }
 :where(#idn) :is(h1, h2, h3, p, dl, dd, ul, li) { margin: 0; padding: 0; }
@@ -82,44 +100,45 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 .idn-head p { margin-top: 10px; font-size: 15px; line-height: 1.6; color: var(--ink2); }
 /* 區塊小標 */
 .idn-sec { display: flex; align-items: center; gap: 8px; min-height: 20px; margin: 32px 2px 12px; font-size: 13px; line-height: 1.3; font-weight: 500; color: var(--ink2); }
-.idn-sec > span { font-weight: 400; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.idn-sec > span { font-weight: 400; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .idn-sec > .idn-link { margin: -12px 0 -12px auto; }
 .idn-head + .idn-sec { margin-top: 24px; }
 /* 章節：細線＋斜體羅馬數字＋宋體（身分詳情、確認頁） */
 .idn-chap { display: flex; align-items: baseline; gap: 10px; margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line2); font: 600 19px/1.4 var(--serif); letter-spacing: .02em; color: var(--ink); }
 .idn-chap i { flex: none; min-width: 20px; font: italic 400 16px/1 var(--ital); letter-spacing: 0; color: var(--ink3); }
-.idn-chap small { margin-left: auto; font-family: var(--sans); font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--ink3); }
+.idn-chap small { margin-left: auto; font-family: var(--sans); font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--ink2); }
 .idn-chap + :is(.idn-list, .idn-opts, .idn-set) { margin-top: 14px; border-top: 0; }
 .idn-chap + .idn-fine { margin-top: 12px; }
 .idn-chap + .idn-sec { margin-top: 24px; }
 .idn-gap { height: 12px; }
 /* 襯線小型大寫（一張卡最多一個）：身分類型 */
-.idn-kicker { display: inline-flex; align-items: center; gap: .5em; font: 500 10.5px/1.2 var(--serif); letter-spacing: .26em; text-transform: uppercase; color: var(--ink3); white-space: nowrap; }
+.idn-kicker { display: inline-flex; align-items: center; gap: .5em; font: 500 10.5px/1.2 var(--serif); letter-spacing: .26em; text-transform: uppercase; color: var(--ink2); white-space: nowrap; }
 .idn-kicker i { font-style: normal; letter-spacing: 0; opacity: .7; }
 .idn-fine { margin: 14px 2px 0; font-size: 13px; line-height: 1.6; color: var(--ink2); }
-.idn-fine.center { text-align: center; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.idn-fine.center { text-align: center; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .idn-fine b { font-weight: 600; color: var(--ink); }
 .idn-center { display: flex; justify-content: center; }
-.idn-link { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 2px; font-size: 14px; line-height: 1.2; font-weight: 500; color: var(--acc); position: relative; cursor: pointer; }
+.idn-link { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 2px; font-size: 14px; line-height: 1.2; font-weight: 500; color: var(--acct); position: relative; cursor: pointer; }
+.idn-link::after { content: ''; position: absolute; inset: -4px -8px; }   /* 字很短的文字鈕（排序、復原）可按範圍也有 44 */
 .idn-link svg { width: 15px; height: 15px; }
 .idn-link.dim { color: var(--ink2); }
-.idn-link.bad { color: var(--bad); }
+.idn-link.bad { color: var(--badt); }
 .idn-link input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 
 /* ---------- 頭像：沒有圖時是這個身分的水彩色＋第一個字（宋體） ---------- */
 .idn-av { width: var(--s); height: var(--s); border-radius: 50%; display: grid; place-items: center; flex: none; position: relative; overflow: hidden; overflow: clip;
-  background-color: hsl(var(--h, 208) var(--ws) var(--wl2)); background-size: cover; background-position: center;
-  color: hsl(var(--h, 208) 26% var(--wink)); font: 600 calc(var(--s) * .42)/1 var(--serif); }
+  background-color: hsl(var(--h, var(--h0)) var(--ws) var(--wl2)); background-size: cover; background-position: center;
+  color: hsl(var(--h, var(--h0)) 26% var(--wink)); font: 600 calc(var(--s) * .42)/1 var(--serif); }
 
 /* ---------- 身分卡 ---------- */
 .idn-card { position: relative; isolation: isolate; overflow: hidden; overflow: clip; border-radius: var(--r); background: var(--surf); box-shadow: var(--edge), var(--shadow); }
 /* 卡片上緣那一層：封面，或同色調的淡水彩暈；往下淡出，融進紙面 */
 .idn-plate { position: absolute; z-index: 0; left: 0; right: 0; top: 0; height: var(--ph, 128px); pointer-events: none;
   background:
-    radial-gradient(56% 96% at var(--x1, 14%) 0%, hsl(var(--h2, 222) var(--ws) var(--wl2)) 0%, transparent 72%),
-    radial-gradient(50% 84% at var(--x2, 90%) 8%, hsl(var(--h3, 194) var(--ws) var(--wl2)) 0%, transparent 70%),
-    radial-gradient(64% 70% at 54% 100%, hsl(var(--h, 208) var(--ws) var(--wl3)) 0%, transparent 76%),
-    hsl(var(--h, 208) var(--ws) var(--wl1));
+    radial-gradient(56% 96% at var(--x1, 14%) 0%, hsl(var(--h2, calc(var(--h0) + 14)) var(--ws) var(--wl2)) 0%, transparent 72%),
+    radial-gradient(50% 84% at var(--x2, 90%) 8%, hsl(var(--h3, calc(var(--h0) - 14)) var(--ws) var(--wl2)) 0%, transparent 70%),
+    radial-gradient(64% 70% at 54% 100%, hsl(var(--h, var(--h0)) var(--ws) var(--wl3)) 0%, transparent 76%),
+    hsl(var(--h, var(--h0)) var(--ws) var(--wl1));
   -webkit-mask-image: linear-gradient(#000 30%, transparent); mask-image: linear-gradient(#000 30%, transparent); }
 .idn-plate.img { background-size: cover; background-position: center; -webkit-mask-image: linear-gradient(#000 58%, transparent); mask-image: linear-gradient(#000 58%, transparent); }
 .idn-card-in { position: relative; z-index: 1; padding: 68px var(--pad) 18px; }
@@ -135,15 +154,15 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 /* 卡片上的簡介最多五行（完整的在下面的欄位裡），名字與 ID 則一律完整顯示 */
 .idn-card .idn-bio { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
 .idn-card.slim .idn-bio { -webkit-line-clamp: 4; }
-.idn-tags { margin-top: 8px; font-size: 13px; line-height: 1.6; color: var(--ink3); overflow-wrap: anywhere; }
+.idn-tags { margin-top: 8px; font-size: 13px; line-height: 1.6; color: var(--ink2); overflow-wrap: anywhere; }
 /* 狀態：一行安靜的小字（使用中＝主色小圓點），鎖是細線圖示，不用徽章 */
 .idn-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13px; line-height: 1.4; color: var(--ink2); }
 .idn-card.big .idn-marks { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .idn-marks > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.idn-marks svg { width: 15px; height: 15px; color: var(--ink3); }
-.idn-marks .on { color: var(--acc); font-weight: 500; }
+.idn-marks svg { width: 15px; height: 15px; color: var(--ink2); }
+.idn-marks .on { color: var(--acct); font-weight: 500; }
 .idn-marks .on i { width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
-.idn-marks .warn { color: var(--warn); }
+.idn-marks .warn { color: var(--warnt); }
 .idn-marks .end { margin-left: auto; }
 
 /* 可以編輯的卡（建立器「基本資料」、身分詳情）：點頭像、點封面就能換 */
@@ -160,7 +179,7 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 
 /* 切換畫面的一疊窄卡：點一張會展開，露出簡介與「切換到這個身分」 */
 .idn-stack { display: grid; gap: 10px; }
-.idn-card.slim { border-radius: calc(var(--r) - 4px); }
+.idn-card.slim { border-radius: calc(var(--r) - 4px); box-shadow: var(--edge), 0 0 0 1px var(--line); }   /* 窄卡是平的（白面＋細線），展開後裡面那顆按鈕是唯一鼓起的東西 */
 .idn-card.slim .idn-plate { --ph: 132px; opacity: 0; transition: opacity .26s var(--ease); }
 .idn-card.slim.open .idn-plate, .idn-card.slim.tint .idn-plate { opacity: 1; }
 .idn-slim-hd { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 14px 18px 14px 16px; }
@@ -199,20 +218,20 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 .idn-meta > span::before { content: '·'; position: absolute; left: 0; width: 1.1em; text-align: center; color: var(--ink3); font-weight: 400; }
 .idn-meta > span.h { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
 .idn-row-tx > small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--ink2); overflow-wrap: anywhere; }
-.idn-row-tx > small .on { color: var(--acc); font-weight: 500; }
-.idn-row-tx > small .warn { color: var(--warn); }
-.idn-name svg { width: 14px; height: 14px; margin-left: 7px; vertical-align: -1px; color: var(--ink3); }
+.idn-row-tx > small .on { color: var(--acct); font-weight: 500; }
+.idn-row-tx > small .warn { color: var(--warnt); }
+.idn-name svg { width: 14px; height: 14px; margin-left: 7px; vertical-align: -1px; color: var(--ink2); }
 .idn-row-go { flex: none; color: var(--ink3); display: grid; }
 .idn-row-go svg { width: 16px; height: 16px; }
 .idn-row-tail { flex: none; display: flex; align-items: center; }
-.idn-mini { width: 40px; height: 44px; display: grid; place-items: center; color: var(--ink2); position: relative; transition: color .2s; }
+.idn-mini { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink2); position: relative; transition: color .2s; }
 .idn-mini svg { width: 19px; height: 19px; }
 .idn-mini.on { color: var(--acc); }
 .idn-mini.on svg { fill: var(--accsoft); }
 .idn-nav { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 2px; transition: opacity .16s; }
 .idn-nav.static { cursor: default; }
 .idn-nav-ic { width: 24px; height: 24px; display: grid; place-items: center; flex: none; color: var(--ink2); }
-.idn-nav.bad .idn-row-tx > b, .idn-nav.bad .idn-nav-ic { color: var(--bad); }
+.idn-nav.bad .idn-row-tx > b, .idn-nav.bad .idn-nav-ic { color: var(--badt); }
 .idn-val { flex: none; font-size: 15px; font-weight: 400; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .idn-count { flex: none; font-style: normal; font-size: 15px; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .idn-add { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 8px 2px; font-size: 16px; font-weight: 500; color: var(--ink); }
@@ -224,14 +243,15 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 .idn-actions > .idn-btn { flex: 1 1 160px; }
 .idn-actions.col { flex-direction: column; }
 .idn-actions.col > .idn-btn { flex: none; }
-.idn-btn { position: relative; min-height: 50px; padding: 0 22px; border-radius: var(--rsm); display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  font-size: 15px; line-height: 1.2; font-weight: 600; color: var(--btnink); background: var(--btn); transition: opacity .2s var(--ease); }
+/* 主要按鈕：一個畫面只有一顆。鼓起的實心（霧＝墨色圓角，粉、薄荷＝果凍膠囊）；按下的彈縮由 bridge.js 統一做，這裡不寫 :active 的縮放 */
+.idn-btn { position: relative; min-height: 50px; padding: 0 22px; border-radius: var(--btnr); display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 15px; line-height: 1.2; font-weight: 600; color: var(--btnink); background: var(--btn); box-shadow: var(--btnshadow); transition: opacity .2s var(--ease); }
 #idn button.idn-btn { text-align: center; }
 .idn-btn svg { width: 18px; height: 18px; }
 .idn-btn.ghost { color: var(--ink); background: var(--surf); box-shadow: inset 0 0 0 1px var(--line2); }
-.idn-btn.text { min-height: 48px; padding: 0 16px; font-weight: 500; color: var(--ink2); background: none; }
-.idn-btn.danger { color: var(--bad); background: var(--badsoft); }
-.idn-btn.text.bad { color: var(--bad); }
+.idn-btn.text { min-height: 48px; padding: 0 16px; font-weight: 500; color: var(--ink2); background: none; box-shadow: none; }
+.idn-btn.danger { color: var(--badt); background: var(--badsoft); box-shadow: none; }
+.idn-btn.text.bad { color: var(--badt); }
 
 /* ---------- 底部操作列（建立器的上一步／下一步、詳情的儲存） ---------- */
 .idn-foot { position: absolute; z-index: 7; left: 0; right: 0; bottom: var(--kb); padding: 12px var(--pad) calc(var(--safe-b) + 14px);
@@ -263,27 +283,28 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 .idn-skstack { margin-top: 44px; }
 .idn-skaudit { margin-top: 24px; }
 /* 同步中：頁首上方留白裡的一行小字（不佔高度，出現、消失都不會推動版面）；同步失敗：一行紅字＋重試 */
-.idn-sync { height: 0; display: flex; align-items: flex-start; justify-content: center; font-size: 12.5px; line-height: 16px; color: var(--ink3); pointer-events: none; white-space: nowrap; }
+.idn-sync { height: 0; display: flex; align-items: flex-start; justify-content: center; font-size: 12.5px; line-height: 16px; color: var(--ink2); pointer-events: none; white-space: nowrap; }
 .idn-sync .idn-spin { width: 11px; height: 11px; margin-right: 7px; vertical-align: -1px; }
-.idn-sync.bad { height: auto; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 0 12px; padding-top: 8px; font-size: 13px; line-height: 1.5; color: var(--bad); pointer-events: auto; white-space: normal; }
+.idn-sync.bad { height: auto; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 0 12px; padding-top: 8px; font-size: 13px; line-height: 1.5; color: var(--badt); pointer-events: auto; white-space: normal; }
 .idn-sync.bad span { flex: 1 1 200px; min-width: 0; padding: 6px 0; }
 .idn-spin { display: inline-block; width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1.5px solid currentColor; border-right-color: transparent; animation: idnSpin .8s linear infinite; vertical-align: -2px; opacity: .8; }
 /* 行內的說明（草稿、已封存、已停用）與訊息（錯誤＝小字，不用色塊） */
 .idn-note { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; margin-top: 16px; padding: 4px 16px; border-radius: var(--rsm); font-size: 14px; line-height: 1.5; color: var(--ink2); background: var(--surf2); }
 .idn-note > span { flex: 1 1 180px; min-width: 0; padding: 8px 0; }
-.idn-msg { display: none; margin-top: 14px; font-size: 13.5px; line-height: 1.6; color: var(--bad); }
+.idn-msg { display: none; margin-top: 14px; font-size: 13.5px; line-height: 1.6; color: var(--badt); }
 .idn-msg.show { display: block; }
-.idn-msg.warn { color: var(--warn); }
+.idn-msg.warn { color: var(--warnt); }
 
 /* ---------- 建立器 ---------- */
-.idn-prog { display: flex; align-items: center; gap: 14px; padding-top: 10px; }
-.idn-prog-bar { flex: 1; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.idn-prog { padding-top: 12px; }
+.idn-prog-bar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 2px; }
 .idn-seg { height: 28px; position: relative; }
-.idn-seg::before { content: ''; position: absolute; left: 0; right: 0; top: 13px; height: 2px; border-radius: 1px; background: var(--line2); transition: background .24s var(--ease); }
-.idn-seg.done::before { background: var(--ink2); }
-.idn-seg.on::before { background: var(--acc); }
+.idn-seg::before { content: ''; position: absolute; left: 0; right: 0; top: 11px; height: 6px; border-radius: 3px; background: var(--well); box-shadow: var(--inset); transition: background .24s var(--ease); }
+.idn-seg::after { content: ''; position: absolute; inset: -8px 0; }   /* 可按範圍 44px */
+.idn-seg:is(.done, .on)::before { background: var(--accfill); box-shadow: inset 0 -1.5px 2px rgba(0, 0, 0, .12), inset 0 1px 0 rgba(255, 255, 255, .4); }
+.idn-seg.done::before { opacity: .5; }
 #idn .idn-seg[disabled] { opacity: 1; }
-.idn-prog-lb { flex: none; font-size: 13px; line-height: 1; color: var(--ink3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.idn-prog-lb { margin: 0 2px; font-size: 13px; line-height: 1.4; color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .idn-prog-lb b { font-weight: 500; color: var(--ink); }
 .idn-prog-lb span { margin-left: 8px; color: var(--ink2); }
 .idn-prog + .idn-head { padding-top: 12px; }
@@ -291,6 +312,8 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 .idn-head + :is(.idn-list, .idn-set, .idn-actions) { margin-top: 28px; }
 .idn-note + .idn-card, .idn-note + .idn-opts { margin-top: 16px; }
 .idn-card + .idn-opts, .idn-card + .idn-form { margin-top: 20px; }
+.idn-card + .idn-segc { margin-top: 24px; }
+.idn-chap + .idn-segc { margin-top: 18px; }
 /* 單選清單：開始方式（i. ii. iii.）、類型、誰看得到 */
 .idn-opts { border-top: 1px solid var(--line); }
 .idn-opt { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 12px 2px; border-bottom: 1px solid var(--line); transition: opacity .16s; }
@@ -299,10 +322,11 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 .idn-opt-tx small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--ink2); overflow-wrap: anywhere; }
 .idn-num { flex: none; width: 24px; font: italic 400 16px/1 var(--ital); color: var(--ink3); text-align: left; transition: color .2s; }
 .idn-opt-ic { flex: none; width: 24px; height: 24px; display: grid; place-items: center; color: var(--ink2); transition: color .2s; }
-.idn-opt[aria-checked="true"] :is(.idn-opt-tx b, .idn-num, .idn-opt-ic) { color: var(--acc); }
-.idn-radio { width: 22px; height: 22px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line2); position: relative; transition: box-shadow .2s; }
-.idn-radio::after { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: var(--acc); transform: scale(0); transition: transform .2s var(--ease); }
-[aria-checked="true"] > .idn-radio { box-shadow: inset 0 0 0 1.5px var(--acc); }
+.idn-opt[aria-checked="true"] :is(.idn-opt-tx b, .idn-num, .idn-opt-ic) { color: var(--acct); }
+/* 單選：一個小凹槽；選中時填滿主色，中間鼓起一顆小圓點（彈一下） */
+.idn-radio { width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--well); box-shadow: var(--inset); position: relative; transition: background .2s var(--ease); }
+.idn-radio::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: var(--cap); box-shadow: 0 1px 2px rgba(0, 0, 0, .22); transform: scale(0); transition: transform .32s var(--spring); }
+[aria-checked="true"] > .idn-radio { background: var(--accfill); }
 [aria-checked="true"] > .idn-radio::after { transform: scale(1); }
 .idn-filepick { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; padding: 8px 16px; border-radius: var(--rsm); font-size: 15px; font-weight: 500; color: var(--ink2);
   border: 1px dashed var(--line2); cursor: pointer; overflow-wrap: anywhere; }
@@ -320,32 +344,34 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 /* ---------- 表單：標籤在上，白色淡填＋細邊；字數只在快到上限時出現 ---------- */
 .idn-field { display: block; margin-top: 20px; }
 .idn-field > span { display: flex; align-items: center; gap: 8px; min-height: 20px; margin: 0 2px 8px; font-size: 13px; line-height: 1.3; font-weight: 500; color: var(--ink2); }
-.idn-field > span em { display: none; margin-left: auto; font-style: normal; font-weight: 400; font-size: 12.5px; color: var(--warn); font-variant-numeric: tabular-nums; }
+.idn-field > span em { display: none; margin-left: auto; font-style: normal; font-weight: 400; font-size: 12.5px; color: var(--warnt); font-variant-numeric: tabular-nums; }
 .idn-field > span em.near { display: block; }
 .idn-field > span .idn-link { margin: -14px 0 -14px auto; font-size: 13px; }
-.idn-field > span i { font-style: normal; font-weight: 400; color: var(--ink3); }
-.idn-in { display: block; width: 100%; min-height: 50px; padding: 0 16px; border: 0; outline: 0; border-radius: 14px; font-size: 16px; line-height: 1.5; color: var(--ink);
-  background: var(--surf); box-shadow: inset 0 0 0 1px var(--line2); transition: box-shadow .2s var(--ease), background .2s var(--ease); -webkit-appearance: none; appearance: none; }
-.idn-in:focus { background: var(--solid); box-shadow: inset 0 0 0 1.5px var(--acc); }
-.idn-in::placeholder { color: var(--ink3); opacity: 1; }
+.idn-field > span i { font-style: normal; font-weight: 400; color: var(--ink2); }
+/* 輸入框：凹槽（上緣暗、下緣一條亮）。焦點＝外面一圈主色 */
+.idn-in { display: block; width: 100%; min-height: 50px; padding: 0 16px; border: 0; outline: 0; border-radius: var(--rsm); font-size: 16px; line-height: 1.5; color: var(--ink);
+  background: var(--well); box-shadow: var(--inset); transition: box-shadow .2s var(--ease); -webkit-appearance: none; appearance: none; }
+.idn-in:focus { box-shadow: var(--inset), 0 0 0 2px var(--acc); }
+.idn-in::placeholder { color: var(--ink2); opacity: .8; }
 .idn-in.ta { padding: 13px 16px; min-height: 96px; line-height: 1.6; resize: vertical; }
-select.idn-in { background-image: linear-gradient(45deg, transparent 50%, var(--ink3) 50%), linear-gradient(135deg, var(--ink3) 50%, transparent 50%); background-position: calc(100% - 22px) 22px, calc(100% - 17px) 22px; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 40px; }
+select.idn-in { background-image: linear-gradient(45deg, transparent 50%, var(--ink2) 50%), linear-gradient(135deg, var(--ink2) 50%, transparent 50%); background-position: calc(100% - 22px) 22px, calc(100% - 17px) 22px; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 40px; }
 .idn-handle { position: relative; }
-.idn-handle b { position: absolute; left: 16px; top: 0; height: 50px; display: grid; place-items: center; font-weight: 400; font-size: 16px; color: var(--ink3); z-index: 1; pointer-events: none; }
+.idn-handle b { position: absolute; left: 16px; top: 0; height: 50px; display: grid; place-items: center; font-weight: 400; font-size: 16px; color: var(--ink2); z-index: 1; pointer-events: none; }
 .idn-handle .idn-in { padding-left: 34px; }
 .idn-hc { display: flex; align-items: center; gap: 6px; min-height: 20px; margin: 8px 2px 0; font-size: 13px; line-height: 1.5; color: var(--ink2); }
 .idn-hc svg { width: 15px; height: 15px; stroke-width: 1.8; }
-.idn-hc.ok { color: var(--ok); } .idn-hc.bad { color: var(--bad); } .idn-hc.warn { color: var(--warn); }
+.idn-hc.ok { color: var(--okt); } .idn-hc.bad { color: var(--badt); } .idn-hc.warn { color: var(--warnt); }
 .idn-help { display: block; margin: 8px 2px 0; font-size: 13px; line-height: 1.6; color: var(--ink2); }
 .idn-grid2 { display: grid; grid-template-columns: 1fr; column-gap: 16px; }
-/* PIN：置中的大字距圓點，底下一條細線 */
+/* PIN：一個深一點的凹槽，裡面是置中的大字距圓點 */
 .idn-pin { display: block; margin-top: 24px; }
 .idn-pin > span { display: block; font-size: 13px; line-height: 1.5; font-weight: 500; color: var(--ink2); text-align: center; }
-.idn-pin-in { display: block; width: 100%; max-width: 280px; height: 60px; margin: 2px auto 0; padding: 0 0 0 .5em; border: 0; outline: 0; border-radius: 0; background: none; -webkit-appearance: none; appearance: none;
-  font-size: 30px; line-height: 60px; font-weight: 500; letter-spacing: .5em; text-align: center; color: var(--ink); caret-color: var(--acc); font-variant-numeric: tabular-nums;
-  box-shadow: inset 0 -1px 0 var(--line2); transition: box-shadow .2s var(--ease); }
-#idn .idn-pin-in:focus { outline: 0; box-shadow: inset 0 -1.5px 0 var(--acc); }
-.idn-pin-in::placeholder { font-size: 14px; font-weight: 400; letter-spacing: .08em; color: var(--ink3); opacity: 1; }
+.idn-pin-in { display: block; width: 100%; max-width: 264px; height: 60px; margin: 10px auto 0; padding: 0 0 0 .5em; border: 0; outline: 0; border-radius: 20px; -webkit-appearance: none; appearance: none;
+  font-size: 28px; line-height: 60px; font-weight: 500; letter-spacing: .5em; text-align: center; color: var(--ink); caret-color: var(--acc); font-variant-numeric: tabular-nums;
+  background: var(--well); box-shadow: var(--insetdeep); transition: box-shadow .2s var(--ease); }
+#idn .idn-pin-in:focus { outline: 0; box-shadow: var(--insetdeep), 0 0 0 2px var(--acc); }
+html.wk-night #idn :is(.idn-in, .idn-pin-in):not(:focus) { box-shadow: var(--inset), 0 0 0 1px var(--line2); }   /* 夜：凹槽在深色底上不明顯，補一圈細線 */
+.idn-pin-in::placeholder { font-size: 14px; font-weight: 400; letter-spacing: .08em; color: var(--ink2); opacity: .8; }
 .idn-pinrow { padding-bottom: 20px; border-bottom: 1px solid var(--line); }
 .idn-pinrow .idn-pin { margin-top: 16px; }
 .idn-pinrow .idn-fine { margin-top: 16px; text-align: center; }
@@ -353,33 +379,41 @@ select.idn-in { background-image: linear-gradient(45deg, transparent 50%, var(--
 /* ---------- 開關 ---------- */
 .idn-set { border-top: 1px solid var(--line); }
 .idn-tog { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 68px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
-.idn-sw { position: relative; flex: none; width: 50px; height: 30px; border-radius: 15px; background: var(--line2); transition: background .2s var(--ease); }
-.idn-sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px var(--scrim); transition: transform .22s var(--ease); }   /* 開關的圓鈕：淺色、夜都用白 */
-[aria-checked="true"] > .idn-sw { background: var(--acc); }
+/* 開關：深凹槽的軌道＋鼓起的圓鈕；打開＝軌道填主色，圓鈕彈過去 */
+.idn-sw { position: relative; flex: none; width: 52px; height: 32px; border-radius: 16px; background: var(--well); box-shadow: var(--insetdeep); transition: background-color .25s var(--ease); }
+.idn-sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--cap); box-shadow: var(--puff); transition: transform .34s var(--spring); }
+[aria-checked="true"] > .idn-sw { background: var(--accfill); }
 [aria-checked="true"] > .idn-sw::after { transform: translateX(20px); }
+/* 分段控制（誰看得到）：一條凹槽裡三顆，選中的是鼓起的白膠囊。有 motion.js 時膠囊會像水滴流到新的那一顆（data-wk-capsule） */
+.idn-segc { position: relative; isolation: isolate; display: flex; padding: 4px; border-radius: 999px; background: var(--well); box-shadow: var(--inset); }
+#idn .idn-segc > button { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; text-align: center;
+  font-size: 15px; line-height: 1.2; font-weight: 500; color: var(--ink2); color: color-mix(in srgb, var(--ink2) 55%, var(--ink)); transition: color .2s var(--ease); }
+.idn-segc > button svg { width: 17px; height: 17px; }
+#idn .idn-segc > button[aria-checked="true"] { font-weight: 600; color: var(--ink); background: var(--cap); box-shadow: var(--puff); }
+.idn-segnote { margin: 12px 4px 0; font-size: 13px; line-height: 1.6; color: var(--ink2); }
 
 /* ---------- 刪除：會移除什麼、不受影響的是什麼 ---------- */
 .idn-two { display: grid; grid-template-columns: 1fr; gap: 0 28px; }
 .idn-two h3 { margin: 32px 2px 10px; font-size: 13px; line-height: 1.3; font-weight: 500; color: var(--ink2); }
-.idn-two .gone h3 { color: var(--bad); }
+.idn-two .gone h3 { color: var(--badt); }
 .idn-dash { list-style: none; border-top: 1px solid var(--line); }
 .idn-dash li { display: flex; gap: 12px; padding: 11px 2px; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.5; color: var(--ink); }
 .idn-dash li::before { content: '—'; flex: none; color: var(--ink3); }
 .idn-check { display: flex; align-items: flex-start; gap: 12px; margin-top: 20px; min-height: 44px; padding: 10px 2px; cursor: pointer; font-size: 15px; line-height: 1.6; color: var(--ink); position: relative; }
 .idn-check input { position: absolute; opacity: 0; width: 24px; height: 24px; margin: 0; }
-.idn-check i { flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 7px; display: grid; place-items: center; color: transparent; box-shadow: inset 0 0 0 1.5px var(--line2); transition: background .2s, color .2s, box-shadow .2s; }
+.idn-check i { flex: none; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; color: transparent; background: var(--well); box-shadow: var(--inset); transition: background .2s var(--ease), color .2s var(--ease); }
 .idn-check i svg { width: 15px; height: 15px; stroke-width: 2; }
-.idn-check input:checked + i { color: var(--btnink); background: var(--btn); box-shadow: none; }
+.idn-check input:checked + i { color: var(--accink); background: var(--accfill); }
 .idn-check input:focus-visible + i { outline: 2px solid var(--acc); outline-offset: 2px; }
 /* 最近刪除 */
 .idn-delrow { display: flex; align-items: flex-start; gap: 14px; padding: 16px 2px 6px; }
 .idn-delrow .idn-av { opacity: .6; margin-top: 2px; }
 .idn-delrow .idn-row-tx > small b { font-weight: 500; color: var(--ink); }
-.idn-delrow .idn-row-tx > small b.bad { color: var(--bad); }
+.idn-delrow .idn-row-tx > small b.bad { color: var(--badt); }
 .idn-delrow-act { display: flex; gap: 22px; margin-top: 2px; }
 /* 操作紀錄 */
 .idn-audit { display: flex; align-items: baseline; gap: 16px; padding: 14px 2px; }
-.idn-audit time { flex: none; font-size: 13px; color: var(--ink3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.idn-audit time { flex: none; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- 底部面板 ---------- */
 .idn-sheetwrap { position: absolute; inset: var(--vt) 0 var(--kb); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
@@ -397,7 +431,7 @@ select.idn-in { background-image: linear-gradient(45deg, transparent 50%, var(--
 .idn-sh-arrow svg { width: 18px; height: 18px; }
 .idn-sheet h3 { font: 700 21px/1.4 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; text-wrap: balance; }
 .idn-sh-p { margin-top: 8px; font-size: 15px; line-height: 1.6; color: var(--ink2); overflow-wrap: anywhere; }
-.idn-sh-p b { font-weight: 600; color: var(--bad); }
+.idn-sh-p b { font-weight: 600; color: var(--badt); }
 .idn-sheet .idn-msg { text-align: center; }
 .idn-sheet .idn-msg.warn { text-align: left; }
 /* 按鈕黏在面板底：內容長、或鍵盤把面板擠矮的時候，主要按鈕都還在手邊 */

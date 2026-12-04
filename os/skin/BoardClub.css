@@ -135,3 +135,20 @@ html.wk #bgc .bgc-search .bg-input { border-radius: 10px; }
 html.wk #bgc .bgc-seat-act .bg-link { border-radius: 10px; box-shadow: none; background: var(--wk-surface-2); color: var(--wk-ink); }
 html.wk #bgc .bgc-seat.is-you-badge .bgc-seat-main b::after { border-radius: 6px; color: var(--wk-acc); background: var(--wk-acc-soft); }
 html.wk #bgc .bgc-ok { color: var(--wk-ok); }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
+/* 底部分頁、頁內分頁：選中＝淡淡凹下去的主色膠囊（原本的黃銅細線交給膠囊） */
+html.wk .bg-root .bg-tab { border-radius: 999px; }
+html.wk .bg-root .bg-seg.wk-capbox { gap: 2px; padding: 4px 0; }
+html.wk .bg-root .bg-seg.wk-capbox .bg-seg-tab { min-height: 36px; border-radius: 999px; }
+html.wk .bg-root .bg-seg.wk-capbox .bg-seg-tab[aria-selected="true"] { color: var(--wk-acc); }
+html.wk .bg-root .bg-seg.wk-capbox .bg-seg-tab::after { display: none; }
+/* 開關 */
+html.wk .bg-root .bg-switch { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk .bg-root .bg-switch[aria-checked="true"] { background: var(--wk-acc-fill); }
+html.wk .bg-root .bg-switch::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+/* 主要按鈕：果凍質感 */
+html.wk .bg-root .bg-btn.is-primary { color: var(--wk-btn-ink); background: var(--wk-btn); box-shadow: var(--wk-btn-shadow); border-radius: var(--wk-btn-r); }
+html.wk #bgc .bgc-go { box-shadow: var(--wk-btn-shadow); border-radius: var(--wk-btn-r); }
+/* 輸入框、搜尋：凹槽 */
+html.wk .bg-root .bg-input { background: var(--wk-well); box-shadow: var(--wk-inset); }

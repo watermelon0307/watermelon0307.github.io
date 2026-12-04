@@ -20,7 +20,6 @@
 body{margin:0}
 a{color:inherit;text-decoration:none}a:hover{color:inherit}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .25s,background .3s}
-button:active{transform:scale(.93)}
 input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
 .ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -34,11 +33,12 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
 @keyframes tw{0%,100%{opacity:.25}50%{opacity:1}}
 @keyframes pop0{0%{transform:scale(0) rotate(-25deg)}55%{transform:scale(1.22) rotate(8deg)}78%{transform:scale(.92) rotate(-3deg)}100%{transform:none}}
 @keyframes pop1{0%{transform:scale(0) rotate(-25deg)}55%{transform:scale(1.22) rotate(8deg)}78%{transform:scale(.92) rotate(-3deg)}100%{transform:none}}
-@keyframes wig{0%,100%{transform:scale(1.12) rotate(-7deg)}50%{transform:scale(1.12) rotate(7deg)}}
+@keyframes wig{0%,100%{transform:scale(1.12)}25%{transform:scale(1.12) rotate(-7deg)}75%{transform:scale(1.12) rotate(7deg)}}
 @keyframes brt{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.08);opacity:.55}}
 @keyframes bob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-3px) rotate(4deg)}}
 .pop0{animation:pop0 .62s cubic-bezier(.2,.8,.3,1) both}.pop1{animation:pop1 .62s cubic-bezier(.2,.8,.3,1) both}
-.wig{animation:wig 1.2s ease-in-out infinite}.brt{animation:brt 2.2s ease-in-out infinite}.bob{animation:bob 2.6s ease-in-out infinite}
+.wig{animation:wig .9s ease-in-out 2}.brt{animation:brt 2.2s ease-in-out 2}.bob{animation:bob 2.6s ease-in-out 2}
+@media (prefers-reduced-motion:reduce){.wig,.brt,.bob,.pop0,.pop1{animation:none}}
 </style>
 </helmet>
 <div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--wk-ink); background: var(--wk-bg)">
@@ -116,7 +116,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
         <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 6px">
           <sc-for list="{{pk.beans}}" as="b" hint-placeholder-count="8">
             <button sc-camel-on-click="{{b.pick}}" aria-label="{{b.name}}" aria-pressed="{{b.on}}" style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 4px; font-size: 13.5px; font-weight: 600; color: var(--wk-ink)">
-              <svg aria-hidden="true" sc-camel-view-box="0 0 70 70" width="70" height="70" style="position: absolute; left: 50%; top: 2px; margin-left: -35px; overflow: visible; opacity: {{b.ring}}; transition: opacity .25s; pointer-events: none"><path d="M14 40c-4-14 8-28 24-27 15 1 24 12 20 26-4 13-20 18-32 14-8-3-13-9-9-17" fill="none" stroke="#8FC0FF" stroke-width="2.2" stroke-linecap="round"></path></svg>
+              <svg aria-hidden="true" sc-camel-view-box="0 0 70 70" width="70" height="70" style="position: absolute; left: 50%; top: 2px; margin-left: -35px; overflow: visible; opacity: {{b.ring}}; transition: opacity .25s; pointer-events: none"><path d="M14 40c-4-14 8-28 24-27 15 1 24 12 20 26-4 13-20 18-32 14-8-3-13-9-9-17" fill="none" stroke="var(--wk-acc-fill)" stroke-width="2.2" stroke-linecap="round"></path></svg>
               <span class="{{b.cls}}" style="display: block; width: 56px; height: 56px; transform: {{b.t}}; transition: transform .35s cubic-bezier(.3,1.6,.5,1)">
                 <svg aria-hidden="true" sc-camel-view-box="0 0 48 48" width="56" height="56" style="display: block; overflow: visible"><g><path d="{{b.body}}" fill="{{b.c}}" stroke="{{b.e}}" stroke-width="1.8" stroke-dasharray="{{b.dash}}"></path><ellipse cx="14.5" cy="31" rx="3.3" ry="2" fill="#F27C86" opacity="{{b.blush}}"></ellipse><ellipse cx="33.5" cy="31" rx="3.3" ry="2" fill="#F27C86" opacity="{{b.blush}}"></ellipse><path d="{{b.eyes}}" fill="{{b.ef}}" stroke="#1B2140" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{b.hl}}" fill="#FFFFFF"></path><path d="{{b.mouth}}" fill="{{b.mf}}" stroke="#1B2140" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{b.acc}}" fill="{{b.af}}" stroke="{{b.as}}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></g></svg>
               </span>
@@ -244,7 +244,7 @@ class Component extends DCLogic {
     const body = square ? this.SQUARE : this.ROUND;
     if (mood === null || mood === undefined || mood < 0) {
       const t = kind === 'today';
-      return { body, c: 'none', e: t ? '#6E93BA' : 'rgba(110,140,175,.4)', dash: '3.2 3.4', blush: 0, eyes: 'M0 0', ef: 'none', hl: 'M0 0', mouth: 'M0 0', mf: 'none', acc: t ? 'M24 20.5v10M19 25.5h10' : 'M0 0', af: 'none', as: t ? '#6E93BA' : 'none' };
+      return { body, c: 'none', e: t ? 'var(--wk-acc)' : 'var(--wk-line-2)', dash: '3.2 3.4', blush: 0, eyes: 'M0 0', ef: 'none', hl: 'M0 0', mouth: 'M0 0', mf: 'none', acc: t ? 'M24 20.5v10M19 25.5h10' : 'M0 0', af: 'none', as: t ? 'var(--wk-acc)' : 'none' };
     }
     const M = this.MOODS[mood];
     return { body, c: M.c, e: M.e, dash: 'none', blush: M.blush, eyes: M.eyes, ef: M.ef, hl: M.hl, mouth: M.mouth, mf: M.mf, acc: M.acc, af: M.af, as: M.as };

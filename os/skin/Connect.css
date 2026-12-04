@@ -59,3 +59,13 @@ html.wk #cnroot .cn-steps li::marker { color: var(--wk-acc); font-family: var(--
   html.wk #cnroot .cn-item { background: var(--wk-surface); }
   html.wk #cnroot .cn-item + .cn-item { box-shadow: none; }
 }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
+/* 開關：凹槽軌道、打開＝主色填色、鼓起的圓鈕、彈簧 */
+html.wk #cnroot .cn-sw { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #cnroot :is([aria-checked="true"] > .cn-sw, .cn-sw[aria-checked="true"]) { background: var(--wk-acc-fill); }
+html.wk #cnroot .cn-sw::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+/* 輸入：凹槽 */
+html.wk #cnroot .cn-field input { background: var(--wk-well); box-shadow: var(--wk-inset); }
+/* 主要按鈕：果凍質感 */
+html.wk #cnroot :is(.cn-add, .cn-go) { border-radius: var(--wk-btn-r); background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }

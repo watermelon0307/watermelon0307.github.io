@@ -87,7 +87,7 @@
   background: linear-gradient(180deg, #EBD7AE 0%, #D5BD94 48%, #B99C6D 100%);
   box-shadow: inset 0 1px 0 rgba(255, 246, 225, .7), inset 0 -1px 0 rgba(90, 62, 30, .35), 0 10px 26px -12px rgba(213, 189, 148, .55), 0 0 0 .6px rgba(255, 232, 190, .5);
   transition: transform .18s var(--ease), filter .2s; }
-.ww-btn:active:not([disabled]) { transform: scale(.97); filter: brightness(1.08); }
+.ww-btn:active:not([disabled]) { filter: brightness(1.08); }
 .ww-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .ww-btn.ghost { color: var(--gold); background: rgba(33, 27, 41, .66); box-shadow: inset 0 0 0 .7px var(--line3), 0 8px 22px -14px rgba(0, 0, 0, .8); }
 .ww-btn.wolf { color: #F7E8EC; background: linear-gradient(180deg, #B7647C, #8E4459); box-shadow: inset 0 1px 0 rgba(255, 220, 230, .35), 0 10px 26px -12px rgba(157, 82, 104, .7), 0 0 0 .6px rgba(240, 180, 200, .4); }
@@ -996,12 +996,9 @@ button.ww-chip::before { content: ""; position: absolute; inset: -5px -3px; }
 #ww { --spring: cubic-bezier(.34, 1.56, .64, 1); --glide: cubic-bezier(.22, 1, .36, 1); }
 /* 按鈕：按下縮一點、放開回彈 */
 .ww-btn { transition: transform .32s var(--spring), filter .25s ease, box-shadow .3s ease, opacity .3s ease; }
-.ww-btn:active:not([disabled]) { transform: scale(.955); transition-duration: .08s; }
 .ww-btn[disabled] { transition: opacity .35s ease, filter .35s ease; }
 .ww-ic { transition: transform .32s var(--spring), background .25s ease, box-shadow .25s ease; }
-.ww-ic:active { transform: scale(.9); transition-duration: .08s; }
 .ww-chip { transition: transform .3s var(--spring), background .25s ease, color .25s ease, box-shadow .25s ease; }
-.ww-chip:active { transform: scale(.94); transition-duration: .08s; }
 /* 下方區塊：換成另一種內容時，一塊一塊由下往上浮進來 */
 .ww-slot.swap > * { animation: wwSlotIn .46s var(--glide) both; }
 .ww-slot.swap > *:nth-child(2) { animation-delay: .06s; }
@@ -1018,7 +1015,6 @@ button.ww-chip::before { content: ""; position: absolute; inset: -5px -3px; }
 .ww-seat .ring { transition: box-shadow .45s var(--glide), transform .45s var(--spring); }
 .ww-seat .ww-av { transition: filter .6s ease, box-shadow .4s ease; box-shadow: 0 8px 16px -8px rgba(0, 0, 0, .85); }
 .ww-seat .ww-av.me { box-shadow: inset 0 0 0 1px var(--gold-hi), 0 0 12px -2px rgba(213, 189, 148, .6), 0 8px 16px -8px rgba(0, 0, 0, .85); }
-.ww-seat.sel:active .ring { transform: scale(.93); transition-duration: .08s; }
 .ww-seat.sel:not(.picked) .ring { animation: wwSel 2.4s ease-in-out infinite; }
 @keyframes wwSel { 50% { box-shadow: 0 0 0 1px rgba(213, 189, 148, .85), 0 0 0 6px rgba(213, 189, 148, .07), 0 0 16px rgba(213, 189, 148, .22); } }
 .ww-seat.picked .ring { transform: scale(1.1); }
@@ -1053,7 +1049,6 @@ button.ww-chip::before { content: ""; position: absolute; inset: -5px -3px; }
 .ww-voice[data-m="on"] .seg .thumb { transform: translateX(0); background: linear-gradient(180deg, #B7647C, #8E4459); box-shadow: 0 0 16px rgba(157, 82, 104, .7), inset 0 1px 0 rgba(255, 220, 230, .3); }
 .ww-voice[data-m="type"] .seg .thumb { transform: translateX(200%); background: linear-gradient(180deg, #EBD7AE, #C9AD80); box-shadow: inset 0 1px 0 rgba(255, 246, 225, .6); }
 .ww-voice .seg .vb { position: relative; height: 30px; padding: 0; justify-content: center; border-radius: 15px; background: none !important; box-shadow: none !important; transition: color .3s ease, transform .3s var(--spring); }
-.ww-voice .seg .vb:active { transform: scale(.94); transition-duration: .08s; }
 .ww-voice[data-m="off"] .vb.off { color: var(--ink); }
 .ww-voice[data-m="on"] .vb.on { color: #fff; }
 .ww-voice[data-m="type"] .vb.type { color: #1C1410; }
@@ -1124,7 +1119,6 @@ button.ww-chip::before { content: ""; position: absolute; inset: -5px -3px; }
   border-radius: 15px; color: var(--gold-hi); background: rgba(12, 10, 16, .52); box-shadow: inset 0 0 0 .6px var(--line2); transition: transform .3s var(--spring), opacity .4s ease; }
 .ww-thcam svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .ww-thcam small { font: 500 8.5px/1 var(--serif); letter-spacing: .1em; color: var(--gold-lo); white-space: nowrap; }
-.ww-thcam:active { transform: scale(.92); transition-duration: .08s; }
 /* 開場浮層：載入時是暗的；劇場開演後整片透明（沒有毛玻璃），只在下半部墊一層暗色放文字與按鈕 */
 #ww .ww-over.thop { place-items: stretch; background-color: rgba(8, 6, 11, .92); -webkit-backdrop-filter: none; backdrop-filter: none; transition: background-color .9s var(--ease); }
 #ww .ww-over.thop.clear { background-color: rgba(8, 6, 11, 0); pointer-events: none; }

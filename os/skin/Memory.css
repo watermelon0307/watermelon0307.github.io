@@ -18,7 +18,7 @@ html.wk #mroot .mm-view.mm-in > * { animation-duration: .24s; }
 
 /* 頂部：返回鈕、角色名（上方不放英文小字） */
 html.wk #mroot .mm-top { grid-template-columns: 40px 1fr 40px; padding: 14px 16px 0; background: linear-gradient(180deg, var(--wk-bg1) 62%, transparent); }
-html.wk #mroot .mm-ic { width: 36px; height: 36px; border-radius: 18px; color: var(--wk-ink); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); }
+html.wk #mroot .mm-ic { width: 36px; height: 36px; border-radius: 18px; color: var(--wk-ink); background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); }
 html.wk #mroot .mm-ic svg { width: 18px; height: 18px; }
 html.wk #mroot .mm-av { background: none; }
 html.wk #mroot .mm-av img { width: 32px; height: 32px; border-radius: 16px; box-shadow: none; }
@@ -184,8 +184,20 @@ html.wk #mroot .mm-frame.on { box-shadow: inset 0 0 0 1.5px var(--wk-acc), var(-
 html.wk #mroot .mm-tl::before { background: var(--wk-line-2); }
 html.wk #mroot .mm-ic:active, html.wk #mroot .mm-pick:active { background: var(--wk-surface-2); }
 html.wk #mroot .mm-sheet { background: var(--wk-surface-solid); }
-html.wk #mroot .mm-sw2::after { box-shadow: 0 1px 4px rgba(40, 54, 72, .25); }
+html.wk #mroot .mm-sw2::after { box-shadow: var(--wk-puff); }
 /* 標題用宋體 */
 html.wk #mroot .mm-whot b, html.wk #mroot .mm-empty b, html.wk #mroot :is(.mm-obs h3, .mm-paper h3, .mm-st, .mm-big) { font-family: var(--wk-serif); letter-spacing: .02em; }
 html.wk #mroot .mm-head h1 { font-family: var(--wk-serif); }
 html.wk #mroot .mm-stats b { font-family: var(--wk-serif); font-weight: 600; }
+/* v2.1 材質（只用在控制項上）：分區／篩選／時間軸／類型／重要程度／保存期限由 motion.js 的流體膠囊代替選中底色（data-wk-capsule＋wk-cap-soft）。
+   開關＝深凹槽＋膨膨的圓鈕（彈簧）；搜尋、輸入框＝凹槽；主按鈕＝膠囊＋按鈕陰影。卡片、列不加內陰影。 */
+html.wk #mroot .mm-sw2 { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #mroot .mm-tog[aria-checked="true"] .mm-sw2 { background: var(--wk-acc-fill); }
+html.wk #mroot .mm-sw2::after, html.wk #mroot .mm-tog[aria-checked="true"] .mm-sw2::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+html.wk #mroot .mm-search { background: var(--wk-well); box-shadow: var(--wk-inset); border-radius: 999px; }
+html.wk #mroot .mm-search input { font-size: 16px; }
+html.wk #mroot .mm-search:focus-within { outline: 2px solid var(--wk-acc); outline-offset: 1px; }
+html.wk #mroot :is(.mm-field textarea, .mm-field input, .mm-field select, .mm-paper .add input) { background: var(--wk-well); box-shadow: var(--wk-inset); font-size: 16px; }
+html.wk #mroot :is(.mm-btn.pri, .mm-btn.gold, .mm-fab) { border-radius: var(--wk-btn-r); box-shadow: var(--wk-btn-shadow); }
+html.wk #mroot .mm-sfoot .mm-btn { border-radius: var(--wk-btn-r); }
+html.wk #mroot .mm-tabs .mm-chip.on, html.wk #mroot .mm-seg .mm-chip.on { color: var(--wk-acc); }

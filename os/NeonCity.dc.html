@@ -19,7 +19,6 @@
 body{margin:0}
 a{color:#F2F4FF;text-decoration:none}a:hover{color:#FFFFFF}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .25s,background .3s,color .3s,box-shadow .3s}
-button:active,a.tap:active{transform:scale(.95)}
 button:disabled{cursor:default;opacity:.42}
 input{font:inherit;color:inherit}input::placeholder{color:#7F88AE}
 .ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
@@ -127,7 +126,6 @@ input{font:inherit;color:inherit}input::placeholder{color:#7F88AE}
 .hbsweep{position:absolute;left:46px;top:46px;width:300px;height:300px;border-radius:50%;background:conic-gradient(from 0deg,rgba(143,188,255,0) 0deg,rgba(143,188,255,.14) 50deg,rgba(143,188,255,0) 70deg);animation:spin 9s linear infinite}
 .hbflow{animation:hbDash 2.4s linear infinite}
 .hbnode{position:absolute;width:72px;height:72px;margin:-36px 0 0 -36px;transition:transform .55s cubic-bezier(.3,1.5,.5,1)}
-.hbnode:active{transform:scale(.92)!important}
 .hborb{position:absolute;left:8px;top:8px;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;transition:box-shadow .45s;animation:hbFloat 5s ease-in-out infinite}
 .hbnode:nth-child(odd) .hborb{animation-delay:-2.5s}
 .hblab{position:absolute;left:50%;top:70px;transform:translateX(-50%);text-align:center;white-space:nowrap;pointer-events:none}
@@ -292,7 +290,6 @@ input{font:inherit;color:inherit}input::placeholder{color:#7F88AE}
 .hbflash{position:absolute;inset:0;background:#FFFFFF;opacity:0;pointer-events:none}
 .hbshut{position:relative;width:64px;height:64px;flex:none;border-radius:32px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 3px #FFFFFF}
 .hbshut i{position:absolute;left:8px;top:8px;width:48px;height:48px;border-radius:24px;background:linear-gradient(140deg,#FFFFFF,#E6ECFF);transition:transform .15s}
-.hbshut:active i{transform:scale(.86)}
 .hbshot{width:92px;flex:none;padding:6px 6px 8px;box-sizing:border-box;border-radius:10px;background:#F4F1EA;color:#2A2433;text-align:center;box-shadow:0 10px 22px -12px rgba(0,0,0,.8)}
 .hbshot i{display:block;height:62px;border-radius:5px}
 .hbshot b{display:block;margin-top:6px;font-size:11px}
@@ -1457,7 +1454,7 @@ input{font:inherit;color:inherit}input::placeholder{color:#7F88AE}
         <section role="dialog" aria-label="背包與旅行手帳" class="hbsheet" style="max-height: 640px; overflow-y: auto">
           <span aria-hidden="true" class="hbgrab"></span>
           <b style="display: block; margin-bottom: 12px; font-size: 18px">背包與收藏</b>
-          <div role="tablist" aria-label="背包分頁" style="display: flex; gap: 6px"><sc-for list="{{hub.btabs}}" as="t" hint-placeholder-count="3"><button role="tab" aria-selected="{{t.on}}" sc-camel-on-click="{{t.go}}" class="hbchip" style="flex: 1; justify-content: center; background: {{t.bg}}; color: {{t.c}}">{{t.n}}</button></sc-for></div>
+          <div role="tablist" aria-label="背包分頁" data-wk-capsule="nc-bag" style="display: flex; gap: 6px"><sc-for list="{{hub.btabs}}" as="t" hint-placeholder-count="3"><button role="tab" aria-selected="{{t.on}}" sc-camel-on-click="{{t.go}}" class="hbchip" style="flex: 1; justify-content: center; background: {{t.bg}}; color: {{t.c}}">{{t.n}}</button></sc-for></div>
           <sc-if value="{{hub.isBagT}}" hint-placeholder-val="{{true}}"><div class="hbin">
             <sc-if value="{{hub.hasBag}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px"><sc-for list="{{hub.bag}}" as="b" hint-placeholder-count="3"><div class="hbitem"><b>{{b.n}}</b><span>{{b.d}}</span></div></sc-for></div></sc-if>
             <sc-if value="{{hub.noBag}}" hint-placeholder-val="{{true}}"><div class="hbempty">還沒有收集到物品，去城市裡逛逛吧</div></sc-if>

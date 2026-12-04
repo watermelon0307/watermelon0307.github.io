@@ -82,3 +82,20 @@ html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valenti
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .dv-pan { background: var(--wk-surface); box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow); }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .dv-pan .x { background: var(--wk-surface-2); box-shadow: none; }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .dv-rl textarea { background: var(--wk-surface-2); box-shadow: none; }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數）──
+   和上面一樣只在沒有開場主題（vapor／christmas／valentine／gothic）時套用；device-page.js 的 data-wk-capsule-on 帶著同一個條件。 */
+/* 單選 chip（連續用多久提醒、誰來提醒）：選中＝淡淡凹下去的主色膠囊＋主色字 */
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .chips.wk-capbox > .wk-cap { background: var(--wk-acc-soft); box-shadow: var(--wk-inset); }
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .chips.wk-capbox > .chip { border-radius: 999px; }
+/* 分段控制：凹槽 */
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .seg { border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+/* 開關：凹槽軌道、打開＝主色填色、鼓起的圓鈕、彈簧 */
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .sw { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .sw:checked { background: var(--wk-acc-fill); }
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .sw::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+/* 輸入：凹槽 */
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .inp input { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .inp input:focus { box-shadow: var(--wk-inset), inset 0 0 0 1.5px var(--wk-acc); }
+/* 主要按鈕：果凍質感 */
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .btn.p { border-radius: var(--wk-btn-r); background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }

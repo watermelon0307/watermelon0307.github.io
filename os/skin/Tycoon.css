@@ -10,10 +10,10 @@ html.wk:not(.wk-night) { color-scheme: light; }
 html.wk body { background: var(--wk-bg); }
 
 /* 頂部：分段＝淡灰藍槽上的白色小膠囊；聲音＝38px 白玻璃圓鈕 */
-html.wk .modes { padding: 3px; border: 0; background: var(--wk-glass); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk .modes { padding: 3px; border: 0; background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
 html.wk .modes button { min-height: 32px; color: var(--wk-ink-2); transition-duration: .2s; }
-html.wk .modes button[aria-selected=true] { color: var(--wk-ink); font-weight: 600; background: var(--wk-surface-solid); box-shadow: 0 1px 3px rgba(40, 54, 72, .14); }
-html.wk .ib { width: 38px; height: 38px; border: 0; color: var(--wk-ink-2); background: var(--wk-glass); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk .modes button[aria-selected=true] { color: var(--wk-ink); font-weight: 600; background: var(--wk-cap); box-shadow: var(--wk-puff); }
+html.wk .ib { width: 38px; height: 38px; border: 0; color: var(--wk-ink-2); background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
 html.wk .ib svg { width: 18px; height: 18px; }
 html.wk .ib[aria-pressed=false] { color: var(--wk-ink-3); }
 
@@ -43,3 +43,8 @@ html.wk[data-world] .top :is(.modes, .ib) { box-shadow: none; -webkit-backdrop-f
 html.wk[data-world] .top .ib { color: var(--wink); }
 html.wk[data-world] .top .modes button { color: var(--wsub); }
 html.wk[data-world] .top .modes button[aria-selected=true] { color: var(--wbg); background: var(--wink); }
+/* v2.1：擲骰子／大富翁切換＝凹槽＋流體膠囊（motion.js 由 Tycoon.html 自己載）；進到世界裡，膠囊換成世界的墨色。
+   這頁沒有 bridge.js，沒有全域的按壓彈縮，所以 tycoon.css 自己的 :active 縮放保留。主按鈕＝按鈕陰影。 */
+html.wk:not([data-world]) .modes { background: var(--wk-well); box-shadow: var(--wk-inset); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk[data-world] .top .modes > .wk-cap { background: var(--wink); box-shadow: none; }
+html.wk .roll { border-radius: var(--wk-btn-r); box-shadow: var(--wk-btn-shadow); }

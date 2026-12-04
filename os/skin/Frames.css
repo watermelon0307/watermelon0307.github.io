@@ -54,3 +54,29 @@ html.wk #fsroot .inp::placeholder { color: var(--wk-ink-3); }
 html.wk #fsroot .sheet { background: var(--wk-scrim); }
 html.wk #fsroot .sheet .sh { background: var(--wk-glass); box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
 html.wk #fsroot .toast { background: var(--wk-surface-solid); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
+/* 分類分頁：選中＝淡淡凹下去的主色膠囊＋墨色字（原本的短線交給膠囊） */
+html.wk #fsroot .tabs.wk-capbox .tab[aria-selected="true"]::after { content: none; }
+html.wk #fsroot .tabs .tab { border-radius: 999px; }
+html.wk #fsroot .tabs .tab[aria-selected="true"] { color: var(--wk-acc); }
+/* 分段控制：凹槽＋鼓起的白膠囊 */
+html.wk #fsroot .seg { border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #fsroot .seg button { border-radius: 999px; }
+/* 單選 chip（系列、稀有度、材質、字型、格式、尺寸…）：選中＝淡淡凹下去的主色膠囊＋主色字 */
+html.wk #fsroot .chips.wk-capbox > .wk-cap { background: var(--wk-acc-soft); box-shadow: var(--wk-inset); }
+html.wk #fsroot .chips.wk-capbox > .chip { border-radius: 999px; }
+/* 開關：凹槽軌道、打開＝主色填色、鼓起的圓鈕、彈簧 */
+html.wk #fsroot .sw { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #fsroot .sw:checked { background: var(--wk-acc-fill); }
+html.wk #fsroot .sw::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+/* 滑桿：凹槽軌道（已調的部分＝主色填色）＋鼓起的圓鈕 */
+html.wk #fsroot .rng input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--wk-acc-fill) var(--p, 50%), var(--wk-well) var(--p, 50%)); box-shadow: var(--wk-inset); }
+html.wk #fsroot .rng input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #fsroot .rng input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--wk-acc-fill); }
+html.wk #fsroot .rng input::-webkit-slider-thumb { margin-top: -7px; background: var(--wk-cap); box-shadow: var(--wk-puff); }
+html.wk #fsroot .rng input::-moz-range-thumb { background: var(--wk-cap); box-shadow: var(--wk-puff); }
+/* 輸入：凹槽 */
+html.wk #fsroot .inp { background: var(--wk-well); box-shadow: var(--wk-inset); }
+/* 主要按鈕：果凍質感 */
+html.wk #fsroot .btn.p { border-radius: var(--wk-btn-r); background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }

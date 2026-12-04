@@ -93,7 +93,7 @@
 .bgt-roll { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 76px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--bg-brass2); font: 600 12px/1 var(--bg-sans); letter-spacing: .3em; text-indent: .3em; -webkit-tap-highlight-color: transparent; }
 .bgt-roll i { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px; color: #241D12; background: radial-gradient(120% 100% at 30% 20%, #F6E7BE, var(--bg-brass2) 45%, var(--bg-brass) 75%, var(--bg-brass3)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -3px 0 rgba(0, 0, 0, .18), 0 10px 20px -8px rgba(0, 0, 0, .9), 0 0 0 1px rgba(142, 118, 80, .6); transform: rotate(-8deg); transition: transform var(--bg-t-press) var(--bg-ease); }
 .bgt-roll i svg { width: 30px; height: 30px; stroke-width: 1.8; }
-.bgt-roll:active i { transform: rotate(-8deg) scale(.94); }
+.bgt-roll:active i { transform: rotate(-8deg); }
 .bgt-roll:focus-visible i { outline: 2px solid var(--bg-brass2); outline-offset: 3px; }
 .bgt-dock.has-roll .bgt-hand { margin-right: 92px; }
 .bgt-dock.has-roll .bgt-hand.is-empty + .bgt-rollbox { position: relative; right: auto; bottom: auto; align-self: center; margin-bottom: 8px; }

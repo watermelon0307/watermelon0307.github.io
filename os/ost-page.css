@@ -55,7 +55,6 @@
 .hero .ctl { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .hero .st { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.55; color: #C9D6F5; }
 .pp { flex: none; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; color: #0B0A24; background: linear-gradient(135deg, #fff, color-mix(in srgb, var(--a) 60%, #fff)); box-shadow: 0 12px 26px -12px var(--a), inset 0 -2px 6px rgba(0, 0, 0, .12); transition: transform .2s; }
-.pp:active { transform: scale(.94); }
 .pp svg { width: 22px; height: 22px; fill: currentColor; }
 .pp[disabled] { opacity: .4; }
 
@@ -123,7 +122,6 @@
 .tag.def { color: var(--mint); background: rgba(127, 227, 189, .14); }
 
 .btn { min-height: 46px; padding: 0 16px; border-radius: 23px; font-size: 14px; font-weight: 750; display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .16); transition: transform .15s; }
-.btn:active { transform: scale(.97); }
 .btn.p { color: #0B0A24; background: linear-gradient(110deg, #FFB8DD, #B49CFF 55%, #8FB8FF); box-shadow: 0 10px 24px -12px rgba(200, 150, 255, .9); }
 .btn.warn { color: #FFD3DB; background: rgba(255, 125, 147, .12); box-shadow: inset 0 0 0 1px rgba(255, 125, 147, .4); }
 .btn.block { width: 100%; margin-top: 18px; }

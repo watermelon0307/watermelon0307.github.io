@@ -57,3 +57,20 @@ html.wk #fbroot .fb-empty { color: var(--wk-ink-3); }
 html.wk #fbroot .fb-empty b { font: 600 20px var(--wk-serif); letter-spacing: .02em; color: var(--wk-ink-2); }
 html.wk #fbroot .fb-queue { color: var(--wk-warn); background: color-mix(in srgb, var(--wk-warn) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-warn) 22%, transparent); }
 html.wk #fbroot .fb-toast { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
+/* 頂部分頁：凹槽＋鼓起的白膠囊（原本滑動的 .fb-ink 交給膠囊） */
+html.wk #fbroot .fb-tabs { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #fbroot .fb-tabs.wk-capbox .fb-ink { display: none; }
+/* 類型：單選，選中＝淡淡凹下去的主色膠囊＋主色字（拿掉原本的描邊） */
+html.wk #fbroot .fb-kinds.wk-capbox .fb-kind { background: var(--wk-surface-2); }
+html.wk #fbroot .fb-kinds.wk-capbox .fb-kind[aria-pressed="true"] { color: var(--wk-acc); background: transparent; box-shadow: none; }
+/* 輸入框：凹槽 */
+html.wk #fbroot :is(.fb-in, .fb-ta) { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #fbroot :is(.fb-in, .fb-ta):focus { box-shadow: var(--wk-inset), 0 0 0 2px var(--wk-acc-soft); }
+/* 開關：深凹軌道、打開＝主色填色、鼓起的圓鈕、彈簧 */
+html.wk #fbroot .fb-sw { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #fbroot [aria-checked="true"] > .fb-sw { background: var(--wk-acc-fill); }
+html.wk #fbroot .fb-sw::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+/* 送出：主要按鈕（果凍） */
+html.wk #fbroot .fb-go { border-radius: var(--wk-btn-r); color: var(--wk-btn-ink); background: var(--wk-btn); box-shadow: var(--wk-btn-shadow); }

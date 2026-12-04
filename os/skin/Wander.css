@@ -27,10 +27,10 @@ html.wk #wd .wd-rb { background: var(--glass2); -webkit-backdrop-filter: none; b
 html.wk #wd[data-phase=night] .wd-rb, html.wk #wd[data-phase=dusk].late .wd-rb { background: var(--solid); }
 
 /* 右側鏡頭切換：選中＝白色小膠囊 */
-html.wk #wd #wd-cams button.on { box-shadow: 0 1px 3px rgba(40, 54, 72, .14); }
+html.wk #wd #wd-cams button.on { box-shadow: var(--wk-puff); }
 
 /* 底部敘事卡：速度＝淡灰藍槽上的白色小膠囊；分頁選中＝主色字，不加色塊 */
-html.wk #wd #wd-speed button.on { color: var(--ink); background: var(--glass2); box-shadow: 0 1px 3px rgba(40, 54, 72, .14); }
+html.wk #wd #wd-speed button.on { color: var(--ink); background: var(--glass2); box-shadow: var(--wk-puff); }
 html.wk #wd #wd-tabs button.on { color: var(--blue); font-weight: 600; }
 html.wk #wd #wd-tabs button.on::after { content: none; }
 html.wk #wd #wd-knob.rp, html.wk #wd .wd-opt.on .sw { background: var(--blue); }
@@ -48,3 +48,15 @@ html.wk #wd #wd-toast { color: var(--wk-ink); background: var(--wk-glass); box-s
 html.wk #wd #wd-load { background: var(--wk-bg); color: var(--wk-ink-2); }
 html.wk #wd #wd-load b { font: 600 26px/1.3 var(--serif); letter-spacing: .24em; margin-right: -.24em; color: var(--wk-ink); }
 html.wk #wd #wd-load i { color: var(--wk-ink-3); }
+/* v2.1 材質（只用在控制項上）：分頁列（時間線／回憶／行程／背包）、倍速、角色篩選、回憶分類、日期、天氣／離開時／畫質／後製
+   由 motion.js 的流體膠囊代替選中底色（data-wk-capsule）。倍速＝凹槽＋膨膨白膠囊；開關＝深凹槽＋膨膨圓鈕（彈簧）；
+   時間軸圓鈕＝膨膨白鈕；主按鈕＝膠囊＋按鈕陰影。打包小遊戲（#wg）是牛皮紙內容，不改。 */
+html.wk #wd #wd-speed { background: var(--wk-well); box-shadow: var(--wk-inset); border-radius: 999px; }
+html.wk #wd #wd-speed button { border-radius: 999px; }
+html.wk #wd .wd-opt .sw { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #wd .wd-opt.on .sw { background: var(--wk-acc-fill); }
+html.wk #wd .wd-opt .sw::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+html.wk #wd #wd-knob:not(.rp) { background: var(--wk-cap); box-shadow: var(--wk-puff); }
+html.wk #wd .wd-btn { border-radius: var(--wk-btn-r); }
+html.wk #wd .wd-btn.pri { box-shadow: var(--wk-btn-shadow); }
+html.wk #wd :is(#wd-tabs, #wd-speed) button:not(.on) { color: var(--ink2); }   /* 沒選中的分頁／倍速字用 ink-2（ink-3 在粉、綠底上不到 3:1） */

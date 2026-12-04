@@ -48,9 +48,9 @@
       '<div class="rowc col"><span class="t"><b>音量</b><span>只調配樂，不影響語音、音效和音樂 App</span></span>' +
       '<div class="vol">' + SVG.lo + '<input type="range" id="cVol" min="0" max="100" step="1" value="' + v + '" style="--p:' + v + '%" aria-label="配樂音量">' + SVG.hi + '<output id="cVolO" for="cVol">' + v + '</output></div></div>' +
       '<div class="rowc col"><span class="t"><b>播放方式</b></span>' +
-      '<div class="seg" role="group" aria-label="播放方式"><button type="button" data-act="mode" data-v="loop" aria-pressed="' + (c.mode === 'loop') + '">一直循環</button><button type="button" data-act="mode" data-v="once" aria-pressed="' + (c.mode === 'once') + '">播一次就安靜</button></div></div>' +
+      '<div class="seg" role="group" aria-label="播放方式" data-wk-capsule="ost-mode"><button type="button" data-act="mode" data-v="loop" aria-pressed="' + (c.mode === 'loop') + '">一直循環</button><button type="button" data-act="mode" data-v="once" aria-pressed="' + (c.mode === 'once') + '">播一次就安靜</button></div></div>' +
       '<div class="rowc col"><span class="t"><b>回到 App 時</b></span>' +
-      '<div class="seg" role="group" aria-label="回到 App 時"><button type="button" data-act="resume" data-v="1" aria-pressed="' + c.resume + '">接著上次的地方</button><button type="button" data-act="resume" data-v="0" aria-pressed="' + !c.resume + '">每次從頭播</button></div></div>' +
+      '<div class="seg" role="group" aria-label="回到 App 時" data-wk-capsule="ost-resume"><button type="button" data-act="resume" data-v="1" aria-pressed="' + c.resume + '">接著上次的地方</button><button type="button" data-act="resume" data-v="0" aria-pressed="' + !c.resume + '">每次從頭播</button></div></div>' +
       '</div>' +
       '<p class="note">開場動畫、來電、<b>音樂 App 在放歌</b>、按住說話時，配樂會先停下來；TA 的語音訊息播放時會自動壓低。iPhone 要先碰一下畫面才會開始播。</p>';
   }

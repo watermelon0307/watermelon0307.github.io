@@ -316,8 +316,8 @@
     if (OVER.chron) return OVER.chron();
     var now = Date.now(), from = now - chron.range * 864e5;
     var h = '<div class="ig-k">時間軸</div><div class="ig-h">' + esc(S.ch.name) + ' 的心象紀錄</div>' +
-      '<div class="ig-row" style="margin-top:12px">' + [[1, '24 小時'], [7, '7 天'], [30, '30 天'], [90, '90 天']].map(function (r) { return '<button class="ig-chip' + (chron.range === r[0] ? ' on' : '') + '" data-g="cr" data-v="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="ig-row" style="margin-top:8px">' + DEFS.map(function (d, i) { return i >= 21 || [0, 9, 13, 17].indexOf(i) >= 0 ? '<button class="ig-chip' + (chron.key === i ? ' on' : '') + '" data-g="ck" data-v="' + i + '">' + esc(d.zh) + '</button>' : ''; }).join('') + '<button class="ig-chip" data-g="ckmore">更多…</button></div>' +
+      '<div class="ig-row" data-wk-capsule="ig-cr" data-wk-capsule-on="#igroot[data-hall=midnight] .on" style="margin-top:12px">' + [[1, '24 小時'], [7, '7 天'], [30, '30 天'], [90, '90 天']].map(function (r) { return '<button class="ig-chip' + (chron.range === r[0] ? ' on' : '') + '" data-g="cr" data-v="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="ig-row" data-wk-capsule="ig-ck" data-wk-capsule-on="#igroot[data-hall=midnight] .on" style="margin-top:8px">' + DEFS.map(function (d, i) { return i >= 21 || [0, 9, 13, 17].indexOf(i) >= 0 ? '<button class="ig-chip' + (chron.key === i ? ' on' : '') + '" data-g="ck" data-v="' + i + '">' + esc(d.zh) + '</button>' : ''; }).join('') + '<button class="ig-chip" data-g="ckmore">更多…</button></div>' +
       '<div class="ig-box"><h4 id="igchk">' + DEFS[chron.key].en + ' · ' + esc(DEFS[chron.key].zh) + '</h4><svg class="ig-chart" id="igcr" viewBox="0 0 340 120" preserveAspectRatio="none" style="height:150px"></svg><p class="ig-note" id="igcrn" style="margin-top:6px"></p></div>' +
       '<div class="ig-box"><h4>心象日曆（最近五週）</h4><div class="ig-cal" id="igcal"></div><p class="ig-note" style="margin-top:8px">每天的顏色是那天最突出的狀態；點一天可以用那天的平均值重新展出。</p></div>' +
       '<p class="ig-note">只用真的存下來的快照；沒有資料的時段標成灰色，中間的連線只是視覺。</p>';
@@ -455,7 +455,7 @@
   function openCapture() {
     if (OVER.capture) return OVER.capture();
     var h = '<div class="ig-k">匯出</div><div class="ig-h">把這件作品帶走</div>' +
-      '<div class="ig-row" style="margin-top:14px"><button class="ig-chip on" data-g="cap-fmt" data-v="card">收藏卡 1080×1350</button><button class="ig-chip" data-g="cap-fmt" data-v="wall">手機桌布 1080×2340</button><button class="ig-chip" data-g="cap-fmt" data-v="square">方形 2048²</button></div>' +
+      '<div class="ig-row" data-wk-capsule="ig-capfmt" data-wk-capsule-on="#igroot[data-hall=midnight] .on" style="margin-top:14px"><button class="ig-chip on" data-g="cap-fmt" data-v="card">收藏卡 1080×1350</button><button class="ig-chip" data-g="cap-fmt" data-v="wall">手機桌布 1080×2340</button><button class="ig-chip" data-g="cap-fmt" data-v="square">方形 2048²</button></div>' +
       '<div class="ig-row" style="margin-top:10px"><button class="ig-chip' + (capOpt.name ? ' on' : '') + '" data-g="cap-name">顯示角色名</button><button class="ig-chip' + (capOpt.vals ? ' on' : '') + '" data-g="cap-vals">顯示數值</button></div>' +
       '<p class="ig-note">匯出的圖不含聊天內容或私人資料。</p><div class="ig-foot2"><button class="ig-btn" data-g="close">取消</button><button class="ig-btn pri" data-g="cap-go">匯出 PNG</button></div>';
     openSheet(h, '匯出');
@@ -501,7 +501,7 @@
   }
   function openSettings() {
     if (OVER.settings) return OVER.settings();
-    var h = '<div class="ig-k">設定</div><div class="ig-h">數值怎麼顯示</div><div class="ig-row" style="margin-top:12px">' + STYLES.map(function (s) { return '<button class="ig-chip' + (S.style === s[0] ? ' on' : '') + '" data-g="style" data-v="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>' +
+    var h = '<div class="ig-k">設定</div><div class="ig-h">數值怎麼顯示</div><div class="ig-row" data-wk-capsule="ig-style" data-wk-capsule-on="#igroot[data-hall=midnight] .on" style="margin-top:12px">' + STYLES.map(function (s) { return '<button class="ig-chip' + (S.style === s[0] ? ' on' : '') + '" data-g="style" data-v="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>' +
       '<div class="ig-h" style="font-size:16px;margin-top:22px">隱私</div><div class="ig-row" style="margin-top:10px"><button class="ig-chip' + (S.hideName ? ' on' : '') + '" data-g="hidename">畫面上隱藏角色名</button></div>' +
       '<div class="ig-box"><h4>關於這些數值</h4><p class="ig-note" style="margin:0">' + esc(WS.NOTICE) + ' 數值由角色的心情、精力、需求、關係與記憶推算，每次角色回話後更新一次快照，保留 90 天。這裡不做排名，也不會把任何狀態變成你的責任。</p></div>';
     openSheet(h, '設定');

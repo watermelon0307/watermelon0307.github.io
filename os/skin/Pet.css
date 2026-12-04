@@ -21,7 +21,7 @@ html.wk #club #full .fh h2 { font-family: var(--wk-serif); font-size: 17px; font
 html.wk #club .bar .date { color: var(--wk-ink-3); }
 html.wk #club :is(.bar, .fh, #sheet .ph) .ib {
   width: 38px; height: 38px; margin: 2px 4px; color: var(--wk-ink); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
-  background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35);
+  background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow);
 }
 html.wk #club .ib svg { width: 18px; height: 18px; }
 html.wk #club .ib:active { background: var(--wk-line-2); }
@@ -69,7 +69,7 @@ html.wk #club #full.dark .btn.pri { background: var(--wk-btn); color: var(--wk-b
 /* 選項：chip／segmented／開關／輸入 */
 html.wk #club .seg { background: var(--wk-surface-2); box-shadow: none; border-radius: var(--wk-r-sm); }
 html.wk #club .seg button { border-radius: 8px; color: var(--wk-ink-2); }
-html.wk #club .seg button[aria-pressed="true"] { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: 0 1px 3px rgba(40, 54, 72, .14); }
+html.wk #club .seg button[aria-pressed="true"] { color: var(--wk-ink); background: var(--wk-cap); box-shadow: var(--wk-puff); }
 html.wk #club .chipset button { background: var(--wk-surface-2); color: var(--wk-ink); box-shadow: none; }
 html.wk #club .chipset button[aria-pressed="true"] { background: var(--wk-acc-soft); color: var(--wk-acc); box-shadow: none; }
 html.wk #club .sw { background: var(--wk-line-2); }
@@ -86,7 +86,7 @@ html.wk #club .tabs {
   background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow);
   -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur);
 }
-html.wk #club .tabs button { position: relative; min-height: 0; justify-content: center; border-radius: 24px; color: var(--wk-ink-3); font-size: 11px; }
+html.wk #club .tabs button { position: relative; min-height: 0; justify-content: center; border-radius: 24px; color: var(--wk-ink-2); font-size: 11px; }
 html.wk #club .tabs button svg { width: 21px; height: 21px; }
 html.wk #club .tabs button[aria-current="page"] { color: var(--wk-acc); background: none; box-shadow: none; }
 html.wk #club .tabs button[aria-current="page"] svg { stroke: var(--wk-acc); fill: none; }
@@ -100,3 +100,23 @@ html.wk #club #full:not(.dark) { background: var(--wk-bg); }
 html.wk #club #full.dark { background: var(--wk-bg0); color: var(--wk-ink); }
 html.wk #club #full.dark .lead { color: var(--wk-ink-2); }
 html.wk #club .cert { box-shadow: var(--wk-float-shadow); }
+
+/* v2.1：粉、薄荷主題與果凍材質＋流體膠囊（規格見 DESIGN.md「v2.1 補充」）
+   pet-club.js 加了 data-wk-capsule：底部分頁（wk-cap-soft：淡淡凹下去的主色膠囊）、舞台上挑精靈的小膠囊、
+   面板裡的分段（餵食方式、編輯項目、粒子大小、移動方式、收藏）、單選的小標籤（花紋、光澤、初始配色、尺寸）。 */
+html.wk #club .tabs button[aria-current="page"] { font-weight: 600; }
+html.wk #club .seg { gap: 0; padding: 4px; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #club .seg button { border-radius: 999px; }
+html.wk #club .chipset > .wk-cap { background: var(--wk-acc-soft); box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
+html.wk #club .stage .chips > .wk-cap { background: #FFFFFF; box-shadow: 0 2px 10px rgba(60, 30, 70, .14); }   /* 舞台是內容（晨霧場景），膠囊照舞台原本的白 */
+html.wk #club .stage[data-sp="noir"] .chips > .wk-cap { background: rgba(255, 255, 255, .24); box-shadow: none; }
+/* 開關、滑桿、輸入框、主要按鈕 */
+html.wk #club .sw { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #club .sw:checked { background: var(--wk-acc-fill); }
+html.wk #club .sw::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+html.wk #club .rng input[type="range"] { accent-color: var(--wk-acc-fill); }
+html.wk #club .field input:is([type="text"], [type="date"], [type="search"]) { font-size: 16px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #club .field input:is([type="text"], [type="date"], [type="search"]):focus { box-shadow: var(--wk-inset), 0 0 0 2px var(--wk-acc); }
+html.wk #club .btn { border-radius: var(--wk-btn-r); }
+html.wk #club :is(.btn.pri, .evo-cta):not(:disabled) { box-shadow: var(--wk-btn-shadow); }
+html.wk #club .stage .evo-cta { border-radius: var(--wk-btn-r); }

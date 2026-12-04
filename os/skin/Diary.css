@@ -78,3 +78,24 @@ html.wk .DD .sht { font-weight: 600; }
 html.wk .DD .grab { background: var(--wk-surface); }
 html.wk .DD .cfb { background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
 html.wk .DD .toast { background: var(--wk-surface-solid); color: var(--wk-ink); border-color: var(--wk-line); box-shadow: var(--wk-float-shadow); }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
+/* 編輯器工具列：單選，選中＝淡淡凹下去的主色膠囊（底色交給膠囊） */
+html.wk .DD .dock button { border-radius: 999px; }
+html.wk .DD .dock button[aria-pressed="true"] { color: var(--wk-acc); }
+/* 筆刷、墨水、貼紙分類、紙紋、匯入、封面分類／吊飾／裝訂／模板、素材屬性、字體（單選 chip 列）：選中＝淡淡凹下去的主色膠囊＋主色字 */
+html.wk .DD .hs.wk-capbox > .wk-cap { background: var(--wk-acc-soft); box-shadow: var(--wk-inset); }
+html.wk .DD .hs.wk-capbox > .chip { border-radius: 999px; }
+/* 開關：深凹軌道、打開＝主色填色、鼓起的圓鈕、彈簧 */
+html.wk .DD .tg { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk .DD .tg[aria-checked="true"] { background: var(--wk-acc-fill); }
+html.wk .DD .tg::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+/* 滑桿：凹槽軌道＋鼓起的圓鈕 */
+html.wk .DD input[type=range]::-webkit-slider-runnable-track { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk .DD input[type=range]::-webkit-slider-thumb { background: var(--wk-cap); box-shadow: var(--wk-puff); }
+html.wk .DD input[type=range]::-moz-range-track { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk .DD input[type=range]::-moz-range-thumb { background: var(--wk-cap); box-shadow: var(--wk-puff); }
+/* 輸入框：凹槽 */
+html.wk .DD .tin { background: var(--wk-well) !important; box-shadow: var(--wk-inset); }
+/* 主要按鈕：果凍質感 */
+html.wk .DD .btn.pri { color: var(--wk-btn-ink); background: var(--wk-btn); border-radius: var(--wk-btn-r); box-shadow: var(--wk-btn-shadow); }

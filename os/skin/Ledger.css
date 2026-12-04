@@ -93,3 +93,23 @@ html.wk #lgroot[data-theme="fragments"] .sh-box.sh-side { border-left: 0; border
 html.wk #lgroot[data-theme="fragments"] .sh-box::before { content: none; }
 html.wk #lgroot[data-theme="fragments"] .lg-toast { border-radius: 14px; background: var(--wk-surface-solid); color: var(--wk-ink); box-shadow: var(--wk-float-shadow); }
 html.wk #lgroot[data-theme="fragments"] .lg-toast button { color: var(--wk-acc); }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數）──
+   膠囊只在「生活標本」出現（ledger-*.js 的 data-wk-capsule-on 帶著 [data-theme=fragments]）；星序金庫、雪青物語照原樣。 */
+/* 分段控制（收支、記一筆的類型、晶體三個面）：凹槽＋鼓起的白膠囊 */
+html.wk #lgroot[data-theme="fragments"] :is(.seg, .ad-types, .va-facets) { border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #lgroot[data-theme="fragments"] :is(.seg, .ad-types, .va-facets) button { border-radius: 999px; }
+/* 單選的 chip（帳戶、目標）：選中＝淡淡凹下去的主色膠囊＋主色字 */
+html.wk #lgroot[data-theme="fragments"] .chips.wk-capbox > .wk-cap { background: var(--wk-acc-soft); box-shadow: var(--wk-inset); }
+/* 開關：凹槽軌道、打開＝主色填色、鼓起的圓鈕、彈簧 */
+html.wk #lgroot[data-theme="fragments"] .sw { border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #lgroot[data-theme="fragments"] .sw.on { background: var(--wk-acc-fill); }
+html.wk #lgroot[data-theme="fragments"] :is(.sw, .sw.on) i { border-radius: 999px; background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring), background .2s; }
+/* 輸入、搜尋：凹槽 */
+html.wk #lgroot[data-theme="fragments"] :is(.fm, .ad, .tk-search) :is(input[type="text"], input[type="search"], input[type="date"], select, textarea),
+html.wk #lgroot[data-theme="fragments"] .in-money { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #lgroot[data-theme="fragments"] :is(.fm, .ad) :is(input, select, textarea):focus, html.wk #lgroot[data-theme="fragments"] .in-money:focus-within { box-shadow: var(--wk-inset), inset 0 0 0 1.5px var(--wk-acc); }
+html.wk #lgroot[data-theme="fragments"] .ad .ad-note { background: none; box-shadow: none; }
+/* 主要按鈕：果凍質感（粉、薄荷是膠囊形） */
+html.wk #lgroot[data-theme="fragments"] :is(.btn, .lg-fab, .hf-nav .hf-add) { border-radius: var(--wk-btn-r); box-shadow: var(--wk-btn-shadow); }
+html.wk #lgroot[data-theme="fragments"] .ad-pad .k-ok { box-shadow: var(--wk-btn-shadow); }

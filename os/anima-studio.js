@@ -179,7 +179,7 @@
   function rootHtml() {
     return header('', '<button class="ib" data-ts="search" aria-label="搜尋主題">' + svg(P.search) + '</button>', 'close') +
       '<div class="tsb"><div class="tst-title"><h1>主題工作室</h1><p>39 個系列、780 款主題，配色、紋樣和卡片材質都能再混搭</p></div>' +
-      '<div class="tsseg" role="tablist" aria-label="主題工作室分頁" style="--si:' + Math.max(0, SEGS.map(function (x) { return x[0]; }).indexOf(seg)) + '"><i></i>' +
+      '<div class="tsseg" data-wk-capsule="anima-tsseg" role="tablist" aria-label="主題工作室分頁" style="--si:' + Math.max(0, SEGS.map(function (x) { return x[0]; }).indexOf(seg)) + '"><i></i>' +
       SEGS.map(function (x) { return '<button role="tab" data-ts="seg" data-id="' + x[0] + '" aria-selected="' + (x[0] === seg) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="tspane" role="tabpanel"></div></div>';
   }

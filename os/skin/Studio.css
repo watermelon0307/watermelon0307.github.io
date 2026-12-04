@@ -10,9 +10,23 @@ html.wk #sdroot > div > button.pbtn { height: 38px !important; border-radius: 19
 html.wk #sdroot .pbtn:not(.scr *):not([style*="height: 38px"]):not([style*="height: 40px"]) { border-radius: 16px !important; }
 html.wk #sdroot .gc:not(.scr *):not(.pvf *)[style*="border-radius: 20px"] { border-radius: var(--wk-r-sm) !important; }
 /* 拉桿 */
-html.wk #sdroot .rng:not(.scr *)::-webkit-slider-thumb { background: var(--wk-surface-solid); box-shadow: 0 1px 4px rgba(40, 54, 72, .3), 0 0 0 1px var(--wk-line-2); }
+html.wk #sdroot .rng:not(.scr *)::-webkit-slider-thumb { background: var(--wk-cap); box-shadow: var(--wk-puff); }
 /* 下方編輯面板：一張大白玻璃；抽屜與遮罩 */
 html.wk #sdroot > div.gls[style*="top: 498px"] { box-shadow: var(--wk-edge), var(--wk-float-shadow); }
 html.wk #sdroot > div[role="dialog"].gls { background: var(--wk-surface-solid) !important; box-shadow: var(--wk-edge), var(--wk-float-shadow); }
 html.wk #sdroot > button[aria-label="關閉"] { background: var(--wk-scrim) !important; }
-html.wk #sdroot .pvf { box-shadow: 0 22px 40px -22px rgba(40, 54, 72, .55), 0 0 0 1px var(--wk-line-2), 0 0 0 5px var(--wk-surface-solid), 0 0 0 6px var(--wk-line); }
+html.wk #sdroot .pvf { box-shadow: var(--wk-float-shadow), 0 0 0 1px var(--wk-line-2), 0 0 0 5px var(--wk-surface-solid), 0 0 0 6px var(--wk-line); }
+/* v2.1 材質（只用在控制項上；預覽畫面 .scr／.pvf 裡面是使用者的設計，不碰）：
+   快速美化／創作者、面板分頁（主題／配色／桌布／字體／圖示…）、字體語言由 motion.js 的流體膠囊代替選中底色（data-wk-capsule）；頁面自己的滑塊藏起來。
+   開關＝深凹槽＋膨膨圓鈕（彈簧）；拉桿軌道＝凹槽＋主色填色；搜尋＝凹槽；主按鈕＝按鈕陰影。 */
+html.wk #sdroot [data-wk-capsule="st-mode"] > span[aria-hidden="true"] { display: none; }
+html.wk #sdroot [data-wk-capsule="st-mode"] { background: var(--wk-well); box-shadow: var(--wk-inset); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk #sdroot button[role="switch"]:not(.scr *) { background: var(--wk-well) !important; box-shadow: var(--wk-inset-deep); }
+html.wk #sdroot button[role="switch"][aria-checked="true"]:not(.scr *) { background: var(--wk-acc-fill) !important; }
+html.wk #sdroot button[role="switch"]:not(.scr *) > span { background: var(--wk-cap) !important; box-shadow: var(--wk-puff) !important; transition: transform .44s var(--wk-spring) !important; }
+html.wk #sdroot .rng:not(.scr *)::-webkit-slider-runnable-track { height: 7px; border-radius: 4px; box-shadow: var(--wk-inset); }
+html.wk #sdroot .rng:not(.scr *)::-webkit-slider-thumb { margin-top: -7.5px; }
+html.wk #sdroot div[style*="padding: 0 6px 0 12px; border-radius: 20px"]:not(.scr *) { background: var(--wk-well) !important; box-shadow: var(--wk-inset) !important; }
+html.wk #sdroot div[style*="padding: 0 6px 0 12px; border-radius: 20px"]:not(.scr *) input { font-size: 16px !important; }
+html.wk #sdroot .pbtn:not(.scr *):not(.pvf *) { box-shadow: var(--wk-btn-shadow); }
+html.wk #sdroot .pbtn:not(.scr *):not(.pvf *):not([style*="height: 38px"]):not([style*="height: 40px"]) { border-radius: var(--wk-btn-r) !important; }

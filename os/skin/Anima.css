@@ -124,3 +124,21 @@ html.wk #anroot:not([data-wkdef="0"]) .tsp:not([style*="--paper"]) .tsmixpv { ba
 
 /* 封面還沒放圖時：一層淡霧，不要白框 */
 html.wk #anroot:not([data-wkdef="0"]) :is(.cover, .mk-cover) { border-radius: var(--wk-r); box-shadow: var(--wk-edge); }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
+/* 底部分頁：選中＝淡淡凹下去的主色膠囊（wk-cap-soft），原本的小指示器已拿掉 */
+html.wk #anroot:not([data-wkdef="0"]) .tabs button { border-radius: 999px; }
+/* 主題工作室的分段控制：凹槽＋鼓起的白膠囊（原本滑動的 <i> 交給膠囊） */
+html.wk #anroot:not([data-wkdef="0"]) .tsseg { background: var(--wk-well); box-shadow: var(--wk-inset); border-radius: 999px; }
+html.wk #anroot:not([data-wkdef="0"]) .tsseg.wk-capbox > i { display: none; }
+html.wk #anroot:not([data-wkdef="0"]) .tsseg button { border-radius: 999px; }
+/* 開關：凹槽軌道、打開＝主色填色、鼓起的圓鈕、彈簧 */
+html.wk #anroot:not([data-wkdef="0"]) .sw { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #anroot:not([data-wkdef="0"]) .sw[aria-checked="true"] { background: var(--wk-acc-fill); }
+html.wk #anroot:not([data-wkdef="0"]) .sw::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+/* 主要按鈕、浮動新增鈕：果凍質感；輸入框、搜尋：凹槽（主題預覽頁 .tsp 照該主題，不套） */
+html.wk #anroot:not([data-wkdef="0"]) { --wa-acc: var(--wk-btn); --wa-acc-ink: var(--wk-btn-ink); --wa-acc-sh: var(--wk-btn-shadow); --wa-acc-r: var(--wk-btn-r); --wa-in: var(--wk-well); --wa-in-sh: var(--wk-inset); }
+html.wk #anroot:not([data-wkdef="0"]) .tsp[style*="--paper"] { --wa-acc: var(--accent); --wa-acc-ink: var(--on-accent, var(--paper)); --wa-acc-sh: 0 8px 18px -10px var(--accent); --wa-acc-r: 12px; --wa-in: var(--sheet); --wa-in-sh: none; }
+html.wk #anroot:not([data-wkdef="0"]) .btn.p:not(.warn) { border-radius: var(--wa-acc-r); }
+html.wk #anroot:not([data-wkdef="0"]) .fab { box-shadow: var(--wk-btn-shadow); }
+html.wk #anroot:not([data-wkdef="0"]) :is(.search, .in:not(.fab), .ta, .sel, .tsslot input[type="time"]) { box-shadow: var(--wa-in-sh); }

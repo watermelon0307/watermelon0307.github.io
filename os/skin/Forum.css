@@ -75,7 +75,7 @@ html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] 
 
 /* ---------- 抽屜、彈窗（#1A1D24）：實色表面＋中性浮層陰影 ---------- */
 html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] [style*="background: rgb(26, 29, 36)"] {
-  background: var(--wk-surface) !important; box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow) !important;
+  background: var(--wk-surface-solid) !important; box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow) !important;
 }
 html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] [style*="background: rgba(0, 0, 0, 0.5)"], html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] [style*="background: rgba(0, 0, 0, 0.45)"] { background: var(--wk-scrim) !important; }
 /* 提示（原本白底深字）→ 第二層表面 */
@@ -87,3 +87,27 @@ html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] 
 html.wk [data-sc-name="Forum"] [style*="backdrop-filter"]:not([style*="position: absolute"]):not([style*="position: relative"]) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 /* 封面圖上的圓鈕（在捲動內容裡）也拿掉模糊 */
 html.wk [data-sc-name="Forum"] button[style*="right: 14px; top: 14px"][style*="backdrop-filter"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ──
+   膠囊只在預設主題 Midnight 下出現（Forum.dc.html 的 data-wk-capsule-on 帶著同一個底色條件），使用者選的其他論壇主題維持原樣。 */
+/* 底部分頁：選中＝淡淡凹下去的主色膠囊 */
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] > nav button[aria-pressed] { border-radius: 999px; }
+/* 首頁「推薦／最新／關注／同城」：字不再放大縮小（膠囊會量錯寬度），選中＝主色膠囊＋主色字，原本的小短線拿掉 */
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] #atfeed.wk-capbox { gap: 4px !important; padding-left: 12px !important; }
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] #atfeed.wk-capbox > button { height: 36px !important; padding: 0 14px; border-radius: 999px; font-size: 15px !important; font-weight: 600 !important; color: var(--wk-ink-2) !important; }
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] #atfeed.wk-capbox > button[aria-pressed="true"] { color: var(--wk-acc) !important; font-weight: 700 !important; }
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] #atfeed.wk-capbox > button > span:not(.sc-interp) { display: none; }
+/* 訊息中心的分類、發文時選版塊：單選膠囊，選中＝主色膠囊＋主色字 */
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] :is([data-wk-capsule="forum-ntabs"], [data-wk-capsule="forum-board"], [data-wk-capsule="forum-csort"]) > button { border-radius: 999px !important; }
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] :is([data-wk-capsule="forum-ntabs"], [data-wk-capsule="forum-board"], [data-wk-capsule="forum-csort"]) > button.wk-cap-cur[aria-pressed="true"] { color: var(--wk-acc) !important; background: transparent !important; box-shadow: none !important; }
+/* 發文類型（圖文／提問／投票／長文）：凹槽＋鼓起的白膠囊 */
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] [data-wk-capsule="forum-ptype"] { background: var(--wk-well) !important; box-shadow: var(--wk-inset) !important; border-radius: 999px !important; }
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] [data-wk-capsule="forum-ptype"] > button { border-radius: 999px !important; }
+/* 搜尋列、留言、發文標題／內文、設定欄位：凹槽 */
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] :is(div:has(> #atq), #atcin, #atctitle, #atcbody, input[autocomplete="off"][style*="border-radius: 14px"]) { background: var(--wk-well) !important; box-shadow: var(--wk-inset) !important; }
+/* 開關（匿名發布、設定）：深凹軌道、打開＝主色填色、鼓起的圓鈕、彈簧 */
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] button[role="switch"] { background: var(--wk-well) !important; box-shadow: var(--wk-inset-deep) !important; }
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] button[role="switch"][aria-checked="true"] { background: var(--wk-acc-fill) !important; }
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] button[role="switch"] > span { background: var(--wk-cap) !important; box-shadow: var(--wk-puff) !important; transition: transform .44s var(--wk-spring) !important; }
+/* 發文、發布：主要按鈕（果凍） */
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] :is(button[aria-label="發布新貼文"], button[style*="font-weight: 900"][style*="width: 100%"]) { background: var(--wk-btn) !important; color: var(--wk-btn-ink) !important; box-shadow: var(--wk-btn-shadow) !important; border-radius: var(--wk-btn-r) !important; }

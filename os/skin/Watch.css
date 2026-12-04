@@ -11,7 +11,7 @@ html.wk #wtroot .wt-glow { display: none; }
 
 /* 頂部：38px 白玻璃圓鈕＋宋體標題 */
 html.wk #wtroot .wt-top { grid-template-columns: 38px 1fr 38px; }
-html.wk #wtroot .wt-ic { width: 38px; height: 38px; border-radius: 19px; color: var(--wk-ink-2); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk #wtroot .wt-ic { width: 38px; height: 38px; border-radius: 19px; color: var(--wk-ink-2); background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
 html.wk #wtroot .wt-ic svg { width: 18px; height: 18px; }
 html.wk #wtroot .wt-av img { width: 34px; height: 34px; border-radius: 17px; }
 html.wk #wtroot .wt-tt small:empty { display: none; }
@@ -49,11 +49,11 @@ html.wk #wtroot .wt-mini.rec { color: #fff; background: var(--wk-bad); }
 
 /* 選項：分段＝淡灰藍槽上的白色小膠囊；開關＝主色 */
 html.wk #wtroot :is(.wt-seg, .wt-mode) { background: var(--wk-surface-2); box-shadow: none; }
-html.wk #wtroot :is(.wt-seg, .wt-mode) .th { background: var(--wk-surface-solid); box-shadow: 0 1px 3px rgba(40, 54, 72, .14); }
+html.wk #wtroot :is(.wt-seg, .wt-mode) .th { background: var(--wk-cap); box-shadow: var(--wk-puff); }
 html.wk #wtroot :is(.wt-seg, .wt-mode) button { color: var(--wk-ink-2); }
 html.wk #wtroot :is(.wt-seg, .wt-mode) button[aria-checked="true"] { color: var(--wk-ink); }
 html.wk #wtroot .wt-sw { background: var(--wk-line-2); }
-html.wk #wtroot .wt-sw::after { background: #fff; box-shadow: 0 1px 4px rgba(40, 54, 72, .25); }
+html.wk #wtroot .wt-sw::after { background: #fff; box-shadow: var(--wk-puff); }
 html.wk #wtroot .wt-sw[aria-checked="true"], html.wk #wtroot [aria-checked="true"] > .wt-sw { background: var(--wk-acc); }
 html.wk #wtroot .wt-pick.on { background: var(--wk-acc-soft); }
 
@@ -67,7 +67,7 @@ html.wk #wtroot .wt-input { background: var(--wk-glass); border-top-color: var(-
 html.wk #wtroot .wt-live.on { background: var(--wk-ok); box-shadow: none; animation: none; }
 
 /* 放映廳：螢幕是黑的（內容），只拿掉下方的琥珀光；陪看卡片、退路列 */
-html.wk #wtroot .wt-screen { box-shadow: 0 18px 40px -24px rgba(40, 54, 72, .5); }
+html.wk #wtroot .wt-screen { box-shadow: var(--wk-float-shadow); }
 html.wk #wtroot .wt-screen.comp, html.wk #wtroot .wt-screen.tall { box-shadow: none; }
 html.wk #wtroot :is(.wt-ph, .wt-comp) { background: var(--wk-surface); }
 html.wk #wtroot .wt-fail > div { background: var(--wk-surface-2); }
@@ -81,3 +81,21 @@ html.wk #wtroot .wt-toast { color: var(--wk-ink); background: var(--wk-glass); b
 
 /* 效能（iPhone）：直式短片全螢幕時，聊天泡泡疊在正在播放的影片上，每一顆都毛玻璃的話每一格都要重算。泡泡改成不模糊、稍深一點的底，字一樣清楚 */
 html.wk #wtroot.tall .wt-m .b { background: rgba(10, 8, 12, .74); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* v2.1：粉、薄荷主題與果凍材質＋流體膠囊（規格見 DESIGN.md「v2.1 補充」）
+   房型（一部片／短影片）與搭話頻率兩組分段在 watch.js 加了 data-wk-capsule：原本的滑塊（.th）收起來，換成凹槽裡一顆會流過去的白色膠囊。 */
+html.wk #wtroot :is(.wt-seg, .wt-mode) { border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #wtroot :is(.wt-seg, .wt-mode) .th { display: none; }
+html.wk #wtroot :is(.wt-seg, .wt-mode) button { border-radius: 999px; }
+html.wk #wtroot .wt-seg button[aria-checked="true"] { color: var(--wk-ink); }
+/* 開關：凹下去的軌道、鼓起的圓鈕，打開＝主色填色 */
+html.wk #wtroot .wt-sw { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #wtroot .wt-sw::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+html.wk #wtroot .wt-sw[aria-checked="true"], html.wk #wtroot [aria-checked="true"] > .wt-sw { background: var(--wk-acc-fill); }
+/* 輸入框：凹槽，字 16px */
+html.wk #wtroot .wt-field :is(input, textarea), html.wk #wtroot .wt-input input { font-size: 16px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #wtroot .wt-field :is(input, textarea):focus, html.wk #wtroot .wt-input input:focus { box-shadow: var(--wk-inset), 0 0 0 2px var(--wk-acc); }
+/* 主要按鈕：主題的按鈕色＋內陰影，圓角跟主題；聊天裡「我」的泡泡不是按鈕，不加 */
+html.wk #wtroot .wt-go { border-radius: var(--wk-btn-r); box-shadow: var(--wk-btn-shadow); }
+html.wk #wtroot :is(.wt-open, .wt-btn.p) { box-shadow: var(--wk-btn-shadow); }
+html.wk #wtroot .wt-btn { border-radius: var(--wk-btn-r); }

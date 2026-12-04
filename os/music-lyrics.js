@@ -551,7 +551,7 @@
     };
   }
 
-  window.YWLyrics = { key: keyOf, build: build, parseLrc: parseLrc, view: createView, MSG: MSG };
+  window.YWLyrics = { key: keyOf, build: build, parseLrc: parseLrc, isCredit: isCredit, view: createView, MSG: MSG };
 
   // =====================================================================
   // 3. 沉浸歌詞
@@ -639,6 +639,7 @@
       '.ywim.im-mnt{display:block}.ywim.im-in{opacity:1;transform:none}.ywim:focus{outline:none}',
       '.ywim.im-paper{--ink:28,34,44;--panel:rgba(252,250,246,.97)}',
       '.ywim button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}',
+      '.ywim button>*{pointer-events:none}',   // 按到圖示也算按到按鈕本身：系統的按壓彈縮（bridge.js）才會縮整顆按鈕，而不是只縮裡面的圖
       '.ywim-probe{position:absolute;visibility:hidden;pointer-events:none;padding:var(--st) var(--sr) var(--sb) var(--sl)}',
       // 背景：一張小 canvas 放大，只有一個很慢的 transform
       '.ywim-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none}',
@@ -738,12 +739,13 @@
       '.ywim-ml{flex:1;min-width:0;font-size:14.5px;line-height:1.4;letter-spacing:.02em}',
       '.ywim-ml small{display:none;margin-top:1px;font-size:11.5px;color:rgba(var(--ink),.5)}',
       '.ywim-mr.off .ywim-ml small{display:block}.ywim-mr.off .ywim-sw{opacity:.35;pointer-events:none}',
-      '.ywim-seg{display:flex;flex:none;padding:3px;border-radius:13px;background:rgba(var(--ink),.09)}',
+      '.ywim-seg{display:flex;flex:none;padding:3px;border-radius:13px;background:rgba(var(--ink),.09);box-shadow:inset 0 1.5px 3px rgba(0,0,0,.22)}',
       '.ywim-seg button{min-width:38px;height:30px;padding:0 9px!important;border-radius:10px;font-size:13px;color:rgba(var(--ink),.72)!important}',
       '.ywim-seg button[aria-pressed="true"]{color:var(--base)!important;background:rgba(var(--ink),.94)!important;font-weight:600}',
+      '.ywim-seg>.wk-cap{border-radius:10px!important;background:rgba(var(--ink),.94)!important;box-shadow:none!important}',
       '.ywim-seg.sz button:nth-child(1){font-size:11.5px}.ywim-seg.sz button:nth-child(3){font-size:15px}.ywim-seg.sz button:nth-child(4){font-size:16.5px}',
-      '.ywim-sw{position:relative;width:46px;height:28px;flex:none;border-radius:14px;background:rgba(var(--ink),.18)!important;transition:background .25s ease}',
-      '.ywim-sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:11px;background:rgba(var(--ink),.95);transition:transform .28s cubic-bezier(.2,.9,.25,1),background .25s}',
+      '.ywim-sw{position:relative;width:46px;height:28px;flex:none;border-radius:14px;background:rgba(var(--ink),.18)!important;box-shadow:inset 0 2px 4px rgba(0,0,0,.26);transition:background .25s ease}',
+      '.ywim-sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:11px;background:rgba(var(--ink),.95);box-shadow:0 2px 5px -2px rgba(0,0,0,.55);transition:transform .42s var(--wk-spring,cubic-bezier(.2,.9,.25,1)),background .25s}',
       '.ywim-sw[aria-checked="true"]{background:rgba(var(--ink),.92)!important}.ywim-sw[aria-checked="true"]::after{transform:translate3d(18px,0,0);background:var(--base)}',
       '.ywim-chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}',
       '.ywim-chips button{display:flex;align-items:center;gap:9px;height:40px;padding:0 10px!important;border-radius:13px;font-size:13.5px;letter-spacing:.02em;color:rgba(var(--ink),.8)!important;box-shadow:inset 0 0 0 1px rgba(var(--ink),.13)}',
@@ -923,15 +925,21 @@
       clk.t = Math.abs(err) > 0.35 ? raw : pred + err * Math.min(1, dt * 5);
       return clk.t;
     }
-    function seekTo(t, keep) {
-      var so = im.so;
-      if (!so) return;
+    // 跳到某一秒（播放器的歌詞格也用這個：inst.seekExact）
+    function seekSong(so, t, keep) {
+      if (!so) return -1;
       t = clamp(t, 0, Math.max(0, (so.d || 0) - 0.5));
       var n = inst._ncm, au = n && n.au, mine = so.ncm && au && n.src && n.src() === so.ncm;
       inst.setState({ pos: t, playing: keep ? !!inst.state.playing : true, seeking: false });
       // 聲音自己先跳過去（暫停中、或差不到 1.2 秒的小跳，播放器本身不會動聲音）
       if (mine && au.readyState >= 1) { try { au.currentTime = t; } catch (e) { /* 略過 */ } }
       if (so.ncm) { try { inst.step(); } catch (e) { /* 略過 */ } }
+      return t;
+    }
+    inst.seekExact = function (t, keep) { return seekSong(inst.song(inst.state.cur) || null, t, keep); };
+    function seekTo(t, keep) {
+      t = seekSong(im.so, t, keep);
+      if (t < 0) return;
       seekHold = { t: t, at: performance.now() };
       clk.t = t; clk.last = performance.now();
       kick();
@@ -1032,7 +1040,7 @@
 
     // ---------- 選單 ----------
     function buildMenu() {
-      function seg(k, cls, items) { return '<div class="ywim-seg ' + cls + '" data-k="' + k + '">' + items.map(function (x) { return '<button type="button" data-v="' + x[0] + '" aria-pressed="false">' + esc(x[1]) + '</button>'; }).join('') + '</div>'; }
+      function seg(k, cls, items) { return '<div class="ywim-seg ' + cls + '" data-k="' + k + '" data-wk-capsule="ywim-' + k + '">' + items.map(function (x) { return '<button type="button" data-v="' + x[0] + '" aria-pressed="false">' + esc(x[1]) + '</button>'; }).join('') + '</div>'; }
       function sw(k, label, hint) { return '<div class="ywim-mr" data-row="' + k + '"><span class="ywim-ml">' + esc(label) + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</span><button type="button" class="ywim-sw" role="switch" data-sw="' + k + '" aria-checked="false" aria-label="' + esc(label) + '"></button></div>'; }
       var sw4 = { flow: 'linear-gradient(135deg,#7a5ea8,#2f6f8f 55%,#c9785a)', tone: 'linear-gradient(160deg,#3d5a80,#293241)', ink: '#0d0e11', paper: '#f2efe8' };
       E.menu.innerHTML =
@@ -1043,10 +1051,10 @@
         sw('auto', T('auto'));
     }
     function paintMenu() {
-      if (!E.menu.firstChild) buildMenu();
+      if (!E.menu.firstChild) { buildMenu(); try { if (window.WKMotion && WKMotion.scan) setTimeout(WKMotion.scan, 0); } catch (e) {} }
       Array.prototype.forEach.call(E.menu.querySelectorAll('[data-k]'), function (g) {
         var k = g.getAttribute('data-k');
-        Array.prototype.forEach.call(g.children, function (b) { b.setAttribute('aria-pressed', String(String(cfg[k]) === b.getAttribute('data-v'))); });
+        Array.prototype.forEach.call(g.querySelectorAll('button[data-v]'), function (b) { b.setAttribute('aria-pressed', String(String(cfg[k]) === b.getAttribute('data-v'))); });
       });
       var M = im.model || {};
       Array.prototype.forEach.call(E.menu.querySelectorAll('[data-sw]'), function (b) {
@@ -1327,11 +1335,28 @@
 
     // 開著的時候，播放器每 250ms 的進度更新不用重畫整個模板（看不見），只記下數字
     var rawSet = inst.setState;
+    // 播放中每 250ms 會有一次只改 pos／now 的 setState，原本每次都把整個畫面重畫一遍：
+    //   沉浸歌詞開著 → 完全不重畫（這裡自己畫進度和歌詞）；
+    //   首頁、全螢幕播放器、下方面板 → 一秒重畫一次就夠（迷你播放列的進度用 1 秒的 transition 接起來；播放器的時間本來就一秒跳一次，
+    //     歌詞由 music-3d.js／這裡自己照時間畫，不靠重畫）。原本一秒四次整頁重畫，在手機上每次都會卡掉幾格，滑歌詞、滑清單時特別明顯；
+    //   一起聽房間開著 → 照舊（房間裡的歌詞、計時靠它）；正在拖進度條 → 照舊。
+    //   手指正在滑（首頁、清單、面板、歌詞格的原生捲動，含放手後的慣性）→ 先不重畫，停下來再補；最久拖 5 秒。
+    var lastFull = 0, lastScr = 0;
+    try { document.addEventListener('scroll', function () { lastScr = Date.now(); }, { passive: true, capture: true }); } catch (e) { /* 略過 */ }
     inst.setState = function (patch, cb) {
-      if (im.open && patch && typeof patch === 'object') {
+      if (patch && typeof patch === 'object') {
         var ks = Object.keys(patch), light = ks.length > 0;
         for (var i = 0; i < ks.length; i++) if (ks[i] !== 'pos' && ks[i] !== 'now') { light = false; break; }
-        if (light) { inst.state = Object.assign({}, inst.state, patch); if (typeof cb === 'function') cb(); kick(); return; }
+        if (light) {
+          var s0 = inst.state, nowMs = Date.now();
+          if (im.open || (!(s0.room && s0.room.open) && !s0.seeking && (nowMs - lastFull < 950 || (nowMs - lastScr < 220 && nowMs - lastFull < 5000)))) {
+            inst.state = Object.assign({}, s0, patch);
+            if (typeof cb === 'function') cb();
+            if (im.open) kick();
+            return;
+          }
+          lastFull = nowMs;
+        }
       }
       var r = rawSet.apply(this, arguments);
       if (im.open) { try { sync(); } catch (e) { console.warn('[music-lyrics]', e); } }

@@ -9,7 +9,7 @@ html.wk #stroot > div:has(> #stpage) > div:first-child { background: linear-grad
 /* 頂部返回鈕：38px 磨砂白圓鈕（子頁的「‹ 設定」膠囊也收成圓鈕，文字留給讀屏的 aria-label） */
 html.wk #stroot :is(a, button).gls[style*="height: 42px"] {
   width: 38px !important; height: 38px !important; padding: 0 !important; gap: 0 !important; justify-content: center !important; border-radius: 19px !important; font-size: 0 !important;
-  color: var(--wk-ink-2); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
+  color: var(--wk-ink-2); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px var(--shc,rgba(60, 84, 110, .35)); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
 }
 /* 子頁標題：宋體 */
 html.wk #stroot > div:has(> #stpage) > div:first-child > span { margin-right: 38px !important; font: 700 18px/1.3 var(--wk-serif) !important; letter-spacing: .04em !important; }
@@ -17,4 +17,10 @@ html.wk #stroot > div:has(> #stpage) > div:first-child > span { margin-right: 38
 html.wk #stroot .gc { background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); border-radius: var(--wk-r) !important; -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
 html.wk #stroot .row:active { background: var(--wk-surface-2); }
 /* 底部面板 */
-html.wk #stroot [role="dialog"].gls { background: var(--wk-bg1); box-shadow: var(--wk-edge), 0 -14px 36px -18px rgba(30, 44, 62, .35); }
+html.wk #stroot [role="dialog"].gls { background: var(--wk-bg1); box-shadow: var(--wk-edge), 0 -14px 36px -18px var(--shc,rgba(30, 44, 62, .35)); }
+/* 材質（規格 v2.1）：開關＝深凹槽＋鼓起的圓鈕（彈簧到位）；滑桿、輸入框在 Settings.dc.html 的 .rng／.fld；主要按鈕 .pbtn 用 --wk-btn-shadow */
+html.wk #stroot button[role="switch"] { box-shadow: var(--wk-inset-deep) !important; transition: background-color .25s var(--wk-ease); }
+html.wk #stroot button[role="switch"] > span { background: var(--wk-cap) !important; box-shadow: var(--wk-puff) !important; transition: transform .44s var(--wk-spring) !important; }
+/* 一排選一個（鈴聲、通知預覽、聲音、本週的日期）用流體膠囊（motion.js，容器有 data-wk-capsule＋wk-cap-soft：淡淡凹下去的主色膠囊） */
+/* 粉、薄荷：落影帶一點主題色（霧、夜照舊） */
+html[data-wos-tone="sakura"]{--shc:rgba(200,70,120,.3)}html[data-wos-tone="mint"]{--shc:rgba(24,110,84,.28)}

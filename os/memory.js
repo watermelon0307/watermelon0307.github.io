@@ -209,7 +209,7 @@
   ];
   function toGallery() { try { sessionStorage.setItem('warmth.gallery.char', S.cid); } catch (e) { /* 略過 */ } window.WOS.go('Gallery.html'); }
   function tabs() {
-    return '<nav class="mm-tabs" aria-label="記憶館分區">' + HALLS.map(function (h) {
+    return '<nav class="mm-tabs wk-cap-soft" data-wk-capsule="mm-halls" aria-label="記憶館分區">' + HALLS.map(function (h) {
       return '<button class="mm-chip' + (S.view === h.v ? ' on' : '') + '" data-m="go" data-v="' + h.v + '">' + esc(h.zh) + '</button>';
     }).join('') + '</nav>';
   }
@@ -302,7 +302,7 @@
     var h = tabs() + head('01', 'Memory Gallery', '記憶展廳', 'TA 保存的每一段，都在這裡被好好陳列。點開展品可以看來源、修改、收藏、封存或匯出。');
     h += shelf();
     if (S.mat) h += '<p class="mm-shelfnote"><b>' + MAT[S.mat].zh + '</b>　' + MAT[S.mat].note + '<button class="mm-link" data-m="mat" data-v="' + S.mat + '">看全部</button></p>';
-    h += '<div class="mm-tabs" style="position:static;padding-top:16px" role="tablist" aria-label="篩選">' + FILTERS.map(function (f) {
+    h += '<div class="mm-tabs wk-cap-soft" data-wk-capsule="mm-filter" style="position:static;padding-top:16px" role="tablist" aria-label="篩選">' + FILTERS.map(function (f) {
       return '<button class="mm-chip' + (f.gold ? ' gold' : '') + (S.filter === f.k ? ' on' : '') + '" data-m="filter" data-v="' + f.k + '">' + f.zh + '<b>' + countFor(f.k) + '</b></button>';
     }).join('') + '</div>';
     h += '<label class="mm-search">' + svg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>') + '<input id="mq" type="search" placeholder="搜尋記憶、狀態、TA 記得的理由" value="' + esc(S.q) + '" aria-label="搜尋記憶"><button class="mm-link" data-m="sort">' + (S.sort === 'imp' ? '依重要' : '依時間') + '</button></label>';
@@ -373,8 +373,8 @@
     h += '<label class="mm-field"><span>CONTENT · 內容</span><textarea id="me-ct" maxlength="500" placeholder="例如：我對花生過敏／我們約好下個月一起去看海">' + esc(m ? m.content : '') + '</textarea></label>';
     h += '<label class="mm-field"><span>STATE · 現在的狀態（可不填）</span><input id="me-st" maxlength="200" placeholder="例如：還在等結果、已經不喜歡了" value="' + esc(m ? m.state : '') + '"></label>';
     if (isNew) {
-      h += '<div class="mm-field"><span>KIND · 類型</span><div class="mm-seg" id="me-kind">' + kinds.map(function (k, i) { return '<button class="mm-chip' + (i === 1 ? ' on' : '') + '" data-v="' + k + '">' + KIND[k] + '</button>'; }).join('') + '</div></div>';
-      h += '<div class="mm-field"><span>IMPORTANCE · 重要程度</span><div class="mm-seg" id="me-imp">' + [1, 2, 3, 4, 5].map(function (n) { return '<button class="mm-chip' + (n === 3 ? ' on' : '') + '" data-v="' + n + '">' + n + '</button>'; }).join('') + '</div></div>';
+      h += '<div class="mm-field"><span>KIND · 類型</span><div class="mm-seg wk-cap-soft" data-wk-capsule="mm-kind" id="me-kind">' + kinds.map(function (k, i) { return '<button class="mm-chip' + (i === 1 ? ' on' : '') + '" data-v="' + k + '">' + KIND[k] + '</button>'; }).join('') + '</div></div>';
+      h += '<div class="mm-field"><span>IMPORTANCE · 重要程度</span><div class="mm-seg wk-cap-soft" data-wk-capsule="mm-imp" id="me-imp">' + [1, 2, 3, 4, 5].map(function (n) { return '<button class="mm-chip' + (n === 3 ? ' on' : '') + '" data-v="' + n + '">' + n + '</button>'; }).join('') + '</div></div>';
     } else h += '<p class="mm-note" style="margin:12px 0 0">更正後會留下一個新版本（標成「你親自確認」），舊版本收在這段記憶的變化紀錄裡。</p>';
     h += '<div class="mm-sfoot"><button class="mm-btn" data-m="close">取消</button><button class="mm-btn pri" data-m="save-mem">' + (isNew ? '收進記憶館' : '儲存更正') + '</button></div>';
     openSheet(h, isNew ? '寫下一段記憶' : '修改記憶');
@@ -417,7 +417,7 @@
   // 保存期限
   function openExpiry(m) {
     var opts = [[0, '永久保存'], [7, '7 天'], [30, '30 天'], [90, '90 天'], [365, '一年']];
-    var h = '<p class="mm-st">這段記憶要留多久？</p><p class="mm-note" style="margin:8px 0 10px">到期後會自動封存：' + esc(S.ch.name) + ' 不再提起，你仍然可以取回。</p><div class="mm-seg">' +
+    var h = '<p class="mm-st">這段記憶要留多久？</p><p class="mm-note" style="margin:8px 0 10px">到期後會自動封存：' + esc(S.ch.name) + ' 不再提起，你仍然可以取回。</p><div class="mm-seg wk-cap-soft" data-wk-capsule="mm-ttl">' +
       opts.map(function (o) { return '<button class="mm-chip" data-m="exp-set" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
     openSheet(h, '保存期限');
     sheetCtx = { mem: m };
@@ -605,7 +605,7 @@
     ev.forEach(function (e) { var k = periodKey(e.at, S.tl); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(e); });
     if (!S.tlSel || !groups[S.tlSel]) S.tlSel = order[0] || null;
     var h = tabs() + head('04', 'Fragments of Time', '時光切片', '把相處的時間切成一格一格的膠卷：日、週、月、年，往回翻就能看到你們走過的路。');
-    h += '<div class="mm-tabs" style="position:static;padding-top:16px">' + [['day', '日'], ['week', '週'], ['month', '月'], ['year', '年']].map(function (x) { return '<button class="mm-chip' + (S.tl === x[0] ? ' on' : '') + '" data-m="tl" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    h += '<div class="mm-tabs wk-cap-soft" data-wk-capsule="mm-tl" style="position:static;padding-top:16px">' + [['day', '日'], ['week', '週'], ['month', '月'], ['year', '年']].map(function (x) { return '<button class="mm-chip' + (S.tl === x[0] ? ' on' : '') + '" data-m="tl" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
     if (!order.length) return h + emptyBox();
     h += '<div class="mm-film" role="listbox" aria-label="時間切片">' + order.map(function (k) {
       var L = periodLabel(k, S.tl), n = groups[k].filter(function (e) { return e.m; }).length;
@@ -643,7 +643,7 @@
     if (S.pending.length) h += '<section class="mm-panel"><h3>等你同意</h3>' + S.pending.map(function (m) {
       return '<div class="mm-line"><span class="tx">' + esc(m.content) + '<small>' + fmtFull(m.createdAt) + '</small></span><button class="mm-btn sm gold" data-m="approve-id" data-id="' + esc(m.id) + '">同意</button><button class="mm-btn sm warn" data-m="harddel-id" data-id="' + esc(m.id) + '">不要</button></div>';
     }).join('') + '</section>';
-    h += '<section class="mm-panel"><h3>新記憶的保存期限</h3><div class="mm-line"><span class="tx">之後新收進來的記憶<small>到期自動封存；已經在的記憶可以逐條設定</small></span></div><div class="mm-seg" style="padding:0 0 14px">' +
+    h += '<section class="mm-panel"><h3>新記憶的保存期限</h3><div class="mm-line"><span class="tx">之後新收進來的記憶<small>到期自動封存；已經在的記憶可以逐條設定</small></span></div><div class="mm-seg wk-cap-soft" data-wk-capsule="mm-ttl-def" style="padding:0 0 14px">' +
       [[0, '永久'], [30, '30 天'], [90, '90 天'], [365, '一年']].map(function (o) { return '<button class="mm-chip' + ((mt.defExp || 0) === o[0] ? ' on' : '') + '" data-m="defexp" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></section>';
     h += '<section class="mm-panel"><h3>你親自告訴角色們的事</h3>';
     var FACT_SLOTS = [['location', '住在哪裡'], ['job', '工作／學業'], ['living', '生活狀況'], ['health', '健康'], ['relationship', '感情狀況']];

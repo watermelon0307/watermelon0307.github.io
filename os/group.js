@@ -191,7 +191,7 @@
       h += '<main class="g-scroll">' + stepper(3);
       h += '<div class="g-cover" style="--ga:' + t.a + ';--gb:' + t.b + '"><div class="g-cover-in">' + gIcon(draftGroup(), 76) + '<span>' + esc(d.title || '群組封面') + '</span></div></div>';
       h += '<div class="g-card g-form">';
-      h += '<div class="g-sec">群頭像</div><div class="g-seg3">' + [['mosaic', '成員拼圖'], ['emoji', '圖示'], ['image', '上傳圖片']].map(function (x) { return '<button type="button" data-g="c-av" data-v="' + x[0] + '" aria-pressed="' + (d.avatar === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>';
+      h += '<div class="g-sec">群頭像</div><div class="g-seg3" data-wk-capsule="g-av">' + [['mosaic', '成員拼圖'], ['emoji', '圖示'], ['image', '上傳圖片']].map(function (x) { return '<button type="button" data-g="c-av" data-v="' + x[0] + '" aria-pressed="' + (d.avatar === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>';
       if (d.avatar === 'emoji') h += '<div class="g-emos">' + EMO.map(function (e) { return '<button type="button" data-g="c-emo" data-v="' + e + '" aria-pressed="' + (d.emoji === e) + '">' + e + '</button>'; }).join('') + '</div>';
       if (d.avatar === 'image') h += '<label class="g-upl"><input type="file" accept="image/*" data-in="c-file" hidden><span>' + (d.image ? '換一張圖片' : '選擇圖片（5MB 以內）') + '</span></label>';
       h += '<label class="g-fld"><span>群聊名稱</span><input type="text" maxlength="24" data-in="c-title" value="' + esc(d.title) + '" placeholder="例如：放學後的秘密基地"></label>';

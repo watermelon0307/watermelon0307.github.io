@@ -297,7 +297,7 @@
       }).join('') + '</div>' +
       '<p class="note" id="oc-when-note" style="margin:10px 2px 0">' + esc(ocWhenNote(oc.when, oc)) + '</p>' +
       '<details class="adv"><summary>進階：用哪一種辨識</summary>' +
-      '<div class="chips" role="radiogroup" aria-label="用哪一種辨識" style="margin:6px 0 4px">' + OCM.map(function (x) {
+      '<div class="chips" role="radiogroup" aria-label="用哪一種辨識" data-wk-capsule="ai-ocmode" style="margin:6px 0 4px">' + OCM.map(function (x) {
         return '<button type="button" class="chip" role="radio" data-act="oc-mode" data-v="' + x[0] + '" aria-pressed="' + (oc.mode === x[0]) + '" aria-checked="' + (oc.mode === x[0]) + '">' + esc(x[1]) + (x[2] ? '<i>' + esc(x[2]) + '</i>' : '') + '</button>';
       }).join('') + '</div>' +
       '<p class="note" id="oc-mode-note" style="margin:6px 2px 0">' + esc(ocModeNote(oc.mode)) + '</p></details>' +
@@ -473,13 +473,13 @@
       if (subs) {
         h += '<h3 class="sec" style="margin-top:18px">' + (p.platforms ? '平台' : '連線方式') + '</h3>';
         if (p.platforms) {
-          h += '<div class="chips" role="group" aria-label="平台">';
+          h += '<div class="chips" role="group" aria-label="平台" data-wk-capsule="ai-ep-chips">';
           subs.forEach(function (s) { h += '<button type="button" class="chip" data-act="ep" data-ep="' + s.id + '" aria-pressed="' + (s.id === ed.ep) + '">' + esc(s.label) + '</button>'; });
           h += '</div>';
         } else {
           var idx = 0;
           subs.forEach(function (s, i) { if (s.id === ed.ep) idx = i; });
-          h += '<div class="seg' + (flash ? ' flash' : '') + '" role="group" aria-label="連線方式"><span class="thumb" aria-hidden="true" style="width:calc((100% - 8px) / ' + subs.length + ');transform:translateX(' + (idx * 100) + '%)"></span>';
+          h += '<div class="seg' + (flash ? ' flash' : '') + '" role="group" aria-label="連線方式" data-wk-capsule="ai-ep-seg"><span class="thumb" aria-hidden="true" style="width:calc((100% - 8px) / ' + subs.length + ');transform:translateX(' + (idx * 100) + '%)"></span>';
           subs.forEach(function (s) { h += '<button type="button" data-act="ep" data-ep="' + s.id + '" aria-pressed="' + (s.id === ed.ep) + '">' + esc(s.label) + '</button>'; });
           h += '</div>';
         }
@@ -516,7 +516,7 @@
       // 一般文字聊天預設帶 fast（把思考降到最低）；角色開「深度思考」或這裡選「一律開」時不帶。
       if (ed.kind !== 'anthropic') {
         var tk = ed.think == null ? (e && e.id === 'ling' ? 'auto' : 'none') : String(ed.think);
-        h += '<label class="fld"><span>思考模式<em>會先思考再回答的模型才有作用；關掉回覆比較快</em></span><div class="chips" role="group" aria-label="思考模式">' +
+        h += '<label class="fld"><span>思考模式<em>會先思考再回答的模型才有作用；關掉回覆比較快</em></span><div class="chips" role="group" aria-label="思考模式" data-wk-capsule="ai-think">' +
           [['auto', '自動：聊天關、辯論與圓桌開'], ['true', '一律開'], ['false', '一律關'], ['none', '照模型預設']].map(function (x) { return '<button type="button" class="chip" data-act="think" data-v="' + x[0] + '" aria-pressed="' + (tk === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div></label>';
       }
       h += '<label class="switch"><span>設為預設<small>所有角色都用這一家回覆</small></span><input class="sw" id="ed-def" type="checkbox" role="switch"' + (ed.makeDef ? ' checked' : '') + '></label>';

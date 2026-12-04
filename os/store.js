@@ -139,7 +139,7 @@
         return '<article class="st-plan' + (p.id === cur ? ' cur' : '') + '" style="--tc:' + tc + '"><i class="glow"></i>' +
           '<div class="st-pcard">' + window.WarmthCard.html({ tier: p.id, static: true, w: 232, name: S.name, no: S.q && S.q.no, limits: lim }) + '</div>' +
           '<div class="st-price"><b>¥' + price + '</b><span>' + per + '</span>' + (badge ? '<span class="st-pbadge">' + badge + '</span>' : '') + '<em>' + esc(save) + '</em></div>' +
-          '<div class="st-terms" role="group" aria-label="期間">' + TERMS.map(function (t) { return '<button type="button" data-s="term" data-p="' + p.id + '" data-k="' + t[0] + '" aria-pressed="' + (term === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+          '<div class="st-terms" role="group" aria-label="期間" data-wk-capsule="st-term-' + p.id + '">' + TERMS.map(function (t) { return '<button type="button" data-s="term" data-p="' + p.id + '" data-k="' + t[0] + '" aria-pressed="' + (term === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' +
           '<ul class="st-perks">' +
             '<li><span>基礎聊天</span><b>' + lim.chat + ' 點／天</b></li>' +
             '<li' + (lim.adv ? '' : ' class="off"') + '><span>進階聊天</span><b>' + (lim.adv || '—') + '</b></li>' +
@@ -196,7 +196,7 @@
     var list = DATA.items.filter(inCat);
     var hero = S.cat === 'all' || S.cat === 'furniture' ? item('furniture-rose') : S.cat === 'brush' ? item('brush-butter') : list[list.length - 1];
     var shopCats = DATA.shop.filter(function (c) { return S.cat === 'all' ? false : c.id === S.cat || (S.cat === 'theme' && (c.id === 'chat' || c.id === 'desk')); });
-    var html = '<div class="st-cats" role="group" aria-label="分類">' + CATS.map(function (c) { return '<button type="button" data-s="cat" data-k="' + c[0] + '" aria-pressed="' + (S.cat === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
+    var html = '<div class="st-cats wk-cap-soft" role="group" aria-label="分類" data-wk-capsule="st-cats">' + CATS.map(function (c) { return '<button type="button" data-s="cat" data-k="' + c[0] + '" aria-pressed="' + (S.cat === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
       (hero ? '<button type="button" class="st-hero" data-s="item" data-sku="' + hero.sku + '"><div class="art">' + art(hero, true) + '</div><div class="txt"><small>' + esc(catName(hero.cat)) + '</small><h2>' + esc(hero.name) + '</h2><p>' + esc(hero.en || '') + '</p><div class="tags"><span class="p">¥' + hero.price + '</span><span>' + esc((catOf(hero.cat) || {}).preview || '預覽') + '</span><span>' + (S.owned[hero.sku] ? '已擁有' : '永久解鎖') + '</span></div></div></button>' : '') +
       '<div class="st-grid">' + list.filter(function (it) { return it !== hero; }).map(function (it) {
         var trying = window.WarmthTrial ? !!window.WarmthTrial.until(it.sku) : false;
@@ -261,7 +261,7 @@
     var bar = { chat: themeOf(it) ? [['chat', '聊天室'], ['head', '頭圖'], ['replay', '播放訊息動畫']] : [['day', '白天'], ['night', '夜晚'], ['replay', '播放訊息動畫']], desk: [['tap', '點圖示'], ['dock', 'Dock 動畫']], furniture: [['m0', '原色'], ['m1', '胡桃木'], ['m2', '霧白']], board: [['spin', '環繞'], ['event', '事件格']], brush: [['clear', '清空畫布'], ['paper', '換紙']], motion: [['p', '粒子'], ['t', '轉場'], ['c', '運鏡']] }[it.cat] || [];
     openSheet('<div class="st-grab"></div><h2>' + esc(it.name) + '</h2><p class="sub">' + esc(c ? c.name + ' · ' : '') + esc(it.desc) + '</p>' +
       '<div class="st-pv" id="stpv"></div>' +
-      '<div class="st-pvbar">' + bar.map(function (b, i) { return '<button type="button" data-s="pv" data-k="' + b[0] + '" aria-pressed="' + (i === 0 && it.cat !== 'brush' && it.cat !== 'board') + '">' + b[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="st-pvbar wk-cap-soft" data-wk-capsule="st-pv">' + bar.map(function (b, i) { return '<button type="button" data-s="pv" data-k="' + b[0] + '" aria-pressed="' + (i === 0 && it.cat !== 'brush' && it.cat !== 'board') + '">' + b[1] + '</button>'; }).join('') + '</div>' +
       '<div class="st-kv"><span>價格</span><b>¥' + it.price + ' · ' + coins(it.price) + ' 虹幣</b></div>' +
       '<div class="st-kv"><span>解鎖</span><b>永久，不因會員到期失效</b></div>' +
       (it.cat === 'brush' ? '<div class="st-kv"><span>試用</span><b>' + (owned ? '已經擁有了' : trying ? '試用中，到 ' + fmtTime(trying) : '看一支廣告可以試用 24 小時（會員免看）') + '</b></div>' : '') +
@@ -790,7 +790,7 @@
       }).join('') : '<div class="st-empty">' + (filter === 'all' ? '還沒有紀錄。' : '這一類還沒有紀錄。') + '</div>';
     };
     openSheet('<div class="st-grab"></div><h2>消費明細</h2><p class="sub">充值、扣款、退款與餘額變動（最近 200 筆）</p>' +
-      '<div class="st-chips" role="group" aria-label="篩選">' + F.map(function (f) { return '<button type="button" data-s="txf" data-k="' + f[0] + '" aria-pressed="' + (filter === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="st-chips wk-cap-soft" role="group" aria-label="篩選" data-wk-capsule="st-txf">' + F.map(function (f) { return '<button type="button" data-s="txf" data-k="' + f[0] + '" aria-pressed="' + (filter === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div>' +
       '<div class="st-list" id="sttxl"><div class="st-empty">讀取中…</div></div><button type="button" class="st-btn" data-s="close">好</button>', '消費明細');
     if (S.txAll) draw(S.txAll);
     if (!OF || !OF.signedIn) { var el0 = document.getElementById('sttxl'); if (el0) el0.innerHTML = '<div class="st-empty">登入之後會顯示在這裡。</div>'; return; }

@@ -299,7 +299,6 @@
 #wd-cam .go { display: flex; align-items: center; justify-content: space-between; }
 #wd-cam .go button.x { width: 70px; height: 40px; color: #9AAAC3; font-size: 13px; text-align: left; }
 #wd-cam .shut { width: 62px; height: 62px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(12, 16, 26, .9), 0 0 0 6px #fff; }
-#wd-cam .shut:active { transform: scale(.94); }
 #wd-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 30; }
 #wd-flash.go { animation: wd-flash2 .5s ease-out; }
 @keyframes wd-flash2 { 0% { opacity: .9; } 100% { opacity: 0; } }

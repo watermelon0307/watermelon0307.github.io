@@ -80,7 +80,7 @@
     var d = new Date();
     $('#app').innerHTML = '<header class="bar"><button type="button" class="ib" data-a="back" aria-label="返回">' + ico('back') + '</button><h1>桌寵小屋</h1><span class="date">' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日</span></header>' +
       '<main id="view" tabindex="-1"></main>' +
-      '<nav class="tabs" aria-label="桌寵小屋">' + [['home', '首頁'], ['desk', '桌寵'], ['shop', '商城'], ['collect', '收藏'], ['me', '我的']].map(function (t) { return '<button type="button" data-tab="' + t[0] + '">' + ico(t[0]) + '<span>' + t[1] + '</span></button>'; }).join('') + '</nav>';
+      '<nav class="tabs wk-cap-soft" aria-label="桌寵小屋" data-wk-capsule="pet-tabs">' + [['home', '首頁'], ['desk', '桌寵'], ['shop', '商城'], ['collect', '收藏'], ['me', '我的']].map(function (t) { return '<button type="button" data-tab="' + t[0] + '">' + ico(t[0]) + '<span>' + t[1] + '</span></button>'; }).join('') + '</nav>';
   }
   function render() {
     theme();
@@ -102,7 +102,7 @@
       (D.pets.length < S.MAX ? '<button type="button" class="chip add" data-a="adopt" aria-label="領養新精靈">＋ 領養</button>' : '');
     var acts = [['feed', '餵食'], ['bath', '洗澡'], ['play', '玩耍'], ['wear', '換裝'], ['house', '小屋'], ['color', '換色'], ['evo', '進化'], ['codex', '圖鑑']];
     return '<section class="stage" data-sp="' + p.sp + '" aria-label="' + esc(p.name) + ' 的舞台">' +
-      '<div class="chips">' + chips + '</div>' +
+      '<div class="chips" data-wk-capsule="pet-pick">' + chips + '</div>' +
       '<canvas id="hero" role="img" aria-label="' + esc(p.name) + '，點一下摸摸頭"></canvas><div class="say" id="say" role="status" aria-live="polite"></div>' +
       '<div class="away" id="away" hidden></div>' +
       '<div class="plate"><h2 id="pn"></h2><span class="form" id="pf"></span><b class="lv" id="plv"></b></div>' +
@@ -210,7 +210,7 @@
   var SHEETS = {
     feed: function (p) {
       var cook = S.left(p, 'cook'), feed = S.left(p, 'feed');
-      return { t: '餵食', h: '<div class="seg" role="group" aria-label="方式"><button type="button" data-a="feedMode" data-v="feed" aria-pressed="true">直接餵 +10</button><button type="button" data-a="feedMode" data-v="cook" aria-pressed="false">做料理 +20</button></div>' +
+      return { t: '餵食', h: '<div class="seg" role="group" aria-label="方式" data-wk-capsule="pet-feed"><button type="button" data-a="feedMode" data-v="feed" aria-pressed="true">直接餵 +10</button><button type="button" data-a="feedMode" data-v="cook" aria-pressed="false">做料理 +20</button></div>' +
         '<p class="hint" style="margin:6px 2px 12px">今天的陪伴值還能拿：直接餵 ' + feed + ' 次、做料理 ' + cook + ' 次。做料理會先戴上廚師帽做菜，再一起吃。</p>' +
         '<div class="grid g4" id="foods">' + S.FOODS.map(function (f) { return '<button type="button" class="tile" data-a="food" data-v="' + f[0] + '"><canvas data-food="' + f[0] + '" aria-hidden="true"></canvas>' + f[1] + '</button>'; }).join('') + '</div>' +
         '<p class="hint">吃東西會補飽食度、加一點心情。陪伴值每天有上限，超過還是可以餵，只是不加陪伴值。</p>',
@@ -271,7 +271,7 @@
     }
     function body() { return seg === 'parts' ? partsHTML() : seg === 'mats' ? matsHTML() : plateHTML(); }
     var h = '<div class="preview" id="cpv" style="background:' + stageBG(p.sp) + '"><canvas aria-hidden="true"></canvas></div>' +
-      '<div class="seg" role="group" aria-label="編輯項目" style="margin-bottom:8px"><button type="button" data-cs="parts" aria-pressed="true">部位顏色</button><button type="button" data-cs="mats" aria-pressed="false">材質（20 種）</button><button type="button" data-cs="plate" aria-pressed="false">名牌</button></div>' +
+      '<div class="seg" role="group" aria-label="編輯項目" data-wk-capsule="pet-cs" style="margin-bottom:8px"><button type="button" data-cs="parts" aria-pressed="true">部位顏色</button><button type="button" data-cs="mats" aria-pressed="false">材質（20 種）</button><button type="button" data-cs="plate" aria-pressed="false">名牌</button></div>' +
       '<div id="cbody">' + body() + '</div><div class="row" style="margin-top:14px;position:sticky;bottom:0;background:var(--paper);padding:8px 0"><button type="button" class="btn" data-a="colorReset">全部恢復預設</button><button type="button" class="btn pri" data-a="colorSave">完成</button></div>';
     return { t: '換色與外觀', h: h, after: function (box) {
       var cv = $('#cpv canvas', box), t0 = performance.now();
@@ -469,8 +469,8 @@
       var E = S.EGGS[ad.sp]; ad.egg = ad.egg || { sp: ad.sp, color: E.colors[0], pattern: E.patterns[0], gloss: 'glossy', pcolor: '' };
       b = '<canvas class="bigc" id="eggCv" style="height:280px" aria-label="' + E.n + ' 預覽"></canvas>' +
         '<div class="field"><span>蛋殼顏色</span><div class="sws">' + E.colors.map(function (c) { return '<button type="button" class="sw-c" style="background:' + c + ';width:36px;height:36px" data-a="eggC" data-v="' + c + '" aria-label="顏色 ' + c + '" aria-pressed="' + (ad.egg.color === c) + '"></button>'; }).join('') + '<label class="sw-in" style="width:36px;height:36px" aria-label="自選顏色"><input type="color" id="eggIn" value="' + toHex(ad.egg.color) + '"></label></div></div>' +
-        '<div class="field"><span>花紋</span><div class="chipset">' + E.patterns.map(function (pt) { return '<button type="button" data-a="eggP" data-v="' + pt + '" aria-pressed="' + (ad.egg.pattern === pt) + '">' + { dots: '圓點', hearts: '愛心', stripes: '條紋', stars: '星星', zigzag: '鋸齒', crystal: '晶面' }[pt] + '</button>'; }).join('') + '</div></div>' +
-        '<div class="field"><span>光澤</span><div class="chipset">' + S.GLOSS.map(function (gl) { return '<button type="button" data-a="eggG" data-v="' + gl[0] + '" aria-pressed="' + (ad.egg.gloss === gl[0]) + '">' + gl[1] + '</button>'; }).join('') + '</div></div>';
+        '<div class="field"><span>花紋</span><div class="chipset" data-wk-capsule="pet-eggp">' + E.patterns.map(function (pt) { return '<button type="button" data-a="eggP" data-v="' + pt + '" aria-pressed="' + (ad.egg.pattern === pt) + '">' + { dots: '圓點', hearts: '愛心', stripes: '條紋', stars: '星星', zigzag: '鋸齒', crystal: '晶面' }[pt] + '</button>'; }).join('') + '</div></div>' +
+        '<div class="field"><span>光澤</span><div class="chipset" data-wk-capsule="pet-eggg">' + S.GLOSS.map(function (gl) { return '<button type="button" data-a="eggG" data-v="' + gl[0] + '" aria-pressed="' + (ad.egg.gloss === gl[0]) + '">' + gl[1] + '</button>'; }).join('') + '</div></div>';
       f = '<button type="button" class="btn pri" data-a="adNext">去孵化</button>';
     } else if (n === 2) {
       b = '<p class="lead" style="text-align:center">輕點蛋蛋，讓它醒過來</p><canvas class="bigc" id="hatchCv" role="button" tabindex="0" aria-label="點蛋，按 Enter 也可以"></canvas><p class="hatch-tip" id="hatchTip" role="status" aria-live="polite"></p>';
@@ -481,7 +481,7 @@
         '<label class="field"><span>名字（必填，最多 8 個字）</span><input type="text" id="adName" maxlength="8" value="' + esc(ad.name) + '" placeholder="例如：棉棉" autocomplete="off"></label>' +
         '<label class="field"><span>暱稱（顯示在名牌上，可以不填）</span><input type="text" id="adNick" maxlength="8" value="' + esc(ad.nick) + '" autocomplete="off"></label>' +
         '<label class="field"><span>生日</span><input type="date" id="adBday" value="' + esc(ad.bday) + '"></label>' +
-        '<div class="field"><span>初始配色（之後在「換色」可以再細調）</span><div class="chipset">' + ps.map(function (x, i) { return '<button type="button" data-a="adPal" data-v="' + i + '" aria-pressed="' + (ad.palK === i) + '">' + x[0] + '</button>'; }).join('') + '</div></div>';
+        '<div class="field"><span>初始配色（之後在「換色」可以再細調）</span><div class="chipset" data-wk-capsule="pet-pal">' + ps.map(function (x, i) { return '<button type="button" data-a="adPal" data-v="' + i + '" aria-pressed="' + (ad.palK === i) + '">' + x[0] + '</button>'; }).join('') + '</div></div>';
       f = '<button type="button" class="btn pri" data-a="adNext" id="nameNext"' + (ad.name.trim() ? '' : ' disabled') + '>下一步</button>';
     } else if (n === 4) {
       b = '<p class="lead">性格會影響牠平常自己做的事、喜歡的點心和撒嬌的方式。</p><div class="pers">' + S.PERS.map(function (x) { return '<button type="button" data-a="adPers" data-v="' + x[0] + '" aria-pressed="' + (ad.pers === x[0]) + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>'; }).join('') + '</div>' +
@@ -602,11 +602,11 @@
     return '<section class="sec" style="margin-top:8px"><h3>桌面上的精靈<small>最多三隻同時出現，各自行動</small></h3>' + sw('master', on, '顯示桌面桌寵', '關掉之後所有精靈都會回小屋') + pets + '</section>' +
       '<section class="sec"><h3>大小<small>精靈的身高，在桌面上兩指捏合也能調</small></h3><div class="size-demo"><canvas id="sizeCv" aria-hidden="true"></canvas></div>' +
       '<div class="rng"><input type="range" min="32" max="512" step="1" value="' + c.size + '" data-cfgn="size" aria-label="大小"><output>' + c.size + ' px</output></div>' +
-      '<div class="chipset" style="margin-top:8px">' + SIZES.map(function (s) { return '<button type="button" data-a="sizeSet" data-v="' + s[0] + '" aria-pressed="' + (+c.size === s[0]) + '">' + s[1] + ' ' + s[0] + '</button>'; }).join('') + '</div><p class="hint">預設 64 px。初生期的精靈比較小，越進化會越大。</p></section>' +
+      '<div class="chipset" data-wk-capsule="pet-size" style="margin-top:8px">' + SIZES.map(function (s) { return '<button type="button" data-a="sizeSet" data-v="' + s[0] + '" aria-pressed="' + (+c.size === s[0]) + '">' + s[1] + ' ' + s[0] + '</button>'; }).join('') + '</div><p class="hint">預設 64 px。初生期的精靈比較小，越進化會越大。</p></section>' +
       '<section class="sec"><h3>顯示</h3><div class="opt"><span class="t"><b>透明度</b></span><div class="rng" style="width:56%"><input type="range" min="20" max="100" value="' + Math.round(c.opacity * 100) + '" data-cfgn="opacity" aria-label="透明度"><output>' + Math.round(c.opacity * 100) + '%</output></div></div>' +
       sw('plate', c.plate, '名牌', '名字和等級') + sw('bubbles', c.bubbles, '對話泡泡', '跟著 App 換動作時說的話（收到訊息、計時完成一定會說）') + sw('stats', c.stats, '狀態條', '名牌下面的飽食、心情、活力、清潔') + sw('shadow', c.shadow, '影子') + sw('glow', c.glow, '光暈') +
-      '<div class="opt"><span class="t"><b>粒子大小</b><small>星星、花瓣、音符這些特效</small></span><div class="seg" style="width:56%">' + [[0, '關'], [0.6, '小'], [1, '中'], [1.4, '大']].map(function (o) { return '<button type="button" data-a="fxSet" data-v="' + o[0] + '" aria-pressed="' + (+c.fx === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></div></section>' +
-      '<section class="sec"><h3>移動</h3><div class="seg" role="group" aria-label="移動方式" style="margin-bottom:6px"><button type="button" data-a="moveSet" data-v="free" aria-pressed="' + (c.move === 'free') + '">自由走動</button><button type="button" data-a="moveSet" data-v="fixed" aria-pressed="' + (c.move === 'fixed') + '">固定位置</button></div>' +
+      '<div class="opt"><span class="t"><b>粒子大小</b><small>星星、花瓣、音符這些特效</small></span><div class="seg" data-wk-capsule="pet-fx" style="width:56%">' + [[0, '關'], [0.6, '小'], [1, '中'], [1.4, '大']].map(function (o) { return '<button type="button" data-a="fxSet" data-v="' + o[0] + '" aria-pressed="' + (+c.fx === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></div></section>' +
+      '<section class="sec"><h3>移動</h3><div class="seg" role="group" aria-label="移動方式" data-wk-capsule="pet-move" style="margin-bottom:6px"><button type="button" data-a="moveSet" data-v="free" aria-pressed="' + (c.move === 'free') + '">自由走動</button><button type="button" data-a="moveSet" data-v="fixed" aria-pressed="' + (c.move === 'fixed') + '">固定位置</button></div>' +
       '<div class="opt"><span class="t"><b>走路速度</b></span><div class="rng" style="width:56%"><input type="range" min="40" max="250" step="10" value="' + Math.round(c.speed * 100) + '" data-cfgn="speed" aria-label="走路速度"><output>' + c.speed.toFixed(1) + '×</output></div></div>' +
       sw('avoidKb', c.avoidKb, '避開鍵盤', '打字的時候先躲起來') + sw('avoidBtn', c.avoidBtn, '避開重要按鈕', '走動時不停在按鈕、連結、輸入框上；換畫面後站在按鈕上會走到旁邊的空位') + sw('homeOnly', c.homeOnly, '只在主畫面出現', '打開 App 時先回小屋，不會擋到畫面') +
       '<div class="row" style="margin-top:10px"><button type="button" class="btn" data-a="posReset">把精靈叫回預設位置</button></div></section>' +
@@ -625,7 +625,7 @@
 
   // ---------------------------------------------------------------- 收藏：形態圖鑑、收藏品、動畫庫
   function collectHTML(p) {
-    var seg = '<div class="seg" role="group" aria-label="收藏" style="margin:8px 20px 14px">' + [['forms', '形態圖鑑'], ['items', '收藏品'], ['anims', '動畫庫']].map(function (s) { return '<button type="button" data-a="cseg" data-v="' + s[0] + '" aria-pressed="' + (st.codexSeg === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div>';
+    var seg = '<div class="seg" role="group" aria-label="收藏" data-wk-capsule="pet-coll" style="margin:8px 20px 14px">' + [['forms', '形態圖鑑'], ['items', '收藏品'], ['anims', '動畫庫']].map(function (s) { return '<button type="button" data-a="cseg" data-v="' + s[0] + '" aria-pressed="' + (st.codexSeg === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div>';
     if (st.codexSeg === 'forms') {
       var seen = {}; D.pets.forEach(function (x) { x.forms.forEach(function (f) { seen[f] = 1; }); });
       return seg + ['mimi', 'noir', 'lumi'].map(function (sp) {

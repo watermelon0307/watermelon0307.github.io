@@ -47,3 +47,9 @@ html.wk #camroot .cm-toast { background: var(--wk-surface-solid); box-shadow: in
 /* 快門：墨色細圈＋墨色圓盤（夜：淺色），不要紫色光暈 */
 html.wk #camroot .cm-shutter { box-shadow: inset 0 0 0 3px var(--wk-btn); }
 html.wk #camroot .cm-shutter i { width: 60px; height: 60px; background: var(--wk-btn); box-shadow: none; }
+
+/* ── v2.1：控制項材質（os/skin/kit.css；四種主題都走變數） ── */
+/* 主要按鈕：果凍質感 */
+html.wk #camroot .cm-btn:not(.soft) { border-radius: var(--wk-btn-r); box-shadow: var(--wk-btn-shadow); }
+/* 想說的話（輸入框）：凹槽 */
+html.wk #camroot .cm-say input { background: var(--wk-well); box-shadow: var(--wk-inset); }

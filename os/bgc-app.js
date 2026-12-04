@@ -283,7 +283,7 @@
     if (!el.querySelector('.bgc-page-head')) {
       el.innerHTML = '<div class="bgc-page-head"><h1>房間</h1><p>草稿、下到一半的、暫停的、已經下完的對局。每一步都會自動存檔。</p></div>' +
         '<div class="bgc-search">' + icon('search') + '<input class="bg-input" type="search" id="bgc-q" placeholder="找遊戲或角色" aria-label="搜尋房間" autocomplete="off"></div>' +
-        '<div class="bg-seg bgc-filter" role="tablist" aria-label="篩選房間">' + [['all', '全部'], ['live', '進行中'], ['PAUSED', '暫停'], ['COMPLETED', '已完成'], ['DRAFT', '草稿']].map(function (f) {
+        '<div class="bg-seg bgc-filter wk-cap-soft" data-wk-capsule="bgc-filter" role="tablist" aria-label="篩選房間">' + [['all', '全部'], ['live', '進行中'], ['PAUSED', '暫停'], ['COMPLETED', '已完成'], ['DRAFT', '草稿']].map(function (f) {
           return '<button type="button" class="bg-seg-tab" role="tab" data-f="' + f[0] + '" aria-selected="' + (f[0] === roomFilter) + '">' + f[1] + '</button>';
         }).join('') + '</div><div id="bgc-room-list"></div><p class="bgc-store-note" id="bgc-store-note"></p>';
       el.querySelector('#bgc-q').addEventListener('input', function (e) { roomQuery = e.target.value.trim(); listRooms(); });

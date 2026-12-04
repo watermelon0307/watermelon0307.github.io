@@ -5,6 +5,8 @@
 <title>WARMTH 朋友圈</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="bridge.css">
+<link rel="stylesheet" href="chat-styles.css">
+<script src="chat-styles.js"></script><!-- 聊天介面排版：朋友圈跟著同一套色票（html[data-chat-style]） -->
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Moments"></script>
@@ -667,9 +669,9 @@ body{margin:0}
   <div id="mfeed" class="feed ns" sc-camel-on-scroll="{{onScroll}}" sc-camel-on-pointer-down="{{fDown}}" sc-camel-on-pointer-move="{{fMove}}" sc-camel-on-pointer-up="{{fUp}}" sc-camel-on-pointer-cancel="{{fUp}}">
     <div class="pull" style="height: {{pull.h}}px; opacity: {{pull.op}}"><i class="drop" style="--ds: {{pull.sc}}"></i><span>{{pull.txt}}</span></div>
     <header class="hdr">
-      <div class="stat"><span>{{t.time}}</span><a class="os" href="Home.dc.html" aria-label="回到主畫面">WARMTH OS</a></div>
+      <div class="stat"><span>{{t.time}}</span><a class="os" href="Home.dc.html" aria-label="回到主畫面"><svg class="os-ic" aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg><span class="os-tx">主畫面</span></a></div>
       <div class="ttl">
-        <div style="flex: 1"><div class="eyb">WARMTH MOMENTS</div><div class="h1">朋友圈</div></div>
+        <div style="flex: 1"><div class="h1">朋友圈</div></div>
         <button class="ib gl" sc-camel-on-click="{{t.theme}}" aria-label="主題與樣式"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15.5 15H18a3 3 0 0 0 3-3c0-5-4-9-9-9zM7.5 11h.01M10 7.5h.01M14 7.5h.01M16.5 11h.01"></path></svg></button>
         <button class="ib gl" sc-camel-on-click="{{t.rules}}" aria-label="角色動態設定"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"></path></svg></button>
         <button class="ib gl" sc-camel-on-click="{{t.notes}}" aria-label="互動消息"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"></path></svg><sc-if value="{{t.hasUn}}" hint-placeholder-val="{{true}}"><span class="bdg">{{t.unread}}</span></sc-if></button>

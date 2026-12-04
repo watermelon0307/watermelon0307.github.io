@@ -80,8 +80,8 @@
     s.textContent = [
       // 霧／夜都走 kit.css 的變數（放大鏡按鈕的玻璃用 Home 的 --hglass）
       '.hl-btn{position:absolute;right:18px;top:42px;z-index:30;width:36px;height:36px;border:0;border-radius:18px;display:flex;align-items:center;justify-content:center;color:var(--hw-sub,var(--wk-ink-2));cursor:pointer;',
-      ' background:var(--hglass,var(--wk-glass));-webkit-backdrop-filter:var(--wk-glass-blur);backdrop-filter:var(--wk-glass-blur);box-shadow:var(--hw-edge,var(--wk-edge)),0 6px 16px -10px rgba(30,44,62,.4)}',
-      '.hl-btn:active{transform:scale(.92)}.hl-btn[hidden]{display:none}',
+      ' background:var(--hglass,var(--wk-glass));-webkit-backdrop-filter:var(--wk-glass-blur);backdrop-filter:var(--wk-glass-blur);box-shadow:var(--hw-edge,var(--wk-edge)),0 6px 16px -10px var(--hsc,rgba(30,44,62,.4))}',
+      '.hl-btn[hidden]{display:none}',
       '.hl-pane{position:absolute;left:0;top:0;width:100%;height:100%;z-index:60;box-sizing:border-box;padding:52px 20px 24px;display:flex;flex-direction:column;color:var(--wk-ink);opacity:0;transform:translateY(16px);transition:opacity .24s var(--wk-ease),transform .26s var(--wk-ease);',
       ' background:color-mix(in srgb,var(--wk-bg1) 97%,transparent)}',  // 整頁面板不做背景模糊（裡面的清單會捲動）
       '.hl-pane.on{opacity:1;transform:none}.hl-pane[hidden]{display:none}',
@@ -97,7 +97,7 @@
       '.hl-app{display:flex;flex-direction:column;align-items:center;gap:7px;padding:6px 0 8px;border:0;background:none;color:var(--wk-ink);cursor:pointer;border-radius:16px}',
       '.hl-app:active{background:var(--wk-surface-2)}',
       '.hl-ic{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;color:var(--wk-ink-2);',
-      ' background:var(--wk-surface-solid);box-shadow:inset 0 0 0 1px var(--wk-line),0 6px 14px -10px rgba(40,60,90,.35)}',
+      ' background:var(--wk-surface-solid);box-shadow:inset 0 0 0 1px var(--wk-line),0 6px 14px -10px var(--hsc,rgba(40,60,90,.35))}',
       '.hl-ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}',
       '.hl-app b{max-width:78px;font-size:11.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.hl-app[hidden],.hl-g[hidden]{display:none}',

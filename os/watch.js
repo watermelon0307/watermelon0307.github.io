@@ -414,7 +414,7 @@
     var tall = S.mode === 'tall';
     var h = '<div class="wt-setup"><div class="wt-hero"><h1>今晚想一起看什麼？</h1><p>' +
       (tall ? '選幾支手機裡的短影片，和 ' + nm + ' 一支一支往下滑。' : '貼上連結，或選一部手機裡的影片，和 ' + nm + ' 邊看邊聊。') + '</p></div>';
-    h += '<div class="wt-mode" role="radiogroup" aria-label="房型" data-v="' + S.mode + '"><i class="th" aria-hidden="true"></i>' +
+    h += '<div class="wt-mode" role="radiogroup" aria-label="房型" data-wk-capsule="wt-mode" data-v="' + S.mode + '"><i class="th" aria-hidden="true"></i>' +
       [['wide', '一部片', '橫式'], ['tall', '短影片', '直式']].map(function (x) {
         return '<button type="button" role="radio" data-w="mode" data-m="' + x[0] + '" aria-checked="' + (S.mode === x[0]) + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>';
       }).join('') + '</div>';
@@ -1528,7 +1528,7 @@
   function talkSheet() {
     var nm = esc(S.ch.name), R = S.room, canLook = !!R && R.src.kind === 'file';
     var h = '<div class="wt-shead"><h3>' + nm + ' 多常開口</h3><button type="button" class="wt-sw" role="switch" data-w="talk" aria-checked="' + S.talk + '" aria-label="主動搭話"></button></div>' +
-      '<div class="wt-seg' + (S.talk ? '' : ' dis') + '" role="radiogroup" aria-label="搭話頻率" data-v="' + S.freq + '" id="wtseg"><i class="th" aria-hidden="true"></i>' +
+      '<div class="wt-seg' + (S.talk ? '' : ' dis') + '" role="radiogroup" aria-label="搭話頻率" data-wk-capsule="wt-freq" data-v="' + S.freq + '" id="wtseg"><i class="th" aria-hidden="true"></i>' +
       ['quiet', 'normal', 'chatty'].map(function (k) { return '<button type="button" role="radio" data-w="setfreq" data-f="' + k + '" aria-checked="' + (S.freq === k) + '"' + (S.freq === k ? ' data-first' : '') + '>' + FQ[k][0] + '</button>'; }).join('') + '</div>' +
       '<p class="wt-sdesc" id="wtsdesc"></p><p class="wt-sfoot">你在打字或說話的時候 ' + nm + ' 不會插嘴；一直沒回，' + nm + ' 會自己慢下來。</p>' +
       (R && R.infoGot ? '<p class="wt-sfoot">' + nm + ' 讀得到這部片的' + esc(R.infoGot.join('、')) + '（B 站公開的資料；播放器裡的畫面看不到）。</p>' : '') +

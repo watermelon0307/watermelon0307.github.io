@@ -88,3 +88,21 @@ html.wk #igroot[data-hall="midnight"] .ig-intro h2 { font: 700 28px/1.3 var(--wk
 html.wk #igroot[data-hall="midnight"] .ig-intro p { margin-top: 14px; font: 400 13.5px/1.8 var(--wk-sans); color: var(--wk-ink-2); }
 html.wk #igroot[data-hall="midnight"] .ig-intro .ig-btn { margin-top: 24px; }
 html.wk #igroot[data-hall="midnight"] .ig-intro { background: var(--wk-bg1); }
+
+/* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數）──
+   只在預設的「午夜序曲」展館（gallery*.js 的 data-wk-capsule-on 帶著 [data-hall=midnight]）；其他展館照原樣。
+   展廳本身（深色舞台）的分類列已經有跟著左右滑動走的指示線，工具列是可以同時開好幾個的開關，所以不放膠囊。 */
+/* 面板裡的單選 chip（數值怎麼顯示、畫質、構圖參考線、時間範圍…）：選中＝鼓起的白膠囊＋主色字 */
+html.wk #igroot[data-hall="midnight"] .ig-row.wk-capbox > .ig-chip { border-radius: 999px; }
+html.wk #igroot[data-hall="midnight"] .ig-row.wk-capbox > .ig-chip::after { content: none; }
+/* 數值細看裡的「24 小時／7 天」：凹槽＋鼓起的白膠囊（原本的細線指示交給膠囊） */
+html.wk #igroot[data-hall="midnight"] .igu-seg.wk-capbox { margin-right: 0; padding: 3px; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #igroot[data-hall="midnight"] .igu-seg.wk-capbox button { height: 34px; padding: 0 12px; border-radius: 999px; color: var(--wk-ink-2); }
+html.wk #igroot[data-hall="midnight"] .igu-seg.wk-capbox button.on { color: var(--wk-ink); }
+html.wk #igroot[data-hall="midnight"] .igu-seg.wk-capbox .igu-segi { display: none; }
+/* 開關：凹槽軌道、打開＝主色填色、鼓起的圓鈕、彈簧 */
+html.wk #igroot[data-hall="midnight"] .igs-sw { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
+html.wk #igroot[data-hall="midnight"] .igs-sw.on { background: var(--wk-acc-fill); box-shadow: var(--wk-inset-deep); }
+html.wk #igroot[data-hall="midnight"] .igs-sw::after, html.wk #igroot[data-hall="midnight"] .igs-sw.on::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
+/* 主要按鈕：果凍質感 */
+html.wk #igroot[data-hall="midnight"] .ig-btn.pri, html.wk #igroot[data-hall="midnight"] .ig-sheet .ig-btn.pri { border-radius: var(--wk-btn-r); background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }

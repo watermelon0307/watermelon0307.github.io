@@ -126,31 +126,31 @@
     { id: 'warmth', n: ['餘溫', '余温', '余温', '여온', 'Warmth'], s: ['霧 · 預設排版', '雾 · 默认排版', '霧 · 標準レイアウト', '안개 · 기본 레이아웃', 'Mist · default layout'],
       nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
-    { id: 'green', n: ['綠泡泡', '绿泡泡', 'グリーンバブル', '그린 버블', 'Green Bubble'], s: ['微信式排版', '微信式排版', 'WeChat 風レイアウト', 'WeChat 스타일', 'WeChat-style layout'],
+    { id: 'green', n: ['綠泡泡', '绿泡泡', 'グリーンバブル', '그린 버블', 'Green Bubble'], s: ['微信式排版', '微信式排版', 'WeChat 風', 'WeChat 스타일', 'WeChat style'],
       nav: { kind: 'bar', labels: true, tabs: [['inbox', 'chats', 'chat'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title' },
-    { id: 'sky', n: ['晴藍', '晴蓝', 'はれ空ブルー', '맑은 파랑', 'Clear Blue'], s: ['QQ 式排版', 'QQ 式排版', 'QQ 風レイアウト', 'QQ 스타일', 'QQ-style layout'],
+    { id: 'sky', n: ['晴藍', '晴蓝', 'はれ空ブルー', '맑은 파랑', 'Clear Blue'], s: ['QQ 式排版', 'QQ 式排版', 'QQ 風', 'QQ 스타일', 'QQ style'],
       nav: { kind: 'bar', labels: true, tabs: [['inbox', 'msgs', 'chat'], ['contacts', 'people', 'people'], ['discover', 'feed', 'star']] },
       title: { inbox: 'msgs', contacts: 'people', discover: 'feed', me: 'me' }, head: 'me' },
-    { id: 'ink', n: ['墨線', '墨线', 'インクライン', '잉크 라인', 'Ink Line'], s: ['X（推特）式排版', 'X（推特）式排版', 'X（Twitter）風レイアウト', 'X(트위터) 스타일', 'X (Twitter)-style layout'],
+    { id: 'ink', n: ['墨線', '墨线', 'インクライン', '잉크 라인', 'Ink Line'], s: ['X（推特）式排版', 'X（推特）式排版', 'X（Twitter）風', 'X(트위터) 스타일', 'X (Twitter) style'],
       nav: { kind: 'bar', labels: false, tabs: [['inbox', 'dms', 'mail'], ['contacts', 'people', 'people'], ['discover', 'explore', 'search'], ['me', 'me', 'me']] },
       title: { inbox: 'dms', contacts: 'people', discover: 'explore', me: 'me' }, head: 'avatar', chips: true, fab: true },
-    { id: 'butter', n: ['奶油黃', '奶油黄', 'バターイエロー', '버터 옐로', 'Butter Yellow'], s: ['KakaoTalk 式排版', 'KakaoTalk 式排版', 'KakaoTalk 風レイアウト', '카카오톡 스타일', 'KakaoTalk-style layout'],
+    { id: 'butter', n: ['奶油黃', '奶油黄', 'バターイエロー', '버터 옐로', 'Butter Yellow'], s: ['KakaoTalk 式排版', 'KakaoTalk 式排版', 'KakaoTalk 風', '카카오톡 스타일', 'KakaoTalk style'],
       nav: { kind: 'bar', labels: false, tabs: [['contacts', 'friends', 'me'], ['inbox', 'chats', 'chat'], ['discover', 'discover', 'compass'], ['me', 'more', 'dots']] },
       title: { inbox: 'chats', contacts: 'friends', discover: 'discover', me: 'more' }, head: 'title', chips: true },
-    { id: 'plane', n: ['藍天', '蓝天', '青空', '푸른 하늘', 'Open Sky'], s: ['Telegram 式排版', 'Telegram 式排版', 'Telegram 風レイアウト', '텔레그램 스타일', 'Telegram-style layout'],
+    { id: 'plane', n: ['藍天', '蓝天', '青空', '푸른 하늘', 'Open Sky'], s: ['Telegram 式排版', 'Telegram 式排版', 'Telegram 風', '텔레그램 스타일', 'Telegram style'],
       nav: { kind: 'float', labels: true, tabs: [['contacts', 'people', 'me'], ['inbox', 'chats', 'bubble2'], ['discover', 'discover', 'compass'], ['me', 'settings', 'gear']] },
       title: { inbox: 'chats', contacts: 'people', discover: 'discover', me: 'settings' }, head: 'title', chips: true },
-    { id: 'lime', n: ['青檸', '青柠', 'ライム', '라임', 'Lime'], s: ['LINE 式排版', 'LINE 式排版', 'LINE 風レイアウト', '라인 스타일', 'LINE-style layout'],
+    { id: 'lime', n: ['青檸', '青柠', 'ライム', '라임', 'Lime'], s: ['LINE 式排版', 'LINE 式排版', 'LINE 風', '라인 스타일', 'LINE style'],
       nav: { kind: 'bar', labels: true, tabs: [['contacts', 'home', 'home'], ['inbox', 'chats', 'chat'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'home', discover: 'discover', me: 'me' }, head: 'title', chips: true },
-    { id: 'dusk', n: ['晚霞', '晚霞', '夕焼け', '노을', 'Sunset'], s: ['Instagram 式排版', 'Instagram 式排版', 'Instagram 風レイアウト', '인스타그램 스타일', 'Instagram-style layout'],
+    { id: 'dusk', n: ['晚霞', '晚霞', '夕焼け', '노을', 'Sunset'], s: ['Instagram 式排版', 'Instagram 式排版', 'Instagram 風', '인스타그램 스타일', 'Instagram style'],
       nav: { kind: 'bar', labels: false, tabs: [['inbox', 'dms', 'chat'], ['discover', 'explore', 'search'], ['contacts', 'people', 'people'], ['me', 'me', '@me']] },
       title: { inbox: 'dms', contacts: 'people', discover: 'explore', me: 'me' }, head: 'user', chips: true, stories: true },
-    { id: 'night', n: ['夜談', '夜谈', '夜ばなし', '밤 이야기', 'Night Talk'], s: ['Discord 式排版', 'Discord 式排版', 'Discord 風レイアウト', '디스코드 스타일', 'Discord-style layout'],
+    { id: 'night', n: ['夜談', '夜谈', '夜ばなし', '밤 이야기', 'Night Talk'], s: ['Discord 式排版', 'Discord 式排版', 'Discord 風', '디스코드 스타일', 'Discord style'],
       nav: { kind: 'rail', labels: false, tabs: [['inbox', 'dmTitle', 'chat'], ['contacts', 'friends', 'people'], ['discover', 'discover', 'compass'], ['me', 'you', '@me']] },
       title: { inbox: 'dmTitle', contacts: 'friends', discover: 'discover', me: 'you' }, head: 'title' },
-    { id: 'mint', n: ['薄荷', '薄荷', 'ミント', '민트', 'Mint'], s: ['WhatsApp 式排版', 'WhatsApp 式排版', 'WhatsApp 風レイアウト', '왓츠앱 스타일', 'WhatsApp-style layout'],
+    { id: 'mint', n: ['薄荷', '薄荷', 'ミント', '민트', 'Mint'], s: ['WhatsApp 式排版', 'WhatsApp 式排版', 'WhatsApp 風', '왓츠앱 스타일', 'WhatsApp style'],
       nav: { kind: 'bar', labels: true, tabs: [['inbox', 'talks', 'bubble2'], ['discover', 'feed', 'star'], ['contacts', 'people', 'people'], ['me', 'you', 'me']] },
       title: { inbox: 'talks', contacts: 'people', discover: 'feed', me: 'you' }, head: 'title', chips: true }
   ];
@@ -248,7 +248,7 @@
       var s = st(), list = x.convs(), unread = list.filter(function (c) { return c.unread; }), nU = unread.reduce(function (a, c) { return a + c.unread; }, 0);
       var f = s.chips && x.getFilter() === 'unread' ? 'unread' : 'all', h = '';
       if (s.stories && list.length) h += stories(list);
-      if (s.chips && list.length) h += '<div class="cs-chips" role="group" aria-label="' + esc(t('all')) + ' / ' + esc(t('unread')) + '">' + chip('all', t('all'), f === 'all') + chip('unread', t('unread'), f === 'unread', nU) + '</div>';
+      if (s.chips && list.length) h += '<div class="cs-chips" data-wk-capsule="chatflt" data-wk-capsule-on="[aria-pressed=&quot;true&quot;]" role="group" aria-label="' + esc(t('all')) + ' / ' + esc(t('unread')) + '">' + chip('all', t('all'), f === 'all') + chip('unread', t('unread'), f === 'unread', nU) + '</div>';
       if (!list.length) return h + empty(t('noneT'), t('none'));
       var shown = f === 'unread' ? unread : list;
       h += '<div class="cs-list">' + (shown.length ? shown.map(row).join('') : empty('', t('allread'))) + '</div>';
@@ -304,6 +304,8 @@
         navKey = key;
         var tabs = s.nav.tabs.map(function (tb) { return '<button type="button" data-wx-tab="' + tb[0] + '" aria-label="' + esc(t(tb[1])) + '"><span class="ic">' + icon(tb[2]) + '</span><span class="lb">' + esc(t(tb[1])) + '</span></button>'; }).join('');
         nav.setAttribute('data-kind', s.nav.kind); nav.setAttribute('data-labels', s.nav.labels ? '1' : '0'); nav.style.setProperty('--n', s.nav.tabs.length);
+        // 浮起的膠囊分頁列：選中的底是一顆會流動的膠囊（os/skin/motion.js）；其他排版的分頁列各有自己的樣子，不加
+        if (s.nav.kind === 'float') { nav.setAttribute('data-wk-capsule', 'chatnav'); nav.classList.add('wk-cap-soft'); } else { nav.removeAttribute('data-wk-capsule'); nav.classList.remove('wk-cap-soft', 'wk-capbox'); }
         nav.innerHTML = s.nav.kind === 'rail'
           ? '<button type="button" class="cs-rb cs-home" data-wx="home" aria-label="回主畫面">' + svg(I.back) + '</button><i class="cs-rsep" aria-hidden="true"></i>' + tabs + '<span class="cs-rsp"></span>' +
             '<button type="button" class="cs-rb cs-radd" data-wx="go" data-p="Create.html" aria-label="' + esc(t('newChar')) + '">' + svg(IC.plus) + '</button><button type="button" class="cs-rb" data-wx="themes" aria-label="' + esc(t('uiPick')) + '">' + svg(I.brush) + '</button>'
@@ -328,7 +330,7 @@
       var cur = get();
       if (!seg) seg = cur === 'warmth' && themeOn ? 'theme' : 'layout';
       var h = '<div class="card cs-gal wxt-gal" role="dialog" aria-modal="true" aria-label="' + esc(t('pkTitle')) + '"><div class="hd"><span class="cs-gt"><b>' + esc(t('pkTitle')) + '</b><small>' + esc(t('pkSub')) + '</small></span><button type="button" class="x" data-wx="th-close" aria-label="' + esc(t('close')) + '">' + svg('M6 6l12 12M18 6L6 18') + '</button></div>' +
-        '<div class="cs-seg" role="tablist"><button type="button" role="tab" data-wx="th-cs-seg" data-p="layout" aria-selected="' + (seg === 'layout') + '">' + esc(t('pkLayout')) + '</button><button type="button" role="tab" data-wx="th-cs-seg" data-p="theme" aria-selected="' + (seg === 'theme') + '">' + esc(t('pkTheme')) + '</button></div>';
+        '<div class="cs-seg" data-wk-capsule="chatseg" role="tablist"><button type="button" role="tab" data-wx="th-cs-seg" data-p="layout" aria-selected="' + (seg === 'layout') + '">' + esc(t('pkLayout')) + '</button><button type="button" role="tab" data-wx="th-cs-seg" data-p="theme" aria-selected="' + (seg === 'theme') + '">' + esc(t('pkTheme')) + '</button></div>';
       if (seg === 'layout') {
         h += '<div class="cs-gbody ns" data-seg="layout"><p class="cs-gnote">' + esc(t('pkLayoutNote')) + '</p><div class="cs-cards">' + S.map(function (s) {
           var on = s.id === cur;

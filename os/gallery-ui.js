@@ -637,7 +637,7 @@
       '<div><dt>變化</dt><dd class="m-dir">' + dirIcon(K.disp ? 'flat' : dir) + esc(K.disp ? '回放中' : DIRZH[dir]) + '</dd></div>' +
       '<div><dt>更新</dt><dd class="tn m-at">' + esc(K.fmt(S.snap.at)) + '</dd></div></dl></div>' +
       '<p class="igu-sum">' + sum + '</p>' +
-      '<section class="igu-sec igu-hs"><div class="igu-sech"><h3>變化曲線<small>History</small></h3><div class="igu-seg" role="tablist" aria-label="時間範圍"><button role="tab" data-g="vd-rng" data-v="24" aria-selected="true" class="on">24 小時</button><button role="tab" data-g="vd-rng" data-v="7" aria-selected="false">7 天</button><i class="igu-segi" aria-hidden="true"></i></div></div>' +
+      '<section class="igu-sec igu-hs"><div class="igu-sech"><h3>變化曲線<small>History</small></h3><div class="igu-seg" role="tablist" aria-label="時間範圍" data-wk-capsule="igu-rng" data-wk-capsule-on="#igroot[data-hall=midnight] .on"><button role="tab" data-g="vd-rng" data-v="24" aria-selected="true" class="on">24 小時</button><button role="tab" data-g="vd-rng" data-v="7" aria-selected="false">7 天</button><i class="igu-segi" aria-hidden="true"></i></div></div>' +
       '<div class="igu-chart"><svg class="ig-chart igu-cv" id="igu-cv" role="img" aria-label="' + esc(d.zh) + '的變化曲線" tabindex="0"></svg></div>' +
       '<p class="igu-legend" id="igu-lg"><span class="lg-s"></span>實際紀錄<span class="lg-d"></span>沒有紀錄的時段（只是視覺上的連接）</p></section>' +
       '<section class="igu-sec igu-art"><h3>藝術形態<small>Art form</small></h3><p><span class="q">「' + esc(ART[i] || '') + '」</span>' + (form ? '在' + esc(K.HBY[S.hall].zh) + '裡表現為<b>' + esc(form) + '</b>。' : '') + esc(K.formMore ? K.formMore(i) : '') + '</p></section>' +

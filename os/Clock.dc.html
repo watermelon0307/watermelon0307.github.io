@@ -23,7 +23,7 @@
 body{margin:0}
 a{color:inherit;text-decoration:none}a:hover{color:inherit}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .25s,background .3s,color .3s,box-shadow .3s}
-button:active,a.tap:active{transform:scale(.96)}
+
 input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
 .ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -173,7 +173,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
     </div>
   </div>
 
-  <nav class="gls" style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 70px; padding: 6px; box-sizing: border-box; border-radius: 30px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+  <nav class="gls wk-cap-soft" data-wk-capsule="clock-tabs" style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 70px; padding: 6px; box-sizing: border-box; border-radius: 30px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
     <span aria-hidden="true" style="position: absolute; left: 6px; top: 6px; bottom: 6px; width: calc((100% - 12px) / 4); border-radius: 24px; background: var(--wk-acc-soft, rgba(111,180,255,.18)); box-shadow: inset 0 0 0 1px rgba(111,180,255,.26); transform: translateX({{tabX}}%); transition: transform .45s cubic-bezier(.3,1.25,.5,1)"></span>
     <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
       <button sc-camel-on-click="{{t.go}}" aria-current="{{t.cur}}" style="position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 800; color: {{t.c}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.icon}}"></path></svg>{{t.n}}</button>
@@ -218,7 +218,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
         <input id="cklabel" value="{{ed.label}}" sc-camel-on-change="{{edLabel}}" placeholder="鬧鐘" autocomplete="off" style="flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; text-align: right; font-size: 14px">
       </div>
       <div style="height: 1px; background: var(--wk-surface-2, rgba(190,215,255,.07))"></div>
-      <div style="display: flex; align-items: center; gap: 6px; min-height: 48px"><span style="flex: 1; font-size: 13.5px; font-weight: 700">鈴聲</span><sc-for list="{{ed.snds}}" as="o" hint-placeholder-count="4"><button sc-camel-on-click="{{o.pick}}" aria-pressed="{{o.on}}" style="height: 28px; padding: 0 9px; border-radius: 14px; font-size: 12px; font-weight: 700; background: {{o.bg}}; color: {{o.ink}}">{{o.n}}</button></sc-for></div>
+      <div class="wk-cap-soft" data-wk-capsule="clock-snd" style="display: flex; align-items: center; gap: 6px; min-height: 48px"><span style="flex: 1; font-size: 13.5px; font-weight: 700">鈴聲</span><sc-for list="{{ed.snds}}" as="o" hint-placeholder-count="4"><button sc-camel-on-click="{{o.pick}}" aria-pressed="{{o.on}}" style="height: 28px; padding: 0 9px; border-radius: 14px; font-size: 12px; font-weight: 700; background: {{o.bg}}; color: {{o.ink}}">{{o.n}}</button></sc-for></div>
       <div style="height: 1px; background: var(--wk-surface-2, rgba(190,215,255,.07))"></div>
       <div style="display: flex; align-items: center; gap: 10px; min-height: 48px"><span style="flex: 1; font-size: 13.5px; font-weight: 700">稍後提醒</span>
         <button role="switch" aria-checked="{{ed.snzOn}}" aria-label="稍後提醒" sc-camel-on-click="{{edSnz}}" style="width: 48px; height: 28px; flex: none; border-radius: 14px; padding: 3px; box-sizing: border-box; background: {{ed.snzBg}}"><span style="display: block; width: 22px; height: 22px; border-radius: 11px; background: #FFFFFF; transform: translateX({{ed.snzX}}px); transition: transform .38s cubic-bezier(.3,1.5,.5,1)"></span></button>
@@ -226,7 +226,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
     </div>
     <div style="display: grid; grid-template-columns: {{ed.cols}}; gap: 10px; margin-top: 12px">
       <button sc-camel-on-click="{{edTest}}" class="gbtn" style="height: 48px; border-radius: 16px; font-size: 14px; font-weight: 800">試響一次</button>
-      <sc-if value="{{ed.editing}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{edDel}}" style="height: 48px; border-radius: 16px; font-size: 14px; font-weight: 800; background: rgba(255,125,147,.12); color: #FF9AAE; box-shadow: inset 0 0 0 1px rgba(255,125,147,.35)">刪除鬧鐘</button></sc-if>
+      <sc-if value="{{ed.editing}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{edDel}}" style="height: 48px; border-radius: 16px; font-size: 14px; font-weight: 800; background: var(--wk-bad-soft, rgba(255,125,147,.12)); color: var(--wk-bad, #FF9AAE); box-shadow: inset 0 0 0 1px var(--wk-bad-soft, rgba(255,125,147,.35))">刪除鬧鐘</button></sc-if>
     </div>
   </div>
 
@@ -412,7 +412,7 @@ class Component extends DCLogic {
     const lastLap = laps.length ? laps[laps.length - 1] : 0;
     const e = s.ed, rg = s.ring, rw = rg ? this.WHO[rg.who] || this.WHO.sys : this.WHO.sys;
     const edNext = e ? this.nextOf(Object.assign({}, e, { rep: e.rep }), now) : null;
-    const chipC = (on) => ({ bg: on ? 'var(--wk-acc-soft, rgba(111,180,255,.24))' : 'var(--wk-surface-2, rgba(255,255,255,.05))', ink: on ? '#DCEBFF' : 'var(--wk-ink-2, #AEBCDC)' });
+    const chipC = (on) => ({ bg: on ? 'var(--wk-acc-soft, rgba(111,180,255,.24))' : 'var(--wk-surface-2, rgba(255,255,255,.05))', ink: on ? 'var(--wk-acc, #DCEBFF)' : 'var(--wk-ink-2, #AEBCDC)' });
     return {
       stars: this.STARS,
       hd: { title: ['世界時鐘', '鬧鐘', '計時器', '碼錶'][tab], act: tab === 0 ? () => this.setState({ citySheet: true }) : () => this.openEd(null), actLabel: tab === 0 ? '新增城市' : '新增鬧鐘', actOp: tab < 2 ? 1 : 0, actPe: tab < 2 ? 'auto' : 'none' },
@@ -476,7 +476,7 @@ class Component extends DCLogic {
       sw: Object.assign(swf(el), { ticks: this.SWT, deg: ((el % 60000) / 60000 * 360).toFixed(1), lapNow: laps.length ? '第 ' + (laps.length + 1) + ' 圈 ' + swf(el - lastLap).main + swf(el - lastLap).cs : (el ? '計時中' : '準備好了'),
         leftTxt: sw.run ? '計次' : '重置', leftOp: el ? 1 : 0.4, mainTxt: sw.run ? '停止' : (el ? '繼續' : '開始'), mainBg: sw.run ? 'color-mix(in srgb, var(--wk-bad, rgb(255,125,147)) 16%, transparent)' : 'color-mix(in srgb, var(--wk-ok, rgb(95,224,176)) 16%, transparent)', mainInk: sw.run ? 'var(--wk-bad, #FF9AAE)' : 'var(--wk-ok, #7FE3BD)', mainRing: sw.run ? 'color-mix(in srgb, var(--wk-bad, rgb(255,125,147)) 45%, transparent)' : 'color-mix(in srgb, var(--wk-ok, rgb(95,224,176)) 45%, transparent)',
         listOp: 1, empty: laps.length === 0,
-        laps: lapVals.map((v, i) => { const f = swf(v), ft = swf(laps[i]); return { n: i + 1, t: f.main + f.cs, total: ft.main + ft.cs, c: v === mn ? 'var(--wk-ok, #7FE3BD)' : (v === mx ? '#FF9AAE' : 'var(--wk-ink, #EAF1FF)') }; }).reverse() }),
+        laps: lapVals.map((v, i) => { const f = swf(v), ft = swf(laps[i]); return { n: i + 1, t: f.main + f.cs, total: ft.main + ft.cs, c: v === mn ? 'var(--wk-ok, #7FE3BD)' : (v === mx ? 'var(--wk-bad, #FF9AAE)' : 'var(--wk-ink, #EAF1FF)') }; }).reverse() }),
       swMain: () => {
         const x = this.state.sw, n = Date.now();
         if (x.run) { clearInterval(this.fast); this.setState({ sw: Object.assign({}, x, { run: false, acc: x.acc + n - x.start }), now: n }); }

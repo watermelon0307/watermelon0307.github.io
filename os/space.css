@@ -24,7 +24,6 @@
 /* —— 頂部 —— */
 .sp-top { position: absolute; z-index: 6; left: 0; right: 0; top: 0; padding: 14px 14px 0; display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; transition: opacity .5s var(--ease), transform .6s var(--ease); }
 .sp-ic { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; transition: transform .35s var(--spring), box-shadow .3s; }
-.sp-ic:active { transform: scale(.92); }
 .sp-ic svg { width: 22px; height: 22px; }
 .sp-title { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; min-height: 44px; justify-content: center; text-shadow: 0 1px 12px rgba(0, 0, 0, .55); }
 .sp-title small { font: 500 8.5px/1 var(--mono); letter-spacing: .34em; color: rgba(var(--ac), .85); padding-left: .34em; white-space: nowrap; }
@@ -47,7 +46,6 @@
 .sp-dock { position: absolute; z-index: 6; left: 50%; bottom: 26px; transform: translateX(-50%); height: 60px; padding: 0 8px; border-radius: 30px; display: flex; align-items: center; gap: 2px; transition: opacity .5s var(--ease), transform .6s var(--ease); }
 .sp-dock button { position: relative; width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; color: rgba(236, 246, 255, .78); transition: color .3s, background .35s, transform .35s var(--spring); }
 .sp-dock button svg { width: 23px; height: 23px; transition: transform .5s var(--ease); }
-.sp-dock button:active { transform: scale(.88); }
 .sp-dock button[aria-pressed="true"] { color: rgb(var(--ac)); background: rgba(var(--ac), .14); }
 .sp-dock button[aria-pressed="true"]::after { content: ""; position: absolute; bottom: 5px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 2px; background: rgb(var(--ac)); box-shadow: 0 0 8px rgb(var(--ac)); }
 
@@ -59,7 +57,6 @@
 .sp-card .row { display: flex; gap: 6px; margin-top: 12px; }
 .sp-card .row button { flex: 1; height: 44px; border-radius: 22px; font: 500 12.5px/1 var(--sans); letter-spacing: .08em; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--line); transition: transform .3s var(--spring), background .25s; }
 .sp-card .row button.pri { background: rgba(var(--ac), .9); color: #021528; box-shadow: none; font-weight: 600; }
-.sp-card .row button:active { transform: scale(.94); }
 /* 裝修模式的小卡：只有名稱與一排按鈕，不擋住正在擺的房間 */
 .sp-card.mini { width: 168px; padding: 10px 10px 10px; border-radius: 20px; }
 .sp-card.mini h3 { font-size: 12.5px; text-align: center; opacity: .86; }
@@ -88,7 +85,6 @@
 .sp-tray .acts { display: flex; gap: 8px; margin-top: 10px; }
 .sp-tray .acts button { flex: 1; height: 44px; border-radius: 22px; font: 500 12.5px/1 var(--sans); letter-spacing: .1em; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--line); transition: transform .3s var(--spring); }
 .sp-tray .acts button.pri { background: rgb(var(--ac)); color: #021528; box-shadow: none; font-weight: 600; }
-.sp-tray .acts button:active { transform: scale(.95); }
 
 /* —— 拍照 —— */
 .sp-photo { position: absolute; z-index: 7; inset: 0; pointer-events: none; }
@@ -110,8 +106,6 @@
 .sp-photo input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 9px; background: rgb(var(--ac)); box-shadow: 0 0 12px rgba(var(--ac), .8); }
 .sp-photo .shutter { width: 62px; height: 62px; border-radius: 31px; flex: 0 0 auto; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .85); display: grid; place-items: center; transition: transform .3s var(--spring); }
 .sp-photo .shutter i { width: 48px; height: 48px; border-radius: 24px; background: #fff; transition: transform .25s var(--ease); }
-.sp-photo .shutter:active { transform: scale(.92); }
-.sp-photo .shutter:active i { transform: scale(.86); }
 .sp-photo .sm { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--line); font: 500 12px/1 var(--sans); letter-spacing: .06em; }
 .sp-flash { position: absolute; z-index: 20; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .sp-flash.on { animation: spflash .5s var(--ease); }
@@ -151,7 +145,6 @@
 .sp-sheet .rooms { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
 .sp-sheet .room { position: relative; height: 112px; border-radius: 20px; overflow: hidden; text-align: left; padding: 12px; display: flex; flex-direction: column; justify-content: flex-end; box-shadow: inset 0 0 0 1px var(--line); transition: transform .4s var(--spring); }
 .sp-sheet .room:first-child { grid-column: span 2; height: 128px; }
-.sp-sheet .room:active { transform: scale(.97); }
 .sp-sheet .room b { font: 600 15px/1.2 var(--serif); letter-spacing: .18em; position: relative; }
 .sp-sheet .room small { padding-left: 1px; font: 400 10px/1.4 var(--mono); letter-spacing: .16em; opacity: .75; position: relative; margin-top: 3px; }
 .sp-sheet .room em { position: absolute; right: 10px; top: 10px; font: 500 10px/1 var(--sans); font-style: normal; letter-spacing: .1em; padding: 5px 9px; border-radius: 10px; background: rgba(0, 0, 0, .35); }
@@ -164,7 +157,6 @@
 .sp-sheet .soon p { margin: 8px auto 16px; max-width: 280px; font: 400 12.5px/1.7 var(--sans); color: var(--dim); letter-spacing: .04em; }
 .sp-sheet .btn { display: block; width: 100%; height: 46px; border-radius: 23px; margin-top: 8px; font: 600 14px/1 var(--sans); letter-spacing: .14em; background: rgb(var(--ac)); color: #021528; transition: transform .3s var(--spring); }
 .sp-sheet .btn.ghost { background: rgba(255, 255, 255, .07); color: var(--ink); font-weight: 500; box-shadow: inset 0 0 0 1px var(--line); }
-.sp-sheet .btn:active { transform: scale(.97); }
 
 .sp-toast { position: absolute; z-index: 40; left: 50%; top: 92px; transform: translate(-50%, -14px) scale(.96); max-width: 320px; padding: 11px 18px; border-radius: 20px; font: 400 13px/1.4 var(--sans); letter-spacing: .06em; text-align: center; opacity: 0; pointer-events: none; transition: opacity .3s var(--ease), transform .55s var(--spring); }
 .sp-toast.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
@@ -191,7 +183,6 @@
 .sp-fail .acts { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 26px; }
 .sp-fail .acts button { min-width: 168px; height: 46px; padding: 0 26px; border-radius: 23px; font: 500 13.5px/1 var(--sans); letter-spacing: .14em; color: var(--ink); background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px var(--line); transition: transform .3s var(--spring), opacity .2s; }
 .sp-fail .acts button.pri { background: rgb(var(--ac)); color: #021528; box-shadow: none; font-weight: 600; }
-.sp-fail .acts button:active { transform: scale(.96); }
 .sp-fail .acts button:disabled { opacity: .6; }
 
 /* 模式：拍照／裝修時收起其他 HUD */
@@ -224,7 +215,7 @@
 .mixgrp .mh em { font: 500 9.5px/1 var(--sans); font-style: normal; letter-spacing: .1em; padding: 4px 8px; border-radius: 8px; background: rgba(var(--ac), .18); color: rgb(var(--ac)); }
 .mixgrp .mrow { display: flex; gap: 8px; flex-wrap: wrap; }
 .mixgrp .mrow button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 96px; padding: 10px 14px; border-radius: 16px; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px var(--line); transition: transform .35s var(--spring), background .3s; text-align: left; }
-.mixgrp .mrow button:active { transform: scale(.95); background: rgba(var(--ac), .16); }
+.mixgrp .mrow button:active { background: rgba(var(--ac), .16); }
 .mixgrp .mrow button span { font: 500 13px/1.2 var(--sans); letter-spacing: .06em; }
 .mixgrp .mrow button small { font: 400 10px/1 var(--sans); color: rgb(var(--ac)); letter-spacing: .08em; }
 .cgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -239,8 +230,6 @@
 .citem .pg i { display: block; height: 100%; border-radius: 2px; background: rgb(var(--ac)); transition: width .8s var(--ease); }
 .citem > span { font: 500 10px/1 var(--mono); color: var(--dim); letter-spacing: .08em; }
 .citem button { height: 34px; margin-top: 4px; border-radius: 17px; background: rgb(var(--ac)); color: #021528; font: 600 12px/1 var(--sans); letter-spacing: .12em; transition: transform .3s var(--spring); }
-.citem button:active { transform: scale(.94); }
-
 
 /* —— 精修（第三輪）—— */
 .sp-top::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 132px; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(var(--scrim, 2, 6, 16), .62), rgba(var(--scrim, 2, 6, 16), .26) 55%, rgba(var(--scrim, 2, 6, 16), 0)); }
@@ -250,7 +239,7 @@
 .mixgrp .mh i { background: var(--bg); }
 .mgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .mtile { display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 6px 6px 9px; border-radius: 18px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line); text-align: center; transition: transform .35s var(--spring), background .3s; }
-.mtile:active { transform: scale(.95); background: rgba(var(--ac), .16); }
+.mtile:active { background: rgba(var(--ac), .16); }
 .mtile .th, .citem .cv { position: relative; display: grid; place-items: center; border-radius: 13px; overflow: hidden; background: var(--bg), #000; }
 .mtile .th { aspect-ratio: 1 / 1; margin-bottom: 4px; }
 .mtile .th::before, .citem .cv::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 62%); }
@@ -282,14 +271,12 @@
 .sp-floors button small { font: 400 10px/1.3 var(--sans); letter-spacing: .08em; color: rgba(var(--ac), .85); white-space: nowrap; }
 .sp-floors button.cur i { background: rgb(var(--ac)); box-shadow: 0 0 0 3px rgba(var(--ac), .3), 0 0 12px rgba(var(--ac), .9); }
 .sp-floors button.ld i { animation: spblink .8s ease-in-out infinite; }
-.sp-floors button:active { transform: scale(.95); }
 @keyframes spblink { 50% { opacity: .25; } }
 .sp-floors-hint { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); margin: 0; padding: 7px 14px 7px 16px; border-radius: 14px; white-space: nowrap; text-align: center; font: 400 11.5px/1 var(--sans); letter-spacing: .22em; color: rgba(var(--ac), .95);
   background: rgba(var(--g2), .62); box-shadow: inset 0 0 0 1px var(--line); }   /* 白天淺色的天空上也看得清楚（小膠囊、不用毛玻璃） */
 .sp-sheet .lbl + .floorsel { margin-top: 10px; }
 .sp-sheet .floorsel { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .sp-sheet .floorsel button { position: relative; height: 96px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 4px 11px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line); color: var(--dim); transition: color .35s, background .35s, box-shadow .35s; animation: sproom .7s var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms + 80ms); }
-.sp-sheet .floorsel button:active { transform: scale(.95); }
 .sp-sheet .floorsel svg { width: 34px; height: 35px; margin-bottom: 4px; }
 .sp-sheet .floorsel svg g { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; opacity: .42; }
 .sp-sheet .floorsel svg g.on { fill: rgba(var(--ac), .9); stroke: rgb(var(--ac)); opacity: 1; }

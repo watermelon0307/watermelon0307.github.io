@@ -65,7 +65,7 @@
     var h = '<header class="lb-top"><button class="lb-ic" data-a="back" aria-label="返回">' + ic('back') + '</button><div class="t"><b>角色庫</b></div><span style="width:44px"></span></header>';
     h += '<section class="lb-hero"><h1>遇見一個新的人。</h1><p>' + S.list.length + ' 位角色，來自不同的城市、年代與世界。每一位都有自己的生活、朋友和說話方式——挑一位，去認識 TA。</p></section>';
     h += '<label class="lb-search">' + ic('search') + '<input id="lbq" type="search" placeholder="搜尋名字、職業、喜歡的東西" value="' + esc(S.q) + '" aria-label="搜尋角色"></label>';
-    h += '<nav class="lb-cats" aria-label="分類">' + CATS.map(function (c) { return '<button class="lb-chip' + (S.cat === c.k ? ' on' : '') + '" style="--c:' + c.c + '" data-a="cat" data-v="' + c.k + '">' + c.zh + '<b>' + count(c.k) + '</b></button>'; }).join('') + '</nav>';
+    h += '<nav class="lb-cats wk-cap-soft" aria-label="分類" data-wk-capsule="lb-cats">' + CATS.map(function (c) { return '<button class="lb-chip' + (S.cat === c.k ? ' on' : '') + '" style="--c:' + c.c + '" data-a="cat" data-v="' + c.k + '">' + c.zh + '<b>' + count(c.k) + '</b></button>'; }).join('') + '</nav>';
     if (S.loading) return view.innerHTML = h + '<p class="lb-empty">讀取中…</p>';
     var sp = S.cat === 'all' && !S.q ? spotlight() : null;
     if (sp) h += '<button class="lb-spot" style="--c:' + catOf(sp).c + '" data-a="open" data-id="' + esc(sp.id) + '"><img src="' + esc(av(sp)) + '" alt=""><span><span class="k">今日推薦 · ' + esc(catOf(sp).zh) + '</span><b>' + esc(sp.name) + '</b><q>' + esc(sp.tagline || sp.relation) + '</q></span></button>';

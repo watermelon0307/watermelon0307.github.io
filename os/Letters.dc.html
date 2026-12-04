@@ -20,7 +20,7 @@
 body{margin:0}
 a{color:#EAF1FF;text-decoration:none}a:hover{color:#9FCAFF}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .25s,background .3s,color .3s,box-shadow .3s}
-button:active{transform:scale(.96)}
+
 textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:.42}
 .ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
 .hw{font-family:'Iansui','LXGW WenKai TC','Noto Serif TC',serif}
@@ -188,7 +188,7 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
     <h1 class="gt" style="margin: 0; font-size: 28px; line-height: 36px">信箱</h1>
     <div style="margin-top: 2px; font-size: 13px; line-height: 19px; color: var(--wk-ink-2, #AEBCDC)">有些話，要慢慢說。</div>
   </div>
-  <div class="gls" style="position: absolute; left: 20px; right: 20px; top: 160px; height: 46px; padding: 4px; box-sizing: border-box; border-radius: 23px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); opacity: {{dimOp}}; pointer-events: {{dimPe}}; transition: opacity .35s">
+  <div class="gls" data-wk-capsule="letters-rack" style="position: absolute; left: 20px; right: 20px; top: 160px; height: 46px; padding: 4px; box-sizing: border-box; border-radius: 23px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); opacity: {{dimOp}}; pointer-events: {{dimPe}}; transition: opacity .35s">
     <span aria-hidden="true" style="position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 19px; background: linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,0) 55%), linear-gradient(110deg, #6FB4FF, #9D8CFF); box-shadow: 0 8px 18px -8px rgba(111,180,255,.65), inset 0 1px 0 rgba(255,255,255,.4); transform: {{fltT}}; transition: transform .45s cubic-bezier(.2,.9,.2,1)"></span>
     <sc-for list="{{filters}}" as="f" hint-placeholder-count="4">
       <button sc-camel-on-click="{{f.pick}}" aria-pressed="{{f.on}}" style="position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 14px; font-weight: {{f.fw}}; letter-spacing: .04em; color: {{f.color}}">{{f.name}}<sc-if value="{{f.hasBadge}}" hint-placeholder-val="{{false}}"><span style="min-width: 17px; height: 17px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: {{f.bBg}}; color: {{f.bInk}}; font-size: 10.5px; font-weight: 800; line-height: 17px; text-align: center">{{f.badge}}</span></sc-if></button>
@@ -431,7 +431,7 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
       <span class="kick" style="letter-spacing: .2em">{{rbar.kick}}</span>
     </div>
     <div style="position: absolute; left: 16px; right: 16px; top: 670px; display: flex; flex-direction: column; gap: 12px; opacity: {{wbot.op}}; transform: {{wbot.t}}; visibility: {{wbot.vis}}; transition: opacity .4s, transform .5s cubic-bezier(.2,.9,.2,1), visibility .5s">
-      <div class="gls" style="height: 46px; padding: 4px; box-sizing: border-box; border-radius: 23px; display: flex; gap: 4px">
+      <div class="gls" data-wk-capsule="letters-when" style="height: 46px; padding: 4px; box-sizing: border-box; border-radius: 23px; display: flex; gap: 4px">
         <sc-for list="{{whens}}" as="w" hint-placeholder-count="4">
           <button sc-camel-on-click="{{w.pick}}" aria-pressed="{{w.on}}" class="{{w.cls}}" style="flex: 1; min-width: 0; border-radius: 19px; font-size: 13px; font-weight: {{w.fw}}; white-space: nowrap; color: {{w.ink}}">{{w.name}}</button>
         </sc-for>
