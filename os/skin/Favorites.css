@@ -29,3 +29,19 @@ html.wk #fav .dk-turn { background: var(--wk-surface-2); box-shadow: inset 0 0 0
 html.wk body::before, html.wk body::after { display: none; animation: none; }
 /* v2.1：卡片背面的筆記輸入：凹槽（os/skin/kit.css；四種主題都走變數） */
 html.wk #fav .dk-ne { background: var(--wk-well); box-shadow: var(--wk-inset); }
+
+/* ---------- 逐頁細修（2026-12） ---------- */
+/* 可點範圍：返回鈕 36 → 44、清空鈕 32 高 → 44（外觀不變，::after 往外借；兩顆分在左右兩端，不會互相蓋到） */
+html.wk #fav :is(.fv-ib, .fv-clr) { position: relative; }
+html.wk #fav .fv-ib::after { content: ""; position: absolute; inset: -4px; }
+html.wk #fav .fv-clr::after { content: ""; position: absolute; inset: -6px 0; }
+/* 卡片背面的筆記輸入：16px（iOS 聚焦不放大）＋看得見的鍵盤焦點（原本 outline: none 沒有替代） */
+html.wk #fav .dk-ne { font-size: 16px; }
+html.wk #fav .dk-ne:focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 1px; }
+/* 卡片上的日期與小標：10–10.5px → 11px（風琴夾本體上的 INDEX／印章／吊牌是物件上的刻字，屬於插畫，不動） */
+html.wk #fav :is(.dk-date, .dk-f small) { font-size: 11px; }
+/* 空狀態四周一直閃的四角星（白色＋發光濾鏡，霧白底上幾乎看不到，卻一直在重繪）→ 拿掉；主角只留風琴夾自己的緩慢浮動 */
+html.wk #fav .fv-notes .sp { display: none; animation: none; filter: none; }
+/* 提示句、日期、卡背欄位名原本拉到 .16–.3em 的字距（句子拉開了反而難讀）→ 收回正常字距；整頁只留蓋子上的「Keepsakes」一處寬字距 */
+html.wk #fav :is(.fx-hint, .dk-pos small, .dk-date) { letter-spacing: .02em; }
+html.wk #fav .dk-f small { letter-spacing: .06em; }

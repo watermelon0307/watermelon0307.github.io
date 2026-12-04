@@ -8,6 +8,7 @@
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Studio"></script>
+<script src="i18n.js"></script>
 <script src="adapters.js"></script>
 <script src="lib/dc-runtime.js"></script>
 </head>
@@ -247,7 +248,24 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
 </div></sc-if>
 
 <sc-if value="{{pn.color}}" hint-placeholder-val="{{false}}"><div class="in">
-  <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">強調色</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-3); margin: -4px 2px 12px">按鈕、開關、我的氣泡都會跟著換</div>
+  <!-- 系統配色（warmth.ui.tone）：整個 App 一起換，點了就生效，不用按套用。每張卡的預覽用的是那個色調真正的變數（kit.css＋bridge.js 的 TONE_CSS，見 toneCss()） -->
+  <section id="sdtone" aria-labelledby="sdtone-h">
+    <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b id="sdtone-h" style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">{{tn.title}}</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-2); margin: -4px 2px 12px">{{tn.sub}}</div>
+    <div class="tone-grid" role="radiogroup" aria-labelledby="sdtone-h">
+      <sc-for list="{{tn.list}}" as="o" hint-placeholder-count="9">
+        <button class="tone" role="radio" aria-checked="{{o.on}}" data-tone="{{o.k}}" sc-camel-on-click="{{o.pick}}">
+          <span class="tone-pv" aria-hidden="true">
+            <span class="tone-lay" data-tpv="{{o.a}}"><span class="tone-sf"><i class="tone-l1"></i><i class="tone-l2"></i><span class="tone-row"><i class="tone-btn">Aa</i><i class="tone-sw"></i></span></span></span>
+            <sc-if value="{{o.split}}" hint-placeholder-val="{{false}}"><span class="tone-lay tone-half" data-tpv="{{o.b}}"><span class="tone-sf"><i class="tone-l1"></i><i class="tone-l2"></i><span class="tone-row"><i class="tone-btn">Aa</i><i class="tone-sw"></i></span></span></span></sc-if>
+          </span>
+          <span class="tone-ck" aria-hidden="true"><svg width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+          <b class="tone-n">{{o.n}}</b>
+          <span class="tone-d">{{o.d}}</span>
+        </button>
+      </sc-for>
+    </div>
+  </section>
+  <div style="display: flex; align-items: center; gap: 8px; margin: 28px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">強調色</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-3); margin: -4px 2px 12px">按鈕、開關、我的氣泡都會跟著換</div>
   <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px">
     <sc-for list="{{swatches}}" as="w" hint-placeholder-count="12"><button sc-camel-on-click="{{w.pick}}" aria-label="強調色 {{w.c}}" aria-pressed="{{w.on}}" style="height: 44px; border-radius: 15px; background: {{w.c}}; box-shadow: {{w.ring}}; transform: scale({{w.s}})"></button></sc-for>
   </div>
@@ -1214,7 +1232,7 @@ class Component extends DCLogic {
     mt: { x: 76, y: 45, shape: 'round', backend: 'auto', blur: 0.6, distort: 38, disp: 28, bevel: 22, tint: 10, hi: 60, ang: 135, thick: 0.6, map: '', drag: false },
     sheet: null, sheetLast: 'export', imp: { text: '', diag: [], ok: false, clean: null }, svName: '', schemes: [], assets: [],
     asType: 'wall', up: null, asLic: false, upWall: '', photo: '', toast: null, toastLast: '', copied: false, lowpower: false,
-    fontFor: 'ui', fontQ: '', fontLang: 'all', fontCat: '全部風格', fontShow: 24, fontFav: [], fontImp: [], fontFail: {}, fontBusy: false, roomStyle: 'glass', roomNight: false
+    uiTone: 'mist', fontFor: 'ui', fontQ: '', fontLang: 'all', fontCat: '全部風格', fontShow: 24, fontFav: [], fontImp: [], fontFail: {}, fontBusy: false, roomStyle: 'glass', roomNight: false
   };
 
   // ---------- lifecycle ----------
@@ -1242,6 +1260,10 @@ class Component extends DCLogic {
       this.setState((st) => ({ tools: Object.assign({}, st.tools, { [d.wosTool]: { dirty: !!d.dirty, undo: Number(d.undo) || 0 } }) }));
     };
     window.addEventListener('hashchange', this._onHash); window.addEventListener('storage', this._onLink); window.addEventListener('message', this._onTool);
+    patch.uiTone = this.curTone();
+    this._onTone = (e) => { if (!e || !e.key || e.key === 'warmth.ui.tone') { const k = this.curTone(); if (k !== this.state.uiTone) this.setState({ uiTone: k }); } };
+    window.addEventListener('storage', this._onTone); document.addEventListener('wos:shown', this._onTone);
+    this.toneCss(0);
     ['wos:shown', 'wos:uncovered'].forEach((ev) => document.addEventListener(ev, this._onLink));
     // 整個畫面本身不捲動（overflow: hidden）；裡面的工具把輸入框帶進視野時，瀏覽器可能把它捲走又捲不回來，這裡釘回原位
     this._onScr = (e) => { const el = e.target; if (el && el.id === 'sdroot' && (el.scrollTop || el.scrollLeft)) { el.scrollTop = 0; el.scrollLeft = 0; } };
@@ -1270,16 +1292,17 @@ class Component extends DCLogic {
   componentWillUnmount() {
     this.timers.forEach((t) => clearTimeout(t)); this.timers = [];
     window.removeEventListener('hashchange', this._onHash); window.removeEventListener('storage', this._onLink); window.removeEventListener('message', this._onTool);
+    window.removeEventListener('storage', this._onTone); document.removeEventListener('wos:shown', this._onTone);
     ['wos:shown', 'wos:uncovered'].forEach((ev) => document.removeEventListener(ev, this._onLink));
     document.removeEventListener('scroll', this._onScr, true);
   }
   // ---------- 直接開到某個分頁 ----------
-  // Studio.dc.html#icons（圖示）、#keyboard（鍵盤）、#theme #color #wall #font #chat（快速美化）、#bubble #material #comp #desk #player #asset #scheme（創作者）
+  // Studio.dc.html#icons（圖示）、#keyboard（鍵盤）、#theme #color（#tone＝配色最上面的系統配色）#wall #font #chat（快速美化）、#bubble #material #comp #desk #player #asset #scheme（創作者）
   takeIntent() { const ls = this.ls(); let v = ''; try { v = (ls && ls.getItem('warmth.studio.open')) || ''; if (v) ls.removeItem('warmth.studio.open'); } catch (e) { v = ''; } return v; }
   linkOf(raw) {
     const v = String(raw || '').trim().toLowerCase(); if (!v) return null;
     const parts = v.split(':'), k0 = parts.length > 1 ? parts[1] : parts[0];
-    const k = { icons: 'icon', keyboard: 'kbd', kb: 'kbd', wallpaper: 'wall', fonts: 'font', colors: 'color' }[k0] || k0;
+    const k = { icons: 'icon', keyboard: 'kbd', kb: 'kbd', wallpaper: 'wall', fonts: 'font', colors: 'color', tone: 'color', tones: 'color' }[k0] || k0;
     if (parts[0] === 'creator') return { mode: 'creator', tab: this.CTABS.some((x) => x.k === k) ? k : this.state.ctab };
     if (this.QTABS.some((x) => x.k === k)) return { mode: 'quick', tab: k };
     if (this.CTABS.some((x) => x.k === k)) return { mode: 'creator', tab: k };
@@ -1292,6 +1315,45 @@ class Component extends DCLogic {
     this.setState(p);
     const sl = this.SLIDEMAP[w.tab]; if (sl != null) this.goSlide(sl);
     this.panelTop();
+  }
+  // ---------- 系統配色（warmth.ui.tone）：跟以前設定裡的那一排做的事一模一樣——存起來（霧＝不存），再叫這一頁的 bridge.js 換；外殼和別的畫面收到 storage 事件自己換 ----------
+  TONES = [['mist', '霧', '預設的淺色：霧白底、霧藍主色'], ['night', '夜', '柔和的深灰藍，晚上看不刺眼'], ['deep', '深夜', '更暗的墨藍黑，適合關燈以後'],
+    ['auto', '跟隨系統', '手機是淺色就用霧，深色就用夜'], ['sakura', '粉', '草莓牛奶：奶白到淡粉，果凍按鈕'], ['mint', '薄荷', '薄荷牛奶：奶白到淡綠，果凍按鈕'],
+    ['violet', '紫藤', '霧的淺色，換成淡淡的紫'], ['amber', '琥珀', '霧的淺色，換成暖暖的杏色'], ['ocean', '海藍', '霧的淺色，換成湖水藍']];
+  tr(k, zh) { try { return window.WarmthI18n && window.WarmthI18n.t ? window.WarmthI18n.t(k, zh) : zh; } catch (e) { return zh; } }
+  curTone() { let k = ''; try { k = window.localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; } return this.TONES.some((x) => x[0] === k) ? k : 'mist'; }
+  pickTone(k) {
+    const ls = this.ls();
+    try { if (k === 'mist') ls.removeItem('warmth.ui.tone'); else ls.setItem('warmth.ui.tone', k); } catch (e) { /* 存不了 */ }
+    try { window.dispatchEvent(new StorageEvent('storage', { key: 'warmth.ui.tone' })); } catch (e) { /* 舊瀏覽器 */ }
+    this.setState({ uiTone: this.curTone() });
+    const x = this.TONES.find((r) => r[0] === k);
+    if (x) this.toastMsg(this.tr('tone.done', '已換成「{n}」').replace('{n}', this.tr('tone.' + k, x[1])));
+  }
+  // 卡片預覽的顏色：直接從已載入的樣式表（kit.css 的 html.wk／.wk-night／深夜，bridge.js 的 TONE_CSS）抄那個色調的 --wk-* 變數，
+  // 放在 [data-tpv="色調"] 上——預覽永遠跟真的一樣，tools/skin/tones.mjs 改了色也不用回來改這裡。kit.css 還沒載好就晚一點再試。
+  toneCss(n) {
+    const SEL = { base: 'html.wk', night: 'html.wk.wk-night', deep: 'html.wk.wk-night[data-wos-tone="deep"]' };
+    const want = {}; Object.keys(SEL).forEach((k) => { want[SEL[k]] = k; });
+    this.TONES.forEach((x) => { if (!/^(mist|night|deep|auto)$/.test(x[0])) want['html.wk[data-wos-tone="' + x[0] + '"]'] = x[0]; });
+    const got = {};
+    Array.prototype.forEach.call(document.styleSheets, (sh) => {
+      let rules = null; try { rules = sh.cssRules; } catch (e) { rules = null; }
+      if (!rules) return;
+      Array.prototype.forEach.call(rules, (r) => {
+        const k = r.selectorText && want[r.selectorText.replace(/'/g, '"')]; if (!k || !r.style) return;
+        const o = got[k] || (got[k] = {});
+        for (let i = 0; i < r.style.length; i++) { const p = r.style[i]; if (p.indexOf('--wk-') === 0) o[p] = r.style.getPropertyValue(p).trim(); }
+      });
+    });
+    if (!got.base || !got.base['--wk-ink']) { if (n < 25) this.later(() => this.toneCss(n + 1), 200); return; }
+    const decl = (o) => Object.keys(o).map((p) => p + ':' + o[p]).join(';');
+    const mk = (k, parts) => '#sdroot [data-tpv="' + k + '"]{' + parts.map((x) => decl(got[x] || {})).join(';') + ';color:var(--wk-ink)}';
+    const css = [mk('mist', ['base']), mk('night', ['base', 'night']), mk('deep', ['base', 'night', 'deep'])]
+      .concat(this.TONES.filter((x) => !/^(mist|night|deep|auto)$/.test(x[0]) && got[x[0]]).map((x) => mk(x[0], ['base', x[0]]))).join('\n');
+    let st = document.getElementById('sdtone-css');
+    if (!st) { st = document.createElement('style'); st.id = 'sdtone-css'; document.head.appendChild(st); }
+    st.textContent = css;
   }
   // ---------- 圖示／鍵盤分頁裡的完整工具（iframe）：頂部的「套用／復原」交給它 ----------
   toolWin(k) { const f = document.getElementById(k === 'icons' ? 'sdtool-icons' : 'sdtool-keyboard'); try { return f && f.contentWindow && f.contentWindow.WarmthTool ? f.contentWindow : null; } catch (e) { return null; } }
@@ -2193,6 +2255,8 @@ class Component extends DCLogic {
     const slides = this.SLIDES.map((x, i) => { const on = i === s.slide; return { tap: () => this.tapSlide(i), n: x.n, s: on ? 1 : 0.86, op: on ? 1 : 0.55, c: on ? 'var(--wk-ink)' : 'var(--wk-ink-3)', chat: i === 0, home: i === 1, player: i === 2, comp: i === 3 }; });
     const zOn = s.zoom >= 0;
     const tst = s.toast;
+    const tn = { title: this.tr('tone.title', '系統配色'), sub: this.tr('tone.pick.sub', '整個 App 一起換，點一下就生效；照片、頭像、封面維持原色'),
+      list: this.TONES.map((x) => { const on = s.uiTone === x[0]; return { k: x[0], n: this.tr('tone.' + x[0], x[1]), d: this.tr('tone.' + x[0] + '.d', x[2]), on: String(on), a: x[0] === 'auto' ? 'mist' : x[0], b: 'night', split: x[0] === 'auto', pick: () => this.pickTone(x[0]) }; }) };
 
     return {
       // 圖示／鍵盤分頁：頂部的復原與套用是對裡面那個工具說的（圖示＝套用到主畫面；鍵盤＝把預覽中的皮膚設成全域）
@@ -2211,7 +2275,7 @@ class Component extends DCLogic {
       toast: { t: tst ? 'translateY(0)' : 'translateY(-24px)', op: tst ? 1 : 0, text: tst ? tst.text : s.toastLast },
       pv, cv, pl, cp, dk,
       pn: { theme: quick && tab === 'theme', color: quick && tab === 'color', wall: quick && tab === 'wall', font: quick && tab === 'font', chat: quick && tab === 'chat', bubble: !quick && tab === 'bubble', material: !quick && tab === 'material', comp: !quick && tab === 'comp', desk: !quick && tab === 'desk', player: !quick && tab === 'player', asset: !quick && tab === 'asset', scheme: !quick && tab === 'scheme' },
-      themes, swatches, colSl, acHex: t.accent.toUpperCase(), pickWall: () => this.pickFromWall(), ac2Sw, modeChips, ctd,
+      tn, themes, swatches, colSl, acHex: t.accent.toUpperCase(), pickWall: () => this.pickFromWall(), ac2Sw, modeChips, ctd,
       walls, wallSl, fontTargets, fontCard, fl, fontSl, icStyle, icShape,
       bindChips, subs, subX: subIdx * 100, sub: { style: s.chatSub === 'style', bubble: s.chatSub === 'bubble', frame: s.chatSub === 'frame', bg: s.chatSub === 'bg' }, chatNote,
       cstyles, cbubbles, frames, cbgs, goBubble: () => { this.setState({ mode: 'creator', ctab: 'bubble' }); this.goSlide(0); this.panelTop(); },

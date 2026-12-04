@@ -58,3 +58,33 @@ html.wk #groot :is(.g-sw > i, .g-swi)::after { background: var(--wk-cap); box-sh
 /* 主要按鈕（預設的群組色時）：果凍質感 */
 html.wk #groot .g-btn.p { border-radius: var(--wk-btn-r); }
 html.wk #groot[style*="--ga: #A0A6B5"] :is(.g-btn.p, .g-next) { background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }
+
+/* ---------- 逐頁細修（2026-12） ---------- */
+/* 可點範圍（外觀不變，::after 往外借；同一列的鈕之間原本就有 ≥6px 間距，各借一半不相疊）：
+   膠囊鈕 36 高、圓鈕 36、@ 選單 36 高、建群頁「全選」、示範回覆條的「去設定」、回覆條的關閉 */
+html.wk #groot :is(.g-pill, .g-ic, .g-x, .g-mention button, .g-secrow button, .g-warn button, .g-replying button) { position: relative; }
+html.wk #groot .g-pill::after { content: ""; position: absolute; inset: -4px 0; }
+html.wk #groot :is(.g-ic, .g-x)::after { content: ""; position: absolute; inset: -4px -3px; }
+html.wk #groot .g-mention button::after { content: ""; position: absolute; inset: -3px 0; }
+html.wk #groot .g-secrow button::after { content: ""; position: absolute; inset: -8px -6px; }
+html.wk #groot .g-warn button::after { content: ""; position: absolute; inset: -7px 0; }
+html.wk #groot .g-replying button::after { content: ""; position: absolute; inset: -8px; }
+/* 輸入一律 16px（iOS 聚焦不放大）；原本 outline: none 沒有替代 → 補上看得見的鍵盤焦點 */
+html.wk #groot :is(.g-search input, .g-fld :is(input, textarea), .g-ta, .g-inp, .g-taginp, .g-composer textarea) { font-size: 16px; }
+html.wk #groot :is(.g-fld :is(input, textarea), .g-ta, .g-inp, .g-taginp, .g-composer textarea):focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 1px; }
+html.wk #groot .g-search:has(input:focus-visible) { outline: 2px solid var(--wk-acc); outline-offset: 1px; }
+/* 小字下限 11px：身分牌（群主／管理員／頭銜）、類型標籤、檔案副檔名、記憶分類 */
+html.wk #groot :is(.g-hero small, .g-row .l2 .ty, .g-role, .g-title-b, .g-file .fic, .g-memr .k) { font-size: 11px; }
+/* 列表的類型標籤原本是寫給深色底的淡藍字，淺色下看不見 */
+html.wk #groot .g-row .l2 .ty { color: var(--wk-ink-2); background: var(--wk-surface-2); }
+/* 「更多功能」和「提到某人」浮層：原本是 96% 不透明的深藍＋20px 模糊（模糊幾乎看不到卻要算，淺色色調下還是深底配深字）→ 實色浮層 */
+html.wk #groot :is(.g-mention, .g-tools) { background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk #groot .g-mention button { background: var(--wk-surface-2); color: var(--wk-ink); }
+html.wk #groot .g-tools button { color: var(--wk-ink-2); }
+html.wk #groot .g-tools button span { color: var(--wk-ink); background: var(--wk-surface-2); box-shadow: none; }
+html.wk #groot .g-replying { background: var(--wk-surface-2); }
+/* 抽屜遮罩不需要再疊一層全螢幕模糊 */
+html.wk #groot .g-dim { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* 示範回覆提示條（文字不動）：粗體原本是淡黃字，淺色下看不見 → 跟著提示色；「去設定」的黃粉漸層換成實色鈕 */
+html.wk #groot .g-warn b { color: inherit; }
+html.wk #groot .g-warn button { background: var(--wk-surface-solid); color: var(--wk-ink); box-shadow: var(--wk-edge); }

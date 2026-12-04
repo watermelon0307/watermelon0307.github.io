@@ -62,7 +62,7 @@
     return id || (kind === "out" ? DEF.outTone : DEF.inTone);
   }
 
-  /* ---------- 勿擾：沿用設定頁「主動訊息與來電通知 › 勿擾時段」 ---------- */
+  /* ---------- 勿擾：沿用設定頁「通知與聲音 › 訊息通知、深夜勿擾」（warmth.settings 的 notify／dnd／dndFrom／dndTo） ---------- */
   function inDnd(d = new Date()) {
     const st = readJSON("warmth.settings", null);
     const on = st ? st.dnd !== false && st.notify !== false : true;

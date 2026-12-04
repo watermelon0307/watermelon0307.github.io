@@ -669,7 +669,7 @@
       sw('outOn', '打給 TA 時播回鈴', '接通前會響 3 到 6 秒', st.outOn) +
       sw('inOn', 'TA 打來時響鈴', '', st.inOn) +
       sw('vibrate', '來電震動', '有震動馬達的手機才會震（iPhone 的網頁不支援）', st.vibrate) +
-      sw('dndSilent', '勿擾時段不響', '照「設定 › 主動訊息與來電通知」的勿擾時段；叫你起床的電話照響', st.dndSilent) +
+      sw('dndSilent', '勿擾時段不響', '照「設定 › 通知與聲音 › 深夜勿擾」的時段；叫你起床的電話照響', st.dndSilent) +
       '<div class="rvol"><span>音量</span><input type="range" min="0" max="100" step="5" data-rvol value="' + Math.round(st.volume * 100) + '" aria-label="鈴聲音量"><output>' + Math.round(st.volume * 100) + '</output></div></div>';
 
     // 角色專屬

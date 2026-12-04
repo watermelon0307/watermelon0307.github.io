@@ -2,7 +2,8 @@
    原本設定是一長串三十多列。現在第一頁只有：搜尋、介面工作室、七個分類；點分類才看到那一類的項目，搜尋可以直接找到任何一列。
      外觀與主題｜通知與聲音｜陪伴與聊天｜帳號與錢包｜連線與服務｜這台裝置與資料｜幫助與關於
    做法：不搬動 React 的列，只依分類把不屬於這一類的藏起來，分隔線重新排。adapters.js 加的列（不是 React 的）可以搬：頭像框、轉場、動效接到外觀的卡片後面。
-   外觀與主題＝介面工作室（#sthero，配色、桌布、字體、圖示、鍵盤、聊天室都在裡面）＋系統配色＋裝扮＋動效，外觀的東西不放在別的地方。
+   外觀與主題＝介面工作室（#sthero，配色、桌布、字體、圖示、鍵盤、聊天室都在裡面）＋系統配色（一列，連到工作室的配色分頁：Studio.dc.html#tone）＋裝扮＋動效，外觀的東西不放在別的地方。
+   多語：分類、搜尋、這裡加的列都走 os/i18n.js（T）；列的分類看 data-wos／卡片的 data-sh，不看中文字（日文、英文介面也分得對）。
    直接開到某一類：Settings.dc.html#notify（look｜notify｜companion｜account｜service｜device｜help）；設定已經開著時，寫 localStorage['warmth.settings.open']='notify' 再切過來。
    帳號與錢包的「雲端存檔」：top.YWCloud 有的時候才出現（status()／open()，狀態變了會收到 yw-cloud-change）。 */
 (function () {
@@ -19,9 +20,13 @@
     { k: 'device', n: '這台裝置與資料', s: '加入主畫面、這台手機、備份與還原', c: ['#A8E6D8', '#3F9C8C'], d: 'M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM11 17.5h2' },
     { k: 'help', n: '幫助與關於', s: '問題回報、公告與更新、關於與安全', c: ['#C9F2E6', '#4FA88C'], d: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM9.6 9.4a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.6M12 17h.01' }
   ];
-  var BY_ID = { studio: 'look', frames: 'look', trans: 'look', fx: 'look', tonecard: 'look',
+  function catN(c) { return T('set.cat.' + c.k, c.n); }
+  function catS(c) { return T('set.cat.' + c.k + '.s', c.s); }
+  var BY_ID = { frames: 'look', trans: 'look', fx: 'look', tonelink: 'look',
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
-    identity: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', install: 'device', device: 'device', feedback: 'help', notice: 'help' };
+    widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion',
+    identity: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', ai: 'service', mcp: 'service', diag: 'service',
+    install: 'device', device: 'device', backup: 'device', restore: 'device', feedback: 'help', notice: 'help', about: 'help' };
   var BY_TEXT = [
     [/裝扮空間|装扮空间|流暢優先|流畅优先/, 'look'],
     [/訊息通知|通知預覽|深夜勿擾|來電鈴聲|主動訊息|主动消息|主动讯息|聲音與通話|声音与通话|App 配樂|App 配乐/, 'notify'],
@@ -30,29 +35,15 @@
     [/備份到檔案|备份到档案|备份到文件|從備份還原|从备份还原/, 'device'],
     [/關於與安全|关于与安全/, 'help']
   ];
-  // 系統配色：霧（預設，淺色）、夜（柔和的深灰藍）、深夜（原本比較黑的夜）、跟隨系統；兩個完整主題「粉 · 草莓牛奶」「薄荷 · 薄荷牛奶」；以及只在霧上換底色與主色的三種淡色。
-  // 值存在 warmth.ui.tone（霧＝不存）；外殼 warmth-os.js 與 bridge.js 照這個換（色票的值在 tools/skin/tones.mjs，這裡的色塊只是預覽）。
-  // [值, 名字的 i18n 鍵, 中文名, 色塊 [底, 主色], 種類 base｜theme｜tint, 主題的預覽 {a 上, b 下, btn 按鈕, deep 按鈕暗部, fill 開關, line 細邊, pat 底紋}]
-  var TONES = [
-    ['mist', 'tone.mist', '霧', ['#F4F7FA', '#557DA6'], 'base'], ['night', 'tone.night', '夜', ['#252C38', '#A3C0DE'], 'base'], ['deep', 'tone.deep', '深夜', ['#121823', '#8FB2D6'], 'base'], ['auto', 'tone.auto', '跟隨系統', ['#F4F7FA', '#252C38'], 'base'],
-    ['sakura', 'tone.sakura', '粉', ['#FFE4EC', '#E85F92'], 'theme', { sub: ['tone.sakura.sub', '草莓牛奶'], a: '#FFF6F9', b: '#FFE4EC', btn: '#FF9DBE', deep: '226,84,138', fill: '#E85F92', line: '194,51,107', pat: 'star', patC: '#FFB7CF' }],
-    ['mint', 'tone.mint', '薄荷', ['#DDF3EA', '#2EA685'], 'theme', { sub: ['tone.mint.sub', '薄荷牛奶'], a: '#F4FBF8', b: '#DDF3EA', btn: '#8FDCC0', deep: '38,150,118', fill: '#2EA685', line: '26,122,99', pat: 'spark', patC: '#A9E3CC' }],
-    ['violet', 'tone.violet', '紫藤', ['#ECE8F5', '#7468A8'], 'tint'], ['amber', 'tone.amber', '琥珀', ['#F2EADF', '#9A7448'], 'tint'], ['ocean', 'tone.ocean', '海藍', ['#E2EEF2', '#3D7A90'], 'tint']
-  ];
-  // 主題預覽的底紋：兩三顆很淡的星星／閃光（靜態 SVG）
-  function patUrl(kind, c) {
-    var star = function (x, y, r) { var d = ''; for (var i = 0; i < 10; i++) { var a = Math.PI / 5 * i - Math.PI / 2, rr = i % 2 ? r * 0.5 : r; d += (i ? 'L' : 'M') + (x + Math.cos(a) * rr).toFixed(1) + ' ' + (y + Math.sin(a) * rr).toFixed(1); } return '<path d="' + d + 'Z" fill="' + c + '" stroke="' + c + '" stroke-width="' + (r * 0.34).toFixed(1) + '" stroke-linejoin="round"/>'; };
-    var spark = function (x, y, r) { return '<path d="M' + x + ' ' + (y - r) + 'Q' + x + ' ' + y + ' ' + (x + r) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y + r) + 'Q' + x + ' ' + y + ' ' + (x - r) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y - r) + 'Z" fill="' + c + '"/>'; };
-    var f = kind === 'star' ? star : spark;
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="56" viewBox="0 0 160 56"><g opacity=".75">' + f(14, 12, 5) + f(146, 44, 6) + f(122, 9, 3.4) + f(30, 46, 3) + '</g></svg>';
-    return "url('data:image/svg+xml," + encodeURIComponent(svg) + "')";
-  }
-  function toneName(x) { var n = T(x[1], x[2]); return x[5] ? n + ' · ' + T(x[5].sub[0], x[5].sub[1]) : n; }
+  // 系統配色：選色調的卡片在介面工作室的配色分頁（Studio.dc.html#tone）；這裡只放一列連過去，顯示目前用的是哪一個。值存在 warmth.ui.tone（霧＝不存）
+  var TONE_ZH = { mist: '霧', night: '夜', deep: '深夜', auto: '跟隨系統', sakura: '粉', mint: '薄荷', violet: '紫藤', amber: '琥珀', ocean: '海藍' };
+  var TONE_KEYS = '配色 顏色 颜色 色調 主題 主题 系統配色 系统配色 深色 淺色 tone color colour theme dark light';
   function T(k, zh) { try { return window.WarmthI18n && window.WarmthI18n.t ? window.WarmthI18n.t(k, zh) : zh; } catch (e) { return zh; } }
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function icon(d) { return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"></path></svg>'; }
   var CHEV = '<svg class="sh-chev" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
-  function curTone() { var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; } return TONES.some(function (x) { return x[0] === k; }) ? k : 'mist'; }
+  function curTone() { var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; } return TONE_ZH[k] ? k : 'mist'; }
+  function toneName(k) { return T('tone.' + k, TONE_ZH[k]); }
 
   W.adapt('Settings', function () {
     var root = W.root(), sc = root && root.querySelector('#stmain');
@@ -63,68 +54,50 @@
     var hero = sc.querySelector('#sthero') || sc.querySelector('a[href="Studio.dc.html"].tap');
     if (hero) hero.classList.add('sh-hero');
 
-    // 系統配色卡（屬於外觀）
-    var toneCard = document.createElement('div');
-    toneCard.className = 'gc sh-tonecard';
-    toneCard.setAttribute('data-sh', 'look');
-    function toneBtn(x, t) {
-      var on = x[0] === t, n = T(x[1], x[2]), a = ' type="button" role="radio" data-tone="' + x[0] + '" aria-checked="' + on + '" aria-pressed="' + on + '"';
-      if (x[4] === 'theme') {
-        var v = x[5];
-        // 小預覽：主題的底＋底紋、一顆果凍按鈕、一個打開的開關
-        return '<button class="sh-th"' + a + ' aria-label="' + esc(toneName(x)) + '"><span class="sh-pv" aria-hidden="true" style="background:' + patUrl(v.pat, v.patC) + ' center/100% 100% no-repeat,linear-gradient(180deg,' + v.a + ',' + v.b + ');box-shadow:inset 0 0 0 1px rgba(' + v.line + ',.14)">' +
-          '<i class="sh-pvb" style="background:' + v.btn + ';box-shadow:inset 0 -3px 5px rgba(' + v.deep + ',.38),inset 0 1.5px 1px rgba(255,255,255,.45),0 4px 8px -4px rgba(' + v.deep + ',.6)"></i>' +
-          '<i class="sh-pvs" style="background:' + v.fill + ';box-shadow:inset 0 2px 4px rgba(' + v.deep + ',.35)"></i></span>' +
-          '<b>' + esc(n) + '</b><small>' + esc(T(v.sub[0], v.sub[1])) + '</small></button>';
-      }
-      return '<button class="sh-' + x[4] + '"' + a + '><i style="background:linear-gradient(135deg,' + x[3][0] + ' 0 50%,' + x[3][1] + ' 50%)"></i><b>' + esc(n) +
-        (x[0] === 'mist' ? '<small> · ' + esc(T('tone.default', '預設')) + '</small>' : '') + '</b></button>';
+    // 系統配色：一列，接在「外觀」卡片（#stdress）最上面，點了開到介面工作室的配色分頁（工作室已經開著時，靠 warmth.studio.open 這張字條切過去）
+    var toneRow = document.createElement('button');
+    toneRow.type = 'button'; toneRow.className = 'row'; toneRow.setAttribute('data-wos', 'tonelink');
+    toneRow.innerHTML = '<span class="tile">' + icon('M12 3.5s-6 6.4-6 10.5a6 6 0 0 0 12 0c0-4.1-6-10.5-6-10.5z') + '</span>' +
+      '<span style="flex:1;min-width:0"><span class="rt"></span><span class="rs"></span></span>' + CHEV;
+    function paintTone() {
+      var k = curTone(), rt = toneRow.querySelector('.rt'), rs = toneRow.querySelector('.rs');
+      rt.textContent = T('tone.title', '系統配色');
+      rs.textContent = T('tone.link.sub', '使用中：{n}').replace('{n}', toneName(k));
+      // 搜尋用的字：配色、主題…，加上每個色調在目前語言的名字
+      toneRow.setAttribute('data-sh-keys', TONE_KEYS + ' ' + Object.keys(TONE_ZH).map(function (x) { return toneName(x) + ' ' + TONE_ZH[x]; }).join(' '));
     }
-    function toneHtml() {
-      var t = curTone();
-      // 一排選一個 → 流體膠囊（os/skin/motion.js）：選中的那一個後面是淡淡凹下去的主色膠囊，換的時候像水滴流過去
-      return '<div class="row sh-on" data-wos="tonecard" style="cursor:default"><span class="tile">' + icon(CATS[0].d) + '</span>' +
-        '<span style="flex:1;min-width:0"><span class="rt">' + esc(T('tone.title', '系統配色')) + '</span><span class="rs">' + esc(T('tone.sub', '整個 App 一起換；照片、頭像、封面維持原色')) + '</span></span></div>' +
-        '<div class="sh-tones wk-cap-soft" data-wk-capsule="sh-tone" role="radiogroup" aria-label="' + esc(T('tone.title', '系統配色')) + '">' + TONES.map(function (x) { return toneBtn(x, t); }).join('') + '</div>';
-    }
-    toneCard.innerHTML = toneHtml();
-    toneCard.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-tone]'); if (!b) return;
-      var k = b.getAttribute('data-tone');
-      try { if (k === 'mist') localStorage.removeItem('warmth.ui.tone'); else localStorage.setItem('warmth.ui.tone', k); } catch (er) { /* 存不了 */ }
-      try { window.dispatchEvent(new StorageEvent('storage', { key: 'warmth.ui.tone' })); } catch (er) { /* 舊瀏覽器 */ }
-      // 只改選中的標記（不整個重畫），膠囊才會從舊的位置流過去
-      Array.prototype.forEach.call(toneCard.querySelectorAll('[data-tone]'), function (el) { var on = el === b; el.setAttribute('aria-checked', String(on)); el.setAttribute('aria-pressed', String(on)); });
-      var x = TONES.filter(function (r) { return r[0] === k; })[0];
-      if (W.toast && x) W.toast(T('tone.done', '已換成「{n}」').replace('{n}', toneName(x)));
+    paintTone();
+    toneRow.addEventListener('click', function () {
+      try { localStorage.setItem('warmth.studio.open', 'quick:tone'); } catch (er) { /* 存不了就只靠網址 */ }
+      W.go('Studio.dc.html#tone', toneRow);
     });
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.ui.tone') paintTone(); });
 
     // 總覽：搜尋＋分類
     var hub = document.createElement('div');
     hub.className = 'sh-hub';
     hub.innerHTML = '<label class="sh-search"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
-      '<input type="search" placeholder="搜尋設定，例如：勿擾、鍵盤、備份" enterkeyhint="search" autocomplete="off"><button type="button" class="sh-x" aria-label="清除搜尋"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></label>';
+      '<input type="search" placeholder="' + esc(T('set.search.ph', '搜尋設定，例如：勿擾、鍵盤、備份')) + '" aria-label="' + esc(T('set.search.ph', '搜尋設定，例如：勿擾、鍵盤、備份')) + '" enterkeyhint="search" autocomplete="off"><button type="button" class="sh-x" aria-label="' + esc(T('set.search.clear', '清除搜尋')) + '"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></label>';
     var grid = document.createElement('div');
     grid.className = 'sh-grid';
     grid.innerHTML = CATS.map(function (c) {
       return '<button type="button" class="sh-cat" data-cat="' + c.k + '"><span class="tile">' + icon(c.d) + '</span>' +
-        '<span class="sh-tx"><b>' + c.n + '</b><small>' + c.s + '</small></span>' + CHEV + '</button>';
+        '<span class="sh-tx"><b>' + esc(catN(c)) + '</b><small>' + esc(catS(c)) + '</small></span>' + CHEV + '</button>';
     }).join('');
     var bar = document.createElement('div');
     bar.className = 'sh-bar';
-    bar.innerHTML = '<button type="button" class="sh-back"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>全部設定</button><b></b>';
+    bar.innerHTML = '<button type="button" class="sh-back"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>' + esc(T('set.all', '全部設定')) + '</button><b></b>';
     var none = document.createElement('p');
     none.className = 'sh-none';
-    none.textContent = '找不到符合的設定，換個說法試試看';
+    none.textContent = T('set.none', '找不到符合的設定，換個說法試試看');
 
-    // 順序：標題 → 搜尋 → （分類頁的返回列）→ 介面工作室 → 分類列表｜系統配色 → 各張卡片。介面工作室是 React 的元素，不搬它，其他的插在它前後
+    // 順序：標題 → 搜尋 → （分類頁的返回列）→ 介面工作室 → 分類列表｜各張卡片。介面工作室是 React 的元素，不搬它，其他的插在它前後
     var anchor = hero ? hero.nextSibling : sc.children[3] || null;
     sc.insertBefore(hub, hero || anchor);
     sc.insertBefore(bar, hero || anchor);
     sc.insertBefore(grid, anchor);
-    sc.insertBefore(toneCard, grid.nextSibling);
     var secs = Array.prototype.filter.call(sc.children, function (e) { return e.classList.contains('sec'); });
-    var dangerSec = secs.filter(function (e) { return /危險區|危险区/.test(e.textContent); })[0];
+    var dangerSec = secs.filter(function (e) { return /危險區|危险区/.test(e.textContent); })[0];   // 區段標題不翻譯（分類模式下都藏著），只拿來定位
     var danger = dangerSec ? dangerSec.nextElementSibling : null;
     if (danger) danger.setAttribute('data-sh', 'device');
     var footer = sc.lastElementChild;
@@ -138,14 +111,17 @@
       return 'device';
     }
     function rowText(el) {   // 這一列加上它下面的展開區（例如「來電鈴聲」「勿擾時段」）
-      var t = el.textContent || '', n = el.nextElementSibling;
+      var t = (el.textContent || '') + ' ' + (el.getAttribute('data-sh-keys') || ''), n = el.nextElementSibling;
       while (n && !n.classList.contains('row')) { if (!n.classList.contains('dv')) t += ' ' + (n.textContent || ''); n = n.nextElementSibling; }
       return t;
     }
-    // adapters.js 加的列（不是 React 的）：頭像框工坊接在「裝扮空間」後面、轉場與動效接在「流暢優先」後面；
-    // 「鍵盤・組件・Icon」那一列只是指回介面工作室的第二個入口，拿掉（工作室卡片上已經有圖示、鍵盤的捷徑）
+    // adapters.js 加的列（不是 React 的）：頭像框工坊接在「裝扮空間」後面、轉場與動效接在「流暢優先」後面；系統配色那一列放在「外觀」卡片最上面
     function adopt() {
       var dress = sc.querySelector('#stdress'), motion = sc.querySelector('#stmotion');
+      if (dress && toneRow.parentNode !== dress) {
+        var tdv = document.createElement('div'); tdv.className = 'dv';
+        dress.insertBefore(tdv, dress.firstChild); dress.insertBefore(toneRow, tdv);
+      }
       function move(id, card) {
         var r = sc.querySelector('button.row[data-wos="' + id + '"]');
         if (!r || !card || r.parentNode === card) return;
@@ -153,8 +129,6 @@
         card.appendChild(dv); card.appendChild(r);
       }
       move('frames', dress); move('trans', motion); move('fx', motion);
-      var st = sc.querySelector('button.row[data-wos="studio"]');
-      if (st && dress) { var nx = st.nextElementSibling; if (nx && nx.classList.contains('dv')) nx.remove(); st.remove(); }
     }
     var HERO_KEYS = /工作室|外觀|外观|主題|主题|配色|顏色|颜色|桌布|壁紙|壁纸|字體|字体|字型|圖示|图标|icon|鍵盤|键盘|keyboard|聊天室|氣泡|气泡|材質|材质|玻璃|studio|theme/;
     function apply() {
@@ -181,7 +155,6 @@
           } else if (owner) el.classList.toggle('sh-on', owner.classList.contains('sh-on'));
           else el.classList.add('sh-on');
         });
-        if (card === toneCard) { var tOn = mode === 'cat' ? cat === 'look' : mode === 'q' ? /配色|顏色|颜色|主題|主题|色/.test(ql) || '系統配色'.indexOf(ql) >= 0 : false; any = tOn; if (tOn) shown++; }
         card.classList.toggle('sh-empty', !any);
       });
       if (danger) {
@@ -195,7 +168,7 @@
         if (filt && hOn) shown++;
       }
       var c0 = CATS.filter(function (x) { return x.k === cat; })[0];
-      bar.querySelector('b').textContent = mode === 'cat' && c0 ? c0.n : mode === 'q' ? '搜尋「' + q.trim() + '」' : '';
+      bar.querySelector('b').textContent = mode === 'cat' && c0 ? catN(c0) : mode === 'q' ? T('set.search.q', '搜尋「{q}」').replace('{q}', q.trim()) : '';
       none.classList.toggle('on', filt && shown === 0);
     }
     function setMode(m, c) {
@@ -313,29 +286,7 @@
       '.sh-cat small { font-size: 13px; line-height: 18px; color: var(--wk-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
       '.sh-chev { flex: none; color: var(--wk-ink-3); }',
       '.sh-none { display: none; margin: 40px 20px 10px; text-align: left; font-size: 15px; color: var(--wk-ink-2); }',
-      '.sh-none.on { display: block; }',
-      '.sh-tonecard { border-radius: 24px; overflow: hidden; }',
-      '.sh-tonecard .rt { display: block; font-size: 16px; font-weight: 400; }',
-      '.sh-tonecard .rs { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--wk-ink-2); }',
-      '.sh-tones { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px 4px; padding: 4px 12px 16px; }',   // 12 欄：基本四個一排（各 3 欄）、主題兩個一排（各 6 欄）、淡色三個一排（各 4 欄）
-      '.sh-tones button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 68px; padding: 8px 0 7px; border: 0; border-radius: 16px; background: none; color: var(--wk-ink-2); cursor: pointer; grid-column: span 4; }',
-      '.sh-tones button.sh-base { grid-column: span 3; }',
-      '.sh-tones .sh-base b { white-space: normal; text-align: center; line-height: 1.25; }',
-      '.sh-tones button.sh-th { grid-column: span 6; gap: 4px; padding: 6px 6px 9px; border-radius: 20px; }',
-      '.sh-tones i { display: block; width: 32px; height: 32px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--wk-line-2); }',
-      '.sh-tones b { font-size: 12.5px; font-weight: 500; white-space: nowrap; }',
-      '.sh-tones small { font-size: 11px; font-weight: 400; color: var(--wk-ink-2); }',
-      '.sh-tones .sh-th b { margin-top: 4px; font: 600 14px/1.2 var(--wk-serif); letter-spacing: .04em; color: var(--wk-ink); }',
-      '.sh-tones .sh-th small { font-size: 11.5px; color: var(--wk-ink-2); }',
-      '.sh-pv { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 50px; border-radius: 15px; }',
-      '.sh-pv i { flex: none; width: auto; height: auto; box-shadow: none; }',
-      '.sh-pv .sh-pvb { width: 42px; height: 18px; border-radius: 9px; }',
-      '.sh-pv .sh-pvs { position: relative; width: 32px; height: 19px; border-radius: 10px; }',
-      '.sh-pv .sh-pvs::after { content: ""; position: absolute; right: 2px; top: 2px; width: 15px; height: 15px; border-radius: 50%; background: #FFFFFF; box-shadow: inset 0 -1.5px 2px rgba(0,0,0,.12), 0 1.5px 3px rgba(0,0,0,.22); }',
-      '.sh-tones button[aria-checked="true"] { color: var(--sel-ink, var(--wk-acc)); }',
-      '.sh-tones button[aria-checked="true"] b { font-weight: 600; }',
-      '.sh-tones .sh-th[aria-checked="true"] b { color: var(--sel-ink, var(--wk-acc)); }',
-      '#stmain.sh-mode-hub > .sh-tonecard { display: none !important; }'
+      '.sh-none.on { display: block; }'
     ].join('\n');
     document.head.appendChild(s);
   }

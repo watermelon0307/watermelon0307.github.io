@@ -252,16 +252,35 @@ html.is-embed .toast { top: 14px; }
   }
   function renderBody() {
     var html = tab === 'tune' ? paneTune() : tab === 'apps' ? paneApps() : tab === 'data' ? paneData() : paneStyle();
-    $('#body').innerHTML = '<div class="pane">' + html + '</div>';
+    $('#body').innerHTML = '<div class="pane">' + noteHtml() + html + '</div>';
   }
-  function render() { renderPreview(); renderBody(); notify(); }
+  function render() { renderPreview(); renderBody(); notify(); saveDraft(); }
+
+  // ---------- 草稿：還沒套用的修改先存在 warmth.icons.draft（停手 0.6 秒才存；離開這頁時立刻存），下次打開接回來。
+  // 草稿只是編輯中的參數，主畫面真正用的圖示（WarmthIcons.save）要按「套用」才會變；套用或捨棄就把草稿清掉 ----------
+  var DRAFT = 'warmth.icons.draft', draftT = 0, draftNote = false;
+  function writeDraft() { clearTimeout(draftT); draftT = 0; try { if (isDirty()) localStorage.setItem(DRAFT, JSON.stringify({ v: 1, at: Date.now(), cfg: cfg })); else localStorage.removeItem(DRAFT); } catch (e) { /* 存不了就算了 */ } }
+  function saveDraft() { clearTimeout(draftT); draftT = setTimeout(writeDraft, 600); }
+  function dropDraft() { clearTimeout(draftT); draftT = 0; draftNote = false; try { localStorage.removeItem(DRAFT); } catch (e) { /* 略過 */ } }
+  function noteHtml() {
+    return draftNote ? '<div class="draftnote" role="status"><span>已接回上次沒套用的修改</span><button class="dn-drop" id="dnDrop" type="button">捨棄</button>' +
+      '<button class="dn-x" id="dnX" type="button" aria-label="關閉提示"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' : '';
+  }
+  function restoreDraft() {
+    var d = null; try { d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch (e) { d = null; }
+    if (!d || d.v !== 1 || !d.cfg || typeof d.cfg !== 'object') return;
+    var c = I.clean(d.cfg);
+    if (JSON.stringify(c) === saved) { dropDraft(); return; }
+    cfg = c; draftNote = true;
+  }
+  function discardDraft() { cfg = I.clean(JSON.parse(saved)); hist = []; dropDraft(); render(); toast('已捨棄沒套用的修改'); }
 
   // ---------- 套用／復原（嵌在介面工作室時，由工作室頂部的按鈕呼叫；有沒有還沒套用的修改也回報給外層） ----------
   function isDirty() { return JSON.stringify(cfg) !== saved; }
   function doUndo() { if (!hist.length) { toast('沒有可以復原的步驟'); return false; } cfg = I.clean(JSON.parse(hist.pop())); render(); return true; }
   function doApply() {
     if (!I.save(cfg)) { toast('裝置空間不足，沒有存到'); return false; }
-    saved = JSON.stringify(cfg); toast('已套用到主畫面'); notify(); return true;
+    saved = JSON.stringify(cfg); var hadNote = draftNote; dropDraft(); if (hadNote) renderBody(); toast('已套用到主畫面'); notify(); return true;
   }
   function notify() {
     if (!EMBED) return;
@@ -379,6 +398,8 @@ html.is-embed .toast { top: 14px; }
     if (t.id === 'seedclr') { if (ed) { ed.seeds = []; t.hidden = true; var c = $('#seedn'); if (c) c.textContent = '0'; refreshOut(); } return; }
     if (t.id === 'undo') { doUndo(); return; }
     if (t.id === 'apply') { doApply(); return; }
+    if (t.id === 'dnDrop') { discardDraft(); return; }
+    if (t.id === 'dnX') { draftNote = false; var nt = t.closest('.draftnote'); if (nt) nt.remove(); return; }
     if (t.dataset.tab) { tab = t.dataset.tab; document.querySelectorAll('.tab').forEach(function (b) { b.setAttribute('aria-selected', String(b === t)); }); renderBody(); $('#body').scrollTop = 0; return; }
     if (t.dataset.style) { set({ style: t.dataset.style }); return; }
     if (t.dataset.shape) { set({ shape: t.dataset.shape }); return; }
@@ -420,7 +441,7 @@ html.is-embed .toast { top: 14px; }
       if (k === 'tol' && ed) { ed.tol = v; $('#v-tol').textContent = v; refreshOut(); return; }
       var val = k === 'scale' ? v / 100 : v / 100;
       $('#v-' + k).textContent = k === 'scale' ? v + '%' : v;
-      cfg[k] = val; cfg = I.clean(cfg); renderPreview();
+      cfg[k] = val; cfg = I.clean(cfg); renderPreview(); saveDraft();
     }
   });
   document.addEventListener('change', function (e) { if (e.target.dataset && e.target.dataset.range && ['scale', 'gloss', 'depth', 'shadow'].indexOf(e.target.dataset.range) >= 0) { snapshot(); renderBody(); } });
@@ -431,9 +452,12 @@ html.is-embed .toast { top: 14px; }
     if (f.size > 15 * 1024 * 1024) { toast('圖片太大了（上限 15MB）'); return; }
     I.fileToDataURL(f).then(function (src) { return I.loadImage(src).then(function (img) { ed.src = src; ed.img = img; ed.zoom = 1; ed.x = 0; ed.y = 0; ed.seeds = []; ed.mode = 'image'; renderSheet(); refreshOut(); }); }).catch(function (err) { toast(err.message || '讀不到這張圖片'); });
   });
-  window.addEventListener('beforeunload', function (e) { if (JSON.stringify(cfg) !== saved) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (draftT) writeDraft(); if (JSON.stringify(cfg) !== saved && !EMBED) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('pagehide', function () { if (draftT) writeDraft(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && draftT) writeDraft(); });
 
   // ---------- 開始 ----------
+  restoreDraft();
   render();
   I.images.all().then(function (m) { imgs = m || {}; render(); });
   I.onChange(function () { var fresh = I.load(); if (JSON.stringify(cfg) === saved) { cfg = fresh; saved = JSON.stringify(cfg); } I.images.all().then(function (m) { imgs = m || {}; render(); }); });

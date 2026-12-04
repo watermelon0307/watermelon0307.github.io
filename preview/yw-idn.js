@@ -39,8 +39,33 @@
   var LIVE = { active: 1, suspended: 1 };
   function findIn(st, id) { var L = (st && st.list) || []; for (var i = 0; i < L.length; i++) if (L[i].identity_id === id) return L[i]; return null; }
 
+  // 上鎖的身分：伺服器只把「這台裝置用 PIN 解鎖過的目前身分」完整送來，其他的是遮蔽過的形狀（redacted:true）。
+  // 快取也照做：不是這台裝置目前身分的上鎖身分，存進 localStorage 前一律遮蔽（切走之後不留在本機）。
+  var SAFE = ['identity_id', 'is_primary', 'is_origin', 'status', 'has_pin', 'privacy', 'sort', 'pinned', 'created_at', 'deleted_at', 'purge_at'];
+  function isLocked(d) { return !!(d && (d.has_pin || (d.privacy && d.privacy.lock))); }
+  function pick(d) { var o = {}; SAFE.forEach(function (k) { if (d && k in d) o[k] = d[k]; }); return o; }
+  function redact(d) {
+    var o = pick(d);
+    o.privacy = { lock: true, mode: (d && d.privacy && d.privacy.mode) || 'private' };
+    o.nickname = null; o.handle = null; o.redacted = true;
+    return o;
+  }
+  function scrub(st) {
+    if (!st || !Array.isArray(st.list)) return st;
+    var ch = false, L = st.list.map(function (d) { if (isLocked(d) && !d.redacted && d.identity_id !== st.active) { ch = true; return redact(d); } return d; });
+    if (ch) st.list = L;
+    return st;
+  }
+  // 這台裝置的解鎖憑證（只留目前身分的那一張；帳號層級的鍵，不分身分）
+  var UKEY = 'yw.idn.unlock';
+  function getTok() { try { var j = JSON.parse(rGet(UKEY) || 'null'); return j && j.t && j.id && j.acct === sessUser() ? j : null; } catch (e) { return null; } }
+  function setTok(id, t) { try { if (id && t) rSet(UKEY, JSON.stringify({ acct: sessUser(), id: id, t: t })); } catch (e) { /* 略過 */ } }
+  function dropTok() { try { rRem(UKEY); } catch (e) { /* 略過 */ } }
+
   // 這一頁用哪個身分的資料：只有快取屬於目前登入的帳號、而且目前身分還有效時才換；主身分＝沒有前綴
   var ST = readState();
+  // 舊版留下的快取可能還有別的上鎖身分的完整資料：一載入就遮蔽、寫回去
+  (function () { if (!ST || !Array.isArray(ST.list)) return; var b = JSON.stringify(ST.list); scrub(ST); if (JSON.stringify(ST.list) !== b) { try { rSet(SKEY, JSON.stringify(ST)); } catch (e) { /* 略過 */ } } })();
   var SCOPE = '';
   (function () {
     if (!ST || !ST.active || !ST.origin) return;
@@ -125,7 +150,7 @@
   // ---------------------------------------------------------------- 用戶端
   var subs = [];
   function emit() { subs.slice().forEach(function (f) { try { f(ST); } catch (e) { /* 略過 */ } }); }
-  function save(st) { ST = st; try { rSet(SKEY, JSON.stringify(st)); } catch (e) { /* 空間不足時至少這次開著還能用 */ } emit(); }
+  function save(st) { ST = scrub(st); try { rSet(SKEY, JSON.stringify(st)); } catch (e) { /* 空間不足時至少這次開著還能用 */ } emit(); }
   function conf() {
     var a = null;
     try { a = W.top !== W && W.top.YOWEN_AUTH_CONFIG ? W.top.YOWEN_AUTH_CONFIG : null; } catch (e) { a = null; }
@@ -157,8 +182,11 @@
 
   function nickNow() { try { var s = JSON.parse(rGet('yowen_session') || 'null'); return (s && s.nick) || null; } catch (e) { return null; } }
   function refresh() {
-    return rpc('list', { p_nick: nickNow() }).then(function (r) {
+    var tk = getTok(), args = { p_nick: nickNow() };
+    if (tk) args.p_unlock = tk.t;   // 有憑證才帶（伺服器還沒更新時也不會因為多一個參數失敗）
+    return rpc('list', args).then(function (r) {
       var L = (r && r.identities) || [], prim = null, orig = null;
+      if (tk && (!r || r.unlocked !== tk.id)) dropTok();   // 憑證失效（PIN 變更、過期）
       L.forEach(function (d) { if (d.is_primary) prim = d.identity_id; if (d.is_origin) orig = d.identity_id; });
       orig = orig || prim;
       var prev = ST && ST.acct === sessUser() ? ST : null;
@@ -167,7 +195,11 @@
       // 目前身分在別的裝置被封存或刪除了 → 回到預設身分（沒有就主身分），重新載入
       var fallback = (r && r.default_identity && L.some(function (d) { return d.identity_id === r.default_identity && LIVE[d.status]; })) ? r.default_identity : prim;
       if (!a || !LIVE[a.status]) act = fallback;
-      var st = { acct: sessUser(), active: act, primary: prim, origin: orig, list: L, purged: (r && r.purged) || [], prefs: (r && r.prefs) || {}, default_identity: r && r.default_identity || null, previous_identity: r && r.previous_identity || null, max: (r && r.max) || 20, restore_days: (r && r.restore_days) || 30, active_identity: r && r.active_identity || null, at: Date.now() };
+      // 目前身分有上鎖、伺服器卻送來遮蔽的形狀（這台裝置沒有有效的憑證）：沿用快取裡原本的完整資料，標記 relock，
+      // 身分中心會請使用者輸入 PIN 重新解鎖（I.unlock）。快取裡也沒有就只能顯示「上鎖的身分」。
+      var aSrv = findIn({ list: L }, act), relock = !!(aSrv && aSrv.redacted);
+      if (relock) { var old = prev && findIn(prev, act); if (old && !old.redacted) L = L.map(function (d) { return d.identity_id === act ? Object.assign({}, old, pick(d)) : d; }); }
+      var st = { acct: sessUser(), active: act, primary: prim, origin: orig, list: L, purged: (r && r.purged) || [], prefs: (r && r.prefs) || {}, default_identity: r && r.default_identity || null, previous_identity: r && r.previous_identity || null, max: (r && r.max) || 20, restore_days: (r && r.restore_days) || 30, active_identity: r && r.active_identity || null, relock: relock, at: Date.now() };
       save(st);
       // 已永久刪除的身分：清掉這台裝置上它的資料
       (st.purged || []).forEach(function (id) { purgeLocal(id); });
@@ -260,9 +292,10 @@
     switching = true;
     var from = active();
     return rpc('switch', { p_id: id, p_pin: opt.pin || null }).then(function (d) {
+      if (d && d.unlock_token) { setTok(id, d.unlock_token); delete d.unlock_token; } else dropTok();
       var st = Object.assign({}, ST || {});
       st.list = (st.list || []).map(function (x) { return x.identity_id === id ? Object.assign({}, x, d || {}) : x; });
-      st.previous_identity = st.active; st.active = id; st.at = Date.now();
+      st.previous_identity = st.active; st.active = id; st.relock = false; st.at = Date.now();
       save(st);
       try { sessionStorage.clear(); } catch (e) { /* 略過 */ }
       var pf = st.prefs || {};
@@ -273,6 +306,18 @@
     }).catch(function (e) { switching = false; throw e; });
   }
   function active() { return ST ? findIn(ST, SCOPE || ST.origin || ST.primary) : null; }
+  // 用 PIN 解鎖（不切換）：回傳完整資料。只有「這台裝置的目前身分」會保存憑證、寫進快取；
+  // 別的身分（例如匯出前驗 PIN）只把資料交給呼叫的人，不留在本機。
+  function unlock(id, pin) {
+    return rpc('unlock', { p_id: id, p_pin: pin }).then(function (d) {
+      var t = d && d.unlock_token; if (d) delete d.unlock_token;
+      if (d && !d.redacted && ST && ST.list && id === ST.active) {
+        if (t) setTok(id, t);
+        ST.list = ST.list.map(function (x) { return x.identity_id === id ? Object.assign({}, x, d) : x; }); ST.relock = false; save(ST);
+      }
+      return d;
+    });
+  }
 
   W.YWIdn = {
     scope: SCOPE,
@@ -282,13 +327,19 @@
     online: online,
     rpc: function (name, args) {
       return rpc(name, args).then(function (r) {
-        // 改了身分的資料就更新快取（切換另外處理）
-        if (r && r.identity_id && ST && ST.list) { var hit = false; ST.list = ST.list.map(function (x) { if (x.identity_id === r.identity_id) { hit = true; return Object.assign({}, x, r); } return x; }); if (!hit) ST.list.push(r); save(ST); }
+        // 設定／變更 PIN 會發一張解鎖憑證：是這台裝置的目前身分才留著
+        if (r && r.unlock_token) { if (ST && r.identity_id === ST.active) setTok(r.identity_id, r.unlock_token); delete r.unlock_token; }
+        // 改了身分的資料就更新快取（切換另外處理）。遮蔽過的結果只更新狀態類欄位，不蓋掉快取裡的資料
+        var upd = r && r.redacted ? pick(r) : r;
+        if (r && r.identity_id && ST && ST.list) { var hit = false; ST.list = ST.list.map(function (x) { if (x.identity_id === r.identity_id) { hit = true; return Object.assign({}, x, upd); } return x; }); if (!hit) ST.list.push(r); save(ST); }
+        // 這台裝置目前的身分有上鎖：其他函式不收憑證、回的是遮蔽的形狀，改用 list（帶憑證）拿最新的完整資料
+        if (r && r.redacted && ST && r.identity_id === ST.active) return refresh().then(function () { return r; }, function () { return r; });
         return r;
       });
     },
     refresh: refresh,
     switchTo: switchTo,
+    unlock: unlock,
     purgeLocal: purgeLocal,
     localSize: localSize,
     exportLocal: exportLocal,

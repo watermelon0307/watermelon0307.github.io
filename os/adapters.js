@@ -969,7 +969,6 @@
     box.innerHTML =
       (natApp || inst0 ? '' : row('install', T('set.install', '加入主畫面'), T('set.install.off', '從主畫面打開是全螢幕、沒有網址列，TA 的通知也收得到'), ['#C9B8FF', '#6F8BFF'], 'M5 3.5h14v17H5zM12 8.5v7M8.5 12h7') + '<div class="dv"></div>') +
       row('device', T('set.device', '這台手機'), T('set.device.sub', '這台能做什麼、關著也收得到 TA 的訊息、讓 TA 讀什麼都在這裡'), ['#B9D4FF', '#5E7FD6'], 'M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM10.5 6h3M9.5 11.5h.01M12 11.5h.01M14.5 11.5h.01M9.5 14.5h.01M12 14.5h.01') + '<div class="dv"></div>' +
-      row('studio', T('set.studio', '鍵盤・組件・Icon'), T('set.studio.sub', '都在上面的介面工作室：快速美化最後幾個分頁'), ['#FFB3D9', '#B49CFF'], 'M3.5 7h17v10.5h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M7 14h10') + '<div class="dv"></div>' +
       row('frames', T('set.frames', '頭像框工坊'), T('set.frames.sub', '530 多款頭像框、貼紙、材質與動態特效，做好可以戴在聊天和朋友圈'), ['#F6E2B8', '#C99A5B'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 1.5v2M4.6 4.6l1.4 1.4M19.4 4.6L18 6') + '<div class="dv"></div>' +
       row('pet', T('set.pet', '桌寵小屋'), T('set.pet.sub', '孵出棉花兔、夜影貓、水晶龍，用陪伴值養大、分支進化，牠們會跟著你在做的事換動作'), ['#FFD1E5', '#B49CFF'], 'M12 3.5c-3.6 0-6.5 5-6.5 9.2A6.5 6.5 0 0 0 12 19.5a6.5 6.5 0 0 0 6.5-6.8c0-4.2-2.9-9.2-6.5-9.2zM9.5 12.5h.01M14.5 12.5h.01M10.5 15.2c.8.6 2.2.6 3 0') + '<div class="dv"></div>' +
       row('music', T('set.music', '網易雲播放器'), host && host.music && host.music.configured ? T('set.music.on', '已連接 · 一起聽') : T('set.music.off', '雲端一鍵部署、和 TA 一起聽'), ['#FF9AA8', '#E5474F'], 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z') + '<div class="dv"></div>' +
@@ -1059,7 +1058,6 @@
       var b = e.target.closest && e.target.closest('button.row');
       if (!b || !sc.contains(b)) return;
       var id = b.getAttribute('data-wos');
-      if (id === 'studio') { try { sessionStorage.setItem('wos.studio.reveal', '1'); } catch (er) {} W.go('Studio', b); return; }
       if (id === 'frames') { W.go('Frames.html', b); return; }
       if (id === 'install') { if (host && host.installGuide) host.installGuide(); else W.go('Device.html#install', b); return; }
       if (id === 'device') { W.go('Device.html', b); return; }
@@ -1104,13 +1102,14 @@
         return;
       }
       if (!W.live) return;
+      // 設定頁自己的列：看 data-wos（列名會跟著語言換，不能再比中文字）；舊版沒有 data-wos 的才退回比列名
       var t = (b.querySelector('.rt') || {}).textContent || '';
-      if (/^備份到檔案/.test(t)) { e.preventDefault(); e.stopPropagation(); backup(); return; }
-      if (/^從備份還原/.test(t)) { e.preventDefault(); e.stopPropagation(); restore(); return; }
-      if (/^AI (服務|與語音)/.test(t)) { e.preventDefault(); e.stopPropagation(); W.go('AI.html', b); return; }
-      var map = [[/^外部服務/, '#/me/mcp'], [/^連線診斷/, '#/me/diagnostics']];
+      if (id === 'backup' || (!id && /^備份到檔案/.test(t))) { e.preventDefault(); e.stopPropagation(); backup(); return; }
+      if (id === 'restore' || (!id && /^從備份還原/.test(t))) { e.preventDefault(); e.stopPropagation(); restore(); return; }
+      if (id === 'ai' || (!id && /^AI (服務|與語音)/.test(t))) { e.preventDefault(); e.stopPropagation(); W.go('AI.html', b); return; }
+      var map = [['mcp', /^外部服務/, '#/me/mcp'], ['diag', /^連線診斷/, '#/me/diagnostics']];
       for (var i = 0; i < map.length; i++) {
-        if (map[i][0].test(t)) { e.preventDefault(); e.stopPropagation(); W.openApp(map[i][1]); return; }
+        if (id === map[i][0] || (!id && map[i][1].test(t))) { e.preventDefault(); e.stopPropagation(); W.openApp(map[i][2]); return; }
       }
     }, true);
 
@@ -1294,7 +1293,7 @@
 
   // ============================================================
   // 介面工作室：套用時把主題真的送到主畫面桌布、聊天室與全部畫面的字體；
-  // 鍵盤、組件、Icon 工坊都從這裡進去（主畫面不再各放一個）
+  // 組件工具從這裡進去（分頁列尾巴的捷徑）。圖示、鍵盤已經是工作室自己的分頁（Studio.dc.html#icons／#keyboard），不再另外加入口
   // ============================================================
   var SKIN_KEY = 'warmth.os.skin';
   function fontHref(f) { return f && f.g ? 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(f.g).replace(/%20/g, '+') + '&display=swap' : ''; }
@@ -1331,11 +1330,9 @@
     };
     W.refresh();
 
-    // 快速美化的分頁列後面加上：鍵盤、組件、Icon 工坊（各自是完整的編輯器，打開後按返回回到這裡）
+    // 快速美化的分頁列後面加上「組件」（完整的編輯器，打開後按返回回到這裡）
     var GO = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7"/></svg>';
-    var EXTRA = [['Keyboard', '鍵盤', 'M3.5 7h17v10.5h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M7 14h10'],
-                 ['Components', '組件', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13.5v6M13.5 16.5h6'],
-                 ['IconStudio.html', 'Icon 工坊', 'M5.5 5.5h8a5 5 0 0 1 5 5v8h-8a5 5 0 0 1-5-5zM17.5 2.8l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z']];
+    var EXTRA = [['Components', '組件', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13.5v6M13.5 16.5h6']];
     function tabRow() {
       var b = Array.prototype.filter.call(root.querySelectorAll('button'), function (x) { return (x.textContent || '').trim() === '配色'; })[0];
       return b ? b.parentElement : null;
@@ -1355,27 +1352,6 @@
           btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); W.go(x[0], btn); });
           row.appendChild(btn);
         });
-        // 從設定的「鍵盤・組件・Icon」進來：把分頁列捲到最後，讓這三個看得到
-        var rv = false;
-        try { rv = sessionStorage.getItem('wos.studio.reveal') === '1'; sessionStorage.removeItem('wos.studio.reveal'); } catch (er) { rv = false; }
-        if (rv) setTimeout(function () {
-          try { row.scrollTo({ left: row.scrollWidth, behavior: 'smooth' }); } catch (er) { row.scrollLeft = row.scrollWidth; }
-          Array.prototype.forEach.call(row.querySelectorAll('.wos-xtab'), function (x, i) {
-            if (x.animate) x.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 520, delay: 380 + i * 90, easing: 'cubic-bezier(.3,1.5,.5,1)' });
-          });
-        }, 450);
-      }
-      // 「圖示」分頁裡的 Icon 工坊入口卡
-      if (!root.querySelector('.wos-iconlink')) {
-        var hd = Array.prototype.filter.call(root.querySelectorAll('div'), function (e) { return e.children.length <= 3 && /^圖示風格/.test((e.textContent || '').trim()); })[0];
-        if (hd && hd.parentElement) {
-          var a = document.createElement('a');
-          a.className = 'gls wos-iconlink';
-          a.href = 'IconStudio.html';
-          a.style.cssText = 'display:flex;align-items:center;gap:12px;margin:4px 0 14px;padding:12px 14px;border-radius:20px;color:#EAF1FF;text-decoration:none';
-          a.innerHTML = '<span style="width:40px;height:40px;border-radius:14px;flex:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#FFB3D9,#B49CFF);color:#1B1035"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 5.5h8a5 5 0 0 1 5 5v8h-8a5 5 0 0 1-5-5zM17.5 2.8l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/></svg></span><span style="flex:1;min-width:0"><b style="display:block;font-size:14px">Icon 工坊</b><small style="display:block;font-size:11.5px;color:#AEBCDC">主畫面真正用的圖示：17 種畫法、每個 App 可導入自己的圖片</small></span>' + CHEV;
-          hd.parentElement.insertBefore(a, hd);
-        }
       }
     }, 60);
     new MutationObserver(add).observe(root, { childList: true, subtree: true });

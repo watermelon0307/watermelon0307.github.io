@@ -108,9 +108,9 @@
   // ---------------------------------------------------------------- 身分資料（YWIdn 的快取）
   function online() { try { return !!(I && typeof I.online === 'function' && typeof I.rpc === 'function' && I.online()); } catch (e) { return false; } }
   function stv() { var s = null; try { s = I && I.state ? I.state() : null; } catch (e) { s = null; } return s && s.acct && s.acct === uid() && Array.isArray(s.list) ? s : null; }
-  function all() { var s = stv(); return (s && s.list) || []; }
+  function all() { var s = stv(); return ((s && s.list) || []).map(disp); }
   function find(id) { var L = all(); for (var i = 0; i < L.length; i++) if (L[i].identity_id === id) return L[i]; return null; }
-  function cur() { if (!stv()) return null; var a = null; try { a = I.active(); } catch (e) { a = null; } return a; }
+  function cur() { if (!stv()) return null; var a = null; try { a = I.active(); } catch (e) { a = null; } return disp(a); }
   function primaryId() { var s = stv(); return (s && s.primary) || null; }
   function maxN() { var s = stv(); return (s && s.max) || 20; }
   function restoreDays() { var s = stv(); return (s && +s.restore_days) || 30; }
@@ -124,6 +124,11 @@
   }
   function used() { return all().filter(function (d) { return d.status !== 'deleted' && d.status !== 'purged'; }).length; }
   function locked(d) { return !!(d && (d.has_pin || (d.privacy && d.privacy.lock))); }
+  // 上鎖、這台裝置又沒有用 PIN 解鎖的身分：伺服器只給遮蔽過的資料（redacted：沒有暱稱、ID、頭像、人設……），
+  // 畫成「上鎖的身分」。顯示用的名字與 ID 是固定的字，不是真的資料
+  var LOCKED_NAME = '上鎖的身分', LOCKED_AT = '••••••';
+  function hidden(d) { return !!(d && d.redacted); }
+  function disp(d) { return hidden(d) ? Object.assign({}, d, { nickname: LOCKED_NAME, handle: LOCKED_AT }) : d; }
 
   var TYPES = [
     ['daily', '日常小號', '平常聊天、記錄生活的另一個你', IC.sun],
@@ -324,6 +329,7 @@
     return '--h:' + hue + ';--h2:' + (hue + d) % 360 + ';--h3:' + (hue + 360 - d) % 360 + ';--x1:' + (8 + (h >>> 12) % 30) + '%;--x2:' + (68 + (h >>> 17) % 28) + '%';
   }
   function av(d, size) {
+    if (hidden(d)) return '<span class="idn-av lk" style="' + esc('--s:' + size + 'px;' + tone(d.identity_id)) + '" aria-hidden="true">' + svg(IC.lock) + '</span>';
     var u = safeImg(d && d.avatar), n = String((d && d.nickname) || '').trim();
     var st = '--s:' + size + 'px;' + tone(d && d.identity_id) + (u ? ';background-image:url(' + u + ')' : '');
     return '<span class="idn-av" style="' + esc(st) + '" aria-hidden="true">' + (u ? '' : esc(chars(n)[0] || '·')) + '</span>';
@@ -434,6 +440,7 @@
     if (S.peek && !L.some(function (d) { return d.identity_id === S.peek; })) S.peek = '';
     var h = head('切換身分', '每個身分各自有自己的聊天、記憶和桌面。');
     if (a) h += sec('現在使用') + cardHTML(a);
+    if (a && (hidden(a) || (stv() && stv().relock))) h += '<div class="idn-note"><span>這個身分有上鎖。這台裝置要輸入 PIN 重新解鎖，才會顯示它最新的資料。</span><button type="button" class="idn-link" data-a="relock" data-id="' + esc(a.identity_id) + '">輸入 PIN</button></div>';
     h += sec('其他身分', L.length || null);
     if (L.length) {
       h += '<div class="idn-stack">' + L.map(function (d) { return slimHTML(d, { peek: true }); }).join('') +
@@ -838,7 +845,7 @@
         return optHTML('tpl', 'data-v="' + o[0] + '"', D.tpl === o[0], '<span class="idn-num" aria-hidden="true">' + NUM[i] + '</span>', o[1], o[2]);
       }).join('') + '</div>';
       if (D.tpl === 'clone') {
-        var L = ordered(all().filter(function (d) { return d.status !== 'deleted' && d.status !== 'purged'; }));
+        var L = ordered(all().filter(function (d) { return d.status !== 'deleted' && d.status !== 'purged' && !hidden(d); }));
         h += sec('要複製哪一個身分');
         h += L.length ? '<div class="idn-opts" role="radiogroup" aria-label="要複製哪一個身分">' + L.map(function (d) {
           return optHTML('pickclone', 'data-id="' + esc(d.identity_id) + '"', D.clone === d.identity_id, av(d, 44), esc(d.nickname), '@' + esc(d.handle) + ' · ' + esc(typeName(d.identity_type)));
@@ -1128,23 +1135,29 @@
       return head('這個身分已經刪除', d.purge_at ? fmtDate(d.purge_at) + ' 前（還剩 ' + daysLeft(d.purge_at) + ' 天）可以在「最近刪除」復原。' : '可以在「最近刪除」復原。') + slimHTML(d) +
         '<div class="idn-actions"><button type="button" class="idn-btn" data-a="go" data-to="deleted">前往最近刪除</button></div>';
     }
-    if (!S.ed || S.ed.id !== d.identity_id || !edDirty()) { S.ed = edFrom(d); handleCheck(S.ed.m.handle, d.handle || ''); }
-    var m = S.ed.m, s = stv(), act = isActive(d), prim = !!d.is_primary, live = isLive(d), id = esc(d.identity_id), c = 0;
+    var hid = hidden(d);
+    if (hid) S.ed = null;
+    else if (!S.ed || S.ed.id !== d.identity_id || !edDirty()) { S.ed = edFrom(d); handleCheck(S.ed.m.handle, d.handle || ''); }
+    var m = hid ? null : S.ed.m, s = stv(), act = isActive(d), prim = !!d.is_primary, live = isLive(d), id = esc(d.identity_id), c = 0;
     var size = 0; try { size = I.localSize ? I.localSize(d.identity_id) : 0; } catch (e) { size = 0; }
     BAR = true;
-    var h = '<div class="idn-gap"></div>' + edCard(d, m) + fMedia(m);
+    var h = '<div class="idn-gap"></div>' + (hid ? cardHTML(d, { full: true }) +
+      '<div class="idn-note"><span>這個身分有上鎖，暱稱、頭像、人設等資料不會顯示在其他身分。切換進去（輸入 PIN）就能查看與修改。</span></div>'
+      : edCard(d, m) + fMedia(m));
     if (d.status === 'archived') h += '<div class="idn-note"><span>這個身分已封存，不會出現在切換清單。</span><button type="button" class="idn-link" data-a="unarchive" data-id="' + id + '">解除封存</button></div>';
     if (d.status === 'suspended') h += '<div class="idn-note"><span>這個身分暫時停用中，資料都保留。</span><button type="button" class="idn-link" data-a="resume" data-id="' + id + '">恢復</button></div>';
-    h += chap(++c, '個人資料') + '<div class="idn-form">' + fBasics(m) + '</div>';
-    h += chap(++c, '類型') + (prim ? '<p class="idn-fine">主身分的類型固定是「主身分」。</p>' : fType(m));
-    h += chap(++c, '人設', '都可以不填') + '<div class="idn-form">' + fPersona(m) + '</div>';
-    h += chap(++c, '誰看得到這個身分') + fMode(m);
+    if (!hid) {
+      h += chap(++c, '個人資料') + '<div class="idn-form">' + fBasics(m) + '</div>';
+      h += chap(++c, '類型') + (prim ? '<p class="idn-fine">主身分的類型固定是「主身分」。</p>' : fType(m));
+      h += chap(++c, '人設', '都可以不填') + '<div class="idn-form">' + fPersona(m) + '</div>';
+      h += chap(++c, '誰看得到這個身分') + fMode(m);
+    }
     h += chap(++c, '上鎖') + '<div class="idn-list">' + (locked(d)
       ? navRow('data-a="setpin" data-id="' + id + '"', IC.lock, '變更 PIN', '切換到這個身分前要輸入 PIN') + navRow('data-a="clearpin" data-id="' + id + '"', IC.x, '取消 PIN', '切換時不再需要 PIN')
       : navRow('data-a="setpin" data-id="' + id + '"', IC.lock, '設定 PIN', '4–8 位數字，切換到這個身分前要先輸入')) + '</div>';
     h += chap(++c, '身分') + '<div class="idn-list">' +
       (live && !act ? navRow('data-a="switch" data-id="' + id + '"', IC.swap, '切換到這個身分', '') : '') +
-      navRow('data-a="clone" data-id="' + id + '"', IC.copy, '複製身分', '用這個身分的資料建立一個新身分') +
+      (hid ? '' : navRow('data-a="clone" data-id="' + id + '"', IC.copy, '複製身分', '用這個身分的資料建立一個新身分')) +
       (s && s.default_identity === d.identity_id ? staticRow(IC.star, '預設登入身分', '登入時（或目前身分失效時）會用這個身分')
         : (live ? navRow('data-a="setdef" data-id="' + id + '"', IC.star, '設為預設登入身分', '登入時（或目前身分失效時）會用這個身分') : '')) +
       (!prim && d.status === 'active' ? navRow('data-a="setprim" data-id="' + id + '"', IC.crown, '設為主身分', '把帳號的代表身分轉移到這裡') : '') +
@@ -1154,9 +1167,8 @@
       (!prim && d.status === 'archived' ? navRow('data-a="unarchive" data-id="' + id + '"', IC.archive, '解除封存', '') : '') +
       '</div>';
     h += chap(++c, '資料') + '<div class="idn-list">' +
-      // 上鎖的身分：要先用 PIN 切換進去才能匯出（匯出會帶走這台裝置上它的聊天等資料）
-      (locked(d) && !act ? staticRow(IC.lock, '匯出資料', '這個身分有上鎖，要先切換進去（輸入 PIN）才能匯出')
-        : navRow('data-a="export" data-id="' + id + '"', IC.dl, '匯出資料', '下載 JSON：身分資料＋這台裝置上的資料')) +
+      // 上鎖的身分：匯出前一律先輸入 PIN，由伺服器驗證（warmth_idn_unlock），身分資料也從那裡拿（匯出會帶走這台裝置上它的聊天等資料）
+      navRow('data-a="export" data-id="' + id + '"', IC.dl, '匯出資料', locked(d) ? '這個身分有上鎖，匯出前要輸入 PIN' : '下載 JSON：身分資料＋這台裝置上的資料') +
       staticRow(IC.disk, '這台裝置上的資料', '這個身分在本機 localStorage 的大小（不含 IndexedDB）', '<b class="idn-val">' + fmtBytes(size) + '</b>') +
       '</div><p class="idn-fine">匯出的檔案只包含「這台裝置」上的資料；在其他裝置上的聊天與記憶不在裡面。</p>';
     h += chap(++c, '刪除');
@@ -1241,6 +1253,22 @@
       }
     });
   }
+  // 輸入 PIN 解鎖（伺服器驗證，不切換）。成功時 done(完整資料)；PIN 錯誤次數跟切換共用
+  function unlockSheet(d, title, text, okLabel, done) {
+    openSheet(sheetWho(d) + '<h3>' + title + '</h3><p class="idn-sh-p">' + text + '15 分鐘內錯 5 次會暫時鎖住。</p>' +
+      pinField('這個身分的 PIN', 'data-sh="pin"') + SH_MSG + shBtns('取消', okLabel), {
+      ok: function (sh, btn) {
+        var pin = (sh.querySelector('[data-sh="pin"]').value || '').trim();
+        if (!/^\d{4,8}$/.test(pin)) { shMsg(sh, 'PIN 是 4–8 位數字'); return; }
+        if (!I.unlock) { shMsg(sh, ERR.IDN_MISSING || '請重新整理頁面後再試'); return; }
+        btn.disabled = true;
+        I.unlock(d.identity_id, pin).then(function (full) {
+          if (!full || full.redacted) { btn.disabled = false; shMsg(sh, '伺服器沒有回傳這個身分的資料，請稍後再試'); return; }
+          closeSheet(); done(full);
+        }, function (e) { btn.disabled = false; shMsg(sh, errMsg(e)); if (pinErr(e)) pinRetry(sh, '[data-sh="pin"]'); });
+      }
+    });
+  }
   function exportId(d) {
     var rec = {};
     Object.keys(d).forEach(function (k) { if (!/^(pin_hash|req_id|pin|secret)/.test(k)) rec[k] = d[k]; });
@@ -1285,7 +1313,7 @@
     h += chap(0, '確認刪除') + '<div class="idn-form"><label class="idn-field"><span>為什麼要刪除？<i>· 可以不填</i></span><select class="idn-in" data-del="reason">' +
       [['', '不想說'], ['unused', '不再需要這個身分'], ['restart', '想重新開始'], ['privacy', '隱私考量'], ['too_many', '身分太多難管理'], ['other', '其他']].map(function (o) { return '<option value="' + o[0] + '"' + (DEL.reason === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
       '</select></label>' +
-      '<label class="idn-field"><span>輸入暱稱「' + esc(d.nickname) + '」確認</span><input class="idn-in" data-del="confirm" value="' + esc(DEL.confirm) + '" autocomplete="off" placeholder="' + esc(d.nickname) + '"></label>' +
+      '<label class="idn-field"><span>' + (hidden(d) ? '輸入這個身分的暱稱確認' : '輸入暱稱「' + esc(d.nickname) + '」確認') + '</span><input class="idn-in" data-del="confirm" value="' + esc(DEL.confirm) + '" autocomplete="off" placeholder="' + (hidden(d) ? '' : esc(d.nickname)) + '"></label>' +
       (needPin ? pinField('這個身分有上鎖，請輸入目前的 PIN', 'data-del="pin" value="' + esc(DEL.pin || '') + '"') : '') +
       '<label class="idn-check"><input type="checkbox" data-del="ack"' + (DEL.ack ? ' checked' : '') + '><i aria-hidden="true">' + svg(IC.check) + '</i><span>我了解超過 ' + restoreDays() + ' 天復原期限後將無法恢復</span></label></div>';
     h += '<div class="idn-msg" id="idndmsg" role="alert"></div>';
@@ -1295,7 +1323,8 @@
   };
   function delNeedPin(d) { return !!(d && (d.has_pin || (DEL.id === d.identity_id && DEL.needPin))); }
   function delOk(d) {
-    return DEL.confirm.trim() === String(d.nickname || '').trim() && DEL.ack && (!delNeedPin(d) || /^\d{4,8}$/.test(DEL.pin || ''));
+    // 上鎖（遮蔽）的身分這裡不知道暱稱：只要有填，由伺服器比對
+    return (hidden(d) ? !!DEL.confirm.trim() : DEL.confirm.trim() === String(d.nickname || '').trim()) && DEL.ack && (!delNeedPin(d) || /^\d{4,8}$/.test(DEL.pin || ''));
   }
   function delState() {
     var d = find(R.arg), b = $('idndelgo');
@@ -1367,12 +1396,12 @@
     var needPin = !!(d.has_pin || (opt && opt.needPin));
     openSheet('<h3>永久刪除「' + esc(d.nickname) + '」？</h3>' +
       '<p class="idn-sh-p">永久刪除後<b>無法復原</b>：伺服器上的個人資料會清空、專屬 ID @' + esc(d.handle) + ' 會釋出，這台裝置上這個身分的資料也會一起清掉。</p>' +
-      '<label class="idn-field"><span>輸入暱稱「' + esc(d.nickname) + '」確認</span><input class="idn-in" data-sh="confirm" autocomplete="off" placeholder="' + esc(d.nickname) + '"></label>' +
+      '<label class="idn-field"><span>' + (hidden(d) ? '輸入這個身分的暱稱確認' : '輸入暱稱「' + esc(d.nickname) + '」確認') + '</span><input class="idn-in" data-sh="confirm" autocomplete="off" placeholder="' + (hidden(d) ? '' : esc(d.nickname)) + '"></label>' +
       (needPin ? pinField('這個身分有上鎖，請輸入它的 PIN', 'data-sh="pin"') : '') +
       SH_MSG + shBtns('取消', '永久刪除', 'ok', true), {
       ok: function (sh, btn) {
         var c = (sh.querySelector('[data-sh="confirm"]').value || '').trim();
-        if (c !== String(d.nickname || '').trim()) { shMsg(sh, ERR.IDN_CONFIRM); return; }
+        if (hidden(d) ? !c : c !== String(d.nickname || '').trim()) { shMsg(sh, ERR.IDN_CONFIRM); return; }
         var pin = needPin ? (sh.querySelector('[data-sh="pin"]').value || '').trim() : null;
         if (needPin && !/^\d{4,8}$/.test(pin)) { shMsg(sh, 'PIN 是 4–8 位數字'); return; }
         btn.disabled = true;
@@ -1543,7 +1572,17 @@
     setpin: function (b) { var d = find(b.getAttribute('data-id')); if (d) pinSheet(d); },
     clearpin: function (b) { var d = find(b.getAttribute('data-id')); if (d) clearPinSheet(d); },
     clone: function (b) { startClone(b.getAttribute('data-id')); },
-    'export': function (b) { var d = find(b.getAttribute('data-id')); if (!d) return; if (locked(d) && !isActive(d)) { toast('這個身分有上鎖，要先切換進去才能匯出', 'bad'); return; } exportId(d); },
+    'export': function (b) {
+      var d = find(b.getAttribute('data-id')); if (!d) return;
+      if (!locked(d)) { exportId(d); return; }
+      unlockSheet(d, '匯出上鎖的身分', '匯出會帶走這個身分的資料與這台裝置上它的聊天等資料，請先輸入 PIN。', '匯出', exportId);
+    },
+    relock: function (b) {
+      var d = find(b.getAttribute('data-id')); if (!d) return;
+      unlockSheet(d, '重新解鎖這台裝置', '輸入 PIN 後，這台裝置會再次顯示這個身分的資料。', '解鎖', function () {
+        toast('已解鎖', 'ok'); I.refresh().catch(noop).then(function () { scheduleRender(true); });
+      });
+    },
     edsave: saveEd,
     edreset: function () { S.ed = null; rerenderKeep(); toast('已還原成目前的資料'); },
     // 刪除與復原

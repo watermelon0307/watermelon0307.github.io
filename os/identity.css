@@ -112,7 +112,7 @@ html[data-wos-tone="mint"] #idn { --ws: 62%; --wl1: 94%; --wl2: 88%; --wl3: 97%;
 .idn-chap + .idn-sec { margin-top: 24px; }
 .idn-gap { height: 12px; }
 /* 襯線小型大寫（一張卡最多一個）：身分類型 */
-.idn-kicker { display: inline-flex; align-items: center; gap: .5em; font: 500 10.5px/1.2 var(--serif); letter-spacing: .26em; text-transform: uppercase; color: var(--ink2); white-space: nowrap; }
+.idn-kicker { display: inline-flex; align-items: center; gap: .5em; font: 500 11px/1.2 var(--serif); letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); white-space: nowrap; }
 .idn-kicker i { font-style: normal; letter-spacing: 0; opacity: .7; }
 .idn-fine { margin: 14px 2px 0; font-size: 13px; line-height: 1.6; color: var(--ink2); }
 .idn-fine.center { text-align: center; color: var(--ink2); font-variant-numeric: tabular-nums; }
@@ -129,6 +129,9 @@ html[data-wos-tone="mint"] #idn { --ws: 62%; --wl1: 94%; --wl2: 88%; --wl3: 97%;
 .idn-av { width: var(--s); height: var(--s); border-radius: 50%; display: grid; place-items: center; flex: none; position: relative; overflow: hidden; overflow: clip;
   background-color: hsl(var(--h, var(--h0)) var(--ws) var(--wl2)); background-size: cover; background-position: center;
   color: hsl(var(--h, var(--h0)) 26% var(--wink)); font: 600 calc(var(--s) * .42)/1 var(--serif); }
+/* 上鎖、這台裝置沒有解鎖的身分：伺服器不給頭像與暱稱，畫一個鎖 */
+.idn-av.lk { background-color: var(--surf2); color: var(--ink2); }
+#idn .idn-av.lk svg { width: calc(var(--s) * .44); height: calc(var(--s) * .44); }
 
 /* ---------- 身分卡 ---------- */
 .idn-card { position: relative; isolation: isolate; overflow: hidden; overflow: clip; border-radius: var(--r); background: var(--surf); box-shadow: var(--edge), var(--shadow); }

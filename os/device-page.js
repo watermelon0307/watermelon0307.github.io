@@ -179,7 +179,7 @@
       return h;
     }
     h += '<div class="dv-swbox">';
-    h += '<label class="dv-sw"><span><b>餘溫關著時跳通知</b><small>勿擾時段照「主動訊息與來電通知」的設定；叫醒電話照響</small></span><input type="checkbox" class="sw" data-push-on' + (on ? ' checked' : '') + '></label>';
+    h += '<label class="dv-sw"><span><b>餘溫關著時跳通知</b><small>勿擾時段照「設定 › 通知與聲音 › 深夜勿擾」；叫醒電話照響</small></span><input type="checkbox" class="sw" data-push-on' + (on ? ' checked' : '') + '></label>';
     h += '<label class="dv-sw"><span><b>通知顯示預覽</b><small>只有妳自己設的提醒會帶上提醒的字；TA 的訊息一律只寫「傳了一則訊息」</small></span><input type="checkbox" class="sw" data-push-preview' + (preview ? ' checked' : '') + '></label>';
     h += '</div>';
     if (on) {
