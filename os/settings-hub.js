@@ -222,10 +222,14 @@
     }
     function cloudSub(C) {
       var st = null; try { st = C.status(); } catch (e) { st = null; }
-      if (!st || !st.on || st.state === 'off') return T('set.cloud.off', '未開啟');
+      if (!st) return T('set.cloud.off', '未開啟');
+      // 先看狀態再看開關：沒登入時 on 一定是 false，但該說的是「需要登入」（跟雲端存檔自己的面板一致）
       if (st.state === 'syncing') return T('set.cloud.syncing', '同步中…');
       if (st.state === 'signedout') return T('set.cloud.signedout', '需要登入');
       if (st.state === 'error') return T('set.cloud.error', '同步失敗');
+      // 雲端模組自己的其他狀態（還沒開通、等你選用哪一份…）：照它給的說法，不自己編
+      if (st.state && st.state !== 'idle' && st.state !== 'off' && typeof st.label === 'string' && st.label) return st.label;
+      if (!st.on || st.state === 'off') return T('set.cloud.off', '未開啟');
       var at = cloudAt(st.at);
       return at ? T('set.cloud.synced', '已同步 · {t}').replace('{t}', at) : T('set.cloud.on', '已開啟 · 還沒同步過');
     }
