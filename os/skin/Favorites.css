@@ -25,3 +25,5 @@ html.wk #fav .dk-b { background: var(--wk-surface-2); box-shadow: none; color: v
 html.wk #fav .dk-b.del { background: var(--wk-bad-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-bad) 30%, transparent); color: var(--wk-bad); }
 html.wk #fav .dk-ne { border-radius: 10px; background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink); }
 html.wk #fav .dk-turn { background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
+/* 星空（全螢幕兩層、一直在閃）：深夜光點是 AI 味，也一直重繪 → 拿掉 */
+html.wk body::before, html.wk body::after { display: none; animation: none; }

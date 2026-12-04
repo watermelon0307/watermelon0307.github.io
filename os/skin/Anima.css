@@ -113,7 +113,7 @@ html.wk #anroot:not([data-wkdef="0"]) .view { bottom: 76px; }
 /* 抽屜、遮罩、提示 */
 html.wk #anroot:not([data-wkdef="0"]) .scrim { background: var(--wk-scrim); }
 html.wk #anroot:not([data-wkdef="0"]) .sheet { background: var(--wk-glass); box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
-html.wk #anroot:not([data-wkdef="0"]) .sh-f { background: var(--wk-glass); box-shadow: 0 -1px 0 var(--wk-line); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
+html.wk #anroot:not([data-wkdef="0"]) .sh-f { background: var(--wk-surface-solid); box-shadow: 0 -1px 0 var(--wk-line); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.wk #anroot:not([data-wkdef="0"]) .toast { background: var(--wk-surface-solid); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
 
 /* 主題工作室的外框（預覽頁除外） */

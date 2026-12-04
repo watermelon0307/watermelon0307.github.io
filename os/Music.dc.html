@@ -9,6 +9,8 @@
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Music"></script>
 <script src="adapters.js"></script>
+<script src="i18n.js"></script>
+<script src="music-lyrics.js"></script><!-- 歌詞模型、歌詞清單、沉浸歌詞（music-3d.js 的歌詞面板也用它） -->
 <script src="music-3d.js"></script>
 <script src="music-styles.js"></script>
 <script src="lib/dc-runtime.js"></script>
@@ -629,8 +631,8 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
       <button sc-camel-on-click="{{nextBtn}}" aria-label="下一首" style="width: {{fp.sbW}}px; height: 58px; border-radius: {{fp.bR}}; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14)"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="currentColor"><path d="M17 6h2v12h-2zM5 6.6v10.8c0 .8.9 1.3 1.6.9l8.2-5.4c.6-.4.6-1.4 0-1.8L6.6 5.7C5.9 5.3 5 5.8 5 6.6z"></path></svg></button>
       <button sc-camel-on-click="{{cycRepeat}}" aria-label="{{fp.repLabel}}" style="position: relative; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: {{fp.repC}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9.5V8a2 2 0 0 1 2-2h11l-2.5-2.5M19 14.5V16a2 2 0 0 1-2 2H6l2.5 2.5"></path></svg><sc-if value="{{fp.one}}" hint-placeholder-val="{{false}}"><span style="position: absolute; right: 6px; top: 6px; width: 13px; height: 13px; border-radius: 7px; background: {{fp.p}}; color: #16121C; font-size: 8.5px; font-weight: 900; line-height: 13px; text-align: center">1</span></sc-if></button>
     </div>
-    <div style="position: absolute; left: 18px; right: 18px; top: 696px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
-      <sc-for list="{{fp.tools}}" as="b" hint-placeholder-count="4"><button sc-camel-on-click="{{b.go}}" aria-pressed="{{b.on}}" style="height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 700; color: {{b.c}}"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{b.icon}}"></path></svg>{{b.n}}</button></sc-for>
+    <div style="position: absolute; left: 18px; right: 18px; top: 696px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))">
+      <sc-for list="{{fp.tools}}" as="b" hint-placeholder-count="5"><button sc-camel-on-click="{{b.go}}" aria-pressed="{{b.on}}" style="height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 700; color: {{b.c}}"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{b.icon}}"></path></svg>{{b.n}}</button></sc-for>
     </div>
     <sc-if value="{{fx.specOn}}" hint-placeholder-val="{{true}}"><div aria-hidden="true" style="position: absolute; left: 24px; right: 24px; bottom: 16px; height: 44px; display: flex; align-items: flex-end; justify-content: center; gap: 3px; opacity: .85"><sc-for list="{{fp.spec}}" as="b" hint-placeholder-count="20"><i style="display: block; flex: 1; max-width: 6px; height: {{b.h}}px; border-radius: 3px; background: linear-gradient(180deg, {{fp.s}}, {{fp.p}}); transform-origin: 50% 100%; animation: eq {{b.d}}s ease-in-out {{b.dl}}s infinite; animation-play-state: {{fp.ps}}"></i></sc-for></div></sc-if>
     <sc-if value="{{sayOn}}" hint-placeholder-val="{{false}}"><div class="bub" style="position: absolute; left: 22px; right: 22px; top: 106px; display: flex; justify-content: center; pointer-events: none"><span class="gls" style="max-width: 300px; display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 20px; font-size: 13.5px"><span style="width: 26px; height: 26px; flex: none; border-radius: 13px; background: {{tg.color}}; color: {{tg.ink}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 12px; font-weight: 700">{{tg.mark}}</span>{{sayText}}</span></div></sc-if>
@@ -2209,7 +2211,7 @@ class Component extends DCLogic {
       gold: 'repeating-radial-gradient(circle, rgba(90,60,10,.28) 0 1.1px, rgba(0,0,0,0) 1.5px 2.6px), conic-gradient(from 20deg, #FFF1C2, #D9A441, #FFE7A0, #B47B22, #FFF1C2)',
       pic: 'repeating-radial-gradient(circle, rgba(0,0,0,.18) 0 1.1px, rgba(0,0,0,0) 1.5px 2.6px), ' + this.cover(so || hero)
     };
-    const ICL = { lyr: 'M4 6h16M4 10h10M4 14h16M4 18h8', eq: 'M6 4v6M6 14v6M12 4v2M12 10v10M18 4v10M18 18v2M4 12h4M10 8h4M16 16h4', tg: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6', list: 'M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.01M4 12h.01M4 17.5h.01' };
+    const ICL = { lyr: 'M4 6h16M4 10h10M4 14h16M4 18h8', im: 'M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15M8.5 10h7M8.5 14h4.5', eq: 'M6 4v6M6 14v6M12 4v2M12 10v10M18 4v10M18 18v2M4 12h4M10 8h4M16 16h4', tg: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6', list: 'M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.01M4 12h.01M4 17.5h.01' };
     const toolC = (on) => (on ? S.p : 'rgba(244,241,250,.75)');
     const reqBy = (id) => { const r = s.req[id]; if (r === 'me') return ['你點的', 'rgba(143,211,255,.16)', '#A6DAFF']; if (r && W[r]) return [W[r].name + '點的', this.rgba(W[r].color, 0.3), '#F4F1FA']; if (r === 'vote') return ['投票選出', 'rgba(247,198,214,.16)', '#F7C6D6']; return ['佇列推薦', 'rgba(255,255,255,.07)', '#AEBCDC']; };
 
@@ -2266,6 +2268,7 @@ class Component extends DCLogic {
       pp: playing ? this.P_PAUSE : this.P_PLAY, ppLabel: playing ? '暫停' : '播放',
       tools: [
         { n: '歌詞', icon: ICL.lyr, on: String(s.lyOn), c: toolC(s.lyOn), go: () => this.setState({ lyOn: !this.state.lyOn }) },
+        { n: '沉浸歌詞', icon: ICL.im, on: 'false', c: toolC(false), go: () => { if (this.openImmersive) this.openImmersive(); } },
         { n: '音效', icon: ICL.eq, on: 'false', c: toolC(false), go: () => this.setState({ sheet: 'eq', sheetLast: 'eq' }) },
         { n: tw ? '一起聽中' : '一起聽', icon: ICL.tg, on: String(!!tw), c: toolC(!!tw), go: () => (tw ? this.setRoom({ open: true, min: false, tab: this.state.room.tab }) : this.setState({ sheet: 'invite', sheetLast: 'invite' })) },
         { n: '清單', icon: ICL.list, on: 'false', c: toolC(false), go: () => this.setState({ sheet: 'queue', sheetLast: 'queue' }) }

@@ -3,7 +3,7 @@
 .xm-sheet button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; margin: 0; }
 .xm-sheet :focus-visible { outline: 2px solid #9FCAFF; outline-offset: 2px; }
 .xm-sheet svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.xm-dim { position: absolute; inset: 0; background: rgba(4, 7, 20, .5); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); opacity: 0; transition: opacity .24s; }
+.xm-dim { position: absolute; inset: 0; background: rgba(4, 7, 20, .58); opacity: 0; transition: opacity .24s; }
 .xm-card { position: absolute; left: 10px; right: 10px; bottom: 14px; max-height: 78%; overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 16px; border-radius: 28px;
   background: radial-gradient(90% 60% at 100% 0%, rgba(180, 156, 255, .14), transparent 60%), linear-gradient(180deg, rgba(24, 33, 72, .97), rgba(12, 18, 44, .98));
   box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .85), inset 0 0 0 1px rgba(190, 215, 255, .12), inset 0 1px 0 rgba(255, 255, 255, .08);
@@ -65,7 +65,7 @@
 
 /* 沒有 AI 的提示列 */
 .xm-banner { position: absolute; z-index: 30; left: 12px; right: 12px; top: 74px; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-radius: 16px;
-  font: 600 12.5px/1.4 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #EAF1FF; background: rgba(40, 30, 70, .82); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  font: 600 12.5px/1.4 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #EAF1FF; background: rgba(40, 30, 70, .82);
   box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(255, 193, 94, .35); }
 .xm-banner[hidden] { display: none; }
 .xm-banner i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #FFC15E; box-shadow: 0 0 8px #FFC15E; }
@@ -85,7 +85,7 @@
 
 /* 置頂訊息列 */
 .xm-pinbar { position: absolute; z-index: 29; left: 12px; right: 12px; top: 74px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 0; border-radius: 14px; cursor: pointer; text-align: left;
-  font: 600 12.5px/1.4 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #E3E9F7; background: rgba(24, 32, 66, .82); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(143, 184, 255, .3); }
+  font: 600 12.5px/1.4 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #E3E9F7; background: rgba(24, 32, 66, .82); box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(143, 184, 255, .3); }
 .xm-pinbar[hidden] { display: none; }
 .xm-pinbar.below { top: 126px; }
 .xm-pinbar svg { width: 15px; height: 15px; flex: none; fill: none; stroke: #9FC0FF; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

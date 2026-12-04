@@ -1,19 +1,10 @@
-/* 虹幣錢包（Wallet）的統一介面：深夜藍玻璃（os/skin/kit.css）
+/* 虹幣錢包（Wallet）的統一介面：霧 Mist（淺色預設）＋夜（html.wk.wk-night），變數都在 os/skin/kit.css
    Wallet.dc.html 平常直接轉到 Store.html#wallet（那邊用 Store.css）；這裡只管留在本頁的「零錢包」（#local）。
-   不動：虹彩餘額卡、虹幣、任務圖示的顏色、金額與按鈕上的文字；送出、充值的每一步都照原樣顯示。
-   DC 模板的樣式多半寫在 inline style 上，所以版面尺寸要用 !important 才蓋得過。 */
-html.wk #wlroot { background: var(--wk-bg) !important; color: var(--wk-ink) !important; font-family: var(--wk-sans) !important; }
-/* 頂部：36px 玻璃圓鈕＋英文小字＋17px 標題 */
-html.wk #wlroot > .ns > div:first-child > .gls { width: 36px !important; height: 36px !important; border-radius: 18px !important; color: var(--wk-ink);
-  background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)); box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 18px -10px rgba(0, 0, 0, .6); }
-html.wk #wlroot .kick { font-size: 10.5px !important; font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3); }
-html.wk #wlroot > .ns > div:first-child b { font-weight: 800; }
-/* 卡片、快捷鍵、按鈕 */
-html.wk #wlroot .gc { background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); border-radius: 22px !important; }
-html.wk #wlroot .gls { background: linear-gradient(rgba(255, 255, 255, .12), rgba(255, 255, 255, .03)), rgba(30, 42, 86, .42); box-shadow: var(--wk-edge), var(--wk-shadow); }
-html.wk #wlroot .gbtn { color: var(--wk-ink); background: rgba(255, 255, 255, .08); box-shadow: var(--wk-edge); }
-html.wk #wlroot .pbtn { color: var(--wk-acc-ink); background: var(--wk-acc-grad); box-shadow: 0 10px 24px -12px rgba(150, 170, 255, .8); border-radius: 26px !important; }
-/* 底部面板、遮罩、提示 */
-html.wk #wlroot > button[aria-label="關閉"] { background: rgba(3, 5, 16, .55) !important; }
-html.wk #wlroot [role="dialog"].gls { background: #0E1434; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px var(--wk-line), 0 -20px 50px -20px rgba(0, 0, 0, .8); }
-html.wk #wlroot [role="dialog"] input { background: rgba(255, 255, 255, .07) !important; box-shadow: inset 0 0 0 1px var(--wk-line) !important; color: var(--wk-ink) !important; }
+   頁面本身的顏色已經改成變數（Wallet.dc.html）；這裡只補版面細節。
+   不動：虹彩餘額卡（含 3D 虹幣、卡上的白字）、角色頭像的顏色、送出信封與儲值動畫裡的虹幣。
+   效能：這頁整頁會捲動，所以卡片、快捷鍵都不做背景模糊（--wk-blur 是 none）。 */
+html.wk #wlroot { font-family: var(--wk-sans) !important; }
+html.wk #wlroot > .ns { padding: 14px 20px 48px !important; }
+/* 底部面板：不模糊、不透明（裡面的內容會變動） */
+html.wk #wlroot [role="dialog"].gls { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk #wlroot [role="dialog"] input::placeholder { color: var(--wk-ink-3); opacity: 1; }

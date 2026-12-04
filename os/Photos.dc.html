@@ -78,12 +78,12 @@ button:active,a.tap:active{transform:scale(.96)}
       <div style="display: flex; flex-direction: column; gap: 14px">
         <sc-for list="{{mems}}" as="m" hint-placeholder-count="3">
           <button sc-camel-on-click="{{m.play}}" aria-label="播放回憶 {{m.t}}" style="position: relative; height: {{m.h}}px; border-radius: 28px; overflow: hidden; text-align: left; box-shadow: 0 20px 40px -18px rgba(0,0,0,.7), inset 0 0 0 1px var(--wk-line-2)">
-            <span aria-hidden="true" style="position: absolute; inset: -6%; background: {{m.bg}}; animation: kb 14s ease-in-out infinite alternate"></span>
+            <span aria-hidden="true" style="position: absolute; inset: -6%; background: {{m.bg}}"></span>
             <span class="art" aria-hidden="true"><svg sc-camel-view-box="0 0 24 24" width="120" height="120" style="opacity: .85; transform: translate(18%, -8%) rotate(-8deg)"><path d="{{m.m}}" fill="{{m.mc}}"></path><path d="{{m.ms}}" fill="none" stroke="{{m.mc}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>
             <span aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,9,22,0) 40%, rgba(5,9,22,.75))"></span>
             <span style="position: absolute; left: 20px; right: 20px; bottom: 18px; display: flex; align-items: flex-end; gap: 12px; color: #FFFFFF">
               <span style="flex: 1; min-width: 0"><b style="display: block; margin-top: 4px; font-family: 'Noto Serif TC', serif; font-size: 24px; line-height: 31px">{{m.t}}</b><span style="display: block; margin-top: 3px; font-size: 12.5px; color: rgba(255,255,255,.75)">{{m.sub}}</span></span>
-              <span style="width: 46px; height: 46px; flex: none; border-radius: 23px; background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="#FFFFFF"><path d="M8 5.5v13l10.5-6.5z"></path></svg></span>
+              <span style="width: 46px; height: 46px; flex: none; border-radius: 23px; background: rgba(255,255,255,.24); box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="#FFFFFF"><path d="M8 5.5v13l10.5-6.5z"></path></svg></span>
             </span>
           </button>
         </sc-for>

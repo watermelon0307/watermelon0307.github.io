@@ -12,7 +12,9 @@ html.wk #nroot {
   --wk-glass: rgba(22, 29, 41, .74); --wk-acc: #8FB2D6; --wk-acc-soft: rgba(143, 178, 214, .14); --wk-acc-ink: #121823;
   --wk-btn: #E6EBF2; --wk-btn-ink: #121823; --wk-bad: #E08A84; --wk-bad-soft: rgba(224, 138, 132, .12); --wk-scrim: rgba(4, 7, 12, .5);
 }
-html.wk #nroot .gls { background: var(--wk-glass); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); box-shadow: var(--wk-edge), var(--wk-float-shadow); }
+/* 效能（iPhone）：城市是一直在重畫的 3D，疊在上面的每一層毛玻璃每一格都要重算。浮層一律不模糊、改用不透明的深色表面；只有底部主選單保留毛玻璃 */
+html.wk #nroot .gls { background: var(--wk-surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--wk-edge), var(--wk-float-shadow); }
+html.wk #nroot nav.gls { background: var(--wk-glass); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
 html.wk #nroot .gc { background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
 /* 左上返回鈕：圓鈕（浮在場景上，用玻璃） */
 html.wk #nroot .gls[style*="width: 42px"] { width: 38px !important; height: 38px !important; border-radius: 19px !important; color: var(--wk-ink); }
@@ -21,7 +23,7 @@ html.wk #nroot .neonbtn { background: var(--wk-btn); color: var(--wk-btn-ink); t
 html.wk #nroot .hbbtn { background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: none; }
 /* 次要按鈕 */
 html.wk #nroot :is(.ghost, .sbtn, .hbg) { color: var(--wk-ink); background: var(--wk-surface-2); box-shadow: none; text-shadow: none; }
-html.wk #nroot .hbic { width: 38px; height: 38px; border-radius: 19px; color: var(--wk-ink); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(0, 0, 0, .5); }
+html.wk #nroot .hbic { width: 38px; height: 38px; border-radius: 19px; color: var(--wk-ink); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(0, 0, 0, .5); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.wk #nroot :is(.hbchip, .hbsub) { background: var(--wk-surface-2); box-shadow: none; }
 html.wk #nroot .hbcard { background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); border-radius: var(--wk-r); }
 html.wk #nroot .hbinput { background: var(--wk-surface-2); box-shadow: none; }

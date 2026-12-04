@@ -229,21 +229,21 @@
   }
   function avatarHTML(d, size) {
     var s = size || 84, name = (d && d.nickname) || '?';
-    var bg = d && d.avatar ? "url('" + String(d.avatar).replace(/['"\\()<>\s]/g, function (c) { return '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'); }) + "') center/cover" : 'linear-gradient(135deg,#A9C4FF,#C9B2FF)';
-    return '<span style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + bg + ';color:#0B1130;font:800 ' + Math.round(s * .4) + 'px/1 system-ui;box-shadow:0 0 0 1px rgba(255,255,255,.5),0 18px 40px -12px rgba(0,0,0,.6)">' + (d && d.avatar ? '' : String(name).slice(0, 1).replace(/[&<>"]/g, '')) + '</span>';
+    var bg = d && d.avatar ? "url('" + String(d.avatar).replace(/['"\\()<>\s]/g, function (c) { return '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'); }) + "') center/cover" : '#D5E0EC';
+    return '<span style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + bg + ';color:#3E5A7A;font:700 ' + Math.round(s * .4) + 'px/1 var(--wk-serif,serif);box-shadow:0 0 0 3px var(--wk-bg1,#F4F7FA),0 14px 36px -18px rgba(50,72,100,.4)">' + (d && d.avatar ? '' : String(name).slice(0, 1).replace(/[&<>"]/g, '')) + '</span>';
   }
   function transition(from, to) {
     var doc; try { doc = W.top.document; } catch (e) { doc = document; }
     var esc = function (s) { return String(s || '').replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
     var el = doc.createElement('div');
     el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-    el.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#EEF2FF;font:600 15px/1.4 system-ui,-apple-system,sans-serif;' +
-      'background:radial-gradient(120% 90% at 50% 40%,rgba(40,52,110,.35),rgba(6,9,24,.55));-webkit-backdrop-filter:blur(0px) saturate(1);backdrop-filter:blur(0px) saturate(1);opacity:0;transition:opacity .28s ease,backdrop-filter .5s ease,-webkit-backdrop-filter .5s ease';
+    el.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:var(--wk-ink,#27313D);font:500 15px/1.4 system-ui,-apple-system,sans-serif;' +
+      'background:color-mix(in srgb,var(--wk-bg1,#F4F7FA) 78%,transparent);-webkit-backdrop-filter:blur(0px) saturate(1);backdrop-filter:blur(0px) saturate(1);opacity:0;transition:opacity .28s ease,backdrop-filter .5s ease,-webkit-backdrop-filter .5s ease';
     el.innerHTML = '<div data-av style="position:relative;width:96px;height:96px;display:flex;align-items:center;justify-content:center">' +
       '<span data-a style="position:absolute;transition:transform .55s cubic-bezier(.2,.9,.2,1),opacity .45s ease">' + avatarHTML(from, 84) + '</span>' +
       '<span data-b style="position:absolute;transform:scale(.6);opacity:0;transition:transform .55s cubic-bezier(.2,1.3,.3,1) .12s,opacity .45s ease .12s">' + avatarHTML(to, 84) + '</span></div>' +
-      '<div style="font-size:13px;letter-spacing:.3em;opacity:.7">WARMTH ID</div><div style="font-size:19px;font-weight:800">' + esc(to && to.nickname) + '</div>' +
-      '<div style="font-size:13px;opacity:.75">@' + esc(to && to.handle) + '</div>';
+      '<div style="font:500 10.5px/1 var(--wk-serif,serif);letter-spacing:.28em;color:var(--wk-ink-3,#9AA6B3)">WARMTH ID</div><div style="font:700 20px/1.3 var(--wk-serif,serif);letter-spacing:.04em">' + esc(to && to.nickname) + '</div>' +
+      '<div style="font-size:13px;color:var(--wk-ink-2,#5F6E7E)">@' + esc(to && to.handle) + '</div>';
     doc.body.appendChild(el);
     requestAnimationFrame(function () {
       el.style.opacity = '1'; el.style.backdropFilter = el.style.webkitBackdropFilter = 'blur(28px) saturate(1.6)';

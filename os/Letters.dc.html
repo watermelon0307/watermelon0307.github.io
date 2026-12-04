@@ -1966,7 +1966,7 @@ class Component extends DCLogic {
       fabOp: dim ? 0 : 1, fabT: dim ? 'translateY(20px)' : 'none', fabPe: dim ? 'none' : 'auto', startWrite: this.startWrite,
       pickT: v === 'pick' ? 'none' : 'translateY(104%)', pickVis: v === 'pick' ? 'visible' : 'hidden', closePick: this.closePick,
       onSets: this.onSets, sets,
-      dots: this.SETS.map((S, i) => ({ w: i === s.pickIdx ? '22px' : '6px', bg: i === s.pickIdx ? '#6FB4FF' : 'rgba(255,255,255,.22)', sh: i === s.pickIdx ? '0 0 10px rgba(111,180,255,.8)' : 'none' })),
+      dots: this.SETS.map((S, i) => ({ w: i === s.pickIdx ? '22px' : '6px', bg: i === s.pickIdx ? 'var(--wk-acc, #6FB4FF)' : 'var(--wk-line-2, rgba(255,255,255,.22))', sh: i === s.pickIdx ? 'var(--wk-dot-glow, 0 0 10px rgba(111,180,255,.8))' : 'none' })),
       cur: { no: '0' + (s.pickIdx + 1) + ' / 0' + this.SETS.length, name: CS.name, en: CS.en, enU: CS.en.toUpperCase(), desc: CS.desc },
       prevSet: () => this.goSet(this.state.pickIdx - 1), nextSet: () => this.goSet(this.state.pickIdx + 1),
       prevOp: s.pickIdx > 0 ? 1 : 0.35, nextOp: s.pickIdx < this.SETS.length - 1 ? 1 : 0.35, choose: this.choose,

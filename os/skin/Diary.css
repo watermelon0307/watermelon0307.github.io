@@ -11,6 +11,7 @@ html.wk .DD :is(input, textarea)::placeholder { color: var(--wk-ink-3); }
 html.wk .DD .gl {
   background: var(--wk-card); border-color: transparent;
   box-shadow: var(--wk-edge);
+  -webkit-backdrop-filter: none; backdrop-filter: none;   /* 效能：只有底部 dock 留玻璃（見下面） */
 }
 html.wk .DD.low .gl, html.wk .low .DD .gl { background: var(--wk-surface-solid-2); }
 /* 頂部：36px 圓鈕；大標題（英文小字已從模板拿掉） */

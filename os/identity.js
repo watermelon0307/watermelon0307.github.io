@@ -228,6 +228,56 @@
   function onScroll() { root.classList.toggle('scrolled', view.scrollTop > 24); }
   view.addEventListener('scroll', onScroll, { passive: true });
 
+  // 螢幕鍵盤：iPhone 的鍵盤不會把頁面變矮，只會蓋住下面一截。量出這一頁被蓋住多少（看最上層視窗的可視區域），
+  // 寫進 --kb，底部操作列與面板就讓到鍵盤上面——數字鍵盤沒有「完成」鍵，主要按鈕一定要一直按得到。
+  // 只在這一頁有輸入框在打字時才算；Android 的鍵盤會直接把頁面變矮，量出來是 0，不受影響。
+  (function () {
+    var T = window, VV = null, KB = 0, VT = 0, raf = 0;
+    try { if (window.top && window.top.document) T = window.top; } catch (e) { T = window; }
+    try { VV = T.visualViewport || null; } catch (e) { VV = null; }
+    if (!VV || !VV.addEventListener) return;
+    function typing() { var el = document.activeElement; return !!el && root.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(checkbox|radio|file|button)$/.test(el.type || ''); }
+    function measure() {
+      raf = 0;
+      var kb = 0, vt = 0;
+      try {
+        if (typing() && !(VV.scale > 1.01)) {
+          var top = 0, bottom = T.innerHeight, sc = 1;
+          if (window !== T && window.frameElement) {      // 這一頁（iframe）在最上層視窗的位置；外殼把它縮放時一起換算
+            var r = window.frameElement.getBoundingClientRect(), w = window.parent;
+            top = r.top; bottom = r.bottom; sc = r.height / window.innerHeight || 1;
+            while (w !== T && w.frameElement) { var y = w.frameElement.getBoundingClientRect().top; top += y; bottom += y; w = w.parent; }
+          }
+          kb = Math.round((bottom - (VV.offsetTop + VV.height)) / sc);
+          vt = Math.round((VV.offsetTop - top) / sc);
+          if (kb < 60) kb = 0;
+          kb = Math.min(kb, Math.round(window.innerHeight * .7));
+          vt = kb ? Math.max(0, Math.min(vt, Math.round(window.innerHeight * .5))) : 0;
+        }
+      } catch (e) { kb = 0; vt = 0; }
+      if (kb !== KB || vt !== VT) {
+        KB = kb; VT = vt;
+        root.style.setProperty('--kb', kb + 'px'); root.style.setProperty('--vt', vt + 'px');
+        root.classList.toggle('kb-on', kb > 0);
+      }
+      if (typing()) reveal();
+    }
+    // 底部操作列（或面板底的按鈕）讓上來之後，正在打的那一格不能被它蓋住
+    function reveal() {
+      var el = document.activeElement, sh = sheetWrap.hidden ? null : sheetWrap.querySelector('.idn-sheet'), box, lim;
+      if (sh && sh.contains(el)) { var bt = sh.querySelector('.idn-sh-btns'); box = sh; lim = (bt ? bt.getBoundingClientRect().top : sh.getBoundingClientRect().bottom) - 12; }
+      else if (view.contains(el)) { box = view; lim = root.getBoundingClientRect().bottom - KB - (foot.hidden ? 0 : foot.offsetHeight) - 16; }
+      else return;
+      var r = el.getBoundingClientRect();
+      if (r.bottom > lim) box.scrollTop += Math.round(r.bottom - lim);
+    }
+    function queue() { if (!raf) raf = requestAnimationFrame(measure); }
+    VV.addEventListener('resize', queue); VV.addEventListener('scroll', queue);
+    document.addEventListener('focusin', function () { queue(); setTimeout(queue, 360); });
+    document.addEventListener('focusout', function () { setTimeout(queue, 60); setTimeout(queue, 360); });
+    window.addEventListener('pagehide', function () { try { VV.removeEventListener('resize', queue); VV.removeEventListener('scroll', queue); } catch (e) { /* 略過 */ } });
+  })();
+
   // 頁首：宋體大標＋一句說明；區塊小標：一行灰字（可帶數字與右側的文字鈕）
   function head(t, lede) { return '<header class="idn-head"><h1>' + t + '</h1>' + (lede ? '<p>' + lede + '</p>' : '') + '</header>'; }
   function sec(t, n, extra) { return '<div class="idn-sec"><b>' + t + '</b>' + (n != null && n !== '' ? '<span>' + n + '</span>' : '') + (extra || '') + '</div>'; }
@@ -237,7 +287,7 @@
     return '<section class="idn-state">' +
       '<i class="idn-state-ic" aria-hidden="true">' + svg(IC.cloud) + '</i>' +
       '<h2>登入雲端帳號後才能使用身分與小號</h2>' +
-      '<p>身分清單、小號與 PIN 都存在你的雲端帳號裡，要由伺服器確認是你本人。這台裝置現在沒有登入（或登入已經過期），所以這裡不會顯示任何身分。</p>' +
+      '<p>身分清單與 PIN 都存在你的雲端帳號裡。這台裝置現在沒有登入（或登入已經過期），所以這裡不會顯示任何身分。</p>' +
       '<p class="sm">登入後會自動建立你的主身分，之後可以再建立小號。</p>' +
       '<button type="button" class="idn-btn ghost" data-a="recheck">我已經登入了，重新檢查</button>' +
       '</section>';
@@ -340,16 +390,26 @@
       '<div class="idn-slim-act"><button type="button" class="idn-btn" data-a="switch" data-id="' + id + '">切換到這個身分</button>' +
       '<button type="button" class="idn-btn text" data-a="open" data-id="' + id + '">查看資料</button></div></div></div></div>';
   }
+  // 名字後面的小鎖要跟最後一個字黏在一起，不能自己掉到下一行（照字素切，表情符號不會被切壞）
+  function nameLock(n) {
+    try {
+      if (window.Intl && Intl.Segmenter) {
+        var g = Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(String(n)), function (x) { return x.segment; }), last = g.pop() || '';
+        return esc(g.join('')) + '<span class="idn-nb">' + esc(last) + LOCK_MARK + '</span>';
+      }
+    } catch (e) { /* 略過 */ }
+    return esc(n) + LOCK_MARK;
+  }
   // 編排清單的一列（管理）：頭像、宋體名字、@ID · 類型 · 狀態；整列點了進身分詳情
   function rowHTML(d, opt) {
     opt = opt || {};
-    var meta = ['@' + esc(d.handle || '')];
-    if (opt.sub && !opt.compact) meta.push(opt.sub);
+    var meta = ['<span class="h">@' + esc(d.handle || '') + '</span>'];
+    if (opt.sub && !opt.compact) meta.push('<span>' + opt.sub + '</span>');
     if (isActive(d)) meta.push('<span class="on">使用中</span>');
     if (d.status === 'suspended') meta.push('<span class="warn">已停用</span>');
-    if (d.pinned && !opt.compact) meta.push('已釘選');
+    if (d.pinned && !opt.compact) meta.push('<span>已釘選</span>');
     return '<div class="idn-row" data-no-press><button type="button" class="idn-row-main" data-a="' + (opt.a || 'open') + '" data-id="' + esc(d.identity_id) + '">' + av(d, 44) +
-      '<span class="idn-row-tx"><b class="idn-name">' + esc(d.nickname || '未命名') + (locked(d) ? LOCK_MARK : '') + '</b><small>' + meta.join(' · ') + '</small></span>' +
+      '<span class="idn-row-tx"><b class="idn-name">' + (locked(d) ? nameLock(d.nickname || '未命名') : esc(d.nickname || '未命名')) + '</b><small class="idn-meta">' + meta.join('') + '</small></span>' +
       (opt.tail ? '' : '<span class="idn-row-go">' + svg(IC.chev) + '</span>') + '</button>' +
       (opt.tail ? '<span class="idn-row-tail">' + opt.tail + '</span>' : '') + '</div>';
   }

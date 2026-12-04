@@ -797,10 +797,14 @@
     var c = document.getElementById('mstars'); if (!c) return;
     var x = c.getContext('2d'), w = 390, h = 844; c.width = w * 2; c.height = h * 2; x.scale(2, 2);
     var pts = []; for (var i = 0; i < 90; i++) pts.push({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.1 + .2, p: Math.random() * 6.28, s: .3 + Math.random() * .6 });
+    // 效能（iPhone）：整張畫布每一格重畫，捲動時會跟內容搶 GPU。星點閃得很慢，每 120ms 畫一次就夠；畫布被藏起來（霧的淺色模式）時不畫
+    var last = -1e9;
     function draw(t) {
+      if (!REDUCE && !document.hidden) requestAnimationFrame(draw);
+      if (t - last < 120 || !c.offsetWidth) return;
+      last = t;
       x.clearRect(0, 0, w, h);
       pts.forEach(function (p) { var a = .25 + .35 * (0.5 + 0.5 * Math.sin(p.p + t / 1000 * p.s)); x.fillStyle = 'rgba(226,239,255,' + a.toFixed(3) + ')'; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 6.283); x.fill(); });
-      if (!REDUCE && !document.hidden) requestAnimationFrame(draw);
     }
     requestAnimationFrame(draw);
     document.addEventListener('visibilitychange', function () { if (!document.hidden && !REDUCE) requestAnimationFrame(draw); });

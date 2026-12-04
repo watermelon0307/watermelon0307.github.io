@@ -915,7 +915,8 @@
       });
       // 排版或語言換了（這一頁按的、別的分頁改的、系統切淺色／夜）：整個重畫，聊天室也重畫一次
       WCS.on(function () { lookKey = ''; lastSig = {}; syncChatTheme(false); tone(); paint(true); try { inst.setState({}); } catch (e) { /* 略過 */ } if (sheet.querySelector('.cs-gal')) openGallery(); });
-      try { new MutationObserver(function () { if (canon()) { lookKey = ''; tone(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }); } catch (e) { /* 略過 */ }
+      var csNight = document.documentElement.classList.contains('wk-night');   // 只在深淺色真的變了才重算（classList 每寫一次都會觸發，不比對會繞圈）
+      try { new MutationObserver(function () { var n = document.documentElement.classList.contains('wk-night'); if (n === csNight) return; csNight = n; if (canon()) tone(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }); } catch (e) { /* 略過 */ }
     }
     tone();
     syncChatTheme(false);

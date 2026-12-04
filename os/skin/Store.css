@@ -9,7 +9,7 @@ html.wk #stroot {
   --serif: var(--wk-serif); --mono: ui-monospace, "SF Mono", Menlo, monospace;
   background: var(--wk-bg); color: var(--wk-ink); font-family: var(--wk-sans);
 }
-html.wk #stroot .st-aura, html.wk #stroot .st-wsky, html.wk #stroot .st-wallet::after, html.wk #stroot .st-me::before, html.wk #stroot .st-plan .glow, html.wk #stroot .st-tier::before, html.wk #stroot .st-mycard::before { display: none; }
+html.wk #stroot .st-aura, html.wk #stroot .st-wsky, html.wk #stroot .st-wallet::after, html.wk #stroot .st-me::before, html.wk #stroot .st-plan .glow, html.wk #stroot .st-tier::before, html.wk #stroot .st-mycard::before, html.wk #stroot .st-gift .gl { display: none; }
 html.wk #stroot :is(button, a):focus-visible { outline-color: var(--wk-acc); }
 /* 頂部：38px 磨砂白圓鈕＋宋體標題 */
 html.wk #stroot .st-ic { width: 38px; height: 38px; border-radius: 19px; justify-self: center; color: var(--wk-ink-2); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
@@ -132,3 +132,7 @@ html.wk #stroot .st-gift b { color: var(--wk-ink); }
 html.wk #stroot .st-gift button { color: var(--wk-btn-ink); background: var(--wk-btn); box-shadow: none; }
 /* 方案表頭的會員代表色（內容色）在霧白底上太淡：霧的時候壓暗一點，色相不變 */
 html.wk:not(.wk-night) #stroot .st-table th[style*="color"] { filter: brightness(.7) saturate(1.25); }
+/* 效能（iPhone 滑動）：會捲動的面板與重複的小標籤不做背景模糊；捲動區用原生慣性、不把捲動傳到外層 */
+html.wk #stroot :is(.st-dim, .st-sheet, .st-hero .tags span) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk #stroot .st-hero .tags span:not(.p) { background: rgba(22, 29, 41, .38); }
+html.wk #stroot :is(.st-view, .st-sheet, .st-plans, .st-cats, .st-table .sc) { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }

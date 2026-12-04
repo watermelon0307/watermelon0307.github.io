@@ -8,12 +8,12 @@ html.wk #isroot > .orb { display: none; }
 html.wk #isroot .top .round {
   width: 36px; height: 36px; border-radius: 18px;
   background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow);
-  -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 html.wk #isroot .top .round svg { stroke: var(--wk-ink); }
 html.wk #isroot .top .gt { background: none; color: var(--wk-ink); -webkit-background-clip: border-box; background-clip: border-box; font: 600 20px/28px var(--wk-serif) !important; letter-spacing: .02em; }
 /* 主畫面預覽是使用者的設計（深色桌布），App 名稱維持原本的淺色字 */
-html.wk #isroot .pv { color: #EAF1FF; box-shadow: var(--wk-shadow); }
+html.wk #isroot .pv { color: #EAF1FF; box-shadow: var(--wk-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }   /* 桌布整個蓋住了，模糊沒有作用 */
 html.wk #isroot .pbtn { background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: none; font-weight: 600; }
 html.wk #isroot .top .apply { height: 36px; border-radius: 10px; }
 /* 分頁：分段控制，選中＝淡灰藍槽上的白色小膠囊 */
@@ -50,4 +50,4 @@ html.wk #isroot textarea.json { background: var(--wk-surface-2); box-shadow: non
 /* 編輯抽屜、提示 */
 html.wk #isroot .scrim { background: var(--wk-scrim); }
 html.wk #isroot .sheet { background: var(--wk-glass); box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
-html.wk #isroot .toast { background: var(--wk-surface-solid); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
+html.wk #isroot .toast { background: var(--wk-surface-solid); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }

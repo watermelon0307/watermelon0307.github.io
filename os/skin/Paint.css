@@ -30,7 +30,7 @@ html.wk #ptroot .pt-size input { accent-color: var(--wk-acc); }
 html.wk #ptroot .pt-row.colors { padding: 5px 6px; }
 html.wk #ptroot .pt-hint { background: var(--wk-glass); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); color: var(--wk-ink); }
 /* 面板 */
-html.wk #ptroot .pt-dim { background: var(--wk-scrim); }
+html.wk #ptroot .pt-dim { background: var(--wk-scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.wk #ptroot .pt-sheet { background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-float-shadow); border-radius: var(--wk-r); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.wk #ptroot .pt-grab { background: var(--wk-line-2); }
 html.wk #ptroot .pt-sheet h2 { font: 600 20px/1.3 var(--wk-serif); letter-spacing: .02em; }

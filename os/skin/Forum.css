@@ -81,3 +81,9 @@ html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] 
 /* 提示（原本白底深字）→ 第二層表面 */
 html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] [style*="background: rgb(236, 238, 244)"] { background: var(--wk-surface-solid-2) !important; color: var(--wk-ink) !important; box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 12px 26px -14px var(--wk-scrim) !important; }
 
+
+/* ---------- 效能（所有主題都套）：模板在輪播卡、快捷方塊、搜尋列這些會捲動／重複的東西上寫了 backdrop-filter，
+   iOS 捲動時每一層都要重算模糊。只留固定的外框（底部分頁、頂部列、抽屜：都是 position absolute／relative），其餘拿掉。 */
+html.wk [data-sc-name="Forum"] [style*="backdrop-filter"]:not([style*="position: absolute"]):not([style*="position: relative"]) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* 封面圖上的圓鈕（在捲動內容裡）也拿掉模糊 */
+html.wk [data-sc-name="Forum"] button[style*="right: 14px; top: 14px"][style*="backdrop-filter"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

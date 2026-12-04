@@ -20,3 +20,5 @@ html.wk:not([data-theme=light]) .in { border-radius: 10px; background: var(--wk-
 /* 選項：未選第二層表面、選中實心墨色（和其他 App 一樣） */
 html.wk:not([data-theme=light]) .chip { background: var(--wk-surface-2); border-color: transparent; }
 html.wk:not([data-theme=light]) .chip.on { background: var(--wk-btn); color: var(--wk-btn-ink); }
+/* 效能：首頁捲動區留給原生捲動，不把捲動傳到外層 */
+html.wk .home { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }

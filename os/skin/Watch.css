@@ -78,3 +78,6 @@ html.wk #wtroot .wt-dim { background: var(--wk-scrim); }
 html.wk #wtroot .wt-sheet { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-float-shadow); border-radius: var(--wk-r) var(--wk-r) 0 0; }
 html.wk #wtroot .wt-sheet h3 { font-family: var(--wk-serif); font-weight: 600; letter-spacing: .02em; }
 html.wk #wtroot .wt-toast { color: var(--wk-ink); background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
+
+/* 效能（iPhone）：直式短片全螢幕時，聊天泡泡疊在正在播放的影片上，每一顆都毛玻璃的話每一格都要重算。泡泡改成不模糊、稍深一點的底，字一樣清楚 */
+html.wk #wtroot.tall .wt-m .b { background: rgba(10, 8, 12, .74); -webkit-backdrop-filter: none; backdrop-filter: none; }

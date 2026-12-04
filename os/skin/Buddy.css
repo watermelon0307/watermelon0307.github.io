@@ -47,3 +47,5 @@ html.wk #bdroot .bd-filter button[aria-pressed="true"] { color: var(--wk-acc); b
 html.wk #bdroot .bd-go::after { content: none; animation: none; }
 html.wk #bdroot .bd-screen { box-shadow: var(--wk-edge), var(--wk-shadow); }
 html.wk #bdroot .bd-screen::before { background: var(--wk-line-2); }
+/* 背景兩團模糊光暈（filter: blur(60px)＋無限漂移）：光暈是 AI 味，也很耗效能 → 拿掉 */
+html.wk #bdroot .bd-aura { display: none; }

@@ -27,7 +27,7 @@ html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valenti
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .sec i { display: none; }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .sec b { display: none; }
 /* 卡片 */
-html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot :is(.gc, .hero, .pcard) { border-radius: var(--wk-r); background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot :is(.gc, .hero, .pcard) { border-radius: var(--wk-r); background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .hero { background: var(--wk-card); }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .note b, html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .grp h4 { color: var(--wk-ink-2); }
 html.wk:not([data-dream="vapor"], [data-dream="christmas"], [data-dream="valentine"], [data-dream="gothic"]) #airoot .lnk { color: var(--wk-acc); }

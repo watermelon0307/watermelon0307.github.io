@@ -11,7 +11,10 @@ html.wk [data-sc-name="Letters"] [style*="#050916"] { background: var(--wk-bg) !
 html.wk:not(.wk-night) [data-sc-name="Letters"] svg[width="390"][height="844"] > path[d] { display: none; }
 html.wk [data-sc-name="Letters"] [aria-hidden="true"][style*="rgba(130, 170, 255, 0.16)"] { display: none; }
 /* 玻璃卡、玻璃鈕 */
-html.wk [data-sc-name="Letters"] .gls { background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); color: var(--wk-ink); }
+/* 效能：模板裡每個 .gls 都有 backdrop-filter（圓鈕、信封卡、抽屜…），iOS 捲動時每一層都要重算模糊 → 全部拿掉，
+   浮起來的面板改用實色；只留頂部的分段控制一層玻璃 */
+html.wk [data-sc-name="Letters"] .gls { background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); color: var(--wk-ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk [data-sc-name="Letters"] div.gls[style*="position: absolute"]:not([style*="grid-template-columns: repeat(4"]) { background: var(--wk-surface-solid); }
 html.wk [data-sc-name="Letters"] .gbtn { background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink); }
 /* 頂部：36px 圓鈕 */
 html.wk [data-sc-name="Letters"] a.gls[aria-label="回主畫面"], html.wk [data-sc-name="Letters"] :is(a, button).gls[style*="border-radius: 22px"] {
@@ -38,3 +41,8 @@ html.wk [data-sc-name="Letters"] [aria-hidden="true"]:is([style*="rgba(5, 9, 22,
 html.wk [data-sc-name="Letters"] [aria-hidden="true"][style*="rgba(74, 112, 255, 0.26)"] { display: none; }
 /* 「信櫃 · N 封」小牌 */
 html.wk [data-sc-name="Letters"] [style*="rgba(20, 32, 68, 0.62)"] { background: var(--wk-surface) !important; box-shadow: var(--wk-edge), var(--wk-shadow) !important; }
+/* 挑信箋的頁點：選中＝主色，不發光（模板用 var(--wk-dot-glow, 原本的光暈)） */
+html.wk [data-sc-name="Letters"] { --wk-dot-glow: none; }
+/* 寄出時間（現在寄出／明天／一週後／聖誕夜）：分段控制＝淡灰藍槽＋白色小膠囊，字是墨色 */
+html.wk [data-sc-name="Letters"] div.gls[style*="height: 46px"][style*="border-radius: 23px"]:not([style*="grid-template-columns: repeat(4"]) { background: var(--wk-surface-2); box-shadow: none; }
+html.wk [data-sc-name="Letters"] .gls > button.pbtn[aria-pressed="true"] { background: var(--wk-surface-solid) !important; color: var(--wk-ink) !important; box-shadow: 0 1px 3px var(--wk-line-2); }

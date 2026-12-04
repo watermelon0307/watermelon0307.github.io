@@ -6,8 +6,11 @@ html.wk #sp { --dim: var(--wk-ink-2); --line: var(--wk-line); --serif: var(--wk-
 html.wk #sp :is(.sp-ic, .sp-read, .sp-dock, .sp-tray, .sp-photo .pp, .sp-tag, .sp-toast, .sp-skip button) {
   color: var(--wk-ink); background: var(--wk-glass);
   box-shadow: var(--wk-edge), var(--wk-float-shadow);
-  -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
 }
+/* 效能：3D 畫布每一格都在重畫，疊在上面的每一層毛玻璃每一格都要重算。只留底部工具列（與換上來的裝飾托盤）是毛玻璃，其他浮層改用不透明的白（夜裡是深色）表面 */
+html.wk #sp :is(.sp-dock, .sp-tray) { -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
+html.wk #sp :is(.sp-ic, .sp-read, .sp-tag, .sp-toast, .sp-photo .pp, .sp-skip button) { background: var(--wk-surface-solid); }
 html.wk #sp .sp-card { color: var(--wk-ink); background: var(--wk-surface-solid); border-radius: var(--wk-r); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* 頂部：38px 玻璃圓鈕＋宋體標題（房間名照樣能點開換房間） */
@@ -76,9 +79,9 @@ html.wk #sp .sp-tray .acts button { color: var(--wk-ink); background: var(--wk-s
 html.wk #sp .sp-tray .acts button.pri { color: var(--wk-btn-ink); background: var(--wk-btn); }
 
 /* 整棟剖面：浮在 3D 上的樓層名牌與提示，改成白玻璃膠囊；目前那層＝主色圓點，不發光 */
-html.wk #sp .sp-floors button { color: var(--wk-ink); background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
+html.wk #sp .sp-floors button { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.wk #sp .sp-floors button b { color: var(--wk-ink); letter-spacing: .04em; }
 html.wk #sp .sp-floors button small { color: var(--wk-ink-2); letter-spacing: 0; }
 html.wk #sp .sp-floors button i { background: var(--wk-line-2); box-shadow: none; }
 html.wk #sp .sp-floors button.cur i { background: var(--wk-acc); box-shadow: none; }
-html.wk #sp .sp-floors-hint { color: var(--wk-ink-2); letter-spacing: .04em; background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
+html.wk #sp .sp-floors-hint { color: var(--wk-ink-2); letter-spacing: .04em; background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }

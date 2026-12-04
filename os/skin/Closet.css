@@ -6,9 +6,11 @@ html.wk #croot { background: var(--wk-bg) !important; }
 /* 頂部：36px 圓鈕 */
 html.wk #croot .rb { width: 36px; height: 36px; border-radius: 18px; }
 /* 頂部的圓鈕與虹幣膠囊：白玻璃＋細邊 */
-html.wk #croot .gls:not(nav):not([role]) { background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-edge), 0 4px 14px -8px var(--wk-scrim); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk #croot .gls:not(nav):not([role]) { background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-edge), 0 4px 14px -8px var(--wk-scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.wk #croot a.gls[href="Wallet.dc.html"] { font-weight: 600 !important; }
-html.wk #croot .ph { background: linear-gradient(var(--wk-bg1), var(--wk-scrim) 70%, transparent); }
+html.wk #croot .ph { background: linear-gradient(var(--wk-bg1), var(--wk-bg1) 70%, transparent); }
+/* 效能：每件衣服上的愛心鈕原本各自一層 backdrop-filter，捲動時很卡 → 拿掉，用半透明表面 */
+html.wk #croot .heart { background: var(--wk-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* 大標題、區段標題（英文小字已從模板拿掉，「英文 // 中文」只留中文） */
 html.wk #croot .gt { background: none; color: var(--wk-ink); -webkit-background-clip: border-box; background-clip: border-box; font-family: var(--wk-serif); font-weight: 600; letter-spacing: .02em; }
 html.wk #croot h1.gt { font-family: var(--wk-serif) !important; font-weight: 700; font-size: 28px !important; }

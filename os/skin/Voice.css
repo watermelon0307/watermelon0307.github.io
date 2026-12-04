@@ -88,3 +88,6 @@ html.wk:not([data-dream="vapor"]):not([data-dream="christmas"]):not([data-dream=
 html.wk:not([data-dream="vapor"]):not([data-dream="christmas"]):not([data-dream="valentine"]):not([data-dream="gothic"]) #airoot .vsheet .card::before { background: var(--wk-line-2); }
 html.wk:not([data-dream="vapor"]):not([data-dream="christmas"]):not([data-dream="valentine"]):not([data-dream="gothic"]) #airoot .vsheet .x { width: 38px; height: 38px; color: var(--wk-ink-2); background: var(--wk-surface-2); box-shadow: none; }
 html.wk:not([data-dream="vapor"]):not([data-dream="christmas"]):not([data-dream="valentine"]):not([data-dream="gothic"]) #airoot .toast { color: var(--wk-ink); background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); }
+
+/* 效能（iPhone）：兩個整頁畫面（#hub、#sub）原本常駐 will-change: transform，等於一直多佔兩張整頁大的合成圖層；切換畫面的滑動照樣會跑，只是不再預先佔著 */
+html.wk #airoot .vscr { will-change: auto; }

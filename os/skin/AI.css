@@ -23,7 +23,7 @@ html.wk #airoot .ed-bar { background: linear-gradient(180deg, var(--wk-bg1) 62%,
 /* 區塊標題 */
 html.wk #airoot .sec { display: block; margin: 28px 16px 8px; color: var(--wk-ink-2); font-size: 13px; font-weight: 500; letter-spacing: 0; }
 /* 卡片 */
-html.wk #airoot :is(.gc, .hero, .pcard) { border-radius: var(--wk-r); background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); }
+html.wk #airoot :is(.gc, .hero, .pcard) { border-radius: var(--wk-r); background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.wk #airoot .hero { background: var(--wk-card); }
 html.wk #airoot .hero small { color: var(--wk-ink-3); font-weight: 500; letter-spacing: 0; }
 html.wk #airoot .hero .who b, html.wk #airoot .pcard b { font-weight: 600; }

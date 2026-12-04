@@ -24,12 +24,21 @@
   /* 水彩暈：色相由卡片的 --h／--h2／--h3 給（identity.js 的 tone()），這裡只定飽和度與明度 */
   --ws: 44%; --wl1: 93%; --wl2: 86%; --wl3: 96%; --wink: 34%;
   --pad: 20px;
+  --kb: 0px;                                   /* 螢幕鍵盤蓋住的高度（identity.js 量），底部操作列與面板跟著往上讓 */
+  --vt: 0px;                                   /* 鍵盤開著時系統把畫面往上推掉的高度 */
+  --safe-b: env(safe-area-inset-bottom, 0px);
   position: absolute; inset: 0; overflow: hidden; overflow: clip; box-sizing: border-box; color: var(--ink);
   font-family: var(--sans); font-size: 15px; line-height: 1.6; font-weight: 400; -webkit-font-smoothing: antialiased;
   background: var(--wk-bg, radial-gradient(90% 46% at 82% 0%, rgba(176, 200, 228, .38), transparent 72%), linear-gradient(180deg, #F4F7FA 0%, #E9EEF4 100%));
 }
+#idn.kb-on { --safe-b: 0px; }                  /* 鍵盤開著的時候，底部的安全區被鍵盤蓋住了，不用再留 */
 html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%; }
 :where(#idn) * { box-sizing: border-box; }
+/* 捲動：外殼的 bridge.css 給每個元素都下了 overscroll-behavior: contain，於是任何 overflow: hidden 的盒子（圓角卡片、頭像）
+   都變成「不會動、又不把捲動交給外層」的容器——手指從卡片上開始滑，整頁就滑不動。這裡全部還原成 auto，只留真正會捲的那兩層；
+   純裁切的盒子另外一律用 overflow: clip（不算捲動容器）。 */
+#idn * { overscroll-behavior: auto; }
+#idn .idn-view, #idn .idn-sheet { overscroll-behavior: contain; }
 :where(#idn) button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: left; }
 :where(#idn) :is(input, textarea, select) { font: inherit; color: inherit; }
 :where(#idn) :is(h1, h2, h3, p, dl, dd, ul, li) { margin: 0; padding: 0; }
@@ -43,8 +52,8 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 /* ---------- 頂欄：平常只有圓鈕；內容捲上來之後變成一條磨砂白，小標題淡入 ---------- */
 .idn-top { position: absolute; z-index: 6; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 4px; }
 .idn-top::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .2s var(--ease);
-  background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 1px 0 var(--line); }
-#idn.scrolled .idn-top::before { opacity: 1; }
+  background: var(--glass); box-shadow: 0 1px 0 var(--line); }
+#idn.scrolled .idn-top::before { opacity: 1; -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
 .idn-round { width: 40px; height: 40px; margin: 0 2px; border-radius: 50%; display: grid; place-items: center; color: var(--ink2); position: relative;
   background: var(--surf); box-shadow: var(--edge), var(--shadow); transition: background .2s var(--ease), box-shadow .2s var(--ease); }
 .idn-round::after { content: ''; position: absolute; inset: -2px; }   /* 可按範圍 44px */
@@ -56,10 +65,10 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 .idn-right { display: flex; justify-content: flex-end; }
 
 /* ---------- 內容 ---------- */
-.idn-view { position: absolute; z-index: 1; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; outline: 0;
-  padding: calc(env(safe-area-inset-top, 0px) + 56px) 0 calc(env(safe-area-inset-bottom, 0px) + 48px); scrollbar-width: none; }
+.idn-view { position: absolute; z-index: 1; inset: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; outline: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 56px) 0 calc(var(--safe-b) + var(--kb) + 48px); scrollbar-width: none; }
 .idn-view::-webkit-scrollbar { display: none; }
-#idn.has-foot .idn-view { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 116px); }
+#idn.has-foot .idn-view { padding-bottom: calc(var(--safe-b) + var(--kb) + 116px); }
 .idn-col { position: relative; max-width: 560px; margin: 0 auto; padding: 0 var(--pad) 24px; }
 .idn-col.anim > * { animation: idnUp .24s var(--ease) both; }
 .idn-col.anim > :nth-child(2) { animation-delay: .03s; } .idn-col.anim > :nth-child(3) { animation-delay: .06s; }
@@ -69,7 +78,7 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 
 /* 頁首：宋體大標＋一句說明 */
 .idn-head { padding: 16px 0 4px; }
-.idn-head h1 { font: 700 28px/1.3 var(--serif); letter-spacing: .02em; color: var(--ink); overflow-wrap: anywhere; }
+.idn-head h1 { font: 700 28px/1.3 var(--serif); letter-spacing: .02em; color: var(--ink); overflow-wrap: anywhere; text-wrap: balance; }
 .idn-head p { margin-top: 10px; font-size: 15px; line-height: 1.6; color: var(--ink2); }
 /* 區塊小標 */
 .idn-sec { display: flex; align-items: center; gap: 8px; min-height: 20px; margin: 32px 2px 12px; font-size: 13px; line-height: 1.3; font-weight: 500; color: var(--ink2); }
@@ -98,12 +107,12 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 .idn-link input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 
 /* ---------- 頭像：沒有圖時是這個身分的水彩色＋第一個字（宋體） ---------- */
-.idn-av { width: var(--s); height: var(--s); border-radius: 50%; display: grid; place-items: center; flex: none; position: relative; overflow: hidden;
+.idn-av { width: var(--s); height: var(--s); border-radius: 50%; display: grid; place-items: center; flex: none; position: relative; overflow: hidden; overflow: clip;
   background-color: hsl(var(--h, 208) var(--ws) var(--wl2)); background-size: cover; background-position: center;
   color: hsl(var(--h, 208) 26% var(--wink)); font: 600 calc(var(--s) * .42)/1 var(--serif); }
 
 /* ---------- 身分卡 ---------- */
-.idn-card { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--r); background: var(--surf); box-shadow: var(--edge), var(--shadow); }
+.idn-card { position: relative; isolation: isolate; overflow: hidden; overflow: clip; border-radius: var(--r); background: var(--surf); box-shadow: var(--edge), var(--shadow); }
 /* 卡片上緣那一層：封面，或同色調的淡水彩暈；往下淡出，融進紙面 */
 .idn-plate { position: absolute; z-index: 0; left: 0; right: 0; top: 0; height: var(--ph, 128px); pointer-events: none;
   background:
@@ -123,6 +132,9 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 .idn-card.big .idn-name.long { font-size: 20px; line-height: 1.4; }
 .idn-at { margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--ink2); overflow-wrap: anywhere; }
 .idn-bio { margin-top: 12px; font-size: 15px; line-height: 1.6; color: var(--ink2); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* 卡片上的簡介最多五行（完整的在下面的欄位裡），名字與 ID 則一律完整顯示 */
+.idn-card .idn-bio { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.idn-card.slim .idn-bio { -webkit-line-clamp: 4; }
 .idn-tags { margin-top: 8px; font-size: 13px; line-height: 1.6; color: var(--ink3); overflow-wrap: anywhere; }
 /* 狀態：一行安靜的小字（使用中＝主色小圓點），鎖是細線圖示，不用徽章 */
 .idn-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13px; line-height: 1.4; color: var(--ink2); }
@@ -140,7 +152,7 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 .idn-cam { position: absolute; right: -4px; bottom: -2px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--ink2); background: var(--solid); box-shadow: 0 0 0 1px var(--line2); pointer-events: none; }
 .idn-cam svg { width: 15px; height: 15px; }
 .idn-coverpick { position: absolute; z-index: 2; right: 10px; top: 10px; min-height: 34px; padding: 0 12px; border-radius: 17px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
-  font-size: 13px; line-height: 1; font-weight: 500; color: var(--ink); background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--edge); }
+  font-size: 13px; line-height: 1; font-weight: 500; color: var(--ink); background: var(--solid); box-shadow: 0 0 0 1px var(--line); }   /* 跟著卡片捲動，不用模糊 */
 .idn-coverpick::after { content: ''; position: absolute; inset: -5px -2px; }
 .idn-coverpick svg { width: 16px; height: 16px; color: var(--ink2); }
 .idn-cardtools { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 4px 2px 0; }
@@ -155,13 +167,13 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 .idn-slim-tx { flex: 1; min-width: 0; display: block; }
 .idn-slim-l { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
 .idn-slim-l.two { flex-wrap: wrap; align-items: center; margin-top: 1px; }
-.idn-slim-l .idn-name { flex: 1; min-width: 0; font-size: 17px; line-height: 1.35; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.idn-slim-l .idn-name { flex: 1; min-width: 0; font-size: 17px; line-height: 1.35; font-weight: 600; }
 .idn-slim-l small { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 1.5; color: var(--ink2); overflow-wrap: anywhere; }
 .idn-slim-l .idn-kicker { flex: none; }
 .idn-slim-l .idn-marks { flex: none; font-size: 12.5px; gap: 4px 10px; }
 .idn-slim-more { position: relative; z-index: 1; display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .24s var(--ease), visibility 0s .24s; }
 .idn-card.slim.open .idn-slim-more { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .24s var(--ease), visibility 0s; }
-.idn-slim-in { min-height: 0; overflow: hidden; opacity: 0; transition: opacity .2s var(--ease); }
+.idn-slim-in { min-height: 0; overflow: hidden; overflow: clip; opacity: 0; transition: opacity .2s var(--ease); }
 .idn-card.slim.open .idn-slim-in { opacity: 1; transition-delay: .06s; }
 .idn-slim-in .idn-bio { margin: 0 18px; padding-top: 2px; }
 .idn-slim-act { display: flex; align-items: center; gap: 4px; padding: 16px 12px 16px 16px; }
@@ -179,7 +191,13 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 .idn-row-main:active, button.idn-nav:active, .idn-opt:active, .idn-slim-hd:active { opacity: .6; }
 .idn-row-tx { flex: 1; min-width: 0; display: block; }
 .idn-row-tx > b { display: block; font-size: 16px; line-height: 1.4; font-weight: 400; color: var(--ink); overflow-wrap: anywhere; }
-.idn-row-tx > b.idn-name { font-size: 17px; line-height: 1.35; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.idn-row-tx > b.idn-name { font-size: 17px; line-height: 1.35; font-weight: 600; }
+.idn-nb { white-space: nowrap; }
+/* 一行灰字：@ID · 類型 · 狀態。每一項自己不斷行；換行時行首的「·」會被裁掉，不會有孤零零的點 */
+.idn-row-tx > small.idn-meta { display: flex; flex-wrap: wrap; margin-left: -1.1em; -webkit-clip-path: inset(0 0 0 1.1em); clip-path: inset(0 0 0 1.1em); }
+.idn-meta > span { position: relative; padding-left: 1.1em; white-space: nowrap; }
+.idn-meta > span::before { content: '·'; position: absolute; left: 0; width: 1.1em; text-align: center; color: var(--ink3); font-weight: 400; }
+.idn-meta > span.h { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
 .idn-row-tx > small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--ink2); overflow-wrap: anywhere; }
 .idn-row-tx > small .on { color: var(--acc); font-weight: 500; }
 .idn-row-tx > small .warn { color: var(--warn); }
@@ -216,7 +234,7 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 .idn-btn.text.bad { color: var(--bad); }
 
 /* ---------- 底部操作列（建立器的上一步／下一步、詳情的儲存） ---------- */
-.idn-foot { position: absolute; z-index: 7; left: 0; right: 0; bottom: 0; padding: 12px var(--pad) calc(env(safe-area-inset-bottom, 0px) + 14px);
+.idn-foot { position: absolute; z-index: 7; left: 0; right: 0; bottom: var(--kb); padding: 12px var(--pad) calc(var(--safe-b) + 14px);
   background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 -1px 0 var(--line); }
 .idn-foot-in { max-width: 520px; margin: 0 auto; display: flex; align-items: center; gap: 4px; }
 .idn-foot-in .grow { flex: 1; }
@@ -226,7 +244,7 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
 .idn-state { padding: 28px 0 8px; }
 .idn-state.slim { padding: 4px 2px 0; }
 .idn-state-ic { display: grid; width: 44px; height: 44px; margin-bottom: 20px; place-items: center; border-radius: 14px; color: var(--ink2); background: var(--surf); box-shadow: var(--edge), var(--shadow); }
-.idn-state h2 { font: 700 24px/1.4 var(--serif); letter-spacing: .02em; }
+.idn-state h2 { font: 700 24px/1.4 var(--serif); letter-spacing: .02em; text-wrap: balance; }
 .idn-state h3 { font: 600 18px/1.4 var(--serif); letter-spacing: .02em; }
 .idn-state p { margin-top: 10px; font-size: 15px; line-height: 1.6; color: var(--ink2); }
 .idn-state.slim p { margin-top: 6px; }
@@ -290,11 +308,10 @@ html.wk-night #idn { --ws: 30%; --wl1: 21%; --wl2: 29%; --wl3: 17%; --wink: 78%;
   border: 1px dashed var(--line2); cursor: pointer; overflow-wrap: anywhere; }
 .idn-filepick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 /* 匯入摘要、確認頁的對照表：左邊小字、右邊內容，細線分隔 */
-.idn-dl { display: grid; grid-template-columns: 5.6em 1fr; font-size: 13px; border-top: 1px solid var(--line); }
+.idn-dl { display: grid; grid-template-columns: 6.6em 1fr; font-size: 13px; border-top: 1px solid var(--line); }
 .idn-dl > dt, .idn-dl > dd { padding: 12px 0; border-bottom: 1px solid var(--line); min-width: 0; }
 .idn-dl > dt { padding-right: 12px; font-size: 13px; line-height: 1.85; color: var(--ink2); }
 .idn-dl > dd { font-size: 15px; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
-.idn-dl.sum > dd { text-align: right; }
 .idn-dl > dd small { display: block; font-size: 13px; line-height: 1.5; color: var(--ink2); }
 .idn-import-hd { display: flex; align-items: center; gap: 8px; margin: 24px 2px 12px; font: 600 17px/1.4 var(--serif); letter-spacing: .02em; }
 .idn-import-hd svg { color: var(--ok); }
@@ -356,7 +373,7 @@ select.idn-in { background-image: linear-gradient(45deg, transparent 50%, var(--
 .idn-check input:focus-visible + i { outline: 2px solid var(--acc); outline-offset: 2px; }
 /* 最近刪除 */
 .idn-delrow { display: flex; align-items: flex-start; gap: 14px; padding: 16px 2px 6px; }
-.idn-delrow .idn-av { filter: saturate(.5); opacity: .8; margin-top: 2px; }
+.idn-delrow .idn-av { opacity: .6; margin-top: 2px; }
 .idn-delrow .idn-row-tx > small b { font-weight: 500; color: var(--ink); }
 .idn-delrow .idn-row-tx > small b.bad { color: var(--bad); }
 .idn-delrow-act { display: flex; gap: 22px; margin-top: 2px; }
@@ -365,9 +382,10 @@ select.idn-in { background-image: linear-gradient(45deg, transparent 50%, var(--
 .idn-audit time { flex: none; font-size: 13px; color: var(--ink3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- 底部面板 ---------- */
-.idn-sheetwrap { position: absolute; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
-.idn-scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; transition: opacity .24s var(--ease); }
-.idn-sheet { position: relative; width: 100%; max-width: 560px; max-height: 90%; overflow-y: auto; padding: 10px 24px calc(env(safe-area-inset-bottom, 0px) + 20px); border-radius: 28px 28px 0 0;
+.idn-sheetwrap { position: absolute; inset: var(--vt) 0 var(--kb); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+.idn-scrim { position: absolute; inset: calc(-1 * var(--vt)) 0 calc(-1 * var(--kb)); background: var(--scrim); opacity: 0; transition: opacity .24s var(--ease); }
+.idn-sheet { position: relative; width: 100%; max-width: 560px; max-height: calc(100% - 28px); overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 10px 24px 0; border-radius: 28px 28px 0 0;
   background: var(--solid); box-shadow: var(--float);
   transform: translate3d(0, 104%, 0); transition: transform .26s var(--ease); scrollbar-width: none; }
 .idn-sheetwrap.on .idn-scrim { opacity: 1; }
@@ -377,12 +395,13 @@ select.idn-in { background-image: linear-gradient(45deg, transparent 50%, var(--
 .idn-sh-who .idn-slim-tx { flex: 1; }
 .idn-sh-arrow { color: var(--ink3); display: grid; margin: 0 -4px; }
 .idn-sh-arrow svg { width: 18px; height: 18px; }
-.idn-sheet h3 { font: 700 21px/1.4 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; }
+.idn-sheet h3 { font: 700 21px/1.4 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; text-wrap: balance; }
 .idn-sh-p { margin-top: 8px; font-size: 15px; line-height: 1.6; color: var(--ink2); overflow-wrap: anywhere; }
 .idn-sh-p b { font-weight: 600; color: var(--bad); }
 .idn-sheet .idn-msg { text-align: center; }
 .idn-sheet .idn-msg.warn { text-align: left; }
-.idn-sh-btns { display: flex; align-items: center; gap: 4px; margin-top: 24px; }
+/* 按鈕黏在面板底：內容長、或鍵盤把面板擠矮的時候，主要按鈕都還在手邊 */
+.idn-sh-btns { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 4px; margin: 12px -24px 0; padding: 12px 24px calc(var(--safe-b) + 20px); background: var(--solid); }
 .idn-sh-btns .idn-btn { flex: 1; }
 .idn-sh-btns .idn-btn.text { flex: none; margin-left: -16px; }
 .idn-sh-btns .idn-btn.text:only-child { flex: 1; margin: 0; }
@@ -408,8 +427,9 @@ select.idn-in { background-image: linear-gradient(45deg, transparent 50%, var(--
   .idn-card.big { --ph: 148px; }
   .idn-card.big .idn-card-in { padding-top: 84px; }
   .idn-sheetwrap { align-items: center; }
-  .idn-sheet { border-radius: 28px; max-width: 440px; padding: 22px 28px 24px; transform: translate3d(0, 12px, 0); opacity: 0; transition: transform .24s var(--ease), opacity .2s var(--ease); }
+  .idn-sheet { border-radius: 28px; max-width: 440px; padding: 22px 28px 0; transform: translate3d(0, 12px, 0); opacity: 0; transition: transform .24s var(--ease), opacity .2s var(--ease); }
   .idn-sheetwrap.on .idn-sheet { opacity: 1; }
+  .idn-sh-btns { margin: 12px -28px 0; padding: 12px 28px 24px; }
   .idn-grab { display: none; }
 }
 

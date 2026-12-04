@@ -23,14 +23,15 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .25s,background .3s,color .3s,box-shadow .3s}
 button:active,a.tap:active{transform:scale(.95)}
 input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
-.ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
-.gls{background:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,0) 60px),rgba(20,32,68,.62);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 1px 2px rgba(0,0,0,.3),0 18px 40px -14px rgba(0,0,0,.75),inset 0 0 0 1px rgba(190,215,255,.16),inset 0 1px 0 rgba(255,255,255,.12)}
-.gc{background:linear-gradient(rgba(255,255,255,.06),rgba(255,255,255,0) 90px),rgba(22,34,72,.55);box-shadow:0 14px 30px -16px rgba(0,0,0,.6),inset 0 0 0 1px rgba(190,215,255,.12),inset 0 1px 0 rgba(255,255,255,.09)}
-.gbtn{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(190,215,255,.16),inset 0 1px 0 rgba(255,255,255,.1);color:#EAF1FF}
-.pbtn{background:linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,0) 55%),linear-gradient(110deg,#6FB4FF,#9D8CFF);color:#06102A;box-shadow:0 10px 24px -10px rgba(111,180,255,.75)}
-.kick{font-size:11px;line-height:14px;font-weight:700;letter-spacing:.32em;color:#6FB4FF}
-.gt{background:linear-gradient(120deg,#FFFFFF 20%,#9FCAFF);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;letter-spacing:.06em}
+.ns{scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}.ns::-webkit-scrollbar{display:none}
+.gls{background:var(--wk-surface);box-shadow:var(--wk-edge),0 6px 18px -10px rgba(60,84,110,.3);color:var(--wk-ink-2)}
+.gc{background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow)}
+.gbtn{background:var(--wk-surface-solid);box-shadow:inset 0 0 0 1px var(--wk-line-2);color:var(--wk-ink)}
+.pbtn{background:var(--wk-btn);color:var(--wk-btn-ink);box-shadow:none}
+.kick{font:500 10.5px/14px var(--wk-serif);letter-spacing:.28em;color:var(--wk-ink-3)}
+.gt{color:var(--wk-ink);font-family:var(--wk-serif);font-weight:700;letter-spacing:.04em}
 .num{font-variant-numeric:tabular-nums}
+.srf{font-family:var(--wk-serif);font-weight:700;letter-spacing:.04em}
 .hw{font-family:'Iansui','Noto Sans TC',serif}
 .coin{border-radius:50%;background:conic-gradient(from 0deg,#FF9AA8,#FFD27A,#9FF0B8,#8FD0FF,#B9A2FF,#FF9AD6,#FF9AA8);box-shadow:inset 0 0 0 2px rgba(255,255,255,.55),0 4px 10px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}
 .coin i{display:flex;align-items:center;justify-content:center;width:72%;height:72%;border-radius:50%;background:radial-gradient(70% 70% at 35% 25%,#FFFFFF,#FFF2D6 60%,#FFD9A0);color:#9A5B12;font-style:normal;font-family:'Noto Serif TC',serif;font-weight:700}
@@ -57,18 +58,17 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
 .odo span{display:block;height:52px;line-height:52px;text-align:center}
 </style>
 </helmet>
-<div id="wlroot" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: #EAF1FF; background: radial-gradient(80% 45% at 80% 0%, rgba(255,140,210,.16), transparent 70%), radial-gradient(80% 45% at 10% 10%, rgba(74,112,255,.3), transparent 70%), linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%)">
-  <svg aria-hidden="true" width="390" height="844" style="position: absolute; left: 0; top: 0; pointer-events: none"><path d="{{stars}}" fill="#FFFFFF" opacity=".45"></path></svg>
+<div id="wlroot" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--wk-ink); background: var(--wk-bg)">
   <div class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 14px 16px 40px; box-sizing: border-box">
     <div style="display: flex; align-items: center; justify-content: space-between">
-      <a href="Home.dc.html" aria-label="回主畫面" class="gls tap" style="width: 42px; height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></a>
-      <span style="display: flex; flex-direction: column; align-items: center"><span class="kick" style="font-size: 10px">WALLET // 虹幣</span><b style="font-size: 17px; margin-top: 2px">虹幣錢包</b></span>
-      <button sc-camel-on-click="{{scan}}" aria-label="掃描" class="gls" style="width: 42px; height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M4 12h16"></path></svg></button>
+      <a href="Home.dc.html" aria-label="回主畫面" class="gls tap" style="width: 38px; height: 38px; border-radius: 19px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></a>
+      <b class="srf" style="font-size: 18px">虹幣錢包</b>
+      <button sc-camel-on-click="{{scan}}" aria-label="掃描" class="gls" style="width: 38px; height: 38px; border-radius: 19px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M4 12h16"></path></svg></button>
     </div>
 
     <div style="margin-top: 18px; perspective: 900px">
-      <div id="wlcard" sc-camel-on-pointer-move="{{tiltMove}}" sc-camel-on-pointer-leave="{{tiltLeave}}" sc-camel-on-pointer-cancel="{{tiltLeave}}" role="img" aria-label="虹幣餘額 {{bal.aria}}" style="position: relative; height: 206px; border-radius: 28px; overflow: hidden; transform: rotateX({{tl.rx}}deg) rotateY({{tl.ry}}deg); transition: {{tl.tr}}; transform-style: preserve-3d; box-shadow: 0 26px 46px -20px rgba(150,110,255,.65), inset 0 0 0 1px rgba(255,255,255,.35)">
-        <span aria-hidden="true" style="position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; background: conic-gradient(from 0deg, #3B2B8F, #2C5BC7, #23A7C9, #6FD3A8, #F2C96B, #F08AB8, #A06CF0, #3B2B8F); opacity: .9; animation: holo 18s linear infinite"></span>
+      <div id="wlcard" sc-camel-on-pointer-move="{{tiltMove}}" sc-camel-on-pointer-leave="{{tiltLeave}}" sc-camel-on-pointer-cancel="{{tiltLeave}}" role="img" aria-label="虹幣餘額 {{bal.aria}}" style="position: relative; height: 206px; border-radius: 28px; overflow: hidden; transform: rotateX({{tl.rx}}deg) rotateY({{tl.ry}}deg); transition: {{tl.tr}}; transform-style: preserve-3d; box-shadow: var(--wk-float-shadow), inset 0 0 0 1px rgba(255,255,255,.35); color: #FFFFFF">
+        <span aria-hidden="true" style="position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; background: conic-gradient(from 0deg, #3B2B8F, #2C5BC7, #23A7C9, #6FD3A8, #F2C96B, #F08AB8, #A06CF0, #3B2B8F); opacity: .9"></span>
         <span aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(160deg, rgba(14,20,52,.15), rgba(14,20,52,.55)), repeating-linear-gradient(115deg, rgba(255,255,255,0) 0 14px, rgba(255,255,255,.06) 14px 15px)"></span>
         <span aria-hidden="true" style="position: absolute; inset: 0; background: radial-gradient(40% 50% at {{tl.mx}}% {{tl.my}}%, rgba(255,255,255,.55), rgba(255,255,255,0) 70%); mix-blend-mode: overlay; transition: {{tl.str}}"></span>
         <span aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 42%)"></span>
@@ -91,101 +91,101 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
 
     <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px">
       <sc-for list="{{acts}}" as="a" hint-placeholder-count="4">
-        <button sc-camel-on-click="{{a.go}}" style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: #DCE4FF">
-          <span class="gls" style="width: 58px; height: 58px; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: {{a.c}}"><svg aria-hidden="true" width="24" height="24" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{a.icon}}"></path></svg></span>{{a.n}}
+        <button sc-camel-on-click="{{a.go}}" style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 500; color: var(--wk-ink-2)">
+          <span class="gls" style="width: 58px; height: 58px; border-radius: 20px; display: flex; align-items: center; justify-content: center; color: var(--wk-ink-2)"><svg aria-hidden="true" width="24" height="24" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="{{a.icon}}"></path></svg></span>{{a.n}}
         </button>
       </sc-for>
     </div>
 
-    <div class="gc" style="margin-top: 16px; padding: 14px; border-radius: 24px">
-      <div style="display: flex; align-items: baseline; justify-content: space-between"><b style="font-size: 15.5px">今日任務</b><span class="num" style="font-size: 12px; color: #FFC98A">今天還能領 {{tk.left}} 虹幣</span></div>
+    <div class="gc" style="margin-top: 16px; padding: 18px 18px 16px; border-radius: 24px">
+      <div style="display: flex; align-items: baseline; justify-content: space-between"><b class="srf" style="font-size: 16px">今日任務</b><span class="num" style="font-size: 12px; color: var(--wk-ink-2)">今天還能領 {{tk.left}} 虹幣</span></div>
       <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px">
         <sc-for list="{{tasks}}" as="t" hint-placeholder-count="4">
           <div style="display: flex; align-items: center; gap: 12px">
-            <span style="width: 38px; height: 38px; flex: none; border-radius: 13px; background: {{t.bg}}; display: flex; align-items: center; justify-content: center; color: #FFFFFF"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.icon}}"></path></svg></span>
+            <span style="width: 38px; height: 38px; flex: none; border-radius: 12px; background: var(--wk-surface-2); display: flex; align-items: center; justify-content: center; color: var(--wk-ink-2)"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.icon}}"></path></svg></span>
             <span style="flex: 1; min-width: 0">
-              <span style="display: flex; align-items: center; gap: 6px"><b style="font-size: 14px">{{t.n}}</b><span class="num" style="font-size: 12px; font-weight: 800; color: #FFC98A">+{{t.r}}</span></span>
-              <span style="display: block; position: relative; height: 5px; margin-top: 7px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: {{t.w}}; border-radius: 3px; background: linear-gradient(90deg, #FFC98A, #FF9FCF); transition: width .6s cubic-bezier(.2,.9,.2,1)"></span></span>
+              <span style="display: flex; align-items: center; gap: 6px"><b style="font-size: 14px; font-weight: 600">{{t.n}}</b><span class="num" style="font-size: 12px; font-weight: 600; color: var(--wk-acc)">+{{t.r}}</span></span>
+              <span style="display: block; position: relative; height: 5px; margin-top: 7px; border-radius: 3px; background: var(--wk-surface-2); overflow: hidden"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: {{t.w}}; border-radius: 3px; background: var(--wk-acc); transition: width .6s cubic-bezier(.2,.9,.2,1)"></span></span>
             </span>
-            <button sc-camel-on-click="{{t.go}}" aria-label="{{t.aria}}" style="height: 32px; min-width: 64px; padding: 0 10px; border-radius: 16px; font-size: 12.5px; font-weight: 800; background: {{t.btnBg}}; color: {{t.btnInk}}; box-shadow: {{t.btnSh}}">{{t.btn}}</button>
+            <button sc-camel-on-click="{{t.go}}" aria-label="{{t.aria}}" style="height: 32px; min-width: 64px; padding: 0 12px; border-radius: 16px; font-size: 12.5px; font-weight: 600; background: {{t.btnBg}}; color: {{t.btnInk}}; box-shadow: {{t.btnSh}}">{{t.btn}}</button>
           </div>
         </sc-for>
       </div>
     </div>
 
-    <div class="gc" style="margin-top: 12px; padding: 14px; border-radius: 24px">
-      <div style="display: flex; align-items: baseline; justify-content: space-between"><b style="font-size: 15.5px">這週</b><span style="font-size: 12px; color: #8C9BC2"><span style="color: #8FD0FF">●</span> 收入　<span style="color: #FF9FCF">●</span> 支出</span></div>
+    <div class="gc" style="margin-top: 12px; padding: 18px 18px 14px; border-radius: 24px">
+      <div style="display: flex; align-items: baseline; justify-content: space-between"><b class="srf" style="font-size: 16px">這週</b><span style="font-size: 12px; color: var(--wk-ink-2)"><span style="color: var(--wk-acc)">●</span> 收入　<span style="color: var(--wk-ink-3)">●</span> 支出</span></div>
       <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; height: 126px; margin-top: 14px; align-items: end">
         <sc-for list="{{week}}" as="w" hint-placeholder-count="7">
           <button sc-camel-on-click="{{w.pick}}" aria-label="{{w.aria}}" style="position: relative; height: 126px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px">
-            <sc-if value="{{w.sel}}" hint-placeholder-val="{{false}}"><span class="in num" style="position: absolute; top: -6px; left: 50%; transform: translateX(-50%); padding: 3px 7px; border-radius: 8px; background: rgba(255,255,255,.14); font-size: 10.5px; font-weight: 800; white-space: nowrap">+{{w.i}} −{{w.o}}</span></sc-if>
-            <span style="display: flex; align-items: flex-end; gap: 3px; height: 92px"><span style="width: 9px; height: {{w.hi}}px; border-radius: 5px; background: linear-gradient(180deg, #BFE6FF, #6FB4FF); opacity: {{w.op}}; transition: height .6s cubic-bezier(.2,.9,.2,1)"></span><span style="width: 9px; height: {{w.ho}}px; border-radius: 5px; background: linear-gradient(180deg, #FFD0E6, #FF8FC0); opacity: {{w.op}}; transition: height .6s cubic-bezier(.2,.9,.2,1)"></span></span>
+            <sc-if value="{{w.sel}}" hint-placeholder-val="{{false}}"><span class="in num" style="position: absolute; top: -6px; left: 50%; transform: translateX(-50%); padding: 3px 7px; border-radius: 8px; background: var(--wk-surface-solid); box-shadow: 0 2px 8px -4px rgba(40,60,90,.35); font-size: 10.5px; font-weight: 600; white-space: nowrap">+{{w.i}} −{{w.o}}</span></sc-if>
+            <span style="display: flex; align-items: flex-end; gap: 3px; height: 92px"><span style="width: 9px; height: {{w.hi}}px; border-radius: 5px; background: var(--wk-acc); opacity: {{w.op}}; transition: height .6s cubic-bezier(.2,.9,.2,1)"></span><span style="width: 9px; height: {{w.ho}}px; border-radius: 5px; background: var(--wk-ink-3); opacity: {{w.op}}; transition: height .6s cubic-bezier(.2,.9,.2,1)"></span></span>
             <span style="font-size: 11.5px; color: {{w.c}}; font-weight: {{w.fw}}">{{w.n}}</span>
           </button>
         </sc-for>
       </div>
     </div>
 
-    <div style="display: flex; align-items: center; justify-content: space-between; margin: 20px 4px 10px"><b style="font-size: 16px">明細</b>
-      <span class="gc" style="position: relative; display: flex; padding: 3px; border-radius: 16px">
-        <span aria-hidden="true" style="position: absolute; left: 3px; top: 3px; bottom: 3px; width: 54px; border-radius: 13px; background: rgba(111,180,255,.24); transform: translateX({{fl.x}}px); transition: transform .4s cubic-bezier(.3,1.3,.5,1)"></span>
-        <sc-for list="{{filters}}" as="f" hint-placeholder-count="3"><button sc-camel-on-click="{{f.go}}" aria-pressed="{{f.on}}" style="position: relative; width: 54px; height: 28px; font-size: 12.5px; font-weight: 800; color: {{f.c}}">{{f.n}}</button></sc-for>
+    <div style="display: flex; align-items: center; justify-content: space-between; margin: 20px 4px 10px"><b class="srf" style="font-size: 16px">明細</b>
+      <span style="position: relative; display: flex; padding: 3px; border-radius: 16px; background: var(--wk-surface-2)">
+        <span aria-hidden="true" style="position: absolute; left: 3px; top: 3px; bottom: 3px; width: 54px; border-radius: 13px; background: var(--wk-surface-solid); box-shadow: 0 1px 4px rgba(40,60,90,.16); transform: translateX({{fl.x}}px); transition: transform .4s cubic-bezier(.3,1.3,.5,1)"></span>
+        <sc-for list="{{filters}}" as="f" hint-placeholder-count="3"><button sc-camel-on-click="{{f.go}}" aria-pressed="{{f.on}}" style="position: relative; width: 54px; height: 28px; font-size: 12.5px; font-weight: 600; color: {{f.c}}">{{f.n}}</button></sc-for>
       </span>
     </div>
     <div class="gc" style="padding: 2px 0; border-radius: 24px; overflow: hidden">
       <sc-for list="{{txs}}" as="x" hint-placeholder-count="5">
-        <button sc-camel-on-click="{{x.open}}" class="in" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; box-shadow: inset 0 -1px 0 rgba(190,215,255,.06)">
-          <span style="width: 40px; height: 40px; flex: none; border-radius: 14px; background: {{x.bg}}; color: {{x.ink}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-weight: 700; font-size: 15px">{{x.mark}}</span>
-          <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{x.n}}</b><span style="display: block; margin-top: 2px; font-size: 12px; color: #8C9BC2">{{x.when}}</span></span>
-          <span class="num" style="font-size: 16px; font-weight: 800; color: {{x.ac}}">{{x.amt}}</span>
+        <button sc-camel-on-click="{{x.open}}" class="in" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; box-shadow: inset 0 -1px 0 var(--wk-line)">
+          <span style="width: 40px; height: 40px; flex: none; border-radius: 14px; background: {{x.bg}}; color: {{x.ink}}; display: flex; align-items: center; justify-content: center; font-family: var(--wk-serif); font-weight: 700; font-size: 15px">{{x.mark}}</span>
+          <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{x.n}}</b><span style="display: block; margin-top: 2px; font-size: 12px; color: var(--wk-ink-2)">{{x.when}}</span></span>
+          <span class="num" style="font-size: 16px; font-weight: 600; color: {{x.ac}}">{{x.amt}}</span>
         </button>
       </sc-for>
-      <sc-if value="{{noTx}}" hint-placeholder-val="{{false}}"><div style="padding: 26px 0; text-align: center; font-size: 13px; color: #7889B0">這裡還沒有紀錄</div></sc-if>
+      <sc-if value="{{noTx}}" hint-placeholder-val="{{false}}"><div style="padding: 26px 0; text-align: center; font-size: 13px; color: var(--wk-ink-3)">這裡還沒有紀錄</div></sc-if>
     </div>
-    <div style="margin-top: 16px; text-align: center; font-size: 11.5px; color: #4E5F86">虹幣只能在 WARMTH 裡使用 · 這是原型，不會真的扣款</div>
+    <div style="margin-top: 16px; text-align: center; font-size: 11.5px; color: var(--wk-ink-3)">虹幣只能在 WARMTH 裡使用 · 這是原型，不會真的扣款</div>
   </div>
 
-  <button aria-label="關閉" sc-camel-on-click="{{close}}" style="position: absolute; inset: 0; background: rgba(3,6,16,.55); opacity: {{sh.scrim}}; visibility: {{sh.vis}}; transition: opacity .35s, visibility .35s"></button>
-  <div role="dialog" aria-label="{{sh.title}}" class="gls" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 18px 26px; box-sizing: border-box; border-radius: 30px 30px 0 0; transform: {{sh.t}}; visibility: {{sh.vis}}; transition: transform .5s cubic-bezier(.2,1,.3,1), visibility .5s; background: linear-gradient(rgba(255,255,255,.08), rgba(255,255,255,0) 90px), rgba(16,26,58,.94)">
-    <div style="width: 40px; height: 4px; margin: 0 auto 12px; border-radius: 2px; background: rgba(255,255,255,.22)"></div>
-    <div style="display: flex; align-items: center; justify-content: space-between"><b style="font-size: 17px">{{sh.title}}</b><span class="num" style="font-size: 12.5px; color: #8C9BC2">餘額 {{bal.txt}}</span></div>
+  <button aria-label="關閉" sc-camel-on-click="{{close}}" style="position: absolute; inset: 0; background: var(--wk-scrim); opacity: {{sh.scrim}}; visibility: {{sh.vis}}; transition: opacity .35s, visibility .35s"></button>
+  <div role="dialog" aria-label="{{sh.title}}" class="gls" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 18px 26px; box-sizing: border-box; border-radius: 30px 30px 0 0; transform: {{sh.t}}; visibility: {{sh.vis}}; transition: transform .5s cubic-bezier(.2,1,.3,1), visibility .5s; background: var(--wk-bg1); box-shadow: var(--wk-edge), 0 -14px 36px -18px rgba(30,44,62,.35); color: var(--wk-ink)">
+    <div style="width: 40px; height: 4px; margin: 0 auto 12px; border-radius: 2px; background: var(--wk-line-2)"></div>
+    <div style="display: flex; align-items: center; justify-content: space-between"><b class="srf" style="font-size: 18px">{{sh.title}}</b><span class="num" style="font-size: 12.5px; color: var(--wk-ink-2)">餘額 {{bal.txt}}</span></div>
 
     <sc-if value="{{sh.top}}" hint-placeholder-val="{{false}}">
       <sc-if value="{{tp.pick}}" hint-placeholder-val="{{true}}">
         <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px">
           <sc-for list="{{packs}}" as="p" hint-placeholder-count="6">
             <button sc-camel-on-click="{{p.pick}}" aria-pressed="{{p.on}}" style="position: relative; height: 104px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: {{p.bg}}; box-shadow: {{p.ring}}">
-              <sc-if value="{{p.hasTag}}" hint-placeholder-val="{{false}}"><span style="position: absolute; top: -7px; right: -4px; height: 20px; padding: 0 7px; border-radius: 10px; background: linear-gradient(110deg, #FFC98A, #FF9FCF); color: #3A1A2A; font-size: 10.5px; font-weight: 900; line-height: 20px">{{p.tag}}</span></sc-if>
+              <sc-if value="{{p.hasTag}}" hint-placeholder-val="{{false}}"><span style="position: absolute; top: -7px; right: -4px; height: 20px; padding: 0 7px; border-radius: 10px; background: var(--wk-acc); color: var(--wk-acc-ink); font-size: 10.5px; font-weight: 600; line-height: 20px">{{p.tag}}</span></sc-if>
               <span class="coin" style="width: 28px; height: 28px"><i style="font-size: 11px">虹</i></span>
-              <b class="num" style="font-size: 17px">{{p.n}}</b><span class="num" style="font-size: 11.5px; color: #9AA9CF">{{p.p}}</span>
+              <b class="num" style="font-size: 17px">{{p.n}}</b><span class="num" style="font-size: 11.5px; color: var(--wk-ink-2)">{{p.p}}</span>
             </button>
           </sc-for>
         </div>
-        <div style="display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px; border-radius: 16px; background: rgba(255,255,255,.05); font-size: 12.5px; color: #9AA9CF"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="#7FE3BD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6z"></path></svg>示範儲值：不需要付款資料，也不會真的扣款</div>
-        <button sc-camel-on-click="{{tpGo}}" class="pbtn" style="width: 100%; height: 52px; margin-top: 12px; border-radius: 18px; font-size: 15px; font-weight: 800; opacity: {{tp.op}}">{{tp.btn}}</button>
+        <div style="display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px; border-radius: 16px; background: var(--wk-surface-2); font-size: 12.5px; color: var(--wk-ink-2)"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ok)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6z"></path></svg>示範儲值：不需要付款資料，也不會真的扣款</div>
+        <button sc-camel-on-click="{{tpGo}}" class="pbtn" style="width: 100%; height: 52px; margin-top: 12px; border-radius: 18px; font-size: 15px; font-weight: 600; opacity: {{tp.op}}">{{tp.btn}}</button>
       </sc-if>
-      <sc-if value="{{tp.busy}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 30px 0 14px"><svg class="spin" aria-hidden="true" width="44" height="44" sc-camel-view-box="0 0 24 24" fill="none" stroke="#6FB4FF" stroke-width="2.2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"></path></svg><b style="font-size: 15px">處理中⋯</b></div></sc-if>
-      <sc-if value="{{tp.done}}" hint-placeholder-val="{{false}}"><div class="in" style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 0 6px"><span class="coin" style="width: 64px; height: 64px"><i style="font-size: 24px">虹</i></span><b class="num" style="font-size: 20px">+{{tp.amt}} 虹幣</b><span style="font-size: 12.5px; color: #9AA9CF">已加進你的錢包</span></div><button sc-camel-on-click="{{close}}" class="pbtn" style="width: 100%; height: 50px; margin-top: 12px; border-radius: 18px; font-size: 15px; font-weight: 800">完成</button></sc-if>
+      <sc-if value="{{tp.busy}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 30px 0 14px"><svg class="spin" aria-hidden="true" width="44" height="44" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-acc)" stroke-width="2.2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"></path></svg><b style="font-size: 15px">處理中⋯</b></div></sc-if>
+      <sc-if value="{{tp.done}}" hint-placeholder-val="{{false}}"><div class="in" style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 0 6px"><span class="coin" style="width: 64px; height: 64px"><i style="font-size: 24px">虹</i></span><b class="num" style="font-size: 20px">+{{tp.amt}} 虹幣</b><span style="font-size: 12.5px; color: var(--wk-ink-2)">已加進你的錢包</span></div><button sc-camel-on-click="{{close}}" class="pbtn" style="width: 100%; height: 50px; margin-top: 12px; border-radius: 18px; font-size: 15px; font-weight: 600">完成</button></sc-if>
     </sc-if>
 
     <sc-if value="{{sh.gift}}" hint-placeholder-val="{{false}}">
       <sc-if value="{{gf.form}}" hint-placeholder-val="{{true}}">
         <div style="display: flex; gap: 14px; margin-top: 14px">
           <sc-for list="{{gf.whos}}" as="w" hint-placeholder-count="3">
-            <button sc-camel-on-click="{{w.pick}}" aria-pressed="{{w.on}}" style="display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: {{w.ink}}"><span style="width: 52px; height: 52px; border-radius: 26px; background: {{w.bg}}; color: {{w.mk}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 20px; font-weight: 700; box-shadow: {{w.ring}}; transition: box-shadow .3s">{{w.mark}}</span>{{w.n}}</button>
+            <button sc-camel-on-click="{{w.pick}}" aria-pressed="{{w.on}}" style="display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: {{w.ink}}"><span style="width: 52px; height: 52px; border-radius: 26px; background: {{w.bg}}; color: {{w.mk}}; display: flex; align-items: center; justify-content: center; font-family: var(--wk-serif); font-size: 20px; font-weight: 700; box-shadow: {{w.ring}}; transition: box-shadow .3s">{{w.mark}}</span>{{w.n}}</button>
           </sc-for>
         </div>
         <div style="display: flex; align-items: baseline; justify-content: center; gap: 6px; margin-top: 16px"><span class="coin" style="width: 26px; height: 26px; align-self: center"><i style="font-size: 10px">虹</i></span><b class="num" style="font-size: 44px; line-height: 50px; font-weight: 800; animation: {{gf.shake}}">{{gf.amt}}</b></div>
         <div style="text-align: center; font-size: 12px; color: {{gf.hintC}}">{{gf.hint}}</div>
         <div style="display: flex; gap: 8px; margin-top: 10px; justify-content: center">
-          <sc-for list="{{gf.quick}}" as="q" hint-placeholder-count="4"><button sc-camel-on-click="{{q.go}}" class="gbtn" style="height: 32px; padding: 0 12px; border-radius: 16px; font-size: 12.5px; font-weight: 800">{{q.n}}</button></sc-for>
+          <sc-for list="{{gf.quick}}" as="q" hint-placeholder-count="4"><button sc-camel-on-click="{{q.go}}" class="gbtn" style="height: 32px; padding: 0 12px; border-radius: 16px; font-size: 12.5px; font-weight: 600">{{q.n}}</button></sc-for>
         </div>
         <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px">
           <sc-for list="{{gf.keys}}" as="k" hint-placeholder-count="12"><button sc-camel-on-click="{{k.go}}" aria-label="{{k.aria}}" style="height: 46px; border-radius: 14px; font-size: 20px; font-weight: 600; background: {{k.bg}}">{{k.n}}</button></sc-for>
         </div>
         <label for="wlmsg" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">附一句話</label>
-        <input id="wlmsg" value="{{gf.msg}}" sc-camel-on-change="{{gfMsg}}" placeholder="附一句話給 {{gf.name}}（選填）" autocomplete="off" class="hw" style="width: 100%; box-sizing: border-box; height: 44px; margin-top: 10px; padding: 0 14px; border: 0; outline: 0; border-radius: 14px; background: rgba(255,255,255,.06); font-size: 15px">
-        <button sc-camel-on-click="{{gfGo}}" class="pbtn" style="width: 100%; height: 52px; margin-top: 10px; border-radius: 18px; font-size: 15px; font-weight: 800; opacity: {{gf.op}}">送給 {{gf.name}}</button>
+        <input id="wlmsg" value="{{gf.msg}}" sc-camel-on-change="{{gfMsg}}" placeholder="附一句話給 {{gf.name}}（選填）" autocomplete="off" class="hw" style="width: 100%; box-sizing: border-box; height: 44px; margin-top: 10px; padding: 0 14px; border: 0; outline: 0; border-radius: 14px; background: var(--wk-surface-2); color: var(--wk-ink); font-size: 15px">
+        <button sc-camel-on-click="{{gfGo}}" class="pbtn" style="width: 100%; height: 52px; margin-top: 10px; border-radius: 18px; font-size: 15px; font-weight: 600; opacity: {{gf.op}}">送給 {{gf.name}}</button>
       </sc-if>
       <sc-if value="{{gf.sent}}" hint-placeholder-val="{{false}}">
         <div style="position: relative; height: 220px; display: flex; align-items: center; justify-content: center">
@@ -194,57 +194,57 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
             <span class="coin" style="position: absolute; left: 50%; top: 40px; width: 30px; height: 30px; margin-left: -15px"><i style="font-size: 11px">虹</i></span>
           </span>
         </div>
-        <div class="in" style="text-align: center"><b class="num" style="font-size: 17px">已送出 {{gf.amt}} 虹幣</b><div class="hw" style="margin-top: 8px; font-size: 15px; color: #DBE6FF">{{gf.reply}}</div></div>
-        <button sc-camel-on-click="{{close}}" class="pbtn" style="width: 100%; height: 50px; margin-top: 16px; border-radius: 18px; font-size: 15px; font-weight: 800">完成</button>
+        <div class="in" style="text-align: center"><b class="num" style="font-size: 17px">已送出 {{gf.amt}} 虹幣</b><div class="hw" style="margin-top: 8px; font-size: 15px; color: var(--wk-ink-2)">{{gf.reply}}</div></div>
+        <button sc-camel-on-click="{{close}}" class="pbtn" style="width: 100%; height: 50px; margin-top: 16px; border-radius: 18px; font-size: 15px; font-weight: 600">完成</button>
       </sc-if>
     </sc-if>
 
     <sc-if value="{{sh.recv}}" hint-placeholder-val="{{false}}">
       <div style="display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px 0 4px">
-        <div style="position: relative; width: 220px; height: 220px; padding: 14px; box-sizing: border-box; border-radius: 26px; background: #F6F8FF; box-shadow: 0 18px 36px -14px rgba(0,0,0,.6)">
-          <svg role="img" aria-label="收款碼" sc-camel-view-box="0 0 29 29" width="192" height="192" shape-rendering="crispEdges"><path d="{{qr.path}}" fill="#0A1330"></path></svg>
-          <span class="coin" style="position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px; box-shadow: 0 0 0 5px #F6F8FF"><i style="font-size: 15px">虹</i></span>
+        <div style="position: relative; width: 220px; height: 220px; padding: 14px; box-sizing: border-box; border-radius: 24px; background: #FFFFFF; box-shadow: var(--wk-edge), var(--wk-float-shadow)">
+          <svg role="img" aria-label="收款碼" sc-camel-view-box="0 0 29 29" width="192" height="192" shape-rendering="crispEdges"><path d="{{qr.path}}" fill="#27313D"></path></svg>
+          <span class="coin" style="position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px; box-shadow: 0 0 0 5px #FFFFFF"><i style="font-size: 15px">虹</i></span>
         </div>
-        <b style="font-size: 15px">我的收款碼</b>
-        <span class="num" style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #9AA9CF"><svg aria-hidden="true" sc-camel-view-box="0 0 20 20" width="18" height="18"><circle cx="10" cy="10" r="8" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="2.4"></circle><circle cx="10" cy="10" r="8" fill="none" stroke="#6FB4FF" stroke-width="2.4" stroke-dasharray="50.3" stroke-dashoffset="{{qr.off}}" transform="rotate(-90 10 10)" style="transition: stroke-dashoffset 1s linear"></circle></svg>{{qr.left}} 秒後自動更新 · WARMTH ID 0427</span>
+        <b class="srf" style="font-size: 16px">我的收款碼</b>
+        <span class="num" style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--wk-ink-2)"><svg aria-hidden="true" sc-camel-view-box="0 0 20 20" width="18" height="18"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--wk-line-2)" stroke-width="2.4"></circle><circle cx="10" cy="10" r="8" fill="none" stroke="var(--wk-acc)" stroke-width="2.4" stroke-dasharray="50.3" stroke-dashoffset="{{qr.off}}" transform="rotate(-90 10 10)" style="transition: stroke-dashoffset 1s linear"></circle></svg>{{qr.left}} 秒後自動更新 · WARMTH ID 0427</span>
       </div>
     </sc-if>
 
     <sc-if value="{{sh.redeem}}" hint-placeholder-val="{{false}}">
-      <div style="margin-top: 6px; font-size: 12.5px; color: #9AA9CF">輸入 8 碼兌換碼（試試看：WARMTH01）</div>
+      <div style="margin-top: 6px; font-size: 12.5px; color: var(--wk-ink-2)">輸入 8 碼兌換碼（試試看：WARMTH01）</div>
       <label for="wlcode" style="display: block; position: relative; margin-top: 14px; animation: {{rd.shake}}">
         <span style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px">
-          <sc-for list="{{rd.boxes}}" as="b" hint-placeholder-count="8"><span class="num" style="height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1.5px {{b.ring}}; transition: box-shadow .2s">{{b.c}}</span></sc-for>
+          <sc-for list="{{rd.boxes}}" as="b" hint-placeholder-count="8"><span class="num" style="height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 600; background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1.5px {{b.ring}}; transition: box-shadow .2s">{{b.c}}</span></sc-for>
         </span>
         <input id="wlcode" value="{{rd.code}}" sc-camel-on-change="{{rdIn}}" maxlength="8" autocomplete="off" aria-label="兌換碼" style="position: absolute; inset: 0; opacity: 0; font-size: 16px; text-transform: uppercase">
       </label>
       <div style="min-height: 20px; margin-top: 8px; text-align: center; font-size: 12.5px; color: {{rd.msgC}}">{{rd.msg}}</div>
-      <button sc-camel-on-click="{{rdGo}}" class="pbtn" style="width: 100%; height: 52px; margin-top: 8px; border-radius: 18px; font-size: 15px; font-weight: 800; opacity: {{rd.op}}">兌換</button>
+      <button sc-camel-on-click="{{rdGo}}" class="pbtn" style="width: 100%; height: 52px; margin-top: 8px; border-radius: 18px; font-size: 15px; font-weight: 600; opacity: {{rd.op}}">兌換</button>
     </sc-if>
 
     <sc-if value="{{sh.detail}}" hint-placeholder-val="{{false}}">
       <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 0 6px">
-        <span style="width: 54px; height: 54px; border-radius: 18px; background: {{dt.bg}}; color: {{dt.ink}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-weight: 700; font-size: 20px">{{dt.mark}}</span>
-        <span style="font-size: 14px; color: #C9D3F0">{{dt.n}}</span>
-        <b class="num" style="font-size: 34px; color: {{dt.ac}}">{{dt.amt}}</b>
-        <span style="height: 24px; padding: 0 10px; border-radius: 12px; background: rgba(95,224,176,.14); color: #7FE3BD; font-size: 12px; font-weight: 800; line-height: 24px">已完成</span>
+        <span style="width: 54px; height: 54px; border-radius: 18px; background: {{dt.bg}}; color: {{dt.ink}}; display: flex; align-items: center; justify-content: center; font-family: var(--wk-serif); font-weight: 700; font-size: 20px">{{dt.mark}}</span>
+        <span style="font-size: 14px; color: var(--wk-ink-2)">{{dt.n}}</span>
+        <b class="num srf" style="font-size: 34px; color: {{dt.ac}}">{{dt.amt}}</b>
+        <span style="height: 24px; padding: 0 10px; border-radius: 12px; background: color-mix(in srgb, var(--wk-ok) 14%, transparent); color: var(--wk-ok); font-size: 12px; font-weight: 600; line-height: 24px">已完成</span>
       </div>
       <div class="gc" style="margin-top: 12px; padding: 4px 14px; border-radius: 18px">
-        <div style="display: flex; justify-content: space-between; min-height: 42px; align-items: center; font-size: 13.5px; box-shadow: inset 0 -1px 0 rgba(190,215,255,.06)"><span style="color: #8C9BC2">時間</span><span class="num">{{dt.time}}</span></div>
-        <div style="display: flex; justify-content: space-between; min-height: 42px; align-items: center; font-size: 13.5px; box-shadow: inset 0 -1px 0 rgba(190,215,255,.06)"><span style="color: #8C9BC2">類型</span><span>{{dt.kind}}</span></div>
-        <div style="display: flex; justify-content: space-between; min-height: 42px; align-items: center; font-size: 13.5px"><span style="color: #8C9BC2">紀錄編號</span><span class="num" style="font-family: ui-monospace, Menlo, monospace; font-size: 12.5px">{{dt.id}}</span></div>
+        <div style="display: flex; justify-content: space-between; min-height: 42px; align-items: center; font-size: 13.5px; box-shadow: inset 0 -1px 0 var(--wk-line)"><span style="color: var(--wk-ink-2)">時間</span><span class="num">{{dt.time}}</span></div>
+        <div style="display: flex; justify-content: space-between; min-height: 42px; align-items: center; font-size: 13.5px; box-shadow: inset 0 -1px 0 var(--wk-line)"><span style="color: var(--wk-ink-2)">類型</span><span>{{dt.kind}}</span></div>
+        <div style="display: flex; justify-content: space-between; min-height: 42px; align-items: center; font-size: 13.5px"><span style="color: var(--wk-ink-2)">紀錄編號</span><span class="num" style="font-family: ui-monospace, Menlo, monospace; font-size: 12.5px">{{dt.id}}</span></div>
       </div>
-      <sc-if value="{{dt.again}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{dtAgain}}" class="gbtn" style="width: 100%; height: 48px; margin-top: 12px; border-radius: 16px; font-size: 14px; font-weight: 800">再送一次</button></sc-if>
+      <sc-if value="{{dt.again}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{dtAgain}}" class="gbtn" style="width: 100%; height: 48px; margin-top: 12px; border-radius: 16px; font-size: 14px; font-weight: 600">再送一次</button></sc-if>
     </sc-if>
   </div>
 
-  <div id="wlcharge" role="dialog" aria-label="{{cg.title}}" sc-camel-on-click="{{cgSkip}}" style="position: absolute; inset: 0; overflow: hidden; background: radial-gradient(60% 40% at 50% 39%, {{cg.bgGlow}}, rgba(5,8,22,0) 70%), radial-gradient(90% 60% at 50% 110%, rgba(126,96,255,.25), rgba(5,8,22,0) 70%), rgba(4,6,18,.94); opacity: {{cg.op}}; visibility: {{cg.vis}}; transition: opacity .45s, visibility .45s, background .6s; cursor: pointer">
+  <div id="wlcharge" role="dialog" aria-label="{{cg.title}}" sc-camel-on-click="{{cgSkip}}" style="position: absolute; inset: 0; overflow: hidden; background: radial-gradient(60% 40% at 50% 39%, {{cg.bgGlow}}, transparent 70%), var(--wk-bg1); opacity: {{cg.op}}; visibility: {{cg.vis}}; transition: opacity .45s, visibility .45s, background .6s; cursor: pointer">
     <div aria-hidden="true" style="position: absolute; left: 50%; top: 330px; width: 760px; height: 760px; margin: -380px 0 0 -380px; border-radius: 50%; background: repeating-conic-gradient(from 0deg, rgba(255,226,160,0) 0deg 7deg, rgba(255,226,160,.16) 7deg 11deg); -webkit-mask-image: radial-gradient(circle, #000 12%, transparent 62%); mask-image: radial-gradient(circle, #000 12%, transparent 62%); animation: spin 16s linear infinite; opacity: {{cg.rayOp}}; transition: opacity .8s"></div>
     <svg aria-hidden="true" width="300" height="300" sc-camel-view-box="0 0 300 300" style="position: absolute; left: 45px; top: 180px; overflow: visible; transform: scale({{cg.ringS}}); opacity: {{cg.ringOp}}; transition: transform .6s cubic-bezier(.3,1.4,.5,1), opacity .5s">
       <defs><linearGradient id="cgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE7A8"></stop><stop offset=".45" stop-color="#FF9FCF"></stop><stop offset="1" stop-color="#8FC0FF"></stop></linearGradient></defs>
-      <circle cx="150" cy="150" r="116" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="10"></circle>
-      <circle cx="150" cy="150" r="116" fill="none" stroke="url(#cgG)" stroke-width="10" stroke-linecap="round" stroke-dasharray="728.8" stroke-dashoffset="{{cg.off}}" transform="rotate(-90 150 150)" style="transition: stroke-dashoffset {{cg.ringDur}} cubic-bezier(.45,0,.25,1); filter: drop-shadow(0 0 10px rgba(255,159,207,.7))"></circle>
-      <circle cx="150" cy="150" r="134" fill="none" stroke="rgba(190,215,255,.18)" stroke-width="1" stroke-dasharray="2 7"></circle>
+      <circle cx="150" cy="150" r="116" fill="none" stroke="var(--wk-line)" stroke-width="10"></circle>
+      <circle cx="150" cy="150" r="116" fill="none" stroke="url(#cgG)" stroke-width="10" stroke-linecap="round" stroke-dasharray="728.8" stroke-dashoffset="{{cg.off}}" transform="rotate(-90 150 150)" style="transition: stroke-dashoffset {{cg.ringDur}} cubic-bezier(.45,0,.25,1)"></circle>
+      <circle cx="150" cy="150" r="134" fill="none" stroke="var(--wk-line-2)" stroke-width="1" stroke-dasharray="2 7"></circle>
     </svg>
     <sc-if value="{{cg.charging}}" hint-placeholder-val="{{false}}">
       <div aria-hidden="true" style="position: absolute; left: 195px; top: 330px; width: 0; height: 0">
@@ -269,22 +269,22 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
       <span aria-hidden="true" style="position: absolute; left: 70%; top: 26%; width: 60px; height: 60px; margin: -30px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.9), rgba(255,255,255,0) 65%); mix-blend-mode: screen; animation: cgTw 1.6s ease-in-out infinite"></span>
     </div>
     <div style="position: absolute; left: 0; right: 0; top: 488px; text-align: center; pointer-events: none">
-      <div style="font-size: 13px; font-weight: 800; letter-spacing: .3em; color: {{cg.kickC}}; transition: color .4s">{{cg.kick}}</div>
-      <div class="num" style="margin-top: 10px; display: flex; justify-content: center; align-items: flex-start; height: 52px; font-size: 44px; font-weight: 900; color: #FFFFFF; text-shadow: 0 6px 24px rgba(255,159,207,.45); opacity: {{cg.amtOp}}; transform: scale({{cg.amtS}}); transition: opacity .4s, transform .6s cubic-bezier(.3,1.5,.5,1)">
+      <div class="srf" style="font-size: 14px; letter-spacing: .3em; color: {{cg.kickC}}; transition: color .4s">{{cg.kick}}</div>
+      <div class="num" style="margin-top: 10px; display: flex; justify-content: center; align-items: flex-start; height: 52px; font-size: 44px; font-weight: 700; color: var(--wk-ink); opacity: {{cg.amtOp}}; transform: scale({{cg.amtS}}); transition: opacity .4s, transform .6s cubic-bezier(.3,1.5,.5,1)">
         <sc-for list="{{cg.digits}}" as="g" hint-placeholder-count="5">
           <sc-if value="{{g.isD}}" hint-placeholder-val="{{true}}"><span class="odo" style="width: 30px"><span style="transform: translateY({{g.y}}px); transition: transform 1.4s cubic-bezier(.2,.9,.15,1) {{g.del}}s"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span></span></sc-if>
           <sc-if value="{{g.isS}}" hint-placeholder-val="{{false}}"><span style="display: inline-block; height: 52px; line-height: 52px; padding: 0 1px">{{g.c}}</span></sc-if>
         </sc-for>
-        <span style="display: inline-block; height: 52px; line-height: 60px; margin-left: 8px; font-size: 18px; font-weight: 800; color: #FFE1F1">虹幣</span>
+        <span style="display: inline-block; height: 52px; line-height: 60px; margin-left: 8px; font-size: 18px; font-weight: 600; color: var(--wk-ink-2)">虹幣</span>
       </div>
-      <div style="margin-top: 10px; font-size: 13px; color: #AEBCDC">{{cg.sub}}</div>
+      <div style="margin-top: 10px; font-size: 13px; color: var(--wk-ink-2)">{{cg.sub}}</div>
     </div>
     <div style="position: absolute; left: 40px; right: 40px; bottom: 120px; display: flex; flex-direction: column; gap: 8px; opacity: {{cg.stepOp}}; transition: opacity .4s; pointer-events: none">
-      <sc-for list="{{cg.steps}}" as="t" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 10px; font-size: 13px; color: {{t.c}}; transition: color .3s"><span style="width: 18px; height: 18px; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: {{t.bg}}; transition: background .3s"><svg aria-hidden="true" width="11" height="11" sc-camel-view-box="0 0 24 24" fill="none" stroke="#06102A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="opacity: {{t.ck}}"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>{{t.n}}</div></sc-for>
+      <sc-for list="{{cg.steps}}" as="t" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 10px; font-size: 13px; color: {{t.c}}; transition: color .3s"><span style="width: 18px; height: 18px; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: {{t.bg}}; transition: background .3s"><svg aria-hidden="true" width="11" height="11" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="opacity: {{t.ck}}"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>{{t.n}}</div></sc-for>
     </div>
-    <div style="position: absolute; left: 0; right: 0; bottom: 40px; text-align: center; font-size: 12px; color: #5E6F99; opacity: {{cg.hintOp}}">{{cg.hint}}</div>
+    <div style="position: absolute; left: 0; right: 0; bottom: 40px; text-align: center; font-size: 12px; color: var(--wk-ink-3); opacity: {{cg.hintOp}}">{{cg.hint}}</div>
   </div>
-  <div class="gls" style="position: absolute; left: 50%; top: 14px; max-width: 340px; padding: 10px 18px; box-sizing: border-box; border-radius: 20px; font-size: 13.5px; font-weight: 700; white-space: nowrap; transform: translateX(-50%) {{toast.t}}; opacity: {{toast.op}}; transition: transform .45s cubic-bezier(.2,1.2,.3,1), opacity .3s; pointer-events: none">{{toast.text}}</div>
+  <div class="gls" style="position: absolute; left: 50%; top: 14px; max-width: 340px; padding: 10px 18px; box-sizing: border-box; border-radius: 20px; font-size: 13.5px; font-weight: 500; color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-float-shadow); white-space: nowrap; transform: translateX(-50%) {{toast.t}}; opacity: {{toast.op}}; transition: transform .45s cubic-bezier(.2,1.2,.3,1), opacity .3s; pointer-events: none">{{toast.text}}</div>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:390,&quot;height&quot;:844}}">
@@ -407,7 +407,7 @@ class Component extends DCLogic {
     const inc = month.filter((x) => x.amt > 0).reduce((a, x) => a + x.amt, 0), out = month.filter((x) => x.amt < 0).reduce((a, x) => a - x.amt, 0);
     const list = s.log.filter((x) => s.filter === 'all' || (s.filter === 'in' ? x.amt > 0 : x.amt < 0));
     const when = (at) => { const d = new Date(at), dd = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - today.getTime()) / D); const hm = (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); return (dd === 0 ? '今天 ' : (dd === -1 ? '昨天 ' : (d.getMonth() + 1) + '/' + d.getDate() + ' ')) + hm; };
-    const ico = (x) => { if (x.who && this.WHO[x.who]) { const w = this.WHO[x.who]; return { mark: w.mark, bg: w.bg, ink: w.ink }; } return { task: { mark: '✦', bg: 'rgba(255,201,138,.2)', ink: '#FFC98A' }, top: { mark: '＋', bg: 'rgba(111,180,255,.2)', ink: '#9FCAFF' }, shop: { mark: '衣', bg: 'rgba(255,159,207,.2)', ink: '#FF9FCF' }, code: { mark: '碼', bg: 'rgba(95,224,176,.18)', ink: '#7FE3BD' }, eats: { mark: '食', bg: 'rgba(255,196,138,.2)', ink: '#FFC48A' }, refund: { mark: '退', bg: 'rgba(159,230,200,.18)', ink: '#9FE6C8' } }[x.kind] || { mark: '・', bg: 'rgba(255,255,255,.1)', ink: '#EAF1FF' }; };
+    const ico = (x) => { if (x.who && this.WHO[x.who]) { const w = this.WHO[x.who]; return { mark: w.mark, bg: w.bg, ink: w.ink }; } return { task: { mark: '✦', bg: 'var(--wk-surface-2)', ink: 'var(--wk-ink-2)' }, top: { mark: '＋', bg: 'var(--wk-acc-soft)', ink: 'var(--wk-acc)' }, shop: { mark: '衣', bg: 'var(--wk-surface-2)', ink: 'var(--wk-ink-2)' }, code: { mark: '碼', bg: 'var(--wk-surface-2)', ink: 'var(--wk-ink-2)' }, eats: { mark: '食', bg: 'var(--wk-surface-2)', ink: 'var(--wk-ink-2)' }, refund: { mark: '退', bg: 'var(--wk-surface-2)', ink: 'var(--wk-ink-2)' } }[x.kind] || { mark: '・', bg: 'var(--wk-surface-2)', ink: 'var(--wk-ink-2)' }; };
     const tk = s.tasks;
     const taskDefs = [
       { k: 'sign', n: '每日簽到', r: 20, icon: 'M5 6.5h14v13H5zM5 10.5h14M9 4v4M15 4v4M9.5 15l2 2 3.5-3.5', bg: 'linear-gradient(135deg, #FFC15E, #FF8A5C)', prog: tk.sign === 'claimed' ? 1 : 1, state: tk.sign === 'claimed' ? 'done' : 'ready' },
@@ -439,31 +439,31 @@ class Component extends DCLogic {
       tk: { left },
       tasks: taskDefs.map((x) => ({ n: x.n, r: x.r, icon: x.icon, bg: x.bg, w: Math.round(x.prog * 100) + '%',
         btn: x.state === 'done' ? '已領取' : (x.state === 'ready' ? '領取' : (x.k === 'chat' ? x.sub + '/10' : '去完成')),
-        btnBg: x.state === 'ready' ? 'linear-gradient(110deg, #FFC98A, #FF9FCF)' : 'rgba(255,255,255,.06)', btnInk: x.state === 'ready' ? '#3A1A2A' : (x.state === 'done' ? '#5E6F99' : '#C9D3F0'), btnSh: x.state === 'ready' ? '0 8px 18px -8px rgba(255,159,207,.7)' : 'inset 0 0 0 1px rgba(190,215,255,.14)',
+        btnBg: x.state === 'ready' ? 'var(--wk-btn)' : (x.state === 'done' ? 'transparent' : 'var(--wk-surface-solid)'), btnInk: x.state === 'ready' ? 'var(--wk-btn-ink)' : (x.state === 'done' ? 'var(--wk-ink-3)' : 'var(--wk-ink)'), btnSh: x.state === 'ready' ? 'none' : (x.state === 'done' ? 'none' : 'inset 0 0 0 1px var(--wk-line-2)'),
         aria: x.n + (x.state === 'ready' ? '，領取 ' + x.r + ' 虹幣' : ''),
         go: () => {
           if (x.state === 'ready') { this.setState({ tasks: Object.assign({}, this.state.tasks, { [x.k]: 'claimed' }) }); this.addTx({ kind: 'task', n: x.n, amt: x.r }, true); this.flash('領到 ' + x.r + ' 虹幣'); return; }
           if (x.state === 'go') { if (x.k === 'chat') { const c = Math.min(10, this.state.tasks.chat + 2); this.setState({ tasks: Object.assign({}, this.state.tasks, { chat: c }) }); this.flash('聊了兩句 · ' + c + '/10'); } else { this.setState({ tasks: Object.assign({}, this.state.tasks, { letter: 1 }) }); this.flash('信寄出去了，可以領獎勵'); } }
         } })),
-      week: wk.map((w, i) => { const on = s.sel === i; return { n: ['一', '二', '三', '四', '五', '六', '日'][i], i: w.i, o: w.o, hi: Math.max(3, Math.round(w.i / mx * 86)), ho: Math.max(3, Math.round(w.o / mx * 86)), op: i > dow ? 0.25 : 1, c: i === dow ? '#FFFFFF' : '#8C9BC2', fw: i === dow ? 800 : 600, sel: on, aria: '星期' + ['一', '二', '三', '四', '五', '六', '日'][i] + ' 收入 ' + w.i + ' 支出 ' + w.o, pick: () => this.setState({ sel: on ? null : i }) }; }),
-      filters: [['all', '全部'], ['in', '收入'], ['out', '支出']].map((f) => ({ n: f[1], on: s.filter === f[0] ? 'true' : 'false', c: s.filter === f[0] ? '#FFFFFF' : '#8C9BC2', go: () => this.setState({ filter: f[0] }) })),
+      week: wk.map((w, i) => { const on = s.sel === i; return { n: ['一', '二', '三', '四', '五', '六', '日'][i], i: w.i, o: w.o, hi: Math.max(3, Math.round(w.i / mx * 86)), ho: Math.max(3, Math.round(w.o / mx * 86)), op: i > dow ? 0.25 : 1, c: i === dow ? 'var(--wk-ink)' : 'var(--wk-ink-3)', fw: i === dow ? 800 : 600, sel: on, aria: '星期' + ['一', '二', '三', '四', '五', '六', '日'][i] + ' 收入 ' + w.i + ' 支出 ' + w.o, pick: () => this.setState({ sel: on ? null : i }) }; }),
+      filters: [['all', '全部'], ['in', '收入'], ['out', '支出']].map((f) => ({ n: f[1], on: s.filter === f[0] ? 'true' : 'false', c: s.filter === f[0] ? 'var(--wk-ink)' : 'var(--wk-ink-2)', go: () => this.setState({ filter: f[0] }) })),
       fl: { x: ({ all: 0, in: 54, out: 108 })[s.filter] },
       noTx: list.length === 0,
-      txs: list.slice(0, 20).map((x) => { const ic = ico(x); return { n: x.n, when: when(x.at), amt: (x.amt > 0 ? '+' : '−') + Math.abs(x.amt), ac: x.amt > 0 ? '#9FE6C8' : '#FFB3C8', mark: ic.mark, bg: ic.bg, ink: ic.ink, open: () => this.setState({ sheet: 'detail', detail: x.id }) }; }),
+      txs: list.slice(0, 20).map((x) => { const ic = ico(x); return { n: x.n, when: when(x.at), amt: (x.amt > 0 ? '+' : '−') + Math.abs(x.amt), ac: x.amt > 0 ? 'var(--wk-ok)' : 'var(--wk-ink)', mark: ic.mark, bg: ic.bg, ink: ic.ink, open: () => this.setState({ sheet: 'detail', detail: x.id }) }; }),
       close: () => { if (s.sheet === 'top' && s.tp.ph === 'busy') return; this.setState({ sheet: '' }); },
       sh: { scrim: sheetOn ? 1 : 0, vis: sheetOn ? 'visible' : 'hidden', t: sheetOn ? 'none' : 'translateY(105%)', title: { top: '儲值虹幣', gift: '轉贈虹幣', recv: '收款', redeem: '兌換碼', detail: '紀錄詳情' }[s.sheet] || '', top: s.sheet === 'top', gift: s.sheet === 'gift', recv: s.sheet === 'recv', redeem: s.sheet === 'redeem', detail: s.sheet === 'detail' },
-      packs: this.PACKS.map((p, i) => { const on = s.tp.pick === i; return { n: p.n.toLocaleString('en-US'), p: p.p, tag: p.tag || '', hasTag: !!p.tag, on: on ? 'true' : 'false', bg: on ? 'linear-gradient(160deg, rgba(111,180,255,.3), rgba(157,140,255,.24))' : 'rgba(255,255,255,.05)', ring: on ? 'inset 0 0 0 1.5px rgba(160,200,255,.75), 0 12px 24px -12px rgba(111,140,255,.6)' : 'inset 0 0 0 1px rgba(190,215,255,.12)', pick: () => this.setState({ tp: { pick: i, ph: 'pick' } }) }; }),
+      packs: this.PACKS.map((p, i) => { const on = s.tp.pick === i; return { n: p.n.toLocaleString('en-US'), p: p.p, tag: p.tag || '', hasTag: !!p.tag, on: on ? 'true' : 'false', bg: on ? 'var(--wk-acc-soft)' : 'var(--wk-surface-solid)', ring: on ? 'inset 0 0 0 1.5px var(--wk-acc)' : 'inset 0 0 0 1px var(--wk-line)', pick: () => this.setState({ tp: { pick: i, ph: 'pick' } }) }; }),
       tp: { pick: s.tp.ph === 'pick', busy: s.tp.ph === 'busy', done: s.tp.ph === 'done', amt: (this.PACKS[s.tp.pick] ? this.PACKS[s.tp.pick].n + (parseInt((this.PACKS[s.tp.pick].tag || '').replace('+', ''), 10) || 0) : 0).toLocaleString('en-US'), btn: '儲值 ' + (this.PACKS[s.tp.pick] ? this.PACKS[s.tp.pick].n.toLocaleString('en-US') : '') + ' 虹幣（示範）', op: s.tp.pick === null ? 0.4 : 1 },
       tpGo: () => { if (this.state.tp.pick === null || this.state.tp.pick === undefined) return; this.startCharge(this.state.tp.pick); },
       gf: { form: g.ph === 'form', sent: g.ph === 'sent', name: gw.n, amt: gAmt.toLocaleString('en-US'), msg: g.msg, reply: gw.n + '：「' + gw.reply + '」', op: gAmt > 0 && gAmt <= s.coins ? 1 : 0.4,
-        hint: g.bad ? '餘額不夠喔' : (gAmt ? '送出後 ' + gw.n + ' 會收到通知' : '輸入要送的虹幣'), hintC: g.bad ? '#FF9AAE' : '#8C9BC2', shake: g.bad ? 'shakeX .4s ease' : 'none',
-        whos: ['yan', 'bai', 'zhou'].map((k) => { const w = this.WHO[k], on = g.who === k; return { n: w.n, mark: w.mark, bg: w.bg, mk: w.ink, on: on ? 'true' : 'false', ink: on ? '#FFFFFF' : '#8C9BC2', ring: on ? '0 0 0 2.5px #101A3E, 0 0 0 4.5px #FF9FCF' : 'none', pick: () => this.setState({ gf: Object.assign({}, this.state.gf, { who: k }) }) }; }),
+        hint: g.bad ? '餘額不夠喔' : (gAmt ? '送出後 ' + gw.n + ' 會收到通知' : '輸入要送的虹幣'), hintC: g.bad ? 'var(--wk-bad)' : 'var(--wk-ink-2)', shake: g.bad ? 'shakeX .4s ease' : 'none',
+        whos: ['yan', 'bai', 'zhou'].map((k) => { const w = this.WHO[k], on = g.who === k; return { n: w.n, mark: w.mark, bg: w.bg, mk: w.ink, on: on ? 'true' : 'false', ink: on ? 'var(--wk-ink)' : 'var(--wk-ink-2)', ring: on ? '0 0 0 2.5px var(--wk-bg1), 0 0 0 4px var(--wk-acc)' : 'none', pick: () => this.setState({ gf: Object.assign({}, this.state.gf, { who: k }) }) }; }),
         quick: [52, 99, 520, 1314].map((q) => ({ n: q, go: () => this.setState({ gf: Object.assign({}, this.state.gf, { amt: String(q), bad: q > this.state.coins }) }) })),
-        keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '清除', '0', '⌫'].map((k) => ({ n: k, aria: k === '⌫' ? '刪除' : k, bg: /\d/.test(k) ? 'rgba(255,255,255,.06)' : 'transparent', go: () => { const cur = this.state.gf.amt; let v = k === '⌫' ? cur.slice(0, -1) : (k === '清除' ? '' : (cur.length >= 5 ? cur : (cur === '0' ? k : cur + k))); this.setState({ gf: Object.assign({}, this.state.gf, { amt: v, bad: (+v || 0) > this.state.coins }) }); } })) },
+        keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '清除', '0', '⌫'].map((k) => ({ n: k, aria: k === '⌫' ? '刪除' : k, bg: /\d/.test(k) ? 'var(--wk-surface-solid)' : 'transparent', go: () => { const cur = this.state.gf.amt; let v = k === '⌫' ? cur.slice(0, -1) : (k === '清除' ? '' : (cur.length >= 5 ? cur : (cur === '0' ? k : cur + k))); this.setState({ gf: Object.assign({}, this.state.gf, { amt: v, bad: (+v || 0) > this.state.coins }) }); } })) },
       gfMsg: (e) => this.setState({ gf: Object.assign({}, this.state.gf, { msg: e.target.value.slice(0, 30) }) }),
       gfGo: () => { const x = this.state.gf, a = +x.amt || 0; if (!a) return; if (a > this.state.coins) { this.setState({ gf: Object.assign({}, x, { bad: false }) }); this.later(20, () => this.setState({ gf: Object.assign({}, this.state.gf, { bad: true }) })); return; } this.setState({ gf: Object.assign({}, x, { ph: 'sent' }) }); this.addTx({ kind: 'gift', who: x.who, n: '送給' + this.WHO[x.who].n + (x.msg ? ' · ' + x.msg : ''), amt: -a }, false); },
       qr: { path: this.qrPath(s.qrSeed), left: s.qrLeft, off: (50.3 * (1 - s.qrLeft / 30)).toFixed(1) },
-      rd: { code, boxes: Array.from({ length: 8 }, (_, i) => ({ c: code[i] || '', ring: s.rd.bad ? 'rgba(255,125,147,.7)' : (i === code.length ? 'rgba(143,192,255,.8)' : (code[i] ? 'rgba(190,215,255,.3)' : 'rgba(190,215,255,.12)')) })), msg: s.rd.msg, msgC: s.rd.ok ? '#7FE3BD' : '#FF9AAE', op: code.length === 8 ? 1 : 0.4, shake: s.rd.bad ? 'shakeX .4s ease' : 'none' },
+      rd: { code, boxes: Array.from({ length: 8 }, (_, i) => ({ c: code[i] || '', ring: s.rd.bad ? 'var(--wk-bad)' : (i === code.length ? 'var(--wk-acc)' : (code[i] ? 'var(--wk-line-2)' : 'var(--wk-line)')) })), msg: s.rd.msg, msgC: s.rd.ok ? 'var(--wk-ok)' : 'var(--wk-bad)', op: code.length === 8 ? 1 : 0.4, shake: s.rd.bad ? 'shakeX .4s ease' : 'none' },
       rdIn: (e) => this.setState({ rd: { code: e.target.value.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toUpperCase(), msg: '', bad: false, ok: false } }),
       rdGo: () => {
         const c = (this.state.rd.code || '').toUpperCase();
@@ -471,7 +471,7 @@ class Component extends DCLogic {
         if (c === 'WARMTH01' || c === 'RAINY202' || c === 'ANGEL777') { this.setState({ rd: { code: '', msg: '兌換成功 · +100 虹幣', bad: false, ok: true } }); this.addTx({ kind: 'code', n: '兌換碼 ' + c, amt: 100 }, true); }
         else { this.setState({ rd: { code: c, msg: '這組兌換碼無效或已使用', bad: false, ok: false } }); this.later(20, () => this.setState({ rd: Object.assign({}, this.state.rd, { bad: true }) })); }
       },
-      dt: { mark: di.mark, bg: di.bg, ink: di.ink, n: dtx ? dtx.n : '', amt: dtx ? (dtx.amt > 0 ? '+' : '−') + Math.abs(dtx.amt) : '', ac: dtx && dtx.amt > 0 ? '#9FE6C8' : '#FFB3C8', time: dtx ? when(dtx.at) : '', kind: dtx ? ({ gift: '轉贈', recv: '收到轉贈', task: '任務獎勵', top: '儲值', shop: '購買', code: '兌換碼', eats: '外賣', refund: '退款' })[dtx.kind] || '其他' : '', id: dtx ? dtx.id : '', again: !!(dtx && dtx.kind === 'gift' && dtx.who) },
+      dt: { mark: di.mark, bg: di.bg, ink: di.ink, n: dtx ? dtx.n : '', amt: dtx ? (dtx.amt > 0 ? '+' : '−') + Math.abs(dtx.amt) : '', ac: dtx && dtx.amt > 0 ? 'var(--wk-ok)' : 'var(--wk-ink)', time: dtx ? when(dtx.at) : '', kind: dtx ? ({ gift: '轉贈', recv: '收到轉贈', task: '任務獎勵', top: '儲值', shop: '購買', code: '兌換碼', eats: '外賣', refund: '退款' })[dtx.kind] || '其他' : '', id: dtx ? dtx.id : '', again: !!(dtx && dtx.kind === 'gift' && dtx.who) },
       dtAgain: () => { const x = dtx; if (!x) return; this.setState({ sheet: 'gift', gf: { who: x.who, amt: String(Math.abs(x.amt)), msg: '', ph: 'form', bad: Math.abs(x.amt) > this.state.coins } }); },
       cg: (() => {
         const c = s.charge, ph = c ? c.ph : 'none', on = !!c, burst = ph === 'burst' || ph === 'fly', low = !!(c && c.low);
@@ -481,7 +481,7 @@ class Component extends DCLogic {
         let di = 0;
         return {
           op: on && ph !== 'fly' ? 1 : 0, vis: on ? 'visible' : 'hidden', title: burst ? '儲值成功' : '儲值中',
-          bgGlow: burst ? 'rgba(255,214,150,.42)' : 'rgba(143,170,255,.3)', rayOp: burst ? 0.95 : (ph === 'charge' ? 0.3 : 0),
+          bgGlow: burst ? 'rgba(230,200,150,.3)' : 'var(--wk-acc-soft)', rayOp: burst ? 0.95 : (ph === 'charge' ? 0.3 : 0),
           off: ph === 'pre' || ph === 'none' ? '728.8' : '0', ringDur: low ? '.4s' : '1.65s', ringS: burst ? 1.18 : 1, ringOp: burst ? 0 : 1,
           charging: on && ph === 'charge' && !low, burst: on && burst && !low,
           dots: Array.from({ length: 18 }, (_, i) => { const a = i / 18 * Math.PI * 2 + rnd() * 0.3, r = 150 + rnd() * 60; return { x: (Math.cos(a) * r).toFixed(0), y: (Math.sin(a) * r).toFixed(0), s: (3 + rnd() * 4).toFixed(1), c: PAL[i % 5], dur: (0.9 + rnd() * 0.5).toFixed(2), del: (-rnd() * 1.2).toFixed(2) }; }),
@@ -490,12 +490,12 @@ class Component extends DCLogic {
           edges: Array.from({ length: 13 }, (_, i) => ({ z: (-6 + i).toFixed(1) })),
           spin: burst ? 3.2 : 1.1,
           coinT: ph === 'fly' ? 'translateY(-250px) scale(.28)' : (burst ? 'scale(1.22)' : (ph === 'pre' ? 'scale(.4)' : 'scale(1)')), coinTr: ph === 'fly' ? '.6s cubic-bezier(.6,0,.8,.4)' : '.7s cubic-bezier(.3,1.6,.45,1)', coinOp: ph === 'fly' ? 0 : 1,
-          kick: burst ? '儲值成功' : '正在儲值', kickC: burst ? '#FFE1A8' : '#9FCAFF',
+          kick: burst ? '儲值成功' : '正在儲值', kickC: burst ? 'var(--wk-warn)' : 'var(--wk-acc)',
           amtOp: burst ? 1 : 0.35, amtS: burst ? 1 : 0.9,
           digits: amtStr.split('').map((ch, i) => { const isD = /\d/.test(ch); const d = isD ? +ch : 0; if (isD) di++; return { c: ch, isD, isS: !isD, y: burst ? -(10 + d) * 52 : 0, del: (0.06 * di).toFixed(2) }; }),
           sub: burst ? '已加進你的錢包 · 示範，不會扣款' : (c ? c.n.toLocaleString('en-US') + ' 虹幣' + (c.bonus ? ' + 加贈 ' + c.bonus : '') : ''),
           stepOp: burst ? 0 : 1,
-          steps: ['連線到 WARMTH 錢包', '確認儲值方案', '把虹幣存進去'].map((n, i) => { const done = c && c.step > i + 1, cur = c && c.step === i + 1; return { n, c: done ? '#9FE6C8' : (cur ? '#EAF1FF' : '#5E6F99'), bg: done ? '#7FE3BD' : (cur ? 'rgba(143,192,255,.6)' : 'rgba(255,255,255,.1)'), ck: done ? 1 : 0 }; }),
+          steps: ['連線到 WARMTH 錢包', '確認儲值方案', '把虹幣存進去'].map((n, i) => { const done = c && c.step > i + 1, cur = c && c.step === i + 1; return { n, c: done ? 'var(--wk-ok)' : (cur ? 'var(--wk-ink)' : 'var(--wk-ink-3)'), bg: done ? 'var(--wk-ok)' : (cur ? 'var(--wk-acc)' : 'var(--wk-line-2)'), ck: done ? 1 : 0 }; }),
           hint: burst ? '點一下繼續' : '點一下略過', hintOp: on && ph !== 'fly' ? 1 : 0
         };
       })(),

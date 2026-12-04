@@ -1205,9 +1205,9 @@
         var f = "'WarmthSans', -apple-system, 'PingFang TC', 'Noto Sans TC', sans-serif";
         var lt = typeof inst.wallLight === 'function' ? inst.wallLight() : false, k = (+st.op || 100) / 100;
         return { dark: !lt, box: '--wr: ' + Math.min(+st.r || 24, 24) + 'px; --wi: var(--hw-ink); --ws: var(--hw-sub); --wa: var(--hw-acc); --wl: var(--hw-line); --wf: ' + f + '; --wts: none' +
-          '; background: rgba(var(--hw-rgb), ' + (0.6 * k).toFixed(3) + ')' +
+          '; background: rgba(var(--hw-rgb), ' + (0.74 * k).toFixed(3) + ')' +
           '; box-shadow: var(--hw-edge), var(--hw-shadow)' +
-          '; backdrop-filter: var(--wk-glass-blur); -webkit-backdrop-filter: var(--wk-glass-blur); outline: none; outline-offset: -7px' };
+          '; backdrop-filter: none; -webkit-backdrop-filter: none; outline: none; outline-offset: -7px' };  // 小組件會重複、跟著翻頁：不做背景模糊（iPhone 滑動會卡）
       };
     }
     window.addEventListener('storage', function (e) { if (e.key === 'warmth.intro.settings' || e.key === 'warmth.dream.ui' || e.key === 'warmth.ui.tone') { if (W.refresh) W.refresh(); } });

@@ -26,7 +26,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 button:active,a.app:active,a.wid:active{transform:scale(.94)}
 a.app,a.wid{transition:transform .2s cubic-bezier(.2,.8,.2,1)}
 input{font:inherit;color:inherit}input::placeholder{color:var(--wk-ink-3)}
-.ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
+.ns{scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}.ns::-webkit-scrollbar{display:none}
 .hw{font-family:'Iansui','Noto Sans TC',serif}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* 主畫面上的字、Dock、圖示底、預設玻璃小組件跟著「桌布」的深淺（不是系統配色）：深桌布＝深色玻璃＋霧白字；淺桌布（霧等）＝磨砂白玻璃＋白細邊＋灰藍墨字 */
@@ -44,18 +44,18 @@ html[data-wos-tone="ocean"]{--mw-a:rgba(61, 122, 144,.42);--mw-b:rgba(150, 200, 
 .hroot.lt .tile>svg{stroke:var(--hw-sub);stroke-width:1.6}
 /* 霧桌布的水彩暈與紙紋（feTurbulence，不用外部圖片） */
 .hroot.wmist::before{content:'';position:absolute;inset:0;pointer-events:none;background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .4 0 0 0 0 .5 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E") 0 0/180px 180px,url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='844' preserveAspectRatio='none'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0045 .009' numOctaves='4' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .56 0 0 0 0 .64 2.4 0 0 0 -1.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;opacity:.6}
-.gls{background:var(--wk-glass);backdrop-filter:var(--wk-glass-blur);-webkit-backdrop-filter:var(--wk-glass-blur);box-shadow:var(--wk-edge),0 6px 18px -10px rgba(40,60,90,.3);color:var(--wk-ink)}
+.gls{background:var(--wk-glass);box-shadow:var(--wk-edge),0 6px 18px -10px rgba(40,60,90,.3);color:var(--wk-ink)}
 .gw{background:var(--hglass);backdrop-filter:var(--wk-glass-blur);-webkit-backdrop-filter:var(--wk-glass-blur);box-shadow:var(--hw-edge),var(--hw-shadow)}
 .gbtn{background:var(--wk-surface-solid);box-shadow:inset 0 0 0 1px var(--wk-line-2);color:var(--wk-ink)}
 .pbtn{background:var(--wk-btn);color:var(--wk-btn-ink);box-shadow:none}
-.tile{position:relative;width:62px;height:62px;border-radius:18px;display:flex;align-items:center;justify-content:center;background-color:var(--htile);backdrop-filter:var(--wk-glass-blur);-webkit-backdrop-filter:var(--wk-glass-blur);box-shadow:var(--hw-edge),0 8px 20px -12px rgba(30,44,62,.4)}
+.tile{position:relative;width:62px;height:62px;border-radius:18px;display:flex;align-items:center;justify-content:center;background-color:var(--htile);box-shadow:var(--hw-edge),0 8px 20px -12px rgba(30,44,62,.4)}
 .app{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;font-weight:500;letter-spacing:.02em;min-height:44px;color:var(--hink);text-shadow:var(--hsh)}
 .bdg{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:var(--wk-acc);color:#FFFFFF;font-size:11.5px;font-weight:600;line-height:20px;text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 1.5px var(--wk-surface-solid);text-shadow:none}
 .kick{font-size:13px!important;line-height:18px;font-weight:500;letter-spacing:0;color:var(--wk-ink-2)}
 .gt{color:var(--wk-ink);font-family:var(--wk-serif);font-weight:700;letter-spacing:.02em}
 .key{width:76px;height:76px;border-radius:38px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow);color:var(--wk-ink)}
 .key:active{background:var(--wk-surface-2)}
-.cbtn{width:72px;height:72px;border-radius:36px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.12);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.2);color:#FFFFFF}
+.cbtn{width:72px;height:72px;border-radius:36px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.2);color:#FFFFFF}
 .hm{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .hm a,.hm button{-webkit-user-drag:none;-webkit-touch-callout:none}
 .sw{position:relative;width:51px;height:31px;flex:none;border-radius:16px;transition:background .3s}
@@ -78,7 +78,7 @@ html[data-wos-tone="ocean"]{--mw-a:rgba(61, 122, 144,.42);--mw-b:rgba(150, 200, 
 .rip{animation:rip 2.2s ease-out infinite}.rip2{animation-delay:1.1s}.wave{animation:wave 1.6s ease-out infinite}.wave2{animation-delay:.55s}.wave3{animation-delay:1.1s}
 .nudge{animation:nudge 2.2s ease-in-out infinite}.glowp{position:relative;box-shadow:0 14px 30px -10px rgba(52,211,153,.6)}.glowp::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:rgba(52,211,153,.5);pointer-events:none;animation:glowpR 1.8s ease-out infinite}.glowp.gpd::after{animation-name:glowpD}:has(> .glowp),:has(> .mphere){isolation:isolate}@keyframes glowpR{0%,100%{transform:none;opacity:1}50%{transform:scale(1.368);opacity:0}}@keyframes glowpD{0%,100%{transform:none;opacity:1}50%{transform:scale(5);opacity:0}}.bob{animation:bob 3.4s ease-in-out infinite}.tw{animation:tw 3.4s ease-in-out infinite}
 .d1{animation:dot 1.2s infinite}.d2{animation:dot 1.2s .2s infinite}.d3{animation:dot 1.2s .4s infinite}
-.fmg{position:absolute;left:4px;top:-9px;width:80px;height:80px;border-radius:26px;background:var(--hglass);box-shadow:var(--wk-edge),0 10px 24px -12px rgba(40,60,90,.4);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);pointer-events:none;transition:opacity .25s,transform .4s cubic-bezier(.3,1.5,.5,1)}
+.fmg{position:absolute;left:4px;top:-9px;width:80px;height:80px;border-radius:26px;background:var(--hglass);box-shadow:var(--wk-edge),0 10px 24px -12px rgba(40,60,90,.4);pointer-events:none;transition:opacity .25s,transform .4s cubic-bezier(.3,1.5,.5,1)}
 .fmini{display:grid;grid-template-columns:repeat(3,14px);grid-template-rows:repeat(3,14px);gap:3px;width:48px;height:48px;align-content:start}
 .fmini i{display:flex;align-items:center;justify-content:center;border-radius:4.5px;background:rgba(var(--hw-rgb),.9);box-shadow:inset 0 0 0 .5px var(--hw-line)}
 .hroot.lt .fmini svg{stroke:var(--hw-sub)}
@@ -1033,7 +1033,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
   </div>
 
   <div role="dialog" aria-modal="true" aria-label="{{fo.aria}}" style="position: absolute; inset: 0; visibility: {{fo.vis}}; transition: visibility .45s">
-    <button aria-label="關閉資料夾" sc-camel-on-click="{{fo.close}}" style="position: absolute; inset: 0; background: rgba(var(--hw-rgb), .3); backdrop-filter: blur(26px) saturate(1.2); -webkit-backdrop-filter: blur(26px) saturate(1.2); opacity: {{fo.op}}; transition: opacity .4s"></button>
+    <button aria-label="關閉資料夾" sc-camel-on-click="{{fo.close}}" style="position: absolute; inset: 0; background: rgba(var(--hw-rgb), .3); backdrop-filter: {{fo.bf}}; -webkit-backdrop-filter: {{fo.bf}}; opacity: {{fo.op}}; transition: opacity .4s"></button>
     <div style="position: absolute; left: 36px; right: 36px; top: {{fo.ty}}px; opacity: {{fo.op}}; transform: {{fo.tt}}; transition: opacity .35s, transform .45s cubic-bezier(.2,.9,.2,1)">
       <label for="fdname" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">資料夾名稱</label>
       <input id="fdname" class="fdin" maxlength="12" value="{{fo.n}}" sc-camel-on-input="{{fo.onN}}" sc-camel-on-key-down="{{fo.key}}" placeholder="資料夾" autocomplete="off">
@@ -1700,7 +1700,8 @@ class Component extends DCLogic {
     }
     else if (st.sk === 'night') { bg = 'linear-gradient(160deg, rgba(34,38,60,' + (0.94 * k).toFixed(3) + '), rgba(10,12,26,' + (0.96 * k).toFixed(3) + '))'; sh = '0 16px 34px -16px rgba(0,0,0,.75), inset 0 0 0 1px rgba(255,255,255,.08)'; }
     // 預設玻璃：跟著桌布深淺（淺桌布＝磨砂白玻璃＋白細邊＋灰藍墨字，深桌布＝深色玻璃＋霧白字；變數在 .hroot）
-    else { gl = true; bg = 'rgba(var(--hw-rgb), ' + (0.6 * k).toFixed(3) + ')'; bl = 'var(--wk-glass-blur)'; sh = 'var(--hw-edge), var(--hw-shadow)'; dark = !this.wallLight(); }
+    else { gl = true; bg = 'rgba(var(--hw-rgb), ' + (0.74 * k).toFixed(3) + ')'; sh = 'var(--hw-edge), var(--hw-shadow)'; dark = !this.wallLight(); }
+    bl = 'none'; // 小工具會重複、跟著翻頁，不做背景模糊（iPhone 每層都要重算，會滑不動）
     if (st.ink === 'light') dark = true; else if (st.ink === 'dark') dark = false;
     if (gl && st.ink !== 'light' && st.ink !== 'dark') return { dark, box: '--wr: ' + st.r + 'px; --wi: var(--hw-ink); --ws: var(--hw-sub); --wa: ' + (st.c ? c : 'var(--hw-acc)') + '; --wl: var(--hw-line); --wf: ' + f + '; --wts: none; background: ' + bg + '; box-shadow: ' + sh + '; backdrop-filter: ' + bl + '; -webkit-backdrop-filter: ' + bl + '; outline: none; outline-offset: -7px' };
     const ink = dark ? '#F4F7FF' : (st.sk === 'paper' ? '#4A3A33' : '#272233'), sub = dark ? 'rgba(234,241,255,.68)' : (st.sk === 'paper' ? '#8A7468' : 'rgba(39,34,51,.62)');
@@ -2420,7 +2421,7 @@ class Component extends DCLogic {
     const foF = s.fo ? s.F[s.fo] : null, foOn = !!foF, foAt = foOn ? this.where(s.L, s.fo) : null, foQ = foAt ? this.xy(foAt, s.L) : { x: 151, y: 380 };
     const foRows = foOn ? Math.ceil(foF.apps.length / 3) : 1, foH = 28 + foRows * 104, foPy = Math.round(420 - foH / 2), foDx = (foQ.x + 44 - 195).toFixed(1), foDy = (foQ.y + 31 - (foPy + foH / 2)).toFixed(1);
     const fo = {
-      vis: foOn ? 'visible' : 'hidden', op: foOn ? 1 : 0, aria: foOn ? '資料夾「' + foF.n + '」' : '資料夾',
+      vis: foOn ? 'visible' : 'hidden', op: foOn ? 1 : 0, bf: foOn ? 'blur(26px) saturate(1.2)' : 'none', aria: foOn ? '資料夾「' + foF.n + '」' : '資料夾',
       pt: foOn ? 'none' : 'translate(' + foDx + 'px, ' + foDy + 'px) scale(.2)', py: foPy, ty: foPy - 74, tt: foOn ? 'none' : 'translateY(10px)', by: foPy + foH + 22,
       n: s.foN, onN: (e) => this.setState({ foN: String((e && e.target ? e.target.value : '') || '').slice(0, 12) }),
       key: (e) => { if (e && e.key === 'Enter' && !(e.nativeEvent && e.nativeEvent.isComposing)) { e.preventDefault(); this.closeFolder(); } },

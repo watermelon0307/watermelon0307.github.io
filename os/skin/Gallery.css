@@ -29,7 +29,7 @@ html.wk #igroot[data-hall="midnight"] .igu-tools {
   left: 12px; right: 12px; top: 694px; height: 58px; padding: 5px; gap: 2px; border-radius: 20px;
   background: var(--u-tip);
   box-shadow: inset 0 0 0 1px var(--u-line);
-  -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 html.wk #igroot[data-hall="midnight"] .igu-tools::before { content: none; }
 html.wk #igroot[data-hall="midnight"] .igu-tools .ig-tool { position: relative; height: 48px; padding-top: 0; justify-content: center; border-radius: 14px; color: var(--u-dim); font: 600 13px/1 var(--wk-sans); letter-spacing: 0; }

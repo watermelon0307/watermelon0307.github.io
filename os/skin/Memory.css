@@ -10,7 +10,8 @@ html.wk #mroot {
   color: var(--wk-ink); font-family: var(--wk-sans);
 }
 html.wk #mroot .mm-space { background: var(--wk-bg); }
-html.wk #mroot #mstars { opacity: .35; }
+/* 星點是淡白色，淺色的霧底上看不見，卻還是整張畫布在重畫；淺色模式直接藏起來（memory.js 看到畫布藏起來就不畫），夜裡才顯示 */
+html.wk:not(.wk-night) #mroot #mstars { display: none; }
 html.wk.wk-night #mroot #mstars { opacity: .5; }
 html.wk #mroot .mm-view.mm-in > * { animation-duration: .24s; }
 @keyframes mmIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

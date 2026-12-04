@@ -1,0 +1,118 @@
+// 系統配色的色調：只在這裡改，然後跑 `node tools/skin/tones.mjs`。
+// 會寫進三個地方（值必須一樣，所以不要手改那三處）：
+//   warmth-os.css          外殼自己的畫面   :root[data-wos-tone="…"]
+//   preview/warmth-os.css  上面那份的鏡像
+//   os/bridge.js           每個 App 畫面    html.wk[data-wos-tone="…"]（TONE_CSS 字串）
+// 不用 filter（整個視窗套濾鏡在 iPhone 上捲動會卡）：色調只換變數。
+// 紫藤、琥珀、海藍＝在「霧」上換底色與主色；櫻粉、薄荷＝完整的糖果主題（自己的底紋、字色、按鈕與內陰影）。
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+// 在霧上只換幾個變數的淡色調
+const tint = (bg0, bg1, wash, acc, rgb) => ({
+  '--wk-bg0': bg0, '--wk-bg1': bg1,
+  '--wk-bg': `radial-gradient(90% 46% at 82% 0%, rgba(${wash}, .4), transparent 72%), linear-gradient(180deg, ${bg1} 0%, ${bg0} 100%)`,
+  '--wk-acc': acc, '--wk-acc-2': acc, '--wk-acc-fill': acc, '--wk-acc-soft': `rgba(${rgb}, .12)`,
+  '--wk-surface-2': `rgba(${rgb}, .08)`, '--wk-well': `rgba(${rgb}, .1)`, '--wk-line': `rgba(${rgb}, .12)`, '--wk-line-2': `rgba(${rgb}, .2)`,
+});
+
+// 底紋：很淡、靜態的 SVG（有固定寬高，所以放進 background／background-image 都會自己平鋪）
+const svg = (body) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'>${body}</svg>`).replace(/%20/g, ' ').replace(/%3D/g, '=').replace(/%3A/g, ':').replace(/%2F/g, '/').replace(/%2C/g, ',')}")`;
+const star = (x, y, r, rot, fill, op) => {
+  let d = '';
+  for (let i = 0; i < 10; i++) {
+    const a = (Math.PI / 5) * i - Math.PI / 2 + (rot * Math.PI) / 180, rr = i % 2 ? r * 0.5 : r;
+    d += (i ? 'L' : 'M') + (x + Math.cos(a) * rr).toFixed(1) + ' ' + (y + Math.sin(a) * rr).toFixed(1);
+  }
+  return `<path d='${d}Z' fill='${fill}' stroke='${fill}' stroke-width='${(r * 0.34).toFixed(1)}' stroke-linejoin='round' opacity='${op}'/>`;
+};
+const spark = (x, y, r, fill, op) => `<path d='M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z' fill='${fill}' opacity='${op}'/>`;
+const dot = (x, y, r, fill, op) => `<circle cx='${x}' cy='${y}' r='${r}' fill='${fill}' opacity='${op}'/>`;
+
+const STARS = svg(
+  star(34, 42, 7, 12, '#FFB7CF', 0.5) + star(150, 26, 4.5, -18, '#FFC6D9', 0.55) + star(206, 96, 8, 24, '#FFB7CF', 0.38) +
+  star(92, 132, 5, 8, '#FFC6D9', 0.5) + star(28, 190, 4, -10, '#FFB7CF', 0.45) + star(168, 198, 6.5, 16, '#FFC6D9', 0.42) +
+  dot(112, 62, 2, '#FFB7CF', 0.45) + dot(224, 170, 1.8, '#FFB7CF', 0.4) + dot(70, 226, 2, '#FFC6D9', 0.45) + dot(186, 142, 1.5, '#FFB7CF', 0.4));
+const SPARKS = svg(
+  spark(40, 46, 8, '#A9E3CC', 0.5) + spark(160, 30, 5, '#B9EAD7', 0.55) + spark(206, 104, 9, '#A9E3CC', 0.36) +
+  spark(94, 138, 5.5, '#B9EAD7', 0.5) + spark(30, 196, 4.5, '#A9E3CC', 0.45) + spark(170, 200, 7, '#B9EAD7', 0.42) +
+  dot(114, 66, 2.2, '#A9E3CC', 0.5) + dot(222, 172, 1.8, '#A9E3CC', 0.42) + dot(72, 228, 2.2, '#B9EAD7', 0.5) + dot(134, 104, 1.6, '#A9E3CC', 0.42));
+
+// 完整的糖果主題：自己的底、字、主色、按鈕、內陰影
+const candy = (o) => ({
+  '--wk-bg0': o.bg0, '--wk-bg1': o.bg1, '--wk-bg2': '#FFFFFF',
+  '--wk-bg': `${o.pattern}, radial-gradient(90% 46% at 82% 0%, rgba(${o.wash}, .5), transparent 72%), linear-gradient(180deg, ${o.bg1} 0%, ${o.bg0} 100%)`,
+  '--wk-surface': 'rgba(255, 255, 255, .9)', '--wk-surface-2': `rgba(${o.fillRgb}, .1)`, '--wk-surface-solid': '#FFFFFF', '--wk-surface-solid-2': o.solid2,
+  '--wk-line': `rgba(${o.accRgb}, .14)`, '--wk-line-2': `rgba(${o.accRgb}, .24)`,
+  '--wk-edge': 'inset 0 0 0 1px rgba(255, 255, 255, .92)',
+  '--wk-shadow': `0 10px 26px -18px rgba(${o.shadeRgb}, .5)`, '--wk-float-shadow': `0 14px 34px -16px rgba(${o.shadeRgb}, .5)`,
+  '--wk-glass': o.glass,
+  '--wk-ink': o.ink, '--wk-ink-2': o.ink2, '--wk-ink-3': o.ink3,
+  '--wk-acc': o.acc, '--wk-acc-2': o.acc, '--wk-acc-fill': o.fill, '--wk-acc-soft': `rgba(${o.fillRgb}, .15)`,
+  '--wk-acc-grad': `linear-gradient(${o.btn}, ${o.btn})`, '--wk-acc-ink': '#FFFFFF',
+  '--wk-btn': o.btn, '--wk-btn-ink': '#FFFFFF',
+  '--wk-bad': o.bad, '--wk-bad-soft': o.badSoft, '--wk-scrim': o.scrim,
+  '--wk-r': '26px', '--wk-r-sm': '18px', '--wk-btn-r': '999px',
+  // 材質：凹槽深一點、鼓起的膠囊亮一點（像果凍）
+  '--wk-well': `rgba(${o.fillRgb}, .13)`, '--wk-cap': '#FFFFFF',
+  '--wk-inset': `inset 0 2px 5px rgba(${o.deepRgb}, .2), inset 0 -1.5px 0 rgba(255, 255, 255, .95)`,
+  '--wk-inset-deep': `inset 0 4px 9px rgba(${o.deepRgb}, .3), inset 0 -2px 0 #FFFFFF`,
+  '--wk-puff': `inset 0 -3px 5px rgba(${o.shadeRgb}, .2), inset 0 2px 0 #FFFFFF, 0 4px 10px -4px rgba(${o.shadeRgb}, .45)`,
+  '--wk-btn-shadow': `inset 0 -5px 9px rgba(${o.btnDeepRgb}, .36), inset 0 2px 1px rgba(255, 255, 255, .42), 0 8px 16px -8px rgba(${o.shadeRgb}, .7)`,
+});
+
+const TONES = {
+  violet: tint('#ECE8F5', '#F6F4FA', '176, 160, 222', '#7468A8', '116, 104, 168'),
+  // 櫻粉＝草莓牛奶：奶白到淡粉、淡淡的星星、莓紅主色
+  sakura: candy({
+    bg0: '#FFE4EC', bg1: '#FFF6F9', wash: '255, 176, 203', pattern: STARS, solid2: '#FFEEF3', glass: 'rgba(255, 246, 249, .8)',
+    ink: '#5B3644', ink2: '#8A5C6B', ink3: '#C596A6',
+    acc: '#C2336B', accRgb: '194, 51, 107', fill: '#E85F92', fillRgb: '232, 95, 146', btn: '#CE3B75',
+    shadeRgb: '214, 90, 140', deepRgb: '190, 60, 110', btnDeepRgb: '132, 16, 66',
+    bad: '#B4472B', badSoft: 'rgba(180, 71, 43, .1)', scrim: 'rgba(110, 48, 74, .3)',
+  }),
+  amber: tint('#F2EADF', '#FAF6F0', '224, 196, 156', '#9A7448', '154, 116, 72'),
+  // 薄荷＝薄荷牛奶：奶白到淡綠、淡淡的閃光、薄荷綠主色
+  mint: candy({
+    bg0: '#DDF3EA', bg1: '#F4FBF8', wash: '150, 222, 196', pattern: SPARKS, solid2: '#ECF8F3', glass: 'rgba(244, 251, 248, .8)',
+    ink: '#28443C', ink2: '#52736A', ink3: '#97B5AB',
+    acc: '#1A7A63', accRgb: '26, 122, 99', fill: '#2EA685', fillRgb: '46, 166, 133', btn: '#1B7F67',
+    shadeRgb: '40, 140, 112', deepRgb: '24, 112, 90', btnDeepRgb: '8, 70, 54',
+    bad: '#C25B55', badSoft: 'rgba(194, 91, 85, .1)', scrim: 'rgba(30, 70, 58, .3)',
+  }),
+  ocean: tint('#E2EEF2', '#F1F7F9', '150, 200, 220', '#3D7A90', '61, 122, 144'),
+};
+
+const block = (prefix) => Object.entries(TONES).map(([k, v]) =>
+  `${prefix}[data-wos-tone="${k}"] { ${Object.entries(v).map(([p, x]) => `${p}: ${x};`).join(' ')} }`);
+
+function patch(file, fn) {
+  const p = join(ROOT, file), a = readFileSync(p, 'utf8'), b = fn(a);
+  if (a !== b) writeFileSync(p, b);
+  console.log((a === b ? 'same    ' : 'updated ') + file);
+}
+
+// 外殼：整段色調（一行一個）換掉
+patch('warmth-os.css', (s) => {
+  const lines = s.split('\n'), keep = [], rows = block(':root');
+  let done = false;
+  for (const ln of lines) {
+    if (/^:root\[data-wos-tone="[a-z]+"\] \{/.test(ln)) { if (!done) { keep.push(...rows); done = true; } continue; }
+    keep.push(ln);
+  }
+  if (!done) throw new Error('warmth-os.css：找不到 :root[data-wos-tone] 那一段');
+  return keep.join('\n');
+});
+patch('preview/warmth-os.css', () => readFileSync(join(ROOT, 'warmth-os.css'), 'utf8'));
+
+// 每個 App 畫面：bridge.js 的 TONE_CSS 字串
+patch('os/bridge.js', (s) => {
+  const css = block('html.wk').join(' ');
+  const lit = "'" + css.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+  const re = /(\n\s*var TONE_CSS = )'(?:[^'\\\n]|\\.)*';/;
+  if (!re.test(s)) throw new Error('os/bridge.js：找不到 var TONE_CSS');
+  return s.replace(re, (m, a) => a + lit + ';');
+});

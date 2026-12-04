@@ -20,6 +20,12 @@ html.wk.wk-night #wd { --edge: rgba(200, 216, 236, .14); --halo: 0 0 16px rgba(6
 /* 頂部：38px 白玻璃圓鈕 */
 html.wk #wd .wd-rb { width: 38px; height: 38px; }
 
+/* 效能（iPhone）：3D 城市每一格都在重畫，疊在上面的每一層毛玻璃也要每一格重算。
+   地圖上的地名標籤（一次幾十個）、頂部兩顆圓鈕、行李小遊戲的底板（本來就 94% 不透明）都不模糊；毛玻璃只留右側鏡頭切換與底部敘事卡 */
+html.wk #wd .wd-lb, html.wk #wg .wg-sheet { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk #wd .wd-rb { background: var(--glass2); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk #wd[data-phase=night] .wd-rb, html.wk #wd[data-phase=dusk].late .wd-rb { background: var(--solid); }
+
 /* 右側鏡頭切換：選中＝白色小膠囊 */
 html.wk #wd #wd-cams button.on { box-shadow: 0 1px 3px rgba(40, 54, 72, .14); }
 
