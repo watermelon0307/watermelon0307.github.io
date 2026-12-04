@@ -229,6 +229,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       <sc-if value="{{tl.kbLoad}}" hint-placeholder-val="{{false}}"><iframe id="sdtool-keyboard" title="鍵盤" src="Keyboard.dc.html?embed=1" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; background: transparent; display: {{tl.kbDisp}}"></iframe></sc-if>
     </div>
     <div id="sdpanel" class="ns" style="flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 30px; display: {{tl.panelDisp}}">
+      <sc-if value="{{dn.on}}" hint-placeholder-val="{{false}}"><div class="draftnote" role="status"><span>已接回上次沒套用的修改</span><button type="button" class="dn-drop" sc-camel-on-click="{{dn.drop}}">捨棄</button><button type="button" class="dn-x" sc-camel-on-click="{{dn.x}}" aria-label="關閉提示"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-if>
       <sc-if value="{{pn.theme}}" hint-placeholder-val="{{true}}"><div class="in">
   <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">介面風格</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-3); margin: -4px 2px 12px">整支手機都會換。聊天室可以到「聊天室」另外挑風格。</div>
   <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
@@ -1244,6 +1245,16 @@ class Component extends DCLogic {
       if (raw) { const o = JSON.parse(raw); if (o && typeof o === 'object' && o.tpl) { patch.tok = this.sanitize(o).tok; patch.applied = JSON.stringify(patch.tok); } }
     } catch (e) {}
     if (!patch.tok) { const id = ls && ls.getItem('warmth.theme'); if (id && this.TPL.some((x) => x.id === id)) { patch.tok = this.fromTpl(id); patch.applied = JSON.stringify(patch.tok); } }
+    // 上次沒按套用就離開：接回草稿（warmth.studio.draft），提示一聲；真正套用中的主題（warmth.tokens）不動
+    this._base = patch.applied || JSON.stringify(patch.tok || this.state.tok);
+    try {
+      const d = JSON.parse((ls && ls.getItem('warmth.studio.draft')) || 'null');
+      if (d && d.v === 1 && d.tok && typeof d.tok === 'object' && d.tok.tpl) {
+        const tk = this.sanitize(d.tok).tok;
+        if (JSON.stringify(tk) !== this._base) { patch.tok = tk; patch.dnOn = true; } else ls.removeItem('warmth.studio.draft');
+      }
+    } catch (e) { /* 草稿壞了就不接 */ }
+    this._draftJ = JSON.stringify(patch.tok || this.state.tok);
     try { const sc = JSON.parse((ls && ls.getItem('warmth.schemes')) || '[]'); patch.schemes = Array.isArray(sc) ? sc.filter((x) => x && x.tok && x.n).slice(0, 12) : []; } catch (e) { patch.schemes = []; }
     try { const w = JSON.parse((ls && ls.getItem('warmth.wallpaper')) || 'null'); if (w && w.bg) patch.photo = String(w.bg); } catch (e) {}
     patch.lowpower = !!(ls && ls.getItem('warmth.lowpower') === '1');
@@ -1264,6 +1275,8 @@ class Component extends DCLogic {
     this._onTone = (e) => { if (!e || !e.key || e.key === 'warmth.ui.tone') { const k = this.curTone(); if (k !== this.state.uiTone) this.setState({ uiTone: k }); } };
     window.addEventListener('storage', this._onTone); document.addEventListener('wos:shown', this._onTone);
     this.toneCss(0);
+    this._flushDraft = () => { if (this._dt) this.writeDraft(); };
+    window.addEventListener('pagehide', this._flushDraft);
     ['wos:shown', 'wos:uncovered'].forEach((ev) => document.addEventListener(ev, this._onLink));
     // 整個畫面本身不捲動（overflow: hidden）；裡面的工具把輸入框帶進視野時，瀏覽器可能把它捲走又捲不回來，這裡釘回原位
     this._onScr = (e) => { const el = e.target; if (el && el.id === 'sdroot' && (el.scrollTop || el.scrollLeft)) { el.scrollTop = 0; el.scrollLeft = 0; } };
@@ -1284,12 +1297,17 @@ class Component extends DCLogic {
   componentDidUpdate(pp, ps) { if (!ps) return; pp = pp || {};
     if (!ps) return;
     const s = this.state;
+    // 草稿：主題一有變動（停手 0.6 秒）就記下來；跟套用中的一樣（剛套用、復原到底、捨棄）就清掉
+    const tj = JSON.stringify(s.tok);
+    if (tj !== this._draftJ || s.applied !== this._draftA) { this._draftJ = tj; this._draftA = s.applied; clearTimeout(this._dt); this._dt = setTimeout(() => this.writeDraft(), 600); }
     if (s.mode === 'creator' && s.ctab === 'material') {
       const k = [s.mt.shape, s.mt.bevel, s.mt.thick].join('|');
       if (k !== this._mapKey && !this._mapPending) { this._mapPending = true; this.later(() => { this._mapPending = false; this.genMap(); }, 50); }
     }
   }
   componentWillUnmount() {
+    if (this._dt) this.writeDraft();
+    window.removeEventListener('pagehide', this._flushDraft);
     this.timers.forEach((t) => clearTimeout(t)); this.timers = [];
     window.removeEventListener('hashchange', this._onHash); window.removeEventListener('storage', this._onLink); window.removeEventListener('message', this._onTool);
     window.removeEventListener('storage', this._onTone); document.removeEventListener('wos:shown', this._onTone);
@@ -1315,6 +1333,20 @@ class Component extends DCLogic {
     this.setState(p);
     const sl = this.SLIDEMAP[w.tab]; if (sl != null) this.goSlide(sl);
     this.panelTop();
+  }
+  // ---------- 草稿（warmth.studio.draft）：還沒套用的主題修改，離開工作室也留著；套用或捨棄就清掉 ----------
+  writeDraft() {
+    clearTimeout(this._dt); this._dt = 0;
+    const s = this.state, tj = JSON.stringify(s.tok), base = s.applied || this._base, ls = this.ls();
+    try { if (tj !== base) ls.setItem('warmth.studio.draft', JSON.stringify({ v: 1, at: Date.now(), tok: s.tok })); else ls.removeItem('warmth.studio.draft'); } catch (e) { /* 存不了就算了 */ }
+    if (tj === base && s.dnOn) this.setState({ dnOn: false });
+  }
+  dropDraft() {
+    clearTimeout(this._dt); this._dt = 0;
+    try { this.ls().removeItem('warmth.studio.draft'); } catch (e) { /* 略過 */ }
+    let tok = null; try { tok = JSON.parse(this.state.applied || this._base); } catch (e) { tok = null; }
+    if (tok) { this._forked = false; this.setState({ tok, hist: [], dnOn: false }); this.fontLoad(tok.font); }
+    this.toastMsg('已捨棄沒套用的修改');
   }
   // ---------- 系統配色（warmth.ui.tone）：跟以前設定裡的那一排做的事一模一樣——存起來（霧＝不存），再叫這一頁的 bridge.js 換；外殼和別的畫面收到 storage 事件自己換 ----------
   TONES = [['mist', '霧', '預設的淺色：霧白底、霧藍主色'], ['night', '夜', '柔和的深灰藍，晚上看不刺眼'], ['deep', '深夜', '更暗的墨藍黑，適合關燈以後'],
@@ -2275,7 +2307,7 @@ class Component extends DCLogic {
       toast: { t: tst ? 'translateY(0)' : 'translateY(-24px)', op: tst ? 1 : 0, text: tst ? tst.text : s.toastLast },
       pv, cv, pl, cp, dk,
       pn: { theme: quick && tab === 'theme', color: quick && tab === 'color', wall: quick && tab === 'wall', font: quick && tab === 'font', chat: quick && tab === 'chat', bubble: !quick && tab === 'bubble', material: !quick && tab === 'material', comp: !quick && tab === 'comp', desk: !quick && tab === 'desk', player: !quick && tab === 'player', asset: !quick && tab === 'asset', scheme: !quick && tab === 'scheme' },
-      tn, themes, swatches, colSl, acHex: t.accent.toUpperCase(), pickWall: () => this.pickFromWall(), ac2Sw, modeChips, ctd,
+      tn, dn: { on: !!s.dnOn, drop: () => this.dropDraft(), x: () => this.setState({ dnOn: false }) }, themes, swatches, colSl, acHex: t.accent.toUpperCase(), pickWall: () => this.pickFromWall(), ac2Sw, modeChips, ctd,
       walls, wallSl, fontTargets, fontCard, fl, fontSl, icStyle, icShape,
       bindChips, subs, subX: subIdx * 100, sub: { style: s.chatSub === 'style', bubble: s.chatSub === 'bubble', frame: s.chatSub === 'frame', bg: s.chatSub === 'bg' }, chatNote,
       cstyles, cbubbles, frames, cbgs, goBubble: () => { this.setState({ mode: 'creator', ctab: 'bubble' }); this.goSlide(0); this.panelTop(); },

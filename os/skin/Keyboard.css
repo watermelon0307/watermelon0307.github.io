@@ -77,3 +77,10 @@ html.wk .S .fb[aria-pressed="true"] span { color: var(--wk-acc); }
 html.wk .S .sl b { color: var(--wk-ink-2); }
 html.wk .S :is(input, textarea)::placeholder { color: var(--wk-ink-3); }
 html.wk .S .swr { border-top-color: var(--wk-line); }
+/* 接回上次沒套用的修改（草稿 warmth.kb.draft）：浮在「預覽中」那條上面的一條安靜提示；捨棄＝取消預覽、回到目前套用中的皮膚 */
+.draftnote { position: absolute; left: 10px; right: 10px; z-index: 31; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 4px 4px 16px; border-radius: 16px; box-sizing: border-box; background: var(--wk-surface-solid, #fff); box-shadow: var(--wk-edge), var(--wk-float-shadow); color: var(--wk-ink); font-size: 13.5px; line-height: 1.4; }
+.draftnote span { flex: 1; min-width: 0; }
+.draftnote button { position: relative; flex: none; height: 36px; border: 0; border-radius: 18px; background: none; color: var(--wk-sel-ink, var(--wk-acc)); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.draftnote .dn-drop { padding: 0 12px; background: var(--wk-acc-soft); }
+.draftnote .dn-x { width: 36px; display: grid; place-items: center; color: var(--wk-ink-2); }
+.draftnote button::after { content: ""; position: absolute; inset: -4px; }

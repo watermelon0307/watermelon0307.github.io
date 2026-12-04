@@ -54,3 +54,10 @@ html.wk #sdroot .wos-xtab { color: var(--wk-ink-2) !important; background: var(-
 #sdroot .tone[aria-checked="true"] .tone-ck { opacity: 1; transform: none; }
 #sdroot .tone-n { display: block; margin: 12px 4px 0; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--wk-ink); }
 #sdroot .tone-d { display: -webkit-box; margin: 4px 4px 0; font-size: 12.5px; line-height: 18px; color: var(--wk-ink-2); -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* 接回上次沒套用的修改（草稿 warmth.studio.draft）：面板最上面一條安靜的提示；捨棄＝回到套用中的主題，× 只收起提示 */
+#sdroot .draftnote { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; min-height: 44px; padding: 4px 4px 4px 16px; border-radius: var(--wk-r-sm); box-sizing: border-box; background: var(--wk-acc-soft); color: var(--wk-ink); font-size: 13.5px; line-height: 1.4; }
+#sdroot .draftnote span { flex: 1; min-width: 0; }
+#sdroot .draftnote button { position: relative; flex: none; height: 36px; border-radius: 18px; color: var(--wk-sel-ink); font-size: 13.5px; font-weight: 600; }
+#sdroot .draftnote .dn-drop { padding: 0 12px; background: var(--wk-surface); }
+#sdroot .draftnote .dn-x { width: 36px; display: grid; place-items: center; color: var(--wk-ink-2); }
+#sdroot .draftnote button::after { content: ""; position: absolute; inset: -4px; }

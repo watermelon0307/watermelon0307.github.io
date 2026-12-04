@@ -88,3 +88,20 @@ html.wk #groot .g-dim { -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* 示範回覆提示條（文字不動）：粗體原本是淡黃字，淺色下看不見 → 跟著提示色；「去設定」的黃粉漸層換成實色鈕 */
 html.wk #groot .g-warn b { color: inherit; }
 html.wk #groot .g-warn button { background: var(--wk-surface-solid); color: var(--wk-ink); box-shadow: var(--wk-edge); }
+/* 寫給深色底的淡色字／深色底，在淺色色調下看不見的幾處 → 走變數（夜色結果相同） */
+html.wk #groot .g-cfoot { background: linear-gradient(0deg, var(--wk-bg1) 65%, transparent); }
+html.wk #groot .g-secrow b, html.wk #groot .g-act span { color: var(--wk-ink-2); }
+html.wk #groot .g-cbtn:not(.on) { color: var(--wk-ink-2); }
+html.wk #groot .g-iquick span { color: var(--wk-ink); }
+html.wk #groot :is(.g-ann, .g-pinbar, .g-chainbar) { color: var(--wk-ink); }
+html.wk #groot .g-act.bad, html.wk #groot .g-act.bad span { color: var(--wk-bad); }
+html.wk #groot .g-role.mu { color: var(--wk-bad); background: var(--wk-bad-soft); }
+/* 建群步驟條：軌道原本是白色 10%（淺色下看不到），目前這一步的外發光拿掉 */
+html.wk #groot .g-steps i:not(.on):not(.done) { background: var(--wk-line-2); }
+html.wk #groot .g-steps i.on { box-shadow: none; }
+/* 別人的泡泡原本是白色 7.5%：淺色色調下等於沒有底，訊息像浮在背景上 → 淺色時給實色表面（夜色不變；自己的泡泡是群組色，不動） */
+html.wk:not(.wk-night) #groot .g-msg:not(.me) .g-bub { background: var(--wk-surface-solid); box-shadow: var(--wk-edge); }
+/* 已選成員右上的移除小圓：原本深藍底＋深藍外圈（淺色下叉叉看不見） */
+html.wk #groot .g-chosen-i i { background: var(--wk-surface-solid); color: var(--wk-ink-2); box-shadow: 0 0 0 1px var(--wk-line-2); }
+/* 成員名字各自的顏色是給深色底挑的粉彩：淺色色調下往墨色壓深一半，仍分得出誰是誰（夜色不變） */
+html.wk:not(.wk-night) #groot :is(.g-name, .g-title-b) { color: color-mix(in srgb, var(--nc, var(--wk-sel-ink)) 50%, var(--wk-ink)); }
