@@ -2025,8 +2025,10 @@ class Component extends DCLogic {
     const cnt = {};
     [v.mine, v.theirs].forEach((id) => { if (id) cnt[id] = (cnt[id] || 0) + 1; });
     let win = null, max = 0;
-    v.cands.forEach((id) => { const n = cnt[id] || 0; if (n > max || (n === max && n > 0 && id === v.mine)) { win = id; max = n; } });
-    if (!win) win = v.cands[0];
+    const cs = v.cands.filter((id) => this.song(id));   // 找不到的歌（例如重開後還沒載回來的網易雲歌）不算
+    cs.forEach((id) => { const n = cnt[id] || 0; if (n > max || (n === max && n > 0 && id === v.mine)) { win = id; max = n; } });
+    if (!win) win = cs[0];
+    if (!win) { this.setRoom({ vote: this.newVote(R, s.cur) }); return; }
     const q = s.queue.filter((id) => id !== win);
     const at = Math.max(0, q.indexOf(s.cur)) + 1;
     q.splice(at, 0, win);
@@ -2041,6 +2043,7 @@ class Component extends DCLogic {
     if (!k) return;
     const W = this.WHO[k];
     const id = W.fav.find((x) => x !== s.cur && s.req[x] !== k) || W.fav[0];
+    if (!this.song(id)) return;
     const q = s.queue.filter((x) => x !== id);
     q.push(id);
     const req = Object.assign({}, s.req, { [id]: k });
@@ -2512,15 +2515,15 @@ class Component extends DCLogic {
       qn: s.queue.length,
       queue: s.queue.map((id, i) => { const x = this.song(id); if (!x) return null; const cur = id === s.cur, by = reqBy(id); return { i: cur ? '▶' : String(i + 1), nc: cur ? 'var(--ra)' : 'var(--rm)', play: () => this.play(id), cover: this.cover(x), tc: cur ? 'var(--ra)' : 'var(--rk)', t: x.t, a: x.a.join(' / '), by: by[0], byBg: RSV.dark ? by[1] : 'var(--rq)', byC: RSV.dark ? by[2] : 'var(--rk)', can: s.req[id] === 'me' && !cur, op: x.nc ? 0.5 : 1, del: () => { const req = Object.assign({}, this.state.req); delete req[id]; this.setState({ queue: this.state.queue.filter((y) => y !== id), req }); } }; }).filter(Boolean),
       savePl: () => this.setState({ sheet: 'savepl', sheetLast: 'savepl', plSrc: 'room', plName: '和' + (tw ? tw.name : '') + '一起聽 · ' + (new Date(Date.now()).getMonth() + 1) + '/' + new Date(Date.now()).getDate() }),
-      share: () => { const txt = '一起聽的歌單\n' + s.queue.map((id, i) => (i + 1) + '. ' + this.song(id).t + ' — ' + this.song(id).a.join(' / ')).join('\n'); try { navigator.clipboard.writeText(txt).then(() => this.flash('歌單文字已複製，可以貼給朋友'), () => this.flash('這個瀏覽器不讓複製')); } catch (e) { this.flash('這個瀏覽器不讓複製'); } },
+      share: () => { const txt = '一起聽的歌單\n' + s.queue.filter((id) => this.song(id)).map((id, i) => (i + 1) + '. ' + this.song(id).t + ' — ' + this.song(id).a.join(' / ')).join('\n'); try { navigator.clipboard.writeText(txt).then(() => this.flash('歌單文字已複製，可以貼給朋友'), () => this.flash('這個瀏覽器不讓複製')); } catch (e) { this.flash('這個瀏覽器不讓複製'); } },
       voteSub: totalV + ' 票 · 這首播完揭曉',
-      cands: v ? v.cands.map((id) => { const x = this.song(id), n = votes(id), on = v.mine === id; const voters = []; if (v.mine === id) voters.push({ m: '你', bg: 'linear-gradient(135deg, #8FD3FF, #A68FFF)', ink: '#06102A' }); if (v.theirs === id && tw) voters.push({ m: tw.mark, bg: tw.color, ink: tw.ink }); return { go: () => this.setRoom({ vote: Object.assign({}, this.state.room.vote, { mine: this.state.room.vote.mine === id ? null : id }) }), on: String(on), ring: on ? 'inset 0 0 0 1.5px var(--ra)' : 'inset 0 0 0 1px var(--rsep)', pct: totalV ? Math.round((n / totalV) * 100) : 0, cover: this.cover(x), t: x.t, a: x.a.join(' / '), voters, n }; }) : [],
+      cands: v ? v.cands.map((id) => { const x = this.song(id), n = votes(id), on = v.mine === id; if (!x) return null; const voters = []; if (v.mine === id) voters.push({ m: '你', bg: 'linear-gradient(135deg, #8FD3FF, #A68FFF)', ink: '#06102A' }); if (v.theirs === id && tw) voters.push({ m: tw.mark, bg: tw.color, ink: tw.ink }); return { go: () => this.setRoom({ vote: Object.assign({}, this.state.room.vote, { mine: this.state.room.vote.mine === id ? null : id }) }), on: String(on), ring: on ? 'inset 0 0 0 1.5px var(--ra)' : 'inset 0 0 0 1px var(--rsep)', pct: totalV ? Math.round((n / totalV) * 100) : 0, cover: this.cover(x), t: x.t, a: x.a.join(' / '), voters, n }; }).filter(Boolean) : [],
       voteEnd: () => this.resolveVote(false),
       msgs: R.chat.map((m, i) => ({ sys: m.k === 'sys', them: m.k === 'them', me: m.k === 'me', t: m.t, act: !!(m.act && !m.done), an: m.act ? m.act.n : '', go: () => this.doAct(i) })),
       typing: R.typing, chatEmpty: !R.chat.some((m) => m.k !== 'sys'),
       asks: [['rec', '推薦相似', 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z'], ['artist', '介紹歌手', 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 21a7.5 7.5 0 0 1 15 0'], ['story', '歌的故事', 'M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3zM9 9h6M9 13h4']].map((k) => ({ go: () => this.ask(k[0]), on: String(!!A && A.k === k[0]), ring: A && A.k === k[0] ? 'inset 0 0 0 1.5px var(--ra)' : 'inset 0 0 0 1px var(--rcb)', icon: k[2], n: k[1] })),
       aBusy: R.aBusy, aRec: !!A && A.k === 'rec', aText: !!A && A.k !== 'rec', aTitle: A && A.title ? A.title : '', aBody: A && A.body ? A.body : '',
-      recs: A && A.k === 'rec' ? A.ids.map((id, i) => { const x = this.song(id), inQ = s.queue.indexOf(id) >= 0; return { cover: this.cover(x), t: x.t + ' · ' + x.a.join(' / '), why: A.why[i], btn: inQ ? '已在佇列' : '加入', op: inQ ? 0.55 : 1, add: () => this.addReq(id, 'me') }; }) : [],
+      recs: A && A.k === 'rec' ? A.ids.map((id, i) => { const x = this.song(id), inQ = s.queue.indexOf(id) >= 0; if (!x) return null; return { cover: this.cover(x), t: x.t + ' · ' + x.a.join(' / '), why: A.why[i], btn: inQ ? '已在佇列' : '加入', op: inQ ? 0.55 : 1, add: () => this.addReq(id, 'me') }; }).filter(Boolean) : [],
       logs: logs.map((g, i) => { const w = W[g.who] || W.yan, open = R.expand === i; return { tog: () => this.setRoom({ expand: this.state.room.expand === i ? -1 : i }), open: String(open), bg: w.color, ink: w.ink, m: w.mark, date: fmtD(g.at), live: !!g.live, who: w.name, n: g.tracks.length, dur: Math.max(1, Math.round(g.dur / 60)) + ' 分鐘', rot: open ? 180 : 0, rows: open ? '1fr' : '0fr', tracks: g.tracks.map((id) => ({ n: (this.song(id) || { t: '?' }).t })) }; }),
       quick: ['這首好聽', '換下一首', '你來點一首', '暫停一下'].map((t) => ({ t, go: () => this.send(t) })),
       draft: R.draft, onDraft: (e) => this.setRoom({ draft: String(e.target.value).slice(0, 80) }), onKey: enter(() => this.send(this.state.room.draft)), send: () => this.send(this.state.room.draft), sendOp: R.draft.trim() ? 1 : 0.5,
