@@ -302,7 +302,15 @@ vec3 wEmis = vec3(0.0);
   } else if (st > 14.5 && st < 15.5) {
     float bar = step(0.5, fract(vUv2.x)), far = clamp(fwidth(vUv2.x) * 1.4, 0.0, 1.0);
     diffuseColor.rgb = mix(uRoadCol, diffuseColor.rgb, mix(bar, 0.5, far) * 0.92);
-  } else if (st > 11.5 && st < 12.5) { wEmis += diffuseColor.rgb * uNight * 1.5; }
+  } else if (st > 11.5 && st < 12.5) {                   // ── 招牌：底色壓深，上面一格一格亮的字（筆畫是亂數的小方塊，遠看收斂成一片光）
+    float hx = dot(vWPos.xz, vec2(-vWN.z, vWN.x)), cy = fract(vWPos.y / 1.15), cxh = fract(hx / 1.15 + 0.5);
+    float fa = (1.0 - smoothstep(0.08, 0.4, fwidth(vWPos.y) * 3.6)) * step(abs(upf), 0.5);
+    float glyph = step(0.13, cy) * step(cy, 0.87) * step(0.12, cxh) * step(cxh, 0.88);
+    float stroke = step(0.42, wHash(floor(vec2(hx * 3.6, vWPos.y * 3.6)) + seed));
+    vec3 base = diffuseColor.rgb;
+    diffuseColor.rgb = mix(base, mix(base * 0.42, mix(base, vec3(1.0), 0.8), glyph * stroke), fa);
+    wEmis += diffuseColor.rgb * uNight * 1.7;
+  }
   else if (st > 13.5 && st < 14.5) {                   // ── 湖面、池水：兩層會動的細波、越斜看越映天色、對著太陽的那一片有碎光，入夜映一點岸上的燈
     vec3 Vw = normalize(cameraPosition - vWPos);
     float rp = wNoise(vWPos.xz * vec2(0.22, 0.6) + vec2(uTimeW * 0.35, uTimeW * 0.12)) * 0.6 + wNoise(vWPos.xz * vec2(0.9, 1.7) - vec2(uTimeW * 0.5, 0.0)) * 0.4;
@@ -388,7 +396,7 @@ function mount(el, city, opts) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + '#include <common>').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = pow(vColor.rgb, vec3(2.2));').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD + '#include <common>').replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wEmis;');
   };
-  cmat.customProgramCacheKey = () => 'wander-city-8';
+  cmat.customProgramCacheKey = () => 'wander-city-9';
   const cityMesh = new T.Mesh(geo, cmat); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.frustumCulled = false; cityMesh.matrixAutoUpdate = false; scene.add(cityMesh);
 
   // ---------- 光 ----------

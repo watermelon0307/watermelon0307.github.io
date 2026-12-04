@@ -2686,6 +2686,18 @@
       } }
       if (e.type === 'ped') for (s = ta + 14; s < len - tb - 8; s += 26) { var bx2 = A.x + dx * s, bz2 = A.z + dz * s; if (!claim(bx2, bz2, dx, dz, 0.9, 0.26, 0.2, 'bench')) continue; wbox(bx2, bz2, dx, dz, 0.9, 0.26, 0.04, 0.5, 0, [150, 138, 122], M0, [150, 138, 122], M0, 9, 9); }
     });
+    /* 霓虹直招牌：def.neon 列出的街段，兩邊夠高的樓牆上每隔一段掛一塊垂直於牆的招牌，入夜會亮（上海南京路、廣州北京路那種一路掛過去的招牌） */
+    (def.neon || []).forEach(function (nn) {
+      var rr = rng(hash3(nn.at, nn.from, 77)), NC = [[236, 84, 84], [250, 190, 80], [90, 200, 230], [240, 120, 190], [120, 220, 150], [250, 240, 220], [236, 84, 84], [250, 160, 70]], t;
+      for (t = nn.from + 6; t < nn.to - 4; t += (nn.gap || 6) + rr() * 6) [-1, 1].forEach(function (sd) {
+        var u, hit = -1, tt = t + (sd > 0 ? 3 : 0);
+        for (u = 3; u < 26; u += 0.5) { var w = nn.axis === 'z' ? wp(tt, nn.at + sd * u) : wp(nn.at + sd * u, tt); if (wallDist(w[0], w[1], nn.minTop || 9, null) < 0) { hit = u; break; } }
+        if (hit < 0 || rr() < 0.2) return;
+        var off = hit - 0.85, h = 2.6 + rr() * (nn.big ? 7 : 4.5), y = 4.3 + rr() * 2.4, c = NC[Math.floor(rr() * NC.length)];
+        psign(nn.axis === 'z' ? tt : nn.at + sd * off, nn.axis === 'z' ? nn.at + sd * off : tt, y, 1.2, h, 0.26, c, nn.axis !== 'z');
+        if (nn.big && rr() < 0.3) { var w2 = 5 + rr() * 5, y2 = 9 + rr() * 6; psign(nn.axis === 'z' ? tt + 5 : nn.at + sd * (hit - 0.2), nn.axis === 'z' ? nn.at + sd * (hit - 0.2) : tt + 5, y2, w2, 2.4 + rr() * 1.6, 0.3, NC[Math.floor(rr() * NC.length)], nn.axis === 'z'); }   // 貼在牆上的橫幅大招牌
+      });
+    });
     plantTrees();   // 房子、路燈、長椅都定位了，樹最後種
 
     /* 路邊的東西（細節）：停在路邊的車、紅綠燈、公車亭、一排共享單車、步行街的花箱。
