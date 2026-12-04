@@ -324,17 +324,21 @@ module.exports = async function (t) {
     const self = {
       addEventListener: (ty, fn) => { H[ty] = fn; },
       skipWaiting: () => {},
+      location: new URL('https://watermelon0307.github.io/sw.js'),
       registration: { scope: 'https://watermelon0307.github.io/', showNotification: (title, opt) => { shown.push({ title, opt }); return Promise.resolve(); }, navigationPreload: { enable: () => Promise.resolve() }, pushManager: { subscribe: (o) => { posted.push({ resub: !!o.applicationServerKey }); return Promise.resolve({}); } } },
       clients: { matchAll: () => Promise.resolve(clientList), openWindow: (u) => { opened.push(u); return Promise.resolve(null); }, claim: () => Promise.resolve() },
     };
-    const caches = { open: () => Promise.resolve({ add: (u) => { cacheStore.set(u, 'OFFLINE'); return Promise.resolve(); } }), keys: () => Promise.resolve(['yw-offline-v0', 'yw-offline-v1', 'other']), delete: (k) => { cacheStore.set('deleted:' + k, 1); return Promise.resolve(true); }, match: (u) => Promise.resolve(cacheStore.has(u) ? new Response('<h1>現在連不上餘溫</h1>', { status: 200 }) : undefined) };
+    // 快取的假物件（sw.js 現在用 open／add／match／put／keys／delete 與 caches.match）
+    const OFF = 'https://watermelon0307.github.io/offline.html';
+    const cacheObj = { add: (u) => { cacheStore.set(String(u), 'OFFLINE'); return Promise.resolve(); }, match: () => Promise.resolve(undefined), put: () => Promise.resolve(), keys: () => Promise.resolve([]), delete: () => Promise.resolve(true) };
+    const caches = { open: () => Promise.resolve(cacheObj), keys: () => Promise.resolve(['yw-offline-v0', 'yw-offline-v1', 'other']), delete: (k) => { cacheStore.set('deleted:' + k, 1); return Promise.resolve(true); }, match: (u) => Promise.resolve(cacheStore.has(String(u)) ? new Response('<h1>現在連不上餘溫</h1>', { status: 200 }) : undefined) };
     let netOK = true;
-    const ctx = vm.createContext({ self, caches, URL, Response, Promise, String, Number, JSON, Date, console, encodeURIComponent, fetch: () => (netOK ? Promise.resolve(new Response('ONLINE')) : Promise.reject(new TypeError('offline'))) });
+    const ctx = vm.createContext({ self, caches, URL, Response, Headers, Promise, String, Number, JSON, Date, console, encodeURIComponent, fetch: () => (netOK ? Promise.resolve(new Response('ONLINE')) : Promise.reject(new TypeError('offline'))) });
     vm.runInContext(code, ctx, { filename: 'sw.js' });
     const ev = (o) => { const w = []; return Object.assign({ waitUntil: (p) => w.push(p), respondWith: (p) => { ev.resp = p; }, __w: w }, o); };
     const done = async (e) => { await Promise.all(e.__w); };
     let e = ev({}); H.install(e); await done(e);
-    t.ok(cacheStore.get('./offline.html') === 'OFFLINE', '安裝時只先存離線頁（不快取網站本身）');
+    t.ok(cacheStore.get(OFF) === 'OFFLINE', '安裝時先存好離線頁');
     e = ev({}); H.activate(e); await done(e);
     t.ok(cacheStore.has('deleted:yw-offline-v0') && !cacheStore.has('deleted:other'), '舊的離線頁快取清掉，別人的不動');
     e = ev({ data: { json: () => ({ v: 1, id: 'p_j1', kind: 'message', title: '餘溫', body: '沈硯傳了一則訊息', url: '/chat/c1', tag: 'msg-a', at: 1 }) } });
@@ -354,12 +358,12 @@ module.exports = async function (t) {
     clientList = [];
     e = ev({ notification: { data: { url: 'https://evil.example.com/' }, close: () => {} } }); H.notificationclick(e); await done(e);
     t.eq(opened[1], 'https://watermelon0307.github.io/index.html?yw_open=%2F', '站外網址不打開（改回首頁）');
-    e = ev({ request: { mode: 'cors', method: 'GET' } }); ev.resp = null; H.fetch(e);
+    e = ev({ request: { mode: 'cors', method: 'GET', url: 'https://api.example.com/x', headers: new Headers() } }); ev.resp = null; H.fetch(e);
     t.ok(ev.resp === null, '不是打開頁面的請求：完全不經過 service worker');
-    e = ev({ request: { mode: 'navigate', method: 'GET' }, preloadResponse: Promise.resolve(undefined) }); H.fetch(e);
+    e = ev({ request: { mode: 'navigate', method: 'GET', url: 'https://watermelon0307.github.io/index.html', headers: new Headers() }, preloadResponse: Promise.resolve(undefined) }); H.fetch(e);
     t.eq(await (await ev.resp).text(), 'ONLINE', '打開頁面：網路優先');
     netOK = false;
-    e = ev({ request: { mode: 'navigate', method: 'GET' }, preloadResponse: Promise.resolve(undefined) }); H.fetch(e);
+    e = ev({ request: { mode: 'navigate', method: 'GET', url: 'https://watermelon0307.github.io/index.html', headers: new Headers() }, preloadResponse: Promise.resolve(undefined) }); H.fetch(e);
     t.ok(/現在連不上餘溫/.test(await (await ev.resp).text()), '沒網路：給離線頁');
     clientList = [{ url: 'https://watermelon0307.github.io/index.html', postMessage: (m) => posted.push(m) }];
     e = ev({ oldSubscription: { options: { applicationServerKey: new Uint8Array(65).buffer } } }); H.pushsubscriptionchange(e); await done(e);
