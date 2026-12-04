@@ -66,6 +66,27 @@
   --wos-veil: 13, 17, 24;
   --wos-ink-rgb: 230, 235, 242;
 }
+/* 灰：黑白灰階，石墨灰底、銀白字（和 os/skin/kit.css 的 html.wk.wk-night[data-wos-tone="graphite"] 同一組值） */
+:root.wk-night[data-wos-tone="graphite"] {
+  --wk-bg0: #161719; --wk-bg1: #1F2022;
+  --wk-surface: rgba(60, 61, 64, .72); --wk-surface-2: rgba(225, 226, 230, .07); --wk-surface-solid: #2A2B2E; --wk-surface-solid-2: #333437;
+  --wk-line: rgba(228, 229, 233, .1); --wk-line-2: rgba(228, 229, 233, .17);
+  --wk-edge: inset 0 0 0 1px rgba(232, 233, 237, .09);
+  --wk-shadow: 0 10px 30px -20px rgba(0, 0, 0, .6); --wk-float-shadow: 0 14px 36px -18px rgba(0, 0, 0, .7);
+  --wk-glass: rgba(36, 37, 40, .8);
+  --wk-ink: #E3E3E5; --wk-ink-2: #AAABAF; --wk-ink-3: #86878C;
+  --wk-acc: #CDD0D5; --wk-acc-soft: rgba(206, 208, 212, .14);
+  --wk-btn: #D2D3D6; --wk-btn-ink: #1B1C1E;
+  --wk-acc-fill: #B4B7BD; --wk-well: rgba(0, 0, 0, .28); --wk-cap: #46474B;
+  --wk-inset: inset 0 2px 4px rgba(0, 0, 0, .46), inset 0 -1px 0 rgba(230, 230, 235, .07); --wk-inset-deep: inset 0 3px 8px rgba(0, 0, 0, .58), inset 0 -1px 0 rgba(230, 230, 235, .09);
+  --wk-puff: inset 0 -2px 4px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .16), 0 3px 8px -3px rgba(0, 0, 0, .56);
+  --wk-btn-shadow: inset 0 -4px 8px rgba(30, 31, 34, .2), inset 0 1.5px 0 rgba(255, 255, 255, .7), 0 8px 16px -10px rgba(0, 0, 0, .7);
+  --wk-ok: #93C4AA; --wk-warn: #D6B47C; --wk-bad: #E2978F; --wk-bad-soft: rgba(226, 151, 143, .12);
+  --wk-scrim: rgba(6, 6, 8, .52);
+  --wos-desk: #0B0B0C;
+  --wos-veil: 22, 23, 25;
+  --wos-ink-rgb: 227, 227, 229;
+}
 #wos-layer {
   position: fixed; inset: 0; z-index: 10000; overflow: hidden;
   background: var(--wos-desk); contain: strict; touch-action: pan-x pan-y;
@@ -95,6 +116,7 @@ html.wos-on, html.wos-on body { overflow: hidden !important; overscroll-behavior
    粉、薄荷是完整主題：外殼的落影帶一點主題色、身分切換時的預設頭像換主題色、開場卡住的出口按鈕用主題墨色（霧、夜照舊） */
 html[data-wos-tone="sakura"] { --wos-shc: rgba(200, 70, 120, .3); --wos-av-bg: #FFD3E1; --wos-av-ink: #A8285C; }
 html[data-wos-tone="mint"] { --wos-shc: rgba(24, 110, 84, .28); --wos-av-bg: #C9EEDD; --wos-av-ink: #17614F; }
+html[data-wos-tone="graphite"] { --wos-shc: rgba(0, 0, 0, .5); }   /* 灰：視窗的影子是中性的黑，不帶藍 */
 html[data-wos-tone="sakura"] .wos-open-skip, html[data-wos-tone="mint"] .wos-open-skip { color: var(--wk-ink); }
 .wos-body { position: absolute; inset: 0; transform-origin: 50% 50%; }
 .wos-frame {

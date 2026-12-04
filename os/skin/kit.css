@@ -156,6 +156,48 @@ html.wk.wk-night[data-wos-tone="deep"] {
   --wk-bad-soft: rgba(224, 138, 132, .12);
   --wk-scrim: rgba(4, 7, 12, .5);
 }
+/* 灰（可選）：黑白灰階——石墨灰底、銀白字、磨砂灰玻璃，沒有彩色的主色（主色是一點點冷的銀）。安靜、像黑白照片。
+   和深夜一樣是 wk-night＋data-wos-tone="graphite"：各畫面寫給 .wk-night 的規則照樣生效，這裡只換變數。外殼那份在 warmth-os.css（同一組值）。
+   對比（量過）：ink 對 bg0 14 : 1、對最亮的卡面 9.6 : 1；ink-2 ≥ 5.3 : 1；ink-3 ≥ 3.4 : 1；主要按鈕字 11.4 : 1；選中的字（--wk-sel-ink）≥ 6 : 1。 */
+html.wk.wk-night[data-wos-tone="graphite"] {
+  --wk-acc-fill: #B4B7BD;
+  --wk-well: rgba(0, 0, 0, .28);
+  --wk-cap: #46474B;
+  --wk-inset: inset 0 2px 4px rgba(0, 0, 0, .46), inset 0 -1px 0 rgba(230, 230, 235, .07);
+  --wk-inset-deep: inset 0 3px 8px rgba(0, 0, 0, .58), inset 0 -1px 0 rgba(230, 230, 235, .09);
+  --wk-puff: inset 0 -2px 4px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .16), 0 3px 8px -3px rgba(0, 0, 0, .56);
+  --wk-btn-shadow: inset 0 -4px 8px rgba(30, 31, 34, .2), inset 0 1.5px 0 rgba(255, 255, 255, .7), 0 8px 16px -10px rgba(0, 0, 0, .7);
+  color-scheme: dark;
+  --wk-bg0: #161719;
+  --wk-bg1: #1F2022;
+  --wk-bg2: #2A2B2E;
+  --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(214, 216, 222, .12), transparent 72%), radial-gradient(70% 40% at 0% 100%, rgba(150, 152, 158, .08), transparent 70%), linear-gradient(180deg, #1F2022 0%, #161719 100%);
+  --wk-surface: rgba(60, 61, 64, .72);
+  --wk-surface-2: rgba(225, 226, 230, .07);
+  --wk-surface-solid: #2A2B2E;
+  --wk-surface-solid-2: #333437;
+  --wk-line: rgba(228, 229, 233, .1);
+  --wk-line-2: rgba(228, 229, 233, .17);
+  --wk-edge: inset 0 0 0 1px rgba(232, 233, 237, .09);
+  --wk-shadow: 0 10px 30px -20px rgba(0, 0, 0, .6);
+  --wk-float-shadow: 0 14px 36px -18px rgba(0, 0, 0, .7);
+  --wk-glass: rgba(36, 37, 40, .8);
+  --wk-ink: #E3E3E5;
+  --wk-ink-2: #AAABAF;
+  --wk-ink-3: #86878C;
+  --wk-acc: #CDD0D5;
+  --wk-acc-2: #CDD0D5;
+  --wk-acc-soft: rgba(206, 208, 212, .14);
+  --wk-acc-grad: linear-gradient(#D2D3D6, #D2D3D6);
+  --wk-acc-ink: #1B1C1E;
+  --wk-btn: #D2D3D6;
+  --wk-btn-ink: #1B1C1E;
+  --wk-ok: #93C4AA;
+  --wk-warn: #D6B47C;
+  --wk-bad: #E2978F;
+  --wk-bad-soft: rgba(226, 151, 143, .12);
+  --wk-scrim: rgba(6, 6, 8, .52);
+}
 /* ── 基礎細節（v2.2）：每一頁都吃得到的小事。用 :where() 的規則權重是 0，頁面自己寫的永遠蓋得過。
    這裡不碰捲動、overflow、touch-action、position、backdrop-filter（iPhone 滑動的事都在 bridge.css 與下面的效能段）。 ── */
 html.wk { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; accent-color: var(--wk-acc-fill); }   /* 原生的勾選、單選、滑桿跟著主色，不是系統藍 */

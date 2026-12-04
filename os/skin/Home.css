@@ -81,3 +81,10 @@ html.wk .wgt.wk-photo:has(.pf-polaroid) { overflow: visible; background: none !i
 html.wk .hroot .gw[aria-hidden="true"] { border-radius: 36px !important; }
 html.wk .hroot:not(.lt) .gw[aria-hidden="true"] { background: rgba(var(--hw-rgb), .46); box-shadow: inset 0 0 0 1px rgba(214, 224, 236, .1), inset 0 1px 0 rgba(255, 255, 255, .08), 0 18px 40px -20px rgba(0, 0, 0, .7); }
 html.wk .hroot.lt .gw[aria-hidden="true"] { box-shadow: var(--hw-edge), 0 18px 40px -22px var(--hsc, rgba(50, 72, 100, .45)); }
+
+/* ── 信箱小組件：夜的預設桌布上，信封換成象牙紙＋石墨色火漆（霧裡維持霧藍；粉、薄荷有自己的顏色） ── */
+html.wk .hroot.wdef:not(.lt) .wml svg rect { fill: #BDB9B1; }
+html.wk .hroot.wdef:not(.lt) .wml svg path:nth-of-type(-n+2) { fill: #DEDAD2; }
+html.wk .hroot.wdef:not(.lt) .wml svg path:nth-of-type(3) { fill: #E9E6DF; }
+html.wk .hroot.wdef:not(.lt) .wml svg path:nth-of-type(4) { fill: #F4F2ED; }
+html.wk .hroot.wdef:not(.lt) .wml svg circle { fill: #4A4F57; }

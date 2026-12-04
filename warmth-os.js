@@ -703,6 +703,7 @@
   }
   // 手機的桌布和圖示換成開場主題：第一次一定換；之後桌布還是系統預設的才跟著換（自己另外選的不動）
   // 系統預設的桌布＝沒設、霧（mist）、或開場主題那張（dream:…，只有這裡會放）：系統配色是「夜」時用開場主題的夜景（可以動），其他配色用主畫面的霧色桌布（清掉，主畫面自己畫）
+  // 「灰」不換成開場主題的夜景（那幾張是彩色的）：清掉，主畫面在 wk-night 下自己畫深色的預設桌布，維持單色
   function applySkin() {
     if (!dreamOn()) return;
     try {
@@ -741,13 +742,13 @@
     let k = "";
     try { k = localStorage.getItem("warmth.ui.tone") || ""; } catch { k = ""; }
     if (k === "auto") return darkMQ && darkMQ.matches ? "night" : "mist";
-    return k === "night" || k === "deep" || Object.hasOwn(TONES, k) ? k : "mist";   // deep＝深夜：原本比較黑的那一版夜
+    return k === "night" || k === "deep" || k === "graphite" || Object.hasOwn(TONES, k) ? k : "mist";   // deep＝深夜：原本比較黑的那一版夜；graphite＝灰：黑白灰階的深色
   }
   function applyTone() {
     const k = toneKey();
     html.style.removeProperty("--wos-tone");
     html.setAttribute("data-wos-tone", k);
-    html.classList.toggle("wk-night", k === "night" || k === "deep");
+    html.classList.toggle("wk-night", k === "night" || k === "deep" || k === "graphite");
   }
   applyTone();
   const toneChanged = () => { applyTone(); applySkin(); if (booted) syncDream(); };
@@ -793,7 +794,7 @@
     Eats: { a: "#FFB38A", b: "#E5484D", d: "M5 9h14l-1.2 11H6.2zM9 9V7.5a3 3 0 0 1 6 0V9M9.5 13.5h5" },
     Gashapon: { a: "#9FCAFF", b: "#1E3570", d: "M6 10.5a6 6 0 0 1 12 0M5 10.5h14v8.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM12 13.5a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2" },
     NeonEntry: { a: "#7CF5FF", b: "#5B3FD6", d: "M3 20h18M5 20V10h4v10M9 20V5h5v15M14 20v-8h5v8M11 8h1M11 11h1M16.5 15h.01" },
-    Memory: { a: "#AEC8F5", b: "#1C2B4A", d: "M12 7.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM3.6 15.8c-.9-1.9 3.2-5.3 8.6-7s9.5-1.4 10.2.5" },
+    Memory: { a: "#AEC8F5", b: "#1C2B4A", d: "M6.6 12.8a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0M16.39 8.13A10.8 3.4 -20 1 1 5.64 12.05M19.6 2.6v2.8M18.2 4H21M4.2 4.4h.01M21.2 20.4h.01" },
     Gallery: { a: "#E8D1A4", b: "#192D4E", d: "M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z" },
     Debate: { a: "#D9C7A6", b: "#2C3542", d: "M12 3.5v17M5 7.5h14M7 7.5l-3 6.5a3 3 0 0 0 6 0zM17 7.5l-3 6.5a3 3 0 0 0 6 0zM8.5 20.5h7" },
     Tycoon: { a: "#FFE7A8", b: "#F2A65A", d: "M4 4h16v16H4zM4 9h16M9 4v16M15 9v11M12.5 13.5a1.5 1.5 0 1 0 0 .01" },

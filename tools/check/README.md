@@ -1,6 +1,6 @@
 # 上線前檢查
 
-把網站每一頁真的打開一次：簡體／繁體、五種色調（霧、夜、深夜、粉、薄荷）、三種尺寸（手機 390、平板 820、電腦 1280）。
+把網站每一頁真的打開一次：簡體／繁體、六種色調（霧、夜、深夜、灰、粉、薄荷）、三種尺寸（手機 390、平板 820、電腦 1280）。
 有下面這些問題就算失敗，不該上線。
 
 | 問題 | 怎麼判斷 | 舊問題可以先記著嗎 |
@@ -19,8 +19,8 @@
 ## 怎麼跑
 
 ```sh
-node tools/check/check.mjs                      # 每頁 5 種組合（語言、色調、尺寸都會輪到），幾分鐘
-node tools/check/check.mjs --full               # 每頁 30 種組合全跑（慢）
+node tools/check/check.mjs                      # 每頁 6 種組合（語言、色調、尺寸都會輪到），幾分鐘
+node tools/check/check.mjs --full               # 每頁 36 種組合全跑（慢）
 node tools/check/check.mjs --pages Music.dc,Store   # 只跑幾頁
 node tools/check/check.mjs --out 截圖資料夾        # 有問題的畫面存成截圖
 node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新的不是問題之後，更新基準

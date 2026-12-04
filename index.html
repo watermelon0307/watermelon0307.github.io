@@ -24839,9 +24839,12 @@ function ywMindBond(e, A, t, i) {
     console.error("[mind] bond", x);
   }
 }
+function ywMindBondSkip(e) {
+  return !e || e.kind === "memorial" || !!e.data?.virtualSelf;
+}
 function ywMindBondNote(e, A) {
   const M = ywMindOn();
-  if (!M) return "";
+  if (!M || ywMindBondSkip(zA(e.db, A))) return "";
   try {
     const t = ywMindBondGet(e, A);
     return t ? M.bondNote(t, e.now().getTime()) : "";
@@ -24851,7 +24854,7 @@ function ywMindBondNote(e, A) {
 }
 function ywMindBondView(e, A) {
   const M = ywMindOn(), t = zA(e.db, A);
-  if (!M || !t || !hc(t)) return null;
+  if (!M || !t || !hc(t) || ywMindBondSkip(t)) return null;
   try {
     const i = e.db.getSetting(`mind:bond:${A}`, null);
     return M.bondValid(i) ? M.bondView(i, e.now().getTime()) : null;

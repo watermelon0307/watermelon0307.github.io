@@ -60,6 +60,7 @@ v1 的「Quiet Night」（深色平面）方向作廢：預設改成**淺色**�
 | （沒設）／mist | 霧 | 預設，淺色 |
 | night | 夜 | 深色（`html.wk.wk-night`）：柔和的深灰藍，不是黑；主要按鈕是霧藍 |
 | deep | 深夜 | 原本比較黑的那一版夜（`html.wk.wk-night[data-wos-tone="deep"]`，一樣有 `wk-night`）；主要按鈕是霧白 |
+| graphite | 灰 | 黑白灰階（`html.wk.wk-night[data-wos-tone="graphite"]`，一樣有 `wk-night`）：石墨灰底 #1F2022→#161719、銀白字 #E3E3E5、磨砂灰玻璃，主色是一點點冷的銀 #CDD0D5，沒有彩色；主要按鈕是銀白＋深灰字 |
 | sakura | 粉 · 草莓牛奶 | **完整主題**：奶白到淡粉、很淡的星星底紋、莓紅主色、果凍質感的按鈕與開關 |
 | mint | 薄荷 · 薄荷牛奶 | **完整主題**：奶白到淡綠、很淡的閃光底紋、薄荷綠主色、同樣的果凍質感 |
 | violet／amber／ocean | 紫藤／琥珀／海藍 | 只在霧上換底色與主色 |

@@ -114,3 +114,13 @@ html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .sep { color: var(--wk-ink-3)
 html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .bub { box-shadow: 0 1px 2px rgba(40, 60, 90, .08); }
 html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .bub .bbg:is([style*="28, 37, 55"], [style*="28,37,55"]) { background: var(--wk-surface-solid) !important; opacity: 1 !important; box-shadow: inset 0 0 0 1px var(--wk-line); }
 html.wk:not(.wk-night) .M[style*="rgb(8, 13, 24)"] .bub .bbg:is([style*="157, 174, 219"], [style*="157,174,219"]) { background: color-mix(in srgb, var(--wk-acc-fill) 24%, var(--wk-surface-solid)) !important; opacity: 1 !important; }
+
+/* ── 灰（黑白灰階，html.wk-night[data-wos-tone="graphite"]）：城市剪影、窗光、雨絲照樣留著，只是去掉顏色——
+   樓是石墨灰、窗是銀白、雨是灰白。用 CSS 的 fill 蓋過 SVG 上寫死的 fill 屬性；不用 filter（iPhone 捲動會卡）。 */
+html.wk.wk-night[data-wos-tone="graphite"] .M[style*="rgb(8, 13, 24)"] > div[aria-hidden="true"] rect[fill="#1A2240"] { fill: #232427; }
+html.wk.wk-night[data-wos-tone="graphite"] .M[style*="rgb(8, 13, 24)"] > div[aria-hidden="true"] rect[fill="#0C1122"] { fill: #141517; }
+html.wk.wk-night[data-wos-tone="graphite"] .M[style*="rgb(8, 13, 24)"] > div[aria-hidden="true"] rect[fill="#E8D9B0"] { fill: #DCDCDE; }
+html.wk.wk-night[data-wos-tone="graphite"] .M[style*="rgb(8, 13, 24)"] > div[aria-hidden="true"] rect:is([fill="#B9C8FF"], [fill="#9DAEDB"]) { fill: #B4B5B9; }
+html.wk.wk-night[data-wos-tone="graphite"] .M[style*="rgb(8, 13, 24)"] > div[aria-hidden="true"] rect:is([fill="#E6C8F0"], [fill="#B9A5DD"]) { fill: #C8C9CC; }
+html.wk.wk-night[data-wos-tone="graphite"] .M[style*="rgb(8, 13, 24)"] > div[aria-hidden="true"] rect[fill="rgba(185,165,221,.35)"] { fill: rgba(200, 201, 205, .3); }
+html.wk.wk-night[data-wos-tone="graphite"] .M[style*="rgb(8, 13, 24)"] .rain { background: repeating-linear-gradient(104deg, rgba(225, 226, 230, 0) 0, rgba(225, 226, 230, 0) 10px, rgba(225, 226, 230, .2) 10px, rgba(225, 226, 230, .2) 11px, rgba(225, 226, 230, 0) 11px, rgba(225, 226, 230, 0) 24px) !important; }

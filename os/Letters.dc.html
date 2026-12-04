@@ -95,17 +95,14 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
   <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 190px; height: 300px; pointer-events: none; background: radial-gradient(50% 45% at 50% 50%, rgba(140,180,255,.26), rgba(140,180,255,0)); opacity: {{cfm.op}}; transition: opacity .5s"></div>
   <div aria-hidden="true" style="position: absolute; left: 14px; top: 0; bottom: 0; width: 1px; pointer-events: none; background: linear-gradient(to bottom, rgba(190,215,255,0) 18%, rgba(190,215,255,.18) 45%, rgba(190,215,255,.18) 58%, rgba(190,215,255,0) 85%)"></div>
   <div aria-hidden="true" style="position: absolute; right: 14px; top: 0; bottom: 0; width: 1px; pointer-events: none; background: linear-gradient(to bottom, rgba(190,215,255,0) 18%, rgba(190,215,255,.18) 45%, rgba(190,215,255,.18) 58%, rgba(190,215,255,0) 85%)"></div>
+  <div class="lsnow" aria-hidden="true"><i style="--x: 45.1%; --s: 3.5px; --d: 30.0s; --dl: -23.4s; --dx: 18px; --o: 0.7"></i><i style="--x: 50.2%; --s: 3.5px; --d: 20.7s; --dl: -16.6s; --dx: 18px; --o: 0.7"></i><i style="--x: 61.6%; --s: 2.5px; --d: 19.3s; --dl: -5.9s; --dx: -22px; --o: 0.5"></i><i style="--x: 53.1%; --s: 4px; --d: 26.9s; --dl: -16.0s; --dx: 18px; --o: 0.8"></i><i style="--x: 92.7%; --s: 4px; --d: 28.3s; --dl: -18.4s; --dx: 26px; --o: 0.8"></i><i style="--x: 4.4%; --s: 3.5px; --d: 18.9s; --dl: -0.7s; --dx: -14px; --o: 0.7"></i><i style="--x: 58.8%; --s: 3px; --d: 22.6s; --dl: -13.4s; --dx: -14px; --o: 0.6"></i><i style="--x: 51.3%; --s: 4px; --d: 22.1s; --dl: -0.1s; --dx: -22px; --o: 0.8"></i><i style="--x: 45.5%; --s: 3px; --d: 23.7s; --dl: -13.1s; --dx: -22px; --o: 0.6"></i><i style="--x: 68.8%; --s: 3px; --d: 28.6s; --dl: -14.7s; --dx: -22px; --o: 0.6"></i><i style="--x: 9.5%; --s: 2px; --d: 23.6s; --dl: -20.0s; --dx: 18px; --o: 0.4"></i><i style="--x: 9.2%; --s: 2px; --d: 29.9s; --dl: -0.0s; --dx: -14px; --o: 0.4"></i></div>
   <div id="rack" class="ns" sc-camel-on-scroll="{{onRack}}" sc-camel-on-click="{{rackTap}}" style="position: absolute; inset: 0; overflow-x: hidden; overflow-y: {{rackOv}}; perspective: 1500px; perspective-origin: 50% 380px; opacity: {{rackOp}}; transition: opacity .17s ease">
-    <div style="position: relative; height: 464px">
-      <div style="position: absolute; left: 50%; bottom: 118px; width: 200px; height: 58px; margin-left: -100px; border-radius: 18px; background: linear-gradient(var(--wk-surface-2, rgba(255,255,255,.08)), rgba(255,255,255,0) 60%), rgba(20,32,68,.62); box-shadow: 0 14px 34px -14px rgba(0,0,0,.7), inset 0 0 0 1px var(--wk-line, rgba(190,215,255,.16)), inset 0 1px 0 var(--wk-line, rgba(255,255,255,.14)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
-        <span style="font-size: 14px; line-height: 18px; font-weight: 700; letter-spacing: .1em; color: var(--wk-ink, #EAF1FF)">信櫃 · {{rackCount}} 封</span>
-      </div>
-    </div>
+    <div style="position: relative; height: 224px"></div>
     <sc-for list="{{rack}}" as="e" hint-placeholder-count="8">
-      <div data-ri="{{e.i}}" data-id="{{e.id}}" class="p3" style="position: relative; height: 112px; z-index: {{e.z}}; pointer-events: {{e.pe}}">
-        <div aria-hidden="true" style="position: absolute; left: 22px; top: 44px; width: 346px; height: 56px; background: radial-gradient(closest-side, var(--wk-scrim, rgba(0,0,0,.6)), rgba(0,0,0,0)); transform: translateZ(-150px); opacity: {{e.fop}}; transition: opacity .4s"></div>
-        <div aria-hidden="true" style="position: absolute; left: 30px; top: 54px; width: 330px; height: 3px; border-radius: 2px; background: linear-gradient(to bottom, #FFFFFF, #B9CBEE); box-shadow: 0 0 10px rgba(150,195,255,.6); transform: translateZ(103px); opacity: 0"></div>
-        <button class="p3" aria-label="{{e.aria}}" sc-camel-on-click="{{e.tap}}" style="position: absolute; left: 30px; top: -47px; width: 330px; height: 206px; will-change: transform">
+      <div data-ri="{{e.i}}" data-id="{{e.id}}" class="p3 lrow" style="position: relative; height: 224px; z-index: {{e.z}}; pointer-events: {{e.pe}}">
+        <div aria-hidden="true" class="lshd" style="position: absolute; left: 44px; top: 186px; width: 302px; height: 44px; background: radial-gradient(closest-side, var(--wk-scrim, rgba(0,0,0,.6)), rgba(0,0,0,0)); transform: translateZ(-60px); opacity: {{e.fop}}; transition: opacity .4s"></div>
+        <div aria-hidden="true" style="position: absolute; left: 30px; top: 112px; width: 330px; height: 3px; border-radius: 2px; background: linear-gradient(to bottom, #FFFFFF, #B9CBEE); box-shadow: 0 0 10px rgba(150,195,255,.6); transform: translateZ(103px); opacity: 0"></div>
+        <button class="p3" aria-label="{{e.aria}}" sc-camel-on-click="{{e.tap}}" style="position: absolute; left: 30px; top: 9px; width: 330px; height: 206px; will-change: transform">
           <span class="bf" style="position: absolute; inset: 0; display: block; border-radius: 6px; overflow: hidden; background: {{e.front}}; opacity: {{e.fop}}; transition: opacity .4s">
             <svg aria-hidden="true" sc-camel-view-box="0 0 330 206" width="330" height="206" style="position: absolute; left: 0; top: 0; display: block">
               <rect width="330" height="206" filter="url(#tex)" opacity=".42"></rect>
@@ -138,7 +135,11 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
               <path d="M4 4H316L160 106Z" fill="url(#flapShade)"></path>
               <rect width="320" height="196" rx="7" filter="url(#tex)" opacity=".45"></rect>
             </svg>
-            <span class="hw" style="position: absolute; left: 0; right: 0; top: 146px; text-align: center; font-size: 15px; line-height: 20px; color: {{e.ink}}">{{e.title}}</span>
+            <span aria-hidden="true" class="lfrm" style="position: absolute; left: 10px; top: 10px; right: 10px; bottom: 10px; border-radius: 3px; box-shadow: inset 0 0 0 .8px {{e.ink}}; opacity: .16"></span>
+            <span class="hw" style="position: absolute; left: 24px; right: 24px; top: 140px; text-align: center; font-size: 15px; line-height: 20px; color: {{e.ink}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{e.title}}</span>
+            <span class="ltw" style="position: absolute; left: 24px; right: 24px; top: 164px; text-align: center; font-size: 11.5px; line-height: 15px; letter-spacing: .14em; color: {{e.ink}}; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{e.tw}}</span>
+            <span class="ltw" style="position: absolute; left: 20px; bottom: 16px; font-size: 10.5px; line-height: 13px; letter-spacing: .08em; color: {{e.ink}}; opacity: .62; font-variant-numeric: tabular-nums">{{e.stamp}}</span>
+            <span class="ltw" style="position: absolute; right: 20px; bottom: 15px; display: flex; align-items: center; gap: 5px; font-size: 10.5px; line-height: 14px; letter-spacing: .08em; color: {{e.ink}}; opacity: {{e.stOp}}"><span aria-hidden="true" style="width: 5px; height: 5px; flex: none; border-radius: 3px; background: {{e.badgeInk}}"></span>{{e.badge}}</span>
             <sc-if value="{{e.wax}}" hint-placeholder-val="{{true}}">
               <span style="position: absolute; left: 50%; top: 54%; width: 46px; height: 46px; margin: -23px 0 0 -23px">
                 <svg aria-hidden="true" sc-camel-view-box="0 0 48 48" width="46" height="46" style="display: block; overflow: visible; filter: drop-shadow(0 3px 2.5px rgba(40,22,10,.4))"><path d="M24 3.6c4.2-.3 6.8 2.3 10.2 3.2 3.6 1 7.3 2.8 8.7 6.6 1.3 3.5.1 6.7 1.2 10.1 1.1 3.6.6 7.4-1.9 10.2-2.4 2.8-4.7 5.4-8.3 6.6-3.5 1.2-6.8 3.2-10.6 2.8-3.9-.4-6.6-2.9-9.8-4.9-3.2-2-6.3-4.3-7.3-8-1-3.6.3-7.1.1-10.8-.2-3.8.7-7.6 3.4-10.1 2.7-2.5 6.3-3.4 9.6-4.6 1.6-.5 3.1-1 4.7-1.1z" fill="{{e.wx}}"></path><circle cx="24" cy="24" r="13.2" fill="rgba(0,0,0,.07)" stroke="rgba(0,0,0,.24)" stroke-width="2"></circle><circle cx="23.3" cy="23.2" r="13.2" fill="none" stroke="rgba(255,255,255,.32)" stroke-width="1"></circle><g transform="translate(14 14) scale(.84)" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{e.motif}}" stroke="rgba(0,0,0,.38)" transform="translate(.7 .8)"></path><path d="{{e.motif}}" stroke="rgba(255,255,255,.5)" transform="translate(-.5 -.5)"></path><path d="{{e.motif}}" stroke="{{e.motifInk}}"></path></g><ellipse cx="16.5" cy="13.5" rx="6.5" ry="2.8" fill="rgba(255,255,255,.3)" transform="rotate(-32 16.5 13.5)"></ellipse></svg>
@@ -155,8 +156,8 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
         </button>
       </div>
     </sc-for>
-    <div style="position: relative; height: 548px">
-      <div style="position: absolute; left: 0; right: 0; top: 150px; text-align: center; font-size: 12px; font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3, #7889B0)">— 最底層了 —</div>
+    <div style="position: relative; height: 300px">
+      <div style="position: absolute; left: 0; right: 0; top: 40px; text-align: center; font-size: 12px; font-weight: 600; letter-spacing: .3em; color: var(--wk-ink-3, #7889B0)">— 最底層了 · 共 {{rackCount}} 封 —</div>
     </div>
   </div>
   <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: 280px; pointer-events: none; background: linear-gradient(to bottom, rgba(9,17,44,.97) 0%, rgba(9,17,44,.9) 40%, rgba(9,17,44,0) 100%)"></div>
@@ -566,7 +567,7 @@ class Component extends DCLogic {
     read: 'M5 4h14v16H5zM8.5 9h7M8.5 12.5h7M8.5 16h4',
     heart: 'M12 19.2s-6.6-4.1-6.6-8.7A3.6 3.6 0 0 1 12 8.3a3.6 3.6 0 0 1 6.6 2.2c0 4.6-6.6 8.7-6.6 8.7z'
   };
-  STEP = 220; PITCH = 112; EYE = 380; PADT = 464; PADB = 548;
+  STEP = 220; PITCH = 224; EYE = 380; PADT = 224; PADB = 300;
   timers = [];
   state = (() => {
     const d = new Date(), today = (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日', now = Date.now();
@@ -1006,7 +1007,7 @@ class Component extends DCLogic {
   initScroll() {
     const box = document.getElementById('rack');
     if (!box) return;
-    box.scrollTop = this.rackList().length >= 4 ? this.PADT + 3 * this.PITCH - this.EYE : 0;
+    box.scrollTop = 0;   // 2026-12：信封平放成一疊，最新的一封就在分頁下面
   }
   scrollToId(id) {
     const box = document.getElementById('rack'), idx = this.rackList().findIndex((l) => l.id === id);
@@ -1023,7 +1024,8 @@ class Component extends DCLogic {
       const edge = w.children[1], card = w.children[2];
       if (!card) continue;
       const d = this.PADT + i * this.PITCH + this.PITCH / 2 - sy - this.EYE;
-      const th = -90 - 26 * Math.tanh(d / 170);
+      // 信封背面朝上平放（-180°），離視線越遠越往後退、微微傾斜，像一疊放在盒子裡的信
+      const a = Math.tanh(d / 420), th = this.tilt(d), tz = -90 * a * a;
       let tf, tr = anim ? 'transform .6s cubic-bezier(.2,.9,.25,1)' : 'none';
       if (S.sel === id) {
         tf = 'translateY(' + S.selDy + 'px) translateZ(' + S.selZ + 'px) rotateX(' + S.selAng + 'deg) scale(' + S.selS + ')';
@@ -1032,14 +1034,20 @@ class Component extends DCLogic {
         tf = 'translateY(0px) translateZ(0px) rotateX(' + this.near(th, this.settleFrom).toFixed(2) + 'deg) scale(1)';
         tr = 'transform .62s cubic-bezier(.2,.9,.25,1)';
       } else {
-        tf = 'translateY(0px) translateZ(' + (S.sel !== null ? -70 : 0) + 'px) rotateX(' + th.toFixed(2) + 'deg) scale(1)';
+        tf = 'translateY(0px) translateZ(' + ((S.sel !== null ? -70 : 0) + tz).toFixed(1) + 'px) rotateX(' + th.toFixed(2) + 'deg) scale(1)';
       }
       if (card.style.transition !== tr) card.style.transition = tr;
       card.style.transform = tf;
-      const eo = S.sel !== null ? 0 : Math.max(0, 1 - Math.abs(d) / 34);
-      edge.style.opacity = eo.toFixed(3);
+      edge.style.opacity = '0';
     }
   };
+  stampOf(l) {
+    const t = +(l.ts || l.sent || 0);
+    if (!t) return String(l.date || '');
+    const d = new Date(t), p2 = (n) => String(n).padStart(2, '0');
+    return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日  ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  }
+  tilt(d) { return -180 - 9 * Math.tanh(d / 420); }
   onRack = () => { if (!this.raf) this.raf = requestAnimationFrame(this.paint); };
   tapCard(id, i) {
     const S = this.state;
@@ -1047,7 +1055,7 @@ class Component extends DCLogic {
     const box = document.getElementById('rack');
     if (!box) return;
     const d = this.PADT + i * this.PITCH + this.PITCH / 2 - box.scrollTop - this.EYE;
-    const th = -90 - 26 * Math.tanh(d / 170);
+    const th = this.tilt(d);
     this.settle = null;
     this.animUntil = Date.now() + 700;
     this.setState({ sel: id, selDy: -d - 40, selZ: 90, selAng: th > -90 ? 0 : -180, selS: 1, cfm: { id, asking: false, reply: '' } });
@@ -1799,7 +1807,9 @@ class Component extends DCLogic {
         to: l.dir === 'in' ? '致 你' : '致 ' + w.name, sub: l.dir === 'in' ? '新霓市第七區 · 你的信箱' : '新霓市 · ' + w.place, title: l.title,
         from: '寄件人 ' + (l.dir === 'in' ? w.name : '我'), srot: ((l.id % 3) - 1) * 2,
         z0: (l.dir === 'in' ? '105' : ({ yan: '104', bai: '106', zhou: '100' }[l.who] || '105'))[0], z1: (l.dir === 'in' ? '105' : ({ yan: '104', bai: '106', zhou: '100' }[l.who] || '105'))[1], z2: (l.dir === 'in' ? '105' : ({ yan: '104', bai: '106', zhou: '100' }[l.who] || '105'))[2],
-        badge, badgeInk: bInk, badgeOp: badge ? 1 : 0,
+        badge, badgeInk: bInk, badgeOp: badge ? 1 : 0, stOp: badge ? 0.82 : 0,
+        // 信封背面的打字機字：收件／寄件的人、郵戳日期（有真的時間就加上幾點幾分）
+        tw: l.dir === 'in' ? '來自 ' + w.name : '寫給 ' + w.name, stamp: this.stampOf(l),
         aria: (l.dir === 'in' ? w.name + ' 寄來的信「' : '寫給 ' + w.name + ' 的信「') + l.title + '」' + (badge ? '，' + badge : ''),
         tap: (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); this.tapCard(l.id, i); }
       });

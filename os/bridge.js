@@ -43,12 +43,12 @@
     function key() {
       var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; }
       if (k === 'auto') return mq && mq.matches ? 'night' : 'mist';
-      return k === 'night' || k === 'deep' || /^(violet|sakura|amber|mint|ocean)$/.test(k) ? k : 'mist';   // deep＝深夜（原本比較黑的夜）：一樣加 wk-night，kit.css 再把變數換回深的那組
+      return k === 'night' || k === 'deep' || k === 'graphite' || /^(violet|sakura|amber|mint|ocean)$/.test(k) ? k : 'mist';   // deep＝深夜（原本比較黑的夜）、graphite＝灰（黑白灰階）：一樣加 wk-night，kit.css 再把變數換成各自那組
     }
     function apply() {
       var k = key(), de = document.documentElement;
       de.setAttribute('data-wos-tone', k);
-      if (de.classList) de.classList.toggle('wk-night', k === 'night' || k === 'deep');
+      if (de.classList) de.classList.toggle('wk-night', k === 'night' || k === 'deep' || k === 'graphite');
     }
     apply();
     window.addEventListener('storage', function (e) { if (e.key === 'warmth.ui.tone') apply(); });

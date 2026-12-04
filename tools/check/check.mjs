@@ -1,6 +1,6 @@
 // 餘溫 WARMTH · 上線前檢查
 //
-// 把每一頁真的打開一次：簡體／繁體、五種色調（霧、夜、深夜、粉、薄荷）、三種尺寸（手機 390、平板 820、電腦 1280）。
+// 把每一頁真的打開一次：簡體／繁體、六種色調（霧、夜、深夜、灰、粉、薄荷）、三種尺寸（手機 390、平板 820、電腦 1280）。
 // 抓這幾種問題，有就回傳失敗（exit 1），不該上線：
 //   卡死    頁面打開後 30 多秒都叫不動（像 12 月 4 日簡體開場卡死那種）；只是很忙、最後有回應的算「很慢」，只提醒
 //   開不了  載入失敗、白畫面
@@ -13,8 +13,8 @@
 // 「錯誤／缺檔／跑版／搶字」本來就有的舊問題記在 baseline.json，只擋新出現的；卡死、開不了、入口、主畫面一律擋。
 //
 // 用法（在專案根目錄）：
-//   node tools/check/check.mjs                 每頁 5 種組合（兩種語言、五種色調、三種尺寸都會輪到）
-//   node tools/check/check.mjs --full          每頁 30 種組合全部跑（慢）
+//   node tools/check/check.mjs                 每頁 6 種組合（兩種語言、六種色調、三種尺寸都會輪到）
+//   node tools/check/check.mjs --full          每頁 36 種組合全部跑（慢）
 //   node tools/check/check.mjs --pages Music.dc,Store   只跑這幾頁（os/ 底下的檔名，不含 .html；shell＝主畫面、gate＝開場入口）
 //   node tools/check/check.mjs --out 資料夾     有問題的畫面截圖存到這裡
 //   node tools/check/check.mjs --update-baseline   把目前的舊問題記成基準（修好舊問題、或確認新的不是問題之後才用）
@@ -77,10 +77,10 @@ function pageList() {
   if (!ONLY) return all;
   return all.filter((p) => ONLY.some((n) => p === n || p === 'os/' + n + '.html' || p === 'os/' + n));
 }
-const TONES = ['mist', 'night', 'deep', 'sakura', 'mint'];
+const TONES = ['mist', 'night', 'deep', 'graphite', 'sakura', 'mint'];
 const SIZES = [[390, 844], [820, 1180], [1280, 800]];
 const LANGS = ['zh-Hant', 'zh-Hans'];
-// 每頁 5 種組合：五種色調各一次，語言和尺寸輪流（兩種語言、三種尺寸都會輪到）；第幾頁從哪裡開始輪也錯開
+// 每頁 6 種組合：六種色調各一次，語言和尺寸輪流（兩種語言、三種尺寸都會輪到）；第幾頁從哪裡開始輪也錯開
 function combos(i) {
   if (FULL) { const l = []; for (const lang of LANGS) for (const tone of TONES) for (const size of SIZES) l.push({ lang, tone, size }); return l; }
   return TONES.map((tone, k) => ({ tone, lang: LANGS[(i + k) % 2], size: SIZES[(i + k) % 3] }));

@@ -161,3 +161,35 @@ OpenCC：Copyright (c) BYVoid 等，Apache License 2.0（https://github.com/BYVo
   把原本沒有登記的表情與動作寫進 `model3.json`。moc3、physics3、cdi3 原封不動。
 - **模型本身的著作權屬於原作者，不在本專案的授權範圍內。**上架或公開發布前，請先確認手上有這個模型的使用授權
   （VTuber 模型的商用授權通常要另外向繪師／建模師取得）。
+
+## Anima Brain（記憶出處與更正、關係底色、想起相關的事：`yw-mind.js`）
+
+- 來源：使用者提供的 Anima Brain Python SDK 原始碼壓縮檔（`anima-brain-main`），授權 MIT，Copyright (c) 2026 Anima Brain contributors。
+- 實際查核：`README.zh-CN.md`、`docs/brain-flow.md`、`src/companion_engine/` 的 `retrieval.py`、`knowledge.py`、`continuity.py`、`emotion.py`、`memory.py`（open loops）、`context_policy.py`、`temporal.py`、`note_evolution.py`。
+- 改寫成 JavaScript 的想法（不是複製原始碼，也沒有在網站上執行 Python；沒有使用它的圖片、動畫或其他素材）：
+  - 記憶要有逐字的出處；原話必須真的出自使用者的訊息才算數。更正不刪除舊記憶，而是標成「已更正／已改變」並保留紀錄；依賴舊內容的摘要會被標成過期；已退役的記憶不能被去重合併「救回來」。
+  - 關鍵字多路排名用 Reciprocal Rank Fusion 合併，再以 `0.6×相關 + 0.25×exp(−天數/45) + 0.15×重要程度` 排序；放進提示詞時整條整條地照字數預算取捨。
+  - 未完的事的優先順序：`重要程度 ×（1＋情緒強度）× exp(−天數 /（14＋30×情緒強度））＋ 2 /（1＋|離那天幾天|）`。
+  - 關係維度（信任、溫度、熟悉、緊繃）：每回合變化有上限、每天每個維度累計上限 0.12、緊繃 72 小時減半、久未聊天時溫度回到熟悉度附近、分級描述有遲滯；放進提示詞時附上「不向對方討回報、不讓對方內疚、不佔有對方」的界線。數值與文字依餘溫的情境調整過，不等同原作。
+
+MIT License
+
+Copyright (c) 2026 Anima Brain contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

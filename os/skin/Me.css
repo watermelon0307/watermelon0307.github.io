@@ -9,3 +9,6 @@
 html.wk .meseg > button::after { content: ""; position: absolute; inset: -4px 0; }
 html.wk .mep > button { position: relative; }
 html.wk .mep > button::after { content: ""; position: absolute; inset: -6px 0; }
+
+/* 灰（黑白灰階）：「我」的頭像色塊換成銀白底＋石墨字（預設的霧藍在單色裡太跳；對比 9 : 1） */
+html[data-wos-tone="graphite"] { --me-av: #D2D3D6; --me-avk: #2E2F33; }

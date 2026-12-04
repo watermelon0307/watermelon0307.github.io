@@ -228,10 +228,10 @@
   var BOND = [['familiarity', '熟悉'], ['warmth', '溫度'], ['trust', '信任'], ['tension', '心結']];
   function bondPaper() {
     var b = S.bond; if (!b || !b.axes) return '';
-    return '<section class="mm-paper"><div class="k">關係底色（模擬）</div><h3>' + esc(S.ch.name) + ' 心裡對這段關係的感覺</h3><ul class="mm-bond">' + BOND.map(function (x) {
+    return '<section class="mm-paper"><div class="k">相處累積的感覺（模擬）</div><h3>這陣子相處下來，' + esc(S.ch.name) + ' 心裡的感覺</h3><ul class="mm-bond">' + BOND.map(function (x) {
       var v = Math.max(0, Math.min(1, +b.axes[x[0]] || 0)), w = (b.words && b.words[x[0]]) || (x[0] === 'tension' ? '沒有放在心上的疙瘩' : '');
       return '<li><span class="lb">' + x[1] + '</span><span class="bar" role="meter" aria-label="' + x[1] + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(v * 100) + '"><i style="width:' + Math.round(v * 100) + '%"></i></span><small>' + esc(w) + '</small></li>';
-    }).join('') + '</ul><p class="mm-note" style="margin:8px 0 0">這是 ' + esc(S.ch.name) + ' 這個角色的模擬感受，不是對你的評分。每段聊天後只會小幅變動，很久沒聊會慢慢回到平常；TA 不會拿這些來要求你。</p></section>';
+    }).join('') + '</ul><p class="mm-note" style="margin:8px 0 0">這是 ' + esc(S.ch.name) + ' 這個角色的模擬感受，不是對你的評分，也不會改掉人設裡寫好的關係。每段聊天後只會小幅變動，很久沒聊會慢慢回到平常；TA 不會拿這些來要求你。</p></section>';
   }
   // 更正紀錄：記錯的、後來改變的，舊版本都留著
   function fixPaper() {

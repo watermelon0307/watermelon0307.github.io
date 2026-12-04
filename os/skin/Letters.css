@@ -56,3 +56,28 @@ html.wk [data-sc-name="Letters"] div.gls[data-wk-capsule="letters-when"] { backg
 html.wk [data-sc-name="Letters"] .gls.wk-capbox > button.pbtn { background: transparent !important; box-shadow: none !important; }
 /* 主要按鈕（寄出、存草稿…）：果凍質感（寄出時間列裡的選中項交給膠囊，不套） */
 html.wk [data-sc-name="Letters"] :not(.wk-capbox) > .pbtn { border-radius: var(--wk-btn-r) !important; box-shadow: var(--wk-btn-shadow); }
+
+/* ── 2026-12「冬窗」：信封平放成一疊（背面朝上：封蓋折線、火漆、打字機字的收件人與郵戳），夜裡有細雪 ──
+   信封、信紙、郵票、火漆的顏色是信箋組合（內容），不改；只加紙的內框、打字機字、落影與氣氛。 */
+/* 打字機字：系統內建的打字機／等寬字（iPhone 有 American Typewriter），中文退回宋體 */
+html.wk [data-sc-name="Letters"] .ltw { font-family: 'American Typewriter', 'Courier Prime', 'Courier New', ui-monospace, var(--wk-serif, 'Noto Serif TC', serif); }
+/* 平板：設計稿往兩邊加寬時，整疊信放在中間（每一列裡的信封是靠左 30px 排的） */
+html.wk [data-sc-name="Letters"] #rack > div { max-width: 390px; margin-left: auto; margin-right: auto; }
+/* 上方的遮罩縮短到分頁下面：第一封信不會被蓋一半 */
+html.wk [data-sc-name="Letters"] [aria-hidden="true"][style*="rgba(9, 17, 44, 0.97)"] { height: 226px !important; background: linear-gradient(to bottom, var(--wk-bg1) 0%, var(--wk-bg1) 52%, color-mix(in srgb, var(--wk-bg1) 70%, transparent) 76%, transparent 100%) !important; }
+/* 信封底下的落影：淺色時用墨色淡影，不是黑影 */
+html.wk:not(.wk-night) [data-sc-name="Letters"] .lshd { background: radial-gradient(closest-side, color-mix(in srgb, var(--wk-ink) 22%, transparent), transparent) !important; }
+
+/* 細雪（12 顆獨立的小點，只動 transform；減少動態、簡化特效時不出現） */
+html.wk [data-sc-name="Letters"] .lsnow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+html.wk [data-sc-name="Letters"] .lsnow i {
+  position: absolute; left: var(--x); top: -12px; width: var(--s); height: var(--s); border-radius: 50%;
+  background: #FFFFFF; opacity: var(--o); box-shadow: 0 0 4px rgba(255, 255, 255, .5);
+  animation: lsnFall var(--d) linear var(--dl) infinite;
+}
+html.wk:not(.wk-night) [data-sc-name="Letters"] .lsnow i { box-shadow: 0 0 0 .6px color-mix(in srgb, var(--wk-ink) 16%, transparent), 0 1px 3px color-mix(in srgb, var(--wk-ink) 18%, transparent); }
+@keyframes lsnFall { from { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(calc(var(--dx) * .6), 440px, 0); } to { transform: translate3d(var(--dx), 880px, 0); } }
+html.wk.wk-lite [data-sc-name="Letters"] .lsnow { display: none; }
+@media (prefers-reduced-motion: reduce) { html.wk [data-sc-name="Letters"] .lsnow { display: none; } }
+/* 夜：右上角一點冷白的窗光（靜態） */
+html.wk.wk-night [data-sc-name="Letters"] .lsnow::before { content: ''; position: absolute; inset: 0; background: radial-gradient(90% 40% at 96% -4%, rgba(232, 238, 246, .1), rgba(232, 238, 246, 0) 70%); }

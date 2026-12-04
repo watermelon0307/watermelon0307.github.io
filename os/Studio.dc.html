@@ -253,7 +253,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
   <section id="sdtone" aria-labelledby="sdtone-h">
     <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b id="sdtone-h" style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">{{tn.title}}</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-2); margin: -4px 2px 12px">{{tn.sub}}</div>
     <div class="tone-grid" role="radiogroup" aria-labelledby="sdtone-h">
-      <sc-for list="{{tn.list}}" as="o" hint-placeholder-count="9">
+      <sc-for list="{{tn.list}}" as="o" hint-placeholder-count="10">
         <button class="tone" role="radio" aria-checked="{{o.on}}" data-tone="{{o.k}}" sc-camel-on-click="{{o.pick}}">
           <span class="tone-pv" aria-hidden="true">
             <span class="tone-lay" data-tpv="{{o.a}}"><span class="tone-sf"><i class="tone-l1"></i><i class="tone-l2"></i><span class="tone-row"><i class="tone-btn">Aa</i><i class="tone-sw"></i></span></span></span>
@@ -1351,7 +1351,7 @@ class Component extends DCLogic {
   }
   // ---------- 系統配色（warmth.ui.tone）：跟以前設定裡的那一排做的事一模一樣——存起來（霧＝不存），再叫這一頁的 bridge.js 換；外殼和別的畫面收到 storage 事件自己換 ----------
   TONES = [['mist', '霧', '預設的淺色：霧白底、霧藍主色'], ['night', '夜', '柔和的深灰藍，晚上看不刺眼'], ['deep', '深夜', '更暗的墨藍黑，適合關燈以後'],
-    ['auto', '跟隨系統', '手機是淺色就用霧，深色就用夜'], ['sakura', '粉', '草莓牛奶：奶白到淡粉，果凍按鈕'], ['mint', '薄荷', '薄荷牛奶：奶白到淡綠，果凍按鈕'],
+    ['graphite', '灰', '黑白灰階：石墨灰底、銀白字，安靜的單色'], ['auto', '跟隨系統', '手機是淺色就用霧，深色就用夜'], ['sakura', '粉', '草莓牛奶：奶白到淡粉，果凍按鈕'], ['mint', '薄荷', '薄荷牛奶：奶白到淡綠，果凍按鈕'],
     ['violet', '紫藤', '霧的淺色，換成淡淡的紫'], ['amber', '琥珀', '霧的淺色，換成暖暖的杏色'], ['ocean', '海藍', '霧的淺色，換成湖水藍']];
   tr(k, zh) { try { return window.WarmthI18n && window.WarmthI18n.t ? window.WarmthI18n.t(k, zh) : zh; } catch (e) { return zh; } }
   curTone() { let k = ''; try { k = window.localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; } return this.TONES.some((x) => x[0] === k) ? k : 'mist'; }
@@ -1366,9 +1366,9 @@ class Component extends DCLogic {
   // 卡片預覽的顏色：直接從已載入的樣式表（kit.css 的 html.wk／.wk-night／深夜，bridge.js 的 TONE_CSS）抄那個色調的 --wk-* 變數，
   // 放在 [data-tpv="色調"] 上——預覽永遠跟真的一樣，tools/skin/tones.mjs 改了色也不用回來改這裡。kit.css 還沒載好就晚一點再試。
   toneCss(n) {
-    const SEL = { base: 'html.wk', night: 'html.wk.wk-night', deep: 'html.wk.wk-night[data-wos-tone="deep"]' };
+    const SEL = { base: 'html.wk', night: 'html.wk.wk-night', deep: 'html.wk.wk-night[data-wos-tone="deep"]', graphite: 'html.wk.wk-night[data-wos-tone="graphite"]' };
     const want = {}; Object.keys(SEL).forEach((k) => { want[SEL[k]] = k; });
-    this.TONES.forEach((x) => { if (!/^(mist|night|deep|auto)$/.test(x[0])) want['html.wk[data-wos-tone="' + x[0] + '"]'] = x[0]; });
+    this.TONES.forEach((x) => { if (!/^(mist|night|deep|graphite|auto)$/.test(x[0])) want['html.wk[data-wos-tone="' + x[0] + '"]'] = x[0]; });
     const got = {};
     Array.prototype.forEach.call(document.styleSheets, (sh) => {
       let rules = null; try { rules = sh.cssRules; } catch (e) { rules = null; }
@@ -1382,8 +1382,8 @@ class Component extends DCLogic {
     if (!got.base || !got.base['--wk-ink']) { if (n < 25) this.later(() => this.toneCss(n + 1), 200); return; }
     const decl = (o) => Object.keys(o).map((p) => p + ':' + o[p]).join(';');
     const mk = (k, parts) => '#sdroot [data-tpv="' + k + '"]{' + parts.map((x) => decl(got[x] || {})).join(';') + ';color:var(--wk-ink)}';
-    const css = [mk('mist', ['base']), mk('night', ['base', 'night']), mk('deep', ['base', 'night', 'deep'])]
-      .concat(this.TONES.filter((x) => !/^(mist|night|deep|auto)$/.test(x[0]) && got[x[0]]).map((x) => mk(x[0], ['base', x[0]]))).join('\n');
+    const css = [mk('mist', ['base']), mk('night', ['base', 'night']), mk('deep', ['base', 'night', 'deep']), mk('graphite', ['base', 'night', 'graphite'])]
+      .concat(this.TONES.filter((x) => !/^(mist|night|deep|graphite|auto)$/.test(x[0]) && got[x[0]]).map((x) => mk(x[0], ['base', x[0]]))).join('\n');
     let st = document.getElementById('sdtone-css');
     if (!st) { st = document.createElement('style'); st.id = 'sdtone-css'; document.head.appendChild(st); }
     st.textContent = css;

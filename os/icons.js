@@ -37,7 +37,7 @@
     kb: { n: '鍵盤', c: ['#A8F0DC', '#6FB4FF'], d: 'M3.5 7h17v10.5h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M7 14h10' },
     neon: { n: '新霓市', c: ['#7CF5FF', '#FF6FD8'], d: 'M3 20h18M5 20V10h4v10M9 20V5h5v15M14 20v-8h5v8M11 8h1M11 11h1M16.5 15h.01' },
     istudio: { n: 'Icon 工坊', c: ['#C9B8FF', '#FF9AD5'], d: 'M5.5 5.5h8a5 5 0 0 1 5 5v8h-8a5 5 0 0 1-5-5zM17.5 2.8l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z' },
-    memory: { n: '記憶館', c: ['#E2EFFF', '#7FA3DA'], d: 'M12 7.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM3.6 15.8c-.9-1.9 3.2-5.3 8.6-7s9.5-1.4 10.2.5M17.5 5.5h.01M6 18.5h.01' },
+    memory: { n: '記憶館', c: ['#E2EFFF', '#7FA3DA'], d: 'M6.6 12.8a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0M16.39 8.13A10.8 3.4 -20 1 1 5.64 12.05M19.6 2.6v2.8M18.2 4H21M4.2 4.4h.01M21.2 20.4h.01' },
     gallery: { n: '心象美術館', c: ['#F1E2C2', '#8FA9D8'], d: 'M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6zM18.5 15.5l.7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7zM5.5 16l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5L3.5 18l1.5-.5z' },
     debate: { n: '辯論社', c: ['#F2E6CC', '#B7A58A'], d: 'M12 3.5v17M5 7.5h14M7 7.5l-3 6.5a3 3 0 0 0 6 0zM17 7.5l-3 6.5a3 3 0 0 0 6 0zM8.5 20.5h7' },
     eats: { n: '外賣', c: ['#FFB38A', '#E5484D'], d: 'M5 9h14l-1.2 11H6.2zM9 9V7.5a3 3 0 0 1 6 0V9M9.5 13.5h5M10.5 3.5c-.6.8.6 1.4 0 2.2M13.5 3.5c-.6.8.6 1.4 0 2.2' },
@@ -216,10 +216,12 @@
   function nightTone() {
     var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; }
     if (k === 'auto') { try { return matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; } }
-    return k === 'night' || k === 'deep';
+    return k === 'night' || k === 'deep' || k === 'graphite';
   }
   // 深夜（原本比較黑的夜）：圖示底板也用深的那一組
   function deepTone() { var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; } return k === 'deep'; }
+  // 灰（黑白灰階）：圖示底板是中性的石墨灰、線條銀白，不帶藍
+  function grayTone() { var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; } return k === 'graphite'; }
   // 粉、薄荷是完整主題：圖示的細線與落影換成主題色（夜和其他色調照舊）
   var TONE_INK = { sakura: ['#A04A6C', '#C2336B'], mint: ['#33715F', '#1A7A63'] };
   function toneInk() {
@@ -235,9 +237,9 @@
     dream: function (app, P, H, shape) {
       var sd = shape || shapeD('squircle', 12), night = nightTone(), ti = night ? null : toneInk();
       var defs = '<filter id="ds" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="' + (night ? 4 : 5) + '" stdDeviation="' + (night ? 5 : 7) + '" flood-color="' + (night ? '#000' : ti ? ti[1] : '#3C546E') + '" flood-opacity="' + (night ? 0.2 + 0.25 * P.shadow : 0.08 + 0.14 * P.shadow).toFixed(3) + '"/></filter>';
-      var body = '<path d="' + sd + '" fill="' + (night ? (deepTone() ? 'rgba(22,29,41,.66)' : 'rgba(46,55,70,.7)') : 'rgba(255,255,255,.8)') + '" filter="url(#ds)"/>' +
-        '<path d="' + sd + '" fill="none" stroke="' + (night ? 'rgba(200,216,236,.14)' : 'rgba(255,255,255,.95)') + '" stroke-width="' + (night ? 1.4 : 2) + '"/>' +
-        glyph(app, P.scale * 0.84, 'fill="none" stroke="' + (night ? (deepTone() ? '#E6EBF2' : '#DDE3EB') : ti ? ti[0] : '#4F6680') + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"');
+      var body = '<path d="' + sd + '" fill="' + (night ? (grayTone() ? 'rgba(42,43,46,.7)' : deepTone() ? 'rgba(22,29,41,.66)' : 'rgba(46,55,70,.7)') : 'rgba(255,255,255,.8)') + '" filter="url(#ds)"/>' +
+        '<path d="' + sd + '" fill="none" stroke="' + (night ? (grayTone() ? 'rgba(232,233,237,.14)' : 'rgba(200,216,236,.14)') : 'rgba(255,255,255,.95)') + '" stroke-width="' + (night ? 1.4 : 2) + '"/>' +
+        glyph(app, P.scale * 0.84, 'fill="none" stroke="' + (night ? (grayTone() ? '#E3E3E5' : deepTone() ? '#E6EBF2' : '#DDE3EB') : ti ? ti[0] : '#4F6680') + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"');
       return { defs: defs, body: body };
     },
     clay: function (app, P, H, shape) {

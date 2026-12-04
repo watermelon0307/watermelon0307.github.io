@@ -36,7 +36,7 @@
     [/關於與安全|关于与安全/, 'help']
   ];
   // 系統配色：選色調的卡片在介面工作室的配色分頁（Studio.dc.html#tone）；這裡只放一列連過去，顯示目前用的是哪一個。值存在 warmth.ui.tone（霧＝不存）
-  var TONE_ZH = { mist: '霧', night: '夜', deep: '深夜', auto: '跟隨系統', sakura: '粉', mint: '薄荷', violet: '紫藤', amber: '琥珀', ocean: '海藍' };
+  var TONE_ZH = { mist: '霧', night: '夜', deep: '深夜', graphite: '灰', auto: '跟隨系統', sakura: '粉', mint: '薄荷', violet: '紫藤', amber: '琥珀', ocean: '海藍' };
   var TONE_KEYS = '配色 顏色 颜色 色調 主題 主题 系統配色 系统配色 深色 淺色 tone color colour theme dark light';
   function T(k, zh) { try { return window.WarmthI18n && window.WarmthI18n.t ? window.WarmthI18n.t(k, zh) : zh; } catch (e) { return zh; } }
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
