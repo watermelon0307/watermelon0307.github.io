@@ -307,7 +307,7 @@
     districts: {
       hutong: { name: '老城胡同', typo: [['hutong', 0.9], ['mid', 0.1]], floors: [2, 4], tower: [10, 14], shop: { wall: [158, 159, 157], roof: [114, 119, 124], maxFl: 2 } },
       shicha: { name: '什剎海', typo: [['hutong', 1]], floors: [2, 3], tower: [10, 12], shop: { wall: [158, 159, 157], roof: [114, 119, 124], maxFl: 2 } },
-      qianmen: { name: '前門', typo: [['hutong', 0.8], ['rows', 0.2]], floors: [2, 3], tower: [10, 12], shop: { wall: [162, 160, 156], roof: [114, 119, 124], maxFl: 2 } },
+      qianmen: { name: '前門', typo: [['laozihao', 0.75], ['hutong', 0.25]], floors: [2, 3], tower: [10, 12], shop: { wall: [162, 160, 156], roof: [114, 119, 124], maxFl: 2 } },
       dongcheng: { name: '東城', typo: [['hutong', 0.5], ['perim', 0.3], ['mid', 0.2]], floors: [3, 6], tower: [12, 18], shop: { wall: [158, 159, 157], roof: [114, 119, 124], maxFl: 2 } },
       wangfujing: { name: '王府井', typo: [['perim', 0.5], ['mid', 0.3], ['tower', 0.2]], floors: [5, 9], tower: [14, 22] },
       xidan: { name: '西單', typo: [['perim', 0.4], ['mid', 0.3], ['tower', 0.3]], floors: [5, 10], tower: [16, 26] },
@@ -388,14 +388,297 @@
     ]
   };
 
+  /* ── 廣州 ──────────────────────────────────────────────────────────────
+     珠江由西往東橫過城中間（z 240…360）。北岸由西到東：沙面與西關（騎樓老街、上下九、陳家祠、荔灣湖）、越秀（北京路、花市、中山紀念堂、越秀山鎮海樓、石室教堂、
+     江邊的海關大鐘樓）、東山（洋樓）、珠江新城（花城廣場、東西雙塔）；南岸是海珠，廣州塔正對花城廣場。六座橋過江，另有輪渡與珠江夜遊。
+     老城的街廓用「qilou」這種騎樓街廓。樹四季常綠（evergreen）。店名一律虛構，地標是依輪廓做的簡化模型 */
+  var GZX = [-1500, -700, -420, -140, 420, 980, 1390, 1700], gzProm = [];
+  for (var gi = 0; gi + 1 < GZX.length; gi++) {
+    var gx0 = GZX[gi] + (gi ? 14 : 0), gx1 = GZX[gi + 1] - (gi + 2 < GZX.length ? 14 : 0);
+    gzProm.push({ id: 'npromG' + gi, type: 'riverside', rect: [gx0, 210, gx1, 240], free: true, side: 'S', piers: gi === 3 ? [{ id: 'pierW', at: [-10, 240] }, { id: 'cruise', at: [200, 240] }] : null });
+    gzProm.push({ id: 'spromG' + gi, type: 'riverside', rect: [gx0, 360, gx1, 390], free: true, side: 'N', piers: gi === 3 ? [{ id: 'pierE', at: [-10, 360] }] : null });
+  }
+  var guangzhou = {
+    id: 'guangzhou', name: '廣州', en: 'GUANGZHOU', country: '中國', lat: 23.13, lng: 113.26, tz: 8,
+    admin: [
+      ['荔灣區', '西關騎樓與老字號', 100, ['上下九步行街', '陳家祠', '沙面', '荔灣湖公園']],
+      ['越秀區', '老城中軸與山上的樓', 110, ['北京路步行街', '西湖路花市', '中山紀念堂', '越秀公園', '鎮海樓', '石室聖心大教堂', '海關大鐘樓', '沿江路']],
+      ['天河區', '新中軸線與高塔', 110, ['花城廣場', '西塔', '東塔']],
+      ['海珠區', '江南岸與廣州塔', 90, ['廣州塔', '濱江東路']],
+      ['白雲區', '白雲山與機場', 60, []], ['黃埔區', '古港與科學城', 50, []], ['番禺區', '嶺南園林與大學城', 60, []], ['花都區', '花卉與山水', 35, []], ['南沙區', '濕地與海港', 40, []], ['從化區', '溫泉與荔枝', 30, []], ['增城區', '荔枝與綠道', 30, []]
+    ],
+    note: '這一版是壓縮還原的珠江兩岸：西關、越秀老城、東山、珠江新城和江南岸的廣州塔。二沙島、白雲山、長隆、黃埔古港都沒有建；可以走進去的室內也還沒做。',
+    meet: '黃昏在江邊會合',
+    currency: '¥', seed: 20261205, hScale: 0.72, evergreen: true, fallbackDistrict: 'yuexiu',
+    bounds: { x0: -1500, x1: 1700, z0: -1300, z1: 1300 }, outer: 2500,
+    warp: { rot: 0.05, a1: 26, l1: 900, p1: 0.4, a2: 10, l2: 380, m2: 940, p2: 1.1, b1: 0, n1: 860, q1: 0, b2: 0, n2: 370, o2: 720, q2: 0 },
+    roadW: { ave: 26, st: 15, lane: 8.5, ped: 15 },
+    water: [[-9999, 240, 9999, 360]], riverPath: [[-1700, 300], [-600, 300], [600, 300], [1700, 300]],
+    regions: [
+      { id: 'north',
+        xs: [L(-1500, 'st'), L(-1360, 'lane'), L(-1220, 'st', '荔灣路'), L(-1090, 'lane'), L(-960, 'st', '康王路'), L(-830, 'lane'), L(-700, 'ave', '人民路'), L(-560, 'lane'), L(-420, 'st', '解放路'), L(-280, 'lane', '教育路'),
+          L(-140, 'st', '北京路'), L(0, 'lane'), L(140, 'st', '德政路'), L(280, 'lane'), L(420, 'ave', '東濠涌路'), L(560, 'lane'), L(700, 'st', '農林路'), L(840, 'lane'), L(980, 'ave', '廣州大道'), L(1110, 'st', '華夏路'),
+          L(1250, 'st', '冼村路'), L(1390, 'ave', '獵德大道'), L(1540, 'st'), L(1700, 'st')],
+        zs: [L(-1300, 'st'), L(-1160, 'lane'), L(-1020, 'ave', '環市路'), L(-880, 'lane'), L(-740, 'st', '東風路'), L(-600, 'lane'), L(-460, 'ave', '中山路'), L(-330, 'lane'), L(-200, 'st', '惠福路'), L(-70, 'lane', '大南路'),
+          L(60, 'st', '一德路'), L(130, 'lane'), L(196, 'st', '沿江路')] },
+      { id: 'south',
+        xs: [L(-1500, 'st'), L(-1220, 'lane'), L(-960, 'st'), L(-700, 'ave', '洪德路'), L(-560, 'lane'), L(-420, 'st', '同福路'), L(-280, 'lane'), L(-140, 'st', '江南大道'), L(0, 'lane'), L(140, 'st'), L(280, 'lane'), L(420, 'ave', '東曉路'),
+          L(560, 'lane'), L(700, 'st'), L(840, 'lane'), L(980, 'ave', '廣州大道南'), L(1110, 'st'), L(1250, 'st'), L(1390, 'ave'), L(1540, 'st'), L(1700, 'st')],
+        zs: [L(404, 'st', '濱江路'), L(520, 'lane'), L(640, 'st'), L(760, 'lane'), L(900, 'ave', '新港路'), L(1040, 'lane'), L(1180, 'st'), L(1300, 'st')] }
+    ],
+    over: [
+      { axis: 'z', at: -70, from: -1220, to: -700, cls: 'ped', name: '上下九步行街' },
+      { axis: 'x', at: -140, from: -460, to: 60, cls: 'ped', name: '北京路步行街' },
+      { axis: 'z', at: 130, from: -1500, to: -1220, cls: 'ped', name: '沙面大街' }
+    ],
+    commercial: [{ axis: 'z', at: -70, from: -1220, to: -700 }, { axis: 'x', at: -140, from: -460, to: 60 }, { axis: 'z', at: 60, from: -960, to: -140 }, { axis: 'x', at: -700, from: -330, to: 60 }, { axis: 'z', at: -460, from: -700, to: 420 }, { axis: 'x', at: 980, from: -460, to: -200 }, { axis: 'x', at: -140, from: 404, to: 900 }],
+    leafy: [{ axis: 'z', at: 196, from: -1500, to: 1700 }, { axis: 'z', at: 404, from: -1500, to: 1700 }, { axis: 'z', at: 130, from: -1500, to: -1220 }, { axis: 'x', at: -1360, from: 60, to: 196 }, { axis: 'x', at: 700, from: -460, to: 60 }, { axis: 'z', at: -200, from: 420, to: 840 }, { axis: 'x', at: 1110, from: -460, to: 196 }, { axis: 'x', at: 1250, from: -460, to: 196 }],
+    links: [
+      { a: [-700, 196], b: [-700, 404], type: 'bridge', name: '人民橋', lit: true }, { a: [-420, 196], b: [-420, 404], type: 'bridge', name: '解放大橋', lit: true }, { a: [-140, 196], b: [-140, 404], type: 'bridge', name: '海珠橋', lm: 'waibaidu', lit: true },
+      { a: [420, 196], b: [420, 404], type: 'bridge', name: '海印橋', lm: 'cable', lit: true }, { a: [980, 196], b: [980, 404], type: 'bridge', name: '廣州大橋', lit: true }, { a: [1390, 196], b: [1390, 404], type: 'bridge', name: '獵德大橋', lm: 'cable', lit: true }   // lit＝橋上一排燈；cable＝斜張橋的橋塔與拉索
+    ],
+    ferry: { a: 'pierW', b: 'pierE', period: 14, dock: 3, fare: 2 },   // 過江輪渡：北岸天字碼頭 ↔ 南岸（pierW／pierE 是沿用上海的代號，這裡其實是北、南）
+    plan: { views: ['yanjiang', 'cantonview', 'yanjiang', 'huacheng', 'cantonview'], rainViews: ['cafe_river', 'cafe_shamian'], firstView: 'yanjiang', nightCruise: ['cruise', 'yanjiang', 'beijinglu'], night: ['beijinglu', 'shangxiajiu', 'tongsui'],
+      lunch: 'noodle', dinner: 'snack', chime: 'customs', skyline: 'canton', cruiseLook: 'canton', cruiseShot: '遊船上看廣州塔' },
+    climate: { temp: { winter: [11, 20], spring: [18, 26], summer: [26, 34], autumn: [20, 29] },
+      wx: { winter: [['clear', 40], ['partly', 28], ['cloudy', 18], ['overcast', 8], ['drizzle', 6]], spring: [['clear', 18], ['partly', 22], ['cloudy', 20], ['overcast', 10], ['drizzle', 14], ['rain', 12], ['fog', 4]],
+        summer: [['clear', 22], ['partly', 26], ['cloudy', 12], ['drizzle', 8], ['rain', 16], ['storm', 16]], autumn: [['clear', 44], ['partly', 28], ['cloudy', 14], ['overcast', 4], ['drizzle', 6], ['rain', 4]] } },
+    home: { look: [100, 0, 100], pos: [-1300, 1900, 2700], fov: 30 },
+    cruisePath: [[400, 300], [900, 300], [1320, 300]],
+    metro: [
+      { id: 'L1', name: '1 號線', color: '#D9B36A', stops: ['m_chenci', 'm_gongyuan', 'm_tiyu'] },
+      { id: 'L2', name: '2 號線', color: '#8FA9CF', stops: ['m_yuexiu', 'm_gongyuan', 'm_haizhu', 'm_jnx'] },
+      { id: 'L3', name: '3 號線', color: '#D99A7A', stops: ['m_tiyu', 'm_zjxc', 'm_canton'] }
+    ],
+    zones: [
+      { id: 'liwan', type: 'park', rect: [-1500, -460, -1220, -200], pond: 2, dense: 1.2 },
+      { id: 'chenci', type: 'lm', lm: 'chenci', rect: [-1220, -600, -1090, -460] },
+      { id: 'yuexiu', type: 'park', rect: [-560, -1300, -280, -1020], pond: 1, dense: 1.4 },
+      { id: 'zhenhai', type: 'lm', lm: 'zhenhai', rect: [-280, -1300, -140, -1160] },
+      { id: 'memorial', type: 'lm', lm: 'memorial', rect: [-560, -1020, -420, -880] },
+      { id: 'huashi', type: 'huashi', rect: [-280, -330, -140, -200] },
+      { id: 'cathedral', type: 'lm', lm: 'cathedral', rect: [-560, 60, -420, 130] },
+      { id: 'customs', type: 'lm', lm: 'gzcustoms', rect: [-830, 130, -700, 196] },
+      { id: 'huacheng', type: 'park', rect: [1110, -460, 1250, 60], pond: 1 },
+      { id: 'ifc', type: 'lm', lm: 'ifc', rect: [980, -200, 1110, -70] },
+      { id: 'ctf', type: 'lm', lm: 'ctf', rect: [1250, -200, 1390, -70] },
+      { id: 'canton', type: 'lm', lm: 'canton', rect: [1110, 404, 1250, 640] }
+    ].concat(gzProm),
+    districts: {
+      xiguan: { name: '西關', typo: [['qilou', 0.5], ['yongqing', 0.32], ['rows', 0.18]], floors: [3, 5], tower: [10, 14] },
+      liwanN: { name: '荔灣', typo: [['rows', 0.5], ['slabs', 0.3], ['mid', 0.2]], floors: [4, 7], tower: [12, 18] },
+      yuexiu: { name: '越秀老城', typo: [['qilou', 0.4], ['perim', 0.3], ['mid', 0.3]], floors: [4, 7], tower: [14, 22] },
+      yuexiuN: { name: '越秀', typo: [['slabs', 0.4], ['mid', 0.4], ['perim', 0.2]], floors: [5, 8], tower: [16, 24] },
+      shamian: { name: '沙面', typo: [['villas', 1]], floors: [2, 3], tower: [10, 12] },
+      dongshan: { name: '東山', typo: [['villas', 0.55], ['mid', 0.25], ['perim', 0.2]], floors: [3, 5], tower: [12, 18] },
+      tianhe: { name: '天河', typo: [['tower', 0.4], ['mid', 0.3], ['slabs', 0.3]], floors: [6, 10], tower: [22, 40] },
+      cbd: { name: '珠江新城', typo: [['tower', 1]], floors: [5, 8], tower: [36, 64], big: true },
+      haizhu: { name: '海珠', typo: [['slabs', 0.45], ['rows', 0.25], ['mid', 0.3]], floors: [5, 8], tower: [16, 26] },
+      pazhou: { name: '琶洲', typo: [['tower', 0.5], ['slabs', 0.3], ['mid', 0.2]], floors: [6, 10], tower: [24, 44] }
+    },
+    district: function (x, z) {
+      if (z > 300) return x > 700 ? 'pazhou' : 'haizhu';
+      if (x < -1220 && z > 60) return 'shamian';
+      if (x < -560) return z < -600 ? 'liwanN' : 'xiguan';
+      if (x < 420) return z < -600 ? 'yuexiuN' : 'yuexiu';
+      if (x < 840) return 'dongshan';
+      return z < -500 ? 'tianhe' : 'cbd';
+    },
+    pois: [
+      { id: 'inn', n: '西關・騎樓民宿', short: '騎樓民宿', k: 'stay', p: [-960, -130], s: 'W', desc: '騎樓二樓的老房子，滿洲窗把陽光染成一格一格的顏色。' },
+      { id: 'zaocha', n: '得閒茶樓', k: 'breakfast', p: [-900, -70], s: 'S', h: [6, 14], c: 58, seats: 40, tags: ['local', 'salty', 'tea'], desc: '一盅兩件的早茶：蝦餃、燒賣、鳳爪，推車在桌子之間轉。' },
+      { id: 'changfen', n: '街坊腸粉', k: 'breakfast', p: [-420, -130], s: 'W', h: [6, 13], c: 14, seats: 12, tags: ['light', 'local', 'cheap'], desc: '現蒸的布拉腸，淋一勺甜豉油。' },
+      { id: 'shaola', n: '明記燒臘', k: 'restaurant', p: [-140, -30], s: 'E', h: [10.5, 21.5], c: 46, seats: 30, tags: ['local', 'rich', 'salty'], desc: '櫥窗裡掛著燒鵝和叉燒，斬料上碟。' },
+      { id: 'baozai', n: '瓦煲煲仔飯', k: 'restaurant', p: [-1000, -70], s: 'N', h: [11, 22], c: 38, seats: 24, tags: ['local', 'salty', 'cheap'], desc: '一個一個瓦煲在爐頭上，鍋巴焦香。' },
+      { id: 'riverside', n: '江畔酒家', k: 'restaurant', p: [200, 196], s: 'S', h: [11, 22], c: 128, seats: 60, tags: ['local', 'rich', 'view'], desc: '臨江的老酒家：白切雞、清蒸魚、老火湯。' },
+      { id: 'noodle', n: '竹昇雲吞麵', k: 'noodle', p: [-700, -130], s: 'W', h: [9, 22], c: 24, seats: 16, tags: ['salty', 'local', 'cheap'], desc: '竹竿壓出來的麵，雲吞裡一整隻蝦。' },
+      { id: 'cafe_river', n: '碼頭邊咖啡', k: 'cafe', p: [60, 196], s: 'S', h: [8.5, 22], c: 46, seats: 20, tags: ['coffee', 'view'], desc: '落地窗外是天字碼頭和來來去去的渡輪。' },
+      { id: 'cafe_shamian', n: '榕蔭咖啡', k: 'cafe', p: [-1360, 100], s: 'W', h: [9, 21.5], c: 44, seats: 16, tags: ['coffee', 'quiet', 'view'], desc: '沙面老洋樓的一樓，門口一棵大榕樹。' },
+      { id: 'cafe_dongshan', n: '洋樓咖啡', k: 'cafe', p: [560, -130], s: 'E', h: [10, 22], c: 42, seats: 14, tags: ['coffee', 'cat', 'quiet'], desc: '東山紅磚小洋樓的院子，店貓叫陳皮。' },
+      { id: 'cafe_cbd', n: '塔下咖啡', k: 'cafe', p: [980, -130], s: 'E', h: [7.5, 21], c: 50, seats: 24, tags: ['coffee', 'sweet'], desc: '珠江新城寫字樓底下，早上排滿上班的人。' },
+      { id: 'tongsui', n: '西關糖水舖', k: 'dessert', p: [-830, -130], s: 'E', h: [10, 23.5], c: 20, seats: 16, tags: ['sweet', 'local', 'cold'], desc: '雙皮奶、薑撞奶、芝麻糊，開到很晚。' },
+      { id: 'tea', n: '陶陶茶居', k: 'tea', p: [-140, -400], s: 'W', h: [8, 21], c: 52, seats: 28, tags: ['tea', 'quiet', 'local'], desc: '老式茶居，一壺鐵觀音可以坐一下午。' },
+      { id: 'snack', n: '上下九小食街', k: 'snack', p: [-1150, -70], s: 'S', street: [[-1200, -70], [-720, -70]], h: [16.5, 24], c: 34, seats: 60, tags: ['salty', 'sweet', 'local', 'cheap'], desc: '騎樓底下一檔接一檔：牛雜、缽仔糕、艇仔粥、魚蛋。' },
+      { id: 'bistro', n: '江邊小館', k: 'bistro', p: [-280, 160], s: 'E', h: [11.5, 23.5], c: 118, seats: 28, tags: ['western', 'rich', 'wine'], desc: '開在老倉庫裡的小餐館。' },
+      { id: 'conv1', n: '日月便利・西關店', short: '日月便利', k: 'conv', p: [-960, 0], s: 'E', c: 15, desc: '24 小時。' },
+      { id: 'conv2', n: '日月便利・北京路店', short: '日月便利', k: 'conv', p: [-140, -260], s: 'W', c: 15, desc: '24 小時。' },
+      { id: 'conv3', n: '日月便利・珠江新城店', short: '日月便利', k: 'conv', p: [1250, 100], s: 'W', c: 15, desc: '24 小時。' },
+      { id: 'conv4', n: '日月便利・江南店', short: '日月便利', k: 'conv', p: [-140, 460], s: 'W', c: 15, desc: '24 小時。' },
+      { id: 'book', n: '騎樓書店', k: 'book', p: [-140, -130], s: 'W', h: [10, 22], c: 60, tags: ['quiet', 'art'], desc: '北京路上的舊書店，二樓賣嶺南畫冊。' },
+      { id: 'record', n: '東濠唱片', k: 'record', p: [420, -30], s: 'W', h: [11, 21], c: 90, tags: ['music', 'art'], desc: '粵語老歌的黑膠特別多。' },
+      { id: 'fashion', n: '北京路選物', k: 'fashion', p: [-140, 20], s: 'W', h: [10.5, 22], c: 210, tags: ['style'], desc: '步行街上的選物店。' },
+      { id: 'stationery', n: '紙筆墨', k: 'stationery', p: [700, -130], s: 'E', h: [10.5, 21], c: 55, tags: ['art', 'cute'], desc: '手帳、信紙和印章。' },
+      { id: 'scent', n: '沙面香事', k: 'scent', p: [-1360, 160], s: 'E', h: [11, 21], c: 160, tags: ['style', 'quiet'], desc: '白蘭花與陳皮調的香。' },
+      { id: 'toy', n: '西關玩具舖', k: 'toy', p: [-1090, -130], s: 'E', h: [10, 21.5], c: 70, tags: ['cute'], desc: '鐵皮青蛙、公仔紙和扭蛋。' },
+      { id: 'flower', n: '花地花舖', k: 'flower', p: [-280, -130], s: 'E', h: [8.5, 20], c: 48, tags: ['cute', 'quiet'], desc: '一年四季都有花，門口擺著年桔。' },
+      { id: 'souvenir', n: '嶺南手信', k: 'souvenir', p: [-760, -70], s: 'N', h: [9, 22], c: 45, tags: ['local'], desc: '雞仔餅、杏仁餅、廣繡小件。' },
+      { id: 'antique', n: '西關舊物', k: 'antique', p: [-1090, -400], s: 'W', h: [10, 19], c: 120, tags: ['art', 'quiet'], desc: '滿洲窗、酸枝椅、老月份牌。' },
+      { id: 'post', n: '一德路郵局', k: 'post', p: [-420, 0], s: 'E', h: [8.5, 18], desc: '可以蓋風景郵戳。' },
+      { id: 'shangxiajiu', n: '上下九步行街', k: 'street', lp: [-960, -70], street: [[-1210, -70], [-710, -70]], tags: ['walk', 'shop', 'local'], desc: '一整條連著的騎樓，下雨也不用撐傘。' },
+      { id: 'beijinglu', n: '北京路步行街', k: 'street', lp: [-140, -200], street: [[-140, -450], [-140, 50]], tags: ['walk', 'shop'], desc: '千年沒挪過位置的老街，晚上招牌全亮。' },
+      { id: 'shamian', n: '沙面', k: 'street', lp: [-1360, 130], street: [[-1490, 130], [-1230, 130]], tags: ['walk', 'quiet', 'history'], desc: '榕樹底下的歐式老洋樓。' },
+      { id: 'huashi', n: '西湖路花市', k: 'landmark', zone: 'huashi', tags: ['walk', 'local', 'cute'], desc: '一排排花檔：桃花、年桔、劍蘭、菊花。' },
+      { id: 'chenci', n: '陳家祠', k: 'garden', zone: 'chenci', h: [9, 17.5], c: 10, tags: ['history', 'art'], desc: '屋脊上滿是彩色灰塑的大祠堂。' },
+      { id: 'liwan', n: '荔灣湖公園', k: 'park', zone: 'liwan', h: [6, 22], tags: ['walk', 'quiet'], desc: '西關人散步的湖。' },
+      { id: 'yuexiu', n: '越秀公園', k: 'park', zone: 'yuexiu', h: [6, 22], tags: ['walk', 'quiet'], desc: '老城北邊的一座山。' },
+      { id: 'zhenhai', n: '鎮海樓', k: 'museum', zone: 'zhenhai', h: [9, 17.5], c: 10, tags: ['history', 'view'], desc: '越秀山上的五層紅樓。' },
+      { id: 'memorial', n: '中山紀念堂', k: 'landmark', zone: 'memorial', look: 'memorial', tags: ['history'], desc: '藍琉璃瓦的八角大堂。' },
+      { id: 'cathedral', n: '石室聖心大教堂', short: '石室教堂', k: 'landmark', zone: 'cathedral', look: 'cathedral', tags: ['history', 'art'], desc: '整座用花崗石砌的雙尖塔教堂。' },
+      { id: 'customs', n: '海關大鐘樓', k: 'landmark', zone: 'customs', look: 'customs', tags: ['history'], desc: '江邊的老海關，樓頂的大鐘整點報時。' },
+      { id: 'yanjiang', n: '沿江路', k: 'view', lp: [60, 232], spots: [[-70, 232], [60, 232], [150, 232], [270, 232], [350, 232]], look: 'canton', tags: ['view', 'walk'], desc: '珠江北岸的步道，晚上兩岸的燈都映在水裡。' },
+      { id: 'cantonview', n: '濱江東路', k: 'view', lp: [700, 368], spots: [[620, 368], [700, 368], [800, 368], [900, 368]], look: 'ifc', tags: ['view', 'walk'], desc: '江南岸的步道，對面是珠江新城的高樓。' },
+      { id: 'huacheng', n: '花城廣場', k: 'park', zone: 'huacheng', h: [6, 23], look: 'canton', tags: ['walk', 'view'], desc: '新中軸線上的長條公園，南邊正對廣州塔。' },
+      { id: 'ifc', n: '西塔', k: 'landmark', zone: 'ifc', look: 'ifc', tags: ['view'], desc: '圓角、微微鼓起來的玻璃塔。' },
+      { id: 'ctf', n: '東塔', k: 'landmark', zone: 'ctf', look: 'ctf', tags: ['view'], desc: '一節一節往上收的白色高樓。' },
+      { id: 'canton', n: '廣州塔', en: 'Canton Tower', k: 'deck', zone: 'canton', h: [9.5, 22.5], c: 150, look: 'ifc', tags: ['view'], desc: '收腰的高塔，大家叫它小蠻腰。' },
+      { id: 'cruise', n: '天字碼頭・珠江夜遊', short: '珠江夜遊', k: 'cruise', lp: [200, 236], h: [18.5, 22], c: 98, tags: ['view'], desc: '入夜後往東開到廣州塔再折回來的遊船。' },
+      { id: 'pierW', n: '天字碼頭', k: 'pier', lp: [-10, 237], desc: '過江輪渡，一趟兩塊錢。' },
+      { id: 'pierE', n: '江南碼頭', k: 'pier', lp: [-10, 363], desc: '過江輪渡。' },
+      { id: 'm_chenci', n: '陳家祠站', k: 'metro', lp: [-1220, -460] }, { id: 'm_gongyuan', n: '公園前站', k: 'metro', lp: [-140, -460] }, { id: 'm_tiyu', n: '體育西路站', k: 'metro', lp: [980, -460] },
+      { id: 'm_yuexiu', n: '紀念堂站', k: 'metro', lp: [-420, -1020] }, { id: 'm_haizhu', n: '海珠廣場站', k: 'metro', lp: [-140, 60] }, { id: 'm_jnx', n: '江南西站', k: 'metro', lp: [-140, 640] },
+      { id: 'm_zjxc', n: '珠江新城站', k: 'metro', lp: [980, -70] }, { id: 'm_canton', n: '廣州塔站', k: 'metro', lp: [1110, 640] }
+    ]
+  };
+
+  /* ── 深圳 ──────────────────────────────────────────────────────────────
+     東西向的一長條城市，南邊是海（z 640 以南）。由西到東：海上世界、後海的春筍與人才公園、南山科技園（campus 街廓）、華僑城、
+     福田中軸線（蓮花山、市民中心、市民廣場、平安金融中心、會展中心）、華強北、羅湖的地王與京基、東門老街；沿海一整條深圳灣公園。
+     沒有輪渡與夜遊船，也沒有整點報時的鐘。樹四季常綠。店名一律虛構，地標是依輪廓做的簡化模型 */
+  var shenzhen = {
+    id: 'shenzhen', name: '深圳', en: 'SHENZHEN', country: '中國', lat: 22.54, lng: 114.06, tz: 8,
+    admin: [
+      ['南山區', '科技園與海灣', 110, ['深圳灣公園', '人才公園', '春筍', '濱海雙塔', '海上世界']],
+      ['福田區', '中軸線與 CBD', 110, ['蓮花山', '市民中心', '市民廣場', '平安金融中心', '會展中心', '華強北']],
+      ['羅湖區', '老商圈與口岸', 90, ['地王大廈', '京基 100', '東門老街', '荔枝公園']],
+      ['寶安區', '機場與前海', 70, []], ['龍崗區', '大運與客家圍屋', 60, []], ['龍華區', '北站與觀瀾', 50, []], ['鹽田區', '海港與梅沙', 40, []], ['坪山區', '山與新城', 30, []], ['光明區', '科學城與農場', 30, []], ['大鵬新區', '半島與古城', 35, []]
+    ],
+    note: '這一版是壓縮還原的深南大道一線：南山、福田、羅湖，加上南邊沿海的公園。世界之窗、歡樂港灣、梅沙、大鵬都沒有建；可以走進去的室內也還沒做。',
+    meet: '黃昏在海邊會合',
+    currency: '¥', seed: 20261206, hScale: 0.72, evergreen: true, fallbackDistrict: 'futian',
+    bounds: { x0: -1500, x1: 1700, z0: -1300, z1: 640 }, outer: 2500,
+    warp: { rot: 0.03, a1: 18, l1: 980, p1: 0.8, a2: 8, l2: 420, m2: 940, p2: 0.3, b1: 0, n1: 860, q1: 0, b2: 0, n2: 370, o2: 720, q2: 0 },
+    roadW: { ave: 28, st: 15, lane: 8.5, ped: 15 },
+    water: [[-9999, 640, 9999, 9999]], riverPath: [[-1700, 760], [0, 820], [1700, 760]],
+    regions: [
+      { id: 'city',
+        xs: [L(-1500, 'st'), L(-1360, 'lane'), L(-1220, 'st', '後海大道'), L(-1080, 'lane'), L(-940, 'ave', '科苑大道'), L(-800, 'lane'), L(-660, 'st', '沙河西路'), L(-520, 'lane'), L(-380, 'ave', '僑城東路'), L(-240, 'st', '新洲路'),
+          L(-100, 'st', '益田路'), L(40, 'st', '中心四路'), L(180, 'st', '中心五路'), L(320, 'ave', '彩田路'), L(460, 'lane'), L(600, 'st', '華強北路'), L(740, 'lane'), L(880, 'ave', '上步路'), L(1020, 'lane'), L(1160, 'st', '紅嶺路'),
+          L(1300, 'lane', '東門中路'), L(1440, 'ave', '人民南路'), L(1570, 'st'), L(1700, 'st')],
+        zs: [L(-1300, 'st'), L(-1160, 'lane'), L(-1020, 'ave', '北環大道'), L(-880, 'lane'), L(-740, 'st', '蓮花路'), L(-600, 'lane'), L(-460, 'ave', '紅荔路'), L(-330, 'lane'), L(-200, 'ave', '深南大道'), L(-70, 'lane'),
+          L(60, 'st', '福華路'), L(190, 'lane'), L(320, 'ave', '濱河大道'), L(450, 'lane'), L(560, 'st', '濱海大道')] }
+    ],
+    over: [
+      { axis: 'x', at: 600, from: -460, to: -200, cls: 'ped', name: '華強北步行街' },
+      { axis: 'x', at: 1300, from: -460, to: -200, cls: 'ped', name: '東門老街' }
+    ],
+    commercial: [{ axis: 'x', at: 600, from: -460, to: -200 }, { axis: 'x', at: 1300, from: -460, to: -200 }, { axis: 'z', at: -200, from: 320, to: 1440 }, { axis: 'z', at: -330, from: 1160, to: 1570 }, { axis: 'x', at: -940, from: -200, to: 190 }, { axis: 'z', at: 450, from: -1360, to: -940 }],
+    leafy: [{ axis: 'z', at: -200, from: -1500, to: 1700 }, { axis: 'z', at: 560, from: -1500, to: 1700 }, { axis: 'x', at: -940, from: -740, to: 560 }, { axis: 'x', at: 40, from: -200, to: 320 }, { axis: 'x', at: 180, from: -200, to: 320 }, { axis: 'z', at: -460, from: -380, to: 880 }],
+    links: [],
+    plan: { views: ['baypark', 'lianhua', 'talent', 'baypark'], rainViews: ['cafe_bay', 'cafe_book'], firstView: 'baypark', night: ['huaqiangbei', 'dongmen', 'tongsui'], lunch: 'noodle', dinner: 'snack', skyline: 'pingan' },
+    climate: { temp: { winter: [13, 21], spring: [19, 27], summer: [26, 33], autumn: [21, 29] },
+      wx: { winter: [['clear', 44], ['partly', 28], ['cloudy', 16], ['overcast', 6], ['drizzle', 6]], spring: [['clear', 20], ['partly', 24], ['cloudy', 20], ['overcast', 8], ['drizzle', 12], ['rain', 12], ['fog', 4]],
+        summer: [['clear', 22], ['partly', 26], ['cloudy', 12], ['drizzle', 8], ['rain', 16], ['storm', 16]], autumn: [['clear', 46], ['partly', 28], ['cloudy', 14], ['overcast', 4], ['drizzle', 5], ['rain', 3]] } },
+    home: { look: [0, 0, -200], pos: [-900, 1900, 2500], fov: 30 },
+    metro: [
+      { id: 'L1', name: '1 號線', color: '#8FBF9A', stops: ['m_luohu', 'm_laojie', 'm_huaqiang', 'm_huizhan', 'm_chegong', 'm_keji'] },
+      { id: 'L2', name: '2 號線', color: '#D9A07A', stops: ['m_seaworld', 'm_houhai', 'm_keyuan', 'm_futian', 'm_hqn'] },
+      { id: 'L4', name: '4 號線', color: '#D98A8A', stops: ['m_lianhua', 'm_civic', 'm_huizhan'] }
+    ],
+    zones: [
+      { id: 'lianhua', type: 'lianhua', rect: [-100, -740, 320, -460] },
+      { id: 'civic', type: 'civic', rect: [-100, -460, 320, -200] },
+      { id: 'shimin', type: 'park', rect: [40, -200, 180, 60], pond: 1 },
+      { id: 'pingan', type: 'lm', lm: 'pingan', rect: [180, -70, 320, 60] },
+      { id: 'expo', type: 'lm', lm: 'expo', rect: [40, 60, 180, 190] },
+      { id: 'tencent', type: 'lm', lm: 'tencent', rect: [-1220, -200, -1080, -70] },
+      { id: 'chunsun', type: 'lm', lm: 'chunsun', rect: [-1220, 190, -1080, 320] },
+      { id: 'talent', type: 'park', rect: [-1220, 320, -940, 560], pond: 2, dense: 0.9 },
+      { id: 'mingwah', type: 'lm', lm: 'mingwah', rect: [-1500, 320, -1360, 450] },
+      { id: 'lizhi', type: 'park', rect: [880, -460, 1020, -200], pond: 1, dense: 1.3 },
+      { id: 'kk100', type: 'lm', lm: 'kk100', rect: [1020, -200, 1160, -70] },
+      { id: 'diwang', type: 'lm', lm: 'diwang', rect: [1160, -200, 1300, -70] },
+      { id: 'baypark', type: 'baypark', rect: [-1500, 574, 1700, 640], free: true, side: 'S' }
+    ],
+    districts: {
+      techpark: { name: '南山科技園', typo: [['campus', 0.8], ['tower', 0.2]], floors: [6, 14], tower: [20, 34] },
+      techN: { name: '西麗', typo: [['campus', 0.5], ['slabs', 0.5]], floors: [5, 10], tower: [16, 24] },
+      houhai: { name: '後海', typo: [['tower', 1]], floors: [5, 8], tower: [30, 56], big: true },
+      oct: { name: '華僑城', typo: [['slabs', 0.4], ['villas', 0.3], ['mid', 0.3]], floors: [4, 8], tower: [16, 24] },
+      futiancbd: { name: '福田中心區', typo: [['tower', 1]], floors: [5, 8], tower: [30, 54], big: true },
+      futian: { name: '福田', typo: [['slabs', 0.45], ['mid', 0.3], ['perim', 0.25]], floors: [6, 10], tower: [18, 28] },
+      huaqiang: { name: '華強北', typo: [['perim', 0.4], ['mid', 0.3], ['tower', 0.3]], floors: [6, 10], tower: [18, 30] },
+      luohu: { name: '羅湖', typo: [['tower', 0.4], ['perim', 0.3], ['mid', 0.3]], floors: [6, 10], tower: [22, 40] },
+      dongmen: { name: '東門', typo: [['qilou', 0.6], ['rows', 0.4]], floors: [3, 5], tower: [10, 14] },
+      village: { name: '城中村', typo: [['rows', 0.5], ['slabs', 0.5]], floors: [6, 9], tower: [14, 20] }
+    },
+    district: function (x, z) {
+      if (z < -740) return x < -660 ? 'techN' : 'village';
+      if (x < -660) return z < -200 ? 'techpark' : 'houhai';
+      if (x < -380) return 'oct';
+      if (x < 460) return (z > -460 && z < 320) ? 'futiancbd' : 'futian';
+      if (x < 880) return 'huaqiang';
+      if (x > 1160 && x < 1570 && z > -460 && z < -200) return 'dongmen';
+      return 'luohu';
+    },
+    pois: [
+      { id: 'inn', n: '海邊・白牆旅舍', short: '白牆旅舍', k: 'stay', p: [-870, 450], s: 'S', desc: '離海走路十分鐘的小旅舍，頂樓有個能看見海灣的露台。' },
+      { id: 'changfen', n: '潮汕腸粉舖', k: 'breakfast', p: [-520, 100], s: 'W', h: [6, 13], c: 14, seats: 12, tags: ['light', 'local', 'cheap'], desc: '薄得透光的腸粉，淋花生醬。' },
+      { id: 'zaocha', n: '日日早茶', k: 'breakfast', p: [600, -100], s: 'W', h: [6.5, 14], c: 52, seats: 36, tags: ['local', 'salty', 'tea'], desc: '華強北邊上的茶樓，早上坐滿看報紙的人。' },
+      { id: 'hotpot', n: '潮汕牛肉火鍋', k: 'restaurant', p: [-660, -100], s: 'W', h: [11, 23], c: 98, seats: 40, tags: ['local', 'rich', 'salty'], desc: '現切的牛肉一盤一盤上，清湯裡涮幾秒就好。' },
+      { id: 'coconut', n: '椰子雞小館', k: 'restaurant', p: [-240, 100], s: 'E', h: [11, 22], c: 88, seats: 36, tags: ['local', 'light'], desc: '椰子水煮的雞湯，沾沙薑醬油。' },
+      { id: 'seafood', n: '蛇口海鮮酒家', k: 'restaurant', p: [-1360, 500], s: 'W', h: [11, 22.5], c: 138, seats: 60, tags: ['local', 'rich', 'view'], desc: '門口一排水箱，挑好了秤斤現做。' },
+      { id: 'noodle', n: '街角粉麵檔', k: 'noodle', p: [460, -100], s: 'E', h: [7, 23], c: 22, seats: 16, tags: ['salty', 'local', 'cheap'], desc: '湯粉、撈麵、豬腳飯，上班的人十分鐘吃完。' },
+      { id: 'cafe_bay', n: '海灣咖啡', k: 'cafe', p: [-940, 500], s: 'W', h: [8.5, 22], c: 48, seats: 22, tags: ['coffee', 'view'], desc: '窗外是人才公園的湖，再過去就是海。' },
+      { id: 'cafe_book', n: '書城咖啡', k: 'cafe', p: [-100, -400], s: 'E', h: [9, 22], c: 44, seats: 20, tags: ['coffee', 'quiet', 'view'], desc: '對面就是市民中心那片大屋頂。' },
+      { id: 'cafe_tech', n: '園區咖啡', k: 'cafe', p: [-940, -400], s: 'W', h: [7.5, 21], c: 46, seats: 24, tags: ['coffee', 'sweet'], desc: '科技園裡的咖啡館，筆電比杯子多。' },
+      { id: 'cafe_luohu', n: '老街咖啡', k: 'cafe', p: [1300, -100], s: 'W', h: [9, 22], c: 42, seats: 14, tags: ['coffee', 'cat', 'quiet'], desc: '開在老樓二樓，店貓叫奶茶。' },
+      { id: 'tongsui', n: '東門糖水舖', k: 'dessert', p: [1300, -300], s: 'W', h: [10, 23.5], c: 20, seats: 16, tags: ['sweet', 'local', 'cold'], desc: '楊枝甘露、雙皮奶、清補涼。' },
+      { id: 'tea', n: '工夫茶館', k: 'tea', p: [1440, -400], s: 'E', h: [9, 22], c: 56, seats: 24, tags: ['tea', 'quiet', 'local'], desc: '小杯小壺的潮汕工夫茶。' },
+      { id: 'snack', n: '東門小吃街', k: 'snack', p: [1300, -380], s: 'W', street: [[1300, -450], [1300, -210]], h: [16.5, 24], c: 36, seats: 60, tags: ['salty', 'spicy', 'local', 'cheap'], desc: '一條街的攤子：腸粉、牛雜、烤生蠔、糖葫蘆。' },
+      { id: 'bistro', n: '碼頭小酒館', k: 'bistro', p: [-1360, 380], s: 'W', h: [11.5, 24], c: 128, seats: 30, tags: ['western', 'rich', 'wine', 'view'], desc: '對著那艘白色大船的露天座位。' },
+      { id: 'conv1', n: '日月便利・僑城店', short: '日月便利', k: 'conv', p: [-660, 100], s: 'W', c: 15, desc: '24 小時。' },
+      { id: 'conv2', n: '日月便利・福田店', short: '日月便利', k: 'conv', p: [320, 100], s: 'W', c: 15, desc: '24 小時。' },
+      { id: 'conv3', n: '日月便利・東門店', short: '日月便利', k: 'conv', p: [1160, -300], s: 'W', c: 15, desc: '24 小時。' },
+      { id: 'conv4', n: '日月便利・海灣店', short: '日月便利', k: 'conv', p: [-800, 100], s: 'W', c: 15, desc: '24 小時。' },
+      { id: 'book', n: '二十四小時書吧', k: 'book', p: [-100, -260], s: 'E', h: [0, 24], c: 60, tags: ['quiet', 'art'], desc: '不打烊的書店，半夜也有人坐在台階上看書。' },
+      { id: 'record', n: '上步唱片', k: 'record', p: [740, -300], s: 'E', h: [11, 21], c: 90, tags: ['music', 'art'], desc: '可以戴耳機試聽。' },
+      { id: 'fashion', n: '華強選物', k: 'fashion', p: [600, -260], s: 'W', h: [10.5, 22], c: 210, tags: ['style'], desc: '步行街上的選物店。' },
+      { id: 'stationery', n: '手帳實驗室', k: 'stationery', p: [-520, -100], s: 'E', h: [10.5, 21], c: 55, tags: ['art', 'cute'], desc: '一整面牆的筆和紙膠帶。' },
+      { id: 'scent', n: '海風香氛', k: 'scent', p: [-1360, 250], s: 'W', h: [11, 21], c: 160, tags: ['style', 'quiet'], desc: '海鹽和白花調的香。' },
+      { id: 'toy', n: '創客模型店', k: 'toy', p: [460, -300], s: 'W', h: [10, 21.5], c: 80, tags: ['cute'], desc: '可以自己焊的小機器人和積木。' },
+      { id: 'flower', n: '轉角花店', k: 'flower', p: [-380, 100], s: 'W', h: [9, 20.5], c: 48, tags: ['cute', 'quiet'], desc: '三角梅和簕杜鵑開得滿門口都是。' },
+      { id: 'souvenir', n: '東門手信', k: 'souvenir', p: [1440, -300], s: 'E', h: [9, 22], c: 45, tags: ['local'], desc: '明信片、冰箱貼和一包一包的老婆餅。' },
+      { id: 'antique', n: '電子舊貨行', k: 'antique', p: [740, -400], s: 'E', h: [10, 20], c: 110, tags: ['art', 'quiet'], desc: '老相機、隨身聽、按鍵手機，還都能開機。' },
+      { id: 'post', n: '福田郵局', k: 'post', p: [-240, -100], s: 'W', h: [8.5, 18], desc: '可以蓋風景郵戳。' },
+      { id: 'huaqiangbei', n: '華強北步行街', k: 'street', lp: [600, -330], street: [[600, -450], [600, -210]], tags: ['walk', 'shop'], desc: '電子零件和手機殼的海洋，晚上招牌全亮。' },
+      { id: 'dongmen', n: '東門老街', k: 'street', lp: [1300, -330], street: [[1300, -450], [1300, -210]], tags: ['walk', 'shop', 'local'], desc: '這座城市最老的一條商業街。' },
+      { id: 'baypark', n: '深圳灣公園', k: 'view', lp: [-300, 630], spots: [[-720, 630], [-500, 630], [-300, 630], [-100, 630], [120, 630]], look: 'chunsun', tags: ['view', 'walk'], desc: '沿著海的步道和自行車道，傍晚整片天是橘色的。' },
+      { id: 'lianhua', n: '蓮花山', k: 'view', zone: 'lianhua', h: [6, 22], look: 'pingan', tags: ['view', 'walk'], desc: '山頂的平台往南看，中軸線上的高樓排成一排。' },
+      { id: 'talent', n: '人才公園', k: 'park', zone: 'talent', h: [6, 23], look: 'chunsun', tags: ['walk', 'view', 'quiet'], desc: '一圈湖，湖對面是那支「春筍」。' },
+      { id: 'civic', n: '市民中心', k: 'landmark', zone: 'civic', look: 'civic', tags: ['view', 'art'], desc: '一片像翅膀的大屋頂，底下一紅一黃兩座塔。' },
+      { id: 'shimin', n: '市民廣場', k: 'park', zone: 'shimin', h: [6, 23], tags: ['walk'], desc: '中軸線上的綠地。' },
+      { id: 'pingan', n: '平安金融中心・雲端觀光層', short: '雲端觀光層', k: 'deck', zone: 'pingan', h: [9, 22], c: 180, look: 'civic', tags: ['view'], desc: '全城最高的樓。' },
+      { id: 'expo', n: '會展中心', k: 'gallery', zone: 'expo', h: [9, 18], c: 40, tags: ['art'], desc: '拱頂的大展館，常常有設計展。' },
+      { id: 'chunsun', n: '春筍', k: 'landmark', zone: 'chunsun', look: 'chunsun', tags: ['view'], desc: '像一支筍的圓塔。' },
+      { id: 'tencent', n: '濱海雙塔', k: 'landmark', zone: 'tencent', look: 'tencent', tags: ['view'], desc: '一高一矮兩棟樓，中間三道空中連廊。' },
+      { id: 'seaworld', n: '海上世界', k: 'landmark', zone: 'mingwah', look: 'seaworld', tags: ['walk', 'view'], desc: '一艘開上岸的白色郵輪，四周是餐館和噴泉。' },
+      { id: 'lizhi', n: '荔枝公園', k: 'park', zone: 'lizhi', h: [6, 22], tags: ['walk', 'quiet'], desc: '老城區的一個湖。' },
+      { id: 'kk100', n: '京基 100', k: 'landmark', zone: 'kk100', look: 'kk100', tags: ['view'], desc: '頂端收成圓弧的薄樓。' },
+      { id: 'diwang', n: '地王大廈', k: 'landmark', zone: 'diwang', look: 'diwang', tags: ['view', 'history'], desc: '綠色玻璃、一對桅杆，九十年代的第一高樓。' },
+      { id: 'm_luohu', n: '國貿站', k: 'metro', lp: [1440, -70] }, { id: 'm_laojie', n: '老街站', k: 'metro', lp: [1300, -200] }, { id: 'm_huaqiang', n: '華強路站', k: 'metro', lp: [600, -200] }, { id: 'm_huizhan', n: '會展中心站', k: 'metro', lp: [180, 60] },
+      { id: 'm_chegong', n: '車公廟站', k: 'metro', lp: [-380, -200] }, { id: 'm_keji', n: '深大站', k: 'metro', lp: [-940, -200] }, { id: 'm_seaworld', n: '海上世界站', k: 'metro', lp: [-1360, 450] }, { id: 'm_houhai', n: '後海站', k: 'metro', lp: [-1080, 190] },
+      { id: 'm_keyuan', n: '科苑站', k: 'metro', lp: [-940, -70] }, { id: 'm_futian', n: '福田站', k: 'metro', lp: [-100, 60] }, { id: 'm_hqn', n: '華強北站', k: 'metro', lp: [600, -460] }, { id: 'm_lianhua', n: '蓮花北站', k: 'metro', lp: [180, -740] }, { id: 'm_civic', n: '市民中心站', k: 'metro', lp: [180, -200] }
+    ]
+  };
+
   var WORLD = [
     { id: 'china', name: '中國', en: 'CHINA',
       /* ll＝經緯度（區域地圖上的落點）、lb＝名字放在點的哪一邊（r 右、l 左、t 上、b 下）、tag＝企劃裡寫的場景特色。ready＝城市已經建好（cities 裡要有同名的定義） */
       cities: [
         { id: 'shanghai', name: '上海', ready: true, ll: [121.47, 31.23], lb: 'r', tag: '外灘、弄堂、梧桐街道、陸家嘴高樓' },
         { id: 'beijing', name: '北京', ready: true, ll: [116.40, 39.90], lb: 'l', tag: '中軸線、宮殿、胡同、現代商業街區' },
-        { name: '廣州', ll: [113.26, 23.13], lb: 't', tag: '騎樓老街、珠江、花市、現代高塔' },
-        { name: '深圳', ll: [114.06, 22.54], lb: 'b', tag: '科技園區、玻璃高樓、海濱公園' },
+        { id: 'guangzhou', name: '廣州', ready: true, ll: [113.26, 23.13], lb: 't', tag: '騎樓老街、珠江、花市、現代高塔' },
+        { id: 'shenzhen', name: '深圳', ready: true, ll: [114.06, 22.54], lb: 'b', tag: '科技園區、玻璃高樓、海濱公園' },
         { name: '杭州', ll: [120.15, 30.27], lb: 'b', tag: '西湖、石橋、柳樹、茶山、遊船' },
         { name: '蘇州', ll: [120.58, 31.30], lb: 't', tag: '白牆黛瓦、水巷、古典園林' },
         { name: '成都', ll: [104.07, 30.57], lb: 't', tag: '茶館、竹林、寬窄巷子、熊貓園區' },
@@ -446,7 +729,7 @@
   function dayOfYear(d) { var s = new Date(d.getFullYear(), 0, 0); return Math.floor((d - s) / 864e5); }
   function seasonOf(month, lat) { var m = lat < 0 ? (month + 6) % 12 : month; return m <= 1 || m === 11 ? 'winter' : m <= 4 ? 'spring' : m <= 7 ? 'summer' : 'autumn'; }
 
-  var api = { PALETTE: PALETTE, SEASONS: SEASONS, cities: { shanghai: shanghai, beijing: beijing }, WORLD: WORLD, sun: sun, dayOfYear: dayOfYear, seasonOf: seasonOf };
+  var api = { PALETTE: PALETTE, SEASONS: SEASONS, cities: { shanghai: shanghai, beijing: beijing, guangzhou: guangzhou, shenzhen: shenzhen }, WORLD: WORLD, sun: sun, dayOfYear: dayOfYear, seasonOf: seasonOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WanderData = api;
 })(typeof window !== 'undefined' ? window : globalThis);

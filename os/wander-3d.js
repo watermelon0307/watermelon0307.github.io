@@ -248,17 +248,21 @@ vec3 wEmis = vec3(0.0);
       diffuseColor.rgb = mix(diffuseColor.rgb, gl, w);
       wEmis += uLampCol * w * step(wHash(cell * 1.31 + seed), uLit.x) * uNight * 0.9;
     }
-  } else if (st > 19.5 && st < 20.5 && abs(upf) < 0.5) {  // ── 殿身（整面牆只有一層，v：0 牆腳→1 簷口）：紅柱、槅扇門、簷下青綠彩畫、牆腳一道石階
+  } else if (st > 19.5 && st < 20.5 && abs(upf) < 0.5) {  // ── 殿身（整面牆只有一層，v：0 牆腳→1 簷口）：紅柱、槅扇窗、窗下的灰磚檻牆、簷下青綠彩畫、牆腳一道石階。seed 7＝整面都是彩畫（重簷之間那一段）
     vec2 f = fract(vUv2 - 0.0005); float far = clamp(max(aa.x, aa.y) * 2.2 - 0.12, 0.0, 1.0);
     vec3 red = diffuseColor.rgb;
+    float allB = step(6.5, seed) * step(seed, 7.5), bandY = mix(0.76, 0.0, allB);
     float col = 1.0 - smoothstep(0.045, 0.045 + aa.x, min(f.x, 1.0 - f.x));
-    float band = smoothstep(0.80 - aa.y, 0.80 + aa.y, f.y), base = 1.0 - smoothstep(0.06, 0.06 + aa.y, f.y);
-    float door = wBox(f, vec2(0.10, 0.08), vec2(0.90, 0.78), aa) * (1.0 - far * 0.6);
-    vec3 lat = mix(red * 0.50, red * 0.82, wGrid(f * vec2(8.0, 9.0), 0.16) * (1.0 - far));
-    lat = mix(lat, red * 0.62, 1.0 - step(0.30, f.y));
-    vec3 beam = mix(vec3(0.15, 0.29, 0.36), vec3(0.19, 0.37, 0.26), step(0.5, fract(f.x * 3.0 + 0.25)));
-    beam = mix(beam, vec3(0.72, 0.56, 0.24), wGrid(vec2(f.x * 6.0, (f.y - 0.8) * 10.0), 0.10) * (1.0 - far));
+    float band = smoothstep(bandY - aa.y, bandY + aa.y, f.y), base = (1.0 - smoothstep(0.05, 0.05 + aa.y, f.y)) * (1.0 - allB);
+    float sill = (1.0 - smoothstep(0.23, 0.23 + aa.y, f.y)) * (1.0 - col) * (1.0 - allB);
+    float door = wBox(f, vec2(0.10, 0.26), vec2(0.90, 0.73), aa) * (1.0 - far * 0.6);
+    vec3 lat = mix(red * 0.50, red * 0.84, wGrid(f * vec2(8.0, 9.0), 0.16) * (1.0 - far));
+    float by = (f.y - bandY) / (1.0 - bandY);
+    vec3 beam = mix(vec3(0.12, 0.26, 0.43), vec3(0.15, 0.40, 0.30), step(0.5, fract(f.x * 2.0 + 0.25)));
+    beam = mix(beam, vec3(0.80, 0.64, 0.27), max(wGrid(vec2(f.x * 6.0, by * 3.0), 0.09), smoothstep(0.40, 0.45, abs(by - 0.5))) * (1.0 - far) * 0.8);
+    beam = mix(beam, vec3(0.19, 0.33, 0.38), far);
     diffuseColor.rgb = mix(mix(red, lat, door), red * 0.94, col);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.61, 0.61) * (0.93 + 0.12 * wHash(floor(vec2(vUv2.x * 9.0, f.y * 24.0)))), sill * 0.94);
     diffuseColor.rgb = mix(diffuseColor.rgb, beam, band);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.73, 0.69), base);
   } else if (st > 20.5 && st < 21.5 && abs(upf) < 0.5) {  // ── 紅牆／城台：抹灰的牆面有深有淺，牆腳一圈灰石
@@ -272,6 +276,14 @@ vec3 wEmis = vec3(0.0);
   } else if (st > 15.5 && st < 16.5) {                   // ── 平屋頂：防水層的分格（uv 是公尺）
     vec2 rp = vUv2 / 3.2, ra = fwidth(rp); float rd = 1.0 - smoothstep(0.08, 0.50, max(ra.x, ra.y));
     diffuseColor.rgb *= 0.90 * (1.0 - 0.11 * wGrid(rp, 0.022) * rd + 0.045 * (wHash(floor(rp) + seed) - 0.5) * rd);
+  } else if (st > 22.5 && st < 23.5) {                   // ── 筒瓦屋頂：順著坡面一條一條的瓦壟（照水平方向的切線排），再疊一點橫的瓦縫
+    vec2 hn = vWN.xz; float hl = length(hn);
+    if (hl > 0.03) {
+      vec2 tg = vec2(-hn.y, hn.x) / hl; float tu = dot(vWPos.xz, tg) / 0.46, ta = fwidth(tu), td = 1.0 - smoothstep(0.22, 0.8, ta);
+      float rib = abs(fract(tu) - 0.5) * 2.0;
+      diffuseColor.rgb *= 1.0 + (0.09 - 0.25 * smoothstep(0.3, 1.0, rib)) * td - 0.04 * (1.0 - td);
+      float ty = vWPos.y / 0.36, tb = fwidth(ty); diffuseColor.rgb *= 1.0 - 0.06 * (1.0 - smoothstep(0.0, 0.3 + tb, fract(ty))) * (1.0 - smoothstep(0.22, 0.8, tb));
+    }
   } else if (st > 16.5 && st < 17.5) {                   // ── 斜屋頂：一排一排的瓦（照高度畫）
     float ty = vWPos.y / 0.42, ta = fwidth(ty), td = 1.0 - smoothstep(0.22, 0.85, ta);
     diffuseColor.rgb *= 1.0 - (0.17 * (1.0 - smoothstep(0.0, 0.24 + ta, fract(ty))) - 0.05 * (wHash(vec2(floor(ty), seed)) - 0.5)) * td;
@@ -298,6 +310,11 @@ vec3 wEmis = vec3(0.0);
     wEmis += vec3(1.0, 0.72, 0.40) * diffuseColor.rgb * uNight * uLit.w * 0.85 * fy * fn * (st > 17.5 ? 0.86 : 1.0);
   }
   else if (cls > 4.5 && cls < 5.5) wEmis += diffuseColor.rgb * uNight * uGlow * 1.25;
+  else if (cls > 6.5 && cls < 7.5) {                     // 彩虹燈帶（廣州塔的鋼格）：顏色照高度和方位斜斜地排，慢慢往上流
+    float rh = fract(vWPos.y / 130.0 + (vWPos.x - vWPos.z) / 80.0 - uTimeW * 0.012);
+    vec3 rb = clamp(abs(fract(rh + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+    wEmis += mix(vec3(1.0), rb, 0.82) * uNight * uGlow * 1.15;
+  }
   bool roadish = (st > 7.5 && st < 10.5) || (st > 14.5 && st < 15.5);
   if (roadish) { diffuseColor.rgb *= 1.0 - 0.34 * uWet; wEmis += uSkyCol * uWet * 0.09 + uLampCol * uWet * uNight * 0.07; }
   float sn = uSnow * smoothstep(0.45, 0.85, upf) * (roadish ? 0.5 : 1.0) * (0.78 + 0.22 * wHash(floor(vWPos.xz * 0.45)));
@@ -364,7 +381,7 @@ function mount(el, city, opts) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + '#include <common>').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = pow(vColor.rgb, vec3(2.2));').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD + '#include <common>').replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wEmis;');
   };
-  cmat.customProgramCacheKey = () => 'wander-city-6';
+  cmat.customProgramCacheKey = () => 'wander-city-7';
   const cityMesh = new T.Mesh(geo, cmat); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.frustumCulled = false; cityMesh.matrixAutoUpdate = false; scene.add(cityMesh);
 
   // ---------- 光 ----------
