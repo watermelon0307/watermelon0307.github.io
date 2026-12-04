@@ -116,6 +116,18 @@ textarea.json { width: 100%; height: 120px; box-sizing: border-box; border-radiu
 .toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
 input[type=color] { width: 30px; height: 30px; border: 0; padding: 0; border-radius: 15px; background: none; overflow: hidden; }
 input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color]::-webkit-color-swatch { border: 0; border-radius: 15px; }
+/* 手繪灰套裝：六個可以換成自己圖片的位置 */
+.hdp { border-radius: 20px; padding: 12px 12px 10px; margin-top: 12px; }
+.hdp-h { display: flex; flex-direction: column; gap: 2px; margin: 0 2px 10px; }
+.hdp-h b { font-size: 14px; } .hdp-h small { font-size: 11px; line-height: 15px; color: #B7C3E2; }
+.hdgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
+.hds { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; text-align: center; }
+.hds > b { font-size: 12px; font-weight: 700; }
+.hdth { width: 60px; height: 60px; display: flex; align-items: center; justify-content: center; }
+.hdth img { width: 60px; height: 60px; display: block; }
+.hdth.tall { width: 46px; height: 82px; border-radius: 12px; background-color: #DDDDDA; background-size: cover; background-position: center top; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25), 0 6px 14px -8px rgba(0,0,0,.6); }
+.hdslot-btn { width: 100%; min-height: 30px; padding: 4px 6px; border-radius: 15px; font-size: 11px; font-weight: 700; line-height: 14px; }
+.hdslot-btn.rst { background: transparent; box-shadow: none; color: #B7C3E2; text-decoration: underline; text-underline-offset: 2px; min-height: 24px; }
 /* ---------- 嵌入模式（介面工作室的「圖示」分頁）：填滿外層給的框，不縮放；頂部的返回／標題／套用由工作室負責 ---------- */
 html.is-embed { --wos-s: 1 !important; --wos-h: 100vh !important; --wos-x: 0px !important; --wos-dw: 100vw !important; background: transparent !important; }
 html.is-embed body { background: transparent !important; }
@@ -162,6 +174,7 @@ html.is-embed .toast { top: 14px; }
   <div class="scrim" id="scrim"></div>
   <section class="sheet gls" id="sheet" aria-modal="true" role="dialog" aria-labelledby="shTitle"></section>
   <input type="file" id="file" accept="image/*" hidden>
+  <input type="file" id="hdfile" accept="image/*" hidden>
   <div class="toast gls" id="toast" role="status" aria-live="polite"></div>
 </div>
 <script>
@@ -208,10 +221,95 @@ html.is-embed .toast { top: 14px; }
   }
 
   // ---------- 分頁 ----------
+  // ---------- 手繪灰套裝：六個位置（四個圖示、主畫面桌布、聊天背景）都能換成自己的圖 ----------
+  // 圖示：沿用「單個 App › 導入圖片」的存法（IndexedDB warmth-os/icons，只在這台裝置、不進雲端存檔），按「套用」才放到主畫面；
+  // 桌布：沿用主畫面「上傳桌布」的存法（localStorage warmth.wallpaper，id＝upload）；聊天背景：沿用聊天室「自己的背景」（warmth.chat.wallimg.all）。
+  // 這兩個馬上生效；跟原本的上傳一樣，開了雲端存檔就會跟著備份到自己的帳號。
+  var HD_SLOTS = [['sms', '消息'], ['phone', '電話'], ['chat', '聊天'], ['clock', '時鐘'], ['home', '主畫面背景'], ['chatbg', '聊天背景']];
+  function hdOn() { return /^handdrawn/.test(cfg.style); }
+  function hdPack() {
+    return cfg.style === 'handdrawn2'
+      ? { home: 'wp13', homeN: 'wp14', chat: 'hdbun', chatN: 'hdbun_n', homeImg: 'art/handdrawn/wall-home.svg', homeImgN: 'art/handdrawn/wall-home-dark.svg', chatImg: 'art/handdrawn/chat-tile.svg', chatImgN: 'art/handdrawn/chat-tile-dark.svg', credit: '' }
+      : { home: 'wp12', homeN: 'wp12', chat: 'hdgrey', chatN: 'hdgrey_n', homeImg: 'art/shenmo/home-wallpaper.webp', homeImgN: 'art/shenmo/home-wallpaper.webp', chatImg: 'art/shenmo/chat-background.webp', chatImgN: 'art/shenmo/chat-background.webp', credit: (I.STYLES.filter(function (x) { return x.id === 'handdrawn'; })[0] || {}).credit || '' };
+  }
+  function hdNight() {
+    var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; }
+    if (k === 'auto') { try { return matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; } }
+    return k === 'night' || k === 'deep' || k === 'graphite';
+  }
+  function jget(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function hdHomeOwn() { var w = jget('warmth.wallpaper'); return w && w.id === 'upload' && typeof w.bg === 'string' ? w.bg : ''; }
+  function hdChatOwn() { var L = jget('warmth.chat.look'), a = L && L.wall && L.wall.all; var v = ''; try { v = localStorage.getItem('warmth.chat.wallimg.all') || ''; } catch (e) { v = ''; } return a && a.k === 'custom' && v ? v : ''; }
+  function hdSetHome(o) { try { localStorage.setItem('warmth.wallpaper', JSON.stringify(Object.assign({ v: 2, blur: 0, dim: 0, orb: false }, o))); return true; } catch (e) { toast('裝置空間不足，沒有存到'); return false; } }
+  function hdSetChat(k, img) {
+    var L = jget('warmth.chat.look'); if (!L || typeof L !== 'object') L = {};
+    L.wall = Object.assign({}, L.wall && typeof L.wall === 'object' ? L.wall : {}); L.wall.all = { k: k, blur: 0, dim: 0 }; L.tv = 2;
+    try {
+      if (img) localStorage.setItem('warmth.chat.wallimg.all', img); else if (k !== 'custom') localStorage.removeItem('warmth.chat.wallimg.all');
+      localStorage.setItem('warmth.chat.look', JSON.stringify(L)); return true;
+    } catch (e) { toast('這張圖太大了，換一張小一點的'); return false; }
+  }
+  function hdPanel() {
+    var P = hdPack(), nt = hdNight(), own = { home: hdHomeOwn(), chatbg: hdChatOwn() };
+    var slot = function (sl) {
+      var id = sl[0], th, mine;
+      if (id === 'home' || id === 'chatbg') {
+        mine = !!own[id];
+        var src = mine ? own[id] : 'url("' + (id === 'home' ? (nt ? P.homeImgN : P.homeImg) : (nt ? P.chatImgN : P.chatImg)) + '")';
+        if (mine && id === 'chatbg') src = 'url("' + own[id] + '")';
+        th = '<span class="hdth tall" style="background-image:' + esc(String(src).replace(/\s+(center|0 0).*$/, '')) + '"></span>';
+      } else {
+        var p = cfg.apps[id] || {}; mine = p.mode === 'image' && !!allImgs()[id];
+        th = '<span class="hdth">' + iconHtml(id) + '</span>';
+      }
+      return '<div class="hds">' + th + '<b>' + esc(sl[1]) + '</b><button class="gbtn hdslot-btn" data-hdup="' + id + '">換成我自己的圖</button>' +
+        (mine ? '<button class="gbtn hdslot-btn rst" data-hdreset="' + id + '">換回原本的</button>' : '') + '</div>';
+    };
+    return '<div class="hdp gc"><div class="hdp-h"><b>手繪灰套裝</b>' + (P.credit ? '<small>' + esc(P.credit) + '</small>' : '<small>餘溫自己畫的小饅頭和小星星</small>') + '</div>' +
+      '<div class="hdgrid">' + HD_SLOTS.map(slot).join('') + '</div>' +
+      '<button class="gbtn bigbtn" data-hdwalls="1" style="font-size:13.5px">換上配套的桌布和聊天背景</button>' +
+      '<p class="note">圖示換好要按「套用」；桌布和聊天背景點了就換。主畫面時鐘會自動換成粗襯線字（介面工作室 › 字體可以改）。<br>你自己的圖只存在這台裝置：圖示存在瀏覽器裡、不會上傳；桌布和聊天背景跟原本的「上傳桌布」存在一起，開了雲端存檔的話會跟著備份到你自己的帳號。</p></div>';
+  }
+  function hdRead(f, cb) {
+    if (!/^image\//.test(f.type || '')) { toast('請選擇圖片檔'); return; }
+    if (f.size > 15 * 1024 * 1024) { toast('圖片太大了（上限 15MB）'); return; }
+    I.fileToDataURL(f).then(I.loadImage).then(cb).catch(function (err) { toast((err && err.message) || '讀不到這張圖片'); });
+  }
+  // 圖示：置中裁成正方形、256px（PNG 保留透明）；桌布：最長邊 1600px 的 JPEG
+  function hdIcon(img) {
+    var w = img.naturalWidth, h = img.naturalHeight, side = Math.min(w, h), cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    cv.getContext('2d').drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 256, 256);
+    return cv.toDataURL('image/png');
+  }
+  function hdWall(img) {
+    var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, 1600 / Math.max(w, h)), cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+    var g = cv.getContext('2d'); g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/jpeg', 0.82);
+  }
+  var hdTarget = '';
+  function hdUpload(id, img) {
+    if (id === 'home') { if (hdSetHome({ id: 'upload', bg: 'url("' + hdWall(img) + '") center / cover no-repeat', dim: 0 })) { toast('主畫面背景換好了'); renderBody(); renderPreview(); } return; }
+    if (id === 'chatbg') { if (hdSetChat('custom', hdWall(img))) { toast('聊天背景換好了'); renderBody(); } return; }
+    var u = hdIcon(img);
+    I.images.set(id, u).then(function () { imgs[id] = u; setApp(id, { mode: 'image', style: null, color: null, frame: 'shape', border: 'none', v: Date.now() % 100000 }); toast('「' + I.APPS[id].n + '」換好了，按「套用」放到主畫面'); }, function () { toast('這台裝置沒辦法存圖片'); });
+  }
+  function hdReset(id) {
+    var P = hdPack(), nt = hdNight();
+    if (id === 'home') { if (hdSetHome({ id: nt ? P.homeN : P.home })) { toast('主畫面背景換回原本的'); renderBody(); renderPreview(); } return; }
+    if (id === 'chatbg') { if (hdSetChat(nt ? P.chatN : P.chat)) { toast('聊天背景換回原本的'); renderBody(); } return; }
+    setApp(id, { mode: null, style: null, color: null, frame: null, border: null, v: null });
+    I.images.del(id).then(function () { delete imgs[id]; render(); }, function () {});
+    toast('「' + I.APPS[id].n + '」換回原本的，按「套用」生效');
+  }
+  function hdWalls() {
+    var P = hdPack(), nt = hdNight();
+    if (hdSetHome({ id: nt ? P.homeN : P.home }) && hdSetChat(nt ? P.chatN : P.chat)) { toast('已換上配套的桌布和聊天背景'); renderBody(); renderPreview(); }
+  }
   function paneStyle() {
     var groups = {}, order = [];
     I.STYLES.forEach(function (s) { if (!groups[s.g]) { groups[s.g] = []; order.push(s.g); } groups[s.g].push(s); });
-    return order.map(function (g) {
+    return (hdOn() ? hdPanel() : '') + order.map(function (g) {
       return '<div class="grp">' + esc(g) + '</div><div class="sgrid">' + groups[g].map(function (s) {
         var c = Object.assign({}, cfg, { style: s.id, apps: {} });
         return '<button class="scard gc" data-style="' + s.id + '" aria-pressed="' + (cfg.style === s.id) + '"><span class="ck"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div class="row">' + SAMPLE.map(function (id) { return iconHtml(id, c); }).join('') + '</div><b>' + esc(s.n) + '</b><small>' + esc(s.desc) + '</small></button>';
@@ -401,7 +499,10 @@ html.is-embed .toast { top: 14px; }
     if (t.id === 'dnDrop') { discardDraft(); return; }
     if (t.id === 'dnX') { draftNote = false; var nt = t.closest('.draftnote'); if (nt) nt.remove(); return; }
     if (t.dataset.tab) { tab = t.dataset.tab; document.querySelectorAll('.tab').forEach(function (b) { b.setAttribute('aria-selected', String(b === t)); }); renderBody(); $('#body').scrollTop = 0; return; }
-    if (t.dataset.style) { set({ style: t.dataset.style }); return; }
+    if (t.dataset.style) { set({ style: t.dataset.style }); if (hdOn()) $('#body').scrollTop = 0; return; }
+    if (t.dataset.hdup) { hdTarget = t.dataset.hdup; $('#hdfile').click(); return; }
+    if (t.dataset.hdreset) { hdReset(t.dataset.hdreset); return; }
+    if (t.dataset.hdwalls) { hdWalls(); return; }
     if (t.dataset.shape) { set({ shape: t.dataset.shape }); return; }
     if (t.dataset.color !== undefined && !t.closest('.sheet')) { set({ color: t.dataset.color }); return; }
     if (t.dataset.deco) { set({ deco: t.dataset.deco }); return; }
@@ -445,6 +546,10 @@ html.is-embed .toast { top: 14px; }
     }
   });
   document.addEventListener('change', function (e) { if (e.target.dataset && e.target.dataset.range && ['scale', 'gloss', 'depth', 'shadow'].indexOf(e.target.dataset.range) >= 0) { snapshot(); renderBody(); } });
+  $('#hdfile').addEventListener('change', function () {
+    var f = this.files && this.files[0], id = hdTarget; this.value = ''; hdTarget = '';
+    if (f && id) hdRead(f, function (img) { hdUpload(id, img); });
+  });
   $('#file').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = '';
     if (!f || !ed) return;
