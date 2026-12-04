@@ -278,3 +278,46 @@ textarea.json { height: 140px; font-size: 12px; }
 .sw { width: 34px; height: 34px; border-radius: 17px; box-shadow: inset 0 0 0 1.5px rgba(0,0,0,.12); }
 .sw[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--ink); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* ---------- 2026-12 暖食：虛擬／現實切換、首頁 AI 卡、AI 點餐助手、現實外賣、成分提示、加入購物車飛入 ---------- */
+.modeseg { display: flex; gap: 6px; margin: 0 var(--pad) 12px; padding: 4px; border-radius: 20px; background: var(--soft); }
+.modeseg button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 6px; border-radius: 16px; color: var(--sub); }
+.modeseg button b { font-size: 13.5px; color: var(--ink); opacity: .75; }
+.modeseg button small { font-size: 10.5px; }
+.modeseg button[aria-pressed="true"] { background: var(--paper); box-shadow: 0 6px 14px -10px rgba(0, 0, 0, .35); }
+.modeseg button[aria-pressed="true"] b { opacity: 1; }
+.hero2 { position: relative; margin: 0 var(--pad) 16px; padding: 18px 18px 18px; border-radius: 24px; overflow: hidden; min-height: 156px; background: linear-gradient(135deg, var(--soft), var(--paper)); box-shadow: 0 1px 0 var(--line); }
+.hero2 .h2k { font-size: 10.5px; font-weight: 700; letter-spacing: .22em; color: var(--sub); }
+.hero2 h2 { margin: 6px 0 4px; font-size: 24px; line-height: 1.2; max-width: 62%; }
+.hero2 p { margin: 0 0 14px; font-size: 12.5px; color: var(--sub); max-width: 60%; }
+.hero2 .btn { position: relative; z-index: 1; }
+.hero2 .h2art { position: absolute; right: -8px; bottom: -6px; }
+.aipg { padding-bottom: 14px; min-height: 100%; display: flex; flex-direction: column; }
+.aipg .ailog { flex: 1; }
+.ailog { display: flex; flex-direction: column; gap: 10px; padding: 6px var(--pad) 10px; }
+.bub { max-width: 88%; font-size: 13.5px; line-height: 1.55; }
+.bub.me { align-self: flex-end; padding: 9px 14px; border-radius: 18px 18px 6px 18px; background: var(--acc); color: var(--acc-ink); }
+.bub.ai { align-self: flex-start; display: flex; gap: 8px; max-width: 96%; }
+.bub.ai .bt { padding: 10px 12px; border-radius: 6px 18px 18px 18px; background: var(--paper); box-shadow: 0 1px 0 var(--line); min-width: 0; flex: 1; }
+.bub.ai .bt > p { margin: 0; }
+.aiav { width: 30px; height: 30px; border-radius: 15px; flex: none; display: grid; place-items: center; background: var(--soft); color: var(--acc); }
+.aiav .i { width: 16px; height: 16px; }
+.aiitems { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.aii { display: flex; align-items: center; gap: 8px; }
+.aiil { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; }
+.aiil .lt { display: flex; flex-direction: column; min-width: 0; }
+.aiil .lt b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aiil .lt small { color: var(--sub); font-size: 11.5px; }
+.aii .add { align-self: center; width: 30px; height: 30px; font-size: 18px; }
+.aiq { display: flex; gap: 6px; overflow-x: auto; padding: 4px var(--pad) 10px; scrollbar-width: none; }
+.aiq::-webkit-scrollbar { display: none; }
+.aiq .chip { flex: none; white-space: nowrap; min-height: 32px; font-size: 12.5px; }
+.aibar { position: sticky; margin: 0 12px; bottom: 12px; z-index: 6; display: flex; gap: 8px; padding: 6px; border-radius: 26px; background: var(--paper); box-shadow: 0 1px 0 var(--line), 0 16px 30px -18px rgba(0, 0, 0, .5); }
+.aibar .in { flex: 1; height: 40px; border: 0; border-radius: 20px; background: var(--soft); }
+.aibar .btn { min-height: 40px; width: 44px; padding: 0; }
+.realnote { margin: 0 var(--pad) 14px; padding: 14px 16px; border-radius: 20px; background: var(--soft); font-size: 12.5px; line-height: 1.6; }
+.realnote b { display: inline-block; font-size: 11.5px; padding: 2px 10px; border-radius: 10px; background: var(--paper); margin-bottom: 4px; }
+.realnote p { margin: 6px 0 0; }
+.realp .rlogo { display: grid; place-items: center; font-weight: 800; font-size: 22px; }
+.alg .tag.bad { background: #FCE4E2; color: #B4232A; font-weight: 700; }
+.fly { position: absolute; z-index: 40; width: 22px; height: 22px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--acc) 25%, transparent); pointer-events: none; }
+.tabs button > span:not(.dot) { line-height: 1.2; }

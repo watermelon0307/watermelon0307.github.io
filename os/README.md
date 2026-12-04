@@ -83,7 +83,7 @@
   主畫面被別的 App 蓋住時，嵌入的扭蛋機設 `__gachaPause` 停止 3D；完整版離開時寫 `warmth.gacha.sync`，回到主畫面時小組件重新載入。
 
 - WARMTH EATS 餘溫外賣（`Eats.html`＋`eats.js`／`eats.css`，主畫面「外賣」）：新霓市的虛擬外賣，餐點與配送都是虛擬的，用虹幣付款。
-  - `eats-data.js`：9 家餐廳（原創標誌、店員、營業時間、行政區）、89 道料理（每道都有 3D 模型）、14 個分類（沒有餐廳的標「製作中」）、
+  - `eats-data.js`：9 家餐廳（原創標誌、店員、營業時間、行政區）、89 道料理（每道都有 3D 模型）、26 個分類（首頁放 8 個常用的；沒有餐廳的標「製作中」）、過敏原提示（依名稱與描述推算，僅供參考）、
     客製選項（茶飲、拉麵、蛋糕、咖啡、便當、鬆餅、冰品、漢堡、火鍋）與「選項改模型」、外送員、依日期開放的活動（草莓午後茶會、聖誕限定）。
   - `eats-3d.js`／`eats-dishes.js`／`eats-tex.js`：three.js 的料理引擎。容器（碗、盤、便當、鍋、杯子 13 種，含坐著的小熊玻璃杯）、
     程序貼圖、參數曲面、可以咬的材質（咬痕在物件座標、背面顯示內餡）；縮圖畫在同一個離屏舞台，存在 IndexedDB `warmth-eats`。
@@ -96,6 +96,14 @@
   - `eats-lab.js`：DRINK LAB。空杯、選料（快速 50 ml／精準 10 ml）、茶葉沖泡、分層與混合、配料、ICE STUDIO、奶泡與拉花（含手繪）、裝飾、封裝；
     容量、排水體積與溢出檢查；16 維風味向量與雷達圖；事件可復原、重做、重播；配方書（資料夾、版本、JSON 匯出匯入）；角色委託用風味吻合度評分；
     品飲事件 JSON。做好的那一杯才會進餐桌，不在復原紀錄裡。
+  - `eats-ai.js`：AI 選餐助手（在本機用規則理解，不送到伺服器）：今天吃什麼、預算內、想喝什麼、不要洋蔥、搭配套餐、比價、跟角色一起吃、再點一次、
+    定時提醒吃飯、準備訂單。飲食偏好只存使用者自己填的（`warmth.eats.diet`）。同一組函式照 MCP 形式整理成 14 個工具（`window.WarmthEatsTools`），
+    說明在 `docs/eats-mcp.md`；付款和取消一律回 `needs_user_confirmation`，現實平台一律回 `not_connected`。
+  - `eats-real.js`：現實外賣。依地區列官方平台（中國大陸、台灣、日本、韓國、美國、英國、東南亞），只開官方網站，不帶任何使用者資料；
+    餘溫沒有和任何平台合作，不做假訂單；虹幣不能買現實商品。
+  - `eats-i18n.js`：外賣介面五種語言（繁中、簡中、日、韓、英），跟著系統語言切換。
+  - 優惠券：首單 8 折（最多折 100 虹幣），還沒點過餐才有、用過就沒有（記在這台裝置的 localStorage）；購物車可寫給店家的備註，每道菜可寫自己的備註。
+  - 外觀：草莓奶油（預設）、黑莓深色、抹茶拿鐵；配色在 `skin/Eats.css`。
   - `eats-bell.js`（外殼層）：不在外賣 App 時，外賣送到會按門鈴、靈動島提示並出現「去開門」。
   - 製作中（介面上有標示）：其餘 93 家餐廳與 3,000 道料理、餐廳經營模式、外賣朋友圈、共同菜單。
 
@@ -158,7 +166,7 @@
 - `Debate.html`＋`debate.js`（外殼、大廳、題庫、建立辯論）、`debate-core.js`（狀態、存檔、音效）、`debate-room.js`（流程）、`debate-stage.js`（準備室、辯論場、評審）、
   `debate-books.js`（檔案館、能力中心）、`debate-demo.js`（沒有 AI 時的示範辯論）、`debate.css`；題庫在 `collective/debate-topics.js`。進度與筆記存在 `localStorage` 的 `warmth.debate.*`。
 - 主畫面新圖示（`Home.dc.html` 的 APPS＋`icons.js`）：記憶館 `memory`、心象美術館 `gallery`、辯論社 `debate`；`ost.js` 的 App 配樂清單也加了群聊、語音、記憶館、心象美術館、辯論社（辯論社自己有配樂，設成 none）。
-- 附帶專案（妳的原始檔，只在 `<head>` 加了一行 `claude-shim.js`）：`Tycoon.html`（餘溫大富翁）、`Embroidery.html`（刺繡物語）、`GameCreator.html`（遊戲工坊）。
+- 附帶專案（妳的原始檔，只在 `<head>` 加了一行 `claude-shim.js`）：`Tycoon.html`（餘溫大富翁）、`GameCreator.html`（遊戲工坊）。（2026-12：刺繡物語依妳的要求拿掉了，主畫面、App 資料庫、OST、3D 房間的玩具箱都不再連到它；玩具箱改開桌遊俱樂部）
   `claude-shim.js`：在 WARMTH OS 裡打開時，把頁面原本呼叫的 `window.claude.use('sample').json()` 接到 `/api/ai/design`（沒設定 AI 時不提供，遊戲用自己的離線模板），
   `use('downloads').save()` 改成瀏覽器下載。各自的存檔鍵：`tycoon-save`／`dice-prefs`、`embroidery-atelier-profile-v1`＋IndexedDB `embroidery-atelier`、`wgc_*`。
   Mochi Lab 的 `index.html` 需要同資料夾的 `app.js`（壓縮檔裡沒有），所以還沒接上。

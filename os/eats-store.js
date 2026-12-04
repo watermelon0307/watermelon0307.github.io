@@ -105,17 +105,25 @@ export function placeOrder(o) {
   if (o.mode !== 'sched' && !isOpen(r)) return { ok: false, err: r.s + '現在沒有營業，可以改成預約送達' };
   if (o.mode === 'sched' && !(o.at > Date.now() + 5 * 60000)) return { ok: false, err: '預約時間至少要在 5 分鐘後' };
   for (const l of c.lines) { const it = ITEM[l.id]; if (!it || !available(it)) return { ok: false, err: (it ? it.n : '有一道料理') + '目前不能點' }; }
-  const total = cartTotal(c), ad = o.addr || curAddr();
-  const p = pay('order:' + o.id, total, r.s + ' 外賣');
+  const sub = cartTotal(c), ad = o.addr || curAddr(), cp = o.coupon ? couponOf(o.coupon, sub) : null;
+  if (o.coupon && !cp) return { ok: false, err: '這張優惠券不能用了' };
+  const total = sub - (cp ? cp.off : 0);
+  const p = pay('order:' + o.id, total, r.s + ' 外賣' + (cp ? '（' + cp.n + '）' : ''));
   if (!p.ok) return { ok: false, err: p.err };
   try {
     const t0 = Date.now(), travel = travelSec(c.r, ad), prep = Math.min(55, 14 + c.lines.reduce((a, l) => a + l.qty, 0) * 4);
     const cour = COURIERS[hashStr(o.id) % COURIERS.length];
-    const ord = { id: o.id, r: c.r, lines: c.lines.map((l) => ({ id: l.id, sel: l.sel, qty: l.qty, price: priceOf(ITEM[l.id], l.sel), name: ITEM[l.id].n, st: selText(ITEM[l.id], l.sel) })), total, addr: ad, mode: o.mode || 'std', at: o.at || 0, pack: o.pack || '', note: String(o.note || '').slice(0, 80), utensils: !!o.utensils, t0, tl: plan(t0, o.mode || 'std', prep, travel, o.at), courier: cour.id, travel, pay: p.logId };
-    putOrder(ord); clearCart(); remember(ord.lines.map((l) => l.id));
+    const ord = { id: o.id, r: c.r, lines: c.lines.map((l) => ({ id: l.id, sel: l.sel, qty: l.qty, price: priceOf(ITEM[l.id], l.sel), name: ITEM[l.id].n, st: selText(ITEM[l.id], l.sel) })), total, sub, coupon: cp ? { id: cp.id, n: cp.n, off: cp.off } : null, addr: ad, mode: o.mode || 'std', at: o.at || 0, pack: o.pack || '', note: String(o.note || '').slice(0, 80), utensils: !!o.utensils, t0, tl: plan(t0, o.mode || 'std', prep, travel, o.at), courier: cour.id, travel, pay: p.logId };
+    putOrder(ord); clearCart(); remember(ord.lines.map((l) => l.id)); if (cp) useCoupon(cp.id, o.id);
     return { ok: true, order: ord };
   } catch (e) { rollback('order:' + o.id); return { ok: false, err: '訂單沒有建立成功，虹幣已經退回（' + e.message + '）' }; }
 }
+// ---------------------------------------------------------------- 優惠券（虛擬外賣，虹幣折抵）
+// 目前只有一種：新霓市首單 8 折、最多折 100。每個帳號在這台裝置用一次；取消訂單不會退回券（照實寫在結帳頁）。
+const KC = 'warmth.eats.coupon';
+export function coupons() { const used = rd(KC, {}); const L = []; if (!used.first && !orders().length) L.push({ id: 'first', n: '新霓市首單券', rate: 0.2, max: 100 }); return L; }
+export function couponOf(id, sub) { const c = coupons().find((x) => x.id === id); if (!c) return null; return Object.assign({}, c, { off: Math.min(c.max, Math.round(sub * c.rate)) }); }
+function useCoupon(id, oid) { const U = rd(KC, {}); U[id] = { at: Date.now(), order: oid }; wr(KC, U); }
 export function cancelOrder(id) {
   const o = order(id); if (!o) return { ok: false, err: '找不到訂單' };
   if (o.cancel) return { ok: true, order: o };

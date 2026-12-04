@@ -10,23 +10,38 @@ export const DISTRICTS = [
 ];
 export const DIST = Object.fromEntries(DISTRICTS.map((d) => [d.id, d]));
 
-// 14 個分類：前 8 個在首頁；沒有餐廳的分類標「製作中」
+// 分類：照「暖食」規劃的 24 類，加上餘溫自己的「夢幻料理」「宵夜」。s 是首頁捷徑用的短名。
+// 沒有餐廳的分類照實標「製作中」，不放假店家。
 export const CATS = [
-  { id: 'jp', n: '日式', d: 'M4 13h16a8 8 0 0 1-16 0zM7 13V5M10 13V4M15 9c1-2 3-2 4 0' },
-  { id: 'dessert', n: '甜點', d: 'M5 14h14l-1.5 6h-11zM6 14c0-3.5 2.7-6 6-6s6 2.5 6 6M12 8V5M10.5 4.5h3' },
-  { id: 'drink', n: '手搖飲', d: 'M7 7h10l-1.2 13H8.2zM6 7h12M13 7l2-4M8 12h8' },
-  { id: 'cafe', n: '咖啡', d: 'M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M9 3c-1 1.2 1 2 0 3.4M12 3c-1 1.2 1 2 0 3.4' },
-  { id: 'bakery', n: '麵包', d: 'M4 15c0-5 3.6-8 8-8s8 3 8 8v3H4zM9 9l1 4M13 8.5l.5 4M16.5 10l-.8 3.5' },
-  { id: 'store', n: '便利商店', d: 'M4 9l1.5-5h13L20 9M4 9h16v11H4zM4 9c0 1.7 1.8 3 4 3s4-1.3 4-3c0 1.7 1.8 3 4 3s4-1.3 4-3M10 20v-4h4v4' },
-  { id: 'kr', n: '韓式', d: 'M5 11h14v2a7 7 0 0 1-14 0zM3.5 11h17M8 8c0-1.5 1-2 1-3.5M12 8c0-1.5 1-2 1-3.5M16 8c0-1.5 1-2 1-3.5' },
-  { id: 'burger', n: '漢堡', d: 'M4.5 11c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5zM4 14h16M5 17h14a0 0 0 0 1 0 0 3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z' },
-  { id: 'dream', n: '夢幻料理', d: 'M12 3l1.9 4.6L19 8.3l-3.8 3.4 1 5-4.2-2.6-4.2 2.6 1-5L5 8.3l5.1-.7z' },
-  { id: 'hotpot', n: '火鍋', d: 'M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6zM2.5 11h19M9 8c0-1.6 1-2.2 1-3.8M14 8c0-1.6 1-2.2 1-3.8' },
-  { id: 'brunch', n: '早午餐', d: 'M12 6a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM3 12h1M20 12h1' },
-  { id: 'bento', n: '便當', d: 'M3 7h18v11H3zM3 12h18M12 7v11' },
-  { id: 'night', n: '宵夜', d: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z' },
-  { id: 'veg', n: '蔬食', d: 'M6 18c0-7 5-12 13-13-1 8-6 13-13 13zM6 18l6-6' }
+  { id: 'bento', n: '中式快餐', s: '便當', d: 'M3 7h18v11H3zM3 12h18M12 7v11' },
+  { id: 'noodle', n: '拉麵米粉', s: '麵食', d: 'M4 12h16a8 8 0 0 1-16 0zM8 12V4M11 12V3.5M15 8c1.5-1.6 3.5-1.6 5 0' },
+  { id: 'burger', n: '漢堡炸雞', s: '速食', d: 'M4.5 11c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5zM4 14h16M5 17h14a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z' },
+  { id: 'drink', n: '奶茶果茶', s: '奶茶', d: 'M7 7h10l-1.2 13H8.2zM6 7h12M13 7l2-4M8 12h8' },
+  { id: 'dessert', n: '蛋糕甜品', s: '甜品', d: 'M5 14h14l-1.5 6h-11zM6 14c0-3.5 2.7-6 6-6s6 2.5 6 6M12 8V5M10.5 4.5h3' },
+  { id: 'jp', n: '日式料理', s: '日式', d: 'M4 13h16a8 8 0 0 1-16 0zM7 13V5M10 13V4M15 9c1-2 3-2 4 0' },
+  { id: 'hotpot', n: '火鍋麻辣燙', s: '火鍋', d: 'M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6zM2.5 11h19M9 8c0-1.6 1-2.2 1-3.8M14 8c0-1.6 1-2.2 1-3.8' },
+  { id: 'market', n: '生鮮超市', s: '超市', d: 'M3.5 5h2.2l2 10h10.3l1.8-7H7M9 19.5a1 1 0 1 0 0 .1M17 19.5a1 1 0 1 0 0 .1' },
+  { id: 'kr', n: '韓式料理', s: '韓式', d: 'M5 11h14v2a7 7 0 0 1-14 0zM3.5 11h17M8 8c0-1.5 1-2 1-3.5M12 8c0-1.5 1-2 1-3.5M16 8c0-1.5 1-2 1-3.5' },
+  { id: 'western', n: '西式料理', s: '西式', d: 'M7 4v7a2 2 0 0 1-2 2M7 4v16M4 4v6M10 4v6M16 4c-2 2-2 7 0 9v7' },
+  { id: 'pizza', n: '披薩', s: '披薩', d: 'M12 21L3.5 6a14 14 0 0 1 17 0zM9 9.5h.1M14 11h.1M12 15h.1' },
+  { id: 'dumpling', n: '餃子包點', s: '餃子', d: 'M3.5 14c2-5 5-7 8.5-7s6.5 2 8.5 7zM3.5 14h17M8 9.5l1 3M12 8v4M16 9.5l-1 3' },
+  { id: 'snackbar', n: '燒烤小吃', s: '小吃', d: 'M5 19L17 7M8 16l-2-2M11 13l-2-2M14 10l-2-2M17 7l2-2' },
+  { id: 'brunch', n: '早餐早午餐', s: '早餐', d: 'M12 6a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM3 12h1M20 12h1' },
+  { id: 'veg', n: '沙拉輕食', s: '輕食', d: 'M6 18c0-7 5-12 13-13-1 8-6 13-13 13zM6 18l6-6' },
+  { id: 'curry', n: '咖哩料理', s: '咖哩', d: 'M3.5 12h17a8.5 7 0 0 1-17 0zM6 12c1-3 4-4 6-2 2-2 5-1 6 2' },
+  { id: 'seafood', n: '海鮮料理', s: '海鮮', d: 'M3 12c3-5 9-6 13-2l4-3v10l-4-3c-4 4-10 3-13-2zM8 11.5h.1' },
+  { id: 'cafe', n: '咖啡飲品', s: '咖啡', d: 'M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M9 3c-1 1.2 1 2 0 3.4M12 3c-1 1.2 1 2 0 3.4' },
+  { id: 'icecream', n: '冰淇淋', s: '冰品', d: 'M8 11l4 10 4-10M7 11a5 5 0 0 1 10 0z' },
+  { id: 'fruit', n: '新鮮水果', s: '水果', d: 'M12 8c-4-2-8 1-7 6 1 4 4 7 7 5 3 2 6-1 7-5 1-5-3-8-7-6zM12 8c0-2 1-4 3-4' },
+  { id: 'bakery', n: '麵包烘焙', s: '麵包', d: 'M4 15c0-5 3.6-8 8-8s8 3 8 8v3H4zM9 9l1 4M13 8.5l.5 4M16.5 10l-.8 3.5' },
+  { id: 'snack', n: '零食糖果', s: '零食', d: 'M8 8l8 8M7 12a5 5 0 0 1 5-5 5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5zM4 4l3 3M20 20l-3-3' },
+  { id: 'store', n: '便利商店', s: '便利店', d: 'M4 9l1.5-5h13L20 9M4 9h16v11H4zM4 9c0 1.7 1.8 3 4 3s4-1.3 4-3c0 1.7 1.8 3 4 3s4-1.3 4-3M10 20v-4h4v4' },
+  { id: 'flower', n: '鮮花禮品', s: '鮮花', d: 'M12 13a3 3 0 1 1 0-6 3 3 0 0 1 0 6zM12 13v8M12 7V4M9 10H6M15 10h3M8 17c2 0 4 1 4 4M16 17c-2 0-4 1-4 4' },
+  { id: 'dream', n: '夢幻料理', s: '夢幻', d: 'M12 3l1.9 4.6L19 8.3l-3.8 3.4 1 5-4.2-2.6-4.2 2.6 1-5L5 8.3l5.1-.7z' },
+  { id: 'night', n: '宵夜', s: '宵夜', d: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z' }
 ];
+// 首頁捷徑的 8 類（照規劃：便當、麵食、速食、奶茶、甜品、日式、火鍋、超市）
+export const HOME_CATS = ['bento', 'noodle', 'burger', 'drink', 'dessert', 'jp', 'hotpot', 'market'];
 export const PLAN = { restaurants: 102, items: 3060 };
 
 export const COURIERS = [
@@ -46,11 +61,11 @@ export const CAST = [
 // ---------------------------------------------------------------- 餐廳
 const svg = (inner, c1, c2) => `<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="${c1}"/>${inner.replace(/C2/g, c2)}</svg>`;
 export const R = [
-  { id: 'tsukimi', n: 'TSUKIMI 月見拉麵屋', s: '月見拉麵屋', en: 'TSUKIMI', cat: ['jp', 'night', 'bento'], dist: 'harbor', at: [82, 26], open: [11, 26], c1: '#24366B', c2: '#F2C14E', c3: '#F4EFE6',
+  { id: 'tsukimi', n: 'TSUKIMI 月見拉麵屋', s: '月見拉麵屋', en: 'TSUKIMI', cat: ['jp', 'night', 'bento', 'noodle', 'dumpling', 'icecream'], dist: 'harbor', at: [82, 26], open: [11, 26], c1: '#24366B', c2: '#F2C14E', c3: '#F4EFE6',
     staff: { n: '月島 汐', r: '店長', line: '湯頭熬了十二個小時，趁熱喝。' }, desc: '港邊的深夜拉麵屋，豚骨湯和月見蛋是招牌。',
     logo: svg('<path d="M30 11a10 10 0 1 0 7 17 12 12 0 0 1-7-17z" fill="C2"/><path d="M9 29h30a15 15 0 0 1-30 0z" fill="#F4EFE6"/><path d="M14 33h20" stroke="#24366B" stroke-width="2" stroke-linecap="round"/>', '#24366B', '#F2C14E'),
     pack: { bg: '#24366B', pat: 'wave', c2: '#30457F', mark: 'TSUKIMI', ink: '#F2C14E', sub: '月見拉麵屋' } },
-  { id: 'mimi', n: 'MIMI SWEETS 蜜兔甜品屋', s: '蜜兔甜品屋', en: 'MIMI SWEETS', cat: ['dessert'], dist: 'green', at: [22, 66], open: [10, 21], c1: '#F2A6C2', c2: '#E0485A', c3: '#FFF4EC',
+  { id: 'mimi', n: 'MIMI SWEETS 蜜兔甜品屋', s: '蜜兔甜品屋', en: 'MIMI SWEETS', cat: ['dessert', 'icecream'], dist: 'green', at: [22, 66], open: [10, 21], c1: '#F2A6C2', c2: '#E0485A', c3: '#FFF4EC',
     staff: { n: '蜜糖', r: '甜點師', line: '今天的草莓很甜，鮮奶油是早上打的。' }, desc: '粉色小店，草莓蛋糕、芭菲和兔兔大福。',
     logo: svg('<path d="M17 22c-2-7-1-13 2-13s3 6 2 13M31 22c2-7 1-13-2-13s-3 6-2 13" fill="#FFF4EC"/><path d="M24 39c-8-5-12-9-12-14a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 5-4 9-12 14z" fill="C2"/>', '#F2A6C2', '#E0485A'),
     pack: { bg: '#FFF4EC', pat: 'dots', c2: '#F7C9D8', mark: 'MIMI', ink: '#E0485A', sub: 'SWEETS' } },
@@ -58,27 +73,27 @@ export const R = [
     staff: { n: '白霧', r: '茶研員', line: '甜度冰塊照你的習慣調，珍珠剛煮好。' }, desc: '學院區的手搖茶研究室，珍珠每兩小時煮一鍋。',
     logo: svg('<path d="M14 32a7 7 0 0 1 1-14 9 9 0 0 1 17-1 7.5 7.5 0 0 1 2 15z" fill="C2"/><path d="M20 14c-1-2 1-3 0-5M26 13c-1-2 1-3 0-5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" fill="none"/>', '#5B7FD6', '#FFFFFF'),
     pack: { bg: '#FFFFFF', pat: 'stripes', c2: '#DCE7FF', mark: 'CLOUD', ink: '#5B7FD6', sub: 'TEA LAB' } },
-  { id: 'noir', n: 'NOIR CAFÉ 黑薔薇茶館', s: '黑薔薇茶館', en: 'NOIR CAFÉ', cat: ['cafe', 'dessert'], dist: 'center', at: [47, 42], open: [12, 24], c1: '#1C1C24', c2: '#B0304A', c3: '#C9A063',
+  { id: 'noir', n: 'NOIR CAFÉ 黑薔薇茶館', s: '黑薔薇茶館', en: 'NOIR CAFÉ', cat: ['cafe', 'dessert', 'western'], dist: 'center', at: [47, 42], open: [12, 24], c1: '#1C1C24', c2: '#B0304A', c3: '#C9A063',
     staff: { n: '薇奧拉', r: '管家', line: '歡迎回來，今天的紅茶泡三分半。' }, desc: '中心區巷子裡的哥德風茶館，黑森林和薔薇拿鐵。',
     logo: svg('<path d="M24 12c6 0 9 4 9 9 0 6-4 9-9 9s-9-3-9-9c0-5 3-9 9-9z" fill="C2"/><path d="M24 16c3 0 4 2.5 4 5s-2 4-4 4-4-1.6-4-4M24 30v9M24 34c-3-1-5-3-6-6M24 35c3-1 5-2.5 6-5" stroke="#C9A063" stroke-width="1.8" fill="none" stroke-linecap="round"/>', '#1C1C24', '#B0304A'),
     pack: { bg: '#1C1C24', pat: 'rose', c2: '#2A2532', c3: '#B0304A', mark: 'NOIR', ink: '#C9A063', sub: 'CAFÉ' } },
-  { id: 'bonmatin', n: 'BON MATIN 晨光麵包房', s: '晨光麵包房', en: 'BON MATIN', cat: ['bakery', 'brunch', 'cafe'], dist: 'green', at: [30, 76], open: [7, 19], c1: '#E2A55A', c2: '#8A5A2A', c3: '#FFF6E6',
+  { id: 'bonmatin', n: 'BON MATIN 晨光麵包房', s: '晨光麵包房', en: 'BON MATIN', cat: ['bakery', 'brunch', 'cafe', 'western'], dist: 'green', at: [30, 76], open: [7, 19], c1: '#E2A55A', c2: '#8A5A2A', c3: '#FFF6E6',
     staff: { n: '麥香', r: '烘焙師', line: '可頌是今天第三爐，還有一點溫的。' }, desc: '綠帶的早晨麵包房，可頌、鹽麵包和厚片吐司。',
     logo: svg('<path d="M8 31h32" stroke="#FFF6E6" stroke-width="2.4" stroke-linecap="round"/><path d="M14 31a10 10 0 0 1 20 0z" fill="#FFF6E6"/><path d="M24 12v4M13 16l2.5 3M35 16l-2.5 3" stroke="#FFF6E6" stroke-width="2.4" stroke-linecap="round"/><path d="M18 37h12" stroke="C2" stroke-width="2.4" stroke-linecap="round"/>', '#E2A55A', '#8A5A2A'),
     pack: { bg: '#F6E7CC', pat: 'check', c2: '#EED6AE', mark: 'BON MATIN', ink: '#8A5A2A', sub: 'BOULANGERIE', size: 64 } },
-  { id: 'neon24', n: 'NEON 24 霓虹便利店', s: '霓虹便利店', en: 'NEON 24', cat: ['store', 'night', 'bento'], dist: 'center', at: [55, 50], open: [0, 24], c1: '#1B1D2B', c2: '#2BD4A8', c3: '#FF4FA3',
+  { id: 'neon24', n: 'NEON 24 霓虹便利店', s: '霓虹便利店', en: 'NEON 24', cat: ['store', 'night', 'bento', 'icecream', 'snack', 'snackbar'], dist: 'center', at: [55, 50], open: [0, 24], c1: '#1B1D2B', c2: '#2BD4A8', c3: '#FF4FA3',
     staff: { n: '阿凜', r: '夜班店員', line: '關東煮的蘿蔔剛好入味。' }, desc: '永遠亮著的便利店，飯糰、關東煮和霜淇淋。',
     logo: svg('<rect x="9" y="13" width="30" height="22" rx="6" fill="none" stroke="C2" stroke-width="2.4"/><text x="24" y="30" text-anchor="middle" font-family="Arial Black, sans-serif" font-size="13" font-weight="900" fill="#FF4FA3">24</text>', '#1B1D2B', '#2BD4A8'),
     pack: { bg: '#1B1D2B', pat: 'neon', c2: '#2BD4A8', c3: '#FF4FA3', mark: 'NEON 24', ink: '#2BD4A8', sub: 'ALWAYS OPEN' } },
-  { id: 'dream', n: 'DREAM KITCHEN 幻夢食堂', s: '幻夢食堂', en: 'DREAM KITCHEN', cat: ['dream', 'dessert'], dist: 'seawall', at: [80, 82], open: [15, 27], c1: '#2A2350', c2: '#9B7BEA', c3: '#8FE3D6',
+  { id: 'dream', n: 'DREAM KITCHEN 幻夢食堂', s: '幻夢食堂', en: 'DREAM KITCHEN', cat: ['dream', 'dessert', 'snack'], dist: 'seawall', at: [80, 82], open: [15, 27], c1: '#2A2350', c2: '#9B7BEA', c3: '#8FE3D6',
     staff: { n: '星屑', r: '主廚', line: '今晚的果凍裝了一整片星空。' }, desc: '舊港口燈塔下的夢幻食堂，星空果凍和寶石琥珀糖。',
     logo: svg('<path d="M24 9l2.6 6.4 6.9.6-5.3 4.5 1.6 6.8L24 23.6l-5.8 3.7 1.6-6.8-5.3-4.5 6.9-.6z" fill="C2"/><path d="M15 33c3 3 15 3 18 0M12 38c5 3 19 3 24 0" stroke="#8FE3D6" stroke-width="2" fill="none" stroke-linecap="round"/>', '#2A2350', '#FFE38A'),
     pack: { bg: '#2A2350', pat: 'stars', c2: '#3A3170', c3: '#FFE38A', mark: 'DREAM', ink: '#8FE3D6', sub: 'KITCHEN' } },
-  { id: 'seoul', n: 'SEOUL TABLE 首爾餐桌', s: '首爾餐桌', en: 'SEOUL TABLE', cat: ['kr', 'hotpot', 'night'], dist: 'harbor', at: [72, 36], open: [11, 25], c1: '#D7263D', c2: '#FFF1E0', c3: '#2B2420',
+  { id: 'seoul', n: 'SEOUL TABLE 首爾餐桌', s: '首爾餐桌', en: 'SEOUL TABLE', cat: ['kr', 'hotpot', 'night', 'snackbar', 'icecream', 'burger'], dist: 'harbor', at: [72, 36], open: [11, 25], c1: '#D7263D', c2: '#FFF1E0', c3: '#2B2420',
     staff: { n: '朴秀妍', r: '老闆娘', line: '炸雞醬是自己熬的，辣度可以調。' }, desc: '星港的韓式小館，炸雞、石鍋拌飯和部隊鍋。',
     logo: svg('<path d="M11 24h26a13 13 0 0 1-26 0z" fill="C2"/><path d="M18 19c0-2.5 2-3 2-5.5M24 19c0-2.5 2-3 2-5.5M30 19c0-2.5 2-3 2-5.5" stroke="#FFF1E0" stroke-width="2" fill="none" stroke-linecap="round"/>', '#D7263D', '#FFF1E0'),
     pack: { bg: '#FFF1E0', pat: 'stripes', c2: '#F7D9C8', mark: 'SEOUL', ink: '#D7263D', sub: 'TABLE' } },
-  { id: 'stack', n: 'STACK & CO. 疊疊漢堡', s: '疊疊漢堡', en: 'STACK & CO.', cat: ['burger', 'night'], dist: 'academy', at: [30, 28], open: [10, 24], c1: '#F2B705', c2: '#D9381E', c3: '#2B2420',
+  { id: 'stack', n: 'STACK & CO. 疊疊漢堡', s: '疊疊漢堡', en: 'STACK & CO.', cat: ['burger', 'night', 'western'], dist: 'academy', at: [30, 28], open: [10, 24], c1: '#F2B705', c2: '#D9381E', c3: '#2B2420',
     staff: { n: '傑克', r: '烤肉師', line: '肉排現點現煎，起司要融才好吃。' }, desc: '學院區學生最愛的漢堡店，肉排每份現煎。',
     logo: svg('<path d="M12 21c0-6 5-9 12-9s12 3 12 9z" fill="C2"/><rect x="11" y="24" width="26" height="4" rx="2" fill="#2B2420"/><path d="M12 31h24a4 4 0 0 1-4 5H16a4 4 0 0 1-4-5z" fill="C2"/>', '#F2B705', '#D9381E'),
     pack: { bg: '#F2B705', pat: 'check', c2: '#E8A800', mark: 'STACK', ink: '#2B2420', sub: '& CO.' } }
@@ -302,6 +317,7 @@ export function priceOf(item, sel) {
 }
 export function selText(item, sel) {
   const out = []; optsOf(item).forEach((g) => { if (!shown(g, sel)) return; const v = sel[g.k]; if (g.t === 'multi') { (v || []).forEach((x) => { const o = g.o.find((q) => q[0] === x); if (o) out.push(o[1]); }); } else if (g.t === 'num') { if (v && g.k === 'cand') out.push(v + ' 根蠟燭'); else if (g.k === 'fork' && v !== (g.d || 0)) out.push(v + ' 支叉子'); } else if (g.t === 'text') { if (v) out.push('「' + v + '」'); } else { const o = g.o.find((q) => q[0] === v); if (o && v !== (g.d != null ? g.d : g.o[0][0])) out.push(o[1]); } });
+  if (sel && sel._note) out.push('備註：' + sel._note);
   return out.join('、');
 }
 
@@ -383,3 +399,21 @@ export function eatHint(item) {
   if (ks.some((k) => ['pudding', 'jelly', 'scoop', 'snow', 'parfait', 'souffle'].includes(k))) return '用湯匙挖，點一下會晃';
   return '點一下咬一口，小塊的可以整塊拿起來';
 }
+
+// ---------------------------------------------------------------- 成分提示（過敏原）
+// 依料理名稱、描述與口味標籤推出可能含有的常見過敏原；虛擬餐點，給「不吃什麼」的篩選與提醒用。
+export const ALLERGENS = [
+  ['milk', '乳製品', /奶|起司|芝士|乳(?!白)|拿鐵|奶油|鮮奶|布丁|霜淇淋|冰淇淋|慕斯|舒芙蕾|可頌|司康|奶昔|香蕉牛奶/],
+  ['egg', '蛋', /蛋|玉子|布丁|舒芙蕾|鬆餅|美乃滋|千層|可頌|蛋糕|馬卡龍|塔/],
+  ['gluten', '麩質（小麥）', /麵|拉麵|麵包|吐司|可頌|三明治|鬆餅|蛋糕|塔|司康|煎餃|餃|漢堡|堡|炸雞|唐揚|雞塊|洋蔥圈|千層|肉桂捲|煎餅|年糕/],
+  ['soy', '大豆', /醬油|味噌|豆|照燒|拉麵|叉燒/],
+  ['nut', '堅果', /杏仁|馬卡龍|堅果|花生|核桃/],
+  ['seafood', '海鮮', /魚|鮭|鮪|海鮮|蝦|魚板|關東煮|紫菜|海苔/],
+  ['sesame', '芝麻', /芝麻|拌飯|飯捲/]
+];
+export function allergensOf(item) {
+  if (!item) return [];
+  const txt = (item.n || '') + ' ' + (item.d || '') + ' ' + (item.tg || []).join(' ');
+  return ALLERGENS.filter((a) => a[2].test(txt)).map((a) => ({ id: a[0], n: a[1] }));
+}
+

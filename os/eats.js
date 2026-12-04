@@ -8,12 +8,15 @@ import { sfx, apply as sndApply, startAmb, stopAmb, startBgm, stopBgm, unlock } 
 import { mountMap, weather, WX_LABEL, dayPart } from './eats-map.js';
 import { mountEat } from './eats-eat.js';
 import { mountLab, radarSVG, DIMS } from './eats-lab.js';
+import { t, catName, algName, ALG_IDS, lang } from './eats-i18n.js';
+import * as AI from './eats-ai.js';
+import { REGIONS, guessRegion, setRegion } from './eats-real.js';
 
 const WOS = window.WOS || null;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const root = $('#eats'), view = $('#view'), tabsEl = $('#tabs');
-const P = { back: 'M15 5l-7 7 7 7', home: 'M4 11l8-7 8 7v8.5a1 1 0 0 1-1 1h-4.5V15h-5v5.5H5a1 1 0 0 1-1-1z', search: 'M11 4.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM20 20l-4.2-4.2', compass: 'M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM15.5 8.5l-2 5-5 2 2-5z', bag: 'M5 8h14l-1 12H6zM9 8V6.5a3 3 0 0 1 6 0V8', heart: 'M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z', user: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20.5a7.5 7.5 0 0 1 15 0', close: 'M6 6l12 12M18 6L6 18', cart: 'M3.5 4.5h2.2l2 11h10.3l1.8-8H7', star: 'M12 3.5l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.8l6-.7z', gift: 'M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-1.5-3-5-3.2-5-1s3 1 5 1c2 0 5 1.2 5-1s-3.5-2-5 1', share: 'M12 15V4M8 8l4-4 4 4M5 13v6.5h14V13', cam: 'M4 8h3l1.5-2.5h7L17 8h3v11H4zM12 10.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z', view: 'M3 12s3.5-6.5 9-6.5S21 12 21 12s-3.5 6.5-9 6.5S3 12 3 12zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z', lab: 'M9 3.5h6M10 3.5v6L5 18.5A1.5 1.5 0 0 0 6.3 20.5h11.4a1.5 1.5 0 0 0 1.3-2L14 9.5v-6M7.5 14.5h9', book: 'M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3zM5 16.5a3 3 0 0 1 3-3h11' };
+const P = { spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z', globe: 'M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5s1.1-5.9 3.6-8.5z', sliders: 'M5 7h9M18 7h1M5 17h3M12 17h7M14 5v4M8 15v4', send: 'M4 12l16-8-6 16-2.5-6.5z', back: 'M15 5l-7 7 7 7', home: 'M4 11l8-7 8 7v8.5a1 1 0 0 1-1 1h-4.5V15h-5v5.5H5a1 1 0 0 1-1-1z', search: 'M11 4.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM20 20l-4.2-4.2', compass: 'M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM15.5 8.5l-2 5-5 2 2-5z', bag: 'M5 8h14l-1 12H6zM9 8V6.5a3 3 0 0 1 6 0V8', heart: 'M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z', user: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20.5a7.5 7.5 0 0 1 15 0', close: 'M6 6l12 12M18 6L6 18', cart: 'M3.5 4.5h2.2l2 11h10.3l1.8-8H7', star: 'M12 3.5l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.8l6-.7z', gift: 'M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-1.5-3-5-3.2-5-1s3 1 5 1c2 0 5 1.2 5-1s-3.5-2-5 1', share: 'M12 15V4M8 8l4-4 4 4M5 13v6.5h14V13', cam: 'M4 8h3l1.5-2.5h7L17 8h3v11H4zM12 10.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z', view: 'M3 12s3.5-6.5 9-6.5S21 12 21 12s-3.5 6.5-9 6.5S3 12 3 12zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z', lab: 'M9 3.5h6M10 3.5v6L5 18.5A1.5 1.5 0 0 0 6.3 20.5h11.4a1.5 1.5 0 0 0 1.3-2L14 9.5v-6M7.5 14.5h9', book: 'M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3zM5 16.5a3 3 0 0 1 3-3h11' };
 const ico = (k) => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="' + P[k] + '"/></svg>';
 const coinTxt = (n) => Number(n || 0).toLocaleString('en-US');
 const price = (n) => '<span class="price">' + coinTxt(n) + '<small>虹幣</small></span>';
@@ -43,8 +46,8 @@ function show() {
 function head(title, right = '') { return '<div class="top"><button class="back" data-a="back" aria-label="返回">' + ico('back') + '</button><h1 class="disp">' + esc(title) + '</h1>' + right + '</div>'; }
 let tabSig = '';
 function drawTabs(force) {
-  const n = S.active().length, t = S.inv().length, sig = tab + n + ':' + t; if (!force && sig === tabSig) return; tabSig = sig;
-  tabsEl.innerHTML = [['home', '首頁', 'home'], ['explore', '探索', 'compass'], ['orders', '訂單', 'bag'], ['favs', '收藏', 'heart'], ['me', '我的', 'user']].map(([k, n2, ic]) => '<button data-tab="' + k + '" aria-current="' + (tab === k ? 'page' : 'false') + '">' + ico(ic) + n2 + (k === 'orders' && (n || t) ? '<span class="dot">' + (n || t) + '</span>' : '') + '</button>').join('');
+  const n = S.active().length, tb = S.inv().length, cc = S.cartCount(), sig = tab + n + ':' + tb + ':' + cc + lang(); if (!force && sig === tabSig) return; tabSig = sig;
+  tabsEl.innerHTML = [['home', 'tab.home', 'home'], ['explore', 'tab.explore', 'compass'], ['cart', 'tab.cart', 'cart'], ['orders', 'tab.orders', 'bag'], ['me', 'tab.me', 'user']].map(([k, n2, ic]) => '<button data-tab="' + k + '" aria-current="' + (tab === k ? 'page' : 'false') + '">' + ico(ic) + '<span>' + t(n2) + '</span>' + (k === 'orders' && (n || tb) ? '<span class="dot">' + (n || tb) + '</span>' : '') + (k === 'cart' && cc ? '<span class="dot">' + cc + '</span>' : '') + '</button>').join('');
 }
 function cartBar(show2) {
   const old = $('.cartbar', root); if (old) old.remove();
@@ -89,19 +92,25 @@ PG.home = () => {
   const ad = S.curAddr(), dn = D.DIST[ad.d] || D.DIST.center, ev = D.EVENTS.find((e) => D.eventOn(e)), soon = D.EVENTS.find((e) => !D.eventOn(e) && D.eventSoon(e)), act = S.active(), table = S.inv();
   const rs = D.R.slice().sort((a, b) => (D.isOpen(b) - D.isOpen(a)) || (S.distOf(a.id) - S.distOf(b.id)));
   let h = '<div class="pg"><div class="top"><button class="back" data-a="home" aria-label="回主畫面">' + ico('back') + '</button><button class="addr" data-a="addr"><small>送到這裡</small><b>' + esc(dn.n + ' · ' + ad.line) + '</b></button><span class="coin" aria-label="虹幣餘額 ' + S.coins() + '"><i></i>' + coinTxt(S.coins()) + '</span></div>';
+  h += modeSeg('virtual');
+  h += '<button class="search" data-a="explore">' + ico('search') + '<span>' + esc(t('search.ph')) + '</span></button>';
+  const picks = AI.todayPicks(8);
+  h += '<section class="hero2"><span class="h2k">' + esc(t('brand')) + '</span><h2 class="disp">' + esc(t('hero.title')) + '</h2><p>' + esc(t('hero.sub')) + '</p><button class="btn primary" data-a="ai">' + ico('spark') + esc(t('hero.btn')) + '</button>' + (picks[0] ? '<span class="h2art" aria-hidden="true">' + plate(picks[0].id, 124) + '</span>' : '') + '</section>';
   h += '<p class="virt">新霓市的虛擬外賣：餐點與配送都是虛擬的，用虹幣付款。</p>';
-  h += '<button class="search" data-a="explore">' + ico('search') + '<span>想吃什麼？拉麵、珍奶、草莓蛋糕…</span></button>';
   if (ev) { const it = D.ITEM[ev.hero]; h += '<button class="event" data-a="event" data-id="' + ev.id + '" style="background:' + ev.c1 + ';color:' + ev.ink + '"><span class="ev-t"><span class="sub" style="color:' + ev.ink + ';opacity:.75">期間限定</span><h2 class="disp">' + esc(ev.n) + '</h2><span style="font-size:12.5px">' + esc(ev.sub) + '</span><span class="ev-cta" style="background:' + ev.c2 + ';color:#fff">看活動菜單</span></span>' + '<img data-t="' + it.id + '" alt="' + esc(it.n) + '"></button>'; }
   if (soon) h += '<p class="soon">' + esc(soon.n) + '：' + soon.from[0] + '/' + soon.from[1] + ' 開始（還有 ' + D.eventSoon(soon) + ' 天）· ' + esc(soon.sub) + '</p>';
   h += '<div id="bday"></div>';
   if (act.length) { h += '<div class="sec"><h3 class="disp">正在路上</h3></div>'; act.slice(0, 3).forEach((o) => { h += rcptMini(o); }); }
   if (table.length) h += '<div class="list"><button data-a="table"><span class="lt"><b>餐桌上有 ' + table.length + ' 份餐點</b><small>' + esc(table.slice(0, 3).map((x) => (S.itemOf(x) || {}).n).join('、')) + '</small></span>' + ico('back').replace('M15 5l-7 7 7 7', 'M9 5l7 7-7 7') + '</button></div>';
-  h += '<div class="sec"><h3 class="disp">分類</h3><button data-a="explore">全部 14 類</button></div><div class="cats">' + D.CATS.slice(0, 8).map((c) => catBtn(c)).join('') + '</div>';
+  h += '<div class="sec"><h3 class="disp">' + esc(t('sec.cats')) + '</h3><button data-a="explore">' + esc(t('sec.cats.all', { n: D.CATS.length })) + '</button></div><div class="cats">' + D.HOME_CATS.map((id) => catBtn(D.CATS.find((c) => c.id === id), 1)).join('') + '</div>';
+  if (picks.length) h += '<div class="sec"><h3 class="disp">' + esc(t('sec.today')) + '</h3><span class="sub">' + esc(t('sec.today.sub')) + '</span></div><div class="hrow">' + picks.map((it) => '<button class="dc" data-a="item" data-id="' + it.id + '">' + plate(it.id, 138) + '<b>' + esc(it.n) + '</b><span class="sub">' + esc(catName(D.CATS.find((c) => D.REST[it.r].cat[0] === c.id) || D.CATS[0])) + ' · ' + esc(t('virtual.menu')) + '</span>' + price(D.priceOf(it, D.defaults(it))) + '</button>').join('') + '</div>';
   h += '<div id="recs"></div>';
   h += '<div class="sec"><h3 class="disp">附近的店</h3><span class="sub">9 家開放中 · 共規劃 ' + D.PLAN.restaurants + ' 家</span></div><div class="rlist">' + rs.map(restCard).join('') + '</div></div>';
   return { h, cart: true, after() { S.chars().then((cs) => { recs(cs); bdays(cs); }).catch(() => {}); }, live() { if (S.active().length !== act.length) show(); } };
 };
-function catBtn(c) { const n = D.R.filter((r) => r.cat.includes(c.id)).length; return '<button class="cat' + (n ? '' : ' off') + '" data-a="cat" data-id="' + c.id + '"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + c.d + '"/></svg></span>' + esc(c.n) + (n ? '' : '<small>製作中</small>') + '</button>'; }
+function catBtn(c, short) { const n = D.R.filter((r) => r.cat.includes(c.id)).length; return '<button class="cat' + (n ? '' : ' off') + '" data-a="cat" data-id="' + c.id + '"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + c.d + '"/></svg></span>' + esc(catName(c, short)) + (n ? '' : '<small>' + esc(t('making')) + '</small>') + '</button>'; }
+// 虛擬／現實外賣切換（兩邊的錢不混在一起：虛擬用虹幣，現實到官方平台自己付）
+function modeSeg(cur) { return '<div class="modeseg" role="group" aria-label="' + esc(t('mode.virtual') + '／' + t('mode.real')) + '">' + [['virtual', 'mode.virtual'], ['real', 'mode.real']].map(([k, n]) => '<button data-a="mode" data-v="' + k + '" aria-pressed="' + (cur === k) + '"><b>' + esc(t(n)) + '</b><small>' + esc(t(n + '.sub')) + '</small></button>').join('') + '</div>'; }
 function restCard(r) {
   const op = D.isOpen(r), sig = D.ITEMS.filter((i) => i.r === r.id && i.sig).slice(0, 2), sec = S.travelSec(r.id);
   return '<button class="rc" data-a="rest" data-id="' + r.id + '"><span class="logo">' + r.logo + '</span><span class="rt"><b>' + esc(r.n) + '</b><span class="sub">' + esc(D.DIST[r.dist].n) + ' · ' + (op ? S.etaText(sec) + '送達' : '<span class="closed">休息中</span> · 可預約') + '</span><span class="sub">' + esc(D.hoursText(r)) + '</span></span><span class="pl">' + sig.map((i) => '<img data-t="' + i.id + '" alt="' + esc(i.n) + '">').join('') + '</span></button>';
@@ -125,7 +134,7 @@ PG.explore = (r) => {
   const q = (r.q || '').trim(), qq = q.toLowerCase();
   const items = q ? D.ITEMS.filter((i) => D.available(i) && (i.n.includes(q) || i.d.includes(q) || (i.tg || []).some((t) => t.includes(q)) || D.REST[i.r].n.toLowerCase().includes(qq))) : [];
   const rests = q ? D.R.filter((x) => x.n.toLowerCase().includes(qq) || x.desc.includes(q)) : [];
-  let h = '<div class="pg">' + (stack.length > 1 ? head('探索') : '<div class="top"><h1 class="disp">探索</h1></div>');
+  let h = '<div class="pg">' + (stack.length > 1 ? head(t('tab.explore')) : '<div class="top"><h1 class="disp">' + esc(t('tab.explore')) + '</h1></div>');
   h += '<label class="search"><span class="sr" hidden>搜尋</span>' + ico('search') + '<input id="q" type="search" value="' + esc(q) + '" placeholder="料理、店名或口味（例如：草莓、辣）" enterkeyhint="search" aria-label="搜尋料理或店家"></label>';
   if (q) {
     h += rests.length ? '<div class="rlist">' + rests.map(restCard).join('') + '</div>' : '';
@@ -139,7 +148,7 @@ PG.explore = (r) => {
   return { h, cart: true, after() { const inp = $('#q', view); if (!inp) return; if (r.focus) { inp.focus(); r.focus = 0; } inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { S.addSearch(inp.value); r.q = inp.value; show(); } }); let t = 0; inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { r.q = inp.value; const pos = inp.selectionStart; show(); const n = $('#q', view); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* 略過 */ } } }, 380); }); } };
 };
 const menuRow = (it) => '<button class="mi" data-a="item" data-id="' + it.id + '">' + plate(it.id, 92) + '<span class="mt"><b>' + esc(it.n) + (it.sig ? ' <span class="sig">招牌</span>' : '') + '</b><p>' + esc(it.d) + '</p><span class="sub">' + esc(D.REST[it.r].s) + '</span>' + price(it.p) + '</span><span class="add" aria-hidden="true">＋</span></button>';
-PG.cat = (r) => { const c = D.CATS.find((x) => x.id === r.id) || D.CATS[0], rs = D.R.filter((x) => x.cat.includes(c.id)); return { h: '<div class="pg">' + head(c.n) + (rs.length ? '<div class="rlist">' + rs.map(restCard).join('') + '</div>' : '<div class="empty"><b>「' + esc(c.n) + '」還在製作中</b>這個分類的餐廳會在之後的版本開放。</div>') + '</div>', cart: true }; };
+PG.cat = (r) => { const c = D.CATS.find((x) => x.id === r.id) || D.CATS[0], rs = D.R.filter((x) => x.cat.includes(c.id)); return { h: '<div class="pg">' + head(catName(c)) + (rs.length ? '<div class="rlist">' + rs.map(restCard).join('') + '</div>' : '<div class="empty"><b>' + esc(catName(c)) + ' · ' + esc(t('making')) + '</b>' + esc(t('cat.empty')) + '</div>') + '</div>', cart: true }; };
 PG.event = (r) => {
   const ev = D.EVENTS.find((e) => e.id === r.id) || D.EVENTS[0], on2 = D.eventOn(ev), items = D.ITEMS.filter((i) => (i.s || []).includes(ev.id));
   return { h: '<div class="pg">' + head(ev.n) + '<div class="hero" style="--hbg:' + ev.c1 + ';--hink:' + ev.ink + '"><h2 class="disp">' + esc(ev.n) + '</h2><p>' + esc(ev.sub) + '</p><div class="meta"><span>' + ev.from[0] + '/' + ev.from[1] + ' – ' + ev.to[0] + '/' + ev.to[1] + '</span><span>' + (on2 ? '進行中' : '還沒開始') + '</span></div></div><div class="menu">' + items.map(menuRow).join('') + '</div></div>', cart: true };
@@ -167,6 +176,9 @@ PG.item = (r) => {
   h += '<div class="viewer" id="viewer" aria-label="' + esc(it.n) + ' 的 3D 模型，可以拖曳旋轉"><span class="vh">拖曳旋轉 · 雙指縮放</span></div>';
   h += '<div class="ihead"><h2 class="disp">' + esc(it.n) + '</h2><span id="iprice">' + price(D.priceOf(it, r.sel)) + '</span><p>' + esc(it.d) + '</p>' + (it.tg || []).map((t) => '<span class="tag">' + esc(t) + '</span>').join('') + '</div>';
   h += '<div id="iopts">' + itemOpts(it, r) + '</div>';
+  h += '<div class="opt"><h4><span>' + esc(t('note.title')) + '</span></h4><input class="in" data-note="1" maxlength="40" value="' + esc(r.sel._note || '') + '" placeholder="' + esc(t('note.ph')) + '" aria-label="' + esc(t('note.title')) + '"></div>';
+  const al = D.allergensOf(it), dd = AI.diet(), hit = al.filter((a) => dd.avoid.includes(a.id));
+  h += '<div class="opt alg"><h4><span>' + esc(t('allergen.title')) + '</span></h4>' + (al.length ? '<div class="chips">' + al.map((a) => '<span class="tag' + (dd.avoid.includes(a.id) ? ' bad' : '') + '">' + esc(algName(a.id)) + '</span>').join('') + '</div>' : '<p class="hint">' + esc(t('allergen.none')) + '</p>') + (hit.length ? '<p class="warn" style="margin-top:8px">' + esc(t('allergen.warn', { x: hit.map((a) => algName(a.id)).join('、') })) + '</p>' : '') + '<p class="fine">' + esc(t('allergen.fine')) + '</p></div>';
   h += '<div class="cta"><span class="stepper"><button data-a="qty" data-d="-1" aria-label="少一份">−</button><b id="iqty">' + r.qty + '</b><button data-a="qty" data-d="1" aria-label="多一份">＋</button></span><button class="btn primary wide" id="iadd" data-a="addcart"' + (can ? '' : ' disabled') + '>' + (can ? '加入購物車 · ' + coinTxt(D.priceOf(it, r.sel) * r.qty) + ' 虹幣' : '活動期間才開賣') + '</button></div></div>';
   return { h, after() {
     viewer($('#viewer', view), () => ({ id: it.id, m: D.modelOf(it, r.sel) }));
@@ -209,8 +221,9 @@ function viewer(host, getItem) {
 // ---------------------------------------------------------------- 購物車與結帳
 PG.cart = () => {
   const c = S.cart(), R = D.REST[c.r];
-  if (!c.lines.length) return { h: '<div class="pg">' + head('購物車') + '<div class="empty"><b>購物車是空的</b>去逛逛吧，3D 的料理在等你。</div></div>' };
-  let h = '<div class="pg">' + head('購物車') + '<div class="sec"><h3 class="disp">' + esc(R.n) + '</h3></div><div class="menu">';
+  const hd = stack.length > 1 ? head(t('tab.cart')) : '<div class="top"><h1 class="disp">' + esc(t('tab.cart')) + '</h1><button class="btn sm" data-a="ai">' + ico('spark') + esc(t('hero.btn')) + '</button></div>';
+  if (!c.lines.length) return { h: '<div class="pg">' + hd + '<div class="empty"><b>' + esc(t('cart.empty')) + '</b>' + esc(t('cart.empty.sub')) + '<br><br><button class="btn primary" data-a="ai">' + ico('spark') + esc(t('hero.btn')) + '</button></div></div>' };
+  let h = '<div class="pg">' + hd + '<div class="sec"><h3 class="disp">' + esc(R.n) + '</h3></div><div class="menu">';
   c.lines.forEach((l) => { const it = D.ITEM[l.id], st = D.selText(it, l.sel); h += '<div class="mi">' + plate(it.id, 80, l.sel) + '<span class="mt"><b>' + esc(it.n) + '</b><p>' + esc(st || '照店家的做法') + '</p>' + price(S.lineTotal(l)) + '</span><span class="stepper"><button data-a="lq" data-l="' + l.lid + '" data-d="-1" aria-label="少一份' + esc(it.n) + '">−</button><b>' + l.qty + '</b><button data-a="lq" data-l="' + l.lid + '" data-d="1" aria-label="多一份' + esc(it.n) + '">＋</button></span></div>'; });
   h += '</div><div class="rcpt"><div class="ln"><span>餐點</span><span>' + coinTxt(S.cartTotal(c)) + '</span></div><div class="ln"><span>外送費</span><span>免費</span></div><hr><div class="ln"><b>合計</b>' + price(S.cartTotal(c)) + '</div></div>';
   h += '<div class="cta"><button class="btn" data-a="clearcart">清空</button><button class="btn primary wide" data-a="checkout">去結帳</button></div></div>';
@@ -220,7 +233,8 @@ PG.checkout = (r) => {
   const c = S.cart(); if (!c.lines.length) return { h: '<div class="pg">' + head('結帳') + '<div class="empty"><b>購物車是空的</b></div></div>' };
   const R = D.REST[c.r], op = D.isOpen(R); r.draft = r.draft || 'E' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
   r.mode = r.mode || (op ? 'now' : 'sched'); r.addr = r.addr || S.curAddr().id; if (r.utensils == null) r.utensils = true;
-  const ad = S.addrs().find((a) => a.id === r.addr) || S.curAddr(), tsec = S.travelSec(c.r, ad), total = S.cartTotal(c), bal = S.coins(), lim = S.settings().limit, spent = S.spentToday();
+  const ad = S.addrs().find((a) => a.id === r.addr) || S.curAddr(), tsec = S.travelSec(c.r, ad), sub = S.cartTotal(c), bal = S.coins(), lim = S.settings().limit, spent = S.spentToday();
+  const cps = S.coupons(); if (r.coupon == null) r.coupon = cps[0] ? cps[0].id : ''; const cp = r.coupon ? S.couponOf(r.coupon, sub) : null; if (!cp) r.coupon = ''; const total = sub - (cp ? cp.off : 0);
   const slots = []; const t0 = new Date(Date.now() + 30 * 60000); t0.setMinutes(t0.getMinutes() < 30 ? 30 : 60, 0, 0); for (let i = 0; i < 24; i++) { const t = new Date(t0.getTime() + i * 30 * 60000); if (D.isOpen(R, new Date(t.getTime() - 20 * 60000))) slots.push(t.getTime()); }
   if (r.mode === 'sched' && !slots.includes(r.at)) r.at = slots[0] || 0;
   const designs = S.designs();
@@ -232,7 +246,8 @@ PG.checkout = (r) => {
   h += '<div class="opt"><h4><span>包裝</span><button class="sub" data-a="designer">設計包裝</button></h4><div class="chips"><button class="chip" data-a="ck" data-k="pack" data-v="" aria-pressed="' + (!r.pack) + '">店家包裝</button>' + designs.map((d) => '<button class="chip" data-a="ck" data-k="pack" data-v="' + d.id + '" aria-pressed="' + (r.pack === d.id) + '">' + esc(d.n) + '</button>').join('') + '</div></div>';
   h += '<div class="opt"><h4><span>餐具</span></h4><div class="chips"><button class="chip" data-a="ck" data-k="utensils" data-v="1" aria-pressed="' + !!r.utensils + '">需要餐具</button><button class="chip" data-a="ck" data-k="utensils" data-v="0" aria-pressed="' + !r.utensils + '">不用了</button></div></div>';
   h += '<div class="opt"><h4><span>備註</span></h4><input class="in" data-k="note" maxlength="80" value="' + esc(r.note || '') + '" placeholder="例如：放門口、按電鈴"></div>';
-  h += '<div class="rcpt" style="margin-top:12px"><h4><span>' + esc(R.s) + '</span><span class="sub">' + S.cartCount(c) + ' 份</span></h4>' + c.lines.map((l) => '<div class="ln"><span>' + esc(D.ITEM[l.id].n) + ' ×' + l.qty + '</span><span>' + coinTxt(S.lineTotal(l)) + '</span></div>').join('') + '<div class="ln"><span>外送費</span><span>免費</span></div><hr><div class="ln"><b>合計</b>' + price(total) + '</div><div class="ln sub"><span>虹幣餘額</span><span>' + coinTxt(bal) + '</span></div>' + (lim ? '<div class="ln sub"><span>今天已用／上限</span><span>' + coinTxt(spent) + ' / ' + coinTxt(lim) + '</span></div>' : '') + '</div>';
+  if (cps.length) h += '<div class="opt"><h4><span>' + esc(t('coupon.title')) + '</span></h4><div class="chips"><button class="chip" data-a="ck" data-k="coupon" data-v="" aria-pressed="' + !r.coupon + '">' + esc(t('coupon.none')) + '</button>' + cps.map((q) => '<button class="chip" data-a="ck" data-k="coupon" data-v="' + q.id + '" aria-pressed="' + (r.coupon === q.id) + '">' + esc(t('coupon.' + q.id)) + '</button>').join('') + '</div><p class="hint">每張券只能用一次；取消訂單時虹幣照規則退回，券不退回。</p></div>';
+  h += '<div class="rcpt" style="margin-top:12px"><h4><span>' + esc(R.s) + '</span><span class="sub">' + S.cartCount(c) + ' 份</span></h4>' + c.lines.map((l) => '<div class="ln"><span>' + esc(D.ITEM[l.id].n) + ' ×' + l.qty + '</span><span>' + coinTxt(S.lineTotal(l)) + '</span></div>').join('') + '<div class="ln"><span>外送費</span><span>免費</span></div>' + (cp ? '<div class="ln"><span>' + esc(t('coupon.save')) + '（' + esc(cp.n) + '）</span><span>−' + coinTxt(cp.off) + '</span></div>' : '') + '<hr><div class="ln"><b>合計</b>' + price(total) + '</div><div class="ln sub"><span>虹幣餘額</span><span>' + coinTxt(bal) + '</span></div>' + (lim ? '<div class="ln sub"><span>今天已用／上限</span><span>' + coinTxt(spent) + ' / ' + coinTxt(lim) + '</span></div>' : '') + '</div>';
   if (total > bal) h += '<p class="warn" style="margin:0 16px 10px">虹幣不夠，還差 ' + coinTxt(total - bal) + '。可以到虹幣錢包儲值或用兌換碼。</p>';
   else if (lim && spent + total > lim) h += '<p class="warn" style="margin:0 16px 10px">這筆會超過今天的消費上限（' + coinTxt(lim) + '），可以在「我的」調整上限。</p>';
   h += '<p class="fine" style="padding:0 16px">虛擬商品與虛擬配送。付款後店家接單前可以全額取消；開始製作後取消退 70%；外送員取餐後不能取消。</p>';
@@ -320,7 +335,7 @@ PG.archive = () => {
   return { h: h + '</div></div></div>', after() { $$('img[data-ph]', view).forEach((img) => { import('./eats-3d.js').then(({ IDB }) => IDB.get('photos', img.getAttribute('data-ph')).then((b) => { if (b) img.src = URL.createObjectURL(b); })); }); } };
 };
 PG.favs = () => {
-  const f = S.favs(); let h = '<div class="pg"><div class="top"><h1 class="disp">收藏</h1></div>';
+  const f = S.favs(); let h = '<div class="pg">' + (stack.length > 1 ? head(t('me.favs')) : '<div class="top"><h1 class="disp">' + esc(t('me.favs')) + '</h1></div>');
   if (!f.items.length && !f.rest.length) h += '<div class="empty"><b>還沒有收藏</b>在料理或店家頁按愛心收藏。</div>';
   if (f.rest.length) h += '<div class="sec"><h3 class="disp">店家</h3></div><div class="rlist">' + f.rest.filter((id) => D.REST[id]).map((id) => restCard(D.REST[id])).join('') + '</div>';
   if (f.items.length) h += '<div class="sec"><h3 class="disp">料理</h3></div><div class="menu">' + f.items.filter((id) => D.ITEM[id]).map((id) => menuRow(D.ITEM[id])).join('') + '</div>';
@@ -331,13 +346,82 @@ PG.favs = () => {
 PG.me = () => {
   const s = S.settings(), spent = S.spentToday(), A = S.archive();
   let h = '<div class="pg"><div class="top"><h1 class="disp">我的</h1></div><div class="wallet"><span class="sub">虹幣餘額</span><div class="big">' + coinTxt(S.coins()) + '</div><span class="sub">今天外賣用了 ' + coinTxt(spent) + (s.limit ? ' / 上限 ' + coinTxt(s.limit) : '') + '</span></div>';
-  h += '<div class="list"><button data-a="lab">' + ico('lab') + '<span class="lt"><b>DRINK LAB 調飲實驗室</b><small>從空杯開始調一杯，可以送給角色</small></span></button><button data-a="archive">' + ico('book') + '<span class="lt"><b>FOOD ARCHIVE</b><small>吃過 ' + Object.keys(A).length + ' 種</small></span></button><button data-a="table">' + ico('bag') + '<span class="lt"><b>我的餐桌</b><small>' + S.inv().length + ' 份還沒吃完</small></span></button></div>';
+  const fv = S.favs();
+  h += '<div class="list"><button data-a="ai">' + ico('spark') + '<span class="lt"><b>' + esc(t('me.ai')) + '</b><small>' + esc(t('me.ai.sub')) + '</small></span></button><button data-a="favs">' + ico('heart') + '<span class="lt"><b>' + esc(t('me.favs')) + '</b><small>' + esc(t('me.favs.sub')) + ' · ' + (fv.rest.length + fv.items.length) + '</small></span></button><button data-a="real">' + ico('globe') + '<span class="lt"><b>' + esc(t('me.real')) + '</b><small>' + esc(t('me.real.sub')) + '</small></span></button></div>';
+  h += '<div class="list"><button data-a="lab">' + ico('lab') + '<span class="lt"><b>DRINK LAB 調飲實驗室</b><small>從空杯開始調一杯，可以送給角色</small></span></button><button data-a="archive">' + ico('book') + '<span class="lt"><b>' + esc(t('me.diary')) + ' · FOOD ARCHIVE</b><small>吃過 ' + Object.keys(A).length + ' 種</small></span></button><button data-a="table">' + ico('bag') + '<span class="lt"><b>我的餐桌</b><small>' + S.inv().length + ' 份還沒吃完</small></span></button></div>';
   h += '<div class="list"><button data-a="addrs"><span class="lt"><b>地址</b><small>' + S.addrs().length + ' 個</small></span></button><button data-a="designer"><span class="lt"><b>包裝設計</b><small>做自己的外賣袋，結帳時選用</small></span></button><button data-a="chars"><span class="lt"><b>角色喜好</b><small>口味、生日；推薦用</small></span></button><button data-a="gifts"><span class="lt"><b>送禮紀錄</b><small>' + S.giftLog().length + ' 筆</small></span></button></div>';
   h += '<div class="list"><button data-a="sound"><span class="lt"><b>聲音</b><small>' + (s.sound.off ? '全部關閉' : '咀嚼、包裝、環境、餐具、音樂分開調') + '</small></span></button><button data-a="lookset"><span class="lt"><b>外觀</b><small>背景、透明度、字體、密度</small></span></button><button data-a="limit"><span class="lt"><b>每日消費上限</b><small>' + (s.limit ? coinTxt(s.limit) + ' 虹幣' : '不限制') + '</small></span></button></div>';
   h += '<div class="list">' + [['餐廳經營模式', '自己開一家店'], ['外賣朋友圈', '分享你吃了什麼'], ['共同菜單', '和角色一起點餐'], ['其餘 93 家餐廳', '資料庫分批開放']].map((x) => '<div class="li"><span class="lt"><b>' + x[0] + '</b><small>' + x[1] + '</small></span><span class="soonb">製作中</span></div>').join('') + '</div>';
   h += '<p class="fine" style="padding:0 16px">WARMTH EATS 的餐點與配送都是虛擬的，只管理虛擬物件，不記錄熱量或體重。角色的互動與友善程度不會因為花費改變。</p></div>';
   return { h };
 };
+// ---------------------------------------------------------------- AI 點餐助手
+const QUICK = ['今天吃什麼？', '幫我選午餐，150 虹幣以內', '我想喝奶茶', '不要洋蔥', '幫我搭配套餐', '幫我看看哪個便宜', '跟角色一起吃飯', '再點一次上次的餐', '晚上六點提醒我吃飯', '幫我點外賣'];
+PG.ai = (r) => {
+  r.log = r.log || [{ who: 'ai', say: t('ai.hello') }];
+  let h = '<div class="pg aipg">' + head(t('ai.title'), '<button class="ic" data-a="diet" aria-label="' + esc(t('ai.prefs')) + '">' + ico('sliders') + '</button>');
+  h += '<p class="fine" style="padding:0 16px 6px">' + esc(t('ai.sub')) + (t('ai.zhonly') ? '<br>' + esc(t('ai.zhonly')) : '') + '</p><div class="ailog" aria-live="polite">' + r.log.map((m, i) => aiMsg(m, i)).join('') + '</div>';
+  h += '<div class="aiq">' + QUICK.map((q, i) => '<button class="chip" data-a="aiq" data-q="' + esc(q) + '" data-lb="' + esc(t('q.' + i)) + '">' + esc(t('q.' + i)) + '</button>').join('') + '</div>';
+  h += '<form class="aibar" data-aiform="1"><input class="in" id="aiq" maxlength="80" placeholder="' + esc(t('ai.ph')) + '" aria-label="' + esc(t('ai.ph')) + '" enterkeyhint="send" autocomplete="off"><button class="btn primary" type="submit" aria-label="' + esc(t('ai.send')) + '">' + ico('send') + '</button></form></div>';
+  return { h, full: false, after() { view.scrollTop = view.scrollHeight; const f = $('[data-aiform]', view); f.addEventListener('submit', (e) => { e.preventDefault(); const v = $('#aiq', view).value.trim(); if (v) aiAsk(r, v); }); } };
+};
+function aiMsg(m, i) {
+  if (m.who === 'me') return '<div class="bub me">' + esc(m.say) + '</div>';
+  let h = '<div class="bub ai"><span class="aiav" aria-hidden="true">' + ico('spark') + '</span><div class="bt"><p>' + esc(m.say) + '</p>';
+  const L = (m.set || m.items || []).map((id) => D.ITEM[id]).filter(Boolean);
+  if (L.length) h += '<div class="aiitems">' + L.map((it) => '<div class="aii"><button class="aiil" data-a="item" data-id="' + it.id + '">' + plate(it.id, 54) + '<span class="lt"><b>' + esc(it.n) + '</b><small>' + esc(D.REST[it.r].s) + ' · ' + (D.isOpen(D.REST[it.r]) ? esc(t('virtual.menu')) : '<span class="closed">休息中</span> · 可預約') + '</small>' + price(D.priceOf(it, D.defaults(it))) + '</span></button>' + (m.set ? '' : '<button class="add" data-a="aiadd" data-id="' + it.id + '" aria-label="' + esc(t('ai.add') + ' ' + it.n) + '">＋</button>') + '</div>').join('') + '</div>';
+  if (m.set && L.length) h += '<p class="sub" style="margin:6px 0 0">合計 ' + coinTxt(L.reduce((a, it) => a + D.priceOf(it, D.defaults(it)), 0)) + ' 虹幣</p>';
+  if (m.act && m.act.length) h += '<div class="acts">' + m.act.map((x, k) => '<button class="btn sm' + (k === 0 ? ' primary' : '') + '" data-a="aiact" data-m="' + i + '" data-k="' + k + '">' + esc(x.label) + '</button>').join('') + '</div>';
+  if (m.fine) h += '<p class="fine" style="margin:6px 0 0">' + esc(m.fine) + '</p>';
+  return h + '</div></div>';
+}
+function aiAsk(r, text, label) {
+  r.log.push({ who: 'me', say: label || text });
+  const a = AI.answer(text);
+  r.log.push({ who: 'ai', say: a.say, items: (a.items || []).map((it) => it.id), set: a.set ? a.set.map((it) => it.id) : null, act: a.act || [], fine: a.fine || '' });
+  r.log = r.log.slice(-30); sfx.tap(); show(); view.scrollTop = view.scrollHeight;
+}
+function quickAdd(id, force, then) {
+  const res = AI.callTool('add_to_cart', { item_id: id, replace_restaurant: !!force });
+  if (res.ok) { sfx.coin(); toast(t('added')); drawTabs(true); if (then) then(); return true; }
+  if (res.reason === 'other_restaurant') { sheet('換一家店？', '<p>' + esc(res.message) + '。要清空換成這家嗎？</p><div class="acts"><button class="btn primary" data-x2="1">清空並加入</button><button class="btn" data-x="1">先不要</button></div>', (sh) => sh.querySelector('[data-x2]').addEventListener('click', () => { close(); quickAdd(id, true, then); })); return false; }
+  sfx.err(); toast(res.message || '沒有加進去'); return false;
+}
+function aiAct(r, x) {
+  if (x.a === 'real') go({ p: 'real' });
+  else if (x.a === 'table') go({ p: 'table' });
+  else if (x.a === 'checkout') go({ p: 'checkout' });
+  else if (x.a === 'reorder') { const o = S.order(x.id); if (!o) return; let n = 0; o.lines.forEach((l, i) => { if (S.addToCart(l.id, l.sel, l.qty, i === 0).ok) n++; }); toast(n ? '已放回購物車' : '這些餐點現在不能點'); if (n) go({ p: 'checkout' }); }
+  else if (x.a === 'addset') { let n = 0; x.ids.forEach((id, i) => { if (AI.callTool('add_to_cart', { item_id: id, replace_restaurant: i === 0 }).ok) n++; }); sfx.coin(); toast(n + ' 道放進購物車'); r.log.push({ who: 'ai', say: t('ai.order.note'), act: [{ a: 'checkout', label: t('ai.tocheckout') }] }); show(); view.scrollTop = view.scrollHeight; }
+  else if (x.a === 'addgo') quickAdd(x.id, false, () => go({ p: 'checkout' }));
+}
+function dietSheet() {
+  const d = AI.diet();
+  sheet(t('ai.prefs'), '<h4>' + esc(t('pref.like')) + '</h4><div class="chips">' + AI.LIKE_TAGS.map((x) => '<button class="chip" data-dl="' + esc(x) + '" aria-pressed="' + d.like.includes(x) + '">' + esc(x) + '</button>').join('') + '</div>' +
+    '<h4>' + esc(t('pref.avoid')) + '</h4><div class="chips">' + ALG_IDS.map((x) => '<button class="chip" data-da="' + x + '" aria-pressed="' + d.avoid.includes(x) + '">' + esc(algName(x)) + '</button>').join('') + '</div>' +
+    '<h4>' + esc(t('pref.words')) + '</h4><input class="in" id="dw" maxlength="120" value="' + esc(d.words.join('，')) + '" placeholder="洋蔥，香菜">' +
+    '<h4>' + esc(t('pref.budget')) + '</h4><input class="in" id="db" type="number" inputmode="numeric" min="0" max="5000" value="' + (d.budget || '') + '" placeholder="0 = 不限">' +
+    '<p class="fine">' + esc(t('pref.fine')) + '</p><div class="acts"><button class="btn primary" data-dsave="1">' + esc('儲存') + '</button></div>', (sh) => {
+    sh.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-dl],[data-da]'); if (b) { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); return; }
+      if (!e.target.closest('[data-dsave]')) return;
+      AI.setDiet({ like: $$('[data-dl][aria-pressed="true"]', sh).map((x) => x.getAttribute('data-dl')), avoid: $$('[data-da][aria-pressed="true"]', sh).map((x) => x.getAttribute('data-da')), words: $('#dw', sh).value.split(/[，,、\s]+/), budget: Math.max(0, Math.min(5000, +$('#db', sh).value || 0)) });
+      close(); toast('偏好存好了'); show();
+    });
+  });
+}
+
+// ---------------------------------------------------------------- 現實外賣（只開官方網站）
+PG.real = (r) => {
+  r.reg = r.reg || guessRegion(lang()); const R0 = REGIONS.find((x) => x.id === r.reg) || REGIONS[0], lg = lang();
+  let h = '<div class="pg">' + head(t('real.title')) + modeSeg('real');
+  h += '<div class="realnote"><b>' + esc(t('real.status')) + '</b><p>' + esc(t('real.lead')) + '</p><p>' + esc(t('real.rules')) + '</p></div>';
+  h += '<div class="sec"><h3 class="disp">' + esc(t('real.region')) + '</h3></div><div class="chips" style="padding:0 16px 12px">' + REGIONS.map((x) => '<button class="chip" data-a="realreg" data-id="' + x.id + '" aria-pressed="' + (x.id === R0.id) + '">' + esc(x.n[lg] || x.n['zh-Hant']) + '</button>').join('') + '</div>';
+  h += '<div class="rlist">' + R0.p.map((pl) => '<div class="rc realp"><span class="logo rlogo" style="background:' + pl.c + ';color:' + pl.ink + '" aria-hidden="true">' + esc(pl.n.slice(0, 1)) + '</span><span class="rt"><b>' + esc(pl.n) + '</b><span class="sub">' + esc(new URL(pl.u).hostname.replace(/^www\./, '')) + '</span><span class="sub">' + esc(t('real.status')) + '</span></span><button class="btn sm" data-a="realgo" data-u="' + esc(pl.u) + '" data-n="' + esc(pl.n) + '">' + esc(t('real.open')) + '</button></div>').join('') + '</div>';
+  h += '<p class="fine" style="padding:0 16px">' + esc(t('real.plan')) + '</p></div>';
+  return { h };
+};
+
 PG.lab = () => ({ h: '<div class="eat" id="labhost" style="background:none"></div><div class="top" style="position:absolute;left:0;right:0;top:0;z-index:3;background:none"><button class="back" data-a="back" aria-label="返回">' + ico('back') + '</button><h1 class="disp">DRINK LAB</h1></div>', full: true, after() {
   const L = mountLab($('#labhost', view), { brew: { leaf: 'black', t: 90, min: 3 }, toast, sheet, close, made: (x, ev, req) => madeSheet(x, ev, req) });
   clean.push(() => L.dispose());
@@ -400,7 +484,7 @@ function soundSheet() {
 }
 function lookSheet() {
   const s = S.settings();
-  sheet('外觀', '<div class="row"><span>背景</span><div class="chips">' + [['paper', '草莓牛奶'], ['matcha', '抹茶拿鐵'], ['night', '深夜']].map((x) => '<button class="chip" data-lk="bg" data-v="' + x[0] + '" aria-pressed="' + (s.bg === x[0]) + '">' + x[1] + '</button>').join('') + '</div></div><div class="row"><span>字體</span><div class="chips">' + [['round', '圓體'], ['serif', '明體'], ['sans', '黑體']].map((x) => '<button class="chip" data-lk="font" data-v="' + x[0] + '" aria-pressed="' + (s.font === x[0] || (x[0] === 'round' && !['serif', 'sans'].includes(s.font))) + '">' + x[1] + '</button>').join('') + '</div></div><div class="row"><span>密度</span><div class="chips">' + [['cozy', '舒適'], ['dense', '緊湊']].map((x) => '<button class="chip" data-lk="density" data-v="' + x[0] + '" aria-pressed="' + (s.density === x[0]) + '">' + x[1] + '</button>').join('') + '</div></div><div class="row"><span>上方列透明度</span><input type="range" min="40" max="100" value="' + Math.round(s.glass * 100) + '" data-gl="1" aria-label="上方列透明度"></div>', (sh) => {
+  sheet('外觀', '<div class="row"><span>背景</span><div class="chips">' + [['paper', '草莓奶油'], ['night', '黑莓深色'], ['matcha', '抹茶拿鐵']].map((x) => '<button class="chip" data-lk="bg" data-v="' + x[0] + '" aria-pressed="' + (s.bg === x[0]) + '">' + x[1] + '</button>').join('') + '</div></div><div class="row"><span>字體</span><div class="chips">' + [['round', '圓體'], ['serif', '明體'], ['sans', '黑體']].map((x) => '<button class="chip" data-lk="font" data-v="' + x[0] + '" aria-pressed="' + (s.font === x[0] || (x[0] === 'round' && !['serif', 'sans'].includes(s.font))) + '">' + x[1] + '</button>').join('') + '</div></div><div class="row"><span>密度</span><div class="chips">' + [['cozy', '舒適'], ['dense', '緊湊']].map((x) => '<button class="chip" data-lk="density" data-v="' + x[0] + '" aria-pressed="' + (s.density === x[0]) + '">' + x[1] + '</button>').join('') + '</div></div><div class="row"><span>上方列透明度</span><input type="range" min="40" max="100" value="' + Math.round(s.glass * 100) + '" data-gl="1" aria-label="上方列透明度"></div>', (sh) => {
     sh.addEventListener('click', (e) => { const b = e.target.closest('[data-lk]'); if (!b) return; S.setSettings({ [b.getAttribute('data-lk')]: b.getAttribute('data-v') }); $$('[data-lk="' + b.getAttribute('data-lk') + '"]', sh).forEach((q) => q.setAttribute('aria-pressed', String(q === b))); look(); });
     sh.addEventListener('input', (e) => { if (e.target.getAttribute('data-gl')) { S.setSettings({ glass: +e.target.value / 100 }); look(); } });
   });
@@ -441,8 +525,10 @@ view.addEventListener('click', async (e) => {
     case 'qty': r.qty = Math.max(1, Math.min(20, (r.qty || 1) + +b.getAttribute('data-d'))); itemRefresh(r); break;
     case 'addcart': {
       $$('input[data-k]', view).forEach((i) => { r.sel[i.getAttribute('data-k')] = i.value.trim(); });
+      const nt = $('[data-note]', view), nv = nt ? nt.value.trim().slice(0, 40) : ''; if (nv) r.sel._note = nv; else delete r.sel._note;
+      const from = ($('#viewer', view) || b).getBoundingClientRect();
       const res = S.addToCart(r.id, r.sel, r.qty);
-      if (res.ok) { sfx.coin(); toast('加入購物車了'); back(); }
+      if (res.ok) { sfx.coin(); toast(t('added')); back(); fly(from); }
       else if (res.conflict) sheet('換一家店？', '<p>購物車裡是 ' + esc(D.REST[res.conflict].s) + ' 的餐點。一次只能點一家，要清空換成這家嗎？</p><div class="acts"><button class="btn primary" data-x2="1">清空並加入</button><button class="btn" data-x="1">先不要</button></div>', (sh) => sh.querySelector('[data-x2]').addEventListener('click', () => { S.addToCart(r.id, r.sel, r.qty, true); close(); toast('已換成這家'); back(); }));
       else { sfx.err(); toast(res.err); }
       break;
@@ -456,7 +542,7 @@ view.addEventListener('click', async (e) => {
     case 'pay': {
       $$('input[data-k]', view).forEach((i) => { r[i.getAttribute('data-k')] = i.value; });
       b.disabled = true; const ad = S.addrs().find((q) => q.id === r.addr) || S.curAddr();
-      const res = S.placeOrder({ id: r.draft, addr: ad, mode: r.mode, at: r.mode === 'sched' ? r.at : 0, pack: r.pack || '', note: r.note || '', utensils: r.utensils });
+      const res = S.placeOrder({ id: r.draft, addr: ad, mode: r.mode, at: r.mode === 'sched' ? r.at : 0, pack: r.pack || '', note: r.note || '', utensils: r.utensils, coupon: r.coupon || '' });
       if (!res.ok) { b.disabled = false; sfx.err(); sheet('付款沒有完成', '<p>' + esc(res.err) + '</p><p class="fine">沒有扣款；如果已經扣款又建立失敗，虹幣會自動退回。</p>'); break; }
       sfx.coin(); toast('付款成功：' + coinTxt(res.order.total) + ' 虹幣'); tab = 'orders'; stack = [{ p: 'orders' }, { p: 'track', id: res.order.id }]; show(); break;
     }
@@ -485,6 +571,16 @@ view.addEventListener('click', async (e) => {
     case 'pksave': { $$('[data-pk]', view).forEach((i) => { r.d[i.getAttribute('data-pk')] = i.value; }); const v = S.saveDesign(r.d); r.d = Object.assign({}, v); toast('已存成「' + v.n + '」，結帳時可以選'); show(); break; }
     case 'pkedit': { const x = S.designs().find((q) => q.id === id); if (x) { r.d = Object.assign({}, x); show(); } break; }
     case 'pkdel': S.delDesign(id); show(); break;
+    case 'ai': go({ p: 'ai' }); break;
+    case 'favs': go({ p: 'favs' }); break;
+    case 'real': go({ p: 'real' }); break;
+    case 'mode': { const v = b.getAttribute('data-v'); if (v === 'real' && r.p !== 'real') go({ p: 'real' }); else if (v === 'virtual' && r.p === 'real') { if (stack.length > 1) back(); else tabGo('home'); } break; }
+    case 'realreg': setRegion(id); r.reg = id; r.scroll = view.scrollTop; show(); break;
+    case 'realgo': { const u = b.getAttribute('data-u'), nm = b.getAttribute('data-n'); sheet(t('real.title'), '<p>' + esc(t('real.leave', { n: nm })) + '</p><p class="fine">' + esc(t('real.rules')) + '</p><div class="acts"><button class="btn primary" data-go2="1">' + esc(t('real.open')) + '</button><button class="btn" data-x="1">取消</button></div>', (sh) => sh.querySelector('[data-go2]').addEventListener('click', () => { close(); try { window.open(u, '_blank', 'noopener,noreferrer'); } catch (er) { location.href = u; } })); break; }
+    case 'diet': dietSheet(); break;
+    case 'aiq': aiAsk(r, b.getAttribute('data-q'), b.getAttribute('data-lb')); break;
+    case 'aiadd': quickAdd(id); break;
+    case 'aiact': { const m = r.log && r.log[+b.getAttribute('data-m')], x = m && m.act && m.act[+b.getAttribute('data-k')]; if (x) aiAct(r, x); break; }
     case 'bdaycake': { const nm = b.getAttribute('data-n'), it = D.ITEM['mm-shortcake']; go({ p: 'item', id: it.id, sel: Object.assign(D.defaults(it), { cand: 3, plaque: (nm + '生日快樂').slice(0, 10) }) }); break; }
   }
 });
@@ -493,8 +589,34 @@ tabsEl.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]
 root.addEventListener('click', (e) => { const b = e.target.closest('.cartbar [data-a="cart"], .bell [data-a="open"]'); if (!b) return; if (b.getAttribute('data-a') === 'cart') go({ p: 'cart' }); else { const L = S.receive(b.getAttribute('data-id')); $$('.bell', root).forEach((x) => x.remove()); if (L.length) { tab = 'orders'; stack = [{ p: 'orders' }, { p: 'table' }, { p: 'eat', id: L[0] }]; show(); } } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if ($('.scrim', root)) close(); else if (stack.length > 1) back(); } });
 
+// 加入購物車：一顆小圓飛到購物車（分頁或購物車列）
+function fly(from) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  requestAnimationFrame(() => {
+    const tg = $('.cartbar .n', root) || $('[data-tab="cart"]', tabsEl); if (!tg || !from) return;
+    const rb = root.getBoundingClientRect(), s0 = rb.width / root.offsetWidth || 1, to = tg.getBoundingClientRect();
+    const x0 = (from.left + from.width / 2 - rb.left) / s0, y0 = (from.top + from.height / 2 - rb.top) / s0, x1 = (to.left + to.width / 2 - rb.left) / s0, y1 = (to.top + to.height / 2 - rb.top) / s0;
+    const d = document.createElement('span'); d.className = 'fly'; d.style.left = x0 + 'px'; d.style.top = y0 + 'px'; root.appendChild(d);
+    const an = d.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: 'translate(calc(-50% + ' + (x1 - x0) * 0.5 + 'px), calc(-50% + ' + ((y1 - y0) * 0.5 - 120) + 'px)) scale(.8)', opacity: 1, offset: 0.5 }, { transform: 'translate(calc(-50% + ' + (x1 - x0) + 'px), calc(-50% + ' + (y1 - y0) + 'px)) scale(.35)', opacity: 0.4 }], { duration: 620, easing: 'cubic-bezier(.3,.7,.4,1)' });
+    an.onfinish = () => { d.remove(); tg.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 260 }); };
+  });
+}
+// 吃飯提醒（AI 助手設的）：時間到了在畫面上方跳出
+function remindCheck() {
+  const due = AI.dueReminders(); if (!due.length) return;
+  sfx.bell(); $$('.bell', root).forEach((x) => x.remove());
+  const el = document.createElement('div'); el.className = 'bell'; el.setAttribute('role', 'alert');
+  el.innerHTML = '<span class="bi" aria-hidden="true">' + ico('spark') + '</span><span class="grow"><b>WARMTH EATS 暖食</b><br><span class="sub"></span></span><button class="btn sm primary" data-rm="1"></button>';
+  el.querySelector('.sub').textContent = due[0].txt; el.querySelector('[data-rm]').textContent = t('hero.btn');
+  el.querySelector('[data-rm]').addEventListener('click', () => { el.remove(); go({ p: 'ai' }); });
+  root.appendChild(el); setTimeout(() => el.remove(), 12000);
+  try { if (document.hidden && window.Notification && Notification.permission === 'granted') new Notification('WARMTH EATS 暖食', { body: due[0].txt }); } catch (e) { /* 略過 */ }
+}
+document.addEventListener('warmth:lang', () => show());
+window.addEventListener('storage', (e) => { if (e.key === 'warmth.lang') show(); });
+
 // 每秒：門鈴、即時畫面
-setInterval(() => { const L = S.ringable(); if (L.length && S.settings().notify) ring(L[0]); if (live) try { live(); } catch (e) { /* 略過 */ } if (!tabsEl.hidden) drawTabs(); }, 1000);
+setInterval(() => { remindCheck(); const L = S.ringable(); if (L.length && S.settings().notify) ring(L[0]); if (live) try { live(); } catch (e) { /* 略過 */ } if (!tabsEl.hidden) drawTabs(); }, 1000);
 S.on((w) => { const p = stack[stack.length - 1].p; if (w === 'sync' && ['home', 'orders', 'table', 'favs', 'me', 'archive'].includes(p) && !$('.scrim', root)) show(); if (w === 'cart') cartBar(curCart); });
 // 從外面帶參數進來（門鈴通知、主畫面）：Eats.html#open=訂單ID、#track=、#lab
 (function boot() { const h = location.hash.slice(1), m = /^(open|track|lab|table)(?:=(.+))?$/.exec(h); look(); if (m) { if (m[1] === 'lab') stack = [{ p: 'me' }, { p: 'lab' }]; else if (m[1] === 'table') stack = [{ p: 'orders' }, { p: 'table' }]; else if (m[1] === 'track') stack = [{ p: 'orders' }, { p: 'track', id: m[2] }]; else if (m[1] === 'open') { const L = S.receive(m[2]); stack = L.length ? [{ p: 'orders' }, { p: 'table' }, { p: 'eat', id: L[0] }] : [{ p: 'orders' }, { p: 'track', id: m[2] }]; } tab = stack[0].p; } show(); try { if (WOS && WOS.live && window.parent.WarmthOS && window.parent.WarmthOS.screenReady) window.parent.WarmthOS.screenReady('Eats', document.title, window); } catch (e) { /* 略過 */ } })();
