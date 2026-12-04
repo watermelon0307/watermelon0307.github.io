@@ -57,3 +57,10 @@ html.wk.wk-lite { --wk-blur: none; --wk-surface: rgba(30, 40, 84, .9); --wk-bg: 
 @media (prefers-reduced-transparency: reduce) {
   html.wk { --wk-blur: none; --wk-surface: rgba(30, 40, 84, .92); }
 }
+
+/* ── 效能（iPhone 滑動）──
+   重複出現、會跟著內容一起捲動的元素不做背景模糊：一個畫面幾十層 backdrop-filter，Safari 會滑不動。
+   模糊只留給固定在畫面上的少數幾層（導覽列、分頁列、Dock、小工具、打開的抽屜）。
+   主畫面每個圖示原本兩層（共 68 層）、朋友圈每則貼文一層、鍵盤每張卡一層、介面工作室與衣間的小圓鈕各三十幾層。 */
+html.wk :is(.tile, .fmg, .card.lg, .tr6, .heart),
+html.wk #mroot .card.gl { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
