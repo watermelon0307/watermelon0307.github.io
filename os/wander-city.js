@@ -2492,6 +2492,21 @@
         carve(a, res).forEach(function (pc) { if (pc.x1 - pc.x0 < 4 || pc.z1 - pc.z0 < 4) return; house(pc, ri(r, 1, 2), null, false); });
       }
     };
+    /* 紅瓦老城（青島）：兩到四層的小樓，米黃／白牆、紅色的坡屋頂，樓與樓之間是院子和樹；臨商店街的一面底層是店面 */
+    G.redroof = function (B, d, r, res, sides) {
+      var WW = [[236, 222, 186], [228, 210, 170], [240, 234, 220], [222, 196, 150], [232, 226, 206]], RC = [[178, 88, 66], [190, 100, 72], [164, 80, 62], [184, 94, 78]], sx = 18.5, sz = 16.5, x, z;
+      for (x = B.x0; x + 9 < B.x1; x += sx) for (z = B.z0; z + 9 < B.z1; z += sz) {
+        var edgeN = z === B.z0, edgeS = z + sz * 2 > B.z1 + 9, edgeW = x === B.x0, edgeE = x + sx * 2 > B.x1 + 9, onEdge = edgeN || edgeS || edgeW || edgeE;
+        if (!onEdge && r() < 0.22) { ptree(x + 6, z + 6, 7.5, 2.8); if (r() < 0.5) ptree(x + 11, z + 9, 6.5, 2.4, 'pine'); continue; }
+        var a = { x0: x + (edgeW ? 0 : r() * 1.2), x1: Math.min(B.x1, x + sx - 3.2 - r()), z0: z + (edgeN ? 0 : r() * 1.2), z1: Math.min(B.z1, z + sz - 3.2 - r()) }, shop = (edgeN && sides.N) || (edgeS && sides.S) || (edgeW && sides.W) || (edgeE && sides.E);
+        carve(a, res).forEach(function (pc) {
+          if (pc.x1 - pc.x0 < 5 || pc.z1 - pc.z0 < 5) return;
+          var fl = ri(r, d.floors[0], d.floors[1]), wc = shade(pick(r, WW), 0.97 + r() * 0.05), rc = pick(r, RC), sd = Math.floor(r() * 256), h = fl * 3.3;
+          pbox(pc.x0, pc.z0, pc.x1, pc.z1, 0.15, 0.15 + h, { st: shop ? ST.shop : sd % 3 === 0 ? ST.hist : ST.res, cl: CL.res, c: wc, seed: sd, roof: 'gable', rc: rc, rise: 2.6 + r() * 1.2 });
+          if (DET > 0.5 && sd % 4 === 1) { var tx = (pc.x0 + pc.x1) / 2, tz = (pc.z0 + pc.z1) / 2; pfrust(tx, tz, 1.6, 1.6, 0.15 + h + 1, 0.2, 0.2, 0.15 + h + 5.4, { c: rc, st: ST.tile }); }   // 屋頂上一個小尖塔
+        });
+      }
+    };
     /* 景區（z.scene 是一份清單）：水、堤、橋、島、亭、殿、塔、牆、山、茶田、民居、假山、船，加上任意的方塊／旋轉體，全部用平面座標寫在資料裡。
        scene＝{ ground:'grass'|'plaza', items:[{ t, … }], paths:[[x0,z0,x1,z1]…], pw 路寬, hub, spots, gates:[['N'|'S'|'W'|'E', 沿邊的座標, 接到的 x, z]…], trees:{ n, kinds:[…], hmin, hmax }, lamps:[[x,z]…], pos, top } */
     var STN = { plain: 0, res: 1, office: 2, curtain: 3, hist: 4, shop: 5, lilong: 6, stone: 18, brick: 19, palace: 20, redwall: 21, marble: 22, glaze: 23, tile: 17, pave: 10, grass: 11 };
@@ -2569,6 +2584,13 @@
             if (DET > 0) [[-0.85, 0], [0.85, 0], [0, -0.85], [0, 0.85]].forEach(function (c2, ci) { if ((k + ci) % 4 === 3) return; pbox(x + c2[0] - 0.22, zz + c2[1] - 0.22, x + c2[0] + 0.22, zz + c2[1] + 0.22, 0.15, 0.56, { c: [204, 178, 118], noMap: true }); });
             if (k % 3 === 0) { var w = wp(x + 0.6, zz + 0.6); pole(w[0], w[1], 0.15, 2.5, 0.04, [120, 110, 100]); plathe(x + 0.6, zz + 0.6, [[1.7, 2.2], [0.05, 2.7]], 8, { c: k % 2 ? [116, 160, 150] : [232, 222, 198], noMap: true }); }
           } keepR.push(q); },
+        sail: function (it) {   // 帆船：白色船身、桅杆、一面三角帆
+          var x = it.at[0], zz = it.at[1], ax = it.ax === 'x', L = it.big ? 5 : 3.4; pbox(x - (ax ? L : 0.9), zz - (ax ? 0.9 : L), x + (ax ? L : 0.9), zz + (ax ? 0.9 : L), it.y || 0.1, (it.y || 0.1) + 0.7, { c: [240, 240, 236], noMap: true });
+          var w = wp(x, zz), H = it.big ? 11 : 7.5; pole(w[0], w[1], (it.y || 0.1) + 0.7, H, 0.07, [210, 212, 214]);
+          if (it.sail !== false) { var sc = it.c || [246, 244, 238], y0 = (it.y || 0.1) + 1.6; pbeam(x + (ax ? L * 0.35 : 0), y0 + (H - y0) * 0.25, zz + (ax ? 0 : L * 0.35), x + (ax ? 0.2 : 0), y0 + (H - y0) * 0.5, zz + (ax ? 0 : 0.2), (H - y0) * 0.5, sc); } },
+        dome: function (it) {   // 圓頂（半球）
+          var R = it.r || 6, y = it.y == null ? 0.15 : it.y === 'g' ? 0.15 + gy(it.at[0], it.at[1]) : it.y, pr = [[R, y], [R, y + (it.drum || 3)]], k; for (k = 1; k <= 6; k++) { var a = k / 6 * Math.PI / 2; pr.push([Math.max(0.05, R * Math.cos(a)), y + (it.drum || 3) + R * Math.sin(a) * (it.sq || 1)]); }
+          plathe(it.at[0], it.at[1], pr, it.seg || 14, optOf(it.o)); keepR.push([it.at[0] - R - 2, it.at[1] - R - 2, it.at[0] + R + 2, it.at[1] + R + 2]); },
         lmglow: function (it) { for (var k = 0; k < (it.n || 6); k++) { var a = k / (it.n || 6) * TAU; pglow(it.at[0] + Math.cos(a) * it.r, it.at[1] + Math.sin(a) * it.r, it.y, it.c || [255, 214, 150], it.size || 3, 6); } }
       };
       (S.items || []).forEach(function (it) { if (IT[it.t]) IT[it.t](it); }); late.forEach(function (f) { f(); });
