@@ -68,7 +68,7 @@
   };
 
   // 窗型（著色器用）與每種窗型的樓高、開間
-  var ST = { plain: 0, res: 1, office: 2, curtain: 3, hist: 4, shop: 5, lilong: 6, leaf: 7, road: 8, mark: 9, pave: 10, grass: 11, sign: 12, pond: 14, zebra: 15, roof: 16, tile: 17, stone: 18, brick: 19, palace: 20, redwall: 21, marble: 22 };   // 16 平屋頂（uv 是公尺）17 瓦屋頂 18 石牆 19 胡同灰磚 20 殿身（紅柱槅扇彩畫）21 紅牆 22 漢白玉台基
+  var ST = { plain: 0, res: 1, office: 2, curtain: 3, hist: 4, shop: 5, lilong: 6, leaf: 7, road: 8, mark: 9, pave: 10, grass: 11, sign: 12, pond: 14, zebra: 15, roof: 16, tile: 17, stone: 18, brick: 19, palace: 20, redwall: 21, marble: 22, glaze: 23 };   // 16 平屋頂（uv 是公尺）17 瓦屋頂 18 石牆 19 胡同灰磚 20 殿身（紅柱槅扇彩畫）21 紅牆 22 漢白玉台基
   var FH = [3.2, 3.1, 3.7, 3.9, 4.4, 3.3, 3.2], BAY = [3.2, 3.2, 3.6, 1.7, 4.2, 3.2, 3.4];
   // 夜間亮燈類別：1 住宅 2 辦公 3 商業 4 地標洗牆光 5 地標彩光 6 招牌
   var CL = { none: 0, res: 1, office: 2, shop: 3, flood: 4, glow: 5, sign: 6, rainbow: 7 };
@@ -119,7 +119,7 @@
       return [px, pz];
     }
     function m4(st, seed, cl, sway) { return [st | 0, seed | 0, cl | 0, sway | 0]; }
-    var M0 = m4(0, 0, 0, 0), MTILE = m4(ST.tile, 0, 0, 0);
+    var M0 = m4(0, 0, 0, 0), MTILE = m4(ST.tile, 0, 0, 0), MGLZ = m4(ST.glaze, 0, 0, 0);
     var DBG = opts.debug ? { trees: [], props: [] } : null;   // 檢查用（tools/wander-test/qa.js）：樹與街道小物的位置
     var DET = opts.detail == null ? 1 : +opts.detail;   // 細節量（1 全開、0 只留基本造型）：屋頂設備、路邊的車、老虎窗這些。只影響外觀，路網與地點完全一樣
 
@@ -154,11 +154,11 @@
       if (top && hw1 > 0.05 && hd1 > 0.05) M.qo(P(hw1, hd1, -1, -1, y1), P(hw1, hd1, -1, 1, y1), P(hw1, hd1, 1, 1, y1), P(hw1, hd1, 1, -1, y1), ctop || c, 0, 0, 1, 1, M0, 0, 1, 0);
     }
     /* 雙坡屋頂（屋脊沿本地 x）。山牆三角用牆色 */
-    function gable(cx, cz, ca, sa, hw, hd, y, rise, ov, crf, cw) {
+    function gable(cx, cz, ca, sa, hw, hd, y, rise, ov, crf, cw, mt) {
       var e = hd + ov, ye = y - ov * rise / hd, R0 = [cx - ca * hw, y + rise, cz - sa * hw], R1 = [cx + ca * hw, y + rise, cz + sa * hw];   // 簷口照屋面的斜率往下延伸：屋面剛好壓在牆頂上，簷下不會露縫
       var E0 = [cx - ca * hw + sa * e, ye, cz - sa * hw - ca * e], E1 = [cx + ca * hw + sa * e, ye, cz + sa * hw - ca * e];
       var E2 = [cx + ca * hw - sa * e, ye, cz + sa * hw + ca * e], E3 = [cx - ca * hw - sa * e, ye, cz - sa * hw + ca * e];
-      M.qo(E1, E0, R0, R1, crf, 0, 0, 1, 1, MTILE, sa, 1, -ca); M.qo(E3, E2, R1, R0, crf, 0, 0, 1, 1, MTILE, -sa, 1, ca);
+      M.qo(E1, E0, R0, R1, crf, 0, 0, 1, 1, mt || MTILE, sa, 1, -ca); M.qo(E3, E2, R1, R0, crf, 0, 0, 1, 1, mt || MTILE, -sa, 1, ca);
       var G0 = [cx - ca * hw + sa * hd, y, cz - sa * hw - ca * hd], G1 = [cx + ca * hw + sa * hd, y, cz + sa * hw - ca * hd], G2 = [cx + ca * hw - sa * hd, y, cz + sa * hw + ca * hd], G3 = [cx - ca * hw - sa * hd, y, cz - sa * hw + ca * hd];
       M.qo(G2, G1, R1, R1, cw, 0, 0, 1, 1, M0, ca, 0, sa); M.qo(G0, G3, R0, R0, cw, 0, 0, 1, 1, M0, -ca, 0, -sa);
     }
@@ -823,8 +823,9 @@
     // ====================================================================
     // 北京的造型元件：殿頂、殿、亭、紅牆、城門、山丘、宮院（上海沒用到；只有北京的分區產生器會叫）
     // ====================================================================
-    var PALC = { red: [172, 86, 72], marble: [226, 224, 216], marbleTop: [212, 210, 202], dark: [72, 56, 52], grey: [150, 151, 149] };
-    var TILE = { gold: [214, 178, 106], green: [112, 146, 122], blue: [86, 110, 158], grey: [112, 117, 122], teal: [104, 128, 122] };
+    var PALC = { red: [176, 78, 62], marble: [226, 224, 216], marbleTop: [212, 210, 202], dark: [72, 56, 52], grey: [150, 151, 149] };
+    var BEAMC = [58, 104, 122], PLQG = [206, 168, 84], PLQB = [44, 64, 150];
+    var TILE = { gold: [222, 172, 86], green: [112, 146, 122], blue: [58, 78, 136], grey: [112, 117, 122], teal: [104, 128, 122] };
     /* 冬天湖面結冰（def.freeze 的城市）：水面換成冰的顏色，不反光 */
     var ICE = !!def.freeze && (opts.season || 'winter') === 'winter', WATC = ICE ? [212, 221, 227] : [100, 130, 152], WATM = ICE ? M0 : m4(ST.pond, 0, 0, 0);
     /* 只登記外框（給避讓、高度圖、鏡頭用），不產生幾何：台基這類比 2.5 m 矮、或是手工拼出來的量體 */
@@ -835,39 +836,68 @@
       o = o || {};
       if (hd > hw + 0.01) return croof(cx, cz, -sa, ca, hd, hw, y, c, o);
       var ov = o.ov == null ? 2 : o.ov, rise = o.rise || (hd + ov) * 0.62 + 0.4, ye = y - 0.3, Lr = Math.max(0.05, hw - hd * (o.gab ? 0.42 : 0.8)), c2 = shade(c, 0.88);
-      var mw = Lr + (hw + ov - Lr) * 0.46, md = (hd + ov) * 0.46, ym = ye + rise * 0.42, yt = ye + rise;
-      frust(cx, cz, ca, sa, hw + ov, hd + ov, ye, mw, md, ym, c, MTILE, 99, 99, false);
-      if (o.gab) gable(cx, cz, ca, sa, mw, md, ym, rise * 0.58, 0, c, o.gc || c2);
-      else frust(cx, cz, ca, sa, mw, md, ym, Lr, 0.05, yt, c, MTILE, 99, 99, false);
-      if (DET > 0.5 && hw >= 3.4 && !o.plain) {   // 垂脊、戧脊（末端翹起來當簷角）、簷下一圈斗拱的暗色帶
+      var mw = Lr + (hw + ov - Lr) * 0.46, md = (hd + ov) * 0.46, ym = ye + rise * 0.42, yt = ye + rise, kk = Math.max(0.7, Math.min(1.5, hw / 13));
+      function Pt(lx, lz, yy) { return [cx + ca * lx - sa * lz, yy + 0.1, cz + sa * lx + ca * lz]; }
+      frust(cx, cz, ca, sa, hw + ov, hd + ov, ye, mw, md, ym, c, MGLZ, 99, 99, false);
+      if (o.gab) gable(cx, cz, ca, sa, mw, md, ym, rise * 0.58, 0, c, o.gc || c2, MGLZ);
+      else frust(cx, cz, ca, sa, mw, md, ym, Lr, 0.05, yt, c, MGLZ, 99, 99, false);
+      if (DET > 0.5 && hw >= 3.4 && !o.plain) {   // 垂脊、戧脊（末端翹起來當簷角）；大殿的戧脊上蹲一排走獸；簷下一圈斗拱的青綠色帶
         [-1, 1].forEach(function (s) { [-1, 1].forEach(function (t) {
-          function Pt(lx, lz, yy) { return [cx + ca * lx - sa * lz, yy + 0.1, cz + sa * lx + ca * lz]; }
           var a = Pt(s * (o.gab ? mw : Lr), 0, yt), b = Pt(s * mw, t * md, ym), e = Pt(s * (hw + ov + 0.5), t * (hd + ov + 0.5), ye + 0.62);
           beam(a[0], a[1], a[2], b[0], b[1], b[2], 0.26, c2, M0); beam(b[0], b[1], b[2], e[0], e[1], e[2], 0.26, c2, M0);
+          if (hw >= 12) for (var q = 1; q <= 3; q++) { var f = 0.4 + q * 0.15, g = [b[0] + (e[0] - b[0]) * f, b[1] + (e[1] - b[1]) * f, b[2] + (e[2] - b[2]) * f]; wbox(g[0], g[2], ca, sa, 0.17 * kk, 0.17 * kk, g[1], g[1] + 0.6 * kk, 0, c2, M0, c2, M0, 99, 99); }
         }); });
-        wbox(cx, cz, ca, sa, hw + ov * 0.42, hd + ov * 0.42, y - 0.72, y - 0.26, 0, [80, 106, 110], M0, [80, 106, 110], M0, 99, 99, true);
+        wbox(cx, cz, ca, sa, hw + ov * 0.42, hd + ov * 0.42, y - 0.5 - 0.4 * kk, y - 0.22, 0, BEAMC, M0, BEAMC, M0, 99, 99, true);
       }
       var rl = o.gab ? mw : Lr;
-      if (rl > 0.6) { if (DET > 0) { wbox(cx, cz, ca, sa, rl, 0.24, yt - 0.25, yt + 0.42, 0, c2, M0, c2, M0, 99, 99); [-1, 1].forEach(function (s) { wbox(cx + ca * rl * s, cz + sa * rl * s, ca, sa, 0.36, 0.3, yt + 0.3, yt + 1.0, 0, c2, M0, c2, M0, 99, 99); }); } return yt + 1; }
+      if (rl > 0.6) {
+        if (DET > 0) {   // 正脊；兩端的吻獸（往上翹、尾巴朝裡勾）
+          wbox(cx, cz, ca, sa, rl, 0.24, yt - 0.25, yt + 0.42, 0, c2, M0, c2, M0, 99, 99);
+          [-1, 1].forEach(function (s) {
+            wbox(cx + ca * (rl - 0.3 * kk) * s, cz + sa * (rl - 0.3 * kk) * s, ca, sa, 0.46 * kk, 0.3, yt + 0.3, yt + 0.3 + 1.05 * kk, 0, c2, M0, c2, M0, 99, 99);
+            if (DET > 0.5 && hw >= 7) wbox(cx + ca * (rl - 0.62 * kk) * s, cz + sa * (rl - 0.62 * kk) * s, ca, sa, 0.26 * kk, 0.26, yt + 0.3 + 0.8 * kk, yt + 0.3 + 1.6 * kk, 0, c2, M0, c2, M0, 99, 99);
+          });
+        }
+        return yt + 1 + 0.8 * kk;
+      }
       lathe(cx, cz, [[0.05, yt - 0.3], [0.5, yt + 0.2], [0.42, yt + 0.7], [0.05, yt + 1.2]], 6, [216, 184, 104], M0);
       return yt + 1.2;
     }
     /* 一座殿（平面座標）：台基（base＝[外擴, 高]，可無）＋牆身（紅柱、槅扇、簷下彩畫）＋殿頂。dbl＝重簷：下簷一圈，牆身往內收一點再蓋頂。
-       mapY0＝外框從哪個高度算起（蓋在高台上的殿，外框要從地面算，人才不會從台基裡穿過去） */
+       mapY0＝外框從哪個高度算起（蓋在高台上的殿，外框要從地面算，人才不會從台基裡穿過去）。
+       porch＝哪幾面是前廊（'s'、'ns'、'e'、'nsew'…）：那一面的牆往裡退，簷下一排獨立的紅柱、柱頭一道彩畫的額枋。open＝整座是敞開的門樓（只有柱子，人可以穿過去）。
+       face＝正面朝哪（預設朝南）：正面簷下掛一塊藍底金框的匾，中間一扇開著的門 */
     function phall(x0, z0, x1, z1, y0, o) {
       o = o || {};
       var cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; W(cx, cz, _w); var wx = _w[0], wz = _w[1], F = frameAt(cx, cz), ca = F.ca, sa = F.sa, hw = (x1 - x0) / 2 * F.su, hd = (z1 - z0) / 2 * F.sv, v0 = M.n;
-      var h = o.h || 5, rc = o.rc || TILE.gold, wc = o.c || PALC.red, yb = y0, bay = o.bay || 4, st = o.st == null ? ST.palace : o.st, cl = o.cl == null ? CL.flood : o.cl, ov = o.ov == null ? 2 : o.ov, top;
+      var h = o.h || 5, rc = o.rc || TILE.gold, wc = o.c || PALC.red, yb = y0, bay = o.bay || 4, st = o.st == null ? ST.palace : o.st, cl = o.cl == null ? CL.flood : o.cl, ov = o.ov == null ? 2 : o.ov, top, k = 0.8;
+      var pr = o.open ? (hw >= hd ? 'ns' : 'ew') : DET > 0 && o.porch ? o.porch : '', pd = pr ? Math.min(o.pd || 2.8, Math.min(hw, hd) * 0.42) : 0, face = o.face || (pr ? pr.charAt(0) : 's');
+      var rS = pr.indexOf('s') >= 0 ? pd : 0, rN = pr.indexOf('n') >= 0 ? pd : 0, rE = pr.indexOf('e') >= 0 ? pd : 0, rW = pr.indexOf('w') >= 0 ? pd : 0;
+      function L(lx, lz) { return [wx + ca * lx - sa * lz, wz + sa * lx + ca * lz]; }
+      function lbox(lx0, lz0, lx1, lz1, ya, yc, c) { var q = L((lx0 + lx1) / 2, (lz0 + lz1) / 2); wbox(q[0], q[1], ca, sa, (lx1 - lx0) / 2, (lz1 - lz0) / 2, ya, yc, 0, c, M0, c, M0, 99, 99); }
       if (o.base) { wbox(wx, wz, ca, sa, hw + o.base[0], hd + o.base[0], yb, yb + o.base[1], 0, PALC.marble, m4(ST.marble, 0, 0, 0), PALC.marbleTop, M0, 2.4, o.base[1]); yb += o.base[1]; }
+      var h1 = o.dbl ? h * 0.52 : h, wq = L((rW - rE) / 2, (rN - rS) / 2);
+      if (!o.open) wbox(wq[0], wq[1], ca, sa, hw - (rW + rE) / 2, hd - (rN + rS) / 2, yb, yb + h1, 0, wc, m4(st, o.seed || 0, cl, 0), rc, M0, bay, o.dbl ? (o.fh || h1) : h, true);
+      if (pr) {   // 前廊的柱子與額枋
+        var nx = Math.max(1, Math.round(hw * 2 / bay)), nz = Math.max(1, Math.round(hd * 2 / bay)), i, q; if (o.open) { if (hw >= hd && nx % 2 === 0) nx++; if (hw < hd && nz % 2 === 0) nz++; }
+        [['s', 1], ['n', -1]].forEach(function (e) { if (pr.indexOf(e[0]) < 0) return; var lz = e[1] * (hd - 0.45); for (i = 0; i <= nx; i++) { q = L(-hw + 0.45 + (hw * 2 - 0.9) * i / nx, lz); pole(q[0], q[1], yb, yb + h1 - 0.6, 0.36, wc); } lbox(-hw + 0.1, lz - 0.26, hw - 0.1, lz + 0.26, yb + h1 - 1, yb + h1, BEAMC); });
+        [['e', 1], ['w', -1]].forEach(function (e) { if (pr.indexOf(e[0]) < 0) return; var lx = e[1] * (hw - 0.45); for (i = 0; i <= nz; i++) { q = L(lx, -hd + 0.45 + (hd * 2 - 0.9) * i / nz); pole(q[0], q[1], yb, yb + h1 - 0.6, 0.36, wc); } lbox(lx - 0.26, -hd + 0.1, lx + 0.26, hd - 0.1, yb + h1 - 1, yb + h1, BEAMC); });
+      }
       if (o.dbl) {
-        var h1 = h * 0.52, k = 0.8;
-        wbox(wx, wz, ca, sa, hw, hd, yb, yb + h1, 0, wc, m4(st, o.seed || 0, cl, 0), rc, M0, bay, o.fh || h1, true);
-        frust(wx, wz, ca, sa, hw + ov, hd + ov, yb + h1 - 0.3, hw * k, hd * k, yb + h1 + (hd * (1 - k) + ov) * 0.5, rc, MTILE, 99, 99, false);
-        wbox(wx, wz, ca, sa, hw * k, hd * k, yb + h1 + 0.4, yb + h, 0, wc, m4(st, (o.seed || 0) + 1, cl, 0), rc, M0, bay, o.fh || h - h1 - 0.4, true);
+        frust(wx, wz, ca, sa, hw + ov, hd + ov, yb + h1 - 0.3, hw * k, hd * k, yb + h1 + (hd * (1 - k) + ov) * 0.5, rc, MGLZ, 99, 99, false);
+        wbox(wx, wz, ca, sa, hw * k, hd * k, yb + h1 + 0.4, yb + h, 0, wc, m4(st, st === ST.palace ? 7 : (o.seed || 0) + 1, cl, 0), rc, M0, bay, o.fh || h - h1 - 0.4, true);
         top = croof(wx, wz, ca, sa, hw * k, hd * k, yb + h, rc, { ov: ov, gab: o.gab, rise: o.rise, gc: wc });
-      } else {
-        wbox(wx, wz, ca, sa, hw, hd, yb, yb + h, 0, wc, m4(st, o.seed || 0, cl, 0), rc, M0, bay, h, true);
-        top = croof(wx, wz, ca, sa, hw, hd, yb + h, rc, { ov: ov, gab: o.gab, rise: o.rise, gc: wc });
+      } else top = croof(wx, wz, ca, sa, hw, hd, yb + h, rc, { ov: ov, gab: o.gab, rise: o.rise, gc: wc });
+      if (DET > 0.5 && st === ST.palace && !o.noPlq) {   // 匾額與開著的門
+        var ns = face === 's' || face === 'n', sg = face === 's' || face === 'e' ? 1 : -1, HU = ns ? hw : hd, HV = ns ? hd : hw, rec = face === 's' ? rS : face === 'n' ? rN : face === 'e' ? rE : rW;
+        var FB = function (u0, u1, v0b, v1b, ya, yc, c) { if (ns) lbox(u0, Math.min(sg * v0b, sg * v1b), u1, Math.max(sg * v0b, sg * v1b), ya, yc, c); else lbox(Math.min(sg * v0b, sg * v1b), u0, Math.max(sg * v0b, sg * v1b), u1, ya, yc, c); };
+        if (HU >= 6) {
+          var py1, ph, pv;
+          if (o.dbl) { var sk = yb + h1 + (hd * (1 - k) + ov) * 0.5; py1 = yb + h - 0.1; ph = Math.min(2.1, py1 - sk + 0.25); pv = HV * k; }
+          else { ph = Math.min(1.5, h * 0.25); py1 = yb + h - 0.28; pv = rec ? HV - 0.2 : HV; }
+          if (ph >= 0.7) { FB(-ph * 0.37, ph * 0.37, pv, pv + 0.16, py1 - ph, py1, PLQG); FB(-ph * 0.29, ph * 0.29, pv + 0.1, pv + 0.22, py1 - ph * 0.92, py1 - ph * 0.08, PLQB); }
+        }
+        if (!o.open && HU >= 5) FB(-bay * 0.38, bay * 0.38, HV - rec - 0.05, HV - rec + 0.09, yb + 0.1, yb + h1 * 0.6, PALC.dark);
       }
       shearFrom(v0, wx, wz, [ca, sa], F.k);
       if (!o.noMap) boxes.push(wx, wz, ca, sa, hw + (o.base ? o.base[0] : 0), hd + (o.base ? o.base[0] : 0), yb + h, o.mapY0 == null ? y0 : o.mapY0, F.k);
@@ -881,8 +911,8 @@
       y += hc;
       for (t = 0; t < tiers; t++) {
         var rr = r * (1 - 0.24 * t), last = t === tiers - 1, rise = last ? rr * 0.85 + 0.7 : 1.2, rin = last ? 0.05 : rr * 0.74, ro = rr + 1.1, rm = ro * 0.5 + rin * 0.5;
-        if (n === 4) { frust(w[0], w[1], ca, sa, ro, ro, y - 0.25, rm, rm, y + rise * 0.38, rc, MTILE, 99, 99, false); frust(w[0], w[1], ca, sa, rm, rm, y + rise * 0.38, rin, rin, y + rise, rc, MTILE, 99, 99, false); }
-        else lathe(w[0], w[1], [[ro, y - 0.25], [rm, y + rise * 0.38], [rin, y + rise]], n, rc, MTILE);
+        if (n === 4) { frust(w[0], w[1], ca, sa, ro, ro, y - 0.25, rm, rm, y + rise * 0.38, rc, MGLZ, 99, 99, false); frust(w[0], w[1], ca, sa, rm, rm, y + rise * 0.38, rin, rin, y + rise, rc, MGLZ, 99, 99, false); }
+        else lathe(w[0], w[1], [[ro, y - 0.25], [rm, y + rise * 0.38], [rin, y + rise]], n, rc, MGLZ);
         if (!last) { if (n === 4) wbox(w[0], w[1], ca, sa, rin, rin, y + rise * 0.5, y + rise + 1.3, 0, PALC.red, m4(ST.palace, 0, CL.flood, 0), rc, M0, 3, 1.3 + rise * 0.5, true); else lathe(w[0], w[1], [[rin, y + rise * 0.5], [rin, y + rise + 1.3]], n, PALC.red, m4(0, 0, CL.flood, 0)); y += rise + 1.3; } else y += rise;
       }
       lathe(w[0], w[1], [[0.05, y - 0.3], [0.5, y + 0.2], [0.42, y + 0.7], [0.05, y + 1.2]], 6, [216, 184, 104], M0);
@@ -909,7 +939,7 @@
         if (az) parch(cx, cz + s * hd, ps, y0, y0 + ph, true, s, red, m4(ST.redwall, 0, CL.flood, 0), false); else parch(cx + s * hw, cz, ps, y0, y0 + ph, false, s, red, m4(ST.redwall, 0, CL.flood, 0), false);
       });
       if (o.hall) {
-        var H = o.hall; phall(cx - H.hw, cz - H.hd, cx + H.hw, cz + H.hd, y0 + hb, { h: H.h, dbl: H.dbl, gab: H.gab, rc: o.rc, c: H.c, st: H.st, noMap: true, bay: H.bay, fh: H.fh });
+        var H = o.hall; phall(cx - H.hw, cz - H.hd, cx + H.hw, cz + H.hd, y0 + hb, { h: H.h, dbl: H.dbl, gab: H.gab, rc: o.rc, c: H.c, st: H.st, noMap: true, bay: H.bay, fh: H.fh, face: H.face });
         [-1, -0.5, 0, 0.5, 1].forEach(function (k) { [-1, 1].forEach(function (s) { var lg = H.hw >= H.hd; pglow(cx + (lg ? k : s) * (H.hw + 1.6), cz + (lg ? s : k) * (H.hd + 1.6), y0 + hb + H.h + 0.3, [255, 214, 150], 2.6, 6); }); });   // 城樓簷口的輪廓燈
       }
     }
@@ -1700,6 +1730,34 @@
     // 廣州：騎樓街廓、花市、幾座地標
     // ====================================================================
     /* 騎樓街廓：沿街一圈三四層的鋪面樓，底層往內退成一條有柱子的走廊（騎樓），樓上蓋到街邊；街廓裡面是一排排舊樓 */
+    /* 老字號鋪面（前門大街）：臨商店街的那幾面是一排兩層的木樓——底層店面退進去，前面一排紅柱、柱頭一道彩畫的額枋；二層是槅扇窗和簷下彩畫，灰筒瓦的屋頂；
+       門楣上掛一塊黑底的匾，晚上亮。背街的那幾面和街區裡頭照樣是胡同院子 */
+    G.laozihao = function (B, d, r, res, sides) {
+      var dep = 10.5, hG = 3.9, I = { x0: B.x0, x1: B.x1, z0: B.z0, z1: B.z1 }, WC = [[150, 86, 66], [142, 92, 70], [158, 80, 62], [132, 98, 78]], any = false;
+      ['N', 'S', 'W', 'E'].forEach(function (g) {
+        if (!sides[g]) return; any = true;
+        var ax = g === 'N' || g === 'S', fc = g.toLowerCase();
+        (ax ? splitRuns(B.x0, B.x1, 11, 17, r) : splitRuns(I.z0, I.z1, 11, 17, r)).forEach(function (rn) {
+          var a0 = rn[0], a1 = rn[1] - 0.3, f = ax ? { x0: a0, x1: a1, z0: g === 'N' ? B.z0 : B.z1 - dep, z1: g === 'N' ? B.z0 + dep : B.z1 } : { x0: g === 'W' ? B.x0 : B.x1 - dep, x1: g === 'W' ? B.x0 + dep : B.x1, z0: a0, z1: a1 };
+          if (a1 - a0 < 6 || res.some(function (h) { return !(h.x1 <= f.x0 || h.x0 >= f.x1 || h.z1 <= f.z0 || h.z0 >= f.z1); })) return;
+          var wc = shade(pick(r, WC), 0.97 + r() * 0.06), sd = Math.floor(r() * 256), hU = 3.2 + r() * 0.5, ar = 1.6;
+          var gr = { x0: f.x0 + (g === 'W' ? ar : 0), x1: f.x1 - (g === 'E' ? ar : 0), z0: f.z0 + (g === 'N' ? ar : 0), z1: f.z1 - (g === 'S' ? ar : 0) };
+          pbox(gr.x0, gr.z0, gr.x1, gr.z1, 0.15, 0.15 + hG, { st: ST.shop, cl: CL.shop, c: [214, 196, 168], seed: sd, noMap: true });
+          phall(f.x0, f.z0, f.x1, f.z1, 0.15 + hG, { h: hU, gab: true, rc: pick(r, [TILE.grey, [120, 124, 127], [104, 110, 116]]), c: wc, noMap: true, ov: 1.1, bay: 3.1, face: fc, noPlq: true, rise: 2.6 });
+          mapBox(f.x0, f.z0, f.x1, f.z1, 0.15 + hG + hU);
+          var ex = g === 'W' ? f.x0 + 0.35 : g === 'E' ? f.x1 - 0.35 : 0, ez = g === 'N' ? f.z0 + 0.35 : g === 'S' ? f.z1 - 0.35 : 0, n = Math.max(1, Math.round((a1 - a0) / 3.6)), q, w, sg = g === 'N' || g === 'W' ? -1 : 1;
+          for (q = 0; q <= n; q++) { var u = a0 + 0.35 + (a1 - a0 - 0.7) * q / n; w = ax ? wp(u, ez) : wp(ex, u); pole(w[0], w[1], 0.15, 0.15 + hG, 0.3, PALC.red); }
+          if (ax) pbox(a0, ez - 0.3, a1, ez + 0.3, hG - 0.55, hG + 0.15, { c: BEAMC, noMap: true }); else pbox(ex - 0.3, a0, ex + 0.3, a1, hG - 0.55, hG + 0.15, { c: BEAMC, noMap: true });
+          if (DET > 0.5) { var m = (a0 + a1) / 2, sc = [48, 42, 38];   // 匾：黑底，邊上一圈金
+            if (ax) { pbox(m - 1.7, ez + sg * 0.32 - 0.08, m + 1.7, ez + sg * 0.32 + 0.08, hG + 0.2, hG + 1.15, { c: PLQG, noMap: true }); pbox(m - 1.5, ez + sg * 0.4 - 0.06, m + 1.5, ez + sg * 0.4 + 0.06, hG + 0.32, hG + 1.03, { c: sc, noMap: true }); if (sd % 3 < 2) pglow(m, ez + sg * 1.1, hG + 0.7, [246, 206, 150], 4.2, 6); }
+            else { pbox(ex + sg * 0.32 - 0.08, m - 1.7, ex + sg * 0.32 + 0.08, m + 1.7, hG + 0.2, hG + 1.15, { c: PLQG, noMap: true }); pbox(ex + sg * 0.4 - 0.06, m - 1.5, ex + sg * 0.4 + 0.06, m + 1.5, hG + 0.32, hG + 1.03, { c: sc, noMap: true }); if (sd % 3 < 2) pglow(ex + sg * 1.1, m, hG + 0.7, [246, 206, 150], 4.2, 6); }
+          }
+        });
+        if (g === 'N') I.z0 += dep + 3.4; else if (g === 'S') I.z1 -= dep + 3.4; else if (g === 'W') I.x0 += dep + 3.4; else I.x1 -= dep + 3.4;
+      });
+      if (!any) { G.hutong(B, d, r, res, sides); return; }
+      if (I.x1 - I.x0 > 16 && I.z1 - I.z0 > 16) G.hutong(I, d, r, res, {});
+    };
     G.qilou = function (B, d, r, res, sides) {
       var PAL = [[232, 222, 200], [226, 206, 190], [214, 220, 210], [236, 228, 190], [222, 206, 204], [208, 216, 224]], dep = 10, arc = 2.8;
       ['N', 'S', 'W', 'E'].forEach(function (g) {
@@ -1984,7 +2042,7 @@
        人走的線全在地面：從天安門的門洞進去，繞過太和門，沿三大殿台基的西側往北，穿過乾清門西邊的門，走後三宮西側的夾道，進御花園，從神武門出去 */
     ZG.palace = function (z, P, r) {
       var i, k, GT = TILE.gold, WH = 7.2, WT = 6, hT = 0.15 + 5.7, paths;
-      pslab(P.x0, P.z0, P.x1, P.z1, 0.15, shade(C.plaza, 0.965), m4(ST.pave, 0, 0, 0));
+      pslab(P.x0, P.z0, P.x1, P.z1, 0.15, shade(C.plaza, 0.925), m4(ST.pave, 0, 0, 0));
       // 筒子河：北、西、東三面相連，南面兩段到午門的雙闕為止；岸邊一圈石欄，三座門前各一座石橋
       [[-285, -448, 285, -420], [-285, -420, -257, 190], [257, -420, 285, 190], [-257, 164, -66, 190], [66, 164, 257, 190]].forEach(function (q) { pquad(q[0], q[1], q[2], q[3], 0.2, WATC, WATM); });
       [[-285.6, -448.6, -7, -448], [7, -448.6, 285.6, -448], [-285.6, -448, -285, 70], [-285.6, 90, -285, 190.6], [285, -448, 285.6, 70], [285, 90, 285.6, 190.6], [-285.6, 190, -66, 190.6], [66, 190, 285.6, 190.6], [-66.6, 164, -66, 190], [66, 164, 66.6, 190],
@@ -1994,7 +2052,7 @@
       // 城牆、角樓、四座門
       pwall(-249, -406, -22, -406, WH, WT); pwall(22, -406, 249, -406, WH, WT); pwall(-249, 153, -62, 153, WH, WT); pwall(62, 153, 249, 153, WH, WT);
       [-1, 1].forEach(function (s) { pwall(s * 246, -403, s * 246, 58, WH, WT); pwall(s * 246, 102, s * 246, 150, WH, WT); ptower(s * 246, -406, 0.15 + WH); ptower(s * 246, 153, 0.15 + WH); });
-      pgate(0, -406, 22, 10, 8.4, { hall: { hw: 16, hd: 7, h: 5.6, dbl: true }, arches: [-11, 11] });                                    // 神武門
+      pgate(0, -406, 22, 10, 8.4, { hall: { hw: 16, hd: 7, h: 5.6, dbl: true, face: 'n' }, arches: [-11, 11] });                                    // 神武門
       [-1, 1].forEach(function (s) { pgate(s * 246, 80, 10, 22, 8.2, { ax: 'x', hall: { hw: 7, hd: 16, h: 5.2, dbl: true }, arches: [-11, 11] }); });   // 西華門、東華門
       pgate(0, 153, 62, 13, 9, { hall: { hw: 30, hd: 9, h: 7.4, dbl: true, bay: 6.6 }, arches: [-17, 17, -34, 34] });                         // 午門正樓
       [-1, 1].forEach(function (s) {
@@ -2013,30 +2071,36 @@
       phall(142, 204, 198, 220, 0.15, { h: 6.2, dbl: true, base: [2.6, 1.3] });
       treesAvoid({ x0: -284, z0: 194, x1: 284, z1: 234 }, 70, r, function (x, zz) { return Math.abs(x) < 70 || inRects(x, zz, [[-181, 201, -159, 223], [139, 201, 201, 223]], 5); }, 'pine', 6, 9);
       // 內金水河（一張弓的弧）與五座石橋；太和門
-      var arc = []; for (i = -10; i <= 10; i++) arc.push([i * 11, 116 - 10 * (i / 10) * (i / 10)]);
+      var arc = []; for (i = -8; i <= 8; i++) arc.push([i * 11, 116 - 10 * (i / 10) * (i / 10)]);
       pstrip(arc, 6, WATC, WATM, 0.2);
       [0, -9, 9, -19, 19].forEach(function (x, j) { var zc = 116 - 10 * (x / 110) * (x / 110), w = j ? 2 : 2.8; pbox(x - w, zc - 4.6, x + w, zc + 4.6, 0.15, 0.27, { c: PALC.marble, noMap: true }); rimBox(x - w - 0.3, zc - 4.6, x - w, zc + 4.6); rimBox(x + w, zc - 4.6, x + w + 0.3, zc + 4.6); });
-      phall(-28, 68, 28, 86, 0.15, { h: 6.4, dbl: true, gab: true, base: [5, 1.8], bay: 6 });
-      [-1, 1].forEach(function (s) { phall(s * 66 - 8, 72, s * 66 + 8, 82, 0.15, { h: 4, gab: true, base: [1.2, 0.8] }); });
+      phall(-28, 68, 28, 86, 0.15, { h: 6.4, dbl: true, gab: true, base: [5, 1.8], bay: 6, porch: 'ns', pd: 3 });
+      [-1, 1].forEach(function (s) { phall(s * 46 - 7, 73, s * 46 + 7, 81, 0.15, { h: 4.2, gab: true, open: true, noMap: true, bay: 4.6, ov: 1.5 }); });   // 昭德門、貞度門：敞開的門樓，人從中間穿過去
       // 三層漢白玉台基（「土」字形，三塊不重疊）、南北兩面的御路斜坡、三大殿
       var TR = [[-56, -42, 56, 24, 1, 1], [-30, -86, 30, -42, -1, -1], [-44, -130, 44, -86, 1, 1]];
       for (k = 0; k < 3; k++) TR.forEach(function (q) { var g = (2 - k) * 3; pbox(q[0] - g, q[1] - g * q[4], q[2] + g, q[3] + g * q[5], 0.15 + k * 1.9, 0.15 + (k + 1) * 1.9, { st: ST.marble, c: PALC.marble, cr: PALC.marbleTop, fh: 1.9, bay: 2.4, noMap: true }); });
       mapBox(-62, -48, 62, 30, hT); mapBox(-36, -86, 36, -42, hT); mapBox(-50, -136, 50, -86, hT);
       pramp(-9, 24, 9, 39, hT, 0.15, PALC.marbleTop); pramp(-9, -130, 9, -145, hT, 0.15, PALC.marbleTop); mapBox(-9, 30, 9, 39, 2.6); mapBox(-9, -145, 9, -136, 2.6);
-      phall(-32, -32, 32, -4, hT, { h: 9.2, dbl: true, bay: 5.4, mapY0: 0.15 });           // 太和殿
-      phall(-9, -73, 9, -55, hT, { h: 5, ov: 2.2, mapY0: 0.15, bay: 3.6 });               // 中和殿
-      phall(-24, -120, 24, -98, hT, { h: 7.4, dbl: true, gab: true, mapY0: 0.15, bay: 5.4 });   // 保和殿
-      // 太和殿廣場兩側的廊廡、體仁閣／弘義閣、四角崇樓
+      phall(-32, -32, 32, -4, hT, { h: 9.2, dbl: true, bay: 5.4, mapY0: 0.15, porch: 's', pd: 3.4 });           // 太和殿
+      phall(-9, -73, 9, -55, hT, { h: 5, ov: 2.2, mapY0: 0.15, bay: 3.6, porch: 'nsew', pd: 2.2 });               // 中和殿
+      phall(-24, -120, 24, -98, hT, { h: 7.4, dbl: true, gab: true, mapY0: 0.15, bay: 5.4, porch: 's', pd: 3 });   // 保和殿
+      // 太和殿廣場四面合圍：兩側的廊廡（朝廣場的一面是柱廊）、體仁閣／弘義閣、四角崇樓；南面太和門兩旁的牆，北面保和殿後的牆與後左門、後右門；
+      // 午門到太和門之間兩側也是廊廡，中間各一座門（協和門、熙和門）
       [-1, 1].forEach(function (s) {
-        phall(s * 78 - 4, -38, s * 78 + 4, 0, 0.15, { h: 3.6, gab: true, base: [0.8, 0.6], ov: 1.4 }); phall(s * 78 - 4, 24, s * 78 + 4, 58, 0.15, { h: 3.6, gab: true, base: [0.8, 0.6], ov: 1.4 });
-        phall(s * 78 - 6.5, 2, s * 78 + 6.5, 22, 0.15, { h: 7, dbl: true, base: [1, 0.9] });
-        phall(s * 78 - 5, 61, s * 78 + 5, 71, 0.15, { h: 5.4, dbl: true, base: [0.8, 0.6], ov: 1.5 }); phall(s * 78 - 5, -52, s * 78 + 5, -42, 0.15, { h: 5.4, dbl: true, base: [0.8, 0.6], ov: 1.5 });
+        var X = s * 88, fc = s > 0 ? 'w' : 'e', GA = { h: 3.6, gab: true, base: [0.8, 0.6], ov: 1.4, porch: fc, bay: 4.2, pd: 2.2, noPlq: true }, CT = { h: 5.4, dbl: true, base: [0.8, 0.6], ov: 1.5, noPlq: true };
+        [[-124, -90], [-86, -42], [-38, 0], [24, 58], [87, 110], [130, 149]].forEach(function (q) { phall(X - 4, q[0], X + 4, q[1], 0.15, GA); });
+        phall(X - 6.5, 2, X + 6.5, 22, 0.15, { h: 7, dbl: true, base: [1, 0.9], face: fc });
+        phall(X - 5.5, 112, X + 5.5, 128, 0.15, { h: 5, gab: true, base: [1, 0.8], face: fc });
+        phall(X - 5, 61, X + 5, 71, 0.15, CT); phall(X - 5, -138, X + 5, -128, 0.15, CT);
+        pwall(s * 33, 77, s * 39, 77, 5, 1.2, { cap: GT }); pwall(s * 53, 77, s * 83, 77, 5, 1.2, { cap: GT });
+        pwall(s * 50, -139, s * 60, -139, 4.4, 1.2, { cap: GT }); pwall(s * 70, -139, s * 83, -139, 4.4, 1.2, { cap: GT });
+        phall(s * 65 - 5, -143, s * 65 + 5, -135, 0.15, { h: 4, gab: true, open: true, noMap: true, bay: 3.2, ov: 1.4 });
       });
       // 乾清門與隔開前朝、內廷的那道牆（兩邊各開一個門）；後三宮在一層台基上
-      phall(-16, -170, 16, -156, 0.15, { h: 5, gab: true, base: [3, 1.2] });
+      phall(-16, -170, 16, -156, 0.15, { h: 5, gab: true, base: [3, 1.2], porch: 'ns', pd: 2.4 });
       [[-243, -55], [-45, -19], [19, 45], [55, 243]].forEach(function (q) { pwall(q[0], -163, q[1], -163, 4.2, 1.2, { cap: GT }); });
       pbox(-30, -292, 30, -182, 0.15, 1.75, { st: ST.marble, c: PALC.marble, cr: PALC.marbleTop, fh: 1.6, bay: 2.4, noMap: true }); mapBox(-30, -292, 30, -182, 2.6);
-      phall(-24, -214, 24, -194, 1.75, { h: 6.6, dbl: true, mapY0: 0.15, bay: 5.4 });       // 乾清宮
+      phall(-24, -214, 24, -194, 1.75, { h: 6.6, dbl: true, mapY0: 0.15, bay: 5.4, porch: 's', pd: 2.8 });       // 乾清宮
       phall(-8, -241, 8, -225, 1.75, { h: 4.2, mapY0: 0.15 });                             // 交泰殿
       phall(-22, -284, 22, -266, 1.75, { h: 6, dbl: true, gab: true, mapY0: 0.15, bay: 5 });   // 坤寧宮
       [[-243, -41], [-33, -8], [8, 33], [41, 243]].forEach(function (q) { pwall(q[0], -300, q[1], -300, 3.8, 1, { cap: GT }); });
@@ -2046,13 +2110,13 @@
       [-1, 1].forEach(function (s) { ppav(s * 62, -346, 0.15, 5, { n: 16, tiers: 2, base: 0.8 }); ppav(s * 62, -378, 0.15, 3.8, { n: 4, base: 0.6 }); });
       plathe(46, -386, [[8.5, 0.15], [7.2, 3], [5.2, 6], [3.4, 7.8], [0.05, 8.2]], 7, { c: [150, 150, 146], map: true }); ppav(46, -386, 7.9, 2.5, { n: 4, map: false });
       if (DET > 0.5) {   // 陳設：中軸線上的御路、太和殿前的銅缸與香爐、日晷與嘉量、幾對獅子
-        [[190, 222], [92, 111], [121, 138], [39, 63], [-156, -145], [-420, -436]].forEach(function (q) { pquad(-3, Math.min(q[0], q[1]), 3, Math.max(q[0], q[1]), 0.172, shade(C.plaza, 1.07), m4(ST.pave, 0, 0, 0)); });
+        [[190, 222], [92, 111], [121, 138], [39, 63], [-156, -145], [-420, -436]].forEach(function (q) { var za = Math.min(q[0], q[1]), zb = Math.max(q[0], q[1]); pquad(-1.8, za, 1.8, zb, 0.172, [206, 202, 192], m4(ST.pave, 0, 0, 0)); [-1, 1].forEach(function (sd) { pquad(sd * 4.4 - 0.5, za, sd * 4.4 + 0.5, zb, 0.172, [200, 197, 188], m4(ST.pave, 0, 0, 0)); }); });   // 御路：中間一道寬石板，兩旁各一道細石條
         [-30, -10, 10, 30, 50].forEach(function (zz) { [-68, 68].forEach(function (x) { plathe(x, zz, [[0.75, 0.15], [1, 0.75], [0.95, 1.15], [0.8, 1.2]], 8, { c: [124, 110, 86] }); }); });
         [[-20, 15], [20, 15], [-12, 19], [12, 19]].forEach(function (q) { plathe(q[0], q[1], [[0.5, hT], [0.7, hT + 0.8], [0.4, hT + 1.2], [0.6, hT + 1.5], [0.05, hT + 2.1]], 8, { c: [124, 110, 86] }); });
         ppav(-42, 8, hT, 1.2, { n: 4, h: 1.5, map: false }); ppav(42, 8, hT, 1.2, { n: 4, h: 1.5, map: false });
         [[18, 96], [12, -150.5], [9.5, 273.5]].forEach(function (q) { [-1, 1].forEach(function (sd) { pbox(sd * q[0] - 0.8, q[1] - 1.1, sd * q[0] + 0.8, q[1] + 1.1, 0.15, 1.4, { c: PALC.marble, noMap: true }); plathe(sd * q[0], q[1], [[0.7, 1.4], [0.85, 2.1], [0.55, 2.9], [0.05, 3.15]], 7, { c: [150, 136, 106] }); }); });
       }
-      paths = [[0, 270, 0, 222], [0, 222, 0, 178], [0, 178, 0, 132], [0, 132, 0, 100], [0, 100, -40, 100], [-40, 100, -40, 60], [-40, 60, 0, 46], [0, 46, -65, 46], [-65, 46, -65, -150], [-65, -150, -50, -150], [-50, -150, 0, -150],
+      paths = [[0, 270, 0, 222], [0, 222, 0, 178], [0, 178, 0, 132], [0, 132, 0, 100], [0, 100, -46, 100], [-46, 100, -46, 60], [-46, 60, 0, 46], [0, 46, -65, 46], [-65, 46, -65, -150], [-65, -150, -50, -150], [-50, -150, 0, -150],
         [-50, -150, -50, -176], [-50, -176, -37, -184], [-37, -184, -37, -306], [-37, -306, -22, -322], [-22, -322, -22, -376], [-22, -376, 0, -392], [0, -392, 0, -436]];
       treesAvoid({ x0: -84, z0: -398, x1: 84, z1: -304 }, 34, r, function (x, zz) { return nearPath(x, zz, paths, 4) || inRects(x, zz, [[-15, -359, 15, -337], [-68, -352, -56, -340], [56, -352, 68, -340], [-66, -382, -58, -374], [58, -382, 66, -374], [37, -395, 55, -377], [-12, -402, 12, -394]], 4); }, 'pine', 6, 9);
       // 兩側的宮院：東西六宮、寧壽宮一帶、乾東西五所、前朝兩側的文華殿／武英殿（各區之間留紅牆夾道）
@@ -2062,9 +2126,9 @@
         var q = X(44, 170); fill(q[0], -292, q[1], -182, 3, 2);
         q = X(180, 236); fill(q[0], -394, q[1], -172, 1, 4, { tall: s > 0 });
         q = X(70, 170); fill(q[0], -394, q[1], -308, 2, 1);
-        q = X(96, 236); fill(q[0], -150, q[1], -62, 2, 1);
-        q = X(96, 236); fill(q[0], -52, q[1], 18, 2, 1, { rc: s > 0 ? TILE.green : GT });
-        q = X(96, 228); fill(q[0], 28, q[1], 128, 2, 1, { tall: true });
+        q = X(100, 236); fill(q[0], -150, q[1], -62, 2, 1);
+        q = X(100, 236); fill(q[0], -52, q[1], 18, 2, 1, { rc: s > 0 ? TILE.green : GT });
+        q = X(100, 228); fill(q[0], 28, q[1], 128, 2, 1, { tall: true });
       });
       for (k = -390; k < 140; k += 22) { ptree(-253, k, 6.5, 2.3, 'pine'); ptree(253, k + 9, 6.5, 2.3, 'pine'); }
       return { pos: [0, 46], top: 27, hub: [0, 46], spots: [[0, 46], [0, -150], [0, -392]], gates: [[0, P.z1, 0, 270], [0, P.z0, 0, -436]], paths: paths };
@@ -2242,19 +2306,21 @@
       mapBox(TX - 22, 1060, TX + 22, 1104, 5);
       var y = 4.95;
       plathe(TX, 1082, [[11, y], [11, y + 4.6]], 24, { c: PALC.red, st: ST.palace, cl: CL.flood, bay: 2.9, fh: 4.6 });
-      plathe(TX, 1082, [[15.2, y + 4.2], [11.8, y + 5.7], [8.6, y + 6.7]], 24, { c: BL, st: ST.tile });
-      plathe(TX, 1082, [[8.6, y + 6.4], [8.6, y + 8.7]], 24, { c: [96, 118, 150], cl: CL.flood });
-      plathe(TX, 1082, [[12.2, y + 8.4], [9.2, y + 9.7], [6.5, y + 10.6]], 24, { c: BL, st: ST.tile });
-      plathe(TX, 1082, [[6.5, y + 10.3], [6.5, y + 12.6]], 24, { c: [96, 118, 150], cl: CL.flood });
-      plathe(TX, 1082, [[10.2, y + 12.3], [5.2, y + 15.4], [0.9, y + 18.6]], 24, { c: BL, st: ST.tile });
+      plathe(TX, 1082, [[15.2, y + 4.2], [11.8, y + 5.7], [8.6, y + 6.7]], 24, { c: BL, st: ST.glaze });
+      plathe(TX, 1082, [[8.6, y + 6.4], [8.6, y + 8.7]], 24, { c: PALC.red, st: ST.palace, seed: 7, cl: CL.flood, bay: 2.6, fh: 2.3 });
+      plathe(TX, 1082, [[12.2, y + 8.4], [9.2, y + 9.7], [6.5, y + 10.6]], 24, { c: BL, st: ST.glaze });
+      plathe(TX, 1082, [[6.5, y + 10.3], [6.5, y + 12.6]], 24, { c: PALC.red, st: ST.palace, seed: 7, cl: CL.flood, bay: 2.6, fh: 2.3 });
+      plathe(TX, 1082, [[10.2, y + 12.3], [5.2, y + 15.4], [0.9, y + 18.6]], 24, { c: BL, st: ST.glaze });
       plathe(TX, 1082, [[0.9, y + 18.6], [1.5, y + 19.6], [1.1, y + 20.8], [0.05, y + 22]], 8, { c: [216, 184, 104] });
       mapBox(TX - 9, 1073, TX + 9, 1091, y + 18, 0.15);
+      pbox(TX - 0.85, 1088.52, TX + 0.85, 1088.7, y + 10.7, y + 12.25, { c: PLQG, noMap: true }); pbox(TX - 0.62, 1088.66, TX + 0.62, 1088.78, y + 10.85, y + 12.1, { c: PLQB, noMap: true });   // 匾額
+      pramp(TX - 4.5, 1104.6, TX + 4.5, 1113.4, 4.95, 0.15, PALC.marbleTop); pramp(TX - 4.5, 1059.4, TX + 4.5, 1050.6, 4.95, 0.15, PALC.marbleTop);   // 南北兩面上台基的台階
       // 甬道、皇穹宇（圓牆＋單簷圓殿）、圜丘（三層圓台、方牆）
       pquad(TX - 7, 1134, TX + 7, 1228, 0.18, C.plaza, m4(ST.pave, 0, 0, 0)); rimBox(TX - 7.5, 1136, TX - 7, 1228); rimBox(TX + 7, 1136, TX + 7.5, 1228);
-      plathe(TX, 1250, [[20, 0.15], [20, 3.3]], 28, { c: PALC.red, st: ST.redwall, cl: CL.flood, fh: 3.15 }); plathe(TX, 1250, [[19.2, 3.3], [19.2, 0.15]], 28, { c: PALC.red }); plathe(TX, 1250, [[20.7, 3.2], [19.6, 3.9], [18.5, 3.2]], 28, { c: BL, st: ST.tile });
+      plathe(TX, 1250, [[20, 0.15], [20, 3.3]], 28, { c: PALC.red, st: ST.redwall, cl: CL.flood, fh: 3.15 }); plathe(TX, 1250, [[19.2, 3.3], [19.2, 0.15]], 28, { c: PALC.red }); plathe(TX, 1250, [[20.7, 3.2], [19.6, 3.9], [18.5, 3.2]], 28, { c: BL, st: ST.glaze });
       pdisc(TX, 1250, 19.2, 19.2, 0.17, C.plaza, m4(ST.pave, 0, 0, 0), 24); mapBox(TX - 19, 1231, TX + 19, 1269, 3.4);
       plathe(TX, 1250, [[10.5, 0.15], [10.5, 1.6], [0.05, 1.6]], 24, { c: M_, st: ST.marble, fh: 1.45 }); plathe(TX, 1250, [[7.5, 1.6], [7.5, 6.4]], 20, { c: PALC.red, st: ST.palace, cl: CL.flood, bay: 2.9, fh: 4.8 });
-      plathe(TX, 1250, [[10.8, 6.1], [6, 8.5], [0.8, 11.3]], 20, { c: BL, st: ST.tile }); plathe(TX, 1250, [[0.8, 11.3], [1.2, 12.1], [0.05, 13.3]], 8, { c: [216, 184, 104] });
+      plathe(TX, 1250, [[10.8, 6.1], [6, 8.5], [0.8, 11.3]], 20, { c: BL, st: ST.glaze }); plathe(TX, 1250, [[0.8, 11.3], [1.2, 12.1], [0.05, 13.3]], 8, { c: [216, 184, 104] });
       [24, 19, 14].forEach(function (rr, j) { plathe(TX, 1330, [[rr, 0.15 + j * 1.5], [rr, 0.15 + (j + 1) * 1.5], [0.05, 0.15 + (j + 1) * 1.5]], 30, { c: M_, st: ST.marble, fh: 1.5, bay: 2.4 }); });
       mapBox(TX - 17, 1313, TX + 17, 1347, 4.7);
       [[664, 1294, 694, 1294], [706, 1294, 736, 1294], [664, 1366, 694, 1366], [706, 1366, 736, 1366], [664, 1294, 664, 1366], [736, 1294, 736, 1366]].forEach(function (q) { pwall(q[0], q[1], q[2], q[3], 1.7, 0.8, { cap: BL, noMap: true }); });

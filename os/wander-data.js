@@ -307,7 +307,7 @@
     districts: {
       hutong: { name: '老城胡同', typo: [['hutong', 0.9], ['mid', 0.1]], floors: [2, 4], tower: [10, 14], shop: { wall: [158, 159, 157], roof: [114, 119, 124], maxFl: 2 } },
       shicha: { name: '什剎海', typo: [['hutong', 1]], floors: [2, 3], tower: [10, 12], shop: { wall: [158, 159, 157], roof: [114, 119, 124], maxFl: 2 } },
-      qianmen: { name: '前門', typo: [['hutong', 0.8], ['rows', 0.2]], floors: [2, 3], tower: [10, 12], shop: { wall: [162, 160, 156], roof: [114, 119, 124], maxFl: 2 } },
+      qianmen: { name: '前門', typo: [['laozihao', 0.75], ['hutong', 0.25]], floors: [2, 3], tower: [10, 12], shop: { wall: [162, 160, 156], roof: [114, 119, 124], maxFl: 2 } },
       dongcheng: { name: '東城', typo: [['hutong', 0.5], ['perim', 0.3], ['mid', 0.2]], floors: [3, 6], tower: [12, 18], shop: { wall: [158, 159, 157], roof: [114, 119, 124], maxFl: 2 } },
       wangfujing: { name: '王府井', typo: [['perim', 0.5], ['mid', 0.3], ['tower', 0.2]], floors: [5, 9], tower: [14, 22] },
       xidan: { name: '西單', typo: [['perim', 0.4], ['mid', 0.3], ['tower', 0.3]], floors: [5, 10], tower: [16, 26] },
