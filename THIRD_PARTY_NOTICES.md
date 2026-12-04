@@ -208,3 +208,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## 灰黑白背景圖（`os/art/stock/`）
+
+- 教堂、星星煙霧、柔霧愛心、鋼琴拼貼、Celestial、百合蕾絲：由專案擁有者提供，擁有者說明來源是免費圖庫（2026-12-04）。圖庫名稱與授權條款待補；若權利人提出異議，刪除這個資料夾與 `os/Home.dc.html`（wp19–wp24）、`os/Main.dc.html`（st_*）的對應項目即可。
