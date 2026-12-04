@@ -68,7 +68,7 @@
   };
 
   // 窗型（著色器用）與每種窗型的樓高、開間
-  var ST = { plain: 0, res: 1, office: 2, curtain: 3, hist: 4, shop: 5, lilong: 6, leaf: 7, road: 8, mark: 9, pave: 10, grass: 11, sign: 12, pond: 14, zebra: 15, roof: 16, tile: 17, stone: 18, brick: 19, palace: 20, redwall: 21, marble: 22, glaze: 23 };   // 16 平屋頂（uv 是公尺）17 瓦屋頂 18 石牆 19 胡同灰磚 20 殿身（紅柱槅扇彩畫）21 紅牆 22 漢白玉台基
+  var ST = { plain: 0, res: 1, office: 2, curtain: 3, hist: 4, shop: 5, lilong: 6, leaf: 7, road: 8, mark: 9, pave: 10, grass: 11, sign: 12, pond: 14, zebra: 15, roof: 16, tile: 17, stone: 18, brick: 19, palace: 20, redwall: 21, marble: 22, glaze: 23, bark: 24 };   // 16 平屋頂（uv 是公尺）17 瓦屋頂 18 石牆 19 胡同灰磚 20 殿身（紅柱槅扇彩畫）21 紅牆 22 漢白玉台基
   var FH = [3.2, 3.1, 3.7, 3.9, 4.4, 3.3, 3.2], BAY = [3.2, 3.2, 3.6, 1.7, 4.2, 3.2, 3.4];
   // 夜間亮燈類別：1 住宅 2 辦公 3 商業 4 地標洗牆光 5 地標彩光 6 招牌
   var CL = { none: 0, res: 1, office: 2, shop: 3, flood: 4, glow: 5, sign: 6, rainbow: 7 };
@@ -232,8 +232,12 @@
       if (kind === 'palm') { r = Math.min(r, 2.4); bare = false; }
       if (DBG) DBG.trees.push(x, z, h, bare ? r * 0.62 : r);
       treeN++; var tc = kind === 'bamboo' ? [150, 170, 120] : kind === 'palm' ? [158, 146, 128] : [150, 139, 126], th = kind === 'palm' ? h * 0.8 : kind === 'bamboo' ? h * 0.2 : h * 0.36, t = kind === 'palm' ? 0.2 : 0.16 + h * 0.012, i, k, seg = 6, base = M.n, hh = hash3(Math.round(x * 5), Math.round(z * 5), 97);
-      for (i = 0; i < 4; i++) { var a = i / 4 * TAU + 0.6, cx = Math.cos(a), sz = Math.sin(a); M.v(x + cx * t, 0, z + sz * t, cx, 0, sz, tc, 0, 0, M0); M.v(x + cx * t * 0.7, th + h * 0.1, z + sz * t * 0.7, cx, 0, sz, tc, 0, 1, M0); }
-      for (i = 0; i < 4; i++) { var a0 = base + i * 2, a1 = base + ((i + 1) % 4) * 2; M.t(a1, a0, a0 + 1); M.t(a1, a0 + 1, a1 + 1); }
+      var MB = m4(ST.bark, kind === 'plane' ? 1 : kind === 'palm' ? 2 : kind === 'bamboo' ? 3 : 0, 0, 0), TS = DET > 0.5 ? 5 : 4;
+      if (kind === 'plane') tc = [186, 180, 160];
+      for (i = 0; i < TS; i++) { var a = i / TS * TAU + 0.6, cx = Math.cos(a), sz = Math.sin(a); M.v(x + cx * t, 0, z + sz * t, cx, 0, sz, tc, 0, 0, MB); M.v(x + cx * t * 0.7, th + h * 0.1, z + sz * t * 0.7, cx, 0, sz, tc, 0, 1, MB); }
+      for (i = 0; i < TS; i++) { var a0 = base + i * 2, a1 = base + ((i + 1) % TS) * 2; M.t(a1, a0, a0 + 1); M.t(a1, a0 + 1, a1 + 1); }
+      if (DET > 0.5 && kind !== 'palm' && kind !== 'bamboo') { var fb = M.n, fr = t * 1.9; for (i = 0; i < TS; i++) { var af = i / TS * TAU + 0.6; M.v(x + Math.cos(af) * fr, 0, z + Math.sin(af) * fr, Math.cos(af) * 0.7, 0.7, Math.sin(af) * 0.7, shade(tc, 0.9), 0, 0, MB); M.v(x + Math.cos(af) * t * 0.98, 0.55, z + Math.sin(af) * t * 0.98, Math.cos(af), 0.2, Math.sin(af), tc, 0, 0.2, MB); }
+        for (i = 0; i < TS; i++) { var f0 = fb + i * 2, f1 = fb + ((i + 1) % TS) * 2; M.t(f1, f0, f0 + 1); M.t(f1, f0 + 1, f1 + 1); } }   // 根部往外張
       if (kind === 'palm') {   // 棕櫚：細高的樹幹，頂上一圈往外垂的葉子
         var py = th + h * 0.1, nf = DET > 0.5 ? 8 : 6, pr0 = (x * 3.7 + z * 1.9) % TAU, pc = M.v(x, py + 0.5, z, 0, 1, 0, shade(c, 1.06), 0, 0, m4(ST.leaf, 0, 0, 60));
         var r0 = r; for (i = 0; i < nf; i++) { var pa = pr0 + i / nf * TAU, pcx = Math.cos(pa), psz = Math.sin(pa), wv = 0.42, lift = (i % 2) * 0.5, pq = 0; r = r0;
@@ -246,11 +250,13 @@
       if (kind === 'bamboo') r *= 0.62; else if (kind === 'pine') r *= 0.82;
       var y0 = th * 0.85, ch = h - y0, rot = (x * 7.3 + z * 3.1) % TAU;
       var lo = bare || DET <= 0;   // 落葉的樹、或細節關掉時：兩圈五邊就好
-      if (lo) seg = 5;
+      if (lo) seg = 5; else if (DET > 0.5 && r > 2.6) seg = 7;
       var RY = lo ? [0.42, 0.78] : [0.26, 0.54, 0.80], RR = lo ? [1, 0.66] : [0.74, 1, 0.66], RN = lo ? [-0.1, 0.6] : [-0.45, 0.05, 0.6], RS = lo ? [1, 1.05] : [0.9, 1, 1.07], SW = lo ? [150, 255] : [90, 160, 235], rings = [];
+      if (!lo && DET > 0.5 && kind !== 'pine' && kind !== 'bamboo') { RY = [0.13, 0.38, 0.63, 0.85]; RR = [0.58, 0.95, 1, 0.68]; RN = [-0.62, -0.18, 0.22, 0.66]; RS = [0.86, 0.95, 1.02, 1.08]; SW = [80, 130, 190, 240]; }   // 高細節：四圈，樹冠比較圓、底是平的
       if (!lo && kind === 'willow') { RY = [-0.16, 0.2, 0.58, 0.84]; RR = [0.84, 1, 0.84, 0.5]; RN = [-0.15, 0.05, 0.4, 0.7]; RS = [0.84, 0.95, 1.03, 1.1]; SW = [255, 210, 130, 90]; }   // 柳樹：樹冠往下垂成一圈簾子，下襬最會晃
       else if (kind === 'pine') { RY = lo ? [0.08, 0.6] : [0.04, 0.4, 0.74]; RR = lo ? [1, 0.45] : [1, 0.62, 0.3]; RN = lo ? [0.2, 0.4] : [0.15, 0.3, 0.4]; }   // 松：圓錐
-      else if (!lo && kind === 'banyan') { RY = [0.18, 0.44, 0.7]; RR = [0.86, 1, 0.84]; }   // 榕樹：又寬又扁
+      else if (!lo && kind === 'banyan') { if (RY.length === 4) { RY = [0.14, 0.34, 0.56, 0.76]; RR = [0.7, 1, 1, 0.74]; } else { RY = [0.18, 0.44, 0.7]; RR = [0.86, 1, 0.84]; } }
+      else if (!lo && kind === 'plane') { if (RY.length === 4) { RY = [0.2, 0.46, 0.68, 0.87]; RR = [0.5, 0.86, 1, 0.74]; } else { RY = [0.3, 0.6, 0.84]; RR = [0.7, 1, 0.82]; } }   // 梧桐（懸鈴木）：樹冠往上張開   // 榕樹：又寬又扁
       else if (!lo && kind === 'bamboo') { RY = [0.12, 0.5, 0.86]; RR = [0.7, 1, 0.55]; SW = [140, 210, 255]; }
       var NR = RY.length;
       var b0 = M.v(x, y0, z, 0, -1, 0, shade(c, 0.84), 0, 0, m4(ST.leaf, 0, 0, 50));
@@ -433,6 +439,7 @@
           }
           if (onRoad(x, z, 0.25, 0.55)) continue;   // 不種在車道上、也不擋在人走的線上（分區裡撒的樹、被牆擠出來的樹都可能落到那裡）
           if (!claim(x, z, 1, 0, 0.42, 0.42, 0, 'tree')) continue;   // 不和另一棵樹、路燈、長椅疊在同一個位置
+          if (!free && DET > 0) { var pu = ux * 0.8, pv = uz * 0.8, pc = [96, 86, 74], pm = m4(ST.grass, 0, 0, 0), p0 = M.v(x - pu + pv, 0.163, z - pv - pu, 0, 1, 0, pc, 0, 0, pm), p1 = M.v(x + pu + pv, 0.163, z + pv - pu, 0, 1, 0, pc, 1, 0, pm), p2 = M.v(x + pu - pv, 0.163, z + pv + pu, 0, 1, 0, pc, 1, 1, pm), p3 = M.v(x - pu - pv, 0.163, z - pv + pu, 0, 1, 0, pc, 0, 1, pm); M.t(p0, p1, p2); M.t(p0, p2, p3); M.t(p0, p2, p1); M.t(p0, p3, p2); }   // 行道樹的樹穴（一塊泥土）
           treeMesh(x, z, TQ[i + 2], TQ[i + 3], TQ[i + 4], TQ[i + 5], TK[i >> 3]); break;
         }
         if (k === 5) treeCut++;
@@ -2666,6 +2673,14 @@
       else if (e.type === 'st') strip(0, 0.13, ta + 4, len - tb - 4, ST.mark, mk, 0.03);
       if ((e.type === 'ave' || e.type === 'st') && !e.bridge) { var zu = Math.max(3, Math.round((hw - 1) * 2 / 1.3)); if (A.e.length > 2) strip(0, hw - 1, ta, ta + 3.4, ST.zebra, mk, 0.032, zu); if (B.e.length > 2) strip(0, hw - 1, len - tb - 3.4, len - tb, ST.zebra, mk, 0.032, zu); }
       if (e.bridge) return;
+      if (e.type !== 'ped' && DET > 0) [-1, 1].forEach(function (sd, si) {
+        strip(sd * (hw + 0.11), 0.11, ta - 0.6, len - tb + 0.6, ST.plain, [198, 196, 190], 0.157);                                   // 路緣石
+        if (e.type !== 'lane' && e.so[si] >= SIDE) strip(sd * (hw + 1.32), 0.15, ta + 1.5, len - tb - 1.5, ST.plain, [204, 176, 98], 0.158);   // 盲道（黃色導盲磚）
+        if (e.type === 'ave') { strip(sd * (hw - 1.25), 1.0, ta + 4.6, len - tb - 4.6, ST.road, [136, 106, 98], 0.026); strip(sd * (hw - 2.36), 0.07, ta + 4.6, len - tb - 4.6, ST.plain, mk, 0.031); }   // 靠邊的自行車道（暗紅色）和白線
+        else if (e.type === 'st') strip(sd * (hw - 0.55), 0.06, ta + 4.6, len - tb - 4.6, ST.plain, mk, 0.03);                         // 路邊線
+      });
+      if ((e.type === 'ave' || e.type === 'st') && DET > 0) { if (A.e.length > 2) M.qo([A.x + dx * (ta + 4.0) - nx * (hw - 1), 0.031, A.z + dz * (ta + 4.0) - nz * (hw - 1)], [A.x + dx * (ta + 4.0) + nx * (hw - 1), 0.031, A.z + dz * (ta + 4.0) + nz * (hw - 1)], [A.x + dx * (ta + 4.4) + nx * (hw - 1), 0.031, A.z + dz * (ta + 4.4) + nz * (hw - 1)], [A.x + dx * (ta + 4.4) - nx * (hw - 1), 0.031, A.z + dz * (ta + 4.4) - nz * (hw - 1)], mk, 0, 0, 1, 1, M0, 0, 1, 0);
+        if (B.e.length > 2) M.qo([A.x + dx * (len - tb - 4.4) - nx * (hw - 1), 0.031, A.z + dz * (len - tb - 4.4) - nz * (hw - 1)], [A.x + dx * (len - tb - 4.4) + nx * (hw - 1), 0.031, A.z + dz * (len - tb - 4.4) + nz * (hw - 1)], [A.x + dx * (len - tb - 4.0) + nx * (hw - 1), 0.031, A.z + dz * (len - tb - 4.0) + nz * (hw - 1)], [A.x + dx * (len - tb - 4.0) - nx * (hw - 1), 0.031, A.z + dz * (len - tb - 4.0) - nz * (hw - 1)], mk, 0, 0, 1, 1, M0, 0, 1, 0); }   // 停止線
       var mid = e.axis === 'x' ? (A.pz + B.pz) / 2 : (A.px + B.px) / 2, leafy = e.axis && inList(def.leafy, e.axis, e.at, mid), dk = def.district((A.px + B.px) / 2, (A.pz + B.pz) / 2);
       var sp = leafy ? 10.5 : e.type === 'ave' ? 17 : e.type === 'ped' ? 25 : e.type === 'st' ? 23 : 0, skip = leafy ? 0.05 : e.type === 'st' ? 0.46 : 0.14, th = leafy ? 11.5 : e.type === 'ave' ? 8 : 6.6, tr = leafy ? 4.4 : e.type === 'ave' ? 2.9 : 2.3;
       if (dk === 'bund' || dk === 'lujiazui') skip += 0.2;
@@ -2676,7 +2691,7 @@
         if (r() < skip) return;
         var ss = e.type === 'ped' ? s + (sd > 0 ? sp / 2 : 0) : s, px = A.x + dx * ss + nx * off * sd, pz = A.z + dz * ss + nz * off * sd, skipIt = ss > len - tb - 4 || (e.type !== 'ped' && e.so[sd > 0 ? 1 : 0] < 1.3);   // 超出這一段、或這一側人行道太窄（人只能貼著路緣走）就不種
         var hh = hash3(px, pz, 5), c = TREEC[hh % 3], bare = (hh >>> 16) % 100 < SEA.bare * 100; if (BLOS && (hh >>> 8) % 100 < SEA.blossomRate * 100) c = BLOS;
-        var th2 = th * (0.86 + r() * 0.3), tr2 = tr * (0.86 + r() * 0.3), tc2 = shade(c, 0.95 + r() * 0.1); if (!skipIt) tree(px, pz, th2, tr2, tc2, bare, dx, dz);
+        var th2 = th * (0.86 + r() * 0.3), tr2 = tr * (0.86 + r() * 0.3), tc2 = shade(c, 0.95 + r() * 0.1); if (!skipIt) { curKind = FLORA ? FLORA[(hh >>> 20) % FLORA.length] : null; if (!curKind && leafy) curKind = 'plane'; if (curKind && KINDC[curKind]) tc2 = shade(KINDC[curKind], 0.95 + r() * 0.1); if (curKind === 'palm' || curKind === 'banyan') bare = false; tree(px, pz, curKind === 'palm' ? Math.max(th2, 8.5) : th2, tr2, tc2, bare, dx, dz); curKind = null; }
       });
       if (e.type !== 'lane' || leafy) { var ls = e.type === 'ped' ? 24 : 40, lh = e.type === 'ped' || e.type === 'lane' ? 4.6 : 6.6, k = 0; for (s = ta + 8; s < len - tb - 6; s += ls, k++) {
         var sd2 = k % 2 ? 1 : -1, lx = A.x + dx * s + nx * (hw + 0.45) * sd2, lz = A.z + dz * s + nz * (hw + 0.45) * sd2;

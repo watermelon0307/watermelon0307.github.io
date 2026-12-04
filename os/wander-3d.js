@@ -145,6 +145,15 @@ vec3 wEmis = vec3(0.0);
         deco = mix(deco, mix(BR, frameC, smoothstep(0.14, 0.16, pr)), ped * mid);
       }
     }
+    if (st < 2.5 || (st > 4.5 && st < 5.5)) {            // ── 牆面的材質：每棟樓依 seed 是小口磚、清水紅磚、分格的板材或抹灰其中一種；再加雨水往下流的髒痕和大片的深淺
+      vec2 sp = vec2(dot(vWPos.xz, vec2(-vWN.z, vWN.x)), vWPos.y); float mt = fract(seed * 0.377 + 0.21);
+      if (mt < 0.30) { deco *= 1.0 - 0.07 * wGrid(sp * vec2(4.2, 8.4), 0.07) * det; }
+      else if (mt < 0.48 && st < 1.5) { vec2 bp = sp * vec2(4.0, 13.0); bp.x += 0.5 * mod(floor(bp.y), 2.0); deco = mix(deco, deco * vec3(1.05, 0.90, 0.84), 0.55); deco *= 1.0 - 0.10 * wGrid(bp, 0.08) * det + 0.07 * (wHash(floor(bp)) - 0.5) * det; }
+      else if (mt < 0.70) { deco *= 1.0 - 0.06 * wGrid(vec2(sp.x * 0.42, f.y + 0.5), 0.012) * mid; }
+      else { deco *= 0.97 + 0.05 * wNoise(sp * 3.1 + seed); }
+      deco *= 1.0 - 0.09 * smoothstep(0.52, 0.86, wNoise(vec2(sp.x * 1.6 + seed, sp.y * 0.11))) * mid;
+      deco *= 0.95 + 0.09 * wNoise(sp * 0.27 + seed * 0.7);
+    }
     if (parapet) { lo = vec2(2.0); hi = vec2(3.0); sillOn = 0.0; frameW = 0.0; door = 0.0; balc = false; res = false; glassy = false; deco = wall * (1.0 + 0.09 * smoothstep(0.19, 0.21 + aa.y, f.y) * mid - 0.10 * wBox(f, vec2(-1.0, 0.15), vec2(2.0, 0.19), aa) * det); }   // 女兒牆：不開窗，上緣一道壓頂
     g = clamp((f - lo) / (hi - lo), 0.0, 1.0);
     float win = wWin(f, lo, hi, aa, arch), cover = parapet ? 0.0 : (hi.x - lo.x) * (hi.y - lo.y);
@@ -287,12 +296,34 @@ vec3 wEmis = vec3(0.0);
   } else if (st > 16.5 && st < 17.5) {                   // ── 斜屋頂：一排一排的瓦（照高度畫）
     float ty = vWPos.y / 0.42, ta = fwidth(ty), td = 1.0 - smoothstep(0.22, 0.85, ta);
     diffuseColor.rgb *= 1.0 - (0.17 * (1.0 - smoothstep(0.0, 0.24 + ta, fract(ty))) - 0.05 * (wHash(vec2(floor(ty), seed)) - 0.5)) * td;
-  } else if (st > 9.5 && st < 10.5) {                    // ── 人行道、廣場：地磚
-    vec2 pp = vec2(vWPos.x * uRot.x + vWPos.z * uRot.y, vWPos.z * uRot.x - vWPos.x * uRot.y) / 1.2, pa = fwidth(pp); float pd = 1.0 - smoothstep(0.10, 0.42, max(pa.x, pa.y));
-    diffuseColor.rgb *= 1.0 - 0.075 * wGrid(pp, 0.03) * pd + 0.04 * (wHash(floor(pp)) - 0.5) * pd;
+  } else if (st > 6.5 && st < 7.5) {                     // ── 樹葉：一叢一叢的深淺、葉尖偏黃綠、樹冠底面暗，逆光時邊緣透一點光
+    float c1 = wNoise(vWPos.xz * 2.1 + vWPos.y * 1.7), c2 = wNoise(vWPos.xz * 6.3 - vWPos.y * 4.9), ld = 1.0 - smoothstep(0.05, 0.5, fwidth(vWPos.y) * 6.3);
+    float clump = mix(0.5, c1 * 0.62 + c2 * 0.38, 0.35 + 0.65 * ld);
+    diffuseColor.rgb *= (0.76 + 0.46 * clump) * mix(0.74, 1.0, smoothstep(-0.7, 0.25, upf));
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.13, 1.10, 0.78), smoothstep(0.58, 0.9, clump) * 0.55);
+    wEmis += diffuseColor.rgb * uSunCol * pow(max(dot(normalize(vWPos - cameraPosition), uSunDir), 0.0), 5.0) * 0.22;
+  } else if (st > 23.5 && st < 24.5) {                   // ── 樹皮：直的裂紋；seed 1＝梧桐（一塊一塊剝落的斑）、2＝棕櫚（一圈一圈的環）、3＝竹（竹節）
+    float hx = dot(vWPos.xz, vec2(-vWN.z, vWN.x));
+    if (seed < 0.5) diffuseColor.rgb *= 0.80 + 0.34 * wNoise(vec2(hx * 16.0, vWPos.y * 1.3));
+    else if (seed < 1.5) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.74, 0.80, 0.70), smoothstep(0.45, 0.6, wNoise(vec2(hx * 5.0, vWPos.y * 2.6))));
+    else diffuseColor.rgb *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.22, fract(vWPos.y * (seed < 2.5 ? 2.6 : 1.4))));
+  } else if (st > 9.5 && st < 10.5) {                    // ── 人行道、廣場：地磚（一區是方磚、一區是錯縫的長條磚），加一點水漬和零星的孔蓋
+    vec2 pr = vec2(vWPos.x * uRot.x + vWPos.z * uRot.y, vWPos.z * uRot.x - vWPos.x * uRot.y), pp = pr / 1.2, pa = fwidth(pp); float pd = 1.0 - smoothstep(0.10, 0.42, max(pa.x, pa.y));
+    float kind2 = step(0.5, wHash(floor(pr / 46.0)));
+    vec2 hp = pr / vec2(0.6, 0.3); hp.x += 0.5 * mod(floor(hp.y), 2.0); vec2 ha = fwidth(hp); float hd = 1.0 - smoothstep(0.14, 0.5, max(ha.x, ha.y));
+    diffuseColor.rgb *= mix(1.0 - 0.075 * wGrid(pp, 0.03) * pd + 0.04 * (wHash(floor(pp)) - 0.5) * pd, 1.0 - 0.07 * wGrid(hp, 0.05) * hd + 0.06 * (wHash(floor(hp)) - 0.5) * hd, kind2);
+    diffuseColor.rgb *= 0.95 + 0.08 * wNoise(pr * 0.21);
+    vec2 mc = pr / 17.0, mf = fract(mc); float mh = wHash(floor(mc) + 4.7), md = length((mf - vec2(0.3 + 0.4 * mh, 0.35 + 0.3 * fract(mh * 7.3))) * 17.0);
+    if (mh > 0.72) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.20, 0.21) * (0.8 + 0.4 * wGrid(pr * 7.0, 0.2)), (1.0 - smoothstep(0.30, 0.34, md)) * pd);
   } else if (st > 7.5 && st < 8.5) {                     // ── 柏油：顆粒與大片的深淺
     vec2 rp = vWPos.xz * 2.4, ra = fwidth(rp); float rd = 1.0 - smoothstep(0.3, 1.3, max(ra.x, ra.y));
     diffuseColor.rgb *= 1.0 + 0.055 * (wHash(floor(rp)) - 0.5) * rd - 0.05 * wNoise(vWPos.xz * 0.09);
+    float nr = 1.0 - smoothstep(0.03, 0.14, max(fwidth(vWPos.x), fwidth(vWPos.z)));   // 近看才有的：補過的方塊、裂縫、孔蓋
+    vec2 q9 = vWPos.xz / 11.0, qf = fract(q9); float ph = wHash(floor(q9) + 1.3);
+    diffuseColor.rgb *= 1.0 - 0.10 * step(0.80, ph) * step(0.18, qf.x) * step(qf.x, 0.22 + 0.5 * ph) * step(0.3, qf.y) * step(qf.y, 0.62) * nr;
+    diffuseColor.rgb *= 1.0 - 0.16 * (1.0 - smoothstep(0.0, 0.010, abs(wNoise(vWPos.xz * 0.55) - 0.5))) * nr;
+    vec2 m9 = vWPos.xz / 23.0, mf2 = fract(m9); float mh2 = wHash(floor(m9) + 8.1), md2 = length((mf2 - vec2(0.3 + 0.4 * mh2, 0.3 + 0.4 * fract(mh2 * 5.7))) * 23.0);
+    if (mh2 > 0.55) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.13, 0.14) * (0.8 + 0.5 * wGrid(vWPos.xz * 6.0, 0.22)), (1.0 - smoothstep(0.36, 0.40, md2)) * nr);
   } else if (st > 10.5 && st < 11.5) {                   // ── 草地：深淺的斑駁
     vec2 gp = vWPos.xz * 1.6, ga = fwidth(gp); float gd = 1.0 - smoothstep(0.3, 1.3, max(ga.x, ga.y));
     diffuseColor.rgb *= 0.93 + 0.11 * wNoise(vWPos.xz * 0.08) + 0.07 * (wHash(floor(gp)) - 0.5) * gd;
@@ -396,7 +427,7 @@ function mount(el, city, opts) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + '#include <common>').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = pow(vColor.rgb, vec3(2.2));').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD + '#include <common>').replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wEmis;');
   };
-  cmat.customProgramCacheKey = () => 'wander-city-9';
+  cmat.customProgramCacheKey = () => 'wander-city-10';
   const cityMesh = new T.Mesh(geo, cmat); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.frustumCulled = false; cityMesh.matrixAutoUpdate = false; scene.add(cityMesh);
 
   // ---------- 光 ----------
