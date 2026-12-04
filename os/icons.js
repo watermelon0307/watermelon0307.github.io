@@ -79,7 +79,8 @@
     { id: 'crayon', n: '蠟筆手繪', g: '插畫圖層', desc: '粗糙筆觸、手繪抖動、紙紋' },
     { id: 'jirai', n: '黑粉地雷', g: '插畫圖層', desc: '黑絲絨、粉蕾絲、蝴蝶結與十字' },
     { id: 'pixel', n: '像素', g: '像素藝術', desc: '線稿重新點陣化、描黑邊' },
-    { id: 'handdrawn', n: '手繪灰', g: '手繪套裝', desc: '黑白灰手繪塗鴉：短信、電話、聊天、時鐘換成餘溫小饅頭的插畫，其他 App 是同一張點點灰紙；主畫面時鐘自動換成粗襯線字' },
+    { id: 'handdrawn', n: '手繪灰', g: '手繪套裝', desc: '黑白灰手繪塗鴉：短信、電話、聊天、時鐘換成插畫，其他 App 是同一張點點灰紙；主畫面時鐘自動換成粗襯線字。插畫：@沉沉默animals（經作者同意使用）', credit: '插畫：@沉沉默animals（經作者同意使用）' },
+    { id: 'handdrawn2', n: '手繪灰（原創）', g: '手繪套裝', desc: '同一套黑白灰塗鴉，插畫換成餘溫自己畫的圓滾滾小饅頭和小星星' },
     { id: 'dream', n: '開場主題', g: '開場主題', desc: '跟著開場動畫的主題：深藍夢境、蒸汽夢境、冬日奇蹟之樹、巧克力情書、薔薇夜宴的玻璃底座與細線圖示' }
   ];
   var SHAPES = [
@@ -231,8 +232,12 @@
   }
 
   // ---------- 手繪灰套裝：四個 App 用畫好的插畫（os/art/handdrawn/），其他 App 用同一張點點灰紙＋炭黑粗線 ----------
-  var HD_ART = { sms: 'icon-messages.svg', phone: 'icon-phone.svg', chat: 'icon-chat.svg', clock: 'icon-clock.svg' };
-  var HD_BASE = (function () { try { var s = document.currentScript && document.currentScript.src; return new URL('art/handdrawn/', s || location.href).href; } catch (e) { return 'art/handdrawn/'; } })();
+  // handdrawn＝作者 @沉沉默animals 同意使用的插畫（os/art/shenmo/）；handdrawn2＝餘溫自己畫的（os/art/handdrawn/）
+  var HD_BASE = (function () { try { var s = document.currentScript && document.currentScript.src; return new URL('art/', s || location.href).href; } catch (e) { return 'art/'; } })();
+  var HD_PACKS = {
+    handdrawn: { dir: 'shenmo/', art: { sms: 'message.webp', phone: 'phone.webp', chat: 'chat.webp', clock: 'clock.webp' } },
+    handdrawn2: { dir: 'handdrawn/', art: { sms: 'icon-messages.svg', phone: 'icon-phone.svg', chat: 'icon-chat.svg', clock: 'icon-clock.svg' } }
+  };
   // 和插畫圖示同一個手繪底板（抖動的圓角方）
   var HD_PLATE = 'M90 11C93 12 95 12 97 13C99 13 101 14 103 16C105 17 107 18 108 20C110 21 111 23 112 25C114 27 115 29 115 31C116 33 116 35 116 38C116 41 116 47 116 51C116 55 116 60 116 64C116 68 116 73 116 77C116 81 116 87 116 90C116 93 115 95 115 97C114 99 113 101 112 103C111 105 110 107 108 108C107 110 105 111 103 112C101 113 99 114 97 114C94 115 93 115 90 115C87 115 81 115 77 115C73 115 68 115 64 115C60 115 55 115 51 115C47 115 41 116 38 116C35 116 33 116 31 116C29 115 27 114 25 113C22 112 20 111 19 109C17 108 16 106 14 104C13 102 12 99 12 97C11 95 11 93 11 90C11 87 11 81 11 77C12 73 12 68 12 64C12 60 12 55 12 51C12 47 12 41 12 38C12 35 13 34 13 31C14 29 15 27 16 25C17 24 19 22 20 20C22 19 24 17 25 16C27 15 29 14 31 13C34 13 35 12 38 12C41 12 47 12 51 12C55 11 60 11 64 11C68 11 73 11 77 11C81 11 87 11 90 11Z';
 
@@ -374,6 +379,7 @@
         '<path d="' + HD_PLATE + '" fill="none" stroke="#2B2B2B" stroke-width="3" stroke-linejoin="round"/>';
       return { defs: defs, body: body };
     },
+    handdrawn2: function (app, P) { return DRAW.handdrawn(app, P); },
     mono: function (app, P, H, shape, dark) {
       var bg = dark ? '#0E0E10' : '#FAFAF7', ink = dark ? '#F4F4F2' : '#141416';
       var body = (shape ? '<path d="' + shape + '" fill="' + bg + '"/><path d="' + shape + '" fill="none" stroke="' + ink + '" stroke-opacity=".18" stroke-width="1.2"/>' : '') +
@@ -553,14 +559,15 @@
   }
   function imageSvg(id, url, per, cfg) {
     var app = APPS[id], H = baseHue(app, cfg, per), frame = per.frame || 'shape', border = per.border || 'none';
-    var sd = shapeD(cfg.shape === 'none' ? 'squircle' : cfg.shape, 10);
+    var hd = /^handdrawn/.test(per.style || cfg.style || '');   // 手繪灰：自己的圖也裁成同一個手繪底板、描同樣的炭黑邊
+    var sd = hd ? HD_PLATE : shapeD(cfg.shape === 'none' ? 'squircle' : cfg.shape, 10);
     var defs = COMMON_DEFS + '<clipPath id="cp"><path d="' + sd + '"/></clipPath><filter id="ds" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity="' + (0.2 + 0.35 * cfg.shadow) + '"/></filter>' +
       '<filter id="stk" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="5" result="d"/><feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="w"/><feDropShadow in="w" dx="0" dy="2.5" stdDeviation="2.5" flood-color="#000" flood-opacity=".35" result="ws"/><feMerge><feMergeNode in="ws"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
     var body;
     if (frame === 'free') {
       body = '<g filter="url(#' + (border === 'white' ? 'stk' : 'ds') + ')"><image href="' + url + '" x="6" y="6" width="116" height="116" preserveAspectRatio="xMidYMid meet"/></g>';
     } else {
-      body = '<g filter="url(#ds)"><path d="' + sd + '" fill="#fff"/></g><image href="' + url + '" x="10" y="10" width="108" height="108" preserveAspectRatio="xMidYMid slice" clip-path="url(#cp)"/>' + borderSvg(border, sd, H[0]);
+      body = '<g filter="url(#ds)"><path d="' + sd + '" fill="#fff"/></g><image href="' + url + '" x="10" y="10" width="108" height="108" preserveAspectRatio="xMidYMid slice" clip-path="url(#cp)"/>' + borderSvg(border, sd, H[0]) + (hd ? '<path d="' + sd + '" fill="none" stroke="#2B2B2B" stroke-width="3" stroke-linejoin="round"/>' : '');
     }
     return { defs: defs, body: body };
   }
@@ -588,7 +595,8 @@
   function url(id, cfg, imgs) {
     cfg = cfg || readCfg();
     var per = (cfg.apps && cfg.apps[id]) || {};
-    if (HD_ART[id] && (per.style || cfg.style) === 'handdrawn' && !(per.mode === 'image' && imgs && imgs[id])) return HD_BASE + HD_ART[id];
+    var pk = HD_PACKS[per.style || cfg.style];
+    if (pk && pk.art[id] && !(per.mode === 'image' && imgs && imgs[id])) return HD_BASE + pk.dir + pk.art[id];
     var s = svg(id, cfg, imgs);
     return s ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s) : '';
   }
@@ -729,7 +737,7 @@
   window.WarmthIcons = {
     APPS: APPS, NAME2ID: NAME2ID, STYLES: STYLES, SHAPES: SHAPES, DECOS: DECOS, FRAMES: FRAMES, BORDERS: BORDERS, DEFAULTS: DEF,
     load: readCfg, save: function (c) { var ok = writeCfg(c); emit(); return ok; }, clean: clean,
-    images: images, svg: svg, url: url, shape: shapeD, HANDDRAWN: { base: HD_BASE, art: HD_ART },
+    images: images, svg: svg, url: url, shape: shapeD, HANDDRAWN: { base: HD_BASE, packs: HD_PACKS },
     loadImage: loadImage, fileToDataURL: fileToDataURL, crop: crop, removeBackground: removeBackground,
     onChange: onChange
   };

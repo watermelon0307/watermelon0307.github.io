@@ -1502,7 +1502,7 @@ class Component extends DCLogic {
   wSkinOwned(sku) { if (!sku) return true; try { const l = JSON.parse(window.localStorage.getItem('warmth.owned') || '[]'); return Array.isArray(l) && l.indexOf(sku) >= 0; } catch (e) { return false; } }
   wSkins() { return this.WSK.filter((k) => this.wSkinOwned(k[2])); }
   WCOL = ['#8FB8FF', '#B9A5FF', '#FF9FC4', '#FFC98A', '#7FE3BD', '#7CE0F5', '#FF8F8F', '#F4F1EA', '#C8A88A', '#2A2D3A'];
-  WFONT = [['sans', '黑體', "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif"], ['round', '圓體', "'Huninn', 'Noto Sans TC', sans-serif"], ['serif', '明體', "'Noto Serif TC', serif"], ['hand', '手寫', "'Iansui', 'Noto Sans TC', serif"], ['mono', '等寬', "'JetBrains Mono', ui-monospace, Menlo, monospace"]];
+  WFONT = [['sans', '黑體', "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif"], ['round', '圓體', "'Huninn', 'Noto Sans TC', sans-serif"], ['serif', '明體', "'Noto Serif TC', serif"], ['hand', '手寫', "'Iansui', 'Noto Sans TC', serif"], ['mono', '等寬', "'JetBrains Mono', ui-monospace, Menlo, monospace"], ['didone', '粗襯線', "'WarmthDidone', 'Playfair Display', Georgia, 'Noto Serif TC', serif"]];
   WINK = [['auto', '自動'], ['light', '淺色字'], ['dark', '深色字']];
   CFACE = [['digital', '數字'], ['analog', '指針'], ['flip', '翻頁'], ['word', '國字']];
   NPAPER = [['line', '橫線'], ['grid', '方格'], ['kraft', '牛皮'], ['pink', '粉紅'], ['plain', '素面']];
@@ -1536,7 +1536,11 @@ class Component extends DCLogic {
     { id: 'wp8', n: '黑白網點', bg: 'radial-gradient(circle, rgba(255,255,255,.18) 0 1.4px, transparent 1.8px) 0 0 / 9px 9px, radial-gradient(70% 50% at 70% 20%, rgba(255,255,255,.18), transparent 70%), linear-gradient(180deg, #2A2A2E, #0E0E10)', o1: 'rgba(255,255,255,.12)', o2: 'rgba(200,200,210,.1)', o3: 'rgba(255,255,255,.08)' },
     { id: 'wp9', n: '奶油格紋', bg: 'linear-gradient(rgba(214,180,150,.28) 1px, transparent 1px) 0 0 / 26px 26px, linear-gradient(90deg, rgba(214,180,150,.28) 1px, transparent 1px) 0 0 / 26px 26px, linear-gradient(180deg, #FBF3EA, #F2E4D6)', o1: 'rgba(255,200,215,.35)', o2: 'rgba(255,230,180,.3)', o3: 'rgba(255,190,200,.25)', light: true },
     { id: 'wp10', n: '粉霧', bg: 'radial-gradient(60% 50% at 75% 20%, rgba(255,180,215,.85), transparent 70%), radial-gradient(60% 50% at 20% 80%, rgba(210,190,255,.75), transparent 70%), #FBEFF5', o1: 'rgba(255,170,210,.4)', o2: 'rgba(200,180,255,.35)', o3: 'rgba(255,220,240,.3)', light: true },
-    { id: 'wp11', n: '薄荷', bg: 'radial-gradient(70% 50% at 80% 10%, rgba(180,230,205,.95), transparent 70%), linear-gradient(180deg, #E9F5EE, #D2EADB)', o1: 'rgba(150,230,200,.4)', o2: 'rgba(170,220,255,.3)', o3: 'rgba(255,230,190,.25)', light: true }
+    { id: 'wp11', n: '薄荷', bg: 'radial-gradient(70% 50% at 80% 10%, rgba(180,230,205,.95), transparent 70%), linear-gradient(180deg, #E9F5EE, #D2EADB)', o1: 'rgba(150,230,200,.4)', o2: 'rgba(170,220,255,.3)', o3: 'rgba(255,230,190,.25)', light: true },
+    // 手繪灰套裝（Icon 工坊的「手繪灰」）：插畫 @沉沉默animals（經作者同意使用，os/art/shenmo/）；「小饅頭」兩張是餘溫自己畫的（os/art/handdrawn/）
+    { id: 'wp12', n: '手繪灰', bg: 'url("art/shenmo/home-wallpaper.webp") center / cover no-repeat, #EDEDED', o1: 'rgba(255,255,255,.18)', o2: 'rgba(200,200,200,.12)', o3: 'rgba(255,255,255,.12)', light: true },
+    { id: 'wp13', n: '小饅頭晚安', bg: 'url("art/handdrawn/wall-home.svg") center bottom / cover no-repeat, #ECECE9', o1: 'rgba(255,255,255,.18)', o2: 'rgba(200,200,200,.12)', o3: 'rgba(255,255,255,.12)', light: true },
+    { id: 'wp14', n: '小饅頭·夜', bg: 'url("art/handdrawn/wall-home-dark.svg") center bottom / cover no-repeat, #262628', o1: 'rgba(255,255,255,.06)', o2: 'rgba(180,180,180,.05)', o3: 'rgba(255,255,255,.05)' }
   ];
   // 桌面風格：一鍵套用桌布＋所有小組件的樣式
   DTH = [

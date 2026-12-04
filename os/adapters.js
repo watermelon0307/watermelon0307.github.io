@@ -383,7 +383,7 @@
     // 時鐘字體：warmth.home.clockfont＝didone（粗襯線）／sans（原本的細字）；沒設＝跟著圖示：手繪灰套裝用粗襯線（介面工作室「字體」分頁可以改）
     function clockFont() {
       var k = ''; try { k = localStorage.getItem('warmth.home.clockfont') || ''; } catch (e) { k = ''; }
-      var on = k === 'didone' || (k !== 'sans' && cfg.style === 'handdrawn');
+      var on = k === 'didone' || (k !== 'sans' && /^handdrawn/.test(cfg.style));
       document.documentElement.classList.toggle('wos-ckdid', on);
     }
     window.addEventListener('storage', function (e) { if (e.key === 'warmth.home.clockfont') clockFont(); });
@@ -1507,6 +1507,16 @@
     paintFont();
     W.refresh();
     window.addEventListener('storage', function (e) { if (e.key === SKIN_KEY) { paintFont(); W.refresh(); } });
+  });
+
+  // 聊天背景在別的畫面換了（Icon 工坊的手繪灰套裝「換成我自己的圖／換回原本的」）：開著的聊天跟著換
+  W.adapt('Main', function (inst) {
+    if (!inst || typeof inst.lookLoad !== 'function' || typeof inst.setState !== 'function') return;
+    window.addEventListener('storage', function (e) {
+      if (e.key !== 'warmth.chat.look' && !(e.key && e.key.indexOf('warmth.chat.wallimg.') === 0)) return;
+      if (e.key.indexOf('warmth.chat.wallimg.') === 0 && !e.newValue && inst.imgs) delete inst.imgs['w_' + e.key.slice(20)];
+      try { inst.setState({ look: inst.lookLoad() }); } catch (x) { /* 略過 */ }
+    });
   });
 
   // ============================================================
