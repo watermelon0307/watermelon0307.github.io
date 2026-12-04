@@ -4,8 +4,8 @@
 // 抓這幾種問題，有就回傳失敗（exit 1），不該上線：
 //   卡死    頁面打開後 30 多秒都叫不動（像 12 月 4 日簡體開場卡死那種）；只是很忙、最後有回應的算「很慢」，只提醒
 //   開不了  載入失敗、白畫面
-//   入口    開場的「輕觸，進入夢境」一直沒有好、或顯示載入失敗
-//   主畫面  App 外殼沒有開起來
+//   入口    開場的「輕觸，進入夢境」一直沒有好、顯示載入失敗、按了沒反應、或按了之後卡死
+//   主畫面  打開網站（index.html）後，沒有進到開場（沒登入）或主畫面，或卡死
 //   錯誤    沒接住的程式錯誤
 //   缺檔    頁面要的本站檔案不存在（404）
 //   跑版    畫面比螢幕寬、可以左右滑
@@ -190,69 +190,94 @@ async function checkPage(browser, base, pg, o) {
   }
 }
 
-// ---------- 開場入口：「輕觸，進入夢境」要在時間內好、而且頁面一直叫得動 ----------
-async function checkGate(browser, base, lang) {
-  const o = { lang, tone: 'mist', size: [390, 844] }, run = runName(o), pg = 'os/Abyss.html（入口）';
-  const ctx = await newCtx(browser, o), sink = { errors: [], fights: [], missing: [] };
+// ---------- 開場入口：「輕觸，進入夢境」要在時間內好、按得下去、按了畫面會往下走，而且一直叫得動 ----------
+// 等按鈕好了，再像使用者一樣按下去：畫面要往下走（開場動畫開始），而且之後一直叫得動。
+// 今天簡體卡死就是這種：按鈕看起來好了，過一兩秒整頁沒反應、按了沒用——只「看」不「按」，電腦一忙就會漏掉。
+// 回傳 true＝都正常；有問題就記下來回傳 false
+async function waitGate(page, pg, run, tag) {
+  const t0 = Date.now(), stuck = (when) => (when || '開場') + '卡死（' + Math.round((PATIENCE + MORE) / 1000) + ' 秒沒有反應）';
+  const fail = async (msg) => { add(pg, '入口', msg, run, true); await shot(page, tag); return false; };
+  for (;;) {
+    const { r, ms } = await ask(page, () => { const b = document.getElementById('gateSound'); const s = b && b.querySelector('span'); return { has: !!b, wait: !!b && (b.classList.contains('wait') || b.getAttribute('aria-disabled') === 'true'), label: s ? s.textContent : '' }; });
+    if (r === TIMEOUT) return fail(stuck());
+    if (ms > PATIENCE) add(pg, '很慢', slowNote(ms), run);
+    if (r && r.__err) { if (/Execution context was destroyed|navigat/i.test(r.__err) && Date.now() - t0 < 40000) { await sleep(1000); continue; } return fail(r.__err); }
+    if (!r.has) return fail('找不到「輕觸，進入夢境」按鈕');
+    if (/重新載入|重新载入/.test(r.label)) return fail('開場程式沒有載入完成（按鈕變成「重新載入」）');
+    if (!r.wait) break;
+    if (Date.now() - t0 > 40000) return fail('40 秒後「輕觸，進入夢境」還不能按');
+    await sleep(1000);
+  }
+  await sleep(1000);
+  // 按下去（Playwright 會等按鈕看得到、不再移動、沒被別的東西蓋住）
+  const tap = await race(page.locator('#gateSound').click({ timeout: 20000 }), 25000);
+  if (tap === TIMEOUT || (tap && tap.__err)) {
+    const { r } = await ask(page, () => 1);
+    if (r === TIMEOUT) return fail(stuck('按鈕好了之後'));
+    return fail('「輕觸，進入夢境」按不下去' + (tap && tap.__err ? '：' + String(tap.__err).split('\n')[0].slice(0, 120) : ''));
+  }
+  // 畫面要往下走：開場層收起來（#gate.out）或狀態離開 gate
+  const t1 = Date.now();
+  for (;;) {
+    const { r, ms } = await ask(page, () => { const g = document.getElementById('gate'), a = document.getElementById('app'); return (!!g && g.classList.contains('out')) || (!!a && !!a.dataset.state && a.dataset.state !== 'gate') || !document.getElementById('gateSound'); });
+    if (r === TIMEOUT) return fail(stuck('按了「輕觸，進入夢境」之後'));
+    if (ms > PATIENCE) add(pg, '很慢', slowNote(ms), run);
+    if (r === true || (r && r.__err)) break;                         // 往下走了（或換頁了）
+    if (Date.now() - t1 > 15000) return fail('按了「輕觸，進入夢境」15 秒還停在開場');
+    await sleep(500);
+  }
+  for (let k = 0; k < 3; k++) {                                       // 開場動畫開始後再看幾秒：不能接著卡死
+    await sleep(1500);
+    const { r, ms } = await ask(page, () => 1);
+    if (r === TIMEOUT) return fail(stuck('開場動畫開始後'));
+    if (ms > PATIENCE) add(pg, '很慢', slowNote(ms), run);
+  }
+  return true;
+}
+async function withPage(browser, base, o, pg, fn) {
+  const run = runName(o), ctx = await newCtx(browser, o), sink = { errors: [], fights: [], missing: [] };
   const page = await ctx.newPage();
   watch(page, base, sink);
-  try {
-    const nav = await race(page.goto(base + 'os/Abyss.html', { waitUntil: 'domcontentloaded', timeout: 25000 }), 30000);
-    if (nav === TIMEOUT || (nav && nav.__err)) { add(pg, '入口', '開場頁沒有載入', run, true); return; }
-    const t0 = Date.now();
-    for (;;) {
-      const { r, ms } = await ask(page, () => { const b = document.getElementById('gateSound'); const s = b && b.querySelector('span'); return { has: !!b, wait: !!b && (b.classList.contains('wait') || b.getAttribute('aria-disabled') === 'true'), label: s ? s.textContent : '', main: typeof window.__ywGateMain === 'function' }; });
-      if (r === TIMEOUT) { add(pg, '入口', '開場頁卡死（' + Math.round((PATIENCE + MORE) / 1000) + ' 秒沒有反應）', run, true); await shot(page, 'gate-' + lang); return; }
-      if (ms > PATIENCE) add(pg, '很慢', slowNote(ms), run);
-      if (r && r.__err) { add(pg, '入口', r.__err, run, true); return; }
-      if (!r.has) { add(pg, '入口', '找不到「輕觸，進入夢境」按鈕', run, true); return; }
-      if (/重新載入|重新载入/.test(r.label)) { add(pg, '入口', '開場程式沒有載入完成（按鈕變成「重新載入」）', run, true); await shot(page, 'gate-' + lang); return; }
-      if (!r.wait) break;
-      if (Date.now() - t0 > 40000) { add(pg, '入口', '40 秒後「輕觸，進入夢境」還不能按', run, true); await shot(page, 'gate-' + lang); return; }
-      await sleep(1000);
-    }
-    for (let k = 0; k < 3; k++) {                                     // 好了之後再看幾秒：不能接著卡死
-      await sleep(1500);
-      const { r, ms } = await ask(page, () => 1);
-      if (r === TIMEOUT) { add(pg, '入口', '按鈕好了之後頁面卡死', run, true); await shot(page, 'gate-' + lang); return; }
-      if (ms > PATIENCE) add(pg, '很慢', slowNote(ms), run);
-    }
-  } finally {
+  try { await fn(page, run); }
+  finally {
     for (const e of sink.errors) add(pg, '錯誤', e, run);
     for (const m of sink.missing) add(pg, '缺檔', m, run);
     for (const f of new Set(sink.fights)) add(pg, '搶字', f, run);
     await race(ctx.close(), 5000);
   }
 }
-
-// ---------- App 外殼（index.html）：主畫面要開得起來、叫得動 ----------
-async function checkShell(browser, base, o) {
-  const run = runName(o), pg = 'index.html（主畫面）';
-  const ctx = await newCtx(browser, o), sink = { errors: [], fights: [], missing: [] };
-  const page = await ctx.newPage();
-  watch(page, base, sink);
-  try {
+// 開場頁本身（App 裡的 os/Abyss.html 與登入前的 intro/）
+function checkGate(browser, base, lang, path) {
+  const o = { lang, tone: 'mist', size: [390, 844] }, pg = path + '（入口）';
+  return withPage(browser, base, o, pg, async (page, run) => {
+    const nav = await race(page.goto(base + path, { waitUntil: 'domcontentloaded', timeout: 25000 }), 30000);
+    if (nav === TIMEOUT || (nav && nav.__err)) { add(pg, '入口', '開場頁沒有載入', run, true); return; }
+    await waitGate(page, pg, run, 'gate-' + path + '-' + lang);
+  });
+}
+// ---------- 打開網站（index.html）：沒登入的人會被帶到開場，開場要能按 ----------
+// App 要登入才用得到；這裡不假裝登入（不放假帳號），所以檢查的是第一次來的人走的那條路：網站 → 開場 → 「輕觸，進入夢境」。
+// 如果哪天不用登入也能進主畫面（window.__yuwenLocal 出現），就改看主畫面開得起來、叫得動。
+function checkShell(browser, base, o) {
+  const pg = 'index.html（打開網站）';
+  return withPage(browser, base, o, pg, async (page, run) => {
     const nav = await race(page.goto(base + 'index.html', { waitUntil: 'domcontentloaded', timeout: 45000 }), 50000);
-    if (nav === TIMEOUT || (nav && nav.__err)) { add(pg, '主畫面', '沒有載入', run, true); return; }
+    if (nav === TIMEOUT || (nav && nav.__err)) { add(pg, '主畫面', '網站沒有載入', run, true); return; }
     const t0 = Date.now();
     for (;;) {
+      if (/\/intro\//.test(page.url())) { await waitGate(page, pg, run, 'shell-' + run); return; }
       const { r, ms } = await ask(page, () => !!window.__yuwenLocal);
-      if (r === TIMEOUT) { add(pg, '主畫面', '主畫面卡死（' + Math.round((PATIENCE + MORE) / 1000) + ' 秒沒有反應）', run, true); await shot(page, 'shell-' + run); return; }
+      if (r === TIMEOUT) { add(pg, '主畫面', '網站卡死（' + Math.round((PATIENCE + MORE) / 1000) + ' 秒沒有反應）', run, true); await shot(page, 'shell-' + run); return; }
       if (ms > PATIENCE) add(pg, '很慢', slowNote(ms), run);
       if (r === true) break;
-      if (Date.now() - t0 > 60000) { add(pg, '主畫面', '60 秒後主畫面還沒開好', run, true); await shot(page, 'shell-' + run); return; }
+      if (Date.now() - t0 > 60000) { add(pg, '主畫面', '60 秒後還沒有進到開場或主畫面', run, true); await shot(page, 'shell-' + run); return; }
       await sleep(1000);
     }
     await sleep(2500);
     const { r } = await ask(page, probe);
     if (r === TIMEOUT) { add(pg, '主畫面', '主畫面開好之後卡死', run, true); await shot(page, 'shell-' + run); return; }
     if (r && !r.__err && r.sw > r.iw + 1) { add(pg, '跑版', '畫面比螢幕寬（' + r.sw + ' > ' + r.iw + '）@' + o.size[0], run); await shot(page, 'shell-' + run); }
-  } finally {
-    for (const e of sink.errors) add(pg, '錯誤', e, run);
-    for (const m of sink.missing) add(pg, '缺檔', m, run);
-    for (const f of new Set(sink.fights)) add(pg, '搶字', f, run);
-    await race(ctx.close(), 5000);
-  }
+  });
 }
 
 // ---------- 跑 ----------
@@ -263,8 +288,8 @@ const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable
 const pages = pageList();
 const jobs = [];
 pages.forEach((pg, i) => combos(i).forEach((o) => jobs.push(() => checkPage(browser, base, pg, o))));
-if (!ONLY || ONLY.includes('gate')) for (const lang of LANGS) jobs.push(() => checkGate(browser, base, lang));
-if (!ONLY || ONLY.includes('shell')) SIZES.forEach((size, i) => jobs.push(() => checkShell(browser, base, { lang: LANGS[i % 2], tone: TONES[(i * 2) % 5], size, skipIntro: true })));
+if (!ONLY || ONLY.includes('gate')) for (const lang of LANGS) for (const path of ['os/Abyss.html', 'intro/index.html']) jobs.push(() => checkGate(browser, base, lang, path));
+if (!ONLY || ONLY.includes('shell')) SIZES.forEach((size, i) => jobs.push(() => checkShell(browser, base, { lang: LANGS[i % 2], tone: TONES[(i * 2) % 5], size })));
 const started = Date.now();
 let done = 0;
 console.log('檢查 ' + pages.length + ' 頁、共 ' + jobs.length + ' 次（同時 ' + JOBS + ' 個）…');
