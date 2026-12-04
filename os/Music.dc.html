@@ -141,18 +141,22 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
 /* 一起聽的訊號（星夜玻璃房間的頭像列、互動頁的頭像卡）：細線＋一顆在兩人之間來回的光點。只動 transform／opacity，只有同步中才跑 */
 .rsig{position:absolute;display:block;pointer-events:none}
 .rsig::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;margin-top:-.5px;background:linear-gradient(90deg,rgba(255,255,255,0),var(--sigl,var(--ra)) 14%,var(--ra) 86%,rgba(255,255,255,0));opacity:var(--sigop,1);transition:opacity .5s}
-.rsig:not([data-k="sync"])::before{background:repeating-linear-gradient(90deg,var(--rs) 0 3px,rgba(0,0,0,0) 3px 8px);-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 14%,#000 86%,rgba(0,0,0,0));mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 14%,#000 86%,rgba(0,0,0,0))}
+.rsig[data-k="idle"]::before{background:repeating-linear-gradient(90deg,var(--rs) 0 3px,rgba(0,0,0,0) 3px 8px);-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 14%,#000 86%,rgba(0,0,0,0));mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 14%,#000 86%,rgba(0,0,0,0))}
 .rsig-run{position:absolute;left:0;top:0;width:100%;height:100%;animation:rsigGo 3.4s cubic-bezier(.45,0,.55,1) infinite alternate}
 .rsig-run i{position:absolute;left:50%;top:50%;width:30px;height:6px;margin:-3px 0 0 -15px;border-radius:3px;background:radial-gradient(closest-side,#FFFFFF,var(--ra) 50%,rgba(255,255,255,0));transition:opacity .4s}
-.rsig:not([data-k="sync"]) .rsig-run i{opacity:0}
+.rsig[data-k="idle"] .rsig-run i{opacity:0}
+.rsig[data-k="pause"] .rsig-run{animation:none}.rsig[data-k="pause"] .rsig-run i{opacity:.45}
+/* 緩衝中：光點停在中間，慢慢地亮、暗 */
+.rsig[data-k="buf"] .rsig-run{animation:rsigBuf 1.8s ease-in-out infinite alternate}
 .rsig[data-calm="1"] .rsig-run{animation:none}
+@keyframes rsigBuf{0%{opacity:.25}100%{opacity:.9}}
 @keyframes rsigGo{0%{transform:translateX(-44%);opacity:0}14%{opacity:1}86%{opacity:1}100%{transform:translateX(44%);opacity:0}}
-@media (prefers-reduced-motion: reduce){.rsig-run{animation:none}}
-html.wk-lite .rsig-run{animation:none}
+@media (prefers-reduced-motion: reduce){.rsig .rsig-run{animation:none!important}}
+html.wk-lite .rsig .rsig-run{animation:none!important}
 .rsg-av{position:absolute;top:0;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Noto Serif TC',serif;font-size:20px;font-weight:700;box-sizing:border-box;box-shadow:0 0 0 1.5px rgba(255,255,255,.22),0 10px 22px -10px rgba(0,0,0,.75);transition:box-shadow .6s}
 .rsg-av[data-on="1"]{box-shadow:0 0 0 1.5px rgba(255,255,255,.4),0 0 0 6px var(--avr),0 10px 22px -10px rgba(0,0,0,.75)}
-.rsg-st{position:absolute;left:50%;top:38px;display:flex;align-items:center;gap:6px;height:22px;padding:0 10px 0 8px;border-radius:11px;transform:translateX(-50%);font-size:11.5px;font-weight:600;letter-spacing:.04em;color:var(--rk);background:var(--rq);box-shadow:inset 0 0 0 1px var(--rcb);white-space:nowrap}
-.rsg-st i{width:6px;height:6px;flex:none;border-radius:3px;background:var(--stc)}
+.rsg-q{position:absolute;left:0;right:0;top:40px;text-align:center;font-size:11.5px;line-height:16px;letter-spacing:.06em;color:var(--rs)}
+.rsr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .rsg-nm{position:absolute;top:62px;width:56px;text-align:center;font-size:11.5px;line-height:16px;color:var(--rs);white-space:nowrap;overflow:visible}
 .rsg-stat{position:absolute;left:-30px;right:-30px;top:86px;text-align:center;font-size:12px;line-height:18px;letter-spacing:.03em;color:var(--rs);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rsg-say{position:absolute;right:-8px;top:110px;max-width:236px;padding:8px 13px;border-radius:16px 6px 16px 16px;font-size:13px;line-height:19px;color:var(--rk);background:var(--rg);box-shadow:inset 0 0 0 1px var(--rgb),0 12px 26px -14px rgba(0,0,0,.7);z-index:2}
@@ -706,7 +710,7 @@ html.wk-lite .rsig-run{animation:none}
 
     <div style="position: absolute; left: 14px; right: 14px; top: 14px; z-index: 3; display: flex; align-items: center; gap: 8px">
       <button sc-camel-on-click="{{rm.min}}" aria-label="縮小視窗" class="gls" style="width: 42px; height: 42px; flex: none; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button>
-      <span style="flex: 1; min-width: 0; text-align: center"><b style="display: block; font-size: 16px">一起聽</b><span style="display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11.5px; color: var(--rs)"><span style="width: 6px; height: 6px; border-radius: 3px; background: {{rs.sig.dot}}"></span>{{rs.sig.top}}</span></span>
+      <span style="flex: 1; min-width: 0; text-align: center"><b style="display: block; font-size: 16px">一起聽</b></span>
       <button sc-camel-on-click="{{rs.bgPick}}" aria-label="換一起聽背景" class="gls" style="width: 42px; height: 42px; flex: none; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8"></path></svg></button>
       <button sc-camel-on-click="{{rs.open}}" aria-label="一起聽風格" class="gls" style="width: 42px; height: 42px; flex: none; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.1 0 1.7-.7 1.7-1.6 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-.9.8-1.6 1.7-1.6h2.2a4.4 4.4 0 0 0 4.4-4.4C21 6.6 17 3.5 12 3.5zM7.6 11.6h.01M9.7 7.6h.01M14.4 7.6h.01"></path></svg></button>
       <button sc-camel-on-click="{{rm.end}}" class="gls" style="height: 42px; padding: 0 14px; flex: none; border-radius: 21px; font-size: 13px; font-weight: 800; color: {{rs.endC}}">結束</button>
@@ -721,7 +725,8 @@ html.wk-lite .rsig-run{animation:none}
           <span aria-hidden="true" class="rsg-av" data-on="{{rs.sig.live}}" style="left: 0; background: {{rs.meBg}}; color: {{rs.meInk2}}; --avr: rgba(169,204,255,.55)">{{rs.meTxt}}</span>
           <span aria-hidden="true" class="rsg-av" data-on="{{rs.sig.live}}" style="right: 0; background: {{rs.thBg}}; color: {{rs.thInk2}}; --avr: {{rs.glow}}">{{rs.thTxt}}</span>
           <span aria-hidden="true" class="rsig" data-k="{{rs.sig.k}}" data-calm="{{rs.sig.calm}}" style="left: 64px; right: 64px; top: 22px; height: 12px; --sigop: {{rs.sig.op}}; --sigl: #A9CCFF"><span class="rsig-run" style="animation-play-state: {{rs.sig.run}}"><i></i></span></span>
-          <span class="rsg-st" style="--stc: {{rs.sig.dot}}"><i></i>{{rs.sig.txt}}</span>
+          <sc-if value="{{rs.sig.bufOn}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" class="rsg-q">緩衝中…</span></sc-if>
+          <span class="rsr" aria-live="polite">{{rs.sig.sr}}</span>
           <span aria-hidden="true" class="rsg-nm" style="left: 0">{{rs.sig.meName}}</span>
           <span aria-hidden="true" class="rsg-nm" style="right: 0">{{rs.sig.thName}}</span>
           <sc-if value="{{rs.sig.statOn}}" hint-placeholder-val="{{true}}"><span class="rsg-stat">{{rs.sig.stat}}</span></sc-if>
@@ -896,8 +901,7 @@ html.wk-lite .rsig-run{animation:none}
       <sc-if value="{{rs.L.ticket}}" hint-placeholder-val="{{false}}"><div>
         <div style="position: absolute; left: 18px; right: 18px; top: 80px; display: flex; align-items: center; gap: 10px">
           <span style="position: relative; width: 62px; height: 40px; flex: none"><span style="position: absolute; left: 0; top: 0"><span style="width: 40px; height: 40px; flex: none; border-radius: 50%; background: {{rs.meBg}}; color: {{rs.meInk2}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 14px; font-weight: 700; box-sizing: border-box; box-shadow: 0 0 0 2px var(--rpaper)">{{rs.meTxt}}</span></span><span style="position: absolute; left: 22px; top: 0"><span style="width: 40px; height: 40px; flex: none; border-radius: 50%; background: {{rs.thBg}}; color: {{rs.thInk2}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 14px; font-weight: 700; box-sizing: border-box; box-shadow: 0 0 0 2px var(--rpaper)">{{rs.thTxt}}</span></span></span>
-          <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">你與{{tg.name}}</b><span style="display: block; margin-top: 1px; font-size: 11.5px; color: var(--rs)">一起聽 · 正在共鳴</span></span>
-          <span style="height: 32px; padding: 0 10px; flex: none; border-radius: 4px; display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; border: 1px dashed var(--rsep); color: var(--rk)"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l7 2.8v5.4c0 4.4-3 7.6-7 9.3-4-1.7-7-4.9-7-9.3V6.3zM8.8 12.2l2.2 2.2 4.2-4.4"></path></svg>同步中</span>
+          <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">你與{{tg.name}}</b><span style="display: block; margin-top: 1px; font-size: 11.5px; color: var(--rs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{rs.sig.stat}}</span></span>
         </div>
         <div style="position: absolute; left: 18px; right: 18px; top: 134px; height: 282px; border-radius: 18px; background: var(--rpaper); box-shadow: 0 16px 34px -22px rgba(120,60,90,.55), inset 0 0 0 1px var(--rcb); -webkit-mask: radial-gradient(circle 11px at 0 196px, rgba(0,0,0,0) 10.5px, #000 11px) left / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 196px, rgba(0,0,0,0) 10.5px, #000 11px) right / 51% 100% no-repeat; mask: radial-gradient(circle 11px at 0 196px, rgba(0,0,0,0) 10.5px, #000 11px) left / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 196px, rgba(0,0,0,0) 10.5px, #000 11px) right / 51% 100% no-repeat">
           <div aria-hidden="true" style="position: absolute; inset: 7px; border-radius: 13px; border: 1px dashed var(--rsep); opacity: .7"></div>
@@ -955,7 +959,7 @@ html.wk-lite .rsig-run{animation:none}
         <span aria-hidden="true" style="position: relative; flex: 1; height: 40px"><span class="rsig" data-k="{{rs.sig.k}}" data-calm="{{rs.sig.calm}}" style="left: 0; right: 0; top: 14px; height: 12px; --sigop: {{rs.sig.op}}"><span class="rsig-run" style="animation-play-state: {{rs.sig.run}}"><i></i></span></span></span>
         <span style="width: 54px; height: 54px; flex: none; border-radius: 50%; background: {{rs.thBg}}; color: {{rs.thInk2}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 19px; font-weight: 700; box-sizing: border-box; box-shadow: 0 0 0 3px rgba(255,255,255,.12)">{{rs.thTxt}}</span>
       </div>
-      <div style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 11.5px; color: var(--rs)"><span>你 · 房主</span><span style="display: inline-flex; align-items: center; gap: 5px"><i aria-hidden="true" style="width: 6px; height: 6px; border-radius: 3px; background: {{rs.sig.dot}}"></i>{{tg.name}} · {{rs.sig.txt}}</span></div>
+      <div style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 11.5px; color: var(--rs)"><span>你 · 房主</span><span>{{tg.name}}<span class="rsr" aria-live="polite">{{rs.sig.sr}}</span></span></div>
       <div style="display: flex; align-items: baseline; justify-content: center; gap: 8px; margin-top: 6px"><span style="font-size: 12px; color: var(--rs)">本次一起聽時長</span><b style="font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: .04em">{{rm.dur}}</b></div>
     </div>
 
@@ -2314,13 +2318,12 @@ class Component extends DCLogic {
       fallOn: fall.length > 0, fall, spin,
       meBg, meInk2: ph.l ? 'rgba(0,0,0,0)' : '#06102A', meTxt: ph.l ? '' : '你',
       thBg, thInk2: ph.r ? 'rgba(0,0,0,0)' : tw ? tw.ink : '#F4F1FA', thTxt: ph.r ? '' : tw ? tw.mark : '?',
-      line: [{ idle: '等你點歌', buf: '緩衝中', sync: '同步中', pause: '已暫停' }[sk]].concat(parts).join(' · '),
+      line: (sk === 'buf' ? ['緩衝中…'] : []).concat(parts).join(' · '),   // 只放真的數字；狀態交給畫面（光點、播放鍵），緩衝中才寫字
       sig: {
         k: sk, txt: { idle: '等你點歌', buf: '緩衝中', sync: '同步中', pause: '已暫停' }[sk],
-        dot: sk === 'sync' ? (dark ? '#7FE3BD' : '#2E9B73') : sk === 'buf' ? (dark ? '#FFD9A8' : '#B9782E') : 'var(--rm)',
-        run: sk === 'sync' && !reduce ? 'running' : 'paused', calm: reduce ? '1' : '0', live: sk === 'sync' ? '1' : '0', busy: sk === 'buf' ? 1 : 0,
-        op: { sync: 1, buf: 0.7, pause: 0.5, idle: 0.36 }[sk], dash: sk === 'sync' ? 'none' : '2 5',
-        meName: '你', thName: name, top: R.min || !tw ? '' : k === 'glass' ? '你和' + name : { idle: '等你點歌', buf: '緩衝中', sync: '同步中', pause: '已暫停' }[sk] + ' · 你和' + name, stat: parts.join(' · '), statOn: parts.length > 0,
+        run: (sk === 'sync' || sk === 'buf') && !reduce ? 'running' : 'paused', calm: reduce ? '1' : '0', live: sk === 'sync' ? '1' : '0',
+        op: { sync: 1, buf: 0.6, pause: 0.42, idle: 0.3 }[sk], bufOn: sk === 'buf', sr: tw && sk === 'buf' ? '緩衝中' : '',
+        meName: '你', thName: name, stat: parts.join(' · '), statOn: parts.length > 0,
         sayOn: !!(s.say && tw), say: s.say || '',
         a11y: '你和' + name + '，' + { idle: '等你點歌', buf: '緩衝中', sync: '同步中', pause: '已暫停' }[sk] + (parts.length ? '，' + parts.join('，') : '')
       },
@@ -2332,7 +2335,7 @@ class Component extends DCLogic {
       shC: s.shuffle ? 'var(--ra)' : 'var(--rs)', arm: !so ? 2 : playing ? Math.round(22 + frac * 9) : 4,
       bal: s.eq.bal, balP: ((s.eq.bal + 100) / 2).toFixed(1), onBal: (e) => this.saveEq({ bal: Math.max(-100, Math.min(100, Math.round(+e.target.value))) }),
       no: p2(d.getMonth() + 1) + p2(d.getDate()), day: p2(d.getDate()), mon: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][d.getMonth()], md: (d.getMonth() + 1) + '/' + d.getDate(),
-      tape: this.rgba(acc, 0.55), say: lastThem ? lastThem.t : tw ? tw.say[0] : '一起聽歌吧。', gridPill: { idle: '等你點歌', buf: '緩衝中', sync: '同步播放中', pause: '已暫停' }[sk], okC: dark ? '#7FE3BD' : '#2E9B73',
+      tape: this.rgba(acc, 0.55), say: lastThem ? lastThem.t : tw ? tw.say[0] : '一起聽歌吧。', gridPill: sk === 'buf' ? '緩衝中…' : durTxt, okC: dark ? '#7FE3BD' : '#2E9B73',
       nightLbl: RS.night ? '切到日間' : '切到夜間',
       open: () => this.setState({ sheet: 'rstyle', sheetLast: 'rstyle' }),
       chat: () => { this.setRoom({ tab: 'chat', unread: false }); this.setState({ rv: 'talk' }); },
