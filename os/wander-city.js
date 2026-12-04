@@ -2819,13 +2819,22 @@
     mark('zones');
     // 界外：低細節的街廓，讓城市一路延伸到霧裡
     (function outskirts() {
-      var O = def.outer, b = def.bounds, s = 170, x, z, r = rng(4242);
+      var O = def.outer, b = def.bounds, s = 170, x, z, r = rng(4242), OH = def.outerHills || [];
+      /* 城外的山（def.outerHills：[[中心 x, z, 半徑 x, z, 高, 樹的數量]]）：盆地城市四周的山，山腳下不蓋街廓 */
+      function ohf(e) { return function (px, pz) { var dx = (px - e[0]) / (e[2] * 0.4), dz = (pz - e[1]) / (e[3] * 0.4); return Math.max(0, e[4] * Math.exp(-(dx * dx + dz * dz) / 2) * (0.85 + 0.15 * Math.sin(px * 0.011 + e[1] * 0.3) * Math.cos(pz * 0.013 + e[0] * 0.3)) - e[4] * 0.045); }; }
+      function inOH(px, pz) { for (var k = 0; k < OH.length; k++) { var e = OH[k], dx = (px - e[0]) / e[2], dz = (pz - e[1]) / e[3]; if (dx * dx + dz * dz < 1.08) return true; } return false; }
+      OH.forEach(function (e, k) {
+        var fn = ohf(e), rr = rng(977 + k), n = Math.round((e[5] == null ? 260 : e[5]) * (DET > 0.5 ? 1 : DET > 0 ? 0.5 : 0.25)), kinds = def.outerTrees || ['cedar', null, 'pine', null], i;
+        phill(fn, e[0] - e[2], e[1] - e[3], e[0] + e[2], e[1] + e[3], Math.max(30, Math.min(e[2], e[3]) / 12), shade(C.green, 0.9));
+        for (i = 0; i < n; i++) { var tx = e[0] + (rr() * 2 - 1) * e[2] * 0.8, tz = e[1] + (rr() * 2 - 1) * e[3] * 0.8, y = fn(tx, tz); if (y < 3) continue; htree(tx, tz, y, 11 + rr() * 7, 4.5 + rr() * 2.5, kinds[i % kinds.length]); }
+      });
       for (x = -O; x < O; x += s) for (z = -O; z < O; z += s) {
         var cx = x + s / 2, cz = z + s / 2; if (cx > b.x0 - 20 && cx < b.x1 + 20 && cz > b.z0 - 20 && cz < b.z1 + 20) continue;
+        if (OH.length && inOH(cx, cz)) continue;
         if (isWater(x + 12, z + 12) || isWater(x + s - 12, z + s - 12) || isWater(x + 12, z + s - 12) || isWater(x + s - 12, z + 12) || isWater(cx, cz)) continue;
         pslab(x + 9, z + 9, x + s - 9, z + s - 9, 0.15, C.walk);
         var n = 2 + Math.floor(r() * 3);
-        for (var i = 0; i < n; i++) { var w = 26 + r() * 60, d = 18 + r() * 40, bx = x + 14 + r() * (s - 28 - w), bz = z + 14 + r() * (s - 28 - d), fl = r() < 0.15 ? ri(r, 14, 30) : ri(r, 3, 9); pbox(bx, bz, bx + w, bz + d, 0.15, 0.15 + fl * 3.2, { st: ST.res, cl: CL.res, c: shade(pick(r, WALLS), 0.97 + r() * 0.05), seed: Math.floor(r() * 256), noMap: true }); }
+        for (var i = 0; i < n; i++) { var w = 26 + r() * 60, d = 18 + r() * 40, bx = x + 14 + r() * (s - 28 - w), bz = z + 14 + r() * (s - 28 - d), fl = def.outerLow ? ri(r, 2, 5) : r() < 0.15 ? ri(r, 14, 30) : ri(r, 3, 9); pbox(bx, bz, bx + w, bz + d, 0.15, 0.15 + fl * 3.2, { st: ST.res, cl: CL.res, c: shade(pick(r, WALLS), 0.97 + r() * 0.05), seed: Math.floor(r() * 256), noMap: true }); }
       }
     })();
 
@@ -2903,6 +2912,13 @@
     /* 路邊的東西（細節）：停在路邊的車、紅綠燈、公車亭、一排共享單車、步行街的花箱。
        全部用自己的亂數（位置算出來的），不佔用上面行道樹那一串，所以關掉細節時樹的位置不變 */
     if (DET > 0) (function furniture() {
+      (def.arcades || []).forEach(function (it) {   // 步行街上的拱廊骨架（def.arcades：[{ a, b, w, y, c }]）
+        var A = it.a, Bq = it.b, L = Math.hypot(Bq[0] - A[0], Bq[1] - A[1]), ux = (Bq[0] - A[0]) / L, uz = (Bq[1] - A[1]) / L, hw = (it.w || 10) / 2, y = it.y || 8.5, c = it.c || [226, 228, 230], k, n = Math.max(1, Math.round(L / 10));
+        for (k = 0; k <= n; k++) { var x = A[0] + (Bq[0] - A[0]) * k / n, zz = A[1] + (Bq[1] - A[1]) * k / n, lx = x - uz * hw, lz = zz + ux * hw, rx = x + uz * hw, rz = zz - ux * hw, wl = wp(lx, lz), wr = wp(rx, rz);
+          pole(wl[0], wl[1], 0.15, y, 0.14, c); pole(wr[0], wr[1], 0.15, y, 0.14, c); pbeam(lx, y, lz, x, y + 1.7, zz, 0.3, c); pbeam(x, y + 1.7, zz, rx, y, rz, 0.3, c);
+          if (k % 2 === 0) pglow(x, zz, y - 0.4, [250, 236, 200], 4.5, 6); if (k % 3 === 1) { pbox(x - 0.2, zz - 0.2, x + 0.2, zz + 0.2, y - 1.6, y - 0.7, { c: k % 2 ? [226, 80, 62] : [240, 232, 210], noMap: true }); } }
+        pbeam(A[0], y + 1.7, A[1], Bq[0], y + 1.7, Bq[1], 0.3, c); pbeam(A[0] - uz * hw, y, A[1] + ux * hw, Bq[0] - uz * hw, y, Bq[1] + ux * hw, 0.3, c); pbeam(A[0] + uz * hw, y, A[1] - ux * hw, Bq[0] + uz * hw, y, Bq[1] - ux * hw, 0.3, c);
+      });
       var CARC = [[228, 228, 224], [202, 205, 208], [78, 82, 90], [152, 160, 170], [178, 162, 152], [112, 130, 142], [216, 210, 198], [150, 60, 58]], BIKE = [[226, 196, 92], [110, 168, 196], [120, 184, 150]];
       function car(x, z, dx, dz, col) {   // 車身＋車廂（兩個盒子），沿著路的方向
         wbox(x, z, dx, dz, 2.1, 0.86, 0.24, 0.98, 0, col, M0, col, M0, 99, 99);
