@@ -567,7 +567,7 @@
         if (ready.length && r.map) return '<button type="button" class="wd-opt" data-region="' + esc(r.id) + '"><span class="t">' + esc(r.name) + '<small>' + nm + '</small></span><em class="go">' + ready.map(function (c) { return c.name; }).join('、') + ' 可以去 ›</em></button>';
         return '<div class="wd-opt wip"><span class="t">' + esc(r.name) + '<small>' + nm + '</small></span><em>製作中</em></div>';
       }).join('') +
-      '<p class="wd-hint" style="margin-top:8px">目前建好的城市：' + readyNames().join('、') + '。點「中國」可以在地圖上換城市。地球儀、其他城市、建築剖面、環境音、行李與機場的互動、平行世界存檔都還沒做，做好之前不會出現假的按鈕。</p>' +
+      '<p class="wd-hint" style="margin-top:8px">目前建好的城市：' + readyNames().join('、') + '。點有城市可以去的地區，可以在地圖上換城市。地球儀、其他城市、建築剖面、環境音、行李與機場的互動、平行世界存檔都還沒做，做好之前不會出現假的按鈕。</p>' +
       '<div class="wd-btns"><button class="wd-btn" data-new type="button">重新開始一趟旅行</button><button class="wd-btn pri" data-x type="button">好</button></div>';
     pop(h, {}, function (b) {
       if (b.dataset.region) { openRegion(b.dataset.region); return; }
