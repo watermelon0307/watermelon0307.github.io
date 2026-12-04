@@ -1851,7 +1851,7 @@ class Component extends DCLogic {
     if (this._ltDirty >= 10) this.ltSave();
   }
   ltSec(who) { return who && this.LT ? Math.floor(this.LT[who] || 0) : 0; }
-  ltTxt(sec) { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? h + ' 小時 ' + (m % 60) + ' 分鐘' : m + ' 分鐘'; }
+  ltTxt(sec) { sec = Math.floor(sec); if (sec < 60) return sec + ' 秒'; const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? h + ' 小時 ' + (m % 60) + ' 分鐘' : m + ' 分鐘'; }
   // ---------- 聲音：真正的 <audio> 是 os/adapters.js 建的（網易雲的歌）；這裡只加「淡入淡出」和「緩衝中」的狀態，不換播放流程 ----------
   // 不接 Web Audio（MediaElementSource）：網易雲的音檔是跨網域的，沒有 CORS 會變成無聲；iPhone 鎖屏時 AudioContext 會被停掉，背景播放就斷了。
   // iPhone／iPad 的 audio.volume 是唯讀（音量只能用實體鍵），所以淡入淡出只在電腦、Android 上有作用；iPhone 維持原本的行為。
@@ -2284,9 +2284,9 @@ class Component extends DCLogic {
     const ph = s.rph || { l: '', r: '' };
     const meBg = ph.l ? ucss(ph.l) : 'linear-gradient(135deg, #8FD3FF, #A68FFF)';
     const thBg = ph.r ? ucss(ph.r) : tw ? tw.color : 'linear-gradient(135deg, #6E6A8A, #9C8FB8)';
-    // 一起聽的總時長：真的播放的秒數（ltCount），不是開著房間的時間，也不拿示意紀錄來加；不滿一分鐘就不寫數字
+    // 一起聽的總時長：真的播放的秒數（ltCount），不是開著房間的時間，也不拿示意紀錄來加；不滿一分鐘就寫秒數（使用者要求：聽了就要顯示）
     const totalSec = this.ltSec(s.together);
-    const durTxt = totalSec >= 60 ? '一起聽了 ' + this.ltTxt(totalSec) : tw ? '剛開始一起聽' : '還沒有一起聽過';
+    const durTxt = totalSec >= 1 ? '一起聽了 ' + this.ltTxt(totalSec) : tw ? '剛開始一起聽' : '還沒有一起聽過';
     // 距離：只有使用者自己填了才顯示（不放假的數字）
     const distN = parseFloat(RS.dist);
     const distTxt = RS.showDist && isFinite(distN) && distN > 0 ? '相距 ' + RS.dist + ' 公里' : '';
