@@ -2280,6 +2280,18 @@
     setTimeout(() => check(true), 1500);
   })();
 
+  // ---------- 沒網路也打得開：頁面載好、閒下來之後，請 service worker 把外殼（主畫面、聊天要的檔案）整批存一份 ----------
+  // sw.js 的 yw-warm：只下載還沒存過、或一小時內沒確認過的；平常開機的網路不受影響
+  (() => {
+    try {
+      if (!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return;
+      const go = () => setTimeout(() => {
+        navigator.serviceWorker.ready.then((r) => { try { if (r.active) r.active.postMessage({ type: "yw-warm" }); } catch { /* 略過 */ } }, () => {});
+      }, 15000);
+      if (document.readyState === "complete") go(); else window.addEventListener("load", go, { once: true });
+    } catch { /* 略過 */ }
+  })();
+
   cover();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 60), { once: true });
   else setTimeout(boot, 60);

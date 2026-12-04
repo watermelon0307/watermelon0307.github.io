@@ -1294,12 +1294,13 @@ class Component extends DCLogic {
     this.later(() => this.tabIntoView(), 160);
     if (tab === 'material') this.later(() => this.genMap(), 60);
   }
-  componentDidUpdate(pp, ps) { if (!ps) return; pp = pp || {};
-    if (!ps) return;
-    const s = this.state;
+  componentDidUpdate(pp, ps) {
     // 草稿：主題一有變動（停手 0.6 秒）就記下來；跟套用中的一樣（剛套用、復原到底、捨棄）就清掉
-    const tj = JSON.stringify(s.tok);
-    if (tj !== this._draftJ || s.applied !== this._draftA) { this._draftJ = tj; this._draftA = s.applied; clearTimeout(this._dt); this._dt = setTimeout(() => this.writeDraft(), 600); }
+    // （dc-runtime 只傳 prevProps、沒有 prevState，所以要放在下面那行 if (!ps) return 之前）
+    const tj = JSON.stringify(this.state.tok);
+    if (tj !== this._draftJ || this.state.applied !== this._draftA) { this._draftJ = tj; this._draftA = this.state.applied; clearTimeout(this._dt); this._dt = setTimeout(() => this.writeDraft(), 600); }
+    if (!ps) return; pp = pp || {};
+    const s = this.state;
     if (s.mode === 'creator' && s.ctab === 'material') {
       const k = [s.mt.shape, s.mt.bevel, s.mt.thick].join('|');
       if (k !== this._mapKey && !this._mapPending) { this._mapPending = true; this.later(() => { this._mapPending = false; this.genMap(); }, 50); }

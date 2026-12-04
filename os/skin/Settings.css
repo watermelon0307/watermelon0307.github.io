@@ -3,6 +3,8 @@
    各列前面是 1.5px 的單色細線圖示（Settings.dc.html 的 .tile 不帶彩色底）。顏色全部用 kit.css 的變數，「夜」自動成立。
    DC 模板的版面寫在 inline style 上，所以這裡少數幾個地方要用 !important。 */
 html.wk #stroot { background: var(--wk-bg) !important; color: var(--wk-ink) !important; font-family: var(--wk-sans) !important; }
+/* 日文／中文換行不要把小字（ォ、ッ）或標點丟到行首；說明文字的最後一行不要只剩一個字 */
+html.wk #stroot { line-break: strict; text-wrap-style: pretty; }
 /* 子頁（從右邊推進來的那一層）：同一個底；頂部列捲動時是霧色的漸隱 */
 html.wk #stroot > div:has(> #stpage) { background: var(--wk-bg) !important; }
 html.wk #stroot > div:has(> #stpage) > div:first-child { background: linear-gradient(180deg, color-mix(in srgb, var(--wk-bg1) 94%, transparent) 62%, color-mix(in srgb, var(--wk-bg1) 0%, transparent)) !important; }

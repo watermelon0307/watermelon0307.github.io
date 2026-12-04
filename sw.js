@@ -1,36 +1,189 @@
 /* 餘溫的 service worker
-   只做四件事，不快取網站本身（index.html、os/ 每次都從網路拿，網站更新不會卡在舊版）：
-   1. 推播：每一則都跳通知（iPhone 規定不能靜默；內容只有「沈硯傳了一則訊息」這類固定的話）
-   2. 點通知：已經開著的餘溫就帶到前面、打開那段聊天；沒開就開一個新的
-   3. 推播服務換了訂閱：在這裡先重新訂閱，開著的頁面再把新的存到伺服器
-   4. 打開頁面時連不上網路：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁 */
+   1. 網站本身（外殼、主畫面、聊天……）：一律「先問網路」——每次打開都跟伺服器確認有沒有新版（沒變只回一個很小的 304），
+      有新版就用新版；只有連不上網路時，才拿這台裝置上次存下的那一份，所以沒網路也打得開主畫面、看得到聊天（聊天本身存在 IndexedDB）。
+      存的那份只在「連不上」時用，不會一直卡在舊版。快取的名字帶著 VERSION：換了這個檔案的規則就換 VERSION，舊的在 activate 時刪掉。
+   2. 推播：每一則都跳通知（iPhone 規定不能靜默；內容只有「沈硯傳了一則訊息」這類固定的話）
+   3. 點通知：已經開著的餘溫就帶到前面、打開那段聊天；沒開就開一個新的
+   4. 推播服務換了訂閱：在這裡先重新訂閱，開著的頁面再把新的存到伺服器
+   5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
+   只管同一個網站的 GET；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
+const VERSION = "2026-12-04a";            // 改了下面的規則或 SHELL 清單就換一個字
+const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
+const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
-const OFFLINE_URL = "./offline.html";
+const MAX_PAGES = 160;
+const FRESH_MS = 10 * 60 * 1000;          // 和 GitHub Pages 的 max-age=600 一樣：10 分鐘內存過的檔案（不是頁面本身）直接用，不再問
+const SCOPE = self.registration.scope;
+const OFFLINE_URL = new URL("offline.html", SCOPE).href;
+// 只存這些種類（音樂、影片、3D 模型太大，不存；存了也會擠到 IndexedDB 的空間）
+const KEEP = /\.(?:html|js|mjs|css|json|webmanifest|svg|png|webp|jpg|jpeg|gif|woff2?|wasm)$/i;
+const SHELL_LIST = [
+  "index.html", "offline.html", "manifest.webmanifest",
+  "yw-idn.js", "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-nl.js", "yw-tone.js", "yw-lock.js", "yw-voice-api.js", "yw-singlab-api.js", "yw-relay.js",
+  "neon-upgrade.css", "neon-rpg.css", "neon-iso25d.css", "neon-galgame.css", "yw-closet.css", "yw-discover.css", "yowen-id.css", "yw-audio.css", "yw-sing.css",
+  "yw-music-companion.css", "yw-call-monitor.css", "yw-call-l2d.css", "yw-theme-tokens.css", "yw-visual.css", "yw-cohab.css", "yw-native.css",
+  "neon-upgrade.js", "neon-rpg.js", "neon-iso25d.js", "neon-galgame.js", "yw-closet.js", "yowen-auth-config.js", "yowen-supabase.js", "yowen-id.js", "yw-cloud-save.js",
+  "yw-diag.js", "yw-official.js", "yw-ads-config.js", "yw-ads.js", "yw-notice.js", "yw-len.js", "yw-hans.js", "yw-music-account.js", "yw-ncm.js", "yw-audio.js", "yw-sing.js",
+  "yw-call-turn.js", "yw-call-monitor.js", "yw-call-l2d.js", "yw-voice-form.js", "yw-stt.js", "yw-voice-out.js", "yw-ring.js", "yw-pcstudio.js", "yw-discover.js",
+  "yw-city3d-guard.js", "yw-cohab.js", "yw-music-core.js", "yw-music-companion.js", "yw-native-runtime.js", "yw-device.js", "yw-device-web.js", "yw-device-iphone.js",
+  "yw-device-android.js", "yw-device-ios.js", "warmth-os.css", "warmth-os.js", "vendor/supabase-js.2.119.2.js",
+  "theme-studio/bootstrap.mjs", "theme-studio/studio.mjs", "theme-studio/core.mjs", "theme-studio/glass-runtime.mjs", "theme-studio/persistence.mjs",
+  "theme-studio/package.mjs", "theme-studio/runtime-bridge.mjs", "theme-studio/history.mjs", "theme-studio/materials/scene-provider.mjs",
+  "theme-studio/materials/webgl-renderer.mjs", "theme-studio/materials/scheduler.mjs", "theme-studio/materials/quality.mjs", "theme-studio/materials/svg-adapter.mjs",
+  "theme-studio/materials/shaders.mjs",
+  "os/island.css", "os/island.js", "os/phone-agent.js", "os/pet.js", "os/ost.js", "os/eats-bell.js", "os/eats-store.js", "os/eats-data.js", "os/eats-i18n.js",
+  // 開場（App 裡的那一份）
+  "os/Abyss.html", "os/abyss-bridge.js",
+  // 主畫面
+  "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
+  "os/icons.js", "os/adapters.js", "os/home-library.js", "os/skin/kit.css", "os/skin/motion.js",
+  "os/fonts/jost-300.woff2", "os/fonts/jost-400.woff2", "os/fonts/jost-500.woff2", "os/fonts/cormorant-garamond-300.woff2", "os/fonts/cormorant-garamond-400.woff2",
+  "avatars/jiangyu.svg", "avatars/gen.svg", "avatars/zero.svg", "avatars/shenyan.svg", "avatars/guwenzhou.svg", "avatars/jiangyubai.svg",
+  // 聊天
+  "os/Main.dc.html", "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles.js", "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
+  "os/chat-menu.css", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/wx.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js", "os/ocr.js",
+  "os/chat-plus.js", "os/stk-plus.js", "os/char-plus.js", "os/favorites.js", "os/chat-menu.js", "os/vn.js", "os/vn.css", "os/state-engine.js",
+  "os/Moments.dc.html", "os/skin/Moments.css",
+].map((p) => new URL(p, SCOPE).href);
+const IN_SHELL = new Set(SHELL_LIST);
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(OFFLINE_CACHE).then((c) => c.add(OFFLINE_URL)).catch(() => {}));
+  // 安裝時只存離線頁（很小）；整批外殼等頁面說「閒下來了」（yw-warm）才存，不跟開機搶網路
+  event.waitUntil(caches.open(SHELL).then((c) => c.add(OFFLINE_URL)).catch(() => {}));
 });
 self.addEventListener("activate", (event) => event.waitUntil((async () => {
-  try { const keys = await caches.keys(); await Promise.all(keys.filter((k) => k.startsWith("yw-offline-") && k !== OFFLINE_CACHE).map((k) => caches.delete(k))); } catch { /* 略過 */ }
-  try { if (self.registration.navigationPreload) await self.registration.navigationPreload.enable(); } catch { /* 略過 */ }
+  try {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => /^yw-(offline|shell|pages)-/.test(k) && k !== SHELL && k !== PAGES).map((k) => caches.delete(k)));
+  } catch { /* 略過 */ }
+  // 以前開過 navigation preload；現在頁面都由下面自己跟伺服器確認，留著會讓同一頁多下載一次
+  try { if (self.registration.navigationPreload) await self.registration.navigationPreload.disable(); } catch { /* 略過 */ }
   await self.clients.claim();
 })()));
 
-// 只管「打開頁面」：網路優先（用 navigation preload 不多等 service worker 開機），連不上才給離線頁；其他請求完全不經過這裡
+// 頁面閒下來時（外殼載好一陣子之後、開場頁的音樂下載完之後）叫一次：把外殼整批存起來，下次沒網路也打得開
+let warming = null, tight = false;
+const inflight = new Map();   // yw-warm 正在下載的：頁面剛好也要同一個檔案時，等它，不重複下載
+self.addEventListener("message", (event) => {
+  const d = event.data;
+  if (!d || d.type !== "yw-warm") return;
+  if (!warming) warming = warm().finally(() => { warming = null; });
+  event.waitUntil(warming);
+});
+async function warm() {
+  try {
+    const nav = self.navigator, c = nav && nav.connection;
+    if (c && c.saveData) return;   // 開了省流量：不預先下載，用過的照樣會存
+    const est = nav && nav.storage && nav.storage.estimate ? await nav.storage.estimate() : null;
+    tight = !!(est && est.quota && est.usage > est.quota * 0.8);
+    if (tight) return;   // 空間快滿了：不預先存（聊天資料在 IndexedDB，共用同一份空間，優先留給它）
+  } catch { /* 略過 */ }
+  const cache = await caches.open(SHELL);
+  let i = 0;
+  const one = async () => {
+    while (i < SHELL_LIST.length) {
+      const url = SHELL_LIST[i++];
+      try {
+        const hit = await cache.match(url, { ignoreVary: true });
+        if (hit && fresh(hit, 60 * 60 * 1000)) continue;   // 一小時內確認過的不再問
+        const job = fetch(url, hit ? { headers: cond(hit) } : { cache: "no-cache" }).then((res) => {
+          if (res.status === 200 && res.type === "basic" && !res.redirected) return cache.put(url, res);
+        });
+        inflight.set(url, job);
+        try { await job; } finally { inflight.delete(url); }
+      } catch { /* 這一個沒存到：下次再試 */ }
+    }
+  };
+  await Promise.all([one(), one(), one(), one()]);   // 同時最多 4 個，不把網路塞滿
+}
+
+// ---- 取資料 ----
+// 剛發現網站有新版（某一頁問伺服器拿到的是新的那份）：接下來兩分鐘，js／css 也都問過伺服器才用，不會新頁配舊程式
+let newAt = 0;
+const updating = () => Date.now() - newAt < 120000;
+const fresh = (res, ms) => { const d = Date.parse(res.headers.get("Date") || ""); return d > 0 && Date.now() - d < ms; };
+function cond(hit) {
+  const h = {}, et = hit.headers.get("ETag"), lm = hit.headers.get("Last-Modified");
+  if (et) h["If-None-Match"] = et; else if (lm) h["If-Modified-Since"] = lm;
+  return h;
+}
+async function lookup(url) {
+  const job = inflight.get(url);
+  if (job) await job.catch(() => {});
+  try {
+    const opt = { ignoreVary: true };
+    return (await (await caches.open(SHELL)).match(url, opt)) || (await (await caches.open(PAGES)).match(url, opt)) || null;
+  } catch { return null; }
+}
+async function keep(url, res) {
+  try {
+    const len = +(res.headers.get("Content-Length") || 0);
+    if (len > 12 * 1024 * 1024) return;
+    const shell = IN_SHELL.has(url), cache = await caches.open(shell ? SHELL : PAGES);
+    await cache.put(url, res);
+    if (!shell && tight) return;
+    if (!shell) { const ks = await cache.keys(); for (let k = 0; k < ks.length - MAX_PAGES; k++) await cache.delete(ks[k]); }
+  } catch { /* 空間不夠之類：不存，頁面照常 */ }
+}
+// 有存過：帶著 ETag 問伺服器（沒變＝304，用存的那份；變了＝新版，順便存起來）。沒存過：照一般方式拿。連不上：用存的那份。
+async function viaNet(event, url, req, hit) {
+  const res = hit ? await fetch(url, { headers: cond(hit), credentials: "same-origin" })
+    : req && !updating() ? await fetch(req) : await fetch(url, { cache: "no-cache", credentials: "same-origin" });
+  if (res.status === 304 && hit) return hit;
+  if (res.status === 200 && res.type === "basic" && !res.redirected && KEEP.test(new URL(url).pathname)) event.waitUntil(keep(url, res.clone()));
+  return res;
+}
+// 頁面重新包一次：網址列保持原本的（?from=intro 開機時要看）；內容已經解壓過，不帶原本的壓縮與長度標頭
+function asDoc(res, status) {
+  const h = new Headers(res.headers);
+  h.delete("Content-Encoding");
+  h.delete("Content-Length");
+  return new Response(res.body, { status: status || res.status, statusText: status ? "OK" : res.statusText, headers: h });
+}
+// 頁面（index.html、開場、os/ 的每個畫面）：每次都先問網路，連不上才用存的
+async function page(event, req, url) {
+  const key = url.origin + (url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname);   // ?from=intro、#… 都是同一份檔案
+  const hit = await lookup(key);
+  try {
+    const res = await viaNet(event, key, null, hit);
+    if (hit && res !== hit && res.status === 200) newAt = Date.now();
+    if (res.redirected || res.type !== "basic") return fetch(req);
+    return asDoc(res);
+  } catch {
+    const back = hit || (await caches.match(OFFLINE_URL, { cacheName: SHELL })) || (await caches.match(OFFLINE_URL, { cacheName: OFFLINE_CACHE }));
+    if (back) return asDoc(back, 200);
+    return new Response("現在連不上餘溫，請確認網路之後再打開一次。", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
+}
+// 其他檔案（js、css、圖）：10 分鐘內存過的直接用（和 Pages 的快取時間一樣），之後先問網路，連不上才用存的
+async function asset(event, req, url) {
+  const key = url.href, hit = await lookup(key);
+  if (hit && req.cache === "default" && fresh(hit, FRESH_MS) && !updating()) return hit;
+  const ask = hit && (req.cache === "default" || req.cache === "no-cache") ? hit : null;   // 頁面要求 reload 時照它的意思重新拿
+  try {
+    return await viaNet(event, key, ask ? null : req, ask);
+  } catch (err) {
+    const back = hit || (await caches.match(key, { ignoreSearch: true, ignoreVary: true }).catch(() => null));
+    if (back) return back;
+    throw err;
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.mode !== "navigate" || req.method !== "GET") return;
-  event.respondWith((async () => {
-    try {
-      const pre = await event.preloadResponse;
-      if (pre) return pre;
-      return await fetch(req);
-    } catch {
-      const hit = await caches.match(OFFLINE_URL, { cacheName: OFFLINE_CACHE });
-      return hit || new Response("現在連不上餘溫，請確認網路之後再打開一次。", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-    }
-  })());
+  if (req.method !== "GET" || req.headers.has("range")) return;   // 音樂、影片的分段下載不經過這裡
+  let url;
+  try { url = new URL(req.url); } catch { return; }
+  if (url.origin !== self.location.origin || !req.url.startsWith(SCOPE)) return;   // 外部的 API、字型、登入：不碰
+  if (url.pathname.endsWith("/sw.js")) return;
+  if (req.mode === "navigate") {
+    if (!/(\/|\.html)$/.test(url.pathname)) return;   // 不是頁面檔（例：/intro 會被轉到 /intro/）：交給瀏覽器
+    event.respondWith(page(event, req, url));
+    return;
+  }
+  if (!KEEP.test(url.pathname) || req.cache === "no-store" || req.cache === "only-if-cached") return;
+  event.respondWith(asset(event, req, url));
 });
 
 self.addEventListener("push", (event) => {

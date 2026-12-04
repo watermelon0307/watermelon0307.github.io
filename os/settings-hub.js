@@ -268,7 +268,7 @@
       '#stmain.sh-mode-f > [data-sh="device"]:not(.gc) { margin-top: 16px; }',
       '#stmain .sh-bar { display: none; }',
       '#stmain.sh-mode-f .sh-bar { display: flex; align-items: center; gap: 8px; margin: 16px 0 4px; }',
-      '.sh-bar b { font: 700 19px/1.3 var(--wk-serif); letter-spacing: .02em; color: var(--wk-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+      '.sh-bar b { min-width: 0; font: 700 19px/1.3 var(--wk-serif); letter-spacing: .02em; color: var(--wk-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: balance; }',   // 英文、日文的分類名比較長：折成兩行，不截掉
       '.sh-back { flex: none; display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 12px 0 8px; border: 0; border-radius: 17px; font: 500 14px/1 inherit; color: var(--wk-acc); background: var(--wk-acc-soft); cursor: pointer; }',
       '.sh-hub { margin-top: 20px; }',
       '.sh-search { position: relative; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px 0 16px; border-radius: 23px; color: var(--wk-ink-3); background: var(--wk-well); box-shadow: var(--wk-inset); }',
