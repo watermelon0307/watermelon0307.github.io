@@ -228,6 +228,7 @@ html.is-embed .toast { top: 14px; }
   var HD_SLOTS = [['sms', '消息'], ['phone', '電話'], ['chat', '聊天'], ['clock', '時鐘'], ['home', '主畫面背景'], ['chatbg', '聊天背景']];
   function hdOn() { return /^handdrawn/.test(cfg.style); }
   function hdPack() {
+    if (cfg.style === 'handdrawn3') return { home: 'wp25', homeN: 'wp26', chat: 'mintchoc', chatN: 'mintchoc_n', homeImg: 'art/mint/wall-home.svg', homeImgN: 'art/mint/wall-home-dark.svg', chatImg: 'art/mint/chat-tile.svg', chatImgN: 'art/mint/chat-tile-dark.svg', credit: '' };
     return cfg.style === 'handdrawn2'
       ? { home: 'wp13', homeN: 'wp14', chat: 'hdbun', chatN: 'hdbun_n', homeImg: 'art/handdrawn/wall-home.svg', homeImgN: 'art/handdrawn/wall-home-dark.svg', chatImg: 'art/handdrawn/chat-tile.svg', chatImgN: 'art/handdrawn/chat-tile-dark.svg', credit: '' }
       : { home: 'wp12', homeN: 'wp12', chat: 'hdgrey', chatN: 'hdgrey_n', homeImg: 'art/shenmo/home-wallpaper.webp', homeImgN: 'art/shenmo/home-wallpaper.webp', chatImg: 'art/shenmo/chat-background.webp', chatImgN: 'art/shenmo/chat-background.webp', credit: (I.STYLES.filter(function (x) { return x.id === 'handdrawn'; })[0] || {}).credit || '' };
@@ -265,7 +266,7 @@ html.is-embed .toast { top: 14px; }
       return '<div class="hds">' + th + '<b>' + esc(sl[1]) + '</b><button class="gbtn hdslot-btn" data-hdup="' + id + '">換成我自己的圖</button>' +
         (mine ? '<button class="gbtn hdslot-btn rst" data-hdreset="' + id + '">換回原本的</button>' : '') + '</div>';
     };
-    return '<div class="hdp gc"><div class="hdp-h"><b>手繪灰套裝</b>' + (P.credit ? '<small>' + esc(P.credit) + '</small>' : '<small>餘溫自己畫的小饅頭和小星星</small>') + '</div>' +
+    return '<div class="hdp gc"><div class="hdp-h"><b>' + (cfg.style === 'handdrawn3' ? '薄荷巧克力套裝' : '手繪灰套裝') + '</b>' + (P.credit ? '<small>' + esc(P.credit) + '</small>' : '<small>' + (cfg.style === 'handdrawn3' ? '餘溫自己畫的點點、條紋和小星星' : '餘溫自己畫的小饅頭和小星星') + '</small>') + '</div>' +
       '<div class="hdgrid">' + HD_SLOTS.map(slot).join('') + '</div>' +
       '<button class="gbtn bigbtn" data-hdwalls="1" style="font-size:13.5px">換上配套的桌布和聊天背景</button>' +
       '<p class="note">圖示換好要按「套用」；桌布和聊天背景點了就換。主畫面時鐘會自動換成粗襯線字（介面工作室 › 字體可以改）。<br>你自己的圖只存在這台裝置：圖示存在瀏覽器裡、不會上傳；桌布和聊天背景跟原本的「上傳桌布」存在一起，開了雲端存檔的話會跟著備份到你自己的帳號。</p></div>';

@@ -81,6 +81,7 @@
     { id: 'pixel', n: '像素', g: '像素藝術', desc: '線稿重新點陣化、描黑邊' },
     { id: 'handdrawn', n: '手繪灰', g: '手繪套裝', desc: '黑白灰手繪塗鴉：短信、電話、聊天、時鐘換成插畫，其他 App 是同一張點點灰紙；主畫面時鐘自動換成粗襯線字。插畫：@沉沉默animals（經作者同意使用）', credit: '插畫：@沉沉默animals（經作者同意使用）' },
     { id: 'handdrawn2', n: '手繪灰（原創）', g: '手繪套裝', desc: '同一套黑白灰塗鴉，插畫換成餘溫自己畫的圓滾滾小饅頭和小星星' },
+    { id: 'handdrawn3', n: '薄荷巧克力', g: '手繪套裝', desc: '薄荷綠配巧克力色：點點、條紋、小星星的底，奶油色圓章上是咖啡色線條；短信、電話、聊天、時鐘換成餘溫自己畫的插畫，另有成套的主畫面和聊天背景' },
     { id: 'dream', n: '開場主題', g: '開場主題', desc: '跟著開場動畫的主題：深藍夢境、蒸汽夢境、冬日奇蹟之樹、巧克力情書、薔薇夜宴的玻璃底座與細線圖示' }
   ];
   var SHAPES = [
@@ -234,9 +235,11 @@
   // ---------- 手繪灰套裝：四個 App 用畫好的插畫（os/art/handdrawn/），其他 App 用同一張點點灰紙＋炭黑粗線 ----------
   // handdrawn＝作者 @沉沉默animals 同意使用的插畫（os/art/shenmo/）；handdrawn2＝餘溫自己畫的（os/art/handdrawn/）
   var HD_BASE = (function () { try { var s = document.currentScript && document.currentScript.src; return new URL('art/', s || location.href).href; } catch (e) { return 'art/'; } })();
+  var MINT_PLATE = 'M42 12H86A30 30 0 0 1 116 42V86A30 30 0 0 1 86 116H42A30 30 0 0 1 12 86V42A30 30 0 0 1 42 12Z';   // 薄荷巧克力：圓潤的糖果方塊
   var HD_PACKS = {
     handdrawn: { dir: 'shenmo/', art: { sms: 'message.webp', phone: 'phone.webp', chat: 'chat.webp', clock: 'clock.webp' } },
-    handdrawn2: { dir: 'handdrawn/', art: { sms: 'icon-messages.svg', phone: 'icon-phone.svg', chat: 'icon-chat.svg', clock: 'icon-clock.svg' } }
+    handdrawn2: { dir: 'handdrawn/', art: { sms: 'icon-messages.svg', phone: 'icon-phone.svg', chat: 'icon-chat.svg', clock: 'icon-clock.svg' } },
+    handdrawn3: { dir: 'mint/', art: { sms: 'icon-messages.svg', phone: 'icon-phone.svg', chat: 'icon-chat.svg', clock: 'icon-clock.svg' } }
   };
   // 和插畫圖示同一個手繪底板（抖動的圓角方）
   var HD_PLATE = 'M90 11C93 12 95 12 97 13C99 13 101 14 103 16C105 17 107 18 108 20C110 21 111 23 112 25C114 27 115 29 115 31C116 33 116 35 116 38C116 41 116 47 116 51C116 55 116 60 116 64C116 68 116 73 116 77C116 81 116 87 116 90C116 93 115 95 115 97C114 99 113 101 112 103C111 105 110 107 108 108C107 110 105 111 103 112C101 113 99 114 97 114C94 115 93 115 90 115C87 115 81 115 77 115C73 115 68 115 64 115C60 115 55 115 51 115C47 115 41 116 38 116C35 116 33 116 31 116C29 115 27 114 25 113C22 112 20 111 19 109C17 108 16 106 14 104C13 102 12 99 12 97C11 95 11 93 11 90C11 87 11 81 11 77C12 73 12 68 12 64C12 60 12 55 12 51C12 47 12 41 12 38C12 35 13 34 13 31C14 29 15 27 16 25C17 24 19 22 20 20C22 19 24 17 25 16C27 15 29 14 31 13C34 13 35 12 38 12C41 12 47 12 51 12C55 11 60 11 64 11C68 11 73 11 77 11C81 11 87 11 90 11Z';
@@ -380,6 +383,22 @@
       return { defs: defs, body: body };
     },
     handdrawn2: function (app, P) { return DRAW.handdrawn(app, P); },
+    // 薄荷巧克力：四種底紋輪流（巧克力點點、薄荷條紋、小星星、咖啡底薄荷點點），中間奶油色圓章＋咖啡色線條
+    handdrawn3: function (app, P) {
+      var MI = '#BFE6DA', PA = '#E3F4EE', CH = '#5A3A2C', C2 = '#7A5442', k = app.d.length % 4, pat;
+      var star = function (cx, cy, r, c) { var d = ''; for (var i = 0; i < 10; i++) { var rr = i % 2 ? r * 0.45 : r, a = (-90 + i * 36) * Math.PI / 180; d += (i ? 'L' : 'M') + f(cx + rr * Math.cos(a)) + ',' + f(cy + rr * Math.sin(a)); } return '<path d="' + d + 'Z" fill="' + c + '" stroke="' + c + '" stroke-width="' + f(r * 0.35) + '" stroke-linejoin="round"/>'; };
+      if (k === 0) pat = '<rect width="16" height="16" fill="' + PA + '"/><circle cx="4" cy="4" r="2.6" fill="' + CH + '"/><circle cx="12" cy="12" r="2.6" fill="' + CH + '"/>';
+      else if (k === 1) pat = '<rect width="18" height="8" fill="' + MI + '"/><rect width="9" height="8" fill="' + PA + '"/>';
+      else if (k === 2) pat = '<rect width="40" height="40" fill="' + PA + '"/>' + star(8, 9, 4.2, CH) + star(29, 14, 3.2, '#fff') + star(19, 30, 3.6, '#A9B4B0') + star(36, 34, 2.6, C2);
+      else pat = '<rect width="18" height="18" fill="' + C2 + '"/><circle cx="4.5" cy="4.5" r="3.4" fill="' + MI + '"/><circle cx="13.5" cy="13.5" r="3.4" fill="' + MI + '"/>';
+      var pw = k === 1 ? '18" height="8' : k === 2 ? '40" height="40' : k === 3 ? '18" height="18' : '16" height="16';
+      var defs = '<pattern id="mp" width="' + pw + '" patternUnits="userSpaceOnUse">' + pat + '</pattern><filter id="ms" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="1.6" flood-color="' + CH + '" flood-opacity=".28"/></filter>';
+      var body = '<path d="' + MINT_PLATE + '" fill="url(#mp)"/>' +
+        '<circle cx="64" cy="66" r="31" fill="#FFFBF3" stroke="' + CH + '" stroke-width="2.4" filter="url(#ms)"/>' +
+        glyph(app, P.scale * 0.72, 'fill="none" stroke="' + CH + '" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"') +
+        '<path d="' + MINT_PLATE + '" fill="none" stroke="' + CH + '" stroke-width="2.6"/>';
+      return { defs: defs, body: body };
+    },
     mono: function (app, P, H, shape, dark) {
       var bg = dark ? '#0E0E10' : '#FAFAF7', ink = dark ? '#F4F4F2' : '#141416';
       var body = (shape ? '<path d="' + shape + '" fill="' + bg + '"/><path d="' + shape + '" fill="none" stroke="' + ink + '" stroke-opacity=".18" stroke-width="1.2"/>' : '') +
@@ -560,14 +579,15 @@
   function imageSvg(id, url, per, cfg) {
     var app = APPS[id], H = baseHue(app, cfg, per), frame = per.frame || 'shape', border = per.border || 'none';
     var hd = /^handdrawn/.test(per.style || cfg.style || '');   // 手繪灰：自己的圖也裁成同一個手繪底板、描同樣的炭黑邊
-    var sd = hd ? HD_PLATE : shapeD(cfg.shape === 'none' ? 'squircle' : cfg.shape, 10);
+    var mint = (per.style || cfg.style) === 'handdrawn3';
+    var sd = hd ? (mint ? MINT_PLATE : HD_PLATE) : shapeD(cfg.shape === 'none' ? 'squircle' : cfg.shape, 10);
     var defs = COMMON_DEFS + '<clipPath id="cp"><path d="' + sd + '"/></clipPath><filter id="ds" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity="' + (0.2 + 0.35 * cfg.shadow) + '"/></filter>' +
       '<filter id="stk" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="5" result="d"/><feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="w"/><feDropShadow in="w" dx="0" dy="2.5" stdDeviation="2.5" flood-color="#000" flood-opacity=".35" result="ws"/><feMerge><feMergeNode in="ws"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
     var body;
     if (frame === 'free') {
       body = '<g filter="url(#' + (border === 'white' ? 'stk' : 'ds') + ')"><image href="' + url + '" x="6" y="6" width="116" height="116" preserveAspectRatio="xMidYMid meet"/></g>';
     } else {
-      body = '<g filter="url(#ds)"><path d="' + sd + '" fill="#fff"/></g><image href="' + url + '" x="10" y="10" width="108" height="108" preserveAspectRatio="xMidYMid slice" clip-path="url(#cp)"/>' + borderSvg(border, sd, H[0]) + (hd ? '<path d="' + sd + '" fill="none" stroke="#2B2B2B" stroke-width="3" stroke-linejoin="round"/>' : '');
+      body = '<g filter="url(#ds)"><path d="' + sd + '" fill="#fff"/></g><image href="' + url + '" x="10" y="10" width="108" height="108" preserveAspectRatio="xMidYMid slice" clip-path="url(#cp)"/>' + borderSvg(border, sd, H[0]) + (hd ? '<path d="' + sd + '" fill="none" stroke="' + (mint ? '#5A3A2C' : '#2B2B2B') + '" stroke-width="' + (mint ? 2.6 : 3) + '" stroke-linejoin="round"/>' : '');
     }
     return { defs: defs, body: body };
   }
