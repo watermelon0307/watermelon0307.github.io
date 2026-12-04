@@ -50,6 +50,7 @@ const SHELL_LIST = [
   "os/Moments.dc.html", "os/skin/Moments.css",
 ].map((p) => new URL(p, SCOPE).href);
 const IN_SHELL = new Set(SHELL_LIST);
+const ROOT_DOC = new URL("index.html", SCOPE).href;
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -83,7 +84,7 @@ async function warm() {
     tight = !!(est && est.quota && est.usage > est.quota * 0.8);
     if (tight) return;   // 空間快滿了：不預先存（聊天資料在 IndexedDB，共用同一份空間，優先留給它）
   } catch { /* 略過 */ }
-  const cache = await caches.open(SHELL);
+  const cache = await shellCache();
   let i = 0;
   const one = async () => {
     while (i < SHELL_LIST.length) {
@@ -91,6 +92,10 @@ async function warm() {
       try {
         const hit = await cache.match(url, { ignoreVary: true });
         if (hit && fresh(hit, 60 * 60 * 1000)) continue;   // 一小時內確認過的不再問
+        if (!hit && url === ROOT_DOC) {   // 這一頁剛從「/」打開（還沒經過這裡）：瀏覽器手上那份就是 index.html，不再下載一次
+          const r = await fetch(SCOPE, { cache: "only-if-cached", mode: "same-origin" }).catch(() => null);
+          if (r && r.status === 200 && r.type === "basic" && fresh(r, FRESH_MS)) { await cache.put(url, r); continue; }
+        }
         const job = fetch(url, hit ? { headers: cond(hit) } : { cache: "no-cache" }).then((res) => {
           if (res.status === 200 && res.type === "basic" && !res.redirected) return cache.put(url, res);
         });
@@ -112,12 +117,15 @@ function cond(hit) {
   if (et) h["If-None-Match"] = et; else if (lm) h["If-Modified-Since"] = lm;
   return h;
 }
+let shellC = null, pagesC = null;
+const shellCache = () => shellC || (shellC = caches.open(SHELL).catch((e) => { shellC = null; throw e; }));
+const pagesCache = () => pagesC || (pagesC = caches.open(PAGES).catch((e) => { pagesC = null; throw e; }));
 async function lookup(url) {
   const job = inflight.get(url);
   if (job) await job.catch(() => {});
   try {
     const opt = { ignoreVary: true };
-    return (await (await caches.open(SHELL)).match(url, opt)) || (await (await caches.open(PAGES)).match(url, opt)) || null;
+    return (await (await shellCache()).match(url, opt)) || (await (await pagesCache()).match(url, opt)) || null;
   } catch { return null; }
 }
 async function keep(url, res) {
@@ -125,7 +133,7 @@ async function keep(url, res) {
     if (url.startsWith(NO_KEEP)) return;
     const len = +(res.headers.get("Content-Length") || 0);
     if (len > 12 * 1024 * 1024) return;
-    const shell = IN_SHELL.has(url), cache = await caches.open(shell ? SHELL : PAGES);
+    const shell = IN_SHELL.has(url), cache = await (shell ? shellCache() : pagesCache());
     await cache.put(url, res);
     if (!shell && tight) return;
     if (!shell) { const ks = await cache.keys(); for (let k = 0; k < ks.length - MAX_PAGES; k++) await cache.delete(ks[k]); }
@@ -140,7 +148,8 @@ async function viaNet(event, url, req, hit) {
   return res;
 }
 // 頁面重新包一次：網址列保持原本的（?from=intro 開機時要看）；內容已經解壓過，不帶原本的壓縮與長度標頭
-function asDoc(res, status) {
+function asDoc(res, status, same) {
+  if (same && !status) return res;   // 網址本來就一樣：直接交回，不用重新包
   const h = new Headers(res.headers);
   h.delete("Content-Encoding");
   h.delete("Content-Length");
@@ -150,11 +159,12 @@ function asDoc(res, status) {
 async function page(event, req, url) {
   const key = url.origin + (url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname);   // ?from=intro、#… 都是同一份檔案
   const hit = key.startsWith(NO_KEEP) ? null : await lookup(key);
+  const same = req.url.split("#")[0] === key;
   try {
     let res;
     if (hit) {   // 存過：帶著 ETag 問（沒變＝304，用存的這份）
       res = await fetch(key, { headers: cond(hit), credentials: "same-origin" });
-      if (res.status === 304) return asDoc(hit);
+      if (res.status === 304) return asDoc(hit, 0, same);
       if (res.redirected || res.type !== "basic") return fetch(req);
       if (res.status === 200) newAt = Date.now();   // 頁面有新版：接下來的 js／css 也都重問
     } else {     // 沒存過：照一般的方式拿（用得到瀏覽器自己的快取）
@@ -162,7 +172,7 @@ async function page(event, req, url) {
       if (res.type !== "basic") return res;   // 轉址之類：原樣交回
     }
     if (res.status === 200 && !key.startsWith(NO_KEEP)) event.waitUntil(keep(key, res.clone()));
-    return asDoc(res);
+    return asDoc(res, 0, same);
   } catch {
     const back = hit || (await caches.match(OFFLINE_URL, { cacheName: SHELL })) || (await caches.match(OFFLINE_URL, { cacheName: OFFLINE_CACHE }));
     if (back) return asDoc(back, 200);

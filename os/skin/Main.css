@@ -43,3 +43,21 @@ html.wk .wos-chatnav > .wk-cap { border-radius: 24px; background: var(--c-acc-so
 /* ── 聊天室頂欄 ── */
 /* 好感度膠囊只有 30px 高：上下各補 7px 的觸控範圍（左右不補，旁邊緊貼著別的按鈕） */
 html.wk .cr-room .cr-aff::after { content: ""; position: absolute; inset: -7px 0; }
+
+/* ── 聊天室和蓋在它上面的層 ──
+   頂欄與輸入列在模板裡是 z-index: 3，但聊天室停好的時候 transform 是 none、不是自己一層，
+   所以這兩條會穿到後面才畫的層上面：通話卡的遮罩蓋不到它們；「心情與好感」那一頁自己的標題和「回到聊天」被聊天室頂欄壓住、點不到。
+   讓聊天室自己成一層（isolation 只管疊放順序：不是 transform／filter，不影響裡面的捲動，也不會變成 fixed 的定位基準）。 */
+html.wk .cr-room { isolation: isolate; }
+
+/* ── 心情與好感（從好感度膠囊打開的那一頁）── */
+/* 小字：模板寫死 10–10.5px（inline，蓋掉了 chat-styles.css 給 .kick 的 12.5px／.04em）→ 小標照 chat-styles.css 的意思，其餘 11px */
+html.wk .mn-sm { font-size: 11px !important; }
+html.wk .mn-sm.mn-trk { letter-spacing: .08em !important; }
+html.wk .kick.mn-sm { font-size: 12.5px !important; letter-spacing: .04em !important; }
+/* 心情日曆的日期：模板寫死「過去＝亮色、未來＝暗藍」（原本給深色頁用），淺色排版上過去的日子看不見、未來的反而比較深
+   → 過去用墨色、未來用淡墨色；今天與選中的底、外框用排版的變數 */
+html.wk:not(.wos-skin) .mn-day[style*="rgb(234, 241, 255)"] { color: var(--c-ink) !important; }
+html.wk:not(.wos-skin) .mn-day[style*="rgb(78, 95, 134)"] { color: var(--c-ink-3) !important; }
+html.wk:not(.wos-skin) .mn-day[style*="255, 255, 255, 0.08"] { background: var(--c-fill-2) !important; }
+html.wk:not(.wos-skin) .mn-day[aria-pressed="true"] { background: var(--c-acc-soft) !important; box-shadow: inset 0 0 0 1.5px var(--c-acc) !important; }
