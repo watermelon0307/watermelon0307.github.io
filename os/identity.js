@@ -787,9 +787,26 @@
     return Promise.race([p.then(noop, noop), new Promise(function (r) { setTimeout(r, 2500); })]);
   }
 
-  function submitCreate() {
+  // 複製「有上鎖」的身分：伺服器要來源身分的 PIN（p_pin），建立前先問
+  function clonePinSheet(src) {
+    openSheet('<div class="idn-sh-avs">' + av(src, 56) + '</div><h3>複製「' + esc(src.nickname) + '」需要 PIN</h3>' +
+      '<p class="idn-sh-p">這個身分有上鎖。複製會帶走它的個人資料與人設，請先輸入它目前的 PIN。15 分鐘內錯 5 次會暫時鎖住。</p>' +
+      pinField('「' + esc(src.nickname) + '」的 PIN', 'data-sh="pin"') +
+      '<div class="idn-msg" data-sh="msg" role="alert"></div>' +
+      '<div class="idn-sh-btns"><button type="button" class="idn-btn ghost" data-a="shclose">取消</button><button type="button" class="idn-btn" data-a="shbtn" data-k="ok">' + svg(IC.spark) + '建立身分</button></div>', {
+      ok: function (sh, btn) {
+        var pin = (sh.querySelector('[data-sh="pin"]').value || '').trim();
+        if (!/^\d{4,8}$/.test(pin)) { shMsg(sh, 'PIN 是 4–8 位數字'); return; }
+        btn.disabled = true; btn.innerHTML = '<i class="idn-spin"></i>建立中…';
+        submitCreate(pin, sh, btn);
+      }
+    });
+  }
+  function submitCreate(srcPin, psh, pbtn) {
     var D = S.draft; if (!D || S.busy.create) return;
-    for (var i = 0; i < 5; i++) { var er = stepError(D, i); if (er) { D.step = i; draftSave(true); render(); view.scrollTop = 0; toast(er, 'bad'); return; } }
+    for (var i = 0; i < 5; i++) { var er = stepError(D, i); if (er) { if (psh) closeSheet(true); D.step = i; draftSave(true); render(); view.scrollTop = 0; toast(er, 'bad'); return; } }
+    var cs = D.tpl === 'clone' ? cloneSrc(D) : null;
+    if (cs && cs.has_pin && !srcPin) { clonePinSheet(cs); return; }
     S.busy.create = true; rerenderKeep();
     var pin = D.lock ? S.pin : '';
     var src = copySource(D), srcId = src && src.identity_id;
@@ -799,7 +816,8 @@
       p_avatar: safeImg(D.avatar) || (D.tpl === 'clone' ? '' : null), p_cover: safeImg(D.cover) || (D.tpl === 'clone' ? '' : null),
       p_bio: String(D.bio || '').trim() || (D.tpl === 'clone' ? '' : null),
       p_profile: cleanProfile(D.profile), p_privacy: { mode: D.mode || 'private', lock: false }, p_settings: {},
-      p_clone_from: D.tpl === 'clone' && D.clone ? D.clone : null
+      p_clone_from: D.tpl === 'clone' && D.clone ? D.clone : null,
+      p_pin: cs && srcPin ? srcPin : null
     };
     var warn = [];
     safetySync().then(function () { return I.rpc('create', args); }).then(function (d) {
@@ -823,6 +841,10 @@
     }, function (e) {
       S.busy.create = false;
       var c = e && e.code;
+      // 來源身分的 PIN 錯：留在 PIN 面板顯示剩餘次數；快取不知道來源有 PIN：改問 PIN
+      if (pinErr(e) && psh && SH) { rerenderKeep(); if (pbtn) { pbtn.disabled = false; pbtn.innerHTML = svg(IC.spark) + '建立身分'; } shMsg(psh, errMsg(e)); pinRetry(psh, '[data-sh="pin"]'); return; }
+      if (c === 'IDN_PIN' && cs && !srcPin) { rerenderKeep(); clonePinSheet(cs); return; }
+      if (psh) closeSheet(true);
       if (c === 'IDN_HANDLE_TAKEN' || c === 'IDN_HANDLE_BAD') {
         HC.v = D.handle; HC.s = c === 'IDN_HANDLE_TAKEN' ? 'taken' : 'bad';
         D.step = 2; draftSave(true); render(); view.scrollTop = 0; toast(errMsg(e), 'bad'); return;
@@ -950,7 +972,9 @@
       (!prim && d.status === 'archived' ? navRow('data-a="unarchive" data-id="' + esc(d.identity_id) + '"', IC.archive, '解除封存', '') : '') +
       '</div>';
     h += kick('資料') + '<div class="idn-glass idn-list">' +
-      navRow('data-a="export" data-id="' + esc(d.identity_id) + '"', IC.dl, '匯出資料', '下載 JSON：身分資料＋這台裝置上的資料') +
+      // 上鎖的身分：要先用 PIN 切換進去才能匯出（匯出會帶走這台裝置上它的聊天等資料）
+      (locked(d) && !act ? '<div class="idn-row idn-nav static"><span class="idn-nav-ic">' + svg(IC.lock) + '</span><span class="idn-row-tx"><b>匯出資料</b><small>這個身分有上鎖，要先切換進去（輸入 PIN）才能匯出</small></span></div>'
+        : navRow('data-a="export" data-id="' + esc(d.identity_id) + '"', IC.dl, '匯出資料', '下載 JSON：身分資料＋這台裝置上的資料')) +
       '<div class="idn-row idn-nav static"><span class="idn-nav-ic">' + svg(IC.disk) + '</span><span class="idn-row-tx"><b>這台裝置上的資料</b><small>這個身分在本機 localStorage 的大小（不含 IndexedDB）</small></span><b class="idn-val">' + fmtBytes(size) + '</b></div>' +
       '</div><p class="idn-fine left">匯出的檔案只包含「這台裝置」上的資料；在其他裝置上的聊天與記憶不在裡面。</p>';
     h += kick('刪除');
@@ -985,27 +1009,55 @@
       toast(errMsg(e), 'bad');
     });
   }
-  function pinSheet(d) {
-    openSheet('<div class="idn-sh-avs">' + av(d, 56) + '</div><h3>' + (locked(d) ? '變更' : '設定') + '「' + esc(d.nickname) + '」的 PIN</h3>' +
-      '<p class="idn-sh-p">切換到這個身分前要輸入這組 PIN。15 分鐘內錯 5 次會暫時鎖住。</p>' +
-      '<label class="idn-field"><span>新的 PIN</span><input class="idn-in pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password" maxlength="8" data-sh="p1" placeholder="4–8 位數字"></label>' +
+  // PIN 輸入框（伺服器規定：已經有 PIN 的身分，變更／取消 PIN、刪除、永久刪除、複製都要先輸入目前的 PIN）
+  function pinField(label, attr, ac) {
+    return '<label class="idn-field"><span>' + label + '</span><input class="idn-in pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="' + (ac || 'off') + '" maxlength="8" ' + attr + ' placeholder="4–8 位數字"></label>';
+  }
+  function pinErr(e) { return !!(e && (e.code === 'IDN_PIN' || e.code === 'IDN_PIN_LOCKED')); }
+  function pinRetry(sh, sel) { var el = sh && sh.querySelector(sel); if (el) { el.value = ''; try { el.focus(); } catch (er) { /* 略過 */ } } }
+  function pinSheet(d, opt) {
+    opt = opt || {};
+    var needOld = !!(d.has_pin || opt.needOld);
+    openSheet('<div class="idn-sh-avs">' + av(d, 56) + '</div><h3>' + (needOld ? '變更' : '設定') + '「' + esc(d.nickname) + '」的 PIN</h3>' +
+      '<p class="idn-sh-p">' + (needOld ? '要先輸入目前的 PIN 才能換成新的。' : '') + '切換到這個身分前要輸入這組 PIN。15 分鐘內錯 5 次會暫時鎖住。</p>' +
+      (needOld ? pinField('目前的 PIN', 'data-sh="old"') : '') +
+      pinField('新的 PIN', 'data-sh="p1"', 'new-password') +
       '<label class="idn-field"><span>再輸入一次</span><input class="idn-in pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password" maxlength="8" data-sh="p2" placeholder="再輸入一次"></label>' +
       '<div class="idn-msg" data-sh="msg" role="alert"></div>' +
       '<div class="idn-sh-btns"><button type="button" class="idn-btn ghost" data-a="shclose">取消</button><button type="button" class="idn-btn" data-a="shbtn" data-k="ok">' + svg(IC.lock) + '儲存 PIN</button></div>', {
       ok: function (sh, btn) {
+        var o = needOld ? sh.querySelector('[data-sh="old"]').value.trim() : null;
         var a = sh.querySelector('[data-sh="p1"]').value.trim(), b = sh.querySelector('[data-sh="p2"]').value.trim();
-        if (!/^\d{4,8}$/.test(a)) { shMsg(sh, 'PIN 要是 4–8 位數字'); return; }
-        if (a !== b) { shMsg(sh, '兩次輸入的 PIN 不一樣'); return; }
+        if (needOld && !/^\d{4,8}$/.test(o)) { shMsg(sh, '請先輸入目前的 PIN（4–8 位數字）'); return; }
+        if (!/^\d{4,8}$/.test(a)) { shMsg(sh, '新的 PIN 要是 4–8 位數字'); return; }
+        if (a !== b) { shMsg(sh, '兩次輸入的新 PIN 不一樣'); return; }
         btn.disabled = true;
-        I.rpc('set_pin', { p_id: d.identity_id, p_pin: a }).then(function () {
-          closeSheet(); toast('PIN 已設定', 'ok'); I.refresh().catch(noop).then(function () { scheduleRender(true); });
-        }, function (e) { btn.disabled = false; shMsg(sh, errMsg(e)); });
+        I.rpc('set_pin', { p_id: d.identity_id, p_pin: a, p_old: o }).then(function () {
+          closeSheet(); toast(needOld ? 'PIN 已變更' : 'PIN 已設定', 'ok'); I.refresh().catch(noop).then(function () { scheduleRender(true); });
+        }, function (e) {
+          btn.disabled = false;
+          // 快取說沒有 PIN，伺服器卻要目前的 PIN（別的裝置剛設定）：改成問目前的 PIN
+          if (e && e.code === 'IDN_PIN' && !needOld) { I.refresh().catch(noop).then(function () { pinSheet(find(d.identity_id) || d, { needOld: true }); }); return; }
+          shMsg(sh, errMsg(e));
+          if (pinErr(e)) pinRetry(sh, '[data-sh="old"]');
+        });
       }
     });
   }
   function clearPinSheet(d) {
-    confirmSheet({ av: d, title: '取消「' + esc(d.nickname) + '」的 PIN？', text: '取消後，切換到這個身分不再需要輸入 PIN。', ok: '取消 PIN', danger: true }, function (done, fail) {
-      I.rpc('set_pin', { p_id: d.identity_id, p_pin: null }).then(function () { done(); toast('已取消 PIN', 'ok'); I.refresh().catch(noop).then(function () { scheduleRender(true); }); }, fail);
+    openSheet('<div class="idn-sh-avs">' + av(d, 56) + '</div><h3>取消「' + esc(d.nickname) + '」的 PIN？</h3>' +
+      '<p class="idn-sh-p">取消後，切換到這個身分不再需要輸入 PIN。為了確認是你本人，請先輸入目前的 PIN。</p>' +
+      pinField('目前的 PIN', 'data-sh="old"') +
+      '<div class="idn-msg" data-sh="msg" role="alert"></div>' +
+      '<div class="idn-sh-btns"><button type="button" class="idn-btn ghost" data-a="shclose">返回</button><button type="button" class="idn-btn danger" data-a="shbtn" data-k="ok">取消 PIN</button></div>', {
+      ok: function (sh, btn) {
+        var o = sh.querySelector('[data-sh="old"]').value.trim();
+        if (!/^\d{4,8}$/.test(o)) { shMsg(sh, '請先輸入目前的 PIN（4–8 位數字）'); return; }
+        btn.disabled = true;
+        I.rpc('set_pin', { p_id: d.identity_id, p_pin: null, p_old: o }).then(function () {
+          closeSheet(); toast('已取消 PIN', 'ok'); I.refresh().catch(noop).then(function () { scheduleRender(true); });
+        }, function (e) { btn.disabled = false; shMsg(sh, errMsg(e)); if (pinErr(e)) pinRetry(sh, '[data-sh="old"]'); });
+      }
     });
   }
   function exportId(d) {
@@ -1034,16 +1086,16 @@
   }
 
   // ================================================================ 5. 刪除流程
-  var DEL = { confirm: '', ack: false, reason: '' };
+  var DEL = { confirm: '', ack: false, reason: '', pin: '' };
   SCREENS.del = function () {
     var d = find(R.arg);
     if (!d) return emptyHTML(IC.user, '找不到這個身分', '');
     if (d.is_primary) return emptyHTML(IC.crown, '主身分不能刪除', '主身分要先轉移才能刪除：先把另一個身分「設為主身分」，再回來刪除。');
     if (d.status === 'deleted') return emptyHTML(IC.trash, '這個身分已經刪除', '可以在「最近刪除」復原。');
-    if (DEL.id !== d.identity_id) DEL = { id: d.identity_id, confirm: '', ack: false, reason: '' };
+    if (DEL.id !== d.identity_id) DEL = { id: d.identity_id, confirm: '', ack: false, reason: '', pin: '' };
     var impact = [[IC.chat, 'AI 聊天紀錄及專屬記憶'], [IC.users, '好友、關注及社交關係'], [IC.book, '貼文、日記及相簿'], [IC.home, '虛擬住宅及專屬道具'], [IC.life, '遊戲進度與人生存檔'], [IC.grid, '桌面及自訂設定']];
     var safe = [[IC.user, '主帳號'], [IC.users, '其他身分'], [IC.coin, '共享虹幣及會員資格']];
-    var ok = DEL.confirm.trim() === String(d.nickname || '').trim() && DEL.ack;
+    var ok = delOk(d), needPin = delNeedPin(d);
     var h = heroCard(d, { bio: false, size: 64 });
     h += kick('刪除後會一起移除') + '<div class="idn-glass idn-impact bad">' + impact.map(function (r) { return '<div><span class="idn-nav-ic">' + svg(r[0]) + '</span><b>' + r[1] + '</b><i>' + svg(IC.x) + '</i></div>'; }).join('') + '</div>';
     h += kick('不受影響') + '<div class="idn-glass idn-impact ok">' + safe.map(function (r) { return '<div><span class="idn-nav-ic">' + svg(r[0]) + '</span><b>' + r[1] + '</b><i>' + svg(IC.check) + '</i></div>'; }).join('') + '</div>';
@@ -1051,6 +1103,7 @@
       [['', '不想說'], ['unused', '不再需要這個身分'], ['restart', '想重新開始'], ['privacy', '隱私考量'], ['too_many', '身分太多難管理'], ['other', '其他']].map(function (o) { return '<option value="' + o[0] + '"' + (DEL.reason === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
       '</select></label>' +
       '<label class="idn-field"><span>輸入暱稱「' + esc(d.nickname) + '」確認</span><input class="idn-in" data-del="confirm" value="' + esc(DEL.confirm) + '" autocomplete="off" placeholder="' + esc(d.nickname) + '"></label>' +
+      (needPin ? '<label class="idn-field"><span>這個身分有上鎖，請輸入目前的 PIN</span><input class="idn-in pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="8" data-del="pin" value="' + esc(DEL.pin || '') + '" placeholder="4–8 位數字"></label>' : '') +
       '<label class="idn-check"><input type="checkbox" data-del="ack"' + (DEL.ack ? ' checked' : '') + '><i aria-hidden="true">' + svg(IC.check) + '</i><span>我了解超過 ' + restoreDays() + ' 天復原期限後將無法恢復</span></label></div>';
     h += '<p class="idn-fine left">刪除後會先放進「最近刪除」，期限內都可以復原；實際的復原期限以伺服器回傳的日期為準。' + (isActive(d) ? '<br><b>這是你目前使用中的身分</b>，刪除後會自動切換回主身分。' : '') + '</p>';
     h += '<div class="idn-msg" id="idndmsg" role="alert"></div>';
@@ -1058,16 +1111,20 @@
       (d.status !== 'archived' ? '<button type="button" class="idn-btn ghost" data-a="delarch">' + svg(IC.archive) + '改為封存（資料都保留）</button>' : '') + '</div>';
     return h;
   };
+  function delNeedPin(d) { return !!(d && (d.has_pin || (DEL.id === d.identity_id && DEL.needPin))); }
+  function delOk(d) {
+    return DEL.confirm.trim() === String(d.nickname || '').trim() && DEL.ack && (!delNeedPin(d) || /^\d{4,8}$/.test(DEL.pin || ''));
+  }
   function delState() {
     var d = find(R.arg), b = $('idndelgo');
-    if (b && d) b.disabled = !(DEL.confirm.trim() === String(d.nickname || '').trim() && DEL.ack) || !!S.busy.del;
+    if (b && d) b.disabled = !delOk(d) || !!S.busy.del;
   }
   function doDelete() {
     var d = find(R.arg); if (!d || S.busy.del) return;
     var wasActive = isActive(d);
     S.busy.del = true; rerenderKeep();
-    I.rpc('delete', { p_id: d.identity_id, p_confirm: DEL.confirm.trim(), p_reason: DEL.reason || null }).then(function (r) {
-      S.busy.del = false; DEL = { confirm: '', ack: false, reason: '' };
+    I.rpc('delete', { p_id: d.identity_id, p_confirm: DEL.confirm.trim(), p_reason: DEL.reason || null, p_pin: delNeedPin(d) ? DEL.pin : null }).then(function (r) {
+      S.busy.del = false; DEL = { confirm: '', ack: false, reason: '', pin: '' };
       var when = r && r.purge_at ? fmtDate(r.purge_at) : '';
       var msg = '已刪除「' + d.nickname + '」。' + (when ? when + ' 前可以在「最近刪除」復原。' : '可以在「最近刪除」復原。');
       if (wasActive) {
@@ -1080,7 +1137,11 @@
       toast(msg, 'ok');
       I.refresh().catch(noop).then(function () { STACK = []; show({ name: 'manage', arg: '' }); });
     }, function (e) {
-      S.busy.del = false; rerenderKeep();
+      S.busy.del = false;
+      // PIN 錯（或快取不知道這個身分有 PIN）：清掉 PIN 欄位、顯示伺服器回的剩餘次數
+      if (pinErr(e)) { DEL.pin = ''; if (!d.has_pin) DEL.needPin = true; }
+      rerenderKeep();
+      if (pinErr(e)) { var pi = view.querySelector('[data-del="pin"]'); if (pi) try { pi.focus(); } catch (er) { /* 略過 */ } }
       var m = $('idndmsg'); if (m) { m.textContent = errMsg(e); m.classList.add('show'); }
       toast(errMsg(e), 'bad');
     });
@@ -1120,23 +1181,32 @@
       toast(errMsg(e), 'bad');
     });
   }
-  function purgeSheet(d) {
+  function purgeSheet(d, opt) {
+    var needPin = !!(d.has_pin || (opt && opt.needPin));
     openSheet('<div class="idn-sh-avs">' + av(d, 56) + '</div><h3>永久刪除「' + esc(d.nickname) + '」？</h3>' +
       '<p class="idn-sh-p">永久刪除後<b>無法復原</b>：伺服器上的個人資料會清空、專屬 ID @' + esc(d.handle) + ' 會釋出，這台裝置上這個身分的資料也會一起清掉。</p>' +
       '<label class="idn-field"><span>輸入暱稱「' + esc(d.nickname) + '」確認</span><input class="idn-in" data-sh="confirm" autocomplete="off" placeholder="' + esc(d.nickname) + '"></label>' +
+      (needPin ? pinField('這個身分有上鎖，請輸入它的 PIN', 'data-sh="pin"') : '') +
       '<div class="idn-msg" data-sh="msg" role="alert"></div>' +
       '<div class="idn-sh-btns"><button type="button" class="idn-btn ghost" data-a="shclose">取消</button><button type="button" class="idn-btn danger" data-a="shbtn" data-k="ok">' + svg(IC.trash) + '永久刪除</button></div>', {
       ok: function (sh, btn) {
         var c = (sh.querySelector('[data-sh="confirm"]').value || '').trim();
         if (c !== String(d.nickname || '').trim()) { shMsg(sh, ERR.IDN_CONFIRM); return; }
+        var pin = needPin ? (sh.querySelector('[data-sh="pin"]').value || '').trim() : null;
+        if (needPin && !/^\d{4,8}$/.test(pin)) { shMsg(sh, 'PIN 是 4–8 位數字'); return; }
         btn.disabled = true;
-        I.rpc('purge', { p_id: d.identity_id, p_confirm: c }).then(function () {
+        I.rpc('purge', { p_id: d.identity_id, p_confirm: c, p_pin: pin }).then(function () {
           var p = I.purgeLocal ? I.purgeLocal(d.identity_id) : Promise.resolve(0);
           return Promise.resolve(p).catch(noop);
         }).then(function () {
           closeSheet(); toast('已永久刪除「' + d.nickname + '」', 'ok');
           I.refresh().catch(noop).then(function () { scheduleRender(true); });
-        }, function (e) { btn.disabled = false; shMsg(sh, errMsg(e)); });
+        }, function (e) {
+          btn.disabled = false;
+          if (e && e.code === 'IDN_PIN' && !needPin) { purgeSheet(d, { needPin: true }); return; }
+          shMsg(sh, errMsg(e));
+          if (pinErr(e)) pinRetry(sh, '[data-sh="pin"]');
+        });
       }
     });
   }
@@ -1269,7 +1339,7 @@
       D[k] = !D[k]; if (k === 'lock' && !D.lock) { S.pin = ''; S.pin2 = ''; }
       draftSave(); rerenderKeep();
     },
-    create: submitCreate,
+    create: function () { submitCreate(); },
     // 管理
     pin: function (b) { var d = find(b.getAttribute('data-id')); if (!d || S.busy.pin) return; S.busy.pin = true; I.rpc('update', { p_id: d.identity_id, p_patch: { pinned: !d.pinned } }).then(function () { S.busy.pin = false; toast(d.pinned ? '已取消釘選' : '已釘選到最前面', 'ok'); scheduleRender(true); }, function (e) { S.busy.pin = false; toast(errMsg(e), 'bad'); }); },
     move: function (b) { moveId(b.getAttribute('data-id'), +b.getAttribute('data-dir')); },
@@ -1292,7 +1362,7 @@
     setpin: function (b) { var d = find(b.getAttribute('data-id')); if (d) pinSheet(d); },
     clearpin: function (b) { var d = find(b.getAttribute('data-id')); if (d) clearPinSheet(d); },
     clone: function (b) { startClone(b.getAttribute('data-id')); },
-    'export': function (b) { var d = find(b.getAttribute('data-id')); if (d) exportId(d); },
+    'export': function (b) { var d = find(b.getAttribute('data-id')); if (!d) return; if (locked(d) && !isActive(d)) { toast('這個身分有上鎖，要先切換進去才能匯出', 'bad'); return; } exportId(d); },
     edsave: saveEd,
     edreset: function () { S.ed = null; rerenderKeep(); toast('已還原成目前的資料'); },
     // 刪除與復原
@@ -1329,10 +1399,11 @@
     if (pn) { t.value = t.value.replace(/\D/g, ''); if (pn === '1') S.pin = t.value; else S.pin2 = t.value; return; }
     var dl = t.getAttribute && t.getAttribute('data-del');
     if (dl === 'confirm') { DEL.confirm = t.value; delState(); return; }
+    if (dl === 'pin') { t.value = t.value.replace(/\D/g, ''); DEL.pin = t.value; delState(); return; }
     if (dl === 'reason') { DEL.reason = t.value; return; }
     if (dl === 'ack') { DEL.ack = t.checked; delState(); return; }
     var sh = t.getAttribute && t.getAttribute('data-sh');
-    if (sh === 'pin' || sh === 'p1' || sh === 'p2') { t.value = t.value.replace(/\D/g, ''); }
+    if (sh === 'pin' || sh === 'p1' || sh === 'p2' || sh === 'old') { t.value = t.value.replace(/\D/g, ''); }
   }
   root.addEventListener('input', onInput);
   root.addEventListener('change', function (e) {
