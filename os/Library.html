@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="Library"></script>
 <link rel="stylesheet" href="library.css">
+<link rel="stylesheet" href="library-community.css">
 </head>
 <body>
 <div id="lbroot" data-wos-root>
@@ -16,6 +17,11 @@
   <div id="lbsheet" class="lb-sheetwrap" hidden></div>
   <div id="lbtoast" class="lb-toast" role="status" aria-live="polite"></div>
 </div>
+<!-- 社群分頁：分級（rating.js）、公開版角色卡（char-card.js）、Supabase（char-lib.js）、畫面（library-community.js）；要在 library.js 前面 -->
+<script src="rating.js"></script>
+<script src="char-card.js"></script>
+<script src="char-lib.js"></script>
+<script src="library-community.js"></script>
 <script src="library.js"></script>
 </body>
 </html>

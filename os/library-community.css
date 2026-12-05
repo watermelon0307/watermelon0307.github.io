@@ -1,0 +1,184 @@
+/* 角色庫 ·「社群」分頁（library-community.js）
+   顏色、圓角、按鈕都走統一介面的變數（os/skin/kit.css：霧／夜／深夜／石墨），沒有 wk 時退回角色庫原本的夜藍。
+   分類色（--c）是內容，保留。 */
+#lbroot {
+  --lc-ink: var(--wk-ink, #EEF1F8); --lc-ink2: var(--wk-ink-2, #A3AECA); --lc-ink3: var(--wk-ink-3, #707D9C);
+  --lc-line: var(--wk-line, rgba(196, 210, 245, .12)); --lc-s2: var(--wk-surface-2, rgba(255, 255, 255, .05)); --lc-solid: var(--wk-surface-solid, #0C1122);
+  --lc-card: var(--wk-card, rgba(255, 255, 255, .04)); --lc-btn: var(--wk-btn, #EEF1F8); --lc-btn-ink: var(--wk-btn-ink, #0B1020);
+  --lc-acc: var(--wk-acc, #9FC4FF); --lc-acc-soft: var(--wk-acc-soft, rgba(159, 196, 255, .16)); --lc-sel: var(--wk-sel-ink, #DCE6FF);
+  --lc-ok: var(--wk-ok, #8FD9A8); --lc-warn: var(--wk-warn, #F4D58D); --lc-bad: var(--wk-bad, #E59AA6); --lc-bad-soft: var(--wk-bad-soft, rgba(229, 154, 166, .12));
+  --lc-r: var(--wk-r, 22px); --lc-r-sm: var(--wk-r-sm, 16px); --lc-serif: var(--wk-serif, "Noto Serif TC", serif);
+}
+#lbroot .lc-hero h1 { font: 700 28px/1.3 var(--lc-serif); letter-spacing: .02em; }
+#lbroot .lc-hero.sm { padding-top: 4px; }
+#lbroot .lc-hero.sm p { margin: 0; }
+#lbroot .lc-pad { padding: 0 20px; }
+#lbroot .lc-small { display: block; margin: 10px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--lc-ink2); }
+#lbroot .lc-small svg.i { display: inline-block; width: 15px; height: 15px; margin-right: 4px; vertical-align: -3px; }
+#lbroot .lc-small .lc-link { margin-left: 6px; }
+#lbroot .lc-link { color: var(--lc-sel); text-decoration: underline; text-underline-offset: 3px; font-size: 12.5px; min-height: 32px; }
+
+/* 上傳、我的上傳 */
+#lbroot .lc-bar { display: flex; gap: 10px; margin: 16px 20px 0; }
+#lbroot .lc-act { position: relative; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: var(--wk-btn-r, 22px); font-size: 14px; font-weight: 600; color: var(--lc-ink); background: var(--lc-s2); }
+#lbroot .lc-act.pri { color: var(--lc-btn-ink); background: var(--lc-btn); box-shadow: var(--wk-btn-shadow, none); }
+#lbroot .lc-act svg.i { width: 18px; height: 18px; }
+#lbroot .lc-dot { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font: 600 11px/18px var(--wk-sans, sans-serif); font-style: normal; color: var(--lc-btn-ink); background: var(--lc-warn); }
+#lbroot .lc-dot.bad { background: var(--lc-bad); }
+
+/* 社群的分類與排序 */
+#lbroot .lc-filter { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 0; }
+#lbroot .lc-sub { display: flex; gap: 6px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; }
+#lbroot .lc-sub::-webkit-scrollbar { display: none; }
+#lbroot .lc-pill { position: relative; flex: none; height: 30px; padding: 0 12px; border-radius: 15px; font-size: 12.5px; color: var(--lc-ink2); box-shadow: inset 0 0 0 1px var(--lc-line); white-space: nowrap; }
+#lbroot .lc-pill::after { content: ""; position: absolute; inset: -7px 0; }
+#lbroot .lc-pill.on { color: var(--lc-ink); box-shadow: inset 0 0 0 1.5px var(--c, var(--lc-acc)); background: color-mix(in srgb, var(--c, var(--lc-acc)) 16%, transparent); font-weight: 600; }
+#lbroot .lc-sort { display: flex; margin: 0 20px; padding: 3px; border-radius: 14px; background: var(--wk-well, rgba(255, 255, 255, .04)); box-shadow: var(--wk-inset, inset 0 0 0 1px var(--lc-line)); }
+#lbroot .lc-sort button { flex: 1; min-height: 34px; border-radius: 11px; font-size: 13px; color: var(--lc-ink2); }
+#lbroot .lc-sort button.on { color: var(--lc-ink); font-weight: 600; background: var(--lc-solid); box-shadow: var(--wk-edge, 0 1px 3px rgba(0, 0, 0, .25)); }
+
+/* 頭像：圖或名字的第一個字 */
+#lbroot .lc-face { position: relative; display: inline-grid; place-items: center; overflow: hidden; flex: none; background: linear-gradient(150deg, color-mix(in srgb, var(--c, #9FC4FF) 55%, var(--lc-solid)), color-mix(in srgb, var(--c, #9FC4FF) 18%, var(--lc-solid))); }
+#lbroot .lc-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#lbroot .lc-face img[hidden], #lbroot .lc-face .lc-mono[hidden] { display: none; }
+#lbroot .lc-mono { font: 600 22px var(--lc-serif); color: var(--lc-ink); opacity: .9; }
+#lbroot .lc-face.sq { position: absolute; inset: 0; }
+#lbroot .lc-face.sq .lc-mono { font-size: 54px; opacity: .75; }
+#lbroot .lc-face.sm { width: 48px; height: 48px; border-radius: 14px; }
+#lbroot .lc-face.md { width: 72px; height: 72px; border-radius: 20px; }
+#lbroot .lc-face.md .lc-mono { font-size: 30px; }
+
+/* 社群卡片 */
+#lbroot .lc-card { --c: #9FC4FF; }
+#lbroot .lc-card .pic { background: var(--lc-s2); }
+#lbroot .lc-fan { position: absolute; z-index: 1; left: 10px; bottom: 10px; height: 22px; padding: 0 8px; border-radius: 11px; font-size: 11px; font-weight: 600; line-height: 22px; color: #3A2410; background: #F6D7A7; }
+#lbroot .lc-by { display: block; margin-top: 2px; font-size: 11.5px; color: var(--lc-ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#lbroot .lc-stat { display: flex; gap: 10px; margin-top: 8px; font-size: 11.5px; color: var(--lc-ink2); font-variant-numeric: tabular-nums; }
+#lbroot .lc-stat > span { display: inline-flex; align-items: center; gap: 3px; }
+#lbroot .lc-stat svg.i { width: 14px; height: 14px; }
+#lbroot .lc-stat .on { color: var(--lc-bad); }
+#lbroot .lc-stat .on svg.i { fill: currentColor; }
+#lbroot .lc-moreb { justify-content: center; }
+#lbroot .lc-moreb[disabled] { opacity: .6; }
+#lbroot .lc-foot-note { display: flex; gap: 8px; align-items: flex-start; margin: 22px 24px 0; font-size: 12.5px; line-height: 1.6; color: var(--lc-ink3); }
+#lbroot .lc-foot-note svg.i { width: 16px; height: 16px; margin-top: 2px; }
+
+/* 說明框（還沒開通、沒登入、空的） */
+#lbroot .lc-note { margin: 24px 20px; padding: 22px 20px; border-radius: var(--lc-r); text-align: center; background: var(--lc-card); box-shadow: var(--wk-edge, inset 0 0 0 1px var(--lc-line)), var(--wk-shadow, none); }
+#lbroot .lc-note b { display: block; font: 700 18px/1.4 var(--lc-serif); color: var(--lc-ink); }
+#lbroot .lc-note p { margin: 8px 0 0; font-size: 14px; line-height: 1.7; color: var(--lc-ink2); text-align: left; }
+#lbroot .lc-note .lb-btn { margin-top: 16px; min-width: 140px; }
+
+/* 角色檔案 */
+html.wk #lbroot .lc-cover .lc-face.big, #lbroot .lc-cover .lc-face.big { position: absolute; left: 20px; bottom: -40px; width: 112px; height: 112px; border-radius: var(--lc-r); box-shadow: 0 0 0 4px var(--lc-solid), var(--wk-shadow, 0 20px 40px -16px #000); }
+html.wk #lbroot .lc-cover .lc-face img { position: static; width: 100%; height: 100%; border-radius: 0; box-shadow: none; outline: 0; }
+#lbroot .lc-cover .lc-face.big .lc-mono { font-size: 46px; }
+#lbroot .lc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 20px 0; }
+#lbroot .lc-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 2px 10px; border-radius: 13px; font-size: 12px; line-height: 1.5; color: var(--lc-ink2); background: var(--lc-s2); }
+#lbroot .lc-chip.fan { color: #3A2410; background: #F6D7A7; font-weight: 600; }
+#lbroot .lc-chip svg.i { width: 13px; height: 13px; }
+#lbroot .lc-more summary { cursor: pointer; font-size: 13.5px; color: var(--lc-sel); min-height: 32px; list-style-position: inside; }
+#lbroot .lc-more p { margin-top: 8px; white-space: pre-wrap; }
+#lbroot .lc-loading { padding: 120px 20px; text-align: center; color: var(--lc-ink2); }
+#lbroot .lc-sfoot .lc-like { min-width: 72px; padding: 0 14px; gap: 6px; font-variant-numeric: tabular-nums; }
+#lbroot .lc-sfoot .lc-like.on { color: var(--lc-bad); }
+#lbroot .lc-sfoot .lc-like.on svg.i { fill: currentColor; }
+#lbroot .lc-sfoot .lc-flag { width: 50px; padding: 0; color: var(--lc-ink2); }
+#lbroot .lb-btn.lc-danger { color: #fff; background: var(--lc-bad); }
+
+/* 檢舉、表單 */
+#lbroot .lc-form { display: flex; flex-direction: column; gap: 14px; padding: 0 20px; }
+#lbroot .lc-form.lc-pad { padding-top: 26px; }
+#lbroot .lc-h { margin: 0; font: 700 20px/1.35 var(--lc-serif); color: var(--lc-ink); }
+#lbroot .lc-p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--lc-ink2); }
+#lbroot .lc-radios { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#lbroot .lc-radio { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: var(--lc-r-sm); background: var(--lc-s2); font-size: 13.5px; cursor: pointer; }
+#lbroot .lc-radio:has(input:checked) { box-shadow: inset 0 0 0 1.5px var(--lc-acc); background: var(--lc-acc-soft); }
+#lbroot .lc-radio input, #lbroot .lc-check input { accent-color: var(--lc-acc); width: 18px; height: 18px; flex: none; margin: 0; }
+#lbroot .lc-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--lc-ink2); }
+#lbroot .lc-field > span { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; color: var(--lc-ink); }
+#lbroot .lc-field > span i { font-style: normal; font-weight: 400; font-size: 12px; color: var(--lc-ink3); }
+#lbroot .lc-field :is(input, textarea) { width: 100%; padding: 11px 14px; border: 0; border-radius: var(--lc-r-sm); font-size: 16px; line-height: 1.5; color: var(--lc-ink); background: var(--wk-well, rgba(255, 255, 255, .05)); box-shadow: var(--wk-inset, inset 0 0 0 1px var(--lc-line)); resize: vertical; }
+#lbroot .lc-field :is(input, textarea):focus-visible { outline: 2px solid var(--lc-acc); outline-offset: 1px; }
+#lbroot .lc-field :is(input, textarea)::placeholder { color: var(--lc-ink3); }
+#lbroot .lc-check { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 10px 12px; border-radius: var(--lc-r-sm); background: var(--lc-s2); font-size: 14px; line-height: 1.5; color: var(--lc-ink); cursor: pointer; }
+#lbroot .lc-check input { margin-top: 2px; }
+#lbroot .lc-check small { display: block; margin-top: 2px; font-size: 12px; color: var(--lc-ink2); }
+#lbroot .lc-check.big { background: var(--lc-solid); box-shadow: var(--wk-edge, inset 0 0 0 1px var(--lc-line)); font-weight: 600; }
+#lbroot .lc-check.big + .lc-check.big { margin-top: 8px; }
+#lbroot .lc-check.sm { min-height: 36px; margin-top: 6px; padding: 6px 10px; font-size: 13px; }
+#lbroot .lc-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+#lbroot .lc-seg button { position: relative; min-height: 38px; padding: 0 14px; border-radius: 19px; font-size: 13.5px; color: var(--lc-ink2); background: var(--lc-s2); }
+#lbroot .lc-seg button.on { color: var(--lc-ink); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--c, var(--lc-acc)); background: color-mix(in srgb, var(--c, var(--lc-acc)) 16%, transparent); }
+#lbroot .lc-field > input[data-f="nick"] { margin-top: 8px; }
+#lbroot .lc-avrow { display: flex; gap: 14px; align-items: center; }
+#lbroot .lc-avrow b { font-size: 14px; color: var(--lc-ink); }
+#lbroot .lc-avrow small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.5; color: var(--lc-ink2); }
+
+/* 上傳的步驟 */
+#lbroot .lc-up { padding-bottom: 96px; }
+#lbroot .lc-steps { display: flex; gap: 4px; margin: 4px 20px 16px; padding: 0; list-style: none; counter-reset: s; }
+#lbroot .lc-steps li { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--lc-ink3); text-align: center; }
+#lbroot .lc-steps li i { width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; font: 600 12px/1 var(--wk-sans, sans-serif); font-style: normal; color: var(--lc-ink2); background: var(--lc-s2); }
+#lbroot .lc-steps li.on { color: var(--lc-ink); font-weight: 600; }
+#lbroot .lc-steps li.on i { color: var(--lc-btn-ink); background: var(--lc-btn); }
+#lbroot .lc-steps li.done i { color: var(--lc-ink); background: var(--lc-acc-soft); }
+#lbroot .lc-box { margin: 0 20px 12px; padding: 14px 16px; border-radius: var(--lc-r-sm); background: var(--lc-card); box-shadow: var(--wk-edge, inset 0 0 0 1px var(--lc-line)); }
+#lbroot .lc-form .lc-box { margin: 0; }
+#lbroot .lc-box h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 14px; color: var(--lc-ink); }
+#lbroot .lc-box h4 svg.i { width: 17px; height: 17px; }
+#lbroot .lc-box ul { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.75; color: var(--lc-ink2); }
+#lbroot .lc-box.ok h4 { color: var(--lc-ok); }
+#lbroot .lc-box.no h4 { color: var(--lc-ink2); }
+#lbroot .lc-box.bad { background: var(--lc-bad-soft); }
+#lbroot .lc-box.bad h4 { color: var(--lc-bad); }
+#lbroot .lc-box.bad .lb-btn { margin-top: 12px; height: 42px; }
+#lbroot .lc-up > .lc-check { margin: 0 20px 12px; }
+#lbroot .lc-pick { display: flex; flex-direction: column; margin: 0 20px; border-radius: var(--lc-r-sm); overflow: hidden; background: var(--lc-card); box-shadow: var(--wk-edge, inset 0 0 0 1px var(--lc-line)); }
+#lbroot .lc-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; text-align: left; }
+#lbroot .lc-row + .lc-row { border-top: 1px solid var(--lc-line); }
+#lbroot .lc-row > span:last-child { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#lbroot .lc-row b { font-size: 15px; color: var(--lc-ink); }
+#lbroot .lc-row small { font-size: 12.5px; color: var(--lc-ink2); }
+#lbroot .lc-row i { margin-top: 2px; font-style: normal; font-size: 12px; line-height: 1.5; }
+#lbroot .lc-row i.no { color: var(--lc-ink3); }
+#lbroot .lc-row i.up { color: var(--lc-sel); }
+#lbroot .lc-row:disabled { cursor: default; }
+#lbroot .lc-row:disabled .lc-face { opacity: .5; }
+#lbroot .lc-frame { position: relative; margin: 0 20px; padding-bottom: 20px; border-radius: var(--lc-r); overflow: hidden; background: var(--lc-solid); box-shadow: var(--wk-edge, inset 0 0 0 1px var(--lc-line)), var(--wk-shadow, none); }
+#lbroot .lc-frame .lb-blk, #lbroot .lc-frame .lb-name, #lbroot .lc-frame .lc-chips { margin-left: 16px; margin-right: 16px; }
+#lbroot .lc-frame .lb-name { padding-left: 16px; padding-right: 16px; margin: 0; }
+#lbroot .lb-view:has(.lc-navbar) { padding-bottom: 0; }   /* 底下的按鈕列要貼齊畫面底部（捲動容器的下內距會把黏住的位置往上推） */
+#lbroot .lc-navbar { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 10px; margin-top: 20px; padding: 14px 20px calc(16px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, transparent, var(--wk-bg1, #0B1020) 28%); }
+#lbroot .lc-navbar .lb-btn { flex: 0 0 auto; }
+#lbroot .lc-navbar .lb-btn.pri { flex: 1; }
+#lbroot .lc-navbar .lb-btn[disabled] { opacity: .45; cursor: default; }
+#lbroot .lc-rules { margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.75; color: var(--lc-ink2); }
+#lbroot .lc-err { margin: 0; padding: 10px 14px; border-radius: var(--lc-r-sm); font-size: 13.5px; color: var(--lc-bad); background: var(--lc-bad-soft); }
+
+/* 我的上傳 */
+#lbroot .lc-mine { display: flex; flex-direction: column; gap: 12px; margin: 16px 20px 0; }
+#lbroot .lc-item { padding: 14px; border-radius: var(--lc-r); background: var(--lc-card); box-shadow: var(--wk-edge, inset 0 0 0 1px var(--lc-line)), var(--wk-shadow, none); }
+#lbroot .lc-irow { display: flex; align-items: center; gap: 12px; }
+#lbroot .lc-iname { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#lbroot .lc-iname b { font: 700 16px/1.35 var(--lc-serif); color: var(--lc-ink); }
+#lbroot .lc-iname small { font-size: 12px; color: var(--lc-ink3); }
+#lbroot .lc-st { flex: none; height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; font-weight: 700; line-height: 26px; }
+#lbroot .lc-st.wait { color: #4A3606; background: var(--lc-warn); }
+#lbroot .lc-st.ok { color: #0B2A17; background: var(--lc-ok); }
+#lbroot .lc-st.bad { color: #fff; background: var(--lc-bad); }
+#lbroot .lc-st.hid { color: var(--lc-solid); background: var(--lc-ink2); }
+#lbroot .lc-st.off { color: var(--lc-ink2); background: var(--lc-s2); box-shadow: inset 0 0 0 1px var(--lc-line); }
+#lbroot .lc-ihint { margin: 10px 0 0; font-size: 13px; line-height: 1.6; color: var(--lc-ink2); }
+#lbroot .lc-why { margin-top: 8px; padding: 10px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.6; color: var(--lc-ink); background: var(--lc-bad-soft); }
+#lbroot .lc-why b { display: block; font-size: 12px; color: var(--lc-bad); }
+#lbroot .lc-iact { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+#lbroot .lc-iact button { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border-radius: 18px; font-size: 13px; color: var(--lc-ink); background: var(--lc-s2); }
+#lbroot .lc-iact button svg.i { width: 16px; height: 16px; }
+#lbroot .lc-iact button.del { margin-left: auto; color: var(--lc-bad); }
+#lbroot .lc-iact button:disabled { opacity: .5; }
+
+/* 平板：卡片多排一欄，表單不要拉太寬 */
+@media (min-width: 700px) {
+  #lbroot .lc-up, #lbroot .lc-mine, #lbroot .lc-hero.sm { max-width: 640px; margin-left: auto; margin-right: auto; }
+}
