@@ -1214,8 +1214,11 @@
     try {
       if (transOff()) showWin(w);
       else if (slashOn() && !reduced()) await openSlash(w);
-      else if (rect && from === wins[0]) { await waitReady(w, 700); await openZoom(w, rect); }   // 先等畫面好（最多 0.7 秒），放大出來的就是畫面本身
-      else { await waitReady(w, 420); await openSlide(w, from); }
+      // 經典：馬上帶著開啟畫面（App 的底色、圖示和名字）放大／滑進來，畫面好了再淡進來（剛關掉留著的 App 本來就好了，直接看到內容）。
+      // 以前最多乾等 0.7 秒才開始動，手機上幾乎每次都等滿，點下去像沒反應；而且新頁一開始載入就佔住主執行緒，
+      // 等到一半才開始的動畫會被卡住。一點下去就開始，動畫交給合成器，後面主執行緒再忙也照樣順
+      else if (rect && from === wins[0]) await openZoom(w, rect);
+      else await openSlide(w, from);
       resetWin(from); hideWin(from);
     } finally { end(); }
     trimDeep();
