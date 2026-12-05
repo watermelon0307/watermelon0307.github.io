@@ -2569,13 +2569,15 @@ const Machine = (() => {
         D[o + 16] = b.col[0]; D[o + 17] = b.col[1]; D[o + 18] = b.col[2]; D[o + 19] = b.ao;
         D[o + 20] = b.cell; D[o + 21] = b.rar; D[o + 22] = b.glow; D[o + 23] = b.seed;
       }
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.ibuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, D.subarray(0, n * 24));
+      // 軟體算圖的暖機那一張（畫布還藏著，看不到）：還沒有球也拿一顆縮成一點的假球畫一次，讓 GPU 先把球的 shader 編好
+      const nI = n || (this.warmAll ? (D.fill(0, 0, 24), 1) : 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.ibuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, D.subarray(0, nI * 24));
       const I = r.inst; gl.useProgram(I.p); this.globals(I);
       const drawI = (geo, mat, cull) => {
         if (cull === 'none') gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }
-        this.uni(I, mat, M4.ident()); gl.bindVertexArray(geo.vao); gl.drawElementsInstanced(gl.TRIANGLES, geo.n, geo.t, 0, n);
+        this.uni(I, mat, M4.ident()); gl.bindVertexArray(geo.vao); gl.drawElementsInstanced(gl.TRIANGLES, geo.n, geo.t, 0, nI);
       };
-      if (n) {
+      if (nI) {
         drawI(this.g.iBot, Object.assign(this.capMat('bot'), { lab: this.labels, tex: 'atlas' }), 'none');
         drawI(this.g.iBand, this.capMat('band'), 'back');
         drawI(this.g.iScroll, { c: PAPER, rou: 0.62, she: 0.5 }, 'back');
@@ -2586,7 +2588,7 @@ const Machine = (() => {
       const glass = this.glassMat();
       draw(this.globe, Object.assign({}, glass, { alp: glass.alp * 0.6, rimK: glass.rimK * 0.5, iri: glass.iri * 0.3, envK: glass.envK * 0.6 }), this.globeM, 'front');
       gl.useProgram(I.p);
-      if (n) drawI(this.g.iTop, this.capMat('top'), 'back');
+      if (nI) drawI(this.g.iTop, this.capMat('top'), 'back');
       gl.useProgram(P.p);
       tops.sort((a, b) => b.d - a.d);
       for (const tp of tops) draw(this.g.top, Object.assign(this.capMat('top'), { cap: tp.c.col, rar: tp.c.rar }), tp.m, 'back');
@@ -4141,11 +4143,40 @@ function startApp(hotData) {
     applyTabs(); miniUI(); placeTicket();
   }
   let last = performance.now();
+  // 軟體算圖（沒有顯示卡，例如 SwiftShader）時：第一次用到的 shader 組合要在 GPU 那邊現場編譯，畫面合成時主執行緒會一直等它
+  // （開場第一張等快一秒，三秒後球第一次出現又等半秒，機器慢時更久）。所以先把畫布藏起來，畫一張連球的 shader 也用到的暖機畫面，
+  // 交給 GPU 自己做（fence，不卡主執行緒），做完才顯示、才開始正常畫。有顯示卡時什麼都不做。
+  let warm = null;   // null：還沒看過；false：不用暖機或已經好了；{ sync, t0 }：暖機中
+  function warmWait() {   // 暖機中、GPU 還沒做完就回傳 true（這一格先不畫）
+    const gl = M.r.gl, cv = M.r.canvas;
+    if (warm === null) {
+      let soft = false;
+      try { const x = gl.getExtension('WEBGL_debug_renderer_info'); soft = /swiftshader|llvmpipe|software|softpipe|basic render/i.test(String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER))); } catch (e) { soft = false; }
+      warm = soft && gl.fenceSync ? { sync: null, t0: performance.now() } : false;
+      if (warm) cv.style.visibility = 'hidden';
+    }
+    if (!warm || !warm.sync) return false;
+    let ok = true;
+    try { ok = gl.getSyncParameter(warm.sync, gl.SYNC_STATUS) === gl.SIGNALED; } catch (e) { ok = true; }
+    if (!ok && performance.now() - warm.t0 < 20000) return true;
+    try { gl.deleteSync(warm.sync); } catch (e) { /* 略過 */ }
+    warm = false; cv.style.visibility = '';
+    return false;
+  }
   function loop(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
     if (M && visible && document.visibilityState !== 'hidden' && !window.__gachaPause) {
+      if (warmWait()) { requestAnimationFrame(loop); return; }
       const base = Math.min(window.devicePixelRatio || 1, cw * ch > 9e5 ? 1.5 : 2);
+      const w0 = !!warm;   // 暖機那一張
+      M.warmAll = w0;
       try { M.frame(dt, cw, ch, Math.max(0.6, base * dprScale)); } catch (e) { console.error(e); }
+      if (w0) {
+        M.warmAll = false;
+        const gl = M.r.gl;
+        try { warm.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); } catch (e) { warm.sync = null; }
+        if (!warm.sync) { warm = false; M.r.canvas.style.visibility = ''; }
+      }
       ft.push(dt); if (ft.length > 90) { const avg = ft.reduce((a, b) => a + b, 0) / ft.length; ft = []; if (avg > 0.026 && dprScale > 0.55) dprScale *= 0.85; else if (avg < 0.017 && dprScale < 1) dprScale = Math.min(1, dprScale * 1.08); }
       Sound.rumble(M.knob.speed);
       positionOverlays();
