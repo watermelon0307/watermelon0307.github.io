@@ -10,7 +10,7 @@ const b64u = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64").r
 const tok = (amr: { method: string; timestamp: number }[]) => "h." + b64u({ sub: UID, amr, exp: NOW / 1000 + 3600 }) + ".sig";
 const fresh = tok([{ method: "otp", timestamp: NOW / 1000 - 60 }]);
 
-type Opts = { user?: "ok" | "gone" | "bad" | "down"; purge?: any; files?: { bucket: string; name: string }[]; storage?: number; admin?: number; noTables?: boolean; env?: Record<string, string> };
+type Opts = { user?: "ok" | "gone" | "bad" | "down"; purge?: any; drop?: any; files?: { bucket: string; name: string }[]; storage?: number; admin?: number; noTables?: boolean; env?: Record<string, string> };
 function setup(o: Opts = {}) {
   const log: string[] = [];
   const env: Record<string, string> = { SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc-secret", SUPABASE_ANON_KEY: "anon", ...(o.env || {}) };
@@ -31,6 +31,7 @@ function setup(o: Opts = {}) {
       if (o.noTables) return new Response(JSON.stringify({ code: "PGRST202" }), { status: 404 });
       if (fn === "warmth_account_purge") return new Response(JSON.stringify(o.purge ?? { ok: true, keptOrders: 2, droppedOrders: 1 }));
       if (fn === "warmth_account_files") return new Response(JSON.stringify(o.files ?? []));
+      if (fn === "warmth_account_drop_phone") return new Response(JSON.stringify(o.drop ?? { ok: true }));
       if (fn === "warmth_account_summary") return new Response(JSON.stringify({ identities: 2, saveBytes: 1024, coins: 30, tier: "free", paidOrders: 1, blocked: null }));
     }
     if (u.pathname.startsWith("/storage/v1/object/")) {
@@ -211,6 +212,23 @@ const body = async (r: Response) => { const t = await r.text(); assert.ok(!/svc-
   assert.ok(log.includes("rpc:warmth_account_summary:" + UID));
   const n = setup({ noTables: true });
   assert.equal((await n.call("GET", "/summary")).status, 503);
+}
+
+// 移除手機號：成功、沒有郵箱擋下、資料庫還沒設定
+{
+  const ok = setup();
+  const r = await ok.call("POST", "/phone/remove", {});
+  assert.equal(r.status, 200);
+  assert.deepEqual(await body(r), { ok: true, already: false });
+  assert.ok(ok.log.includes("rpc:warmth_account_drop_phone:" + UID));
+  const noEmail = setup({ drop: { ok: false, reason: "no_email" } });
+  const r2 = await noEmail.call("POST", "/phone/remove", {});
+  assert.equal(r2.status, 409);
+  assert.equal((await body(r2)).error, "no_email");
+  const nt = setup({ noTables: true });
+  assert.equal((await nt.call("POST", "/phone/remove", {})).status, 503);
+  const anon = setup({ user: "bad" });
+  assert.equal((await anon.call("POST", "/phone/remove", {})).status, 401);
 }
 
 // 沒有的路徑、OPTIONS

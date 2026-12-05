@@ -127,6 +127,24 @@ begin
   return json_build_object('ok', true, 'keptOrders', kept, 'droppedOrders', dropped);
 end $$;
 
+-- ---------- 移除手機號（帳號與安全 → 手機號 → 移除）：要還有驗證過的郵箱可以登入 ----------
+-- Supabase 的 updateUser 不能把手機號設成空的，所以由函式（service role）在這裡清掉號碼與 phone 登入方式。
+create or replace function public.warmth_account_drop_phone(p_user uuid)
+returns json
+language plpgsql security definer set search_path = public, auth as $$
+declare v_email text; v_conf timestamptz; v_phone text;
+begin
+  select u.email, u.email_confirmed_at, u.phone into v_email, v_conf, v_phone from auth.users u where u.id = p_user;
+  if not found then return json_build_object('ok', false, 'reason', 'no_user'); end if;
+  if coalesce(v_phone, '') = '' then return json_build_object('ok', true, 'already', true); end if;
+  if coalesce(v_email, '') = '' or v_conf is null then return json_build_object('ok', false, 'reason', 'no_email'); end if;
+  update auth.users set phone = null, phone_confirmed_at = null, phone_change = '', phone_change_token = '', phone_change_sent_at = null where id = p_user;
+  delete from auth.identities where user_id = p_user and provider = 'phone';
+  return json_build_object('ok', true);
+end $$;
+
+revoke all on function public.warmth_account_drop_phone(uuid) from public, anon, authenticated;
+grant execute on function public.warmth_account_drop_phone(uuid) to service_role;
 revoke all on function public.warmth_account_files(uuid) from public, anon, authenticated;
 revoke all on function public.warmth_account_summary(uuid) from public, anon, authenticated;
 revoke all on function public.warmth_account_purge(uuid) from public, anon, authenticated;

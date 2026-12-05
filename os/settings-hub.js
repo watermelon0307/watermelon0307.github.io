@@ -27,7 +27,7 @@
   var BY_ID = { frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look',
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
     widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion',
-    identity: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', ai: 'service', mcp: 'service', diag: 'service',
+    identity: 'account', security: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', ai: 'service', mcp: 'service', diag: 'service',
     install: 'device', device: 'device', backup: 'device', restore: 'device', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
   var BY_TEXT = [
     [/裝扮空間|装扮空间|流暢優先|流畅优先/, 'look'],

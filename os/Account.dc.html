@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>帳號與安全</title>
+<!-- 帳號與安全（設定 › 帳號與錢包）：登入方式、密碼、換郵箱／手機號、登出所有裝置、匯出資料、刪除帳號。
+     不是 React 設計稿，檔名用 .dc.html 只是讓外殼用預設的網址找到它（不用改外殼）。登入介面是外殼的 YowenID.provider()（yowen-supabase.js）。 -->
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Account" data-fit="flex"></script>
+<link rel="stylesheet" href="account.css?v=20261205a">
+</head>
+<body>
+<div id="ac" data-wos-root>
+  <header class="ac-top">
+    <button type="button" class="ac-round" data-a="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="ac-tt"><b id="acttl">帳號與安全</b></div>
+    <span></span>
+  </header>
+  <main id="acview" class="ac-view" tabindex="-1"><p class="ac-loading">讀取中…</p></main>
+  <div id="acsheet" class="ac-sheetwrap" hidden></div>
+  <div id="actoast" class="ac-toast" role="status" aria-live="polite"></div>
+</div>
+<noscript>帳號與安全需要 JavaScript。</noscript>
+<script>/* 簡體中文時載入 yw-hans.js */ try { if (localStorage.getItem('warmth.lang') === 'zh-Hans' && !window.YWHans) { var _h = document.createElement('script'); _h.src = '../yw-hans.js'; document.head.appendChild(_h); } } catch (e) {}</script>
+<script src="account.js?v=20261205a"></script>
+</body>
+</html>

@@ -19,6 +19,7 @@
 //   GET  /account                     { ok, v }                                    函式有沒有部署好
 //   GET  /account/summary             刪除前的摘要：身分數、雲端存檔大小、虹幣、會員、已付款訂單數、創作者餘額（要登入）
 //   POST /account/delete              { confirm: "DELETE" } → { ok, keptOrders }     刪除帳號（要登入＋剛驗證過）
+//   POST /account/phone/remove        移除手機號（要登入；帳號要還有驗證過的郵箱）
 
 export type Env = { get(k: string): string | undefined };
 const V = 1;
@@ -165,6 +166,19 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, clock: () => num
     return json(req, 200, { ok: true, keptOrders: Number(purged.keptOrders) || 0, files });
   }
 
+  // 移除手機號：要還有驗證過的郵箱（不然會登不進來）
+  async function dropPhone(req: Request, who: { uid: string }) {
+    if (limited("phone:" + who.uid, 5)) return fail(req, 429, "rate", "試太多次了，請 10 分鐘後再試");
+    let r: any;
+    try { r = await rpc("warmth_account_drop_phone", { p_user: who.uid }); } catch (e: any) {
+      if (e && e.http === 404) return fail(req, 503, "not_ready", "這個功能還沒設定好（資料庫）");
+      throw e;
+    }
+    if (r && r.ok === true) return json(req, 200, { ok: true, already: !!r.already });
+    if (r && r.reason === "no_email") return fail(req, 409, "no_email", "先加上並驗證郵箱，才能移除手機號（不然會登不進來）");
+    return fail(req, 500, "server", "沒有移除成功，請稍後再試");
+  }
+
   return async (req: Request): Promise<Response> => {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
     const url = new URL(req.url);
@@ -179,6 +193,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, clock: () => num
       if (!who) return fail(req, 401, "auth", "請先登入");
       if (req.method === "GET" && path === "/summary") return await summary(req, who);
       if (req.method === "POST" && path === "/delete") return await remove(req, who);
+      if (req.method === "POST" && path === "/phone/remove") return await dropPhone(req, who);
       return fail(req, 404, "not_found", "沒有這個路徑");
     } catch (e: any) {
       console.error("[account] failed:", e && e.message);       // 不記郵箱、憑證
