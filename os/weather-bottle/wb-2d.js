@@ -76,7 +76,7 @@
       }
       // 月亮（照月相）
       if (look.moon > 0.02) {
-        var mx = X(0.36 * 1.44 * rS), my = Y(sh.sun[1]), mr = R * 0.15, ph = look.moonPhase == null ? 0.5 : look.moonPhase, il = 0.5 - 0.5 * Math.cos(TAU * ph);
+        var mx = X((sh.moon ? sh.moon[0] : 0.36) * 1.44 * (sh.moon ? sh.rIn(sh.moon[1]) : rS)), my = Y(sh.moon ? sh.moon[1] : sh.sun[1]), mr = R * 0.15, ph = look.moonPhase == null ? 0.5 : look.moonPhase, il = 0.5 - 0.5 * Math.cos(TAU * ph);
         g = ctx.createRadialGradient(mx, my, mr, mx, my, mr * 2.6); g.addColorStop(0, 'rgba(160,185,255,' + (0.3 * look.moon * il).toFixed(3) + ')'); g.addColorStop(1, 'rgba(160,185,255,0)');
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(mx, my, mr * 2.6, 0, TAU); ctx.fill();
         ctx.fillStyle = css(mix(look.top, [0.2, 0.24, 0.36], 0.5), look.moon); ctx.beginPath(); ctx.arc(mx, my, mr, 0, TAU); ctx.fill();

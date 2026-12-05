@@ -75,8 +75,9 @@ void main(){
       float z = sqrt(max(1.0 - d * d, 0.0)); vec3 n = vec3(m, z), Ld = vec3(sin(a), 0.0, -cos(a));
       float lit = smoothstep(-0.06, 0.1, dot(n, Ld));
       float tex = 0.86 + 0.14 * fbm(m * 2.6 + 4.0) - 0.1 * smoothstep(0.26, 0.2, length(m - vec2(-0.3, 0.2))) - 0.08 * smoothstep(0.2, 0.15, length(m - vec2(0.25, -0.3)));
-      vec3 mc = vec3(1.0, 0.97, 0.88) * tex * (0.07 + 0.93 * lit) * (0.82 + 0.18 * z);
-      col = mix(col, mc + col * 0.12 * (1.0 - lit), smoothstep(1.04, 0.97, d) * uMoon.z);
+      vec3 dk = col * 0.8 + vec3(0.03, 0.04, 0.07);     // 背光的那一面：不是黑的，是夜空的顏色再帶一點地球反照
+      vec3 mc = mix(dk, vec3(1.0, 0.97, 0.88) * tex * (0.82 + 0.18 * z), lit);
+      col = mix(col, mc, smoothstep(1.04, 0.97, d) * uMoon.z);
     }
   }
   // 彩虹：一道弧，外紅內紫，靠近地面與兩端淡掉

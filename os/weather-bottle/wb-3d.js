@@ -259,7 +259,7 @@ class Bottle {
     su.uMap.value.set(o.x, o.y, rt.x - o.x, up.y - o.y);
     const ys = lerp(sh.waterY + 0.12, sh.sun[1], clamp(Math.sin(el) / 0.82, 0, 1)), rs = sh.rIn(ys);
     su.uSun.value.set(look.sunX * 1.84 * rs, ys, look.sun, look.halo); set3(su.uSunC.value, look.sunc);
-    su.uMoon.value.set(0.36 * 1.8 * sh.rIn(sh.sun[1]) * 0.8, sh.sun[1], look.moon, look.moonPhase == null ? 0.5 : look.moonPhase);
+    su.uMoon.value.set((sh.moon ? sh.moon[0] : 0.36) * 1.8 * sh.rIn(sh.moon ? sh.moon[1] : sh.sun[1]) * 0.8, sh.moon ? sh.moon[1] : sh.sun[1], look.moon, look.moonPhase == null ? 0.5 : look.moonPhase);
     su.uStars.value = look.stars; su.uRainbow.value = look.rainbow; su.uGlow.value = look.glow * (look.sun > 0.5 ? 1 : 0.35);
     // 彩虹：一道跨過整個瓶子的大弧，從雲後面穿過去
     const mid = (sh.waterY + sh.skyTop) / 2, bowR = sh.rIn(mid) * 1.03;
