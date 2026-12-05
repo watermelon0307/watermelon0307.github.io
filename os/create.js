@@ -30,7 +30,12 @@
     adv: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4', imp: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14',
     play: 'M8 5.5v13l10-6.5z', eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
     chat: 'M4 12a8 7 0 1 1 3.5 5.8L4 19l1-3.6A6.8 6.8 0 0 1 4 12z', home: 'M4 11.2 12 4.8l8 6.4V20H4z', file: 'M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12.5h6M9 16h6',
-    paste: 'M9 4h6v3H9zM7 5.5H5.5v15h13v-15H17M9 11.5h6M9 15h4'
+    paste: 'M9 4h6v3H9zM7 5.5H5.5v15h13v-15H17M9 11.5h6M9 15h4',
+    bot: 'M9 3.5h6M12 3.5V6.5M5.5 7.5h13v10h-13zM9.5 11.5h.01M14.5 11.5h.01M9.5 14.5h5M3 11v3M21 11v3',
+    who: 'M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 20c.6-3.6 3.2-5.5 6.5-5.5 1.4 0 2.6.3 3.6.9M18 14v6M15 17h6',
+    up: 'M12 15V4.5M7.5 9 12 4.5 16.5 9M5 19.5h14',
+    book: 'M4 5.5c3-1 5.5-1 8 .8 2.5-1.8 5-1.8 8-.8v13c-3-1-5.5-1-8 .8-2.5-1.8-5-1.8-8-.8zM12 6.3v13.5',
+    whale: 'M3.5 13c0-4 3.6-7 8.3-7 3.6 0 6.2 1.7 7.4 4.2l2.3-1.7-.6 3.4 1.6 2.6-2.9-.6C18.6 17 15.6 19 11.6 19 7 19 3.5 16.6 3.5 13zM8.5 11.5h.01'
   };
   function svg(d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; }
 
@@ -168,6 +173,8 @@
 
   // ---------- 狀態 ----------
   var S = { view: 'entry', d: null, first: /[?&]first=1/.test(location.search), busy: '', sheet: null, done: null, imp: null, scroll: {} };
+  // 擴充（create-more.js：從 DeepSeek 匯入、劇本、AI 創作助手）在這裡登記自己的畫面、按鈕和輸入框
+  var EXT = { views: {}, acts: {}, input: null, back: {} };
   function get(path, o) { var cur = o || S.d; path.split('.').forEach(function (k) { cur = cur == null ? undefined : cur[k]; }); return cur; }
   function set(path, v) {
     var ks = path.split('.'), cur = S.d;
@@ -380,7 +387,7 @@
     var sc = main.scrollTop, key = S.view + ':' + (S.view === 'quick' ? S.d.step : S.view === 'adv' ? S.d.sec : '');
     var keep = S.lastKey === key;
     S.lastKey = key;
-    main.classList.toggle('nofoot', !/quick|adv/.test(S.view));
+    main.classList.toggle('nofoot', !/^(quick|adv|script)$/.test(S.view));
     main.classList.toggle('withnav', S.view === 'adv');
     var oldNav = $('.cr-nav'); if (oldNav) oldNav.remove();
     if (S.view === 'entry') renderEntry();
@@ -391,6 +398,7 @@
     else if (S.view === 'templates') renderTemplates();
     else if (S.view === 'history') renderHistory();
     else if (S.view === 'done') renderDone();
+    else if (EXT.views[S.view]) EXT.views[S.view]();
     paintImgs();
     if (keep) main.scrollTop = sc; else { main.scrollTop = 0; var c = main.firstElementChild; if (c && !REDUCE) { c.classList.remove('cr-fade'); void c.offsetWidth; c.classList.add('cr-fade'); } }
   }
@@ -402,16 +410,24 @@
   function backBtn(label) { return '<button type="button" class="cr-ib" data-act="back" aria-label="' + esc(label || '返回') + '">' + svg(IC.back) + '</button>'; }
 
   function renderEntry() {
-    var nd = drafts().length, nh = lsGet(HKEY, []).length;
-    topBar(S.first ? '<button type="button" class="cr-ib" data-act="later" aria-label="返回主畫面（先逛逛，之後再建立）">' + svg(IC.close) + '</button>' : backBtn('返回'), '角色創建', 'CHARACTER', S.first ? '<button type="button" class="cr-pill" data-act="later">先逛逛</button>' : '');
-    var way = function (act, ic, c1, c2, zh, en, desc, time) {
-      return '<button type="button" class="cr-way" data-act="' + act + '"><span class="ic">' + svg(ic) + '</span><span class="tx"><b>' + zh + '</b><small>' + desc + '</small></span>' + (time ? '<span class="time">' + time + '</span>' : '') + '</button>';
+    var nd = drafts().length, nh = lsGet(HKEY, []).length, ns = (lsGet('warmth.scripts', []) || []).length;
+    topBar(S.first ? '<button type="button" class="cr-ib" data-act="later" aria-label="返回主畫面（先逛逛，之後再建立）">' + svg(IC.close) + '</button>' : backBtn('返回'), '開始創作', 'CREATE', S.first ? '<button type="button" class="cr-pill" data-act="later">先逛逛</button>' : '');
+    // 一格：圖示＋標題＋一行說明（兩欄排；很窄的螢幕變一欄）
+    var tile = function (act, ic, c1, c2, zh, desc, time) {
+      return '<button type="button" class="cr-tile" data-act="' + act + '"><span class="ic" style="background:linear-gradient(140deg,' + c1 + ',' + c2 + ')">' + svg(ic) + '</span>' +
+        (time ? '<span class="time">' + time + '</span>' : '') + '<b>' + zh + '</b><small>' + desc + '</small><span class="chev" aria-hidden="true">' + svg(IC.next) + '</span></button>';
     };
-    main.innerHTML = '<div><div class="cr-hero"><h1>建立你的角色</h1><p>' + (S.first ? '進入手機之前，先讓一個人住進來吧。' : '選一種方式開始，寫到一半也會自動存成草稿。') + '</p></div>' +
-      way('quick', IC.quick, 'rgba(143,184,255,.8)', 'rgba(194,176,255,.75)', '快速創建', 'QUICK CREATE', '填寫基本資料，由 AI 協助完善角色設定。', '約 1–3 分鐘') +
-      way('adv', IC.adv, 'rgba(194,176,255,.8)', 'rgba(255,159,207,.75)', '詳細創建', 'ADVANCED CREATE', '深入定義人格、背景、記憶、行為與生活。', '不限時間') +
-      way('import', IC.imp, 'rgba(127,227,214,.75)', 'rgba(143,184,255,.75)', '匯入已有角色', 'IMPORT', 'JSON、角色卡、文字設定、OC 人設檔案', '') +
-      '<div class="cr-links"><button type="button" data-act="drafts">我的草稿' + (nd ? '<b>' + nd + '</b>' : '') + '</button><i></i><button type="button" data-act="templates">角色模板</button><i></i><button type="button" data-act="history">創建紀錄' + (nh ? '<b>' + nh + '</b>' : '') + '</button></div>' +
+    main.innerHTML = '<div><div class="cr-hero"><h1>' + (S.first ? '建立你的角色' : '開始創作') + '</h1><p>' + (S.first ? '進入手機之前，先讓一個人住進來吧。' : '建立角色、寫劇本，或把別的地方的角色帶進來；寫到一半會自動存成草稿。') + '</p></div>' +
+      '<button type="button" class="cr-way" data-act="aiwiz"><span class="ic" style="background:linear-gradient(140deg,rgba(143,184,255,.85),rgba(255,159,207,.8))">' + svg(IC.bot) + '</span><span class="tx"><b>AI 創作助手</b><small>從一個靈感出發，生成角色卡或劇本</small></span><span class="chev" aria-hidden="true">' + svg(IC.next) + '</span></button>' +
+      '<div class="cr-grid">' +
+      tile('quick', IC.quick, 'rgba(143,184,255,.8)', 'rgba(194,176,255,.75)', '快速創建', '填基本資料，AI 幫忙補完', '1–3 分鐘') +
+      tile('adv', IC.who, 'rgba(194,176,255,.8)', 'rgba(255,159,207,.75)', '詳細創建', '人設、頭像、開場白與專屬美化') +
+      tile('ds', IC.whale, 'rgba(110,150,255,.85)', 'rgba(127,227,214,.7)', '從 DeepSeek 匯入', '匯出包 ZIP／JSON 或貼上聊天') +
+      tile('import', IC.up, 'rgba(127,227,214,.75)', 'rgba(143,184,255,.75)', '匯入角色卡', 'PNG／JSON／PDF／Word 都行') +
+      tile('scnew', IC.book, 'rgba(255,190,150,.8)', 'rgba(255,159,207,.75)', '新建劇本', '寫乙女設定與互動劇情') +
+      tile('scimp', IC.up, 'rgba(255,159,207,.75)', 'rgba(194,176,255,.75)', '匯入劇本', 'JSON／PDF／Word／TXT 都行') +
+      '</div>' +
+      '<div class="cr-links"><button type="button" data-act="drafts">我的草稿' + (nd ? '<b>' + nd + '</b>' : '') + '</button><i></i><button type="button" data-act="scripts">我的劇本' + (ns ? '<b>' + ns + '</b>' : '') + '</button><i></i><button type="button" data-act="templates">角色模板</button><i></i><button type="button" data-act="history">創建紀錄' + (nh ? '<b>' + nh + '</b>' : '') + '</button></div>' +
       '<p class="cr-note">快速和詳細可以隨時切換，填好的內容都會留著；不需要的部分直接跳過也能建立。</p>' +
       (S.first ? '<button type="button" class="cr-quiet" data-act="noauto">之後打開手機時不要再自動跳出來</button>' : '') + '</div>';
     foot.innerHTML = '';
@@ -643,8 +659,8 @@
   function renderImport() {
     var I = S.imp || (S.imp = { text: '', parsed: null, note: '' });
     topBar(backBtn('回到入口'), '匯入已有角色', 'IMPORT', '');
-    var h = '<div><div class="cr-step-h"><h2>把角色帶進來</h2><p>支援角色卡 PNG、JSON（SillyTavern、餘溫匯出）、文字設定或 OC 人設檔。</p></div>' +
-      '<button type="button" class="cr-drop" data-act="impfile" style="width:100%">' + svg(IC.file) + '<b>選擇檔案</b><small>.png 角色卡 · .json · .txt · .md</small></button>' +
+    var h = '<div><div class="cr-step-h"><h2>把角色帶進來</h2><p>支援角色卡 PNG、JSON（SillyTavern、餘溫匯出）、PDF、Word，或直接貼上文字設定、OC 人設。</p></div>' +
+      '<button type="button" class="cr-drop" data-act="impfile" style="width:100%"' + (S.busy === 'impread' ? ' disabled' : '') + '>' + (S.busy === 'impread' ? '<span class="spin"></span><b>' + esc(S.readNote || '讀取中…') + '</b>' : svg(IC.file) + '<b>選擇檔案</b><small>.png 角色卡 · .json · .pdf · .docx · .txt · .md</small>') + '</button>' +
       '<div class="cr-card" style="margin-top:12px">' + '<label class="cr-f"><span>或貼上文字設定</span><textarea class="cr-in" data-imp rows="7" placeholder="姓名：朝霧 凜\n年齡：23\n職業：自由插畫師\n性格：清冷、溫柔……\n（也可以直接貼一整段 OC 人設）">' + esc(I.text) + '</textarea></label>' +
       '<button type="button" class="cr-btn ai" style="width:100%;margin-top:10px" data-act="imptext"' + (S.busy === 'imp' ? ' disabled' : '') + '>' + (S.busy === 'imp' ? '<span class="spin"></span>整理中…' : svg(IC.spark) + '整理成角色設定') + '</button>' +
       '<p class="cr-hint">有設定 AI 模型的話會讓 AI 幫忙整理成欄位；沒有的話照「姓名：」「性格：」這種格式讀。</p></div>';
@@ -714,6 +730,7 @@
     topBar('<span style="width:42px;flex:none"></span>', '建立完成', 'WELCOME', '');
     main.innerHTML = '<div class="cr-done"><div class="av" data-img="' + esc(x.avatar || '') + '"><span class="mono">' + mono(x.name) + '</span></div><h2>' + esc(x.name) + ' 住進來了</h2>' +
       '<p>' + (x.opening ? 'TA 已經傳了第一句話給你。' : '去打個招呼吧。') + (x.growth === false ? '養成模式關著：通話、視訊都可以直接用。' : '關係會跟著你們的相處慢慢往前走。') + '</p>' +
+      (x.hist ? '<p class="cr-note">已經把 ' + x.hist + ' 則聊天記錄帶進你們的對話，TA 會接著聊下去。</p>' : x.histErr ? '<p class="cr-warn">' + esc(x.histErr) + '（角色已經建好）</p>' : '') +
       (x.share === 'wait' ? '<p class="cr-note">正在放進角色庫…</p>' : x.share === 'ok' ? '<p class="cr-note">已放進角色庫：其他玩家在聊天的「角色庫」看得到 TA。</p>' : x.share === 'fail' ? '<p class="cr-warn">' + esc(x.shareMsg) + '</p>' : '') +
       '<div style="display:flex;flex-direction:column;gap:10px;margin:30px 10px 0"><button type="button" class="cr-btn p" data-act="chat" data-conv="' + esc(x.conv || '') + '">' + svg(IC.chat) + '開始聊天</button>' +
       '<button type="button" class="cr-btn" data-act="again">' + svg(IC.plus) + '再建立一個角色</button><button type="button" class="cr-btn" data-act="home">' + svg(IC.home) + '回主畫面</button></div></div>';
@@ -970,6 +987,7 @@
       tagline: d.social.sig.trim() || undefined,
       emotion: { showMood: !!d.showMood },
       attachment: d.attach || undefined,
+      distilled: typeof d.distilled === 'string' && d.distilled.trim() ? d.distilled.trim().slice(0, 8000) : undefined,
       systemExtra: extra(d) || undefined
     };
     Object.keys(data).forEach(function (k) { if (data[k] === undefined) delete data[k]; });
@@ -997,14 +1015,20 @@
       if (!ch || !ch.id) throw new Error('沒有建立成功');
       var mems = d.memories.map(function (m) { return String(m || '').trim(); }).filter(Boolean).slice(0, 12);
       var jobs = mems.map(function (m) { return api('/api/characters/' + encodeURIComponent(ch.id) + '/memories', { body: { content: m, importance: 4 } }).catch(function () { return null; }); });
-      return Promise.all(jobs).then(function () { return { ch: ch, conv: conv }; });
+      return Promise.all(jobs).then(function () {
+        // 從 DeepSeek 等匯入的聊天記錄：放進新對話（記錄 → 分隔線 → 開場白）
+        var hs = Array.isArray(d.history) ? d.history.filter(function (m) { return m && m.text; }) : [];
+        if (!hs.length || !conv) return { ch: ch, conv: conv };
+        return api('/api/conversations/' + encodeURIComponent(conv) + '/history', { body: { messages: hs, source: d.historySource || 'import', note: d.historyNote || '' } })
+          .then(function (r) { return { ch: ch, conv: conv, hist: (r && r.count) || 0 }; }, function (e) { return { ch: ch, conv: conv, histErr: (e && e.message) || '聊天記錄沒有帶進去' }; });
+      });
     }).then(function (x) {
       var H = lsGet(HKEY, []);
       H.unshift({ id: x.ch.id, name: d.name.trim(), avatar: d.avatar || '', conv: x.conv || '', at: Date.now(), how: d.mode === 'adv' ? '詳細創建' : d.imported ? '匯入' : '快速創建', sid: d.social.id || '' });
       lsSet(HKEY, H.slice(0, 50));
       dropDraft(d.id);
       try { localStorage.setItem('warmth.create.done', '1'); } catch (e) { /* 略過 */ }
-      S.done = { name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.share === 'public' ? 'wait' : '' };
+      S.done = { name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.share === 'public' ? 'wait' : '', hist: x.hist || 0, histErr: x.histErr || '' };
       S.busy = ''; S.view = 'done'; render();
       if (d.share === 'public') publishLib(d, p, S.done);
     }).catch(function (e) {
@@ -1136,11 +1160,21 @@
       }).catch(function (e) { toast(e && e.message ? e.message : '讀不出這個檔案'); }).then(function () { S.busy = ''; render(); });
       return;
     }
-    f.text().then(function (t) {
+    var D = window.YWDocRead;
+    if (D && /^(pdf|docx|old)$/.test(D.kindOf(f))) {
+      S.busy = 'impread'; S.readNote = '讀取中…'; render();
+      D.text(f, { onPage: function (i, n) { S.readNote = '讀取第 ' + i + ' / ' + n + ' 頁'; var b = $('[data-act="impfile"] b'); if (b) b.textContent = S.readNote; } }).then(function (r) {
+        S.busy = '';
+        I.text = r.text.slice(0, 20000); I.from = r.kind === 'pdf' ? 'PDF' : 'Word';
+        importText();
+      }, function (e) { S.busy = ''; render(); toast(e && e.message ? e.message : '讀不出這個檔案'); });
+      return;
+    }
+    (D ? D.text(f).then(function (r) { return r.text; }) : f.text()).then(function (t) {
       var j = null; if (/^\s*[{[]/.test(t)) { try { j = JSON.parse(t); } catch (e) { j = null; } }
       if (Array.isArray(j)) j = j[0];
       if (j && typeof j === 'object') { I.parsed = fromCard(j); I.note = 'JSON' + (j.spec ? ' · ' + j.spec : j.app === 'warmth' ? ' · 餘溫角色' : ''); render(); return; }
-      I.text = t.slice(0, 6000); render(); toast('讀到文字設定了，按「整理成角色設定」');
+      I.text = t.slice(0, 20000); I.from = ''; render(); toast('讀到文字設定了，按「整理成角色設定」');
     }).catch(function () { toast('讀不出這個檔案'); });
   }
   function importText() {
@@ -1150,7 +1184,7 @@
     S.busy = 'imp'; render();
     var sys = '你是角色設定整理師。把使用者貼的角色設定（可能很亂、可能是別的 App 的格式）整理成 JSON，只用原文裡有的內容，沒寫的欄位留空字串或空陣列。只輸出 JSON：' +
       '{"name":"","gender":"男|女|其他|","age":"","occupation":"","persona":"性格與為人","background":"背景","appearance":"外貌","tags":{"core":[],"contrast":""},"likes":[],"dislikes":[],"speech":{"catchphrases":[],"callUser":""},"opening":"第一句話","relation":"和使用者的關係"}';
-    api('/api/ai/design', { body: { system: sys, prompt: t.slice(0, 4000), maxTokens: 1600 } }).then(function (r) {
+    api('/api/ai/design', { body: { system: sys, prompt: t.slice(0, 20000), maxTokens: 2400, long: true, timeoutMs: 150000 } }).then(function (r) {
       var txt = String(r && r.text || ''), m = txt.match(/\{[\s\S]*\}/), j = m ? JSON.parse(m[0]) : null;
       if (!j || !j.name) throw new Error('x');
       var d = blank(); d.mode = 'adv'; d.imported = true;
@@ -1164,9 +1198,9 @@
       ['catchphrases', 'interests', 'dislikes'].forEach(function (k) { if (h[k] && h[k].length) d[k] = h[k]; });
       if (h.tags.length) d.tags = h.tags;
       if (h.rel === 'custom') { d.rel = 'custom'; d.relText = h.relText; }
-      I.parsed = d; I.note = '文字設定 · AI 整理';
+      I.parsed = d; I.note = (I.from ? I.from + ' · ' : '文字設定 · ') + 'AI 整理';
     }).catch(function () {
-      I.parsed = fromLines(t); I.note = '文字設定';
+      I.parsed = fromLines(t); I.note = I.from || '文字設定';
     }).then(function () { S.busy = ''; render(); });
   }
 
@@ -1197,6 +1231,7 @@
     if (S.view === 'quick' && S.d.step > 0) { S.d.step--; saveDraft(); render(); return; }
     if (S.view === 'quick' || S.view === 'adv') { saveDraft(true); S.view = 'entry'; render(); return; }
     if (S.view === 'entry' || S.view === 'done') { leave(); return; }
+    if (EXT.back[S.view] && EXT.back[S.view]() !== false) return;
     S.view = 'entry'; render();
   }
 
@@ -1268,12 +1303,13 @@
       case 'imptext': importText(); break;
       case 'impedit': if (S.imp && S.imp.parsed) { var pd = normalize(S.imp.parsed); pd.mode = 'adv'; pd.sec = 'basic'; S.d = pd; S.view = 'adv'; saveDraft(); render(); } break;
       case 'impgo': if (S.imp && S.imp.parsed) { S.d = normalize(S.imp.parsed); S.d.mode = 'adv'; create(); } break;
-      default: break;
+      default: if (EXT.acts[a]) EXT.acts[a](b, e); break;
     }
   });
   root.addEventListener('input', function (e) {
     var t = e.target;
     if (t.hasAttribute('data-imp')) { if (S.imp) S.imp.text = t.value; return; }
+    if (t.hasAttribute('data-x')) { if (EXT.input) EXT.input(t, e); return; }
     var f = t.getAttribute('data-f');
     if (!f || !S.d) return;
     var v = t.getAttribute('data-num') ? Number(t.value) : t.value;
@@ -1318,7 +1354,15 @@
       }).catch(function (e) { if (S.d === d) d.avatar = ''; toast(e && e.message ? e.message : '頭像沒有上傳成功'); }).then(function () { S.busy = ''; render(); });
     });
   }
-  function pickImport() { filePick('.png,.json,.txt,.md,image/png,application/json,text/plain', importFile); }
+  function pickImport() { filePick('.png,.json,.txt,.md,.pdf,.docx,image/png,application/json,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document', importFile); }
+
+  // ---------- 給 create-more.js 用 ----------
+  window.YWCreate = {
+    S: S, EXT: EXT, render: render, start: start, blank: blank, normalize: normalize, fromGen: fromGen, fromLines: fromLines, fromCard: fromCard,
+    api: api, toast: toast, esc: esc, svg: svg, IC: IC, topBar: topBar, backBtn: backBtn, filePick: filePick, upload: upload, shrinkImg: shrinkImg,
+    openChat: openChat, create: create, saveDraft: saveDraft, openSheet: openSheet, closeSheet: closeSheet, clip: clip, mono: mono, F: F, sec: sec,
+    main: main, foot: foot, RT: RT, REL: REL, RELS: RELS, TAGS: TAGS, WORLDS: WORLDS, lsGet: lsGet, lsSet: lsSet, paintImgs: paintImgs, imgURL: imgURL, HKEY: HKEY
+  };
 
   // ---------- 開始 ----------
   document.addEventListener('wos:hidden', function () { saveDraft(true); try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* 略過 */ } });

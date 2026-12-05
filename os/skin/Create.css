@@ -124,3 +124,16 @@ html.wk #crroot .cr-foot .cr-btn:not(.p) { background: var(--wk-surface-solid); 
 /* 步驟條：還沒到的格子原本是白色 10%（淺色下看不到，不知道總共幾步）；目前這格的外發光拿掉 */
 html.wk #crroot .cr-prog i:not(.on) { background: var(--wk-line-2); }
 html.wk #crroot .cr-prog i.on { box-shadow: none; }
+
+/* 創作入口兩欄小卡、清單、劇本演員表（2026-12-05） */
+html.wk #crroot .cr-tile { border-radius: var(--wk-r); background: var(--wk-card); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #crroot .cr-tile::before { content: none; display: none; }
+html.wk #crroot .cr-tile:active { transform: none; background: var(--wk-surface-2); }
+html.wk #crroot .cr-tile b { font-size: 15px; font-weight: 600; letter-spacing: 0; }
+html.wk #crroot .cr-tile small { font-size: 12.5px; color: var(--wk-ink-2); }
+html.wk #crroot .cr-tile .time { font-size: 11px; font-weight: 500; color: var(--wk-ink-3); background: var(--wk-surface-2); }
+html.wk #crroot :is(.cr-way, .cr-tile) .chev { color: var(--wk-ink-3); opacity: 1; }
+html.wk #crroot :is(.cr-pick, .cr-cast, .cr-quote) { background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #crroot .cr-pick[aria-pressed="true"] { background: var(--wk-acc-soft); box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
+html.wk #crroot :is(.cr-pick small, .cr-pick .n, .cr-cast .hd) { color: var(--wk-ink-2); }
+html.wk #crroot :is(.cr-quote, .cr-steps) { color: var(--wk-ink); }
