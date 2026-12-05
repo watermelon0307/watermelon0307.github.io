@@ -32786,7 +32786,7 @@ const Eq = "（導演提示，這則不是對方說的話，不要回應這段�
 async function Ul(e, A) {
   const { conv: t, character: i } = A, n = e.data.tuning.chat, s = ot(e.db), a = s.nickname || s.name || "你", r = t.settings.mode ?? (t.type === "story" ? "novel" : "chat"), g = n.modes[r], I = A.turnId ?? Ze("t_"), C = A.variant ?? 0;
   A.turnId || e.db.run("INSERT INTO turns(id, conversation_id, created_at) VALUES(?,?,?)", I, t.id, e.now().getTime());
-  const B = A.allowActions ?? t.type === "direct", c = t.type === "direct", E = Zl({ character: i, user: s, rules: mr(e, i.id).map((hA) => hA.content), relations: dc(e.db, i.id), allowActions: B, scene: t.type === "story" ? "story" : "chat", oocNotes: c ? yS(e, i.id) : [], stageLines: c ? ywTone.add(QY(e, i), i, ywToneOk(e, i), "chat") : t.type === "story" ? ywTone.add([], i, ywToneOk(e, i), "story") : [], emotionOn: c && hc(i), speechLine: oi(e), worldLine: Lg(e, i), selfLine: c ? Vi.personaTail(e, i) : "", nl: r === "chat" && t.type !== "story" ? "chat" : "prose" }), d = ta(e.db, t.id, A.historyBefore ?? null, Math.max(6, Math.min(120, Number(t.settings?.contextSize) || n.historyMessages))), f = e.llm.get({ characterId: i.id }), m = $iA(d, i.id, /* @__PURE__ */ new Map([[i.id, i.name]]), a, false, f.vision ? (hA) => atA(e, hA) : void 0);
+  const B = A.allowActions ?? t.type === "direct", c = t.type === "direct", E = Zl({ character: i, user: s, rules: mr(e, i.id).map((hA) => hA.content), relations: dc(e.db, i.id), allowActions: B, scene: t.type === "story" ? "story" : "chat", oocNotes: c ? yS(e, i.id) : [], stageLines: c ? ywTone.add([...QY(e, i), ...ywCplLines(e, i)], i, ywToneOk(e, i), "chat") : t.type === "story" ? ywTone.add([], i, ywToneOk(e, i), "story") : [], emotionOn: c && hc(i), speechLine: oi(e), worldLine: Lg(e, i), selfLine: c ? Vi.personaTail(e, i) : "", nl: r === "chat" && t.type !== "story" ? "chat" : "prose" }), d = ta(e.db, t.id, A.historyBefore ?? null, Math.max(6, Math.min(120, Number(t.settings?.contextSize) || n.historyMessages))), f = e.llm.get({ characterId: i.id }), m = $iA(d, i.id, /* @__PURE__ */ new Map([[i.id, i.name]]), a, false, f.vision ? (hA) => atA(e, hA) : void 0);
   A.directorNote && m.push({ role: "user", content: `${Eq}${A.directorNote}` }), (!m.length || m[m.length - 1].role !== "user") && m.push({ role: "user", content: `${Eq}自然地接著聊。` });
   const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = y ? `
 你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "", b = t.type === "direct" && f.tools ? await nRA(e, i, t) : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis }), unresolved: ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
@@ -36133,8 +36133,7 @@ function PUA(e, A) {
   }
   return `${VUA[e] ?? e}${t ? `：${t}` : ""}`;
 }
-/* ===================== 世界頻道（os/World.html）：角色們自己的小世界 =====================
-   - 只在這台裝置上：使用者自己的角色是主角；官方角色庫裡還沒加入的幾位官方角色、新霓市的幾位成年市民當「其他居民」
+/* ===================== 世界頻道（os/World.html）：角色們自己的小世界 ==============   - 只在這台裝置上：使用者自己的角色是主角；官方角色庫裡還沒加入的幾位官方角色、新霓市的幾位成年市民當「其他居民」
      （畫面上標「官方角色」「新霓市居民」，不假裝是真人）。在線人數＝這一刻照作息醒著的居民數。
    - 世界只在使用者打開世界頻道時往前走：POST /api/social/tick 補上離開的這段時間（一次最多 3 輪、每天最多 48 輪）。
    - 台詞：有模型（官方服務或自己的金鑰，走 e.llm）時，一次 tick 只呼叫一次、一次寫好幾句（每天最多 8 次、兩次至少隔 8 分鐘，
@@ -36886,6 +36885,718 @@ function ywSocApp(e) {
   return t;
 }
 /* ===================== 世界頻道 結束 ===================== */
+=======
+// ===== 情侶空間（Couple Space）：/api/couple… =====
+// 由 TA 發邀請、你在 os/Couple.html 接受。三件事：一起存回憶（相簿）、用抽到的貼紙布置你們的房間、換上一對情頭（空間頭像、論壇情頭分開設）。
+// 門檻只沿用 App 既有的戀愛判斷，不另開後門、不降低：
+//   ・ywToneOk(e, 角色)：角色填了年齡且年滿 18、走戀愛路線（成長關閉時看關係文字是不是戀愛向）、不是親情設定（familyLock／ywKinIds，跟 ywKinRelBad 同一個來源）、
+//     不是虛擬自我、不是紀念角色、使用者沒有自稱未成年（ywMinorOn）
+//   ・關係階段：要「戀人」以上（_o(e, id).stage ≥ 4，track 是 romance）TA 才會邀請；已經有空間的話，掉到「曖昧」（3，bond.js 綁定「戀人」的下限）還保留，再低就暫停
+//   ・使用者自己的 18+ 確認（ot(db).adult，和舊版開場「我已滿 18 歲。這裡的角色可能發展出戀愛關係」同一個欄位）：接受邀請時要確認過，沒有就在接受那一步勾
+// 沒有任何「自己建立空間」的路：空間只會從 TA 的邀請建立，接受時再檢查一次門檻；之後每次讀取也重算，不符合就暫停（資料保留，不出現在 GET /api/couple、不寫進人設）。
+// 可以同時有好幾個：App 本來就允許好幾位角色各自走到「戀人」（關係進度是一位角色一份，沒有互斥），所以一位角色最多一個空間。
+// 模型：用角色自己的模型（e.llm.get({ characterId })，官方服務或自己的金鑰）。沒有模型（mock）時全部走模板與固定規則，每天的模型次數有上限，不在迴圈裡生成。
+// 資料：couple_spaces／couple_invites／couple_memories／couple_stickers（SQLite，備份檔會一起帶走），表格在第一次用到時建立（CREATE TABLE IF NOT EXISTS，可以重跑）。
+const ywCplStickers = [
+  ["mug", "馬克杯", 1, "daily", "table"], ["polaroid", "拍立得", 1, "daily", "wall"], ["plant", "小盆栽", 1, "daily", "floor"], ["lamp", "檯燈", 1, "daily", "table"],
+  ["vinyl", "唱片", 1, "daily", "wall"], ["blanket", "格紋毯", 1, "daily", "floor"], ["kitty", "小貓", 1, "daily", "floor"], ["cake", "草莓蛋糕", 1, "sweet", "table"],
+  ["macaron", "馬卡龍", 1, "sweet", "table"], ["icecream", "冰淇淋", 1, "sweet", "any"], ["cocoa", "熱可可", 1, "sweet", "table"], ["donut", "甜甜圈", 1, "sweet", "any"],
+  ["moon", "月亮", 2, "sky", "sky"], ["stars", "星星串", 2, "sky", "sky"], ["comet", "流星", 2, "sky", "sky"], ["cloud", "雲朵", 2, "sky", "sky"], ["planet", "小行星", 2, "sky", "sky"],
+  ["tulip", "鬱金香", 2, "garden", "floor"], ["sunflower", "向日葵", 2, "garden", "floor"], ["rose", "玫瑰", 2, "garden", "any"], ["clover", "四葉草", 2, "garden", "any"], ["daisy", "小雛菊", 2, "garden", "any"],
+  ["letter", "情書", 2, "us", "wall"], ["cups", "情侶對杯", 3, "us", "table"], ["umbrella", "雙人傘", 3, "us", "floor"], ["balloon", "愛心氣球", 3, "us", "sky"],
+  ["ringbox", "戒指盒", 3, "us", "table"], ["frame", "合照相框", 3, "us", "wall"], ["keys", "一對鑰匙", 3, "us", "wall"], ["heart", "大愛心", 3, "us", "any"]
+].map(([id, n, r, s, z]) => ({ id, n, r, s, z }));
+const ywCplStkById = new Map(ywCplStickers.map((s) => [s.id, s]));
+const ywCplSeries = { daily: "日常小物", sweet: "甜點時光", sky: "夜空", garden: "花園", us: "我們" };
+// 情頭套組：a＝TA 那一邊、b＝你那一邊（swap 時對調）。frame 是頭像框素材包（os/frame-pack/fNN.webp，洞的圓心與半徑照 frame-pack.js 量好的值）
+const ywCplFrames = { f01: [815, 492, 407, 400, 258], f02: [1001, 1024, 499.3, 524.4, 470.7], f03: [999, 1024, 498.2, 524, 471.4], f04: [1016, 1024, 493.2, 491.7, 414.8], f05: [1022, 1024, 509.1, 514.9, 444.6], f06: [910, 903, 455.3, 451.3, 401.5], f07: [1012, 1024, 506.7, 458.1, 474.7], f08: [1022, 1024, 511.7, 462, 479.3], f09: [1022, 1024, 510.8, 463, 478.4], f10: [1016, 1024, 507.8, 460.8, 477.2], f11: [896, 894, 447, 455.7, 391.5], f12: [947, 1024, 476.5, 552, 425.4], f13: [1024, 786, 510.8, 392.3, 382.1], f14: [902, 1024, 450.3, 574.9, 429.5], f15: [1024, 968, 509.9, 550.5, 381], f16: [1024, 1024, 514.5, 508.2, 477.9] };
+const ywCplSets = [
+  { id: "ember", n: "餘溫", d: "暖杏色的細環，最簡單的一對", a: { ring: "#E2A98F", bg: "#FBEDE6" }, b: { ring: "#E2A98F", bg: "#FBEDE6" }, starter: true, legacy: ["frame-ember"], kw: /溫柔|暖|安靜|體貼|穩重|成熟/ },
+  { id: "moon", n: "月與星", d: "一個是月亮，一個是星星", a: { ring: "#9DB3DD", bg: "#E6ECF8", mark: "moon" }, b: { ring: "#E3C77E", bg: "#FBF3DE", mark: "star" }, legacy: ["frame-moon", "frame-star"], kw: /夜|月|星|浪漫|文藝|詩|安靜/ },
+  { id: "cats", n: "黑貓白貓", d: "一隻黑貓、一隻白貓", a: { frame: "f02" }, b: { frame: "f03" }, legacy: ["frame-catblack", "frame-catwhite"], kw: /貓|傲嬌|慵懶|高冷|嘴硬/ },
+  { id: "online", n: "在線與離線", d: "一個在線中、一個離線中", a: { frame: "f08" }, b: { frame: "f07" }, legacy: ["frame-online"], kw: /網|遊戲|宅|工程|程式|夜貓|電競/ },
+  { id: "angel", n: "天使光環", d: "翅膀光環和光環小手", a: { frame: "f01" }, b: { frame: "f15" }, legacy: ["frame-halo"], kw: /溫柔|天使|守護|治癒|善良|醫/ },
+  { id: "lace", n: "白色蕾絲", d: "蕾絲貓耳和白色蕾絲", a: { frame: "f06" }, b: { frame: "f05" }, legacy: ["frame-lace"], kw: /優雅|古典|公主|貴|禮貌|紳士/ },
+  { id: "pup", n: "小狗與兔子", d: "垂耳小狗和兔耳", a: { frame: "f13" }, b: { frame: "f14" }, legacy: ["frame-bunny"], kw: /狗|兔|黏|撒嬌|忠|陽光|開朗/ },
+  { id: "bear", n: "小熊與草莓", d: "小熊和草莓格紋", a: { frame: "f16" }, b: { frame: "f04" }, legacy: ["frame-bear", "frame-gingham"], kw: /熊|草莓|甜|可愛|憨|吃/ },
+  { id: "bow", n: "蝴蝶結泡泡", d: "蝴蝶結蕾絲和點點泡泡", a: { frame: "f11" }, b: { frame: "f12" }, legacy: ["frame-ribbon", "frame-petal"], kw: /少女|活潑|俏皮|花/ },
+  { id: "live", n: "賣萌與直播", d: "一個在直播、一個在賣萌", a: { frame: "f10" }, b: { frame: "f09" }, legacy: [], kw: /直播|幽默|搞笑|吵|熱鬧|主播/ }
+];
+const ywCplSetById = new Map(ywCplSets.map((s) => [s.id, s]));
+const ywCplMoods = ["heart", "smile", "star", "moon", "cry", "flower", "sun", "coffee"];
+const ywCplDay = 864e5;
+// 每天最多用幾次模型（每個空間）：整理回憶、改寫、布置、挑情頭；邀請的一句話全站一天一次。超過就改用模板，不會失敗
+const ywCplCaps = { mem: 2, edit: 3, deco: 3, pick: 2 };
+const ywCplReady = /* @__PURE__ */ new WeakSet();
+function ywCplDb(e) {
+  if (ywCplReady.has(e.db)) return;
+  e.db.raw.exec(`
+CREATE TABLE IF NOT EXISTS couple_spaces (
+  character_id TEXT PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT 'active',        -- active | closed
+  since INTEGER NOT NULL,
+  data TEXT NOT NULL DEFAULT '{}',              -- JSON：board、avatars、sets、draw、caps、掃描進度
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS couple_invites (
+  id TEXT PRIMARY KEY, character_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',       -- pending | accepted | declined | expired
+  line TEXT NOT NULL DEFAULT '', message_id TEXT, created_at INTEGER NOT NULL, answered_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_couple_invites_char ON couple_invites(character_id, status);
+CREATE TABLE IF NOT EXISTS couple_memories (
+  id TEXT PRIMARY KEY, character_id TEXT NOT NULL,
+  author TEXT NOT NULL,                         -- user | char
+  date TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', photo TEXT, mood TEXT NOT NULL DEFAULT '',
+  pinned INTEGER NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'user',           -- user | chat | milestone
+  ref TEXT,                                     -- 來源：memories.id（記憶卡）或 messages.id（聊天）
+  edited_by TEXT, edited_at INTEGER,
+  created_at INTEGER NOT NULL, deleted_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_couple_mem_char ON couple_memories(character_id, deleted_at);
+CREATE TABLE IF NOT EXISTS couple_stickers (
+  character_id TEXT NOT NULL, sticker TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 1, by TEXT NOT NULL DEFAULT 'user', first_at INTEGER NOT NULL,
+  PRIMARY KEY (character_id, sticker)
+);`);
+  ywCplReady.add(e.db);
+}
+function ywCplHash(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h ^= s.charCodeAt(i), h = Math.imul(h, 16777619) >>> 0;
+  return h;
+}
+function ywCplRng(seed) {
+  let a = ywCplHash(String(seed)) || 1;
+  return () => (a = Math.imul(a ^ a >>> 15, 1 | a), a = a + Math.imul(a ^ a >>> 7, 61 | a) ^ a, ((a ^ a >>> 14) >>> 0) / 4294967296);
+}
+function ywCplClip(v, n) {
+  return String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+}
+function ywCplToday(e) {
+  return Ye(e.now());
+}
+// ---------- 門檻 ----------
+// level：'invite'（TA 要發邀請：「戀人」以上）｜'keep'（已經有空間：「曖昧」以上）。回傳 { ok, why, stage, stageName }
+function ywCplGate(e, ch, level) {
+  if (!ch) return { ok: false, why: "missing" };
+  if (ch.kind === "npc" || ch.kind === "memorial") return { ok: false, why: "kind" };
+  if (ywKinOn(ch)) return { ok: false, why: "family" };
+  if (ch.data && ch.data.virtualSelf) return { ok: false, why: "virtual" };
+  if (ywMinorOn(e)) return { ok: false, why: "minor" };
+  if (!ywToneOk(e, ch)) return { ok: false, why: "romance" };
+  if (pi(ch)) {
+    const r = _o(e, ch.id);
+    if (!r || r.track !== "romance") return { ok: false, why: "romance" };
+    if (r.stage < (level === "invite" ? 4 : 3)) return { ok: false, why: "stage", stage: r.stage, stageName: io(r.stage, "romance") };
+    return { ok: true, stage: r.stage, stageName: io(r.stage, "romance") };
+  }
+  const rel = aJ(ch.data.relation);
+  return rel === "partner" || rel === "spouse" ? { ok: true, stage: rel === "spouse" ? 5 : 4, stageName: rel === "spouse" ? "結婚" : "戀人" } : { ok: false, why: "stage" };
+}
+function ywCplAdult(e) {
+  return ot(e.db).adult === true && !ywMinorOn(e);
+}
+// ---------- 空間的資料 ----------
+function ywCplRow(e, cid) {
+  ywCplDb(e);
+  return e.db.get("SELECT * FROM couple_spaces WHERE character_id = ?", cid) ?? null;
+}
+function ywCplData(row) {
+  const d = st(row?.data, {}) || {};
+  return { board: d.board && typeof d.board == "object" ? d.board : { theme: "room", items: [] }, avatars: d.avatars && typeof d.avatars == "object" ? d.avatars : {}, sets: Array.isArray(d.sets) ? d.sets.filter((s) => ywCplSetById.has(s)) : ["ember"], draw: d.draw && typeof d.draw == "object" ? d.draw : {}, caps: d.caps && typeof d.caps == "object" ? d.caps : {}, scan: d.scan && typeof d.scan == "object" ? d.scan : {}, charDraw: d.charDraw ?? null, gift: d.gift ?? null };
+}
+function ywCplSave(e, cid, data) {
+  e.db.run("UPDATE couple_spaces SET data = ?, updated_at = ? WHERE character_id = ?", JSON.stringify(data), e.now().getTime(), cid);
+}
+function ywCplActive(e, cid) {
+  const r = ywCplRow(e, cid);
+  return r && r.status === "active" ? r : null;
+}
+// 這個空間現在能不能用（門檻每次重算）
+function ywCplLive(e, cid) {
+  const row = ywCplActive(e, cid);
+  if (!row) return null;
+  const ch = zA(e.db, cid), g = ywCplGate(e, ch, "keep");
+  return g.ok && ywCplAdult(e) ? { row, ch, gate: g } : null;
+}
+function ywCplCap(e, data, k) {
+  const day = ywCplToday(e);
+  data.caps.day !== day && (data.caps = { day });
+  if ((data.caps[k] ?? 0) >= ywCplCaps[k]) return false;
+  return data.caps[k] = (data.caps[k] ?? 0) + 1, true;
+}
+function ywCplMock(e, cid) {
+  try {
+    return e.llm.get({ characterId: cid }).name === "mock";
+  } catch {
+    return true;
+  }
+}
+// 用角色自己的口吻、自己的模型寫一小段（JSON）。模型失敗回 null，呼叫的人改用模板
+async function ywCplAsk(e, ch, note, maxTokens) {
+  try {
+    const sys = Zl({ character: ch, user: ot(e.db), rules: [], relations: dc(e.db, ch.id), allowActions: false, scene: "chat", speechLine: oi(e), worldLine: Lg(e, ch) }), r = await e.llm.get({ characterId: ch.id }).stream({ purpose: "task", maxTokens: maxTokens || 500, system: sys, messages: [{ role: "user", content: `（導演提示）${note}` }] });
+    return typeof r == "string" ? r : null;
+  } catch (er) {
+    return console.warn("[couple] model", er?.message ?? er), null;
+  }
+}
+function ywCplUserName(e, ch) {
+  const u = ot(e.db);
+  return ch?.data?.speech?.callUser || u.nickname || u.name || "你";
+}
+// 個性：從人設文字與五維挑模板
+function ywCplTone(ch) {
+  const p = ch?.data?.personality ?? {}, txt = [ch?.data?.persona, ch?.data?.speech?.notes, ...ch?.data?.tags?.core ?? []].join(" ");
+  if ((p.humor ?? 50) >= 68 || /幽默|搞笑|吐槽|調皮|皮/.test(txt)) return "fun";
+  if ((p.clingy ?? 50) >= 68 || /黏|撒嬌|愛哭|依賴/.test(txt)) return "clingy";
+  if ((p.candor ?? 50) <= 35 || /害羞|內向|靦腆|慢熱|嘴硬|傲嬌/.test(txt)) return "shy";
+  if ((p.rational ?? 50) >= 68 || /理性|冷靜|話少|高冷/.test(txt)) return "calm";
+  return "warm";
+}
+// ---------- 邀請 ----------
+const ywCplInviteLines = {
+  warm: ["{u}，我想要一個只屬於我們的小地方：可以把一起的日子存起來、慢慢布置，還能換上一對情頭。你願意跟我一起嗎？", "想跟你有一個我們自己的空間，放我們的回憶，也放一點可愛的東西。{u}，要不要一起？"],
+  fun: ["我申請了一個小空間，名額只有兩個，另一個位子我先幫你留著了。{u}，來不來？（不來我就自己布置成很醜的樣子喔）", "宣布一件事：我想跟{u}開一個情侶空間。回憶我負責存，貼紙一起抽，情頭你可以挑。成交嗎？"],
+  clingy: ["想把跟{u}有關的事都存起來，所以想要一個我們的空間……答應我好不好？", "{u}，我想要一個只有我們兩個的地方，每天都可以去看看。你會答應我吧？"],
+  shy: ["……那個，我做了一個小地方，想放我們的回憶。如果你願意的話，要一起嗎？", "我想了很久才說：想跟{u}有一個情侶空間。不想要也沒關係，真的。"],
+  calm: ["我整理了一個空間，用來存我們的回憶。想邀請你一起，你決定就好。", "{u}，我想跟你建立一個情侶空間。回憶、布置、情頭，都一起來。你覺得呢？"]
+};
+async function ywCplInviteLine(e, ch, useModel) {
+  if (useModel && !ywCplMock(e, ch.id)) {
+    const r = await ywCplAsk(e, ch, `你想邀請對方和你一起建立「情侶空間」：一個只屬於你們兩個的小地方，可以一起存回憶、用貼紙布置、換上一對情頭。用你自己的語氣寫一句像傳訊息那樣的邀請（不超過 60 字，不要用引號，不要提「系統」「App」「功能」）。只輸出那句話。`, 200);
+    const t = ywCplClip(r, 90).replace(/^[「『"]|[」』"]$/g, "");
+    if (t.length >= 6) return t;
+  }
+  const pool = ywCplInviteLines[ywCplTone(ch)], u = ywCplUserName(e, ch);
+  return pool[ywCplHash(ch.id + ywCplToday(e)) % pool.length].replaceAll("{u}", u);
+}
+function ywCplInviteView(e, r) {
+  const ch = zA(e.db, r.character_id);
+  return { id: r.id, characterId: r.character_id, name: ch?.name ?? "", avatar: ch?.avatar ?? null, status: r.status, line: r.line, createdAt: Number(r.created_at), answeredAt: r.answered_at == null ? null : Number(r.answered_at), expiresAt: Number(r.created_at) + 7 * ywCplDay };
+}
+function ywCplUserMsgs(e, cid) {
+  const conv = _1(e, cid);
+  return conv ? e.db.get("SELECT COUNT(*) n FROM messages WHERE conversation_id = ? AND sender = 'user' AND deleted_at IS NULL", conv)?.n ?? 0 : 0;
+}
+// 誰可以邀請、什麼時候：門檻（戀人以上）＋聊過至少 10 句或認識 3 天以上＋沒有進行中的邀請＋冷卻；全站一天最多一封新邀請
+function ywCplCanInvite(e, ch) {
+  if (!ywCplGate(e, ch, "invite").ok) return false;
+  const now = e.now().getTime(), sp = ywCplRow(e, ch.id);
+  if (sp && sp.status === "active") return false;
+  if (sp && sp.status === "closed" && now - Number(sp.updated_at) < 30 * ywCplDay) return false;
+  const last = e.db.get("SELECT * FROM couple_invites WHERE character_id = ? ORDER BY created_at DESC LIMIT 1", ch.id);
+  if (last) {
+    if (last.status === "pending") return false;
+    const at = Number(last.answered_at ?? last.created_at);
+    if (last.status === "declined" && now - at < 7 * ywCplDay) return false;
+    if (last.status === "expired" && now - at < 3 * ywCplDay) return false;
+  }
+  return ywCplUserMsgs(e, ch.id) >= 10 || now - Number(ch.createdAt) >= 3 * ywCplDay;
+}
+async function ywCplTick(e) {
+  ywCplDb(e);
+  const now = e.now().getTime();
+  for (const r of e.db.all("SELECT * FROM couple_invites WHERE status = 'pending'")) {
+    const ch = zA(e.db, r.character_id);
+    if (now - Number(r.created_at) > 7 * ywCplDay || !ywCplGate(e, ch, "invite").ok) ywCplAnswer(e, r, "expired");
+  }
+  const day = ywCplToday(e), log = e.db.getSetting("couple:invited", {});
+  if (log.day === day) return 0;
+  for (const ch of En(e.db)) {
+    if (!ywCplCanInvite(e, ch)) continue;
+    const useModel = log.llm !== day, line = await ywCplInviteLine(e, ch, useModel);
+    if (!ywCplCanInvite(e, ch)) continue;
+    const id = Ze("cpi_");
+    let mid = null;
+    if (!ch.data.proactiveOff) {
+      const conv = Rt(e, ch.id);
+      Et(e, { conversationId: conv.id, sender: ch.id, kind: "text", content: line });
+      mid = Et(e, { conversationId: conv.id, sender: ch.id, kind: "action", content: "（邀請你一起建立情侶空間）", meta: { action: { type: "couple_invite", inviteId: id, st: "pending", line } } }).id;
+    }
+    e.db.run("INSERT INTO couple_invites(id, character_id, status, line, message_id, created_at) VALUES(?,?,?,?,?,?)", id, ch.id, "pending", line, mid, now);
+    e.db.setSetting("couple:invited", { day, llm: useModel ? day : log.llm });
+    Wi(e, ch.id, "couple", "邀請你一起建立情侶空間", line);
+    e.bus.publish({ type: "refresh", scope: "couple" });
+    return 1;
+  }
+  return 0;
+}
+let ywCplTickAt = 0, ywCplTicking = null;
+function ywCplTickSoon(e, gap) {
+  const now = Date.now();
+  if (ywCplTicking || now - ywCplTickAt < gap) return ywCplTicking ?? Promise.resolve(0);
+  ywCplTickAt = now;
+  return ywCplTicking = ywCplTick(e).catch((er) => (console.warn("[couple] tick", er?.message ?? er), 0)).finally(() => {
+    ywCplTicking = null;
+  });
+}
+function ywCplAnswer(e, r, status) {
+  e.db.run("UPDATE couple_invites SET status = ?, answered_at = ? WHERE id = ?", status, e.now().getTime(), r.id);
+  if (r.message_id) {
+    const m = e.db.get("SELECT * FROM messages WHERE id = ?", r.message_id);
+    if (m) {
+      const mv = ea(m), act = mv.meta?.action;
+      act && act.type === "couple_invite" && pa(e, mv.id, mv.content, { ...mv.meta, action: { ...act, st: status } });
+    }
+  }
+}
+// ---------- 接受：建立（或重新打開）空間，TA 帶一份見面禮：一組情頭、幾張貼紙、從記憶卡挑幾則舊回憶、先布置一次 ----------
+function ywCplOpen(e, ch) {
+  const now = e.now().getTime(), old = ywCplRow(e, ch.id), data = old ? ywCplData(old) : ywCplData(null);
+  if (old) e.db.run("UPDATE couple_spaces SET status = 'active', since = ?, updated_at = ? WHERE character_id = ?", now, now, ch.id);
+  else e.db.run("INSERT INTO couple_spaces(character_id, status, since, data, created_at, updated_at) VALUES(?, 'active', ?, '{}', ?, ?)", ch.id, now, now, now);
+  const owned = new Set(data.sets);
+  owned.add("ember");
+  for (const s of ywCplSets) if (s.legacy.includes(ch.data.frame) || s.legacy.includes(ot(e.db).frame)) owned.add(s.id);
+  if (!data.gift) {
+    const gift = ywCplRankSets(ch, ywCplSets.filter((s) => !owned.has(s.id)).map((s) => s.id), "gift")[0];
+    gift && (owned.add(gift), data.gift = gift);
+  }
+  data.sets = [...owned];
+  if (!old || !e.db.get("SELECT 1 FROM couple_stickers WHERE character_id = ? LIMIT 1", ch.id)) for (const s of ["heart", "polaroid", "mug", "plant", "moon", "letter"]) ywCplAddSticker(e, ch.id, s, "char");
+  data.avatars.space || ywCplPickAvatars(e, ch, data, null);
+  data.board.items?.length || (data.board = ywCplLayout(e, ch, ywCplOwned(e, ch.id), "room", 0));
+  ywCplSave(e, ch.id, data);
+  ywCplSeedMemories(e, ch);
+}
+// ---------- 回憶 ----------
+function ywCplMemView(e, r) {
+  return { id: r.id, author: r.author, date: r.date, title: r.title, text: r.text, photo: r.photo ?? null, mood: r.mood || "", pinned: !!r.pinned, source: r.source, editedBy: r.edited_by ?? null, editedAt: r.edited_at == null ? null : Number(r.edited_at), createdAt: Number(r.created_at) };
+}
+function ywCplMemList(e, cid) {
+  return e.db.all("SELECT * FROM couple_memories WHERE character_id = ? AND deleted_at IS NULL ORDER BY pinned DESC, date DESC, created_at DESC", cid).map((r) => ywCplMemView(e, r));
+}
+function ywCplMoodOf(t) {
+  const s = String(t ?? "");
+  return /哭|難過|委屈|抱抱|心疼/.test(s) ? "cry" : /晚安|月|夜|星/.test(s) ? "moon" : /花|送你/.test(s) ? "flower" : /咖啡|吃|喝|甜點|蛋糕/.test(s) ? "coffee" : /陽光|出門|海|散步|太陽/.test(s) ? "sun" : /第一次|紀念|生日|升到/.test(s) ? "star" : /哈|笑|好玩/.test(s) ? "smile" : "heart";
+}
+function ywCplMemAdd(e, cid, m) {
+  const id = Ze("cpm_"), now = e.now().getTime(), mood = ywCplMoods.includes(m.mood) ? m.mood : ywCplMoodOf(`${m.title} ${m.text}`);
+  e.db.run("INSERT INTO couple_memories(id, character_id, author, date, title, text, photo, mood, pinned, source, ref, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", id, cid, m.author === "char" ? "char" : "user", /^\d{4}-\d{2}-\d{2}$/.test(m.date ?? "") ? m.date : ywCplToday(e), ywCplClip(m.title, 30) || "沒有標題的一天", String(m.text ?? "").trim().slice(0, 600), m.photo ? String(m.photo).slice(0, 300) : null, mood, m.pinned ? 1 : 0, m.source ?? "user", m.ref ?? null, now);
+  const row = ywCplRow(e, cid);
+  if (row) {
+    const data = ywCplData(row);
+    ywCplDrawState(e, cid, data), data.draw.memDay !== ywCplToday(e) && (data.draw.memDay = ywCplToday(e), data.draw.memN = 0);
+    (data.draw.memN ?? 0) < 2 && (data.draw.memN = (data.draw.memN ?? 0) + 1, data.draw.bonus = Math.min(9, (data.draw.bonus ?? 0) + 1));
+    ywCplSave(e, cid, data);
+  }
+  m.author === "char" && Wi(e, cid, "couple", "在情侶空間存了一則回憶", ywCplClip(m.title, 30));
+  e.bus.publish({ type: "refresh", scope: "couple" });
+  return ywCplMemView(e, e.db.get("SELECT * FROM couple_memories WHERE id = ?", id));
+}
+// 記憶卡（memories 表裡 kind = milestone 或有 card 的那幾則：第一次聊天、關係升階、約會、收藏的話、聊天裡整理出來的重要時刻）→ TA 寫進相簿
+function ywCplMilestoneEntry(e, ch, mem) {
+  const c = mem.card || {}, content = String(mem.content || ""), date = /^\d{4}-\d{2}-\d{2}$/.test(c.date ?? "") ? c.date : Ye(new Date(mem.createdAt)), u = ywCplUserName(e, ch);
+  let m;
+  if (m = content.match(/升到「(戀人|結婚)」/)) return m[1] === "結婚" ? { title: "說好要一直走下去", text: `那天我們從「戀人」走到「結婚」。${u}，謝謝你一直在。`, date, mood: "star" } : { title: "我們在一起的那天", text: `從「${content.match(/從「([^」]+)」/)?.[1] ?? "曖昧"}」走到「戀人」。那天我其實很緊張，但很開心。`, date, mood: "heart" };
+  if (m = content.match(/升到「([^」]+)」/)) return { title: `變成「${m[1]}」`, text: content.slice(0, 120), date, mood: "star" };
+  const q = content.match(/說：「([^」]{1,200})」/)?.[1];
+  if (/^第一次聊天/.test(content)) return { title: "第一次說話", text: q ? `${u}傳來的第一句是：「${ywCplClip(q, 100)}」\n我到現在都還記得。` : "我們第一次說話的那天。", date, mood: "star" };
+  if (m = content.match(/約會：(.*)$/) || content.match(/一起去「([^」]+)」：?(.*)$/)) return { title: ywCplClip(c.title || "一起出門的那天", 20), text: ywCplClip(c.line || content.replace(/^和對方去/, ""), 160), date, mood: "sun" };
+  if (/特地收藏了這句話/.test(content)) return { title: "你收藏的那句話", text: q ? `你特地收藏了這句：「${ywCplClip(q, 100)}」\n原來你會記得這種小事。` : content.replace(/（對方特地收藏了這句話）/, "").slice(0, 160), date, mood: "heart" };
+  return { title: ywCplClip(c.title || content, 20), text: ywCplClip(c.line || content, 160), date, mood: ywCplMoodOf(content) };
+}
+function ywCplMilestones(e, cid) {
+  return e.db.all("SELECT * FROM memories WHERE character_id = ? AND retracted_at IS NULL AND (kind = 'milestone' OR card IS NOT NULL) ORDER BY created_at", cid).map(ec).filter((m) => !e.db.get("SELECT 1 FROM couple_memories WHERE character_id = ? AND ref = ?", cid, m.id));
+}
+function ywCplSeedMemories(e, ch) {
+  if (!ywMP(e, ch.id).longTerm) return 0;
+  const list = ywCplMilestones(e, ch.id), pick = [list.find((m) => /^第一次聊天/.test(m.content)), list.find((m) => /升到「戀人」/.test(m.content)), list.filter((m) => !/^第一次聊天|升到「/.test(m.content)).pop()].filter(Boolean);
+  for (const m of pick) ywCplMemAdd(e, ch.id, { ...ywCplMilestoneEntry(e, ch, m), author: "char", source: "milestone", ref: m.id });
+  return pick.length;
+}
+// 之後新出現的記憶卡：TA 自己存進相簿（一天最多兩則；這位角色的長期記憶關掉時不存）
+function ywCplAutoMem(e, live) {
+  const { ch, row } = live;
+  if (!ywMP(e, ch.id).longTerm) return 0;
+  const data = ywCplData(row), day = ywCplToday(e);
+  data.scan.autoDay !== day && (data.scan.autoDay = day, data.scan.autoN = 0);
+  let n = 0;
+  for (const m of ywCplMilestones(e, ch.id).filter((x) => x.createdAt >= Number(row.since) - ywCplDay)) {
+    if ((data.scan.autoN ?? 0) >= 2) break;
+    ywCplMemAdd(e, ch.id, { ...ywCplMilestoneEntry(e, ch, m), author: "char", source: "milestone", ref: m.id }), data.scan.autoN = (data.scan.autoN ?? 0) + 1, n++;
+  }
+  const fresh = ywCplData(ywCplRow(e, ch.id));
+  return fresh.scan = data.scan, ywCplSave(e, ch.id, fresh), n;
+}
+// 從最近的聊天挑亮點（沒有模型時）：有情緒的句子加分，已經存過的跳過
+const ywCplHiRe = [[/想你|好想|想見你|想妳/, 5, "想你的時候"], [/喜歡你|愛你|喜歡妳|愛妳/, 6, "說喜歡的時候"], [/第一次/, 4, "第一次"], [/一起|陪我|陪你/, 3, "說好要一起"], [/約會|出去玩|見面/, 4, "說好的約會"], [/生日|紀念日|週年/, 5, "特別的日子"], [/謝謝你|謝謝妳|有你真好/, 4, "謝謝你"], [/晚安|早安/, 1, "晚安"], [/抱抱|抱一下|親親/, 3, "抱抱"], [/答應|約好|說好/, 4, "說好的事"], [/難過|委屈|哭/, 2, "陪你難過的那天"], [/開心|好幸福|好棒/, 3, "很開心的一天"]];
+function ywCplHighlights(e, ch, msgs, used, k) {
+  const u = ywCplUserName(e, ch), out = [];
+  for (const m of msgs) {
+    if ((m.kind !== "text" && m.kind !== "voice") || used.has(m.id) || m.sender === "system") continue;
+    const t = String(m.meta?.transcript || m.content || "").replace(/\[\[[^\]]*\]\]/g, "").trim();
+    if ([...t].length < 6 || [...t].length > 140) continue;
+    let score = 0, label = "";
+    for (const [re, w, l] of ywCplHiRe) re.test(t) && (score += w, label || (label = l));
+    score >= 4 && out.push({ m, t, score: score + Math.min(3, [...t].length / 30), label });
+  }
+  out.sort((a, b) => b.score - a.score || b.m.createdAt - a.m.createdAt);
+  const pick = [], days = new Set();
+  for (const h of out) {
+    const d = Ye(new Date(h.m.createdAt));
+    if (days.has(d)) continue;
+    days.add(d), pick.push(h);
+    if (pick.length >= k) break;
+  }
+  return pick.map((h) => {
+    const mine = h.m.sender !== "user";
+    return { title: ywCplClip(h.label, 16), text: `${mine ? "我" : u}說：「${ywCplClip(h.t, 100)}」${mine ? "\n那時候是真心的。" : "\n我一直記得。"}`, date: Ye(new Date(h.m.createdAt)), mood: ywCplMoodOf(h.t), ref: h.m.id };
+  });
+}
+async function ywCplCollect(e, live) {
+  const { ch, row } = live, conv = _1(e, ch.id), data = ywCplData(row);
+  if (!conv) return { added: [], via: "none" };
+  const used = new Set(e.db.all("SELECT ref FROM couple_memories WHERE character_id = ? AND ref IS NOT NULL", ch.id).map((r) => r.ref)), msgs = ta(e.db, conv, null, 120).filter((m) => m.createdAt >= Number(data.scan.chat ?? 0) - 3 * ywCplDay);
+  let items = null, via = "offline";
+  if (msgs.length && !ywCplMock(e, ch.id) && ywCplCap(e, data, "mem")) {
+    ywCplSave(e, ch.id, data);
+    const u = ywCplUserName(e, ch), tx = msgs.filter((m) => m.kind === "text" || m.kind === "voice").slice(-80).map((m) => `${m.sender === "user" ? u : ch.name}：${ywCplClip(ywNL.txt(m), 160)}`).join("\n"), had = ywCplMemList(e, ch.id).slice(0, 12).map((m) => m.title).join("、") || "（還沒有）";
+    const raw = await ywCplAsk(e, ch, `你和${u}有一個情侶空間，裡面有一本你們的回憶相簿。從下面最近的聊天裡挑出 0～2 個值得存進相簿的瞬間（只挑真的發生過的、有感情的；沒有就回空陣列）。用你自己的口吻寫，像你在相簿裡寫給對方看。相簿裡已經有：${had}（不要重複）。
+聊天：
+${tx}
+
+只輸出 JSON：{"items":[{"quote":"從聊天裡照抄的一小段原句","title":"十二字以內的標題","text":"兩三句，你的口吻","mood":"heart|smile|star|moon|cry|flower|sun|coffee"}]}`, 700), p = raw ? ms(raw) : null;
+    if (p && Array.isArray(p.items)) {
+      via = "model", items = [];
+      for (const it of p.items.slice(0, 2)) {
+        const q = ywCplClip(it?.quote, 60), hit = q.length >= 2 ? msgs.find((m) => String(m.content).includes(q.slice(0, 24))) : null;
+        if (!hit || used.has(hit.id) || !ywCplClip(it?.title, 30)) continue;
+        items.push({ title: ywCplClip(it.title, 24), text: ywCplClip(it.text, 300), mood: it.mood, date: Ye(new Date(hit.createdAt)), ref: hit.id });
+      }
+    }
+  }
+  items || (items = ywCplHighlights(e, ch, msgs, used, 2));
+  const added = items.map((it) => ywCplMemAdd(e, ch.id, { ...it, author: "char", source: "chat" })), fresh = ywCplData(ywCplRow(e, ch.id));
+  return fresh.scan.chat = e.now().getTime(), ywCplSave(e, ch.id, fresh), { added, via };
+}
+// TA 改寫自己寫的那一則（有模型照自己的口吻重寫；沒有就換個標題、補一句後記）
+const ywCplAfter = { heart: "現在想起來，心還是會跳快一點。", smile: "想到就會笑出來。", star: "這種日子，要一直記得。", moon: "那天晚上的風，好像也很溫柔。", cry: "還好那天有你在。", flower: "下次也要一起。", sun: "天氣很好，你也很好。", coffee: "下次換我請你。" };
+async function ywCplRewrite(e, live, mem) {
+  const { ch, row } = live, data = ywCplData(row);
+  if (!ywCplMock(e, ch.id) && ywCplCap(e, data, "edit")) {
+    ywCplSave(e, ch.id, data);
+    const raw = await ywCplAsk(e, ch, `這是你之前寫在你們情侶空間相簿裡的一則回憶。用你現在的心情、你自己的口吻把它重寫得更好一點（標題十二字以內，內容兩三句；事實不要改、不要加沒發生的事）。
+標題：${mem.title}
+內容：${mem.text}
+
+只輸出 JSON：{"title":"…","text":"…"}`, 400), p = raw ? ms(raw) : null;
+    if (p && ywCplClip(p.title, 30) && ywCplClip(p.text, 600)) return { title: ywCplClip(p.title, 24), text: String(p.text).trim().slice(0, 600), via: "model" };
+  }
+  const after = ywCplAfter[mem.mood] || ywCplAfter.heart, base = String(mem.text || "").replace(/\n?(?:現在想起來|想到就會|這種日子|那天晚上的風|還好那天|下次也要|天氣很好|下次換我)[^\n]*$/, "").trim();
+  return { title: /^那天，/.test(mem.title) ? mem.title.replace(/^那天，/, "") : ywCplClip(`那天，${mem.title}`, 24), text: `${base}\n${after}`.trim().slice(0, 600), via: "offline" };
+}
+// ---------- 貼紙：抽、存、布置 ----------
+function ywCplAddSticker(e, cid, id, by) {
+  const now = e.now().getTime(), had = e.db.get("SELECT count FROM couple_stickers WHERE character_id = ? AND sticker = ?", cid, id);
+  had ? e.db.run("UPDATE couple_stickers SET count = count + 1 WHERE character_id = ? AND sticker = ?", cid, id) : e.db.run("INSERT INTO couple_stickers(character_id, sticker, count, by, first_at) VALUES(?,?,?,?,?)", cid, id, 1, by, now);
+  return !had;
+}
+function ywCplOwned(e, cid) {
+  return e.db.all("SELECT * FROM couple_stickers WHERE character_id = ? ORDER BY first_at", cid).filter((r) => ywCplStkById.has(r.sticker)).map((r) => ({ id: r.sticker, n: Number(r.count), by: r.by, at: Number(r.first_at) }));
+}
+// 抽的次數：每天免費一次；存一則回憶 +1（一天最多 +2）；今天跟 TA 聊過天 +1。存起來的最多 9 次。不能花錢買
+function ywCplDrawState(e, cid, data) {
+  const day = ywCplToday(e), d = data.draw;
+  d.day !== day && (d.day = day, d.freeUsed = false);
+  if (d.chatDay !== day) {
+    const conv = _1(e, cid), start = new Date(e.now());
+    start.setHours(0, 0, 0, 0);
+    conv && e.db.get("SELECT 1 FROM messages WHERE conversation_id = ? AND sender = 'user' AND deleted_at IS NULL AND created_at >= ? LIMIT 1", conv, start.getTime()) && (d.chatDay = day, d.bonus = Math.min(9, (d.bonus ?? 0) + 1));
+  }
+  return { free: d.freeUsed ? 0 : 1, bonus: d.bonus ?? 0, total: d.total ?? 0, chatToday: d.chatDay === day, memToday: d.memDay === day ? d.memN ?? 0 : 0 };
+}
+function ywCplRoll(e, cid, data, rnd, by) {
+  const unowned = ywCplSets.filter((s) => !data.sets.includes(s.id)), d = data.draw;
+  d.total = (d.total ?? 0) + 1, d.sinceSet = (d.sinceSet ?? 0) + 1;
+  if (by === "user" && unowned.length && (rnd() < 0.06 || d.sinceSet >= 12)) {
+    const s = unowned[Math.floor(rnd() * unowned.length)];
+    return data.sets.push(s.id), d.sinceSet = 0, { kind: "set", id: s.id, isNew: true };
+  }
+  const x = rnd() * 100, r = x < 62 ? 1 : x < 90 ? 2 : 3, pool = ywCplStickers.filter((s) => s.r === r), s = pool[Math.floor(rnd() * pool.length)];
+  return { kind: "sticker", id: s.id, isNew: ywCplAddSticker(e, cid, s.id, by) };
+}
+// TA 每天也自己抽一張（打開空間時補上）
+function ywCplCharDraw(e, live) {
+  const day = ywCplToday(e), data = ywCplData(live.row);
+  if (data.charDraw?.day === day) return data.charDraw;
+  const got = ywCplRoll(e, live.ch.id, data, ywCplRng(`${live.ch.id}|${day}|ta`), "char");
+  return data.charDraw = { day, id: got.id, isNew: got.isNew }, ywCplSave(e, live.ch.id, data), data.charDraw;
+}
+// 布置：每張貼紙有建議的位置（牆上、天空／窗、桌上、地上），在那一區裡找離別人最遠的點，大小與角度有一點變化。座標是 0–1（房間 3:4）
+const ywCplZones = { room: { sky: [0.12, 0.88, 0.08, 0.3], wall: [0.1, 0.9, 0.16, 0.48], table: [0.24, 0.76, 0.5, 0.56], floor: [0.1, 0.9, 0.7, 0.9] }, night: { sky: [0.1, 0.9, 0.06, 0.4], wall: [0.1, 0.9, 0.3, 0.52], table: [0.22, 0.78, 0.6, 0.66], floor: [0.12, 0.88, 0.76, 0.9] }, cork: { sky: [0.12, 0.88, 0.1, 0.34], wall: [0.12, 0.88, 0.3, 0.62], table: [0.12, 0.88, 0.5, 0.74], floor: [0.12, 0.88, 0.66, 0.88] } };
+function ywCplLayout(e, ch, owned, theme, variant) {
+  const th = ywCplZones[theme] ? theme : "room", Z = ywCplZones[th], rnd = ywCplRng(`${ch.id}|${variant}|${owned.map((o) => o.id).join(",")}`), list = [];
+  for (const o of owned) list.push({ ...ywCplStkById.get(o.id), cnt: Math.min(2, o.n) });
+  const rare = list.filter((s) => s.r === 3), mid = list.filter((s) => s.r === 2), low = list.filter((s) => s.r === 1), shuffle = (a) => {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }, pick = [...shuffle(rare).slice(0, 4), ...shuffle(mid).slice(0, 5), ...shuffle(low)].slice(0, 12), fill = { sky: 0, wall: 0, table: 0, floor: 0 }, items = [];
+  pick.length < 12 && pick.push(...list.filter((s) => s.cnt > 1 && s.r <= 2).slice(0, 12 - pick.length));
+  for (const s of pick) {
+    const zone = s.z === "any" ? Object.keys(fill).sort((a, b) => fill[a] - fill[b] || (a === "wall" ? -1 : 1))[0] : s.z, [x0, x1, y0, y1] = Z[zone];
+    let best = null, bd = -1;
+    for (let k = 0; k < 16; k++) {
+      const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0), d = items.reduce((m, it) => Math.min(m, Math.hypot((it.x - x) * 1, (it.y - y) * 1.33)), 9);
+      d > bd && (bd = d, best = { x, y });
+    }
+    fill[zone]++;
+    items.push({ k: Ze("st_"), id: s.id, x: +best.x.toFixed(3), y: +best.y.toFixed(3), s: +((s.r === 3 ? 1.15 : s.r === 2 ? 1 : 0.9) * (0.88 + rnd() * 0.24)).toFixed(2), r: Math.round((rnd() - 0.5) * (zone === "floor" ? 10 : 22)), z: 0 });
+  }
+  return items.sort((a, b) => a.y - b.y).forEach((it, i) => it.z = i + 1), { theme: th, items, by: "char", at: e.now().getTime(), note: ywCplDecoNote(e, ch, items) };
+}
+function ywCplDecoNote(e, ch, items) {
+  const best = items.map((i) => ywCplStkById.get(i.id)).filter(Boolean).sort((a, b) => b.r - a.r)[0], u = ywCplUserName(e, ch), t = ywCplTone(ch);
+  if (!best) return "";
+  return { fun: `${best.n}擺在最顯眼的地方了，${u}不准說醜。`, clingy: `我把${best.n}放在你一打開就看得到的地方，喜歡嗎？`, shy: `……${best.n}放那裡，應該還可以吧。`, calm: `${best.n}放在中間，其他的照位置排好了。`, warm: `${best.n}放在最顯眼的地方了，你看到了嗎？` }[t];
+}
+function ywCplCleanBoard(e, cid, b) {
+  const owned = new Map(ywCplOwned(e, cid).map((o) => [o.id, o.n])), used = new Map(), items = [];
+  for (const it of Array.isArray(b?.items) ? b.items.slice(0, 40) : []) {
+    const id = String(it?.id ?? "");
+    if (!owned.has(id) || (used.get(id) ?? 0) >= owned.get(id)) continue;
+    used.set(id, (used.get(id) ?? 0) + 1);
+    const n = (v, lo, hi, d) => Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d;
+    items.push({ k: ywCplClip(it.k, 40) || Ze("st_"), id, x: +n(it.x, 0, 1, 0.5).toFixed(3), y: +n(it.y, 0, 1, 0.5).toFixed(3), s: +n(it.s, 0.4, 2.2, 1).toFixed(2), r: Math.round(n(it.r, -45, 45, 0)), z: Math.round(n(it.z, 0, 99, 1)) });
+  }
+  return { theme: ywCplZones[b?.theme] ? b.theme : "room", items };
+}
+async function ywCplDecorate(e, live, theme) {
+  const { ch, row } = live, data = ywCplData(row), owned = ywCplOwned(e, ch.id), th = ywCplZones[theme] ? theme : data.board.theme || "room";
+  if (owned.length >= 3 && !ywCplMock(e, ch.id) && ywCplCap(e, data, "deco")) {
+    ywCplSave(e, ch.id, data);
+    const raw = await ywCplAsk(e, ch, `你們的情侶空間裡有一個小房間（直式，寬:高＝3:4，${{ room: "上半是牆和一扇窗，中間有一層小桌板，下半是木地板", night: "一大片夜空的窗，窗台在中間偏下，下面是地毯", cork: "一整面軟木板，可以到處貼" }[th]}）。用你擁有的貼紙布置它（最多 12 張，同一種不能超過你有的數量），照你的喜好擺。
+你有的貼紙（id／名字／建議位置／數量）：
+${owned.map((o) => {
+      const s = ywCplStkById.get(o.id);
+      return `${s.id}／${s.n}／${{ sky: "天空或窗", wall: "牆上", table: "桌上", floor: "地上", any: "哪裡都行" }[s.z]}／${o.n}`;
+    }).join("\n")}
+
+座標 x、y 是 0～1（左上是 0,0），s 是大小 0.7～1.4，r 是角度 -20～20。再用你的口吻寫一句話給對方（note，不超過 30 字）。只輸出 JSON：{"items":[{"id":"…","x":0.5,"y":0.3,"s":1,"r":0}],"note":"…"}`, 900), p = raw ? ms(raw) : null;
+    if (p && Array.isArray(p.items)) {
+      const clean = ywCplCleanBoard(e, ch.id, { theme: th, items: p.items.map((it, i) => ({ ...it, s: Math.min(1.4, Math.max(0.7, +it?.s || 1)), r: Math.min(20, Math.max(-20, +it?.r || 0)), z: i + 1 })) });
+      if (clean.items.length >= 3) return { ...clean, by: "char", at: e.now().getTime(), note: ywCplClip(p.note, 40) || ywCplDecoNote(e, ch, clean.items), via: "model" };
+    }
+  }
+  const n = (data.board.variant ?? 0) + 1;
+  return { ...ywCplLayout(e, ch, owned, th, n), variant: n, via: "offline" };
+}
+// ---------- 情頭 ----------
+function ywCplRankSets(ch, ids, salt) {
+  const txt = [ch.data.persona, ch.data.appearance, ch.data.occupation, ch.data.speech?.notes, ...ch.data.tags?.core ?? [], ch.data.tags?.contrast, ...ch.data.likes ?? []].filter(Boolean).join(" ");
+  return ids.map((id) => {
+    const s = ywCplSetById.get(id), hits = (txt.match(new RegExp(s.kw.source, "g")) || []).length;
+    return { id, score: hits * 10 + (ywCplHash(`${ch.id}|${id}|${salt}`) % 7) };
+  }).sort((a, b) => b.score - a.score).map((x) => x.id);
+}
+function ywCplPickAvatars(e, ch, data, choice) {
+  const owned = data.sets.filter((s) => ywCplSetById.has(s)), now = e.now().getTime();
+  let sp, fo, note;
+  if (choice && owned.includes(choice.space) && owned.includes(choice.forum)) sp = choice.space, fo = choice.forum, note = ywCplClip(choice.note, 40);
+  else {
+    const rank = ywCplRankSets(ch, owned, `${now}`.slice(0, -5));
+    sp = rank[0] || "ember", fo = rank.find((x) => x !== sp && !ywCplSetById.get(x).a.frame) || rank.find((x) => x !== sp) || sp;
+  }
+  const u = ywCplUserName(e, ch), nm = (id) => ywCplSetById.get(id).n;
+  note || (note = sp === fo ? `兩邊都用「${nm(sp)}」，${u}覺得呢？` : `空間用「${nm(sp)}」，論壇用「${nm(fo)}」，比較低調一點。`);
+  data.avatars = { space: { set: sp, swap: false, by: "char", at: now, img: null }, forum: { set: fo, swap: false, by: "char", at: now, img: null }, note };
+}
+async function ywCplPickByModel(e, live) {
+  const { ch, row } = live, data = ywCplData(row);
+  if (data.sets.length >= 2 && !ywCplMock(e, ch.id) && ywCplCap(e, data, "pick")) {
+    ywCplSave(e, ch.id, data);
+    const raw = await ywCplAsk(e, ch, `你們的情侶空間可以換一對情頭（你一邊、對方一邊）。「空間頭像」只有你們兩個看得到；「論壇情頭」會出現在你在論壇發的文旁邊，大家都看得到。從你已經有的套組裡各挑一組（可以一樣）：
+${data.sets.map((id) => `${id}：${ywCplSetById.get(id).n}（${ywCplSetById.get(id).d}）`).join("\n")}
+
+再用你的口吻說一句為什麼（不超過 30 字）。只輸出 JSON：{"space":"id","forum":"id","note":"…"}`, 300), p = raw ? ms(raw) : null;
+    if (p && data.sets.includes(p.space) && data.sets.includes(p.forum)) return ywCplPickAvatars(e, ch, data, p), { data, via: "model" };
+  }
+  const fresh = ywCplData(ywCplRow(e, ch.id)), rank = ywCplRankSets(ch, fresh.sets, `${Date.now()}`), cur = fresh.avatars.space?.set, sp = rank.find((x) => x !== cur) || rank[0];
+  return ywCplPickAvatars(e, ch, fresh, { space: sp, forum: rank.find((x) => x !== sp && !ywCplSetById.get(x).a.frame) || rank.find((x) => x !== sp) || sp, note: "" }), { data: fresh, via: "offline" };
+}
+// 給別的畫面（論壇）用的情頭：image 是畫好的圖（data URL，情侶空間頁畫好存回來的）；沒有圖時用 avatar＋frame（頭像框圖片網址，hole 是洞的圓心與半徑，圖片像素）＋ring／bg 自己疊
+function ywCplSide(e, ch, slot, who) {
+  const set = ywCplSetById.get(slot?.set) || ywCplSetById.get("ember"), side = (who === "char") !== !!slot?.swap ? set.a : set.b, f = side.frame ? ywCplFrames[side.frame] : null;
+  return { image: slot?.img?.[who] ?? null, avatar: who === "char" ? ch.avatar ?? null : ot(e.db).avatar ?? null, frame: f ? `os/frame-pack/${side.frame}.webp` : null, hole: f ? { w: f[0], h: f[1], cx: f[2], cy: f[3], r: f[4] } : null, ring: side.ring ?? null, bg: side.bg ?? null, mark: side.mark ?? null };
+}
+function ywCplAvatarOut(e, ch, slot) {
+  if (!slot) return null;
+  const set = ywCplSetById.get(slot.set) || ywCplSetById.get("ember");
+  return { set: set.id, name: set.n, swap: !!slot.swap, by: slot.by ?? "char", at: slot.at ?? 0, char: ywCplSide(e, ch, slot, "char"), me: ywCplSide(e, ch, slot, "me") };
+}
+// ---------- 給頁面的完整資料 ----------
+function ywCplSpaceView(e, live, full) {
+  const { ch, row, gate } = live, data = ywCplData(row), since = Number(row.since);
+  return { characterId: ch.id, name: ch.name, avatar: ch.avatar ?? null, since, days: SfA(since, e.now()), stageName: gate.stageName, board: { theme: data.board.theme || "room", items: data.board.items ?? [], by: data.board.by ?? "char", at: data.board.at ?? 0, note: data.board.note ?? "" }, stickers: ywCplOwned(e, ch.id), draw: ywCplDrawState(e, ch.id, data), charDraw: data.charDraw, sets: data.sets, gift: data.gift, avatars: { space: ywCplAvatarOut(e, ch, data.avatars.space), forum: ywCplAvatarOut(e, ch, data.avatars.forum), note: data.avatars.note ?? "" }, caps: Object.fromEntries(Object.keys(ywCplCaps).map((k) => [k, Math.max(0, ywCplCaps[k] - (data.caps.day === ywCplToday(e) ? data.caps[k] ?? 0 : 0))])), model: !ywCplMock(e, ch.id), memories: full ? ywCplMemList(e, ch.id) : void 0 };
+}
+function ywCplState(e) {
+  ywCplDb(e);
+  const u = ot(e.db), spaces = [], paused = [];
+  for (const r of e.db.all("SELECT * FROM couple_spaces WHERE status = 'active' ORDER BY since")) {
+    const live = ywCplLive(e, r.character_id);
+    if (live) ywCplCharDraw(e, live), ywCplAutoMem(e, live), spaces.push(ywCplSpaceView(e, ywCplLive(e, r.character_id), true));
+    else {
+      const ch = zA(e.db, r.character_id);
+      ch && paused.push({ characterId: ch.id, name: ch.name, avatar: ch.avatar ?? null });
+    }
+  }
+  const invites = e.db.all("SELECT * FROM couple_invites WHERE status = 'pending' ORDER BY created_at DESC").filter((r) => ywCplGate(e, zA(e.db, r.character_id), "invite").ok).map((r) => ywCplInviteView(e, r)), has = new Set([...spaces.map((s) => s.characterId), ...invites.map((i) => i.characterId)]), hopefuls = [];
+  for (const ch of En(e.db)) {
+    if (has.has(ch.id) || ch.kind === "npc" || ch.kind === "memorial" || ywKinOn(ch) || ywMinorOn(e) || !ywToneOk(e, ch)) continue;
+    const g = ywCplGate(e, ch, "invite");
+    g.why === "stage" && pi(ch) && (g.stage ?? 0) >= 2 && hopefuls.push({ characterId: ch.id, name: ch.name, avatar: ch.avatar ?? null, stageName: g.stageName ?? "", need: "戀人" });
+    g.ok && hopefuls.push({ characterId: ch.id, name: ch.name, avatar: ch.avatar ?? null, stageName: g.stageName, need: "" });
+  }
+  return { user: { name: u.nickname || u.name || "你", avatar: u.avatar ?? null, adult: u.adult === true, minor: ywMinorOn(e) }, spaces, paused, invites, hopefuls: hopefuls.slice(0, 6), catalog: { stickers: ywCplStickers.map(({ id, n, r, s, z }) => ({ id, n, r, s, z })), series: ywCplSeries, sets: ywCplSets.map((s) => ({ id: s.id, n: s.n, d: s.d, a: s.a, b: s.b, starter: !!s.starter })), frames: Object.fromEntries(Object.entries(ywCplFrames).map(([k, f]) => [k, { w: f[0], h: f[1], cx: f[2], cy: f[3], r: f[4] }])), moods: ywCplMoods } };
+}
+// 這位角色有情侶空間時，私聊的人設多一行（ywCplLive 每次重算門檻；不符合就不寫）
+function ywCplLines(e, ch) {
+  try {
+    const live = ch && ywCplLive(e, ch.id);
+    if (!live) return [];
+    const last = e.db.get("SELECT title FROM couple_memories WHERE character_id = ? AND deleted_at IS NULL ORDER BY date DESC, created_at DESC LIMIT 1", ch.id)?.title;
+    return [`你和對方有一個只屬於你們的「情侶空間」（在一起第 ${SfA(Number(live.row.since), e.now())} 天），裡面有你們一起存的回憶${last ? `，最近的一則是「${last}」` : ""}。聊到相關的事時可以自然提起，不用每次都說。`];
+  } catch {
+    return [];
+  }
+}
+// ---------- 路由 ----------
+function ywCoupleApi(e) {
+  const { ctx: A } = e, t = new wU(), body = (c) => c.req.json().catch(() => ({})), need = (c) => {
+    const live = ywCplLive(A, c.req.param("cid"));
+    return live || null;
+  }, gone = (c) => c.json({ error: "這個情侶空間現在打不開（沒有空間，或目前不符合戀愛向的條件）" }, 404);
+  // 邀請的檢查搭在 App 本來就會打的請求後面（打開 App、看聊天列表、傳訊息），十分鐘最多一次；不在迴圈裡
+  t.use("*", async (c, next) => {
+    await next();
+    const p = c.req.path;
+    (p === "/api/bootstrap" || p === "/api/conversations" || /^\/api\/conversations\/[^/]+\/messages$/.test(p)) && setTimeout(() => ywCplTickSoon(A, 6e5), 1500);
+  });
+  return t.get("/api/couple", (c) => {
+    ywCplDb(A);
+    const out = [];
+    for (const r of A.db.all("SELECT * FROM couple_spaces WHERE status = 'active' ORDER BY since")) {
+      const live = ywCplLive(A, r.character_id);
+      if (!live) continue;
+      const data = ywCplData(live.row);
+      out.push({ characterId: live.ch.id, since: Number(r.since), spaceAvatar: ywCplAvatarOut(A, live.ch, data.avatars.space), forumAvatar: ywCplAvatarOut(A, live.ch, data.avatars.forum) });
+    }
+    return c.json(out);
+  }), t.get("/api/couple/state", (c) => c.json(ywCplState(A))), t.post("/api/couple/check", async (c) => {
+    const n = await ywCplTickSoon(A, 3e4);
+    return c.json({ created: n || 0, state: ywCplState(A) });
+  }), t.post("/api/couple/invites/:id/accept", async (c) => {
+    ywCplDb(A);
+    const r = A.db.get("SELECT * FROM couple_invites WHERE id = ?", c.req.param("id")), d = await body(c);
+    if (!r || r.status !== "pending") return c.json({ error: "這封邀請已經不在了" }, 404);
+    const ch = zA(A.db, r.character_id), g = ywCplGate(A, ch, "invite");
+    if (!g.ok) return ywCplAnswer(A, r, "expired"), c.json({ error: "現在不符合戀愛向的條件，這封邀請先收起來了", why: g.why }, 403);
+    if (ot(A.db).adult !== true) {
+      if (d.adultConfirm !== true) return c.json({ error: "要先確認你已滿 18 歲", why: "adult" }, 403);
+      A.db.setSetting("user", { ...ot(A.db), adult: true });
+    }
+    ywCplAnswer(A, r, "accepted"), ywCplOpen(A, ch);
+    const conv = Rt(A, ch.id), xconv = Xn(A.db, conv.id);
+    Et(A, { conversationId: conv.id, sender: "user", kind: "action", content: "（答應了你的情侶空間邀請）", meta: { action: { type: "couple_reply", ok: true } } });
+    Ul(A, { conv: xconv, character: ch, directorNote: "（導演提示）對方剛剛答應了你的邀請，你們現在有一個只屬於兩個人的「情侶空間」了（可以一起存回憶、布置房間、換情頭）。用你的語氣回一兩句：你現在的心情，或你想先在裡面放什麼。不要浮誇，照你平常的樣子，不要提「系統」「App」。" }).catch((er) => console.warn("[couple] reply", er?.message ?? er));
+    A.bus.publish({ type: "refresh", scope: "couple" });
+    return c.json({ space: ywCplSpaceView(A, ywCplLive(A, ch.id), true) });
+  }), t.post("/api/couple/invites/:id/decline", (c) => {
+    ywCplDb(A);
+    const r = A.db.get("SELECT * FROM couple_invites WHERE id = ?", c.req.param("id"));
+    if (!r || r.status !== "pending") return c.json({ error: "這封邀請已經不在了" }, 404);
+    ywCplAnswer(A, r, "declined");
+    const ch = zA(A.db, r.character_id);
+    if (ch && r.message_id) {
+      const conv = Rt(A, ch.id);
+      Et(A, { conversationId: conv.id, sender: "user", kind: "action", content: "（說想再想想情侶空間的邀請）", meta: { action: { type: "couple_reply", ok: false } } });
+      Ul(A, { conv: Xn(A.db, conv.id), character: ch, directorNote: "（導演提示）對方對你提的「情侶空間」說想再想想，沒有答應。不要失落到讓對方有壓力，也不要追問；用你的語氣說一兩句，讓這件事輕輕過去，照常聊天。" }).catch(() => {
+      });
+    }
+    return A.bus.publish({ type: "refresh", scope: "couple" }), c.json({ ok: true });
+  }), t.get("/api/couple/:cid", (c) => {
+    const live = need(c);
+    return live ? c.json(ywCplSpaceView(A, live, true)) : gone(c);
+  }), t.post("/api/couple/:cid/close", async (c) => {
+    ywCplDb(A);
+    const cid = c.req.param("cid"), row = ywCplActive(A, cid), d = await body(c);
+    if (!row) return gone(c);
+    if (d.confirm !== true) return c.json({ error: "請先確認" }, 400);
+    const now = A.now().getTime();
+    if (d.keepMemories === false) A.db.run("UPDATE couple_memories SET deleted_at = ? WHERE character_id = ? AND deleted_at IS NULL", now, cid), A.db.run("DELETE FROM couple_stickers WHERE character_id = ?", cid), A.db.run("UPDATE couple_spaces SET status = 'closed', data = '{}', updated_at = ? WHERE character_id = ?", now, cid);
+    else A.db.run("UPDATE couple_spaces SET status = 'closed', updated_at = ? WHERE character_id = ?", now, cid);
+    return A.bus.publish({ type: "refresh", scope: "couple" }), c.json({ ok: true });
+  }), t.get("/api/couple/:cid/memories", (c) => need(c) ? c.json(ywCplMemList(A, c.req.param("cid"))) : gone(c)), t.post("/api/couple/:cid/memories/collect", async (c) => {
+    const live = need(c);
+    return live ? c.json(await ywCplCollect(A, live)) : gone(c);
+  }), t.post("/api/couple/:cid/memories/:mid/rewrite", async (c) => {
+    const live = need(c);
+    if (!live) return gone(c);
+    const r = A.db.get("SELECT * FROM couple_memories WHERE id = ? AND character_id = ? AND deleted_at IS NULL", c.req.param("mid"), live.ch.id);
+    if (!r) return c.json({ error: "找不到這則回憶" }, 404);
+    if (r.author !== "char") return c.json({ error: "TA 只改自己寫的回憶" }, 400);
+    const nx = await ywCplRewrite(A, live, ywCplMemView(A, r));
+    A.db.run("UPDATE couple_memories SET title = ?, text = ?, edited_by = 'char', edited_at = ? WHERE id = ?", nx.title, nx.text, A.now().getTime(), r.id);
+    return c.json({ memory: ywCplMemView(A, A.db.get("SELECT * FROM couple_memories WHERE id = ?", r.id)), via: nx.via });
+  }), t.post("/api/couple/:cid/memories", async (c) => {
+    const live = need(c);
+    if (!live) return gone(c);
+    const d = await body(c);
+    if (!ywCplClip(d.title, 30) && !ywCplClip(d.text, 30)) return c.json({ error: "寫一點什麼再存" }, 400);
+    if (d.photo && !/^\/uploads\/[\w.-]+$/.test(String(d.photo))) return c.json({ error: "照片要先上傳" }, 400);
+    return c.json(ywCplMemAdd(A, live.ch.id, { author: "user", source: "user", title: d.title || ywCplClip(d.text, 14), text: d.text, date: d.date, mood: d.mood, photo: d.photo, pinned: !!d.pinned }));
+  }), t.put("/api/couple/:cid/memories/:mid", async (c) => {
+    const live = need(c);
+    if (!live) return gone(c);
+    const r = A.db.get("SELECT * FROM couple_memories WHERE id = ? AND character_id = ? AND deleted_at IS NULL", c.req.param("mid"), live.ch.id), d = await body(c);
+    if (!r) return c.json({ error: "找不到這則回憶" }, 404);
+    if (d.photo && !/^\/uploads\/[\w.-]+$/.test(String(d.photo))) return c.json({ error: "照片要先上傳" }, 400);
+    const content = d.title !== void 0 || d.text !== void 0 || d.date !== void 0 || d.mood !== void 0 || d.photo !== void 0, nx = { title: d.title !== void 0 ? ywCplClip(d.title, 30) || r.title : r.title, text: d.text !== void 0 ? String(d.text).trim().slice(0, 600) : r.text, date: /^\d{4}-\d{2}-\d{2}$/.test(d.date ?? "") ? d.date : r.date, mood: ywCplMoods.includes(d.mood) ? d.mood : r.mood, photo: d.photo !== void 0 ? d.photo || null : r.photo, pinned: d.pinned !== void 0 ? d.pinned ? 1 : 0 : r.pinned };
+    A.db.run("UPDATE couple_memories SET title = ?, text = ?, date = ?, mood = ?, photo = ?, pinned = ?, edited_by = ?, edited_at = ? WHERE id = ?", nx.title, nx.text, nx.date, nx.mood, nx.photo, nx.pinned, content ? "user" : r.edited_by, content ? A.now().getTime() : r.edited_at, r.id);
+    return c.json(ywCplMemView(A, A.db.get("SELECT * FROM couple_memories WHERE id = ?", r.id)));
+  }), t.delete("/api/couple/:cid/memories/:mid", (c) => {
+    const live = need(c);
+    return live ? (A.db.run("UPDATE couple_memories SET deleted_at = ? WHERE id = ? AND character_id = ?", A.now().getTime(), c.req.param("mid"), live.ch.id), c.json({ ok: true })) : gone(c);
+  }), t.post("/api/couple/:cid/draw", (c) => {
+    const live = need(c);
+    if (!live) return gone(c);
+    const data = ywCplData(live.row), st0 = ywCplDrawState(A, live.ch.id, data);
+    if (!st0.free && !st0.bonus) return c.json({ error: "今天的次數用完了：存一則回憶、或跟 TA 聊聊天，就會多一次", draw: st0 }, 400);
+    st0.free ? data.draw.freeUsed = true : data.draw.bonus = Math.max(0, (data.draw.bonus ?? 0) - 1);
+    const got = ywCplRoll(A, live.ch.id, data, ywCplRng(`${live.ch.id}|${A.now().getTime()}|${data.draw.total ?? 0}`), "user");
+    return ywCplSave(A, live.ch.id, data), c.json({ got, draw: ywCplDrawState(A, live.ch.id, data), stickers: ywCplOwned(A, live.ch.id), sets: data.sets });
+  }), t.put("/api/couple/:cid/board", async (c) => {
+    const live = need(c);
+    if (!live) return gone(c);
+    const d = await body(c), data = ywCplData(live.row), b = ywCplCleanBoard(A, live.ch.id, d);
+    return data.board = { ...data.board, ...b, by: "user", at: A.now().getTime() }, ywCplSave(A, live.ch.id, data), c.json(data.board);
+  }), t.post("/api/couple/:cid/decorate", async (c) => {
+    const live = need(c);
+    if (!live) return gone(c);
+    const d = await body(c), b = await ywCplDecorate(A, live, d.theme), data = ywCplData(ywCplRow(A, live.ch.id));
+    data.board = { theme: b.theme, items: b.items, by: "char", at: b.at, note: b.note, variant: b.variant ?? data.board.variant ?? 0 }, ywCplSave(A, live.ch.id, data);
+    return Wi(A, live.ch.id, "couple", "重新布置了你們的房間", b.note || ""), c.json({ board: data.board, via: b.via });
+  }), t.put("/api/couple/:cid/avatars", async (c) => {
+    const live = need(c);
+    if (!live) return gone(c);
+    const d = await body(c), data = ywCplData(live.row), slot = d.slot === "forum" ? "forum" : "space", cur = data.avatars[slot] || {}, img = (v) => typeof v == "string" && /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length < 4e5 ? v : null;
+    if (d.set !== void 0 && !data.sets.includes(d.set)) return c.json({ error: "還沒有這組情頭" }, 400);
+    const changed = d.set !== void 0 && d.set !== cur.set || d.swap !== void 0 && !!d.swap !== !!cur.swap;
+    data.avatars[slot] = { set: d.set ?? cur.set ?? "ember", swap: d.swap !== void 0 ? !!d.swap : !!cur.swap, by: changed ? "user" : cur.by ?? "char", at: changed ? A.now().getTime() : cur.at ?? 0, img: d.img ? { char: img(d.img.char), me: img(d.img.me), sig: ywCplClip(d.img.sig, 300) } : changed ? null : cur.img ?? null };
+    return ywCplSave(A, live.ch.id, data), c.json({ avatars: { space: ywCplAvatarOut(A, live.ch, data.avatars.space), forum: ywCplAvatarOut(A, live.ch, data.avatars.forum), note: data.avatars.note ?? "" }, sig: { space: data.avatars.space?.img?.sig ?? "", forum: data.avatars.forum?.img?.sig ?? "" } });
+  }), t.post("/api/couple/:cid/avatars/pick", async (c) => {
+    const live = need(c);
+    if (!live) return gone(c);
+    const { data, via } = await ywCplPickByModel(A, live);
+    return ywCplSave(A, live.ch.id, data), c.json({ avatars: { space: ywCplAvatarOut(A, live.ch, data.avatars.space), forum: ywCplAvatarOut(A, live.ch, data.avatars.forum), note: data.avatars.note ?? "" }, via });
+  }), t;
+}
+// ===== 情侶空間 end =====
 function zUA(e) {
   const { ctx: A, tts: t } = e, i = new wU(), n = () => {
     const c = A.llm.get();
@@ -36895,7 +37606,7 @@ function zUA(e) {
     const E = A.data.dressup, d = [...E.frames, ...E.bubbles, ...E.backgrounds].find((f) => f.id === c);
     return !!d && (!!d.starter || !!d.signin) && !mx(A).includes(c);
   };
-  i.use("*", async (c, E) => !a || c.req.path === "/api/login" || c.req.path === "/api/health" || c.req.path === "/api/calendar.ics" ? E() : dGA(c, "yw_auth") !== a ? c.json({ error: "unauthorized" }, 401) : E()), i.route("/", KUA(e)), i.route("/", ywSocApp(e)), i.post("/api/login", async (c) => {
+  i.use("*", async (c, E) => !a || c.req.path === "/api/login" || c.req.path === "/api/health" || c.req.path === "/api/calendar.ics" ? E() : dGA(c, "yw_auth") !== a ? c.json({ error: "unauthorized" }, 401) : E()), i.route("/", KUA(e)), i.route("/", ywSocApp(e)), i.route("/", ywCoupleApi(e)), i.post("/api/login", async (c) => {
     const { password: E } = await c.req.json();
     if (!a) return c.json({ ok: true });
     const d = Buffer.from(Lo.createHash("sha256").update(`yuwen|${E ?? ""}`).digest("hex"));
@@ -37845,7 +38556,7 @@ function zUA(e) {
   }), i.get("/api/export", (c) => {
     const E = {};
     for (const d of ["characters", "relations", "conversations", "messages", "memories", "rules", "unresolved", "plans", "posts", "comments", "journal", "stickers", "period_logs", "trackers", "wallet_tx", "collection", "relationship", "char_state", "inner_state", "user_facts", "lore", "stickers_ai", "ai_photos", "letters", "quotes", "npc_state"]) E[d] = A.db.all(`SELECT * FROM ${d}`);
-    for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_")) && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
+    for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_")) && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
     return E.user = ot(A.db), c.header("content-disposition", `attachment; filename="yuwen-export-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json"`), c.json(E);
   }), i.get("/api/events", (c) => cGA(c, async (E) => {
     const d = [];
