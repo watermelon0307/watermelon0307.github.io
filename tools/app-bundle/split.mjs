@@ -13,7 +13,7 @@
    （warmth-os.js 的即時事件也用它），--check 會確認那段還在。
    之後要改主程式，直接改 index.app.js／index.app.css；sw.js 的 SHELL_LIST 已經列了這三個檔案（離線也打得開）。
    用法：node tools/app-bundle/split.mjs            拆（已經拆過就略過）
-         node tools/app-bundle/split.mjs --check    只檢查：index.html 裡不該再有大包內嵌程式（給上線前檢查用） */
+         node tools/app-bundle/split.mjs --check    只檢查：index.html 裡不該再有大包內嵌程式，而且 <meta name="yw-build"> 要等於 sw.js 的 VERSION（給上線前檢查用） */
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,13 +27,26 @@ const bigScript = /<script type="module"( crossorigin)?>([\s\S]*?)<\/script>/g;
 const bigStyle = /<style rel="stylesheet" crossorigin>([\s\S]*?)<\/style>/g;
 const found = (re) => [...html.matchAll(re)].filter((m) => Buffer.byteLength(m[m.length - 1]) > BIG);
 
+// 網頁版本只有一個：index.html 的 <meta name="yw-build"> 要跟 sw.js 的 VERSION 一字不差。
+// 設定 → 關於與安全、內測說明、錯誤回報的診斷資訊都讀 yw-build；sw.js 每次換 VERSION 就是一次新版本，忘了改 yw-build 回報上的版本就是錯的。
+function buildMismatch() {
+  const sw = readFileSync(join(ROOT, "sw.js"), "utf8").match(/^const VERSION = "([^"]+)"/m);
+  const meta = html.match(/<meta name="yw-build" content="([^"]*)"/);
+  if (!sw) return "✗ 在 sw.js 裡找不到 const VERSION = \"…\"（這個檢查要靠它對照網頁版本）";
+  if (!meta) return "✗ index.html 少了 <meta name=\"yw-build\" content=\"…\">（網頁版本，設定與錯誤回報都讀它）";
+  if (meta[1] !== sw[1]) return `✗ 網頁版本對不上：sw.js 的 VERSION 是「${sw[1]}」，index.html 的 <meta name="yw-build"> 是「${meta[1]}」。\n  兩個要一起改成同一個字：換了 sw.js 的 VERSION，就把 index.html 的 yw-build 也改成「${sw[1]}」（設定 → 關於、錯誤回報附的版本都讀它）。`;
+  return "";
+}
+
 if (process.argv.includes("--check")) {
+  const bad = buildMismatch();
+  if (bad) { console.error(bad); process.exit(1); }
   const n = found(bigScript).length + found(bigStyle).length;
   const kb = Math.round(Buffer.byteLength(html) / 1024);
   if (n) { console.error(`✗ index.html 裡又出現 ${n} 段大包內嵌程式／樣式（index.html 共 ${kb} KB）。跑一次 node tools/app-bundle/split.mjs 拆出去。`); process.exit(1); }
   for (const f of ["index.app.js", "index.app.css", "yw-sqlite.wasm"]) if (!existsSync(join(ROOT, f))) { console.error(`✗ 少了 ${f}`); process.exit(1); }
   if (!html.includes("window.__ywLocalReady = ready")) { console.error("✗ index.html <head> 最前面那段「頁內後端還沒好之前的 /api 請求先等它」不見了（拆檔之後少了它，有些畫面會偶爾拿不到角色清單）"); process.exit(1); }
-  console.log(`✓ index.html ${kb} KB，主程式、樣式、資料庫引擎都是獨立檔案`);
+  console.log(`✓ index.html ${kb} KB，主程式、樣式、資料庫引擎都是獨立檔案；網頁版本 ${html.match(/<meta name="yw-build" content="([^"]*)"/)[1]} 跟 sw.js 一致`);
   process.exit(0);
 }
 

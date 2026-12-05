@@ -36,7 +36,7 @@ jobs:
         run: |
           npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
-      - name: 主程式沒有又被塞回 index.html
+      - name: 主程式沒有又被塞回 index.html、網頁版本（yw-build）跟 sw.js 一致
         run: node tools/app-bundle/split.mjs --check
       - name: 檢查（簡體／繁體 × 五種色調 × 三種尺寸）
         run: node tools/check/check.mjs --out check-shots
