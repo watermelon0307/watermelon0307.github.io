@@ -1,0 +1,214 @@
+/* 開場登入頁（intro/index.html）的正式帳號補充：密碼登入、忘記密碼（郵箱驗證碼重設）、記住上次的郵箱、登入過期的提示、
+   名字存進帳號、別的分頁登入後跟著進去。
+   開場本身（index.html 裡壓縮過的那一大段）只管郵箱驗證碼；這裡的登入成功之後，交給它同一條「登入完成」的路（window.__warmthAuthUI.finish），
+   一樣接名字與頭像或「歡迎回來」。登入介面與錯誤說法是 ../yowen-supabase.js（index.html 的正式模式腳本建好放在 window.WARMTH_INTRO）。
+   ?demo 示範模式：只把名字卡的說明改成示範模式的說法，其他不動。不印出郵箱、驗證碼或密碼。 */
+(function () {
+  'use strict';
+  var d = document, html = d.documentElement;
+  function $(id) { return d.getElementById(id); }
+  var ls = null; try { ls = window.localStorage; } catch (e) { ls = null; }
+
+  if (!html.classList.contains('official')) {
+    var sub0 = $('loginSub'); if (sub0) sub0.textContent = '示範模式：名字與頭像只存在這台裝置的瀏覽器裡。';
+    return;
+  }
+  var I = window.WARMTH_INTRO || {}, app = $('app'), panes = $('panes'), seg = $('authMethod');
+  if (!panes || !seg) return;
+  function need() { if (typeof I.need === 'function') return I.need(); throw new Error('登入元件沒有載入完成，請檢查網路後重新整理。'); }
+
+  // ---------- 登入過期（主程式轉過來時留的字條）、記住上次的郵箱 ----------
+  try { if (sessionStorage.getItem('yowen_expired')) { $('expiredNote').hidden = false; sessionStorage.removeItem('yowen_expired'); } } catch (e) { /* 略過 */ }
+  var last = ''; try { last = (ls && ls.getItem('yowen_last_email')) || ''; } catch (e) { last = ''; }
+  ['emailInput', 'pwEmail', 'fgEmail'].forEach(function (id) { var el = $(id); if (el && !el.value && last) el.value = last; });
+  function remember(email) { try { ls.setItem('yowen_last_email', email); } catch (e) { /* 略過 */ } }
+  // 只輸入 QQ 號：寄到 QQ 號@qq.com（和郵箱驗證碼那一頁同一個規則）
+  function emailOf(v) { var t = String(v || '').trim().replace(/\s+/g, ''); if (/^\d{5,12}$/.test(t)) t += '@qq.com'; return t.toLowerCase(); }
+  function validEmail(t) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(t) && t.length <= 254; }
+  function mask(e) { var p = String(e).split('@'); if (!p[1]) return e; var n = p[0]; return (n.length <= 2 ? n[0] + '•' : n.slice(0, 2) + '•••' + n.slice(-1)) + '@' + p[1]; }
+  function validPass(p) { return p.length >= 8 && /[A-Za-z]/.test(p) && /\d/.test(p); }
+
+  // ---------- 分頁：郵箱驗證碼｜密碼登入（郵箱驗證碼那一側是開場原本的兩頁：輸入郵箱、輸入驗證碼） ----------
+  function show(name, dir) {
+    var target = panes.querySelector('[data-pane="' + name + '"]'), cur = panes.querySelector('.pane.on');
+    if (!target || target === cur) return;
+    var h0 = panes.offsetHeight;
+    if (cur) { cur.style.setProperty('--x', (-(dir || 1) * 30) + 'px'); cur.classList.remove('on'); cur.inert = true; }
+    target.style.transition = 'none'; target.style.setProperty('--x', ((dir || 1) * 30) + 'px'); void target.offsetWidth; target.style.transition = '';
+    target.classList.add('on'); target.inert = false;
+    var h1 = target.offsetHeight; panes.style.height = h0 + 'px'; void panes.offsetWidth; panes.style.height = h1 + 'px';
+    clearTimeout(show.t); show.t = setTimeout(function () { panes.style.height = ''; }, 700);
+  }
+  var codeSide = 'email';
+  function method(m, focus) {
+    seg.dataset.on = m;
+    Array.prototype.forEach.call(seg.querySelectorAll('button'), function (b) { var on = b.dataset.am === m; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+    var cur = panes.querySelector('.pane.on');
+    if (m === 'pass') {
+      if (cur && (cur.id === 'pane-email' || cur.id === 'pane-code')) codeSide = cur.dataset.pane;
+      var pe = $('pwEmail'), ee = $('emailInput'); if (pe && !pe.value && ee && ee.value) pe.value = ee.value;
+      show('pass', 1);
+    } else show(codeSide, -1);
+    if (focus) setTimeout(function () { var f = m === 'pass' ? ($('pwEmail').value ? $('pwInput') : $('pwEmail')) : $('emailInput'); try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 380);
+  }
+  seg.addEventListener('click', function (e) { var b = e.target.closest('button[data-am]'); if (b) method(b.dataset.am, true); });
+  seg.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    var m = seg.dataset.on === 'pass' ? 'code' : 'pass'; method(m, false);
+    var b = seg.querySelector('[data-am="' + m + '"]'); if (b) b.focus(); e.preventDefault();
+  });
+  seg.dataset.on = 'code';
+  Array.prototype.forEach.call(panes.querySelectorAll('.pw-only.pane'), function (p) { p.inert = true; });
+
+  // ---------- 共用：同意條款、按鈕忙碌、顯示密碼 ----------
+  function agreed(errEl) {
+    var a = $('agree'); if (a && a.checked) return true;
+    var row = $('agreeRow'); if (row) { row.classList.remove('nudge'); void row.offsetWidth; row.classList.add('nudge'); }
+    errEl.textContent = '請先閱讀並勾選同意《用戶協議》與《隱私政策》。';
+    return false;
+  }
+  function busy(btn, on) { btn.classList.toggle('busy', on); btn.disabled = on; }
+  function shake(form) { form.classList.remove('bad'); void form.offsetWidth; form.classList.add('bad'); }
+  Array.prototype.forEach.call(d.querySelectorAll('#auth .pw-eye'), function (b) {
+    b.addEventListener('click', function () {
+      var inp = $(b.dataset.eye); if (!inp) return;
+      var on = inp.type === 'password'; inp.type = on ? 'text' : 'password';
+      b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? '隱藏密碼' : '顯示密碼');
+    });
+  });
+  // 登入完成：交給開場原本的流程（名字與頭像，或歡迎回來）
+  function finish(r, btn) {
+    btn.classList.remove('busy'); btn.classList.add('done');
+    var nick = r && r.profile && r.profile.nick;
+    var z = { method: 'email', email: (r && r.account && r.account.login) || '', token: 'supabase', isNew: false, user: nick ? { name: nick } : null, at: Date.now() };
+    setTimeout(function () {
+      var UI = window.__warmthAuthUI;
+      if (UI && typeof UI.finish === 'function') UI.finish(z);
+      else location.replace(location.pathname + '?next=' + encodeURIComponent(I.next || '/'));
+    }, 650);
+  }
+
+  // ---------- 密碼登入 ----------
+  var pwForm = $('pane-pass'), pwErr = $('pwError'), pwGo = $('pwGo');
+  [$('pwEmail'), $('pwInput')].forEach(function (el) { el.addEventListener('input', function () { pwErr.textContent = ''; }); });
+  pwForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (pwGo.disabled) return;
+    pwErr.textContent = '';
+    if (!agreed(pwErr)) return;
+    var email = emailOf($('pwEmail').value), pass = $('pwInput').value;
+    if (!validEmail(email)) { pwErr.textContent = email ? '這個郵箱看起來不太對，再檢查一次？' : '請輸入郵箱。'; shake(pwForm); $('pwEmail').focus(); return; }
+    if (!pass) { pwErr.textContent = '請輸入密碼。'; $('pwInput').focus(); return; }
+    busy(pwGo, true);
+    window.__warmthSelfAuth = Date.now();
+    Promise.resolve().then(function () { return need().passwordLogin(email, pass); }).then(function (r) {
+      remember(email); finish(r, pwGo);
+    }, function (x) {
+      busy(pwGo, false);
+      pwErr.textContent = (x && x.message) || '登入沒有成功，請再試一次。';
+      if (x && x.kind === 'credentials') { shake(pwForm); $('pwInput').select(); }
+    });
+  });
+
+  // ---------- 忘記密碼：寄驗證碼 → 輸入驗證碼＋新密碼 → 登入 ----------
+  var fgForm = $('pane-forgot'), fgErr = $('fgError'), fgGo = $('fgGo');
+  var rsForm = $('pane-reset'), rsErr = $('rsError'), rsGo = $('rsGo'), rsCode = $('rsCode'), rsPass = $('rsPass');
+  var rsOtp = $('rsOtp'), cells = rsOtp.querySelectorAll('.otp-cells i'), rsResend = $('rsResend'), rsCount = $('rsCount');
+  var resetFor = '', verified = null, left = 0, tick = 0;
+  Array.prototype.forEach.call(cells, function (c, i) { c.style.setProperty('--i', i); });
+  $('forgotLink').addEventListener('click', function () {
+    var pe = emailOf($('pwEmail').value); if (pe && !$('fgEmail').value) $('fgEmail').value = pe;
+    fgErr.textContent = ''; show('forgot', 1);
+    setTimeout(function () { try { $('fgEmail').focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 380);
+  });
+  Array.prototype.forEach.call(d.querySelectorAll('[data-back-pass]'), function (b) { b.addEventListener('click', function () { show('pass', -1); }); });
+  $('rsChange').addEventListener('click', function () { show('forgot', -1); });
+  $('fgEmail').addEventListener('input', function () { fgErr.textContent = ''; });
+  function countdown(n) {
+    left = Math.max(0, n | 0); clearInterval(tick);
+    var paint = function () { rsResend.disabled = left > 0; rsCount.textContent = left > 0 ? left + ' 秒後可重新發送' : ''; };
+    paint(); tick = setInterval(function () { left = Math.max(0, left - 1); paint(); if (!left) clearInterval(tick); }, 1000);
+  }
+  function sendRecovery(email, again) {
+    return Promise.resolve().then(function () { return need().sendRecovery(email); }).then(function (r) {
+      resetFor = email; verified = null; remember(email);
+      $('rsTo').textContent = mask(email);
+      countdown((r && r.cooldown) || 60);
+      return r;
+    }, function (x) { if (x && x.wait) countdown(x.wait); throw x; });
+  }
+  fgForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (fgGo.disabled) return;
+    fgErr.textContent = '';
+    if (!agreed(fgErr)) return;
+    var email = emailOf($('fgEmail').value);
+    if (!validEmail(email)) { fgErr.textContent = email ? '這個郵箱看起來不太對，再檢查一次？' : '請輸入帳號的郵箱。'; shake(fgForm); return; }
+    if (email === resetFor && left > 0) { show('reset', 1); return; }   // 剛寄過：直接回到輸入驗證碼
+    busy(fgGo, true);
+    sendRecovery(email).then(function () {
+      busy(fgGo, false); rsCode.value = ''; rsPass.value = ''; rsErr.textContent = ''; paintCells(); rules();
+      show('reset', 1);
+      setTimeout(function () { try { rsCode.focus({ preventScroll: true }); } catch (er) { /* 略過 */ } }, 420);
+    }, function (x) { busy(fgGo, false); fgErr.textContent = (x && x.message) || '沒有寄出，請稍後再試。'; });
+  });
+  rsResend.addEventListener('click', function () {
+    if (left > 0 || !resetFor) return;
+    rsResend.classList.add('busy');
+    sendRecovery(resetFor).then(function () { rsResend.classList.remove('busy'); rsErr.textContent = ''; rsCode.value = ''; paintCells(); }, function (x) { rsResend.classList.remove('busy'); rsErr.textContent = (x && x.message) || '沒有寄出，請稍後再試。'; });
+  });
+  function paintCells() {
+    var v = rsCode.value, focused = d.activeElement === rsCode;
+    Array.prototype.forEach.call(cells, function (c, i) { var ch = v[i] || ''; if (c.textContent !== ch) c.textContent = ch; c.classList.toggle('cur', focused && i === Math.min(v.length, 5) && v.length < 6); });
+  }
+  rsCode.addEventListener('input', function () {
+    var v = rsCode.value.replace(/\D/g, '').slice(0, 6); if (v !== rsCode.value) rsCode.value = v;
+    rsErr.textContent = ''; rsOtp.classList.remove('bad'); paintCells();
+    if (v.length === 6 && !rsPass.value) setTimeout(function () { try { rsPass.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 120);
+  });
+  rsCode.addEventListener('focus', paintCells); rsCode.addEventListener('blur', paintCells);
+  function rules() {
+    var p = rsPass.value, ul = $('rsRules');
+    ul.querySelector('[data-r="len"]').classList.toggle('ok', p.length >= 8);
+    ul.querySelector('[data-r="mix"]').classList.toggle('ok', /[A-Za-z]/.test(p) && /\d/.test(p));
+  }
+  rsPass.addEventListener('input', function () { rsErr.textContent = ''; rules(); });
+  rsForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (rsGo.disabled) return;
+    rsErr.textContent = '';
+    var code = rsCode.value, pass = rsPass.value;
+    if (verified && verified.email !== resetFor) verified = null;
+    if (!verified && !/^\d{6}$/.test(code)) { rsErr.textContent = '請輸入信裡的 6 位數驗證碼。'; rsOtp.classList.remove('bad'); void rsOtp.offsetWidth; rsOtp.classList.add('bad'); rsCode.focus(); return; }
+    if (!validPass(pass)) { rsErr.textContent = '新密碼至少 8 個字，並同時有英文字母和數字。'; rsPass.focus(); return; }
+    busy(rsGo, true);
+    window.__warmthSelfAuth = Date.now();
+    // 驗證碼對了就已經登入；設密碼失敗（例如太簡單）時不用再輸入一次驗證碼
+    (verified ? Promise.resolve(verified.r) : Promise.resolve().then(function () { return need().verifyRecovery(resetFor, code); }).then(function (r) { verified = { email: resetFor, r: r }; return r; }))
+      .then(function (r) {
+        return need().setPassword(pass).then(function (profile) { return { account: r.account, profile: profile || r.profile }; });
+      })
+      .then(function (r) { finish(r, rsGo); }, function (x) {
+        busy(rsGo, false);
+        rsErr.textContent = (x && x.message) || '沒有設定成功，請再試一次。';
+        if (!verified) { rsOtp.classList.remove('bad'); void rsOtp.offsetWidth; rsOtp.classList.add('bad'); rsCode.value = ''; paintCells(); }
+        else rsPass.focus();
+      });
+  });
+
+  // ---------- 名字存進帳號（換裝置也認得你）；頭像留在這台（開了雲端存檔會同步） ----------
+  var card = $('loginCard');
+  if (card) card.addEventListener('submit', function () {
+    var n = String(($('nameInput') || {}).value || '').trim();
+    if (n && I.provider) I.provider.updateProfile({ nick: n }).catch(function () { /* 下次在「帳號與安全」補上 */ });
+  });
+
+  // ---------- 別的分頁登入了：這一頁跟著進去 ----------
+  if (I.provider) {
+    I.provider.subscribe(function (ev, acct) {
+      if (ev !== 'SIGNED_IN' || !acct || !app || app.dataset.state !== 'auth') return;
+      if (window.__warmthSelfAuth && Date.now() - window.__warmthSelfAuth < 120000) return;   // 這一頁自己登入的
+      location.replace(location.pathname + '?next=' + encodeURIComponent(I.next || '/'));
+    }).catch(function () { /* 沒有登入元件就算了 */ });
+  }
+})();
