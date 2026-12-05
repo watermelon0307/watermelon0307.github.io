@@ -111,6 +111,15 @@
   `POST /api/voices/resolve`（貼代碼查名字，回應不帶代碼）、`POST /api/voices/check`（存金鑰前先試）、`GET /api/voices/builtin`（官方角色現在用的是不是內建聲音，比對在後端做）、
   `POST /api/characters/:id/voice-reset`（恢復內建聲音）。上游出錯只回原因代號（`nokey`／`denied`／`noperm`／`busy`／`network`／`notfound`），不夾帶上游文字。
   供應商的回應格式照公開文件寫、只用假回應驗過；讀不到清單時頁面會退回「用聲音代碼加入」。
+  12/05 加了 `GET /api/voices/caps`（連上哪幾家、OpenAI 的朗讀模型能不能吃「說話的樣子」）、`GET /api/voices/search`（ElevenLabs 公開聲音庫／Fish 公開模型，濾掉名人類與下架的）、
+  `POST /api/voices/design`＋`/design/save`（用描述做聲音；暫時代碼留在後端，前端只拿到 token）、`POST /api/voices/clone`（用錄音做聲音，要 `consent=true`）。
+  `/api/tts` 可以只帶 `voice` 不帶 `characterId`（建立角色時還沒有角色也能試聽）；Fish 的 `volume`、OpenAI 的 `instruct` 會送到上游。
+- 挑聲音、調聲（12/05）：`voice-pick.js`／`voice-pick.css`（`window.YWVoicePick`）是**建立角色和 `Voice.html` 共用的元件**——
+  精選／我的聲音／搜尋更多／描述一個／用錄音做／這台裝置六個分頁、AI 自動匹配最像的三個（附理由）、調聲面板（語速、音高、ElevenLabs 的說話方式與三個滑桿、OpenAI 的說話的樣子、Fish 的音量）。
+  精選聲音庫的清單在 `voice-lib.js`（`window.YWVoiceLib`，40 個；挑選條件與更新方法寫在檔頭和 `docs/voice-library.md`，整理工具 `tools/voice-lib/curate.mjs`）。
+  精選的聲音存成 `data.voice.lib`（我們的代號）＋`voiceId`＋`voiceName`（我們取的中文名）＋`fallback`（雲端沒連上時代替用的裝置語速、音高）。
+  建立角色：快速創建第二步是聲音摘要卡（`[data-vsum]`；「換聲音」「調聲」開抽屜），詳細設定的「聲音」一節直接嵌入元件；草稿存 `vsel`（自己挑的）與 `vt`（調過的），
+  沒挑過就一直跟著性別、年齡、個性自動匹配。`Voice.html` 的「換一個」與「說話的樣子」也改用這個元件，存檔、還沒儲存要問的行為不變。
 - `AI.html` 現在叫「AI 服務」：聲音的金鑰區拿掉了，只留一列連到 `Voice.html#services`。
 - 外殼的 `yw-stt.js` 多了 `YWSTT.hint(code)`／`errCode`／`permission`：依 iPhone／Android／電腦給中文的麥克風說明；`window.YWVoiceHint` 給舊 App 的通話畫面用。
 - `yw-audio.js`：`window.YWAudioUnlock()`（點擊時解鎖 iOS 音訊），音訊只有在 AudioContext 已啟動時才接進頻譜分析；`__ywAudio.saveSongTrack()` 把 TA 唱的歌存進「一起聽」。
