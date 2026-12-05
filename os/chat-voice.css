@@ -1,0 +1,22 @@
+/* 聊天室每則訊息的語音播放鍵（os/chat-voice.js）：泡泡上方一顆小膠囊，跟著主題的次要文字色 */
+.yvp { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px 0 7px; margin: 0 0 -1px 2px; border: 0; border-radius: 11px;
+  background: color-mix(in srgb, currentColor 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
+  font: 600 11px/1 -apple-system, "Noto Sans TC", system-ui, sans-serif; letter-spacing: .02em; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background .25s, box-shadow .25s, transform .15s; }
+.yvp:active { transform: scale(.94); }
+.yvp:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.yvp-ic { position: relative; width: 12px; height: 12px; flex: none; }
+/* 平常：三角形 */
+.yvp-ic::before { content: ""; position: absolute; left: 3px; top: 1.5px; border-style: solid; border-width: 4.5px 0 4.5px 7px; border-color: transparent transparent transparent currentColor; }
+/* 播放中：三條會動的聲波 */
+.yvp-on .yvp-ic::before { left: 0; top: 2px; width: 2px; height: 8px; border: 0; background: currentColor; border-radius: 1px;
+  box-shadow: 4px 0 0 currentColor, 8px 0 0 currentColor; animation: yvp-wave .9s ease-in-out infinite; transform-origin: center; }
+.yvp-on { background: color-mix(in srgb, currentColor 20%, transparent); }
+/* 準備中：小圓圈 */
+.yvp-load .yvp-ic::before { left: 1px; top: 1px; width: 10px; height: 10px; border: 1.6px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: yvp-spin .8s linear infinite; }
+.yvp-d { font-variant-numeric: tabular-nums; opacity: .9; }
+/* 還是中文的舊訊息（角色已改說外語）：標一個「中」 */
+.yvp-cn::after { content: attr(data-cn); margin-left: 1px; padding: 1px 4px; border-radius: 6px; font-size: 9.5px; background: color-mix(in srgb, currentColor 16%, transparent); }
+@keyframes yvp-wave { 0%, 100% { transform: scaleY(.45); } 50% { transform: scaleY(1); } }
+@keyframes yvp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .yvp-on .yvp-ic::before, .yvp-load .yvp-ic::before { animation: none; } }

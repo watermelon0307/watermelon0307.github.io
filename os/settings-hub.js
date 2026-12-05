@@ -22,7 +22,7 @@
   ];
   function catN(c) { return T('set.cat.' + c.k, c.n); }
   function catS(c) { return T('set.cat.' + c.k + '.s', c.s); }
-  var BY_ID = { frames: 'look', trans: 'look', fx: 'look', tonelink: 'look',
+  var BY_ID = { frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look',
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
     widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion',
     identity: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', ai: 'service', mcp: 'service', diag: 'service',
