@@ -188,12 +188,13 @@
       tr: 'M4 5h9M8.5 3v2c0 4.5-2.5 8-5 9.5M6 9.5c1.5 2 4 3.8 6.5 4.5M13 21l4.5-10 4.5 10M14.5 18h6', fav: 'M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z',
       book: 'M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10', redo: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7', ooc: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 9.5h.01M15 9.5h.01M8.5 15.5c2-1.6 5-1.6 7 0',
       edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', recall: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', back: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5', del: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13',
-      send: 'M4 12 20 4l-6 16-3-7z', subs: 'M3.5 5.5h17v13h-17zM7 14.5h5M14 14.5h3M7 11h3M12 11h5', fwd: 'M15 5l5 5-5 5M20 10H9a5 5 0 0 0-5 5v4', pin: 'M9 4h6l-1 5 3 3H7l3-3zM12 12v8', search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM20 20l-4.6-4.6'
+      send: 'M4 12 20 4l-6 16-3-7z', subs: 'M3.5 5.5h17v13h-17zM7 14.5h5M14 14.5h3M7 11h3M12 11h5', fwd: 'M15 5l5 5-5 5M20 10H9a5 5 0 0 0-5 5v4', pin: 'M9 4h6l-1 5 3 3H7l3-3zM12 12v8', set: 'M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1M15 4.5v4M9 10v4M17 15.5v4', search:'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM20 20l-4.6-4.6'
     };
     function act(k, label, icon, cls) { return '<button type="button" class="xm-act ' + (cls || '') + '" data-xm="' + k + '">' + ico(icon) + '<span>' + esc(label) + '</span></button>'; }
 
     function openMenu(id, el) {
       var who = inst.state.who, m = msgById(who, id);
+      if (m && m.from === 'sys' && m.err) { errMenu(who, m); return; }
       if (!m || m.from === 'sys') return;
       var sid = m.sid && /^m_/.test(String(m.sid)) ? m.sid : null, mine = m.from === 'me', txt = textOf(m), ch = chOf(who);
       var name = mine ? '你' : (ch && ch.name) || 'TA';
@@ -224,6 +225,26 @@
         (!sid && !m.failed ? '<p class="xm-note">這則還在送出中，等一下再長按就有更多選項。</p>' : '');
       var sh = openSheet(html, '訊息選單', function (k, b) { run(k, b, who, m, sid, txt, ch); });
       if (!mine && sid && m.turn) variants(sh, who, m);
+    }
+    // AI 回覆沒送出的錯誤卡（chat-err.js）：複製原因、重試、去設定、刪除
+    function errMenu(who, m) {
+      var x = typeof inst.__errInfo === 'function' ? inst.__errInfo(m) : null; if (!x) return;
+      var sid = m.sid && /^m_/.test(String(m.sid)) ? m.sid : null, E = window.YWChatErr;
+      var acts = [act('copy', '複製', IC.copy)];
+      if (typeof inst.__errCanRetry === 'function' && inst.__errCanRetry(who, m)) acts.push(act('retry', '重試', IC.redo, 'hl'));
+      if (x.acts.indexOf('settings') >= 0 || x.acts.indexOf('chat') >= 0) acts.push(act('settings', '去 AI 設定', IC.set));
+      if (sid) acts.push(act('del', '刪除', IC.del, 'bad'));
+      var html = '<div class="xm-peek"><b>沒送出</b><p>' + esc(x.title) + '</p>' + (x.hint ? '<p class="xm-sub">' + esc(x.hint) + '</p>' : '') + '</div>' +
+        '<div class="xm-acts">' + acts.join('') + '</div>';
+      openSheet(html, '錯誤訊息選單', function (k) {
+        if (k === 'copy') { closeSheet(); copyText(E && E.plain ? E.plain(x) : [x.title, x.hint, x.detail].filter(Boolean).join('\n')); return; }
+        if (k === 'retry' || k === 'settings') { closeSheet(); if (inst.__errAct) inst.__errAct(k, who, m); return; }
+        if (k === 'del' && sid) {
+          confirmSheet('刪除這則提示？', '只會刪掉這一則沒送出的提示。', '刪除', true, function () {
+            api('/api/messages/' + encodeURIComponent(sid), { method: 'DELETE' }).then(function () { flash('已刪除'); }, function (e) { flash(e.message); });
+          });
+        }
+      });
     }
     // 同一輪 TA 有好幾個版本時，在選單上方顯示 ‹ 2 / 3 ›
     function variants(sh, who, m) {

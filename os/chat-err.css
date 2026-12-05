@@ -1,0 +1,41 @@
+/* 聊天室：AI 回覆沒送出的錯誤卡（chat-err.js）
+   私聊的顏色由模板的 inline style 跟著聊天主題走（t.chip／t.line／t.text／t.muted；重試鈕用自己泡泡的顏色 t.mine），
+   chat-styles.css 的排版開著時（.cr-room:not(.cs-dark)）改用那一組 --cr-* 變數；群聊用 group.css 的 --ink／--sub／--line。 */
+.xe-card { align-self: center; box-sizing: border-box; width: min(304px, 90%); margin-top: 12px; padding: 12px 13px 12px 12px; border-radius: 18px; font-size: 13px; line-height: 1.5; text-align: left; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.xe-hd { display: flex; align-items: flex-start; gap: 8px; }
+.xe-hd svg { flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+.xe-hd b { min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.45; letter-spacing: .01em; overflow-wrap: anywhere; }
+.xe-hint { margin: 2px 0 0 24px; font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.xe-more { display: inline-flex; align-items: center; gap: 2px; min-height: 28px; margin: 2px 0 0 24px; padding: 0 2px; font: inherit; font-size: 12px; font-weight: 600; background: none; border: 0; color: inherit; cursor: pointer; }
+.xe-more svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.xe-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.xe-det { margin: 2px 0 0 24px; padding: 8px 10px; border-radius: 10px; font: 500 11.5px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 10.5em; overflow-y: auto; -webkit-user-select: text; user-select: text; }
+.xe-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0 24px; }
+.xe-btn { min-height: 36px; padding: 0 15px; border: 0; border-radius: 18px; font: inherit; font-size: 13px; font-weight: 700; line-height: 1; color: inherit; background: transparent; box-shadow: inset 0 0 0 1px var(--xe-ln, currentColor); cursor: pointer; transition: transform .15s, opacity .2s; }
+.xe-btn.xe-p { background: var(--xe-pb, currentColor); color: var(--xe-pf, #fff); box-shadow: none; }
+.xe-btn:active { transform: scale(.96); }
+.xe-btn[disabled] { opacity: .62; cursor: default; transform: none; }
+.xe-busy .xe-btn[data-xe="retry"]::before { content: ""; display: inline-block; width: 10px; height: 10px; margin: 0 6px -1px 0; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: xe-spin .8s linear infinite; }
+@keyframes xe-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .xe-busy .xe-btn[data-xe="retry"]::before { animation: none; } }
+.xe-card :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.xe-card.xm-pressing { transform: scale(.985); transition: transform .2s; }
+
+/* 私聊：排版系統（chat-styles.css）開著時用它的色票，跟系統訊息、對方的泡泡同一套 */
+.cr-room:not(.cs-dark) .xe-card { background: var(--cr-their, var(--cr-chip)) !important; box-shadow: var(--cr-their-sh, none) !important; color: var(--cr-their-ink, var(--cr-ink)) !important; }
+.cr-room:not(.cs-dark) .xe-card :is(.xe-hint, .xe-more) { color: var(--cr-ink-3) !important; }
+.cr-room:not(.cs-dark) .xe-card .xe-det { background: var(--cr-chip) !important; color: var(--cr-chip-ink, var(--cr-ink)) !important; }
+.cr-room:not(.cs-dark) .xe-card .xe-btn:not(.xe-p) { box-shadow: inset 0 0 0 1px var(--cr-line) !important; color: var(--cr-ink) !important; }
+.cr-room:not(.cs-dark) .xe-card .xe-btn.xe-p { background: var(--cr-send, var(--cr-mine)) !important; color: var(--cr-send-ink, var(--cr-mine-ink)) !important; }
+
+/* 群聊（Group.html） */
+#groot .g-errw { display: flex; justify-content: center; margin: 10px 0; }
+#groot .xe-card { margin-top: 0; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-bd); color: var(--ink); }
+#groot .xe-card svg { display: inline-block; }
+#groot .xe-hd svg { width: 16px; height: 16px; }
+#groot .xe-more svg { width: 12px; height: 12px; }
+#groot .xe-card :is(.xe-hint, .xe-more) { color: var(--sub); }
+#groot .xe-det { color: var(--sub); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+#groot .xe-btn { box-shadow: inset 0 0 0 1px var(--line); }
+#groot .xe-card.pressing { transform: scale(.985); transition: transform .2s; }
+#groot .xe-btn.xe-p { box-shadow: none; color: var(--gink); background: linear-gradient(135deg, var(--ga), color-mix(in srgb, var(--ga) 55%, var(--gb))); }
