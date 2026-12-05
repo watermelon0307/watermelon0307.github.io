@@ -29,17 +29,17 @@
     if (!i.preview && neon && i.status === 'live') sub.push('第 ' + i.day + ' 天 ' + i.clock);
     txt('wx-sub', sub.join(' · '));
     txt('wx-tip', i.preview ? '這是這種天氣在瓶子裡的樣子' : empty ? '' : neon ? '這裡的天氣跟著新霓市的遊戲進度，不是真實氣象' : i.tip);
-    txt('wx-status', noCity ? '' : i.statusText + (!neon && !empty && i.status === 'offline' && i.err === 'limit' ? ' · 今天的查詢額度用完了' : ''));
+    txt('wx-status', noCity || i.preview ? '' : i.statusText + (!neon && !empty && i.status === 'offline' && i.err === 'limit' ? ' · 今天的查詢額度用完了' : ''));
     show('wx-pick', noCity);
     show('wx-note', !!i.preview);
     $('wx-stage').dataset.dual = cfg.dual && b2 ? '1' : '';
     // 預覽中的那顆籤要亮著
     var chips = $('wx-chips').querySelectorAll('button[data-s]'), k;
     for (k = 0; k < chips.length; k++) chips[k].setAttribute('aria-pressed', i.preview === chips[k].dataset.s ? 'true' : 'false');
-    if (info2 && cfg.dual) {
-      var j = info2, t2 = j.cityName + (j.status === 'empty' ? ' · 沒有資料' : ' · ' + (j.temp == null ? '' : j.temp + '° ') + j.stateName + (j.status === 'offline' ? '（離線）' : ''));
-      txt('wx-mini2', j.preview ? j.cityName + ' · 示意預覽' : t2);
-    }
+    // 雙城：兩顆瓶子底下各一行小字（哪座城市、幾度、什麼天氣）
+    var mini = function (j) { return j.preview ? j.cityName + ' · 示意預覽' : j.cityName + (j.status === 'empty' ? ' · 沒有資料' : ' · ' + (j.temp == null ? '' : j.temp + '° ') + j.stateName + (j.status === 'offline' ? '（離線）' : '')); };
+    show('wx-mini1', !!(cfg.dual && b2));
+    if (info2 && cfg.dual) { txt('wx-mini2', mini(info2)); txt('wx-mini1', noCity ? '' : mini(i)); }
   }
 
   /* ───────── 預覽的籤 ───────── */
@@ -137,7 +137,11 @@
   function forecastHtml(i) {
     if (i.source === 'neon') return '<p class="wx-empty">新霓市是虛構的城市，沒有預報。切回「真實天氣」就能看 24 小時與 7 天。</p>';
     if (!i.hourly.length && !i.daily.length) return '<p class="wx-empty">' + esc(i.status === 'empty' ? i.statusText + '，所以還沒有預報。' : '這份資料裡沒有預報。') + '</p>';
-    var H = i.hourly.slice(0, 25), h = '<p class="wx-fine wx-src">' + esc(i.cityName + ' · ' + i.statusText) + '</p>';
+    // 預報的時間一律用「那座城市的當地時間」（裝置時區不同時，例如看東京的天氣，才不會差一天或差幾個小時）
+    var off = i.off, away = off != null && off !== -new Date().getTimezoneOffset() * 60;
+    var hourOf = function (ms) { return off == null ? new Date(ms).getHours() : new Date(ms + off * 1000).getUTCHours(); };
+    var dayIx = function (ms) { return Math.floor((ms + (off == null ? -new Date(ms).getTimezoneOffset() * 60 : off) * 1000) / 864e5); };
+    var H = i.hourly.slice(0, 25), h = '<p class="wx-fine wx-src">' + esc(i.cityName + ' · ' + i.statusText + (away ? ' · 以下是當地時間' : '')) + '</p>';
     if (H.length >= 4) {
       // 24 小時：上面一條氣溫線，下面一排降雨機率（兩張小圖共用同一條時間軸，不疊成雙軸）
       var W = 640, PT = 26, HT = 104, GAP = 46, HB = 44, lo = Infinity, hi = -Infinity, n = H.length, k, x = function (j) { return 14 + j * (W - 28) / (n - 1); };
@@ -149,20 +153,20 @@
       for (k = 0; k < n; k++) {
         var pop = H[k].pop, bw = Math.max(6, (W - 28) / (n - 1) - 6);
         if (pop != null && pop > 0) { var bh = Math.max(2, pop / 100 * HB); bars += '<rect class="wx-bar" x="' + (x(k) - bw / 2).toFixed(1) + '" y="' + (y0 - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="' + Math.min(4, bh / 2).toFixed(1) + '"/>'; }
-        if (k % 3 === 0) ticks += '<text class="wx-lx" x="' + C.clamp(x(k), 18, W - 18).toFixed(1) + '" y="' + (y0 + 20) + '" text-anchor="middle">' + (k === 0 ? '現在' : new Date(H[k].t).getHours() + ' 時') + '</text>';
+        if (k % 3 === 0) ticks += '<text class="wx-lx" x="' + C.clamp(x(k), 18, W - 18).toFixed(1) + '" y="' + (y0 + 20) + '" text-anchor="middle">' + (k === 0 ? '現在' : hourOf(H[k].t) + ' 時') + '</text>';
       }
       var popMax = H.reduce(function (m, o) { return Math.max(m, o.pop == null ? -1 : o.pop); }, -1);
       h += '<h3 class="wx-h3">接下來 24 小時<span>氣溫 °C</span></h3><div class="wx-chart" id="wx-chart"><svg viewBox="0 0 ' + W + ' ' + (y0 + 28) + '" role="img" aria-label="接下來 24 小時的氣溫與降雨機率，數字在下面的表格">' +
         '<line class="wx-grid" x1="14" x2="' + (W - 14) + '" y1="' + (PT + HT) + '" y2="' + (PT + HT) + '"/><path class="wx-line" d="' + d + '"/>' + lab +
         '<text class="wx-lt" x="14" y="' + (PT + HT + GAP - 8) + '">降雨機率' + (popMax < 0 ? '（這份資料沒有）' : popMax === 0 ? ' 0%' : ' 最高 ' + popMax + '%') + '</text><line class="wx-grid" x1="14" x2="' + (W - 14) + '" y1="' + y0 + '" y2="' + y0 + '"/>' + bars + ticks +
         '<line class="wx-cross" id="wx-cross" x1="0" x2="0" y1="' + PT + '" y2="' + y0 + '" visibility="hidden"/><circle class="wx-dot wx-hot" id="wx-hot" r="5" visibility="hidden"/></svg><p class="wx-tipline" id="wx-tipline">在圖上滑動可以看每個小時</p></div>';
-      h += '<table class="wx-sr"><caption>逐時預報</caption><tr><th>時間</th><th>氣溫</th><th>降雨機率</th><th>天氣</th></tr>' + H.map(function (o) { return '<tr><td>' + C.hhmm(o.t) + '</td><td>' + Math.round(o.temp) + '°</td><td>' + (o.pop == null ? '' : o.pop + '%') + '</td><td>' + esc(C.wmoName(o.code)) + '</td></tr>'; }).join('') + '</table>';
+      h += '<table class="wx-sr"><caption>逐時預報</caption><tr><th>時間</th><th>氣溫</th><th>降雨機率</th><th>天氣</th></tr>' + H.map(function (o) { return '<tr><td>' + C.hhmm(o.t, off) + '</td><td>' + Math.round(o.temp) + '°</td><td>' + (o.pop == null ? '' : o.pop + '%') + '</td><td>' + esc(C.wmoName(o.code)) + '</td></tr>'; }).join('') + '</table>';
     }
     if (i.daily.length) {
-      var dlo = Infinity, dhi = -Infinity; i.daily.forEach(function (o) { dlo = Math.min(dlo, o.lo); dhi = Math.max(dhi, o.hi); }); var ds = Math.max(1, dhi - dlo), today = new Date().toDateString();
+      var dlo = Infinity, dhi = -Infinity; i.daily.forEach(function (o) { dlo = Math.min(dlo, o.lo); dhi = Math.max(dhi, o.hi); }); var ds = Math.max(1, dhi - dlo), today = dayIx(Date.now());
       h += '<h3 class="wx-h3">未來 7 天<span>低 — 高 °C</span></h3><ul class="wx-days">' + i.daily.map(function (o) {
-        var dt = new Date(o.t + 12 * 36e5), l = (o.lo - dlo) / ds * 100, w = Math.max(6, (o.hi - o.lo) / ds * 100);
-        return '<li><b>' + (dt.toDateString() === today ? '今天' : '週' + WD[dt.getDay()]) + '</b><span class="wx-dn">' + esc(C.wmoName(o.code)) + '</span><span class="wx-dp">' + (o.pop == null || o.pop < 10 ? '' : o.pop + '%') + '</span><span class="wx-dlo wk-num">' + Math.round(o.lo) + '°</span><i class="wx-range"><i style="left:' + l.toFixed(1) + '%;width:' + Math.min(w, 100 - l).toFixed(1) + '%"></i></i><span class="wx-dhi wk-num">' + Math.round(o.hi) + '°</span></li>';
+        var dx = dayIx(o.t + 12 * 36e5), l = (o.lo - dlo) / ds * 100, w = Math.max(6, (o.hi - o.lo) / ds * 100);
+        return '<li><b>' + (dx === today ? '今天' : '週' + WD[((dx + 4) % 7 + 7) % 7]) + '</b><span class="wx-dn">' + esc(C.wmoName(o.code)) + '</span><span class="wx-dp">' + (o.pop == null || o.pop < 10 ? '' : o.pop + '%') + '</span><span class="wx-dlo wk-num">' + Math.round(o.lo) + '°</span><i class="wx-range"><i style="left:' + l.toFixed(1) + '%;width:' + Math.min(w, 100 - l).toFixed(1) + '%"></i></i><span class="wx-dhi wk-num">' + Math.round(o.hi) + '°</span></li>';
       }).join('') + '</ul><p class="wx-fine">百分比是那一天最高的降雨機率（10% 以上才列）。</p>';
     }
     return h;
@@ -176,7 +180,7 @@
     var at = function (e) {
       var r = svg.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W, k = Math.round(C.clamp((px - 14) / ((W - 28) / (n - 1)), 0, n - 1)), o = H[k], x = 14 + k * (W - 28) / (n - 1), y = 26 + (1 - (o.temp - lo) / span) * 92 + 6;
       cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible'); hot.setAttribute('cx', x); hot.setAttribute('cy', y); hot.setAttribute('visibility', 'visible');
-      txt('wx-tipline', (k === 0 ? '現在' : C.hhmm(o.t)) + ' · ' + Math.round(o.temp) + '° · ' + C.wmoName(o.code) + (o.pop == null ? '' : ' · 降雨機率 ' + o.pop + '%'));
+      txt('wx-tipline', (k === 0 ? '現在' : C.hhmm(o.t, info1.off)) + ' · ' + Math.round(o.temp) + '° · ' + C.wmoName(o.code) + (o.pop == null ? '' : ' · 降雨機率 ' + o.pop + '%'));
     };
     svg.addEventListener('pointermove', at); svg.addEventListener('pointerdown', at);
   }

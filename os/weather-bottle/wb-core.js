@@ -355,7 +355,7 @@
       var h = hourAt(data, now);
       if (h) { snap = { code: h.code, precip: h.precip, wind: 0, gust: 0, cloud: null, isDay: null, temp: h.temp, feels: null, hum: null, dust: null }; source = 'forecast'; }
     }
-    var out = { status: status, source: source, at: entry.at, age: age, snap: snap, state: null, hourly: (data.hourly || []).filter(function (x) { return x.t + 36e5 > now; }).slice(0, 25), daily: (data.daily || []).filter(function (x) { return x.t + 864e5 > now - 36e5; }).slice(0, 7), err: entry.err || '', sunrise: ST.sunrise, sunset: ST.sunset };
+    var out = { status: status, source: source, at: entry.at, age: age, snap: snap, state: null, hourly: (data.hourly || []).filter(function (x) { return x.t + 36e5 > now; }).slice(0, 25), daily: (data.daily || []).filter(function (x) { return x.t + 864e5 > now - 36e5; }).slice(0, 7), err: entry.err || '', sunrise: ST.sunrise, sunset: ST.sunset, off: typeof data.off === 'number' ? data.off : null };
     if (snap) { snap.sunrise = ST.sunrise; snap.sunset = ST.sunset; snap.recent = recent; out.state = deriveState(snap, now); out.tip = tip(out.state.id, snap, now); }
     return out;
   }

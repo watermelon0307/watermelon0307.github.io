@@ -144,6 +144,7 @@ module.exports = async function (t) {
   w.reply = (u) => (/air-quality/.test(u) ? { current: { dust: 3 } } : fixture(w.now, { code: 2, temp: 21, cloud: 55 }));
   v = await w.wx.refresh(TPE, { interval: 30 }); await tick();
   t.ok(v.status === 'live' && v.state.id === 'cloudy' && v.snap.temp === 21 && v.at === NOON, '抓到了：即時、多雲、21 度、記下時間');
+  t.ok(v.off === 28800 && C.hhmm(Date.UTC(2026, 0, 1, 0, 0), v.off) === '08:00', '帶著那座城市的時區：預報的時間用當地時間寫，裝置在別的時區也不會差一天');
   t.ok(/^即時天氣 · \d\d:\d\d 更新$/.test(C.statusLine(v, w.now)), '即時的說明帶更新時間');
   t.ok(JSON.parse(w.ls.getItem(C.WX_KEY))['25.05,121.53'].at === NOON, '存進這台裝置（warmth.bottle.wx），鍵是約略座標');
   // 斷線

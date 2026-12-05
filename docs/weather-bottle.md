@@ -47,12 +47,12 @@
 
 | 方法 | 說明 |
 |---|---|
-| `info()` | 現在的摘要：`status`（`live`／`offline`／`empty`）、`stateId`、`stateName`、`temp`、`tip`、`statusText`（「即時天氣 · 14:20 更新」「離線 · 最後更新 …」）、`preview`、`cityName`、`hourly`、`daily`、`fictional`… |
+| `info()` | 現在的摘要：`status`（`live`／`offline`／`empty`）、`stateId`、`stateName`、`temp`、`tip`、`statusText`（「即時天氣 · 14:20 更新」「離線 · 最後更新 …」）、`preview`、`cityName`、`hourly`、`daily`、`off`（那座城市的時區，秒；預報請用當地時間顯示）、`fictional`… |
 | `preview(id, ms)` | 示意預覽某一種狀態；`ms`（預設 12 秒）後自動回即時。`preview(null)` 立刻回去。**畫面上請標「示意預覽，非即時氣象資料」**（`info().preview` 有值時） |
 | `update(patch)` | 改選項（換城市、外觀…） |
 | `refresh(force)` | 檢查要不要更新（有頻率限制，見下） |
 | `pause()` `resume()` `destroy()` | 你自己的頁面有分頁、抽屜蓋住它時用。離開頁面時記得 `destroy()` |
-| `snapshot(maxW)` | 現在的樣子 → dataURL 小圖 |
+| `snapshot(maxW)` | 現在的樣子 → dataURL 小圖（只留瓶子那一塊） |
 | `stats()` | `{ mode, tier, running, avg }`：模式、有沒有在畫、每格毫秒 |
 | `shake(power)` `motion(on)` | 搖一下；開關手機動作感應（iOS 要先在使用者手勢裡 `DeviceMotionEvent.requestPermission()`） |
 
@@ -93,6 +93,6 @@
 | **個人頁** | 個人卡片上放 96×112 左右的一顆：`mount(el, { interactive: false, maxTier: 'eco' })`。要顯示別人的瓶子時傳 `city`、`skin`（對方同意分享的城市），不要傳精確座標 |
 | **日記** | 寫日記那一刻用 `snapshot(300)` 拿一張圖＋`info()` 的 `stateName`、`temp`、`cityName` 存進那篇日記；之後顯示存下來的圖，不要重新畫成「現在」的天氣 |
 | **新霓市公寓的窗景** | `mount(el, { source: 'neon', interactive: false, maxTier: 'eco' })`，它會讀 `warmth.neon.save` 的時間與天氣，遊戲存檔一變就跟著換 |
-| **預設主畫面** | 新使用者的第一頁已經排滿（你和 TA＋天氣＋信箱），所以沒有把天氣瓶放進預設。要放的話把 `os/Home.dc.html` 的 `wDefault()` 改成 `[wx, bottle]`（信箱會被擠到下一頁，請先確認要不要） |
+| **預設主畫面** | 預設版面是「天氣＋信箱」並排，天氣右邊已經是信箱，所以沒有把天氣瓶放進預設（不搬任何人的小組件）。使用者自己加的時候：天氣右邊有空位就放那裡，沒有就放到下一個空位。要讓新使用者一開始就看到，把 `os/Home.dc.html` 的 `wDefault()` 改成 `[wx, bottle, mail]`（信箱會換到下一列，沒存過版面的舊使用者也會跟著變，請先確認要不要） |
 
 小組件是 `os/Home.dc.html` 裡一個空的 `<div class="wbt" data-wb data-wb-size>`，`home-widget.js` 看到它就把瓶子放進去；App 的「放到主畫面」寫 `warmth.bottle.addhome`，主畫面看到就加。

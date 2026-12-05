@@ -22,15 +22,15 @@
   <main class="wx-scroll" id="wx-scroll">
     <section class="wx-hero" aria-live="polite">
       <div class="wx-stage" id="wx-stage">
-        <div class="wx-slot" id="wx-slot1"><div class="wx-bottle" id="wx-b1"></div></div>
+        <div class="wx-slot" id="wx-slot1"><div class="wx-bottle" id="wx-b1"></div><div class="wx-mini" id="wx-mini1" hidden></div></div>
         <div class="wx-slot" id="wx-slot2" hidden><div class="wx-bottle" id="wx-b2"></div><div class="wx-mini" id="wx-mini2"></div></div>
       </div>
-      <p class="wx-note" id="wx-note" hidden><span>示意預覽，非即時氣象資料</span><button type="button" id="wx-live">回到即時</button></p>
       <div class="wx-read" id="wx-read">
         <button type="button" class="wx-place" id="wx-place"><span id="wx-city">我的城市</span><i>·</i><span id="wx-kind">即時天氣</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></button>
         <div class="wx-now"><b class="wx-temp wk-num" id="wx-temp" data-no-hans></b><div class="wx-cond"><strong id="wx-state"></strong><span id="wx-sub"></span></div></div>
         <p class="wx-tip" id="wx-tip"></p>
         <p class="wx-status" id="wx-status"></p>
+        <p class="wx-note" id="wx-note" hidden><span>示意預覽，非即時氣象資料</span><button type="button" id="wx-live">回到即時</button></p><!-- 預覽時取代上面那行「即時天氣 · 更新時間」，高度一樣，版面不會跳 -->
         <button type="button" class="wk-btn" id="wx-pick" hidden>選擇城市</button>
       </div>
     </section>

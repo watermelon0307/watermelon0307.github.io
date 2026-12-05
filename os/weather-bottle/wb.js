@@ -176,7 +176,7 @@
       var v = this.view || { status: 'empty' }, pv = this.preview.active(), now = Date.now(), neon = this.src === 'neon', sn = v.snap || null, id = v.state ? v.state.id : null;
       var o = { source: neon ? 'neon' : 'real', fictional: neon, status: v.status, preview: pv || null, previewLeft: this.preview.left(), stateId: id, stateName: id ? C.STATE_NAME[id] : '', showId: pv || id, showName: pv ? C.STATE_NAME[pv] : id ? C.STATE_NAME[id] : '',
         temp: sn && sn.temp != null ? Math.round(sn.temp) : null, feels: sn && sn.feels != null ? Math.round(sn.feels) : null, hum: sn && sn.hum != null ? Math.round(sn.hum) : null, wind: sn && sn.wind != null ? Math.round(sn.wind) : null,
-        code: sn ? sn.code : null, codeName: sn ? C.wmoName(sn.code) : '', tip: v.tip || '', at: v.at || 0, err: v.err || '', dataFrom: v.source || null, hourly: v.hourly || [], daily: v.daily || [], sunrise: sn ? sn.sunrise : 0, sunset: sn ? sn.sunset : 0,
+        code: sn ? sn.code : null, codeName: sn ? C.wmoName(sn.code) : '', tip: v.tip || '', at: v.at || 0, err: v.err || '', dataFrom: v.source || null, hourly: v.hourly || [], daily: v.daily || [], off: v.off == null ? null : v.off, sunrise: sn ? sn.sunrise : 0, sunset: sn ? sn.sunset : 0,
         city: neon ? null : this.city, cityName: neon ? '新霓市' : C.cityLabel(this.city), mode: this.mode, tier: this.tier, reduced: this.reduced, skin: this.skin, moon: C.moon(now), clock: neon ? v.clock : '', day: neon ? v.day : 0 };
       o.statusText = neon ? (v.status === 'live' ? '新霓市 · 虛構的城市' : '新霓市還沒開始') : !this.city ? '還沒選城市' : C.statusLine(v, now);
       o.label = '天氣瓶：' + (pv ? '示意預覽 ' + o.showName : o.status === 'empty' ? o.statusText : o.cityName + ' ' + o.stateName + (o.temp == null ? '' : ' ' + o.temp + ' 度') + (o.status === 'offline' ? '（離線）' : ''));
@@ -362,8 +362,9 @@
       /** 把現在的樣子存成一張小圖（dataURL），給收藏用 */
       snapshot: function (maxW) {
         b.draw(0);
-        var w = b.cv.width, h = b.cv.height, k = Math.min(1, (maxW || 300) / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
-        c.getContext('2d').drawImage(b.cv, 0, 0, c.width, c.height);
+        // 瓶子在畫布正中間；畫布比較寬的時候（App 裡的大瓶子）只留中間直立的那一塊，小圖裡的瓶子才不會縮得小小的
+        var w = b.cv.width, h = b.cv.height, cw = Math.min(w, Math.round(h * 0.88)), k = Math.min(1, (maxW || 300) / cw), c = document.createElement('canvas'); c.width = Math.round(cw * k); c.height = Math.round(h * k);
+        c.getContext('2d').drawImage(b.cv, Math.round((w - cw) / 2), 0, cw, h, 0, 0, c.width, c.height);
         var u = ''; try { u = c.toDataURL('image/webp', 0.86); } catch (e) { u = ''; } if (u.indexOf('data:image/webp') !== 0) u = c.toDataURL('image/png');
         return u;
       },
