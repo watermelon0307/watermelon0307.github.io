@@ -1,0 +1,16 @@
+{
+ "stills": {},
+ "layouts": {},
+ "seqs": {
+  "_test": {
+   "dir": "cap/seq/_test",
+   "pattern": "%05d.jpg",
+   "frames": 120,
+   "fps": 60,
+   "w": 800,
+   "h": 520,
+   "alpha": false,
+   "note": "錄製器自我測試"
+  }
+ }
+}

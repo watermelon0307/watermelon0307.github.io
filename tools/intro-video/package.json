@@ -1,0 +1,42 @@
+{
+  "name": "warmth-intro-video",
+  "version": "1.0.0",
+  "description": "余温 WARMTH 介绍动画（Remotion）",
+  "repository": {},
+  "license": "UNLICENSED",
+  "engines": {
+    "node": "^20.19.0 || ^22.13.0 || >=24"
+  },
+  "private": true,
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "@remotion/fonts": "4.0.548",
+    "@remotion/google-fonts": "4.0.548",
+    "@remotion/media": "4.0.548",
+    "@remotion/transitions": "4.0.548",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.548"
+  },
+  "devDependencies": {
+    "@remotion/eslint-config-flat": "4.0.548",
+    "@types/react": "19.3.0",
+    "@types/web": "0.0.166",
+    "eslint": "10.15.0",
+    "prettier": "3.8.1",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "dev": "remotion studio",
+    "fonts": "python3 scripts/fetch-fonts.py",
+    "bgm": "python3 scripts/analyze-bgm.py",
+    "cap": "node scripts/gen-cap.mjs",
+    "sheet": "node scripts/sheet.mjs",
+    "render": "node scripts/gen-cap.mjs && remotion render src/index.ts WarmthIntro out/warmth-intro.mp4 --concurrency=4 --crf=17",
+    "draft": "node scripts/gen-cap.mjs && remotion render src/index.ts WarmthIntroDraft out/draft.mp4 --scale=0.5 --concurrency=4",
+    "lint": "eslint src && tsc"
+  },
+  "allowScripts": {
+    "esbuild": false
+  }
+}

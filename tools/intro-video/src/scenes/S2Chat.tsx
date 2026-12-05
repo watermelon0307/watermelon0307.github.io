@@ -1,0 +1,234 @@
+import React from "react";
+import { Bubble, Glass, Tap, Wave } from "../kit/Bits";
+import { seq } from "../kit/cap";
+import { Clip, Phone, Shot } from "../kit/Phone";
+import { Chip, Title } from "../kit/Type";
+import { E, bar, clamp01, mix, prog, settle } from "../kit/time";
+import { T } from "../schedule";
+import { C, F } from "../theme";
+
+/** 第 2 幕：聊天。放大的對話氣泡 → 每句話都能聽 → 長按收藏。 */
+export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
+  const b16 = T.chat;
+  const b20 = bar(20);
+  const b22 = bar(22);
+  const out = T.live;
+  const float = Math.sin(t * 1.05) * 5;
+
+  const enter = settle(t, b16 - 0.5, 1.2, 0.04);
+  const px = mix(430, 520, enter);
+  const hasIn = !!seq("home-to-chat");
+  const clipAt = t - (b16 - 1.0);
+  const clipLen = seq("home-to-chat") ? (seq("home-to-chat")!.frames - 1) / 60 : 0;
+
+  // 語音卡
+  const va = b20 + 0.1;
+  const vIn = settle(t, va, 0.9, 0.05);
+  const vOut = prog(t, b22 - 0.45, b22 - 0.05, E.inOut);
+  const head = prog(t, va + 0.7, b22 - 0.6, E.lin);
+
+  // 長按收藏
+  const la = b22 + 0.2;
+  const hold = prog(t, la, la + 0.6, E.lin);
+  const menu = settle(t, la + 0.6, 0.6, 0.08);
+  const picked = prog(t, la + 1.5, la + 1.75, E.out);
+  const fly = prog(t, la + 1.7, la + 2.5, E.swift);
+
+  return (
+    <>
+      <Phone
+        x={px}
+        y={556 + float}
+        w={430}
+        ry={mix(26, 13, enter)}
+        rx={4}
+        rz={-1}
+        opacity={clamp01(enter * 3)}
+        glare={prog(t, b16 + 0.2, b16 + 1.6, E.inOut)}
+      >
+        {hasIn && clipAt >= 0 && clipAt < clipLen ? <Clip name="home-to-chat" at={clipAt} /> : <Shot name="chat-main" />}
+        {/* 長按時畫面變暗、被按的那一則微微縮小 */}
+        {t > la ? (
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              background: "rgba(10,16,30,0.42)",
+              opacity: clamp01(menu) * (1 - prog(t, out - 0.9, out - 0.5, E.lin)),
+            }}
+          />
+        ) : null}
+        <Tap t={t} at={la + 0.3} x={150} y={470} r={54} color="#5B7CC0" />
+      </Phone>
+
+      <Title
+        t={t}
+        a={b16 + 0.15}
+        b={b20 - 0.5}
+        x={1010}
+        y={96}
+        kicker="03 — CHAT"
+        lines={["TA 记得你说过的话"]}
+        size={84}
+        width={860}
+      />
+      <Bubble t={t} a={b16 + 0.9} b={b20 - 0.55} x={1010} y={380} typing={0.75} text="今天回来得好晚，吃饭了吗？" />
+      <Bubble t={t} a={bar(17) + 0.7} b={b20 - 0.5} x={1840} y={520} me text="还没，刚下班。" />
+      <Bubble
+        t={t}
+        a={bar(18) + 0.45}
+        b={b20 - 0.45}
+        x={1010}
+        y={660}
+        typing={0.8}
+        maxW={800}
+        text="就知道。你上次说加班会胃疼，药在玄关第二格，先吃点东西。"
+      />
+      <Chip t={t} a={bar(19) + 0.5} b={b20 - 0.5} x={1500} y={946} text="长期记忆 · 越聊越懂你" color={C.gold} />
+
+      {/* 每句話都聽得見 */}
+      <Title
+        t={t}
+        a={b20 + 0.05}
+        b={b22 - 0.5}
+        x={1010}
+        y={96}
+        kicker="04 — VOICE"
+        lines={["每句话，都听得见"]}
+        size={84}
+        width={860}
+      />
+      <Glass
+        x={1410}
+        y={mix(640, 600, vIn)}
+        w={800}
+        h={400}
+        r={40}
+        opacity={clamp01(vIn * 2) * (1 - vOut)}
+        scale={mix(0.9, 1, clamp01(vIn))}
+      >
+        <div style={{ position: "absolute", left: 48, top: 44, display: "flex", alignItems: "center", gap: 34 }}>
+          <div
+            style={{
+              width: 104,
+              height: 104,
+              borderRadius: 99,
+              background: `linear-gradient(135deg, #DDE9FF, ${C.blue})`,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              boxShadow: "0 0 50px rgba(174,200,245,0.45)",
+            }}
+          >
+            <div style={{ display: "flex", gap: 12 }}>
+              <div style={{ width: 11, height: 38, borderRadius: 4, background: "#0A1222" }} />
+              <div style={{ width: 11, height: 38, borderRadius: 4, background: "#0A1222" }} />
+            </div>
+          </div>
+          <Wave t={t} w={540} h={104} n={34} head={head} seed={4} />
+        </div>
+        <div
+          style={{
+            position: "absolute",
+            left: 52,
+            top: 196,
+            fontFamily: F.sans,
+            fontWeight: 400,
+            fontSize: 44,
+            letterSpacing: "0.04em",
+            color: C.ink,
+            opacity: prog(t, va + 0.75, va + 1.3, E.out),
+          }}
+        >
+          おかえり。今日もお疲れさま。
+        </div>
+        <div
+          style={{
+            position: "absolute",
+            left: 52,
+            top: 278,
+            fontFamily: F.sans,
+            fontWeight: 400,
+            fontSize: 40,
+            letterSpacing: "0.06em",
+            color: C.gold,
+            opacity: prog(t, va + 1.25, va + 1.8, E.out),
+            transform: `translateY(${(1 - prog(t, va + 1.25, va + 1.8, E.out)) * 14}px)`,
+          }}
+        >
+          字幕 ｜ 欢迎回来，今天也辛苦了。
+        </div>
+      </Glass>
+      <Chip t={t} a={va + 1.0} b={b22 - 0.5} x={1150} y={896} text="原声语音" />
+      <Chip t={t} a={va + 1.15} b={b22 - 0.5} x={1420} y={896} text="中文字幕" color={C.gold} />
+      <Chip t={t} a={va + 1.3} b={b22 - 0.5} x={1690} y={896} text="自动播放" />
+
+      {/* 長按收藏 */}
+      <Title
+        t={t}
+        a={b22 + 0.05}
+        b={out - 0.75}
+        x={1010}
+        y={96}
+        kicker="05 — KEEP"
+        lines={["长按，收藏这一刻"]}
+        size={84}
+        width={860}
+      />
+      {(() => {
+        const o = clamp01(menu * 2) * (1 - prog(t, out - 1.0, out - 0.65, E.inOut));
+        if (o <= 0.001) return null;
+        const item = (label: string, icon: string, on: number, top: number) => (
+          <div
+            style={{
+              position: "absolute",
+              left: 22,
+              top,
+              width: 516,
+              height: 104,
+              borderRadius: 26,
+              background: `rgba(174,200,245,${0.2 * on})`,
+              display: "flex",
+              alignItems: "center",
+              gap: 30,
+              paddingLeft: 36,
+              boxSizing: "border-box",
+              fontFamily: F.sans,
+              fontSize: 46,
+              letterSpacing: "0.1em",
+              color: C.ink,
+            }}
+          >
+            <span style={{ color: mixColor(on), fontSize: 50, width: 56, textAlign: "center" }}>{icon}</span>
+            {label}
+          </div>
+        );
+        return (
+          <Glass x={1300} y={mix(590, 560, clamp01(menu))} w={560} h={258} r={38} opacity={o} scale={mix(0.84, 1, clamp01(menu))}>
+            {item("收藏", picked > 0.5 ? "♥" : "♡", picked, 20)}
+            {item("复制", "❐", 0, 134)}
+          </Glass>
+        );
+      })()}
+      {hold > 0 && fly < 1 && t > la + 1.6 ? (
+        <div
+          style={{
+            position: "absolute",
+            left: mix(1090, 1700, fly),
+            top: mix(520, 300, fly) - Math.sin(fly * Math.PI) * 160,
+            fontSize: mix(60, 96, fly),
+            color: "#F2A7B8",
+            opacity: 1 - prog(fly, 0.8, 1, E.lin),
+            textShadow: "0 0 40px rgba(242,167,184,0.8)",
+            transform: `rotate(${fly * 24}deg)`,
+          }}
+        >
+          ♥
+        </div>
+      ) : null}
+      <Chip t={t} a={la + 2.2} b={out - 0.75} x={1700} y={330} text="已收进「收藏」" color={C.rose} />
+    </>
+  );
+};
+
+const mixColor = (on: number) => (on > 0.5 ? "#F2A7B8" : C.mute);

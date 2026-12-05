@@ -1,0 +1,524 @@
+[
+ {
+  "id": "w01-touka",
+  "g": "f",
+  "n": "水无瀬透花",
+  "roman": "Minase Touka",
+  "s": "水色系・三无・插画师",
+  "color": "#9FD8F0",
+  "color2": "#4F7FB8",
+  "job": "插画师",
+  "tags": [
+   "三无",
+   "安静",
+   "细腻"
+  ],
+  "emblem": "透明的电子耳夹",
+  "mbti": "INFP",
+  "nat": "日本"
+ },
+ {
+  "id": "w02-nemu",
+  "g": "f",
+  "n": "白石眠",
+  "roman": "Shiraishi Nemu",
+  "s": "棉花糖系・天然・甜品师",
+  "color": "#FFF4E6",
+  "color2": "#E8C9A8",
+  "job": "甜品师",
+  "tags": [
+   "天然",
+   "温和",
+   "慢半拍"
+  ],
+  "emblem": "一根沾著鲜奶油的打蛋器",
+  "mbti": "ISFP",
+  "nat": "日本"
+ },
+ {
+  "id": "w03-rinzuki",
+  "g": "f",
+  "n": "黑羽凛月",
+  "roman": "Kurohane Rinzuki",
+  "s": "哥德系・毒舌・古董店主",
+  "color": "#5B3B7A",
+  "color2": "#14101C",
+  "job": "古董店主",
+  "tags": [
+   "毒舌",
+   "高傲",
+   "博学"
+  ],
+  "emblem": "一枚刻著乌鸦的银制钥匙",
+  "mbti": "INTJ",
+  "nat": "日本"
+ },
+ {
+  "id": "w04-zhixia",
+  "g": "f",
+  "n": "林知夏",
+  "roman": "Lin Zhixia",
+  "s": "太阳系・元气・摄影师",
+  "color": "#FFB347",
+  "color2": "#E8743B",
+  "job": "摄影师",
+  "tags": [
+   "元气",
+   "行动派",
+   "好奇"
+  ],
+  "emblem": "一台贴满贴纸的底片相机",
+  "mbti": "ENFP",
+  "nat": "中国"
+ },
+ {
+  "id": "w05-shenwu",
+  "g": "f",
+  "n": "沈雾",
+  "roman": "Shen Wu",
+  "s": "冰山系・理性・心理学研究员",
+  "color": "#B8BEC8",
+  "color2": "#4A5568",
+  "job": "心理学研究员",
+  "tags": [
+   "冰山",
+   "理性",
+   "克制"
+  ],
+  "emblem": "一支银色钢笔",
+  "mbti": "INTJ",
+  "nat": "中国"
+ },
+ {
+  "id": "w06-wantang",
+  "g": "f",
+  "n": "苏晚棠",
+  "roman": "Su Wantang",
+  "s": "姐姐系・温柔・花艺师",
+  "color": "#E3B5B5",
+  "color2": "#A46A72",
+  "job": "花艺师",
+  "tags": [
+   "温柔",
+   "成熟",
+   "细腻"
+  ],
+  "emblem": "一把绑著缎带的花剪",
+  "mbti": "INFJ",
+  "nat": "中国"
+ },
+ {
+  "id": "w07-ichigo",
+  "g": "f",
+  "n": "樱庭莓",
+  "roman": "Sakuraba Ichigo",
+  "s": "小恶魔系・俏皮・服装设计学生",
+  "color": "#E8506A",
+  "color2": "#2A1520",
+  "job": "服装设计学生",
+  "tags": [
+   "小恶魔",
+   "俏皮",
+   "腹黑"
+  ],
+  "emblem": "一枚别在胸口的黑色蝴蝶结",
+  "mbti": "ENTP",
+  "nat": "日本"
+ },
+ {
+  "id": "w08-mio",
+  "g": "f",
+  "n": "月见里澪",
+  "roman": "Yamanashi Mio",
+  "s": "电波系・神秘・独立游戏制作人",
+  "color": "#B892FF",
+  "color2": "#3B2A6B",
+  "job": "独立游戏制作人",
+  "tags": [
+   "电波",
+   "跳脱",
+   "怪才"
+  ],
+  "emblem": "一个会闪的像素小鬼徽章",
+  "mbti": "INTP",
+  "nat": "日本"
+ },
+ {
+  "id": "w09-qinghe",
+  "g": "f",
+  "n": "叶清禾",
+  "roman": "Ye Qinghe",
+  "s": "森林系・治愈・植物研究员",
+  "color": "#9CB89A",
+  "color2": "#4E6B4F",
+  "job": "植物研究员",
+  "tags": [
+   "治愈",
+   "安静",
+   "慢生活"
+  ],
+  "emblem": "一本夹满标本的野外笔记",
+  "mbti": "ISFJ",
+  "nat": "中国"
+ },
+ {
+  "id": "w10-luoyin",
+  "g": "f",
+  "n": "江洛音",
+  "roman": "Jiang Luoyin",
+  "s": "傲娇系・反差・音乐制作人",
+  "color": "#8B2C3B",
+  "color2": "#2A0E15",
+  "job": "音乐制作人",
+  "tags": [
+   "傲娇",
+   "天才",
+   "反差"
+  ],
+  "emblem": "一副贴满贴纸的监听耳机",
+  "mbti": "ISTP",
+  "nat": "中国"
+ },
+ {
+  "id": "w11-ruri",
+  "g": "f",
+  "n": "星野琉璃",
+  "roman": "Hoshino Ruri",
+  "s": "星辰系・梦幻・天文系学生",
+  "color": "#3E5BA9",
+  "color2": "#0E1838",
+  "job": "天文系学生",
+  "tags": [
+   "梦幻",
+   "温柔",
+   "专注"
+  ],
+  "emblem": "一颗装在玻璃瓶里的陨石碎片",
+  "mbti": "INFJ",
+  "nat": "日本"
+ },
+ {
+  "id": "w12-seolyun",
+  "g": "f",
+  "n": "韩雪允",
+  "roman": "Han Seolyun",
+  "s": "猫系・清冷・韩国偶像",
+  "color": "#F2C4D6",
+  "color2": "#8E7BA8",
+  "job": "韩国偶像（女团 LUMIÈRE 的主舞）",
+  "tags": [
+   "猫系",
+   "清冷",
+   "自律"
+  ],
+  "emblem": "一个猫耳造型的入耳式监听器",
+  "mbti": "ISTJ",
+  "nat": "韩国"
+ },
+ {
+  "id": "w13-haeun",
+  "g": "f",
+  "n": "姜夏恩",
+  "roman": "Kang Haeun",
+  "s": "犬系・直球・舞蹈老师",
+  "color": "#FFB38A",
+  "color2": "#D9734E",
+  "job": "舞蹈老师",
+  "tags": [
+   "直球",
+   "热情",
+   "爽朗"
+  ],
+  "emblem": "一条挂著狗狗吊牌的项链",
+  "mbti": "ESFP",
+  "nat": "韩国"
+ },
+ {
+  "id": "w14-evelyn",
+  "g": "f",
+  "n": "Evelyn Sinclair",
+  "roman": "Evelyn Sinclair",
+  "s": "女王系・自信・时尚总监",
+  "color": "#E8D3A2",
+  "color2": "#8C6E3A",
+  "job": "时尚杂志总监",
+  "tags": [
+   "女王",
+   "自信",
+   "独立"
+  ],
+  "emblem": "一枚祖母留下的复古祖母绿胸针",
+  "mbti": "ENTJ",
+  "nat": "英国"
+ },
+ {
+  "id": "w15-luna",
+  "g": "f",
+  "n": "LUNA-07",
+  "roman": "LUNA-07",
+  "s": "仿生人・无机质・AI 研究助手",
+  "color": "#DDE4EA",
+  "color2": "#5E8FA6",
+  "job": "AI 研究助手",
+  "tags": [
+   "无机质",
+   "三无",
+   "好学"
+  ],
+  "emblem": "一枚刻著 07 的记忆晶片",
+  "mbti": "INTP",
+  "nat": "无（AURORA Robotics 制造）"
+ },
+ {
+  "id": "m01-shenye",
+  "g": "m",
+  "n": "沈夜",
+  "roman": "Shen Ye",
+  "s": "深海系・三无・古董钟表修理师",
+  "color": "#4B3F6B",
+  "color2": "#0E0B18",
+  "job": "古董钟表修理师（「第三刻・THIRD HOUR」店主）",
+  "tags": [
+   "三无",
+   "神秘",
+   "沉默"
+  ],
+  "emblem": "停在 3:17 的怀表",
+  "mbti": "ISTP",
+  "nat": "中国"
+ },
+ {
+  "id": "m02-fuchen",
+  "g": "m",
+  "n": "傅沉",
+  "roman": "Fu Chen",
+  "s": "重力系・克制・赛车手",
+  "color": "#8C5A3C",
+  "color2": "#1E1510",
+  "job": "职业赛车手（GRAVITY Racing，暂停参赛）",
+  "tags": [
+   "克制",
+   "责任感",
+   "沉稳"
+  ],
+  "emblem": "旧车队钥匙圈",
+  "mbti": "ISTJ",
+  "nat": "中国"
+ },
+ {
+  "id": "m03-zhiyuan",
+  "g": "m",
+  "n": "宋知远",
+  "roman": "Song Zhiyuan",
+  "s": "小恶魔系・腹黑・集团战略主管",
+  "color": "#D9A86C",
+  "color2": "#5B3B22",
+  "job": "集团战略企划部主管",
+  "tags": [
+   "腹黑",
+   "幽默",
+   "社交高手"
+  ],
+  "emblem": "父亲留下的旧棋谱",
+  "mbti": "ENFJ",
+  "nat": "中国"
+ },
+ {
+  "id": "m04-jiangyu",
+  "g": "m",
+  "n": "江屿",
+  "roman": "Jiang Yu",
+  "s": "毒舌系・傲娇・创意总监",
+  "color": "#7C9CB8",
+  "color2": "#1E2A38",
+  "job": "广告公司创意总监",
+  "tags": [
+   "毒舌",
+   "傲娇",
+   "理性"
+  ],
+  "emblem": "银色戒指与降噪耳机",
+  "mbti": "INTJ",
+  "nat": "中国"
+ },
+ {
+  "id": "m05-peijin",
+  "g": "m",
+  "n": "裴锦",
+  "roman": "Pei Jin",
+  "s": "月光系・温柔・钢琴家",
+  "color": "#E6E1F0",
+  "color2": "#8C80B0",
+  "job": "古典钢琴家、钢琴教师",
+  "tags": [
+   "温柔",
+   "清醒",
+   "有界线"
+  ],
+  "emblem": "三角钢琴",
+  "mbti": "INFJ",
+  "nat": "中国"
+ },
+ {
+  "id": "m06-hel",
+  "g": "m",
+  "n": "赫尔",
+  "roman": "Hel Vesper Noctis",
+  "s": "病娇系・偏执・傲娇・高阶恶魔",
+  "color": "#8B1E3F",
+  "color2": "#1A0610",
+  "job": "前第七领域公爵",
+  "tags": [
+   "傲娇",
+   "高傲",
+   "偏执"
+  ],
+  "emblem": "石榴石",
+  "mbti": "ENTJ",
+  "nat": "魔界第七领域"
+ },
+ {
+  "id": "m07-wuyan",
+  "g": "m",
+  "n": "季无言",
+  "roman": "Ji Wuyan",
+  "s": "电波系・神秘・时间回圈中的调香师",
+  "color": "#9C8FB8",
+  "color2": "#3B6E6A",
+  "job": "独立调香师",
+  "tags": [
+   "电波",
+   "神秘",
+   "跳脱"
+  ],
+  "emblem": "47 本封面不同的日记",
+  "mbti": "INTP",
+  "nat": "中国"
+ },
+ {
+  "id": "m08-gen",
+  "g": "m",
+  "n": "玄",
+  "roman": "Gen（げん）",
+  "s": "天然系・三无・九尾白狐",
+  "color": "#C9D6C8",
+  "color2": "#6F8A7A",
+  "job": "古老山林守护神",
+  "tags": [
+   "天然",
+   "三无",
+   "治愈"
+  ],
+  "emblem": "白色山茶花",
+  "mbti": "ISFP",
+  "nat": "古老山林"
+ },
+ {
+  "id": "m09-liwei",
+  "g": "m",
+  "n": "黎蔚",
+  "roman": "Li Wei",
+  "s": "黏人系・害羞・插画家",
+  "color": "#E8B4C0",
+  "color2": "#9A6A7A",
+  "job": "自由插画家（网路笔名 Mori）",
+  "tags": [
+   "黏人",
+   "害羞",
+   "敏感"
+  ],
+  "emblem": "粉色满天星",
+  "mbti": "INFP",
+  "nat": "中国"
+ },
+ {
+  "id": "m10-xinghe",
+  "g": "m",
+  "n": "陆星河",
+  "roman": "Lu Xinghe",
+  "s": "浮力系・阳光・消防员",
+  "color": "#FFA552",
+  "color2": "#3E8ED0",
+  "job": "消防员",
+  "tags": [
+   "阳光",
+   "犬系",
+   "尊重"
+  ],
+  "emblem": "向日葵",
+  "mbti": "ESFP",
+  "nat": "中国"
+ },
+ {
+  "id": "m11-guheng",
+  "g": "m",
+  "n": "顾珩",
+  "roman": "Gu Heng",
+  "s": "清醒系・理性・心脏外科主任",
+  "color": "#8A9A92",
+  "color2": "#2C3833",
+  "job": "心脏外科主任（医学博士）",
+  "tags": [
+   "理性",
+   "克制",
+   "专业"
+  ],
+  "emblem": "一支钢笔",
+  "mbti": "ISTJ",
+  "nat": "中国"
+ },
+ {
+  "id": "m12-rin",
+  "g": "m",
+  "n": "凛",
+  "roman": "RIN（沈凛）",
+  "s": "直球系・张扬・乐团主唱",
+  "color": "#E8DFA0",
+  "color2": "#1E6F7A",
+  "job": "乐团 Wolf Night 主唱、词曲创作",
+  "tags": [
+   "直球",
+   "张扬",
+   "任性"
+  ],
+  "emblem": "一叠演唱会票根",
+  "mbti": "ENFP",
+  "nat": "中国"
+ },
+ {
+  "id": "m13-zero",
+  "g": "m",
+  "n": "零号",
+  "roman": "ZERO（ZR-0）",
+  "s": "三无系・天然・仿生人",
+  "color": "#BCE3F0",
+  "color2": "#3E7A9A",
+  "job": "多功能生活辅助原型机",
+  "tags": [
+   "三无",
+   "天然",
+   "好学"
+  ],
+  "emblem": "透明记忆晶片",
+  "mbti": "INTP",
+  "nat": "无（AURORA Robotics 开发）"
+ },
+ {
+  "id": "m14-xiatang",
+  "g": "m",
+  "n": "夏棠",
+  "roman": "Xia Tang",
+  "s": "傲娇系・毒舌・法餐主厨",
+  "color": "#C0613A",
+  "color2": "#4A2414",
+  "job": "法餐主厨（Maison Tang）",
+  "tags": [
+   "傲娇",
+   "毒舌",
+   "热情"
+  ],
+  "emblem": "祖母的手写食谱",
+  "mbti": "ESTJ",
+  "nat": "中国"
+ }
+]
