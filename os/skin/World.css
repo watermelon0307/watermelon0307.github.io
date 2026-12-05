@@ -14,7 +14,7 @@ html.wk #wcroot {
   background: var(--wk-bg); color: var(--wk-ink); font-family: var(--wk-sans);
 }
 /* 底部、抽屜、疊層用不透明的底（捲在下面的內容不會透出來） */
-html.wk #wcroot :is(.wc-foot, .wc-dm-act) { background: var(--wk-surface-solid); }
+html.wk #wcroot :is(.wc-foot, .wc-dm-act, .wc-dm-say, .wc-at) { background: var(--wk-surface-solid); }
 html.wk #wcroot :is(.wc-panel, .wc-sh-card, .wc-sh-h) { background: var(--wk-surface-solid); }
 html.wk #wcroot .wc-panel { background: var(--wk-bg0, var(--wk-surface-solid)); }
 html.wk #wcroot .wc-ph-top { background: transparent; }

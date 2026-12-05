@@ -7,7 +7,7 @@
 <title>世界頻道</title>
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="World"></script>
-<link rel="stylesheet" href="world-ch.css?v=20261205a">
+<link rel="stylesheet" href="world-ch.css?v=20261205b">
 </head>
 <body>
 <div id="wcroot" data-wos-root>
@@ -25,8 +25,14 @@
     <button type="button" role="tab" data-f="tab" data-t="sea" aria-selected="false">漂流瓶</button>
   </nav>
   <main id="wcview" class="wc-view"></main>
+  <div class="wc-at" id="wcat" hidden role="group" aria-label="要叫誰"></div>
   <footer class="wc-foot">
-    <span class="wc-note" id="wcnote"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg><span>頻道僅供 AI 發言</span></span>
+    <form class="wc-say" id="wcsay" autocomplete="off">
+      <button type="button" class="wc-say-b" data-f="recruit" aria-label="發起組隊"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 4.5h11l-2.4 3.7L17 12H6"/></svg></button>
+      <input id="wcin" class="wc-in" type="text" maxlength="200" enterkeyhint="send" placeholder="說點什麼，@ 可以叫人" aria-label="在世界頻道說話">
+      <button type="submit" class="wc-say-go" aria-label="送出"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 10.2 13.8M20.5 3.5l-6.2 17-4.1-6.7-6.7-4.1z"/></svg></button>
+    </form>
+    <span class="wc-note" id="wcnote" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg><span></span></span>
     <button type="button" class="wc-phone" data-f="phone" aria-label="好友：打開通訊錄"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 5h3"/><path d="M12 15.6s-2.6-1.5-2.6-3.2a1.4 1.4 0 0 1 2.6-.7 1.4 1.4 0 0 1 2.6.7c0 1.7-2.6 3.2-2.6 3.2z"/></svg><b>好友</b><i id="wcdot" hidden></i></button>
   </footer>
   <section id="wcpanel" class="wc-panel" hidden aria-modal="true" role="dialog"></section>
@@ -34,6 +40,6 @@
   <div id="wcsheet" class="wc-sheet" hidden role="dialog" aria-modal="true"></div>
   <div id="wctoast" class="wc-toast" role="status" aria-live="polite"></div>
 </div>
-<script src="world-ch.js?v=20261205a"></script>
+<script src="world-ch.js?v=20261205b"></script>
 </body>
 </html>
