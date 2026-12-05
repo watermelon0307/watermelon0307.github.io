@@ -1191,6 +1191,9 @@
   }
   async function closeSlash(cur, target) {
     const fx = slashFx(NAMES[target.page] || target.page, -1);
+    // 底下的畫面等幕先動起來（第一格交出去）才叫醒：叫醒要把那一頁的樣式整個重算一次（主畫面 4 倍降速約 0.1 秒），
+    // 以前排在幕前面，按返回後要多等這一下幕才開始動。幕蓋住（0.25 秒）才露出來，那時早就醒好了
+    requestAnimationFrame(() => setTimeout(() => { if (wins.includes(target)) setCover(target, false); }, 0));
     await fx.cover;
     resetWin(target); showWin(target);
     cur.el.style.visibility = "hidden";
@@ -1231,10 +1234,11 @@
     const cur = topW(), target = wins[i];
     wins.splice(i + 1, wins.length - i - 2).forEach(park);   // 中間的視窗先收起來（留著的再打開會很快）
     wake(target);
-    setCover(target, false);   // 動畫開始前先叫醒，露出來的那一刻已經是最新的畫面
+    const veil = !(opt.instant || reduced() || transOff()) && slashOn() && !cur.el.style.transform;
+    if (!veil) setCover(target, false);   // 動畫開始前先叫醒，露出來的那一刻已經是最新的畫面（光幕：closeSlash 裡等幕動起來再叫醒）
     try {
       if (opt.instant || reduced() || transOff()) { resetWin(target); showWin(target); }
-      else if (slashOn() && !cur.el.style.transform) await closeSlash(cur, target);   // 手勢拖到一半放開的，照原本的動畫收尾
+      else if (veil) await closeSlash(cur, target);   // 手勢拖到一半放開的，照原本的動畫收尾
       else if (i === 0) await closeZoom(cur, iconRect(cur.page));
       else await closeSlide(cur, target);
     } finally {
