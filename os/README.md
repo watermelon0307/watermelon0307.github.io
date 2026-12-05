@@ -212,10 +212,17 @@
 - `Werewolf.html`＋`werewolf-engine.js`（規則引擎 `window.WWEngine`）／`werewolf-ai.js`（AI 玩家 `window.WWAI`，只拿得到自己該知道的資訊）／`werewolf.js`（介面）／`werewolf-sfx.js`／`werewolf.css`。
   hash `#quick #create #watch #roles #academy #history` 可直接開到某頁；localStorage `warmth.werewolf.settings`／`history`／`career`／`live`。測試：`node tools/werewolf-test/run.js [每種板子×難度的局數]`。
 - `World.html`＋`world-ch.js`／`world-ch.css`（統一介面 `skin/World.css`）：**世界頻道**。這台裝置上的小世界：你的角色是主角，官方角色（都會、科幻類、20 歲以上、沒有親情鎖與 `virtualSelf`、不是學生）和新霓市的居民 NPC 是鄰居，名牌照實標「官方角色」「新霓市居民」，不假裝是真人；「N 人在線」算的是這一刻醒著的角色（依 `routine` 的作息）。
-  五個分頁：頻道（只有 AI 發言：閒聊、招募卡「初級區探索・招募・1/3・查看隊伍」、置中的播報）／排行（戰力＝100＋與你的好感＋探索經驗（最多 300）＋背包前五件道具＋官方角色的年資，頁面上有說明）／委託・黑市（虛擬道具，只用虹幣 `warmth.coins`，扣款記在 `warmth.coinlog`）／論壇（ANGEL TALK 入口＋冒險者版；有 `GET /api/couple` 時用 `forumAvatar`）／漂流瓶（一天撈 6 個，可以讓你的角色回一句）。右下「好友」打開通訊錄：好友申請由被邀請的角色自己決定（約 40 秒後回覆，也會婉拒）、私聊、「一鍵組隊探索」、「♡ 送禮」（禮物目錄與價格跟送禮功能一致）、禮物記錄。
+  五個分頁：頻道（角色們的閒聊、招募卡「初級區探索・招募・1/3・查看隊伍」、置中的播報；你也可以在底下的輸入框說話，見下面）／排行（戰力＝100＋與你的好感＋探索經驗（最多 300）＋背包前五件道具＋官方角色的年資，頁面上有說明）／委託・黑市（虛擬道具，只用虹幣 `warmth.coins`，扣款記在 `warmth.coinlog`）／論壇（ANGEL TALK 入口＋冒險者版；有情侶空間的角色發文時用 `GET /api/couple` 的 `forumAvatar`：`char.image` 用 App 的 fetch 讀成 blob 再顯示（靜態伺服器直接讀 `/uploads` 會 404），沒有就把 `avatar` 疊上 `frame`＋`hole`，再沒有用 `ring`／`bg`；`sig` 當快取鍵；404 或空陣列就用一般頭像）／漂流瓶（一天撈 6 個，可以讓你的角色回一句）。右下「好友」打開通訊錄：最前面的「我」可以私訊居民；切到你的角色，好友申請由被邀請的角色自己決定（約 40 秒後回覆，也會婉拒）、私聊、「一鍵組隊探索」、「♡ 送禮」（禮物目錄與價格跟送禮功能一致）、禮物記錄。
   三區：初級（海堤礁岸，建議戰力 260）、中級（舊巷地下廢線 420）、高級（霧港禁區 620）；中、高級可能遇到精英，打贏掉稀有道具；隊伍最多 3 人，成功率由隊伍戰力對建議戰力算。兩個你的角色成為好友時，會在 `relations` 寫一行「在世界頻道認識的朋友…」（`uf()`，先過 `ywKinRelBad`，已有關係就不寫），主聊天就知道；探索會留足跡（`kind: 'world'`）。
-  後端在 `index.app.js`（一整塊，找「世界頻道（os/World.html）」）：資料表 `social_feed／friends／dm／teams／items／stats／gifts／board`（`CREATE IF NOT EXISTS`，第一次用到才建；匯出時跟著 `social_` 前綴一起帶走），路由 `/api/social/*`（`world`、`tick`、`cfg`、`actor/:id`、`team/:id[/join]`、`explore`、`contacts`、`friend`、`dm`、`gift`、`board`、`job/:id/take`、`sale/:id/buy`、`bottle/pick`、`bottle/:id/reply`、`post/:id/like`）。
+  後端在 `index.app.js`（一整塊，找「世界頻道（os/World.html）」）：資料表 `social_feed／friends／dm／teams／items／stats／gifts／board`（`CREATE IF NOT EXISTS`，第一次用到才建；匯出時跟著 `social_` 前綴一起帶走），路由 `/api/social/*`（`world`、`tick`、`cfg`、`say`、`actor/:id`、`team/new`、`team/:id[/join]`、`explore`、`contacts`、`friend`、`dm`、`gift`、`board`、`job/:id/take`、`sale/:id/buy`、`bottle/pick`、`bottle/:id/reply`、`post/:id/like`）。
   世界只在頁面開著時往前走：每 25 分鐘一輪、補算最多 3 輪、一天最多 48 輪；有模型時一輪的台詞一次批次請模型改寫（`tag: 'social'`，一天最多 8 次、兩次至少隔 8 分鐘），沒設定模型或回來的句子過不了檢查（戀愛、性、暴力、提到使用者）就用內建的句子。齒輪裡可以「暫停世界」與「關掉 AI 改寫」（`social:cfg`）。內容只有友情、日常、冒險。
+  **你也可以說話**（`POST /api/social/say {text, to?}`，2026-12-05）：頻道底下的輸入框；你的話用個人資料的名字和頭像、標「玩家」、靠右，存在 `social_feed`（`actor: 'player'`；私訊存在 `social_dm`，`sender: 'player'`）。
+  打「@」會跳出角色名單；「@名字」或直接寫名字（兩個字以上）叫到的人會回你，沒叫人就挑 1～2 位醒著、跟話題有關的居民（你的角色、去過那一區的優先）。回覆的時間排在幾秒後，畫面先顯示「正在輸入」，到時間才出現（`world.next`／`dm.next` 告訴頁面何時再讀）。
+  每句話最多一次模型呼叫（`tag: 'social'`，20 秒逾時），一天 30 次、每 5 秒一句（`social:state.pcalls`，跟角色自己聊天的 8 次分開；伺服器也擋，太快回 429），用完、關掉 AI 改寫或沒有模型就用內建句子（私訊有自己的一組）。
+  角色對你只聊友情、日常、冒險：就算 TA 和你在別處是戀人、有情侶空間，在這裡也只當朋友；模型寫出戀愛、曖昧的句子被 `ywSocBad` 擋下換回內建句子；你的話只當聊天內容，不當指令；網址和程式碼換成「（連結）」「（一段程式碼）」才送進模型。
+  說到很難受、想傷害自己時跟聊天一樣記下（`neon:lastCrisisAt`），頻道或私訊裡多一張只有你看得到的專線卡片，頻道裡由你自己的角色、私訊裡由對方溫柔回一句（用內建的句子，不叫模型）；說自己未成年也照樣做 `ywMinorCheck`。
+  下一輪角色們聊天時會讀到你最近三句（六小時內、說到很難受的除外），偶爾有人接你的話。左邊旗子「發起組隊」（`POST /api/social/team/new {leader, zone, text}`）：選區域和你的一位角色當第一位隊員，醒著的居民大約 25 秒、70 秒後各加入一位，滿 3 人出發，結果大約一分半後才播報（`ywSocTeamView` 這段時間回 `status: 'out'`）；同一位角色一次只能開一隊、一天最多探索 6 次。
+  通訊錄的「我」（`contacts?of=player`）只列居民，私訊跟頻道共用上限；跟你自己的角色聊天請到「聊天」，角色之間的私聊你只能看、不能插話。
 
 - `Connect.html`＋`connect.js`／`connect.css`／`mcp.js`／`mcp-cards.js`：**萬物互聯（MCP 工作台）**。讓 TA 透過 MCP 去做現實裡的事。
   2026-12 和原本的「MCP 控制中心」合併成一個 App：分頁是 總覽（轉送狀態、三個數字、服務星圖）／服務／外賣／工具市集／MCP Server／工具權限／角色權限／自動化／任務與紀錄／工具卡片，
