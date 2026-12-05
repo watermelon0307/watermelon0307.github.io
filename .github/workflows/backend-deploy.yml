@@ -96,7 +96,7 @@ jobs:
         run: |
           # 每支函式要不要讓 Supabase 閘道先檢查登入（JWT）：
           #   mcp 要（只有登入的人能用轉送）；其他的函式自己檢查登入或公開金鑰（瀏覽器的 WebSocket、公開金鑰帶不了 JWT）
-          ALL="llm relay mcp bili b23 moss-live ocr push inbox studio"
+          ALL="llm relay mcp bili b23 moss-live ocr push inbox studio account"
           VERIFY=" mcp "
           if [ "$FNS" = "all" ]; then list="$ALL"; else list=$(printf '%s' "$FNS" | tr ',' ' '); fi
           echo "### 函式部署" >> "$GITHUB_STEP_SUMMARY"
@@ -112,7 +112,7 @@ jobs:
         if: inputs.functions != 'none'
         run: |
           base="https://$PROJECT_REF.supabase.co/functions/v1"
-          if [ "$FNS" = "all" ]; then list="llm relay mcp bili b23 moss-live ocr push inbox studio"; else list=$(printf '%s' "$FNS" | tr ',' ' '); fi
+          if [ "$FNS" = "all" ]; then list="llm relay mcp bili b23 moss-live ocr push inbox studio account"; else list=$(printf '%s' "$FNS" | tr ',' ' '); fi
           echo "### 部署後確認" >> "$GITHUB_STEP_SUMMARY"
           bad=0
           for f in $list; do
