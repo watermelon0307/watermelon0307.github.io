@@ -508,7 +508,7 @@
       if (!ch || !conv) { flash('這段聊天還沒有接上'); return; }
       providers().then(function (pr) {
         var st = conv.settings || {}, d = ch.data || {}, mm = d.model || {};
-        var nl0 = nlOf(ch), draft = { mode: st.mode || 'chat', ctx: Number(st.contextSize) || 40, prov: mm.providerId || '', model: mm.model || '', pro: proLevel(d), nl: nl0 ? nl0.code : 'zh', subs: subsHidden(ch) ? 'off' : 'on' };
+        var nl0 = nlOf(ch), draft = { mode: st.mode || 'chat', ctx: Number(st.contextSize) || 40, prov: mm.providerId || '', model: mm.model || '', pro: proLevel(d), nl: nl0 ? nl0.code : 'zh', subs: subsHidden(ch) ? 'off' : 'on', fit: d.speech && d.speech.fit === 'strict' ? 'strict' : 'std' };
         var NLS = [['zh', '中文']].concat(NLO.map(function (c) { return [c, NLN[c][0]]; }));
         var list = (pr && pr.providers) || [];
         var chips = function (name, items, cur) { return '<div class="xm-chips" role="group">' + items.map(function (x) { return '<button type="button" class="xm-chip" data-xm="set" data-k="' + name + '" data-v="' + x[0] + '" aria-pressed="' + (String(x[0]) === String(cur)) + '">' + esc(x[1]) + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</button>'; }).join('') + '</div>'; };
@@ -520,6 +520,8 @@
               : '<p class="xm-wait">還沒有設定任何 AI。到「設定 → AI 服務」新增後就能讓 TA 用指定的模型。</p>') +
             '<div class="xm-sec">記得多少對話<em>越多越懂上下文，也越花用量</em></div>' + chips('ctx', CTX, draft.ctx) +
             '<div class="xm-sec">主動找你<em>可隨時改；深夜與你說晚安後不會打擾</em></div>' + chips('pro', PRO, draft.pro) +
+            // 人設貼合：標準＝回覆的小毛病（禁用詞、markdown、不該有的 emoji…）就地修；嚴格＝突然講英文、像客服、太長時再重寫一次（多用一次額度）
+            '<div class="xm-sec">人設貼合<em>' + (draft.fit === 'strict' ? '重寫那次會多用一次額度' : '回覆不像 TA 時怎麼處理') + '</em></div>' + chips('fit', [['std', '標準', '小毛病直接修好'], ['strict', '嚴格', '不像本人就重寫一次']], draft.fit) +
             '<div class="xm-sec">說話語言<em>' + (draft.nl === 'zh' ? '用中文跟你聊' : '只說' + NLN[draft.nl][0] + '，畫面附中文字幕') + '</em></div>' + chips('nl', NLS, draft.nl) +
             (draft.nl !== 'zh' ? '<p class="xm-nlnote">你照樣用中文跟 TA 說話。字幕由 AI 翻譯，偶爾會跟原文有點出入；朗讀和通話只念' + NLN[draft.nl][0] + '。</p>' +
               '<div class="xm-sec">畫面附中文字幕<em>只影響這台裝置；長按訊息也可以切換</em></div>' + chips('subs', [['on', '開'], ['off', '關，只看原文']], draft.subs) : '') +
@@ -547,6 +549,8 @@
             }
           }
           if (draft.nl !== 'zh') setSubsHidden(ch, draft.subs === 'off');
+          // 角色資料的 speech 是整包換掉的：帶著原本的內容一起送
+          if ((draft.fit === 'strict') !== (d.speech && d.speech.fit === 'strict')) cdata.speech = Object.assign({}, d.speech || {}, { fit: draft.fit === 'strict' ? 'strict' : undefined });
           closeSheet();
           Promise.all([
             api('/api/conversations/' + encodeURIComponent(conv.id), { method: 'PUT', body: { settings: { mode: draft.mode, contextSize: draft.ctx } } }),

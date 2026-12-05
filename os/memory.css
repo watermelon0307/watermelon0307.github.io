@@ -346,3 +346,10 @@ html[data-mm3d^="lite"] .mm-only3d { display: none; }
 .mm-bond .bar { grid-area: bar; position: relative; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .mm-bond .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--glow); opacity: .75; }
 .mm-bond small { grid-area: tx; font-size: 12px; line-height: 1.6; color: var(--dim); }
+
+/* TA 聊天時帶著的你（長期輪廓＋每日摘要） */
+.mm-carry .mm-cnote { margin: 10px 0 4px; font-size: 11.5px; line-height: 1.75; color: var(--dim); }
+.mm-carry .mm-line { align-items: flex-start; }
+.mm-carry .mm-line .tx small { margin-bottom: 4px; letter-spacing: .08em; }
+.mm-carryi { display: inline-block; margin: 0 6px 6px 0; padding: 4px 10px; border-radius: 12px; font-size: 12.5px; line-height: 1.6; text-align: left; color: var(--ink); background: rgba(174, 200, 245, .06); box-shadow: inset 0 0 0 1px var(--line); }
+.mm-carryi:active { background: rgba(174, 200, 245, .14); }

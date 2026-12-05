@@ -94,6 +94,8 @@
     user: { tag: '已更正', line: '你在記憶館親自改的', fix: true },
     update: { tag: '新進展', line: '同一件事有了新進展', fix: false }
   };
+  // 過去式：TA 還記得，但知道這已經是以前的事（搬走了、換工作了、面試有結果了）
+  function pastTag(m) { return m.resolved && status(m) === 'active' ? '<span class="mm-tag arch">過去式</span>' : ''; }
   function fixTag(m) { var k = S.fixedTo && S.fixedTo[m.id]; return k ? '<span class="mm-tag fix">' + FIX[k].tag + '</span>' : ''; }
   function dots(n) { var h = '<span class="mm-dots" aria-label="重要程度 ' + n + ' / 5">'; for (var i = 1; i <= 5; i++) h += '<i class="' + (i <= n ? 'on' : '') + '"></i>'; return h + '</span>'; }
 
@@ -139,6 +141,7 @@
       var mem = r[0] || {};
       S.list = (mem.memories || []).filter(function (m) { return m.kind !== 'dream'; });
       S.rules = mem.rules || []; S.unresolved = mem.unresolved || []; S.thread = mem.thread || null; S.threadStale = !!mem.threadStale; S.bond = mem.bond || null;
+      S.profile = Array.isArray(mem.profile) ? mem.profile : []; S.episodes = Array.isArray(mem.episodes) ? mem.episodes : [];
       S.facts = Array.isArray(r[1]) ? r[1] : [];
       S.rel = r[2]; S.album = r[3];
       var convs = r[4] && (r[4].conversations || r[4]);
@@ -251,10 +254,31 @@
     var recent = S.active.slice().sort(function (a, b) { return b.createdAt - a.createdAt; }).slice(0, 3);
     h += '<div class="mm-secthead"><h2>最近收進來的</h2></div>';
     h += recent.length ? '<div class="mm-list">' + recent.map(card).join('') + '</div>' : emptyBox();
+    h += carry();
     if (S.mock) h += '<p class="mm-note">現在沒有設定 AI 模型，TA 只能用簡單的規則記下「我喜歡…」這類句子。到「設定 → AI」接上模型，記憶會更完整。</p>';
     return h;
   };
   VIEWS.coreAfter = function () { mount3D('core'); };
+  // TA 每次聊天都帶著的：長期輪廓（從記憶整理，點一條就能修改、收藏、標過去式或刪除）＋最近幾天的每日摘要
+  function carry() {
+    var name = esc(S.ch ? S.ch.name : 'TA'), parts = S.profile || [], eps = (S.episodes || []).slice(-5).reverse();
+    if (!parts.length && !eps.length) return '';
+    var h = '<div class="mm-secthead"><h2>TA 聊天時帶著的你</h2></div><section class="mm-panel mm-carry">';
+    h += '<p class="mm-cnote">每次聊天，' + name + ' 都會把這些放在心上，不用每次提。資料來自下面的記憶；點一條就能修改、收藏、標成過去式或刪除。</p>';
+    parts.forEach(function (p) {
+      h += '<div class="mm-line"><span class="tx"><small>' + esc(p.k) + '</small>' + p.items.map(function (x) {
+        return '<button class="mm-carryi" data-m="mem" data-id="' + esc(x.id) + '">' + esc(x.text) + '</button>';
+      }).join('') + '</span></div>';
+    });
+    if (eps.length) {
+      h += '<h3>最近幾天聊過的</h3>' + eps.map(function (e) {
+        var d = new Date(e.at);
+        return '<div class="mm-line"><span class="tx"><small>' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + '</small>' + esc(e.t) + '</span></div>';
+      }).join('');
+      h += '<div class="mm-line"><span class="tx"><small>每日摘要是整理聊天時順手留下的，只給 ' + name + ' 回想最近幾天的事。</small></span><button class="mm-btn sm warn" data-m="ep-clear">清掉</button></div>';
+    }
+    return h + '</section>';
+  }
   function timeCount() { var k = {}; S.active.forEach(function (m) { var d = new Date(m.createdAt); k[d.getFullYear() + '-' + d.getMonth()] = 1; }); return Object.keys(k).length; }
   function whyCount() { return S.active.filter(function (m) { return m.why; }).length; }
   function emptyBox() {
@@ -267,9 +291,9 @@
     return '<button class="mm-ex mat-' + mat + '" data-m="mem" data-id="' + esc(m.id) + '">' +
       '<div class="top"><span>' + esc(KIND[m.kind] || '記憶') + '</span><span class="mat">· ' + MAT[mat].zh + '</span><span class="d">' + d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + '</span></div>' +
       '<p class="ct">' + esc(m.content) + '</p>' +
-      (m.state && st !== 'pending' ? '<p class="st">現在：' + esc(m.state) + '</p>' : '') +
+      (m.state && st !== 'pending' ? '<p class="st">' + (m.resolved ? '當時：' : '現在：') + esc(m.state) + '</p>' : '') +
       (m.why ? '<p class="why">「' + esc(m.why) + '」</p>' : '') +
-      '<div class="ft">' + dots(m.importance || 3) + srcTag(m) + fixTag(m) + (m.pinned ? '<span class="mm-star" aria-label="已收藏">✦</span>' : '') + '</div></button>';
+      '<div class="ft">' + dots(m.importance || 3) + srcTag(m) + fixTag(m) + pastTag(m) + (m.pinned ? '<span class="mm-star" aria-label="已收藏">✦</span>' : '') + '</div></button>';
   }
 
   // ---------- 01 記憶展廳 ----------
@@ -345,7 +369,8 @@
     var box = document.getElementById('mdet'); if (!box) return;
     var st = status(m), pf = prefs(), mt = meta(), exp = mt.exp && mt.exp[m.id];
     var h = '';
-    if (m.state && st !== 'pending') h += '<p class="mm-st" style="font-size:14px;font-weight:500;color:var(--sub);letter-spacing:.04em">現在：' + esc(m.state) + '</p>';
+    if (m.state && st !== 'pending') h += '<p class="mm-st" style="font-size:14px;font-weight:500;color:var(--sub);letter-spacing:.04em">' + (m.resolved ? '當時：' : '現在：') + esc(m.state) + '</p>';
+    if (m.resolved && st === 'active') h += '<p class="mm-note" style="margin:10px 0 0">' + pastTag(m) + '　' + esc(S.ch.name) + ' 還記得這件事，但知道這已經是以前的事了，聊天時不會當成現在。</p>';
     if (m.why) h += '<p class="why" style="margin:12px 0 0;padding-left:10px;font:italic 400 14px/1.85 var(--serif);color:#D9CDB4;border-left:1px solid rgba(205,181,138,.35)">「' + esc(m.why) + '」<br><small style="font-style:normal;color:var(--dim);font-size:11px">— ' + esc(S.ch.name) + ' 為什麼記得</small></p>';
     h += '<div class="mm-meta"><div><small>類型</small><span>' + esc(KIND[m.kind] || '記憶') + '</span></div><div><small>重要程度</small><span>' + dots(m.importance || 3) + '</span></div>' +
       '<div><small>收進來</small><span class="mm-mono" style="font-size:12px">' + fmtFull(m.createdAt) + '</span></div><div><small>確認狀態</small><span>' + srcTag(m) + '</span></div>' +
@@ -377,6 +402,7 @@
     } else {
       h += act('edit', '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', '修改') +
         act('pin', '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.6l5.8-.8z"/>', m.pinned ? '已收藏' : '收藏', m.pinned ? 'on' : '') +
+        act('past', '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l-2.5 2.5"/>', m.resolved ? '其實還是這樣' : '已經不是這樣了', m.resolved ? 'on' : '') +
         act('archive', '<rect x="3.5" y="4" width="17" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/>', '封存') +
         act('export', '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/>', '匯出') +
         act('share', '<circle cx="6" cy="12" r="2.3"/><circle cx="18" cy="6" r="2.3"/><circle cx="18" cy="18" r="2.3"/><path d="M8 11l8-4M8 13l8 4"/>', '分享給…') +
@@ -385,7 +411,7 @@
         act('harddel', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', '刪除', 'warn');
     }
     h += '</div>';
-    if (st === 'active') h += '<p class="mm-note" style="margin:14px 0 0">封存：' + esc(S.ch.name) + ' 不會再提起，但你還看得到、可以取回。刪除：連同舊版本一起永久清除。</p>';
+    if (st === 'active') h += '<p class="mm-note" style="margin:14px 0 0">已經不是這樣了：' + esc(S.ch.name) + ' 還記得，但當成過去的事。封存：' + esc(S.ch.name) + ' 不會再提起，但你還看得到、可以取回。刪除：連同舊版本、提到它的每日摘要一起永久清除。</p>';
     box.innerHTML = h;
     sheetCtx = { mem: m, detail: d };
   }
@@ -734,6 +760,13 @@
       case 'pin':
         api('/api/memories/' + encodeURIComponent(m.id), { method: 'PUT', body: { pinned: !m.pinned } }).then(function () { m.pinned = !m.pinned; toast(m.pinned ? '收藏了：' + S.ch.name + ' 會更常想起這件事' : '取消收藏'); closeSheet(); render(); });
         return;
+      case 'past':
+        api('/api/memories/' + encodeURIComponent(m.id), { method: 'PUT', body: { resolved: !m.resolved } }).then(function () { m.resolved = !m.resolved; closeSheet(); toast(m.resolved ? S.ch.name + ' 知道這是以前的事了' : '改回現在的事'); return reload(); }, function () { toast('沒有存成功'); });
+        return;
+      case 'ep-clear':
+        if (!confirm('清掉 ' + S.ch.name + ' 的每日摘要和「上次聊到」？記憶本身不會動。')) return;
+        api('/api/characters/' + encodeURIComponent(S.cid) + '/episodes', { method: 'DELETE' }).then(function () { toast('清掉了'); return reload(); }, function () { toast('沒有成功'); });
+        return;
       case 'archive':
         api('/api/memories/' + encodeURIComponent(m.id), { method: 'DELETE' }).then(function () { m.retracted = true; split(); closeSheet(); render(); toast('封存了：' + S.ch.name + ' 不會再提起'); });
         return;
@@ -793,7 +826,7 @@
         if (name == null) return;
         if (name.trim() !== S.ch.name) { toast('名字不對，沒有刪除'); return; }
         var all = S.list.filter(function (x) { return !x.supersededBy; });
-        Promise.all(all.map(function (x) { return api('/api/memories/' + encodeURIComponent(x.id) + '?hard=1', { method: 'DELETE' }).catch(function () {}); })).then(function () { toast('清空了'); return reload(); });
+        Promise.all(all.map(function (x) { return api('/api/memories/' + encodeURIComponent(x.id) + '?hard=1', { method: 'DELETE' }).catch(function () {}); }).concat([api('/api/characters/' + encodeURIComponent(S.cid) + '/episodes', { method: 'DELETE' }).catch(function () {})])).then(function () { toast('清空了'); return reload(); });
         return;
     }
     if (window.MMX && window.MMX.act && window.MMX.act(a, b, sheetCtx)) return;
