@@ -1048,7 +1048,7 @@
       occupation: d.occupation.trim() || undefined,
       appearance: appearance, persona: persona, background: background,
       personality: { rational: dm.rat, humor: dm.hum, candor: dm.emo, clingy: clamp(Math.round(dm.soc * 0.75 + (hasTag('黏人') ? 25 : 0) + (d.attach === 'anxious' ? 20 : d.attach === 'avoidant' ? -20 : 0)), 0, 100), empathy: clamp(Math.round(55 + (hasTag('溫柔') ? 15 : 0) - (hasTag('毒舌') ? 10 : 0) + (dm.stab - 50) * 0.3), 5, 95) },
-      speech: { catchphrases: d.catchphrases.slice(0, 3), emojis: [], length: d.length, callUser: d.callUser.trim(), notes: clip(notes, 200) },
+      speech: { catchphrases: d.catchphrases.slice(0, 3), emojis: [], length: d.length, callUser: d.callUser.trim(), notes: clip(notes, 200), post: typeof d.post === 'string' && d.post.trim() ? clip(d.post.trim(), 300) : undefined },
       voice: draftVoice(d),
       opening: d.opening.trim(),
       proactiveOff: d.proactive === 'off', proactiveDailyCap: cap,
@@ -1155,7 +1155,8 @@
     d.intro = d.intro || swap(str(c.personality || c.char_persona || c.persona)).slice(0, 800);
     var desc = swap(str(c.description || c.background));
     d.background = d.background || [desc, str(c.scenario) && '情境：' + swap(c.scenario)].filter(Boolean).join('\n').slice(0, 1200);
-    d.opening = d.opening || swap(str(c.first_mes || c.char_greeting || c.opening)).slice(0, 300);
+    // 開場白裡的 *動作* 換成全形括號（聊天裡不顯示星號）
+    d.opening = d.opening || swap(str(c.first_mes || c.char_greeting || c.opening)).replace(/\*([^*\n]{1,80})\*/g, '（$1）').slice(0, 300);
     var mex = swap(str(c.mes_example || c.example_dialogue));
     if (mex) {
       mex.split(/<START>/i).map(function (b) { return b.trim(); }).filter(Boolean).slice(0, 4).forEach(function (b) {
@@ -1163,10 +1164,25 @@
         if (q && a) d.examples.push({ ctx: '', q: q.trim().slice(0, 120), a: a.trim().slice(0, 240), bad: false });
       });
     }
-    var rules = [str(c.system_prompt), str(c.post_history_instructions)].filter(Boolean).map(swap);
-    rules.forEach(function (r) { d.rules.push(clip(r.replace(/\s+/g, ' '), 300)); });
-    if (Array.isArray(c.tags)) d.tags = c.tags.map(function (t) { return clip(String(t), 8); }).filter(Boolean).slice(0, 5);
+    // system_prompt：角色卡常見的英文通用指令（「Write {{char}}'s next reply…」這類）不當成角色的核心規則，只留跟角色有關的
+    // post_history_instructions：照原本的用法，放在聊天紀錄之後的「回覆前提醒」（speech.post），不是放進核心規則
+    // （和 yw-mind.js 的 boiler() 同一套判斷：大多是英文、而且是寫給模型的通用格式指令）
+    var boiler = function (t) {
+      var latin = (t.match(/[A-Za-z]/g) || []).length, han = (t.match(/[\u3400-\u9fff]/g) || []).length;
+      return latin > han * 2 && /(\{\{\s*(char|user|original)\s*\}\}|\bnext reply\b|\bfictional (chat|roleplay)\b|\brole-?play\b|\bin character\b|\basterisks?\b|\bnarrat|\bitalics?\b|\bwrite (in|at least|one reply|\w+'s)|\bavoid repetition\b|\bnsfw\b|\bparagraphs?\b|\bdo not (write|speak|decide) (for|as)\b|\bdescriptive\b|\bdrive the (plot|story)\b)/i.test(t);
+    };
+    var sys = str(c.system_prompt), post = str(c.post_history_instructions);
+    if (sys && !boiler(sys)) d.rules.push(clip(swap(sys).replace(/\s+/g, ' '), 300));
+    if (post && !boiler(post)) d.post = clip(swap(post).replace(/\s+/g, ' '), 300);
+    // 標籤：中文的當性格標籤；英文分類標籤（fantasy、elf、female…）不是性格，放進世界設定當參考
+    var tg = Array.isArray(c.tags) ? c.tags.map(function (t) { return String(t || '').trim(); }).filter(Boolean) : [];
+    if (tg.length) {
+      d.tags = tg.filter(function (t) { return /[\u3400-\u9fff]/.test(t); }).map(function (t) { return clip(t, 8); }).slice(0, 5);
+      var en = tg.filter(function (t) { return !/[\u3400-\u9fff]/.test(t); }).slice(0, 8);
+      if (en.length) d.cardTags = en.join(', ');
+    }
     if (str(c.creator_notes)) d.worldNote = clip(swap(c.creator_notes), 600);
+    if (d.cardTags) d.worldNote = clip([d.worldNote, '角色卡標籤：' + d.cardTags].filter(Boolean).join('\n'), 700);
     if (img) d.avatar = img;
     if (!d.intro && desc) d.intro = clip(desc, 300);
     return d;
