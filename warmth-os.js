@@ -958,7 +958,9 @@
   function hideWin(w) { if (!w.el.classList.contains("warm")) setCover(w, true); w.el.classList.add("hid"); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.shade.style.opacity = ""; if (w === wins[0]) syncDream(); }
   function resetWin(w) { stopAnims(w.el); stopAnims(w.shade); if (w.body) { stopAnims(w.body); w.body.style.transform = ""; } w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.borderRadius = ""; w.shade.style.opacity = ""; }
   function removeWin(w) { clearTimeout(w.loadT); clearTimeout(w.warmT); w.unloaded = true; try { w.frame.src = "about:blank"; } catch { /* 略過 */ } w.el.remove(); }
-  // 最近關掉的 App 先留著（藏起來、不畫），再打開就直接接著用，不用重新載入；最多兩個、四分鐘沒用就收掉
+  // 最近關掉的 App 先留著（藏起來、不畫），再打開就直接接著用，不用重新載入；四分鐘沒用就收掉。
+  // 留幾個看記憶體：瀏覽器說這台有 8 GB 以上留 4 個、4 GB 留 3 個，其他（包括 iPhone，不告訴網頁記憶體大小）照舊留 2 個
+  const WARM_MAX = (() => { let m = 0; try { m = Number(navigator.deviceMemory) || 0; } catch { m = 0; } return m >= 8 ? 4 : m >= 4 ? 3 : 2; })();
   const warm = new Map();
   const NO_WARM = new Set(["NeonEntry", "Gashapon", "NeonCity", "Arrival", "Abyss"]);   // 遊戲、3D、有自己背景音的不留
   function park(w) {
@@ -972,7 +974,7 @@
     warm.delete(w.page); warm.set(w.page, w);
     clearTimeout(w.warmT);
     w.warmT = setTimeout(() => { if (warm.get(w.page) === w) { warm.delete(w.page); removeWin(w); } }, 240000);
-    while (warm.size > 2) { const k = warm.keys().next().value, v = warm.get(k); warm.delete(k); removeWin(v); }
+    while (warm.size > WARM_MAX) { const k = warm.keys().next().value, v = warm.get(k); warm.delete(k); removeWin(v); }
   }
   function unpark(page, url) {
     const w = warm.get(page);
