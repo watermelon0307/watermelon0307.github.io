@@ -1174,6 +1174,15 @@
   }
   async function openSlash(w) {
     const fx = slashFx(NAMES[w.page] || w.page, 1);
+    // 新視窗在幕蓋滿的那一刻（0.25 秒）才看得到。以前是計時器到點才拿掉 .pre，可是新頁一開始載入就會佔住主執行緒（手機上常常一次 0.3–1 秒），
+    // 計時器跟著遲到：幕已經掃過去、主畫面又露出來，新畫面才突然跳出來。改成一開始就交給合成器跑一段透明度動畫（跟幕的動畫同一格開始），
+    // 主執行緒再忙也準時在幕後面換好
+    if (w.el.animate) {
+      try {
+        w.el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.37 }, { opacity: 1, offset: 0.38 }, { opacity: 1 }], { duration: 660 });
+        showWin(w);
+      } catch { /* 略過：照舊到點再顯示 */ }
+    }
     await fx.cover;
     showWin(w);
     await fx.done;
