@@ -357,6 +357,7 @@
     paintPlay();
     if (r.slice(0, 2) === 'c:') { syncDirty(); }
     if (r === 'ring') liveWave();
+    if (r === 'call') mossRefresh();
   }
   function rerender() { if (stack.length) renderSub(false); else renderHub(); }
 
@@ -1151,7 +1152,7 @@
   function byeVal() { var v = lsGet('yw_call_bye'); return v === 'off' || v === '7' || v === '15' || v === '30' ? v : ''; }
   function callHTML() {
     var idle = lsGet('yw_call_idle') !== 'off';
-    return sec('通話中') + '<div class="gc">' +
+    return mossHTML() + sec('通話中') + '<div class="gc">' +
       swRow('fast', '通話低延遲', '回得更快，音色細節少一點', lsGet('yw_call_fast') !== 'off') +
       swRow('barge', '開口就能打斷', '你一開口，TA 就停下來聽。外放時容易誤觸，可以關掉，改成點頭像或聲波打斷', lsGet('yw_call_barge') !== 'off') +
       swRow('wait', '話沒說完時等我', '你停一下，TA 會等你說完', lsGet('yw_call_wait') !== 'off') +
@@ -1164,6 +1165,36 @@
       '</div>' + sec('掛斷之後') + '<div class="gc">' +
       swRow('mem', '記住你說過的話', '把這通電話裡你說的重點記進 TA 的記憶', lsGet('yw_call_memory') !== 'off') +
       '</div>';
+  }
+
+  // 即時語音引擎（MOSS-Live，../yw-moss-live.js）：預設關；選了之後顯示後台狀態與 MOSS 的聲音
+  function ML() { return window.YWMossLive || null; }
+  function mossHTML() {
+    var M = ML(); if (!M) return '';
+    var on = M.enabled();
+    return sec(M.t('moss.engine')) + '<div class="gc"><div class="vblock">' +
+      seg('engine', [['', M.t('moss.opt.default')], ['moss', M.t('moss.opt.moss')]], on ? 'moss' : '') +
+      '<p class="vnote" style="margin:8px 2px 0;font-size:12px;opacity:.75;line-height:1.5">' + esc(M.t('moss.engine.sub')) + '</p>' +
+      '<div id="mossMore"' + (on ? '' : ' hidden') + '>' +
+        '<p id="mossSt" class="vnote" style="margin:8px 2px 0;font-size:12px;line-height:1.5">' + esc(M.t('moss.st.checking')) + '</p>' +
+        '<label style="display:block;margin-top:14px"><b style="font-size:14px">' + esc(M.t('moss.voice')) + '</b>' +
+          '<select data-moss-voice style="width:100%;margin-top:6px;padding:9px 10px;border-radius:12px;background:transparent;color:inherit;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 22%,transparent);font:inherit"><option value="">' + esc(M.t('moss.voice.default')) + '</option></select>' +
+          '<small style="display:block;margin-top:6px;opacity:.7;font-size:12px">' + esc(M.t('moss.voice.sub')) + '</small></label>' +
+        '<p class="vnote" style="margin:10px 2px 0;font-size:12px;opacity:.7;line-height:1.5">' + esc(M.t('moss.price')) + '</p>' +
+      '</div></div></div>';
+  }
+  function mossRefresh() {
+    var M = ML(), st = $('#mossSt'), sel = $('[data-moss-voice]');
+    if (!M || !st || !M.enabled()) return;
+    st.textContent = M.t('moss.st.checking');
+    M.probe(true).then(function (p) {
+      st.textContent = M.t(p.configured ? 'moss.st.ready' : p.deployed ? 'moss.st.nokey' : 'moss.st.down');
+      if (!p.configured || !sel) return;
+      M.voices().then(function (list) {
+        var cur = lsGet('yw_moss_voice');
+        sel.innerHTML = '<option value="">' + esc(M.t('moss.voice.default')) + '</option>' + list.map(function (v) { return '<option value="' + esc(v.id) + '"' + (v.id === cur ? ' selected' : '') + '>' + esc(v.name || v.id) + '</option>'; }).join('');
+      });
+    });
   }
 
   // ============================================================
@@ -1599,6 +1630,7 @@
         var mh = $('#mannerHint'); if (mh) mh.textContent = styleHint(val);
         syncDirty(); return;
       }
+      if (name === 'engine' && ML()) { ML().setEngine(val); var mm = $('#mossMore'); if (mm) mm.hidden = val !== 'moss'; mossRefresh(); return; }
       if (/^sing(mode|sex|chat|call)$/.test(name) && ed && YS()) {
         var patch = {}, fld = { singmode: 'mode', singsex: 'sex', singchat: 'chatSec', singcall: 'callSec' }[name];
         patch[fld] = name === 'singchat' || name === 'singcall' ? Number(val) : val;
@@ -1650,6 +1682,7 @@
       if (k === 'kt') lsSet('yw_asr_keyterms', on ? 'on' : '');
       return;
     }
+    if (s.matches('[data-moss-voice]')) { lsSet('yw_moss_voice', s.value); return; }
     if (s.matches('[data-rsw]')) { var R = RG(); if (R) { var o = {}; o[s.getAttribute('data-rsw')] = s.checked; R.save(o); } return; }
     if (s.matches('[data-rfile]')) {
       var R2 = RG(), f = s.files && s.files[0];
