@@ -20815,7 +20815,16 @@ function cl(e, A) {
     const t = A.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.trim();
     return new GC(`${e === 200 ? "" : `API 錯誤 ${e}: `}回應是網頁，不是 API${t ? `（網頁標題：${t.slice(0, 80)}）` : ""}${e === 200 ? "。請到「AI 設定」確認服務網址。" : ""}`, e);
   }
-  return new GC(e === 402 ? ywEm(A).replace(/（quota）$/, "").slice(0, 300) : `API 錯誤 ${e}: ${ywEm(A).slice(0, 300)}`, e);
+  return Object.assign(new GC(e === 402 ? ywEm(A).replace(/（quota）$/, "").slice(0, 300) : `API 錯誤 ${e}: ${ywEm(A).slice(0, 300)}`, e), { ywCode: ywEc(A) });
+}
+// 服務商（或餘溫官方）錯誤 JSON 裡的代碼：error.code／error.type（例如 invalid_api_key、insufficient_quota、auth、not_ready）；聊天室錯誤卡用它分類
+function ywEc(e) {
+  try {
+    const j = JSON.parse(e), o10 = j && (j.error ?? j), c = o10 && typeof o10 == "object" ? o10.code ?? o10.type ?? "" : "";
+    return typeof c == "string" || typeof c == "number" ? String(c).slice(0, 60) : "";
+  } catch {
+    return "";
+  }
 }
 function ywEm(e) {
   try {
@@ -20825,7 +20834,7 @@ function ywEm(e) {
   }
   return String(e);
 }
-const ywSdk = (e) => e && typeof e.status == "number" && e.error && typeof e.error == "object" ? Object.assign(new GC(`API 錯誤 ${e.status}: ${ywEm(JSON.stringify(e.error)).slice(0, 300)}`, e.status), { cause: e }) : e;
+const ywSdk = (e) => e && typeof e.status == "number" && e.error && typeof e.error == "object" ? Object.assign(new GC(`API 錯誤 ${e.status}: ${ywEm(JSON.stringify(e.error)).slice(0, 300)}`, e.status), { cause: e, ywCode: ywEc(JSON.stringify(e.error)) }) : e;
 function EdA(e) {
   return typeof e == "string" ? e : e.map((A) => A.type === "text" ? A.text : "[圖片]").join(`
 `);
@@ -21503,6 +21512,29 @@ const ywReg = (sg2) => {
 }, ywUnreg = (ac2) => {
   globalThis.__ywGen?.delete(ac2);
 }, ywOn = (c) => c ? c.thinking?.type === "disabled" ? { thinking: { type: "enabled" } } : c.enable_thinking === false ? { enable_thinking: true } : null : null, ywPf = (H) => !!(H.promptFeedback?.blockReason || H.prompt_filter_results && /"filtered":\s*true/.test(JSON.stringify(H.prompt_filter_results))), ywSP = ["temperature", "top_p", "top_k", "min_p", "presence_penalty", "frequency_penalty", "repetition_penalty"], ywCtxRe = /context.?length|context.?window|maximum context|context size|too many (input )?tokens|prompt is too long|input.{0,16}too long|reduce the length|上下文|(输入|輸入).{0,6}(过长|過長|超)/i, ywOutRe = /max_tokens|max_completion_tokens|max_output_tokens|maxOutputTokens|max_new_tokens|output tokens|completion tokens/i, ywKnownRe = /reasoning_content|thought_signature|content[ _](filter|policy|management)|image_url|invalid[ _]api[ _]key|model.{0,30}(not found|not exist|does not exist)|no such model|invalid model/i;
+// 等服務商「開始回應」的上限：送出之後這麼久連回應的開頭都還沒到，就停下來說逾時（以前會一直顯示正在輸入）。
+// 只管串流請求的開頭（預設兩分鐘）；串流開始之後照舊，深度思考寫很久不受影響；不串流的請求（整篇寫完才回）不設上限。使用者按停止照樣取消。秒數可用 localStorage warmth.ai.timeout 調（至少 5 秒）。
+function ywWaitMs() {
+  try {
+    const v = +(globalThis.localStorage?.getItem("warmth.ai.timeout") || 0);
+    return v >= 5 ? v * 1e3 : 12e4;
+  } catch {
+    return 12e4;
+  }
+}
+function ywWait(go, sig, on = true) {
+  if (!on) return go(sig);
+  const ac2 = new AbortController(), ms = ywWaitMs();
+  let hit = 0;
+  sig && (sig.aborted ? ac2.abort() : sig.addEventListener("abort", () => ac2.abort(), { once: true }));
+  const tm = setTimeout(() => {
+    hit = 1, ac2.abort();
+  }, ms);
+  return go(ac2.signal).then((r) => (clearTimeout(tm), r), (e) => {
+    if (clearTimeout(tm), hit && !sig?.aborted) throw Object.assign(new GC(`等了 ${Math.round(ms / 1e3)} 秒，服務商都沒有回應`, 408), { ywWhy: "timeout" });
+    throw e;
+  });
+}
 function ywPlan(P, off, mode, V, on2) {
   const st2 = P.ywSt(), fam = ywFam(P.baseUrl, P.model), th2 = P.ywExtra?.thinking, list = off && (th2 !== void 0 || fam.r || st2.r || !fam.known) ? fam.ctl ?? (st2.r && !fam.known ? fam.gen : null) : null, ci2 = st2.ci === -2 ? -1 : st2.ci ?? 0, ctl = list && ci2 >= 0 ? list[ci2] ?? null : null, rs = fam.r || st2.r || th2 === true || th2 === "auto" && !off, calc = (c, seen) => {
     const base = c ? ywIsOff(c) ? 512 : 2048 : rs ? mode === 2 ? 8192 : 4096 : 0;
@@ -21769,12 +21801,12 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
     t = { ...t };
     const i = () => {
       const x = ywC ?? ywN;
-      return ywFx(`${this.baseUrl}/chat/completions`, { method: "POST", signal: ywSig, headers: { "content-type": "application/json", authorization: `Bearer ${this.apiKey}` }, body: JSON.stringify({ model: this.model, [this.tokenParam]: A + ywA2, ...t, ...x ?? {}, ...x?.chat_template_kwargs && t.chat_template_kwargs ? { chat_template_kwargs: { ...t.chat_template_kwargs, ...x.chat_template_kwargs } } : {}, ...t.stream && this.streamUsage ? { stream_options: { include_usage: true } } : {} }) });
+      return ywWait((sg) => ywFx(`${this.baseUrl}/chat/completions`, { method: "POST", signal: sg, headers: { "content-type": "application/json", authorization: `Bearer ${this.apiKey}` }, body: JSON.stringify({ model: this.model, [this.tokenParam]: A + ywA2, ...t, ...x ?? {}, ...x?.chat_template_kwargs && t.chat_template_kwargs ? { chat_template_kwargs: { ...t.chat_template_kwargs, ...x.chat_template_kwargs } } : {}, ...t.stream && this.streamUsage ? { stream_options: { include_usage: true } } : {} }) }), ywSig, !!t.stream);
     }, ywGo = async () => {
       try {
         return await i();
       } catch (e) {
-        if (ywSig?.aborted || ywT) throw e;
+        if (ywSig?.aborted || ywT || e?.ywWhy === "timeout") throw e;
         return ywT = 1, await ywNap(450, ywSig), i();
       }
     };
@@ -22018,6 +22050,85 @@ function MdA(e) {
   const t = e.status;
   return t === 401 || t === 403 ? bdA.test(A) ? "model" : "key" : t === 402 || t === 429 ? "quota" : t === 404 ? Q3.test(A) || e.modelGiven && /model|模型/i.test(A) ? "model" : "url" : t === 400 || t === 422 ? Q3.test(A) || /model|模型/i.test(A) ? "model" : SdA.test(A) ? "quota" : "unknown" : t && t >= 500 ? "server" : e.net === "ECONNRESET" || e.net === "ETIMEDOUT" || /timeout|timed out/i.test(A) ? "network" : "unknown";
 }
+/* AI 回覆沒有送出時，用一句看得懂的話說原因（聊天室與群聊的錯誤卡；其他畫面也可以用 window.YWErr.classify）
+   回傳 { kind, title, hint, detail, acts }：title／hint 是給人看的話（繁體；簡體由 yw-hans.js 轉），
+   detail 是服務商的原話（先遮掉像金鑰、登入憑證的字串），acts 是錯誤卡上的按鈕：
+   retry 重試、settings 去 AI 設定、chat 聊天設定、quota 查看額度、topup 去充值、login 登入。
+   18+／未成年限制的原話照登（不改寫、不給繞過的按鈕）；收費、額度與送給服務商的內容都不在這裡動。 */
+const ywErrK = {
+  auth: ["API 金鑰不對或過期了", "到 AI 設定重新貼上金鑰，前後不要有空白。", ["settings", "retry"]],
+  balance: ["這家服務商的額度用完了", "到服務商網站儲值，或在 AI 設定換一家。", ["settings", "retry"]],
+  rate: ["請求太頻繁，等一下再試", "服務商限制了次數，過十幾秒再按重試。", ["retry", "settings"]],
+  server: ["服務商那邊暫時出問題", "通常過一會兒就好，也可以先在 AI 設定換一家。", ["retry", "settings"]],
+  timeout: ["等太久沒有回應", "網路比較慢，或服務商現在很忙，再試一次。", ["retry", "settings"]],
+  offline: ["連不上網路", "手機好像沒有連上網路，連上之後再按重試。", ["retry"]],
+  network: ["連不上這家服務商", "檢查網路；一直這樣的話，到 AI 設定確認服務網址。", ["retry", "settings"]],
+  cors: ["這個中轉站不讓網頁直接連", "它只開放給自己的網站用，到 AI 設定換一個中轉站。", ["settings", "retry"]],
+  model: ["找不到這個模型", "名稱要和服務商清單上一模一樣，到 AI 設定確認。", ["settings", "retry"]],
+  url: ["服務網址好像不對", "要填 API 網址（通常以 /v1 結尾），不是網站首頁。", ["settings", "retry"]],
+  context: ["聊天太長，模型一次讀不完", "到聊天設定把「記得多少對話」調少一點，或換一個模型。", ["chat", "retry", "settings"]],
+  filter: ["這段內容被服務商擋下了", "服務商的安全機制沒讓這句出來，換個說法或換一個模型。", ["retry", "settings"]],
+  empty: ["模型沒有寫出回覆", "服務商回了空的內容，再試一次；一直這樣就換一個模型。", ["retry", "settings"]],
+  request: ["服務商不接受這次的請求", "多半是模型名稱或進階設定不合，到 AI 設定確認。", ["retry", "settings"]],
+  region: ["這家服務商在你的地區不能用", "換一家服務商，或改用連得上的中轉站。", ["settings"]],
+  official_off: ["官方對話服務還沒開通", "可以先到 AI 設定接上自己的金鑰，馬上就能聊。", ["settings", "retry"]],
+  official_down: ["官方模型暫時連不上", "這句沒有扣點，等一下再試。", ["retry"]],
+  login: ["要先登入餘溫", "登入之後才能用餘溫官方的對話服務。", ["login", "settings"]],
+  relogin: ["登入過期了", "重新登入之後再試一次，中轉站的金鑰不用改。", ["login", "retry"]],
+  quota: ["今天的對話額度用完了", "明天 0 點（台北時間）重置；也可以補額外對話包或開通會員。", ["quota", "settings"]],
+  coins: ["虹幣不夠", "到餘溫商城充值，或換短一點的聊天長度。", ["topup"]],
+  adult: ["這個內容只開放給成年人", "", []],
+  unknown: ["這句沒有送出", "再試一次；一直這樣的話，到 AI 設定檢查服務商。", ["retry", "settings"]]
+};
+// 遮掉像金鑰、登入憑證的字串（前兩條跟 yw-diag.js 的錯誤回報同一套）
+function ywErrScrub(s) {
+  return String(s ?? "").replace(/(sk|pk|rk|whsec|sb_secret)[-_][A-Za-z0-9_-]{8,}/g, "$1_…").replace(/eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[token]").replace(/\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{12,}/gi, "$1 …").replace(/AIza[0-9A-Za-z_-]{16,}/g, "AIza…").replace(/([?&](?:key|api[_-]?key|token|access_token|signature)=)[^&\s"'）)]+/gi, "$1…").replace(/((?:api[_ -]?key|token|secret|password)["']?\s*[:=]\s*["']?)[A-Za-z0-9._~+/=-]{12,}/gi, "$1…").replace(/[A-Za-z0-9_-]{48,}/g, "…");
+}
+function ywErrOf(e, o = {}) {
+  let raw = typeof e == "string" ? e : String(e?.message ?? e ?? "");
+  typeof e == "string" && (raw = raw.trim().replace(/^（/, "").replace(/）$/, "").replace(/^[^：]{0,48}?訊息沒送出：/, ""));
+  const lead = /^API 錯誤 (\d{3}):\s*/.exec(raw), st = +(e && typeof e == "object" ? e.status ?? e.statusCode : 0) || (lead ? +lead[1] : 0), body = lead ? raw.slice(lead[0].length) : raw, tail = /（([a-z_]{2,32})）\s*$/.exec(body), code = String(e && typeof e == "object" && e.ywCode || tail?.[1] || "").toLowerCase(), why = String(e && typeof e == "object" && e.ywWhy || ""), rel = String(e && typeof e == "object" && e.ywRelay || ""), nm = String(e && typeof e == "object" && e.name || ""), off = !!o.official || /餘溫官方|餘溫商城|虹幣/.test(body) || /^(auth|not_ready|no_tables|quota|coins|cap|too_fast|upstream)$/.test(code) && /[一-鿿]/.test(body), bc = `${body} ${code}`, has = (re) => re.test(bc), down = () => globalThis.navigator?.onLine === false;
+  let k = "unknown", title = "", hint = null;
+  if (/未成年|未滿 ?18|滿 ?18 ?歲|18 ?歲以上/.test(body)) k = "adult", hint = body.replace(/（[a-z_]+）\s*$/, "").slice(0, 200);
+  else if (rel === "auth") k = "relogin";
+  else if (off && (code === "auth" || st === 401)) k = "login";
+  else if (off && (code === "not_ready" || code === "no_tables" || st === 404)) k = "official_off";
+  else if (off && (code === "quota" || code !== "coins" && code !== "cap" && /額度|额度/.test(body) && (st === 402 || /用完/.test(body)))) k = "quota", /這個月|这个月/.test(body) ? (title = "這個月的對話額度用完了", hint = "下個月重置；也可以補額外對話包或開通會員。") : /日卡/.test(body) ? (title = "日卡的額度用完了", hint = "也可以補額外對話包，或開通會員。") : !/對話額度|对话额度/.test(body) && (title = "今天這項功能的額度用完了", hint = "明天 0 點（台北時間）重置。");
+  else if (off && (code === "coins" || code === "cap")) k = "coins", code === "cap" && (title = "今天的虹幣花費到上限了", hint = "明天再聊，或到商城的「消費上限」調整。");
+  else if (off && code === "too_fast") k = "rate", hint = "說得太快了，休息幾秒再按重試。";
+  else if (off && (code === "upstream" || code === "server" || st >= 500)) k = "official_down";
+  else if (why === "timeout" || st === 408 || nm === "TimeoutError" || has(/timed? ?out|timeout|ETIMEDOUT|逾時|超時/i)) k = "timeout";
+  else if (rel === "missing") k = "cors";
+  else if (rel === "noconf" || rel === "unreachable") k = down() ? "offline" : "network";
+  else if (!st && (nm === "TypeError" || has(/failed to fetch|load failed|networkerror|network ?error|fetch failed|connection error|ECONN(RESET|REFUSED)|ENOTFOUND|EAI_AGAIN|ERR_(NETWORK|INTERNET|CONNECTION|NAME)/i))) k = down() ? "offline" : "network";
+  else if (/回應是網頁/.test(body)) k = "url";
+  else if (why === "filter" || has(/content[ _-]?(filter|policy|management)|moderation|flagged|safety|data_inspection_failed|inappropriate|敏感|違規|违规|不安全|審核|审核/i)) k = "filter";
+  else if (why === "length" || why === "think" || why === "empty") k = "empty", why !== "empty" && (title = "模型想太久，還沒寫出答案", hint = "到 AI 設定把思考模式調成「關」或「自動」，或換一個模型。");
+  else if (code === "context_length_exceeded" || st === 413 || ywCtxRe.test(body)) k = "context";
+  else if (has(/insufficient_quota|insufficient[_ ]?(balance|funds|credit)|exceeded your current quota|arrear|余额不足|餘額不足|欠费|欠費|额度不足|額度不足|额度已用尽|額度已用盡|配额不足|配額不足/i)) k = "balance";
+  else if (has(/rate.?limit|too many requests|requests? per|tokens? per|per minute|\b[RT]PM\b|請求太頻繁|请求过于频繁|頻率|频率|速率/i)) k = "rate";
+  else if (st === 402 || has(/billing|balance|credit|payment required|余额|餘額|充值|儲值/i)) k = "balance";
+  else if (has(/unsupported_country|country,? region|not available in your (country|region)|region.{0,24}(not supported|unsupported)|地區不支援|地区不支持/i)) k = "region";
+  else if (st === 403 && bdA.test(body)) k = "model", title = "這把金鑰不能用這個模型", hint = "到 AI 設定換一個模型，或換一把有權限的金鑰。";
+  else if (st === 401 || st === 403 || has(/invalid[_ ]?api[_ ]?key|incorrect api key|api key not valid|authentication|unauthori[sz]ed|invalid[_ ]?(token|key)|無效的令牌|无效的令牌|令牌.{0,6}(無效|无效|過期|过期)|permission_denied/i)) k = "auth";
+  else if (code === "model_not_found" || Q3.test(body) || /無可用渠道|无可用渠道/.test(body) || st === 404 && /model|模型/i.test(body)) k = "model";
+  else if (st === 404) k = "url";
+  else if (st === 429) k = "rate";
+  else if (st >= 500 || has(/overloaded|server error|internal error|service unavailable|bad gateway|temporarily unavailable|負載|负载|繁忙/i)) k = "server";
+  else if (st === 400 || st === 422) k = /model|模型/i.test(body) ? "model" : "request";
+  const d = ywErrK[k] ?? ywErrK.unknown, clean = ywErrScrub(body.replace(/（[a-z_]+）\s*$/, "")).trim().slice(0, 400), detail = k === "adult" ? "" : (st ? `HTTP ${st} · ` : "") + clean;
+  return { kind: k, title: title || d[0], hint: hint ?? d[1], detail: detail && detail !== hint ? detail : "", acts: d[2].slice(), official: off };
+}
+// 存在系統訊息 meta 裡（舊的訊息沒有這些欄位，畫面會用內容自己分類）
+function ywErrMeta(x, turn) {
+  return { error: true, errKind: x.kind, errTitle: x.title, errHint: x.hint, errDetail: x.detail, errActs: x.acts, ...turn && x.acts.includes("retry") ? { retry: { turnId: turn } } : {} };
+}
+// 其他畫面的提示用（角色創建的 AI 補完…）：分得出原因就回一句「原因。怎麼辦」，分不出來回空字串（照用原本的字）
+function ywErrSay(e) {
+  const x = ywErrOf(e && typeof e == "object" ? String(e.message ?? "") : String(e ?? ""));
+  return x.kind === "unknown" ? "" : x.title + (x.hint ? `。${x.hint}` : "");
+}
+globalThis.YWErr = { classify: ywErrOf, scrub: ywErrScrub, meta: ywErrMeta, say: ywErrSay, kinds: ywErrK };
 const sv = "llm:no-stream-usage", d3 = (e, A) => ["low", "medium", "high", "xhigh", "max"].includes(e) ? e : A;
 class LdA {
   cache = /* @__PURE__ */ new Map();
@@ -22085,6 +22196,7 @@ class LdA {
     const i = t || A.model || (A.kind === "anthropic" ? this.cfg.llm.anthropicModel : this.cfg.llm.openaiModel), n = [A.id, A.kind, A.baseUrl, i, A.apiKey.slice(-6), A.tools, A.vision, A.preset].join("|"), s = this.cache.get(n);
     if (s) return s;
     const a = this.metered(this.create(A, i));
+    a.ywSrc = { official: A.preset === "warmth" || !!globalThis.YWOfficial?.is?.(A.baseUrl) };   // 錯誤卡：官方對話服務的錯誤另有說法（額度、登入、還沒開通）
     return this.cache.set(n, a), a;
   }
   metered(A) {
@@ -32733,7 +32845,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis ? XkA(e, i.id, [...
       hA.msg ? hA.msg = pa(e, hA.msg.id, V, EA ? { ...hA.msg.meta, os: EA } : void 0) : V && (hA.msg = Et(e, { conversationId: t.id, sender: i.id, content: V, turnId: I, variant: C, meta: EA ? { os: EA } : {} })), hA.msg && nA.push(hA.msg);
     }
   } catch (hA) {
-    const mA = hA instanceof AJ, IA = Et(e, { conversationId: t.id, sender: mA ? i.id : "system", kind: mA ? "text" : "system", content: mA ? ywNL.alt(i, "……這個我不太想聊，換個話題好不好", "refuse") : `（${i.name} 的訊息沒送出：${hA.message.slice(0, 120)}）`, turnId: I, variant: C, meta: mA ? {} : { error: true } });
+    const mA = hA instanceof AJ, ywE = mA ? null : ywErrOf(hA, { official: !!f.ywSrc?.official }), IA = Et(e, { conversationId: t.id, sender: mA ? i.id : "system", kind: mA ? "text" : "system", content: mA ? ywNL.alt(i, "……這個我不太想聊，換個話題好不好", "refuse") : `（${i.name} 的訊息沒送出：${ywE.title}）`, turnId: I, variant: C, meta: mA ? {} : ywErrMeta(ywE, I) });
     nA.push(IA);
   } finally {
     e.bus.publish({ type: "typing", conversationId: t.id, sender: i.id, on: false });
@@ -33238,10 +33350,11 @@ ${ywCrisisNote(ywGk)}
       }));
     }
   };
+  let ywLl = null;
   try {
     if (!c.length && !i.directorNote) throw { ywSkip: true };
     let _ = "";
-    await e.llm.get().stream({ system: p, context: R, messages: [{ role: "user", content: `目前的聊天紀錄：
+    await (ywLl = e.llm.get()).stream({ system: p, context: R, messages: [{ role: "user", content: `目前的聊天紀錄：
 ${y || "（剛建立的群組，還沒有人說話）"}
 
 ${S}${ywKinGrpEnd(n)}` }], maxTokens: 900, purpose: "chat", mock: { kind: "group", members: c.map((nA) => {
@@ -33254,7 +33367,10 @@ ${S}${ywKinGrpEnd(n)}` }], maxTokens: 900, purpose: "chat", mock: { kind: "group
 `)) >= 0; ) W(_.slice(0, rA)), _ = _.slice(rA + 1);
     }), W(_), await z;
   } catch (_) {
-    await z, _ && _.ywSkip || P.push(Et(e, { conversationId: A.id, sender: "system", kind: "system", content: `（群組訊息沒送出：${String(_ && _.message || "").slice(0, 120)}）`, turnId: Y, variant: O }));
+    if (await z, !(_ && _.ywSkip)) {
+      const ywE = ywErrOf(_, { official: !!ywLl?.ywSrc?.official });
+      P.push(Et(e, { conversationId: A.id, sender: "system", kind: "system", content: `（群組訊息沒送出：${ywE.title}）`, turnId: Y, variant: O, meta: ywErrMeta(ywE, Y) }));
+    }
   }
   return P;
 }
