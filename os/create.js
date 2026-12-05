@@ -662,13 +662,30 @@
     }).join('') : '<p class="cr-empty">還沒有草稿。<br>開始創建之後，寫到一半離開也會自動存在這裡。</p>') + '</div>';
     foot.innerHTML = '';
   }
+  // 角色模板：基本模板＋官方角色庫（女性角色庫／男性角色庫，資料在 os/roster*.js）
+  function tr(k, fb) { try { return window.WarmthI18n ? WarmthI18n.t(k, fb) : fb; } catch (e) { return fb; } }
   function renderTemplates() {
-    topBar(backBtn('回到入口'), '角色模板', 'TEMPLATES', '');
-    main.innerHTML = '<div><p class="cr-note" style="margin:0 6px 12px;text-align:left">挑一個當起點，所有內容都可以再改。</p>' + TEMPLATES.map(function (t, i) {
-      var th = THEME[(t.d.social || {}).theme] || THEMES[0];
-      return '<div class="cr-row"><span class="av" style="background:' + th.bg + ';color:' + th.ink + '">' + mono(t.n) + '</span><button type="button" class="tx" data-act="tpl" data-i="' + i + '" style="text-align:left"><b>' + esc(t.n) + '</b><small>' + esc(t.s) + '</small></button>' +
-        '<button type="button" class="go" data-act="tpl" data-i="' + i + '" aria-label="用這個模板">' + svg(IC.next) + '</button></div>';
-    }).join('') + '</div>';
+    var RS = window.WarmthRoster, tab = S.tplTab || 'basic';
+    if (!RS && tab !== 'basic') tab = 'basic';
+    topBar(backBtn('回到入口'), tr('roster.title', '角色模板'), 'TEMPLATES', '');
+    var tabs = RS ? '<div class="cr-chips cr-rtabs" role="tablist" style="margin:0 6px 12px">' + [['basic', tr('roster.tab.basic', '基本模板')], ['women', tr('roster.tab.women', '女性角色庫')], ['men', tr('roster.tab.men', '男性角色庫')]].map(function (x) {
+      var n = x[0] === 'basic' ? TEMPLATES.length : RS.list(x[0]).length;
+      return '<button type="button" class="cr-chip" role="tab" data-act="tpltab" data-t="' + x[0] + '" aria-pressed="' + (tab === x[0]) + '" aria-selected="' + (tab === x[0]) + '">' + esc(x[1]) + ' <small style="opacity:.6">' + n + '</small></button>';
+    }).join('') + '</div>' : '';
+    var body;
+    if (tab === 'basic') {
+      body = '<p class="cr-note" style="margin:0 6px 12px;text-align:left">' + esc(tr('roster.note.basic', '挑一個當起點，所有內容都可以再改。')) + '</p>' + TEMPLATES.map(function (t, i) {
+        var th = THEME[(t.d.social || {}).theme] || THEMES[0];
+        return '<div class="cr-row"><span class="av" style="background:' + th.bg + ';color:' + th.ink + '">' + mono(t.n) + '</span><button type="button" class="tx" data-act="tpl" data-i="' + i + '" style="text-align:left"><b>' + esc(t.n) + '</b><small>' + esc(t.s) + '</small></button>' +
+          '<button type="button" class="go" data-act="tpl" data-i="' + i + '" aria-label="用這個模板">' + svg(IC.next) + '</button></div>';
+      }).join('');
+    } else {
+      body = '<p class="cr-note" style="margin:0 6px 12px;text-align:left">' + esc(tr('roster.note.lib', '官方角色：每位都有自己的人格核心、外貌、聲線、生活作息、家人朋友與故事線。挑一位之後，所有內容都還能再改。')) + '</p>' + RS.list(tab).map(function (e) {
+        return '<div class="cr-row"><span class="av" style="background:none;border-radius:50%;overflow:hidden">' + RS.avatar(e, 50) + '</span><button type="button" class="tx" data-act="rtpl" data-id="' + esc(e.id) + '" style="text-align:left"><b>' + esc(e.n) + ' <small style="display:inline;opacity:.6;font-weight:600">' + esc(String(e.age)) + '</small></b><small>' + esc(e.s) + '</small></button>' +
+          '<button type="button" class="go" data-act="rtpl" data-id="' + esc(e.id) + '" aria-label="' + esc(tr('roster.use', '用這位角色')) + '：' + esc(e.n) + '">' + svg(IC.next) + '</button></div>';
+      }).join('');
+    }
+    main.innerHTML = '<div>' + tabs + body + '</div>';
     foot.innerHTML = '';
   }
   function renderHistory() {
@@ -1182,6 +1199,8 @@
       case 'chat': openChat(b.getAttribute('data-conv')); break;
       case 'resume': { var id = b.getAttribute('data-id'), x = drafts().find(function (q) { return q.id === id; }); if (x) { S.d = normalize(x); S.view = S.d.mode === 'adv' ? 'adv' : 'quick'; render(); } break; }
       case 'ddel': dropDraft(b.getAttribute('data-id')); render(); toast('刪掉了'); break;
+      case 'tpltab': S.tplTab = b.getAttribute('data-t') || 'basic'; render(); try { main.scrollTop = 0; } catch (e) { /* 略過 */ } break;
+      case 'rtpl': { var RS = window.WarmthRoster, re = RS && RS.get(b.getAttribute('data-id')); if (!re) break; start('adv', normalize(Object.assign(blank(), JSON.parse(JSON.stringify(RS.toDraft(re)))))); toast(tr('roster.loaded', '已帶入角色設定，可以再改，最後按建立')); break; }
       case 'tpl': { var t = TEMPLATES[+b.getAttribute('data-i')]; if (!t) break; var nd = normalize(Object.assign(blank(), JSON.parse(JSON.stringify(t.d)))); if (t.d.social) nd.social = Object.assign(blank().social, t.d.social); if (t.d.dims) nd.dims = Object.assign(blank().dims, t.d.dims); if (t.d.voicePreset) { var vp = VOICES.find(function (q) { return q.k === t.d.voicePreset; }); if (vp) { nd.voice = 'lib'; nd.rate = vp.rate; nd.pitch = vp.pitch; } } start('quick', nd); break; }
       case 'next': if (d.step === 0 && !d.name.trim()) { toast('幫角色取個名字吧（也可以按「稍後設定」）'); var ni = $('[data-f="name"]'); if (ni) ni.focus(); break; } d.step = Math.min(STEPS.length - 1, d.step + 1); saveDraft(); render(); break;
       case 'skip': d.step = Math.min(STEPS.length - 1, d.step + 1); saveDraft(); render(); break;
