@@ -1450,6 +1450,9 @@
   // ---------- 後端即時事件（整個外殼只開一條，分給每個畫面） ----------
   function openEvents() {
     if (es || !subs.size) return;
+    // 首頁的頁內後端還在啟動：等它好了再連（不然這條會先打到網路上、404 後才重試）
+    const wait = !window.__yuwenLocal && window.__ywLocalReady;
+    if (wait) { wait().then(openEvents); return; }
     try {
       es = new EventSource("/api/events");
     } catch { es = null; return; }

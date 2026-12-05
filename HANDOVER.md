@@ -21,6 +21,7 @@
 - 倉庫：`watermelon0307.github.io`（GitHub Pages，直接推 `main` 就上線）
 - 手機外殼：`warmth-os.js` + `warmth-os.css`（視窗堆疊、轉場、角色創建彈出時機）
   - 以前的 `preview/` 副本（2026-12-05 起）只剩轉址：`preview/index.html` 與根目錄 `404.html` 把舊網址帶到正式網址的同一頁，`preview/sw.js` 移除舊的離線快取。**不用再同步任何檔案過去。**
+- 主畫面 `index.html` 只剩外框（約 24 KB）；**主程式在 `index.app.js`、主樣式在 `index.app.css`、資料庫引擎在 `yw-sqlite.wasm`**（2026-12-05 從 index.html 拆出來，見 `tools/app-bundle/split.mjs`）。要改主程式就改 `index.app.js`；上線前檢查會擋「又把大包程式塞回 index.html」。
 - 各 App 頁面在 `os/`：
   - `*.dc.html` 是編譯過的 React 模板，**不要直接改**。
   - 行為與樣式用 `os/adapters.js` 注入：`W.adapt('頁面名', function (inst) { … })`。

@@ -51,7 +51,7 @@ const SKIP_ANY_EXT = new Set(['.py', '.sh', '.pyc', '.blend', '.blend1', '.psd',
 
 // 網站一定要有的檔案：少了就是排除清單寫錯，直接失敗，不要做出一個打不開的 App
 const MUST_HAVE = [
-  'index.html', 'manifest.webmanifest', 'warmth-os.js', 'warmth-os.css',
+  'index.html', 'index.app.js', 'index.app.css', 'yw-sqlite.wasm', 'manifest.webmanifest', 'warmth-os.js', 'warmth-os.css',
   'yw-native-runtime.js', 'yw-native.css', 'yw-screen.js', 'yw-screen.css',
   'yowen-supabase.js', 'yowen-auth-config.js', 'vendor/supabase-js.2.119.2.js',
   'os/bridge.js', 'os/adapters.js', 'os/Main.dc.html', 'os/screen-chat.js', 'icons/icon-512.png',

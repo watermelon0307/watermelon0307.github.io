@@ -9,7 +9,7 @@
    4. 推播服務換了訂閱：在這裡先重新訂閱，開著的頁面再把新的存到伺服器
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    只管同一個網站的 GET；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-05h";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-05i";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -22,7 +22,7 @@ const KEEP = /\.(?:html|js|mjs|css|json|webmanifest|svg|png|webp|jpg|jpeg|gif|wo
 // 開場／登入頁不存：沒網路時它什麼都做不了（登入要網路），給「現在連不上餘溫」比較誠實，也省 2 MB 空間
 const NO_KEEP = new URL("intro/", SCOPE).href;
 const SHELL_LIST = [
-  "index.html", "offline.html", "manifest.webmanifest",
+  "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "offline.html", "manifest.webmanifest",
   "yw-idn.js", "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-nl.js", "yw-tone.js", "yw-mind.js", "yw-lock.js", "yw-voice-api.js", "yw-singlab-api.js", "yw-relay.js",
   "neon-upgrade.css", "neon-rpg.css", "neon-iso25d.css", "neon-galgame.css", "yw-closet.css", "yw-discover.css", "yowen-id.css", "yw-audio.css", "yw-sing.css",
   "yw-music-companion.css", "yw-call-monitor.css", "yw-call-l2d.css", "yw-theme-tokens.css", "yw-visual.css", "yw-cohab.css", "yw-native.css",

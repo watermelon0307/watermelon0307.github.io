@@ -3,7 +3,7 @@
 // 1) 每一段內嵌 <script> 用 esbuild 轉成 Safari 15 看得懂的語法（例如 three.js 的 class static { } 區塊，iOS 16.4 以前是語法錯誤）；
 //    正規表示式的「後顧」esbuild 會改寫成 new RegExp(...)，交給 2) 處理。
 // 2) 把 ios-shim.js 放進 <head> 最前面：不支援後顧的瀏覽器上，建立失敗的 RegExp 改用拿掉後顧的版本。
-// 也可以直接給 .js 檔（例如 vendor/three/three.min.js），整檔轉換。
+// 也可以直接給 .js 檔（例如 index.app.js、vendor/three/three.min.js），整檔轉換。
 // 需要 esbuild：npm i --no-save esbuild（或設 ESBUILD=esbuild 執行檔路徑）。轉兩次結果一樣，可以重跑。
 import fs from 'fs';
 import path from 'path';
