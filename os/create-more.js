@@ -43,7 +43,11 @@
   }
   function aiErr(e) {
     var m = e && e.message ? e.message : '';
-    if (/mock|還沒有設定|沒有可用|API/.test(m)) return '要先在「AI 服務」設定好模型，AI 才能幫忙整理';
+    if (/mock|還沒有設定|沒有可用/.test(m)) return '要先在「AI 服務」設定好模型，AI 才能幫忙整理';
+    // 服務商的錯誤（金鑰、額度、太頻繁…）說清楚是哪一種（外殼的 YWErr）
+    var say = ''; try { var E = window.top && window.top.YWErr; say = E && E.say ? E.say(m) : ''; } catch (er) { say = ''; }
+    if (say) return say;
+    if (/API/.test(m)) return '要先在「AI 服務」設定好模型，AI 才能幫忙整理';
     return m || 'AI 沒有整理成功，再試一次';
   }
 

@@ -825,7 +825,9 @@
       sugSheet();
     }, function (e) {
       S.busy = ''; render();
-      toast(e && e.message ? e.message : 'AI 沒有回應');
+      // 服務商的原話（API 錯誤 401…）換成看得懂的原因（外殼的 YWErr；分不出來就照原本的字）
+      var say = ''; try { var E = window.top && window.top.YWErr; say = E && E.say ? E.say(e) : ''; } catch (er) { say = ''; }
+      toast(say || (e && e.message ? e.message : 'AI 沒有回應'));
     });
   }
   function sugSheet() {
