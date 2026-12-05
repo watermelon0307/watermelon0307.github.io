@@ -7,7 +7,7 @@
   var W = window.WOS;
   if (!W || typeof W.adapt !== 'function') return;
   var GROUPS = [
-    ['social', '聊天與社交', ['chat', 'moments', 'mail', 'sms', 'forum', 'world', 'library', 'buddy']],
+    ['social', '聊天與社交', ['chat', 'moments', 'mail', 'sms', 'forum', 'world', 'couple', 'library', 'buddy']],
     ['life', '生活', ['me', 'mood', 'cycle', 'diary', 'notes', 'clock', 'ledger', 'wallet', 'store', 'closet']],
     ['world', '世界與遊戲', ['neon', 'map', 'wander', 'space', 'roundtable', 'debate', 'werewolf', 'boardclub', 'tycoon', 'gamecreator']],
     ['create', '創作與回憶', ['photos', 'camera', 'music', 'paint', 'gallery', 'memory', 'anima']],
