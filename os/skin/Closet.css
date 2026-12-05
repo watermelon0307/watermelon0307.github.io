@@ -1,5 +1,5 @@
 /* 衣櫃（Closet）的統一介面：霧 Mist（淺色預設＋夜）（os/skin/kit.css）
-   只把頁底、頂部圓鈕、大標題、英文小字、主要按鈕、底部分頁列、抽屜對齊共用的那一套。
+   只把頁底、頂部圓鈕、大標題、英文小字、主要按鈕、頂部分頁列、抽屜對齊共用的那一套；更衣間（衣櫃首頁）換成白天的房間與白玻璃。
    人物（.stg 立繪）、衣服圖（.gm／.tile 裡的單品）、試穿間、拼貼畫布（.bde）一律不碰。
    頁面是 React 的 inline style，要蓋 inline 的地方才用 !important。 */
 html.wk #croot { background: var(--wk-bg) !important; }
@@ -22,22 +22,12 @@ html.wk #croot .pbtn.rb { background: var(--wk-surface); color: var(--wk-ink); b
 html.wk #croot .gbtn { background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink); }
 html.wk #croot .gc { background: var(--wk-card); box-shadow: var(--wk-edge), var(--wk-shadow); }
 html.wk #croot .rng::-webkit-slider-thumb { box-shadow: 0 3px 10px var(--wk-scrim), inset 0 0 0 5px var(--wk-line-2); }
-/* 底部分頁：浮在內容上的磨砂玻璃膠囊；選中＝主色字與圖示 */
-html.wk #croot > nav.gls {
-  left: 14px !important; right: 14px !important; bottom: 12px !important; height: 60px !important; padding: 0 6px !important; border-radius: 30px !important;
-  background: var(--wk-glass); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur);
-  box-shadow: var(--wk-edge), var(--wk-float-shadow);
-}
-html.wk #croot > nav.gls > button { position: relative; height: 48px !important; border-radius: 14px !important; color: var(--wk-ink-2) !important; }
-html.wk #croot > nav.gls > button[aria-pressed="true"] { color: var(--wk-sel-ink) !important; background: transparent !important; box-shadow: none; }
 /* 抽屜、確認框、提示 */
 html.wk #croot > div[role="dialog"] { background: var(--wk-surface-solid) !important; box-shadow: inset 0 1px 0 var(--wk-line), var(--wk-float-shadow) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }   /* 抽屜是 390×560 的大面積：用實色，不模糊（原本 style 上的 blur(24px) saturate(1.5) 沒被蓋到） */
 html.wk #croot > div[role="dialog"] b[style*="Noto Serif"] { font-family: var(--wk-serif) !important; font-weight: 600; }
 html.wk #croot > div[aria-hidden="true"][style*="z-index: 60"] { background: var(--wk-scrim) !important; }
 
 /* ── v2.1：流體膠囊與控制項材質（os/skin/motion.js、kit.css；四種主題都走變數） ── */
-/* 底部分頁：選中＝淡淡凹下去的主色膠囊 */
-html.wk #croot > nav.gls > button { border-radius: 999px !important; }
 /* 單選 chip（分類、商城分類、市場篩選、匯入的類別與保暖度、穿搭模式）：選中＝淡淡凹下去的主色膠囊＋主色字（膠囊的形狀跟著 chip 的圓角） */
 /* 分段控制（排序、商城／市場／願望清單、設計／品牌、換裝／送禮）：模板裡的槽已改成 --wk-well＋--wk-inset，選中＝鼓起的白膠囊 */
 /* 搜尋、輸入：凹槽 */
@@ -104,3 +94,22 @@ html.wk #croot .hscroll > button[aria-label="使用這個顏色"] { position: re
 html.wk #croot .hscroll > button[aria-label="使用這個顏色"]::after { content: ""; position: absolute; inset: -5px; }
 /* 開著子頁時，被蓋在下面的首頁人物不必繼續呼吸（一次只留一個循環動畫） */
 html.wk #croot:has(> .pgl[style*="visibility: visible"]) .tabp .breathe { animation: none; }
+
+/* ── v3 更衣間（2026-12）：衣櫃首頁是一間有大窗的房間，人物站中間，四周是磨砂玻璃（結構與夜色預設在 Closet.dc.html） ──
+   淺色系統配色＝白天的房間＋白玻璃、墨色字（白玻璃疊在亮的窗景上，字一律用深墨色，小字 ≥ 4.5 : 1）；夜、深夜、灰沿用頁面裡的夜景與深色玻璃。 */
+html.wk:not(.wk-night) #croot {
+  --cl-ink: #1F2A36; --cl-ink2: rgba(31, 42, 54, .74);
+  --cl-glass: rgba(255, 255, 255, .6); --cl-glass2: rgba(250, 251, 253, .8); --cl-blur: blur(20px) saturate(1.5);
+  --cl-edge: inset 0 0 0 1px rgba(255, 255, 255, .78), inset 0 1px 0 rgba(255, 255, 255, .9); --cl-shadow: 0 14px 34px -18px rgba(40, 58, 84, .42);
+  --cl-card: rgba(255, 255, 255, .58); --cl-line: rgba(40, 58, 84, .11); --cl-well: rgba(255, 255, 255, .55); --cl-sel: rgba(255, 255, 255, .86); --cl-ring: rgba(31, 42, 54, .6);
+  --cl-pri: #27313D; --cl-pri-ink: #FFFFFF;
+}
+html.wk[data-cl-room]:not(.wk-night)::before { background: url(../closet/rack-day.svg) left -16vh bottom 12vh / auto 58vh no-repeat, url(../closet/tree-day.svg) right -20vh bottom 10vh / auto 60vh no-repeat, url(../closet/room-day.svg) 50% 100% / auto 118vh no-repeat, #DCE3EA; }
+@media (min-aspect-ratio: 4/5) { html.wk[data-cl-room]:not(.wk-night)::before { background: url(../closet/rack-day.svg) left -12vh bottom 12vh / auto 58vh no-repeat, url(../closet/tree-day.svg) right -8vh bottom 10vh / auto 60vh no-repeat, url(../closet/room-day.svg) 50% 100% / cover no-repeat, #DCE3EA; } }
+/* 精簡效果（wk-lite）：不模糊，玻璃換成幾乎不透明 */
+html.wk.wk-lite #croot { --cl-glass2: var(--wk-surface-solid); }
+html.wk.wk-lite #croot .cl-glass { background: var(--wk-surface-solid); }
+/* 輸入框：沿用上面「凹槽」的共用樣式，但在玻璃抽屜裡用半透明白 */
+html.wk:not(.wk-night) #croot .cl-q input { background: rgba(255, 255, 255, .7) !important; }
+/* 收起來的更衣間（切到別的分頁、開著子頁）：人物不用呼吸 */
+html.wk #croot .cl-room[style*="visibility: hidden"] .breathe { animation: none; }

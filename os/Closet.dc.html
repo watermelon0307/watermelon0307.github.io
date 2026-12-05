@@ -70,78 +70,301 @@ input,textarea{font:inherit;color:inherit}input::placeholder{color:#7889B0}
 @keyframes scan{from{top:-70px}to{top:100%}}
 @keyframes draw{to{stroke-dashoffset:0}}
 @keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(255,143,174,.55)}50%{box-shadow:0 0 0 8px rgba(255,143,174,0)}}
+/* ===== 更衣間（衣櫃分頁的首頁）：房間場景＋玻璃面板 =====
+   版面看的是設計稿寬度（#croot 是 container）：手機（< 680）＝左邊功能欄、右邊人物列、底下可以拖的清單抽屜；平板橫放、電腦＝左欄＋中間人物＋右邊清單面板。
+   這裡是深色（夜）的預設，淺色系統配色在 skin/Closet.css 換成白天的房間與白玻璃。 */
+#croot{container:clroot/inline-size;--cl-ink:#EEF3FA;--cl-ink2:rgba(226,234,246,.76);--cl-glass:rgba(22,29,43,.48);--cl-glass2:rgba(22,29,43,.74);--cl-blur:blur(18px) saturate(1.35);--cl-edge:inset 0 0 0 1px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.1);--cl-shadow:0 16px 36px -18px rgba(0,0,0,.65);--cl-card:rgba(255,255,255,.06);--cl-line:rgba(255,255,255,.13);--cl-well:rgba(255,255,255,.08);--cl-sel:rgba(255,255,255,.15);--cl-ring:rgba(255,255,255,.8);--cl-pri:#E9EEF6;--cl-pri-ink:#18212C}
+html[data-cl-room]::before{content:"";position:fixed;inset:0;pointer-events:none;background:url(closet/rack-night.svg) left -16vh bottom 12vh/auto 58vh no-repeat,url(closet/tree-night.svg) right -20vh bottom 10vh/auto 60vh no-repeat,url(closet/room-night.svg) 50% 100%/auto 118vh no-repeat,#1A202B}
+@media (min-aspect-ratio:4/5){html[data-cl-room]::before{background:url(closet/rack-night.svg) left -12vh bottom 12vh/auto 58vh no-repeat,url(closet/tree-night.svg) right -8vh bottom 10vh/auto 60vh no-repeat,url(closet/room-night.svg) 50% 100%/cover no-repeat,#1A202B}}
+html[data-cl-room] #croot,html.wk[data-cl-room] #croot{background:transparent!important}
+html[data-cl-room] #croot>.cl-stars{display:none}
+/* 抽屜下半截在畫面外：鍵盤或程式把焦點移到那裡時，不能把整個畫面捲上去（clip 不能被捲動） */
+#croot{overflow:clip!important}
+.cl-glass{background:var(--cl-glass);-webkit-backdrop-filter:var(--cl-blur);backdrop-filter:var(--cl-blur);box-shadow:var(--cl-edge),var(--cl-shadow)}
+/* 頂列：回主畫面＋分頁（四個分頁都看得到） */
+.cl-top{position:absolute;left:0;right:0;top:0;z-index:12;display:flex;align-items:center;gap:8px;padding:10px 12px 0;box-sizing:border-box;pointer-events:none;color:var(--cl-ink)}
+.cl-top>*{pointer-events:auto}
+.cl-back{position:relative;width:44px;height:44px;flex:none;border-radius:22px;display:flex;align-items:center;justify-content:center;color:var(--cl-ink)}
+.cl-tabs{flex:1;min-width:0;height:44px;padding:0 4px;box-sizing:border-box;border-radius:22px;display:flex;align-items:center;gap:2px}
+.cl-tab{position:relative;flex:1;min-width:0;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13.5px;font-weight:600;color:var(--cl-ink2);white-space:nowrap}
+.cl-tab[aria-pressed="true"]{color:var(--cl-ink);background:var(--cl-sel);box-shadow:inset 0 0 0 1px var(--cl-ring)}
+.cl-tab::after{content:"";position:absolute;inset:-4px 0}
+html.wk .cl-tabs>.wk-cap,html.wk .cl-rail>.wk-cap,html.wk .cl-seg>.wk-cap{background:var(--cl-sel);box-shadow:inset 0 0 0 1px var(--cl-ring)}
+html.wk .cl-rail>.wk-cap{border-radius:16px}
+/* 房間 */
+.cl-room{--cl-vis:clamp(220px,calc(var(--wos-h,844px) * .337),284px);--cl-visn:clamp(220,calc(var(--wos-vh,844) * .337),284);--cl-k:clamp(.5,calc((var(--wos-vh,844) - 190 - var(--cl-visn)) / 400),1.25);color:var(--cl-ink)}
+.cl-room[data-sheet="min"]{--cl-vis:90px;--cl-visn:90}
+.cl-room[data-sheet="full"]{--cl-vis:calc(var(--wos-h,844px) - 120px)}
+.cl-head{position:absolute;left:12px;right:12px;top:64px;z-index:4;display:flex;align-items:center;gap:8px}
+.cl-card{flex:1;min-width:0;height:56px;padding:0 6px;box-sizing:border-box;border-radius:20px;display:flex;align-items:center;gap:8px}
+.cl-ava{width:44px;height:44px;flex:none;border-radius:14px;overflow:hidden;display:block}
+.cl-ava svg,.cl-pa svg{display:block;width:100%;height:100%}
+.cl-who{flex:1;min-width:0;display:flex;flex-direction:column;padding-left:2px}
+.cl-who b{font-size:16px;line-height:21px;font-weight:700;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl-who span{font-size:11.5px;line-height:16px;color:var(--cl-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl-ib{position:relative;width:40px;height:40px;flex:none;border-radius:20px;display:flex;align-items:center;justify-content:center;background:var(--cl-well);box-shadow:inset 0 0 0 1px var(--cl-line);color:var(--cl-ink)}
+.cl-ib[aria-pressed="true"]{background:var(--cl-sel);box-shadow:inset 0 0 0 1.5px var(--cl-ring)}
+.cl-coin{position:relative;height:44px;flex:none;padding:0 14px 0 8px;box-sizing:border-box;border-radius:22px;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:700;color:var(--cl-ink);font-variant-numeric:tabular-nums}
+.cl-coin-i{width:26px;height:26px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#FFE38A,#FF9FBA 60%,#9FCAFF);color:#2A1840;font-size:13px;font-weight:900}
+.cl-rail{position:absolute;left:12px;top:132px;z-index:3;width:58px;max-height:calc(var(--wos-h,844px) - var(--cl-visn) * 1px - 202px);overflow-y:auto;padding:5px;box-sizing:border-box;border-radius:24px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.cl-ri{position:relative;flex:none;width:48px;min-height:46px;padding:4px 0;box-sizing:border-box;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;line-height:13px;font-weight:600;color:var(--cl-ink2);white-space:nowrap}
+.cl-ri[aria-pressed="true"]{color:var(--cl-ink);background:var(--cl-sel);box-shadow:inset 0 0 0 1px var(--cl-ring)}
+.cl-rsep{display:block;flex:none;width:28px;height:1px;margin:4px 0;background:var(--cl-line)}
+.cl-ppl{position:absolute;right:12px;top:132px;z-index:3;width:58px;max-height:calc(var(--wos-h,844px) - var(--cl-visn) * 1px - 202px);overflow-y:auto;padding:6px 0;box-sizing:border-box;border-radius:24px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.cl-pp{position:relative;flex:none;width:54px;padding:3px 0;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;line-height:13px;font-weight:600;color:var(--cl-ink2)}
+.cl-pa{width:40px;height:40px;border-radius:20px;overflow:hidden;display:block;box-shadow:0 0 0 1px var(--cl-line)}
+.cl-pp[aria-pressed="true"]{color:var(--cl-ink)}
+.cl-pp[aria-pressed="true"] .cl-pa{box-shadow:0 0 0 2px var(--cl-ring),0 4px 12px -4px rgba(0,0,0,.4)}
+.cl-pn{max-width:54px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 人物：照可用的高度縮放（--cl-k）；半身＝以頭為中心放大 */
+.cl-stagebox{position:absolute;left:0;right:0;top:118px;bottom:calc(var(--cl-visn) * 1px + 62px);z-index:1;overflow:hidden;pointer-events:none}
+.cl-fig{position:absolute;left:50%;bottom:4px;width:200px;height:400px;margin-left:-100px;transform:scale(var(--cl-k));transform-origin:50% 100%;transition:transform .55s cubic-bezier(.2,.9,.2,1)}
+.cl-figi{position:absolute;left:0;top:0;width:200px;height:400px;transform-origin:50% 4%;transition:transform .55s cubic-bezier(.2,.9,.2,1)}
+.cl-room[data-zoom="half"] .cl-figi{transform:scale(1.7)}
+.cl-body{display:block;width:200px;height:400px}
+.cl-dot{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:20px;pointer-events:auto;display:flex;align-items:center;justify-content:center;transform:scale(calc(1 / var(--cl-k)));transition:transform .55s cubic-bezier(.2,.9,.2,1)}
+.cl-room[data-zoom="half"] .cl-dot{transform:scale(calc(1 / var(--cl-k) / 1.7))}
+.cl-dot i{display:block;width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.3);box-shadow:0 0 0 1.5px rgba(255,255,255,.95),0 2px 8px rgba(0,0,0,.4);transition:transform .2s}
+.cl-dot[data-on="1"] i{background:#FFFFFF}
+.cl-dot:hover i,.cl-dot:focus-visible i{transform:scale(1.3)}
+.cl-say{position:absolute;z-index:7;left:calc(50% + 30px);top:142px;max-width:118px;pointer-events:none}
+.cl-say>span{display:block;padding:8px 12px;border-radius:16px 16px 16px 5px;font-size:12.5px;line-height:18px;font-weight:600;color:var(--cl-ink);background:var(--cl-glass2)}
+/* 底下的工具列（撤銷、重做、全身／半身、重置、保存） */
+.cl-tool{position:absolute;left:8px;right:8px;bottom:calc(var(--cl-vis) + 8px);z-index:5;display:flex;align-items:center;justify-content:center;gap:8px;pointer-events:none;transform:translateY(var(--cl-drag,0px));transition:bottom .45s cubic-bezier(.2,.9,.2,1),opacity .25s,visibility .25s}
+.cl-tool>*{pointer-events:auto}
+.cl-room[data-sheet="full"] .cl-tool{bottom:calc(var(--cl-visn) * 1px + 8px);opacity:0;visibility:hidden}
+.cl-tb{display:flex;align-items:center;height:54px;padding:0 5px;box-sizing:border-box;border-radius:27px}
+.cl-tbb{position:relative;width:54px;height:46px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;line-height:13px;font-weight:600;color:var(--cl-ink)}
+.cl-tbb[aria-pressed="true"]{background:var(--cl-sel);box-shadow:inset 0 0 0 1px var(--cl-ring)}
+.cl-tbb:disabled{opacity:.36}
+.cl-savew{position:relative;flex:none;display:block}
+.cl-save{height:54px;padding:0 20px 0 16px;border-radius:27px;display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:700;background:var(--cl-pri);color:var(--cl-pri-ink);box-shadow:0 10px 26px -12px rgba(0,0,0,.55)}
+.cl-pop{position:absolute;right:0;bottom:64px;width:212px;padding:6px;box-sizing:border-box;border-radius:22px;display:flex;flex-direction:column;gap:2px;background:var(--cl-glass2)}
+.cl-pop button{height:46px;padding:0 12px;border-radius:16px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:var(--cl-ink);text-align:left}
+.cl-pop button:hover{background:var(--cl-sel)}
+/* 清單抽屜（手機）／右側面板（寬螢幕） */
+.cl-sheet{position:absolute;left:0;right:0;bottom:0;z-index:6;height:calc(var(--wos-h,844px) - 120px);border-radius:28px 28px 0 0;background:var(--cl-glass2);transform:translateY(calc(var(--wos-h,844px) - 120px - var(--cl-vis) + var(--cl-drag,0px)));transition:transform .45s cubic-bezier(.2,.9,.2,1)}
+.cl-sheet[data-drag],.cl-tool[data-drag]{transition:none}
+.cl-grab{position:absolute;left:0;right:0;top:0;height:40px;z-index:2;display:flex;justify-content:center;padding-top:10px;box-sizing:border-box;touch-action:none;cursor:grab;color:var(--cl-ink)}
+.cl-grab i{display:block;width:40px;height:5px;border-radius:3px;background:currentColor;opacity:.32}
+.cl-sh-h{position:absolute;left:18px;right:12px;top:40px;height:44px;display:flex;align-items:center;gap:8px}
+.cl-sh-t{min-width:0;font-size:18px;line-height:24px;font-weight:700;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl-sh-n{flex:none;font-size:12.5px;color:var(--cl-ink2);font-variant-numeric:tabular-nums}
+.cl-hact{display:flex;align-items:center;gap:6px;flex:none}
+.cl-seg{display:flex;padding:3px;border-radius:17px;background:var(--cl-well);box-shadow:inset 0 0 0 1px var(--cl-line)}
+.cl-seg>button{position:relative;height:30px;padding:0 10px;border-radius:15px;font-size:12.5px;font-weight:600;color:var(--cl-ink2)}
+.cl-seg>button[aria-pressed="true"]{color:var(--cl-ink);background:var(--cl-sel);box-shadow:inset 0 0 0 1px var(--cl-ring)}
+.cl-seg>button::after{content:"";position:absolute;inset:-5px 0}
+.cl-link{position:relative;height:36px;padding:0 10px;border-radius:18px;font-size:13px;font-weight:600;color:var(--cl-ink2)}
+.cl-link::after,.cl-pri::after{content:"";position:absolute;inset:-2px 0}
+.cl-pri{position:relative;height:36px;padding:0 14px 0 11px;border-radius:18px;display:flex;align-items:center;gap:5px;font-size:13px;font-weight:700;background:var(--cl-pri);color:var(--cl-pri-ink)}
+.cl-sh-b{position:absolute;left:0;right:0;top:86px;bottom:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 12px calc(var(--wos-h,844px) - 120px - var(--cl-vis) + 28px);box-sizing:border-box}
+.cl-q{position:relative;margin:2px 0 6px}
+.cl-q input{display:block;width:100%;height:42px;box-sizing:border-box;padding:0 40px 0 38px;border:0;outline:0;border-radius:21px;background:var(--cl-well);box-shadow:inset 0 0 0 1px var(--cl-line);font-size:16px;color:var(--cl-ink)}
+.cl-qi{position:absolute;left:13px;top:13px;display:flex;color:var(--cl-ink2);pointer-events:none}
+.cl-qx{position:absolute;right:1px;top:1px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--cl-ink2)}
+.cl-cats{display:flex;gap:2px;overflow-x:auto;margin:0 -12px;padding:4px 12px 6px}
+.cl-cat{position:relative;flex:none;width:60px;display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--cl-ink2)}
+.cl-cati{width:46px;height:46px;border-radius:23px;display:flex;align-items:center;justify-content:center;background:var(--cl-well);box-shadow:inset 0 0 0 1px var(--cl-line);color:var(--cl-ink);transition:background .25s,box-shadow .25s}
+.cl-catn{max-width:60px;font-size:11.5px;line-height:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl-catn em{margin-left:2px;font-style:normal;font-weight:500;font-size:11px;opacity:.8}
+.cl-cat[aria-pressed="true"]{color:var(--cl-ink)}
+.cl-cat[aria-pressed="true"] .cl-cati{background:var(--cl-sel);box-shadow:inset 0 0 0 1.5px var(--cl-ring)}
+.cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:6px}
+.cl-it{position:relative;min-width:0}
+.cl-itb{display:flex;flex-direction:column;width:100%;padding:4px 4px 8px;box-sizing:border-box;border-radius:18px;background:var(--cl-card);box-shadow:inset 0 0 0 1px var(--cl-line);text-align:center;color:var(--cl-ink)}
+.cl-itb[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--cl-ring),0 8px 18px -10px rgba(0,0,0,.45)}
+.cl-itg{display:flex;align-items:center;justify-content:center;height:116px;border-radius:14px;overflow:hidden}
+.cl-lkg{background:var(--cl-well)}
+.cl-itn{display:block;padding:6px 2px 0;font-size:12px;line-height:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl-its{display:block;font-size:11px;line-height:14px;color:var(--cl-ink2)}
+.cl-chk{position:absolute;left:9px;top:9px;width:22px;height:22px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:var(--cl-pri);color:var(--cl-pri-ink);box-shadow:0 2px 6px rgba(0,0,0,.25);pointer-events:none}
+.cl-badge{position:absolute;left:9px;top:98px;height:18px;max-width:calc(100% - 52px);padding:0 6px;box-sizing:border-box;border-radius:9px;font-size:11px;line-height:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--cl-glass2);color:var(--cl-ink);pointer-events:none}
+.cl-fav,.cl-inf{position:absolute;right:6px;width:32px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;color:var(--cl-ink);background:var(--cl-glass2)}
+.cl-fav{top:6px}.cl-inf{top:86px}.cl-inf-t{top:6px}
+.cl-fav::after,.cl-inf::after{content:"";position:absolute;inset:-4px}
+.cl-empty{padding:28px 10px;text-align:center;font-size:13px;line-height:20px;color:var(--cl-ink2)}
+.cl-note{margin:2px 4px 8px;font-size:12.5px;line-height:19px;color:var(--cl-ink2)}
+.cl-week{display:flex;justify-content:space-between;margin:2px 0 8px;padding:10px 6px;border-radius:18px;background:var(--cl-card);box-shadow:inset 0 0 0 1px var(--cl-line)}
+.cl-wd{display:flex;flex-direction:column;align-items:center;gap:4px;width:38px;font-size:11px;line-height:14px;font-weight:600}
+.cl-wd i{display:block;width:24px;height:24px;border-radius:12px}
+.cl-rows{display:flex;flex-direction:column;gap:6px;margin-top:16px}
+.cl-rowsT{margin:0 4px 2px;font-size:13px;line-height:18px;font-weight:700;color:var(--cl-ink2)}
+.cl-row{border-radius:16px;background:var(--cl-card);box-shadow:inset 0 0 0 1px var(--cl-line);overflow:hidden}
+.cl-rowh{width:100%;height:48px;padding:0 14px;box-sizing:border-box;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:var(--cl-ink);text-align:left}
+.cl-rowh em{margin-left:auto;font-style:normal;font-size:13px;font-weight:600;color:var(--cl-ink2);font-variant-numeric:tabular-nums}
+.cl-chev{flex:none;color:var(--cl-ink2);transition:transform .3s}
+.cl-row[data-open="true"] .cl-chev{transform:rotate(180deg)}
+.cl-rowb{display:flex;flex-direction:column;gap:6px;padding:0 12px 12px}
+.cl-wi{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 4px 0 12px;border-radius:12px;background:var(--cl-well);font-size:13px}
+.cl-wi i{width:14px;height:14px;flex:none;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.cl-wi span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl-wi-none{color:var(--cl-ink2)}
+.cl-mini{position:relative;flex:none;height:34px;padding:0 12px;border-radius:17px;font-size:12.5px;font-weight:600;background:var(--cl-sel);color:var(--cl-ink);box-shadow:inset 0 0 0 1px var(--cl-line)}
+.cl-mini::after{content:"";position:absolute;inset:-3px 0}
+.cl-mini-w{align-self:flex-start;height:36px}
+/* 平板橫放、電腦：左欄＋中間人物＋右邊面板 */
+@container clroot (min-width:680px){
+  .cl-top{padding:12px 16px 0}
+  .cl-tabs{flex:0 1 440px;margin:0 auto;transform:translateX(-26px)}
+  .cl-room{--cl-pw:min(328px,40%);--cl-k:clamp(.85,calc((var(--wos-vh,844) - 186) / 400),1.6)}
+  .cl-head{left:16px;right:16px;top:70px;display:block;pointer-events:none}
+  .cl-head>*{pointer-events:auto}
+  .cl-card{width:252px}
+  .cl-coin{position:absolute;right:0;top:-58px}
+  .cl-ppl{left:16px;right:auto;top:136px;width:252px;max-height:none;flex-direction:row;justify-content:space-around;padding:6px 4px}
+  .cl-rail{left:16px;top:226px;width:150px;max-height:calc(var(--wos-h,844px) - 242px);align-items:stretch;padding:6px}
+  .cl-ri{width:auto;min-height:44px;flex-direction:row;justify-content:flex-start;gap:12px;padding:0 14px;font-size:13.5px;line-height:18px}
+  .cl-rsep{width:auto;margin:4px 10px}
+  .cl-stagebox{left:160px;right:calc(var(--cl-pw) + 20px);top:60px;bottom:84px}
+  .cl-say{left:calc(160px + (100% - 180px - var(--cl-pw)) / 2 + 44px);top:118px;max-width:170px}
+  .cl-tool,.cl-room[data-sheet] .cl-tool{left:160px;right:calc(var(--cl-pw) + 20px);bottom:16px;transform:none;opacity:1;visibility:visible}
+  .cl-sheet{left:auto;right:16px;top:70px;bottom:16px;width:var(--cl-pw);height:auto;border-radius:28px;transform:none;transition:none}
+  .cl-tbb{width:48px}
+  .cl-save{padding:0 18px 0 14px}
+  .cl-grab{display:none}
+  .cl-sh-h{top:8px}
+  .cl-sh-b{top:56px;padding:2px 12px 20px}
+}
+html.wk-lite .cl-glass{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--cl-glass2)}
+@media (prefers-reduced-motion:reduce){.cl-room,.cl-room *,.cl-top *{transition:none!important;animation:none!important}}
 </style>
 </helmet>
 <div id="croot" sc-camel-on-pointer-move="{{rootMove}}" sc-camel-on-pointer-up="{{rootUp}}" sc-camel-on-pointer-cancel="{{rootUp}}" style="position: relative; width: 390px; height: 844px; overflow: hidden; font-family: 'Noto Sans TC', -apple-system, 'PingFang TC', sans-serif; color: var(--wk-ink, #EAF1FF); background: radial-gradient(80% 45% at 85% 0%, rgba(126,96,255,.24), rgba(126,96,255,0) 70%), radial-gradient(70% 40% at 0% 30%, rgba(64,196,255,.12), rgba(64,196,255,0) 70%), radial-gradient(90% 50% at 50% 110%, rgba(74,112,255,.2), rgba(74,112,255,0) 70%), linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%)">
-  <svg aria-hidden="true" width="390" height="844" style="position: absolute; left: 0; top: 0; pointer-events: none"><path d="M-0.3 819.9a0.43 0.43 0 1 0 0.86 0a0.43 0.43 0 1 0 -0.86 0ZM119.5 199.7a0.82 0.82 0 1 0 1.64 0a0.82 0.82 0 1 0 -1.64 0ZM192.0 827.0a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0ZM209.3 274.8a0.77 0.77 0 1 0 1.54 0a0.77 0.77 0 1 0 -1.54 0ZM15.1 702.5a0.98 0.98 0 1 0 1.96 0a0.98 0.98 0 1 0 -1.96 0ZM28.2 481.9a0.69 0.69 0 1 0 1.38 0a0.69 0.69 0 1 0 -1.38 0ZM124.7 458.0a0.49 0.49 0 1 0 0.98 0a0.49 0.49 0 1 0 -0.98 0ZM155.0 182.1a0.62 0.62 0 1 0 1.24 0a0.62 0.62 0 1 0 -1.24 0ZM329.3 782.6a1.01 1.01 0 1 0 2.02 0a1.01 1.01 0 1 0 -2.02 0ZM256.0 40.5a0.51 0.51 0 1 0 1.02 0a0.51 0.51 0 1 0 -1.02 0ZM95.3 334.6a1.04 1.04 0 1 0 2.08 0a1.04 1.04 0 1 0 -2.08 0ZM200.4 10.4a0.68 0.68 0 1 0 1.36 0a0.68 0.68 0 1 0 -1.36 0ZM205.9 75.8a0.77 0.77 0 1 0 1.54 0a0.77 0.77 0 1 0 -1.54 0ZM141.1 78.5a0.45 0.45 0 1 0 0.9 0a0.45 0.45 0 1 0 -0.9 0ZM116.6 783.1a0.77 0.77 0 1 0 1.54 0a0.77 0.77 0 1 0 -1.54 0ZM331.4 402.3a1.02 1.02 0 1 0 2.04 0a1.02 1.02 0 1 0 -2.04 0ZM176.1 109.6a0.84 0.84 0 1 0 1.68 0a0.84 0.84 0 1 0 -1.68 0ZM123.9 508.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0ZM15.1 696.2a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM224.0 158.7a0.55 0.55 0 1 0 1.1 0a0.55 0.55 0 1 0 -1.1 0ZM368.5 624.3a0.65 0.65 0 1 0 1.3 0a0.65 0.65 0 1 0 -1.3 0ZM353.9 246.5a0.53 0.53 0 1 0 1.06 0a0.53 0.53 0 1 0 -1.06 0ZM40.6 682.7a0.56 0.56 0 1 0 1.12 0a0.56 0.56 0 1 0 -1.12 0ZM353.7 453.6a0.65 0.65 0 1 0 1.3 0a0.65 0.65 0 1 0 -1.3 0ZM266.8 364.9a0.45 0.45 0 1 0 0.9 0a0.45 0.45 0 1 0 -0.9 0ZM239.2 735.9a0.86 0.86 0 1 0 1.72 0a0.86 0.86 0 1 0 -1.72 0ZM139.5 692.8a1.01 1.01 0 1 0 2.02 0a1.01 1.01 0 1 0 -2.02 0ZM250.6 709.8a0.74 0.74 0 1 0 1.48 0a0.74 0.74 0 1 0 -1.48 0ZM6.3 308.7a0.41 0.41 0 1 0 0.82 0a0.41 0.41 0 1 0 -0.82 0ZM173.8 819.7a0.47 0.47 0 1 0 0.94 0a0.47 0.47 0 1 0 -0.94 0ZM139.3 198.4a0.82 0.82 0 1 0 1.64 0a0.82 0.82 0 1 0 -1.64 0ZM78.4 277.7a0.99 0.99 0 1 0 1.98 0a0.99 0.99 0 1 0 -1.98 0ZM327.1 506.5a0.59 0.59 0 1 0 1.18 0a0.59 0.59 0 1 0 -1.18 0ZM5.2 402.7a0.96 0.96 0 1 0 1.92 0a0.96 0.96 0 1 0 -1.92 0ZM86.2 381.0a0.5 0.5 0 1 0 1.0 0a0.5 0.5 0 1 0 -1.0 0ZM115.2 445.2a0.93 0.93 0 1 0 1.86 0a0.93 0.93 0 1 0 -1.86 0ZM126.2 354.0a0.84 0.84 0 1 0 1.68 0a0.84 0.84 0 1 0 -1.68 0ZM256.7 331.6a0.55 0.55 0 1 0 1.1 0a0.55 0.55 0 1 0 -1.1 0ZM44.9 530.1a0.73 0.73 0 1 0 1.46 0a0.73 0.73 0 1 0 -1.46 0ZM106.5 742.4a1.04 1.04 0 1 0 2.08 0a1.04 1.04 0 1 0 -2.08 0ZM320.3 466.9a0.51 0.51 0 1 0 1.02 0a0.51 0.51 0 1 0 -1.02 0ZM372.6 358.2a0.83 0.83 0 1 0 1.66 0a0.83 0.83 0 1 0 -1.66 0ZM275.5 603.7a0.81 0.81 0 1 0 1.62 0a0.81 0.81 0 1 0 -1.62 0ZM322.8 8.9a0.79 0.79 0 1 0 1.58 0a0.79 0.79 0 1 0 -1.58 0ZM376.7 94.0a0.71 0.71 0 1 0 1.42 0a0.71 0.71 0 1 0 -1.42 0ZM213.3 410.4a0.97 0.97 0 1 0 1.94 0a0.97 0.97 0 1 0 -1.94 0Z" fill="#FFFFFF" opacity=".42"></path></svg>
+  <svg class="cl-stars" aria-hidden="true" width="390" height="844" style="position: absolute; left: 0; top: 0; pointer-events: none"><path d="M-0.3 819.9a0.43 0.43 0 1 0 0.86 0a0.43 0.43 0 1 0 -0.86 0ZM119.5 199.7a0.82 0.82 0 1 0 1.64 0a0.82 0.82 0 1 0 -1.64 0ZM192.0 827.0a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0ZM209.3 274.8a0.77 0.77 0 1 0 1.54 0a0.77 0.77 0 1 0 -1.54 0ZM15.1 702.5a0.98 0.98 0 1 0 1.96 0a0.98 0.98 0 1 0 -1.96 0ZM28.2 481.9a0.69 0.69 0 1 0 1.38 0a0.69 0.69 0 1 0 -1.38 0ZM124.7 458.0a0.49 0.49 0 1 0 0.98 0a0.49 0.49 0 1 0 -0.98 0ZM155.0 182.1a0.62 0.62 0 1 0 1.24 0a0.62 0.62 0 1 0 -1.24 0ZM329.3 782.6a1.01 1.01 0 1 0 2.02 0a1.01 1.01 0 1 0 -2.02 0ZM256.0 40.5a0.51 0.51 0 1 0 1.02 0a0.51 0.51 0 1 0 -1.02 0ZM95.3 334.6a1.04 1.04 0 1 0 2.08 0a1.04 1.04 0 1 0 -2.08 0ZM200.4 10.4a0.68 0.68 0 1 0 1.36 0a0.68 0.68 0 1 0 -1.36 0ZM205.9 75.8a0.77 0.77 0 1 0 1.54 0a0.77 0.77 0 1 0 -1.54 0ZM141.1 78.5a0.45 0.45 0 1 0 0.9 0a0.45 0.45 0 1 0 -0.9 0ZM116.6 783.1a0.77 0.77 0 1 0 1.54 0a0.77 0.77 0 1 0 -1.54 0ZM331.4 402.3a1.02 1.02 0 1 0 2.04 0a1.02 1.02 0 1 0 -2.04 0ZM176.1 109.6a0.84 0.84 0 1 0 1.68 0a0.84 0.84 0 1 0 -1.68 0ZM123.9 508.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0ZM15.1 696.2a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM224.0 158.7a0.55 0.55 0 1 0 1.1 0a0.55 0.55 0 1 0 -1.1 0ZM368.5 624.3a0.65 0.65 0 1 0 1.3 0a0.65 0.65 0 1 0 -1.3 0ZM353.9 246.5a0.53 0.53 0 1 0 1.06 0a0.53 0.53 0 1 0 -1.06 0ZM40.6 682.7a0.56 0.56 0 1 0 1.12 0a0.56 0.56 0 1 0 -1.12 0ZM353.7 453.6a0.65 0.65 0 1 0 1.3 0a0.65 0.65 0 1 0 -1.3 0ZM266.8 364.9a0.45 0.45 0 1 0 0.9 0a0.45 0.45 0 1 0 -0.9 0ZM239.2 735.9a0.86 0.86 0 1 0 1.72 0a0.86 0.86 0 1 0 -1.72 0ZM139.5 692.8a1.01 1.01 0 1 0 2.02 0a1.01 1.01 0 1 0 -2.02 0ZM250.6 709.8a0.74 0.74 0 1 0 1.48 0a0.74 0.74 0 1 0 -1.48 0ZM6.3 308.7a0.41 0.41 0 1 0 0.82 0a0.41 0.41 0 1 0 -0.82 0ZM173.8 819.7a0.47 0.47 0 1 0 0.94 0a0.47 0.47 0 1 0 -0.94 0ZM139.3 198.4a0.82 0.82 0 1 0 1.64 0a0.82 0.82 0 1 0 -1.64 0ZM78.4 277.7a0.99 0.99 0 1 0 1.98 0a0.99 0.99 0 1 0 -1.98 0ZM327.1 506.5a0.59 0.59 0 1 0 1.18 0a0.59 0.59 0 1 0 -1.18 0ZM5.2 402.7a0.96 0.96 0 1 0 1.92 0a0.96 0.96 0 1 0 -1.92 0ZM86.2 381.0a0.5 0.5 0 1 0 1.0 0a0.5 0.5 0 1 0 -1.0 0ZM115.2 445.2a0.93 0.93 0 1 0 1.86 0a0.93 0.93 0 1 0 -1.86 0ZM126.2 354.0a0.84 0.84 0 1 0 1.68 0a0.84 0.84 0 1 0 -1.68 0ZM256.7 331.6a0.55 0.55 0 1 0 1.1 0a0.55 0.55 0 1 0 -1.1 0ZM44.9 530.1a0.73 0.73 0 1 0 1.46 0a0.73 0.73 0 1 0 -1.46 0ZM106.5 742.4a1.04 1.04 0 1 0 2.08 0a1.04 1.04 0 1 0 -2.08 0ZM320.3 466.9a0.51 0.51 0 1 0 1.02 0a0.51 0.51 0 1 0 -1.02 0ZM372.6 358.2a0.83 0.83 0 1 0 1.66 0a0.83 0.83 0 1 0 -1.66 0ZM275.5 603.7a0.81 0.81 0 1 0 1.62 0a0.81 0.81 0 1 0 -1.62 0ZM322.8 8.9a0.79 0.79 0 1 0 1.58 0a0.79 0.79 0 1 0 -1.58 0ZM376.7 94.0a0.71 0.71 0 1 0 1.42 0a0.71 0.71 0 1 0 -1.42 0ZM213.3 410.4a0.97 0.97 0 1 0 1.94 0a0.97 0.97 0 1 0 -1.94 0Z" fill="#FFFFFF" opacity=".42"></path></svg>
 
-  <div class="tabp" style="opacity: {{tv.home.op}}; visibility: {{tv.home.v}}; transform: {{tv.home.t}}; pointer-events: {{tv.home.pe}}">
-    <div id="vhome" class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 14px 16px 120px; box-sizing: border-box">
-      <div style="display: flex; align-items: center; gap: 8px">
-        <a href="Home.dc.html" class="gls tap rb" aria-label="回主畫面"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15 6l-6 6 6 6"></path></svg></a>
-        <span style="flex: 1"></span>
-        <a href="Wallet.dc.html" class="gls tap" aria-label="虹幣餘額，打開錢包" style="height: 42px; padding: 0 14px 0 8px; border-radius: 21px; display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 800"><span aria-hidden="true" style="width: 26px; height: 26px; border-radius: 13px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #FFE38A, #FF9FBA 60%, #9FCAFF); color: #2A1840; font-size: 13px; font-weight: 900">◈</span>{{coinsT}}</a>
-        <button sc-camel-on-click="{{hm.imp}}" class="pbtn rb" aria-label="拍照匯入衣服"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4zM12 10.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"></path></svg></button>
-      </div>
-      <h1 class="gt" style="margin: 14px 0 0; font-family: 'Noto Serif TC', serif; font-size: 32px; line-height: 38px">衣櫃</h1>
-      
-
-      <div class="gc" style="position: relative; margin-top: 16px; padding: 14px; border-radius: 26px; display: flex; gap: 14px; overflow: hidden">
-        
-        <span style="position: relative; width: 106px; height: 190px; flex: none; border-radius: 20px; display: flex; align-items: flex-end; justify-content: center; background: radial-gradient(70% 50% at 50% 30%, rgba(159,202,255,.26), rgba(159,202,255,0) 70%), var(--wk-surface-2, rgba(255,255,255,.04)); box-shadow: inset 0 0 0 1px var(--wk-line, rgba(190,215,255,.12))"><span class="breathe" style="display: block; margin-bottom: 6px"><span class="stg" style="width: {{hm.st.w}}px; height: {{hm.st.h}}px"><span class="stgi" style="transform: scale({{hm.st.k}})"><svg class="stgb" sc-camel-view-box="0 0 200 400" aria-hidden="true"><ellipse cx="100" cy="397" rx="54" ry="5" fill="rgba(0,0,0,.3)"></ellipse><path d="{{hm.st.back}}" fill="{{hm.st.hairC}}"></path><path d="M93 72L107 72L108 100L92 100ZM64 102C70 98 84 96 92 96L108 96C116 96 130 98 136 102C144 106 146 120 147 140L150 226C150 232 142 234 141 228L136 150L132 196L134 214C134 260 130 330 128 368L126 386L104 386L102 368L101 236L99 236L98 368L96 386L74 386L72 368C70 330 66 260 66 214L68 196L64 150L59 228C58 234 50 232 50 226L53 140C54 120 56 106 64 102ZM74 384L96 384L98 394L70 394ZM104 384L126 384L130 394L102 394Z" fill="{{hm.st.skin}}"></path><path d="M70 102C80 106 120 106 130 102L132 198L68 198Z" fill="#ECEEF4" opacity="{{hm.st.baseTop}}"></path><path d="M68 196L132 196L134 238L102 238L100 226L98 238L66 238Z" fill="#C9CEDB" opacity="{{hm.st.baseBot}}"></path><circle cx="100" cy="50" r="28" fill="{{hm.st.skin}}"></circle><ellipse cx="84" cy="60" rx="5" ry="3" fill="#FF9FB0" opacity=".5"></ellipse><ellipse cx="116" cy="60" rx="5" ry="3" fill="#FF9FB0" opacity=".5"></ellipse><ellipse cx="89" cy="51" rx="2.6" ry="3.2" fill="#2A2433"></ellipse><ellipse cx="111" cy="51" rx="2.6" ry="3.2" fill="#2A2433"></ellipse><path d="{{hm.st.mouth}}" fill="{{hm.st.mouthF}}" stroke="#9A4A55" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{hm.st.front}}" fill="{{hm.st.hairC}}"></path><path d="{{hm.st.glasses}}" fill="none" stroke="#2A2433" stroke-width="1.6" opacity="{{hm.st.gl}}"></path></svg><sc-for list="{{hm.st.layers}}" as="la" hint-placeholder-count="3"><span class="stgl" style="left: {{la.x}}px; top: {{la.y}}px"><span class="gm" style="width: {{la.gw}}px; height: {{la.gh}}px"><sc-if value="{{la.isSvg}}" hint-placeholder-val="{{true}}"><span class="gmf" style="width: {{la.gw}}px; height: {{la.gh}}px; clip-path: path('{{la.cp}}'); -webkit-clip-path: path('{{la.cp}}'); background: {{la.bg}}"></span><svg class="gms" sc-camel-view-box="0 0 100 100" sc-camel-preserve-aspect-ratio="none" aria-hidden="true"><path d="{{la.d}}" fill="none" stroke="{{la.edge}}" stroke-width="1.5" stroke-linejoin="round"></path><path d="{{la.det}}" fill="none" stroke="{{la.detC}}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{la.prt}}" transform="{{la.pt}}" fill="{{la.prtC}}"></path></svg></sc-if><sc-if value="{{la.isPhoto}}" hint-placeholder-val="{{false}}"><span class="gmp" style="background: {{la.photo}}"></span></sc-if></span></span></sc-for><svg class="stgb" sc-camel-view-box="0 0 200 400" aria-hidden="true" style="pointer-events: none"><path d="{{hm.st.strap}}" fill="none" stroke="{{hm.st.strapC}}" stroke-width="2.6" stroke-linecap="round"></path></svg></span></span></span></span>
-        <div style="position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column">
-          
-          <b style="margin-top: 4px; font-size: 19px; font-family: 'Noto Serif TC', serif">今日穿搭</b>
-          <span style="margin-top: 2px; font-size: 12px; color: var(--wk-ink-3, #8C9BC2)">{{hm.date}}</span>
-          <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 10px">
-            <sc-for list="{{hm.worn}}" as="w" hint-placeholder-count="3"><span style="display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12.5px; color: var(--wk-ink, #DCE6FF)"><i style="width: 9px; height: 9px; flex: none; border-radius: 3px; background: {{w.c}}; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35)"></i><span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{w.n}}</span></span></sc-for>
-            <sc-if value="{{hm.noWorn}}" hint-placeholder-val="{{false}}"><span style="font-size: 12.5px; line-height: 19px; color: var(--wk-ink-3, #8C9BC2)">今天還沒選，去試穿間挑一套吧</span></sc-if>
-          </div>
-          <span style="flex: 1"></span>
-          <div style="display: flex; gap: 6px; margin-top: 10px">
-            <button sc-camel-on-click="{{hm.tryon}}" class="gbtn" style="flex: 1; height: 38px; border-radius: 19px; font-size: 12.5px; font-weight: 800">試穿間</button>
-            <button sc-camel-on-click="{{hm.ai}}" class="pbtn" style="flex: 1; height: 38px; border-radius: 19px; font-size: 12.5px; font-weight: 900">AI 換一套</button>
-          </div>
+  <div class="tabp cl-room" id="clroom" data-sheet="{{rm.sheetSt}}" data-zoom="{{rm.zoom}}" data-who="{{rm.whoK}}" style="opacity: {{tv.home.op}}; visibility: {{tv.home.v}}; transform: {{tv.home.t}}; pointer-events: {{tv.home.pe}}">
+    <div class="cl-stagebox">
+      <div class="cl-fig">
+        <div class="cl-figi">
+          <span class="breathe cl-body"><span class="stg" style="width: {{rm.st.w}}px; height: {{rm.st.h}}px"><span class="stgi" style="transform: scale({{rm.st.k}})"><svg class="stgb" sc-camel-view-box="0 0 200 400" aria-hidden="true"><ellipse cx="100" cy="397" rx="54" ry="5" fill="rgba(0,0,0,.3)"></ellipse><path d="{{rm.st.back}}" fill="{{rm.st.hairC}}"></path><path d="M93 72L107 72L108 100L92 100ZM64 102C70 98 84 96 92 96L108 96C116 96 130 98 136 102C144 106 146 120 147 140L150 226C150 232 142 234 141 228L136 150L132 196L134 214C134 260 130 330 128 368L126 386L104 386L102 368L101 236L99 236L98 368L96 386L74 386L72 368C70 330 66 260 66 214L68 196L64 150L59 228C58 234 50 232 50 226L53 140C54 120 56 106 64 102ZM74 384L96 384L98 394L70 394ZM104 384L126 384L130 394L102 394Z" fill="{{rm.st.skin}}"></path><path d="M70 102C80 106 120 106 130 102L132 198L68 198Z" fill="#ECEEF4" opacity="{{rm.st.baseTop}}"></path><path d="M68 196L132 196L134 238L102 238L100 226L98 238L66 238Z" fill="#C9CEDB" opacity="{{rm.st.baseBot}}"></path><circle cx="100" cy="50" r="28" fill="{{rm.st.skin}}"></circle><ellipse cx="84" cy="60" rx="5" ry="3" fill="#FF9FB0" opacity=".5"></ellipse><ellipse cx="116" cy="60" rx="5" ry="3" fill="#FF9FB0" opacity=".5"></ellipse><ellipse cx="89" cy="51" rx="2.6" ry="3.2" fill="#2A2433"></ellipse><ellipse cx="111" cy="51" rx="2.6" ry="3.2" fill="#2A2433"></ellipse><path d="{{rm.st.mouth}}" fill="{{rm.st.mouthF}}" stroke="#9A4A55" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{rm.st.front}}" fill="{{rm.st.hairC}}"></path><path d="{{rm.st.glasses}}" fill="none" stroke="#2A2433" stroke-width="1.6" opacity="{{rm.st.gl}}"></path></svg><sc-for list="{{rm.st.layers}}" as="lr" hint-placeholder-count="3"><span class="stgl" style="left: {{lr.x}}px; top: {{lr.y}}px"><span class="gm" style="width: {{lr.gw}}px; height: {{lr.gh}}px"><sc-if value="{{lr.isSvg}}" hint-placeholder-val="{{true}}"><span class="gmf" style="width: {{lr.gw}}px; height: {{lr.gh}}px; clip-path: path('{{lr.cp}}'); -webkit-clip-path: path('{{lr.cp}}'); background: {{lr.bg}}"></span><svg class="gms" sc-camel-view-box="0 0 100 100" sc-camel-preserve-aspect-ratio="none" aria-hidden="true"><path d="{{lr.d}}" fill="none" stroke="{{lr.edge}}" stroke-width="1.5" stroke-linejoin="round"></path><path d="{{lr.det}}" fill="none" stroke="{{lr.detC}}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{lr.prt}}" transform="{{lr.pt}}" fill="{{lr.prtC}}"></path></svg></sc-if><sc-if value="{{lr.isPhoto}}" hint-placeholder-val="{{false}}"><span class="gmp" style="background: {{lr.photo}}"></span></sc-if></span></span></sc-for><svg class="stgb" sc-camel-view-box="0 0 200 400" aria-hidden="true" style="pointer-events: none"><path d="{{rm.st.strap}}" fill="none" stroke="{{rm.st.strapC}}" stroke-width="2.6" stroke-linecap="round"></path></svg></span></span></span>
+          <sc-for list="{{rm.dots}}" as="dt" hint-placeholder-count="5"><button sc-camel-on-click="{{dt.go}}" aria-label="{{dt.lbl}}" data-on="{{dt.on}}" class="cl-dot" style="left: {{dt.x}}px; top: {{dt.y}}px"><i></i></button></sc-for>
         </div>
       </div>
+    </div>
 
-      <div style="display: flex; justify-content: space-between; margin-top: 14px; padding: 0 4px">
-        <sc-for list="{{hm.week}}" as="d" hint-placeholder-count="7"><span style="display: flex; flex-direction: column; align-items: center; gap: 5px; width: 40px"><span style="font-size: 10.5px; font-weight: 800; color: {{d.tc}}">{{d.w}}</span><span style="width: 28px; height: 28px; border-radius: 14px; background: {{d.bg}}; box-shadow: {{d.ring}}"></span><span style="font-size: 10.5px; color: {{d.tc}}">{{d.d}}</span></span></sc-for>
+    <div class="cl-head">
+      <div class="cl-card cl-glass">
+        <span class="cl-ava" aria-hidden="true" style="background: {{rm.avaBg}}"><svg sc-camel-view-box="62 12 76 76"><path d="{{rm.h.back}}" fill="{{rm.h.hairC}}"></path><path d="M89 70h22v22H89z" fill="{{rm.h.skin}}"></path><circle cx="100" cy="50" r="28" fill="{{rm.h.skin}}"></circle><ellipse cx="84" cy="60" rx="5" ry="3" fill="#FF9FB0" opacity=".5"></ellipse><ellipse cx="116" cy="60" rx="5" ry="3" fill="#FF9FB0" opacity=".5"></ellipse><ellipse cx="89" cy="51" rx="2.6" ry="3.2" fill="#2A2433"></ellipse><ellipse cx="111" cy="51" rx="2.6" ry="3.2" fill="#2A2433"></ellipse><path d="{{rm.h.mouth}}" fill="{{rm.h.mouthF}}" stroke="#9A4A55" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{rm.h.front}}" fill="{{rm.h.hairC}}"></path><path d="{{rm.h.glasses}}" fill="none" stroke="#2A2433" stroke-width="1.6" opacity="{{rm.h.gl}}"></path></svg></span>
+        <span class="cl-who"><b>{{rm.name}}</b><span>{{rm.sub}}</span></span>
+        <button sc-camel-on-click="{{rm.edit}}" aria-label="{{rm.editL}}" class="cl-ib"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"></path></svg></button>
+        <button sc-camel-on-click="{{rm.shuffle}}" disabled="{{rm.busy}}" aria-label="{{rm.shufL}}" class="cl-ib"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3c4 0 6 10 10 10h3M17 14l3 3-3 3M4 17h3c1.6 0 2.8-1.2 3.8-2.8M13.2 9.8C14.2 8.2 15.4 7 17 7h3M17 4l3 3-3 3"></path></svg></button>
       </div>
+      <a href="Wallet.dc.html" class="cl-coin cl-glass tap" aria-label="虹幣餘額，打開錢包"><span aria-hidden="true" class="cl-coin-i">◈</span>{{coinsT}}</a>
+    </div>
 
-      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px">
-        <sc-for list="{{hm.tools}}" as="t" hint-placeholder-count="4"><button sc-camel-on-click="{{t.go}}" class="gc" style="height: 82px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; font-size: 11.5px; font-weight: 800; color: var(--wk-ink, #DCE6FF)"><span style="width: 36px; height: 36px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: {{t.bg}}; color: {{t.c}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.ic}}"></path></svg></span>{{t.n}}</button></sc-for>
-      </div>
+    <div class="cl-rail cl-glass ns" data-wk-capsule="cl-rail" role="group" aria-label="衣櫃功能">
+      <sc-for list="{{rm.rail}}" as="ra" hint-placeholder-count="2"><button sc-camel-on-click="{{ra.go}}" aria-pressed="{{ra.on}}" class="cl-ri"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ra.ic}}"></path></svg><span>{{ra.n}}</span></button></sc-for>
+      <i class="cl-rsep" aria-hidden="true"></i>
+      <sc-for list="{{rm.tools}}" as="rt" hint-placeholder-count="4"><button sc-camel-on-click="{{rt.go}}" class="cl-ri"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{rt.ic}}"></path></svg><span>{{rt.n}}</span></button></sc-for>
+    </div>
 
-      <div style="position: relative; margin-top: 18px">
-        <span aria-hidden="true" style="position: absolute; left: 14px; top: 12px; display: flex; color: var(--wk-ink-3, #7889B0)"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM16 16l4 4"></path></svg></span>
-        <input value="{{hm.q}}" sc-camel-on-input="{{hm.onQ}}" placeholder="搜尋名稱、顏色或風格" aria-label="搜尋衣櫃" style="display: block; width: 100%; height: 42px; box-sizing: border-box; padding: 0 40px; border: 0; outline: 0; border-radius: 21px; background: var(--wk-surface-2, rgba(255,255,255,.07)); box-shadow: inset 0 0 0 1px var(--wk-line, rgba(190,215,255,.16)); font-size: 14px">
-        <sc-if value="{{hm.hasQ}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{hm.clearQ}}" aria-label="清除搜尋" style="position: absolute; right: 6px; top: 6px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; color: var(--wk-ink-2, #AEBCDC)"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if>
+    <div class="cl-ppl cl-glass" role="group" aria-label="幫誰換裝">
+      <sc-for list="{{rm.ppl}}" as="pe" hint-placeholder-count="4"><button sc-camel-on-click="{{pe.go}}" aria-pressed="{{pe.on}}" aria-label="{{pe.lbl}}" class="cl-pp"><span class="cl-pa" aria-hidden="true" style="background: {{pe.bg}}"><svg sc-camel-view-box="62 12 76 76"><path d="{{pe.h.back}}" fill="{{pe.h.hairC}}"></path><path d="M89 70h22v22H89z" fill="{{pe.h.skin}}"></path><circle cx="100" cy="50" r="28" fill="{{pe.h.skin}}"></circle><ellipse cx="84" cy="60" rx="5" ry="3" fill="#FF9FB0" opacity=".5"></ellipse><ellipse cx="116" cy="60" rx="5" ry="3" fill="#FF9FB0" opacity=".5"></ellipse><ellipse cx="89" cy="51" rx="2.6" ry="3.2" fill="#2A2433"></ellipse><ellipse cx="111" cy="51" rx="2.6" ry="3.2" fill="#2A2433"></ellipse><path d="{{pe.h.mouth}}" fill="{{pe.h.mouthF}}" stroke="#9A4A55" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{pe.h.front}}" fill="{{pe.h.hairC}}"></path><path d="{{pe.h.glasses}}" fill="none" stroke="#2A2433" stroke-width="1.6" opacity="{{pe.h.gl}}"></path></svg></span><span class="cl-pn">{{pe.n}}</span></button></sc-for>
+    </div>
+
+    <sc-if value="{{rm.hasSay}}" hint-placeholder-val="{{false}}"><div class="cl-say" role="status"><span class="say cl-glass">{{rm.say}}</span></div></sc-if>
+
+    <div class="cl-tool">
+      <div class="cl-tb cl-glass" role="group" aria-label="換裝工具">
+        <button sc-camel-on-click="{{rm.undo}}" disabled="{{rm.noUndo}}" class="cl-tbb" aria-label="撤銷上一步"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg><span>撤銷</span></button>
+        <button sc-camel-on-click="{{rm.redo}}" disabled="{{rm.noRedo}}" class="cl-tbb" aria-label="重做"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"></path></svg><span>重做</span></button>
+        <button sc-camel-on-click="{{rm.zoomGo}}" aria-pressed="{{rm.zoomOn}}" class="cl-tbb" aria-label="{{rm.zoomL}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{rm.zoomIc}}"></path></svg><span>{{rm.zoomT}}</span></button>
+        <button sc-camel-on-click="{{rm.reset}}" disabled="{{rm.noReset}}" class="cl-tbb" aria-label="{{rm.resetL}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4.5H9"></path></svg><span>重置</span></button>
       </div>
-      <div class="hscroll ns wk-cap-soft" data-wk-capsule="cl-cats" style="margin-top: 12px">
-        <sc-for list="{{hm.cats}}" as="c" hint-placeholder-count="6"><button sc-camel-on-click="{{c.go}}" aria-pressed="{{c.on}}" class="chip" style="display: flex; align-items: center; gap: 5px; background: {{c.bg}}; color: {{c.c}}; box-shadow: inset 0 0 0 1px {{c.ring}}">{{c.n}}<span style="font-size: 10.5px; opacity: .72">{{c.cnt}}</span></button></sc-for>
-        <button sc-camel-on-click="{{hm.manage}}" class="chip gbtn" aria-label="分類管理" style="display: flex; align-items: center; gap: 4px"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 7h10M4 12h16M4 17h7M17 4v6M14 7h6"></path></svg>管理</button>
+      <span class="cl-savew">
+        <button sc-camel-on-click="{{rm.save}}" aria-expanded="{{rm.menuOn}}" class="cl-save"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{rm.saveIc}}"></path></svg>{{rm.saveT}}</button>
+        <sc-if value="{{rm.menu}}" hint-placeholder-val="{{false}}"><div class="cl-pop cl-glass in">
+          <button sc-camel-on-click="{{rm.saveToday}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4M9 15l2 2 4-4"></path></svg>設為今日穿搭</button>
+          <button sc-camel-on-click="{{rm.saveLook}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v16l-5-3.5L7 20z"></path></svg>收藏到我的搭配</button>
+        </div></sc-if>
+      </span>
+    </div>
+
+    <div class="cl-sheet cl-glass" role="region" aria-label="{{rm.sheetL}}">
+      <button sc-camel-on-pointer-down="{{rm.grabDown}}" sc-camel-on-click="{{rm.grabTap}}" aria-label="{{rm.grabL}}" aria-expanded="{{rm.expanded}}" class="cl-grab"><i></i></button>
+      <div class="cl-sh-h">
+        <b class="cl-sh-t">{{rm.title}}</b><span class="cl-sh-n">{{rm.count}}</span>
+        <span style="flex: 1"></span>
+        <sc-if value="{{rm.hdItems}}" hint-placeholder-val="{{true}}"><span class="cl-hact">
+          <button sc-camel-on-click="{{rm.qGo}}" aria-pressed="{{rm.qOn}}" aria-label="搜尋衣櫃" class="cl-ib cl-ib-s"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM16 16l4 4"></path></svg></button>
+          <span class="cl-seg" data-wk-capsule="cl-sort" aria-label="排序"><sc-for list="{{rm.sorts}}" as="so2" hint-placeholder-count="3"><button sc-camel-on-click="{{so2.go}}" aria-pressed="{{so2.on}}">{{so2.n}}</button></sc-for></span>
+        </span></sc-if>
+        <sc-if value="{{rm.hdLooks}}" hint-placeholder-val="{{false}}"><span class="cl-hact">
+          <button sc-camel-on-click="{{rm.aiMore}}" class="cl-link">AI 設定</button>
+          <button sc-camel-on-click="{{rm.ai}}" disabled="{{rm.busy}}" class="cl-pri"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8zM18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"></path></svg>{{rm.aiT}}</button>
+        </span></sc-if>
+        <sc-if value="{{rm.hdChar}}" hint-placeholder-val="{{false}}"><span class="cl-hact">
+          <button sc-camel-on-click="{{rm.charPage}}" class="cl-link">換裝頁</button>
+        </span></sc-if>
       </div>
-      <div style="display: flex; align-items: center; margin-top: 12px">
-        <b style="flex: 1; font-size: 13px; color: var(--wk-ink-2, #AEBCDC)">{{hm.listT}}</b>
-        <span data-wk-capsule="cl-sort" style="display: flex; padding: 3px; border-radius: 16px; background: var(--wk-well, rgba(255,255,255,.06)); box-shadow: var(--wk-inset, none)"><sc-for list="{{hm.sorts}}" as="o" hint-placeholder-count="3"><button sc-camel-on-click="{{o.go}}" aria-pressed="{{o.on}}" style="height: 26px; padding: 0 11px; border-radius: 13px; font-size: 12px; font-weight: 800; background: {{o.bg}}; color: {{o.c}}">{{o.n}}</button></sc-for></span>
+      <div id="vhome" class="cl-sh-b ns">
+        <sc-if value="{{rm.isItems}}" hint-placeholder-val="{{true}}"><div>
+          <sc-if value="{{rm.showQ}}" hint-placeholder-val="{{false}}"><div class="cl-q">
+            <span aria-hidden="true" class="cl-qi"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM16 16l4 4"></path></svg></span>
+            <input value="{{rm.q}}" sc-camel-on-input="{{rm.onQ}}" placeholder="搜尋名稱、顏色或風格" aria-label="搜尋衣櫃">
+            <sc-if value="{{rm.hasQ}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{rm.clearQ}}" aria-label="清除搜尋" class="cl-qx"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if>
+          </div></sc-if>
+          <div class="cl-cats ns" aria-label="分類">
+            <sc-for list="{{rm.cats}}" as="rc" hint-placeholder-count="6"><button sc-camel-on-click="{{rc.go}}" aria-pressed="{{rc.on}}" aria-label="{{rc.lbl}}" class="cl-cat"><span class="cl-cati"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{rc.ic}}"></path></svg></span><span class="cl-catn">{{rc.n}}<em>{{rc.cnt}}</em></span></button></sc-for>
+            <sc-if value="{{rm.isMe}}" hint-placeholder-val="{{true}}"><button sc-camel-on-click="{{rm.manage}}" aria-label="分類管理" class="cl-cat"><span class="cl-cati"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M4 12h16M4 17h7M17 4v6M14 7h6"></path></svg></span><span class="cl-catn">管理</span></button></sc-if>
+          </div>
+          <div class="cl-grid">
+            <sc-for list="{{rm.items}}" as="ci" hint-placeholder-count="6"><div class="cl-it">
+              <button sc-camel-on-click="{{ci.go}}" aria-pressed="{{ci.on}}" aria-label="{{ci.lbl}}" class="cl-itb"><span class="cl-itg" style="background: {{ci.tint}}"><span class="gm" style="width: {{ci.g.gw}}px; height: {{ci.g.gh}}px"><sc-if value="{{ci.g.isSvg}}" hint-placeholder-val="{{true}}"><span class="gmf" style="width: {{ci.g.gw}}px; height: {{ci.g.gh}}px; clip-path: path('{{ci.g.cp}}'); -webkit-clip-path: path('{{ci.g.cp}}'); background: {{ci.g.bg}}"></span><svg class="gms" sc-camel-view-box="0 0 100 100" sc-camel-preserve-aspect-ratio="none" aria-hidden="true"><path d="{{ci.g.d}}" fill="none" stroke="{{ci.g.edge}}" stroke-width="1.5" stroke-linejoin="round"></path><path d="{{ci.g.det}}" fill="none" stroke="{{ci.g.detC}}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{ci.g.prt}}" transform="{{ci.g.pt}}" fill="{{ci.g.prtC}}"></path></svg></sc-if><sc-if value="{{ci.g.isPhoto}}" hint-placeholder-val="{{false}}"><span class="gmp" style="background: {{ci.g.photo}}"></span></sc-if></span></span><span class="cl-itn">{{ci.name}}</span></button>
+              <sc-if value="{{ci.isOn}}" hint-placeholder-val="{{false}}"><span class="cl-chk" aria-hidden="true"><svg width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></sc-if>
+              <sc-if value="{{ci.hasBadge}}" hint-placeholder-val="{{false}}"><span class="cl-badge" aria-hidden="true">{{ci.badge}}</span></sc-if>
+              <sc-if value="{{ci.hasFav}}" hint-placeholder-val="{{true}}"><button sc-camel-on-click="{{ci.favGo}}" aria-pressed="{{ci.favOn}}" aria-label="{{ci.favL}}" class="cl-fav" style="color: {{ci.favC}}"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="{{ci.favFill}}" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"></path></svg></button></sc-if>
+              <sc-if value="{{ci.hasInfo}}" hint-placeholder-val="{{true}}"><button sc-camel-on-click="{{ci.info}}" aria-label="{{ci.infoL}}" class="cl-inf"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01"></path></svg></button></sc-if>
+            </div></sc-for>
+          </div>
+          <sc-if value="{{rm.empty}}" hint-placeholder-val="{{false}}"><div class="cl-empty">{{rm.emptyT}}</div></sc-if>
+        </div></sc-if>
+
+        <sc-if value="{{rm.isLooks}}" hint-placeholder-val="{{false}}"><div>
+          <sc-if value="{{rm.isMe}}" hint-placeholder-val="{{true}}"><div>
+            <div class="cl-week" aria-label="這一週的穿搭顏色">
+              <sc-for list="{{rm.week}}" as="wd" hint-placeholder-count="7"><span class="cl-wd"><span style="color: {{wd.tc}}">{{wd.w}}</span><i style="background: {{wd.bg}}; box-shadow: {{wd.ring}}"></i><span style="color: {{wd.tc}}">{{wd.d}}</span></span></sc-for>
+            </div>
+            <div class="cl-cats cl-cats-s ns" aria-label="搭配來源">
+              <sc-for list="{{rm.lsrcs}}" as="ls2" hint-placeholder-count="4"><button sc-camel-on-click="{{ls2.go}}" aria-pressed="{{ls2.on}}" aria-label="{{ls2.lbl}}" class="cl-cat"><span class="cl-cati"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ls2.ic}}"></path></svg></span><span class="cl-catn">{{ls2.n}}<em>{{ls2.cnt}}</em></span></button></sc-for>
+            </div>
+            <div class="cl-grid">
+              <sc-for list="{{rm.looks}}" as="lw" hint-placeholder-count="3"><div class="cl-it">
+                <button sc-camel-on-click="{{lw.go}}" aria-label="{{lw.lbl}}" class="cl-itb"><span class="cl-itg cl-lkg"><span class="stg" style="width: {{lw.st.w}}px; height: {{lw.st.h}}px"><span class="stgi" style="transform: scale({{lw.st.k}})"><svg class="stgb" sc-camel-view-box="0 0 200 400" aria-hidden="true"><path d="{{lw.st.back}}" fill="{{lw.st.hairC}}"></path><path d="M93 72L107 72L108 100L92 100ZM64 102C70 98 84 96 92 96L108 96C116 96 130 98 136 102C144 106 146 120 147 140L150 226C150 232 142 234 141 228L136 150L132 196L134 214C134 260 130 330 128 368L126 386L104 386L102 368L101 236L99 236L98 368L96 386L74 386L72 368C70 330 66 260 66 214L68 196L64 150L59 228C58 234 50 232 50 226L53 140C54 120 56 106 64 102ZM74 384L96 384L98 394L70 394ZM104 384L126 384L130 394L102 394Z" fill="{{lw.st.skin}}"></path><path d="M70 102C80 106 120 106 130 102L132 198L68 198Z" fill="#ECEEF4" opacity="{{lw.st.baseTop}}"></path><path d="M68 196L132 196L134 238L102 238L100 226L98 238L66 238Z" fill="#C9CEDB" opacity="{{lw.st.baseBot}}"></path><circle cx="100" cy="50" r="28" fill="{{lw.st.skin}}"></circle><path d="{{lw.st.front}}" fill="{{lw.st.hairC}}"></path></svg><sc-for list="{{lw.st.layers}}" as="lq" hint-placeholder-count="3"><span class="stgl" style="left: {{lq.x}}px; top: {{lq.y}}px"><span class="gm" style="width: {{lq.gw}}px; height: {{lq.gh}}px"><sc-if value="{{lq.isSvg}}" hint-placeholder-val="{{true}}"><span class="gmf" style="width: {{lq.gw}}px; height: {{lq.gh}}px; clip-path: path('{{lq.cp}}'); -webkit-clip-path: path('{{lq.cp}}'); background: {{lq.bg}}"></span><svg class="gms" sc-camel-view-box="0 0 100 100" sc-camel-preserve-aspect-ratio="none" aria-hidden="true"><path d="{{lq.d}}" fill="none" stroke="{{lq.edge}}" stroke-width="1.5" stroke-linejoin="round"></path><path d="{{lq.det}}" fill="none" stroke="{{lq.detC}}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{lq.prt}}" transform="{{lq.pt}}" fill="{{lq.prtC}}"></path></svg></sc-if><sc-if value="{{lq.isPhoto}}" hint-placeholder-val="{{false}}"><span class="gmp" style="background: {{lq.photo}}"></span></sc-if></span></span></sc-for></span></span></span><span class="cl-itn">{{lw.name}}</span><span class="cl-its">{{lw.date}}</span></button>
+                <button sc-camel-on-click="{{lw.more}}" aria-label="{{lw.moreL}}" class="cl-inf cl-inf-t"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01"></path></svg></button>
+              </div></sc-for>
+            </div>
+            <sc-if value="{{rm.noLooks}}" hint-placeholder-val="{{false}}"><div class="cl-empty">{{rm.noLooksT}}</div></sc-if>
+          </div></sc-if>
+          <div class="cl-rows">
+            <b class="cl-rowsT">{{rm.rowsT}}</b>
+            <sc-for list="{{rm.rows}}" as="ro" hint-placeholder-count="5"><div class="cl-row" data-open="{{ro.open}}">
+              <button sc-camel-on-click="{{ro.tog}}" aria-expanded="{{ro.open}}" class="cl-rowh"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ro.ic}}"></path></svg><span>{{ro.n}}</span><em>{{ro.cnt}}</em><svg class="cl-chev" aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+              <sc-if value="{{ro.isOpen}}" hint-placeholder-val="{{false}}"><div class="cl-rowb">
+                <sc-for list="{{ro.its}}" as="ri" hint-placeholder-count="1"><div class="cl-wi"><i style="background: {{ri.c}}"></i><span>{{ri.n}}</span><button sc-camel-on-click="{{ri.off}}" aria-label="{{ri.offL}}" class="cl-mini">脫下</button></div></sc-for>
+                <sc-if value="{{ro.none}}" hint-placeholder-val="{{false}}"><div class="cl-wi cl-wi-none"><span>{{ro.noneT}}</span></div></sc-if>
+                <button sc-camel-on-click="{{ro.more}}" class="cl-mini cl-mini-w">{{ro.moreT}}</button>
+              </div></sc-if>
+            </div></sc-for>
+          </div>
+        </div></sc-if>
+
+        <sc-if value="{{rm.isGift}}" hint-placeholder-val="{{false}}"><div>
+          <p class="cl-note">{{rm.giftT}}</p>
+          <div class="cl-grid">
+            <sc-for list="{{rm.gifts}}" as="gi" hint-placeholder-count="6"><div class="cl-it">
+              <button sc-camel-on-click="{{gi.go}}" aria-label="{{gi.lbl}}" class="cl-itb" style="opacity: {{gi.op}}"><span class="cl-itg" style="background: {{gi.tint}}"><span class="gm" style="width: {{gi.g.gw}}px; height: {{gi.g.gh}}px"><sc-if value="{{gi.g.isSvg}}" hint-placeholder-val="{{true}}"><span class="gmf" style="width: {{gi.g.gw}}px; height: {{gi.g.gh}}px; clip-path: path('{{gi.g.cp}}'); -webkit-clip-path: path('{{gi.g.cp}}'); background: {{gi.g.bg}}"></span><svg class="gms" sc-camel-view-box="0 0 100 100" sc-camel-preserve-aspect-ratio="none" aria-hidden="true"><path d="{{gi.g.d}}" fill="none" stroke="{{gi.g.edge}}" stroke-width="1.5" stroke-linejoin="round"></path><path d="{{gi.g.det}}" fill="none" stroke="{{gi.g.detC}}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{gi.g.prt}}" transform="{{gi.g.pt}}" fill="{{gi.g.prtC}}"></path></svg></sc-if><sc-if value="{{gi.g.isPhoto}}" hint-placeholder-val="{{false}}"><span class="gmp" style="background: {{gi.g.photo}}"></span></sc-if></span></span><span class="cl-itn">{{gi.name}}</span></button>
+              <sc-if value="{{gi.sent}}" hint-placeholder-val="{{false}}"><span class="cl-badge" aria-hidden="true">已送</span></sc-if>
+            </div></sc-for>
+          </div>
+        </div></sc-if>
       </div>
-      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px">
-        <sc-for list="{{hm.items}}" as="it" hint-placeholder-count="4"><div class="in" style="position: relative">
-          <button sc-camel-on-click="{{it.go}}" aria-label="{{it.lbl}}" style="display: block; width: 100%; text-align: left">
-            <span class="tile" style="height: 156px; background: {{it.tint}}; box-shadow: inset 0 0 0 1px var(--wk-line, rgba(190,215,255,.1))"><span class="gm" style="width: {{it.g.gw}}px; height: {{it.g.gh}}px"><sc-if value="{{it.g.isSvg}}" hint-placeholder-val="{{true}}"><span class="gmf" style="width: {{it.g.gw}}px; height: {{it.g.gh}}px; clip-path: path('{{it.g.cp}}'); -webkit-clip-path: path('{{it.g.cp}}'); background: {{it.g.bg}}"></span><svg class="gms" sc-camel-view-box="0 0 100 100" sc-camel-preserve-aspect-ratio="none" aria-hidden="true"><path d="{{it.g.d}}" fill="none" stroke="{{it.g.edge}}" stroke-width="1.5" stroke-linejoin="round"></path><path d="{{it.g.det}}" fill="none" stroke="{{it.g.detC}}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{it.g.prt}}" transform="{{it.g.pt}}" fill="{{it.g.prtC}}"></path></svg></sc-if><sc-if value="{{it.g.isPhoto}}" hint-placeholder-val="{{false}}"><span class="gmp" style="background: {{it.g.photo}}"></span></sc-if></span></span>
-            <span style="display: block; padding: 8px 4px 0"><b style="display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.name}}</b><span style="display: block; margin-top: 1px; font-size: 11px; color: var(--wk-ink-3, #8C9BC2)">{{it.sub}}</span></span>
-          </button>
-          <sc-if value="{{it.hasBadge}}" hint-placeholder-val="{{false}}"><span class="tag" style="position: absolute; left: 8px; top: 8px; background: var(--wk-surface, rgba(10,18,44,.55)); color: var(--wk-ink, #DCE6FF); pointer-events: none">{{it.badge}}</span></sc-if>
-          <button sc-camel-on-click="{{it.favGo}}" aria-pressed="{{it.favOn}}" aria-label="收藏" class="heart" style="right: 8px; top: 8px; color: {{it.favC}}"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="{{it.favFill}}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"></path></svg></button>
-        </div></sc-for>
-      </div>
-      <sc-if value="{{hm.empty}}" hint-placeholder-val="{{false}}"><div style="padding: 40px 10px; text-align: center; font-size: 13px; color: var(--wk-ink-3, #8C9BC2)">{{hm.emptyT}}</div></sc-if>
     </div>
   </div>
 
   <div class="tabp" style="opacity: {{tv.style.op}}; visibility: {{tv.style.v}}; transform: {{tv.style.t}}; pointer-events: {{tv.style.pe}}">
-    <div id="vstyle" class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 20px 16px 120px; box-sizing: border-box">
+    <div id="vstyle" class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 72px 16px 40px; box-sizing: border-box">
       <h1 class="gt" style="margin: 0; font-family: 'Noto Serif TC', serif; font-size: 32px; line-height: 38px">搭配</h1>
       
       <div class="gc" style="margin-top: 16px; padding: 16px; border-radius: 26px">
@@ -186,7 +409,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder{color:#7889B0}
   </div>
 
   <div class="tabp" style="opacity: {{tv.mall.op}}; visibility: {{tv.mall.v}}; transform: {{tv.mall.t}}; pointer-events: {{tv.mall.pe}}">
-    <div id="vmall" class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 20px 16px 120px; box-sizing: border-box">
+    <div id="vmall" class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 72px 16px 40px; box-sizing: border-box">
       <div style="display: flex; align-items: center; gap: 8px">
         <span style="flex: 1"><h1 class="gt" style="margin: 0; font-family: 'Noto Serif TC', serif; font-size: 32px; line-height: 38px">商城</h1></span>
         <a href="Wallet.dc.html" class="gls tap" aria-label="虹幣餘額，打開錢包" style="height: 42px; padding: 0 14px 0 8px; border-radius: 21px; display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 800"><span aria-hidden="true" style="width: 26px; height: 26px; border-radius: 13px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #FFE38A, #FF9FBA 60%, #9FCAFF); color: #2A1840; font-size: 13px; font-weight: 900">◈</span>{{coinsT}}</a>
@@ -246,7 +469,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder{color:#7889B0}
   </div>
 
   <div class="tabp" style="opacity: {{tv.studio.op}}; visibility: {{tv.studio.v}}; transform: {{tv.studio.t}}; pointer-events: {{tv.studio.pe}}">
-    <div id="vstudio" class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 20px 16px 120px; box-sizing: border-box">
+    <div id="vstudio" class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 72px 16px 40px; box-sizing: border-box">
       <h1 class="gt" style="margin: 0; font-family: 'Noto Serif TC', serif; font-size: 32px; line-height: 38px">工作室</h1>
       
       <div data-wk-capsule="cl-studio" style="display: flex; margin-top: 16px; padding: 4px; border-radius: 22px; background: var(--wk-well, rgba(255,255,255,.06)); box-shadow: var(--wk-inset, inset 0 0 0 1px rgba(190,215,255,.1))"><sc-for list="{{so.segs}}" as="o" hint-placeholder-count="2"><button sc-camel-on-click="{{o.go}}" aria-pressed="{{o.on}}" style="flex: 1; height: 36px; border-radius: 18px; font-size: 13px; font-weight: 800; background: {{o.bg}}; color: {{o.c}}">{{o.n}}</button></sc-for></div>
@@ -308,9 +531,10 @@ input,textarea{font:inherit;color:inherit}input::placeholder{color:#7889B0}
     </div>
   </div>
 
-  <nav class="gls wk-cap-soft" data-wk-capsule="closet-tabs" aria-label="衣櫃分頁" style="position: absolute; left: 16px; right: 16px; bottom: 18px; z-index: 12; height: 64px; padding: 0 6px; border-radius: 32px; display: flex; align-items: center; gap: 4px">
-    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button sc-camel-on-click="{{t.go}}" aria-pressed="{{t.on}}" style="flex: 1; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 10.5px; font-weight: 800; color: {{t.c}}; background: {{t.bg}}"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.ic}}"></path></svg>{{t.n}}</button></sc-for>
-  </nav>
+  <div class="cl-top">
+    <a href="Home.dc.html" class="cl-back cl-glass tap" aria-label="回主畫面"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15 6l-6 6 6 6"></path></svg></a>
+    <nav class="cl-tabs cl-glass" data-wk-capsule="closet-tabs" aria-label="衣櫃分頁"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button sc-camel-on-click="{{t.go}}" aria-pressed="{{t.on}}" class="cl-tab"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.ic}}"></path></svg>{{t.n}}</button></sc-for></nav>
+  </div>
 
   <div class="pgl" style="transform: translateX({{pgv.x}}%); visibility: {{pgv.v}}">
     <input id="cimp" type="file" accept="image/*" sc-camel-on-change="{{im.pick}}" aria-label="選擇衣服照片" style="display: none">
@@ -689,7 +913,8 @@ class Component extends DCLogic {
     bd: { sel: null }, col: { h: 18, s: 62, l: 66, mode: 'comp' }, ch: { who: 'yan', tab: 'wear', say: null, n: 0 },
     mall: { seg: 'shop', cat: 'all', bn: 0 }, mkf: 'all', seg: 'design', dz: null, dzView: 'flat',
     bf: { name: '', shape: 'circle', c: '#FF9FBA', slogan: '' }, cname: '', cic: 'star', cedit: null,
-    pay: null, toast: null, undo: null, now: Date.now()
+    pay: null, toast: null, undo: null, now: Date.now(),
+    rm: { who: 'me', sec: 'items', zoom: 'full', sheet: 'peek', hist: {}, fut: {}, open: { top: true, bottom: true }, search: false, menu: false, busy: false, ain: 0, lsrc: 'all' }
   }; })();
   later(fn, ms) { const t = setTimeout(fn, ms || 0); this.timers.push(t); if (this.timers.length > 120) this.timers = this.timers.slice(-60); return t; }
   ls() { try { return window.localStorage; } catch (e) { return null; } }
@@ -732,8 +957,10 @@ class Component extends DCLogic {
     this._bnI = setInterval(() => this.bnTick(), 4500);
     this._saleI = setInterval(() => this.saleTick(), 5000);
     this._clk = setInterval(() => this.setState({ now: Date.now() }), 30000);
+    this.roomSync();
   }
-  componentWillUnmount() { clearInterval(this._bnI); clearInterval(this._saleI); clearInterval(this._clk); this.timers.forEach(clearTimeout); }
+  componentDidUpdate() { this.roomSync(); }
+  componentWillUnmount() { clearInterval(this._bnI); clearInterval(this._saleI); clearInterval(this._clk); this.timers.forEach(clearTimeout); try { document.documentElement.removeAttribute('data-cl-room'); } catch (e) {} }
   persistSoon() { clearTimeout(this._ps); this._ps = this.later(() => this.persist(), 400); }
   persist() { const db = this.state.db; if (!db) return; try { this.ls().setItem('warmth.closet2', JSON.stringify(db)); } catch (e) { this.toastMsg('裝置空間不夠，最近的修改沒存到'); } }
   setDb(fn) { this.setState((st) => { const db = Object.assign({}, st.db); fn(db); return { db }; }); this.persistSoon(); }
@@ -1126,8 +1353,8 @@ class Component extends DCLogic {
     this.chSay(who, 'wear');
   }
   chReset() { const who = this.state.ch.who; this.setDb((db) => { db.chars = Object.assign({}, db.chars, { [who]: Object.assign({}, this.CHARS[who].def) }); }); }
-  chGift(iid) {
-    const who = this.state.ch.who, it = this.state.db.items.find((x) => x.id === iid); if (!it) return;
+  chGift(iid, whoArg) {
+    const who = whoArg || this.state.ch.who, it = this.state.db.items.find((x) => x.id === iid); if (!it) return;
     if (it.photo) { this.toastMsg('照片單品沒辦法送出，換一件吧'); return; }
     const gifts = this.state.db.gifts[who] || []; if (gifts.some((g) => g.from === iid)) { this.toastMsg(this.CHARS[who].n + ' 已經收過這件了'); return; }
     const g = Object.assign({}, it, { id: this.uid('gf'), from: iid, src: 'gift', fav: false, cc: [] });
@@ -1135,13 +1362,163 @@ class Component extends DCLogic {
     this.chSay(who, 'gift');
     this.toastMsg('已送給' + this.CHARS[who].n);
   }
+  // ---------- 更衣間（衣櫃分頁的首頁）：人物站在房間中間，左右是玻璃面板 ----------
+  // 我的試穿草稿就是 tr.slots（跟試穿間同一份）；角色的穿搭直接存在 db.chars。撤銷／重做是每個人各自一疊，只放在記憶體裡。
+  rmSet(patch) { this.setState((st) => ({ rm: Object.assign({}, st.rm, patch) })); }
+  rmSlots(who) { const s = this.state; return who === 'me' ? (s.tr.slots || {}) : (s.db.chars[who] || {}); }
+  sameSlots(a, b) { const ka = Object.keys(a || {}).filter((k) => a[k]), kb = Object.keys(b || {}).filter((k) => b[k]); return ka.length === kb.length && ka.every((k) => a[k] === b[k]); }
+  rmApply(who, slots) { const v = Object.assign({}, slots); if (who === 'me') this.trSet({ slots: v }); else this.setDb((db) => { db.chars = Object.assign({}, db.chars, { [who]: v }); }); }
+  rmPut(who, slots) {
+    const R = this.state.rm, prev = Object.assign({}, this.rmSlots(who));
+    if (this.sameSlots(prev, slots)) return false;
+    this.rmSet({ hist: Object.assign({}, R.hist, { [who]: (R.hist[who] || []).concat([prev]).slice(-30) }), fut: Object.assign({}, R.fut, { [who]: [] }), menu: false });
+    this.rmApply(who, slots);
+    return true;
+  }
+  rmStep(dir) {
+    const R = this.state.rm, who = R.who, a = dir < 0 ? 'hist' : 'fut', b = dir < 0 ? 'fut' : 'hist', L = R[a][who] || [];
+    if (!L.length) return;
+    const cur = Object.assign({}, this.rmSlots(who));
+    this.rmSet({ [a]: Object.assign({}, R[a], { [who]: L.slice(0, -1) }), [b]: Object.assign({}, R[b], { [who]: (R[b][who] || []).concat([cur]).slice(-30) }), menu: false });
+    this.rmApply(who, L[L.length - 1]);
+  }
+  rmTog(id) {
+    const who = this.state.rm.who, it = this.itemById(id, who); if (!it) return;
+    const sl = this.slotOf(it), cur = Object.assign({}, this.rmSlots(who));
+    if (cur[sl] === id) delete cur[sl]; else { cur[sl] = id; if (sl === 'dress') { delete cur.top; delete cur.bottom; } if (sl === 'top' || sl === 'bottom') delete cur.dress; }
+    this.rmPut(who, cur);
+    if (who === 'me') this.trSet({ slot: sl }); else this.chSay(who, 'wear');
+  }
+  rmWho(k) {
+    if (this.state.rm.who === k) return;
+    this.setState((st) => ({ rm: Object.assign({}, st.rm, { who: k, sec: k === 'me' && st.rm.sec === 'gift' ? 'items' : st.rm.sec, menu: false }), ch: k === 'me' ? st.ch : Object.assign({}, st.ch, { who: k, say: null }), cat: k === 'me' || this.CATS.some((c) => c[0] === st.cat) ? st.cat : 'all' }));
+  }
+  rmTop() { const el = document.getElementById('vhome'); if (el) el.scrollTop = 0; }
+  rmSec(k) { this.setState((st) => ({ rm: Object.assign({}, st.rm, { sec: k, menu: false, sheet: st.rm.sheet === 'min' ? 'peek' : st.rm.sheet }) })); this.rmTop(); }
+  rmDot(cat) { this.setState((st) => ({ cat, rm: Object.assign({}, st.rm, { sec: 'items', menu: false, sheet: st.rm.sheet === 'min' ? 'peek' : st.rm.sheet }) })); this.rmTop(); this.later(() => { const el = document.querySelector('#vhome .cl-cats .cl-cat[aria-pressed="true"]'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); }, 80); }
+  rmReset() { const who = this.state.rm.who; if (this.rmPut(who, who === 'me' ? this.state.db.today : this.CHARS[who].def)) this.toastMsg(who === 'me' ? '換回今日穿搭' : this.CHARS[who].n + '換回平常的樣子'); }
+  rmShuffle() {
+    const who = this.state.rm.who; if (who === 'me') { this.rmAI(); return; }
+    const L = this.chItems(who), slots = {}, pick = (sl, p) => { const a = L.filter((x) => this.slotOf(x) === sl); return a.length && this.rnd() < (p == null ? 1 : p) ? a[Math.floor(this.rnd() * a.length)].id : ''; };
+    const dress = pick('dress', 0.3); if (dress) slots.dress = dress; else { slots.top = pick('top'); slots.bottom = pick('bottom'); }
+    slots.shoes = pick('shoes'); slots.outer = pick('outer', 0.6); slots.neck = pick('neck', 0.4); slots.hat = pick('hat', 0.35); slots.bag = pick('bag', 0.4);
+    Object.keys(slots).forEach((k) => { if (!slots[k]) delete slots[k]; });
+    if (this.rmPut(who, slots)) this.chSay(who, 'wear');
+  }
+  rmAI() {
+    if (this.state.rm.busy) return;
+    this.rmSet({ busy: true, menu: false });
+    this.later(() => {
+      const res = this.aiGen(), n = this.state.rm.ain || 0, L = res.length ? res[n % res.length] : null;
+      this.setState((st) => ({ ai: Object.assign({}, st.ai, { res, cur: 0, swap: null }), rm: Object.assign({}, st.rm, { busy: false, ain: n + 1 }) }));
+      if (!L || !Object.keys(L.slots).length) { this.toastMsg('衣櫃裡的衣服還不夠搭一套'); return; }
+      this.rmPut('me', L.slots);
+      this.toastMsg('AI 搭了「' + L.name + '」· ' + L.harm);
+    }, 600);
+  }
+  rmSave() { const who = this.state.rm.who; if (who === 'me') { this.rmSet({ menu: !this.state.rm.menu }); return; } this.chSay(who, 'wear'); this.toastMsg('幫' + this.CHARS[who].n + '換好了'); }
+  // 手機的清單是一張可以拖的抽屜：min／peek／full 三段，拖的時候直接改 CSS 變數（不重畫），放開才存狀態
+  rmPhone() { const el = document.getElementById('croot'); return !el || el.offsetWidth < 680; }
+  rmSnaps() { const el = document.getElementById('croot'), h = el && el.offsetHeight ? el.offsetHeight : 844; return { min: 90, peek: Math.round(Math.max(220, Math.min(284, h * 0.337))), full: h - 120 }; }   // 跟 CSS 的 --cl-vis 同一套算法
+  rmGrabDown(e) {
+    if (!this.rmPhone()) return;
+    const els = [document.querySelector('#clroom .cl-sheet'), document.querySelector('#clroom .cl-tool')].filter(Boolean), S = this.rmSnaps();
+    this._shd = { y0: e.clientY, k: this.scaleK(), els, vis0: S[this.state.rm.sheet] || S.peek, vis: null, moved: false, t0: Date.now() };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (er) {}
+  }
+  rmDrag(e) {
+    const D = this._shd, dy = (e.clientY - D.y0) / D.k;
+    if (!D.moved && Math.abs(dy) > 5) { D.moved = true; D.els.forEach((el) => el.setAttribute('data-drag', '')); }
+    if (!D.moved) return;
+    const S = this.rmSnaps(); D.vis = Math.max(S.min - 24, Math.min(S.full + 12, D.vis0 - dy));
+    D.els.forEach((el) => el.style.setProperty('--cl-drag', (D.vis0 - D.vis).toFixed(1) + 'px'));
+    if (D.els[1]) D.els[1].style.opacity = String(Math.max(0, Math.min(1, 1 - (D.vis - S.peek) / 140)));   // 工具列跟著抽屜往上時慢慢淡掉，不要壓在名牌上
+  }
+  rmDrop() {
+    const D = this._shd; this._shd = null; if (!D || !D.moved) return;
+    this._shMoved = Date.now();
+    const S = this.rmSnaps(), v = D.vis == null ? D.vis0 : D.vis, up = v - D.vis0, order = ['min', 'peek', 'full'], i0 = Math.max(0, order.indexOf(this.state.rm.sheet));
+    let best = 'peek';
+    if (Math.abs(up) > 24 && Math.abs(up) / Math.max(60, Date.now() - D.t0) > 0.5) best = order[Math.max(0, Math.min(2, i0 + (up > 0 ? 1 : -1)))];
+    else order.forEach((k) => { if (Math.abs(S[k] - v) < Math.abs(S[best] - v)) best = k; });
+    this.rmSet({ sheet: best, menu: false });
+    D.els.forEach((el) => { el.removeAttribute('data-drag'); el.style.removeProperty('--cl-drag'); el.style.removeProperty('opacity'); });
+  }
+  rmGrabTap() { if (Date.now() - (this._shMoved || 0) < 400) return; const s = this.state.rm.sheet; this.rmSet({ sheet: s === 'peek' ? 'full' : 'peek', menu: false }); }
+  roomSync() { const de = document.documentElement, on = this.state.tab === 'home'; if (on !== de.hasAttribute('data-cl-room')) { if (on) de.setAttribute('data-cl-room', ''); else de.removeAttribute('data-cl-room'); } }
+  roomVals() {
+    const s = this.state, R = s.rm, db = s.db, who = R.who, isMe = who === 'me', C = isMe ? null : this.CHARS[who];
+    const slots = this.rmSlots(who), st = this.stageVM(slots, who, 1), worn = st.worn, wornN = Object.keys(worn).length, q = (s.q || '').trim();
+    const me = db.me, HM = this.HAIRS.find((x) => x[0] === me.hair) || this.HAIRS[0];
+    const head = (k) => { const P = k === 'me' ? null : this.CHARS[k]; return { skin: P ? P.skin : this.SKIN[me.skin] || this.SKIN[1], hairC: P ? P.hairC : this.HAIRC[me.hc] || this.HAIRC[1], back: P ? P.back : HM[2], front: P ? P.front : HM[3], glasses: P && P.glasses ? P.glasses : 'M0 0', gl: P && P.glasses ? 1 : 0, mouth: P ? P.mouth : 'M96 64Q100 68 104 64', mouthF: P && /Z$/.test(P.mouth) ? '#C9606E' : 'none' }; };
+    const avaBg = (k) => (k === 'me' ? 'linear-gradient(160deg, #E3ECF6, #B7CADF)' : 'linear-gradient(160deg, ' + this.mix(this.CHARS[k].c, '#FFFFFF', 0.6) + ', ' + this.mix(this.CHARS[k].c, '#FFFFFF', 0.2) + ')');
+    const sec = R.sec === 'gift' && isMe ? 'items' : R.sec, half = R.zoom === 'half', base = isMe ? db.today : C.def;
+    const HEART = this.CICON[1][1], GIFT = 'M4.5 10.5h15V20h-15zM3.5 7.5h17v3h-17zM12 7.5V20M12 7.5c-1.4-2.8-5-3.4-5-1.2 0 1.2 2 1.2 5 1.2zM12 7.5c1.4-2.8 5-3.4 5-1.2 0 1.2-2 1.2-5 1.2z';
+    // 單品清單：我＝衣櫃，角色＝他的衣服＋收到的禮物
+    const pool = isMe ? db.items : this.chItems(who), cat = isMe || this.CATS.some((c) => c[0] === s.cat) ? s.cat : 'all';
+    let L = pool.slice();
+    if (cat === 'fav') L = L.filter((x) => x.fav); else if (/^c:/.test(cat)) L = L.filter((x) => (x.cc || []).indexOf(cat.slice(2)) >= 0); else if (cat !== 'all') L = L.filter((x) => x.cat === cat);
+    if (q) L = L.filter((x) => x.name.indexOf(q) >= 0 || this.cname(x.c1).indexOf(q) >= 0 || (x.sty || []).some((t) => t.indexOf(q) >= 0) || (this.KIND[x.kind] || this.KIND.tee).n.indexOf(q) >= 0);
+    if (s.sort === 'wear') L.sort((a, b) => (b.wear || 0) - (a.wear || 0)); else if (s.sort === 'color') L.sort((a, b) => { const x = this.hsl(a.c1), y = this.hsl(b.c1), nx = this.neutral(a.c1) ? 1 : 0, ny = this.neutral(b.c1) ? 1 : 0; return nx - ny || x[0] - y[0] || y[2] - x[2]; }); else L.sort((a, b) => (b.made || 0) - (a.made || 0));
+    const cnt = (f) => pool.filter(f).length, inSlots = (id) => Object.keys(slots).some((k) => slots[k] === id), now = s.now;
+    const cats = [['all', '全部', this.IC.hanger, pool.length]].concat(isMe ? [['fav', '收藏', HEART, cnt((x) => x.fav)]] : []).concat(this.CATS.map((c) => [c[0], c[1], c[2], cnt((x) => x.cat === c[0])])).concat(isMe ? db.cats.map((c) => ['c:' + c.id, c.n, (this.CICON.find((x) => x[0] === c.ic) || this.CICON[0])[1], cnt((x) => (x.cc || []).indexOf(c.id) >= 0)]) : []);
+    const items = L.map((it) => {
+      const on = inSlots(it.id), K = this.KIND[it.kind] || this.KIND.tee, isNew = now - (it.made || 0) < 3 * 86400000 && it.src !== 'char';
+      const badge = it.src === 'gift' ? '禮物' : it.src === 'import' ? '我的照片' : it.src === 'mall' ? '商城' : it.src === 'design' ? '我設計的' : it.src === 'market' ? '玩家作品' : isNew ? '新' : '';
+      return { name: it.name, g: this.gm(it, 84, 100), tint: this.tint(it.c1), on: String(on), isOn: on, go: () => this.rmTog(it.id), lbl: (on ? '脫下：' : '穿上：') + it.name + '，' + K.n.replace(/\s/g, ''), badge, hasBadge: !!badge,
+        hasFav: isMe, favOn: String(!!it.fav), favFill: it.fav ? '#FF8FAE' : 'none', favC: it.fav ? '#F06A92' : 'currentColor', favL: (it.fav ? '取消收藏：' : '收藏：') + it.name, favGo: () => this.togFav(it.id),
+        hasInfo: isMe, info: () => this.go('item', { item: it.id }), infoL: it.name + '的詳細資料' };
+    });
+    // 造型：本週穿搭、收藏的搭配、身上穿著（分部位，可以展開）
+    const wk = []; const nd = new Date(now);
+    for (let i = 6; i >= 0; i--) { const d = new Date(nd.getTime() - i * 86400000), lg = db.log[this.iso(d.getTime())], main = lg ? this.itemById(lg.dress || lg.top || lg.outer) : null; wk.push({ w: '日一二三四五六'[d.getDay()], d: String(d.getDate()), bg: main ? main.c1 : 'var(--cl-well)', ring: main ? '0 0 0 2px var(--cl-line), 0 4px 10px -3px ' + this.rgba(main.c1, 0.7) : 'inset 0 0 0 1.5px var(--cl-line)', tc: i === 0 ? 'var(--cl-ink)' : 'var(--cl-ink2)' }); }
+    const lsrc = R.lsrc || 'all', LL = db.looks.filter((l) => lsrc === 'all' || (l.src || 'tryon') === lsrc);
+    const lsrcs = [['all', '全部', this.IC.hanger], ['ai', 'AI', this.IC.spark], ['tryon', '試穿', this.IC.mirror], ['board', '畫布', this.IC.grid]].map((o) => { const n = db.looks.filter((l) => o[0] === 'all' || (l.src || 'tryon') === o[0]).length; return { n: o[1], ic: o[2], cnt: String(n), on: String(lsrc === o[0]), go: () => this.rmSet({ lsrc: o[0] }), lbl: o[1] + '的搭配，' + n + ' 套' }; });
+    const looks = isMe ? LL.slice(0, 24).map((l) => ({ name: l.name, date: this.ago(l.at), st: this.stageVM(l.slots, 'me', 0.28), go: () => { if (this.rmPut('me', l.slots)) this.toastMsg('換上「' + l.name + '」'); }, lbl: '換上搭配：' + l.name, more: () => this.setState({ sheet: 'look', sarg: l.id }), moreL: '「' + l.name + '」的更多選項' })) : [];
+    const ROWS = [['top', '上衣', ['top']], ['outer', '外套', ['outer']], ['bottom', '下身', ['bottom']], ['dress', '連身', ['dress']], ['shoes', '鞋子', ['shoes']], ['bag', '包包', ['bag']], ['acc', '配飾', ['hat', 'neck']]];
+    const rows = ROWS.map((r) => { const its = r[2].map((sl) => worn[sl]).filter(Boolean), open = !!(R.open || {})[r[0]]; return { n: r[1], ic: (this.CATS.find((c) => c[0] === r[0]) || this.CATS[0])[2], cnt: String(its.length), isOpen: open, open: String(open), tog: () => this.rmSet({ open: Object.assign({}, this.state.rm.open, { [r[0]]: !open }) }), its: its.map((it) => ({ n: it.name, c: it.c1, off: () => this.rmTog(it.id), offL: '脫下' + it.name })), none: !its.length, noneT: '沒有穿' + r[1], more: () => this.rmDot(r[0]), moreT: its.length ? '換一件' + r[1] : '挑一件' + r[1] }; });
+    const gifts = isMe ? [] : db.items.filter((x) => !x.photo).map((it) => { const sent = (db.gifts[who] || []).some((g) => g.from === it.id); return { name: it.name, g: this.gm(it, 84, 100), tint: this.tint(it.c1), sent, op: sent ? 0.55 : 1, go: () => this.chGift(it.id, who), lbl: sent ? it.name + '，已經送給' + C.n + '了' : '把' + it.name + '送給' + C.n }; });
+    // 人物上的圓點：點了跳到那個部位的清單
+    const dots = [['acc', '配飾', 100, 16, worn.hat || worn.neck], ['outer', '外套', 57, 150, worn.outer], [worn.dress ? 'dress' : 'top', worn.dress ? '連身' : '上衣', 106, 134, worn.dress || worn.top]].concat(worn.dress ? [] : [['bottom', '下身', 100, 262, worn.bottom]]).concat([['bag', '包包', 163, 228, worn.bag], ['shoes', '鞋子', 86, 380, worn.shoes]])
+      .map((d) => ({ x: d[2], y: d[3], on: d[4] ? '1' : '0', go: () => this.rmDot(d[0]), lbl: d[1] + '：' + (d[4] ? d[4].name : '還沒穿') + '，打開' + d[1] + '清單' }));
+    const hist = (R.hist || {})[who] || [], fut = (R.fut || {})[who] || [], title = sec === 'items' ? (isMe ? '單品' : C.n + '的衣櫃') : sec === 'looks' ? (isMe ? '造型' : C.n + '的造型') : '送給' + C.n;
+    const draft = isMe && !this.sameSlots(slots, db.today);
+    return {
+      whoK: who, isMe, st, h: head(who), avaBg: avaBg(who), name: isMe ? '我' : C.n,
+      sub: isMe ? (draft ? '試穿中 · 未保存' : '今日穿搭 · ' + wornN + ' 件') : (this.sameSlots(slots, C.def) ? '日常穿搭 · ' : '你挑的 · ') + wornN + ' 件',
+      edit: isMe ? () => this.setState({ sheet: 'avatar' }) : () => this.go('char', { ch: Object.assign({}, s.ch, { who }) }), editL: isMe ? '編輯我的試穿模特' : '打開' + C.n + '的換裝頁', shuffle: () => this.rmShuffle(), shufL: isMe ? 'AI 換一套' : '隨機幫' + C.n + '換一套', busy: !!R.busy,
+      ppl: [['me', '我']].concat(Object.keys(this.CHARS).map((k) => [k, this.CHARS[k].n])).map((p) => ({ n: p[1], on: String(who === p[0]), go: () => this.rmWho(p[0]), h: head(p[0]), bg: avaBg(p[0]), lbl: p[0] === 'me' ? '幫自己換裝' : '幫' + p[1] + '換裝' })),
+      rail: [['items', '單品', this.IC.hanger], ['looks', '造型', this.IC.spark]].concat(isMe ? [] : [['gift', '送禮', GIFT]]).map((r) => ({ n: r[1], ic: r[2], on: String(sec === r[0]), go: () => this.rmSec(r[0]) })),
+      tools: [['試穿間', this.IC.mirror, () => this.go('tryon')], ['配色', this.IC.pal, () => this.go('color')], ['畫布', this.IC.grid, () => this.go('board')], ['匯入', this.IC.cam, () => this.impOpen()]].map((t) => ({ n: t[0], ic: t[1], go: t[2] })),
+      dots, hasSay: !isMe && !!(s.ch.say && s.ch.say.who === who), say: s.ch.say ? s.ch.say.t : '',
+      undo: () => this.rmStep(-1), redo: () => this.rmStep(1), noUndo: !hist.length, noRedo: !fut.length,
+      zoom: half ? 'half' : 'full', zoomGo: () => this.rmSet({ zoom: half ? 'full' : 'half' }), zoomOn: String(!half), zoomT: half ? '半身' : '全身', zoomL: half ? '目前半身，切換成全身' : '目前全身，切換成半身',
+      zoomIc: half ? 'M12 4a3.6 3.6 0 1 1 0 7.2A3.6 3.6 0 0 1 12 4zM5 20.5c.7-4.3 3.6-6.8 7-6.8s6.3 2.5 7 6.8' : 'M12 2.8a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM9 21.2l.7-7.4-1.9-.6.9-4.6h6.6l.9 4.6-1.9.6.7 7.4M12 13.8v7.4',
+      reset: () => this.rmReset(), noReset: this.sameSlots(slots, base), resetL: isMe ? '重置成今日穿搭' : '重置成' + C.n + '平常的穿搭',
+      save: () => this.rmSave(), saveT: isMe ? '保存' : '完成', saveIc: isMe ? 'M12 4v10.5M7.5 10L12 14.5 16.5 10M5 19.5h14' : 'M5 12.5l4.5 4.5L19 7.5', menu: isMe && !!R.menu, menuOn: String(isMe && !!R.menu),
+      saveToday: () => { this.rmSet({ menu: false }); this.trToday(); }, saveLook: () => { this.rmSet({ menu: false }); this.trSave(); },
+      sheetSt: R.sheet || 'peek', grabDown: (e) => this.rmGrabDown(e), grabTap: () => this.rmGrabTap(), grabL: R.sheet === 'full' ? '收合清單' : '展開清單', expanded: String(R.sheet === 'full'), sheetL: '清單：' + title,
+      title, count: sec === 'items' ? L.length + ' 件' : sec === 'looks' ? (isMe ? db.looks.length + ' 套' : '穿著 ' + wornN + ' 件') : '已送 ' + (db.gifts[who] || []).length + ' 件',
+      hdItems: sec === 'items' && isMe, hdLooks: sec === 'looks' && isMe, hdChar: !isMe, charPage: () => this.go('char', { ch: Object.assign({}, s.ch, { who }) }),
+      ai: () => this.rmAI(), aiT: R.busy ? '搭配中…' : 'AI 換一套', aiMore: () => this.setTab('style'),
+      isItems: sec === 'items', isLooks: sec === 'looks', isGift: sec === 'gift',
+      q: s.q, onQ: (e) => this.setState({ q: (e && e.target ? e.target.value : '').slice(0, 20) }), clearQ: () => this.setState({ q: '' }), hasQ: !!q, showQ: !!(R.search || q), qOn: String(!!(R.search || q)),
+      qGo: () => { if (R.search || q) this.setState((st2) => ({ q: '', rm: Object.assign({}, st2.rm, { search: false }) })); else { this.rmSet({ search: true }); this.later(() => { const el = document.querySelector('#vhome .cl-q input'); if (el) el.focus(); }, 80); } },
+      sorts: [['new', '最新'], ['wear', '常穿'], ['color', '顏色']].map((o) => ({ n: o[1], on: String(s.sort === o[0]), go: () => this.setState({ sort: o[0] }) })),
+      cats: cats.map((c) => ({ n: c[1], ic: c[2], cnt: String(c[3]), on: String(cat === c[0]), go: () => this.setState({ cat: c[0] }), lbl: c[1] + '，' + c[3] + ' 件' })), manage: () => this.setState({ sheet: 'cats', cname: '' }),
+      items, empty: !L.length, emptyT: q ? '找不到「' + q + '」' : cat === 'fav' ? '還沒有收藏的單品，點愛心收藏' : '這個分類還沒有衣服',
+      week: wk, lsrcs, looks, noLooks: isMe && !looks.length, noLooksT: lsrc === 'all' ? '還沒有收藏的搭配。穿好一套後按「保存」' : '還沒有這一類的搭配',
+      rows, rowsT: isMe ? '身上穿著' : C.n + '身上穿著', gifts, giftT: isMe ? '' : '點一件衣服送給' + C.n + '，送了之後就能在他的衣櫃裡幫他換上。'
+    };
+  }
   // ---------- pointer routing ----------
   rootMove(e) {
+    if (this._shd) { this.rmDrag(e); return; }
     if (this._bdd) { const D = this._bdd, dx = (e.clientX - D.x0) / D.k, dy = (e.clientY - D.y0) / D.k; if (!D.moved && Math.abs(dx) + Math.abs(dy) > 2) D.moved = true; if (D.moved) this.bdPatch(D.id, { x: Math.round(Math.max(-40, Math.min(300, D.ex + dx))), y: Math.round(Math.max(-40, Math.min(380, D.ey + dy))) }); return; }
     if (this._bdr) { const R = this._bdr, a = Math.atan2(e.clientY - R.cy, e.clientX - R.cx), d = Math.hypot(e.clientX - R.cx, e.clientY - R.cy); this.bdPatch(R.id, { r: Math.round(R.r0 + (a - R.a0) * 180 / Math.PI), s: Math.max(0.45, Math.min(2.4, +(R.s0 * d / R.d0).toFixed(2))) }); return; }
     if (this._cr && this._crOn) this.ringAt(e);
   }
-  rootUp() { if (this._bdd) { const D = this._bdd; this._bdd = null; if (D.moved) this.persistSoon(); } if (this._bdr) { this._bdr = null; this.persistSoon(); } this._crOn = false; }
+  rootUp() { if (this._shd) this.rmDrop(); if (this._bdd) { const D = this._bdd; this._bdd = null; if (D.moved) this.persistSoon(); } if (this._bdr) { this._bdr = null; this.persistSoon(); } this._crOn = false; }
   // ================= view models: tabs =================
   IC = { hanger: 'M12 6.5a2 2 0 1 1 2-2M12 6.5v1.8L3.5 14.5a1.3 1.3 0 0 0 .8 2.4h15.4a1.3 1.3 0 0 0 .8-2.4L12 8.3', spark: 'M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8zM18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z', bag: 'M6 8h12l-1 12H7zM9 8V6.5a3 3 0 0 1 6 0V8', pen: 'M4 20l4-1 11-11-3-3L5 16zM14 6l3 3', cam: 'M4 8h3l1.5-2.5h7L17 8h3v11H4zM12 10.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z', pal: 'M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.5-1-2.6 0-1 .8-1.7 1.8-1.7h2.1a3.8 3.8 0 0 0 3.8-3.8c0-4-3.8-7.2-8.5-7.2zM7.5 12.5h.01M9.5 8.5h.01M14.5 8.5h.01', grid: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z', user: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 21c.8-4.2 3.8-6.5 7.5-6.5s6.7 2.3 7.5 6.5', mirror: 'M12 3c3.6 0 6 3 6 7.5S15.6 18 12 18s-6-3-6-7.5S8.4 3 12 3zM12 18v3M8.5 21h7' };
   ch(on, c) { const a = c || '#A0A6B5'; return { bg: on ? 'var(--wk-acc-soft, ' + this.rgba(a, 0.24) + ')' : 'var(--wk-surface-2, rgba(255,255,255,.07))', c: on ? 'var(--wk-acc, #FFFFFF)' : 'var(--wk-ink-2, #C3CDEA)', ring: on ? 'rgba(0,0,0,0)' : 'var(--wk-line, rgba(190,215,255,.14))' }; }
@@ -1164,32 +1541,10 @@ class Component extends DCLogic {
       back: () => this.back(),
       tst: { t: s.toast || '', op: s.toast ? 1 : 0, y: s.toast ? 0 : 16, undo: !!s.undo, undoGo: () => this.undoGo() }
     };
-    out.hm = this.homeVals(); out.sy = this.styleVals(); out.ml = this.mallVals(); out.so = this.studioVals();
+    out.rm = this.roomVals(); out.sy = this.styleVals(); out.ml = this.mallVals(); out.so = this.studioVals();
     out.it = this.itemVals(); out.im = this.impVals(); out.tr = this.tryVals(); out.bd = this.boardVals(); out.cl = this.colorVals(); out.chv = this.charVals(); out.gd = this.goodsVals(); out.dz = this.dzVals();
     out.sh = this.sheetVals(); out.pay = this.payVals();
     return out;
-  }
-  homeVals() {
-    const s = this.state, db = s.db, q = (s.q || '').trim();
-    let L = db.items.slice();
-    if (s.cat === 'fav') L = L.filter((x) => x.fav); else if (/^c:/.test(s.cat)) L = L.filter((x) => (x.cc || []).indexOf(s.cat.slice(2)) >= 0); else if (s.cat !== 'all') L = L.filter((x) => x.cat === s.cat);
-    if (q) L = L.filter((x) => x.name.indexOf(q) >= 0 || this.cname(x.c1).indexOf(q) >= 0 || (x.sty || []).some((t) => t.indexOf(q) >= 0) || this.KIND[x.kind].n.indexOf(q) >= 0);
-    if (s.sort === 'wear') L.sort((a, b) => (b.wear || 0) - (a.wear || 0)); else if (s.sort === 'color') L.sort((a, b) => { const x = this.hsl(a.c1), y = this.hsl(b.c1), nx = this.neutral(a.c1) ? 1 : 0, ny = this.neutral(b.c1) ? 1 : 0; return nx - ny || x[0] - y[0] || y[2] - x[2]; }); else L.sort((a, b) => (b.made || 0) - (a.made || 0));
-    const cnt = (f) => db.items.filter(f).length;
-    const cats = [['all', '全部', db.items.length], ['fav', '♡ 收藏', cnt((x) => x.fav)]].concat(this.CATS.map((c) => [c[0], c[1], cnt((x) => x.cat === c[0])])).concat(db.cats.map((c) => ['c:' + c.id, c.n, cnt((x) => (x.cc || []).indexOf(c.id) >= 0)]));
-    const now = new Date(s.now), week = [];
-    for (let i = 6; i >= 0; i--) { const d = new Date(now.getTime() - i * 86400000), lg = db.log[this.iso(d.getTime())], main = lg ? this.itemById(lg.dress || lg.top || lg.outer) : null; week.push({ w: '日一二三四五六'[d.getDay()], d: String(d.getDate()), bg: main ? main.c1 : 'var(--wk-surface-2, rgba(255,255,255,.06))', ring: main ? '0 0 0 2px rgba(255,255,255,.22), 0 4px 10px -2px ' + this.rgba(main.c1, 0.7) : 'inset 0 0 0 1.5px rgba(190,215,255,.16)', on: i === 0 ? 1 : 0, tc: i === 0 ? 'var(--wk-ink, #FFFFFF)' : 'var(--wk-ink-3, #8C9BC2)' }); }
-    const st = this.stageVM(db.today, 'me', 0.44), worn = Object.keys(st.worn).map((k) => st.worn[k]);
-    return {
-      cnt: String(db.items.length), date: (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日 · 週' + '日一二三四五六'[now.getDay()], st,
-      worn: worn.slice(0, 5).map((it) => ({ n: it.name, c: it.c1 })), hasWorn: worn.length > 0, noWorn: !worn.length,
-      tryon: () => this.go('tryon', { tr: Object.assign({}, s.tr, { slots: Object.assign({}, db.today), slot: 'top' }) }), ai: () => { this.setState({ tab: 'style' }); this.aiRun(); }, imp: () => this.impOpen(), week,
-      tools: [['匯入辨識', this.IC.cam, '#9FCAFF', () => this.impOpen()], ['配色引擎', this.IC.pal, '#FFC98A', () => this.go('color')], ['搭配畫布', this.IC.grid, '#FF9FBA', () => this.go('board')], ['角色換裝', this.IC.user, '#C9B8FF', () => this.go('char')]].map((t) => ({ n: t[0], ic: t[1], c: 'var(--wk-ink-2, ' + t[2] + ')', bg: 'var(--wk-surface-2, ' + this.rgba(t[2], 0.18) + ')', go: t[3] })),
-      q: s.q, onQ: (e) => this.setState({ q: (e && e.target ? e.target.value : '').slice(0, 20) }), clearQ: () => this.setState({ q: '' }), hasQ: !!q,
-      cats: cats.map((c) => Object.assign({ n: c[1], cnt: String(c[2]), on: String(s.cat === c[0]), go: () => this.setState({ cat: c[0] }) }, this.ch(s.cat === c[0], '#9FCAFF'))), manage: () => this.setState({ sheet: 'cats', cname: '' }),
-      sorts: [['new', '最新'], ['wear', '常穿'], ['color', '顏色']].map((o) => ({ n: o[1], on: String(s.sort === o[0]), go: () => this.setState({ sort: o[0] }), bg: s.sort === o[0] ? 'rgba(255,255,255,.14)' : 'transparent', c: s.sort === o[0] ? 'var(--wk-ink, #FFFFFF)' : 'var(--wk-ink-3, #8C9BC2)' })),
-      items: L.map((it) => this.card(it, 112)), empty: !L.length, emptyT: q ? '找不到「' + q + '」' : s.cat === 'fav' ? '還沒有收藏的單品，點愛心收藏' : '這個分類還沒有衣服', listT: L.length + ' 件'
-    };
   }
   styleVals() {
     const s = this.state, A = s.ai, db = s.db;
