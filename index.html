@@ -23251,7 +23251,7 @@ function sfA(e) {
       return null;
   }
 }
-const UC = [0, 100, 250, 450, 700, 900], HD = 1e3, jC = UC.length - 1, GF = { romance: ["陌生", "熟人", "朋友", "曖昧", "戀人", "結婚"], bond: ["陌生", "熟人", "朋友", "摯友", "至親", "家人"] }, WE = { feed: 1, music: 1, dateInvite: 1, schedule: 2, memo: 2, redpacket: 2, track: 3, chatlog: 3, photos: 3, call: 3, diary: 4, cohabit: 4, pet: 4 }, b7 = { feed: "朋友圈", music: "音樂", dateInvite: "約會邀請", schedule: "日程", memo: "備忘錄", redpacket: "紅包", track: "軌跡", chatlog: "聊天記錄", photos: "相冊", call: "通話", diary: "日記", cohabit: "同居", pet: "寵物" }, S7 = Object.keys(WE);
+const UC = [0, 100, 250, 450, 700, 900], HD = 1e3, jC = UC.length - 1, GF = { romance: ["陌生", "熟人", "朋友", "曖昧", "戀人", "結婚"], bond: ["陌生", "熟人", "朋友", "摯友", "至親", "家人"] }, WE = { feed: 1, music: 1, dateInvite: 1, schedule: 2, memo: 2, redpacket: 2, track: 3, chatlog: 3, photos: 3, call: 0, diary: 4, cohabit: 4, pet: 4 }, b7 = { feed: "朋友圈", music: "音樂", dateInvite: "約會邀請", schedule: "日程", memo: "備忘錄", redpacket: "紅包", track: "軌跡", chatlog: "聊天記錄", photos: "相冊", call: "通話", diary: "日記", cohabit: "同居", pet: "寵物" }, S7 = Object.keys(WE);
 function afA(e) {
   let A = 0;
   for (let t = 0; t < UC.length; t++) e >= UC[t] && (A = t);
