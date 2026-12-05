@@ -259,7 +259,12 @@
     var g = S.conv, s = st(g), meta = m.meta || {};
     var head = '';
     if (!prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString()) head = '<div class="g-day"><span>' + esc(dayLabel(m.createdAt)) + ' ' + hm(m.createdAt) + '</span></div>';
-    if (m.kind === 'system' || m.sender === 'system') return head + '<div class="g-sys"><span>' + esc(m.content) + '</span></div>';
+    if (m.kind === 'system' || m.sender === 'system') {
+      // AI 回覆沒送出：錯誤卡（chat-err.js）—— 原因、怎麼辦、詳細、重試／去設定
+      var xe = window.YWChatErr ? YWChatErr.of(m) : null;
+      if (xe) return head + '<div class="g-errw">' + YWChatErr.html(xe, { id: m.id, retry: errCanRetry(m), busy: !!ERR.busy[m.id], open: !!ERR.open[m.id] }) + '</div>';
+      return head + '<div class="g-sys"><span>' + esc(m.content) + '</span></div>';
+    }
     var mine = m.sender === 'user';
     if (meta.recalled) return head + '<div class="g-sys"><span>' + esc(mine ? '你' : nameOf(m.sender)) + '撤回了一則訊息</span></div>';
     var c = S.byId[m.sender], same = !head && prev && prev.sender === m.sender && prev.kind !== 'system' && !(prev.meta && prev.meta.recalled) && m.createdAt - prev.createdAt < 300000;
@@ -311,6 +316,58 @@
     h += '<footer class="g-composer"><button type="button" class="g-cbtn" data-g="tools" aria-label="更多功能">' + ico(I.plus) + '</button><textarea id="gdraft" rows="1" maxlength="2000" placeholder="傳訊息到 ' + esc(g.title || '群組') + '…">' + esc(S.draft || '') + '</textarea><button type="button" class="g-cbtn" data-g="atmenu" aria-label="提到某人">' + ico(I.at) + '</button><button type="button" class="g-send" data-g="send" aria-label="送出">' + ico(I.send) + '</button></footer>';
     return h;
   }
+  // ---------- AI 回覆沒送出的錯誤卡 ----------
+  var ERR = { busy: {}, open: {} };
+  // 只有最後一段（之後你沒有再說話）的錯誤卡放「重試」：重新生成的回覆會排在最後面
+  function errCanRetry(m) {
+    var x = window.YWChatErr && YWChatErr.of(m);
+    if (!x || x.acts.indexOf('retry') < 0 || !m.turnId || !/^m_/.test(String(m.id))) return false;
+    var at = S.msgs.indexOf(m);
+    for (var i = at + 1; at >= 0 && i < S.msgs.length; i++) if (S.msgs[i].sender === 'user') return false;
+    return at >= 0;
+  }
+  function errRetry(m) {
+    if (!m || ERR.busy[m.id] || !m.turnId) return;
+    var id = m.id; ERR.busy[id] = Date.now(); repaintMsgs();
+    api('/api/turns/' + encodeURIComponent(m.turnId) + '/regenerate', { body: {} }).then(function () {
+      // 後端換成新的一版：舊的卡跟著那一版一起拿掉（messages_removed → 重新載入）。萬一一直沒動靜，二十秒後按鈕回來
+      setTimeout(function () { if (ERR.busy[id]) { delete ERR.busy[id]; if (S.view === 'room') repaintMsgs(); } }, 20000);
+    }, function (e) { delete ERR.busy[id]; repaintMsgs(); toast('沒辦法重試：' + (e && e.message || '連線失敗')); });
+  }
+  function errAct(k, m) {
+    if (!m) return;
+    if (k === 'more') { ERR.open[m.id] = !ERR.open[m.id]; repaintMsgs(); return; }
+    if (k === 'retry') { errRetry(m); return; }
+    // 聊天太長：群組的「AI 成員設定」裡有「記得多少對話」
+    YWChatErr.go(k, { flash: toast, chatSettings: window.GR && GR.onClick ? function () { GR.onClick('i-ai'); } : null });
+  }
+  function errMenu(m) {
+    var x = window.YWChatErr && YWChatErr.of(m); if (!x) return;
+    var acts = [], real = /^m_/.test(String(m.id));
+    function a(k, l, icon, c) { acts.push('<button type="button" class="g-act ' + (c || '') + '" data-sx="' + k + '">' + ico(icon) + '<span>' + l + '</span></button>'); }
+    a('copy', '複製', 'M8 8h11v12H8zM5 16V4h11');
+    if (errCanRetry(m)) a('retry', '重試', 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7');
+    if (x.acts.indexOf('settings') >= 0 || x.acts.indexOf('chat') >= 0) a('settings', '去 AI 設定', 'M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1M15 4.5v4M9 10v4M17 15.5v4');
+    if (real) a('del', '刪除', 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13', 'bad');
+    var html = '<div class="g-peek"><b>沒送出</b><p>' + esc(x.title) + (x.hint ? '<br><small>' + esc(x.hint) + '</small>' : '') + '</p></div><div class="g-acts">' + acts.join('') + '</div>';
+    sheet(html, '錯誤訊息選單', function (k) {
+      if (k === 'copy') { closeSheet(); copy(YWChatErr.plain(x)); return; }
+      if (k === 'retry' || k === 'settings') { closeSheet(); errAct(k, m); return; }
+      if (k === 'del') {
+        sheet(sheetHead('刪除這則提示？', '只會刪掉這一則沒送出的提示') + '<div class="g-sbody"><div class="g-row2"><button type="button" class="g-btn" data-sx="close" data-first>取消</button><button type="button" class="g-btn bad" data-sx="ok">刪除</button></div></div>', '刪除', function (kk) {
+          if (kk !== 'ok') return; closeSheet();
+          api('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' }).then(function () { S.msgs = S.msgs.filter(function (y) { return y.id !== m.id; }); repaintMsgs(); toast('已刪除'); }, function (e) { toast(e.message); });
+        });
+      }
+    }, 'g-menu');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.xe-card [data-xe]'); if (!b || b.disabled || S.view !== 'room') return;
+    if (suppress > Date.now()) { e.preventDefault(); e.stopPropagation(); return; }
+    e.preventDefault(); e.stopPropagation();
+    errAct(b.getAttribute('data-xe'), msgById(b.getAttribute('data-xid')));
+  }, true);
+
   function msgsInner() {
     var h = S.msgs.length ? '' : '<p class="g-empty">說點什麼，讓 TA 們開始聊吧</p>';
     for (var i = 0; i < S.msgs.length; i++) h += msgHtml(S.msgs[i], S.msgs[i - 1]);
@@ -374,7 +431,7 @@
   var press = null, suppress = 0;
   document.addEventListener('pointerdown', function (e) {
     if (S.view !== 'room' || (e.button && e.button !== 0)) return;
-    var b = e.target.closest && e.target.closest('.g-bub[data-mid]'); if (!b) return;
+    var b = e.target.closest && e.target.closest('.g-bub[data-mid], .xe-card[data-mid]'); if (!b) return;
     var id = b.getAttribute('data-mid');
     press = { x: e.clientX, y: e.clientY, el: b, t: setTimeout(function () { press = null; suppress = Date.now() + 600; b.classList.remove('pressing'); try { if (navigator.vibrate) navigator.vibrate(10); } catch (er) { /* 略過 */ } openMsgMenu(id); }, 460) };
     b.classList.add('pressing');
@@ -383,7 +440,7 @@
   document.addEventListener('pointermove', function (e) { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) endPress(); }, true);
   document.addEventListener('pointerup', endPress, true);
   document.addEventListener('pointercancel', endPress, true);
-  document.addEventListener('contextmenu', function (e) { var b = e.target.closest && e.target.closest('.g-bub[data-mid]'); if (!b || S.view !== 'room') return; e.preventDefault(); openMsgMenu(b.getAttribute('data-mid')); });
+  document.addEventListener('contextmenu', function (e) { var b = e.target.closest && e.target.closest('.g-bub[data-mid], .xe-card[data-mid]'); if (!b || S.view !== 'room') return; e.preventDefault(); openMsgMenu(b.getAttribute('data-mid')); });
 
   var sheetOn = null;
   function sheet(html, label, onAct, cls) {
@@ -405,7 +462,7 @@
   function msgById(id) { for (var i = 0; i < S.msgs.length; i++) if (S.msgs[i].id === id) return S.msgs[i]; return null; }
   function textOf(m) { return m ? String(m.kind === 'voice' ? (m.meta && m.meta.transcript) || m.content : m.content || '') : ''; }
   function openMsgMenu(id) {
-    var m = msgById(id); if (!m || m.kind === 'system') return;
+    var m = msgById(id); if (m && (m.kind === 'system' || m.sender === 'system')) { errMenu(m); return; } if (!m) return;
     var real = /^m_/.test(m.id), mine = m.sender === 'user', txt = textOf(m), isText = m.kind === 'text';
     var acts = [];
     function a(k, l, icon, c) { acts.push('<button type="button" class="g-act ' + (c || '') + '" data-sx="' + k + '">' + ico(icon) + '<span>' + l + '</span></button>'); }
