@@ -2195,6 +2195,8 @@
     get visible() { return visible; },
     get current() { return topW()?.page || homeName(); },
     get homePage() { return homeName(); },
+    /** 畫面的中文名字（Main → 聊天）；不認得就回原本的代號（錯誤回報、內測說明用） */
+    pageName: (p) => NAMES[p] || String(p || ""),
     /** 開場主題：abyss｜vapor｜christmas｜valentine｜gothic（auto＝依節日，這裡回傳實際套用的）與名字；設定值另見 themeSetting */
     get dreamTheme() { return dreamTheme(); },
     get dreamName() { return DREAMS[dreamTheme()]; },

@@ -143,6 +143,12 @@
   }
 
   // ---------- 回報 ----------
+  // 回報附的版本（診斷資訊裡的 build＝網頁版本；App 版另有 app.build＝第幾版）：直接列在標題下面，不用打開診斷資訊找
+  function ver(d) {
+    if (!d || !d.build) return '';
+    var a = d.app && d.app.build ? ' · ' + ({ android: 'Android', ios: 'iPhone' }[d.app.platform] || esc(d.app.platform || 'App')) + ' 第 ' + esc(d.app.build) + ' 版' : '';
+    return '<span>版本：' + esc(d.build) + a + (d.channel === 'beta' ? ' · 內測' : '') + '</span>';
+  }
   function feedback() {
     var box = document.getElementById('optab');
     box.innerHTML = '<div class="op-chips">' + [['new', '新的'], ['seen', '已讀'], ['doing', '處理中'], ['done', '已解決'], ['wontfix', '不處理'], ['', '全部']].map(function (c) { return '<button type="button" data-o="fst" data-k="' + c[0] + '" aria-pressed="' + (S.fst === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div><div id="oplist"><p class="op-empty">讀取中…</p></div>';
@@ -150,7 +156,7 @@
       var l = r.list || [], el = document.getElementById('oplist'); if (!el) return;
       el.innerHTML = l.length ? l.map(function (f) {
         return '<article class="op-item" id="fb' + f.id + '"><header><span class="op-tag ' + esc(f.kind) + '">' + (FK[f.kind] || f.kind) + '</span><b>' + esc(f.title || (f.body || '').slice(0, 30)) + '</b></header>' +
-          '<div class="op-meta"><span>#' + f.id + '</span><span>' + esc(f.email || '（沒有帳號）') + '</span>' + (f.contact ? '<span>聯絡：' + esc(f.contact) + '</span>' : '') + (f.page ? '<span>畫面：' + esc(f.page) + '</span>' : '') + '<span>' + when(f.created_at) + '</span><span>' + (FS[f.status] || f.status) + '</span></div>' +
+          '<div class="op-meta"><span>#' + f.id + '</span><span>' + esc(f.email || '（沒有帳號）') + '</span>' + (f.contact ? '<span>聯絡：' + esc(f.contact) + '</span>' : '') + (f.page ? '<span>畫面：' + esc(f.page) + '</span>' : '') + ver(f.diag) + '<span>' + when(f.created_at) + '</span><span>' + (FS[f.status] || f.status) + '</span></div>' +
           '<div class="op-body">' + esc(f.body) + '</div>' +
           (f.has_shot ? '<div class="op-row"><button type="button" class="op-btn" data-o="shot" data-id="' + f.id + '">看截圖</button></div><div id="shot' + f.id + '"></div>' : '') +
           (f.diag ? '<details><summary>診斷資訊</summary><pre>' + esc(JSON.stringify(f.diag, null, 2)) + '</pre></details>' : '') +

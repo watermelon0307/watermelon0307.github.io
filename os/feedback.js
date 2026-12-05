@@ -1,4 +1,6 @@
 /* 錯誤回報與建議（設定 → 錯誤回報與建議；商城「付款或會員有問題」會帶 #pay）
+ * 網址的 # 後面可以帶（用 & 隔開）：bug｜idea｜pay｜other＝先選好類型；mine＝直接開「我的回報」；from=頁名＝是在哪個畫面遇到的
+ * （設定最上面的「回報問題」、內測說明會帶，例如 Feedback.html#bug&from=Main；送出時當作「畫面」，診斷資訊裡也記一份）。
  * 送到官方後端（/llm/feedback，存在 Supabase 的 warmth_feedback），營運方在營運後台看、回覆；回覆會出現在「我的回報」。
  * 可以附截圖（壓縮過）、經同意附上診斷資訊（版本、裝置、最近的程式錯誤、用哪一家模型；不含金鑰與聊天內容，見 yw-diag.js）。
  * 沒登入或連不到後端：先存在這台裝置（warmth.feedback.queue），下次打開會自動補送。
@@ -31,13 +33,20 @@
     other: '想對我們說的話都可以寫在這裡。'
   };
   var STATUS = { new: '已收到', seen: '已讀', doing: '處理中', done: '已解決', wontfix: '先不處理' };
-  var S = { tab: 'write', kind: /pay/.test(location.hash) ? 'pay' : 'bug', title: '', body: '', contact: '', shot: null, diagOn: true, diag: null, list: null, sending: false };
+  var H = (function () {
+    var o = {};
+    String(location.hash || '').replace(/^#/, '').split('&').forEach(function (p) { var i = p.indexOf('='); if (!p) return; if (i < 0) o[p] = true; else { try { o[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); } catch (e) { /* 略過 */ } } });
+    return o;
+  })();
+  var FROM = /^[A-Za-z0-9_-]{1,40}$/.test(H.from || '') ? H.from : '';
+  function pageName(p) { try { var O = TOP.WarmthOS; return (O && O.pageName && O.pageName(p)) || p; } catch (e) { return p; } }
+  var S = { tab: 'write', kind: KINDS.filter(function (k) { return H[k[0]] === true; }).map(function (k) { return k[0]; })[0] || (/pay/.test(location.hash) ? 'pay' : 'bug'), title: '', body: '', contact: '', shot: null, diagOn: true, diag: null, list: null, sending: false };
   function queue() { try { return JSON.parse(lsGet('warmth.feedback.queue', '[]')) || []; } catch (e) { return []; } }
   function setQueue(q) { lsSet('warmth.feedback.queue', JSON.stringify(q.slice(-10))); }
   function seen() { try { return JSON.parse(lsGet('warmth.feedback.seen', '{}')) || {}; } catch (e) { return {}; } }
   function canSend() { return !!(OF && OF.base && OF.signedIn && OF.feedback); }
   // 從哪個畫面來的（診斷資訊裡最近開過的畫面，跳過這一頁）
-  function lastPage(d) { var ps = (d && d.pages) || []; for (var i = ps.length - 1; i >= 0; i--) if (ps[i] !== 'Feedback') return ps[i]; return ''; }
+  function lastPage(d) { if (FROM) return FROM; var ps = (d && d.pages) || []; for (var i = ps.length - 1; i >= 0; i--) if (ps[i] !== 'Feedback') return ps[i]; return ''; }
 
   function setTab(t) {
     S.tab = t;
@@ -57,7 +66,7 @@
       '<div class="fb-lab">截圖<em>可以不附</em></div><div class="fb-shot">' + (S.shot ? '<span class="fb-thumb" style="background-image:url(' + S.shot + ')"><button type="button" data-f="noshot" aria-label="拿掉截圖">' + svg('<path d="M6 6l12 12M18 6L6 18"/>') + '</button></span>' : '') +
         '<label class="fb-pick">' + svg('<path d="M4 7.5h3l1.5-2h7l1.5 2h3v11H4z"/><path d="M12 15.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/>') + (S.shot ? '換一張' : '選一張截圖') + '<input type="file" id="fbfile" accept="image/*"></label></div>' +
       '<div class="fb-lab">聯絡方式<em>可以不填</em></div><input class="fb-in" id="fbcontact" maxlength="120" placeholder="郵箱或微信，需要時方便找你" value="' + esc(S.contact) + '">' +
-      '<div class="fb-diag"><button type="button" class="fb-row" role="switch" data-f="diag" aria-checked="' + S.diagOn + '"><span><b>附上診斷資訊</b><small>版本、裝置、最近的程式錯誤、用哪一家模型。不含金鑰和聊天內容。</small></span><i class="fb-sw" aria-hidden="true"></i></button>' +
+      '<div class="fb-diag"><button type="button" class="fb-row" role="switch" data-f="diag" aria-checked="' + S.diagOn + '"><span><b>附上診斷資訊</b><small>版本、裝置、最近的程式錯誤、用哪一家模型' + (FROM ? '，和你剛剛在的畫面（' + esc(pageName(FROM)) + '）' : '') + '。不含金鑰和聊天內容。</small></span><i class="fb-sw" aria-hidden="true"></i></button>' +
         '<details id="fbdet"><summary>看看會附上什麼</summary><pre id="fbpre">讀取中…</pre></details></div>' +
       '<button type="button" class="fb-go" data-f="send">' + svg('<path d="M4 12l16-7-6 16-2.5-6.5z"/>') + '送出</button>' +
       '<p class="fb-note">' + (canSend() ? '送出後可以在「我的回報」看到處理進度和回覆。' : '<b>現在連不到官方後端</b>（還沒登入，或後端還沒部署）：會先存在這台裝置，之後自動補送。') + '</p></div>';
@@ -71,7 +80,7 @@
   function getDiag() {
     if (S.diag) return Promise.resolve(S.diag);
     if (!DIAG) return Promise.resolve({ note: '診斷資訊模組沒有載入' });
-    return DIAG.snapshot().then(function (d) { S.diag = d; return d; });
+    return DIAG.snapshot().then(function (d) { if (FROM) d.from = FROM; S.diag = d; return d; });
   }
   function showDiag() { getDiag().then(function (d) { var p = document.getElementById('fbpre'); if (p) p.textContent = JSON.stringify(d, null, 2); }); }
   // 截圖：縮到長邊 1280、轉 JPEG（太大就再縮）
@@ -160,7 +169,7 @@
     else if (a === 'flush') flush().then(function () { renderMine(); });
   });
 
-  setTab('write');
+  setTab(H.mine ? 'mine' : 'write');
   flush().then(checkReplies);
   window.__fb = { S: S, setTab: setTab, flush: flush };
 })();
