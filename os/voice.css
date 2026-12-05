@@ -407,3 +407,9 @@ button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 @media (prefers-reduced-motion: reduce) {
   .vsk, .vok { animation: none !important; transition: none !important; }
 }
+
+/* ---------- 「說話的樣子」裡的調聲面板（共用元件 voice-pick.js／voice-pick.css） ---------- */
+.vtune { padding: 6px 16px 14px; box-shadow: inset 0 1px 0 var(--line); }
+.vtune .vp-lab { font-size: 16px; font-weight: 700; }
+.vtune .vp-lab output { font-size: 14px; font-weight: 650; color: var(--sub); }
+.vtune .vp-note { margin: 10px 0 4px; }

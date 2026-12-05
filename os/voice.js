@@ -51,13 +51,7 @@
   var PROV = { elevenlabs: 'ElevenLabs', fish: 'Fish Audio', openai: 'OpenAI' };
   var OPENAI_VOICES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse'];
   var NAME_IDEAS = ['清冷青年', '溫柔姐姐', '元氣少年', '沉穩低音'];
-  // 說話方式（ElevenLabs）：畫面上只有這三個名字，代號留在這裡
-  var STYLES = [
-    { k: 'natural', label: '自然', model: '', hint: '平常最穩。通話開著低延遲時，會自動換成反應快的。' },
-    { k: 'fast', label: '反應快', model: 'eleven_flash_v2_5', hint: '回得最快，細節少一點。' },
-    { k: 'lively', label: '有表情', model: 'eleven_v3', hint: '會笑、會嘆氣；通話時要多等一下。' }
-  ];
-  var CUSTOM_STYLE = { k: 'custom', label: '自訂', hint: '保留原本的設定，不去動它就不會變。' };
+  // 說話方式（ElevenLabs 的自然／反應快／有表情）與其他調聲：在 os/voice-pick.js
   var SAMPLE = { zh: '今天過得怎麼樣？我一直在等你回來。', en: 'How was your day? I was waiting for you.', ja: '今日はどうだった？ずっと待ってたよ。', ko: '오늘 하루 어땠어? 계속 기다리고 있었어.', yue: '今日過成點呀？我一直等緊你返嚟。' };
   function sampleFor(lang) { lang = String(lang || 'zh-TW'); return /^ja/.test(lang) ? SAMPLE.ja : /^ko/.test(lang) ? SAMPLE.ko : /^en/.test(lang) ? SAMPLE.en : /HK|yue/.test(lang) ? SAMPLE.yue : SAMPLE.zh; }
 
@@ -167,6 +161,7 @@
     if (p === 'browser') return '這台裝置';
     if (p !== 'openai' && !v.voiceId) return '';
     if (isBuiltin(c, v)) return '內建聲音';
+    if (libOf(v)) return '精選聲音庫';
     return PROV[p] || '雲端';
   }
   /** 第一層每位角色的副標：「聲音特色・來源」（兩個一樣就只寫一個） */
@@ -182,8 +177,12 @@
     if (p !== 'openai' && !v.voiceId) return '挑一個聲音，TA 才有自己的聲線';
     if (isBuiltin(c, v)) return (voiceLabel(c, v) === '內建聲音' ? '' : '內建聲音・') + '專門替' + c.name + '準備的';
     if (v.clonedLabel && !v.voiceName) return '用你上傳的錄音做的';
+    var e = libOf(v);
+    if (e) return '精選聲音庫・' + (PROV[p] || '雲端') + (e.t && e.t.length ? '・' + e.t.slice(0, 3).join('、') : '');
     return '來自 ' + (PROV[p] || '雲端');
   }
+  /** 這個聲音在精選聲音庫裡：回傳那一筆（只在程式裡用，代碼不進畫面） */
+  function libOf(v) { var P = window.YWVoicePick; return P && v && v.provider !== 'browser' ? P.entryOf(v) : null; }
   /** 設了雲端聲音，可是現在說不出來（服務沒連上／還沒挑）：實際上會用裝置的聲音 */
   function fallbackWhy(v) {
     var p = v.provider || 'browser';
@@ -254,8 +253,7 @@
   function closeSheetEl() {
     var sh = $('#sheet');
     if (sh.hidden) return;
-    if (playing && /^(pick|code):/.test(playing.key)) stopPlay();
-    ring.ed = null; pk = null; svc = null; optCb = null; sheetKind = '';
+    ring.ed = null; svc = null; optCb = null; sheetKind = '';
     sh.classList.add('in');
     clearTimeout(sheetT);
     sheetT = setTimeout(function () { sh.hidden = true; sh.innerHTML = ''; }, 280);
@@ -355,7 +353,7 @@
     m.scrollTop = top;
     paintRanges(m);
     paintPlay();
-    if (r.slice(0, 2) === 'c:') { syncDirty(); }
+    if (r.slice(0, 2) === 'c:') { mountTune(); syncDirty(); }
     if (r === 'ring') liveWave();
     if (r === 'call') mossRefresh();
   }
@@ -366,12 +364,13 @@
     var origBack = W.handleBack, origDrag = W.nestDrag;
     try {
       W.handleBack = function () {
+        if (VPK() && VPK().isOpen()) { VPK().close(); return true; }
         if (sheetOpen()) { closeSheetEl(); return true; }
         if (stack.length) { up(); return true; }
         return origBack ? origBack.apply(this, arguments) : false;
       };
       W.nestDrag = function () {
-        if (sheetOpen() || !stack.length) return origDrag ? origDrag.apply(this, arguments) : null;
+        if (sheetOpen() || (VPK() && VPK().isOpen()) || !stack.length) return origDrag ? origDrag.apply(this, arguments) : null;
         var sub = $('#sub'), hub = $('#hub'), wd = sub.getBoundingClientRect().width || 1, sc = wd / (sub.offsetWidth || 1);
         sub.classList.add('drag'); hub.classList.add('drag');
         return {
@@ -814,8 +813,6 @@
     var b = $('#subFoot [data-act="save"]');
     if (b && ed) { b.disabled = ed.saving || !isDirty(); b.textContent = ed.saving ? '儲存中…' : '儲存'; }
   }
-  function styleKey(v) { var m = String(v.model || ''); for (var i = 0; i < STYLES.length; i++) if (STYLES[i].model === m) return STYLES[i].k; return 'custom'; }
-  function styleHint(k) { for (var i = 0; i < STYLES.length; i++) if (STYLES[i].k === k) return STYLES[i].hint; return CUSTOM_STYLE.hint; }
   function printSeed(c, v) { return (v.provider || 'browser') + '|' + (v.voiceId || '') + '|' + (v.browserVoice || '') + '|' + c.id; }
   function quoteHTML() {
     var many = ed.lines.length > 1, line = ed.lines[ed.li] || ed.lines[0] || '';
@@ -840,24 +837,14 @@
     h += '</div>';
 
     h += sec('說話的樣子');
-    h += '<div class="gc">' + valRow('lang', '語言', langName(v.language)) + slider('rate', '語速', v.rate || 1, 0.7, 1.3, 0.05, '慢', '快', fx);
-    if (p === 'browser') h += slider('pitch', '音高', v.pitch || 1, 0.5, 1.6, 0.05, '低', '高', fx);
-    if (p === 'elevenlabs') {
-      var sk = styleKey(v), items = STYLES.map(function (s) { return [s.k, s.label]; });
-      if (sk === 'custom') items.push([CUSTOM_STYLE.k, CUSTOM_STYLE.label]);
-      h += '<div class="vblock"><div class="lab"><span>說話方式</span></div>' + seg('manner', items, sk) + '<p class="hint" id="mannerHint">' + esc(styleHint(sk)) + '</p></div>';
-    }
-    h += '</div>';
+    h += '<div class="gc">' + valRow('lang', '語言', langName(v.language)) + (VPK() ? '<div id="vtune" class="vtune"></div>' : slider('rate', '語速', v.rate || 1, 0.7, 1.3, 0.05, '慢', '快', fx)) + '</div>';
 
     if (p === 'elevenlabs') {
-      h += '<div class="gc" style="margin-top:12px"><button type="button" class="vadv-h" data-act="adv" aria-expanded="' + !!ed.adv + '"><span>進階</span>' + I.chev + '</button><div class="vfold' + (ed.adv ? ' open' : '') + '"><div>' +
-        slider('stability', '穩定度', v.stability == null ? .45 : v.stability, 0, 1, 0.05, '多變', '穩定', pct) +
-        slider('similarity', '相似度', v.similarity == null ? .8 : v.similarity, 0, 1, 0.05, '自由', '貼近原聲', pct) +
-        slider('style', '表現力', v.style == null ? .2 : v.style, 0, 1, 0.05, '平實', '誇張', pct) +
+      h += '<div class="gc" style="margin-top:12px">' +
         (v.voiceIdJa
           ? '<div class="vrow plain"><span class="t"><b>說日文時換一個聲音</b><small>已設定</small></span><button type="button" class="vtext" data-act="ja-pick">更換</button><button type="button" class="vtext bad" data-act="ja-clear">移除</button></div>'
           : '<button type="button" class="vrow plain" data-act="ja-pick"><span class="t"><b>說日文時換一個聲音</b><small class="wrap">句子裡有假名時，改用另一個聲音唸</small></span><span class="val act">加入</span>' + I.chev + '</button>') +
-        '</div></div></div>';
+        '</div>';
     }
     h += singGroup();
     var b = state.builtin && state.builtin[c.id];
@@ -959,192 +946,39 @@
   }
 
   // ============================================================
-  // 挑聲音（底部抽屜）
+  // 挑聲音、調聲：共用元件 os/voice-pick.js（建立角色也用同一個）
   // ============================================================
-  var pk = null;   // { mode:'main'|'ja', tab, q, filter, lists, rows, choice, pasted, code }
-  var listCache = {};   // 這一頁開著的期間記住清單，重開抽屜不用再等
-  function newCode() { return { open: false, prov: '', busy: false, msg: null, needName: false, held: null, draft: '' }; }
-  function cloudProvs() { return (pk && pk.mode === 'ja' ? ['elevenlabs'] : ['elevenlabs', 'fish']).filter(function (k) { return state.keys[k]; }); }
+  function VPK() { return window.YWVoicePick || null; }
+  function personaFor(c, v) { var P = VPK(), p = P ? P.personaOf(c) : {}; p.lang = langNorm(v && v.language); return p; }
   function openPicker(mode) {
     if (!ed) return;
+    var P = VPK();
+    if (!P) { toast('挑聲音的元件沒有載入，關掉這一頁再打開一次。'); return; }
     stopPlay();
-    var p = ed.v.provider || 'browser';
-    pk = { mode: mode === 'ja' ? 'ja' : 'main', tab: 'cloud', q: '', filter: '', lists: {}, rows: [], choice: null, pasted: null, code: newCode() };
-    if (pk.mode === 'main' && p === 'browser') pk.tab = 'device';
-    renderPicker(false);
-    openSheetEl('picker');
-    cloudProvs().forEach(function (pv) {
-      var hit = listCache[pv];
-      if (hit && Date.now() - hit.at < 5 * 60 * 1000) { pk.lists[pv] = { st: 'ok', voices: hit.voices }; return; }
-      pk.lists[pv] = { st: 'load' };
-      var mine = pk;
-      W.api('/api/voices?provider=' + pv).then(function (r) { return r || { ok: false, reason: 'network' }; }, function (e) { return { ok: false, reason: e && e.status === 404 ? 'old' : 'network' }; }).then(function (r) {
-        if (r.ok) listCache[pv] = { at: Date.now(), voices: r.voices || [] };
-        if (pk !== mine) return;
-        pk.lists[pv] = r.ok ? { st: 'ok', voices: r.voices || [] } : { st: 'err', reason: r.reason || 'network' };
-        if (!r.ok && r.reason !== 'denied' && r.reason !== 'nokey') pk.code.open = true;   // 讀不到清單：直接把「用聲音代碼加入」打開
-        renderPicker(true);
-      });
-    });
-    renderPicker(true);
-  }
-  function listWhy(pv, reason) {
-    var n = PROV[pv];
-    if (reason === 'noperm') return '這把金鑰讀不到聲音清單，TA 還是可以說話。想用名字挑，到 ' + n + ' 把金鑰的「聲音」讀取權限打開，或用下面的「用聲音代碼加入」。';
-    if (reason === 'denied') return n + ' 不接受這把金鑰。到「聲音服務」重新連接一次。';
-    if (reason === 'busy') return n + ' 這會兒太忙，等一下再打開看看。也可以用下面的「用聲音代碼加入」。';
-    if (reason === 'old') return '這個版本還不能用名字挑聲音，先用下面的「用聲音代碼加入」。';
-    return '現在讀不到 ' + n + ' 帳號裡的聲音。確認網路之後再打開一次，或用下面的「用聲音代碼加入」。';
-  }
-  /** 把清單攤平成一列一列（每列的代碼只在這個陣列裡），回傳分組好的 HTML */
-  function pickerBody() {
-    var c = ed.c, v = ed.v, rows = pk.rows = [], h = '';
-    var ja = pk.mode === 'ja', curProv = v.provider || 'browser', curId = String((ja ? v.voiceIdJa : v.voiceId) || '');
-    var q = pk.q.trim().toLowerCase();
-    var isCur = function (r) { return ja ? (r.prov === 'elevenlabs' && r.id === curId) : (r.kind === 'device' ? (curProv === 'browser' && r.bv === String(v.browserVoice || '')) : (r.prov === curProv && r.id === (curProv === 'openai' && !curId ? OPENAI_VOICES[0] : curId))); };
-    var rowHTML = function (r) {
-      var i = rows.push(r) - 1;
-      r.current = isCur(r);
-      var ch = pk.choice, on = ch ? (ch.kind === r.kind && ch.prov === r.prov && ch.id === r.id && ch.bv === r.bv) : r.current;
-      if (on && ch && ch !== r) pk.choice = r;   // 重畫之後換成新的那一列
-      return '<button type="button" class="vopt voice" role="radio" aria-checked="' + on + '" data-row="' + i + '"><span class="vpl sm" data-play="pick:' + i + '" aria-hidden="true">' + I.play + '<span class="spin"></span><span class="eq"><i></i><i></i><i></i></span></span>' +
-        '<span class="t"><b>' + esc(r.name) + '</b>' + (r.desc ? '<small>' + esc(r.desc) + '</small>' : '') + '</span>' + I.check + '</button>';
-    };
-    var match = function (r) { return !q || (r.name + ' ' + (r.desc || '')).toLowerCase().indexOf(q) >= 0; };
-    var group = function (title, list) { return (title ? '<h4 class="vsubh">' + esc(title) + '</h4>' : '') + '<div class="vopts" role="radiogroup"' + (title ? ' aria-label="' + esc(title) + '"' : '') + '>' + list.map(rowHTML).join('') + '</div>'; };
-
-    if (pk.tab === 'device') {
-      var vs = voicesFor(v.language), list = [{ kind: 'device', bv: '', name: '自動', desc: '跟著這台裝置' }].concat(vs.map(function (x) { return { kind: 'device', bv: x.name, name: deviceName(x.name), desc: x.localService === false ? '需要網路' : '' }; }));
-      h += group('', list);
-      h += '<p class="vnote">' + (vs.length ? '這是這台裝置內建的「' + esc(langName(v.language)) + '」聲音；換一台手機或電腦，清單會不一樣。' : '這台裝置沒有列出「' + esc(langName(v.language)) + '」的聲音，TA 會用系統預設的聲音。') + '</p>';
-      return h;
-    }
-
-    var provs = cloudProvs(), hasOpenai = !ja && state.keys.openai, kinds = provs.concat(hasOpenai ? ['openai'] : []);
-    if (!kinds.length) {
-      return '<div class="vempty"><span class="vtile">' + I.cloud + '</span><b>還沒連上聲音服務</b><p>' + (ja ? '說日文時換一個聲音，用的是 ElevenLabs 的聲音。' : '連上 ElevenLabs 或 Fish Audio，就能替 TA 挑一個更像真人的聲音。') + '</p><button type="button" class="btn p" data-act="go-services">連接聲音服務</button></div>';
-    }
-    // 剛用代碼加入的、以及清單裡找不到的「目前這個」（例如內建的專屬聲音）放最上面
-    var total = 0, inLists = false;
-    provs.forEach(function (pv) { var L0 = pk.lists[pv]; if (L0 && L0.st === 'ok') { total += L0.voices.length; if (L0.voices.some(function (x) { return pv === curProv && x.id === curId; }) || (ja && pv === 'elevenlabs' && L0.voices.some(function (x) { return x.id === curId; }))) inLists = true; } });
-    if (hasOpenai) total += OPENAI_VOICES.length;
-    var topRows = [];
-    if (pk.pasted) topRows.push(pk.pasted);
-    if (curId && !inLists && curProv !== 'browser' && curProv !== 'openai' && !(pk.pasted && pk.pasted.id === curId)) {
-      topRows.push(ja ? { kind: 'cloud', prov: 'elevenlabs', id: curId, name: '目前用的聲音', desc: '', preview: '', keep: true } : { kind: 'cloud', prov: curProv, id: curId, name: voiceLabel(c, v), desc: '目前用的', preview: '', keep: true });
-    }
-    if (kinds.length > 1) h += '<div class="vchips" role="group" aria-label="只看哪一家" data-wk-capsule="vfilter">' + [''].concat(kinds).map(function (k) { return '<button type="button" class="vchip" data-filter="' + (k ? kinds.indexOf(k) : 'all') + '" aria-pressed="' + (pk.filter === k) + '">' + (k ? PROV[k] : '全部') + '</button>'; }).join('') + '</div>';
-    if (total > 8) h += '<div class="vsearch">' + I.search + '<input type="search" id="pickQ" placeholder="找名字" aria-label="找聲音的名字" autocomplete="off"></div>';
-    if (topRows.length) h += group('', topRows.filter(match));
-    kinds.forEach(function (pv) {
-      if (pk.filter && pk.filter !== pv) return;
-      var title = kinds.length > 1 ? PROV[pv] : '';
-      if (pv === 'openai') { var ol = OPENAI_VOICES.map(function (id) { return { kind: 'cloud', prov: 'openai', id: id, name: cap(id), desc: '', preview: '' }; }).filter(match); if (ol.length) h += group(title || 'OpenAI', ol); return; }
-      var L1 = pk.lists[pv] || { st: 'load' };
-      if (L1.st === 'load') { h += (title ? '<h4 class="vsubh">' + esc(title) + '</h4>' : '') + '<div class="vload" role="status"><i></i>讀取帳號裡的聲音…</div>'; return; }
-      if (L1.st === 'err') { h += (title ? '<h4 class="vsubh">' + esc(title) + '</h4>' : '') + '<div class="vres warn">' + I.alert + '<span>' + esc(listWhy(pv, L1.reason)) + (L1.reason === 'denied' ? '<button type="button" class="vtext" data-act="go-services">到聲音服務</button>' : '') + '</span></div>'; return; }
-      var ls = L1.voices.filter(function (x) { return !(pk.pasted && pk.pasted.prov === pv && pk.pasted.id === x.id); }).map(function (x) { return { kind: 'cloud', prov: pv, id: x.id, name: x.name, desc: x.desc || (x.mine ? '你的聲音' : ''), preview: x.preview || '' }; }).filter(match);
-      if (ls.length) h += group(title || (topRows.length ? '帳號裡的聲音' : ''), ls);
-      else h += (title ? '<h4 class="vsubh">' + esc(title) + '</h4>' : '') + '<p class="vnote">' + (q ? '沒有名字裡有「' + esc(pk.q.trim()) + '」的聲音。' : '這個帳號裡還沒有聲音。') + '</p>';
-    });
-    if (provs.length) h += codeHTML(provs);
-    return h;
-  }
-  function codeHTML(provs) {
-    var cd = pk.code, prov = cd.prov && provs.indexOf(cd.prov) >= 0 ? cd.prov : provs[0];
-    cd.prov = prov;
-    return '<div class="vcode"><button type="button" class="vadv-h" data-act="code-toggle" aria-expanded="' + !!cd.open + '"><span>用聲音代碼加入</span>' + I.chev + '</button><div class="vfold' + (cd.open ? ' open' : '') + '"><div><div class="in">' +
-      '<p>從 ' + esc(provs.map(function (k) { return PROV[k]; }).join(' 或 ')) + ' 的聲音頁面複製代碼。加入之後，這裡不會再顯示它。</p>' +
-      (provs.length > 1 ? seg('codeprov', provs.map(function (k, i) { return [String(i), PROV[k]]; }), String(provs.indexOf(prov))) : '') +
-      (cd.needName
-        ? '<label class="vfld"><span>幫這個聲音取個名字</span><div class="inp"><input type="text" id="codeName" maxlength="24" placeholder="例如：清亮女聲" autocomplete="off"></div></label>'
-        : '<label class="vfld"><span>聲音代碼</span><div class="vfldrow"><div class="inp"><input type="text" id="codeIn" class="mask" placeholder="貼上聲音代碼" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div><button type="button" class="btn" data-act="code-paste">貼上</button></div></label>') +
-      (cd.msg ? '<div class="vres ' + cd.msg.k + '" role="status">' + (cd.msg.k === 'ok' ? I.ok : I.alert) + '<span>' + esc(cd.msg.t) + '</span></div>' : '') +
-      '<div class="vfldrow" style="margin-top:12px"><button type="button" class="btn vghost" style="flex:1" data-act="code-ok"' + (cd.busy ? ' disabled' : '') + '>' + (cd.busy ? '查詢中…' : cd.needName ? '加入這個聲音' : '查這個聲音') + '</button>' + (cd.needName ? '<button type="button" class="btn" data-act="code-cancel">取消</button>' : '') + '</div>' +
-      '</div></div></div></div>';
-  }
-  function renderPicker(keep) {
-    if (!pk || !ed) return;
-    var sh = $('#sheet'), body0 = $('.vbody', sh), top = keep && body0 ? body0.scrollTop : 0;
-    var ci = $('#codeIn'), focusQ = document.activeElement && document.activeElement.id === 'pickQ';
-    if (ci) pk.code.draft = ci.value;
-    var ja = pk.mode === 'ja', body = pickerBody();
-    sh.innerHTML = '<div class="card tall" role="document"><div class="vhead"><h3 id="vs-title">' + (ja ? '說日文時用的聲音' : '替' + esc(ed.c.name) + '挑聲音') + '</h3><button type="button" class="x" data-act="sheet-close" aria-label="關閉">' + I.x + '</button></div>' +
-      (ja ? '' : '<div style="padding:0 2px 12px">' + seg('picktab', [['cloud', '雲端聲音'], ['device', '裝置的聲音']], pk.tab) + '</div>') +
-      '<div class="vbody">' + body + '</div><div class="vfootbar"><button type="button" class="btn p" data-act="pick-ok">選這個聲音</button></div></div>';
-    var nb = $('.vbody', sh); if (nb) nb.scrollTop = top;
-    var qi = $('#pickQ'); if (qi) { qi.value = pk.q; if (focusQ) { try { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } catch (e) { /* 略過 */ } } }
-    var ni = $('#codeIn'); if (ni) ni.value = pk.code.draft || '';   // 代碼一律遮著（沒有「顯示」：代碼不進畫面）
-    syncPick(); paintPlay();
-  }
-  function syncPick() {
-    var b = $('#sheet [data-act="pick-ok"]');
-    if (b) b.disabled = !pk || !pk.choice || !!pk.choice.current;
-    $$('#sheet [data-row]').forEach(function (el) { var r = pk.rows[Number(el.getAttribute('data-row'))]; el.setAttribute('aria-checked', String(pk.choice ? pk.choice === r : !!(r && r.current))); });
-  }
-  function pickRow(i) {
-    var r = pk.rows[i];
-    if (!r) return;
-    pk.choice = r; syncPick();
-    var key = 'pick:' + i, ja = pk.mode === 'ja';
-    if (playing && playing.key === key) { stopPlay(); return; }
-    var text = ja ? SAMPLE.ja : (ed.lines[ed.li] || sampleFor(ed.v.language));
-    if (r.kind === 'device') { deviceSay(key, text, Object.assign({}, ed.v, { provider: 'browser', browserVoice: r.bv })); return; }
-    if (r.preview) { hearUrl(key, r.preview); return; }
-    // 沒有現成的試聽檔：實際合成一句（會用到一點額度）
-    hear(key, ed.c, Object.assign({}, ed.v, ja ? { provider: 'elevenlabs', voiceIdJa: r.id } : { provider: r.prov, voiceId: r.id }), text);
-  }
-  function applyChoice() {
-    var r = pk && pk.choice, v = ed.v;
-    if (!r || r.current) { closeSheetEl(); return; }
-    var ja = pk.mode === 'ja', name = r.name;
-    if (ja) v.voiceIdJa = r.id;
-    else if (r.kind === 'device') { v.provider = 'browser'; v.browserVoice = r.bv; delete v.voiceName; name = r.bv ? r.name : '這台裝置的聲音'; }
-    else if (!r.keep) {
-      v.provider = r.prov; v.voiceId = r.id; delete v.clonedLabel;
-      if (r.prov === 'openai') delete v.voiceName; else v.voiceName = r.name;
-    }
-    closeSheetEl(); stopPlay();
-    renderSub(false);   // 「換過了，還沒儲存」的小字＋亮起來的「儲存」就夠了，不再跳吐司
-  }
-  function codeMsg(k, t) { pk.code.msg = { k: k, t: t }; pk.code.busy = false; renderPicker(true); }
-  function codeOk() {
-    var cd = pk.code, mine = pk;
-    if (cd.busy) return;
-    if (cd.needName) {
-      var nm = String(($('#codeName') || {}).value || '').trim();
-      if (!nm) { codeMsg('bad', '先幫它取個名字。'); return; }
-      codeChoose(cd.held, nm, '');
-      return;
-    }
-    var inp = $('#codeIn'), val = String(inp && inp.value || '').trim();
-    if (!val) { codeMsg('bad', '先貼上聲音代碼。'); return; }
-    if (val.length > 120 || /[\s/?#]/.test(val)) { codeMsg('bad', '這看起來不像聲音代碼。確認只複製了代碼那一段。'); return; }
-    var prov = cd.prov, n = PROV[prov];
-    cd.busy = true; cd.msg = null; cd.draft = val; renderPicker(true);
-    W.api('/api/voices/resolve', { body: { provider: prov, voiceId: val } }).then(function (r) { return r || { ok: false, reason: 'network' }; }, function (e) { return { ok: false, reason: e && e.status === 404 ? 'old' : 'network' }; }).then(function (r) {
-      if (pk !== mine) return;
-      cd.busy = false;
-      if (r.ok && r.name) { codeChoose({ prov: prov, id: val }, r.name, r.preview || ''); return; }
-      if (r.ok || r.reason === 'old' || r.reason === 'noperm' || r.reason === 'network' || r.reason === 'busy') {
-        // 代碼先收進變數、欄位清空；請使用者取個名字
-        cd.held = { prov: prov, id: val }; cd.needName = true; cd.draft = '';
-        codeMsg('warn', r.ok || r.reason === 'old' || r.reason === 'noperm' ? '讀不到這個聲音的名字。幫它取一個，之後就用這個名字顯示。' : '現在連不上 ' + n + '，查不到它的名字。可以先取個名字加入，再試聽看看對不對。');
-        return;
-      }
-      if (r.reason === 'notfound') { codeMsg('bad', '找不到這個聲音。確認代碼有複製完整，而且是這個帳號能用的聲音。'); return; }
-      if (r.reason === 'denied') { codeMsg('bad', n + ' 不接受這把金鑰。到「聲音服務」重新連接一次。'); return; }
-      codeMsg('bad', '還沒連上 ' + n + '。');
+    var me = ed;
+    P.open({
+      api: W.api, voice: ed.v, persona: personaFor(ed.c, ed.v), name: ed.c.name, characterId: ed.c.id, mode: mode === 'ja' ? 'ja' : 'main',
+      sample: mode === 'ja' ? SAMPLE.ja : (ed.lines[ed.li] || sampleFor(ed.v.language)), toast: toast, root: $('#airoot'), keys: state.keys,
+      onPick: function (v) {
+        if (ed !== me) return;
+        // 換了聲音：整包換成新的（「換過了，還沒儲存」＋亮起來的「儲存」就夠了，不再跳吐司）
+        if (mode === 'ja') me.v.voiceIdJa = v.voiceIdJa; else me.v = v;
+        delete state.bad[me.c.id];
+        if (cur() === 'c:' + me.c.id) renderSub(false);
+      },
+      onServices: function () { if (cur() !== 'services') push('services'); }
     });
   }
-  function codeChoose(held, name, preview) {
-    var row = { kind: 'cloud', prov: held.prov, id: held.id, name: name, desc: '剛用代碼加入的', preview: preview || '' };
-    pk.pasted = row; pk.choice = row; pk.tab = 'cloud'; pk.filter = ''; pk.q = '';
-    // 代碼已經收進變數：先把欄位清掉再重畫（重畫時會把欄位裡還在的字當成草稿留著）
-    var ci = $('#codeIn'); if (ci) ci.value = '';
-    pk.code = newCode();
-    renderPicker(false);
-    toast('找到了：' + name);
+  /** 「說話的樣子」裡的調聲面板（語速、音高、ElevenLabs 的說話方式與三個滑桿、OpenAI 的說話的樣子、Fish 的音量）：直接改 ed.v */
+  var tuner = null;
+  function mountTune() {
+    var el = $('#vtune'), P = VPK();
+    if (!el || !P || !ed) return;
+    var o = { api: W.api, voice: ed.v, name: ed.c.name, characterId: ed.c.id, sample: ed.lines[ed.li] || sampleFor(ed.v.language), toast: toast, keys: state.keys, who: ed.c, keyNote: false,   // 「還沒連上」在上面的聲音卡已經說了
+      onChange: function () { if (playing && playing.key === 'detail') stopPlay(); syncDirty(); },
+      onServices: function () { if (cur() !== 'services') push('services'); } };
+    if (tuner) { tuner.o = Object.assign(tuner.o, o); tuner.keys = Object.assign({}, tuner.keys, state.keys); tuner.attach(el, ed.v); }
+    else tuner = P.tune(el, o);
   }
 
   // ============================================================
@@ -1309,7 +1143,7 @@
   /** 「連接／更換金鑰」：欄位裡有字、而且不在連接中才按得下去 */
   function syncKeyBtn() { var b = $('#sheet [data-act="key-save"]'), i = $('#keyIn'); if (b) b.disabled = !svc || svc.busy || !(i && i.value.trim()); }
   function afterKeys() {
-    listCache = {};
+    if (VPK() && VPK().reset) VPK().reset();
     try { LS.setItem('warmth.ai.rev', String(Date.now())); } catch (e) { /* 略過 */ }
     return load().then(function () { if (cur() === 'services' || cur() === 'mic' || !stack.length) rerender(); });
   }
@@ -1533,11 +1367,6 @@
     }
 
     // ---- 挑聲音 ----
-    if (a === 'pick-ok' && pk) { applyChoice(); return; }
-    if (a === 'code-toggle' && pk) { pk.code.open = !pk.code.open; t.setAttribute('aria-expanded', String(pk.code.open)); var cf = t.nextElementSibling; if (cf) cf.classList.toggle('open', pk.code.open); if (pk.code.open) setTimeout(function () { var b = $('#sheet .vbody'); if (b) b.scrollTop = b.scrollHeight; }, 260); return; }
-    if (a === 'code-paste' && pk) { pasteInto('#codeIn'); return; }
-    if (a === 'code-ok' && pk) { codeOk(); return; }
-    if (a === 'code-cancel' && pk) { var op = pk.code.prov; pk.code = newCode(); pk.code.open = true; pk.code.prov = op; renderPicker(true); return; }
 
     // ---- 通話、麥克風 ----
     if (a === 'bye') { pickOpt('bye', '安靜多久後道別', BYES, byeVal(), function (val) { lsSet('yw_call_bye', val); renderSub(false); }); return; }
@@ -1613,11 +1442,6 @@
     // 選項抽屜
     var op = tg.closest('[data-opt]');
     if (op && optCb) { var o = optCb.opts[Number(op.getAttribute('data-opt'))], cb = optCb.cb; closeSheetEl(); if (o) cb(o[0]); return; }
-    // 挑聲音：點一列＝選它＋試聽
-    var row = tg.closest('[data-row]');
-    if (row && pk) { pickRow(Number(row.getAttribute('data-row'))); return; }
-    var fl = tg.closest('[data-filter]');
-    if (fl && pk) { var kinds = cloudProvs().concat(pk.mode !== 'ja' && state.keys.openai ? ['openai'] : []); pk.filter = kinds[Number(fl.getAttribute('data-filter'))] || ''; stopPlay(); renderPicker(false); return; }
     var idea = tg.closest('[data-idea]');
     if (idea) { var ni = $('#nameIn'); if (ni) { ni.value = idea.getAttribute('data-idea'); $$('#sheet .vchip').forEach(function (x) { x.setAttribute('aria-pressed', String(x === idea)); }); } return; }
     // 分段選擇
@@ -1625,12 +1449,6 @@
     if (sb && !sb.disabled) {
       var sg = sb.closest('[data-seg]'), name = sg.getAttribute('data-seg'), val = sb.getAttribute('data-v');
       segSet(sg, val);
-      if (name === 'manner' && ed) {
-        var st = STYLES.filter(function (s) { return s.k === val; })[0];
-        if (st) { if (st.model) ed.v.model = st.model; else delete ed.v.model; } else if (ed.orig.model) ed.v.model = ed.orig.model;
-        var mh = $('#mannerHint'); if (mh) mh.textContent = styleHint(val);
-        syncDirty(); return;
-      }
       if (name === 'engine' && ML()) { ML().setEngine(val); var mm = $('#mossMore'); if (mm) mm.hidden = val !== 'moss'; mossRefresh(); return; }
       if (/^sing(mode|sex|chat|call)$/.test(name) && ed && YS()) {
         var patch = {}, fld = { singmode: 'mode', singsex: 'sex', singchat: 'chatSec', singcall: 'callSec' }[name];
@@ -1646,8 +1464,6 @@
         singApplied();
         return;
       }
-      if (name === 'picktab' && pk) { pk.tab = val; pk.q = ''; stopPlay(); renderPicker(false); return; }
-      if (name === 'codeprov' && pk) { pk.code.prov = cloudProvs()[Number(val)] || pk.code.prov; return; }
       if (name === 'pace') { lsSet('yw_call_idle_pace', val === 'more' ? 'more' : ''); return; }
       if (name === 'mode') {
         var y = Y();
@@ -1709,7 +1525,6 @@
       }
       return;
     }
-    if (s.id === 'pickQ' && pk) { pk.q = s.value; renderPicker(false); return; }
     if (s.id === 'keyIn') { syncKeyBtn(); return; }
     if (s.matches('[data-rng]') && ed) {
       var name = s.getAttribute('data-rng'), val = Number(s.value);
@@ -1721,8 +1536,6 @@
     }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (sheetOpen()) closeSheetEl(); else if (stack.length) up(); } });
-  // Chrome 第一次讀取時裝置的聲音清單是空的，要等 voiceschanged
-  if (window.speechSynthesis && window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', function () { if (pk && pk.tab === 'device') renderPicker(true); });
   window.addEventListener('pagehide', function () { stopTest(); stopPlay(); });
   window.addEventListener('hashchange', function () {
     var r = routeOfHash();
@@ -1731,13 +1544,14 @@
     if (cur().slice(0, 2) === 'c:' && isDirty()) { setHash(); if (!sheetOpen()) askLeave(); return; }
     if (!r) { while (stack.length) up(true); return; }
     if (sheetOpen()) closeSheetEl();
+    if (VPK() && VPK().isOpen()) VPK().close();
     while (stack.length) up(true);
     push(r);
   });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { stopTest(); stopPlay(); return; }
     if (state.loading) return;
-    load().then(function () { if (sheetOpen() || test) return; if (!stack.length) renderHub(); else if (cur() === 'mic' || cur() === 'services' || cur() === 'sing') renderSub(false); }, function () { /* 略過 */ });
+    load().then(function () { if (sheetOpen() || test || (VPK() && VPK().isOpen())) return; if (!stack.length) renderHub(); else if (cur() === 'mic' || cur() === 'services' || cur() === 'sing') renderSub(false); }, function () { /* 略過 */ });
   });
 
   if (!W || !W.api) { $('#main').innerHTML = '<div class="gc vempty" style="margin-top:20px"><b>請從 WARMTH OS 打開</b><p>這一頁要從餘溫的「設定 → 聲音與通話」進來。</p></div>'; return; }
