@@ -2093,6 +2093,11 @@
     return sc.__p;
   }
   W.loadScript = loadScript;
+  // 沒連上後端（示範／離線）時也要能長按收藏：chat-menu.js 需要伺服器，改載輕量版 chat-fav-lite.js
+  W.adapt('Main', function () {
+    if (LIVE || window.__ywFavLite) return;
+    loadScript('favorites.js').then(function () { return loadScript('chat-fav-lite.js'); });
+  });
   W.adapt('Main', function () {
     if (!LIVE || document.getElementById('xp-css')) return;
     var l = document.createElement('link'); l.id = 'xp-css'; l.rel = 'stylesheet'; l.href = 'chat-plus.css'; document.head.appendChild(l);
