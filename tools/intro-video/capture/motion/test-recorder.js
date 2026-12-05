@@ -74,6 +74,8 @@ const OUTER = INNER + `<iframe id="fr" src="/__vt_inner.html" style="position:ab
   }
   console.log('stats', JSON.stringify(await rec.stats()));
   await rec.close();
+  // 測試用的序列不留在 public/cap 與清單裡
+  try { const fs = require('fs'), path = require('path'); fs.rmSync(path.join(R.SEQ, '_test'), { recursive: true, force: true }); const mf = path.join(R.ROOT, 'public', 'cap', 'seq.json'); fs.writeFileSync(mf, JSON.stringify(JSON.parse(fs.readFileSync(mf, 'utf8')).filter((x) => x.name !== '_test'), null, 2) + '\n'); } catch (e) { /* 略過 */ }
   console.log(bad ? '失敗 ' + bad + ' 項' : '全部通過');
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
