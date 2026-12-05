@@ -620,36 +620,31 @@
   // ---- 長期輪廓：每回合都帶著的一小段「你一直記得的對方」 ----
   // mems：沒撤回的記憶；o：{ max 字數, skip 已經出現在回憶裡的文字, sens 敏感詞 regex, hasFacts 已有「已知狀況」區塊 }
   function short(t, n) { var a = Array.from(str(t).replace(/^對方(的)?/, '').replace(/[。！!]+$/, '')); return a.length > n ? a.slice(0, n - 1).join('') + '…' : a.join(''); }
-  function profile(mems, o) {
+  // → [{ k:'現況'|'收藏的事'|'喜好與在意的事'|'身邊的人', items:[{ id, text }] }]（記憶館也用這個顯示）
+  function profileParts(mems, o) {
     o = o || {};
-    var max = num(o.max, 240), skip = str(o.skip), sens = o.sens, used = {};
+    var skip = str(o.skip), sens = o.sens, used = {}, parts = [];
     var live = (mems || []).filter(function (m) { return m && !m.retracted && !m.resolved && m.source !== 'keep' && !(sens && sens.test(str(m.content))) && skip.indexOf(str(m.content)) < 0; });
     function newest(slot) { var r = null; live.forEach(function (m) { var s = slotOf(m.content); if (s && s.slot === slot && (!r || num(m.createdAt, 0) > num(r.createdAt, 0))) r = m; }); return r; }
-    var parts = [];
-    if (!o.hasFacts) {
-      var now = ['location', 'job'].map(newest).filter(Boolean);
-      now.forEach(function (m) { used[m.id] = 1; });
-      if (now.length) parts.push('現況：' + now.map(function (m) { return short(m.content, 26); }).join('；'));
-    }
-    var pins = live.filter(function (m) { return !used[m.id] && m.pinned; }).sort(function (a, b) { return num(b.importance, 3) - num(a.importance, 3) || num(b.createdAt, 0) - num(a.createdAt, 0); }).slice(0, 3);
-    pins.forEach(function (m) { used[m.id] = 1; });
-    if (pins.length) parts.push('收藏的事：' + pins.map(function (m) { return short(m.content, 24); }).join('；'));
-    var likes = live.filter(function (m) { return !used[m.id] && m.kind === 'preference' && num(m.importance, 3) >= 3; })
-      .sort(function (a, b) { return num(b.importance, 3) - num(a.importance, 3) || num(b.hits, 0) - num(a.hits, 0) || num(b.createdAt, 0) - num(a.createdAt, 0); });
+    function add(k, list, n) { list.forEach(function (m) { used[m.id] = 1; }); if (list.length) parts.push({ k: k, items: list.map(function (m) { return { id: m.id, text: short(m.content, n) }; }) }); }
+    var byImp = function (a, b) { return num(b.importance, 3) - num(a.importance, 3) || num(b.hits, 0) - num(a.hits, 0) || num(b.createdAt, 0) - num(a.createdAt, 0); };
+    if (!o.hasFacts) add('現況', ['location', 'job'].map(newest).filter(Boolean), 26);
+    add('收藏的事', live.filter(function (m) { return !used[m.id] && m.pinned; }).sort(byImp).slice(0, 3), 24);
     var lk = [];
-    likes.forEach(function (m) { if (lk.length < 4 && !lk.some(function (x) { return near(x.content, m.content, 0.5); })) lk.push(m); });
-    lk.forEach(function (m) { used[m.id] = 1; });
-    if (lk.length) parts.push('喜好與在意的事：' + lk.map(function (m) { return short(m.content, 22); }).join('；'));
-    var ppl = live.filter(function (m) { return !used[m.id] && OTHERS.test(str(m.content)) && /叫|名字|是/.test(str(m.content)) && num(m.importance, 3) >= 3; })
-      .sort(function (a, b) { return num(b.importance, 3) - num(a.importance, 3) || num(b.createdAt, 0) - num(a.createdAt, 0); }).slice(0, 3);
-    ppl.forEach(function (m) { used[m.id] = 1; });
-    if (ppl.length) parts.push('身邊的人：' + ppl.map(function (m) { return short(m.content, 22); }).join('；'));
+    live.filter(function (m) { return !used[m.id] && m.kind === 'preference' && num(m.importance, 3) >= 3; }).sort(byImp)
+      .forEach(function (m) { if (lk.length < 4 && !lk.some(function (x) { return near(x.content, m.content, 0.5); })) lk.push(m); });
+    add('喜好與在意的事', lk, 22);
+    add('身邊的人', live.filter(function (m) { return !used[m.id] && OTHERS.test(str(m.content)) && /叫|名字|是/.test(str(m.content)) && num(m.importance, 3) >= 3; }).sort(byImp).slice(0, 3), 22);
+    return parts;
+  }
+  function profile(mems, o) {
+    o = o || {};
+    var max = num(o.max, 240), parts = profileParts(mems, o);
     if (!parts.length) return '';
-    var head = '你一直記得的對方（長期記憶，自然地放在心上，不用每次提）：';
-    var body = parts.join('｜');
+    var body = parts.map(function (p) { return p.k + '：' + p.items.map(function (x) { return x.text; }).join('；'); }).join('｜');
     var a = Array.from(body);
     if (a.length > max) body = a.slice(0, max - 1).join('') + '…';
-    return head + body;
+    return '你一直記得的對方（長期記憶，自然地放在心上，不用每次提）：' + body;
   }
 
   // ---- 每日摘要：把每次整理出的「上次聊到」依日期留下來，長聊天時給模型看最近幾天的故事 ----
@@ -861,7 +856,7 @@
 
   var pm = {
     relDay: relDay, stamp: stamp, memLine: memLine, secrets: secrets, slotOf: slotOf, slotRelation: slotRelation, salient: salient, near: near, writePlan: writePlan,
-    pick: pick, profile: profile, epAdd: epAdd, epLines: epLines, epForget: epForget, sheet: sheet, anchor: anchor, boiler: boiler, toTrad: toTrad, fixLine: fixLine, check: check, checkNote: checkNote
+    pick: pick, profile: profile, profileParts: profileParts, epAdd: epAdd, epLines: epLines, epForget: epForget, sheet: sheet, anchor: anchor, boiler: boiler, toTrad: toTrad, fixLine: fixLine, check: check, checkNote: checkNote
   };
 
   var api = {

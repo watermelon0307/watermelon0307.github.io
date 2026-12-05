@@ -79,6 +79,9 @@ module.exports = async function (t) {
     t.ok(pf.includes('台中') && pf.includes('芒果') && pf.includes('小柚'), '輪廓帶到現況、喜好、身邊的人：' + pf);
     t.ok(!pf.includes('憂鬱'), '敏感的不放進每回合都帶的輪廓');
     t.ok(Array.from(pf).length <= 120 + 40, '輪廓有字數上限');
+    const pp = P.profileParts(L, { sens: /藥|憂鬱/ });
+    t.ok(pp.length >= 3 && pp.every((p) => p.k && p.items.every((x) => x.id && x.text)), '記憶館用的分段輪廓：每條都帶記憶 id');
+    t.ok(!pp.some((p) => p.items.some((x) => x.id === 'e')), '分段輪廓也不放敏感的');
     let ep = [];
     for (let d = 10; d >= 0; d--) ep = P.epAdd(ep, '第 ' + d + ' 天聊到搬家和麻糬，還有很多很多細節'.repeat(3), now - d * DAY);
     const el = P.epLines(ep, now, { n: 4, chars: 260 });

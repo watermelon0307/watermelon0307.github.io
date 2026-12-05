@@ -24908,7 +24908,8 @@ function ywPMProfile(e, A, o = {}) {
       f = QJ(e);
     } catch {
     }
-    return P.profile(Kl(e, A).filter((m) => Of(m.kind)), { max: o.max ?? 220, skip: !o.all && ywPMLast && ywPMLast.id === A ? ywPMLast.text : "", sens: ywSens, hasFacts: !o.all && !!f });
+    const L = Kl(e, A).filter((m) => Of(m.kind));
+    return o.all ? P.profileParts(L, { sens: ywSens }) : P.profile(L, { max: 220, skip: ywPMLast && ywPMLast.id === A ? ywPMLast.text : "", sens: ywSens, hasFacts: !!f });
   } catch (x) {
     console.error("[pm] profile", x);
     return "";
@@ -38250,7 +38251,7 @@ function zUA(e) {
     return uf(A, E.a, E.b, E.aSeesB, E.bSeesA), c.json({ ok: true });
   }), i.get("/api/characters/:id/memories", (c) => {
     const E = c.req.param("id"), d = Rt(A, E);
-    return c.json({ thread: DS(A, d.id), threadStale: DS(A, d.id) != null && ywMindThread(A, d.id) == null, memories: Kl(A, E, c.req.query("all") === "1"), rules: KD(A, E), unresolved: ywMindLoopView(A, E), bond: ywMindBondView(A, E), profile: ywPMProfile(A, E, { all: true, max: 400 }), episodes: ywPMEpisodeList(A, d.id).slice(-14) });
+    return c.json({ thread: DS(A, d.id), threadStale: DS(A, d.id) != null && ywMindThread(A, d.id) == null, memories: Kl(A, E, c.req.query("all") === "1"), rules: KD(A, E), unresolved: ywMindLoopView(A, E), bond: ywMindBondView(A, E), profile: ywPMProfile(A, E, { all: true }) || [], episodes: ywPMEpisodeList(A, d.id).slice(-14) });
   }), i.delete("/api/characters/:id/episodes", (c) => {
     const E = c.req.param("id");
     for (const v of A.db.all("SELECT id FROM conversations WHERE members LIKE ?", `%"${E}"%`)) A.db.run("DELETE FROM settings WHERE key = ?", `mind:ep:${v.id}`), A.db.run("DELETE FROM threads WHERE conversation_id = ?", v.id);
