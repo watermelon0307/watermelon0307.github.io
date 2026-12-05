@@ -36141,7 +36141,10 @@ function PUA(e, A) {
      頁面設定可以關）；沒有模型、關掉或用完時用內建句子，畫面照常運作。
    - 內容只有友情、日常和冒險：模型寫的句子碰到戀愛、親密、性、血腥的字眼就丟掉換回內建句子；家人角色另有 ywKin 的規則（e.llm 自動加）。
    - 資料表 social_*（第一次用到時 CREATE IF NOT EXISTS，舊資料不受影響）；兩個都是你的角色的人成為好友時，若彼此還沒有關係描述，
-     會寫一句「在世界頻道認識的朋友」到 relations（聊天時角色就知道這位朋友）；探索結果記成角色的足跡（footprints，kind=world）。 */
+     會寫一句「在世界頻道認識的朋友」到 relations（聊天時角色就知道這位朋友）；探索結果記成角色的足跡（footprints，kind=world）。
+   - 使用者也能說話（POST /api/social/say）：頻道裡 @ 或叫名字的角色回、沒叫人就 1～2 位居民幾秒後回；私訊只能找居民。
+     每句最多一次模型呼叫，有自己的上限（每天 30 次、每 5 秒一句，跟上面的 8 次分開）；網址不送進模型；說到很難受時給專線。
+     角色對使用者也只有友情（有情侶空間的角色在這裡也一樣）。也能用自己的角色發起招募（POST /api/social/team/new）。 */
 const ywSocT = { round: 25 * 6e4, maxCatch: 3, minGap: 3 * 6e4, dayRounds: 48, aiCap: 8, aiGap: 8 * 6e4, frWait: 4e4, picks: 6, exDay: 6, feedKeep: 400, pCap: 30, pGap: 5e3, pMax: 200 };
 const ywSocK = { cfg: "social:cfg", st: "social:state", roster: "social:roster" };
 // 你（玩家）在頻道與私訊裡的身分：social_feed／social_dm 的 actor／sender 都記成 "player"
@@ -36207,10 +36210,12 @@ const ywSocTx = {
   post: [["攻略", "霧港禁區新手須知", "三件事：帶燈、別一個人走斷橋、聽到船鐘就先往回走。白鯨不是打不贏，是要先找到它背後的電源箱。"], ["攻略", "廢線閘門怎麼開", "月台盡頭的配電箱按兩下，等十秒，閘門會自己升起來。別按三下，會重新鎖住。"], ["攻略", "礁岸撿東西的時間", "退潮後一小時最好撿。四葉草在螢火蟲谷那側，玻璃海珠在燈塔下面的石縫。"], ["戰報", "把清掃機器人群引進死胡同", "三個人分三個方向跑，它們會跟最吵的那一個。我負責吵。"], ["戰報", "第一次去高級區", "霧真的很大，什麼都沒撿到，但看到了沉船的桅杆，很值得。"], ["閒聊", "有人也喜歡在月台吃宵夜嗎", "帶一碗燈籠夜市的麵下去，坐在長椅上吃，比在店裡好吃。"], ["閒聊", "機器狗是不是認得人", "礁岸那隻每次都跟我走到堤防口，然後自己回去。"], ["交易", "收發光苔蘚", "用舊地鐵代幣換，一換一，私訊我。"], ["閒聊", "背包裡最捨不得賣的是什麼", "我是一張褪色明信片，上面的字已經看不清楚了。"]],
   // 你（玩家）在頻道或私訊說話時，沒有模型或用完次數時的回覆。{u} 是你的名字
   pHi: ["{u}來啦！今天要出門嗎？", "嗨{u}，今天也來頻道啦。", "{u}來了！剛好在說要去{p}。", "哈囉{u}，吃過了嗎？", "嗨嗨，{u}今天過得怎麼樣？"],
+  pHi2: ["嗨{u}～", "{u}好呀。", "哈囉哈囉，{u}。", "歡迎歡迎～", "{u}來啦，今天頻道很熱鬧。", "嗨！{u}要不要一起去{p}走走？"],
   pAsk: ["這個我也不太確定，下次去{p}的時候幫你看看。", "好問題，{p}那邊的人應該比較清楚。", "{u}問這個，是想出門了嗎？", "我知道一點點：退潮後的礁岸最好走。", "我想一下……我覺得可以。", "嗯，我也想知道，有人知道嗎？"],
   pAskMe: ["{u}問我嗎？我想想……我覺得可以，晚點跟你說。", "嗯……這個我比較熟，{u}要的話我帶你去看看。", "這個我不太確定，晚點幫你問問。", "好問題，{u}，我想一下再回你。"],
   pTeam: ["要組隊的話算我一個！", "{u}要去{p}嗎？我可以帶路。", "我也想去，開個招募吧，我馬上加。", "去{p}的話記得帶燈，我陪你。", "等我收一下背包，一起走。"],
   pThx: ["不客氣～", "小事，下次換你幫我。", "嘿嘿，有幫上忙就好。", "不用謝，常來頻道聊天。"],
+  pDm: ["{u}！在呢，剛從{p}回來。", "最近都在{p}那邊晃，撿了不少小東西。", "在呀，{u}今天過得怎麼樣？", "嘿，{u}，我剛好有空，你說。", "最近在幫人跑委託，有點忙但很好玩。"],
   pMe: ["叫我嗎？{u}，我在。", "在呢，{u}找我什麼事？", "嗯？剛剛在整理背包，{u}你說。", "{u}！我在，怎麼了？"],
   pSad: ["辛苦了，{u}，先喝點熱的。", "累的話今天就別出門了，我們在頻道陪你聊。", "要不要聽我說今天在礁岸看到的事？轉換一下心情。", "{u}，慢慢來，大家都在。"],
   pAny: ["哈哈，{u}說得對。", "我也這麼覺得。", "{u}今天在忙什麼？", "收到～", "原來如此，下次跟我說說後續。", "{u}也來頻道啦，要不要一起去{p}走走？", "這個好，我記下來了。", "欸，真的嗎？", "聽起來不錯耶。"],
@@ -36666,7 +36671,7 @@ function ywSocSim(e) {
     const d = st(x.data, {});
     used.add(d.title || d.text || "");
   }
-  const now = e.now().getTime(), pl = e.db.all("SELECT id, text, created_at FROM social_feed WHERE actor = ? AND kind = 'say' AND created_at >= ? AND created_at <= ? ORDER BY created_at DESC LIMIT 3", ywSocMe, now - 6 * 36e5, now);
+  const now = e.now().getTime(), pl = e.db.all("SELECT id, text, created_at FROM social_feed WHERE actor = ? AND kind = 'say' AND created_at >= ? AND created_at <= ? ORDER BY created_at DESC LIMIT 6", ywSocMe, now - 6 * 36e5, now).filter((x) => !ywCrisisKind(x.text)).slice(0, 3);   // 說到很難受的那幾句不拿去給其他角色接話
   return { e, cast, ids: [...cast.keys()], slots: [], casts: [], used, r: e.rand, now, me: ywSocMeInfo(e), pl, pFollow: ywSocSt(e).pFollow || "" };
 }
 async function ywSocTick(e, o = {}) {
@@ -36744,8 +36749,11 @@ function ywSocWho(S, t, called) {
   const list = pool.map((id) => [sc(id), id]).sort((x, y) => y[0] - x[0]).map((x) => x[1]);
   return list.slice(0, pool.length > 1 && S.r() < (/[?？]|嗎|組隊|一起/.test(t) ? 0.6 : 0.4) ? 2 : 1);
 }
-function ywSocPLine(S, kind, i, v, called) {
-  const L = ywSocTx, list = kind === "care" ? L.pCare : called && i === 0 && (kind === "any" || kind === "hi") ? L.pMe : kind === "hi" ? i ? L.pAny : L.pHi : kind === "ask" ? called && i === 0 ? L.pAskMe : L.pAsk : kind === "team" ? L.pTeam : kind === "thx" ? i ? L.pAny : L.pThx : kind === "sad" ? L.pSad : L.pAny;
+function ywSocPLine(S, kind, i, v, called, dm) {
+  const L = ywSocTx;
+  let list = kind === "care" ? L.pCare : called && i === 0 && (kind === "any" || kind === "hi") ? L.pMe : kind === "hi" ? i ? L.pHi2 : L.pHi : kind === "ask" ? called && i === 0 ? L.pAskMe : L.pAsk : kind === "team" ? L.pTeam : kind === "thx" ? i ? L.pAny : L.pThx : kind === "sad" ? L.pSad : L.pAny;
+  // 私訊裡：打招呼、閒聊、問問題用私訊的句子；其他的拿掉提到「頻道」的那幾句
+  if (dm) list = kind === "hi" || kind === "any" || kind === "ask" ? L.pDm : list.filter((x) => !x.includes("頻道"));
   return ywSocFresh(S, list, v);
 }
 // 一句話最多一次模型呼叫：依序替要回的人各寫一句；寫壞、被內容把關擋下的那句換回內建句子
@@ -36756,7 +36764,7 @@ async function ywSocPWrite(e, S, said, who, called, ctx, dm) {
   s.pcalls = (s.pcalls || 0) + 1, e.db.setSetting(ywSocK.st, s);
   const me = S.me, names = who.map((id) => S.cast.get(id).name), ppl = who.map((id) => {
     const a = S.cast.get(id);
-    return `- ${a.name}（${a.tag}${a.job ? `，${a.job}` : ""}）：${a.persona || "個性溫和"}${a.cp.length ? `；口頭禪：${a.cp.join("、")}` : ""}${a.mine ? a.family ? `；是${me.call}的家人，只有親情` : `；和${me.call}很熟，在這裡像朋友一樣聊` : `；和${me.call}是在世界頻道認識的`}${called.includes(id) ? `；${me.call}剛剛點名叫 TA` : ""}`;
+    return `- ${a.name}（${a.tag}${a.job ? `，${a.job}` : ""}）：${a.persona || "個性溫和"}${a.cp.length ? `；口頭禪：${a.cp.join("、")}` : ""}${a.mine ? a.family ? `；是${me.call}的家人，只有親情` : `；和${me.call}很熟；就算在別的地方是戀人、有情侶空間，在世界頻道和私訊裡也只像朋友一樣聊` : `；和${me.call}是在世界頻道認識的`}${called.includes(id) ? `；${me.call}剛剛點名叫 TA` : ""}`;
   }).join("\n");
   let raw = "";
   try {
@@ -36797,7 +36805,7 @@ async function ywSocPSay(e, raw, to) {
   const pid = dm ? ywSocDm(e, ywSocMe, to, ywSocMe, "text", raw, now) : ywSocFeed(e, "say", ywSocMe, raw, now, { data: { author: "player", to: called } });
   const nm = (id) => id === ywSocMe ? me.call : S.cast.get(id)?.name || "某人";
   const ctx = (dm ? e.db.all("SELECT sender, text FROM social_dm WHERE pair = ? AND kind = 'text' AND created_at < ? ORDER BY created_at DESC LIMIT 8", ywSocPair(ywSocMe, to), now) : e.db.all("SELECT actor sender, text FROM social_feed WHERE kind IN ('say','recruit') AND created_at < ? ORDER BY created_at DESC LIMIT 8", now)).reverse().map((x) => `${nm(x.sender)}：${x.sender === ywSocMe ? ywSocUserTxt(x.text, 60) : x.text}`).join("\n");
-  const z = ywSocZones.find((x) => raw.includes(x.place)) || ywSocOne(ywSocZones, S.r), v = { u: me.call, p: z.place }, lines = who.map((id, i) => ywSocPLine(S, kind, i, v, !dm && called.includes(id)));
+  const z = ywSocZones.find((x) => raw.includes(x.place)) || ywSocOne(ywSocZones, S.r), v = { u: me.call, p: z.place }, lines = who.map((id, i) => ywSocPLine(S, kind, i, v, !dm && called.includes(id), dm));
   const got = crisis || !who.length ? [] : await ywSocPWrite(e, S, ywSocUserTxt(raw), who, called, ctx, dm), done = e.now().getTime(), out = [];
   let t = now;
   who.forEach((id, i) => {
