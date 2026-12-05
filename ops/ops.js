@@ -2,6 +2,7 @@
  * 用管理員代碼（Supabase Secrets 的 WARMTH_ADMIN_TOKEN）登入；代碼只存在這個分頁（sessionStorage），關掉就忘記。
  * 待確認：打賞的訂單（使用者按了「我付好了」）→ 核對收款後「確認收款」就開通；沒收到就「退回」。
  * 訪問人數（每天幾位訪客、平台、來源、熱門頁面；ops/visits.js）、訂單、錯誤回報（看截圖與診斷資訊、回覆）、公告、打賞收款碼（上傳圖片）、送禮（會員、虹幣、素材）、會員成本試算器（只在這個分頁算，不連後端）。
+ * 角色庫審核（玩家上傳的社群角色、檢舉）：ops-lib.js（OpsLib），這裡只有分頁與掛勾。
  */
 (function () {
   'use strict';
@@ -60,14 +61,16 @@
         '<div class="op-stat"><small>有效日卡</small><b>' + (s.passes || 0) + '</b></div>' +
         '<div class="op-stat"><small>使用者手上的虹幣</small><b>' + Number(s.coins || 0).toLocaleString('en-US') + '</b></div>';
       tabs();
+      if (window.OpsLib) window.OpsLib.counts(api).then(libCount);
     }, function (e) { if (e.status === 403) { logout(); return; } document.getElementById('opstats').innerHTML = '<div class="op-stat"><small>' + esc(e.message) + '</small><b>—</b></div>'; });
   }
   function tabs() {
     var s = S.stats || {}, el = document.getElementById('optabs'); if (!el) return;
-    var T = [['visits', '訪問人數'], ['review', '待確認', s.review], ['orders', '訂單'], ['feedback', '回報', s.feedback_new], ['notice', '公告'], ['tip', '收款碼'], ['grant', '送禮'], ['finance', '財務中心'], ['calc', '成本試算']];
+    var T = [['visits', '訪問人數'], ['review', '待確認', s.review], ['orders', '訂單'], ['feedback', '回報', s.feedback_new], ['lib', '角色庫審核', S.libn], ['notice', '公告'], ['tip', '收款碼'], ['grant', '送禮'], ['finance', '財務中心'], ['calc', '成本試算']];
     el.innerHTML = T.map(function (t) { return '<button type="button" data-o="tab" data-t="' + t[0] + '" aria-pressed="' + (S.tab === t[0]) + '">' + t[1] + (t[2] ? '<i>' + t[2] + '</i>' : '') + '</button>'; }).join('');
   }
-  function show() { var t = S.tab; if (t === 'visits') visits(); else if (t === 'review' || t === 'orders') orders(); else if (t === 'feedback') feedback(); else if (t === 'tip') tip(); else if (t === 'notice') notices(); else if (t === 'finance') finance(); else if (t === 'calc') calc(); else grant(); }
+  function libCount(c) { if (c) { S.libn = (c.pending || 0) + (c.reported || 0); tabs(); } }
+  function show() { var t = S.tab; if (t === 'visits') { visits(); return; } if (t === 'lib') { if (window.OpsLib) window.OpsLib.show(document.getElementById('optab'), { api: api, toast: toast, esc: esc, when: when, refresh: libCount }); return; } if (t === 'review' || t === 'orders') orders(); else if (t === 'feedback') feedback(); else if (t === 'tip') tip(); else if (t === 'notice') notices(); else if (t === 'finance') finance(); else if (t === 'calc') calc(); else grant(); }
   // ---------- 訪問人數：ops/visits.js ----------
   function visits() { var box = document.getElementById('optab'); if (!box) return; if (window.WarmthOpsVisits) window.WarmthOpsVisits.render(box, api); else box.innerHTML = '<p class="op-empty">訪問人數沒有載入</p>'; }
   // ---------- 財務中心（創作者商城）：ops/finance.js ----------
@@ -264,6 +267,7 @@
     }
     else if (a === 'qdel') { TIP[b.getAttribute('data-k')] = null; drawTip(); toast('按「儲存」才會生效'); }
     else if (a === 'grant') doGrant(b);
+    else if (window.OpsLib && window.OpsLib.click(a, b)) { /* 角色庫審核（ops-lib.js） */ }
     else if (a === 'nadd') {
       var nt = document.getElementById('ntitle').value.trim(); if (!nt) { toast('要有標題'); return; }
       NT.unshift({ kind: document.getElementById('nkind').value, title: nt, body: document.getElementById('nbody').value, pin: document.getElementById('npin').checked, at: new Date().toISOString() });

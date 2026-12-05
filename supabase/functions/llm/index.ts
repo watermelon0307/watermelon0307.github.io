@@ -76,6 +76,9 @@
 //   GET  /llm/admin/ping｜stats｜orders?status=｜feedback?status=｜feedback/shot?id=｜visits?days=   營運後台（標頭 x-admin-token）
 //   POST /llm/hit   訪問人數（yw-visit.js 送來，不用登入；只收隨機訪客代號、頁名、平台、來源網域、語言）
 //   POST /llm/admin/reject｜feedback/reply｜tip
+//   GET  /llm/admin/lib?status=pending|reported|approved|rejected|hidden&limit=   社群角色庫的審核清單（含作者 email、待處理的檢舉）
+//   GET  /llm/admin/lib/counts        各狀態的數量；POST /llm/admin/lib/review { id, action: approve|reject|hide, reason, version }
+//                                      （要先執行 20261215_warmth_community_library.sql；docs/community-library.md）
 
 import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily } from "./quota.ts";
 
@@ -1180,6 +1183,15 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   }
 
   // ---------- 營運後台 ----------
+  // 社群角色庫的審核：資料庫丟出「LIB_XXX: 說明」→ 給營運看的話；資料表／函式還沒建 → 503，說要先套遷移
+  async function libAdmin(req: Request, run: () => Promise<unknown>) {
+    try { return json(req, 200, await run()); } catch (e) {
+      const m = String((e as Error).message || ""), lib = /LIB_([A-Z]+):\s*([^"\\]+)/.exec(m);
+      if (lib) return json(req, lib[1] === "STALE" ? 409 : lib[1] === "NONE" ? 404 : 400, { error: lib[2].trim(), code: "LIB_" + lib[1] });
+      if (/PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "社群角色庫還沒開通：要先套用 20261215_warmth_community_library.sql（後端部署 → apply）", code: "not_ready" });
+      throw e;
+    }
+  }
   async function adminRoute(req: Request, path: string) {
     const u = new URL(req.url);
     if (req.method === "GET") {
@@ -1191,10 +1203,17 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (path === "/admin/tip") return json(req, 200, { tip: await tipConf().catch(() => null) });
       if (path === "/admin/notices") return json(req, 200, { list: await noticesAll() });
       if (path === "/admin/visits") return json(req, 200, await rpc("warmth_admin_visits", { p_days: Number(u.searchParams.get("days")) || 30 }));
+      if (path === "/admin/lib") return await libAdmin(req, () => rpc("warmth_admin_lib_list", { p_status: u.searchParams.get("status") || "", p_limit: Number(u.searchParams.get("limit")) || 40 }).then((list) => ({ list })));
+      if (path === "/admin/lib/counts") return await libAdmin(req, () => rpc("warmth_admin_lib_counts", {}));
       return json(req, 404, { error: "沒有這個管理功能" });
     }
     if (req.method !== "POST") return json(req, 405, { error: "不支援" });
     const b = await req.json().catch(() => ({}));
+    if (path === "/admin/lib/review") {
+      const action = String(b.action || "");
+      if (!["approve", "reject", "hide"].includes(action)) return json(req, 400, { error: "action 只能是 approve、reject、hide" });
+      return await libAdmin(req, () => rpc("warmth_admin_lib_review", { p_id: String(b.id || ""), p_action: action, p_reason: String(b.reason || "").slice(0, 300), p_version: Number.isInteger(b.version) ? b.version : null }));
+    }
     if (path === "/admin/grant") {
       const uid = await resolveUser(b); if (!uid) return json(req, 404, { error: "找不到這個帳號" });
       if (b.coins) { const n = Math.floor(Number(b.coins)); if (!(n > 0)) return json(req, 400, { error: "虹幣數量不對" }); await rpc("warmth_coins_add", { p_user: uid, p_amount: 0, p_bonus: n, p_kind: "grant", p_ref: null, p_note: b.note ? String(b.note).slice(0, 100) : "營運方贈送" }); return json(req, 200, { ok: true, user: uid, coins: await walletOf(uid) }); }

@@ -122,3 +122,23 @@ button { cursor: pointer; }
 .vs-tiles { grid-template-columns: repeat(3, 1fr); }
 .vs-row small { margin-left: 4px; font: 400 11px var(--mono); color: var(--dim); }
 @media (max-width: 560px) { .vs-tiles { grid-template-columns: 1fr 1fr; } }
+
+/* 角色庫審核（ops/ops-lib.js） */
+.ol-hint { margin: 12px 2px 0; font-size: 12.5px; line-height: 1.7; color: var(--sub); }
+.ol-hint b { color: var(--ink); }
+.ol-item header { align-items: center; flex-wrap: nowrap; }
+.ol-av { width: 56px; height: 56px; flex: none; border-radius: 16px; object-fit: cover; background: rgba(255, 255, 255, .06); }
+.ol-av.none { display: grid; place-items: center; font: 600 22px var(--serif); color: var(--sub); }
+.ol-hd { flex: 1; min-width: 0; }
+.ol-hd .op-meta { margin-top: 4px; }
+.op-tag.approved { background: var(--mint); } .op-tag.rejected { background: var(--coral); color: #fff; } .op-tag.hidden { background: #6C7A93; color: #fff; }
+.ol-flags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.ol-flag { height: 22px; padding: 0 9px; border-radius: 11px; font-size: 11.5px; line-height: 22px; color: var(--ink); background: rgba(174, 200, 245, .14); }
+.ol-flag.bad { color: #fff; background: var(--coral); } .ol-flag.gold { color: #14110A; background: var(--gold2); }
+.ol-reports { margin-top: 10px; padding: 10px 12px; border-radius: 12px; font-size: 13px; background: rgba(240, 163, 154, .1); box-shadow: inset 2px 0 0 var(--coral); }
+.ol-reports > div { margin-top: 6px; }
+.ol-reports small { color: var(--dim); }
+.ol-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 8px 0 0; font-size: 13px; color: var(--ink); }
+.ol-dl dt { color: var(--sub); }
+.ol-dl dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ol-why { min-height: 64px; }
