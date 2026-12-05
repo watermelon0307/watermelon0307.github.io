@@ -14,6 +14,18 @@
           官方角色有沒有內建的雲端聲音、現在用的是不是那一個（比對在這裡做，內建的代碼不用送到畫面）
    POST /api/characters/:id/voice-reset
         → 更新後的角色；不是官方角色、或角色庫裡沒有它 → 404
+   GET  /api/voices/caps
+        → { ok:true, keys:{ elevenlabs, fish, openai }, openaiInstruct }　哪幾家連上了、OpenAI 的聲音模型能不能吃「說話的樣子」
+   GET  /api/voices/search?provider=elevenlabs|fish&q=&gender=f|m|n&age=teen|young|adult&lang=zh-TW|zh-CN|zh-HK|ja-JP|en-US|ko-KR&page=0
+        → { ok:true, voices:[{ id, name, desc, preview, g, a }], more }　供應商的公開聲音庫（要先連上那一家；清單本身不花額度）
+   POST /api/voices/design  { description, text, lang }
+        → { ok:true, previews:[{ token, audio, mime }] }　ElevenLabs 依描述做幾個試聽（會用掉額度）。
+          供應商給的暫時代碼只留在這裡（token 是我們自己的、一次性的）
+   POST /api/voices/design/save  { token, name, description }
+        → { ok:true, voiceId }　把選中的那一個存進使用者的 ElevenLabs 帳號
+   POST /api/voices/clone  multipart { file, provider, consent:"true", name }
+        → { ok:true, provider, voiceId }　用錄音做聲音（沿用外殼的 clone()，還沒有角色也能用，例如建立角色時）
+   新路由失敗時一樣只回 reason：nokey／denied／noperm／plan（方案不支援）／quota（額度用完）／busy／baddesc／badaudio／consent／expired／network
 
    上游出問題一律回 200＋ok:false＋reason（頁面拿得到原因，自己換成人話）。
    回應裡絕不夾帶上游的錯誤原文：那段文字常常含有聲音代碼、模型代號，甚至金鑰片段。
@@ -132,6 +144,133 @@
     return { ok: false, reason: "unsupported" };
   }
 
+  async function send(url, init, ms) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms || TIMEOUT_MS);
+    try {
+      const res = await fetch(url, Object.assign({}, init, { signal: controller.signal }));
+      let body = null;
+      try { body = await res.json(); } catch (e) { body = null; }
+      return { status: res.status, ok: res.ok, body };
+    } catch (e) {
+      return { status: 0, ok: false, body: null };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** 新路由的原因代號：多分出「方案不支援」「額度用完」「描述／錄音不行」 */
+  function reasonOf2(status, tagText, kind) {
+    const tag = String(tagText || "").toLowerCase();
+    if (!status) return "network";
+    if (/quota|credit|character_limit/.test(tag)) return "quota";
+    if (/missing_permission/.test(tag)) return "noperm";
+    if (/subscription|plan|can_not_use|tier|upgrade/.test(tag) || status === 402) return "plan";
+    if (status === 401) return "denied";
+    if (status === 403) return kind === "clone" || kind === "design" ? "plan" : "noperm";
+    if (status === 429) return "busy";
+    if (status === 400 || status === 422) return kind === "clone" ? "badaudio" : kind === "design" ? "baddesc" : "network";
+    return "network";
+  }
+  const tagOf = (r) => { const d = r && r.body && r.body.detail; return (d && (d.status || d.code || d.message)) || (r && r.body && (r.body.status || r.body.message)) || ""; };
+
+  /** 我們的語言代碼 → 供應商的篩選 */
+  const LANG = { "zh-TW": { el: "zh", locale: "cmn-TW", fish: "zh" }, "zh-CN": { el: "zh", fish: "zh" }, "zh-HK": { el: "zh", accent: "cantonese", fish: "zh" }, "ja-JP": { el: "ja", fish: "ja" }, "en-US": { el: "en", fish: "en" }, "en-GB": { el: "en", fish: "en" }, "ko-KR": { el: "ko", fish: "ko" } };
+  const EL_AGE = { teen: "young", young: "young", adult: "middle_aged" };
+  const EL_GENDER = { f: "female", m: "male", n: "neutral" };
+  const gOf = (x) => { const k = String(x || "").toLowerCase(); return k === "female" ? "f" : k === "male" ? "m" : k ? "n" : ""; };
+  const aOf = (x) => { const k = String(x || "").toLowerCase(); return k === "young" ? "young" : k === "middle_aged" || k === "old" ? "adult" : ""; };
+
+  async function search(ctx, q) {
+    const k = keys(ctx), provider = String(q.provider || ""), L = LANG[String(q.lang || "")] || null;
+    const page = Math.max(0, Math.min(20, parseInt(q.page, 10) || 0)), text = clip(q.q || "", 60);
+    if (provider === "elevenlabs") {
+      if (!k.elevenlabs) return { ok: false, reason: "nokey" };
+      const p = new URLSearchParams({ page_size: "30", page: String(page), sort: text ? "trending" : "usage_character_count_1y" });
+      if (text) p.set("search", text);
+      if (L && L.el) p.set("language", L.el);
+      if (L && L.locale) p.set("locale", L.locale);
+      if (L && L.accent) p.set("accent", L.accent);
+      if (EL_GENDER[q.gender]) p.set("gender", EL_GENDER[q.gender]);
+      if (EL_AGE[q.age]) p.set("age", EL_AGE[q.age]);
+      const r = await get(EL + "/v1/shared-voices?" + p, { "xi-api-key": k.elevenlabs, accept: "application/json" });
+      if (!r.ok) return { ok: false, reason: reasonOf(r, false) };
+      const arr = r.body && Array.isArray(r.body.voices) ? r.body.voices : [];
+      const voices = arr.filter((v) => v && v.voice_id && v.category !== "famous").map((v) => ({
+        id: String(v.voice_id), name: clip(v.name || "", 40) || "沒有名字的聲音",
+        desc: describe({ gender: v.gender, age: v.age, accent: v.accent }, v.description),
+        preview: /^https:\/\//.test(String(v.preview_url || "")) ? String(v.preview_url) : "", g: gOf(v.gender), a: aOf(v.age)
+      }));
+      return { ok: true, voices, more: !!(r.body && r.body.has_more) };
+    }
+    if (provider === "fish") {
+      if (!k.fish) return { ok: false, reason: "nokey" };
+      const p = new URLSearchParams({ page_size: "30", page_number: String(page + 1), sort_by: "task_count" });
+      if (text) p.set("title", text);
+      if (L && L.fish) p.set("language", L.fish);
+      const r = await get(FISH + "/model?" + p, { authorization: "Bearer " + k.fish, accept: "application/json" });
+      if (!r.ok) return { ok: false, reason: reasonOf(r, false) };
+      const arr = r.body && Array.isArray(r.body.items) ? r.body.items : [];
+      const voices = arr.filter((v) => v && !v.dmca_taken_down && !v.takedown_category && !v.pvc_retire_effective_at).map(mapFish).filter(Boolean).map((v) => ({ id: v.id, name: v.name, desc: v.desc, preview: v.preview, g: "", a: "" }));
+      return { ok: true, voices, more: arr.length >= 30 };
+    }
+    return { ok: false, reason: "unsupported" };
+  }
+
+  // 「描述一個聲音」：供應商給的暫時代碼留在這裡，頁面只拿到一次性的 token
+  const designs = new Map();
+  const PAD = {
+    zh: "今天的風有點涼，記得多穿一件外套。我剛剛路過那間常去的咖啡店，想起你說過喜歡靠窗的位子。晚一點有空的話，我們一起去走走好不好？就算只是在河邊坐一會兒也很好。",
+    yue: "今日啲風有啲涼，記得著多件外套呀。我啱啱經過嗰間成日去嘅咖啡店，諗起你話過鍾意坐窗邊。晏啲得閒嘅話，不如一齊出去行吓？就算淨係喺河邊坐一陣都好。",
+    ja: "今日は少し風が冷たいから、上着を一枚多く着てね。さっきいつものカフェの前を通って、窓際の席が好きだって言ってたのを思い出したよ。あとで時間があったら、一緒に少し歩かない？川のそばに座るだけでもいいから。",
+    en: "The wind is a little cold today, so remember to bring a jacket. I just walked past that coffee shop we always go to, and I remembered you said you like the seat by the window. If you have time later, shall we go for a walk together?"
+  };
+  const LANG_HINT = { "zh-TW": "Speaks Mandarin Chinese with a Taiwanese accent.", "zh-CN": "Speaks standard Mandarin Chinese.", "zh-HK": "Speaks Cantonese (Hong Kong).", "ja-JP": "Speaks Japanese.", "en-US": "Speaks American English.", "en-GB": "Speaks British English.", "ko-KR": "Speaks Korean." };
+  /** 試聽稿要 100～1000 字：太短就接一段跟語言相符的日常話 */
+  function padText(text, lang) {
+    let t = clip(text || "", 900);
+    const base = /^ja/.test(lang) ? PAD.ja : /^en/.test(lang) ? PAD.en : /HK/.test(lang) ? PAD.yue : PAD.zh;
+    while (Array.from(t).length < 100) t = t ? t + (/^en/.test(lang) ? " " : "") + base : base;
+    return Array.from(t).slice(0, 1000).join("");
+  }
+  async function design(ctx, body) {
+    const k = keys(ctx);
+    if (!k.elevenlabs) return { ok: false, reason: "nokey" };
+    const lang = String(body && body.lang || "zh-TW");
+    let desc = clip(body && body.description || "", 900);
+    if (Array.from(desc).length < 8) return { ok: false, reason: "baddesc" };
+    if (LANG_HINT[lang] && desc.indexOf(LANG_HINT[lang]) < 0) desc = desc + " " + LANG_HINT[lang];
+    const text = padText(body && body.text, lang);
+    const head = { "xi-api-key": k.elevenlabs, "content-type": "application/json", accept: "application/json" };
+    const payload = JSON.stringify({ voice_description: desc, text, auto_generate_text: false });
+    let r = await send(EL + "/v1/text-to-voice/design?output_format=mp3_44100_128", { method: "POST", headers: head, body: payload }, 60000);
+    if (r.status === 404 || r.status === 405) r = await send(EL + "/v1/text-to-voice/create-previews?output_format=mp3_44100_128", { method: "POST", headers: head, body: payload }, 60000);
+    if (!r.ok) return { ok: false, reason: reasonOf2(r.status, tagOf(r), "design") };
+    const arr = r.body && Array.isArray(r.body.previews) ? r.body.previews : [];
+    const now = Date.now();
+    for (const [t, v] of designs) if (now - v.at > 30 * 60 * 1000) designs.delete(t);
+    const previews = arr.filter((p) => p && p.audio_base_64 && p.generated_voice_id).slice(0, 3).map((p) => {
+      const token = "d" + now.toString(36) + Math.random().toString(36).slice(2, 10);
+      designs.set(token, { gid: String(p.generated_voice_id), at: now, desc });
+      return { token, audio: String(p.audio_base_64), mime: String(p.media_type || "audio/mpeg") };
+    });
+    return previews.length ? { ok: true, previews } : { ok: false, reason: "network" };
+  }
+  async function designSave(ctx, body) {
+    const k = keys(ctx);
+    if (!k.elevenlabs) return { ok: false, reason: "nokey" };
+    const hit = designs.get(String(body && body.token || ""));
+    if (!hit) return { ok: false, reason: "expired" };
+    const name = clip(body && body.name || "", 40) || "我描述的聲音";
+    const head = { "xi-api-key": k.elevenlabs, "content-type": "application/json", accept: "application/json" };
+    const payload = JSON.stringify({ voice_name: name, voice_description: clip(body && body.description || "", 900) || hit.desc, generated_voice_id: hit.gid });
+    let r = await send(EL + "/v1/text-to-voice", { method: "POST", headers: head, body: payload }, 30000);
+    if (r.status === 404 || r.status === 405) r = await send(EL + "/v1/text-to-voice/create-voice-from-preview", { method: "POST", headers: head, body: payload }, 30000);
+    if (!r.ok || !r.body || !r.body.voice_id) return { ok: false, reason: r.ok ? "network" : reasonOf2(r.status, tagOf(r), "design") };
+    designs.delete(String(body.token));
+    return { ok: true, voiceId: String(r.body.voice_id) };
+  }
+
   const isCloud = (v) => !!(v && v.provider && v.provider !== "browser" && (v.voiceId || v.provider === "openai"));
 
   function builtin(ctx, d) {
@@ -179,6 +318,51 @@
       } catch (e) { return c.json({ ok: false, reason: "network" }); }
     });
 
+    app.get("/api/voices/caps", (c) => {
+      let av = { elevenlabs: false, fish: false, openai: false }, model = "";
+      try { if (d.tts && d.tts.available) av = d.tts.available(); } catch (e) { /* 略過 */ }
+      try { model = String((d.tts && d.tts.keys && d.tts.keys().openaiTtsModel) || (ctx.cfg && ctx.cfg.tts && ctx.cfg.tts.openaiTtsModel) || ""); } catch (e) { model = ""; }
+      const k = keys(ctx);
+      return c.json({ ok: true, keys: { elevenlabs: !!(av.elevenlabs || k.elevenlabs), fish: !!(av.fish || k.fish), openai: !!av.openai }, openaiInstruct: /gpt-4o|mini-tts/i.test(model) });
+    });
+
+    app.get("/api/voices/search", async (c) => {
+      const q = { provider: c.req.query("provider"), q: c.req.query("q"), gender: c.req.query("gender"), age: c.req.query("age"), lang: c.req.query("lang"), page: c.req.query("page") };
+      try { return c.json(await search(ctx, q)); } catch (e) { return c.json({ ok: false, reason: "network" }); }
+    });
+
+    app.post("/api/voices/design", async (c) => {
+      const body = await c.req.json().catch(() => ({}));
+      try { return c.json(await design(ctx, body || {})); } catch (e) { return c.json({ ok: false, reason: "network" }); }
+    });
+
+    app.post("/api/voices/design/save", async (c) => {
+      const body = await c.req.json().catch(() => ({}));
+      try { return c.json(await designSave(ctx, body || {})); } catch (e) { return c.json({ ok: false, reason: "network" }); }
+    });
+
+    // 用錄音做聲音：沿用外殼的 clone()（ElevenLabs 即時複製／Fish Audio 私人模型）；還沒有角色也能用
+    app.post("/api/voices/clone", async (c) => {
+      let b = {};
+      try { b = await c.req.parseBody(); } catch (e) { return c.json({ ok: false, reason: "badaudio" }); }
+      if (String(b.consent) !== "true") return c.json({ ok: false, reason: "consent" });
+      const f = b.file, provider = b.provider === "fish" ? "fish" : "elevenlabs";
+      if (!f || typeof f.arrayBuffer !== "function" || !f.size || f.size > 20 * 1024 * 1024) return c.json({ ok: false, reason: "badaudio" });
+      const k = keys(ctx);
+      if (!(provider === "fish" ? k.fish : k.elevenlabs)) return c.json({ ok: false, reason: "nokey" });
+      if (!d.tts || typeof d.tts.clone !== "function") return c.json({ ok: false, reason: "unsupported" });
+      try {
+        const name = clip(b.name || "", 40) || "我的聲音";
+        const id = await d.tts.clone(provider, name + "-" + Date.now().toString(36), { data: new Uint8Array(await f.arrayBuffer()), filename: String(f.name || "voice.webm"), type: String(f.type || "audio/webm") });
+        return id ? c.json({ ok: true, provider, voiceId: String(id) }) : c.json({ ok: false, reason: "network" });
+      } catch (e) {
+        // 錯誤原文（含上游回應）不回給頁面：只取狀態碼與原因標籤
+        const m = String(e && e.message || ""), st = /\s(\d{3})\s*:/.exec(m);
+        if (/尚未設定/.test(m)) return c.json({ ok: false, reason: "nokey" });
+        return c.json({ ok: false, reason: reasonOf2(st ? Number(st[1]) : 0, m.replace(/^[^:]*:/, ""), "clone") });
+      }
+    });
+
     app.get("/api/voices/builtin", (c) => {
       try { return c.json({ ok: true, chars: builtin(ctx, d) }); } catch (e) { return c.json({ ok: false, chars: {} }); }
     });
@@ -196,5 +380,5 @@
     });
   }
 
-  return { install, _test: { describe, mapEleven, mapFish, reasonOf, isCloud } };
+  return { install, _test: { describe, mapEleven, mapFish, reasonOf, reasonOf2, isCloud, padText, search, design, designSave } };
 });
