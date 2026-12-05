@@ -26,8 +26,27 @@
     if (!a || !a.supabaseUrl) return null;
     return { url: String(a.supabaseUrl).replace(/\/+$/, '') + '/functions/v1/relay', key: String(a.supabasePublishableKey || a.supabaseAnonKey || '') };
   }
+  // 登入憑證：先跟外殼的 YowenID 要（快過期時 Supabase 會自己換新的）；拿不到才讀存著的那份，而且過期的不用。
+  // 以前直接讀存著的那份：登入憑證一小時就過期，App 還沒換新的時候 Supabase 會回「Invalid JWT」，
+  // 畫面就變成「relay 還沒部署／連不上」，看起來像中轉站的金鑰壞了，其實金鑰沒問題。
+  function stored() {
+    try {
+      var j = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null');
+      var t = (j && (j.access_token || (j.currentSession && j.currentSession.access_token))) || '';
+      if (!t) return '';
+      var exp = 0;
+      try { exp = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp || 0; } catch (e) { exp = 0; }
+      return exp && exp * 1000 < Date.now() + 30000 ? '' : t;
+    } catch (e) { return ''; }
+  }
   function token() {
-    try { var j = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null'); return (j && j.access_token) || ''; } catch (e) { return ''; }
+    var Y = null;
+    try { Y = (window.top !== window && window.top.YowenID) || window.YowenID; } catch (e) { Y = window.YowenID; }
+    if (!Y || typeof Y.accessToken !== 'function') return Promise.resolve(stored());
+    return Promise.race([
+      Promise.resolve().then(function () { return Y.accessToken(); }).then(function (t) { return t || stored(); }, stored),
+      new Promise(function (r) { setTimeout(function () { r(stored()); }, 4000); })
+    ]);
   }
   function hostOf(u) { try { return new URL(u, location.href).host; } catch (e) { return ''; } }
 
@@ -47,22 +66,38 @@
     var extra = {}, any = false;
     src.forEach(function (v, k) { if (!SKIP[String(k).toLowerCase()]) { extra[k] = v; any = true; } });
     if (any) h.set('X-Relay-H', JSON.stringify(extra));
-    if (f.key) { h.set('apikey', f.key); h.set('Authorization', 'Bearer ' + (token() || f.key)); }
-    return fetch(f.url, {
-      method: m === 'GET' ? 'GET' : 'POST',
-      headers: h,
-      body: m === 'GET' ? undefined : init.body,
-      signal: init.signal
+    if (f.key) h.set('apikey', f.key);
+    var send = function (tok) {
+      if (f.key || tok) h.set('Authorization', 'Bearer ' + (tok || f.key));
+      return fetch(f.url, {
+        method: m === 'GET' ? 'GET' : 'POST',
+        headers: h,
+        body: m === 'GET' ? undefined : init.body,
+        signal: init.signal
+      });
+    };
+    return token().then(function (tok) {
+      return send(tok).then(function (r) {
+        // Supabase 擋下的是登入憑證（沒有 x-warmth-relay，代表沒進到 relay）：改用網站的公開金鑰再試一次
+        if (tok && f.key && (r.status === 401 || r.status === 403) && !r.headers.get('x-warmth-relay')) return send('');
+        return r;
+      });
     }).catch(function (e) {
       // relay 本身也連不上（多半是還沒部署：Supabase 回的 404 沒有跨網域標頭，Safari 一樣只說「Load failed」）
       if (init.signal && init.signal.aborted) throw e;
-      var e2 = new Error('這個中轉站只允許它自己的網站直接呼叫（CORS），要靠餘溫的「relay」小函式轉一手，但連不上 relay（多半是還沒部署，或還沒登入）。請部署 supabase/functions/relay，或換一個允許 ' + location.origin + ' 的中轉站。');
+      var e2 = new Error('這個中轉站只允許它自己的網站直接呼叫（CORS），要靠餘溫的「relay」小函式轉一手，但現在連不上 relay。檢查網路後再試一次；一直這樣的話，確認 supabase/functions/relay 有部署。');
       e2.ywRelay = 'unreachable';
       throw e2;
     }).then(function (r) {
       if (!r.headers.get('x-warmth-relay')) {
-        var e = new Error('這個中轉站不讓瀏覽器直接呼叫（CORS），而餘溫的「relay」小函式還沒部署，所以繞不過去。請部署 supabase/functions/relay，或換一個允許 ' + location.origin + ' 的中轉站。');
-        e.ywRelay = 'missing';
+        var e;
+        if (r.status === 401 || r.status === 403) {
+          e = new Error('這個中轉站要經過餘溫的 relay 轉一手，但登入已經過期，relay 不讓過。重新整理或重新登入之後再試一次（中轉站的金鑰不用改）。');
+          e.ywRelay = 'auth';
+        } else {
+          e = new Error('這個中轉站不讓瀏覽器直接呼叫（CORS），而餘溫的「relay」小函式還沒部署，所以繞不過去。請部署 supabase/functions/relay，或換一個允許 ' + location.origin + ' 的中轉站。');
+          e.ywRelay = 'missing';
+        }
         throw e;
       }
       return r;
