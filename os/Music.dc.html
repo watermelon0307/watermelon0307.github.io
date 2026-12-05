@@ -1887,7 +1887,7 @@ class Component extends DCLogic {
       pend = true;
       ramp(0, 160, () => { if (pend) { pend = false; rawPause(); } });
     };
-    window.addEventListener('pagehide', () => { pend = false; stop(); try { rawPause(); } catch (e) { /* 略過 */ } });   // 離開頁面：不等淡出，直接停
+    window.addEventListener('pagehide', () => { pend = false; stop(); try { rawPause(); } catch (e) { /* 略過 */ } });   // 離開頁面：這一頁的聲音直接停（不等淡出）；歌由外殼接著播（os/adapters.js 的交棒）
     au.addEventListener('loadstart', () => { pend = false; stop(); vol(0); });   // 新的一首：從無聲開始，真的出聲時再淡入
     au.addEventListener('play', () => { pend = false; });
     au.addEventListener('playing', () => { pend = false; ramp(1, 260); });
