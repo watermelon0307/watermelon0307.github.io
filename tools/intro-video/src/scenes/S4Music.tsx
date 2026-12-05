@@ -110,6 +110,7 @@ export const S4Music: React.FC<{ t: number }> = ({ t }) => {
         y={84}
         align="left"
         kicker="08 — MUSIC"
+        en="listen together."
         lines={["一起听"]}
         size={108}
         accent={AC}
@@ -153,6 +154,7 @@ export const S4Music: React.FC<{ t: number }> = ({ t }) => {
         x={960}
         y={150}
         kicker="09 — PLAYER LOOKS"
+        en="a new look, one tap away."
         lines={["播放器外观", "一点就换"]}
         size={104}
         accent={AC}
@@ -223,6 +225,7 @@ export const S4Music: React.FC<{ t: number }> = ({ t }) => {
         x={960}
         y={400}
         kicker="10 — LYRICS · KEEP PLAYING"
+        en="sing along, keep playing."
         lines={["歌词跟着唱", "离开页面也不停"]}
         size={96}
         accent={AC}

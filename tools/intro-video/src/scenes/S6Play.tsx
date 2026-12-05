@@ -79,7 +79,7 @@ export const S6Play: React.FC<{ t: number }> = ({ t }) => {
           letterSpacing: "0.04em",
           lineHeight: 1,
           color: "transparent",
-          WebkitTextStroke: `2px ${list[cur].color}55`,
+          WebkitTextStroke: `2px ${list[cur].color}66`,
           opacity: clamp01(enter) * (1 - leave),
           whiteSpace: "nowrap",
         }}
@@ -112,7 +112,7 @@ export const S6Play: React.FC<{ t: number }> = ({ t }) => {
           color: C.ink,
           opacity: clamp01(enter) * (1 - leave),
           whiteSpace: "nowrap",
-          textShadow: "0 8px 40px rgba(4,8,18,0.6)",
+          textShadow: "0 2px 30px rgba(255,255,255,0.7)",
         }}
       >
         <Chars key={cur} text={list[cur].label} t={t} a={curStart} stagger={0.03} dur={0.42} rise={0.4} />

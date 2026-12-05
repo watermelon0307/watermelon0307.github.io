@@ -116,12 +116,12 @@ export const S7Finale: React.FC<{ t: number }> = ({ t }) => {
           top: 905,
           width: W,
           textAlign: "center",
-          fontFamily: F.serif,
+          fontFamily: F.sans,
           fontWeight: 600,
-          fontSize: 72,
-          letterSpacing: "0.14em",
+          fontSize: 68,
+          letterSpacing: "0.1em",
           color: C.ink,
-          textShadow: "0 6px 36px rgba(3,6,14,0.8)",
+          textShadow: "0 2px 30px rgba(255,255,255,0.8)",
         }}
       >
         <Chars text="所有陪伴，都住在这部手机里" t={t} a={lineA} b={T.hush - 0.15} stagger={0.045} />
@@ -136,7 +136,7 @@ export const S7Finale: React.FC<{ t: number }> = ({ t }) => {
             top: moonY - 1400,
             width: 2800,
             height: 2800,
-            background: `radial-gradient(closest-side, rgba(220,232,255,${0.5 * flash}) 0%, rgba(174,200,245,${0.2 * flash}) 30%, rgba(174,200,245,0) 70%)`,
+            background: `radial-gradient(closest-side, rgba(255,255,255,${0.85 * flash}) 0%, rgba(226,236,252,${0.4 * flash}) 30%, rgba(226,236,252,0) 70%)`,
           }}
         />
       ) : null}
@@ -151,15 +151,14 @@ export const S7Finale: React.FC<{ t: number }> = ({ t }) => {
               top: 452,
               width: W,
               textAlign: "center",
-              fontFamily: F.latin,
-              fontWeight: 500,
-              fontSize: 168,
+              fontFamily: F.en,
+              fontWeight: 300,
+              fontSize: 156,
               lineHeight: 1,
               color: C.ink,
-              letterSpacing: `${mix(0.7, 0.44, logoP)}em`,
-              paddingLeft: `${mix(0.7, 0.44, logoP)}em`,
+              letterSpacing: `${mix(0.62, 0.4, logoP)}em`,
+              paddingLeft: `${mix(0.62, 0.4, logoP)}em`,
               boxSizing: "border-box",
-              textShadow: "0 0 60px rgba(174,200,245,0.35)",
             }}
           >
             <Chars text="WARMTH" t={t} a={T.logo + 0.02} stagger={0.06} dur={1.1} rise={0.25} />
@@ -171,7 +170,7 @@ export const S7Finale: React.FC<{ t: number }> = ({ t }) => {
               top: 654,
               width: 300 * prog(t, T.logo + 0.5, T.logo + 1.6, E.out),
               height: 1.5,
-              background: `linear-gradient(90deg, rgba(205,181,138,0), ${C.gold}, rgba(205,181,138,0))`,
+              background: `linear-gradient(90deg, rgba(74,120,208,0), ${C.blue}, rgba(74,120,208,0))`,
             }}
           />
           <div
@@ -181,9 +180,9 @@ export const S7Finale: React.FC<{ t: number }> = ({ t }) => {
               top: 684,
               width: W,
               textAlign: "center",
-              fontFamily: F.serif,
-              fontWeight: 600,
-              fontSize: 76,
+              fontFamily: F.sans,
+              fontWeight: 500,
+              fontSize: 72,
               letterSpacing: "0.9em",
               paddingLeft: "0.9em",
               boxSizing: "border-box",
@@ -210,31 +209,22 @@ export const S7Finale: React.FC<{ t: number }> = ({ t }) => {
           >
             <Chars text="万物沉眠 · 微光仍在" t={t} a={T.logo + 1.5} stagger={0.05} dur={0.9} />
           </div>
-          {(() => {
-            const up = prog(t, T.logo + 2.7, T.logo + 3.5, E.out);
-            return (
-              <div
-                style={{
-                  position: "absolute",
-                  left: W / 2,
-                  top: 966,
-                  transform: `translate(-50%,-50%) translateY(${(1 - up) * 18}px)`,
-                  opacity: up,
-                  padding: "16px 44px",
-                  borderRadius: 999,
-                  fontFamily: F.mono,
-                  fontSize: 36,
-                  letterSpacing: "0.08em",
-                  color: C.ink,
-                  background: "linear-gradient(135deg, rgba(40,54,82,0.7), rgba(16,23,38,0.7))",
-                  boxShadow: `inset 0 0 0 1.2px ${C.blue}77, 0 0 40px rgba(174,200,245,0.18)`,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                watermelon0307.github.io
-              </div>
-            );
-          })()}
+          <div
+            style={{
+              position: "absolute",
+              left: 0,
+              top: 930,
+              width: W,
+              textAlign: "center",
+              fontFamily: F.latin,
+              fontStyle: "italic",
+              fontSize: 44,
+              letterSpacing: "0.02em",
+              color: C.blue,
+            }}
+          >
+            <Chars text="a little warmth, always on." t={t} a={T.logo + 2.6} stagger={0.022} dur={0.9} rise={0.3} />
+          </div>
         </div>
       ) : null}
       {fade > 0 ? (
@@ -245,7 +235,7 @@ export const S7Finale: React.FC<{ t: number }> = ({ t }) => {
             top: -H,
             width: W * 3,
             height: H * 3,
-            background: "#000",
+            background: "#F5F8FC",
             opacity: fade,
           }}
         />

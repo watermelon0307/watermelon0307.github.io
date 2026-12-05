@@ -84,7 +84,7 @@ export const Phone: React.FC<PhoneProps> = ({
           top: -h * 0.62 * scale + sy,
           width: w * 1.9 * scale,
           height: h * 1.24 * scale,
-          background: `radial-gradient(closest-side, rgba(2,4,10,${0.62 * shadow}) 0%, rgba(2,4,10,${0.36 * shadow}) 45%, rgba(2,4,10,0) 100%)`,
+          background: `radial-gradient(closest-side, rgba(60,84,128,${0.3 * shadow}) 0%, rgba(60,84,128,${0.14 * shadow}) 45%, rgba(60,84,128,0) 100%)`,
           transform: `translateZ(${z}px)`,
         }}
       />
@@ -118,7 +118,7 @@ export const Phone: React.FC<PhoneProps> = ({
               position: "absolute",
               inset: 0,
               borderRadius: radius,
-              background: i === depth - 1 ? "#0a0e17" : "#3a4660",
+              background: i === depth - 1 ? "#9AA6B8" : "#C9D2DF",
               transform: `translateZ(${-(i + 1) * 2.2}px)`,
             }}
           />
@@ -129,9 +129,9 @@ export const Phone: React.FC<PhoneProps> = ({
             inset: 0,
             borderRadius: radius,
             background:
-              "linear-gradient(145deg, #5d6c8c 0%, #1a2233 22%, #0a0e17 55%, #222c40 100%)",
+              "linear-gradient(145deg, #FFFFFF 0%, #DCE3EE 20%, #B9C4D4 48%, #E8EDF4 72%, #AEB9CA 100%)",
             boxShadow:
-              "inset 0 0 0 1.4px rgba(205,221,255,0.42), inset 0 0 0 3.5px rgba(8,11,18,0.9)",
+              "inset 0 0 0 1.4px rgba(255,255,255,0.95), inset 0 0 0 3.5px rgba(150,162,182,0.55), 0 0 0 0.8px rgba(120,135,160,0.4)",
           }}
         />
         <div

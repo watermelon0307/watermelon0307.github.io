@@ -90,6 +90,7 @@ export const S1Hero: React.FC<{ t: number }> = ({ t }) => {
         x={170}
         y={318}
         kicker="WARMTH OS"
+        en="a dream phone, made for one."
         lines={["你的 AI", "梦境手机"]}
         sub="把想念的人，装进一部手机"
         size={128}
@@ -101,6 +102,7 @@ export const S1Hero: React.FC<{ t: number }> = ({ t }) => {
         x={170}
         y={340}
         kicker="01 — INTERFACE"
+        en="every layer, yours."
         lines={["每一层界面", "都可以是你的"]}
         sub="小组件 · 图标 · 壁纸 · 字体，自由更换"
         size={104}
@@ -112,6 +114,7 @@ export const S1Hero: React.FC<{ t: number }> = ({ t }) => {
         x={170}
         y={340}
         kicker="02 — HOME"
+        en="one screen, all of your days."
         lines={["一个桌面", "装下所有日常"]}
         sub="天气 · 来信 · 纪念日，一眼就看见"
         size={104}

@@ -6,6 +6,11 @@ import { Chip, Title } from "../kit/Type";
 import { E, bar, clamp01, mix, prog, settle } from "../kit/time";
 import { T } from "../schedule";
 import { C, F } from "../theme";
+import VC from "../vo-chat.gen.json";
+
+/** 聊天語音訊息：手指點下語音條之後多久開始出聲（影片時間 = 語音卡出現 + 這個） */
+export const VC_DELAY = 0.45;
+export const VC_DUR: number = VC.duration;
 
 /** 第 2 幕：聊天。放大的對話氣泡 → 每句話都能聽 → 長按收藏。 */
 export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
@@ -25,7 +30,10 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
   const va = b20 + 0.1;
   const vIn = settle(t, va, 0.9, 0.05);
   const vOut = prog(t, b22 - 0.45, b22 - 0.05, E.inOut);
-  const head = prog(t, va + 0.7, b22 - 0.6, E.lin);
+  const vcAt = va + VC_DELAY; // 語音實際開始的時間
+  const vct = t - vcAt;
+  const head = clamp01(vct / VC_DUR);
+  const vcLevel = vct >= 0 && vct <= VC_DUR ? (VC.env[Math.min(VC.env.length - 1, Math.round(vct * 60))] ?? 0) : 0;
 
   // 長按收藏
   const la = b22 + 0.2;
@@ -53,7 +61,7 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
             style={{
               position: "absolute",
               inset: 0,
-              background: "rgba(10,16,30,0.42)",
+              background: "rgba(10,16,30,0.32)",
               opacity: clamp01(menu) * (1 - prog(t, out - 0.9, out - 0.5, E.lin)),
             }}
           />
@@ -69,6 +77,7 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
         x={1010}
         y={96}
         kicker="03 — CHAT"
+        en="witty, and gentle with you."
         lines={["会接梗，也会心疼你"]}
         size={84}
         width={860}
@@ -95,6 +104,7 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
         x={1010}
         y={96}
         kicker="04 — VOICE"
+        en="hear every word."
         lines={["每句话，都听得见"]}
         size={84}
         width={860}
@@ -127,19 +137,19 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
               width: 54,
               height: 54,
               borderRadius: 99,
-              background: "linear-gradient(140deg, #9FD8F0, #4F7FB8)",
+              background: "linear-gradient(140deg, #E8D5B0, #9C8358)",
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              fontFamily: F.serif,
+              fontFamily: F.sans,
               fontWeight: 600,
-              fontSize: 30,
+              fontSize: 28,
               color: "#fff",
             }}
           >
-            花
+            宋
           </span>
-          水无濑透花 · 日语原声
+          宋知远 · 语音消息
         </div>
         <div style={{ position: "absolute", left: 48, top: 118, display: "flex", alignItems: "center", gap: 34 }}>
           <div
@@ -147,54 +157,44 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
               width: 104,
               height: 104,
               borderRadius: 99,
-              background: `linear-gradient(135deg, #DDE9FF, ${C.blue})`,
+              background: `linear-gradient(135deg, #8FB2EE, ${C.blue})`,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              boxShadow: "0 0 50px rgba(174,200,245,0.45)",
+              boxShadow: "0 12px 34px rgba(74,120,208,0.35)",
             }}
           >
             <div style={{ display: "flex", gap: 12 }}>
-              <div style={{ width: 11, height: 38, borderRadius: 4, background: "#0A1222" }} />
-              <div style={{ width: 11, height: 38, borderRadius: 4, background: "#0A1222" }} />
+              <div style={{ width: 11, height: 38, borderRadius: 4, background: "#FFFFFF" }} />
+              <div style={{ width: 11, height: 38, borderRadius: 4, background: "#FFFFFF" }} />
             </div>
           </div>
-          <Wave t={t} w={540} h={104} n={34} head={head} seed={4} />
+          <Wave t={t} w={540} h={104} n={34} head={head} seed={4} level={0.35 + 0.65 * vcLevel} />
         </div>
+        {/* 說到哪個字就亮哪個字（ElevenLabs 回的逐字時間） */}
         <div
           style={{
             position: "absolute",
             left: 52,
-            top: 268,
+            top: 290,
             fontFamily: F.sans,
-            fontWeight: 400,
-            fontSize: 44,
-            letterSpacing: "0.04em",
+            fontWeight: 500,
+            fontSize: 56,
+            letterSpacing: "0.08em",
             color: C.ink,
-            opacity: prog(t, va + 0.75, va + 1.3, E.out),
+            whiteSpace: "nowrap",
+            opacity: prog(t, vcAt - 0.25, vcAt + 0.1, E.out),
           }}
         >
-          おかえり。今日もお疲れさま。
-        </div>
-        <div
-          style={{
-            position: "absolute",
-            left: 52,
-            top: 350,
-            fontFamily: F.sans,
-            fontWeight: 400,
-            fontSize: 40,
-            letterSpacing: "0.06em",
-            color: C.gold,
-            opacity: prog(t, va + 1.25, va + 1.8, E.out),
-            transform: `translateY(${(1 - prog(t, va + 1.25, va + 1.8, E.out)) * 14}px)`,
-          }}
-        >
-          字幕 ｜ 欢迎回来，今天也辛苦了。
+          {(VC.chars as string[]).map((c, i) => (
+            <span key={i} style={{ opacity: 0.25 + 0.75 * prog(vct, VC.starts[i] - 0.04, VC.starts[i] + 0.12, E.out) }}>
+              {c}
+            </span>
+          ))}
         </div>
       </Glass>
-      <Chip t={t} a={va + 1.0} b={b22 - 0.5} x={1150} y={930} text="原声语音" />
-      <Chip t={t} a={va + 1.15} b={b22 - 0.5} x={1420} y={930} text="中文字幕" color={C.gold} />
+      <Chip t={t} a={va + 1.0} b={b22 - 0.5} x={1150} y={930} text="真人声线" />
+      <Chip t={t} a={va + 1.15} b={b22 - 0.5} x={1420} y={930} text="点一下就播" color={C.gold} />
       <Chip t={t} a={va + 1.3} b={b22 - 0.5} x={1690} y={930} text="自动播放" />
 
       {/* 長按收藏 */}
@@ -205,6 +205,7 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
         x={1010}
         y={96}
         kicker="05 — KEEP"
+        en="hold on to this moment."
         lines={["长按，收藏这一刻"]}
         size={84}
         width={860}
@@ -221,7 +222,7 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
               width: 516,
               height: 104,
               borderRadius: 26,
-              background: `rgba(174,200,245,${0.2 * on})`,
+              background: `rgba(74,120,208,${0.1 * on})`,
               display: "flex",
               alignItems: "center",
               gap: 30,
@@ -251,9 +252,9 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
             left: mix(1090, 1700, fly),
             top: mix(520, 300, fly) - Math.sin(fly * Math.PI) * 160,
             fontSize: mix(60, 96, fly),
-            color: "#F2A7B8",
+            color: C.rose,
             opacity: 1 - prog(fly, 0.8, 1, E.lin),
-            textShadow: "0 0 40px rgba(242,167,184,0.8)",
+            textShadow: "0 8px 30px rgba(208,106,144,0.45)",
             transform: `rotate(${fly * 24}deg)`,
           }}
         >
@@ -265,4 +266,4 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
   );
 };
 
-const mixColor = (on: number) => (on > 0.5 ? "#F2A7B8" : C.mute);
+const mixColor = (on: number) => (on > 0.5 ? C.rose : C.mute);

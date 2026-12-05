@@ -5,9 +5,13 @@ import "./fonts";
 import { Canvas, Stage } from "./kit/Canvas";
 import { World, mixMood, mood, type Mood } from "./kit/World";
 import { camSpeed, poseAt, type Stop } from "./kit/camera";
-import { E, TimeCtx, prog, pulse } from "./kit/time";
+import { E, TimeCtx, bar, prog, pulse } from "./kit/time";
 import { P, T } from "./schedule";
 import { VO_AT, VO_DUR } from "./scenes/S3Live";
+import { VC_DELAY, VC_DUR } from "./scenes/S2Chat";
+
+/** 聊天語音訊息開始出聲的時間（S2Chat 的語音卡在第 20 小節 +0.1 出現） */
+const VC_AT = bar(20) + 0.1 + VC_DELAY;
 import { S0Opening } from "./scenes/S0Opening";
 import { S1Hero } from "./scenes/S1Hero";
 import { S2Chat } from "./scenes/S2Chat";
@@ -21,32 +25,36 @@ import { C, DUR, F } from "./theme";
 /** 鏡頭路線：每一幕一個停靠點，抵達時間都在小節線上。 */
 const STOPS: Stop[] = [
   { id: "open", at: T.open, ...P.open, drift: { s: 0.03 } },
-  { id: "hero", at: T.hero, ...P.hero, pre: 1.0, post: 0.45, dip: 0.05, drift: { s: 0.03, x: 24 } },
-  { id: "chat", at: T.chat, ...P.chat, pre: 0.85, post: 0.4, dip: 0.14, drift: { s: 0.03, x: 20 } },
-  { id: "live", at: T.live, ...P.live, pre: 0.8, post: 0.4, dip: 0.14, drift: { s: 0.035 } },
-  { id: "music", at: T.music, ...P.music, pre: 0.8, post: 0.4, dip: 0.14, drift: { s: 0.03, x: 20 } },
-  { id: "chars", at: T.chars, ...P.chars, pre: 0.8, post: 0.4, dip: 0.14, drift: { s: 0.03 } },
-  { id: "play", at: T.play, ...P.play, pre: 0.8, post: 0.4, dip: 0.14, drift: { s: 0.025 } },
-  { id: "finale", at: T.finale, ...P.finale, pre: 0.85, post: 0.45, dip: 0.3, drift: { s: 0.04 } },
+  { id: "hero", at: T.hero, ...P.hero, pre: 1.25, post: 0.85, dip: 0.06, ease: E.glide, drift: { s: 0.03, x: 24 } },
+  { id: "chat", at: T.chat, ...P.chat, pre: 1.05, post: 0.75, dip: 0.08, ease: E.glide, drift: { s: 0.03, x: 20 } },
+  { id: "live", at: T.live, ...P.live, pre: 1.05, post: 0.75, dip: 0.08, ease: E.glide, drift: { s: 0.035 } },
+  { id: "music", at: T.music, ...P.music, pre: 1.05, post: 0.75, dip: 0.08, ease: E.glide, drift: { s: 0.03, x: 20 } },
+  { id: "chars", at: T.chars, ...P.chars, pre: 1.05, post: 0.75, dip: 0.08, ease: E.glide, drift: { s: 0.03 } },
+  { id: "play", at: T.play, ...P.play, pre: 1.05, post: 0.75, dip: 0.08, ease: E.glide, drift: { s: 0.025 } },
+  { id: "finale", at: T.finale, ...P.finale, pre: 1.1, post: 0.8, dip: 0.2, ease: E.glide, drift: { s: 0.04 } },
 ];
 
 /** 色彩狀態：每一幕一組光暈顏色，換幕時平滑過渡。 */
 const MOODS: [number, Mood][] = [
-  [T.open, mood("#7FA2E6", "#3F5FA8", "#AEC8F5", 0.55, "#0B1222")],
-  [T.hero, mood("#AEC8F5", "#CDB58A", "#6E8FD8", 1, "#131B2B")],
-  [T.chat, mood("#9CC0F2", "#8FD3CB", "#B9A8F0", 0.9, "#111A2B")],
-  [T.live, mood("#CDB58A", "#E9B7C6", "#B48A5A", 1.05, "#1A1724")],
-  [T.music, mood("#EBC864", "#8FD0C0", "#B9A25E", 1.0, "#16191A")],
-  [T.chars, mood("#9ADBD2", "#AEC8F5", "#CDB58A", 0.95, "#0F1C28")],
-  [T.play, mood("#E9B7C6", "#B9A8F0", "#9ADBD2", 1, "#171629")],
-  [T.finale, mood("#AEC8F5", "#CDB58A", "#B9A8F0", 1.2, "#131B2B")],
-  [T.logo, mood("#AEC8F5", "#6E8FD8", "#CDB58A", 0.8, "#0D1424")],
+  [T.open, mood("#BFD4FA", "#F3D9C4", "#D9CCF5", 1, "#F3F7FC", 0)],
+  [T.hero, mood("#BFD4FA", "#F3D9C4", "#D9CCF5", 1, "#F3F7FC")],
+  [T.chat, mood("#C3DAF8", "#C8EDE6", "#DCD2F8", 1, "#F2F7FC")],
+  [T.live, mood("#F6DCC8", "#F7D0DD", "#E3D6F2", 1, "#F8F5F7")],
+  [T.music, mood("#F7E4AE", "#C2E9DF", "#F3DCBC", 1, "#F8F7F2")],
+  [T.chars, mood("#C6EAE3", "#C9DBF8", "#F0DFC4", 1, "#F2F8F8")],
+  [T.play, mood("#F7D2DF", "#DCD2F8", "#C8EBE4", 1, "#F7F4FA")],
+  [T.finale, mood("#C9DBF8", "#F1DFC6", "#DDD2F8", 1.1, "#F3F6FC")],
+  [T.logo, mood("#D2E1FA", "#BFD2F4", "#EFE2CC", 0.9, "#F5F8FC")],
 ];
+
+/** 換幕時色彩過渡的時間窗；開場到第一幕特別長，像天慢慢亮起來 */
+const moodWin = (i: number): [number, number] => (i === 1 ? [1.5, 1.0] : [1.1, 1.0]);
 
 const moodAt = (t: number): Mood => {
   let m = MOODS[0][1];
   for (let i = 1; i < MOODS.length; i++) {
-    const p = prog(t, MOODS[i][0] - 0.8, MOODS[i][0] + 0.7, E.inOut);
+    const [w0, w1] = moodWin(i);
+    const p = prog(t, MOODS[i][0] - w0, MOODS[i][0] + w1, E.inOut);
     if (p > 0) m = mixMood(m, MOODS[i][1], p);
   }
   return m;
@@ -104,9 +112,10 @@ export const Master: React.FC = () => {
                 alignItems: "center",
                 gap: 16,
                 opacity: o * 0.78,
-                fontFamily: F.mono,
-                fontSize: 22,
-                letterSpacing: "0.42em",
+                fontFamily: F.en,
+                fontWeight: 500,
+                fontSize: 21,
+                letterSpacing: "0.38em",
                 color: C.ink,
               }}
             >
@@ -115,24 +124,28 @@ export const Master: React.FC = () => {
                   width: 22,
                   height: 22,
                   borderRadius: 99,
-                  background: "radial-gradient(circle at 36% 30%, #fff 0%, #c9d6ee 30%, #5f7299 70%, #1a2338 100%)",
-                  boxShadow: "0 0 16px rgba(174,200,245,0.6)",
+                  background: "radial-gradient(circle at 36% 30%, #fff 0%, #e4ecfa 34%, #a9bde0 72%, #8299c6 100%)",
+                  boxShadow: "0 4px 14px rgba(74,120,208,0.3), inset 0 0 0 1px rgba(255,255,255,0.8)",
                 }}
               />
               WARMTH
-              <span style={{ fontFamily: F.serif, letterSpacing: "0.3em", color: C.mute, fontSize: 22 }}>余温</span>
+              <span style={{ fontFamily: F.sans, fontWeight: 500, letterSpacing: "0.3em", color: C.mute, fontSize: 21 }}>余温</span>
             </div>
           );
         })()}
-        {/* 配樂：宋知远開口時壓低，說完再回來 */}
+        {/* 配樂：宋知远開口時（聊天語音、通話）壓低，說完再回來 */}
         <Audio
           src={staticFile("audio/bgm.mp3")}
           volume={(f) => {
             const tt = f / fps;
-            const duck = prog(tt, VO_AT - 0.45, VO_AT + 0.05, E.inOut) * (1 - prog(tt, VO_AT + VO_DUR + 0.1, VO_AT + VO_DUR + 0.9, E.inOut));
+            const dk = (a: number, d: number) => prog(tt, a - 0.45, a + 0.05, E.inOut) * (1 - prog(tt, a + d + 0.1, a + d + 0.9, E.inOut));
+            const duck = Math.max(dk(VO_AT, VO_DUR), dk(VC_AT, VC_DUR));
             return 1 - 0.66 * duck;
           }}
         />
+        <Sequence from={Math.round(VC_AT * fps)} durationInFrames={Math.ceil((VC_DUR + 0.3) * fps)} layout="none">
+          <Audio src={staticFile("audio/vo-chat.mp3")} volume={1} />
+        </Sequence>
         <Sequence from={Math.round(VO_AT * fps)} durationInFrames={Math.ceil((VO_DUR + 0.3) * fps)} layout="none">
           <Audio src={staticFile("audio/vo-call.mp3")} volume={1} />
         </Sequence>

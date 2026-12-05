@@ -1681,7 +1681,7 @@
    "w": 1080,
    "h": 1620,
    "alpha": true,
-   "note": "宋知遠 Live2D（half 取景），透明底；call 時間表：1.6s setEmotion('happy', { hold: 2500 })、4.5s setEmotion('shy', { hold: 2300 })、7.2s setEmotion('tease', { hold: 1800 })、9.55s setEmotion('happy', { hold: 1700 })、11.5s setEmotion('tease', { hold: 2300 })；頭尾都是平常表情，可循環（接點建議疊 6–10 格）"
+   "note": "宋知遠 Live2D（half 取景），透明底；call 時間表：1.6s setEmotion('happy', { hold: 2500 })、4.5s setEmotion('shy', { hold: 2300 })、7.2s setEmotion('tease', { hold: 1500 })、8.753333333333332s setEmotion('happy', { hold: 1700 })、11.593333333333334s setEmotion('tease', { hold: 2300 })；頭尾都是平常表情，可循環（接點建議疊 6–10 格）"
   },
   "music-demo": {
    "dir": "cap/seq/music-demo",

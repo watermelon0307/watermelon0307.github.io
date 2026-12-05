@@ -70,9 +70,9 @@ export const Moon: React.FC<{
           height: r * 2,
           borderRadius: "50%",
           background: [
-            "radial-gradient(circle at 36% 30%, rgba(255,255,255,0.98) 0%, rgba(226,236,252,0.92) 9%, rgba(160,180,214,0.9) 30%, rgba(74,92,128,0.95) 58%, rgba(22,30,48,1) 84%, rgba(10,14,24,1) 100%)",
+            "radial-gradient(circle at 36% 30%, rgba(255,255,255,1) 0%, rgba(244,248,255,0.98) 14%, rgba(214,226,246,0.96) 38%, rgba(170,190,224,0.96) 64%, rgba(128,150,192,1) 86%, rgba(110,132,176,1) 100%)",
           ].join(","),
-          boxShadow: `0 0 ${r * 0.5}px rgba(174,200,245,${0.35 * glow}), inset ${-r * 0.16}px ${-r * 0.2}px ${r * 0.5}px rgba(4,8,18,0.75), inset ${r * 0.05}px ${r * 0.06}px ${r * 0.2}px ${warmMix("rgba(255,255,255,0.35)", "rgba(255,236,200,0.45)")}`,
+          boxShadow: `0 0 ${r * 0.5}px rgba(174,200,245,${0.35 * glow}), inset ${-r * 0.16}px ${-r * 0.2}px ${r * 0.5}px rgba(90,110,160,0.45), 0 ${r * 0.3}px ${r * 0.9}px rgba(70,100,160,0.22), inset ${r * 0.05}px ${r * 0.06}px ${r * 0.2}px ${warmMix("rgba(255,255,255,0.35)", "rgba(255,236,200,0.45)")}`,
         }}
       />
       <svg width={size} height={size} style={{ position: "absolute", inset: 0 }}>

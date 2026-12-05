@@ -22,7 +22,7 @@ export const VO_DUR: number = VO.duration;
 const EMOS: [number, number, string][] = [
   [1.65, 4.3, "表情 · 开心"],
   [4.55, 7.0, "表情 · 害羞"],
-  [7.25, 9.1, "表情 · 调侃"],
+  [7.25, 8.6, "表情 · 调侃"],
 ];
 
 /** 台詞拆成兩句（照語音的逐字時間）：在第一個「。？！…—」斷開，前後都至少 6 個字才斷 */
@@ -136,6 +136,7 @@ export const S3Live: React.FC<{ t: number }> = ({ t }) => {
         x={150}
         y={236}
         kicker="06 — LIVE2D"
+        en="breathing, blinking, looking back."
         lines={["TA 会呼吸", "也会看着你"]}
         sub="Live2D 立绘 · 眨眼、呼吸、表情"
         size={116}
@@ -184,8 +185,8 @@ export const S3Live: React.FC<{ t: number }> = ({ t }) => {
               opacity: o,
               transform: `scale(${mix(0.9, 1, clamp01(p))})`,
               transformOrigin: "0% 100%",
-              background: "linear-gradient(140deg, rgba(60,52,64,0.92), rgba(22,22,36,0.94))",
-              boxShadow: `inset 0 0 0 1.4px ${C.gold}88, 0 24px 70px rgba(2,5,12,0.55)`,
+              background: "linear-gradient(140deg, rgba(255,255,255,0.9), rgba(244,248,253,0.75))",
+              boxShadow: `inset 0 0 0 1.4px rgba(255,255,255,0.95), 0 24px 60px rgba(70,100,150,0.2)`,
             }}
           >
             <Img
@@ -206,7 +207,7 @@ export const S3Live: React.FC<{ t: number }> = ({ t }) => {
                 right: 0,
                 bottom: 0,
                 borderRadius: 40,
-                boxShadow: `inset 0 0 0 1.4px ${C.gold}88, inset 0 -70px 60px -30px rgba(10,12,22,0.75)`,
+                boxShadow: `inset 0 0 0 1.4px rgba(255,255,255,0.9), inset 0 -70px 60px -30px rgba(10,12,22,0.6)`,
               }}
             />
             <div
@@ -259,6 +260,7 @@ export const S3Live: React.FC<{ t: number }> = ({ t }) => {
         x={700}
         y={170}
         kicker="07 — CALL"
+        en="call whenever you miss them."
         lines={["想念的时候", "就打给 TA"]}
         size={96}
         accent={C.gold}

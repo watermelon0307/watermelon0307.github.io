@@ -74,6 +74,8 @@ type TitleProps = {
   color?: string;
   accent?: string;
   width?: number;
+  /** 英文副標（Instrument Serif 斜體，跟中文標題混排） */
+  en?: string;
 };
 
 /** 場景主標：英文小標 + 襯線大標 + 一行說明。 */
@@ -91,6 +93,7 @@ export const Title: React.FC<TitleProps> = ({
   color = C.ink,
   accent = C.blue,
   width = 900,
+  en,
 }) => {
   if (t < a - 0.05 || (b !== undefined && t > b + 0.8)) return null;
   const kp = prog(t, a, a + 0.7, E.out);
@@ -115,10 +118,11 @@ export const Title: React.FC<TitleProps> = ({
         <div
           style={{
             fontFamily: F.mono,
-            fontSize: 26,
-            letterSpacing: "0.32em",
+            fontWeight: 500,
+            fontSize: 22,
+            letterSpacing: "0.28em",
             color: accent,
-            opacity: kp * (1 - kq) * 0.92,
+            opacity: kp * (1 - kq) * 0.9,
             marginBottom: 26,
             display: "flex",
             alignItems: "center",
@@ -143,17 +147,33 @@ export const Title: React.FC<TitleProps> = ({
         <div
           key={i}
           style={{
-            fontFamily: F.serif,
+            fontFamily: F.sans,
             fontWeight: 600,
             fontSize: size,
-            lineHeight: 1.24,
-            letterSpacing: "0.06em",
-            textShadow: "0 8px 40px rgba(4,8,18,0.6)",
+            lineHeight: 1.22,
+            letterSpacing: "0.02em",
+            textShadow: "0 2px 30px rgba(255,255,255,0.7)",
           }}
         >
           <Chars text={ln} t={t} a={a + 0.2 + i * lineDelay} b={b} />
         </div>
       ))}
+      {en ? (
+        <div
+          style={{
+            fontFamily: F.latin,
+            fontStyle: "italic",
+            fontWeight: 400,
+            fontSize: size * 0.56,
+            lineHeight: 1.1,
+            letterSpacing: "0.005em",
+            color: accent,
+            marginTop: size * 0.1,
+          }}
+        >
+          <Chars text={en} t={t} a={a + 0.42 + lines.length * lineDelay} b={b} stagger={0.018} rise={0.35} />
+        </div>
+      ) : null}
       {subs.map((s, i) => {
         const sp = prog(t, subAt + i * 0.12, subAt + i * 0.12 + 0.8, E.out);
         return (
@@ -162,9 +182,9 @@ export const Title: React.FC<TitleProps> = ({
             style={{
               fontFamily: F.sans,
               fontWeight: 400,
-              fontSize: Math.max(40, size * 0.4),
-              lineHeight: 1.5,
-              letterSpacing: "0.08em",
+              fontSize: Math.max(36, size * 0.38),
+              lineHeight: 1.55,
+              letterSpacing: "0.06em",
               color: C.mute,
               marginTop: i === 0 ? 30 : 4,
               opacity: sp * (1 - kq),
@@ -211,11 +231,12 @@ export const Chip: React.FC<{
         fontFamily: F.sans,
         fontWeight: 500,
         fontSize: size,
-        letterSpacing: "0.1em",
+        letterSpacing: "0.08em",
         color: C.ink,
         whiteSpace: "nowrap",
-        background: "linear-gradient(135deg, rgba(40,54,82,0.86), rgba(16,23,38,0.86))",
-        boxShadow: `inset 0 0 0 1.2px ${color}66, 0 14px 40px rgba(2,5,12,0.55)`,
+        background: "linear-gradient(135deg, rgba(255,255,255,0.86), rgba(240,245,252,0.62))",
+        backdropFilter: "blur(18px) saturate(1.3)",
+        boxShadow: `inset 0 0 0 1.2px rgba(255,255,255,0.95), inset 0 -1px 0 ${color}22, 0 12px 34px rgba(70,100,150,0.14)`,
       }}
     >
       <span
@@ -227,7 +248,7 @@ export const Chip: React.FC<{
           background: color,
           marginRight: size * 0.42,
           verticalAlign: "middle",
-          boxShadow: `0 0 ${size * 0.5}px ${color}`,
+          boxShadow: `0 0 ${size * 0.36}px ${color}99`,
           transform: "translateY(-0.08em)",
         }}
       />

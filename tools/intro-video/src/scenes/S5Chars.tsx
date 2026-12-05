@@ -5,120 +5,133 @@ import { Chip, Title } from "../kit/Type";
 import { E, bar, clamp01, mix, prog, settle } from "../kit/time";
 import roster from "../roster.gen.json";
 import { T } from "../schedule";
-import { C, F } from "../theme";
+import { C, F, H, W } from "../theme";
 
 type R = { id: string; g: string; n: string; roman: string; s: string; color: string; color2: string; job: string; tags: string[] };
 const ROSTER = roster as R[];
 
-const CARD_W = 300;
-const CARD_H = 372;
-const GAP = 26;
+const CARD_W = 372;
+const CARD_H = 128;
+const GAP = 22;
+const STEP = CARD_W + GAP;
 
-const Card: React.FC<{ c: R; glow?: number }> = ({ c, glow = 0 }) => (
-  <div
-    style={{
-      width: CARD_W,
-      height: CARD_H,
-      borderRadius: 34,
-      background: "linear-gradient(150deg, rgba(40,53,82,0.94), rgba(14,20,34,0.96))",
-      boxShadow: `inset 0 0 0 1.3px ${c.color}${glow > 0.5 ? "cc" : "55"}, inset 0 1.5px 0 rgba(255,255,255,0.16), 0 20px 50px rgba(2,5,12,0.5)`,
-      position: "relative",
-      overflow: "hidden",
-    }}
-  >
+const hx = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+/** 把角色色往白色拉，跟淺色畫面協調（深色角色也不會變成一塊黑） */
+const soft = (h: string, k: number) => {
+  const [r, g, b] = hx(h).map((v) => Math.round(v + (255 - v) * k));
+  return `rgb(${r},${g},${b})`;
+};
+const lum = (h: string) => {
+  const [r, g, b] = hx(h);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+};
+
+/** 橫式角色卡：頭像 + 名字 + 羅馬拼音 + 一個標籤 */
+const Card: React.FC<{ c: R }> = ({ c }) => {
+  const c1 = soft(c.color, 0.18);
+  const c2 = soft(c.color2, 0.42);
+  const lightAvatar = (lum(c.color) * 0.82 + 0.18 + lum(c.color2) * 0.58 + 0.42) / 2 > 0.8;
+  const glyph = Array.from(c.n)[/^[A-Za-z]/.test(c.n) ? 0 : Math.max(0, Array.from(c.n).length - 1)];
+  return (
     <div
       style={{
-        position: "absolute",
-        left: -40,
-        top: -60,
-        width: 380,
-        height: 260,
-        background: `radial-gradient(closest-side, ${c.color}44, ${c.color}00)`,
-      }}
-    />
-    <div
-      style={{
-        position: "absolute",
-        left: 86,
-        top: 34,
-        width: 128,
-        height: 128,
-        borderRadius: 99,
-        background: `linear-gradient(140deg, ${c.color}, ${c.color2})`,
-        boxShadow: `0 0 0 3px rgba(255,255,255,0.16), 0 10px 34px ${c.color}55`,
+        width: CARD_W,
+        height: CARD_H,
+        borderRadius: 30,
+        background: "linear-gradient(155deg, rgba(255,255,255,0.9), rgba(246,249,253,0.68))",
+        boxShadow: "inset 0 0 0 1.2px rgba(255,255,255,0.95), inset 0 1.5px 0 #fff, 0 14px 36px rgba(70,100,150,0.12)",
+        position: "relative",
+        overflow: "hidden",
         display: "flex",
         alignItems: "center",
-        justifyContent: "center",
-        fontFamily: F.serif,
-        fontWeight: 600,
-        fontSize: 62,
-        color: "#fff",
-        textShadow: "0 2px 10px rgba(0,0,0,0.35)",
+        gap: 22,
+        padding: "0 24px",
+        boxSizing: "border-box",
       }}
     >
-      {Array.from(c.n)[/^[A-Za-z]/.test(c.n) ? 0 : Math.max(0, Array.from(c.n).length - 1)]}
-    </div>
-    <div
-      style={{
-        position: "absolute",
-        left: 0,
-        top: 184,
-        width: CARD_W,
-        textAlign: "center",
-        fontFamily: F.serif,
-        fontWeight: 600,
-        fontSize: c.n.length > 8 ? 32 : 42,
-        letterSpacing: "0.08em",
-        color: C.ink,
-        whiteSpace: "nowrap",
-      }}
-    >
-      {c.n}
-    </div>
-    <div
-      style={{
-        position: "absolute",
-        left: 0,
-        top: 246,
-        width: CARD_W,
-        textAlign: "center",
-        fontFamily: F.latin,
-        fontStyle: "italic",
-        fontSize: 26,
-        letterSpacing: "0.06em",
-        color: C.mute,
-        whiteSpace: "nowrap",
-      }}
-    >
-      {c.roman}
-    </div>
-    <div style={{ position: "absolute", left: 0, top: 298, width: CARD_W, display: "flex", justifyContent: "center", gap: 10 }}>
-      {c.tags.slice(0, 2).map((tg) => (
-        <span
-          key={tg}
+      <div
+        style={{
+          position: "absolute",
+          left: -30,
+          top: -40,
+          width: 220,
+          height: 200,
+          background: `radial-gradient(closest-side, ${c.color}30, ${c.color}00)`,
+        }}
+      />
+      <div
+        style={{
+          position: "relative",
+          flex: "0 0 auto",
+          width: 80,
+          height: 80,
+          borderRadius: 99,
+          background: `linear-gradient(140deg, ${c1}, ${c2})`,
+          boxShadow: `0 0 0 3px rgba(255,255,255,0.95), 0 8px 22px ${c.color}44`,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontFamily: F.sans,
+          fontWeight: 600,
+          fontSize: 38,
+          color: lightAvatar ? "#55627A" : "#fff",
+        }}
+      >
+        {glyph}
+      </div>
+      <div style={{ position: "relative", minWidth: 0 }}>
+        <div
           style={{
             fontFamily: F.sans,
-            fontSize: 24,
-            letterSpacing: "0.08em",
+            fontWeight: 600,
+            fontSize: c.n.length > 8 ? 28 : 34,
+            letterSpacing: "0.03em",
             color: C.ink,
-            padding: "6px 16px",
-            borderRadius: 99,
-            background: `${c.color}33`,
-            boxShadow: `inset 0 0 0 1px ${c.color}66`,
             whiteSpace: "nowrap",
           }}
         >
-          {tg}
-        </span>
-      ))}
+          {c.n}
+        </div>
+        <div
+          style={{
+            marginTop: 2,
+            fontFamily: F.latin,
+            fontStyle: "italic",
+            fontSize: 25,
+            color: C.mute,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {c.roman}
+          {c.tags[0] ? (
+            <span
+              style={{
+                marginLeft: 12,
+                fontFamily: F.sans,
+                fontStyle: "normal",
+                fontSize: 19,
+                letterSpacing: "0.06em",
+                color: C.ink,
+                padding: "3px 12px",
+                borderRadius: 99,
+                background: `${c.color}1F`,
+                boxShadow: `inset 0 0 0 1px ${c.color}44`,
+                verticalAlign: "3px",
+              }}
+            >
+              {c.tags[0]}
+            </span>
+          ) : null}
+        </div>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
-const COLS = 5;
-const columns: R[][] = Array.from({ length: COLS }, (_, c) => ROSTER.filter((_, i) => i % COLS === c));
+const ROWS = 3;
+const rows: R[][] = Array.from({ length: ROWS }, (_, r) => ROSTER.filter((_, i) => i % ROWS === r));
 
-/** 第 5 幕：29 位官方角色的牆 → 自己建立角色 → TA 有自己的生活。 */
+/** 第 5 幕：29 位官方角色的牆 → 自己建立角色 → 日記、來信、記憶都替你收好。 */
 export const S5Chars: React.FC<{ t: number }> = ({ t }) => {
   const b40 = T.chars;
   const b44 = bar(44);
@@ -130,14 +143,15 @@ export const S5Chars: React.FC<{ t: number }> = ({ t }) => {
   const wallBack = prog(t, b44 - 0.5, b44 + 0.7, E.swift);
   const leave = prog(t, out - 0.8, out - 0.1, E.in);
 
-  const colH = (n: number) => n * (CARD_H + GAP);
-  const wallOpacity = clamp01(wallIn * 1.5) * mix(1, 0.22, wallBack) * (1 - leave) * mix(1, 0.62, prog(t, bar(42) - 0.2, bar(42) + 0.8, E.inOut));
+  // 模板手機上來時，牆退到景深後面（變淡、微微失焦）
+  const focusOff = prog(t, bar(42) - 0.3, bar(42) + 0.7, E.inOut);
+  const wallOpacity = clamp01(wallIn * 1.5) * (1 - wallBack) * (1 - leave) * mix(1, 0.5, focusOff);
 
   const createName = still("create") ? "create" : "chat-main";
   const tplName = still("create-templates") ? "create-templates" : "library";
   const libName = still("library") ? "library" : still("roster") ? "roster" : "chat-main";
   const life: [string[], string, string][] = [
-    [["moments", "feed"], "朋友圈", C.rose],
+    [["moments", "feed"], "动态", C.rose],
     [["diary", "mood"], "日记", C.gold],
     [["letters", "mail", "letter"], "来信", C.blue],
     [["memory", "memories"], "记忆", C.teal],
@@ -149,72 +163,58 @@ export const S5Chars: React.FC<{ t: number }> = ({ t }) => {
 
   return (
     <>
-      {/* 角色牆：五欄卡片，相鄰兩欄往相反方向慢慢滾動 */}
+      {/* 角色牆：三排橫式卡片，相鄰兩排往相反方向慢慢流動，兩端柔和淡出 */}
       <div
         style={{
           position: "absolute",
-          left: mix(1060, 1010, wallIn),
-          top: -260,
-          width: COLS * (CARD_W + GAP),
-          height: 1700,
+          left: -120,
+          top: 0,
+          width: W + 240,
+          height: H,
           opacity: wallOpacity,
-          perspective: 2400,
-          transform: `scale(${mix(1.0, 0.8, wallBack)})`,
-          transformOrigin: "20% 50%",
+          WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%)",
+          maskImage: "linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%)",
+          filter: focusOff > 0.01 ? `blur(${(focusOff * 5).toFixed(2)}px)` : undefined,
+          transform: `scale(${mix(1, 0.96, focusOff)})`,
+          transformOrigin: "50% 60%",
         }}
       >
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            transform: `rotateX(${mix(26, 14, wallIn)}deg) rotateY(${mix(-30, -16, wallIn)}deg) rotateZ(${mix(10, 5, wallIn)}deg)`,
-            transformStyle: "preserve-3d",
-          }}
-        >
-          {columns.map((col, ci) => {
-            const dir = ci % 2 === 0 ? -1 : 1;
-            const h = colH(col.length);
-            const base = (1 - wallIn) * 520 * dir + lt * 46 * dir + ci * 90;
-            return (
-              <div key={ci} style={{ position: "absolute", left: ci * (CARD_W + GAP), top: 0 }}>
-                {[0, 1, 2].map((rep) =>
-                  col.map((c, ri) => {
-                    const y = ((((ri * (CARD_H + GAP) + base) % h) + h) % h) + (rep - 1) * h + 300;
-                    if (y < -CARD_H - 40 || y > 1740) return null;
-                    return (
-                      <div key={rep + "-" + c.id} style={{ position: "absolute", left: 0, top: y }}>
-                        <Card c={c} />
-                      </div>
-                    );
-                  }),
-                )}
-              </div>
-            );
-          })}
-        </div>
+        {rows.map((row, ri) => {
+          const dir = ri % 2 === 0 ? -1 : 1;
+          const L = row.length * STEP;
+          const inP = settle(t, b40 - 0.5 + ri * 0.12, 1.4, 0.04);
+          const off = (1 - clamp01(inP)) * 900 * -dir + lt * 38 * dir + ri * 150;
+          const y = 512 + ri * (CARD_H + 26);
+          return (
+            <div key={ri} style={{ position: "absolute", left: 0, top: y, opacity: clamp01(inP * 2) }}>
+              {[0, 1].map((rep) =>
+                row.map((c, k) => {
+                  const x = ((((k * STEP + off) % L) + L) % L) + (rep - 1) * L + 0;
+                  const xx = x < -STEP ? x + 2 * L : x;
+                  if (xx > W + 240 || xx < -STEP) return null;
+                  return (
+                    <div key={rep + "-" + c.id} style={{ position: "absolute", left: xx, top: 0 }}>
+                      <Card c={c} />
+                    </div>
+                  );
+                }),
+              )}
+            </div>
+          );
+        })}
       </div>
-      {/* 左側漸層，讓標題壓得住牆面 */}
-      <div
-        style={{
-          position: "absolute",
-          left: -200,
-          top: -200,
-          width: 1300,
-          height: 1500,
-          background: "linear-gradient(90deg, rgba(6,10,19,0.98) 0%, rgba(6,10,19,0.96) 62%, rgba(6,10,19,0.6) 80%, rgba(6,10,19,0) 100%)",
-          opacity: clamp01(wallIn * 1.5) * (1 - wallBack) * (1 - leave),
-        }}
-      />
       <Title
         t={t}
         a={b40 + 0.2}
         b={b44 - 0.55}
         x={150}
-        y={290}
-        kicker="10 — CHARACTERS"
-        lines={["29 位", "官方角色"]}
-        sub={["每一位，都有完整的人生", "性格 · 作息 · 秘密 · 说话方式"]}
-        size={132}
+        y={110}
+        kicker="11 — CHARACTERS"
+        en="twenty-nine, ready to meet you."
+        lines={["29 位官方角色"]}
+        sub="性格 · 作息 · 秘密 · 说话方式，各不相同"
+        size={112}
+        width={1200}
         accent={C.teal}
       />
 
@@ -270,7 +270,8 @@ export const S5Chars: React.FC<{ t: number }> = ({ t }) => {
         b={b46 - 0.5}
         x={150}
         y={300}
-        kicker="11 — CREATE"
+        kicker="12 — CREATE"
+        en="or make your own."
         lines={["也可以亲手", "捏出你的 TA"]}
         sub="私人珍藏，或公开到角色库"
         size={108}
@@ -279,7 +280,7 @@ export const S5Chars: React.FC<{ t: number }> = ({ t }) => {
       <Chip t={t} a={b44 + 1.0} b={b46 - 0.5} x={1130} y={1010} text="创建角色" color={C.teal} />
       <Chip t={t} a={b44 + 1.15} b={b46 - 0.5} x={1570} y={1010} text="角色库" color={C.gold} />
 
-      {/* TA 有自己的生活：四支手機一字排開 */}
+      {/* 日子裡的小事：四支手機一字排開 */}
       {life.map(([cands, label, color], i) => {
         const p = settle(t, b46 - 0.15 + i * 0.09, 1.0, 0.06);
         const o = clamp01(p * 2.5) * (1 - leave);
@@ -309,8 +310,9 @@ export const S5Chars: React.FC<{ t: number }> = ({ t }) => {
         x={960}
         y={24}
         align="center"
-        kicker="12 — THEIR LIFE"
-        lines={["TA 有自己的生活"]}
+        kicker="13 — EVERYDAY"
+        en="the little things, kept for you."
+        lines={["日子里的小事，都替你收好"]}
         size={78}
         width={1500}
         accent={C.rose}

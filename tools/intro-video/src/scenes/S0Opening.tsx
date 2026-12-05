@@ -27,6 +27,8 @@ export const S0Opening: React.FC<{ t: number }> = ({ t }) => {
   const gate = seq("opening-gate");
   const push = prog(t, 0, T.hero, E.lin);
   const fadeIn = prog(t, 0, 0.9, E.out);
+  // 鏡頭往下滑、世界轉亮的同時，開場畫面溶進光裡（不留硬邊）
+  const dawn = prog(t, T.hero - 1.5, T.hero - 0.15, E.inOut);
   const inGate = t < GATE && gate;
   const src = inGate
     ? seqFrame(gate, gate.frames / gate.fps - GATE + t)
@@ -44,10 +46,11 @@ export const S0Opening: React.FC<{ t: number }> = ({ t }) => {
           height: H + 140,
           overflow: "hidden",
           WebkitMaskImage:
-            "radial-gradient(ellipse 64% 66% at 50% 50%, #000 70%, rgba(0,0,0,0.6) 86%, transparent 100%)",
+            "radial-gradient(ellipse 60% 58% at 50% 50%, #000 66%, rgba(0,0,0,0.55) 82%, transparent 100%)",
           maskImage:
-            "radial-gradient(ellipse 64% 66% at 50% 50%, #000 70%, rgba(0,0,0,0.6) 86%, transparent 100%)",
-          opacity: fadeIn,
+            "radial-gradient(ellipse 60% 58% at 50% 50%, #000 66%, rgba(0,0,0,0.55) 82%, transparent 100%)",
+          opacity: fadeIn * Math.pow(1 - dawn, 1.6),
+          filter: dawn > 0.01 ? `brightness(${1 + dawn * 2.2}) saturate(${1 - dawn * 0.5}) blur(${dawn * 8}px)` : undefined,
         }}
       >
         {src ? (

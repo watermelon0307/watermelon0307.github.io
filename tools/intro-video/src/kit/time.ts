@@ -14,7 +14,8 @@ export const E = {
   out2: Easing.bezier(0.22, 0.9, 0.3, 1),
   soft: Easing.bezier(0.33, 1, 0.68, 1),
   inOut: Easing.bezier(0.65, 0, 0.35, 1),
-  swift: Easing.bezier(0.76, 0, 0.24, 1), // quart in-out：轉場用
+  swift: Easing.bezier(0.76, 0, 0.24, 1), // quart in-out
+  glide: Easing.bezier(0.62, 0, 0.12, 1), // 轉場用：起步柔、落地很長，像滑進去
   in: Easing.bezier(0.7, 0, 0.84, 0),
   back: Easing.bezier(0.34, 1.36, 0.64, 1),
   lin: (x: number) => x,

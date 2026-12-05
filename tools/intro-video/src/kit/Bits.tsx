@@ -29,8 +29,9 @@ export const Glass: React.FC<{
         borderRadius: r,
         transform: `rotate(${rot}deg) scale(${scale})`,
         opacity,
-        background: `linear-gradient(140deg, ${tint}${hex2(0.22 * strong)} 0%, ${tint}${hex2(0.07 * strong)} 46%, ${tint}${hex2(0.14 * strong)} 100%), linear-gradient(140deg, rgba(22,31,50,0.72), rgba(10,15,26,0.72))`,
-        boxShadow: `inset 0 0 0 1.2px ${tint}${hex2(0.42)}, inset 0 1.5px 0 0 rgba(255,255,255,0.22), 0 24px 70px rgba(2,5,12,0.5)`,
+        background: `linear-gradient(140deg, ${tint}${hex2(0.1 * strong)} 0%, ${tint}${hex2(0.02 * strong)} 46%, ${tint}${hex2(0.07 * strong)} 100%), linear-gradient(150deg, rgba(255,255,255,0.84), rgba(246,249,253,0.6))`,
+        backdropFilter: "blur(26px) saturate(1.35)",
+        boxShadow: `inset 0 0 0 1.2px rgba(255,255,255,0.95), inset 0 1.5px 0 0 rgba(255,255,255,1), inset 0 -1px 0 ${tint}${hex2(0.16)}, 0 24px 60px rgba(70,100,150,0.16)`,
         overflow: "hidden",
         ...style,
       }}
@@ -57,7 +58,7 @@ export const Wave: React.FC<{
   dim?: string;
   seed?: number;
   live?: boolean;
-}> = ({ t, w, h, n = 36, level = 1, head = 1, color = C.blue, dim = "rgba(154,170,195,0.4)", seed = 1, live = true }) => {
+}> = ({ t, w, h, n = 36, level = 1, head = 1, color = C.blue, dim = "rgba(106,119,139,0.22)", seed = 1, live = true }) => {
   const gap = w / n;
   return (
     <div style={{ position: "relative", width: w, height: h }}>
@@ -158,7 +159,7 @@ export const Vinyl: React.FC<{
           `conic-gradient(from 0deg, rgba(255,255,255,0.0) 0deg, rgba(255,255,255,0.13) 28deg, rgba(255,255,255,0) 62deg, rgba(255,255,255,0) 180deg, rgba(255,255,255,0.1) 208deg, rgba(255,255,255,0) 244deg, rgba(255,255,255,0) 360deg)`,
           `repeating-radial-gradient(circle at 50% 50%, #0b0e15 0px, #0b0e15 2.2px, #161b27 3px, #0b0e15 4.4px)`,
         ].join(","),
-        boxShadow: `0 0 0 2px rgba(255,255,255,0.08), 0 30px 90px rgba(2,4,10,0.7), 0 0 120px ${tint}33`,
+        boxShadow: `0 0 0 2px rgba(255,255,255,0.5), 0 30px 80px rgba(40,60,100,0.3), 0 0 120px ${tint}33`,
       }}
     >
       <div
@@ -199,7 +200,7 @@ export const Tap: React.FC<{ t: number; at: number; x: number; y: number; r?: nu
   x,
   y,
   r = 46,
-  color = "#ffffff",
+  color = "#4A78D0",
 }) => {
   const p = prog(t, at, at + 0.55, E.out);
   const pre = prog(t, at - 0.28, at, E.out);
@@ -265,13 +266,14 @@ export const Bubble: React.FC<{
         fontSize: size,
         lineHeight: 1.5,
         letterSpacing: "0.04em",
-        color: me ? "#0A1222" : C.ink,
+        color: me ? "#FFFFFF" : C.ink,
         background: me
-          ? `linear-gradient(135deg, #DDE9FF, ${tint})`
-          : "linear-gradient(135deg, rgba(44,58,88,0.92), rgba(20,28,46,0.92))",
+          ? `linear-gradient(135deg, #7FA6EA, ${tint})`
+          : "linear-gradient(150deg, rgba(255,255,255,0.9), rgba(244,248,253,0.7))",
+        backdropFilter: me ? undefined : "blur(20px) saturate(1.3)",
         boxShadow: me
-          ? `0 18px 50px rgba(120,160,235,0.28)`
-          : `inset 0 0 0 1.2px rgba(174,200,245,0.26), 0 18px 50px rgba(2,5,12,0.5)`,
+          ? `inset 0 1px 0 rgba(255,255,255,0.4), 0 18px 44px rgba(74,120,208,0.28)`
+          : `inset 0 0 0 1.2px rgba(255,255,255,0.95), 0 18px 44px rgba(70,100,150,0.14)`,
       }}
     >
       {isTyping ? (
@@ -353,8 +355,9 @@ export const Callout: React.FC<{
           letterSpacing: "0.1em",
           color: C.ink,
           whiteSpace: "nowrap",
-          background: "linear-gradient(135deg, rgba(40,54,82,0.92), rgba(16,23,38,0.92))",
-          boxShadow: `inset 0 0 0 1.2px ${color}88, 0 14px 40px rgba(2,5,12,0.55)`,
+          background: "linear-gradient(135deg, rgba(255,255,255,0.9), rgba(240,245,252,0.7))",
+          backdropFilter: "blur(18px) saturate(1.3)",
+          boxShadow: `inset 0 0 0 1.2px rgba(255,255,255,0.95), inset 0 0 0 2.4px ${color}33, 0 12px 34px rgba(70,100,150,0.16)`,
         }}
       >
         {text}
@@ -374,7 +377,7 @@ export const Swipe: React.FC<{
   y1: number;
   r?: number;
   color?: string;
-}> = ({ t, at, dur = 0.24, x0, y0, x1, y1, r = 22, color = "#ffffff" }) => {
+}> = ({ t, at, dur = 0.24, x0, y0, x1, y1, r = 22, color = "#4A78D0" }) => {
   if (t < at - 0.14 || t > at + dur + 0.3) return null;
   const u = clamp01((t - at) / dur);
   const e = 1 - Math.pow(1 - u, 2.2);

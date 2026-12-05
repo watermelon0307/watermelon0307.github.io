@@ -10,7 +10,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "public", "fonts")
 CSS = (
     "https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;900"
-    "&family=Noto+Sans+SC:wght@300;400;500;700"
+    "&family=Noto+Sans+SC:wght@200;300;400;500;600;700;900"
+    "&family=Geist:wght@300;400;500;600"
+    "&family=Geist+Mono:wght@400;500"
+    "&family=Instrument+Serif:ital@0;1"
     "&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500"
     "&family=JetBrains+Mono:wght@400;500"
 )

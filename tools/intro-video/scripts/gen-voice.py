@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""宋知远通話那句台詞 → public/audio/vo-call.mp3 ＋ src/vo-call.gen.json（每 1/60 秒的音量給口型用、逐字時間給字幕用）。
+"""宋知远的台詞 → public/audio/<name>.mp3 ＋ src/<name>.gen.json（--name vo-call：通話那句；--name vo-chat：聊天裡的語音訊息）（每 1/60 秒的音量給口型用、逐字時間給字幕用）。
 
 兩種用法：
   1. 直接合成：ELEVENLABS_API_KEY=… VOICE_ID=… python3 scripts/gen-voice.py [--model eleven_v3] [--text "…"]
@@ -19,9 +19,10 @@ ap.add_argument("--text", default="嗯？这么晚打来。是想我了，还是
 ap.add_argument("--model", default="eleven_multilingual_v2")
 ap.add_argument("--take")
 ap.add_argument("--align")
+ap.add_argument("--name", default="vo-call", help="輸出檔名：vo-call（通話那句）或 vo-chat（聊天裡的語音訊息）")
 a = ap.parse_args()
 
-mp3 = os.path.join(ROOT, "public", "audio", "vo-call.mp3")
+mp3 = os.path.join(ROOT, "public", "audio", a.name + ".mp3")
 os.makedirs(os.path.dirname(mp3), exist_ok=True)
 if a.take:
     info = json.load(open(a.align))
@@ -62,5 +63,5 @@ out = {
     "env": [round(min(1.0, (v / p95) ** 0.8 * 0.95), 3) for v in rms],
     "chars": chars, "starts": starts, "ends": ends,
 }
-json.dump(out, open(os.path.join(ROOT, "src", "vo-call.gen.json"), "w"), ensure_ascii=False)
+json.dump(out, open(os.path.join(ROOT, "src", a.name + ".gen.json"), "w"), ensure_ascii=False)
 print("ok", out["text"], dur, "秒，開口於片段", at, "秒")
