@@ -65,6 +65,8 @@ async function warmGPU(scene, p0 = 0.82) {
   const seen = new Set(), list = [];
   (scene || stage.scene).traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const v = m[k]; if (v && v.isTexture && !v.isRenderTargetTexture && v.image && !seen.has(v)) { seen.add(v); list.push(v); } } });
   for (let i = 0; i < list.length; i++) { try { r.initTexture(list[i]); } catch (e) { /* 略過 */ } if (i % 3 === 2) { progress(p0 + (1 - p0) * (0.45 + 0.55 * i / list.length)); await nextFrame(); } }
+  // 軟體算圖（沒有顯示卡）：遮罩還蓋著時先畫一張、等 GPU 編完 shader，遮罩拿掉時才不會整頁卡住（有顯示卡時馬上過）
+  try { if (stage.warm) await stage.warm(); } catch (e) { /* 略過 */ }
   progress(1);
 }
 /** 夜色遮罩：淡出後整個藏起來（不再參與合成）；要蓋回來時先顯示再淡入。 */
@@ -675,6 +677,9 @@ async function intro(force, replay) {
   const I = def.camera.intro; stage.rig.jump(full ? I.from : I.fromShort);
   room.reveal && room.reveal(0, 0); room.awake && room.awake(0);
   stage.step && stage.step(0.016); stage.render && stage.render();
+  // 軟體算圖：開場第一格（牆與家具收起來的樣子）也先等 GPU 畫好再拿掉遮罩（有顯示卡時馬上過）
+  try { if (stage.warm) await stage.warm(); } catch (e) { /* 略過 */ }
+  if (done) return;
   await wait(full ? 350 : 120); if (done) return;
   veilOff();                                                     // 夜色淡出，露出特寫
   if (full) {

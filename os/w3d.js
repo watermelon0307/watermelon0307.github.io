@@ -1740,6 +1740,11 @@ function stage(el, o) {
   const B = bus(), updaters = new Set(), ray = new T.Raycaster(), ndc = new T.Vector2(), tmpV = new T.Vector3();
   let renderer = null, aaNow = false, raf = 0, started = false, inView = true, parked = false, lost = false, disposed = false, lastTs = 0;
   let envName = null, envOpts = null, cssScale = 1, fpsN = 0, fpsT = 0;
+  /* 軟體算圖（沒有顯示卡，例如 SwiftShader）：第一次用到的 shader 要在 GPU 那邊現場編譯，畫面合成時主執行緒會一直等它（一等好幾秒，整頁叫不動）。
+     所以一開始先把畫布藏起來：先只編 shader（連結 shader 時主執行緒也要等），交給 GPU 做完（fence，不卡主執行緒）再畫；
+     有新 shader 的那一張畫完也一樣等 GPU 做完再畫下一張；沒有新 shader 了才顯示。畫布第一次顯示之前本來就是空的，看起來一樣。有顯示卡時什麼都不做。 */
+  const soft = !!probe().soft;
+  let warming = soft, warmSync = null, warmN = -1, warmC = true, warmT0 = now(), warmTimer = 0, warmWait = [];
 
   function makeRenderer() {
     let r;
@@ -1751,6 +1756,7 @@ function stage(el, o) {
     r.setClearColor(0x000000, o.alpha ? 0 : 1);
     const c = r.domElement;
     c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;outline:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;';
+    if (warming) c.style.visibility = 'hidden';
     c.addEventListener('webglcontextlost', onLost); c.addEventListener('webglcontextrestored', onRestored);
     return r;
   }
@@ -1780,6 +1786,16 @@ function stage(el, o) {
     start() { started = true; kick(); return S; },
     stop() { started = false; if (raf) cancelAnimationFrame(raf); raf = 0; return S; },
     resize, render, step,
+    /* 暖機：軟體算圖時，先把目前的場景畫在藏起來的畫布上，等 GPU 把新的 shader 編好、畫完（不卡主執行緒）才顯示；回傳 Promise。
+       有顯示卡時馬上 resolve。會暫時藏起畫布，所以只在畫面被遮住（載入遮罩）或還沒顯示時用 */
+    warm() {
+      if (!soft || disposed) return Promise.resolve();
+      return new Promise((res) => {
+        warmWait.push(res);
+        if (!warming) { warming = true; warmN = -1; warmC = true; warmT0 = now(); renderer.domElement.style.visibility = 'hidden'; }
+        if (!warmSync) render();
+      });
+    },
     on(type, cb) {
       if (STAGE_EVENTS[type]) return B.on(type, cb);
       return gs.on(type, (e) => { e.pick = (objs, opt) => S.pick(e.x, e.y, objs, opt); e.stage = S; cb(e); });
@@ -1831,10 +1847,10 @@ function stage(el, o) {
       try {
         renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
         if (opt.transparent) { scene.background = null; renderer.setClearColor(0x000000, 0); }
-        render();
+        draw();
         url = renderer.domElement.toDataURL(opt.type || 'image/png', opt.quality);
       } finally {
-        scene.background = bg; renderer.setClearColor(cc, ca); renderer.setPixelRatio(pr); resize(); render();
+        scene.background = bg; renderer.setClearColor(cc, ca); renderer.setPixelRatio(pr); resize(); draw();
       }
       return url;
     },
@@ -1849,6 +1865,7 @@ function stage(el, o) {
         old.domElement.removeEventListener('webglcontextlost', onLost); old.domElement.removeEventListener('webglcontextrestored', onRestored);
         old.dispose(); old.forceContextLoss(); old.domElement.remove();
         renderer = makeRenderer(); el.insertBefore(renderer.domElement, el.firstChild);
+        if (warmSync) { warmSync = null; clearTimeout(warmTimer); warmTimer = 0; }   // 換了 renderer：舊的 fence 不算了
         B.emit('renderer', renderer);
       }
       renderer.shadowMap.enabled = !!(Q.shadows && o.shadows !== false);
@@ -1862,6 +1879,8 @@ function stage(el, o) {
     /* 釋放一切：停止迴圈、移除監聽、釋放場景裡所有 geometry／material／texture／render target 與 renderer。回傳釋放後 renderer.info.memory 的數字（應為 0） */
     dispose() {
       if (disposed) return null; disposed = true;
+      clearTimeout(warmTimer); warmTimer = 0; warmSync = null; warming = false;
+      { const l = warmWait; warmWait = []; l.forEach((f) => f()); }
       B.emit('dispose');
       S.stop();
       try { ro && ro.disconnect(); io && io.disconnect(); } catch (e) { /* 略過 */ }
@@ -1906,12 +1925,52 @@ function stage(el, o) {
     render();
   }
   function render() {
+    if (warmSync) return;                       // 軟體算圖暖機中：GPU 還在做上一張（編 shader），這張先不畫
+    if (warming && warmC) {                     // 這一輪的第一張：先只編 shader、不畫
+      warmC = false;
+      try { renderer.compile(scene, camera); } catch (e) { /* 略過 */ }
+      if (warmFence()) return;
+    }
+    draw();
+    if (warming) warmStep();
+  }
+  function draw() {
     const t0 = now();
     frameId++;
     renderer.info.reset();
     renderer.render(scene, camera);
     S.stats.calls = renderer.info.render.calls; S.stats.triangles = renderer.info.render.triangles; S.stats.ms = now() - t0;
     S.stats.geometries = renderer.info.memory.geometries; S.stats.textures = renderer.info.memory.textures;
+  }
+  // 暖機：這一張有新的 shader（programs 變多）就先藏著，放一個 fence 交給 GPU 做完再畫下一張；沒有新的了就顯示。最多等 20 秒
+  function warmStep() {
+    const n = (renderer.info.programs || []).length;
+    if (n !== warmN && now() - warmT0 < 20000) { warmN = n; if (warmFence()) return; }
+    warmEnd();
+  }
+  function warmFence() {
+    const gl = renderer.getContext();
+    try { warmSync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); } catch (e) { warmSync = null; }
+    if (!warmSync) return false;
+    clearTimeout(warmTimer); warmTimer = setTimeout(warmPoll, 32);
+    return true;
+  }
+  // 不靠 rAF 輪詢：迴圈沒在跑（只手動畫一張）的場景也會畫下一張、顯示出來
+  function warmPoll() {
+    warmTimer = 0;
+    if (!warmSync || disposed) return;
+    const gl = renderer.getContext();
+    let ok = true;
+    try { ok = gl.getSyncParameter(warmSync, gl.SYNC_STATUS) === gl.SIGNALED; } catch (e) { ok = true; }
+    if (!ok && now() - warmT0 < 20000) { warmTimer = setTimeout(warmPoll, 32); return; }
+    try { gl.deleteSync(warmSync); } catch (e) { /* 略過 */ }
+    warmSync = null;
+    if (!raf) render();
+  }
+  function warmEnd() {
+    warming = false;
+    renderer.domElement.style.visibility = '';
+    const l = warmWait; warmWait = []; l.forEach((f) => f());
   }
   function resize() {
     if (disposed) return;
