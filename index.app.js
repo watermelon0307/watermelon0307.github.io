@@ -37403,7 +37403,7 @@ function ywCplPickAvatars(e, ch, data, choice) {
     sp = rank[0] || "ember", fo = rank.find((x) => x !== sp && !ywCplSetById.get(x).a.frame) || rank.find((x) => x !== sp) || sp;
   }
   const u = ywCplUserName(e, ch), nm = (id) => ywCplSetById.get(id).n;
-  note || (note = sp === fo ? `兩邊都用「${nm(sp)}」，${u}覺得呢？` : `空間用「${nm(sp)}」，論壇用「${nm(fo)}」，比較低調一點。`);
+  note || (note = sp === fo ? `兩邊都用「${nm(sp)}」，${u}覺得呢？` : !ywCplSetById.get(fo).a.frame && ywCplSetById.get(sp).a.frame ? `空間用「${nm(sp)}」，論壇用「${nm(fo)}」，在外面低調一點。` : `空間用「${nm(sp)}」，論壇換成「${nm(fo)}」，兩組我都想用。`);
   data.avatars = { space: { set: sp, swap: false, by: "char", at: now, img: null }, forum: { set: fo, swap: false, by: "char", at: now, img: null }, note };
 }
 async function ywCplPickByModel(e, live) {
@@ -37419,7 +37419,8 @@ ${data.sets.map((id) => `${id}：${ywCplSetById.get(id).n}（${ywCplSetById.get(
   const fresh = ywCplData(ywCplRow(e, ch.id)), rank = ywCplRankSets(ch, fresh.sets, `${Date.now()}`), cur = fresh.avatars.space?.set, sp = rank.find((x) => x !== cur) || rank[0];
   return ywCplPickAvatars(e, ch, fresh, { space: sp, forum: rank.find((x) => x !== sp && !ywCplSetById.get(x).a.frame) || rank.find((x) => x !== sp) || sp, note: "" }), { data: fresh, via: "offline" };
 }
-// 給別的畫面（論壇）用的情頭：image 是畫好的圖（data URL，情侶空間頁畫好存回來的）；沒有圖時用 avatar＋frame（頭像框圖片網址，hole 是洞的圓心與半徑，圖片像素）＋ring／bg 自己疊
+// 給別的畫面（論壇）用的情頭：image 是情侶空間頁合成好的方圖（/uploads/… 路徑，和角色頭像一樣用 App 的 fetch 讀）；
+// 還沒合成時用 avatar（頭像網址，可能是 null）＋frame（os/ 底下的頭像框圖片，hole 是洞的圓心與半徑，單位是框圖片的像素）或 ring／bg（圓環顏色、底色）自己疊
 function ywCplSide(e, ch, slot, who) {
   const set = ywCplSetById.get(slot?.set) || ywCplSetById.get("ember"), side = (who === "char") !== !!slot?.swap ? set.a : set.b, f = side.frame ? ywCplFrames[side.frame] : null;
   return { image: slot?.img?.[who] ?? null, avatar: who === "char" ? ch.avatar ?? null : ot(e.db).avatar ?? null, frame: f ? `os/frame-pack/${side.frame}.webp` : null, hole: f ? { w: f[0], h: f[1], cx: f[2], cy: f[3], r: f[4] } : null, ring: side.ring ?? null, bg: side.bg ?? null, mark: side.mark ?? null };
@@ -37427,7 +37428,7 @@ function ywCplSide(e, ch, slot, who) {
 function ywCplAvatarOut(e, ch, slot) {
   if (!slot) return null;
   const set = ywCplSetById.get(slot.set) || ywCplSetById.get("ember");
-  return { set: set.id, name: set.n, swap: !!slot.swap, by: slot.by ?? "char", at: slot.at ?? 0, char: ywCplSide(e, ch, slot, "char"), me: ywCplSide(e, ch, slot, "me") };
+  return { set: set.id, name: set.n, swap: !!slot.swap, by: slot.by ?? "char", at: slot.at ?? 0, sig: slot.img?.sig ?? "", char: ywCplSide(e, ch, slot, "char"), me: ywCplSide(e, ch, slot, "me") };
 }
 // ---------- 給頁面的完整資料 ----------
 function ywCplSpaceView(e, live, full) {
@@ -37584,7 +37585,7 @@ function ywCoupleApi(e) {
   }), t.put("/api/couple/:cid/avatars", async (c) => {
     const live = need(c);
     if (!live) return gone(c);
-    const d = await body(c), data = ywCplData(live.row), slot = d.slot === "forum" ? "forum" : "space", cur = data.avatars[slot] || {}, img = (v) => typeof v == "string" && /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length < 4e5 ? v : null;
+    const d = await body(c), data = ywCplData(live.row), slot = d.slot === "forum" ? "forum" : "space", cur = data.avatars[slot] || {}, img = (v) => typeof v == "string" && /^\/uploads\/[\w.-]+$/.test(v) ? v : null;
     if (d.set !== void 0 && !data.sets.includes(d.set)) return c.json({ error: "還沒有這組情頭" }, 400);
     const changed = d.set !== void 0 && d.set !== cur.set || d.swap !== void 0 && !!d.swap !== !!cur.swap;
     data.avatars[slot] = { set: d.set ?? cur.set ?? "ember", swap: d.swap !== void 0 ? !!d.swap : !!cur.swap, by: changed ? "user" : cur.by ?? "char", at: changed ? A.now().getTime() : cur.at ?? 0, img: d.img ? { char: img(d.img.char), me: img(d.img.me), sig: ywCplClip(d.img.sig, 300) } : changed ? null : cur.img ?? null };
