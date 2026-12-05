@@ -114,9 +114,9 @@
      ============================================================ */
   const APPS = {   // 允許打開的 App（只限 WARMTH OS 裡的畫面）
     "音樂": "Music", "備忘錄": "Notes", "備忘": "Notes", "時鐘": "Clock", "鬧鐘": "Clock", "手帳": "Diary", "相簿": "Photos", "心情日曆": "Mood",
-    "信箱": "Letters", "錢包": "Wallet", "朋友圈": "Moments", "外賣": "Eats", "相機": "Camera", "桌寵": "Pet", "聊天": "Main", "設定": "Settings", "一起看書": "Read",
+    "信箱": "Letters", "錢包": "Wallet", "朋友圈": "Moments", "相機": "Camera", "桌寵": "Pet", "聊天": "Main", "設定": "Settings", "一起看書": "Read",
   };
-  const PLAIN = new Set(["Eats", "Camera", "Pet", "Read", "Voice", "PhoneAgent"]);
+  const PLAIN = new Set(["Camera", "Pet", "Read", "Voice", "PhoneAgent"]);
   const pageURL = (p) => new URL("os/" + p + (PLAIN.has(p) ? ".html" : ".dc.html"), document.baseURI).href;
   const THEMES = { "深藍夢境": "abyss", "蒸汽夢境": "vapor", "冬日奇蹟之樹": "christmas", "聖誕": "christmas", "巧克力情書": "valentine", "情人節": "valentine", "薔薇夜宴": "gothic", "跟著節日": "auto" };
   const CATS = [

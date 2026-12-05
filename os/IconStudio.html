@@ -226,8 +226,8 @@ html.is-embed .toast { top: 14px; }
   // 桌布：沿用主畫面「上傳桌布」的存法（localStorage warmth.wallpaper，id＝upload）；聊天背景：沿用聊天室「自己的背景」（warmth.chat.wallimg.all）。
   // 這兩個馬上生效；跟原本的上傳一樣，開了雲端存檔就會跟著備份到自己的帳號。
   var HD_SLOTS = [['sms', '消息'], ['phone', '電話'], ['chat', '聊天'], ['clock', '時鐘'], ['home', '主畫面背景'], ['chatbg', '聊天背景']];
-  // 膽大黨套裝：十一個圖示＋兩張背景都能換成自己的圖（存法同手繪灰）
-  var DDD_SLOTS = [['chat', '聊天'], ['moments', '朋友圈'], ['phone', '電話'], ['mail', '信箱'], ['sms', '短信'], ['music', '音樂'], ['photos', '相簿'], ['camera', '相機'], ['notes', '備忘錄'], ['clock', '時鐘'], ['eats', '外賣'], ['home', '主畫面背景'], ['chatbg', '聊天背景']];
+  // 膽大黨套裝：十個圖示＋兩張背景都能換成自己的圖（存法同手繪灰）
+  var DDD_SLOTS = [['chat', '聊天'], ['moments', '朋友圈'], ['phone', '電話'], ['mail', '信箱'], ['sms', '短信'], ['music', '音樂'], ['photos', '相簿'], ['camera', '相機'], ['notes', '備忘錄'], ['clock', '時鐘'], ['home', '主畫面背景'], ['chatbg', '聊天背景']];
   function dddOn() { return /^dandadan/.test(cfg.style); }
   function hdOn() { return /^handdrawn/.test(cfg.style) || dddOn(); }
   function hdPack() {

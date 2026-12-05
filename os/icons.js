@@ -40,7 +40,6 @@
     memory: { n: '記憶館', c: ['#E2EFFF', '#7FA3DA'], d: 'M6.6 12.8a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0M16.39 8.13A10.8 3.4 -20 1 1 5.64 12.05M19.6 2.6v2.8M18.2 4H21M4.2 4.4h.01M21.2 20.4h.01' },
     gallery: { n: '心象美術館', c: ['#F1E2C2', '#8FA9D8'], d: 'M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6zM18.5 15.5l.7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7zM5.5 16l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5L3.5 18l1.5-.5z' },
     debate: { n: '辯論社', c: ['#F2E6CC', '#B7A58A'], d: 'M12 3.5v17M5 7.5h14M7 7.5l-3 6.5a3 3 0 0 0 6 0zM17 7.5l-3 6.5a3 3 0 0 0 6 0zM8.5 20.5h7' },
-    eats: { n: '外賣', c: ['#FFB38A', '#E5484D'], d: 'M5 9h14l-1.2 11H6.2zM9 9V7.5a3 3 0 0 1 6 0V9M9.5 13.5h5M10.5 3.5c-.6.8.6 1.4 0 2.2M13.5 3.5c-.6.8.6 1.4 0 2.2' },
     library: { n: '角色庫', c: ['#DCE6FF', '#9FB4F0'], d: 'M4 5.5h4.5v13H4zM10 5.5h4.5v13H10zM16.2 6.2l3.6-1 3.3 12.4-3.6 1zM5.5 9h1.5M11.5 9h1.5' },
     tycoon: { n: '餘溫大富翁', c: ['#FFE7A8', '#F2A65A'], d: 'M4 4h16v16H4zM4 9h16M9 4v16M15 9v11M12.5 13.5a1.5 1.5 0 1 0 0 .01' },
     embroidery: { n: '刺繡物語', c: ['#FFD3E2', '#C98FB8'], d: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 7.5v9M7.5 12h9M8.8 8.8l6.4 6.4M15.2 8.8l-6.4 6.4M19 3.5l1.5 1.5-5 5' },
@@ -81,7 +80,7 @@
     { id: 'pixel', n: '像素', g: '像素藝術', desc: '線稿重新點陣化、描黑邊' },
     { id: 'handdrawn', n: '手繪灰', g: '手繪套裝', desc: '黑白灰手繪塗鴉：短信、電話、聊天、時鐘換成插畫，其他 App 是同一張點點灰紙；主畫面時鐘自動換成粗襯線字。插畫：@沉沉默animals（經作者同意使用）', credit: '插畫：@沉沉默animals（經作者同意使用）' },
     { id: 'handdrawn2', n: '手繪灰（原創）', g: '手繪套裝', desc: '同一套黑白灰塗鴉，插畫換成餘溫自己畫的圓滾滾小饅頭和小星星' },
-    { id: 'dandadan', n: '膽大黨', g: '膽大黨套裝', desc: '電藍、螢光黃綠、洋紅撞色；聊天、朋友圈、電話、信箱、短信、音樂、相簿、相機、備忘錄、時鐘、外賣換成官方圖，其他 App 是粗黑描邊＋網點的漫畫圖示', credit: '图标來源官方、@破嗝嗝' },
+    { id: 'dandadan', n: '膽大黨', g: '膽大黨套裝', desc: '電藍、螢光黃綠、洋紅撞色；聊天、朋友圈、電話、信箱、短信、音樂、相簿、相機、備忘錄、時鐘換成官方圖，其他 App 是粗黑描邊＋網點的漫畫圖示', credit: '图标來源官方、@破嗝嗝' },
     { id: 'dandadan2', n: '怪奇霓虹（原創）', g: '膽大黨套裝', desc: '同一套粗黑描邊、網點、色差錯位的漫畫圖示，全部是餘溫自己畫的；配套背景是飛碟城市和斜切色帶' },
     { id: 'dream', n: '開場主題', g: '開場主題', desc: '跟著開場動畫的主題：深藍夢境、蒸汽夢境、冬日奇蹟之樹、巧克力情書、薔薇夜宴的玻璃底座與細線圖示' }
   ];
@@ -240,7 +239,7 @@
     handdrawn: { dir: 'shenmo/', art: { sms: 'message.webp', phone: 'phone.webp', chat: 'chat.webp', clock: 'clock.webp' } },
     handdrawn2: { dir: 'handdrawn/', art: { sms: 'icon-messages.svg', phone: 'icon-phone.svg', chat: 'icon-chat.svg', clock: 'icon-clock.svg' } },
     // 膽大黨套裝：官方圖裁成頭像式圓角圖示（assets/dandadan/；署名「图标來源官方、@破嗝嗝」，見 THIRD_PARTY_NOTICES.md）；沒有對應圖的 App 用 DRAW.dandadan
-    dandadan: { dir: '../../assets/dandadan/', art: { chat: 'icon-chat.webp', moments: 'icon-moments.webp', phone: 'icon-phone.webp', mail: 'icon-mail.webp', sms: 'icon-sms.webp', music: 'icon-music.webp', photos: 'icon-photos.webp', camera: 'icon-camera.webp', notes: 'icon-notes.webp', clock: 'icon-clock.webp', eats: 'icon-eats.webp' } }
+    dandadan: { dir: '../../assets/dandadan/', art: { chat: 'icon-chat.webp', moments: 'icon-moments.webp', phone: 'icon-phone.webp', mail: 'icon-mail.webp', sms: 'icon-sms.webp', music: 'icon-music.webp', photos: 'icon-photos.webp', camera: 'icon-camera.webp', notes: 'icon-notes.webp', clock: 'icon-clock.webp' } }
   };
   // ---------- 膽大黨／怪奇霓虹：原創的漫畫圖示 ----------
   // 主題色：墨黑、電藍、螢光黃、萊姆、洋紅、紫、青、朱紅（每個 App 依名字固定挑一色）
