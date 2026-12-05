@@ -190,7 +190,7 @@ v2.2：力道由 `--wk-press` 決定（霧、夜與淡色調 .6，粉、薄荷 1
   會跟著捲動或重複出現的東西（圖示、列表列、貼文卡、一般卡片、聊天泡泡）**一律不用模糊**，用 `--wk-surface`／`--wk-surface-solid` 的半透明或實色就好（`--wk-blur` 現在是 none）。
   捲動容器不要套 `filter`、不要有會一直跑的大面積動畫；捲動區要有 `-webkit-overflow-scrolling: touch`、`overscroll-behavior: contain`，不要用 `touch-action: none` 或攔 `touchmove` 擋住原生捲動。
 - 不改功能、不改文案意思、不刪按鈕。
-- 自己有美術方向的 App（外賣的草莓奶油、音樂的可選主題、遊戲的 3D／牌桌）保留自己的內容與配色，只把外框與 AI 味換掉。
+- 自己有美術方向的 App（音樂的可選主題、遊戲的 3D／牌桌）保留自己的內容與配色，只把外框與 AI 味換掉。
 - 每改一頁都要截圖自己看（390×844，另外挑幾頁看 820×1180；「夜」也要抽看：在頁面上 `document.documentElement.classList.add('wk-night')`）。
   伺服器 http://127.0.0.1:8799；截圖腳本 scratchpad/survey/tabs.mjs。
 - 不要 git commit、不要 push。preview/ 的鏡像檔改完要 cp；preview/os/ 是舊快照不要動。

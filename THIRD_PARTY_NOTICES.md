@@ -50,12 +50,12 @@ SOFTWARE.
 
 僅依上傳 Skill 的設計方法摘要建立 WARMTH 原創 registry、recipe 與雙階段驗證；未自動 clone、install、execute 或引入上游。上傳 Skill 記錄其為 AGPL-3.0，實際引用任何程式前仍需另核指定 commit 與義務。
 
-## mrdoob/three.js（WARMTH EATS 的 3D 料理、外賣袋與 Drink Lab）
+## mrdoob/three.js（WARMTH 3D 引擎、記憶館、心象美術館）
 
 - 版本：r187，自行用 esbuild 打包成 ES module：`vendor/three/three.min.js`（/preview/ 裡也有一份相同的）（含 `RoomEnvironment`、`mergeGeometries`、`mergeVertices`）。
-- 這是 runtime dependency：`os/eats-3d.js` 以 `import * as T from '../vendor/three/three.min.js'` 使用。
+- 這是 runtime dependency：`os/w3d.js`（共用 3D 引擎）、`os/memory-3d-lite.js`、`os/gallery-3d.js` 以 `import * as T from '../vendor/three/three.min.js'` 使用。
 - 授權：MIT，Copyright © 2010-2026 three.js authors。授權全文與著作權聲明放在 `vendor/three/LICENSE`，隨檔案一起散佈。
-- 料理模型、貼圖、包裝圖案、餐廳標誌都是 WARMTH 自己用程式生成的原創內容，沒有使用 three.js 範例素材。
+- 用到的模型、貼圖都是 WARMTH 自己做的原創內容，沒有使用 three.js 範例素材。
 
 ## 開場動畫 intro/index.html 與 os/Abyss.html
 
@@ -95,7 +95,6 @@ SOFTWARE.
   - IMG_5657 → `icon-camera.webp`（相機）
   - IMG_5656 → `icon-notes.webp`（備忘錄）
   - IMG_5655 → `icon-clock.webp`（時鐘）
-  - IMG_5654 → `icon-eats.webp`（外賣）
   - 海報（___1425_20261205111744.png）→ `wall-home.webp`（主畫面背景）
   - 四格（___1426_20261205111922.png）→ `wall-chat.webp`（聊天背景）
 
