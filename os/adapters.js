@@ -1076,7 +1076,7 @@
     if (!sc) return;
     var host = W.host;
     var secs = Array.prototype.filter.call(sc.children, function (e) { return e.classList.contains('sec'); });
-    var before = secs.filter(function (e) { return /系統/.test(e.textContent); })[0] || null;
+    var before = secs.filter(function (e) { return /系統|系统/.test(e.textContent); /* 簡體介面的字已經轉成「系统」 */ })[0] || null;
     var head = document.createElement('div');
     head.className = 'sec';
     head.textContent = T('set.sec.os', '介面');

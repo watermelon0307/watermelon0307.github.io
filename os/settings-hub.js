@@ -5,7 +5,9 @@
    外觀與主題＝介面工作室（#sthero，配色、桌布、字體、圖示、鍵盤、聊天室都在裡面）＋系統配色（一列，連到工作室的配色分頁：Studio.dc.html#tone）＋裝扮＋動效，外觀的東西不放在別的地方。
    多語：分類、搜尋、這裡加的列都走 os/i18n.js（T）；列的分類看 data-wos／卡片的 data-sh，不看中文字（日文、英文介面也分得對）。
    直接開到某一類：Settings.dc.html#notify（look｜notify｜companion｜account｜service｜device｜help）；設定已經開著時，寫 localStorage['warmth.settings.open']='notify' 再切過來。
-   帳號與錢包的「雲端存檔」：top.YWCloud 有的時候才出現（status()／open()，狀態變了會收到 yw-cloud-change）。 */
+   帳號與錢包的「雲端存檔」：top.YWCloud 有的時候才出現（status()／open()，狀態變了會收到 yw-cloud-change）。
+   內測期間（top.YWDiag.channel＝'beta'，yw-diag.js）：第一頁最上面一列「內測版 · 網頁版本」＋「回報問題」；幫助與關於多一列「內測說明」；
+   關於與安全的版本換成真的網頁版本（App 裡再加 App 第幾版）。「回報問題」打開 Feedback.html#bug&from=你剛剛在的畫面。 */
 (function () {
   'use strict';
   var W = window.WOS;
@@ -26,7 +28,7 @@
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
     widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion',
     identity: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', ai: 'service', mcp: 'service', diag: 'service',
-    install: 'device', device: 'device', backup: 'device', restore: 'device', feedback: 'help', notice: 'help', about: 'help' };
+    install: 'device', device: 'device', backup: 'device', restore: 'device', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
   var BY_TEXT = [
     [/裝扮空間|装扮空间|流暢優先|流畅优先/, 'look'],
     [/訊息通知|通知預覽|深夜勿擾|來電鈴聲|主動訊息|主动消息|主动讯息|聲音與通話|声音与通话|App 配樂|App 配乐/, 'notify'],
@@ -42,6 +44,7 @@
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function icon(d) { return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"></path></svg>'; }
   var CHEV = '<svg class="sh-chev" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+  function diagApi() { try { var D = window.top.YWDiag; return D && typeof D.snapshot === 'function' ? D : null; } catch (e) { return null; } }
   function curTone() { var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; } return TONE_ZH[k] ? k : 'mist'; }
   function toneName(k) { return T('tone.' + k, TONE_ZH[k]); }
 
@@ -103,6 +106,87 @@
     var footer = sc.lastElementChild;
     sc.insertBefore(none, footer);
 
+    // ---------- 內測：最上面一列（只在第一頁）、幫助與關於的「內測說明」、關於與安全的版本 ----------
+    var D = diagApi(), beta = !!(D && D.channel === 'beta'), verTxt = { web: '', app: '' };
+    var betaBar = null, betaRow = null, betaDv = null;
+    if (beta) {
+      betaBar = document.createElement('div');
+      betaBar.className = 'sh-beta';
+      betaBar.innerHTML = '<button type="button" class="sh-beta-g" data-sb="guide"><span class="sh-beta-chip">' + esc(T('beta.badge', '內測版')) + '</span>' +
+        '<span class="sh-beta-tx"><b>' + esc(T('beta.guide', '內測說明')) + '</b><small></small></span></button>' +
+        '<button type="button" class="sh-beta-r" data-sb="report">' + icon('M8 9a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0zM12 9v9M4 12h4M16 12h4M5 7l3 2M19 7l-3 2M5 18l3-2M19 18l-3-2') + esc(T('beta.report', '回報問題')) + '</button>';
+      sc.insertBefore(betaBar, hub);
+      betaBar.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-sb]'); if (!b) return;
+        if (b.getAttribute('data-sb') === 'report') report(); else W.go('Beta.html', b);
+      });
+    }
+    function report() {
+      var from = '';
+      try { var D2 = diagApi(); from = D2 && D2.lastPage ? D2.lastPage(['Settings', 'Beta', 'Feedback']) : ''; } catch (e) { from = ''; }
+      W.go('Feedback.html#bug' + (from ? '&from=' + encodeURIComponent(from) : ''));
+    }
+    function betaSub() { return T('beta.badge', '內測版') + (verTxt.web ? ' · ' + verTxt.web : '') + (verTxt.app ? ' · ' + verTxt.app : ''); }
+    function betaRowPut() {   // 幫助與關於：接在「錯誤回報與建議」前面
+      if (!beta) return;
+      var fb = sc.querySelector('button.row[data-wos="feedback"]');
+      if (!fb || !fb.parentNode) return;
+      if (!betaRow) {
+        betaRow = document.createElement('button');
+        betaRow.type = 'button'; betaRow.className = 'row'; betaRow.setAttribute('data-wos', 'beta');
+        betaRow.setAttribute('data-sh-keys', '內測 内测 測試 测试 beta 版本 version 已知問題 已知问题 回報 回报');
+        betaRow.innerHTML = '<span class="tile">' + icon('M9 3.5h6M10 3.5v5.2L4.8 18a1.8 1.8 0 0 0 1.6 2.5h11.2a1.8 1.8 0 0 0 1.6-2.5L14 8.7V3.5M7.5 14h9') + '</span>' +
+          '<span style="flex:1;min-width:0"><span class="rt">' + esc(T('beta.guide', '內測說明')) + '</span><span class="rs"></span></span>' + CHEV;
+        betaRow.addEventListener('click', function () { W.go('Beta.html', betaRow); });
+      }
+      if (!betaDv) { betaDv = document.createElement('div'); betaDv.className = 'dv'; }
+      if (betaRow.nextElementSibling !== betaDv || betaDv.nextElementSibling !== fb) {   // 還沒放、或被別的東西擠開：放回「錯誤回報與建議」正前面
+        fb.parentNode.insertBefore(betaRow, fb);
+        fb.parentNode.insertBefore(betaDv, fb);
+      }
+      var rs = betaRow.querySelector('.rs'); if (rs) rs.textContent = betaSub();
+    }
+    // 關於與安全：原本寫死的「版本 1.0.0（1127） · 原型」藏起來，換成真的版本（React 的元素不動，只在旁邊加一個）
+    function aboutVer() {
+      var bs = root.querySelectorAll('b'), hit = null;
+      for (var i = 0; i < bs.length; i++) {
+        var nx = bs[i].nextElementSibling;
+        if (nx && nx.tagName === 'SPAN' && /1\.0\.0（1127）/.test(nx.textContent || '')) { hit = nx; break; }
+      }
+      if (!hit) return false;
+      var box = hit.nextElementSibling && hit.nextElementSibling.classList.contains('sh-ver') ? hit.nextElementSibling : null;
+      if (!box) {
+        hit.style.display = 'none';
+        box = document.createElement('span'); box.className = 'sh-ver';
+        hit.parentNode.insertBefore(box, hit.nextSibling);
+      }
+      box.innerHTML = (beta ? '<span class="sh-beta-chip">' + esc(T('beta.badge', '內測版')) + '</span>' : '') +
+        '<span>' + esc(verTxt.web || T('set.version', '版本')) + '</span>' + (verTxt.app ? '<span>' + esc(verTxt.app) + '</span>' : '');
+      return true;
+    }
+    // 設定最底下那一行「餘溫 WARMTH 版本 1.0.0（1127）」也是寫死的：一樣藏起來，換成真的版本
+    var footVer = null;
+    function footPut() {   // 簡體時範本會把這一行重畫一次（換成新的元素），所以 adopt() 每次都再對一次
+      if (!verTxt.web) return;
+      var ft = Array.prototype.filter.call(sc.children, function (e) { return !e.querySelector('div, p, button') && /WARMTH/.test(e.textContent || '') && /1\.0\.0（1127）/.test(e.textContent || ''); })[0];   // 「版本」兩個字是範本插進來的 <span>，所以只排除區塊類的子元素
+      if (!ft) return;
+      ft.style.display = 'none';
+      if (!footVer) { footVer = document.createElement('div'); footVer.className = 'sh-foot'; }
+      if (footVer.previousElementSibling !== ft) sc.insertBefore(footVer, ft.nextSibling);
+      footVer.textContent = '餘溫 WARMTH' + (verTxt.web ? ' · ' + verTxt.web : '') + (verTxt.app ? ' · ' + verTxt.app : '') + (beta ? ' · ' + T('beta.badge', '內測版') : '');
+    }
+    function aboutSoon() { var n = 0; (function tick() { if (aboutVer() || ++n > 20) return; setTimeout(tick, 100); })(); }
+    sc.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('button.row[data-wos="about"]')) aboutSoon(); });
+    if (D && typeof D.build === 'function') {
+      D.build().then(function (b) {
+        var a = b && b.app, pn = a ? ({ android: 'Android', ios: 'iPhone' }[a.platform] || a.platform || '') : '';
+        verTxt = { web: b && b.web ? T('beta.ver.web', '網頁版本 {v}').replace('{v}', b.web) : '', app: a ? (a.build ? T('beta.ver.app', 'App 第 {n} 版（{p}）').replace('{n}', a.build).replace('{p}', pn) : pn + ' App') : '' };
+        var sm = betaBar && betaBar.querySelector('.sh-beta-tx small');
+        if (sm) sm.textContent = [verTxt.web, verTxt.app].filter(Boolean).join(' · ');
+        betaRowPut(); aboutVer(); footPut();
+      }, function () { /* 讀不到版本就照舊 */ });
+    }
+
     function catOf(row) {
       var id = row.getAttribute('data-wos');
       if (id && BY_ID[id]) return BY_ID[id];
@@ -117,6 +201,7 @@
     }
     // adapters.js 加的列（不是 React 的）：頭像框工坊接在「裝扮空間」後面、轉場與動效接在「流暢優先」後面；系統配色那一列放在「外觀」卡片最上面
     function adopt() {
+      betaRowPut(); footPut();
       var dress = sc.querySelector('#stdress'), motion = sc.querySelector('#stmotion');
       if (dress && toneRow.parentNode !== dress) {
         var tdv = document.createElement('div'); tdv.className = 'dv';
@@ -286,7 +371,21 @@
       '.sh-cat small { font-size: 13px; line-height: 18px; color: var(--wk-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
       '.sh-chev { flex: none; color: var(--wk-ink-3); }',
       '.sh-none { display: none; margin: 40px 20px 10px; text-align: left; font-size: 15px; color: var(--wk-ink-2); }',
-      '.sh-none.on { display: block; }'
+      '.sh-none.on { display: block; }',
+      // 內測：第一頁最上面一列（分類、搜尋裡不出現；那裡有「幫助與關於 › 內測說明」）
+      '.sh-beta { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding: 6px 6px 6px 8px; border-radius: 22px; background: var(--wk-surface); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); box-shadow: var(--wk-edge), var(--wk-shadow); }',
+      '#stmain.sh-mode-f > .sh-beta { display: none !important; }',
+      '.sh-beta-g { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 6px; border: 0; border-radius: 16px; background: none; color: var(--wk-ink); text-align: left; cursor: pointer; }',
+      '.sh-beta-chip { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: .04em; color: var(--wk-sel-ink); background: var(--wk-acc-soft); }',
+      '.sh-beta-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }',
+      '.sh-beta-tx b { font-size: 14.5px; line-height: 20px; font-weight: 500; }',
+      '.sh-beta-tx small { font-size: 12px; line-height: 16px; color: var(--wk-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }',
+      '.sh-beta-tx small:empty { display: none; }',
+      '.sh-beta-r { flex: none; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 12px; border: 0; border-radius: max(20px, var(--wk-btn-r, 0px)); font: 600 14px/1 inherit; color: var(--wk-btn-ink); background: var(--wk-btn); box-shadow: var(--wk-btn-shadow); cursor: pointer; }',
+      '.sh-beta-r svg { width: 17px; height: 17px; }',
+      '.sh-ver { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12.5px; line-height: 1.5; color: var(--wk-ink-2); text-align: center; font-variant-numeric: tabular-nums; }',
+      '.sh-ver .sh-beta-chip { margin-bottom: 2px; }',
+      '.sh-foot { margin-top: 24px; text-align: center; font-size: 12px; line-height: 1.5; color: var(--wk-ink-2); font-variant-numeric: tabular-nums; }'
     ].join('\n');
     document.head.appendChild(s);
   }
