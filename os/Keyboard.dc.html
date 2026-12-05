@@ -175,6 +175,7 @@ body{margin:0}
 .tg::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:10px;background:#C9D0EE;transition:transform .3s cubic-bezier(.3,1.4,.5,1),background .3s}
 .tg[aria-checked="true"]{background:linear-gradient(90deg,#DDA1B7,#B9A5DD)}.tg[aria-checked="true"]::after{transform:translateX(18px);background:#fff}
 .trow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px;font-size:13px}
+.imrow[data-on="false"]>span:first-child{opacity:.55}.imact{display:flex;align-items:center;gap:6px;flex:none}.imcur{font-size:11px;font-weight:700;color:var(--wk-ink-3,rgba(200,210,235,.62))}
 .trow small{display:block;font-size:10.5px;color:rgba(200,210,235,.55);margin-top:1px;line-height:1.45}
 .swr{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.06)}
 .swr:first-child{border-top:0}
@@ -509,9 +510,9 @@ html.kb-embed .sheet{max-height:calc(100% - 16px)}
         <div class="chips" data-wk-capsule="kb-hand"><sc-for list="{{ed.lay.hands}}" as="x" hint-placeholder-count="3"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
         <div class="lab">工具列項目 · 全域</div>
         <div class="chips"><sc-for list="{{ed.lay.tools}}" as="x" hint-placeholder-count="5"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
-        <div class="lab">中文、日文、韓文</div>
-        <div class="note" style="margin-top: 0">WARMTH 鍵盤目前內建英文、數字與符號布局。注音、拼音、假名與韓文需要真正的輸入法引擎，這裡不用簡單的字元對照假裝；按鍵盤上的「中」或下方按鈕，就會改用裝置的原生輸入法，文字照常送進同一個輸入框。</div>
-        <button class="btn" sc-camel-on-click="{{ed.lay.nat}}" style="margin-top: 10px"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"></path></svg> 改用原生輸入法</button>
+        <div class="lab">輸入法</div>
+        <div class="note" style="margin-top: 0">WARMTH 鍵盤內建注音、拼音、中文手寫、日本語、한국어 和 English：按鍵盤左下的地球鍵換下一個，長按可以直接挑。要開哪幾個、順序怎麼排、輸出繁體還是簡體，在「設定」分頁的「輸入法」。想用裝置自己的輸入法（語音輸入、其他語言），按下方按鈕，文字照常送進同一個輸入框。</div>
+        <button class="btn" sc-camel-on-click="{{ed.lay.nat}}" style="margin-top: 10px"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"></path></svg> 改用裝置的輸入法</button>
       </div></sc-if>
     </sc-if>
 
@@ -534,7 +535,17 @@ html.kb-embed .sheet{max-height:calc(100% - 16px)}
 
     <!-- ================= 設定 ================= -->
     <sc-if value="{{isSet}}" hint-placeholder-val="{{false}}">
-      <div class="sec lg" style="margin-top: 4px">
+      <sc-if value="{{hasIme}}" hint-placeholder-val="{{false}}"><div class="sec lg" style="margin-top: 4px" data-ime-set>
+        <div class="sech"><div class="sect">輸入法</div><span class="imcur">目前：{{im.curName}}</span></div>
+        <sc-for list="{{im.rows}}" as="x" hint-placeholder-count="6"><div class="trow imrow" data-on="{{x.onS}}"><span>{{x.name}}<small>{{x.about}}</small></span><span class="imact"><button class="mib" disabled="{{x.noUp}}" sc-camel-on-click="{{x.up}}" aria-label="把{{x.name}}往前排"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 15l6-6 6 6"></path></svg></button><button class="mib" disabled="{{x.noDown}}" sc-camel-on-click="{{x.down}}" aria-label="把{{x.name}}往後排"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 9l6 6 6-6"></path></svg></button><button class="tg" role="switch" aria-checked="{{x.onS}}" disabled="{{x.lock}}" sc-camel-on-click="{{x.toggle}}" aria-label="啟用{{x.name}}"></button></span></div></sc-for>
+        <div class="note">按鍵盤左下的地球鍵換下一個輸入法，順序就是上面的排列；長按地球鍵可以直接挑，也能改用裝置自己的輸入法。English 一定會留著。第一次用某個輸入法時要下載它的資料（中文、日文、手寫各約 1 MB），之後離線也能用。</div>
+        <div class="lab">中文輸出</div>
+        <div class="chips"><button class="chip" aria-pressed="{{im.hant}}" sc-camel-on-click="{{im.setHant}}">繁體</button><button class="chip" aria-pressed="{{im.hans}}" sc-camel-on-click="{{im.setHans}}">简体</button></div>
+        <label class="sl" style="margin-top: 8px"><span>手寫停筆</span><input type="range" min="300" max="2000" step="100" value="{{im.pause}}" sc-camel-on-input="{{im.setPause}}" aria-label="手寫停筆多久後自動辨識"><b>{{im.pauseT}}</b></label>
+        <button class="btn" sc-camel-on-click="{{im.clr}}" style="margin-top: 6px">清除輸入法學到的字詞（{{im.learned}} 個）</button>
+        <div class="note">輸入法只記你選過的候選字詞，用來把常用的排前面；存在這台裝置，不會上傳。下面「隱私」的「學習常用字詞」關掉後就不再記。</div>
+      </div></sc-if>
+      <div class="sec lg">
         <div class="sect">輸入回饋</div>
         <div class="trow"><span>打字特效</span><button class="tg" role="switch" aria-checked="{{st.fx}}" sc-camel-on-click="{{st.fxT}}" aria-label="打字特效"></button></div>
         <div class="trow"><span>按鍵音效</span><button class="tg" role="switch" aria-checked="{{st.snd}}" sc-camel-on-click="{{st.sndT}}" aria-label="按鍵音效"></button></div>
@@ -590,7 +601,7 @@ html.kb-embed .sheet{max-height:calc(100% - 16px)}
       <sc-if value="{{pv.hidden}}" hint-placeholder-val="{{false}}"><button class="btn pri" sc-camel-on-click="{{pv.show}}" style="height: 36px"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10"></path></svg> 鍵盤</button></sc-if>
     </sc-if>
     <sc-if value="{{pv.native}}" hint-placeholder-val="{{false}}">
-      <input id="kbnat" class="pvt" value="{{pv.draft}}" sc-camel-on-input="{{pv.onNat}}" placeholder="用裝置輸入法輸入中文、日文、韓文…" aria-label="原生輸入法輸入框">
+      <input id="kbnat" class="pvt" value="{{pv.draft}}" sc-camel-on-input="{{pv.onNat}}" placeholder="用裝置的輸入法輸入…" aria-label="原生輸入法輸入框">
       <button class="btn" sc-camel-on-click="{{pv.back}}" style="height: 36px">返回鍵盤</button>
     </sc-if>
   </div>
@@ -1169,7 +1180,7 @@ class Component extends DCLogic {
     const ctB = pvB + 48 + 10 + (selOn ? 60 : 0);
     const t = new Date(s.now), hh = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
     const gm = this.mini(glob, true);
-    const out = { kb, isGal: tab === 'gal', isEdit: tab === 'edit', isApps: tab === 'apps', isSet: tab === 'set', ctB, rootCls: 'S' + (c.low ? ' low' : '') + (c.rm ? ' rm' : ''), rootMove: (e) => this.kbMove(e), rootUp: () => { this.kbUp(); this.dUp(); },
+    const out = { kb, isGal: tab === 'gal', isEdit: tab === 'edit', isApps: tab === 'apps', isSet: tab === 'set', hasIme: !!this.KB_IME, ctB, rootCls: 'S' + (c.low ? ' low' : '') + (c.rm ? ' rm' : ''), rootMove: (e) => this.kbMove(e), rootUp: () => { this.kbUp(); this.dUp(); },
       t: { time: hh, cur: this.sname(glob), curBg: gm.base, auto: c.auto ? '日夜自動' : '使用中', tabs: this.KS_TABS.map((x) => ({ n: x[1], on: String(tab === x[0]), go: () => this.setState({ tab: x[0], sel: '', dEdit: false, sheet: '' }) })) } };
     // ---- preview bar ----
     const dr = s.draft || '', cu = Math.max(0, Math.min(dr.length, s.cur)), vis = (x) => x.replace(/\n/g, '↵');
@@ -1241,10 +1252,12 @@ class Component extends DCLogic {
       auto: { on: String(!!c.auto), tog: () => this.kbCfg({ auto: !c.auto }), day: { n: this.sname(c.autoDay), m: this.mini(c.autoDay, true), go: () => this.setState({ sheet: 'pick', arg: 'day' }) }, night: { n: this.sname(c.autoNight), m: this.mini(c.autoNight, true), go: () => this.setState({ sheet: 'pick', arg: 'night' }) }, show: !!c.auto },
       apps: this.KB_APPS.map((a) => appRow(a[0], a[1])), linked: this.KS_LINKED };
     // ---- settings ----
+    const IM = this.KB_IME ? window.WarmthIME : null;
+    if (IM) { const im = IM.settings(this); out.im = Object.assign(im, { clr: () => { IM.learnClear(); this.setState({ imeTick: (s.imeTick || 0) + 1 }); this.toastMsg('已清除輸入法學到的字詞'); } }); }
     const ph = c.phrases || this.KB_PHRASES;
     out.st = { fx: String(!!c.fx), fxT: () => this.kbCfg({ fx: !c.fx }), snd: String(!!c.snd), sndT: () => this.kbCfg({ snd: !c.snd }), vol: c.vol, onVol: E.snd.onVol, vib: String(!!c.vib), vibT: () => this.kbCfg({ vib: !c.vib }),
       pet: String(c.pet !== false), petT: () => this.kbCfg({ pet: c.pet === false }), low: String(!!c.low), lowT: () => this.kbCfg({ low: !c.low }), rm: String(!!c.rm), rmT: () => this.kbCfg({ rm: !c.rm }),
-      learn: String(c.learn !== false), learnT: () => this.kbCfg({ learn: c.learn === false }), histN: (c.hist || []).length, histClr: () => { this.kbCfg({ hist: [] }); this.toastMsg('已清除輸入學習紀錄'); },
+      learn: String(c.learn !== false), learnT: () => this.kbCfg({ learn: c.learn === false }), histN: (c.hist || []).length + (IM ? IM.learnCount() : 0), histClr: () => { if (IM) IM.learnClear(); this.kbCfg({ hist: [] }); this.toastMsg('已清除輸入學習紀錄'); },
       clips: (c.clips || []).map((x, i) => ({ t: x.replace(/\n/g, ' '), del: () => this.delClip(i) })), noClips: !(c.clips || []).length, clipClr: () => { this.kbCfg({ clips: [] }); this.toastMsg('剪貼簿已清空'); },
       phrases: ph.map((x, i) => ({ t: x, del: () => this.delPhrase(i) })), phIn: s.phIn, onPh: (e) => this.setState({ phIn: String((e && e.target && e.target.value) || '').slice(0, 24) }), phAdd: () => this.addPhrase(),
       favs: (c.fav || []).map((x) => ({ t: x, del: () => this.delFav(x) })), noFav: !(c.fav || []).length, recN: (c.recent || []).length, recClr: () => { this.kbCfg({ recent: [] }); this.toastMsg('已清除最近使用的顏文字'); },
