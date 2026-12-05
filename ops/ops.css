@@ -78,3 +78,12 @@ button { cursor: pointer; }
 .fn-hist span { padding: 4px 10px; border-radius: 12px; font-family: var(--mono); font-size: 13px; color: var(--dim); background: var(--card); box-shadow: inset 0 0 0 1px var(--line); text-decoration: line-through; }
 .fn-hist span.on { color: var(--gold2); text-decoration: none; box-shadow: inset 0 0 0 1px rgba(205, 181, 138, .5); }
 .fn-hist small { display: block; font-size: 10px; color: var(--dim); text-decoration: none; }
+/* 會員成本試算器 */
+.op-calc { margin-top: 12px; overflow-x: auto; border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
+.op-calc table { border-collapse: collapse; min-width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+.op-calc th, .op-calc td { padding: 8px 9px; white-space: nowrap; text-align: right; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+.op-calc th:first-child, .op-calc td:first-child { text-align: left; }
+.op-calc th { font-weight: 600; color: var(--sub); }
+.op-calc td.bad { color: #FF9C8F; }
+.op-calc-hl { margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; background: rgba(233, 215, 174, .1); }
+.op-calc-hl b { color: #E9D7AE; }

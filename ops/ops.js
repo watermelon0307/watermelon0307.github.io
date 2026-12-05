@@ -1,7 +1,7 @@
 /* 餘溫營運後台（/ops/，不在 App 裡、不會被搜尋引擎收錄）
  * 用管理員代碼（Supabase Secrets 的 WARMTH_ADMIN_TOKEN）登入；代碼只存在這個分頁（sessionStorage），關掉就忘記。
  * 待確認：打賞的訂單（使用者按了「我付好了」）→ 核對收款後「確認收款」就開通；沒收到就「退回」。
- * 訂單、錯誤回報（看截圖與診斷資訊、回覆）、公告、打賞收款碼（上傳圖片）、送禮（會員、虹幣、素材）。
+ * 訂單、錯誤回報（看截圖與診斷資訊、回覆）、公告、打賞收款碼（上傳圖片）、送禮（會員、虹幣、素材）、會員成本試算器（只在這個分頁算，不連後端）。
  */
 (function () {
   'use strict';
@@ -64,12 +64,45 @@
   }
   function tabs() {
     var s = S.stats || {}, el = document.getElementById('optabs'); if (!el) return;
-    var T = [['review', '待確認', s.review], ['orders', '訂單'], ['feedback', '回報', s.feedback_new], ['notice', '公告'], ['tip', '收款碼'], ['grant', '送禮'], ['finance', '財務中心']];
+    var T = [['review', '待確認', s.review], ['orders', '訂單'], ['feedback', '回報', s.feedback_new], ['notice', '公告'], ['tip', '收款碼'], ['grant', '送禮'], ['finance', '財務中心'], ['calc', '成本試算']];
     el.innerHTML = T.map(function (t) { return '<button type="button" data-o="tab" data-t="' + t[0] + '" aria-pressed="' + (S.tab === t[0]) + '">' + t[1] + (t[2] ? '<i>' + t[2] + '</i>' : '') + '</button>'; }).join('');
   }
-  function show() { var t = S.tab; if (t === 'review' || t === 'orders') orders(); else if (t === 'feedback') feedback(); else if (t === 'tip') tip(); else if (t === 'notice') notices(); else if (t === 'finance') finance(); else grant(); }
+  function show() { var t = S.tab; if (t === 'review' || t === 'orders') orders(); else if (t === 'feedback') feedback(); else if (t === 'tip') tip(); else if (t === 'notice') notices(); else if (t === 'finance') finance(); else if (t === 'calc') calc(); else grant(); }
   // ---------- 財務中心（創作者商城）：ops/finance.js ----------
   function finance(noApi) { var box = document.getElementById('optab'); if (!box) return; if (window.WarmthOpsFinance) window.WarmthOpsFinance.render(box, noApi ? null : api); else box.innerHTML = '<p class="op-empty">財務中心沒有載入</p>'; }
+  // ---------- 會員成本試算器 ----------
+  // 表跟 supabase/functions/llm/quota.ts 一樣（DAILY、PRICES.month、MONTH_DAYS）；只是試算，不讀資料庫、不改任何設定。
+  var CT = [['free', '初見', 50, 0], ['lite', '晨曦', 100, 20], ['plus', '微光', 250, 48], ['premium', '星語', 500, 98], ['pro', '星環', 1000, 168], ['infinity', '無垠', 2000, 298]];
+  var CALC = { cost: 0.005, use: 30, fee: 0, target: 60 };
+  function money(n) { return (n < 0 ? '−¥' : '¥') + Math.abs(n).toFixed(2); }
+  function calcRows() {
+    var c = CALC.cost, u = CALC.use / 100, f = CALC.fee / 100, tg = CALC.target / 100;
+    return CT.map(function (t) {
+      var month = t[2] * 30, rev = t[3] * (1 - f), spend = month * u * c, left = rev - spend, rate = rev > 0 ? left / rev : null;
+      var full = month * c, fullRate = rev > 0 ? (rev - full) / rev : null, cap = rev > 0 ? rev * (1 - tg) / month : null;
+      return '<tr><td>' + t[1] + '</td><td>' + t[2].toLocaleString('en-US') + '</td><td>' + month.toLocaleString('en-US') + '</td><td>¥' + t[3] + '</td><td>' + money(rev) + '</td><td>' + money(spend) + '</td>' +
+        '<td class="' + (left < 0 ? 'bad' : '') + '">' + money(left) + '</td><td class="' + (rate != null && rate < tg ? 'bad' : '') + '">' + (rate == null ? '—' : (rate * 100).toFixed(1) + '%') + '</td>' +
+        '<td class="' + (fullRate != null && fullRate < tg ? 'bad' : '') + '">' + (fullRate == null ? '—' : (fullRate * 100).toFixed(1) + '%') + '</td><td>' + (cap == null ? '—' : '¥' + cap.toFixed(5)) + '</td></tr>';
+    }).join('');
+  }
+  function calc() {
+    var box = document.getElementById('optab');
+    var inp = function (k, lab, step, unit) { return '<label class="op-lab">' + lab + '</label><div class="op-row" style="margin:0;align-items:center"><input class="op-in" data-calc="' + k + '" type="number" min="0" step="' + step + '" value="' + CALC[k] + '" style="flex:1"><span style="font-size:12px;color:var(--sub)">' + unit + '</span></div>'; };
+    var inf = CT[5], infCap = inf[3] * (1 - CALC.fee / 100) * (1 - CALC.target / 100) / (inf[2] * 30);
+    box.innerHTML = '<section class="op-card"><h2>會員成本試算器</h2>' +
+      inp('cost', '每次基礎對話成本（人民幣）', '0.0001', '元／次') + inp('use', '平均使用率（用掉每月額度的幾成）', '1', '%') + inp('fee', '支付通道與平台抽成', '0.1', '%') + inp('target', '目標毛利率', '1', '%') +
+      '<p class="op-calc-hl" id="ocap">無垠滿額使用、毛利 ' + CALC.target + '%：每次對話成本要低於 <b>¥' + infCap.toFixed(5) + '</b>（抽成 0%、毛利 60% 時約 ¥0.00199）</p>' +
+      '<div class="op-calc"><table><thead><tr><th>等級</th><th>每天</th><th>每月</th><th>月費</th><th>實收</th><th>成本</th><th>毛利</th><th>毛利率</th><th>滿額毛利率</th><th>目標成本上限</th></tr></thead><tbody id="ocrows">' + calcRows() + '</tbody></table></div>' +
+      '<p style="margin:12px 2px 0;font-size:12px;line-height:1.7;color:var(--sub)"><b>試算假設：</b>只算基礎對話；每月＝每天 × 30；每次對話成本固定（不分回覆長短，長回覆實際扣次較多，等於按次數平均）；使用率對所有等級一樣；實收＝月費 ×（1 − 抽成）；不含日卡、季費年費折扣、額外對話包收入、虹幣聊天、進階模型、語音／視訊、生圖、伺服器與人力成本、退款與稅。紅字＝低於目標毛利率。初見免費，只有成本。</p></section>';
+  }
+  document.addEventListener('input', function (e) {
+    var k = e.target && e.target.getAttribute && e.target.getAttribute('data-calc'); if (!k) return;
+    var v = Number(e.target.value); if (!(v >= 0)) return;
+    CALC[k] = v;
+    var rows = document.getElementById('ocrows'); if (rows) rows.innerHTML = calcRows();
+    var inf = CT[5], cap = inf[3] * (1 - CALC.fee / 100) * (1 - CALC.target / 100) / (inf[2] * 30), hl = document.getElementById('ocap');
+    if (hl) hl.innerHTML = '無垠滿額使用、毛利 ' + CALC.target + '%：每次對話成本要低於 <b>¥' + cap.toFixed(5) + '</b>（抽成 0%、毛利 60% 時約 ¥0.00199）';
+  });
   // ---------- 公告：發布後，使用者登入時會看到沒看過的 ----------
   var NT = [];
   function notices() {

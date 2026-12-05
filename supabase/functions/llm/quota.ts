@@ -1,0 +1,73 @@
+// 餘溫 WARMTH · 對話額度規則（2026-12-05 版）
+// 只放「表」和純函式：index.ts（後端）、測試（quota_test.ts）都用這一份；前端 os/store.js、yw-len.js 的備份表要跟這裡一樣。
+// 要調整額度、換算或價格，只改這個檔案。
+
+// 六級會員每天的基礎對話額度（次）。每月最高＝每天 × MONTH_DAYS。
+export const DAILY: Record<string, number> = { free: 50, lite: 100, plus: 250, premium: 500, pro: 1000, infinity: 2000 };
+export const MONTH_DAYS = 30;
+export const monthlyOf = (tier: string) => (DAILY[tier] ?? DAILY.free) * MONTH_DAYS;
+
+// 收費表（人民幣）：日費（24 小時日卡）、月費、季費、年費
+export const PRICES: Record<string, { day: number; month: number; quarter: number; year: number }> = {
+  free: { day: 0, month: 0, quarter: 0, year: 0 },
+  lite: { day: 3.9, month: 20, quarter: 58, year: 218 },
+  plus: { day: 8.9, month: 48, quarter: 138, year: 518 },
+  premium: { day: 15.9, month: 98, quarter: 278, year: 1058 },
+  pro: { day: 25.9, month: 168, quarter: 478, year: 1818 },
+  infinity: { day: 39.9, month: 298, quarter: 848, year: 3218 },
+};
+
+// 回覆字數 → 扣幾次（上限含）。超過最後一級也算最後一級。
+export const LEN_COST: ReadonlyArray<readonly [number, number]> = [[300, 1], [600, 2], [1000, 3], [2000, 5], [4000, 10], [8000, 20]];
+export function pointsFor(chars: number): number {
+  if (!(chars > 0)) return 0;
+  for (const [max, pts] of LEN_COST) if (chars <= max) return pts;
+  return LEN_COST[LEN_COST.length - 1][1];
+}
+// 選了某個聊天長度：發送前預扣這個長度上限的次數
+export const modePoints = (maxChars: number) => Math.max(1, pointsFor(maxChars));
+// 寫完照實際字數結算：不超過預扣的；一個字都沒寫＝0（全部退回）
+export const settlePoints = (held: number, chars: number) => Math.min(held, pointsFor(chars));
+
+// 額外對話包：只能用「充值虹幣」買（贈送虹幣不能用）；跟每日額度分開記、可累積、不過期、會員到期也保留；不能用在語音／視訊通話
+export const QPACKS = [
+  { sku: "q50", n: 50, rc: 1500, name: "輕量補充包" },
+  { sku: "q100", n: 100, rc: 3000, name: "日常補充包" },
+  { sku: "q300", n: 300, rc: 7500, name: "進階對話包" },
+  { sku: "q500", n: 500, rc: 12500, name: "沉浸對話包" },
+  { sku: "q1000", n: 1000, rc: 25000, name: "深度對話包" },
+  { sku: "q3000", n: 3000, rc: 75000, name: "大型對話包" },
+  { sku: "q5000", n: 5000, rc: 100000, name: "旗艦對話包" },
+] as const;
+export const qpackOf = (sku: string) => QPACKS.find((p) => p.sku === sku) || null;
+
+// 通話（付費虹幣／分鐘起）。會員折扣規則還沒定，這裡只是公告價；通話目前還沒有計費機制。
+export const CALL_RC = { voice: 350, video: 550 } as const;
+
+// 每一級、每一種長度，當天只用這一種時能聊幾句（給商城與試算顯示）
+export const repliesFor = (tier: string, maxChars: number) => Math.floor((DAILY[tier] ?? 0) / modePoints(maxChars));
+
+// 成本試算（營運後台也有一份一樣的算法）：每次基礎對話成本 cost（元）、使用率 use（0～1）、抽成 fee（0～1）
+export function margin(tier: string, cost: number, use: number, fee: number) {
+  const rev = PRICES[tier].month * (1 - fee), spend = monthlyOf(tier) * use * cost;
+  return { rev, spend, left: rev - spend, rate: rev > 0 ? (rev - spend) / rev : 0 };
+}
+// 滿額使用時，要維持 target 毛利，每次對話成本的上限
+export const costCap = (tier: string, target: number, fee = 0) => PRICES[tier].month * (1 - fee) * (1 - target) / monthlyOf(tier);
+
+// 虹幣兌換對話：每日額度和額外對話額度都用完後，使用者確認才用虹幣逐則付（不自動扣）。
+// 可以用贈送虹幣（先扣贈送、再扣充值，見 warmth_coins_spend）。每則先扣這個模式的價格，寫完照實際字數退回多的。
+// epic（超長篇）沒有公布價格：暫定比照長篇 × 2。
+export const COIN_PER_REPLY: Record<string, number> = { minimal: 30, short: 50, daily: 70, detailed: 100, immersive: 150, story: 300, novel: 600, epic: 1200 };
+export const RC_PER_CNY = 500;                                         // 1 元＝500 虹幣（跟對話包價格一致）
+
+// 扣費順序：每日額度 → 額外對話額度 → 虹幣逐則兌換（要使用者確認）
+
+// 新人見面禮「HELLO WARMTH · 新人見面禮」：每個新帳號一次
+// coins＝贈送虹幣（不能買額外對話包、不能提現、不能用在正式通話；可以用在虹幣兌換對話與商城）；
+// chats＝直接進額外對話額度；voiceSec／videoSec＝免費通話秒數（通話計費時先扣）；badge＝新人紀念徽章（warmth_entitlements 的 sku）
+export const WELCOME = { title: "HELLO WARMTH · 新人見面禮", coins: 18000, chats: 30, voiceSec: 60, videoSec: 60, badge: "badge-hello" } as const;
+// 見面禮能聊幾次（給畫面顯示）：每種模式用贈送虹幣能兌換幾則
+export const welcomeChats = (coins: number, mode: string) => Math.floor(coins / (COIN_PER_REPLY[mode] || COIN_PER_REPLY.daily));
+// 新人第一天能聊幾次日常對話：虹幣兌換＋額外對話＋每日免費
+export const firstDayDaily = (coins = WELCOME.coins as number, chats = WELCOME.chats as number) => welcomeChats(coins, "daily") + chats + Math.floor(DAILY.free / modePoints(300));

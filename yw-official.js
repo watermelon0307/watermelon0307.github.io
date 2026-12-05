@@ -3,7 +3,7 @@
      App 後端把官方當成一個 OpenAI 相容的服務商（金鑰欄位只是佔位字），真正的身分由這裡補上。
    - 額度用完（402）時跳一次提示，帶到「餘溫商城」。
    - 新帳號還沒有任何對話模型時，自動加上「餘溫官方」並設為預設（後端有設定好才加；使用者自己接的模型不會被換掉）。
-   - window.YWOfficial：is(url)、base、quota(force)、plans()、order(kind, sku)、orders()、status()、wallet(n)、tasks()、claimTask(id)、usage（最近一次回應帶回來的用量） */
+   - window.YWOfficial：is(url)、base、quota(force)、plans()、order(kind, sku)、orders()、status()、wallet(n)、tasks()、claimTask(id)、usageInfo()、buyQpack(sku, ref)、usage（最近一次回應帶回來的用量） */
 (function () {
   'use strict';
   if (window.YWOfficial) return;
@@ -44,6 +44,27 @@
     });
     return new Response(r.body.pipeThrough(ts), { status: r.status, statusText: r.statusText, headers: r.headers });
   }
+  // 用額度聊的這句：串流最後有一行 ": warmth-pts 實扣 退回 來源"（day＝每日額度、pack＝額外對話包），照實際字數結算後更新用量
+  function watchPts(r) {
+    if (!r.body || !r.headers.get('x-warmth-settle') || !window.TransformStream) return r;
+    var dec = new TextDecoder(), tail = '';
+    var ts = new TransformStream({
+      transform: function (chunk, ctl) { ctl.enqueue(chunk); try { tail = (tail + dec.decode(chunk, { stream: true })).slice(-200); } catch (e) { /* 略過 */ } },
+      flush: function () {
+        var m = /: warmth-pts (\d+) (\d+) (\w+)/.exec(tail); if (!m) return;
+        var due = +m[1], back = +m[2], src = m[3];
+        if (state.usage) {
+          state.usage.cost = due; state.usage.src = src;
+          if (src === 'day') state.usage.used = Math.max(0, state.usage.used - back);
+          else if (state.usage.pack != null) state.usage.pack += back;
+          if (state.quota && state.quota.used && src === 'day') state.quota.used[state.usage.cat] = state.usage.used;
+          if (state.quota && src === 'pack' && state.usage.pack != null) state.quota.pack = state.usage.pack;
+          emit('yw-official-usage', state.usage);
+        }
+      }
+    });
+    return new Response(r.body.pipeThrough(ts), { status: r.status, statusText: r.statusText, headers: r.headers });
+  }
   window.fetch = function (input, init) {
     var url = typeof input === 'string' ? input : (input && input.url) || '';
     if (!is(url)) return nativeFetch(input, init);
@@ -55,11 +76,13 @@
       function handle(r, again) {
         var used = r.headers.get('x-warmth-used');
         if (used != null) {
-          state.usage = { cat: r.headers.get('x-warmth-cat'), used: +used, limit: +r.headers.get('x-warmth-limit'), cost: +r.headers.get('x-warmth-cost'), at: Date.now() };
+          var pk = r.headers.get('x-warmth-pack');
+          state.usage = { cat: r.headers.get('x-warmth-cat'), used: +used, limit: +r.headers.get('x-warmth-limit'), cost: +r.headers.get('x-warmth-cost'), src: r.headers.get('x-warmth-src') || 'day', pack: pk == null ? null : +pk, at: Date.now() };
+          if (state.quota && state.usage.pack != null) state.quota.pack = state.usage.pack;
           if (state.quota && state.quota.used) state.quota.used[state.usage.cat] = state.usage.used;
           emit('yw-official-usage', state.usage);
         }
-        if (r.status !== 402) return watchRc(r);
+        if (r.status !== 402) return r.headers.get('x-warmth-settle') ? watchPts(r) : watchRc(r);
         return r.clone().json().then(function (j) {
           var offer = j && j.warmth && j.warmth.pay;
           // 免費額度用完、但可以用虹幣：問使用者；同意就把同一句帶著 pay 重送一次，聊天不中斷
@@ -178,6 +201,8 @@
     wallet: function (n) { return api('/wallet' + (n ? '?limit=' + n : '')); },
     limits: function (b) { return b ? api('/limits', { body: b }) : api('/limits'); },
     welcome: function () { return api('/welcome', { body: {}, headers: devHeader() }); },
+    usageInfo: function () { return api('/usage'); },                                          // 用量查詢：{ today, month, pack, recent, packTx, callFree, dayRcCap, rcToday, ready }
+    buyQpack: function (sku, ref) { return api('/qpack/buy', { body: { sku: sku, ref: ref } }).then(function (r) { state.quotaAt = 0; return r; }); },   // 用充值虹幣買額外對話包（ref：按一次產生一個，重送不會重買）
     tasks: function () { return api('/tasks'); },                                              // 每日任務：{ day, left, tasks: [{ id, title, reward, progress, goal, state }] }
     claimTask: function (id) { return api('/tasks/claim', { body: { id: id }, headers: devHeader() }); },            // 領任務獎勵（贈送虹幣）：{ ok, reward, coins, paid, bonus, day, left, tasks }
     redeem: function (sku) { return api('/redeem', { body: { sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },

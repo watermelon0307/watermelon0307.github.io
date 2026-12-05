@@ -309,7 +309,8 @@
           }
           if (LN && OFF && OFF.base && !v.chips.some(function (c) { return c && c.__len; })) {
             var cl = LN.by(LN.get());
-            v.chips = [{ __len: true, name: cl.name + ' · ' + cl.rc + ' RC', ic: 'M5 7.5h14M5 12h10M5 16.5h6', icD: 'block', icC: '#5B7FD1', run: function () { LN.sheet(); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
+            // 發送前預估：這個長度在額度內最多扣幾次（寫完照實際字數結算）
+            v.chips = [{ __len: true, name: cl.name + ' · ' + (LN.pts ? '預估 ≤' + LN.pts(cl) + ' 次' : cl.rc + ' RC'), ic: 'M5 7.5h14M5 12h10M5 16.5h6', icD: 'block', icC: '#5B7FD1', run: function () { LN.sheet(); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
           }
           // 「請 TA 唱歌」「一起看影片」不放在快捷鈕（使用者要求拿掉；唱歌、一起看還是可以從資料卡、加號面板或直接說）
           // Live2D 形象不再單獨開一頁：直接在視覺小說模式裡站上舞台（vn.js）
