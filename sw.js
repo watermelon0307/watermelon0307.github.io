@@ -48,6 +48,8 @@ const SHELL_LIST = [
   "os/chat-menu.css", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js", "os/ocr.js",
   "os/chat-plus.js", "os/stk-plus.js", "os/char-plus.js", "os/favorites.js", "os/chat-menu.js", "os/chat-fav-lite.js", "os/char-lib.js", "os/char-lib-ui.js", "os/chat-voice.js", "os/chat-voice.css", "os/vn.js", "os/vn.css", "os/state-engine.js",
   "os/Moments.dc.html", "os/skin/Moments.css",
+  // 內建輸入法的程式（很小）；詞庫與筆畫資料不在這裡——第一次選到那個輸入法才下載，由 os/ime/ime.js 自己存在 yw-ime-data
+  "os/ime/ime.js", "os/ime/zh.js", "os/ime/ja.js", "os/ime/ko.js", "os/ime/hw.js",
   "os/Connect.html", "os/connect.css", "os/connect.js", "os/mcp.js", "os/mcp-cards.js", "os/MCP.html",   // 萬物互聯（MCP 工作台；MCP.html 只剩轉址）
   "os/Creator.html", "os/creator.css", "os/creator.js", "os/market-settle.js",   // 創作者收益（創作者商城分潤）
   // 個人頁的徽章（新人見面禮送的紀念徽章）
