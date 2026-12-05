@@ -437,12 +437,440 @@
     return out;
   }
 
+  // =====================================================================
+  // ---------- 5. 人設貼合與記憶品質（ywMind.pm）----------
+  // 一樣全部是純計算。index.app.js 的「ywPM」黏合區塊會呼叫這些函式：
+  //   - sheet：把角色資料（含建立時填的那段 systemExtra 文字）整理成一張說話規則表
+  //   - anchor：回覆前的一小段提醒，放在聊天紀錄之後（長聊天時口吻比較不會跑掉）
+  //   - fixLine / check：輸出的便宜檢查；能就地修的就修（markdown、禁用詞、emoji、括號動作、簡體字…）
+  //   - 記憶：時間錨點、秘密過濾、會變的事實（住哪、做什麼工作）新的取代舊的、近似重複、挑選、長期輪廓、每日摘要
+  // =====================================================================
+  var WD = ['日', '一', '二', '三', '四', '五', '六'];
+  function weekStart(t) { var d = new Date(startOfDay(t)); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); }
+  // 相對時間（以 now 那天為準）：今天、昨天、前天、這週三、上週三、3 週前、2 個月前、1 年前
+  function relDay(at, now) {
+    at = num(at, 0); now = num(now, Date.now());
+    if (!at) return '';
+    var d = Math.round((startOfDay(now) - startOfDay(at)) / DAY);
+    if (d < 0) return d === -1 ? '明天' : d === -2 ? '後天' : (-d) + ' 天後';
+    if (d === 0) return '今天';
+    if (d === 1) return '昨天';
+    if (d === 2) return '前天';
+    var wd = WD[new Date(at).getDay()], ws = weekStart(now), wa = weekStart(at);
+    if (wa === ws) return '這週' + wd;
+    if (Math.round((ws - wa) / DAY) === 7) return '上週' + wd;
+    if (d < 30) return Math.round(d / 7) + ' 週前';
+    if (d < 365) return Math.max(1, Math.round(d / 30.4)) + ' 個月前';
+    return Math.round(d / 365) + ' 年前';
+  }
+  // 記憶上的時間戳：存的是絕對時間，給模型看時才換成「12/2，這週三」（同一年不寫年份）
+  function stamp(at, now) {
+    at = num(at, 0); now = num(now, Date.now());
+    if (!at) return '';
+    var d = new Date(at), y = new Date(now).getFullYear() === d.getFullYear() ? '' : d.getFullYear() + '/';
+    return y + (d.getMonth() + 1) + '/' + d.getDate() + '，' + relDay(at, now);
+  }
+  // 一條回憶在提示詞裡的樣子。過去式的（已經改變或已經有結果）會標出來；兩週以前寫的狀態改說「當時」，免得把舊狀態當成現在。
+  function memLine(m, now, prefix) {
+    var at = num(m.createdAt, now), old = now - at > 14 * DAY, st = str(m.state).trim();
+    var tail = m.resolved ? '（過去的事了）' : st ? (old ? '（當時：' + st + '）' : '（現在：' + st + '）') : '';
+    return '- ' + (prefix || '') + '[' + stamp(at, now) + '] ' + str(m.content) + tail;
+  }
+
+  // ---- 秘密：密碼、金鑰、卡號、身分證號不寫進記憶；精確地址和電話只留路名 ----
+  function luhn(d) {
+    var s = 0, alt = false;
+    for (var i = d.length - 1; i >= 0; i--) { var n = +d[i]; if (alt) { n *= 2; if (n > 9) n -= 9; } s += n; alt = !alt; }
+    return s % 10 === 0;
+  }
+  var SECRET = [
+    { k: 'card', re: /(?:\d[ \-]?){12,18}\d/g, ok: function (m) { var d = m.replace(/\D/g, ''); return d.length >= 13 && d.length <= 19 && luhn(d); } },
+    { k: 'key', re: /(?:sk-[A-Za-z0-9_\-]{16,}|sk_(?:live|test)_[A-Za-z0-9]{10,}|AIza[0-9A-Za-z_\-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[abprs]-[A-Za-z0-9\-]{10,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{6,})/g },
+    { k: 'token', re: /(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{32,}/g },
+    { k: 'id', re: /(?:^|[^A-Za-z0-9])([A-Z][12890]\d{8}|\d{17}[\dXx])(?![A-Za-z0-9])/g },
+    { k: 'password', re: /(?:密碼|密码|password|passwd|pwd|PIN\s*碼?|驗證碼|验证码|提款碼)\s*(?:是|為|为|:|：|=|就是|改成)?\s*[「"'“]?[A-Za-z0-9!@#$%^&*_.\-]{4,}/gi },
+    { k: 'address', soft: true, re: /[㐀-鿿]{1,6}(?:路|街|大道)(?:[一二三四五六七八九十\d]+段)?\s*\d+\s*(?:巷\s*\d+\s*(?:弄\s*\d+\s*)?)?號(?:\s*\d+\s*樓)?(?:之\s*\d+)?/g, keep: function (m) { return m.replace(/(?:[一二三四五六七八九十\d]+段)?\s*\d[\s\S]*$/, '') + '（門牌略）'; } },
+    { k: 'phone', soft: true, re: /(?:\+?886[\s\-]?|0)9\d{2}[\s\-]?\d{3}[\s\-]?\d{3}/g, keep: function () { return '（電話略）'; } }
+  ];
+  // → { kinds:[...], hard:是否有不能留的東西, clean:遮掉以後的文字 }
+  function secrets(text) {
+    var t = str(text), kinds = [], hard = false;
+    SECRET.forEach(function (s) {
+      t = t.replace(s.re, function (m) {
+        var hit = s.k === 'id' ? arguments[1] : m;
+        if (s.ok && !s.ok(hit)) return m;
+        if (kinds.indexOf(s.k) < 0) kinds.push(s.k);
+        if (!s.soft) hard = true;
+        return s.keep ? s.keep(hit) : m.replace(hit, '［已略］');
+      });
+    });
+    return { kinds: kinds, hard: hard, clean: t };
+  }
+
+  // ---- 會變的事實：住哪、做什麼工作。只看「對方自己」的事（不是對方的妹妹、朋友…）----
+  var OTHERS = /(媽媽|爸爸|母親|父親|爸媽|哥哥|姊姊|姐姐|弟弟|妹妹|阿嬤|阿公|奶奶|爺爺|外婆|外公|朋友|同事|室友|主管|老闆|同學|男友|女友|男朋友|女朋友|老公|老婆|前任|鄰居|家人|表[哥姊姐弟妹]|堂[哥姊姐弟妹]|學長|學姊|學弟|學妹|小孩|兒子|女兒)/;
+  var SLOT = {
+    location: { re: /(?:搬家?到|搬去|搬來|搬回|住在|住到|現在住|新家在)\s*([㐀-鿿A-Za-z]{2,8})/, change: /搬/, not: /老家|以前住|小時候|曾經住|出差|旅行|旅遊|去玩|飯店|民宿/ },
+    job: { re: /(?:換工作|跳槽|轉職|離職|錄取|面試上|到職|新工作|(?:公司|工作室|店|醫院|學校|銀行|事務所|診所)[^，。]{0,4}(?:當|做|上班|工作|任職)|(?:當|做)[^，。]{0,8}(?:師|員|企劃|設計|工程|業務|老師|主管|經理|店長|編輯|記者|護士))/, change: /換工作|跳槽|轉職|離職|錄取|面試上|新工作|到職|新公司|換到/, not: /打工換宿|想換工作|考慮|如果/ }
+  };
+  // → { slot, value, change } 或 null
+  function slotOf(text) {
+    var t = str(text);
+    if (!/^對方|^你/.test(t)) return null;
+    for (var k in SLOT) {
+      var s = SLOT[k], m = t.match(s.re);
+      if (!m || s.not.test(t)) continue;
+      // 關鍵詞前面出現別人（「對方的妹妹搬到…」）就不是對方自己的事
+      if (OTHERS.test(t.slice(0, m.index))) continue;
+      return { slot: k, value: k === 'location' ? m[1].replace(/(?:了|啦|喔|囉|耶|的)+$/, '') : norm(t), change: s.change.test(t) };
+    }
+    return null;
+  }
+  function samePlace(a, b) { a = norm(a); b = norm(b); return !!a && !!b && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0 || a.slice(0, 2) === b.slice(0, 2)); }
+  // 新的一條和舊的同一格：same（同一件事，不用再記）／replace（舊的變成過去，新的為準）／null（無關）
+  function slotRelation(next, old) {
+    var a = slotOf(next), b = slotOf(old);
+    if (!a || !b || a.slot !== b.slot) return null;
+    if (a.slot === 'location') return samePlace(a.value, b.value) ? 'same' : 'replace';
+    return near(next, old, 0.6) ? 'same' : 'replace';
+  }
+
+  // ---- 近似重複（「珍奶半糖少冰」說了三次）----
+  var ALIAS = [[/珍奶/g, '珍珠奶茶'], [/男友/g, '男朋友'], [/女友/g, '女朋友'], [/手搖(?!飲)/g, '手搖飲'], [/咖啡廳/g, '咖啡店'], [/貓咪/g, '貓'], [/狗狗/g, '狗']];
+  var WEAK = '的了是在也就都和嗎呢吧啊喔哦嗯這那有很要會說又跟把被給她他它我你';
+  var GENERIC = { '喜歡': 1, '最喜': 1, '最愛': 1, '超愛': 1, '討厭': 1, '一定': 1, '一次': 1, '每次': 1, '今天': 1, '昨天': 1, '最近': 1, '現在': 1, '已經': 1, '之前': 1, '以前': 1, '上週': 1, '這週': 1, '下週': 1, '明天': 1, '一直': 1, '一個': 1, '真的': 1, '覺得': 1, '還是': 1, '時候': 1, '常常': 1, '特別': 1, '非常': 1, '重要': 1, '很重': 1, '事情': 1 };
+  function salient(t) {
+    var s = str(t);
+    ALIAS.forEach(function (a) { s = s.replace(a[0], a[1]); });
+    s = s.replace(/對方|（[^）]*）/g, '｜');
+    var out = {}, runs = s.match(/[㐀-鿿]+/g) || [];
+    runs.forEach(function (w) {
+      for (var j = 0; j < w.length - 1; j++) {
+        var b = w.slice(j, j + 2);
+        if (GENERIC[b] || WEAK.indexOf(b[0]) >= 0 || WEAK.indexOf(b[1]) >= 0) continue;
+        out[b] = 1;
+      }
+    });
+    (s.toLowerCase().match(/[a-z0-9]{3,}/g) || []).forEach(function (w) { out[w] = 1; });
+    return Object.keys(out);
+  }
+  // 兩條是不是在講同一件事：重點詞重疊 ≥ at（以短的那條為分母），而且至少共用 3 個
+  function near(a, b, at) {
+    var A = salient(a), B = salient(b);
+    if (A.length < 2 || B.length < 2) return false;
+    var set = {}, n = 0;
+    A.forEach(function (x) { set[x] = 1; });
+    B.forEach(function (x) { if (set[x]) n++; });
+    return n >= 3 && n / Math.min(A.length, B.length) >= (at == null ? 0.5 : at);
+  }
+  // 寫入前的判斷。olds：同一角色現有、沒撤回的記憶（{ id, content, kind, pinned, createdAt, resolved }）
+  // → { action:'add'|'same'|'replace', id?, replace:[被取代的 id], done:[因為這條而有了結果的 id] }
+  var MERGE_KINDS = { preference: 1, fact: 1 };
+  var OUTCOME = /上了|錄取|沒上|落榜|考完|結束了|搞定|過了|沒過|順利|結果|成功|失敗|拿到|收到|有消息|出來了|好了|康復|出院|分手了|和好/;
+  var PENDING = /等|還沒|準備|要去|快要|下週|明天|後天|下個月|結果|考試|面試|約了/;
+  function shared2(a, b) {
+    var A = salient(a), B = {};
+    salient(b).forEach(function (x) { B[x] = 1; });
+    return A.filter(function (x) { return B[x]; });
+  }
+  function writePlan(next, olds) {
+    var out = { action: 'add', replace: [], quiet: [], done: [] }, c = str(next && next.content), kind = str(next && next.kind) || 'event';
+    (olds || []).forEach(function (o) {
+      if (!o || o.retracted || o.card || o.source === 'keep') return;
+      var rel = slotRelation(c, o.content);
+      if (rel === 'same' && out.action === 'add') { out.action = 'same'; out.id = o.id; return; }
+      if (rel === 'replace') {
+        var a = slotOf(c), b = slotOf(o.content);
+        out.replace.push(o.id);
+        if (a && b && a.change && b.change && shared2(c, o.content).length >= 2) out.quiet.push(o.id);
+        return;
+      }
+      if (out.action === 'add' && MERGE_KINDS[kind] && str(o.kind) === kind && near(c, o.content, 0.6)) { out.action = 'same'; out.id = o.id; return; }
+      // 「下週三有面試（還在等）」之後說「面試上了」：舊的那條有了結果，標成過去式
+      if (!o.resolved && OUTCOME.test(c) && (PENDING.test(str(o.state)) || PENDING.test(str(o.content))) && shared2(c, o.content).length >= 1 && num(o.createdAt, 0) <= num(next.at, Infinity)) out.done.push(o.id);
+    });
+    if (out.replace.length && out.action === 'same') { out.replace = out.replace.filter(function (id) { return id !== out.id; }); }
+    if (out.replace.length) out.action = out.action === 'same' ? 'same' : 'replace';
+    return out;
+  }
+
+  // ---- 挑回憶：釘選的最多先帶 pinKeep 條，其餘和一般記憶一起依相關程度排；講同一件事的只留一條 ----
+  // mems：沒撤回的記憶；ranked：rank() 依相關排好的（可以含釘選的）；o：{ limit, pinKeep, fill }
+  function pick(mems, ranked, o) {
+    o = o || {};
+    var limit = Math.max(1, num(o.limit, 6)), pinKeep = Math.max(0, num(o.pinKeep, 0)), fill = Math.max(0, num(o.fill, 2));
+    var live = (mems || []).filter(function (m) { return m && !m.retracted; }), out = [], seen = {};
+    function dup(m) { for (var i = 0; i < out.length; i++) if (near(m.content, out[i].content, 0.5)) return true; return false; }
+    function add(m) { if (seen[m.id] || out.length >= limit) return; if (dup(m)) { seen[m.id] = 1; return; } seen[m.id] = 1; out.push(m); }
+    // 1. 釘選的事實（使用者親手收藏的那句話不算，它會出現在說話範例裡；相關時照樣會被想起）
+    live.filter(function (m) { return m.pinned && m.source !== 'keep' && !m.resolved; })
+      .sort(function (a, b) { return num(b.importance, 3) - num(a.importance, 3) || num(b.createdAt, 0) - num(a.createdAt, 0); })
+      .slice(0, Math.min(pinKeep, Math.max(0, limit - 2))).forEach(add);
+    // 2. 相關的，照排名
+    (ranked || []).forEach(function (m) { if (m && !m.retracted) add(m); });
+    // 3. 還有空位：補重要、沒過期的（不補已經是過去式的和收藏的話）
+    if (out.length < limit && fill > 0) {
+      live.filter(function (m) { return !seen[m.id] && !m.resolved && m.source !== 'keep' && num(m.importance, 3) >= 4; })
+        .sort(function (a, b) { return num(b.importance, 3) - num(a.importance, 3) || num(b.hits, 0) - num(a.hits, 0) || num(b.createdAt, 0) - num(a.createdAt, 0); })
+        .slice(0, Math.min(fill, limit - out.length)).forEach(add);
+    }
+    return out;
+  }
+
+  // ---- 長期輪廓：每回合都帶著的一小段「你一直記得的對方」 ----
+  // mems：沒撤回的記憶；o：{ max 字數, skip 已經出現在回憶裡的文字, sens 敏感詞 regex, hasFacts 已有「已知狀況」區塊 }
+  function short(t, n) { var a = Array.from(str(t).replace(/^對方(的)?/, '').replace(/[。！!]+$/, '')); return a.length > n ? a.slice(0, n - 1).join('') + '…' : a.join(''); }
+  function profile(mems, o) {
+    o = o || {};
+    var max = num(o.max, 240), skip = str(o.skip), sens = o.sens, used = {};
+    var live = (mems || []).filter(function (m) { return m && !m.retracted && !m.resolved && m.source !== 'keep' && !(sens && sens.test(str(m.content))) && skip.indexOf(str(m.content)) < 0; });
+    function newest(slot) { var r = null; live.forEach(function (m) { var s = slotOf(m.content); if (s && s.slot === slot && (!r || num(m.createdAt, 0) > num(r.createdAt, 0))) r = m; }); return r; }
+    var parts = [];
+    if (!o.hasFacts) {
+      var now = ['location', 'job'].map(newest).filter(Boolean);
+      now.forEach(function (m) { used[m.id] = 1; });
+      if (now.length) parts.push('現況：' + now.map(function (m) { return short(m.content, 26); }).join('；'));
+    }
+    var pins = live.filter(function (m) { return !used[m.id] && m.pinned; }).sort(function (a, b) { return num(b.importance, 3) - num(a.importance, 3) || num(b.createdAt, 0) - num(a.createdAt, 0); }).slice(0, 3);
+    pins.forEach(function (m) { used[m.id] = 1; });
+    if (pins.length) parts.push('收藏的事：' + pins.map(function (m) { return short(m.content, 24); }).join('；'));
+    var likes = live.filter(function (m) { return !used[m.id] && m.kind === 'preference' && num(m.importance, 3) >= 3; })
+      .sort(function (a, b) { return num(b.importance, 3) - num(a.importance, 3) || num(b.hits, 0) - num(a.hits, 0) || num(b.createdAt, 0) - num(a.createdAt, 0); });
+    var lk = [];
+    likes.forEach(function (m) { if (lk.length < 4 && !lk.some(function (x) { return near(x.content, m.content, 0.5); })) lk.push(m); });
+    lk.forEach(function (m) { used[m.id] = 1; });
+    if (lk.length) parts.push('喜好與在意的事：' + lk.map(function (m) { return short(m.content, 22); }).join('；'));
+    var ppl = live.filter(function (m) { return !used[m.id] && OTHERS.test(str(m.content)) && /叫|名字|是/.test(str(m.content)) && num(m.importance, 3) >= 3; })
+      .sort(function (a, b) { return num(b.importance, 3) - num(a.importance, 3) || num(b.createdAt, 0) - num(a.createdAt, 0); }).slice(0, 3);
+    ppl.forEach(function (m) { used[m.id] = 1; });
+    if (ppl.length) parts.push('身邊的人：' + ppl.map(function (m) { return short(m.content, 22); }).join('；'));
+    if (!parts.length) return '';
+    var head = '你一直記得的對方（長期記憶，自然地放在心上，不用每次提）：';
+    var body = parts.join('｜');
+    var a = Array.from(body);
+    if (a.length > max) body = a.slice(0, max - 1).join('') + '…';
+    return head + body;
+  }
+
+  // ---- 每日摘要：把每次整理出的「上次聊到」依日期留下來，長聊天時給模型看最近幾天的故事 ----
+  // list：[{ d:'2026-12-4', at, t }]；回傳新的 list（同一天合併、最多留 days 天）
+  function epAdd(list, text, at, o) {
+    o = o || {};
+    var t = str(text).replace(/\s+/g, ' ').trim(), days = num(o.days, 21), per = num(o.perDay, 140);
+    var L = Array.isArray(list) ? list.filter(function (x) { return x && typeof x.t === 'string' && x.d; }).slice() : [];
+    if (!t) return L;
+    var d = dayKey(at), last = L.length ? L[L.length - 1] : null;
+    if (last && last.d === d) {
+      if (last.t.indexOf(t) < 0 && !near(last.t, t, 0.7)) {
+        var merged = last.t + '；' + t, arr = Array.from(merged);
+        // 太長時保留最新的那段（後面的比較完整）
+        last.t = arr.length > per ? '…' + arr.slice(arr.length - per + 1).join('') : merged;
+      }
+      last.at = at;
+    } else L.push({ d: d, at: at, t: Array.from(t).slice(0, per).join('') });
+    return L.slice(-days);
+  }
+  // 給模型看的幾行：不含今天（今天的在聊天紀錄和「上次聊到」裡），最近 n 天、總字數上限
+  function epLines(list, now, o) {
+    o = o || {};
+    var n = num(o.n, 4), max = num(o.chars, 260), today = dayKey(now);
+    var L = (Array.isArray(list) ? list : []).filter(function (x) { return x && x.d !== today && num(x.at, 0) < num(now, Date.now()); }).slice(-n);
+    var lines = L.map(function (x) { var dt = new Date(x.at); return '- ' + (dt.getMonth() + 1) + '/' + dt.getDate() + '（' + relDay(x.at, now) + '）：' + x.t; });
+    while (lines.length > 1 && lines.join('\n').length > max) lines.shift();
+    return lines.length ? '最近幾天聊過的（舊→新）：\n' + lines.join('\n') : '';
+  }
+  // 忘掉一件事時，摘要裡提到它的那幾天也一起拿掉
+  function epForget(list, text) {
+    return (Array.isArray(list) ? list : []).filter(function (x) { return !(x && (dependsOn(x.t, text, '') || near(x.t, text, 0.5))); });
+  }
+
+  // ---- 角色說話規則表 ----
+  var KEYLINE = /^(世界觀|平常的情緒|自己會做的事|社交帳號|核心規則|外文名|國籍|MBTI|多維人格|優點|缺點|恐懼|願望|說話方式|不會用的詞|對話範例|種族|代表物)[：（;；]/;
+  // SillyTavern 角色卡常見的通用指令（英文、跟角色無關）：不要當成角色的核心規則
+  var BOILER = /(\{\{\s*(char|user|original)\s*\}\}|\bnext reply\b|\bfictional (chat|roleplay)\b|\broleplay\b|\brole-?play\b|\bin character\b|\bstay in character\b|\basterisks?\b|\bnarrat|\bitalics?\b|\bwrite (in|at least|one reply|\w+'s)|\bavoid repetition\b|\bnsfw\b|\bparagraphs?\b|\bdo not (write|speak|decide) (for|as)\b|\bdescriptive\b|\bdrive the (plot|story)\b)/i;
+  function boiler(line) {
+    var s = str(line).trim();
+    if (!s) return true;
+    var latin = (s.match(/[A-Za-z]/g) || []).length, han = (s.match(/[㐀-鿿]/g) || []).length;
+    return latin > han * 2 && BOILER.test(s);
+  }
+  var PET = /^(寶貝|寶寶|親愛的?|老婆|老公|甜心|心肝|baby|honey|darling|dear|小可愛|乖乖)$/i;
+  function sheet(data, o) {
+    data = data || {}; o = o || {};
+    var sp = data.speech || {}, ex = str(data.systemExtra), lines = ex.split('\n');
+    var out = { name: str(o.name), selfRef: '', emoji: '', action: '', kaomoji: '', banned: [], good: [], bad: [], core: [], speech: '', rest: '', post: str(sp.post).trim().slice(0, 300),
+      fit: sp.fit === 'strict' ? 'strict' : 'standard', length: sp.length || 'short', callUser: str(sp.callUser).trim(), catchphrases: Array.isArray(sp.catchphrases) ? sp.catchphrases.filter(Boolean) : [] };
+    var keep = [], i = 0, cur = null;
+    for (i = 0; i < lines.length; i++) {
+      var L = lines[i], m;
+      if (cur === 'ex') {
+        if (/^（(照這個感覺說|錯誤示範)/.test(L)) { exLine(L); continue; }
+        if (!KEYLINE.test(L) && L.trim() && (out.good.length || out.bad.length)) { var last = out._last; if (last) last.a += '\n' + L.trim(); continue; }
+        cur = null;
+      }
+      if (cur === 'core') {
+        if ((m = L.match(/^\s*\d+[.、]\s*(.+)$/))) { if (!boiler(m[1])) out.core.push(m[1].trim()); continue; }
+        cur = null;
+      }
+      if ((m = L.match(/^說話方式：(.*)$/))) {
+        var s = m[1], parts = s.split('；').filter(function (p) {
+          var q;
+          if ((q = p.match(/^自稱「(.+)」$/))) { out.selfRef = q[1]; return false; }
+          if ((q = p.match(/^emoji：(.+)$/))) { out.emoji = q[1] === '禁用' ? 'off' : q[1] === '大量' ? 'many' : 'natural'; return false; }
+          if ((q = p.match(/^常用顏文字\s*(.+)$/))) { out.kaomoji = q[1].trim(); return false; }
+          if ((q = p.match(/^動作描寫：(.+)$/))) { out.action = q[1] === '關閉' ? 'off' : q[1] === '少量' ? 'few' : 'more'; return false; }
+          return !/^說話風格：自然日常$|^敬語：隨意$|^文字：日常口語$|^訊息形式：自動判斷$/.test(p);
+        });
+        out.speech = parts.join('；');
+        continue;
+      }
+      if ((m = L.match(/^不會用的詞：(.+)$/))) { m[1].split(/[、,，\/／]/).forEach(function (w) { w = w.trim(); if (w && out.banned.indexOf(w) < 0) out.banned.push(w); }); continue; }
+      if (/^對話範例：\s*$/.test(L)) { cur = 'ex'; continue; }
+      if (/^核心規則（[^）]*）：\s*$/.test(L)) { cur = 'core'; continue; }
+      keep.push(L);
+    }
+    function exLine(L) {
+      var bad = /^（錯誤示範/.test(L), body = L.replace(/^（[^）]*）/, '').replace(/^［[^］]*］/, ''), mm = body.match(/^對方：([\s\S]*?)\s*→\s*你：([\s\S]*)$/);
+      if (!mm) return;
+      var e = { q: mm[1].trim(), a: mm[2].trim() };
+      (bad ? out.bad : out.good).push(e); out._last = e;
+    }
+    delete out._last;
+    // 「不會叫你寶貝」這類，也當成禁用詞
+    (Array.isArray(data.neverDo) ? data.neverDo : []).forEach(function (n) {
+      var q = str(n).match(/叫(?:你|對方)「?([^」，。、\s]{1,6})」?$/);
+      if (q && out.banned.indexOf(q[1]) < 0) out.banned.push(q[1]);
+    });
+    var notes = str(sp.notes);
+    if (!out.emoji) out.emoji = /不用 ?emoji/i.test(notes) ? 'off' : /很常用 ?emoji/i.test(notes) ? 'many' : Array.isArray(sp.emojis) && sp.emojis.length ? 'natural' : '';
+    if (!out.action && /不寫括號動作/.test(notes)) out.action = 'off';
+    if (!out.kaomoji) { var k = notes.match(/常用\s*([(（][^)）]{1,12}[)）])/); if (k) out.kaomoji = k[1]; }
+    var rest = keep.join('\n').replace(/^【角色詳細設定（創建時填寫）】\s*/, '').trim();
+    out.rest = rest ? '【角色詳細設定】\n' + rest : '';
+    return out;
+  }
+  // 回覆前的一小段提醒（放在聊天紀錄後面）。o：{ voice, stage, family, crisis, maxChars }
+  var LEN_WORD = { short: '短訊息，一次 2–4 則、每則一行', medium: '一次 1–3 則，每則一兩句', long: '可以打一整段' };
+  function anchor(sh, o) {
+    o = o || {};
+    if (!sh || o.crisis) return '';
+    var p = [];
+    var who = '你是' + sh.name + (o.voice ? '：' + o.voice : '');
+    p.push(who);
+    if (sh.selfRef) p.push('自稱「' + sh.selfRef + '」');
+    if (LEN_WORD[sh.length]) p.push(LEN_WORD[sh.length]);
+    if (sh.catchphrases.length) p.push('口頭禪偶爾用（' + sh.catchphrases.slice(0, 3).join('／') + '），不要每句塞');
+    if (sh.banned.length) p.push('不說：' + sh.banned.slice(0, 6).join('、'));
+    if (sh.emoji === 'off') p.push('不用 emoji');
+    if (sh.action === 'off') p.push('不寫括號動作或旁白');
+    if (sh.callUser) p.push('叫對方「' + sh.callUser + '」');
+    if (o.family) p.push('你們是家人（' + o.family + '），只用家人的方式相處');
+    else if (o.stage) p.push('現在的關係：' + o.stage);
+    if (sh.post) p.push(sh.post.replace(/\s+/g, ' ').slice(0, 120));
+    var s = '（回覆前提醒：' + p.join('。') + '。照你自己的口吻接著回，不要提到這段提醒。）';
+    var a = Array.from(s), max = num(o.maxChars, 220);
+    return a.length > max ? a.slice(0, max - 2).join('') + '。）' : s;
+  }
+
+  // ---- 輸出的便宜檢查與就地修正 ----
+  var ASSIST_ID = /(作為|身為)(一個|一名)?\s*(AI|ＡＩ|人工智慧|人工智能|語言模型|语言模型|AI ?助手|虛擬助理)|我(只)?是(一個|一款)?\s*(AI|ＡＩ|人工智慧|人工智能|語言模型|语言模型|聊天機器人|虛擬助理|AI ?助手)/;
+  var ASSIST_SVC = /有什麼(我)?(可以|能)(幫|为|為|帮)(你|您)|有什么(我)?可以帮|還有(什麼|其他)(問題|需要)(嗎|的話)|希望(這|以上|我的回答)?(對你|对你)?有(所)?幫助|如果(你|您)還有(其他|任何)(問題|疑問)|請隨時(告訴|問)我|很高興(能)?為(你|您)(服務|解答)/;
+  var ASSIST = new RegExp(ASSIST_ID.source + '|' + ASSIST_SVC.source);
+  // 虛擬角色（數位生命）可以承認自己是 AI，只檢查客服腔
+  function assistRe(virtual) { return virtual ? ASSIST_SVC : ASSIST; }
+  var MD_LINE = /^\s*(?:#{1,6}\s+|[-*•・]\s+|\d{1,2}[.)、]\s+|>\s+)/;
+  var KAO = /[´｀`ω▽∀・ﾟ°дД≧≦＞＜><^_~;；ﾉ‿◕•̀́︿﹏｡゜○●◎☆★♪♡╯╰□┐┌ε∩∪⌒ˇ・ー\-=+*o0OxX]/;
+  var S2T = (function () {
+    var p = '这這们們个個说說话話时時么麼没沒还還吗嗎会會对對来來为為过過现現样樣点點爱愛欢歡觉覺应應该該让讓头頭东東见見电電车車问問题題间間门門开開关關长長气氣动動机機学學实實体體难難边邊两兩给給经經认認识識谁誰饭飯钱錢买買卖賣错錯帮幫别別听聽讲講写寫读讀书書记記忆憶梦夢线線级級场場岁歲广廣乐樂节節热熱万萬与與业業丢丟严嚴临臨丽麗举舉义義习習乡鄉乱亂亚亞产產亲親亿億仅僅从從价價众眾优優伤傷侣侶俩倆债債兰蘭兴興养養冻凍净淨凉涼减減凤鳳凭憑击擊刘劉则則刚剛创創剧劇劝勸办辦务務劳勞势勢区區医醫华華单單卫衛却卻厅廳压壓厌厭县縣参參双雙变變号號叹嘆吓嚇启啟员員响響唤喚团團园園围圍图圖圆圓圣聖坏壞块塊坚堅垫墊处處备備够夠夹夾夺奪奋奮妆妝妇婦妈媽娱娛婴嬰孙孫宁寧宝寶宠寵审審寻尋导導将將尔爾尝嘗层層属屬岛島帅帥师師带帶庄莊庆慶库庫废廢异異弃棄张張弹彈归歸当當录錄彻徹怀懷态態怜憐总總恋戀恶惡恼惱悦悅惊驚惯慣愤憤忧憂战戰户戶扑撲执執扩擴扫掃扬揚护護报報担擔拥擁拦攔择擇挂掛挡擋挤擠挥揮捡撿换換据據损損摆擺摇搖敌敵数數断斷无無旧舊显顯晓曉暂暫术術杀殺杂雜权權条條极極构構标標树樹桥橋检檢欧歐毕畢汇匯汉漢沟溝泪淚洁潔浅淺测測济濟浓濃涨漲渐漸温溫湾灣满滿滚滾灭滅灯燈灵靈灾災烂爛烦煩烧燒爷爺牵牽犹猶独獨猪豬猫貓环環画畫疗療疯瘋盖蓋盘盤着著码碼确確礼禮离離种種积積称稱稳穩穷窮笔筆签簽简簡紧緊红紅约約纪紀纯純纸紙练練组組细細织織终終绍紹结結绕繞络絡绝絕统統继繼续續维維绿綠缓緩编編缘緣网網罗羅职職联聯聪聰肤膚胜勝脑腦脚腳艺藝苏蘇药藥获獲营營蓝藍虑慮虽雖补補装裝观觀规規视視览覽触觸计計订訂讨討训訓议議讯訊许許论論设設访訪证證评評诉訴词詞译譯试試诗詩诚誠询詢详詳语語误誤请請课課调調谈談谢謝谦謙负負财財责責败敗货貨质質贪貪购購贴貼贵貴费費资資赌賭赏賞赔賠赖賴赚賺赛賽赞讚赠贈赢贏赶趕跃躍轮輪转轉软軟轻輕载載较較辆輛辈輩输輸辞辭达達迁遷迈邁运運进進远遠违違连連迟遲选選递遞遗遺邮郵邻鄰酱醬释釋针針钟鐘钢鋼钥鑰铁鐵银銀链鏈销銷锁鎖锅鍋键鍵镜鏡闪閃闭閉闲閒闷悶闹鬧闻聞阅閱队隊阳陽阴陰阶階际際陆陸陈陳险險随隨隐隱雾霧静靜韩韓页頁顶頂项項顺順须須顾顧顿頓预預领領频頻颜顏风風飞飛饮飲饱飽饼餅馆館驾駕验驗骂罵骗騙骑騎鱼魚鸡雞鸭鴨麦麥龙龍齐齊齿齒适適尽盡历歷呗唄哟喲啰囉发發';
+    var m = {};
+    for (var i = 0; i + 1 < p.length; i += 2) m[p[i]] = p[i + 1];
+    return m;
+  })();
+  var S2T_PRE = [[/头发/g, '頭髮'], [/理发/g, '理髮'], [/发型/g, '髮型'], [/吹发/g, '吹髮']];
+  function toTrad(t) {
+    var s = str(t), hit = 0, i;
+    for (i = 0; i < s.length; i++) if (S2T[s[i]]) { hit++; break; }
+    if (!hit) return s;
+    S2T_PRE.forEach(function (a) { s = s.replace(a[0], a[1]); });
+    var out = '';
+    for (i = 0; i < s.length; i++) out += S2T[s[i]] || s[i];
+    return out;
+  }
+  function isAction(inner) {
+    var s = str(inner), han = (s.match(/[㐀-鿿]/g) || []).length;
+    return han >= 2 && han / Array.from(s).length >= 0.5 && !(s.match(KAO) && han < 3);
+  }
+  var EMOJI = /(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator})(?:️|‍(?:\p{Extended_Pictographic}))*️?/gu;
+  // st：sheet() 的結果，加上 { zh: 角色用中文說話, virtual: 角色是虛擬角色（可以承認自己是 AI） }
+  // → { text, fixed:[...]}；text 為空字串表示這一行整行拿掉
+  function fixLine(line, st) {
+    st = st || {};
+    var t = str(line), fixed = [];
+    function did(k) { if (fixed.indexOf(k) < 0) fixed.push(k); }
+    // markdown 標題整行拿掉（聊天泡泡裡不會有標題）；條列、引用只拿掉符號
+    if (/^\s*#{1,6}\s/.test(t)) return { text: '', fixed: ['markdown'] };
+    if (MD_LINE.test(t)) { t = t.replace(MD_LINE, ''); did('markdown'); }
+    if (/\*\*[^*]+\*\*|__[^_]+__|`[^`]+`/.test(t)) { t = t.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/__([^_]+)__/g, '$1').replace(/`([^`]+)`/g, '$1'); did('markdown'); }
+    // 客服腔：整句拿掉（虛擬角色可以承認自己是 AI，只拿掉客服句）
+    var as = assistRe(st.virtual);
+    if (as.test(t)) {
+      var parts = t.match(/[^。！？!?～~…]+[。！？!?～~…]*|[。！？!?～~…]+/g) || [], keepP = parts.filter(function (p) { return !as.test(p); });
+      t = keepP.join(''); did('assistant');
+    }
+    // 替對方寫動作（「（你笑著點頭）」）一律拿掉
+    var nar = /[（(]\s*(?:你|對方)[^（()）]{0,30}[）)]|\*(?:你|對方)[^*]{0,30}\*/g;
+    if (nar.test(t)) { t = t.replace(nar, ''); did('narrate'); }
+    if (st.action === 'off') {
+      var t2 = t.replace(/[（(]([^（()）]{1,30})[）)]/g, function (m, inner) { return isAction(inner) ? '' : m; }).replace(/\*([^*\n]{1,30})\*/g, function (m, inner) { return isAction(inner) ? '' : m; });
+      if (t2 !== t) { t = t2; did('action'); }
+    }
+    if (st.emoji === 'off') {
+      var t3 = t.replace(EMOJI, '');
+      if (t3 !== t) { t = t3; did('emoji'); }
+    }
+    (st.banned || []).forEach(function (w) {
+      if (!w || t.indexOf(w) < 0) return;
+      var rep = PET.test(w) && st.callUser && st.callUser !== w ? st.callUser : '';
+      t = t.split(w).join(rep);
+      if (rep) t = t.split(rep + rep).join(rep);
+      did('banned');
+    });
+    if (st.zh) { var t4 = toTrad(t); if (t4 !== t) { t = t4; did('script'); } }
+    if (fixed.length) {
+      t = t.replace(/[（(]\s*[）)]/g, '').replace(/^[\s，,、；;]+/, '').replace(/[ \t]{2,}/g, ' ').trim();
+      if (!/[\p{L}\p{N}]/u.test(t) && !KAO.test(t)) t = '';
+    }
+    return { text: t, fixed: fixed };
+  }
+  // 整則回覆的檢查（給「嚴格」模式決定要不要重寫一次）：只列就地修不好的問題
+  var MAXC = { short: 90, medium: 180, long: 600 };
+  function check(text, st) {
+    st = st || {};
+    var t = str(text), out = [];
+    var latin = (t.match(/[A-Za-z]/g) || []).length, han = (t.match(/[㐀-鿿]/g) || []).length;
+    if (st.zh && latin >= 16 && latin > han * 1.5) out.push('english');
+    if (assistRe(st.virtual).test(t)) out.push('assistant');
+    if (t.split('\n').filter(function (l) { return MD_LINE.test(l); }).length >= 2) out.push('markdown');
+    if (/[（(]\s*(?:你|對方)[^（()）]{0,30}[）)]/.test(t)) out.push('narrate');
+    var body = t.replace(/\[\[[^\]]*\]\]/g, '');
+    if (Array.from(body.replace(/\s/g, '')).length > (MAXC[st.length] || 180) * 2) out.push('long');
+    return out;
+  }
+  var CHECK_WORD = { english: '突然整段用英文', assistant: '像客服或 AI 助手在說話', markdown: '用了條列或標題', narrate: '替對方寫了動作', long: '太長了' };
+  function checkNote(list) { return (list || []).map(function (k) { return CHECK_WORD[k] || k; }).join('、'); }
+
+  var pm = {
+    relDay: relDay, stamp: stamp, memLine: memLine, secrets: secrets, slotOf: slotOf, slotRelation: slotRelation, salient: salient, near: near, writePlan: writePlan,
+    pick: pick, profile: profile, epAdd: epAdd, epLines: epLines, epForget: epForget, sheet: sheet, anchor: anchor, boiler: boiler, toTrad: toTrad, fixLine: fixLine, check: check, checkNote: checkNote
+  };
+
   var api = {
     v: 1, norm: norm, terms: terms, findQuote: findQuote,
     candidates: candidates, candidateBlock: candidateBlock, parseCorrections: parseCorrections, dependsOn: dependsOn, fixNote: fixNote, FIX_WORD: FIX_WORD,
     rank: rank, budgetRecall: budgetRecall,
     loops: loops, loopLines: loopLines, parseLoop: parseLoop,
-    bondInit: bondInit, bondSeed: bondSeed, bondValid: valid, bondDecay: bondDecay, appraise: appraise, bondAdvance: bondAdvance, bondNote: bondNote, bondView: bondView
+    bondInit: bondInit, bondSeed: bondSeed, bondValid: valid, bondDecay: bondDecay, appraise: appraise, bondAdvance: bondAdvance, bondNote: bondNote, bondView: bondView,
+    pm: pm
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.ywMind = api;
