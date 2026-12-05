@@ -1178,6 +1178,8 @@
       S2.cancel();
       var u = new SpeechSynthesisUtterance(d.opening.trim().split('\n')[0] || ('你好，我是' + (d.name || '你的新朋友') + '。'));
       u.lang = d.voiceLang || 'zh-TW'; u.rate = +d.rate || 1; u.pitch = +d.pitch || 1;
+      var N = null; try { N = window.top.YWSay || null; } catch (e) { N = null; }
+      if (N && N.fit) N.fit(u, { who: { gender: d.gender }, voices: S2.getVoices ? S2.getVoices() : [] });   // 跟聊天時一樣挑聲音，試聽到的就是之後聽到的
       S2.speak(u);
     } catch (e) { toast('沒辦法試聽'); }
   }

@@ -1750,8 +1750,11 @@
       var u = new SpeechSynthesisUtterance(text);
       u.lang = vo.language || 'zh-TW'; u.rate = clamp(+vo.rate || 1, 0.5, 2); u.pitch = clamp(+vo.pitch || 1, 0, 2);
       var vs = []; try { vs = S.getVoices() || []; } catch (e) { vs = []; }
-      var pick = vs.filter(function (x) { return vo.browserVoice && x.name === vo.browserVoice; })[0] || vs.filter(function (x) { return x.lang === u.lang; })[0] || vs.filter(function (x) { return /^zh/i.test(x.lang); })[0];
+      var pick = vs.filter(function (x) { return vo.browserVoice && x.name === vo.browserVoice; })[0], N = null;
+      try { N = T && T.YWSay ? T.YWSay : null; } catch (e) { N = null; }
       if (pick) u.voice = pick;
+      // 沒選裝置聲音：挑最自然、同一種中文、同性別的聲音（外殼的 YWSay）；拿不到就照舊
+      if (N && N.fit) N.fit(u, { who: ch, voices: vs }); else if (!pick) { pick = vs.filter(function (x) { return x.lang === u.lang; })[0] || vs.filter(function (x) { return /^zh/i.test(x.lang); })[0]; if (pick) u.voice = pick; }
       u.onend = u.onerror = function () { if (h.mouth) { try { h.mouth.stop(); } catch (e) { /* 略過 */ } } end(); };
       h.sys = true;
       h.mouth = l2dMouth(line.speaker, { text: text });

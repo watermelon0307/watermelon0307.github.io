@@ -1386,7 +1386,9 @@
       var wd = setTimeout(end, 5000 + text.length * 380);
       var nb = { ko: 'ko-KR', ja: 'ja-JP', en: 'en-US', yue: 'zh-HK', fr: 'fr-FR', es: 'es-ES' }[nlCode()];
       u.lang = nb || v.language || 'zh-TW'; u.rate = +v.rate || 1; u.pitch = +v.pitch || 1;
-      var pick = (window.speechSynthesis.getVoices() || []).filter(function (x) { return x.name === v.browserVoice; })[0]; if (pick) u.voice = pick;
+      var vs = window.speechSynthesis.getVoices() || [], pick = vs.filter(function (x) { return x.name === v.browserVoice; })[0], N = null; if (pick) u.voice = pick;
+      try { N = window.top.YWSay || null; } catch (e) { N = null; }
+      if (N && N.fit) N.fit(u, { who: S.ch, voices: vs });   // 沒選裝置聲音：挑最自然、同性別的那個；數字、符號整理成念得出來的樣子
       u.onend = u.onerror = end;
       VO.utt = u;   // 留著，不然有些瀏覽器唸到一半就被回收、收不到結束事件
       window.speechSynthesis.speak(u);

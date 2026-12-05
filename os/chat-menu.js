@@ -254,7 +254,10 @@
         // 只說原文的角色：用那個語言的系統語音念原文（字幕不念）
         var nl = nlOf(ch), u = new SpeechSynthesisUtterance(text); u.lang = (nl && nl.bcp) || vo.language || 'zh-TW'; u.rate = +vo.rate || 1; u.pitch = +vo.pitch || 1;
         var vs = window.speechSynthesis.getVoices() || [], pre = u.lang.slice(0, 2).toLowerCase();
-        var v = vs.filter(function (x) { return x.name === vo.browserVoice && (!nl || String(x.lang).toLowerCase().indexOf(pre) === 0); })[0] || (nl ? vs.filter(function (x) { return String(x.lang).toLowerCase().indexOf(pre) === 0; })[0] : null); if (v) u.voice = v;
+        var v = vs.filter(function (x) { return x.name === vo.browserVoice && (!nl || String(x.lang).toLowerCase().indexOf(pre) === 0); })[0], N = null; if (v) u.voice = v;
+        try { N = window.top.YWSay || null; } catch (e) { N = null; }
+        // 沒選裝置聲音：挑最自然、同一種語言、同性別的聲音（外殼的 YWSay）；拿不到就照舊
+        if (N && N.fit) N.fit(u, { who: ch, voices: vs }); else if (!v && nl) { v = vs.filter(function (x) { return String(x.lang).toLowerCase().indexOf(pre) === 0; })[0]; if (v) u.voice = v; }
         window.speechSynthesis.speak(u);
       };
       if (!ch || vo.provider === 'browser') { browser(); return; }

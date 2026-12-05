@@ -9,7 +9,7 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const LANGS = [["zh-TW","中文（台灣）"],["zh-CN","中文（普通話）"],["zh-HK","中文（廣東話）"],["ja","日本語"],["en","English"],["ko","한국어"]];
   const PREVIEWS = {"zh-TW":"早安，今天會是怎樣的一天呢。","zh-CN":"早安，今天会是怎样的一天呢。","zh-HK":"早晨，今日會係點嘅一日呢。","ja":"おはよう。今日はどんな一日になるかな。","en":"Good morning. I wonder what today will bring.","ko":"좋은 아침이에요. 오늘은 어떤 하루가 될까요."};
-  const SLIDERS = [["stability","穩定度",.4],["similarity","相似度",.85],["style","表現力",.35]];
+  const SLIDERS = [["stability","穩定度",.45],["similarity","相似度",.8],["style","表現力",.2]];   // 預設跟後端一樣（中文對話念起來比較自然的一組）
   const dirty = {};   // 只合併使用者實際改過的欄位
   let routeId = null; // 編輯頁的角色 id（新建頁為 null）
 
@@ -77,7 +77,8 @@
       const text = $(`[data-ywvf-preview]`, card)?.value.trim() || PREVIEWS[lang] || PREVIEWS["zh-TW"];
       const u = new SpeechSynthesisUtterance(text); u.lang = lang;
       const vs = speechSynthesis.getVoices().filter(v => v.lang?.toLowerCase().startsWith(lang.split("-")[0]));
-      if (vs[0]) u.voice = vs[0];
+      // 跟聊天時一樣挑最自然、同一種語言的聲音（YWSay）；沒載到就照舊挑第一個
+      if (window.YWSay && window.YWSay.fit) window.YWSay.fit(u); else if (vs[0]) u.voice = vs[0];
       speechSynthesis.cancel(); speechSynthesis.speak(u);
       b.textContent = "播放中…"; u.onend = u.onerror = () => { b.textContent = "▶ 用瀏覽器語音試聽"; };
     });

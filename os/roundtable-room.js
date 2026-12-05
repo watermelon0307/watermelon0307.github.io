@@ -444,8 +444,11 @@
         try {
           var u = new SpeechSynthesisUtterance(text);
           u.lang = vc.language || 'zh-TW'; u.rate = vc.rate || 1; u.pitch = vc.pitch || 1; u.volume = P.voiceVol;
-          var vs = speechSynthesis.getVoices() || [], pick = vs.filter(function (v) { return vc.browserVoice && v.name === vc.browserVoice; })[0] || vs.filter(function (v) { return /zh[-_](TW|Hant)/i.test(v.lang); })[0] || vs.filter(function (v) { return /^zh/i.test(v.lang); })[0];
+          var vs = speechSynthesis.getVoices() || [], pick = vs.filter(function (v) { return vc.browserVoice && v.name === vc.browserVoice; })[0], N = null;
+          try { N = window.top.YWSay || null; } catch (e) { N = null; }
           if (pick) u.voice = pick;
+          // 沒選裝置聲音：挑最自然、同一種中文、同性別的聲音（外殼的 YWSay）；拿不到就照舊
+          if (N && N.fit) N.fit(u, { who: c, voices: vs }); else if (!pick) { pick = vs.filter(function (v) { return /zh[-_](TW|Hant)/i.test(v.lang); })[0] || vs.filter(function (v) { return /^zh/i.test(v.lang); })[0]; if (pick) u.voice = pick; }
           var started = false;
           u.onstart = function () { started = true; };
           u.onend = fin; u.onerror = fin;

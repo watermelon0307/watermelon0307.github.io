@@ -201,14 +201,14 @@
   function say(text, voice, charId) {
     if (!text) return Promise.resolve();
     var VO = cloudVoice(charId);
-    if (!VO) return browserSay(text, voice);
+    if (!VO) return browserSay(text, voice, charId);
     stopSay();
     var tok = ttsTok = { stop: false, cloud: null };
     tok.cloud = VO.speak({ text: text, characterId: charId, owner: window });
     // 'none'＝雲端聲音沒成功（沒填金鑰、額度用完）：照舊用瀏覽器語音
-    return tok.cloud.done.then(function (r) { tok.cloud = null; if (r === 'none' && !tok.stop && ttsTok === tok) return browserSay(text, voice); });
+    return tok.cloud.done.then(function (r) { tok.cloud = null; if (r === 'none' && !tok.stop && ttsTok === tok) return browserSay(text, voice, charId); });
   }
-  function browserSay(text, voice) {
+  function browserSay(text, voice, charId) {
     var S2 = window.speechSynthesis;
     if (!S2 || typeof SpeechSynthesisUtterance === 'undefined' || !text) return Promise.resolve();
     stopSay();
@@ -221,8 +221,10 @@
         var u = new SpeechSynthesisUtterance(text);
         u.lang = 'zh-TW'; u.rate = (voice && voice.rate) || 1; u.pitch = (voice && voice.pitch) || 1;
         var vs = S2.getVoices ? S2.getVoices() : [];
-        var v = vs.filter(function (x) { return /^zh[-_](TW|HK|Hant)/i.test(x.lang); })[0] || vs.filter(function (x) { return /^zh/i.test(x.lang); })[0];
-        if (v) u.voice = v;
+        var N = null; try { N = window.top.YWSay || null; } catch (e) { N = null; }
+        // 挑最自然、同一種中文、同性別的聲音（外殼的 YWSay；以前會挑到粵語聲音唸國語）；拿不到就照舊
+        if (N && N.fit) N.fit(u, { who: charId ? DATA.chars.filter(function (x) { return x.id === charId; })[0] : null, voices: vs });
+        else { var v = vs.filter(function (x) { return /^zh[-_](TW|HK|Hant)/i.test(x.lang); })[0] || vs.filter(function (x) { return /^zh/i.test(x.lang); })[0]; if (v) u.voice = v; }
         u.onend = fin; u.onerror = fin;
         if (tok.stop) { fin(); return; }
         S2.speak(u);

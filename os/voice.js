@@ -534,6 +534,7 @@
     var vv = (window.speechSynthesis.getVoices() || []).filter(function (x) { return x.name === v.browserVoice; })[0];
     if (vv) u.voice = vv;
     else if ((window.speechSynthesis.getVoices() || []).length && !voicesFor(lang).length) toast('這台裝置沒有「' + langName(lang) + '」的聲音，會用預設的聲音唸。');
+    else { var N = null; try { N = TOP.YWSay || null; } catch (e) { N = null; } if (N && N.fit) N.fit(u, { who: ed && ed.c, voices: window.speechSynthesis.getVoices() || [] }); }   // 沒選：跟聊天時一樣挑，試聽到的就是之後聽到的
     var me = { key: key, st: 'play', speech: true, t0: performance.now(), dur: Math.max(1.5, Array.from(text).length * .2 / (u.rate || 1)) };
     stopPlay(); playing = me;
     u.onend = u.onerror = function () { if (playing === me) stopPlay(); };
@@ -850,9 +851,9 @@
 
     if (p === 'elevenlabs') {
       h += '<div class="gc" style="margin-top:12px"><button type="button" class="vadv-h" data-act="adv" aria-expanded="' + !!ed.adv + '"><span>進階</span>' + I.chev + '</button><div class="vfold' + (ed.adv ? ' open' : '') + '"><div>' +
-        slider('stability', '穩定度', v.stability == null ? .4 : v.stability, 0, 1, 0.05, '多變', '穩定', pct) +
-        slider('similarity', '相似度', v.similarity == null ? .85 : v.similarity, 0, 1, 0.05, '自由', '貼近原聲', pct) +
-        slider('style', '表現力', v.style == null ? .35 : v.style, 0, 1, 0.05, '平實', '誇張', pct) +
+        slider('stability', '穩定度', v.stability == null ? .45 : v.stability, 0, 1, 0.05, '多變', '穩定', pct) +
+        slider('similarity', '相似度', v.similarity == null ? .8 : v.similarity, 0, 1, 0.05, '自由', '貼近原聲', pct) +
+        slider('style', '表現力', v.style == null ? .2 : v.style, 0, 1, 0.05, '平實', '誇張', pct) +
         (v.voiceIdJa
           ? '<div class="vrow plain"><span class="t"><b>說日文時換一個聲音</b><small>已設定</small></span><button type="button" class="vtext" data-act="ja-pick">更換</button><button type="button" class="vtext bad" data-act="ja-clear">移除</button></div>'
           : '<button type="button" class="vrow plain" data-act="ja-pick"><span class="t"><b>說日文時換一個聲音</b><small class="wrap">句子裡有假名時，改用另一個聲音唸</small></span><span class="val act">加入</span>' + I.chev + '</button>') +

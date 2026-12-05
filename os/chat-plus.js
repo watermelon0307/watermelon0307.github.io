@@ -547,8 +547,11 @@
       var vo = (ch && ch.data && ch.data.voice) || {}, u = new SpeechSynthesisUtterance(text);
       u.lang = vo.language || 'zh-TW'; u.rate = Math.max(0.5, Math.min(2, +vo.rate || 1)); u.pitch = Math.max(0, Math.min(2, +vo.pitch || 1));
       var vs = []; try { vs = S.getVoices() || []; } catch (e) { vs = []; }
-      var pick = vs.find(function (v) { return vo.browserVoice && v.name === vo.browserVoice; }) || vs.find(function (v) { return v.lang === u.lang; }) || vs.find(function (v) { return /^zh/i.test(v.lang); });
+      var pick = vs.find(function (v) { return vo.browserVoice && v.name === vo.browserVoice; }), N = null;
+      try { N = window.top.YWSay || null; } catch (e) { N = null; }
       if (pick) u.voice = pick;
+      // 沒選裝置聲音：挑這台裝置最自然、同一種中文、同性別的聲音（外殼的 YWSay；拿不到就照舊挑第一個中文聲音）
+      if (N && N.fit) N.fit(u, { who: ch, voices: vs }); else if (!pick) { pick = vs.find(function (v) { return v.lang === u.lang; }) || vs.find(function (v) { return /^zh/i.test(v.lang); }); if (pick) u.voice = pick; }
       u.onstart = onStart; u.onend = onEnd; u.onerror = onEnd;
       try { S.cancel(); S.speak(u); } catch (e) { onEnd(); }
     }

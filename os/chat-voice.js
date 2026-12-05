@@ -136,9 +136,11 @@
       var vo = voiceCfg(ch), u = new SpeechSynthesisUtterance(text), pre = lang.slice(0, 2).toLowerCase();
       u.lang = lang; u.rate = Math.max(0.5, Math.min(2, +vo.rate || 1)); u.pitch = Math.max(0, Math.min(2, +vo.pitch || 1));
       var vs = []; try { vs = S.getVoices() || []; } catch (e) { vs = []; }
-      var pick = vs.filter(function (v) { return vo.browserVoice && v.name === vo.browserVoice && String(v.lang).toLowerCase().indexOf(pre) === 0; })[0] ||
-        vs.filter(function (v) { return String(v.lang).toLowerCase().indexOf(pre) === 0; })[0];
+      var pick = vs.filter(function (v) { return vo.browserVoice && v.name === vo.browserVoice && String(v.lang).toLowerCase().indexOf(pre) === 0; })[0], N = null;
+      try { N = window.top.YWSay || null; } catch (e) { N = null; }
       if (pick) u.voice = pick;
+      // 沒選裝置聲音（或選的不是這個語言的）：挑最自然、同一種語言、同性別的聲音；拿不到外殼的 YWSay 就照舊挑第一個
+      if (N && N.fit) N.fit(u, { who: ch, voices: vs }); else if (!pick) { pick = vs.filter(function (v) { return String(v.lang).toLowerCase().indexOf(pre) === 0; })[0]; if (pick) u.voice = pick; }
       u.onstart = function () { if (cur && cur.tok === tok) { cur.st = 'play'; refresh(); } };
       u.onend = u.onerror = function () { done(tok); };
       try { S.cancel(); S.speak(u); } catch (e) { done(tok); }

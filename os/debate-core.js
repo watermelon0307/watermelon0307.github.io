@@ -508,7 +508,7 @@
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* 略過 */ }
     TTS.busy = false;
   };
-  function synth(text, voice, tok) {
+  function synth(text, voice, tok, who) {
     return new Promise((resolve) => {
       const S = window.speechSynthesis;
       const est = Math.min(45000, 1500 + (text.length / 4.2) * 1000 / ((voice && voice.rate) || 1));
@@ -522,8 +522,12 @@
         u.rate = clamp(Number(voice && voice.rate) || 1, 0.6, 1.6);
         u.pitch = clamp(Number(voice && voice.pitch) || 1, 0.5, 1.8);
         const vs = S.getVoices ? S.getVoices() : [];
-        const pick = (voice && voice.browserVoice && vs.filter((v) => v.name === voice.browserVoice)[0]) || vs.filter((v) => /^zh(-|_)(TW|HK|Hant)/i.test(v.lang))[0] || vs.filter((v) => /^zh/i.test(v.lang))[0];
-        if (pick) u.voice = pick;
+        const mine = voice && voice.browserVoice && vs.filter((v) => v.name === voice.browserVoice)[0];
+        let N = null; try { N = window.top.YWSay || null; } catch (e) { N = null; }
+        if (mine) u.voice = mine;
+        // 沒選裝置聲音：挑最自然、同一種中文、同性別的聲音（外殼的 YWSay；以前會挑到粵語聲音唸國語）；拿不到就照舊
+        if (N && N.fit) N.fit(u, { who, voices: vs });
+        else if (!mine) { const pick = vs.filter((v) => /^zh(-|_)(TW|HK|Hant)/i.test(v.lang))[0] || vs.filter((v) => /^zh/i.test(v.lang))[0]; if (pick) u.voice = pick; }
         u.onend = fin; u.onerror = fin;
         if (tok.stopped) { fin(); return; }
         S.speak(u);
@@ -580,7 +584,7 @@
         }
       }
       if (tok.stopped || DC.prefs.mute) return;
-      await synth(text, person && person.voice, tok);
+      await synth(text, person && person.voice, tok, person);
     } finally { if (ttsTok === tok) { TTS.busy = false; ttsTok = null; } }
   };
 

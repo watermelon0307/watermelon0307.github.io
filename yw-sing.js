@@ -946,6 +946,8 @@
       try {
         var u = new SpeechSynthesisUtterance(text), v = me.c && me.c.data && me.c.data.voice || {};
         u.lang = v.language || 'zh-TW'; u.rate = clamp(v.rate || 1, 0.6, 1.6);
+        var bv = v.browserVoice && (speechSynthesis.getVoices() || []).filter(function (x) { return x.name === v.browserVoice; })[0]; if (bv) u.voice = bv;
+        if (window.YWSay && window.YWSay.fit) window.YWSay.fit(u, { who: me.c });   // 沒選裝置聲音：挑最自然、同性別的那個
         u.onend = u.onerror = function () { if (S === me) { me.readSys = false; draw(); } };
         speechSynthesis.cancel(); speechSynthesis.speak(u); me.readSys = true;
       } catch (e) { me.readSys = false; }

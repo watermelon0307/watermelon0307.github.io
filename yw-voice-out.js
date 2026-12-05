@@ -35,6 +35,8 @@
      才不會整場沒聲音）。那一句有沒有被平台收下會確認；沒收下（例如滑動後放開手指不算手勢）就留到下一次點擊再試。
    ・要唸的字先清乾淨（YWVoiceOut.clean）：（輕笑）、*嘆氣*、【小聲】、[chuckles]、[[sing:…]]、<break>、表情符號這些是寫給畫面看的，
      不是台詞。speak() 送去合成前會清；各畫面（iframe）交給系統朗讀的字也會先清（包在那個畫面的 speechSynthesis.speak 上）。
+   ・系統朗讀再交給 yw-say.js（YWSay.fit）：數字、時間、電話、顏文字、～整理成念得出來的樣子；那個畫面沒指定聲音的話，
+     替它挑這台裝置最自然的中文聲音（同一種中文、增強版優先；不會把國語台詞交給粵語聲音）。
    ・YWVoiceOut.speak({ text, characterId, owner })：給「本來只會用系統朗讀」的畫面（狼人殺）用角色的雲端聲音說話。
      回報 'played'／'stopped'／'none'；'none'＝這個角色沒有雲端聲音或沒成功，呼叫端照舊用系統朗讀。
      owner 傳呼叫的那個 window：那個畫面被收起來或關掉時會自己停，收著的時候也不會開口。
@@ -55,7 +57,7 @@
   var TP = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
   if (!TP || typeof TP.play !== 'function') return;
 
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var MARK = '__ywVoHook';        // 這個原型／文件已經掛上了
   var KEY = '__ywVo';             // 元素上：正在代播的狀態
   var POOL = 4;                   // 預先啟動的播放器數量（同時代播的上限）
@@ -442,7 +444,12 @@
       if (!SS || own(SS, MARK) || typeof SS.speak !== 'function') return;
       var orig = SS.speak;
       SS.speak = function (u) {
-        try { if (u && u.volume !== 0 && typeof u.text === 'string') { var c = clean(u.text); if (c && c !== u.text) u.text = c; } } catch (e) { /* 略過 */ }
+        try {
+          if (u && u.volume !== 0 && typeof u.text === 'string') {
+            var c = clean(u.text); if (c && c !== u.text) u.text = c;
+            var N = window.YWSay; if (N && N.fit) N.fit(u, { win: win });   // 整理數字與符號；畫面沒指定聲音就挑最自然的（用那個畫面自己的聲音清單）
+          }
+        } catch (e) { /* 略過 */ }
         return orig.apply(SS, arguments);
       };
       Object.defineProperty(SS, MARK, { value: true });
@@ -536,7 +543,8 @@
       text 會先用 clean() 清過（tags: true＝留著方括號的英文語氣標記）；清完沒有字可唸（整句都是舞台指示）回報 'played' */
   function speak(o) {
     o = o || {};
-    var raw = String(o.text == null ? '' : o.text).trim(), text = clean(raw, { tags: !!o.tags }).slice(0, 600), id = o.characterId;
+    var raw = String(o.text == null ? '' : o.text).trim(), N = window.YWSay, text = clean(raw, { tags: !!o.tags }), id = o.characterId;
+    text = N && N.cut ? N.cut(text, 600) : text.slice(0, 600);   // 太長：截在句子結束的地方
     var h = { owner: o.owner || null, stopped: false, el: null, url: '', guard: 0, ducked: false, settle: null, stop: null, ac: null };
     var done = new Promise(function (resolve) {
       var settled = false, startedAt = 0;
