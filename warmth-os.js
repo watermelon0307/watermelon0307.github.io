@@ -95,6 +95,7 @@
     html.classList.remove("wos-boot");
     maybeCreate();
     maybeInstallHint();
+    maybeBeta();
     if (!splash) return;
     const el = splash;
     splash = null;
@@ -291,7 +292,7 @@
     let tries = 0;
     instT = setTimeout(function tryHint() {
       if (++tries > 240) return;
-      if (!visible || html.classList.contains("wos-legacy") || dreamFront || html.classList.contains("wos-dreaming") || wins.length !== 1 || busy > 0 || instSheet) { instT = setTimeout(tryHint, 2500); return; }
+      if (!visible || html.classList.contains("wos-legacy") || dreamFront || html.classList.contains("wos-dreaming") || wins.length !== 1 || busy > 0 || instSheet || betaEl) { instT = setTimeout(tryHint, 2500); return; }
       try { localStorage.setItem(INSTALL_KEY, "shown"); } catch { /* 略過 */ }
       const e2 = installEnv();
       const el = document.createElement("div");
@@ -312,6 +313,66 @@
       requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
       clearTimeout(el._t); el._t = setTimeout(() => { if (instCard === el) closeInstall(); }, 16000);   // 不理它就自己收起來
     }, 4200);
+  }
+
+  // ---------- 內測歡迎卡：登入後第一次回到主畫面時跳一次（每台裝置一次，關掉就不再出現；warmth.beta.welcome.v1） ----------
+  // 只在內測期間（yw-diag.js 的 CHANNEL＝"beta"）。開場、登入、開機遮罩、別的 App、通話、加入主畫面的提示、官方公告都讓它先；
+  // 官方公告（yw-notice.js）登入後會先決定要不要跳，這張等它決定好再看（等不到就 20 秒後照跳，例如沒有官方後端時）。
+  const BETA_KEY = "warmth.beta.welcome.v1";
+  let betaT = 0, betaEl = null, betaClear = 0;
+  const betaDue = () => { try { return !!window.YWDiag && window.YWDiag.channel === "beta" && !localStorage.getItem(BETA_KEY); } catch { return false; } };
+  function maybeBeta() {
+    if (betaT || betaEl || !betaDue()) return;
+    let tries = 0;
+    betaT = setTimeout(function tryBeta() {
+      betaT = 0;
+      if (!betaDue() || ++tries > 480) return;   // 最多看 20 分鐘；下次打開再說
+      let busyNow = !visible || !booted || html.classList.contains("wos-legacy") || html.classList.contains("wos-boot") || dreamFront || html.classList.contains("wos-dreaming") ||
+        wins.length !== 1 || !(wins[0] && wins[0].ready) || busy > 0 || instSheet || instCard || CALL_RE.test(location.hash) || document.hidden ||
+        !!document.querySelector("#ywn, #wos-stuck, #ywlock, .yid-gate, .wos-opening.front");
+      if (!busyNow) { try { const id = window.YowenID, se = id && id.session ? id.session() : null; if (id && !(se && se.id)) busyNow = true; } catch { busyNow = true; } }   // 還沒登入
+      if (busyNow) { betaClear = 0; betaT = setTimeout(tryBeta, 2500); return; }
+      if (!betaClear) betaClear = Date.now();
+      let noticeDone = true;
+      try { noticeDone = !window.YWNotice || !!sessionStorage.getItem("warmth.notice.shown"); } catch { noticeDone = true; }
+      if (!noticeDone && Date.now() - betaClear < 20000) { betaT = setTimeout(tryBeta, 2500); return; }
+      betaSheet();
+    }, 3500);
+  }
+  function betaSheet() {
+    if (betaEl || !layer) return;
+    const el = document.createElement("div");
+    el.className = "wos-inst-wrap wos-beta";
+    el.innerHTML = `<button type="button" class="wos-inst-scrim" data-b="close" aria-label="關閉"></button>` +
+      `<section class="wos-inst-sheet" role="dialog" aria-modal="true" aria-labelledby="wos-beta-h"><i class="wos-inst-grab" aria-hidden="true"></i>` +
+      `<header><img src="icons/apple-touch-icon.png" alt="" width="52" height="52"><div><h2 id="wos-beta-h">歡迎來試餘溫內測版</h2><p>謝謝你願意先用用看</p></div>` +
+      `<button type="button" class="wos-inst-x" data-b="close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>` +
+      `<ol class="wos-inst-steps">` +
+      `<li><b>1</b><span>這是還在做的版本：有些功能還沒接好，也可能出錯。</span></li>` +
+      `<li><b>2</b><span>遇到問題，到「設定」最上面按「回報問題」，會自動附上版本和你剛剛在的畫面。</span></li>` +
+      `<li><b>3</b><span>這次想請你試什麼、哪些是已經知道的問題，都寫在「內測說明」。</span></li></ol>` +
+      `<div class="wos-beta-acts"><button type="button" class="wos-inst-btn" data-b="report">回報問題</button><button type="button" class="wos-inst-btn p" data-b="guide">看內測說明</button></div>` +
+      `<button type="button" class="wos-beta-skip" data-b="close">知道了，先逛逛</button></section>`;
+    const close = () => {
+      try { localStorage.setItem(BETA_KEY, String(Date.now())); } catch { /* 存不了：這次關掉就好 */ }
+      if (betaEl !== el) return;
+      betaEl = null;
+      el.classList.remove("on"); el.classList.add("off");
+      setTimeout(() => el.remove(), 380);
+    };
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-b]");
+      if (!b) return;
+      const k = b.getAttribute("data-b");
+      close();
+      if (k === "report") nav(urlOf("Feedback") + "#bug", {});
+      else if (k === "guide") nav(urlOf("Beta"), {});
+    });
+    el.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+    layer.append(el);
+    betaEl = el;
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+    setTimeout(() => { try { const sh = el.querySelector(".wos-inst-sheet"); sh.setAttribute("tabindex", "-1"); sh.focus({ preventScroll: true }); } catch { /* 略過 */ } }, 380);
   }
 
   // ---------- 版面：手機、平板、電腦都滿版 ----------

@@ -125,6 +125,7 @@
     var h = document.documentElement.classList;
     if (h.contains('wos-boot') || h.contains('wos-dreaming')) return true;          // 開機遮罩、開場動畫
     if (document.getElementById('wos-splash') || document.getElementById('ywlock') || document.querySelector('.wos-opening.front, .yid-gate')) return true;   // ywlock：另一個分頁開著的說明卡
+    if (document.querySelector('.wos-beta')) return true;                            // 內測歡迎卡（warmth-os.js）還開著：等它關掉
     var os = window.WarmthOS;
     if (os && h.contains('wos-on') && os.homeReady === false) return true;           // 主畫面還沒好
     return false;

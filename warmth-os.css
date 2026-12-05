@@ -390,6 +390,12 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 .wos-inst-cx svg { width: calc(var(--u) * 16px); height: calc(var(--u) * 16px); }
 @media (prefers-reduced-motion: reduce) { .wos-inst-sheet, .wos-inst-scrim, .wos-inst-card { transition-duration: .01s !important; } }
 
+/* 內測歡迎卡（warmth-os.js 的 betaSheet）：沿用上面「加入主畫面」說明的底板；平板、電腦上不拉滿整個寬度 */
+.wos-beta-acts { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 10px); margin-top: calc(var(--u) * 16px); }
+.wos-beta-acts .wos-inst-btn { margin-top: 0; }
+.wos-beta-skip { display: block; min-height: calc(var(--u) * 44px); margin: calc(var(--u) * 6px) auto 0; padding: 0 calc(var(--u) * 16px); border: 0; background: none; font: inherit; font-size: calc(var(--u) * 14px); color: var(--wk-ink-2); cursor: pointer; }
+@media (min-width: 600px) { .wos-beta .wos-inst-sheet { left: max(0px, calc(50% - var(--u) * 260px)); right: max(0px, calc(50% - var(--u) * 260px)); } }
+
 /* ── 換場：一片墨色的柔邊幕從側邊掠過，蓋住的瞬間換畫面（warmth-os.js 的 slashFx）── */
 .wos-slash { position: absolute; left: var(--wx, 0px); top: var(--wy, 0px); width: var(--ww, 100%); height: var(--wh, 100%); border-radius: var(--wr, 0px); z-index: 60; overflow: hidden; pointer-events: none; contain: strict; }
 .wos-slash.rev { transform: scaleX(-1); }
