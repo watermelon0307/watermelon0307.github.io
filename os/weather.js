@@ -1,0 +1,321 @@
+/* 天氣瓶 App（os/Weather.html 的邏輯）
+   瓶子本身（3D／2D、天氣資料、互動）都在 os/weather-bottle/；這裡只負責把它擺進頁面、接上按鈕與各個抽屜。
+   資料誠實的三條線在畫面上各有一句話：即時（幾點更新）／離線（最後更新幾點）／示意預覽（非即時氣象資料）；新霓市永遠寫明是虛構的城市。 */
+(function () {
+  'use strict';
+  var WB = window.WeatherBottle, C = null, store = null, wx = null, shots = null, WOS = window.WOS || null;
+  var $ = function (id) { return document.getElementById(id); };
+  var b1 = null, b2 = null, info1 = null, info2 = null, cfg = null, sheet = null, moreChips = false, shotList = [], last = {};
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  // 只在內容真的變了才寫進 DOM（簡體轉換會改寫文字；每次都重寫會和它搶）
+  function txt(el, s) { if (typeof el === 'string') el = $(el); if (!el) return; var k = el.id || el.className; if (last[k] === s) return; last[k] = s; el.textContent = s; }
+  function show(el, on) { if (typeof el === 'string') el = $(el); if (el && el.hidden === !!on) el.hidden = !on; }
+  function toast(m) { if (WOS && WOS.toast) WOS.toast(m); }
+  function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function setCfg(patch) { cfg = store.set(patch); return cfg; }
+
+  /* ───────── 主畫面：大瓶子旁的那幾行字 ───────── */
+  function renderRead() {
+    var i = info1; if (!i) return;
+    var neon = i.source === 'neon', empty = i.status === 'empty', noCity = !neon && !cfg.city;
+    txt('wx-city', neon ? '新霓市' : noCity ? '我的城市' : i.cityName);
+    txt('wx-kind', i.preview ? '示意預覽' : neon ? '虛構的城市' : noCity ? '還沒選' : empty ? '沒有資料' : i.status === 'offline' ? '離線' : '即時天氣');
+    $('wx-read').dataset.state = i.preview ? 'preview' : empty ? 'empty' : i.status;
+    txt('wx-temp', i.preview || i.temp == null ? '' : i.temp + '°');
+    txt('wx-state', i.preview ? i.showName : empty ? (noCity ? '選一座城市，瓶子就會跟著那裡的天氣走' : '還沒有天氣資料') : i.stateName);
+    var sub = [];
+    if (!i.preview && !empty && !neon) { if (i.feels != null) sub.push('體感 ' + i.feels + '°'); if (i.hum != null) sub.push('濕度 ' + i.hum + '%'); if (i.wind != null && i.dataFrom === 'current') sub.push('風 ' + i.wind + ' km/h'); }
+    if (!i.preview && neon && i.status === 'live') sub.push('第 ' + i.day + ' 天 ' + i.clock);
+    txt('wx-sub', sub.join(' · '));
+    txt('wx-tip', i.preview ? '這是這種天氣在瓶子裡的樣子' : empty ? '' : neon ? '這裡的天氣跟著新霓市的遊戲進度，不是真實氣象' : i.tip);
+    txt('wx-status', noCity ? '' : i.statusText + (!neon && !empty && i.status === 'offline' && i.err === 'limit' ? ' · 今天的查詢額度用完了' : ''));
+    show('wx-pick', noCity);
+    show('wx-note', !!i.preview);
+    $('wx-stage').dataset.dual = cfg.dual && b2 ? '1' : '';
+    // 預覽中的那顆籤要亮著
+    var chips = $('wx-chips').querySelectorAll('button[data-s]'), k;
+    for (k = 0; k < chips.length; k++) chips[k].setAttribute('aria-pressed', i.preview === chips[k].dataset.s ? 'true' : 'false');
+    if (info2 && cfg.dual) {
+      var j = info2, t2 = j.cityName + (j.status === 'empty' ? ' · 沒有資料' : ' · ' + (j.temp == null ? '' : j.temp + '° ') + j.stateName + (j.status === 'offline' ? '（離線）' : ''));
+      txt('wx-mini2', j.preview ? j.cityName + ' · 示意預覽' : t2);
+    }
+  }
+
+  /* ───────── 預覽的籤 ───────── */
+  function renderChips() {
+    var L = moreChips ? C.STATES.map(function (s) { return [s.id || s[0], s.name || s[1]]; }) : C.SIGNATURE, h = '';
+    L.forEach(function (s) { h += '<button type="button" class="wx-chip" data-s="' + s[0] + '" aria-pressed="false">' + esc(s[1]) + '</button>'; });
+    h += '<button type="button" class="wx-chip wx-more" id="wx-more" aria-expanded="' + (moreChips ? 'true' : 'false') + '">' + (moreChips ? '收起' : '全部 14 種') + '</button>';
+    $('wx-chips').innerHTML = h; $('wx-chips').dataset.more = moreChips ? '1' : '';
+    renderRead();
+  }
+  function preview(id) {
+    if (!b1) return;
+    var on = info1 && info1.preview === id;
+    b1.preview(on ? null : id); if (b2) b2.preview(on ? null : id);
+  }
+
+  /* ───────── 外觀商店 ───────── */
+  function thumb(cv, skin, lookId) {
+    var d = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth || 96, h = cv.clientHeight || 112;
+    cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+    var r = window.WB2D.create({ skin: skin, biome: cfg.biome, residents: cfg.residents, dark: document.documentElement.classList.contains('wk-night') });
+    r.size(cv.width, cv.height);
+    r.frame(cv.getContext('2d'), C.lookFor(lookId || 'clear', { live: false, moonPhase: 0.6 }), { t: 3, dt: 0, cover: 0, reduced: true });
+  }
+  function renderShop() {
+    var h = '';
+    C.SKINS.forEach(function (s) {
+      var own = store.owned(s[0]), use = cfg.skin === s[0];
+      h += '<button type="button" class="wx-skin' + (use ? ' on' : '') + '" data-skin="' + s[0] + '" aria-pressed="' + (use ? 'true' : 'false') + '"><canvas class="wx-thumb" data-thumb="' + s[0] + '" aria-hidden="true"></canvas><b>' + esc(s[1]) + '</b><span class="wx-price">' + (use ? '使用中' : own ? '已擁有' : s[3] + ' 虹幣') + '</span></button>';
+    });
+    $('wx-shop').innerHTML = h;
+    txt('wx-coins', '虹幣 ' + store.coins());
+    var cvs = $('wx-shop').querySelectorAll('canvas[data-thumb]'), i;
+    for (i = 0; i < cvs.length; i++) thumb(cvs[i], cvs[i].dataset.thumb);
+  }
+  function pickSkin(id) {
+    var s = C.SKINS.filter(function (x) { return x[0] === id; })[0]; if (!s) return;
+    if (store.owned(id)) { setCfg({ skin: id }); applyLook(); renderShop(); return; }
+    openSheet('skin', s[1], '<div class="wx-buy"><canvas class="wx-thumb wx-big" id="wx-buy-cv" aria-hidden="true"></canvas><p class="wx-fine">' + esc(s[2]) + '</p><p class="wx-buy-p"><b class="wk-num">' + s[3] + '</b> 虹幣<span>你有 ' + store.coins() + '</span></p>' +
+      '<p class="wx-fine">虹幣是餘溫裡的遊戲代幣，和錢包、外賣共用同一份餘額，不是真的錢。</p><div class="wx-btns"><button type="button" class="wk-btn-ghost" data-act="close">先不要</button><button type="button" class="wk-btn" data-act="buy" data-id="' + id + '">兌換並換上</button></div></div>');
+    thumb($('wx-buy-cv'), id);
+  }
+  function buy(id) {
+    var r = store.buy(id, Date.now());
+    if (!r.ok) { toast(r.err === 'coins' ? '虹幣不夠，還差 ' + r.need : '存不進去，這次沒有扣虹幣'); return; }
+    cfg = store.cfg(); setCfg({ skin: id }); closeSheet(); applyLook(); renderShop(); toast('換上了');
+  }
+  function applyLook() { if (b1) b1.update({}); if (b2) b2.update({}); }
+
+  /* ───────── 小世界 ───────── */
+  function renderWorld() {
+    var h = '';
+    C.BIOMES.forEach(function (b) { h += '<button type="button" role="radio" data-v="' + b[0] + '" aria-checked="' + (cfg.biome === b[0] ? 'true' : 'false') + '"' + (cfg.biome === b[0] ? ' class="on"' : '') + '>' + esc(b[1]) + '</button>'; });
+    $('wx-biome').innerHTML = h; h = '';
+    C.RESIDENTS.forEach(function (r) { var on = cfg.residents.indexOf(r[0]) >= 0; h += '<button type="button" class="wx-chip" data-r="' + r[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(r[1]) + '</button>'; });
+    $('wx-res').innerHTML = h;
+  }
+
+  /* ───────── 雙城 ───────── */
+  function renderDual() {
+    $('wx-dual').setAttribute('aria-checked', cfg.dual ? 'true' : 'false'); $('wx-dual').classList.toggle('on', !!cfg.dual);
+    show('wx-city2-row', !!cfg.city2); txt('wx-city2-name', cfg.city2 ? C.cityLabel(cfg.city2) : '第二座城市');
+    show('wx-slot2', !!cfg.dual);
+    if (cfg.dual && !b2) WB.mount($('wx-b2'), { slot: 2, source: 'real', interactive: true, onView: function (i) { info2 = i; renderRead(); } }).then(function (h) { b2 = h; info2 = h.info(); renderRead(); });
+    if (!cfg.dual && b2) { b2.destroy(); b2 = null; info2 = null; }
+    renderRead();
+  }
+
+  /* ───────── 收藏 ───────── */
+  function fmtDay(ms) { var d = new Date(ms); return (d.getMonth() + 1) + '/' + d.getDate(); }
+  function renderShots() {
+    var h = '';
+    shotList.forEach(function (s) { h += '<button type="button" class="wx-shot" data-shot="' + esc(s.id) + '"><img alt="" src="' + esc(s.img) + '"><b>' + esc(s.name || '') + (s.temp == null ? '' : ' ' + s.temp + '°') + '</b><span>' + esc(fmtDay(s.at) + (s.city ? ' · ' + s.city : '')) + (s.preview ? ' · 示意' : s.fictional ? ' · 虛構' : '') + '</span></button>'; });
+    if (!shotList.length) h = '<p class="wx-empty">遇到喜歡的天氣，按「收藏這一瓶」，它會留在這裡。</p>';
+    $('wx-shots').innerHTML = h;
+    txt('wx-shots-n', shotList.length ? shotList.length + ' / ' + shots.max : '');
+  }
+  function loadShots() { return shots.list().then(function (L) { shotList = L; renderShots(); }, function () { shotList = []; renderShots(); }); }
+  function keep() {
+    if (!b1 || !info1) return;
+    var i = info1;
+    if (!i.preview && i.status === 'empty') { toast('還沒有天氣可以收藏'); return; }
+    shots.add({ img: b1.snapshot(300), state: i.showId, name: i.showName, city: i.cityName, temp: i.preview ? null : i.temp, skin: i.skin, preview: !!i.preview, fictional: i.fictional })
+      .then(function () { toast('收進收藏了'); return loadShots(); }, function () { toast('這次沒存成功'); });
+  }
+  function openShot(id) {
+    var s = shotList.filter(function (x) { return x.id === id; })[0]; if (!s) return;
+    var d = new Date(s.at), when = d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + C.hhmm(s.at);
+    openSheet('shot', s.name || '收藏', '<div class="wx-shotv"><img alt="' + esc((s.city || '') + ' ' + (s.name || '')) + '" src="' + esc(s.img) + '"><p><b>' + esc((s.city || '') + (s.temp == null ? '' : ' · ' + s.temp + '°')) + '</b><span>' + esc(when) + (s.preview ? ' · 示意預覽時收藏的，不是當時的真實天氣' : s.fictional ? ' · 新霓市（虛構）' : '') + '</span></p>' +
+      '<div class="wx-btns"><button type="button" class="wk-btn-ghost" data-act="del-shot" data-id="' + esc(s.id) + '">刪除</button><button type="button" class="wk-btn" data-act="close">好</button></div></div>');
+  }
+
+  /* ───────── 預報（長按瓶子或按「預報」） ───────── */
+  var WD = ['日', '一', '二', '三', '四', '五', '六'];
+  function forecastHtml(i) {
+    if (i.source === 'neon') return '<p class="wx-empty">新霓市是虛構的城市，沒有預報。切回「真實天氣」就能看 24 小時與 7 天。</p>';
+    if (!i.hourly.length && !i.daily.length) return '<p class="wx-empty">' + esc(i.status === 'empty' ? i.statusText + '，所以還沒有預報。' : '這份資料裡沒有預報。') + '</p>';
+    var H = i.hourly.slice(0, 25), h = '<p class="wx-fine wx-src">' + esc(i.cityName + ' · ' + i.statusText) + '</p>';
+    if (H.length >= 4) {
+      // 24 小時：上面一條氣溫線，下面一排降雨機率（兩張小圖共用同一條時間軸，不疊成雙軸）
+      var W = 640, PT = 26, HT = 96, GAP = 30, HB = 44, lo = Infinity, hi = -Infinity, n = H.length, k, x = function (j) { return 14 + j * (W - 28) / (n - 1); };
+      H.forEach(function (o) { lo = Math.min(lo, o.temp); hi = Math.max(hi, o.temp); });
+      var span = Math.max(4, hi - lo), y = function (t) { return PT + (1 - (t - lo) / span) * (HT - 12) + 6; }, d = '', iMax = 0, iMin = 0, lab = '', bars = '', ticks = '', y0 = PT + HT + GAP + HB;
+      for (k = 0; k < n; k++) { d += (k ? 'L' : 'M') + x(k).toFixed(1) + ' ' + y(H[k].temp).toFixed(1); if (H[k].temp > H[iMax].temp) iMax = k; if (H[k].temp < H[iMin].temp) iMin = k; }
+      var mark = {}; mark[0] = 1; mark[iMax] = 1; mark[iMin] = 1;
+      Object.keys(mark).forEach(function (kk) { var j = +kk, above = j !== iMin || iMin === iMax; lab += '<circle class="wx-dot" cx="' + x(j).toFixed(1) + '" cy="' + y(H[j].temp).toFixed(1) + '" r="4.5"/><text class="wx-lv" x="' + C.clamp(x(j), 22, W - 22).toFixed(1) + '" y="' + (y(H[j].temp) + (above ? -11 : 22)).toFixed(1) + '" text-anchor="middle">' + Math.round(H[j].temp) + '°</text>'; });
+      for (k = 0; k < n; k++) {
+        var pop = H[k].pop, bw = Math.max(6, (W - 28) / (n - 1) - 6);
+        if (pop != null && pop > 0) { var bh = Math.max(2, pop / 100 * HB); bars += '<rect class="wx-bar" x="' + (x(k) - bw / 2).toFixed(1) + '" y="' + (y0 - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="' + Math.min(4, bh / 2).toFixed(1) + '"/>'; }
+        if (k % 3 === 0) ticks += '<text class="wx-lx" x="' + C.clamp(x(k), 18, W - 18).toFixed(1) + '" y="' + (y0 + 20) + '" text-anchor="middle">' + (k === 0 ? '現在' : new Date(H[k].t).getHours() + ' 時') + '</text>';
+      }
+      var popMax = H.reduce(function (m, o) { return Math.max(m, o.pop == null ? -1 : o.pop); }, -1);
+      h += '<h3 class="wx-h3">接下來 24 小時<span>氣溫 °C</span></h3><div class="wx-chart" id="wx-chart"><svg viewBox="0 0 ' + W + ' ' + (y0 + 28) + '" role="img" aria-label="接下來 24 小時的氣溫與降雨機率，數字在下面的表格">' +
+        '<line class="wx-grid" x1="14" x2="' + (W - 14) + '" y1="' + (PT + HT) + '" y2="' + (PT + HT) + '"/><path class="wx-line" d="' + d + '"/>' + lab +
+        '<text class="wx-lt" x="14" y="' + (PT + HT + GAP - 8) + '">降雨機率' + (popMax < 0 ? '（這份資料沒有）' : popMax === 0 ? ' 0%' : ' 最高 ' + popMax + '%') + '</text><line class="wx-grid" x1="14" x2="' + (W - 14) + '" y1="' + y0 + '" y2="' + y0 + '"/>' + bars + ticks +
+        '<line class="wx-cross" id="wx-cross" x1="0" x2="0" y1="' + PT + '" y2="' + y0 + '" visibility="hidden"/><circle class="wx-dot wx-hot" id="wx-hot" r="5" visibility="hidden"/></svg><p class="wx-tipline" id="wx-tipline">在圖上滑動可以看每個小時</p></div>';
+      h += '<table class="wx-sr"><caption>逐時預報</caption><tr><th>時間</th><th>氣溫</th><th>降雨機率</th><th>天氣</th></tr>' + H.map(function (o) { return '<tr><td>' + C.hhmm(o.t) + '</td><td>' + Math.round(o.temp) + '°</td><td>' + (o.pop == null ? '' : o.pop + '%') + '</td><td>' + esc(C.wmoName(o.code)) + '</td></tr>'; }).join('') + '</table>';
+    }
+    if (i.daily.length) {
+      var dlo = Infinity, dhi = -Infinity; i.daily.forEach(function (o) { dlo = Math.min(dlo, o.lo); dhi = Math.max(dhi, o.hi); }); var ds = Math.max(1, dhi - dlo), today = new Date().toDateString();
+      h += '<h3 class="wx-h3">未來 7 天<span>低 — 高 °C</span></h3><ul class="wx-days">' + i.daily.map(function (o) {
+        var dt = new Date(o.t + 12 * 36e5), l = (o.lo - dlo) / ds * 100, w = Math.max(6, (o.hi - o.lo) / ds * 100);
+        return '<li><b>' + (dt.toDateString() === today ? '今天' : '週' + WD[dt.getDay()]) + '</b><span class="wx-dn">' + esc(C.wmoName(o.code)) + '</span><span class="wx-dp">' + (o.pop == null || o.pop < 10 ? '' : o.pop + '%') + '</span><span class="wx-dlo wk-num">' + Math.round(o.lo) + '°</span><i class="wx-range"><i style="left:' + l.toFixed(1) + '%;width:' + Math.min(w, 100 - l).toFixed(1) + '%"></i></i><span class="wx-dhi wk-num">' + Math.round(o.hi) + '°</span></li>';
+      }).join('') + '</ul><p class="wx-fine">百分比是那一天最高的降雨機率（10% 以上才列）。</p>';
+    }
+    return h;
+  }
+  function openForecast() {
+    if (!info1) return;
+    openSheet('forecast', '預報', forecastHtml(info1));
+    var box = $('wx-chart'); if (!box) return;
+    var H = info1.hourly.slice(0, 25), svg = box.querySelector('svg'), cross = $('wx-cross'), hot = $('wx-hot'), n = H.length, W = 640;
+    var lo = Infinity, hi = -Infinity; H.forEach(function (o) { lo = Math.min(lo, o.temp); hi = Math.max(hi, o.temp); }); var span = Math.max(4, hi - lo);
+    var at = function (e) {
+      var r = svg.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W, k = Math.round(C.clamp((px - 14) / ((W - 28) / (n - 1)), 0, n - 1)), o = H[k], x = 14 + k * (W - 28) / (n - 1), y = 26 + (1 - (o.temp - lo) / span) * 84 + 6;
+      cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible'); hot.setAttribute('cx', x); hot.setAttribute('cy', y); hot.setAttribute('visibility', 'visible');
+      txt('wx-tipline', (k === 0 ? '現在' : C.hhmm(o.t)) + ' · ' + Math.round(o.temp) + '° · ' + C.wmoName(o.code) + (o.pop == null ? '' : ' · 降雨機率 ' + o.pop + '%'));
+    };
+    svg.addEventListener('pointermove', at); svg.addEventListener('pointerdown', at);
+  }
+
+  /* ───────── 選城市 ───────── */
+  var citySlot = 1, searchT = 0, searchSeq = 0;
+  function openCity(slot) {
+    citySlot = slot || 1;
+    openSheet('city', citySlot === 2 ? '第二座城市' : '選擇城市', '<div class="wx-cityp"><input class="wk-input" id="wx-q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="輸入城市名，例如 台北、Tokyo" aria-label="城市名">' +
+      '<ul class="wx-results" id="wx-results" aria-live="polite"></ul>' +
+      (citySlot === 1 ? '<button type="button" class="wk-btn-ghost wx-here" data-act="here"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>用目前位置</button><p class="wx-fine">只有按下這顆按鈕時才會定位一次。座標會四捨五入到大約一公里，只存在這台裝置，查天氣時送給 Open-Meteo 的也是這個約略位置。</p>' : '') + '</div>');
+    var q = $('wx-q');
+    q.addEventListener('input', function () { clearTimeout(searchT); var v = q.value.trim(); if (!v) { $('wx-results').innerHTML = ''; return; } searchT = setTimeout(function () { search(v); }, 380); });
+    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { clearTimeout(searchT); search(q.value.trim()); } });
+    setTimeout(function () { try { q.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 380);
+  }
+  var found = [];
+  function search(v) {
+    var seq = ++searchSeq, box = $('wx-results'); if (!box || !v) return;
+    box.innerHTML = '<li class="wx-fine">找找看…</li>';
+    wx.search(v).then(function (L) {
+      if (seq !== searchSeq || !$('wx-results')) return;
+      found = L;
+      box.innerHTML = L.length ? L.map(function (c, k) { return '<li><button type="button" data-act="city" data-k="' + k + '"><b>' + esc(c.name) + '</b><span>' + esc([c.admin, c.country].filter(Boolean).join(' · ')) + '</span></button></li>'; }).join('') : '<li class="wx-fine">找不到這個地方，換個寫法試試（例如用英文或加上國家）。</li>';
+    }, function (e) { if (seq === searchSeq && $('wx-results')) box.innerHTML = '<li class="wx-fine">' + (e && e.limit ? '天氣服務今天的查詢額度用完了，明天再試。' : '現在連不上搜尋服務，檢查網路後再試一次。') + '</li>'; });
+  }
+  function chooseCity(c) {
+    if (!c) return;
+    if (citySlot === 2) { setCfg({ city2: c, dual: true }); closeSheet(); renderDual(); if (b2) { b2.update({}); b2.refresh(true); } return; }
+    setCfg({ city: c, src: 'real' }); closeSheet(); renderSrc();
+    if (b1) { b1.update({}); b1.refresh(true); }
+  }
+  function useHere() {
+    if (!navigator.geolocation) { toast('這台裝置沒有定位功能'); return; }
+    toast('定位中…');
+    navigator.geolocation.getCurrentPosition(function (p) { chooseCity(C.cleanCity({ name: '目前位置', lat: p.coords.latitude, lon: p.coords.longitude, here: true })); },
+      function (e) { toast(e && e.code === 1 ? '沒有拿到定位的允許，可以改用搜尋城市' : '定位不到，可以改用搜尋城市'); }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 600000 });
+  }
+
+  /* ───────── 天氣來源 ───────── */
+  function renderSrc() {
+    var bs = $('wx-src').querySelectorAll('button[data-v]'), k;
+    for (k = 0; k < bs.length; k++) { var on = bs[k].dataset.v === cfg.src; bs[k].setAttribute('aria-checked', on ? 'true' : 'false'); bs[k].classList.toggle('on', on); }
+    txt('wx-src-note', cfg.src === 'neon' ? '新霓市是餘溫裡的虛構城市。瓶子會跟著遊戲裡的時間與天氣，畫面上一律標示「虛構的城市」，不會顯示成真實氣象。' : '跟著你選的城市走：天氣代碼、降水、風速、氣溫、日出日落和月相，都來自那一刻的資料。');
+  }
+
+  /* ───────── 設定 ───────── */
+  function seg(id, label, cur, opts) { return '<div class="wx-row wx-col"><span class="wx-lab">' + label + '</span><div class="wk-seg" data-seg="' + id + '" data-wk-capsule role="radiogroup" aria-label="' + label + '">' + opts.map(function (o) { var on = String(cur) === String(o[0]); return '<button type="button" role="radio" data-v="' + o[0] + '" aria-checked="' + (on ? 'true' : 'false') + '"' + (on ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div></div>'; }
+  function sw(id, title, sub, on) { return '<div class="wx-row"><div class="wx-txt"><b>' + title + '</b><span>' + sub + '</span></div><button type="button" class="wk-switch' + (on ? ' on' : '') + '" role="switch" data-sw="' + id + '" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + title + '"></button></div>'; }
+  function modeLine() { var s = b1 ? b1.stats() : null; if (!s) return ''; return '現在用的是 ' + (s.mode === '3d' ? (s.tier === 'high' ? '3D 高' : '3D 省電') : '2D') + (s.frames > 30 ? '，每格大約 ' + s.avg.toFixed(1) + ' 毫秒' : '') + (lsGet('warmth.lowpower') === '1' && cfg.quality === 'auto' ? '（系統的省電模式開著，自動選了 2D）' : ''); }
+  function openSettings() {
+    openSheet('settings', '設定', '<div class="wx-setp">' +
+      seg('quality', '畫質', cfg.quality, [['auto', '自動'], ['high', '3D 高'], ['eco', '3D 省電'], ['2d', '2D']]) + '<p class="wx-fine" id="wx-mode">' + esc(modeLine()) + '</p>' +
+      seg('reduce', '減少動態', String(cfg.reduce), [['auto', '跟隨系統'], ['true', '開'], ['false', '關']]) + '<p class="wx-fine">打開後瓶子幾乎靜止：不閃電、不搖晃，天氣只會慢慢換。</p>' +
+      sw('sound', '環境音', '雨聲、風聲、鳥叫；現場合成，離開畫面就停', cfg.sound) + sw('clink', '敲擊聲', '點一下瓶子，玻璃清脆的一聲', cfg.clink) + sw('haptic', '觸感', '點和長按時輕輕震一下（裝置支援才有）', cfg.haptic) +
+      sw('motion', '搖晃與傾斜', '用手機的動作感應：搖一搖、傾斜時水和雪會跟著動', cfg.motion) +
+      seg('refresh', '更新頻率', cfg.refresh, C.REFRESH_CHOICES.map(function (m) { return [m, m + ' 分鐘']; })) + '<p class="wx-fine">打開這一頁和回到畫面時也會檢查；離開畫面時不會在背景更新。</p></div>');
+  }
+  function setSeg(id, v) {
+    if (id === 'quality') setCfg({ quality: v });
+    if (id === 'reduce') setCfg({ reduce: v === 'true' ? true : v === 'false' ? false : 'auto' });
+    if (id === 'refresh') setCfg({ refresh: +v });
+    applyLook(); setTimeout(function () { txt('wx-mode', modeLine()); }, 900);
+  }
+  function setSw(id, btn) {
+    var on = btn.getAttribute('aria-checked') !== 'true', done = function (v) { var p = {}; p[id] = v; setCfg(p); btn.setAttribute('aria-checked', v ? 'true' : 'false'); btn.classList.toggle('on', v); applyLook(); if (id === 'motion' && b1) b1.motion(v); };
+    if (id === 'sound' && on && window.WBAudio) window.WBAudio.unlock();
+    if (id === 'motion' && on) {
+      var DM = window.DeviceMotionEvent;
+      if (!DM) { toast('這台裝置沒有動作感應'); return; }
+      if (typeof DM.requestPermission === 'function') { DM.requestPermission().then(function (r) { if (r === 'granted') done(true); else toast('沒有拿到動作感應的允許'); }, function () { toast('沒有拿到動作感應的允許'); }); return; }
+    }
+    done(on);
+  }
+
+  /* ───────── 抽屜 ───────── */
+  function openSheet(kind, title, html) {
+    sheet = kind; last['wx-sheet-t'] = null; txt('wx-sheet-t', title); $('wx-sheet-b').innerHTML = html; $('wx-sheet').dataset.kind = kind;
+    show('wx-scrim', true); show('wx-sheet', true);
+    requestAnimationFrame(function () { $('wx-sheet').classList.add('on'); $('wx-scrim').classList.add('on'); });
+    if (b1) b1.pause(); if (b2) b2.pause();
+  }
+  function closeSheet() {
+    if (!sheet) return false;
+    sheet = null; $('wx-sheet').classList.remove('on'); $('wx-scrim').classList.remove('on'); last['wx-tipline'] = null; last['wx-mode'] = null;
+    setTimeout(function () { if (!sheet) { show('wx-sheet', false); show('wx-scrim', false); $('wx-sheet-b').innerHTML = ''; } }, 260);
+    if (b1) b1.resume(); if (b2) b2.resume();
+    return true;
+  }
+
+  /* ───────── 放到主畫面 ───────── */
+  function toHome() {
+    var o = null; try { o = JSON.parse(lsGet('warmth.home.widgets') || 'null'); } catch (e) { o = null; }
+    if (o && Array.isArray(o.list) && o.list.some(function (w) { return w && w.k === 'bottle'; })) { toast('主畫面已經有天氣瓶了'); return; }
+    // 主畫面（另一個頁面）看到這個記號就會把小組件放上去；放好後它會把記號清掉
+    if (lsSet('warmth.bottle.addhome', String(Date.now()))) toast('好，回到主畫面就會看到它'); else toast('這次沒存成功');
+  }
+
+  /* ───────── 接上按鈕 ───────── */
+  function wire() {
+    $('wx-back').addEventListener('click', function () { if (!closeSheet()) { if (WOS && WOS.back) WOS.back(); else history.back(); } });
+    $('wx-set').addEventListener('click', openSettings);
+    $('wx-sheet-x').addEventListener('click', closeSheet); $('wx-scrim').addEventListener('click', closeSheet);
+    $('wx-place').addEventListener('click', function () { if (cfg.src === 'neon') { toast('新霓市是虛構的城市；要換城市請先切回「真實天氣」'); return; } openCity(1); });
+    $('wx-pick').addEventListener('click', function () { openCity(1); });
+    $('wx-status').addEventListener('click', function () { if (!b1 || cfg.src === 'neon' || !cfg.city) return; b1.refresh(true).then(function (i) { toast(i.status === 'live' ? '已經是最新的了' : i.err === 'limit' ? '天氣服務今天的查詢額度用完了' : '現在連不上天氣服務'); }); });
+    $('wx-live').addEventListener('click', function () { if (b1) b1.preview(null); if (b2) b2.preview(null); });
+    $('wx-chips').addEventListener('click', function (e) { var t = e.target.closest('button'); if (!t) return; if (t.id === 'wx-more') { moreChips = !moreChips; renderChips(); return; } if (t.dataset.s) preview(t.dataset.s); });
+    $('wx-fc').addEventListener('click', openForecast); $('wx-keep').addEventListener('click', keep); $('wx-home').addEventListener('click', toHome);
+    $('wx-shop').addEventListener('click', function (e) { var t = e.target.closest('button[data-skin]'); if (t) pickSkin(t.dataset.skin); });
+    $('wx-biome').addEventListener('click', function (e) { var t = e.target.closest('button[data-v]'); if (!t) return; setCfg({ biome: t.dataset.v }); renderWorld(); applyLook(); renderShop(); });
+    $('wx-res').addEventListener('click', function (e) { var t = e.target.closest('button[data-r]'); if (!t) return; var L = cfg.residents.slice(), k = L.indexOf(t.dataset.r); if (k >= 0) L.splice(k, 1); else L.push(t.dataset.r); setCfg({ residents: L }); renderWorld(); applyLook(); renderShop(); });
+    $('wx-dual').addEventListener('click', function () { if (!cfg.dual && !cfg.city2) { openCity(2); return; } setCfg({ dual: !cfg.dual }); renderDual(); });
+    $('wx-city2').addEventListener('click', function () { openCity(2); });
+    $('wx-shots').addEventListener('click', function (e) { var t = e.target.closest('button[data-shot]'); if (t) openShot(t.dataset.shot); });
+    $('wx-src').addEventListener('click', function (e) { var t = e.target.closest('button[data-v]'); if (!t) return; setCfg({ src: t.dataset.v }); renderSrc(); if (b1) { b1.preview(null); b1.update({}); } });
+    $('wx-sheet-b').addEventListener('click', function (e) {
+      var t = e.target.closest('button'); if (!t) return;
+      var act = t.dataset.act;
+      if (act === 'close') closeSheet(); else if (act === 'buy') buy(t.dataset.id); else if (act === 'city') chooseCity(found[+t.dataset.k]); else if (act === 'here') useHere();
+      else if (act === 'del-shot') shots.remove(t.dataset.id).then(function () { closeSheet(); toast('刪掉了'); return loadShots(); });
+      else if (t.dataset.sw) setSw(t.dataset.sw, t);
+      else if (t.dataset.v && t.parentNode.dataset.seg) { var bs = t.parentNode.querySelectorAll('button[data-v]'), k; for (k = 0; k < bs.length; k++) { var on = bs[k] === t; bs[k].setAttribute('aria-checked', on ? 'true' : 'false'); bs[k].classList.toggle('on', on); } setSeg(t.parentNode.dataset.seg, t.dataset.v); }
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
+    if (WOS) { var prev = WOS.handleBack; WOS.handleBack = function () { return closeSheet() || (prev ? prev.call(WOS) : false); }; }
+    // 換了深淺色主題 → 縮圖和瓶子的玻璃跟著換
+    try { new MutationObserver(function () { applyLook(); renderShop(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }); } catch (e) { /* 略過 */ }
+    // 別的頁面花了虹幣 → 餘額跟上
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.coins') txt('wx-coins', '虹幣 ' + store.coins()); });
+  }
+
+  WB.ready().then(function (core) {
+    C = core; store = WB.store(); wx = WB.weather(); cfg = store.cfg(); shots = C.makeShots(window.indexedDB);
+    wire(); renderChips(); renderShop(); renderWorld(); renderSrc(); loadShots();
+    return WB.mount($('wx-b1'), { interactive: true, sound: true, onView: function (i) { info1 = i; renderRead(); }, onLongPress: function () { openForecast(); } });
+  }).then(function (h) {
+    b1 = h; info1 = h.info(); renderDual(); renderRead();
+    if (cfg.motion && window.DeviceMotionEvent && typeof window.DeviceMotionEvent.requestPermission !== 'function') h.motion(true);
+    window.__wx = { b1: function () { return b1; }, b2: function () { return b2; } };   // 給自動測試看運作狀況用（不含任何資料）
+  });
+})();

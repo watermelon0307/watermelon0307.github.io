@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>天氣瓶 WEATHER BOTTLE</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Weather"></script>
+<link rel="stylesheet" href="weather.css">
+</head>
+<body>
+<!-- 天氣瓶（os/Weather.html）：跟著真實天氣走的玻璃小世界。
+     瓶子本身在 os/weather-bottle/（wb.js 是入口）；這一頁是它的 App：即時天氣、預報、預覽、外觀商店、小世界、雙城、收藏、設定。 -->
+<div id="wx" data-wos-root>
+  <header class="wx-top">
+    <button type="button" class="wk-round" id="wx-back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <div class="wx-head"><span class="wk-kicker" data-no-hans>WEATHER BOTTLE</span><h1>天氣瓶</h1></div>
+    <button type="button" class="wk-round" id="wx-set" aria-label="設定"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.5h9M18 7.5h1M5 16.5h1M10 16.5h9"/><circle cx="16" cy="7.5" r="2"/><circle cx="8" cy="16.5" r="2"/></svg></button>
+  </header>
+
+  <main class="wx-scroll" id="wx-scroll">
+    <section class="wx-hero" aria-live="polite">
+      <div class="wx-stage" id="wx-stage">
+        <div class="wx-slot" id="wx-slot1"><div class="wx-bottle" id="wx-b1"></div></div>
+        <div class="wx-slot" id="wx-slot2" hidden><div class="wx-bottle" id="wx-b2"></div><div class="wx-mini" id="wx-mini2"></div></div>
+      </div>
+      <p class="wx-note" id="wx-note" hidden><span>示意預覽，非即時氣象資料</span><button type="button" id="wx-live">回到即時</button></p>
+      <div class="wx-read" id="wx-read">
+        <button type="button" class="wx-place" id="wx-place"><span id="wx-city">我的城市</span><i>·</i><span id="wx-kind">即時天氣</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></button>
+        <div class="wx-now"><b class="wx-temp wk-num" id="wx-temp" data-no-hans></b><div class="wx-cond"><strong id="wx-state"></strong><span id="wx-sub"></span></div></div>
+        <p class="wx-tip" id="wx-tip"></p>
+        <p class="wx-status" id="wx-status"></p>
+        <button type="button" class="wk-btn" id="wx-pick" hidden>選擇城市</button>
+      </div>
+    </section>
+
+    <div class="wx-chips" id="wx-chips" role="group" aria-label="預覽天氣"></div>
+
+    <div class="wx-acts">
+      <button type="button" class="wk-btn-ghost" id="wx-fc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17.5 9 11l4 3.5L20 6M4 20.5h16"/></svg>預報</button>
+      <button type="button" class="wk-btn-ghost" id="wx-keep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5h10v15l-5-3.6-5 3.6z"/></svg>收藏這一瓶</button>
+      <button type="button" class="wk-btn-ghost" id="wx-home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h6v6H5zM13 5h6v6h-6zM5 13h6v6H5zM16 13v6M13 16h6"/></svg>放到主畫面</button>
+    </div>
+
+    <h2 class="wk-section">外觀 <span class="wx-coins" id="wx-coins"></span></h2>
+    <div class="wx-shop" id="wx-shop"></div>
+
+    <h2 class="wk-section">瓶中小世界</h2>
+    <div class="wk-card wx-card">
+      <div class="wx-row"><span class="wx-lab">地景</span><div class="wk-seg" id="wx-biome" data-wk-capsule role="radiogroup" aria-label="地景"></div></div>
+      <div class="wx-row"><span class="wx-lab">住客</span><div class="wx-res" id="wx-res"></div></div>
+    </div>
+
+    <h2 class="wk-section">雙城</h2>
+    <div class="wk-card wx-card">
+      <div class="wx-row"><div class="wx-txt"><b>同時看兩座城市</b><span id="wx-dual-sub">並排放兩顆瓶子，比如你和遠方的 TA</span></div><button type="button" class="wk-switch" id="wx-dual" role="switch" aria-checked="false" aria-label="雙城模式"></button></div>
+      <div class="wx-row" id="wx-city2-row" hidden><div class="wx-txt"><b id="wx-city2-name">第二座城市</b><span>點右邊換一座</span></div><button type="button" class="wk-btn-ghost wx-sm" id="wx-city2">換城市</button></div>
+    </div>
+
+    <h2 class="wk-section">收藏 <span class="wx-count" id="wx-shots-n"></span></h2>
+    <div class="wx-shots" id="wx-shots"></div>
+
+    <h2 class="wk-section">天氣來源</h2>
+    <div class="wk-card wx-card">
+      <div class="wk-seg" id="wx-src" data-wk-capsule role="radiogroup" aria-label="天氣來源"><button type="button" data-v="real" role="radio">真實天氣</button><button type="button" data-v="neon" role="radio">新霓市</button></div>
+      <p class="wx-fine" id="wx-src-note"></p>
+    </div>
+    <p class="wx-fine wx-foot">天氣資料來自 Open-Meteo（open-meteo.com）。查詢時只送出城市的大約經緯度；你選的城市只存在這台裝置。</p>
+  </main>
+
+  <div class="wx-scrim" id="wx-scrim" hidden></div>
+  <section class="wx-sheet" id="wx-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="wx-sheet-t">
+    <div class="wx-sheet-h"><h2 id="wx-sheet-t"></h2><button type="button" class="wk-round" id="wx-sheet-x" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+    <div class="wx-sheet-b" id="wx-sheet-b"></div>
+  </section>
+</div>
+<script src="weather-bottle/wb-core.js"></script>
+<script src="weather-bottle/wb-shapes.js"></script>
+<script src="weather-bottle/wb-2d.js"></script>
+<script src="weather-bottle/wb-audio.js"></script>
+<script src="weather-bottle/wb.js"></script>
+<script src="weather.js"></script>
+</body>
+</html>

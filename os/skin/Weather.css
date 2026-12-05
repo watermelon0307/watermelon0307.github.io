@@ -1,0 +1,11 @@
+/* 天氣瓶（Weather）的統一介面：見 os/skin/kit.css
+   這一頁本來就照 kit 的變數寫（os/weather.css），這裡只放「瓶子背後那一圈光」和夜色調的幾個微調，
+   讓玻璃在每一種色調的底上都看得出輪廓。 */
+html.wk #wx { --wx-halo: rgba(255, 255, 255, .78); }
+html.wk.wk-night #wx { --wx-halo: rgba(150, 178, 230, .13); }
+/* 夜色調：抽屜和提示用實心的深色面，免得透出後面的瓶子 */
+html.wk.wk-night #wx .wx-sheet { box-shadow: 0 -18px 50px -24px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .06); }
+html.wk.wk-night #wx .wx-bar { opacity: .55; }
+html.wk.wk-night #wx .wx-range i { opacity: .9; }
+/* 省效能（yw_fx=lite）：不要那圈光 */
+html.wk.wk-lite #wx .wx-stage::before { display: none; }
