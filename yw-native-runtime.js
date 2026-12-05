@@ -36,7 +36,7 @@
     return plugins.get(name);
   }
 
-  // 自己所在的資料夾（preview/ 鏡像也能找到同一層的 yw-screen.js）
+  // 自己所在的資料夾（放在哪一層都找得到同一層的 yw-screen.js）
   const BASE = (() => {
     try { const s = document.currentScript && document.currentScript.src; if (s) return s.slice(0, s.lastIndexOf("/") + 1); } catch { /* 略過 */ }
     return "./";

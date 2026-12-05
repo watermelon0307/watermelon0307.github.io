@@ -653,9 +653,9 @@
       return once;
     },
     /** 跳到舊版 App 的某個路由（例：'#/chat/xxx'），外層會收起桌面 */
-    openApp: function (route) { if (host && host.openApp) host.openApp(route); else toast('請從 /preview/ 打開完整 App'); },
+    openApp: function (route) { if (host && host.openApp) host.openApp(route); else toast('請從餘溫主畫面打開完整 App'); },
     /** 改用舊介面（之後開 App 直接是舊介面，右下角可再回來） */
-    classic: function () { if (host && host.classic) host.classic(); else toast('請從 /preview/ 打開完整 App'); },
+    classic: function () { if (host && host.classic) host.classic(); else toast('請從餘溫主畫面打開完整 App'); },
     /** 打開另一個畫面：WOS.go('Settings')、WOS.go('IconStudio.html')；from＝點到的元素（從那裡放大） */
     go: go,
     /** 在這個畫面裡疊開另一個畫面（聊天裡的朋友圈）；不能疊的就照常打開 */

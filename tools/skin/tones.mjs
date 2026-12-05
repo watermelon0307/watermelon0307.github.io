@@ -1,7 +1,6 @@
 // 系統配色的色調：只在這裡改，然後跑 `node tools/skin/tones.mjs`。
 // 會寫進三個地方（值必須一樣，所以不要手改那三處）：
 //   warmth-os.css          外殼自己的畫面   :root[data-wos-tone="…"]
-//   preview/warmth-os.css  上面那份的鏡像
 //   os/bridge.js           每個 App 畫面    html.wk[data-wos-tone="…"]（TONE_CSS 字串）
 // 不用 filter（整個視窗套濾鏡在 iPhone 上捲動會卡）：色調只換變數。
 // 紫藤、琥珀、海藍＝在「霧」上換底色與主色；櫻粉、薄荷＝完整的糖果主題（自己的底紋、字色、按鈕與內陰影）。
@@ -112,7 +111,6 @@ patch('warmth-os.css', (s) => {
   if (!done) throw new Error('warmth-os.css：找不到 :root[data-wos-tone] 那一段');
   return keep.join('\n');
 });
-patch('preview/warmth-os.css', () => readFileSync(join(ROOT, 'warmth-os.css'), 'utf8'));
 
 // 每個 App 畫面：bridge.js 的 TONE_CSS 字串
 patch('os/bridge.js', (s) => {

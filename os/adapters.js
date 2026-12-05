@@ -1,5 +1,5 @@
 /* WARMTH OS 資料轉接器
-   把設計稿畫面（os/*.dc.html）接上 App 本體的真資料。只在 /preview/ 的完整 App 裡（WOS.live）生效；
+   把設計稿畫面（os/*.dc.html）接上 App 本體的真資料。只在完整 App 裡（WOS.live）生效；
    單獨打開畫面時一律維持原型行為。每個轉接器：WOS.adapt('畫面名', function (inst, WOS) { ... })
    inst 是畫面的 Component（設計稿的邏輯類別），可以改它的常數表、呼叫 setState、覆寫方法。 */
 (function () {
