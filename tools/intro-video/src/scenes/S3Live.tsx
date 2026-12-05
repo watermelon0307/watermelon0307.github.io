@@ -1,6 +1,6 @@
 import React from "react";
 import { Img } from "remotion";
-import { Glass, Wave } from "../kit/Bits";
+import { Callout, Glass, Wave } from "../kit/Bits";
 import { seq, seqFrame } from "../kit/cap";
 import { Clip, Phone, Shot } from "../kit/Phone";
 import { Chip, Title } from "../kit/Type";
@@ -17,18 +17,21 @@ export const S3Live: React.FC<{ t: number }> = ({ t }) => {
   const b28 = bar(28);
   const out = T.music;
   const info = seq(L2D.name);
-  const at = L2D.start + (t - (b24 - 0.8));
+  // 片段長 14 秒、頭尾不相接，所以不循環：最後不到一秒停在末格，那時角色已在淡出
+  const at = L2D.start + Math.max(0, t - (b24 - 0.45));
 
   const enter = prog(t, b24 - 0.45, b24 + 1.1, E.out);
   const toCall = prog(t, b28 - 0.45, b28 + 0.75, E.swift);
   const leave = prog(t, out - 0.8, out - 0.1, E.in);
   const beatP = pulse(t, 5);
+  // 中段慢慢推近臉部，再在通話段拉回
+  const push = prog(t, bar(26) - 0.2, b28 - 0.5, E.inOut) * (1 - toCall);
 
   // 角色：先置中偏右、很大；通話段退到右邊
-  const ch = mix(1500, 1320, toCall); // 顯示高度
+  const ch = mix(1500, 1380, toCall); // 顯示高度
   const cw = info ? (ch * info.w) / info.h : ch * 0.66;
-  const cx = mix(mix(1380, 1300, enter), 1420, toCall);
-  const cyTop = mix(mix(-40, -110, enter), -70, toCall);
+  const cx = mix(mix(1380, 1300, enter), 1500, toCall);
+  const cyTop = mix(mix(-40, -110, enter), -60, toCall);
   const haloR = mix(380, 470, enter) * (1 + beatP * 0.035);
 
   const phoneIn = settle(t, b28 - 0.3, 1.2, 0.05);
@@ -70,7 +73,7 @@ export const S3Live: React.FC<{ t: number }> = ({ t }) => {
       {/* Live2D 角色（逐格擷取的真實動態） */}
       {info ? (
         <Img
-          src={seqFrame(info, at, true)}
+          src={seqFrame(info, at)}
           style={{
             position: "absolute",
             left: cx - cw / 2,
@@ -78,8 +81,8 @@ export const S3Live: React.FC<{ t: number }> = ({ t }) => {
             width: cw,
             height: ch,
             opacity: clamp01(enter * 1.6) * (1 - leave),
-            transform: `scale(${mix(1.1, 1, enter)}) translateY(${mix(60, 0, enter) + leave * 80}px)`,
-            transformOrigin: "50% 40%",
+            transform: `scale(${mix(1.1, 1, enter) * (1 + push * 0.16)}) translateY(${mix(60, 0, enter) + leave * 80}px)`,
+            transformOrigin: "50% 16%",
             filter: enter < 0.98 ? `blur(${((1 - enter) * 14).toFixed(2)}px)` : undefined,
           }}
         />
@@ -98,9 +101,13 @@ export const S3Live: React.FC<{ t: number }> = ({ t }) => {
         accent={C.gold}
       />
 
+      <Callout t={t} a={bar(25) + 0.05} b={b28 - 0.6} x={cx - 470} y={150} tx={cx - 96} ty={206} text="自然眨眼" color={C.gold} />
+      <Callout t={t} a={bar(25) + 0.93} b={b28 - 0.55} x={cx + 440} y={330} tx={cx + 120} ty={300} text="视线与表情" color={C.rose} />
+      <Callout t={t} a={bar(26) + 0.05} b={b28 - 0.5} x={cx + 440} y={640} tx={cx + 150} ty={600} text="呼吸起伏" color={C.gold} />
+
       {/* 通話 */}
       <Phone
-        x={mix(300, 520, phoneIn)}
+        x={mix(200, 400, phoneIn)}
         y={mix(1500, 556, phoneIn) + Math.sin(t * 1.1) * 5}
         w={400}
         ry={mix(40, 16, phoneIn)}
@@ -115,33 +122,34 @@ export const S3Live: React.FC<{ t: number }> = ({ t }) => {
         t={t}
         a={b28 + 0.25}
         b={out - 0.8}
-        x={790}
-        y={150}
+        x={700}
+        y={170}
         kicker="07 — CALL"
         lines={["想念的时候", "就打给 TA"]}
-        size={92}
+        size={96}
         accent={C.gold}
-        width={700}
+        width={620}
       />
       <Glass
-        x={1130}
-        y={mix(700, 668, subP)}
-        w={640}
-        h={220}
+        x={1500}
+        y={mix(930, 900, subP)}
+        w={780}
+        h={212}
         r={36}
         opacity={subP * (1 - prog(t, out - 0.9, out - 0.6, E.inOut))}
         tint={C.gold}
       >
         <div style={{ position: "absolute", left: 40, top: 34 }}>
-          <Wave t={t} w={560} h={62} n={44} color={C.gold} seed={9} />
+          <Wave t={t} w={700} h={58} n={54} color={C.gold} seed={9} />
         </div>
         <div
           style={{
             position: "absolute",
             left: 40,
-            top: 122,
+            top: 118,
             fontFamily: F.sans,
-            fontSize: 42,
+            fontSize: 44,
+            whiteSpace: "nowrap",
             letterSpacing: "0.08em",
             color: C.ink,
           }}
@@ -149,9 +157,10 @@ export const S3Live: React.FC<{ t: number }> = ({ t }) => {
           「今晚的月亮，也替我看看你。」
         </div>
       </Glass>
-      <Chip t={t} a={b28 + 1.9} b={out - 0.85} x={900} y={880} text="语音通话" color={C.gold} />
-      <Chip t={t} a={b28 + 2.05} b={out - 0.85} x={1160} y={880} text="视频通话" color={C.rose} />
-      <Chip t={t} a={b28 + 2.2} b={out - 0.85} x={1420} y={880} text="实时字幕" color={C.gold} />
+      <Chip t={t} a={b28 + 1.9} b={out - 0.85} x={790} y={560} text="语音通话" color={C.gold} />
+      <Chip t={t} a={b28 + 2.05} b={out - 0.85} x={1050} y={560} text="视频通话" color={C.rose} />
+      <Chip t={t} a={b28 + 2.2} b={out - 0.85} x={790} y={660} text="实时字幕" color={C.gold} />
+      <Chip t={t} a={b28 + 2.35} b={out - 0.85} x={1066} y={660} text="原声 + 中文" color={C.rose} />
     </>
   );
 };

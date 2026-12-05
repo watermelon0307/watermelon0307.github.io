@@ -7,7 +7,8 @@ import { E, bar, clamp01, mix, prog, pulse, settle } from "../kit/time";
 import { T } from "../schedule";
 import { C, F, W } from "../theme";
 
-const LYRICS = ["晚风替我翻开信", "你那边的月亮", "是不是也这么亮", "把想念调成静音", "还是听得见你"];
+// 站上自己的示範歌曲《余温》的歌詞
+const LYRICS = ["杯子还有余温", "你刚刚还在", "窗外的灯一盏一盏", "替我们数着时间", "如果明天下雨", "我会记得带伞"];
 
 /** 第 4 幕：音樂。唱片、歌詞、頻譜；離開頁面也繼續播。 */
 export const S4Music: React.FC<{ t: number }> = ({ t }) => {
@@ -27,13 +28,13 @@ export const S4Music: React.FC<{ t: number }> = ({ t }) => {
 
   const hasClip = !!seq("music-playing");
   const lyricStep = (t - (b32 + 0.9)) / ((b36 - b32 - 1.2) / LYRICS.length);
-  const other = still("home-mini") ? "home-mini" : still("chat-list") ? "chat-list" : "chat-main";
+  const other = still("home-mini-music") ? "home-mini-music" : still("chat-list") ? "chat-list" : "chat-main";
 
   return (
     <>
       {/* 底部頻譜：跟著配樂的拍點跳 */}
       <div style={{ position: "absolute", left: 0, top: 800, width: W, opacity: 0.42 * clamp01(enter) * (1 - leave) }}>
-        <EQ t={t} w={W} h={270} n={64} color={C.blue} color2={C.violet} />
+        <EQ t={t} w={W} h={270} n={64} color={C.blue} color2={C.rose} />
       </div>
 
       <Phone
@@ -44,7 +45,7 @@ export const S4Music: React.FC<{ t: number }> = ({ t }) => {
         rx={4}
         rz={-1}
         opacity={clamp01(enter * 3) * (1 - leave)}
-        tint={C.violet}
+        tint={C.rose}
         glare={prog(t, b32 + 0.3, b32 + 1.7, E.inOut)}
       >
         {hasClip ? <Clip name="music-playing" at={t - (b32 - 0.5)} loop /> : <Shot name="music" />}
@@ -66,7 +67,7 @@ export const S4Music: React.FC<{ t: number }> = ({ t }) => {
         kicker="08 — MUSIC"
         lines={["一起听"]}
         size={108}
-        accent={C.violet}
+        accent={C.rose}
         width={460}
       />
       {/* 歌詞：一句一句往上滾 */}
@@ -107,14 +108,14 @@ export const S4Music: React.FC<{ t: number }> = ({ t }) => {
         lines={["离开页面", "音乐也不会停"]}
         sub="聊天、逛桌面，歌一直都在"
         size={96}
-        accent={C.violet}
+        accent={C.rose}
       />
       {(() => {
         const p = settle(t, b36 + 0.3, 0.9, 0.06);
         const o = clamp01(p * 2) * (1 - leave);
         if (o <= 0.001) return null;
         return (
-          <Glass x={1560} y={mix(300, 250, clamp01(p))} w={560} h={150} r={75} opacity={o} tint={C.violet}>
+          <Glass x={1560} y={mix(300, 250, clamp01(p))} w={560} h={150} r={75} opacity={o} tint={C.rose}>
             <div
               style={{
                 position: "absolute",
@@ -130,13 +131,39 @@ export const S4Music: React.FC<{ t: number }> = ({ t }) => {
               正在播放
             </div>
             <div style={{ position: "absolute", left: 190, top: 86 }}>
-              <EQ t={t} w={320} h={40} n={22} color={C.violet} color2={C.blue} mirror />
+              <EQ t={t} w={320} h={40} n={22} color={C.rose} color2={C.blue} mirror />
             </div>
           </Glass>
         );
       })()}
-      <Vinyl x={vx} y={vy} r={vr} angle={t * 200} opacity={clamp01(vinylIn * 2) * (1 - leave)} />
-      <Chip t={t} a={b36 + 1.3} b={out - 0.8} x={1100} y={920} text="后台播放" color={C.violet} />
+      <Vinyl
+        x={vx}
+        y={vy}
+        r={vr}
+        angle={t * 200}
+        opacity={clamp01(vinylIn * 2) * (1 - leave)}
+        tint={C.rose}
+        label={
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              background: "radial-gradient(circle at 42% 36%, #F8D3DE 0%, #E2A3BC 38%, #9C6C92 78%, #6B4A72 100%)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontFamily: F.serif,
+              fontWeight: 600,
+              fontSize: vr * 0.16,
+              letterSpacing: "0.2em",
+              color: "rgba(255,255,255,0.92)",
+            }}
+          >
+            余温
+          </div>
+        }
+      />
+      <Chip t={t} a={b36 + 1.3} b={out - 0.8} x={1100} y={920} text="后台播放" color={C.rose} />
       <Chip t={t} a={b36 + 1.45} b={out - 0.8} x={1370} y={920} text="歌词同步" />
       <Chip t={t} a={b36 + 1.6} b={out - 0.8} x={1670} y={920} text="和 TA 一起听" color={C.rose} />
     </>

@@ -58,7 +58,8 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
             }}
           />
         ) : null}
-        <Tap t={t} at={la + 0.3} x={150} y={470} r={54} color="#5B7CC0" />
+        <Tap t={t} at={va + 0.15} x={68} y={315} r={40} color="#5B7CC0" />
+        <Tap t={t} at={la + 0.3} x={170} y={392} r={54} color="#5B7CC0" />
       </Phone>
 
       <Title
@@ -68,12 +69,12 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
         x={1010}
         y={96}
         kicker="03 — CHAT"
-        lines={["TA 记得你说过的话"]}
+        lines={["会接梗，也会心疼你"]}
         size={84}
         width={860}
       />
-      <Bubble t={t} a={b16 + 0.9} b={b20 - 0.55} x={1010} y={380} typing={0.75} text="今天回来得好晚，吃饭了吗？" />
-      <Bubble t={t} a={bar(17) + 0.7} b={b20 - 0.5} x={1840} y={520} me text="还没，刚下班。" />
+      <Bubble t={t} a={b16 + 0.9} b={b20 - 0.55} x={1010} y={380} typing={0.75} text="要看照片吗？我可以考虑收费。" />
+      <Bubble t={t} a={bar(17) + 0.7} b={b20 - 0.5} x={1840} y={520} me text="收费多少" />
       <Bubble
         t={t}
         a={bar(18) + 0.45}
@@ -82,7 +83,7 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
         y={660}
         typing={0.8}
         maxW={800}
-        text="就知道。你上次说加班会胃疼，药在玄关第二格，先吃点东西。"
+        text="一句“今天也辛苦了”。说给你自己听的那种。"
       />
       <Chip t={t} a={bar(19) + 0.5} b={b20 - 0.5} x={1500} y={946} text="长期记忆 · 越聊越懂你" color={C.gold} />
 
@@ -100,14 +101,47 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
       />
       <Glass
         x={1410}
-        y={mix(640, 600, vIn)}
+        y={mix(620, 580, vIn)}
         w={800}
-        h={400}
+        h={470}
         r={40}
         opacity={clamp01(vIn * 2) * (1 - vOut)}
         scale={mix(0.9, 1, clamp01(vIn))}
       >
-        <div style={{ position: "absolute", left: 48, top: 44, display: "flex", alignItems: "center", gap: 34 }}>
+        <div
+          style={{
+            position: "absolute",
+            left: 52,
+            top: 34,
+            display: "flex",
+            alignItems: "center",
+            gap: 18,
+            fontFamily: F.sans,
+            fontSize: 34,
+            letterSpacing: "0.08em",
+            color: C.mute,
+          }}
+        >
+          <span
+            style={{
+              width: 54,
+              height: 54,
+              borderRadius: 99,
+              background: "linear-gradient(140deg, #9FD8F0, #4F7FB8)",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontFamily: F.serif,
+              fontWeight: 600,
+              fontSize: 30,
+              color: "#fff",
+            }}
+          >
+            花
+          </span>
+          水无濑透花 · 日语原声
+        </div>
+        <div style={{ position: "absolute", left: 48, top: 118, display: "flex", alignItems: "center", gap: 34 }}>
           <div
             style={{
               width: 104,
@@ -131,7 +165,7 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
           style={{
             position: "absolute",
             left: 52,
-            top: 196,
+            top: 268,
             fontFamily: F.sans,
             fontWeight: 400,
             fontSize: 44,
@@ -146,7 +180,7 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
           style={{
             position: "absolute",
             left: 52,
-            top: 278,
+            top: 350,
             fontFamily: F.sans,
             fontWeight: 400,
             fontSize: 40,
@@ -159,9 +193,9 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
           字幕 ｜ 欢迎回来，今天也辛苦了。
         </div>
       </Glass>
-      <Chip t={t} a={va + 1.0} b={b22 - 0.5} x={1150} y={896} text="原声语音" />
-      <Chip t={t} a={va + 1.15} b={b22 - 0.5} x={1420} y={896} text="中文字幕" color={C.gold} />
-      <Chip t={t} a={va + 1.3} b={b22 - 0.5} x={1690} y={896} text="自动播放" />
+      <Chip t={t} a={va + 1.0} b={b22 - 0.5} x={1150} y={930} text="原声语音" />
+      <Chip t={t} a={va + 1.15} b={b22 - 0.5} x={1420} y={930} text="中文字幕" color={C.gold} />
+      <Chip t={t} a={va + 1.3} b={b22 - 0.5} x={1690} y={930} text="自动播放" />
 
       {/* 長按收藏 */}
       <Title

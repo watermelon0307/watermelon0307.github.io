@@ -120,6 +120,7 @@ async function boot(opts = {}) {
   await ctx.addInitScript(initScript, { offset, lang: 'zh-Hans' });
   const mock = await mockLLM(ctx, opts.mock);
   const ncm = opts.ncm === false ? null : await require('./ncm-mock').mockNCM(ctx, SITE, BASE);   // 音乐页的假曲库（站上自己的虚构歌曲）
+  if (opts.scFonts !== false) await scFonts(ctx);
   const page = ctx.pages()[0] || await ctx.newPage();
   const logs = [];
   page.on('pageerror', (e) => logs.push('PAGEERR ' + String(e).slice(0, 300)));
@@ -215,6 +216,26 @@ async function boot(opts = {}) {
 
   cap.close = async () => { await ctx.close().catch(() => {}); if (temp && !opts.keep) fs.rmSync(dir, { recursive: true, force: true }); };
   return cap;
+}
+
+/* 简体字形：站上的字体栈是 Noto Sans TC／Noto Serif TC（标点在字框正中，台湾习惯）。
+ * 采集时把 Google Fonts 的样式表换成 SC 版（字体名仍叫 TC，页面不用改），标点就回到左下角，字形也是简体标准。 */
+async function scFonts(ctx) {
+  const cache = new Map();
+  await ctx.route(/^https:\/\/fonts\.googleapis\.com\/css2?\?/, async (route) => {
+    const url = route.request().url();
+    if (!/Noto\+(Sans|Serif)\+TC/.test(url)) return route.continue();
+    try {
+      let body = cache.get(url);
+      if (!body) {
+        const r = await route.fetch({ url: url.replace(/Noto\+Sans\+TC/g, 'Noto+Sans+SC').replace(/Noto\+Serif\+TC/g, 'Noto+Serif+SC') });
+        body = (await r.text()).replace(/'Noto Sans SC'/g, "'Noto Sans TC'").replace(/'Noto Serif SC'/g, "'Noto Serif TC'");
+        if (r.status() !== 200) return route.continue();
+        cache.set(url, body);
+      }
+      return route.fulfill({ status: 200, headers: { 'content-type': 'text/css; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'max-age=86400' }, body });
+    } catch (e) { return route.continue(); }
+  });
 }
 
 /* ------------------------------------------------------------------

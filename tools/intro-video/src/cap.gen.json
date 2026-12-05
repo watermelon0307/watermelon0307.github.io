@@ -1,6 +1,618 @@
 {
- "stills": {},
- "layouts": {},
+ "stills": {
+  "home-1": {
+   "file": "cap/stills/home-1.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "主画面 · 第 1 页",
+   "full": null,
+   "fullH": null
+  },
+  "home-2": {
+   "file": "cap/stills/home-2.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "主画面 · 第 2 页",
+   "full": null,
+   "fullH": null
+  },
+  "home-3": {
+   "file": "cap/stills/home-3.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "主画面 · 第 3 页",
+   "full": null,
+   "fullH": null
+  },
+  "chat-list": {
+   "file": "cap/stills/chat-list.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "聊天 · 消息列表",
+   "full": "cap/stills/chat-list.full.png",
+   "fullH": 3285
+  },
+  "chat-main": {
+   "file": "cap/stills/chat-main.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "聊天 · 宋知远",
+   "full": "cap/stills/chat-main.full.png",
+   "fullH": 5526
+  },
+  "chat-profile": {
+   "file": "cap/stills/chat-profile.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "聊天 · 角色资料卡",
+   "full": null,
+   "fullH": null
+  },
+  "music-home": {
+   "file": "cap/stills/music-home.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 首页",
+   "full": "cap/stills/music-home.full.png",
+   "fullH": 6792
+  },
+  "home-mini-music": {
+   "file": "cap/stills/home-mini-music.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 首页（底部迷你播放器）",
+   "full": null,
+   "fullH": null
+  },
+  "music": {
+   "file": "cap/stills/music.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器（立体专辑）",
+   "full": null,
+   "fullH": null
+  },
+  "music-lyrics": {
+   "file": "cap/stills/music-lyrics.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 歌词",
+   "full": null,
+   "fullH": null
+  },
+  "music-immersive": {
+   "file": "cap/stills/music-immersive.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 沉浸歌词",
+   "full": null,
+   "fullH": null
+  }
+ },
+ "layouts": {
+  "chat-main": {
+   "viewport": {
+    "w": 390,
+    "h": 844,
+    "dpr": 3
+   },
+   "elements": [
+    {
+     "id": "bg",
+     "kind": "background",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844
+     },
+     "file": "cap/cutouts/chat-main/bg.png",
+     "radius": 0,
+     "text": "",
+     "side": "",
+     "opaque": true
+    },
+    {
+     "id": "header",
+     "kind": "header",
+     "rect": {
+      "x": 10,
+      "y": 12,
+      "w": 370,
+      "h": 52
+     },
+     "file": "cap/cutouts/chat-main/header.png",
+     "radius": "28px",
+     "text": "宋知远 在线 · 每个人都有不愿意让别人看见的一面，我也不例外。 0",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "footer",
+     "kind": "inputbar",
+     "rect": {
+      "x": 0,
+      "y": 728,
+      "w": 390,
+      "h": 116
+     },
+     "file": "cap/cutouts/chat-main/footer.png",
+     "radius": 0,
+     "text": "视觉小说模式 认识 99 天 · 朋友 讨个红包 把这张换成头像 换成朋友圈背景 换回之前的头像 改个暱称 换个签名 把",
+     "side": "",
+     "opaque": false
+    }
+   ]
+  },
+  "home-1": {
+   "viewport": {
+    "w": 390,
+    "h": 844,
+    "dpr": 3
+   },
+   "elements": [
+    {
+     "id": "wall",
+     "kind": "wallpaper",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844
+     },
+     "file": "cap/cutouts/home-1/wall.png",
+     "radius": 0,
+     "text": "",
+     "side": "",
+     "opaque": true
+    },
+    {
+     "id": "statusbar",
+     "kind": "statusbar",
+     "rect": {
+      "x": 136.5,
+      "y": 50,
+      "w": 116.98,
+      "h": 18
+     },
+     "file": "cap/cutouts/home-1/statusbar.png",
+     "radius": 0,
+     "text": "12 月 5 日 星期六",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "clock",
+     "kind": "widget",
+     "rect": {
+      "x": 99.47,
+      "y": 68,
+      "w": 191.06,
+      "h": 88
+     },
+     "file": "cap/cutouts/home-1/clock.png",
+     "radius": 0,
+     "text": "21:30",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "widget-duo",
+     "kind": "widget",
+     "rect": {
+      "x": 20,
+      "y": 174,
+      "w": 350,
+      "h": 164
+     },
+     "file": "cap/cutouts/home-1/widget-duo.png",
+     "radius": 0,
+     "text": "满 小满 & 宋知远 认识第 99 天 设定在一起的第一天 每个人都有不愿意让别人看见的一面，我也不例外。",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "widget-weather",
+     "kind": "widget",
+     "rect": {
+      "x": 20,
+      "y": 352,
+      "w": 168,
+      "h": 164
+     },
+     "file": "cap/cutouts/home-1/widget-weather.png",
+     "radius": 0,
+     "text": "新霓市 16° 小雨 高 18° 低 13°",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "widget-letters",
+     "kind": "widget",
+     "rect": {
+      "x": 202,
+      "y": 352,
+      "w": 168,
+      "h": 164
+     },
+     "file": "cap/cutouts/home-1/widget-letters.png",
+     "radius": 0,
+     "text": "宋知远 寄来一封信 还没拆开 · 12 月 3 日",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "dock",
+     "kind": "dock",
+     "rect": {
+      "x": 20,
+      "y": 711,
+      "w": 350,
+      "h": 118
+     },
+     "file": "cap/cutouts/home-1/dock.png",
+     "radius": "36px",
+     "text": "",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "icon-forum",
+     "kind": "icon",
+     "rect": {
+      "x": 20,
+      "y": 538,
+      "w": 88,
+      "h": 90
+     },
+     "file": "cap/cutouts/home-1/icon-forum.png",
+     "radius": 0,
+     "text": "ANGEL TALK",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "icon-closet",
+     "kind": "icon",
+     "rect": {
+      "x": 107.5,
+      "y": 538,
+      "w": 88,
+      "h": 90
+     },
+     "file": "cap/cutouts/home-1/icon-closet.png",
+     "radius": 0,
+     "text": "衣间",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "icon-mood",
+     "kind": "icon",
+     "rect": {
+      "x": 195,
+      "y": 538,
+      "w": 88,
+      "h": 90
+     },
+     "file": "cap/cutouts/home-1/icon-mood.png",
+     "radius": 0,
+     "text": "心情日历",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "icon-me",
+     "kind": "icon",
+     "rect": {
+      "x": 282.5,
+      "y": 538,
+      "w": 88,
+      "h": 90
+     },
+     "file": "cap/cutouts/home-1/icon-me.png",
+     "radius": 0,
+     "text": "我的",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "icon-chat",
+     "kind": "icon",
+     "rect": {
+      "x": 20,
+      "y": 725,
+      "w": 88,
+      "h": 90
+     },
+     "file": "cap/cutouts/home-1/icon-chat.png",
+     "radius": 0,
+     "text": "4\n聊天",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "icon-moments",
+     "kind": "icon",
+     "rect": {
+      "x": 107.5,
+      "y": 725,
+      "w": 88,
+      "h": 90
+     },
+     "file": "cap/cutouts/home-1/icon-moments.png",
+     "radius": 0,
+     "text": "朋友圈",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "icon-phone",
+     "kind": "icon",
+     "rect": {
+      "x": 195,
+      "y": 725,
+      "w": 88,
+      "h": 90
+     },
+     "file": "cap/cutouts/home-1/icon-phone.png",
+     "radius": 0,
+     "text": "1\n电话",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "icon-mail",
+     "kind": "icon",
+     "rect": {
+      "x": 282.5,
+      "y": 725,
+      "w": 88,
+      "h": 90
+     },
+     "file": "cap/cutouts/home-1/icon-mail.png",
+     "radius": 0,
+     "text": "2\n信箱",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "search",
+     "kind": "statusbar",
+     "rect": {
+      "x": 336,
+      "y": 42,
+      "w": 36,
+      "h": 36
+     },
+     "file": "cap/cutouts/home-1/search.png",
+     "radius": "18px",
+     "text": "",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "page-dots",
+     "kind": "dock",
+     "rect": {
+      "x": 0,
+      "y": 680,
+      "w": 390,
+      "h": 24
+     },
+     "file": "cap/cutouts/home-1/page-dots.png",
+     "radius": 0,
+     "text": "",
+     "side": "",
+     "opaque": false
+    }
+   ]
+  },
+  "music": {
+   "viewport": {
+    "w": 390,
+    "h": 844,
+    "dpr": 3
+   },
+   "elements": [
+    {
+     "id": "bg",
+     "kind": "background",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844
+     },
+     "file": "cap/cutouts/music/bg.png",
+     "radius": 0,
+     "text": "",
+     "side": "",
+     "opaque": true
+    },
+    {
+     "id": "cover",
+     "kind": "cover",
+     "rect": {
+      "x": 20,
+      "y": 110,
+      "w": 350,
+      "h": 330
+     },
+     "file": "cap/cutouts/music/cover.png",
+     "radius": 0,
+     "text": "",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "header",
+     "kind": "header",
+     "rect": {
+      "x": 14,
+      "y": 14,
+      "w": 362,
+      "h": 42
+     },
+     "file": "cap/cutouts/music/header.png",
+     "radius": 0,
+     "text": "正在播放 《余温》",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "modes",
+     "kind": "tabs",
+     "rect": {
+      "x": 36,
+      "y": 66,
+      "w": 318,
+      "h": 32
+     },
+     "file": "cap/cutouts/music/modes.png",
+     "radius": "16px",
+     "text": "立体 黑胶 封套 CD MD 磁带 留声机 点唱机 转盘机 封面 线稿 木马 幻彩卡 杂志 书架 唱片箱 CD 墙 玻璃",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "progress",
+     "kind": "progress",
+     "rect": {
+      "x": 22,
+      "y": 546,
+      "w": 346,
+      "h": 49
+     },
+     "file": "cap/cutouts/music/progress.png",
+     "radius": 0,
+     "text": "播放进度 00:08 03:29",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "controls",
+     "kind": "controls",
+     "rect": {
+      "x": 22,
+      "y": 600,
+      "w": 346,
+      "h": 76
+     },
+     "file": "cap/cutouts/music/controls.png",
+     "radius": 0,
+     "text": "",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "btn-play",
+     "kind": "control",
+     "rect": {
+      "x": 157,
+      "y": 600,
+      "w": 76,
+      "h": 76
+     },
+     "file": "cap/cutouts/music/btn-play.png",
+     "radius": "50%",
+     "text": "",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "btn-prev",
+     "kind": "control",
+     "rect": {
+      "x": 82.5,
+      "y": 609,
+      "w": 58,
+      "h": 58
+     },
+     "file": "cap/cutouts/music/btn-prev.png",
+     "radius": "50%",
+     "text": "",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "btn-next",
+     "kind": "control",
+     "rect": {
+      "x": 249.5,
+      "y": 609,
+      "w": 58,
+      "h": 58
+     },
+     "file": "cap/cutouts/music/btn-next.png",
+     "radius": "50%",
+     "text": "",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "btn-shuffle",
+     "kind": "control",
+     "rect": {
+      "x": 22,
+      "y": 616,
+      "w": 44,
+      "h": 44
+     },
+     "file": "cap/cutouts/music/btn-shuffle.png",
+     "radius": 0,
+     "text": "",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "btn-repeat",
+     "kind": "control",
+     "rect": {
+      "x": 324,
+      "y": 616,
+      "w": 44,
+      "h": 44
+     },
+     "file": "cap/cutouts/music/btn-repeat.png",
+     "radius": 0,
+     "text": "",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "tabs",
+     "kind": "tabs",
+     "rect": {
+      "x": 18,
+      "y": 696,
+      "w": 354,
+      "h": 52
+     },
+     "file": "cap/cutouts/music/tabs.png",
+     "radius": 0,
+     "text": "歌词 沉浸歌词 音效 一起听 清单",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "spectrum",
+     "kind": "spectrum",
+     "rect": {
+      "x": 24,
+      "y": 784,
+      "w": 342,
+      "h": 44
+     },
+     "file": "cap/cutouts/music/spectrum.png",
+     "radius": 0,
+     "text": "",
+     "side": "",
+     "opaque": false
+    }
+   ]
+  }
+ },
  "seqs": {
   "_test": {
    "dir": "cap/seq/_test",
@@ -11,6 +623,16 @@
    "h": 520,
    "alpha": false,
    "note": "錄製器自我測試"
+  },
+  "live2d-songzhiyuan": {
+   "dir": "cap/seq/live2d-songzhiyuan",
+   "pattern": "%05d.png",
+   "frames": 840,
+   "fps": 60,
+   "w": 1080,
+   "h": 1620,
+   "alpha": true,
+   "note": "宋知遠 Live2D（half 取景），透明底；main 時間表：1.6s setEmotion('happy', { hold: 2500 })、4.5s setEmotion('shy', { hold: 2300 })、7.2s setEmotion('tease', { hold: 2500 })、10.1s nudgeProp('glasses')；頭尾都是平常表情，可循環（接點建議疊 6–10 格）"
   }
  }
 }

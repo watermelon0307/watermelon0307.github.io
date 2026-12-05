@@ -92,8 +92,29 @@ async function main() {
 
   console.log('关系', JSON.stringify(await api('/api/characters/' + ids.song + '/relationship')).slice(0, 160));
 
-  // ---- 聊天：清掉开场白，照脚本一来一往 ----
-  for (const key of Object.keys(convs)) await api('/api/conversations/' + convs[key] + '/clear', {}).catch(() => {});
+  await api('/api/characters/' + ids.song, { pinned: true }, 'PUT').catch(() => {});   // 置顶：各页预设的「TA」就是他
+  for (const key of Object.keys(convs)) await api('/api/conversations/' + convs[key] + '/clear', {}).catch(() => {});   // 清掉开场白
+
+  // ---- 认识之后的事：记忆、来往的信（照时间顺序）----
+  const steps = [...D.memories.map((m) => ({ t: m.at, m })), ...D.letters.map((l) => ({ t: l.at, l }))].sort((x, y) => new Date(x.t) - new Date(y.t));
+  for (const st of steps) {
+    await cap.setNow(st.t);
+    if (st.m) await api('/api/characters/' + ids[st.m.who] + '/memories', { content: st.m.content, importance: st.m.importance }).catch((e) => console.log('记忆失败', String(e).slice(0, 160)));
+    if (st.l) {
+      const L = st.l, cid = ids[L.who];
+      await api('/api/characters/' + cid + '/letters', { title: L.title, body: L.body });
+      await cap.setNow(L.replyAt);
+      for (let i = 0; i < 40; i++) {   // 打开信箱 → 后端发现有信没回 → 请模型写回信
+        const g = await api('/api/characters/' + cid + '/letters');
+        if (g.letters.some((x) => x.from !== 'user' && L.reply.startsWith(x.title))) break;
+        await sleep(400);
+      }
+      const g = await api('/api/characters/' + cid + '/letters');
+      console.log('信', L.title, '→', g.letters.filter((x) => x.from !== 'user').map((x) => x.title).join(' / '));
+    }
+  }
+
+  // ---- 今天的聊天：照脚本一来一往 ----
   for (const [key, turns] of Object.entries(D.chats)) {
     for (const t of turns) {
       await cap.setNow(t.at);
@@ -107,11 +128,28 @@ async function main() {
     const ms = await api('/api/conversations/' + convs[key] + '/messages?limit=100');
     console.log('聊天', key, ms.length, '则；最后：', ms.length ? ms[ms.length - 1].content : '');
   }
+
+  // ---- 朋友圈（我发的）----
+  for (const p of D.posts) { await cap.setNow(p.at); await api('/api/posts', { content: p.content, mood: p.mood, images: [] }).catch((e) => console.log('朋友圈失败', String(e).slice(0, 160))); }
+
   await cap.setNow(require('./boot').NOW);
   for (const key of D.read) await api('/api/conversations/' + convs[key] + '/read', {}).catch(() => {});
 
-  // ---- 其余：记忆、信、朋友圈…（有路由的才种）----
-  if (D.extra) await D.extra({ cap, api, ids, convs, hans, page, sleep });
+  // ---- 收藏：跟聊天里长按 →「收藏」做的事一样（聊天页自己的 WarmthFavorites.add ＋ POST /api/messages/:id/keep）----
+  {
+    const f = await cap.open('Main');
+    const names = Object.fromEntries((await api('/api/bootstrap')).characters.map((c) => [c.id, c.name]));
+    for (const fav of D.favorites) {
+      const ms = await api('/api/conversations/' + convs[fav.who] + '/messages?limit=100');
+      const m = ms.find((x) => x.content === fav.text);
+      if (!m) { console.log('收藏：找不到这句', fav.text); continue; }
+      const ok = await f.evaluate(({ m, fav, cid, name }) => { const F = window.WarmthFavorites; if (!F) return 'no store'; const it = F.add({ text: m.content, from: 'char', charId: cid, charName: name, at: m.createdAt, note: fav.note || '' }); return it ? 'ok' : 'dup'; }, { m, fav, cid: ids[fav.who], name: names[ids[fav.who]] });
+      await api('/api/messages/' + m.id + '/keep', {}).catch(() => {});
+      console.log('收藏', ok, fav.text.slice(0, 16));
+      await sleep(1100);   // savedAt 各差一点，顺序才稳定
+    }
+    await cap.home();
+  }
 
   fs.writeFileSync(path.join(GOLDEN, 'cap-seed.json'), JSON.stringify({ ids, convs, at: new Date().toISOString() }, null, 1));
   console.log('LLM 呼叫', mock.calls.length, '次');

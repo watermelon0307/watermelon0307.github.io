@@ -304,3 +304,61 @@ export const Bubble: React.FC<{
     </div>
   );
 };
+
+/** 標註：一條細線從標籤拉到畫面上的某一點。 */
+export const Callout: React.FC<{
+  t: number;
+  a: number;
+  b?: number;
+  /** 標籤位置 */
+  x: number;
+  y: number;
+  /** 指向的點 */
+  tx: number;
+  ty: number;
+  text: string;
+  color?: string;
+  size?: number;
+}> = ({ t, a, b, x, y, tx, ty, text, color = C.blue, size = 34 }) => {
+  const p = prog(t, a, a + 0.55, E.out);
+  const lp = prog(t, a + 0.1, a + 0.7, E.inOut);
+  const q = b === undefined ? 0 : prog(t, b, b + 0.35, E.inOut);
+  const o = clamp01(p * 1.6) * (1 - q);
+  if (o <= 0.001) return null;
+  const minX = Math.min(x, tx) - 20;
+  const minY = Math.min(y, ty) - 20;
+  const w = Math.abs(x - tx) + 40;
+  const h = Math.abs(y - ty) + 40;
+  const ex = x + (tx - x) * lp;
+  const ey = y + (ty - y) * lp;
+  return (
+    <>
+      <svg width={w} height={h} style={{ position: "absolute", left: minX, top: minY, opacity: o * 0.8 }}>
+        <line x1={x - minX} y1={y - minY} x2={ex - minX} y2={ey - minY} stroke={color} strokeWidth={1.6} />
+        <circle cx={ex - minX} cy={ey - minY} r={5 + 3 * (1 - lp)} fill={color} />
+        <circle cx={ex - minX} cy={ey - minY} r={13} fill="none" stroke={color} strokeOpacity={0.45 * lp} strokeWidth={1.2} />
+      </svg>
+      <div
+        style={{
+          position: "absolute",
+          left: x,
+          top: y,
+          transform: `translate(-50%,-50%) scale(${0.9 + 0.1 * p})`,
+          opacity: o,
+          padding: `${size * 0.34}px ${size * 0.8}px`,
+          borderRadius: 999,
+          fontFamily: F.sans,
+          fontWeight: 500,
+          fontSize: size,
+          letterSpacing: "0.1em",
+          color: C.ink,
+          whiteSpace: "nowrap",
+          background: "linear-gradient(135deg, rgba(40,54,82,0.92), rgba(16,23,38,0.92))",
+          boxShadow: `inset 0 0 0 1.2px ${color}88, 0 14px 40px rgba(2,5,12,0.55)`,
+        }}
+      >
+        {text}
+      </div>
+    </>
+  );
+};

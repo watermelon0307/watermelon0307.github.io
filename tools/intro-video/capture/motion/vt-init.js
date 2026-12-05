@@ -6,7 +6,15 @@
    同源的 iframe 共用最上層的那個時鐘；跨源 iframe 自己一個（不會被推進）。 */
 (function (EPOCH) {
   'use strict';
-  if (window.__vt) return;
+  if (window.__vt) {
+    // 同一個 window 換了文件（iframe 先是空白頁、再載入同源網址時瀏覽器沿用同一個 window）：時鐘照用，計時器清掉重新登記
+    try {
+      var old = window.__vt.realm, mm = window.__vt.master;
+      old.born = mm.now; old.timers.clear(); old.rafs.clear(); old.anims = new Map(); old.shadows = [];
+      if (mm.realms.indexOf(old) < 0) mm.realms.push(old);
+    } catch (e) { /* 略過 */ }
+    return;
+  }
   var master = null, isTop = true;
   try { if (window.top !== window && window.top.__vt) { master = window.top.__vt.master; isTop = false; } } catch (e) { master = null; }
   var real = {
@@ -20,7 +28,7 @@
     try { base = Number(sessionStorage.getItem('__vt_abs')) || 0; } catch (e) { base = 0; }
     master = { now: 0, dateBase: base, epoch: EPOCH, realms: [], seq: 1, steps: 0, errors: [] };
   }
-  var realm = { win: window, doc: document, born: master.now, timers: new Map(), rafs: new Map(), anims: new Map(), pausedSeen: new WeakSet(), shadows: [], real: real, top: isTop };
+  var realm = { win: window, get doc() { return this.win.document; }, born: master.now, timers: new Map(), rafs: new Map(), anims: new Map(), pausedSeen: new WeakSet(), shadows: [], real: real, top: isTop };
   master.realms.push(realm);
   window.__vt = { master: master, realm: realm, real: real };
 
@@ -191,7 +199,7 @@
     } catch (e) { /* 略過 */ }
   }
 
-  function alive(r) { try { return r.top || (r.win && !r.win.closed && r.doc.defaultView === r.win); } catch (e) { return false; } }
+  function alive(r) { try { return r.top || (r.win && !r.win.closed && !!r.win.document && r.win.document.defaultView === r.win); } catch (e) { return false; } }
   function report(e) { try { master.errors.push(String(e && e.stack || e).slice(0, 400)); if (master.errors.length > 50) master.errors.shift(); } catch (x) { /* 略過 */ } real.setTimeout(function () { throw e; }, 0); }
 
   if (isTop) {

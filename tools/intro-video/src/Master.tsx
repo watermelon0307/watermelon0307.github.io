@@ -15,7 +15,7 @@ import { S4Music } from "./scenes/S4Music";
 import { S5Chars } from "./scenes/S5Chars";
 import { S6Play } from "./scenes/S6Play";
 import { S7Finale } from "./scenes/S7Finale";
-import { DUR } from "./theme";
+import { C, DUR, F } from "./theme";
 
 /** 鏡頭路線：每一幕一個停靠點，抵達時間都在小節線上。 */
 const STOPS: Stop[] = [
@@ -35,7 +35,7 @@ const MOODS: [number, Mood][] = [
   [T.hero, mood("#AEC8F5", "#CDB58A", "#6E8FD8", 1, "#131B2B")],
   [T.chat, mood("#9CC0F2", "#8FD3CB", "#B9A8F0", 0.9, "#111A2B")],
   [T.live, mood("#CDB58A", "#E9B7C6", "#B48A5A", 1.05, "#1A1724")],
-  [T.music, mood("#B9A8F0", "#6E8FD8", "#E08FD0", 1.1, "#151530")],
+  [T.music, mood("#E9B7C6", "#B9A8F0", "#C58FB4", 1.1, "#1C1528")],
   [T.chars, mood("#9ADBD2", "#AEC8F5", "#CDB58A", 0.95, "#0F1C28")],
   [T.play, mood("#E9B7C6", "#B9A8F0", "#9ADBD2", 1, "#171629")],
   [T.finale, mood("#AEC8F5", "#CDB58A", "#B9A8F0", 1.2, "#131B2B")],
@@ -89,6 +89,40 @@ export const Master: React.FC = () => {
             <S7Finale t={t} />
           </Stage>
         </Canvas>
+        {/* 角落的小標記：貫穿全片，開場與收尾時隱藏 */}
+        {(() => {
+          const o = prog(t, T.hero + 0.9, T.hero + 1.8, E.out) * (1 - prog(t, T.finale - 1.0, T.finale - 0.3, E.inOut));
+          if (o <= 0.001) return null;
+          return (
+            <div
+              style={{
+                position: "absolute",
+                left: 64,
+                top: 46,
+                display: "flex",
+                alignItems: "center",
+                gap: 16,
+                opacity: o * 0.78,
+                fontFamily: F.mono,
+                fontSize: 22,
+                letterSpacing: "0.42em",
+                color: C.ink,
+              }}
+            >
+              <span
+                style={{
+                  width: 22,
+                  height: 22,
+                  borderRadius: 99,
+                  background: "radial-gradient(circle at 36% 30%, #fff 0%, #c9d6ee 30%, #5f7299 70%, #1a2338 100%)",
+                  boxShadow: "0 0 16px rgba(174,200,245,0.6)",
+                }}
+              />
+              WARMTH
+              <span style={{ fontFamily: F.serif, letterSpacing: "0.3em", color: C.mute, fontSize: 22 }}>余温</span>
+            </div>
+          );
+        })()}
         <Audio src={staticFile("audio/bgm.mp3")} />
         {/* 轉場的氣流聲：音量壓低，只是幫鏡頭移動加一點空氣感 */}
         {STOPS.slice(1).map((st) => (

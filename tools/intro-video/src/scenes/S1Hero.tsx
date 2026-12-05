@@ -35,7 +35,7 @@ export const S1Hero: React.FC<{ t: number }> = ({ t }) => {
   rx = mix(rx, 16, toSide);
   ry = mix(ry, -42, toSide);
   rz = mix(rz, 6, toSide);
-  sc = mix(sc, 0.9, toSide);
+  sc = mix(sc, 1.0, toSide);
   // 轉正
   x = mix(x, 1300, toFront);
   rx = mix(rx, 3, toFront);
@@ -50,7 +50,7 @@ export const S1Hero: React.FC<{ t: number }> = ({ t }) => {
   y += Math.sin(t * 1.1) * 5;
 
   const lit = prog(t, b8 + 0.1, b8 + 0.75, E.out);
-  const els = layout("home-1").filter((e) => e.file);
+  const els = layout("home-1").filter((e) => e.file && e.kind !== "wallpaper");
   const hasSwipe = !!seq("home-swipe");
   const swipeAt = t - (b12 + 0.35);
 
@@ -75,8 +75,8 @@ export const S1Hero: React.FC<{ t: number }> = ({ t }) => {
       </Phone>
     );
   };
-  const sideL = still("lock") ? "lock" : still("home-2") ? "home-2" : "home-1";
-  const sideR = still("home-2") ? "home-2" : still("home-3") ? "home-3" : "home-1";
+  const sideL = still("home-2") ? "home-2" : "home-1";
+  const sideR = still("home-3") ? "home-3" : "home-1";
 
   // 桌面第二頁滑入（沒有錄到滑動片段時的備案）
   const slide = prog(t, b12 + 0.5, b12 + 1.35, E.swift) * (1 - prog(t, b14 - 0.9, b14 - 0.1, E.swift));
@@ -113,7 +113,7 @@ export const S1Hero: React.FC<{ t: number }> = ({ t }) => {
         y={340}
         kicker="02 — HOME"
         lines={["一个桌面", "装下所有日常"]}
-        sub="三页桌面，三十多个应用"
+        sub="天气 · 来信 · 纪念日，一眼就看见"
         size={104}
       />
 
@@ -133,7 +133,7 @@ export const S1Hero: React.FC<{ t: number }> = ({ t }) => {
         over={
           lift > 0.002
             ? els.map((e, i) => {
-                const zBase = e.kind === "dock" ? 120 : e.kind === "widget" ? 80 : e.kind === "icon" ? 150 : 50;
+                const zBase = e.kind === "dock" ? 70 : e.kind === "widget" ? 120 : e.kind === "icon" ? 190 : 60;
                 const z = zBase * lift * (1 + (i % 3) * 0.12);
                 return (
                   <Img
@@ -163,7 +163,7 @@ export const S1Hero: React.FC<{ t: number }> = ({ t }) => {
           </div>
         ) : null}
         {lift > 0.002 ? (
-          <div style={{ position: "absolute", inset: 0, background: "rgba(8,14,28,0.5)", opacity: lift }} />
+          <div style={{ position: "absolute", inset: 0, background: "rgba(8,14,28,0.38)", opacity: lift }} />
         ) : null}
         <Tap t={t} at={out - 0.95} x={62} y={756} color="#5B7CC0" />
       </Phone>
@@ -181,7 +181,7 @@ export const S1Hero: React.FC<{ t: number }> = ({ t }) => {
         x={960}
         y={38}
         align="center"
-        lines={["锁屏 · 桌面 · 应用"]}
+        lines={["三页桌面 · 三十多个应用"]}
         size={62}
         width={1400}
       />
