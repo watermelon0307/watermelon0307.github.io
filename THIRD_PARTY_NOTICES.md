@@ -238,3 +238,23 @@ SOFTWARE.
 ## 灰黑白背景圖（`os/art/stock/`）
 
 - 教堂、星星煙霧、柔霧愛心、鋼琴拼貼、Celestial、百合蕾絲：由專案擁有者提供，擁有者說明來源是免費圖庫（2026-12-04）。圖庫名稱與授權條款待補；若權利人提出異議，刪除這個資料夾與 `os/Home.dc.html`（wp19–wp24）、`os/Main.dc.html`（st_*）的對應項目即可。
+
+## WARMTH 鍵盤的內建輸入法（os/ime/）
+
+查核日期：2026-12-05。引擎（`os/ime/*.js`）都是 WARMTH 自己寫的，沒有使用下列專案的程式；用到的只有資料，經 `tools/ime/build-*.mjs` 轉成 `os/ime/data/*.bin`。
+這些是 runtime 會下載的資料檔。來源版本、sha256、重建方式與完整說明在 `docs/ime.md` 與 `tools/ime/sources.lock.json`。
+
+| 資料檔 | 來源（版本） | 授權 | 授權全文 |
+|---|---|---|---|
+| `zh.bin`（拼音、注音詞庫） | fxsjy/jieba `dict.txt`、`dict.txt.big`（v0.42.1） | MIT | `os/ime/data/LICENSE-jieba.txt` |
+| | mozillazg/pinyin-data `pinyin.txt`（v0.15.0） | MIT | `os/ime/data/LICENSE-pinyin-data.txt` |
+| | mozillazg/phrase-pinyin-data `pinyin.txt`（v0.18.0；沒有用混了 CC-CEDICT 的 `large_pinyin.txt`） | MIT | `os/ime/data/LICENSE-phrase-pinyin-data.txt` |
+| | Unicode Unihan `Unihan_Readings.txt`（16.0.0） | Unicode License v3 | `os/ime/data/LICENSE-unicode.txt` |
+| | BYVoid/OpenCC 字典（npm `opencc-data` 1.4.2） | Apache-2.0 | `os/ime/data/LICENSE-opencc.txt` |
+| `ja.bin`（日文詞典） | mecab-ipadic 2.7.0-20070801（npm `mecab-ipadic-seed` 0.0.2 內的資料） | NAIST／ICOT 授權 | `os/ime/data/LICENSE-ipadic.txt` |
+| `hw.bin`（手寫筆畫範本） | skishore/makemeahanzi 的 medians（npm `hanzi-writer-data` 2.0.1），衍生自文鼎開放字型 | Arphic Public License | `os/ime/data/ARPHICPL.TXT` |
+| | 字頻：jieba；繁／簡歸類：OpenCC | MIT；Apache-2.0 | 見上面 `zh.bin` 的兩列 |
+
+- `hw.bin` 仍適用 Arphic Public License：單獨一個檔、與程式分開，授權全文隨檔散佈，轉換方式即 `tools/ime/build-hw.mjs`。
+- 沒有使用任何 GPL 授權的程式或資料（SKK 辭書、libpinyin 資料、HanziLookup 等）。
+- KanjiVG（CC BY-SA 3.0）只在開發時用來量手寫辨識的正確率，沒有任何部分進入倉庫或資料檔。
