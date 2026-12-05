@@ -36,6 +36,8 @@
     var NLTAG = { ko: 'ko', ja: 'ja', en: 'en', yue: 'yue', fr: 'fr', es: 'es' };
     function nlOf(ch) {
       var v = ch && ch.data && ch.data.nativeLang, c = v && (typeof v === 'string' ? v : v.code);
+      // 沒設過說話語言、聲音設成外語：跟後端一樣當作說那個語言（yw-nl.js 的 fromVoice）
+      if (!c && (v === undefined || v === null || v === '')) { try { var fv = window.top.ywNL && window.top.ywNL.fromVoice(ch && ch.data); if (fv) { c = fv.code; v = fv; } } catch (e) { /* 略過 */ } }
       return c && NLN[c] ? { code: c, name: NLN[c][0], bcp: NLN[c][1], subs: !(v && v.subs === false) } : null;
     }
     // 看起來是不是原文（例如開場白本來就是中文，就不會等字幕）

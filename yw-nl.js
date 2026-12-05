@@ -48,11 +48,22 @@
     return null;
   }
   /** 角色現在是不是「只說原文」：是就回 { code, subs, name, self, bcp, test, ex, post }，否則 null */
+  /** 聲音設成外語（日文、韓文、英文、粵語…）但沒設過「說話語言」：當作說那個語言、附中文字幕。
+      以前只有聲音的語言會變，台詞還是中文，雲端聲音就把中文念出來（日文、韓文的聲音也講中文）。
+      使用者在「說話語言」明確選了中文（nativeLang = { code: 'zh' }）就照舊說中文，不會被這裡改掉。 */
+  var VOICE_NL = { ja: 'ja', ko: 'ko', en: 'en', fr: 'fr', es: 'es', yue: 'yue', 'zh-hk': 'yue' };
+  function fromVoice(d) {
+    var l = String((d && d.voice && d.voice.language) || '').toLowerCase().replace('_', '-');
+    if (!l) return undefined;
+    var c = VOICE_NL[l] || (/^zh/.test(l) ? '' : VOICE_NL[l.split('-')[0]]);
+    return c && LANGS[c] ? { code: c, subs: true, auto: true } : undefined;
+  }
   function of(ch) {
-    var d = dataOf(ch), v = norm(d && d.nativeLang);
+    var d = dataOf(ch), raw = d && d.nativeLang, v = norm(raw);
+    if (!v && (raw === undefined || raw === null || raw === '')) v = fromVoice(d);
     if (!v || v.code === 'zh') return null;
     var L = LANGS[v.code];
-    return { code: v.code, subs: v.subs, name: L.name, self: L.self, bcp: L.bcp, test: L.test, ex: L.ex, post: L.post };
+    return { code: v.code, subs: v.subs, auto: !!v.auto, name: L.name, self: L.self, bcp: L.bcp, test: L.test, ex: L.ex, post: L.post };
   }
   function code(ch) { var n = of(ch); return n ? n.code : undefined; }
 
@@ -826,7 +837,7 @@
 
   var api = {
     LANGS: LANGS, ORDER: ORDER, MARK: MARK, norm: norm, of: of, code: code, has: has, cut: cut, strip: strip,
-    rule: rule, zl: zl, grp: grp, subOf: subOf, pv: pv, txt: txt,
+    fromVoice: fromVoice, rule: rule, zl: zl, grp: grp, subOf: subOf, pv: pv, txt: txt,
     et0: et0, pa0: pa0, more: more, orphan: orphan, need: need, et1: et1, flush: flush, retry: retry, bind: bind,
     inline: inline, show: show, alt: alt, regret: regret, wdemo: wdemo, gk: gk, gl: gl, tailSub: tailSub, zhLike: zhLike,
     wants: wants, demo: demo, topic: topic, mig: mig, open: open, _DEMO: DEMO,
