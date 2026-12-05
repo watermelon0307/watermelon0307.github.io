@@ -232,14 +232,14 @@
 還好 20000 hai2 hao3
 還好嗎 8000 hai2 hao3 ma5
 還沒 20000 hai2 mei2
-要不要 20000 yao4 bu2 yao4
+要不要 20000 yao4 bu4 yao4
 好不好 20000 hao3 bu4 hao3
-是不是 30000 shi4 bu2 shi4
+是不是 30000 shi4 bu4 shi4
 有沒有 30000 you3 mei2 you3
-會不會 20000 hui4 bu2 hui4
+會不會 20000 hui4 bu4 hui4
 能不能 15000 neng2 bu4 neng2
 可不可以 10000 ke3 bu4 ke3 yi3
-對不對 15000 dui4 bu2 dui4
+對不對 15000 dui4 bu4 dui4
 這樣啊 6000 zhe4 yang4 a5
 這裡 30000 zhe4 li3
 那裡 20000 na4 li3
@@ -302,7 +302,7 @@
 都可以 15000
 都好 6000
 聽你的 4000 ting1 ni3 de5
-還不錯 8000 hai2 bu2 cuo4
+還不錯 8000 hai2 bu4 cuo4
 很棒 8000
 白痴 6000
 笨蛋 8000
@@ -370,7 +370,7 @@
 在哪 15000 zai4 na3
 在哪裡 20000 zai4 na3 li3
 這首歌 8000 zhe4 shou3 ge1
-一首歌 6000 yi4 shou3 ge1
+一首歌 6000 yi1 shou3 ge1
 聽不懂 8000 ting1 bu4 dong3
 看不懂 8000 kan4 bu4 dong3
 吃飯了嗎 5000 chi1 fan4 le5 ma5
@@ -383,13 +383,13 @@
 到家了 6000 dao4 jia1 le5
 馬上到 6000 ma3 shang4 dao4
 快到了 6000 kuai4 dao4 le5
-要不要 30000 yao4 bu2 yao4
-會不會 20000 hui4 bu2 hui4
+要不要 30000 yao4 bu4 yao4
+會不會 20000 hui4 bu4 hui4
 好不好 20000 hao3 bu4 hao3
 可不可以 15000 ke3 bu4 ke3 yi3
-對不對 15000 dui4 bu2 dui4
+對不對 15000 dui4 bu4 dui4
 在嗎 15000 zai4 ma5
-在不在 8000 zai4 bu2 zai4
+在不在 8000 zai4 bu4 zai4
 好喔 10000 hao3 o5
 好啊 20000 hao3 a5
 好吧 20000 hao3 ba5
@@ -428,7 +428,79 @@
 幾點 20000 ji3 dian3
 多少錢 15000 duo1 shao3 qian2
 什麼時候 30000 shen2 me5 shi2 hou5
-一起吃飯 8000 yi4 qi3 chi1 fan4
-一起去 10000 yi4 qi3 qu4
-一起看 6000 yi4 qi3 kan4
+一起吃飯 8000 yi1 qi3 chi1 fan4
+一起去 10000 yi1 qi3 qu4
+一起看 6000 yi1 qi3 kan4
 看電影 15000 kan4 dian4 ying3
+# ---- 日常的「做什麼」（動作＋對象）：辭典多半有收，但新聞語料裡的頻率比聊天低很多 ----
+買菜 8000
+煮飯 8000
+洗碗 8000
+洗衣服 8000 xi3 yi1 fu5
+倒垃圾 6000 dao4 le4 se4
+帶傘 6000 dai4 san3
+喝水 10000 he1 shui3
+喝咖啡 8000 he1 ka1 fei1
+喝茶 8000 he1 cha2
+吃藥 8000
+看醫生 8000 kan4 yi1 sheng1
+搭車 6000
+坐車 6000
+開車 12000
+騎車 8000
+上網 10000
+打電話 15000 da3 dian4 hua4
+傳訊息 8000 chuan2 xun4 xi2
+拍照 12000
+逛街 12000
+散步 10000 san4 bu4
+唱歌 12000
+跳舞 10000
+看書 10000
+寫作業 8000
+考試 15000
+上學 10000
+放學 10000
+請假 10000 qing3 jia4
+出差 10000 chu1 chai1
+訂票 5000
+買票 8000
+排隊 10000
+付錢 8000
+刷卡 8000
+領錢 6000
+充電 10000
+關燈 6000
+開燈 6000
+關門 8000
+開門 8000
+鎖門 5000
+刷牙 8000
+洗臉 8000
+洗頭 6000
+化妝 8000
+換衣服 6000 huan4 yi1 fu5
+穿衣服 6000 chuan1 yi1 fu5
+吃早餐 8000
+吃午餐 8000
+吃晚餐 8000
+吃宵夜 5000
+點餐 6000
+外帶 6000
+內用 5000
+外送 8000
+超市 15000
+鑰匙 12000 yao4 shi5
+肚子 12000 du4 zi5
+眼睛 15000 yan3 jing1
+奶茶 10000
+咖啡 20000
+訊息 20000 xun4 xi2
+作業 15000
+衣服 20000 yi1 fu5
+幫我 20000
+幫你 15000
+幫忙 20000
+過得 8000 guo4 de5
+再說一遍 5000 zai4 shuo1 yi1 bian4
+再說 20000 zai4 shuo1

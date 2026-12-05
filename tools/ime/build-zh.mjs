@@ -8,6 +8,7 @@
      pinyin-data（MIT）               單字讀音的預設順序
      phrase-pinyin-data 的 pinyin.txt（MIT）  多音字詞的讀音（不用 large_pinyin.txt：那份混了 CC-CEDICT〔CC BY-SA〕與漢典的資料）
      zh-extra.txt（本專案自己寫的）   聊天用語與台灣用詞的頻率補充
+     zh-colloc.txt（本專案自己寫的）  常見搭配（想喝、寫完、一杯…）：前半 × 後半 展開成詞
    詞庫裡存的是「繁體（台灣字形）」；簡體輸出＝逐字對照（t2s）＋少數例外表，在這裡就算好，不是執行時亂猜。 */
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -175,6 +176,31 @@ function wordPy(t, s) {
 let noPy = 0;
 for (const [t, o] of [...words]) { if (!o.py) o.py = wordPy(t, o.s); if (!o.py) { words.delete(t); noPy++; } }
 
+/* ---------- 常見搭配（zh-colloc.txt）：前半 × 後半 展開成詞 ---------- */
+let collocN = 0;
+{
+  const tok = (x) => {   // "還:hai2" → { t: "還", py: ["hai 2"] }；沒註明讀音就查詞庫／字典
+    const [t, ann] = x.split(":");
+    let py = null;
+    if (ann) { py = ann.split(",").map(parsePy); if (py.length !== t.length || !py.every(Boolean)) throw new Error("zh-colloc.txt 讀音不對：" + x); py = py.map((r) => r.join(" ")); }
+    else py = (words.get(t) && words.get(t).py) || wordPy(t, [...t].map(t2sChar).join(""));
+    if (!HAN.test(t) || !py) throw new Error("zh-colloc.txt 這個字看不懂或沒有讀音：" + x);
+    return { t, py };
+  };
+  for (const l of readFileSync(join(HERE, "zh-colloc.txt"), "utf8").split(/\r?\n/)) {
+    if (!l.trim() || l[0] === "#") continue;
+    const p = l.split("|").map((x) => x.trim()); const f = +p[0];
+    if (p.length !== 3 || !(f > 0)) throw new Error("zh-colloc.txt 這行看不懂：" + l.slice(0, 40));
+    const A = p[1].split(/\s+/).map(tok), B = p[2].split(/\s+/).map(tok);
+    for (const a of A) for (const b of B) {
+      const t = a.t + b.t; if (t.length > MAXLEN || a.t === b.t) continue;
+      const o = words.get(t), ff = Math.max(30, Math.round(f * Math.pow(0.3, t.length - 2)));   // 越長打越多折
+      if (o) { if (ff > o.f) o.f = ff; continue; }
+      words.set(t, { s: [...t].map(t2sChar).join(""), f: ff, tw: false, py: a.py.concat(b.py) }); collocN++;
+    }
+  }
+}
+
 /* ---------- 單字 ---------- */
 const inWord = new Map(), attest = new Map();   // 字 → 出現在詞裡的頻率；"字 syl tone" → 頻率
 for (const [t, o] of words) for (let i = 0; i < t.length; i++) { inWord.set(t[i], (inWord.get(t[i]) || 0) + o.f); const k = t[i] + " " + o.py[i]; attest.set(k, (attest.get(k) || 0) + o.f); }
@@ -208,15 +234,17 @@ for (const c of charSet) {
 
 /* ---------- 編碼 ---------- */
 const cost = (f) => Math.max(1, Math.min(255, Math.round(-Math.log(f / total) * 10)));
+/* 很少見的詞（語料裡只出現幾次）再多扣一點：整句轉換時，兩個常用字不該輸給一個冷僻詞（太＋感謝 vs 太乾＋斜睨） */
+const rareCost = (f) => Math.min(255, cost(f) + (f <= 5 ? 12 : f <= 20 ? 6 : 0));
 const entries = [];   // { key: [ids], t, tones: [], cost, flag, s }
 const sylId = (r) => SID.get(r.split(" ")[0]), toneOf = (r) => +r.split(" ")[1];
 let altN = 0;
 for (const [t, o] of words) {
   const ids = o.py.map(sylId), tones = o.py.map(toneOf);
-  entries.push({ key: ids, t, tones, cost: cost(o.f), tw: o.tw, s: o.s });
+  entries.push({ key: ids, t, tones, cost: rareCost(o.f), tw: o.tw, s: o.s });
   /* 台灣讀音（音節不同的）另外一筆 */
   let changed = false; const py2 = o.py.map((r, i) => { const a = twAlt.get(t[i]); if (a && a[0] === r && a[1].split(" ")[0] !== r.split(" ")[0]) { changed = true; return a[1]; } return r; });
-  if (changed) { entries.push({ key: py2.map(sylId), t, tones: py2.map(toneOf), cost: cost(o.f), tw: o.tw, s: o.s, alt: true }); altN++; }
+  if (changed) { entries.push({ key: py2.map(sylId), t, tones: py2.map(toneOf), cost: rareCost(o.f), tw: o.tw, s: o.s, alt: true }); altN++; }
 }
 for (const x of chars) entries.push({ key: [sylId(x.r)], t: x.c, tones: [toneOf(x.r)], cost: cost(Math.max(x.score, 1)), tw: false, s: t2sChar(x.c), alt: !!x.alt });
 
@@ -259,5 +287,5 @@ const size = pack(OUT, meta, {
   t2sT: new Uint16Array(t2sPairs.map((p) => p[0].charCodeAt(0))), t2sS: new Uint16Array(t2sPairs.map((p) => p[1].charCodeAt(0))),
 });
 console.log(`zh.bin：${entries.length} 筆（多字詞 ${words.size}、單字讀音 ${chars.length}、台灣讀音另加 ${altN}），同音組 ${groups.length}`);
-console.log(`  補充表 ${extraN} 筆、台灣才有的詞 ${native}、沒有讀音而略過 ${noPy}、簡體例外 ${overrides}、繁→簡對照 ${t2sPairs.length} 字`);
+console.log(`  補充表 ${extraN} 筆、常見搭配展開 ${collocN} 筆、台灣才有的詞 ${native}、沒有讀音而略過 ${noPy}、簡體例外 ${overrides}、繁→簡對照 ${t2sPairs.length} 字`);
 console.log(`  大小：原始 ${kb(size.raw)} → 壓縮後 ${kb(size.gz)}`);

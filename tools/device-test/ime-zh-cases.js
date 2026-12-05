@@ -148,3 +148,37 @@ laoshishuomingtiankaoshi|老師說明天考試|老师说明天考试
 wodeyanjinghaosuan|我的眼睛好酸|我的眼睛好酸
 zanmenzouba|咱們走吧|咱们走吧
 `.trim().split('\n').map((l) => { const p = l.split('|'); return { py: p[0], hant: p[1].split('/'), hans: p[2].split('/') }; });
+
+/* 第三份：補了「常見搭配」之後才寫的 30 句，只量一次、沒有再調（最接近「沒看過的句子」的成績）。 */
+module.exports.fresh = `
+nizuijinmangma|你最近忙嗎|你最近忙吗
+wogangchiwanfan|我剛吃完飯|我刚吃完饭
+mingtianzaoshangjidianqichuang|明天早上幾點起床|明天早上几点起床
+wodeshoujihuaile|我的手機壞了|我的手机坏了
+jintianbuxiangzuofan|今天不想做飯|今天不想做饭
+womenqunalichi|我們去哪裡吃|我们去哪里吃
+tajintianmeilaishangban|他今天沒來上班/她今天沒來上班|他今天没来上班/她今天没来上班
+zhegedongxitaiguile|這個東西太貴了|这个东西太贵了
+nikeyibangwoyixiama|你可以幫我一下嗎|你可以帮我一下吗
+woxiangmaiyijianxinyifu|我想買一件新衣服|我想买一件新衣服
+xiaoxinbieganmaole|小心別感冒了|小心别感冒了
+wobutaishufu|我不太舒服|我不太舒服
+yaobuyaoqukanyisheng|要不要去看醫生|要不要去看医生
+wohuizaodiandao|我會早點到|我会早点到
+nimenxianchibabuyongdengwo|你們先吃吧不用等我|你们先吃吧不用等我
+zhelidefengjinghenmei|這裡的風景很美|这里的风景很美
+woxihuanhekafei|我喜歡喝咖啡|我喜欢喝咖啡
+zuotianwanshangmeishuihao|昨天晚上沒睡好|昨天晚上没睡好
+gongzuotaimangle|工作太忙了|工作太忙了
+xiabanyihouyiqiquyundong|下班以後一起去運動|下班以后一起去运动
+wodechepiaomaihaole|我的車票買好了|我的车票买好了
+nidaonalile|你到哪裡了|你到哪里了
+wokuaidaolezaidengyixia|我快到了再等一下|我快到了再等一下
+jintiandewancanhenhaochi|今天的晚餐很好吃|今天的晚餐很好吃
+woxiangqingyitianjia|我想請一天假|我想请一天假
+tashuodehenyoudaoli|他說得很有道理/她說得很有道理|他说得很有道理/她说得很有道理
+zhejianshiwozaixiangxiang|這件事我再想想|这件事我再想想
+bieyongshoujile|別用手機了|别用手机了
+wobangnipaizhao|我幫你拍照|我帮你拍照
+zhoumoyukuai|週末愉快|周末愉快
+`.trim().split('\n').map((l) => { const p = l.split('|'); return { py: p[0], hant: p[1].split('/'), hans: p[2].split('/') }; });

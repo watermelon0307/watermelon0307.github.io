@@ -17,21 +17,29 @@
   'use strict';
   var G = 5, DIRS = 8, DIM = G * G * DIRS, N = 10;   // 格數、方向數、每筆重新取樣的點數
   var TOPK = 240, TOPDP = 40;                         // 進「點對點」比對的候選數；再進「逐筆對齊」的候選數
-  var W_CH = 3.0, W_DP = 2.2, DP_CAP = 0.15, W_FREQ = 0.00028, W_SCRIPT = 0.045, PEN_MERGE = 0.012, PEN_SPLIT = 0.02, PEN_REV = 0.035, PEN_ORDER = 0.012;
+  var W_CH = 3.0, W_DP = 2.2, DP_CAP = 0.15, W_FREQ = 0.00028, W_SCRIPT = 0.1, PEN_MERGE = 0.012, PEN_SPLIT = 0.02, PEN_REV = 0.035, PEN_ORDER = 0.012;
   var CLOUD_STEP = 0.07, CLOUD_MAX = 96, CH_DIR = 0.02, CH_CAP = 0.3;
 
   /* ---------- 幾何 ---------- */
   function dist(x, y) { return Math.sqrt(x * x + y * y); }
-  /* 把一個字的所有筆畫放進 0…1 的方框：長寬比接近的拉成方的，很扁或很瘦的（一、丨）保留形狀 */
+  /* 把一個字的所有筆畫放進 0…1 的方框：一般的字拉成正方，很扁或很瘦的（一、丨）保留形狀 */
   function normalize(strokes) {
-    var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, i, j, s;
-    for (i = 0; i < strokes.length; i++) for (s = strokes[i], j = 0; j < s.length; j += 2) { if (s[j] < x0) x0 = s[j]; if (s[j] > x1) x1 = s[j]; if (s[j + 1] < y0) y0 = s[j + 1]; if (s[j + 1] > y1) y1 = s[j + 1]; }
-    var w = Math.max(x1 - x0, 1e-6), h = Math.max(y1 - y0, 1e-6), big = Math.max(w, h), r = Math.min(w, h) / big;
-    var t = r >= 0.2 ? Math.sqrt(r) : r * 2.2360679;   // 目標長寬比
-    var tw = w >= h ? 1 : t, th = w >= h ? t : 1, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, out = [];
+    /* 用「筆跡的重心與散佈程度」定位置和大小（不是用外框）：某一筆拖得特別長、或撇捺甩出去，整個字也不會跟著跑掉 */
+    var W = 0, mx = 0, my = 0, xx = 0, yy = 0, i, j, s, cnt = 0, ax, ay, bx, by, L;
+    for (i = 0; i < strokes.length; i++) for (s = strokes[i], j = 2; j < s.length; j += 2) {
+      ax = s[j - 2]; ay = s[j - 1]; bx = s[j]; by = s[j + 1]; L = dist(bx - ax, by - ay); if (L <= 0) continue;
+      W += L; mx += L * (ax + bx) / 2; my += L * (ay + by) / 2; xx += L * (ax * ax + ax * bx + bx * bx) / 3; yy += L * (ay * ay + ay * by + by * by) / 3;
+    }
+    if (W < 1e-9) { for (i = 0; i < strokes.length; i++) for (s = strokes[i], j = 0; j < s.length; j += 2) { mx += s[j]; my += s[j + 1]; cnt++; } mx /= cnt || 1; my /= cnt || 1; W = 0; }
+    else { mx /= W; my /= W; }
+    var sx = W ? Math.sqrt(Math.max(xx / W - mx * mx, 0)) : 0, sy = W ? Math.sqrt(Math.max(yy / W - my * my, 0)) : 0, big = Math.max(sx, sy, 1e-6), small = Math.min(sx, sy), r = small / big;
+    /* 一般的字長寬各自拉到一樣大（每個人寫的寬窄差很多）；很扁或很瘦的（一、丨）保留形狀 */
+    var u = r <= 0.15 ? 0 : r >= 0.5 ? 1 : (r - 0.15) / 0.35, t = r + (1 - r) * u * u * (3 - 2 * u);   // 目標長寬比：r≤0.15 照原樣，r≥0.5 拉成正方，中間平滑過渡
+    var kBig = 1 / (4.4 * big), kSmall = small > 1e-9 ? t / (4.4 * small) : kBig;
+    var kx = sx >= sy ? kBig : kSmall, ky = sx >= sy ? kSmall : kBig, out = [];
     for (i = 0; i < strokes.length; i++) {
       s = strokes[i]; var o = new Float32Array(s.length);
-      for (j = 0; j < s.length; j += 2) { o[j] = 0.5 + (s[j] - cx) / w * tw; o[j + 1] = 0.5 + (s[j + 1] - cy) / h * th; }
+      for (j = 0; j < s.length; j += 2) { o[j] = 0.5 + (s[j] - mx) * kx; o[j + 1] = 0.5 + (s[j + 1] - my) * ky; }
       out.push(o);
     }
     return out;
@@ -190,7 +198,8 @@
     var out = [], script = opt.script === 'hans' ? 1 : opt.script === 'hant' ? 2 : 0, noFine = opt.coarse, ic = noFine ? null : cloud(inp);
     for (k = 0; k < size; k++) {
       var ci = idx[k], d1 = 1 - val[k] / 65025, ch = noFine ? 0 : chamfer(ic, this.tpl(ci).cloud);
-      out.push({ c: String.fromCharCode(this.code[ci]), i: ci, score: d1 + W_CH * ch + W_FREQ * this.freq[ci] + (script && this.info[ci] === script ? W_SCRIPT : 0), coarse: d1, cloud: ch, fine: DP_CAP });
+      var m = this.sc[ci], cntPen = m > 2 * n + 1 ? 0.02 * (m - 2 * n - 1) : n > m + 2 ? 0.03 * (n - m - 2) : 0;   // 筆畫數差太多（連筆也解釋不了）
+      out.push({ c: String.fromCharCode(this.code[ci]), i: ci, score: d1 + W_CH * ch + W_FREQ * this.freq[ci] + (script && this.info[ci] === script ? W_SCRIPT : 0) + cntPen, coarse: d1, cloud: ch, fine: DP_CAP });
     }
     out.sort(function (a, b) { return a.score - b.score; });
     if (!noFine) {

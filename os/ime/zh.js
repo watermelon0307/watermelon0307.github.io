@@ -336,7 +336,7 @@
   Pinyin.prototype.feed = function (key) {
     if (key === 'BS') {
       if (this.raw) { this.raw = this.raw.slice(0, -1); this.refresh(); if (!this.composing()) this.pred = []; return this.result('', true); }
-      if (this.fixed.length) { var c = this.fixed.pop(); this.raw = c.rawStr || ''; this.refresh(); return this.result('', true); }
+      if (this.fixed.length) { var c = this.fixed.pop(); this.raw = (c.rawStr || '').slice(0, c.rawLen).replace(/'+$/, ''); this.refresh(); return this.result('', true); }   // 退回上一次選的那一段，變回拼音
       if (this.pred.length) { this.pred = []; this.last = ''; }
       return this.result('', false);
     }
@@ -347,6 +347,7 @@
       if (this.raw.length >= 48) return this.result('', true);
       this.pred = []; this.raw += key; this.refresh(); return this.result('', true);
     }
+    if (key === "'" && this.composing()) return this.result('', true);   // 組字中多按的分隔號：不理它
     /* 其他字（標點、數字、大寫）：先把第一個候選送出，再接這個字 */
     var out = '';
     if (this.composing()) out = this.cands.length ? this.commitFirst() : this.flushRaw();
