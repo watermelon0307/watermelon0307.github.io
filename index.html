@@ -26883,13 +26883,13 @@ async function ywTtsAlign(t, A, v) {
   const k = t.keys();
   if (!v || v.provider !== "elevenlabs" || !k.elevenlabsKey || !v.voiceId || !A.trim()) return null;
   v.voiceIdJa && /[\u3040-\u30ff]/.test(A) && (v = { ...v, voiceId: v.voiceIdJa });
-  const n = Lo.createHash("sha1").update(`al|${v.voiceId}|${v.rate}|${v.model || ""}|${v.stability ?? ""}|${v.similarity ?? ""}|${A}`).digest("hex"), s = Xs.join(t.dir, `${n}.al.json`);
+  const n = Lo.createHash("sha1").update(`al|${v.voiceId}|${v.rate}|${v.model || ""}|${v.stability ?? ""}|${v.similarity ?? ""}|${v.style ?? ""}|${A}|${YW_TTS_REV}`).digest("hex"), s = Xs.join(t.dir, `${n}.al.json`);
   if (Dn.existsSync(s)) try {
     const o11 = JSON.parse(new TextDecoder().decode(Dn.readFileSync(s)));
     if (o11 && o11.audio) return o11;
   } catch {
   }
-  const st2 = typeof v.stability === "number" ? v.stability : 0.4, r = await ywEl.run(() => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(v.voiceId)}/with-timestamps?output_format=mp3_44100_128`, { method: "POST", headers: { "xi-api-key": k.elevenlabsKey, "content-type": "application/json" }, body: JSON.stringify({ text: A, model_id: v.model || "eleven_multilingual_v2", voice_settings: { stability: /^eleven_v3/.test(v.model || "") ? st2 < 0.25 ? 0 : st2 < 0.75 ? 0.5 : 1 : st2, similarity_boost: typeof v.similarity === "number" ? v.similarity : 0.85, speed: typeof v.rate === "number" ? Math.min(1.2, Math.max(0.7, v.rate)) : 1, use_speaker_boost: true } }) }), { pri: 2, chars: Array.from(A).length });
+  const st2 = typeof v.stability === "number" ? v.stability : YW_EL_DEF.stability, r = await ywEl.run(() => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(v.voiceId)}/with-timestamps?output_format=mp3_44100_128`, { method: "POST", headers: { "xi-api-key": k.elevenlabsKey, "content-type": "application/json" }, body: JSON.stringify({ text: A, model_id: v.model || "eleven_multilingual_v2", ...ywElLang(v, A), voice_settings: { stability: /^eleven_v3/.test(v.model || "") ? st2 < 0.25 ? 0 : st2 < 0.75 ? 0.5 : 1 : st2, similarity_boost: typeof v.similarity === "number" ? v.similarity : YW_EL_DEF.similarity, style: typeof v.style === "number" ? v.style : YW_EL_DEF.style, speed: typeof v.rate === "number" ? Math.min(1.2, Math.max(0.7, v.rate)) : 1, use_speaker_boost: true } }) }), { pri: 2, chars: Array.from(A).length });
   if ([400, 404, 405, 422].includes(r.status)) return null;
   if (!r.ok) throw new Error(`語音服務錯誤 ${r.status}: ${(await r.text()).slice(0, 200)}`);
   const j = await r.json(), al2 = j.alignment || j.normalized_alignment, o10 = { audio: String(j.audio_base64 || ""), mime: "audio/mpeg", align: al2 && Array.isArray(al2.characters) ? { chars: al2.characters, starts: al2.character_start_times_seconds, ends: al2.character_end_times_seconds } : null };
@@ -26901,9 +26901,27 @@ async function ywTtsAlign(t, A, v) {
   return o10;
 }
 function ywTtsText(x, v) {
-  const Y = globalThis.YWTurn;
-  return Y ? Y.forTts(String(x ?? ""), v) : cMA(String(x ?? ""));
+  const Y = globalThis.YWTurn, N = globalThis.YWSay;
+  return Y ? Y.forTts(String(x ?? ""), v) : N ? N.norm(cMA(String(x ?? "")), { lang: v && v.language }) : cMA(String(x ?? ""));
 }
+// 送去合成的字最多 600 字：截在句子結束的地方（以前是直接切，常常停在半句話中間）
+function ywTtsCut(x) {
+  const N = globalThis.YWSay;
+  return N && N.cut ? N.cut(x, 600) : x.slice(0, 600);
+}
+// ElevenLabs：中文台詞指定 language_code（數字、英文縮寫照中文的規則念；粵語角色不指定，交給模型自己判斷）
+function ywElLang(t, A) {
+  const l = /^(zh-HK|yue)/i.test(t.language || "") ? "" : /[\u3040-\u30ff]/.test(A) ? "ja" : /[\uac00-\ud7af]/.test(A) ? "ko" : /[\u4e00-\u9fff]/.test(A) ? "zh" : "";
+  return l ? { language_code: l } : {};
+}
+// 一句一句合成時（通話）把前一句帶上，語氣才接得起來；eleven_v3 以後的模型不收 previous_text
+function ywElPrev(t) {
+  return t.ywPrev && !/v(?:[3-9]|\d\d)(?:_|$)/.test(t.model || "") ? { previous_text: t.ywPrev } : {};
+}
+// 角色沒自己調過的聲音參數：穩定度 0.45（中文聲調比較穩，一句一句合成時前後不會差太多）、相似度 0.8、表現力 0.2（太高會把口音與怪腔調一起放大，也比較慢）
+const YW_EL_DEF = { stability: 0.45, similarity: 0.8, style: 0.2 };
+// 改了送出去的參數或文字整理的規則就換這個字：舊的快取音檔不再沿用
+const YW_TTS_REV = "say1";
 function ywCallSay(c, e, A, E) {
   return cGA(c, async (s) => {
     const q = [];
@@ -34744,11 +34762,11 @@ class UxA {
     const i = this.keys();
     if (t.provider === "browser" || !A.trim()) return null;
     t.voiceIdJa && /[\u3040-\u30ff]/.test(A) && (t = { ...t, voiceId: t.voiceIdJa });
-    const n = Lo.createHash("sha1").update(`${t.provider}|${t.voiceId}|${t.rate}|${A}${t.ywFast ? "|fast" : ""}${t.model ? "|" + t.model : ""}${t.stability != null ? "|s" + t.stability : ""}${t.similarity != null ? "|m" + t.similarity : ""}${t.style != null ? "|y" + t.style : ""}`).digest("hex"), s = Xs.join(this.dir, `${n}.mp3`);
+    const n = Lo.createHash("sha1").update(`${t.provider}|${t.voiceId}|${t.rate}|${A}${t.ywFast ? "|fast" : ""}${t.model ? "|" + t.model : ""}${t.stability != null ? "|s" + t.stability : ""}${t.similarity != null ? "|m" + t.similarity : ""}${t.style != null ? "|y" + t.style : ""}|${YW_TTS_REV}`).digest("hex"), s = Xs.join(this.dir, `${n}.mp3`);
     if (Dn.existsSync(s)) return { file: s, mime: "audio/mpeg" };
     let a = null;
     if (t.provider === "elevenlabs" && i.elevenlabsKey && t.voiceId) {
-      const ywE = (ywF) => ywEl.run(() => ywE0(ywF), { pri: t.ywFast ? 0 : [1, 2].includes(t.ywPri) ? t.ywPri : 1, chars: Array.from(A).length }), ywE0 = (ywF) => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(t.voiceId)}?output_format=mp3_44100_128`, { method: "POST", headers: { "xi-api-key": i.elevenlabsKey, "content-type": "application/json" }, body: JSON.stringify(ywF ? { text: A, model_id: "eleven_flash_v2_5", .../* @__PURE__ */ ((l) => l ? { language_code: l } : {})(/^(zh-HK|yue)/i.test(t.language || "") ? "" : /[\u3040-\u30ff]/.test(A) ? "ja" : /[\uac00-\ud7af]/.test(A) ? "ko" : /[\u4e00-\u9fff]/.test(A) ? "zh" : ""), ...t.ywPrev ? { previous_text: t.ywPrev } : {}, voice_settings: { stability: typeof t.stability === "number" ? t.stability : 0.4, similarity_boost: typeof t.similarity === "number" ? t.similarity : 0.85, speed: typeof t.rate === "number" ? Math.min(1.2, Math.max(0.7, t.rate)) : 1 } } : { text: A, model_id: t.model || "eleven_multilingual_v2", voice_settings: { stability: ((x) => /^eleven_v3/.test(t.model || "") ? x < 0.25 ? 0 : x < 0.75 ? 0.5 : 1 : x)(typeof t.stability === "number" ? t.stability : 0.4), similarity_boost: typeof t.similarity === "number" ? t.similarity : 0.85, style: typeof t.style === "number" ? t.style : 0.35, speed: typeof t.rate === "number" ? Math.min(1.2, Math.max(0.7, t.rate)) : 1, use_speaker_boost: true } }) });
+      const ywE = (ywF) => ywEl.run(() => ywE0(ywF), { pri: t.ywFast ? 0 : [1, 2].includes(t.ywPri) ? t.ywPri : 1, chars: Array.from(A).length }), ywE0 = (ywF) => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(t.voiceId)}?output_format=mp3_44100_128`, { method: "POST", headers: { "xi-api-key": i.elevenlabsKey, "content-type": "application/json" }, body: JSON.stringify(ywF ? { text: A, model_id: "eleven_flash_v2_5", ...ywElLang(t, A), ...t.ywPrev ? { previous_text: t.ywPrev } : {}, voice_settings: { stability: typeof t.stability === "number" ? t.stability : YW_EL_DEF.stability, similarity_boost: typeof t.similarity === "number" ? t.similarity : YW_EL_DEF.similarity, speed: typeof t.rate === "number" ? Math.min(1.2, Math.max(0.7, t.rate)) : 1 } } : { text: A, model_id: t.model || "eleven_multilingual_v2", ...ywElLang(t, A), ...ywElPrev(t), voice_settings: { stability: ((x) => /^eleven_v3/.test(t.model || "") ? x < 0.25 ? 0 : x < 0.75 ? 0.5 : 1 : x)(typeof t.stability === "number" ? t.stability : YW_EL_DEF.stability), similarity_boost: typeof t.similarity === "number" ? t.similarity : YW_EL_DEF.similarity, style: typeof t.style === "number" ? t.style : YW_EL_DEF.style, speed: typeof t.rate === "number" ? Math.min(1.2, Math.max(0.7, t.rate)) : 1, use_speaker_boost: true } }) });
       a = t.ywFast && !t.model && !globalThis.__ywTtsSlow ? await ywE(1).then((r) => r.ok || r.status === 429 || r.status === 401 ? r : (globalThis.__ywTtsSlow = 1, ywE(0)), () => ywE(0)) : await ywE(0);
     } else if (t.provider === "fish" && i.fishKey && t.voiceId) a = await fetch("https://api.fish.audio/v1/tts", { method: "POST", headers: { authorization: `Bearer ${i.fishKey}`, "content-type": "application/json", model: "s1" }, body: JSON.stringify({ text: A, reference_id: t.voiceId, format: "mp3", latency: t.ywFast ? "balanced" : "normal", prosody: { speed: t.rate || 1 } }) });
     else if (t.provider === "openai" && i.openaiKey) a = await fetch(`${i.openaiBaseUrl.replace(/\/$/, "")}/audio/speech`, { method: "POST", headers: { authorization: `Bearer ${i.openaiKey}`, "content-type": "application/json" }, body: JSON.stringify({ model: i.openaiTtsModel, voice: t.voiceId || "alloy", input: A, speed: t.rate || 1, response_format: "mp3" }) });
@@ -36680,7 +36698,7 @@ function zUA(e) {
     const E = await c.req.json(), d = zA(A.db, E.characterId);
     if (!d) return c.body(null, 404);
     try {
-      const ywV = E.voice && typeof E.voice === "object" && !Array.isArray(E.voice) ? { ...d.data.voice, ...E.voice } : d.data.voice, ywAl = E.align ? await ywTtsAlign(t, ywTtsText(E.text, ywV).slice(0, 600), ywV) : null, f = ywAl ? null : await t.synthesize(ywTtsText(E.text, ywV).slice(0, 600), E.fast ? { ...ywV, ywFast: true, ywPrev: typeof E.prev == "string" ? cMA(E.prev).slice(-240) : "" } : ywV);
+      const ywV = E.voice && typeof E.voice === "object" && !Array.isArray(E.voice) ? { ...d.data.voice, ...E.voice } : d.data.voice, ywTx = ywTtsCut(ywTtsText(E.text, ywV)), ywPv = typeof E.prev == "string" && E.prev ? ywTtsText(E.prev, ywV).slice(-240) : "", ywAl = E.align ? await ywTtsAlign(t, ywTx, ywV) : null, f = ywAl ? null : await t.synthesize(ywTx, E.fast ? { ...ywV, ywFast: true, ywPrev: ywPv } : ywPv ? { ...ywV, ywPrev: ywPv } : ywV);
       return ywAl ? c.json(ywAl) : f ? new Response(Dn.readFileSync(f.file), { headers: { "content-type": f.mime, "cache-control": "private, max-age=86400" } }) : c.body(null, 204);
     } catch (f) {
       return console.error("[tts]", String(f && f.message || "").replace(/:[\s\S]*$/, "")), c.json({ error: String(f && f.message || "雲端語音失敗").slice(0, 200) }, 502);
@@ -65424,6 +65442,7 @@ const $XA = Object.freeze(Object.defineProperty({ __proto__: null, ShareWeb: XXA
       <script src="./yw-ncm.js" defer></script>
       <script src="./yw-audio.js" defer></script>
     <script src="./yw-sing.js" defer></script>
+      <script src="./yw-say.js" defer></script>
       <script src="./yw-call-turn.js" defer></script>
       <script src="./yw-call-monitor.js" defer></script>
       <script src="./yw-moss-live.js" defer></script>

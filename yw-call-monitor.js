@@ -155,7 +155,8 @@
   ["pointerup", "touchend", "click", "keydown"].forEach((t) => document.addEventListener(t, () => { if (!unlocked || !warmed) unlock(); }, { capture: true, passive: true }));
 
   async function synth(text, prev) {
-    const body = JSON.stringify({ text, characterId: S.ch && S.ch.id, fast: opt.fast() || undefined, prev: opt.fast() && prev ? prev.slice(-240) : undefined });
+    // prev＝這一輪前面已經說的話：一句一句合成時語氣才接得上（低延遲關掉、改用一般模型時也帶；後端看模型決定用不用）
+    const body = JSON.stringify({ text, characterId: S.ch && S.ch.id, fast: opt.fast() || undefined, prev: prev ? prev.slice(-240) : undefined });
     for (let i = 0, busy = 0; i < 2 + busy; i++) {
       let r = null;
       try { r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body }); } catch { r = null; }
@@ -337,8 +338,10 @@
     try {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = v.language || "zh-TW"; u.rate = v.rate || 1; u.pitch = v.pitch || 1;
-      const vs = ss.getVoices(), pick = (v.browserVoice && vs.find((o) => o.name === v.browserVoice)) || vs.find((o) => o.lang === u.lang) || vs.find((o) => /^zh/.test(o.lang) && /^zh/.test(u.lang));
-      if (pick) u.voice = pick;
+      const vs = ss.getVoices(), mine = v.browserVoice && vs.find((o) => o.name === v.browserVoice), N = window.YWSay;
+      if (mine) u.voice = mine;
+      if (N && N.fit) N.fit(u, { who: S.ch, voices: vs });   // 數字、符號整理成念得出來的樣子；沒選裝置聲音就挑最自然、同性別的那個
+      else { const pick = vs.find((o) => o.lang === u.lang) || vs.find((o) => /^zh/.test(o.lang) && /^zh/.test(u.lang)); if (!mine && pick) u.voice = pick; }
       u.onstart = () => { started = true; mark("audio1"); };
       u.onend = end; u.onerror = end;
       ss.speak(u);
@@ -444,9 +447,13 @@
             if (k < 0 && !final && buf.length - i <= 50) break;
           }
           const len = Array.from(core(clean(buf.slice(0, i + 1)))).length;
+          // 數字中間的逗號、冒號（1,280、3:30）不能切：切開的兩半分別合成會念成「三，三十」；下一個字還沒到就先等
+          const inNum = /[,:：]/.test(c) && /\d/.test(buf[i - 1] || "") && (i + 1 >= buf.length ? !final : /\d/.test(buf[i + 1]));
+          // 太長硬切時也不要切在英文字或數字的中間
+          const inWord = /[\dA-Za-z]/.test(c) && (i + 1 >= buf.length ? !final : /[\dA-Za-z.,:]/.test(buf[i + 1]));
           let hit = HARD.indexOf(c) >= 0 || c === "…" || (c === "." && /[A-Za-z]/.test(buf[i - 1] || "") && (i + 1 >= buf.length ? final : /\s/.test(buf[i + 1])));
-          if (!hit && SOFT.indexOf(c) >= 0) hit = (n === 0 && len >= 5) || len >= 26;
-          if (!hit && len >= 44) hit = true;
+          if (!hit && SOFT.indexOf(c) >= 0 && !inNum) hit = (n === 0 && len >= 5) || len >= 26;
+          if (!hit && len >= 44 && !inWord && !inNum) hit = true;
           if (!hit) continue;
           let j = i + 1;
           while (j < lim && (HARD.indexOf(buf[j]) >= 0 || buf[j] === "…" || CLOSE.indexOf(buf[j]) >= 0)) j++;

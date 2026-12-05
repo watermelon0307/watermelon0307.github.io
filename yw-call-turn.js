@@ -61,6 +61,8 @@
   var MM_TAG = new RegExp('\\((?:' + MM_WORDS + ')\\)\\s?', 'gi');   // MiniMax speech-2.8 固定的 19 個圓括號標記
   var MM_PAUSE = /<#[\d.]+#>/g;                                    // MiniMax 的停頓
   var STAGE = /[（(][^）)]{0,40}[）)]/g;                           // 括號裡的動作、旁白：不唸
+  var ACT = /\*[^*\n]{1,40}\*/g;                                   // *動作*：不唸（跟 YWVoiceOut.clean 同一條規則）
+  var ASIDE = /【[^【】\n]{0,20}】/g;                               // 【小聲】：不唸
   var PRE_PUNCT = /[ \t]+([，。！？、…；：～」』）])/g;                    // 拿掉標記或表情符號後，標點前面多出來的空白
   var EMOJI = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu;
 
@@ -90,7 +92,8 @@
     if (o && o.zh) return keepZh(text, caption, caption);
     return display(text).replace(STAGE, '').replace(EMOJI, '').replace(/[ \t]{2,}/g, ' ').replace(PRE_PUNCT, '$1').replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n');
   }
-  /** 送去合成的字：只留這個聲音聽得懂的語氣標記，其他標記、括號動作、表情符號都拿掉 */
+  /** 送去合成的字：只留這個聲音聽得懂的語氣標記，其他標記、括號動作、*動作*、【旁白】、表情符號都拿掉；
+      數字、時間、電話、顏文字、～、——這些再交給 yw-say.js 整理成念得出來的樣子（沒載到就照舊） */
   function forTts(text, voice) {
     var st = tagStyle(voice), t = String(text || '').replace(CTRL, '');
     if (st === 'minimax') {
@@ -98,7 +101,11 @@
       t = t.replace(MM_TAG, function (m) { keep.push(m.trim()); return '\u0001' + (keep.length - 1) + '\u0002'; }).replace(STAGE, '').replace(/\u0001(\d+)\u0002/g, function (_, i) { return keep[+i] + ' '; });
     } else t = t.replace(MM_PAUSE, '').replace(STAGE, '');
     if (st !== 'eleven') t = t.replace(EL_TAG, '');
-    return t.replace(EMOJI, '').replace(/[~～]+/g, '～').replace(/\s+/g, ' ').replace(PRE_PUNCT, '$1').trim();
+    t = t.replace(/\*\*([^*\n]{1,80})\*\*/g, '$1').replace(ACT, ' ').replace(ASIDE, ' ');
+    t = t.replace(EMOJI, '').replace(/[~～]+/g, '～').replace(/\s+/g, ' ').replace(PRE_PUNCT, '$1').trim();
+    var N = window.YWSay;
+    if (N && N.norm) { try { t = N.norm(t, { lang: voice && voice.language }); } catch (e) { /* 整理失敗就用上面清過的字 */ } }
+    return t;
   }
   /** 這段字唸出來有沒有東西聽得到（只有標記或標點就不算） */
   function hasSpeech(text) { return !!display(text).replace(STAGE, '').replace(/[\s\p{P}\p{S}]/gu, ''); }
