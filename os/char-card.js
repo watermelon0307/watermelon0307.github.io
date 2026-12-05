@@ -182,7 +182,6 @@
     if (callUser && !opt.includeCallUser) removed.push('TA 怎麼叫你（「' + callUser + '」）');
     if (v && ((v.provider && v.provider !== 'browser') || v.voiceId || v.voiceIdJa || v.clonedLabel)) removed.push('TA 的聲音（' + (v.clonedLabel ? '用你的錄音做的聲線' : '你自己帳號裡的聲音代碼') + '）');
     PRIVATE.forEach(function (p) { if (d[p[0]] != null && d[p[0]] !== '' && removed.indexOf(p[1]) < 0) removed.push(p[1]); });
-    if (ch && ch.wallet) removed.push('錢包');
     var card = { app: 'warmth', kind: 'character', v: 1, name: f(clip(ch && ch.name, LIMITS.name)), data: x };
     return { card: card, kept: Object.keys(x).map(function (k) { return LABEL[k] || k; }), removed: uniq(removed), always: ALWAYS_OFF.slice(), scrubbed: S.count(), names: names };
   }
