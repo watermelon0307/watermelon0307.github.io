@@ -1547,6 +1547,59 @@
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const emit = () => { for (const fn of [...listeners]) { try { fn(state); } catch { /* 略過 */ } } renderPill(); };
 
+    // ---------- 接手播放：「一起聽」（os/Music.dc.html）離開頁面時，把正在播的網易雲歌交給外殼繼續播 ----------
+    // 畫面關掉後 iframe 裡的 <audio> 會跟著消失，所以由外殼開一個自己的 <audio> 從同一個位置接著播；
+    // 靈動島照常顯示（暫停／播放、打開）；回到「音樂」時頁面用 takeBack() 把歌與進度拿回去，外殼這邊就停。
+    let carryAu = null, carry = null;
+    const carryEl = () => {
+      if (carryAu) return carryAu;
+      carryAu = new Audio(); carryAu.preload = "auto";
+      const tick = () => { if (!carry) return; state = { ...state, at: carryAu.currentTime || 0, duration: isFinite(carryAu.duration) ? carryAu.duration : (carry.duration || 0), playing: !carryAu.paused && !carryAu.ended }; emit(); };
+      ["timeupdate", "play", "pause", "loadedmetadata"].forEach((e) => carryAu.addEventListener(e, tick));
+      carryAu.addEventListener("ended", () => { if (carry) { carry.ended = true; tick(); } });
+      carryAu.addEventListener("error", () => { if (carry && !carryAu.paused) return; if (carry) { state = { ...state, playing: false }; emit(); } });
+      return carryAu;
+    };
+    // iPhone：外殼自己的 <audio> 要先在使用者點擊時播過一次，之後才能在沒有點擊的當下開始播
+    document.addEventListener("pointerdown", function unlockCarry() {
+      document.removeEventListener("pointerdown", unlockCarry, true);
+      try { const a = carryEl(); if (!carry && a.paused) { a.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="; const p = a.play(); if (p && p.catch) p.catch(() => {}); } } catch { /* 略過 */ }
+    }, true);
+    function carryStart(info) {
+      if (!info || typeof info.src !== "string" || !/^https?:\/\//.test(info.src)) return false;
+      if (frame2) return false;   // 自己的雲端播放器正在用：不搶
+      const a = carryEl();
+      const so = info.song || {};
+      carry = { src: info.src, ncm: info.ncm || null, together: String(info.together || "").slice(0, 40), duration: Number(info.duration) || 0, page: info.page || "Music.dc.html", ended: false, trial: !!info.trial, meta: info.meta && typeof info.meta === "object" ? info.meta : null };
+      state = { song: { songId: so.songId || info.ncm || null, name: String(so.name || ""), artist: String(so.artist || ""), album: String(so.album || ""), cover: /^https?:\/\//.test(String(so.cover || "")) ? String(so.cover) : "" }, at: Number(info.at) || 0, duration: carry.duration, playing: true };
+      caps = ["toggle"];
+      try {
+        a.src = info.src;
+        const at = Number(info.at) || 0;
+        const seek = () => { try { a.currentTime = at; } catch { /* 略過 */ } };
+        if (a.readyState >= 1) seek(); else a.addEventListener("loadedmetadata", seek, { once: true });
+        const p = a.play();
+        if (p && p.catch) p.catch(() => { state = { ...state, playing: false }; emit(); });
+      } catch { carry = null; return false; }
+      build();
+      emit();
+      return true;
+    }
+    function carryTake() {
+      if (!carry) return null;
+      const a = carryEl(), out = { src: carry.src, ncm: carry.ncm, at: a.currentTime || 0, playing: !a.paused && !a.ended, ended: !!carry.ended, together: carry.together, meta: carry.meta };
+      carryStop();
+      return out;
+    }
+    function carryStop() {
+      if (!carry) return;
+      carry = null;
+      try { carryAu.pause(); carryAu.removeAttribute("src"); carryAu.load(); } catch { /* 略過 */ }
+      caps = [];
+      state = { song: null, at: 0, duration: 0, playing: false };
+      emit();
+    }
+
     function css() {
       if (document.getElementById("wosMusicCss")) return;
       const st = document.createElement("style");
@@ -1601,11 +1654,11 @@
       if (!mpill) return;
       const s = state.song;
       // 靈動島開著時由它顯示正在播放，這顆膠囊就不重複出現
-      mpill.hidden = open || !s || !frame2 || !!(window.WarmthIsland && window.WarmthIsland.showsMusic());
+      mpill.hidden = open || !s || !(frame2 || carry) || !!(window.WarmthIsland && window.WarmthIsland.showsMusic());
       if (!s) return;
       mpill.classList.toggle("pl", !!state.playing);
       mpill.setAttribute("aria-label", `打開播放器：${s.name || ""}`);
-      mpill.innerHTML = (s.cover ? `<img alt="" src="${esc(s.cover)}">` : '<span class="cv"></span>') + `<span>${esc(s.name || "")}<small>${esc(s.artist || "")}${shareTo ? " · 和 " + esc(shareTo.name) + " 一起聽" : ""}</small></span>`;
+      mpill.innerHTML = (s.cover ? `<img alt="" src="${esc(s.cover)}">` : '<span class="cv"></span>') + `<span>${esc(s.name || "")}<small>${esc(s.artist || "")}${shareTo ? " · 和 " + esc(shareTo.name) + " 一起聽" : (carry && carry.together ? " · 和 " + esc(carry.together) + " 一起聽" : "")}</small></span>`;
     }
     function setupHtml(cfg, msg) {
       return `<div class="wosm-bar"><b>網易雲 · 雲端播放器</b><button type="button" data-m="close">關閉</button></div>
@@ -1623,6 +1676,8 @@
       return `<div class="wosm-bar"><b>網易雲 · 一起聽</b><button type="button" data-m="share" title="把正在聽的歌傳給 TA">♡ 傳給 TA</button><button type="button" data-m="min">⌄ 收合</button><button type="button" data-m="setup" aria-label="播放器設定">⚙</button></div>`;
     }
     function show(page) {
+      // 外殼正在接手播「一起聽」的歌：打開＝回到音樂頁（頁面會把歌拿回去接著播）
+      if (carry && !frame2 && page !== "setup") { try { nav(carry.page); } catch { /* 略過 */ } return; }
       build();
       const cfg = readCfg();
       open = true;
@@ -1655,6 +1710,12 @@
     }
     function quit() { if (frame2) { frame2.remove(); frame2 = null; } caps = []; state = { song: null, at: 0, duration: 0, playing: false }; minimize(); emit(); }
     function control(cmd) {
+      if (carry && !frame2) {
+        if (cmd !== "toggle") return false;
+        const a = carryEl();
+        if (a.paused || a.ended) { if (a.ended) { try { a.currentTime = 0; } catch { /* 略過 */ } carry.ended = false; } const p = a.play(); if (p && p.catch) p.catch(() => {}); } else a.pause();
+        return true;
+      }
       if (!frame2 || !origin || caps.indexOf(cmd) < 0) return false;
       try { frame2.contentWindow.postMessage({ type: "music:cmd", cmd }, origin); return true; } catch { return false; }
     }
@@ -1767,7 +1828,10 @@
     });
     return {
       get configured() { return !!readCfg(); },
-      get state() { return { ...state, open, together: shareTo ? shareTo.name : "" }; },
+      get state() { return { ...state, open, together: shareTo ? shareTo.name : (carry ? carry.together : "") }; },
+      // 「一起聽」頁面離開時交棒、回來時拿回去（只收網易雲的 https 播放地址）
+      carry: carryStart, takeBack: carryTake, stopCarry: carryStop,
+      get carrying() { return !!carry; },
       get caps() { return caps.slice(); },
       open: show, setup: () => show("setup"), minimize, quit, share: shareFlow, control,
       // 內建的雲端音樂（ncm_web 公開播放器，網易雲 App 掃碼登入）：還沒連自己的播放器時用這個

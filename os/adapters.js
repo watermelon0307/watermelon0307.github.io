@@ -938,7 +938,46 @@
         origStep();
         expPos = cur;
       };
-      window.addEventListener('pagehide', function () { try { AU.pause(); } catch (e) { /* 略過 */ } });
+      // 離開「音樂」時：正在播網易雲的歌就交給外殼接著播（換到別的畫面也不會停），回來時再拿回來。
+      // 外殼收起畫面（wos:park，bridge.js 會把這頁的聲音全部暫停）或整頁關掉（pagehide）都算離開；
+      // 回到留著的畫面（wos:unpark）或重新打開（載入時）就把歌與進度拿回來，從同一個位置接著播。
+      var carried = false;
+      function hostMusic() { try { var P = window.parent; return P && P !== window && P.WarmthOS && P.WarmthOS.music && P.WarmthOS.music.carry ? P.WarmthOS.music : null; } catch (e) { return null; } }
+      function handOff() {
+        if (carried) return;
+        try {
+          var st = inst.state, so = inst.song(st.cur), M = hostMusic();
+          if (!(M && so && so.ncm && auFor === so.ncm && st.playing && AU.src && /^https?:/.test(AU.src) && !AU.ended)) return;
+          var who = st.together && inst.WHO && inst.WHO[st.together];
+          carried = !!M.carry({ src: AU.src, at: AU.currentTime || st.pos || 0, duration: so.d || 0, ncm: so.ncm, trial: !!so.trial, page: 'Music.dc.html',
+            together: who ? who.name : '',
+            song: { songId: so.ncm, name: so.t, artist: (so.a || []).join(' / '), album: so.al || '', cover: so.pic ? String(so.pic) + '?param=300y300' : '' },
+            meta: { id: so.ncm, name: so.t, artists: so.a || [], album: so.al || '', duration: (so.d || 0) * 1000, cover: so.pic || '', urlAt: urlAt } });
+        } catch (e) { /* 略過 */ }
+        try { AU.pause(); } catch (e) { /* 略過 */ }
+      }
+      function takeBack() {
+        var M = hostMusic(), back = M && M.carrying && M.takeBack ? M.takeBack() : null;
+        carried = false;
+        if (!back || !back.ncm) return;
+        var meta = back.meta || { id: back.ncm, name: '', artists: [], album: '', duration: 0, cover: '' };
+        var id = addSong(meta), so = inst.song(id);
+        if (!so) return;
+        if (back.ended) { inst.play(id); return; }
+        if (auFor !== so.ncm || AU.src !== back.src) { auFor = so.ncm; urlAt = meta.urlAt || Date.now(); seekTo = back.at || 0; AU.src = back.src; }
+        else { try { AU.currentTime = back.at || 0; } catch (e) { /* 略過 */ } }
+        expPos = back.at || 0; stallSince = 0;
+        inst.play(id);
+        inst.setState({ pos: back.at || 0, playing: !!back.playing });
+        if (back.playing) tryPlay(); else { try { AU.pause(); } catch (e) { /* 略過 */ } }
+      }
+      // 交棒期間這一頁不要自己又把 <audio> 播起來（畫面收著時計時器可能還在跑）
+      var stepIn = inst.step;
+      inst.step = function () { if (carried) return; return stepIn.apply(inst, arguments); };
+      window.addEventListener('wos:park', handOff);
+      window.addEventListener('wos:unpark', function () { if (carried) takeBack(); });
+      window.addEventListener('pagehide', function () { handOff(); try { AU.pause(); } catch (e) { /* 略過 */ } });
+      setTimeout(takeBack, 0);
     }
     css.textContent += '.wos-ncm .ntab{display:flex;gap:6px}.wos-ncm .ntab button{flex:1;height:34px;padding:0 8px;font-size:13px}.wos-ncm .ntab button.on{color:#0B0A24;background:linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF)}' +
       '.wos-ncm .nph{display:flex;align-items:center;gap:10px}.wos-ncm .nph button{flex:none;height:30px;padding:0 12px;font-size:12.5px}.wos-ncm .nph b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wos-ncm .nph small{margin:0}' +
@@ -2097,6 +2136,17 @@
     return sc.__p;
   }
   W.loadScript = loadScript;
+  // 角色庫（玩家開放的角色）：入口在聊天列表「＋新角色」旁邊；資料在 Supabase（char-lib.js），沒登入／沒連上時會說清楚
+  W.adapt('Main', function () {
+    if (window.__ywLibUI) return;
+    var p = window.YOWEN_AUTH_CONFIG ? Promise.resolve() : loadScript('../yowen-auth-config.js');
+    p.then(function () { return loadScript('char-lib.js'); }).then(function () { return loadScript('char-lib-ui.js'); });
+  });
+  // 沒連上後端（示範／離線）時也要能長按收藏：chat-menu.js 需要伺服器，改載輕量版 chat-fav-lite.js
+  W.adapt('Main', function () {
+    if (LIVE || window.__ywFavLite) return;
+    loadScript('favorites.js').then(function () { return loadScript('chat-fav-lite.js'); });
+  });
   W.adapt('Main', function () {
     if (!LIVE || document.getElementById('xp-css')) return;
     var l = document.createElement('link'); l.id = 'xp-css'; l.rel = 'stylesheet'; l.href = 'chat-plus.css'; document.head.appendChild(l);

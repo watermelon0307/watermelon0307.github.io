@@ -120,6 +120,7 @@
   function blank() {
     return {
       v: 1, id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), mode: 'quick', step: 0, sec: 'basic', at: Date.now(),
+      share: 'private',   // 私人：只在這台／這個帳號；開放：建好後也放進聊天裡的「角色庫」（char-lib.js）
       name: '', roman: '', gender: '未設定', age: '', birthday: '', nationality: '', city: '', occupation: '', species: '人類', color: '#C2B0FF', emblem: '', avatar: '',
       tags: [], contrast: '', mbti: '', dims: { ext: 50, emo: 50, rat: 50, stab: 55, soc: 50, hum: 50, ord: 50, cur: 60 },
       strengths: '', flaws: '', fears: '', wishes: '',
@@ -278,6 +279,15 @@
     return sec('依戀類型') + '<p class="cr-hint" style="margin-top:-4px">TA 怎麼靠近人、不安的時候會怎麼做。</p>' + radios('attach', ATTACH, 'one');
   }
   function mono(name) { var c = chars(String(name || '').trim()); return c.length ? esc(c[c.length - 1]) : '✦'; }
+  // 私人／開放：開放的角色建好後會放進聊天裡的「角色庫」，其他登入的玩家可以加入自己的聊天
+  function shareCard() {
+    var d = S.d, pub = d.share === 'public', n = ageNum(d.age);
+    var warn = pub && n === null ? '<p class="cr-warn">開放的角色要填年齡（「基本資料」或第一步）。</p>' : '';
+    return '<div class="cr-card">' + sec('要放進角色庫嗎') + chipsOne('share', [['private', '私人'], ['public', '開放']]) +
+      '<p class="cr-note" style="margin-top:10px">' + (pub
+        ? '開放：建好後會放進聊天裡的「角色庫」，登入的玩家都看得到 TA 的名字、頭像、簡介和人設，也能把 TA 加進自己的聊天。你們的聊天紀錄和記憶不會公開。需要登入；之後可以在角色庫收回。'
+        : '私人：只有你看得到，不會放進角色庫。') + '</p>' + warn + '</div>';
+  }
   function avatarBlock() {
     var d = S.d;
     return '<div class="cr-av"><button type="button" data-act="avatar" data-img="' + esc(d.avatar) + '" aria-label="' + (d.avatar ? '換一張頭像' : '選角色頭像') + '">' + svg(IC.img) + '</button><b>角色頭像</b><small>' + (S.busy === 'avatar' ? '上傳中…' : d.avatar ? '點一下換一張' : '從相簿選一張，會裁成正方形') + '</small></div>';
@@ -447,6 +457,7 @@
         '<button type="button" class="cr-btn ai sm" style="width:100%;margin-top:10px" data-act="ai" data-scope="opening">' + svg(IC.spark) + 'AI 寫第一句話</button></div>' +
         '<div class="cr-card">' + sec('朋友圈預覽') + socialCard(true) +
         '<div class="cr-post"><b>' + esc(d.social.nick || d.name || '角色') + '</b><div style="margin-top:4px;color:#C9D3EE">' + esc(d.social.sig || '今天也有好好生活。') + '</div><div class="ph" style="background:' + (THEME[d.social.theme] || THEMES[0]).bg + '"></div></div></div>' +
+        shareCard() +
         '<p class="cr-note">建好之後還能在聊天室改。想寫更多（人生時間軸、對話範例、自主行為、防 OOC…）可以 <button type="button" class="cr-quiet" style="display:inline;margin:0" data-act="toAdv">切到詳細創建</button>，內容都會帶過去。</p>';
     }
     main.innerHTML = h + '</div>';
@@ -491,6 +502,7 @@
     if (cur) { try { nav.scrollLeft = Math.max(0, cur.offsetLeft - 140); } catch (e) { /* 略過 */ } }
     var h = '<div><div class="cr-step-h"><small>' + (i + 1) + ' / ' + SECS.length + '</small><h2>' + S0[1] + '</h2>' + '<p><span data-saved>' + (hasContent(d) ? '草稿已儲存' : '') + '</span></p></div>';
     h += advSection(d.sec);
+    if (i === SECS.length - 1) h += shareCard();
     main.innerHTML = h + '</div>';
     var nx = SECS[i + 1], busyAI = S.busy === 'ai';
     foot.innerHTML = '<div class="row">' +
@@ -702,6 +714,7 @@
     topBar('<span style="width:42px;flex:none"></span>', '建立完成', 'WELCOME', '');
     main.innerHTML = '<div class="cr-done"><div class="av" data-img="' + esc(x.avatar || '') + '"><span class="mono">' + mono(x.name) + '</span></div><h2>' + esc(x.name) + ' 住進來了</h2>' +
       '<p>' + (x.opening ? 'TA 已經傳了第一句話給你。' : '去打個招呼吧。') + (x.growth === false ? '養成模式關著：通話、視訊都可以直接用。' : '關係會跟著你們的相處慢慢往前走。') + '</p>' +
+      (x.share === 'wait' ? '<p class="cr-note">正在放進角色庫…</p>' : x.share === 'ok' ? '<p class="cr-note">已放進角色庫：其他玩家在聊天的「角色庫」看得到 TA。</p>' : x.share === 'fail' ? '<p class="cr-warn">' + esc(x.shareMsg) + '</p>' : '') +
       '<div style="display:flex;flex-direction:column;gap:10px;margin:30px 10px 0"><button type="button" class="cr-btn p" data-act="chat" data-conv="' + esc(x.conv || '') + '">' + svg(IC.chat) + '開始聊天</button>' +
       '<button type="button" class="cr-btn" data-act="again">' + svg(IC.plus) + '再建立一個角色</button><button type="button" class="cr-btn" data-act="home">' + svg(IC.home) + '回主畫面</button></div></div>';
     foot.innerHTML = '';
@@ -968,6 +981,7 @@
     if (rel.family && RT_RE.test(d.relText || '')) return '家人線的關係不能寫戀愛向的稱呼：請改掉「是哪一種家人」那一欄';
     var why = RT.blockReason({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age });
     if (why) return '走戀愛路線的角色要滿 18 歲：請填 18 以上的年齡，或換一種關係';
+    if (d.share === 'public' && ageNum(d.age) === null) return '開放到角色庫的角色要填年齡（「基本資料」或第一步）';
     return '';
   }
 
@@ -990,12 +1004,26 @@
       lsSet(HKEY, H.slice(0, 50));
       dropDraft(d.id);
       try { localStorage.setItem('warmth.create.done', '1'); } catch (e) { /* 略過 */ }
-      S.done = { name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth };
+      S.done = { name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.share === 'public' ? 'wait' : '' };
       S.busy = ''; S.view = 'done'; render();
+      if (d.share === 'public') publishLib(d, p, S.done);
     }).catch(function (e) {
       S.busy = ''; render();
       toast(e && e.message ? e.message : '沒有建立成功');
     });
+  }
+  function publishLib(d, p, done) {
+    var L = window.WarmthCharLib, rel = REL[d.rel] || REL.friend;
+    var fin = function (st, msg) { done.share = st; done.shareMsg = msg || ''; if (S.done === done && S.view === 'done') render(); };
+    if (!L) { fin('fail', '角色庫尚未連線（沒有載入），角色已經建好，只是沒有放進角色庫'); return; }
+    var persona = JSON.parse(JSON.stringify(p));
+    persona.avatar = L.okAvatar(persona.avatar) || null;
+    // 「TA 怎麼叫你」是你自己的稱呼，不公開；加入的人會用自己的
+    if (persona.data && persona.data.speech) delete persona.data.speech.callUser;
+    if (persona.data && typeof persona.data.systemExtra === 'string' && chars(d.callUser.trim()).length >= 2) persona.data.systemExtra = persona.data.systemExtra.split(d.callUser.trim()).join('你');
+    L.publish({ name: d.name.trim(), age: d.age, gender: d.gender && d.gender !== '未設定' ? d.gender : '', occupation: d.occupation, tags: d.tags, intro: d.intro,
+      avatar: d.avatar, romance: RT.resolveTrack({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age }) === 'romance', persona: persona })
+      .then(function () { fin('ok'); }, function (e) { fin('fail', (e && e.message ? e.message : '沒有放上去') + '。角色已經建好，只是沒有放進角色庫'); });
   }
   function openChat(conv) {
     if (!conv) { toast('找不到這段聊天'); return; }
@@ -1232,7 +1260,7 @@
       case 'sug': { var row = S.sheet.rows[+b.getAttribute('data-i')]; row.on = !row.on; b.setAttribute('aria-checked', String(row.on)); break; }
       case 'sugagain': { var scope = S.sheet.scope; closeSheet(); setTimeout(function () { aiFill(scope); }, 260); break; }
       case 'sugapply': { var n = 0; S.sheet.rows.forEach(function (rw) { if (!rw.on) return; n++; if (rw.k === 'secrets') { var s3 = rw.v.slice(0, 3); while (s3.length < 3) s3.push(''); d.secrets = s3; } else d[rw.k] = JSON.parse(JSON.stringify(rw.v)); }); saveDraft(); closeSheet(); render(); toast(n ? '填好了 ' + n + ' 項，還是可以自己改' : '沒有勾選任何一項'); break; }
-      case 'preview': openSheet('<h3 id="sh-title">角色預覽</h3><p class="sub">建立前看看 TA 的樣子。</p><div class="cr-card">' + charCard() + '</div><div class="cr-card">' + chatPreview() + '</div><div style="margin-top:12px">' + socialCard() + '</div><button type="button" class="cr-btn p" style="width:100%;margin-top:14px" data-act="create">' + svg(IC.spark) + '建立角色</button>'); break;
+      case 'preview': openSheet('<h3 id="sh-title">角色預覽</h3><p class="sub">建立前看看 TA 的樣子。</p><div class="cr-card">' + charCard() + '</div><div class="cr-card">' + chatPreview() + '</div><div style="margin-top:12px">' + socialCard() + '</div><div style="margin-top:12px">' + shareCard() + '</div><button type="button" class="cr-btn p" style="width:100%;margin-top:14px" data-act="create">' + svg(IC.spark) + '建立角色</button>'); break;
       case 'create': if (!sheet.hidden) closeSheet(); create(); break;
       case 'impfile': pickImport(); break;
       case 'imptext': importText(); break;
