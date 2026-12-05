@@ -140,7 +140,7 @@
     var H = i.hourly.slice(0, 25), h = '<p class="wx-fine wx-src">' + esc(i.cityName + ' · ' + i.statusText) + '</p>';
     if (H.length >= 4) {
       // 24 小時：上面一條氣溫線，下面一排降雨機率（兩張小圖共用同一條時間軸，不疊成雙軸）
-      var W = 640, PT = 26, HT = 96, GAP = 30, HB = 44, lo = Infinity, hi = -Infinity, n = H.length, k, x = function (j) { return 14 + j * (W - 28) / (n - 1); };
+      var W = 640, PT = 26, HT = 104, GAP = 46, HB = 44, lo = Infinity, hi = -Infinity, n = H.length, k, x = function (j) { return 14 + j * (W - 28) / (n - 1); };
       H.forEach(function (o) { lo = Math.min(lo, o.temp); hi = Math.max(hi, o.temp); });
       var span = Math.max(4, hi - lo), y = function (t) { return PT + (1 - (t - lo) / span) * (HT - 12) + 6; }, d = '', iMax = 0, iMin = 0, lab = '', bars = '', ticks = '', y0 = PT + HT + GAP + HB;
       for (k = 0; k < n; k++) { d += (k ? 'L' : 'M') + x(k).toFixed(1) + ' ' + y(H[k].temp).toFixed(1); if (H[k].temp > H[iMax].temp) iMax = k; if (H[k].temp < H[iMin].temp) iMin = k; }
@@ -174,7 +174,7 @@
     var H = info1.hourly.slice(0, 25), svg = box.querySelector('svg'), cross = $('wx-cross'), hot = $('wx-hot'), n = H.length, W = 640;
     var lo = Infinity, hi = -Infinity; H.forEach(function (o) { lo = Math.min(lo, o.temp); hi = Math.max(hi, o.temp); }); var span = Math.max(4, hi - lo);
     var at = function (e) {
-      var r = svg.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W, k = Math.round(C.clamp((px - 14) / ((W - 28) / (n - 1)), 0, n - 1)), o = H[k], x = 14 + k * (W - 28) / (n - 1), y = 26 + (1 - (o.temp - lo) / span) * 84 + 6;
+      var r = svg.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W, k = Math.round(C.clamp((px - 14) / ((W - 28) / (n - 1)), 0, n - 1)), o = H[k], x = 14 + k * (W - 28) / (n - 1), y = 26 + (1 - (o.temp - lo) / span) * 92 + 6;
       cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible'); hot.setAttribute('cx', x); hot.setAttribute('cy', y); hot.setAttribute('visibility', 'visible');
       txt('wx-tipline', (k === 0 ? '現在' : C.hhmm(o.t)) + ' · ' + Math.round(o.temp) + '° · ' + C.wmoName(o.code) + (o.pop == null ? '' : ' · 降雨機率 ' + o.pop + '%'));
     };
