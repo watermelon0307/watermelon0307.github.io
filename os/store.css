@@ -573,6 +573,7 @@ a.st-btn { color: inherit; text-decoration: none; }
 .st-soon .split span { padding: 10px; border-radius: 14px; text-align: center; background: rgba(255, 255, 255, .04); }
 .st-soon .split b { display: block; font-size: 22px; color: var(--gold2); }
 .st-soon .split small { font-size: 11px; color: var(--sub); }
+.st-soon .st-soon-go { display: block; margin-top: 10px; padding: 0; border: 0; background: none; font-size: 12.5px; font-weight: 600; color: var(--gold); cursor: pointer; }
 .st-official.manual { color: var(--gold2); background: rgba(233, 215, 174, .08); box-shadow: inset 0 0 0 1px rgba(233, 215, 174, .3); }
 .st-btn.pri.wxg { color: #fff; background: linear-gradient(120deg, #3BC36A, #2CB14D); }
 .st-starter .st-buy { display: block; width: 100%; height: 44px; border-radius: 22px; font-size: 14px; font-weight: 700; color: #14110A; background: linear-gradient(120deg, #E5DDFF, var(--vio)); box-shadow: 0 8px 22px -10px rgba(185, 165, 255, .8); }

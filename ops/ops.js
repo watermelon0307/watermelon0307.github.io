@@ -30,7 +30,7 @@
     view.innerHTML = '<section class="op-card"><h2>登入</h2><p>輸入 Supabase Secrets 裡的 <code>WARMTH_ADMIN_TOKEN</code>。只會存在這個分頁，關掉就忘記。</p>' +
       '<label class="op-lab">管理員代碼</label><input class="op-in" id="optok" type="password" autocomplete="off">' +
       '<details style="margin-top:10px;font-size:12px;color:var(--sub)"><summary>後端網址</summary><input class="op-in" id="opbase" value="' + esc(BASE) + '" style="margin-top:8px"></details>' +
-      '<div class="op-row"><button type="button" class="op-btn pri" data-o="login">進入</button></div></section>';
+      '<div class="op-row"><button type="button" class="op-btn pri" data-o="login">進入</button><button type="button" class="op-btn" data-o="calcOnly">只用分潤試算器（不登入）</button></div></section><div id="optab"></div>';
     document.getElementById('optok').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
   }
   function doLogin() {
@@ -64,10 +64,12 @@
   }
   function tabs() {
     var s = S.stats || {}, el = document.getElementById('optabs'); if (!el) return;
-    var T = [['review', '待確認', s.review], ['orders', '訂單'], ['feedback', '回報', s.feedback_new], ['notice', '公告'], ['tip', '收款碼'], ['grant', '送禮']];
+    var T = [['review', '待確認', s.review], ['orders', '訂單'], ['feedback', '回報', s.feedback_new], ['notice', '公告'], ['tip', '收款碼'], ['grant', '送禮'], ['finance', '財務中心']];
     el.innerHTML = T.map(function (t) { return '<button type="button" data-o="tab" data-t="' + t[0] + '" aria-pressed="' + (S.tab === t[0]) + '">' + t[1] + (t[2] ? '<i>' + t[2] + '</i>' : '') + '</button>'; }).join('');
   }
-  function show() { var t = S.tab; if (t === 'review' || t === 'orders') orders(); else if (t === 'feedback') feedback(); else if (t === 'tip') tip(); else if (t === 'notice') notices(); else grant(); }
+  function show() { var t = S.tab; if (t === 'review' || t === 'orders') orders(); else if (t === 'feedback') feedback(); else if (t === 'tip') tip(); else if (t === 'notice') notices(); else if (t === 'finance') finance(); else grant(); }
+  // ---------- 財務中心（創作者商城）：ops/finance.js ----------
+  function finance(noApi) { var box = document.getElementById('optab'); if (!box) return; if (window.WarmthOpsFinance) window.WarmthOpsFinance.render(box, noApi ? null : api); else box.innerHTML = '<p class="op-empty">財務中心沒有載入</p>'; }
   // ---------- 公告：發布後，使用者登入時會看到沒看過的 ----------
   var NT = [];
   function notices() {
@@ -196,6 +198,7 @@
     var b = e.target.closest('[data-o]'); if (!b) return;
     var a = b.getAttribute('data-o');
     if (a === 'login') doLogin();
+    else if (a === 'calcOnly') finance(true);
     else if (a === 'logout') logout();
     else if (a === 'tab') { S.tab = b.getAttribute('data-t'); tabs(); show(); }
     else if (a === 'ost') { S.ost = b.getAttribute('data-k'); orders(); }
