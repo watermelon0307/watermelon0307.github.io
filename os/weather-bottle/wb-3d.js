@@ -289,7 +289,7 @@ class Bottle {
     }
     this.particles(look, S, dt, t, right, calm);
     // 霧片：正對鏡頭
-    for (const f of this.fogs) { f.m.quaternion.copy(cam.quaternion); f.m.position.copy(toCam).multiplyScalar(f.off); f.fu.uFog.value = clamp(look.fog * (f.off > 0.1 ? 0.5 : 0.8), 0, 1); f.m.visible = look.fog > 0.01; }
+    for (const f of this.fogs) { f.m.quaternion.copy(cam.quaternion); f.m.position.copy(toCam).multiplyScalar(f.off); f.fu.uFog.value = clamp(look.fog * (f.off > 0.1 ? 0.3 : 0.5), 0, 1); f.m.visible = look.fog > 0.01; }
     // 瓶外：配件的光、吊飾的擺動、短冊
     this.swing += ((S.kickX || 0) * 3 - this.swing * 3) * dt;
     if (this.charm) { this.charm.rotation.z = calm ? 0 : Math.sin(t * 1.25) * (0.03 + look.wind * 0.1) + this.swing * 0.3; this.charm.rotation.x = -this.charmLean - (calm ? 0 : Math.abs(Math.sin(t * 0.9 + 1)) * 0.02 * (1 + look.wind * 2)); this.charm.renderOrder = Math.cos(yaw - this.charmPhi) > -0.1 ? 7 : -1; }
