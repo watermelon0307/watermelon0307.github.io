@@ -61,3 +61,20 @@ button { cursor: pointer; }
 .op-toast { position: fixed; z-index: 10; left: 50%; bottom: 24px; max-width: 90%; padding: 10px 16px; border-radius: 20px; font-size: 13px; color: var(--ink); background: rgba(22, 28, 42, .96); box-shadow: inset 0 0 0 1px var(--line), 0 10px 30px rgba(0, 0, 0, .4); transform: translate(-50%, 10px); opacity: 0; pointer-events: none; transition: opacity .25s, transform .3s; }
 .op-toast.on { opacity: 1; transform: translate(-50%, 0); }
 @media (max-width: 520px) { .op-qr { grid-template-columns: 1fr; } }
+
+/* 財務中心（ops/finance.js） */
+.fn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 12px; }
+.fn-range { width: 100%; height: 44px; accent-color: var(--gold); }
+.fn-line { display: flex; justify-content: space-between; gap: 12px; padding: 7px 2px; border-top: 1px solid var(--line); font-size: 13.5px; }
+.fn-line:first-child { border-top: 0; }
+.fn-line span { color: var(--sub); }
+.fn-line b { font-family: var(--mono); font-weight: 500; font-variant-numeric: tabular-nums; }
+.fn-line b.neg { color: var(--coral); } .fn-line b.pos { color: var(--mint); }
+.fn-line.big { padding: 12px 2px; } .fn-line.big b { font-size: 20px; color: var(--gold2); }
+.fn-rate { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.fn-rate b { font-size: 14px; } .fn-rate code { font-size: 11px; color: var(--dim); }
+.fn-rate small { display: block; font-size: 11.5px; color: var(--dim); }
+.fn-hist { display: flex; gap: 6px; flex-wrap: wrap; }
+.fn-hist span { padding: 4px 10px; border-radius: 12px; font-family: var(--mono); font-size: 13px; color: var(--dim); background: var(--card); box-shadow: inset 0 0 0 1px var(--line); text-decoration: line-through; }
+.fn-hist span.on { color: var(--gold2); text-decoration: none; box-shadow: inset 0 0 0 1px rgba(205, 181, 138, .5); }
+.fn-hist small { display: block; font-size: 10px; color: var(--dim); text-decoration: none; }

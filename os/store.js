@@ -222,7 +222,7 @@
   }
   function soonHtml() {
     return '<div class="st-h"><b>準備中</b><small></small></div><div class="st-soon">' +
-      '<div><b>創作者計畫</b><p>自行上架原創主題、角色卡、桌面 Widget、家具、表情包、遊戲劇本等素材；自訂主題工作室只開放給會員。</p><div class="split"><span><b class="num">80%</b><small>創作者分成</small></span><span><b class="num">20%</b><small>平台服務費</small></span></div><small>暫定比例，尚未扣除稅費及支付手續費。</small></div>' +
+      '<div><b>創作者計畫</b><p>自行上架原創主題、角色卡、桌面 Widget、家具、表情包、遊戲劇本等素材；自訂主題工作室只開放給會員。先扣支付渠道費，再按創作者等級分潤（普通創作者 65%，付費創作者最高 90%），每一筆都公開渠道費與平台費。</p><div class="split"><span><b class="num">65–90%</b><small>創作者分潤</small></span><span><b class="num">10–35%</b><small>平台服務費</small></span></div><small>比例按扣除渠道費後的金額計算；付款渠道還沒開通。</small><button type="button" class="st-soon-go" data-s="creator">分潤規則與試算 ›</button></div>' +
       '<div><b>角色客製化</b><p>額外角色欄位 5,000 虹幣（¥10）。音色、立繪與模型定製，依實際生成及製作成本另外報價。</p></div></div>';
   }
   function principlesHtml() {
@@ -1044,6 +1044,7 @@
     else if (a === 'claim') claim(b.getAttribute('data-v'), b);
     else if (a === 'paint') { closeSheet(); W.go('Paint.html#brush=' + b.getAttribute('data-b')); }
     else if (a === 'feedback') W.go('Feedback.html#pay');
+    else if (a === 'creator') W.go('Creator.html#rules');
     else if (a === 'pack') { S.pack = b.getAttribute('data-sku'); Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); var bb = view.querySelector('[data-s="buy"][data-kind="coins"]'); if (bb) { bb.setAttribute('data-sku', S.pack); bb.textContent = buyLabel(); } }
     else if (a === 'txlist') txSheet();
     else if (a === 'task') claimTask(b);
