@@ -14,8 +14,8 @@ const TALK = !!seq("live2d-songzhiyuan-talk");
 export const L2D = { name: TALK ? "live2d-songzhiyuan-talk" : "live2d-songzhiyuan", start: 0 };
 /** 片段第 0 秒對應的影片時間 */
 export const L2D_T0 = T.live - 0.45;
-/** 宋知远開口的影片時間（錄說話版時 --voiceAt 9.43，兩邊要一致） */
-export const VO_AT = L2D_T0 + 9.43;
+/** 宋知远開口的影片時間（gen-voice.py 依長度排好的 at；錄說話版 Live2D 也讀同一個值） */
+export const VO_AT = L2D_T0 + ((VO as { at?: number }).at ?? 9.43);
 export const VO_DUR: number = VO.duration;
 
 /** 片段裡的表情時間表（秒，片段時間）：開心 → 害羞 → 調侃 →（通話時邊說邊笑、傾身靠近） */
@@ -25,13 +25,17 @@ const EMOS: [number, number, string][] = [
   [7.25, 9.1, "表情 · 调侃"],
 ];
 
-/** 台詞拆成兩句（照語音的逐字時間） */
+/** 台詞拆成兩句（照語音的逐字時間）：在第一個「。？！…—」斷開，前後都至少 6 個字才斷 */
 const LINES = (() => {
   const out: { from: number; to: number; chars: { c: string; at: number }[] }[] = [];
+  const P = /[。？！…—，]/;
+  const all: string[] = VO.chars;
   let cur: { c: string; at: number }[] = [];
-  VO.chars.forEach((c: string, i: number) => {
+  all.forEach((c: string, i: number) => {
     cur.push({ c, at: VO.starts[i] });
-    if (c === "。" || i === VO.chars.length - 1) {
+    const endOfRun = P.test(c) && !P.test(all[i + 1] ?? "");
+    const canBreak = out.length === 0 && endOfRun && c !== "，" && cur.length >= 6 && all.length - i - 1 >= 6;
+    if (canBreak || i === all.length - 1) {
       out.push({ from: cur[0].at, to: VO.ends[i], chars: cur });
       cur = [];
     }

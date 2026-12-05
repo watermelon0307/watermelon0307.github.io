@@ -16,7 +16,7 @@ npm run bgm        # 把 intro/music.mp3 剪成 2 分鐘版並算拍點
    && node live2d.js live2d-songzhiyuan && node live2d.js live2d-songzhiyuan-face --framing face --plan main \
    && node clock.js && node wander.js && node music-demo.js)   # 逐格擷取動態 → public/cap/seq
 ELEVENLABS_API_KEY=… VOICE_ID=… python3 scripts/gen-voice.py     # 宋知远的台詞（人聲＋口型用的音量）
-(cd capture/motion && node live2d.js live2d-songzhiyuan-talk --plan call --voice ../../src/vo-call.gen.json --voiceAt 9.43)
+(cd capture/motion && node live2d.js live2d-songzhiyuan-talk --plan call --voice ../../src/vo-call.gen.json)
 npm run cap        # 把截圖／片段清單彙整成 src/cap.gen.json
 npm run render     # 輸出 out/warmth-intro.mp4（4 核心約 30 分鐘）
 ```

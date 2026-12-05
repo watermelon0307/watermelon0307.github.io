@@ -37,8 +37,9 @@ const PLANS = {
     [1.6, (H) => H.setEmotion('happy', { hold: 2500 })],
     [4.5, (H) => H.setEmotion('shy', { hold: 2300 })],
     [7.2, (H) => H.setEmotion('tease', { hold: 1800 })],
-    [9.55, (H) => H.setEmotion('happy', { hold: 1700 })],
-    [11.5, (H) => H.setEmotion('tease', { hold: 2300 })],
+    // 下面兩個在有 --voice 時會改成照台詞對齊：一開口就笑、說到「是想我」傾身調侃
+    [9.55, (H) => H.setEmotion('happy', { hold: 1700 }), 'voice'],
+    [11.5, (H) => H.setEmotion('tease', { hold: 2300 }), 'tease'],
   ] },
 };
 
@@ -74,8 +75,16 @@ const PLANS = {
   await rec.pump(4000);        // 靜態圖淡出、物理靜下來
   console.log('stats', JSON.stringify(await rec.page.evaluate(() => H.stats())));
 
-  // 語音口型：--voice <json：{ env:[每 1/60 秒的音量 0–1] }> --voiceAt <片段第幾秒開始說>。逐格把音量餵給網站自己的 speakLevel（通話用的那條路）
-  const voice = arg('voice', '') ? JSON.parse(fs.readFileSync(arg('voice', ''), 'utf8')) : null, v0 = Math.round(+arg('voiceAt', 0) * 60);
+  // 語音口型：--voice <json：{ env:[每 1/60 秒的音量 0–1], at }> --voiceAt <片段第幾秒開始說，預設用 json 的 at>。逐格把音量餵給網站自己的 speakLevel（通話用的那條路）
+  const voice = arg('voice', '') ? JSON.parse(fs.readFileSync(arg('voice', ''), 'utf8')) : null, v0 = Math.round(+arg('voiceAt', voice && voice.at != null ? voice.at : 0) * 60);
+  if (voice) {
+    const vs = v0 / 60, k = (voice.text || '').indexOf('是想');
+    const teaseAt = vs + (k >= 0 && voice.starts ? voice.starts[k] : 2.06);
+    plan.steps = plan.steps.map((st) => st[2] === 'voice' ? [vs + 0.12, st[1]] : st[2] === 'tease' ? [teaseAt, st[1]] : st);
+    // 開口前那個調侃不要壓到開口：最晚在開口前 0.3 秒結束
+    plan.steps = plan.steps.map((st) => (st[0] === 7.2 ? [7.2, (H) => H.setEmotion('tease', { hold: 1500 })] : st));
+    console.log('語音', vs.toFixed(2) + 's 起，' + voice.duration + ' 秒；表情：' + plan.steps.map((x) => x[0].toFixed(2)).join(' '));
+  }
   const fire = async (i) => {
     for (const [t, fn] of plan.steps) if (Math.round(t * 60) === i) { await rec.page.evaluate('(' + fn.toString() + ')(window.H)'); }
     if (voice) { const k = i - v0; if (k === 0) await rec.page.evaluate((tx) => window.H.speakStart({ text: tx }), voice.text || ''); if (k >= 0 && k < voice.env.length) await rec.page.evaluate((v) => window.H.speakLevel(v), voice.env[k]); if (k === voice.env.length) await rec.page.evaluate(() => window.H.speakEnd()); }
