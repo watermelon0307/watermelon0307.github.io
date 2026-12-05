@@ -18849,7 +18849,33 @@ class NC {
     const G = this._g3; if (!G || !G.run) return;
     const W = typeof window !== 'undefined' ? window : null, hidden = typeof document !== 'undefined' && document.hidden;
     if (!this.g3On() || hidden || !W || !W.requestAnimationFrame) { clearTimeout(G.to); G.to = setTimeout(() => this.g3Next(), 300); G.lastT = 0; return; }
-    W.requestAnimationFrame((ts) => { if (!this._g3 || !this._g3.run) return; try { this.g3Frame(ts); } catch (e) { G.run = false; this.setState({ g3: false }); return; } this.g3Next(); });
+    W.requestAnimationFrame((ts) => { if (!this._g3 || !this._g3.run) return; try { if (!this.g3Warm(ts)) this.g3Frame(ts); } catch (e) { G.run = false; this.setState({ g3: false }); return; } this.g3Next(); });
+  }
+  // 軟體算圖（沒有顯示卡，例如 SwiftShader）時：第一次用到的 shader 要在 GPU 那邊現場編譯，畫面合成時主執行緒會一直等它（開場卡半秒，機器慢時好幾秒）。
+  // 所以第一張先在畫布藏起來時畫，交給 GPU 自己做（fence，不卡主執行緒），做完才顯示、才接著畫。有顯示卡時什麼都不做。
+  // 回傳 true：這一格已經處理了（畫了暖機那一張，或 GPU 還沒做完、先不畫）
+  g3Warm(ts) {
+    const G = this._g3, gl = G.gl;
+    if (G.warm === undefined) {
+      let soft = false;
+      try { const x = gl.getExtension('WEBGL_debug_renderer_info'); soft = /swiftshader|llvmpipe|software|softpipe|basic render/i.test(String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER))); } catch (e) { soft = false; }
+      G.warm = soft && G.v2 && gl.fenceSync ? { sync: null, t0: Date.now() } : null;
+    }
+    const w = G.warm; if (!w) return false;
+    const show = () => { G.warm = null; G.cv.style.visibility = ''; };
+    if (!w.sync) {
+      G.cv.style.visibility = 'hidden';
+      try { this.g3Frame(ts); } catch (e) { show(); throw e; }
+      try { w.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); } catch (e) { w.sync = null; }
+      if (!w.sync) show();
+      return true;
+    }
+    let ok = true;
+    try { ok = gl.getSyncParameter(w.sync, gl.SYNC_STATUS) === gl.SIGNALED; } catch (e) { ok = true; }
+    if (!ok && Date.now() - w.t0 < 20000) return true;
+    try { gl.deleteSync(w.sync); } catch (e) { /* 略過 */ }
+    show();
+    return false;
   }
   // ---------- 鏡頭與時段 ----------
   g3Train(u) { const a = u * Math.PI * 2, RX = 170, RZ = 135; return { p: [RX * Math.cos(a), 20.6, RZ * Math.sin(a)], t: this.g3Norm([-RX * Math.sin(a), 0, RZ * Math.cos(a)]), n: this.g3Norm([Math.cos(a) / RX, 0, Math.sin(a) / RZ]) }; }
