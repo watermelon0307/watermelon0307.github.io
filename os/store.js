@@ -788,16 +788,12 @@
     if (!wg) return '';
     var g = gift(), pick = function (k) { return wg[k] != null ? wg[k] : g[k]; };
     var amt = wg.amount, cny = amt / (DATA.rate || 500), chats = pick('chats'), vo = pick('voiceSec'), vi = pick('videoSec'), badge = pick('badge');
-    // 新人見面禮「HELLO WARMTH · 新人見面禮」：五項列清楚、能聊幾次的表；贈送虹幣不能買額外對話包、不能提現、不能用在正式通話
-    var cpr = DATA.coinPerReply || FALLBACK.coinPerReply, L = (DATA.lens || FALLBACK.lens).filter(function (l) { return l.id !== 'epic'; });
-    var daily = Math.floor(amt / (cpr.daily || 70)), free = plan('free').limits.chat, first = daily + chats + free;
+    // 新人見面禮「HELLO WARMTH · 新人見面禮」：只列五項（使用者要求不放對話次數表與規則說明）
     var WB = window.WarmthBadge;
     return '<section class="st-gift st-gift4" id="stgift"><span class="gl" aria-hidden="true"></span>' + coin3d('free', 50) + '<div><small>' + esc(wg.title || g.title) + '</small>' +
       '<ul class="st-gl"><li><b>' + nf(amt) + '</b> 新人贈送虹幣 · 等值 ¥' + (Math.round(cny * 100) / 100) + ' 站內消費額度</li>' + (chats ? '<li><b>' + nf(chats) + '</b> 次額外對話額度</li>' : '') + (vo ? '<li><b>' + vo + '</b> 秒免費語音通話</li>' : '') + (vi ? '<li><b>' + vi + '</b> 秒免費視訊通話</li>' : '') +
         (badge ? '<li>' + (WB ? WB.svg(badge, 18) + ' ' : '') + '新人紀念徽章 <b>1</b> 枚（可顯示在個人頁）</li>' : '') + '</ul>' +
-      '<div class="st-gtab"><div class="h"><span>模式</span><span>每次消耗</span><span>可對話次數</span></div>' + L.map(function (l) { var rc = cpr[l.id] || l.rc; return '<div><span>' + esc(l.name.replace(/模式$/, '').replace('長篇小說', '長篇')) + '</span><span>' + nf(rc) + ' 虹幣</span><span>' + nf(Math.floor(amt / rc)) + ' 次</span></div>'; }).join('') + '</div>' +
-      '<p class="st-gfirst">新人首日可用日常對話 <b>' + nf(first) + '</b> 次＝虹幣兌換 ' + nf(daily) + '＋額外 ' + nf(chats) + '＋每日免費 ' + nf(free) + '</p>' +
-      '<em>每個新帳號限領一次。扣費順序：每日額度 → 額外對話額度 → 虹幣逐則兌換（你確認才扣）。贈送虹幣可以用來兌換對話、在商城消費；<b>不能買額外對話包</b>（只收充值虹幣）、<b>不能提現</b>、<b>不能用在正式通話</b>。額外對話跟對話包一樣可累積、不過期；免費通話秒數會在通話開始計費後先扣（通話目前還沒開始計費）。</em></div><button type="button" data-s="welcome">領取</button></section>';
+      '</div><button type="button" data-s="welcome">領取</button></section>';
   }
   // 只放今天真的有的四件事（虹幣不能轉給別的帳號，所以沒有轉贈、收款）
   function actsHtml() {
