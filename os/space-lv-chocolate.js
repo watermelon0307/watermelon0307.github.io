@@ -4,7 +4,7 @@
    地下室「可可酒窖」：奶油色護牆板、三道拱門、可可棋盤格地磚；巧克力噴泉（點一下做一顆愛心巧克力，真的會掉到地上滾）、
                      可可酒桶架（龍頭打開，香氣冒出來）、三座收藏櫃（模型收藏）、可可寶箱（虹幣錢包）、扭蛋機、兩盞吊燈
    花園「糖果花園露台」：薄荷綠草地、粉紅柵欄、軟糖樹叢、拐杖糖路燈、馬卡龍踏石；月亮鞦韆（月汐；推一下自己盪到停）、
-                     棒棒糖樹（搖一搖撒出糖粉）、甜點下午茶桌（料理）；房子正面是糖霜屋簷、拱窗
+                     棒棒糖樹（搖一搖撒出糖粉）、甜點下午茶桌（茶壺冒熱氣）；房子正面是糖霜屋簷、拱窗
    模型：tools/blender/space/chocolate/levels.py（用 ../lvgen.py）→ assets/models/space/chocolate/lv_*.glb、px_*.glb；擺放 levels.json */
 import { PI, sleep, places, hop, squish, flare, node, emitter, backdrop, stars, skyMat, skyTick } from './space-lv-kit.js';
 import { build, spring } from './space-lv-std.js';
@@ -205,7 +205,7 @@ const L = build({
         act: async (c, f, env) => { env.ex.swing && env.ex.swing(); flare(env, 0, 3.2, 300, 1800); env.audio && env.audio.sfx('whoosh'); await c.focusOn(f, { dist: 5.5 }); await sleep(900); } }),
       ...[0, 1].map((i) => F('garden', 'lolli' + i, { name: '棒棒糖樹', tip: '搖一下，棒棒糖晃一晃，撒下亮晶晶的糖粉。',
         act: async (c, f, env) => { env.ex.shake && env.ex.shake(i); env.audio && env.audio.sfx('chime'); return false; } })),
-      F('garden', 'table', { name: '甜點下午茶桌', app: { href: 'Eats.html', label: '料理' }, tip: '馬卡龍跳一下，茶壺冒出熱氣。打開料理。', focus: 4.6,
+      F('garden', 'table', { name: '甜點下午茶桌', tip: '馬卡龍跳一下，茶壺冒出熱氣。', focus: 4.6,
         act: async (c, f, env) => { env.ex.tea && env.ex.tea(f); squish(env, f, 0.03); env.audio && env.audio.sfx('plop'); await c.focusOn(f, { dist: 4.6 }); await sleep(450); } })
     ],
     async setup(env, ex) {

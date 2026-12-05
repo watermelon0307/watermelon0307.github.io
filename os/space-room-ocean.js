@@ -151,7 +151,7 @@ export default {
       { id: 'wardrobe', glb: 'wardrobe', name: '衣櫃', kind: 'floor', fp: [1.62, 0.68], home: { x: -2.85, z: -2.67, ry: 0 }, app: { href: 'Closet.dc.html', label: '智慧衣櫥' }, tip: '櫃門打開，衣架滑出來。進入智慧衣櫥。', focus: 7 },
       { id: 'cabinet', glb: 'cabinet', name: '展示櫃', kind: 'floor', fp: [1.15, 0.5], home: { x: 3.12, z: -2.72, ry: 0 }, app: { href: 'Favorites.html', label: '收藏' }, tip: '玻璃櫃門打開，裡面是你收藏的東西。', focus: 7 },
       { id: 'tv', glb: 'tv_console', name: '電視', kind: 'floor', fp: [1.98, 0.55], home: { x: 1.48, z: -2.62, ry: 0 }, app: { href: 'Watch.html', label: '一起看' }, tip: '螢幕亮起，一起看影音。', top: { w: 1.9, d: 0.48, y: 0.55 }, focus: 7 },
-      { id: 'kitchen', glb: 'kitchen', name: '廚房', kind: 'floor', fp: [2.4, 0.75], home: { x: 2.4, z: 2.0, ry: 0.5 }, app: { href: 'Eats.html', label: '料理' }, tip: '鍋蓋掀開、食材跳出來。', top: { w: 2.2, d: 0.6, y: 0.97 }, focus: 7 },
+      { id: 'kitchen', glb: 'kitchen', name: '廚房', kind: 'floor', fp: [2.4, 0.75], home: { x: 2.4, z: 2.0, ry: 0.5 }, tip: '鍋蓋掀開、食材跳出來。', top: { w: 2.2, d: 0.6, y: 0.97 }, focus: 7 },
       { id: 'vanity', glb: 'vanity', name: '梳妝台', kind: 'floor', fp: [1.16, 0.58], home: { x: -3.38, z: 2.35, ry: PI / 2 }, app: { href: 'Studio.dc.html', label: '外觀編輯' }, tip: '鏡子亮起，換個外觀。', top: { w: 1.1, d: 0.5, y: 0.77 }, focus: 6 },
       { id: 'vstool', glb: 'stool', name: '貝殼圓凳', kind: 'floor', fp: [0.5, 0.5], home: { x: -2.62, z: 2.35, ry: -PI / 2 }, tip: '梳妝台的圓凳。' },
       { id: 'aquarium', glb: 'aquarium', name: '水族箱', kind: 'floor', fp: [1.7, 1.7], home: { x: 2.75, z: 0.05, ry: 0 }, tip: '點一下餵魚。長按可以切換水族箱燈光。', focus: 7.5 },

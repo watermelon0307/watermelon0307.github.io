@@ -4,7 +4,7 @@
    - 按住說話：輸入框空著時送出鍵變成麥克風；按住說、鬆開送出語音，上滑取消、左滑轉成文字；點一下也可以（點著說，說完再按送出）
    - 紅包：照微信的打開方式——「開」字金幣翻轉、信封從弧線拆開、進到紅包詳情；封面可以換（我發的紅包、我發的轉帳、TA 發的各自設定）
    - 轉帳：收款頁（待收款 → 已收款）；發紅包、轉帳都走真的錢包
-   - AI 的表情包、分享的歌（可以試聽）、位置、外賣、提醒畫成卡片
+   - AI 的表情包、分享的歌（可以試聽）、位置、提醒畫成卡片；以前的外賣訊息（虛擬外賣 12/05 刪掉了）照樣畫成卡片，只是點了不會打開什麼
    需要 adapters.js 的真資料（inst.__live）；單獨打開設計稿時不載入。 */
 (function () {
   'use strict';
@@ -183,9 +183,9 @@
           xCardAria: nm + ' 想和你建立' + bt + '關係，' + (bs === 'pending' ? '點一下回應' : bs === 'accepted' ? '已同意' : '你說再想想') };
       }
       if (k === 'location') return { xCardCls: 'xp-loc', xCardIc: IC.pin, xCardArt: '', xCardT: cd.place || '位置', xCardS: cd.note || nm + ' 傳來的位置', xCardF: '位置', xCardAria: '位置：' + (cd.place || '') };
-      if (k === 'order') {
-        var done = cd.status === 'delivered';
-        return { xCardCls: 'xp-order', xCardIc: IC.bag, xCardArt: '', xCardT: done ? '外賣已送達' : nm + ' 幫你點了外賣', xCardS: (cd.items || []).join('、') || cd.content || '', xCardF: done ? '趁熱吃' : cd.deliverAt ? '預計 ' + hm(cd.deliverAt) + ' 送達' : '配送中', xCardAria: '外賣：' + (cd.items || []).join('、') };
+      if (k === 'order') {   // 以前的外賣訊息：沒送到的也不會再送了（過了預計時間就當作送到）
+        var done = cd.status === 'delivered' || (+cd.deliverAt > 0 && +cd.deliverAt <= Date.now());
+        return { xCardCls: 'xp-order', xCardIc: IC.bag, xCardArt: '', xCardT: done ? '外賣已送達' : cd.by === 'user' ? '你幫 TA 點了外賣' : nm + ' 幫你點了外賣', xCardS: (cd.items || []).join('、') || cd.content || '', xCardF: done ? '趁熱吃' : cd.deliverAt ? '預計 ' + hm(cd.deliverAt) + ' 送達' : '配送中', xCardAria: '外賣：' + (cd.items || []).join('、') };
       }
       if (k === 'remind') {
         var at = +cd.at || 0;
@@ -343,7 +343,6 @@
       var cd = m.card || {};
       if (cd.kind === 'music') { if (cd.song && cd.song.previewUrl) playSong(m); else if (host && host.music) { if (host.music.configured) host.music.open(); else host.music.setup(); } else flash('打開音樂一起聽'); }
       else if (cd.kind === 'bond') { var cb = chOf(who); if (cb && window.WarmthBond) window.WarmthBond.open(cb); }
-      else if (cd.kind === 'order') W.go('Eats.html');
       else if (cd.kind === 'location') flash(nameOf(who) + ' 在「' + (cd.place || '') + '」' + (cd.note ? '：' + cd.note : ''));
       else if (cd.kind === 'remind') flash((cd.kind === 'call' ? '到時候會打電話給你' : '到時候會提醒你') + (cd.note ? '：' + cd.note : ''));
     }
