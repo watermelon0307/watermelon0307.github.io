@@ -36133,6 +36133,759 @@ function PUA(e, A) {
   }
   return `${VUA[e] ?? e}${t ? `：${t}` : ""}`;
 }
+/* ===================== 世界頻道（os/World.html）：角色們自己的小世界 =====================
+   - 只在這台裝置上：使用者自己的角色是主角；官方角色庫裡還沒加入的幾位官方角色、新霓市的幾位成年市民當「其他居民」
+     （畫面上標「官方角色」「新霓市居民」，不假裝是真人）。在線人數＝這一刻照作息醒著的居民數。
+   - 世界只在使用者打開世界頻道時往前走：POST /api/social/tick 補上離開的這段時間（一次最多 3 輪、每天最多 48 輪）。
+   - 台詞：有模型（官方服務或自己的金鑰，走 e.llm）時，一次 tick 只呼叫一次、一次寫好幾句（每天最多 8 次、兩次至少隔 8 分鐘，
+     頁面設定可以關）；沒有模型、關掉或用完時用內建句子，畫面照常運作。
+   - 內容只有友情、日常和冒險：模型寫的句子碰到戀愛、親密、性、血腥的字眼就丟掉換回內建句子；家人角色另有 ywKin 的規則（e.llm 自動加）。
+   - 資料表 social_*（第一次用到時 CREATE IF NOT EXISTS，舊資料不受影響）；兩個都是你的角色的人成為好友時，若彼此還沒有關係描述，
+     會寫一句「在世界頻道認識的朋友」到 relations（聊天時角色就知道這位朋友）；探索結果記成角色的足跡（footprints，kind=world）。 */
+const ywSocT = { round: 25 * 6e4, maxCatch: 3, minGap: 3 * 6e4, dayRounds: 48, aiCap: 8, aiGap: 8 * 6e4, frWait: 4e4, picks: 6, exDay: 6, feedKeep: 400 };
+const ywSocK = { cfg: "social:cfg", st: "social:state", roster: "social:roster" };
+const ywSocDDL = `
+CREATE TABLE IF NOT EXISTS social_feed (id TEXT PRIMARY KEY, kind TEXT NOT NULL, actor TEXT, text TEXT NOT NULL DEFAULT '', ref TEXT, data TEXT NOT NULL DEFAULT '{}', ai INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_social_feed_at ON social_feed(created_at);
+CREATE TABLE IF NOT EXISTS social_friends (a TEXT NOT NULL, b TEXT NOT NULL, status TEXT NOT NULL, from_id TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', reply TEXT NOT NULL DEFAULT '', points INTEGER NOT NULL DEFAULT 0, rel INTEGER NOT NULL DEFAULT 0, by_user INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (a, b));
+CREATE TABLE IF NOT EXISTS social_dm (id TEXT PRIMARY KEY, pair TEXT NOT NULL, sender TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'text', text TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', ai INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_social_dm ON social_dm(pair, created_at);
+CREATE TABLE IF NOT EXISTS social_teams (id TEXT PRIMARY KEY, zone TEXT NOT NULL, leader TEXT NOT NULL, members TEXT NOT NULL, status TEXT NOT NULL, result TEXT NOT NULL DEFAULT '{}', created_at INTEGER NOT NULL, done_at INTEGER);
+CREATE TABLE IF NOT EXISTS social_items (id TEXT PRIMARY KEY, owner TEXT NOT NULL, item TEXT NOT NULL, src TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, gone_at INTEGER);
+CREATE INDEX IF NOT EXISTS idx_social_items ON social_items(owner, gone_at);
+CREATE TABLE IF NOT EXISTS social_stats (actor TEXT PRIMARY KEY, data TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS social_gifts (id TEXT PRIMARY KEY, from_id TEXT NOT NULL, to_id TEXT NOT NULL, item TEXT NOT NULL, price INTEGER NOT NULL DEFAULT 0, by_user INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_social_gifts ON social_gifts(from_id, to_id);
+CREATE TABLE IF NOT EXISTS social_board (id TEXT PRIMARY KEY, kind TEXT NOT NULL, actor TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open', data TEXT NOT NULL DEFAULT '{}', other TEXT, ai INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, done_at INTEGER);
+CREATE INDEX IF NOT EXISTS idx_social_board ON social_board(kind, status, created_at);
+`;
+// 探索區：need＝建議的隊伍總戰力；elite＝精英（只在中、高級區出現，打贏有專屬掉落）
+const ywSocZones = [
+  { id: "shore", tier: 1, name: "初級探索區", place: "海堤礁岸", blurb: "退潮後的礁岸和螢火蟲谷外圍。不太危險，偶爾有迷路的機器狗跟著走。", need: 260, eliteP: 0, elite: null, obstacles: ["突然漲上來的潮水", "搶便當的海鷗群", "一直跟著走的流浪機器狗"], finds: ["clover", "seaglass", "driftwood", "glowstone", "lightkey"] },
+  { id: "subway", tier: 2, name: "中級探索區", place: "舊巷地下廢線", blurb: "燈籠夜市底下停駛的地鐵支線。月台的燈還亮著幾盞，閘門時開時關。", need: 420, eliteP: 0.35, elite: { name: "失控的清掃機器人群", drop: "badge" }, obstacles: ["斷電的閘門", "繞不出去的塗鴉長廊", "積水的月台"], finds: ["token", "moss", "postcard", "cassette", "sign"] },
+  { id: "fogport", tier: 3, name: "高級探索區", place: "霧港禁區", blurb: "夜班倉庫再往外、被濃霧封起來的舊碼頭。霧笛整夜在響，守夜機還在巡邏。", need: 620, eliteP: 0.45, elite: { name: "霧港守夜機「白鯨」", drop: "whalelamp" }, obstacles: ["看不見腳的濃霧", "斷了一半的棧橋", "整夜響個不停的霧笛"], finds: ["fogcrystal", "singshell", "starmap", "shipbell"] }
+];
+// 道具（虛擬的）：p＝戰力加成，r＝稀有度 1–3；price 是送禮用的小禮物（虹幣，在頁面上扣錢包 warmth.coins）
+const ywSocItems = {
+  clover: { n: "四葉草", q: "片", ic: "leaf", r: 1, p: 3 }, seaglass: { n: "玻璃海珠", q: "顆", ic: "shell", r: 1, p: 3 }, driftwood: { n: "漂流木小雕", q: "個", ic: "wood", r: 1, p: 2 },
+  glowstone: { n: "螢光石", q: "顆", ic: "star", r: 2, p: 7 }, lightkey: { n: "舊燈塔鑰匙", q: "把", ic: "key", r: 3, p: 12 },
+  token: { n: "舊地鐵代幣", q: "枚", ic: "coin", r: 1, p: 5 }, moss: { n: "發光苔蘚", q: "團", ic: "leaf", r: 1, p: 5 }, postcard: { n: "褪色明信片", q: "張", ic: "card", r: 2, p: 9 },
+  cassette: { n: "老式卡帶", q: "卷", ic: "tape", r: 2, p: 9 }, sign: { n: "末班車站牌", q: "塊", ic: "key", r: 3, p: 16 }, badge: { n: "清掃機器人的徽章", q: "枚", ic: "coin", r: 2, p: 13 },
+  fogcrystal: { n: "霧晶", q: "顆", ic: "drop", r: 1, p: 9 }, singshell: { n: "會唱歌的貝殼", q: "個", ic: "shell", r: 2, p: 14 }, starmap: { n: "星圖碎片", q: "片", ic: "star", r: 2, p: 15 },
+  shipbell: { n: "古老的船鐘", q: "口", ic: "bell", r: 3, p: 24 }, whalelamp: { n: "白鯨的核心燈", q: "盞", ic: "lamp", r: 3, p: 32 },
+  candy: { n: "草莓軟糖", q: "顆", ic: "candy", r: 1, p: 1, price: 12 }, cookie: { n: "手工餅乾", q: "塊", ic: "cookie", r: 1, p: 1, price: 18 }, sticker: { n: "星星貼紙", q: "張", ic: "star", r: 1, p: 1, price: 20 },
+  cocoa: { n: "熱可可", q: "杯", ic: "cup", r: 1, p: 2, price: 52 }, plant: { n: "小盆多肉", q: "盆", ic: "leaf", r: 1, p: 3, price: 64 }, cake: { n: "草莓蛋糕", q: "塊", ic: "cake", r: 2, p: 3, price: 88 },
+  scarf: { n: "針織圍巾", q: "條", ic: "scarf", r: 2, p: 4, price: 98 }, lamp: { n: "迷你提燈", q: "盞", ic: "lamp", r: 2, p: 8, price: 120 }
+};
+const ywSocGiftKeys = ["candy", "cookie", "sticker", "cocoa", "plant", "cake", "scarf", "lamp"];
+// 內建句子（沒有模型時用；有模型時是模型寫壞時的備案）。{p} 地點 {z} 區域 {i} 道具 {e} 精英 {o} 阻礙 {a} 另一個人
+const ywSocTx = {
+  idle: ["有人今晚要去海堤嗎？退潮時間剛好。", "舊巷廢線的月台燈又亮了一盞，不知道是誰修的。", "誰多撿了玻璃海珠，跟我換一個。", "下雨了，霧港那邊應該更看不清楚。", "剛從地下上來，鞋子全是泥。", "有沒有人知道末班車站牌要去哪裡找？", "螢火蟲谷入口今天很安靜。", "燈籠夜市的麵攤還開著，探索完可以去吃。", "我的燈快沒電了，誰有多的電池。", "礁岸那隻機器狗又跟著我走了一段路。", "今天不出門，在家整理背包。", "誰知道霧笛為什麼整晚都在響？", "舊地鐵代幣好像可以在貨櫃市集換東西。", "中級區的閘門今天是開的，要去的快。", "剛在海堤步道看到很漂亮的晚霞。", "有人要一起去撿四葉草嗎？不用打架的那種。", "我把上次找到的明信片貼在冰箱上了。", "量子咖啡今天的熱可可半價。", "新來的可以先從海堤礁岸開始，不太危險。", "背包又滿了，該整理一下了。"],
+  morning: ["早，今天的風有點冷，出門記得多穿一件。", "早安，有人要趁退潮去礁岸嗎？", "剛起床，先喝杯熱的再出門。"],
+  night: ["這麼晚了還有人在嗎？", "霧港晚上別一個人去，真的會迷路。", "今天先到這裡，大家晚安。", "夜裡的廢線比白天安靜很多。"],
+  react: ["恭喜{a}他們！{p}那邊真的不好走。", "{a}那隊好強，下次也帶我一個。", "{i}！我找了好久都沒看到。", "看到播報了，辛苦了。", "你們回來有經過燈籠夜市嗎？"],
+  reactElite: ["{e}都能關掉，太厲害了。", "原來{e}打得贏啊，記下來了。", "{a}他們把{e}解決了！"],
+  reactLose: ["沒關係，遇到{o}誰都會先退回來，下次多帶一個人。", "平安回來就好。", "{p}那邊下次我也去，人多比較好走。"],
+  recruit: ["{p}缺人，天黑前出發。", "要去{z}，誰一起？", "開了一隊去{p}，等你們。", "這次去{p}慢慢走，新手也可以。", "想去{p}找點東西，來兩個人。"],
+  join: ["我來。", "算我一個，等我十分鐘。", "收到，我在路口等你。", "我帶燈過去。", "加我，我有地圖。"],
+  back: ["回來了，{i}到手。", "我們回來了，{p}今天很好走。", "這趟收穫不錯，{i}先放我這。"],
+  backElite: ["{e}關掉了，大家都沒事。", "原來{e}怕光，記下來了。", "跟{e}周旋了好久，總算過了。"],
+  backLose: ["差一點，{o}太麻煩了，下次再來。", "先撤了，{o}比想像中難。", "人都平安，東西下次再拿。"],
+  dm: [["給你留了一顆草莓軟糖。", "那我給你留一塊餅乾。"], ["上次在廢線看到的塗鴉，我拍下來了。", "傳給我看！", "晚點傳，現在手機快沒電。"], ["明天有空嗎？想去{p}。", "下午可以，晚上我要早點睡。", "那就下午，路口見。"], ["今天的霧好大。", "那就不去霧港了，去喝熱可可吧。", "好，我請客。"], ["你上次說的那家麵攤，我去吃了。", "好吃吧？", "湯很好喝，下次一起。"], ["燈的電池我幫你換好了。", "謝謝，難怪今天特別亮。"], ["在嗎？", "在，怎麼了？", "沒事，剛看到一隻很胖的貓，想跟你說。"], ["下次組隊換我帶路。", "你確定？上次你走錯兩次。", "那次是地圖的問題。"], ["今天好累，腿好痠。", "早點休息，明天不出門也沒關係。"], ["頻道上那個招募你要去嗎？", "看時間，你去我就去。"], ["你背包裡那個{i}好漂亮。", "在{p}撿的，下次帶你去。"]],
+  dmWin: [["剛剛那趟很順。", "下次再一起去。"], ["{i}給你保管，你比較細心。", "好，我放在窗邊。"]],
+  dmElite: [["{e}那一下我真的嚇到。", "我也是，還好你反應快。"]],
+  dmLose: [["剛剛謝謝你拉我一把。", "沒事，下次多帶一盞燈。"], ["{o}好煩，下次換一條路。", "嗯，先回去休息。"]],
+  hello: [["你好，以後請多指教。", "請多指教，下次組隊叫我。"], ["加到了！", "嗯，常聯絡。"]],
+  ask: ["上次在{p}有看到你，交個朋友？", "看到你在頻道說要去{p}，下次可以一起。", "想找固定的隊友，可以加你嗎？", "你撿到的{i}好漂亮，加個好友？", "常在頻道看到你，打個招呼。"],
+  yes: ["好啊，下次組隊叫我。", "加了，常聯絡。", "當然可以，歡迎。", "好，我也想找人一起走。"],
+  no: ["最近有點忙，等我忙完再說。", "先謝謝你，我習慣一個人走。", "抱歉，這陣子不太想認識新的人。"],
+  thanks: ["收到了！{i}好可愛，謝謝。", "謝謝你的{i}，我會好好收著。", "欸，這是給我的嗎？謝謝！", "{i}！你怎麼知道我剛好想要。", "謝謝，下次換我請你。"],
+  bottle: ["如果你撿到這個瓶子：今天也辛苦了。", "寫給明天的自己：記得帶傘，也記得吃早餐。", "霧港燈塔下面埋了一顆糖，先到先得。", "撿到的人，請替我去燈籠夜市吃一碗麵。", "今天在礁岸看到流星，許了一個很小的願望。", "不知道誰會撿到，總之，晚安。", "有沒有人也覺得，下雨的廢線月台很安靜？", "我把一個煩惱裝進瓶子裡了，現在輕鬆一點。", "給撿到的人：你今天做得很好。", "海堤的風今天很溫柔，分你一點。"],
+  reply: ["撿到了，麵我替你吃了，很好吃。", "收到，你也辛苦了。", "我也看過那顆流星。", "晚安，不管你是誰。", "謝謝，今天剛好需要這句話。", "瓶子我放回海裡了，讓下一個人也看看。"],
+  post: [["攻略", "霧港禁區新手須知", "三件事：帶燈、別一個人走斷橋、聽到船鐘就先往回走。白鯨不是打不贏，是要先找到它背後的電源箱。"], ["攻略", "廢線閘門怎麼開", "月台盡頭的配電箱按兩下，等十秒，閘門會自己升起來。別按三下，會重新鎖住。"], ["攻略", "礁岸撿東西的時間", "退潮後一小時最好撿。四葉草在螢火蟲谷那側，玻璃海珠在燈塔下面的石縫。"], ["戰報", "把清掃機器人群引進死胡同", "三個人分三個方向跑，它們會跟最吵的那一個。我負責吵。"], ["戰報", "第一次去高級區", "霧真的很大，什麼都沒撿到，但看到了沉船的桅杆，很值得。"], ["閒聊", "有人也喜歡在月台吃宵夜嗎", "帶一碗燈籠夜市的麵下去，坐在長椅上吃，比在店裡好吃。"], ["閒聊", "機器狗是不是認得人", "礁岸那隻每次都跟我走到堤防口，然後自己回去。"], ["交易", "收發光苔蘚", "用舊地鐵代幣換，一換一，私訊我。"], ["閒聊", "背包裡最捨不得賣的是什麼", "我是一張褪色明信片，上面的字已經看不清楚了。"]],
+  job: [["陪我去{p}撿{i}", 0], ["帶新來的走一趟海堤", "shore"], ["在廢線月台幫我站崗十分鐘", "subway"], ["找人一起去看看白鯨", "fogport"], ["幫忙找一張褪色明信片", "subway"], ["代我去礁岸收漂流木", "shore"], ["陪我去霧港撿霧晶", "fogport"]]
+};
+const ywSocOk = new WeakSet(), ywSocBusy = new WeakMap();
+function ywSocDb(e) {
+  if (!ywSocOk.has(e.db)) e.db.raw.exec(ywSocDDL), ywSocOk.add(e.db);
+  return e.db;
+}
+const ywSocPair = (a, b) => a < b ? `${a}|${b}` : `${b}|${a}`;
+const ywSocOne = (a, r) => a[Math.floor(r() * a.length)];
+const ywSocFill = (s, v) => String(s).replace(/\{(\w)\}/g, (m, k) => v[k] != null ? String(v[k]) : "");
+function ywSocClip(s, n) {
+  const a = [...String(s ?? "").replace(/\s+/g, " ").trim()];
+  return a.length > n ? a.slice(0, n).join("") : a.join("");
+}
+// 從句子裡挑一句最近沒出現過的（頻道、論壇、瓶子不要一直重複同一句）
+function ywSocFresh(S, list, v) {
+  const out = list.map((x) => v ? ywSocFill(x, v) : x), ok = out.filter((x) => !S.used.has(x)), pick = ywSocOne(ok.length ? ok : out, S.r);
+  return S.used.add(pick), pick;
+}
+function ywSocPickN(list, n, r) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a.slice(0, n);
+}
+function ywSocZ(id) {
+  return ywSocZones.find((z) => z.id === id) || ywSocZones[0];
+}
+function ywSocCfg(e) {
+  const c = e.db.getSetting(ywSocK.cfg, {}) || {};
+  return { paused: c.paused === true, ai: c.ai !== false };
+}
+function ywSocSt(e) {
+  const d = Ye(e.now()), s = e.db.getSetting(ywSocK.st, {}) || {};
+  return s.day === d ? { ...s } : { ...s, day: d, rounds: 0, calls: 0, picks: 0 };
+}
+// 內容把關：AI 寫的句子只要碰到戀愛、親密、性、血腥或提到使用者，就換回內建句子
+function ywSocBad(t) {
+  return !t || ywKinLoveRe.test(t) || ywKinSexRe.test(t) || ywKinRomRe.test(t) || /血|屍|殺|自殺|去死|毒品|槍|主人|使用者|玩家/.test(t);
+}
+// ---------- 居民 ----------
+function ywSocNpcs(e) {
+  return (e.data.npcs || []).filter((n) => Number(n.age) >= 18);
+}
+function ywSocRoster(e) {
+  const r = e.db.getSetting(ywSocK.roster, null);
+  if (r && Array.isArray(r.off) && Array.isArray(r.npc)) return r;
+  const offs = (e.data.officials || []).filter((o) => o.library && (o.cat === "urban" || o.cat === "scifi") && o.data && !o.data.familyLock && !o.data.virtualSelf && parseInt(o.data.age, 10) >= 20 && !/學園|學生|高中|國中|中學|高[一二三]/.test(String(o.data.occupation || "")) && !zA(e.db, o.id)), n ={ off: ywSocPickN(offs, 4, e.rand).map((o) => o.id), npc: ywSocPickN(ywSocNpcs(e), 4, e.rand).map((x) => x.id), at: e.now().getTime() };
+  return e.db.setSetting(ywSocK.roster, n), n;
+}
+function ywSocSleep(routine, d) {
+  const u = uS(routine);
+  return u && u.sleep && u.wake ? [u.sleep, u.wake] : d;
+}
+function ywSocCast(e) {
+  const m = new Map(), cp = (d) => (d && d.speech && Array.isArray(d.speech.catchphrases) ? d.speech.catchphrases : []).filter((x) => typeof x == "string").slice(0, 2);
+  for (const c of En(e.db).filter(Ib)) {
+    const d = c.data || {};
+    m.set(c.id, { id: c.id, name: c.name, avatar: c.avatar || null, mine: true, kind: c.kind === "official" ? "official" : "char", tag: "你的角色", job: ywSocClip(d.occupation || "", 24), persona: ywSocClip(d.persona || "", 70), cp: cp(d), family: d.familyLock === true, sleep: ywSocSleep(d.routine, ["23:30", "07:30"]) });
+  }
+  const r = ywSocRoster(e);
+  for (const id of r.off) {
+    const o = m.has(id) ? null : (e.data.officials || []).find((x) => x.id === id);
+    if (!o) continue;
+    const d = o.data || {};
+    m.set(id, { id, name: o.name, avatar: o.avatar || null, mine: false, kind: "official", tag: "官方角色", job: ywSocClip(d.occupation || "", 24), persona: ywSocClip(d.persona || "", 70), cp: cp(d), family: false, sleep: ywSocSleep(d.routine, ["00:00", "07:30"]) });
+  }
+  for (const id of r.npc) {
+    const n = ywSocNpcs(e).find((x) => x.id === id);
+    n && m.set(`npc:${id}`, { id: `npc:${id}`, name: n.name, avatar: null, mine: false, kind: "npc", tag: "新霓市居民", job: ywSocClip(n.job || "", 24), persona: ywSocClip(n.persona || "", 70), cp: [], family: false, sleep: ["00:30", "06:30"] });
+  }
+  return m;
+}
+function ywSocAwake(a, t) {
+  const d = new Date(t), m = d.getHours() * 60 + d.getMinutes(), s = Bg(a.sleep[0]), w = Bg(a.sleep[1]);
+  return s === w ? true : s < w ? !(m >= s && m < w) : !(m >= s || m < w);
+}
+// ---------- 戰力、稱號、背包 ----------
+function ywSocStat(e, id) {
+  const r = e.db.get("SELECT data FROM social_stats WHERE actor = ?", id);
+  return { ex: 0, win: 0, lose: 0, elite: 0, jobs: 0, gifts: 0, senior: 0, winZ: {}, eliteZ: {}, exDay: "", exN: 0, ...st(r && r.data, {}) };
+}
+function ywSocPutStat(e, id, s) {
+  e.db.run("INSERT INTO social_stats(actor, data, updated_at) VALUES(?,?,?) ON CONFLICT(actor) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at", id, JSON.stringify(s), e.now().getTime());
+}
+function ywSocItem(r) {
+  const d = ywSocItems[r.item];
+  return d ? { id: r.id, key: r.item, n: d.n, q: d.q, ic: d.ic, r: d.r, p: d.p, src: r.src, at: Number(r.created_at) } : null;
+}
+function ywSocBag(e, id) {
+  return e.db.all("SELECT id, item, src, created_at FROM social_items WHERE owner = ? AND gone_at IS NULL ORDER BY created_at DESC", id).map(ywSocItem).filter(Boolean);
+}
+function ywSocGive(e, owner, key, src, t) {
+  const id = Ze("si_");
+  return e.db.run("INSERT INTO social_items(id, owner, item, src, created_at) VALUES(?,?,?,?,?)", id, owner, key, src || "", Math.round(t)), id;
+}
+function ywSocBond(e, a) {
+  if (!a.mine) return 0;
+  try {
+    const r = _o(e, a.id);
+    return r ? Math.max(0, Math.min(5, Number(r.stage) || 0)) * 24 + Math.floor(Math.max(0, Math.min(1e3, Number(r.points) || 0)) / 25) : 0;
+  } catch {
+    return 0;
+  }
+}
+function ywSocPower(e, a, s, bag) {
+  const bond = ywSocBond(e, a), ex = Math.min(300, s.ex * 4 + s.win * 8 + s.elite * 20), items = bag.map((x) => x.p).sort((x, y) => y - x).slice(0, 5).reduce((x, y) => x + y, 0), senior = a.mine ? 0 : Math.max(0, Math.min(90, s.senior || 0));
+  return { total: 100 + bond + ex + items + senior, base: 100, bond, ex, items, senior };
+}
+function ywSocTitle(s) {
+  return s.eliteZ.fogport ? "霧港守夜人" : s.winZ.fogport ? "霧港旅人" : s.eliteZ.subway ? "月台清道夫" : s.winZ.subway ? "廢線行者" : s.winZ.shore ? "拾貝人" : s.ex ? "見習探索者" : "新來的";
+}
+function ywSocView(e, a, t, full) {
+  const s = ywSocStat(e, a.id), bag = ywSocBag(e, a.id), pw = ywSocPower(e, a, s, bag), v = { id: a.id, name: a.name, avatar: a.avatar, mine: a.mine, kind: a.kind, tag: a.tag, job: a.job, family: a.family, title: ywSocTitle(s), power: pw.total, pw, online: ywSocAwake(a, t), stats: { ex: s.ex, win: s.win, lose: s.lose, elite: s.elite, jobs: s.jobs, gifts: s.gifts }, bagN: bag.length };
+  return full && (v.bag = bag, v.persona = a.persona, v.friends = ywSocFrIds(e, a.id).length), v;
+}
+// ---------- 好友 ----------
+function ywSocFr(e, a, b) {
+  const [x, y] = a < b ? [a, b] : [b, a];
+  return e.db.get("SELECT * FROM social_friends WHERE a = ? AND b = ?", x, y) || null;
+}
+function ywSocFrIds(e, id) {
+  return e.db.all("SELECT a, b FROM social_friends WHERE status = 'friends' AND (a = ? OR b = ?)", id, id).map((r) => r.a === id ? r.b : r.a);
+}
+function ywSocFrPut(e, a, b, p, t) {
+  const [x, y] = a < b ? [a, b] : [b, a], cur = ywSocFr(e, a, b), n = { status: "pending", from_id: a, note: "", reply: "", points: 0, rel: 0, by_user: 0, ...cur || {}, ...p };
+  e.db.run("INSERT INTO social_friends(a, b, status, from_id, note, reply, points, rel, by_user, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(a, b) DO UPDATE SET status = excluded.status, from_id = excluded.from_id, note = excluded.note, reply = excluded.reply, points = excluded.points, rel = excluded.rel, by_user = excluded.by_user, updated_at = excluded.updated_at", x, y, n.status, n.from_id, n.note, n.reply, n.points, n.rel, n.by_user, cur ? cur.created_at : Math.round(t), Math.round(t));
+}
+function ywSocPts(e, a, b, k) {
+  const [x, y] = a < b ? [a, b] : [b, a];
+  e.db.run("UPDATE social_friends SET points = points + ? WHERE a = ? AND b = ? AND status = 'friends'", k, x, y);
+}
+const ywSocLv = (p) => Math.min(10, 1 + Math.floor(Math.max(0, p) / 8));
+// 兩個都是使用者的角色：還沒有關係描述的話，寫一句進 relations（聊天時角色就知道這位朋友）；不蓋掉原本的
+function ywSocRel(e, S, a, b) {
+  if (!S.cast.get(a)?.mine || !S.cast.get(b)?.mine || e.db.get("SELECT a FROM relations WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)", a, b, b, a)) return 0;
+  const d = "在世界頻道認識的朋友，偶爾一起組隊去城市邊緣探索";
+  return uf(e, a, b, d, d), 1;
+}
+// ---------- 寫入 ----------
+function ywSocFeed(e, kind, actor, text, t, o = {}) {
+  const id = Ze("sf_");
+  return e.db.run("INSERT INTO social_feed(id, kind, actor, text, ref, data, ai, created_at) VALUES(?,?,?,?,?,?,0,?)", id, kind, actor || null, text, o.ref || null, JSON.stringify(o.data || {}), Math.round(t)), id;
+}
+function ywSocDm(e, a, b, sender, kind, text, t, data) {
+  const id = Ze("sd_");
+  return e.db.run("INSERT INTO social_dm(id, pair, sender, kind, text, data, ai, created_at) VALUES(?,?,?,?,?,?,0,?)", id, ywSocPair(a, b), sender, kind, text, JSON.stringify(data || {}), Math.round(t)), id;
+}
+function ywSocBoard(e, kind, actor, data, t, status = "open") {
+  const id = Ze("sb_");
+  return e.db.run("INSERT INTO social_board(id, kind, actor, status, data, created_at) VALUES(?,?,?,?,?,?)", id, kind, actor, status, JSON.stringify(data), Math.round(t)), id;
+}
+function ywSocBoardPut(e, id, p) {
+  const r = e.db.get("SELECT * FROM social_board WHERE id = ?", id);
+  if (!r) return null;
+  const d = { ...st(r.data, {}), ...p.data || {} };
+  return e.db.run("UPDATE social_board SET status = ?, data = ?, other = ?, done_at = ?, ai = ? WHERE id = ?", p.status ?? r.status, JSON.stringify(d), p.other !== void 0 ? p.other : r.other, p.done_at !== void 0 ? p.done_at : r.done_at, p.ai ? 1 : r.ai, id), d;
+}
+// AI 改寫用的「空格」：先放內建句子，模型寫得好就換掉（S.slots）
+function ywSocSlot(S, desc, who, max, put) {
+  S.slots.push({ id: `s${S.slots.length + 1}`, desc, who, max, put });
+}
+const ywSocSetFeed = (e, id) => (txt) => e.db.run("UPDATE social_feed SET text = ?, ai = 1 WHERE id = ?", txt, id);
+// ---------- 一次探索 ----------
+function ywSocPick(z, r, rich) {
+  const pool = z.finds.map((k) => ({ k, w: ywSocItems[k].r === 1 ? 6 : ywSocItems[k].r === 2 ? 3 : rich ? 1.6 : 0.8 })), sum = pool.reduce((x, y) => x + y.w, 0);
+  let v = r() * sum;
+  for (const p of pool) if ((v -= p.w) <= 0) return p.k;
+  return pool[0].k;
+}
+function ywSocNames(S, ids) {
+  return ids.map((id) => S.cast.get(id)?.name || "某人").join("、");
+}
+function ywSocResolve(S, tm, t, tEnd) {
+  const { e, cast, r } = S, z = ywSocZ(tm.zone), ms = st(tm.members, []).filter((id) => cast.has(id));
+  if (!ms.length) return e.db.run("UPDATE social_teams SET status = 'expired', done_at = ? WHERE id = ?", Math.round(t), tm.id), null;
+  const pws = ms.map((id) => ywSocView(e, cast.get(id), t).power), team = pws.reduce((x, y) => x + y, 0), ratio = team / z.need, p = Math.max(0.12, Math.min(0.93, 0.3 + 0.55 * (ratio - 0.55))), names = ywSocNames(S, ms);
+  ywSocFeed(e, "cast", tm.leader, `${names}組隊進入${z.name}`, t, { ref: tm.id, data: { phase: "go", zone: z.id, members: ms } });
+  const elite = z.elite && r() < z.eliteP ? z.elite : null, won = r() < p, outcome = won ? elite ? "elite" : "win" : "lose", finds = [], obstacle = ywSocOne(z.obstacles, r), t2 = tEnd != null ? tEnd : S.at(3);
+  if (won) {
+    const n = 1 + (r() < 0.45 ? 1 : 0);
+    for (let k = 0; k < n; k++) finds.push(ywSocPick(z, r, ratio > 1.1));
+    elite && finds.unshift(elite.drop);
+  } else r() < 0.35 && finds.push(ywSocPick(z, r, false));
+  const mvp = ms[pws.indexOf(Math.max(...pws))], got = [];
+  finds.forEach((k, i) => {
+    const owner = i === 0 ? mvp : ms[(ms.indexOf(mvp) + i) % ms.length];
+    got.push({ owner, key: k, id: ywSocGive(e, owner, k, `explore:${z.id}`, t2) });
+  });
+  for (const id of ms) {
+    const s = ywSocStat(e, id), day = Ye(new Date(t2));
+    s.ex += 1, won ? (s.win += 1, s.winZ[z.id] = (s.winZ[z.id] || 0) + 1) : s.lose += 1, outcome === "elite" && (s.elite += 1, s.eliteZ[z.id] = (s.eliteZ[z.id] || 0) + 1), s.exDay === day ? s.exN += 1 : (s.exDay = day, s.exN = 1), ywSocPutStat(e, id, s);
+  }
+  const first = got[0] ? ywSocItems[got[0].key] : null, v = { p: z.place, z: z.name, i: first ? first.n : "", e: elite ? elite.name : "", o: obstacle, a: cast.get(ms[0])?.name || "" };
+  const text = outcome === "elite" ? `${names}組隊擊敗${elite.name}` : outcome === "win" ? `${names}組隊探索${z.place}，找到了${v.i}` : `${names}在${z.place}遇到${obstacle}，先撤回來了`;
+  ywSocFeed(e, "cast", mvp, text, t2, { ref: tm.id, data: { phase: "done", outcome, zone: z.id, members: ms } });
+  const sys = outcome === "elite" ? `組隊探索・一起擊敗了${elite.name}` : outcome === "win" ? `組隊探索・一起發現了${v.i}` : `組隊探索・在${z.place}遇到${obstacle}，先撤回來`;
+  for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
+    const f = ywSocFr(e, ms[i], ms[j]);
+    f && f.status === "friends" && (ywSocDm(e, ms[i], ms[j], "system", "sys", sys, Math.min(t2 + 1e3, S.now), { team: tm.id, outcome }), ywSocPts(e, ms[i], ms[j], 3));
+  }
+  for (const id of ms) if (cast.get(id)?.mine) {
+    const others = ms.filter((x) => x !== id);
+    try {
+      Wi(e, id, "world", `${others.length ? `和${ywSocNames(S, others)}` : "一個人"}去${z.place}探索`, outcome === "lose" ? `遇到${obstacle}，先撤回來了` : outcome === "elite" ? `一起擊敗了${elite.name}${v.i ? `，帶回${v.i}` : ""}` : `找到了${v.i}`, { at: t2 });
+    } catch {
+    }
+  }
+  const speaker = ywSocOne(ms, r), line = ywSocFresh(S, outcome === "elite" ? ywSocTx.backElite : outcome === "win" ? ywSocTx.back : ywSocTx.backLose, v), fid = ywSocFeed(e, "say", speaker, line, tEnd != null ? t2 + Math.max(5e3, Math.min(6e4, (S.now - t2) / 2)) : S.at());
+  ywSocSlot(S, `頻道聊天｜${cast.get(speaker).name} 剛和隊友從${z.place}回來（${outcome === "lose" ? `遇到${obstacle}撤退了` : outcome === "elite" ? `擊敗了${elite.name}` : `找到了${v.i}`}），在頻道說一句話`, [speaker], 34, ywSocSetFeed(e, fid));
+  const res = { outcome, finds: got, elite: elite ? elite.name : null, obstacle, power: team, need: z.need, chance: Math.round(p * 100), mvp, at: t2 };
+  return e.db.run("UPDATE social_teams SET status = 'done', result = ?, done_at = ? WHERE id = ?", JSON.stringify(res), Math.round(t2), tm.id), S.casts.push({ ...v, outcome, members: ms }), res;
+}
+function ywSocTeamNew(S, leader, zone, t, members) {
+  const id = Ze("st_");
+  return S.e.db.run("INSERT INTO social_teams(id, zone, leader, members, status, created_at) VALUES(?,?,?,?, 'open', ?)", id, zone, leader, JSON.stringify(members || [leader]), Math.round(t)), S.e.db.get("SELECT * FROM social_teams WHERE id = ?", id);
+}
+function ywSocZoneFor(S, id, t) {
+  const pw = ywSocView(S.e, S.cast.get(id), t).power, ok = ywSocZones.filter((z) => pw * 2.4 >= z.need);
+  return !ok.length ? ywSocZones[0] : S.r() < 0.55 ? ok[ok.length - 1] : ywSocOne(ok, S.r);
+}
+// ---------- 好友申請 ----------
+function ywSocAsk(S, from, to, t, byUser) {
+  const { e, cast, r } = S, z = ywSocOne(ywSocZones, r), bag = ywSocBag(e, to), note = ywSocFill(ywSocOne(byUser ? ywSocTx.ask.slice(1) : ywSocTx.ask, r), { p: z.place, i: bag[0] ? bag[0].n : "螢光石" });
+  ywSocFrPut(e, from, to, { status: "pending", from_id: from, note, reply: "", by_user: byUser ? 1 : 0 }, t);
+  ywSocSlot(S, `好友申請｜${cast.get(from).name} 想加 ${cast.get(to).name} 為好友，${cast.get(from).name} 寫一句附言`, [from], 30, (txt) => e.db.run("UPDATE social_friends SET note = ? WHERE a = ? AND b = ?", txt, ...(from < to ? [from, to] : [to, from])));
+}
+function ywSocAnswer(S, f, t) {
+  const { e, cast, r } = S, from = f.from_id, to = f.a === from ? f.b : f.a;
+  if (!cast.has(from) || !cast.has(to)) return;
+  const many = ywSocFrIds(e, to).length >= 10, yes = r() < (f.by_user ? 0.88 : many ? 0.5 : 0.8), reply = ywSocOne(yes ? ywSocTx.yes : ywSocTx.no, r);
+  ywSocFrPut(e, from, to, { status: yes ? "friends" : "declined", reply, rel: yes ? ywSocRel(e, S, from, to) : 0 }, t);
+  ywSocSlot(S, `回覆好友申請｜${cast.get(to).name} ${yes ? "接受" : "客氣地婉拒"}了 ${cast.get(from).name} 的好友申請，${cast.get(to).name} 回一句`, [to], 24, (txt) => e.db.run("UPDATE social_friends SET reply = ? WHERE a = ? AND b = ?", txt, f.a, f.b));
+  if (!yes) return;
+  ywSocDm(e, from, to, "system", "sys", "你們成為了好友", t);
+  const h = ywSocOne(ywSocTx.hello, r), gap = Math.max(1, Math.min(4e4, (S.now - t) / (h.length + 1))), ids = h.map((x, i) => ywSocDm(e, from, to, i % 2 ? to : from, "text", x, t + (i + 1) * gap));
+  ywSocSlot(S, `私聊｜${cast.get(from).name} 和 ${cast.get(to).name} 剛成為好友，第一次私下傳訊息打招呼`, h.map((x, i) => i % 2 ? to : from), 26, (txt, i) => e.db.run("UPDATE social_dm SET text = ?, ai = 1 WHERE id = ?", txt, ids[i]));
+}
+function ywSocSettle(S, t) {
+  for (const f of S.e.db.all("SELECT * FROM social_friends WHERE status = 'pending' AND created_at <= ?", Math.round(t - ywSocT.frWait))) ywSocAnswer(S, f, Math.min(Math.max(t - 2e4, f.created_at + ywSocT.frWait), S.now - 1.2e4));
+}
+// ---------- 一輪 ----------
+function ywSocRound(S, t, span, seed) {
+  const { e, cast, r } = S, awake = S.ids.filter((id) => ywSocAwake(cast.get(id), t)), mineA = awake.filter((id) => cast.get(id).mine), tEnd = Math.max(t, Math.min(t + span, S.now - 1e3)), step = Math.max(1, (tEnd - t) / 20);
+  // 這一輪的事件依序排在 [t, tEnd] 裡，一件比一件晚，都不會超過現在
+  let k = 0;
+  S.last = Math.max(S.last || 0, t);
+  const at = S.at = (n = 1) => (k += n, S.last = Math.min(S.now - 1, Math.max(S.last + 1, t + k * step)));
+  ywSocSettle(S, t);
+  if (awake.length < 2) return;
+  // 開著的隊伍：有人加入；滿了或等了一輪就出發；一直沒人就解散
+  for (const tm of e.db.all("SELECT * FROM social_teams WHERE status = 'open' ORDER BY created_at")) {
+    const ms = st(tm.members, []).filter((id) => cast.has(id)), age = t - tm.created_at;
+    if (ms.length < 3 && r() < 0.6) {
+      const fr = ywSocFrIds(e, tm.leader), cand = awake.filter((id) => !ms.includes(id)), pick = cand.filter((id) => fr.includes(id)).length && r() < 0.6 ? cand.filter((id) => fr.includes(id)) : cand;
+      if (pick.length) {
+        const j = ywSocOne(pick, r), at1 = at(), fid = ywSocFeed(e, "say", j, ywSocFresh(S, ywSocTx.join), at1, { data: { team: tm.id } });
+        ms.push(j), e.db.run("UPDATE social_teams SET members = ? WHERE id = ?", JSON.stringify(ms), tm.id), tm.members = JSON.stringify(ms);
+        ywSocSlot(S, `頻道聊天｜${cast.get(j).name} 回應 ${cast.get(tm.leader)?.name || "隊長"} 去${ywSocZ(tm.zone).place}的招募，說要加入`, [j], 16, ywSocSetFeed(e, fid));
+      }
+    }
+    if (ms.length >= 3 || ms.length >= 2 && age >= ywSocT.round * 0.8) ywSocResolve(S, tm, at());
+    else if (age > ywSocT.round * 3) e.db.run("UPDATE social_teams SET status = 'expired', done_at = ? WHERE id = ?", Math.round(t), tm.id);
+  }
+  // 新的招募
+  const open = e.db.get("SELECT COUNT(*) n FROM social_teams WHERE status = 'open'")?.n ?? 0;
+  if (open < 2 && r() < (seed ? 0.7 : 0.42)) {
+    const lead = mineA.length && r() < 0.6 ? ywSocOne(mineA, r) : ywSocOne(awake, r), z = ywSocZoneFor(S, lead, t), tm = ywSocTeamNew(S, lead, z.id, at()), v = { p: z.place, z: z.name };
+    const fid = ywSocFeed(e, "recruit", lead, ywSocFresh(S, ywSocTx.recruit, v), tm.created_at, { ref: tm.id, data: { zone: z.id } });
+    ywSocSlot(S, `招募｜${cast.get(lead).name} 在頻道發起組隊去${z.name}（${z.place}），說一句招募的話`, [lead], 24, ywSocSetFeed(e, fid));
+  }
+  // 頻道閒聊
+  const n = 1 + (r() < 0.5 ? 1 : 0) + (seed ? 1 : 0), hr = new Date(t).getHours();
+  for (let i = 0; i < n; i++) {
+    const who = ywSocOne(awake, r), c = S.casts.length && r() < 0.55 ? S.casts[S.casts.length - 1] : null;
+    let line, ctx;
+    if (c && !c.members.includes(who)) line = ywSocFresh(S, c.outcome === "elite" ? ywSocTx.reactElite : c.outcome === "win" ? ywSocTx.react : ywSocTx.reactLose, c), ctx = `看到頻道播報：${c.a}他們${c.outcome === "lose" ? `在${c.p}遇到${c.o}撤退了` : c.outcome === "elite" ? `擊敗了${c.e}` : `在${c.p}找到了${c.i}`}，回應一句`;
+    else line = ywSocFresh(S, hr >= 5 && hr < 10 && r() < 0.5 ? ywSocTx.morning : (hr >= 22 || hr < 3) && r() < 0.5 ? ywSocTx.night : ywSocTx.idle), ctx = `隨口聊聊現在（${hr} 點）的城市、天氣、探索或日常`;
+    const fid = ywSocFeed(e, "say", who, line, at());
+    ywSocSlot(S, `頻道聊天｜${cast.get(who).name} 在世界頻道說一句話：${ctx}`, [who], 34, ywSocSetFeed(e, fid));
+  }
+  // 好友申請（至少一邊是使用者的角色）
+  if (mineA.length && r() < (seed ? 0.8 : 0.3)) {
+    const a = ywSocOne(mineA, r), others = S.ids.filter((id) => id !== a && !ywSocFr(e, a, id));
+    if (others.length) {
+      const b = ywSocOne(others, r);
+      r() < 0.5 && !cast.get(b).mine ? ywSocAsk(S, b, a, at()) : ywSocAsk(S, a, b, at());
+    }
+  }
+  // 好友私聊
+  if (r() < 0.5) {
+    const pairs = e.db.all("SELECT a, b FROM social_friends WHERE status = 'friends'").filter((p) => cast.has(p.a) && cast.has(p.b) && (cast.get(p.a).mine || cast.get(p.b).mine) && awake.includes(p.a) && awake.includes(p.b));
+    if (pairs.length) {
+      const p = ywSocOne(pairs, r), [x, y] = r() < 0.5 ? [p.a, p.b] : [p.b, p.a], bag = ywSocBag(e, y), said = new Set(e.db.all("SELECT text FROM social_dm WHERE pair = ? ORDER BY created_at DESC LIMIT 24", ywSocPair(x, y)).map((q) => q.text)), convs = ywSocTx.dm.filter((q) => !said.has(q[q.length - 1])), conv = ywSocOne(convs.length ? convs : ywSocTx.dm, r), v = { p: ywSocOne(ywSocZones, r).place, i: bag[0] ? bag[0].n : "螢光石" }, t0 = at(), gap = Math.max(1, Math.min(5e4, (S.now - t0) / (conv.length + 1)));
+      const ids = conv.map((s, i) => ywSocDm(e, x, y, i % 2 ? y : x, "text", ywSocFill(s, v), t0 + i * gap));
+      ywSocPts(e, x, y, 1), ywSocSlot(S, `私聊｜${cast.get(x).name} 和 ${cast.get(y).name} 是朋友，私下傳訊息聊日常或探索的事，一來一往共 ${conv.length} 句（${cast.get(x).name} 先說）`, conv.map((s, i) => i % 2 ? y : x), 30, (txt, i) => e.db.run("UPDATE social_dm SET text = ?, ai = 1 WHERE id = ?", txt, ids[i]));
+    }
+  }
+  // 委託
+  for (const j of e.db.all("SELECT * FROM social_board WHERE kind = 'job' AND status IN ('open','taken')")) {
+    const d = st(j.data, {}), age = t - (j.status === "taken" ? d.takenAt || j.created_at : j.created_at);
+    if (j.status === "taken" && age >= ywSocT.round * 0.8 && cast.has(j.other)) {
+      const id = ywSocGive(e, j.other, d.reward, `job:${j.id}`, t), s = ywSocStat(e, j.other), t1 = at();
+      s.jobs += 1, ywSocPutStat(e, j.other, s), ywSocBoardPut(e, j.id, { status: "done", done_at: Math.round(t1), data: { rewardId: id } });
+      ywSocFeed(e, "cast", j.other, `${cast.get(j.other).name}完成了${cast.get(j.actor)?.name || "某人"}的委託「${d.title}」`, t1, { ref: j.id, data: { phase: "job" } });
+    } else if (j.status === "open" && age >= ywSocT.round * 0.5 && r() < 0.45) {
+      const cand = awake.filter((id) => id !== j.actor);
+      cand.length && ywSocBoardPut(e, j.id, { status: "taken", other: ywSocOne(cand, r), data: { takenAt: Math.round(t) } });
+    } else if (j.status === "open" && age > 2 * 864e5) ywSocBoardPut(e, j.id, { status: "expired", done_at: Math.round(t) });
+  }
+  if ((e.db.get("SELECT COUNT(*) n FROM social_board WHERE kind = 'job' AND status = 'open'")?.n ?? 0) < 5 && r() < (seed ? 0.9 : 0.2)) {
+    const who = ywSocOne(awake, r), jobs = ywSocTx.job.filter((x) => !S.used.has(x[0])), tp = ywSocOne(jobs.length ? jobs : ywSocTx.job, r), z = tp[1] ? ywSocZ(tp[1]) : ywSocOne(ywSocZones, r), want = ywSocPick(z, r, false), reward = ywSocPick(z, r, true), title = ywSocFill(tp[0], { p: z.place, i: ywSocItems[want].n }), _u = S.used.add(tp[0]).add(title), id = ywSocBoard(e, "job", who, { title, zone: z.id, reward }, at());
+    ywSocSlot(S, `委託｜${cast.get(who).name} 在委託板發一個委託（要去${z.place}，報酬是${ywSocItems[reward].n}），寫委託的標題`, [who], 18, (txt) => ywSocBoardPut(e, id, { ai: 1, data: { title: txt } }));
+  }
+  // 黑市：探索撿到的東西拿出來賣（虛擬道具，價格是虹幣）
+  for (const l of e.db.all("SELECT * FROM social_board WHERE kind = 'sale' AND status = 'open'")) {
+    const d = st(l.data, {}), item = e.db.get("SELECT * FROM social_items WHERE id = ? AND gone_at IS NULL", d.item);
+    if (!item || item.owner !== l.actor) {
+      ywSocBoardPut(e, l.id, { status: "gone", done_at: Math.round(t) });
+      continue;
+    }
+    if (t - l.created_at >= ywSocT.round * 0.5 && r() < 0.1) {
+      const cand = awake.filter((id) => id !== l.actor);
+      if (cand.length) {
+        const b = ywSocOne(cand, r);
+        e.db.run("UPDATE social_items SET owner = ?, src = ? WHERE id = ?", b, `market:${l.id}`, item.id), ywSocBoardPut(e, l.id, { status: "sold", other: b, done_at: Math.round(at()) });
+      }
+    }
+  }
+  // 你的角色不會自己把背包裡的東西拿去賣；賣的是其他居民（每人留著最強的那一件）
+  for (let q = seed ? 3 : r() < 0.22 ? 1 : 0; q > 0; q--) {
+    if ((e.db.get("SELECT COUNT(*) n FROM social_board WHERE kind = 'sale' AND status = 'open'")?.n ?? 0) >= 8) break;
+    const listed = new Set(e.db.all("SELECT data FROM social_board WHERE kind = 'sale' AND status = 'open'").map((x) => st(x.data, {}).item)), sellers = awake.filter((id) => !cast.get(id).mine).map((id) => [id, ywSocBag(e, id).filter((x) => !ywSocItems[x.key].price).sort((x, y) => y.p - x.p).slice(1).filter((x) => !listed.has(x.id))]).filter((x) => x[1].length);
+    if (!sellers.length) break;
+    // 先挑「有黑市上還沒有的東西」的人，貨架才不會整排同一樣
+    const keys = new Set(e.db.all("SELECT data FROM social_board WHERE kind = 'sale' AND status = 'open'").map((x) => st(x.data, {}).key)), withNew = sellers.map(([id, bag]) => [id, bag.filter((x) => !keys.has(x.key))]).filter((x) => x[1].length);
+    if (!withNew.length && keys.size >= 3) break;
+    const [who, bag] = ywSocOne(withNew.length ? withNew : sellers, r), it = ywSocOne(bag, r), d = ywSocItems[it.key], price = (d.r === 1 ? 30 : d.r === 2 ? 90 : 220) + Math.floor(r() * (d.r === 3 ? 100 : 40));
+    ywSocBoard(e, "sale", who, { item: it.id, key: it.key, price }, at());
+  }
+  // 漂流瓶
+  if (r() < (seed ? 0.9 : 0.16)) {
+    const who = ywSocOne(awake, r), id = ywSocBoard(e, "bottle", who, { text: ywSocFresh(S, ywSocTx.bottle) }, at());
+    ywSocSlot(S, `漂流瓶｜${cast.get(who).name} 寫一張丟進海裡的漂流瓶紙條，給不認識的人看，溫暖或有趣的一兩句`, [who], 50, (txt) => ywSocBoardPut(e, id, { ai: 1, data: { text: txt } }));
+  }
+  // 論壇
+  const c = S.casts.find((x) => x.outcome === "elite" && !S.used.has(`${x.e}攻略心得`)), posts = ywSocTx.post.filter((x) => !S.used.has(x[1]));
+  if (r() < (seed ? 0.8 : c ? 0.4 : 0.12) && (c || posts.length)) {
+    const who = c && r() < 0.7 ? ywSocOne(c.members.filter((x) => cast.has(x)), r) : ywSocOne(awake, r), tp = c ? ["戰報", `${c.e}攻略心得`, `跟${c.a}他們一起去的。重點是先別急著靠近，等它巡完一圈、背後的燈暗下來再過去。`] : ywSocOne(posts, r), _u = S.used.add(tp[1]), likes = Math.floor(r() * Math.min(6, S.ids.length));
+    const id = ywSocBoard(e, "post", who, { tag: tp[0], title: tp[1], body: tp[2], likes, liked: false }, at());
+    ywSocSlot(S, `論壇｜${cast.get(who).name} 在冒險者論壇發一篇「${tp[0]}」文${c ? `（剛擊敗${c.e}）` : ""}，text 寫成「標題｜內文」，標題不超過 16 個字，內文 40–80 個字`, [who], 100, (txt) => {
+      const m = String(txt).split(/[｜|]/);
+      m.length >= 2 && m[0].trim() && m[1].trim() && ywSocBoardPut(e, id, { ai: 1, data: { title: ywSocClip(m[0], 18), body: ywSocClip(m.slice(1).join("，"), 120) } });
+    });
+  }
+}
+// 第一次打開：居民帶著一點資歷與背包；已經互相認識（relations）的角色直接是好友
+function ywSocSeed(S, t) {
+  const { e, cast, r } = S;
+  for (const [id, a] of cast) {
+    if (a.mine || e.db.get("SELECT actor FROM social_stats WHERE actor = ?", id)) continue;
+    const s = ywSocStat(e, id), top = r() < 0.35 ? 3 : r() < 0.6 ? 2 : 1;
+    s.ex = 4 + Math.floor(r() * 10), s.win = Math.floor(s.ex * (0.5 + r() * 0.3)), s.lose = s.ex - s.win, s.senior = 20 + Math.floor(r() * 60);
+    for (const z of ywSocZones.filter((x) => x.tier <= top)) s.winZ[z.id] = 1 + Math.floor(r() * 3);
+    top >= 2 && r() < 0.5 && (s.eliteZ.subway = 1, s.elite = 1), ywSocPutStat(e, id, s);
+    const nItems = 2 + Math.floor(r() * 3);
+    for (let i = 0; i < nItems; i++) ywSocGive(e, id, ywSocPick(ywSocZones[Math.floor(r() * top)], r, false), "seed", t - Math.floor(r() * 864e5 * 3));
+  }
+  for (const rel of e.db.all("SELECT a, b FROM relations")) cast.has(rel.a) && cast.has(rel.b) && !ywSocFr(e, rel.a, rel.b) && ywSocFrPut(e, rel.a, rel.b, { status: "friends", from_id: rel.a, points: 6 }, t);
+  const res = S.ids.filter((id) => !cast.get(id).mine);
+  for (let i = 0; i + 1 < res.length && i < 4; i += 2) ywSocFr(e, res[i], res[i + 1]) || ywSocFrPut(e, res[i], res[i + 1], { status: "friends", from_id: res[i], points: 10 }, t);
+}
+// ---------- 模型：一次寫好幾句 ----------
+function ywSocAiOk(e, force) {
+  const cfg = ywSocCfg(e), s = ywSocSt(e), llm = e.llm.get();
+  return llm.name !== "mock" && cfg.ai && !cfg.paused && s.calls < ywSocT.aiCap && (force || !s.lastCall || e.now().getTime() - s.lastCall >= ywSocT.aiGap) ? llm : null;
+}
+async function ywSocWrite(e, cast, slots, o = {}) {
+  if (!slots.length) return 0;
+  const llm = ywSocAiOk(e, o.force);
+  if (!llm) return 0;
+  const s = ywSocSt(e);
+  s.calls = (s.calls || 0) + 1, s.lastCall = e.now().getTime(), e.db.setSetting(ywSocK.st, s);
+  const use = slots.slice(0, 14), ids = [...new Set(use.flatMap((x) => x.who))].filter((id) => cast.has(id)), who = ids.map((id) => {
+    const a = cast.get(id);
+    return `- ${a.name}（${a.tag}${a.job ? `，${a.job}` : ""}）：${a.persona || "個性溫和"}${a.cp.length ? `；口頭禪：${a.cp.join("、")}` : ""}${a.family ? "；是使用者的家人，只有親情" : ""}`;
+  }).join("\n");
+  const want = use.map((x) => `${x.id}｜${x.desc}（共 ${x.who.length} 句，依序由 ${x.who.map((id) => cast.get(id)?.name).join("→")} 說，每句不超過 ${x.max} 個字）`).join("\n");
+  let raw = "";
+  try {
+    raw = await Promise.race([llm.stream({ purpose: "task", tag: "social", maxTokens: o.maxTokens || 1600, system: `你在替一個溫和的城市冒險小世界寫角色們的台詞。舞台是 2049 年的新霓市（霓虹與老街並存的海港城市）；角色們在「世界頻道」聊天、組隊去城市邊緣探索（海堤礁岸、舊巷地下廢線、霧港禁區）、交朋友、互送小禮物、丟漂流瓶。每個角色維持自己的性格與口吻，句子短、口語，像傳訊息，不要每個人都一樣客氣。內容只有友情、日常和冒險：不寫戀愛、曖昧、告白、吃醋、親密接觸或任何性暗示，不寫血腥暴力，不罵人。不要提到使用者、主人、玩家或任何現實中的人與品牌。${oi(e, "對方")}只輸出 JSON。`, messages: [{ role: "user", content: `角色：
+${who}
+
+要寫的句子：
+${want}
+
+輸出：{${use.map((x) => `"${x.id}":[{"who":"名字","text":"…"}]`).join(",")}}
+每一段照描述的句數與說話順序，who 只能用描述裡的名字；text 只寫說出口的話，不加引號、動作或旁白。` }], mock: { kind: "extract" } }), new Promise((res) => setTimeout(() => res(""), o.timeout || 3e4))]);
+  } catch (er) {
+    return console.warn("[social] ai", er && er.message), 0;
+  }
+  const j = ms(String(raw || ""));
+  if (!j || typeof j != "object") return 0;
+  let n = 0;
+  for (const x of use) {
+    const lines = Array.isArray(j[x.id]) ? j[x.id] : null;
+    if (!lines || lines.length < x.who.length) continue;
+    const out = [];
+    for (let i = 0; i < x.who.length; i++) {
+      const l = lines[i], name = cast.get(x.who[i])?.name, txt = l && typeof l.text == "string" ? ywSocClip(l.text.replace(/^["「『]+|["」』]+$/g, ""), x.max + 12) : "";
+      if (!l || String(l.who || "").trim() !== name || ywSocBad(txt)) break;
+      out.push(txt);
+    }
+    if (out.length !== x.who.length) continue;
+    try {
+      out.forEach((txt, i) => x.put(txt, i)), n++;
+    } catch (er) {
+      console.warn("[social] put", er);
+    }
+  }
+  return n;
+}
+// ---------- tick：補上離開的時間 ----------
+function ywSocPrune(e) {
+  e.db.run("DELETE FROM social_feed WHERE id NOT IN (SELECT id FROM social_feed ORDER BY created_at DESC LIMIT ?)", ywSocT.feedKeep);
+  e.db.run("DELETE FROM social_dm WHERE id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY pair ORDER BY created_at DESC) rn FROM social_dm) WHERE rn > 200)");
+  const old = e.now().getTime() - 30 * 864e5;
+  e.db.run("DELETE FROM social_board WHERE kind <> 'post' AND status NOT IN ('open','taken') AND COALESCE(done_at, created_at) < ?", old);
+  e.db.run("DELETE FROM social_board WHERE kind = 'post' AND id NOT IN (SELECT id FROM social_board WHERE kind = 'post' ORDER BY created_at DESC LIMIT 120)");
+  e.db.run("DELETE FROM social_teams WHERE status NOT IN ('open') AND COALESCE(done_at, created_at) < ?", e.now().getTime() - 14 * 864e5);
+}
+function ywSocSim(e) {
+  const cast = ywSocCast(e), used = new Set(e.db.all("SELECT text FROM social_feed ORDER BY created_at DESC LIMIT 40").map((x) => x.text));
+  for (const x of e.db.all("SELECT data FROM social_board WHERE kind IN ('post','bottle','job') ORDER BY created_at DESC LIMIT 40")) {
+    const d = st(x.data, {});
+    used.add(d.title || d.text || "");
+  }
+  return { e, cast, ids: [...cast.keys()], slots: [], casts: [], used, r: e.rand, now: e.now().getTime() };
+}
+async function ywSocTick(e, o = {}) {
+  ywSocDb(e);
+  const cfg = ywSocCfg(e);
+  if (cfg.paused) return { paused: true, rounds: 0, ai: 0 };
+  if (ywSocBusy.get(e.db)) return { busy: true, rounds: 0, ai: 0 };
+  ywSocBusy.set(e.db, true);
+  try {
+    const S = ywSocSim(e), now = S.now, s = ywSocSt(e);
+    let n = 0, from = now, seed = !s.seeded;
+    if (seed) n = 5, from = now - 2.5 * 36e5;
+    else if (now - (s.at || 0) >= ywSocT.minGap || o.force) n = Math.max(1, Math.min(ywSocT.maxCatch, Math.floor((now - (s.at || now)) / ywSocT.round))), from = Math.max(s.at || 0, now - n * ywSocT.round);
+    n = Math.max(0, Math.min(n, ywSocT.dayRounds - (s.rounds || 0)));
+    const span = Math.max(6e4, (now - from) / Math.max(1, n));
+    e.db.tx(() => {
+      seed && ywSocSeed(S, from);
+      n ? Array.from({ length: n }, (x, k) => ywSocRound(S, from + k * span, span, seed)) : ywSocSettle(S, now);
+      ywSocPrune(e);
+    });
+    const s2 = ywSocSt(e);
+    n && (s2.at = now, s2.rounds = (s2.rounds || 0) + n), seed && (s2.seeded = now), e.db.setSetting(ywSocK.st, s2);
+    const ai = S.slots.length ? await ywSocWrite(e, S.cast, S.slots, { force: seed }) : 0;
+    return { rounds: n, ai, slots: S.slots.length };
+  } finally {
+    ywSocBusy.delete(e.db);
+  }
+}
+// ---------- 給畫面的資料 ----------
+function ywSocTeamView(r) {
+  return r ? { id: r.id, zone: r.zone, leader: r.leader, members: st(r.members, []), status: r.status, result: st(r.result, {}), at: Number(r.created_at), doneAt: r.done_at == null ? null : Number(r.done_at) } : null;
+}
+function ywSocWorld(e) {
+  ywSocDb(e);
+  const now = e.now().getTime(), cast = ywSocCast(e), cfg = ywSocCfg(e), s = ywSocSt(e), llm = e.llm.get(), views = [...cast.values()].map((a) => ywSocView(e, a, now));
+  const feed = e.db.all("SELECT * FROM social_feed ORDER BY created_at DESC LIMIT 80").reverse().filter((f) => !f.actor || cast.has(f.actor)).map((f) => ({ id: f.id, kind: f.kind, actor: f.actor, text: f.text, ref: f.ref, data: st(f.data, {}), ai: !!f.ai, at: Number(f.created_at) }));
+  const refs = new Set(feed.map((f) => f.ref).filter(Boolean)), teams = {};
+  for (const r of e.db.all("SELECT * FROM social_teams WHERE status = 'open' OR created_at >= ?", now - 3 * 864e5)) (r.status === "open" || refs.has(r.id)) && (teams[r.id] = ywSocTeamView(r));
+  const mine = views.filter((v) => v.mine).map((v) => v.id), ph = mine.length ? e.db.all(`SELECT pair, MAX(created_at) t FROM social_dm GROUP BY pair`).filter((x) => x.pair.split("|").some((id) => mine.includes(id))) : [];
+  const incoming = mine.length ? e.db.all("SELECT * FROM social_friends WHERE status = 'pending'").filter((f) => mine.includes(f.a === f.from_id ? f.b : f.a)) : [];
+  return {
+    cfg, now, llm: { ready: llm.name !== "mock", used: s.calls || 0, cap: ywSocT.aiCap }, seeded: !!s.seeded, online: cfg.paused ? 0 : views.filter((v) => v.online).length, total: views.length,
+    cast: views, feed, teams, zones: ywSocZones.map((z) => ({ id: z.id, tier: z.tier, name: z.name, place: z.place, blurb: z.blurb, need: z.need, elite: z.elite ? z.elite.name : null, finds: z.finds.map((k) => ({ key: k, n: ywSocItems[k].n, ic: ywSocItems[k].ic, r: ywSocItems[k].r })) })),
+    gifts: ywSocGiftKeys.map((k) => ({ key: k, n: ywSocItems[k].n, q: ywSocItems[k].q, ic: ywSocItems[k].ic, p: ywSocItems[k].p, price: ywSocItems[k].price })),
+    phone: { lastDm: ph.reduce((x, y) => Math.max(x, Number(y.t) || 0), 0), incoming: incoming.length, lastReq: incoming.reduce((x, y) => Math.max(x, Number(y.updated_at) || 0), 0) }
+  };
+}
+function ywSocContacts(e, of) {
+  const cast = ywSocCast(e), a = cast.get(of);
+  if (!a) return null;
+  const rows = e.db.all("SELECT * FROM social_friends WHERE a = ? OR b = ?", of, of).filter((f) => cast.has(f.a === of ? f.b : f.a)), friends = [], incoming = [], outgoing = [], declined = [];
+  for (const f of rows) {
+    const o = f.a === of ? f.b : f.a;
+    if (f.status === "friends") {
+      const last = e.db.get("SELECT sender, kind, text, created_at FROM social_dm WHERE pair = ? ORDER BY created_at DESC LIMIT 1", ywSocPair(of, o));
+      friends.push({ id: o, points: f.points, lv: ywSocLv(f.points), since: Number(f.updated_at), last: last ? { sender: last.sender, kind: last.kind, text: last.text, at: Number(last.created_at) } : null });
+    } else if (f.status === "pending") (f.from_id === of ? outgoing : incoming).push({ id: o, note: f.note, at: Number(f.created_at), byUser: !!f.by_user });
+    else f.status === "declined" && f.from_id === of && e.now().getTime() - f.updated_at < 3 * 864e5 && declined.push({ id: o, note: f.note, reply: f.reply, at: Number(f.updated_at) });
+  }
+  friends.sort((x, y) => (y.last ? y.last.at : y.since) - (x.last ? x.last.at : x.since));
+  const known = new Set(rows.map((f) => f.a === of ? f.b : f.a)), suggest = [...cast.keys()].filter((id) => id !== of && !known.has(id)).sort((x, y) => (cast.get(x).mine ? 1 : 0) - (cast.get(y).mine ? 1 : 0)).slice(0, 8);
+  return { of, friends, incoming, outgoing, declined, suggest };
+}
+function ywSocDmView(e, a, b) {
+  const f = ywSocFr(e, a, b), lines = e.db.all("SELECT * FROM social_dm WHERE pair = ? ORDER BY created_at DESC LIMIT 120", ywSocPair(a, b)).reverse().map((d) => ({ id: d.id, sender: d.sender, kind: d.kind, text: d.text, data: st(d.data, {}), ai: !!d.ai, at: Number(d.created_at) }));
+  const gifts = e.db.all("SELECT * FROM social_gifts WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?) ORDER BY created_at DESC LIMIT 60", a, b, b, a).map((g) => ({ id: g.id, from: g.from_id, to: g.to_id, key: g.item, n: ywSocItems[g.item]?.n || g.item, q: ywSocItems[g.item]?.q || "個", ic: ywSocItems[g.item]?.ic || "star", price: g.price, byUser: !!g.by_user, at: Number(g.created_at) }));
+  return { a, b, friend: f ? { status: f.status, points: f.points, lv: ywSocLv(f.points) } : null, lines, gifts };
+}
+function ywSocBoardView(e, kind) {
+  const cast = ywSocCast(e), rows = kind === "post" ? e.db.all("SELECT * FROM social_board WHERE kind = 'post' ORDER BY created_at DESC LIMIT 40") : kind === "bottle" ? e.db.all("SELECT * FROM social_board WHERE kind = 'bottle' AND status = 'picked' ORDER BY done_at DESC LIMIT 20") : e.db.all("SELECT * FROM social_board WHERE kind = ? AND (status IN ('open','taken') OR COALESCE(done_at, created_at) >= ?) ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'taken' THEN 1 ELSE 2 END, created_at DESC LIMIT 30", kind, e.now().getTime() - 2 * 864e5);
+  const list = rows.filter((x) => cast.has(x.actor)).map((x) => {
+    const d = st(x.data, {}), v = { id: x.id, actor: x.actor, status: x.status, other: x.other, at: Number(x.created_at), doneAt: x.done_at == null ? null : Number(x.done_at), ai: !!x.ai, ...d };
+    return kind === "sale" && ywSocItems[d.key] && (v.item = { id: d.item, key: d.key, n: ywSocItems[d.key].n, ic: ywSocItems[d.key].ic, r: ywSocItems[d.key].r, p: ywSocItems[d.key].p }), kind === "job" && ywSocItems[d.reward] && (v.reward = { key: d.reward, n: ywSocItems[d.reward].n, ic: ywSocItems[d.reward].ic, r: ywSocItems[d.reward].r, p: ywSocItems[d.reward].p }, v.zoneName = ywSocZ(d.zone).name, v.place = ywSocZ(d.zone).place), v;
+  });
+  return kind === "bottle" ? { list, floating: e.db.get("SELECT COUNT(*) n FROM social_board WHERE kind = 'bottle' AND status = 'open'")?.n ?? 0, picksLeft: Math.max(0, ywSocT.picks - (ywSocSt(e).picks || 0)) } : { list };
+}
+// 使用者在畫面上做的事要的那一兩句：有模型就請 TA 用自己的口吻說（算在每天的次數裡），沒有就用內建句子
+async function ywSocQuick(e, cast, slots) {
+  try {
+    return await ywSocWrite(e, cast, slots, { force: true, maxTokens: 300, timeout: 15e3 });
+  } catch {
+    return 0;
+  }
+}
+function ywSocApp(e) {
+  const A = e.ctx, t = new wU(), bad = (c, m, s = 400) => c.json({ error: m }, s), body = (c) => c.req.json().catch(() => ({})), mineOf = (cast, id) => cast.get(String(id || ""))?.mine ? cast.get(String(id)) : null;
+  const wrap = (fn) => async (c) => {
+    try {
+      return ywSocDb(A), await fn(c);
+    } catch (er) {
+      return console.error("[social]", er), c.json({ error: "世界頻道暫時出了點問題，等一下再試" }, 500);
+    }
+  };
+  t.get("/api/social/world", wrap((c) => c.json(ywSocWorld(A))));
+  t.post("/api/social/tick", wrap(async (c) => {
+    const b = await body(c);
+    return c.json(await ywSocTick(A, { force: b.force === true }));
+  }));
+  t.post("/api/social/cfg", wrap(async (c) => {
+    const b = await body(c), cur = ywSocCfg(A), n = { paused: typeof b.paused == "boolean" ? b.paused : cur.paused, ai: typeof b.ai == "boolean" ? b.ai : cur.ai };
+    return A.db.setSetting(ywSocK.cfg, n), !n.paused && cur.paused && A.db.setSetting(ywSocK.st, { ...ywSocSt(A), at: A.now().getTime() }), c.json(n);
+  }));
+  t.get("/api/social/actor/:id", wrap((c) => {
+    const cast = ywSocCast(A), a = cast.get(c.req.param("id"));
+    if (!a) return bad(c, "找不到這位居民", 404);
+    const v = ywSocView(A, a, A.now().getTime(), true);
+    return v.teams = A.db.all("SELECT * FROM social_teams WHERE status = 'done' AND members LIKE ? ORDER BY done_at DESC LIMIT 6", `%"${a.id}"%`).map(ywSocTeamView), c.json(v);
+  }));
+  t.get("/api/social/team/:id", wrap((c) => {
+    const r = ywSocTeamView(A.db.get("SELECT * FROM social_teams WHERE id = ?", c.req.param("id")));
+    return r ? c.json(r) : bad(c, "這支隊伍已經解散了", 404);
+  }));
+  t.post("/api/social/team/:id/join", wrap(async (c) => {
+    const b = await body(c), cast = ywSocCast(A), a = mineOf(cast, b.actor), r = A.db.get("SELECT * FROM social_teams WHERE id = ?", c.req.param("id"));
+    if (!a) return bad(c, "只能派你自己的角色");
+    if (!r || r.status !== "open") return bad(c, "這支隊伍已經出發或解散了", 409);
+    const ms = st(r.members, []);
+    if (ms.includes(a.id)) return bad(c, `${a.name}已經在隊伍裡了`, 409);
+    if (ms.length >= 3) return bad(c, "隊伍滿了", 409);
+    const S = ywSocSim(A), now = S.now;
+    let res = null;
+    A.db.tx(() => {
+      ms.push(a.id), A.db.run("UPDATE social_teams SET members = ? WHERE id = ?", JSON.stringify(ms), r.id), r.members = JSON.stringify(ms);
+      ywSocFeed(A, "say", a.id, ywSocFresh(S, ywSocTx.join), ms.length >= 3 ? now - 1.6e5 : now - 2e3, { data: { team: r.id } });
+      ms.length >= 3 && (res = ywSocResolve(S, r, now - 1.5e5, now - 6e4));
+    });
+    return c.json({ team: ywSocTeamView(A.db.get("SELECT * FROM social_teams WHERE id = ?", r.id)) });
+  }));
+  // 私聊頁的「一鍵組隊探索」：兩個人（再拉一位醒著的共同好友）立刻出發，結果直接回來
+  t.post("/api/social/explore", wrap(async (c) => {
+    const b = await body(c), S = ywSocSim(A), cast = S.cast, a = mineOf(cast, b.a), o = cast.get(String(b.b || "")), z = ywSocZones.find((x) => x.id === b.zone);
+    if (!a || !o) return bad(c, "找不到這兩位");
+    if (!z) return bad(c, "要先選一個探索區");
+    const f = ywSocFr(A, a.id, o.id);
+    if (!f || f.status !== "friends") return bad(c, "要先成為好友才能一起組隊");
+    if (ywSocCfg(A).paused) return bad(c, "世界活動暫停中，先到設定打開", 409);
+    const day = Ye(A.now()), tired = [a, o].find((x) => {
+      const s = ywSocStat(A, x.id);
+      return s.exDay === day && s.exN >= ywSocT.exDay;
+    });
+    if (tired) return bad(c, `${tired.name}今天已經探索 ${ywSocT.exDay} 次了，讓 TA 休息一下`, 429);
+    const now = S.now, both = ywSocFrIds(A, a.id).filter((id) => id !== o.id && ywSocFrIds(A, o.id).includes(id) && cast.has(id) && ywSocAwake(cast.get(id), now)), third = b.three !== false && both.length ? ywSocOne(both, S.r) : null, ms = [a.id, o.id].concat(third ? [third] : []);
+    let res = null, team = null;
+    A.db.tx(() => {
+      team = ywSocTeamNew(S, a.id, z.id, now - 1.6e5, ms), res = ywSocResolve(S, team, now - 1.5e5, now - 6e4);
+    });
+    const conv = ywSocOne(res.outcome === "elite" ? ywSocTx.dmElite : res.outcome === "win" ? ywSocTx.dmWin : ywSocTx.dmLose, S.r), v = { i: res.finds[0] ? ywSocItems[res.finds[0].key].n : "", e: res.elite || "", o: res.obstacle, p: z.place }, ids = conv.map((x, i) => ywSocDm(A, a.id, o.id, i % 2 ? o.id : a.id, "text", ywSocFill(x, v), now - 2.5e4 + i * 4e3));
+    const slot = { id: "s1", desc: `私聊｜${a.name} 和 ${o.name} 剛一起從${z.place}探索回來（${res.outcome === "lose" ? `遇到${res.obstacle}撤退了` : res.outcome === "elite" ? `擊敗了${res.elite}` : `找到了${v.i}`}），私下聊兩句`, who: conv.map((x, i) => i % 2 ? o.id : a.id), max: 28, put: (txt, i) => A.db.run("UPDATE social_dm SET text = ?, ai = 1 WHERE id = ?", txt, ids[i]) };
+    await ywSocQuick(A, cast, [slot]);
+    return c.json({ team: ywSocTeamView(A.db.get("SELECT * FROM social_teams WHERE id = ?", team.id)), result: res, zone: z.id });
+  }));
+  t.get("/api/social/contacts", wrap((c) => {
+    const v = ywSocContacts(A, c.req.query("of") || "");
+    return v ? c.json(v) : bad(c, "找不到這位角色", 404);
+  }));
+  t.post("/api/social/friend", wrap(async (c) => {
+    const b = await body(c), S = ywSocSim(A), a = mineOf(S.cast, b.from), o = S.cast.get(String(b.to || ""));
+    if (!a || !o || a.id === o.id) return bad(c, "找不到這兩位");
+    const f = ywSocFr(A, a.id, o.id);
+    if (f && f.status === "friends") return bad(c, "已經是好友了", 409);
+    if (f && f.status === "pending") return bad(c, "申請已經送出了，等對方回覆", 409);
+    return A.db.tx(() => ywSocAsk(S, a.id, o.id, S.now, true)), c.json({ ok: true, note: ywSocFr(A, a.id, o.id).note, wait: ywSocT.frWait });
+  }));
+  t.get("/api/social/dm", wrap((c) => {
+    const a = c.req.query("a") || "", b = c.req.query("b") || "", cast = ywSocCast(A);
+    return cast.has(a) && cast.has(b) ? c.json(ywSocDmView(A, a, b)) : bad(c, "找不到這段聊天", 404);
+  }));
+  // 送禮：小禮物（虹幣在頁面上扣錢包，這裡只記錄與交付）或背包裡的東西
+  t.post("/api/social/gift", wrap(async (c) => {
+    const b = await body(c), S = ywSocSim(A), a = mineOf(S.cast, b.from), o = S.cast.get(String(b.to || ""));
+    if (!a || !o) return bad(c, "找不到這兩位");
+    const f = ywSocFr(A, a.id, o.id);
+    if (!f || f.status !== "friends") return bad(c, "要先成為好友才能送禮");
+    let key = "", price = 0;
+    const now = S.now;
+    if (b.item) {
+      const it = A.db.get("SELECT * FROM social_items WHERE id = ? AND owner = ? AND gone_at IS NULL", String(b.item), a.id);
+      if (!it || !ywSocItems[it.item]) return bad(c, "背包裡沒有這樣東西了", 409);
+      if (A.db.get("SELECT id FROM social_board WHERE kind = 'sale' AND status = 'open' AND data LIKE ?", `%"${it.id}"%`)) return bad(c, "這樣東西正在黑市上架，先下架才能送", 409);
+      key = it.item, A.db.run("UPDATE social_items SET owner = ?, src = ? WHERE id = ?", o.id, `gift:${a.id}`, it.id);
+    } else {
+      key = String(b.gift || "");
+      if (!ywSocGiftKeys.includes(key)) return bad(c, "沒有這個禮物");
+      price = ywSocItems[key].price, ywSocGive(A, o.id, key, `gift:${a.id}`, now);
+    }
+    const d = ywSocItems[key], gid = Ze("sg_");
+    A.db.run("INSERT INTO social_gifts(id, from_id, to_id, item, price, by_user, created_at) VALUES(?,?,?,?,?,?,?)", gid, a.id, o.id, key, price, 1, now);
+    const s = ywSocStat(A, a.id);
+    s.gifts += 1, ywSocPutStat(A, a.id, s), ywSocPts(A, a.id, o.id, Math.max(2, Math.min(6, d.p + 1)));
+    ywSocDm(A, a.id, o.id, "system", "sys", `禮物記錄・送給${o.name}一${d.q}${d.n}`, now - 2e3, { gift: gid });
+    const rid = ywSocDm(A, a.id, o.id, o.id, "text", ywSocFill(ywSocOne(ywSocTx.thanks, S.r), { i: d.n }), now);
+    await ywSocQuick(A, S.cast, [{ id: "s1", desc: `${o.name} 收到朋友 ${a.name} 送的${d.n}，回一句謝謝的話`, who: [o.id], max: 26, put: (txt) => A.db.run("UPDATE social_dm SET text = ?, ai = 1 WHERE id = ?", txt, rid) }]);
+    return c.json({ ok: true, price, gift: { key, n: d.n, q: d.q } });
+  }));
+  t.get("/api/social/board", wrap((c) => {
+    const k = c.req.query("kind") || "";
+    return ["job", "sale", "post", "bottle"].includes(k) ? c.json(ywSocBoardView(A, k)) : bad(c, "沒有這個看板");
+  }));
+  t.post("/api/social/job/:id/take", wrap(async (c) => {
+    const b = await body(c), cast = ywSocCast(A), a = mineOf(cast, b.actor), j = A.db.get("SELECT * FROM social_board WHERE id = ? AND kind = 'job'", c.req.param("id"));
+    if (!a) return bad(c, "只能派你自己的角色");
+    if (!j || j.status !== "open") return bad(c, "這個委託已經有人接了", 409);
+    if (j.actor === a.id) return bad(c, "不能接自己發的委託");
+    return ywSocBoardPut(A, j.id, { status: "taken", other: a.id, data: { takenAt: A.now().getTime(), byUser: true } }), c.json({ ok: true });
+  }));
+  // 黑市：替自己的角色買下（虹幣在頁面上扣錢包；這裡只有在東西還在架上時才成交）
+  t.post("/api/social/sale/:id/buy", wrap(async (c) => {
+    const b = await body(c), cast = ywSocCast(A), a = mineOf(cast, b.for), l = A.db.get("SELECT * FROM social_board WHERE id = ? AND kind = 'sale'", c.req.param("id"));
+    if (!a) return bad(c, "只能買給你自己的角色");
+    if (!l || l.status !== "open") return bad(c, "這樣東西已經賣掉了", 409);
+    if (l.actor === a.id) return bad(c, "這是你的角色自己上架的");
+    const d = st(l.data, {}), it = A.db.get("SELECT * FROM social_items WHERE id = ? AND owner = ? AND gone_at IS NULL", d.item, l.actor);
+    if (!it) return ywSocBoardPut(A, l.id, { status: "gone", done_at: A.now().getTime() }), bad(c, "賣家手上已經沒有這樣東西了", 409);
+    const now = A.now().getTime();
+    return A.db.run("UPDATE social_items SET owner = ?, src = ? WHERE id = ?", a.id, `market:${l.id}`, it.id), ywSocBoardPut(A, l.id, { status: "sold", other: a.id, done_at: now, data: { byUser: true } }), c.json({ ok: true, price: Number(d.price) || 0, item: ywSocItems[d.key]?.n || "" });
+  }));
+  t.post("/api/social/bottle/pick", wrap(async (c) => {
+    const s = ywSocSt(A);
+    if ((s.picks || 0) >= ywSocT.picks) return bad(c, `今天撈了 ${ywSocT.picks} 次了，明天海上會有新的瓶子`, 429);
+    const cast = ywSocCast(A), all = A.db.all("SELECT * FROM social_board WHERE kind = 'bottle' AND status = 'open'").filter((x) => cast.has(x.actor));
+    if (!all.length) return bad(c, "海上現在沒有瓶子，晚點再來看看", 404);
+    const pool = all.filter((x) => !cast.get(x.actor).mine), x = ywSocOne(pool.length ? pool : all, A.rand), now = A.now().getTime();
+    return ywSocBoardPut(A, x.id, { status: "picked", done_at: now }), A.db.setSetting(ywSocK.st, { ...s, picks: (s.picks || 0) + 1 }), c.json({ id: x.id, actor: x.actor, at: Number(x.created_at), ...st(x.data, {}), picksLeft: Math.max(0, ywSocT.picks - (s.picks || 0) - 1) });
+  }));
+  t.post("/api/social/bottle/:id/reply", wrap(async (c) => {
+    const b = await body(c), cast = ywSocCast(A), a = mineOf(cast, b.by), x = A.db.get("SELECT * FROM social_board WHERE id = ? AND kind = 'bottle'", c.req.param("id"));
+    if (!a) return bad(c, "只能請你自己的角色回");
+    if (!x || x.status !== "picked") return bad(c, "找不到這個瓶子", 404);
+    const d = st(x.data, {});
+    if (d.reply) return bad(c, "已經回過了", 409);
+    let txt = ywSocOne(ywSocTx.reply, A.rand);
+    return await ywSocQuick(A, cast, [{ id: "s1", desc: `${a.name} 在海邊撿到一個漂流瓶，紙條寫著「${ywSocClip(d.text, 60)}」，在紙條背面回一句話再放回海裡`, who: [a.id], max: 40, put: (v) => {
+      txt = v;
+    } }]), ywSocBoardPut(A, x.id, { data: { reply: txt, replyBy: a.id, replyAt: A.now().getTime() } }), c.json({ ok: true, reply: txt, replyBy: a.id });
+  }));
+  t.post("/api/social/post/:id/like", wrap(async (c) => {
+    const x = A.db.get("SELECT * FROM social_board WHERE id = ? AND kind = 'post'", c.req.param("id"));
+    if (!x) return bad(c, "找不到這篇文章", 404);
+    const d = st(x.data, {}), liked = !d.liked, likes = Math.max(0, (Number(d.likes) || 0) + (liked ? 1 : -1));
+    return ywSocBoardPut(A, x.id, { data: { liked, likes } }), c.json({ liked, likes });
+  }));
+  return t;
+}
+/* ===================== 世界頻道 結束 ===================== */
 function zUA(e) {
   const { ctx: A, tts: t } = e, i = new wU(), n = () => {
     const c = A.llm.get();
@@ -36142,7 +36895,7 @@ function zUA(e) {
     const E = A.data.dressup, d = [...E.frames, ...E.bubbles, ...E.backgrounds].find((f) => f.id === c);
     return !!d && (!!d.starter || !!d.signin) && !mx(A).includes(c);
   };
-  i.use("*", async (c, E) => !a || c.req.path === "/api/login" || c.req.path === "/api/health" || c.req.path === "/api/calendar.ics" ? E() : dGA(c, "yw_auth") !== a ? c.json({ error: "unauthorized" }, 401) : E()), i.route("/", KUA(e)), i.post("/api/login", async (c) => {
+  i.use("*", async (c, E) => !a || c.req.path === "/api/login" || c.req.path === "/api/health" || c.req.path === "/api/calendar.ics" ? E() : dGA(c, "yw_auth") !== a ? c.json({ error: "unauthorized" }, 401) : E()), i.route("/", KUA(e)), i.route("/", ywSocApp(e)), i.post("/api/login", async (c) => {
     const { password: E } = await c.req.json();
     if (!a) return c.json({ ok: true });
     const d = Buffer.from(Lo.createHash("sha256").update(`yuwen|${E ?? ""}`).digest("hex"));
@@ -37092,7 +37845,7 @@ function zUA(e) {
   }), i.get("/api/export", (c) => {
     const E = {};
     for (const d of ["characters", "relations", "conversations", "messages", "memories", "rules", "unresolved", "plans", "posts", "comments", "journal", "stickers", "period_logs", "trackers", "wallet_tx", "collection", "relationship", "char_state", "inner_state", "user_facts", "lore", "stickers_ai", "ai_photos", "letters", "quotes", "npc_state"]) E[d] = A.db.all(`SELECT * FROM ${d}`);
-    for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) d.startsWith("neon_") && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
+    for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_")) && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
     return E.user = ot(A.db), c.header("content-disposition", `attachment; filename="yuwen-export-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json"`), c.json(E);
   }), i.get("/api/events", (c) => cGA(c, async (E) => {
     const d = [];
