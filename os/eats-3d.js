@@ -433,10 +433,32 @@ export function thumb(item, size = 320, o = {}) {
     return new Promise((res) => { thumbQ.push({ item, size, o, key, res }); pump(); });
   });
 }
+/* 軟體算圖（沒有顯示卡，例如 SwiftShader）：第一次用到的 shader 要在 GPU 那邊現場編譯，連結 shader、toBlob 讀回畫面時主執行緒都要等它
+   （第一張縮圖一等好幾秒，整頁叫不動）。所以先只編 shader、等 GPU 做完（fence，不卡主執行緒）再畫，畫完也等 GPU 做完再讀。有顯示卡時照原本馬上畫、馬上讀。 */
+let gpuSoft = null;
+function softGPU(r) {
+  if (gpuSoft == null) {
+    gpuSoft = false;
+    try { const gl = r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); gpuSoft = !!gl.fenceSync && /swiftshader|llvmpipe|software|softpipe|basic render/i.test(String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER))); } catch (e) { gpuSoft = false; }
+  }
+  return gpuSoft;
+}
+function gpuIdle(r) {
+  return new Promise((res) => {
+    const gl = r.getContext(), t0 = performance.now();
+    let s = null;
+    try { s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); } catch (e) { s = null; }
+    if (!s) { res(); return; }
+    const poll = () => { let ok = true; try { ok = gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.SIGNALED; } catch (e) { ok = true; } if (ok || performance.now() - t0 > 20000) { try { gl.deleteSync(s); } catch (e) { /* 略過 */ } res(); } else setTimeout(poll, 32); };
+    setTimeout(poll, 32);
+  });
+}
 function pump() {
   if (thumbBusy || !thumbQ.length) return;
   thumbBusy = true;
   const job = thumbQ.shift();
+  const fail = (e) => { console.error('thumb', job.item && job.item.id, e); thumbBusy = false; job.res(''); setTimeout(pump, 0); };
+  const take = (st) => { try { st.renderer.domElement.toBlob((b) => { thumbBusy = false; if (b) { IDB.put('thumbs', job.key, b); const u = URL.createObjectURL(b); thumbMem.set(job.key, u); job.res(u); } else job.res(''); setTimeout(pump, 0); }, 'image/webp', 0.9); } catch (e) { fail(e); } };
   const run = () => {
     try {
       if (!thumbStage) { const cv = document.createElement('canvas'); thumbStage = makeStage(cv, { keep: true, dpr: 1, shadow: 1024, shadowOp: 0.18 }); }
@@ -444,9 +466,14 @@ function pump() {
       const g = buildDish(job.item, job.o); st.root.add(g);
       st.orbit.theta = job.o.theta == null ? 0.5 : job.o.theta; st.orbit.phi = job.o.phi == null ? 0.95 : job.o.phi;
       st.frame(g, job.o.pad || 1.08);
+      if (softGPU(st.renderer)) {
+        st.renderer.compile(st.scene, st.cam);
+        gpuIdle(st.renderer).then(() => { st.render(); return gpuIdle(st.renderer); }).then(() => take(st), fail);
+        return;
+      }
       st.render();
-      st.renderer.domElement.toBlob((b) => { thumbBusy = false; if (b) { IDB.put('thumbs', job.key, b); const u = URL.createObjectURL(b); thumbMem.set(job.key, u); job.res(u); } else job.res(''); setTimeout(pump, 0); }, 'image/webp', 0.9);
-    } catch (e) { console.error('thumb', job.item && job.item.id, e); thumbBusy = false; job.res(''); setTimeout(pump, 0); }
+      take(st);
+    } catch (e) { fail(e); }
   };
   (window.requestIdleCallback || ((f) => setTimeout(f, 16)))(run);
 }
