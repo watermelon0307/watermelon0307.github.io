@@ -182,6 +182,11 @@
         return { xCardCls: 'xp-bond xp-b-' + bs, xCardIc: IC.heart, xCardArt: '', xCardT: '想和你建立' + bt + '關係', xCardS: bs === 'pending' ? '專屬權益等你解鎖 ›' : bs === 'accepted' ? '你們成為' + bt + '了' : '你說想再想想', xCardF: bs === 'pending' ? '回應' : bs === 'accepted' ? '已同意' : '再想想',
           xCardAria: nm + ' 想和你建立' + bt + '關係，' + (bs === 'pending' ? '點一下回應' : bs === 'accepted' ? '已同意' : '你說再想想') };
       }
+      if (k === 'couple_invite') {   // 情侶空間的邀請：點開 os/Couple.html 接受或再想想
+        var cs = /^(accepted|declined|expired)$/.test(cd.st) ? cd.st : 'pending';
+        return { xCardCls: 'xp-bond xp-couple xp-b-' + cs, xCardIc: IC.heart, xCardArt: '', xCardT: '情侶空間邀請', xCardS: cs === 'pending' ? '一起存回憶、布置房間、換情頭 ›' : cs === 'accepted' ? '你們的情侶空間開好了 ›' : cs === 'declined' ? '你說想再想想' : '這封邀請過期了',
+          xCardF: cs === 'pending' ? '去看看' : cs === 'accepted' ? '已答應' : cs === 'declined' ? '再想想' : '已過期', xCardAria: nm + ' 邀請你一起建立情侶空間，' + (cs === 'pending' ? '點一下打開情侶空間回應' : cs === 'accepted' ? '你已經答應了，點一下打開情侶空間' : cs === 'declined' ? '你說再想想' : '邀請已過期') };
+      }
       if (k === 'location') return { xCardCls: 'xp-loc', xCardIc: IC.pin, xCardArt: '', xCardT: cd.place || '位置', xCardS: cd.note || nm + ' 傳來的位置', xCardF: '位置', xCardAria: '位置：' + (cd.place || '') };
       if (k === 'order') {   // 以前的外賣訊息：沒送到的也不會再送了（過了預計時間就當作送到）
         var done = cd.status === 'delivered' || (+cd.deliverAt > 0 && +cd.deliverAt <= Date.now());
@@ -343,6 +348,7 @@
       var cd = m.card || {};
       if (cd.kind === 'music') { if (cd.song && cd.song.previewUrl) playSong(m); else if (host && host.music) { if (host.music.configured) host.music.open(); else host.music.setup(); } else flash('打開音樂一起聽'); }
       else if (cd.kind === 'bond') { var cb = chOf(who); if (cb && window.WarmthBond) window.WarmthBond.open(cb); }
+      else if (cd.kind === 'couple_invite') { if (cd.st === 'pending' || cd.st === 'accepted') W.go('Couple.html' + (cd.st === 'pending' && cd.inviteId ? '#invite=' + encodeURIComponent(cd.inviteId) : '')); else flash(cd.st === 'declined' ? '你說想再想想；之後 TA 可能會再問一次' : '這封邀請過期了'); }
       else if (cd.kind === 'location') flash(nameOf(who) + ' 在「' + (cd.place || '') + '」' + (cd.note ? '：' + cd.note : ''));
       else if (cd.kind === 'remind') flash((cd.kind === 'call' ? '到時候會打電話給你' : '到時候會提醒你') + (cd.note ? '：' + cd.note : ''));
     }

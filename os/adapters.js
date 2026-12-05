@@ -161,8 +161,10 @@
           out = base({ from: 'sys', text: text, icon: 'care' });
         } else if (ty === 'bond') {
           out = base({ card: { kind: 'bond', t: String(act.t || '好友'), st: String(act.st || 'pending'), content: text } });
-        } else if (ty === 'bond_reply') {
+        } else if (ty === 'bond_reply' || ty === 'couple_reply') {
           out = base({ from: 'sys', text: text.replace(/^（|）$/g, ''), icon: 'care' });
+        } else if (ty === 'couple_invite') {   // 情侶空間的邀請（os/Couple.html 接受）
+          out = base({ card: { kind: 'couple_invite', st: String(act.st || 'pending'), inviteId: String(act.inviteId || ''), line: String(act.line || ''), content: text } });
         } else if (ty === 'checkin') {
           out = base({ from: 'sys', text: '今天打卡了' + ((act.n | 0) > 1 ? ' · 連續 ' + (act.n | 0) + ' 天' : ''), icon: 'care' });
         } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind') {
