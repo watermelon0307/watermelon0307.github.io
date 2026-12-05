@@ -9,6 +9,10 @@
     <string name="listener_label">餘溫：讓 TA 看妳選的通知</string>
     <string name="share_label">給 TA 看</string>
 
+    <!-- 鎖機時也鎖住真的手機螢幕（device/WarmthPhonePlugin.java）：系統「裝置管理應用程式」清單與啟用畫面上的名字、說明 -->
+    <string name="admin_label">餘溫：鎖機時關掉螢幕</string>
+    <string name="admin_desc">只用來在你允許的角色鎖機、或夜間門禁到點時關掉螢幕並鎖上；回來用你自己的密碼。餘溫不能清除資料、不能改密碼，也看不到手機裡的東西。要移除餘溫之前，先在這裡停用。</string>
+
     <!-- 螢幕感知 -->
     <string name="screen_channel">螢幕感知</string>
     <string name="screen_channel_desc">TA 正在看你的螢幕時顯示，可以從這裡停止。</string>

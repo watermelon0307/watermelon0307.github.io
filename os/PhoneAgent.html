@@ -61,6 +61,16 @@
 .plog .st.ok { background: rgba(127, 227, 189, .16); color: var(--mint); }
 .plog .st.no { background: rgba(255, 142, 162, .16); color: var(--bad); }
 .pclear { display: block; margin: 6px 0 0 auto; min-height: 44px; padding: 0 10px; font-size: 13px; font-weight: 700; color: #FFB3C0; }
+/* 真的手機螢幕（Android App 版）：網站、iPhone 一樣顯示，但開關與按鈕不能按，原因寫在狀態那一行 */
+.prl .is-off { opacity: .5; }
+.prl .is-off .psw { cursor: not-allowed; }
+.prl .sw:disabled { cursor: not-allowed; }
+.prl-st { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 1.6; color: var(--sub); }
+.prl-st span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.prl-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--dim); }
+.prl-dot.ok { background: var(--mint); }
+.prl-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.prl-acts .btn { flex: 1 1 140px; min-height: 44px; }
 .pplat summary { display: flex; align-items: center; min-height: 52px; padding: 0 16px; font-size: 14px; font-weight: 750; cursor: pointer; list-style: none; }
 .pplat summary::-webkit-details-marker { display: none; }
 .pplat summary::after { content: ""; width: 7px; height: 7px; margin-left: auto; border-right: 2px solid var(--sub); border-bottom: 2px solid var(--sub); transform: rotate(45deg); transition: transform .2s; }

@@ -11,8 +11,9 @@
      WarmthDevice   「這台手機」的其他原生功能（Android：開 App、通知讀取與回覆、使用時間與放下手機提醒、懸浮泡泡、分享進來；
                     iOS：開 App、分享擴充、捷徑動作、小工具、放下手機提醒）——已實作，網頁端由 yw-device-android.js／yw-device-ios.js 呼叫
      LocalNotifications（官方 @capacitor/local-notifications）                     → 「餘溫關著也收得到 TA 的訊息」（YWDevice.notify.sync 排本機通知）
+     WarmthPhone    鎖機時也鎖住真的手機螢幕（只有 Android：裝置管理員 lockNow）——已實作；status／requestAdmin／lockNow／removeAdmin，
+                    由 os/phone-agent.js 直接呼叫（虛擬手機的鎖屏照舊，出現後才關真的螢幕），不經過 YWPhoneActions.useNative
    之後要接的出口（介面先留著；外掛還沒寫，所以現在一律「不支援」，網站行為不變）：
-     WarmthPhone    YWPhoneActions 的原生 adapter（鎖機、使用時間、開別的 App…）  → supports(id)／run(id, params)
      WarmthRing     YWRing 的原生鈴聲（Android ConnectionService、iOS CallKit）     → play(kind, characterId, toneId, opts)／stop()
      WarmthSocial   微信／QQ 原生 SDK 登入                                          → login({ provider })
    各自要接什麼寫在 docs/app/native-exits.md。 */
@@ -65,7 +66,7 @@
   const EXITS = Object.freeze({
     screen: { plugin: "WarmthScreen", what: "螢幕感知：讓 TA 看你的畫面", doc: "docs/app/screen-sense.md" },
     device: { plugin: "WarmthDevice", what: "這台手機：開 App、通知、使用時間、放下手機、懸浮泡泡、分享進來、捷徑、小工具", doc: "docs/app/device.md" },
-    phone: { plugin: "WarmthPhone", what: "鎖機、使用時間、打開別的 App（YWPhoneActions 的原生 adapter）", doc: "docs/app/native-exits.md#鎖機與使用時間" },
+    phone: { plugin: "WarmthPhone", what: "鎖機時也鎖住真的手機螢幕（Android 裝置管理員 lockNow；os/phone-agent.js 直接呼叫）", doc: "docs/app/native-exits.md#鎖機與使用時間" },
     ring: { plugin: "WarmthRing", what: "原生來電鈴聲（YWRing 的原生出口）", doc: "docs/app/native-exits.md#鈴聲" },
     notify: { plugin: "LocalNotifications", what: "本機通知：餘溫關著也收得到 TA 的訊息", doc: "docs/app/device.md#關著也收得到-ta-的訊息" },
     social: { plugin: "WarmthSocial", what: "微信／QQ 原生 SDK 登入", doc: "docs/app/native-exits.md#微信與-qq-登入" },
@@ -76,16 +77,8 @@
     return out;
   }
   function wireExits() {
-    // YWPhoneActions：原生外掛 WarmthPhone 出現時才接；它要自己回答 supports(id)，不支援的動作照舊走網頁版（虛擬手機）
-    const phone = plugin("WarmthPhone");
-    if (phone && window.YWPhoneActions?.useNative) {
-      let ids = new Set();
-      phone.supported?.().then((r) => { ids = new Set((r && r.ids) || []); }).catch(() => {});
-      window.YWPhoneActions.useNative({
-        supports: (id) => ids.has(id),
-        run: (id, params) => phone.run({ id, params: params || {} }).then((r) => ({ ok: !!(r && r.ok), text: String((r && r.text) || "") }), (e) => ({ ok: false, text: String(e?.message || e) })),
-      });
-    }
+    // WarmthPhone（鎖機時也鎖住真的手機螢幕）不在這裡接：它不取代任何動作——虛擬手機的鎖屏一律由網頁做，
+    // os/phone-agent.js 在鎖屏出現後自己用 YWNative.plugin("WarmthPhone") 呼叫 lockNow。YWPhoneActions.useNative 留給之後真的要整個換成原生的動作。
     // YWRing：原生外掛 WarmthRing 出現時，來電交給系統鈴聲；回傳 null 的情況照舊用 WebAudio
     const ring = plugin("WarmthRing");
     if (ring && window.YWRing?.useAdapter) {

@@ -2,6 +2,10 @@
    ──────────────────────────────────────────────────────────────
    誠實的範圍：餘溫是網頁，瀏覽器不能控制、鎖住你真的 iPhone／Android。
    這裡控制的是「餘溫裡的手機」（WARMTH OS 這支虛擬手機）：打開裡面的 App、寫備忘、設鬧鐘與計時、放歌、換主題、跳提醒、鎖住虛擬手機。
+   唯一碰到真手機系統鎖的是 Android App 版的「鎖機時也鎖住真的手機螢幕」（見下面「真的手機螢幕」一節）：
+   她自己打開、自己在系統畫面授權裝置管理員之後，餘溫的鎖屏出現時順便叫 DevicePolicyManager.lockNow() 關掉螢幕。
+   系統鎖只是關螢幕、要她自己的密碼才回得來，擋不住她；餘溫裡的鎖屏與緊急解鎖照舊。iPhone 不允許 App 鎖手機。
+   （phone-harness 那種從電腦用 adb／iPhone 鏡像輸出操作手機的做法，在手機上的 App 裡用不了，不走那條路。）
 
    全部預設關閉，每位角色分開授權：
      - 允許 TA 操作手機：AI 的系統提示才會加上可用動作清單；TA 在回覆最後加 [[手機 鬧鐘=07:30 備註=起床]] 這種標記
@@ -15,9 +19,11 @@
 
    動作執行層 window.YWPhoneActions（為之後做成原生 App 留的介面）：
      每個動作有統一描述 { id, key（標記用的中文字）, name, params（參數 schema）, perm（operate｜lock）, cat（設定裡的分類）, web, native }
-     執行時先問 adapter：網頁版 adapter 操作 WARMTH OS 虛擬手機；原生 adapter 目前只回「尚未支援」，之後原生版要接的東西：
+     native：false＝只有網頁做（操作虛擬手機）；true＝App 版也會碰真的手機；["android"]＝只有這些平台的 App 版會多做一步。
+     執行時先問 adapter：網頁版 adapter 操作 WARMTH OS 虛擬手機；原生 adapter 目前沒有動作（YWPhoneActions.useNative 留著），之後原生版要接的東西：
        Android：
-         - 鎖螢幕：DevicePolicyManager.lockNow()（要先成為裝置管理員 DeviceAdminReceiver，使用者在系統設定授權）
+         - 鎖螢幕：DevicePolicyManager.lockNow()——已做（原生外掛 WarmthPhone＋裝置管理員 WarmthAdminReceiver，她在系統畫面授權）。
+           不走 adapter：鎖機一律由網頁版鎖住虛擬手機（誰鎖的、條件、解鎖時間、緊急解鎖），鎖屏出現後才另外關掉真的螢幕。
          - 讀 App 使用時間：UsageStatsManager（PACKAGE_USAGE_STATS，要使用者到「使用情況存取權」手動開）
          - 開別的 App：PackageManager.getLaunchIntentForPackage → startActivity（Android 11 起要在 manifest 宣告 <queries>）
          - 藏／限制 App：只有 Device Owner（DevicePolicyManager.setApplicationHidden / setPackagesSuspended）或 Shizuku 一類 shell 權限做得到
@@ -129,7 +135,9 @@
     { id: "playMusic", key: "放歌", name: "放歌", cat: "music", perm: "operate", params: { title: { type: "string", max: 60 } }, web: true, native: false },
     { id: "setTheme", key: "主題", name: "換主題", cat: "theme", perm: "operate", params: { theme: { type: "enum", of: Object.keys(THEMES) } }, web: true, native: false },
     { id: "notify", key: "通知", name: "提醒通知", cat: "notify", perm: "operate", params: { text: { type: "string", max: 80 } }, web: true, native: false },
-    { id: "lockPhone", key: "鎖機", name: "鎖手機", cat: "lock", perm: "lock", params: { minutes: { type: "number", min: 1, max: 120 }, cond: { type: "string", max: 30 }, note: { type: "string", max: 80 } }, web: true, native: false },
+    // 鎖機：一律鎖住虛擬手機；Android App 版她打開「鎖機時也鎖住真的手機螢幕」並授權後，鎖屏出現時另外關掉真的螢幕（iPhone 做不到）
+    { id: "lockPhone", key: "鎖機", name: "鎖手機", cat: "lock", perm: "lock", params: { minutes: { type: "number", min: 1, max: 120 }, cond: { type: "string", max: 30 }, note: { type: "string", max: 80 } }, web: true, native: ["android"] },
+    // 解鎖只解開虛擬手機：真的手機的系統鎖只有她自己的密碼解得開，App 不能替她解
     { id: "unlockPhone", key: "解鎖", name: "解鎖手機", cat: "lock", perm: "lock", params: {}, web: true, native: false },
     // 打開她手機上真的 App（抖音、小紅書…）：一律跳卡片讓她自己按「打開」（iPhone 要在她點的那一下裡開），經過 YWDevice（「幫妳打開別的 App」開關）
     { id: "openRealApp", key: "開啟", name: "打開手機上的 App", cat: "open", perm: "operate", params: { app: { type: "realapp" } }, web: true, native: true },
@@ -301,7 +309,8 @@
       return { ok: false, text: "不支援這個動作" };
     },
   };
-  /* ---------- 原生 adapter（佔位）：做成 App 之前一律回「尚未支援」，見檔頭說明 ---------- */
+  /* ---------- 原生 adapter（佔位）：現在沒有動作交給它，一律回「尚未支援」，見檔頭說明。
+     鎖機不走這裡：虛擬手機的鎖屏一律由網頁版做，Android App 版另外關掉真的螢幕（下面「真的手機螢幕」）。 ---------- */
   let nativeAdapter = {
     id: "native",
     supports: () => false,
@@ -542,7 +551,8 @@
         if (S.cats.theme) L.push("換手機主題：[[手機 主題=薔薇夜宴]]（深藍夢境、蒸汽夢境、冬日奇蹟之樹、巧克力情書、薔薇夜宴）");
         if (S.cats.notify) L.push("跳一則提醒：[[手機 通知=該喝水了]]");
       }
-      if (pm.lock) L.push("把手機鎖起來（分鐘，最多 " + S.lockMax + "）：[[手機 鎖機=15 條件=跟我說晚安 留言=去睡覺，明天見]]——只在對方說好要休息卻還在滑、或真的需要停下來時用；語氣要溫柔，不能威脅、不能羞辱，也不能因為對方沒回訊息或不在線就鎖");
+      if (pm.lock) L.push("把手機鎖起來（分鐘，最多 " + S.lockMax + "）：[[手機 鎖機=15 條件=跟我說晚安 留言=去睡覺，明天見]]——只在對方說好要休息卻還在滑、或真的需要停下來時用；語氣要溫柔，不能威脅、不能羞辱，也不能因為對方沒回訊息或不在線就鎖" +
+        (realActive() ? "（對方在 App 裡另外打開了「也鎖住真的手機螢幕」：鎖機時他真的手機螢幕也會關掉，他用自己的密碼隨時解得開，不要說成能把他關在手機外面）" : ""));
       if (L.length) t = " 【手機】對方允許你操作他在餘溫裡的手機（WARMTH OS 虛擬手機，不是他真實的手機）。需要時可以在回覆最後加一個手機標記，一則回覆最多一個，系統會照設定先問過他再做：" + L.join("；") + "。只在真的有幫助、符合情境時才用，不要每次都用，也不要解釋標記本身。";
     }
     // 她真的這台裝置：另外授權（WARMTH Remote 的「真機」），只列這台現在真的做得到的工具
@@ -560,6 +570,126 @@
   }
 
   /* ============================================================
+     真的手機螢幕（只有 Android App 版）：TA 鎖機、夜間門禁、60 秒測試鎖機時，餘溫的鎖屏出現之後順便把螢幕關掉
+     ============================================================
+     原生外掛 WarmthPhone（native/android/…/device/WarmthPhonePlugin.java）：status／requestAdmin／lockNow／removeAdmin，
+     跟其他外掛一樣從 yw-native-runtime.js 的 YWNative.plugin 拿。三件事都成立才呼叫 lockNow：
+       1. 是 Android App 版（YWNative.native、platform 是 android、外掛在）——網站、iPhone 一律不呼叫
+       2. 她在這台裝置打開了「鎖機時也鎖住真的手機螢幕」（預設關閉；只存在這台裝置，不進雲端存檔）
+       3. 她在系統畫面授權餘溫成為裝置管理員（只有 force-lock 一項）
+     誠實的範圍：系統鎖只是關螢幕、鎖上，她用自己的密碼就回得來，擋不住她。所以餘溫裡的鎖屏照舊（誰鎖的、條件、解鎖時間、
+     緊急解鎖），她解開手機就回到那裡。一次鎖機只關一次螢幕；通話中、她不在餘溫（看不到鎖屏）時先等，回來看得到鎖屏才關。 */
+  const LS_REAL = "warmth.local.reallock";
+  const REAL_KINDS = { ta: 1, curfew: 1, test: 1 };
+  let realOn = (() => { try { return localStorage.getItem(LS_REAL) === "1"; } catch { return false; } })();
+  let realLast = null, realBusy = false, lockShownAt = 0;   // realLast：上一次問原生的結果 { supported, adminActive }
+  const nativeRT = () => { try { return window.YWNative || null; } catch { return null; } };
+  function realPlugin() {
+    const N = nativeRT();
+    try { return N && N.native && N.platform === "android" && N.hasPlugin("WarmthPhone") ? N.plugin("WarmthPhone") : null; } catch { return null; }
+  }
+  /** 這台是哪一種：android-app｜android-app-old（App 版太舊，沒有這個外掛）｜ios｜android-web｜web */
+  function realWhere() {
+    const N = nativeRT();
+    if (N && N.native) return N.platform === "android" ? (realPlugin() ? "android-app" : "android-app-old") : N.platform === "ios" ? "ios" : "web";
+    let os = "";
+    try { const D = dev(); os = (D && D.info && D.info.os) || ""; } catch { os = ""; }
+    if (!os) { const ua = String(navigator.userAgent || ""); os = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "ios" : /Android/.test(ua) ? "android" : "desktop"; }
+    return os === "ios" ? "ios" : os === "android" ? "android-web" : "web";
+  }
+  const REAL_WHY = {
+    "ios": "iPhone 不允許 App 鎖手機；系統唯一的路是「螢幕使用時間」，餘溫沒有支援。",
+    "android-web": "這是瀏覽器：網頁碰不到手機的系統鎖，要用餘溫的 Android App 版。",
+    "web": "這是瀏覽器：網頁碰不到手機的系統鎖，只有餘溫的 Android App 版做得到。",
+    "android-app-old": "這個 App 版本還沒有這項功能，更新餘溫之後就有。",
+  };
+  // 從 GitHub 下載安裝的 App：Android 13 起系統可能把裝置管理員當成「受限制的設定」擋下來，畫面一閃就回來
+  const REAL_DENIED = "沒有授權。如果系統說這是「受限制的設定」：先到「設定 › 應用程式 › 餘溫 › ⋮ › 允許受限制的設定」，再按一次「授權」。";
+  const REAL_ASK = "餘溫只用「鎖定螢幕」這一項：你允許的角色鎖機、或夜間門禁到點時，餘溫的鎖屏出現後順便把螢幕關掉。回來用你自己的密碼；餘溫不能清除資料、不能改密碼，也看不到手機裡的東西。";
+  const errText = (e) => String((e && e.message) || e || "沒有做成").replace(/^Error:\s*/, "").slice(0, 80);
+  const remember = (r) => { realLast = { supported: !!(r && r.supported), adminActive: !!(r && r.adminActive) }; };
+  const realActive = () => !!(realOn && realLast && realLast.adminActive && realPlugin());
+  function realState(extra) {
+    const where = realWhere(), avail = where === "android-app";
+    return Object.assign({ where, available: avail, reason: avail ? "" : REAL_WHY[where] || REAL_WHY.web, on: avail && realOn,
+      checked: !!realLast, supported: !!(realLast && realLast.supported), adminActive: !!(realLast && realLast.adminActive) }, extra || {});
+  }
+  /** 問原生現在的狀態（設定頁打開時、她從系統畫面回來時） */
+  function realStatus() {
+    const P = realPlugin();
+    if (!P) return Promise.resolve(realState());
+    return P.status().then((r) => { remember(r); return realState(); }, (e) => realState({ error: errText(e) }));
+  }
+  function realSave(on) {
+    realOn = !!on;
+    try { if (realOn) localStorage.setItem(LS_REAL, "1"); else localStorage.removeItem(LS_REAL); } catch { /* 存不了就只在這次有效 */ }
+  }
+  /** 跳系統的「啟用裝置管理員」畫面；她回來後回報真的狀態 */
+  function realAuthorize() {
+    const P = realPlugin();
+    if (!P) return Promise.resolve(realState({ error: REAL_WHY[realWhere()] || REAL_WHY.web }));
+    return P.requestAdmin({ explanation: REAL_ASK }).then((r) => {
+      remember(r);
+      log("perm", "", realLast.adminActive ? "授權餘溫成為裝置管理員（只用來在鎖機時關掉螢幕）" : "沒有授權裝置管理員", realLast.adminActive);
+      return realState(realLast.adminActive ? null : { error: realLast.supported ? REAL_DENIED : "這支手機沒有「裝置管理員」功能" });
+    }, (e) => realState({ error: errText(e) }));
+  }
+  /** 開關：打開時還沒授權就先跳授權畫面，她沒按「啟用」就不打開 */
+  function realSet(on) {
+    if (!on) {
+      if (realOn) { realSave(false); log("perm", "", "關掉了「鎖機時也鎖住真的手機螢幕」", true); }
+      return Promise.resolve(realState());
+    }
+    if (!realPlugin()) return Promise.resolve(realState({ error: REAL_WHY[realWhere()] || REAL_WHY.web }));
+    return realStatus().then((st) => (st.adminActive ? st : realAuthorize())).then((st) => {
+      if (!st.adminActive) return realState({ error: st.error || REAL_DENIED });
+      realSave(true);
+      log("perm", "", "打開了「鎖機時也鎖住真的手機螢幕」", true);
+      return realState();
+    });
+  }
+  /** 解除授權（要解除安裝餘溫之前一定要先做）；開關也一起關掉 */
+  function realRemove() {
+    const P = realPlugin();
+    if (!P) return Promise.resolve(realState());
+    return P.removeAdmin().then((r) => {
+      remember(r);
+      if (!realLast.adminActive) { realSave(false); log("perm", "", "解除了裝置管理員授權（鎖機時不再關掉真的手機螢幕）", true); }
+      return realState(realLast.adminActive ? { error: "系統還沒停用，請到系統設定的「裝置管理應用程式」關掉餘溫" } : null);
+    }, (e) => realState({ error: errText(e) }));
+  }
+  const inCall = () => /^#\/call\//.test(location.hash) || html.classList.contains("wos-oncall");
+  /** 鎖屏每秒的 tick 來問：這次鎖機要關真的螢幕、鎖屏已經在畫面上 1.5 秒（先讓她看到是誰鎖的、什麼時候打開）才關 */
+  function realLockMaybe(L, el) {
+    if (!L || L.real !== "pending" || realBusy || S.lock !== L) return;
+    const P = realOn ? realPlugin() : null;
+    if (!P) { L.real = ""; persist(); return; }   // 中途把開關關掉了
+    if (document.visibilityState === "hidden" || !el.classList.contains("on") || el.classList.contains("away") || inCall()) return;
+    if (!lockShownAt || Date.now() - lockShownAt < 1500) return;
+    realBusy = true;
+    L.real = "doing";
+    persist();
+    P.lockNow().then((r) => {
+      remember(r);
+      L.real = "done";
+      log("reallock", L.by, "也關掉了真的手機螢幕（用你自己的密碼就能解開）", true);
+    }, (e) => {
+      L.real = "failed";
+      L.realErr = errText(e);
+      if (e && e.code === "NEED_SETUP") realLast = { supported: true, adminActive: false };
+      log("reallock", L.by, "沒有關掉真的手機螢幕：" + L.realErr, false);
+    }).then(() => { realBusy = false; });
+  }
+  /** 鎖屏最下面那行：照實說真的手機有沒有被鎖 */
+  function lockFoot(L) {
+    const r = L && L.real;
+    if (r === "pending" || r === "doing") return "來電、鬧鐘與通話不會被擋。你打開了「也鎖住真的手機螢幕」：螢幕會關掉，用你自己的密碼解開手機就回到這裡。";
+    if (r === "done") return "來電、鬧鐘與通話不會被擋。真的手機螢幕也關掉了；系統鎖擋不住你，用自己的密碼就能回來，這裡的緊急解鎖也一直都在。";
+    if (r === "failed") return "來電、鬧鐘與通話不會被擋。真的手機螢幕沒有關掉（" + (L.realErr || "沒有做成") + "），鎖住的只有餘溫裡的手機。";
+    return "來電、鬧鐘與通話不會被擋。鎖住的是餘溫裡的手機，不是你真的手機。";
+  }
+
+  /* ============================================================
      鎖機
      ============================================================ */
   let lockEl = null, lockTick = 0;
@@ -574,7 +704,9 @@
       S.lockCount.n++;
     }
     const until = o.until || now + mins * 60000;
-    S.lock = { until, by: o.by || "", note: String(o.note || "").slice(0, 80), cond: String(o.cond || "").slice(0, 30), kind: o.kind || "ta", at: now };
+    S.lock = { until, by: o.by || "", note: String(o.note || "").slice(0, 80), cond: String(o.cond || "").slice(0, 30), kind: o.kind || "ta", at: now,
+      // 真的手機螢幕：鎖屏出現之後才關（realLockMaybe）；pending → doing → done／failed
+      real: realOn && REAL_KINDS[o.kind || "ta"] && realPlugin() ? "pending" : "" };
     persist();
     if (o.kind !== "ta") log(o.kind === "test" ? "test" : "curfew", o.by, o.kind === "test" ? "60 秒測試鎖機" : "門禁鎖機到 " + hm(until), true);
     paintLock();
@@ -635,9 +767,9 @@
         `<div class="ywp-lsafe"><button type="button" class="ywp-hold" data-k="hold" aria-label="緊急解鎖：長按 3 秒"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27" class="bg"/><circle cx="30" cy="30" r="27" class="fg" pathLength="100"/></svg><span>${IC.lock}</span></button>` +
         `<div class="ywp-lsafe-t"><b>緊急解鎖</b><small>長按左邊的鎖 3 秒</small></div><button type="button" class="ywp-lnk" data-k="type">輸入文字解鎖</button></div>` +
         `<form class="ywp-ltype" hidden><label><span>輸入「我要解鎖」</span><input type="text" autocomplete="off" maxlength="8" placeholder="我要解鎖"></label><button type="submit" class="ywp-b" disabled>解鎖</button></form>` +
-        `<p class="ywp-lfoot">來電、鬧鐘與通話不會被擋。鎖住的是餘溫裡的手機，不是你真的手機。</p>`;
+        `<p class="ywp-lfoot" data-l="foot">${esc(lockFoot(L))}</p>`;
       wireLock(el, L, c, phrase);
-      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+      requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add("on"); lockShownAt = Date.now(); }));
       setTimeout(() => { const f = el.querySelector(".ywp-lcond") || el.querySelector(".ywp-hold"); if (f && !el.classList.contains("away")) try { f.focus({ preventScroll: true, focusVisible: false }); } catch { /* 略過 */ } }, 120);
       trapOutside(true);
       clearInterval(lockTick);
@@ -653,6 +785,10 @@
         const away = html.classList.contains("wos-legacy");
         el.classList.toggle("away", away);
         trapOutside(!away);
+        // 真的手機螢幕：鎖屏真的出現在畫面上之後才關（她不在餘溫、通話中就等）；頁尾照實寫現在的狀態
+        realLockMaybe(L, el);
+        const ft = el.querySelector('[data-l="foot"]'), fw = lockFoot(L);
+        if (ft && ft.textContent !== fw) ft.textContent = fw;
       };
       tick();
       lockTick = setInterval(tick, 1000);
@@ -804,7 +940,7 @@
           `<h4>TA 與手機</h4><div class="ywp-grp">` +
           `<label class="ywp-row"><span><b>允許 TA 操作手機</b><small>開 App、寫備忘、設鬧鐘、放歌…${S.confirm === "ask" ? "每次都會先問你" : "會直接執行"}</small></span><input type="checkbox" class="ywp-sw" data-p="operate"${pm.operate ? " checked" : ""}></label>` +
           `<label class="ywp-row"><span><b>允許 TA 鎖手機</b><small>一次最多 ${S.lockMax} 分鐘、一天最多 ${S.lockPerDay} 次，永遠可以緊急解鎖</small></span><input type="checkbox" class="ywp-sw" data-p="lock"${pm.lock ? " checked" : ""}></label></div>` +
-          `<p class="ywp-note">這裡控制的是餘溫裡的手機，不會碰到你真的手機。唯一的例外是「打開手機上的 App」：要你在「設定 › 這台手機」打開才會出現，而且每次都要你按「打開」。</p>` +
+          `<p class="ywp-note">這裡控制的是餘溫裡的手機。例外只有兩個，都要你自己打開：「打開手機上的 App」（在「設定 › 這台手機」，每次都要你按「打開」），和 Android App 版的「鎖機時也鎖住真的手機螢幕」（在「TA 與手機設定」${realActive() ? "，現在是開著的" : ""}）。</p>` +
           `<div class="ywp-two"><button type="button" class="ywp-b ghost" data-k="ring">全部鈴聲</button><button type="button" class="ywp-b ghost" data-k="more">TA 與手機設定</button></div></div>`;
       };
       paint();
@@ -870,6 +1006,9 @@
       handleMessage(m);
     });
     loadChars();
+    if (realOn && realPlugin()) realStatus();   // 先問一次有沒有授權（給 TA 的說明、設定頁用）
+    // 她從別的 App 回到餘溫：鎖屏重新算「出現了多久」，先讓她看到是誰鎖的，才關真的螢幕
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && lockEl) lockShownAt = Date.now(); });
     try { if (tools()) tools().on((type) => { if (type === "stop") dropAskCards(); }); } catch { /* 略過 */ }
     if (S.lock) { if (S.lock.until > Date.now()) paintLock(); else { S.lock = null; persist(); } }
     setInterval(() => { try { alarmTick(); curfewTick(); } catch (e) { console.warn("[phone]", e); } }, 15000);
@@ -1040,6 +1179,11 @@ label.ywp-row{cursor:pointer}
     /** 立刻檢查一次鬧鐘與門禁（平常每 15 秒檢查一次） */
     tick: () => { alarmTick(); curfewTick(); },
     chars: () => loadChars().then((m) => [...m.values()]),
+    /** 真的手機螢幕（Android App 版）：每個方法都回 Promise<{ where, available, reason, on, checked, supported, adminActive, error? }> */
+    realLock: Object.freeze({
+      status: realStatus, set: realSet, authorize: realAuthorize, remove: realRemove,
+      get state() { return realState(); },
+    }),
   });
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(start, 0), { once: true });

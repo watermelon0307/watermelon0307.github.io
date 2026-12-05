@@ -23,8 +23,8 @@
   const BUCKET = 'warmth-saves';
   const K_ON = 'warmth.cloud.on', K_ASK = 'warmth.cloud.asked', K_DEV = 'warmth.cloud.dev';            // 帳號／裝置層級（所有身分共用）
   const K_REC = 'warmth.cloud.sync', K_ACT = 'warmth.cloud.act', K_NOTE = 'warmth.cloud.note';          // 每個身分自己的
-  // 不上傳的 localStorage：同步自己的紀錄、診斷、推播訂閱、這台裝置的一次性旗標
-  const EXCL = /^(warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  // 不上傳的 localStorage：同步自己的紀錄、診斷、推播訂閱、這台裝置的一次性旗標、只屬於這台裝置的開關（warmth.local.*，例如「鎖機時也鎖住真的手機螢幕」）
+  const EXCL = /^(warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
   const SHARED_FALLBACK = /^(yowen_|yw\.idn|yw_ui$|yw_fx$|yw_asr_lang$|yw_call_|yw-home-hint$|warmth\.lang$|warmth\.coins$|warmth\.coinlog$|warmth\.owned$|warmth\.ui\.tone$|warmth\.lowpower$|warmth\.3d\.quality$|warmth\.install\.hint$|warmth\.intro\.|warmth\.acct\.|yuwen\.onboarding|wos_mode$|sb-)/;
   const NO_GZ = /\.(png|jpe?g|webp|gif|avif|heic|mp3|m4a|aac|ogg|opus|wav|mp4|webm|mov|zip|gz|woff2?)$/i;
   const CAN_GZ = typeof W.CompressionStream === 'function' && typeof W.DecompressionStream === 'function';

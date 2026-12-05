@@ -96,6 +96,23 @@
             android:name=".device.NudgeJobService"
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="true" />
+
+        <!-- 鎖機時也鎖住真的手機螢幕（device/WarmthPhonePlugin.java）：她在「TA 與手機」按「授權」、在系統畫面按「啟用」才生效，
+             只要求 force-lock 一項（xml/device_admin.xml）。exported 一定要 true：系統要能把啟用／停用的廣播送進來；
+             BIND_DEVICE_ADMIN 只有系統拿得到，別的 App 送不進來。要解除安裝餘溫之前要先停用（系統規定）。 -->
+        <receiver
+            android:name=".device.WarmthAdminReceiver"
+            android:label="@string/admin_label"
+            android:description="@string/admin_desc"
+            android:permission="android.permission.BIND_DEVICE_ADMIN"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
     </application>
 
     <!-- 排除名單要比對 App 的中文名稱（「銀行」「支付」…）：Android 11 起要宣告想看到哪些 App 才查得到名稱。

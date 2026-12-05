@@ -9,7 +9,7 @@
 | 螢幕感知 | `WarmthScreen` | `yw-screen.js` | 已實作（見 [screen-sense.md](screen-sense.md)） |
 | 打開別的 App、使用時間、放下手機提醒、看通知與回覆、懸浮泡泡、分享進來、捷徑動作、小工具 | `WarmthDevice` | `window.YWDevice`（`yw-device*.js`）；TA 的「打開手機上的 App」動作在 `os/phone-agent.js`（`openRealApp`） | 已實作（見 [device.md](device.md)） |
 | 本機通知 | `LocalNotifications`（官方 `@capacitor/local-notifications` 9.0.0） | `YWDevice.notify.sync`（`yw-device-android.js`／`yw-device-ios.js` 排成本機通知） | 已實作 |
-| 鎖機 | `WarmthPhone` | `YWPhoneActions.useNative()`（`os/phone-agent.js`） | 介面 |
+| 鎖機時也鎖住真的手機螢幕 | `WarmthPhone`（只有 Android） | `os/phone-agent.js` 直接呼叫（`YWPhoneAgent.realLock`；設定在「TA 與手機」） | Android 已實作 |
 | 原生來電鈴聲 | `WarmthRing` | `YWRing.useAdapter()`（`yw-ring.js`） | 介面 |
 | 微信／QQ 登入 | `WarmthSocial` | 之後在 `yowen-id.js` 的登入選項接 | 介面 |
 | App 內 Google 登入 | 官方 `@capacitor/browser`＋`@capacitor/app` | `yowen-supabase.js` 的 `loginGoogle` | 網址 scheme 已註冊 |
@@ -26,9 +26,12 @@
 
 ## 鎖機與使用時間
 
-打開別的 App、讀使用時間、用過頭提醒已經在 `WarmthDevice` 做好（[device.md](device.md)）；這一節剩下的是**鎖機**。
+打開別的 App、讀使用時間、用過頭提醒已經在 `WarmthDevice` 做好（[device.md](device.md)）；**鎖機**的 Android 部分也做好了：
 
-接點：`YWPhoneActions.useNative({ supports(id), run(id, params) })`。原生外掛 `WarmthPhone` 要提供 `supported() → { ids: [...] }` 與 `run({ id, params }) → { ok, text }`；`yw-native-runtime.js` 會自動接上，外掛沒說支援的動作照舊操作「餘溫裡的虛擬手機」。權限開關、每次詢問、緊急解鎖這些網站都已經做好，原生與網頁共用。
+- 原生外掛 `WarmthPhone`（`native/android/.../device/WarmthPhonePlugin.java`）：`status() → { supported, adminActive }`、`requestAdmin({ explanation })`（系統的「啟用裝置管理員」畫面）、`lockNow()`（還沒授權就 reject `NEED_SETUP`）、`removeAdmin()`。裝置管理員 `WarmthAdminReceiver` 只要求 `force-lock` 一項（`res/xml/device_admin.xml`）。
+- 網頁：`os/phone-agent.js` 照舊鎖住虛擬手機（誰鎖的、條件、解鎖時間、緊急解鎖），**鎖屏真的出現在畫面上之後**才呼叫 `lockNow()`；只在 Android App 版、她在「TA 與手機 › 真的手機螢幕」打開開關（預設關、只存在這台裝置 `warmth.local.reallock`、不進雲端存檔）、而且授權了裝置管理員時。TA 鎖機、夜間門禁、60 秒測試鎖機都算；結果記進同一份本機紀錄。網站、iPhone 一律不呼叫。
+- 照實說的限制：系統鎖只是關螢幕、鎖上，她用自己的密碼就回得來（這一次指紋、臉部解鎖可能不能用），擋不住她。要解除安裝餘溫之前要先「解除授權」（系統規定）。
+- `YWPhoneActions.useNative({ supports(id), run(id, params) })` 還留著，給之後真的要整個換成原生的動作用；`WarmthPhone` 不走這條。
 
 **Android 可以做的**
 - 鎖螢幕：`DevicePolicyManager.lockNow()`——要先讓餘溫成為「裝置管理員」（`DeviceAdminReceiver`），她在系統設定裡親自授權。
