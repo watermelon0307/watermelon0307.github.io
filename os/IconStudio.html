@@ -226,8 +226,13 @@ html.is-embed .toast { top: 14px; }
   // 桌布：沿用主畫面「上傳桌布」的存法（localStorage warmth.wallpaper，id＝upload）；聊天背景：沿用聊天室「自己的背景」（warmth.chat.wallimg.all）。
   // 這兩個馬上生效；跟原本的上傳一樣，開了雲端存檔就會跟著備份到自己的帳號。
   var HD_SLOTS = [['sms', '消息'], ['phone', '電話'], ['chat', '聊天'], ['clock', '時鐘'], ['home', '主畫面背景'], ['chatbg', '聊天背景']];
-  function hdOn() { return /^handdrawn/.test(cfg.style); }
+  // 膽大黨套裝：十一個圖示＋兩張背景都能換成自己的圖（存法同手繪灰）
+  var DDD_SLOTS = [['chat', '聊天'], ['moments', '朋友圈'], ['phone', '電話'], ['mail', '信箱'], ['sms', '短信'], ['music', '音樂'], ['photos', '相簿'], ['camera', '相機'], ['notes', '備忘錄'], ['clock', '時鐘'], ['eats', '外賣'], ['home', '主畫面背景'], ['chatbg', '聊天背景']];
+  function dddOn() { return /^dandadan/.test(cfg.style); }
+  function hdOn() { return /^handdrawn/.test(cfg.style) || dddOn(); }
   function hdPack() {
+    if (cfg.style === 'dandadan') return { name: '膽大黨套裝', slots: DDD_SLOTS, home: 'wp_ddd', homeN: 'wp_ddd', chat: 'ddd', chatN: 'ddd', theme: 'dandadan', desk: 10, homeImg: '../assets/dandadan/wall-home.webp', homeImgN: '../assets/dandadan/wall-home.webp', chatImg: '../assets/dandadan/wall-chat.webp', chatImgN: '../assets/dandadan/wall-chat.webp', credit: (I.STYLES.filter(function (x) { return x.id === 'dandadan'; })[0] || {}).credit || '' };
+    if (cfg.style === 'dandadan2') return { name: '怪奇霓虹套裝', slots: DDD_SLOTS, home: 'wp_ddd2', homeN: 'wp_ddd2', chat: 'ddd_oc', chatN: 'ddd_oc', theme: 'occult', desk: 11, homeImg: 'art/occult/wall-home.svg', homeImgN: 'art/occult/wall-home.svg', chatImg: 'art/occult/chat-bands.svg', chatImgN: 'art/occult/chat-bands.svg', credit: '', own: '餘溫自己畫的飛碟城市和斜切色帶' };
     return cfg.style === 'handdrawn2'
       ? { home: 'wp13', homeN: 'wp14', chat: 'hdbun', chatN: 'hdbun_n', homeImg: 'art/handdrawn/wall-home.svg', homeImgN: 'art/handdrawn/wall-home-dark.svg', chatImg: 'art/handdrawn/chat-tile.svg', chatImgN: 'art/handdrawn/chat-tile-dark.svg', credit: '' }
       : { home: 'wp12', homeN: 'wp12', chat: 'hdgrey', chatN: 'hdgrey_n', homeImg: 'art/shenmo/home-wallpaper.webp', homeImgN: 'art/shenmo/home-wallpaper.webp', chatImg: 'art/shenmo/chat-background.webp', chatImgN: 'art/shenmo/chat-background.webp', credit: (I.STYLES.filter(function (x) { return x.id === 'handdrawn'; })[0] || {}).credit || '' };
@@ -265,10 +270,10 @@ html.is-embed .toast { top: 14px; }
       return '<div class="hds">' + th + '<b>' + esc(sl[1]) + '</b><button class="gbtn hdslot-btn" data-hdup="' + id + '">換成我自己的圖</button>' +
         (mine ? '<button class="gbtn hdslot-btn rst" data-hdreset="' + id + '">換回原本的</button>' : '') + '</div>';
     };
-    return '<div class="hdp gc"><div class="hdp-h"><b>手繪灰套裝</b>' + (P.credit ? '<small>' + esc(P.credit) + '</small>' : '<small>餘溫自己畫的小饅頭和小星星</small>') + '</div>' +
-      '<div class="hdgrid">' + HD_SLOTS.map(slot).join('') + '</div>' +
+    return '<div class="hdp gc"><div class="hdp-h"><b>' + esc(P.name || '手繪灰套裝') + '</b>' + (P.credit ? '<small>' + esc(P.credit) + '</small>' : '<small>' + esc(P.own || '餘溫自己畫的小饅頭和小星星') + '</small>') + '<small>圖片只存在你的裝置：換成自己的圖不會上傳。</small></div>' +
+      '<div class="hdgrid">' + (P.slots || HD_SLOTS).map(slot).join('') + '</div>' +
       '<button class="gbtn bigbtn" data-hdwalls="1" style="font-size:13.5px">換上配套的桌布和聊天背景</button>' +
-      '<p class="note">圖示換好要按「套用」；桌布和聊天背景點了就換。主畫面時鐘會自動換成粗襯線字（介面工作室 › 字體可以改）。<br>你自己的圖只存在這台裝置：圖示存在瀏覽器裡、不會上傳；桌布和聊天背景跟原本的「上傳桌布」存在一起，開了雲端存檔的話會跟著備份到你自己的帳號。</p></div>';
+      '<p class="note">圖示換好要按「套用」；桌布和聊天背景點了就換。' + (P.theme ? '「換上配套」也會換上漫畫氣泡的聊天主題和漫畫網點小組件。' : '主畫面時鐘會自動換成粗襯線字（介面工作室 › 字體可以改）。') + '<br>你自己的圖只存在這台裝置：圖示存在瀏覽器裡、不會上傳；桌布和聊天背景跟原本的「上傳桌布」存在一起，開了雲端存檔的話會跟著備份到你自己的帳號。</p></div>';
   }
   function hdRead(f, cb) {
     if (!/^image\//.test(f.type || '')) { toast('請選擇圖片檔'); return; }
@@ -302,9 +307,30 @@ html.is-embed .toast { top: 14px; }
     I.images.del(id).then(function () { delete imgs[id]; render(); }, function () {});
     toast('「' + I.APPS[id].n + '」換回原本的，按「套用」生效');
   }
+  // 聊天主題（跟聊天室「主題庫」同一份資料：os/Main.dc.html 的 CTH）
+  var DDD_CHAT = {
+    dandadan: { theme: 'night', shape: 'comic', pkM: ['#D7FF3A', '#0B0B14'], pkT: ['#FFFFFF', '#0B0B14'], wall: 'ddd' },
+    occult: { theme: 'night', shape: 'comic', pkM: ['#FF2E9A', '#FFFFFF'], pkT: ['#FFFFFF', '#0B0B14'], wall: 'ddd_oc' }
+  };
+  function dddChatTheme(id) {
+    var t = DDD_CHAT[id]; if (!t) return;
+    var L = jget('warmth.chat.look'); if (!L || typeof L !== 'object') L = {};
+    L.theme = t.theme; L.shape = t.shape; L.mine = 'pk'; L.pkM = t.pkM.slice(); L.theirs = 'pk'; L.pkT = t.pkT.slice(); L.avs = 'round'; L.pk = id; L.tv = 2;
+    L.wall = { all: { k: t.wall, blur: 0, dim: 0 } };
+    try { localStorage.removeItem('warmth.chat.wallimg.all'); localStorage.setItem('warmth.chat.look', JSON.stringify(L)); } catch (e) { /* 略過 */ }
+  }
+  // 主畫面小組件：全部換成「漫畫網點」（跟主畫面「桌面風格」同一份設定：warmth.home.widgets）
+  function dddWidgets(c) {
+    var o = jget('warmth.home.widgets'); if (!o || !Array.isArray(o.list)) return;
+    o.list = o.list.map(function (w) { return Object.assign({}, w, { st: Object.assign({}, w.st || {}, { sk: 'comic', c: c, f: 'sans', ink: c === 10 ? 'dark' : 'light', r: 14, op: 100 }) }); });
+    try { localStorage.setItem('warmth.home.widgets', JSON.stringify(o)); } catch (e) { /* 略過 */ }
+  }
   function hdWalls() {
     var P = hdPack(), nt = hdNight();
-    if (hdSetHome({ id: nt ? P.homeN : P.home }) && hdSetChat(nt ? P.chatN : P.chat)) { toast('已換上配套的桌布和聊天背景'); renderBody(); renderPreview(); }
+    if (hdSetHome({ id: nt ? P.homeN : P.home }) && hdSetChat(nt ? P.chatN : P.chat)) {
+      if (P.theme) { dddChatTheme(P.theme); dddWidgets(P.desk); }
+      toast(P.theme ? '已換上配套的桌布、聊天主題和小組件' : '已換上配套的桌布和聊天背景'); renderBody(); renderPreview();
+    }
   }
   function paneStyle() {
     var groups = {}, order = [];

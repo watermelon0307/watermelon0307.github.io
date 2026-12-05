@@ -378,13 +378,17 @@
       '.tile>.bdg{z-index:2}' +
       '.wos-nolabel .app>span:last-child{visibility:hidden!important}' +
       // 主畫面大時鐘的「粗襯線」（WarmthDidone＝Playfair Display Black，bridge.css）：比開場主題的細字規則更優先
-      'html.wos-ckdid.wos-ckdid .wos-fit .tm{font-family:\'WarmthDidone\',\'Playfair Display\',Georgia,\'Noto Serif TC\',serif!important;font-weight:900!important;letter-spacing:.01em!important;font-feature-settings:\'lnum\' 1}';
+      'html.wos-ckdid.wos-ckdid .wos-fit .tm{font-family:\'WarmthDidone\',\'Playfair Display\',Georgia,\'Noto Serif TC\',serif!important;font-weight:900!important;letter-spacing:.01em!important;font-feature-settings:\'lnum\' 1}' +
+      // 膽大黨套裝：App 名稱是白字粗黑邊（漫畫字），大時鐘粗斜體＋青／洋紅色差錯位
+      'html.wos-ddd .wos-fit .app>span:last-child{color:#FFFFFF!important;font-weight:900!important;letter-spacing:.02em;text-shadow:1.6px 1.6px 0 #0B0B14,-1.2px -1.2px 0 #0B0B14,1.2px -1.2px 0 #0B0B14,-1.2px 1.2px 0 #0B0B14,0 1.6px 0 #0B0B14!important}' +
+      'html.wos-ddd:not(.wos-ckdid) .wos-fit .tm{font-weight:900!important;font-style:italic;letter-spacing:-2px!important;color:#FFFFFF!important;-webkit-text-stroke:2.5px #0B0B14;paint-order:stroke fill;text-shadow:-4px -2px 0 #2CE6FF,4px 3px 0 #FF2E9A,7px 8px 0 #0B0B14!important}';
     document.head.appendChild(css);
     // 時鐘字體：warmth.home.clockfont＝didone（粗襯線）／sans（原本的細字）；沒設＝跟著圖示：手繪灰套裝用粗襯線（介面工作室「字體」分頁可以改）
     function clockFont() {
       var k = ''; try { k = localStorage.getItem('warmth.home.clockfont') || ''; } catch (e) { k = ''; }
       var on = k === 'didone' || (k !== 'sans' && /^handdrawn/.test(cfg.style));
       document.documentElement.classList.toggle('wos-ckdid', on);
+      document.documentElement.classList.toggle('wos-ddd', /^dandadan/.test(cfg.style));
     }
     window.addEventListener('storage', function (e) { if (e.key === 'warmth.home.clockfont') clockFont(); });
     var names = Object.keys(I.NAME2ID).sort(function (a, b) { return b.length - a.length; });

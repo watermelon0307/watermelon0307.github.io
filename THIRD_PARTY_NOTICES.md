@@ -77,6 +77,33 @@ SOFTWARE.
 - **這不是開放授權**：沒有 OFL／CC 之類的授權，只限餘溫這個 App 使用；不可以在餘溫以外的地方再使用、轉載或改作。
 - App 裡在 Icon 工坊「手繪灰」套裝的說明裡標示「插畫：@沉沉默animals（經作者同意使用）」。
 
+## 膽大黨套裝（`assets/dandadan/`）— 图标來源官方、@破嗝嗝
+
+图标來源官方、@破嗝嗝
+
+- 這些圖的權利屬於原權利人；餘溫只做了裁切、縮小、加圓角粗黑邊框與陰影、轉成 webp，其他沒有修改。
+- **這不是開放授權**：只限餘溫這個 App 使用；不可以在餘溫以外的地方再使用、轉載或改作。
+- App 裡在 Icon 工坊「膽大黨」套裝的說明裡標示「图标來源官方、@破嗝嗝」。
+- 檔名對照（左：擁有者提供的原始檔名，右：倉庫裡的檔案）：
+  - IMG_5673 → `icon-music.webp`（音樂）
+  - IMG_5664 → `icon-phone.webp`（電話）
+  - IMG_5665 → `icon-chat.webp`（聊天）
+  - IMG_5666 → `icon-moments.webp`（朋友圈）
+  - IMG_5667 → `icon-mail.webp`（信箱）
+  - IMG_5660 → `icon-sms.webp`（短信）
+  - IMG_5659 → `icon-photos.webp`（相簿）
+  - IMG_5657 → `icon-camera.webp`（相機）
+  - IMG_5656 → `icon-notes.webp`（備忘錄）
+  - IMG_5655 → `icon-clock.webp`（時鐘）
+  - IMG_5654 → `icon-eats.webp`（外賣）
+  - 海報（___1425_20261205111744.png）→ `wall-home.webp`（主畫面背景）
+  - 四格（___1426_20261205111922.png）→ `wall-chat.webp`（聊天背景）
+
+## 怪奇霓虹（原創）（`os/art/occult/`）
+
+- `wall-home.svg`（飛碟城市）、`chat-bands.svg`（斜切色帶）：餘溫自己用程式畫的原創背景（`tools/skin/occult-art.js` 產生），只參考了「高飽和撞色、粗黑描邊、網點」的氣氛，沒有使用或描摹任何他人的圖。
+- 「膽大黨」「怪奇霓虹」套裝裡沒有對應圖的 App 圖示，是 `os/icons.js` 的原創 SVG（`DRAW.dandadan`）。
+
 ## 手繪灰（原創）（`os/art/handdrawn/`）與灰黑白背景（`os/art/mono/`）
 
 - `os/art/handdrawn/`：餘溫自己畫的原創角色（圓滾滾的「餘溫小饅頭」和小星星），用程式產生的手繪抖動線條。

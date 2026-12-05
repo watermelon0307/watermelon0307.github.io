@@ -1501,11 +1501,11 @@ class Component extends DCLogic {
     gacha: ['扭蛋機', 'sl', '每天一顆今日數字，也能自由轉；點開放大成完整版', 'M6 10.5a6 6 0 0 1 12 0M5 10.5h14v8.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM12 13.5a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2M9.5 7.2h.01M14 8.2h.01', '#9FCAFF', 'Gashapon.html']
   };
   WORDER = ['duo', 'aff', 'clock', 'date', 'wx', 'music', 'note', 'photo', 'count', 'todo', 'sms', 'status', 'mood', 'listen', 'neon', 'gacha', 'wallet', 'mail', 'quote'];
-  WSK = [['glass', '液態玻璃'], ['frost', '霧面'], ['clear', '透明'], ['paper', '奶油紙'], ['stitch', '縫線'], ['solid', '純色'], ['neon', '霓虹'], ['night', '夜幕'], ['aurora', '極光玻璃', 'widget-aurora']];
+  WSK = [['glass', '液態玻璃'], ['frost', '霧面'], ['clear', '透明'], ['paper', '奶油紙'], ['stitch', '縫線'], ['solid', '純色'], ['neon', '霓虹'], ['night', '夜幕'], ['aurora', '極光玻璃', 'widget-aurora'], ['comic', '漫畫網點']];
   // 有些樣式要擁有對應的物品才看得到（新手禮包的 Widget 套裝＝極光玻璃）
   wSkinOwned(sku) { if (!sku) return true; try { const l = JSON.parse(window.localStorage.getItem('warmth.owned') || '[]'); return Array.isArray(l) && l.indexOf(sku) >= 0; } catch (e) { return false; } }
   wSkins() { return this.WSK.filter((k) => this.wSkinOwned(k[2])); }
-  WCOL = ['#8FB8FF', '#B9A5FF', '#FF9FC4', '#FFC98A', '#7FE3BD', '#7CE0F5', '#FF8F8F', '#F4F1EA', '#C8A88A', '#2A2D3A'];
+  WCOL = ['#8FB8FF', '#B9A5FF', '#FF9FC4', '#FFC98A', '#7FE3BD', '#7CE0F5', '#FF8F8F', '#F4F1EA', '#C8A88A', '#2A2D3A', '#D7FF3A', '#FF2E9A'];
   WFONT = [['sans', '黑體', "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif"], ['round', '圓體', "'Huninn', 'Noto Sans TC', sans-serif"], ['serif', '明體', "'Noto Serif TC', serif"], ['hand', '手寫', "'Iansui', 'Noto Sans TC', serif"], ['mono', '等寬', "'JetBrains Mono', ui-monospace, Menlo, monospace"], ['didone', '粗襯線', "'WarmthDidone', 'Playfair Display', Georgia, 'Noto Serif TC', serif"]];
   WINK = [['auto', '自動'], ['light', '淺色字'], ['dark', '深色字']];
   CFACE = [['digital', '數字'], ['analog', '指針'], ['flip', '翻頁'], ['word', '國字']];
@@ -1556,7 +1556,10 @@ class Component extends DCLogic {
     { id: 'wp21', n: '柔霧愛心', f: 'mono', bg: 'url("art/stock/soft-hearts.webp") center / cover no-repeat, #E6E7E6', o1: 'rgba(255,255,255,.18)', o2: 'rgba(200,200,200,.1)', o3: 'rgba(255,255,255,.12)', light: true },
     { id: 'wp22', n: '鋼琴拼貼', f: 'mono', bg: 'url("art/stock/collage-piano.webp") center / cover no-repeat, #F4F4F4', o1: 'rgba(255,255,255,.18)', o2: 'rgba(200,200,200,.1)', o3: 'rgba(255,255,255,.12)', light: true },
     { id: 'wp23', n: 'Celestial', f: 'mono', bg: 'url("art/stock/celestial.webp") center / cover no-repeat, #0C0C0E', o1: 'rgba(255,255,255,.05)', o2: 'rgba(200,200,200,.04)', o3: 'rgba(255,255,255,.04)' },
-    { id: 'wp24', n: '百合蕾絲', f: 'mono', bg: 'url("art/stock/lily-lace.webp") center / cover no-repeat, #F1F1EF', o1: 'rgba(255,255,255,.18)', o2: 'rgba(200,200,200,.1)', o3: 'rgba(255,255,255,.12)', light: true }
+    { id: 'wp24', n: '百合蕾絲', f: 'mono', bg: 'url("art/stock/lily-lace.webp") center / cover no-repeat, #F1F1EF', o1: 'rgba(255,255,255,.18)', o2: 'rgba(200,200,200,.1)', o3: 'rgba(255,255,255,.12)', light: true },
+    // 膽大黨套裝（Icon 工坊的「膽大黨」）：官方海報（assets/dandadan/；署名「图标來源官方、@破嗝嗝」，見 THIRD_PARTY_NOTICES.md）；「怪奇霓虹」是餘溫自己畫的（os/art/occult/，tools/skin/occult-art.js 產生）
+    { id: 'wp_ddd', n: '膽大黨', f: 'cool', bg: 'url("../assets/dandadan/wall-home.webp") center / cover no-repeat, #1E2BFF', o1: 'rgba(214,255,61,.1)', o2: 'rgba(255,46,154,.08)', o3: 'rgba(44,230,255,.08)' },
+    { id: 'wp_ddd2', n: '怪奇霓虹', f: 'cool', bg: 'url("art/occult/wall-home.svg") center / cover no-repeat, #2030FF', o1: 'rgba(214,255,61,.1)', o2: 'rgba(255,46,154,.08)', o3: 'rgba(44,230,255,.08)' }
   ];
   // 桌面風格：一鍵套用桌布＋所有小組件的樣式
   DTH = [
@@ -1566,7 +1569,9 @@ class Component extends DCLogic {
     ['粉霧甜點', '粉色縫線、圓體字', 'wp10', { sk: 'stitch', c: 2, f: 'round', ink: 'auto', r: 30, op: 100 }],
     ['霓虹夜行', '暗底霓虹描邊', 'wp3', { sk: 'neon', c: 5, f: 'mono', ink: 'auto', r: 20, op: 100 }],
     ['黑白漫畫', '黑白網點、明體', 'wp8', { sk: 'night', c: 7, f: 'serif', ink: 'auto', r: 16, op: 100 }],
-    ['夢核雲朵', '雲朵桌布、透明組件', 'wp7', { sk: 'clear', c: 7, f: 'round', ink: 'light', r: 28, op: 100 }]
+    ['夢核雲朵', '雲朵桌布、透明組件', 'wp7', { sk: 'clear', c: 7, f: 'round', ink: 'light', r: 28, op: 100 }],
+    ['膽大黨', '官方海報、螢光黃綠的漫畫網點組件', 'wp_ddd', { sk: 'comic', c: 10, f: 'sans', ink: 'dark', r: 14, op: 100 }],
+    ['怪奇霓虹', '原創飛碟城市、洋紅漫畫網點組件', 'wp_ddd2', { sk: 'comic', c: 11, f: 'sans', ink: 'light', r: 14, op: 100 }]
   ];
   wDefSt() { return { sk: 'glass', c: 0, op: 100, r: 28, f: 'sans', ink: 'auto' }; }
   wDefCfg(k) {
@@ -1778,6 +1783,8 @@ class Component extends DCLogic {
       bl = 'blur(26px) saturate(1.9)';
       sh = 'inset 0 0 0 1px rgba(255,255,255,.22), inset 0 1.5px 0 rgba(255,255,255,.42), inset 0 -18px 34px -22px rgba(126,231,201,.8), 0 18px 44px -18px rgba(70,110,200,.55)';
     }
+    // 漫畫網點：平塗色＋斜網點、粗黑描邊、右下硬陰影（膽大黨套裝）
+    else if (st.sk === 'comic') { bg = 'radial-gradient(circle, rgba(11,11,20,' + (0.2 * k).toFixed(3) + ') 0 1.3px, transparent 1.7px) 0 0 / 7px 7px, ' + A(1); sh = '0 0 0 2.5px #0B0B14, 6px 7px 0 2.5px #0B0B14'; dark = this.lum(c) < 0.55; }
     else if (st.sk === 'night') { bg = 'linear-gradient(160deg, rgba(34,38,60,' + (0.94 * k).toFixed(3) + '), rgba(10,12,26,' + (0.96 * k).toFixed(3) + '))'; sh = '0 16px 34px -16px rgba(0,0,0,.75), inset 0 0 0 1px rgba(255,255,255,.08)'; }
     // 預設玻璃：跟著桌布深淺（淺桌布＝磨砂白玻璃＋白細邊＋灰藍墨字，深桌布＝深色玻璃＋霧白字；變數在 .hroot）
     // 透光：桌布是照片時 Home.css 把 --hw-ga 調淡、--hw-blur 開成磨砂（只有預設玻璃；編輯、簡化特效、降低透明度時關掉）
