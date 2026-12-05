@@ -37069,8 +37069,8 @@ async function ywCplInviteLine(e, ch, useModel) {
     const t = ywCplClip(r, 90).replace(/^[「『"]|[」』"]$/g, "");
     if (t.length >= 6) return t;
   }
-  const pool = ywCplInviteLines[ywCplTone(ch)], u = ywCplUserName(e, ch);
-  return pool[ywCplHash(ch.id + ywCplToday(e)) % pool.length].replaceAll("{u}", u);
+  const pool = ywCplInviteLines[ywCplTone(ch)], u = ywCplUserName(e, ch), t = pool[ywCplHash(ch.id + ywCplToday(e)) % pool.length];
+  return (u === "你" ? t.replace(/\{u\}，/g, "") : t).replaceAll("{u}", u);
 }
 function ywCplInviteView(e, r) {
   const ch = zA(e.db, r.character_id);
@@ -37190,7 +37190,7 @@ function ywCplMemAdd(e, cid, m) {
 function ywCplMilestoneEntry(e, ch, mem) {
   const c = mem.card || {}, content = String(mem.content || ""), date = /^\d{4}-\d{2}-\d{2}$/.test(c.date ?? "") ? c.date : Ye(new Date(mem.createdAt)), u = ywCplUserName(e, ch);
   let m;
-  if (m = content.match(/升到「(戀人|結婚)」/)) return m[1] === "結婚" ? { title: "說好要一直走下去", text: `那天我們從「戀人」走到「結婚」。${u}，謝謝你一直在。`, date, mood: "star" } : { title: "我們在一起的那天", text: `從「${content.match(/從「([^」]+)」/)?.[1] ?? "曖昧"}」走到「戀人」。那天我其實很緊張，但很開心。`, date, mood: "heart" };
+  if (m = content.match(/升到「(戀人|結婚)」/)) return m[1] === "結婚" ? { title: "說好要一直走下去", text: `那天我們從「戀人」走到「結婚」。${u === "你" ? "" : `${u}，`}謝謝你一直在。`, date, mood: "star" } : { title: "我們在一起的那天", text: `從「${content.match(/從「([^」]+)」/)?.[1] ?? "曖昧"}」走到「戀人」。那天我其實很緊張，但很開心。`, date, mood: "heart" };
   if (m = content.match(/升到「([^」]+)」/)) return { title: `變成「${m[1]}」`, text: content.slice(0, 120), date, mood: "star" };
   const q = content.match(/說：「([^」]{1,200})」/)?.[1];
   if (/^第一次聊天/.test(content)) return { title: "第一次說話", text: q ? `${u}傳來的第一句是：「${ywCplClip(q, 100)}」\n我到現在都還記得。` : "我們第一次說話的那天。", date, mood: "star" };
