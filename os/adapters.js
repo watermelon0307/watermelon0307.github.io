@@ -2132,6 +2132,12 @@
     return sc.__p;
   }
   W.loadScript = loadScript;
+  // 角色庫（玩家開放的角色）：入口在聊天列表「＋新角色」旁邊；資料在 Supabase（char-lib.js），沒登入／沒連上時會說清楚
+  W.adapt('Main', function () {
+    if (window.__ywLibUI) return;
+    var p = window.YOWEN_AUTH_CONFIG ? Promise.resolve() : loadScript('../yowen-auth-config.js');
+    p.then(function () { return loadScript('char-lib.js'); }).then(function () { return loadScript('char-lib-ui.js'); });
+  });
   // 沒連上後端（示範／離線）時也要能長按收藏：chat-menu.js 需要伺服器，改載輕量版 chat-fav-lite.js
   W.adapt('Main', function () {
     if (LIVE || window.__ywFavLite) return;
