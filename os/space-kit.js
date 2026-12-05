@@ -29,7 +29,7 @@ const D0 = [
   { id: 'kitchen', glb: 'kitchen', name: '廚房', kind: 'floor', fp: [2.4, 0.75], home: { x: 2.4, z: 2.0, ry: 0.5 }, tip: '鍋蓋掀開、食材跳出來。', top: { w: 2.2, d: 0.6, y: 0.97 }, focus: 7 },
   { id: 'vanity', glb: 'vanity', name: '梳妝台', kind: 'floor', fp: [1.16, 0.58], home: { x: -3.38, z: 2.35, ry: PI / 2 }, app: { href: 'Studio.dc.html', label: '外觀編輯' }, tip: '鏡子亮起，換個外觀。', top: { w: 1.1, d: 0.5, y: 0.77 }, focus: 6 },
   { id: 'vstool', glb: 'stool', name: '圓凳', kind: 'floor', fp: [0.5, 0.5], home: { x: -2.62, z: 2.35, ry: -PI / 2 }, tip: '梳妝台的圓凳。' },
-  { id: 'easel', glb: 'easel', name: '畫架', kind: 'floor', fp: [1.0, 0.9], home: { x: -2.0, z: 1.5, ry: 0.5 }, app: { href: 'Paint.html', label: '畫室' }, tip: '畫布展開。打開畫室。', focus: 6.5 },
+  { id: 'easel', glb: 'easel', name: '畫架', kind: 'floor', fp: [1.0, 0.9], home: { x: -2.0, z: 1.5, ry: 0.5 }, app: { href: 'Paint.html', label: '流光畫室' }, tip: '畫布展開。打開畫室。', focus: 6.5 },
   { id: 'mailbox', glb: 'mailbox', name: '郵筒', kind: 'floor', fp: [0.5, 0.5], home: { x: -3.42, z: 0.0, ry: PI / 2 }, app: { href: 'Letters.dc.html', label: '信件與通知' }, tip: '旗子升起、信封彈出來。', focus: 6 },
   { id: 'toybox', glb: 'toybox', name: '玩具箱', kind: 'floor', fp: [0.95, 0.62], home: { x: -0.9, z: 2.2, ry: 0.2 }, app: { href: 'BoardClub.html', label: '桌遊俱樂部' }, tip: '箱蓋掀開，玩具彈出來、落地晃一晃。打開桌遊俱樂部。', focus: 6 },
   { id: 'petbed', glb: 'petbed', name: '寵物窩', kind: 'floor', fp: [1.2, 1.64], shift: [0, 0, -0.26], home: { x: 0.5, z: 1.85, ry: -0.3 }, app: { href: 'Pet.html', label: '寵物小屋' }, tip: '蓋子打開，寵物探出頭。', focus: 6 },

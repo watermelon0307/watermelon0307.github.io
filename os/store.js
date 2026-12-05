@@ -319,7 +319,7 @@
       (it.cat === 'brush' ? '<div class="st-kv"><span>試用</span><b>' + (owned ? '已經擁有了' : trying ? '試用中，到 ' + fmtTime(trying) : '看一支廣告可以試用 24 小時（會員免看）') + '</b></div>' : '') +
       '<div style="display:flex;gap:8px;margin-top:14px">' +
         (it.cat === 'brush' && !owned && !trying ? '<button type="button" class="st-btn" style="margin:0" data-s="trial" data-sku="' + sku + '" data-name="' + esc(it.name) + '">試用 24 小時</button>' : '') +
-        (it.cat === 'brush' && (owned || trying) ? '<button type="button" class="st-btn" style="margin:0" data-s="paint" data-b="' + bid + '">去畫室畫畫看</button>' : '') +
+        (it.cat === 'brush' && (owned || trying) ? '<button type="button" class="st-btn" style="margin:0" data-s="paint" data-b="' + bid + '">去流光畫室畫畫看</button>' : '') +
         (owned ? '<button type="button" class="st-btn" style="margin:0" disabled>已擁有</button>' : '<button type="button" class="st-btn pri" style="margin:0" data-s="buy" data-kind="item" data-sku="' + sku + '">購買 ¥' + it.price + '</button>') + '</div>' +
       (it.cat === 'brush' ? '<p class="st-note">試用 24 小時：會員免廣告直接試用；已確認成年的人看一支自願的廣告；還沒確認成年的不放廣告，每天可以免費試用一次。到期只會鎖回筆刷，畫好的作品不受影響；不會自動扣款。</p>' : '') +
       (it.cat === 'chat' ? '' : '<p class="st-note">預覽是示意，素材套用到桌面、3D 房間的功能會跟著素材上架。</p>'), it.name);

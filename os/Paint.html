@@ -3,44 +3,585 @@
 <head>
 <meta charset="utf-8">
 <script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>畫室</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>流光畫室</title>
+<!-- 流光畫室 LUMINA ART STUDIO（原本的「畫室」）：畫面與功能在 lumina/lumina.css、lumina/lumina.js；
+     接上餘溫（返回、存到手機、商城筆刷、舊畫室作品、字型與 PDF 的網路）在 lumina/lumina-warmth.js -->
+<link rel="icon" type="image/png" sizes="64x64" href="lumina/lumina-icon-64.png">
+<link rel="apple-touch-icon" sizes="180x180" href="lumina/lumina-icon-180.png">
+<meta name="application-name" content="流光畫室">
 <link rel="stylesheet" href="bridge.css">
-<script src="bridge.js" data-page="Paint"></script>
-<link rel="stylesheet" href="paint.css?v=20261202a">
+<script src="bridge.js" data-page="Paint" data-fit="flex"></script>
+<link rel="stylesheet" href="lumina/lumina.css?v=20261206a">
+<link rel="stylesheet" href="lumina/lumina-warmth.css?v=20261206a">
 </head>
-<body>
-<div id="ptroot" data-wos-root>
-  <header class="pt-top">
-    <button type="button" class="pt-ic" data-p="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="pt-tt"><b>畫室</b></div>
-    <div class="pt-tr">
-      <button type="button" class="pt-ic" data-p="works" aria-label="我的作品"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h7v7H4zM13 5.5h7v7h-7zM4 14.5h7v4H4zM13 14.5h7v4h-7z"/></svg></button>
-      <button type="button" class="pt-ic" data-p="export" aria-label="存成圖片"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
+<body data-theme="midnight">
+<div id="app" data-wos-root data-no-press>
+
+<!-- ================= GALLERY ================= -->
+<section class="screen" id="gallery" aria-label="作品庫">
+  <header class="ghead">
+    <button class="wm-back" id="wm-back" type="button" aria-label="回到餘溫"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <div class="brand"><span class="logo" aria-hidden="true"></span><div><b>流光畫室</b><small>LUMINA ART STUDIO</small></div></div>
+    <div class="gacts">
+      <button class="btn" id="g-theme" type="button" data-ic="theme"><span>主題</span></button>
+      <button class="btn" id="g-import" type="button" data-ic="import"><span>匯入</span></button>
+      <button class="btn go" id="g-new" type="button" data-ic="add"><span>新作品</span></button>
     </div>
   </header>
-  <div class="pt-stage" id="ptstage">
-    <canvas id="ptpaper" aria-hidden="true"></canvas>
-    <canvas id="ptink" aria-hidden="true"></canvas>
-    <canvas id="ptlive" aria-label="畫布：用手指或觸控筆畫畫" role="img"></canvas>
-    <div class="pt-hint" id="pthint"></div>
-  </div>
-  <section class="pt-dock">
-    <div class="pt-row tools">
-      <button type="button" class="pt-tool" data-p="undo" aria-label="上一步"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 11.5 9 16M5 11.5h9.5a5 5 0 0 1 0 10H12"/></svg></button>
-      <button type="button" class="pt-tool" data-p="redo" aria-label="下一步"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l4.5 4.5L15 16M19 11.5H9.5a5 5 0 0 0 0 10H12"/></svg></button>
-      <button type="button" class="pt-tool" data-p="paper" aria-label="換紙"><i class="pt-paperdot" id="ptpdot"></i></button>
-      <label class="pt-size"><span class="sr">筆的粗細</span><i id="ptsizedot"></i><input type="range" id="ptsize" min="2" max="40" step="1" value="10"></label>
-      <button type="button" class="pt-tool" data-p="clear" aria-label="清空"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/></svg></button>
+  <div class="gbar"><div class="seg" id="g-filter" role="group" aria-label="篩選作品"></div><span class="note" id="g-count"></span></div>
+  <div class="ggrid" id="g-grid" role="list" aria-label="作品"></div>
+  <div class="pmshelf" id="g-shelf" hidden aria-label="書架"></div>
+  <div class="gempty" id="g-empty" hidden><b>還沒有作品</b><p>按「新作品」，選插畫、抖抖動畫、手帳或像素工作區開始畫。</p><button class="btn go" id="g-new2" type="button">建立第一個作品</button></div>
+  <p class="note gfoot" id="g-store"></p>
+  <input type="file" id="g-file" accept=".lumina,.json,image/png,image/jpeg,image/gif,image/webp" hidden>
+</section>
+
+<!-- ================= PAINT EDITOR ================= -->
+<section class="screen editor" id="studio" hidden aria-label="繪畫">
+  <header class="topbar" id="pe-top">
+    <button class="tbtn home" id="pe-home" type="button" data-ic="home"><span>作品庫</span></button>
+    <button class="ttl" id="pe-title" type="button" title="改名">未命名</button><span class="tstat" id="wstat"></span>
+    <div class="tmid">
+      <button class="tbtn" id="pe-edit" type="button" data-ic="menu"><span>編輯</span></button>
+      <button class="tbtn" id="pe-select" type="button" data-ic="select"><span>選取</span></button>
+      <button class="tbtn" id="pe-xform" type="button" data-ic="xform"><span>變形</span></button>
+      <button class="tbtn" id="pe-fx" type="button" data-ic="fx"><span>濾鏡</span></button>
     </div>
-    <div class="pt-row colors" id="ptcolors" role="group" aria-label="顏色"></div>
-    <div class="pt-row brushes" id="ptbrushes" role="group" aria-label="筆刷"></div>
-  </section>
-  <div id="ptsheet" class="pt-sheetwrap" hidden></div>
-  <div id="pttoast" class="pt-toast" role="status" aria-live="polite"></div>
+    <div class="tend">
+      <button class="tbtn" id="pe-replay" type="button" data-ic="replay"><span>回放</span></button>
+      <button class="tbtn" id="pe-tl" type="button" data-ic="film" aria-pressed="false"><span>動畫</span></button>
+      <button class="tbtn" id="t-export" type="button" data-ic="share"><span>匯出</span></button>
+      <button class="tbtn" id="t-set" type="button" data-ic="gear"><span>設定</span></button>
+      <button class="tbtn" id="pe-theme" type="button" data-ic="theme"><span>主題</span></button>
+      <button class="tbtn" id="t-full" type="button" data-ic="full" aria-pressed="false"><span>全螢幕</span></button>
+      <button class="tbtn" id="pe-side" type="button" data-ic="side" aria-pressed="true"><span>面板</span></button>
+    </div>
+  </header>
+  <div class="work">
+    <nav class="rail" id="rail" role="toolbar" aria-label="工具"></nav>
+    <div class="stagewrap" id="stagewrap">
+      <div class="stage checker" id="wstage"><canvas id="wc" width="900" height="900" aria-label="畫布：用筆或手指畫畫。兩指捏合縮放旋轉，兩指點一下復原。"></canvas><canvas id="rpc" aria-hidden="true" hidden></canvas></div>
+      <div class="toast" id="wtoast" role="status" aria-live="polite"></div>
+      <div class="vhud" id="vhud"><span id="vzoom">100%</span><button class="chip" id="vflip" type="button" aria-pressed="false" title="畫面左右翻轉（只是檢視）">翻轉</button><button class="chip" id="vreset" type="button" title="縮放和旋轉回到原位">重設</button></div>
+      <div class="ftool" id="ftool" role="group" aria-label="筆刷大小、不透明度、復原">
+        <div class="vsl" id="ft-size" role="slider" tabindex="0" aria-label="筆刷大小"><i></i></div><output id="ft-sizeo">10</output>
+        <div class="vsl op" id="ft-op" role="slider" tabindex="0" aria-label="不透明度"><i></i></div><output id="ft-opo">100%</output>
+        <button class="fbtn" id="t-undo" type="button" data-ic="undo" aria-label="復原"></button>
+        <button class="fbtn" id="t-redo" type="button" data-ic="redo" aria-label="重做"></button>
+      </div>
+      <button class="qwbtn" id="qwbtn" type="button" aria-label="快捷圓盤：常用工具和顏色" aria-expanded="false"><span id="qwcol"></span></button>
+      <div class="qwheel" id="qwheel" hidden role="menu" aria-label="快捷圓盤"></div>
+      <div class="rpbar" id="rpbar" hidden role="group" aria-label="繪畫回放">
+        <button class="fbtn" id="rp-play" type="button" aria-label="播放回放"></button>
+        <input id="rp-pos" type="range" min="0" max="1000" value="0" aria-label="回放進度">
+        <button class="chip" id="rp-speed" type="button">1×</button>
+        <span class="rpinfo" id="rp-info"></span>
+        <button class="chip" id="rp-close" type="button">結束回放</button>
+      </div>
+      <div class="refwin" id="refwin" hidden role="dialog" aria-label="參考圖片">
+        <div class="refh" id="refh"><b>參考圖</b><input id="refop" type="range" min="20" max="100" value="100" aria-label="參考圖不透明度"><button class="chip" id="refx" type="button" aria-label="關閉參考圖">×</button></div>
+        <img id="refimg" alt="參考圖片"><span class="refgrip" id="refgrip" aria-hidden="true"></span>
+      </div>
+    </div>
+    <aside class="side" id="side" aria-label="面板">
+      <div class="stabs" role="tablist" aria-label="面板分頁">
+        <button class="stab" id="t-layers" type="button" role="tab" data-p="layers" aria-selected="false">圖層<i class="badge">1</i></button>
+        <button class="stab" id="st-color" type="button" role="tab" data-p="color" aria-selected="false">顏色</button>
+        <button class="stab" id="st-brush" type="button" role="tab" data-p="brush" aria-selected="true">筆刷</button>
+        <button class="stab" id="st-mat" type="button" role="tab" data-p="mat" aria-selected="false">素材</button>
+        <button class="stab x" id="st-close" type="button" aria-label="收起面板">×</button>
+      </div>
+      <div class="spane lpanel" id="lpanel" data-p="layers" hidden role="tabpanel" aria-label="圖層">
+        <div class="lpbar" id="lpbar"></div>
+        <div class="lplist" id="lplist" role="listbox" aria-label="圖層列表"></div>
+        <div class="lpprops">
+          <label class="field">名稱<input id="lpname" type="text" maxlength="20" autocomplete="off"></label>
+          <div class="ctl"><label for="lpop">不透明</label><input id="lpop" type="range" min="0" max="100" value="100"><output id="lpopo">100%</output></div>
+          <label class="field">混合模式<select id="lpblend"></select></label>
+          <div class="chips"><button class="chip" id="lpclip" type="button" aria-pressed="false">剪裁</button><button class="chip" id="lplock" type="button" aria-pressed="false">鎖定</button><button class="chip" id="lpfx" type="button" aria-pressed="false">濾鏡…</button><button id="lpclose" type="button" hidden>關閉</button></div>
+        </div>
+      </div>
+      <div class="spane" id="sp-color" data-p="color" hidden role="tabpanel" aria-label="顏色"></div>
+      <div class="spane" id="sp-brush" data-p="brush" role="tabpanel" aria-label="筆刷">
+        <div class="curb" id="curb">
+          <div class="cbh"><span class="cbchip" id="cbcat">像素</span><b id="cbname">簽字筆</b><button class="favb" id="cbfav" type="button" aria-pressed="false" aria-label="收藏這支筆">☆</button><span class="cbhint" id="cbhint">目前的筆</span></div>
+          <canvas id="cbprev" aria-hidden="true"></canvas>
+          <p class="cbdesc" id="cbdesc"></p>
+          <div class="tsec" data-t="draw erase">
+            <div class="cbsz"><label for="cbsize">粗細</label><button class="tb mini" id="cbminus" type="button" aria-label="細一點"></button><input id="cbsize" type="range" min="2" max="60" value="10"><button class="tb mini" id="cbplus" type="button" aria-label="粗一點"></button><output id="cbsizeo" for="cbsize">10</output></div>
+            <div class="cbsz"><label for="cbop">不透明</label><button class="tb mini" id="cbopm" type="button" aria-label="淡一點"></button><input id="cbop" type="range" min="5" max="100" value="100"><button class="tb mini" id="cbopp" type="button" aria-label="濃一點"></button><output id="cbopo" for="cbop">100%</output></div>
+            <div class="cbsz"><label for="cbstab">手震修正</label><button class="tb mini" id="cbstabm" type="button" aria-label="修正少一點"></button><input id="cbstab" type="range" min="0" max="10" value="0"><button class="tb mini" id="cbstabp" type="button" aria-label="修正多一點"></button><output id="cbstabo" for="cbstab">0</output></div>
+            <div class="chips"><button class="chip" id="cbwig" type="button" aria-pressed="true">會抖</button><button class="chip" id="cbpress" type="button" aria-pressed="true">壓感：開</button><button class="chip" id="cbersm" type="button" aria-pressed="false" hidden>像素</button><button class="chip" id="cbstudio" type="button">筆刷工作室…</button></div>
+          </div>
+          <div class="tsec" data-t="fill" hidden>
+            <div class="field">判斷範圍<div class="seg" id="fref"></div></div>
+            <div class="cbsz two"><label for="fexp">往外擴</label><input id="fexp" type="range" min="0" max="6" value="2"><output id="fexpo">2px</output></div>
+            <p class="note">開著「墊底」時，顏色會填在同一層線條的下面。</p>
+          </div>
+          <div class="tsec" data-t="select" hidden>
+            <div class="field">選取方式<div class="seg" id="smode"></div></div>
+            <div class="selacts" id="selacts" hidden><button class="btn" id="sflipH" type="button">左右翻轉</button><button class="btn" id="sflipV" type="button">上下翻轉</button><button class="btn" id="sdup" type="button">複製</button><button class="btn" id="sdel" type="button">刪除</button><button class="btn" id="scancel" type="button">取消</button><button class="btn go" id="sok" type="button">完成</button></div>
+          </div>
+          <div class="tsec" data-t="text" hidden>
+            <div class="field">字型<div class="seg" id="tfont"></div></div>
+            <div class="cbsz two"><label for="tsize">大小</label><input id="tsize" type="range" min="16" max="240" value="64"><output id="tsizeo">64</output></div>
+            <div class="chips"><button class="chip" id="twig" type="button" aria-pressed="true">字會抖</button></div>
+          </div>
+        </div>
+        <div class="rtabs" id="rtabs" role="tablist" aria-label="筆刷分類"></div>
+        <div class="pens" id="pens" role="listbox" aria-label="筆刷：點一下選用，長按預覽"></div>
+        <p class="pnote" id="pnote"></p>
+      </div>
+      <div class="spane" id="sp-mat" data-p="mat" hidden role="tabpanel" aria-label="素材"></div>
+    </aside>
+  </div>
+  <footer class="timeline" id="timeline" role="group" aria-label="動畫影格">
+    <div class="tlhead">
+      <button class="chip tltog" id="tl-tog" type="button" aria-expanded="false">動畫 ▴</button>
+      <b class="tlpos" id="tlpos">第 1 / 1 幀</b>
+      <div class="tlspeed" role="group" aria-label="播放速度"><span>速度</span><button class="tb mini" id="tl-slow" type="button" aria-label="動畫慢一點" title="動畫慢一點"></button><span class="fps" id="tl-fps">8 fps</span><button class="tb mini" id="tl-fast" type="button" aria-label="動畫快一點" title="動畫快一點"></button></div>
+      <div class="pmtlx"><button class="chip" id="tl-hold" type="button" title="這一幀停留幾拍（快捷鍵 [ 和 ]）">停留 ×1</button><button class="chip" id="tl-mon" type="button" aria-pressed="false" title="開一個一直播放的監看小視窗">雙螢幕</button><button class="chip go" id="tl-motion" type="button" title="幀率、停留、音軌、節拍、2.5D、匯出">Motion</button></div>
+      <div class="tlonion"><button class="chip" id="tl-onion" type="button" aria-pressed="true" title="淡淡顯示前後幀"><span class="ondots" id="tl-ondots" aria-hidden="true"><i></i><i></i></span>洋蔥皮</button><button class="chip" id="tl-onset" type="button" aria-label="洋蔥皮的顏色和範圍" title="洋蔥皮的顏色和範圍">設定</button></div>
+    </div>
+    <div class="tlbody">
+      <div class="tlctl" id="tlctl"></div>
+      <div class="frames" id="frames"></div>
+    </div>
+  </footer>
+  <div class="pmmon glass" id="pm-mon" hidden><div class="pmmonhead" id="pm-monhead"><b>監看</b><span id="pm-monlab"></span><button class="pmsx" id="pm-monx" type="button" aria-label="關閉監看">×</button></div><canvas id="pm-moncv" aria-label="動畫監看"></canvas></div>
+</section>
+
+<!-- ================= PIXEL STUDIO ================= -->
+<section class="screen editor pxed" id="pixel" hidden aria-label="像素工作室">
+  <header class="topbar">
+    <button class="tbtn home" id="px-home" type="button" data-ic="home"><span>作品庫</span></button>
+    <button class="ttl" id="px-title" type="button" title="改名">未命名</button><span class="tstat" id="px-stat"></span>
+    <div class="tmid">
+      <button class="tbtn" id="px-edit" type="button" data-ic="menu"><span>編輯</span></button>
+      <button class="tbtn" id="px-selbtn" type="button" data-ic="select"><span>選取</span></button>
+      <button class="tbtn" id="px-xform" type="button" data-ic="xform"><span>變形</span></button>
+      <button class="tbtn" id="px-fxbtn" type="button" data-ic="fx"><span>濾鏡</span></button>
+    </div>
+    <div class="tend">
+      <button class="tbtn" id="px-gridbtn" type="button" data-ic="grid" aria-pressed="true"><span>網格</span></button>
+      <button class="tbtn" id="px-tilebtn" type="button" data-ic="tile" aria-pressed="false"><span>平鋪</span></button>
+      <button class="tbtn" id="px-prevbtn" type="button" data-ic="preview" aria-pressed="true"><span>預覽</span></button>
+      <button class="tbtn" id="px-tlbtn" type="button" data-ic="film" aria-pressed="true"><span>動畫</span></button>
+      <button class="tbtn" id="px-export" type="button" data-ic="share"><span>匯出</span></button>
+      <button class="tbtn" id="px-theme" type="button" data-ic="theme"><span>主題</span></button>
+      <button class="tbtn" id="px-sidebtn" type="button" data-ic="side" aria-pressed="true"><span>面板</span></button>
+    </div>
+  </header>
+  <div class="work">
+    <nav class="rail" id="px-rail" role="toolbar" aria-label="像素工具"></nav>
+    <div class="stagewrap pstage" id="px-stage">
+      <canvas id="px-cv" aria-label="像素畫布：點或拖曳上色。兩指捏合縮放、拖曳移動。"></canvas>
+      <div class="toast" id="px-toast" role="status" aria-live="polite"></div>
+      <div class="vhud" id="px-hud"><button class="chip" id="px-zout" type="button" aria-label="縮小">−</button><span id="px-zoom">8×</span><button class="chip" id="px-zin" type="button" aria-label="放大">＋</button><button class="chip" id="px-fit" type="button">置中</button></div>
+      <div class="ftool" id="px-ftool" role="group" aria-label="筆刷大小、顏色、復原">
+        <div class="vsl" id="px-size" role="slider" tabindex="0" aria-label="筆刷大小"><i></i></div><output id="px-sizeo">1</output>
+        <div class="pcols"><button class="pc2" id="px-c2" type="button" aria-label="第二色"></button><button class="pc1" id="px-c1" type="button" aria-label="主色"></button></div>
+        <button class="fbtn" id="px-swap" type="button" data-ic="swap" aria-label="主色和第二色交換"></button>
+        <button class="fbtn" id="px-undo" type="button" data-ic="undo" aria-label="復原"></button>
+        <button class="fbtn" id="px-redo" type="button" data-ic="redo" aria-label="重做"></button>
+      </div>
+      <div class="pprev" id="px-prev"><div class="pph" id="px-pph"><b>預覽</b><button class="chip" id="px-prevz" type="button">2×</button></div><canvas id="px-pcv" aria-hidden="true"></canvas></div>
+      <div class="selbar" id="px-selbar" hidden role="group" aria-label="選取範圍"></div>
+    </div>
+    <aside class="side" id="px-side" aria-label="像素面板">
+      <div class="stabs" role="tablist" aria-label="面板分頁">
+        <button class="stab" type="button" role="tab" data-p="pal" aria-selected="true">色盤</button>
+        <button class="stab" type="button" role="tab" data-p="layers" aria-selected="false">圖層</button>
+        <button class="stab" type="button" role="tab" data-p="tool" aria-selected="false">工具</button>
+        <button class="stab x" id="px-sideclose" type="button" aria-label="收起面板">×</button>
+      </div>
+      <div class="spane" data-p="pal" id="px-palp" role="tabpanel" aria-label="色盤"></div>
+      <div class="spane" data-p="layers" id="px-layp" hidden role="tabpanel" aria-label="圖層"></div>
+      <div class="spane" data-p="tool" id="px-toolp" hidden role="tabpanel" aria-label="工具設定"></div>
+    </aside>
+  </div>
+  <footer class="timeline" id="px-tl" role="group" aria-label="動畫影格"></footer>
+</section>
+
+<!-- ================= ART TEXT WORKSHOP ================= -->
+<section class="screen editor atx" id="atx" hidden aria-label="藝術字工坊">
+  <header class="topbar">
+    <button class="tbtn home" id="at-home" type="button" data-ic="home"><span>作品庫</span></button>
+    <button class="ttl" id="at-title" type="button" title="改名">藝術字</button>
+    <div class="tmid"><div class="seg atbg" id="at-bgseg" role="group" aria-label="預覽背景"></div></div>
+    <div class="tend">
+      <button class="tbtn" id="at-undo" type="button" data-ic="undo"><span>復原</span></button>
+      <button class="tbtn" id="at-redo" type="button" data-ic="redo"><span>重做</span></button>
+      <button class="tbtn" id="at-export" type="button" data-ic="share"><span>匯出 PNG</span></button>
+      <button class="tbtn" id="at-theme" type="button" data-ic="theme"><span>主題</span></button>
+      <button class="tbtn" id="at-sidebtn" type="button" data-ic="side" aria-pressed="true"><span>面板</span></button>
+    </div>
+  </header>
+  <div class="work">
+    <div class="stagewrap atstage" id="at-stage"><canvas id="at-cv" aria-label="藝術字預覽：點一下修改文字"></canvas><div class="toast" id="at-toast" role="status" aria-live="polite"></div></div>
+    <aside class="side" id="at-side" aria-label="藝術字面板">
+      <div class="stabs" role="tablist" aria-label="面板分頁">
+        <button class="stab" type="button" role="tab" data-p="style" aria-selected="true">風格</button>
+        <button class="stab" type="button" role="tab" data-p="text" aria-selected="false">文字</button>
+        <button class="stab" type="button" role="tab" data-p="fx" aria-selected="false">效果</button>
+        <button class="stab" type="button" role="tab" data-p="v3" aria-selected="false">500 款</button>
+        <button class="stab" type="button" role="tab" data-p="lab" aria-selected="false">材質</button>
+        <button class="stab x" id="at-sideclose" type="button" aria-label="收起面板">×</button>
+      </div>
+      <div class="spane" data-p="style" id="at-style" role="tabpanel" aria-label="風格"></div>
+      <div class="spane" data-p="text" id="at-textp" hidden role="tabpanel" aria-label="文字"></div>
+      <div class="spane" data-p="fx" id="at-fxp" hidden role="tabpanel" aria-label="效果"></div>
+      <div class="spane pmtyv3" data-p="v3" id="at-v3" hidden role="tabpanel" aria-label="500 款藝術字"></div>
+      <div class="spane" data-p="lab" id="at-lab" hidden role="tabpanel" aria-label="材質實驗室"></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= PURIKURA STUDIO ================= -->
+<section class="screen editor puri" id="puri" hidden aria-label="大頭貼拍貼機">
+  <header class="topbar">
+    <button class="tbtn home" id="pk-home" type="button" data-ic="home"><span>作品庫</span></button>
+    <button class="ttl" id="pk-title" type="button" title="改名">大頭貼</button>
+    <div class="tmid pksteps" id="pk-steps" role="group" aria-label="步驟"></div>
+    <div class="tend">
+      <button class="tbtn" id="pk-undo" type="button" data-ic="undo"><span>復原</span></button>
+      <button class="tbtn" id="pk-redo" type="button" data-ic="redo"><span>重做</span></button>
+      <button class="tbtn" id="pk-export" type="button" data-ic="share"><span>匯出</span></button>
+      <button class="tbtn" id="pk-theme" type="button" data-ic="theme"><span>主題</span></button>
+    </div>
+  </header>
+  <div class="work">
+    <aside class="side pkpanel" id="pk-panel" aria-label="拍貼機面板"></aside>
+    <div class="stagewrap pkstage" id="pk-stage"><canvas id="pk-cv" aria-label="大頭貼畫面"></canvas><div class="toast" id="pk-toast" role="status" aria-live="polite"></div><span class="pktimer" id="pk-timer" hidden></span><div class="pklobby" id="pk-lobby" hidden aria-label="拍貼機大廳"></div><div class="pkhello" id="pk-hello" hidden role="status"></div></div>
+  </div>
+  <input type="file" id="pk-file" accept="image/*" hidden>
+  <div class="pkcam" id="pk-cam" hidden role="dialog" aria-label="拍照">
+    <video id="pk-video" playsinline muted></video><b class="pkcount" id="pk-count"></b>
+    <div class="pkcambar"><button class="btn" type="button" data-sec="3">3 秒</button><button class="btn" type="button" data-sec="5">5 秒</button><button class="btn" type="button" data-sec="10">10 秒</button><button class="btn" type="button" data-sec="15">15 秒</button><button class="btn go" type="button" data-sec="3" data-all="1">全部連拍</button><button class="chip" id="pk-mirror" type="button" aria-pressed="true">鏡像</button><button class="chip" id="pk-grid" type="button" aria-pressed="false">九宮格線</button><button class="btn" id="pk-camx" type="button">關閉相機</button></div>
+  </div>
+  <div class="viewer" id="pk-ovl" role="dialog" aria-modal="true" aria-label="拍貼機"></div>
+  <div class="viewer pkprint" id="pk-print" role="dialog" aria-modal="true" aria-label="虛擬列印"></div>
+</section>
+<!-- ================= PAPER MOTION · 3D BOOK ================= -->
+<section class="screen pmbk" id="bookv" hidden aria-label="3D 立體畫冊">
+  <header class="topbar">
+    <button class="tbtn home" id="bk-back" type="button" data-ic="home"><span>作品庫</span></button>
+    <button class="ttl" id="bk-title" type="button" title="改名">畫冊</button>
+    <div class="tmid">
+      <button class="tbtn" id="bk-prev" type="button" data-ic="prev" aria-label="上一頁"></button>
+      <button class="tbtn pmpg" id="bk-pg" type="button" aria-label="跳到某一頁"><span>封面</span></button>
+      <button class="tbtn" id="bk-next" type="button" data-ic="next" aria-label="下一頁"></button>
+    </div>
+    <div class="tend">
+      <button class="tbtn" id="bk-edit" type="button" data-ic="pen"><span>裝飾這頁</span></button>
+      <button class="tbtn" id="bk-pages" type="button" data-ic="pages"><span>頁面</span></button>
+      <button class="tbtn" id="bk-cover" type="button" data-ic="cover"><span>封面</span></button>
+      <button class="tbtn" id="bk-present" type="button" data-ic="play"><span>展示</span></button>
+      <button class="tbtn" id="bk-export" type="button" data-ic="share"><span>匯出</span></button>
+      <button class="tbtn" id="bk-theme" type="button" data-ic="theme"><span>主題</span></button>
+      <button class="tbtn" id="bk-more" type="button" data-ic="gear"><span>設定</span></button>
+    </div>
+  </header>
+  <div class="pmbstage" id="bk-stage" data-scene="desk">
+    <canvas id="bk-cv" aria-label="3D 畫冊：拖曳書角翻頁，點兩側翻頁，點頁面上的照片、貼紙、待辦互動"></canvas>
+    <canvas id="bk-2d" hidden aria-label="畫冊（2D 模式）"></canvas>
+    <div class="pmbttl" id="bk-ttl" hidden></div>
+    <div class="toast" id="bk-toast" role="status" aria-live="polite"></div>
+    <div class="pmbhud glass" id="bk-hud" role="group" aria-label="視角與音效"></div>
+  </div>
+</section>
+
+<!-- ================= PAPER MOTION · LIVE JOURNAL ================= -->
+<section class="screen pmj" id="journal" hidden aria-label="Live Journal 動態手帳">
+  <header class="topbar">
+    <button class="tbtn home" id="jn-back" type="button" data-ic="book"><span>3D 畫冊</span></button>
+    <button class="ttl" id="jn-title" type="button" title="改名">手帳</button>
+    <div class="tmid">
+      <button class="tbtn" id="jn-prev" type="button" data-ic="prev" aria-label="上一頁"></button>
+      <button class="tbtn pmpg" id="jn-pg" type="button" aria-label="頁面管理"><span>1 / 1</span></button>
+      <button class="tbtn" id="jn-next" type="button" data-ic="next" aria-label="下一頁"></button>
+    </div>
+    <div class="tend">
+      <button class="tbtn" id="jn-undo" type="button" data-ic="undo"><span>復原</span></button>
+      <button class="tbtn" id="jn-redo" type="button" data-ic="redo"><span>重做</span></button>
+      <button class="tbtn" id="jn-live" type="button" data-ic="play" aria-pressed="false"><span>互動預覽</span></button>
+      <button class="tbtn" id="jn-more" type="button" data-ic="more"><span>更多</span></button>
+    </div>
+  </header>
+  <div class="pmjwork">
+    <div class="stagewrap pmjstage" id="jn-stage">
+      <canvas id="jn-cv" aria-label="手帳頁面"></canvas>
+      <div class="toast" id="jn-toast" role="status" aria-live="polite"></div>
+      <div class="pmselbar glass" id="jn-selbar" hidden></div>
+      <div class="pmzoom" id="jn-zoom" aria-hidden="true"></div>
+    </div>
+  </div>
+  <div class="pmsheet glass" id="jn-sheet" hidden></div>
+  <nav class="pmdock glass" id="jn-dock" aria-label="手帳工具"></nav>
+</section>
+
+<!-- ================= 角色造物所 · GOODS LAB ================= -->
+<section class="screen pmg" id="goods" hidden aria-label="角色造物所">
+  <header class="topbar">
+    <button class="tbtn home" id="gd-back" type="button" data-ic="home"><span>作品庫</span></button>
+    <button class="ttl" id="gd-title" type="button" title="改名">角色造物所</button>
+    <div class="tend">
+      <button class="tbtn" id="gd-edit" type="button" data-ic="pen"><span>設計圖案</span></button>
+      <button class="tbtn" id="gd-export" type="button" data-ic="export"><span>印前與匯出</span></button>
+    </div>
+  </header>
+  <div class="pmgbody">
+    <div class="pmgstage" id="gd-stage" data-bg="studio">
+      <canvas id="gd-cv" aria-label="商品 3D 預覽：拖曳旋轉，滾輪縮放"></canvas>
+      <p class="note pmgnogl" id="gd-nogl" hidden>這台裝置不支援 WebGL，只顯示平面印刷稿。</p>
+      <div class="pmbhud glass" id="gd-hud" role="group" aria-label="視角"></div>
+    </div>
+    <aside class="pmgside glass">
+      <div class="seg pmtabs" id="gd-tabs" role="tablist"></div>
+      <div class="pmgpane" id="gd-pane"></div>
+    </aside>
+  </div>
+</section>
+
 </div>
-<script src="brush-engine.js?v=20261202a"></script>
+
+<!-- ================= shared dialogs ================= -->
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="vtitle">
+  <div class="win dlg">
+    <div class="bar"><b id="vtitle">匯出</b></div>
+    <div class="body">
+      <img id="vimg" alt="匯出的圖片">
+      <p class="vfile" id="vfile" hidden></p>
+      <p class="note"><b id="vname"></b></p>
+      <p class="note" id="vhint">按「儲存檔案」下載。圖片也可以長按存到相簿。</p>
+      <p class="msg" id="vmsg" role="status"></p>
+      <div class="row"><button class="btn" id="vclose" type="button">關閉</button><button class="btn go" id="vsave" type="button">儲存檔案</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="viewer" id="askd" role="dialog" aria-modal="true" aria-labelledby="askt">
+  <div class="win dlg">
+    <div class="bar"><b id="askt">確認</b></div>
+    <div class="body">
+      <p class="note" id="askm"></p>
+      <input class="tinput" id="aski" type="text" maxlength="40" autocomplete="off" aria-labelledby="askt">
+      <div class="row"><button class="btn" id="askno" type="button">取消</button><button class="btn go" id="askok" type="button">確定</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="viewer" id="newd" role="dialog" aria-modal="true" aria-labelledby="newt">
+  <div class="win dlg wdlg">
+    <div class="bar"><b id="newt">新作品</b></div>
+    <div class="body">
+      <div class="modes" id="nw-modes" role="radiogroup" aria-label="選擇工作區"></div>
+      <label class="field">名稱<input class="tinput" id="nw-name" type="text" maxlength="30" autocomplete="off"></label>
+      <section class="sec"><h3>尺寸</h3>
+        <div class="szlist" id="nw-sizes" role="group" aria-label="常用尺寸"></div>
+        <div class="cust"><label class="field">寬<input id="nw-w" type="number" inputmode="numeric"></label><span aria-hidden="true">×</span><label class="field">高<input id="nw-h" type="number" inputmode="numeric"></label></div>
+        <p class="note" id="nw-note"></p>
+      </section>
+      <section class="sec" id="nw-pixopts" hidden><h3>像素設定</h3>
+        <div class="field">色彩模式<div class="seg" id="nw-cmode" role="group" aria-label="色彩模式"></div></div>
+        <label class="field">色盤<select id="nw-pal"></select></label>
+        <div class="field">背景<div class="seg" id="nw-bg" role="group" aria-label="背景"></div></div>
+      </section>
+      <div class="row"><button class="btn" id="nw-cancel" type="button">取消</button><button class="btn go" id="nw-ok" type="button">建立作品</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="viewer" id="themed" role="dialog" aria-modal="true" aria-labelledby="tht">
+  <div class="win dlg wdlg">
+    <div class="bar"><b id="tht">介面主題</b></div>
+    <div class="body">
+      <div class="themes" id="th-list" role="radiogroup" aria-label="主題"></div>
+      <section class="sec"><h3>自訂介面</h3>
+        <div class="ctl"><label for="th-alpha">面板透明度</label><input id="th-alpha" type="range" min="55" max="100" value="94"><output id="th-alphao">94%</output><label for="th-rad">圓角</label><input id="th-rad" type="range" min="0" max="24" value="12"><output id="th-rado">12</output></div>
+        <div class="field">工具列位置<div class="seg" id="th-side" role="group" aria-label="工具列位置"></div></div>
+        <div class="field">字體<div class="seg" id="th-font" role="group" aria-label="字體"></div></div>
+        <div class="field">按鈕大小<div class="seg" id="th-scale" role="group" aria-label="按鈕大小"></div></div>
+        <div class="field">工作區背景<div class="row left"><div class="seg" id="th-bd" role="group" aria-label="工作區背景"></div><input type="color" id="th-bdc" aria-label="工作區背景顏色"></div></div>
+        <input type="file" id="th-file" accept="image/*" hidden>
+      </section>
+      <div class="row"><button class="btn" id="th-reset" type="button">恢復預設</button><button class="btn go" id="th-ok" type="button">完成</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="viewer" id="pxexpd" role="dialog" aria-modal="true" aria-labelledby="pxet">
+  <div class="win dlg wdlg">
+    <div class="bar"><b id="pxet">匯出像素作品</b></div>
+    <div class="body">
+      <p class="note" id="pxe-info"></p>
+      <div class="field">放大倍數（不會模糊）<div class="seg" id="pxe-scale" role="group" aria-label="放大倍數"></div></div>
+      <div class="xgrid">
+        <button class="btn go" id="pxe-png" type="button">PNG：這一幀</button>
+        <button class="btn" id="pxe-gif" type="button">GIF 動畫</button>
+        <button class="btn" id="pxe-sheet" type="button">Sprite Sheet</button>
+        <button class="btn" id="pxe-zip" type="button">PNG 序列（ZIP）</button>
+      </div>
+      <section class="sec"><h3>Sprite Sheet 設定</h3>
+        <div class="ctl"><label for="pxe-cols">每列格數</label><input id="pxe-cols" type="range" min="1" max="16" value="8"><output id="pxe-colso">8</output><label for="pxe-pad">格子間距</label><input id="pxe-pad" type="range" min="0" max="8" value="0"><output id="pxe-pado">0px</output></div>
+        <div class="chips"><button class="chip" id="pxe-json" type="button" aria-pressed="true">一起輸出 JSON</button></div>
+      </section>
+      <section class="sec"><h3>色盤與作品檔</h3>
+        <div class="row left"><button class="btn" id="pxe-gpl" type="button">色盤 .gpl</button><button class="btn" id="pxe-lum" type="button">作品檔 .lumina</button></div>
+      </section>
+      <p class="msg" id="pxe-msg" role="status"></p>
+      <div class="row"><button class="btn go" id="pxe-close" type="button">完成</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="pop" id="pop" hidden role="menu"></div>
+<div class="gtoast" id="gtoast" role="status" aria-live="polite"></div>
+
+
+<div class="viewer" id="cwd" role="dialog" aria-modal="true" aria-labelledby="cwt">
+  <div class="win dlg" style="--c1:#ff8fbe;--c2:#ffd978">
+    <div class="bar"><b id="cwt">色輪</b></div>
+    <div class="body">
+      <div class="cwwrap" id="cwwrap"><canvas id="cwc" width="480" height="480" aria-label="色輪：拖曳選顏色，越外圈越鮮豔"></canvas><span class="cwdot" id="cwdot"></span></div>
+      <div class="ctl"><label for="cwv">亮度</label><input id="cwv" class="cwv" type="range" min="0" max="100" value="100"><output id="cwvo">100</output></div>
+      <div class="row"><div class="cwprev" aria-hidden="true"><span id="cwold"></span><span id="cwnew"></span></div><label class="field" style="flex:1 1 120px">色碼<input id="cwhex" type="text" maxlength="7" autocomplete="off" spellcheck="false"></label></div>
+      <div class="cwpal" id="cwpal" role="group" aria-label="常用顏色"></div>
+      <div class="row"><button class="btn" id="cwcancel" type="button">取消</button><button class="btn go" id="cwok" type="button">用這個顏色</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="viewer" id="setd" role="dialog" aria-modal="true" aria-labelledby="sett">
+  <div class="win dlg" style="--c1:#6f9bf0;--c2:#b9a2f5">
+    <div class="bar"><b id="sett">設定</b></div>
+    <div class="body">
+      <section class="sec" aria-labelledby="s-canvas"><h3 id="s-canvas">畫布大小</h3>
+        <div class="szlist" id="szlist" role="group" aria-label="常用尺寸"></div>
+        <div class="cust"><label class="field">寬<input id="cwi" type="number" min="200" max="2000" step="10" inputmode="numeric"></label><span aria-hidden="true">×</span><label class="field">高<input id="chi" type="number" min="200" max="2000" step="10" inputmode="numeric"></label><button class="btn" id="capply" type="button">套用</button></div>
+        <div class="field">改尺寸時，已經畫好的內容<div class="seg" id="rsmode" role="group" aria-label="改尺寸時的內容"></div></div>
+        <p class="note" id="szmsg" role="status"></p>
+      </section>
+      <section class="sec" aria-labelledby="s-bg"><h3 id="s-bg">背景</h3>
+        <label class="field">畫布底色<select id="wbg"><option value="white">白色</option><option value="cream">奶油</option><option value="grid">方格紙</option><option value="dots">點點紙</option><option value="lined">橫線紙</option><option value="kraft">牛皮紙</option><option value="pink">草莓粉</option><option value="mint">薄荷</option><option value="night">夜空</option><option value="black">黑色</option><option value="none">透明</option></select></label>
+      </section>
+      <section class="sec" aria-labelledby="s-wig"><h3 id="s-wig">抖動</h3>
+        <div class="ctl">
+          <label for="wamp">抖動幅度</label><input id="wamp" type="range" min="0" max="10" value="5"><output id="wampo">5</output>
+          <label for="wboil">抖動速度</label><input id="wboil" type="range" min="2" max="16" value="8"><output id="wboilo">8</output>
+        </div>
+        <div class="field">抖動格數（每條線輪流換幾種樣子）<div class="seg" id="frs" role="group" aria-label="抖動格數"></div></div>
+        <div class="row"><button class="btn" id="wboiltog" type="button" aria-pressed="true">畫面會抖：開</button></div>
+        <p class="note">抖動幅度只影響之後畫的線。單一支筆要不要抖，在右邊「目前的筆」切換。</p>
+      </section>
+      <section class="sec" aria-labelledby="s-onion"><h3 id="s-onion">洋蔥皮</h3>
+        <div class="row"><button class="btn" id="wonion2" type="button">洋蔥皮顏色和範圍…</button></div>
+      </section>
+      <section class="sec" aria-labelledby="s-pen"><h3 id="s-pen">觸控筆</h3>
+        <div class="row"><button class="btn" id="wpress" type="button" aria-pressed="true">壓感：開</button><button class="btn" id="wpenonly" type="button" aria-pressed="false">只用觸控筆畫：關</button></div>
+        <p class="note">壓感要用 Apple Pencil 等觸控筆，越用力線越粗。「只用觸控筆畫」打開後，手掌碰到畫面不會畫線；手指兩指點一下＝復原，三指點一下＝重做。第一次用觸控筆畫時會自動打開。</p>
+      </section>
+      <section class="sec" aria-labelledby="s-exp"><h3 id="s-exp">匯出</h3>
+        <div class="row"><button class="btn" id="wgifhq" type="button" aria-pressed="false">GIF 用原尺寸</button></div>
+      </section>
+      <section class="sec" aria-labelledby="s-doc"><h3 id="s-doc">作品</h3>
+        <div class="row"><button class="btn" id="wnew" type="button">回作品庫開新作品</button><span class="msg" id="wnewmsg"></span></div>
+      </section>
+      <div class="row"><button class="btn go" id="setok" type="button">完成</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="viewer" id="oniond" role="dialog" aria-modal="true" aria-labelledby="ont">
+  <div class="win dlg" style="--c1:#ff8fbe;--c2:#6f9bf0">
+    <div class="bar"><b id="ont">洋蔥皮</b></div>
+    <div class="body">
+      <p class="note">畫動畫時，淡淡顯示前後幾幀當參考。前面和後面可以用不同顏色。</p>
+      <canvas id="onprev" aria-hidden="true"></canvas>
+      <div class="row"><button class="btn" id="ontog" type="button" aria-pressed="true">洋蔥皮：開</button></div>
+      <div class="field">前面的幀<div class="onrow"><div class="onpal" id="onpp" role="group" aria-label="前面的幀的顏色"></div><input type="color" id="onpc" aria-label="自訂前面的幀的顏色"></div></div>
+      <div class="field">後面的幀<div class="onrow"><div class="onpal" id="onnp" role="group" aria-label="後面的幀的顏色"></div><input type="color" id="onnc" aria-label="自訂後面的幀的顏色"></div></div>
+      <div class="ctl"><label for="onalpha">濃淡</label><input id="onalpha" type="range" min="10" max="80" value="30"><output id="onalphao">30%</output></div>
+      <div class="field">往前看幾幀<div class="seg" id="onback" role="group" aria-label="往前看幾幀"></div></div>
+      <div class="field">往後看幾幀<div class="seg" id="onfwd" role="group" aria-label="往後看幾幀"></div></div>
+      <div class="row"><button class="btn" id="onreset" type="button">恢復預設</button><button class="btn go" id="onok" type="button">完成</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="viewer" id="assistd" role="dialog" aria-modal="true" aria-labelledby="ast">
+  <div class="win dlg" style="--c1:#6f9bf0;--c2:#9fe6ff">
+    <div class="bar"><b id="ast">對稱與尺規</b></div>
+    <div class="body">
+      <section class="sec" id="as-sym" aria-labelledby="as-symh"><h3 id="as-symh">對稱</h3><div class="seg" id="symmode" role="group" aria-label="對稱方式"></div><div class="field" id="symnrow">份數<div class="seg" id="symn" role="group" aria-label="份數"></div></div><p class="note">畫一筆，會同時畫出對稱的線。藍色虛線是對稱軸，中心在畫布正中間。</p></section>
+      <section class="sec" id="as-ruler" aria-labelledby="as-rulh"><h3 id="as-rulh">尺規</h3><div class="seg" id="rulmode" role="group" aria-label="尺規"></div><div class="row"><button class="btn" id="rulreset" type="button">尺規回到中間</button></div><p class="note">直線尺：畫出來的線都跟尺平行。同心圓尺：畫正圓。放射尺：線都朝中心，畫集中線。拖曳畫布上的藍色圓點可以移動尺規，直線尺的小圓點可以旋轉。</p></section>
+      <div class="row"><button class="btn go" id="asok" type="button">完成</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="viewer" id="textd" role="dialog" aria-modal="true" aria-labelledby="textt">
+  <div class="win dlg" style="--c1:#ffd978;--c2:#ff8fbe">
+    <div class="bar"><b id="textt">加文字</b></div>
+    <div class="body">
+      <textarea id="tdtext" rows="3" maxlength="500" placeholder="輸入文字，可以換行" aria-label="文字內容"></textarea>
+      <canvas id="tdprev" aria-hidden="true"></canvas>
+      <div class="field">字型<div class="seg" id="tdfont" role="group" aria-label="字型"></div></div>
+      <div class="ctl"><label for="tdsize">大小</label><input id="tdsize" type="range" min="16" max="240" value="64"><output id="tdsizeo">64</output></div>
+      <div class="row"><button class="chip" id="tdwig" type="button" aria-pressed="true">字會抖</button><span class="tdc">顏色<i id="tdcol"></i></span><button class="chip" id="tdcolbtn" type="button">換成目前的顏色</button></div>
+      <div class="row"><button class="btn" id="tddel" type="button" hidden>刪除這段字</button><button class="btn" id="tdcancel" type="button">取消</button><button class="btn go" id="tdok" type="button">放上去</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="viewer" id="fxd" role="dialog" aria-modal="true" aria-labelledby="fxt">
+  <div class="win dlg" style="--c1:#a98bf0;--c2:#6f9bf0">
+    <div class="bar"><b id="fxt">濾鏡</b></div>
+    <div class="body">
+      <p class="note">濾鏡套在整個圖層上，隨時可以改回來，線條照樣會抖。描邊可以做出貼紙的白邊。</p>
+      <div class="ctl" id="fxsliders"></div>
+      <div class="field">描邊顏色<div class="onpal" id="fxolc" role="group" aria-label="描邊顏色"></div></div>
+      <div class="field">陰影顏色<div class="onpal" id="fxshc" role="group" aria-label="陰影顏色"></div></div>
+      <div class="row"><button class="btn" id="fxreset" type="button">全部清掉</button><button class="btn go" id="fxok" type="button">完成</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="viewer" id="bstd" role="dialog" aria-modal="true" aria-labelledby="bst">
+  <div class="win dlg wdlg" style="--c1:#2b3252;--c2:#a98bf0">
+    <div class="bar"><b id="bst">筆刷工作室</b></div>
+    <div class="body">
+      <div class="bsrow"><label class="field">名稱<input id="bsname" type="text" maxlength="16" autocomplete="off"></label><button class="chip" id="bsfav" type="button" aria-pressed="false">☆ 收藏</button></div>
+      <div id="bsnone" hidden><p class="note">這支筆的形狀是程式畫出來的特效，參數固定，只能調粗細、不透明和抖動。可以用專業筆刷引擎做一支相似、每個參數都能調的自訂筆。</p><div class="row"><button class="btn go" id="bsmake" type="button">做一支可以調的自訂筆</button></div></div>
+      <div id="bsedit">
+        <canvas id="bspad" aria-label="試畫區：在這裡畫畫看"></canvas>
+        <div class="row"><span class="note" style="flex:1">上面是試畫區，可以直接畫，觸控筆有壓感。粗細和顏色用目前的設定。</span><button class="btn" id="bsclear" type="button">清除試畫</button></div>
+        <div id="bssliders" class="bss"></div>
+      </div>
+      <div class="row"><button class="btn" id="bssave" type="button">另存成新筆刷</button><button class="btn" id="bsreset" type="button">恢復原始設定</button><button class="btn" id="bsdel" type="button" hidden>刪除這支筆</button><button class="btn go" id="bsok" type="button">完成</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="viewer" id="expd" role="dialog" aria-modal="true" aria-labelledby="expt">
+  <div class="win dlg" style="--c1:#2b3252;--c2:#ff8fbe">
+    <div class="bar"><b id="expt">匯出</b></div>
+    <div class="body">
+      <p class="note" id="xinfo"></p>
+      <div class="row"><button class="btn go" id="xgif" type="button">做成 GIF 動畫</button><button class="btn" id="xpng" type="button">存這一幀 PNG</button></div>
+      <p class="msg" id="xmsg" role="status"></p>
+      <div class="row"><button class="btn" id="xclose" type="button">關閉</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="pv" id="pv" hidden><div class="bar" style="--c1:#ff8fbe;--c2:#9fd4ff"><b id="pvname"></b></div><canvas id="pvc" aria-hidden="true"></canvas><p id="pvdesc"></p></div>
+
+<!-- 商城筆刷（粉彩、奶油水彩、星塵光筆、厚塗油彩）的畫法與試用／購買狀態：和商城共用 -->
+<script src="brush-engine.js?v=20261202b"></script>
 <script src="brush-trial.js?v=20261202a"></script>
-<script src="paint.js?v=20261202a"></script>
+<script src="lumina/lumina.js?v=20261206a"></script>
+<script src="lumina/lumina-warmth.js?v=20261206a"></script>
 </body>
 </html>

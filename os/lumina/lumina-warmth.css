@@ -1,0 +1,30 @@
+/* 流光畫室 × 餘溫：返回鈕、商城筆刷的標籤與試用／購買面板（畫面本身的樣式在 lumina.css） */
+
+/* 作品庫左上角的返回 */
+.wm-back{flex:none;width:40px;height:40px;margin-right:-4px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wm-back svg,.wm-tbback svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.wm-back:active,.wm-tbback:active{transform:scale(.94)}
+
+/* 平板桌面的返回：放在狀態列最左邊（狀態列本身不接觸控，只有這顆接） */
+.wm-tbback{pointer-events:auto;flex:none;width:30px;height:30px;margin:0 6px 0 -8px;display:grid;place-items:center;border:0;border-radius:50%;background:color-mix(in srgb,var(--tb-card,#fff) 80%,transparent);color:var(--tb-ink,#2b2b33);box-shadow:0 1px 6px rgba(0,0,0,.08);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wm-tbback svg{width:16px;height:16px}
+.tbstatus>.tbtime{margin-right:auto}
+
+/* 商城筆刷卡片：右上角的價錢／已擁有／試用到幾點 */
+.pen .wm-tag{position:absolute;top:4px;right:5px;z-index:2;padding:2px 7px;border-radius:999px;font:700 10.5px/1.35 var(--font);letter-spacing:.02em;background:rgba(43,50,82,.82);color:#fff;pointer-events:none}
+.pen.wm-locked .art{opacity:.55;filter:grayscale(.35)}
+.pen.wm-locked .wm-tag{background:linear-gradient(120deg,#f6ebd0,#d9b77a);color:#3a2a10}
+
+/* 試用／購買面板 */
+.wm-lockdlg{width:min(420px,100%)}
+.wm-lock .wm-sub{margin:0;font-size:13px;color:var(--muted);line-height:1.6}
+.wm-lock .wm-big{display:block;width:100%;height:120px;border-radius:16px;background:#F4EFE4;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)}
+.wm-lock .wm-big.night{background:#141A2A}
+.wm-lock .wm-price{display:flex;align-items:baseline;gap:8px}
+.wm-lock .wm-price b{font-size:30px;line-height:1;font-weight:700;color:var(--acc)}
+.wm-lock .wm-price span{font-size:12px;color:var(--muted)}
+.wm-lock .wm-trial{display:grid}
+.wm-lock .wm-wait{margin:0;font-size:13px;color:var(--muted)}
+.wm-lock .btn.wm-try,.wm-lock .btn.wm-buy{width:100%;min-height:46px;justify-content:center}
+.wm-lock .btn[disabled]{opacity:.5}
+.wm-lock .wm-rules{margin:0;padding-left:18px;font-size:11.5px;line-height:1.9;color:var(--muted)}
