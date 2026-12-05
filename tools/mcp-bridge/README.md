@@ -28,6 +28,22 @@ node tools/mcp-bridge/bridge.mjs --port 8790 --token 自己取一組字 -- <啟�
 | `meituan/MT-Paotui-For-Client` | 美團官方的**跑腿 Agent Skill**（`SKILL.md`＋`paotui.js`），不是 MCP Server | — | 餘溫接不到。要中國大陸的安全備案與企業對接 |
 | `NetEase/skills` | 網易雲音樂官方的 **Skill**，要 `@music163/ncm-cli` 與開發者對接 | — | 餘溫接不到 |
 
+## 微信、QQ（2026-12-05 讀過原始碼，沒有執行）
+
+| 倉庫 | 是什麼 | 傳輸 | 平台 | 餘溫怎麼接 |
+| --- | --- | --- | --- | --- |
+| `Howardzhangdqs/mcp-wechat-server`（MIT，**推薦**） | 微信 iLink Bot：掃碼登入、拉新訊息、傳文字、「正在輸入」；6 個工具 | stdio（`bunx mcp-wechat-server`，要 Bun） | Windows／macOS／Linux | `services.mjs wechat-ilink`（埠 8793），標成「自己接（非官方）」 |
+| `1052666/WeChat-MCP-Server`（MIT） | 操作電腦版微信視窗傳文字；2 個工具。作者寫明中文可能亂碼 | stdio（逐行 JSON） | **只限 Windows** | `services.mjs wechat-win`（埠 8794），`WARMTH_WECHAT_DIR` |
+| `panxingfeng/mcp_server_wechat`（MIT） | pywechat127 操作電腦版微信：讀某天聊天記錄、傳訊息、群發；4 個工具 | stdio（另有 SSE／HTTP 版：聽 0.0.0.0、沒有驗證，不要用） | **只限 Windows** | `services.mjs wechat-pyw`（埠 8795），`WARMTH_WECHAT_HISTORY` |
+| `mouse114514/Xadeus-QQ-MCP`（MIT） | 經 NapCat（OneBot v11）操作你自己的 QQ：讀訊息、傳文字／圖片／語音／檔案、群管理、喚醒規則、定時器；33 個工具 | stdio（FastMCP） | NapCat ＋ Python 3.11 | `services.mjs qq`（埠 8796）。**一定要 `WARMTH_QQ`**（以 `QQ_OVERRIDE` 傳入；它的 `--qq` 沒作用，沒設會用作者寫死的號碼） |
+| `shuakami/mcp-qq` | 空的倉庫，沒有程式碼 | — | — | 沒有列進工具市集 |
+
+這幾台都是**社群寫的、非官方**，用你自己的帳號：有被微信／QQ 限制、凍結或封號的風險，建議用小號。
+權限：讀訊息算「讀取帳號資料」；傳出去（文字、圖片、語音、檔案、群公告、收回）與群組管理（禁言、踢人、改群名片）
+算「發文與傳訊息」，**每一次都要你確認，確認卡寫出傳給誰／對誰做**；登入、登出、掃碼、QQ 的喚醒規則與定時器只有你自己能用（角色一律 L0）。
+QQ `send_message` 固定 `wait_reply=false`、`wait_for_reply` 最多等 20 秒、微信 iLink `get_messages` 固定 `wait=false`：不然轉送會一直等。
+分類照 `fixtures/` 裡抄下來的工具名與說明測過：`node tools/mcp-bridge/classify.test.mjs`。
+
 ## 抖音兩台、美團那台
 
 這三台是社群寫的，**不是官方介面**：它們用的是你自己的登入狀態（抖音 Cookie、掃碼登入的瀏覽器、
@@ -35,7 +51,7 @@ node tools/mcp-bridge/bridge.mjs --port 8790 --token 自己取一組字 -- <啟�
 
 1. **登入永遠是你自己做一次。** 餘溫不碰 CAPTCHA、不碰簡訊驗證、不碰任何登入驗證。
 2. **在服務清單裡標成「自己接（非官方）」**，和官方 API 分得清清楚楚，說明裡寫明它用的是你自己的登入狀態。
-3. **權限照舊。** 發抖音私信算「公開發文」，開了權限也**每一次都要你點頭**；
+3. **權限照舊。** 發抖音私信算「發文與傳訊息」，開了權限也**每一次都要你點頭**；
    美團的加購物車、點擊、滑動算「建立購物車」，要你自己打開那一項；
    真的下單與付款餘溫不做，你在美團 App 裡自己完成。
 

@@ -117,6 +117,11 @@
       { n: 'bilibili', u: 'https://www.bilibili.com/', s: 'ready', w: '已經能用：一起看可以嵌入播放、讀公開的簡介與彈幕', go: 'Watch.html' },
       { n: '小紅書', u: 'https://www.xiaohongshu.com/', s: 'jump', w: '沒有公開的內容介面' }
     ] },
+    // 通訊：官方都沒有給個人的聊天介面。下面兩個都是社群寫的 MCP Server，用你自己的帳號登入（有被限制、凍結的風險）
+    { k: 'chat', n: '通訊', d: '讀訊息、傳訊息、群組（社群寫的，用你自己的帳號）', items: [
+      { n: '微信', u: 'https://weixin.qq.com/', s: 'self', w: '官方沒有給個人的聊天介面。社群的 MCP Server：iLink Bot（跨平台，推薦），或操作電腦版微信視窗的兩台（只限 Windows）。傳訊息每一次都要你確認；有被微信限制或封號的風險', k: 'wechat', mk: 'wxi' },
+      { n: 'QQ', u: 'https://im.qq.com/', s: 'self', w: '官方沒有給個人的聊天介面。社群的 Xadeus-QQ-MCP 經 NapCat（OneBot v11）用你自己的 QQ：讀訊息、傳訊息、群組管理。傳出去與群組管理每一次都要你確認；有被凍結的風險', k: 'qq', mk: 'qq' }
+    ] },
     { k: 'shop', n: '電商購物', d: '商品搜尋、比價、購物車、物流追蹤', items: [
       { n: '淘寶', u: 'https://www.taobao.com/', s: 'oauth', w: '淘寶開放平台要企業資質與類目權限' },
       { n: '京東', u: 'https://www.jd.com/', s: 'oauth', w: '宙斯開放平台要企業資質' },
@@ -158,7 +163,21 @@
       ['自己登入一次', '前者要把你自己的抖音 Cookie 存成 cookies.txt；後者第一次啟動會叫你用手機掃碼。這一步餘溫不插手'],
       ['包成 HTTP', '它們都是 stdio 的，瀏覽器碰不到：用 tools/mcp-bridge/bridge.mjs 包起來，記得加 --token'],
       ['開一條 HTTPS 通道', 'Cloudflare Tunnel 或 ngrok 之類，拿到一個 https 網址'],
-      ['加進來', '把那個網址和 token 填進「MCP Server」。發私信屬於「公開發文」，每一次都還是要你點頭']
+      ['加進來', '把那個網址和 token 填進「MCP Server」。發私信屬於「發文與傳訊息」，每一次都還是要你點頭']
+    ],
+    wechat: [
+      ['挑一台', 'iLink Bot（Howardzhangdqs/mcp-wechat-server，Windows／macOS／Linux 都行，推薦）；或只限 Windows、操作電腦版微信視窗的 1052666／panxingfeng 那兩台。都是社群寫的、非官方，建議用小號'],
+      ['包成 HTTP', 'node tools/mcp-bridge/services.mjs wechat-ilink --token 自己取一組字（要先裝 Bun；另外兩台是 wechat-win、wechat-pyw）'],
+      ['開一條 HTTPS 通道', 'Cloudflare Tunnel 或 ngrok 之類，拿到一個 https 網址（在同一台電腦上用可以直連 http://localhost）'],
+      ['加進來', '到工具市集「微信（iLink Bot）」一鍵帶入，Bearer Token 填同一組 token，按「測連線」'],
+      ['自己登入一次', '在「自動化」新增一步 login_qrcode 執行（只有你自己能用，會先問你），打開電腦上的 ~/.mcp-wechat-server/qrcode.png 用微信掃，再跑一次 check_qrcode_status。對方要先傳一則訊息給這個 Bot，TA 才回得了']
+    ],
+    qq: [
+      ['裝 NapCat', 'NapCatQQ（第三方的 QQ 協定端），開 OneBot v11：HTTP 3000、WebSocket 3001，用你自己的 QQ 掃碼登入。建議用小號；這一步餘溫不插手'],
+      ['裝 Server', 'clone mouse114514/Xadeus-QQ-MCP，在那個資料夾跑 uv venv、uv sync（Python 3.11 以上）'],
+      ['包成 HTTP', '設 WARMTH_QQ_DIR＝那個資料夾、WARMTH_QQ＝你登入 NapCat 的 QQ 號（沒設不讓它啟動），再跑 node tools/mcp-bridge/services.mjs qq --token 自己取一組字'],
+      ['開一條 HTTPS 通道', 'Cloudflare Tunnel 或 ngrok 之類，拿到一個 https 網址（在同一台電腦上用可以直連 http://localhost）'],
+      ['加進來', '到工具市集「QQ（NapCat）」一鍵帶入，Bearer Token 填同一組 token。傳訊息、群組管理每一次都要你點頭；喚醒規則、定時器只有你自己能用']
     ],
     meituan: [
       ['裝起來', 'LewisChen1219/Meituan-Mcp-Server-WIP（找店、滑動、進店、加購物車，4 個工具）。作者自己標 Beta，結算還沒做'],
@@ -193,6 +212,7 @@
   /* ---------- 領域（星圖上的星座） ---------- */
   var DOMS = [
     { k: 'mobile', z: '手機', d: '手機授權操作、應用啟動、通知管理' },
+    { k: 'chat', z: '通訊', d: '微信、QQ、私信：讀訊息、傳訊息、群組' },
     { k: 'browser', z: '網頁', d: '網頁搜尋、內容閱讀、表單填寫' },
     { k: 'food', z: '外賣', d: '餐廳搜尋、菜單、購物車、訂單' },
     { k: 'travel', z: '出行', d: '地圖、路線、交通、旅行安排' },
@@ -212,6 +232,7 @@
     { k: 'all', n: '全部' },
     { k: 'life', n: '生活服務', doms: ['food', 'travel', 'weather', 'shopping', 'home'] },
     { k: 'media', n: '影音娛樂', doms: ['music', 'video', 'creative'] },
+    { k: 'chat', n: '通訊社群', doms: ['chat'] },
     { k: 'work', n: '效率工具', doms: ['calendar', 'file', 'browser', 'auto'] },
     { k: 'device', n: '設備控制', doms: ['mobile', 'home'] },
     { k: 'dev', n: '開發工具', doms: ['file', 'browser', 'auto'] },
@@ -236,7 +257,13 @@
     { id: 'bili2', n: 'bilibili（aimoyuhub）', dom: 'video', kind: 'self', src: 'https://github.com/aimoyuhub/bilibili-mcp', tr: 'Streamable HTTP（本機 http://localhost:18666/mcp，已開 CORS）', cred: '你自己的 B 站登入（bilibili-login 開瀏覽器掃碼，存成 cookies）', how: '社群／非官方，Go 寫的，MIT。自己開 HTTP 端點，瀏覽器可以直連本機。14 個工具：影片資訊、串流、下載、使用者影片、點讚、投幣、收藏、關注、留言、回覆、多帳號切換。它沒有任何驗證，只能聽 localhost，千萬不要用通道開到網路上。點讚、投幣、留言等每一次都要你確認。', preset: { name: 'bilibili（aimoyuhub 本機）', dom: 'video', transport: 'http', via: 'direct', url: 'http://localhost:18666/mcp', authType: 'none' }, match: /18666|aimoyu/i },
     { id: 'wbili', n: 'bilibili 公開資料（餘溫後端）', dom: 'video', kind: 'builtin', src: '', tr: '餘溫自己的 Supabase 函式（bili、b23）', cred: '不用登入 B 站、不用金鑰', how: '經由餘溫自己的後端，不是 MCP Server：讀公開的影片資訊、CC 字幕、彈幕，解析 b23.tv 短網址。只讀，不留言、不按讚。要先部署 supabase/functions/bili 和 b23，沒部署就是「未連接」。', builtin: 'warmth-bili' },
     { id: 'dy', n: '抖音（唯讀）', dom: 'video', kind: 'self', how: 'hhy5562877/douyin_mcp，stdio，要經 tools/mcp-bridge 橋接。用你自己的 Cookie，8 個工具全部唯讀。非官方。', match: /douyin|抖音/i },
-    { id: 'dym', n: '抖音私信', dom: 'mobile', kind: 'self', how: 'Lozzi1910/Douyin-mcp，stdio，經橋接。你自己掃碼登入。發私信算「公開發文」，每一次都要你確認。非官方。', match: /douyin.*(dm|msg)|私信/i },
+    // 通訊（2026-12-05 照倉庫原始碼讀過；程式碼沒有複製進餘溫，只放連結與接法）。
+    // 都是社群寫的、非官方，用你自己的帳號登入：有被平台限制、凍結或封號的風險。shuakami/mcp-qq 目前是空倉庫，沒有列。
+    { id: 'wxi', n: '微信（iLink Bot）', dom: 'chat', kind: 'self', src: 'https://github.com/Howardzhangdqs/mcp-wechat-server', tr: 'STDIO → 本機橋接器（bunx mcp-wechat-server）', cred: '你自己用微信掃碼登入（login_qrcode）；Bot Token 存在你電腦的 ~/.mcp-wechat-server/account.json', os: 'Windows／macOS／Linux，要 Bun 1.0 以上', warn: '社群寫的、非官方，走微信 iLink Bot 的介面；有被微信限制或封號的風險，建議用小號。對方要先傳一則訊息給這個 Bot，它才回得了。get_messages 固定 wait=false，不會一直等。', how: '推薦：不用開電腦版微信。TypeScript，MIT，6 個工具：登入 QR code、確認掃碼、登出、拉新訊息、傳文字、「正在輸入」。登入、掃碼、登出只有你自己能用；傳文字和「正在輸入」每一次都要你確認。用 tools/mcp-bridge/services.mjs wechat-ilink 啟動。', preset: { name: '微信 iLink（本機橋接）', dom: 'chat', transport: 'http', via: 'direct', url: 'http://localhost:8793/mcp', authType: 'bearer' }, match: /^(?!.*(localhost:879[45]|pywechat|mcp_server_wechat|wechat-mcp-server|電腦版|电脑版)).*(wechat|weixin|微信)/i },
+    { id: 'wxw', n: '微信電腦版（視窗自動化）', dom: 'chat', kind: 'self', src: 'https://github.com/1052666/WeChat-MCP-Server', tr: 'STDIO → 本機橋接器（python src/mcp_server.py）', cred: '已經登入的電腦版微信（它直接操作你的微信視窗）', os: '只限 Windows 10／11', warn: '社群寫的、非官方，是操作微信視窗的 UI 自動化：跑的時候別動滑鼠鍵盤；作者寫明中文訊息可能變亂碼。有被微信限制的風險。', how: 'Python，MIT，2 個工具：傳文字給聯絡人或群、過幾秒再傳。每一次都要你確認，確認時寫出傳給誰。用 tools/mcp-bridge/services.mjs wechat-win 啟動（WARMTH_WECHAT_DIR＝你 clone 的資料夾）。', preset: { name: '微信電腦版（本機橋接）', dom: 'chat', transport: 'http', via: 'direct', url: 'http://localhost:8794/mcp', authType: 'bearer' }, match: /localhost:8794|wechat-mcp-server/i },
+    { id: 'wxp', n: '微信電腦版（pywechat）', dom: 'chat', kind: 'self', src: 'https://github.com/panxingfeng/mcp_server_wechat', tr: 'STDIO → 本機橋接器（python -m mcp_server_wechat）', cred: '已經登入的電腦版微信（pywechat127 操作你的微信視窗）', os: '只限 Windows', warn: '社群寫的、非官方，UI 自動化，有被微信限制的風險。只用 stdio 版：它另外附的 SSE／HTTP 版聽 0.0.0.0，而且沒有任何驗證。群發每一次都要你確認，確認時列出每一個收件人。', how: 'Python，MIT，4 個工具：讀某一天的聊天記錄、傳一則、連傳幾則、群發給好幾個好友。讀聊天記錄算「讀取帳號資料」。pip install mcp_server_wechat，用 tools/mcp-bridge/services.mjs wechat-pyw 啟動（WARMTH_WECHAT_HISTORY＝聊天記錄存哪裡，你自己選）。', preset: { name: '微信電腦版 pywechat（本機橋接）', dom: 'chat', transport: 'http', via: 'direct', url: 'http://localhost:8795/mcp', authType: 'bearer' }, match: /localhost:8795|pywechat|mcp_server_wechat/i },
+    { id: 'qq', n: 'QQ（NapCat）', dom: 'chat', kind: 'self', src: 'https://github.com/mouse114514/Xadeus-QQ-MCP', tr: 'STDIO → 本機橋接器', cred: 'NapCat 登入你自己的 QQ（掃碼）', os: 'Windows／macOS／Linux（NapCat，加上 Python 3.11 以上）', warn: '社群寫的、非官方（NapCat 是第三方的 QQ 協定端），有被 QQ 限制或凍結的風險，建議用小號。一定要設 WARMTH_QQ：沒設的話它會用作者寫死的號碼，services.mjs 不讓它啟動。send_message 固定 wait_reply=false，wait_for_reply 最多等 20 秒。', how: 'Python FastMCP，MIT，33 個工具：讀群／好友清單與最近訊息、傳文字／圖片／語音／檔案、群公告、收回、禁言、踢人、改群名片、喚醒規則、定時器。傳出去與群組管理每一次都要你確認，確認時寫出對象；喚醒規則與定時器只有你自己能用。用 tools/mcp-bridge/services.mjs qq 啟動。', preset: { name: 'QQ（NapCat 本機橋接）', dom: 'chat', transport: 'http', via: 'direct', url: 'http://localhost:8796/mcp', authType: 'bearer' }, match: /napcat|onebot|xadeus|localhost:8796|qq[\s_-]*(agent|mcp|bot)|^qq(?![\s_-]*(music|音樂|音乐|mail|郵箱|邮箱))(\s|[（(]|$)/i },
+    { id: 'dym', n: '抖音私信', dom: 'chat', kind: 'self', how: 'Lozzi1910/Douyin-mcp，stdio，經橋接。你自己掃碼登入。發私信算「發文與傳訊息」，每一次都要你確認。非官方。', match: /douyin.*(dm|msg)|私信/i },
     { id: 'ncm', n: '網易雲音樂', dom: 'music', kind: 'server', how: 'music-server/ 的 MCP 端點（部署到 Render 後，網址是 /mcp/<MUSIC_SECRET>）。搜歌、收歌、批注、播放器控制。要你自己部署並填 MUSIC_U。', match: /music|ncm|網易|网易/i },
     { id: 'amap', n: '高德地圖', dom: 'travel', kind: 'server', how: '高德有公開的 Web 服務 API（要自己申請 key），路線與地點查詢可以接成 MCP；叫車不行。', match: /amap|高德/i },
     { id: 'ride', n: 'Uber／Grab 叫車', dom: 'travel', kind: 'none', how: 'Uber、Grab 的叫車介面只給簽約合作夥伴，個人開發者現在拿不到。中國大陸可以用上面的滴滴官方 MCP。' },
@@ -780,8 +807,9 @@
         return '<article class="cn-mk" id="mk-' + m.id + '"><header><span class="cn-ti">' + svg(IC.star) + '</span><div><b>' + esc(m.n) + '</b><small>' + esc(d.z) + '</small></div>' +
           '<button type="button" class="cn-fav' + (on ? ' on' : '') + '" data-a="fav" data-fav="' + m.id + '" aria-pressed="' + on + '" aria-label="收藏「' + esc(m.n) + '」">' + svg(IC.heart) + '</button></header>' +
           '<p>' + esc(m.how) + '</p>' +
-          (m.tr || m.cred || m.src ? '<dl class="cn-dl">' + (origin ? '<dt>來源</dt><dd>' + esc(origin) + '</dd>' : '') + (m.tr ? '<dt>傳輸</dt><dd>' + esc(m.tr) + '</dd>' : '') + (m.cred ? '<dt>憑證</dt><dd>' + esc(m.cred) + '</dd>' : '') +
+          (m.tr || m.cred || m.src ? '<dl class="cn-dl">' + (origin ? '<dt>來源</dt><dd>' + esc(origin) + '</dd>' : '') + (m.tr ? '<dt>傳輸</dt><dd>' + esc(m.tr) + '</dd>' : '') + (m.cred ? '<dt>憑證</dt><dd>' + esc(m.cred) + '</dd>' : '') + (m.os ? '<dt>平台</dt><dd>' + esc(m.os) + '</dd>' : '') +
             (m.src ? '<dt>倉庫</dt><dd><a href="' + esc(m.src) + '" target="_blank" rel="noopener noreferrer">' + esc(m.src.replace(/^https:\/\/github\.com\//, '')) + '</a></dd>' : '') + '</dl>' : '') +
+          (m.warn ? '<p class="cn-mkwarn">' + svg(IC.shield) + esc(m.warn) + '</p>' : '') +
           '<footer><span class="cn-tag ' + badge[1] + '">' + esc(badge[0]) + '</span>' +
           (m.builtin ? '<button type="button" class="cn-mini" data-a="srv" data-sid="' + m.builtin + '">' + svg(IC.eye) + '看工具</button>' :
            m.kind === 'server' || m.kind === 'self' || m.kind === 'official' ? '<button type="button" class="cn-mini go" data-a="mk-add" data-id="' + m.id + '">' + svg(IC.plus) + (m.preset ? '一鍵新增' : '加進來') + '</button>' : m.kind === 'device' ? '<button type="button" class="cn-mini" data-a="go-phone">' + svg(IC.ext) + '打開</button>' : '') +

@@ -251,6 +251,8 @@
 .cn-mk header b { display: block; font-size: 15.5px; }
 .cn-mk header small { display: block; font-size: 12.5px; color: var(--wk-ink-2); }
 .cn-mk > p { margin-top: 10px; font-size: 13.5px; line-height: 1.7; color: var(--wk-ink-2); }
+.cn-mk > p.cn-mkwarn { display: block; margin-top: 10px; padding: 9px 11px; border-radius: 12px; background: color-mix(in srgb, var(--wk-warn) 10%, transparent); color: var(--wk-ink); font-size: 12.5px; line-height: 1.65; }
+.cn-mkwarn svg { width: 14px; height: 14px; margin-right: 5px; vertical-align: -2px; color: var(--wk-warn); }
 .cn-mk footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 14px; }
 .cn-fav { position: relative; width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; color: var(--wk-ink-3); }
 .cn-fav::after { content: ""; position: absolute; inset: -4px; }

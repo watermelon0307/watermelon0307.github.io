@@ -205,7 +205,7 @@
 
 - `Connect.html`＋`connect.js`／`connect.css`／`mcp.js`／`mcp-cards.js`：**萬物互聯（MCP 工作台）**。讓 TA 透過 MCP 去做現實裡的事。
   2026-12 和原本的「MCP 控制中心」合併成一個 App：分頁是 總覽（轉送狀態、三個數字、服務星圖）／服務／外賣／工具市集／MCP Server／工具權限／角色權限／自動化／任務與紀錄／工具卡片，
-  網址 `#分頁`（深一層 `#mcp/<Server id>`、`#market/<項目 id>`、`#hub/<服務名>`、`#food/<地區>`）。`MCP.html` 只剩轉址（帶著 `?查詢` 和 `#分頁`，舊分頁名 `#overview #dev #logs #eats` 也認得）；
+  網址 `#分頁`（深一層 `#mcp/<Server id>`、`#market/<項目 id>`、`#hub/<服務名>`、`#food/<地區>`）。微信、QQ、抖音私信在「通訊」（領域 `chat`、市集分類「通訊社群」）。`MCP.html` 只剩轉址（帶著 `?查詢` 和 `#分頁`，舊分頁名 `#overview #dev #logs #eats` 也認得）；
   外殼 `warmth-os.js` 的 `MERGED` 直接把 `MCP` 換成 `Connect`、把 `Eats` 換成 `Connect.html#food`，主畫面舊排版裡的 `mcp`、`eats` 由 `Home.dc.html` 的 `migRetired` 換成萬物互聯（已經擺了就拿掉）。
   **外賣**只在這一頁：美團外賣（社群 MCP `mt`，只到加購物車、不結帳）照實說狀態；各地官方外賣平台（`REGIONS`：cn jp kr us uk sea）只開官網，
   先問「要離開餘溫，打開 X 的官方網站嗎？」、開新分頁、不帶參數或資料；地區記在 `warmth.eats.region`。沒有 Uber Eats、foodpanda，也沒有虛擬外賣。

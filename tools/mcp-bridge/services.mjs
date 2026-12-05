@@ -2,33 +2,51 @@
 // 一次把幾台 stdio 的 MCP Server 用 bridge.mjs 包起來（每台一個埠），讓萬物互聯（MCP 工作台）連得到。
 //
 //   node tools/mcp-bridge/services.mjs meituan bili --token 自己取一組字
+//   node tools/mcp-bridge/services.mjs qq --token 自己取一組字          （要先設 WARMTH_QQ）
 //   node tools/mcp-bridge/services.mjs --list
 //
-// 對方的程式碼不在餘溫的倉庫裡：你要自己 clone 到電腦上，再用環境變數告訴這支程式在哪裡。
+// 對方的程式碼不在餘溫的倉庫裡：你要自己 clone／安裝到電腦上，再用環境變數告訴這支程式在哪裡。
 // 憑證（Cookie、登入狀態）也只放在你自己的環境變數或對方程式自己的檔案裡，不寫進 git。
+// 微信、QQ 這幾台都是社群寫的、非官方：用你自己的帳號登入，有被平台限制或封號的風險，建議用小號。
 // 一步一步的說明：docs/mcp-services.md
 //
 // 環境變數
-//   WARMTH_BRIDGE_TOKEN   橋接器的 token（也可以用 --token）。萬物互聯裡那台 Server 的 Bearer Token 填同一組
-//   WARMTH_PYTHON         要用哪個 python（預設 python3；建議用那台 Server 自己的虛擬環境）
-//   WARMTH_MEITUAN_DIR    你 clone 的 LewisChen1219/Meituan-Mcp-Server-WIP 資料夾
-//   WARMTH_BILI_DIR       你 clone 的 L-Chris/bilibili-mcp 資料夾
+//   WARMTH_BRIDGE_TOKEN     橋接器的 token（也可以用 --token）。萬物互聯裡那台 Server 的 Bearer Token 填同一組
+//   WARMTH_PYTHON           要用哪個 python（預設 python3；建議用那台 Server 自己的虛擬環境）
+//   WARMTH_MEITUAN_DIR      你 clone 的 LewisChen1219/Meituan-Mcp-Server-WIP 資料夾
+//   WARMTH_BILI_DIR         你 clone 的 L-Chris/bilibili-mcp 資料夾
 //   sessdata / bili_jct / buvid3   （選填）B 站 Cookie，L-Chris 那台發評論才需要；原樣傳給它
+//   WARMTH_WECHAT_CMD       （選填）wechat-ilink 怎麼啟動，預設 bunx mcp-wechat-server（例如改成 bun run /你的路徑/src/index.ts）
+//   WARMTH_WECHAT_DIR       wechat-win：你 clone 的 1052666/WeChat-MCP-Server 資料夾（只限 Windows）
+//   WARMTH_WECHAT_HISTORY   wechat-pyw：panxingfeng/mcp_server_wechat 把聊天記錄存到哪個資料夾（只限 Windows）
+//   WARMTH_QQ_DIR           qq：你 clone 的 mouse114514/Xadeus-QQ-MCP 資料夾（裡面有 .venv 就用它的 python）
+//   WARMTH_QQ               qq：你自己登入 NapCat 的那個 QQ 號。一定要設——沒設的話那台 Server 會用作者寫死在程式裡的號碼，
+//                           所以這裡不讓它啟動。會以 QQ_OVERRIDE 傳給它（它的 --qq 參數其實沒有作用）
 
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BRIDGE = join(HERE, 'bridge.mjs');
+const words = (s) => String(s || '').trim().split(/\s+/).filter(Boolean);
 
+// 每一台：
+//   port    橋接器聽哪個埠（http://localhost:<port>/mcp）
+//   dirEnv  要你 clone 的資料夾放在哪個環境變數（沒有＝不用 clone，例如 bunx、pip 裝的套件）
+//   entry   那個資料夾裡一定要有的檔案（用來確認資料夾沒設錯）
+//   os      只能在哪個作業系統跑
+//   cmd(o)  啟動指令；o = { dir, py, env }
+//   env(o)  另外要給那台 Server 的環境變數；回字串＝錯誤，不啟動
 export const SERVICES = {
   meituan: {
     name: '美團外賣（H5 自動化，社群／非官方）',
     repo: 'https://github.com/LewisChen1219/Meituan-Mcp-Server-WIP',
     port: 8791, dirEnv: 'WARMTH_MEITUAN_DIR', entry: 'server.py',
     need: ['auth_meituan.json（先跑 save_auth_meituan.py 手動登入）'],
+    cmd: (o) => [o.py, join(o.dir, 'server.py')],
     check: (dir) => existsSync(join(dir, 'auth_meituan.json')) ? '' : '還沒有 auth_meituan.json：先在那個資料夾跑 python save_auth_meituan.py 登入一次'
   },
   bili: {
@@ -36,30 +54,80 @@ export const SERVICES = {
     repo: 'https://github.com/L-Chris/bilibili-mcp',
     port: 8792, dirEnv: 'WARMTH_BILI_DIR', entry: 'server.py',
     need: ['選填：sessdata、bili_jct、buvid3（發評論才需要）'],
+    cmd: (o) => [o.py, join(o.dir, 'server.py')],
+    check: () => ''
+  },
+  'wechat-ilink': {
+    name: '微信（iLink Bot，Howardzhangdqs/mcp-wechat-server，社群／非官方）',
+    repo: 'https://github.com/Howardzhangdqs/mcp-wechat-server',
+    port: 8793,
+    need: ['Bun 1.0 以上（bunx 會自己從 npm 抓）', '第一次要掃碼登入：在萬物互聯跑 login_qrcode，打開 ~/.mcp-wechat-server/qrcode.png 用微信掃，再跑 check_qrcode_status'],
+    cmd: (o) => (o.env.WARMTH_WECHAT_CMD ? words(o.env.WARMTH_WECHAT_CMD) : ['bunx', 'mcp-wechat-server']),
+    check: () => existsSync(join(homedir(), '.mcp-wechat-server', 'account.json')) ? '' : '還沒登入過：連上之後先在萬物互聯跑 login_qrcode（只有你自己能用），掃碼後再跑 check_qrcode_status'
+  },
+  'wechat-win': {
+    name: '微信電腦版（1052666/WeChat-MCP-Server，社群／非官方，只限 Windows）',
+    repo: 'https://github.com/1052666/WeChat-MCP-Server',
+    port: 8794, dirEnv: 'WARMTH_WECHAT_DIR', entry: join('src', 'mcp_server.py'), os: 'win32',
+    need: ['Windows 10／11、已登入的電腦版微信', 'pip install -r requirements.txt'],
+    cmd: (o) => [o.py, join(o.dir, 'src', 'mcp_server.py')],
+    check: () => '它是操作微信視窗的自動化（不是官方介面）；作者自己寫明中文訊息可能變亂碼'
+  },
+  'wechat-pyw': {
+    name: '微信電腦版（panxingfeng/mcp_server_wechat，社群／非官方，只限 Windows）',
+    repo: 'https://github.com/panxingfeng/mcp_server_wechat',
+    port: 8795, os: 'win32',
+    need: ['Windows、已登入的電腦版微信', 'pip install mcp_server_wechat（會一起裝 pywechat127、pywinauto）', 'WARMTH_WECHAT_HISTORY：聊天記錄存哪個資料夾'],
+    cmd: (o) => [o.py, '-m', 'mcp_server_wechat', '--folder-path=' + resolve(o.env.WARMTH_WECHAT_HISTORY)],
+    env: (o) => (o.env.WARMTH_WECHAT_HISTORY ? {} : '先設定 WARMTH_WECHAT_HISTORY（它讀到的聊天記錄要存在哪個資料夾，你自己選）'),
+    check: () => '用 stdio 版就好：它的 SSE／HTTP 版聽 0.0.0.0 而且沒有任何驗證'
+  },
+  qq: {
+    name: 'QQ（mouse114514/Xadeus-QQ-MCP ＋ NapCat，社群／非官方）',
+    repo: 'https://github.com/mouse114514/Xadeus-QQ-MCP',
+    port: 8796, dirEnv: 'WARMTH_QQ_DIR', entry: join('src', 'qq_agent_mcp', '__main__.py'), venv: true,
+    need: ['NapCat（OneBot v11，HTTP :3000、WebSocket :3001）用你自己的 QQ 掃碼登入', 'Python 3.11 以上，在那個資料夾 uv venv && uv sync', 'WARMTH_QQ：你自己的 QQ 號'],
+    cmd: (o) => [o.py, '-m', 'qq_agent_mcp'],
+    env: (o) => (/^[1-9]\d{4,11}$/.test(String(o.env.WARMTH_QQ || '').trim())
+      ? { QQ_OVERRIDE: String(o.env.WARMTH_QQ).trim() }
+      : '先設定 WARMTH_QQ（你自己登入 NapCat 的那個 QQ 號）。沒設的話那台 Server 會用作者寫死在程式裡的號碼，所以不讓它啟動'),
     check: () => ''
   }
 };
 
+// 資料夾裡有 uv／venv 建好的虛擬環境就用它的 python
+function venvPy(dir) {
+  for (const p of [join(dir, '.venv', 'bin', 'python'), join(dir, '.venv', 'Scripts', 'python.exe')]) if (existsSync(p)) return p;
+  return '';
+}
+
 // 把命令列整理成要啟動的服務（可以單獨測試，不會啟動任何東西）
-export function plan(argv, env) {
+export function plan(argv, env, platform = process.platform) {
   const names = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== '--token');
   const ti = argv.indexOf('--token');
   const token = ti >= 0 ? argv[ti + 1] || '' : env.WARMTH_BRIDGE_TOKEN || '';
-  const py = env.WARMTH_PYTHON || 'python3';
   const out = [], errors = [];
   if (!names.length) errors.push('要指定服務：' + Object.keys(SERVICES).join('、'));
   for (const n of names) {
     const s = SERVICES[n];
     if (!s) { errors.push('不認得「' + n + '」，可用的有：' + Object.keys(SERVICES).join('、')); continue; }
-    const dir = env[s.dirEnv];
-    if (!dir) { errors.push(n + '：先設定 ' + s.dirEnv + '（你 clone ' + s.repo + ' 的資料夾）'); continue; }
-    const abs = resolve(dir);
-    if (!existsSync(join(abs, s.entry))) { errors.push(n + '：' + abs + ' 裡找不到 ' + s.entry); continue; }
+    if (s.os && s.os !== platform) { errors.push(n + '：只能在 Windows 上跑（它操作的是電腦版微信的視窗）'); continue; }
+    let abs = '';
+    if (s.dirEnv) {
+      const dir = env[s.dirEnv];
+      if (!dir) { errors.push(n + '：先設定 ' + s.dirEnv + '（你 clone ' + s.repo + ' 的資料夾）'); continue; }
+      abs = resolve(dir);
+      if (!existsSync(join(abs, s.entry))) { errors.push(n + '：' + abs + ' 裡找不到 ' + s.entry); continue; }
+    }
+    const py = env.WARMTH_PYTHON || (s.venv && abs && venvPy(abs)) || 'python3';
+    const o = { dir: abs, py, env };
+    const extra = s.env ? s.env(o) : {};
+    if (typeof extra === 'string') { errors.push(n + '：' + extra); continue; }
     const warn = s.check(abs);
     const args = [BRIDGE, '--port', String(s.port)];
     if (token) args.push('--token', token);
-    args.push('--', py, join(abs, s.entry));
-    out.push({ key: n, name: s.name, port: s.port, cwd: abs, args, warn, url: 'http://localhost:' + s.port + '/mcp' });
+    args.push('--', ...s.cmd(o));
+    out.push({ key: n, name: s.name, port: s.port, cwd: abs || process.cwd(), args, env: extra, warn, url: 'http://localhost:' + s.port + '/mcp' });
   }
   if (!token) errors.push('沒有 token：用 --token 或 WARMTH_BRIDGE_TOKEN 設一組（萬物互聯裡那台 Server 的 Bearer Token 填同一組）');
   return { list: out, errors, token: !!token };
@@ -68,14 +136,14 @@ export function plan(argv, env) {
 function main() {
   const argv = process.argv.slice(2);
   if (argv.includes('--list')) {
-    for (const [k, s] of Object.entries(SERVICES)) console.log(`${k.padEnd(8)} ${s.name}\n         埠 ${s.port} · ${s.dirEnv} · ${s.repo}\n         需要：${s.need.join('、')}`);
+    for (const [k, s] of Object.entries(SERVICES)) console.log(`${k.padEnd(13)} ${s.name}\n              埠 ${s.port}${s.dirEnv ? ' · ' + s.dirEnv : ''} · ${s.repo}\n              需要：${s.need.join('、')}`);
     return;
   }
   const p = plan(argv, process.env);
   if (p.errors.length) { p.errors.forEach((e) => console.error('✗ ' + e)); process.exit(2); }
   for (const s of p.list) {
     if (s.warn) console.error('! ' + s.key + '：' + s.warn);
-    const child = spawn(process.execPath, s.args, { cwd: s.cwd, stdio: ['ignore', 'inherit', 'inherit'], env: process.env });
+    const child = spawn(process.execPath, s.args, { cwd: s.cwd, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, ...s.env } });
     child.on('exit', (code) => console.error(`${s.key} 結束了（${code}）`));
     console.log(`✓ ${s.name}\n  萬物互聯 → MCP Server → 新增：Streamable HTTP · 瀏覽器直連 · ${s.url} · Bearer Token 填你的 token`);
   }

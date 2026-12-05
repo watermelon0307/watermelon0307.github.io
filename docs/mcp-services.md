@@ -1,7 +1,7 @@
-# 把滴滴、美團、bilibili 接到萬物互聯（MCP 工作台）
+# 把滴滴、美團、bilibili、微信、QQ 接到萬物互聯（MCP 工作台）
 
-MCP 工作台就是主畫面的「萬物互聯」（`os/Connect.html`）。原本的「MCP 萬物互聯」（`os/MCP.html`）已經併進來，舊連結會自動轉過去。
-這份文件說明四個外部服務怎麼一步一步接上去。**對方的程式碼沒有放進餘溫的倉庫**（授權不明的就更不能放），
+MCP 工作台就是主畫面的「萬物互聯」（`os/Connect.html`）。原本的「MCP 控制中心」（`os/MCP.html`）已經併進來，舊連結會自動轉過去。
+這份文件說明這些外部服務怎麼一步一步接上去。**對方的程式碼沒有放進餘溫的倉庫**（授權不明的就更不能放），
 你要自己 clone 到電腦上；憑證只放在你自己的電腦或這台裝置的瀏覽器裡，不會進 git。
 
 接上之前，萬物互聯一律顯示「未連接」。連上之後，工具清單是對方 `tools/list` 真的回傳的，不是寫死的。
@@ -13,9 +13,14 @@ MCP 工作台就是主畫面的「萬物互聯」（`os/Connect.html`）。原�
 | bilibili（L-Chris） | 社群／非官方（`L-Chris/bilibili-mcp`） | STDIO（也能 SSE） | 選填 B 站 Cookie | 本機橋接器 `services.mjs bili` |
 | bilibili（aimoyuhub） | 社群／非官方（`aimoyuhub/bilibili-mcp`，MIT） | 本機 HTTP，已開 CORS | 你自己的 B 站登入 | 瀏覽器直連 `http://localhost:18666/mcp` |
 | bilibili 公開資料 | 餘溫自己的後端（`supabase/functions/bili`、`b23`） | 不是 MCP | 不用 | 內建，部署函式就亮 |
+| 微信（iLink Bot） | 社群／非官方（`Howardzhangdqs/mcp-wechat-server`，MIT） | STDIO（`bunx mcp-wechat-server`） | 你自己用微信掃碼登入 | 本機橋接器 `services.mjs wechat-ilink` |
+| 微信電腦版（視窗自動化） | 社群／非官方（`1052666/WeChat-MCP-Server`，MIT），**只限 Windows** | STDIO | 已登入的電腦版微信 | 本機橋接器 `services.mjs wechat-win` |
+| 微信電腦版（pywechat） | 社群／非官方（`panxingfeng/mcp_server_wechat`，MIT），**只限 Windows** | STDIO（另有 SSE／HTTP 版，不要用） | 已登入的電腦版微信 | 本機橋接器 `services.mjs wechat-pyw` |
+| QQ（NapCat） | 社群／非官方（`mouse114514/Xadeus-QQ-MCP`，MIT）＋ NapCat | STDIO | NapCat 登入你自己的 QQ（掃碼） | 本機橋接器 `services.mjs qq` |
 
 所有動作照同一套權限：查詢預設 L1；加購物車 L2；**叫車、下單、取消訂單預設 L3（每一次都要你確認）**；
-付款、對外發訊息（留言、私信）、刪除，最多只能到 L3，永遠要另外確認。
+付款、對外發訊息（留言、私信、微信、QQ）、群組管理（禁言、踢人、改群名片）、刪除，最多只能到 L3，永遠要另外確認，
+確認時寫出「傳給誰／對誰做」；群發會把每一個收件人都列出來。登入、登出、掃碼、QQ 的喚醒規則與定時器**只有你自己能用**，角色一律 L0。
 
 ---
 
@@ -63,7 +68,7 @@ node tools/mcp-bridge/services.mjs meituan
 ## bilibili（L-Chris，STDIO）
 
 6 個工具：`search_video`、`get_video_subtitle`、`get_video_info`、`get_media_subtitle`、`get_comments`、`send_comment`。
-`send_comment` 算「公開發文」，每一次都要你確認。
+`send_comment` 算「發文與傳訊息」，每一次都要你確認。
 
 ```bash
 git clone https://github.com/L-Chris/bilibili-mcp ~/mcp/bili
@@ -107,6 +112,92 @@ supabase functions deploy b23 --no-verify-jwt
 
 沒部署時，萬物互聯顯示「未連接」，呼叫會回「函式還沒部署」。（2026-12-05 檢查：`bili`、`b23`、`mcp` 三支都還沒部署。）
 
+## 微信、QQ（社群，STDIO）
+
+先講清楚：**這幾台都是社群寫的、非官方**。微信、QQ 都沒有給個人的聊天介面，它們用的是你自己的帳號——
+iLink Bot 的介面、操作電腦版微信的視窗，或第三方的 QQ 協定端 NapCat。**平台可能限制、凍結或封你的帳號，建議用小號**；
+用不用、出了什麼事，是你自己的帳號在承擔。登入永遠是你自己掃碼，餘溫不碰任何登入驗證。
+
+權限照同一套：讀訊息、讀好友／群清單算「讀取帳號資料」；傳文字／圖片／語音／檔案、群公告、收回訊息、
+禁言、踢人、改群名片都算「發文與傳訊息」，**每一次都要你確認**，確認卡上寫出傳給誰、對誰做。
+
+有些工具預設會「一直等」，角色叫的時候餘溫會把參數固定住（照工具自己的參數表，不管那台是怎麼加進來的），
+在「MCP Server」→ 那台 → 工具清單裡看得到「固定參數」：
+
+| 工具 | 固定成 | 為什麼 |
+| --- | --- | --- |
+| QQ `send_message` | `wait_reply=false` | 預設傳完會等對方回，而且沒有上限 |
+| QQ `wait_for_reply` | `timeout` 最多 20 秒 | 預設 120 秒，轉送函式 25 秒就放棄 |
+| 微信 iLink `get_messages` | `wait=false`、`timeout=10000` | 說明寫「一律 wait=true」，那會一直等到有新訊息（最久七天） |
+
+### 微信 iLink Bot（推薦，Windows／macOS／Linux）
+
+6 個工具：`login_qrcode`、`check_qrcode_status`、`logout`（這三個只有你自己能用）、`get_messages`（讀）、
+`send_text_message`、`send_typing`（「對方正在輸入」，也算傳出去，每次確認）。
+
+1. 裝 [Bun](https://bun.sh/) 1.0 以上（`bunx` 會自己從 npm 抓 `mcp-wechat-server`，不用 clone）。
+2. 包成 HTTP：
+   ```bash
+   export WARMTH_BRIDGE_TOKEN=自己取一組字
+   node tools/mcp-bridge/services.mjs wechat-ilink
+   # 想用自己 clone 的版本：export WARMTH_WECHAT_CMD="bun run /你的路徑/mcp-wechat-server/src/index.ts"
+   ```
+3. 萬物互聯 → 工具市集 →「微信（iLink Bot）」→ 一鍵新增（`http://localhost:8793/mcp`、瀏覽器直連），Bearer Token 填同一組字 → 測連線。
+4. 登入一次：萬物互聯 →「自動化」→ 新增工作流，一步 `login_qrcode` → 執行（會先問你）。
+   打開電腦上的 `~/.mcp-wechat-server/qrcode.png`（或 `cat ~/.mcp-wechat-server/qrcode.txt`），用微信掃。再用同樣方式跑一次 `check_qrcode_status`。
+   Bot Token 存在 `~/.mcp-wechat-server/account.json`，只在你的電腦上。
+5. **對方要先傳一則訊息給這個 Bot**，它才回得了（回覆要用對方訊息帶來的 context token）。
+
+### 微信電腦版（只限 Windows）
+
+兩台都是操作你電腦上微信視窗的 UI 自動化：跑的時候別動滑鼠鍵盤。
+
+- `1052666/WeChat-MCP-Server`：2 個工具，`send_wechat_message`、`schedule_wechat_message`（過幾秒再傳）。
+  作者寫明**中文訊息可能變亂碼**。
+  ```bat
+  git clone https://github.com/1052666/WeChat-MCP-Server C:\mcp\wechat
+  cd C:\mcp\wechat && pip install -r requirements.txt
+  set WARMTH_WECHAT_DIR=C:\mcp\wechat
+  set WARMTH_BRIDGE_TOKEN=自己取一組字
+  node tools\mcp-bridge\services.mjs wechat-win
+  ```
+  工具市集「微信電腦版（視窗自動化）」→ 一鍵新增（`http://localhost:8794/mcp`）。
+- `panxingfeng/mcp_server_wechat`：4 個工具，`wechat_get_chat_history`（讀某一天的聊天記錄）、`wechat_send_message`、
+  `wechat_send_multiple_messages`、`wechat_send_to_multiple_friends`（群發，確認時列出每一個收件人）。
+  它另外附的 SSE／HTTP 版聽 `0.0.0.0`、沒有任何驗證，**只用 stdio 版**。
+  ```bat
+  pip install mcp_server_wechat
+  set WARMTH_WECHAT_HISTORY=C:\你自己選的資料夾
+  set WARMTH_BRIDGE_TOKEN=自己取一組字
+  node tools\mcp-bridge\services.mjs wechat-pyw
+  ```
+  工具市集「微信電腦版（pywechat）」→ 一鍵新增（`http://localhost:8795/mcp`）。
+
+### QQ（Xadeus-QQ-MCP ＋ NapCat）
+
+33 個工具：讀群／好友清單、最近訊息、等回覆、截聊天畫面（讀）；傳文字／圖片／語音／檔案、群公告、收回（每次確認）；
+禁言、解除禁言、踢人、改群名片（每次確認，寫出群號與 QQ 號）；壓縮暫存訊息（會刪掉原始訊息，每次確認）；
+喚醒規則與定時器（會在你電腦上自己動起來：只有你自己能用）。
+
+1. 裝 [NapCatQQ](https://github.com/NapNeko/NapCatQQ)（第三方的 QQ 協定端），開 OneBot v11：HTTP `3000`、WebSocket `3001`。
+   用你自己的 QQ 掃碼登入——建議小號。
+2. 裝 Server（Python 3.11 以上）：
+   ```bash
+   git clone https://github.com/mouse114514/Xadeus-QQ-MCP ~/mcp/qq
+   cd ~/mcp/qq && uv venv && uv sync
+   ```
+3. 包成 HTTP。**一定要設 `WARMTH_QQ`**：那台 Server 的 `--qq` 參數其實沒有作用，它只看環境變數 `QQ_OVERRIDE`，
+   沒設就用作者寫死在程式裡的號碼。所以 `services.mjs` 沒有 `WARMTH_QQ` 就不讓它啟動，有的話以 `QQ_OVERRIDE` 傳給它。
+   ```bash
+   export WARMTH_QQ=你登入 NapCat 的 QQ 號
+   export WARMTH_QQ_DIR=~/mcp/qq            # 裡面有 .venv 就用它的 python；也可以自己設 WARMTH_PYTHON
+   export WARMTH_BRIDGE_TOKEN=自己取一組字
+   node tools/mcp-bridge/services.mjs qq
+   ```
+4. 萬物互聯 → 工具市集 →「QQ（NapCat）」→ 一鍵新增（`http://localhost:8796/mcp`），Bearer Token 填同一組字 → 測連線。
+
+`shuakami/mcp-qq` 目前是空的倉庫（沒有程式碼），所以工具市集裡沒有它。
+
 ---
 
 ## 從 GitHub Pages 連你電腦上的橋接器
@@ -119,4 +210,7 @@ supabase functions deploy b23 --no-verify-jwt
 
 - `services.mjs`：在沙盒裡用一台自己寫的假 stdio Server 測過：橋接器起得來、`initialize` 與 `tools/list` 正常、沒帶 token 回 401。
 - 四個倉庫的 README 與原始碼都讀過（傳輸方式、工具名、需要的憑證都照原始碼寫）。
+- 微信三台、QQ 一台的原始碼也讀過（只讀，沒執行）：工具名、說明、annotations、參數名抄在 `tools/mcp-bridge/fixtures/`，
+  `node tools/mcp-bridge/classify.test.mjs` 用它們測權限分類、固定參數、確認時的對象，也確認滴滴、美團、B 站那幾台的分類一個都沒變。
+  `node tools/mcp-bridge/services.test.mjs` 測 `wechat-ilink`、`wechat-win`、`wechat-pyw`、`qq` 的啟動指令（`qq` 沒有 `WARMTH_QQ` 不啟動）。
 - **沒在沙盒裡啟動對方的程式**：執行第三方程式這一步被環境的權限擋下。美團、滴滴、B 站的真實帳號流程都待使用者在自己電腦上試。
