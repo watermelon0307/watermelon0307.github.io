@@ -1,6 +1,7 @@
 import React from "react";
 import { Moon } from "../kit/Moon";
-import { Phone, Shot } from "../kit/Phone";
+import { seq } from "../kit/cap";
+import { Clip, Phone, Shot } from "../kit/Phone";
 import { Chars } from "../kit/Type";
 import data from "../cap.gen.json";
 import { E, clamp01, mix, prog, pulse, settle } from "../kit/time";
@@ -10,30 +11,33 @@ import { C, F, H, W } from "../theme";
 const PREFERRED = [
   "chat-main",
   "home-1",
-  "music",
+  "seq:music-demo@5.2",
   "call",
   "library",
   "moments",
   "memory",
   "letters",
   "diary",
-  "music-gramophone",
+  "seq:music-demo@10.4",
   "favorites",
   "create-preview",
   "mood",
-  "music-jukebox",
+  "seq:music-demo@6.9",
   "chat-profile",
   "letter-open",
   "home-2",
-  "music-tape",
+  "werewolf",
+  "space",
+  "themes",
 ];
 /** 不進合照的畫面（授權提示、太像其他產品的外觀等） */
-const SKIP = /lock|intro|gate|call-live2d|music-pod|\.full/;
+const SKIP = /lock|intro|gate|call-live2d|^music|mini|camera|read|pet|paint|wallet|connect|ledger|store$|\.full/;
 
 const allNames = Object.keys((data as { stills: Record<string, unknown> }).stills);
 const pick = (n: number) => {
   const out: string[] = [];
-  for (const p of PREFERRED) if (allNames.includes(p)) out.push(p);
+  // 「seq:片段名@秒」＝從逐格片段裡取一格（音樂那幾張用真帳號錄的畫面）
+  for (const p of PREFERRED) if (p.startsWith("seq:") ? !!seq(p.slice(4).split("@")[0]) : allNames.includes(p)) out.push(p);
   for (const a of allNames) if (!out.includes(a) && !SKIP.test(a)) out.push(a);
   while (out.length < n && out.length > 0) out.push(out[out.length % Math.max(1, allNames.length)]);
   return out.slice(0, n);
@@ -88,7 +92,11 @@ export const S7Finale: React.FC<{ t: number }> = ({ t }) => {
         shadow={0.5}
         lit={0.55 + 0.45 * (it.depth * 0.5 + 0.5)}
       >
-        <Shot name={it.name} />
+        {it.name.startsWith("seq:") ? (
+          <Clip name={it.name.slice(4).split("@")[0]} at={Number(it.name.split("@")[1])} />
+        ) : (
+          <Shot name={it.name} />
+        )}
       </Phone>
     ));
 

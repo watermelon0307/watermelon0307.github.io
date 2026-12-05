@@ -9,7 +9,6 @@ import { C, F, W } from "../theme";
 
 /** 逐格錄的實機片段 music-demo：第 0 格 = 影片 b32-0.6 秒（動作落點見 capture/motion/music-demo.js） */
 const SONG = "人是猫";
-const SINGER = "张卡斯 / 洛天依";
 /** 這一幕的主色跟著專輯封面走（暖黃＋青綠） */
 const AC = "#EBC864";
 const AC2 = C.teal;
@@ -106,7 +105,7 @@ export const S4Music: React.FC<{ t: number }> = ({ t }) => {
       <Title
         t={t}
         a={b32 + 0.1}
-        b={b34 - 0.6}
+        b={b34 - 0.3}
         x={1380}
         y={84}
         align="left"
@@ -119,7 +118,7 @@ export const S4Music: React.FC<{ t: number }> = ({ t }) => {
       {/* 三個步驟：做到哪一步就亮哪一步 */}
       {STEPS.map((st, i) => {
         const p = settle(t, st.at - 0.1, 0.8, 0.05);
-        const o = clamp01(p * 2) * (1 - prog(t, b34 - 0.75, b34 - 0.4, E.inOut));
+        const o = clamp01(p * 2) * (1 - prog(t, b34 - 0.4, b34 - 0.1, E.inOut));
         if (o <= 0.01) return null;
         const next = STEPS[i + 1];
         const on = !next || t < next.at - 0.1;
@@ -146,24 +145,10 @@ export const S4Music: React.FC<{ t: number }> = ({ t }) => {
           </div>
         );
       })}
-      {/* 正在播放：歌名與演唱者 */}
-      {(() => {
-        const p = settle(t, tPick + 0.2, 0.9, 0.05);
-        const o = clamp01(p * 2) * (1 - prog(t, b34 - 0.75, b34 - 0.4, E.inOut));
-        if (o <= 0.01) return null;
-        return (
-          <div style={{ position: "absolute", left: 1366, top: mix(700, 672, clamp01(p)), opacity: o, whiteSpace: "nowrap" }}>
-            <div style={{ fontFamily: F.mono, fontSize: 22, letterSpacing: "0.32em", color: AC }}>NOW PLAYING</div>
-            <div style={{ fontFamily: F.serif, fontWeight: 600, fontSize: 76, letterSpacing: "0.1em", color: C.ink, marginTop: 8 }}>{SONG}</div>
-            <div style={{ fontFamily: F.sans, fontWeight: 400, fontSize: 30, letterSpacing: "0.12em", color: C.mute, marginTop: 4 }}>{SINGER}</div>
-          </div>
-        );
-      })()}
-
       {/* 播放器外觀 */}
       <Title
         t={t}
-        a={b34 - 0.1}
+        a={b34 + 0.12}
         b={b38 - 0.5}
         x={960}
         y={150}
@@ -296,10 +281,10 @@ export const S4Music: React.FC<{ t: number }> = ({ t }) => {
           </div>
         }
       />
-      <Chip t={t} a={b38 + 0.45} b={out - 0.8} x={1090} y={730} text="歌词同步" color={AC} />
-      <Chip t={t} a={tCollapse + 0.15} b={out - 0.8} x={1370} y={730} text="迷你播放器" />
-      <Chip t={t} a={tHome + 0.5} b={out - 0.8} x={1090} y={830} text="后台播放" color={AC} />
-      <Chip t={t} a={tHome + 0.65} b={out - 0.8} x={1400} y={830} text="和 TA 一起听" />
+      <Chip t={t} a={b38 + 0.45} b={out - 0.8} x={1090} y={800} text="歌词同步" color={AC} />
+      <Chip t={t} a={tCollapse + 0.15} b={out - 0.8} x={1370} y={800} text="迷你播放器" />
+      <Chip t={t} a={tHome + 0.5} b={out - 0.8} x={1090} y={896} text="后台播放" color={AC} />
+      <Chip t={t} a={tHome + 0.65} b={out - 0.8} x={1400} y={896} text="和 TA 一起听" />
     </>
   );
 };

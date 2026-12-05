@@ -18,15 +18,13 @@ export const PLAY_ITEMS: Item[] = [
   { names: ["wander"], clip: "wander-fly", label: "平行漫游", group: "去远方", color: C.teal },
   { names: ["space"], label: "3D 房间", group: "去远方", color: C.teal },
   { names: ["clock"], clip: "clock3d", label: "立体时钟", group: "去远方", color: C.teal },
-  { names: ["closet"], label: "衣柜", group: "过日子", color: C.gold },
-  { names: ["camera"], label: "相机", group: "过日子", color: C.gold },
-  { names: ["gallery", "anima"], label: "心象美术馆", group: "过日子", color: C.gold },
-  { names: ["read"], label: "一起看书", group: "过日子", color: C.gold },
-  { names: ["eats"], label: "外卖", group: "过日子", color: C.gold, opt: true },
+  { names: ["closet"], label: "衣柜", group: "小日常", color: C.gold },
+  { names: ["gallery", "anima"], label: "心象美术馆", group: "小日常", color: C.gold },
+  { names: ["eats"], label: "外卖", group: "小日常", color: C.gold, opt: true },
   { names: ["themes", "theme"], label: "梦境主题", group: "随心换", color: C.violet },
   { names: ["icons", "icon-studio"], label: "图标工坊", group: "随心换", color: C.violet },
   { names: ["mcp"], label: "MCP 控制中心", group: "连世界", color: C.blue },
-  { names: ["store", "member"], label: "会员与虹币", group: "连世界", color: C.blue },
+  { names: ["store-plans", "store", "member"], label: "会员与虹币", group: "连世界", color: C.blue },
   { names: ["creator", "market"], label: "创作者收益", group: "连世界", color: C.blue },
 ];
 
@@ -141,7 +139,7 @@ export const S6Play: React.FC<{ t: number }> = ({ t }) => {
         const ad = Math.abs(d);
         const x = cx + d * SP * (1 - 0.06 * ad) + (1 - enter) * 900 - leave * 300 * d;
         const sc = mix(1, 0.7, clamp01(ad)) * mix(1, 0.86, clamp01(ad - 1));
-        const o = clamp01(1.25 - ad * 0.42) * clamp01(enter * 2 - k * 0.12) * (1 - leave);
+        const o = clamp01(1.25 - ad * 0.42) * clamp01(enter * 2 - Math.min(k, 4) * 0.12) * (1 - leave);
         return (
           <Phone
             key={k}
