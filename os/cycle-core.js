@@ -258,9 +258,9 @@
     if (typeof r.wakes === 'number') sl.push('夜裡醒來 ' + r.wakes + ' 次');
     if (sl.length) L.push('睡眠：' + sl.join('，'));
     if (r.water) L.push('喝水：' + r.water + ' 杯');
-    if (r.w) L.push('體重：' + (db.cfg.unit === 'jin' ? +(r.w * 2).toFixed(1) + ' 斤' : r.w + ' 公斤'));
-    if (r.t) L.push('基礎體溫：' + r.t + ' °C');
-    if (r.dis) L.push('分泌物：' + nameOf(DIS, r.dis));
+    if (r.w && !opt.lean) L.push('體重：' + (db.cfg.unit === 'jin' ? +(r.w * 2).toFixed(1) + ' 斤' : r.w + ' 公斤'));
+    if (r.t && !opt.lean) L.push('基礎體溫：' + r.t + ' °C');
+    if (r.dis && !opt.lean) L.push('分泌物：' + nameOf(DIS, r.dis));
     if (opt.diary && r.note) L.push('日記：' + r.note);
     if (L.length === 1) L.push('尚無身體狀態記錄');
     return L.join('\n');

@@ -12,6 +12,7 @@
 :where(#moon) ul { list-style: none; }
 #moon [hidden] { display: none !important; }
 #moon :is(button, a, input, textarea, select, [tabindex]):focus-visible { outline: 2px solid var(--m-acc); outline-offset: 2px; }
+#moon [tabindex="-1"]:focus { outline: none; }   /* 打開面板時把焦點移到標題（給讀屏），不用畫框 */
 #moon svg { flex: none; }
 .m-ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .m-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -249,7 +250,7 @@ html.wos-wide .m-fab { right: calc(50% - 300px); }
 .m-stat b small { font-size: 13px; font-weight: 500; color: var(--m-ink2); margin-left: 3px; }
 .m-stat em { display: block; font-style: normal; font-size: 12px; line-height: 16px; color: var(--m-ink2); margin-top: 2px; }
 .m-chart { margin-top: 10px; }
-.m-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.m-chart svg { display: block; width: 100%; max-width: 560px; margin: 0 auto; height: auto; overflow: visible; }
 .m-chart text { font-family: inherit; font-size: 10.5px; fill: var(--m-ink2); }
 .m-chart .gl { stroke: var(--m-line); stroke-width: 1; }
 .m-chart .ax { stroke: var(--m-ink3); stroke-width: 1; }
@@ -297,7 +298,8 @@ html.wos-wide .m-fab { right: calc(50% - 300px); }
 .m-char .hd { display: flex; align-items: center; gap: 12px; }
 .m-char .hd .t { flex: 1; min-width: 0; }
 .m-char .hd b { display: block; font-size: 15.5px; font-weight: 700; }
-.m-char .hd span { display: block; font-size: 12px; color: var(--m-ink2); }
+.m-char .hd .t span { display: block; font-size: 12px; color: var(--m-ink2); }
+.m-char .hd .m-av { font-size: 16px; color: #FFFFFF; }
 .m-checks { margin-top: 10px; display: flex; flex-direction: column; }
 .m-check { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 0; text-align: left; width: 100%; }
 .m-check + .m-check { box-shadow: inset 0 1px 0 var(--m-line); }

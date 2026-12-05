@@ -188,7 +188,7 @@
       '</div></section>' + notesVM(s, ph) + '</div><div>';
     const moods = r && r.mood && r.mood.length ? r.mood.slice(0, 2).map(M.moodName).join('、') : '';
     h += '<div class="m-grid3" style="margin-top:12px">' +
-      '<button type="button" class="m-tile" data-a="tab" data-v="cal"><i>' + ic(I.cal) + '</i><b>週期日曆</b><span>' + (s.n >= 1 ? '平均 ' + s.cycR + ' 天 · ' + s.P.length + ' 次' : s.P.length ? '已記錄 ' + s.P.length + ' 次經期' : '標記經期、看預測') + '</span></button>' +
+      '<button type="button" class="m-tile" data-a="tab" data-v="cal"><i>' + ic(I.cal) + '</i><b>週期日曆</b><span>' + (s.n >= 1 ? '平均 ' + s.cycR + ' 天' : s.P.length ? '已記錄 ' + s.P.length + ' 次經期' : '標記經期、看預測') + '</span></button>' +
       '<button type="button" class="m-tile" data-a="logToday"><i>' + ic(I.log) + '</i><b>健康記錄</b><span>' + (M.hasRec(r) ? '今天已記錄' : '今天還沒記錄') + '</span></button>' +
       '<button type="button" class="m-tile" data-a="logMood"><i>' + ic(I.heart) + '</i><b>情緒日記</b><span>' + (moods ? '今天：' + esc(moods) : '寫下今天的心情') + '</span></button></div>';
     if (db.cfg.tips !== false) {
@@ -463,7 +463,7 @@
       const vals = L.map((c) => c.len), iMin = vals.indexOf(Math.min.apply(null, vals)), iMax = vals.indexOf(Math.max.apply(null, vals)), sel = S.ana.pick.cyc;
       L.forEach((c, i) => {
         g += '<circle class="dt' + (sel === i ? ' sel' : '') + '" cx="' + X(i).toFixed(1) + '" cy="' + Y(c.len).toFixed(1) + '" r="' + (sel === i ? 6 : 4.5) + '"/>';
-        if (i === iMin || i === iMax || i === L.length - 1) g += '<text x="' + X(i).toFixed(1) + '" y="' + (Y(c.len) - 9).toFixed(1) + '" text-anchor="middle" style="font-weight:600;fill:var(--m-ink)">' + c.len + '</text>';
+        if (i === iMin || i === iMax || i === L.length - 1) g += '<text x="' + (X(i) + (i === 0 && L.length > 1 ? 6 : 0)).toFixed(1) + '" y="' + (Y(c.len) - 9).toFixed(1) + '" text-anchor="' + (i === 0 && L.length > 1 ? 'start' : 'middle') + '" style="font-weight:600;fill:var(--m-ink)">' + c.len + '</text>';
         g += '<rect class="hit" data-a="pick" data-v="cyc:' + i + '" x="' + (X(i) - 14).toFixed(1) + '" y="0" width="28" height="' + H0 + '" role="button" aria-label="' + M.md(c.s) + ' 開始的週期：' + c.len + ' 天"/>';
       });
       g += '<text x="' + X(0).toFixed(1) + '" y="' + (H0 - 6) + '" text-anchor="' + (L.length === 1 ? 'middle' : 'start') + '">' + M.md(L[0].s) + '</text>' + (L.length > 1 ? '<text x="' + X(L.length - 1).toFixed(1) + '" y="' + (H0 - 6) + '" text-anchor="end">' + M.md(L[L.length - 1].s) + '</text>' : '');
@@ -835,7 +835,7 @@
         '<div class="m-msg ai' + (m.red ? ' red' : '') + '">' + (m.title ? '<b>' + esc(m.title) + '</b>' : '') + esc(m.t) + (m.src ? '<span class="src">' + esc(m.src) + '</span>' : '') + '</div>').join('') + '</div>';
       if (S.chat.length) h += '<div class="m-chips" style="margin-top:10px">' + K.QUICK.slice(0, 4).map((q) => '<button type="button" class="m-chip sm" data-a="askQ" data-v="' + esc(q[1]) + '">' + esc(q[1]) + '</button>').join('') + '</div>';
       h += '<div class="m-ask"><textarea class="m-in" rows="1" maxlength="400" placeholder="輸入你的問題" aria-label="問健康小助手" data-f="askIn">' + esc(S._askDraft || '') + '</textarea><button type="button" class="m-btn" data-a="askSend" aria-label="送出"' + (S.busy ? ' disabled' : '') + '>' + ic(I.send) + '</button></div>' +
-        '<button type="button" class="m-btn2" style="margin-top:10px" data-a="summary"' + (S.busy ? ' disabled' : '') + '>' + ic(I.spark) + '幫我整理這個月</button><p class="m-hint" style="margin-top:6px">' + (S.model ? '會把最近 30 天的紀錄（不含日記和親密紀錄）送給你設定的 AI 服務整理。' : '在這台裝置上整理，不會送出。') + '</p>';
+        '<button type="button" class="m-btn2" style="margin-top:10px" data-a="summary"' + (S.busy ? ' disabled' : '') + '>' + ic(I.spark) + '幫我整理這個月</button><p class="m-hint" style="margin-top:6px">' + (S.model ? '會把最近 30 天的紀錄（經期、症狀、心情、睡眠；不含日記、親密紀錄、體重和體溫）送給你設定的 AI 服務整理。' : '在這台裝置上整理，不會送出。') + '</p>';
       return h;
     }
   };
@@ -872,7 +872,7 @@
     const P = s.P.filter((p) => (p.e || S.T) >= from);
     L.push(P.length ? '經期：' + P.map((p) => p.s + (p.open ? ' 開始（進行中）' : ' 至 ' + p.e)).join('；') : '這段時間沒有經期紀錄');
     if (s.n >= 2) L.push('平均週期 ' + s.cyc.toFixed(1) + ' 天，平均經期 ' + s.per + ' 天');
-    days.forEach((d) => L.push(M.dayText(db, d, { st: s })));
+    days.forEach((d) => L.push(M.dayText(db, d, { st: s, lean: true })));   // 送給模型的只有經期、症狀、心情、睡眠、喝水（卡片上說的範圍）；沒有體重、體溫、分泌物、日記、親密
     return { text: L.join('\n').slice(0, 3800), days: days, P: P, s: s };
   }
   function localSummary() {
