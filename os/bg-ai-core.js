@@ -189,7 +189,7 @@
     ['official_jiangyu', '江嶼', 'jiangyu', '廣告公司創意總監', '毒舌、機智、反應快，辯論很強。', '生活化的短句，冷幽默。', ['哈？', '嘖……行吧']],
     ['official_gen', '玄', 'gen', '白雪神社的守護神', '清冷、威嚴、淡然。', '帶淡淡古風，語速慢。', ['嗯……原來如此。', '哦？']],
     ['official_zero', '零號', 'zero', '仿生人・維修助理', '禮貌、冷靜、精準，對人類情感充滿好奇。', '禮貌、完整、精準。', ['原來如此……', '唔……']]
-  ].map(function (r) { return { id: r[0], kind: 'official', name: r[1], avatar: '/avatars/' + r[2] + '.svg', data: { occupation: r[3], persona: r[4], speech: { notes: r[5], catchphrases: r[6] }, voice: {} } }; });
+  ].map(function (r) { return { id: r[0], kind: 'official', name: r[1], avatar: '/avatars/' + r[2] + (/^(jiangyu|gen|zero)$/.test(r[2]) ? '.webp' : '.svg'), data: { occupation: r[3], persona: r[4], speech: { notes: r[5], catchphrases: r[6] }, voice: {} } }; });
   /** 角色庫的一筆 → 放進提示詞與席位用的精簡版（不帶記憶、秘密、額外設定） */
   function snap(c, fallback) {
     var d = c.data || {}, sp = d.speech || {};

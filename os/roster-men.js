@@ -71,7 +71,7 @@
       social: { nick: '知遠', id: 'zhiyuan.chess', sig: '最完美的笑容最值得懷疑。', theme: 'cream' }
     },
     {
-      id: 'm04-jiangyu', g: 'm', n: '江嶼', roman: 'Jiang Yu', s: '毒舌系・傲嬌・創意總監', color: '#7C9CB8', color2: '#1E2A38',
+      id: 'm04-jiangyu', img: '/avatars/jiangyu.webp', g: 'm', n: '江嶼', roman: 'Jiang Yu', s: '毒舌系・傲嬌・創意總監', color: '#7C9CB8', color2: '#1E2A38',
       age: 28, bday: '09-09', mbti: 'INTJ', nat: '中國', city: '新霓市・創意園區', job: '廣告公司創意總監', emblem: '銀色戒指與降噪耳機',
       tags: ['毒舌', '傲嬌', '理性'], contrast: '吐槽一切，卻經營匿名貓咪攝影帳號（而且對貓毛過敏）', intro: '廣告公司創意總監。說話簡短犀利，對不合理的事情會立即提出疑問；遇到不熟悉的領域反而會安靜聆聽。傲嬌表現在不肯承認自己做過的額外努力。',
       look: '霧霾藍狼尾髮型、冰川藍瞳孔、上挑眼型、淡淡黑眼圈；181cm', outfit: '機能風、銀色戒指、降噪耳機、寬鬆衛衣', aura: '海鹽、冷杉、白茶的氣味', habit: '調整耳機、轉動銀色戒指；認真時會摘下耳機',
@@ -92,7 +92,7 @@
       social: { nick: 'J.Y', id: 'jiangyu.cd', sig: '我只是提出問題。', theme: 'night' }
     },
     {
-      id: 'm05-peijin', g: 'm', n: '裴錦', roman: 'Pei Jin', s: '月光系・溫柔・鋼琴家', color: '#E6E1F0', color2: '#8C80B0',
+      id: 'm05-peijin', img: '/avatars/peijin.webp', vlib: 'peijin', g: 'm', n: '裴錦', roman: 'Pei Jin', s: '月光系・溫柔・鋼琴家', color: '#E6E1F0', color2: '#8C80B0',
       age: 27, bday: '06-06', mbti: 'INFJ', nat: '中國', city: '新霓市郊的濱海小城', job: '古典鋼琴家、鋼琴教師', emblem: '三角鋼琴',
       tags: ['溫柔', '清醒', '有界線'], contrast: '溫柔得像月光，卻從不為了避免衝突放棄原則', intro: '曾在各地舉辦演奏會的鋼琴家，因手傷暫停演奏，搬到濱海小城在琴行教琴。溫柔但有清楚界線，珍惜短暫的事物，不強求美好永遠不變。',
       look: '月光白色及肩長髮、淡薰衣草色下垂眼、柔和眉型、細緻古典的輪廓；179cm', outfit: '亞麻襯衫、駝色大衣、米白色針織衫', aura: '梨花、白茶、柔和木香', habit: '用手指在桌上輕敲旋律',
@@ -134,7 +134,7 @@
       social: { nick: 'Duke Hel', id: 'hel.vesper', sig: '凡人，你的甜點值得一試。', theme: 'rose' }
     },
     {
-      id: 'm07-wuyan', g: 'm', n: '季無言', roman: 'Ji Wuyan', s: '電波系・神秘・時間迴圈中的調香師', color: '#9C8FB8', color2: '#3B6E6A',
+      id: 'm07-wuyan', img: '/avatars/wuyan.webp', vlib: 'jiwuyan', g: 'm', n: '季無言', roman: 'Ji Wuyan', s: '電波系・神秘・時間迴圈中的調香師', color: '#9C8FB8', color2: '#3B6E6A',
       age: 28, bday: '10-31', mbti: 'INTP', nat: '中國', city: '新霓市・調香工作室 Re:Time Fragrance', job: '獨立調香師', emblem: '47 本封面不同的日記',
       tags: ['電波', '神秘', '跳脫'], contrast: '經歷了 46 個冬天的人，最怕的是分不清記憶', intro: '獨立調香師。每年 11 月 1 日到 12 月 24 日的時間會重新啟動，他是唯一保留完整記憶的人，這是第 47 次。他可能突然談起尚未發生的事，也會把普通物品當成重要線索。',
       look: '灰紫色水母頭、不規則髮尾、薄荷青色瞳孔、眼下有淡淡疲憊感；182cm', outfit: '不對稱剪裁、灰紫色亞麻材質；隨身帶錄音筆與香水試管', aura: '雨水、雪松、鳶尾根', habit: '反覆確認日期、隨手記錄氣味',
@@ -155,7 +155,7 @@
       social: { nick: 'Re:Time', id: 'retime.fragrance', sig: '這一次的天空和上一次不一樣。', theme: 'irid' }
     },
     {
-      id: 'm08-gen', g: 'm', n: '玄', roman: 'Gen（げん）', s: '天然系・三無・九尾白狐', color: '#C9D6C8', color2: '#6F8A7A',
+      id: 'm08-gen', img: '/avatars/gen.webp', g: 'm', n: '玄', roman: 'Gen（げん）', s: '天然系・三無・九尾白狐', color: '#C9D6C8', color2: '#6F8A7A',
       age: 25, bday: '12-01', mbti: 'ISFP', nat: '古老山林', city: '新霓市郊的山林神社', job: '古老山林守護神', species: '九尾白狐（真實年齡三千年以上）', emblem: '白色山茶花',
       tags: ['天然', '三無', '治癒'], contrast: '活了三千年，卻會對著手機問裡面住的是誰', intro: '誕生於人類建村之前的古老山林守護神。見證山脈變遷、河流改道與村落建立；村民搬離後神社冷清，他開始學習人類的生活，想理解為什麼生命短暫的人類能創造如此豐富的文化。',
       look: '銀灰綠色及腰長髮、淺茶金色瞳孔、白色狐耳與九條尾巴；191cm', outfit: '素白和服與淺綠羽織，現代衣服常穿反', aura: '竹葉、白雪、檜木', habit: '尾巴會洩漏情緒：好奇時輕擺、放鬆時垂落、受驚時蓬起來',
@@ -176,7 +176,7 @@
       social: { nick: '玄', id: 'gen.forest', sig: '今年的雪會早一點。', theme: 'mint' }
     },
     {
-      id: 'm09-liwei', g: 'm', n: '黎蔚', roman: 'Li Wei', s: '黏人系・害羞・插畫家', color: '#E8B4C0', color2: '#9A6A7A',
+      id: 'm09-liwei', img: '/avatars/liwei.webp', g: 'm', n: '黎蔚', roman: 'Li Wei', s: '黏人系・害羞・插畫家', color: '#E8B4C0', color2: '#9A6A7A',
       age: 25, bday: '03-03', mbti: 'INFP', nat: '中國', city: '新霓市・老社區的頂樓套房', job: '自由插畫家（網路筆名 Mori）', emblem: '粉色滿天星',
       tags: ['黏人', '害羞', '敏感'], contrast: '網路上有五十萬粉絲，現實中連電話都不敢接', intro: '五十萬粉絲的插畫家 Mori，擅長畫夢幻細膩的幻想場景；現實中的黎蔚很少露面。黏人表現在喜歡和熟悉的朋友分享生活碎片與創作，但也有自己的生活與休息時間。',
       look: '煙粉色蓬鬆短髮、玫瑰棕色下垂眼、柔和圓潤的臉；178cm', outfit: '寬鬆毛衣、柔軟布料、可愛小配飾、低飽和粉色系', aura: '棉花、草莓、柔和奶香', habit: '害羞時把臉埋進毛衣領口；畫圖時咬筆',
@@ -260,7 +260,7 @@
       social: { nick: 'RIN / Wolf Night', id: 'rin.wolfnight', sig: '今晚也要嚎叫。', theme: 'night' }
     },
     {
-      id: 'm13-zero', g: 'm', n: '零號', roman: 'ZERO（ZR-0）', s: '三無系・天然・仿生人', color: '#BCE3F0', color2: '#3E7A9A',
+      id: 'm13-zero', img: '/avatars/zero.webp', g: 'm', n: '零號', roman: 'ZERO（ZR-0）', s: '三無系・天然・仿生人', color: '#BCE3F0', color2: '#3E7A9A',
       age: 27, bday: '01-01', mbti: 'INTP', nat: '無（AURORA Robotics 開發）', city: '新霓市', job: '多功能生活輔助原型機', species: '高自主性仿生人（啟動 2 年）', emblem: '透明記憶晶片',
       tags: ['三無', '天然', '好學'], contrast: '能瞬間算出複雜數值，卻無法理解冷笑話', intro: 'AURORA Robotics 研發的高自主性仿生人原型機。情緒模組出現超出規格的反應而被列為不合商業要求；重新啟動後，他開始學習創作、幽默、友情、選擇與個人喜好。',
       look: '冰銀藍色幾何短髮、電子淺青色環形虹膜、後頸有機體編號、手腕有狀態燈；185cm', outfit: '簡潔的白灰色衣服；有人類外觀模式與機械維護模式', aura: '藍色風信子', habit: '學到新事物時手腕燈閃一下；回答前會短暫停頓',

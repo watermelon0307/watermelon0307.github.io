@@ -7,6 +7,7 @@
  * 一位角色的欄位（縮寫是為了讓資料檔好讀）：
  *   id, n 名字, roman 外文名, s 一句話副標, color/color2 代表色（頭像漸層）, age, bday 'MM-DD', mbti, nat 國籍, city 現居, job 職業,
  *   species 種族（人類可省略）, emblem 代表物, tags[3] 核心性格, contrast 反差, intro 一段介紹,
+ *   img 頭像（'/avatars/…' 作者畫的圖，選用）, vlib 專屬聲音（os/voice-lib.js 的 k，選用）,
  *   look 外貌, outfit 穿搭, aura 氣質, habit 小動作, voice 聲線描述, vp 語音預設（cool/soft/bright/sweet/calm/clear）,
  *   likes[], dislikes[], landmines[], strengths, flaws, fears, wishes,
  *   bg 背景, tl [[時期, 內容], …], secrets[], family [[名字, 關係, 一句話], …]（家人與社交圈）,
@@ -67,14 +68,20 @@
       var V = { cool: [0.96, 0.92], soft: [0.9, 0.8], bright: [1.08, 1.12], sweet: [1.04, 1.28], calm: [0.9, 0.7], clear: [1, 1.05] }[e.vp];
       if (V) { d.voice = 'lib'; d.rate = V[0]; d.pitch = V[1]; }
     }
+    if (e.img) d.avatar = e.img;
+    // 有專屬聲音（聲音庫裡同名的那一個）就直接帶上
+    var VL = root.YWVoiceLib, ve = e.vlib && VL && VL.list.find(function (x) { return x.k === e.vlib; });
+    if (ve) { d.voice = 'lib'; d.vsel = { provider: ve.p, voiceId: ve.id, voiceName: ve.n, desc: ve.d, lib: ve.k, language: ve.l, rate: 1, pitch: 1 }; }
     d.imported = false;
     d.rosterId = e.id;
     return d;
   }
 
-  // 頭像：只用代表色做的漸層字標（原創，不用任何網路圖）
+  // 頭像：有 img（作者畫的頭像）就用圖，沒有就用代表色做的漸層字標（原創，不用任何網路圖）
   function avatar(e, size) {
     size = size || 44;
+    // 有作者畫的頭像就用圖（'/avatars/…' 從 os/ 的頁面看是上一層）
+    if (e.img && /^\/avatars\/[A-Za-z0-9_.-]+$/.test(e.img)) return '<img src="..' + e.img + '" width="' + size + '" height="' + size + '" alt="" loading="lazy" decoding="async" style="display:block;border-radius:50%;object-fit:cover">';
     var c1 = e.color || '#9DB3F0', c2 = e.color2 || '#1C2852', ch = Array.from(String(e.n || '?').replace(/[｜|].*$/, '').trim());
     var letter = /^[A-Za-z]/.test(e.n) ? ch[0].toUpperCase() : ch[ch.length - 1] || '✦';
     var gid = 'rg' + String(e.id || Math.random()).replace(/\W/g, '');
