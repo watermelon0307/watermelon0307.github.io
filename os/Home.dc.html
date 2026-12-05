@@ -156,6 +156,9 @@ html[data-wos-tone="mint"] .wml svg rect{fill:#9ED7C1}html[data-wos-tone="mint"]
 .wgt.m .mud{width:116px;height:116px}
 .mut{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}.mut b{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wgt.m .mut b{font-size:18px}.mut .wsub{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wgt.s .mut{margin-top:auto}
+.wcy{padding:11px 12px 12px;gap:3px;text-shadow:none}.cyh{display:flex;align-items:center;justify-content:space-between;height:18px;flex:none}.cyh b{font-size:12px;font-weight:700;letter-spacing:.02em}.cyh svg{width:16px;height:16px}
+.cyr{position:relative;width:62px;height:62px;margin:2px auto 0;flex:none}.cyr svg{display:block;width:100%;height:100%}.cyr .cye{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px}
+.cyl{text-align:center;font-size:12.5px;font-weight:600;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cyb{position:relative;z-index:2;margin-top:auto;display:flex;align-items:center;justify-content:center;height:28px;border-radius:14px;font-size:12.5px;font-weight:700;text-decoration:none;flex:none}
 .mubar{display:block;height:4px;border-radius:2px;background:var(--wl);margin-top:12px;overflow:hidden}.mubar i{display:block;height:100%;width:100%;border-radius:2px;background:var(--wa);transform:translateX(-60%);animation:mubar 30s linear infinite}
 @keyframes mubar{from{transform:translateX(-94%)}to{transform:translateX(0)}}
 /* note */
@@ -1036,6 +1039,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
               <sc-if value="{{x.isMood}}" hint-placeholder-val="{{false}}"><div class="wbody wmd"><svg class="mdf" aria-hidden="true" sc-camel-view-box="0 0 48 48"><path d="M11.2 8.6c8.5-.9 17.3-.8 25.9 0 2.5.2 4 1.8 4.1 4.3.4 8.7.4 17.6-.1 26.3-.1 2.4-1.7 3.8-4.1 4-8.7.6-17.6.5-26.3-.1-2.3-.2-3.8-1.7-3.9-4.1-.4-8.6-.4-17.4.1-26 .1-2.4 1.6-4.1 4.3-4.4z" fill="{{x.md.mc}}"></path><path d="{{x.md.e}}" stroke="#1B2140" stroke-width="2.4" stroke-linecap="round" fill="none"></path><path d="{{x.md.m}}" stroke="#1B2140" stroke-width="2.4" stroke-linecap="round" fill="none"></path></svg><b>{{x.md.who}}</b><span class="wsub">{{x.md.note}} · {{x.md.mood}}</span></div></sc-if>
               <sc-if value="{{x.isListen}}" hint-placeholder-val="{{false}}"><div class="wbody wls"><span class="lsa" style="background: {{x.ls.c}}; color: {{x.ls.ink}}">{{x.ls.mark}}</span><span class="lsw"><i></i><i></i><i></i><i></i></span><b>{{x.ls.head}}</b><span class="wsub">{{x.ls.t}}</span></div></sc-if>
               <sc-if value="{{x.isQuote}}" hint-placeholder-val="{{false}}"><div class="wbody wqt">{{x.qt.text}}</div></sc-if>
+              <sc-if value="{{x.isCycle}}" hint-placeholder-val="{{false}}"><div class="wbody wcy" style="background: {{x.cy.bg}}; color: {{x.cy.ink}}"><div class="cyh"><b style="color: {{x.cy.title}}">{{x.cy.name}}</b><svg aria-hidden="true" sc-camel-view-box="0 0 24 24"><path d="{{x.cy.moon}}" fill="{{x.cy.acc}}"></path></svg></div><div class="cyr"><svg aria-hidden="true" sc-camel-view-box="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="{{x.cy.track}}" stroke-width="5"></circle><circle cx="32" cy="32" r="26" fill="none" stroke="{{x.cy.acc}}" stroke-width="5" stroke-linecap="round" stroke-dasharray="{{x.cy.da}}" transform="rotate(-90 32 32)" opacity="{{x.cy.pOp}}"></circle></svg><svg class="cye" aria-hidden="true" sc-camel-view-box="0 0 24 24"><path d="{{x.cy.emS}}" fill="none" stroke="{{x.cy.acc}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{x.cy.emF}}" fill="{{x.cy.acc}}"></path></svg></div><div class="cyl">{{x.cy.line}}</div><a class="cyb" data-nog="1" href="Cycle.dc.html#log" draggable="false" style="background: {{x.cy.btn}}; color: {{x.cy.btnInk}}; pointer-events: {{x.pe}}">{{x.cy.btnT}}</a></div></sc-if>
               <sc-if value="{{x.isGacha}}" hint-placeholder-val="{{false}}"><div class="wga">
                 <sc-if value="{{x.l}}" hint-placeholder-val="{{false}}"><iframe class="gaf" src="Gashapon.html?embed=home#widget" title="扭蛋機" loading="lazy" allow="autoplay" style="pointer-events: {{x.pe}}"></iframe></sc-if>
                 <sc-if value="{{x.s}}" hint-placeholder-val="{{true}}"><div class="gas"><svg class="gam" aria-hidden="true" sc-camel-view-box="0 0 64 72"><path d="M10 34a22 22 0 0 1 44 0z" fill="rgba(160,205,255,.28)" stroke="rgba(200,228,255,.7)" stroke-width="1.6"></path><circle cx="22" cy="27" r="5" fill="#FF9FC4"></circle><circle cx="33" cy="22" r="5" fill="#FFE38A"></circle><circle cx="43" cy="28" r="5" fill="#7FE3BD"></circle><circle cx="29" cy="31" r="4.5" fill="#B9A5FF"></circle><rect x="9" y="34" width="46" height="30" rx="7" fill="#1E3570" stroke="rgba(200,228,255,.5)" stroke-width="1.4"></rect><circle cx="32" cy="47" r="6.5" fill="none" stroke="#CFE4FF" stroke-width="2"></circle><path d="M32 42.5v9" stroke="#CFE4FF" stroke-width="2" stroke-linecap="round"></path><rect x="26" y="57" width="12" height="4" rx="2" fill="#0B1838"></rect></svg><div class="gat"><span class="gak">今日扭蛋</span><b class="gan {{x.ga.cls}}">{{x.ga.n}}</b><span class="gasub">{{x.ga.sub}}</span></div></div></sc-if>
@@ -1499,10 +1503,11 @@ class Component extends DCLogic {
     status: ['TA 的近況', 'sm', '他們現在在做什麼', 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20.5a7.5 7.5 0 0 1 15 0', '#A8F0DC', 'Main.dc.html'],
     mood: ['TA 的心情', 's', '今天的心情', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 10h.01M15 10h.01M8.5 14.5c2 2 5 2 7 0', '#9FE3C9', 'Main.dc.html'],
     listen: ['一起聽', 'sm', '和誰在聽同一首歌', 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H4zM17 14h3v6h-3z', '#C9B8FF', 'Music.dc.html'],
+    cycle: ['月汐', 'sm', '週期環、距離預計經期幾天，一鍵記錄今天（可在月汐設定不顯示內容）', 'M15.4 3.9A8.3 8.3 0 1 0 20.1 15.3 6.7 6.7 0 0 1 15.4 3.9z', '#FFB0C8', 'Cycle.dc.html'],
     quote: ['文字', 'sm', '一句大大的字', 'M6 7h12M12 7v11M8.5 18h7', '#F4F1EA', ''],
     gacha: ['扭蛋機', 'sl', '每天一顆今日數字，也能自由轉；點開放大成完整版', 'M6 10.5a6 6 0 0 1 12 0M5 10.5h14v8.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM12 13.5a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2M9.5 7.2h.01M14 8.2h.01', '#9FCAFF', 'Gashapon.html']
   };
-  WORDER = ['duo', 'aff', 'clock', 'date', 'wx', 'music', 'note', 'photo', 'count', 'todo', 'sms', 'status', 'mood', 'listen', 'neon', 'gacha', 'wallet', 'mail', 'quote'];
+  WORDER = ['duo', 'aff', 'clock', 'date', 'wx', 'music', 'note', 'photo', 'count', 'todo', 'sms', 'status', 'mood', 'cycle', 'listen', 'neon', 'gacha', 'wallet', 'mail', 'quote'];
   WSK = [['glass', '液態玻璃'], ['frost', '霧面'], ['clear', '透明'], ['paper', '奶油紙'], ['stitch', '縫線'], ['solid', '純色'], ['neon', '霓虹'], ['night', '夜幕'], ['aurora', '極光玻璃', 'widget-aurora'], ['comic', '漫畫網點']];
   // 有些樣式要擁有對應的物品才看得到（新手禮包的 Widget 套裝＝極光玻璃）
   wSkinOwned(sku) { if (!sku) return true; try { const l = JSON.parse(window.localStorage.getItem('warmth.owned') || '[]'); return Array.isArray(l) && l.indexOf(sku) >= 0; } catch (e) { return false; } }
@@ -1645,6 +1650,7 @@ class Component extends DCLogic {
     this.setState({ wl: r.wl, L: r.L, wseq: s.wseq + 1, page: p, libOn: false, wNew: id }); this.wSave(r.wl, s.wseq + 1); this.saveLay(r.L); this.wSyncOut(r.wl);
     this.later(900, () => { if (this.state.wNew === id) this.setState({ wNew: null }); });
     this.flash('已把「' + T[0] + '」放到第 ' + (p + 1) + ' 頁');
+    if (k === 'cycle') this.later(30, () => this.extRead());
   }
   wRm(id) { const s = this.state, w = s.wl.find((x) => x.id === id); if (!w) return; this.wCommit(s.wl.filter((x) => x.id !== id), { wed: s.wed === id ? null : s.wed }, '已移除「' + this.WT[w.k][0] + '」'); }
   wUpd(id, fn) { const s = this.state, wl = s.wl.map((x) => (x.id === id ? this.wClean(Object.assign({}, x, fn(x))) : x)); this.setState({ wl }); clearTimeout(this._wsT); this._wsT = setTimeout(() => this.wSave(this.state.wl), 250); }
@@ -1694,6 +1700,20 @@ class Component extends DCLogic {
     if (wr !== this._wallRaw || wn !== this._wallNight) { const tn = wn !== this._wallNight; this._wallRaw = wr; this._wallNight = wn; const w = this.wallParse(js(wr)); if (tn || JSON.stringify(w) !== JSON.stringify(this.state.wall)) this.setState({ wall: w }); }
     const fr = get('warmth.widgets');
     if (fr !== this._flagRaw) { this._flagRaw = fr; this.wSyncIn(js(fr)); }
+    this.cyRead(get);
+  }
+  // 月汐小組件：主畫面上有放才載入 cycle-core.js；資料、主題或日期變了才重算（不在每秒的時鐘重畫裡讀整份紀錄）
+  cyRead(get) {
+    if (!this.state.wl.some((w) => w.k === 'cycle')) return;
+    const MC = window.MoonCore;
+    if (!MC) {
+      if (!this._cyLoad) { this._cyLoad = 1; const sc = document.createElement('script'); sc.src = 'cycle-core.js'; sc.onload = () => { this._cyKey = ''; this.cyRead(get); }; document.head.appendChild(sc); }
+      return;
+    }
+    const r = get(MC.KEY), key = (r ? r.length + ':' + r.slice(-60) : '-') + '|' + get('warmth.ui.tone') + '|' + document.documentElement.getAttribute('data-wos-tone') + '|' + new Date().toDateString();
+    if (key === this._cyKey) return;
+    this._cyKey = key;
+    try { this.setState({ cy: { s: MC.widget('s'), m: MC.widget('m') } }); } catch (e) {}
   }
   // 設定 App 的「桌面小組件」開關 ⇄ 主畫面
   wSyncIn(f) {
@@ -1842,7 +1862,7 @@ class Component extends DCLogic {
       cls: 'wgt ' + x.sz + ' wk-' + x.k + ' sk-' + x.st.sk + (sty.dark ? ' wd' : ' wl') + (s.wNew === x.id ? ' wpop' : ''), box: sty.box, jig: s.edit && !dragging ? (x.id.length % 2 ? 'jig' : 'jig2') : '', dl: '-' + ((x.id.charCodeAt(x.id.length - 1) * 0.07) % 0.3).toFixed(2) + 's',
       ed: s.edit && !dragging, pe: s.edit ? 'none' : 'auto', href: T[5] || '', isLink: !!T[5], aria: T[0] + (s.edit ? '，點一下編輯' : ''), rm: () => this.wRm(x.id),
       s: x.sz === 's', m: x.sz === 'm', l: x.sz === 'l', ml: x.sz !== 's',
-      isClock: x.k === 'clock', isDate: x.k === 'date', isWx: x.k === 'wx', isMail: x.k === 'mail', ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, isMusic: x.k === 'music', isNote: x.k === 'note', isPhoto: x.k === 'photo', isCount: x.k === 'count', isTodo: x.k === 'todo', isSms: x.k === 'sms', isWallet: x.k === 'wallet', isNeon: x.k === 'neon', isGacha: x.k === 'gacha', ga: x.k === 'gacha' ? this.gaInfo() : { n: '', t: '', sub: '', num: false }, isStatus: x.k === 'status', isMood: x.k === 'mood', isListen: x.k === 'listen', isQuote: x.k === 'quote',
+      isClock: x.k === 'clock', isDate: x.k === 'date', isWx: x.k === 'wx', isMail: x.k === 'mail', ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, isMusic: x.k === 'music', isNote: x.k === 'note', isPhoto: x.k === 'photo', isCount: x.k === 'count', isTodo: x.k === 'todo', isSms: x.k === 'sms', isWallet: x.k === 'wallet', isNeon: x.k === 'neon', isGacha: x.k === 'gacha', ga: x.k === 'gacha' ? this.gaInfo() : { n: '', t: '', sub: '', num: false }, isStatus: x.k === 'status', isMood: x.k === 'mood', isCycle: x.k === 'cycle', cy: { bg: 'none', ink: '', title: '', name: '月汐', moon: '', acc: '', track: '', da: '0 999', pOp: 0, emS: '', emF: '', line: '', btn: '', btnInk: '', btnT: '記錄今日' }, isListen: x.k === 'listen', isQuote: x.k === 'quote',
       ck: { hm: '', ss: '', date: '', digital: false, analog: false, flip: false, word: false, ha: 0, ma: 0, sa: 0, sec: false, secOp: 0, h1: '', h2: '', wtxt: '', ap: '', city: '', hasCity: false },
       dt: { dd: '', wd: '', ym: '', week: [], days: [], mon: '' },
       wx: { temp: 0, name: '', hi: 0, lo: 0, d: '', fc: [], sync: () => {}, anim: 'none' },
@@ -1907,6 +1927,11 @@ class Component extends DCLogic {
     } else if (x.k === 'mood') {
       const k = this.WHO[x.c.who] ? x.c.who : 'yan', W = this.WHO[k], M = this.moodOf(k, d);
       Object.assign(base.md, { who: W.who, mark: W.mark, color: W.color, ink: W.ink, mood: M[0], mc: M[1], e: M[2], m: M[3], note: '今天的心情' });
+    } else if (x.k === 'cycle') {
+      // 月汐：外觀和文字都由 cycle-core.js 的 MoonCore.widget 決定（跟著月汐選的小組件主題；設定「不在主畫面顯示」時只剩「點一下打開月汐」）
+      const C = s.cy && s.cy[x.sz === 'm' ? 'm' : 's'];
+      if (C) { Object.assign(base.cy, C, { line: x.sz === 'm' && C.sub ? C.line + ' · ' + C.sub : C.line, pOp: C.pct > 0 ? 1 : 0 }); base.aria = C.aria + (s.edit ? '，點一下編輯' : ''); }
+      else Object.assign(base.cy, { bg: 'linear-gradient(160deg,#FFF1F5,#FBE3EC)', ink: '#5A2E40', title: '#8E3A5C', acc: '#B4527A', track: '#F2D5E0', btn: '#B4527A', btnInk: '#FFFFFF', line: '打開月汐' });
     } else if (x.k === 'quote') base.qt.text = x.c.text || ' ';
     else if (x.k === 'duo') {
       // 真的資料由 adapters.js 放進 this.wosDuo（登入後才有）：{ me: { name, pic }, ch: { name, pic, since }, line }；沒有就顯示空狀態
