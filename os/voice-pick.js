@@ -386,7 +386,7 @@
   };
   PP.libRow = function (e, extra) {
     return this.row({ kind: 'lib', prov: e.p, id: e.id, e: e, name: e.n, desc: e.d, preview: e.pv },
-      '<small>' + esc(e.t.join('、')) + '<span class="vp-dot">・</span>' + esc(entryLine(e)) + '</small>' + (extra || '<small class="vp-d">' + esc(e.d) + '</small>'));
+      '<small>' + (e.o ? '<span class="vp-own">原創</span>' : '') + esc(e.t.join('、')) + '<span class="vp-dot">・</span>' + esc(entryLine(e)) + '</small>' + (extra || '<small class="vp-d">' + esc(e.d) + '</small>'));
   };
 
   // ---------- 精選 ----------

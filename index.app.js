@@ -26957,6 +26957,7 @@ function ywCallSang(e, A, E) {
 async function ywTtsAlign(t, A, v) {
   const k = t.keys();
   if (!v || v.provider !== "elevenlabs" || !k.elevenlabsKey || !v.voiceId || !A.trim()) return null;
+  v = ywElFix(v);
   v.voiceIdJa && /[\u3040-\u30ff]/.test(A) && (v = { ...v, voiceId: v.voiceIdJa });
   const n = Lo.createHash("sha1").update(`al|${v.voiceId}|${v.rate}|${v.model || ""}|${v.stability ?? ""}|${v.similarity ?? ""}|${v.style ?? ""}|${A}|${YW_TTS_REV}`).digest("hex"), s = Xs.join(t.dir, `${n}.al.json`);
   if (Dn.existsSync(s)) try {
@@ -26985,6 +26986,13 @@ function ywTtsCut(x) {
   return N && N.cut ? N.cut(x, 600) : x.slice(0, 600);
 }
 // ElevenLabs：中文台詞指定 language_code（數字、英文縮寫照中文的規則念；粵語角色不指定，交給模型自己判斷）
+// 粵語聲音：multilingual_v2／flash 會把粵語念成「國語腔的粵語」甚至直接變國語（實測轉寫相似度 0.55–0.72），
+// eleven_v3 加最穩的穩定度最準（0.80–0.85）；穩定度 0.5 時 v3 也會飄成國語。所以粵語一律走 v3、穩定度至少 0.8（v3 會對到 1）。
+function ywElFix(t) {
+  if (!t || t.provider !== "elevenlabs" || !/^(zh-HK|yue)/i.test(t.language || "")) return t;
+  // 使用者選了「反應快」或「自然」也一樣換：那兩個模型念粵語都會走音
+  return { ...t, model: /^eleven_v3/.test(t.model || "") ? t.model : "eleven_v3", stability: Math.max(typeof t.stability === "number" ? t.stability : 0, 0.8), ywFast: false };
+}
 function ywElLang(t, A) {
   const l = /^(zh-HK|yue)/i.test(t.language || "") ? "" : /[\u3040-\u30ff]/.test(A) ? "ja" : /[\uac00-\ud7af]/.test(A) ? "ko" : /[\u4e00-\u9fff]/.test(A) ? "zh" : "";
   return l ? { language_code: l } : {};
@@ -34848,6 +34856,7 @@ class UxA {
   async synthesize(A, t) {
     const i = this.keys();
     if (t.provider === "browser" || !A.trim()) return null;
+    t = ywElFix(t);
     t.voiceIdJa && /[\u3040-\u30ff]/.test(A) && (t = { ...t, voiceId: t.voiceIdJa });
     const n = Lo.createHash("sha1").update(`${t.provider}|${t.voiceId}|${t.rate}|${A}${t.ywFast ? "|fast" : ""}${t.model ? "|" + t.model : ""}${t.stability != null ? "|s" + t.stability : ""}${t.similarity != null ? "|m" + t.similarity : ""}${t.style != null ? "|y" + t.style : ""}${t.volume != null ? "|v" + t.volume : ""}${t.instruct ? "|i" + t.instruct : ""}|${YW_TTS_REV}`).digest("hex"), s = Xs.join(this.dir, `${n}.mp3`);
     if (Dn.existsSync(s)) return { file: s, mime: "audio/mpeg" };

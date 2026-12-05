@@ -159,3 +159,6 @@
   .vp-ov, .vp-sheet, .vp-tab, .vp-chip, .vp-row, .vp-ck { transition: none; }
   .vp-eq i, .vp-spin, .vp-load i { animation: none; }
 }
+
+/* 餘溫原創聲音的小標 */
+.vp-own { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 999px; font-size: 10.5px; line-height: 16px; font-weight: 600; letter-spacing: .04em; color: var(--accent, #c77d5a); background: color-mix(in srgb, var(--accent, #c77d5a) 14%, transparent); vertical-align: 1px; }

@@ -10,6 +10,7 @@
      l   語言：zh-TW 國語（台灣口音）／zh-CN 普通話／zh-HK 粵語／ja-JP／en-US／en-GB
      t   音色標籤（篩選與 AI 自動匹配用；跟 TAGS 同一組字）
      d   一句話描述（我們寫的）
+     o   1＝餘溫原創（作者自己在 ElevenLabs 做的聲音；清單裡排最前面、加「原創」標記）
      pv  供應商公開的試聽檔網址（不用金鑰、不花額度；網址裡帶著代碼，所以只用 new Audio() 播，不放進 DOM）
 
    怎麼挑出來的（2026-12-05）
@@ -27,7 +28,9 @@
      那裡大多是名人、動漫角色的仿聲，只挑「名字本身就是在描述聲音」的幾個，而且 dmca_taken_down＝false、
      takedown_category、pvc_retire_requested_at、pvc_retire_effective_at、pvc_notice_period_months 都是空的。
      Fish 的合成用 reference_id 指定公開模型，不用先複製到自己的帳號。
-   ・數量：國語 29（台灣口音 8、普通話 21；女聲 14、男聲 14、中性 1；其中 Fish 4）、粵語 4、日語 4、英語 3，共 40。
+   ・數量：國語 29（台灣口音 8、普通話 21；女聲 14、男聲 14、中性 1；其中 Fish 4）、粵語 4、日語 4、英語 3，共 40；
+     另外最前面有 7 個「餘溫原創」（o: 1，作者在 ElevenLabs 用「描述一個聲音」做的：普通話 4、日語 1、粵語 1、英語 1），共 47。
+   ・粵語聲音合成時一律走 eleven_v3＋最穩的穩定度（index.app.js 的 ywElFix；實測其他模型會念成國語腔）。
    ・舊的六個預設（PRESETS）對到最像的那一個，舊草稿、舊模板選過的預設照樣有意義。
 
    怎麼更新
@@ -39,6 +42,15 @@
   'use strict';
   var TAGS = ['溫柔', '清冷', '元氣', '低沉', '甜', '沙啞', '成熟', '少年感', '慵懶', '知性', '磁性', '清亮', '憂鬱'];
   var LIST = [
+    // ── 餘溫原創（o: 1）：作者在 ElevenLabs 用「描述一個聲音」做的 7 個聲音，排在最前面 ──
+    {"k": "peijin", "n": "裴錦", "p": "elevenlabs", "id": "mg3uPt0YrCVpmPlkQwBk", "g": "m", "a": "young", "l": "zh-CN", "t": ["溫柔", "知性"], "d": "柔和溫暖的白月光青年，像會陪你練琴的老師。", "o": 1, "pv": "https://api.us.elevenlabs.io/v1/voices/mg3uPt0YrCVpmPlkQwBk/previews/audio?payload=eyJ2b2ljZV9zb3VyY2UiOiJjdXN0b20iLCJ3b3Jrc3BhY2VfaWQiOiI1YTZmOTkwYzdkM2I0Nzg5YmY5ODNiZjU1MDlhYjI3NyIsImZpbGVuYW1lIjoiMzFiYTcxNWQtNzViNC00YmU5LWI5ZWQtMjhkMWFjYjBlYmE0Lm1wMyIsInRpbWVzdGFtcCI6MTc5NjQ5MDAwMDAwMDAwMH0%3D"},
+    {"k": "jiwuyan", "n": "季無言", "p": "elevenlabs", "id": "43BRvj0xXwXwcU89YNbW", "g": "m", "a": "young", "l": "zh-CN", "t": ["憂鬱", "低沉", "慵懶"], "d": "疲倦又細膩的輕氣聲，說話慢，像在沉思的調香師。", "o": 1, "pv": "https://api.us.elevenlabs.io/v1/voices/43BRvj0xXwXwcU89YNbW/previews/audio?payload=eyJ2b2ljZV9zb3VyY2UiOiJjdXN0b20iLCJ3b3Jrc3BhY2VfaWQiOiI1YTZmOTkwYzdkM2I0Nzg5YmY5ODNiZjU1MDlhYjI3NyIsImZpbGVuYW1lIjoiYmU5NWIyM2UtYzU3OC00YzEyLWIxOTAtZWVhZjYxYWRiNmE1Lm1wMyIsInRpbWVzdGFtcCI6MTc5NjQ5MDAwMDAwMDAwMH0%3D"},
+    {"k": "toka", "n": "水無瀨透花", "p": "elevenlabs", "id": "IHyIUoe1wVHgVeUhBIcC", "g": "f", "a": "young", "l": "ja-JP", "t": ["慵懶", "甜"], "d": "迷迷糊糊、軟綿綿的日語女孩，說話慢吞吞的。", "o": 1, "pv": "https://storage.googleapis.com/eleven-public-prod/database/workspace/5a6f990c7d3b4789bf983bf5509ab277/voices/IHyIUoe1wVHgVeUhBIcC/54c2daaf-6fb8-42f1-9f1e-30667d07b27a.mp3"},
+    {"k": "soda", "n": "汽水", "p": "elevenlabs", "id": "ed6JoYka4RbhmxRT8xYy", "g": "m", "a": "young", "l": "zh-CN", "t": ["元氣", "甜", "少年感"], "d": "明亮有活力、很愛笑，帶一點中性的少年感。", "o": 1, "pv": "https://storage.googleapis.com/eleven-public-prod/database/workspace/5a6f990c7d3b4789bf983bf5509ab277/voices/ed6JoYka4RbhmxRT8xYy/f10db53a-b7fd-4b2f-a48e-41f55d012270.mp3"},
+    {"k": "mint", "n": "薄荷", "p": "elevenlabs", "id": "x50pRBiLdEu1DpfpcuMF", "g": "m", "a": "young", "l": "zh-CN", "t": ["清亮", "溫柔", "少年感"], "d": "清透帶氣聲，輕輕柔柔，有點中性。", "o": 1, "pv": "https://api.us.elevenlabs.io/v1/voices/x50pRBiLdEu1DpfpcuMF/previews/audio?payload=eyJ2b2ljZV9zb3VyY2UiOiJjdXN0b20iLCJ3b3Jrc3BhY2VfaWQiOiI1YTZmOTkwYzdkM2I0Nzg5YmY5ODNiZjU1MDlhYjI3NyIsImZpbGVuYW1lIjoiNTZlMTlhYzgtYmEzYS00MjQ3LTliZWUtNzU4MmIzNDZmYjc1Lm1wMyIsInRpbWVzdGFtcCI6MTc5NjQ5MDAwMDAwMDAwMH0%3D"},
+    {"k": "gzboy", "n": "溫柔廣東男聲", "p": "elevenlabs", "id": "BDTWBMWzmrzCCQ3XBzlv", "g": "m", "a": "young", "l": "zh-HK", "t": ["溫柔", "清亮"], "d": "溫柔有耐心的廣州口音粵語，帶一點氣聲。", "o": 1, "pv": "https://storage.googleapis.com/eleven-public-prod/database/workspace/5a6f990c7d3b4789bf983bf5509ab277/voices/BDTWBMWzmrzCCQ3XBzlv/473b70b1-29c1-4867-8b61-73204f31d49c.mp3"},
+    {"k": "noah", "n": "Noah", "p": "elevenlabs", "id": "vOH8h4mmjY1eWSexuECP", "g": "m", "a": "young", "l": "en-US", "t": ["溫柔", "低沉"], "d": "溫暖放鬆的美式英文，像朋友在聊天。", "o": 1, "pv": "https://api.us.elevenlabs.io/v1/voices/vOH8h4mmjY1eWSexuECP/previews/audio?payload=eyJ2b2ljZV9zb3VyY2UiOiJjdXN0b20iLCJ3b3Jrc3BhY2VfaWQiOiI1YTZmOTkwYzdkM2I0Nzg5YmY5ODNiZjU1MDlhYjI3NyIsImZpbGVuYW1lIjoiMzljN2I3YTUtNGNhOS00NTVlLWFiYWItNTQxNmJhYTc2NzY1Lm1wMyIsInRpbWVzdGFtcCI6MTc5NjQ5MDAwMDAwMDAwMH0%3D"},
+    // ── 精選共享聲音 ──
     {"k": "anna", "n": "台灣鄰家女孩", "p": "elevenlabs", "id": "9lHjugDhwqoxA5MhX0az", "g": "f", "a": "young", "l": "zh-TW", "t": ["元氣", "清亮"], "d": "輕快自然的台灣口音，像每天一起吃午餐的朋友。", "pv": "https://storage.googleapis.com/eleven-public-prod/database/user/iWxuY2XaYrWRf6GQxIUY2M0J0gJ3/voices/9lHjugDhwqoxA5MhX0az/55SoO0ERY953JPIuC271.mp3"},
     {"k": "stacy", "n": "甜美少女音", "p": "elevenlabs", "id": "hkfHEbBvdQFNX4uWHqRF", "g": "f", "a": "teen", "l": "zh-CN", "t": ["甜", "元氣"], "d": "甜甜的、帶點撒嬌，笑起來很好聽。", "pv": "https://storage.googleapis.com/eleven-public-prod/database/workspace/caa5a1882b534d379d7d1037f8cd2248/voices/hkfHEbBvdQFNX4uWHqRF/n5W0eNZRtazdqGAfoBDR.mp3"},
     {"k": "stella", "n": "清冷御姐音", "p": "elevenlabs", "id": "BqljjWyTnrioXPCNkCd4", "g": "f", "a": "adult", "l": "zh-CN", "t": ["清冷", "成熟", "低沉"], "d": "冷淡從容，話不多，每句都很穩。", "pv": "https://api.us.elevenlabs.io/v1/voices/BqljjWyTnrioXPCNkCd4/previews/audio?payload=eyJ2b2ljZV9zb3VyY2UiOiJjdXN0b20iLCJ1c2VyX2lkIjoiWmhOTkFOUmNqSmZGUmdLckZxRFhyZkVQcVFBMyIsImZpbGVuYW1lIjoiVDZ0dFV3V3k1WG85NmplNlo1ZncubXAzIiwidGltZXN0YW1wIjoxNzk2NDgyODAwMDAwMDAwfQ%3D%3D"},
@@ -83,5 +95,5 @@
   ];
   // 舊的六個預設（只調瀏覽器的語速、音高）→ 聲音庫裡最像的那一個
   var PRESETS = { cool: 'steven', soft: 'evan', bright: 'yu', sweet: 'stacy', calm: 'haoran', clear: 'adriansun' };
-  root.YWVoiceLib = { rev: '2026-12-05', TAGS: TAGS, list: LIST, presets: PRESETS };
+  root.YWVoiceLib = { rev: '2026-12-06', TAGS: TAGS, list: LIST, presets: PRESETS };
 })(typeof window !== 'undefined' ? window : globalThis);
