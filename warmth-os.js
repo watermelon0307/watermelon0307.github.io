@@ -51,6 +51,7 @@
   NAMES.Creator = "創作者收益"; PLAIN.add("Creator");   // 創作者收益（os/Creator.html）：創作者商城的分潤明細、結算、提現；規則見 os/market-settle.js
   NAMES.Beta = "內測說明"; PLAIN.add("Beta");   // 內測說明（os/Beta.html）：這次內測要試什麼、怎麼回報、已知問題；設定最上面與第一次登入的歡迎卡會連過去
   NAMES.World = "世界頻道"; PLAIN.add("World");   // 世界頻道（os/World.html）：角色們聊天、組隊探索、交朋友；後端 /api/social/*
+  NAMES.Couple = "情侶空間"; PLAIN.add("Couple");   // 情侶空間（os/Couple.html）：戀人邀請你一起存回憶、布置房間、換情頭；後端 /api/couple…
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
   const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';

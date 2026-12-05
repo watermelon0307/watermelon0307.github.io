@@ -1,0 +1,49 @@
+/* 情侶空間（Couple）的統一介面：霧 Mist（淺色預設＋夜、深夜、灰、粉、薄荷…）（os/skin/kit.css）
+   版面、底色、卡片、按鈕、輸入、抽屜都換成共用的變數；只多一個「腮紅粉」（--blush）給愛心、天數、時間軸這些小地方，
+   是這一頁的內容色，不拿來當按鈕或選中的顏色（那些照主題的 --wk-acc／--wk-btn）。
+   房間底圖、貼紙、頭像框、照片是內容，不跟著主題換色。 */
+html.wk #cproot {
+  --bg: var(--wk-bg); --ink: var(--wk-ink); --sub: var(--wk-ink-2); --dim: var(--wk-ink-3); --line: var(--wk-line-2);
+  --card: var(--wk-card); --card2: var(--wk-surface-2); --solid: var(--wk-surface-solid); --well: var(--wk-well); --inset: var(--wk-inset);
+  --btn: var(--wk-btn); --btn-ink: var(--wk-btn-ink); --btn-sh: var(--wk-btn-shadow); --btn-r: var(--wk-btn-r);
+  --acc: var(--wk-acc); --acc-soft: var(--wk-acc-soft); --sel: var(--wk-sel-ink); --bad: var(--wk-bad);
+  --edge: var(--wk-edge); --shadow: var(--wk-shadow); --r: var(--wk-r);
+  --serif: var(--wk-serif); --sans: var(--wk-sans); --latin: var(--wk-latin);
+  --ease: var(--wk-ease); --sheet-ease: var(--wk-ease-sheet);
+  --blush: #C4607C; --blush-soft: rgba(226, 132, 158, .13);
+  background: var(--wk-bg); color: var(--wk-ink); font-family: var(--wk-sans);
+}
+html.wk.wk-night #cproot { --blush: #F0A9BC; --blush-soft: rgba(240, 169, 188, .11); }
+html.wk[data-wos-tone="sakura"] #cproot { --blush: var(--wk-acc); --blush-soft: var(--wk-acc-soft); }
+/* 頂部：和其他畫面一樣的圓鈕＋襯線標題，底色淡出 */
+html.wk #cproot .cp-top { background: linear-gradient(180deg, var(--wk-bg1) 55%, transparent); }
+html.wk.wk-night #cproot .cp-top { background: linear-gradient(180deg, var(--wk-bg0) 55%, transparent); }
+html.wk #cproot .cp-ic { color: var(--wk-ink); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); }
+html.wk #cproot .cp-tt b { font: 600 18px/1.3 var(--wk-serif); letter-spacing: .02em; }
+/* 主要按鈕（每個畫面只有一顆）：果凍；次要：表面色 */
+html.wk #cproot .cp-btn { color: var(--wk-btn-ink); background: var(--wk-btn); box-shadow: var(--wk-btn-shadow); border-radius: var(--wk-btn-r); }
+html.wk #cproot .cp-btn em { color: var(--wk-btn); background: var(--wk-btn-ink); }
+html.wk #cproot .cp-ghost { color: var(--wk-ink); background: var(--wk-surface); box-shadow: inset 0 0 0 1px var(--wk-line-2); border-radius: var(--wk-btn-r); }
+html.wk #cproot .cp-ghost.danger { color: var(--wk-bad); }
+html.wk #cproot .cp-danger { color: #FFFFFF; background: var(--wk-bad); border-radius: var(--wk-btn-r); }
+/* 卡片：細邊＋柔和的影（夜只靠細邊） */
+html.wk #cproot :is(.cp-inv, .cp-mc, .cp-note, .cp-list, .cp-slot, .cp-set:not(.lock), .cp-stk:not(.lock), .cp-pair) { background-color: var(--wk-card); }
+html.wk #cproot .cp-pair { background: radial-gradient(120% 90% at 50% 0%, var(--blush-soft), transparent 70%), var(--wk-card); }
+html.wk #cproot .cp-steps { background: var(--blush-soft); box-shadow: none; }
+html.wk #cproot .cp-steps i { background: var(--wk-surface-solid); }
+/* 分頁：凹槽＋流體膠囊（os/skin/motion.js 依 data-wk-capsule 畫選中的底） */
+html.wk #cproot .cp-tabs { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #cproot .cp-tabs button[aria-selected="true"] { color: var(--wk-ink); background: var(--wk-cap); box-shadow: var(--wk-puff); }
+/* 輸入：凹槽 */
+html.wk #cproot .cp-in { background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #cproot .cp-in:focus { box-shadow: var(--wk-inset), 0 0 0 2px var(--wk-acc-soft); }
+html.wk #cproot :is(.cp-moods button, .cp-chk, .cp-radio) { background: var(--wk-well); }
+/* 抽屜與提示 */
+html.wk #cproot .cp-scrim { background: var(--wk-scrim); }
+html.wk #cproot .cp-sheet { background: var(--wk-surface-solid); box-shadow: var(--wk-float-shadow); }
+html.wk #cproot .cp-grab { background: var(--wk-line-2); }
+html.wk #cproot .cp-toast { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
+/* 扭蛋機的玻璃：淺色底上看得到 */
+html.wk:not(.wk-night) #cproot .cp-mach .dome { background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .95), rgba(240, 225, 230, .55) 50%, rgba(226, 200, 210, .4)); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .9), inset 0 -6px 14px rgba(196, 96, 124, .12), 0 10px 24px -14px rgba(120, 60, 80, .4); }
+/* 小字下限 11px */
+html.wk #cproot :is(.cp-m time small, .cp-stk small, .cp-slot header small) { font-size: 11px; }

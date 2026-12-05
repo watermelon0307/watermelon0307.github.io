@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>情侶空間</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Couple"></script>
+<link rel="stylesheet" href="couple.css">
+</head>
+<body>
+<div id="cproot" data-wos-root>
+  <header class="cp-top">
+    <button type="button" class="cp-ic" data-a="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="cp-tt"><b>情侶空間</b></div>
+    <button type="button" class="cp-ic" data-a="menu" aria-label="更多" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg></button>
+  </header>
+  <main id="cpview" class="cp-view" tabindex="-1"><p class="cp-loading" role="status">打開中…</p></main>
+  <div id="cpscrim" class="cp-scrim" hidden></div>
+  <section id="cpsheet" class="cp-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="cpsh-t"></section>
+  <div id="cptoast" class="cp-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="couple-art.js"></script>
+<script src="couple.js"></script>
+</body>
+</html>
