@@ -627,7 +627,7 @@
       h += '<div class="cr-card">' + avatarBlock() + F('姓名', inp('name', '本名、假名都可以', { max: 40 }), { req: true }) +
         '<div class="cr-2">' + F('羅馬拼音／外文名', inp('roman', 'Asagiri Rin', { max: 40 })) + F('年齡', inp('age', '23', { max: 10, mode: 'numeric' })) + '</div>' +
         '<div class="cr-2"><div class="cr-f"><span>性別</span>' + sel('gender', GENDERS) + '</div>' + F('生日', inp('birthday', '11-17', { max: 10 }), { hint: '月-日' }) + '</div>' +
-        '<div class="cr-2">' + F('國籍', inp('nationality', '日本、台灣、虛構國家…', { max: 30 })) + F('住在哪', inp('city', '城市、區域', { max: 40 })) + '</div>' +
+        '<div class="cr-2">' + F('國籍', inp('nationality', '日本、韓國、虛構國家…', { max: 30 })) + F('住在哪', inp('city', '城市、區域', { max: 40 })) + '</div>' +
         F('職業／身份', inp('occupation', '自由插畫師', { max: 60 })) +
         '<div class="cr-2"><div class="cr-f"><span>種族</span>' + sel('species', SPECIES) + '</div>' + F('代表色', '<input class="cr-in" type="color" data-f="color" value="' + esc(d.color || '#C2B0FF') + '" style="padding:6px 10px">') + '</div>' +
         F('代表物', inp('emblem', '花、動物、寶石、物品', { max: 30 })) + '</div>';
