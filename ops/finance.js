@@ -2,7 +2,7 @@
    - 營業總覽：GMV、渠道費、平台服務費、創作者收益、退款、待付提現（讀 /admin/market/overview）
    - 渠道費率管理：目前費率、歷史版本、新增一筆簽約費率（/admin/market/rates）
    - 分潤試算器：擁有者 2026-12-05「06. 完整平台盈利計算器」，純前端，用 os/market-settle.js 的 forecast()
-   後端：資料庫函式在 supabase/migrations/20261213_warmth_creator_market.sql（warmth_admin_market_overview、warmth_admin_channel_rate）。
+   後端：資料庫函式在 supabase/migrations/20261214_warmth_creator_market.sql（warmth_admin_market_overview、warmth_admin_channel_rate）。
    Edge Function「llm」還沒有對應的 /admin/market/* 端點（見 docs/creator-market.md），沒有時照實顯示「後端還沒接上」，試算器照常能用。
    所有試算都是假設值，不是正式報價或法定稅率。 */
 (function () {

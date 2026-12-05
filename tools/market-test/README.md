@@ -22,6 +22,6 @@ create or replace function auth.uid() returns uuid language sql stable as $$ sel
 ```
 psql -d t -f stub.sql
 psql -d t -f supabase/migrations/20261202_warmth_billing.sql
-psql -d t -f supabase/migrations/20261213_warmth_creator_market.sql
+psql -d t -f supabase/migrations/20261214_warmth_creator_market.sql
 psql -d t -f tools/market-test/db.sql      # 最後一行印出「✓ 資料庫測試全部通過」
 ```

@@ -1,0 +1,129 @@
+# 後端部署（Supabase）：只有手動按「Run workflow」才會跑，不會因為推程式就自動部署。
+#
+# 第一次用之前，要在 GitHub 這個倉庫 → Settings → Secrets and variables → Actions 加兩個 secret：
+#   SUPABASE_ACCESS_TOKEN  Supabase 的個人存取權杖（supabase.com/dashboard/account/tokens）
+#   SUPABASE_DB_PASSWORD   資料庫密碼（Project Settings → Database；只有要跑遷移才需要）
+# 一步一步的說明與上線前清單：docs/deploy/README.md
+#
+# 這支 workflow 不會設定也不會印出任何後端金鑰（模型金鑰、付款金鑰…）：
+# 那些在 Supabase 後台 → Edge Functions → Secrets 由你自己設。這裡只檢查「有沒有設」（只看名稱）。
+name: 後端部署（Supabase）
+
+on:
+  workflow_dispatch:
+    inputs:
+      functions:
+        description: 要部署的函式：all（全部）、none（不部署），或用逗號分隔，例如 llm,mcp
+        required: true
+        default: all
+      migrations:
+        description: 資料庫遷移：dry-run 只列出會套用哪些（不會改資料庫）；apply 真的套用；skip 不動
+        type: choice
+        options: [dry-run, apply, skip]
+        default: dry-run
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'lsgxrixqabdtlabjqyuz' }}
+      FNS: ${{ inputs.functions }}
+      MIG: ${{ inputs.migrations }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 檢查有沒有設定 GitHub secret
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::還沒設定 GitHub secret SUPABASE_ACCESS_TOKEN。步驟見 docs/deploy/README.md 第 1 步。"
+            exit 1
+          fi
+          if [ "$MIG" != "skip" ] && [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            echo "::error::要跑資料庫遷移，還需要 GitHub secret SUPABASE_DB_PASSWORD（docs/deploy/README.md 第 2 步）。不跑遷移的話，migrations 選 skip。"
+            exit 1
+          fi
+          if ! printf '%s' "$FNS" | grep -Eq '^(all|none|[a-z0-9-]+(,[a-z0-9-]+)*)$'; then
+            echo "::error::functions 只能填 all、none，或用逗號分隔的函式名稱（例如 llm,mcp）"
+            exit 1
+          fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: 後端設定檢查（只看名稱，不會印出值）
+        run: |
+          supabase secrets list --project-ref "$PROJECT_REF" > "$RUNNER_TEMP/secrets.txt"
+          has() { grep -Eq "(^|[[:space:]|])$1([[:space:]|]|$)" "$RUNNER_TEMP/secrets.txt"; }
+          miss=0
+          echo "官方對話服務（沒設就是 ready:false，沒自己填金鑰的人不能聊天）："
+          for n in WARMTH_LLM_BASE WARMTH_LLM_KEY WARMTH_MODEL_BASIC; do
+            if has "$n"; then echo "  ✓ $n"; else echo "::warning::還沒設定 $n（Supabase → Edge Functions → Secrets）"; miss=1; fi
+          done
+          echo "選用（沒設的話對應功能關著）："
+          for n in WARMTH_MODEL_ADV MOSS_API_KEY GOOGLE_API_KEY VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY WARMTH_ADMIN_TOKEN; do
+            if has "$n"; then echo "  ✓ $n"; else echo "  · 沒設 $n"; fi
+          done
+          {
+            echo "### 後端設定"
+            if [ "$miss" = 1 ]; then echo "⚠️ 官方對話服務的模型設定還沒齊（WARMTH_LLM_BASE／WARMTH_LLM_KEY／WARMTH_MODEL_BASIC），內測者要自己填 API 金鑰才能聊天。"; else echo "✓ 官方對話服務的模型設定都有了。"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 資料庫遷移（${{ inputs.migrations }}）
+        if: inputs.migrations != 'skip'
+        run: |
+          supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+          if [ "$MIG" = "apply" ]; then
+            supabase db push --password "$SUPABASE_DB_PASSWORD"
+            echo "✓ 遷移已套用" >> "$GITHUB_STEP_SUMMARY"
+          else
+            supabase db push --dry-run --password "$SUPABASE_DB_PASSWORD" | tee "$RUNNER_TEMP/dry.txt"
+            { echo "### 遷移（dry-run，沒有改資料庫）"; echo '```'; cat "$RUNNER_TEMP/dry.txt"; echo '```'; echo "確認沒問題後，再跑一次並選 apply。"; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: 部署函式
+        if: inputs.functions != 'none'
+        run: |
+          # 每支函式要不要讓 Supabase 閘道先檢查登入（JWT）：
+          #   mcp 要（只有登入的人能用轉送）；其他的函式自己檢查登入或公開金鑰（瀏覽器的 WebSocket、公開金鑰帶不了 JWT）
+          ALL="llm relay mcp bili b23 moss-live ocr push inbox studio"
+          VERIFY=" mcp "
+          if [ "$FNS" = "all" ]; then list="$ALL"; else list=$(printf '%s' "$FNS" | tr ',' ' '); fi
+          echo "### 函式部署" >> "$GITHUB_STEP_SUMMARY"
+          for f in $list; do
+            if [ ! -f "supabase/functions/$f/index.ts" ]; then echo "::error::沒有這支函式：$f"; exit 1; fi
+            if printf '%s' "$VERIFY" | grep -q " $f "; then flag=""; else flag="--no-verify-jwt"; fi
+            echo "→ $f $flag"
+            supabase functions deploy "$f" --project-ref "$PROJECT_REF" $flag
+            echo "- ✓ $f" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: 部署後確認（每支函式打一次 GET）
+        if: inputs.functions != 'none'
+        run: |
+          base="https://$PROJECT_REF.supabase.co/functions/v1"
+          if [ "$FNS" = "all" ]; then list="llm relay mcp bili b23 moss-live ocr push inbox studio"; else list=$(printf '%s' "$FNS" | tr ',' ' '); fi
+          echo "### 部署後確認" >> "$GITHUB_STEP_SUMMARY"
+          bad=0
+          for f in $list; do
+            code=$(curl -s -m 20 -o "$RUNNER_TEMP/r.txt" -w '%{http_code}' "$base/$f" || echo 000)
+            body=$(head -c 160 "$RUNNER_TEMP/r.txt" | tr '\n' ' ')
+            if [ "$code" = "404" ] || [ "$code" = "000" ]; then echo "::error::$f 沒有回應（$code）"; bad=1; fi
+            echo "- $f：HTTP $code　$body" >> "$GITHUB_STEP_SUMMARY"
+          done
+          # llm 的 ready 要是 true，官方對話才會開
+          if printf '%s' "$list" | grep -qw llm; then
+            if curl -s -m 20 "$base/llm" | grep -q '"ready":true'; then echo "✓ 官方對話服務：ready" >> "$GITHUB_STEP_SUMMARY";
+            else echo "::warning::llm 回 ready:false：模型的三個 secret 還沒設好"; fi
+          fi
+          exit $bad

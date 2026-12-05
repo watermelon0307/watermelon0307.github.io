@@ -1,7 +1,7 @@
 /* 餘溫 · 創作者收益（WARMTH CREATOR MARKET）
    - 收益：待結算（T+7）／可提現／提現中／已提現；每一筆成交公開成交額、渠道費、平台費、我的收入；提現申請；帳單匯出 CSV。
    - 規則：創作者等級、商品類別抽成、渠道費率（含生效日期）、單件試算。
-   資料：Supabase（supabase/migrations/20261213_warmth_creator_market.sql）。用登入者的憑證讀自己的資料（RLS），提現走 RPC warmth_creator_withdraw。
+   資料：Supabase（supabase/migrations/20261214_warmth_creator_market.sql）。用登入者的憑證讀自己的資料（RLS），提現走 RPC warmth_creator_withdraw。
    沒登入、後端還沒建表時照實說，不顯示任何假的成交。
    拆帳計算：os/market-settle.js（與資料庫同一套規則）。 */
 (function () {

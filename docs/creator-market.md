@@ -70,7 +70,7 @@
 | 檔案 | 內容 |
 |---|---|
 | `os/market-settle.js` | 分潤引擎（純函式，網頁與 Node 共用）：費率版本、取低抽成、拆帳、退款、提現規則、盈利試算 |
-| `supabase/migrations/20261213_warmth_creator_market.sql` | 資料表、RLS、記帳／退款／提現／營運函式（與上面同一套算法） |
+| `supabase/migrations/20261214_warmth_creator_market.sql` | 資料表、RLS、記帳／退款／提現／營運函式（與上面同一套算法） |
 | `os/Creator.html`、`os/creator.js`、`os/creator.css` | 創作者收益頁：待結算／可提現／提現中／已提現、逐筆明細、提現申請、CSV 匯出、規則與單件試算 |
 | `ops/finance.js`（掛在 `ops/ops.js` 的「財務中心」分頁） | 營業總覽、渠道費率管理（含歷史版本）、分潤試算器 |
 | `tools/market-test/run.js` | 引擎單元測試（含擁有者給的範例數字）：`node tools/market-test/run.js` |
@@ -113,4 +113,4 @@
 
 ## 5. 要在 Supabase 執行的 SQL
 
-Supabase 後台 → SQL Editor → 整份貼上 `supabase/migrations/20261213_warmth_creator_market.sql` 執行一次（需要先有 `20261202_warmth_billing.sql`）。可以重複執行，只新增不刪資料。
+Supabase 後台 → SQL Editor → 整份貼上 `supabase/migrations/20261214_warmth_creator_market.sql` 執行一次（需要先有 `20261202_warmth_billing.sql`）。可以重複執行，只新增不刪資料。
