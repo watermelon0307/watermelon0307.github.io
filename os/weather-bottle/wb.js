@@ -1,0 +1,390 @@
+/* WEATHER BOTTLE｜天氣瓶 — 對外的入口（os/weather-bottle/wb.js，window.WeatherBottle）
+   任何頁面只要載這一支，就能在自己的元素裡放一顆跟著真實天氣走的瓶子：
+
+     <script src="weather-bottle/wb.js"></script>
+     var b = WeatherBottle.mount(el, { interactive: true });
+     // 之後：b.preview('snow')、b.update({ skin: 'wish' })、b.pause()、b.resume()、b.destroy()
+
+   mount 的選項（都可以不給）：
+     city        { name, lat, lon }；不給＝用「天氣瓶」App 裡選的城市（slot:2＝雙城的第二座）
+     source      'real'（預設，Open-Meteo）｜'neon'（餘溫裡的虛構城市新霓市，永遠標示為虛構）
+     skin / biome / residents   外觀與小世界；不給＝跟著 App 的設定走（設定改了會自己更新）
+     interactive 能不能摸（點、拖、搖、擦霧、長按）；預設 false＝純擺飾
+     quality     'auto'｜'high'｜'eco'｜'2d'；不給＝跟著設定
+     maxTier     'eco'：最多開到省電 3D（小組件用）
+     sound       這顆瓶子可不可以出聲（還要設定裡的「環境音」打開，而且使用者點過）
+     onView(info)、onTap()、onLongPress()   資料／狀態變了、被點、被長按
+
+   資料誠實：這裡畫的只有三種來源——Open-Meteo 回來的資料（含存下來的那份，會標離線與時間）、新霓市的遊戲狀態、
+   以及使用者自己按的「預覽」（有期限、時間到自動回即時）。沒有資料時畫一顆安靜的中性瓶子，絕不隨機生一種天氣。 */
+(function () {
+  'use strict';
+  if (window.WeatherBottle) return;
+  var here = document.currentScript && document.currentScript.src ? document.currentScript.src : '', BASE = here.replace(/[^/]*$/, '');
+  var C = null, SH = null, store = null, wx = null, W3 = null, w3p = null, w3bad = false, deps = null;
+  var all = [], raf = 0, parked = false, covered = false;
+
+  function loadScript(name, test) {
+    if (test()) return Promise.resolve();
+    return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = BASE + name; s.onload = function () { res(); }; s.onerror = function () { rej(new Error(name)); }; document.head.appendChild(s); });
+  }
+  function ready() {
+    if (deps) return deps;
+    deps = loadScript('wb-core.js', function () { return !!window.WBCore; })
+      .then(function () { return loadScript('wb-shapes.js', function () { return !!window.WBShapes; }); })
+      .then(function () { return loadScript('wb-2d.js', function () { return !!window.WB2D; }); })
+      .then(function () {
+        C = window.WBCore; SH = window.WBShapes;
+        store = C.makeStore(window.localStorage);
+        wx = C.makeWeather({
+          // 只送經緯度（兩位小數）出去：不帶 cookie、不帶來源頁
+          fetch: function (url) { return window.fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); },
+          now: function () { return Date.now(); }, store: store, online: function () { return navigator.onLine !== false; }
+        });
+        // 別的頁面（例如主畫面和 App 是兩個 iframe）更新了設定或天氣 → 這邊也跟上
+        window.addEventListener('storage', function (e) {
+          if (e.key === C.WX_KEY) { wx._reset(); all.forEach(function (b) { b.compute(); }); }
+          if (e.key === C.CFG_KEY || e.key === 'warmth.lowpower' || e.key === 'warmth.neon.save') all.forEach(function (b) { b.applyCfg(); });
+        });
+        wx.on(function () { all.forEach(function (b) { b.compute(); }); });
+        return C;
+      });
+    return deps;
+  }
+  function load3d() {
+    if (w3p) return w3p;
+    w3p = import(BASE + 'wb-3d.js').then(function (m) {
+      W3 = m.default || window.WB3D;
+      W3.onLost(function () { all.forEach(function (b) { b.lost(); }); });
+      return W3;
+    }).catch(function () { w3bad = true; return null; });
+    return w3p;
+  }
+  function ls(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function prefersReduce() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  function isDark() { var c = document.documentElement.classList; return c.contains('wk-night') || c.contains('dark'); }
+
+  /* ───────── 全部瓶子共用一個 requestAnimationFrame ───────── */
+  function loop(now) {
+    raf = 0; var any = false;
+    for (var i = 0; i < all.length; i++) { var b = all[i]; if (!b.running) continue; any = true; if (now - b.last >= b.gap - 2) b.tick(now); }
+    if (any) raf = requestAnimationFrame(loop);
+  }
+  function kickLoop() { if (!raf) raf = requestAnimationFrame(loop); }
+  function syncAll() { all.forEach(function (b) { b.sync(); }); }
+  document.addEventListener('visibilitychange', syncAll);
+  window.addEventListener('pagehide', syncAll);
+  window.addEventListener('wos:park', function () { parked = true; syncAll(); });
+  window.addEventListener('wos:unpark', function () { parked = false; syncAll(); });
+  window.addEventListener('wos:cover', function () { covered = true; syncAll(); });
+  window.addEventListener('wos:uncover', function () { covered = false; syncAll(); });
+  window.addEventListener('online', function () { all.forEach(function (b) { b.refresh(false); }); });
+
+  /* ───────── 一顆瓶子 ───────── */
+  function Bottle(el, o) {
+    var self = this;
+    this.el = el; this.o = o || {}; this.dead = false; this.running = false; this.userPaused = false; this.inView = true; this.last = 0; this.gap = 33;
+    this.t = Math.random() * 40; this.cur = null; this.from = null; this.to = null; this.fade = 1; this.sig = '';
+    this.view = null; this.neon = null; this.cover = -1; this.yaw = 0; this.yawV = 0; this.yawBase = 0; this.grav = [0, 0]; this.gravT = [0, 0]; this.kick = null; this.kickX = 0;
+    this.flash = 0; this.boltA = 0; this.bolt = null; this.nextBolt = 0; this.met = null; this.nextMet = 0; this.maskV = 0; this.maskLive = 0; this.maskAt = 0;
+    this.r = null; this.mode = ''; this.subs = { view: [], tap: [], longpress: [], shake: [], mode: [] }; this.ms = 0; this.frames = 0; this.msSum = 0;
+    this.cv = document.createElement('canvas'); this.cv.className = 'wb-canvas'; this.cv.setAttribute('role', 'img'); this.cv.setAttribute('aria-label', '天氣瓶');
+    this.cv.style.cssText = 'display:block;width:100%;height:100%;' + (this.o.interactive ? 'touch-action:pan-y;cursor:grab;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;' : 'pointer-events:none;');
+    el.appendChild(this.cv); this.ctx = this.cv.getContext('2d');
+    this.preview = C.makePreview(function () { return Date.now(); });
+    this.mask = document.createElement('canvas'); this.mask.width = 96; this.mask.height = 120; this.mctx = this.mask.getContext('2d');
+    if (window.ResizeObserver) { this.ro = new ResizeObserver(function () { self.resize(); }); this.ro.observe(el); }
+    if (window.IntersectionObserver) { this.io = new IntersectionObserver(function (es) { self.inView = es[es.length - 1].isIntersecting; self.sync(); }, { threshold: 0.01 }); this.io.observe(el); }
+    if (this.o.interactive) this.bind();
+    this.minute = setInterval(function () { if (self.running) { self.compute(); self.refresh(false); } }, 60000);
+    this.applyCfg(); this.resize(); this.sync(); this.refresh(false);
+  }
+  Bottle.prototype = {
+    emit: function (k, v) { (this.subs[k] || []).slice().forEach(function (fn) { try { fn(v); } catch (e) { /* 略過 */ } }); var cb = this.o['on' + k.charAt(0).toUpperCase() + k.slice(1)]; if (k === 'longpress') cb = this.o.onLongPress; if (typeof cb === 'function') { try { cb(v); } catch (e) { /* 略過 */ } } },
+    /* 設定 → 這顆瓶子該長什麼樣 */
+    applyCfg: function () {
+      if (this.dead) return;
+      var cfg = store.cfg(), o = this.o;
+      this.cfg = cfg;
+      this.src = o.source || cfg.src;
+      this.city = o.city ? C.cleanCity(o.city) : o.slot === 2 ? cfg.city2 : cfg.city;
+      this.skin = o.skin || cfg.skin; this.biome = o.biome || cfg.biome; this.residents = o.residents || cfg.residents;
+      var red = cfg.reduce === 'auto' ? prefersReduce() : !!cfg.reduce; this.reduced = o.reduced == null ? red : !!o.reduced;
+      var q = o.quality || cfg.quality, low = ls('warmth.lowpower') === '1' || ls('warmth.3d.quality') === 'low';
+      this.want = q === '2d' ? '2d' : q === 'high' || q === 'eco' ? q : low ? '2d' : 'auto';
+      if (this.want === 'high' && o.maxTier === 'eco') this.want = 'eco';
+      this.pick(); this.compute();
+    },
+    /* 決定用 3D 還是 2D。3D 的程式要另外載，載好之前先用 2D 畫（馬上就有畫面） */
+    pick: function () {
+      var self = this, dark = this.o.dark == null ? isDark() : !!this.o.dark;
+      var use2d = function () { if (self.mode !== '2d') { self.drop(); self.r = window.WB2D.create({ skin: self.skin, biome: self.biome, residents: self.residents, dark: dark }); self.mode = '2d'; self.tier = '2d'; self.resize(true); self.emit('mode', self.info()); } else { self.r.setSkin(self.skin); self.r.setWorld(self.biome, self.residents); self.r.setDark(dark); } };
+      if (this.want === '2d' || w3bad) { use2d(); return; }
+      if (!W3) { if (!this.r) use2d(); load3d().then(function () { if (!self.dead) self.pick(); }); return; }
+      if (!W3.ok) { use2d(); return; }
+      var tier = this.want;
+      if (tier === 'auto') {
+        // 自動：軟體繪圖（沒有真的顯示卡）→ 2D；記憶體或核心少、或整體畫質設成中 → 省電 3D；其餘 → 高
+        if (W3.soft) { use2d(); return; }
+        tier = (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || ls('warmth.3d.quality') === 'mid' || this.o.maxTier === 'eco' ? 'eco' : 'high';
+      }
+      if (this.mode === '3d' && this.tier === tier) { this.r.setSkin(this.skin); this.r.setWorld(this.biome, this.residents); this.r.setDark(dark); return; }
+      var r = W3.create({ skin: this.skin, biome: this.biome, residents: this.residents, tier: tier, dark: dark });
+      if (!r) { use2d(); return; }
+      this.drop(); this.r = r; this.mode = '3d'; this.tier = tier; this.resize(true); this.emit('mode', this.info());
+    },
+    drop: function () { if (this.r) { try { this.r.dispose(); } catch (e) { /* 略過 */ } this.r = null; } },
+    lost: function () { if (this.dead || this.mode !== '3d') return; this.r = null; this.mode = ''; this.want = '2d'; this.pick(); },
+    resize: function (force) {
+      if (this.dead || !this.r) return;
+      var w = this.el.clientWidth, h = this.el.clientHeight; if (w < 4 || h < 4) return;
+      var cap = this.mode === '3d' ? W3.TIERS[this.tier].dpr : 2, d = Math.min(window.devicePixelRatio || 1, cap), pw = Math.round(w * d), ph = Math.round(h * d);
+      if (!force && pw === this.cv.width && ph === this.cv.height) return;
+      this.cv.width = pw; this.cv.height = ph; this.r.size(pw, ph);
+      this.gap = this.reduced ? 100 : this.mode === '3d' && this.tier === 'high' && !this.o.maxTier ? 16 : 33;
+      this.draw(0);
+    },
+    /* 現在該顯示什麼天氣 */
+    compute: function () {
+      if (this.dead) return;
+      var now = Date.now(), pv = this.preview.active(), target, v = null, moon = C.moon(now).phase, info;
+      if (this.src === 'neon') {
+        var sv = null; try { sv = JSON.parse(ls('warmth.neon.save') || 'null'); } catch (e) { sv = null; }
+        v = C.neonView(sv); this.view = v;
+        target = v.status === 'live' ? C.lookFor(v.state.id, { k: v.state.k, night: v.night, live: true, sunF: v.sunF, sunEl: v.sunEl, moonPhase: ((v.day || 1) % 28) / 28 }) : C.neutralLook();
+      } else {
+        v = this.city ? wx.view(this.city, this.cfg.refresh) : C.view(null, now); this.view = v;
+        if (v.status === 'empty' || !v.state) target = C.neutralLook();
+        else { var sn = v.snap, sun = C.sun(now, sn.sunrise, sn.sunset); target = C.lookFor(v.state.id, { k: v.state.k, night: sn.isDay == null ? sun.night : (sn.isDay ? Math.min(sun.night, 0.4) : Math.max(sun.night, 0.6)), live: true, sunF: sun.f, sunEl: sun.el, wind: sn.wind, cloud: sn.cloud, temp: sn.temp, keepSnow: true, moonPhase: moon }); }
+      }
+      if (pv) target = C.lookFor(pv, { live: false, night: 0, moonPhase: this.src === 'neon' ? 0.5 : moon });
+      var sig = (pv ? 'p:' + pv : (v.state ? v.state.id + ':' + v.state.k.toFixed(2) : 'none')) + '|' + Math.round(target.sunX * 40) + '|' + Math.round(target.wind * 10) + '|' + Math.round(target.moon * 4) + Math.round(target.stars * 4) + '|' + Math.round((target.top[0] + target.top[2]) * 30);
+      if (sig !== this.sig) {
+        this.sig = sig;
+        if (!this.cur) { this.cur = target; this.to = target; this.fade = 1; this.cover = target.cover * 0.8; }
+        else { this.from = C.cloneLook(this.cur); this.from.moonPhase = this.cur.moonPhase; this.to = target; this.fade = 0; }
+        this.nextBolt = 0; this.nextMet = 0;
+        if (!this.running) this.draw(0);
+      }
+      info = this.info();
+      var key = [info.status, info.stateId, info.preview, info.temp, info.at, info.err, info.cityName, info.source].join('|');
+      if (key !== this.infoKey) { this.infoKey = key; this.cv.setAttribute('aria-label', info.label); this.emit('view', info); }
+      this.audio();
+    },
+    /* 給外面看的摘要（文字都是從資料算出來的，沒有資料就是空的） */
+    info: function () {
+      var v = this.view || { status: 'empty' }, pv = this.preview.active(), now = Date.now(), neon = this.src === 'neon', sn = v.snap || null, id = v.state ? v.state.id : null;
+      var o = { source: neon ? 'neon' : 'real', fictional: neon, status: v.status, preview: pv || null, previewLeft: this.preview.left(), stateId: id, stateName: id ? C.STATE_NAME[id] : '', showId: pv || id, showName: pv ? C.STATE_NAME[pv] : id ? C.STATE_NAME[id] : '',
+        temp: sn && sn.temp != null ? Math.round(sn.temp) : null, feels: sn && sn.feels != null ? Math.round(sn.feels) : null, hum: sn && sn.hum != null ? Math.round(sn.hum) : null, wind: sn && sn.wind != null ? Math.round(sn.wind) : null,
+        code: sn ? sn.code : null, codeName: sn ? C.wmoName(sn.code) : '', tip: v.tip || '', at: v.at || 0, err: v.err || '', dataFrom: v.source || null, hourly: v.hourly || [], daily: v.daily || [], sunrise: sn ? sn.sunrise : 0, sunset: sn ? sn.sunset : 0,
+        city: neon ? null : this.city, cityName: neon ? '新霓市' : C.cityLabel(this.city), mode: this.mode, tier: this.tier, reduced: this.reduced, skin: this.skin, moon: C.moon(now), clock: neon ? v.clock : '', day: neon ? v.day : 0 };
+      o.statusText = neon ? (v.status === 'live' ? '新霓市 · 虛構的城市' : '新霓市還沒開始') : !this.city ? '還沒選城市' : C.statusLine(v, now);
+      o.label = '天氣瓶：' + (pv ? '示意預覽 ' + o.showName : o.status === 'empty' ? o.statusText : o.cityName + ' ' + o.stateName + (o.temp == null ? '' : ' ' + o.temp + ' 度') + (o.status === 'offline' ? '（離線）' : ''));
+      return o;
+    },
+    refresh: function (force) {
+      var self = this;
+      if (this.dead || this.src === 'neon' || !this.city) return Promise.resolve(this.info());
+      return wx.refresh(this.city, { force: !!force, interval: this.cfg.refresh }).then(function () { self.compute(); return self.info(); });
+    },
+    /* 要不要動 */
+    sync: function () {
+      if (this.dead) return;
+      var run = !this.userPaused && !document.hidden && !parked && !covered && this.inView;
+      if (run === this.running) return;
+      this.running = run;
+      if (run) { this.last = 0; this.compute(); this.refresh(false); kickLoop(); }
+      else this.audio();
+    },
+    tick: function (now) {
+      var dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0.016; this.last = now;
+      this.draw(dt);
+    },
+    draw: function (dt) {
+      if (this.dead || !this.r || !this.cur) return;
+      var self = this, look = this.cur, calm = this.reduced, t0 = performance.now();
+      this.t += dt;
+      // 預覽時間到 → 回即時
+      if (this.pvOn && !this.preview.active()) { this.pvOn = false; this.compute(); }
+      // 換天氣：一點六秒慢慢過去
+      if (this.fade < 1 && this.from) {
+        this.fade = Math.min(1, this.fade + dt / 1.6); var e = this.fade * this.fade * (3 - 2 * this.fade);
+        look = C.blendLook(this.from, this.to, e); look.moonPhase = this.to.moonPhase; this.cur = look;
+        if (this.fade >= 1) { this.cur = this.to; this.from = null; }
+      }
+      // 積雪：下雪時慢慢堆起來；雪停了慢慢化；搖一搖會抖掉一些
+      var ct = look.cover * C.clamp(0.45 + look.snow * 0.7, 0, 1); if (look.cover > 0 && look.snow < 0.05) ct = look.cover;
+      if (this.cover < 0) this.cover = ct * 0.8;
+      this.cover += (ct > this.cover ? Math.min(ct - this.cover, dt / 45) : Math.max(ct - this.cover, -dt / 5));
+      // 轉動的慣性＋很慢的呼吸擺動
+      if (!this.drag) { this.yaw += this.yawV * dt; this.yawV *= Math.pow(0.04, dt); }
+      var sway = calm ? 0 : Math.sin(this.t * 0.22) * 0.07;
+      // 傾斜（重力）：慢慢追上目標
+      this.grav[0] += (this.gravT[0] - this.grav[0]) * Math.min(1, dt * 6); this.grav[1] += (this.gravT[1] - this.grav[1]) * Math.min(1, dt * 6);
+      if (!this.tiltOn && !this.drag) { this.gravT[0] *= Math.pow(0.02, dt); this.gravT[1] *= Math.pow(0.02, dt); }
+      // 閃電
+      if (look.thunder > 0.5 && !calm) {
+        if (!this.nextBolt) this.nextBolt = this.t + 1.5 + Math.random() * 4;
+        if (this.t >= this.nextBolt) {
+          var side = Math.random() < 0.5 ? -1 : 1, x = side * (0.74 + Math.random() * 0.14), pts = [], i;
+          for (i = 0; i < 8; i++) { x += (Math.random() - 0.5) * 0.16; x = side * C.clamp(Math.abs(x), 0.62, 0.95); pts.push(x); }
+          this.bolt = pts; this.boltT = 0; this.nextBolt = this.t + 4 + Math.random() * 7;
+          if (this.canSound() && window.WBAudio) { var k = 0.4 + Math.random() * 0.4; setTimeout(function () { if (self.running && self.canSound()) window.WBAudio.thunder(k); }, 500 + Math.random() * 900); }
+        }
+      } else this.nextBolt = 0;
+      if (this.bolt) { this.boltT += dt; var bt = this.boltT; this.boltA = bt < 0.07 ? 1 : bt < 0.13 ? 0.25 : bt < 0.2 ? 0.9 : Math.max(0, 0.9 - (bt - 0.2) * 3.2); this.flash = this.boltA * 0.5; if (bt > 0.5) { this.bolt = null; this.boltA = 0; this.flash = 0; } }
+      // 流星
+      if (look.meteor > 0.5 && !calm) {
+        if (!this.nextMet) this.nextMet = this.t + 2.5 + Math.random() * 6;
+        if (!this.met && this.t >= this.nextMet) { this.met = { x: Math.random() * 1.2 - 0.3, y: 0.45 + Math.random() * 0.5, ang: -2.36 - Math.random() * 0.4, p: 0 }; this.nextMet = this.t + (this.view && this.view.meteor ? 3 : 8) + Math.random() * 12; }
+      } else { this.nextMet = 0; }
+      if (this.met) { this.met.p += dt / 0.85; if (this.met.p >= 1) this.met = null; }
+      // 擦掉的霧慢慢回來
+      if (this.maskLive > 0 && this.t - this.maskAt > 0.12) {
+        this.maskAt = this.t; this.maskLive -= 0.12;
+        if (this.maskLive <= 0) this.mctx.clearRect(0, 0, this.mask.width, this.mask.height);
+        else if (!this.wiping) { this.mctx.globalCompositeOperation = 'destination-out'; this.mctx.fillStyle = 'rgba(0,0,0,0.045)'; this.mctx.fillRect(0, 0, this.mask.width, this.mask.height); this.mctx.globalCompositeOperation = 'source-over'; }
+        this.maskV++;
+      }
+      this.kickX *= Math.pow(0.02, dt);
+      var S = { t: this.t, dt: dt, yaw: this.yaw + sway, pitch: 0.12, cover: C.clamp(this.cover, 0, 1), flash: this.flash, bolt: this.bolt, boltA: this.boltA, met: this.met, mask: this.maskLive > 0 ? this.mask : null, maskV: this.maskV,
+        grav: this.grav, kick: this.kick, kickX: this.kickX, reduced: calm };
+      var ok = this.r.frame(this.ctx, look, S);
+      this.kick = null;
+      if (ok === false && this.mode === '3d') { this.lost(); return; }
+      if (dt > 0) { var ms = performance.now() - t0; this.msSum += ms; this.frames++; this.ms = this.ms ? this.ms * 0.9 + ms * 0.1 : ms; }
+    },
+    /* 聲音：只有被允許出聲的那顆（App 裡的大瓶子），而且設定打開、使用者點過、畫面看得到 */
+    canSound: function () { return !!this.o.sound && !!this.cfg.sound && this.running && !!window.WBAudio && window.WBAudio.ready; },
+    audio: function () {
+      var A = window.WBAudio; if (!A || !this.o.sound) return;
+      if (!this.canSound() || !this.to) { if (A.on) A.stop(); return; }
+      var L = this.to, day = L.sun > 0.4 && L.rain < 0.05 && L.snow < 0.05 && L.fog < 0.5 && L.dust < 0.3;
+      A.ambient({ rain: L.rain, wind: C.clamp((L.wind - 0.25) * 1.2, 0, 1) + L.snow * 0.12, birds: day ? C.clamp(0.75 - L.wind * 0.5, 0.15, 0.75) : 0 });
+    },
+    /* ── 互動 ── */
+    shake: function (kx, ky, power) {
+      if (this.reduced) return;
+      power = C.clamp(power, 0.15, 1.6);
+      this.kick = [kx * 0.9, ky * 0.6, power * 0.55]; this.kickX += kx; this.cover = Math.max(0, this.cover - 0.22 * power);
+      this.emit('shake', power);
+      if (this.cfg.clink && window.WBAudio && window.WBAudio.ready && power > 0.5) window.WBAudio.swish(power);
+    },
+    tap: function () {
+      if (this.cfg.clink && window.WBAudio) { window.WBAudio.unlock(); window.WBAudio.clink(0.6 + Math.random() * 0.25); }
+      if (this.cfg.haptic && navigator.vibrate) { try { navigator.vibrate(8); } catch (e) { /* 略過 */ } }
+      if (!this.reduced) { this.kickX += (Math.random() < 0.5 ? -1 : 1) * 0.35; this.kick = [0, 0.05, 0.1]; }
+      this.audio(); this.emit('tap');
+    },
+    wipe: function (x0, y0, x1, y1) {
+      var r = this.cv.getBoundingClientRect(), m = this.mask, c = this.mctx, sx = m.width / r.width, sy = m.height / r.height;
+      c.globalCompositeOperation = 'source-over'; c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = Math.max(9, 34 * sx); c.filter = 'blur(2px)';
+      c.beginPath(); c.moveTo((x0 - r.left) * sx, (y0 - r.top) * sy); c.lineTo((x1 - r.left) * sx + 0.01, (y1 - r.top) * sy); c.stroke(); c.filter = 'none';
+      this.maskLive = 9; this.maskV++;
+    },
+    bind: function () {
+      var self = this, cv = this.cv, P = null, lp = 0;
+      var up = function (e, cancel) {
+        if (!P || (e && e.pointerId !== P.id)) return;
+        clearTimeout(lp); cv.style.cursor = 'grab'; self.drag = false; self.wiping = false;
+        var p = P; P = null;
+        if (cancel) return;
+        var dtm = performance.now() - p.t0;
+        if (!p.moved && !p.long && dtm < 450) { self.tap(); return; }
+        // 放手時還在快速移動 → 甩一下
+        if (p.moved && !p.wipe && Math.abs(p.vx) > 0.9) { self.shake(C.clamp(p.vx * 0.5, -1.2, 1.2), 0.3, Math.abs(p.vx) * 0.5); }
+      };
+      cv.addEventListener('pointerdown', function (e) {
+        if (P || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        P = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), tm: performance.now(), vx: 0, moved: false, long: false, wipe: false, flips: 0, lastSign: 0 };
+        try { cv.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
+        lp = setTimeout(function () { if (P && !P.moved) { P.long = true; if (self.cfg.haptic && navigator.vibrate) { try { navigator.vibrate(12); } catch (er) { /* 略過 */ } } self.emit('longpress'); } }, 520);
+      });
+      cv.addEventListener('pointermove', function (e) {
+        if (!P || e.pointerId !== P.id || P.long) return;
+        var now = performance.now(), dx = e.clientX - P.x, dy = e.clientY - P.y, dtm = Math.max(1, now - P.tm);
+        if (!P.moved && Math.hypot(e.clientX - P.x0, e.clientY - P.y0) > 7) { P.moved = true; clearTimeout(lp); cv.style.cursor = 'grabbing'; self.drag = true; P.wipe = !!self.cur && self.cur.gfog > 0.08; self.wiping = P.wipe; }
+        if (P.moved) {
+          var v = dx / dtm; P.vx = P.vx * 0.6 + v * 0.4;
+          if (P.wipe) { self.wipe(P.x, P.y, e.clientX, e.clientY); self.yaw += dx * 0.0012; }
+          else { self.yaw += dx * 0.0085; self.yawV = P.vx * 8.5; self.gravT[0] = C.clamp(P.vx * 0.9, -1, 1); }
+          // 來回快速甩 → 搖晃
+          var sg = Math.abs(P.vx) > 0.55 ? (P.vx > 0 ? 1 : -1) : 0;
+          if (sg && sg !== P.lastSign) { if (P.lastSign) self.shake(sg * Math.min(1.2, Math.abs(P.vx)), 0.4, Math.abs(P.vx) * 0.6); P.lastSign = sg; }
+        }
+        P.x = e.clientX; P.y = e.clientY; P.tm = now;
+      });
+      cv.addEventListener('pointerup', function (e) { up(e, false); });
+      cv.addEventListener('pointercancel', function (e) { up(e, true); });
+      cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    },
+    /* 手機的搖晃與傾斜（要使用者自己在設定裡打開；iOS 會再問一次權限） */
+    motion: function (on) {
+      var self = this;
+      if (this.mh) { window.removeEventListener('devicemotion', this.mh); this.mh = null; }
+      this.tiltOn = false; if (!on) return;
+      var lastMag = 0, lastKick = 0;
+      this.mh = function (e) {
+        var g = e.accelerationIncludingGravity, a = e.acceleration; if (!g || g.x == null) return;
+        // 螢幕直立拿著時：x 是左右傾，z 是前後傾
+        self.tiltOn = true; self.gravT[0] = C.clamp(-g.x / 7, -1, 1) * (/iP(hone|ad|od)/.test(navigator.userAgent) ? -1 : 1); self.gravT[1] = C.clamp((g.z || 0) / 12, -0.6, 0.6);
+        var m = a && a.x != null ? Math.hypot(a.x, a.y, a.z) : Math.abs(Math.hypot(g.x, g.y, g.z) - 9.8), now = performance.now();
+        if (m > 9 && m - lastMag > 2 && now - lastKick > 220) { lastKick = now; self.shake(C.clamp((a && a.x || g.x) / 9, -1.2, 1.2), 0.5, C.clamp(m / 16, 0.4, 1.5)); }
+        lastMag = m;
+      };
+      window.addEventListener('devicemotion', this.mh);
+    },
+    destroy: function () {
+      if (this.dead) return;
+      this.dead = true; this.running = false; clearInterval(this.minute); this.motion(false);
+      if (this.ro) this.ro.disconnect(); if (this.io) this.io.disconnect();
+      this.drop(); if (this.o.sound && window.WBAudio) window.WBAudio.stop();
+      if (this.cv.parentNode) this.cv.parentNode.removeChild(this.cv);
+      var i = all.indexOf(this); if (i >= 0) all.splice(i, 1);
+    }
+  };
+
+  function handle(b) {
+    return {
+      /** 預覽某一種天氣（示意，不是即時資料）。ms 後自動回到即時；傳 null 立刻回去 */
+      preview: function (id, ms) { if (id) { if (!b.preview.start(id, ms)) return false; b.pvOn = true; } else { b.preview.stop(); b.pvOn = false; } b.compute(); if (b.running) kickLoop(); else b.draw(0); return true; },
+      setState: function (id, ms) { return this.preview(id, ms); },
+      /** 改選項（city、source、skin、biome、residents、quality、reduced…）；沒給的照舊 */
+      update: function (patch) { for (var k in patch) b.o[k] = patch[k]; b.sig = b.sig + '~'; b.applyCfg(); b.resize(true); b.refresh(false); },
+      setSkin: function (id) { this.update({ skin: id }); },
+      refresh: function (force) { return b.refresh(force !== false); },
+      info: function () { return b.info(); },
+      on: function (k, fn) { if (b.subs[k]) b.subs[k].push(fn); return function () { var i = b.subs[k].indexOf(fn); if (i >= 0) b.subs[k].splice(i, 1); }; },
+      pause: function () { b.userPaused = true; b.sync(); },
+      resume: function () { b.userPaused = false; b.sync(); },
+      shake: function (p) { b.shake((Math.random() - 0.5) * 2, 0.5, p || 1); },
+      motion: function (on) { b.motion(on); },
+      /** 把現在的樣子存成一張小圖（dataURL），給收藏用 */
+      snapshot: function (maxW) {
+        b.draw(0);
+        var w = b.cv.width, h = b.cv.height, k = Math.min(1, (maxW || 300) / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+        c.getContext('2d').drawImage(b.cv, 0, 0, c.width, c.height);
+        var u = ''; try { u = c.toDataURL('image/webp', 0.86); } catch (e) { u = ''; } if (u.indexOf('data:image/webp') !== 0) u = c.toDataURL('image/png');
+        return u;
+      },
+      /** 目前的運作狀況：模式、每格花多少毫秒、有沒有在跑（看不到時是 false） */
+      stats: function () { return { mode: b.mode, tier: b.tier, running: b.running, frames: b.frames, ms: b.ms, avg: b.frames ? b.msSum / b.frames : 0, gap: b.gap }; },
+      destroy: function () { b.destroy(); },
+      canvas: b.cv
+    };
+  }
+
+  window.WeatherBottle = {
+    /** 相依的程式（wb-core 等）載好了沒；resolve 的值是 WBCore */
+    ready: ready,
+    /** 在 el 裡放一顆瓶子。回傳 Promise<handle> */
+    mount: function (el, opts) {
+      return ready().then(function () { var b = new Bottle(el, opts || {}); all.push(b); b.sync(); if (b.running) kickLoop(); return handle(b); });
+    },
+    /** 共用的天氣資料層與設定（App 用） */
+    weather: function () { return wx; },
+    store: function () { return store; },
+    count: function () { return all.length; },
+    base: BASE
+  };
+})();
