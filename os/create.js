@@ -134,7 +134,7 @@
       background: '', timeline: [{ p: '童年時期 · 0–6 歲', t: '' }, { p: '成長時期 · 7–12 歲', t: '' }, { p: '少年時期 · 13–18 歲', t: '' }, { p: '成年以後', t: '' }, { p: '現在', t: '' }], secrets: ['', '', ''],
       world: 'modern', worldNote: '',
       style: '自然日常', firstPerson: '我', callUser: '', catchphrases: [], tone: '', length: 'short', msgForm: '自動判斷', emoji: '自然', kaomoji: '', honorific: '隨意', action: '少量', literary: '日常口語', banned: [], examples: [],
-      voice: 'auto', voicePreset: '', voiceLang: 'zh-TW', rate: 1, pitch: 1,
+      voice: 'auto', voicePreset: '', voiceLang: 'zh-TW', rate: 1, pitch: 1, vsel: null, vt: {},
       rel: 'friend', relText: '', growth: true, circle: [], attach: '',
       routine: { wake: '07:30', work: '09:00', lunch: '12:30', off: '18:00', sleep: '23:30' }, income: '', spending: '', homeStyle: '',
       mood: { joy: 65, calm: 70, curious: 55, tired: 30, stress: 20, sad: 12, angry: 5 }, showMood: true,
@@ -185,6 +185,85 @@
   // ---------- 後端 ----------
   function api(path, opt) { if (W && W.api) return W.api(path, opt || {}); return Promise.reject(new Error('請從 WARMTH 手機裡打開角色創建')); }
   function hostFetch(u, o) { try { if (W && W.host && W.host.fetch) return W.host.fetch(u, o); } catch (e) { /* 略過 */ } return fetch(u, o); }
+
+  // ---------- 聲音：精選聲音庫、AI 自動匹配、挑聲音、調聲（共用元件 os/voice-pick.js） ----------
+  // 草稿裡：voice＝'auto'（AI 自動匹配，人設改了就跟著換）／'pick'（自己挑的，存在 vsel）；vt＝調過的地方（只存跟原本不一樣的）
+  // 舊草稿、模板：voice＝'lib'＋voicePreset（六個舊預設）→ 對到精選聲音庫裡最像的那一個
+  var VP = function () { return window.YWVoicePick || null; };
+  var TUNE = ['rate', 'pitch', 'stability', 'similarity', 'style', 'model', 'instruct', 'volume'];
+  function voiceLangOf(d) { return ({ 'yue-HK': 'zh-HK' })[d.voiceLang] || d.voiceLang || 'zh-TW'; }
+  function personaOfDraft(d) { return { name: d.name, gender: d.gender, age: d.age, tags: d.tags, style: d.style, text: [d.intro, d.occupation, d.contrast].join(' '), lang: voiceLangOf(d) }; }
+  function libByKey(k) { var P = VP(), L = P ? P.lib.list : []; for (var i = 0; i < L.length; i++) if (L[i].k === k) return L[i]; return null; }
+  function presetEntry(d) { var P = VP(); return P && d.voicePreset && P.lib.presets[d.voicePreset] ? libByKey(P.lib.presets[d.voicePreset]) : null; }
+  function isAutoVoice(d) { return !(d.voice !== 'auto' && ((d.vsel && d.vsel.provider) || presetEntry(d))); }
+  /** 還沒調聲之前的聲音：自己挑的 → 舊預設 → AI 自動匹配 */
+  function baseVoice(d) {
+    var P = VP();
+    if (!P) return { provider: 'browser', rate: +d.rate || 1, pitch: +d.pitch || 1 };
+    if (d.voice !== 'auto' && d.vsel && d.vsel.provider) return JSON.parse(JSON.stringify(d.vsel));
+    var pre = d.voice !== 'auto' ? presetEntry(d) : null;
+    if (pre) return P.fromLib(pre, {});
+    var m = P.match(personaOfDraft(d), 1)[0];
+    return m ? P.fromLib(m.e, {}) : { provider: 'browser', rate: 1, pitch: 1 };
+  }
+  /** 存進角色的 data.voice */
+  function draftVoice(d) {
+    var v = baseVoice(d), t = d.vt && typeof d.vt === 'object' ? d.vt : {};
+    TUNE.forEach(function (k) { if (t[k] !== undefined) v[k] = t[k]; });
+    v.language = voiceLangOf(d);
+    if (typeof v.rate !== 'number') v.rate = 1;
+    if (typeof v.pitch !== 'number') v.pitch = 1;
+    return v;
+  }
+  function setTune(d, v) { var b = baseVoice(d), vt = {}; TUNE.forEach(function (k) { if (v[k] !== undefined && v[k] !== '' && v[k] !== b[k]) vt[k] = v[k]; }); d.vt = vt; }
+  function voiceLine(d) { return d.opening.trim().split('\n')[0] || ('你好，我是' + (d.name.trim() || '你的新朋友') + '。'); }
+  function voiceWho(d) { return { gender: d.gender }; }
+  function voiceSummary(d, embedded) {
+    var P = VP();
+    if (!P) return '<p class="cr-hint">建好之後可以到「設定 → 聲音與通話」替 TA 挑聲音。</p>';
+    var v = draftVoice(d), L = P.label(v), e = L.entry, auto = isAutoVoice(d), ready = P.hasPersona(personaOfDraft(d));
+    var p = v.provider || 'browser', keyed = p === 'browser' || !!(S.vcaps && S.vcaps[p]), tuned = d.vt && Object.keys(d.vt).length;
+    var src = auto ? (ready ? 'AI 照性別、年齡和個性挑的' : '先照語言挑一個；填好性別、年齡和個性標籤，AI 會再挑一次') : '你挑的・' + L.src;
+    return '<div class="cr-vsum"><button type="button" class="cr-vplay" data-act="vplay" data-vpk="vsum" aria-label="試聽「' + esc(L.name) + '」">' + svg(IC.play) + '<span class="sp" aria-hidden="true"></span></button>' +
+      '<span class="t"><b>' + esc(L.name) + '</b>' + (e ? '<small>' + esc(e.t.join('、')) + '・' + esc(P.entryLine(e)) + '</small>' : '<small>' + esc(L.src) + '</small>') + '<small class="src">' + esc(src) + (tuned ? '・調過聲' : '') + '</small></span></div>' +
+      (!keyed ? '<p class="cr-hint cr-vnote">' + esc(P.PROV[p] || '雲端聲音') + ' 還沒連上：TA 先用這台裝置最接近的聲音說話，連上之後就會換成這個聲音。<button type="button" class="cr-lnk" data-act="vsvc">連接聲音服務</button></p>' : '') +
+      (embedded ? '' : '<div class="cr-vbtns"><button type="button" class="cr-btn sm" data-act="vpick">換聲音</button><button type="button" class="cr-btn sm" data-act="vtune">調聲</button></div>') +
+      (!auto ? '<button type="button" class="cr-lnk" data-act="vauto">改回 AI 自動匹配</button>' : '');
+  }
+  function refreshVoiceSum() { var d = S.d; if (!d) return; $$('[data-vsum]').forEach(function (el) { el.innerHTML = voiceSummary(d, el.hasAttribute('data-emb')); }); if (VP()) VP().paint(); }
+  function voicePicked(d, v) { d.voice = 'pick'; d.vsel = v; d.vt = {}; d.voicePreset = ''; saveDraft(); render(); }
+  function voiceOpts(d) { return { api: api, fetch: hostFetch, voice: draftVoice(d), persona: personaOfDraft(d), name: d.name.trim() || 'TA', sample: voiceLine(d), toast: toast, root: root, who: voiceWho(d), keys: S.vcaps || undefined }; }
+  function openVoicePicker() {
+    var P = VP(), d = S.d; if (!P || !d) return;
+    var o = voiceOpts(d); o.onPick = function (v) { voicePicked(d, v); };
+    P.open(o);
+  }
+  function openVoiceTune() {
+    var P = VP(), d = S.d; if (!P || !d) return;
+    var o = voiceOpts(d); o.title = '調聲';
+    o.onChange = function (nv) { setTune(d, nv); saveDraft(); refreshVoiceSum(); };
+    P.openTune(o);
+  }
+  /** 「聲音」那一節：把挑聲音、調聲嵌進來（每次 render 之後重新掛上，狀態留在 S.vpick／S.vtune） */
+  function mountVoice() {
+    var P = VP(), d = S.d; if (!P || !d) return;
+    var pe = $('[data-vpmount="pick"]'), te = $('[data-vpmount="tune"]');
+    if (pe) {
+      var o = voiceOpts(d); o.onPick = function (v) { voicePicked(d, v); };
+      if (S.vpick && S.vpick.o.draftId === d.id) { S.vpick.setPersona(o.persona, o.name); S.vpick.setVoice(o.voice); S.vpick.o.sample = o.sample; S.vpick.o.onPick = o.onPick; S.vpick.attach(pe); }
+      else { if (S.vpick) S.vpick.destroy(); o.draftId = d.id; S.vpick = P.picker(pe, o); }
+    }
+    if (te) {
+      var to = voiceOpts(d); to.onChange = function (nv) { setTune(d, nv); saveDraft(); refreshVoiceSum(); };
+      if (S.vtune) { S.vtune.o.sample = to.sample; S.vtune.o.onChange = to.onChange; S.vtune.o.who = to.who; S.vtune.attach(te, to.voice); }
+      else S.vtune = P.tune(te, to);
+    }
+  }
+  function playVoice() {
+    var P = VP(), d = S.d; if (!d) return;
+    if (!P) { speakDevice(); return; }
+    P.hear('vsum', draftVoice(d), voiceLine(d), { keys: S.vcaps || {}, who: voiceWho(d), toast: toast, fetch: hostFetch });
+  }
   function upload(blob, name) {
     var FD = FormData;
     try { if (window.top && window.top.FormData) FD = window.top.FormData; } catch (e) { FD = FormData; }
@@ -400,6 +479,7 @@
     else if (S.view === 'done') renderDone();
     else if (EXT.views[S.view]) EXT.views[S.view]();
     paintImgs();
+    mountVoice();
     if (keep) main.scrollTop = sc; else { main.scrollTop = 0; var c = main.firstElementChild; if (c && !REDUCE) { c.classList.remove('cr-fade'); void c.offsetWidth; c.classList.add('cr-fade'); } }
   }
   function topBar(left, title, sub, right) {
@@ -455,8 +535,7 @@
         F('口頭禪', tagIn('catchphrases', '例如：真拿你沒辦法', 3, R.phrases), { div: true, em: '最多 3 個' }) +
         F('TA 怎麼叫你', inp('callUser', '例如：你、小笨蛋、學妹、你的名字', { max: 20 })) + '</div>' +
         '<div class="cr-card">' + attachBlock() + '</div>' +
-        '<div class="cr-card">' + F('角色的聲音', radios('voice', [{ k: 'auto', n: 'AI 自動匹配', s: '照性別、年齡和說話風格挑一個聲音' }, { k: 'lib', n: '從聲音清單挑', s: '先聽聽看再決定' }, { k: 'later', n: '稍後設定', s: '之後到「設定 → 聲音與通話」替 TA 挑（也可以用 ElevenLabs 的聲音）' }], 'voice'), { div: true }) +
-        (d.voice === 'lib' ? '<div class="cr-chips" style="margin-top:10px">' + VOICES.map(function (v) { return '<button type="button" role="radio" class="cr-chip" data-act="vpre" data-v="' + v.k + '" aria-checked="' + (d.voicePreset === v.k) + '">' + v.n + '</button>'; }).join('') + '</div><button type="button" class="cr-btn sm" style="margin-top:10px;width:100%" data-act="vplay">' + svg(IC.play) + '試聽</button>' : '') + '</div>';
+        '<div class="cr-card">' + F('角色的聲音', '<div data-vsum>' + voiceSummary(d) + '</div>', { div: true }) + '</div>';
     } else if (st === 2) {
       h += socialCard() +
         '<div class="cr-card" style="margin-top:12px">' + F('朋友圈顯示名稱', inp('social.nick', d.name || '例如：眠川。', { max: 24 })) +
@@ -497,7 +576,7 @@
       case 'persona': return d.tags.length > 0 || !!d.mbti;
       case 'life': return !!d.background.trim() || d.timeline.some(function (x) { return x.t.trim(); });
       case 'speech': return d.catchphrases.length > 0 || !!d.callUser || d.examples.length > 0;
-      case 'voice': return !!d.voicePreset;
+      case 'voice': return !isAutoVoice(d) || !!(d.vt && Object.keys(d.vt).length);
       case 'rel': return d.circle.length > 0;
       case 'habit': return d.interests.length > 0;
       case 'mem': return d.memories.some(function (m) { return m.trim(); });
@@ -586,10 +665,9 @@
         '<div class="cr-card">' + sec('對話範例') + '<p class="cr-hint" style="margin-top:-4px">寫幾組「你說什麼、TA 會怎麼回」：好的示範 TA 會照著學，錯誤示範 TA 會避開。</p>' + exampleEd() + '</div>';
     } else if (k === 'voice') {
       h += '<div class="cr-card">' + F('主要語言', sel('voiceLang', [['zh-TW', '中文（台灣）'], ['zh-CN', '中文（中國）'], ['ja-JP', '日本語'], ['en-US', 'English'], ['ko-KR', '한국어'], ['yue-HK', '粵語']])) +
-        F('聲音', '<div class="cr-chips">' + VOICES.map(function (v) { return '<button type="button" role="radio" class="cr-chip" data-act="vpre" data-v="' + v.k + '" aria-checked="' + (d.voicePreset === v.k) + '">' + v.n + '</button>'; }).join('') + '</div>', { div: true }) +
-        '<div style="margin-top:14px">' + slider('rate', '語速', '慢', '快', 0.7, 1.3, 0.01, function (v) { return Number(v).toFixed(2) + 'x'; }) + slider('pitch', '音高', '低', '高', 0.6, 1.4, 0.01, function (v) { return Number(v).toFixed(2); }) + '</div>' +
-        '<button type="button" class="cr-btn sm" style="width:100%;margin-top:12px" data-act="vplay">' + svg(IC.play) + '試聽（瀏覽器的聲音）</button>' +
-        '<p class="cr-hint">這裡是瀏覽器朗讀的聲音。想要更像真人：建好之後到「設定 → 聲音與通話」連上聲音服務，替 TA 挑一個雲端聲音。</p></div>';
+        F('現在的聲音', '<div data-vsum data-emb>' + voiceSummary(d, true) + '</div>', { div: true }) + '</div>' +
+        (VP() ? '<div class="cr-card">' + sec('挑聲音') + '<div data-vpmount="pick"></div></div>' +
+          '<div class="cr-card">' + sec('調聲') + '<div data-vpmount="tune"></div></div>' : '');
     } else if (k === 'rel') {
       h += '<div class="cr-card">' + F('你們的關係', radios('rel', RELS, 'rel', 'two'), { div: true }) +
         relTextField(d) + '<div data-relwarn>' + relWarn() + '</div>' +
@@ -971,7 +1049,7 @@
       appearance: appearance, persona: persona, background: background,
       personality: { rational: dm.rat, humor: dm.hum, candor: dm.emo, clingy: clamp(Math.round(dm.soc * 0.75 + (hasTag('黏人') ? 25 : 0) + (d.attach === 'anxious' ? 20 : d.attach === 'avoidant' ? -20 : 0)), 0, 100), empathy: clamp(Math.round(55 + (hasTag('溫柔') ? 15 : 0) - (hasTag('毒舌') ? 10 : 0) + (dm.stab - 50) * 0.3), 5, 95) },
       speech: { catchphrases: d.catchphrases.slice(0, 3), emojis: [], length: d.length, callUser: d.callUser.trim(), notes: clip(notes, 200) },
-      voice: { provider: 'browser', rate: +d.rate || 1, pitch: +d.pitch || 1, language: ({ 'yue-HK': 'zh-HK' })[d.voiceLang] || d.voiceLang || 'zh-TW' },
+      voice: draftVoice(d),
       opening: d.opening.trim(),
       proactiveOff: d.proactive === 'off', proactiveDailyCap: cap,
       activeness: d.proactive === 'off' ? 0 : d.proactive === 'low' ? 30 : d.proactive === 'custom' ? 65 : 55,
@@ -1207,7 +1285,7 @@
   }
 
   // ---------- 聲音試聽 ----------
-  function speak() {
+  function speakDevice() {
     var d = S.d, S2 = window.speechSynthesis;
     if (!S2) { toast('這個瀏覽器不能朗讀'); return; }
     try {
@@ -1229,6 +1307,7 @@
     render(); saveDraft();
   }
   function goBack() {
+    if (VP() && VP().isOpen()) { VP().close(); return; }
     if (!sheet.hidden) { closeSheet(); return; }
     if (S.view === 'quick' && S.d.step > 0) { S.d.step--; saveDraft(); render(); return; }
     if (S.view === 'quick' || S.view === 'adv') { saveDraft(true); S.view = 'entry'; render(); return; }
@@ -1277,9 +1356,11 @@
       case 'multi': { var L = (get(f) || []).slice(), i = L.indexOf(v), mx = +b.getAttribute('data-max') || 99; if (i >= 0) L.splice(i, 1); else if (L.length < mx) L.push(v); else { toast('最多選 ' + mx + ' 個'); break; } set(f, L); saveDraft(); render(); break; }
       case 'one': set(f, v); saveDraft(); render(); break;
       case 'rel': if ((v === 'family') !== (d.rel === 'family')) d.relText = ''; d.rel = v; saveDraft(); render(); break;   // 「家人」那一欄跟「自訂」的整句不是同一種東西，切換時清掉
-      case 'voice': d.voice = v; if (v === 'auto') { var g = d.gender, auto = /女/.test(g) ? (d.style === '冷淡簡短' ? 'clear' : 'sweet') : /男/.test(g) ? (d.style === '溫柔細膩' ? 'soft' : d.style === '活潑多話' || d.style === '元氣中二' ? 'bright' : 'cool') : 'clear', av = VOICES.find(function (q) { return q.k === auto; }); d.voicePreset = auto; d.rate = av.rate; d.pitch = av.pitch; } saveDraft(); render(); break;
-      case 'vpre': { var vv = VOICES.find(function (q) { return q.k === v; }); if (vv) { d.voicePreset = v; d.rate = vv.rate; d.pitch = vv.pitch; if (d.voice !== 'lib') d.voice = 'lib'; saveDraft(); render(); speak(); } break; }
-      case 'vplay': speak(); break;
+      case 'vplay': playVoice(); break;
+      case 'vpick': openVoicePicker(); break;
+      case 'vtune': openVoiceTune(); break;
+      case 'vauto': d.voice = 'auto'; d.vsel = null; d.vt = {}; d.voicePreset = ''; saveDraft(); render(); toast('改回 AI 自動匹配了'); break;
+      case 'vsvc': saveDraft(true); if (W && W.go) W.go('Voice.html#services', b); break;
       case 'sw': set(f, !get(f)); saveDraft(); render(); break;
       case 'theme': d.social.theme = v; saveDraft(); render(); break;
       case 'untag': { var L2 = (get(f) || []).slice(); L2.splice(+b.getAttribute('data-i'), 1); set(f, L2); saveDraft(); render(); break; }
@@ -1329,7 +1410,7 @@
   });
   root.addEventListener('change', function (e) {
     var t = e.target, f = t.getAttribute('data-f');
-    if (t.tagName === 'SELECT' && f && S.d) { set(f, t.value); saveDraft(); if (f === 'world' || f === 'gender') render(); }
+    if (t.tagName === 'SELECT' && f && S.d) { set(f, t.value); saveDraft(); if (f === 'world' || f === 'gender' || f === 'voiceLang' || f === 'style') render(); }
   });
   root.addEventListener('keydown', function (e) {
     var t = e.target, p = t.getAttribute && t.getAttribute('data-tag');
@@ -1370,5 +1451,7 @@
   document.addEventListener('wos:hidden', function () { saveDraft(true); try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* 略過 */ } });
   window.addEventListener('pagehide', function () { saveDraft(true); });
   if (S.first) { try { sessionStorage.setItem('warmth.create.session', '1'); } catch (e) { /* 略過 */ } }
+  if (W) { var origBack = W.handleBack; try { W.handleBack = function () { var P = VP(); if (P && P.isOpen()) { P.close(); return true; } return origBack ? origBack.apply(this, arguments) : false; }; } catch (e) { /* 略過 */ } }
+  if (VP() && W && W.api) VP().caps(api).then(function (c) { S.vcaps = (c && c.keys) || {}; if (S.d && ((S.view === 'quick' && S.d.step === 1) || (S.view === 'adv' && S.d.sec === 'voice'))) refreshVoiceSum(); });
   render();
 })();

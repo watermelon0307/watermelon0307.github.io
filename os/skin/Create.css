@@ -137,3 +137,12 @@ html.wk #crroot :is(.cr-pick, .cr-cast, .cr-quote) { background: var(--wk-surfac
 html.wk #crroot .cr-pick[aria-pressed="true"] { background: var(--wk-acc-soft); box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
 html.wk #crroot :is(.cr-pick small, .cr-pick .n, .cr-cast .hd) { color: var(--wk-ink-2); }
 html.wk #crroot :is(.cr-quote, .cr-steps) { color: var(--wk-ink); }
+/* 角色的聲音：摘要卡（挑聲音、調聲的元件自己用 --wk-* 變數，見 os/voice-pick.css） */
+html.wk #crroot .cr-vplay { color: var(--wk-acc); background: var(--wk-surface-2); box-shadow: none; }
+html.wk #crroot .cr-vplay[data-st="play"] { box-shadow: inset 0 0 0 2px var(--wk-acc); }
+html.wk #crroot .cr-vsum .t b { font: 600 17px/1.3 var(--wk-serif); letter-spacing: .02em; color: var(--wk-ink); }
+html.wk #crroot .cr-vsum .t small { color: var(--wk-ink-2); }
+html.wk #crroot .cr-vsum .t small.src { color: var(--wk-ink-3); }
+html.wk #crroot .cr-lnk { color: var(--wk-acc); font-weight: 600; }
+html.wk #crroot .vp-inline .vp-rows { background: var(--wk-surface-solid); }
+html.wk #crroot .vp-inline .vp-match { margin-top: 0; }
