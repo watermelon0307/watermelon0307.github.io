@@ -11,6 +11,7 @@
 <script src="icons.js"></script>
 <script src="adapters.js"></script>
 <script src="home-library.js"></script>
+<script src="weather-bottle/home-widget.js"></script><!-- 天氣瓶小組件：把瓶子放進下面的 .wbt（其餘邏輯都在那支檔案） -->
 <script src="wall-lib.js"></script><!-- 自己上傳過的桌布（「我的」分類，IndexedDB） -->
 <script src="lib/dc-runtime.js"></script>
 </head>
@@ -1041,6 +1042,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
               <sc-if value="{{x.isListen}}" hint-placeholder-val="{{false}}"><div class="wbody wls"><span class="lsa" style="background: {{x.ls.c}}; color: {{x.ls.ink}}">{{x.ls.mark}}</span><span class="lsw"><i></i><i></i><i></i><i></i></span><b>{{x.ls.head}}</b><span class="wsub">{{x.ls.t}}</span></div></sc-if>
               <sc-if value="{{x.isQuote}}" hint-placeholder-val="{{false}}"><div class="wbody wqt">{{x.qt.text}}</div></sc-if>
               <sc-if value="{{x.isCycle}}" hint-placeholder-val="{{false}}"><div class="wbody wcy" style="background: {{x.cy.bg}}; color: {{x.cy.ink}}"><div class="cyh"><b style="color: {{x.cy.title}}">{{x.cy.name}}</b><svg aria-hidden="true" sc-camel-view-box="0 0 24 24"><path d="{{x.cy.moon}}" fill="{{x.cy.acc}}"></path></svg></div><div class="cyr"><svg aria-hidden="true" sc-camel-view-box="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="{{x.cy.track}}" stroke-width="5"></circle><circle cx="32" cy="32" r="26" fill="none" stroke="{{x.cy.acc}}" stroke-width="5" stroke-linecap="round" stroke-dasharray="{{x.cy.da}}" transform="rotate(-90 32 32)" opacity="{{x.cy.pOp}}"></circle></svg><svg class="cye" aria-hidden="true" sc-camel-view-box="0 0 24 24"><path d="{{x.cy.emS}}" fill="none" stroke="{{x.cy.acc}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{x.cy.emF}}" fill="{{x.cy.acc}}"></path></svg></div><div class="cyl">{{x.cy.line}}</div><a class="cyb" data-nog="1" href="Cycle.dc.html#log" draggable="false" style="background: {{x.cy.btn}}; color: {{x.cy.btnInk}}; pointer-events: {{x.pe}}">{{x.cy.btnT}}</a></div></sc-if>
+              <sc-if value="{{x.isBottle}}" hint-placeholder-val="{{false}}"><div class="wbt" data-wb="{{x.id}}" data-wb-size="{{x.sz}}"></div></sc-if><!-- 天氣瓶：空的掛載點，weather-bottle/home-widget.js 會把瓶子放進來 -->
               <sc-if value="{{x.isGacha}}" hint-placeholder-val="{{false}}"><div class="wga">
                 <sc-if value="{{x.l}}" hint-placeholder-val="{{false}}"><iframe class="gaf" src="Gashapon.html?embed=home#widget" title="扭蛋機" loading="lazy" allow="autoplay" style="pointer-events: {{x.pe}}"></iframe></sc-if>
                 <sc-if value="{{x.s}}" hint-placeholder-val="{{true}}"><div class="gas"><svg class="gam" aria-hidden="true" sc-camel-view-box="0 0 64 72"><path d="M10 34a22 22 0 0 1 44 0z" fill="rgba(160,205,255,.28)" stroke="rgba(200,228,255,.7)" stroke-width="1.6"></path><circle cx="22" cy="27" r="5" fill="#FF9FC4"></circle><circle cx="33" cy="22" r="5" fill="#FFE38A"></circle><circle cx="43" cy="28" r="5" fill="#7FE3BD"></circle><circle cx="29" cy="31" r="4.5" fill="#B9A5FF"></circle><rect x="9" y="34" width="46" height="30" rx="7" fill="#1E3570" stroke="rgba(200,228,255,.5)" stroke-width="1.4"></rect><circle cx="32" cy="47" r="6.5" fill="none" stroke="#CFE4FF" stroke-width="2"></circle><path d="M32 42.5v9" stroke="#CFE4FF" stroke-width="2" stroke-linecap="round"></path><rect x="26" y="57" width="12" height="4" rx="2" fill="#0B1838"></rect></svg><div class="gat"><span class="gak">今日扭蛋</span><b class="gan {{x.ga.cls}}">{{x.ga.n}}</b><span class="gasub">{{x.ga.sub}}</span></div></div></sc-if>
@@ -1462,6 +1464,7 @@ class Component extends DCLogic {
     roundtable: { n: '圓桌會議', href: 'RoundTable.html', g: 'gChat', glow: 'rgba(169,189,216,.3)', d: 'M12 8.5c4.7 0 8.5 1.6 8.5 3.5s-3.8 3.5-8.5 3.5S3.5 13.9 3.5 12s3.8-3.5 8.5-3.5zM12 3.5v2M4.5 6l1.3 1.3M19.5 6l-1.3 1.3M6 18.5h.01M12 19.5h.01M18 18.5h.01' },
     werewolf: { n: '狼人殺', href: 'Werewolf.html', g: 'gForum', glow: 'rgba(213,189,148,.3)', d: 'M12 3.5a6 6 0 1 0 6 8.2 5 5 0 0 1-6-8.2zM6 18l2.5-2.5M18 18l-2.5-2.5M9 21h6' },
     wander: { n: '平行漫遊', href: 'Wander.html', g: 'gChat', glow: 'rgba(174,200,245,.3)', d: 'M11 5.5a7.5 7.5 0 1 0 7.2 9.6M3.5 13H11M11 5.5c-2 2.2-3 4.7-3 7.5s1 5.3 3 7.5c1.2-1.3 2-2.7 2.5-4.2M17.5 3.2a3 3 0 0 1 3 3c0 2.1-3 4.8-3 4.8s-3-2.7-3-4.8a3 3 0 0 1 3-3zM17.5 6.2h.01' },
+    weather: { n: '天氣瓶', href: 'Weather.html', g: 'gChat', glow: 'rgba(170,205,240,.3)', d: 'M9.5 3.5h5M10 3.5v3.3a6.6 6.6 0 1 0 4 0V3.5M7.7 14.6c1.4-1 2.9-1 4.3 0s2.9 1 4.3 0' },   // 天氣瓶 WEATHER BOTTLE（os/Weather.html）
     space: { n: '3D 房間', href: 'Space.html', g: 'gChat', glow: 'rgba(127,227,255,.32)', d: 'M3.5 10.2 12 4l8.5 6.2V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM9 20v-5.5h6V20M7.2 10.5h.01M16.8 10.5h.01' },
     ledger: { n: '歲序簿', href: 'Ledger.html', g: 'gChat', glow: 'rgba(108,134,230,.3)', d: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM11.3 7.2l5.3 8-9.3-.9zM12 1.8V4M12 20v2.2M1.8 12H4M20 12h2.2M12 11.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z' },
     boardclub: { n: '桌遊俱樂部', href: 'BoardClub.html', g: 'gMood', glow: 'rgba(217,199,156,.3)', d: 'M12 3.6a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM10.2 9.4h3.6M10.7 9.4l-1.2 6.1h5l-1.2-6.1M3.6 17.4 12 13.9l8.4 3.5L12 20.9z' },
@@ -1492,6 +1495,7 @@ class Component extends DCLogic {
     clock: ['時鐘', 'sm', '數字、指針、翻頁或國字錶面', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2', '#9FCAFF', ''],
     date: ['日曆', 'sml', '今天、這一週或整個月', 'M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v10.5A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5V8A1.5 1.5 0 0 1 5 6.5zM3.5 11h17M8.5 4v4.5M15.5 4v4.5', '#FFB0C8', ''],
     wx: ['天氣', 'sm', '新霓市的天氣與預報', 'M7 18a4.5 4.5 0 0 1 .7-9 6 6 0 0 1 11.3 1.8A3.6 3.6 0 0 1 18 18z', '#FFE7A8', ''],
+    bottle: ['天氣瓶', 'sm', '跟著真實天氣走的玻璃小世界；點開是天氣瓶 App', 'M9.5 3.5h5M10 3.5v3.3a6.6 6.6 0 1 0 4 0V3.5M7.7 14.6c1.4-1 2.9-1 4.3 0s2.9 1 4.3 0', '#BFE0F5', 'Weather.html'],   // 內容由 weather-bottle/home-widget.js 畫
     mail: ['信箱', 's', '有沒有還沒拆的信', 'M4 6h16v12H4zM4 7l8 6 8-6', '#9FCAFF', 'Letters.dc.html'],
     music: ['音樂', 'sm', '正在播放的歌', 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z', '#E6A8FF', 'Music.dc.html'],
     note: ['便條', 'sm', '寫一句給自己的話', 'M6 3.5h12v17H6zM9 8h6M9 12h6M9 16h3.5', '#FFD98A', ''],
@@ -1508,7 +1512,7 @@ class Component extends DCLogic {
     quote: ['文字', 'sm', '一句大大的字', 'M6 7h12M12 7v11M8.5 18h7', '#F4F1EA', ''],
     gacha: ['扭蛋機', 'sl', '每天一顆今日數字，也能自由轉；點開放大成完整版', 'M6 10.5a6 6 0 0 1 12 0M5 10.5h14v8.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM12 13.5a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2M9.5 7.2h.01M14 8.2h.01', '#9FCAFF', 'Gashapon.html']
   };
-  WORDER = ['duo', 'aff', 'clock', 'date', 'wx', 'music', 'note', 'photo', 'count', 'todo', 'sms', 'status', 'mood', 'cycle', 'listen', 'neon', 'gacha', 'wallet', 'mail', 'quote'];
+  WORDER = ['duo', 'aff', 'clock', 'date', 'wx', 'bottle', 'music', 'note', 'photo', 'count', 'todo', 'sms', 'status', 'mood', 'cycle', 'listen', 'neon', 'gacha', 'wallet', 'mail', 'quote'];
   WSK = [['glass', '液態玻璃'], ['frost', '霧面'], ['clear', '透明'], ['paper', '奶油紙'], ['stitch', '縫線'], ['solid', '純色'], ['neon', '霓虹'], ['night', '夜幕'], ['aurora', '極光玻璃', 'widget-aurora'], ['comic', '漫畫網點']];
   // 有些樣式要擁有對應的物品才看得到（新手禮包的 Widget 套裝＝極光玻璃）
   wSkinOwned(sku) { if (!sku) return true; try { const l = JSON.parse(window.localStorage.getItem('warmth.owned') || '[]'); return Array.isArray(l) && l.indexOf(sku) >= 0; } catch (e) { return false; } }
@@ -1863,6 +1867,7 @@ class Component extends DCLogic {
       cls: 'wgt ' + x.sz + ' wk-' + x.k + ' sk-' + x.st.sk + (sty.dark ? ' wd' : ' wl') + (s.wNew === x.id ? ' wpop' : ''), box: sty.box, jig: s.edit && !dragging ? (x.id.length % 2 ? 'jig' : 'jig2') : '', dl: '-' + ((x.id.charCodeAt(x.id.length - 1) * 0.07) % 0.3).toFixed(2) + 's',
       ed: s.edit && !dragging, pe: s.edit ? 'none' : 'auto', href: T[5] || '', isLink: !!T[5], aria: T[0] + (s.edit ? '，點一下編輯' : ''), rm: () => this.wRm(x.id),
       s: x.sz === 's', m: x.sz === 'm', l: x.sz === 'l', ml: x.sz !== 's',
+      isBottle: x.k === 'bottle', sz: x.sz,   // 天氣瓶小組件（weather-bottle/home-widget.js）
       isClock: x.k === 'clock', isDate: x.k === 'date', isWx: x.k === 'wx', isMail: x.k === 'mail', ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, isMusic: x.k === 'music', isNote: x.k === 'note', isPhoto: x.k === 'photo', isCount: x.k === 'count', isTodo: x.k === 'todo', isSms: x.k === 'sms', isWallet: x.k === 'wallet', isNeon: x.k === 'neon', isGacha: x.k === 'gacha', ga: x.k === 'gacha' ? this.gaInfo() : { n: '', t: '', sub: '', num: false }, isStatus: x.k === 'status', isMood: x.k === 'mood', isCycle: x.k === 'cycle', cy: { bg: 'none', ink: '', title: '', name: '月汐', moon: '', acc: '', track: '', da: '0 999', pOp: 0, emS: '', emF: '', line: '', btn: '', btnInk: '', btnT: '記錄今日' }, isListen: x.k === 'listen', isQuote: x.k === 'quote',
       ck: { hm: '', ss: '', date: '', digital: false, analog: false, flip: false, word: false, ha: 0, ma: 0, sa: 0, sec: false, secOp: 0, h1: '', h2: '', wtxt: '', ap: '', city: '', hasCity: false },
       dt: { dd: '', wd: '', ym: '', week: [], days: [], mon: '' },
