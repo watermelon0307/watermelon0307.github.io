@@ -89,6 +89,42 @@
     // 在設定裡換了語言（別的視窗改了 warmth.lang）：簡繁有變就重新整理
     window.addEventListener('storage', function (e) { if (e.key === KEY && ((e.newValue === 'zh-Hans') !== on)) setTimeout(function () { location.reload(); }, 300); });
   }
+  // 簡體時字型也換成簡體字形。各頁的字體寫的是「Noto Sans TC／Noto Serif TC」，這兩套沒有「乐、这、门」這類簡體字，
+  // 缺的字會掉到後面的字型，結果同一行出現兩種字體（「音乐」的音是明體、乐是黑體）。
+  // 做法：把頁面上 Google Fonts 的 TC 樣式表換成同字重的 SC 版，但字型名字照樣叫 TC，所以每一頁的 font-family 都不用改。
+  // 抓不到（離線、被擋）就維持原樣，不影響其他功能。
+  var F_URL = /^https:\/\/fonts\.googleapis\.com\/css2?\?/, F_TC = /Noto\+(Sans|Serif)\+TC/, fCss = {};
+  function scCss(url) {
+    if (!fCss[url]) fCss[url] = fetch(url.replace(/Noto\+Sans\+TC/g, 'Noto+Sans+SC').replace(/Noto\+Serif\+TC/g, 'Noto+Serif+SC'))
+      .then(function (r) { if (!r.ok) throw new Error('font css ' + r.status); return r.text(); })
+      .then(function (t) { return t.replace(/'Noto Sans SC'/g, "'Noto Sans TC'").replace(/'Noto Serif SC'/g, "'Noto Serif TC'"); });
+    return fCss[url];
+  }
+  function scFont(link) {
+    if (!link || link.tagName !== 'LINK' || link.__ywSc) return;
+    var href = link.href || '';
+    if (!/stylesheet/i.test(link.rel || '') || !F_URL.test(href) || !F_TC.test(href)) return;
+    link.__ywSc = 1;
+    scCss(href).then(function (css) {
+      var st = document.createElement('style'); st.setAttribute('data-yw-sc-font', ''); st.textContent = css;
+      if (link.parentNode) link.parentNode.insertBefore(st, link.nextSibling); else (document.head || document.documentElement).appendChild(st);
+      link.disabled = true;   // 原本的 TC 樣式表停用（元素留著：有的頁面用 id 判斷載過沒）
+    }).catch(function () { delete fCss[href]; link.__ywSc = 0; });
+  }
+  function scFonts() {
+    if (typeof fetch !== 'function') return;
+    var ls = document.querySelectorAll('link[href*="fonts.googleapis.com"]');
+    for (var i = 0; i < ls.length; i++) scFont(ls[i]);
+    new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) for (var j = 0; j < list[i].addedNodes.length; j++) {
+        var n = list[i].addedNodes[j];
+        if (n.nodeType !== 1) continue;
+        if (n.tagName === 'LINK') scFont(n);
+        else if (n.firstElementChild && n.querySelectorAll) { var k = n.querySelectorAll('link[href*="fonts.googleapis.com"]'); for (var m = 0; m < k.length; m++) scFont(k[m]); }
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+  if (on) { try { scFonts(); } catch (e) { /* 字型換不成就算了 */ } }
   if (on) { if (document.body) start(); else document.addEventListener('DOMContentLoaded', start); }
   window.YWHans = { on: on, conv: conv, setLang: setLang };
 })();
