@@ -369,17 +369,6 @@
     'read.mine':          { 'zh-Hant': '我貼的', 'zh-Hans': '我贴的', ja: '自分の本', ko: '내 책', en: 'Mine' },
     'read.empty':         { 'zh-Hant': '還沒有內文', 'zh-Hans': '还没有正文', ja: '本文がありません', ko: '본문이 없어요', en: 'No text yet' },
     'read.share.toast':   { 'zh-Hant': '已記下這段，去聊天找 TA 說', 'zh-Hans': '已记下这段，去聊天找 TA 说', ja: 'この一節を控えました。チャットで話しかけてみて', ko: '이 부분을 저장했어요. 채팅에서 이야기해 보세요', en: 'Saved this passage — bring it up in chat' },
-    'mcp.title':        { 'zh-Hant': '智能工具控制中心', 'zh-Hans': '智能工具控制中心', ja: 'スマートツール管理センター', ko: '스마트 도구 컨트롤 센터', en: 'Smart Tool Control Center' },
-    'mcp.tab.overview': { 'zh-Hant': '服務總覽', 'zh-Hans': '服务总览', ja: 'サービス概要', ko: '서비스 개요', en: 'Overview' },
-    'mcp.tab.market':   { 'zh-Hant': '工具市場', 'zh-Hans': '工具市场', ja: 'ツールマーケット', ko: '도구 마켓', en: 'Marketplace' },
-    'mcp.tab.roles':    { 'zh-Hant': '角色授權', 'zh-Hans': '角色授权', ja: 'キャラ権限', ko: '캐릭터 권한', en: 'Character access' },
-    'mcp.tab.flows':    { 'zh-Hant': '自動化工作流', 'zh-Hans': '自动化工作流', ja: '自動ワークフロー', ko: '자동화 워크플로', en: 'Automations' },
-    'mcp.tab.dev':      { 'zh-Hant': '開發者控制台', 'zh-Hans': '开发者控制台', ja: '開発者コンソール', ko: '개발자 콘솔', en: 'Developer console' },
-    'mcp.tab.logs':     { 'zh-Hant': '執行紀錄', 'zh-Hans': '执行记录', ja: '実行ログ', ko: '실행 기록', en: 'Execution log' },
-    'mcp.tab.cards':    { 'zh-Hant': '工具卡片', 'zh-Hans': '工具卡片', ja: 'ツールカード', ko: '도구 카드', en: 'Tool cards' },
-    'mcp.stat.servers': { 'zh-Hant': '已連接服務', 'zh-Hans': '已连接服务', ja: '接続中のサービス', ko: '연결된 서비스', en: 'Connected services' },
-    'mcp.stat.tools':   { 'zh-Hant': '可用工具', 'zh-Hans': '可用工具', ja: '使えるツール', ko: '사용 가능한 도구', en: 'Available tools' },
-    'mcp.stat.today':   { 'zh-Hant': '今日調用', 'zh-Hans': '今日调用', ja: '今日の呼び出し', ko: '오늘 호출', en: 'Calls today' }
   };
 
   function normalize(c) {

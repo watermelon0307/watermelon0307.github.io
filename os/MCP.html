@@ -2,28 +2,14 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MCP 控制中心</title>
-<link rel="stylesheet" href="bridge.css">
-<script src="bridge.js" data-page="MCP" data-fit="flex"></script>
-<script src="i18n.js"></script>
+<title>萬物互聯</title>
+<!-- 「MCP 控制中心」已經併進「萬物互聯」（os/Connect.html，MCP 工作台）。
+     舊連結、舊書籤、外殼裡還開著的視窗都會走到這裡：帶著 ?查詢 與 #分頁 轉過去（#overview、#market、#roles、#flows、#dev、#logs、#cards 那邊都認得）。 -->
+<script>location.replace('Connect.html' + location.search + location.hash);</script>
+<noscript><meta http-equiv="refresh" content="0; url=Connect.html"></noscript>
 </head>
-<body>
-<div id="mcroot" data-wos-root>
-  <canvas id="mcsky" class="mc-sky" aria-hidden="true"></canvas>
-  <header class="mc-top">
-    <button type="button" class="mc-ic" data-a="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="mc-tt"><small>WARMTH · MCP</small><b id="mcttl">智能工具控制中心</b></div>
-    <span id="mcrelay" class="mc-relay" title="轉送函式狀態"><i></i><em>檢查中</em></span>
-  </header>
-  <nav id="mctabs" class="mc-tabs" role="tablist" aria-label="MCP 控制中心"></nav>
-  <main id="mcview" class="mc-view"></main>
-  <div id="mcsheet" class="mc-sheetwrap" hidden></div>
-  <div id="mctoast" class="mc-toast" role="status" aria-live="polite"></div>
-</div>
-<script src="mcp.js?v=20261207a"></script>
-<script src="mcp-cards.js?v=20261205a"></script>
-<script src="mcp-center.js?v=20261205a"></script>
+<body style="margin:0;font:14px/1.6 -apple-system,'PingFang TC','Noto Sans TC',sans-serif;color:#5D6B7B;background:#F4F7FA">
+<p style="padding:24px">「MCP 控制中心」已經併進「萬物互聯」。沒有自動跳過去的話，<a href="Connect.html">點這裡</a>。</p>
 </body>
 </html>

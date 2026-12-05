@@ -40,7 +40,7 @@
     Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "錢包",
     Clock: "時鐘", Settings: "設定", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
-    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市入境", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "畫室", Feedback: "錯誤回報與建議", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與手機", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "MCP 控制中心",
+    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市入境", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "畫室", Feedback: "錯誤回報與建議", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與手機", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
     Abyss: "開場",
   };
   PLAIN.add("Device").add("Shortcuts"); NAMES.Device = "這台手機"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
@@ -385,7 +385,7 @@
     return { x: 0, y: 0, w: W, h: H, s, r: 0, tablet: true };
   }
   // 電腦／平板有自己版面的畫面：視窗不再是放大的手機，而是整張桌面大的卡片
-  const WIDE = new Set(["Connect", "MCP"]);
+  const WIDE = new Set(["Connect"]);
   function wideGeom() {
     const W = window.innerWidth || 390, H = window.innerHeight || 844;
     const m = Math.round(clamp(Math.min(W, H) * 0.024, 12, 28));
@@ -1247,16 +1247,25 @@
     } finally { park(old); end(); }
   }
   /** 從畫面打開另一個畫面。opts.from＝點到的元素位置（從主畫面打開時用來放大）；opts.mode＝"tab" 時原地切換 */
+  // 併掉的畫面：舊頁名 → [現在的頁名, 沒帶 #分頁 時開哪一頁]（舊頁只剩轉址；這裡直接開新的，免得同一個 App 開成兩個視窗）
+  // 2026-12：MCP 控制中心併進萬物互聯（#分頁 照帶）；外賣 App 收掉，外賣改在萬物互聯的「外賣」分頁
+  const MERGED = { MCP: ["Connect", ""], Eats: ["Connect", "#food"] };
   function nav(url, opts = {}) {
-    const page = pageOf(url);
+    let page = pageOf(url), into = "";
     if (!page) return false;
+    if (MERGED[page]) {
+      const [to, hash] = MERGED[page], u = new URL(url, OS_BASE);
+      u.pathname = u.pathname.replace(/[^/]*$/, to + (PLAIN.has(to) ? ".html" : ".dc.html"));
+      if (hash) { u.search = ""; u.hash = hash; }   // 外賣頁原本的 #分頁、?查詢 在這裡沒有意義
+      url = u.href; page = to; into = u.hash;
+    }
     if (busy) { queued = () => nav(url, opts); return true; }
     if (!visible) show();
     if (!wins.length) return false;
     if (page === wins[0].page) { home(); return true; }
     const idx = wins.findIndex((w) => w.page === page);
-    if (idx >= 0 && idx < wins.length - 1) { popTo(idx); return true; }
-    if (idx === wins.length - 1) return true;
+    if (idx >= 0 && idx < wins.length - 1) { if (into) try { wins[idx].frame.contentWindow.location.hash = into; } catch { /* 略過 */ } popTo(idx); return true; }
+    if (idx === wins.length - 1) { if (into) try { wins[idx].frame.contentWindow.location.hash = into; } catch { /* 略過 */ } return true; }   // 舊頁名轉來的：已經開著就換到那個分頁
     if (opts.mode === "tab" && wins.length > 1) { swapTop(page, new URL(url, OS_BASE).href); return true; }
     push(page, new URL(url, OS_BASE).href, opts.from || null);
     return true;
