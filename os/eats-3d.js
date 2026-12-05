@@ -434,7 +434,8 @@ export function thumb(item, size = 320, o = {}) {
   });
 }
 /* 軟體算圖（沒有顯示卡，例如 SwiftShader）：第一次用到的 shader 要在 GPU 那邊現場編譯，連結 shader、toBlob 讀回畫面時主執行緒都要等它
-   （第一張縮圖一等好幾秒，整頁叫不動）。所以先只編 shader、等 GPU 做完（fence，不卡主執行緒）再畫，畫完也等 GPU 做完再讀。有顯示卡時照原本馬上畫、馬上讀。 */
+   （第一張縮圖一等好幾秒，整頁叫不動）。所以先只編 shader、等 GPU 做完（fence，不卡主執行緒）再畫，畫完也等 GPU 做完再讀。有顯示卡時照原本馬上畫、馬上讀。
+   畫之前再一支一支先問好每支 shader 的資料（第一次用到時要同步問 GPU，GPU 正忙時一問就卡；全部擠在同一張裡問會卡很久，所以每支分開在不同的 task 問）。 */
 let gpuSoft = null;
 function softGPU(r) {
   if (gpuSoft == null) {
@@ -453,6 +454,14 @@ function gpuIdle(r) {
     setTimeout(poll, 32);
   });
 }
+const gpuAsked = new WeakSet();
+function gpuAsk(r) {
+  const list = (r.info.programs || []).filter((p) => !gpuAsked.has(p));
+  return new Promise((res) => {
+    const next = () => { const p = list.shift(); if (!p) { res(); return; } gpuAsked.add(p); try { p.getUniforms(); p.getAttributes(); } catch (e) { /* 略過 */ } setTimeout(next, 0); };
+    next();
+  });
+}
 function pump() {
   if (thumbBusy || !thumbQ.length) return;
   thumbBusy = true;
@@ -468,7 +477,7 @@ function pump() {
       st.frame(g, job.o.pad || 1.08);
       if (softGPU(st.renderer)) {
         st.renderer.compile(st.scene, st.cam);
-        gpuIdle(st.renderer).then(() => { st.render(); return gpuIdle(st.renderer); }).then(() => take(st), fail);
+        gpuIdle(st.renderer).then(() => gpuAsk(st.renderer)).then(() => { st.render(); return gpuIdle(st.renderer); }).then(() => take(st), fail);
         return;
       }
       st.render();
