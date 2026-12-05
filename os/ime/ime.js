@@ -29,7 +29,15 @@
   };
   IME.ORDER = ['zhuyin', 'pinyin', 'hand', 'ja', 'ko', 'en'];
   IME.DATA_VER = { zh: '1', ja: '1', hw: '1' };   // 資料檔改了就加一（網址帶 ?v=，舊的那份會從快取刪掉）
-  IME.lang = function () { var l = ''; try { l = root.localStorage.getItem('warmth.lang') || ''; } catch (e) { /* 略過 */ } return l || 'zh-Hant'; };
+  /* App 的語言：存過的 → 瀏覽器的語言 → 繁體中文（和 os/i18n.js 同一套判斷）。
+     只有一點不同：沒存過語言、瀏覽器又是英文時當成繁體中文——這個 App 的畫面本來就以繁體中文為主，
+     手機設成英文的中文使用者很多；真的選了 English 介面（存過 en）才只給 English。 */
+  var normLang = function (c) { c = String(c || '').trim(); if (/^(zh-Hant|zh-Hans|ja|ko|en)$/.test(c)) return c; var l = c.toLowerCase(); return /^zh[-_]?(hans|cn|sg)/.test(l) || l === 'zh' ? 'zh-Hans' : /^zh[-_]?(hant|tw|hk|mo)/.test(l) ? 'zh-Hant' : /^ja/.test(l) ? 'ja' : /^ko/.test(l) ? 'ko' : /^en/.test(l) ? 'en' : ''; };
+  IME.lang = function () {
+    var l = ''; try { l = normLang(root.localStorage.getItem('warmth.lang')); } catch (e) { l = ''; }
+    if (!l) { try { var list = root.navigator.languages || [root.navigator.language || '']; for (var i = 0; i < list.length && !l; i++) { l = normLang(list[i]); if (l === 'en') l = ''; } } catch (e2) { l = ''; } }
+    return l || 'zh-Hant';
+  };
   IME.defaults = function (lang) {
     lang = lang || IME.lang();
     var on = lang === 'zh-Hans' ? ['pinyin', 'hand', 'en'] : lang === 'ja' ? ['ja', 'en'] : lang === 'ko' ? ['ko', 'en'] : lang === 'en' ? ['en'] : ['zhuyin', 'pinyin', 'hand', 'en'];
@@ -386,6 +394,8 @@
       var ime = cfgOf(comp), kbc = comp.state.kbc || {}, learn = kbc.learn !== false;
       if (id === 'zhuyin' || id === 'pinyin') {
         var lex = IME._lex || (IME._lex = mod.open(parsed.zh));
+        /* 詞庫的索引是第一次查的時候才建（幾十毫秒）：趁還在顯示「下載中」先用一個丟掉的引擎查一次，免得卡在使用者的第一個按鍵上 */
+        if (!IME._warm) { IME._warm = true; try { mod.pinyin(lex, { script: ime.script, learn: false }).feed('n'); } catch (e) { /* 只是暖身 */ } }
         st.engines[id] = id === 'pinyin' ? mod.pinyin(lex, { script: ime.script, user: IME.store('zh'), learn: learn }) : mod.zhuyin(lex, { script: ime.script, user: IME.store('zh'), learn: learn });
       } else if (id === 'ja') {
         var dict = IME._jaDict || (IME._jaDict = mod.open(parsed.ja));
@@ -416,7 +426,7 @@
   /* kbVals 的結果補上輸入法的東西，並記下畫候選列要用的資訊 */
   var post = function (comp, v, app, opts) {
     var st = comp.__ime, ime = cfgOf(comp), want = ime.cur, m = eff(comp), M = IME.METHODS[m], multi = ime.on.length > 1, i;
-    if (v.on && want !== 'en') ensure(comp, want);
+    if (v.on && want !== 'en' && !st.err[want]) ensure(comp, want);   // 失敗過就不自己一直重試：等使用者按「重試」或重新選這個輸入法
     syncOpts(comp);
     var eng = st.engines[m], res = st.res, hint = m === 'zhuyin' && eng && eng.spaceHint ? eng.spaceHint() : '';
     var padKeys = [], globe = null;
@@ -492,6 +502,7 @@
     '.kime-menu button{display:flex!important;align-items:center;gap:8px;width:100%;height:38px;padding:0 10px!important;border-radius:9px;font-size:14px;font-weight:700;text-align:left;white-space:nowrap}' +
     '.kime-menu button[aria-checked="true"]{background:var(--kime-cand)!important}' +
     '.kime-menu button i{width:16px;font-style:normal;color:var(--kime-acc);flex:none}' +
+    '.kime-add{display:flex;flex-wrap:wrap;gap:4px;padding:2px 4px;max-width:200px}.kime-menu .kime-add button{width:auto;height:30px;padding:0 9px!important;font-size:12.5px;border-radius:15px;box-shadow:inset 0 0 0 1px rgba(127,127,127,.3)}' +
     '.kime-menu hr{border:0;height:1px;background:currentColor;opacity:.16;margin:4px 6px}' +
     '.kime-pad{position:absolute;border-radius:14px;background:var(--kime-cand);box-shadow:inset 0 0 0 1px rgba(127,127,127,.25);overflow:hidden;touch-action:none}' +
     '.kime-pad canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}' +
@@ -531,8 +542,10 @@
     else if (act === 'useen') IME.select(comp, 'en');
     else if (act === 'pgup' || act === 'pgdn') { var g = b.parentNode.parentNode.querySelector('.kime-grid'); if (g) g.scrollTop += (act === 'pgup' ? -1 : 1) * Math.max(60, g.clientHeight - 40); }
     else if (act === 'method') { st.menu = false; tick(comp, 'fn'); IME.select(comp, b.getAttribute('data-id')); }
+    else if (act === 'add') { var nid = b.getAttribute('data-id'), on = cfgOf(comp).on.slice(); st.menu = false; tick(comp, 'fn'); if (IME.METHODS[nid] && on.indexOf(nid) < 0) { on.splice(Math.max(0, on.indexOf('en')), 0, nid); setIme(comp, { on: on }); } IME.select(comp, nid); }
   };
-  var CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  /* 「展開更多候選」用九宮格的點（旁邊就是「收起鍵盤」的向下箭頭，長得一樣會按錯） */
+  var CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 6h.01M12 6h.01M18.5 6h.01M5.5 12h.01M12 12h.01M18.5 12h.01M5.5 18h.01M12 18h.01M18.5 18h.01"/></svg>';
   var CHEV_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>';
   /* 目前要顯示的候選：[{ t, cls }] */
   var candList = function (comp) {
@@ -586,6 +599,8 @@
     var mh = '';
     if (st.menu && v.globe) {
       for (i = 0; i < ime.on.length; i++) { var M = IME.METHODS[ime.on[i]]; mh += '<button role="menuitemradio" aria-checked="' + (ime.on[i] === want) + '" data-act="method" data-id="' + M.id + '"><i>' + (ime.on[i] === want ? '✓' : '') + '</i>' + esc(M.name) + '</button>'; }
+      var rest = IME.ORDER.filter(function (id) { return ime.on.indexOf(id) < 0; });   // 還沒開的：點一下就開啟並切過去（完整的開關與排序在鍵盤工作室）
+      if (rest.length) { mh += '<hr><div class="kime-add">'; for (i = 0; i < rest.length; i++) mh += '<button role="menuitem" data-act="add" data-id="' + rest[i] + '" aria-label="加入' + esc(IME.METHODS[rest[i]].name) + '">＋ ' + esc(IME.METHODS[rest[i]].name) + '</button>'; mh += '</div>'; }
       mh += '<hr><button role="menuitem" data-act="method" data-id="native"><i></i>系統輸入法</button>';
     }
     if (st.sig.menu !== mh) { st.sig.menu = mh; menu.hidden = !mh; menu.innerHTML = mh; if (mh) { menu.style.left = Math.max(6, v.globe.x - 6) + 'px'; menu.style.bottom = (v.h - v.globe.y + 8) + 'px'; } }
