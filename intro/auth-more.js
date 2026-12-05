@@ -28,7 +28,17 @@
   function mask(e) { var p = String(e).split('@'); if (!p[1]) return e; var n = p[0]; return (n.length <= 2 ? n[0] + '•' : n.slice(0, 2) + '•••' + n.slice(-1)) + '@' + p[1]; }
   function validPass(p) { return p.length >= 8 && /[A-Za-z]/.test(p) && /\d/.test(p); }
 
-  // ---------- 分頁：郵箱驗證碼｜密碼登入（郵箱驗證碼那一側是開場原本的兩頁：輸入郵箱、輸入驗證碼） ----------
+  // ---------- 手機號登入（yowen-auth-config.js 的 phoneEnabled）：只留開放的地區；沒開就寫「即將開放」 ----------
+  var CFG = window.YOWEN_AUTH_CONFIG || {}, phoneOn = CFG.phoneEnabled === true;
+  var cc = $('ccSel');
+  if (phoneOn) {
+    var soon = $('soonLine'); if (soon) soon.textContent = '微信、QQ 登入即將開放';
+    var allow = Array.isArray(CFG.phoneRegions) && CFG.phoneRegions.length ? CFG.phoneRegions.map(String) : null;
+    if (cc && allow) Array.prototype.slice.call(cc.options).forEach(function (o) { if (allow.indexOf(o.value) < 0) o.remove(); });
+  }
+  function fixRegion() { if (cc && (!cc.value || !Array.prototype.some.call(cc.options, function (o) { return o.value === cc.value; })) && cc.options.length) cc.value = cc.options[0].value; }
+
+  // ---------- 分頁：郵箱驗證碼｜密碼登入｜手機號（郵箱、手機號兩側是開場原本的頁面：輸入、輸入驗證碼） ----------
   function show(name, dir) {
     var target = panes.querySelector('[data-pane="' + name + '"]'), cur = panes.querySelector('.pane.on');
     if (!target || target === cur) return;
@@ -40,7 +50,10 @@
     clearTimeout(show.t); show.t = setTimeout(function () { panes.style.height = ''; }, 700);
   }
   var codeSide = 'email';
+  // 郵箱、手機號交給開場原本的分頁（隱藏的 #authSeg 按鈕），它會記得各自停在「輸入」還是「輸入驗證碼」
+  function legacy(kind) { var b = d.querySelector('#authSeg [data-m="' + kind + '"]'); if (b) { b.click(); return true; } return false; }
   function method(m, focus) {
+    if (m === 'phone' && !phoneOn) m = 'code';
     seg.dataset.on = m;
     Array.prototype.forEach.call(seg.querySelectorAll('button'), function (b) { var on = b.dataset.am === m; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     var cur = panes.querySelector('.pane.on');
@@ -48,13 +61,17 @@
       if (cur && (cur.id === 'pane-email' || cur.id === 'pane-code')) codeSide = cur.dataset.pane;
       var pe = $('pwEmail'), ee = $('emailInput'); if (pe && !pe.value && ee && ee.value) pe.value = ee.value;
       show('pass', 1);
-    } else show(codeSide, -1);
-    if (focus) setTimeout(function () { var f = m === 'pass' ? ($('pwEmail').value ? $('pwInput') : $('pwEmail')) : $('emailInput'); try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 380);
+    } else if (m === 'phone') {
+      fixRegion();
+      if (!legacy('phone')) show('phone', 1);
+    } else if (!legacy('email')) show(codeSide, -1);
+    if (focus) setTimeout(function () { var f = m === 'pass' ? ($('pwEmail').value ? $('pwInput') : $('pwEmail')) : m === 'phone' ? $('phoneInput') : $('emailInput'); try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 380);
   }
   seg.addEventListener('click', function (e) { var b = e.target.closest('button[data-am]'); if (b) method(b.dataset.am, true); });
   seg.addEventListener('keydown', function (e) {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    var m = seg.dataset.on === 'pass' ? 'code' : 'pass'; method(m, false);
+    var list = ['code', 'pass'].concat(phoneOn ? ['phone'] : []), i = list.indexOf(seg.dataset.on);
+    var m = list[(i + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length]; method(m, false);
     var b = seg.querySelector('[data-am="' + m + '"]'); if (b) b.focus(); e.preventDefault();
   });
   seg.dataset.on = 'code';

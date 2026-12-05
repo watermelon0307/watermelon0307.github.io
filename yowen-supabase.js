@@ -9,6 +9,48 @@
   const DEFAULT_LIBRARY_URL = "./vendor/supabase-js.2.119.2.js";
   const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const clean = value => String(value ?? "").trim();
+  const HERE = (document.currentScript && document.currentScript.src) || window.location.href;
+
+  // ---------- 手機號（國際格式 E.164）：開場登入頁、「帳號與安全」共用 ----------
+  // re 是去掉國碼、去掉開頭 0 之後的號碼；strip0＝當地習慣寫開頭的 0（台灣 09…、日本 090…、韓國 010…、馬來西亞 01…）
+  const REGIONS = Object.freeze({
+    "+886": { name: "台灣", re: /^9\d{8}$/, strip0: true, hint: "台灣手機號為 09 開頭的 10 位" },
+    "+852": { name: "香港", re: /^[4-9]\d{7}$/, hint: "香港手機號為 8 位" },
+    "+853": { name: "澳門", re: /^6\d{7}$/, hint: "澳門手機號為 6 開頭的 8 位" },
+    "+86": { name: "中國大陸", re: /^1[3-9]\d{9}$/, hint: "中國大陸手機號為 1 開頭的 11 位" },
+    "+81": { name: "日本", re: /^[789]0\d{8}$/, strip0: true, hint: "日本手機號為 070／080／090 開頭" },
+    "+82": { name: "韓國", re: /^1[016789]\d{7,8}$/, strip0: true, hint: "韓國手機號為 010 開頭" },
+    "+1": { name: "美國／加拿大", re: /^[2-9]\d{2}[2-9]\d{6}$/, hint: "美國、加拿大號碼為 10 位" },
+    "+65": { name: "新加坡", re: /^[89]\d{7}$/, hint: "新加坡手機號為 8 或 9 開頭的 8 位" },
+    "+60": { name: "馬來西亞", re: /^1\d{8,9}$/, strip0: true, hint: "馬來西亞手機號為 01 開頭" },
+  });
+  // 輸入的號碼（可以帶空白、橫線、國碼、開頭的 0）→ { e164, ok, empty, hint }
+  function normalizePhone(cc, raw) {
+    const region = REGIONS[cc];
+    let digits = clean(raw).replace(/[\s\-().]/g, "");
+    if (!region) return { e164: "", ok: false, empty: !digits, hint: "這個地區還沒開放" };
+    if (digits.startsWith(cc)) digits = digits.slice(cc.length);
+    else if (digits.startsWith("00" + cc.slice(1))) digits = digits.slice(cc.length + 1);
+    else if (cc === "+1" && digits.length === 11 && digits.startsWith("1")) digits = digits.slice(1);
+    else if (cc !== "+1" && digits.startsWith(cc.slice(1)) && digits.length > 10) digits = digits.slice(cc.length - 1);
+    if (region.strip0 && digits.startsWith("0")) digits = digits.slice(1);
+    const ok = /^\d+$/.test(digits) && region.re.test(digits);
+    return { e164: ok ? cc + digits : "", ok, empty: !digits, hint: region.hint };
+  }
+  // 國碼：最長的那個先比（+852 不會被當成 +85…）
+  function regionOf(e164) {
+    const v = "+" + clean(e164).replace(/^\+/, "");
+    return Object.keys(REGIONS).sort((a, b) => b.length - a.length).find(cc => v.startsWith(cc)) || "";
+  }
+  // +886 9•• ••• 123：畫面上顯示手機號一律遮住中間
+  function maskPhone(e164) {
+    const v = "+" + clean(e164).replace(/^\+/, "");
+    if (v === "+") return "";
+    const cc = regionOf(v) || v.slice(0, 3), rest = v.slice(cc.length);
+    if (rest.length < 6) return cc + " " + rest;
+    return cc + " " + rest.slice(0, 1) + "•• ••• " + rest.slice(-3);
+  }
+  function phoneOf(user) { const p = clean(user?.phone); return p ? "+" + p.replace(/^\+/, "") : ""; }
 
   function assertPublicKey(key) {
     if (/^(?:sb_secret_|service_role)/i.test(key)) throw new Error("Supabase 前端不可使用 secret 或 service-role key");
@@ -39,8 +81,15 @@
     const wait = /after (\d+) seconds?/i.exec(original);
     if (wait) return kindError("rate", `為了安全，請 ${wait[1]} 秒後再試。`, { wait: Number(wait[1]) });
     if (status === 429 || /rate_limit|over_.*_limit/i.test(code)) {
-      return kindError("rate", /email/i.test(code) ? "寄信太頻繁了，請過一分鐘再試。" : "嘗試太頻繁了，請過一分鐘再試。");
+      return kindError("rate", /email/i.test(code) ? "寄信太頻繁了，請過一分鐘再試。" : /sms/i.test(code + original) ? "簡訊發送太頻繁了，請過一會兒再試。" : "嘗試太頻繁了，請過一分鐘再試。");
     }
+    if (code === "captcha_failed" || /captcha/i.test(original)) return kindError("captcha", "真人確認沒有通過，請再試一次。");
+    if (code === "phone_exists" || /phone.*already|already.*phone|phone number already/i.test(original)) return kindError("exists", "這個手機號已經連到別的帳號了。");
+    if (code === "phone_provider_disabled" || /unsupported phone provider|phone (logins|signups) are disabled|sms.*(not configured|disabled)/i.test(original)) return kindError("off", "手機簡訊登入還沒開放，請先用郵箱登入。");
+    if (/invalid phone|phone number.*(invalid|format)/i.test(original)) return kindError("phone", "手機號碼格式不太對，再檢查一次？");
+    if (/region_not_allowed/i.test(original)) return kindError("region", "這個地區的手機號目前還不能收驗證碼，請改用郵箱登入。");
+    if (code === "sms_send_failed" || /error sending (sms|confirmation sms|phone change)|sms_send_failed|sms_provider/i.test(original)) return kindError("sms", "簡訊沒有發出去，請稍後再試，或先用郵箱登入。");
+    if (code === "phone_not_confirmed") return kindError("unconfirmed", "這個手機號還沒驗證。用簡訊驗證碼登入一次，就會完成驗證。");
     if (code === "invalid_credentials" || /invalid login credentials/i.test(original)) return kindError("credentials", "郵箱或密碼不對。忘記密碼的話，可以改用驗證碼登入或重設密碼。");
     if (code === "email_not_confirmed" || /email not confirmed/i.test(original)) return kindError("unconfirmed", "這個郵箱還沒驗證。用郵箱驗證碼登入一次，就會完成驗證。");
     if (/otp_expired|invalid_otp/i.test(code) || /token has expired|invalid token|otp.*(expired|invalid)/i.test(original)) return kindError("otp", "驗證碼不對或已過期，請再確認一次，或重新取得一組。");
@@ -50,8 +99,9 @@
       return kindError("weak", "密碼太容易被猜到：至少 8 個字，並同時有英文字母和數字。");
     }
     if (code === "same_password" || /different from the old/i.test(original)) return kindError("same", "新密碼跟原本的一樣，換一組吧。");
-    if (/reauthentication_needed|reauth_nonce_missing|reauthentication_not_valid/i.test(code) || /reauthenticat/i.test(original)) return kindError("reauth", "為了安全，要先用郵箱驗證碼確認是你本人。");
+    if (/reauthentication_needed|reauth_nonce_missing|reauthentication_not_valid/i.test(code) || /reauthenticat/i.test(original)) return kindError("reauth", "為了安全，要先用驗證碼確認是你本人。");
     if (code === "user_already_exists" || code === "email_exists" || /already (registered|been registered)|already exists/i.test(original)) return kindError("exists", "這個郵箱已經有帳號了。");
+    if (code === "otp_disabled" && /phone|sms/i.test(original)) return kindError("notfound", "找不到這個手機號的帳號。");
     if (code === "user_not_found" || code === "otp_disabled" || /signups not allowed for otp|user not found/i.test(original)) return kindError("notfound", "找不到這個郵箱的帳號。第一次來的話，用郵箱驗證碼登入就會自動建立。");
     if (code === "signup_disabled" || /signups? (are )?(not allowed|disabled)/i.test(original)) return kindError("signup_off", "目前暫停開放新帳號註冊。");
     if (code === "email_address_invalid" || code === "email_address_not_authorized" || /invalid.*email|email.*invalid/i.test(original)) return kindError("email", "這個郵箱看起來不太對，再檢查一次？");
@@ -69,11 +119,13 @@
 
   function accountFrom(user) {
     if (!user?.id) return null;
-    const login = clean(user.email ?? user.phone).toLowerCase();
+    const email = clean(user.email).toLowerCase(), phone = phoneOf(user);
+    const login = email || phone;
     if (!login) return null;
     return {
-      id: String(user.id), login,
-      nick: clean(user.user_metadata?.nick ?? user.user_metadata?.name ?? user.user_metadata?.full_name) || login.split("@")[0],
+      id: String(user.id), login, ...(email ? {} : { phone: true }),
+      // 沒取名字：郵箱帳號用郵箱前半段；只有手機號的帳號不拿號碼當名字（用遮住的號碼）
+      nick: clean(user.user_metadata?.nick ?? user.user_metadata?.name ?? user.user_metadata?.full_name) || (email ? email.split("@")[0] : maskPhone(phone)),
     };
   }
 
@@ -86,7 +138,10 @@
       id: String(user.id),
       email: clean(user.email).toLowerCase(),
       newEmail: clean(user.new_email).toLowerCase(),
-      confirmed: Boolean(user.email_confirmed_at ?? user.confirmed_at),
+      confirmed: Boolean(user.email && (user.email_confirmed_at ?? user.confirmed_at)),
+      phone: phoneOf(user),
+      phoneConfirmed: Boolean(user.phone && user.phone_confirmed_at),
+      newPhone: clean(user.new_phone) ? "+" + clean(user.new_phone).replace(/^\+/, "") : "",
       createdAt: clean(user.created_at),
       lastSignInAt: clean(user.last_sign_in_at),
       nick: clean(md.nick ?? md.name ?? md.full_name),
@@ -165,6 +220,61 @@
       } catch { return null; }
     }
 
+    // ---------- 真人確認（CAPTCHA）：Supabase 開了 CAPTCHA 保護時，寄驗證碼、密碼登入、忘記密碼都要帶 ----------
+    // 公開設定 captcha: { provider: "turnstile" | "hcaptcha", siteKey }；secret key 在 Supabase 後台，不在這裡
+    const captchaConfig = configuration.captcha && clean(configuration.captcha.provider) && clean(configuration.captcha.siteKey) ? configuration.captcha : null;
+    async function captchaToken() {
+      if (!captchaConfig) return undefined;
+      if (typeof configuration.getCaptchaToken === "function") return configuration.getCaptchaToken(captchaConfig);
+      if (!window.YowenCaptcha) {
+        await new Promise((resolve, reject) => {
+          const tag = document.createElement("script");
+          tag.src = new URL("yowen-captcha.js", HERE).href;
+          tag.onload = resolve; tag.onerror = () => { tag.remove(); reject(kindError("captcha", "真人確認沒有載入，請檢查網路後再試。")); };
+          document.head.appendChild(tag);
+        });
+      }
+      return window.YowenCaptcha.token(captchaConfig);
+    }
+    const withCaptcha = async (options = {}) => { const token = await captchaToken(); return token ? { ...options, captchaToken: token } : options; };
+
+    function requirePhone(target) {
+      const e164 = "+" + clean(target).replace(/^\+/, "");
+      const cc = regionOf(e164);
+      const allowed = Array.isArray(configuration.phoneRegions) && configuration.phoneRegions.length ? configuration.phoneRegions.map(String) : Object.keys(REGIONS);
+      if (!cc || !allowed.includes(cc)) throw kindError("region", "這個地區的手機號目前還不能收驗證碼，請改用郵箱登入。");
+      const n = normalizePhone(cc, e164);
+      if (!n.ok) throw kindError("phone", `手機號碼格式不太對：${n.hint}。`);
+      return n.e164;
+    }
+    function phoneOn() { if (configuration.phoneEnabled !== true) throw kindError("off", "手機簡訊登入還沒開放，請先用郵箱登入。"); }
+
+    // 手機簡訊驗證碼：沒有帳號就建立（create:false 用在刪除帳號前的再次驗證）
+    async function sendPhoneCode(target, { create: allowCreate = true } = {}) {
+      phoneOn();
+      const phone = requirePhone(target);
+      unwrap(await (await client()).auth.signInWithOtp({ phone, options: await withCaptcha({ shouldCreateUser: allowCreate, channel: "sms" }) }));
+      return { phone, cooldown: 60 };
+    }
+    async function verifyPhoneCode(target, code) {
+      const data = unwrap(await (await client()).auth.verifyOtp({ phone: requirePhone(target), token: clean(code), type: "sms" }));
+      const account = authenticatedAccount(data);
+      const user = data.user ?? data.session.user;
+      return { account, profile: profileFrom(user), isNew: Date.now() - Date.parse(user.created_at || 0) < 15 * 60000 };
+    }
+    // 加上或更換手機號：簡訊寄到新號碼，輸入驗證碼後才生效
+    async function changePhone(target) {
+      phoneOn();
+      const phone = requirePhone(target);
+      const data = unwrap(await (await client()).auth.updateUser({ phone }));
+      return { phone, cooldown: 60, profile: profileFrom(data.user) };
+    }
+    async function verifyPhoneChange(target, code) {
+      const data = unwrap(await (await client()).auth.verifyOtp({ phone: requirePhone(target), token: clean(code), type: "phone_change" }));
+      const user = data.user ?? data.session?.user;
+      return user ? profileFrom(user) : null;
+    }
+
     function requireEmail(target) {
       const email = clean(target).toLowerCase();
       if (!EMAIL_PATTERN.test(email)) throw kindError("email", "請輸入有效的郵箱（目前只開放郵箱登入）");
@@ -176,16 +286,16 @@
       const auth = (await client()).auth;
       if (purpose === "register") {
         if (resend) {
-          unwrap(await auth.resend({ type: "signup", email, options: { emailRedirectTo: redirectTo } }));
+          unwrap(await auth.resend({ type: "signup", email, options: await withCaptcha({ emailRedirectTo: redirectTo }) }));
         } else {
-          const data = unwrap(await auth.signUp({ email, password, options: { emailRedirectTo: redirectTo, data: { pw_set: true } } }));
+          const data = unwrap(await auth.signUp({ email, password, options: await withCaptcha({ emailRedirectTo: redirectTo, data: { pw_set: true } }) }));
           if (data.session) {
             await auth.signOut({ scope: "local" }).catch(() => {});
             throw new Error("請先在 Supabase 啟用 Confirm email，再使用郵箱驗證碼註冊");
           }
         }
       } else if (purpose === "login") {
-        unwrap(await auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: redirectTo } }));
+        unwrap(await auth.signInWithOtp({ email, options: await withCaptcha({ shouldCreateUser: false, emailRedirectTo: redirectTo }) }));
       } else throw new Error("不支援的驗證碼用途");
       return { expiresIn: 300, resendAfter: 60 };
     }
@@ -196,7 +306,7 @@
     }
 
     async function loginPassword({ target, password }) {
-      const data = unwrap(await (await client()).auth.signInWithPassword({ email: requireEmail(target), password: String(password ?? "") }));
+      const data = unwrap(await (await client()).auth.signInWithPassword({ email: requireEmail(target), password: String(password ?? ""), options: await withCaptcha() }));
       return authenticatedAccount(data);
     }
 
@@ -208,7 +318,7 @@
     // 郵箱驗證碼（開場登入頁）：create＝沒有帳號就建立；回來的 isNew 讓開場決定要不要問名字
     async function sendEmailCode(target, { create: allowCreate = true, redirect = "" } = {}) {
       const email = requireEmail(target);
-      unwrap(await (await client()).auth.signInWithOtp({ email, options: { shouldCreateUser: allowCreate, emailRedirectTo: clean(redirect) || redirectTo } }));
+      unwrap(await (await client()).auth.signInWithOtp({ email, options: await withCaptcha({ shouldCreateUser: allowCreate, emailRedirectTo: clean(redirect) || redirectTo }) }));
       return { email, cooldown: 60 };
     }
     async function verifyEmailCode(target, code) {
@@ -218,14 +328,14 @@
       return { account, profile: profileFrom(user), isNew: Date.now() - Date.parse(user.created_at || 0) < 15 * 60000 };
     }
     async function passwordLogin(target, password) {
-      const data = unwrap(await (await client()).auth.signInWithPassword({ email: requireEmail(target), password: String(password ?? "") }));
+      const data = unwrap(await (await client()).auth.signInWithPassword({ email: requireEmail(target), password: String(password ?? ""), options: await withCaptcha() }));
       return { account: authenticatedAccount(data), profile: profileFrom(data.user ?? data.session.user) };
     }
 
     // 忘記密碼：寄「重設密碼」的驗證碼（信裡同時有連結）；輸入驗證碼就會登入，接著設新密碼
     async function sendRecovery(target, { redirect = "" } = {}) {
       const email = requireEmail(target);
-      unwrap(await (await client()).auth.resetPasswordForEmail(email, { redirectTo: clean(redirect) || redirectTo }));
+      unwrap(await (await client()).auth.resetPasswordForEmail(email, await withCaptcha({ redirectTo: clean(redirect) || redirectTo })));
       return { email, cooldown: 60 };
     }
     async function verifyRecovery(target, code) {
@@ -328,8 +438,10 @@
       requestCode, register, loginPassword, loginCode, loginGoogle, restore, subscribe, logout, accessToken,
       sendEmailCode, verifyEmailCode, passwordLogin, sendRecovery, verifyRecovery, setPassword, reauthenticate,
       changeEmail, verifyEmailChange, updateProfile, user, linkGoogle, logoutAll, storedSession,
+      sendPhoneCode, verifyPhoneCode, changePhone, verifyPhoneChange,
+      phoneEnabled: configuration.phoneEnabled === true, captcha: Boolean(captchaConfig),
     });
   }
 
-  window.YowenSupabaseAuth = Object.freeze({ create, translate: translated, profileFrom });
+  window.YowenSupabaseAuth = Object.freeze({ create, translate: translated, profileFrom, phone: Object.freeze({ regions: REGIONS, normalize: normalizePhone, regionOf, mask: maskPhone }) });
 })();
