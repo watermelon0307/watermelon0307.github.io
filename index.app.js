@@ -21930,7 +21930,7 @@ ${n[1]}`;
 怎麼突然打給我` : `喂？
 在做什麼，突然想聽聽你的聲音`;
         }
-        /早安|早啊|起床了|醒了/.test(a) ? g.push(`早安${i === "你" ? "" : i}～`, "睡得好嗎") : /晚安|要睡|去睡|睏/.test(a) ? g.push("晚安", `今天辛苦了，早點睡${s}`) : /想你|想妳|想我/.test(a) ? g.push(`${n || "嗯"}`, `我也想你${s}`) : /生病|感冒|發燒|頭痛|頭好痛|喉嚨|不舒服|肚子痛|經痛/.test(a) ? g.push("怎麼了？？", "吃藥了沒", A.kind === "chat" ? "我幫你叫點熱的過去 [[order items=熱薑茶,感冒藥 total=168 eta=30 note=趁熱喝]]" : "等等我幫你叫點熱的") : /累|好煩|難過|想哭|哭了|崩潰|壓力/.test(a) ? g.push("怎麼了", `抱一下${s}`, "慢慢說，我在聽") : /在幹嘛|在做什麼|在幹麻|忙嗎/.test(a) ? g.push(`${A.extra?.activity || "剛忙完"}`, `你呢${s}`) : /吃|餓|午餐|晚餐|宵夜/.test(a) ? g.push("吃了嗎", `不准又隨便吃泡麵${s}`) : /謝謝|謝啦|感謝/.test(a) ? g.push(`跟我客氣什麼${s}`) : /[?？]$/.test(a) ? g.push(this.pick(["嗯…讓我想想", "你覺得呢", "這個嘛"]), n || "我覺得可以") : a ? g.push(this.pick(["嗯嗯", "真的嗎", "然後呢", "哈哈哈", "好啊", "我懂"]), n ? `${n}${s}` : `我在聽${s}`) : g.push(`${n || "嘿"}${s}`);
+        /早安|早啊|起床了|醒了/.test(a) ? g.push(`早安${i === "你" ? "" : i}～`, "睡得好嗎") : /晚安|要睡|去睡|睏/.test(a) ? g.push("晚安", `今天辛苦了，早點睡${s}`) : /想你|想妳|想我/.test(a) ? g.push(`${n || "嗯"}`, `我也想你${s}`) : /生病|感冒|發燒|頭痛|頭好痛|喉嚨|不舒服|肚子痛|經痛/.test(a) ? g.push("怎麼了？？", "吃藥了沒", "多喝點熱的，早點休息") : /累|好煩|難過|想哭|哭了|崩潰|壓力/.test(a) ? g.push("怎麼了", `抱一下${s}`, "慢慢說，我在聽") : /在幹嘛|在做什麼|在幹麻|忙嗎/.test(a) ? g.push(`${A.extra?.activity || "剛忙完"}`, `你呢${s}`) : /吃|餓|午餐|晚餐|宵夜/.test(a) ? g.push("吃了嗎", `不准又隨便吃泡麵${s}`) : /謝謝|謝啦|感謝/.test(a) ? g.push(`跟我客氣什麼${s}`) : /[?？]$/.test(a) ? g.push(this.pick(["嗯…讓我想想", "你覺得呢", "這個嘛"]), n || "我覺得可以") : a ? g.push(this.pick(["嗯嗯", "真的嗎", "然後呢", "哈哈哈", "好啊", "我懂"]), n ? `${n}${s}` : `我在聽${s}`) : g.push(`${n || "嘿"}${s}`);
         for (const I of r) {
           const C = I.match(/在 (.+?) (打電話|傳訊息)/);
           g.push(C ? `好，${C[1]}我${C[2] === "打電話" ? "打給你" : "提醒你"}` : "好，交給我", "安心睡");
@@ -24863,7 +24863,7 @@ function RpA(e, A) {
 function FpA(e, A, t) {
   return RpA(e, A.slice(0, t.similarity.recent)) >= t.similarity.threshold;
 }
-const f$ = /\[\[\s*([a-z_]+)((?:\s+[a-z_]+=[^\]]*?)*)\s*\]\]/gi, xpA = /* @__PURE__ */ new Set(["transfer", "order", "remind", "redpacket", "poke", "music", "sticker", "dice", "rps", "location", "photo"]);
+const f$ = /\[\[\s*([a-z_]+)((?:\s+[a-z_]+=[^\]]*?)*)\s*\]\]/gi, xpA = /* @__PURE__ */ new Set(["transfer", "remind", "redpacket", "poke", "music", "sticker", "dice", "rps", "location", "photo"]);
 function GpA(e) {
   const A = {}, t = /([a-z_]+)=(.*?)(?=\s+[a-z_]+=|$)/gis;
   for (const i of e.trim().matchAll(t)) A[i[1].toLowerCase()] = i[2].trim();
@@ -24891,7 +24891,6 @@ function rf(e) {
 }
 const jpA = `你可以在回覆裡加上「動作標記」做真實的事（標記會被系統執行，對方看到的是卡片，不是標記本身）：
 - 轉帳給對方：[[transfer amount=52 note=給你買奶茶]]
-- 幫對方點外賣／買藥（會從你的零錢扣款）：[[order items=熱薑茶,感冒藥 total=168 eta=35 note=多喝熱的]]
 - 設定提醒或叫醒：[[remind at=2026-11-25 06:00 kind=call note=叫你起床趕飛機]]（kind=call 打電話，kind=message 傳訊息）
 - 節日紅包：[[redpacket amount=520 note=聖誕快樂]]
 - 戳一戳對方：[[poke]]
@@ -29374,7 +29373,7 @@ function jSA(e, A) {
   else {
     e.db.run("INSERT INTO period_logs(id, start_date, end_date, note) VALUES(?,?,?,?)", Ze("pd_"), A.start, A.end ?? null, A.note ?? null);
     const t = Pf(e);
-    t && A.start === Ye(e.now()) && ki(e, t, "對方剛記錄：今天經期來了。用你的方式關心TA（肚子痛不痛、喝熱的、別吃冰）。如果你性格會這麼做，也可以幫TA點一杯熱的紅糖薑茶。");
+    t && A.start === Ye(e.now()) && ki(e, t, "對方剛記錄：今天經期來了。用你的方式關心TA（肚子痛不痛、喝熱的、別吃冰）。");
   }
 }
 function JSA(e, A) {
@@ -32901,14 +32900,6 @@ async function inA(e, A, t, i, n, s) {
         dr(e, C, `b9_ta_${i.type}`, { ref: B, note: t.name }), e.db.run("INSERT INTO wallet_tx(id, character_id, direction, kind, amount, note, created_at) VALUES(?,?,?,?,?,?,?)", B, t.id, "from_char", i.type, C, String(i.note ?? ""), r.getTime());
       }), g(`${i.type === "redpacket" ? "紅包" : "轉帳"} ${C} 元${i.note ? `｜${i.note}` : ""}`, { ...i, amount: C, status: "received" })) : null;
     }
-    case "order": {
-      const I = (Array.isArray(i.items) ? i.items : [String(i.items ?? "")]).filter(Boolean);
-      if (!I.length) return null;
-      const C = Math.max(0, Math.min(Number(i.total) || 120, 5e3)), B = Math.max(10, Math.min(Number(i.eta) || 30, 90));
-      e.db.run("UPDATE characters SET wallet = MAX(0, wallet - ?) WHERE id = ?", C, t.id), e.db.run("INSERT INTO wallet_tx(id, character_id, direction, kind, amount, note, meta, created_at) VALUES(?,?,?,?,?,?,?,?)", Ze("tx_"), t.id, "spend", "order", C, I.join("、"), JSON.stringify({ items: I }), r.getTime());
-      const c = r.getTime() + B * 6e4, E = g(`幫你點了：${I.join("、")}`, { type: "order", items: I, total: C, eta: B, note: i.note ?? "", status: "delivering", deliverAt: c });
-      return $t(e, "order_deliver", c, { messageId: E.id, conversationId: A.id }, t.id), E;
-    }
     case "remind": {
       const I = fY(String(i.at ?? ""), r);
       if (!I || I.getTime() <= r.getTime()) return null;
@@ -33338,18 +33329,7 @@ async function ki(e, A, t, i) {
   const s = Rt(e, A);
   return Ul(e, { conv: s, character: n, directorNote: t, mock: i });
 }
-async function gnA(e, A) {
-  const t = e.db.get("SELECT meta, sender, conversation_id FROM messages WHERE id = ?", A);
-  if (!t) return;
-  const i = st(t.meta, {});
-  if (!i.action) return;
-  i.action.status = "delivered";
-  const n = e.db.get("SELECT content FROM messages WHERE id = ?", A).content;
-  pa(e, A, n, i);
-  const s = zA(e.db, t.sender);
-  Wi(e, t.sender, "order", "幫你點的外賣送到了", i.action.items?.join("、") ?? ""), await tu(e, { title: `${s?.name ?? "TA"} 幫你點的外賣送到了`, body: i.action.items?.join("、") ?? "", url: `/chat/${t.conversation_id}`, tag: `order-${A}`, icon: s?.avatar });
-}
-const lnA = Object.freeze(Object.defineProperty({ __proto__: null, adjustUserBalance: dr, attachSong: hY, characterTurn: Ul, clearConversation: jx, deleteMessage: pY, deliverOrder: gnA, executeAction: inA, groupReply: bQ, handleUserMessage: nnA, hooks: Vi, makeQuote: tnA, moodDelay: AnA, onUserReaction: rnA, oocFeedback: snA, parseActionTime: fY, reactInChat: ki, regenerate: mY, rollback: onA, setReaction: dY, sleeper: eQ, stageLinesOf: QY, switchVariant: anA, toLlmHistory: $iA, userBalance: mi }, Symbol.toStringTag, { value: "Module" }));
+const lnA = Object.freeze(Object.defineProperty({ __proto__: null, adjustUserBalance: dr, attachSong: hY, characterTurn: Ul, clearConversation: jx, deleteMessage: pY, executeAction: inA, groupReply: bQ, handleUserMessage: nnA, hooks: Vi, makeQuote: tnA, moodDelay: AnA, onUserReaction: rnA, oocFeedback: snA, parseActionTime: fY, reactInChat: ki, regenerate: mY, rollback: onA, setReaction: dY, sleeper: eQ, stageLinesOf: QY, switchVariant: anA, toLlmHistory: $iA, userBalance: mi }, Symbol.toStringTag, { value: "Module" }));
 function cRA(e, A, t = 60) {
   return (t === null ? e.db.all("SELECT date FROM daily WHERE kind = 'diary' AND ref = ? ORDER BY date DESC", A) : e.db.all("SELECT date FROM daily WHERE kind = 'diary' AND ref = ? ORDER BY date DESC LIMIT ?", A, t)).map((n) => n.date);
 }
@@ -33732,55 +33712,12 @@ function eFA(e, A, t, i, n = "romance") {
   const s = Yx(e, n), a = `對方發了一個 ${e} 元的紅包給你${A ? `，祝福語是「${A}」` : ""}${s ? `（這個數字的意思是「${s}」）` : ""}。`;
   return t === "return" ? `${a}你決定退回去：${n === "bond" ? "你捨不得對方破費，叫對方把錢留著自己用" : "你們還沒熟到可以收這麼多，客氣但明確地退回，不要讓對方難堪"}。在最後加上 [[redpacket_reply return]]。` : t === "bigger" ? `${a}你收下了，而且想回一個更大的（${i} 元），用你的方式說。在最後加上 [[redpacket_reply bigger amount=${i}]]。` : `${a}你收下了，用你的性格回應${n === "bond" ? "（道謝、叮嚀對方別亂花錢）" : ""}。在最後加上 [[redpacket_reply accept]]。`;
 }
-function tFA(e, A, t) {
-  const i = e ?? {}, n = A.shops.find((g) => g.id === i.shopId);
-  if (!n) return { ok: false, error: "找不到這家店" };
-  if (!Array.isArray(i.items) || !i.items.length) return { ok: false, error: "還沒選要點什麼" };
-  const s = /* @__PURE__ */ new Map();
-  for (const g of i.items) {
-    const I = n.items.find((B) => B.id === g?.itemId);
-    if (!I) return { ok: false, error: "這家店沒有這個品項" };
-    const C = Number(g.qty ?? 1);
-    if (!Number.isInteger(C) || C < 1 || C > t.qtyMax) return { ok: false, error: `每樣最多點 ${t.qtyMax} 份` };
-    s.set(I.id, (s.get(I.id) ?? 0) + C);
-  }
-  if (s.size > t.maxLines) return { ok: false, error: `一次最多點 ${t.maxLines} 種` };
-  const a = [];
-  for (const [g, I] of s) {
-    if (I > t.qtyMax) return { ok: false, error: `每樣最多點 ${t.qtyMax} 份` };
-    const C = n.items.find((B) => B.id === g);
-    a.push({ itemId: g, name: C.name, price: C.price, qty: I });
-  }
-  const r = a.reduce((g, I) => g + I.price * I.qty, 0);
-  return { ok: true, order: { shopId: n.id, shopName: n.name, lines: a, total: r, etaMin: iFA(a.length, t) } };
-}
-function iFA(e, A) {
-  return Math.min(A.etaMax, Math.max(A.etaMin, A.etaBaseMin + Math.max(0, e - 1) * A.etaPerLineMin));
-}
-function nFA(e, A) {
-  const t = Math.max(0, A - e);
-  return { ok: t === 0, short: t };
-}
 function wnA(e, A, t) {
   const i = [e, ...A].map((n) => n.trim()).filter(Boolean);
   return t.some((n) => {
     const s = n.trim();
     return [...s].length < 2 ? false : i.some((a) => a.includes(s) || [...a].length >= 2 && s.includes(a));
   });
-}
-function sFA(e, A, t) {
-  const i = e.lines.filter((n) => wnA(n.name, [], A)).map((n) => n.name);
-  return i.length ? { points: t.likedPoints, reason: "orderLiked", matched: i } : { points: 0, reason: null, matched: [] };
-}
-function aFA(e, A) {
-  const t = e.lines.map((s) => s.name), i = `${e.shopName}的${t.slice(0, 2).join("和")}${t.length > 2 ? "…" : ""}，到了`;
-  let n = 0;
-  for (const s of e.shopId + t.join("")) n = n * 31 + s.codePointAt(0) >>> 0;
-  return { caption: i.slice(0, 40), gradient: A.gradients[n % A.gradients.length] ?? "peach" };
-}
-function oFA(e, A) {
-  const t = e.lines.map((i) => `${i.name}${i.qty > 1 ? `×${i.qty}` : ""}`).join("、");
-  return `對方幫你點的外賣送到了（${e.shopName}：${t}）。傳一兩句話說收到了，像真人拍照給對方看那樣描述一下${A.length ? `；裡面有你喜歡的${A.join("、")}，你是真的開心` : ""}。不要說謝謝惠顧這種客套話。`;
 }
 function iM(e, A) {
   const t = A.trim();
@@ -33936,44 +33873,17 @@ ${AFA}`;
   });
   return e.bus.publish({ type: "refresh", scope: "wallet" }), { decision: S, amount: a, replyAmount: b, balance: mi(e) };
 }
-function vFA(e) {
-  return { shops: e.data.shops.shops.map((A) => ({ id: A.id, name: A.name, type: A.type, items: A.items.map((t) => ({ id: t.id, name: t.name, price: t.price })) })), balance: mi(e) };
-}
-const Qf = (e) => e.lines.map((A) => `${A.name}${A.qty > 1 ? `×${A.qty}` : ""}`);
-function RFA(e, A) {
-  const t = A ?? {}, i = typeof t.to == "string" && t.to && t.to !== "me" ? t.to : "me", n = i === "me" ? null : bY(e, i), s = e.data.tuning.living.delivery, a = tFA({ shopId: t.shopId, items: t.lines }, e.data.shops, s);
-  if (!a.ok) throw new hr(400, a.error);
-  const r = a.order, g = nFA(mi(e), r.total);
-  if (!g.ok) throw new hr(400, `餘額不足，還差 ${g.short} 元`);
-  const I = (typeof t.note == "string" ? t.note : "").trim().slice(0, e.data.tuning.living.mall.noteMax), C = e.now().getTime(), B = C + r.etaMin * 6e4, c = { id: Ze("ord_"), to: i, note: I, order: r };
-  if (dr(e, -r.total, "b9_order", { ref: c.id, note: r.shopName }), n) {
-    const E = Rt(e, n.id);
-    rm(e, n.id, "to_char", "order", r.total, Qf(r).join("、"), { shop: r.shopName });
-    const d = Et(e, { conversationId: E.id, sender: "user", kind: "action", content: `幫 ${n.name} 點了：${Qf(r).join("、")}`, meta: { action: { type: "order", items: Qf(r), total: r.total, eta: r.etaMin, note: I, status: "delivering", deliverAt: B, by: "user", shop: r.shopName, order: c } } });
-    $t(e, "order_deliver", B, { userOrder: true, messageId: d.id, conversationId: E.id }, n.id);
-  } else e.db.run("INSERT INTO collection(kind, id, data, created_at) VALUES('order', ?, ?, ?)", c.id, JSON.stringify({ ...c, etaAt: B, status: "delivering" }), C), $t(e, "order_deliver", B, { userOrder: true, orderId: c.id });
-  return e.bus.publish({ type: "refresh", scope: "wallet" }), { id: c.id, shopName: r.shopName, total: r.total, etaAt: B, to: i, balance: mi(e) };
-}
-async function FFA(e, A) {
-  const t = e.data.tuning.living.delivery;
+// 虛擬外賣 12/05 刪掉了：更新前就下單、還在路上的舊訂單，到時間只標成「已送達」（不跳通知、不叫 TA 回應），舊卡片才不會一直顯示配送中
+function ywOldOrderDone(e, A) {
   if (typeof A.orderId == "string") {
-    const C = e.db.get("SELECT data FROM collection WHERE kind = 'order' AND id = ?", A.orderId);
-    if (!C) return;
-    const B = st(C.data, null);
-    if (!B || B.status === "delivered") return;
-    e.db.run("UPDATE collection SET data = ? WHERE kind = 'order' AND id = ?", JSON.stringify({ ...B, status: "delivered" }), A.orderId), await tu(e, { title: "你點的外賣送到了", body: `${B.order.shopName}：${Qf(B.order).join("、")}`, url: "/life", tag: `order-${B.id}` });
+    const t = e.db.get("SELECT data FROM collection WHERE kind = 'order' AND id = ?", A.orderId), i = t ? st(t.data, null) : null;
+    i && i.status !== "delivered" && e.db.run("UPDATE collection SET data = ? WHERE kind = 'order' AND id = ?", JSON.stringify({ ...i, status: "delivered" }), A.orderId);
     return;
   }
-  const i = String(A.messageId ?? ""), n = e.db.get("SELECT content, meta, conversation_id FROM messages WHERE id = ? AND deleted_at IS NULL", i);
-  if (!n) return;
-  const s = st(n.meta, {}), a = s.action?.order;
-  if (!a || s.action?.status === "delivered") return;
-  const r = zA(e.db, a.to);
-  if (pa(e, i, n.content, { ...s, action: { ...s.action, status: "delivered" } }), !r) return;
-  const g = sFA(a.order, r.data.likes ?? [], t);
-  g.reason && XE(e, r.id, g.reason, g.points);
-  const I = aFA(a.order, t);
-  Et(e, { conversationId: n.conversation_id, sender: r.id, kind: "action", content: I.caption, meta: { action: { type: "photo", caption: I.caption, gradient: I.gradient } } }), Wi(e, r.id, "order", "收到你點的外賣", Qf(a.order).join("、")), await ki(e, r.id, oFA(a.order, g.matched)).catch((C) => console.error("[order]", C));
+  const n = String(A.messageId ?? ""), s = e.db.get("SELECT content, meta FROM messages WHERE id = ? AND deleted_at IS NULL", n);
+  if (!s) return;
+  const a = st(s.meta, {});
+  a.action && a.action.status !== "delivered" && pa(e, n, s.content, { ...a, action: { ...a.action, status: "delivered" } });
 }
 function xFA(e) {
   const A = e.data.tuning.living.mall.custom;
@@ -34839,7 +34749,7 @@ function oGA(e, A = {}) {
     C.character_id && (B.kind === "call" ? await Kf(I, C.character_id, { reason: a(B.reason) || "提醒", kind: "wake" }) : await br(I, C.character_id, `現在到了提醒對方的時間：${a(B.reason) || a(B.label)}。用你的方式提醒TA`));
   }, call_timeout: async (I, C, B) => SAA(I, a(B.callId)), call_retry: async (I, C, B) => {
     C.character_id && await Kf(I, C.character_id, { reason: a(B.reason), kind: a(B.kind) || "wake", attempt: Number(B.attempt) || 2 });
-  }, order_deliver: async (I, C, B) => B.userOrder ? FFA(I, B) : gnA(I, a(B.messageId)), busy_reply: async (I, C, B) => WFA(I, B, C.run_at), gift_hint: async (I, C, B) => {
+  }, order_deliver: async (I, C, B) => ywOldOrderDone(I, B), busy_reply: async (I, C, B) => WFA(I, B, C.run_at), gift_hint: async (I, C, B) => {
     C.character_id && await TFA(I, C.character_id, B);
   }, gift_give: async (I, C, B) => {
     C.character_id && await OFA(I, C.character_id, B);
@@ -36815,14 +36725,6 @@ function zUA(e) {
     const E = await c.req.json().catch(() => null) ?? {};
     try {
       return c.json(await kFA(A, c.req.param("id"), E.amount, E.note));
-    } catch (d) {
-      if (d instanceof hr) return c.json({ error: d.message }, d.status);
-      throw d;
-    }
-  }), i.get("/api/life/shops", (c) => c.json(vFA(A))), i.post("/api/life/orders", async (c) => {
-    const E = await c.req.json().catch(() => null);
-    try {
-      return c.json(RFA(A, E));
     } catch (d) {
       if (d instanceof hr) return c.json({ error: d.message }, d.status);
       throw d;
@@ -40379,7 +40281,7 @@ function oTA({ id: e }) {
     B(false), oA.post(`/api/characters/${ZA.id}/poke`);
   } }), !$A && o.jsx(_s, { icon: o.jsx(Ep, { size: 21 }), label: "轉帳", onClick: () => H("transfer") }), Be && o.jsx(_s, { icon: o.jsx(eG, { size: 21 }), label: "紅包", onClick: () => {
     B(false), H("redpacket");
-  } }), Be && o.jsx(_s, { icon: o.jsx(CT, { size: 21 }), label: "外賣商城", onClick: () => A(`/life/mall?to=${Be}`) }), o.jsx(_s, { icon: o.jsx(iaA, { size: 21 }), label: "擲骰子", onClick: () => na({ type: "dice" }) }), o.jsx(_s, { icon: o.jsx(UJA, { size: 21 }), label: "猜拳", onClick: () => na({ type: "rps" }) }), o.jsx(_s, { icon: o.jsx(sT, { size: 21 }), label: "一起聽歌", onClick: () => H("music") }), o.jsx(_s, { icon: o.jsx(EaA, { size: 21 }), label: "貼圖", onClick: () => H("sticker") }), !$A && ZA && o.jsx(_s, { icon: o.jsx(WC, { size: 21 }), label: "背單詞", onClick: async () => {
+  } }), Be && o.jsx(_s, { icon: o.jsx(CT, { size: 21 }), label: "商城", onClick: () => A(`/life/mall?to=${Be}`) }), o.jsx(_s, { icon: o.jsx(iaA, { size: 21 }), label: "擲骰子", onClick: () => na({ type: "dice" }) }), o.jsx(_s, { icon: o.jsx(UJA, { size: 21 }), label: "猜拳", onClick: () => na({ type: "rps" }) }), o.jsx(_s, { icon: o.jsx(sT, { size: 21 }), label: "一起聽歌", onClick: () => H("music") }), o.jsx(_s, { icon: o.jsx(EaA, { size: 21 }), label: "貼圖", onClick: () => H("sticker") }), !$A && ZA && o.jsx(_s, { icon: o.jsx(WC, { size: 21 }), label: "背單詞", onClick: async () => {
     B(false);
     try {
       await oA.post("/api/life/vocab/quiz", { characterId: ZA.id });
@@ -40522,7 +40424,7 @@ function BTA({ resources: e }) {
 }
 function ETA({ open: e, onClose: A, characterId: t, name: i }) {
   const [n, s] = M.useState("52"), [a, r] = M.useState(""), [g, I] = M.useState(false);
-  return o.jsxs(Ot, { open: e, onClose: A, title: `轉帳給 ${i ?? "TA"}`, children: [o.jsx("p", { className: "small muted", style: { marginTop: -8 }, children: "虛擬錢包，不會扣真的錢。TA 會用這筆錢在你生病時幫你買藥、點外賣，或過節發紅包給你。" }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "金額" }), o.jsx("input", { className: "input", inputMode: "numeric", value: n, onChange: (C) => s(C.target.value.replace(/\D/g, "")) })] }), o.jsx("div", { className: "chips", style: { marginBottom: 14 }, children: [52, 99, 131, 520, 1314].map((C) => o.jsx("button", { className: "chip", onClick: () => s(String(C)), children: C }, C)) }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "備註" }), o.jsx("input", { className: "input", placeholder: "給你買奶茶", value: a, onChange: (C) => r(C.target.value) })] }), o.jsx("button", { className: "btn primary block", disabled: g || !Number(n), onClick: async () => {
+  return o.jsxs(Ot, { open: e, onClose: A, title: `轉帳給 ${i ?? "TA"}`, children: [o.jsx("p", { className: "small muted", style: { marginTop: -8 }, children: "虛擬錢包，不會扣真的錢。TA 會收著這筆零用錢，過節時也可能發紅包給你。" }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "金額" }), o.jsx("input", { className: "input", inputMode: "numeric", value: n, onChange: (C) => s(C.target.value.replace(/\D/g, "")) })] }), o.jsx("div", { className: "chips", style: { marginBottom: 14 }, children: [52, 99, 131, 520, 1314].map((C) => o.jsx("button", { className: "chip", onClick: () => s(String(C)), children: C }, C)) }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "備註" }), o.jsx("input", { className: "input", placeholder: "給你買奶茶", value: a, onChange: (C) => r(C.target.value) })] }), o.jsx("button", { className: "btn primary block", disabled: g || !Number(n), onClick: async () => {
     I(true);
     try {
       await oA.post("/api/life/wallet/transfer", { characterId: t, amount: Number(n), note: a }), A();
@@ -42722,7 +42624,7 @@ function CHA() {
     await oA.post("/api/life/daily/complete"), _A.toast({ title: "完成了！", body: `貼紙已貼進手帳 ${t.task.task.stickerInfo.emoji}` }), n();
   }, children: "我完成了" })] })] }) : o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "t", children: "今天要和 TA 一起做什麼？" }), o.jsxs("button", { className: "btn primary sm", style: { marginTop: 10 }, onClick: () => oA.post("/api/life/daily/draw", { characterId: t.careTarget }).then(n), children: [o.jsx(Jn, { size: 15 }), " 抽一件小事"] })] })] }), o.jsxs("div", { className: "life-grid", children: [o.jsxs("div", { className: "card", children: [o.jsxs("div", { className: "tile-title", children: [o.jsx(oJA, { size: 15 }), " 喝水"] }), o.jsxs("div", { className: "tile-big", children: [t.trackers.water, " / 8 杯"] }), o.jsx("div", { className: "cups", children: Array.from({ length: 8 }, (g, I) => o.jsx("button", { className: `cup ${I < t.trackers.water ? "full" : ""}`, "aria-label": `第 ${I + 1} 杯`, onClick: () => I >= t.trackers.water && oA.post("/api/life/trackers", { kind: "water", value: 1 }).then(n) }, I)) })] }), o.jsxs("div", { className: "card", onClick: () => e("/life/plant"), style: { cursor: "pointer" }, children: [o.jsxs("div", { className: "tile-title", children: [o.jsx(cJA, { size: 15 }), " 一起養", t.plant.kindName] }), o.jsx("div", { className: "plant-emoji", children: t.plant.emoji }), o.jsxs("div", { className: "small muted center", children: [t.plant.stageName, t.plant.bloomed ? `・已開花 ${t.plant.bloomed} 次` : ""] }), o.jsx("div", { className: "progress", style: { marginTop: 6 }, children: o.jsx("i", { style: { width: `${r}%` } }) }), !t.plant.wateredToday && o.jsx("button", { className: "btn sm block", style: { marginTop: 8 }, onClick: (g) => {
     g.stopPropagation(), oA.post("/api/life/plant/water").then(n);
-  }, children: "澆水" })] }), o.jsxs("div", { className: "card", onClick: () => e("/life/period"), style: { cursor: "pointer" }, children: [o.jsxs("div", { className: "tile-title", children: [o.jsx(XjA, { size: 15 }), " 經期"] }), o.jsx("div", { className: "tile-big", style: { fontSize: 18 }, children: hoA(t.period.phase) }), o.jsx("div", { className: "small muted", children: t.period.prediction.nextStart ? `下次約 ${t.period.prediction.nextStart.slice(5)}` : "記錄後 TA 會照顧你" })] }), o.jsxs("div", { className: "card", onClick: () => e("/life/wallet"), style: { cursor: "pointer" }, children: [o.jsxs("div", { className: "tile-title", children: [o.jsx(zI, { kind: "free", size: 18, still: true }), " 錢包"] }), o.jsx("div", { className: "tile-big", children: Qr(t.wallet, t.walletCurrency ?? i1) }), t.walletPaid && o.jsxs("div", { className: "small muted", style: { display: "flex", alignItems: "flex-start", gap: 6, margin: "2px 0 4px", overflowWrap: "anywhere" }, children: [o.jsx(zI, { kind: "paid", size: 18, still: true }), o.jsx("span", { children: `${t.walletPaid.text}・${t.walletPaid.store.text}` })] }), o.jsx("div", { className: "small muted", children: "轉給 TA，TA 會幫你點外賣" })] }), o.jsxs("div", { className: "card", onClick: () => e("/life/mall"), style: { cursor: "pointer" }, children: [o.jsxs("div", { className: "tile-title", children: [o.jsx(CT, { size: 15 }), " 外賣商城"] }), o.jsx("div", { className: "tile-big", style: { fontSize: 18 }, children: "點外賣、買禮物" }), o.jsx("div", { className: "small muted", children: "幫自己或幫 TA 點；買到的東西在「我的物品」" })] }), o.jsxs("div", { className: "card wide", onClick: () => e("/life/plans"), style: { cursor: "pointer" }, children: [o.jsxs("div", { className: "tile-title", children: [o.jsx(saA, { size: 15 }), " 監督計畫 ", o.jsxs("span", { className: "muted", style: { marginLeft: "auto" }, children: [a.length, " 個"] })] }), a.length === 0 ? o.jsx("div", { className: "small muted", children: "搶購、健身、早睡、吃藥……讓 TA 準時來監督你" }) : a.slice(0, 3).map((g) => o.jsxs("div", { className: "row small", style: { padding: "3px 0" }, children: [o.jsx("span", { className: "muted", style: { width: 44 }, children: g.time }), o.jsx("span", { className: "grow ellipsis", children: g.title }), g.doneDates.includes(ZC()) ? o.jsx("span", { className: "tag", children: "已完成" }) : g.streak > 0 ? o.jsxs("span", { className: "muted", children: ["連續 ", g.streak] }) : null] }, g.id))] })] }), o.jsx("div", { className: "section-title", children: "更多" }), o.jsxs("div", { className: "life-grid", children: [o.jsx(GI, { icon: o.jsx(aaA, { size: 20 }), title: "待辦", desc: "可加進手機行事曆", onClick: () => e("/life/todos") }), s && o.jsx(GI, { icon: o.jsx(Mc, { size: 20 }), title: "小家", desc: `和 ${s.name} 的家`, onClick: () => e(`/home/${s.id}`) }), o.jsx(GI, { icon: o.jsx(tT, { size: 20 }), title: "生活足跡", desc: "TA 們做過的事", onClick: () => e("/footprints") }), s && o.jsx(GI, { icon: o.jsx(WC, { size: 20 }), title: "TA 的日記", desc: "每晚一篇", onClick: () => e(`/character/${s.id}/diary`) }), o.jsx(GI, { icon: o.jsx(oT, { size: 20 }), title: "手帳", desc: "每月新主題", onClick: () => e("/life/journal") }), o.jsx(GI, { icon: o.jsx(rJA, { size: 20 }), title: "健身", desc: t.trackers.workoutMin ? `今天 ${t.trackers.workoutMin} 分鐘` : "記錄運動", onClick: () => e("/life/workout") }), o.jsx(GI, { icon: o.jsx(WC, { size: 20 }), title: "背單詞", desc: "讓 TA 考你", onClick: () => e("/life/vocab") }), o.jsx(GI, { icon: o.jsx(BaA, { size: 20 }), title: "衣櫥", desc: "讓 TA 挑穿搭", onClick: () => e("/life/wardrobe") })] })] })] });
+  }, children: "澆水" })] }), o.jsxs("div", { className: "card", onClick: () => e("/life/period"), style: { cursor: "pointer" }, children: [o.jsxs("div", { className: "tile-title", children: [o.jsx(XjA, { size: 15 }), " 經期"] }), o.jsx("div", { className: "tile-big", style: { fontSize: 18 }, children: hoA(t.period.phase) }), o.jsx("div", { className: "small muted", children: t.period.prediction.nextStart ? `下次約 ${t.period.prediction.nextStart.slice(5)}` : "記錄後 TA 會照顧你" })] }), o.jsxs("div", { className: "card", onClick: () => e("/life/wallet"), style: { cursor: "pointer" }, children: [o.jsxs("div", { className: "tile-title", children: [o.jsx(zI, { kind: "free", size: 18, still: true }), " 錢包"] }), o.jsx("div", { className: "tile-big", children: Qr(t.wallet, t.walletCurrency ?? i1) }), t.walletPaid && o.jsxs("div", { className: "small muted", style: { display: "flex", alignItems: "flex-start", gap: 6, margin: "2px 0 4px", overflowWrap: "anywhere" }, children: [o.jsx(zI, { kind: "paid", size: 18, still: true }), o.jsx("span", { children: `${t.walletPaid.text}・${t.walletPaid.store.text}` })] }), o.jsx("div", { className: "small muted", children: "在聊天的「＋ › 轉帳」給 TA 零用錢" })] }), o.jsxs("div", { className: "card", onClick: () => e("/life/mall"), style: { cursor: "pointer" }, children: [o.jsxs("div", { className: "tile-title", children: [o.jsx(CT, { size: 15 }), " 商城"] }), o.jsx("div", { className: "tile-big", style: { fontSize: 18 }, children: "買禮物" }), o.jsx("div", { className: "small muted", children: "買給自己或送給 TA；買到的東西在「我的物品」" })] }), o.jsxs("div", { className: "card wide", onClick: () => e("/life/plans"), style: { cursor: "pointer" }, children: [o.jsxs("div", { className: "tile-title", children: [o.jsx(saA, { size: 15 }), " 監督計畫 ", o.jsxs("span", { className: "muted", style: { marginLeft: "auto" }, children: [a.length, " 個"] })] }), a.length === 0 ? o.jsx("div", { className: "small muted", children: "搶購、健身、早睡、吃藥……讓 TA 準時來監督你" }) : a.slice(0, 3).map((g) => o.jsxs("div", { className: "row small", style: { padding: "3px 0" }, children: [o.jsx("span", { className: "muted", style: { width: 44 }, children: g.time }), o.jsx("span", { className: "grow ellipsis", children: g.title }), g.doneDates.includes(ZC()) ? o.jsx("span", { className: "tag", children: "已完成" }) : g.streak > 0 ? o.jsxs("span", { className: "muted", children: ["連續 ", g.streak] }) : null] }, g.id))] })] }), o.jsx("div", { className: "section-title", children: "更多" }), o.jsxs("div", { className: "life-grid", children: [o.jsx(GI, { icon: o.jsx(aaA, { size: 20 }), title: "待辦", desc: "可加進手機行事曆", onClick: () => e("/life/todos") }), s && o.jsx(GI, { icon: o.jsx(Mc, { size: 20 }), title: "小家", desc: `和 ${s.name} 的家`, onClick: () => e(`/home/${s.id}`) }), o.jsx(GI, { icon: o.jsx(tT, { size: 20 }), title: "生活足跡", desc: "TA 們做過的事", onClick: () => e("/footprints") }), s && o.jsx(GI, { icon: o.jsx(WC, { size: 20 }), title: "TA 的日記", desc: "每晚一篇", onClick: () => e(`/character/${s.id}/diary`) }), o.jsx(GI, { icon: o.jsx(oT, { size: 20 }), title: "手帳", desc: "每月新主題", onClick: () => e("/life/journal") }), o.jsx(GI, { icon: o.jsx(rJA, { size: 20 }), title: "健身", desc: t.trackers.workoutMin ? `今天 ${t.trackers.workoutMin} 分鐘` : "記錄運動", onClick: () => e("/life/workout") }), o.jsx(GI, { icon: o.jsx(WC, { size: 20 }), title: "背單詞", desc: "讓 TA 考你", onClick: () => e("/life/vocab") }), o.jsx(GI, { icon: o.jsx(BaA, { size: 20 }), title: "衣櫥", desc: "讓 TA 挑穿搭", onClick: () => e("/life/wardrobe") })] })] })] });
 }
 function GI({ icon: e, title: A, desc: t, onClick: i }) {
   return o.jsxs("button", { className: "card row", style: { textAlign: "left" }, onClick: i, children: [o.jsx("span", { style: { color: "var(--accent)" }, children: e }), o.jsxs("span", { className: "grow", children: [o.jsx("div", { style: { fontWeight: 600 }, children: A }), o.jsx("div", { className: "small muted", children: t })] })] });
@@ -42764,7 +42666,7 @@ function EHA() {
     n();
   }, [n]), !e) return o.jsx("div", { className: "page no-tab" });
   const s = e.logs[0] && !e.logs[0].end;
-  return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "經期照顧" }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 14 }, children: [o.jsxs("div", { className: "card center", children: [o.jsx("div", { className: "small muted", children: "今天" }), o.jsx("div", { style: { fontSize: 28, fontWeight: 700, margin: "4px 0", color: "var(--accent)" }, children: hoA(e.phase) }), o.jsxs("div", { className: "small muted", children: ["平均週期 ", e.prediction.avgCycle, " 天・經期 ", e.prediction.avgLength, " 天", e.prediction.nextStart ? `・下次約 ${e.prediction.nextStart}` : ""] })] }), o.jsxs("div", { className: "card", children: [s ? o.jsx("button", { className: "btn primary block", onClick: () => oA.post("/api/life/period", { id: e.logs[0].id, start: e.logs[0].start, end: ZC() }).then(() => n()), children: "經期結束了（今天）" }) : o.jsxs(o.Fragment, { children: [o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "開始日期" }), o.jsx("input", { className: "input", type: "date", value: t, onChange: (a) => i(a.target.value) })] }), o.jsx("button", { className: "btn primary block", onClick: () => oA.post("/api/life/period", { start: t }).then(() => n()), children: "記錄經期開始" })] }), o.jsx("p", { className: "small muted", style: { marginBottom: 0 }, children: "經期前兩天、經期中，主要陪伴的角色會特別關心你（提醒保暖、喝熱的，甚至幫你點一杯紅糖薑茶）。" })] }), o.jsx("div", { className: "section-title", children: "紀錄" }), e.logs.map((a) => o.jsxs("div", { className: "mem row", children: [o.jsxs("span", { className: "grow", children: [a.start, " → ", a.end ?? "進行中"] }), o.jsx("button", { className: "icon-btn", "aria-label": "刪除", onClick: () => oA.del(`/api/life/period/${a.id}`).then(() => n()), children: o.jsx(Vs, { size: 15, color: "var(--ink-3)" }) })] }, a.id))] })] });
+  return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "經期照顧" }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 14 }, children: [o.jsxs("div", { className: "card center", children: [o.jsx("div", { className: "small muted", children: "今天" }), o.jsx("div", { style: { fontSize: 28, fontWeight: 700, margin: "4px 0", color: "var(--accent)" }, children: hoA(e.phase) }), o.jsxs("div", { className: "small muted", children: ["平均週期 ", e.prediction.avgCycle, " 天・經期 ", e.prediction.avgLength, " 天", e.prediction.nextStart ? `・下次約 ${e.prediction.nextStart}` : ""] })] }), o.jsxs("div", { className: "card", children: [s ? o.jsx("button", { className: "btn primary block", onClick: () => oA.post("/api/life/period", { id: e.logs[0].id, start: e.logs[0].start, end: ZC() }).then(() => n()), children: "經期結束了（今天）" }) : o.jsxs(o.Fragment, { children: [o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "開始日期" }), o.jsx("input", { className: "input", type: "date", value: t, onChange: (a) => i(a.target.value) })] }), o.jsx("button", { className: "btn primary block", onClick: () => oA.post("/api/life/period", { start: t }).then(() => n()), children: "記錄經期開始" })] }), o.jsx("p", { className: "small muted", style: { marginBottom: 0 }, children: "經期前兩天、經期中，主要陪伴的角色會特別關心你（提醒保暖、喝熱的）。" })] }), o.jsx("div", { className: "section-title", children: "紀錄" }), e.logs.map((a) => o.jsxs("div", { className: "mem row", children: [o.jsxs("span", { className: "grow", children: [a.start, " → ", a.end ?? "進行中"] }), o.jsx("button", { className: "icon-btn", "aria-label": "刪除", onClick: () => oA.del(`/api/life/period/${a.id}`).then(() => n()), children: o.jsx(Vs, { size: 15, color: "var(--ink-3)" }) })] }, a.id))] })] });
 }
 function QHA() {
   const e = Ct(), [A, t] = M.useState(null), i = Lt((a) => a.boot);
@@ -42775,7 +42677,7 @@ function QHA() {
   return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "虛擬錢包" }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 14 }, children: [o.jsx(cHA, { freeText: Qr(A.user, s), freeNote: hDA(A.user, s, A.hongbiPerYuan), paid: A.paid, coinSize: 72 }), o.jsx("div", { className: "section-title", children: "TA 們手上的零錢" }), o.jsx("div", { className: "list", children: A.characters.map((a) => o.jsxs("button", { className: "list-item", onClick: () => {
     const r = i.conversations.find((g) => g.type === "direct" && g.members[0] === a.id);
     r && e(`/chat/${r.id}`);
-  }, children: [o.jsx(Xi, { ch: i.characters.find((r) => r.id === a.id), size: 32 }), o.jsx("span", { className: "grow", children: a.name }), o.jsx("span", { className: "muted", children: Qr(a.wallet, s) })] }, a.id)) }), o.jsx("p", { className: "small muted", children: "在聊天的「＋ › 轉帳」給 TA 錢。TA 會在你生病時幫你買藥、餓的時候點外賣、過節發紅包給你。" }), o.jsx("div", { className: "section-title", children: "明細" }), A.tx.length === 0 && o.jsx("div", { className: "small muted", children: "還沒有紀錄" }), A.tx.map((a) => o.jsxs("div", { className: "mem row", children: [o.jsxs("span", { className: "grow", children: [a.direction === "to_char" ? `轉給 ${n(a.characterId)}` : a.direction === "spend" ? `${n(a.characterId)} 幫你點了 ${a.note}` : `${n(a.characterId)} 的${a.kind === "redpacket" ? "紅包" : "轉帳"}`, o.jsxs("div", { className: "small muted", children: [Mr(a.createdAt), a.note && a.direction !== "spend" ? `・${a.note}` : ""] })] }), o.jsxs("b", { style: { color: a.direction === "from_char" ? "var(--ok)" : "var(--ink-2)" }, children: [a.direction === "from_char" ? "+" : a.direction === "to_char" ? "−" : "", Qr(a.amount, s)] })] }, a.id))] })] });
+  }, children: [o.jsx(Xi, { ch: i.characters.find((r) => r.id === a.id), size: 32 }), o.jsx("span", { className: "grow", children: a.name }), o.jsx("span", { className: "muted", children: Qr(a.wallet, s) })] }, a.id)) }), o.jsx("p", { className: "small muted", children: "在聊天的「＋ › 轉帳」給 TA 錢。TA 過節時可能會發紅包給你。" }), o.jsx("div", { className: "section-title", children: "明細" }), A.tx.length === 0 && o.jsx("div", { className: "small muted", children: "還沒有紀錄" }), A.tx.map((a) => o.jsxs("div", { className: "mem row", children: [o.jsxs("span", { className: "grow", children: [a.direction === "to_char" ? `轉給 ${n(a.characterId)}` : a.direction === "spend" ? `${n(a.characterId)} 幫你點了 ${a.note}` : `${n(a.characterId)} 的${a.kind === "redpacket" ? "紅包" : "轉帳"}`, o.jsxs("div", { className: "small muted", children: [Mr(a.createdAt), a.note && a.direction !== "spend" ? `・${a.note}` : ""] })] }), o.jsxs("b", { style: { color: a.direction === "from_char" ? "var(--ok)" : "var(--ink-2)" }, children: [a.direction === "from_char" ? "+" : a.direction === "to_char" ? "−" : "", Qr(a.amount, s)] })] }, a.id))] })] });
 }
 function dHA() {
   const [e, A] = M.useState(null), t = () => oA.get("/api/life/plant").then(A);
@@ -43360,7 +43262,7 @@ function _HA() {
 }
 function WHA() {
   const e = Lt((A) => A.boot);
-  return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "關於與安全" }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 14 }, children: [o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(mJA, { size: 16 }), " 餘溫"] }), o.jsx("p", { style: { marginTop: 0, color: "var(--ink-2)" }, children: "有些人離開了，溫度還在。" }), o.jsx("p", { className: "small muted", children: "這裡的每一個角色都是 AI。由你提供的描述與聊天記錄重現的人，是你記憶中的 TA，不是本人；我們在畫面上會標示「AI 重現」。 想念是很自然的事，但如果你發現自己越來越難離開這裡、或生活受到影響，請找身邊信任的人聊聊。" })] }), o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(cT, { size: 16 }), " 需要有人聽你說話時"] }), e.crisisResources.map((A) => o.jsxs("div", { className: "row", style: { padding: "4px 0" }, children: [o.jsxs("span", { className: "grow", children: [A.name, " ", o.jsx("span", { className: "muted small", children: A.note })] }), o.jsx("a", { className: "btn sm", href: `tel:${A.phone}`, children: A.phone })] }, A.phone))] }), o.jsxs("div", { className: "card", children: [o.jsx("h3", { children: "你的資料" }), o.jsxs("p", { className: "small muted", style: { margin: 0 }, children: ["所有聊天、記憶、上傳的檔案都只存在", fM, "的 SQLite 資料庫。送給 AI 服務（Claude 或你設定的 OpenAI 相容服務）的只有產生回覆所需的內容。虛擬錢包與外賣都是模擬的，不會產生任何真實交易。"] })] }), o.jsx("p", { className: "small muted center", children: "設計靈感：ex-skill（MIT）的五層人設、Latent 的分層記憶理念。" })] })] });
+  return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "關於與安全" }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 14 }, children: [o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(mJA, { size: 16 }), " 餘溫"] }), o.jsx("p", { style: { marginTop: 0, color: "var(--ink-2)" }, children: "有些人離開了，溫度還在。" }), o.jsx("p", { className: "small muted", children: "這裡的每一個角色都是 AI。由你提供的描述與聊天記錄重現的人，是你記憶中的 TA，不是本人；我們在畫面上會標示「AI 重現」。 想念是很自然的事，但如果你發現自己越來越難離開這裡、或生活受到影響，請找身邊信任的人聊聊。" })] }), o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(cT, { size: 16 }), " 需要有人聽你說話時"] }), e.crisisResources.map((A) => o.jsxs("div", { className: "row", style: { padding: "4px 0" }, children: [o.jsxs("span", { className: "grow", children: [A.name, " ", o.jsx("span", { className: "muted small", children: A.note })] }), o.jsx("a", { className: "btn sm", href: `tel:${A.phone}`, children: A.phone })] }, A.phone))] }), o.jsxs("div", { className: "card", children: [o.jsx("h3", { children: "你的資料" }), o.jsxs("p", { className: "small muted", style: { margin: 0 }, children: ["所有聊天、記憶、上傳的檔案都只存在", fM, "的 SQLite 資料庫。送給 AI 服務（Claude 或你設定的 OpenAI 相容服務）的只有產生回覆所需的內容。虛擬錢包與商城都是模擬的，不會產生任何真實交易。"] })] }), o.jsx("p", { className: "small muted center", children: "設計靈感：ex-skill（MIT）的五層人設、Latent 的分層記憶理念。" })] })] });
 }
 function KHA() {
   const [e, A] = M.useState(null), [t, i] = M.useState(false), [n, s] = M.useState(false), [a, r] = M.useState(null);
@@ -44638,48 +44540,12 @@ function IWA() {
     }
   }, children: [o.jsx("input", { className: "input", type: "password", autoFocus: true, value: e, onChange: (n) => A(n.target.value) }), t && o.jsx("p", { className: "small", style: { color: "var(--danger)" }, children: t }), o.jsx("button", { className: "btn primary block", style: { marginTop: 14 }, children: "進入" })] })] });
 }
-const cWA = [{ value: "food", label: "外賣" }, { value: "mall", label: "商城" }, { value: "bag", label: "我的物品" }], za = "me";
-function CWA(e) {
-  const A = new Date(e);
-  return `${String(A.getHours()).padStart(2, "0")}:${String(A.getMinutes()).padStart(2, "0")}`;
-}
+const cWA = [{ value: "mall", label: "商城" }, { value: "bag", label: "我的物品" }], za = "me";
 function mG({ value: e, onChange: A, characters: t, label: i }) {
   return o.jsxs("div", { className: "lv-target", role: "radiogroup", "aria-label": i, children: [o.jsx("span", { className: "lv-target-lab", children: i }), o.jsxs("div", { className: "lv-target-row", children: [o.jsx("button", { role: "radio", "aria-checked": e === za, className: `lv-who ${e === za ? "on" : ""}`, onClick: () => A(za), children: "自己" }), t.map((n) => o.jsxs("button", { role: "radio", "aria-checked": e === n.id, className: `lv-who ${e === n.id ? "on" : ""}`, onClick: () => A(n.id), children: [o.jsx(Xi, { ch: n, size: 22 }), o.jsx("span", { children: n.name })] }, n.id))] })] });
 }
 function mT({ what: e, onRetry: A }) {
   return o.jsxs("div", { className: "lv-error", role: "alert", children: [o.jsxs("div", { children: [e, "讀不到。"] }), o.jsx("button", { className: "btn sm", onClick: A, children: "再試一次" })] });
-}
-function uWA({ to: e, setTo: A, characters: t, onBalance: i }) {
-  const [n, s] = M.useState(null), [a, r] = M.useState(false), [g, I] = M.useState("全部"), [C, B] = M.useState(null), [c, E] = M.useState({}), [d, f] = M.useState(""), [m, p] = M.useState(false), y = M.useCallback(() => {
-    r(false), oA.get("/api/life/shops").then((W) => {
-      s(W), i(W.balance);
-    }).catch(() => r(true));
-  }, [i]);
-  M.useEffect(y, [y]);
-  const S = M.useMemo(() => ["全部", ...new Set((n?.shops ?? []).map((W) => W.type))], [n]), b = (n?.shops ?? []).filter((W) => g === "全部" || W.type === g), L = n?.shops.find((W) => W.id === C) ?? null, x = L ? L.items.filter((W) => c[W.id] > 0).map((W) => ({ item: W, qty: c[W.id] })) : [], J = x.reduce((W, _) => W + _.item.price * _.qty, 0), R = x.reduce((W, _) => W + _.qty, 0), Y = n?.balance ?? 0, O = J > Y, P = e === za ? "自己" : t.find((W) => W.id === e)?.name ?? "TA", z = (W) => {
-    W !== C && E({}), B(W === C ? null : W);
-  }, q = (W, _) => E((nA) => ({ ...nA, [W]: Math.max(0, Math.min(9, (nA[W] ?? 0) + _)) })), H = async () => {
-    if (!(!L || !x.length || m)) {
-      p(true);
-      try {
-        const W = { shopId: L.id, lines: x.map((nA) => ({ itemId: nA.item.id, qty: nA.qty })), to: e, note: d.trim() || void 0 }, _ = await oA.post("/api/life/orders", W);
-        _A.toast({ title: "下單了", body: `${_.shopName}・${wn(_.total)} 元・約 ${CWA(_.etaAt)} 送到${e === za ? "" : P + "那裡"}` }), E({}), f(""), s((nA) => nA && { ...nA, balance: _.balance }), i(_.balance);
-      } catch (W) {
-        _A.toast({ title: "沒有下單成功", body: W.message });
-      } finally {
-        p(false);
-      }
-    }
-  };
-  return a ? o.jsx(mT, { what: "店家", onRetry: y }) : n ? n.shops.length ? o.jsxs("div", { className: R ? "lv-has-cart" : "", children: [o.jsx(mG, { value: e, onChange: A, characters: t, label: "送給" }), o.jsx("div", { className: "lv-chips", role: "group", "aria-label": "店家類型", children: S.map((W) => o.jsx("button", { className: `lv-chip ${g === W ? "on" : ""}`, "aria-pressed": g === W, onClick: () => I(W), children: W }, W)) }), o.jsx("ul", { className: "lv-shops", children: b.map((W) => {
-    const _ = W.id === C;
-    return o.jsxs("li", { className: `lv-shop ${_ ? "on" : ""}`, children: [o.jsxs("button", { className: "lv-shop-head", "aria-expanded": _, onClick: () => z(W.id), children: [o.jsx("span", { className: "lv-shop-ic", "aria-hidden": true, children: o.jsx(ZJA, { size: 17 }) }), o.jsxs("span", { className: "lv-shop-main", children: [o.jsx("span", { className: "lv-shop-name", children: W.name }), o.jsxs("span", { className: "small muted", children: [W.type, "・", W.items.length, " 樣・", wn(Math.min(...W.items.map((nA) => nA.price))), " 元起"] })] })] }), _ && o.jsx("ul", { className: "lv-items", children: W.items.map((nA) => {
-      const rA = c[nA.id] ?? 0;
-      return o.jsxs("li", { children: [o.jsx("span", { className: "lv-item-name", children: nA.name }), o.jsxs("span", { className: "lv-price", children: [wn(nA.price), " 元"] }), o.jsxs("span", { className: "lv-step", children: [rA > 0 && o.jsxs(o.Fragment, { children: [o.jsx("button", { "aria-label": `${nA.name} 少一份`, onClick: () => q(nA.id, -1), children: o.jsx(gaA, { size: 15 }) }), o.jsx("span", { className: "lv-qty", "aria-live": "polite", children: rA })] }), o.jsx("button", { className: "add", "aria-label": `${nA.name} 加一份`, onClick: () => q(nA.id, 1), children: o.jsx(ks, { size: 15 }) })] })] }, nA.id);
-    }) })] }, W.id);
-  }) }), R > 0 && L && o.jsxs("div", { className: "lv-cart", role: "region", "aria-label": "購物車", children: [o.jsx("input", { className: "input lv-cart-note", maxLength: 40, placeholder: e === za ? "備註（例：不要香菜）" : `想跟${P}說的一句話`, value: d, onChange: (W) => f(W.target.value) }), o.jsxs("div", { className: "lv-cart-row", children: [o.jsxs("div", { className: "lv-cart-main", children: [o.jsxs("div", { className: "lv-cart-total", children: [wn(J), " 元", o.jsxs("span", { className: "small muted", children: ["・", R, " 份・送給", P] })] }), o.jsx("div", { className: `small ${O ? "lv-short" : "muted"}`, children: O ? `餘額不夠（還差 ${wn(J - Y)} 元）` : `餘額 ${wn(Y)} 元` })] }), o.jsx("button", { className: "btn primary", disabled: m || O, onClick: () => {
-    H();
-  }, children: m ? "下單中…" : "下單" })] })] })] }) : o.jsx(so, { icon: o.jsx(HJA, { size: 30 }), children: "現在沒有營業的店家" }) : o.jsx("div", { className: "lv-loading", children: "讀取店家中…" });
 }
 const cR = "自訂";
 function BWA({ to: e, setTo: A, characters: t, onBalance: i, onBought: n }) {
@@ -44756,11 +44622,11 @@ function EWA({ version: e }) {
   }, children: [o.jsx(Xi, { ch: f, size: 40 }), o.jsx("span", { children: f.name })] }, f.id)) })] })] });
 }
 function QWA() {
-  const e = Lt((m) => m.boot), [A, t] = Vl(), i = e.characters, n = A.get("to"), [s, a] = M.useState(n && i.some((m) => m.id === n) ? n : za), r = A.get("tab"), g = r === "mall" || r === "bag" ? r : "food", [I, C] = M.useState(null), [B, c] = M.useState(0), E = (m) => {
+  const e = Lt((m) => m.boot), [A, t] = Vl(), i = e.characters, n = A.get("to"), [s, a] = M.useState(n && i.some((m) => m.id === n) ? n : za), r = A.get("tab"), g = r === "bag" ? r : "mall", [I, C] = M.useState(null), [B, c] = M.useState(0), E = (m) => {
     const p = new URLSearchParams(A);
     p.set("tab", m), t(p, { replace: true });
   }, d = M.useCallback((m) => C(m), []), f = M.useCallback(() => c((m) => m + 1), []);
-  return o.jsxs("div", { className: "page no-tab lv-page", children: [o.jsx(ai, { title: "外賣商城", right: I !== null ? o.jsxs("span", { className: "lv-balance", "aria-label": `餘額 ${wn(I)} 元`, children: [wn(I), " 元"] }) : void 0 }), o.jsxs("div", { className: "page-pad lv-pad", children: [o.jsx(fs, { value: g, options: cWA, onChange: E }), o.jsxs("div", { className: "lv-body", children: [g === "food" && o.jsx(uWA, { to: s, setTo: a, characters: i, onBalance: d }), g === "mall" && o.jsx(BWA, { to: s, setTo: a, characters: i, onBalance: d, onBought: f }), g === "bag" && o.jsx(EWA, { version: B })] })] })] });
+  return o.jsxs("div", { className: "page no-tab lv-page", children: [o.jsx(ai, { title: "商城", right: I !== null ? o.jsxs("span", { className: "lv-balance", "aria-label": `餘額 ${wn(I)} 元`, children: [wn(I), " 元"] }) : void 0 }), o.jsxs("div", { className: "page-pad lv-pad", children: [o.jsx(fs, { value: g, options: cWA, onChange: E }), o.jsxs("div", { className: "lv-body", children: [g === "mall" && o.jsx(BWA, { to: s, setTo: a, characters: i, onBalance: d, onBought: f }), g === "bag" && o.jsx(EWA, { version: B })] })] })] });
 }
 const dWA = (e) => new Date(e).toLocaleDateString("zh-TW");
 function hWA() {
