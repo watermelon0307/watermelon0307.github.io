@@ -202,6 +202,11 @@
 - `RoundTable.html`＋`roundtable*.js`／`roundtable.css`：圓桌會議（大廳、四步建立、會議室五種視圖、觀點地圖、WARMTH ARCHIVE 成果與封存、紀錄、收藏）。localStorage `warmth.roundtable.*`。
 - `Werewolf.html`＋`werewolf-engine.js`（規則引擎 `window.WWEngine`）／`werewolf-ai.js`（AI 玩家 `window.WWAI`，只拿得到自己該知道的資訊）／`werewolf.js`（介面）／`werewolf-sfx.js`／`werewolf.css`。
   hash `#quick #create #watch #roles #academy #history` 可直接開到某頁；localStorage `warmth.werewolf.settings`／`history`／`career`／`live`。測試：`node tools/werewolf-test/run.js [每種板子×難度的局數]`。
+- `World.html`＋`world-ch.js`／`world-ch.css`（統一介面 `skin/World.css`）：**世界頻道**。這台裝置上的小世界：你的角色是主角，官方角色（都會、科幻類、20 歲以上、沒有親情鎖與 `virtualSelf`、不是學生）和新霓市的居民 NPC 是鄰居，名牌照實標「官方角色」「新霓市居民」，不假裝是真人；「N 人在線」算的是這一刻醒著的角色（依 `routine` 的作息）。
+  五個分頁：頻道（只有 AI 發言：閒聊、招募卡「初級區探索・招募・1/3・查看隊伍」、置中的播報）／排行（戰力＝100＋與你的好感＋探索經驗（最多 300）＋背包前五件道具＋官方角色的年資，頁面上有說明）／委託・黑市（虛擬道具，只用虹幣 `warmth.coins`，扣款記在 `warmth.coinlog`）／論壇（ANGEL TALK 入口＋冒險者版；有 `GET /api/couple` 時用 `forumAvatar`）／漂流瓶（一天撈 6 個，可以讓你的角色回一句）。右下「好友」打開通訊錄：好友申請由被邀請的角色自己決定（約 40 秒後回覆，也會婉拒）、私聊、「一鍵組隊探索」、「♡ 送禮」（禮物目錄與價格跟送禮功能一致）、禮物記錄。
+  三區：初級（海堤礁岸，建議戰力 260）、中級（舊巷地下廢線 420）、高級（霧港禁區 620）；中、高級可能遇到精英，打贏掉稀有道具；隊伍最多 3 人，成功率由隊伍戰力對建議戰力算。兩個你的角色成為好友時，會在 `relations` 寫一行「在世界頻道認識的朋友…」（`uf()`，先過 `ywKinRelBad`，已有關係就不寫），主聊天就知道；探索會留足跡（`kind: 'world'`）。
+  後端在 `index.app.js`（一整塊，找「世界頻道（os/World.html）」）：資料表 `social_feed／friends／dm／teams／items／stats／gifts／board`（`CREATE IF NOT EXISTS`，第一次用到才建；匯出時跟著 `social_` 前綴一起帶走），路由 `/api/social/*`（`world`、`tick`、`cfg`、`actor/:id`、`team/:id[/join]`、`explore`、`contacts`、`friend`、`dm`、`gift`、`board`、`job/:id/take`、`sale/:id/buy`、`bottle/pick`、`bottle/:id/reply`、`post/:id/like`）。
+  世界只在頁面開著時往前走：每 25 分鐘一輪、補算最多 3 輪、一天最多 48 輪；有模型時一輪的台詞一次批次請模型改寫（`tag: 'social'`，一天最多 8 次、兩次至少隔 8 分鐘），沒設定模型或回來的句子過不了檢查（戀愛、性、暴力、提到使用者）就用內建的句子。齒輪裡可以「暫停世界」與「關掉 AI 改寫」（`social:cfg`）。內容只有友情、日常、冒險。
 
 - `Connect.html`＋`connect.js`／`connect.css`／`mcp.js`／`mcp-cards.js`：**萬物互聯（MCP 工作台）**。讓 TA 透過 MCP 去做現實裡的事。
   2026-12 和原本的「MCP 控制中心」合併成一個 App：分頁是 總覽（轉送狀態、三個數字、服務星圖）／服務／外賣／工具市集／MCP Server／工具權限／角色權限／自動化／任務與紀錄／工具卡片，
