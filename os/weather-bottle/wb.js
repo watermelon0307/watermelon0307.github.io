@@ -110,8 +110,9 @@
       this.city = o.city ? C.cleanCity(o.city) : o.slot === 2 ? cfg.city2 : cfg.city;
       this.skin = o.skin || cfg.skin; this.biome = o.biome || cfg.biome; this.residents = o.residents || cfg.residents;
       var red = cfg.reduce === 'auto' ? prefersReduce() : !!cfg.reduce; this.reduced = o.reduced == null ? red : !!o.reduced;
+      // 系統的「低效能／減少動態」不再把瓶子換成 2D：改用省電 3D（30 幀、解析度低一點）。只有自己在瓶子設定選 2D 才是 2D
       var q = o.quality || cfg.quality, low = ls('warmth.lowpower') === '1' || ls('warmth.3d.quality') === 'low';
-      this.want = q === '2d' ? '2d' : q === 'high' || q === 'eco' ? q : low ? '2d' : 'auto';
+      this.want = q === '2d' ? '2d' : q === 'high' || q === 'eco' ? q : low ? 'eco' : 'auto';
       if (this.want === 'high' && o.maxTier === 'eco') this.want = 'eco';
       this.pick(); this.compute();
     },

@@ -112,6 +112,20 @@
       var s = inst.state; if (!s || !Array.isArray(s.wl) || s.wl.some(function (w) { return w.k === 'bottle'; })) return;
       inst.wAdd('bottle', 's');
     }
+    /* 已經有自己主畫面的人：天氣瓶上線時幫忙放一次到桌面（天氣旁邊放得下就放那裡，不然找空位；不搬動任何原本的小組件）。
+       只放這一次：之後自己移除了就不會再跑回來 */
+    var ONCE_KEY = 'warmth.bottle.home1';
+    function once() {
+      var done = null; try { done = window.localStorage.getItem(ONCE_KEY); } catch (e) { done = '1'; }
+      if (done) return;
+      var s = inst.state; if (!s || !Array.isArray(s.wl)) return;
+      try { window.localStorage.setItem(ONCE_KEY, '1'); } catch (e) { return; }
+      if (s.wl.some(function (w) { return w.k === 'bottle'; })) return;
+      var pg = s.page; inst.wAdd('bottle', 's');
+      // 放到別頁的話不要把人帶走，留在原本那一頁（提示會說放在第幾頁）
+      if (inst.state && inst.state.page !== pg) try { inst.setState({ page: pg }); } catch (e) { /* 略過 */ }
+    }
+    setTimeout(once, 900);
     window.addEventListener('storage', function (e) { if (e.key === ADD_KEY && e.newValue) setTimeout(consume, 50); });
     window.addEventListener('wos:uncover', function () { setTimeout(consume, 300); });
     window.addEventListener('wos:unpark', function () { setTimeout(consume, 300); });

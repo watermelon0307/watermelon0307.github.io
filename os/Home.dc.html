@@ -1592,7 +1592,7 @@ class Component extends DCLogic {
     return ({ clock: { face: 'digital', sec: false }, note: { text: '今天也要開心呀', paper: 'line', tape: true }, photo: { img: '', pre: 0, frame: 'polaroid', cap: '' }, count: { t: '新霓市週年', d: ymd }, todo: { items: [{ t: '買牛奶', d: false }, { t: '回沈硯的訊息', d: false }, { t: '預約剪頭髮', d: true }] }, sms: { mode: 'list' }, status: { who: 'all' }, mood: { who: 'yan' }, quote: { text: '晚安，新霓市。' } })[k] || {};
   }
   wMk(k, sz, p, id) { return { id, k, sz, p, st: this.wDefSt(), c: this.wDefCfg(k) }; }
-  wDefault() { return [this.wMk('wx', 's', 0, 'w1'), this.wMk('mail', 's', 0, 'w2')]; }
+  wDefault() { return [this.wMk('wx', 's', 0, 'w1'), this.wMk('bottle', 's', 0, 'w3'), this.wMk('mail', 's', 0, 'w2')]; }   // 天氣瓶預設就在桌面、天氣旁邊
   wClean(o) {
     if (!o || typeof o !== 'object' || !this.WT[o.k]) return null;
     const T = this.WT[o.k], sz = T[1].indexOf(o.sz) >= 0 ? o.sz : T[1][0], st = Object.assign(this.wDefSt(), o.st && typeof o.st === 'object' ? o.st : {}), c = Object.assign(this.wDefCfg(o.k), o.c && typeof o.c === 'object' ? o.c : {});
@@ -1609,7 +1609,7 @@ class Component extends DCLogic {
   wLoad() {
     let o = null;
     try { o = JSON.parse(window.localStorage.getItem('warmth.home.widgets') || 'null'); } catch (e) { o = null; }
-    if (!o || o.v !== 1 || !Array.isArray(o.list)) return { wl: this.wDefault(), wseq: 3 };
+    if (!o || o.v !== 1 || !Array.isArray(o.list)) return { wl: this.wDefault(), wseq: 4 };
     const seen = {}, wl = o.list.map((x) => this.wClean(x)).filter((x) => x && x.id && !seen[x.id] && (seen[x.id] = 1));
     return { wl, wseq: Math.max(+o.seq || 0, wl.length + 1) };
   }
@@ -2665,7 +2665,7 @@ class Component extends DCLogic {
         Object.assign({ n: '信箱小組件', tog: () => this.togWidget('mail') }, sw(hasW('mail')))
       ],
       editFromSet: () => { this.setState({ aon: false, page: 0 }); this.later(460, () => this.setState({ edit: true })); },
-      resetHome: () => { const wl = this.wDefault(), r = this.trimW(this.norm(JSON.parse(JSON.stringify(this.DEF)), wl), wl); this.setState({ L: r.L, lib: [], wl: r.wl, wseq: 3, labels: true, edit: false, page: 0, wed: null }); this.wSave(r.wl, 3); this.saveLay(r.L, null, []); this.wSyncOut(r.wl); this.flash('主畫面已恢復成預設配置'); },
+      resetHome: () => { const wl = this.wDefault(), r = this.trimW(this.norm(JSON.parse(JSON.stringify(this.DEF)), wl), wl); this.setState({ L: r.L, lib: [], wl: r.wl, wseq: 4, labels: true, edit: false, page: 0, wed: null }); this.wSave(r.wl, 3); this.saveLay(r.L, null, []); this.wSyncOut(r.wl); this.flash('主畫面已恢復成預設配置'); },
       missed: s.missed, missT: s.missed > 0 ? 'scale(1)' : 'scale(0)',
       openPhone: () => this.setState({ phone: true, missed: 0 }),
       closePhone: () => this.setState({ phone: false, contact: null }),
