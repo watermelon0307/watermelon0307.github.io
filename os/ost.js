@@ -91,6 +91,7 @@
     ['Messages', '短信', 'chat', I.sms, '#9BFFD6', '#2FD39A', 'cool-blue'],
     ['Moments', '朋友圈', 'chat', I.moments, '#FFE9A8', '#FF9FCF', 'iridescent-glass'],
     ['Forum', 'ANGEL TALK', 'chat', I.forum, '#C9B8FF', '#FF9AD5', 'cool-blue'],
+    ['World', '世界頻道', 'chat', 'M17.5 10.5A7 7 0 1 0 10.5 17.5M3.5 10.5h14M10.5 3.5c-2 1.9-3 4.2-3 7s1 5.1 3 7M10.5 3.5c2 1.9 3 4.2 3 7M15 13.2h4.5a1.5 1.5 0 0 1 1.5 1.5v2.8a1.5 1.5 0 0 1-1.5 1.5h-2.3l-2.2 2v-2a1.5 1.5 0 0 1-1.5-1.5v-2.8a1.5 1.5 0 0 1 1.5-1.5zM16.2 16.1h.01M18.3 16.1h.01', '#AEC8F5', '#5A72B0', 'cool-blue'],
     ['Letters', '信箱', 'chat', I.mail, '#E4EEFF', '#8FBEFF', 'dusty-memory'],
     ['Me', '我的', 'chat', I.me, '#A8F0DC', '#6FB4FF', 'pastel-whimsy'],
     ['Create', '角色創建', 'chat', I.me, '#C9B8FF', '#FF9FCF', 'iridescent-glass'],

@@ -1,0 +1,33 @@
+/* 世界頻道（World）的統一介面：霧 Mist（淺色預設）＋夜／深夜／灰（os/skin/kit.css）
+   頁面的顏色全是 #wcroot 上的區域變數，這裡換成 --wk-*；主色只有一個（--wk-acc），探索用 --wk-ok、道具與播報用 --wk-warn 的淡色。 */
+html.wk #wcroot {
+  --bg: var(--wk-bg); --bg2: var(--wk-surface-solid); --solid: var(--wk-surface-solid);
+  --ink: var(--wk-ink); --sub: var(--wk-ink-2); --dim: var(--wk-ink-3);
+  --acc: var(--wk-sel-ink, var(--wk-acc)); --acc-soft: var(--wk-acc-soft); --acc-ink: var(--wk-acc-ink);
+  --mint: var(--wk-ok); --mint-soft: color-mix(in srgb, var(--wk-ok) 13%, transparent);
+  --gold: var(--wk-warn); --gold-soft: color-mix(in srgb, var(--wk-warn) 12%, transparent); --bad: var(--wk-bad);
+  --card: var(--wk-card); --card2: var(--wk-surface-2); --line: var(--wk-line); --line2: var(--wk-line-2); --well: var(--wk-well);
+  --bub: var(--wk-surface-2); --bub-me: var(--wk-acc-soft); --bub-ot: var(--wk-surface-2);
+  --btn: var(--wk-btn); --btn-ink: var(--wk-btn-ink); --btn-shadow: var(--wk-btn-shadow);
+  --edge: var(--wk-edge); --shadow: var(--wk-shadow); --float: var(--wk-float-shadow); --scrim: var(--wk-scrim);
+  --serif: var(--wk-serif); --sans: var(--wk-sans); --r: var(--wk-r); --r-sm: var(--wk-r-sm);
+  background: var(--wk-bg); color: var(--wk-ink); font-family: var(--wk-sans);
+}
+/* 底部、抽屜、疊層用不透明的底（捲在下面的內容不會透出來） */
+html.wk #wcroot :is(.wc-foot, .wc-dm-act) { background: var(--wk-surface-solid); }
+html.wk #wcroot :is(.wc-panel, .wc-sh-card, .wc-sh-h) { background: var(--wk-surface-solid); }
+html.wk #wcroot .wc-panel { background: var(--wk-bg0, var(--wk-surface-solid)); }
+html.wk #wcroot .wc-ph-top { background: transparent; }
+/* 按鈕：kit 的主要按鈕（膨起來的那顆） */
+html.wk #wcroot .wc-btn { border-radius: var(--wk-btn-r, 22px); }
+html.wk #wcroot .wc-btn.sm, html.wk #wcroot .wc-btn.xs { border-radius: var(--wk-btn-r, 18px); }
+/* 分頁：淡灰藍槽上的白色小膠囊（流體膠囊由 skin/motion.js 畫） */
+html.wk #wcroot :is(.wc-tabs, .wc-seg) { background: var(--wk-surface-2); }
+html.wk #wcroot .wc-tabs button[aria-selected="true"], html.wk #wcroot .wc-seg button[aria-pressed="true"] { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: 0 1px 3px var(--wk-line-2); }
+/* 頭像的字底：夜色時降低亮度 */
+html.wk.wk-night #wcroot .wc-av.txt { color: hsl(var(--h) 40% 82%); background: hsl(var(--h) 18% 26%); }
+html.wk.wk-night #wcroot .wc-paper { background: color-mix(in srgb, var(--wk-warn) 7%, var(--wk-surface-solid)); }
+html.wk.wk-night #wcroot .wc-sw::after { background: var(--wk-ink); }
+/* 私聊頁頂的波浪邊用淡主色 */
+html.wk #wcroot .wc-dm-top { background: var(--wk-acc-soft); }
+html.wk #wcroot .wc-toast { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
