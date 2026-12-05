@@ -12,11 +12,11 @@
     { id: 'minimal', name: '極簡模式', en: 'MINIMAL', min: 1, max: 50, rc: 30, d: '一兩句話，快問快答' },
     { id: 'short', name: '簡短模式', en: 'SHORT', min: 51, max: 150, rc: 50, d: '簡短自然的回應' },
     { id: 'daily', name: '日常模式', en: 'DAILY', min: 151, max: 300, rc: 70, d: '完整的日常交流與角色語氣' },
-    { id: 'detailed', name: '細膩模式', en: 'DETAILED', min: 301, max: 600, rc: 90, d: '更多情緒與細節描寫' },
+    { id: 'detailed', name: '詳細模式', en: 'DETAILED', min: 301, max: 600, rc: 100, d: '更多情緒與細節描寫' },
     { id: 'immersive', name: '沉浸模式', en: 'IMMERSIVE', min: 601, max: 1000, rc: 150, d: '場景、動作、心理都寫出來' },
     { id: 'story', name: '劇情模式', en: 'STORY', min: 1001, max: 2000, rc: 300, d: '推進劇情的長篇回應' },
     { id: 'novel', name: '長篇小說', en: 'NOVEL', min: 2001, max: 4000, rc: 600, d: '小說章節等級的篇幅' },
-    { id: 'epic', name: '超長篇模式', en: 'EPIC', min: 4001, max: 8000, rc: 1200, d: '一次寫完一整段長篇章節' }
+    { id: 'epic', name: '超長篇模式', en: 'EPIC', min: 4001, max: 8000, rc: 1200, d: '一次寫完一整段長篇章節' }   // 1,200 是暫定（長篇 × 2）
   ];
   // 回覆字數 → 扣幾次（上限含）；後端 quota.ts 的 LEN_COST 一樣
   var PTS = [[300, 1], [600, 2], [1000, 3], [2000, 5], [4000, 10], [8000, 20]];
@@ -137,10 +137,11 @@
   function ask(offer) {
     return new Promise(function (resolve) {
       var l = by(offer.len || get()), coins = Number(offer.coins || 0), enough = coins >= l.rc && !offer.short;
-      var el = mount('<h2><span class="ic">' + lineIc + '</span><span>今天的免費額度用完了<small>FREE QUOTA USED UP</small></span></h2>' +
-        '<div class="kv"><span>這一句（' + esc(l.name) + '）最多</span><b>' + l.rc + ' 虹幣 ≈ ¥' + (l.rc / RATE).toFixed(2) + '</b></div>' +
+      var el = mount('<h2><span class="ic">' + lineIc + '</span><span>今天的對話額度用完了<small>DAILY + EXTRA USED UP</small></span></h2>' +
+        '<p class="note">每日額度和額外對話額度都用完了。要繼續的話可以用<b>虹幣逐則兌換</b>：每則照聊天長度收費，<b>贈送虹幣也能用</b>（先扣贈送、再扣充值）。不按就不會扣。</p>' +
+        '<div class="kv"><span>這一則（' + esc(l.name) + '）最多</span><b>' + l.rc + ' 虹幣 ≈ ¥' + (l.rc / RATE).toFixed(2) + '</b></div>' +
         '<div class="kv"><span>目前虹幣餘額</span><b style="color:' + (enough ? '#FFE3A3' : '#FFB3AA') + '">' + num(coins) + '</b></div>' +
-        (enough ? '<button type="button" class="bt p" data-l="once">用 ' + l.rc + ' 虹幣繼續聊這句</button><button type="button" class="bt w" data-l="auto">這次開啟期間都自動用虹幣</button>'
+        (enough ? '<button type="button" class="bt p" data-l="once">用 ' + l.rc + ' 虹幣兌換這一則</button><button type="button" class="bt w" data-l="auto">這次開啟期間都自動用虹幣</button>'
           : '<p class="note"><b>虹幣不夠</b>：可以先充值，或換短一點的聊天長度。</p><button type="button" class="bt p" data-l="topup">去充值</button><button type="button" class="bt w" data-l="len">換聊天長度</button>') +
         '<button type="button" class="bt w" data-l="qpack">買額外對話包（充值虹幣）</button><button type="button" class="bt w" data-l="shop">開通會員，聊更多</button><button type="button" class="bt w" data-l="no">先不要</button>' +
         '<p class="note">先預扣上限，寫完照<b>實際字數</b>結算、多的退回；生成失敗全退。不會自動充值。</p>', 'dlg');

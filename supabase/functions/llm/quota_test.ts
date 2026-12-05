@@ -1,6 +1,6 @@
 // node supabase/functions/llm/quota_test.ts （Node 22+ 會直接剝掉型別執行）
 import assert from "node:assert/strict";
-import { DAILY, PRICES, monthlyOf, pointsFor, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, repliesFor, margin, costCap } from "./quota.ts";
+import { DAILY, PRICES, monthlyOf, pointsFor, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, repliesFor, margin, costCap, COIN_PER_REPLY, WELCOME, welcomeChats, firstDayDaily, RC_PER_CNY } from "./quota.ts";
 
 // 每日額度與每月上限
 assert.deepEqual(DAILY, { free: 50, lite: 100, plus: 250, premium: 500, pro: 1000, infinity: 2000 });
@@ -37,5 +37,15 @@ assert.ok(Math.abs(m.left - 15.5) < 1e-9);
 const cap = costCap("infinity", 0.6);
 assert.ok(Math.abs(cap - 0.0019867) < 1e-6, String(cap));
 assert.ok(margin("infinity", cap, 1, 0).rate > 0.5999);
+
+// 虹幣兌換對話與新人見面禮
+assert.deepEqual(COIN_PER_REPLY, { minimal: 30, short: 50, daily: 70, detailed: 100, immersive: 150, story: 300, novel: 600, epic: 1200 });
+assert.equal(WELCOME.coins / RC_PER_CNY, 36);
+assert.equal(welcomeChats(18000, "daily"), 257);
+assert.equal(welcomeChats(18000, "minimal"), 600);
+assert.equal(welcomeChats(18000, "novel"), 30);
+assert.equal(firstDayDaily(), 337);
+// 對話包的單價跟 1 元＝500 虹幣一致（50 次 1,500 虹幣＝¥3）
+assert.equal(QPACKS[0].rc / RC_PER_CNY, 3);
 
 console.log("quota_test ok");

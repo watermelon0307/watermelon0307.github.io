@@ -2,7 +2,7 @@
 //
 // 營運方自己的模型金鑰放在 Supabase Secrets，瀏覽器拿不到；每個登入的帳號照會員等級有每天的額度：
 //   免費（初見）每天 50 次「對話」，依回覆字數扣次（規則見 quota.ts）；開了會員額度更多（等級表見 PLANS）。
-//   每天的免費額度用完後，使用者同意就改用虹幣繼續聊：照「聊天長度」每句 30～600 虹幣（見 LENS），先扣上限、照實際字數退回多的。
+//   每日額度、額外對話額度都用完後，使用者確認才改用虹幣逐則兌換：照「聊天長度」每則 30～600 虹幣（quota.ts 的 COIN_PER_REPLY；可以用贈送虹幣，先扣贈送），先扣上限、照實際字數退回多的。
 // 對外是一個 OpenAI 相容的端點（/llm/v1/chat/completions），餘溫的 App 後端把它當成一個服務商「餘溫官方」來用。
 //
 // Secrets（Supabase → Edge Functions → Secrets）
@@ -13,7 +13,7 @@
 //   WARMTH_VISION        選填：1＝一般模型看得懂圖（預設 0：圖會換成一句「（對方傳了一張圖片）」）
 //   WARMTH_VISION_ADV    選填：1＝進階模型看得懂圖
 //   WARMTH_MAX_TOKENS    選填：每次回覆最多幾個 token（預設 1200，防止被拿去寫長文）；選了「聊天長度」的聊天照長度另外算（最多 WARMTH_MAX_TOKENS_LONG，預設 8000）
-//   WARMTH_WELCOME       選填：新人禮「HELLO WARMTH · 初次見面」的贈送虹幣（預設 20000；另含 30 次額外對話、語音／視訊各 1 分鐘，見 quota.ts 的 WELCOME；0＝整份不送）
+//   WARMTH_WELCOME       選填：新人見面禮「HELLO WARMTH · 新人見面禮」的贈送虹幣（預設 18000；另含 30 次額外對話、語音／視訊各 60 秒、新人紀念徽章，見 quota.ts 的 WELCOME；0＝整份不送）
 //   WARMTH_FIRST_DOUBLE  選填：首充雙倍——tier（預設：每個充值檔位第一次）｜once（帳號第一次充值）｜off
 //   WARMTH_TIP_CODES     選填：off＝不用程式裡的微信個人收款碼（TIP_WECHAT_CODE，付款人自己輸入金額、人工確認）
 //   WARMTH_TIP_WECHAT_CODE 選填：換一個微信收款碼內容（掃收款碼得到的網址）；營運後台上傳的收款碼圖片優先
@@ -58,7 +58,7 @@
 //   GET  /llm/wallet                  虹幣餘額（充值／贈送分開）、最近的進出、充值檔位與還能首充雙倍的檔位（要登入）
 //   GET  /llm/limits、POST /llm/limits  消費上限與未成年保護（調低馬上生效，調高或關掉 24 小時後生效）
 //   POST /llm/redeem                  （停用）聊天主題已經全部免費，兌換券不再使用 → 410
-//   POST /llm/welcome                 領新人禮「HELLO WARMTH · 初次見面」（每個帳號一次；要先執行 20261213_warmth_chat_quota.sql）
+//   POST /llm/welcome                 領新人見面禮「HELLO WARMTH · 新人見面禮」（每個帳號一次；要先執行 20261213_warmth_chat_quota.sql）
 //   GET  /llm/tasks                   今天的每日任務 { day, left, tasks: [{ id, title, reward, progress, goal, state: todo|ready|claimed }] }（要登入；要先執行 20261207_warmth_tasks.sql）
 //   POST /llm/tasks/claim             { id } 領任務獎勵（贈送虹幣；同一個任務一天一次）→ { ok, reward, coins, paid, bonus, day, left, tasks }
 //   POST /llm/stripe-webhook          Stripe 付款成功的通知（驗簽章）
@@ -76,7 +76,7 @@
 //   GET  /llm/admin/ping｜stats｜orders?status=｜feedback?status=｜feedback/shot?id=   營運後台（標頭 x-admin-token）
 //   POST /llm/admin/reject｜feedback/reply｜tip
 
-import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME } from "./quota.ts";
+import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily } from "./quota.ts";
 
 const VERSION = 6;
 
@@ -127,14 +127,14 @@ export const BUNDLES: Record<string, { title: string; price: number; coins: numb
 // 額度用完、使用者同意後才扣虹幣：先扣這個模式的上限，回覆寫完照實際字數結算，多扣的退回；生成失敗全部退回。
 // 2026-12-05：名稱照新版（詳細、長篇），多一種「超長篇模式」（4,001～8,000 字）；扣幾次照 quota.ts 的 LEN_COST
 export const LENS = [
-  { id: "minimal", name: "極簡模式", en: "MINIMAL", min: 1, max: 50, rc: 30 },
-  { id: "short", name: "簡短模式", en: "SHORT", min: 51, max: 150, rc: 50 },
-  { id: "daily", name: "日常模式", en: "DAILY", min: 151, max: 300, rc: 70 },
-  { id: "detailed", name: "詳細模式", en: "DETAILED", min: 301, max: 600, rc: 90 },
-  { id: "immersive", name: "沉浸模式", en: "IMMERSIVE", min: 601, max: 1000, rc: 150 },
-  { id: "story", name: "劇情模式", en: "STORY", min: 1001, max: 2000, rc: 300 },
-  { id: "novel", name: "長篇模式", en: "NOVEL", min: 2001, max: 4000, rc: 600 },
-  { id: "epic", name: "超長篇模式", en: "EPIC", min: 4001, max: 8000, rc: 1200 },
+  { id: "minimal", name: "極簡模式", en: "MINIMAL", min: 1, max: 50, rc: COIN_PER_REPLY.minimal },
+  { id: "short", name: "簡短模式", en: "SHORT", min: 51, max: 150, rc: COIN_PER_REPLY.short },
+  { id: "daily", name: "日常模式", en: "DAILY", min: 151, max: 300, rc: COIN_PER_REPLY.daily },
+  { id: "detailed", name: "詳細模式", en: "DETAILED", min: 301, max: 600, rc: COIN_PER_REPLY.detailed },
+  { id: "immersive", name: "沉浸模式", en: "IMMERSIVE", min: 601, max: 1000, rc: COIN_PER_REPLY.immersive },
+  { id: "story", name: "劇情模式", en: "STORY", min: 1001, max: 2000, rc: COIN_PER_REPLY.story },
+  { id: "novel", name: "長篇模式", en: "NOVEL", min: 2001, max: 4000, rc: COIN_PER_REPLY.novel },
+  { id: "epic", name: "超長篇模式", en: "EPIC", min: 4001, max: 8000, rc: COIN_PER_REPLY.epic },          // 暫定：長篇 × 2
 ] as const;
 type Len = typeof LENS[number];
 const LEN: Record<string, Len> = Object.fromEntries(LENS.map((l) => [l.id, l]));
@@ -324,10 +324,13 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   }
 
   // ---------- 新人禮、首充雙倍 ----------
-  // 新人禮「HELLO WARMTH · 初次見面」：在錢包裡按「領取」（每個帳號一次）
-  // 贈送虹幣（不能買額外對話包）＋額外對話額度＋免費語音／視訊通話分鐘
+  // 新人見面禮「HELLO WARMTH · 新人見面禮」：在錢包裡按「領取」（每個新帳號一次）
+  // 贈送虹幣（不能買額外對話包、不能提現、不能用在正式通話）＋額外對話額度＋免費語音／視訊通話秒數＋新人紀念徽章
   const welcomeAmount = () => { const raw = get("WARMTH_WELCOME"); return raw === "" ? WELCOME.coins : Math.max(0, Math.floor(Number(raw) || 0)); };
-  const welcomeGift = () => { const n = welcomeAmount(); return n ? { title: WELCOME.title, amount: n, chats: WELCOME.chats, voiceMin: WELCOME.voiceMin, videoMin: WELCOME.videoMin } : null; };
+  const welcomeGift = () => {
+    const n = welcomeAmount();
+    return n ? { title: WELCOME.title, amount: n, cny: n / RATE, chats: WELCOME.chats, voiceSec: WELCOME.voiceSec, videoSec: WELCOME.videoSec, badge: WELCOME.badge, coinPerReply: COIN_PER_REPLY, firstDay: firstDayDaily(n, WELCOME.chats) } : null;
+  };
   async function welcomeState(uid: string) {
     const g = welcomeGift();
     if (!g) return { amount: 0, claimed: true };
@@ -347,7 +350,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const why = await claimGuard("welcome", who.uid, req, "welcome");
     if (why) return json(req, 429, { error: why === "device" ? "這台裝置已經有別的帳號領過新人禮了" : "這個網路今天已經有好幾個帳號領過新人禮了，明天再試試", code: "claim_limit", why });
     let r: any;
-    try { r = await rpc("warmth_welcome2", { p_user: who.uid, p_amount: n, p_chats: WELCOME.chats, p_voice_sec: WELCOME.voiceMin * 60, p_video_sec: WELCOME.videoMin * 60 }); }
+    try { r = await rpc("warmth_welcome2", { p_user: who.uid, p_amount: n, p_chats: WELCOME.chats, p_voice_sec: WELCOME.voiceSec, p_video_sec: WELCOME.videoSec, p_badge: WELCOME.badge }); }
     catch (e: any) { if (e && e.http === 404) return json(req, 503, { error: "新人禮正在更新，稍後再來領（營運方要先執行 20261213_warmth_chat_quota.sql）", code: "no_welcome2" }); throw e; }
     if (!r || !r.ok) return json(req, 409, { error: "新人禮已經領過了" });
     return json(req, 200, { ok: true, ...welcomeGift(), amount: n, pack: Number(r.pack || 0), ...(await balanceOf(who.uid)) });
@@ -1330,7 +1333,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const ready = !!(get("WARMTH_LLM_BASE") && get("WARMTH_LLM_KEY") && get("WARMTH_MODEL_BASIC"));
     try {
       if (req.method === "GET" && path === "/") return json(req, 200, { ok: true, ready, adv: !!get("WARMTH_MODEL_ADV"), v: VERSION });
-      if (req.method === "GET" && path === "/plans") { const pay = await payInfo().catch(() => ({ alipay: aliOn(), wechat: wxOn(), stripe: stripeOn() })); return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, lens: LENS, lenCost: LEN_COST, callRc: CALL_RC_PER_MIN, callRates: CALL_RC, qpacks: QPACKS, monthDays: MONTH_DAYS, freeThemes: FREE_THEMES, bundles: BUNDLES, welcome: welcomeAmount(), welcomeGift: welcomeGift(), firstMode: firstMode(), minor: MINOR, online: stripeOn() || aliOn() || wxOn(), pay, adv: !!get("WARMTH_MODEL_ADV") }); }
+      if (req.method === "GET" && path === "/plans") { const pay = await payInfo().catch(() => ({ alipay: aliOn(), wechat: wxOn(), stripe: stripeOn() })); return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, lens: LENS, lenCost: LEN_COST, coinPerReply: COIN_PER_REPLY, callRc: CALL_RC_PER_MIN, callRates: CALL_RC, qpacks: QPACKS, monthDays: MONTH_DAYS, freeThemes: FREE_THEMES, bundles: BUNDLES, welcome: welcomeAmount(), welcomeGift: welcomeGift(), firstMode: firstMode(), minor: MINOR, online: stripeOn() || aliOn() || wxOn(), pay, adv: !!get("WARMTH_MODEL_ADV") }); }
       if (req.method === "GET" && path === "/v1/models") return json(req, 200, { object: "list", data: [{ id: "warmth-basic", object: "model", owned_by: "warmth" }, ...(get("WARMTH_MODEL_ADV") ? [{ id: "warmth-advanced", object: "model", owned_by: "warmth" }] : [])] });
 
       if (req.method === "POST" && path === "/stripe-webhook") return await stripeHook(req);

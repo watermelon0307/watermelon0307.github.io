@@ -183,9 +183,10 @@ grant execute on function public.warmth_qpack_buy(uuid, integer, bigint, text, t
 grant execute on function public.warmth_coins_spend(uuid, bigint, text, text, text, bigint, timestamptz) to service_role;
 grant execute on function public.warmth_usage_month(uuid, text) to service_role;
 
--- ---------- HELLO WARMTH · 初次見面（新人禮新版） ----------
--- 內容（數字由 Edge Function 傳進來，預設見 index.ts 的 WELCOME）：贈送虹幣（記在 bonus，不能買額外對話包）、
--- 額外對話額度（直接進 warmth_qpacks，跟對話包一樣可累積、不過期）、免費語音／視訊通話分鐘（通話計費時先扣這個）。
+-- ---------- HELLO WARMTH · 新人見面禮（新人禮新版） ----------
+-- 內容（數字由 Edge Function 傳進來，預設見 quota.ts 的 WELCOME）：贈送虹幣（記在 bonus：不能買額外對話包、不能提現、不能用在正式通話）、
+-- 額外對話額度（直接進 warmth_qpacks，跟對話包一樣可累積、不過期）、免費語音／視訊通話秒數（通話計費時先扣這個）、
+-- 新人紀念徽章（warmth_entitlements 的一個 sku，source = 'welcome'）。
 -- 每個帳號一次：跟舊版一樣看 warmth_coin_tx 有沒有 kind = 'welcome'（舊版領過 3,000 的帳號不會再領一次）；
 -- 同裝置／同網路多帳號的限制照舊由 warmth_claim_guard（20261210）在呼叫前檢查。
 
@@ -200,7 +201,8 @@ alter table public.warmth_call_free enable row level security;
 drop policy if exists "own call free" on public.warmth_call_free;
 create policy "own call free" on public.warmth_call_free for select using (auth.uid() = user_id);
 
-create or replace function public.warmth_welcome2(p_user uuid, p_amount bigint, p_chats integer, p_voice_sec integer, p_video_sec integer)
+drop function if exists public.warmth_welcome2(uuid, bigint, integer, integer, integer);   -- 早期草稿沒有徽章參數
+create or replace function public.warmth_welcome2(p_user uuid, p_amount bigint, p_chats integer, p_voice_sec integer, p_video_sec integer, p_badge text default null)
 returns json language plpgsql security definer set search_path = public as $$
 declare v bigint; q integer;
 begin
@@ -209,17 +211,20 @@ begin
   perform 1 from warmth_wallets where user_id = p_user for update;
   if exists (select 1 from warmth_coin_tx where user_id = p_user and kind = 'welcome') then return json_build_object('ok', false, 'dup', true); end if;
   update warmth_wallets set coins = coins + p_amount, bonus = bonus + p_amount, updated_at = now() where user_id = p_user returning coins into v;
-  insert into warmth_coin_tx(user_id, amount, bonus, balance, kind, ref, note) values (p_user, p_amount, p_amount, v, 'welcome', 'welcome', 'HELLO WARMTH · 初次見面');
+  insert into warmth_coin_tx(user_id, amount, bonus, balance, kind, ref, note) values (p_user, p_amount, p_amount, v, 'welcome', 'welcome', 'HELLO WARMTH · 新人見面禮');
   if p_chats > 0 then
     insert into warmth_qpacks(user_id, balance) values (p_user, p_chats)
       on conflict (user_id) do update set balance = warmth_qpacks.balance + p_chats, updated_at = now() returning balance into q;
-    insert into warmth_qpack_tx(user_id, amount, balance, kind, ref, note) values (p_user, p_chats, q, 'gift', 'welcome', 'HELLO WARMTH · 初次見面');
+    insert into warmth_qpack_tx(user_id, amount, balance, kind, ref, note) values (p_user, p_chats, q, 'gift', 'welcome', 'HELLO WARMTH · 新人見面禮');
   end if;
   if p_voice_sec > 0 or p_video_sec > 0 then
     insert into warmth_call_free(user_id, voice_sec, video_sec) values (p_user, p_voice_sec, p_video_sec)
       on conflict (user_id) do update set voice_sec = warmth_call_free.voice_sec + p_voice_sec, video_sec = warmth_call_free.video_sec + p_video_sec, updated_at = now();
   end if;
-  return json_build_object('ok', true, 'coins', v, 'pack', coalesce(q, (select balance from warmth_qpacks where user_id = p_user), 0));
+  if coalesce(p_badge, '') <> '' then
+    insert into warmth_entitlements(user_id, sku, source) values (p_user, p_badge, 'welcome') on conflict (user_id, sku) do nothing;
+  end if;
+  return json_build_object('ok', true, 'coins', v, 'pack', coalesce(q, (select balance from warmth_qpacks where user_id = p_user), 0), 'badge', p_badge);
 end $$;
-revoke all on function public.warmth_welcome2(uuid, bigint, integer, integer, integer) from public, anon, authenticated;
-grant execute on function public.warmth_welcome2(uuid, bigint, integer, integer, integer) to service_role;
+revoke all on function public.warmth_welcome2(uuid, bigint, integer, integer, integer, text) from public, anon, authenticated;
+grant execute on function public.warmth_welcome2(uuid, bigint, integer, integer, integer, text) to service_role;

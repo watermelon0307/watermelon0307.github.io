@@ -24,14 +24,16 @@
   var FALLBACK = {
     rate: 500,
     packs: [[6, 0], [30, 0], [68, 5], [98, 6], [128, 8], [198, 10], [328, 12], [648, 15]].map(function (c) { return { sku: 'c' + c[0], cny: c[0], coins: c[0] * 500, pct: c[1], bonus: Math.round(c[0] * 500 * c[1] / 100), first: c[0] !== 6 }; }),
-    lens: [['minimal', '極簡模式', 'MINIMAL', 1, 50, 30], ['short', '簡短模式', 'SHORT', 51, 150, 50], ['daily', '日常模式', 'DAILY', 151, 300, 70], ['detailed', '細膩模式', 'DETAILED', 301, 600, 90], ['immersive', '沉浸模式', 'IMMERSIVE', 601, 1000, 150], ['story', '劇情模式', 'STORY', 1001, 2000, 300], ['novel', '長篇小說', 'NOVEL', 2001, 4000, 600], ['epic', '超長篇模式', 'EPIC', 4001, 8000, 1200]].map(function (l) { return { id: l[0], name: l[1], en: l[2], min: l[3], max: l[4], rc: l[5] }; }),
+    lens: [['minimal', '極簡模式', 'MINIMAL', 1, 50, 30], ['short', '簡短模式', 'SHORT', 51, 150, 50], ['daily', '日常模式', 'DAILY', 151, 300, 70], ['detailed', '詳細模式', 'DETAILED', 301, 600, 100], ['immersive', '沉浸模式', 'IMMERSIVE', 601, 1000, 150], ['story', '劇情模式', 'STORY', 1001, 2000, 300], ['novel', '長篇小說', 'NOVEL', 2001, 4000, 600], ['epic', '超長篇模式', 'EPIC', 4001, 8000, 1200]].map(function (l) { return { id: l[0], name: l[1], en: l[2], min: l[3], max: l[4], rc: l[5] }; }),
     bundles: { starter: { title: '餘溫新手禮包', price: 12, coins: 5000, items: ['frame-halo', 'frame-stardust', 'widget-aurora'], desc: '5,000 虹幣＋動態頭像框 ×2＋Widget 套裝 ×1' } },
     // 2026-12-05 版對話額度（和 supabase/functions/llm/quota.ts 一樣）
     lenCost: [[300, 1], [600, 2], [1000, 3], [2000, 5], [4000, 10], [8000, 20]], monthDays: 30,
     qpacks: [[50, 1500, '輕量補充包'], [100, 3000, '日常補充包'], [300, 7500, '進階對話包'], [500, 12500, '沉浸對話包'], [1000, 25000, '深度對話包'], [3000, 75000, '大型對話包'], [5000, 100000, '旗艦對話包']].map(function (q) { return { sku: 'q' + q[0], n: q[0], rc: q[1], name: q[2] }; }),
     callRates: { voice: 350, video: 550 },
-    welcomeGift: { title: 'HELLO WARMTH · 初次見面', amount: 20000, chats: 30, voiceMin: 1, videoMin: 1 },
-    callRc: 350, welcome: 20000, firstMode: 'tier', freeThemes: ['dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor', 'candy', 'crystal', 'backstage', 'cherry'], minor: { single: 50, month: 200 },
+    // 虹幣兌換對話（每則；超長篇 1,200 是暫定）與新人見面禮：和 quota.ts 的 COIN_PER_REPLY、WELCOME 一樣
+    coinPerReply: { minimal: 30, short: 50, daily: 70, detailed: 100, immersive: 150, story: 300, novel: 600, epic: 1200 },
+    welcomeGift: { title: 'HELLO WARMTH · 新人見面禮', amount: 18000, cny: 36, chats: 30, voiceSec: 60, videoSec: 60, badge: 'badge-hello', firstDay: 337 },
+    callRc: 350, welcome: 18000, firstMode: 'tier', freeThemes: ['dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor', 'candy', 'crystal', 'backstage', 'cherry'], minor: { single: 50, month: 200 },
     plans: [
       { id: 'free', name: '初見', en: 'FREE', rank: 0, day: 0, month: 0, quarter: 0, year: 0, limits: L(50, 0, 3, 2, 1, 3, 0, 0, false, false) },
       { id: 'lite', name: '晨曦', en: 'LITE', rank: 1, day: 3.9, month: 20, quarter: 58, year: 218, limits: L(100, 2, 5, 2, 1, 5, 1, 0, false, true) },
@@ -75,7 +77,7 @@
     if (Array.isArray(d.shop)) d.shop = d.shop.filter(function (c) { return c && c.id !== 'chat'; });
     return d;
   }
-  var EXTRA = { 'bundle-starter': ['餘溫新手禮包', '已購買'], 'frame-halo': ['月暈流光', '動態頭像框'], 'frame-stardust': ['星塵環', '動態頭像框'], 'widget-aurora': ['極光玻璃', 'Widget 套裝'] };
+  var EXTRA = { 'badge-hello': ['新人紀念徽章', 'HELLO WARMTH · 新人見面禮 · 可以顯示在個人頁'], 'bundle-starter': ['餘溫新手禮包', '已購買'], 'frame-halo': ['月暈流光', '動態頭像框'], 'frame-stardust': ['星塵環', '動態頭像框'], 'widget-aurora': ['極光玻璃', 'Widget 套裝'] };
   var DATA = FALLBACK, LIVE = false;
   var TIERC = { free: '#9AAAC3', lite: '#F4C7A6', plus: '#9FE0CF', premium: '#AEC8F5', pro: '#C9B6FF', infinity: '#E9D7AE' };
   var ROWS = [['chat', '基礎聊天'], ['adv', '進階聊天'], ['multi', '多角色回覆'], ['memory', '記憶整理'], ['proactive', '主動訊息'], ['social', 'AI 社交生成'], ['voice', '語音分鐘'], ['image', 'AI 生圖'], ['ownApi', '自訂 API'], ['noAds', '去除廣告']];
@@ -227,7 +229,7 @@
       '<div class="call"><span><b>' + T('quota.call.voice', 'AI 語音通話') + '</b><small>付費虹幣起價 · 會員折扣待公布 · 通話目前還沒開始計費</small></span><em><b class="num">' + callRates().voice + '</b> 虹幣／分鐘起</em></div>' +
       '<div class="call"><span><b>' + T('quota.call.video', 'AI 視訊通話') + '</b><small>付費虹幣起價 · 會員折扣待公布 · 通話目前還沒開始計費</small></span><em><b class="num">' + callRates().video + '</b> 虹幣／分鐘起</em></div></div>' +
       '<button type="button" class="st-btn" data-s="length">設定聊天長度</button>' +
-      '<p class="st-note">每天的免費額度內不扣虹幣；用完之後，你同意才會改用虹幣繼續聊。每句先預扣這個長度的上限，回覆寫完照實際字數結算、多扣的退回；沒有回覆就全部退回。AI 角色不會主動催你充值或買東西。</p>';
+      '<p class="st-note">扣費順序：每日額度 → 額外對話額度 → 虹幣逐則兌換。額度內不扣虹幣；兩種額度都用完後，你確認才會用虹幣兌換（贈送虹幣也能用，先扣贈送、再扣充值；不會自動扣）。超長篇的價格是暫定。每則先預扣這個長度的上限，回覆寫完照實際字數結算、多扣的退回；沒有回覆就全部退回。AI 角色不會主動催你充值或買東西。</p>';
   }
   function table() {
     var plans = DATA.plans;
@@ -784,11 +786,18 @@
   function giftHtml() {
     var w = S.wallet, wg = w && w.welcome && w.welcome.amount && !w.welcome.claimed ? w.welcome : null;
     if (!wg) return '';
-    var g = gift(), chats = wg.chats != null ? wg.chats : g.chats, vo = wg.voiceMin != null ? wg.voiceMin : g.voiceMin, vi = wg.videoMin != null ? wg.videoMin : g.videoMin;
-    // 新人禮「HELLO WARMTH · 初次見面」：四項列清楚；贈送虹幣不能買額外對話包
+    var g = gift(), pick = function (k) { return wg[k] != null ? wg[k] : g[k]; };
+    var amt = wg.amount, cny = amt / (DATA.rate || 500), chats = pick('chats'), vo = pick('voiceSec'), vi = pick('videoSec'), badge = pick('badge');
+    // 新人見面禮「HELLO WARMTH · 新人見面禮」：五項列清楚、能聊幾次的表；贈送虹幣不能買額外對話包、不能提現、不能用在正式通話
+    var cpr = DATA.coinPerReply || FALLBACK.coinPerReply, L = (DATA.lens || FALLBACK.lens).filter(function (l) { return l.id !== 'epic'; });
+    var daily = Math.floor(amt / (cpr.daily || 70)), free = plan('free').limits.chat, first = daily + chats + free;
+    var WB = window.WarmthBadge;
     return '<section class="st-gift st-gift4" id="stgift"><span class="gl" aria-hidden="true"></span>' + coin3d('free', 50) + '<div><small>' + esc(wg.title || g.title) + '</small>' +
-      '<ul class="st-gl"><li><b>' + nf(wg.amount) + '</b> 贈送虹幣</li>' + (chats ? '<li><b>' + nf(chats) + '</b> 次額外對話</li>' : '') + (vo ? '<li><b>' + vo + '</b> 分鐘免費語音通話</li>' : '') + (vi ? '<li><b>' + vi + '</b> 分鐘免費視訊通話</li>' : '') + '</ul>' +
-      '<em>每個帳號一次。贈送虹幣可以用在商城、聊天等允許贈送虹幣的地方，<b>不能買額外對話包</b>（對話包只收充值虹幣）；額外對話跟對話包一樣可累積、不過期；免費通話分鐘會在通話開始計費後先扣（通話目前還沒開始計費）。</em></div><button type="button" data-s="welcome">領取</button></section>';
+      '<ul class="st-gl"><li><b>' + nf(amt) + '</b> 新人贈送虹幣 · 等值 ¥' + (Math.round(cny * 100) / 100) + ' 站內消費額度</li>' + (chats ? '<li><b>' + nf(chats) + '</b> 次額外對話額度</li>' : '') + (vo ? '<li><b>' + vo + '</b> 秒免費語音通話</li>' : '') + (vi ? '<li><b>' + vi + '</b> 秒免費視訊通話</li>' : '') +
+        (badge ? '<li>' + (WB ? WB.svg(badge, 18) + ' ' : '') + '新人紀念徽章 <b>1</b> 枚（可顯示在個人頁）</li>' : '') + '</ul>' +
+      '<div class="st-gtab"><div class="h"><span>模式</span><span>每次消耗</span><span>可對話次數</span></div>' + L.map(function (l) { var rc = cpr[l.id] || l.rc; return '<div><span>' + esc(l.name.replace(/模式$/, '').replace('長篇小說', '長篇')) + '</span><span>' + nf(rc) + ' 虹幣</span><span>' + nf(Math.floor(amt / rc)) + ' 次</span></div>'; }).join('') + '</div>' +
+      '<p class="st-gfirst">新人首日可用日常對話 <b>' + nf(first) + '</b> 次＝虹幣兌換 ' + nf(daily) + '＋額外 ' + nf(chats) + '＋每日免費 ' + nf(free) + '</p>' +
+      '<em>每個新帳號限領一次。扣費順序：每日額度 → 額外對話額度 → 虹幣逐則兌換（你確認才扣）。贈送虹幣可以用來兌換對話、在商城消費；<b>不能買額外對話包</b>（只收充值虹幣）、<b>不能提現</b>、<b>不能用在正式通話</b>。額外對話跟對話包一樣可累積、不過期；免費通話秒數會在通話開始計費後先扣（通話目前還沒開始計費）。</em></div><button type="button" data-s="welcome">領取</button></section>';
   }
   // 只放今天真的有的四件事（虹幣不能轉給別的帳號，所以沒有轉贈、收款）
   function actsHtml() {
@@ -885,7 +894,7 @@
   }
   function buyLabel() { var p = pack(S.pack); return '充值 ¥' + p.cny + ' · 到帳 ' + arrive(p).toLocaleString('en-US') + ' 虹幣'; }
   function renderTopup() {
-    var rate = DATA.rate || 500, welcome = DATA.welcome == null ? 20000 : DATA.welcome;
+    var rate = DATA.rate || 500, welcome = DATA.welcome == null ? 18000 : DATA.welcome;
     if (S.tasks && S.tasks.day !== ymd(Date.now())) S.tasks = null;     // 過了台北時間的午夜：昨天的任務不拿出來顯示
     var html = walletHtml() +
       starterHtml() +
@@ -893,7 +902,7 @@
       tiersHtml() +
       '<button type="button" class="st-btn pri" data-s="buy" data-kind="coins" data-sku="' + S.pack + '" style="margin-top:14px">' + esc(buyLabel()) + '</button>' +
       '<div class="st-pay">' + svg('<path d="M12 3.5l7 3v5.2c0 4.3-3 7.6-7 8.8-4-1.2-7-4.5-7-8.8V6.5z"/><path d="M9 12l2.2 2.2L15.5 10"/>') + '<span>' + payNote() + '</span></div>' +
-      '<p class="st-note" style="text-align:center">所有金額均為人民幣 · 虹幣與會員訂閱分開計算' + (welcome ? ' · ' + esc(gift().title) + '：' + welcome.toLocaleString('en-US') + ' 贈送虹幣＋' + gift().chats + ' 次額外對話＋語音、視訊各 ' + gift().voiceMin + ' 分鐘（登入就送一次）' : '') + '</p>' +
+      '<p class="st-note" style="text-align:center">所有金額均為人民幣 · 虹幣與會員訂閱分開計算' + (welcome ? ' · ' + esc(gift().title) + '：' + welcome.toLocaleString('en-US') + ' 贈送虹幣＋' + gift().chats + ' 次額外對話＋語音、視訊各 ' + gift().voiceSec + ' 秒＋紀念徽章（每個新帳號一次）' : '') + '</p>' +
       '<div class="st-h"><b>充值與消費規則</b><small></small></div>' +
       '<ol class="st-rules"><li>1 元人民幣＝' + rate + ' 虹幣，最低充值 ¥' + ((DATA.packs || FALLBACK.packs)[0].cny) + '；虹幣永久有效。</li>' +
         '<li>首充雙倍：¥30 以上每個檔位第一次充值，基礎虹幣雙倍（不再疊加常規贈送）；之後照檔位的常規贈送。¥6 沒有首充雙倍。</li>' +
@@ -1052,7 +1061,9 @@
       // 聊天主題全部免費了：以前的兌換券（voucher-chat-*）和買過的聊天主題（chat-*）不再列出來
       var shown = (r.items || []).filter(function (x) { return !/^(voucher-)?chat-/.test(x.sku); });
       we.innerHTML = shown.length ? shown.map(function (x) { var it = item(x.sku), ex = EXTRA[x.sku]; var gf = window.FrameGift && window.FrameGift.get(x.sku), on = gf && window.FrameGift.wearing() === x.sku;
-        return '<div class="st-li"><div><b>' + esc(it ? it.name : ex ? ex[0] : x.sku) + '</b><small>' + esc(gf ? gf.desc : it ? catName(it.cat) + ' · 永久' : ex ? ex[1] : '') + '</small></div>' +
+        var WB = window.WarmthBadge, bd = WB && WB.get(x.sku), bon = bd && WB.shown() === x.sku;
+        return '<div class="st-li">' + (bd ? WB.svg(x.sku, 30) : '') + '<div><b>' + esc(it ? it.name : ex ? ex[0] : x.sku) + '</b><small>' + esc(gf ? gf.desc : it ? catName(it.cat) + ' · 永久' : ex ? ex[1] : '') + '</small></div>' +
+          (bd ? '<button type="button" class="x' + (bon ? ' paid' : '') + '" data-s="badge" data-v="' + esc(x.sku) + '">' + (bon ? '不顯示' : '顯示在個人頁') + '</button>' : '') +
           (gf ? '<button type="button" class="x' + (on ? ' paid' : '') + '" data-s="wear" data-v="' + esc(x.sku) + '">' + (on ? '拿下' : '戴上') + '</button>' : '') + '</div>'; }).join('') : '<div class="st-empty">還沒有素材。去「素材」逛逛，預覽都是免費的。</div>';
       (r.orders || []).forEach(function (o) { if ((o.status === 'pending' && o.method !== 'manual' && o.method !== 'tip') || o.status === 'review') { if (!S.watch) watchOrder(o.code, o.channel === 'alipay' || o.channel === 'wechat'); } });
     }).catch(function (e) { var oe = document.getElementById('storders'); if (oe) oe.innerHTML = '<div class="st-empty">' + esc(e && e.message ? e.message : '讀不到訂單') + '</div>'; document.getElementById('stowned').innerHTML = ''; });
@@ -1186,12 +1197,17 @@
         var was = { coins: S.coins, bonus: S.wallet ? S.wallet.bonus : null };
         S.coins = r.coins; if (S.wallet) { S.wallet.coins = r.coins; S.wallet.paid = r.paid; S.wallet.bonus = r.bonus; S.wallet.welcome = { amount: r.amount, claimed: true }; }
         if (S.q && r.pack != null) S.q.pack = r.pack;
+        if (r.badge) { S.owned[r.badge] = 1; keepOwned(); }
         var g = document.getElementById('stgift'); if (g) g.classList.add('got');
-        toast('領到 ' + r.amount.toLocaleString('en-US') + ' 贈送虹幣' + (r.chats ? '、' + r.chats + ' 次額外對話' : '') + (r.voiceMin || r.videoMin ? '、語音／視訊通話各 ' + (r.voiceMin || 0) + '／' + (r.videoMin || 0) + ' 分鐘' : ''));
+        toast('領到 ' + r.amount.toLocaleString('en-US') + ' 贈送虹幣' + (r.chats ? '、' + r.chats + ' 次額外對話' : '') + (r.voiceSec || r.videoSec ? '、語音／視訊通話各 ' + (r.voiceSec || 0) + '／' + (r.videoSec || 0) + ' 秒' : '') + (r.badge ? '、新人紀念徽章' : ''));
         setTimeout(function () { if (S.tab !== 'topup') return; var y = view.scrollTop; renderTopupSoft(); view.scrollTop = y; coinPop(r.amount, was); loadWallet(true); }, 900);
       }, function (e) { b.disabled = false; b.textContent = '領取'; toast(e && e.message ? e.message : '沒有領到'); });
     }
     else if (a === 'shopthemes') { closeSheet(); S.cat = 'theme'; setTab('shop'); }
+    else if (a === 'badge') {
+      var WB2 = window.WarmthBadge, bsku = b.getAttribute('data-v');
+      if (WB2) { if (WB2.shown() === bsku) { WB2.show(null); toast('個人頁不顯示徽章了'); } else { WB2.show(bsku); toast('「' + WB2.get(bsku).name + '」會顯示在個人頁的名字旁邊'); } renderMe(); }
+    }
     else if (a === 'wear') {
       var fsku = b.getAttribute('data-v'), FG = window.FrameGift;
       if (FG) {
