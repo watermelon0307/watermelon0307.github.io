@@ -269,9 +269,9 @@ html[data-wos-tone="sakura"] .wos-open-skip, html[data-wos-tone="mint"] .wos-ope
 html.wos-livewall .wos-win[data-page="Home"] { background: transparent; }
 /* iframe 和裡面的畫面 color-scheme 不一樣時，瀏覽器會在畫面底下墊一層不透明的底色：兩邊都固定成 light（主畫面那邊見 adapters.js） */
 html.wos-livewall .wos-win[data-page="Home"] .wos-frame { color-scheme: light; }
-/* 開場還在播：先藏起靈動島、音樂膠囊、桌寵與外賣鈴，手機浮上來才出現 */
+/* 開場還在播：先藏起靈動島、音樂膠囊與桌寵，手機浮上來才出現 */
 html.wos-dreaming #wos-island, html.wos-dreaming #wos-isl-scrim, html.wos-dreaming #wos-mpill,
-html.wos-dreaming #wos-pets, html.wos-dreaming #wos-pet-menu, html.wos-dreaming #wos-pet-scrim, html.wos-dreaming #wos-eats-bell {
+html.wos-dreaming #wos-pets, html.wos-dreaming #wos-pet-menu, html.wos-dreaming #wos-pet-scrim {
   visibility: hidden !important; opacity: 0 !important; pointer-events: none !important;
 }
 

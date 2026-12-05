@@ -1025,7 +1025,7 @@ html.official.handing #welcome { visibility: hidden !important; }
   var warmed = false;
   function warm() {
     if (warmed || !window.fetch) return; warmed = true;
-    var list = ['', 'warmth-os.js', 'warmth-os.css', 'os/island.js', 'os/island.css', 'os/pet.js', 'os/eats-bell.js'];
+    var list = ['', 'warmth-os.js', 'warmth-os.css', 'os/island.js', 'os/island.css', 'os/pet.js'];
     if (dream) list.push('os/Abyss.html', 'os/abyss-bridge.js');
     list.forEach(function (p, i) { setTimeout(function () { try { fetch(NEXT + p, { credentials: 'same-origin' }).catch(function () {}); } catch (e) {} }, 400 * i); });
   }

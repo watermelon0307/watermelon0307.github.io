@@ -35,7 +35,7 @@ const SHELL_LIST = [
   "theme-studio/package.mjs", "theme-studio/runtime-bridge.mjs", "theme-studio/history.mjs", "theme-studio/materials/scene-provider.mjs",
   "theme-studio/materials/webgl-renderer.mjs", "theme-studio/materials/scheduler.mjs", "theme-studio/materials/quality.mjs", "theme-studio/materials/svg-adapter.mjs",
   "theme-studio/materials/shaders.mjs",
-  "os/island.css", "os/island.js", "os/phone-agent.js", "os/pet.js", "os/ost.js", "os/eats-bell.js", "os/eats-store.js", "os/eats-data.js", "os/eats-i18n.js",
+  "os/island.css", "os/island.js", "os/phone-agent.js", "os/pet.js", "os/ost.js",
   // 開場（App 裡的那一份）
   "os/Abyss.html", "os/abyss-bridge.js",
   // 主畫面
