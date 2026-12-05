@@ -191,7 +191,7 @@
     citySlot = slot || 1;
     openSheet('city', citySlot === 2 ? '第二座城市' : '選擇城市', '<div class="wx-cityp"><input class="wk-input" id="wx-q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="輸入城市名，例如 台北、Tokyo" aria-label="城市名">' +
       '<ul class="wx-results" id="wx-results" aria-live="polite"></ul>' +
-      (citySlot === 1 ? '<button type="button" class="wk-btn-ghost wx-here" data-act="here"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>用目前位置</button><p class="wx-fine">只有按下這顆按鈕時才會定位一次。座標會四捨五入到大約一公里，只存在這台裝置，查天氣時送給 Open-Meteo 的也是這個約略位置。</p>' : '') + '</div>');
+      (citySlot === 1 ? (function () { var a = C.regionCity(tzNow(), langsNow()); if (!a) return ''; var on = cfg.city && cfg.city.auto; return '<button type="button" class="wk-btn-ghost wx-here" data-act="auto"' + (on ? ' aria-pressed="true"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/></svg>依國家／地區自動：' + esc(a.name) + (on ? '（目前）' : '') + '</button>'; })() : '') + (citySlot === 1 ? '<button type="button" class="wk-btn-ghost wx-here" data-act="here"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>用目前位置</button><p class="wx-fine">只有按下這顆按鈕時才會定位一次。座標會四捨五入到大約一公里，只存在這台裝置，查天氣時送給 Open-Meteo 的也是這個約略位置。</p>' : '') + '</div>');
     var q = $('wx-q');
     q.addEventListener('input', function () { clearTimeout(searchT); var v = q.value.trim(); if (!v) { $('wx-results').innerHTML = ''; return; } searchT = setTimeout(function () { search(v); }, 380); });
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { clearTimeout(searchT); search(q.value.trim()); } });
@@ -213,6 +213,10 @@
     setCfg({ city: c, src: 'real' }); closeSheet(); renderSrc();
     if (b1) { b1.update({}); b1.refresh(true); }
   }
+  function tzNow() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } }
+  function langsNow() { return (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]).filter(Boolean); }
+  // 回到「依國家／地區自動」：把自己選的城市清掉，設定會自動帶回地區的城市
+  function useAuto() { setCfg({ city: null, src: 'real' }); closeSheet(); renderSrc(); if (b1) { b1.update({}); b1.refresh(true); } }
   function useHere() {
     if (!navigator.geolocation) { toast('這台裝置沒有定位功能'); return; }
     toast('定位中…');
@@ -300,7 +304,7 @@
     $('wx-sheet-b').addEventListener('click', function (e) {
       var t = e.target.closest('button'); if (!t) return;
       var act = t.dataset.act;
-      if (act === 'close') closeSheet(); else if (act === 'buy') buy(t.dataset.id); else if (act === 'city') chooseCity(found[+t.dataset.k]); else if (act === 'here') useHere();
+      if (act === 'close') closeSheet(); else if (act === 'buy') buy(t.dataset.id); else if (act === 'city') chooseCity(found[+t.dataset.k]); else if (act === 'here') useHere(); else if (act === 'auto') useAuto();
       else if (act === 'del-shot') shots.remove(t.dataset.id).then(function () { closeSheet(); toast('刪掉了'); return loadShots(); });
       else if (t.dataset.sw) setSw(t.dataset.sw, t);
       else if (t.dataset.v && t.parentNode.dataset.seg) { var bs = t.parentNode.querySelectorAll('button[data-v]'), k; for (k = 0; k < bs.length; k++) { var on = bs[k] === t; bs[k].setAttribute('aria-checked', on ? 'true' : 'false'); bs[k].classList.toggle('on', on); } setSeg(t.parentNode.dataset.seg, t.dataset.v); }

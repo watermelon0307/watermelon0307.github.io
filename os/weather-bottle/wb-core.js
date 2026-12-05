@@ -237,12 +237,58 @@
     if (!c || typeof c !== 'object') return null;
     var lat = +c.lat, lon = +c.lon;
     if (!(lat >= -90 && lat <= 90) || !(lon >= -180 && lon <= 180)) return null;
-    return { name: String(c.name || '').slice(0, 40) || '我的城市', admin: String(c.admin || '').slice(0, 40), country: String(c.country || '').slice(0, 40), lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100, here: !!c.here };
+    var o = { name: String(c.name || '').slice(0, 40) || '我的城市', admin: String(c.admin || '').slice(0, 40), country: String(c.country || '').slice(0, 40), lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100, here: !!c.here };
+    if (c.auto) o.auto = true;
+    return o;
+  }
+  /* ───── 還沒選城市時：依手機設定的國家／地區（時區，其次是語言）帶一座城市 ─────
+     只看這台裝置自己的時區和語言設定，不定位、不查 IP、不連網。一個國家只有一個時區的（例如中國、日本）就用首都或最大的城市。
+     使用者自己選了城市就不再變；沒選過的話，換了時區（出國）會跟著換。 */
+  var REGION_TZ = {
+    'Asia/Taipei': ['台北', '台灣', 25.03, 121.57], 'Asia/Shanghai': ['北京', '中國', 39.9, 116.41], 'Asia/Chongqing': ['重慶', '中國', 29.56, 106.55],
+    'Asia/Harbin': ['哈爾濱', '中國', 45.8, 126.53], 'Asia/Urumqi': ['烏魯木齊', '中國', 43.83, 87.62], 'PRC': ['北京', '中國', 39.9, 116.41],
+    'Asia/Hong_Kong': ['香港', '中國香港', 22.32, 114.17], 'Asia/Macau': ['澳門', '中國澳門', 22.2, 113.54], 'Asia/Singapore': ['新加坡', '新加坡', 1.35, 103.82],
+    'Asia/Kuala_Lumpur': ['吉隆坡', '馬來西亞', 3.14, 101.69], 'Asia/Tokyo': ['東京', '日本', 35.68, 139.69], 'Asia/Seoul': ['首爾', '韓國', 37.57, 126.98],
+    'Asia/Bangkok': ['曼谷', '泰國', 13.76, 100.5], 'Asia/Manila': ['馬尼拉', '菲律賓', 14.6, 120.98], 'Asia/Jakarta': ['雅加達', '印尼', -6.21, 106.85],
+    'Asia/Ho_Chi_Minh': ['胡志明市', '越南', 10.82, 106.63], 'Asia/Saigon': ['胡志明市', '越南', 10.82, 106.63], 'Asia/Kolkata': ['新德里', '印度', 28.61, 77.21],
+    'Asia/Calcutta': ['新德里', '印度', 28.61, 77.21], 'Asia/Dubai': ['杜拜', '阿聯', 25.2, 55.27],
+    'Europe/London': ['倫敦', '英國', 51.51, -0.13], 'Europe/Paris': ['巴黎', '法國', 48.86, 2.35], 'Europe/Berlin': ['柏林', '德國', 52.52, 13.4],
+    'Europe/Madrid': ['馬德里', '西班牙', 40.42, -3.7], 'Europe/Rome': ['羅馬', '義大利', 41.9, 12.5], 'Europe/Amsterdam': ['阿姆斯特丹', '荷蘭', 52.37, 4.9],
+    'Europe/Moscow': ['莫斯科', '俄羅斯', 55.76, 37.62], 'America/New_York': ['紐約', '美國', 40.71, -74.01], 'America/Chicago': ['芝加哥', '美國', 41.88, -87.63],
+    'America/Denver': ['丹佛', '美國', 39.74, -104.99], 'America/Los_Angeles': ['洛杉磯', '美國', 34.05, -118.24], 'America/Vancouver': ['溫哥華', '加拿大', 49.28, -123.12],
+    'America/Toronto': ['多倫多', '加拿大', 43.65, -79.38], 'America/Sao_Paulo': ['聖保羅', '巴西', -23.55, -46.63], 'America/Mexico_City': ['墨西哥城', '墨西哥', 19.43, -99.13],
+    'Australia/Sydney': ['雪梨', '澳洲', -33.87, 151.21], 'Australia/Melbourne': ['墨爾本', '澳洲', -37.81, 144.96], 'Australia/Brisbane': ['布里斯本', '澳洲', -27.47, 153.03],
+    'Australia/Perth': ['伯斯', '澳洲', -31.95, 115.86], 'Pacific/Auckland': ['奧克蘭', '紐西蘭', -36.85, 174.76]
+  };
+  // 時區對不到時，看語言設定的地區（zh-TW、ja-JP…）
+  var REGION_LANG = { TW: 'Asia/Taipei', CN: 'Asia/Shanghai', HK: 'Asia/Hong_Kong', MO: 'Asia/Macau', SG: 'Asia/Singapore', MY: 'Asia/Kuala_Lumpur', JP: 'Asia/Tokyo', KR: 'Asia/Seoul',
+    TH: 'Asia/Bangkok', PH: 'Asia/Manila', ID: 'Asia/Jakarta', VN: 'Asia/Ho_Chi_Minh', IN: 'Asia/Kolkata', AE: 'Asia/Dubai', GB: 'Europe/London', FR: 'Europe/Paris', DE: 'Europe/Berlin',
+    ES: 'Europe/Madrid', IT: 'Europe/Rome', NL: 'Europe/Amsterdam', RU: 'Europe/Moscow', US: 'America/New_York', CA: 'America/Toronto', BR: 'America/Sao_Paulo', MX: 'America/Mexico_City',
+    AU: 'Australia/Sydney', NZ: 'Pacific/Auckland' };
+  var REGION_BARE = { ja: 'JP', ko: 'KR', th: 'TH', vi: 'VN', id: 'ID', ms: 'MY', ru: 'RU', de: 'DE', fr: 'FR', es: 'ES', it: 'IT', nl: 'NL' };
+  /** tz：時區（例 Asia/Taipei）；langs：語言清單（例 ['zh-TW']）。都對不到回 null（照舊請使用者自己選） */
+  function regionCity(tz, langs) {
+    var key = REGION_TZ[tz] ? tz : null;
+    (langs || []).some(function (l) {
+      if (key) return true;
+      var m = /^([a-z]{2,3})(?:-(?:Hant|Hans))?(?:-([A-Z]{2}))?/i.exec(String(l || '')); if (!m) return false;
+      var lang = m[1].toLowerCase(), cc = m[2] ? m[2].toUpperCase() : (lang === 'zh' ? (/Hant/i.test(l) ? 'TW' : 'CN') : REGION_BARE[lang]);
+      key = REGION_LANG[cc] || null; return !!key;
+    });
+    var r = key && REGION_TZ[key];
+    return r ? cleanCity({ name: r[0], country: r[1], lat: r[2], lon: r[3], auto: true }) : null;
+  }
+  function deviceRegionCity() {
+    var tz = '', langs = [];
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* 略過 */ }
+    try { var N = typeof navigator !== 'undefined' ? navigator : null; if (N) langs = (N.languages && N.languages.length ? N.languages : [N.language]).filter(Boolean); } catch (e) { /* 略過 */ }
+    return regionCity(tz, langs);
   }
   function cleanCfg(o) {
     var c = {}, k; for (k in CFG0) c[k] = CFG0[k];
-    if (!o || typeof o !== 'object') { c.own = {}; c.residents = ['house']; return c; }
-    c.city = cleanCity(o.city); c.city2 = cleanCity(o.city2); c.dual = !!o.dual && !!c.city2;
+    if (!o || typeof o !== 'object') { c.own = {}; c.residents = ['house']; c.city = deviceRegionCity(); return c; }
+    c.city = cleanCity(o.city); c.city2 = cleanCity(o.city2);
+    if (!c.city || c.city.auto) c.city = deviceRegionCity() || null;   // 沒自己選過：跟著手機的國家／地區 c.dual = !!o.dual && !!c.city2;
     c.src = o.src === 'neon' ? 'neon' : 'real';
     c.own = {}; if (o.own && typeof o.own === 'object') SKINS.forEach(function (s) { if (o.own[s[0]]) c.own[s[0]] = +o.own[s[0]] || 1; });
     c.skin = SKINS.some(function (s) { return s[0] === o.skin && (s[3] === 0 || c.own[s[0]]); }) ? o.skin : 'classic';
@@ -489,7 +535,7 @@
     clamp: clamp, lerp: lerp, sstep: sstep, rgb: rgb, hex: hex, mix3: mix3,
     wmoName: wmoName, wmoGlyph: wmoGlyph, moon: moon, sun: sun, deriveState: deriveState, tip: tip,
     lookFor: lookFor, neutralLook: neutralLook, blendLook: blendLook, cloneLook: cloneLook,
-    cleanCfg: cleanCfg, cleanCity: cleanCity, makeStore: makeStore, makeWeather: makeWeather, makePreview: makePreview, makeShots: makeShots,
+    cleanCfg: cleanCfg, cleanCity: cleanCity, regionCity: regionCity, makeStore: makeStore, makeWeather: makeWeather, makePreview: makePreview, makeShots: makeShots,
     locKey: locKey, forecastUrl: forecastUrl, airUrl: airUrl, geoUrl: geoUrl, parseForecast: parseForecast, parseGeo: parseGeo, parseDust: parseDust,
     view: view, shouldRefresh: shouldRefresh, sunTimes: sunTimes, neonView: neonView, statusLine: statusLine, stamp: stamp, hhmm: hhmm, cityLabel: cityLabel
   };

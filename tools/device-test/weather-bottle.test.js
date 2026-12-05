@@ -242,7 +242,21 @@ module.exports = async function (t) {
 
   t.section('設定與兌換外觀');
   let ls = memStore(), S = C.makeStore(ls);
-  t.ok(S.cfg().skin === 'classic' && S.cfg().city === null && S.cfg().sound === false && S.cfg().motion === false, '預設：經典瓶、沒選城市、不出聲、不讀動作感應');
+  const c0 = S.cfg().city;
+  t.ok(S.cfg().skin === 'classic' && (c0 === null || c0.auto === true) && S.cfg().sound === false && S.cfg().motion === false, '預設：經典瓶、城市跟著國家／地區（或沒有）、不出聲、不讀動作感應');
+
+  t.section('依國家／地區帶城市，可以自己改');
+  t.eq(C.regionCity('Asia/Taipei', ['en-US']).name, '台北', '時區優先：台灣時區 → 台北');
+  t.eq(C.regionCity('Asia/Shanghai', []).name, '北京', '中國時區 → 北京');
+  t.eq(C.regionCity('Asia/Hong_Kong', []).name, '香港', '香港時區 → 香港');
+  t.eq(C.regionCity('Etc/UTC', ['ja-JP']).name, '東京', '時區對不到 → 看語言地區 ja-JP');
+  t.eq(C.regionCity('Etc/UTC', ['zh-Hant']).name, '台北', '只有 zh-Hant → 台北');
+  t.eq(C.regionCity('Etc/UTC', ['zh-CN']).name, '北京', 'zh-CN → 北京');
+  t.ok(C.regionCity('Etc/UTC', ['xx']) === null && C.regionCity('', []) === null, '都對不到 → 不亂猜');
+  const rc = C.regionCity('Asia/Seoul', []);
+  t.ok(rc.auto === true && rc.lat === 37.57 && !rc.here, '自動帶的城市有標記 auto');
+  const mine = C.cleanCity({ name: '高雄', lat: 22.63, lon: 120.3 });
+  t.ok(C.cleanCfg({ city: mine }).city.name === '高雄' && !C.cleanCfg({ city: mine }).city.auto, '自己選的城市不會被地區蓋掉');
   t.eq(S.set({ skin: 'potion' }).skin, 'classic', '沒有的外觀換不上');
   t.ok(S.owned('classic') && !S.owned('potion'), '經典圓形瓶本來就有');
   ls.setItem('warmth.coins', '150');
