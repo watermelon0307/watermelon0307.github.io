@@ -61,3 +61,13 @@ button { cursor: pointer; }
 .op-toast { position: fixed; z-index: 10; left: 50%; bottom: 24px; max-width: 90%; padding: 10px 16px; border-radius: 20px; font-size: 13px; color: var(--ink); background: rgba(22, 28, 42, .96); box-shadow: inset 0 0 0 1px var(--line), 0 10px 30px rgba(0, 0, 0, .4); transform: translate(-50%, 10px); opacity: 0; pointer-events: none; transition: opacity .25s, transform .3s; }
 .op-toast.on { opacity: 1; transform: translate(-50%, 0); }
 @media (max-width: 520px) { .op-qr { grid-template-columns: 1fr; } }
+
+/* 會員成本試算器 */
+.op-calc { margin-top: 12px; overflow-x: auto; border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
+.op-calc table { border-collapse: collapse; min-width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+.op-calc th, .op-calc td { padding: 8px 9px; white-space: nowrap; text-align: right; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+.op-calc th:first-child, .op-calc td:first-child { text-align: left; }
+.op-calc th { font-weight: 600; color: var(--sub); }
+.op-calc td.bad { color: #FF9C8F; }
+.op-calc-hl { margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; background: rgba(233, 215, 174, .1); }
+.op-calc-hl b { color: #E9D7AE; }

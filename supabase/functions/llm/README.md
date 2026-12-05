@@ -3,8 +3,10 @@
 讓使用者不用自己準備 API 金鑰就能聊天：**你的模型金鑰只放在 Supabase 的 Secrets**，瀏覽器、GitHub 上都看不到。
 每個登入的帳號每天有額度，用完就要等隔天，或開會員、買日卡。
 
-- 免費（初見）：每天 **30 點**對話。一句 1 點；這句超過 150 字，每多 250 字再 +1（最多 +3）；附圖 +1。
-- 六級會員與 24 小時日卡的額度在 [`index.ts`](./index.ts) 的 `PLANS`（商城頁面讀的也是這份）。
+- 每日基礎對話：初見 50／晨曦 100／微光 250／星語 500／星環 1,000／無垠 2,000 次，台北時間 0 點恢復；每月最多＝每天 × 30。
+- 照回覆字數扣次：1–300 字 1 次、301–600 2、601–1,000 3、1,001–2,000 5、2,001–4,000 10、4,001–8,000 20；附圖 +1。發送前先預扣這個聊天長度的上限，寫完照實際字數結算、多扣的退回。
+- 所有表（額度、收費、字數換算、額外對話包、通話公告價、新人禮內容）集中在 [`quota.ts`](./quota.ts)；`index.ts` 的 `PLANS` 從那裡組出來（商城頁面讀的也是這份）。
+- 每日額度用完會先扣「額外對話包」（只能用充值虹幣買、可累積、不過期，不能用在通話），再沒有才問要不要用虹幣聊。
 - 記憶整理、多角色（群聊、圓桌、辯論、狼人殺）、社交生成（朋友圈、論壇、日記）各有自己的次數，不扣聊天點數。
 - 模型出錯、一個字都沒回的那次會退點；App 自己重試同一句不會重複扣。
 - 用戶自己接的 API 金鑰不經過這裡，不扣點。
@@ -16,6 +18,11 @@ Supabase 後台 → **SQL Editor** → 把 [`../../migrations/20261202_warmth_bi
 
 要開「每日任務」（見第九節）再執行一份 [`../../migrations/20261207_warmth_tasks.sql`](../../migrations/20261207_warmth_tasks.sql)（要在上面那份之後，一樣可以重複執行）。
 沒執行這一份，其他功能照常，商城錢包的任務卡只會顯示「任務還沒開放。」。
+
+新版對話額度（每月上限、照字數結算、額外對話包、用量查詢、新人禮「HELLO WARMTH · 初次見面」）要再執行 [`../../migrations/20261213_warmth_chat_quota.sql`](../../migrations/20261213_warmth_chat_quota.sql)（在 20261202、20261210 之後；可以重複執行）。
+沒執行時：聊天退回舊的扣點函式（沒有每月上限、不結算、沒有對話包），`/usage` 看不到本月與對話包，`/qpack/buy` 回 503，新人禮 `/welcome` 回 503（不會只送一半）。
+
+測試（不連網）：`node supabase/functions/llm/quota_test.ts`、`node supabase/functions/llm/handler_test.ts`。
 
 ## 二、部署函式
 
@@ -49,7 +56,7 @@ npx supabase functions deploy llm --project-ref lsgxrixqabdtlabjqyuz --no-verify
 | `ALIPAY_APP_ID`、`ALIPAY_PRIVATE_KEY`、`ALIPAY_PUBLIC_KEY`、`ALIPAY_SANDBOX`、`ALIPAY_MODE` |  | 支付寶官方（見第四節 A） |
 | `WECHAT_MCH_ID`、`WECHAT_APP_ID`、`WECHAT_API_V3_KEY`、`WECHAT_PRIVATE_KEY`、`WECHAT_CERT_SERIAL`、`WECHAT_PAY_PUBLIC_KEY`、`WECHAT_PAY_PUBLIC_KEY_ID`、`WECHAT_H5` |  | 微信支付官方（見第四節 B） |
 | `WARMTH_NOTIFY_URL` |  | 有人付款等確認、有新回報時通知你 |
-| `WARMTH_WELCOME` |  | 初見新人禮（贈送虹幣，預設 3000；0＝不送） |
+| `WARMTH_WELCOME` |  | 新人禮「HELLO WARMTH · 初次見面」的贈送虹幣（預設 20000；另含 30 次額外對話、語音／視訊各 1 分鐘，見 `quota.ts` 的 `WELCOME`；0＝整份不送） |
 | `WARMTH_FIRST_DOUBLE` |  | 首充雙倍：`tier`（預設，每個檔位第一次）／`once`／`off` |
 | `WARMTH_TIP_CODES` |  | `off`＝不用程式裡的微信個人收款碼 |
 | `WARMTH_TIP_WECHAT_CODE` |  | 換微信收款碼內容（掃碼得到的網址）；營運後台上傳的圖片優先 |
@@ -209,7 +216,7 @@ on conflict (key) do update set value = excluded.value, updated_at = now();
 
 - **SQL**：這一版加了第五批（贈送虹幣、退回、新人禮、消費上限），在 SQL Editor 重新執行整個 `20261202_warmth_billing.sql` 即可（可以重複執行）。
 - **每日任務**：要重新部署 `index.ts`，並執行 `20261207_warmth_tasks.sql`。這一段只在本機的 PostgreSQL 與模擬的 PostgREST 上驗過（重複領、同時領、權限、連續天數），**還沒在正式的 Supabase 專案上跑過**；上線後先用自己的帳號領一次、連點兩次，確認明細只多一筆。簽到每天送 100 虹幣（加上聊天 150、每七天 500），一個人開很多帳號就能一直領，和新人禮同一個問題；覺得太多就用上面的 `tasks` 設定調低或關掉。
-- 新人禮 3,000 虹幣：一個人開很多帳號就能一直領；量大了要加手機驗證之類的限制。
+- 新人禮（20,000 贈送虹幣＋30 次對話＋通話各 1 分鐘）：有同裝置、同網路的限制（20261210），但一個人換裝置、換網路開很多帳號還是能領；量大了要加手機驗證之類的限制。
 - **算成本**：用你選的模型，實際聊滿一天（尤其無垠日卡的 500 點）看花多少錢。點數規則和額度在 `index.ts` 頂端，改完重新部署即可。
 - 退款：在支付寶／微信／Stripe 退款後，記得到 Table Editor 把對應的會員、虹幣改回來（目前不會自動扣回）。
 - 商城裡的支付寶、微信支付標誌是照營運方提供的商標圖描成向量（在 `os/store.js` 的 `PAYMARK`）；正式上線前可以換成兩家官方品牌資源的標誌檔，並照它們的品牌規範使用。

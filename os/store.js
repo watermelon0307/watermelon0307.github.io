@@ -24,16 +24,21 @@
   var FALLBACK = {
     rate: 500,
     packs: [[6, 0], [30, 0], [68, 5], [98, 6], [128, 8], [198, 10], [328, 12], [648, 15]].map(function (c) { return { sku: 'c' + c[0], cny: c[0], coins: c[0] * 500, pct: c[1], bonus: Math.round(c[0] * 500 * c[1] / 100), first: c[0] !== 6 }; }),
-    lens: [['minimal', '極簡模式', 'MINIMAL', 1, 50, 30], ['short', '簡短模式', 'SHORT', 51, 150, 50], ['daily', '日常模式', 'DAILY', 151, 300, 70], ['detailed', '細膩模式', 'DETAILED', 301, 600, 90], ['immersive', '沉浸模式', 'IMMERSIVE', 601, 1000, 150], ['story', '劇情模式', 'STORY', 1001, 2000, 300], ['novel', '長篇小說', 'NOVEL', 2001, 4000, 600]].map(function (l) { return { id: l[0], name: l[1], en: l[2], min: l[3], max: l[4], rc: l[5] }; }),
+    lens: [['minimal', '極簡模式', 'MINIMAL', 1, 50, 30], ['short', '簡短模式', 'SHORT', 51, 150, 50], ['daily', '日常模式', 'DAILY', 151, 300, 70], ['detailed', '細膩模式', 'DETAILED', 301, 600, 90], ['immersive', '沉浸模式', 'IMMERSIVE', 601, 1000, 150], ['story', '劇情模式', 'STORY', 1001, 2000, 300], ['novel', '長篇小說', 'NOVEL', 2001, 4000, 600], ['epic', '超長篇模式', 'EPIC', 4001, 8000, 1200]].map(function (l) { return { id: l[0], name: l[1], en: l[2], min: l[3], max: l[4], rc: l[5] }; }),
     bundles: { starter: { title: '餘溫新手禮包', price: 12, coins: 5000, items: ['frame-halo', 'frame-stardust', 'widget-aurora'], desc: '5,000 虹幣＋動態頭像框 ×2＋Widget 套裝 ×1' } },
-    callRc: 600, welcome: 3000, firstMode: 'tier', freeThemes: ['dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor', 'candy', 'crystal', 'backstage', 'cherry'], minor: { single: 50, month: 200 },
+    // 2026-12-05 版對話額度（和 supabase/functions/llm/quota.ts 一樣）
+    lenCost: [[300, 1], [600, 2], [1000, 3], [2000, 5], [4000, 10], [8000, 20]], monthDays: 30,
+    qpacks: [[50, 1500, '輕量補充包'], [100, 3000, '日常補充包'], [300, 7500, '進階對話包'], [500, 12500, '沉浸對話包'], [1000, 25000, '深度對話包'], [3000, 75000, '大型對話包'], [5000, 100000, '旗艦對話包']].map(function (q) { return { sku: 'q' + q[0], n: q[0], rc: q[1], name: q[2] }; }),
+    callRates: { voice: 350, video: 550 },
+    welcomeGift: { title: 'HELLO WARMTH · 初次見面', amount: 20000, chats: 30, voiceMin: 1, videoMin: 1 },
+    callRc: 350, welcome: 20000, firstMode: 'tier', freeThemes: ['dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor', 'candy', 'crystal', 'backstage', 'cherry'], minor: { single: 50, month: 200 },
     plans: [
-      { id: 'free', name: '初見', en: 'FREE', rank: 0, month: 0, quarter: 0, year: 0, limits: L(30, 0, 3, 2, 1, 3, 0, 0, false, false) },
-      { id: 'lite', name: '晨曦', en: 'LITE', rank: 1, month: 20, quarter: 58, year: 220, limits: L(50, 2, 5, 2, 1, 5, 1, 0, false, true) },
-      { id: 'plus', name: '微光', en: 'PLUS', rank: 2, month: 48, quarter: 138, year: 528, limits: L(80, 5, 10, 5, 3, 10, 2, 0, false, true) },
-      { id: 'premium', name: '星語', en: 'PREMIUM', rank: 3, month: 68, quarter: 194, year: 748, limits: L(150, 15, 20, 10, 5, 20, 3, 1, false, true) },
-      { id: 'pro', name: '星環', en: 'PRO', rank: 4, month: 108, quarter: 308, year: 1188, limits: L(300, 30, 50, 20, 10, 40, 5, 2, true, true) },
-      { id: 'infinity', name: '無垠', en: 'INFINITY', rank: 5, month: 168, quarter: 480, year: 1848, limits: L(500, 60, 100, 40, 20, 80, 8, 3, true, true) }
+      { id: 'free', name: '初見', en: 'FREE', rank: 0, day: 0, month: 0, quarter: 0, year: 0, limits: L(50, 0, 3, 2, 1, 3, 0, 0, false, false) },
+      { id: 'lite', name: '晨曦', en: 'LITE', rank: 1, day: 3.9, month: 20, quarter: 58, year: 218, limits: L(100, 2, 5, 2, 1, 5, 1, 0, false, true) },
+      { id: 'plus', name: '微光', en: 'PLUS', rank: 2, day: 8.9, month: 48, quarter: 138, year: 518, limits: L(250, 5, 10, 5, 3, 10, 2, 0, false, true) },
+      { id: 'premium', name: '星語', en: 'PREMIUM', rank: 3, day: 15.9, month: 98, quarter: 278, year: 1058, limits: L(500, 15, 20, 10, 5, 20, 3, 1, false, true) },
+      { id: 'pro', name: '星環', en: 'PRO', rank: 4, day: 25.9, month: 168, quarter: 478, year: 1818, limits: L(1000, 30, 50, 20, 10, 40, 5, 2, true, true) },
+      { id: 'infinity', name: '無垠', en: 'INFINITY', rank: 5, day: 39.9, month: 298, quarter: 848, year: 3218, limits: L(2000, 60, 100, 40, 20, 80, 8, 3, true, true) }
     ],
     shop: [
       { id: 'desk', name: '桌面主題', en: 'WARMTH OS', preview: '免費預覽', tiers: [[6, '基礎桌面主題'], [12, '圖標與 Widget 套裝'], [18, '動態桌面及 Dock 動畫'], [28, '全系統沉浸式主題']] },
@@ -74,7 +79,18 @@
   var DATA = FALLBACK, LIVE = false;
   var TIERC = { free: '#9AAAC3', lite: '#F4C7A6', plus: '#9FE0CF', premium: '#AEC8F5', pro: '#C9B6FF', infinity: '#E9D7AE' };
   var ROWS = [['chat', '基礎聊天'], ['adv', '進階聊天'], ['multi', '多角色回覆'], ['memory', '記憶整理'], ['proactive', '主動訊息'], ['social', 'AI 社交生成'], ['voice', '語音分鐘'], ['image', 'AI 生圖'], ['ownApi', '自訂 API'], ['noAds', '去除廣告']];
-  var TERMS = [['month', '月費'], ['quarter', '季費'], ['year', '年費']];
+  var TERMS = [['day', '日卡'], ['month', '月費'], ['quarter', '季費'], ['year', '年費']];
+  // 多語：新加的對話額度、用量、額外對話包文字從 os/i18n.js 拿（沒載到就用這裡的中文）。
+  // 商城其他文字還沒接多語：使用者自己在設定裡選過語言才換，免得照瀏覽器語言自動換成一半英文一半中文
+  function T(k, d) { try { var I = window.WarmthI18n || TOP.WarmthI18n; return I && I.t && localStorage.getItem(I.KEY || 'warmth.lang') ? I.t(k, d) : d; } catch (e) { return d; } }
+  function nf(n) { return Number(n || 0).toLocaleString('en-US'); }
+  function lenCost() { return DATA.lenCost || FALLBACK.lenCost; }
+  function ptsFor(chars) { var c = lenCost(); if (!(chars > 0)) return 0; for (var i = 0; i < c.length; i++) if (chars <= c[i][0]) return c[i][1]; return c[c.length - 1][1]; }
+  function monthDays() { return DATA.monthDays || FALLBACK.monthDays; }
+  function qpacks() { return DATA.qpacks || FALLBACK.qpacks; }
+  function qpackOf(sku) { var l = qpacks(); for (var i = 0; i < l.length; i++) if (l[i].sku === sku) return l[i]; return null; }
+  function callRates() { return DATA.callRates || FALLBACK.callRates; }
+  function gift() { return DATA.welcomeGift || FALLBACK.welcomeGift; }
   var MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var S = { name: '', chan: lsGet('warmth.store.chan', ''), buyOpt: null, coins: null, wallet: null, walletErr: '', walletOff: false, tasks: null, taskSt: '', pack: 'c30', watch: null, tab: 'member', cat: 'all', q: null, qErr: '', st: null, orders: null, owned: {}, term: {}, planIdx: 0 };
   function plan(id) { for (var i = 0; i < DATA.plans.length; i++) if (DATA.plans[i].id === id) return DATA.plans[i]; return DATA.plans[0]; }
@@ -102,10 +118,13 @@
       var u = used[k] || 0, w = Math.min(100, lim[k] ? u / lim[k] * 100 : 0);
       return '<div class="st-bar' + (u >= lim[k] ? ' full' : '') + '"><span>' + { adv: '進階聊天', multi: '多角色', memory: '記憶整理', social: '社交生成' }[k] + '<em>' + u + '/' + lim[k] + '</em></span><i style="--w:' + w + '%"></i></div>';
     }).join('');
-    return '<div class="st-quota"><div class="st-qhead"><span class="num"><b>' + left + '</b><small> / ' + lim.chat + ' 點</small></span><em>' + (q.via === 'pass' ? '日卡額度 · 到 ' + fmtTime(q.passUntil) : '今天的對話 · 明天 0 點重置') + '</em></div>' +
+    var extra = (q.monthUsed != null ? '<span>' + T('quota.month', '本月') + ' <b>' + nf(q.monthUsed) + '</b> / ' + nf(q.monthLimit || lim.chat * monthDays()) + '</span>' : '') +
+      (q.pack != null ? '<span>' + T('quota.pack', '額外對話包') + ' <b>' + nf(q.pack) + '</b> ' + T('quota.times', '次') + '</span>' : '');
+    return '<div class="st-quota"><div class="st-qhead"><span class="num"><b>' + nf(left) + '</b><small> / ' + nf(lim.chat) + ' 次</small></span><em>' + (q.via === 'pass' ? '日卡額度 · 到 ' + fmtTime(q.passUntil) : '今天的對話 · 每天 0 點（台北時間）恢復') + '</em></div>' +
       '<i class="st-qbar' + (left <= 0 ? ' empty' : '') + '" style="--w:' + pct.toFixed(1) + '%"></i>' +
+      (extra ? '<div class="st-qx">' + extra + '</div>' : '') +
       (bars ? '<div class="st-bars">' + bars + '</div>' : '') +
-      (left <= 0 ? '<div class="st-warn">今天的免費額度用完了。你同意的話可以用虹幣繼續聊（照聊天長度每句 30～600 虹幣），或開通會員。<button type="button" data-s="jump" data-k="lens">看聊天長度</button> <button type="button" data-s="jump" data-k="plans">看方案</button></div>' : '') + '</div>';
+      (left <= 0 ? '<div class="st-warn">今天的對話額度用完了。' + (q.pack > 0 ? '接下來會先用額外對話包（剩 ' + nf(q.pack) + ' 次）。' : '可以用充值虹幣買額外對話包，或你同意的話用虹幣繼續聊，或開通會員。') + '<button type="button" data-s="jump" data-k="qpack">額外對話包</button> <button type="button" data-s="jump" data-k="plans">看方案</button></div>' : '') + '</div>';
   }
   function cardSection() {
     var q = S.q, tier = q ? q.tier : 'free', until = q ? (q.via === 'pass' ? q.passUntil : q.tierUntil) : null;
@@ -134,30 +153,32 @@
     var html = cardSection() +
       '<div class="st-h" id="plans"><b>會員等級</b><small>共六級</small></div>' +
       '<div class="st-plans" id="stplans">' + plans.map(function (p) {
-        var term = S.term[p.id] || 'month', price = p[term], tc = TIERC[p.id];
-        var per = term === 'month' ? '／月' : term === 'quarter' ? '／季' : '／年';
-        var save = term === 'quarter' ? '比月費省 ¥' + (p.month * 3 - p.quarter) : term === 'year' ? '比月費省 ¥' + (p.month * 12 - p.year) : '¥' + (p.month / 30).toFixed(1) + '／天';
+        var term = S.term[p.id] || 'month'; if (term === 'day' && !(p.day > 0)) term = 'month';
+        var price = p[term], tc = TIERC[p.id];
+        var per = term === 'day' ? '／日' : term === 'month' ? '／月' : term === 'quarter' ? '／季' : '／年';
+        var save = term === 'day' ? '24 小時 · ' + nf(p.limits.chat) + ' 次' : term === 'quarter' ? '比月費省 ¥' + (p.month * 3 - p.quarter) : term === 'year' ? '比月費省 ¥' + (p.month * 12 - p.year) : '¥' + (p.month / 30).toFixed(1) + '／天';
         var lim = p.limits;
         var badge = p.id === base && p.id !== 'free' ? '目前' : p.id === 'premium' ? '推薦' : '';
         return '<article class="st-plan' + (p.id === cur ? ' cur' : '') + '" style="--tc:' + tc + '"><i class="glow"></i>' +
           '<div class="st-pcard">' + window.WarmthCard.html({ tier: p.id, static: true, w: 232, name: S.name, no: S.q && S.q.no, limits: lim }) + '</div>' +
           '<div class="st-price"><b>¥' + price + '</b><span>' + per + '</span>' + (badge ? '<span class="st-pbadge">' + badge + '</span>' : '') + '<em>' + esc(save) + '</em></div>' +
-          '<div class="st-terms" role="group" aria-label="期間" data-wk-capsule="st-term-' + p.id + '">' + TERMS.map(function (t) { return '<button type="button" data-s="term" data-p="' + p.id + '" data-k="' + t[0] + '" aria-pressed="' + (term === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+          '<div class="st-terms" role="group" aria-label="期間" data-wk-capsule="st-term-' + p.id + '">' + TERMS.filter(function (t) { return t[0] !== 'day' || p.day > 0; }).map(function (t) { return '<button type="button" data-s="term" data-p="' + p.id + '" data-k="' + t[0] + '" aria-pressed="' + (term === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' +
           '<ul class="st-perks">' +
-            '<li><span>基礎聊天</span><b>' + lim.chat + ' 點／天</b></li>' +
+            '<li><span>基礎聊天</span><b>' + nf(lim.chat) + ' 次／天</b></li>' +
+            '<li><span>每月最高</span><b>' + nf(lim.chat * monthDays()) + ' 次</b></li>' +
             '<li' + (lim.adv ? '' : ' class="off"') + '><span>進階聊天</span><b>' + (lim.adv || '—') + '</b></li>' +
             '<li><span>多角色回覆</span><b>' + lim.multi + '</b></li>' +
             '<li><span>記憶整理</span><b>' + lim.memory + '</b></li>' +
             '<li><span>語音分鐘／AI 生圖</span><b>' + lim.voice + '／' + lim.image + '</b></li>' +
             '<li><span>自訂 API · 去廣告</span><b>' + (lim.ownApi ? '✓' : '—') + ' · ' + (lim.noAds ? '✓' : '—') + '</b></li>' +
           '</ul>' +
-          '<button type="button" class="st-buy" data-s="buy" data-kind="member" data-sku="' + p.id + ':' + term + '">' + (p.id === base ? '續費' : '開通' + p.name) + '</button></article>';
+          (term === 'day' ? '<button type="button" class="st-buy" data-s="buy" data-kind="pass" data-sku="' + p.id + '">買' + p.name + '日卡</button></article>'
+            : '<button type="button" class="st-buy" data-s="buy" data-kind="member" data-sku="' + p.id + ':' + term + '">' + (p.id === base ? '續費' : '開通' + p.name) + '</button></article>');
       }).join('') + '</div><div class="st-dots" id="stdots">' + plans.map(function (p, i) { return '<i' + (i === S.planIdx ? ' class="on"' : '') + '></i>'; }).join('') + '</div>' +
-      '<div class="st-h"><b>扣點規則</b><small></small></div>' +
-      '<div class="st-cost"><div><b>1</b><small>一句話<br>1 點</small></div><div><b>+1</b><small>超過 150 字<br>每多 250 字（最多 +3）</small></div><div><b>+1</b><small>附一張圖<br>（含遊戲搭子的截圖）</small></div></div>' +
-      '<p class="st-note">TA 自己開口（主動訊息、一起看、遊戲搭子的搭話）也算一句；選了比較長的聊天長度，一句會多算幾點（劇情模式 4 點、長篇小說 9 點）。記憶整理、多角色、社交生成各有自己的次數，不扣聊天點數。模型出錯、沒有回話的那一次會退回。<b>用自己的 API 金鑰聊天不扣任何點數。</b></p>' +
-      '<div class="st-h"><b>每天額度一覽</b><small>24 小時</small></div>' + table() +
-      '<p class="st-note">「主動訊息」目前算在基礎聊天裡；「語音分鐘」「AI 生圖」走另外的服務，這一版還沒開始計量。</p>' +
+      costHtml() +
+      '<div class="st-h"><b>收費與額度一覽</b><small>每天 0 點恢復</small></div>' + table() +
+      '<p class="st-note">每天的額度在台北時間 0 點恢復；基礎聊天每月最多＝每天額度 × ' + monthDays() + '（日卡那 24 小時的額度不算進每月）。「主動訊息」目前算在基礎聊天裡；「語音分鐘」「AI 生圖」走另外的服務，這一版還沒開始計量。</p>' +
+      availHtml() + qpackHtml() +
       lensHtml() +
       '<p class="st-note">會員是 1 元＝' + (DATA.rate || 500) + ' 虹幣。商城素材買了就永久解鎖，不會因為會員到期而失效。</p>';
     view.innerHTML = '<div>' + html + '</div>';
@@ -172,6 +193,30 @@
       }, { passive: true });
     }
   }
+  // 扣次規則：照回覆字數（表在 quota.ts 的 LEN_COST）
+  function costHtml() {
+    var c = lenCost(), prev = 0;
+    return '<div class="st-h" id="stcost"><b>' + T('quota.rule', '扣次規則') + '</b><small>' + T('quota.rule.sub', '照回覆字數') + '</small></div>' +
+      '<div class="st-cost st-cost6">' + c.map(function (r) { var h = '<div><b>' + r[1] + '</b><small>' + nf(prev + 1) + '～' + nf(r[0]) + ' 字<br>扣 ' + r[1] + ' 次</small></div>'; prev = r[0]; return h; }).join('') + '</div>' +
+      '<p class="st-note">發送前，聊天輸入區上方會顯示這個聊天長度<b>最多</b>扣幾次；回覆寫完照<b>實際字數</b>結算，多扣的退回。附一張圖多 1 次。群聊照實際生成回覆的角色數計（每個角色一則），用「多角色回覆」的次數。模型出錯、沒有回話的那一次全部退回。<b>用自己的 API 金鑰聊天不扣任何次數。</b></p>';
+  }
+  // 各等級每天實際能聊幾句（只用這一種長度時）
+  function availHtml() {
+    var L = DATA.lens || FALLBACK.lens, plans = DATA.plans;
+    return '<div class="st-h"><b>' + T('quota.avail', '每天實際可聊') + '</b><small>' + T('quota.avail.sub', '只用一種長度時') + '</small></div>' +
+      '<div class="st-table"><div class="sc"><table><thead><tr><th>聊天長度</th>' + plans.map(function (p) { return '<th style="color:' + TIERC[p.id] + '">' + p.name + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      L.map(function (l) { var pt = Math.max(1, ptsFor(l.max)); return '<tr><td>' + esc(l.name.replace(/模式$/, '')) + '<small style="display:block;color:var(--dim)">' + pt + ' 次／句</small></td>' + plans.map(function (p) { return '<td>' + nf(Math.floor(p.limits.chat / pt)) + '</td>'; }).join('') + '</tr>'; }).join('') +
+      '</tbody></table></div></div>';
+  }
+  // 額外對話包：只能用充值虹幣買，不自動購買
+  function qpackHtml() {
+    return '<div class="st-h" id="qpack"><b>' + T('quota.qpack', '額外對話包') + '</b><small>' + T('quota.qpack.sub', '只收充值虹幣') + '</small></div>' +
+      '<div class="st-list st-qpacks">' + qpacks().map(function (k) {
+        return '<div class="st-li"><div><b>' + esc(k.name) + ' · ' + nf(k.n) + ' 次</b><small>' + nf(k.rc) + ' 虹幣 · ≈ ¥' + (k.rc / (DATA.rate || 500)).toFixed(0) + ' · 每次 ' + (k.rc / k.n) + ' 虹幣</small></div>' +
+          '<button type="button" class="x" data-s="qpack" data-sku="' + k.sku + '">購買</button></div>';
+      }).join('') + '</div>' +
+      '<p class="st-note">' + T('quota.qpack.note', '每日額度用完後才會用額外對話包；跟每日額度分開記、可累積、不過期，會員到期也保留。只能用充值虹幣買（贈送虹幣不能用），不能用在語音、視訊通話；不會自動購買，每次都會先告訴你價格和剩餘。') + '</p>';
+  }
   // 聊天長度：每種長度一句多少虹幣（免費額度用完、你同意之後才扣）
   function lensHtml() {
     var L = DATA.lens || FALLBACK.lens, rate = DATA.rate || 500;
@@ -179,7 +224,8 @@
       '<div class="st-lens">' + L.map(function (l) {
         return '<div><span><b>' + esc(l.name) + '</b><small>' + l.min.toLocaleString('en-US') + '～' + l.max.toLocaleString('en-US') + ' 字 · ' + esc(l.en) + '</small></span><em><b class="num">' + l.rc + '</b> 虹幣／次<small>≈ ¥' + (l.rc / rate).toFixed(2) + '</small></em></div>';
       }).join('') +
-      '<div class="call"><span><b>AI 即時通話</b><small>建議消耗 · 這一版還沒開始計費</small></span><em><b class="num">' + (DATA.callRc || 600) + '</b> 虹幣／分鐘</em></div></div>' +
+      '<div class="call"><span><b>' + T('quota.call.voice', 'AI 語音通話') + '</b><small>付費虹幣起價 · 會員折扣待公布 · 通話目前還沒開始計費</small></span><em><b class="num">' + callRates().voice + '</b> 虹幣／分鐘起</em></div>' +
+      '<div class="call"><span><b>' + T('quota.call.video', 'AI 視訊通話') + '</b><small>付費虹幣起價 · 會員折扣待公布 · 通話目前還沒開始計費</small></span><em><b class="num">' + callRates().video + '</b> 虹幣／分鐘起</em></div></div>' +
       '<button type="button" class="st-btn" data-s="length">設定聊天長度</button>' +
       '<p class="st-note">每天的免費額度內不扣虹幣；用完之後，你同意才會改用虹幣繼續聊。每句先預扣這個長度的上限，回覆寫完照實際字數結算、多扣的退回；沒有回覆就全部退回。AI 角色不會主動催你充值或買東西。</p>';
   }
@@ -187,7 +233,8 @@
     var plans = DATA.plans;
     var cell = function (p, k) { var v = p.limits[k]; if (typeof v === 'boolean') return v ? '<td class="y">✓</td>' : '<td class="n">—</td>'; return v ? '<td>' + v + '</td>' : '<td class="n">0</td>'; };
     return '<div class="st-table"><div class="sc"><table><thead><tr><th>權益</th>' + plans.map(function (p) { return '<th style="color:' + TIERC[p.id] + '">' + p.name + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      '<tr><td>月費</td>' + plans.map(function (p) { return '<td>' + (p.month ? '¥' + p.month : '¥0') + '</td>'; }).join('') + '</tr>' +
+      [['day', '日費'], ['month', '月費'], ['quarter', '季費'], ['year', '年費']].map(function (t) { return '<tr><td>' + t[1] + '</td>' + plans.map(function (p) { return '<td>' + (p[t[0]] ? '¥' + p[t[0]] : t[0] === 'day' && p.rank ? '—' : '¥0') + '</td>'; }).join('') + '</tr>'; }).join('') +
+      '<tr><td>每月最高</td>' + plans.map(function (p) { return '<td>' + nf(p.limits.chat * monthDays()) + '</td>'; }).join('') + '</tr>' +
       ROWS.map(function (r) { return '<tr><td>' + r[1] + '</td>' + plans.map(function (p) { return cell(p, r[0]); }).join('') + '</tr>'; }).join('') +
       '<tr><td>贈送虹幣</td>' + plans.map(function () { return '<td class="n">0</td>'; }).join('') + '</tr></tbody></table></div></div>';
   }
@@ -401,6 +448,7 @@
     if (kind === 'item') { var it = item(sku); return { title: it.name, amount: it.price }; }
     if (kind === 'bundle') { var bd = (DATA.bundles || FALLBACK.bundles)[sku]; return { title: bd.title, amount: bd.price }; }
     if (kind === 'coins') { var k = pack(sku); return { title: '虹幣 ' + k.coins.toLocaleString('en-US'), amount: k.cny }; }
+    if (kind === 'pass') { var pd = plan(sku); return { title: pd.name + ' ' + pd.en + ' · 日卡（24 小時）', amount: pd.day }; }
     var pr = sku.split(':'), pp = plan(pr[0]); return { title: pp.name + ' ' + pp.en + ' · ' + { month: '月費', quarter: '季費', year: '年費' }[pr[1]], amount: pp[pr[1]] };
   }
   function pack(sku) { var l = DATA.packs || FALLBACK.packs; for (var i = 0; i < l.length; i++) if (l[i].sku === sku) return l[i]; return l[0]; }
@@ -456,7 +504,7 @@
     openSheet('<div class="st-grab"></div><h2>' + (kind === 'coins' ? '充值虹幣' : '確認購買') + '</h2><p class="sub">' + esc(pr.title) + '</p>' +
       '<div class="st-amount"><b class="num">¥' + pr.amount + '</b>' + (kind === 'coins' || kind === 'bundle' ? '' : '<span>或 ' + cost.toLocaleString('en-US') + ' 虹幣</span>') + '</div>' +
       (kind === 'bundle' ? '<div class="st-kv"><span>內容</span><b>' + esc((DATA.bundles || FALLBACK.bundles)[sku].desc) + '</b></div><div class="st-kv"><span>限購</span><b>每個帳號一次</b></div>' : '') +
-      (kind === 'bundle' ? '' : kind === 'member' ? '<div class="st-kv"><span>續費</span><b>不自動續費，到期回到免費</b></div>' : kind === 'item' ? '<div class="st-kv"><span>解鎖</span><b>永久，不因會員到期失效</b></div>' : '<div class="st-kv"><span>到帳</span><b>付款確認後到帳</b></div>') +
+      (kind === 'bundle' ? '' : kind === 'member' ? '<div class="st-kv"><span>續費</span><b>不自動續費，到期回到免費</b></div>' : kind === 'pass' ? '<div class="st-kv"><span>有效期</span><b>付款開通後 24 小時，不自動續費</b></div>' : kind === 'item' ? '<div class="st-kv"><span>解鎖</span><b>永久，不因會員到期失效</b></div>' : '<div class="st-kv"><span>到帳</span><b>付款確認後到帳</b></div>') +
       '<div class="st-h" style="margin:16px 2px 8px"><b style="font-size:18px">Pay <i>with</i></b><small>付款方式</small></div>' +
       '<div class="st-chans" role="radiogroup" aria-label="付款方式">' + list.map(function (c) {
         var m = CH[c], dis = !can(c);
@@ -734,8 +782,13 @@
     return m ? '<p class="wl-why" id="stwhy">' + esc(m) + (again ? '<button type="button" class="wl-retry in" data-s="walletretry">再試一次</button>' : '') + '</p>' : '';
   }
   function giftHtml() {
-    var w = S.wallet, gift = w && w.welcome && w.welcome.amount && !w.welcome.claimed ? w.welcome.amount : 0;
-    return gift ? '<section class="st-gift" id="stgift"><span class="gl" aria-hidden="true"></span>' + coin3d('free', 50) + '<div><small>初見新人禮</small><b>' + gift.toLocaleString('en-US') + ' 贈送虹幣</b><em>每個帳號一次，領了馬上能用</em></div><button type="button" data-s="welcome">領取</button></section>' : '';
+    var w = S.wallet, wg = w && w.welcome && w.welcome.amount && !w.welcome.claimed ? w.welcome : null;
+    if (!wg) return '';
+    var g = gift(), chats = wg.chats != null ? wg.chats : g.chats, vo = wg.voiceMin != null ? wg.voiceMin : g.voiceMin, vi = wg.videoMin != null ? wg.videoMin : g.videoMin;
+    // 新人禮「HELLO WARMTH · 初次見面」：四項列清楚；贈送虹幣不能買額外對話包
+    return '<section class="st-gift st-gift4" id="stgift"><span class="gl" aria-hidden="true"></span>' + coin3d('free', 50) + '<div><small>' + esc(wg.title || g.title) + '</small>' +
+      '<ul class="st-gl"><li><b>' + nf(wg.amount) + '</b> 贈送虹幣</li>' + (chats ? '<li><b>' + nf(chats) + '</b> 次額外對話</li>' : '') + (vo ? '<li><b>' + vo + '</b> 分鐘免費語音通話</li>' : '') + (vi ? '<li><b>' + vi + '</b> 分鐘免費視訊通話</li>' : '') + '</ul>' +
+      '<em>每個帳號一次。贈送虹幣可以用在商城、聊天等允許贈送虹幣的地方，<b>不能買額外對話包</b>（對話包只收充值虹幣）；額外對話跟對話包一樣可累積、不過期；免費通話分鐘會在通話開始計費後先扣（通話目前還沒開始計費）。</em></div><button type="button" data-s="welcome">領取</button></section>';
   }
   // 只放今天真的有的四件事（虹幣不能轉給別的帳號，所以沒有轉贈、收款）
   function actsHtml() {
@@ -832,7 +885,7 @@
   }
   function buyLabel() { var p = pack(S.pack); return '充值 ¥' + p.cny + ' · 到帳 ' + arrive(p).toLocaleString('en-US') + ' 虹幣'; }
   function renderTopup() {
-    var rate = DATA.rate || 500, welcome = DATA.welcome == null ? 3000 : DATA.welcome;
+    var rate = DATA.rate || 500, welcome = DATA.welcome == null ? 20000 : DATA.welcome;
     if (S.tasks && S.tasks.day !== ymd(Date.now())) S.tasks = null;     // 過了台北時間的午夜：昨天的任務不拿出來顯示
     var html = walletHtml() +
       starterHtml() +
@@ -840,7 +893,7 @@
       tiersHtml() +
       '<button type="button" class="st-btn pri" data-s="buy" data-kind="coins" data-sku="' + S.pack + '" style="margin-top:14px">' + esc(buyLabel()) + '</button>' +
       '<div class="st-pay">' + svg('<path d="M12 3.5l7 3v5.2c0 4.3-3 7.6-7 8.8-4-1.2-7-4.5-7-8.8V6.5z"/><path d="M9 12l2.2 2.2L15.5 10"/>') + '<span>' + payNote() + '</span></div>' +
-      '<p class="st-note" style="text-align:center">所有金額均為人民幣 · 虹幣與會員訂閱分開計算' + (welcome ? ' · 初見新人禮 ' + welcome.toLocaleString('en-US') + ' 虹幣（登入就送一次）' : '') + '</p>' +
+      '<p class="st-note" style="text-align:center">所有金額均為人民幣 · 虹幣與會員訂閱分開計算' + (welcome ? ' · ' + esc(gift().title) + '：' + welcome.toLocaleString('en-US') + ' 贈送虹幣＋' + gift().chats + ' 次額外對話＋語音、視訊各 ' + gift().voiceMin + ' 分鐘（登入就送一次）' : '') + '</p>' +
       '<div class="st-h"><b>充值與消費規則</b><small></small></div>' +
       '<ol class="st-rules"><li>1 元人民幣＝' + rate + ' 虹幣，最低充值 ¥' + ((DATA.packs || FALLBACK.packs)[0].cny) + '；虹幣永久有效。</li>' +
         '<li>首充雙倍：¥30 以上每個檔位第一次充值，基礎虹幣雙倍（不再疊加常規贈送）；之後照檔位的常規贈送。¥6 沒有首充雙倍。</li>' +
@@ -937,7 +990,7 @@
     var pay = document.querySelector('.st-pay span'); if (pay) pay.textContent = payNote();
   }
   // 消費明細：充值、扣款、退款、贈送，每一筆都看得到（贈送虹幣的部分另外標）
-  var TXK = { topup: '充值', spend: '購買', chat: '聊天', refund: '退回', grant: '營運方贈送', welcome: '初見新人禮', task: '每日任務' };
+  var TXK = { topup: '充值', spend: '購買', chat: '聊天', refund: '退回', grant: '營運方贈送', welcome: '新人禮', task: '每日任務', qpack: '額外對話包' };
   function txSheet(filter) {
     filter = filter || 'all';
     var F = [['all', '全部'], ['in', '充值'], ['out', '消費'], ['refund', '退回'], ['bonus', '贈送']];
@@ -974,7 +1027,8 @@
   // ---------- 我的 ----------
   function renderMe() {
     var html = cardSection();
-    html += '<div class="st-h"><b>Orders</b><small>我的訂單</small></div><div class="st-list" id="storders"><div class="st-empty">讀取中…</div></div>' +
+    html += '<div class="st-h" id="usage"><b>' + T('quota.usage', '用量查詢') + '</b><small>' + T('quota.usage.sub', '今天 · 本月 · 額外對話包') + '</small></div><div id="stusage"><div class="st-list"><div class="st-empty">讀取中…</div></div></div>' +
+      '<div class="st-h"><b>Orders</b><small>我的訂單</small></div><div class="st-list" id="storders"><div class="st-empty">讀取中…</div></div>' +
       '<div class="st-h"><b>Owned</b><small>已擁有的素材</small></div><div class="st-list" id="stowned"><div class="st-empty">讀取中…</div></div>' +
       '<div class="st-h"><b>餘溫官方對話</b><small></small></div>' +
       '<p class="st-note">「餘溫官方」不用自己準備金鑰，每天的點數看會員等級。已經接了自己的模型的話，可以在這裡改回官方。</p>' +
@@ -982,7 +1036,8 @@
       '<button type="button" class="st-btn" data-s="feedback">付款或會員有問題？回報給我們</button>';
     view.innerHTML = '<div>' + html + '</div>';
     mountCards();
-    if (!OF || !OF.base || !OF.signedIn) { document.getElementById('storders').innerHTML = document.getElementById('stowned').innerHTML = '<div class="st-empty">登入餘溫之後會顯示在這裡。</div>'; return; }
+    if (!OF || !OF.base || !OF.signedIn) { document.getElementById('storders').innerHTML = document.getElementById('stowned').innerHTML = document.getElementById('stusage').innerHTML = '<div class="st-empty">登入餘溫之後會顯示在這裡。</div>'; return; }
+    loadUsage();
     OF.orders().then(function (r) {
       S.owned = {}; (r.items || []).forEach(function (x) { S.owned[x.sku] = 1; }); S.coins = r.coins; keepOwned();
       var oe = document.getElementById('storders'), we = document.getElementById('stowned'); if (!oe) return;
@@ -1001,6 +1056,67 @@
           (gf ? '<button type="button" class="x' + (on ? ' paid' : '') + '" data-s="wear" data-v="' + esc(x.sku) + '">' + (on ? '拿下' : '戴上') + '</button>' : '') + '</div>'; }).join('') : '<div class="st-empty">還沒有素材。去「素材」逛逛，預覽都是免費的。</div>';
       (r.orders || []).forEach(function (o) { if ((o.status === 'pending' && o.method !== 'manual' && o.method !== 'tip') || o.status === 'review') { if (!S.watch) watchOrder(o.code, o.channel === 'alipay' || o.channel === 'wechat'); } });
     }).catch(function (e) { var oe = document.getElementById('storders'); if (oe) oe.innerHTML = '<div class="st-empty">' + esc(e && e.message ? e.message : '讀不到訂單') + '</div>'; document.getElementById('stowned').innerHTML = ''; });
+  }
+
+  // 用量查詢：今天已用／剩餘、本月累計、額外對話包、最近的扣次明細、每日虹幣花費上限
+  var SRC = { day: '每日額度', pack: '額外對話包' }, QTK = { buy: '購買', use: '使用', back: '退回', gift: '新人禮' };
+  function usageHtml(u) {
+    var t = u.today || {}, m = u.month || {}, left = Math.max(0, (t.limit || 0) - (t.used || 0));
+    var cats = u.cats || {};
+    var recent = (u.recent || []).slice(0, 15).map(function (c) {
+      return '<div class="st-li"><div><b>' + esc(cats[c.cat] || c.cat) + '</b><small>' + fmtTime(c.at) + (c.src ? ' · ' + (SRC[c.src] || c.src) : '') + '</small></div><span class="tx out">−' + nf(c.cost) + ' 次</span></div>';
+    }).join('');
+    var ptx = (u.packTx || []).slice(0, 10).map(function (x) {
+      return '<div class="st-li"><div><b>' + esc(QTK[x.kind] || x.kind) + (x.note ? ' · ' + esc(x.note) : '') + '</b><small>' + fmtTime(x.created_at) + ' · 餘 ' + nf(x.balance) + '</small></div><span class="tx ' + (x.amount > 0 ? 'in' : 'out') + '">' + (x.amount > 0 ? '+' : '−') + nf(Math.abs(x.amount)) + '</span></div>';
+    }).join('');
+    var cf = u.callFree;
+    return '<div class="st-list">' +
+      '<div class="st-li"><div><b>' + T('quota.today', '今天') + '</b><small>已用 ' + nf(t.used) + ' · 每天 0 點（台北時間）恢復</small></div><span class="amt">' + nf(left) + '<small style="display:inline;font-size:11px"> / ' + nf(t.limit) + '</small></span></div>' +
+      '<div class="st-li"><div><b>' + T('quota.month', '本月') + '</b><small>' + (m.used == null ? '後端還沒更新，暫時看不到' : '已用 ' + nf(m.used) + ' 次') + '</small></div><span class="amt">' + nf(m.limit) + '<small style="display:inline;font-size:11px"> 上限</small></span></div>' +
+      '<div class="st-li"><div><b>' + T('quota.pack', '額外對話包') + '</b><small>可累積、不過期 · 每日額度用完後才用</small></div><span class="amt">' + (u.pack == null ? '—' : nf(u.pack)) + '</span><button type="button" class="x" data-s="jumpq">補充</button></div>' +
+      (cf ? '<div class="st-li"><div><b>' + T('quota.callfree', '免費通話') + '</b><small>通話開始計費後先扣這裡（目前還沒開始計費）</small></div><span class="amt" style="font-size:14px">語音 ' + Math.floor(cf.voiceSec / 60) + ' · 視訊 ' + Math.floor(cf.videoSec / 60) + ' 分</span></div>' : '') +
+      '<div class="st-li"><div><b>' + T('quota.daycap', '每日虹幣花費上限') + '</b><small>今天用了 ' + nf(u.rcToday) + ' 虹幣（含聊天、買對話包、商城）</small></div><span class="amt" style="font-size:14px">' + (u.dayRcCap ? nf(u.dayRcCap) : '不限') + '</span><button type="button" class="x" data-s="limits">設定</button></div>' +
+      '</div>' +
+      '<div class="st-h"><b>' + T('quota.recent', '最近的扣次') + '</b><small></small></div><div class="st-list">' + (recent || '<div class="st-empty">今天還沒有扣次紀錄。</div>') + '</div>' +
+      (ptx ? '<div class="st-h"><b>對話包紀錄</b><small></small></div><div class="st-list">' + ptx + '</div>' : '') +
+      (u.ready === false ? '<p class="st-note">額外對話包還沒開放（營運方要先執行資料庫更新）。</p>' : '');
+  }
+  function loadUsage() {
+    var el = document.getElementById('stusage'); if (!el || !OF || !OF.usageInfo) return;
+    OF.usageInfo().then(function (u) { S.usage = u; var e2 = document.getElementById('stusage'); if (e2) e2.innerHTML = usageHtml(u); },
+      function (e) { var e2 = document.getElementById('stusage'); if (e2) e2.innerHTML = '<div class="st-list"><div class="st-empty">' + esc(e && e.status === 404 ? '用量查詢還沒開放（後端要先更新）。' : e && e.message ? e.message : '讀不到用量') + '</div></div>'; });
+  }
+  // 買額外對話包：先顯示價格、充值虹幣餘額、買完剩多少；按「確認購買」才扣（不會自動購買）
+  function qpackSheet(sku) {
+    if (!ready()) return;
+    var k = qpackOf(sku); if (!k) return;
+    S.qbuy = { sku: sku, ref: 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) };
+    function draw(w) {
+      var paid = w ? Number(w.paid != null ? w.paid : w.coins - (w.bonus || 0)) : null, bonus = w ? Number(w.bonus || 0) : null, enough = paid != null && paid >= k.rc;
+      return '<div class="st-grab"></div><h2>' + esc(k.name) + '</h2><p class="sub">' + nf(k.n) + ' 次額外對話 · 可累積、不過期</p>' +
+        '<div class="st-amount"><b class="num">' + nf(k.rc) + '</b><span>充值虹幣</span></div>' +
+        '<div class="st-kv"><span>充值虹幣餘額</span><b>' + (paid == null ? '讀取中…' : nf(paid)) + '</b></div>' +
+        (bonus ? '<div class="st-kv"><span>贈送虹幣（不能用來買）</span><b>' + nf(bonus) + '</b></div>' : '') +
+        '<div class="st-kv"><span>買完剩</span><b>' + (paid == null ? '—' : enough ? nf(paid - k.rc) + ' 充值虹幣' : '不夠') + '</b></div>' +
+        '<div class="st-kv"><span>對話包餘額</span><b>' + (S.q && S.q.pack != null ? nf(S.q.pack) + ' → ' + nf(S.q.pack + k.n) : '+' + nf(k.n)) + ' 次</b></div>' +
+        (enough ? '<button type="button" class="st-btn pri" data-s="qpackbuy">確認購買 · ' + nf(k.rc) + ' 充值虹幣</button>' : paid == null ? '' : '<button type="button" class="st-btn pri" data-s="tab" data-t="topup">充值虹幣不夠，去充值</button>') +
+        '<button type="button" class="st-btn" data-s="close">先不要</button>' +
+        '<p class="st-note">不能用在語音、視訊通話。每日虹幣花費上限也會算進這筆。</p>';
+    }
+    openSheet(draw(S.wallet), '購買額外對話包');
+    if (!S.wallet && OF.wallet) OF.wallet(1).then(function (w) { S.wallet = S.wallet || w; var sh = sheetWrap.querySelector('.st-sheet'); if (sh && S.qbuy && S.qbuy.sku === sku) sh.innerHTML = draw(w); }, function () {});
+  }
+  function qpackBuy(b) {
+    var o = S.qbuy; if (!o) return;
+    b.disabled = true; b.textContent = '購買中…';
+    OF.buyQpack(o.sku, o.ref).then(function (r) {
+      S.qbuy = null; closeSheet();
+      if (S.q) S.q.pack = r.pack;
+      if (S.wallet) { S.wallet.coins = r.coins; S.wallet.paid = r.paid; }
+      S.coins = r.coins;
+      toast('買好了：額外對話 +' + nf(r.n) + ' 次（現在 ' + nf(r.pack) + ' 次）');
+      if (S.tab === 'me') loadUsage();
+    }, function (e) { b.disabled = false; b.textContent = '再試一次'; toast(e && e.message ? e.message : '沒有買成功'); });
   }
 
   function keepOwned() { try { localStorage.setItem('warmth.owned', JSON.stringify(Object.keys(S.owned))); } catch (e) { /* 略過 */ } }
@@ -1052,6 +1168,9 @@
     else if (a === 'txf') txSheet(b.getAttribute('data-k'));
     else if (a === 'exchange') { closeSheet(); setTab('shop'); toast('兌換中心：主題、素材、會員都可以直接用虹幣開通'); }
     else if (a === 'limits') limitsSheet();
+    else if (a === 'qpack') qpackSheet(b.getAttribute('data-sku'));
+    else if (a === 'qpackbuy') qpackBuy(b);
+    else if (a === 'jumpq') { setTab('member'); setTimeout(function () { var t = document.getElementById('qpack'); if (t) view.scrollTo({ top: t.offsetTop - 10, behavior: 'smooth' }); }, 60); }
     else if (a === 'minor') b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true'));
     else if (a === 'limsave') {
       var mi = document.querySelector('[data-s="minor"]'), body = { minor: !!mi && mi.getAttribute('aria-checked') === 'true' };
@@ -1066,8 +1185,9 @@
       OF.welcome().then(function (r) {
         var was = { coins: S.coins, bonus: S.wallet ? S.wallet.bonus : null };
         S.coins = r.coins; if (S.wallet) { S.wallet.coins = r.coins; S.wallet.paid = r.paid; S.wallet.bonus = r.bonus; S.wallet.welcome = { amount: r.amount, claimed: true }; }
+        if (S.q && r.pack != null) S.q.pack = r.pack;
         var g = document.getElementById('stgift'); if (g) g.classList.add('got');
-        toast('領到 ' + r.amount.toLocaleString('en-US') + ' 贈送虹幣');
+        toast('領到 ' + r.amount.toLocaleString('en-US') + ' 贈送虹幣' + (r.chats ? '、' + r.chats + ' 次額外對話' : '') + (r.voiceMin || r.videoMin ? '、語音／視訊通話各 ' + (r.voiceMin || 0) + '／' + (r.videoMin || 0) + ' 分鐘' : ''));
         setTimeout(function () { if (S.tab !== 'topup') return; var y = view.scrollTop; renderTopupSoft(); view.scrollTop = y; coinPop(r.amount, was); loadWallet(true); }, 900);
       }, function (e) { b.disabled = false; b.textContent = '領取'; toast(e && e.message ? e.message : '沒有領到'); });
     }
@@ -1114,7 +1234,8 @@
   loadName();
   var itemHash = /item=([\w-]+)/.exec(location.hash || '');
   // 商城和虹幣錢包合成一個「錢包」App（會員、素材、錢包、我的四個分頁），標題不再跟著分頁換
-  setTab(itemHash ? 'shop' : /topup|wallet/.test(location.hash) || ret ? 'topup' : 'member');
+  setTab(itemHash ? 'shop' : /topup|wallet/.test(location.hash) || ret ? 'topup' : /usage/.test(location.hash) ? 'me' : 'member');
+  if (/qpack/.test(location.hash)) setTimeout(function () { var t = document.getElementById('qpack'); if (t) view.scrollTo({ top: t.offsetTop - 10 }); }, 120);
   if (itemHash && item(itemHash[1])) setTimeout(function () { openItem(itemHash[1]); }, 250);
   if (ret && OF && OF.signedIn) {
     if (ret.ok) { toast('付款完成，確認中…'); watchOrder(ret.code); }

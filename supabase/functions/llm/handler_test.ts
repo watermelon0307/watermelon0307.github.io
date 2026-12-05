@@ -1,0 +1,158 @@
+// llm 函式（新版對話額度、額外對話包、新人禮）的路由測試：不連網、不用真的 Supabase。
+//   node supabase/functions/llm/handler_test.ts      （Node 22.6 以上，直接跑 TypeScript）
+// 用假的 PostgREST／Auth／上游模型，檢查函式送給資料庫的參數與回給 App 的內容。SQL 本身沒有在這裡跑。
+import assert from "node:assert/strict";
+import { makeHandler } from "./index.ts";
+
+type Call = { fn: string; args: any };
+function setup(opts: { rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string } = {}) {
+  const calls: Call[] = [];
+  const env: Record<string, string> = {
+    SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon",
+    WARMTH_LLM_BASE: "https://llm.test/v1", WARMTH_LLM_KEY: "k", WARMTH_MODEL_BASIC: "basic", WARMTH_ADMIN_TOKEN: "",
+  };
+  const fx = (async (url: string, init: any = {}) => {
+    const u = new URL(String(url));
+    if (u.pathname === "/auth/v1/user") return new Response(JSON.stringify({ id: "11111111-2222-3333-4444-555555555555", email: "a@b.c" }));
+    if (u.pathname.startsWith("/rest/v1/rpc/")) {
+      const fn = u.pathname.slice("/rest/v1/rpc/".length), args = JSON.parse(init.body || "{}");
+      calls.push({ fn, args });
+      const h = opts.rpc && opts.rpc[fn];
+      if (!h) return new Response("not found", { status: 404 });
+      return new Response(JSON.stringify(h(args)));
+    }
+    if (u.pathname.startsWith("/rest/v1/")) {
+      const t = u.pathname.slice("/rest/v1/".length);
+      if (opts.tables && t in opts.tables) return new Response(JSON.stringify(opts.tables[t]));
+      return new Response("[]");
+    }
+    if (u.host === "llm.test") {
+      const content = opts.reply ?? "嗨";
+      return new Response(JSON.stringify({ choices: [{ message: { role: "assistant", content } }] }), { headers: { "content-type": "application/json" } });
+    }
+    return new Response("?", { status: 599 });
+  }) as unknown as typeof fetch;
+  const h = makeHandler({ get: (k: string) => env[k] }, fx);
+  const call = (method: string, path: string, body?: unknown) => h(new Request("https://x.test/functions/v1/llm" + path, {
+    method, headers: { authorization: "Bearer tok", "content-type": "application/json", origin: "https://watermelon0307.github.io" }, body: body === undefined ? undefined : JSON.stringify(body),
+  }));
+  return { calls, call };
+}
+const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", content: "早安" }], warmth: { k: "chat", len, id } });
+
+// /plans：新的表都在
+{
+  const { call } = setup();
+  const j: any = await (await call("GET", "/plans")).json();
+  assert.equal(j.qpacks.length, 7);
+  assert.deepEqual(j.callRates, { voice: 350, video: 550 });
+  assert.equal(j.welcome, 20000);
+  assert.deepEqual({ ...j.welcomeGift }, { title: "HELLO WARMTH · 初次見面", amount: 20000, chats: 30, voiceMin: 1, videoMin: 1 });
+  const lite = j.plans.find((p: any) => p.id === "lite");
+  assert.equal(lite.limits.chat, 100);
+  assert.equal(lite.day, 3.9);
+  assert.equal(j.lens.at(-1).id, "epic");
+}
+
+// 聊天：劇情模式（上限 2000 字）先扣 5 次，寫了 250 字 → 結算 1 次（退 4）
+{
+  const { calls, call } = setup({
+    rpc: {
+      warmth_consume2: (a) => ({ ok: true, src: "day", used: 5, month: 5, pack: 0 }),
+      warmth_settle: (a) => ({ ok: true, back: 5 - a.p_cost, cost: a.p_cost }),
+    },
+    reply: "好".repeat(250),
+  });
+  const r = await call("POST", "/v1/chat/completions", chatBody("story", "m1"));
+  assert.equal(r.status, 200);
+  const c = calls.find((x) => x.fn === "warmth_consume2")!;
+  assert.equal(c.args.p_cost, 5);
+  assert.equal(c.args.p_limit, 50);
+  assert.equal(c.args.p_month_limit, 1500);
+  assert.match(c.args.p_month_prefix, /^d:\d{4}-\d{2}-$/);
+  assert.equal(c.args.p_pack, true);
+  const s = calls.find((x) => x.fn === "warmth_settle")!;
+  assert.equal(s.args.p_cost, 1);
+  assert.equal(r.headers.get("x-warmth-cost"), "1");
+  assert.equal(r.headers.get("x-warmth-used"), "1");
+}
+
+// 通話不能用額外對話包
+{
+  const { calls, call } = setup({ rpc: { warmth_consume2: () => ({ ok: true, src: "day", used: 1, month: 1, pack: 0 }) } });
+  await call("POST", "/v1/chat/completions", { messages: [{ role: "user", content: "喂" }], warmth: { k: "call", id: "c1" } });
+  assert.equal(calls.find((x) => x.fn === "warmth_consume2")!.args.p_pack, false);
+}
+
+// 額度用完（每日、對話包都沒有）→ 402，訊息提到額外對話包
+{
+  const { call } = setup({ rpc: { warmth_consume2: () => ({ ok: false, used: 50, month: 50, pack: 0 }) } });
+  const r = await call("POST", "/v1/chat/completions", chatBody("daily", "m2"));
+  assert.equal(r.status, 402);
+  const j: any = await r.json();
+  assert.match(j.error.message, /額外對話包/);
+  assert.equal(j.warmth.pack, 0);
+}
+
+// 還沒執行 20261213：退回舊的 warmth_consume，不結算
+{
+  const { calls, call } = setup({ rpc: { warmth_consume: () => ({ ok: true, used: 3 }) } });
+  const r = await call("POST", "/v1/chat/completions", chatBody("detailed", "m3"));
+  assert.equal(r.status, 200);
+  assert.ok(calls.some((x) => x.fn === "warmth_consume"));
+  assert.ok(!calls.some((x) => x.fn === "warmth_settle"));
+}
+
+// 買額外對話包
+{
+  const { calls, call } = setup({ rpc: { warmth_qpack_buy: (a) => ({ ok: true, coins: 7000, paid: 5000, pack: a.p_n }) } });
+  const r = await call("POST", "/qpack/buy", { sku: "q100", ref: "abc" });
+  assert.equal(r.status, 200);
+  const a = calls.find((x) => x.fn === "warmth_qpack_buy")!.args;
+  assert.equal(a.p_n, 100); assert.equal(a.p_rc, 3000); assert.equal(a.p_ref, "qp:abc");
+  const j: any = await r.json();
+  assert.equal(j.pack, 100);
+}
+{
+  const { call } = setup({ rpc: { warmth_qpack_buy: () => ({ ok: false, coins: 20000, paid: 0, need: 1500 }) } });
+  const r = await call("POST", "/qpack/buy", { sku: "q50", ref: "x" });
+  assert.equal(r.status, 402);
+  assert.match(((await r.json()) as any).error, /贈送虹幣不能買/);
+  const r2 = await call("POST", "/qpack/buy", { sku: "nope" });
+  assert.equal(r2.status, 400);
+}
+
+// 新人禮：送 20,000 贈送虹幣、30 次對話、語音／視訊各 60 秒
+{
+  const { calls, call } = setup({
+    rpc: { warmth_welcome2: () => ({ ok: true, coins: 20000, pack: 30 }), warmth_claim_guard: () => ({ ok: true }) },
+    tables: { warmth_wallets: [{ coins: 20000, bonus: 20000 }] },
+  });
+  const r = await call("POST", "/welcome", {});
+  assert.equal(r.status, 200);
+  const a = calls.find((x) => x.fn === "warmth_welcome2")!.args;
+  assert.deepEqual([a.p_amount, a.p_chats, a.p_voice_sec, a.p_video_sec], [20000, 30, 60, 60]);
+  const j: any = await r.json();
+  assert.equal(j.chats, 30); assert.equal(j.pack, 30);
+}
+// 新人禮：還沒執行遷移 → 503，不會只送一半
+{
+  const { call } = setup({ rpc: { warmth_claim_guard: () => ({ ok: true }) } });
+  const r = await call("POST", "/welcome", {});
+  assert.equal(r.status, 503);
+}
+
+// 用量查詢
+{
+  const { call } = setup({
+    rpc: { warmth_usage_month: () => ({ chat: 420 }) },
+    tables: { warmth_qpacks: [{ balance: 30 }], warmth_usage: [{ cat: "chat", used: 12 }], warmth_charges: [{ cat: "chat", cost: 2, at: "2026-12-05T01:00:00Z", src: "day" }], warmth_call_free: [{ voice_sec: 60, video_sec: 60 }] },
+  });
+  const j: any = await (await call("GET", "/usage")).json();
+  assert.equal(j.today.used, 12); assert.equal(j.today.limit, 50);
+  assert.equal(j.month.used, 420); assert.equal(j.month.limit, 1500);
+  assert.equal(j.pack, 30); assert.equal(j.recent.length, 1);
+  assert.deepEqual(j.callFree, { voiceSec: 60, videoSec: 60 });
+}
+
+console.log("handler_test ok");

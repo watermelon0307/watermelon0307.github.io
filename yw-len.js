@@ -1,5 +1,6 @@
 /* 聊天長度與用虹幣聊天（主畫面最上層）
-   - 聊天長度：7 種（極簡 30 虹幣／次 … 長篇小說 600），存在 localStorage 的 warmth.len；用「餘溫官方」聊天時才生效。
+   - 聊天長度：8 種（極簡 30 虹幣／次 … 超長篇 1,200），存在 localStorage 的 warmth.len；用「餘溫官方」聊天時才生效。
+   - 免費額度照回覆字數扣次數（PTS，跟 supabase/functions/llm/quota.ts 的 LEN_COST 一樣）：發送前顯示預估，寫完照實際字數結算。
    - 免費額度內不扣虹幣；用完之後，後端回 402＋價格，這裡跳出確認：你同意才用虹幣繼續（成功後自動把這句重送一次）。
    - 設定：「顯示每次對話的虹幣消耗」「超出免費額度時確認扣費」（預設都開；關掉確認＝用完額度直接扣虹幣）。
    - window.YWLen：get()、set(id)、sheet()（聊天長度面板）、ask(offer)（確認視窗，回傳 Promise<'once'|'auto'|false>）、modeFor()（這次請求要帶的 pay）、toast(rc, coins) */
@@ -14,8 +15,14 @@
     { id: 'detailed', name: '細膩模式', en: 'DETAILED', min: 301, max: 600, rc: 90, d: '更多情緒與細節描寫' },
     { id: 'immersive', name: '沉浸模式', en: 'IMMERSIVE', min: 601, max: 1000, rc: 150, d: '場景、動作、心理都寫出來' },
     { id: 'story', name: '劇情模式', en: 'STORY', min: 1001, max: 2000, rc: 300, d: '推進劇情的長篇回應' },
-    { id: 'novel', name: '長篇小說', en: 'NOVEL', min: 2001, max: 4000, rc: 600, d: '小說章節等級的篇幅' }
+    { id: 'novel', name: '長篇小說', en: 'NOVEL', min: 2001, max: 4000, rc: 600, d: '小說章節等級的篇幅' },
+    { id: 'epic', name: '超長篇模式', en: 'EPIC', min: 4001, max: 8000, rc: 1200, d: '一次寫完一整段長篇章節' }
   ];
+  // 回覆字數 → 扣幾次（上限含）；後端 quota.ts 的 LEN_COST 一樣
+  var PTS = [[300, 1], [600, 2], [1000, 3], [2000, 5], [4000, 10], [8000, 20]];
+  function ptsFor(chars) { if (!(chars > 0)) return 0; for (var i = 0; i < PTS.length; i++) if (chars <= PTS[i][0]) return PTS[i][1]; return PTS[PTS.length - 1][1]; }
+  function pts(l) { return Math.max(1, ptsFor((l && l.max) || 300)); }
+  var LAST = LENS.length - 1;
   var RATE = 500;
   function ls(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
   function lset(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 略過 */ } }
@@ -82,23 +89,22 @@
   }
   function close() { var e = document.getElementById('ywl'); if (e) e.remove(); }
   var lineIc = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 7h14M5 12h10M5 17h6"/></svg>';
-  var LINES = [1, 2, 3, 5, 7, 9, 12];   // 預覽氣泡每一檔畫幾行（只是示意，不是實際行數）
+  var LINES = [1, 2, 3, 5, 7, 9, 11, 12];   // 預覽氣泡每一檔畫幾行（只是示意，不是實際行數）
 
   // ---------- 聊天長度面板：玻璃量尺 ----------
   function sheet() {
     var pick = get();
     var el = mount('<h2><span class="ic">' + lineIc + '</span><span>聊天長度<small>REPLY LENGTH</small></span></h2>' +
       '<div class="pv"><div class="who"><i></i>TA 的回覆（示意）</div><div class="bub" id="ywlbub">' + new Array(13).join('<b></b>') + '</div>' +
-      '<div class="nm"><b id="ywlnm"></b><span id="ywlrg"></span></div><div class="pill"><span class="rc"><b id="ywlrc"></b>用虹幣聊時每句最多</span><span><b id="ywlpt"></b>免費額度內每句扣</span></div></div>' +
-      '<div class="sl" id="ywlsl"><div class="tr"></div><div class="fl"></div>' + LENS.map(function (l, i) { return '<i class="nt" style="left:' + (i / 6 * 100) + '%"></i>'; }).join('') + '<div class="th"></div><input type="range" min="0" max="6" step="1" aria-label="聊天長度" id="ywlin"></div>' +
-      '<div class="names" id="ywlnames">' + LENS.map(function (l, i) { return '<span data-i="' + i + '" style="left:' + (i / 6 * 100) + '%">' + l.name.replace(/模式$/, '').replace('長篇小說', '長篇') + '</span>'; }).join('') + '</div>' +
+      '<div class="nm"><b id="ywlnm"></b><span id="ywlrg"></span></div><div class="pill"><span class="rc"><b id="ywlrc"></b>用虹幣聊時每句最多</span><span><b id="ywlpt"></b>額度內每句最多扣</span></div></div>' +
+      '<div class="sl" id="ywlsl"><div class="tr"></div><div class="fl"></div>' + LENS.map(function (l, i) { return '<i class="nt" style="left:' + (i / LAST * 100) + '%"></i>'; }).join('') + '<div class="th"></div><input type="range" min="0" max="' + LAST + '" step="1" aria-label="聊天長度" id="ywlin"></div>' +
+      '<div class="names" id="ywlnames">' + LENS.map(function (l, i) { return '<span data-i="' + i + '" style="left:' + (i / LAST * 100) + '%">' + l.name.replace(/模式$/, '').replace('長篇小說', '長篇').replace('超長篇', '超長') + '</span>'; }).join('') + '</div>' +
       '<div class="clr" role="radiogroup" aria-label="主題色"><span>主題色</span>' + Object.keys(CLR).map(function (k) { return '<button type="button" role="radio" aria-label="' + CLR[k][0] + '" aria-checked="' + (color() === k) + '" data-l="clr" data-c="' + k + '" style="--c1:' + CLR[k][1] + ';--c2:' + CLR[k][2] + ';--cg:' + CLR[k][3] + '"></button>'; }).join('') + '</div>' +
       '<button type="button" class="tg" role="switch" aria-checked="' + showOn() + '" data-l="tg" data-k="' + SK + '"><span>顯示每次對話的虹幣消耗</span><i></i></button>' +
       '<button type="button" class="tg" role="switch" aria-checked="' + confirmOn() + '" data-l="tg" data-k="' + CK + '"><span>超出免費額度時確認扣費</span><i></i></button>' +
       '<div class="ft"><button type="button" class="bt" data-l="apply" id="ywlap"></button></div>' +
-      '<p class="note">免費額度內<b>不扣虹幣</b>；用完之後' + (confirmOn() ? '會先問你，同意才用虹幣繼續聊' : '會直接用虹幣繼續聊（你關掉了確認）') + '。先預扣上限，寫完照<b>實際字數</b>結算、多的退回，失敗全退。用自己的 API 金鑰聊天不受影響。</p>');
+      '<p class="note">額度內<b>不扣虹幣</b>，照回覆字數扣次數：300 字內 1 次、600 字 2、1,000 字 3、2,000 字 5、4,000 字 10、8,000 字 20（先預扣這個長度的上限，寫完照實際字數退回多扣的）。每日額度用完會先用額外對話包；都用完後用完之後' + (confirmOn() ? '會先問你，同意才用虹幣繼續聊' : '會直接用虹幣繼續聊（你關掉了確認）') + '。失敗全退。用自己的 API 金鑰聊天不受影響。</p>');
     var inp = el.querySelector('#ywlin');
-    function pts(l) { return Math.max(1, Math.round(l.rc / 70)); }
     function draw() {
       var cur = by(pick), i = LENS.indexOf(cur), n = LINES[i], bs = el.querySelectorAll('#ywlbub b');
       inp.value = i;
@@ -106,8 +112,8 @@
       el.querySelector('#ywlnm').textContent = cur.name;
       el.querySelector('#ywlrg').textContent = num(cur.min) + '～' + num(cur.max) + ' 字';
       el.querySelector('#ywlrc').textContent = cur.rc + ' 虹幣';
-      el.querySelector('#ywlpt').textContent = pts(cur) + ' 點';
-      var sl = el.querySelector('#ywlsl'); sl.style.setProperty('--x', (i / 6 * 100) + '%'); sl.style.setProperty('--w', (i / 6 * 100) + '%');
+      el.querySelector('#ywlpt').textContent = pts(cur) + ' 次';
+      var sl = el.querySelector('#ywlsl'); sl.style.setProperty('--x', (i / LAST * 100) + '%'); sl.style.setProperty('--w', (i / LAST * 100) + '%');
       Array.prototype.forEach.call(el.querySelectorAll('.nt'), function (d, k) { d.className = 'nt' + (k <= i ? ' on' : ''); });
       Array.prototype.forEach.call(el.querySelectorAll('#ywlnames span'), function (d, k) { d.className = k === i ? 'on' : ''; });
       var ap = el.querySelector('#ywlap'), applied = pick === get(); ap.disabled = applied; ap.textContent = applied ? '目前使用中' : '套用「' + cur.name + '」';
@@ -136,7 +142,7 @@
         '<div class="kv"><span>目前虹幣餘額</span><b style="color:' + (enough ? '#FFE3A3' : '#FFB3AA') + '">' + num(coins) + '</b></div>' +
         (enough ? '<button type="button" class="bt p" data-l="once">用 ' + l.rc + ' 虹幣繼續聊這句</button><button type="button" class="bt w" data-l="auto">這次開啟期間都自動用虹幣</button>'
           : '<p class="note"><b>虹幣不夠</b>：可以先充值，或換短一點的聊天長度。</p><button type="button" class="bt p" data-l="topup">去充值</button><button type="button" class="bt w" data-l="len">換聊天長度</button>') +
-        '<button type="button" class="bt w" data-l="shop">開通會員，聊更多</button><button type="button" class="bt w" data-l="no">先不要</button>' +
+        '<button type="button" class="bt w" data-l="qpack">買額外對話包（充值虹幣）</button><button type="button" class="bt w" data-l="shop">開通會員，聊更多</button><button type="button" class="bt w" data-l="no">先不要</button>' +
         '<p class="note">先預扣上限，寫完照<b>實際字數</b>結算、多的退回；生成失敗全退。不會自動充值。</p>', 'dlg');
       var done = false;
       function fin(v) { if (done) return; done = true; close(); resolve(v); }
@@ -147,6 +153,7 @@
         else if (a === 'auto') { try { sessionStorage.setItem('warmth.len.auto', '1'); } catch (er) { /* 略過 */ } fin('auto'); }
         else if (a === 'topup') { fin(false); go('os/Store.html#topup'); }
         else if (a === 'shop') { fin(false); go('os/Store.html'); }
+        else if (a === 'qpack') { fin(false); go('os/Store.html#qpack'); }
         else if (a === 'len') { fin(false); sheet(); }
       });
     });
@@ -155,5 +162,7 @@
   function modeFor() { try { if (sessionStorage.getItem('warmth.len.auto') === '1') return 'auto'; } catch (e) { /* 略過 */ } return confirmOn() ? '' : 'auto'; }
   // 這句用虹幣聊完了：實際收了多少
   function paid(rc, coins) { if (showOn()) toast('這句用了 ' + num(rc) + ' 虹幣' + (coins != null && coins !== '' ? '，剩 ' + num(coins) : '')); emit('yw-len-paid', { rc: rc, coins: coins }); }
-  window.YWLen = { lens: LENS, get: get, set: function (id) { lset(LK, by(id).id); emit('yw-len-change', { id: by(id).id }); }, by: by, sheet: sheet, ask: ask, modeFor: modeFor, paid: paid, confirmOn: confirmOn, showOn: showOn };
+  // 發送前預估：選的長度最多扣幾次（實際照字數結算）
+  function estimate(id) { var l = by(id || get()); return { id: l.id, name: l.name, pts: pts(l), max: l.max, rc: l.rc }; }
+  window.YWLen = { lens: LENS, pts: pts, ptsFor: ptsFor, estimate: estimate, get: get, set: function (id) { lset(LK, by(id).id); emit('yw-len-change', { id: by(id).id }); }, by: by, sheet: sheet, ask: ask, modeFor: modeFor, paid: paid, confirmOn: confirmOn, showOn: showOn };
 })();
