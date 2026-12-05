@@ -33,6 +33,7 @@
 - `Abyss.html`＋`abyss-bridge.js`／`abyss-music.mp3`／`abyss-vapor.mp3`：夢境主畫面（使用者提供的開場與動態桌面，有兩種主題：深藍夢境＝月光湖面、
   蒸汽夢境＝薰衣草蒸汽波、復古視窗與自己的開場音樂；主題存在 `abyss.settings.theme`，用 `/home/claude/tools/build_dream.py` 從原檔產生，從原檔改了這幾處：
   儲存鍵改成 `abyss.*`、跳過它的示範登入與「連結 AI」步驟、Dock 的設定改開 WARMTH 設定、光暈與光粒亮度壓低）。
+  開場音樂五首都只有這一份：`abyss-music`／`abyss-vapor`／`abyss-christmas`／`abyss-valentine`／`abyss-gothic`（.mp3），登入前的開場（`intro/index.html`）也讀這裡的（`../os/abyss-*.mp3`），intro/ 底下不再放一份。
   `abyss-bridge.js` 把它接上 WARMTH：暱稱、真的預設模型與角色、圖示／Dock 打開真的畫面（電話＝主畫面的電話）、被蓋住時暫停繪製與聲音。
   可以在 設定 → 動效、靈動島與主畫面 設成主畫面（localStorage `warmth.os.home` = `abyss`，再加上主題）；第一次播完整開場，之後只播短版。
   以前選過深藍夢境、沒有主題設定的人維持深藍夢境（新版原檔預設是蒸汽夢境）。
