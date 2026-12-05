@@ -141,6 +141,7 @@ npx supabase functions deploy llm --project-ref lsgxrixqabdtlabjqyuz --no-verify
 - **回報**：使用者的錯誤回報與建議（看截圖、診斷資訊），寫回覆、改狀態；回覆會出現在使用者的「我的回報」。
 - **收款碼**：上傳打賞用的收款碼。
 - **送禮**：送會員（天數）、日卡、虹幣、素材給某個帳號（用郵箱）。
+- **角色庫審核**：玩家上傳到社群角色庫的角色，通過、不通過（寫原因）、下架；被檢舉的另有一個分頁（`/admin/lib`、`/admin/lib/counts`、`/admin/lib/review`，見 `docs/community-library.md`）。
 - 上面的數字：待確認、新的回報、今天收入、近 30 天收入、帳號數、各等級會員、有效日卡、使用者手上的虹幣。
 
 一樣可以用指令（`curl … /admin/fulfill`、`/admin/grant`），格式見下面。

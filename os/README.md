@@ -475,3 +475,14 @@ YWLive2D.look(characterId, { props: { glasses: 'off' }, lean: false });         
 - **AI 的用量**：TA 寫邀請、整理聊天、改寫回憶、布置、挑情頭時才問模型，每個角色每天各有上限（邀請全部一天 1 次、存回憶 2、改寫 3、布置 3、挑情頭 2），用完或沒有模型（示範回覆、官方服務還沒好）時用本機規則，功能照樣能用。
 - **後端**：`index.app.js` 的「情侶空間（Couple Space）」一段（`ywCoupleApi`，四張表 `couple_spaces`／`couple_invites`／`couple_memories`／`couple_stickers`）。在一起的角色，人設裡會多一句「你們有情侶空間」（只在一對一聊天）。
 - 主畫面圖示交給主畫面那邊加（`os/Home.dc.html` 這次沒動）。
+
+## 2026-12 新增（社群角色庫：上傳與審核）
+
+- 角色庫（`Library.html`）多了「社群」分頁：玩家上傳、營運審核通過的角色。`library.js` 只加了分頁與幾個掛鉤（`CM()`、共用的 `sheet()`、`window.WarmthLibrary`），
+  社群的畫面全在 `library-community.js`／`.css`；`char-card.js` 做公開版角色卡（白名單、把使用者的名字換成「你」）、分級（`rate()`）、文字檢查、頭像壓縮；
+  `char-lib.js`（`WarmthCharLib`）直接跟 Supabase 的 `warmth_char_library` 說話，沒登入也能讀上架中的。網址 `Library.html#community`／`#mine`／`#upload` 直接進社群、我的上傳、上傳。
+- 「認識 TA」用 `WarmthCard.importBody()` 再過一次白名單，`POST /api/characters` 建一位新的角色（頭像先存成本機的 `/uploads/`），然後開聊天。
+  `BS()` 會丟掉 `communitySource`，所以「社群 id → 本機角色」記在 `localStorage` 的 `warmth.library.community.met`（每個身分一份）；從社群認識的角色不能再上傳。
+- 外殼把關掉的角色庫留在背景，再打開時（`wos:unpark`）社群會重新讀一次（可能換了帳號、有新的審核結果）。
+- 聊天列表的「角色庫」按鈕（`char-lib-ui.js`）現在直接打開 `Library.html#community`；角色創建的「開放到角色庫」改成提示去角色庫上傳（要預覽、勾聲明、經過審核）。
+- 規則、公開與不公開的欄位、審核流程、資料表與權限：`docs/community-library.md`。營運審核在 `ops/` 的「角色庫審核」（`ops/ops-lib.js`）。

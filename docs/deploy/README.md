@@ -47,6 +47,8 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
    跑完看摘要：會列出「後端設定」有沒有齊、遷移會套用哪些、每支函式部署後有沒有回應。dry-run 不會改資料庫。
 2. 確認遷移清單沒問題，再跑一次，`migrations` 選 **apply**（`functions` 可以填 `none`）。
 
+社群角色庫（`20261215_warmth_community_library.sql`）套用後，`llm` 也要重新部署一次（`functions` 填 `llm`），營運後台的「角色庫審核」才讀得到；說明見 [`docs/community-library.md`](../community-library.md)。
+
 所有遷移都寫成可以重複執行（`if not exists`、`create or replace`、`drop policy if exists`），
 所以就算以前在 SQL Editor 手動貼過其中幾份，再套用一次也不會壞資料。
 
