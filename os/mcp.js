@@ -137,7 +137,7 @@
      MCP 不會告訴我們「這是付款」，所以照名字、說明和 annotations 分類。
      認不出來的一律當成要確認的那一類，不會因為看不懂就放行。 */
   var RULES = [
-    ['pay', /pay|payment|checkout|charge|refund|billing|付款|支付|結算|结算|退款/i],
+    ['pay', /pay|payment|checkout|charge|refund|billing|red_?packet|付款|支付|結算|结算|退款|紅包|红包|轉帳|转账/i],
     ['order', /order|submit|book|reserve|purchase|buy|hail|ride|下單|下单|訂單|订单|預訂|预订|叫車|叫车|購買|购买/i],
     ['post', /\b(post|publish|send|reply|share|tweet|broadcast)\b|send_message|發布|发布|發文|发帖|發送|发送|發私訊|发私信|留言/i],
     ['cart', /cart|basket|加入購物車|加入购物车|購物車|购物车/i],
@@ -146,18 +146,32 @@
     // 名字開頭就是在「動自己帳號裡的東西」：收藏、紅心、追蹤。不花錢，但會真的寫進去，所以要你先開權限
     ['cart', /^(add|put|save|star|like|unlike|fav|favorite|unfavorite|collect|subscribe|unsubscribe|follow|unfollow|insert)[_\-]/i],
     ['read', /profile|account|history|favorite|collection|inbox|login|session|帳號|帐号|收藏|歷史|历史|我的|登入|登录/i],
+    ['read', /friend|contact|group_member|member_list|chat|context|好友|聯絡人|联系人|群成員|群成员|聊天|消息|訊息/i],   // 聊天軟體裡的好友、群、對話：是你帳號裡的東西，不是公開資訊
     ['search', /search|find|query|lookup|list|get|read|fetch|搜尋|搜索|查詢|查询|列表/i]
   ];
   // 名字開頭就寫明是在「讀」的
-  var READV = /^(get|list|read|fetch|search|find|query|lookup|check|show|view|describe)[_\-\s]/i;
+  // wait_for_reply、poll_…：等對方的新訊息；screenshot_chat：截聊天畫面。都只是讀
+  var READV = /^(get|list|read|fetch|search|find|query|lookup|check|show|view|describe|wait|poll|screenshot)[_\-\s]/i;
   // 名字就寫明在找公開的東西：說明裡提到「收藏」只是在講用途，不是說它會碰你的帳號
   var PUBV = /^(search|find|query|lookup|browse|discover)[_\-\s]/i;
-  var MINE = /profile|account|history|favorite|collection|inbox|login|session|status|帳號|帐号|收藏|歷史|历史|我的|登入|登录|私訊|私信|會話|会话|訂單|订单/i;
+  var MINE = /profile|account|history|favorite|collection|inbox|login|session|status|friend|contact|group|member|chat|message|帳號|帐号|收藏|歷史|历史|我的|登入|登录|私訊|私信|會話|会话|訂單|订单|好友|聯絡人|联系人|群|聊天|消息|訊息/i;
   var MONEY = /pay|payment|checkout|order|purchase|buy|refund|付款|支付|下單|下单|結算|结算|購買|购买|退款/i;
+  // 名字就寫明是「傳出去」的：send_…、…_send_…、recall_…（收回訊息）、排程傳訊息。
+  // 微信、QQ 的傳文字／圖片／語音／檔案、群公告、收回都在這裡：一律算「發文與傳訊息」，每一次都要你點頭。
+  var POSTN = /^(send|recall|retract|forward|broadcast)[_\-]|[_\-](send|recall)[_\-]|^schedule[_\-]\w*(message|msg)/i;
+  // 群組管理：禁言、解除禁言、踢人、改群名片。別人看得到，也動到別人：算「發文與傳訊息」，每一次都要你點頭，確認時寫出對象
+  var MODN = /^(kick|mute|unmute|ban|unban|set_member_card|set_group_card|set_group_admin|set_admin|remove_member)([_\-]|$)/i;
+  // 只有你自己能按的：登入、登出、掃碼，與 QQ 那台的「喚醒規則」「定時器」（會在你電腦上自己動起來）。
+  // 角色一律不能用（再怎麼設都是 L0）；你自己在萬物互聯裡用，也每一次都要你確認。
+  var USERN = /^(login|logout|log_out|sign_?in|sign_?out)([_\-]|$)|qr_?code|(^|[_\-])(wake|timers?)([_\-]|$)/i;
+  function userOnly(t) { return USERN.test(String((t && t.name) || '')); }
+  function moderate(t) { return MODN.test(String((t && t.name) || '')); }
   function needOf(t) {
     var a = (t && t.annotations) || {};
     var nm = String((t && t.name) || '');
     var s = nm + ' ' + String((t && t.description) || '');
+    if (MODN.test(nm)) return 'post';
+    if (POSTN.test(nm)) return RULES[0][1].test(s) ? 'pay' : 'post';   // 傳紅包、轉帳：照付款算
     // get_video_comments、read_messages 這種：名字就是在讀，說明裡出現「評論」「私信」不代表它會發出去。
     // 對方自己說它會改東西（readOnlyHint === false），或沾到錢，就不走這條捷徑。
     if (READV.test(nm) && !MONEY.test(s)) {
@@ -189,7 +203,7 @@
     { k: 'plan', n: '建立行程', d: '新增日曆及待辦', risk: 1 },
     { k: 'order', n: '提交訂單', d: '每次下單前都要你確認', risk: 2 },
     { k: 'pay', n: '付款操作', d: '每次付款前都要你確認', risk: 2 },
-    { k: 'post', n: '公開發文', d: '每次發布前都要你確認', risk: 2 }
+    { k: 'post', n: '發文與傳訊息', d: '發文、留言、傳訊息、群組管理，每次都要你確認', risk: 2 }
   ];
   var ALWAYS = { order: 1, pay: 1, post: 1 };                  // 開了也還是每次都要確認
   var DEFP = { search: 1, read: 1 };                           // 預設只開這兩項唯讀的
@@ -213,6 +227,47 @@
       return { ok: false, need: need, confirm: false, why: '還沒開放「' + (it ? it.n : need) + '」這項權限' };
     }
     return { ok: true, need: need, confirm: !!ALWAYS[need], why: '' };
+  }
+
+  /* ---------- 固定參數 ----------
+     有些社群 Server 的工具預設會「一直等」：QQ 的 send_message 傳完會等對方回（wait_reply 預設 True、不設上限），
+     微信 iLink 那台的 get_messages 帶 wait=true 會等到有新訊息（最久七天）。角色叫它的時候不能讓轉送卡住，
+     所以照工具自己的參數表把這幾個參數固定成「不等／等一下就好」，不管那台 Server 是怎麼加進來的。 */
+  var FIX = [
+    { tool: /^send_message$/, prop: 'wait_reply', why: '不等對方回覆', set: function () { return { wait_reply: false }; } },
+    { tool: /^get_messages$/, prop: 'wait', why: '不長時間等新訊息', set: function (sc) { var o = { wait: false }; if (sc.timeout) o.timeout = 10000; return o; } },
+    { tool: /^wait_for_reply$/, prop: 'timeout', why: '最多等 20 秒', set: function (sc, args) { var v = Number(args && args.timeout); return { timeout: v > 0 && v < 20 ? v : 20 }; } }
+  ];
+  function props(t) { var sc = t && (t.schema || t.inputSchema); return (sc && sc.properties && typeof sc.properties === 'object') ? sc.properties : {}; }
+  // 這個工具會被固定的參數：[{ k, v, why }]
+  function fixedArgs(t, args) {
+    var nm = String((t && t.name) || ''), pr = props(t), out = [];
+    FIX.forEach(function (f) {
+      if (!f.tool.test(nm) || !(f.prop in pr)) return;
+      var o = f.set(pr, args || {});
+      Object.keys(o).forEach(function (k) { out.push({ k: k, v: o[k], why: f.why }); });
+    });
+    return out;
+  }
+  // 真的送出去的參數：呼叫端給的＋固定的（固定的蓋過去）
+  function argsFor(t, args) {
+    var out = {}, a = args && typeof args === 'object' ? args : {};
+    Object.keys(a).forEach(function (k) { out[k] = a[k]; });
+    fixedArgs(t, a).forEach(function (f) { out[f.k] = f.v; });
+    return out;
+  }
+  // 確認時要寫清楚「傳給誰／對誰做」：收件人、群號、QQ 號、好友名字
+  var TOK = ['to', 'to_user', 'to_users', 'contact_name', 'target', 'targets', 'recipient', 'recipients', 'user_id', 'group_id', 'chat_id', 'friend', 'friends'];
+  function targets(args) {
+    var a = args && typeof args === 'object' ? args : {}, out = [];
+    TOK.forEach(function (k) {
+      var v = a[k]; if (v == null || v === '') return;
+      (Array.isArray(v) ? v : [v]).forEach(function (x) {
+        var t = typeof x === 'object' && x ? (x.target || x.id || x.name || JSON.stringify(x)) : x;
+        t = String(t).slice(0, 60); if (t && out.indexOf(t) < 0) out.push(t);
+      });
+    });
+    return out;
   }
 
   /* ---------- Server 清單 ---------- */
@@ -275,7 +330,9 @@
     if (!s.on) return Promise.reject(new Error('這台 MCP Server 是關著的'));
     var t = (s.tools || []).filter(function (x) { return x.name === name; })[0];
     if (!t) return Promise.reject(new Error('這台 Server 沒有「' + name + '」這個工具'));
-    var g = gate(t.need);
+    args = argsFor(t, args);
+    var g = userOnly(t) && opt.cid ? { ok: false, need: t.need, confirm: false, why: '「' + name + '」只有你自己能用，角色不能呼叫' } : gate(t.need);
+    if (g.ok && (userOnly(t) || moderate(t))) g.confirm = true;
     var job = task({ sid: sid, sname: s.name || '', tool: name, title: t.title || name, need: t.need, args: args || {}, state: g.ok ? (g.confirm && !opt.confirmed ? 'confirm' : 'running') : 'wait_auth', why: g.why });
     if (!g.ok) { log({ kind: 'blocked', sid: sid, tool: name, need: t.need, ok: false, note: g.why }); return Promise.reject(Object.assign(new Error(g.why), { task: job, need: t.need })); }
     if (g.confirm && !opt.confirmed) {
@@ -300,6 +357,7 @@
     connect: connect, list: list, call: call, run: run, rpc: rpc,
     servers: servers, server: server, putServer: putServer, delServer: delServer, tools: tools,
     perms: perms, setPerm: setPerm, gate: gate, needOf: needOf,
+    userOnly: userOnly, moderate: moderate, fixedArgs: fixedArgs, argsFor: argsFor, targets: targets,
     tasks: tasks, task: task, upTask: upTask, clearTasks: clearTasks,
     log: log, logs: logs, clearLogs: clearLogs
   };

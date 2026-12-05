@@ -1,0 +1,115 @@
+// node tools/mcp-bridge/classify.test.mjs — 測 os/mcp.js 怎麼替社群 MCP Server 的工具分權限（不連網、不啟動任何 Server）
+//
+// 資料：fixtures/wechat-tools.json（三台微信）、fixtures/qq-tools.json（Xadeus-QQ-MCP 的 33 個工具），
+// 都是照原始碼抄下來的工具名字、說明、annotations、參數名。另外幾個已經在工具市集裡的工具（滴滴、美團、bilibili、抖音），
+// 確保加了微信／QQ 的規則之後，它們的分類一個都沒變。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..', '..');
+
+// 一個假的瀏覽器：只有 localStorage
+const store = {};
+const ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+const win = { localStorage: ls, document: {}, addEventListener() {} };
+win.window = win; win.top = win;
+vm.createContext(Object.assign(win, { console, JSON, Math, Date, Promise, setTimeout, clearTimeout, URL }));
+vm.runInContext(readFileSync(join(root, 'os/mcp.js'), 'utf8'), win);
+const M = win.WMCP;
+
+const fx = (f) => JSON.parse(readFileSync(join(here, 'fixtures', f), 'utf8'));
+const tools = (f) => fx(f).servers.flatMap((s) => s.tools);
+const byName = (list) => Object.fromEntries(list.map((t) => [t.name, t]));
+const need = (t) => M.needOf(t);
+let n = 0;
+const eq = (a, b, m) => { assert.equal(a, b, m); n++; };
+const ok = (c, m) => { assert.ok(c, m); n++; };
+
+/* ---------- 已經接上的那幾台：分類不能變 ---------- */
+const OLD = [
+  ['add_food_to_cart', '点击菜品名进详情页加购', 'cart'],
+  ['click_target', '点击餐厅名进入商店', 'cart'],
+  ['smart_scroll', '按像素滑动', 'cart'],
+  ['fetch_meituan_content', '获取列表（自动判断状态并清洗商户/菜品残留）', 'search'],
+  ['search_video', '搜索bilibili上的视频', 'search'],
+  ['send_comment', '在bilibili视频下发送评论，支持顶级评论和回复评论', 'post'],
+  ['get_comments', '获取bilibili资源的评论列表', 'search'],
+  ['check_login_status', 'Check bilibili login status', 'read'],
+  ['like_video', 'Like a video', 'cart'],
+  ['follow_user', 'Follow a user', 'cart'],
+  ['send_message', '发送私信', 'post'],
+  ['read_messages', '读取私信列表', 'read'],
+  ['send_email', 'Send an email', 'post'],
+  ['create_event', 'Create a calendar event', 'plan'],
+  ['taxi_create_order', '创建打车订单', 'order'],
+  ['get_weather', 'Get the weather forecast', 'search']
+];
+for (const [name, description, want] of OLD) eq(need({ name, description }), want, name + ' 還是 ' + want);
+ok(!M.userOnly({ name: 'check_login_status' }), '看登入狀態不是「只有你能用」');
+
+/* ---------- 微信 ---------- */
+const wx = byName(tools('wechat-tools.json'));
+for (const n of ['send_text_message', 'send_wechat_message', 'schedule_wechat_message', 'wechat_send_message', 'wechat_send_multiple_messages', 'wechat_send_to_multiple_friends']) {
+  eq(need(wx[n]), 'post', n + '：傳訊息算「發文與傳訊息」');
+  ok(M.ALWAYS[need(wx[n])], n + '：每一次都要你確認');
+}
+eq(need(wx.send_typing), 'post', 'send_typing（「對方正在輸入」）也算傳出去，每次確認');
+eq(need(wx.get_messages), 'read', 'get_messages 只是讀');
+eq(need(wx.wechat_get_chat_history), 'read', 'wechat_get_chat_history 只是讀');
+for (const n of ['login_qrcode', 'check_qrcode_status', 'logout']) ok(M.userOnly(wx[n]), n + '：只有你自己能用');
+for (const n of ['get_messages', 'send_text_message', 'wechat_get_chat_history']) ok(!M.userOnly(wx[n]), n + '：角色可以用（照權限）');
+// get_messages 帶 wait=true 會等到有新訊息（最久七天）：固定成不等
+assert.deepEqual(JSON.parse(JSON.stringify(M.argsFor(wx.get_messages, { wait: true, timeout: 60000 }))), { wait: false, timeout: 10000 }); n++;
+// 群發：確認時把每個人都列出來
+assert.deepEqual(Array.from(M.targets({ to_user: ['小明', '小紅', '阿華'], message: 'hi' })), ['小明', '小紅', '阿華']); n++;
+assert.deepEqual(Array.from(M.targets({ contact_name: '家人群', message: 'hi' })), ['家人群']); n++;
+assert.deepEqual(Array.from(M.targets({ to: 'wxid_abc@im.wechat', text: 'hi' })), ['wxid_abc@im.wechat']); n++;
+
+/* ---------- QQ（Xadeus-QQ-MCP） ---------- */
+const qq = byName(tools('qq-tools.json'));
+eq(Object.keys(qq).length, 33, '33 個工具');
+for (const n of ['send_message', 'send_image', 'send_voice', 'send_file', 'send_group_notice', 'recall_message']) eq(need(qq[n]), 'post', n + ' → 發文與傳訊息');
+for (const n of ['kick_member', 'mute_member', 'unmute_member', 'set_member_card']) {
+  eq(need(qq[n]), 'post', n + ' → 發文與傳訊息（群組管理）');
+  ok(M.moderate(qq[n]), n + '：群組管理，確認時寫出對象');
+}
+assert.deepEqual(Array.from(M.targets({ group_id: '123456', user_id: '654321', duration: 600 })), ['654321', '123456']); n++;
+for (const n of ['check_status', 'get_group_list', 'get_friend_list', 'get_recent_context', 'batch_get_recent_context', 'wait_for_reply', 'screenshot_chat', 'get_group_member_list', 'get_group_member_info']) {
+  ok(['search', 'read'].includes(need(qq[n])), n + ' 只是讀（' + need(qq[n]) + '）');
+  ok(!M.userOnly(qq[n]), n + '：角色可以用');
+}
+const wake = Object.keys(qq).filter((k) => /wake|timer/.test(k));
+eq(wake.length, 13, '喚醒與定時器共 13 個');
+for (const n of wake) ok(M.userOnly(qq[n]), n + '：只有你自己能用');
+eq(need(qq.compress_context), 'order', 'compress_context 會刪掉原始訊息：每次確認');
+// 沒有任何一個 QQ／微信工具被當成「付款」
+for (const t of [...Object.values(qq), ...Object.values(wx)]) ok(need(t) !== 'pay', t.name + ' 不是付款');
+// send_message 傳完預設會一直等對方回：固定 wait_reply=false
+eq(M.argsFor(qq.send_message, { target: '1', content: 'hi', wait_reply: true }).wait_reply, false, 'send_message 一定不等回覆');
+eq(M.argsFor(qq.send_message, { target: '1', content: 'hi' }).content, 'hi', '其他參數照原樣');
+eq(M.argsFor(qq.wait_for_reply, { target: '1', timeout: 300 }).timeout, 20, 'wait_for_reply 最多等 20 秒');
+eq(M.argsFor(qq.wait_for_reply, { target: '1', timeout: 5 }).timeout, 5, '比 20 秒短就照給的');
+eq(M.fixedArgs(qq.send_image, {}).length, 0, 'send_image 沒有固定參數');
+// 別台 Server 也叫 send_message，但沒有 wait_reply 參數：不加東西
+eq('wait_reply' in M.argsFor({ name: 'send_message', schema: { properties: { to: {}, text: {} } } }, { to: 'a' }), false, '沒有那個參數就不加');
+
+/* ---------- 真的跑一次 run()：固定參數有帶進任務、角色叫不動「只有你能用」的工具 ---------- */
+const srv = M.putServer({ name: 'QQ', url: 'http://localhost:8796/mcp', on: true, tools: Object.values(qq).map((t) => ({ name: t.name, desc: t.description, schema: t.inputSchema, ann: t.annotations, need: M.needOf(t) })) });
+M.setPerm('post', true);
+await M.run(srv.id, 'send_message', { target: '1', content: 'hi' }).then(() => assert.fail('不該直接送出'), (e) => {
+  ok(e.confirm, '傳訊息要你先確認');
+  eq(e.task.args.wait_reply, false, '任務裡的參數已經是 wait_reply=false');
+});
+M.setPerm('plan', true);
+await M.run(srv.id, 'add_timer', { message: 'x', interval_seconds: 60 }, { cid: 'c1' }).then(() => assert.fail('角色不該叫得動'), (e) => {
+  ok(/只有你自己能用/.test(e.message), '角色叫 add_timer 被擋下：' + e.message);
+});
+await M.run(srv.id, 'add_timer', { message: 'x', interval_seconds: 60 }).then(() => assert.fail('你自己用也要先確認'), (e) => {
+  ok(e.confirm, '你自己用定時器也要先確認');
+});
+
+console.log('classify：' + n + ' 項全部通過');

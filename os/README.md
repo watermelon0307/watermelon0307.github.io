@@ -213,7 +213,10 @@
   **mcp.js（`window.WMCP`）**：MCP 用戶端。Streamable HTTP（JSON-RPC 2.0，`initialize` → `notifications/initialized` → `tools/list` → `tools/call`），
   `Mcp-Session-Id` 會接回來再帶出去，SSE 回應解得開。七項權限 `search/read/cart/plan/order/pay/post`（預設只開 `search`、`read` 兩項唯讀的）；
   `order/pay/post` **就算開了也每次都要使用者點頭**（`ALWAYS`）。`needOf(tool)` 從工具名字、說明和 `annotations.readOnlyHint/destructiveHint` 判權限，
-  **認不出來的一律當成要你點頭**。任務六態 `wait_auth/running/confirm/done/failed/cancelled`，每一次呼叫（含被擋下來的）都進紀錄。
+  **認不出來的一律當成要你點頭**。名字就寫明傳出去的（`send_…`、`…_send_…`、`recall_…`、排程傳訊息）與群組管理（`kick/mute/unmute/set_member_card…`，`moderate()`）一律 `post`；
+  `userOnly(tool)`：登入、登出、掃碼、喚醒、定時器，角色一律 L0、你自己用也要確認；`fixedArgs/argsFor`：照工具的參數表把「會一直等」的參數固定住
+  （QQ `send_message` 的 `wait_reply=false`、`wait_for_reply` 最多 20 秒、微信 `get_messages` 的 `wait=false`）；`targets(args)`：確認卡上的「傳給誰／對誰做」。
+  分類測試：`node tools/mcp-bridge/classify.test.mjs`（微信、QQ 的工具抄在 `tools/mcp-bridge/fixtures/`）。任務六態 `wait_auth/running/confirm/done/failed/cancelled`，每一次呼叫（含被擋下來的）都進紀錄。
   localStorage `warmth.connect.servers|perms|tasks|log`；金鑰只存在這台裝置，呼叫時才交給轉送函式。
   **轉送函式**：`supabase/functions/mcp/index.ts`（靜態站連不了別人的 MCP Server——沒有 CORS，金鑰也不該放瀏覽器裡）。
   擋內網與保留位址（含 `169.254.169.254`）、只放行 MCP 真的會用到的方法、每個登入者每分鐘有上限；**部署時「Verify JWT」要開著**。

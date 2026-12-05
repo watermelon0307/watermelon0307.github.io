@@ -1,0 +1,229 @@
+{
+ "_source": "照原始碼抄下來的工具名字、說明、參數名（inputSchema 只留參數名與型別）（2026-12-05 讀過；只當分類測試的資料，不含程式碼）。三個倉庫都是 MIT。",
+ "servers": [
+  {
+   "repo": "https://github.com/Howardzhangdqs/mcp-wechat-server",
+   "file": "src/index.ts、src/tools/*.ts",
+   "tools": [
+    {
+     "name": "login_qrcode",
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     },
+     "description": "Get a WeChat login QR code. Scan it with WeChat to connect the bot. Returns the QR code URL. Call check_qrcode_status afterwards to verify."
+    },
+    {
+     "name": "check_qrcode_status",
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     },
+     "description": "Check if the QR code (from login_qrcode) has been scanned and confirmed. Call this repeatedly until status is 'confirmed'."
+    },
+    {
+     "name": "logout",
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     },
+     "description": "Log out the current WeChat bot session and clear all saved credentials."
+    },
+    {
+     "name": "get_messages",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "wait": {
+        "type": "boolean"
+       },
+       "timeout": {
+        "type": "number",
+        "minimum": 1000,
+        "maximum": 60000
+       }
+      }
+     },
+     "description": "Poll for new WeChat messages. Always call with wait=true to block until a message arrives.\n\nIMPORTANT BEHAVIOR — you MUST follow this workflow:\n1. Call get_messages with wait=true and a very large timeout (e.g. 60000). This is a long-polling call that blocks until a message arrives. Set your tool call timeout to at least 120 seconds to avoid premature cancellation.\n2. When you receive a message and start processing it (thinking, generating a reply, etc.), immediately call send_typing with status=\"typing\" and to=<from_user_id> to show the user that you are typing.\n3. While you are still processing the request, keep calling send_typing with status=\"typing\" periodically (every 15-20 seconds) to keep the typing indicator alive.\n4. Once you have finished processing and sent your reply via send_text_message, call send_typing with status=\"cancel\" and to=<from_user_id> to stop the typing indicator.\n\nThis ensures the WeChat user sees a \"typing...\" indicator while you are working on their request."
+    },
+    {
+     "name": "send_text_message",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "to": {
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "to",
+       "text"
+      ]
+     },
+     "description": "Send a text message to a WeChat user. The 'to' field is the user ID from a received message."
+    },
+    {
+     "name": "send_typing",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "to": {
+        "type": "string"
+       },
+       "status": {
+        "type": "string",
+        "enum": [
+         "typing",
+         "cancel"
+        ]
+       }
+      },
+      "required": [
+       "to"
+      ]
+     },
+     "description": "Send or cancel a typing indicator to a WeChat user. The 'to' field is the user ID from a received message. Status 'typing' shows the indicator, 'cancel' stops it."
+    }
+   ]
+  },
+  {
+   "repo": "https://github.com/1052666/WeChat-MCP-Server",
+   "file": "src/mcp_server.py",
+   "tools": [
+    {
+     "name": "send_wechat_message",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "contact_name": {
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "contact_name",
+       "message"
+      ]
+     },
+     "description": "向微信联系人或群组发送文本消息"
+    },
+    {
+     "name": "schedule_wechat_message",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "contact_name": {
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       },
+       "delay_seconds": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "contact_name",
+       "message",
+       "delay_seconds"
+      ]
+     },
+     "description": "安排在延迟后发送微信消息"
+    }
+   ]
+  },
+  {
+   "repo": "https://github.com/panxingfeng/mcp_server_wechat",
+   "file": "mcp_server_wechat/WechatServer.py",
+   "tools": [
+    {
+     "name": "wechat_get_chat_history",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "to_user": {
+        "type": "string"
+       },
+       "target_date": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "to_user",
+       "target_date"
+      ]
+     },
+     "description": "获取特定日期的微信聊天记录"
+    },
+    {
+     "name": "wechat_send_message",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "to_user": {
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "to_user",
+       "message"
+      ]
+     },
+     "description": "向单个微信好友发送单条消息"
+    },
+    {
+     "name": "wechat_send_multiple_messages",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "to_user": {
+        "type": "string"
+       },
+       "messages": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "required": [
+       "to_user",
+       "messages"
+      ]
+     },
+     "description": "向单个微信好友发送多条消息"
+    },
+    {
+     "name": "wechat_send_to_multiple_friends",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "to_user": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "message": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "to_user",
+       "message"
+      ]
+     },
+     "description": "向多个微信好友发送单条或者多条消息"
+    }
+   ]
+  }
+ ]
+}

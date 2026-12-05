@@ -1,0 +1,563 @@
+{
+ "_source": "照 src/qq_agent_mcp/tools.py 抄下來的 33 個工具：函式名（FastMCP 的工具名）、docstring（工具說明）、@mcp.tool 的 annotations、參數名（inputSchema 只留參數名）（2026-12-05 讀過；只當分類測試的資料，不含程式碼）。MIT。",
+ "servers": [
+  {
+   "repo": "https://github.com/mouse114514/Xadeus-QQ-MCP",
+   "file": "src/qq_agent_mcp/tools.py",
+   "tools": [
+    {
+     "name": "check_status",
+     "description": "Check QQ login status, NapCat connection, and monitored targets.\n\nReturns the bot's QQ account, online status, uptime, list of monitored\ngroups and friends, and buffer statistics. Use this to verify the server\nis running correctly before calling other tools. Not the same as\nget_group_list or get_friend_list — this is a health check, not a query.\n\nRead-only. No side effects. Safe to call at any time.",
+     "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "get_group_list",
+     "description": "List all QQ groups the bot has joined.\n\nReturns group IDs, names, and member counts for every group the bot is\na member of. Use this to discover valid group IDs for send_message,\nget_recent_context, or other group-targeting tools. For friend list use\nget_friend_list instead. For batch name resolution use\nbatch_get_recent_context.\n\nRead-only. No side effects.",
+     "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "get_friend_list",
+     "description": "List all QQ friends of the bot account.\n\nReturns user IDs and nicknames. Use this to discover valid friend IDs\nfor send_message or get_recent_context with target_type=\"private\". For\ngroup list use get_group_list instead.\n\nRead-only. No side effects.",
+     "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "get_recent_context",
+     "description": "Retrieve recent messages for one group or friend from the in-memory buffer.\n\nReturns buffered messages (backfill from history + real-time via WebSocket)\nas raw message objects with sender info, content, timestamps, and image\nURLs. This is the primary tool for reading chat context. For multiple\ntargets at once, use batch_get_recent_context instead (fewer API calls).\nTo archive old messages and free buffer space, use compress_context.\n\nMessages older than the buffer window are lost. Call compress_context\nperiodically to preserve important conversations.\n\nRead-only. No side effects on the chat.",
+     "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "target": {},
+       "target_type": {},
+       "limit": {}
+      }
+     }
+    },
+    {
+     "name": "batch_get_recent_context",
+     "description": "Query recent messages for multiple groups/friends in one call.\n\nMore efficient than calling get_recent_context multiple times: uses at\nmost 2 OneBot API calls (one for group names, one for friend names)\nregardless of how many targets you query. Each target's messages are\nreturned independently with errors for unmonitored targets.\n\nUse this when you need to read context from 2+ conversations at once.\nFor a single target, use get_recent_context instead (simpler).\n\nRead-only. No side effects.",
+     "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "targets": {},
+       "limit": {}
+      }
+     }
+    },
+    {
+     "name": "send_message",
+     "description": "Send a text message to a QQ group or friend, optionally waiting for a reply.\n\nThis is the primary tool for sending text messages. It supports message\nsplitting via </分段> tags or punctuation-based chunking. The message is\nsent immediately and the bot's own message is written to the buffer.\n\nTo split a reply into multiple messages, insert </分段> at split points.\nFor example: \"Hi</分段>How are you?\" sends two separate messages.\n\nBehavior: rate-limited (60s dedup window), duplicate content within 60s\nis blocked. After sending, blocks until a reply arrives (unless\nwait_reply=False). The reply includes the full message objects.\n\nUse send_image for images, send_voice for audio, send_file for files.\nFor a standalone wait without sending, use wait_for_reply.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "target": {},
+       "content": {},
+       "target_type": {},
+       "reply_to": {},
+       "split_content": {},
+       "num_chunks": {},
+       "wait_reply": {}
+      }
+     }
+    },
+    {
+     "name": "wait_for_reply",
+     "description": "Block until a new message arrives from a specific group or friend.\n\nUse this as a standalone follow-up after send_message (with\nwait_reply=False) or when you need to wait for a reply without sending\nfirst. Returns only messages from others (not the bot's own). Times out\nafter `timeout` seconds (max 300).\n\nIf you want to send a message AND wait for a reply in one call, use\nsend_message with wait_reply=True instead — it's simpler.\n\nRead-only. No side effects on the chat.",
+     "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "target": {},
+       "target_type": {},
+       "timeout": {}
+      }
+     }
+    },
+    {
+     "name": "send_image",
+     "description": "Send a base64-encoded image to a QQ group or friend.\n\nFor text messages use send_message. For audio use send_voice. For files\nuse send_file. This tool only sends images.\n\nBehavior: same rate limiting and dedup as send_message. The image is\nsent as a QQ-native image (not a file attachment).\n\nMutates the chat by sending an image.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "target": {},
+       "image": {},
+       "target_type": {},
+       "reply_to": {}
+      }
+     }
+    },
+    {
+     "name": "send_voice",
+     "description": "Send a base64-encoded voice message to a QQ group or friend.\n\nNapCat auto-converts common audio formats (MP3, WAV, AMR, OGG, FLAC)\nto SILK for QQ voice playback. For text use send_message, for images\nuse send_image, for files use send_file.\n\nBehavior: same rate limiting as send_message. Voice messages cannot be\nreplied to (no reply_to parameter).\n\nMutates the chat by sending a voice message.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "target": {},
+       "audio": {},
+       "target_type": {}
+      }
+     }
+    },
+    {
+     "name": "send_file",
+     "description": "Download a file from a URL and send it to a QQ group or friend.\n\nDownloads the file to a temporary directory, uploads it to QQ, then\ncleans up. Supports any file type. For text use send_message, for\nimages use send_image, for audio use send_voice.\n\nBehavior: requires a publicly accessible URL (no auth). Download\ntimeout is 60 seconds. The file is sent as a QQ file attachment.\n\nMutates the chat by sending a file.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "target": {},
+       "file_url": {},
+       "file_name": {},
+       "target_type": {}
+      }
+     }
+    },
+    {
+     "name": "compress_context",
+     "description": "Compress all buffered messages for a target into a single summary, freeing buffer space.\n\nThis is destructive: raw messages are replaced by a compressed summary.\nOnce compressed, individual messages cannot be recovered from the buffer.\nUse this after get_recent_context when you want to archive old\nconversations and make room for new messages.\n\nThe compression uses the client LLM (via MCP sampling) to generate a\nconcise summary. Falls back to rule-based compression if LLM is\nunavailable.\n\nDestructive: permanently replaces raw messages with a summary.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "target": {},
+       "target_type": {}
+      }
+     }
+    },
+    {
+     "name": "screenshot_chat",
+     "description": "Render a QQ-style dark-mode chat screenshot starting from a given message.\n\nUses Playwright to render messages as an iPhone-style QQ chat screenshot\nand returns a base64-encoded PNG image. The screenshot starts from the\ngiven message_id and renders downward. If messages fit on one screen,\nearlier messages are prepended to fill it (bottom-aligned). If they\noverflow, later messages are cut off.\n\nRequires: Playwright browser (lazy-started on first call). If the\nmessage_id is not found in the buffer, returns an error.\n\nUse get_recent_context first to find valid message_ids. The screenshot\nis read-only and does not modify the chat.\n\nRead-only. No side effects on the chat.",
+     "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "target": {},
+       "message_id": {},
+       "target_type": {}
+      }
+     }
+    },
+    {
+     "name": "test_wake_activation",
+     "description": "Manually trigger the wake activation sequence to verify it works.\n\nSends a test keystroke to the opencode window. Use this to verify\nthe wake system is functional. On Linux, this always returns False\n(wake is Windows-only). Does not affect any QQ messages.\n\nRead-only with respect to QQ. May type text into opencode window.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "debug_wake_pipeline",
+     "description": "Simulate a wake trigger to debug the wake pipeline.\n\nCreates a fake message from the given target_id and target_type\nand checks: is the callback registered, does any rule match the\nfake message, is the monitor currently pending or running. Then\ninvokes the callback to exercise the full activation pipeline.\nThe response fields (callback_set, matches_rules, pending,\nrunning, callback_invoked) tell you exactly where the pipeline\nis broken. Use diagnose_wake for a read-only snapshot without\ntriggering the callback.\n\nRead-only with respect to QQ. May invoke the wake callback.",
+     "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "target_type": {},
+       "target_id": {}
+      }
+     }
+    },
+    {
+     "name": "diagnose_wake",
+     "description": "Return the current state of the wake monitor for debugging.\n\nShows: whether the monitor is running, all active rules (with\ntarget_type, target_id, keywords, enabled state, ignore_if_focused),\nwhether the message callback is registered on the context manager,\nand total buffered messages across all targets. Use this as the\nfirst step when wake is not working — if monitor_created or\ncallback_set is False, the monitor was never initialized. For a\nmore aggressive test that injects a fake message, use\ndebug_wake_pipeline instead.\n\nRead-only. No side effects.",
+     "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "add_wake_rule",
+     "description": "Add a wake rule: when a matching message arrives, opencode wakes up.\n\nWhen a message matches this rule, the agent is activated and the message\ncontext is made available. Use add_wake_rule to create rules,\nlist_wake_rules to see them, remove_wake_rule to delete, and\nset_wake_enabled to toggle.\n\nRules are persisted to disk and survive restarts. Keywords are optional:\nempty list matches any message. target_id=None matches any source.\n\nMutates the wake rule configuration.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "target_type": {},
+       "target_id": {},
+       "keywords": {},
+       "ignore_if_focused": {}
+      }
+     }
+    },
+    {
+     "name": "list_wake_rules",
+     "description": "List all configured wake rules.\n\nShows each rule's target type, ID, keywords, enabled state, and\nfocus-ignoring setting. Use add_wake_rule to create rules,\nremove_wake_rule to delete, and set_wake_enabled to toggle.\n\nRead-only. No side effects.",
+     "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "remove_wake_rule",
+     "description": "Remove a wake rule by index.\n\nUse list_wake_rules to get the current indices. Rules are\nrenumbered after removal. This permanently deletes the rule;\nto temporarily disable, use set_wake_enabled instead.\n\nDestructive: permanently removes a wake rule.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "index": {}
+      }
+     }
+    },
+    {
+     "name": "set_wake_enabled",
+     "description": "Enable or disable a specific wake rule (or all rules if index is None).\n\nUse list_wake_rules to see current indices and states. Disabled rules\nare skipped during wake matching but remain in the configuration.\nUse remove_wake_rule to permanently delete a rule.\n\nMutates the wake rule configuration.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "index": {},
+       "enabled": {}
+      }
+     }
+    },
+    {
+     "name": "set_wake_pending",
+     "description": "Manually set the wake pending state to block or allow new wakes.\n\nWhen pending=True, incoming messages will NOT trigger wake even if\nthey match a rule. When pending=False, messages trigger wake normally.\nUse this to prevent duplicate wakes while the agent is already working.\n\nMutates the wake monitor state.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "pending": {}
+      }
+     }
+    },
+    {
+     "name": "get_wake_config",
+     "description": "Return the current wake configuration (window title patterns, shortcut).\n\nUse set_wake_config to modify these settings. Changes take effect\nimmediately for future wake activations.\n\nRead-only. No side effects.",
+     "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "set_wake_config",
+     "description": "Configure the wake target window and focus shortcut.\n\nwindow_title_patterns: substrings to match against the window title\n(e.g., [\"opencode\", \"cursor\"]). The wake system focuses the first\nmatching window. focus_shortcut: keyboard shortcut to focus the input\nbox (e.g., \"ctrl+l\"). Changes take effect immediately.\n\nMutates the wake configuration. Persisted across restarts.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "window_title_patterns": {},
+       "focus_shortcut": {}
+      }
+     }
+    },
+    {
+     "name": "mute_member",
+     "description": "Mute a member in a QQ group.\n\ngroup_id: the QQ group number. user_id: the QQ number to mute.\nduration: mute time in seconds (default 600 = 10 minutes). Requires\nbot to have admin privileges in the group. Use unmute_member to\nreverse.\n\nMutates the group by muting a member.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "group_id": {},
+       "user_id": {},
+       "duration": {}
+      }
+     }
+    },
+    {
+     "name": "unmute_member",
+     "description": "Unmute a member in a QQ group (set mute duration to 0).\n\ngroup_id: the QQ group number. user_id: the QQ number to unmute.\nRequires bot to have admin privileges. Use mute_member to mute.\nUnmuting a member who is not muted is a no-op (returns success).\nCall get_group_member_list first to verify a member is currently\nmuted before deciding to unmute.\n\nMutates the group by unmuting a member.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "group_id": {},
+       "user_id": {}
+      }
+     }
+    },
+    {
+     "name": "kick_member",
+     "description": "Kick a member from a QQ group.\n\ngroup_id: the QQ group number. user_id: the QQ number to kick.\nreject_add_request: if True, rejects future join requests from this\nuser. Requires bot to have admin privileges. This is irreversible\nfor the current session — the user can re-join if not rejected.\nConsider using mute_member (temporary) as a less drastic\nalternative. The bot cannot kick group owners or admins of equal\nrank; returns error in those cases.\n\nDestructive: removes a member from the group.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "group_id": {},
+       "user_id": {},
+       "reject_add_request": {}
+      }
+     }
+    },
+    {
+     "name": "set_member_card",
+     "description": "Set a member's group nickname (card). Empty string clears it.\n\ngroup_id: the QQ group number. user_id: the QQ number. card: the\nnew nickname text. Requires bot to have admin privileges.\n\nMutates the member's group card.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "group_id": {},
+       "user_id": {},
+       "card": {}
+      }
+     }
+    },
+    {
+     "name": "send_group_notice",
+     "description": "Send a group announcement (notice) to a QQ group.\n\ngroup_id: the QQ group number. content: the announcement text\n(plain text only, no rich media). Requires bot to have admin\nprivileges. The notice appears in the group's announcement bar\nfor all members. Unlike send_message, this is persistent and\nvisible to members who join later. Avoid posting notices too\nfrequently — QQ may rate-limit or throttle excessive notices.\n\nMutates the group by posting an announcement.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "group_id": {},
+       "content": {}
+      }
+     }
+    },
+    {
+     "name": "recall_message",
+     "description": "Recall (delete) a message sent by the bot.\n\nmessage_id: the message ID to recall (obtained from send_message's\nor send_image's message_id in the response). Only works for\nmessages sent by the bot itself within approximately 2 minutes of\nsending, or anytime if the bot has admin/owner privileges in the\ngroup. Cannot recall messages sent by other users. Use this to\nundo accidental sends. The message is permanently deleted for all\nmembers.\n\nDestructive: permanently deletes a message.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "message_id": {}
+      }
+     }
+    },
+    {
+     "name": "get_group_member_list",
+     "description": "List all members of a QQ group.\n\nReturns for each member: user_id (QQ number), nickname, card\n(group nickname), role (owner/admin/member), join_time (unix\ntimestamp), last_sent_time, level, and title (group honorific).\nUse get_group_member_info for a single member's detailed info.\nUse get_group_list to discover valid group_id values. The\nresponse includes a count field for the number of members.\nLarge groups (>200 members) may be paginated by QQ; the result\nincludes all members QQ returns in one call.\n\nRead-only. No side effects.",
+     "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "group_id": {}
+      }
+     }
+    },
+    {
+     "name": "get_group_member_info",
+     "description": "Get detailed info for a specific QQ group member.\n\nReturns: user_id, nickname, card (group nickname), role (owner/\nadmin/member), join_time (unix timestamp), last_sent_time, level,\ntitle (group honorific), and age/gender if available. Unlike\nget_group_member_list which returns all members, this gives a\nsingle member's full profile. Use this to look up a specific user\nbefore deciding to mute, kick, or set their card. Use\nget_group_member_list when you need to enumerate all members.\n\nRead-only. No side effects.",
+     "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "group_id": {},
+       "user_id": {}
+      }
+     }
+    },
+    {
+     "name": "add_timer",
+     "description": "Add a timer task that triggers a wake with the given message at scheduled times.\n\nSupports cron expressions and fixed-interval scheduling:\n- cron_expr: \"0 8 * * *\" = every day at 8am\n- interval_seconds: 3600 = every hour\n- once: if True, auto-removes after first trigger\n\nAt least one of cron_expr or interval_seconds must be provided.\nUse list_timers to see active timers, remove_timer to cancel.\n\nMutates the timer configuration. Timers persist across restarts.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "message": {},
+       "cron_expr": {},
+       "interval_seconds": {},
+       "once": {}
+      }
+     }
+    },
+    {
+     "name": "remove_timer",
+     "description": "Remove a timer task by index.\n\nUse list_timers to get current indices. Timers are renumbered\nafter removal. This permanently deletes the timer.\n\nDestructive: permanently removes a timer.",
+     "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "index": {}
+      }
+     }
+    },
+    {
+     "name": "list_timers",
+     "description": "List all configured timer tasks.\n\nShows each timer's index, message, cron expression, interval,\nonce flag, and next run time. Use add_timer to create timers,\nremove_timer to cancel.\n\nRead-only. No side effects.",
+     "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    }
+   ]
+  }
+ ]
+}

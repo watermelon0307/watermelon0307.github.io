@@ -232,7 +232,7 @@
     // 下面四台照倉庫 README 與原始碼實際讀過的結果寫（2026-12-05）；程式碼沒有複製進餘溫，只放連結與接法
     { id: 'didi', n: '滴滴出行', dom: 'travel', kind: 'official', src: 'https://github.com/didi/didi-ride-skill', tr: 'Streamable HTTP（遠端，經轉送函式）', cred: '滴滴 MCP KEY（滴滴出行 App 掃碼，或 mcp.didichuxing.com/claw）', how: '滴滴官方（didi 組織、DiDi MCP Team）。倉庫本身是給 OpenClaw 的 Skill，真正的服務是遠端 MCP：https://mcp.didichuxing.com/mcp-servers?key=<你的 KEY>。13 個工具：地址解析、車資預估、叫車、查單、司機位置、取消、路線（駕車／公交／步行／騎行）、周邊搜尋。只服務中國大陸城市。對方沒開 CORS，要經轉送函式。叫車、取消預設 L3，每次都要你確認。', preset: { name: '滴滴出行', dom: 'travel', transport: 'http', via: 'relay', url: 'https://mcp.didichuxing.com/mcp-servers?key=', authType: 'none', keyInUrl: 1 }, match: /didi|滴滴/i },
     { id: 'mt', n: '美團外賣（H5 自動化）', dom: 'food', kind: 'self', src: 'https://github.com/LewisChen1219/Meituan-Mcp-Server-WIP', tr: 'STDIO → 本機橋接器', cred: '你自己的美團登入狀態（save_auth_meituan.py 開瀏覽器手動登入，存成 auth_meituan.json）', how: '社群／非官方：個人帳號的專案，作者自己標 Beta／WIP，倉庫沒有授權條款。用 Playwright 操作美團 H5：取得列表、滑動、進店、加購物車（4 個工具）；結算還沒做，下單付款餘溫也不做。要 Python 3.10、pip install playwright "mcp<2" beautifulsoup4、playwright install chromium。用 tools/mcp-bridge/services.mjs meituan 啟動，見 docs/mcp-services.md。', preset: { name: '美團（本機橋接）', dom: 'food', transport: 'http', via: 'direct', url: 'http://localhost:8791/mcp', authType: 'bearer' }, match: /meituan|美團|美团|8791/i },
-    { id: 'bili', n: 'bilibili（L-Chris）', dom: 'video', kind: 'self', src: 'https://github.com/L-Chris/bilibili-mcp', tr: 'STDIO → 本機橋接器（也能 MCP_TRANSPORT=sse）', cred: '選填：B 站 Cookie 的 sessdata、bili_jct、buvid3（發評論才需要）', how: '社群／非官方（不是 B 站官方）。Python FastMCP，6 個工具：搜尋影片、字幕、影片資訊、媒體 AI 字幕、讀評論、發評論。發評論算「公開發文」，每一次都要你確認。pip install -r requirements.txt "mcp<2"。用 tools/mcp-bridge/services.mjs bili 啟動。', preset: { name: 'bilibili（本機橋接）', dom: 'video', transport: 'http', via: 'direct', url: 'http://localhost:8792/mcp', authType: 'bearer' }, match: /bili.*(lchris|8792)|8792/i },
+    { id: 'bili', n: 'bilibili（L-Chris）', dom: 'video', kind: 'self', src: 'https://github.com/L-Chris/bilibili-mcp', tr: 'STDIO → 本機橋接器（也能 MCP_TRANSPORT=sse）', cred: '選填：B 站 Cookie 的 sessdata、bili_jct、buvid3（發評論才需要）', how: '社群／非官方（不是 B 站官方）。Python FastMCP，6 個工具：搜尋影片、字幕、影片資訊、媒體 AI 字幕、讀評論、發評論。發評論算「發文與傳訊息」，每一次都要你確認。pip install -r requirements.txt "mcp<2"。用 tools/mcp-bridge/services.mjs bili 啟動。', preset: { name: 'bilibili（本機橋接）', dom: 'video', transport: 'http', via: 'direct', url: 'http://localhost:8792/mcp', authType: 'bearer' }, match: /bili.*(lchris|8792)|8792/i },
     { id: 'bili2', n: 'bilibili（aimoyuhub）', dom: 'video', kind: 'self', src: 'https://github.com/aimoyuhub/bilibili-mcp', tr: 'Streamable HTTP（本機 http://localhost:18666/mcp，已開 CORS）', cred: '你自己的 B 站登入（bilibili-login 開瀏覽器掃碼，存成 cookies）', how: '社群／非官方，Go 寫的，MIT。自己開 HTTP 端點，瀏覽器可以直連本機。14 個工具：影片資訊、串流、下載、使用者影片、點讚、投幣、收藏、關注、留言、回覆、多帳號切換。它沒有任何驗證，只能聽 localhost，千萬不要用通道開到網路上。點讚、投幣、留言等每一次都要你確認。', preset: { name: 'bilibili（aimoyuhub 本機）', dom: 'video', transport: 'http', via: 'direct', url: 'http://localhost:18666/mcp', authType: 'none' }, match: /18666|aimoyu/i },
     { id: 'wbili', n: 'bilibili 公開資料（餘溫後端）', dom: 'video', kind: 'builtin', src: '', tr: '餘溫自己的 Supabase 函式（bili、b23）', cred: '不用登入 B 站、不用金鑰', how: '經由餘溫自己的後端，不是 MCP Server：讀公開的影片資訊、CC 字幕、彈幕，解析 b23.tv 短網址。只讀，不留言、不按讚。要先部署 supabase/functions/bili 和 b23，沒部署就是「未連接」。', builtin: 'warmth-bili' },
     { id: 'dy', n: '抖音（唯讀）', dom: 'video', kind: 'self', how: 'hhy5562877/douyin_mcp，stdio，要經 tools/mcp-bridge 橋接。用你自己的 Cookie，8 個工具全部唯讀。非官方。', match: /douyin|抖音/i },
@@ -340,7 +340,10 @@
   // 付款、下單、對外發訊息、刪除：再怎麼開都最多 L3（每次都要你確認）
   var DEL = /delete|remove|drop|destroy|erase|purge|unlink|刪除|删除|清空/i;
   function sensitive(tool) { if (!tool) return false; return tool.need === 'pay' || tool.need === 'order' || tool.need === 'post' || DEL.test(tool.name || '') || !!(tool.ann && tool.ann.destructiveHint); }
-  function maxLv(tool) { return sensitive(tool) ? 3 : 4; }
+  // 登入登出、掃碼、喚醒、定時器：只有你自己能用，角色再怎麼設都是 L0
+  function userOnly(tool) { return !!(M.userOnly && M.userOnly(tool)); }
+  function moderate(tool) { return !!(M.moderate && M.moderate(tool)); }
+  function maxLv(tool) { return userOnly(tool) ? 0 : sensitive(tool) ? 3 : 4; }
   function roles() { return lsGet(RK, {}) || {}; }
   function level(cid, sid, tool) {
     var r = roles(), m = r[cid] || r['*'] || {};
@@ -354,6 +357,7 @@
   // 這個角色現在能不能跑這個工具：{ ok, confirm, why }
   function roleGate(cid, sid, tool) {
     var lv = level(cid, sid, tool), need = tool.need;
+    if (userOnly(tool)) return { ok: false, why: '「' + tool.name + '」只有你自己能用（登入、掃碼、喚醒、定時器這類），角色不能呼叫' };
     if (lv <= 0) return { ok: false, why: '這個角色沒有「' + tool.name + '」的權限（L0）' };
     if (lv === 1 && need !== 'search' && need !== 'read') return { ok: false, why: 'L1 只能查資料，這個工具會改東西' };
     if (lv === 2 && !(need === 'search' || need === 'read' || need === 'cart' || need === 'plan')) return { ok: false, why: 'L2 只能建立草稿，不能直接提交' };
@@ -480,9 +484,10 @@
     if (!s.on) return Promise.reject(new Error('「' + (s.name || 'Server') + '」停用中'));
     var tool = (s.tools || []).filter(function (x) { return x.name === name; })[0];
     if (!tool) return Promise.reject(new Error('「' + (s.name || 'Server') + '」沒有「' + name + '」這個工具，先到「MCP Server」重新測連線'));
+    args = M.argsFor ? M.argsFor(tool, args) : (args || {});   // 會一直等的參數固定成不等（QQ send_message、微信 get_messages…），確認時看到的就是真的送出去的
     var g = M.gate(tool.need);
     if (!g.ok) { M.log({ kind: 'blocked', sid: sid, tool: name, need: tool.need, ok: false, note: g.why }); return Promise.reject(new Error(g.why + '（到「工具權限」打開）')); }
-    var needConfirm = g.confirm || sensitive(tool);
+    var needConfirm = g.confirm || sensitive(tool) || userOnly(tool) || moderate(tool);
     if (ctx.cid) {
       var rg = roleGate(ctx.cid, sid, tool);
       if (!rg.ok) { M.log({ kind: 'blocked', sid: sid, tool: name, need: tool.need, ok: false, note: rg.why }); return Promise.reject(new Error(rg.why)); }
@@ -532,7 +537,8 @@
   }
   function askConfirm(s, tool, args, ctx) {
     return new Promise(function (res) {
-      var html = C ? C.render('confirm', { who: ctx.who || '工作流', tool: (s.name || '') + ' · ' + tool.name, need: DEL.test(tool.name) ? 'del' : tool.need, args: args }, { source: s.name || 'MCP' }) : '<p class="cn-p">' + esc((s.name || '') + ' · ' + tool.name) + '</p><div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="deny">不要</button><button type="button" class="cn-btn" data-a="allow">確認這一次</button></div>';
+      var to = M.targets ? M.targets(args) : [];
+      var html = C ? C.render('confirm', { who: ctx.who || '工作流', tool: (s.name || '') + ' · ' + tool.name, need: DEL.test(tool.name) ? 'del' : tool.need, args: args, to: to, toLabel: moderate(tool) ? '對誰做' : '傳給誰' }, { source: s.name || 'MCP' }) : '<p class="cn-p">' + esc((s.name || '') + ' · ' + tool.name) + '</p>' + (to.length ? '<p class="cn-p">對象：' + esc(to.join('、')) + '</p>' : '') + '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="deny">不要</button><button type="button" class="cn-btn" data-a="allow">確認這一次</button></div>';
       openSheet('<h3 class="cn-sh3">這一步要你確認</h3>' + html, '這一步要你確認', function (a) {
         if (a === 'allow' || a === 'deny') { closeSheet(); res(a === 'allow'); return true; }
       }, function () { res(false); });
@@ -927,14 +933,14 @@
     return '<p class="cn-lead">每個角色可以有不同的工具權限。沒有單獨設定的角色，用「所有角色」那份。「<button type="button" class="cn-inl" data-a="go" data-p="perm">工具權限</button>」那七項優先：那邊關掉的，這裡開了也不能用。</p>' +
       '<div class="cn-chips" role="group" aria-label="選角色"><button type="button" class="cn-chip' + (cur === '*' ? ' on' : '') + '" aria-pressed="' + (cur === '*') + '" data-a="cid" data-cid="*">所有角色</button>' +
       (S.chars === 'loading' ? '<span class="cn-note">讀取角色中…</span>' : chars.length ? chars.map(function (c) { return '<button type="button" class="cn-chip' + (cur === c.id ? ' on' : '') + '" aria-pressed="' + (cur === c.id) + '" data-a="cid" data-cid="' + esc(c.id) + '">' + esc(c.name) + '</button>'; }).join('') : '<span class="cn-note">沒連上餘溫後端，讀不到角色清單；先設定「所有角色」。</span>') + '</div>' +
-      '<dl class="cn-lvkey">' + LV.map(function (l) { return '<div><dt>' + esc(l.n) + '</dt><dd>' + esc(l.d) + '</dd></div>'; }).join('') + '<div class="warn"><dt>永遠另外確認</dt><dd>付款、下單、對外發訊息、刪除資料：最多 L3，每次都要你按確認</dd></div></dl>' +
+      '<dl class="cn-lvkey">' + LV.map(function (l) { return '<div><dt>' + esc(l.n) + '</dt><dd>' + esc(l.d) + '</dd></div>'; }).join('') + '<div class="warn"><dt>永遠另外確認</dt><dd>付款、下單、對外發訊息、群組管理、刪除資料：最多 L3，每次都要你按確認</dd></div><div class="warn"><dt>只有你能用</dt><dd>登入、登出、掃碼、喚醒規則、定時器：角色一律 L0</dd></div></dl>' +
       '<div class="cn-h2"><h2>' + esc(who) + '</h2><small>已允許 ' + allowed + ' / ' + total + ' 項工具</small></div>' +
       (sv.length ? sv.map(function (s) {
         return '<section class="cn-rgrp"><h3>' + esc(s.name || s.url) + (s.on ? '' : ' <small>（已停用）</small>') + '</h3>' + s.tools.map(function (x) {
           var lv = level(cur, s.id, x), mx = maxLv(x);
-          return '<div class="cn-rrow"><span><b class="mono">' + esc(x.name) + '</b><small>' + esc(needName(x)) + (sensitive(x) ? ' · 每次確認' : '') + '</small></span>' +
+          return '<div class="cn-rrow"><span><b class="mono">' + esc(x.name) + '</b><small>' + esc(needName(x)) + (userOnly(x) ? ' · 只有你能用' : sensitive(x) ? ' · 每次確認' : '') + '</small></span>' +
             '<div class="cn-lv" role="radiogroup" aria-label="' + esc(x.name) + ' 的等級">' + [0, 1, 2, 3, 4].map(function (v) {
-              return '<button type="button" role="radio" aria-checked="' + (lv === v) + '"' + (lv === v ? ' class="on"' : '') + (v > mx ? ' disabled title="這類操作最多 L3"' : '') + ' data-a="lv" data-lv="' + v + '" data-sid="' + esc(s.id) + '" data-tool="' + esc(x.name) + '">L' + v + '</button>';
+              return '<button type="button" role="radio" aria-checked="' + (lv === v) + '"' + (lv === v ? ' class="on"' : '') + (v > mx ? ' disabled title="' + (mx ? '這類操作最多 L3' : '只有你自己能用，角色不能呼叫') + '"' : '') + ' data-a="lv" data-lv="' + v + '" data-sid="' + esc(s.id) + '" data-tool="' + esc(x.name) + '">L' + v + '</button>';
             }).join('') + '</div></div>';
         }).join('') + '</section>';
       }).join('') : '<div class="cn-callout"><div><b>還沒有探索到任何工具。</b><small>權限是照「真的工具」一項一項設的；先加一台 Server 並測連線。</small></div><button type="button" class="cn-mini go" data-a="go" data-p="mcp" data-add="1">去加一台</button></div>') +
@@ -1238,10 +1244,11 @@
       (s.err ? '<p class="cn-err">' + esc(s.err) + '</p>' : '') +
       '<h4>工具（' + tools.length + '）</h4><p class="cn-note">餘溫照工具的名字、說明和它自己標的提示，判斷每個工具屬於哪一項權限。看不懂的一律當成要你確認的那一類。</p>' +
       (tools.length ? tools.map(function (x) {
-        var on = p[x.need], always = M.ALWAYS[x.need] || sensitive(x);
+        var on = p[x.need], always = M.ALWAYS[x.need] || sensitive(x) || userOnly(x) || moderate(x), fx = M.fixedArgs ? M.fixedArgs(x, {}) : [];
         return '<div class="cn-tool' + (on ? '' : ' off') + '"><b>' + esc(x.title || x.name) + '</b>' + (x.title && x.title !== x.name ? '<code>' + esc(x.name) + '</code>' : '') +
           (x.desc ? '<p>' + esc(String(x.desc).slice(0, 160)) + '</p>' : '') +
-          '<i class="cn-tag ' + (on ? (always ? 'wait' : 'ok') : 'no') + '">' + esc(needName(x)) + (on ? (always ? '・每次確認' : '') : '・未開放') + '</i></div>';
+          (fx.length ? '<p class="cn-fix">固定參數：' + fx.map(function (f) { return '<code>' + esc(f.k + '=' + JSON.stringify(f.v)) + '</code>'; }).join(' ') + '（' + esc(fx[0].why) + '）</p>' : '') +
+          '<i class="cn-tag ' + (on ? (always ? 'wait' : 'ok') : 'no') + '">' + esc(needName(x)) + (on ? (always ? '・每次確認' : '') : '・未開放') + '</i>' + (userOnly(x) ? '<i class="cn-tag no">只有你能用</i>' : '') + '</div>';
       }).join('') : '<p class="cn-empty">還沒探索到工具。按「測連線」再試一次。</p>') +
       (s.builtin ? '<p class="cn-note">這是餘溫自己的後端服務，不能編輯；部署 supabase/functions/' + esc(s.url.split('：')[1] || '') + ' 之後就會亮起來。</p>' : '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="go" data-p="perm">' + svg(IC.shield) + '工具權限</button><button type="button" class="cn-btn" data-a="srv-edit" data-sid="' + esc(s.id) + '">' + svg(IC.edit) + '編輯／測試</button></div>'), s.name || 'MCP Server');
   }
