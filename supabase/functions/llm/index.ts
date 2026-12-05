@@ -73,7 +73,8 @@
 //   POST /llm/pay/wechat/notify       微信支付通知（驗簽章、解密）
 //   POST /llm/feedback                { kind, title, body, contact, page, diag, shot } 錯誤回報與建議（要登入）
 //   GET  /llm/feedback                自己送出的回報與回覆
-//   GET  /llm/admin/ping｜stats｜orders?status=｜feedback?status=｜feedback/shot?id=   營運後台（標頭 x-admin-token）
+//   GET  /llm/admin/ping｜stats｜orders?status=｜feedback?status=｜feedback/shot?id=｜visits?days=   營運後台（標頭 x-admin-token）
+//   POST /llm/hit   訪問人數（yw-visit.js 送來，不用登入；只收隨機訪客代號、頁名、平台、來源網域、語言）
 //   POST /llm/admin/reject｜feedback/reply｜tip
 
 import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily } from "./quota.ts";
@@ -1159,6 +1160,25 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     return json(req, 200, { list: rows || [] });
   }
 
+  // ---------- 訪問人數（yw-visit.js 送來；不用登入） ----------
+  // 只收：隨機訪客代號、頁名、平台、來源網域、語言；不看 IP、不碰帳號。同一個代號一分鐘最多 30 次。
+  // 用 sendBeacon（text/plain）送，瀏覽器不會先問 CORS；所以這裡自己看 Origin，只收餘溫自己的網頁與 App。
+  const hits = new Map<string, number[]>();
+  async function hit(req: Request) {
+    const o = req.headers.get("origin") || "";
+    if (!allowed(o) && o !== "capacitor://localhost") return new Response(null, { status: 204, headers: cors(req) });
+    let b: any = null;
+    try { b = JSON.parse((await req.text()).slice(0, 2000)); } catch { b = null; }
+    const vid = b && typeof b.v === "string" ? b.v : "";
+    if (!/^[a-z0-9]{16,40}$/.test(vid) || !sbUrl() || !service()) return new Response(null, { status: 204, headers: cors(req) });
+    const now = Date.now(), list = (hits.get(vid) || []).filter((t) => t > now - 60_000);
+    if (list.length >= 30) return new Response(null, { status: 204, headers: cors(req) });
+    list.push(now); hits.set(vid, list); if (hits.size > 5000) hits.clear();
+    const str = (x: unknown, n: number) => typeof x === "string" ? x.slice(0, n) : null;
+    await rpc("warmth_visit_hit", { p_vid: vid, p_page: str(b.p, 60), p_platform: str(b.pf, 10), p_ref: str(b.r, 80), p_lang: str(b.l, 16) }).catch(() => null);
+    return new Response(null, { status: 204, headers: cors(req) });
+  }
+
   // ---------- 營運後台 ----------
   async function adminRoute(req: Request, path: string) {
     const u = new URL(req.url);
@@ -1170,6 +1190,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (path === "/admin/feedback/shot") { const r = await db("warmth_feedback?id=eq." + Number(u.searchParams.get("id")) + "&select=shot"); return json(req, 200, { shot: r && r[0] ? r[0].shot : null }); }
       if (path === "/admin/tip") return json(req, 200, { tip: await tipConf().catch(() => null) });
       if (path === "/admin/notices") return json(req, 200, { list: await noticesAll() });
+      if (path === "/admin/visits") return json(req, 200, await rpc("warmth_admin_visits", { p_days: Number(u.searchParams.get("days")) || 30 }));
       return json(req, 404, { error: "沒有這個管理功能" });
     }
     if (req.method !== "POST") return json(req, 405, { error: "不支援" });
@@ -1341,6 +1362,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "POST" && path === "/pay/wechat/notify") return await wechatNotify(req);
       if (req.method === "GET" && path === "/notices") return json(req, 200, { list: await noticesPublic().catch(() => []) }, { "Cache-Control": "public, max-age=60" });
       if (req.method === "GET" && path === "/pay/tip") { const t = await tipConfOn(); return json(req, 200, { alipay: t && t.alipay || null, wechat: t && t.wechat || null, name: t && t.name || "", wechatCode: t && t.wechat ? null : tipWxCode() || null }, { "Cache-Control": "public, max-age=300" }); }
+      if (req.method === "POST" && path === "/hit") return await hit(req);
       if (path.startsWith("/admin/")) {
         if (!admin(req)) return json(req, 403, { error: "管理員代碼不對" });
         return await adminRoute(req, path);

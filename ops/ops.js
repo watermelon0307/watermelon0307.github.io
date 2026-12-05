@@ -1,7 +1,7 @@
 /* 餘溫營運後台（/ops/，不在 App 裡、不會被搜尋引擎收錄）
  * 用管理員代碼（Supabase Secrets 的 WARMTH_ADMIN_TOKEN）登入；代碼只存在這個分頁（sessionStorage），關掉就忘記。
  * 待確認：打賞的訂單（使用者按了「我付好了」）→ 核對收款後「確認收款」就開通；沒收到就「退回」。
- * 訂單、錯誤回報（看截圖與診斷資訊、回覆）、公告、打賞收款碼（上傳圖片）、送禮（會員、虹幣、素材）、會員成本試算器（只在這個分頁算，不連後端）。
+ * 訪問人數（每天幾位訪客、平台、來源、熱門頁面；ops/visits.js）、訂單、錯誤回報（看截圖與診斷資訊、回覆）、公告、打賞收款碼（上傳圖片）、送禮（會員、虹幣、素材）、會員成本試算器（只在這個分頁算，不連後端）。
  */
 (function () {
   'use strict';
@@ -9,7 +9,7 @@
   var BASE = (sessionStorage.getItem('warmth.ops.base') || (cfg.supabaseUrl ? String(cfg.supabaseUrl).replace(/\/+$/, '') + '/functions/v1/llm' : '')).replace(/\/+$/, '');
   var view = document.getElementById('opview'), toastEl = document.getElementById('optoast');
   var TOKEN = sessionStorage.getItem('warmth.ops.token') || '';
-  var S = { tab: 'review', ost: 'review', fst: 'new', stats: null, pay: null };
+  var S = { tab: 'visits', ost: 'review', fst: 'new', stats: null, pay: null };
   var CH = { alipay: '支付寶', wechat: '微信支付', stripe: '信用卡', tip_alipay: '支付寶打賞', tip_wechat: '微信打賞', manual: '手動', coins: '虹幣' };
   var ST = { pending: '待付款', review: '待確認', paid: '已開通', cancelled: '已取消' };
   var FK = { bug: '錯誤', idea: '建議', pay: '付款', other: '其他' };
@@ -64,10 +64,12 @@
   }
   function tabs() {
     var s = S.stats || {}, el = document.getElementById('optabs'); if (!el) return;
-    var T = [['review', '待確認', s.review], ['orders', '訂單'], ['feedback', '回報', s.feedback_new], ['notice', '公告'], ['tip', '收款碼'], ['grant', '送禮'], ['finance', '財務中心'], ['calc', '成本試算']];
+    var T = [['visits', '訪問人數'], ['review', '待確認', s.review], ['orders', '訂單'], ['feedback', '回報', s.feedback_new], ['notice', '公告'], ['tip', '收款碼'], ['grant', '送禮'], ['finance', '財務中心'], ['calc', '成本試算']];
     el.innerHTML = T.map(function (t) { return '<button type="button" data-o="tab" data-t="' + t[0] + '" aria-pressed="' + (S.tab === t[0]) + '">' + t[1] + (t[2] ? '<i>' + t[2] + '</i>' : '') + '</button>'; }).join('');
   }
-  function show() { var t = S.tab; if (t === 'review' || t === 'orders') orders(); else if (t === 'feedback') feedback(); else if (t === 'tip') tip(); else if (t === 'notice') notices(); else if (t === 'finance') finance(); else if (t === 'calc') calc(); else grant(); }
+  function show() { var t = S.tab; if (t === 'visits') visits(); else if (t === 'review' || t === 'orders') orders(); else if (t === 'feedback') feedback(); else if (t === 'tip') tip(); else if (t === 'notice') notices(); else if (t === 'finance') finance(); else if (t === 'calc') calc(); else grant(); }
+  // ---------- 訪問人數：ops/visits.js ----------
+  function visits() { var box = document.getElementById('optab'); if (!box) return; if (window.WarmthOpsVisits) window.WarmthOpsVisits.render(box, api); else box.innerHTML = '<p class="op-empty">訪問人數沒有載入</p>'; }
   // ---------- 財務中心（創作者商城）：ops/finance.js ----------
   function finance(noApi) { var box = document.getElementById('optab'); if (!box) return; if (window.WarmthOpsFinance) window.WarmthOpsFinance.render(box, noApi ? null : api); else box.innerHTML = '<p class="op-empty">財務中心沒有載入</p>'; }
   // ---------- 會員成本試算器 ----------

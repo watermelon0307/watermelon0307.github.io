@@ -87,3 +87,38 @@ button { cursor: pointer; }
 .op-calc td.bad { color: #FF9C8F; }
 .op-calc-hl { margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; background: rgba(233, 215, 174, .1); }
 .op-calc-hl b { color: #E9D7AE; }
+
+/* 訪問人數（ops/visits.js）：長條 #6F9BEB（深色底上明度、彩度、對比都驗過） */
+.vs-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
+.vs-bar button { height: 32px; padding: 0 14px; border: 0; border-radius: 16px; font-size: 13px; color: var(--sub); background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.vs-bar button[aria-pressed="true"] { color: var(--ink); font-weight: 600; background: rgba(174, 200, 245, .14); box-shadow: inset 0 0 0 1px rgba(174, 200, 245, .45); }
+.vs-bar .vs-re { margin-left: auto; width: 32px; padding: 0; }
+#vsbody { transition: opacity .2s; }
+#vsbody.vs-wait { opacity: .55; }
+.vs-tiles .op-stat em { display: block; margin-top: 2px; font-style: normal; font-size: 11px; color: var(--dim); }
+.vs-card p, .vs-list > p { font-size: 12px; }
+.vs-chart { position: relative; margin-top: 12px; overflow: hidden; }
+.vs-chart svg { display: block; max-width: 100%; height: auto; overflow: visible; }
+.vs-grid { stroke: rgba(174, 200, 245, .09); stroke-width: 1; }
+.vs-grid.base { stroke: rgba(174, 200, 245, .28); }
+.vs-ax { fill: var(--dim); font: 500 10.5px var(--mono); font-variant-numeric: tabular-nums; }
+.vs-b path { fill: #6F9BEB; transition: fill .12s; }
+.vs-b .vs-hit { fill: transparent; }
+.vs-b.on path { fill: #9DBBF2; }
+.vs-b.on .vs-hit { fill: rgba(174, 200, 245, .06); }
+.vs-b:focus { outline: none; }
+.vs-tip { position: absolute; top: 0; z-index: 2; padding: 6px 10px; border-radius: 10px; pointer-events: none; white-space: nowrap; background: rgba(22, 28, 42, .97); box-shadow: inset 0 0 0 1px var(--line), 0 6px 18px rgba(0, 0, 0, .35); }
+.vs-tip b { display: block; font: 600 14px var(--mono); color: var(--ink); }
+.vs-tip span { display: block; font-size: 11.5px; color: var(--sub); }
+.vs-tbl { margin-top: 10px; font-size: 12.5px; color: var(--sub); }
+.vs-tbl summary { cursor: pointer; }
+.vs-tbl .op-calc { max-height: 320px; overflow-y: auto; }
+.vs-split { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.vs-row { position: relative; display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 6px 2px 9px; font-size: 13px; }
+.vs-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-row b { font: 500 13px var(--mono); font-variant-numeric: tabular-nums; }
+.vs-row i { position: absolute; left: 0; bottom: 0; height: 3px; border-radius: 2px; background: #6F9BEB; }
+@media (max-width: 560px) { .vs-split { grid-template-columns: 1fr; } }
+.vs-tiles { grid-template-columns: repeat(3, 1fr); }
+.vs-row small { margin-left: 4px; font: 400 11px var(--mono); color: var(--dim); }
+@media (max-width: 560px) { .vs-tiles { grid-template-columns: 1fr 1fr; } }

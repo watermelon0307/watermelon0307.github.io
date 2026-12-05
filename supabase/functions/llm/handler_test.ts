@@ -5,11 +5,11 @@ import assert from "node:assert/strict";
 import { makeHandler } from "./index.ts";
 
 type Call = { fn: string; args: any };
-function setup(opts: { rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string } = {}) {
+function setup(opts: { rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
   const calls: Call[] = [];
   const env: Record<string, string> = {
     SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon",
-    WARMTH_LLM_BASE: "https://llm.test/v1", WARMTH_LLM_KEY: "k", WARMTH_MODEL_BASIC: "basic", WARMTH_ADMIN_TOKEN: "",
+    WARMTH_LLM_BASE: "https://llm.test/v1", WARMTH_LLM_KEY: "k", WARMTH_MODEL_BASIC: "basic", WARMTH_ADMIN_TOKEN: "", ...(opts.env || {}),
   };
   const fx = (async (url: string, init: any = {}) => {
     const u = new URL(String(url));
@@ -36,7 +36,8 @@ function setup(opts: { rpc?: Record<string, (a: any) => any>; tables?: Record<st
   const call = (method: string, path: string, body?: unknown) => h(new Request("https://x.test/functions/v1/llm" + path, {
     method, headers: { authorization: "Bearer tok", "content-type": "application/json", origin: "https://watermelon0307.github.io" }, body: body === undefined ? undefined : JSON.stringify(body),
   }));
-  return { calls, call };
+  const raw = (method: string, path: string, headers: Record<string, string>, body?: string) => h(new Request("https://x.test/functions/v1/llm" + path, { method, headers, body }));
+  return { calls, call, raw };
 }
 const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", content: "早安" }], warmth: { k: "chat", len, id } });
 
@@ -156,6 +157,35 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
   assert.equal(j.month.used, 420); assert.equal(j.month.limit, 1500);
   assert.equal(j.pack, 30); assert.equal(j.recent.length, 1);
   assert.deepEqual(j.callFree, { voiceSec: 60, videoSec: 60 });
+}
+
+// 訪問人數：/hit 不用登入，只收格式對的訪客代號與自己網頁／App 的來源；後台 /admin/visits 要管理員代碼
+{
+  const { calls, raw } = setup({ rpc: { warmth_visit_hit: () => null } });
+  const beacon = (origin: string, body: unknown) => raw("POST", "/hit", { "content-type": "text/plain;charset=UTF-8", ...(origin ? { origin } : {}) }, typeof body === "string" ? body : JSON.stringify(body));
+  const ok = { v: "abcdefghijklmnop1234", p: "index", pf: "web", r: "google.com", l: "zh-TW", extra: "x".repeat(50) };
+  assert.equal((await beacon("https://watermelon0307.github.io", ok)).status, 204);
+  assert.equal((await beacon("capacitor://localhost", { ...ok, pf: "ios" })).status, 204);
+  assert.equal((await beacon("https://localhost", { ...ok, pf: "android" })).status, 204);
+  await beacon("https://evil.example", ok);                         // 別人的網站：不記
+  await beacon("", ok);                                             // 沒有來源：不記
+  await beacon("https://watermelon0307.github.io", { ...ok, v: "Bad ID!" });
+  await beacon("https://watermelon0307.github.io", "{not json");
+  const got = calls.filter((c) => c.fn === "warmth_visit_hit");
+  assert.equal(got.length, 3);
+  assert.deepEqual(got[0].args, { p_vid: "abcdefghijklmnop1234", p_page: "index", p_platform: "web", p_ref: "google.com", p_lang: "zh-TW" });
+  assert.equal(got[1].args.p_platform, "ios");
+  // 同一個代號一分鐘最多 30 次
+  for (let i = 0; i < 40; i++) await beacon("https://watermelon0307.github.io", ok);
+  assert.equal(calls.filter((c) => c.fn === "warmth_visit_hit").length, 30);
+}
+{
+  const T = "t".repeat(32);
+  const { calls, raw } = setup({ env: { WARMTH_ADMIN_TOKEN: T }, rpc: { warmth_admin_visits: (a) => ({ days: a.p_days, uv_today: 3 }) } });
+  assert.equal((await raw("GET", "/admin/visits", { "x-admin-token": "nope" })).status, 403);
+  const j: any = await (await raw("GET", "/admin/visits?days=7", { "x-admin-token": T })).json();
+  assert.deepEqual(j, { days: 7, uv_today: 3 });
+  assert.deepEqual(calls.at(-1), { fn: "warmth_admin_visits", args: { p_days: 7 } });
 }
 
 console.log("handler_test ok");
