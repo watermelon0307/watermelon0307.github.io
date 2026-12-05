@@ -1,6 +1,6 @@
 import React from "react";
 import { C, F } from "../theme";
-import { E, clamp01, prog, pulse, rnd } from "./time";
+import { E, clamp01, mix, prog, pulse, rnd } from "./time";
 
 /** 霧面玻璃塊：漸層填色 + 一圈虹彩細邊。 */
 export const Glass: React.FC<{
@@ -359,6 +359,59 @@ export const Callout: React.FC<{
       >
         {text}
       </div>
+    </>
+  );
+};
+
+/** 手指滑動的示意：一顆半透明的圓點從 (x0,y0) 滑到 (x1,y1)，後面拖一條淡淡的尾巴。座標是手機畫面上的 px。 */
+export const Swipe: React.FC<{
+  t: number;
+  at: number;
+  dur?: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  r?: number;
+  color?: string;
+}> = ({ t, at, dur = 0.24, x0, y0, x1, y1, r = 22, color = "#ffffff" }) => {
+  if (t < at - 0.14 || t > at + dur + 0.3) return null;
+  const u = clamp01((t - at) / dur);
+  const e = 1 - Math.pow(1 - u, 2.2);
+  const x = mix(x0, x1, e);
+  const y = mix(y0, y1, e);
+  const o = prog(t, at - 0.14, at, E.out) * (1 - prog(t, at + dur, at + dur + 0.3, E.out));
+  const ang = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI;
+  const tail = Math.hypot(x - x0, y - y0) * 0.55 * (1 - u * 0.5);
+  return (
+    <>
+      <div
+        style={{
+          position: "absolute",
+          left: x - tail,
+          top: y - r * 0.7,
+          width: tail,
+          height: r * 1.4,
+          borderRadius: r,
+          transformOrigin: `${tail}px ${r * 0.7}px`,
+          transform: `rotate(${ang}deg)`,
+          background: `linear-gradient(90deg, ${color}00, ${color}40)`,
+          opacity: o,
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          left: x - r,
+          top: y - r,
+          width: r * 2,
+          height: r * 2,
+          borderRadius: "50%",
+          background: `radial-gradient(closest-side, ${color}cc, ${color}66 62%, ${color}00)`,
+          boxShadow: `0 0 0 1.5px ${color}88`,
+          opacity: o,
+        }}
+      />
     </>
   );
 };

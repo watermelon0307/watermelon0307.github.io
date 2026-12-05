@@ -16,7 +16,7 @@ async function run(app, name, frames, plan, note) {
     for (let i = 0; i < frames; i++) { await onFrame(i); await rec.step(1); if (i % 3 === 2) await rec.shot(path.join(A.SCRATCH, 'mo', name + '-p' + String(i + 1).padStart(4, '0') + '.jpg')); }
     console.log('probe', name, log.join('；'));
   } else {
-    const n = await rec.record({ name, frames, quality: 94, onFrame, note: note(log) });
+    const n = await rec.record({ name, frames, quality: 94, onFrame, note: () => note(log) });
     console.log('錄好 ' + name + '：' + n + ' 格；' + log.join('；'));
   }
 }

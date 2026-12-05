@@ -12,25 +12,29 @@ const PREFERRED = [
   "home-1",
   "music",
   "call",
-  "roster",
-  "wander",
+  "library",
   "moments",
+  "memory",
+  "letters",
   "diary",
-  "themes",
-  "mcp",
-  "werewolf",
-  "closet",
-  "clock",
-  "paint",
-  "gacha",
-  "store",
+  "music-gramophone",
+  "favorites",
+  "create-preview",
+  "mood",
+  "music-jukebox",
+  "chat-profile",
+  "letter-open",
+  "home-2",
+  "music-tape",
 ];
+/** 不進合照的畫面（授權提示、太像其他產品的外觀等） */
+const SKIP = /lock|intro|gate|call-live2d|music-pod|\.full/;
 
 const allNames = Object.keys((data as { stills: Record<string, unknown> }).stills);
 const pick = (n: number) => {
   const out: string[] = [];
   for (const p of PREFERRED) if (allNames.includes(p)) out.push(p);
-  for (const a of allNames) if (!out.includes(a) && !/lock|intro|gate/.test(a)) out.push(a);
+  for (const a of allNames) if (!out.includes(a) && !SKIP.test(a)) out.push(a);
   while (out.length < n && out.length > 0) out.push(out[out.length % Math.max(1, allNames.length)]);
   return out.slice(0, n);
 };

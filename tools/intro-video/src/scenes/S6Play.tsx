@@ -6,26 +6,28 @@ import { E, beat, clamp01, mix, prog } from "../kit/time";
 import { T } from "../schedule";
 import { C, F, W } from "../theme";
 
-type Item = { names: string[]; clip?: string; label: string; group: string; color: string };
+type Item = { names: string[]; clip?: string; label: string; group: string; color: string; opt?: boolean };
 
-/** 蒙太奇清單：每兩拍換一個功能。names 依序找第一張存在的截圖。 */
+/** 蒙太奇清單：每兩拍換一個功能。names 依序找第一張存在的截圖；opt 的在超過 16 個時先讓位。 */
 export const PLAY_ITEMS: Item[] = [
   { names: ["werewolf"], label: "狼人杀", group: "一起玩", color: C.rose },
-  { names: ["tycoon", "monopoly"], label: "大富翁", group: "一起玩", color: C.rose },
-  { names: ["debate"], label: "辩论场", group: "一起玩", color: C.rose },
-  { names: ["gacha", "gashapon"], label: "扭蛋机", group: "一起玩", color: C.rose },
-  { names: ["wander", "room3d"], clip: "wander-fly", label: "3D 漫游", group: "去看看", color: C.teal },
-  { names: ["clock"], clip: "clock3d", label: "时钟", group: "去看看", color: C.teal },
-  { names: ["closet", "wardrobe"], label: "衣间", group: "过日子", color: C.gold },
-  { names: ["camera", "album"], label: "相机", group: "过日子", color: C.gold },
-  { names: ["paint", "draw"], label: "画板", group: "过日子", color: C.gold },
-  { names: ["anima", "gallery"], label: "心象美术馆", group: "过日子", color: C.gold },
-  { names: ["favorites", "fav"], label: "收藏", group: "过日子", color: C.gold },
+  { names: ["tycoon"], label: "大富翁", group: "一起玩", color: C.rose },
+  { names: ["gacha"], label: "扭蛋机", group: "一起玩", color: C.rose },
+  { names: ["boardclub"], label: "桌游俱乐部", group: "一起玩", color: C.rose, opt: true },
+  { names: ["debate"], label: "辩论社", group: "一起玩", color: C.rose },
+  { names: ["wander"], clip: "wander-fly", label: "平行漫游", group: "去远方", color: C.teal },
+  { names: ["space"], label: "3D 房间", group: "去远方", color: C.teal },
+  { names: ["clock"], clip: "clock3d", label: "立体时钟", group: "去远方", color: C.teal },
+  { names: ["closet"], label: "衣柜", group: "过日子", color: C.gold },
+  { names: ["camera"], label: "相机", group: "过日子", color: C.gold },
+  { names: ["gallery", "anima"], label: "心象美术馆", group: "过日子", color: C.gold },
+  { names: ["read"], label: "一起看书", group: "过日子", color: C.gold },
+  { names: ["eats"], label: "外卖", group: "过日子", color: C.gold, opt: true },
   { names: ["themes", "theme"], label: "梦境主题", group: "随心换", color: C.violet },
   { names: ["icons", "icon-studio"], label: "图标工坊", group: "随心换", color: C.violet },
   { names: ["mcp"], label: "MCP 控制中心", group: "连世界", color: C.blue },
   { names: ["store", "member"], label: "会员与虹币", group: "连世界", color: C.blue },
-  { names: ["creator", "market"], label: "创作者市集", group: "连世界", color: C.blue },
+  { names: ["creator", "market"], label: "创作者收益", group: "连世界", color: C.blue },
 ];
 
 const has = (it: Item) => (it.clip && seq(it.clip)) || it.names.some((n) => still(n));
@@ -33,7 +35,10 @@ const nameOf = (it: Item) => it.names.find((n) => still(n)) ?? it.names[0];
 
 /** 第 6 幕：功能蒙太奇。一排手機像轉盤一樣跟著拍點推進。 */
 export const S6Play: React.FC<{ t: number }> = ({ t }) => {
-  const items = PLAY_ITEMS.filter(has);
+  let items = PLAY_ITEMS.filter(has);
+  // 超過 16 個就先拿掉次要的，維持「每兩拍一個」的節奏
+  for (let k = items.length - 1; k >= 0 && items.length > 16; k--) if (items[k].opt) items.splice(k, 1);
+  items = items.slice(0, 16);
   const list = items.length >= 4 ? items : PLAY_ITEMS;
   const n = list.length;
   const firstBeat = 48 * 4; // 第 48 小節第一拍

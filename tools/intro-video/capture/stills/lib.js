@@ -14,10 +14,15 @@ function pngSize(file) {
 function readManifest() { try { return JSON.parse(fs.readFileSync(MANIFEST, 'utf8')); } catch (e) { return []; } }
 /** 写进清单（同名覆盖），每拍一张就存一次 */
 function record(entry) {
-  const list = readManifest().filter((x) => x.name !== entry.name);
-  list.push(entry);
   fs.mkdirSync(OUT, { recursive: true });
-  fs.writeFileSync(MANIFEST, JSON.stringify(list, null, 1));
+  const lock = MANIFEST + '.lock';   // 几组同时跑时别互相盖掉
+  for (let i = 0; i < 200; i++) { try { fs.mkdirSync(lock); break; } catch (e) { if (i === 199) fs.rmSync(lock, { recursive: true, force: true }); else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25); } }
+  try {
+    const list = readManifest().filter((x) => x.name !== entry.name);
+    list.push(entry);
+    fs.writeFileSync(MANIFEST + '.tmp', JSON.stringify(list, null, 1));
+    fs.renameSync(MANIFEST + '.tmp', MANIFEST);
+  } finally { fs.rmSync(lock, { recursive: true, force: true }); }
 }
 const rel = (file) => path.relative(path.join(OUT, '..'), file).split(path.sep).join('/');   // 相对 public/
 
@@ -65,15 +70,41 @@ async function fullPage(cap, frame, name, max = 5200) {
 /* ---- 去背：只留下 keep 标记的元素，其余（含外壳、桌布）全部隐藏，背景透明 ---- */
 const ISO_FRAME = 'html,body{background:transparent!important;background-image:none!important}*{visibility:hidden!important}[data-cap-keep],[data-cap-keep] *{visibility:visible!important}';
 const ISO_TOP = 'html,body{background:transparent!important;background-image:none!important}*{visibility:hidden!important}[data-cap-keep]{visibility:visible!important}';
+// 外壳会用行内样式给 <html>／<body>／iframe 上底色（盖得过样式表的 !important），所以底色要用行内的方式一个个清掉，拍完再还原
+// 另外：iframe 的 color-scheme 跟里面那一页不一样时，浏览器会给 iframe 垫一层不透明的底（白或黑），所以要把 iframe 的 color-scheme 对齐
+const CLEAR_BG = (arg) => {
+  const sel = arg && arg.sel, cs = arg && arg.cs;
+  const list = sel ? [...document.querySelectorAll(sel)] : [];
+  const frames = list.slice();
+  const add = (el) => { if (el && !list.includes(el)) list.push(el); };
+  add(document.documentElement); add(document.body);
+  for (const el of [...list]) for (let p = el.parentElement; p; p = p.parentElement) add(p);
+  for (const el of list) {
+    if (el.hasAttribute('data-cap-style0')) continue;
+    el.setAttribute('data-cap-style0', el.getAttribute('style') == null ? '\u0000' : el.getAttribute('style'));
+    el.style.setProperty('transition', 'none', 'important');
+    if (cs && frames.includes(el)) el.style.setProperty('color-scheme', cs, 'important');
+    el.style.setProperty('background', 'transparent', 'important'); el.style.setProperty('background-image', 'none', 'important');
+    el.style.setProperty('box-shadow', 'none', 'important'); el.style.setProperty('backdrop-filter', 'none', 'important'); el.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
+  }
+};
+const RESTORE_BG = () => {
+  document.querySelectorAll('[data-cap-style0]').forEach((el) => { const v = el.getAttribute('data-cap-style0'); if (v === '\u0000') el.removeAttribute('style'); else el.setAttribute('style', v); el.removeAttribute('data-cap-style0'); });
+};
 async function isoOn(cap, frame) {
   const h = await frame.frameElement();
   await h.evaluate((el) => el.setAttribute('data-cap-keep', ''));
   await cap.page.evaluate((css) => { const s = document.createElement('style'); s.id = 'cap-iso'; s.textContent = css; document.head.appendChild(s); }, ISO_TOP);
+  const cs = await frame.evaluate(() => getComputedStyle(document.documentElement).colorScheme || 'normal').catch(() => 'normal');
+  await cap.page.evaluate(CLEAR_BG, { sel: 'iframe[data-cap-keep]', cs: /dark/.test(cs) && !/light/.test(cs) ? 'dark' : 'light' });
   await frame.evaluate((css) => { const s = document.createElement('style'); s.id = 'cap-iso'; s.textContent = css; document.head.appendChild(s); }, ISO_FRAME);
+  // 页内：<html>／<body> 与留下来的元素的祖先（祖先本身看不见，但底色、阴影是它们画的话会留下来）
+  await frame.evaluate((src) => { const fn = new Function('return (' + src + ')')(); fn(null); const keep = [...document.querySelectorAll('[data-cap-keep]')]; const anc = []; for (const k of keep) for (let p = k.parentElement; p; p = p.parentElement) if (!anc.includes(p)) anc.push(p); for (const el of anc) { if (el.hasAttribute('data-cap-style0')) continue; el.setAttribute('data-cap-style0', el.getAttribute('style') == null ? '\u0000' : el.getAttribute('style')); el.style.setProperty('transition', 'none', 'important'); el.style.setProperty('background', 'transparent', 'important'); el.style.setProperty('background-image', 'none', 'important'); } }, CLEAR_BG.toString());
 }
 async function isoOff(cap, frame) {
-  await frame.evaluate(() => { const s = document.getElementById('cap-iso'); if (s) s.remove(); document.querySelectorAll('[data-cap-keep]').forEach((e) => e.removeAttribute('data-cap-keep')); }).catch(() => {});
-  await cap.page.evaluate(() => { const s = document.getElementById('cap-iso'); if (s) s.remove(); document.querySelectorAll('[data-cap-keep]').forEach((e) => e.removeAttribute('data-cap-keep')); }).catch(() => {});
+  const off = (src) => { const s = document.getElementById('cap-iso'); if (s) s.remove(); new Function('return (' + src + ')')()(); document.querySelectorAll('[data-cap-keep]').forEach((e) => e.removeAttribute('data-cap-keep')); };
+  await frame.evaluate(off, RESTORE_BG.toString()).catch(() => {});
+  await cap.page.evaluate(off, RESTORE_BG.toString()).catch(() => {});
 }
 
 /**

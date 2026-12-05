@@ -90,6 +90,8 @@ function copyDir(src, dst) {
  * opts.mock      回覆脚本（见 mockLLM）；预设挂一个只回简短句子的假模型，避免任何对外连线
  * opts.now       画面上的现在（ISO 字串）
  * opts.headless  预设 true
+ * opts.args      额外的 Chromium 启动参数（例如相机页要的假镜头）
+ * opts.permissions 额外的权限（例如 ['camera']）
  */
 async function boot(opts = {}) {
   let dir = opts.profile, temp = false;
@@ -105,7 +107,7 @@ async function boot(opts = {}) {
   const offset = new Date(opts.now || NOW).getTime() - Date.now();
   const ctx = await chromium.launchPersistentContext(dir, {
     headless: opts.headless !== false,
-    args: ARGS,
+    args: ARGS.concat(opts.args || []),
     viewport: { width: VIEW.w, height: VIEW.h },
     deviceScaleFactor: dpr,
     isMobile: true,
@@ -114,7 +116,7 @@ async function boot(opts = {}) {
     timezoneId: 'Asia/Shanghai',
     colorScheme: opts.colorScheme || 'light',
     reducedMotion: opts.reducedMotion || 'no-preference',
-    permissions: ['geolocation'],
+    permissions: ['geolocation'].concat(opts.permissions || []),
     geolocation: { latitude: 31.23, longitude: 121.47 },
   });
   await ctx.addInitScript(initScript, { offset, lang: 'zh-Hans' });
@@ -183,10 +185,15 @@ async function boot(opts = {}) {
   /** 打开一页（os/<name>(.dc).html），回传那一页的 Frame */
   cap.open = async (name, { query = '', wait = 1800 } = {}) => {
     const file = fs.existsSync(path.join(SITE, 'os', name + '.dc.html')) ? name + '.dc.html' : name + '.html';
-    await page.evaluate(() => { try { window.WarmthOS.home(); } catch (e) { /* 略过 */ } });
+    // 外壳偶尔会自己重载一次（第一次开机、机器很忙时）：等它回来再导航，失败就再试
+    const ready = () => page.waitForFunction(() => window.WarmthOS && typeof window.WarmthOS.nav === 'function', null, { timeout: 30000 }).catch(() => {});
+    await ready();
+    await page.evaluate(() => { try { window.WarmthOS.home(); } catch (e) { /* 略过 */ } }).catch(() => {});
     await sleep(350);
     if (name !== 'Home') {
-      await page.evaluate((u) => window.WarmthOS.nav(u, {}), file + query);
+      for (let i = 0; ; i++) {
+        try { await ready(); await page.evaluate((u) => window.WarmthOS.nav(u, {}), file + query); break; } catch (e) { if (i >= 3) throw e; await sleep(1200); }
+      }
       await page.waitForFunction((n) => { const W = window.WarmthOS, c = typeof W.current === 'function' ? W.current() : W.current; return c === n || (c && c.page === n); }, name, { timeout: 8000 }).catch(() => {});
     }
     let f = null;

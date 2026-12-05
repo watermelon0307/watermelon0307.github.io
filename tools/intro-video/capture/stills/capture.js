@@ -96,6 +96,25 @@ G.chat = async () => {
     { id: 'header', kind: 'header', sel: '.cr-room .cr-top', pad: 22 },
     { id: 'footer', kind: 'inputbar', sel: '.cr-room .cr-foot', pad: 0 },
   ]);
+  // 画面上看得到的每一则讯息：泡泡（kind bubble, side ta/me）、泡泡上方的语音小条（kind voice）、时间分隔（kind timestamp）；rect 是画面座标
+  const vis = await f.evaluate(() => {
+    const l = document.querySelector('#msglist'), R = l.getBoundingClientRect(), out = []; let n = 0, t = 0;
+    const inView = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.top >= R.top - 1 && r.bottom <= R.bottom + 1; };
+    for (const row of l.children) {
+      if (row.classList.contains('cr-div')) { if (inView(row)) { t++; row.setAttribute('data-cap-id', 'time-' + t); out.push({ id: 'time-' + t, kind: 'timestamp', sel: '[data-cap-id="time-' + t + '"]', pad: 4 }); } continue; }
+      if (!row.classList.contains('cr-row')) continue;
+      const bub = row.querySelector('.xp-bub'); if (!bub || !inView(bub)) continue;
+      const side = row.classList.contains('cr-mine') ? 'me' : 'ta'; n++;
+      bub.setAttribute('data-cap-id', 'bubble-' + n);
+      const vp = row.querySelector('.yvp');
+      if (vp && inView(vp)) { vp.setAttribute('data-cap-id', 'voice-' + n); out.push({ id: 'voice-' + n, kind: 'voice', side, sel: '[data-cap-id="voice-' + n + '"]', pad: 6, extra: { of: 'bubble-' + n } }); }
+      const e = { id: 'bubble-' + n, kind: 'bubble', side, sel: '[data-cap-id="bubble-' + n + '"]', pad: 10, text: bub.innerText.replace(/\s+/g, ' ').trim(), extra: { group: row.classList.contains('g-first') ? 'first' : row.classList.contains('g-last') ? 'last' : row.classList.contains('g-mid') ? 'mid' : 'single' } };
+      const meta = row.querySelector('.cr-meta'); if (meta && meta.innerText.trim()) e.extra.metaText = meta.innerText.replace(/\s+/g, ' ').trim();
+      out.push(e);
+    }
+    return out;
+  });
+  els.push(...await L.cutouts(cap, f, 'chat-main', vis));
   await f.evaluate(() => { const s = document.createElement('style'); s.id = 'cap-bg'; s.textContent = '.cr-room .cr-top,.cr-room #msglist,.cr-room .cr-foot,.cr-room .cr-edge{visibility:hidden!important}'; document.head.appendChild(s); });
   await sleep(300);
   const bgFile = path.join(OUT, 'cutouts', 'chat-main', 'bg.png');
@@ -159,15 +178,34 @@ async function playMusic(cap, at = 26) {
   await sleep(2600);
   return f;
 }
-async function seek(f, sec) {
-  await f.evaluate((sec) => {
-    const el = document.querySelector('#mseek'); if (!el) return;
-    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-    const max = +el.max || 1, v = max <= 1.5 ? sec / 209 : max <= 101 ? sec / 209 * 100 : sec;
-    set.call(el, String(v));
-    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
-    el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-  }, sec);
+/** 等播放进度走到 sec 秒（读播放器上的时间字样）。直接拖进度条在这里不可靠，而且会留下焦点框，所以用等的 */
+async function waitPos(f, sec, max = 45000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < max) {
+    const cur = await f.evaluate(() => { const e = [...document.querySelectorAll('#mfp *')].find((e) => e.children.length === 0 && /^\d?\d:\d\d$/.test(e.textContent.trim()) && e.getBoundingClientRect().width > 0); if (!e) return -1; const m = e.textContent.trim().split(':'); return +m[0] * 60 + +m[1]; }).catch(() => -1);
+    if (cur >= sec) return cur;
+    await sleep(400);
+  }
+  return -1;
+}
+const seek = waitPos;
+/** 点播放器里字面刚好是 text 的那颗钮（分页：歌词／沉浸歌词／音效／一起听／清单） */
+const tab = (f, text) => f.evaluate((text) => { const b = [...document.querySelectorAll('#mfp button')].find((b) => (b.innerText || '').replace(/\s+/g, '') === text && b.getBoundingClientRect().width > 0); if (b) { b.click(); return true; } return false; }, text);
+/** 换播放器外观（立体／黑胶／封套／CD／MD／磁带／留声机／点唱机／转盘机／封面／线稿／木马／幻彩卡／杂志／书架／唱片箱／CD 墙／玻璃） */
+const mode = (f, name) => f.evaluate((name) => {
+  const b = [...document.querySelectorAll('#mmodes button')].find((b) => b.textContent.trim() === name); if (!b) return false;
+  // 只卷外观那一排（scrollIntoView 会连整页一起横向卷走）
+  let sc = b.parentElement; while (sc && !(sc.scrollWidth - sc.clientWidth > 4 && /auto|scroll/.test(getComputedStyle(sc).overflowX))) sc = sc.parentElement;
+  if (sc) { const br = b.getBoundingClientRect(), sr = sc.getBoundingClientRect(); sc.scrollLeft += (br.left + br.width / 2) - (sr.left + sr.width / 2); }
+  b.click();
+  for (let p = sc ? sc.parentElement : b.parentElement; p; p = p.parentElement) if (p.scrollLeft) p.scrollLeft = 0;
+  return true;
+}, name);
+async function openPlayer(cap) {
+  const f = await playMusic(cap);
+  await click(f, '打开播放器');
+  await sleep(2500);
+  return f;
 }
 G.music = async () => {
   const cap = await start();
@@ -182,8 +220,8 @@ G.music = async () => {
   await L.still(cap, 'home-mini-music', { title: '音乐 · 首页（底部迷你播放器）', css: NCM_CSS });
   await click(f, '打开播放器');
   await sleep(2500);
-  await seek(f, 24.4);
-  await sleep(2600);
+  await waitPos(f, 20);
+  await sleep(300);
   await L.still(cap, 'music', { title: '音乐 · 播放器（立体专辑）', layout: 'cap/layout/music.json' });
   // ---- 元素层 ----
   await f.evaluate(() => {
@@ -196,7 +234,7 @@ G.music = async () => {
     const tabs = [...document.querySelectorAll('#mfp button')].find((b) => b.innerText.trim() === '歌词'); if (tabs) mark(tabs.parentElement, 'tabs');
     const head = q('缩小播放器'); if (head) mark(head.parentElement, 'header');
     const bars = [...document.querySelectorAll('#mfp > div')].find((d) => d.children.length > 20 && d.children[0].tagName === 'I'); if (bars) mark(bars, 'spectrum');
-    const like = q('喜欢') || q('取消喜欢'); if (like) { let p = like.parentElement; while (p && p.parentElement && p.parentElement.id !== 'mfp') p = p.parentElement; mark(p, 'titleblock'); }
+    const tl = [...document.querySelectorAll('#mfp *')].find((e) => e.children.length === 0 && e.textContent.trim() === '余温' && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().y > 300); if (tl) { let p = tl.parentElement; while (p && p.parentElement && p.parentElement.id !== 'mfp' && !/星港/.test(p.textContent)) p = p.parentElement; mark(p || tl, 'titleblock'); }
   });
   const els = await L.cutouts(cap, f, 'music', [
     { id: 'header', kind: 'header', sel: '[data-cap-id="header"]', pad: 10 },
@@ -221,30 +259,36 @@ G.music = async () => {
     await L.isoOff(cap, f);
     return L.rel(p);
   };
-  els.unshift({ id: 'cover', kind: 'cover', rect: { x: 20, y: 110, w: 350, h: 330 }, file: await cv('cover', '#m3dfx', 'cover.png', true), cut: { x: 0, y: 0, width: 390, height: 844 }, note: '立体专辑（WebGL）单独一层，透明底，整张 390×844；rect 是专辑大概的范围' });
+  els.unshift({ id: 'cover', kind: 'cover', rect: { x: 0, y: 104, w: 390, h: 340 }, file: await cv('cover', '#m3d, #m3dfx', 'cover.png', true), cut: { x: 0, y: 0, width: 390, height: 844 }, note: '立体专辑（#m3d 的 WebGL 画布）＋光点（#m3dfx）单独一层，透明底，整张 390×844；rect 是 #m3d 的范围' });
   els.unshift({ id: 'bg', kind: 'background', rect: { x: 0, y: 0, w: 390, h: 844 }, file: await cv('bg', '#m3dbg, #mfp > div:nth-child(1), #mfp > div:nth-child(2), #mfp > div:nth-child(3)', 'bg.png', false), opaque: true });
-  // ---- 歌词 ----
-  await click(f, '歌词', { exact: false });
-  await sleep(2200);
-  await L.still(cap, 'music-lyrics', { title: '音乐 · 歌词' });
-  const ly = await f.evaluate(() => {
-    const lines = [...document.querySelectorAll('#mfp *')].filter((e) => e.children.length === 0 && /杯子还有余温|你刚刚还在|窗外的灯一盏一盏|替我们数着时间|如果明天下雨/.test(e.textContent) && e.getBoundingClientRect().width > 0);
-    if (!lines.length) return null;
-    let p = lines[0].parentElement; while (p && !lines.every((l) => p.contains(l))) p = p.parentElement;
-    if (!p) return null; p.setAttribute('data-cap-id', 'lyrics');
-    const rd = (v) => Math.round(v * 100) / 100;
-    return lines.map((l) => { const r = l.getBoundingClientRect(); return { text: l.textContent.trim(), rect: { x: rd(r.x), y: rd(r.y), w: rd(r.width), h: rd(r.height) }, opacity: +getComputedStyle(l).opacity }; });
-  });
-  if (ly) {
-    const le = await L.cutouts(cap, f, 'music', [{ id: 'lyrics', kind: 'lyrics', sel: '[data-cap-id="lyrics"]', pad: 10 }]);
-    if (le[0]) { le[0].lines = ly; le[0].note = '取自 music-lyrics.png（歌词面板打开时）'; le[0].from = 'music-lyrics'; els.push(le[0]); }
-  }
-  L.writeLayout('music', els, { song: { title: '余温', artist: '星港合唱团', album: '余温', duration: 209, lyrics: cap.ncm.songs[0].lr } });
-  console.log('  layout music：', els.length, '个元素');
-  await click(f, '沉浸歌词', { exact: false });
-  await sleep(3200);
-  await L.still(cap, 'music-immersive', { title: '音乐 · 沉浸歌词' });
   await cap.close();
+
+  // ---- 歌词、沉浸歌词：另开一个干净的浏览器（元素层做完之后再点「歌词」点不开）----
+  const cap2 = await start();
+  f = await openPlayer(cap2);
+  await cap2.css(NCM_CSS);
+  await waitPos(f, 12);
+  await tab(f, '歌词');
+  await waitPos(f, 20);
+  await sleep(600);
+  await L.still(cap2, 'music-lyrics', { title: '音乐 · 歌词' });
+  const ly = await f.evaluate(() => {
+    const lines = [];
+    for (const t of ['杯子还有余温', '你刚刚还在', '窗外的灯一盏一盏', '替我们数着时间', '如果明天下雨', '我会记得带伞', '也会记得', '把你留下的温度', '收好']) {
+      const c = [...document.querySelectorAll('#mfp *')].filter((e) => e.textContent.replace(/\s+/g, '') === t && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().bottom > 0 && e.getBoundingClientRect().top < 700);
+      if (c.length) lines.push([t, c[c.length - 1]]);   // 同一句最里面的那一层
+    }
+    if (!lines.length) return null;
+    const rd = (v) => Math.round(v * 100) / 100;
+    return lines.map(([t, l]) => { const g = document.createRange(); g.selectNodeContents(l); const r = g.getBoundingClientRect(), cs = getComputedStyle(l); return { text: t, rect: { x: rd(r.x), y: rd(r.y), w: rd(r.width), h: rd(r.height) }, opacity: +cs.opacity, color: cs.color, current: /700|800|900|bold/.test(cs.fontWeight) && (cs.color.match(/[\d.]+/g) || []).slice(0, 3).every((v) => +v > 235) && !/rgba\(.*,\s*0?\.\d+\)/.test(cs.color) }; });
+  });
+  await tab(f, '沉浸歌词');
+  await sleep(3200);
+  await L.still(cap2, 'music-immersive', { title: '音乐 · 沉浸歌词' });
+  if (ly) els.push({ id: 'lyrics', kind: 'lyrics', rect: { x: Math.min(...ly.map((l) => l.rect.x)), y: Math.min(...ly.map((l) => l.rect.y)), w: Math.max(...ly.map((l) => l.rect.x + l.rect.w)) - Math.min(...ly.map((l) => l.rect.x)), h: Math.max(...ly.map((l) => l.rect.y + l.rect.h)) - Math.min(...ly.map((l) => l.rect.y)) }, from: 'music-lyrics', lines: ly, note: '歌词面板打开时（music-lyrics.png）各行的位置；没有另外去背' });
+  L.writeLayout('music', els, { song: { title: '余温', artist: '星港合唱团', album: '余温', duration: 209, lyrics: cap2.ncm.songs[0].lr } });
+  console.log('  layout music：', els.length, '个元素', ly ? '（含歌词 ' + ly.length + ' 行）' : '（没抓到歌词行）');
+  await cap2.close();
 };
 
 /* ================= 执行 ================= */
@@ -260,7 +304,7 @@ G.sheets = async () => {
   console.log('总览图：', dir);
 };
 
-module.exports = { G, start, openChat, click, playMusic, seek, SEED };
+module.exports = { G, start, openChat, click, playMusic, openPlayer, waitPos, tab, mode, seek, SEED };
 
 if (require.main === module) {
   (async () => {
@@ -274,5 +318,6 @@ if (require.main === module) {
       try { await G[n](); } catch (e) { console.log('  ✗', n, String(e && e.stack || e).slice(0, 500)); }
       console.log('  ', n, Math.round((Date.now() - t) / 1000) + 's');
     }
+    process.exit(0);   // 某一组中途失败时浏览器可能没关：直接结束，别挂着
   })();
 }

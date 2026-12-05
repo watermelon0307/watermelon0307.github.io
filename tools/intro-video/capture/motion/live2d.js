@@ -32,6 +32,14 @@ const PLANS = {
     [6.5, (H) => H.nudgeProp('glasses')],
   ] },
   idle: { seconds: 8, steps: [] },
+  // 通話那一幕用：前半跟 main 一樣（所以和特寫片段逐格同步），後半接語音（--voice），說話時帶笑、說到「是想我了」傾身靠過來
+  call: { seconds: 15, steps: [
+    [1.6, (H) => H.setEmotion('happy', { hold: 2500 })],
+    [4.5, (H) => H.setEmotion('shy', { hold: 2300 })],
+    [7.2, (H) => H.setEmotion('tease', { hold: 1800 })],
+    [9.55, (H) => H.setEmotion('happy', { hold: 1700 })],
+    [11.5, (H) => H.setEmotion('tease', { hold: 2300 })],
+  ] },
 };
 
 (async () => {
@@ -66,7 +74,12 @@ const PLANS = {
   await rec.pump(4000);        // 靜態圖淡出、物理靜下來
   console.log('stats', JSON.stringify(await rec.page.evaluate(() => H.stats())));
 
-  const fire = async (i) => { for (const [t, fn] of plan.steps) if (Math.round(t * 60) === i) { await rec.page.evaluate('(' + fn.toString() + ')(window.H)'); } };
+  // 語音口型：--voice <json：{ env:[每 1/60 秒的音量 0–1] }> --voiceAt <片段第幾秒開始說>。逐格把音量餵給網站自己的 speakLevel（通話用的那條路）
+  const voice = arg('voice', '') ? JSON.parse(fs.readFileSync(arg('voice', ''), 'utf8')) : null, v0 = Math.round(+arg('voiceAt', 0) * 60);
+  const fire = async (i) => {
+    for (const [t, fn] of plan.steps) if (Math.round(t * 60) === i) { await rec.page.evaluate('(' + fn.toString() + ')(window.H)'); }
+    if (voice) { const k = i - v0; if (k === 0) await rec.page.evaluate((tx) => window.H.speakStart({ text: tx }), voice.text || ''); if (k >= 0 && k < voice.env.length) await rec.page.evaluate((v) => window.H.speakLevel(v), voice.env[k]); if (k === voice.env.length) await rec.page.evaluate(() => window.H.speakEnd()); }
+  };
   if (has('probe')) {
     const dir = path.join(SCRATCH, 'mo'); fs.mkdirSync(dir, { recursive: true });
     await rec.cdp.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });

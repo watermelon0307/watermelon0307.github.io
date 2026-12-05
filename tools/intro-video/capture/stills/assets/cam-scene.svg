@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1280" viewBox="0 0 720 1280">
+  <!-- 相机页用的假镜头画面：窗边书桌上的橘猫「董事长」。原创向量图，没有任何真实照片。 -->
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3E7DC"/><stop offset="1" stop-color="#E7D3C4"/></linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FB3E0"/><stop offset=".55" stop-color="#F6C9A8"/><stop offset="1" stop-color="#F7A98B"/></linearGradient>
+    <linearGradient id="desk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C99A72"/><stop offset="1" stop-color="#A97A56"/></linearGradient>
+    <radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF4D6"/><stop offset="1" stop-color="#FFF4D6" stop-opacity="0"/></radialGradient>
+    <linearGradient id="cat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6A94E"/><stop offset="1" stop-color="#E88B34"/></linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter>
+    <filter id="steam" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+  </defs>
+  <rect width="720" height="1280" fill="url(#wall)"/>
+  <!-- 窗 -->
+  <rect x="90" y="110" width="540" height="560" rx="18" fill="#fff"/>
+  <rect x="108" y="128" width="504" height="524" rx="8" fill="url(#sky)"/>
+  <circle cx="470" cy="470" r="150" fill="url(#sun)"/>
+  <circle cx="470" cy="470" r="46" fill="#FFF1C9"/>
+  <path d="M108 560 C200 520 260 580 340 548 C420 516 500 590 612 540 V652 H108Z" fill="#7C8FB8" fill-opacity=".55"/>
+  <path d="M108 600 C190 570 300 630 400 596 C480 570 560 620 612 600 V652 H108Z" fill="#5E6E99" fill-opacity=".7"/>
+  <g fill="#fff" fill-opacity=".85"><ellipse cx="220" cy="230" rx="70" ry="20"/><ellipse cx="270" cy="216" rx="46" ry="18"/><ellipse cx="500" cy="290" rx="54" ry="14"/></g>
+  <rect x="352" y="128" width="16" height="524" fill="#fff"/><rect x="108" y="382" width="504" height="16" fill="#fff"/>
+  <!-- 窗帘 -->
+  <path d="M60 80 H170 C150 300 190 520 130 720 H60Z" fill="#F9EFE6"/><path d="M660 80 H550 C570 300 530 520 590 720 H660Z" fill="#F9EFE6"/>
+  <rect x="40" y="70" width="640" height="18" rx="9" fill="#B98F6C"/>
+  <!-- 桌面 -->
+  <rect x="0" y="880" width="720" height="400" fill="url(#desk)"/>
+  <rect x="0" y="880" width="720" height="16" fill="#D9AE86"/>
+  <ellipse cx="360" cy="930" rx="250" ry="26" fill="#000" fill-opacity=".18" filter="url(#soft)"/>
+  <!-- 橘猫：趴成一张猫饼 -->
+  <path d="M170 900 C150 800 250 740 360 740 C480 740 580 800 556 900 C548 930 190 930 170 900Z" fill="url(#cat)"/>
+  <path d="M250 770 C270 800 262 850 250 890 M330 748 C346 790 342 850 330 900 M420 750 C430 800 428 850 418 900" stroke="#D0762A" stroke-width="12" stroke-linecap="round" fill="none" opacity=".7"/>
+  <path d="M540 880 C640 890 650 800 600 770" stroke="#E88B34" stroke-width="34" stroke-linecap="round" fill="none"/>
+  <!-- 头 -->
+  <path d="M150 800 L160 700 L226 752Z" fill="#F29B41"/><path d="M330 800 L318 700 L254 752Z" fill="#F29B41"/>
+  <path d="M168 782 L172 726 L208 756Z" fill="#F8C7B0"/><path d="M312 782 L308 726 L272 756Z" fill="#F8C7B0"/>
+  <ellipse cx="240" cy="820" rx="112" ry="92" fill="#F6A94E"/>
+  <ellipse cx="240" cy="850" rx="64" ry="46" fill="#FFF3E2"/>
+  <path d="M186 812 q16 -14 32 0 M262 812 q16 -14 32 0" stroke="#4A3524" stroke-width="7" stroke-linecap="round" fill="none"/>
+  <path d="M232 842 h16 l-8 10z" fill="#E7836F"/>
+  <path d="M240 852 v10 M240 862 q-14 12 -26 2 M240 862 q14 12 26 2" stroke="#4A3524" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <g stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".9"><path d="M176 850 l-54 -10 M176 862 l-54 8 M304 850 l54 -10 M304 862 l54 8"/></g>
+  <path d="M196 762 l10 30 M240 752 v32 M284 762 l-10 30" stroke="#D0762A" stroke-width="10" stroke-linecap="round" opacity=".75"/>
+  <!-- 马克杯 -->
+  <ellipse cx="560" cy="1070" rx="92" ry="18" fill="#000" fill-opacity=".16" filter="url(#soft)"/>
+  <path d="M490 940 h140 v104 a30 30 0 0 1 -30 30 h-80 a30 30 0 0 1 -30 -30Z" fill="#FDFBF8"/>
+  <path d="M630 966 h18 a26 26 0 0 1 0 52 h-18" stroke="#FDFBF8" stroke-width="16" fill="none"/>
+  <ellipse cx="560" cy="942" rx="70" ry="12" fill="#8A5A3C"/>
+  <path d="M520 1000 q40 26 80 0" stroke="#F2B9A8" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <g stroke="#fff" stroke-width="12" stroke-linecap="round" fill="none" opacity=".6" filter="url(#steam)"><path d="M530 910 q-22 -40 0 -76 q22 -36 0 -70"/><path d="M586 906 q22 -36 0 -72 q-20 -34 4 -66"/></g>
+  <!-- 布丁 -->
+  <ellipse cx="170" cy="1130" rx="110" ry="20" fill="#000" fill-opacity=".14" filter="url(#soft)"/>
+  <ellipse cx="170" cy="1116" rx="104" ry="20" fill="#FDFBF8"/>
+  <path d="M112 1108 q6 -62 30 -70 h56 q24 8 30 70Z" fill="#F7D98A"/>
+  <path d="M140 1040 q30 -14 60 0 q10 4 12 14 q-42 16 -84 0 q2 -10 12 -14Z" fill="#9B5A2B"/>
+  <!-- 光 -->
+  <path d="M368 128 L612 128 L720 1280 L300 1280Z" fill="#FFF4D6" opacity=".12"/>
+</svg>

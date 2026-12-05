@@ -64,6 +64,7 @@ async function open(o) {
   await context.addInitScript((css) => {
     const put = () => { try { if (!document.documentElement || document.getElementById('seq-css')) return; const st = document.createElement('style'); st.id = 'seq-css'; st.textContent = css; (document.head || document.documentElement).appendChild(st); } catch (e) { /* 略過 */ } };
     put(); document.addEventListener('readystatechange', put); document.addEventListener('DOMContentLoaded', put);
+    try { setInterval(put, 150); } catch (e) { /* 略過 */ }   // 有些頁面會 document.open() 重寫整份文件，樣式會跟著不見：定時補回去（虛擬時鐘的計時器）
   }, CAP_CSS + (o.css || ''));
   if (o.init) await context.addInitScript(o.init);
   if (o.route) await o.route(context);
@@ -151,7 +152,7 @@ async function open(o) {
     if (q.alpha) await cdp.send('Emulation.setDefaultBackgroundColorOverride', {});
     const total = start + done;
     const w = Math.round((q.clip ? q.clip.width : o.width) * o.dpr), h = Math.round((q.clip ? q.clip.height : o.height) * o.dpr);
-    manifest({ name: q.name, dir: 'cap/seq/' + q.name, pattern: '%05d.' + ext, frames: total, fps: FPS, w: q.w || w, h: q.h || h, alpha: !!q.alpha, note: q.note || '' });
+    manifest({ name: q.name, dir: 'cap/seq/' + q.name, pattern: '%05d.' + ext, frames: total, fps: FPS, w: q.w || w, h: q.h || h, alpha: !!q.alpha, note: (typeof q.note === 'function' ? q.note() : q.note) || '' });
     return total;
   };
 

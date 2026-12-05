@@ -1,6 +1,5 @@
 import React from "react";
 import { Img, staticFile } from "remotion";
-import { Tap } from "../kit/Bits";
 import { layout, seq, still } from "../kit/cap";
 import { Clip, Phone, Shot } from "../kit/Phone";
 import { Chip, Title } from "../kit/Type";
@@ -75,8 +74,9 @@ export const S1Hero: React.FC<{ t: number }> = ({ t }) => {
       </Phone>
     );
   };
-  const sideL = still("home-2") ? "home-2" : "home-1";
-  const sideR = still("home-3") ? "home-3" : "home-1";
+  // 主機滑完會停在第三頁，所以兩側放第一、二頁，三頁剛好排開
+  const sideL = "home-1";
+  const sideR = still("home-2") ? "home-2" : "home-1";
 
   // 桌面第二頁滑入（沒有錄到滑動片段時的備案）
   const slide = prog(t, b12 + 0.5, b12 + 1.35, E.swift) * (1 - prog(t, b14 - 0.9, b14 - 0.1, E.swift));
@@ -156,7 +156,7 @@ export const S1Hero: React.FC<{ t: number }> = ({ t }) => {
             : null
         }
       >
-        {hasSwipe && swipeAt > 0 && t < b14 + 0.2 ? <Clip name="home-swipe" at={swipeAt} /> : <Shot name="home-1" />}
+        {hasSwipe && swipeAt > 0 ? <Clip name="home-swipe" at={swipeAt} /> : <Shot name="home-1" />}
         {!hasSwipe && slide > 0.001 && still("home-2") ? (
           <div style={{ position: "absolute", left: 0, top: 0, transform: `translateX(${(1 - slide) * 390}px)` }}>
             <Shot name="home-2" />
@@ -165,7 +165,6 @@ export const S1Hero: React.FC<{ t: number }> = ({ t }) => {
         {lift > 0.002 ? (
           <div style={{ position: "absolute", inset: 0, background: "rgba(8,14,28,0.38)", opacity: lift }} />
         ) : null}
-        <Tap t={t} at={out - 0.95} x={62} y={756} color="#5B7CC0" />
       </Phone>
 
       {/* 拆層時的標註 */}

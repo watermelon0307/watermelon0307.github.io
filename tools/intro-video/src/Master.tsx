@@ -7,6 +7,7 @@ import { World, mixMood, mood, type Mood } from "./kit/World";
 import { camSpeed, poseAt, type Stop } from "./kit/camera";
 import { E, TimeCtx, prog, pulse } from "./kit/time";
 import { P, T } from "./schedule";
+import { VO_AT, VO_DUR } from "./scenes/S3Live";
 import { S0Opening } from "./scenes/S0Opening";
 import { S1Hero } from "./scenes/S1Hero";
 import { S2Chat } from "./scenes/S2Chat";
@@ -35,7 +36,7 @@ const MOODS: [number, Mood][] = [
   [T.hero, mood("#AEC8F5", "#CDB58A", "#6E8FD8", 1, "#131B2B")],
   [T.chat, mood("#9CC0F2", "#8FD3CB", "#B9A8F0", 0.9, "#111A2B")],
   [T.live, mood("#CDB58A", "#E9B7C6", "#B48A5A", 1.05, "#1A1724")],
-  [T.music, mood("#E9B7C6", "#B9A8F0", "#C58FB4", 1.1, "#1C1528")],
+  [T.music, mood("#EBC864", "#8FD0C0", "#B9A25E", 1.0, "#16191A")],
   [T.chars, mood("#9ADBD2", "#AEC8F5", "#CDB58A", 0.95, "#0F1C28")],
   [T.play, mood("#E9B7C6", "#B9A8F0", "#9ADBD2", 1, "#171629")],
   [T.finale, mood("#AEC8F5", "#CDB58A", "#B9A8F0", 1.2, "#131B2B")],
@@ -123,7 +124,18 @@ export const Master: React.FC = () => {
             </div>
           );
         })()}
-        <Audio src={staticFile("audio/bgm.mp3")} />
+        {/* 配樂：宋知远開口時壓低，說完再回來 */}
+        <Audio
+          src={staticFile("audio/bgm.mp3")}
+          volume={(f) => {
+            const tt = f / fps;
+            const duck = prog(tt, VO_AT - 0.45, VO_AT + 0.05, E.inOut) * (1 - prog(tt, VO_AT + VO_DUR + 0.1, VO_AT + VO_DUR + 0.9, E.inOut));
+            return 1 - 0.66 * duck;
+          }}
+        />
+        <Sequence from={Math.round(VO_AT * fps)} durationInFrames={Math.ceil((VO_DUR + 0.3) * fps)} layout="none">
+          <Audio src={staticFile("audio/vo-call.mp3")} volume={1} />
+        </Sequence>
         {/* 轉場的氣流聲：音量壓低，只是幫鏡頭移動加一點空氣感 */}
         {STOPS.slice(1).map((st) => (
           <Sequence key={st.id} from={Math.max(0, Math.round((st.at - 0.62) * fps))} durationInFrames={Math.round(1.2 * fps)} layout="none">

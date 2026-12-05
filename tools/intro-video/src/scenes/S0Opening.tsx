@@ -1,21 +1,38 @@
 import React from "react";
 import { Img } from "remotion";
+import { Tap } from "../kit/Bits";
 import { seq, seqFrame } from "../kit/cap";
 import { Moon } from "../kit/Moon";
 import { Chip } from "../kit/Type";
-import { E, prog } from "../kit/time";
+import { E, clamp01, prog } from "../kit/time";
 import { T } from "../schedule";
 import { H, W } from "../theme";
 
-/** 片段從第幾秒開始用、播放速度（1 = 原速） */
-export const OPEN = { start: 0, speed: 1 };
+/** 入口頁停多久才「點下去」 */
+const GATE = 1.0;
+/** 真實開場約 19.4 秒，這一幕只有 14.5 秒：中段平滑加速，省下這麼多秒（字標落在第 6 小節） */
+const SKIP = 4.5;
 
-/** 第 0 幕：真實的開場動畫，滿版播放。 */
+const smooth = (x: number) => {
+  const c = clamp01(x);
+  return c * c * c * (c * (c * 6 - 15) + 10);
+};
+
+/** 影片時間 → 開場片段時間（頭尾原速，中段加速） */
+export const openClipTime = (t: number) => t - GATE + SKIP * smooth((t - 3.6) / 5.4);
+
+/** 第 0 幕：真實的開場動畫，滿版播放。入口頁 → 點一下 → 月亮、水面、蝴蝶、絲帶 → 標誌。 */
 export const S0Opening: React.FC<{ t: number }> = ({ t }) => {
-  const info = seq("opening-wide");
-  const at = OPEN.start + t * OPEN.speed;
+  const wide = seq("opening-wide");
+  const gate = seq("opening-gate");
   const push = prog(t, 0, T.hero, E.lin);
-  const fadeIn = prog(t, 0, 1.0, E.out);
+  const fadeIn = prog(t, 0, 0.9, E.out);
+  const inGate = t < GATE && gate;
+  const src = inGate
+    ? seqFrame(gate, gate.frames / gate.fps - GATE + t)
+    : wide
+      ? seqFrame(wide, Math.max(0, openClipTime(t)))
+      : null;
   return (
     <>
       <div
@@ -27,15 +44,15 @@ export const S0Opening: React.FC<{ t: number }> = ({ t }) => {
           height: H + 140,
           overflow: "hidden",
           WebkitMaskImage:
-            "radial-gradient(ellipse 62% 64% at 50% 48%, #000 62%, rgba(0,0,0,0.6) 82%, transparent 100%)",
+            "radial-gradient(ellipse 64% 66% at 50% 50%, #000 70%, rgba(0,0,0,0.6) 86%, transparent 100%)",
           maskImage:
-            "radial-gradient(ellipse 62% 64% at 50% 48%, #000 62%, rgba(0,0,0,0.6) 82%, transparent 100%)",
+            "radial-gradient(ellipse 64% 66% at 50% 50%, #000 70%, rgba(0,0,0,0.6) 86%, transparent 100%)",
           opacity: fadeIn,
         }}
       >
-        {info ? (
+        {src ? (
           <Img
-            src={seqFrame(info, at)}
+            src={src}
             style={{
               position: "absolute",
               left: 120,
@@ -43,14 +60,15 @@ export const S0Opening: React.FC<{ t: number }> = ({ t }) => {
               width: W,
               height: H,
               objectFit: "cover",
-              transform: `scale(${1.02 + push * 0.05})`,
+              transform: `scale(${1.02 + push * 0.04})`,
             }}
           />
         ) : (
           <Moon x={W / 2 + 120} y={H / 2 + 20} r={150 + push * 20} t={t} />
         )}
       </div>
-      <Chip t={t} a={2.2} b={T.hero - 2.4} x={236} y={980} text="开场动画 · 实机画面" size={30} from="left" />
+      {gate ? <Tap t={t} at={GATE - 0.06} x={W / 2} y={H / 2 + 6} r={70} /> : null}
+      <Chip t={t} a={2.4} b={T.hero - 4.2} x={236} y={986} text="开场动画 · 实机画面" size={30} from="left" />
     </>
   );
 };

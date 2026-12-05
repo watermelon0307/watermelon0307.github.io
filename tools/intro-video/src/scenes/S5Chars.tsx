@@ -131,9 +131,10 @@ export const S5Chars: React.FC<{ t: number }> = ({ t }) => {
   const leave = prog(t, out - 0.8, out - 0.1, E.in);
 
   const colH = (n: number) => n * (CARD_H + GAP);
-  const wallOpacity = clamp01(wallIn * 1.5) * mix(1, 0.22, wallBack) * (1 - leave);
+  const wallOpacity = clamp01(wallIn * 1.5) * mix(1, 0.22, wallBack) * (1 - leave) * mix(1, 0.62, prog(t, bar(42) - 0.2, bar(42) + 0.8, E.inOut));
 
-  const createName = still("create") ? "create" : still("create-share") ? "create-share" : "chat-main";
+  const createName = still("create") ? "create" : "chat-main";
+  const tplName = still("create-templates") ? "create-templates" : "library";
   const libName = still("library") ? "library" : still("roster") ? "roster" : "chat-main";
   const life: [string[], string, string][] = [
     [["moments", "feed"], "朋友圈", C.rose],
@@ -152,7 +153,7 @@ export const S5Chars: React.FC<{ t: number }> = ({ t }) => {
       <div
         style={{
           position: "absolute",
-          left: mix(900, 850, wallIn),
+          left: mix(1060, 1010, wallIn),
           top: -260,
           width: COLS * (CARD_W + GAP),
           height: 1700,
@@ -200,7 +201,7 @@ export const S5Chars: React.FC<{ t: number }> = ({ t }) => {
           top: -200,
           width: 1300,
           height: 1500,
-          background: "linear-gradient(90deg, rgba(6,10,19,0.96) 0%, rgba(6,10,19,0.9) 55%, rgba(6,10,19,0) 100%)",
+          background: "linear-gradient(90deg, rgba(6,10,19,0.98) 0%, rgba(6,10,19,0.96) 62%, rgba(6,10,19,0.6) 80%, rgba(6,10,19,0) 100%)",
           opacity: clamp01(wallIn * 1.5) * (1 - wallBack) * (1 - leave),
         }}
       />
@@ -216,6 +217,28 @@ export const S5Chars: React.FC<{ t: number }> = ({ t }) => {
         size={132}
         accent={C.teal}
       />
+
+      {/* App 裡的官方角色模板清單 */}
+      {(() => {
+        const p = settle(t, bar(42) - 0.2, 1.1, 0.05);
+        const q = prog(t, b44 - 0.55, b44 + 0.15, E.swift);
+        const o = clamp01(p * 3) * (1 - prog(q, 0.5, 1, E.lin));
+        return (
+          <Phone
+            x={mix(2150, 1560, p) + q * 700}
+            y={566 + Math.sin(t * 1.1) * 5}
+            w={400}
+            ry={mix(-44, -16, p)}
+            rx={4}
+            opacity={o}
+            tint={C.teal}
+            glare={prog(t, bar(42) + 0.3, bar(42) + 1.5, E.inOut)}
+          >
+            <Shot name={tplName} />
+          </Phone>
+        );
+      })()}
+      <Chip t={t} a={bar(42) + 0.9} b={b44 - 0.55} x={1100} y={960} text="角色模板 · 挑一位就能开始" color={C.teal} />
 
       {/* 自己建立角色：私人 / 公開到角色庫 */}
       <Phone

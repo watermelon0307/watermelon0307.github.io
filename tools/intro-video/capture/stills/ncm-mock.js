@@ -23,10 +23,16 @@ function songs(SITE) {
   const AUDIO = ['/intro/music.mp3', '/intro/vapor.mp3', '/os/abyss-music.mp3', '/intro/valentine.mp3', '/intro/christmas.mp3', '/intro/gothic.mp3'];
   // 先放有歌词的；〈余温〉排第一
   const order = list.filter((s) => s.lr && !s.nc).sort((x, y) => (y.id === 11) - (x.id === 11)).concat(list.filter((s) => !s.lr && !s.nc));
-  return order.map((s, i) => ({
+  const out = order.map((s, i) => ({
     id: 9000 + s.id, name: conv(s.t), artists: s.a.map(conv), album: conv(s.al), duration: s.d * 1000, c: s.c,
     lr: (s.lr || [[0, '♪ 纯音乐']]).map((x) => [x[0], conv(x[1])]), audio: AUDIO[i % AUDIO.length], noCopyright: false,
   }));
+  // 指定主打歌（CAP_FEATURE_SONG='{"name":"…","artists":["…"],"album":"…","c":["#..","#.."]}'）：排到最前面。
+  // 只放歌名與演唱者；封面是自己畫的、歌詞留白、聲音仍是倉庫自己的配樂。
+  if (process.env.CAP_FEATURE_SONG) {
+    try { const f = JSON.parse(process.env.CAP_FEATURE_SONG); out.unshift({ id: 9099, name: f.name, artists: f.artists || [], album: f.album || f.name, duration: (f.d || 215) * 1000, c: f.c || ['#8A5A8C', '#F3B7C8'], lr: [[0, '♪']], audio: AUDIO[0], noCopyright: false, cat: true }); } catch (e) { /* 格式不對就不加 */ }
+  }
+  return out;
 }
 
 function coverSvg(s) {
@@ -39,6 +45,7 @@ function coverSvg(s) {
     `<g stroke="#fff" stroke-opacity=".3" stroke-width="2" fill="none"><path d="M-10 90 C80 50 200 130 310 80"/><path d="M-10 130 C80 90 200 170 310 120"/><path d="M-10 170 C80 130 200 210 310 160"/><path d="M-10 210 C80 170 200 250 310 200"/></g><circle cx="92" cy="92" r="40" fill="${c1}" fill-opacity=".6"/>`,
     `<rect x="60" y="54" width="90" height="190" rx="12" fill="#fff" fill-opacity=".14"/><rect x="164" y="96" width="76" height="148" rx="12" fill="${c1}" fill-opacity=".4"/><circle cx="222" cy="64" r="22" fill="#fff" fill-opacity=".7"/>`,
   ][n];
+  if (s.cat) return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 300 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c0}"/><stop offset="1" stop-color="${c1}"/></linearGradient><radialGradient id="h" cx=".3" cy=".2" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="300" height="300" fill="url(#g)"/><circle cx="214" cy="84" r="46" fill="#fff" fill-opacity=".78"/><circle cx="232" cy="72" r="40" fill="${c1}" fill-opacity=".55"/><path d="M0 232 C70 208 150 244 300 214 V300 H0Z" fill="#000" fill-opacity=".2"/><path d="M92 236 C84 196 96 170 110 158 L104 126 L128 146 C138 142 150 142 160 146 L184 126 L178 158 C192 170 204 196 196 236 Z" fill="#241a2e" fill-opacity=".88"/><path d="M196 226 C226 222 236 196 222 178" fill="none" stroke="#241a2e" stroke-opacity=".88" stroke-width="9" stroke-linecap="round"/><ellipse cx="130" cy="176" rx="5" ry="7" fill="${c1}"/><ellipse cx="158" cy="176" rx="5" ry="7" fill="${c1}"/><rect width="300" height="300" fill="url(#h)"/><text x="22" y="274" font-family="'Noto Serif SC','Songti SC',serif" font-size="24" fill="#fff" fill-opacity=".95">${esc(s.name)}</text><text x="22" y="290" font-family="'Noto Sans SC',sans-serif" font-size="10" letter-spacing="2" fill="#fff" fill-opacity=".72">${esc(s.artists.join(' / '))}</text></svg>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 300 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c0}"/><stop offset="1" stop-color="${c1}"/></linearGradient><radialGradient id="h" cx=".28" cy=".2" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="300" height="300" fill="url(#g)"/>${shapes}<rect width="300" height="300" fill="url(#h)"/><text x="22" y="270" font-family="'Noto Serif SC','Songti SC',serif" font-size="22" fill="#fff" fill-opacity=".92">${esc(s.name)}</text><text x="22" y="288" font-family="'Noto Sans SC',sans-serif" font-size="10" letter-spacing="2" fill="#fff" fill-opacity=".7">${esc(s.artists.join(' / '))}</text></svg>`;
 }
 

@@ -1,5 +1,661 @@
 {
  "stills": {
+  "library": {
+   "file": "cap/stills/library.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "角色库",
+   "full": "cap/stills/library.full.png",
+   "fullH": 15600
+  },
+  "call-ring": {
+   "file": "cap/stills/call-ring.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "通话 · 拨号中",
+   "full": null,
+   "fullH": null
+  },
+  "moments": {
+   "file": "cap/stills/moments.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "朋友圈",
+   "full": "cap/stills/moments.full.png",
+   "fullH": 15600
+  },
+  "call": {
+   "file": "cap/stills/call.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "通话 · 宋知远（接通，字幕）",
+   "full": null,
+   "fullH": null
+  },
+  "call-typing": {
+   "file": "cap/stills/call-typing.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "通话 · 打字跟 TA 说",
+   "full": null,
+   "fullH": null
+  },
+  "diary": {
+   "file": "cap/stills/diary.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "手帐 · 我的书架",
+   "full": "cap/stills/diary.full.png",
+   "fullH": 3366
+  },
+  "call-reply": {
+   "file": "cap/stills/call-reply.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "通话 · TA 的回话（字幕）",
+   "full": null,
+   "fullH": null
+  },
+  "mood": {
+   "file": "cap/stills/mood.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "心情日历",
+   "full": null,
+   "fullH": null
+  },
+  "letters": {
+   "file": "cap/stills/letters.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "信箱",
+   "full": "cap/stills/letters.full.png",
+   "fullH": 4272
+  },
+  "letter-open": {
+   "file": "cap/stills/letter-open.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "信箱 · 拆开 TA 的回信",
+   "full": null,
+   "fullH": null
+  },
+  "memory": {
+   "file": "cap/stills/memory.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "记忆馆 · 宋知远",
+   "full": "cap/stills/memory.full.png",
+   "fullH": 4977
+  },
+  "memory-hall": {
+   "file": "cap/stills/memory-hall.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "记忆馆 · 记忆展厅",
+   "full": "cap/stills/memory-hall.full.png",
+   "fullH": 7029
+  },
+  "favorites": {
+   "file": "cap/stills/favorites.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "收藏夹",
+   "full": null,
+   "fullH": null
+  },
+  "clock": {
+   "file": "cap/stills/clock.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "时钟",
+   "full": null,
+   "fullH": null
+  },
+  "closet": {
+   "file": "cap/stills/closet.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "衣柜",
+   "full": "cap/stills/closet.full.png",
+   "fullH": 8187
+  },
+  "gallery-entry": {
+   "file": "cap/stills/gallery-entry.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "心象美术馆 · 入口",
+   "full": null,
+   "fullH": null
+  },
+  "photos": {
+   "file": "cap/stills/photos.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "相簿",
+   "full": "cap/stills/photos.full.png",
+   "fullH": 5802
+  },
+  "gallery": {
+   "file": "cap/stills/gallery.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "心象美术馆 · 宋知远的情绪晶体",
+   "full": null,
+   "fullH": null
+  },
+  "anima": {
+   "file": "cap/stills/gallery.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "心象美术馆 · 宋知远的情绪晶体",
+   "full": null,
+   "fullH": null
+  },
+  "notes": {
+   "file": "cap/stills/notes.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "备忘录",
+   "full": null,
+   "fullH": null
+  },
+  "sms": {
+   "file": "cap/stills/sms.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "短信",
+   "full": null,
+   "fullH": null
+  },
+  "anima-home": {
+   "file": "cap/stills/anima-home.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "次元小窝 anima",
+   "full": "cap/stills/anima-home.full.png",
+   "fullH": 4410
+  },
+  "forum": {
+   "file": "cap/stills/forum.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "ANGEL TALK 论坛",
+   "full": "cap/stills/forum.full.png",
+   "fullH": 7449
+  },
+  "eats": {
+   "file": "cap/stills/eats.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "外卖",
+   "full": "cap/stills/eats.full.png",
+   "fullH": 6984
+  },
+  "space": {
+   "file": "cap/stills/space.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "3D 房间 · 深海梦游",
+   "full": null,
+   "fullH": null
+  },
+  "wander-start": {
+   "file": "cap/stills/wander-start.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "平行漫游 · 谁要一起去旅行",
+   "full": null,
+   "fullH": null
+  },
+  "read": {
+   "file": "cap/stills/read.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "一起看书",
+   "full": null,
+   "fullH": null
+  },
+  "wander-pack": {
+   "file": "cap/stills/wander-pack.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "平行漫游 · 帮 TA 收行李",
+   "full": null,
+   "fullH": null
+  },
+  "watch": {
+   "file": "cap/stills/watch.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "一起看",
+   "full": null,
+   "fullH": null
+  },
+  "me": {
+   "file": "cap/stills/me.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "我的",
+   "full": null,
+   "fullH": null
+  },
+  "wander": {
+   "file": "cap/stills/wander.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "平行漫游 · 3D 微缩城市",
+   "full": null,
+   "fullH": null
+  },
+  "wallet": {
+   "file": "cap/stills/wallet.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "钱包",
+   "full": null,
+   "fullH": null
+  },
+  "paint": {
+   "file": "cap/stills/paint.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "画室",
+   "full": null,
+   "fullH": null
+  },
+  "camera": {
+   "file": "cap/stills/camera.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "相机 · 取景",
+   "full": null,
+   "fullH": null
+  },
+  "camera-polaroid": {
+   "file": "cap/stills/camera-polaroid.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "相机 · 拍立得滤镜",
+   "full": null,
+   "fullH": null
+  },
+  "pet-egg": {
+   "file": "cap/stills/pet-egg.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "桌宠小屋 · 蛋的样子",
+   "full": null,
+   "fullH": null
+  },
+  "ledger": {
+   "file": "cap/stills/ledger.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "岁序簿（示范资料）",
+   "full": null,
+   "fullH": null
+  },
+  "pet": {
+   "file": "cap/stills/pet.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "桌宠小屋",
+   "full": null,
+   "fullH": null
+  },
+  "icons-style": {
+   "file": "cap/stills/icons-style.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "Icon 工坊 · 选了「软陶公仔」",
+   "full": null,
+   "fullH": null
+  },
+  "home-theme-1": {
+   "file": "cap/stills/home-theme-1.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "主画面 · 图示风格「软陶公仔」",
+   "full": null,
+   "fullH": null
+  },
+  "home-theme-jelly": {
+   "file": "cap/stills/home-theme-jelly.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "主画面 · 图示风格「透明果冻」",
+   "full": null,
+   "fullH": null
+  },
+  "music-vinyl": {
+   "file": "cap/stills/music-vinyl.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「黑胶」",
+   "full": null,
+   "fullH": null
+  },
+  "music-sleeve": {
+   "file": "cap/stills/music-sleeve.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「封套」",
+   "full": null,
+   "fullH": null
+  },
+  "music-cd": {
+   "file": "cap/stills/music-cd.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「CD」",
+   "full": null,
+   "fullH": null
+  },
+  "home-theme-2": {
+   "file": "cap/stills/home-theme-2.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "主画面 · 图示风格「手绘灰（原创）」",
+   "full": null,
+   "fullH": null
+  },
+  "music-md": {
+   "file": "cap/stills/music-md.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「MD」",
+   "full": null,
+   "fullH": null
+  },
+  "music-tape": {
+   "file": "cap/stills/music-tape.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「磁带」",
+   "full": null,
+   "fullH": null
+  },
+  "music-gramophone": {
+   "file": "cap/stills/music-gramophone.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「留声机」",
+   "full": null,
+   "fullH": null
+  },
+  "music-jukebox": {
+   "file": "cap/stills/music-jukebox.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「点唱机」",
+   "full": null,
+   "fullH": null
+  },
+  "music-pod": {
+   "file": "cap/stills/music-pod.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「转盘机」",
+   "full": null,
+   "fullH": null
+  },
+  "music-cover": {
+   "file": "cap/stills/music-cover.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「封面」",
+   "full": null,
+   "fullH": null
+  },
+  "music-line": {
+   "file": "cap/stills/music-line.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「线稿」",
+   "full": null,
+   "fullH": null
+  },
+  "music-carousel": {
+   "file": "cap/stills/music-carousel.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「木马」",
+   "full": null,
+   "fullH": null
+  },
+  "music-holo": {
+   "file": "cap/stills/music-holo.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「幻彩卡」",
+   "full": null,
+   "fullH": null
+  },
+  "music-magazine": {
+   "file": "cap/stills/music-magazine.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「杂志」",
+   "full": null,
+   "fullH": null
+  },
+  "home-theme-3": {
+   "file": "cap/stills/home-theme-3.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "主画面 · 图示风格「手帐拼贴」",
+   "full": null,
+   "fullH": null
+  },
+  "music-shelf": {
+   "file": "cap/stills/music-shelf.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「书架」",
+   "full": null,
+   "fullH": null
+  },
+  "music-crate": {
+   "file": "cap/stills/music-crate.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「唱片箱」",
+   "full": null,
+   "fullH": null
+  },
+  "music-cdwall": {
+   "file": "cap/stills/music-cdwall.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「CD 墙」",
+   "full": null,
+   "fullH": null
+  },
+  "lock": {
+   "file": "cap/stills/lock.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "开场入口 · 轻触，进入梦境",
+   "full": null,
+   "fullH": null
+  },
+  "music-glass": {
+   "file": "cap/stills/music-glass.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "音乐 · 播放器外观「玻璃」",
+   "full": null,
+   "fullH": null
+  },
+  "create-entry": {
+   "file": "cap/stills/create-entry.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "角色创建 · 入口",
+   "full": null,
+   "fullH": null
+  },
+  "create-templates": {
+   "file": "cap/stills/create-templates.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "角色创建 · 角色模板（官方角色库）",
+   "full": "cap/stills/create-templates.full.png",
+   "fullH": 4278
+  },
+  "create-detail": {
+   "file": "cap/stills/create-detail.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "角色创建 · 详细创建（从官方角色模板带入）",
+   "full": "cap/stills/create-detail.full.png",
+   "fullH": 3495
+  },
+  "create-look": {
+   "file": "cap/stills/create-look.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "角色创建 · 外貌形象",
+   "full": null,
+   "fullH": null
+  },
+  "create-background": {
+   "file": "cap/stills/create-background.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "角色创建 · 人生背景",
+   "full": "cap/stills/create-background.full.png",
+   "fullH": 5334
+  },
+  "create-speech": {
+   "file": "cap/stills/create-speech.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "角色创建 · 说话风格",
+   "full": "cap/stills/create-speech.full.png",
+   "fullH": 5160
+  },
+  "create": {
+   "file": "cap/stills/create.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "角色创建 · 要放进角色库吗（私人／开放）",
+   "full": "cap/stills/create.full.png",
+   "fullH": 4806
+  },
+  "create-public": {
+   "file": "cap/stills/create-public.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "角色创建 · 开放到角色库",
+   "full": null,
+   "fullH": null
+  },
+  "create-preview": {
+   "file": "cap/stills/create-preview.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "角色创建 · 角色预览",
+   "full": "cap/stills/create-preview.full.png",
+   "fullH": 4806
+  },
+  "create-quick": {
+   "file": "cap/stills/create-quick.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "角色创建 · 快速创建 第 1 步",
+   "full": "cap/stills/create-quick.full.png",
+   "fullH": 4977
+  },
+  "create-quick-2": {
+   "file": "cap/stills/create-quick-2.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "角色创建 · 快速创建 第 2 步",
+   "full": "cap/stills/create-quick-2.full.png",
+   "fullH": 6375
+  },
+  "create-quick-3": {
+   "file": "cap/stills/create-quick-3.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "角色创建 · 快速创建 第 3 步",
+   "full": "cap/stills/create-quick-3.full.png",
+   "fullH": 3957
+  },
+  "create-quick-4": {
+   "file": "cap/stills/create-quick-4.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "角色创建 · 快速创建 第 4 步",
+   "full": "cap/stills/create-quick-4.full.png",
+   "fullH": 4764
+  },
+  "werewolf": {
+   "file": "cap/stills/werewolf.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "狼人杀",
+   "full": null,
+   "fullH": null
+  },
+  "tycoon-dice": {
+   "file": "cap/stills/tycoon-dice.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "余温大富翁 · 掷骰子",
+   "full": null,
+   "fullH": null
+  },
+  "tycoon": {
+   "file": "cap/stills/tycoon.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "余温大富翁",
+   "full": null,
+   "fullH": null
+  },
+  "boardclub": {
+   "file": "cap/stills/boardclub.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "桌游俱乐部",
+   "full": "cap/stills/boardclub.full.png",
+   "fullH": 15186
+  },
+  "debate": {
+   "file": "cap/stills/debate.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "辩论社",
+   "full": null,
+   "fullH": null
+  },
+  "roundtable": {
+   "file": "cap/stills/roundtable.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "圆桌会议",
+   "full": null,
+   "fullH": null
+  },
+  "gacha": {
+   "file": "cap/stills/gacha.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "扭蛋机",
+   "full": null,
+   "fullH": null
+  },
+  "neoncity": {
+   "file": "cap/stills/neoncity.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "新霓市",
+   "full": "cap/stills/neoncity.full.png",
+   "fullH": 4965
+  },
   "home-1": {
    "file": "cap/stills/home-1.png",
    "w": 1170,
@@ -30,7 +686,7 @@
    "h": 2532,
    "title": "聊天 · 消息列表",
    "full": "cap/stills/chat-list.full.png",
-   "fullH": 3285
+   "fullH": 3264
   },
   "chat-main": {
    "file": "cap/stills/chat-main.png",
@@ -38,7 +694,7 @@
    "h": 2532,
    "title": "聊天 · 宋知远",
    "full": "cap/stills/chat-main.full.png",
-   "fullH": 5526
+   "fullH": 5508
   },
   "chat-profile": {
    "file": "cap/stills/chat-profile.png",
@@ -48,13 +704,37 @@
    "full": null,
    "fullH": null
   },
+  "chat-affinity": {
+   "file": "cap/stills/chat-affinity.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "聊天 · 关系与好感",
+   "full": null,
+   "fullH": null
+  },
+  "home-mini": {
+   "file": "cap/stills/home-mini.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "主画面 · 播着歌（顶上的灵动岛）",
+   "full": null,
+   "fullH": null
+  },
+  "chat-mini-music": {
+   "file": "cap/stills/chat-mini-music.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "聊天 · 播着歌（灵动岛）",
+   "full": null,
+   "fullH": null
+  },
   "music-home": {
    "file": "cap/stills/music-home.png",
    "w": 1170,
    "h": 2532,
    "title": "音乐 · 首页",
    "full": "cap/stills/music-home.full.png",
-   "fullH": 6792
+   "fullH": 6783
   },
   "home-mini-music": {
    "file": "cap/stills/home-mini-music.png",
@@ -85,6 +765,70 @@
    "w": 1170,
    "h": 2532,
    "title": "音乐 · 沉浸歌词",
+   "full": null,
+   "fullH": null
+  },
+  "themes": {
+   "file": "cap/stills/themes.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "界面工作室 · 主题（界面风格）",
+   "full": null,
+   "fullH": null
+  },
+  "icons": {
+   "file": "cap/stills/icons.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "Icon 工坊",
+   "full": null,
+   "fullH": null
+  },
+  "mcp": {
+   "file": "cap/stills/mcp.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "MCP 控制中心",
+   "full": "cap/stills/mcp.full.png",
+   "fullH": 4950
+  },
+  "connect": {
+   "file": "cap/stills/connect.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "万物互联",
+   "full": null,
+   "fullH": null
+  },
+  "store": {
+   "file": "cap/stills/store.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "钱包／商店 · 会员",
+   "full": "cap/stills/store.full.png",
+   "fullH": 13362
+  },
+  "store-plans": {
+   "file": "cap/stills/store-plans.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "钱包／商店 · 会员等级（方案卡片）",
+   "full": null,
+   "fullH": null
+  },
+  "creator": {
+   "file": "cap/stills/creator.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "创作者收益",
+   "full": "cap/stills/creator.full.png",
+   "fullH": 6915
+  },
+  "settings": {
+   "file": "cap/stills/settings.png",
+   "w": 1170,
+   "h": 2532,
+   "title": "设置",
    "full": null,
    "fullH": null
   }
@@ -140,6 +884,201 @@
      "radius": 0,
      "text": "视觉小说模式 认识 99 天 · 朋友 讨个红包 把这张换成头像 换成朋友圈背景 换回之前的头像 改个暱称 换个签名 把",
      "side": "",
+     "opaque": false
+    },
+    {
+     "id": "voice-1",
+     "kind": "voice",
+     "rect": {
+      "x": 54,
+      "y": 75,
+      "w": 53.53,
+      "h": 22
+     },
+     "file": "cap/cutouts/chat-main/voice-1.png",
+     "radius": "11px",
+     "text": "≈4″",
+     "side": "ta",
+     "opaque": false
+    },
+    {
+     "id": "bubble-1",
+     "kind": "bubble",
+     "rect": {
+      "x": 52,
+      "y": 100,
+      "w": 266.08,
+      "h": 64
+     },
+     "file": "cap/cutouts/chat-main/bubble-1.png",
+     "radius": "7px 20px 20px",
+     "text": "",
+     "side": "ta",
+     "opaque": false
+    },
+    {
+     "id": "time-1",
+     "kind": "timestamp",
+     "rect": {
+      "x": 165.95,
+      "y": 197,
+      "w": 58.08,
+      "h": 20
+     },
+     "file": "cap/cutouts/chat-main/time-1.png",
+     "radius": "11px",
+     "text": "21:21",
+     "side": "",
+     "opaque": false
+    },
+    {
+     "id": "bubble-2",
+     "kind": "bubble",
+     "rect": {
+      "x": 185.77,
+      "y": 233,
+      "w": 152.23,
+      "h": 41
+     },
+     "file": "cap/cutouts/chat-main/bubble-2.png",
+     "radius": "20px",
+     "text": "",
+     "side": "me",
+     "opaque": false
+    },
+    {
+     "id": "voice-3",
+     "kind": "voice",
+     "rect": {
+      "x": 54,
+      "y": 305,
+      "w": 53.53,
+      "h": 22
+     },
+     "file": "cap/cutouts/chat-main/voice-3.png",
+     "radius": "11px",
+     "text": "≈5″",
+     "side": "ta",
+     "opaque": false
+    },
+    {
+     "id": "bubble-3",
+     "kind": "bubble",
+     "rect": {
+      "x": 52,
+      "y": 330,
+      "w": 266.08,
+      "h": 64
+     },
+     "file": "cap/cutouts/chat-main/bubble-3.png",
+     "radius": "20px 20px 20px 7px",
+     "text": "",
+     "side": "ta",
+     "opaque": false
+    },
+    {
+     "id": "voice-4",
+     "kind": "voice",
+     "rect": {
+      "x": 54,
+      "y": 397,
+      "w": 53.53,
+      "h": 22
+     },
+     "file": "cap/cutouts/chat-main/voice-4.png",
+     "radius": "11px",
+     "text": "≈3″",
+     "side": "ta",
+     "opaque": false
+    },
+    {
+     "id": "bubble-4",
+     "kind": "bubble",
+     "rect": {
+      "x": 52,
+      "y": 422,
+      "w": 238.02,
+      "h": 41
+     },
+     "file": "cap/cutouts/chat-main/bubble-4.png",
+     "radius": "7px 20px 20px",
+     "text": "",
+     "side": "ta",
+     "opaque": false
+    },
+    {
+     "id": "bubble-5",
+     "kind": "bubble",
+     "rect": {
+      "x": 249.98,
+      "y": 492,
+      "w": 88.02,
+      "h": 41
+     },
+     "file": "cap/cutouts/chat-main/bubble-5.png",
+     "radius": "20px",
+     "text": "",
+     "side": "me",
+     "opaque": false
+    },
+    {
+     "id": "voice-6",
+     "kind": "voice",
+     "rect": {
+      "x": 54,
+      "y": 564,
+      "w": 53.53,
+      "h": 22
+     },
+     "file": "cap/cutouts/chat-main/voice-6.png",
+     "radius": "11px",
+     "text": "≈2″",
+     "side": "ta",
+     "opaque": false
+    },
+    {
+     "id": "bubble-6",
+     "kind": "bubble",
+     "rect": {
+      "x": 52,
+      "y": 589,
+      "w": 176.22,
+      "h": 41
+     },
+     "file": "cap/cutouts/chat-main/bubble-6.png",
+     "radius": "20px 20px 20px 7px",
+     "text": "",
+     "side": "ta",
+     "opaque": false
+    },
+    {
+     "id": "voice-7",
+     "kind": "voice",
+     "rect": {
+      "x": 54,
+      "y": 633,
+      "w": 53.53,
+      "h": 22
+     },
+     "file": "cap/cutouts/chat-main/voice-7.png",
+     "radius": "11px",
+     "text": "≈2″",
+     "side": "ta",
+     "opaque": false
+    },
+    {
+     "id": "bubble-7",
+     "kind": "bubble",
+     "rect": {
+      "x": 52,
+      "y": 658,
+      "w": 178.02,
+      "h": 41
+     },
+     "file": "cap/cutouts/chat-main/bubble-7.png",
+     "radius": "7px 20px 20px",
+     "text": "",
+     "side": "ta",
      "opaque": false
     }
    ]
@@ -434,10 +1373,10 @@
      "id": "cover",
      "kind": "cover",
      "rect": {
-      "x": 20,
-      "y": 110,
-      "w": 350,
-      "h": 330
+      "x": 0,
+      "y": 104,
+      "w": 390,
+      "h": 340
      },
      "file": "cap/cutouts/music/cover.png",
      "radius": 0,
@@ -476,6 +1415,21 @@
      "opaque": false
     },
     {
+     "id": "title",
+     "kind": "title",
+     "rect": {
+      "x": 26,
+      "y": 458,
+      "w": 284,
+      "h": 55
+     },
+     "file": "cap/cutouts/music/title.png",
+     "radius": 0,
+     "text": "余温 星港合唱团 · 余温",
+     "side": "",
+     "opaque": false
+    },
+    {
      "id": "progress",
      "kind": "progress",
      "rect": {
@@ -486,7 +1440,7 @@
      },
      "file": "cap/cutouts/music/progress.png",
      "radius": 0,
-     "text": "播放进度 00:08 03:29",
+     "text": "播放进度 00:21 03:29",
      "side": "",
      "opaque": false
     },
@@ -609,20 +1563,85 @@
      "text": "",
      "side": "",
      "opaque": false
+    },
+    {
+     "id": "lyrics",
+     "kind": "lyrics",
+     "rect": {
+      "x": 28,
+      "y": 194.21,
+      "w": 193.03,
+      "h": 420.65
+     },
+     "file": null,
+     "radius": 0,
+     "text": "",
+     "side": "",
+     "opaque": false
     }
    ]
   }
  },
  "seqs": {
-  "_test": {
-   "dir": "cap/seq/_test",
+  "call-l2d": {
+   "dir": "cap/seq/call-l2d",
    "pattern": "%05d.jpg",
-   "frames": 120,
+   "frames": 840,
    "fps": 60,
-   "w": 800,
-   "h": 520,
+   "w": 780,
+   "h": 1688,
    "alpha": false,
-   "note": "錄製器自我測試"
+   "note": "通話中畫面（宋知远，半身 Live2D、字幕、聲波、通話計時）：第 1 格＝Live2D 剛就緒。第 1 格 speak（已說 1 句）；第 109 格 speak（已說 2 句）；第 319 格 idle（已說 2 句）。speak＝TA 在說話（嘴跟著動、字幕出現），idle＝聆聽待機。計時器與字幕會變，嚴格來說不循環；待機段（最後一個 idle 之後）可當近似循環。待機幀率錄影時由 30 拉到 60。"
+  },
+  "call-ring": {
+   "dir": "cap/seq/call-ring",
+   "pattern": "%05d.jpg",
+   "frames": 224,
+   "fps": 60,
+   "w": 780,
+   "h": 1688,
+   "alpha": false,
+   "note": "撥出電話：聊天頁按下右上角電話的下一格起 → 響鈴卡片（正在拨号…）→ 接通、通話畫面淡入 → 半身 Live2D 載入完成為止（下一格接 call-l2d 第 1 格，兩段是連續的）。第 199 格通話畫面出現。不循環。"
+  },
+  "clock3d": {
+   "dir": "cap/seq/clock3d",
+   "pattern": "%05d.jpg",
+   "frames": 900,
+   "fps": 60,
+   "w": 780,
+   "h": 1688,
+   "alpha": false,
+   "note": "時鐘頁的六款立體主題鐘，每款 150 格（2.5 秒）：第 1 格起 液态时序（liquid）；第 151 格換成 古董机芯（clockwork）；第 301 格換成 昨日时间（yesterday）；第 451 格換成 霓虹时域（neon）；第 601 格換成 深海时钟（ocean）；第 751 格換成 蔷薇夜宴（rose）。換主題按的是「时钟设计工坊」面板裡真的按鈕，面板本身用 CSS 藏起來了（真實 App 裡換主題時面板會蓋住下半部）。每款的鐘自己會緩緩擺動；頭尾不同款，不循環（單款的片段可當近似循環）。"
+  },
+  "clock3d-shop": {
+   "dir": "cap/seq/clock3d-shop",
+   "pattern": "%05d.jpg",
+   "frames": 450,
+   "fps": 60,
+   "w": 780,
+   "h": 1688,
+   "alpha": false,
+   "note": "時鐘頁的六款立體主題鐘，每款 75 格（1.3 秒）：第 1 格起 液态时序（liquid）；第 76 格換成 古董机芯（clockwork）；第 151 格換成 昨日时间（yesterday）；第 226 格換成 霓虹时域（neon）；第 301 格換成 深海时钟（ocean）；第 376 格換成 蔷薇夜宴（rose）。「时钟设计工坊」面板開著，看得到在面板上點主題。每款的鐘自己會緩緩擺動；頭尾不同款，不循環（單款的片段可當近似循環）。"
+  },
+  "home-swipe": {
+   "dir": "cap/seq/home-swipe",
+   "pattern": "%05d.jpg",
+   "frames": 200,
+   "fps": 60,
+   "w": 780,
+   "h": 1688,
+   "alpha": false,
+   "note": "手機桌面左右滑頁：第一頁 → 第二頁 → 第三頁（逐格拖曳，放手後頁面自己吸附）。第 25 格開始往左拖（第 48 格放手，吸附到第 76 格）；第 97 格再拖一次（第 120 格放手，吸附到第 147 格）；之後靜止。不循環。"
+  },
+  "home-to-chat": {
+   "dir": "cap/seq/home-to-chat",
+   "pattern": "%05d.jpg",
+   "frames": 270,
+   "fps": 60,
+   "w": 780,
+   "h": 1688,
+   "alpha": false,
+   "note": "手機桌面 → 點「聊天」→ 光幕轉場 → 聊天列表 → 點宋知远 → 對話頁從右滑入，停約 1.8 秒。第 37 格按下「聊天」（光幕約第 44–56 格，列表第 64–76 格浮現）；第 123 格按下「宋知远」（滑入第 129–154 格）；第 160 格之後靜止。不循環。"
   },
   "live2d-songzhiyuan": {
    "dir": "cap/seq/live2d-songzhiyuan",
@@ -632,7 +1651,107 @@
    "w": 1080,
    "h": 1620,
    "alpha": true,
-   "note": "宋知遠 Live2D（half 取景），透明底；main 時間表：1.6s setEmotion('happy', { hold: 2500 })、4.5s setEmotion('shy', { hold: 2300 })、7.2s setEmotion('tease', { hold: 2500 })、10.1s nudgeProp('glasses')；頭尾都是平常表情，可循環（接點建議疊 6–10 格）"
+   "note": "宋知远 Live2D 半身（主要這段；透明底 PNG，1080×1620，左右上三邊全程不碰邊，下緣切在大腿）。時間表（秒）：1.6 微笑 happy（維持 2.5）、4.5 害羞 shy（別開視線、推眼鏡，維持 2.3）、7.2 調侃 tease（眼鏡滑到鼻尖、傾身靠近，維持 2.5）、10.1 回到平常並扶一下眼鏡；全程有眨眼、呼吸、視線游移、頭髮物理。頭尾都是平常表情，可循環（接點建議疊 6–10 格）。三段 Live2D 用同一個亂數種子與時間表，逐格同步，可以互切。"
+  },
+  "live2d-songzhiyuan-face": {
+   "dir": "cap/seq/live2d-songzhiyuan-face",
+   "pattern": "%05d.png",
+   "frames": 840,
+   "fps": 60,
+   "w": 1080,
+   "h": 1440,
+   "alpha": true,
+   "note": "宋知远 Live2D 胸上特寫（透明底 PNG，1080×1440；下緣切在胸口，肩膀在最下面會碰到左右邊，頭與頭髮全程不出框）。時間表（秒）：1.6 微笑 happy（維持 2.5）、4.5 害羞 shy（別開視線、推眼鏡，維持 2.3）、7.2 調侃 tease（眼鏡滑到鼻尖、傾身靠近，維持 2.5）、10.1 回到平常並扶一下眼鏡；全程有眨眼、呼吸、視線游移、頭髮物理。頭尾都是平常表情，可循環（接點建議疊 6–10 格）。三段 Live2D 用同一個亂數種子與時間表，逐格同步，可以互切。"
+  },
+  "live2d-songzhiyuan-full": {
+   "dir": "cap/seq/live2d-songzhiyuan-full",
+   "pattern": "%05d.png",
+   "frames": 840,
+   "fps": 60,
+   "w": 640,
+   "h": 2202,
+   "alpha": true,
+   "note": "宋知远 Live2D 全身（透明底 PNG，640×2202，四邊都留了空，傾身時腳也不會被切到）。時間表（秒）：1.6 微笑 happy（維持 2.5）、4.5 害羞 shy（別開視線、推眼鏡，維持 2.3）、7.2 調侃 tease（眼鏡滑到鼻尖、傾身靠近，維持 2.5）、10.1 回到平常並扶一下眼鏡；全程有眨眼、呼吸、視線游移、頭髮物理。頭尾都是平常表情，可循環（接點建議疊 6–10 格）。三段 Live2D 用同一個亂數種子與時間表，逐格同步，可以互切。"
+  },
+  "live2d-songzhiyuan-talk": {
+   "dir": "cap/seq/live2d-songzhiyuan-talk",
+   "pattern": "%05d.png",
+   "frames": 900,
+   "fps": 60,
+   "w": 1080,
+   "h": 1620,
+   "alpha": true,
+   "note": "宋知遠 Live2D（half 取景），透明底；call 時間表：1.6s setEmotion('happy', { hold: 2500 })、4.5s setEmotion('shy', { hold: 2300 })、7.2s setEmotion('tease', { hold: 1800 })、9.55s setEmotion('happy', { hold: 1700 })、11.5s setEmotion('tease', { hold: 2300 })；頭尾都是平常表情，可循環（接點建議疊 6–10 格）"
+  },
+  "music-demo": {
+   "dir": "cap/seq/music-demo",
+   "pattern": "%05d.jpg",
+   "frames": 898,
+   "fps": 60,
+   "w": 780,
+   "h": 1688,
+   "alpha": false,
+   "note": "音樂系統一鏡到底（使用者自己的音樂帳號，正式站）：首頁左右滑 → 搜「人是猫」→ 點最佳結果播放 → 立體 → 玻璃 → 封套 → CD 墙 → 歌詞 → 收起 → 回主畫面（音樂繼續播）。動作落點照影片第 32–40 小節排；第 0 格 = 影片 56.242 秒。不循環。"
+  },
+  "music-lyrics": {
+   "dir": "cap/seq/music-lyrics",
+   "pattern": "%05d.jpg",
+   "frames": 600,
+   "fps": 60,
+   "w": 780,
+   "h": 1688,
+   "alpha": false,
+   "note": "音樂播放器的「歌词」分頁：歌詞逐句亮起並往上捲。不循環。歌曲時間從 47.23 秒起。"
+  },
+  "music-playing": {
+   "dir": "cap/seq/music-playing",
+   "pattern": "%05d.jpg",
+   "frames": 600,
+   "fps": 60,
+   "w": 780,
+   "h": 1688,
+   "alpha": false,
+   "note": "音樂全螢幕播放器（〈余温〉，站上自己的虛構歌曲）：立體專輯轉動、進度條與時間在走、聲波跳動。內容持續變化，不是嚴格循環（要循環請頭尾疊化）。歌曲時間從 24.23 秒起。"
+  },
+  "music-vinyl": {
+   "dir": "cap/seq/music-vinyl",
+   "pattern": "%05d.jpg",
+   "frames": 480,
+   "fps": 60,
+   "w": 780,
+   "h": 1688,
+   "alpha": false,
+   "note": "音樂全螢幕播放器的「黑胶」外觀：黑膠唱片轉動、唱針、進度與聲波。不是嚴格循環。歌曲時間從 36.73 秒起。"
+  },
+  "opening-gate": {
+   "dir": "cap/seq/opening-gate",
+   "pattern": "%05d.jpg",
+   "frames": 90,
+   "fps": 60,
+   "w": 1920,
+   "h": 1080,
+   "alpha": false,
+   "note": "入口頁：月球＋「轻触，进入梦境」，停 1.5 秒（接在 opening-wide 前面，下一格就是點下去）"
+  },
+  "opening-wide": {
+   "dir": "cap/seq/opening-wide",
+   "pattern": "%05d.jpg",
+   "frames": 1166,
+   "fps": 60,
+   "w": 1920,
+   "h": 1080,
+   "alpha": false,
+   "note": "真實開場動畫（入口頁 /intro/，abyss 主題，畫質 ultra），1920×1080：第 1 格＝點下「轻触，进入梦境」的下一格。共 1166 格（19.43 秒），涵蓋整段開場（月、水面、蝴蝶、WARMTH 字標）；錄製在開場結束（約 19.7 秒、登入卡出現）前 16 格被時間上限中斷，所以沒有最後 0.27 秒，也沒有溶到桌面那段。右上角聲音／跳過按鈕已用 CSS 藏掉。不循環。"
+  },
+  "wander-fly": {
+   "dir": "cap/seq/wander-fly",
+   "pattern": "%05d.jpg",
+   "frames": 540,
+   "fps": 60,
+   "w": 780,
+   "h": 1688,
+   "alpha": false,
+   "note": "平行漫遊 WANDER 的 3D 城市（上海，夜晚 21:30；直式 390×844，畫質 high／high）：跟拍宋知远一行人 → 第 61 格按「全城」 → 第 282 格點宋知远頭像（飛回跟拍）。運鏡是按畫面上真的鏡頭鈕，由網站自己飛。不循環。"
   }
  }
 }

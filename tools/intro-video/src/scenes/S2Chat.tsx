@@ -18,7 +18,7 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
   const enter = settle(t, b16 - 0.5, 1.2, 0.04);
   const px = mix(430, 520, enter);
   const hasIn = !!seq("home-to-chat");
-  const clipAt = t - (b16 - 1.0);
+  const clipAt = t - (b16 - 0.5);
   const clipLen = seq("home-to-chat") ? (seq("home-to-chat")!.frames - 1) / 60 : 0;
 
   // 語音卡
@@ -46,7 +46,7 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
         opacity={clamp01(enter * 3)}
         glare={prog(t, b16 + 0.2, b16 + 1.6, E.inOut)}
       >
-        {hasIn && clipAt >= 0 && clipAt < clipLen ? <Clip name="home-to-chat" at={clipAt} /> : <Shot name="chat-main" />}
+        {hasIn && clipAt < clipLen ? <Clip name="home-to-chat" at={Math.max(0, clipAt)} /> : <Shot name="chat-main" />}
         {/* 長按時畫面變暗、被按的那一則微微縮小 */}
         {t > la ? (
           <div
@@ -73,11 +73,11 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
         size={84}
         width={860}
       />
-      <Bubble t={t} a={b16 + 0.9} b={b20 - 0.55} x={1010} y={380} typing={0.75} text="要看照片吗？我可以考虑收费。" />
-      <Bubble t={t} a={bar(17) + 0.7} b={b20 - 0.5} x={1840} y={520} me text="收费多少" />
+      <Bubble t={t} a={bar(17) + 0.2} b={b20 - 0.55} x={1010} y={380} typing={0.75} text="要看照片吗？我可以考虑收费。" />
+      <Bubble t={t} a={bar(18) + 0.1} b={b20 - 0.5} x={1840} y={520} me text="收费多少" />
       <Bubble
         t={t}
-        a={bar(18) + 0.45}
+        a={bar(18) + 0.95}
         b={b20 - 0.45}
         x={1010}
         y={660}
@@ -85,7 +85,7 @@ export const S2Chat: React.FC<{ t: number }> = ({ t }) => {
         maxW={800}
         text="一句“今天也辛苦了”。说给你自己听的那种。"
       />
-      <Chip t={t} a={bar(19) + 0.5} b={b20 - 0.5} x={1500} y={946} text="长期记忆 · 越聊越懂你" color={C.gold} />
+      <Chip t={t} a={bar(19) + 0.75} b={b20 - 0.5} x={1500} y={946} text="长期记忆 · 越聊越懂你" color={C.gold} />
 
       {/* 每句話都聽得見 */}
       <Title
