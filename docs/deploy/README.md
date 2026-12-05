@@ -11,6 +11,8 @@
 | `relay`（自訂中轉站轉送） | 有部署 | 正常 |
 | `ocr`（圖片文字辨識） | 有部署 | 正常 |
 | `mcp`、`bili`、`b23`、`moss-live`、`inbox`、`push`、`studio` | **沒部署** | 萬物互聯的 MCP 轉送、B 站、MOSS-Live 通話、捷徑收件匣、推播、家裡電腦錄音室都不能用 |
+| `account`（刪除帳號、移除手機號） | **新的，還沒部署** | 設定 › 帳號與安全的「刪除帳號」會顯示「後端還沒設定好」 |
+| `sms-hook`（手機簡訊驗證碼） | **新的，還沒部署** | 手機號登入預設關著（見 [`docs/phone-login.md`](../phone-login.md)） |
 
 資料庫遷移（`supabase/migrations/`）：12/04 之後的幾份提交裡寫著「還沒套用到正式庫」，用第 4 步的 dry-run 可以看到還差哪些。
 
@@ -78,3 +80,79 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 
 需要 Apple Developer Program（每年 US$99）的帳號、App Store Connect 建 App、簽章憑證與描述檔，
 再把 `.github/workflows/app-build.yml` 的 iOS 工作改成簽章並上傳。這一步要用你自己的 Apple 帳號，做之前再一起設定。
+
+## 7. 登入與帳號（Supabase Auth 後台設定）
+
+網頁與 App 的登入都走 Supabase Auth；下面這些只能在 Supabase 後台設定（不在程式裡），內測前請照著檢查一次。
+只寫要去哪裡、填什麼；**所有 secret（SMTP 密碼、Google client secret、CAPTCHA secret）只填在 Supabase 後台，不要寫進倉庫。**
+
+### 7.1 郵箱登入（Authentication → Sign In / Providers → Email）
+
+| 設定 | 建議 | 為什麼 |
+| --- | --- | --- |
+| Enable Email provider | 開 | 主要的登入方式 |
+| Confirm email | **開** | 註冊要先驗證郵箱；開場的「郵箱驗證碼」登入本身就完成驗證 |
+| Secure email change | 開 | 換郵箱時新舊兩邊都要確認（帳號與安全會提醒「兩邊都要確認」） |
+| Secure password change | 開 | 太久沒登入時，改密碼前要先收一組驗證碼（帳號與安全會自動改問驗證碼） |
+| Email OTP Length | **6** | 畫面是 6 格 |
+| Email OTP Expiration | 600～3600 秒 | 太短使用者來不及收信 |
+| Minimum password length | 8 | 和畫面上的規則一致 |
+| Password requirements | Letters and digits | 和畫面上的規則一致 |
+| Prevent use of leaked passwords | 開（如果你的方案有） | 用 HaveIBeenPwned 擋掉外洩過的密碼；未確認：官方文件標示這是付費方案的功能 |
+
+### 7.2 信件範本（Authentication → Emails → Templates）
+
+開場與帳號與安全**都是輸入 6 位數驗證碼**，所以下面這些範本都要放 `{{ .Token }}`（信裡同時留連結也可以）：
+
+| 範本 | 用在 | 範本裡要有 |
+| --- | --- | --- |
+| Confirm signup | 第一次用郵箱驗證碼登入（建立帳號） | `{{ .Token }}` |
+| Magic Link | 之後每次用郵箱驗證碼登入、刪除帳號前的確認 | `{{ .Token }}` |
+| Reset Password | 忘記密碼 | `{{ .Token }}` |
+| Change Email Address | 換郵箱、只有手機號的帳號加上郵箱 | `{{ .Token }}` |
+| Reauthentication | 改密碼前的確認（Secure password change） | `{{ .Token }}` |
+
+範本內容建議（繁體，可以照抄再改）：主旨「餘溫 WARMTH 驗證碼」；內文「你的驗證碼是 **{{ .Token }}**，請在畫面上輸入。不是你本人操作的話，忽略這封信就好，帳號不會有任何變動。」
+
+### 7.3 寄信服務（Authentication → Emails → SMTP Settings）
+
+- **一定要設自訂 SMTP**（例如 Resend、Amazon SES、Postmark、SendGrid，或公司信箱的 SMTP）。Supabase 內建的寄信服務每小時只能寄很少的信，而且只寄給專案成員的信箱，內測者收不到。
+- 寄件人建議用自己網域的地址（例如 `no-reply@你的網域`），並照寄信服務的說明設好 SPF／DKIM，比較不會進垃圾信。
+- SMTP 帳號密碼只填在這裡。
+
+### 7.4 上限（Authentication → Rate Limits）
+
+設自訂 SMTP 之後，才能把「Emails sent per hour」調高（建議先 100 上下，看內測人數）。另外檢查：
+「Token verifications」（輸入驗證碼的次數）、「Token refreshes」、「SMS messages sent per hour」（開手機號登入時）。
+畫面上碰到上限會說「為了安全，請 N 秒後再試」或「寄信太頻繁了，請過一分鐘再試」。
+
+### 7.5 網址（Authentication → URL Configuration）
+
+- **Site URL**：`https://watermelon0307.github.io`
+- **Redirect URLs**（點信裡的連結、Google 登入回來的地方）：
+  - `https://watermelon0307.github.io/intro/**`
+  - `https://watermelon0307.github.io/**`
+  - 本機開發才要：`http://localhost:*/**`、`http://127.0.0.1:*/**`
+- Android、iPhone 的 App：信裡的連結一律回到**網站**（`yowen-auth-config.js` 的 `siteUrl` + `/intro/`），因為 App 自己的 `https://localhost`、`capacitor://localhost` 從信裡打不開。
+  用驗證碼登入（建議的方式）完全不需要跳回 App。未來要在 App 裡用 Google 登入的話，要另外加 App 的網址協定 `io.github.watermelon0307.warmth://**`，並在 App 裡處理回來的連結（還沒做）。
+
+### 7.6 Google 登入（選用；Authentication → Sign In / Providers → Google）
+
+1. Google Cloud Console → APIs & Services → Credentials → **Create OAuth client ID**（類型 Web application）。
+   - Authorized JavaScript origins：`https://watermelon0307.github.io`
+   - Authorized redirect URIs：`https://lsgxrixqabdtlabjqyuz.supabase.co/auth/v1/callback`
+   - OAuth consent screen 填好 App 名稱、隱私權政策網址。
+2. Supabase 的 Google provider 打開，貼上 Client ID 與 Client Secret（secret 只放這裡）。
+3. 想讓已經有郵箱帳號的人在「帳號與安全」連結 Google：Authentication → Sign In / Providers 打開 **Allow manual linking**。
+4. 都好了之後，`yowen-auth-config.js` 改 `googleOAuthEnabled: true`。沒改之前畫面上不會出現 Google。
+
+### 7.7 刪除帳號（App Store、Google Play 都要求）
+
+1. 跑第 4 步的遷移（含 `20261222_warmth_account_delete.sql`），部署 `account` 函式（`all` 已包含）。
+2. 打開 `https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/account` 看到 `{"ok":true,"v":1}`。
+3. 刪掉什麼、匿名保留什麼、怎麼確認本人：見 [`supabase/functions/account/README.md`](../../supabase/functions/account/README.md)。
+4. 上架審核時，「帳號刪除的位置」填：設定 › 帳號與錢包 › 帳號與安全 › 刪除帳號。
+
+### 7.8 手機號登入與真人確認（選用）
+
+見 [`docs/phone-login.md`](../phone-login.md)：選簡訊服務、Send SMS Hook、要設的 Secrets、防盜刷、CAPTCHA、約略費用。
