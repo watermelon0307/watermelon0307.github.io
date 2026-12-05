@@ -14,7 +14,7 @@
    之後要改主程式，直接改 index.app.js／index.app.css；sw.js 的 SHELL_LIST 已經列了這三個檔案（離線也打得開）。
    用法：node tools/app-bundle/split.mjs            拆（已經拆過就略過）
          node tools/app-bundle/split.mjs --check    只檢查：index.html 裡不該再有大包內嵌程式，而且 <meta name="yw-build"> 要等於 sw.js 的 VERSION（給上線前檢查用） */
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -38,9 +38,32 @@ function buildMismatch() {
   return "";
 }
 
+// 合併衝突標記（<<<<<<<、=======、>>>>>>>）：留一行在 index.app.js，瀏覽器就整個讀不進主程式（node --check 抓不到），開機會卡住。
+// 只看自己寫的程式與頁面（.js／.mjs／.html／.css），第三方、預覽與暫存資料夾不看。
+function conflictMarkers() {
+  const SKIP = new Set(["node_modules", ".git", ".claude", "preview", "vendor", "android", "ios", "dist"]);
+  const hits = [];
+  const walk = (dir, rel) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.name.startsWith(".") && e.name !== ".github") continue;
+      if (SKIP.has(e.name)) continue;
+      const p = join(dir, e.name), r = rel ? rel + "/" + e.name : e.name;
+      if (e.isDirectory()) walk(p, r);
+      else if (/\.(m?js|html|css)$/.test(e.name)) {
+        const lines = readFileSync(p, "utf8").split("\n");
+        for (let i = 0; i < lines.length; i++) if (/^(<{7} |={7}$|>{7} )/.test(lines[i])) { hits.push(`${r}:${i + 1}`); break; }
+      }
+    }
+  };
+  walk(ROOT, "");
+  return hits;
+}
+
 if (process.argv.includes("--check")) {
   const bad = buildMismatch();
   if (bad) { console.error(bad); process.exit(1); }
+  const cm = conflictMarkers();
+  if (cm.length) { console.error(`✗ 有合併衝突標記沒清掉（瀏覽器會讀不進這個檔）：\n  ${cm.slice(0, 20).join("\n  ")}`); process.exit(1); }
   const n = found(bigScript).length + found(bigStyle).length;
   const kb = Math.round(Buffer.byteLength(html) / 1024);
   if (n) { console.error(`✗ index.html 裡又出現 ${n} 段大包內嵌程式／樣式（index.html 共 ${kb} KB）。跑一次 node tools/app-bundle/split.mjs 拆出去。`); process.exit(1); }
