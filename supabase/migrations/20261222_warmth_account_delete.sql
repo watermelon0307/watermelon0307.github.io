@@ -119,9 +119,9 @@ begin
   if to_regclass('public.warmth_social_identities') is not null then
     execute 'delete from public.warmth_social_identities where user_id = $1' using p_user;
   end if;
-  -- 手機簡訊的發送紀錄（20261223；以手機號碼記，不是帳號 id）
+  -- 手機簡訊的發送紀錄（20261223；只存號碼的雜湊 sha256('+'||號碼)）
   if to_regclass('public.warmth_sms_sends') is not null then
-    execute 'delete from public.warmth_sms_sends where phone = (select u.phone from auth.users u where u.id = $1 and coalesce(u.phone, '''') <> '''')' using p_user;
+    execute 'delete from public.warmth_sms_sends where phone_hash = (select encode(sha256(convert_to(''+'' || u.phone, ''UTF8'')), ''hex'') from auth.users u where u.id = $1 and coalesce(u.phone, '''') <> '''')' using p_user;
   end if;
   -- 其他以帳號 id 關聯的表都是 on delete cascade：刪 auth.users 時一起刪
   return json_build_object('ok', true, 'keptOrders', kept, 'droppedOrders', dropped);

@@ -71,7 +71,7 @@ jobs:
             if has "$n"; then echo "  ✓ $n"; else echo "::warning::還沒設定 $n（Supabase → Edge Functions → Secrets）"; miss=1; fi
           done
           echo "選用（沒設的話對應功能關著）："
-          for n in WARMTH_MODEL_ADV MOSS_API_KEY GOOGLE_API_KEY VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY WARMTH_ADMIN_TOKEN; do
+          for n in WARMTH_MODEL_ADV MOSS_API_KEY GOOGLE_API_KEY VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY WARMTH_ADMIN_TOKEN SEND_SMS_HOOK_SECRETS; do
             if has "$n"; then echo "  ✓ $n"; else echo "  · 沒設 $n"; fi
           done
           {
@@ -96,7 +96,8 @@ jobs:
         run: |
           # 每支函式要不要讓 Supabase 閘道先檢查登入（JWT）：
           #   mcp 要（只有登入的人能用轉送）；其他的函式自己檢查登入或公開金鑰（瀏覽器的 WebSocket、公開金鑰帶不了 JWT）
-          ALL="llm relay mcp bili b23 moss-live ocr push inbox studio account"
+          #   sms-hook 由 Supabase Auth 呼叫，帶的是 Standard Webhooks 簽名（不是使用者的 JWT），所以也不讓閘道檢查
+          ALL="llm relay mcp bili b23 moss-live ocr push inbox studio account sms-hook"
           VERIFY=" mcp "
           if [ "$FNS" = "all" ]; then list="$ALL"; else list=$(printf '%s' "$FNS" | tr ',' ' '); fi
           echo "### 函式部署" >> "$GITHUB_STEP_SUMMARY"
@@ -112,7 +113,7 @@ jobs:
         if: inputs.functions != 'none'
         run: |
           base="https://$PROJECT_REF.supabase.co/functions/v1"
-          if [ "$FNS" = "all" ]; then list="llm relay mcp bili b23 moss-live ocr push inbox studio account"; else list=$(printf '%s' "$FNS" | tr ',' ' '); fi
+          if [ "$FNS" = "all" ]; then list="llm relay mcp bili b23 moss-live ocr push inbox studio account sms-hook"; else list=$(printf '%s' "$FNS" | tr ',' ' '); fi
           echo "### 部署後確認" >> "$GITHUB_STEP_SUMMARY"
           bad=0
           for f in $list; do
