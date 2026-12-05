@@ -28854,7 +28854,7 @@ async function PeA(e, A, t) {
   g.length && a.push({ kind: "unresolved", seed: `你們之間還沒結束的事：「${g[Math.floor(e.rand() * g.length)].content}」，問問後來怎樣了` });
   const I = Kl(e, A).filter((f) => f.importance >= 3);
   I.length && a.push({ kind: "memory", seed: `你突然想起：${I[Math.floor(e.rand() * I.length)].content}` });
-  for (const f of ciA(e, A)) a.push({ kind: /計畫/.test(f) ? "plan" : "care", seed: f });
+  for (const f of ciA(e, A, "seed")) a.push({ kind: /計畫/.test(f) ? "plan" : "care", seed: f });
   if (t.unanswered > 0 && t.lastProactiveAt) {
     const f = Math.max(1, Math.round((i.getTime() - t.lastProactiveAt) / 36e5));
     a.push({ kind: "care", seed: `對方已經大約 ${f} 小時沒回你上一則訊息。${ywKinCalm(e, A) ? "對方大概在忙，這很正常：不要追問，也不要表現出被冷落；想分享就輕鬆說一件你自己的事。" : "依你的性格反應：黏人的會追問在幹嘛，口是心非的假裝不在意但還是想找話題"}` });
@@ -29485,7 +29485,7 @@ function jSA(e, A) {
   else {
     e.db.run("INSERT INTO period_logs(id, start_date, end_date, note) VALUES(?,?,?,?)", Ze("pd_"), A.start, A.end ?? null, A.note ?? null);
     const t = Pf(e);
-    t && A.start === Ye(e.now()) && ki(e, t, "對方剛記錄：今天經期來了。用你的方式關心TA（肚子痛不痛、喝熱的、別吃冰）。");
+    t && A.start === Ye(e.now()) && ywCycleLegacyOk(e, t) && ki(e, t, "對方剛記錄：今天經期來了。用你的方式關心TA（肚子痛不痛、喝熱的、別吃冰）。");
   }
 }
 function JSA(e, A) {
@@ -31150,9 +31150,90 @@ async function Cc(e, A) {
 function IiA(e) {
   return e.db.all("SELECT start_date, end_date FROM period_logs ORDER BY start_date").map((A) => ({ start: A.start_date, end: A.end_date }));
 }
-function ciA(e, A) {
-  const t = e.now(), i = Ye(t), n = [], s = IiA(e);
-  if (s.length) {
+// 月汐（os/Cycle.dc.html）的「AI 角色聯動」：月汐只把使用者勾選的角色、勾選的資訊寫進 localStorage 的 warmth.cycle.share
+// （{v:1, mode:'chosen'|'legacy', chars:{角色id:{f:{status,body,mood,sleep,supplies}, b:{care,remind,life,journal}}}, snap}）。
+// 沒有這份（沒開過新版月汐）：照舊用 period_logs。mode 'legacy'＝舊使用者還沒做選擇，維持舊的體驗（每個角色只知道經期狀態）。
+// 'chosen'：沒勾的角色什麼都不知道；親密、私人日記、體重、照片從來不會寫進這份。主動訊息仍走 PeA 的上限、勿擾時段。
+function ywCycleShare() {
+  try {
+    const s = JSON.parse(globalThis.localStorage?.getItem("warmth.cycle.share") || "null");
+    return s && s.v === 1 && s.snap && s.chars && typeof s.chars == "object" ? s : null;
+  } catch {
+    return null;
+  }
+}
+function ywCyclePhase(p, T) {
+  if (!p || typeof p.s != "string") return null;
+  const d = (a, b) => Math.round((ha(b) - ha(a)) / El), len = Math.max(1, Math.min(12, +p.len || 5));
+  if (p.s <= T) {
+    const day = d(p.s, T) + 1;
+    if (p.e ? T <= p.e : day <= Math.max(10, len + 2)) return { phase: "period", day };
+  }
+  if (typeof p.next != "string") return null;
+  const left = d(T, p.next), hi = typeof p.hi == "string" ? p.hi : p.next;
+  if (T > hi) return { phase: "late", daysLate: d(p.next, T) };
+  if (left >= 0 && left <= Math.max(1, Math.min(7, +p.before || 2))) return { phase: "soon", inDays: left };
+  return null;
+}
+function ywCycleHints(e, A, ywMode) {
+  const s = ywCycleShare();
+  if (!s) return null;
+  const T = Ye(e.now()), S = s.snap || {}, P = ywCyclePhase(S.per, T);
+  if (s.mode === "legacy") {
+    if (!S.per) return null;
+    const C = P ? sfA(P) : null;
+    return C ? [C.replace(/她/g, "TA")] : [];
+  }
+  const c = s.chars[String(A)];
+  if (!c || !c.f) return [];
+  const f = c.f, b = c.b || {}, n = [], fam = ywKinLockedId(e.db, A), day = S.days && (S.days[T] || S.days[M3(ha(T) - El)]), dayW = S.days && S.days[T] ? "今天" : "昨天", j = (x) => (Array.isArray(x) ? x.filter((y) => typeof y == "string").slice(0, 6).map((y) => y.slice(0, 12)).join("、") : ""), low = f.supplies && Array.isArray(S.supplies) ? S.supplies.filter((x) => x && typeof x.name == "string" && x.low > 0 && x.n <= x.low).slice(0, 3).map((x) => `${x.name.slice(0, 16)}剩 ${x.n} ${String(x.unit || "個").slice(0, 3)}`) : [];
+  if (ywMode === "seed") {
+    if (!f.status || !P) return n;
+    const tone = fam ? "用家人的口吻" : "用你的方式";
+    if (b.care && P.phase === "period" && P.day <= 3) n.push(`對方正在經期第 ${P.day} 天${f.body && day && day.pain >= 6 ? `，${dayW}疼痛 ${day.pain}/10` : ""}。${tone}關心TA身體舒不舒服，不要說教，不要做醫療判斷`);
+    if (b.life && P.phase === "period") n.push(`對方在經期中，${tone}提醒TA喝溫水、早點休息、肚子不舒服可以熱敷`);
+    if (b.remind && P.phase === "soon") n.push(`${P.inDays === 0 ? "對方的經期預計今天來" : `對方的經期預計 ${P.inDays} 天後來`}，${tone}提醒TA準備用品、注意保暖${low.length ? `（TA的${low.join("、")}）` : ""}`);
+    if (b.remind && P.phase === "late" && P.daysLate >= 3) n.push(`對方的經期比預計晚了 ${P.daysLate} 天，${tone}溫柔地問一句，別讓TA緊張`);
+    return n;
+  }
+  if (f.status) {
+    if (!P) S.per && n.push("對方現在不在經期，也不是快來的時候");
+    else if (P.phase === "period") n.push(`對方正在經期第 ${P.day} 天${P.day <= 2 ? "，可能肚子痛、怕冷、沒精神" : ""}`);
+    else if (P.phase === "soon") n.push(P.inDays === 0 ? "對方的經期預計今天來" : `對方的經期預計 ${P.inDays} 天後來`);
+    else if (P.phase === "late" && P.daysLate >= 3) n.push(`對方的經期比預計晚了 ${P.daysLate} 天（不要讓TA緊張）`);
+  }
+  if (day) {
+    const x = [];
+    f.body && (day.flow && x.push(`經血量${String(day.flow).slice(0, 6)}`), j(day.sym) && x.push(`症狀：${j(day.sym)}`), typeof day.pain == "number" && x.push(`疼痛 ${day.pain}/10`));
+    f.mood && (j(day.mood) && x.push(`心情：${j(day.mood)}`), typeof day.stress == "number" && x.push(`壓力 ${day.stress}/10`));
+    f.sleep && (day.sleepQ && x.push(`睡眠${String(day.sleepQ).slice(0, 6)}`), typeof day.sleepH == "number" && x.push(`大約睡了 ${day.sleepH} 小時`), typeof day.wakes == "number" && day.wakes > 0 && x.push(`夜裡醒來 ${day.wakes} 次`));
+    x.length && n.push(`對方${dayW}在月汐記錄：${x.join("；")}`);
+  }
+  low.length && n.push(`對方的經期用品快用完了：${low.join("、")}`);
+  if (n.length) {
+    const g = ["以上是對方在月汐同意讓你知道的，自然地放在心上，不要逐條複述，不要做醫療診斷；對方說很不舒服或症狀嚴重時，溫柔地建議看醫生"];
+    b.care || b.remind || g.push("對方沒提起時不用特別講經期");
+    b.life && g.push("適合時可以提醒喝溫水、休息、熱敷");
+    b.journal && f.mood && g.push("對方請你幫忙時，可以陪TA整理今天的心情");
+    fam && g.push("你是家人，用家人的口吻關心，不要曖昧");
+    n.push(g.join("；"));
+  }
+  return n;
+}
+function ywCycleLegacyOk(e, A) {
+  const s = ywCycleShare();
+  if (!s || s.mode === "legacy") return true;
+  const c = s.chars[String(A)];
+  return !!(c && c.f && c.f.status && c.b && c.b.care);
+}
+function ywCyclePreview(e, A) {
+  const id = String(A || "");
+  return { ctx: id ? ywCycleHints(e, id, "ctx") ?? [] : [], seeds: id ? ywCycleHints(e, id, "seed") ?? [] : [] };
+}
+function ciA(e, A, ywMode) {
+  const t = e.now(), i = Ye(t), n = [], s = IiA(e), ywC = ywCycleHints(e, A, ywMode === "seed" ? "seed" : "ctx");
+  if (ywC) n.push(...ywC);
+  else if (s.length) {
     const C = sfA(D7(i, s, e.data.tuning.period));
     C && n.push(C);
   }
@@ -38170,7 +38251,7 @@ function zUA(e) {
   }), i.post("/api/life/daily/complete", async (c) => c.json(await NSA(A))), i.get("/api/life/journal", (c) => c.json(vSA(A, c.req.query("month") ?? (/* @__PURE__ */ new Date()).toISOString().slice(0, 7)))), i.put("/api/life/journal/:date", async (c) => {
     const E = await c.req.json();
     return RSA(A, c.req.param("date"), E.note ?? "", E.stickers), c.json({ ok: true });
-  }), i.get("/api/life/plans", (c) => c.json(ab(A))), i.post("/api/life/plans", async (c) => c.json(FSA(A, await c.req.json()))), i.delete("/api/life/plans/:id", (c) => (xSA(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/life/plans/:id/done", async (c) => c.json(await GSA(A, c.req.param("id")))), i.get("/api/life/period", (c) => c.json(Vw(A))), i.post("/api/life/period", async (c) => (jSA(A, await c.req.json()), c.json(Vw(A)))), i.delete("/api/life/period/:id", (c) => (JSA(A, c.req.param("id")), c.json(Vw(A)))), i.post("/api/life/trackers", async (c) => {
+  }), i.get("/api/life/plans", (c) => c.json(ab(A))), i.post("/api/life/plans", async (c) => c.json(FSA(A, await c.req.json()))), i.delete("/api/life/plans/:id", (c) => (xSA(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/life/plans/:id/done", async (c) => c.json(await GSA(A, c.req.param("id")))), i.get("/api/life/period", (c) => c.json(Vw(A))), i.get("/api/life/cycle-preview", (c) => c.json(ywCyclePreview(A, c.req.query("c") ?? ""))), i.post("/api/life/period", async (c) => (jSA(A, await c.req.json()), c.json(Vw(A)))), i.delete("/api/life/period/:id", (c) => (JSA(A, c.req.param("id")), c.json(Vw(A)))), i.post("/api/life/trackers", async (c) => {
     const E = await c.req.json();
     return c.json(YSA(A, E.kind === "workout" ? "workout" : "water", Number(E.value) || 1, E.note));
   }), i.get("/api/life/wallet", (c) => c.json(Pw(A))), i.get("/api/wallet/paid", (c) => c.json(Zf(A))), i.get("/api/wallet/paid/check", (c) => {
