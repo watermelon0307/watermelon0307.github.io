@@ -126,6 +126,7 @@
         (badge[k] ? '<i class="cn-badge' + (k === 'task' && pend ? ' hot' : '') + '">' + esc(badge[k]) + '</i>' : '') +
         svg(IC.chev, 'cv') + '</button>';
     });
+    h += '<button type="button" class="cn-item" data-c="app" data-p="MCP.html"><span><b>MCP 控制中心</b><small>星圖總覽、工具市場、每個角色的權限等級、自動化工作流、執行紀錄</small></span>' + svg(IC.chev, 'cv') + '</button>';
     h += '</div>';
     h += '<p class="cn-foot">餘溫不會去繞過平台的登入驗證、年齡限制或存取限制。沒有開放介面的服務，用官方連結把你帶過去，在原本的 App 裡完成，不會做一個只能看的假功能。</p>';
     return h;
