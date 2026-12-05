@@ -1,8 +1,13 @@
 /* ============================================================
    YOWEN ID — 開機後登入 / 註冊 / 手機與郵箱驗證碼
    ------------------------------------------------------------
-   預設為清楚標示的本機示範：驗證碼只顯示在畫面，QQ／微信也是示範授權。
+   預設為清楚標示的本機示範：驗證碼只顯示在畫面，QQ／微信也是示範授權（只有本機示範模式才出現，正式模式不顯示）。
    正式模式可在本檔載入前設定 window.YOWEN_AUTH_CONFIG = { apiBase }。
+   Supabase 模式（正式上線用的）：
+     - 登入狀態壞掉（別台按了「登出所有裝置」、憑證失效）時，不硬把人轉走：上方出現「登入已過期，重新登入」，這台的資料照常可用。
+     - 離線、或登入元件載不進來，但這台還存著登入：先用這台的資料打開，上方提示「重試」，連上網路後自動恢復。
+     - 同一個瀏覽器的其他分頁登出／登入，這一頁跟著變（Supabase 用 BroadcastChannel 通知）。
+     - window.YowenID.provider() 給「帳號與安全」（os/Account.dc.html）用：改密碼、換郵箱、登出所有裝置、刪除帳號前的驗證。
    apiBase 例：https://example.com/api/auth（不可在瀏覽器放服務商密鑰）。
 
    正式服務接點（皆 POST JSON，session 由伺服器以 HttpOnly Cookie 管理）：
@@ -19,6 +24,8 @@
   const LS_ACCOUNTS = "yowen_accounts";
   const LS_SESSION = "yowen_session";
   const LS_OAUTH = "yowen_oauth_demo_identities";
+  const LS_INTENT = "yowen_logout_intent";     // 使用者自己按了登出（所有分頁共用）：收到 SIGNED_OUT 時分辨「自己登出」與「登入過期」
+  const LS_LAST_EMAIL = "yowen_last_email";    // 上次登入用的郵箱：開場登入頁幫你填好
   const CODE_TTL = 5 * 60 * 1000;
   const CODE_RESEND = 60;
   const MAX_CODE_ATTEMPTS = 5;
@@ -42,6 +49,7 @@
         if (!window.YowenSupabaseAuth?.create) throw new Error("Supabase 登入元件尚未載入");
         return window.YowenSupabaseAuth.create(configured);
       });
+      supabaseProviderPromise.catch(() => { supabaseProviderPromise = null; });   // 失敗不要記住，下次再試
     }
     return supabaseProviderPromise;
   }
@@ -155,7 +163,10 @@
       at: Date.now(),
     };
     if (!writeJson(LS_SESSION, value)) throw new Error("這台裝置無法保存登入狀態，請檢查瀏覽器儲存權限");
-    if (supabase) cloudAccount = { ...value };
+    if (supabase) {
+      cloudAccount = { ...value };
+      if (emailTarget(account.login)) { try { localStorage.setItem(LS_LAST_EMAIL, account.login); } catch { /* 存不了就算了 */ } }
+    }
   }
 
   function clearSession() {
@@ -253,7 +264,7 @@
   function bootDone() { return !document.querySelector(".cy-boot, .ui-boot"); }
 
   async function gateLoop() {
-    if (G.el || !bootDone() || session()) return;
+    if (G.el || !bootDone() || session() || status.expired) return;   // 登入過期：等使用者自己按「重新登入」，不硬轉走
     if (!document.getElementById("root")?.children.length) return;
     mount();
   }
@@ -315,10 +326,10 @@
   }
 
   function noticeHtml() {
-    if (supabase) return '<p class="yid-notice remote">由 Supabase 處理郵箱驗證碼與登入；驗證碼只寄到你的信箱，不會顯示在畫面。</p>';
+    if (supabase) return '<p class="yid-notice remote">用郵箱驗證碼或密碼登入；驗證碼只寄到你的信箱，不會顯示在畫面。手機號、微信、QQ 登入即將開放。</p>';
     return remote
       ? '<p class="yid-notice remote">由正式登入服務處理帳號與驗證碼；服務回應成功後才會顯示已發送。</p>'
-      : '<p class="yid-notice">本機示範：不會真的發簡訊、郵件或連接 QQ／微信；帳號只保存在這台裝置。</p>';
+      : '<p class="yid-notice">本機示範（開發用）：不會真的發簡訊、郵件或連接 QQ／微信；帳號只保存在這台裝置。</p>';
   }
 
   function authHtml() {
@@ -342,14 +353,17 @@
         '<div class="yid-alt">已經有帳號？<button type="button" data-tab="login">直接登入</button></div>';
     }
 
+    // QQ／微信只在本機示範模式出現（標明「示範」）；正式模式沒有接上這兩種登入，不顯示
     const methods = [
-      ["password", "密碼"], ["code", "驗證碼"], ["qq", "QQ"], ["wx", "微信"],
+      ["password", "密碼"], ["code", "驗證碼"],
+      ...(remote ? [] : [["qq", "QQ 示範"], ["wx", "微信示範"]]),
       ...(googleOAuth ? [["google", "Google"]] : []),
     ].map(([key, text]) => `<button type="button" data-method="${key}" aria-pressed="${G.method === key}" class="${key === "qq" ? "yid-qq" : key === "wx" ? "yid-wx" : key === "google" ? "yid-google" : ""} ${G.method === key ? "on" : ""}" ${G.busy ? "disabled" : ""}>${text}</button>`).join("");
     let body = "";
     if (G.method === "password") {
       body = accountInput() +
-        '<label class="yid-field"><span>密碼</span><input data-f="pass" type="password" placeholder="密碼" autocomplete="current-password" maxlength="128" /></label>';
+        '<label class="yid-field"><span>密碼</span><input data-f="pass" type="password" placeholder="密碼" autocomplete="current-password" maxlength="128" /></label>' +
+        (supabase ? '<p class="yid-field-hint">忘記密碼？<button type="button" class="yid-inline" data-method="code">改用驗證碼登入</button>，之後在「設定 › 帳號與錢包 › 帳號與安全」重設。</p>' : '');
     } else if (G.method === "code") {
       body = accountInput("用來接收驗證碼") +
         '<label class="yid-field"><span>驗證碼</span><div class="yid-code-row"><input data-f="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="6 位數字" /><button type="button" data-send>發送驗證碼</button></div></label>' +
@@ -389,10 +403,7 @@
       const method = button.dataset.method;
       if (method === "google") { onGoogle(); return; }
       if (method === "qq" || method === "wx") {
-        if (remote) {
-          setMsg(`${method === "qq" ? "QQ" : "微信"}正式授權尚未配置；請先使用${supabase ? "郵箱或密碼" : "手機、郵箱或密碼"}登入`);
-          return;
-        }
+        if (remote) return;   // 正式模式不顯示這兩個按鈕；保險起見也不做任何事
         G.oauth = method; G.msg = ""; render(); return;
       }
       G.method = method; G.msg = ""; render();
@@ -614,15 +625,115 @@
     if (bootDone()) mount();
   }
 
+  function storedCloudAccount() {
+    try {
+      let value = JSON.parse(localStorage.getItem(configured.storageKey || "yowen_supabase_auth_v1") || "null");
+      value = value?.currentSession ?? value;
+      const user = value?.refresh_token ? value.user : null;
+      const login = String(user?.email ?? "").trim().toLowerCase();
+      if (!user?.id || !login) return null;
+      return { id: String(user.id), login, nick: String(user.user_metadata?.nick ?? user.user_metadata?.name ?? "").trim() || login.split("@")[0] };
+    } catch { return null; }
+  }
+  function markIntent() { try { localStorage.setItem(LS_INTENT, String(Date.now())); } catch { /* 略過 */ } }
+  function recentIntent() { try { return Date.now() - Number(localStorage.getItem(LS_INTENT) || 0) < 60000; } catch { return false; } }
+
   async function logout() {
     const previous = session();
+    markIntent();
     if (supabase) {
       try { await (await cloudProvider()).logout(); } catch { /* 本機仍要登出 */ }
     } else if (API_BASE) {
       try { await post("/logout", {}); } catch { /* 本機仍要登出 */ }
     }
+    setStatus({ expired: false, offline: "" });
     clearSession();
     emitLogout(previous);
+    resetGate();
+  }
+
+  // 登出所有裝置：伺服器讓這個帳號所有的登入憑證失效（別台下次換憑證時就會出現「登入已過期」），這台也登出
+  async function logoutAll() {
+    if (!supabase) return logout();
+    markIntent();
+    await (await cloudProvider()).logoutAll();
+    const previous = session();
+    setStatus({ expired: false, offline: "" });
+    clearSession();
+    emitLogout(previous);
+    resetGate();
+  }
+
+  // 帳號刪除之後：清掉這台的登入與帳號層級的資料（虹幣快取、身分清單、雲端同步紀錄、記住的郵箱、小號在這台的資料…）
+  // 主身分在這台的角色與聊天要不要清，由呼叫的人決定（帳號與安全頁的勾選）
+  function forgetAccount() {
+    markIntent();
+    const previous = session();
+    clearSession();
+    setStatus({ expired: false, offline: "" });
+    const shared = /^(yowen_|yw\.idn|warmth\.coins$|warmth\.coinlog$|warmth\.owned$|warmth\.acct\.|warmth\.cloud\.|warmth\.session$|idn:|sb-)/;
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && shared.test(k) && k !== LS_INTENT) keys.push(k); }
+      keys.forEach((k) => localStorage.removeItem(k));
+    } catch { /* 略過 */ }
+    emitLogout(previous);
+  }
+
+  // ---------- 狀態列：登入過期、離線（不擋住 App，這台的資料照常可用） ----------
+  const status = { expired: false, offline: "" };
+  const BANNER = {
+    expired: ["登入已過期，雲端功能先暫停了；這台裝置上的資料都還在。", "登录已过期，云端功能先暂停了；这台设备上的数据都还在。", "ログインの有効期限が切れました。クラウド機能は一時停止中です（この端末のデータはそのままです）。", "로그인이 만료되어 클라우드 기능이 잠시 멈췄어요. 이 기기의 데이터는 그대로예요.", "Your sign-in expired, so cloud features are paused. Everything on this device is still here."],
+    relogin: ["重新登入", "重新登录", "ログインし直す", "다시 로그인", "Sign in again"],
+    network: ["目前離線：先用這台裝置上的資料，連上網路後雲端功能會自動恢復。", "目前离线：先用这台设备上的数据，连上网络后云端功能会自动恢复。", "オフラインです。この端末のデータで動いています。ネットにつながると自動で戻ります。", "오프라인이에요. 이 기기의 데이터로 쓰는 중이고, 인터넷에 연결되면 자동으로 돌아와요.", "You're offline. Using what's on this device; cloud features come back when you reconnect."],
+    library: ["登入元件沒有載入完成：先用這台裝置上的資料。", "登录组件没有加载完成：先用这台设备上的数据。", "ログイン部品を読み込めませんでした。この端末のデータで動いています。", "로그인 구성 요소를 불러오지 못했어요. 이 기기의 데이터로 쓰는 중이에요.", "The sign-in component didn't load. Using what's on this device for now."],
+    retry: ["重試", "重试", "再試行", "다시 시도", "Retry"],
+    close: ["關閉", "关闭", "閉じる", "닫기", "Close"],
+  };
+  function bt(key) {
+    let lang = "zh-Hant"; try { lang = localStorage.getItem("warmth.lang") || "zh-Hant"; } catch { /* 略過 */ }
+    const i = Math.max(0, ["zh-Hant", "zh-Hans", "ja", "ko", "en"].indexOf(lang));
+    return BANNER[key][i] || BANNER[key][0];
+  }
+  let bannerEl = null, bannerShut = "";
+  function paintBanner() {
+    const kind = status.expired ? "expired" : status.offline ? status.offline : "";
+    let top = true; try { top = window.top === window; } catch { top = false; }
+    if (!kind || bannerShut === kind || !document.body || !top) { bannerEl?.remove(); bannerEl = null; return; }
+    if (!bannerEl) {
+      bannerEl = document.createElement("div");
+      bannerEl.className = "yid-banner";
+      bannerEl.setAttribute("role", "status");
+      bannerEl.setAttribute("aria-live", "polite");
+      bannerEl.addEventListener("click", (event) => {
+        const b = event.target.closest?.("[data-yb]"); if (!b) return;
+        const a = b.dataset.yb;
+        if (a === "close") { bannerShut = bannerEl?.dataset.kind || ""; paintBanner(); }
+        else if (a === "relogin") relogin();
+        else if (a === "retry") retryRestore(true);
+      });
+    }
+    if (bannerEl.dataset.kind !== kind) {
+      bannerEl.dataset.kind = kind;
+      const act = kind === "expired" ? ["relogin", bt("relogin")] : ["retry", bt("retry")];
+      bannerEl.innerHTML = `<span class="yid-banner-dot" aria-hidden="true"></span><span class="yid-banner-tx">${esc(bt(kind))}</span>` +
+        `<button type="button" class="yid-banner-go" data-yb="${act[0]}">${esc(act[1])}</button>` +
+        `<button type="button" class="yid-banner-x" data-yb="close" aria-label="${esc(bt("close"))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+    }
+    if (!bannerEl.isConnected) document.body.appendChild(bannerEl);
+  }
+  function setStatus(next) {
+    const before = JSON.stringify(status);
+    Object.assign(status, next);
+    if (JSON.stringify(status) === before) return;
+    bannerShut = "";
+    paintBanner();
+    try { window.dispatchEvent(new CustomEvent("yowen:status", { detail: { ...status } })); } catch { /* 略過 */ }
+  }
+  function relogin() {
+    try { sessionStorage.setItem("yowen_expired", "1"); } catch { /* 略過 */ }
+    if (window.YOWEN_GATE_URL) { window.location.href = window.YOWEN_GATE_URL; return; }
+    setStatus({ expired: false });
     resetGate();
   }
 
@@ -633,7 +744,9 @@
       if (!previous && G.el) return; // 手動登出已完成，忽略隨後送達的重複事件。
       clearSession();
       emitLogout(previous);
-      resetGate();
+      // 自己（或別的分頁）按了登出：回到登入。不是自己登出的（憑證被撤銷、換不到新的）：留在原地，上方提示重新登入
+      if (!previous || recentIntent()) { setStatus({ expired: false, offline: "" }); resetGate(); }
+      else setStatus({ expired: true, offline: "" });
       return;
     }
     if (!account || !["SIGNED_IN", "TOKEN_REFRESHED", "USER_UPDATED"].includes(event)) return;
@@ -641,9 +754,55 @@
     const via = previous?.id === account.id ? previous.via : "code";
     try {
       setSession(account, via);
+      setStatus({ expired: false, offline: "" });
       afterAuth(account, via);
     } catch (error) { setMsg(error?.message ?? String(error)); }
   }
+
+  let subscribed = false, retryTimer = 0, retrying = null;
+  function subscribeOnce(provider) {
+    if (subscribed) return;
+    subscribed = true;
+    provider.subscribe(onCloudAuthEvent).catch(() => { subscribed = false; });
+  }
+  function scheduleRetry() {
+    clearTimeout(retryTimer);
+    if (status.offline) retryTimer = setTimeout(() => retryRestore(false), 30000);
+  }
+  // 離線或登入元件沒載入時：連上網路、按「重試」、或每 30 秒再試一次
+  function retryRestore(manual) {
+    if (!supabase || !status.offline || retrying) return retrying || Promise.resolve();
+    if (status.offline === "library") supabaseProviderPromise = null;
+    retrying = (async () => {
+      try {
+        if (!window.YowenSupabaseAuth) {   // 連 yowen-supabase.js 都沒載入：再載一次
+          await new Promise((resolve, reject) => {
+            const tag = document.createElement("script");
+            tag.src = new URL("yowen-supabase.js", document.querySelector('script[src$="yowen-id.js"]')?.src || window.location.href).href;
+            tag.onload = resolve; tag.onerror = () => { tag.remove(); reject(new Error("load")); };
+            document.head.appendChild(tag);
+          });
+        }
+        const provider = await cloudProvider();
+        const account = await provider.restore();
+        if (account && !account.offline) {
+          const previous = readJson(LS_SESSION, null);
+          setSession(account, previous?.id === account.id ? previous.via : "code");
+          setStatus({ offline: "" });
+          subscribeOnce(provider);
+        } else if (!account) {
+          // 這台存的登入已經失效（例如在別台按了「登出所有裝置」）
+          const previous = session();
+          clearSession(); emitLogout(previous);
+          setStatus({ offline: "", expired: true });
+        } else if (manual) { bannerShut = ""; paintBanner(); }
+      } catch (error) {
+        if (error?.kind === "session") { const previous = session(); clearSession(); emitLogout(previous); setStatus({ offline: "", expired: true }); }
+      } finally { retrying = null; scheduleRetry(); }
+    })();
+    return retrying;
+  }
+  window.addEventListener("online", () => { retryRestore(false); });
 
   async function initializeAuth() {
     if (!supabase) { schedule(); return; }
@@ -656,18 +815,28 @@
         const previous = readJson(LS_SESSION, null);
         const via = previous?.id === account.id ? previous.via : "code";
         setSession(account, via);
+        if (account.offline) { setStatus({ offline: account.reason === "library" ? "library" : "network" }); scheduleRetry(); }
         afterAuth(account, via);
       } else {
         clearSession();
         schedule();
         if (G.el) render();
       }
-      // 恢復完成後才訂閱，避免 INITIAL_SESSION 重複觸發私人資料遷移。
-      provider.subscribe(onCloudAuthEvent).catch(() => {});
+      // 恢復完成後才訂閱，避免 INITIAL_SESSION 重複觸發私人資料遷移。登入元件沒載入時等重試成功再訂閱。
+      if (!(account?.offline && account.reason === "library")) subscribeOnce(provider);
     } catch (error) {
       cloudReady = true;
+      // yowen-supabase.js 本身沒載入（網路斷在半路）：這台還存著登入就先用這台的資料打開
+      const stored = !window.YowenSupabaseAuth ? storedCloudAccount() : null;
+      if (stored) {
+        const previous = readJson(LS_SESSION, null);
+        const via = previous?.id === stored.id ? previous.via : "code";
+        try { setSession(stored, via); setStatus({ offline: "library" }); scheduleRetry(); afterAuth(stored, via); return; } catch { /* 存不了就照下面 */ }
+      }
       clearSession();
-      G.msg = `無法恢復 Supabase 登入：${error?.message ?? String(error)}`;
+      // 存著的登入失效了（憑證被撤銷）：開場登入頁會說「登入已過期」，而不是一句看不懂的錯誤
+      if (error?.kind === "session") { try { sessionStorage.setItem("yowen_expired", "1"); } catch { /* 略過 */ } }
+      G.msg = error?.kind === "session" ? "登入已過期，請重新登入。" : `無法恢復登入：${error?.message ?? String(error)}`;
       schedule();
       if (G.el) render();
     }
@@ -675,6 +844,13 @@
 
   window.YowenID = Object.freeze({
     logout,
+    logoutAll,
+    forgetAccount,
+    /** Supabase 登入介面（yowen-supabase.js 的 create() 結果）；不是 Supabase 模式時是 null */
+    provider: () => (supabase ? cloudProvider() : Promise.resolve(null)),
+    /** { expired, offline: ''|'network'|'library', signedIn, mode } */
+    status: () => ({ ...status, signedIn: Boolean(session()), mode: authMode }),
+    retry: () => retryRestore(true),
     session: () => ({ ...session() }),
     /** 呼叫自己的後端（Supabase Edge Function）時帶的登入憑證；沒登入回空字串 */
     accessToken: async () => {

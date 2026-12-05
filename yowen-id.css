@@ -394,3 +394,26 @@
 @media (prefers-reduced-motion: reduce) {
   .yid-card *, .yid-card *::before, .yid-card *::after { transition: none !important; }
 }
+
+/* 正式模式「忘記密碼？改用驗證碼登入」的文字按鈕 */
+.yid-field-hint .yid-inline { padding: 0; border: 0; background: none; color: #7fe9ff; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* ---------- 狀態列：登入已過期／離線（yowen-id.js 的 paintBanner）。不擋 App，可以關掉 ---------- */
+.yid-banner {
+  position: fixed; z-index: 10040; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 8px);
+  transform: translateX(-50%); width: min(560px, calc(100vw - 20px)); box-sizing: border-box;
+  display: flex; align-items: center; gap: 10px; padding: 9px 8px 9px 14px; border-radius: 18px;
+  font: 500 13px/1.45 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; color: #EEF2FA;
+  background: rgba(22, 28, 44, .88); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 14px 34px -16px rgba(0, 0, 0, .6);
+  animation: yid-banner-in .28s cubic-bezier(.2, .8, .2, 1) both;
+}
+.yid-banner-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #F2B866; box-shadow: 0 0 0 3px rgba(242, 184, 102, .22); }
+.yid-banner[data-kind="network"] .yid-banner-dot, .yid-banner[data-kind="library"] .yid-banner-dot { background: #9DB4D8; box-shadow: 0 0 0 3px rgba(157, 180, 216, .22); }
+.yid-banner-tx { flex: 1; min-width: 0; }
+.yid-banner-go { flex: none; min-height: 34px; padding: 0 14px; border: 0; border-radius: 17px; font: 600 13px/1 inherit; color: #14192A; background: #EEF2FA; cursor: pointer; }
+.yid-banner-x { flex: none; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 17px; background: none; color: rgba(238, 242, 250, .7); cursor: pointer; }
+.yid-banner-x svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.yid-banner button:focus-visible { outline: 2px solid #9DC4FF; outline-offset: 2px; }
+@keyframes yid-banner-in { from { opacity: 0; transform: translate(-50%, -8px); } }
+@media (prefers-reduced-motion: reduce) { .yid-banner { animation: none; } }
