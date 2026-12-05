@@ -687,7 +687,7 @@
   PP.footHTML = function () {
     var ch = this.choice, cur = ch ? this.isCur(ch) && !ch.tok : true, v = ch ? this.preview(ch) : null, p = v ? v.provider || 'browser' : 'browser';
     var keyed = p === 'browser' || this.keys[p], cost = ch && ch.kind !== 'device' && p !== 'browser' && keyed;
-    var hear = this.mode === 'ja' ? '' : '<button type="button" class="vp-btn ghost vp-hear" data-vp="hear" data-vpk="line"' + (ch ? '' : ' disabled') + '>' + I.play + '<span><b>用' + esc(this.o.name || 'TA') + '的話試聽</b><small>' + (!ch ? '先挑一個聲音' : cost ? '會用一點 ' + esc(PROV[p]) + ' 額度' : p === 'browser' ? '用這台裝置唸' : '還沒連上，先用裝置的聲音代替') + '</small></span></button>';
+    var hear = this.mode === 'ja' ? '' : '<button type="button" class="vp-btn ghost vp-hear" data-vp="hear" data-vpk="line"' + (ch && !ch.tok ? '' : ' disabled') + '>' + I.play + '<span><b>用' + esc(this.o.name || 'TA') + '的話試聽</b><small>' + (!ch ? '先挑一個聲音' : ch.tok ? '存起來之後才能用' : cost ? '會用一點 ' + esc(PROV[p]) + ' 額度' : p === 'browser' ? '用這台裝置唸' : '還沒連上，先用裝置的聲音代替') + '</small></span></button>';
     return hear + '<button type="button" class="vp-btn p" data-vp="ok"' + (cur ? ' disabled' : '') + '>' + (ch && ch.tok ? '存起來並選它' : '選這個聲音') + '</button>';
   };
   PP.render = function (keep) {
