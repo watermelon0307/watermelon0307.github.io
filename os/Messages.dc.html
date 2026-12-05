@@ -10,6 +10,7 @@
 <script src="bridge.js" data-page="Messages"></script>
 <script src="adapters.js"></script>
 <script src="lib/dc-runtime.js"></script>
+<script src="ime/ime.js"></script><!-- 內建輸入法（注音、拼音、手寫、日文、韓文）：共用一份，接在下面的 KB_IME 那一行 -->
 </head>
 <body>
 <x-dc>
@@ -834,6 +835,7 @@ class Component extends DCLogic {
   // ================= state & engine =================
   timers = [];
   KB_INPUT = 'kbnat';
+  KB_IME = window.WarmthIME ? window.WarmthIME.attach(this) : null;   // 內建輸入法（os/ime/ime.js）：把這一頁鍵盤的 kbLayout／kbDown／kbVals… 包一層；沒載到就是原本的英文鍵盤
   CFG0 = { theme: 'midnight', npc: 2, quiet: true, qs: 23, qe: 8, types: { friend: 1, family: 1, work: 1, svc: 1, gov: 1, ads: 0 }, bg: true, typing: true, receipts: true, preview: true, weak: false, low: false, rm: false, hc: false };
   state = { view: 'list', cur: '', grp: 'all', mode: 'time', q: '', cq: '', sel: null, fold: {}, data: null, sheet: '', arg: null, quote: null, rec: 0, play: null, typing: '', banner: null, toast: null, scy: 0, hl: null, now: Date.now(), wx: 'clear', gname: '', gic: 'heart', gc: '#DDA1B7', xamt: 88, xnote: '', tripT: '', tripW: 0, confirm: null, divider: null,
     kb: { on: false, lay: 'abc', shift: 0, pop: null, pts: [], petS: 'idle', native: false, panel: '', kaoCat: 0 }, kbc: null };

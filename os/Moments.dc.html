@@ -12,6 +12,7 @@
 <script src="bridge.js" data-page="Moments"></script>
 <script src="adapters.js"></script>
 <script src="lib/dc-runtime.js"></script>
+<script src="ime/ime.js"></script><!-- 內建輸入法（注音、拼音、手寫、日文、韓文）：共用一份，接在下面的 KB_IME 那一行 -->
 </head>
 <body>
 <x-dc>
@@ -1526,6 +1527,7 @@ class Component extends DCLogic {
   // ================= WARMTH Moments v2 · state, persistence, engine =================
   timers = [];
   KB_INPUT = 'kbnat';
+  KB_IME = window.WarmthIME ? window.WarmthIME.attach(this) : null;   // 內建輸入法（os/ime/ime.js）：把這一頁鍵盤的 kbLayout／kbDown／kbVals… 包一層；沒載到就是原本的英文鍵盤
   CFG0 = { theme: 'midnight', studio: false, gA: 100, blur: 28, rad: 24, gap: 12, font: '', fs: 100, fx: true, plx: true, low: false, rm: false, hc: false, snd: true,
     bg: true, freq: 1, npcNpc: true, onlyMe: false, vision: true, range: 1, mode: 0, per: { yan: { on: true, f: 1 }, bai: { on: true, f: 2 }, zhou: { on: true, f: 1 }, xuan: { on: true, f: 1 }, qiao: { on: true, f: 1 }, mom: { on: true, f: 0 }, boss: { on: false, f: 0 } }, kws: ['雨天', '傘', '簽到'], depth: 60 };
   CD0 = { t: 'text', text: '', cur: 0, imgs: [], filter: '', stk: '', song: -1, place: -1, mood: '', wx: '', men: {}, vis: 'all', vgrp: {}, vpick: {}, style: 'glass', sched: 'now', pq: '', po: ['', ''], qa: '匿名問我任何事', ach: -1, ref: null, paper: 'line' };

@@ -1,0 +1,475 @@
+/* WARMTH 鍵盤 · 中文輸入法引擎（拼音、注音共用同一份詞庫與同一個整句轉換）
+   ・純狀態機：engine.feed(key) → { preedit, candidates, commit, handled }，不碰畫面，Node 裡可以直接測（tools/device-test/ime-zh.test.js）。
+   ・詞庫 os/ime/data/zh.bin（tools/ime/build-zh.mjs 建的）：同音組依音節編號排序，查詞＝二分搜尋；
+     裡面存繁體（台灣字形），簡體輸出＝逐字對照＋例外表（建置時就算好的詞級對照，不是執行時猜）。
+   ・整句：把輸入切成「音節格」（拼音的切法可能不只一種：xian＝xian／xi'an），在格子上找所有對得上的詞，
+     用詞頻做 Viterbi 取總代價最小的那條路。簡拼（nh→你好）、最後一個音節沒打完（nih→你好）也走同一套，只是加一點代價。
+   ・學習：選過的詞記在 user（鍵＝無調拼音），下次排前面；資料只在這台裝置（由 ime.js 存 localStorage）。 */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.WarmthIMEZh = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var MAXW = 8;            // 一個詞最多幾個音節
+  var PEN_ABBR = 38;       // 簡拼（只打聲母）的一格：代價 +3.8
+  var PEN_PART = 14;       // 最後一格沒打完
+  var PEN_TONE = 25;       // 注音：多字詞裡一個聲調對不上
+  var PEN_WORD = 6;        // 每多一個詞多一點代價（偏好長詞）
+
+  /* ================= 詞庫 ================= */
+  function Lexicon(data) {
+    var s = data.s, G = s.klen.length, i, g, n;
+    this.meta = data.meta;
+    this.syl = [''].concat(s.syl.split(' '));
+    this.sid = new Map(); for (i = 1; i < this.syl.length; i++) this.sid.set(this.syl[i], i);
+    this.klen = s.klen; this.gcnt = s.gcnt; this.surf = s.surf; this.tone = s.tone; this.cost = s.cost; this.flag = s.flag; this.simp = s.simp;
+    this.keys = new Array(G); this.wstart = new Uint32Array(G + 1); this.cstart = new Uint32Array(G + 1);
+    var k = 0, w = 0, c = 0;
+    for (g = 0; g < G; g++) {
+      n = s.klen[g];
+      this.keys[g] = n === 1 ? String.fromCharCode(s.ksyl[k]) : String.fromCharCode.apply(null, s.ksyl.subarray(k, k + n));
+      k += n; this.wstart[g] = w; this.cstart[g] = c; w += s.gcnt[g]; c += s.gcnt[g] * n;
+    }
+    this.wstart[G] = w; this.cstart[G] = c; this.G = G; this.W = w;
+    this.t2s = new Uint16Array(0x10000);
+    for (i = 0; i < s.t2sT.length; i++) this.t2s[s.t2sT[i]] = s.t2sS[i];
+    this._ini = null; this._ov = null; this._first = null; this._pre = new Map();
+  }
+  Lexicon.prototype.find = function (key) {   // 完全相同的音節序列 → 組編號，沒有就 -1
+    var lo = 0, hi = this.G - 1, keys = this.keys;
+    while (lo <= hi) { var m = (lo + hi) >> 1, x = keys[m]; if (x === key) return m; if (x < key) lo = m + 1; else hi = m - 1; }
+    return -1;
+  };
+  Lexicon.prototype.hasPrefix = function (key) {
+    var lo = 0, hi = this.G, keys = this.keys;
+    while (lo < hi) { var m = (lo + hi) >> 1; if (keys[m] < key) lo = m + 1; else hi = m; }
+    return lo < this.G && keys[lo].length >= key.length && keys[lo].slice(0, key.length) === key;
+  };
+  Lexicon.prototype.text = function (g, j) { var n = this.klen[g], c = this.cstart[g] + j * n; return n === 1 ? String.fromCharCode(this.surf[c]) : String.fromCharCode.apply(null, this.surf.subarray(c, c + n)); };
+  Lexicon.prototype.hans = function (g, j) {   // 這個詞的簡體寫法；台灣才有的詞回傳 ''
+    var wi = this.wstart[g] + j, f = this.flag[wi], n = this.klen[g], c, i, out = '';
+    if (f & 1) return '';
+    if (f & 2) { if (!this._ov) this._buildOv(); c = this._ov.get(wi); return String.fromCharCode.apply(null, this.simp.subarray(c, c + n)); }
+    c = this.cstart[g] + j * n;
+    for (i = 0; i < n; i++) { var t = this.surf[c + i]; out += String.fromCharCode(this.t2s[t] || t); }
+    return out;
+  };
+  Lexicon.prototype.toHans = function (str) { var out = '', i, t; for (i = 0; i < str.length; i++) { t = str.charCodeAt(i); out += String.fromCharCode(this.t2s[t] || t); } return out; };
+  Lexicon.prototype._buildOv = function () {
+    var m = new Map(), off = 0, g, j, wi = 0;
+    for (g = 0; g < this.G; g++) { var n = this.klen[g], cnt = this.gcnt[g]; for (j = 0; j < cnt; j++, wi++) if (this.flag[wi] & 2) { m.set(wi, off); off += n; } }
+    this._ov = m;
+  };
+  /* 聲母索引：每個音節取第一個字母串起來 → 組編號（簡拼與沒打完的音節用） */
+  Lexicon.prototype.ini = function (letters) {
+    if (!this._ini) {
+      var first = new Array(this.syl.length), i, g, tmp = new Map();
+      for (i = 1; i < this.syl.length; i++) first[i] = this.syl[i][0];
+      for (g = 0; g < this.G; g++) { var k = this.keys[g], s = ''; for (i = 0; i < k.length; i++) s += first[k.charCodeAt(i)]; var a = tmp.get(s); if (!a) tmp.set(s, (a = [])); a.push(g); }
+      this._ini = tmp;
+    }
+    return this._ini.get(letters) || null;
+  };
+  /* 以某串拼音字母開頭的音節 → 旗標陣列 */
+  Lexicon.prototype.preSet = function (pre) {
+    var f = this._pre.get(pre);
+    if (!f) { f = new Uint8Array(this.syl.length); for (var i = 1; i < this.syl.length; i++) if (this.syl[i].length >= pre.length && this.syl[i].slice(0, pre.length) === pre) f[i] = 1; this._pre.set(pre, f); }
+    return f;
+  };
+  Lexicon.prototype.pyKey = function (key) { var a = []; for (var i = 0; i < key.length; i++) a.push(this.syl[key.charCodeAt(i)]); return a.join("'"); };
+  Lexicon.prototype.keyOf = function (py) { var a = py.split("'"), s = ''; for (var i = 0; i < a.length; i++) { var id = this.sid.get(a[i]); if (!id) return ''; s += String.fromCharCode(id); } return s; };
+  /* 聯想：以某個字開頭的詞（第一次用到時才建索引） */
+  Lexicon.prototype.startsWith = function (ch) {
+    if (!this._first) {
+      var m = new Map(), g, j;
+      for (g = 0; g < this.G; g++) { var n = this.klen[g]; if (n < 2 || n > 5) continue; for (j = 0; j < this.gcnt[g]; j++) { if (this.flag[this.wstart[g] + j] & 4) continue; var c = this.surf[this.cstart[g] + j * n], a = m.get(c); if (!a) m.set(c, (a = [])); a.push(g, j); } }
+      this._first = m;
+    }
+    return this._first.get(ch) || null;
+  };
+
+  /* ================= 使用者學過的詞（記憶體版；ime.js 會換成存 localStorage 的） ================= */
+  function MemUser() { this.m = new Map(); }
+  MemUser.prototype.get = function (py) { return this.m.get(py) || null; };
+  MemUser.prototype.add = function (py, w) { var a = this.m.get(py); if (!a) this.m.set(py, (a = [])); for (var i = 0; i < a.length; i++) if (a[i][0] === w) { a[i][1]++; return; } a.push([w, 1]); };
+  MemUser.prototype.hasPrefix = function (py) { var it = this.m.keys(), k; while (!(k = it.next()).done) if (k.value.length > py.length && k.value.slice(0, py.length + 1) === py + "'") return true; return false; };
+  var userCost = function (n) { return Math.max(8, 40 - Math.min(n, 6) * 5); };
+
+  /* ================= 整句轉換 =================
+     圖：nodes 0..n；edges[i] = [{ to, id（完整音節）或 0, set（旗標陣列，id=0 時用）, ch（聲母第一個字母）, tone（0＝沒指定）, pen }] */
+  function Conv(lex, opt) {
+    this.lex = lex; this.opt = opt || {};
+    this.user = this.opt.user || new MemUser();
+    this.hansOut = this.opt.script === 'hans';
+  }
+  Conv.prototype.setScript = function (s) { this.hansOut = s === 'hans'; };
+  Conv.prototype.out = function (g, j) { return this.hansOut ? this.lex.hans(g, j) : this.lex.text(g, j); };
+
+  /* 從 start 出發，列出所有對得上的（終點, 組）；cb(to, g, units, pen, keyStr 或 '') */
+  Conv.prototype._walk = function (edges, start, cb) {
+    var lex = this.lex, user = this.user, units = [];
+    var rec = function (node, key, letters, exact, pen) {
+      var es = edges[node]; if (!es) return;
+      for (var x = 0; x < es.length; x++) {
+        var e = es[x], ex = exact && e.id > 0, k2 = ex ? key + String.fromCharCode(e.id) : '', l2 = letters + e.ch, p2 = pen + e.pen;
+        units.push(e);
+        var go = units.length < MAXW;
+        if (ex) {
+          var g = lex.find(k2);
+          cb(e.to, g, units, p2, k2);
+          if (go && !lex.hasPrefix(k2) && !(user.hasPrefix && user.hasPrefix(lex.pyKey(k2)))) go = false;
+        } else {
+          var b = lex.ini(l2);
+          if (b) {
+            for (var y = 0; y < b.length; y++) {
+              var gg = b[y], kk = lex.keys[gg], ok = true;
+              for (var u = 0; u < units.length; u++) { var un = units[u], sid = kk.charCodeAt(u); if (un.id > 0 ? un.id !== sid && !(un.set && un.set[sid]) : !un.set[sid]) { ok = false; break; } }
+              if (ok) cb(e.to, gg, units, p2, '');
+            }
+          }
+          if (units.length >= 6) go = false;
+        }
+        if (go) rec(e.to, k2, l2, ex, p2);
+        units.pop();
+      }
+    };
+    rec(start, '', '', true, 0);
+  };
+  /* 聲調對不上的代價；-1＝排除（單字、指定了聲調卻不同） */
+  Conv.prototype._tonePen = function (g, j, units, strict) {
+    var lex = this.lex, n = lex.klen[g], c = lex.cstart[g] + j * n, bad = 0, any = false;
+    for (var i = 0; i < n; i++) { var t = units[i].tone; if (t) { any = true; if (lex.tone[c + i] !== t) bad++; } }
+    if (!any || !bad) return 0;
+    if (n === 1 && strict) return -1;
+    return bad * PEN_TONE;
+  };
+  var nodeOf = function (u) { return u.to; };
+  Conv.prototype.search = function (G) {
+    var lex = this.lex, self = this, n = G.n, edges = G.edges, hasTone = !!G.tones;
+    var best = new Float64Array(n + 1).fill(Infinity), back = new Array(n + 1).fill(null);
+    best[0] = 0;
+    var firsts = [];   // 從 0 出發的所有（詞）候選
+    for (var i = 0; i < n; i++) {
+      if (best[i] === Infinity) continue;
+      var base = best[i], got = false;
+      var visit = function (strict) {
+        self._walk(edges, i, function (to, g, units, pen, key) {
+          var py = key ? lex.pyKey(key) : '', ul = key ? self.user.get(py) : null, x, w, j, c, tp;
+          if (ul) for (x = 0; x < ul.length; x++) {   // 學過的詞
+            w = ul[x][0]; c = userCost(ul[x][1]) + pen;
+            got = true;
+            if (base + c + PEN_WORD < best[to]) { best[to] = base + c + PEN_WORD; back[to] = { from: i, t: self.hansOut ? lex.toHans(w) : w, w: w, py: py, cost: c, nodes: units.map(nodeOf) }; }
+            if (i === 0) firsts.push({ t: self.hansOut ? lex.toHans(w) : w, w: w, len: to, py: py, cost: c, rank: c - 12 * (w.length - 1), user: true });
+          }
+          if (g < 0) return;
+          var cnt = lex.gcnt[g], ws = lex.wstart[g];
+          for (j = 0; j < cnt; j++) {
+            c = lex.cost[ws + j] + pen;
+            if (i > 0 && base + c + PEN_WORD >= best[to]) break;   // 組內依代價排序：後面的只會更貴
+            if (self.hansOut && (lex.flag[ws + j] & 1)) continue;
+            tp = hasTone ? self._tonePen(g, j, units, strict) : 0;
+            if (tp < 0) continue;
+            c += tp; got = true;
+            if (base + c + PEN_WORD < best[to]) { best[to] = base + c + PEN_WORD; back[to] = { from: i, g: g, j: j, cost: c, nodes: units.map(nodeOf) }; }
+            if (i === 0) firsts.push({ g: g, j: j, len: to, cost: c, rank: c + (pen ? 30 : 0) - 12 * (lex.klen[g] - 1) });
+          }
+        });
+      };
+      visit(true);
+      if (!got && hasTone) visit(false);   // 這個聲調沒有字：放寬（不要讓整串卡住）
+    }
+    /* 走得到的最遠處 */
+    var end = n; while (end > 0 && best[end] === Infinity) end--;
+    var bound = new Set(); var path = []; for (var p = end; p > 0;) { var b = back[p]; b.nodes.forEach(function (x) { bound.add(x); }); path.unshift({ from: b.from, to: p, t: b.t || self.out(b.g, b.j), w: b.w || lex.text(b.g, b.j), py: b.py || lex.pyKey(lex.keys[b.g]), g: b.g }); p = b.from; }
+    return { end: end, path: path, firsts: firsts, cost: best[end], bound: bound };
+  };
+  /* 候選清單：整句 → 從頭開始的詞（吃掉越多輸入的越前面，同樣長度依代價）→ 去掉重複 */
+  Conv.prototype.candidates = function (G, limit) {
+    var lex = this.lex, r = this.search(G), out = [], seen = new Set(), self = this, i;
+    var push = function (c) { if (!c.t || seen.has(c.t)) return; seen.add(c.t); out.push(c); };   // 同一個詞只留吃掉最多輸入的那一個（清單已依長度排序）
+    if (r.path.length > 1) push({ t: r.path.map(function (x) { return x.t; }).join(''), len: r.end, parts: r.path, sentence: true });
+    /* 先排「切法和整句一樣」的詞（jin'tian 的 今天、今），再排別種切法的（jin'ti'an 的 浸提） */
+    var fs = r.firsts, bd = r.bound, off = function (x) { return bd.has(x.len) ? 0 : 1; }; fs.sort(function (a, b) { return off(a) - off(b) || b.len - a.len || a.rank - b.rank; });
+    for (i = 0; i < fs.length && out.length < (limit || 240); i++) {
+      var f = fs[i];
+      if (f.user) push({ t: f.t, w: f.w, len: f.len, py: f.py, user: true });
+      else push({ t: self.out(f.g, f.j), w: lex.text(f.g, f.j), len: f.len, py: lex.pyKey(lex.keys[f.g]), g: f.g, j: f.j });
+    }
+    return { list: out, best: r };
+  };
+  /* 選了候選之後記起來 */
+  Conv.prototype.learn = function (c) {
+    if (!c || this.opt.learn === false) return;
+    if (c.parts) { for (var i = 0; i < c.parts.length; i++) this.user.add(c.parts[i].py, c.parts[i].w); return; }
+    if (c.py && c.w) this.user.add(c.py, c.w);
+  };
+  Conv.prototype.learnPhrase = function (picks) {   // 分好幾次選出來的一句：整句記成一個詞（最多 8 個字）
+    if (this.opt.learn === false || picks.length < 2) return;
+    var w = '', py = [], i, j;
+    for (i = 0; i < picks.length; i++) { var c = picks[i]; if (c.parts) for (j = 0; j < c.parts.length; j++) { w += c.parts[j].w; py.push(c.parts[j].py); } else if (c.py && c.w) { w += c.w; py.push(c.py); } else return; }
+    if (w.length >= 2 && w.length <= MAXW) this.user.add(py.join("'"), w);
+  };
+  /* 聯想：接在 text 後面最可能的字詞（從詞庫裡以它的最後 1–3 個字開頭的詞取後半） */
+  Conv.prototype.predict = function (text, limit) {
+    var lex = this.lex, out = [], seen = new Set(), hans = this.hansOut, self = this;
+    text = String(text || ''); if (!text) return out;
+    var tail = text.slice(-3), found = [];
+    for (var L = Math.min(3, tail.length); L >= 1; L--) {
+      var ctx = tail.slice(-L), firstCode = ctx.charCodeAt(0), codes = [firstCode], i;
+      if (hans) for (i = 0x3400; i < 0xA000; i++) if (lex.t2s[i] === firstCode) codes.push(i);   // 簡體的字可能對到好幾個繁體字
+      for (var q = 0; q < codes.length; q++) {
+        var a = lex.startsWith(codes[q]); if (!a) continue;
+        for (i = 0; i < a.length; i += 2) {
+          var g = a[i], j = a[i + 1], n = lex.klen[g]; if (n <= L) continue;
+          var t = self.out(g, j); if (!t || t.slice(0, L) !== ctx) continue;
+          found.push({ t: t.slice(L), cost: lex.cost[lex.wstart[g] + j] - L * 12 });
+        }
+      }
+    }
+    found.sort(function (x, y) { return x.cost - y.cost; });
+    for (var k = 0; k < found.length && out.length < (limit || 12); k++) if (!seen.has(found[k].t)) { seen.add(found[k].t); out.push({ t: found[k].t, predict: true }); }
+    return out;
+  };
+
+  /* ================= 拼音：字母 → 音節格 ================= */
+  var ABBR = 'bpmfdtnlgkhjqxzcsryw';
+  function pinyinGraph(lex, raw) {
+    /* raw 只含 a–z 與 '；回傳 { n, edges, map }：節點＝去掉 ' 之後的字母位置；map[i]＝第 i 個節點在 raw 裡的位置 */
+    var s = '', cut = new Set(), map = [], i, L;
+    for (i = 0; i < raw.length; i++) { if (raw[i] === "'") cut.add(s.length); else { map.push(i); s += raw[i]; } }
+    map.push(raw.length);
+    var n = s.length, edges = new Array(n);
+    var crosses = function (a, b) { var it = cut.values(), v; while (!(v = it.next()).done) if (v.value > a && v.value < b) return true; return false; };
+    var nextCut = function (a) { var m = n, it = cut.values(), v; while (!(v = it.next()).done) if (v.value > a && v.value < m) m = v.value; return m; };
+    for (i = 0; i < n; i++) {
+      var es = [], lim = Math.min(6, nextCut(i) - i);
+      for (L = lim; L >= 1; L--) {
+        var part = s.substr(i, L), id = lex.sid.get(part === 'lue' ? 'lve' : part === 'nue' ? 'nve' : part);
+        if (id) es.push({ to: i + L, id: id, set: null, ch: lex.syl[id][0], tone: 0, pen: 0 });
+      }
+      /* 最後一個音節沒打完（一路到結尾、中間沒有 '）*/
+      if (!crosses(i, n) && n - i <= 5) {
+        var tail = s.slice(i), f = lex.preSet(tail), any = false, exactId = lex.sid.get(tail) || 0;
+        for (var q = 1; q < f.length; q++) if (f[q] && q !== exactId) { any = true; break; }
+        if (any) es.push({ to: n, id: 0, set: f, ch: tail[0], tone: 0, pen: tail.length === 1 || tail === 'zh' || tail === 'ch' || tail === 'sh' ? PEN_ABBR - 10 : exactId ? PEN_PART + 26 : PEN_PART });   // 已經是完整音節（re）時，往更長的音節（ren）猜要多扣
+      }
+      /* 簡拼：只打聲母（不是最後一格才需要；最後一格上面已經處理） */
+      if (ABBR.indexOf(s[i]) >= 0) {
+        var two = (s[i] === 'z' || s[i] === 'c' || s[i] === 's') && s[i + 1] === 'h' && !cut.has(i + 1);
+        if (two && i + 2 < n) es.push({ to: i + 2, id: 0, set: lex.preSet(s.substr(i, 2)), ch: s[i], tone: 0, pen: PEN_ABBR });
+        if (i + 1 < n) es.push({ to: i + 1, id: 0, set: lex.preSet(s[i]), ch: s[i], tone: 0, pen: PEN_ABBR + (two ? 6 : 0) });
+      }
+      edges[i] = es;
+    }
+    return { n: n, edges: edges, map: map, s: s };
+  }
+
+  /* 共用的組字狀態（拼音與注音都用）：已選好的片段 fixed、其餘交給 graph() 重新算 */
+  function Composer(conv) { this.conv = conv; this.fixed = []; this.cands = []; this.best = null; this.pred = []; this.last = ''; }
+  Composer.prototype.result = function (commit, handled, extra) {
+    var o = { preedit: this.preedit(), candidates: this.composing() ? this.cands : this.pred, commit: commit || '', handled: handled !== false, composing: this.composing(), predicting: !this.composing() && this.pred.length > 0 };
+    if (extra) for (var k in extra) o[k] = extra[k];
+    return o;
+  };
+  Composer.prototype.refresh = function () {
+    if (!this.pending()) { this.cands = []; this.best = null; return; }
+    var G = this.graph(), r = this.conv.candidates(G, 240);
+    this.G = G; this.cands = r.list; this.best = r.best;
+  };
+  Composer.prototype.finish = function () {   // 全部選完：送出
+    var t = this.fixed.map(function (c) { return c.t; }).join('');
+    this.conv.learnPhrase(this.fixed);
+    this.clear(); this.last = t;
+    this.pred = this.conv.opt.predict === false ? [] : this.conv.predict(t, 12);
+    return t;
+  };
+  Composer.prototype.pick = function (i) {
+    if (!this.composing()) {   // 聯想詞
+      var p = this.pred[i]; if (!p) return this.result('', false);
+      this.last = (this.last + p.t).slice(-6); this.pred = this.conv.predict(this.last, 12);
+      return this.result(p.t, true);
+    }
+    var c = this.cands[i]; if (!c) return this.result('', true);
+    this.conv.learn(c);
+    this.fixed.push(c); this.consume(c.len);
+    if (!this.pending()) return this.result(this.finish(), true);
+    this.refresh();
+    return this.result('', true);
+  };
+  Composer.prototype.reset = function () { this.clear(); this.pred = []; this.last = ''; return this.result('', true); };
+  Composer.prototype.setContext = function (text) { this.last = String(text || '').slice(-6); };
+
+  /* ================= 拼音引擎 ================= */
+  function Pinyin(lex, opt) { this.conv = new Conv(lex, opt); Composer.call(this, this.conv); this.lex = lex; this.raw = ''; }
+  Pinyin.prototype = Object.create(Composer.prototype);
+  Pinyin.prototype.name = 'pinyin';
+  Pinyin.prototype.clear = function () { this.raw = ''; this.fixed = []; this.cands = []; this.best = null; };
+  Pinyin.prototype.pending = function () { return this.raw.length > 0; };
+  Pinyin.prototype.composing = function () { return this.raw.length > 0 || this.fixed.length > 0; };
+  Pinyin.prototype.graph = function () { return pinyinGraph(this.lex, this.raw); };
+  Pinyin.prototype.consume = function (len) { this.fixed[this.fixed.length - 1].rawLen = this.G.map[len]; this.raw = this.raw.slice(this.G.map[len]).replace(/^'+/, ''); this.fixed[this.fixed.length - 1].rawStr = this._rawBefore; };
+  Pinyin.prototype.preedit = function () {
+    if (!this.composing()) return '';
+    var t = this.fixed.map(function (c) { return c.t; }).join('');
+    if (!this.raw) return t;
+    /* 依最佳路徑把字母分段顯示（ni'hao） */
+    var G = this.G, r = this.best, segs = [], pos = 0, i;
+    if (G && r && r.path.length) {
+      var cutAt = [], path = r.path;
+      for (i = 0; i < path.length; i++) {
+        var ids = path[i].py.split("'"), a = path[i].from, b = path[i].to, sub = G.s.slice(a, b), p = 0, k;
+        /* 詞內的音節邊界：完整音節照長度切；簡拼／沒打完的那格照聲母切 */
+        for (k = 0; k < ids.length - 1; k++) {
+          var sy = ids[k], take = sub.substr(p, sy.length) === sy ? sy.length : (sy === 'lve' || sy === 'nve') && sub.substr(p, 3) === sy[0] + 'ue' ? 3 : (/^[zcs]h/.test(sub.substr(p)) && /^[zcs]h/.test(sy) ? 2 : 1);
+          p += take; cutAt.push(a + p);
+        }
+        cutAt.push(b);
+      }
+      var s = G.s;
+      for (i = 0; i < cutAt.length; i++) { segs.push(s.slice(pos, cutAt[i])); pos = cutAt[i]; }
+      if (pos < s.length) segs.push(s.slice(pos));
+      return t + segs.filter(Boolean).join("'");
+    }
+    return t + this.raw;
+  };
+  Pinyin.prototype.feed = function (key) {
+    if (key === 'BS') {
+      if (this.raw) { this.raw = this.raw.slice(0, -1); this.refresh(); if (!this.composing()) this.pred = []; return this.result('', true); }
+      if (this.fixed.length) { var c = this.fixed.pop(); this.raw = c.rawStr || ''; this.refresh(); return this.result('', true); }
+      if (this.pred.length) { this.pred = []; this.last = ''; }
+      return this.result('', false);
+    }
+    if (key === 'SPACE') { if (this.composing()) return this.cands.length ? this.pick(0) : this.result(this.flushRaw(), true); this.pred = []; return this.result('', false); }
+    if (key === 'ENTER') { if (this.composing()) return this.result(this.flushRaw(), true); this.pred = []; return this.result('', false); }
+    if (key === 'ESC') return this.reset();
+    if (/^[a-z]$/.test(key) || (key === "'" && this.raw && this.raw.slice(-1) !== "'")) {
+      if (this.raw.length >= 48) return this.result('', true);
+      this.pred = []; this.raw += key; this.refresh(); return this.result('', true);
+    }
+    /* 其他字（標點、數字、大寫）：先把第一個候選送出，再接這個字 */
+    var out = '';
+    if (this.composing()) out = this.cands.length ? this.commitFirst() : this.flushRaw();
+    this.pred = []; this.last = '';
+    return this.result(out + key, true);
+  };
+  Pinyin.prototype.flushRaw = function () { var t = this.fixed.map(function (c) { return c.t; }).join('') + this.raw.replace(/'/g, ''); this.clear(); this.pred = []; return t; };
+  Pinyin.prototype.commitFirst = function () {   // 一路選第一個候選直到選完
+    var guard = 0;
+    while (this.pending() && this.cands.length && guard++ < 40) { var c = this.cands[0]; this.conv.learn(c); this._rawBefore = this.raw; this.fixed.push(c); this.consume(c.len); this.refresh(); }
+    var t = this.fixed.map(function (x) { return x.t; }).join('') + this.raw; this.clear(); return t;
+  };
+  var pinyinPick = Composer.prototype.pick;
+  Pinyin.prototype.pick = function (i) { this._rawBefore = this.raw; return pinyinPick.call(this, i); };
+
+  /* ================= 注音 ================= */
+  var ZY_INI = { b: 'ㄅ', p: 'ㄆ', m: 'ㄇ', f: 'ㄈ', d: 'ㄉ', t: 'ㄊ', n: 'ㄋ', l: 'ㄌ', g: 'ㄍ', k: 'ㄎ', h: 'ㄏ', j: 'ㄐ', q: 'ㄑ', x: 'ㄒ', zh: 'ㄓ', ch: 'ㄔ', sh: 'ㄕ', r: 'ㄖ', z: 'ㄗ', c: 'ㄘ', s: 'ㄙ' };
+  var ZY_FIN = { a: 'ㄚ', o: 'ㄛ', e: 'ㄜ', ai: 'ㄞ', ei: 'ㄟ', ao: 'ㄠ', ou: 'ㄡ', an: 'ㄢ', en: 'ㄣ', ang: 'ㄤ', eng: 'ㄥ', er: 'ㄦ',
+    i: 'ㄧ', ia: 'ㄧㄚ', io: 'ㄧㄛ', ie: 'ㄧㄝ', iao: 'ㄧㄠ', iu: 'ㄧㄡ', ian: 'ㄧㄢ', in: 'ㄧㄣ', iang: 'ㄧㄤ', ing: 'ㄧㄥ',
+    u: 'ㄨ', ua: 'ㄨㄚ', uo: 'ㄨㄛ', uai: 'ㄨㄞ', ui: 'ㄨㄟ', uan: 'ㄨㄢ', un: 'ㄨㄣ', uang: 'ㄨㄤ', ong: 'ㄨㄥ',
+    v: 'ㄩ', ve: 'ㄩㄝ', van: 'ㄩㄢ', vn: 'ㄩㄣ', iong: 'ㄩㄥ' };
+  var ZY_YW = { yi: 'ㄧ', ya: 'ㄧㄚ', yo: 'ㄧㄛ', ye: 'ㄧㄝ', yao: 'ㄧㄠ', you: 'ㄧㄡ', yan: 'ㄧㄢ', yin: 'ㄧㄣ', yang: 'ㄧㄤ', ying: 'ㄧㄥ', yong: 'ㄩㄥ', yu: 'ㄩ', yue: 'ㄩㄝ', yuan: 'ㄩㄢ', yun: 'ㄩㄣ',
+    wu: 'ㄨ', wa: 'ㄨㄚ', wo: 'ㄨㄛ', wai: 'ㄨㄞ', wei: 'ㄨㄟ', wan: 'ㄨㄢ', wen: 'ㄨㄣ', wang: 'ㄨㄤ', weng: 'ㄨㄥ' };
+  function py2zy(s) {
+    if (ZY_YW[s]) return ZY_YW[s];
+    var m = /^(zh|ch|sh|[bpmfdtnlgkhjqxrzcs])?(.*)$/.exec(s), ini = m[1] || '', fin = m[2];
+    if (!fin) return '';
+    if (ini && fin === 'i' && /^(zh|ch|sh|r|z|c|s)$/.test(ini)) return ZY_INI[ini];
+    if (/^[jqx]$/.test(ini) && fin[0] === 'u') fin = 'v' + fin.slice(1);
+    if (fin === 'ue') fin = 've';
+    var f = ZY_FIN[fin]; if (!f) return '';
+    return (ini ? ZY_INI[ini] : '') + f;
+  }
+  var ZY_TONE = { 'ˉ': 1, 'ˊ': 2, 'ˇ': 3, 'ˋ': 4, '˙': 5 }, ZY_MARK = ['', '', 'ˊ', 'ˇ', 'ˋ', '˙'];
+  var ZY_SLOT = {}; 'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙ'.split('').forEach(function (c) { ZY_SLOT[c] = 0; }); 'ㄧㄨㄩ'.split('').forEach(function (c) { ZY_SLOT[c] = 1; }); 'ㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ'.split('').forEach(function (c) { ZY_SLOT[c] = 2; });
+  /* 大千式（標準）鍵位：實體鍵盤的鍵 → 注音符號（螢幕鍵盤直接送符號，這張表給實體鍵盤與測試用） */
+  var DAQIAN = { '1': 'ㄅ', q: 'ㄆ', a: 'ㄇ', z: 'ㄈ', '2': 'ㄉ', w: 'ㄊ', s: 'ㄋ', x: 'ㄌ', e: 'ㄍ', d: 'ㄎ', c: 'ㄏ', r: 'ㄐ', f: 'ㄑ', v: 'ㄒ', '5': 'ㄓ', t: 'ㄔ', g: 'ㄕ', b: 'ㄖ', y: 'ㄗ', h: 'ㄘ', n: 'ㄙ',
+    u: 'ㄧ', j: 'ㄨ', m: 'ㄩ', '8': 'ㄚ', i: 'ㄛ', k: 'ㄜ', ',': 'ㄝ', '9': 'ㄞ', o: 'ㄟ', l: 'ㄠ', '.': 'ㄡ', '0': 'ㄢ', p: 'ㄣ', ';': 'ㄤ', '/': 'ㄥ', '-': 'ㄦ', '3': 'ˇ', '4': 'ˋ', '6': 'ˊ', '7': '˙', ' ': 'ˉ' };
+  var ZY_ROWS = ['ㄅㄉˇˋㄓˊ˙ㄚㄞㄢㄦ', 'ㄆㄊㄍㄐㄔㄗㄧㄛㄟㄣ', 'ㄇㄋㄎㄑㄕㄘㄨㄜㄠㄤ', 'ㄈㄌㄏㄒㄖㄙㄩㄝㄡㄥ'];
+
+  function Zhuyin(lex, opt) {
+    this.conv = new Conv(lex, opt); Composer.call(this, this.conv); this.lex = lex; this.units = [];
+    if (!lex._zy) {   // 注音 → 音節編號；注音開頭 → 旗標
+      lex._zy = new Map(); lex._zyOf = [''];
+      for (var i = 1; i < lex.syl.length; i++) { var z = py2zy(lex.syl[i]); lex._zyOf[i] = z; if (z && !lex._zy.has(z)) lex._zy.set(z, i); }
+      lex._zyPre = new Map();
+    }
+  }
+  Zhuyin.prototype = Object.create(Composer.prototype);
+  Zhuyin.prototype.name = 'zhuyin';
+  Zhuyin.prototype.clear = function () { this.units = []; this.fixed = []; this.cands = []; this.best = null; };
+  Zhuyin.prototype.pending = function () { return this.units.length > 0; };
+  Zhuyin.prototype.composing = function () { return this.units.length > 0 || this.fixed.length > 0; };
+  Zhuyin.prototype.consume = function (len) { this.fixed[this.fixed.length - 1].unitsTaken = this.units.slice(0, len); this.units = this.units.slice(len); };
+  var unitStr = function (u) { return u.s + (u.tone > 1 ? ZY_MARK[u.tone] : ''); };
+  Zhuyin.prototype.preedit = function () { return this.fixed.map(function (c) { return c.t; }).join('') + this.units.map(unitStr).join(''); };
+  Zhuyin.prototype.zyPre = function (z) {
+    var lex = this.lex, f = lex._zyPre.get(z);
+    if (!f) { f = new Uint8Array(lex.syl.length); for (var i = 1; i < lex.syl.length; i++) { var x = lex._zyOf[i]; if (x && x.length >= z.length && x.slice(0, z.length) === z) f[i] = 1; } lex._zyPre.set(z, f); }
+    return f;
+  };
+  Zhuyin.prototype.graph = function () {
+    var lex = this.lex, n = this.units.length, edges = new Array(n), tones = false;
+    for (var i = 0; i < n; i++) {
+      var u = this.units[i], id = lex._zy.get(u.s) || 0, es = [], last = i === n - 1, f = this.zyPre(u.s), ch = '', any = false;
+      for (var q = 1; q < f.length; q++) if (f[q]) { if (!ch) ch = lex.syl[q][0]; if (q !== id) any = true; }
+      if (u.tone) tones = true;
+      if (id) es.push({ to: i + 1, id: id, set: null, ch: lex.syl[id][0], tone: u.tone, pen: 0 });
+      /* 只打了聲母（或聲母＋介音還不成音節）：當成「以它開頭的任何音節」。已經標了聲調的不算。 */
+      if (any && !u.tone && (!id || u.s.length === 1) && ZY_SLOT[u.s[0]] === 0) es.push({ to: i + 1, id: 0, set: f, ch: ch, tone: 0, pen: id ? PEN_ABBR : (last ? PEN_ABBR - 10 : PEN_ABBR) });
+      edges[i] = es;
+    }
+    return { n: n, edges: edges, tones: tones };
+  };
+  Zhuyin.prototype.spaceHint = function () { var u = this.units[this.units.length - 1]; return u && !u.tone ? 'tone1' : this.composing() ? 'pick' : ''; };
+  Zhuyin.prototype.feed = function (key) {
+    var u = this.units[this.units.length - 1], out;
+    if (DAQIAN[key] && this.opt && this.opt.physical) key = DAQIAN[key];
+    if (key === 'BS') {
+      if (u) { if (u.tone) u.tone = 0; else { u.s = u.s.slice(0, -1); if (!u.s) this.units.pop(); } this.refresh(); return this.result('', true, { space: this.spaceHint() }); }
+      if (this.fixed.length) { var c = this.fixed.pop(); this.units = c.unitsTaken || []; this.refresh(); return this.result('', true, { space: this.spaceHint() }); }
+      if (this.pred.length) { this.pred = []; this.last = ''; }
+      return this.result('', false);
+    }
+    if (key === 'SPACE' || key === 'ˉ') {
+      if (u && !u.tone) { u.tone = 1; this.refresh(); return this.result('', true, { space: this.spaceHint() }); }
+      if (this.composing()) { var r = this.cands.length ? this.pick(0) : this.result(this.flushRaw(), true); r.space = this.spaceHint(); return r; }
+      this.pred = []; return this.result('', false);
+    }
+    if (key === 'ENTER') { if (this.composing()) return this.result(this.cands.length ? this.commitFirst() : this.flushRaw(), true); this.pred = []; return this.result('', false); }
+    if (key === 'ESC') return this.reset();
+    if (ZY_TONE[key]) {
+      if (u && !u.tone) { u.tone = ZY_TONE[key]; this.refresh(); return this.result('', true, { space: this.spaceHint() }); }
+      if (this.composing()) return this.result('', true, { space: this.spaceHint() });
+      this.pred = []; return this.result(key, true);
+    }
+    var slot = ZY_SLOT[key];
+    if (slot !== undefined) {
+      this.pred = [];
+      if (this.units.length >= 24 && (!u || u.tone)) return this.result('', true, { space: this.spaceHint() });
+      if (!u || u.tone || slot <= u.slot) { u = { s: '', tone: 0, slot: -1 }; this.units.push(u); }   // 同一格或更前面的格已經有了：開新的音節
+      u.s += key; u.slot = slot; this.refresh();
+      return this.result('', true, { space: this.spaceHint() });
+    }
+    out = '';
+    if (this.composing()) out = this.cands.length ? this.commitFirst() : this.flushRaw();
+    this.pred = []; this.last = '';
+    return this.result(out + key, true);
+  };
+  Zhuyin.prototype.flushRaw = function () { var t = this.preedit(); this.clear(); this.pred = []; return t; };
+  Zhuyin.prototype.commitFirst = function () {
+    var guard = 0;
+    while (this.pending() && this.cands.length && guard++ < 40) { var c = this.cands[0]; this.conv.learn(c); this.fixed.push(c); this.consume(c.len); this.refresh(); }
+    var t = this.preedit(); this.clear(); return t;
+  };
+  var zyPick = Composer.prototype.pick;
+  Zhuyin.prototype.pick = function (i) { var r = zyPick.call(this, i); r.space = this.spaceHint(); return r; };
+
+  return {
+    Lexicon: Lexicon, Conv: Conv, MemUser: MemUser, Pinyin: Pinyin, Zhuyin: Zhuyin,
+    pinyinGraph: pinyinGraph, py2zy: py2zy, DAQIAN: DAQIAN, ZY_ROWS: ZY_ROWS,
+    open: function (data) { return new Lexicon(data); },
+    pinyin: function (lex, opt) { var e = new Pinyin(lex, opt); e.opt = opt || {}; return e; },
+    zhuyin: function (lex, opt) { var e = new Zhuyin(lex, opt); e.opt = opt || {}; return e; }
+  };
+});

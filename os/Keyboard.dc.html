@@ -12,6 +12,7 @@
 try { if (/[?&]embed=1(&|$)/.test(location.search) && window.parent !== window) document.documentElement.classList.add("kb-embed"); } catch (e) {}</script>
 <script src="adapters.js"></script>
 <script src="lib/dc-runtime.js"></script>
+<script src="ime/ime.js"></script><!-- 內建輸入法（注音、拼音、手寫、日文、韓文）：共用一份，接在下面的 KB_IME 那一行 -->
 </head>
 <body>
 <x-dc>
@@ -939,6 +940,7 @@ class Component extends DCLogic {
   // ================= Keyboard Studio · logic =================
   timers = [];
   KB_INPUT = 'kbnat';
+  KB_IME = window.WarmthIME ? window.WarmthIME.attach(this) : null;   // 內建輸入法（os/ime/ime.js）：把這一頁鍵盤的 kbLayout／kbDown／kbVals… 包一層；沒載到就是原本的英文鍵盤
   state = { tab: 'gal', ser: 'all', sel: '', eid: '', etab: 'cap', draft: '', cur: 0, now: Date.now(), tHist: [],
     kb: { on: true, lay: 'abc', shift: 0, pop: null, pts: [], petS: 'idle', native: false, panel: '', kaoCat: 0 },
     kbc: this.kbLoad(), hist: [], fut: [], layer: -1, dEdit: false, drag: null, sheet: '', arg: '', nm: '', jin: '', jerr: '', toast: null, cf: null, phIn: '', stk: 0 };
