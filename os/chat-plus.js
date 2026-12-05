@@ -184,7 +184,7 @@
       }
       if (k === 'couple_invite') {   // 情侶空間的邀請：點開 os/Couple.html 接受或再想想
         var cs = /^(accepted|declined|expired)$/.test(cd.st) ? cd.st : 'pending';
-        return { xCardCls: 'xp-bond xp-couple xp-b-' + cs, xCardIc: IC.heart, xCardArt: '', xCardT: '情侶空間邀請', xCardS: cs === 'pending' ? '一起存回憶、布置房間、換情頭 ›' : cs === 'accepted' ? '你們的情侶空間開好了 ›' : cs === 'declined' ? '你說想再想想' : '這封邀請過期了',
+        return { xCardCls: 'xp-bond xp-couple xp-b-' + cs, xCardIc: IC.heart, xCardArt: '', xCardT: '情侶空間邀請', xCardS: cs === 'pending' ? '存回憶、布置房間、換情頭 ›' : cs === 'accepted' ? '你們的情侶空間開好了 ›' : cs === 'declined' ? '你說想再想想' : '這封邀請過期了',
           xCardF: cs === 'pending' ? '去看看' : cs === 'accepted' ? '已答應' : cs === 'declined' ? '再想想' : '已過期', xCardAria: nm + ' 邀請你一起建立情侶空間，' + (cs === 'pending' ? '點一下打開情侶空間回應' : cs === 'accepted' ? '你已經答應了，點一下打開情侶空間' : cs === 'declined' ? '你說再想想' : '邀請已過期') };
       }
       if (k === 'location') return { xCardCls: 'xp-loc', xCardIc: IC.pin, xCardArt: '', xCardT: cd.place || '位置', xCardS: cd.note || nm + ' 傳來的位置', xCardF: '位置', xCardAria: '位置：' + (cd.place || '') };
