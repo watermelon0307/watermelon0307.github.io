@@ -203,7 +203,13 @@
 - `Werewolf.html`＋`werewolf-engine.js`（規則引擎 `window.WWEngine`）／`werewolf-ai.js`（AI 玩家 `window.WWAI`，只拿得到自己該知道的資訊）／`werewolf.js`（介面）／`werewolf-sfx.js`／`werewolf.css`。
   hash `#quick #create #watch #roles #academy #history` 可直接開到某頁；localStorage `warmth.werewolf.settings`／`history`／`career`／`live`。測試：`node tools/werewolf-test/run.js [每種板子×難度的局數]`。
 
-- `Connect.html`＋`connect.js`／`connect.css`／`mcp.js`：**萬物互聯（WARMTH CONNECT）**。讓 TA 透過 MCP 去做現實裡的事。
+- `Connect.html`＋`connect.js`／`connect.css`／`mcp.js`／`mcp-cards.js`：**萬物互聯（MCP 工作台）**。讓 TA 透過 MCP 去做現實裡的事。
+  2026-12 和原本的「MCP 控制中心」合併成一個 App：分頁是 總覽（轉送狀態、三個數字、服務星圖）／服務／外賣／工具市集／MCP Server／工具權限／角色權限／自動化／任務與紀錄／工具卡片，
+  網址 `#分頁`（深一層 `#mcp/<Server id>`、`#market/<項目 id>`、`#hub/<服務名>`、`#food/<地區>`）。`MCP.html` 只剩轉址（帶著 `?查詢` 和 `#分頁`，舊分頁名 `#overview #dev #logs #eats` 也認得）；
+  外殼 `warmth-os.js` 的 `MERGED` 直接把 `MCP` 換成 `Connect`、把 `Eats` 換成 `Connect.html#food`，主畫面舊排版裡的 `mcp`、`eats` 由 `Home.dc.html` 的 `migRetired` 換成萬物互聯（已經擺了就拿掉）。
+  **外賣**只在這一頁：美團外賣（社群 MCP `mt`，只到加購物車、不結帳）照實說狀態；各地官方外賣平台（`REGIONS`：cn jp kr us uk sea）只開官網，
+  先問「要離開餘溫，打開 X 的官方網站嗎？」、開新分頁、不帶參數或資料；地區記在 `warmth.eats.region`。沒有 Uber Eats、foodpanda，也沒有虛擬外賣。
+  樣式只有 `connect.css` 一份，直接用霧的變數寫（不再疊 `skin/Connect.css`）。工具呼叫的順序：Server 開著 → 七項權限 → 角色等級 L0–L4 → 需要就等你確認 → 呼叫 → 紀錄。
   **mcp.js（`window.WMCP`）**：MCP 用戶端。Streamable HTTP（JSON-RPC 2.0，`initialize` → `notifications/initialized` → `tools/list` → `tools/call`），
   `Mcp-Session-Id` 會接回來再帶出去，SSE 回應解得開。七項權限 `search/read/cart/plan/order/pay/post`（預設只開 `search`、`read` 兩項唯讀的）；
   `order/pay/post` **就算開了也每次都要使用者點頭**（`ALWAYS`）。`needOf(tool)` 從工具名字、說明和 `annotations.readOnlyHint/destructiveHint` 判權限，
@@ -216,7 +222,7 @@
 - **適配電腦與平板**：`bridge.js` 的 `data-fit="flex"`——這一頁自己排版，不把 390×844 的設計稿等比放大；
   `html[data-wos-size]` 會是 `phone`／`tab`／`desk`（<600／600–1023／≥1024），頁面用自己的 media query 決定版面。
   外殼 `warmth-os.js` 的 `WIDE` 集合列出「有自己版面」的畫面：這些視窗在 ≥600px 的螢幕上改成整張桌面大的卡片（最寬 1240px），其餘畫面照舊是置中的手機比例卡片。
-  目前只有 `Connect` 在 `WIDE` 裡：手機是「清單→整頁」，平板是「側欄＋兩欄」，電腦是「側欄＋三欄」。要讓別的畫面也適配，就是加進 `WIDE`、在它的 `bridge.js` 加 `data-fit="flex"`，再補它自己的 media query。
+  目前只有 `Connect` 在 `WIDE` 裡：手機是「總覽清單→整頁」，平板、電腦是「側欄＋內容」。要讓別的畫面也適配，就是加進 `WIDE`、在它的 `bridge.js` 加 `data-fit="flex"`，再補它自己的 media query。
 
 ## 2026-12 新增（Live2D 引擎、形象頁）
 

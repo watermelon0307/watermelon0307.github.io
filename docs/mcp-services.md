@@ -1,10 +1,10 @@
-# 把滴滴、美團、bilibili 接到 MCP 控制中心
+# 把滴滴、美團、bilibili 接到萬物互聯（MCP 工作台）
 
-MCP 控制中心在 `os/MCP.html`（主畫面「MCP 控制中心」，或萬物互聯 → MCP 控制中心）。
+MCP 工作台就是主畫面的「萬物互聯」（`os/Connect.html`）。原本的「MCP 萬物互聯」（`os/MCP.html`）已經併進來，舊連結會自動轉過去。
 這份文件說明四個外部服務怎麼一步一步接上去。**對方的程式碼沒有放進餘溫的倉庫**（授權不明的就更不能放），
 你要自己 clone 到電腦上；憑證只放在你自己的電腦或這台裝置的瀏覽器裡，不會進 git。
 
-接上之前，控制中心一律顯示「未連接」。連上之後，工具清單是對方 `tools/list` 真的回傳的，不是寫死的。
+接上之前，萬物互聯一律顯示「未連接」。連上之後，工具清單是對方 `tools/list` 真的回傳的，不是寫死的。
 
 | 服務 | 來源 | 傳輸 | 憑證 | 餘溫怎麼連 |
 | --- | --- | --- | --- | --- |
@@ -26,8 +26,8 @@ MCP 控制中心在 `os/MCP.html`（主畫面「MCP 控制中心」，或萬物�
 
 1. 拿 KEY：用滴滴出行 App 掃倉庫 README 裡的 QR code，或到 `https://mcp.didichuxing.com/claw`。
 2. 部署轉送函式（滴滴沒有開 CORS，瀏覽器不能直連）：`supabase functions deploy mcp`，「Verify JWT」保持開著。
-3. 控制中心 → 工具市場 →「滴滴出行」→ **一鍵新增**。網址已經填好，把 KEY 填進「網址裡的金鑰」欄（只存在這台裝置，畫面上會遮起來）。
-4. 按「測試連線」。成功會列出對方回傳的工具（README 寫的是 13 個：`maps_textsearch`、`taxi_estimate`、`taxi_create_order`、
+3. 萬物互聯 → 工具市集 →「滴滴出行」→ **一鍵新增**。網址已經填好，把 KEY 填進「網址裡的金鑰」欄（只存在這台裝置，畫面上會遮起來）。
+4. 按「測連線」。成功會列出對方回傳的工具（README 寫的是 13 個：`maps_textsearch`、`taxi_estimate`、`taxi_create_order`、
    `taxi_query_order`、`taxi_get_driver_location`、`maps_regeocode`、`taxi_cancel_order`、`taxi_generate_ride_app_link`、
    四種路線規劃、`maps_place_around`）。
 
@@ -58,7 +58,7 @@ export WARMTH_MEITUAN_DIR=~/mcp/meituan
 node tools/mcp-bridge/services.mjs meituan
 ```
 
-控制中心 → 工具市場 →「美團外賣」→ 一鍵新增（`http://localhost:8791/mcp`、瀏覽器直連），Bearer Token 填同一組字 → 測試連線。
+萬物互聯 → 工具市集 →「美團外賣」→ 一鍵新增（`http://localhost:8791/mcp`、瀏覽器直連），Bearer Token 填同一組字 → 測連線。
 
 ## bilibili（L-Chris，STDIO）
 
@@ -81,7 +81,7 @@ export WARMTH_BILI_DIR=~/mcp/bili
 node tools/mcp-bridge/services.mjs bili           # 兩台一起：services.mjs meituan bili
 ```
 
-控制中心 → 工具市場 →「bilibili（L-Chris）」→ 一鍵新增（`http://localhost:8792/mcp`）。
+萬物互聯 → 工具市集 →「bilibili（L-Chris）」→ 一鍵新增（`http://localhost:8792/mcp`）。
 
 ## bilibili（aimoyuhub，本機 HTTP）
 
@@ -91,13 +91,13 @@ Go 寫的，自己開 `http://localhost:18666/mcp`，已經開 CORS，所以瀏�
 1. 到它的 Releases 下載你電腦的版本，解壓。
 2. `./bilibili-login` 開瀏覽器登入 B 站（cookies 存在它自己的資料夾）。
 3. `./bilibili-mcp`。
-4. 控制中心 → 工具市場 →「bilibili（aimoyuhub）」→ 一鍵新增 → 測試連線。
+4. 萬物互聯 → 工具市集 →「bilibili（aimoyuhub）」→ 一鍵新增 → 測連線。
 
 **它沒有任何驗證**：只能聽 localhost，不要用 Cloudflare Tunnel、ngrok 開到網路上，否則任何人都能用你的 B 站帳號點讚、留言。
 
 ## bilibili 公開資料（餘溫自己的後端）
 
-不是 MCP Server。控制中心把它當成內建服務：`get_video_info`、`get_video_subtitle`、`get_danmaku`、`resolve_short_link`，
+不是 MCP Server。萬物互聯把它當成內建服務：`get_video_info`、`get_video_subtitle`、`get_danmaku`、`resolve_short_link`，
 全部唯讀，不登入 B 站。要先部署：
 
 ```bash
@@ -105,14 +105,14 @@ supabase functions deploy bili --no-verify-jwt
 supabase functions deploy b23 --no-verify-jwt
 ```
 
-沒部署時，控制中心顯示「未連接」，呼叫會回「函式還沒部署」。（2026-12-05 檢查：`bili`、`b23`、`mcp` 三支都還沒部署。）
+沒部署時，萬物互聯顯示「未連接」，呼叫會回「函式還沒部署」。（2026-12-05 檢查：`bili`、`b23`、`mcp` 三支都還沒部署。）
 
 ---
 
 ## 從 GitHub Pages 連你電腦上的橋接器
 
 餘溫在 `https://…github.io`，橋接器在 `http://localhost`。Chrome、Edge 把 localhost 當成安全來源，通常可以直連；
-有些瀏覽器（或之後的「私人網路存取」限制）會擋。被擋時控制中心會照實顯示「瀏覽器擋下了這次請求」，
+有些瀏覽器（或之後的「私人網路存取」限制）會擋。被擋時萬物互聯會照實顯示「瀏覽器擋下了這次請求」，
 這時改用 Cloudflare Tunnel／ngrok 開一條 HTTPS 通道，連線方式改成「經轉送函式」，網址填通道的網址。開通道之前一定要設 token。
 
 ## 驗證過什麼、沒驗過什麼

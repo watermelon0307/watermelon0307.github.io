@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 一次把幾台 stdio 的 MCP Server 用 bridge.mjs 包起來（每台一個埠），讓 MCP 控制中心連得到。
+// 一次把幾台 stdio 的 MCP Server 用 bridge.mjs 包起來（每台一個埠），讓萬物互聯（MCP 工作台）連得到。
 //
 //   node tools/mcp-bridge/services.mjs meituan bili --token 自己取一組字
 //   node tools/mcp-bridge/services.mjs --list
@@ -9,7 +9,7 @@
 // 一步一步的說明：docs/mcp-services.md
 //
 // 環境變數
-//   WARMTH_BRIDGE_TOKEN   橋接器的 token（也可以用 --token）。MCP 控制中心的 Bearer Token 填同一組
+//   WARMTH_BRIDGE_TOKEN   橋接器的 token（也可以用 --token）。萬物互聯裡那台 Server 的 Bearer Token 填同一組
 //   WARMTH_PYTHON         要用哪個 python（預設 python3；建議用那台 Server 自己的虛擬環境）
 //   WARMTH_MEITUAN_DIR    你 clone 的 LewisChen1219/Meituan-Mcp-Server-WIP 資料夾
 //   WARMTH_BILI_DIR       你 clone 的 L-Chris/bilibili-mcp 資料夾
@@ -61,7 +61,7 @@ export function plan(argv, env) {
     args.push('--', py, join(abs, s.entry));
     out.push({ key: n, name: s.name, port: s.port, cwd: abs, args, warn, url: 'http://localhost:' + s.port + '/mcp' });
   }
-  if (!token) errors.push('沒有 token：用 --token 或 WARMTH_BRIDGE_TOKEN 設一組（MCP 控制中心的 Bearer Token 填同一組）');
+  if (!token) errors.push('沒有 token：用 --token 或 WARMTH_BRIDGE_TOKEN 設一組（萬物互聯裡那台 Server 的 Bearer Token 填同一組）');
   return { list: out, errors, token: !!token };
 }
 
@@ -77,7 +77,7 @@ function main() {
     if (s.warn) console.error('! ' + s.key + '：' + s.warn);
     const child = spawn(process.execPath, s.args, { cwd: s.cwd, stdio: ['ignore', 'inherit', 'inherit'], env: process.env });
     child.on('exit', (code) => console.error(`${s.key} 結束了（${code}）`));
-    console.log(`✓ ${s.name}\n  MCP 控制中心 → 開發者 → 新增：Streamable HTTP · 瀏覽器直連 · ${s.url} · Bearer Token 填你的 token`);
+    console.log(`✓ ${s.name}\n  萬物互聯 → MCP Server → 新增：Streamable HTTP · 瀏覽器直連 · ${s.url} · Bearer Token 填你的 token`);
   }
 }
 
