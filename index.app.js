@@ -36267,7 +36267,29 @@ function zUA(e) {
   }), i.get("/api/conversations/:id/quotes", (c) => c.json(GUA(A, c.req.param("id")))), i.post("/api/messages/:id/quote", (c) => {
     const E = FUA(A, c.req.param("id"));
     return E ? c.json(E) : c.json({ error: "這則訊息不能收進摘句本" }, 400);
-  }), i.get("/api/quotes", (c) => c.json(xUA(A))), i.delete("/api/quotes/:id", (c) => UUA(A, c.req.param("id")) ? c.json({ ok: true }) : c.json({ error: "找不到這一句" }, 404)), i.get("/api/conversations/:id/messages", (c) => {
+  }), i.get("/api/quotes", (c) => c.json(xUA(A))), i.delete("/api/quotes/:id", (c) => UUA(A, c.req.param("id")) ? c.json({ ok: true }) : c.json({ error: "找不到這一句" }, 404)), i.post("/api/conversations/:id/history", async (c) => {
+    // 把別的 App（DeepSeek 等）匯出的聊天記錄放進這段對話：記錄 → 分隔線 → 原本的開場白（建角色時自動發的那幾則挪到最後）
+    const cid = c.req.param("id"), cv = Xn(A.db, cid);
+    if (!cv) return c.json({ error: "找不到這段對話" }, 404);
+    const ch = cv.members[0];
+    if (!ch) return c.json({ error: "這段對話沒有角色" }, 400);
+    const E = await c.req.json().catch(() => ({})), list = (Array.isArray(E.messages) ? E.messages : []).filter((m) => m && typeof m.text == "string" && m.text.trim()).slice(-200);
+    if (!list.length) return c.json({ error: "沒有可以匯入的訊息" }, 400);
+    const old = A.db.all("SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at", cid);
+    if (old.length > 8 || old.some((m) => m.sender === "user")) return c.json({ error: "這段對話已經聊過了，只能匯入到新角色的對話裡" }, 400);
+    const now = A.now().getTime(), src = String(E.source ?? "").slice(0, 20) || "import";
+    let at = list.map((m) => Number(m.at) || 0);
+    const real = at.every((t, k) => t > 0 && t < now - 6e4 && (k === 0 || t >= at[k - 1]));
+    if (!real) at = list.map((m, k) => now - (list.length - k + 2) * 6e4);
+    A.db.tx(() => {
+      for (const m of old) A.db.run("DELETE FROM messages WHERE id = ?", m.id);
+    });
+    list.forEach((m, k) => Et(A, { conversationId: cid, sender: m.from === "user" ? "user" : ch, content: m.text.trim().slice(0, 4e3), at: at[k], meta: { imported: true, source: src } }));
+    Et(A, { conversationId: cid, sender: "system", kind: "system", content: String(E.note ?? "").trim().slice(0, 80) || "— 以上是匯入的聊天記錄，接下來的對話由 AI 延續 —" });
+    for (const m of old) Et(A, { conversationId: cid, sender: m.sender, kind: m.kind, content: m.content, meta: (() => { try { return JSON.parse(m.meta || "{}"); } catch { return {}; } })() });
+    A.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", A.now().getTime(), cid);
+    return c.json({ ok: true, count: list.length });
+  }), i.get("/api/conversations/:id/messages", (c) => {
     const E = c.req.query("before");
     return c.json(ta(A.db, c.req.param("id"), E ? Number(E) : null, Math.min(100, Number(c.req.query("limit") ?? 50))));
   }), i.post("/api/conversations/:id/messages", async (c) => {
@@ -36754,7 +36776,7 @@ function zUA(e) {
     const E = await c.req.json().catch(() => null) ?? {}, ywMs = Number(E.timeoutMs) > 0 ? Math.min(3e5, Math.max(1e4, Number(E.timeoutMs))) : 0, ywAc = ywMs ? new AbortController() : null, ywTm = ywAc ? (c.req.raw?.signal?.addEventListener?.("abort", () => ywAc.abort(), { once: true }), setTimeout(() => ywAc.abort(), ywMs)) : 0, ywLate = (ywP) => c.json({ error: `等了 ${Math.round(ywMs / 1e3)} 秒，模型還沒寫完。`, why: "timeout", ...ywP && String(ywP).trim() ? { partial: String(ywP) } : {} }, 504);
     let ywFin = null;
     try {
-      const r10 = await A.llm.get().stream({ purpose: "task", fast: E.fast === true, priority: E.priority !== "low", signal: ywAc?.signal, maxTokens: Math.min(2e3, Math.max(200, Number(E.maxTokens) || 900)), system: ywKinSys(A, String(E.system ?? "").slice(0, 8e3), String(E.prompt ?? "")), messages: [{ role: "user", content: String(E.prompt ?? "").slice(0, 4e3) }], mock: { kind: "persona", topic: String(E.prompt ?? "").slice(0, 60) } }, void 0, { onFinish: (f) => {
+      const r10 = await A.llm.get().stream({ purpose: "task", fast: E.fast === true, priority: E.priority !== "low", signal: ywAc?.signal, maxTokens: Math.min(E.long === true ? 6e3 : 2e3, Math.max(200, Number(E.maxTokens) || 900)), system: ywKinSys(A, String(E.system ?? "").slice(0, 8e3), String(E.prompt ?? "")), messages: [{ role: "user", content: String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }], mock: { kind: "persona", topic: String(E.prompt ?? "").slice(0, 60) } }, void 0, { onFinish: (f) => {
         ywFin = f;
       } }), ywTx = String(r10 ?? "");
       if (ywAc?.signal.aborted && !ywFin?.reason) return ywLate(ywTx);
