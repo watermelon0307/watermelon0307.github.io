@@ -11,7 +11,7 @@
     ['life', '生活', ['me', 'mood', 'cycle', 'diary', 'notes', 'clock', 'ledger', 'wallet', 'store', 'closet']],
     ['world', '世界與遊戲', ['neon', 'map', 'wander', 'space', 'roundtable', 'debate', 'werewolf', 'boardclub', 'tycoon', 'gamecreator']],
     ['create', '創作與回憶', ['photos', 'camera', 'music', 'paint', 'gallery', 'memory', 'anima']],
-    ['system', '系統', ['settings', 'identity', 'connect', 'mcp']]
+    ['system', '系統', ['settings', 'identity', 'connect']]
   ];
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function solid(c) { var m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return c || '#CFE0FF'; var p = m[1].split(','); return 'rgb(' + p[0] + ',' + p[1] + ',' + p[2] + ')'; }
@@ -37,7 +37,7 @@
     function tile(id) {
       var a = A[id]; if (!a || !a.href) return '';
       var col = solid(a.glow);
-      return '<button type="button" class="hl-app" data-id="' + id + '" data-n="' + esc(a.n) + '"><span class="hl-ic" style="--c:' + col + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + esc(a.d || '') + '"/></svg></span><b>' + esc(a.n) + '</b></button>';
+      return '<button type="button" class="hl-app" data-id="' + id + '" data-n="' + esc(a.n + (a.k ? ' ' + a.k : '')) + '"><span class="hl-ic" style="--c:' + col + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + esc(a.d || '') + '"/></svg></span><b>' + esc(a.n) + '</b></button>';
     }
     function build() {
       var used = {}, html = '<div class="hl-top"><label class="hl-q"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" placeholder="搜尋 App" enterkeyhint="search" autocomplete="off"></label><button type="button" class="hl-close">完成</button></div><div class="hl-scroll">';
