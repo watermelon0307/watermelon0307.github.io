@@ -49,6 +49,7 @@
   NAMES.Wander = "平行漫遊"; PLAIN.add("Wander");   // 平行漫遊 WANDER（os/Wander.html）：3D 微縮城市＋角色自主旅行
   NAMES.Identity = "身分中心"; PLAIN.add("Identity");   // 身分中心（os/Identity.html）：小號的切換、建立、管理；外殼另有快速切換的底板（identitySheet）
   NAMES.Creator = "創作者收益"; PLAIN.add("Creator");   // 創作者收益（os/Creator.html）：創作者商城的分潤明細、結算、提現；規則見 os/market-settle.js
+  NAMES.Beta = "內測說明"; PLAIN.add("Beta");   // 內測說明（os/Beta.html）：這次內測要試什麼、怎麼回報、已知問題；設定最上面與第一次登入的歡迎卡會連過去
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
   const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
