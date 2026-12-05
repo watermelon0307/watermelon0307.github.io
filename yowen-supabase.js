@@ -366,7 +366,16 @@
 
     async function updateProfile({ nick }) {
       const value = clean(nick).slice(0, 24);
-      const data = unwrap(await (await client()).auth.updateUser({ data: { nick: value } }));
+      const auth = (await client()).auth;
+      // user_metadata 只合併這次給的鍵：只寫 nick；外殼的 yw-profile-sync.js 另存 warmth_profile，
+      // 裡面有 name 時一起改成新名字（其他欄位原樣留著），兩邊才不會一個新一個舊
+      const patch = { nick: value };
+      try {
+        const md = (await auth.getUser()).data?.user?.user_metadata ?? {};
+        const wp = md.warmth_profile;
+        if (wp && typeof wp === "object" && !Array.isArray(wp) && "name" in wp) patch.warmth_profile = { ...wp, name: value };
+      } catch { /* 讀不到就只改 nick */ }
+      const data = unwrap(await auth.updateUser({ data: patch }));
       return profileFrom(data.user);
     }
 
