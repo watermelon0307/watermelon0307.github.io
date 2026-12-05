@@ -1,0 +1,434 @@
+# 中文詞庫的補充（這個檔案是本專案自己寫的，不是從別處抄的資料）
+# jieba 的詞頻來自新聞語料，聊天用語（哈哈、晚安、在嗎…）和台灣用詞（捷運、便當…）的頻率偏低或沒有；
+# 這裡補上，或把頻率拉到聊天時該有的位置。頻率和 jieba 同一個尺度（全部詞頻總和約六千萬）。
+# 格式：繁體詞 頻率 [拼音（帶聲調數字，音節用空白分開；不寫就由建置腳本依字典推）]
+# 已經在 jieba 裡的詞：取兩邊較大的頻率。
+的 3188252 de5
+妳 30000 ni3
+嗎 180000 ma5
+呢 120000 ne5
+吧 120000 ba5
+啊 120000 a5
+啦 60000 la5
+喔 50000 o5
+哦 50000 o2
+噢 6000 o1
+耶 20000 ye5
+欸 20000 ei2
+誒 8000 ei2
+囉 12000 luo5
+嘛 30000 ma5
+咧 5000 lie5
+齁 3000 hou1
+蛤 5000 ha2
+唷 5000 yo1
+喲 5000 yo1
+嘍 5000 lou5
+嗯 80000 en5
+嗯嗯 30000 en5 en5
+哈 30000
+哈哈 60000
+哈哈哈 30000
+哈哈哈哈 12000
+呵呵 15000
+嘿嘿 12000
+嘻嘻 12000
+嗚嗚 8000
+哭哭 5000
+哇 15000
+哇塞 5000 wa1 sai4
+嗨 20000 hai1
+嗨嗨 5000 hai1 hai1
+哈囉 20000 ha1 luo2
+掰掰 20000 bai1 bai1
+拜拜 20000 bai1 bai1
+晚安 40000
+早安 40000
+午安 15000
+安安 6000
+你好 60000
+妳好 8000 ni3 hao3
+您好 20000
+你好嗎 10000 ni3 hao3 ma5
+謝謝 60000 xie4 xie5
+謝謝你 30000 xie4 xie5 ni3
+謝謝妳 6000 xie4 xie5 ni3
+謝啦 8000 xie4 la5
+不客氣 20000
+對不起 30000 dui4 bu4 qi3
+不好意思 40000 bu4 hao3 yi4 si5
+沒關係 40000 mei2 guan1 xi5
+沒事 30000
+沒問題 30000
+沒差 6000
+好的 60000 hao3 de5
+好喔 20000 hao3 o5
+好哦 8000 hao3 o5
+好啊 30000 hao3 a5
+好啦 20000 hao3 la5
+好吧 30000 hao3 ba5
+好呀 10000 hao3 ya5
+是喔 10000 shi4 o5
+是哦 6000 shi4 o5
+是啊 20000 shi4 a5
+是的 20000 shi4 de5
+對啊 30000 dui4 a5
+對呀 15000 dui4 ya5
+對了 20000 dui4 le5
+有啊 8000 you3 a5
+真的 60000 zhen1 de5
+真的嗎 20000 zhen1 de5 ma5
+真假 8000
+怎麼了 30000 zen3 me5 le5
+怎麼辦 30000 zen3 me5 ban4
+怎麼樣 30000 zen3 me5 yang4
+怎麼會 12000 zen3 me5 hui4
+為什麼 60000 wei4 shen2 me5
+什麼時候 30000 shen2 me5 shi2 hou5
+在嗎 20000 zai4 ma5
+在幹嘛 20000 zai4 gan4 ma2
+幹嘛 30000 gan4 ma2
+在忙 10000
+在路上 10000
+吃飯 30000
+吃飯了嗎 8000 chi1 fan4 le5 ma5
+吃了嗎 8000 chi1 le5 ma5
+吃飽 10000
+吃飽了 8000 chi1 bao3 le5
+吃什麼 10000 chi1 shen2 me5
+睡覺 30000 shui4 jiao4
+睡了 10000 shui4 le5
+睡了嗎 8000 shui4 le5 ma5
+睡不著 8000 shui4 bu4 zhao2
+想睡 6000
+起床 20000
+起床了 6000 qi3 chuang2 le5
+到家 15000
+到家了 10000 dao4 jia1 le5
+下班 20000
+下班了 8000 xia4 ban1 le5
+上班 30000
+上課 20000
+下課 15000
+放假 12000 fang4 jia4
+請假 8000 qing3 jia4
+加油 30000
+辛苦了 30000 xin1 ku3 le5
+想你 20000
+想妳 5000 xiang3 ni3
+我想你 15000
+愛你 20000
+我愛你 30000
+我愛妳 6000 wo3 ai4 ni3
+喜歡你 15000 xi3 huan1 ni3
+我喜歡你 15000 wo3 xi3 huan1 ni3
+寶貝 20000
+親愛的 20000 qin1 ai4 de5
+老公 20000
+老婆 20000 lao3 po2
+男朋友 15000
+女朋友 15000
+男友 8000
+女友 8000
+閨蜜 8000
+抱抱 10000
+親親 8000
+開心 40000
+難過 20000
+生氣 20000
+無聊 20000
+好累 15000 hao3 lei4
+好睏 6000 hao3 kun4
+好餓 10000
+好吃 20000
+好喝 10000
+好玩 15000
+好看 20000
+好聽 10000
+好笑 10000
+好棒 10000
+好冷 8000
+好熱 8000
+好貴 5000
+好扯 3000 hao3 che3
+太棒了 10000 tai4 bang4 le5
+太好了 12000 tai4 hao3 le5
+厲害 30000 li4 hai4
+可愛 30000
+討厭 20000
+煩死了 5000 fan2 si3 le5
+笑死 15000
+笑死我了 5000 xiao4 si3 wo3 le5
+傻眼 8000
+無言 8000
+尷尬 10000
+誇張 12000
+等一下 30000 deng3 yi1 xia4
+等等 30000
+等我 15000
+等我一下 8000 deng3 wo3 yi1 xia4
+馬上到 5000
+快到了 8000 kuai4 dao4 le5
+出門 15000
+出門了 6000 chu1 men2 le5
+回家 30000
+回家了 8000 hui2 jia1 le5
+我回來了 8000 wo3 hui2 lai2 le5
+明天見 15000
+待會見 6000 dai1 hui4 jian4
+下次見 5000
+晚點 15000
+晚點說 5000
+改天 10000
+有空 20000 you3 kong4
+有空嗎 8000 you3 kong4 ma5
+沒空 8000 mei2 kong4
+週末 20000
+周末 10000
+禮拜 15000
+禮拜天 6000
+生日快樂 20000 sheng1 ri4 kuai4 le4
+新年快樂 15000 xin1 nian2 kuai4 le4
+聖誕快樂 8000 sheng4 dan4 kuai4 le4
+恭喜 15000
+手機 30000
+訊息 20000
+簡訊 10000
+照片 20000
+影片 20000
+視訊 10000
+網路 20000
+電腦 30000
+軟體 15000
+資訊 15000
+捷運 20000
+公車 15000
+機車 15000
+計程車 10000 ji4 cheng2 che1
+便當 15000 bian4 dang1
+早餐 20000
+午餐 15000
+晚餐 20000
+宵夜 10000
+奶茶 15000
+珍珠奶茶 8000
+火鍋 12000
+外送 8000
+外賣 10000
+超商 8000
+便利商店 8000 bian4 li4 shang1 dian4
+台灣 30000 tai2 wan1
+台北 20000 tai2 bei3
+台中 15000 tai2 zhong1
+台南 12000 tai2 nan2
+知道了 30000 zhi1 dao4 le5
+不知道 40000 bu4 zhi1 dao4
+了解 20000 liao3 jie3
+收到 20000
+可以嗎 15000 ke3 yi3 ma5
+不用 20000
+不用了 10000 bu4 yong4 le5
+不會吧 8000 bu4 hui4 ba5
+還好 20000 hai2 hao3
+還好嗎 8000 hai2 hao3 ma5
+還沒 20000 hai2 mei2
+要不要 20000 yao4 bu2 yao4
+好不好 20000 hao3 bu4 hao3
+是不是 30000 shi4 bu2 shi4
+有沒有 30000 you3 mei2 you3
+會不會 20000 hui4 bu2 hui4
+能不能 15000 neng2 bu4 neng2
+可不可以 10000 ke3 bu4 ke3 yi3
+對不對 15000 dui4 bu2 dui4
+這樣啊 6000 zhe4 yang4 a5
+這裡 30000 zhe4 li3
+那裡 20000 na4 li3
+哪裡 30000 na3 li3
+這邊 15000
+那邊 15000
+哪邊 5000 na3 bian1
+她們 15000 ta1 men5
+妳們 6000 ni3 men5
+姊姊 10000 jie3 jie5
+下雨 15000
+下雨了 6000 xia4 yu3 le5
+路上小心 8000
+注意安全 6000
+早點睡 8000
+早點休息 6000
+好夢 5000
+感冒 12000
+看醫生 5000
+吃藥 8000
+多喝水 5000
+心情不好 5000
+聊天 20000
+聊聊 6000
+打電話 15000
+打給你 5000 da3 gei3 ni3
+回覆 10000
+已讀 8000
+已讀不回 4000 yi3 du2 bu4 hui2
+貼圖 8000
+截圖 8000
+連結 10000
+帳號 15000
+登入 10000
+追劇 6000
+看電影 10000
+聽音樂 8000 ting1 yin1 yue4
+逛街 10000
+買東西 8000 mai3 dong1 xi5
+喝咖啡 5000
+要吃什麼 5000 yao4 chi1 shen2 me5
+煮飯 8000
+洗澡 12000
+刷牙 6000
+上廁所 6000
+健身 8000
+老闆 15000
+薪水 10000
+沒錢 6000
+多少錢 10000
+幾點 20000
+幾號 6000
+多久 12000
+剛剛 30000
+嗚 5000
+天啊 10000 tian1 a5
+我的天 6000 wo3 de5 tian1
+拜託 15000
+麻煩你了 4000 ma2 fan5 ni3 le5
+都可以 15000
+都好 6000
+聽你的 4000 ting1 ni3 de5
+還不錯 8000 hai2 bu2 cuo4
+很棒 8000
+白痴 6000
+笨蛋 8000
+乖 10000
+乖乖 8000
+欸欸 5000 ei2 ei2
+想念 12000
+陪我 8000
+陪你 8000
+抱歉 20000
+謝謝大家 5000 xie4 xie5 da4 jia1
+不見不散 3000
+我也是 20000 wo3 ye3 shi4
+我覺得 30000 wo3 jue2 de5
+覺得 60000 jue2 de5
+# ---- 聊天常見的搭配（新聞語料裡頻率偏低，整句轉換時容易輸給同音的書面詞）----
+再見 40000 zai4 jian4
+祝你 20000 zhu4 ni3
+稍等 15000 shao1 deng3
+請稍等 12000 qing3 shao1 deng3
+一遍 15000 yi1 bian4
+說一遍 6000 shuo1 yi1 bian4
+遲到 15000 chi2 dao4
+塞車 12000 sai1 che1
+沒電 12000 mei2 dian4
+沒來 8000 mei2 lai2
+沒去 6000 mei2 qu4
+沒空 10000 mei2 kong4
+有空嗎 8000 you3 kong4 ma5
+想吃 20000 xiang3 chi1
+想去 20000 xiang3 qu4
+想看 12000 xiang3 kan4
+想起來 15000 xiang3 qi3 lai2
+我想 60000 wo3 xiang3
+你想 30000 ni3 xiang3
+想你了 6000 xiang3 ni3 le5
+好想你 8000 hao3 xiang3 ni3
+很慢 10000 hen3 man4
+很快 15000 hen3 kuai4
+很熱 8000 hen3 re4
+很冷 8000 hen3 leng3
+好熱 8000 hao3 re4
+好冷 8000 hao3 leng3
+好累 10000 hao3 lei4
+好餓 8000 hao3 e4
+好睏 6000 hao3 kun4
+好煩 8000 hao3 fan2
+好可愛 8000 hao3 ke3 ai4
+好喜歡 10000 hao3 xi3 huan1
+很喜歡 15000 hen3 xi3 huan1
+很好看 6000 hen3 hao3 kan4
+很好吃 8000 hen3 hao3 chi1
+越來越 30000 yue4 lai2 yue4
+等車 8000 deng3 che1
+等我 15000 deng3 wo3
+等你 15000 deng3 ni3
+等下 12000 deng3 xia4
+回你 8000 hui2 ni3
+回我 8000 hui2 wo3
+回電話 6000 hui2 dian4 hua4
+接電話 8000 jie1 dian4 hua4
+去哪 15000 qu4 na3
+去哪裡 15000 qu4 na3 li3
+去哪玩 6000 qu4 na3 wan2
+在哪 15000 zai4 na3
+在哪裡 20000 zai4 na3 li3
+這首歌 8000 zhe4 shou3 ge1
+一首歌 6000 yi4 shou3 ge1
+聽不懂 8000 ting1 bu4 dong3
+看不懂 8000 kan4 bu4 dong3
+吃飯了嗎 5000 chi1 fan4 le5 ma5
+吃了嗎 5000 chi1 le5 ma5
+在幹嘛 10000 zai4 gan4 ma2
+下班了 6000 xia4 ban1 le5
+睡了 10000 shui4 le5
+先睡了 5000 xian1 shui4 le5
+睡覺了 6000 shui4 jiao4 le5
+到家了 6000 dao4 jia1 le5
+馬上到 6000 ma3 shang4 dao4
+快到了 6000 kuai4 dao4 le5
+要不要 30000 yao4 bu2 yao4
+會不會 20000 hui4 bu2 hui4
+好不好 20000 hao3 bu4 hao3
+可不可以 15000 ke3 bu4 ke3 yi3
+對不對 15000 dui4 bu2 dui4
+在嗎 15000 zai4 ma5
+在不在 8000 zai4 bu2 zai4
+好喔 10000 hao3 o5
+好啊 20000 hao3 a5
+好吧 20000 hao3 ba5
+好啦 15000 hao3 la5
+對啊 20000 dui4 a5
+是啊 15000 shi4 a5
+嗯嗯 10000 en5 en5
+麻煩你 8000 ma2 fan2 ni3
+辛苦了 15000 xin1 ku3 le5
+跟我說 10000 gen1 wo3 shuo1
+跟你說 15000 gen1 ni3 shuo1
+我的 200000 wo3 de5
+你的 100000 ni3 de5
+路上小心 6000 lu4 shang4 xiao3 xin1
+生日快樂 15000 sheng1 ri4 kuai4 le4
+新年快樂 15000 xin1 nian2 kuai4 le4
+太棒了 10000 tai4 bang4 le5
+太好了 15000 tai4 hao3 le5
+恭喜你 8000 gong1 xi3 ni3
+在下雨 6000 zai4 xia4 yu3
+下雨了 8000 xia4 yu3 le5
+壞了 10000 huai4 le5
+買東西 10000 mai3 dong1 xi5
+吃東西 10000 chi1 dong1 xi5
+開會中 4000 kai1 hui4 zhong1
+很好 60000 hen3 hao3
+慢慢來 8000 man4 man4 lai2
+算了 15000 suan4 le5
+早點 15000 zao3 dian3
+早點睡 8000 zao3 dian3 shui4
+早點休息 6000 zao3 dian3 xiu1 xi5
+別擔心 10000 bie2 dan1 xin1
+忘記了 8000 wang4 ji4 le5
+忘了 15000 wang4 le5
+明白了 8000 ming2 bai2 le5
+幾點 20000 ji3 dian3
+多少錢 15000 duo1 shao3 qian2
+什麼時候 30000 shen2 me5 shi2 hou5
+一起吃飯 8000 yi4 qi3 chi1 fan4
+一起去 10000 yi4 qi3 qu4
+一起看 6000 yi4 qi3 kan4
+看電影 15000 kan4 dian4 ying3

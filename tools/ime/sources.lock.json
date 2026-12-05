@@ -1,0 +1,16 @@
+{
+  "https://raw.githubusercontent.com/fxsjy/jieba/v0.42.1/extra_dict/dict.txt.big": "b16011275c42955ccd81fc1adecc93a59dbb7926af69d93fc95d4943d40f6aad",
+  "https://raw.githubusercontent.com/fxsjy/jieba/v0.42.1/jieba/dict.txt": "7197c3211ddd98962b036cdf40324d1ea2bfaa12bd028e68faa70111a88e12a8",
+  "https://raw.githubusercontent.com/fxsjy/jieba/v0.42.1/LICENSE": "18ba0984839f85853b29fadaf992f7dba8fd0ca0fbeae34de2b8735222dc7a37",
+  "https://raw.githubusercontent.com/mozillazg/pinyin-data/v0.15.0/pinyin.txt": "6170ab4ff7c9740fe765b1d35e6d3ad43554dd02874199388db513c44dcddf9d",
+  "https://raw.githubusercontent.com/mozillazg/pinyin-data/v0.15.0/LICENSE": "9c048697be2502a16e8bcb282d5d465a07295b2def0ffb05a269c5d39dbe1586",
+  "https://raw.githubusercontent.com/mozillazg/pinyin-data/v0.15.0/README.md": "775c581af29c3069421bfbe6cd641856bb0141487a02a7c39a1842cedd875a6d",
+  "https://raw.githubusercontent.com/mozillazg/phrase-pinyin-data/v0.18.0/pinyin.txt": "79c8bcbacb505763dfe9ca36597dcab80f93f71ad002c225e56434846e746f35",
+  "https://raw.githubusercontent.com/mozillazg/phrase-pinyin-data/v0.18.0/LICENSE": "89ac55df747e4776088c3e77531ef61b973a1a59dd8e6a4548a58996da9a4f70",
+  "https://raw.githubusercontent.com/mozillazg/phrase-pinyin-data/v0.18.0/README.md": "79e9b1a13e6948af49c055a75a792df7844429bb8de3d38c75f383886e100654",
+  "https://www.unicode.org/Public/16.0.0/ucd/Unihan.zip": "b8f000df69de7828d21326a2ffea462b04bc7560022989f7cc704f10521ef3e0",
+  "https://www.unicode.org/license.txt": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
+  "opencc-data@1.4.2": "33b63d21451ec85101a4841698fce2d3bd70f8caaa374fb02f34193843c0796e",
+  "mecab-ipadic-seed@0.0.2": "64a6cc686b9c0e2a3e96f6894981cbd582cda3f1a17f8db9a50e112bcf757d85",
+  "hanzi-writer-data@2.0.1": "72baf3d82b114e60d6e40ea05f24d2262a05cd39d544e2f322ba2fceb7beff15"
+}
