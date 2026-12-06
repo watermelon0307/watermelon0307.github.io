@@ -172,6 +172,11 @@ def _rate_ok(ip):
     with _rate_lock:
         while _all_hits and now - _all_hits[0] > 60:
             _all_hits.pop(0)
+        if not ip:   # 不知道是誰：只受整台上限限制
+            if len(_all_hits) >= RATE_ALL:
+                return False
+            _all_hits.append(now)
+            return True
         mine = _hits.setdefault(ip, [])
         while mine and now - mine[0] > 60:
             mine.pop(0)
@@ -512,7 +517,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _ip(self):
         fwd = self.headers.get("X-Forwarded-For", "")
-        return (fwd.split(",")[0].strip() if fwd else "") or self.client_address[0]
+        ip = (fwd.split(",")[0].strip() if fwd else "") or self.client_address[0]
+        # 前面有代理（例如 Tailscale funnel）卻沒帶來源位址時，看到的都是本機：這時所有人會被算成同一個 IP，
+        # 一百多人共用一個「每 IP」額度一下就被擋。這種情況不分 IP，只看整台的上限（RATE_ALL）
+        return "" if ip in ("127.0.0.1", "::1", "localhost") else ip
 
     def _origin(self):
         o = (self.headers.get("Origin") or "").rstrip("/")
