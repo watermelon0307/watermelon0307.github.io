@@ -459,7 +459,7 @@ async function suite(w) {
   t = await text(o.p); has(t, '¥1＝500 虹幣', '虹幣：基準'); has(t, '182,400 枚', '虹幣：使用者手上的虹幣是真的資料'); has(t, '首充雙倍', '虹幣：後端的檔位');
   await layout(o, '有資料（虹幣）'); await shot(o, '60-虹幣');
   await tab(o, 'plans'); t = await text(o.p);
-  has(t, 'PREMIUM 星語', '會員方案：後端的等級'); has(t, '¥98', '會員方案：後端的月費'); has(t, '500 次', '會員方案：後端的每天次數'); has(t, '營運規劃（還沒生效）', '會員方案：規劃值分開標'); has(t, '150 次／天 · ¥68', '會員方案：營運規劃的值');
+  has(t, 'PREMIUM 星語', '會員方案：後端的等級'); has(t, '¥98', '會員方案：後端的月費'); has(t, '500 次', '會員方案：後端的每天次數'); ok(!/營運規劃|150 次／天 · ¥68/.test(t), '會員方案：只列正式價格');
   ok((await o.p.locator('#pgplans tbody tr').nth(3).innerText()).includes('1 位'), '會員方案：有效會員人數是真的資料');
   await o.p.fill('[data-pd="lite:chat"]', '50'); await o.p.click('[data-o="pg-draftcopy"]'); ok(await o.p.evaluate(() => JSON.parse(localStorage.getItem('warmth.ops.plandraft')).lite.chat === 50), '會員方案：草稿只存在這台裝置');
   await layout(o, '有資料（會員方案）'); await shot(o, '61-會員方案');

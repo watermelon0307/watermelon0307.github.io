@@ -277,8 +277,7 @@
       function (e) { fill('pgperm', UI().state(e, 'data-o="reload"', '等級表讀不到')); });
   };
 
-  // 會員方案：後端正在用的值＋營運規劃的值（還沒生效）＋草稿
-  var OWNER = { free: ['30 次／天', '免費'], lite: ['50 次／天', '¥20'], plus: ['80 次／天', '¥40 起'], premium: ['150 次／天', '¥68'], pro: ['300 次／天', '¥108'], infinity: ['500 次／天', '待定'] };
+  // 會員方案：後端正在用的值（正式價格）＋草稿
   function draftGet() { try { return JSON.parse(localStorage.getItem('warmth.ops.plandraft') || '{}'); } catch (e) { return {}; } }
   R.plans = function () {
     box.innerHTML = head('plans') + pending('pgplans', '會員方案讀取中');
@@ -286,13 +285,13 @@
       if (!alive('plans')) return;
       var m = (X.D.stats.v || {}).members || null, dr = draftGet();
       var rows = (r.plans || []).map(function (p) {
-        var o = OWNER[p.id] || ['—', '—'], d = dr[p.id] || {};
+        var d = dr[p.id] || {};
         return ['<b>' + esc(p.en) + ' ' + esc(p.name) + '</b>', nf(p.limits && p.limits.chat) + ' 次', p.month ? '¥' + nf(p.month) : '免費', p.day ? '¥' + nf(p.day) : '—', p.quarter ? '¥' + nf(p.quarter) : '—', p.year ? '¥' + nf(p.year) : '—',
-          p.id === 'free' ? '—' : m ? nf(m[p.id] || 0) + ' 位' : '讀不到', '<span class="op-dim">' + o[0] + ' · ' + o[1] + '</span>',
+          p.id === 'free' ? '—' : m ? nf(m[p.id] || 0) + ' 位' : '讀不到',
           '<span class="op-draft"><input class="op-in" aria-label="' + esc(p.name) + '草稿：每天次數" data-pd="' + p.id + ':chat" type="number" min="0" value="' + esc(d.chat != null ? d.chat : '') + '" placeholder="次／天"><input class="op-in" aria-label="' + esc(p.name) + '草稿：月費" data-pd="' + p.id + ':month" type="number" min="0" value="' + esc(d.month != null ? d.month : '') + '" placeholder="月費 ¥"></span>'];
       });
-      fill('pgplans', tbl(['方案', '每天對話', '月費', '日卡', '季費', '年費', '有效會員', '營運規劃（還沒生效）', '草稿（只存在這台裝置）'], rows, '會員方案：後端正在用的價格與額度') +
-        '<p class="op-fine"><b>前七欄是真實資料</b>：價格與額度是後端正在用的設定（使用者在商城看到的就是這些），有效會員是現在的人數。「營運規劃」是你提出的新方案，跟現在的不一樣，還沒生效。' +
+      fill('pgplans', tbl(['方案', '每天對話', '月費', '日卡', '季費', '年費', '有效會員', '草稿（只存在這台裝置）'], rows, '會員方案：後端正在用的價格與額度') +
+        '<p class="op-fine"><b>前七欄是真實資料</b>：價格與額度是後端正在用的設定（使用者在商城看到的就是這些），有效會員是現在的人數。這就是正式的價格。' +
         '草稿只存在這台裝置，不會改到站上：要生效得改後端 quota.ts（DAILY、PRICES）再部署；之後接上設定路由（見 docs/ops-v2-backend.md）就能在這裡直接改。</p>' +
         '<div class="op-row"><button type="button" class="op-btn" data-o="pg-draftcopy">複製草稿（貼給工程人員）</button><button type="button" class="op-btn no" data-o="pg-draftclear">清掉草稿</button>' + goBtn('money', '看訂單') + '</div>');
       Array.prototype.forEach.call(box.querySelectorAll('[data-pd]'), function (inp) {
