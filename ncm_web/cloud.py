@@ -228,7 +228,11 @@ def _playurl(q):
     level = q.get("level", "exhigh")
     if level not in ("standard", "higher", "exhigh"):   # 公開服務不給無損（流量大）
         level = "exhigh"
-    return _cached("/api/playurl", _uid() + "|" + sid + "|" + level, lambda: S.api_playurl({"id": sid, "level": level}))
+    out = _cached("/api/playurl", _uid() + "|" + sid + "|" + level, lambda: S.api_playurl({"id": sid, "level": level}))
+    # 紀錄結果（不印網址、不印通行證）：看得出是「沒登入／沒版權」還是「拿到了網址」，排查放不出來時用
+    sys.stdout.write("%s   playurl %s %s -> %s\n" % (time.strftime("%H:%M:%S"), sid, level, ("ok %s br=%s trial=%s" % (out.get("type"), out.get("br"), out.get("freeTrial"))) if out.get("url") else ("none: " + str(out.get("message", "")))))
+    sys.stdout.flush()
+    return out
 
 
 def _lyric(q):
