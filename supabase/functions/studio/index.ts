@@ -61,7 +61,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
   const state = { setupAt: 0, setup: "" as string, sweptAt: 0 };
 
   // ---------------------------------------------------------------- 回應、CORS
-  const origins = () => (get("STUDIO_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s: string) => s.trim().replace(/\/$/, "")).filter(Boolean);
+  const origins = () => (get("STUDIO_ORIGINS") || get("WARMTH_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s: string) => s.trim().replace(/\/$/, "")).filter(Boolean);
   function allowed(origin: string) {
     if (!origin) return false;
     if (origins().includes(origin)) return true;

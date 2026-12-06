@@ -60,7 +60,7 @@ function fromHtml(html: string): string {
 export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const get = (k: string) => String(env.get(k) ?? "").trim();
   const hits = new Map<string, number[]>();
-  const origins = () => (get("B23_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
+  const origins = () => (get("B23_ORIGINS") || get("WARMTH_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
   const allowed = (o: string) => !!o && (origins().includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";

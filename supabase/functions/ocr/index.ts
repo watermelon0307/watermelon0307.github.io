@@ -56,7 +56,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const usage = new Map<string, Use>();                              // 使用者 → 這分鐘、今天讀了幾張
   const state = { visionOff: 0, model: "", billing: false, think: {} as Record<string, string>, media: {} as Record<string, boolean> };   // Vision 不能用（沒開、沒帳單）就先跳過十分鐘
 
-  const origins = () => (get("OCR_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s: string) => s.trim().replace(/\/$/, "")).filter(Boolean);
+  const origins = () => (get("OCR_ORIGINS") || get("WARMTH_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s: string) => s.trim().replace(/\/$/, "")).filter(Boolean);
   function allowed(origin: string) {
     if (!origin) return false;
     if (origins().includes(origin)) return true;

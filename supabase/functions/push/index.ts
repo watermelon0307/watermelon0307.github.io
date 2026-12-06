@@ -183,7 +183,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
   const usage = new Map<string, number[]>();
   const st: { vapid: Vapid | null; vapidErr: string; cronOk: { s: string; exp: number } | null } = { vapid: null, vapidErr: "", cronOk: null };
 
-  const origins = () => (get("PUSH_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
+  const origins = () => (get("PUSH_ORIGINS") || get("WARMTH_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
   function allowed(origin: string) {
     if (!origin) return false;
     if (origins().includes(origin)) return true;

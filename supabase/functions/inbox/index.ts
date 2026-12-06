@@ -165,7 +165,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
   const usage = new Map<string, { min: number[]; day: number; dayKey: string }>();
   const userRate = new Map<string, number[]>();
 
-  const origins = () => (get("INBOX_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
+  const origins = () => (get("INBOX_ORIGINS") || get("WARMTH_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
   function allowed(origin: string) {
     if (!origin) return false;
     if (origins().includes(origin)) return true;
