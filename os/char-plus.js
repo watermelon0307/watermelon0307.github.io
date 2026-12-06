@@ -39,6 +39,11 @@
 
     // ---------- 新角色 ----------
     function openCreate() { W.go('Create.html'); }
+    // ---------- 角色設定（Create.html 的 create-edit.js 讀 sessionStorage「warmth.charset.open」） ----------
+    function openCharSet(id) {
+      try { sessionStorage.setItem('warmth.charset.open', JSON.stringify({ id: id, t: Date.now() })); } catch (e) { /* 略過 */ }
+      W.go('Create.html');
+    }
 
     var orig = inst.renderVals;
     inst.renderVals = function () {
@@ -53,7 +58,9 @@
           chatSet: function () { if (inst.__chatSettings) inst.__chatSettings(who); },
           toGroup: function () { if (!ch) return; try { sessionStorage.setItem('warmth.group.new', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Group.html'); },
           memory: function () { inst.setState({ prof: false }); if (inst.__openMemory) inst.__openMemory(who); else if (ch) { try { sessionStorage.setItem('warmth.memory.char', ch.id); } catch (er) { /* 略過 */ } W.go('Memory.html'); } },
-          chatSub: inst.__chatSub ? inst.__chatSub(who) : 'TA 用哪個模型、回覆風格、記得多少對話'
+          chatSub: inst.__chatSub ? inst.__chatSub(who) : 'TA 用哪個模型、回覆風格、記得多少對話',
+          charSet: function () { if (!ch) return; inst.setState({ prof: false }); openCharSet(ch.id); },
+          charSub: ch && (ch.kind === 'custom' || ch.kind === 'memorial') ? '改名字、頭像、人設、說話方式' : '看設定、複製成自己的角色'
         };
         v.newChar = openCreate;
       } catch (e) { /* 原型模式沒有真資料 */ }
@@ -69,12 +76,48 @@
       if (!o || !o.id || Date.now() - (o.t || 0) > 120000) return;
       try { localStorage.removeItem(OPEN_KEY); } catch (e) { /* 略過 */ }
       var L = live();
-      var go = function () { if (inst.__openConv && !inst.__openConv(o.id)) flash('聊天室還在準備，稍等一下'); };
+      var go = function () {
+        if (inst.__openConv && !inst.__openConv(o.id)) { flash('聊天室還在準備，稍等一下'); return; }
+        // 從角色設定按「聊天設定」過來：聊天室開好就把聊天設定打開
+        if (o.set && inst.__chatSettings) setTimeout(function () { try { inst.__chatSettings(inst.state.who); } catch (e) { /* 略過 */ } }, 450);
+      };
       if (L && L.reload) L.reload().then(go, go); else go();
     }
     window.addEventListener('storage', function (e) { if (e.key === OPEN_KEY && e.newValue) setTimeout(pending, 60); });
     document.addEventListener('wos:shown', function () { setTimeout(pending, 60); });
     window.addEventListener('focus', function () { setTimeout(pending, 60); });
     setTimeout(pending, 1200);
+
+    // ---------- 角色設定存好了（或刪掉了）：名字、頭像、人設馬上換成新的 ----------
+    var REV_KEY = 'warmth.char.rev', seenRev = 0;
+    try { seenRev = (JSON.parse(localStorage.getItem(REV_KEY) || 'null') || {}).t || 0; } catch (e) { seenRev = 0; }
+    function charRev() {
+      var o = null;
+      try { o = JSON.parse(localStorage.getItem(REV_KEY) || 'null'); } catch (e) { o = null; }
+      if (!o || !o.t || o.t === seenRev) return;
+      seenRev = o.t;
+      var L = live(), who = inst.state.who, was = charOf(who);
+      // 正在看的那位被刪掉了：先回到消息列表，不要停在一間已經不存在的聊天室
+      if (o.del && was && was.id === o.id) {
+        // 還開著的抽屜（例如 TA 的聊天設定）一起收掉
+        try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); } catch (e) { /* 略過 */ }
+        if (inst.state.view === 'chat') { try { inst.setState({ view: 'inbox', prof: false, side: false }); } catch (e) { /* 略過 */ } }
+      }
+      // 被刪掉的那位：從聊天列表拿掉（重新讀資料只會補上還在的，不會自己把不在的移走）
+      if (o.del && L && L.charOf) {
+        Object.keys(L.charOf).forEach(function (k) {
+          if (!L.charOf[k] || L.charOf[k].id !== o.id) return;
+          var cv = L.convOf && L.convOf[k];
+          if (cv && L.keyOfConv) delete L.keyOfConv[cv.id];
+          if (L.convOf) delete L.convOf[k];
+          delete L.charOf[k];
+          if (Array.isArray(inst.ORDER)) inst.ORDER = inst.ORDER.filter(function (x) { return x !== k; });
+        });
+      }
+      if (L && L.reload) L.reload().then(refresh, refresh);
+    }
+    window.addEventListener('storage', function (e) { if (e.key && e.key.indexOf(REV_KEY) >= 0) setTimeout(charRev, 60); });
+    ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { setTimeout(charRev, 30); setTimeout(pending, 60); }); });
+    window.addEventListener('focus', function () { setTimeout(charRev, 30); });
   });
 })();

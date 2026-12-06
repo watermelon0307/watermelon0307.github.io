@@ -1,0 +1,654 @@
+/* 角色設定（改已經建好的角色）——接在 create.js、create-more.js 後面載入
+   入口（都只做一件事：記下要開哪一位，再打開角色創建這一頁）
+     sessionStorage「warmth.charset.open」= { id: 角色 id, t: 時間 } → WOS.go('Create.html')
+     聊天室的資料卡、角色庫的角色卡、建立完成的畫面、創建紀錄、「我的角色」清單都走這裡。
+   同一份表單
+     用的就是「詳細創建」那十四節（create.js 的 advSection），不另外做一套欄位。
+     建立時把填的內容留一份在這台（localStorage「warmth.char.src」，每個身分各自一份），之後打開就是原本填的樣子。
+     沒有留到的角色（這個功能之前建的、從角色庫認識的、內建的）：從角色資料讀回來；
+     創建時寫進補充設定的那段文字能照格式讀回各欄位就讀回，讀不回來的原文整段留著（最後一節可以直接改）。
+   儲存
+     只送「這次真的改到的欄位」：PUT /api/characters/:id（後端會再檢查一次戀愛路線的年齡規則、家人線不能改成戀愛）。
+     聲音、記憶、聊天設定有各自的設定頁，這裡只標出目前的值並連過去，不重複存。
+     存好會留一份「儲存之前的內容」，可以回到上一次；改到一半離開也會留著，下次接著改。
+   刪除：DELETE /api/characters/:id（一對一的聊天、記憶、關係一起刪；群聊只是把 TA 移出去）。 */
+(function () {
+  'use strict';
+  var C = window.YWCreate;
+  if (!C || !C.toPayload) return;
+  var S = C.S, EXT = C.EXT, W = window.WOS || null, esc = C.esc, svg = C.svg, IC = C.IC, clip = C.clip;
+  var SRC = 'warmth.char.src', OPEN = 'warmth.charset.open', REV = 'warmth.char.rev', MET = 'warmth.library.community.met';
+  var NEW_HEAD = '【後來修改的設定（跟上面不一樣的地方，以這裡為準）】';
+  var IC_LOCK = 'M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9h-13z', IC_UNDO = 'M9 7 4.5 11.5 9 16M5 11.5h9a5 5 0 0 1 0 10h-3', IC_COPY = 'M9 9h10v11H9zM5 15V4h10', IC_SAVE = 'M5 12.5l4.5 4.5L19 7.5';
+
+  function J(x) { return JSON.stringify(x === undefined ? null : x); }
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+  function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  function keysOf(a, b) { var o = {}; Object.keys(a || {}).forEach(function (k) { o[k] = 1; }); Object.keys(b || {}).forEach(function (k) { o[k] = 1; }); return Object.keys(o); }
+  function reEsc(t) { return String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function when(t) {
+    var d = new Date(t), n = new Date(), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    if (isNaN(d)) return '';
+    return (d.toDateString() === n.toDateString() ? '今天' : (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日') + ' ' + hm;
+  }
+
+  // ---------- 這台留的那一份（建立時填的內容、上一次儲存之前的內容、改到一半的內容） ----------
+  function store() { var m = C.lsGet(SRC, {}); return isObj(m) ? m : {}; }
+  function recOf(id) { return store()[id] || null; }
+  function putRec(id, rec) {
+    var m = store();
+    if (rec) m[id] = rec; else delete m[id];
+    var ids = Object.keys(m);
+    if (ids.length > 40) { ids.sort(function (a, b) { return (m[a].at || 0) - (m[b].at || 0); }); ids.slice(0, ids.length - 40).forEach(function (k) { delete m[k]; }); }
+    if (C.lsSet(SRC, m)) return true;
+    // 存不下（手機空間滿了）：先丟掉別的角色「回到上一次」用的那份，再試一次
+    Object.keys(m).forEach(function (k) { if (k !== id) { delete m[k].undo; delete m[k].wip; } });
+    return C.lsSet(SRC, m);
+  }
+  /** 留在這台的內容：不留匯入的聊天記錄、還沒上傳完的頭像 */
+  function slim(d) {
+    var x = clone(d);
+    delete x.history; delete x.historyNote; delete x.historySource;
+    if (/^(data|blob):/.test(x.avatar || '')) x.avatar = '';
+    return x;
+  }
+  /** 比「有沒有改過」用：不看停在哪一節、什麼時候改的 */
+  function snap(d) { var x = slim(d); delete x.sec; delete x.step; delete x.at; delete x.mode; delete x.id; return JSON.stringify(x); }
+  EXT.created = function (ch, d) { putRec(ch.id, { d: slim(d), at: Date.now() }); };
+
+  // ---------- 從角色資料讀回表單 ----------
+  function withD(d, fn) { var keep = S.d; S.d = d; try { return fn(); } finally { S.d = keep; } }
+  function payloadOf(d) {
+    return withD(d, function () {
+      var p = C.toPayload(d);
+      if (d.xMode === 'delta') {
+        var base = Array.isArray(d.xBase) ? d.xBase : [], ch = C.extraList(d).filter(function (b) { return base.indexOf(b) < 0; });
+        var x = [String(d.xKeep || '').trim(), ch.length ? NEW_HEAD + '\n' + ch.join('\n') : ''].filter(Boolean).join('\n\n');
+        if (x) p.data.systemExtra = x; else delete p.data.systemExtra;
+      }
+      delete p.data.voice;   // 聲音在「聲音與通話」那一頁改，這裡不動
+      delete p.kind;
+      return p;
+    });
+  }
+  function proOf(dt) {
+    if (dt.proactiveOff) return { proactive: 'off' };
+    var cap = +dt.proactiveDailyCap;
+    if (cap === 2) return { proactive: 'low' };
+    if (!cap || cap === 4) return { proactive: 'normal' };
+    return { proactive: 'custom', cap: Math.max(1, Math.min(12, Math.round(cap))) };
+  }
+  function relOf(dt) {
+    var r = String(dt.relation || '').trim(), hit = null;
+    if (dt.familyLock) { var t = r.replace(/^家人[：:]\s*/, ''); return { rel: 'family', relText: r === C.REL.family.text || t === '家人' || !t ? '' : clip(t, 40) }; }
+    C.RELS.forEach(function (x) { if (!hit && !x.family && x.k !== 'custom' && x.text === r) hit = x; });
+    if (hit) return { rel: hit.k, relText: '' };
+    return r ? { rel: 'custom', relText: clip(r, 60) } : { rel: 'friend', relText: '' };
+  }
+  /** 創建時寫進補充設定的那段文字 → 各欄位；回傳讀不懂的段落 */
+  function parseExtra(text, d) {
+    var HEADS = ['外文名：', '國籍：', '種族：', '代表物：', 'MBTI：', '多維人格（', '優點：', '缺點：', '恐懼：', '願望：', '說話方式：', '不會用的詞：', '對話範例：', '世界觀：', '平常的情緒（', '自己會做的事：', '社交帳號：', '核心規則（'];
+    var blocks = [], left = [];
+    String(text).split('\n').forEach(function (ln) {
+      if (HEADS.some(function (h) { return ln.indexOf(h) === 0; }) || !blocks.length) blocks.push(ln); else blocks[blocks.length - 1] += '\n' + ln;
+    });
+    var hasAuto = false;
+    blocks.forEach(function (b) {
+      var m, rest = b.slice(b.indexOf('：') + 1);
+      if (b.indexOf('外文名：') === 0) d.roman = rest;
+      else if (/^(國籍|種族|代表物)：/.test(b)) b.split('；').forEach(function (p) { var v = p.slice(p.indexOf('：') + 1); if (p.indexOf('國籍：') === 0) d.nationality = v; else if (p.indexOf('種族：') === 0) d.species = v; else if (p.indexOf('代表物：') === 0) d.emblem = v; });
+      else if (b.indexOf('MBTI：') === 0) d.mbti = rest;
+      else if (b.indexOf('多維人格（') === 0) C.DIMS.forEach(function (x) { var q = b.match(new RegExp(reEsc(x[1]) + ' (\\d+)（')); if (q) d.dims[x[0]] = +q[1]; });
+      else if (/^(優點|缺點|恐懼|願望)：/.test(b)) [['優點', 'strengths'], ['缺點', 'flaws'], ['恐懼', 'fears'], ['願望', 'wishes']].forEach(function (x) { var q = b.match(new RegExp('(?:^|；)' + x[0] + '：([\\s\\S]*?)(?=；(?:缺點|恐懼|願望)：|$)')); if (q) d[x[1]] = q[1]; });
+      else if (b.indexOf('說話方式：') === 0) rest.split('；').forEach(function (p) {
+        if (p.indexOf('說話風格：') === 0) d.style = p.slice(5);
+        else if ((m = p.match(/^自稱「([\s\S]*)」$/))) d.firstPerson = m[1];
+        else if (p.indexOf('訊息形式：') === 0) d.msgForm = p.slice(5);
+        else if (p.indexOf('emoji：') === 0) d.emoji = p.slice(6);
+        else if (p.indexOf('常用顏文字 ') === 0) d.kaomoji = p.slice(6);
+        else if (p.indexOf('敬語：') === 0) d.honorific = p.slice(3);
+        else if (p.indexOf('動作描寫：') === 0) d.action = p.slice(5);
+        else if (p.indexOf('文字：') === 0) d.literary = p.slice(3);
+        else if (p.indexOf('語氣') === 0) d.tone = p.slice(2);
+        else left.push(p);
+      });
+      else if (b.indexOf('不會用的詞：') === 0) d.banned = rest.split('、').filter(Boolean);
+      else if (b.indexOf('對話範例：') === 0) b.split('\n').slice(1).forEach(function (ln) {
+        var q = ln.match(/^（(錯誤示範，不要這樣說|照這個感覺說)）(?:［([\s\S]*?)］)?對方：([\s\S]*?) → 你：([\s\S]*)$/);
+        if (q) d.examples.push({ ctx: q[2] || '', q: q[3], a: q[4], bad: q[1].indexOf('錯誤') === 0 }); else left.push(ln);
+      });
+      else if (b.indexOf('世界觀：') === 0) {
+        var w = null; C.WORLDS.forEach(function (x) { if (!w && (rest === x[1] || rest.indexOf(x[1] + '。') === 0)) w = x; });
+        if (w) { d.world = w[0]; d.worldNote = rest.slice(w[1].length + 1); } else left.push(b);
+      }
+      else if (b.indexOf('平常的情緒（') === 0) C.MOODS.forEach(function (x) { var q = b.match(new RegExp(reEsc(x[1]) + ' (\\d+)')); if (q) d.mood[x[0]] = +q[1]; });
+      else if (b.indexOf('自己會做的事：') === 0) {
+        hasAuto = true;
+        d.dnd = /；22:00 到 08:00 不主動打擾對方$/.test(rest);
+        var names = rest.replace(/；22:00 到 08:00 不主動打擾對方$/, '').split('、');
+        C.AUTO.forEach(function (x) { d.auto[x[0]] = names.indexOf(x[1]) >= 0; });
+      }
+      else if (b.indexOf('社交帳號：') === 0) rest.split('；').forEach(function (p) {
+        var q = p.match(/^ANGEL\.NET 主帳「([\s\S]*?)」(?:@([^（，]*))?(?:（簽名：([\s\S]*?)）)?(，私人帳號)?$/);
+        if (q) { d.social.nick = q[1]; d.social.id = q[2] || ''; if (q[3]) d.social.sig = q[3]; d.social.private = !!q[4]; return; }
+        q = p.match(/^([^「]*)「([\s\S]*?)」(?:@([^（]*))?(?:（([\s\S]*)）)?$/);
+        if (q) d.social.accounts.push({ type: q[1] || '小帳', nick: q[2], id: q[3] || '', use: q[4] || '' }); else left.push(p);
+      });
+      else if (b.indexOf('核心規則（') === 0) d.rules = b.split('\n').slice(1).map(function (ln) { return ln.replace(/^\d+\. /, ''); });
+      else left.push(b);
+    });
+    if (!hasAuto) { C.AUTO.forEach(function (x) { d.auto[x[0]] = false; }); }
+    return left;
+  }
+  function rebuild(ch) {
+    var dt = ch.data || {}, d = C.blank(), x;
+    S.d = d;   // fromGen 會讀目前草稿的人格參數
+    try { x = C.fromGen({ name: ch.name, data: dt }); } finally { S.d = null; }
+    Object.keys(x).forEach(function (k) { d[k] = x[k]; });
+    d = C.normalize(d);
+    d.mode = 'adv'; d.sec = 'basic';
+    d.name = ch.name || ''; d.avatar = ch.avatar || '';
+    d.gender = C.GENDERS.indexOf(dt.gender) > 0 ? dt.gender : /女/.test(dt.gender || '') ? '女' : /男/.test(dt.gender || '') ? '男' : dt.gender ? '其他' : '未設定';
+    // 人設那一欄：建立時會把「性格：…」「反差：…」接在簡介後面，讀回來時拆開（不拆的話存一次就多一行）
+    var per = String(dt.persona || '').split('\n'), tags = (dt.tags && dt.tags.core) || [], con = (dt.tags && dt.tags.contrast) || '';
+    per = per.filter(function (ln) {
+      var m = ln.match(/^性格：(.+)。$/);
+      if (m && tags.length && m[1].split('、').slice(0, tags.length).join('|') === tags.join('|')) { tags = m[1].split('、').slice(0, 5); return false; }
+      if (con && ln === '反差：' + con + '。') return false;
+      return true;
+    });
+    d.intro = per.join('\n'); d.tags = tags.slice(0, 5); d.contrast = con;
+    var r = relOf(dt); d.rel = r.rel; d.relText = r.relText;
+    d.growth = !(dt.growth && dt.growth.enabled === false);
+    var pr = proOf(dt); d.proactive = pr.proactive; if (pr.cap) d.cap = pr.cap;
+    d.attach = dt.attachment || ''; d.homeStyle = dt.homeStyle || '';
+    d.showMood = !(dt.emotion && dt.emotion.showMood === false);
+    var sp = dt.speech || {};
+    d.length = ['short', 'medium', 'long'].indexOf(sp.length) >= 0 ? sp.length : 'short';
+    d.callUser = sp.callUser || ''; if (sp.post) d.post = sp.post;
+    if (dt.tagline) d.social.sig = dt.tagline;
+    if (dt.distilled) d.distilled = dt.distilled;
+    // 人格參數：照建立時的算法倒推回來（黏人＝社交主動×0.75＋標籤與依戀的加減；同理＝55＋標籤加減＋(情緒穩定−50)×0.3）
+    var p = dt.personality || {}, has = function (t) { return d.tags.indexOf(t) >= 0; }, cl = function (v) { return Math.max(0, Math.min(100, Math.round(v))); };
+    if (typeof p.rational === 'number') d.dims.rat = p.rational;
+    if (typeof p.humor === 'number') d.dims.hum = p.humor;
+    if (typeof p.candor === 'number') d.dims.emo = p.candor;
+    if (typeof p.clingy === 'number') d.dims.soc = cl((p.clingy - (has('黏人') ? 25 : 0) - (d.attach === 'anxious' ? 20 : d.attach === 'avoidant' ? -20 : 0)) / 0.75);
+    if (typeof p.empathy === 'number') d.dims.stab = cl(50 + (p.empathy - 55 - (has('溫柔') ? 15 : 0) + (has('毒舌') ? 10 : 0)) / 0.3);
+    // 補充設定：創建時寫的那一段能讀回來就讀回來；整段對得起來才算數，不然原文整段留著
+    var ex = String(dt.systemExtra || '');
+    if (ex.indexOf(C.EXTRA_HEAD + '\n') === 0) {
+      var left = parseExtra(ex.slice(C.EXTRA_HEAD.length + 1), d);
+      var again = withD(d, function () { return C.EXTRA_HEAD + '\n' + C.extraList(d).join('\n'); });
+      if (!left.length && again === ex) { d.xMode = ''; d.xKeep = ''; }
+      else { d.xMode = 'delta'; d.xKeep = ex; d.xBase = withD(d, function () { return C.extraList(d); }); }
+    } else if (ex) {
+      d.xMode = 'delta'; d.xKeep = ex; d.xBase = withD(d, function () { return C.extraList(d); });
+    } else {
+      d.xMode = 'delta'; d.xKeep = ''; d.xBase = withD(d, function () { return C.extraList(d); });
+    }
+    return d;
+  }
+  /** 建立時留的那份：別的地方後來改過的（名字、頭像、養成模式、主動找你、怎麼叫你）照現在的為準 */
+  function syncLive(d, ch) {
+    var dt = ch.data || {}, pr = proOf(dt);
+    d.name = ch.name || d.name; d.avatar = ch.avatar || '';
+    d.growth = !(dt.growth && dt.growth.enabled === false);
+    var was = d.proactive === 'off' ? 0 : d.proactive === 'low' ? 2 : d.proactive === 'custom' ? +d.cap : 4, now = dt.proactiveOff ? 0 : +dt.proactiveDailyCap || 4;
+    if (was !== now) { d.proactive = pr.proactive; if (pr.cap) d.cap = pr.cap; }
+    if (dt.speech && typeof dt.speech.callUser === 'string') d.callUser = dt.speech.callUser;
+    return d;
+  }
+
+  // ---------- 這次改了哪些 ----------
+  var SUB = { speech: 1, growth: 1, emotion: 1, personality: 1, economy: 1, routine: 1, tags: 1, rating: 1 };
+  function diff(base, next, ch) {
+    var out = { data: {} }, n = 0, cur = (ch && ch.data) || {};
+    if (next.name !== base.name) { out.name = next.name; n++; }
+    if ((next.avatar || null) !== (base.avatar || null)) { out.avatar = next.avatar || null; n++; }
+    keysOf(base.data, next.data).forEach(function (k) {
+      var a = base.data[k], b = next.data[k];
+      if (J(a) === J(b)) return;
+      n++;
+      if (b === undefined) { out.data[k] = null; return; }
+      if (SUB[k] && isObj(b)) {
+        // 這幾項是整包換掉的：帶著現在的內容，只換這次改到的那幾格（別的地方設的不要被蓋掉）
+        var m = Object.assign({}, isObj(cur[k]) ? cur[k] : {}), a2 = isObj(a) ? a : {};
+        keysOf(a2, b).forEach(function (s) { if (J(a2[s]) !== J(b[s])) { if (b[s] === undefined) delete m[s]; else m[s] = b[s]; } });
+        out.data[k] = m; return;
+      }
+      // 秘密：已經說出口的那幾個維持「說過了」
+      if (k === 'secrets' && Array.isArray(b) && Array.isArray(cur.secrets)) b = b.map(function (x) { var old = cur.secrets.filter(function (o) { return o && o.text === x.text; })[0]; return old ? Object.assign({}, x, { revealed: !!old.revealed }) : x; });
+      out.data[k] = b;
+    });
+    if (!Object.keys(out.data).length) delete out.data;
+    return n ? out : null;
+  }
+
+  // ---------- 打開某一位的角色設定 ----------
+  function api(path, opt) { return C.api(path, opt); }
+  function cid(id) { return encodeURIComponent(id); }
+  function isMine(ch) { return ch.kind === 'custom' || ch.kind === 'memorial'; }
+  function openSet(id, from) {
+    S.edit = null; S.d = null;
+    S.cs = { id: id, st: 'loading', from: from || 'ext', msg: '' };
+    S.view = 'cset'; C.render();
+    var cs = S.cs;
+    Promise.all([api('/api/characters/' + cid(id)), api('/api/characters/' + cid(id) + '/home').catch(function () { return null; })]).then(function (r) {
+      if (S.cs !== cs) return;
+      setup(r[0], r[1]); cs.st = 'ready';
+      if (S.view === 'cset') C.render();
+      libState(cs);
+    }, function (e) {
+      if (S.cs !== cs) return;
+      cs.st = e && e.status === 404 ? 'gone' : 'error'; cs.msg = (e && e.message) || '';
+      if (S.view === 'cset') C.render();
+    });
+  }
+  function setup(ch, home) {
+    var rec = recOf(ch.id), d, locked = !isMine(ch);
+    if (rec && rec.d && !locked) d = syncLive(C.normalize(clone(rec.d)), ch);
+    else d = rebuild(ch);
+    d.mode = 'adv';
+    var E = { id: ch.id, ch: ch, home: home || null, conv: (home && home.conversationId) || '', locked: locked, kept: !!(rec && rec.d && !locked), base: d, undo: (rec && rec.undo) || null, savedAt: (rec && rec.at) || 0 };
+    E.baseSnap = snap(d); E.baseP = payloadOf(d);
+    E.d = clone(d); E.d.id = d.id;
+    if (!locked && rec && rec.wip) { var w = C.normalize(clone(rec.wip)); if (snap(w) !== E.baseSnap) { E.d = w; E.resumed = true; } }
+    E.dirty = snap(E.d) !== E.baseSnap;
+    S.edit = E; S.d = E.d;
+    return E;
+  }
+  /** 這位角色和角色庫的關係（照實說：這裡存的只在這台） */
+  function libState(cs) {
+    var E = S.edit, L = window.WarmthCharLib;
+    if (!E || E.locked) return;
+    var met = C.lsGet(MET, {}), from = !!(E.ch.data && E.ch.data.communitySource);
+    Object.keys(isObj(met) ? met : {}).forEach(function (k) { if (met[k] && met[k].ch === E.id) from = true; });
+    cs.lib = from ? 'from' : 'unknown';
+    if (from || !L || !L.signedIn) { if (S.view === 'cset' && S.cs === cs) C.render(); return; }
+    L.signedIn().then(function (on) {
+      if (!on) return null;
+      return L.mine().then(function (rows) {
+        var row = (rows || []).filter(function (x) { return x.source_id === E.id; })[0];
+        cs.lib = row ? 'up' : 'none'; cs.libRow = row || null;
+      });
+    }).catch(function () { /* 讀不到就照「不確定」說 */ }).then(function () { if (S.view === 'cset' && S.cs === cs) C.render(); });
+  }
+
+  // ---------- 畫面：角色設定 ----------
+  function avatarAttr(u) { u = String(u || ''); return u.charAt(0) === '/' && !/^\/uploads\//.test(u) ? '..' + u : u; }
+  function face(ch, cls) { return '<span class="' + cls + '" data-img="' + esc(avatarAttr(ch.avatar)) + '"><span class="mono">' + C.mono(ch.name) + '</span></span>'; }
+  function row(act, title, sub, o) {
+    o = o || {};
+    return '<button type="button" class="ce-row" data-act="' + act + '"' + (o.v ? ' data-v="' + esc(o.v) + '"' : '') + (o.id ? ' data-id="' + esc(o.id) + '"' : '') + '><span class="tx"><b>' + esc(title) + '</b><small>' + esc(sub || '') + '</small></span>' +
+      (o.tag ? '<em>' + esc(o.tag) + '</em>' : '') + '<span class="chev" aria-hidden="true">' + svg(IC.next) + '</span></button>';
+  }
+  function fixed(title, sub) { return '<div class="ce-row fix"><span class="tx"><b>' + esc(title) + '</b><small>' + esc(sub || '') + '</small></span><span class="lk" aria-hidden="true">' + svg(IC_LOCK) + '</span></div>'; }
+  function sumOf(k, d) {
+    var one = function (t, n) { return clip(String(t || '').replace(/\s+/g, ' ').trim(), n || 26); }, r = C.REL[d.rel] || C.REL.friend, L;
+    switch (k) {
+      case 'basic': return [d.name, d.age && String(d.age).replace(/歲$/, '') + ' 歲', d.gender !== '未設定' && d.gender, d.occupation].filter(Boolean).join('・') || '名字、頭像、年齡、職業';
+      case 'look': return one(d.appearance || d.outfit) || '還沒寫：外貌、穿搭、氣質';
+      case 'persona': return [one(d.intro, 18), d.tags.join('、'), d.mbti].filter(Boolean).join('・') || '還沒寫：人設簡介、性格標籤';
+      case 'life': return one(d.background) || '還沒寫：背景故事、人生時間軸、秘密';
+      case 'speech': L = d.examples.filter(function (x) { return (x.q || '').trim() && (x.a || '').trim(); }).length; return [d.style, d.callUser && '叫你「' + d.callUser + '」', d.catchphrases.length && '口頭禪 ' + d.catchphrases.length + ' 個', L && '對話範例 ' + L + ' 組'].filter(Boolean).join('・');
+      case 'rel': return [r.k === 'custom' ? one(d.relText, 16) || '自訂關係' : r.family ? '家人' + (d.relText ? '：' + one(d.relText, 12) : '') : r.n, '養成模式' + (d.growth ? '開' : '關'), d.circle.length && '身邊的人 ' + d.circle.length + ' 位'].filter(Boolean).join('・');
+      case 'habit': return d.interests.slice(0, 3).join('、') || '作息、喜歡與不喜歡、雷點';
+      case 'emo': return d.showMood ? '聊天室會顯示 TA 的心情' : '聊天室不顯示 TA 的心情';
+      case 'auto': return '主動傳訊息：' + (d.proactive === 'off' ? '關閉' : d.proactive === 'low' ? '偶爾' : d.proactive === 'custom' ? '每天最多 ' + d.cap + ' 次' : '一般');
+      case 'social': return [d.social.nick, d.social.id && '@' + d.social.id].filter(Boolean).join(' ') || '朋友圈的名字、帳號、簽名';
+      case 'world': return (C.WORLDS.filter(function (w) { return w[0] === d.world; })[0] || C.WORLDS[0])[1];
+      case 'ooc': L = d.rules.filter(function (x) { return String(x || '').trim(); }).length; return [d.opening.trim() ? '第一句話：' + one(d.opening, 12) : '沒有寫第一句話', L && '核心規則 ' + L + ' 條'].filter(Boolean).join('・');
+      default: return '';
+    }
+  }
+  var SEC_NAME = { persona: '人設與性格', ooc: '開場白與規則' };
+  function secTitle(x) { return SEC_NAME[x[0]] || x[1]; }
+  function voiceName(ch) {
+    var P = C.voicePick(), v = ch.data && ch.data.voice;
+    try { if (P && v) return P.label(v).name || '裝置的聲音'; } catch (e) { /* 用下面的說法 */ }
+    return v && v.voiceName ? v.voiceName : '裝置的聲音';
+  }
+  function chatSetSum(ch) {
+    var dt = ch.data || {};
+    return [dt.model && dt.model.model ? '指定了 AI 模型' : 'AI 模型用預設', '人設貼合：' + (dt.speech && dt.speech.fit === 'strict' ? '嚴格' : '標準'), '記得多少對話'].join('・');
+  }
+  function libCard(cs, E) {
+    var h = '<div class="cr-card ce-lib"><h3 class="ce-h">和角色庫的關係</h3>';
+    if (cs.lib === 'from') h += '<p>TA 是你從角色庫認識的。這裡改的只是你這台裝置上的這一份，原作者放在角色庫的那一份不會變，別人認識到的也還是原本的樣子。</p>';
+    else if (cs.lib === 'up') h += '<p>你把 TA 上傳到角色庫過。這裡改的只會存在你這台裝置上的這一份，<b>角色庫上的那一份不會自動跟著變</b>。想讓角色庫也換成新的內容，要到「我的上傳」按「編輯」重新送出。</p><button type="button" class="cr-btn ce-b" data-act="cs-lib" data-v="mine">到「我的上傳」更新</button>';
+    else if (cs.lib === 'none') h += '<p>這裡改的只會存在你這台裝置上的這一份。TA 現在沒有放進角色庫，只有你看得到。</p><button type="button" class="cr-btn ce-b" data-act="cs-lib" data-v="upload">把 TA 上傳到角色庫</button>';
+    else h += '<p>這裡改的只會存在你這台裝置上的這一份。如果你把 TA 上傳到角色庫過，角色庫上的那一份不會自動跟著變，要到「我的上傳」按「編輯」重新送出（要先登入）。</p><button type="button" class="cr-btn ce-b" data-act="cs-lib" data-v="mine">打開角色庫的「我的上傳」</button>';
+    return h + '</div>';
+  }
+  function renderSet() {
+    var cs = S.cs || {}, E = S.edit;
+    C.topBar(C.backBtn('返回'), '角色設定', '', '');
+    C.foot.innerHTML = '';
+    if (cs.st === 'loading' || (cs.st === 'ready' && !E)) { C.main.innerHTML = '<div><p class="cr-empty" role="status">正在讀 TA 的資料…</p></div>'; return; }
+    if (cs.st === 'gone') { C.main.innerHTML = '<div><p class="cr-empty">找不到這位角色，可能已經刪掉了。</p><div class="ce-acts"><button type="button" class="cr-btn ce-b" data-act="cslist">看我的角色</button></div></div>'; return; }
+    if (cs.st === 'error') { C.main.innerHTML = '<div><p class="cr-empty">讀不到這位角色的資料' + (cs.msg && !/^HTTP|offline/.test(cs.msg) ? '：' + esc(cs.msg) : '') + '。</p><div class="ce-acts"><button type="button" class="cr-btn ce-b" data-act="cset" data-id="' + esc(cs.id) + '">再試一次</button></div></div>'; return; }
+    var ch = E.ch, d = E.d, kind = E.locked ? (ch.kind === 'official' ? '內建角色' : '劇情角色') : cs.lib === 'from' ? '從角色庫認識的角色' : ch.kind === 'memorial' ? '你建立的紀念角色' : '你建立的角色';
+    var h = '<div class="ce-set">';
+    h += '<div class="ce-head">' + face({ avatar: d.avatar, name: d.name || ch.name }, 'av') + '<div class="tx"><b>' + esc(d.name || ch.name) + '</b><small>' + esc(kind) + '</small></div>' +
+      '<button type="button" class="cr-btn ce-b ce-chat" data-act="cs-chat">' + svg(IC.chat) + '去聊天</button></div>';
+    if (cs.flash) h += '<p class="ce-ok" role="status">' + svg(IC_SAVE) + '<span>' + esc(cs.flash) + '</span></p>';
+    if (E.locked) {
+      h += '<div class="cr-card ce-why"><h3 class="ce-h">為什麼這位不能改</h3><p>' + esc(ch.name) + ' 是' + (ch.kind === 'official' ? '內建' : '劇情裡的') + '角色。TA 的名字、人設和背景，跟主線劇情、其他角色之間的關係是連在一起的，版本更新時也會照原本的設定補上新內容；改了之後劇情和 TA 說的話會對不起來，所以這幾項不開放修改。</p>' +
+        '<p>想要一位可以隨便改的：把 TA 複製成你自己的角色，再改那一份。</p><button type="button" class="cr-btn p ce-b" data-act="cs-copy">' + svg(IC_COPY) + '複製成我的角色再改</button></div>';
+      h += '<h3 class="cr-sec">可以調整的</h3>' +
+        '<div class="cr-card"><label class="cr-f"><span>TA 怎麼叫你</span><input class="cr-in" data-x="cs-call" value="' + esc((ch.data.speech && ch.data.speech.callUser) || '') + '" placeholder="例如：你、你的名字、小名" maxlength="20" autocomplete="off"></label>' +
+        '<button type="button" class="cr-btn ce-b" style="width:100%;margin-top:10px" data-act="cs-call">儲存稱呼</button></div>';
+    } else {
+      if (E.dirty) h += '<div class="cr-card ce-dirty" role="status"><p><b>' + (E.resumed ? '上次改到一半，還沒儲存' : '有還沒儲存的修改') + '</b>' + (E.resumed ? '內容都幫你留著，可以接著改。' : '按「儲存修改」才會生效。') + '</p>' +
+        '<div class="ce-two"><button type="button" class="cr-btn ce-b" data-act="erevert">還原成上一次儲存的內容</button><button type="button" class="cr-btn p ce-b" data-act="esave"' + (S.busy === 'esave' ? ' disabled' : '') + '>' + (S.busy === 'esave' ? '<span class="spin"></span>儲存中…' : '儲存修改') + '</button></div></div>';
+      if (d.xMode === 'delta' && String(d.xKeep || '').trim()) h += '<p class="cr-note ce-left">TA 原本有一段補充設定，沒辦法拆回下面的欄位（MBTI、說話細節、對話範例這些會先顯示空白）。原文都還在、TA 照樣照著演；要改它，到「開場白與規則」最下面。</p>';
+    }
+    h += '<h3 class="cr-sec">' + (E.locked ? 'TA 的設定（只能看）' : 'TA 的設定') + '</h3><div class="ce-list">';
+    C.SECS.forEach(function (x) {
+      if (x[0] === 'voice' || x[0] === 'mem') return;
+      h += E.locked ? fixed(secTitle(x), sumOf(x[0], d)) : row('csec', secTitle(x), sumOf(x[0], d), { v: x[0] });
+    });
+    h += '</div>';
+    h += '<h3 class="cr-sec">在別的地方設定</h3><div class="ce-list">' +
+      row('cs-voice', '聲音與調聲', '現在：' + voiceName(ch)) +
+      row('cs-mem', '記憶', E.home && typeof E.home.memoryCount === 'number' ? 'TA 現在記得 ' + E.home.memoryCount + ' 件事' : 'TA 記得的事、眼中的你') +
+      row('cs-chatset', '聊天設定', chatSetSum(ch)) +
+      row('cs-look', '聊天背景與氣泡', '進聊天室後，按右上角的「快速美化」') + '</div>';
+    if (!E.locked) {
+      h += libCard(cs, E);
+      if (E.undo) h += '<div class="cr-card ce-undo"><h3 class="ce-h">上一次儲存</h3><p>' + esc(when(E.savedAt)) + ' 存的。如果改完覺得不對，可以回到那次儲存之前的內容。</p><button type="button" class="cr-btn ce-b" data-act="cs-undo">' + svg(IC_UNDO) + '回到這次儲存之前的內容</button></div>';
+    }
+    h += '<div class="cr-card ce-danger"><h3 class="ce-h">刪除角色</h3><p>把 ' + esc(ch.name) + ' 從你的手機移除。你和 TA 一對一的聊天記錄、TA 的記憶也會一起刪掉，救不回來。</p><button type="button" class="cr-btn ce-b ce-red" data-act="cs-del">' + svg(IC.trash) + '刪除這位角色</button></div>';
+    C.main.innerHTML = h + '</div>';
+  }
+  EXT.views.cset = renderSet;
+  EXT.back.cset = function () {
+    var cs = S.cs || {}, E = S.edit;
+    if (E && E.dirty) keepWip();
+    S.edit = null; S.d = null;
+    if (cs.from === 'list') { S.view = 'cslist'; loadList(); C.render(); return true; }
+    if (cs.from === 'done' && S.done) { S.view = 'done'; C.render(); return true; }
+    if (cs.from === 'history') { S.view = 'history'; C.render(); return true; }
+    S.view = 'entry'; C.render();
+    if (cs.from === 'ext') C.leave();
+    return true;
+  };
+
+  // ---------- 畫面：我的角色 ----------
+  function loadList() {
+    S.csl = S.csl || { st: 'loading', list: [] };
+    api('/api/characters').then(function (L) { S.csl = { st: 'ready', list: Array.isArray(L) ? L : [] }; if (S.view === 'cslist') C.render(); },
+      function () { S.csl = { st: 'error', list: [] }; if (S.view === 'cslist') C.render(); });
+  }
+  function renderList() {
+    var st = S.csl || { st: 'loading', list: [] };
+    C.topBar(C.backBtn('回到入口'), '我的角色', '', '');
+    C.foot.innerHTML = '';
+    if (st.st === 'loading') { C.main.innerHTML = '<div><p class="cr-empty" role="status">讀取中…</p></div>'; return; }
+    if (st.st === 'error') { C.main.innerHTML = '<div><p class="cr-empty">讀不到角色清單。</p><div class="ce-acts"><button type="button" class="cr-btn ce-b" data-act="cslist">再試一次</button></div></div>'; return; }
+    var mine = st.list.filter(isMine), off = st.list.filter(function (c) { return c.kind === 'official'; });
+    var li = function (c) { return '<button type="button" class="ce-row ce-who" data-act="cset" data-id="' + esc(c.id) + '" data-from="list">' + face(c, 'av') + '<span class="tx"><b>' + esc(c.name) + '</b><small>' + esc(clip(String((c.data && (c.data.occupation || c.data.persona)) || '').replace(/\s+/g, ' '), 24) || '角色設定') + '</small></span><em>角色設定</em><span class="chev" aria-hidden="true">' + svg(IC.next) + '</span></button>'; };
+    var h = '<div class="ce-set"><h3 class="cr-sec">你建立的角色</h3>' + (mine.length ? '<div class="ce-list">' + mine.map(li).join('') + '</div>' : '<p class="cr-note ce-left">還沒有自己建立的角色。回到上一頁，用「快速創建」或「詳細創建」做一位。</p>');
+    if (off.length) h += '<h3 class="cr-sec">內建角色</h3><p class="cr-note ce-left">內建角色的人設不能改，但可以複製成自己的角色再改。</p><div class="ce-list">' + off.map(li).join('') + '</div>';
+    C.main.innerHTML = h + '</div>';
+  }
+  EXT.views.cslist = renderList;
+  EXT.back.cslist = function () { S.view = 'entry'; C.render(); return true; };
+
+  // ---------- 表單（詳細創建那十四節）在「角色設定」裡不一樣的地方 ----------
+  function stateText(E) { return E.dirty ? '有還沒儲存的修改' : '已儲存，沒有新的修改'; }
+  EXT.editChrome = function () {
+    var E = S.edit, busy = S.busy === 'esave';
+    return {
+      sub: '角色設定',
+      state: stateText(E),
+      pill: '<button type="button" class="cr-pill p ce-pill" data-act="esave"' + (busy ? ' disabled' : '') + '>' + (busy ? '儲存中…' : '儲存') + '</button>',
+      after: function (k) {
+        if (k !== 'ooc' || S.d.xMode !== 'delta' || !(String(S.d.xKeep || '').trim() || String(E.base.xKeep || '').trim())) return '';
+        return '<div class="cr-card"><label class="cr-f"><span>原本的補充設定（原文）</span><textarea class="cr-in" data-f="xKeep" rows="6" maxlength="12000">' + esc(S.d.xKeep || '') + '</textarea>' +
+          '<p class="cr-hint">這是 TA 建立時就帶著的一段設定，沒辦法拆回上面的欄位，所以整段放在這裡。TA 聊天時會照著演；你在其他欄位新填的內容會接在它後面，兩邊不一樣時以新填的為準。</p></label></div>';
+      },
+      foot: function (prev, next) {
+        return '<div class="row">' +
+          (prev ? '<button type="button" class="cr-btn ce-b" data-act="sec" data-v="' + prev[0] + '">' + svg(IC.back) + '上一節</button>' : '<button type="button" class="cr-btn ce-b" data-act="back">' + svg(IC.back) + '角色設定</button>') +
+          (next ? '<button type="button" class="cr-btn ce-b" data-act="sec" data-v="' + next[0] + '">下一節' + svg(IC.next) + '</button>' : '') +
+          '<button type="button" class="cr-btn ce-b ai" data-act="ai" data-scope="sec"' + (S.busy === 'ai' ? ' disabled' : '') + '>' + (S.busy === 'ai' ? '<span class="spin"></span>' : svg(IC.spark)) + 'AI 補完</button></div>' +
+          '<div class="row"><button type="button" class="cr-btn ce-b ce-rev" data-act="erevert">還原成上一次儲存的內容</button>' +
+          '<button type="button" class="cr-btn p ce-b ce-save" data-act="esave"' + (busy ? ' disabled' : '') + '>' + (busy ? '<span class="spin"></span>儲存中…' : '儲存修改') + '</button></div>';
+      }
+    };
+  };
+  EXT.editSec = function (k) {
+    var E = S.edit;
+    if (k === 'voice') return '<div class="cr-card"><p class="ce-p">TA 的聲音在「聲音與通話」那一頁挑、在那裡調聲，改了馬上生效，不用回來這裡存。</p><div class="ce-list" style="margin-top:12px">' + row('cs-voice', '聲音與調聲', '現在：' + voiceName(E.ch)) + '</div></div>';
+    if (k === 'mem') return '<div class="cr-card"><p class="ce-p">建立時寫的核心記憶，已經放進 TA 的記憶裡了。要看、要改、要新增或刪掉，都到「記憶」那一頁，改了馬上生效。</p><div class="ce-list" style="margin-top:12px">' + row('cs-mem', '記憶', E.home && typeof E.home.memoryCount === 'number' ? 'TA 現在記得 ' + E.home.memoryCount + ' 件事' : 'TA 記得的事、眼中的你') + '</div></div>';
+    return null;
+  };
+  var wipT = 0;
+  function keepWip() {
+    var E = S.edit; if (!E || E.locked) return;
+    var rec = recOf(E.id) || { at: 0 };
+    if (E.dirty) rec.wip = slim(E.d); else delete rec.wip;
+    if (rec.d || rec.wip || rec.undo) putRec(E.id, rec); else putRec(E.id, null);
+  }
+  EXT.editDirty = function (now) {
+    var E = S.edit; if (!E) return;
+    var was = E.dirty;
+    E.dirty = snap(E.d) !== E.baseSnap;
+    if (S.cs) S.cs.flash = '';
+    var el = document.querySelector('#crroot [data-saved]'); if (el) el.textContent = stateText(E);
+    clearTimeout(wipT);
+    if (now) keepWip(); else wipT = setTimeout(keepWip, 600);
+    void was;
+  };
+  EXT.editBack = function () { S.view = 'cset'; C.render(); };
+  EXT.editClick = function (a, b) {
+    var E = S.edit, v = b.getAttribute('data-v');
+    if (a === 'rel' && S.view === 'adv') {
+      if (E.ch.data && E.ch.data.familyLock && v !== 'family') { C.toast('TA 是家人線的角色，建立之後就固定是親情，不能改成別的關係'); return true; }
+      if (!(E.ch.data && E.ch.data.familyLock) && v === 'family') { C.toast('家人線只能在建立角色的時候選（選了就不能改回來）。想要家人線，請重新建立一位'); return true; }
+    }
+    if (a === 'toQuick') { C.toast('角色設定用的是詳細的這一份表單'); return true; }
+    return false;
+  };
+
+  // ---------- 儲存、還原、回到上一次 ----------
+  function signal(id, del) { try { localStorage.setItem(REV, JSON.stringify({ id: id, t: Date.now(), del: !!del })); } catch (e) { /* 略過 */ } }
+  function applySaved(ch, undo, draft, msg) {
+    var E = S.edit, cs = S.cs, rec = { d: slim(draft), at: Date.now() };
+    if (undo) rec.undo = undo;
+    var kept = putRec(ch.id, rec);
+    signal(ch.id);
+    var home = E.home, conv = E.conv;
+    setup(ch, home); S.edit.conv = conv;
+    if (cs) cs.flash = msg + (kept ? '' : '（這台的空間不夠，沒辦法留「回到上一次」用的內容）');
+    S.busy = ''; S.view = 'cset'; C.render();
+    try { C.main.scrollTop = 0; } catch (e) { /* 略過 */ }
+    C.toast('已儲存');
+  }
+  function save() {
+    var E = S.edit;
+    if (!E || E.locked) return;
+    if (S.busy === 'avatar') { C.toast('頭像還在上傳，等一下下'); return; }
+    if (S.busy) return;
+    var d = E.d, err = withD(d, function () { return C.validate(Object.assign({}, d, { share: 'private' })); });
+    if (err) { C.toast(err.replace('（第一步或「基本資料」）', '（「基本資料」）')); if (!d.name.trim()) { d.sec = 'basic'; S.view = 'adv'; C.render(); } return; }
+    var next = payloadOf(d), patch = diff(E.baseP, next, E.ch);
+    if (!patch) {
+      if (snap(d) === E.baseSnap) { E.dirty = false; keepWip(); C.toast('沒有改到任何內容，不用儲存'); C.render(); return; }
+      // 改到的是只留在這份表單裡的項目（例如代表色）：角色本身沒變，把表單內容存起來就好
+      var r0 = recOf(E.id) || {}, r1 = { d: slim(d), at: r0.at || Date.now() }; if (r0.undo) r1.undo = r0.undo;
+      putRec(E.id, r1);
+      var h0 = E.home, c0 = E.conv; setup(E.ch, h0); S.edit.conv = c0;
+      if (S.cs) S.cs.flash = '已儲存。';
+      S.view = 'cset'; C.render(); C.toast('已儲存'); return;
+    }
+    S.busy = 'esave'; C.render();
+    var before = E.ch, undo = { at: Date.now(), d: slim(E.base), data: {} };
+    if (patch.name !== undefined) undo.name = before.name;
+    if (patch.avatar !== undefined) undo.avatar = before.avatar || null;
+    Object.keys(patch.data || {}).forEach(function (k) { undo.data[k] = before.data[k] === undefined ? null : before.data[k]; });
+    api('/api/characters/' + cid(E.id), { method: 'PUT', body: patch }).then(function (ch) {
+      if (!ch || !ch.id) throw new Error('沒有存成功');
+      if (S.edit !== E) return;
+      applySaved(ch, undo, d, '已儲存。TA 從下一句話開始就會照新的設定。');
+    }).catch(function (e) {
+      S.busy = ''; C.render();
+      C.toast('沒有存成功' + (e && e.message && !/^HTTP|offline/.test(e.message) ? '：' + e.message : '，等一下再試'));
+    });
+  }
+  EXT.editSave = save;
+  function revert() {
+    var E = S.edit; if (!E) return;
+    if (!E.dirty) { C.toast('現在就是上一次儲存的內容，沒有要還原的'); return; }
+    var sec = E.d.sec;
+    E.d = clone(E.base); E.d.id = E.base.id; E.d.sec = sec || 'basic';
+    S.d = E.d; E.dirty = false; E.resumed = false;
+    keepWip();
+    C.render();
+    C.toast('已還原成上一次儲存的內容');
+  }
+  function undoLast() {
+    var E = S.edit; if (!E || !E.undo || S.busy) return;
+    var u = E.undo, body = {};
+    if (u.name !== undefined) body.name = u.name;
+    if (u.avatar !== undefined) body.avatar = u.avatar;
+    if (u.data && Object.keys(u.data).length) body.data = u.data;
+    S.busy = 'esave'; C.closeSheet();
+    api('/api/characters/' + cid(E.id), { method: 'PUT', body: body }).then(function (ch) {
+      if (!ch || !ch.id) throw new Error('沒有成功');
+      if (S.edit !== E) return;
+      applySaved(ch, null, C.normalize(clone(u.d)), '已經回到那次儲存之前的內容。');
+    }).catch(function (e) {
+      S.busy = ''; C.render();
+      C.toast('沒有回復成功' + (e && e.message && !/^HTTP|offline/.test(e.message) ? '：' + e.message : '，等一下再試'));
+    });
+  }
+
+  // ---------- 刪除、複製 ----------
+  function askDelete() {
+    var E = S.edit; if (!E) return;
+    var n = esc(E.ch.name);
+    C.openSheet('<h3 id="sh-title">要刪除「' + n + '」嗎？</h3><p class="sub">刪掉就救不回來。</p>' +
+      '<div class="ce-sh"><b>會一起刪掉</b><ul><li>你和 ' + n + ' 一對一的聊天記錄（全部訊息）</li><li>' + n + ' 的記憶、好感度和關係進度</li><li>' + n + ' 寫給你的信、傳過的照片、收進摘句本的話</li><li>還沒傳出來的主動訊息、你們的約定</li></ul>' +
+      '<b>會留下來</b><ul><li>群聊：' + n + ' 會被移出群組，群裡以前的訊息都還在</li>' + (E.locked ? '<li>之後可以到角色庫再認識 ' + n + ' 一次，不過是從頭開始</li>' : '<li>如果上傳到角色庫過，角色庫上的那一份不會被刪（要刪請到角色庫的「我的上傳」）</li>') + '</ul></div>' +
+      '<div class="ce-two" style="margin-top:14px"><button type="button" class="cr-btn ce-b" data-act="cs-close">先不要</button><button type="button" class="cr-btn ce-b ce-red solid" data-act="cs-del-yes">刪除</button></div>', '[data-act="cs-close"]');
+  }
+  function doDelete(b) {
+    var E = S.edit; if (!E || S.busy) return;
+    S.busy = 'del'; b.disabled = true; b.textContent = '刪除中…';
+    api('/api/characters/' + cid(E.id), { method: 'DELETE' }).then(function () {
+      putRec(E.id, null);
+      var H = C.lsGet(C.HKEY, []); if (Array.isArray(H)) C.lsSet(C.HKEY, H.filter(function (x) { return x && x.id !== E.id; }));
+      signal(E.id, true);
+      S.busy = ''; C.closeSheet();
+      var name = E.ch.name; S.edit = null; S.d = null; S.done = null; S.cs = null;
+      S.view = 'cslist'; S.csl = null; loadList(); C.render();
+      C.toast('已刪除「' + name + '」');
+    }, function (e) {
+      S.busy = ''; b.disabled = false; b.textContent = '刪除';
+      C.toast('沒有刪成功' + (e && e.message && !/^HTTP|offline/.test(e.message) ? '：' + e.message : '，等一下再試'));
+    });
+  }
+  function askCopy() {
+    var E = S.edit; if (!E) return;
+    var n = esc(E.ch.name);
+    C.openSheet('<h3 id="sh-title">把「' + n + '」複製成我的角色？</h3><p class="sub">會多一位新的角色，人設跟 ' + n + ' 一樣，但每一項都可以改。</p>' +
+      '<div class="ce-sh"><ul><li>新的那一位會有自己的聊天室，從第一句話重新開始</li><li>你和原本的 ' + n + ' 的聊天記錄、記憶、好感度不會帶過去</li><li>原本的 ' + n + ' 不受影響，還是照官方的設定</li><li>新的那一位不會跟著主線劇情走</li></ul></div>' +
+      '<div class="ce-two" style="margin-top:14px"><button type="button" class="cr-btn ce-b" data-act="cs-close">先不要</button><button type="button" class="cr-btn p ce-b" data-act="cs-copy-yes">複製</button></div>', '[data-act="cs-close"]');
+  }
+  function doCopy(b) {
+    var E = S.edit; if (!E || S.busy) return;
+    S.busy = 'copy'; b.disabled = true; b.textContent = '複製中…';
+    var data = clone(E.ch.data || {}), name = clip(E.ch.name + '（我的版本）', 40);
+    api('/api/characters', { body: { name: name, kind: 'custom', avatar: E.ch.avatar || null, data: data } }).then(function (r) {
+      var ch = r && r.character;
+      if (!ch || !ch.id) throw new Error('沒有複製成功');
+      S.busy = ''; C.closeSheet(); signal(ch.id);
+      var from = (S.cs && S.cs.from) || 'ext';
+      openSet(ch.id, from === 'list' ? 'list' : from);
+      C.toast('複製好了：這一份每一項都可以改');
+    }).catch(function (e) {
+      S.busy = ''; b.disabled = false; b.textContent = '複製';
+      C.toast((e && e.message && !/^HTTP|offline/.test(e.message) ? e.message : '沒有複製成功，等一下再試'));
+    });
+  }
+  function saveCall(b) {
+    var E = S.edit, el = document.querySelector('#crroot [data-x="cs-call"]'); if (!E || !el || S.busy) return;
+    var v = clip(el.value, 20), sp = Object.assign({}, (E.ch.data && E.ch.data.speech) || {}, { callUser: v });
+    if (v === ((E.ch.data.speech && E.ch.data.speech.callUser) || '')) { C.toast('稱呼沒有變'); return; }
+    S.busy = 'call'; b.disabled = true;
+    api('/api/characters/' + cid(E.id), { method: 'PUT', body: { data: { speech: sp } } }).then(function (ch) {
+      S.busy = ''; b.disabled = false;
+      if (ch && ch.data) E.ch = ch;
+      signal(E.id);
+      C.toast(v ? '已儲存：TA 之後會叫你「' + v + '」' : '已儲存：TA 會照自己的習慣叫你');
+    }, function (e) { S.busy = ''; b.disabled = false; C.toast('沒有存成功' + (e && e.message && !/^HTTP|offline/.test(e.message) ? '：' + e.message : '，等一下再試')); });
+  }
+
+  // ---------- 連到別的設定頁 ----------
+  function go(page, b) { if (S.edit && S.edit.dirty) keepWip(); if (W && W.go) W.go(page, b); else location.href = page; }
+  function toChat(extra) {
+    var E = S.edit; if (!E) return;
+    if (E.dirty) keepWip();
+    var open = function (conv) {
+      if (!conv) { C.toast('找不到和 TA 的聊天室'); return; }
+      try { sessionStorage.setItem('wos.openConv', conv); localStorage.setItem('warmth.openConv', JSON.stringify(Object.assign({ id: conv, t: Date.now() }, extra || {}))); } catch (e) { /* 略過 */ }
+      if (W && W.go) W.go('Main'); else location.href = 'Main.dc.html';
+    };
+    if (E.conv) { open(E.conv); return; }
+    api('/api/characters/' + cid(E.id) + '/home').then(function (x) { E.conv = (x && x.conversationId) || ''; open(E.conv); }, function () { open(''); });
+  }
+
+  var A = EXT.acts;
+  A.cset = function (b) { var id = b.getAttribute('data-id'); if (id) openSet(id, b.getAttribute('data-from') || (S.view === 'done' ? 'done' : S.view === 'history' ? 'history' : S.view === 'cslist' ? 'list' : (S.cs && S.cs.from) || 'ext')); };
+  A.cslist = function () { S.edit = null; S.d = null; S.view = 'cslist'; S.csl = null; loadList(); C.render(); };
+  A.csec = function (b) { var E = S.edit; if (!E || E.locked) return; E.d.sec = b.getAttribute('data-v') || 'basic'; S.d = E.d; S.view = 'adv'; C.render(); };
+  A.esave = save;
+  A.erevert = revert;
+  A['cs-undo'] = function () {
+    var E = S.edit; if (!E || !E.undo) return;
+    C.openSheet('<h3 id="sh-title">回到這次儲存之前的內容？</h3><p class="sub">' + esc(when(E.savedAt)) + ' 那次儲存改到的項目，會變回改之前的樣子。' + (E.dirty ? '現在還沒儲存的修改也會一起放棄。' : '') + '</p>' +
+      '<div class="ce-two" style="margin-top:14px"><button type="button" class="cr-btn ce-b" data-act="cs-close">先不要</button><button type="button" class="cr-btn p ce-b" data-act="cs-undo-yes">回到之前的內容</button></div>', '[data-act="cs-close"]');
+  };
+  A['cs-undo-yes'] = undoLast;
+  A['cs-close'] = function () { C.closeSheet(); };
+  A['cs-del'] = askDelete;
+  A['cs-del-yes'] = doDelete;
+  A['cs-copy'] = askCopy;
+  A['cs-copy-yes'] = doCopy;
+  A['cs-call'] = saveCall;
+  A['cs-chat'] = function () { toChat(); };
+  A['cs-chatset'] = function () { toChat({ set: 1 }); };
+  A['cs-look'] = function () { toChat(); };
+  A['cs-voice'] = function (b) { var E = S.edit; if (E) go('Voice.html#c=' + cid(E.id), b); };
+  A['cs-mem'] = function (b) { var E = S.edit; if (!E) return; try { sessionStorage.setItem('warmth.memory.char', E.id); } catch (e) { /* 略過 */ } go('Memory.html', b); };
+  A['cs-lib'] = function (b) { go('Library.html#' + (b.getAttribute('data-v') === 'upload' ? 'upload' : 'mine'), b); };
+
+  // ---------- 從別的畫面進來（聊天室、角色庫） ----------
+  function pending() {
+    var o = null;
+    try { o = JSON.parse(sessionStorage.getItem(OPEN) || 'null'); sessionStorage.removeItem(OPEN); } catch (e) { o = null; }
+    if (!o || !o.id || Date.now() - (o.t || 0) > 120000) return false;
+    if (S.edit && S.edit.dirty) keepWip();
+    C.closeSheet();
+    openSet(String(o.id), 'ext');
+    return true;
+  }
+  // 從聲音、記憶那幾頁回來：值可能變了，重讀一次（還沒儲存的修改留著）
+  function refreshLive() {
+    var E = S.edit, cs = S.cs; if (!E || !cs || S.view !== 'cset' || S.busy) return;
+    Promise.all([api('/api/characters/' + cid(E.id)), api('/api/characters/' + cid(E.id) + '/home').catch(function () { return null; })]).then(function (r) {
+      if (S.edit !== E || S.cs !== cs || S.view !== 'cset') return;
+      E.ch = r[0]; if (r[1]) { E.home = r[1]; E.conv = r[1].conversationId || E.conv; }
+      C.render();
+    }, function (e) { if (e && e.status === 404 && S.cs === cs) { cs.st = 'gone'; S.edit = null; S.d = null; C.render(); } });
+  }
+  // wos:shown＝從收起來的狀態再打開；wos:uncovered＝蓋在上面的那一頁關掉了（例如從聊天室按「角色設定」回到這一頁）
+  ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { if (!pending()) refreshLive(); }); });
+  document.addEventListener('wos:hidden', function () { if (S.edit && S.edit.dirty) keepWip(); });
+  window.addEventListener('pagehide', function () { if (S.edit && S.edit.dirty) keepWip(); });
+  window.YWCharSet = { open: openSet, rebuild: rebuild, payloadOf: payloadOf, diff: diff };
+  pending();
+})();

@@ -1,0 +1,59 @@
+/* 角色設定（create-edit.js）：沿用角色創建的玻璃卡片；每一顆可以按的都至少 44px 高 */
+.ce-set { padding-bottom: 8px; }
+.ce-head { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 24px; background: var(--glass); box-shadow: var(--glass-sh); }
+.ce-head .av, .ce-who .av { width: 56px; height: 56px; flex: none; border-radius: 19px; background: rgba(255, 255, 255, .08) center / cover no-repeat; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900; }
+.ce-who .av { width: 46px; height: 46px; border-radius: 16px; font-size: 18px; }
+.ce-head .tx { flex: 1; min-width: 0; }
+.ce-head .tx b { display: block; font-size: 18px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ce-head .tx small { display: block; margin-top: 2px; font-size: 12px; color: var(--sub); }
+.cr-btn.ce-b { height: 46px; min-height: 44px; font-size: 13.5px; }
+.cr-btn.ce-chat { flex: none; padding: 0 16px; }
+.cr-pill.ce-pill { height: 44px; padding: 0 18px; border-radius: 22px; }
+.cr-pill.ce-pill[disabled] { opacity: .5; pointer-events: none; }
+
+.ce-list { display: flex; flex-direction: column; gap: 8px; }
+.ce-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 10px 12px 10px 16px; border-radius: 20px; text-align: left; background: var(--glass); box-shadow: var(--glass-sh); }
+.ce-row .tx { flex: 1; min-width: 0; }
+.ce-row b { display: block; font-size: 14.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ce-row small { display: block; margin-top: 2px; font-size: 12px; line-height: 17px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ce-row em { flex: none; font-style: normal; font-size: 12px; font-weight: 800; color: var(--acc); }
+.ce-row .chev, .ce-row .lk { flex: none; width: 18px; height: 18px; color: var(--sub); opacity: .8; }
+.ce-row .chev svg, .ce-row .lk svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ce-row.fix { background: rgba(255, 255, 255, .035); box-shadow: inset 0 0 0 1px rgba(196, 214, 255, .09); }
+.ce-row.ce-who { padding-left: 12px; }
+
+.ce-h { margin: 0 0 6px; font-size: 14.5px; font-weight: 900; }
+.ce-set .cr-card { margin-top: 12px; }
+.ce-set .cr-card p, .ce-p { margin: 0 0 10px; font-size: 13px; line-height: 20px; color: var(--sub); }
+.ce-set .cr-card p:last-child { margin-bottom: 0; }
+.ce-set .cr-card > .cr-btn { width: 100%; }
+.ce-p { margin: 0; }
+.ce-left { text-align: left; margin: 10px 6px 0; }
+.ce-ok { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; padding: 12px 14px; border-radius: 18px; font-size: 13px; line-height: 19px; font-weight: 700; color: var(--mint); background: rgba(127, 227, 189, .1); box-shadow: inset 0 0 0 1px rgba(127, 227, 189, .28); }
+.ce-ok svg { flex: none; width: 18px; height: 18px; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ce-dirty { box-shadow: var(--glass-sh), inset 0 0 0 1px rgba(255, 217, 138, .45); }
+.ce-dirty p b { display: block; color: var(--gold); font-size: 14px; }
+.ce-two { display: flex; gap: 8px; }
+.ce-two .cr-btn { flex: 1; }
+.ce-acts { display: flex; justify-content: center; margin: 18px 40px 0; }
+.ce-danger { margin-top: 22px !important; }
+.cr-btn.ce-red { color: #FFB3C1; box-shadow: inset 0 0 0 1px rgba(255, 150, 170, .35); }
+.cr-btn.ce-red.solid { color: #fff; background: #D9506B; box-shadow: none; }
+.ce-sh { margin: 4px 4px 0; font-size: 13px; line-height: 20px; color: var(--sub); }
+.ce-sh b { display: block; margin-top: 10px; color: var(--ink); font-size: 13.5px; }
+.ce-sh ul { margin: 4px 0 0; padding-left: 20px; }
+.ce-sh li { margin-top: 3px; }
+
+/* 表單底部：兩排，還原＋儲存 */
+.cr-foot .cr-btn.ce-rev { flex: 1.25; font-size: 12.5px; padding: 0 8px; }
+.cr-foot .cr-btn.ce-save { flex: 1; }
+@media (max-width: 340px) { .ce-two { flex-direction: column; } .ce-head { flex-wrap: wrap; } }
+
+/* 新外觀（淺色也要看得清楚）：顏色跟著外觀的「成功／提醒／危險」色走 */
+html.wk #crroot .ce-ok { color: var(--wk-ok); background: color-mix(in srgb, var(--wk-ok) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-ok) 30%, transparent); }
+html.wk #crroot .ce-dirty { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-warn) 45%, transparent); }
+html.wk #crroot .ce-dirty p b { color: var(--wk-warn); }
+html.wk #crroot .ce-row em { color: var(--wk-warn); }
+html.wk #crroot .cr-btn.ce-red { color: var(--wk-bad); background: var(--wk-bad-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-bad) 32%, transparent); }
+html.wk #crroot .cr-btn.ce-red.solid { color: #FFFFFF; background: var(--wk-bad); box-shadow: none; }
+html.wk #crroot .ce-row.fix { background: var(--wk-surface-2); box-shadow: none; }

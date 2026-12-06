@@ -182,3 +182,9 @@ html.wk #lbroot .lc-cover .lc-face img { position: static; width: 100%; height: 
 @media (min-width: 700px) {
   #lbroot .lc-up, #lbroot .lc-mine, #lbroot .lc-hero.sm { max-width: 640px; margin-left: auto; margin-right: auto; }
 }
+
+/* 角色設定的入口：已經認識的社群角色（檔案裡）、我的上傳（每一筆） */
+#lbroot .lc-csetbox { margin-top: 16px; }
+#lbroot .lc-csetbox .lb-btn { width: 100%; }
+#lbroot .lc-csetbox .lc-small { margin-top: 8px; }
+#lbroot .lc-iact button { min-height: 44px; }

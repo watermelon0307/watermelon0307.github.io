@@ -123,7 +123,7 @@
     return Promise.all([W.api('/api/characters'), W.api('/api/conversations').catch(function () { return []; })]).then(function (r) {
       var convs = Array.isArray(r[1]) ? r[1] : [], chars = Array.isArray(r[0]) ? r[0] : [], have = {}, saved = metStore(), keep = {};
       chars.forEach(function (ch) { have[ch.id] = ch; var src = ch.data && ch.data.communitySource; if (src && src.id && !saved[src.id]) saved[src.id] = { ch: ch.id, v: src.v || 1 }; });
-      C.met = {};
+      C.met = {}; C.have = have;
       Object.keys(saved).forEach(function (rid) {
         var m = saved[rid]; if (!m || !have[m.ch]) return;   // 你刪掉那位角色了：可以再認識一次
         var cv = convs.filter(function (c) { return c.type === 'direct' && Array.isArray(c.members) && c.members.length === 1 && c.members[0] === m.ch; })[0];
@@ -249,7 +249,10 @@
     var show = function (r) {
       if (C.cur !== row && C.cur !== r) return;
       C.cur = r;
+      var metR = C.met[r.id];
       var body = profileBody(r, {}) + (r.status && r.status !== 'approved' ? '<p class="lc-small lc-pad">' + ic('lock') + '這一筆還沒上架，只有你看得到。</p>' : '') +
+        // 已經認識的：你手機上那一份可以自己改（改的不會影響角色庫上的這一份）
+        (metR && metR.ch ? '<div class="lc-pad lc-csetbox"><button class="lb-btn" data-a="lc-cset" data-id="' + esc(metR.ch) + '">角色設定</button><p class="lc-small">改的是你手機上的這一份，角色庫上的這一份不會變。</p></div>' : '') +
         '<p class="lc-small lc-pad">' + ic('shield') + '這是玩家上傳、經過營運審核的角色，內容由上傳者提供。' + (isMine(r.id) ? '' : '<button class="lc-link" data-a="lc-report">檢舉這個角色</button>') + '</p>';
       LB().sheet(body, r.status && r.status !== 'approved' ? '' : footHtml(r), r.name + ' 的檔案');
       paintImgs();
@@ -376,6 +379,7 @@
       return '<article class="lc-item" data-id="' + esc(r.id) + '"><div class="lc-irow">' + face(r.avatar, r.name, 'sm') + '<div class="lc-iname"><b>' + esc(r.name) + '</b><small>第 ' + (r.version || 1) + ' 版・' + fmtDate(r.updated_at || r.created_at) + (r.status === 'approved' ? '・' + (r.likes || 0) + ' 喜歡・' + (r.adds || 0) + ' 人認識' : '') + '</small></div><span class="lc-st ' + s[1] + '">' + s[0] + '</span></div>' +
         '<p class="lc-ihint">' + esc(s[2]) + '</p>' + why +
         '<div class="lc-iact"><button data-a="lc-view" data-id="' + esc(r.id) + '">' + ic('eye') + '看看</button><button data-a="lc-edit" data-id="' + esc(r.id) + '">編輯</button>' +
+        (r.source_id && C.have && C.have[r.source_id] ? '<button data-a="lc-cset" data-id="' + esc(r.source_id) + '">角色設定</button>' : '') +
         (r.visibility === 'private' ? '<button data-a="lc-repub" data-id="' + esc(r.id) + '">重新上架</button>' : '<button data-a="lc-unpub" data-id="' + esc(r.id) + '">收回</button>') +
         '<button class="del" data-a="lc-del" data-id="' + esc(r.id) + '">刪除</button></div></article>';
     }).join('') + '</div>';
@@ -630,6 +634,7 @@
       case 'lc-open': openRow(id); break;
       case 'lc-add': addRow(b); break;
       case 'lc-chat': chatRow(); break;
+      case 'lc-cset': if (id && LB().openCharSet) LB().openCharSet(id); break;
       case 'lc-like': likeRow(b); break;
       case 'lc-report': openReport(); break;
       case 'lc-report-back': if (C.cur) openRow(C.cur.id, [C.cur]); break;

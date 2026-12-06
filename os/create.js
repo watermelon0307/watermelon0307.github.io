@@ -157,6 +157,8 @@
   function hasContent(d) { return !!(d.name || d.intro || d.occupation || d.tags.length || d.avatar || d.background || d.social.nick); }
   var saveT = 0;
   function saveDraft(now) {
+    // 角色設定（改已經建好的角色）：不存進「我的草稿」，交給 create-edit.js 記「還沒儲存」
+    if (S.edit) { if (EXT.editDirty) EXT.editDirty(now); return; }
     clearTimeout(saveT);
     var run = function () {
       var d = S.d;
@@ -507,6 +509,7 @@
       tile('scnew', IC.book, 'rgba(255,190,150,.8)', 'rgba(255,159,207,.75)', '新建劇本', '寫乙女設定與互動劇情') +
       tile('scimp', IC.up, 'rgba(255,159,207,.75)', 'rgba(194,176,255,.75)', '匯入劇本', 'JSON／PDF／Word／TXT 都行') +
       '</div>' +
+      (EXT.views.cslist ? '<button type="button" class="cr-way" data-act="cslist"><span class="ic" style="background:linear-gradient(140deg,rgba(127,227,214,.8),rgba(143,184,255,.8))">' + svg(IC.adv) + '</span><span class="tx"><b>我的角色・角色設定</b><small>改已經建好的角色：名字、頭像、人設、說話方式</small></span><span class="chev" aria-hidden="true">' + svg(IC.next) + '</span></button>' : '') +
       '<div class="cr-links"><button type="button" data-act="drafts">我的草稿' + (nd ? '<b>' + nd + '</b>' : '') + '</button><i></i><button type="button" data-act="scripts">我的劇本' + (ns ? '<b>' + ns + '</b>' : '') + '</button><i></i><button type="button" data-act="templates">角色模板</button><i></i><button type="button" data-act="history">創建紀錄' + (nh ? '<b>' + nh + '</b>' : '') + '</button></div>' +
       '<p class="cr-note">快速和詳細可以隨時切換，填好的內容都會留著；不需要的部分直接跳過也能建立。</p>' +
       (S.first ? '<button type="button" class="cr-quiet" data-act="noauto">之後打開手機時不要再自動跳出來</button>' : '') + '</div>';
@@ -553,7 +556,7 @@
         '<div class="cr-card">' + sec('朋友圈預覽') + socialCard(true) +
         '<div class="cr-post"><b>' + esc(d.social.nick || d.name || '角色') + '</b><div style="margin-top:4px;color:#C9D3EE">' + esc(d.social.sig || '今天也有好好生活。') + '</div><div class="ph" style="background:' + (THEME[d.social.theme] || THEMES[0]).bg + '"></div></div></div>' +
         shareCard() +
-        '<p class="cr-note">建好之後還能在聊天室改。想寫更多（人生時間軸、對話範例、自主行為、防 OOC…）可以 <button type="button" class="cr-quiet" style="display:inline;margin:0" data-act="toAdv">切到詳細創建</button>，內容都會帶過去。</p>';
+        '<p class="cr-note">建好之後還能改：在聊天室點 TA 的頭像 →「角色設定」。想寫更多（人生時間軸、對話範例、自主行為、防 OOC…）可以 <button type="button" class="cr-quiet" style="display:inline;margin:0" data-act="toAdv">切到詳細創建</button>，內容都會帶過去。</p>';
     }
     main.innerHTML = h + '</div>';
     var last = st === STEPS.length - 1, busyAI = S.busy === 'ai';
@@ -573,7 +576,7 @@
     switch (k) {
       case 'basic': return !!d.name.trim();
       case 'look': return !!(d.appearance || d.outfit);
-      case 'persona': return d.tags.length > 0 || !!d.mbti;
+      case 'persona': return d.tags.length > 0 || !!d.mbti || !!d.intro.trim();
       case 'life': return !!d.background.trim() || d.timeline.some(function (x) { return x.t.trim(); });
       case 'speech': return d.catchphrases.length > 0 || !!d.callUser || d.examples.length > 0;
       case 'voice': return !isAutoVoice(d) || !!(d.vt && Object.keys(d.vt).length);
@@ -587,19 +590,22 @@
     }
   }
   function renderAdv() {
-    var d = S.d, i = secIndex(d.sec), S0 = SECS[i];
-    topBar(backBtn('回到入口'), S0[1], 'CHARACTER STUDIO', '<button type="button" class="cr-pill p" data-act="create"' + (S.busy === 'create' ? ' disabled' : '') + '>' + (S.busy === 'create' ? '建立中…' : '建立') + '</button>');
+    var d = S.d, i = secIndex(d.sec), S0 = SECS[i], ED = S.edit && EXT.editChrome ? EXT.editChrome() : null;
+    if (ED) topBar(backBtn('回到角色設定'), S0[1], ED.sub, ED.pill);
+    else topBar(backBtn('回到入口'), S0[1], 'CHARACTER STUDIO', '<button type="button" class="cr-pill p" data-act="create"' + (S.busy === 'create' ? ' disabled' : '') + '>' + (S.busy === 'create' ? '建立中…' : '建立') + '</button>');
     var nav = document.createElement('nav');
     nav.className = 'cr-nav'; nav.setAttribute('aria-label', '分節');
     nav.innerHTML = SECS.map(function (x) { return '<button type="button" data-act="sec" data-v="' + x[0] + '" aria-current="' + (x[0] === d.sec) + '" class="' + (secDone(x[0]) ? 'done' : '') + '">' + x[1] + '</button>'; }).join('');
     root.insertBefore(nav, main.nextSibling);
     var cur = nav.querySelector('[aria-current="true"]');
     if (cur) { try { nav.scrollLeft = Math.max(0, cur.offsetLeft - 140); } catch (e) { /* 略過 */ } }
-    var h = '<div><div class="cr-step-h"><small>' + (i + 1) + ' / ' + SECS.length + '</small><h2>' + S0[1] + '</h2>' + '<p><span data-saved>' + (hasContent(d) ? '草稿已儲存' : '') + '</span></p></div>';
+    var h = '<div><div class="cr-step-h"><small>' + (i + 1) + ' / ' + SECS.length + '</small><h2>' + S0[1] + '</h2>' + '<p><span data-saved>' + (ED ? ED.state : hasContent(d) ? '草稿已儲存' : '') + '</span></p></div>';
     h += advSection(d.sec);
-    if (i === SECS.length - 1) h += shareCard();
+    if (ED && ED.after) h += ED.after(d.sec);
+    if (i === SECS.length - 1 && !ED) h += shareCard();
     main.innerHTML = h + '</div>';
     var nx = SECS[i + 1], busyAI = S.busy === 'ai';
+    if (ED) { foot.innerHTML = ED.foot(i > 0 ? SECS[i - 1] : null, nx || null); return; }
     foot.innerHTML = '<div class="row">' +
       (i > 0 ? '<button type="button" class="cr-btn sm" data-act="sec" data-v="' + SECS[i - 1][0] + '">' + svg(IC.back) + '上一節</button>' : '<button type="button" class="cr-btn sm" data-act="toQuick">' + svg(IC.quick) + '快速創建</button>') +
       '<button type="button" class="cr-btn sm ai" data-act="ai" data-scope="sec"' + (busyAI ? ' disabled' : '') + '>' + (busyAI ? '<span class="spin"></span>' : svg(IC.spark)) + 'AI 補完這一節</button>' +
@@ -623,6 +629,7 @@
   }
   function advSection(k) {
     var d = S.d, h = '';
+    if (S.edit && EXT.editSec) { var eh = EXT.editSec(k); if (typeof eh === 'string') return eh; }
     if (k === 'basic') {
       h += '<div class="cr-card">' + avatarBlock() + F('姓名', inp('name', '本名、假名都可以', { max: 40 }), { req: true }) +
         '<div class="cr-2">' + F('羅馬拼音／外文名', inp('roman', 'Asagiri Rin', { max: 40 })) + F('年齡', inp('age', '23', { max: 10, mode: 'numeric' })) + '</div>' +
@@ -637,7 +644,8 @@
         F('氣質', inp('aura', '清冷、可愛、文雅、神秘…', { max: 40 })) +
         F('慣性動作', inp('habit', '撥弄頭髮、托腮、轉筆…', { max: 60 })) + '</div>';
     } else if (k === 'persona') {
-      h += '<div class="cr-card">' + F('人格標籤', chipsMulti('tags', TAGS, 5), { div: true, em: '最多 5 個' }) +
+      h += '<div class="cr-card">' + F('角色簡介', area('intro', 'TA 是怎樣的人？個性、習慣、在意的事…（這一段就是 TA 的人設）', { rows: 4, max: 800 })) + '</div>' +
+        '<div class="cr-card">' + F('人格標籤', chipsMulti('tags', TAGS, 5), { div: true, em: '最多 5 個' }) +
         '<div class="cr-2">' + '<div class="cr-f"><span>MBTI</span>' + sel('mbti', MBTI) + '</div>' + F('反差', inp('contrast', '例：看起來冷，其實很怕寂寞', { max: 40 })) + '</div></div>' +
         '<div class="cr-card">' + sec('多維人格') + radar(d.dims) + DIMS.map(function (x) { return slider('dims.' + x[0], x[1], x[2], x[3], 0, 100, 1); }).join('') + '</div>' +
         '<div class="cr-card">' + sec('深層人格') + F('優點', inp('strengths', '擅長的事、正面特質', { max: 80 })) + F('缺點', inp('flaws', '固執、健忘、容易緊張…', { max: 80 })) +
@@ -703,7 +711,7 @@
     } else if (k === 'ooc') {
       h += '<div class="cr-card">' + sec('絕不會做的事') + listEd('neverDo', [['', '例如：絕不會對你說謊']], '新增一條', 3) + '</div>' +
         '<div class="cr-card">' + sec('核心規則') + '<p class="cr-hint" style="margin-top:-4px">最高優先、不能違背的人設規則，避免角色聊久了變成另一個人。</p>' + listEd('rules', [['', '例如：不管多累，回訊息都不會超過三句']], '新增一條規則', 10) + '</div>' +
-        '<div class="cr-card">' + F('TA 傳給你的第一句話', area('opening', '換行就是分開傳的訊息', { rows: 3, max: 300 })) + '</div>';
+        '<div class="cr-card">' + F('TA 傳給你的第一句話', area('opening', '換行就是分開傳的訊息', { rows: 3, max: 300 }), S.edit ? { hint: '建立時的第一句話已經傳出去了，那一則不會變。這裡改的，會用在把 TA 上傳到角色庫、或複製成新角色的時候。' } : undefined) + '</div>';
     }
     return h;
   }
@@ -799,6 +807,7 @@
     topBar(backBtn('回到入口'), '創建紀錄', 'HISTORY', '');
     main.innerHTML = '<div>' + (L.length ? L.map(function (x) {
       return '<div class="cr-row"><span class="av" data-img="' + esc(x.avatar || '') + '"><span class="mono">' + mono(x.name) + '</span></span><span class="tx"><b>' + esc(x.name) + '</b><small>' + esc((x.how || '建立') + ' · ' + ago(x.at)) + '</small></span>' +
+        (x.id && EXT.acts.cset ? '<button type="button" class="go" data-act="cset" data-id="' + esc(x.id) + '" aria-label="' + esc(x.name) + ' 的角色設定">' + svg(IC.adv) + '</button>' : '') +
         (x.conv ? '<button type="button" class="go" data-act="chat" data-conv="' + esc(x.conv) + '" aria-label="跟 ' + esc(x.name) + ' 聊天">' + svg(IC.chat) + '</button>' : '') + '</div>';
     }).join('') : '<p class="cr-empty">還沒有用這裡建立過角色。</p>') + '</div>';
     foot.innerHTML = '';
@@ -808,9 +817,11 @@
     topBar('<span style="width:42px;flex:none"></span>', '建立完成', 'WELCOME', '');
     main.innerHTML = '<div class="cr-done"><div class="av" data-img="' + esc(x.avatar || '') + '"><span class="mono">' + mono(x.name) + '</span></div><h2>' + esc(x.name) + ' 住進來了</h2>' +
       '<p>' + (x.opening ? 'TA 已經傳了第一句話給你。' : '去打個招呼吧。') + (x.growth === false ? '養成模式關著：通話、視訊都可以直接用。' : '關係會跟著你們的相處慢慢往前走。') + '</p>' +
+      (x.id && EXT.acts.cset ? '<p class="cr-note">之後想改名字、頭像、人設，按下面的「角色設定」；在聊天室點 TA 的頭像也找得到。</p>' : '') +
       (x.hist ? '<p class="cr-note">已經把 ' + x.hist + ' 則聊天記錄帶進你們的對話，TA 會接著聊下去。</p>' : x.histErr ? '<p class="cr-warn">' + esc(x.histErr) + '（角色已經建好）</p>' : '') +
       (x.share === 'wait' ? '<p class="cr-note">正在放進角色庫…</p>' : x.share === 'ok' ? '<p class="cr-note">已放進角色庫：其他玩家在聊天的「角色庫」看得到 TA。</p>' : x.share === 'fail' ? '<p class="cr-warn">' + esc(x.shareMsg) + '</p>' : '') +
       '<div style="display:flex;flex-direction:column;gap:10px;margin:30px 10px 0"><button type="button" class="cr-btn p" data-act="chat" data-conv="' + esc(x.conv || '') + '">' + svg(IC.chat) + '開始聊天</button>' +
+      (x.id && EXT.acts.cset ? '<button type="button" class="cr-btn" data-act="cset" data-id="' + esc(x.id) + '">' + svg(IC.adv) + '角色設定</button>' : '') +
       '<button type="button" class="cr-btn" data-act="again">' + svg(IC.plus) + '再建立一個角色</button><button type="button" class="cr-btn" data-act="home">' + svg(IC.home) + '回主畫面</button></div></div>';
     foot.innerHTML = '';
   }
@@ -1009,7 +1020,10 @@
     var mo = +m[1], da = +m[2];
     return mo >= 1 && mo <= 12 && da >= 1 && da <= 31 ? String(mo).padStart(2, '0') + '-' + String(da).padStart(2, '0') : undefined;
   }
-  function extra(d) {
+  var EXTRA_HEAD = '【角色詳細設定（創建時填寫）】';
+  function extra(d) { var L = extraList(d); return L.length ? EXTRA_HEAD + '\n' + L.join('\n') : ''; }
+  /** 一項一段（角色設定要比對「哪幾段改過」用） */
+  function extraList(d) {
     var L = [], add = function (t) { if (t) L.push(t); };
     add(d.roman && '外文名：' + d.roman);
     add([d.nationality && '國籍：' + d.nationality, d.species && d.species !== '人類' && '種族：' + d.species, d.emblem && '代表物：' + d.emblem].filter(Boolean).join('；'));
@@ -1030,7 +1044,7 @@
     add(acc.length && '社交帳號：' + acc.join('；'));
     var ru = d.rules.map(function (r) { return String(r || '').trim(); }).filter(Boolean);
     add(ru.length && '核心規則（最高優先，不能違背）：\n' + ru.map(function (r, i) { return (i + 1) + '. ' + r; }).join('\n'));
-    return L.length ? '【角色詳細設定（創建時填寫）】\n' + L.join('\n') : '';
+    return L;
   }
   function toPayload(d) {
     var rel = REL[d.rel] || REL.friend, tags = d.tags.slice(0, 5), dm = d.dims;
@@ -1085,6 +1099,7 @@
 
   // ---------- 建立 ----------
   function create() {
+    if (S.edit) { if (EXT.editSave) EXT.editSave(); return; }   // 角色設定：這顆鍵是「儲存修改」
     if (S.busy) { if (S.busy === 'avatar') toast('頭像還在上傳，等一下下'); return; }
     var d = S.d, err = validate(d);
     if (err) { toast(err); if (!d.name.trim()) { if (S.view === 'quick') d.step = 0; else d.sec = 'basic'; render(); } return; }
@@ -1108,7 +1123,8 @@
       lsSet(HKEY, H.slice(0, 50));
       dropDraft(d.id);
       try { localStorage.setItem('warmth.create.done', '1'); } catch (e) { /* 略過 */ }
-      S.done = { name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.share === 'public' ? 'wait' : '', hist: x.hist || 0, histErr: x.histErr || '' };
+      if (EXT.created) { try { EXT.created(x.ch, d); } catch (e) { /* 略過：沒記到建立時的內容，角色設定會從角色資料讀回來 */ } }
+      S.done = { id: x.ch.id, name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.share === 'public' ? 'wait' : '', hist: x.hist || 0, histErr: x.histErr || '' };
       S.busy = ''; S.view = 'done'; render();
       if (d.share === 'public') publishLib(d, p, S.done);
     }).catch(function (e) {
@@ -1325,6 +1341,7 @@
   function goBack() {
     if (VP() && VP().isOpen()) { VP().close(); return; }
     if (!sheet.hidden) { closeSheet(); return; }
+    if (S.edit && S.view === 'adv' && EXT.editBack) { EXT.editBack(); return; }
     if (S.view === 'quick' && S.d.step > 0) { S.d.step--; saveDraft(); render(); return; }
     if (S.view === 'quick' || S.view === 'adv') { saveDraft(true); S.view = 'entry'; render(); return; }
     if (S.view === 'entry' || S.view === 'done') { leave(); return; }
@@ -1346,6 +1363,7 @@
     var b = e.target.closest('[data-act]');
     if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return;
     var a = b.getAttribute('data-act'), f = b.getAttribute('data-f'), v = b.getAttribute('data-v'), d = S.d;
+    if (S.edit && EXT.editClick && EXT.editClick(a, b) === true) return;   // 角色設定裡不一樣的按鈕（家人線不能改、切到快速創建…）
     switch (a) {
       case 'back': goBack(); break;
       case 'later': try { sessionStorage.setItem('warmth.create.session', '1'); } catch (er) { /* 略過 */ } leave(); break;
@@ -1460,7 +1478,10 @@
     S: S, EXT: EXT, render: render, start: start, blank: blank, normalize: normalize, fromGen: fromGen, fromLines: fromLines, fromCard: fromCard,
     api: api, toast: toast, esc: esc, svg: svg, IC: IC, topBar: topBar, backBtn: backBtn, filePick: filePick, upload: upload, shrinkImg: shrinkImg,
     openChat: openChat, create: create, saveDraft: saveDraft, openSheet: openSheet, closeSheet: closeSheet, clip: clip, mono: mono, F: F, sec: sec,
-    main: main, foot: foot, RT: RT, REL: REL, RELS: RELS, TAGS: TAGS, WORLDS: WORLDS, lsGet: lsGet, lsSet: lsSet, paintImgs: paintImgs, imgURL: imgURL, HKEY: HKEY
+    main: main, foot: foot, RT: RT, REL: REL, RELS: RELS, TAGS: TAGS, WORLDS: WORLDS, lsGet: lsGet, lsSet: lsSet, paintImgs: paintImgs, imgURL: imgURL, HKEY: HKEY,
+    // 角色設定（create-edit.js）用
+    toPayload: toPayload, validate: validate, extraList: extraList, EXTRA_HEAD: EXTRA_HEAD, SECS: SECS, DIMS: DIMS, MOODS: MOODS, AUTO: AUTO, GENDERS: GENDERS, STYLES: STYLES,
+    goBack: goBack, leave: leave, chars: chars, ageNum: ageNum, voicePick: VP, hostFetch: hostFetch
   };
 
   // ---------- 開始 ----------

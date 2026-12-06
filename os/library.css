@@ -119,3 +119,18 @@
 .lb-toast { position: absolute; z-index: 40; left: 50%; bottom: 40px; transform: translate(-50%, 8px); max-width: 320px; width: max-content; padding: 11px 18px; border-radius: 20px; font-size: 13px; text-align: center; background: rgba(20, 28, 50, .95); box-shadow: inset 0 0 0 1px var(--line); opacity: 0; pointer-events: none; transition: opacity .3s, transform .4s var(--ease); }
 .lb-toast.on { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { #lbroot *, #lbroot *::before { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* 我的角色（自己建立的）：卡片下面多一顆「角色設定」；沒有頭像就顯示名字的最後一個字 */
+.lb-card.lb-mine { overflow: hidden; }
+.lb-minetop { display: flex; flex-direction: column; width: 100%; text-align: left; flex: 1; }
+.lb-mine .pic, .lb-minecover .pic { display: grid; place-items: center; background: linear-gradient(150deg, color-mix(in srgb, var(--c) 50%, #0C1122), color-mix(in srgb, var(--c) 16%, #0C1122)); }
+.lb-mine .pic { width: 100%; }
+.lb-mine .pic img, .lb-minecover .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.lb-mine .pic img[hidden], .lb-mine .mono[hidden], .lb-minecover .pic img[hidden], .lb-minecover .mono[hidden] { display: none; }
+.lb-mine .mono { font: 600 52px var(--serif); color: rgba(255, 255, 255, .82); }
+.lb-mineset { height: 44px; margin: 0 10px 10px; border-radius: 22px; font-size: 13px; font-weight: 600; letter-spacing: .08em; color: var(--ink); background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px var(--line); }
+.lb-minecover .pic { position: absolute; left: 22px; bottom: -40px; width: 112px; height: 112px; border-radius: 30px; overflow: hidden; box-shadow: 0 0 0 4px #0C1122, 0 0 0 5px color-mix(in srgb, var(--c) 60%, transparent), 0 20px 40px -16px #000; }
+.lb-minecover .pic img { position: absolute; left: 0; bottom: 0; border-radius: 0; box-shadow: none; }
+.lb-minecover .mono { font: 600 46px var(--serif); color: rgba(255, 255, 255, .85); }
+.lb-blk p.lb-minenote { font-size: 12.5px; color: var(--sub); }
+.lb-foot .lb-cset { padding: 0 14px; letter-spacing: .04em; white-space: nowrap; }
