@@ -670,4 +670,35 @@
   window.addEventListener('pagehide', function () { if (S.edit && S.edit.dirty) keepWip(); });
   window.YWCharSet = { open: openSet, rebuild: rebuild, payloadOf: payloadOf, diff: diff };
   pending();
+
+  // ---------- 補公開：選了公開的角色，沒有被收回就都放進角色庫 ----------
+  // 新建的角色預設就會公開；這裡補的是以前選了「公開／開放」、但還沒進角色庫的（沒登入、失敗過、舊版本）。
+  // 角色庫裡已經有這位（包含玩家自己下架的）就不動，所以玩家選了不公開或下架的一律尊重。每位只自動試一次。
+  function backfillPublic() {
+    var L = window.WarmthCharLib;
+    if (!L || !L.signedIn || !C.publishLib) return;
+    var TRY = 'warmth.char.pubtry', tried = C.lsGet(TRY, {}); if (!isObj(tried)) tried = {};
+    var recs = C.lsGet(SRC, {}); if (!isObj(recs)) return;
+    var ids = Object.keys(recs).filter(function (id) { var d = recs[id] && recs[id].d; return d && (d.pub === true || (d.pub === undefined && d.share === 'public')) && !tried[id]; });
+    if (!ids.length) return;
+    L.signedIn().then(function (on) {
+      if (!on) return null;
+      return L.mine().then(function (rows) {
+        var have = {}; (rows || []).forEach(function (r) { if (r.source_id) have[r.source_id] = 1; });
+        var todo = ids.filter(function (id) { return !have[id]; }), chain = Promise.resolve();
+        ids.forEach(function (id) { if (have[id]) tried[id] = 1; });
+        todo.slice(0, 5).forEach(function (id) {
+          chain = chain.then(function () {
+            tried[id] = 1; C.lsSet(TRY, tried);
+            return C.api('/api/characters/' + cid(id)).then(function (ch) {
+              if (!ch || ch.kind === 'official' || (ch.data && ch.data.communitySource)) return;
+              return new Promise(function (ok) { var done = {}; Object.defineProperty(done, 'share', { set: function () { ok(); } }); C.publishLib(C.normalize(clone(recs[id].d)), ch, done); setTimeout(ok, 20000); });
+            }).catch(function () { /* 這位下次不再自動試，玩家可以到角色庫手動上傳 */ });
+          });
+        });
+        return chain.then(function () { C.lsSet(TRY, tried); });
+      });
+    }).catch(function () { /* 沒網路或沒登入：下次打開再試 */ });
+  }
+  setTimeout(backfillPublic, 4000);
 })();
