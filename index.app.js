@@ -27143,7 +27143,13 @@ async function OJ(e, A, t, ywO) {
   ywO?.note && (g[g.length - 1] = { role: "user", content: g[g.length - 1].content + ywO.note });
   {
     const ywK = globalThis.ywCam;
-    ywK && ywK.on && !ywK.sees && ywK.id === A.id && ywK.track?.readyState !== "ended" && (g[g.length - 1] = { role: "user", content: g[g.length - 1].content + (globalThis.ywCamBlindNote || "\n（對方開著鏡頭，但你看不到畫面。不用主動提；對方問你看不看得到、看到什麼，就老實說你看不到，不要假裝看得到，也不要描述畫面。）") });
+    let ywSee = null;
+    try {
+      ywSee = ywCamFrame(e, A, ywK);
+    } catch {
+    }
+    if (ywSee) g[g.length - 1] = { role: "user", content: [{ type: "image", mime: ywSee.mime, data: ywSee.data }, { type: "text", text: g[g.length - 1].content + "\n（對方開著鏡頭，上面那張是對方這一刻的畫面。可以自然地提一句你看到的，不用每句都提；看不清楚就別亂猜。）" }] };
+    else ywK && ywK.on && !ywK.sees && ywK.id === A.id && ywK.track?.readyState !== "ended" && (g[g.length - 1] = { role: "user", content: g[g.length - 1].content + (globalThis.ywCamBlindNote || "\n（對方開著鏡頭，但你看不到畫面。不用主動提；對方問你看不看得到、看到什麼，就老實說你看不到，不要假裝看得到，也不要描述畫面。）") });
   }
   const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4), facts: QJ(e), careHints: CiA(e, i.id) });
   try {
@@ -27167,6 +27173,19 @@ async function OJ(e, A, t, ywO) {
     ywO && (ywO.err = 1);
     return B instanceof AJ ? ywNL.alt(i, "……我們聊點別的好不好", "refuse") : ywNL.alt(i, "喂？訊號好像不太好……", "signal");
   }
+}
+function ywCamFrame(e, A, K) {
+  if (!K || !K.on || K.id !== A.id || K.track?.readyState === "ended") return null;
+  if (!e.llm.get({ characterId: A.characterId }).vision) return null;
+  const v = document.querySelector("video.self-view");
+  if (!v || !v.videoWidth || v.readyState < 2 || v.hasAttribute("data-paused")) return null;
+  const k = Math.min(1, 512 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(v.videoWidth * k)), c.height = Math.max(1, Math.round(v.videoHeight * k));
+  const x = c.getContext("2d");
+  if (!x) return null;
+  x.drawImage(v, 0, 0, c.width, c.height);
+  const u = c.toDataURL("image/jpeg", 0.6), d = u.slice(u.indexOf(",") + 1);
+  return d.length > 500 ? { mime: "image/jpeg", data: d } : null;
 }
 function cv(e) {
   return `${String(Math.floor(e / 60)).padStart(2, "0")}:${String(e % 60).padStart(2, "0")}`;
