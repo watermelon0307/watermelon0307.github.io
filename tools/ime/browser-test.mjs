@@ -2,8 +2,9 @@
 /* 內建輸入法 · 在真的瀏覽器裡測（Playwright／Chromium）
    用法
      node tools/ime/browser-test.mjs                 全部跑一次
-     node tools/ime/browser-test.mjs --only messages,fail   只跑幾組（messages pages langs fail offline speed skins sysapi）
+     node tools/ime/browser-test.mjs --only messages,fail   只跑幾組（messages pages langs fail bigram offline speed skins sysapi）
      node tools/ime/browser-test.mjs --shots 資料夾   順便存截圖（390 寬、2 倍）
+     node tools/ime/browser-test.mjs --only speed --no-bigram   量速度時不載上下文詞組（比較「加之前／加之後」用）
    做的事：自己開一個只送本專案檔案的本機伺服器 → 用示範帳號進 App → 真的去按鍵盤上的鍵。
    手寫是用 tools/device-test/ime-lib.js 的合成筆跡，一筆一筆用滑鼠畫在手寫板上。
    引擎本身的正確率在 tools/device-test/ime-*.test.js（不用瀏覽器）；這裡只確認「接到四個頁面之後真的能用」。
@@ -21,6 +22,7 @@ const argv = process.argv.slice(2);
 const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : ''; };
 const ONLY = opt('--only') ? opt('--only').split(',') : null;
 const SHOTS = opt('--shots') ? resolve(opt('--shots')) : '';
+const NO_BIGRAM = argv.includes('--no-bigram');
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -107,6 +109,9 @@ const bar = (fr) => fr.evaluate(() => {
 const draft = (fr) => fr.evaluate(() => WarmthIME._comp.kbGet().t);
 const cfg = (fr) => fr.evaluate(() => WarmthIME._comp.state.kbc.ime);
 const ready = (fr, id) => fr.waitForFunction((id) => { const st = WarmthIME._comp.__ime; return st && st.ready[id]; }, id, { timeout: 30000 });
+const biState = (fr) => fr.evaluate(() => WarmthIME.bigramState());
+const wipe = (fr) => fr.evaluate(() => { const c = WarmthIME._comp; WarmthIME.select(c, c.state.kbc.ime.cur); c.kbPut('', 0); });   // 放棄組到一半的字、清空輸入框（不送出，所以也不會被「學習」記下來）
+const biOn = (fr) => fr.waitForFunction(() => WarmthIME.bigramState() === 'on', null, { timeout: 30000 });   // 上下文詞組（zh-bi.bin）在背景掛好了
 const longGlobe = async (fr) => { await tap(fr, 'globe', { delay: 650 }); await sleep(250); };
 const menuPick = async (fr, text) => { await fr.locator('#kbroot .kime-menu button', { hasText: text }).first().click(); await sleep(350); };
 async function use(fr, id) {   // 測試用：直接把六個輸入法都打開並切到 id
@@ -358,6 +363,94 @@ SUITES.fail = async () => {
   await ctx.close();
 };
 
+SUITES.bigram = async () => {
+  console.log('\n上下文詞組（zh-bi.bin）：背景下載、掛上去之後同音字照前後文選；下載不到就照舊');
+  // (1) 這個檔下載不到：打字不受影響（只看詞頻的結果）、不顯示錯誤；之後連得上了會自己再試
+  {
+    let mode = 'fail', hits = 0;
+    const { ctx, p, errs } = await open({ before: (ctx) => ctx.route('**/ime/data/zh-bi.bin*', (r) => { hits++; return mode === 'fail' ? r.abort('failed') : r.continue(); }) });
+    const fr = await messages(p);
+    await fr.evaluate(() => { WarmthIME.BI_RETRY_MS = 0; });
+    await use(fr, 'pinyin');
+    await fr.waitForFunction(() => WarmthIME.bigramState() !== 'none' && WarmthIME.bigramState() !== 'loading', null, { timeout: 15000 });
+    eq(await biState(fr), 'retry', '下載失敗：記下來，之後再試');
+    await type(fr, [...'tazaishuijiao']);
+    let b = await bar(fr);
+    eq(b.cands[0], '他再睡覺', '沒有上下文詞組：拼音照樣能打（只看詞頻的結果）');
+    ok(!b.msg, '候選列沒有錯誤訊息（這個檔是加分用的，沒有也不吵使用者）', b.msg);
+    await wipe(fr);
+    ok(['retry', 'off', 'loading'].includes(await biState(fr)), '還連不上：繼續當作沒有');
+    mode = 'ok';
+    const before = hits;
+    await type(fr, [...'ni']); await tap(fr, 'space');   // 隨便按幾個鍵：鍵盤重畫時會再試一次
+    let on = true; try { await biOn(fr); } catch (e) { on = false; }
+    ok(on && hits > before, '連得上之後自己重新下載、掛上去（不用使用者按什麼）', await biState(fr));
+    await wipe(fr);
+    await type(fr, [...'tazaishuijiao']);
+    eq((await bar(fr)).cands[0], '他在睡覺', '掛上之後：同一串拼音 → 他在睡覺');
+    await wipe(fr);
+    eq(errs, [], '過程中沒有程式錯誤');
+    await ctx.close();
+  }
+  // (2) 下載到的不是資料檔（例如被換成一頁 HTML）：不用它、不存它，打字照舊
+  {
+    const { ctx, p, errs } = await open({ before: (ctx) => ctx.route('**/ime/data/zh-bi.bin*', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<html>請先登入 Wi-Fi</html>' })) });
+    const fr = await messages(p);
+    await use(fr, 'pinyin');
+    await fr.waitForFunction(() => WarmthIME.bigramState() !== 'none' && WarmthIME.bigramState() !== 'loading', null, { timeout: 15000 });
+    ok(['retry', 'off'].includes(await biState(fr)), '內容不對：不掛', await biState(fr));
+    await type(fr, [...'nihao']);
+    eq((await bar(fr)).cands[0], '你好', '打字照舊');
+    await tap(fr, 'space'); await sleep(400);
+    const keys = await fr.evaluate(async () => (await (await caches.open('yw-ime-data')).keys()).map((k) => k.url.replace(/^.*\/os\//, 'os/')).sort());
+    eq(keys, ['os/ime/data/zh.bin?v=1'], '壞掉的那份沒有留在快取裡（下次會重新下載）');
+    eq(errs, [], '過程中沒有程式錯誤');
+    await ctx.close();
+  }
+  // (3) 正常：掛上之後，注音／拼音、剛送出的詞、輸入框裡游標前的字都算上下文
+  {
+    const { ctx, p, errs } = await open();
+    const fr = await messages(p);
+    await use(fr, 'pinyin'); await biOn(fr);
+    await type(fr, [...'tashuodetaikuaile']);
+    eq((await bar(fr)).cands[0], '他說得太快了', '拼音：tashuodetaikuaile → 他說得太快了');
+    await wipe(fr);
+    await type(fr, [...'dengyixia']); await tap(fr, 'space');
+    await type(fr, [...'zai']);
+    eq((await bar(fr)).cands[0], '再', '剛送出「等一下」：接著打 zai → 再');
+    await tap(fr, 'space');
+    eq(await draft(fr), '等一下再', '輸入框裡是 等一下再');
+    await fr.evaluate(() => { const c = WarmthIME._comp; c.kbPut('我今天會晚一點，你等一下', 12); });
+    await type(fr, [...'zai']);
+    eq((await bar(fr)).cands[0], '再', '輸入框裡本來就有字（游標前是「等一下」）：zai → 再');
+    await wipe(fr);
+    await fr.evaluate(() => { const c = WarmthIME._comp; c.kbPut('他跑', 2); });
+    await type(fr, [...'dekuai']);
+    eq((await bar(fr)).cands[0], '得快', '游標前是「跑」：dekuai → 得快');
+    await wipe(fr);
+    await fr.evaluate(() => { const c = WarmthIME._comp; c.kbPut('run', 3); });
+    await type(fr, [...'dekuai']);
+    eq((await bar(fr)).cands[0], '的快', '游標前是英文：不猜（跟沒有上下文一樣 → 的快）');
+    await wipe(fr);
+    await type(fr, [...'jintian']); await tap(fr, 'space');
+    const pred = (await bar(fr)).cands;
+    ok(pred.includes('晚上') && !pred.includes('安門'), '聯想詞：「今天」後面是 晚上、早上…（不是 安門）', pred);
+    await wipe(fr);
+    await use(fr, 'zhuyin');
+    await type(fr, ZY('ㄊㄚㄗㄞˋㄕㄨㄟˋㄐㄧㄠˋ'));
+    eq((await bar(fr)).cands[0], '他在睡覺', '注音：ㄊㄚㄗㄞˋㄕㄨㄟˋㄐㄧㄠˋ → 他在睡覺');
+    await wipe(fr);
+    await fr.evaluate(() => { const c = WarmthIME._comp; const ime = c.state.kbc.ime; c.kbCfg({ ime: Object.assign({}, ime, { script: 'hans' }) }); });
+    await sleep(300);
+    await use(fr, 'pinyin');
+    await type(fr, [...'tashuodetaikuaile']);
+    eq((await bar(fr)).cands[0], '他说得太快了', '簡體：他说得太快了');
+    await wipe(fr);
+    eq(errs, [], '過程中沒有程式錯誤');
+    await ctx.close();
+  }
+};
+
 SUITES.offline = async () => {
   console.log('\n用過一次之後離線');
   // (1) 資料檔：第二次不再碰網路（把資料檔的網路請求全部擋掉，還是能用）
@@ -366,17 +459,20 @@ SUITES.offline = async () => {
     const { ctx, p } = await open({ before: (ctx) => ctx.route('**/ime/data/*.bin*', (r) => { n++; return block ? r.abort('internetdisconnected') : r.continue(); }) });
     let fr = await messages(p);
     await use(fr, 'pinyin'); await use(fr, 'ja'); await use(fr, 'hand');
+    await biOn(fr);     // 上下文詞組是詞庫好了之後才在背景下載的：等它
     await sleep(800);   // 等資料寫進這台的快取
     const first = n; block = true;
     await boot(p); fr = await messages(p);
     await use(fr, 'pinyin'); await type(fr, [...'nihao']);
     eq((await bar(fr)).cands[0], '你好', '資料檔的網路全擋掉、重開 App：拼音照樣能用（資料來自這台的快取）');
     await tap(fr, 'space');
+    await biOn(fr); await type(fr, [...'tazaishuijiao']);
+    eq((await bar(fr)).cands[0], '他在睡覺', '同上：上下文詞組也是從快取來的'); await wipe(fr);
     await use(fr, 'ja'); await type(fr, [...'nihongo']); eq((await bar(fr)).cands[0], '日本語', '同上：日文'); await tap(fr, 'ret');
     await use(fr, 'hand'); await write(p, fr, '你', 5); await sleep(200); eq((await bar(fr)).cands[0], '你', '同上：手寫');
-    eq([first, n], [3, 3], '三份資料各只下載一次，第二次開沒有再發請求');
+    eq([first, n], [4, 4], '四份資料各只下載一次，第二次開沒有再發請求');
     const keys = await fr.evaluate(async () => (await (await caches.open('yw-ime-data')).keys()).map((k) => k.url.replace(/^.*\/os\//, 'os/')).sort());
-    eq(keys, ['os/ime/data/hw.bin?v=1', 'os/ime/data/ja.bin?v=1', 'os/ime/data/zh.bin?v=1'], '快取 yw-ime-data 裡就是這三個檔');
+    eq(keys, ['os/ime/data/hw.bin?v=1', 'os/ime/data/ja.bin?v=1', 'os/ime/data/zh-bi.bin?v=1', 'os/ime/data/zh.bin?v=1'], '快取 yw-ime-data 裡就是這四個檔');
     await ctx.close();
   }
   // (2) 整台斷網（有 service worker）：用過一次的頁面與輸入法都還能開
@@ -385,7 +481,7 @@ SUITES.offline = async () => {
     await p.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 30000 }).catch(() => {});
     await boot(p);   // 第二次載入才是由 service worker 經手（順便存檔）
     let fr = await messages(p);
-    await use(fr, 'pinyin'); await type(fr, [...'nihao']); await tap(fr, 'space'); await use(fr, 'hand'); await sleep(1500);
+    await use(fr, 'pinyin'); await type(fr, [...'nihao']); await tap(fr, 'space'); await use(fr, 'hand'); await biOn(fr); await sleep(1500);
     await ctx.setOffline(true);
     let opened = true;
     try { await boot(p); fr = await messages(p); } catch (e) { opened = false; note('斷網後重開失敗：' + String(e.message).slice(0, 160)); }
@@ -394,6 +490,8 @@ SUITES.offline = async () => {
       await use(fr, 'pinyin'); await type(fr, [...'wanan']);
       eq((await bar(fr)).cands[0], '晚安', '斷網：拼音能用');
       await tap(fr, 'space');
+      let on = true; try { await biOn(fr); } catch (e) { on = false; }
+      ok(on, '斷網：上下文詞組也在（用過一次就存在這台）', await biState(fr));
       await use(fr, 'hand'); await write(p, fr, '好', 9); await sleep(200);
       eq((await bar(fr)).cands[0], '好', '斷網：手寫能用');
       await fr.evaluate(() => { const c = WarmthIME._comp; WarmthIME.select(c, 'ja'); }); await sleep(1200);
@@ -405,9 +503,11 @@ SUITES.offline = async () => {
 
 SUITES.speed = async () => {
   console.log('\n速度：把 CPU 降速（模擬手機）之後，按一個鍵到候選字出來要多久');
-  const { ctx, p } = await open();
+  const { ctx, p } = await open({ before: (ctx) => (NO_BIGRAM ? ctx.route('**/ime/data/zh-bi.bin*', (r) => r.abort('failed')) : null) });
   const fr = await messages(p);
   const cdp = await ctx.newCDPSession(p);
+  await use(fr, 'pinyin');
+  if (NO_BIGRAM) note('--no-bigram：這次沒有載上下文詞組（只看詞頻）'); else { await biOn(fr); note('上下文詞組已經掛上（下面拼音、注音的數字是有它的）'); }
   const press = (keys) => fr.evaluate((keys) => {
     const out = [], rootEl = document.getElementById('kbroot');
     for (const t of keys) {
@@ -424,6 +524,7 @@ SUITES.speed = async () => {
   const stat = (a) => { const s = a.filter((x) => x >= 0).sort((x, y) => x - y); return { n: s.length, avg: s.reduce((x, y) => x + y, 0) / s.length, p95: s[Math.min(s.length - 1, Math.floor(s.length * 0.95))], max: s[s.length - 1] }; };
   const say = (x) => '平均 ' + x.avg.toFixed(1) + ' ms、95% 在 ' + x.p95.toFixed(1) + ' ms 內、最慢 ' + x.max.toFixed(1) + ' ms（' + x.n + ' 鍵）';
   const PY = [...'jintiantianqihenhao', 'SPACE', ...'womenyiqiquchifanba', 'SPACE', ...'nizaijiama', 'SPACE', ...'zhegedianyinghenhaokan', 'SPACE'];
+  const PY2 = [...'tashuodetaikuailewotingbudong', 'SPACE', ...'xiacizaiyuebamingtianwoyaojiaban', 'SPACE', ...'nizuodecaihenhaochiwohaixiangzaichiyiwan', 'SPACE'];   // 長句（25–40 個字母）：上下文詞組最花時間的情況
   const ZHU = [...'ㄨㄛˇㄒㄧㄤˇㄋㄧˇ', 'SPACE', ...'ㄐㄧㄣㄊㄧㄢㄏㄠˇㄌㄟˋ', 'SPACE', ...'ㄋㄧˇㄔㄈㄢˋㄌㄜ˙ㄇㄚ˙', 'SPACE'];
   const JA = [...'kyouhaiitenkidesune', 'SPACE', 'SPACE', ...'arigatougozaimasu', 'SPACE', ...'nihongowobenkyoushiteimasu', 'SPACE'];
   const KO = [...'ㅇㅏㄴㄴㅕㅇㅎㅏㅅㅔㅇㅛ', 'SPACE', ...'ㄱㅏㅁㅅㅏㅎㅏㅂㄴㅣㄷㅏ'];
@@ -432,7 +533,7 @@ SUITES.speed = async () => {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate });
     const row = {};
     await use(fr, 'en'); row.en = stat(await press(EN));
-    await use(fr, 'pinyin'); row.pinyin = stat(await press(PY));
+    await use(fr, 'pinyin'); row.pinyin = stat(await press(PY)); row.pinyinLong = stat(await press(PY2));
     await use(fr, 'zhuyin'); row.zhuyin = stat(await press(ZHU));
     await use(fr, 'ja'); row.ja = stat(await press(JA));
     await use(fr, 'ko'); row.ko = stat(await press(KO));
@@ -441,12 +542,36 @@ SUITES.speed = async () => {
     for (const [i, ch] of [...'你好我愛想謝電話學習龍鬱'].entries()) { await write(p, fr, ch, 30 + i, i % 2 === 1); await sleep(60); hw.push(await fr.evaluate(() => WarmthIME._comp.__ime.hw.ms)); await tap(fr, 'hwclr'); await sleep(40); }
     row.hand = stat(hw);
     console.log('  CPU ×' + rate + (rate === 1 ? '（這台機器原本的速度）' : ''));
-    for (const k of ['en', 'pinyin', 'zhuyin', 'ja', 'ko']) note('×' + rate + ' ' + k + '：' + say(row[k]));
+    for (const k of ['en', 'pinyin', 'pinyinLong', 'zhuyin', 'ja', 'ko']) note('×' + rate + ' ' + (k === 'pinyinLong' ? 'pinyin（長句）' : k) + '：' + say(row[k]));
     note('×' + rate + ' 手寫辨識一次：' + say(row.hand).replace('鍵', '個字'));
     if (rate === 4) {
-      ok(row.pinyin.p95 < 100 && row.zhuyin.p95 < 100 && row.ja.p95 < 100 && row.ko.p95 < 100, 'CPU 降到 1/4：按鍵到候選字，95% 在 100 ms 內');
+      ok(row.pinyin.p95 < 100 && row.pinyinLong.p95 < 100 && row.zhuyin.p95 < 100 && row.ja.p95 < 100 && row.ko.p95 < 100, 'CPU 降到 1/4：按鍵到候選字，95% 在 100 ms 內');
       ok(row.hand.max < 500, 'CPU 降到 1/4：手寫辨識一次不到 0.5 秒', row.hand);
     }
+  }
+  if (!NO_BIGRAM) {
+    /* 上下文詞組讓每一鍵多花多少：同一頁裡「關／開」輪流各量幾輪（這台機器當下忙不忙，兩邊都一樣，差距才看得準）。
+       量的時候把「學習」關掉，免得前一輪送出的詞影響後一輪。 */
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    await fr.evaluate(() => { const c = WarmthIME._comp; c.kbCfg({ learn: false }); });
+    const sw = (on) => fr.evaluate((on) => { const lex = WarmthIME._lex; if (!lex.__bi) lex.__bi = lex.bi; lex.bi = on ? lex.__bi : null; }, on);
+    const med = (a) => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; };
+    for (const [id, name, seq] of [['pinyin', '拼音', PY.concat(PY2)], ['zhuyin', '注音', ZHU]]) {
+      await use(fr, id);
+      const all = { off: [], on: [] }, avgs = { off: [], on: [] };
+      for (let r = 0; r < 6; r++) for (const mode of r % 2 ? ['on', 'off'] : ['off', 'on']) {
+        await sw(mode === 'on'); await wipe(fr);
+        const ms = (await press(seq)).filter((x) => x >= 0);
+        all[mode].push(...ms); avgs[mode].push(ms.reduce((x, y) => x + y, 0) / ms.length);
+      }
+      await sw(true);
+      const off = stat(all.off), on = stat(all.on), d = med(avgs.on) - med(avgs.off);
+      note('×4 ' + name + '，關掉上下文詞組：' + say(off));
+      note('×4 ' + name + '，打開上下文詞組：' + say(on));
+      note('×4 ' + name + '：每一鍵平均多 ' + d.toFixed(1) + ' ms（各 6 輪，取每輪平均的中位數相減）；95% 那一鍵 ' + (on.p95 - off.p95 >= 0 ? '多 ' : '少 ') + Math.abs(on.p95 - off.p95).toFixed(1) + ' ms');
+      ok(d < 5, 'CPU 降到 1/4：' + name + '加了上下文詞組，每一鍵平均多不到 5 ms', d);
+    }
+    await fr.evaluate(() => { const c = WarmthIME._comp; c.kbCfg({ learn: true }); });
   }
   // 第一次載入（解壓縮＋建索引）在降速下要多久：不含下載
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
@@ -455,6 +580,17 @@ SUITES.speed = async () => {
   for (const id of ['pinyin', 'ja', 'hand']) {
     const ms = await fr2.evaluate(async (id) => { const c = WarmthIME._comp; c.kbCfg({ ime: Object.assign({}, c.state.kbc.ime, { on: ['zhuyin', 'pinyin', 'hand', 'ja', 'ko', 'en'], cur: id }) }); const t0 = performance.now(); WarmthIME.select(c, id); while (!c.__ime.ready[id]) await new Promise((r) => setTimeout(r, 10)); return performance.now() - t0; }, id);
     note('×4 第一次切到 ' + id + '（本機讀檔＋解壓縮＋建索引，不含真的下載）：' + Math.round(ms) + ' ms');
+  }
+  if (!NO_BIGRAM) {
+    // 上下文詞組掛上去要多久（在背景做，不擋打字；這裡另外開一份詞庫量，才量得到每一步）
+    await biOn(fr2);
+    const bi = await fr2.evaluate(async () => {
+      const Z = window.WarmthIMEZh, lex = Z.open(await WarmthIME.fetchData('zh')), d = await WarmthIME.fetchData('zh-bi');
+      const t0 = performance.now(); const okay = lex.setBigram(d); const t1 = performance.now(); lex.ctxOf('我'); const t2 = performance.now(); lex.biRep(); const t3 = performance.now();
+      return { okay, attach: t1 - t0, text: t2 - t1, rep: t3 - t2 };
+    });
+    ok(bi.okay, '上下文詞組掛得上');
+    note('×4 上下文詞組：掛上去 ' + Math.round(bi.attach) + ' ms（一次做完）；「文字→詞」的索引總共 ' + Math.round(bi.text + bi.rep) + ' ms（實際在背景分成每段約 8 ms 做，這裡是一次做完的時間）');
   }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await ctx.close();
