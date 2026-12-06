@@ -5,22 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>餘溫 · 營運後台</title>
-<link rel="stylesheet" href="ops.css?v=20261215b">
+<link rel="stylesheet" href="ops.css?v=20261206k">
 </head>
 <body>
 <div id="op" class="op">
   <header class="op-top">
     <div><small>WARMTH OPS</small><b>營運後台</b></div>
-    <button type="button" class="op-ghost" data-o="logout" hidden>登出</button>
+    <div class="op-topr">
+      <button type="button" class="op-ghost" id="opfresh" data-o="refresh" hidden><i aria-hidden="true">↻</i><span>重新整理</span></button>
+      <button type="button" class="op-ghost" data-o="logout" hidden>登出</button>
+    </div>
   </header>
   <main id="opview"></main>
+  <noscript><p class="op-empty">這個後台要開啟瀏覽器的 JavaScript 才能用。</p></noscript>
   <div id="optoast" class="op-toast" role="status" aria-live="polite"></div>
 </div>
 <script src="../yowen-auth-config.js"></script>
 <script src="../os/market-settle.js?v=20261205r"></script>
-<script src="finance.js?v=20261205r"></script>
-<script src="visits.js?v=20261206a"></script>
-<script src="ops-lib.js?v=20261215a"></script>
-<script src="ops.js?v=20261215b"></script>
+<script src="finance.js?v=20261206k"></script>
+<script src="visits.js?v=20261206k"></script>
+<script src="ops-lib.js?v=20261206k"></script>
+<script src="ops.js?v=20261206k"></script>
 </body>
 </html>
