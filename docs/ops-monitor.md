@@ -93,3 +93,8 @@ chatMonitorNotice: false,
 3. 不用新的金鑰或設定；沿用 `WARMTH_ADMIN_TOKEN`。
 
 照 [docs/deploy/README.md](deploy/README.md) 第 4 步：「後端部署」先 dry-run、再 apply，`functions` 填 `llm`。
+
+## 存取紀錄開關（2026-12-27 起）
+- 內測期間預設**關**：營運查看、搜尋對話不留紀錄，也不用先填名字（`warmth_config.chat_audit = false`）。
+- 開關在後台「安全與權限」，或後端路由 `POST /admin/chat/audit {"on": true}`。
+- **正式上線或送商店審核前一定要打開**，同時把 `yowen-auth-config.js` 的 `chatMonitorNotice` 改成 `true`。

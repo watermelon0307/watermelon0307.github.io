@@ -1237,7 +1237,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (req.method === "GET") {
       if (path === "/admin/chats") return await opsDb(req, () => rpc("warmth_admin_chat_list", { p_filter: u.searchParams.get("filter") || "", p_q: (u.searchParams.get("q") || "").slice(0, 40), p_limit: intOf(u.searchParams.get("limit")) || 60, p_who: opsName(req) }).then((list) => ({ list })));
       if (path === "/admin/chats/counts") return await opsDb(req, () => rpc("warmth_admin_chat_counts", {}));
-      if (path === "/admin/chat") { if (!opsName(req)) return json(req, 400, { error: "要先填你的名字：每次查看對話都會記下是誰", code: "CHAT_WHO" }); return await opsDb(req, () => rpc("warmth_admin_chat_view", { p_id: intOf(u.searchParams.get("id")), p_who: opsName(req), p_after: intOf(u.searchParams.get("after")) })); }
+      // 要不要先填名字由資料庫決定（存取紀錄開著才要；內測預設關）
+      if (path === "/admin/chat/audit") return await opsDb(req, () => rpc("warmth_admin_chat_audit", { p_on: null }));
+      if (path === "/admin/chat") { return await opsDb(req, () => rpc("warmth_admin_chat_view", { p_id: intOf(u.searchParams.get("id")), p_who: opsName(req), p_after: intOf(u.searchParams.get("after")) })); }
       if (path === "/admin/chat/log") return await opsDb(req, () => rpc("warmth_admin_access_log", { p_limit: intOf(u.searchParams.get("limit")) || 100 }).then((list) => ({ list })));
       if (path === "/admin/gifts") return await opsDb(req, () => rpc("warmth_admin_gift_list", { p_limit: intOf(u.searchParams.get("limit")) || 50 }).then((list) => ({ list })));
       if (path === "/admin/ping") return json(req, 200, { ok: true, v: VERSION, pay: await payInfo().catch(() => null) });
@@ -1269,6 +1271,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       return await opsDb(req, () => rpc("warmth_admin_gift_create", { p_by: opsName(req), p_target: target, p_code: String(b.code || "").slice(0, 20), p_filter: filter, p_coins: Math.max(0, intOf(b.coins)),
         p_tier: tier || null, p_days: tier ? intOf(b.days) : null, p_pass: pass || null, p_message: String(b.message || "").trim().slice(0, 120), p_valid_days: intOf(b.valid_days) || 7 }));
     }
+    if (path === "/admin/chat/audit") return await opsDb(req, () => rpc("warmth_admin_chat_audit", { p_on: !!b.on }));
     if (path === "/admin/gifts/revoke") return await opsDb(req, () => rpc("warmth_admin_gift_revoke", { p_id: intOf(b.id) }));
     if (path === "/admin/grant") {
       const uid = await resolveUser(b); if (!uid) return json(req, 404, { error: "找不到這個帳號" });
