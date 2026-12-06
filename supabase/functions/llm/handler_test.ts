@@ -30,6 +30,7 @@ function setup(opts: { rpc?: Record<string, (a: any) => any>; tables?: Record<st
       const content = opts.reply ?? "嗨";
       return new Response(JSON.stringify({ choices: [{ message: { role: "assistant", content } }] }), { headers: { "content-type": "application/json" } });
     }
+    if (u.host === "api.elevenlabs.io") { calls.push({ fn: "eleven:" + u.pathname + u.search, args: { key: (init.headers || {})["xi-api-key"], body: init.body } }); return new Response(new Uint8Array([1, 2, 3, 4]), { headers: { "content-type": "audio/mpeg" } }); }
     return new Response("?", { status: 599 });
   }) as unknown as typeof fetch;
   const h = makeHandler({ get: (k: string) => env[k] }, fx);
@@ -115,6 +116,29 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
   assert.equal(r.status, 200);
   assert.equal(calls.filter((x) => x.fn === "warmth_consume2").length, 1);
   await r.text();
+}
+
+// 官方語音：登入的人不用自己的金鑰，後端代轉 ElevenLabs（只轉文字轉語音），每人每天有字數上限
+{
+  const { calls, call } = setup({ env: { WARMTH_ELEVEN_KEY: "k-eleven", WARMTH_VOICE_DAILY: "30" } });
+  const st: any = await (await call("GET", "/")).json();
+  assert.equal(st.voice, true);
+  const r = await call("POST", "/el/v1/text-to-speech/G1BBVoPgcaqt7sv34ZBL?output_format=mp3_44100_128", { text: "你今天又點了燕麥拿鐵。", model_id: "eleven_v3" });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("content-type"), "audio/mpeg");
+  assert.equal((await r.arrayBuffer()).byteLength, 4);
+  const e = calls.find((x) => x.fn.startsWith("eleven:"))!;
+  assert.equal(e.fn, "eleven:/v1/text-to-speech/G1BBVoPgcaqt7sv34ZBL?output_format=mp3_44100_128");
+  assert.equal(e.args.key, "k-eleven");                                   // 金鑰只在後端接上，不是 App 帶來的
+  assert.equal((await call("POST", "/el/v1/voices/add", { text: "x" })).status, 404);   // 只提供文字轉語音，不給複製聲音
+  const r2 = await call("POST", "/el/v1/text-to-speech/G1BBVoPgcaqt7sv34ZBL/with-timestamps", { text: "這一句字數很多，會超過今天的上限，所以要被擋下來。" });
+  assert.equal(r2.status, 402);                                           // 11 + 24 > 30
+  assert.equal(calls.filter((x) => x.fn.startsWith("eleven:")).length, 1);
+}
+{
+  const { call } = setup();
+  assert.equal(((await (await call("GET", "/")).json()) as any).voice, false);
+  assert.equal((await call("POST", "/el/v1/text-to-speech/G1BBVoPgcaqt7sv34ZBL", { text: "嗨" })).status, 503);
 }
 
 // 通話不能用額外對話包
