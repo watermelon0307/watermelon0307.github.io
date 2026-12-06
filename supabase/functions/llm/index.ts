@@ -241,7 +241,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const allowed = (o: string) => !!o && (origins().includes(o) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";
-    const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token, x-admin-name, x-warmth-device", "Access-Control-Expose-Headers": "x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost, x-warmth-len, x-warmth-rc, x-warmth-coins, x-warmth-src, x-warmth-pack, x-warmth-settle", "Access-Control-Max-Age": "86400" };
+    const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token, x-admin-name, x-warmth-device", "Access-Control-Expose-Headers": "x-warmth-voice-coins, x-warmth-voice-rc, x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost, x-warmth-len, x-warmth-rc, x-warmth-coins, x-warmth-src, x-warmth-pack, x-warmth-settle", "Access-Control-Max-Age": "86400" };
     if (allowed(o)) h["Access-Control-Allow-Origin"] = o;
     return h;
   }
@@ -466,7 +466,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       console.error("[llm] voice", r.status, t.slice(0, 200));
       return json(req, r.status === 429 ? 503 : 502, { error: "官方語音回應錯誤（" + r.status + "）" });
     }
-    return new Response(r.body, { status: 200, headers: { ...cors(req), "Content-Type": r.headers.get("content-type") || "audio/mpeg", "Cache-Control": "no-store", "x-warmth-voice-coins": String(Number(sp.coins)), "x-warmth-voice-left": String(Math.max(0, cap - used - n)) } });
+    return new Response(r.body, { status: 200, headers: { ...cors(req), "Content-Type": r.headers.get("content-type") || "audio/mpeg", "Cache-Control": "no-store", "x-warmth-voice-coins": String(Number(sp.coins)), "x-warmth-voice-rc": String(rc), "x-warmth-voice-left": String(Math.max(0, cap - used - n)) } });
   }
   function tooFast(uid: string) {
     const now = Date.now(), l = (burst.get(uid) || []).filter((t) => now - t < 60_000);

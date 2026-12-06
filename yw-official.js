@@ -86,6 +86,8 @@
       if (APIKEY) h.set('apikey', APIKEY);
       function send(ini) { return typeof input === 'string' ? nativeFetch(input, Object.assign({}, ini, { headers: h })) : nativeFetch(new Request(input, Object.assign({}, ini, { headers: h }))); }
       function handle(r, again) {
+        var vc = r.headers.get('x-warmth-voice-coins');
+        if (vc != null && vc !== '') { try { window.YWLen && window.YWLen.paid(+(r.headers.get('x-warmth-voice-rc') || 250), +vc); } catch (e) { /* 略過 */ } }   // 官方語音：這句扣了虹幣，更新餘額
         var used = r.headers.get('x-warmth-used');
         if (used != null) {
           var pk = r.headers.get('x-warmth-pack');
