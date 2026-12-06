@@ -82,7 +82,7 @@ jobs:
       - name: 資料庫遷移（${{ inputs.migrations }}）
         if: inputs.migrations != 'skip'
         run: |
-          supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+          supabase link --project-ref "$PROJECT_REF"
           if [ "$MIG" = "apply" ]; then
             supabase db push --yes --password "$SUPABASE_DB_PASSWORD"
             echo "✓ 遷移已套用" >> "$GITHUB_STEP_SUMMARY"
