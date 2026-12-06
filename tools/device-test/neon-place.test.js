@@ -178,6 +178,15 @@ module.exports = async function (t) {
     t.eq(R.state(c, D.OBJ['HM-001']).k, 'ready', '可使用：床鋪');
     t.eq(R.state(c, D.OBJ['HM-015']).k, 'lack', '缺少材料：空冰箱');
     t.eq(R.state(c, D.OBJ['HM-022']).label, '缺少材料（洗衣精）', '缺少材料：沒有洗衣精的洗衣機');
+    {
+      // 只缺霓幣：所有動作都不能做時，卡片不能顯示「可使用」
+      const Hc = fakeHost(win, { min: 600, day: 3, coin: 20 }), cc = ctxOf(Hc, x), lb = D.OBJ['AP-009'];
+      const sc = R.state(cc, lb);
+      t.ok(sc.k !== 'ready', '霓幣 20 NC：公共洗衣房不是「可使用」');
+      t.eq(sc.k, 'lack', '霓幣不夠：顯示缺少材料（灰色狀態）');
+      t.ok(/霓幣不夠/.test(sc.label), '狀態寫出霓幣不夠');
+      t.eq(R.state(ctxOf(fakeHost(win, { min: 600, day: 3, coin: 30 }), x), lb).k, 'ready', '剛好 30 NC：可使用');
+    }
     x.h.wash = { e: R.T(c.s) + 30, q: 2 };
     t.eq(R.state(c, D.OBJ['HM-022']).label, '使用中（還要 30 分）', '使用中：洗衣機在洗');
     x.h.wash.e = R.T(c.s) - 1;

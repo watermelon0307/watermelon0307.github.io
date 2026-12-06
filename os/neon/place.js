@@ -721,6 +721,11 @@
     if (cool.length && main.every(function (r) { return r.k === 'cool' || r.k === 'day' || r.k === 'cap'; })) return mk('cool', '還要 ' + Math.min.apply(null, cool.map(function (r) { return r.left; })) + ' 分');
     var lack = main.filter(function (r) { return r.k === 'lack'; })[0]; if (lack) return mk('lack', lack.why.replace(/^缺少材料：?/, ''));
     var role = main.filter(function (r) { return r.k === 'role' || r.k === 'locked'; })[0]; if (role) return mk('locked', role.why);
+    // 霓幣／行動力不夠：九種狀態裡最接近的是「缺少材料」
+    var coin = main.filter(function (r) { return r.k === 'coin' || r.k === 'ap'; })[0]; if (coin) return mk('lack', coin.why);
+    // 只要有可見的主要動作而且全部不能做，就不能顯示「可使用」
+    if (main.length) { var w0 = main[0]; return mk(w0.k === 'closed' || w0.k === 'time' || w0.k === 'late' ? 'closed' : w0.k === 'taken' ? 'taken' : w0.k === 'fix' ? 'fix' : 'cool', w0.why); }
+    if (ck.length) return mk('cool', ck[0].why);
     return mk('ready');
   };
   // 動作的副標：花多久、要多少錢／材料、會怎樣

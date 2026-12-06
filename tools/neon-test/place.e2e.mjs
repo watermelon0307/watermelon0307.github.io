@@ -37,6 +37,12 @@ await ctx.addInitScript(() => {
     sessionStorage.setItem('npl-e2e', '1');
     localStorage.setItem('warmth.neon.citizen', JSON.stringify({ v: 1, go: 1, name: '測試市民', gk: 'f', age: 22, dist: 'alley', car: 'busker', bg: 'warm', start: 'home' }));
   }
+  // 測試用：模擬「過了好幾天」——在新霓市載入前改存檔的天數與時間（只有測試腳本會這樣做，模組本身不碰存檔）
+  const pt = sessionStorage.getItem('npl-e2e-patch');
+  if (pt) {
+    sessionStorage.removeItem('npl-e2e-patch');
+    try { const sv = JSON.parse(localStorage.getItem('warmth.neon.save')); Object.assign(sv, JSON.parse(pt)); localStorage.setItem('warmth.neon.save', JSON.stringify(sv)); } catch (e) {}
+  }
 });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push(e.message));
@@ -283,6 +289,8 @@ try {
   await closeAll(); await act('我的家'); await chip('公寓大堂');
   ok(/霓幣不夠（要 30 NC）/.test(await card('AP-009').innerText()), '只剩 20 NC：公共洗衣房寫「霓幣不夠（要 30 NC）」');
   ok(await card('AP-009').locator('button.nui-row[disabled]', { hasText: '投 30 NC' }).count() === 1, '投幣按鈕變灰不能點');
+  eq(await stateOf('AP-009'), 'lack', '只剩 20 NC：洗衣房的卡片狀態不是「可使用」，而是缺少材料（霓幣不夠）');
+  await card('AP-009').scrollIntoViewIfNeeded();
   await shot('14-no-coin');
   await page.evaluate(() => NeonHost.apply({ coin: 5000 }, 'test'));
   await closeAll();
@@ -371,6 +379,33 @@ try {
   ok(s2.en < s.en, '照完成度扣精力');
   ok(!x.job.cur, '這班結算完了');
   await closeAll();
+
+  section('房租到期：第 27 天在管理處繳第 2 期');
+  x = await ext(); s = await snap();
+  eq(x.rent.p, 1, '還沒繳過第 2 期');
+  await page.evaluate(() => sessionStorage.setItem('npl-e2e-patch', JSON.stringify({ day: 27, min: 600 })));
+  await page.reload();
+  await page.waitForFunction(() => window.NeonHost, null, { timeout: 30000 }); await wait(800);
+  await page.getByText('繼續', { exact: false }).last().click();
+  await ready();
+  s = await snap();
+  eq([s.day, s.min], [27, 600], '時間到了第 27 天 10:00');
+  if (s.coin < 6000) { await page.evaluate((v) => NeonHost.apply({ coin: v }, 'test'), 6000 - s.coin); s = await snap(); }
+  await closeAll(); await act('我的家'); await chip('公寓大堂');
+  ok(/第 2 期/.test(await card('AP-005').innerText()), '管理處寫出第 2 期房租');
+  await shot('18-rent-due');
+  await cardAct('AP-005', '繳第 2 期房租 5000 NC');
+  s2 = await snap(); x = await ext();
+  eq([s.coin - s2.coin, x.rent.p], [5000, 2], '繳房租：扣 5000 NC，進度到第 2 期');
+  ok(await card('AP-005').locator('button.nui-row[disabled]', { hasText: '房租' }).count() >= 1, '繳完後同一期不能再繳（按鈕變灰）');
+  await shot('19-rent-paid');
+  await closeAll(); await wait(1200);
+  await page.reload();
+  await page.waitForFunction(() => window.NeonHost, null, { timeout: 30000 }); await wait(800);
+  await page.getByText('繼續', { exact: false }).last().click();
+  await ready();
+  x = await ext();
+  eq([x.rent.p, x.rent.log.length > 0], [2, true], '重新整理後房租進度與繳費紀錄還在');
 
   section('頁面沒有錯誤');
   eq(errors, [], '沒有 pageerror');
