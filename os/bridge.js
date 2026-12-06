@@ -5,6 +5,28 @@
    4. 按壓手感：可點的東西按下去微縮、放開彈回
    頁面自己的資料仍存在 localStorage 的 warmth.* 鍵；接上真資料的畫面由 adapters 負責
    單獨打開 os/Xxx.dc.html（沒有外層 App）時，WOS.live 為 false，畫面照原型模式運作，連結照常跳頁。 */
+/* 保護 React 畫面：瀏覽器的「翻譯網頁」、外掛、或其他小工具如果把 React 管的文字或節點換掉，
+   React 重畫時會出現「Failed to execute 'removeChild' on 'Node'」紅字、整頁停住。
+   這裡讓 removeChild／insertBefore 遇到「那個節點已經不在這裡」時略過（只在主控台留一句），不讓整頁壞掉。 */
+(function () {
+  if (typeof Node !== 'function' || !Node.prototype || Node.prototype.__ywGuard) return;
+  var P = Node.prototype, rm = P.removeChild, ins = P.insertBefore;
+  P.__ywGuard = true;
+  P.removeChild = function (child) {
+    if (child && child.parentNode !== this) {
+      try { console.warn('[畫面保護] 要移除的節點已經不在原處，略過'); } catch (e) { /* 略過 */ }
+      return child;
+    }
+    return rm.apply(this, arguments);
+  };
+  P.insertBefore = function (node, ref) {
+    if (ref && ref.parentNode !== this) {
+      try { console.warn('[畫面保護] 插入位置的節點已經不在原處，改放到最後'); } catch (e) { /* 略過 */ }
+      return P.appendChild.call(this, node);
+    }
+    return ins.apply(this, arguments);
+  };
+})();
 (function () {
   'use strict';
   // 外殼（index.html 的 warmth-os.js）還是舊版、這個畫面卻是剛從網路拿的新版：整個 App 重新整理一次。
