@@ -35242,7 +35242,7 @@ weA("news", (e, A, t) => {
 function oGA(e, A = {}) {
   const t = new dCA(A.dbFile ?? Xs.join(e.dataDir, "yuwen.db")), i = kD.fromEnvOrFile(e.appSecret, e.dataDir), n = { db: t, box: i, llm: new LdA(t, e, i), bus: new RdA(), push: A.push === false ? null : new xdA(t, e.vapidSubject), cfg: e, data: shA(), now: A.now ?? (() => /* @__PURE__ */ new Date()), rand: A.rand ?? Math.random }, s = new UxA(e, () => {
     const I = t.getSetting("voice_keys", {}), C = n.llm.configs().find((B) => B.kind === "openai" && /openai\.com/.test(B.baseUrl));
-    return { elevenlabsKey: i.decrypt(I.elevenlabsKey) || e.tts.elevenlabsKey, fishKey: i.decrypt(I.fishKey) || e.tts.fishKey, openaiKey: C?.apiKey || e.llm.openaiKey, openaiBaseUrl: C?.baseUrl || e.llm.openaiBaseUrl, openaiTtsModel: e.tts.openaiTtsModel };
+    return { elevenlabsKey: i.decrypt(I.elevenlabsKey) || e.tts.elevenlabsKey || (globalThis.YWOfficial?.voiceOn?.() ? "warmth-official" : ""), fishKey: i.decrypt(I.fishKey) || e.tts.fishKey, openaiKey: C?.apiKey || e.llm.openaiKey, openaiBaseUrl: C?.baseUrl || e.llm.openaiBaseUrl, openaiTtsModel: e.tts.openaiTtsModel };
   });
   Vi.onUserReplied = KeA, Vi.onUserText = (I, C, B, c) => {
     try {

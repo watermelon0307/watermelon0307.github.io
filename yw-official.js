@@ -65,7 +65,19 @@
     });
     return new Response(r.body.pipeThrough(ts), { status: r.status, statusText: r.statusText, headers: r.headers });
   }
+  // 官方語音：App 用佔位金鑰 warmth-official 打 ElevenLabs 時，改送到官方後端（真正的金鑰在後端），身分照樣補上登入憑證
+  var EL = 'https://api.elevenlabs.io/';
+  function elOfficial(input, init) {
+    if (typeof input !== 'string' || input.indexOf(EL) !== 0 || !init || !init.headers) return null;
+    var h = new Headers(init.headers);
+    if (h.get('xi-api-key') !== 'warmth-official' || !BASE) return null;
+    h['delete']('xi-api-key');
+    return { url: BASE + '/el/' + input.slice(EL.length), init: Object.assign({}, init, { headers: h }) };
+  }
+  function voiceOn() { return !!(BASE && storedToken() && state.ready && state.ready.voice); }
   window.fetch = function (input, init) {
+    var elo = elOfficial(input, init);
+    if (elo) { input = elo.url; init = elo.init; }
     var url = typeof input === 'string' ? input : (input && input.url) || '';
     if (!is(url)) return nativeFetch(input, init);
     return token().then(function (t) {
@@ -171,6 +183,7 @@
     }).then(function (id) { try { localStorage.setItem('warmth.ai.rev', String(Date.now())); } catch (e) { /* 略過 */ } return id; });
   }
   setTimeout(autoProvide, 5000);
+  setTimeout(function () { status(); }, 1500);
   setInterval(autoProvide, 20000);
   window.addEventListener('storage', function (e) { if (e && e.key === 'yowen_supabase_auth_v1') setTimeout(autoProvide, 500); });
 
@@ -188,7 +201,7 @@
   })();
 
   window.YWOfficial = {
-    base: BASE, v1: BASE ? BASE + '/v1' : '', provider: PROV, is: is, status: status, quota: quota, plans: plans,
+    base: BASE, v1: BASE ? BASE + '/v1' : '', provider: PROV, is: is, status: status, voiceOn: voiceOn, quota: quota, plans: plans,
     order: function (kind, sku, channel, mobile) { return api('/order', { body: { kind: kind, sku: sku, channel: channel || '', mobile: !!mobile } }); },
     claim: function (code, payer) { return api('/order/claim', { body: { code: code, payer: payer || '' } }); },
     check: function (code) { return api('/order/check', { body: { code: code } }); },
