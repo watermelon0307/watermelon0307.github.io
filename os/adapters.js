@@ -887,16 +887,16 @@
         if (e && e.name === 'NotAllowedError') { inst.setState({ playing: false }); W.toast('按一下播放鍵開始'); }
       });
     }
-    var skipAt = [], fixT = 0;
+    var fixT = 0;
     function recover(so, why) {   // 重新拿一次播放地址，從剛剛的位置接著播（一次比一次等久一點，不要連續猛打伺服器）
       if (fixT) return;
       if (fixFor !== so.ncm) { fixFor = so.ncm; fixes = 0; }
       if (++fixes > 3) {
-        fixes = 0;
-        // 換歌也有上限：一分鐘內已經因為放不出來換過 2 首，就停下來，不再一路自動切歌（多半是網路或音樂伺服器的問題）
-        var now = Date.now(); skipAt = skipAt.filter(function (t) { return now - t < 60000; });
-        if (skipAt.length >= 2) { skipAt = []; auFor = 0; try { AU.pause(); } catch (e) { /* 略過 */ } inst.setState({ playing: false }); W.toast('連續幾首都放不出來，可能是網路或音樂伺服器忙：等一下再按播放'); return; }
-        skipAt.push(now); W.toast('這首一直卡住，先換下一首'); inst.onEnd(); return;
+        // 重試幾次還是放不出來：停在這首、告訴使用者，不自動切歌（要換歌讓使用者自己按）
+        fixes = 0; auFor = 0; try { AU.pause(); } catch (e) { /* 略過 */ }
+        inst.setState({ playing: false });
+        W.toast('這首一直放不出來（網路或音樂伺服器有點慢）：可以再按一次播放，或按下一首換歌');
+        return;
       }
       var at = Math.max(0, inst.state.pos - 1);
       auFor = 0; try { AU.pause(); } catch (e) { /* 略過 */ }
@@ -939,10 +939,10 @@
         if (AU.paused && Date.now() - urlAt > 15 * 60 * 1000) { recover(so, 'expired'); return; }   // 暫停太久，地址過期了：先換新的再播
         if (expPos !== null && Math.abs(st.pos - expPos) > 1.2) { try { AU.currentTime = st.pos; } catch (e) { /* 略過 */ } }   // 使用者拖了進度條
         if (AU.paused && !AU.ended) tryPlay();
-        if (AU.readyState < 3 || AU.paused) {   // 緩衝中：不往前走；卡超過 8 秒就重新接
+        if (AU.readyState < 3 || AU.paused) {   // 緩衝中：不往前走；卡超過 15 秒就重新接
           expPos = st.pos;
           if (AU.ended) return;
-          if (!stallSince) stallSince = Date.now(); else if (Date.now() - stallSince > 8000) recover(so, 'stall');
+          if (!stallSince) stallSince = Date.now(); else if (Date.now() - stallSince > 15000) recover(so, 'stall');
           return;
         }
         stallSince = 0;
