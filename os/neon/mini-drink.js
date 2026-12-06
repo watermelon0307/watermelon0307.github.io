@@ -361,11 +361,7 @@
           P.appendChild(K.el('div', { class: 'nui-row', style: { cursor: 'default' } }, [K.el('span', { class: 'rt' }, [K.el('b', { text: it.n + ' ×' + snap.inv[id] }), K.el('span', { text: fxText(u) })]), b]));
         });
       }
-      var favs = K.load(H).d.filter(function (d) { return d.f && d.c; }).slice(-6).reverse();
-      if (favs.length && !order) {
-        P.appendChild(K.sec('收藏的配方'));
-        favs.forEach(function (d) { P.appendChild(UI.row({ title: d.n, sub: '照這份配方再調一杯（倒和搖還是要自己來）', run: function () { usePreset(d.c); } })); });
-      }
+      if (!order) P.appendChild(K.favSection({ H: H, kind: 'd', snap: snap, label: '收藏的配方', unit: '配方', useSub: '照這份配方再調一杯（倒和搖還是要自己來）', onUse: usePreset, say: G.say, onChange: function () { refreshSnap(); renderPanel(); } }));
     }
     function usePreset(c) {
       if (!c || !BASES[c.base]) return;
@@ -442,8 +438,9 @@
       P.appendChild(K.el('div', { class: 'nm-score' }, [K.el('b', { text: String(Rr.total) }), K.el('span', { text: '分' + (Rr.sc.star ? '・招牌等級' : '') + '・喝下去 ' + fxText(Rr.use) })]));
       P.appendChild(UI.bar(Rr.total));
       if (Rr.m) P.appendChild(K.cmpLine(Rr.m));
-      var already = hasRecipe(Rr);
-      P.appendChild(K.el('div', { style: { marginTop: '12px' } }, [K.opt({ k: 'fav', title: already ? '已收藏這份配方' : S.fav ? '✓ 同時收藏配方' : '同時收藏配方', sub: already ? '在收藏裡' : '放進收藏，之後可以照著調', on: S.fav || already, dis: already, why: '在收藏裡', run: function () { S.fav = !S.fav; renderPanel(); } })]));
+      var already = hasRecipe(Rr), full = !already && K.favFull(snap, 'd');
+      if (full) S.fav = false;
+      P.appendChild(K.el('div', { style: { marginTop: '12px' } }, [K.opt({ k: 'fav', title: already ? '已收藏這份配方' : S.fav ? '✓ 同時收藏配方' : '同時收藏配方', sub: already ? '在收藏裡' : '放進收藏，之後可以照著調（最多 ' + K.FAVCAP + ' 份）', on: S.fav || already, dis: already || full, why: already ? '在收藏裡' : K.FULLWHY, run: function () { S.fav = !S.fav; renderPanel(); } })]));
       var acts = K.el('div', { class: 'nm-acts' }), list = [];
       if (order) list.push(['deliver', '交給客人', true]);
       if (supply !== 'shop') { list.push(['eat', '喝掉', !order]); list.push(['bag', '放進背包', false]); }
@@ -476,11 +473,13 @@
       if (act === 'eat') P.appendChild(UI.p(fxText(Rr.use)));
       var box = K.el('div', { class: 'nm-acts' });
       if (!hasRecipe(Rr)) {
+        var fFull = K.favFull(snap, 'd');
         var fb = UI.btn('收藏這份配方', function () {
+          if (K.favFull(snap, 'd')) { G.say(K.FULLWHY, 'bad'); return; }
           var rr = H.apply({ items: [recipeItem(Rr)] }, 'mini');
           if (!rr.ok) { G.say(rr.err, 'bad'); fb.disabled = false; return; }
           K.setFav(H, 'd', Rr.id); refreshSnap(); finished.recipe = true; fb.textContent = '已收藏配方'; G.say('收藏好了，之後可以在飲料機「照這份配方再調一杯」。', 'ok');
-        }, {}); fb.setAttribute('data-act', 'fav'); box.appendChild(fb);
+        }, { dis: fFull, why: K.FULLWHY }); fb.setAttribute('data-act', 'fav'); box.appendChild(fb);
       } else box.appendChild(UI.note('這份配方已經在收藏裡。'));
       P.appendChild(box);
       G.onNext = function () { G.close(); };

@@ -213,7 +213,9 @@ module.exports = async function (t) {
   t.eq(K.hash('abc'), K.hash('abc'), '雜湊固定'); t.ok(K.hash('abc') !== K.hash('abd'), '雜湊會變');
   // 假的 NeonHost：只有 ext／setExt／snap
   const store = {}; let saves = 0;
-  const H = { ext: (id) => (store[id] == null ? undefined : JSON.parse(JSON.stringify(store[id]))), setExt: (id, v) => { const s = JSON.stringify(v); if (s.length > 60000) throw new Error('太大'); store[id] = JSON.parse(s); saves++; }, snap: () => ({ inv: { 'toast.keep001': 1 } }), register: () => {} };
+  // 共用收藏裡已經收藏的食譜（收藏的做法不淘汰）
+  const favIt = ['recipe.toast.fav0001'];
+  const H = { ext: (id) => (store[id] == null ? undefined : JSON.parse(JSON.stringify(store[id]))), setExt: (id, v) => { const s = JSON.stringify(v); if (s.length > 60000) throw new Error('太大'); store[id] = JSON.parse(s); saves++; }, snap: () => ({ inv: { 'toast.keep001': 1 }, items: favIt.map((id) => ({ id, n: id })) }), register: () => {} };
   const def = (i, n, a, f) => ({ i, n, p: 40, u: { food: 20, mood: 5, min: 5 }, c: { b: 'white', tg: 'golden', s: 'butter', tp: { egg: 1 }, pl: 'white', dc: '', nm: n }, a, f: f ? 1 : 0 });
   K.remember(H, 't', def('toast.fav0001', '收藏的', 1, true));
   K.remember(H, 't', def('toast.keep001', '背包裡有的', 1, false));
@@ -226,6 +228,36 @@ module.exports = async function (t) {
   K.remember(H, 't', def('toast.fav0001', '收藏的', 50, false));
   t.eq(K.load(H).t.find((d) => d.i === 'toast.fav0001').f, 1, '再做一次同樣的成品：收藏標記保留');
   K.setFav(H, 't', 'toast.x000044'); t.eq(K.find(H, 't', 'toast.x000044').f, 1, '收藏食譜會記在存檔');
+  K.unFav(H, 't', 'toast.x000044'); t.eq(K.find(H, 't', 'toast.x000044').f, 0, '刪掉收藏：存檔裡的收藏標記也拿掉');
+  K.setFav(H, 't', 'toast.x000044');
+
+  t.section('收藏上限（共用收藏全部最多 300 筆，吐司、飲品各最多 ' + K.FAVCAP + ' 份）');
+  t.ok(K.FAVCAP > 0 && K.FAVCAP < K.CAP && K.FAVCAP * 2 <= 100, '收藏上限 ' + K.FAVCAP + ' 份，比存檔上限 ' + K.CAP + ' 少（淘汰時一定有沒收藏的可淘汰），兩種加起來只占共用收藏 300 筆的一小部分');
+  const mkItems = (pre, n) => Array.from({ length: n }, (_, i) => ({ id: pre + 'f' + String(i).padStart(5, '0'), n: '收藏' + i }));
+  t.eq(K.favFull({ items: mkItems('recipe.toast.', K.FAVCAP - 1) }, 't'), false, '收藏 ' + (K.FAVCAP - 1) + ' 份：還能收藏');
+  t.eq(K.favFull({ items: mkItems('recipe.toast.', K.FAVCAP) }, 't'), true, '收藏 ' + K.FAVCAP + ' 份：滿了');
+  t.eq(K.favFull({ items: mkItems('recipe.drink.', K.FAVCAP) }, 't'), false, '飲品配方不算在吐司的收藏數');
+  t.eq(K.favFull({ items: mkItems('recipe.drink.', K.FAVCAP).concat([{ id: 'mist.x' }, null]) }, 'd'), true, '飲品配方滿了；別的模組的收藏不算');
+  t.eq(K.favFull({}, 't'), false, '沒有收藏資料：不算滿');
+  // 吐司全部收藏到上限，再做 60 份新的：收藏的做法一份都不會被淘汰
+  const st3 = {}; const fav3 = mkItems('recipe.toast.', K.FAVCAP);
+  const H3 = { ext: (id) => (st3[id] == null ? undefined : JSON.parse(JSON.stringify(st3[id]))), setExt: (id, v) => { st3[id] = JSON.parse(JSON.stringify(v)); }, snap: () => ({ inv: {}, items: fav3 }) };
+  fav3.forEach((x, i) => K.remember(H3, 't', def(x.id.slice(7), x.n, i, true)));
+  for (let i = 0; i < 60; i++) K.remember(H3, 't', def('toast.n' + String(i).padStart(6, '0'), '新的' + i, 100 + i, false));
+  const L3 = K.load(H3).t;
+  t.eq(L3.length, K.CAP, '存檔仍然最多 ' + K.CAP + ' 份');
+  t.eq(fav3.filter((x) => L3.some((d) => d.i === x.id.slice(7))).length, K.FAVCAP, '收藏的 ' + K.FAVCAP + ' 份做法全部留著（可以一直照著再做）');
+  t.ok(L3.some((d) => d.i === 'toast.n000059'), '剛做的那份一定留著');
+  // 收藏已經從共用收藏刪掉（只剩存檔裡舊的 f 標記）：可以被淘汰
+  const st4 = {}; const H4 = { ext: (id) => st4[id], setExt: (id, v) => { st4[id] = JSON.parse(JSON.stringify(v)); }, snap: () => ({ inv: {}, items: [] }) };
+  K.remember(H4, 't', def('toast.old0001', '舊收藏', 0, true));
+  for (let i = 0; i < K.CAP; i++) K.remember(H4, 't', def('toast.m' + String(i).padStart(6, '0'), 'm' + i, 1 + i, false));
+  t.ok(!K.load(H4).t.some((d) => d.i === 'toast.old0001'), '收藏已經刪掉的舊做法照一般規則淘汰');
+  // 存檔被改成全部都「收藏」（超過上限）：仍然維持在 ' + K.CAP + ' 份內，不會無限長
+  const st5 = {}; const fav5 = mkItems('recipe.toast.', K.CAP + 5);
+  const H5 = { ext: (id) => st5[id], setExt: (id, v) => { st5[id] = JSON.parse(JSON.stringify(v)); }, snap: () => ({ inv: {}, items: fav5 }) };
+  fav5.forEach((x, i) => K.remember(H5, 't', def(x.id.slice(7), x.n, i, true)));
+  t.eq(st5.mini.t.length, K.CAP, '收藏資料被竄改到超過上限：存檔仍然最多 ' + K.CAP + ' 份');
   for (let i = 0; i < 45; i++) K.remember(H, 'd', { i: 'drink.y' + String(i).padStart(6, '0'), n: '蜜桃烏龍燕麥拿鐵・半糖少冰・椰果＋珍珠', p: 58, u: { en: 3, mood: 6, food: 8, min: 3 }, c: { cup: 'takeaway', base: 'oolong', milk: 'oat', sugar: 5, ice: 'less', adds: ['coconut', 'pearl'] }, a: i, f: 0 });
   const size = JSON.stringify(store.mini).length;
   t.ok(size < 20000, '40 份吐司＋40 杯飲品的存檔只有 ' + size + ' 字（上限 60000）');

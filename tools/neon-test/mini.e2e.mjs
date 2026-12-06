@@ -231,7 +231,8 @@ const next = (page) => page.click('.nui-sh [data-nav="next"]');
     ok(e1.mood !== e0.mood, '吃掉後心情改變 ' + e0.mood.toFixed(1) + ' → ' + e1.mood.toFixed(1));
     eq(e1.inv[pid] || 0, 0, '成品從背包拿掉');
     // 照收藏的食譜再做：會選好麵包、跳到烘烤
-    await page.click('.nui-row:has-text("' + name + '")');
+    ok(await page.locator('[data-fav="recipe.' + pid + '"]').count() === 1, '收藏清單有這份食譜');
+    await page.click('[data-use="recipe.' + pid + '"]');
     ok((await page.locator('.nm-steps').textContent()).includes('第 2／6 步'), '照食譜做：直接到烘烤');
     eq(await page.evaluate(() => window.__g.state.b), 'thick', '照食譜做：麵包選好了');
     // 離開：要確認，不扣東西
@@ -340,6 +341,51 @@ const next = (page) => page.click('.nui-sh [data-nav="next"]');
     ok(await page.locator('[data-act="eat"]').isDisabled(), '霓幣不夠：喝掉按鈕是灰的');
     ok((await page.locator('[data-act="eat"]').textContent()).includes('霓幣不夠'), '按鈕上寫「霓幣不夠」');
     await shot(page, '17-drink-nocoin');
+    await page.click('.nui-sh .nui-x'); await page.locator('.nui-row', { hasText: '離開' }).first().click();
+    await page.waitForFunction(() => !document.querySelector('.nui-ov'));
+
+    console.log('· 收藏上限：吐司最多 30 份、可以刪掉');
+    const cap = await page.evaluate(() => NeonMini._kit.FAVCAP);
+    eq(cap, 30, '吐司收藏上限 30 份');
+    const have = (await snap(page)).items.filter((x) => x.id.startsWith('recipe.toast.')).length;
+    await page.evaluate((n) => { const all = []; for (let i = 0; i < n; i++) all.push({ id: 'recipe.toast.z' + String(i).padStart(4, '0'), n: '測試收藏' + i, cat: '食譜' }); for (let i = 0; i < all.length; i += 5) { const r = NeonHost.apply({ items: all.slice(i, i + 5) }, 'test'); if (!r.ok) throw new Error(r.err); } }, cap - have);
+    eq((await snap(page)).items.filter((x) => x.id.startsWith('recipe.toast.')).length, cap, '收藏放滿 ' + cap + ' 份');
+    await page.evaluate(() => { NeonHost.apply({ inv: { 'bread.wheat': 1, 'spread.butter': 1, 'top.egg': 1 } }, 'test'); window.__g = NeonMini.toast.open({ H: NeonHost, where: 'home' }); });
+    await page.waitForSelector('.nm-favs[data-favs="' + cap + '"]');
+    ok((await page.locator('.nm-favs').textContent()).includes('收藏的食譜（' + cap + '／' + cap + '）'), '清單標題寫「（30／30）」');
+    ok((await page.locator('.nm-favs').textContent()).includes('收藏滿了'), '清單寫「收藏滿了」');
+    eq(await page.locator('.nm-fav:visible').count(), 5, '先只列出最新 5 份');
+    await page.click('[data-more]');
+    eq(await page.locator('.nm-fav:visible').count(), cap, '按「顯示全部收藏」列出全部');
+    ok(await page.locator('[data-fav="recipe.toast.z0000"] [data-use]').count() === 0, '找不到做法的收藏只能刪掉，沒有「照著做」');
+    await page.locator('[data-fav="recipe.toast.z0003"]').scrollIntoViewIfNeeded();
+    await shot(page, '19-toast-favs-full');
+    await layoutOk(page, '收藏清單');
+    // 收藏滿了：完成那一步不能勾「同時收藏」
+    await page.click('[data-k="bread.wheat"]'); await next(page); await page.click('[data-bake="auto"]');
+    await page.waitForFunction(() => window.__g.state.t > 0.5 && !window.__g.state.baking);
+    await next(page); await page.click('[data-k="spread.butter"]'); await page.click('[data-spread="even"]');
+    await next(page); await page.click('[data-k="top.egg"]'); await next(page); await next(page);
+    await page.waitForSelector('[data-k="fav"]');
+    ok(await page.locator('[data-k="fav"]').isDisabled(), '收藏滿了：「同時收藏食譜」是灰的');
+    ok((await page.locator('[data-k="fav"]').textContent()).includes('收藏滿了'), '寫出原因「收藏滿了」');
+    await shot(page, '20-toast-fav-full-finish');
+    await page.click('.nui-sh .nui-x'); await page.locator('.nui-row', { hasText: '離開' }).first().click();
+    await page.waitForFunction(() => !document.querySelector('.nui-ov'));
+    // 刪掉一份：要按兩次確認
+    await page.evaluate(() => { window.__g = NeonMini.toast.open({ H: NeonHost, where: 'home' }); });
+    await page.waitForSelector('.nm-favs');
+    await page.click('[data-more]');
+    await page.click('[data-del="recipe.toast.z0002"]');
+    ok((await snap(page)).items.some((x) => x.id === 'recipe.toast.z0002'), '按一次「刪掉」只會問「確定刪掉？」');
+    ok((await page.locator('[data-del="recipe.toast.z0002"]').textContent()).includes('確定刪掉'), '按鈕變成「確定刪掉？」');
+    await page.click('[data-del="recipe.toast.z0002"]');
+    await page.waitForSelector('.nm-favs[data-favs="' + (cap - 1) + '"]');
+    const sd = await snap(page);
+    ok(!sd.items.some((x) => x.id === 'recipe.toast.z0002'), '再按一次：從收藏刪掉了');
+    eq(sd.items.filter((x) => x.id.startsWith('recipe.toast.')).length, cap - 1, '收藏剩 ' + (cap - 1) + ' 份');
+    ok(!(await page.locator('.nm-favs').textContent()).includes('收藏滿了'), '刪掉後不再顯示「收藏滿了」');
+    ok(sd.items.some((x) => x.id === 'recipe.' + pid), '其他收藏還在');
     await page.click('.nui-sh .nui-x'); await page.locator('.nui-row', { hasText: '離開' }).first().click();
     await page.waitForFunction(() => !document.querySelector('.nui-ov'));
 

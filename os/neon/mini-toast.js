@@ -40,22 +40,67 @@
       return C.add(def.i, { n: String(def.n).slice(0, 24), cat: dk ? '飲料' : '料理', p: Math.max(0, Math.round(def.p || 0)), keep: dk ? 1 : 2, use: K.cleanUse(def.u), desc: String(def.ds || '').slice(0, 140) });
     };
     K.restore = function (H) { var d = K.load(H); d.t.concat(d.d).forEach(K.reg); return d; };
-    // 記住一份成品（已經有就更新日期、保留收藏）；超過上限淘汰：先淘汰背包裡沒有、沒收藏、最舊的
+    // 收藏的食譜／配方放在共用收藏 snap.items（recipe.toast.* / recipe.drink.*）；本體收藏全部最多 300 筆，
+    // 所以 mini 自己限制吐司、飲品各最多 K.FAVCAP 份（比 K.CAP 少，淘汰時一定有沒收藏的可以淘汰）
+    K.FAVCAP = 30;
+    K.recPre = function (kind) { return kind === 't' ? 'recipe.toast.' : 'recipe.drink.'; };
+    K.favItems = function (snap, kind) { var pre = K.recPre(kind); return ((snap && snap.items) || []).filter(function (x) { return x && typeof x.id === 'string' && x.id.indexOf(pre) === 0; }); };
+    K.favFull = function (snap, kind) { return K.favItems(snap, kind).length >= K.FAVCAP; };
+    K.FULLWHY = '收藏滿了（最多 ' + K.FAVCAP + ' 份），先在第 1 步刪掉一份';
+    // 記住一份成品（已經有就更新日期、保留收藏）；超過上限淘汰：收藏過的不淘汰，先淘汰背包裡沒有、最舊的
     K.remember = function (H, kind, def) {
-      var data = K.load(H), list = data[kind], inv = {};
-      try { inv = (H.snap().inv) || {}; } catch (e) {}
+      var data = K.load(H), list = data[kind], inv = {}, fav = {};
+      try { var sn = H.snap() || {}; inv = sn.inv || {}; K.favItems(sn, kind).forEach(function (x) { fav[x.id.slice(7)] = 1; }); } catch (e) {}
       var i = -1; list.forEach(function (d, j) { if (d.i === def.i) i = j; });
       if (i >= 0) { def.f = list[i].f || def.f ? 1 : 0; list.splice(i, 1); }
       list.push(def);
       while (list.length > K.CAP) {
-        var best = -1, bs = Infinity;
-        list.forEach(function (d, j) { if (d.i === def.i) return; var s = (d.f ? 2e6 : 0) + ((inv[d.i] || 0) > 0 ? 1e6 : 0) + (Number(d.a) || 0) * 10 + j * 1e-3; if (s < bs) { bs = s; best = j; } });
+        var best = -1, bs = Infinity, any = -1;
+        list.forEach(function (d, j) {
+          if (d.i === def.i) return;
+          if (any < 0) any = j;
+          if (fav[d.i]) return; // 收藏過的做法不淘汰，才能一直「照著再做」
+          var s = ((inv[d.i] || 0) > 0 ? 1e6 : 0) + (Number(d.a) || 0) * 10 + j * 1e-3; if (s < bs) { bs = s; best = j; }
+        });
+        if (best < 0) best = any; // 只有存檔被竄改時才會走到這裡：保持在上限內
         if (best < 0) break; list.splice(best, 1);
       }
       data[kind] = list; H.setExt('mini', data);
       return data;
     };
     K.setFav = function (H, kind, id) { var data = K.load(H); data[kind].forEach(function (d) { if (d.i === id) d.f = 1; }); H.setExt('mini', data); };
+    K.unFav = function (H, kind, id) { var data = K.load(H); data[kind].forEach(function (d) { if (d.i === id) d.f = 0; }); H.setExt('mini', data); };
+    // 第 1 步的「收藏的食譜／配方」清單：照著做、刪掉（刪掉要按兩次確認；用 itemsDel 從收藏拿掉）
+    // o：{ H, kind, snap, label, unit, useSub, onUse(c), say(t,tone), onChange() }
+    K.favSection = function (o) {
+      var UI = W.NeonUI, its = K.favItems(o.snap, o.kind).slice().reverse(), defs = {};
+      K.load(o.H)[o.kind].forEach(function (d) { defs[d.i] = d; });
+      var box = K.el('div', { class: 'nm-favs', 'data-favs': String(its.length) });
+      if (!its.length) return box;
+      box.appendChild(K.sec(o.label + '（' + its.length + '／' + K.FAVCAP + '）'));
+      var more = null;
+      its.forEach(function (x, n) {
+        var d = defs[x.id.slice(7)], bt = K.el('div', { class: 'bt' });
+        if (d && d.c) { var ub = UI.btn('照著做', function () { o.onUse(d.c); }, { once: false }); ub.setAttribute('data-use', x.id); bt.appendChild(ub); }
+        var armed = false, db = UI.btn('刪掉', function () {
+          if (!armed) { armed = true; db.textContent = '確定刪掉？'; db.disabled = false; return; }
+          var r = o.H.apply({ itemsDel: [x.id] }, 'mini');
+          if (!r.ok) { o.say(r.err || '沒辦法刪掉', 'bad'); db.disabled = false; return; }
+          K.unFav(o.H, o.kind, x.id.slice(7));
+          o.say('已經從收藏刪掉「' + (x.n || '') + '」。', 'ok'); o.onChange();
+        });
+        db.setAttribute('data-del', x.id);
+        bt.appendChild(db);
+        var row = K.el('div', { class: 'nm-fav', 'data-fav': x.id, style: n >= 5 ? { display: 'none' } : null }, [K.el('b', { text: String(x.n || (d && d.n) || '收藏') }), K.el('span', { class: 's', text: d && d.c ? o.useSub : '這份' + o.unit + '的做法已經找不到了，可以刪掉' }), bt]);
+        box.appendChild(row);
+      });
+      if (its.length > 5) {
+        more = UI.btn('顯示全部收藏（' + its.length + '）', function () { [].forEach.call(box.querySelectorAll('.nm-fav'), function (r) { r.style.display = ''; }); more.remove(); });
+        more.setAttribute('data-more', '1'); box.appendChild(more);
+      }
+      if (its.length >= K.FAVCAP) box.appendChild(UI.note('收藏滿了（最多 ' + K.FAVCAP + ' 份），要收藏新的' + o.unit + '請先刪掉一份。'));
+      return box;
+    };
     K.find = function (H, kind, id) { var r = null; K.load(H)[kind].forEach(function (d) { if (d.i === id) r = d; }); return r; };
 
     // —— 介面（用 NeonUI；需要的額外樣式放在 <style id="nui-mini">）——
@@ -99,6 +144,7 @@
       '.nm-acts{display:flex;flex-direction:column;gap:8px;margin-top:12px}',
       '.nm-cmpl{margin:10px 2px 0;padding:8px 12px;border-radius:12px;font-size:13px;line-height:19px;font-weight:700}.nm-cmpl.y{color:#9BE38B;background:rgba(155,227,139,.1)}.nm-cmpl.n{color:#FFB0A0;background:rgba(255,140,140,.1)}',
       '.nm-acts .nui-b{width:100%}',
+      '.nm-fav{margin:6px 0;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(190,200,255,.12)}.nm-fav b{display:block;color:#F2F4FF;font-size:14px;line-height:20px;word-break:break-word}.nm-fav .s{display:block;font-size:12px;line-height:18px;color:#A9B3D8}.nm-fav .bt{display:flex;gap:8px;margin-top:8px}.nm-fav .bt .nui-b{flex:1;min-width:0;min-height:44px}.nm-favs>.nui-b{width:100%;margin-top:4px}',
       '.nm-pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11.5px;background:rgba(255,255,255,.08);color:#C9CFEE;margin:2px 4px 2px 0}',
       '@media (prefers-reduced-motion:reduce){.nm-opt{transition:none}}'
     ].join('\n');
@@ -817,11 +863,7 @@
           P.appendChild(K.el('div', { class: 'nui-row', style: { cursor: 'default' } }, [K.el('span', { class: 'rt' }, [K.el('b', { text: it.n + ' ×' + snap.inv[id] }), K.el('span', { text: fxText(u) })]), b]));
         });
       }
-      var favs = K.load(H).t.filter(function (d) { return d.f && d.c; }).slice(-6).reverse();
-      if (favs.length && !order) {
-        P.appendChild(K.sec('收藏的食譜'));
-        favs.forEach(function (d) { P.appendChild(UI.row({ title: d.n, sub: '照這份食譜再做一次（抹醬和擺放還是要自己來）', run: function () { usePreset(d.c); } })); });
-      }
+      if (!order) P.appendChild(K.favSection({ H: H, kind: 't', snap: snap, label: '收藏的食譜', unit: '食譜', useSub: '照這份食譜再做一次（抹醬和擺放還是要自己來）', onUse: usePreset, say: G.say, onChange: function () { refreshSnap(); renderPanel(); } }));
     }
     function fxText(u) { var a = []; if (u.food) a.push('飽食 ' + (u.food > 0 ? '+' : '') + u.food); if (u.mood) a.push('心情 ' + (u.mood > 0 ? '+' : '') + u.mood); if (u.en) a.push('精力 ' + (u.en > 0 ? '+' : '') + u.en); return a.join('・'); }
     function eatOwn(id, u, b) {
@@ -927,8 +969,9 @@
       P.appendChild(K.el('div', { class: 'nm-score' }, [K.el('b', { text: String(R.total) }), K.el('span', { text: '分' + (R.star ? '・招牌等級' : '') + '・吃下去 ' + fxText(R.use) })]));
       P.appendChild(UI.bar(R.total));
       if (R.m) P.appendChild(K.cmpLine(R.m));
-      var already = hasRecipe(R);
-      var fav = K.opt({ k: 'fav', title: already ? '已收藏這份食譜' : S.fav ? '✓ 同時收藏食譜' : '同時收藏食譜', sub: already ? '在收藏裡' : '放進收藏，之後可以照著做', on: S.fav || already, dis: already, why: '在收藏裡', run: function () { S.fav = !S.fav; renderPanel(); } });
+      var already = hasRecipe(R), full = !already && K.favFull(snap, 't');
+      if (full) S.fav = false;
+      var fav = K.opt({ k: 'fav', title: already ? '已收藏這份食譜' : S.fav ? '✓ 同時收藏食譜' : '同時收藏食譜', sub: already ? '在收藏裡' : '放進收藏，之後可以照著做（最多 ' + K.FAVCAP + ' 份）', on: S.fav || already, dis: already || full, why: already ? '在收藏裡' : K.FULLWHY, run: function () { S.fav = !S.fav; renderPanel(); } });
       P.appendChild(K.el('div', { style: { marginTop: '12px' } }, [fav]));
       var acts = K.el('div', { class: 'nm-acts' }), list = [];
       if (order) list.push(['deliver', '交給客人', true]);
@@ -970,11 +1013,13 @@
       else if (act === 'bag') P.appendChild(UI.p('想吃的時候，可以在背包或料理台的「背包裡的吐司」吃掉。'));
       var box = K.el('div', { class: 'nm-acts' });
       if (!hasRecipe(R)) {
+        var fFull = K.favFull(snap, 't');
         var fb = UI.btn('收藏這份食譜', function () {
+          if (K.favFull(snap, 't')) { G.say(K.FULLWHY, 'bad'); return; }
           var rr = H.apply({ items: [recipeItem(R)] }, 'mini');
           if (!rr.ok) { G.say(rr.err, 'bad'); fb.disabled = false; return; }
           K.setFav(H, 't', R.id); refreshSnap(); finished.recipe = true; fb.textContent = '已收藏食譜'; G.say('收藏好了，之後可以在料理台「照這份食譜再做一次」。', 'ok');
-        }, {}); fb.setAttribute('data-act', 'fav'); box.appendChild(fb);
+        }, { dis: fFull, why: K.FULLWHY }); fb.setAttribute('data-act', 'fav'); box.appendChild(fb);
       } else box.appendChild(UI.note('這份食譜已經在收藏裡。'));
       P.appendChild(box);
       G.onNext = function () { G.close(); };
