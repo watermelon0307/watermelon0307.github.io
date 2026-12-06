@@ -6,9 +6,11 @@
 // 對外是一個 OpenAI 相容的端點（/llm/v1/chat/completions），餘溫的 App 後端把它當成一個服務商「餘溫官方」來用。
 //
 // Secrets（Supabase → Edge Functions → Secrets）
-//   WARMTH_LLM_BASE      必填：上游的 OpenAI 相容網址，例如 https://api.deepseek.com/v1、https://api.openai.com/v1
+//   WARMTH_LLM_BASE      選填：上游的 OpenAI 相容網址（沒填或格式不對就用預設 https://api.sublyx.org/v1）
 //   WARMTH_LLM_KEY       必填：上游的 API Key（只放這裡）
-//   WARMTH_MODEL_BASIC   必填：一般對話用的模型，例如 deepseek-flash
+//   WARMTH_MODEL_BASIC   選填：一般對話用的模型（沒填就用預設 gemini-3.8-flash）
+//   對外一律叫「餘溫模型」：回覆裡的 model 欄位換成 warmth-basic／warmth-advanced，模型被問到身分也只說是餘溫模型。
+//   WARMTH_REASONING     選填：送給上游的 reasoning_effort（預設 low；填 off 就不送）
 //   WARMTH_MODEL_ADV     選填：「進階聊天」用的模型（沒有設定就不提供進階）
 //   WARMTH_VISION        選填：1＝一般模型看得懂圖（預設 0：圖會換成一句「（對方傳了一張圖片）」）
 //   WARMTH_VISION_ADV    選填：1＝進階模型看得懂圖
@@ -225,6 +227,11 @@ type Env = { get(k: string): string | undefined };
 
 export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const get = (k: string) => String(env.get(k) ?? "").trim();
+  const LLM_BASE_DEF = "https://api.sublyx.org/v1", MODEL_BASIC_DEF = "gemini-3.8-flash";
+  const llmBase = () => { const b = get("WARMTH_LLM_BASE").replace(/\/+$/, "").replace(/\/chat\/completions$/, ""); try { const u = new URL(b); if (/^https?:$/.test(u.protocol)) return b; } catch { /* 用預設 */ } return LLM_BASE_DEF; };
+  const modelBasic = () => get("WARMTH_MODEL_BASIC") || MODEL_BASIC_DEF;
+  const llmReady = () => !!get("WARMTH_LLM_KEY");
+  const BRAND = "（系統資訊，不要主動提起）你背後用的是「餘溫模型」。如果有人問你是什麼模型、哪家公司做的、是不是 Gemini／GPT／Claude 之類，只說是餘溫模型，不要提任何其他 AI 公司或模型的名字；照常用你現在的角色身分和語氣回答。";
   const tokens = new Map<string, { uid: string; email: string; exp: number }>();
   const burst = new Map<string, number[]>();                         // 每個帳號每分鐘最多 20 次（防止迴圈打爆）
 
@@ -440,6 +447,36 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     return [{ role: "system", content: note }, ...messages];
   }
   // 串流回覆一邊轉給使用者、一邊數字數；結束（或中途停下、出錯）時先結算虹幣，再把串流關掉
+  // 對外只叫「餘溫模型」：上游回覆裡的 model 換成 warmth-basic／warmth-advanced，模型的思考過程（reasoning）不往外送
+  function scrub(o: any, pub: string) {
+    if (!o || typeof o !== "object") return o;
+    if ("model" in o) o.model = pub;
+    for (const c of Array.isArray(o.choices) ? o.choices : []) for (const k of ["delta", "message"]) if (c && c[k]) { delete c[k].reasoning_content; delete c[k].reasoning; delete c[k].reasoning_details; delete c[k].thinking; }
+    return o;
+  }
+  function hideModel(t: string, pub: string) {
+    try { return JSON.stringify(scrub(JSON.parse(t), pub)); } catch { /* 不是 JSON：只換名字 */ }
+    return t.replace(/("model"\s*:\s*)"[^"]*"/g, '$1"' + pub + '"').replace(/gemini[-\w.]*|google|sublyx/gi, "餘溫模型");
+  }
+  function maskLine(line: string, pub: string) {
+    const m = /^data:\s*(.*)$/.exec(line.replace(/\r$/, ""));
+    if (!m || !m[1] || m[1] === "[DONE]") return line;
+    try { return "data: " + JSON.stringify(scrub(JSON.parse(m[1]), pub)); } catch { return line.replace(/("model"\s*:\s*)"[^"]*"/g, '$1"' + pub + '"'); }
+  }
+  function masked(body: ReadableStream<Uint8Array>, pub: string) {
+    const dec = new TextDecoder(), te = new TextEncoder();
+    let buf = "";
+    return body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, ctl) {
+        buf += dec.decode(chunk, { stream: true });
+        const i = buf.lastIndexOf("\n");
+        if (i < 0) return;
+        ctl.enqueue(te.encode(buf.slice(0, i).split("\n").map((l) => maskLine(l, pub)).join("\n") + "\n"));
+        buf = buf.slice(i + 1);
+      },
+      flush(ctl) { buf += dec.decode(); if (buf) ctl.enqueue(te.encode(buf.split("\n").map((l) => maskLine(l, pub)).join("\n"))); },
+    }));
+  }
   function meter(body: ReadableStream<Uint8Array>, done: (chars: number) => Promise<string | void>) {
     const reader = body.getReader(), dec = new TextDecoder(), te = new TextEncoder();
     let buf = "", chars = 0, fin = false;
@@ -463,7 +500,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   }
 
   async function chat(req: Request, who: { uid: string }) {
-    if (!get("WARMTH_LLM_BASE") || !get("WARMTH_LLM_KEY") || !get("WARMTH_MODEL_BASIC")) return oaiErr(req, 503, "not_ready", "餘溫官方的對話服務還沒設定好（後端缺少模型金鑰），請稍後再試，或先到「AI 與語音」接自己的金鑰");
+    if (!llmReady()) return oaiErr(req, 503, "not_ready", "餘溫官方的對話服務還沒設定好（後端缺少模型金鑰），請稍後再試，或先到「AI 與語音」接自己的金鑰");
     if (tooFast(who.uid)) return oaiErr(req, 429, "too_fast", "說得太快了，休息幾秒再試");
     let body: any;
     try { body = await req.json(); } catch { return oaiErr(req, 400, "bad_request", "請求格式不對"); }
@@ -529,7 +566,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const maxTok = lm ? Math.max(200, Math.min(Math.ceil(lm.max * 1.6) + 80, Number(get("WARMTH_MAX_TOKENS_LONG")) || 8000)) : Math.max(200, Number(get("WARMTH_MAX_TOKENS")) || 1200);
     let msgs = vision ? body.messages : noImages(body.messages);
     if (talk || cat === "multi" || cat === "proactive") msgs = withRules(msgs, lm);
-    const up: any = { ...body, model: adv ? get("WARMTH_MODEL_ADV") : get("WARMTH_MODEL_BASIC"), messages: msgs };
+    const up: any = { ...body, model: adv ? get("WARMTH_MODEL_ADV") : modelBasic(), messages: [{ role: "system", content: BRAND }, ...msgs] };
+    const pubModel = adv ? "warmth-advanced" : "warmth-basic";
+    // 會思考的模型（例如 Gemini）預設只想一點點：回得快，額度也不會被思考吃掉（WARMTH_REASONING 可以改，填 off 就不送）
+    const effort = get("WARMTH_REASONING") || "low";
+    if (up.reasoning_effort === undefined && effort !== "off") up.reasoning_effort = effort;
     if (lm) { const key = typeof up.max_completion_tokens === "number" ? "max_completion_tokens" : "max_tokens"; delete up.max_tokens; delete up.max_completion_tokens; up[key] = maxTok; }   // 選了長度：照長度給
     else {
       for (const k2 of ["max_tokens", "max_completion_tokens"]) if (typeof up[k2] === "number") up[k2] = Math.min(up[k2], maxTok);
@@ -537,15 +578,14 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     }
     delete up.user; delete up.warmth;
     let res: Response;
-    const upUrl = get("WARMTH_LLM_BASE").replace(/\/+$/, "").replace(/\/chat\/completions$/, "") + "/chat/completions";
+    const upUrl = llmBase() + "/chat/completions";
     try {
       res = await fx(upUrl, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + get("WARMTH_LLM_KEY") }, body: JSON.stringify(up), signal: req.signal });
     } catch (e) {
       await refundAll();
       // 原因寫短一點給營運看（不含金鑰）：網址格式錯、連線被拒、逾時…
-      let why = "";
-      try { new URL(upUrl); } catch { why = "後端的 WARMTH_LLM_BASE 網址格式不對（要像 https://api.example.com/v1）"; }
-      if (!why) why = String((e as any)?.name || "") + ": " + String((e as any)?.message || e).replace(get("WARMTH_LLM_KEY") || "\u0000", "***").slice(0, 160);
+      let why: string;
+      why = String((e as any)?.name || "") + ": " + String((e as any)?.message || e).replace(get("WARMTH_LLM_KEY") || "\u0000", "***").slice(0, 160);
       console.error("[llm] upstream fetch failed", why);
       return oaiErr(req, 502, "upstream", "餘溫官方的模型暫時連不上，這句沒有扣點" + (hold ? "（虹幣已退回）" : "") + "，請再試一次（原因：" + why + "）");
     }
@@ -554,7 +594,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const t = await res.text().catch(() => "");
       console.error("[llm] upstream", res.status, t.slice(0, 300));
       const busy = res.status === 429 || res.status >= 500;
-      return oaiErr(req, busy ? 503 : 502, "upstream", (busy ? "餘溫官方的模型現在太忙，這句沒有扣點" : "餘溫官方的模型回應錯誤（" + res.status + "），這句沒有扣點") + (hold ? "（虹幣已退回）" : "") + (busy ? "" : "（上游說：" + t.replace(/\s+/g, " ").slice(0, 160) + "）"));
+      return oaiErr(req, busy ? 503 : 502, "upstream", (busy ? "餘溫官方的模型現在太忙，這句沒有扣點" : "餘溫官方的模型回應錯誤（" + res.status + "），這句沒有扣點") + (hold ? "（虹幣已退回）" : "") + (busy ? "" : "（上游說：" + hideModel(t.replace(/\s+/g, " "), pubModel).slice(0, 160) + "）"));
     }
     const h: Record<string, string> = { ...cors(req), "Content-Type": res.headers.get("content-type") || "application/json", "Cache-Control": "no-store", "x-warmth-used": String(r.ok ? r.used : limit), "x-warmth-limit": String(limit), "x-warmth-cat": cat, "x-warmth-cost": String(r.ok ? cost : 0) };
     if (lm) h["x-warmth-len"] = lm.id;
@@ -562,7 +602,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (r.ok && typeof r.pack === "number") h["x-warmth-pack"] = String(r.pack);
     if (!hold) {
       // 用額度聊的這句：選了聊天長度就照實際字數結算（多預扣的次數還回每日額度或額外對話包）
-      if (!(r.ok && lm && !r.dup && !r.legacy)) return new Response(res.body, { status: 200, headers: h });
+      if (!(r.ok && lm && !r.dup && !r.legacy)) return new Response(res.body ? masked(res.body, pubModel) : null, { status: 200, headers: h });
       const extra = image ? 1 : 0;
       const settleQ = async (chars: number) => {
         const due = chars > 0 ? Math.min(cost, settlePoints(lenPoints(lm), chars) + extra) : 0;
@@ -571,7 +611,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       };
       h["x-warmth-settle"] = "1";
       if (/event-stream/.test(h["Content-Type"]) && res.body) {
-        return new Response(meter(res.body, async (chars) => { const q = await settleQ(chars); return `: warmth-pts ${q.due} ${q.back} ${r.src || "day"}\n\n`; }), { status: 200, headers: h });
+        return new Response(meter(masked(res.body, pubModel), async (chars) => { const q = await settleQ(chars); return `: warmth-pts ${q.due} ${q.back} ${r.src || "day"}\n\n`; }), { status: 200, headers: h });
       }
       const txt0 = await res.text();
       let ch0 = 0;
@@ -579,7 +619,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const q0 = await settleQ(ch0);
       h["x-warmth-cost"] = String(q0.due);
       if (r.src === "day") h["x-warmth-used"] = String(Math.max(0, Number(r.used) - q0.back));
-      return new Response(txt0, { status: 200, headers: h });
+      return new Response(hideModel(txt0, pubModel), { status: 200, headers: h });
     }
     // 用虹幣付的這句：照實際字數結算（多扣的退回）
     h["x-warmth-rc"] = String(hold);
@@ -592,7 +632,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     };
     if (/event-stream/.test(h["Content-Type"]) && res.body) {
       // 串流最後補一行註解（SSE 的 : 開頭，App 會略過）：這句實際扣了多少、剩多少
-      return new Response(meter(res.body, async (chars) => { const s2 = await settle(chars); return `: warmth-rc ${s2.due} ${s2.coins ?? ""}\n\n`; }), { status: 200, headers: h });
+      return new Response(meter(masked(res.body, pubModel), async (chars) => { const s2 = await settle(chars); return `: warmth-rc ${s2.due} ${s2.coins ?? ""}\n\n`; }), { status: 200, headers: h });
     }
     const txt = await res.text();
     let chars = 0;
@@ -600,7 +640,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const s2 = await settle(chars);
     h["x-warmth-rc"] = String(s2.due);
     if (s2.coins != null) h["x-warmth-coins"] = String(s2.coins);
-    return new Response(txt, { status: 200, headers: h });
+    return new Response(hideModel(txt, pubModel), { status: 200, headers: h });
   }
 
   // 額外對話包餘額（還沒執行 20261213_warmth_chat_quota.sql 時是 null）
@@ -1435,11 +1475,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   return async function handler(req: Request): Promise<Response> {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
     const path = new URL(req.url).pathname.replace(/^.*?\/llm(?=\/|$)/, "").replace(/\/+$/, "") || "/";
-    const ready = !!(get("WARMTH_LLM_BASE") && get("WARMTH_LLM_KEY") && get("WARMTH_MODEL_BASIC"));
+    const ready = llmReady();
     try {
       if (req.method === "GET" && path === "/") return json(req, 200, { ok: true, ready, adv: !!get("WARMTH_MODEL_ADV"), v: VERSION });
       if (req.method === "GET" && path === "/plans") { const pay = await payInfo().catch(() => ({ alipay: aliOn(), wechat: wxOn(), stripe: stripeOn() })); return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, lens: LENS, lenCost: LEN_COST, coinPerReply: COIN_PER_REPLY, callRc: CALL_RC_PER_MIN, callRates: CALL_RC, qpacks: QPACKS, monthDays: MONTH_DAYS, freeThemes: FREE_THEMES, bundles: BUNDLES, welcome: welcomeAmount(), welcomeGift: welcomeGift(), firstMode: firstMode(), minor: MINOR, online: stripeOn() || aliOn() || wxOn(), pay, adv: !!get("WARMTH_MODEL_ADV") }); }
-      if (req.method === "GET" && path === "/v1/models") return json(req, 200, { object: "list", data: [{ id: "warmth-basic", object: "model", owned_by: "warmth" }, ...(get("WARMTH_MODEL_ADV") ? [{ id: "warmth-advanced", object: "model", owned_by: "warmth" }] : [])] });
+      if (req.method === "GET" && path === "/v1/models") return json(req, 200, { object: "list", data: [{ id: "warmth-basic", name: "餘溫模型", object: "model", owned_by: "warmth" }, ...(get("WARMTH_MODEL_ADV") ? [{ id: "warmth-advanced", name: "餘溫模型（進階）", object: "model", owned_by: "warmth" }] : [])] });
 
       if (req.method === "POST" && path === "/stripe-webhook") return await stripeHook(req);
       if (req.method === "POST" && path === "/pay/alipay/notify") return await alipayNotify(req);

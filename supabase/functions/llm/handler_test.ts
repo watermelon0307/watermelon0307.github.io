@@ -208,10 +208,9 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
   assert.equal(ing.args.p_items[0].extra, undefined);
   // 沒登入不能送
   assert.equal((await raw("POST", "/chat/sync", { "content-type": "application/json" }, "{}")).status, 401);
-  // 後台：沒有金鑰 403；看對話沒有名字 400；有名字才會叫資料庫（名字照原樣寫進去）
+  // 後台：沒有金鑰 403；名字要不要填由資料庫的存取紀錄開關決定（邊緣不擋），有名字就照原樣傳進去
   assert.equal((await raw("GET", "/admin/chats", {})).status, 403);
-  assert.equal((await raw("GET", "/admin/chat?id=1", { "x-admin-token": T })).status, 400);
-  assert.equal(calls.filter((c) => c.fn === "warmth_admin_chat_view").length, 0);
+  assert.equal((await raw("GET", "/admin/chat?id=1", { "x-admin-token": T })).status, 200);
   const v = await raw("GET", "/admin/chat?id=1&after=4", { "x-admin-token": T, "x-admin-name": encodeURIComponent("小美") });
   assert.equal(v.status, 200);
   assert.deepEqual(calls.at(-1), { fn: "warmth_admin_chat_view", args: { p_id: 1, p_who: "小美", p_after: 4 } });
