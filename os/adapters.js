@@ -808,7 +808,7 @@
       var h = hue(r.id);
       inst.SONGS.push({ id: id, t: r.name || '（未命名）', a: (r.artists && r.artists.length) ? r.artists : ['網易雲'], al: r.album || '網易雲音樂',
         d: Math.max(1, Math.round((r.duration || 0) / 1000)) || 240, c: [hsl(h, .28), hsl((h + 40) % 360, .68)], py: '', alias: [],
-        ncm: Number(r.id), pic: r.cover || '', nc: !!r.noCopyright, lr: [[0, '♪']] });
+        ncm: Number(r.id), pic: r.cover || '', nc: !!r.noCopyright, lr: [[0, '♪']], dm: Math.round((r.duration || 0) / 1000) });
       return id;
     }
     function silent() {   // 一小段無聲 WAV：在使用者點擊的當下先讓這個 <audio> 開始播放，iPhone 之後才允許自動換歌
@@ -917,6 +917,9 @@
       var so = inst && inst.song(inst.state.cur);
       if (!so || so.ncm !== auFor) return;
       if (so.trial) { inst.setState({ playing: false, pos: 0 }); W.toast('試聽片段結束：這首要網易雲 VIP 才能聽完整版（按下一首換歌）'); return; }
+      // 平板／網路不穩時，串流會在歌中間被切斷、瀏覽器也會回報「播完了」：離歌曲長度還差很多，就當作斷線重接，不換歌
+      var cutAt = AU.currentTime || 0;
+      if (so.dm > 30 && cutAt > 0 && cutAt < so.dm - 12 && !so.trial && !(so.cutAt != null && Math.abs(so.cutAt - cutAt) < 4)) { so.cutAt = cutAt; recover(so, 'cut'); return; }   // 同一個位置再斷一次＝這個版本就是這麼長，照常換歌
       inst.onEnd();
     });
     if (inst && typeof inst.step === 'function') {
