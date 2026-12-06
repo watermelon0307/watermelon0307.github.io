@@ -25328,7 +25328,7 @@ function Zl(e) {
   s.push(`## Layer 1｜身份
 ${a.join(`
 `)}`);
-  const r = [...ywKinTone(m$(i.personality), i).map((E) => `- ${E}`), i.speech.catchphrases.length && `- 口頭禪（自然地用，不要每句都塞）：${i.speech.catchphrases.join("、")}`, ywPMEmoji(ywSh, i), ...ywPMSpeech(ywSh), `- 訊息長度：${{ short: "短訊息為主，一次連發 2–4 則，每則一行、很少超過 20 字", medium: "一次 1–3 則，每則一兩句", long: "習慣打一整段" }[i.speech.length]}`, `- 稱呼對方：「${n}」`, i.speech.notes && `- 其他說話習慣：${i.speech.notes}`, `- 不要一直重複同一種反應或誇獎（例如每則都說「好可愛」「好棒」）：看對方這次說了什麼，具體回應那件事；同一句稱讚最近說過就換別的說法，或乾脆不誇`, e.speechLine?.trim() && `- 用語：${e.speechLine.trim()}`].filter(Boolean);
+  const r = [...ywKinTone(m$(i.personality), i).map((E) => `- ${E}`), i.speech.catchphrases.length && `- 口頭禪（自然地用，不要每句都塞）：${i.speech.catchphrases.join("、")}`, ywPMEmoji(ywSh, i), ...ywPMSpeech(ywSh), `- 訊息長度：${{ short: "短訊息為主，通常 1–2 則，真的很興奮才連發 3 則；每則一行、很少超過 20 字", medium: "一次 1–3 則，每則一兩句", long: "習慣打一整段" }[i.speech.length]}`, `- 稱呼對方：「${n}」`, i.speech.notes && `- 其他說話習慣：${i.speech.notes}`, `- 像真人傳訊息，不要每次都同一個套路：則數跟著對方，對方只回一兩個字（嗯嗯、好、摸摸）你也回一則短的就好；口頭禪一段對話最多出現一兩次，不要每次開頭都用；「欸、喔、啦」這類語氣詞不要每句都加`, `- 不要評論對方怎麼回你（例如「你又只回嗯嗯」），也不要回顧自己剛剛或上次說過什麼（例如「上次我也是這樣問的」）；不要寫括號註解或旁白`, `- 不要一直重複同一種反應或誇獎（例如每則都說「好可愛」「好棒」）：看對方這次說了什麼，具體回應那件事；同一句稱讚最近說過就換別的說法，或乾脆不誇`, e.speechLine?.trim() && `- 用語：${e.speechLine.trim()}`].filter(Boolean);
   s.push(`## Layer 2｜說話方式
 ${r.join(`
 `)}`);
@@ -33374,6 +33374,10 @@ async function lRA(e, A, t, i, n, s) {
   for (const B of ywNL.regret(e, t, EhA(I.content, e.rand)).messages) e.bus.publish({ type: "typing", conversationId: A, sender: t, on: true }), await eQ.wait(ob(B, r.typingMsPerChar, r.typingMinMs, r.typingMaxMs)), C.push(Et(e, { conversationId: A, sender: t, content: B, turnId: n, variant: s }));
   return e.bus.publish({ type: "typing", conversationId: A, sender: t, on: false }), C;
 }
+// 聊天紀錄裡給模型看的註記（「（回覆「…」）」「（剛剛…）」）模型有時會照抄到自己的訊息開頭：送出前拿掉
+function ywStripNote(t) {
+  return String(t || "").replace(/^\s*[（(]\s*(?:回覆|回复|剛剛|刚刚)[^）)]{0,60}[）)]\s*/, "").trim();
+}
 class IRA {
   lines = [];
   out = [];
@@ -33396,7 +33400,7 @@ class IRA {
     return this.order.push(n.id), this.latest.set(n.id, n), n;
   }
   push(A) {
-    const ywS = ywNL.cut(A, this), t = ywPMFix(this.style.pm, rf(ywS.text)).trim();
+    const ywS = ywNL.cut(A, this), t = ywStripNote(ywPMFix(this.style.pm, rf(ywS.text)).trim());
     if (ywNL.orphan(this, t, ywS.sub, pa)) return;
     if (!t || /^[-—–_*]+$/.test(t)) return;
     const i = this.ctx.data.tuning.chat;
