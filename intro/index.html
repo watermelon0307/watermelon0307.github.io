@@ -9691,6 +9691,16 @@ var Nt=z9();Nt.setTheme(Rr);var ao=Li?Li.brand(document.getElementById("app"),{w
 (function () {
   var W = window, N = W.navigator, started = false;
   if (!N.serviceWorker || !/^https?:$/.test(location.protocol)) return;
+  // Android／iOS App（Capacitor）不用 service worker：網站檔案打包在 App 裡（https://localhost 是 App 自己的假網址），
+  // service worker 會繞過 App 送檔的那一層、去真的網路抓 https://localhost/…，整個畫面就會一直「載入中」。
+  // 開場頁沒有載 yw-native-runtime.js，所以這裡自己擋，並拿掉舊版 App 已經註冊的。
+  try {
+    var C = W.Capacitor;
+    if (C && typeof C.isNativePlatform === 'function' && C.isNativePlatform()) {
+      N.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); })['catch'](function () {});
+      return;
+    }
+  } catch (e) {}
   function go() {
     if (started) return;
     started = true;
