@@ -166,9 +166,10 @@ Supabase → Edge Functions → Secrets 的 `WARMTH_CHAT_BILLING`：
 - 填 `coins`：一對一聊天每句直接扣虹幣（先預扣這句的上限、寫完照實際字數退回多的）；虹幣不夠時退回用每日額度與額外對話包。
 改回原樣：刪掉這一筆或清空。需要先部署 `llm`。
 
-## 官方語音（選用）
+## 官方語音（選用，只限會員）
 Supabase → Edge Functions → Secrets：
 - `WARMTH_ELEVEN_KEY`：ElevenLabs 的金鑰（只放這裡）。有填，登入的人不用自己的金鑰就能聽角色說話。
 - `WARMTH_VOICE_DAILY`：選填，每人每天官方語音的字數上限（預設 3000 字）。
+- 只有會員（含日卡）能用；免費使用者後端回 403，App 會自動改用瀏覽器內建語音，不會出錯。
 後端只代轉「文字轉語音」，不給複製聲音等其他功能；每次最多 800 字。自己填了 ElevenLabs 金鑰的人照舊直接用自己的。
 需要先部署 `llm`。

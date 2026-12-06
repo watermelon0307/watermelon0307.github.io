@@ -438,6 +438,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const text = String(b && b.text || "");
     const n = [...text].length;
     if (!n || n > 800) return json(req, 400, { error: "一次最多 800 字" });
+    const P = await planOf(who.uid);
+    if (P.plan.id === "free") return json(req, 403, { error: "官方語音是會員功能", code: "members_only" });
     if (tooFast("v:" + who.uid)) return json(req, 429, { error: "語音太頻繁了，等一下再試" });
     const day = today().key, cap = Number(get("WARMTH_VOICE_DAILY")) || 3000;
     const u = voiceUse.get(who.uid);
