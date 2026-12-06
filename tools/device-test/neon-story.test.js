@@ -200,6 +200,16 @@ module.exports = async function (t) {
   t.ok(ng && !S.gate(ng, ctx(base(), null, { easy: true }), false) && S.gate(ng, ctx(base(), null, {}), false), '輕鬆模式：不出負面生活事件');
   const once = E.filter((e) => e.once && !e.follow)[0];
   t.ok(!S.gate(once, ctx(base({ day: 99 }), S.norm({ seen: { [once.id]: 1 } }), {}), false), 'once 事件看過就不再出現');
+  // 一次性事件被跳過／沒拿到城市歷史檔案：只算冷卻，之後還會再出現（舊城時間膠囊才一定達成得了）
+  const ca = evs('core.arch'), stSk = S.norm({});
+  t.ok(S.retryable(ca, null, true) && S.retryable(ca, ca.choices[2], false) && !S.retryable(ca, ca.choices[0], false), '城市歷史檔案事件：跳過或婉拒不算完成，拿到檔案才算');
+  t.ok(!S.retryable(evs('keep.coin'), evs('keep.coin').choices[1], false) && S.retryable(evs('keep.coin'), null, true), '一般一次性事件：選了就完成，只有跳過會再出現');
+  stSk.sk['core.arch'] = 28;
+  t.ok(!S.gate(ca, ctx(base({ day: 29 }), stSk, {}), false), '跳過後冷卻還沒到：不出現');
+  t.ok(S.gate(ca, ctx(base({ day: 28 + (ca.cool == null ? 3 : ca.cool) }), stSk, {}), false), '跳過一次性事件後，冷卻結束會再出現');
+  const archEv = E.filter((e) => e.once && e.choices.some(S.givesArch));
+  t.ok(archEv.length >= 8, '城市歷史檔案的一次性來源至少 8 則', archEv.length);
+  t.ok(archEv.every((e) => e.choices.every((c) => S.givesArch(c) || S.retryable(e, c, false))), '檔案事件裡沒給檔案的選項都不會鎖住事件');
   const cool = evs('life.laundry');
   t.ok(!S.gate(cool, ctx(base({ day: 11 }), S.norm({ seen: { 'life.laundry': 10 } }), {}), false) && S.gate(cool, ctx(base({ day: 10 + (cool.cool || 3) }), S.norm({ seen: { 'life.laundry': 10 } }), {}), false), '冷卻天數到了才會再出現');
   const x1 = evs('xmas.01');

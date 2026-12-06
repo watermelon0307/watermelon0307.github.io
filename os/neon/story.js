@@ -205,7 +205,7 @@
   function norm(x) {
     x = x && typeof x === 'object' ? x : {};
     var o = function (v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }, a = function (v) { return Array.isArray(v) ? v : []; };
-    return { v: 1, seen: o(x.seen), y: o(x.y), d: x.d | 0, n: x.n | 0, lm: typeof x.lm === 'number' ? x.lm : -999, log: a(x.log).slice(-LOGMAX), q: a(x.q).slice(0, QMAX),
+    return { v: 1, seen: o(x.seen), sk: o(x.sk), y: o(x.y), d: x.d | 0, n: x.n | 0, lm: typeof x.lm === 'number' ? x.lm : -999, log: a(x.log).slice(-LOGMAX), q: a(x.q).slice(0, QMAX),
       lucid: x.lucid && typeof x.lucid === 'object' ? x.lucid : null, pet: x.pet && typeof x.pet === 'object' ? x.pet : null, sf: typeof x.sf === 'number' ? x.sf : -99,
       got: o(x.got), hp: o(x.hp), hm: typeof x.hm === 'string' ? x.hm : '', mv: typeof x.mv === 'number' ? x.mv : null, fd: x.fd | 0 };
   }
@@ -291,6 +291,8 @@
       if (ev.follow) return false;                                        // 後續只從佇列出
       var seen = st.seen[ev.id];
       if (seen != null && (ev.once || s.day - seen < (ev.cool == null ? 3 : ev.cool))) return false;
+      var sk = st.sk[ev.id];                                              // 一次性事件被跳過／婉拒：只算冷卻，之後還會再出現
+      if (sk != null && s.day - sk < (ev.cool == null ? 3 : ev.cool)) return false;
       if (ev.yearly && st.y[ev.id] === s.date.y) return false;
     }
     if (s.min + maxMin(ev) > 1440) return false;
@@ -413,10 +415,14 @@
     document.head.appendChild(sc);
   }
 
-  function record(st, ev, s, pickName, skipped) {
+  // 一次性事件裡，會給「城市歷史檔案」的那幾則：沒拿到檔案（跳過、婉拒）就不算完成，冷卻後還會再出現
+  function givesArch(o) { return !!(o && o.fx && Array.isArray(o.fx.items) && o.fx.items.some(function (it) { return /^story\.arch\./.test(it && it.id || ''); })); }
+  function retryable(ev, out, skipped) { return !!ev.once && (skipped || (ev.choices.some(givesArch) && !givesArch(out))); }
+  function record(st, ev, s, pickName, skipped, retry) {
     if (st.d !== s.day) { st.d = s.day; st.n = 0; }
     st.n++; st.lm = s.min;
-    st.seen[ev.id] = s.day;
+    if (retry) st.sk[ev.id] = s.day;                                       // 一次性事件沒完成：只記冷卻
+    else { st.seen[ev.id] = s.day; delete st.sk[ev.id]; }
     if (!skipped && ev.yearly) st.y[ev.id] = s.date.y;
     if (ev.safety) st.sf = s.day;
     st.log.push([s.day, s.hhmm, String(ev.title || '').slice(0, 18), String(pickName || '').slice(0, 16), skipped ? 1 : 0]);
@@ -424,6 +430,7 @@
     // 控制大小：很久以前看過、而且不是一次性的事件就不用記了
     var ks = Object.keys(st.seen);
     if (ks.length > 260) ks.forEach(function (k) { var e = evById(k); if (!(e && e.once) && s.day - st.seen[k] > 90) delete st.seen[k]; });
+    Object.keys(st.sk).forEach(function (k) { if (s.day - st.sk[k] > 30) delete st.sk[k]; });   // 冷卻早就過了，不用記
   }
   function queue(st, then, s) {
     var t = typeof then === 'string' ? { id: then } : then;
@@ -512,7 +519,7 @@
   }
   function skip(ev, ctx) {
     var s = snap(), st = S();
-    record(st, ev, s, '（跳過）', true);
+    record(st, ev, s, '（跳過）', true, retryable(ev, null, true));
     if (ctx && ctx.q) st.q.forEach(function (q) { if (q.id === ctx.q.id) q.d = s.day + 1; });   // 後續延到明天，不會不見
     save(); M.cur = null;
   }
@@ -523,7 +530,7 @@
     var fx = buildFx(out, s, st);
     var r = Object.keys(fx).length ? h.apply(fx, 'story') : { ok: true };
     if (!r.ok) { present(ev, ctx, r.err || '不符合規則'); return; }   // 失敗：說清楚原因，流程不前進
-    record(st, ev, s, fill(c.n, s, st, ctx), false);
+    record(st, ev, s, fill(c.n, s, st, ctx), false, retryable(ev, out, false));
     if (ctx && ctx.q) st.q = st.q.filter(function (q) { return q.id !== ev.id; });
     if (out.then) queue(st, out.then, s);
     if (out.lucid) lucidAdd(st, out.lucid);
@@ -800,7 +807,8 @@
       desc: '寵物日常事件會在你在家時出現。每天可以餵一次飯、陪玩一次。', actions: [
         { n: '餵' + p.n + '吃飯', sub: td.feed === s.day ? '今天餵過了' : '用掉 寵物飼料 ×1 · 心情 +3', dis: td.feed === s.day || !s.atHome, why: td.feed === s.day ? '今天餵過了' : '要在家', once: true, run: function () { petDo('feed'); } },
         { n: '陪' + p.n + '玩', sub: td.play === s.day ? '今天玩過了' : '精力 −2 · 心情 +5 · 20 分', dis: td.play === s.day || !s.atHome, why: td.play === s.day ? '今天玩過了' : '要在家', once: true, run: function () { petDo('play'); } },
-        { n: '買寵物飼料 ×5', sub: petFoodPrice(s) + ' 霓幣 · 10 分' + (petFoodPrice(s) < PETFOOD_NC ? '（舊巷熟客九五折）' : ''), dis: !atPetShop(s), why: '要在舊巷「毛茸茸寵物屋」', once: true, run: function () { petBuy(); } }] }));
+        { n: '買寵物飼料 ×5', sub: petFoodPrice(s) + ' 霓幣 · 10 分' + (petFoodPrice(s) < PETFOOD_NC ? '（舊巷熟客九五折）' : ''), dis: !atPetShop(s) || petBusy(), why: petBusy() ? '處理中…' : '要在舊巷「毛茸茸寵物屋」', once: true, run: function () { petBuy(); } }] }));
+    if (petBusy()) setTimeout(refreshBook, 1500 - (Date.now() - petBuyAt) + 30);
     a.appendChild(N.note('寵物飼料只在舊巷的「毛茸茸寵物屋」買得到（另外偶爾會有鄰居送）。背包裡有 ' + petFoodHave(s) + ' 份；不夠的時候「餵飯」會顯示「缺少材料」。'));
   }
   // 寵物飼料：只在毛茸茸寵物屋（舊巷 4）買；舊巷聲望 ≥ 60 九五折
@@ -809,9 +817,14 @@
   function petFoodPrice(s) { return ((s.rep || {}).alley || 0) >= 60 ? Math.round(PETFOOD_NC * 0.95) : PETFOOD_NC; }
   function petFoodHave(s) { var v = (s.inv || {})['story.petfood']; return typeof v === 'number' ? v : ((v && v.n) || 0); }
   var petBuyAt = 0;
+  function petBusy() { return Date.now() - petBuyAt < 1500; }
   function petBuy() {
     var s = snap(); if (!atPetShop(s)) return;
-    var now = Date.now(); if (now - petBuyAt < 1500) return;              // 防連點：手帳重畫後新按鈕在 1.5 秒內不再算
+    var now = Date.now();
+    if (now - petBuyAt < 1500) {                                          // 防連點：手帳重畫後新按鈕在 1.5 秒內不再算
+      setTimeout(refreshBook, 1500 - (now - petBuyAt) + 30);              // 時間到就重畫，按鈕不會一直卡在灰色
+      return;
+    }
     petBuyAt = now;
     var r = H().apply({ coin: -petFoodPrice(s), inv: { 'story.petfood': 5 }, min: 10 }, 'story');
     if (!r.ok) { if (BOOK) BOOK.area.insertBefore(errBox(r.err), BOOK.area.firstChild); return; }
@@ -917,7 +930,7 @@
     v: 1, M: M,
     REP: REP, FEST: FEST, XMAS: XMAS, LUCID: LUCID, PETS: PETS, INV: INV, HIDDEN: HIDDEN, CAT: CAT, APT: APT, SHARED_FLAGS: SHARED_FLAGS, BROKEN: BROKEN, LIM: LIM, GAP: GAP,
     hash: hash, rng: rng, fill: fill, norm: norm, match: match, gate: gate, mkctx: mkctx, eligible: eligible, decide: decide, festIds: festIds, dateIn: dateIn, hourIn: hourIn,
-    buildFx: buildFx, fxSummary: fxSummary, repTier: repTier, lucidNow: lucidNow, hiddenStatus: hiddenStatus, archCount: archCount, adult: adult, evById: evById, lim: lim,
+    buildFx: buildFx, retryable: retryable, givesArch: givesArch, fxSummary: fxSummary, repTier: repTier, lucidNow: lucidNow, hiddenStatus: hiddenStatus, archCount: archCount, adult: adult, evById: evById, lim: lim,
     ready: function () { return !!D(); },
     load: load,
     state: function () { return clone(S()); },

@@ -216,6 +216,18 @@ try {
   const sp = await snap();
   ok((sp.inv['story.petfood'] || 0) === pf0 + 5 && sp.coin === cf0 - 150, '在毛茸茸寵物屋買飼料 ×5：扣 150 霓幣、只買一次', { pf: sp.inv['story.petfood'], coin: cf0 - sp.coin });
   await shot('10c-pet-buy');
+  // 手帳重畫後在 1.5 秒內再連點：不會多買，時間到按鈕會自己恢復（不會卡在灰色）
+  for (let i = 0; i < 3; i++) { await buy.click({ force: true, timeout: 500 }).catch(() => {}); await sleep(60); }
+  const sp2 = await snap();
+  ok(sp2.coin === sp.coin && (sp2.inv['story.petfood'] || 0) === (sp.inv['story.petfood'] || 0), '1.5 秒內再連點：沒有多買', { coin: sp.coin - sp2.coin });
+  await sleep(2000);
+  const buy2 = page.locator('[data-story="book"] .nui-row', { hasText: '買寵物飼料' }).first();
+  const dis2 = await buy2.evaluate((el) => el.disabled || el.getAttribute('aria-disabled') === 'true' || el.classList.contains('dis'));
+  ok(!dis2, '等一下之後「買寵物飼料」按鈕自己恢復可按');
+  await buy2.click({ timeout: 1500 }); await sleep(500);
+  const sp3 = await snap();
+  ok(sp3.coin === sp.coin - 150 && (sp3.inv['story.petfood'] || 0) === (sp.inv['story.petfood'] || 0) + 5, '恢復後再買一次：正常扣 150 霓幣', { coin: sp.coin - sp3.coin });
+  await shot('10d-pet-buy-again');
   await closeAll();
 
   section('聖誕節事件鏈（12 月；測試直接觸發每一步）');
