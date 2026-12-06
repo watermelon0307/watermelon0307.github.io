@@ -140,9 +140,11 @@ function room(night) {
 
 // ---------- 掛衣架（左邊；420×900，底部貼地） ----------
 function rack(night) {
+  // 衣服的顏色是衣服自己的，白天、夜晚的房間都用同一組（換系統配色時，架上的衣服不可以跟著變色）；只有金屬架和地上的影子跟著房間的明暗。
+  const G = [['#ECE6DB', '#D6CDBE'], ['#C8B293', '#AD967A'], ['#2A2B2F', '#17181B'], ['#F6F4F0', '#E0DDD7'], ['#9AA3AE', '#7F8895']];
   const C = night
-    ? { metal: '#0D0E12', hi: '#3A3C44', shadow: '.5', g: [['#45433F', '#2E2C2A'], ['#5E5850', '#45403A'], ['#1A1B1F', '#0F1013'], ['#545861', '#3A3E46'], ['#3A3F4A', '#2A2E37']] }
-    : { metal: '#2A2C30', hi: '#8A8D94', shadow: '.16', g: [['#ECE6DB', '#D6CDBE'], ['#C8B293', '#AD967A'], ['#2A2B2F', '#17181B'], ['#F6F4F0', '#E0DDD7'], ['#9AA3AE', '#7F8895']] };
+    ? { metal: '#0D0E12', hi: '#3A3C44', shadow: '.5', g: G }
+    : { metal: '#2A2C30', hi: '#8A8D94', shadow: '.16', g: G };
   const P = [];
   P.push('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 900">');
   P.push('<defs>' + C.g.map((g, i) => '<linearGradient id="g' + i + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="' + g[1] + '"/><stop offset=".38" stop-color="' + g[0] + '"/><stop offset=".7" stop-color="' + g[0] + '"/><stop offset="1" stop-color="' + g[1] + '"/></linearGradient>').join('') + '</defs>');
