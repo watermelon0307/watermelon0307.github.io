@@ -81,15 +81,41 @@ jobs:
 
       - name: 資料庫遷移（${{ inputs.migrations }}）
         if: inputs.migrations != 'skip'
+        shell: bash
         run: |
-          supabase link --project-ref "$PROJECT_REF"
-          if [ "$MIG" = "apply" ]; then
-            supabase db push --linked --yes --password "$SUPABASE_DB_PASSWORD"
-            echo "✓ 遷移已套用" >> "$GITHUB_STEP_SUMMARY"
-          else
-            supabase db push --linked --dry-run --password "$SUPABASE_DB_PASSWORD" 2>&1 | tee "$RUNNER_TEMP/dry.txt"
-            { echo "### 遷移（dry-run，沒有改資料庫）"; echo '```'; cat "$RUNNER_TEMP/dry.txt"; echo '```'; echo "確認沒問題後，再跑一次並選 apply。"; } >> "$GITHUB_STEP_SUMMARY"
+          set -o pipefail
+          out="$RUNNER_TEMP/mig.txt"; : > "$out"
+          if [ "$MIG" = "apply" ]; then args="--yes"; title="遷移（apply，真的套用）"; else args="--dry-run"; title="遷移（dry-run，沒有改資料庫）"; fi
+          supabase link --project-ref "$PROJECT_REF" 2>&1 | tee -a "$out" || true
+          ok=0
+          supabase db push --linked $args --password "$SUPABASE_DB_PASSWORD" 2>&1 | tee -a "$out" && ok=1
+          # GitHub 的機器常常連不到資料庫的直連位址（只有 IPv6）：改走 Supabase 的連線池（Session 模式，IPv4 也通）
+          if [ $ok = 0 ] && grep -qi "failed to connect" "$out"; then
+            echo "直連失敗，改用連線池再試一次" | tee -a "$out"
+            curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$PROJECT_REF/config/database/pooler" > "$RUNNER_TEMP/pool.json" || echo "讀不到連線池設定" | tee -a "$out"
+            url=$(python3 - "$RUNNER_TEMP/pool.json" <<'PY'
+          import json, os, sys, urllib.parse
+          try:
+              d = json.load(open(sys.argv[1]))
+          except Exception:
+              sys.exit(0)
+          d = d if isinstance(d, list) else [d]
+          d = [x for x in d if x.get("db_host")]
+          if not d:
+              sys.exit(0)
+          x = next((x for x in d if x.get("pool_mode") == "session"), d[0])
+          pw = urllib.parse.quote(os.environ["SUPABASE_DB_PASSWORD"], safe="")
+          print("::add-mask::" + pw, file=sys.stderr)
+          print("postgresql://%s:%s@%s:5432/%s" % (x["db_user"], pw, x["db_host"], x.get("db_name") or "postgres"))
+          PY
+          )
+            if [ -n "$url" ]; then
+              supabase db push --db-url "$url" $args 2>&1 | sed -E 's#(postgres(ql)?://[^:/ ]+:)[^@ ]+@#\1***@#g' | tee -a "$out" && ok=1
+            fi
           fi
+          { echo "### $title"; echo '```'; sed -E 's#(postgres(ql)?://[^:/ ]+:)[^@ ]+@#\1***@#g' "$out" | fold -w 80; echo '```';
+            if [ $ok = 1 ] && [ "$MIG" = "apply" ]; then echo "✓ 遷移已套用"; elif [ $ok = 1 ]; then echo "確認沒問題後，再跑一次並選 apply。"; else echo "❌ 遷移沒有成功（上面是錯誤訊息）"; fi; } >> "$GITHUB_STEP_SUMMARY"
+          [ $ok = 1 ]
 
       - name: 部署函式
         if: inputs.functions != 'none'
