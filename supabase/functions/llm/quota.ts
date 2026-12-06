@@ -57,8 +57,8 @@ export const costCap = (tier: string, target: number, fee = 0) => PRICES[tier].m
 
 // 虹幣兌換對話：每日額度和額外對話額度都用完後，使用者確認才用虹幣逐則付（不自動扣）。
 // 可以用贈送虹幣（先扣贈送、再扣充值，見 warmth_coins_spend）。每則先扣這個模式的價格，寫完照實際字數退回多的。
-// epic（超長篇）沒有公布價格：暫定比照長篇 × 2。
-export const COIN_PER_REPLY: Record<string, number> = { minimal: 30, short: 50, daily: 70, detailed: 100, immersive: 150, story: 300, novel: 600, epic: 1200 };
+// 2026-12-07：六種模式（極簡 45、日常 100、詳細 150、沉浸 300、劇情 600、長篇 1,200）；原本的簡短併進極簡、超長篇併進長篇。
+export const COIN_PER_REPLY: Record<string, number> = { minimal: 45, daily: 100, detailed: 150, immersive: 300, story: 600, novel: 1200 };
 export const RC_PER_CNY = 500;                                         // 1 元＝500 虹幣（跟對話包價格一致）
 
 // 扣費順序：每日額度 → 額外對話額度 → 虹幣逐則兌換（要使用者確認）
@@ -66,8 +66,11 @@ export const RC_PER_CNY = 500;                                         // 1 元�
 // 新人見面禮「HELLO WARMTH · 新人見面禮」：每個新帳號一次
 // coins＝贈送虹幣（不能買額外對話包、不能提現、不能用在正式通話；可以用在虹幣兌換對話與商城）；
 // chats＝直接進額外對話額度；voiceSec／videoSec＝免費通話秒數（通話計費時先扣）；badge＝新人紀念徽章（warmth_entitlements 的 sku）
-export const WELCOME = { title: "HELLO WARMTH · 新人見面禮", coins: 18000, chats: 30, voiceSec: 60, videoSec: 60, badge: "badge-hello" } as const;
+export const WELCOME = { title: "HELLO WARMTH · 新人見面禮", coins: 3500, chats: 0, voiceSec: 60, videoSec: 60, badge: "badge-hello" } as const;
 // 見面禮能聊幾次（給畫面顯示）：每種模式用贈送虹幣能兌換幾則
 export const welcomeChats = (coins: number, mode: string) => Math.floor(coins / (COIN_PER_REPLY[mode] || COIN_PER_REPLY.daily));
 // 新人第一天能聊幾次日常對話：虹幣兌換＋額外對話＋每日免費
-export const firstDayDaily = (coins = WELCOME.coins as number, chats = WELCOME.chats as number) => welcomeChats(coins, "daily") + chats + Math.floor(DAILY.free / modePoints(300));
+// 每日簽到送的虹幣（當天簽到就領；2026-12-07 定為 1,150）
+export const CHECKIN_COINS = 1150;
+// 新人第一天能聊幾次（照模式價格）：註冊禮＋當天簽到的虹幣合併來扣
+export const firstDayDaily = (coins = WELCOME.coins as number, chats = WELCOME.chats as number, mode = "daily") => Math.floor((coins + CHECKIN_COINS) / (COIN_PER_REPLY[mode] || COIN_PER_REPLY.daily)) + chats;

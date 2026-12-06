@@ -17,7 +17,7 @@
 //   WARMTH_VISION        選填：1＝一般模型看得懂圖（預設 0：圖會換成一句「（對方傳了一張圖片）」）
 //   WARMTH_VISION_ADV    選填：1＝進階模型看得懂圖
 //   WARMTH_MAX_TOKENS    選填：每次回覆最多幾個 token（預設 1200，防止被拿去寫長文）；選了「聊天長度」的聊天照長度另外算（最多 WARMTH_MAX_TOKENS_LONG，預設 8000）
-//   WARMTH_WELCOME       選填：新人見面禮「HELLO WARMTH · 新人見面禮」的贈送虹幣（預設 18000；另含 30 次額外對話、語音／視訊各 60 秒、新人紀念徽章，見 quota.ts 的 WELCOME；0＝整份不送）
+//   WARMTH_WELCOME       選填：新人見面禮「HELLO WARMTH · 新人見面禮」的贈送虹幣（預設 3500；語音／視訊各 60 秒、新人紀念徽章，見 quota.ts 的 WELCOME；0＝整份不送）
 //   WARMTH_FIRST_DOUBLE  選填：首充雙倍——tier（預設：每個充值檔位第一次）｜once（帳號第一次充值）｜off
 //   WARMTH_TIP_CODES     選填：off＝不用程式裡的微信個人收款碼（TIP_WECHAT_CODE，付款人自己輸入金額、人工確認）
 //   WARMTH_TIP_WECHAT_CODE 選填：換一個微信收款碼內容（掃收款碼得到的網址）；營運後台上傳的收款碼圖片優先
@@ -92,7 +92,7 @@
 //   GET  /llm/admin/gifts；POST /llm/admin/gifts { target: user|all|filter, code, filter, coins, tier, days, pass, message, valid_days }；POST /llm/admin/gifts/revoke { id }
 //        看對話的端點要帶 x-admin-name（營運的名字，encodeURIComponent 過），寫進存取紀錄
 
-import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily } from "./quota.ts";
+import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily, CHECKIN_COINS } from "./quota.ts";
 
 const VERSION = 6;
 
@@ -143,14 +143,12 @@ export const BUNDLES: Record<string, { title: string; price: number; coins: numb
 // 額度用完、使用者同意後才扣虹幣：先扣這個模式的上限，回覆寫完照實際字數結算，多扣的退回；生成失敗全部退回。
 // 2026-12-05：名稱照新版（詳細、長篇），多一種「超長篇模式」（4,001～8,000 字）；扣幾次照 quota.ts 的 LEN_COST
 export const LENS = [
-  { id: "minimal", name: "極簡模式", en: "MINIMAL", min: 1, max: 50, rc: COIN_PER_REPLY.minimal },
-  { id: "short", name: "簡短模式", en: "SHORT", min: 51, max: 150, rc: COIN_PER_REPLY.short },
+  { id: "minimal", name: "極簡模式", en: "MINIMAL", min: 1, max: 150, rc: COIN_PER_REPLY.minimal },
   { id: "daily", name: "日常模式", en: "DAILY", min: 151, max: 300, rc: COIN_PER_REPLY.daily },
   { id: "detailed", name: "詳細模式", en: "DETAILED", min: 301, max: 600, rc: COIN_PER_REPLY.detailed },
   { id: "immersive", name: "沉浸模式", en: "IMMERSIVE", min: 601, max: 1000, rc: COIN_PER_REPLY.immersive },
   { id: "story", name: "劇情模式", en: "STORY", min: 1001, max: 2000, rc: COIN_PER_REPLY.story },
-  { id: "novel", name: "長篇模式", en: "NOVEL", min: 2001, max: 4000, rc: COIN_PER_REPLY.novel },
-  { id: "epic", name: "超長篇模式", en: "EPIC", min: 4001, max: 8000, rc: COIN_PER_REPLY.epic },          // 暫定：長篇 × 2
+  { id: "novel", name: "長篇模式", en: "NOVEL", min: 2001, max: 8000, rc: COIN_PER_REPLY.novel },
 ] as const;
 type Len = typeof LENS[number];
 const LEN: Record<string, Len> = Object.fromEntries(LENS.map((l) => [l.id, l]));
@@ -936,7 +934,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   // 任務與獎勵由營運方在 warmth_config 的 tasks 設定（沒有就用下面的預設），例如
   //   { "checkin": { "reward": 100 }, "chat": { "reward": 150, "goal": 10 }, "streak": { "reward": 500, "days": 7 } }
   //   某一項加 "off": true（或 reward 設 0）就不出現；整個設成 { "off": true } 全部關掉。改完最多一分鐘生效。
-  const TASK_DEFAULTS = { checkin: { reward: 100 }, chat: { reward: 150, goal: 10 }, streak: { reward: 500, days: 7 } };
+  const TASK_DEFAULTS = { checkin: { reward: CHECKIN_COINS }, chat: { reward: 150, goal: 10 }, streak: { reward: 500, days: 7 } };
   type Task = { id: string; title: string; reward: number; progress: number; goal: number; state: "todo" | "ready" | "claimed" };
   let taskCache: { at: number; v: any } | null = null;
   async function taskConf() {

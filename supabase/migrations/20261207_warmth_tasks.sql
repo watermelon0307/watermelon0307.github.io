@@ -56,7 +56,7 @@ revoke all on function public.warmth_coin_month(uuid, timestamptz) from public, 
 grant execute on function public.warmth_task_claim(uuid, date, text, bigint, text) to service_role;
 grant execute on function public.warmth_coin_month(uuid, timestamptz) to service_role;
 
--- 任務與獎勵可以不改程式直接調（Edge Function 每分鐘讀一次；沒有這一列就用程式裡的預設：簽到 100、聊 10 句 150、連續 7 天 500）：
+-- 任務與獎勵可以不改程式直接調（Edge Function 每分鐘讀一次；沒有這一列就用程式裡的預設：簽到 1150、聊 10 句 150、連續 7 天 500）：
 --   insert into public.warmth_config(key, value) values ('tasks', '{"checkin":{"reward":100},"chat":{"reward":150,"goal":10},"streak":{"reward":500,"days":7}}'::jsonb)
 --     on conflict (key) do update set value = excluded.value, updated_at = now();
 --   某一項加 "off": true（或 reward 設 0）就不出現；整個設成 '{"off":true}' 全部關掉。

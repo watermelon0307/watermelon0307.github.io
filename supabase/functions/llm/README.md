@@ -56,7 +56,7 @@ npx supabase functions deploy llm --project-ref lsgxrixqabdtlabjqyuz --no-verify
 | `ALIPAY_APP_ID`、`ALIPAY_PRIVATE_KEY`、`ALIPAY_PUBLIC_KEY`、`ALIPAY_SANDBOX`、`ALIPAY_MODE` |  | 支付寶官方（見第四節 A） |
 | `WECHAT_MCH_ID`、`WECHAT_APP_ID`、`WECHAT_API_V3_KEY`、`WECHAT_PRIVATE_KEY`、`WECHAT_CERT_SERIAL`、`WECHAT_PAY_PUBLIC_KEY`、`WECHAT_PAY_PUBLIC_KEY_ID`、`WECHAT_H5` |  | 微信支付官方（見第四節 B） |
 | `WARMTH_NOTIFY_URL` |  | 有人付款等確認、有新回報時通知你 |
-| `WARMTH_WELCOME` |  | 新人見面禮「HELLO WARMTH · 新人見面禮」的贈送虹幣（預設 18000＝等值 ¥36；另含 30 次額外對話、語音／視訊各 60 秒、新人紀念徽章，見 `quota.ts` 的 `WELCOME`；0＝整份不送） |
+| `WARMTH_WELCOME` |  | 新人見面禮「HELLO WARMTH · 新人見面禮」的贈送虹幣（預設 3500＝等值 ¥7；語音／視訊各 60 秒、新人紀念徽章，見 `quota.ts` 的 `WELCOME`；0＝整份不送） |
 | `WARMTH_FIRST_DOUBLE` |  | 首充雙倍：`tier`（預設，每個檔位第一次）／`once`／`off` |
 | `WARMTH_TIP_CODES` |  | `off`＝不用程式裡的微信個人收款碼 |
 | `WARMTH_TIP_WECHAT_CODE` |  | 換微信收款碼內容（掃碼得到的網址）；營運後台上傳的圖片優先 |
@@ -217,7 +217,7 @@ on conflict (key) do update set value = excluded.value, updated_at = now();
 
 - **SQL**：這一版加了第五批（贈送虹幣、退回、新人禮、消費上限），在 SQL Editor 重新執行整個 `20261202_warmth_billing.sql` 即可（可以重複執行）。
 - **每日任務**：要重新部署 `index.ts`，並執行 `20261207_warmth_tasks.sql`。這一段只在本機的 PostgreSQL 與模擬的 PostgREST 上驗過（重複領、同時領、權限、連續天數），**還沒在正式的 Supabase 專案上跑過**；上線後先用自己的帳號領一次、連點兩次，確認明細只多一筆。簽到每天送 100 虹幣（加上聊天 150、每七天 500），一個人開很多帳號就能一直領，和新人禮同一個問題；覺得太多就用上面的 `tasks` 設定調低或關掉。
-- 新人見面禮（18,000 贈送虹幣＋30 次對話＋通話各 60 秒＋紀念徽章）：有同裝置、同網路的限制（20261210），但一個人換裝置、換網路開很多帳號還是能領；量大了要加手機驗證之類的限制。
+- 新人見面禮（3,500 贈送虹幣＋通話各 60 秒＋紀念徽章）：有同裝置、同網路的限制（20261210），但一個人換裝置、換網路開很多帳號還是能領；量大了要加手機驗證之類的限制。
 - **算成本**：用你選的模型，實際聊滿一天（尤其無垠日卡的 500 點）看花多少錢。點數規則和額度在 `index.ts` 頂端，改完重新部署即可。
 - 退款：在支付寶／微信／Stripe 退款後，記得到 Table Editor 把對應的會員、虹幣改回來（目前不會自動扣回）。
 - 商城裡的支付寶、微信支付標誌是照營運方提供的商標圖描成向量（在 `os/store.js` 的 `PAYMARK`）；正式上線前可以換成兩家官方品牌資源的標誌檔，並照它們的品牌規範使用。

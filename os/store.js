@@ -25,16 +25,16 @@
   var FALLBACK = {
     rate: 500,
     packs: [[6, 0], [30, 0], [68, 5], [98, 6], [128, 8], [198, 10], [328, 12], [648, 15]].map(function (c) { return { sku: 'c' + c[0], cny: c[0], coins: c[0] * 500, pct: c[1], bonus: Math.round(c[0] * 500 * c[1] / 100), first: c[0] !== 6 }; }),
-    lens: [['minimal', '極簡模式', 'MINIMAL', 1, 50, 30], ['short', '簡短模式', 'SHORT', 51, 150, 50], ['daily', '日常模式', 'DAILY', 151, 300, 70], ['detailed', '詳細模式', 'DETAILED', 301, 600, 100], ['immersive', '沉浸模式', 'IMMERSIVE', 601, 1000, 150], ['story', '劇情模式', 'STORY', 1001, 2000, 300], ['novel', '長篇小說', 'NOVEL', 2001, 4000, 600], ['epic', '超長篇模式', 'EPIC', 4001, 8000, 1200]].map(function (l) { return { id: l[0], name: l[1], en: l[2], min: l[3], max: l[4], rc: l[5] }; }),
+    lens: [['minimal', '極簡模式', 'MINIMAL', 1, 150, 45], ['daily', '日常模式', 'DAILY', 151, 300, 100], ['detailed', '詳細模式', 'DETAILED', 301, 600, 150], ['immersive', '沉浸模式', 'IMMERSIVE', 601, 1000, 300], ['story', '劇情模式', 'STORY', 1001, 2000, 600], ['novel', '長篇模式', 'NOVEL', 2001, 8000, 1200]].map(function (l) { return { id: l[0], name: l[1], en: l[2], min: l[3], max: l[4], rc: l[5] }; }),
     bundles: { starter: { title: '餘溫新手禮包', price: 12, coins: 5000, items: ['frame-halo', 'frame-stardust', 'widget-aurora'], desc: '5,000 虹幣＋動態頭像框 ×2＋Widget 套裝 ×1' } },
     // 2026-12-05 版對話額度（和 supabase/functions/llm/quota.ts 一樣）
     lenCost: [[300, 1], [600, 2], [1000, 3], [2000, 5], [4000, 10], [8000, 20]], monthDays: 30,
     qpacks: [[50, 1500, '輕量補充包'], [100, 3000, '日常補充包'], [300, 7500, '進階對話包'], [500, 12500, '沉浸對話包'], [1000, 25000, '深度對話包'], [3000, 75000, '大型對話包'], [5000, 100000, '旗艦對話包']].map(function (q) { return { sku: 'q' + q[0], n: q[0], rc: q[1], name: q[2] }; }),
     callRates: { voice: 350, video: 550 },
     // 虹幣兌換對話（每則；超長篇 1,200 是暫定）與新人見面禮：和 quota.ts 的 COIN_PER_REPLY、WELCOME 一樣
-    coinPerReply: { minimal: 30, short: 50, daily: 70, detailed: 100, immersive: 150, story: 300, novel: 600, epic: 1200 },
-    welcomeGift: { title: 'HELLO WARMTH · 新人見面禮', amount: 18000, cny: 36, chats: 30, voiceSec: 60, videoSec: 60, badge: 'badge-hello', firstDay: 337 },
-    callRc: 350, welcome: 18000, firstMode: 'tier', freeThemes: ['dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor', 'candy', 'crystal', 'backstage', 'cherry'], minor: { single: 50, month: 200 },
+    coinPerReply: { minimal: 45, daily: 100, detailed: 150, immersive: 300, story: 600, novel: 1200 },
+    welcomeGift: { title: 'HELLO WARMTH · 新人見面禮', amount: 3500, cny: 7, chats: 0, voiceSec: 60, videoSec: 60, badge: 'badge-hello', firstDay: 46 },
+    callRc: 350, welcome: 3500, firstMode: 'tier', freeThemes: ['dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor', 'candy', 'crystal', 'backstage', 'cherry'], minor: { single: 50, month: 200 },
     plans: [
       { id: 'free', name: '初見', en: 'FREE', rank: 0, day: 0, month: 0, quarter: 0, year: 0, limits: L(50, 0, 3, 2, 1, 3, 0, 0, false, false) },
       { id: 'lite', name: '晨曦', en: 'LITE', rank: 1, day: 3.9, month: 20, quarter: 58, year: 218, limits: L(100, 2, 5, 2, 1, 5, 1, 0, false, true) },
@@ -895,7 +895,7 @@
   }
   function buyLabel() { var p = pack(S.pack); return '充值 ¥' + p.cny + ' · 到帳 ' + arrive(p).toLocaleString('en-US') + ' 虹幣'; }
   function renderTopup() {
-    var rate = DATA.rate || 500, welcome = DATA.welcome == null ? 18000 : DATA.welcome;
+    var rate = DATA.rate || 500, welcome = DATA.welcome == null ? 3500 : DATA.welcome;
     if (S.tasks && S.tasks.day !== ymd(Date.now())) S.tasks = null;     // 過了台北時間的午夜：昨天的任務不拿出來顯示
     var html = walletHtml() +
       starterHtml() +

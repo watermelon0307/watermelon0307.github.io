@@ -39,12 +39,17 @@ assert.ok(Math.abs(cap - 0.0019867) < 1e-6, String(cap));
 assert.ok(margin("infinity", cap, 1, 0).rate > 0.5999);
 
 // 虹幣兌換對話與新人見面禮
-assert.deepEqual(COIN_PER_REPLY, { minimal: 30, short: 50, daily: 70, detailed: 100, immersive: 150, story: 300, novel: 600, epic: 1200 });
-assert.equal(WELCOME.coins / RC_PER_CNY, 36);
-assert.equal(welcomeChats(18000, "daily"), 257);
-assert.equal(welcomeChats(18000, "minimal"), 600);
-assert.equal(welcomeChats(18000, "novel"), 30);
-assert.equal(firstDayDaily(), 337);
+assert.deepEqual(COIN_PER_REPLY, { minimal: 45, daily: 100, detailed: 150, immersive: 300, story: 600, novel: 1200 });
+assert.equal(WELCOME.coins / RC_PER_CNY, 7);
+assert.equal(welcomeChats(3500, "minimal"), 77);
+assert.equal(welcomeChats(3500, "daily"), 35);
+assert.equal(welcomeChats(3500, "detailed"), 23);
+assert.equal(welcomeChats(3500, "immersive"), 11);
+assert.equal(welcomeChats(3500, "story"), 5);
+assert.equal(welcomeChats(3500, "novel"), 2);
+assert.equal(firstDayDaily(), 46);
+assert.equal(firstDayDaily(3500, 0, "minimal"), 103);
+assert.equal(firstDayDaily(3500, 0, "novel"), 3);
 // 對話包的單價跟 1 元＝500 虹幣一致（50 次 1,500 虹幣＝¥3）
 assert.equal(QPACKS[0].rc / RC_PER_CNY, 3);
 

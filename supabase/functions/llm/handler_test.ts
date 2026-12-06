@@ -48,15 +48,15 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
   const j: any = await (await call("GET", "/plans")).json();
   assert.equal(j.qpacks.length, 7);
   assert.deepEqual(j.callRates, { voice: 350, video: 550 });
-  assert.equal(j.welcome, 18000);
+  assert.equal(j.welcome, 3500);
   const g = j.welcomeGift;
   assert.equal(g.title, "HELLO WARMTH · 新人見面禮");
-  assert.deepEqual([g.amount, g.cny, g.chats, g.voiceSec, g.videoSec, g.badge, g.firstDay], [18000, 36, 30, 60, 60, "badge-hello", 337]);
-  assert.deepEqual(j.lens.map((l: any) => l.rc), [30, 50, 70, 100, 150, 300, 600, 1200]);
+  assert.deepEqual([g.amount, g.cny, g.chats, g.voiceSec, g.videoSec, g.badge, g.firstDay], [3500, 7, 0, 60, 60, "badge-hello", 46]);
+  assert.deepEqual(j.lens.map((l: any) => l.rc), [45, 100, 150, 300, 600, 1200]);
   const lite = j.plans.find((p: any) => p.id === "lite");
   assert.equal(lite.limits.chat, 100);
   assert.equal(lite.day, 3.9);
-  assert.equal(j.lens.at(-1).id, "epic");
+  assert.equal(j.lens.at(-1).id, "novel");
 }
 
 // 聊天：劇情模式（上限 2000 字）先扣 5 次，寫了 250 字 → 結算 1 次（退 4）
@@ -193,18 +193,18 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
   assert.equal(r2.status, 400);
 }
 
-// 新人見面禮：送 18,000 贈送虹幣、30 次對話、語音／視訊各 60 秒、紀念徽章
+// 新人見面禮：送 3,500 贈送虹幣、語音／視訊各 60 秒、紀念徽章
 {
   const { calls, call } = setup({
-    rpc: { warmth_welcome2: () => ({ ok: true, coins: 18000, pack: 30, badge: "badge-hello" }), warmth_claim_guard: () => ({ ok: true }) },
-    tables: { warmth_wallets: [{ coins: 18000, bonus: 18000 }] },
+    rpc: { warmth_welcome2: () => ({ ok: true, coins: 3500, pack: 0, badge: "badge-hello" }), warmth_claim_guard: () => ({ ok: true }) },
+    tables: { warmth_wallets: [{ coins: 3500, bonus: 3500 }] },
   });
   const r = await call("POST", "/welcome", {});
   assert.equal(r.status, 200);
   const a = calls.find((x) => x.fn === "warmth_welcome2")!.args;
-  assert.deepEqual([a.p_amount, a.p_chats, a.p_voice_sec, a.p_video_sec, a.p_badge], [18000, 30, 60, 60, "badge-hello"]);
+  assert.deepEqual([a.p_amount, a.p_chats, a.p_voice_sec, a.p_video_sec, a.p_badge], [3500, 0, 60, 60, "badge-hello"]);
   const j: any = await r.json();
-  assert.equal(j.chats, 30); assert.equal(j.pack, 30);
+  assert.equal(j.chats, 0); assert.equal(j.pack, 0);
 }
 // 新人禮：還沒執行遷移 → 503，不會只送一半
 {
