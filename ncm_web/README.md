@@ -58,7 +58,7 @@ location / {
 |---|---|
 | `PORT` | 監聽埠，平台通常會給；預設 10000 |
 | `NCM_ALLOW_ORIGINS` | 允許呼叫的網站，逗號分隔。預設 `https://watermelon0307.github.io` |
-| `NCM_RATE_IP`／`NCM_RATE_ALL` | 每個 IP／整台每分鐘幾次，預設 90／900 |
+| `NCM_RATE_IP`／`NCM_RATE_ALL` | 每個 IP／整台每分鐘幾次，預設 240／3000 |
 | `NCM_TOKEN_KEY` | 加密通行證的密鑰。`render.yaml` 讓 Render 自動產生；沒設的話每次重啟換一把，大家要重新掃碼。換掉它＝所有人的登入作廢 |
 | `MUSIC_U` | 可不填。網易雲登入 Cookie：填了之後**所有訪客都是用這個帳號**取播放地址，帳號有被風控、停權的風險。只填在平台的環境變數裡，不要寫進檔案、不要貼到聊天或截圖 |
 

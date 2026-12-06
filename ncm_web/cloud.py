@@ -25,8 +25,8 @@ ncm_web 雲端唯讀版（給餘溫網站的「雲端音樂」公開播放器用
 環境變數
   PORT                 監聽埠（平台通常會給；預設 10000）
   NCM_ALLOW_ORIGINS    允許呼叫的網站，逗號分隔。預設 https://watermelon0307.github.io
-  NCM_RATE_IP          每個 IP 每分鐘幾次（預設 90）
-  NCM_RATE_ALL         整台每分鐘幾次（預設 900）
+  NCM_RATE_IP          每個 IP 每分鐘幾次（預設 240）
+  NCM_RATE_ALL         整台每分鐘幾次（預設 3000）
   NCM_TOKEN_KEY        加密通行證用的密鑰（隨機長字串；Render 會自動產生）。沒設的話每次重啟都換一把，大家要重新掃碼
   MUSIC_U              （可不填）網易雲登入 Cookie。填了之後，任何打開網站的人都是用「你的帳號」取播放地址，
                        帳號有被風控的風險；只填在平台的環境變數／Secret，不要寫進檔案或貼到任何地方。
@@ -54,8 +54,8 @@ ORIGINS = set(
     for o in os.environ.get("NCM_ALLOW_ORIGINS", "https://watermelon0307.github.io").split(",")
     if o.strip()
 )
-RATE_IP = max(1, int(os.environ.get("NCM_RATE_IP", "90") or 90))
-RATE_ALL = max(1, int(os.environ.get("NCM_RATE_ALL", "900") or 900))
+RATE_IP = max(1, int(os.environ.get("NCM_RATE_IP", "240") or 240))
+RATE_ALL = max(1, int(os.environ.get("NCM_RATE_ALL", "3000") or 3000))
 
 # 雲端不寫 Cookie 檔（容器檔案系統是暫時的，也不該把登入態落地）；有給 MUSIC_U 才帶登入態
 S.JAR.save = lambda: None
