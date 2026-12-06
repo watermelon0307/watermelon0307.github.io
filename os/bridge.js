@@ -188,8 +188,9 @@
   var PAGED = { Home: 1 }[PAGE] === 1;
   function sizing(W, H) {
     if (W < 600) {
-      var s0 = W / DESIGN_W, h0 = H / s0, x0 = 0;
-      if (h0 < MIN_H) { s0 = H / MIN_H; h0 = MIN_H; x0 = (W - DESIGN_W * s0) / 2; }
+      var s0 = W / DESIGN_W, h0 = H / s0, x0 = 0, kb = kbOpen(W, H);
+      // 手機鍵盤跳出來時（寬度不變、高度突然少一大截）：照寬度縮放、畫面變矮就好，不要整頁縮小、右邊空一塊
+      if (h0 < MIN_H && !kb) { s0 = H / MIN_H; h0 = MIN_H; x0 = (W - DESIGN_W * s0) / 2; }
       return { s: s0, h: h0, x: x0, dw: DESIGN_W };
     }
     var sMin = Math.min(1, H / MIN_H);
@@ -201,6 +202,13 @@
     }
     var dw = Math.max(DESIGN_W, Math.min(W / s, DW_MAX));
     return { s: s, h: H / s, x: Math.max(0, (W - dw * s) / 2), dw: dw };
+  }
+  // 記住同一個寬度下見過最高的高度；寬度沒變、高度少了 120px 以上，就是鍵盤（或輸入法的工具列）蓋上來了
+  var kbW = 0, kbMaxH = 0;
+  function kbOpen(W, H) {
+    if (W !== kbW) { kbW = W; kbMaxH = H; return false; }
+    if (H > kbMaxH) kbMaxH = H;
+    return kbMaxH - H >= 120;
   }
   function fit() {
     var W = window.innerWidth || DESIGN_W, H = window.innerHeight || DESIGN_H, g;
