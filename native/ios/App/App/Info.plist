@@ -71,6 +71,8 @@
 	<string>拍照傳給 TA、在新霓市拍照時要用相機。</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>如果你把 AI 模型設成家裡區網的位址（例如自己架的 Ollama），餘溫要連到那台電腦。</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>「天氣」要知道妳大概在哪個城市，才能顯示當地天氣；位置不會存起來，也不會給 TA 以外的人。</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>跟 TA 通話、按住說話時要用麥克風。聲音只送到你在「AI 與語音」設定的服務。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

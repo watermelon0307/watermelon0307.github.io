@@ -8,6 +8,7 @@
   'use strict';
   var W = window.WOS;
   var TOP = window; try { if (window.top && window.top.document) TOP = window.top; } catch (e) { TOP = window; }
+  var STORE_BUILD = (function () { try { return !!(TOP.YWNative && TOP.YWNative.storeBuild); } catch (e) { return false; } })();
   var root = document.getElementById('stroot'), view = document.getElementById('stview'), sheetWrap = document.getElementById('stsheet'), toastEl = document.getElementById('sttoast');
   var OF = (function () { try { return TOP.YWOfficial || null; } catch (e) { return null; } })();
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -482,6 +483,7 @@
   function channels(kind, sku) {
     var p = payInfo(), l = [];
     if (kind !== 'coins' && kind !== 'bundle') l.push('coins');
+    if (STORE_BUILD) return l;   // 商店上架的 App 版：只能用已經有的虹幣（見下面 pay()）
     if (p.alipay) l.push('alipay');
     if (p.wechat) l.push('wechat');
     if (p.stripe) l.push('stripe');
@@ -499,7 +501,7 @@
   function buy(kind, sku) {
     if (!ready()) return;
     var pr = priceOf(kind, sku), cost = pr.amount * (DATA.rate || 500), bal = S.coins, list = channels(kind, sku);
-    if (!list.length) { toast('這個檔位暫時還不能付款，請先選別的'); return; }
+    if (!list.length) { toast(STORE_BUILD ? 'App 版目前不提供付費購買；已經有的虹幣可以照常使用' : '這個檔位暫時還不能付款，請先選別的'); return; }
     var can = function (c) { return c !== 'coins' || (bal != null && bal >= cost); };
     var def = S.chan && list.indexOf(S.chan) >= 0 && can(S.chan) ? S.chan : (list.filter(function (c) { return c !== 'coins' && can(c); })[0] || list.filter(can)[0] || list[0]);
     S.buyOpt = { kind: kind, sku: sku, ch: def, pr: pr, cost: cost };
@@ -524,8 +526,11 @@
     Array.prototype.forEach.call(sheetWrap.querySelectorAll('.st-chan'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-c') === c)); });
     var btn = document.getElementById('stpaybtn'); if (btn) btn.textContent = payLabel(c, o.pr, o.cost);
   }
+  // 上架商店的 App 版（YWNative.storeBuild）：不在 App 裡收實體金錢（Apple 3.1.1／Google Play 付款政策），
+  // 也不在 App 裡引導去外部付款；已經有的虹幣照常可以用。網站版不受影響。
   function pay(btn) {
     var o = S.buyOpt; if (!o) return;
+    if (STORE_BUILD && o.ch !== 'coins') { toast('App 版目前不提供付費購買；已經有的虹幣可以照常使用'); return; }
     S.chan = o.ch; lsSet('warmth.store.chan', o.ch);
     if (o.ch === 'coins') { spendCoins(o.kind, o.sku, btn); return; }
     btn.disabled = true; btn.textContent = '處理中…';

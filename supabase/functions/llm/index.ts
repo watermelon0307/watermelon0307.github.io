@@ -1141,7 +1141,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   }
 
   // ---------- 錯誤回報與建議 ----------
-  const FB_KIND: Record<string, string> = { bug: "錯誤回報", idea: "建議", pay: "付款問題", other: "回饋" };
+  const FB_KIND: Record<string, string> = { bug: "錯誤回報", idea: "建議", pay: "付款問題", report: "內容檢舉", other: "回饋" };
   async function feedback(req: Request, who: { uid: string }) {
     const b = await req.json().catch(() => ({}));
     const kind = Object.hasOwn(FB_KIND, String(b.kind)) ? String(b.kind) : "other";

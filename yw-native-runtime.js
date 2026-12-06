@@ -96,6 +96,9 @@
     version: 1,
     get native() { return isNative(); },
     get platform() { return platform(); },
+    // 上架商店的版本（native/scripts/copy-web.mjs 在 WARMTH_STORE_BUILD=1 時，於 App 內這支檔案最前面寫入 window.__YW_STORE_BUILD__）：
+    // 商城不開放實體金錢付款（Apple 3.1.1／Google Play 付款政策），網站版與自己裝的 APK 不受影響。只在 App 裡生效。
+    get storeBuild() { return isNative() && window.__YW_STORE_BUILD__ === true; },
     hasPlugin,
     plugin,
     screen,

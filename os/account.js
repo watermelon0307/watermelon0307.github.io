@@ -123,6 +123,8 @@
     h += row('delete', 'trash', '刪除帳號', '永久刪除帳號與雲端資料；刪除前會再跟你確認一次', '', 'bad');
     h += '</div>';
     h += '<p class="ac-foot">帳號 ID 是你的帳號在餘溫裡的編號，回報問題時可以附上前 8 碼；不要把驗證碼、密碼告訴任何人，餘溫不會跟你要。</p>';
+    // 隱私權政策與使用條款（商店規定 App 內要找得到）：開在瀏覽器，不離開餘溫
+    h += '<p class="ac-foot"><a href="https://watermelon0307.github.io/legal/privacy.html" target="_blank" rel="noopener">隱私權政策</a> · <a href="https://watermelon0307.github.io/legal/terms.html" target="_blank" rel="noopener">使用條款</a></p>';
     view.innerHTML = h;
   }
 

@@ -1,0 +1,252 @@
+# 餘溫：上架商店用的打包（Google Play 的 AAB、App Store 的 TestFlight）
+# 說明：docs/store/使用者待辦.md、docs/store/README.md
+#
+# 跟「餘溫 App 編譯」（app-build.yml，自己裝的 APK／側載 .ipa）分開：這裡只在你手動按「Run workflow」時跑，
+# 產出的是「商店版」——App 內不開放實體金錢付款、不提供露骨描寫（WARMTH_STORE_BUILD=1，見 native/scripts/copy-web.mjs）。
+#
+# 所有金鑰只從 GitHub Secrets 讀（倉庫 → Settings → Secrets and variables → Actions），不印出來、不進倉庫：
+#
+#   Android（Google Play 上傳金鑰；用 tools/store/make-upload-key.sh 在你自己的電腦產生）
+#     PLAY_UPLOAD_KEYSTORE_BASE64   上傳金鑰檔（upload.jks）轉成的一行 base64
+#     PLAY_UPLOAD_KEYSTORE_PASSWORD 金鑰檔的密碼
+#     PLAY_UPLOAD_KEY_ALIAS         金鑰別名（腳本預設 upload）
+#     PLAY_UPLOAD_KEY_PASSWORD      金鑰密碼（腳本產生的跟金鑰檔密碼相同）
+#     → 沒設定：照樣產出「未簽章」的 AAB／APK（Artifacts 可下載），只是不能上傳 Play；設定後產出已簽章的。
+#     PLAY_SERVICE_ACCOUNT_JSON     （選填）Play Console 服務帳號的 JSON 金鑰全文；有設定且勾了「上傳到 Google Play」才會上傳到「內部測試」，
+#                                   而且 Play Console 裡要先手動上傳過第一版（Google 的規定）。
+#
+#   iOS（App Store Connect API 金鑰＋雲端簽章，不用自己匯出憑證）
+#     APPLE_TEAM_ID                 Apple Developer 的 Team ID（10 碼英數，developer.apple.com → Account → Membership）
+#     ASC_KEY_ID                    App Store Connect → 使用者與存取權限 → 整合 → App Store Connect API → 金鑰 ID
+#     ASC_ISSUER_ID                 同一頁上方的 Issuer ID
+#     ASC_KEY_P8_BASE64             下載的 AuthKey_XXXX.p8 轉成一行 base64（.p8 只能下載一次，自己備份）；金鑰權限選「管理」(Admin)
+#     → 四個都設好才會跑 iOS；少一個就跳過（不算失敗）。
+name: 商店上架打包
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "版本名稱（給人看的，例如 1.0.0）"
+        required: true
+        default: "1.0.0"
+      upload_play:
+        description: "有設定 PLAY_SERVICE_ACCOUNT_JSON 時，上傳到 Google Play 內部測試"
+        type: boolean
+        default: false
+      upload_testflight:
+        description: "有設定 App Store Connect 金鑰時，上傳到 TestFlight"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  android:
+    name: Android（Google Play AAB）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      HAS_PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: 安裝 Capacitor
+        working-directory: native
+        run: npm ci --no-audit --no-fund
+
+      - name: 測試（這台手機的轉接檔）
+        run: node tools/device-test/run.js
+
+      - name: 把網站複製進 App（商店版）
+        working-directory: native
+        env:
+          WARMTH_STORE_BUILD: "1"
+        run: |
+          node scripts/copy-web.mjs
+          npx cap sync android
+
+      - name: 上傳金鑰（有在 Secrets 設定才會用）
+        id: key
+        env:
+          KS: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "ORG_GRADLE_PROJECT_warmthKeystore=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "使用 Secrets 裡的上傳金鑰簽章"
+          else
+            echo "ORG_GRADLE_PROJECT_warmthUnsigned=true" >> "$GITHUB_ENV"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::沒有設定 PLAY_UPLOAD_KEYSTORE_BASE64：產出未簽章的 AAB／APK（不能上傳 Play）。設定方法見 docs/store/使用者待辦.md"
+          fi
+
+      # versionCode 要每次變大：用「執行編號×10000」（第 1 次 10000、第 2 次 20000…，一定比側載版 app-build.yml 的編號大，不會撞號）
+      - name: 編譯 AAB 與 APK（release）
+        working-directory: native/android
+        env:
+          ORG_GRADLE_PROJECT_warmthVersionCode: ${{ github.run_number }}0000
+          ORG_GRADLE_PROJECT_warmthVersionName: ${{ inputs.version_name }}
+          ORG_GRADLE_PROJECT_warmthKeystorePassword: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_warmthKeyAlias: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_warmthKeyPassword: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease assembleRelease --no-daemon --stacktrace
+
+      - name: 檢查（targetSdk、不可偵錯、套件名稱）
+        run: |
+          APK=$(ls native/android/app/build/outputs/apk/release/*.apk | head -1)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt2" dump badging "$APK" > "$RUNNER_TEMP/b.txt"
+          grep -E "^(package|sdkVersion|targetSdkVersion|application-label:)" "$RUNNER_TEMP/b.txt"
+          grep -q "name='io.github.watermelon0307.warmth'" "$RUNNER_TEMP/b.txt"
+          T=$(grep -oP "targetSdkVersion:'\K[0-9]+" "$RUNNER_TEMP/b.txt"); [ "$T" -ge 35 ] || { echo "targetSdk $T 太舊，Google Play 不收"; exit 1; }
+          if grep -q "application-debuggable" "$RUNNER_TEMP/b.txt"; then echo "是可偵錯版"; exit 1; fi
+          if [ "${{ steps.key.outputs.signed }}" = "true" ]; then "$BT/apksigner" verify --print-certs "$APK" | grep "certificate SHA-256" || true; fi
+
+      - name: 整理
+        run: |
+          mkdir -p out
+          S=$([ "${{ steps.key.outputs.signed }}" = "true" ] && echo signed || echo unsigned)
+          cp native/android/app/build/outputs/bundle/release/app-release.aab "out/warmth-${{ inputs.version_name }}-${S}.aab"
+          cp $(ls native/android/app/build/outputs/apk/release/*.apk | head -1) "out/warmth-${{ inputs.version_name }}-${S}.apk"
+          ls -lh out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: warmth-play-${{ inputs.version_name }}-${{ github.run_number }}
+          path: out/*
+          retention-days: 30
+
+      - name: 上傳到 Google Play 內部測試（選填）
+        if: ${{ inputs.upload_play && steps.key.outputs.signed == 'true' && env.HAS_PLAY_JSON == 'true' }}
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: io.github.watermelon0307.warmth
+          releaseFiles: out/*.aab
+          track: internal
+          status: draft
+
+  ios:
+    name: iOS（上傳 TestFlight）
+    runs-on: xcode-27
+    timeout-minutes: 75
+    steps:
+      - name: 檢查 App Store Connect 金鑰
+        id: chk
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISS: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          if [ -n "$TEAM" ] && [ -n "$KID" ] && [ -n "$ISS" ] && [ -n "$P8" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
+          else echo "ok=false" >> "$GITHUB_OUTPUT"; echo "::notice::還沒設定 APPLE_TEAM_ID／ASC_KEY_ID／ASC_ISSUER_ID／ASC_KEY_P8_BASE64，跳過 iOS（見 docs/store/使用者待辦.md）"; fi
+
+      - uses: actions/checkout@v7
+        if: steps.chk.outputs.ok == 'true'
+      - uses: actions/setup-node@v7
+        if: steps.chk.outputs.ok == 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+
+      - name: 安裝、複製網站（商店版）、同步 iOS 專案
+        if: steps.chk.outputs.ok == 'true'
+        working-directory: native
+        env:
+          WARMTH_STORE_BUILD: "1"
+        run: |
+          npm ci --no-audit --no-fund
+          node scripts/copy-web.mjs
+          npx cap sync ios
+
+      - name: 放好 API 金鑰（只在這台暫時機器上）
+        if: steps.chk.outputs.ok == 'true'
+        env:
+          P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$P8" | base64 -d > "$RUNNER_TEMP/asc/AuthKey_$KID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$KID.p8"
+
+      # 自動簽章＋雲端管理的發布憑證：Xcode 用 API 金鑰自己去 Apple 建描述檔（主 App 與三個擴充、App Group），不用匯出 .p12
+      - name: 封存（Release、自動簽章）
+        if: steps.chk.outputs.ok == 'true'
+        working-directory: native/ios/App
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISS: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          xcodebuild archive -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Warmth.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KID.p8" -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION="${{ inputs.version_name }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            > "$RUNNER_TEMP/archive.log" 2>&1 || { grep -E "error:|ARCHIVE FAILED" "$RUNNER_TEMP/archive.log" | head -n 80; exit 1; }
+          echo "封存完成"
+
+      - name: 匯出並上傳 TestFlight
+        if: steps.chk.outputs.ok == 'true'
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISS: ${{ secrets.ASC_ISSUER_ID }}
+          UPLOAD: ${{ inputs.upload_testflight }}
+        run: |
+          DEST=$([ "$UPLOAD" = "true" ] && echo upload || echo export)
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>$DEST</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Warmth.xcarchive" -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KID.p8" -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS"
+          [ "$DEST" = "upload" ] && echo "已上傳到 App Store Connect：約 10–30 分鐘後出現在 TestFlight" || ls -l "$RUNNER_TEMP/export"
+
+      - name: 收尾（刪掉金鑰檔）
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
+
+      - name: 失敗時保留紀錄
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: warmth-ios-store-log-${{ github.run_number }}
+          path: ${{ runner.temp }}/archive.log
+          retention-days: 7
+          if-no-files-found: ignore

@@ -1,0 +1,78 @@
+# 餘溫網站：同步到中國大陸的鏡像（騰訊雲 COS＋CDN）
+# 說明：docs/deploy/china-mirror.md
+#
+# push 到 main 時把網站（跟 GitHub Pages 同一份檔案，排除 native/、docs/、tools/ 等不是網頁的東西）同步到騰訊雲 COS，
+# 再請 CDN 刷新。還沒在 Secrets 設定騰訊雲金鑰時：整個跳過，不算失敗。
+#
+# 要在 GitHub 倉庫 → Settings → Secrets and variables → Actions 新增（值只放在這裡，不要貼到聊天或程式碼）：
+#   TENCENT_SECRET_ID    騰訊雲「訪問管理 CAM」裡為這個用途建的子帳號 API 金鑰 SecretId（只給這個 bucket 與 CDN 刷新的權限）
+#   TENCENT_SECRET_KEY   同一把的 SecretKey
+#   CN_COS_BUCKET        存儲桶名稱，含 APPID，例如 warmth-1250000000
+#   CN_COS_REGION        存儲桶地域，例如 ap-shanghai
+#   CN_CDN_DOMAIN        （選填）CDN 加速網域，例如 www.example.cn；有填才會在同步後刷新 CDN 快取
+name: 網站同步到國內鏡像
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-cn
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    name: 同步到騰訊雲 COS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      HAS_KEYS: ${{ secrets.TENCENT_SECRET_ID != '' && secrets.TENCENT_SECRET_KEY != '' && secrets.CN_COS_BUCKET != '' && secrets.CN_COS_REGION != '' }}
+    steps:
+      - name: 沒有設定騰訊雲金鑰就跳過
+        if: env.HAS_KEYS != 'true'
+        run: echo "::notice::還沒設定 TENCENT_SECRET_ID／TENCENT_SECRET_KEY／CN_COS_BUCKET／CN_COS_REGION，這次不同步國內鏡像（見 docs/deploy/china-mirror.md）"
+
+      - uses: actions/checkout@v7
+        if: env.HAS_KEYS == 'true'
+
+      - name: 整理要上傳的網站檔案（只要 git 追蹤的、網頁執行會用到的）
+        if: env.HAS_KEYS == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          git ls-files -z | grep -zvE '^(native|preview|docs|tools|supabase|music-server|ops|\.github|\.claude)/|^(HANDOVER|ROADMAP|README)\.md$|^render\.yaml$|(^|/)(Dockerfile|Caddyfile)$|\.(py|sh)$' \
+            | xargs -0 -I{} cp --parents {} "$RUNNER_TEMP/site/"
+          du -sh "$RUNNER_TEMP/site"; find "$RUNNER_TEMP/site" -type f | wc -l
+
+      - uses: actions/setup-python@v6
+        if: env.HAS_KEYS == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: 上傳到 COS（刪掉 COS 上已經不存在於網站的檔案）
+        if: env.HAS_KEYS == 'true'
+        env:
+          SID: ${{ secrets.TENCENT_SECRET_ID }}
+          SKEY: ${{ secrets.TENCENT_SECRET_KEY }}
+          BUCKET: ${{ secrets.CN_COS_BUCKET }}
+          REGION: ${{ secrets.CN_COS_REGION }}
+        run: |
+          pip install --quiet coscmd
+          coscmd config -a "$SID" -s "$SKEY" -b "$BUCKET" -r "$REGION" >/dev/null
+          cd "$RUNNER_TEMP/site"
+          coscmd upload -rs --delete -y ./ /
+          rm -f ~/.cos.conf
+
+      - name: 刷新 CDN（有設定 CN_CDN_DOMAIN 才做）
+        if: env.HAS_KEYS == 'true'
+        env:
+          TENCENTCLOUD_SECRET_ID: ${{ secrets.TENCENT_SECRET_ID }}
+          TENCENTCLOUD_SECRET_KEY: ${{ secrets.TENCENT_SECRET_KEY }}
+          DOMAIN: ${{ secrets.CN_CDN_DOMAIN }}
+        run: |
+          if [ -z "$DOMAIN" ]; then echo "沒有設定 CN_CDN_DOMAIN，不刷新 CDN"; exit 0; fi
+          pip install --quiet tccli
+          tccli cdn PurgePathCache --Paths "[\"https://$DOMAIN/\"]" --FlushType flush --region ap-guangzhou || echo "::warning::CDN 刷新失敗（檔案已經上傳，等快取過期也會更新）"

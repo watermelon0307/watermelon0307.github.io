@@ -16,6 +16,9 @@ def androidxActivityVersion = rootProject.ext.androidxActivityVersion
 def warmthVersionCode = Integer.parseInt((project.findProperty('warmthVersionCode') ?: '1').toString())
 def warmthVersionName = (project.findProperty('warmthVersionName') ?: '0.1.0').toString()
 def warmthKeystore = project.findProperty('warmthKeystore')
+// 上架用（.github/workflows/store-release.yml）：沒有上傳金鑰時 -PwarmthUnsigned=true 產出「未簽章」的 AAB／APK，
+// 不會用 debug 金鑰簽（Google Play 不收 debug 簽章的檔案）。
+def warmthUnsigned = (project.findProperty('warmthUnsigned') ?: 'false').toString() == 'true'
 
 android {
     namespace = "io.github.watermelon0307.warmth"
@@ -48,7 +51,7 @@ android {
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig warmthKeystore ? signingConfigs.getByName('warmth') : signingConfigs.getByName('debug')
+            signingConfig warmthKeystore ? signingConfigs.getByName('warmth') : (warmthUnsigned ? null : signingConfigs.getByName('debug'))
         }
     }
 }

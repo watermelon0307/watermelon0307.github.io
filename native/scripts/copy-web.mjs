@@ -151,6 +151,13 @@ if (!DRY) {
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     fs.copyFileSync(path.join(NM, src), dst);
   }
+  // 上架商店的版本：App 內不開放實體金錢付款（見 yw-native-runtime.js 的 storeBuild、docs/store/review-notes.md）。
+  // 只改 native/www 裡的複本，倉庫與網站上的檔案不變。
+  if (process.env.WARMTH_STORE_BUILD === '1') {
+    const rt = path.join(OUT, 'yw-native-runtime.js');
+    fs.writeFileSync(rt, 'window.__YW_STORE_BUILD__ = true;\n' + fs.readFileSync(rt, 'utf8'));
+    console.log('[copy-web] 商店版：App 內關閉實體金錢付款入口');
+  }
 }
 
 const mb = (n) => (n / 1024 / 1024).toFixed(1) + ' MB';

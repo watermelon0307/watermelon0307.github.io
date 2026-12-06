@@ -25,7 +25,10 @@
   }
   function on() { return read().adult === true; }
   function get() { var v = read(), n = Math.round(Number(v.crude)); return v.adult === true && n >= 0 && n <= 10 ? n : 0; }
-  function explicit() { var v = read(); return v.adult === true && v.explicit !== false; }
+  // 上架商店的 App 版（YWNative.storeBuild）：露骨的性描寫一律關閉、打不開（Apple 1.1.4、Google Play 性內容政策）。
+  // 只會比網站版更嚴，不會放寬任何年齡或角色門檻。
+  function store() { try { var N = (window.top && window.top.YWNative) || window.YWNative; return !!(N && N.storeBuild); } catch (e) { return false; } }
+  function explicit() { var v = read(); return !store() && v.adult === true && v.explicit !== false; }
   /** 開關 18+ 模式：打開＝確認已滿 18 歲，直白度直接到 10、親密場景完整描寫開著 */
   function turn(yes) {
     var v = read();
@@ -33,7 +36,7 @@
     write(v);
   }
   function set(n) { var v = read(); if (v.adult !== true) return 0; v.crude = Math.max(0, Math.min(10, Math.round(Number(n) || 0))); write(v); return v.crude; }
-  function setExplicit(yes) { var v = read(); if (v.adult !== true) return false; v.explicit = !!yes; write(v); return v.explicit; }
+  function setExplicit(yes) { var v = read(); if (v.adult !== true || store()) return false; v.explicit = !!yes; write(v); return v.explicit; }
   function level(n) { return n <= 0 ? 0 : n <= 3 ? 1 : n <= 6 ? 2 : n <= 9 ? 3 : 4; }
 
   // 寫進人設的那幾行（只有通過後端門檻的角色才會拿到）
@@ -120,7 +123,7 @@
       var ok = on(), n = get(), l = LV[level(n)], sl = el.querySelector('#ywtsl');
       el.setAttribute('data-l', ok ? '1' : '0');
       el.querySelector('[data-t="adult"]').setAttribute('aria-checked', String(ok));
-      var ex = el.querySelector('[data-t="exp"]'); ex.setAttribute('aria-checked', String(explicit())); ex.style.opacity = ok ? '' : '.45';
+      var ex = el.querySelector('[data-t="exp"]'); ex.setAttribute('aria-checked', String(explicit())); ex.style.opacity = ok && !store() ? '' : '.45'; if (store()) ex.title = 'App 商店版不提供露骨描寫';
       inp.value = n; inp.disabled = !ok; sl.className = 'sl' + (ok ? '' : ' off'); sl.style.setProperty('--w', (n * 10) + '%');
       el.querySelector('#ywtnm').textContent = ok ? (n ? l.name + ' · ' + n : '不帶粗話') : '關閉';
       el.querySelector('#ywten').textContent = ok ? l.en : 'OFF';

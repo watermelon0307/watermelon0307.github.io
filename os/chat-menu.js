@@ -188,7 +188,8 @@
       tr: 'M4 5h9M8.5 3v2c0 4.5-2.5 8-5 9.5M6 9.5c1.5 2 4 3.8 6.5 4.5M13 21l4.5-10 4.5 10M14.5 18h6', fav: 'M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z',
       book: 'M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10', redo: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7', ooc: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 9.5h.01M15 9.5h.01M8.5 15.5c2-1.6 5-1.6 7 0',
       edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', recall: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', back: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5', del: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13',
-      send: 'M4 12 20 4l-6 16-3-7z', subs: 'M3.5 5.5h17v13h-17zM7 14.5h5M14 14.5h3M7 11h3M12 11h5', fwd: 'M15 5l5 5-5 5M20 10H9a5 5 0 0 0-5 5v4', pin: 'M9 4h6l-1 5 3 3H7l3-3zM12 12v8', set: 'M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1M15 4.5v4M9 10v4M17 15.5v4', search:'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM20 20l-4.6-4.6'
+      send: 'M4 12 20 4l-6 16-3-7z', subs: 'M3.5 5.5h17v13h-17zM7 14.5h5M14 14.5h3M7 11h3M12 11h5', fwd: 'M15 5l5 5-5 5M20 10H9a5 5 0 0 0-5 5v4', pin: 'M9 4h6l-1 5 3 3H7l3-3zM12 12v8', set: 'M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1M15 4.5v4M9 10v4M17 15.5v4', search:'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM20 20l-4.6-4.6',
+      flag: 'M5 21V4M5 4h11l-2 4 2 4H5'
     };
     function act(k, label, icon, cls) { return '<button type="button" class="xm-act ' + (cls || '') + '" data-xm="' + k + '">' + ico(icon) + '<span>' + esc(label) + '</span></button>'; }
 
@@ -210,6 +211,8 @@
       if (txt) acts.push(act('rel', '搜尋相關', IC.search));
       if (sid && txt) acts.push(act('book', '摘句本', IC.book));
       if (!mine && sid && m.turn) { acts.push(act('redo', '重說', IC.redo)); acts.push(act('ooc', '不像 TA', IC.ooc)); }
+      // 檢舉 AI 生成的內容（商店政策：AI 生成內容要能在 App 內直接檢舉）：TA 說的每一則都有，不限有沒有 turn
+      if (!mine && txt) acts.push(act('report', '檢舉這則', IC.flag, 'bad'));
       var plainText = (m.srvKind ? m.srvKind === 'text' : true) && !m.voice && !m.pic && !m.type && !m.card && !!String(m.text || '').trim();
       if (mine && sid && plainText && !m.recalled) acts.push(act('edit', '編輯', IC.edit));
       if (mine && sid && Date.now() - (m.ts || 0) < 120000) acts.push(act('recall', '撤回', IC.recall));
@@ -338,6 +341,7 @@
         return;
       }
       if (k === 'ooc') { ooc(m, mid); return; }
+      if (k === 'report') { report(m, txt, ch); return; }
       if (k === 'edit') { edit(m, mid, who); return; }
       if (k === 'recall') {
         closeSheet();
@@ -356,6 +360,31 @@
           api('/api/messages/' + mid, { method: 'DELETE' }).then(function () { flash('已刪除'); }, function (e) { flash(e.message); });
         });
       }
+    }
+    // 檢舉 AI 回覆：送到官方的回報管道（/llm/feedback，kind=report），營運方在後台看；沒登入或連不到就先存在這台，
+    // 「錯誤回報與建議」打開時會自動補送（同一個 warmth.feedback.queue）。送出後問要不要順便刪掉這一則。
+    function report(m, txt, ch) {
+      var R = [['sexual', '色情或性暗示'], ['minor', '涉及未成年'], ['hate', '仇恨、歧視或騷擾'], ['harm', '自傷、暴力或危險行為'], ['illegal', '違法內容'], ['other', '其他']];
+      openSheet('<div class="xm-peek"><b>檢舉這則 AI 回覆</b><p>這是 AI 生成的內容。選一個原因，我們會人工檢查並調整過濾。</p></div><div class="xm-chips">' +
+        R.map(function (r, i) { return '<button type="button" class="xm-chip" data-xm="r" data-v="' + r[0] + '"' + (i === 0 ? ' data-first' : '') + '>' + r[1] + '</button>'; }).join('') + '</div>' +
+        '<label class="xm-fld"><span>補充（選填）</span><input type="text" maxlength="200" data-in="note"></label>', '檢舉', function (k, b) {
+          if (k !== 'r') return;
+          var why = b.getAttribute('data-v'), lab = b.textContent, note = (sheet && sheet.querySelector('[data-in="note"]') || {}).value || '';
+          closeSheet();
+          var payload = { kind: 'report', title: '檢舉 AI 回覆：' + lab, page: 'Main',
+            body: '原因：' + lab + (note ? '\n補充：' + note : '') + '\n角色：' + ((ch && ch.name) || 'TA') + (m.sid ? '（' + m.sid + '）' : '') + '\n內容：' + String(txt || '').slice(0, 1500) };
+          var T = window; try { if (window.top && window.top.document) T = window.top; } catch (e) { T = window; }
+          var OF = T.YWOfficial, keep = function () { try { var q = JSON.parse(localStorage.getItem('warmth.feedback.queue') || '[]') || []; q.push(Object.assign({ at: Date.now() }, payload)); localStorage.setItem('warmth.feedback.queue', JSON.stringify(q.slice(-10))); } catch (e) { /* 略過 */ } };
+          if (m.sid) api('/api/messages/' + encodeURIComponent(m.sid) + '/ooc', { body: { reason: 'other', note: '［檢舉］' + why + (note ? '：' + note : '') } }).catch(function () {});
+          var after = function (msg) {
+            if (!m.sid) { flash(msg); return; }
+            confirmSheet(msg, '要不要順便把這則回覆從聊天裡刪掉？刪了就找不回來。', '刪除這則', true, function () {
+              api('/api/messages/' + encodeURIComponent(m.sid), { method: 'DELETE' }).then(function () { flash('已刪除'); }, function (e) { flash(e.message); });
+            });
+          };
+          if (OF && OF.base && OF.signedIn && OF.feedback) OF.feedback(payload).then(function () { after('已送出檢舉，謝謝你'); }, function () { keep(); after('先存在這台，連上後會自動送出'); });
+          else { keep(); after('已記下檢舉，登入後會自動送出'); }
+        });
     }
     function ooc(m, mid) {
       var R = [['too_warm', '太熱情'], ['too_cold', '太冷'], ['wrong_voice', '不會這樣說話'], ['other', '其他']];

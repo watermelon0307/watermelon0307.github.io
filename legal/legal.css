@@ -1,0 +1,23 @@
+/* 餘溫：隱私權政策、使用條款（獨立頁，不在 WARMTH OS 外殼裡）。深藍黑、霧銀細線，跟 /android/、/ios/ 安裝頁一致 */
+:root {
+  --bg: #070D1F; --ink: #E8EDF6; --sub: #9AAAC3; --glow: #AEC8F5; --line: rgba(174,200,245,.14);
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--ink); background: var(--bg); font: 400 15px/1.75 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: var(--glow); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--glow); outline-offset: 3px; border-radius: 4px; }
+.wrap { max-width: 720px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(56px + env(safe-area-inset-bottom, 0px)); }
+.crumb { font-size: 13px; color: var(--sub); margin: 0 0 8px; }
+h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: .02em; }
+h2 { font-size: 18px; margin: 32px 0 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+.meta { color: var(--sub); font-size: 13px; margin: 0 0 20px; }
+ul { padding-left: 1.3em; }
+li { margin: 4px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0; display: block; overflow-x: auto; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+th { color: var(--sub); font-weight: 600; white-space: nowrap; }
+b { color: #fff; }
+.foot { margin-top: 40px; color: var(--sub); font-size: 14px; }
