@@ -175,6 +175,8 @@ try {
   section('藝人安全事件開關');
   await openBookTab('設定');
   await shot('08-book-settings');
+  const smallSet = await page.evaluate(() => [...document.querySelectorAll('[data-story="book"] .nst-ch .nui-chip')].map((e) => e.getBoundingClientRect()).filter((r) => r.width < 44 || r.height < 44).length);
+  ok(smallSet === 0, '設定的開關點擊範圍至少 44×44', smallSet);
   await page.locator('[data-story="book"] .nui-chips[data-k="safety"] .nui-chip', { hasText: '關' }).click(); await sleep(300);
   ok(await page.evaluate(() => window.NeonHost.opt('story.safety')) === false, '設定：安全事件關掉');
   await closeAll();
@@ -199,11 +201,22 @@ try {
   await page.locator('[data-story="pet"] button', { hasText: '我了解，繼續' }).click(); await sleep(250);
   await page.locator('[data-story="pet"] .nui-row').first().click(); await sleep(250);
   await shot('10b-pet-name');
+  const smallPet = await page.evaluate(() => [...document.querySelectorAll('[data-story="pet"] .nui-chip')].map((e) => e.getBoundingClientRect()).filter((r) => r.width < 44 || r.height < 44).length);
+  ok(smallPet === 0, '取名候選的點擊範圍至少 44×44', smallPet);
   const c7 = (await snap()).coin;
   await page.locator('[data-story="pet"] button', { hasText: '完成認養' }).click(); await sleep(700);
   const s7 = await snap();
   ok(s7.flags['pet.has'] === true && (s7.inv['story.petfood'] || 0) >= 5 && s7.coin === c7 - 200, '認養完成：pet.has、飼料、手續費 200');
   ok(!!(await st()).pet && !!(await st()).pet.n, '寵物資料存在模組進度裡');
+  // 在寵物屋買飼料（連點只買一次）
+  await openBookTab('寵物');
+  const buy = page.locator('[data-story="book"] .nui-row', { hasText: '買寵物飼料' }).first();
+  const pf0 = (await snap()).inv['story.petfood'] || 0, cf0 = (await snap()).coin;
+  await buy.click(); await buy.click({ force: true }).catch(() => {}); await sleep(400);
+  const sp = await snap();
+  ok((sp.inv['story.petfood'] || 0) === pf0 + 5 && sp.coin === cf0 - 150, '在毛茸茸寵物屋買飼料 ×5：扣 150 霓幣、只買一次', { pf: sp.inv['story.petfood'], coin: cf0 - sp.coin });
+  await shot('10c-pet-buy');
+  await closeAll();
 
   section('聖誕節事件鏈（12 月；測試直接觸發每一步）');
   const y = (await snap()).date.y;
@@ -223,6 +236,19 @@ try {
   ok(chain.every(([id]) => t8.y[id] === y), '十個步驟都完成（每年一次）');
   ok(s8.items.some((x) => x.id === 'story.xmas' + y + '.album') && s8.items.some((x) => x.id === 'story.xmas' + y + '.globe'), '拿到今年的聖誕相冊與水晶球');
   ok(s8.flags['story.home_deco'] === 'xmas', '家裡換上聖誕裝飾（flags story.home_deco，給其他模組讀）');
+  section('NPC 婉拒／改期（PART 13）');
+  // 家人門鈴「約週末一起吃飯」：對方可能改期（種子由天數與分鐘決定），換幾個時間點直到碰到改期
+  let declined = false, tries = 0, coinD = (await snap()).coin;
+  for (; tries < 20 && !declined; tries++) {
+    if (!(await fire('door.family.2'))) break;
+    if (tries === 0) { await sleep(700); await shot('15-invite'); }
+    await pick('door.family.2', 2);
+    declined = (await st()).q.some((q) => q.id === 'life.family.later');
+    if (!declined) { await closeAll(); await page.evaluate(() => window.NeonHost.apply({ min: 7 })); }
+  }
+  ok(declined, '家人婉拒週末、改約兩天後：真的排出後續事件 life.family.later（試了 ' + tries + ' 次）');
+  ok((await snap()).coin === coinD, '被婉拒不扣霓幣');
+  await closeAll();
   await openBookTab('節慶');
   ok(/今年的聖誕節事件都完成了/.test(await page.locator('[data-story="book"]').innerText()), '手帳顯示聖誕節事件鏈完成');
   await shot('12-book-xmas-done');

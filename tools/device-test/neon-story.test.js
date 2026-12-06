@@ -69,7 +69,7 @@ module.exports = async function (t) {
   t.ok(DIST.every((k) => E.filter((e) => e.cat === k).every((e) => e.when.dist === k && e.when.atHome === false)), '地區事件只在該區、而且不在家裡');
   t.ok(cnt((e) => e.cat === 'trans') >= 5, '交通途中 ≥ 5 則');
   t.ok(E.filter((e) => e.cat === 'trans').every((e) => e.when.trans), '交通途中只在抵達時觸發');
-  t.eq(cnt((e) => e.cat === 'work'), 10, '職場隨機事件 10 則');
+  t.eq(cnt((e) => e.cat === 'work' && !e.follow), 10, '職場隨機事件 10 則');
   t.ok(E.filter((e) => e.cat === 'work').every((e) => e.when.locType === '工作'), '職場事件只在工作類地點');
   const plaza = E.filter((e) => e.cat === 'plaza').map((e) => e.when.hours.join('-')).sort().join(',');
   t.eq(plaza, ['12-14', '14-17', '17-20', '20-22', '22-6', '6-9', '9-12'].sort().join(','), '霓虹中心廣場七個時段各一則');
@@ -107,6 +107,7 @@ module.exports = async function (t) {
       chkFx(c.fx || {}, w);
       if (c.set) Object.keys(c.set).forEach((f) => { if (!flagOk(f)) bad.push(w + ' set 旗標 ' + f); });
       if (c.alt) { chkFx(c.alt.fx || {}, w + ' alt'); if (!(c.alt.p > 0 && c.alt.p < 1)) bad.push(w + ' alt.p'); }
+      if (c.alt && c.alt.then) { const id = typeof c.alt.then === 'string' ? c.alt.then : c.alt.then.id; if (!ids.has(id)) bad.push(w + ' alt 後續不存在 ' + id); }
       if (c.then) { const id = typeof c.then === 'string' ? c.then : c.then.id; if (!ids.has(id)) bad.push(w + ' 後續不存在 ' + id); }
       if (c.flow && !/^(pet|lucid|book|hidden:(garden|zero|museum|award|dream|deepsea|capsule|film|snow|fashion))$/.test(c.flow)) bad.push(w + ' flow ' + c.flow);
       if (c.lucid) Object.keys(c.lucid).forEach((k) => { if (k !== 'all' && !S.LUCID.some((m) => m.k === k)) bad.push(w + ' 隊友 ' + k); });
@@ -119,10 +120,18 @@ module.exports = async function (t) {
   });
   t.eq(bad.slice(0, 8).join(' ｜ '), '', '所有選項的效果、旗標、物品、後續都合法');
   const refd = new Set();
-  E.forEach((e) => e.choices.forEach((c) => { if (c.then) refd.add(typeof c.then === 'string' ? c.then : c.then.id); }));
+  E.forEach((e) => e.choices.forEach((c) => { [c.then, c.alt && c.alt.then].forEach((th) => { if (th) refd.add(typeof th === 'string' ? th : th.id); }); }));
   const orphan = E.filter((e) => e.follow && !refd.has(e.id)).map((e) => e.id);
   t.eq(orphan.join(','), '', '每一則「後續」都有前一則接過來');
   t.ok(E.filter((e) => refd.has(e.id)).every((e) => e.follow), '被當成後續的事件不會自己隨機跳出');
+  // PART 13：玩家主動邀約時，NPC 可能婉拒或改期（被婉拒不扣分）
+  const INVITE = /(約|邀|一起去)/;
+  const declines = [];
+  E.forEach((e) => e.choices.forEach((c) => { if (INVITE.test(c.n) && !/^(改天|婉拒)/.test(c.n) && c.alt) declines.push({ e, c }); }));
+  t.ok(declines.length >= 6, '邀約類選項至少 6 個有 NPC 婉拒／改期的分支（' + declines.length + '）');
+  t.ok(declines.every(({ c }) => !Object.keys(c.alt.fx || {}).some((k) => k === 'coin' || ((typeof c.alt.fx[k] === 'number') && c.alt.fx[k] < 0))), '被婉拒時不扣霓幣、不扣分');
+  t.ok(declines.every(({ c }) => !!c.alt.hint), '被婉拒的可能性有提示');
+  t.ok(declines.filter(({ c }) => c.alt.then).length >= 5, '至少 5 個改期會真的排出後續事件');
 
   t.section('互動劇情 · 聲望解鎖與隱藏地點');
   const unl = [];

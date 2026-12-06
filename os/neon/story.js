@@ -453,6 +453,7 @@
       '.nst-rec{font-family:Orbitron,"Noto Sans TC",sans-serif;font-size:10px;letter-spacing:.16em;color:#FF8CC6}',
       '.nst-cam-tag{font-size:12.5px;color:#8FF6FF;word-break:break-all}',
       '.nst-tabs .nui-chip,.nst-ch .nui-chip{min-height:44px}',
+      '.nst-ch .nui-chip{min-width:44px}',
       '[data-story] .nui-x{width:44px;height:44px;line-height:44px;border-radius:22px}',
       '.nst-sec{margin:14px 2px 6px;font-size:14px;font-weight:800;letter-spacing:.04em;color:#F2F4FF;display:flex;align-items:center;gap:8px}.nst-sec:before{content:"";width:6px;height:6px;border-radius:3px;background:#FF8AE6;box-shadow:0 0 8px #FF4FD8;flex:none}',
       '.nst-d{margin:8px 0;padding:12px 14px;border-radius:18px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(190,200,255,.12)}',
@@ -798,8 +799,24 @@
     a.appendChild(N.card({ code: 'MY PET', title: p.n, state: p.kn + (pd.d ? ' · 第 ' + pd.d + ' 天來到家裡' : ''), tone: 'ok', art: p.art,
       desc: '寵物日常事件會在你在家時出現。每天可以餵一次飯、陪玩一次。', actions: [
         { n: '餵' + p.n + '吃飯', sub: td.feed === s.day ? '今天餵過了' : '用掉 寵物飼料 ×1 · 心情 +3', dis: td.feed === s.day || !s.atHome, why: td.feed === s.day ? '今天餵過了' : '要在家', once: true, run: function () { petDo('feed'); } },
-        { n: '陪' + p.n + '玩', sub: td.play === s.day ? '今天玩過了' : '精力 −2 · 心情 +5 · 20 分', dis: td.play === s.day || !s.atHome, why: td.play === s.day ? '今天玩過了' : '要在家', once: true, run: function () { petDo('play'); } }] }));
-    a.appendChild(N.note('飼料在寵物屋或舊巷可以買到；不夠的時候會顯示「缺少材料」。'));
+        { n: '陪' + p.n + '玩', sub: td.play === s.day ? '今天玩過了' : '精力 −2 · 心情 +5 · 20 分', dis: td.play === s.day || !s.atHome, why: td.play === s.day ? '今天玩過了' : '要在家', once: true, run: function () { petDo('play'); } },
+        { n: '買寵物飼料 ×5', sub: petFoodPrice(s) + ' 霓幣 · 10 分' + (petFoodPrice(s) < PETFOOD_NC ? '（舊巷熟客九五折）' : ''), dis: !atPetShop(s), why: '要在舊巷「毛茸茸寵物屋」', once: true, run: function () { petBuy(); } }] }));
+    a.appendChild(N.note('寵物飼料只在舊巷的「毛茸茸寵物屋」買得到（另外偶爾會有鄰居送）。背包裡有 ' + petFoodHave(s) + ' 份；不夠的時候「餵飯」會顯示「缺少材料」。'));
+  }
+  // 寵物飼料：只在毛茸茸寵物屋（舊巷 4）買；舊巷聲望 ≥ 60 九五折
+  var PETFOOD_NC = 150;
+  function atPetShop(s) { return s.dist === 'alley' && s.loc === 4 && !s.atHome; }
+  function petFoodPrice(s) { return ((s.rep || {}).alley || 0) >= 60 ? Math.round(PETFOOD_NC * 0.95) : PETFOOD_NC; }
+  function petFoodHave(s) { var v = (s.inv || {})['story.petfood']; return typeof v === 'number' ? v : ((v && v.n) || 0); }
+  var petBuyAt = 0;
+  function petBuy() {
+    var s = snap(); if (!atPetShop(s)) return;
+    var now = Date.now(); if (now - petBuyAt < 1500) return;              // 防連點：手帳重畫後新按鈕在 1.5 秒內不再算
+    petBuyAt = now;
+    var r = H().apply({ coin: -petFoodPrice(s), inv: { 'story.petfood': 5 }, min: 10 }, 'story');
+    if (!r.ok) { if (BOOK) BOOK.area.insertBefore(errBox(r.err), BOOK.area.firstChild); return; }
+    H().log('你在毛茸茸寵物屋買了 5 份寵物飼料，店員多送了一根磨牙棒。', 'act');
+    refreshBook();
   }
   function petDo(k) {
     var s = snap(), st = S(), p = petOf(st);
@@ -840,7 +857,8 @@
         h.setTitle('幫牠取個名字', P.n + ' · ' + P.d);
         var inp = N.el('input', { class: 'nst-in', type: 'text', maxlength: '8', placeholder: '最多 8 個字', 'aria-label': '寵物的名字', value: P.names[0] });
         h.body.appendChild(inp);
-        h.body.appendChild(N.chips(P.names.map(function (n) { return [n, n]; }), P.names[0], function (v) { inp.value = v; }));
+        var nch = N.chips(P.names.map(function (n) { return [n, n]; }), P.names[0], function (v) { inp.value = v; });
+        nch.classList.add('nst-ch'); h.body.appendChild(nch);
         var errHolder = N.el('div'); h.body.appendChild(errHolder);
         h.foot([N.btn('完成認養', function (b) {
           var nm = String(inp.value || '').replace(/[<>{}\\\s]/g, '').slice(0, 8);
