@@ -16,6 +16,8 @@
   var PEN_PART = 14;       // 最後一格沒打完
   var PEN_TONE = 25;       // 注音：多字詞裡一個聲調對不上
   var PEN_WORD = 6;        // 每多一個詞多一點代價（偏好長詞）
+  var BI_BEAM = 60;        // 上下文詞組：每個位置只留「比最好的差不到這麼多」的幾種結尾（再差的，後面的詞怎麼加分也救不回來）
+  var BI_KEEP = 16;        // …而且最多留幾種
 
   /* ================= 詞庫 ================= */
   function Lexicon(data) {
@@ -61,6 +63,85 @@
     for (g = 0; g < this.G; g++) { var n = this.klen[g], cnt = this.gcnt[g]; for (j = 0; j < cnt; j++, wi++) if (this.flag[wi] & 2) { m.set(wi, off); off += n; } }
     this._ov = m;
   };
+  Lexicon.prototype.sig = function () {   // 這份詞庫的指紋：搭配資料（zh-bi.bin）要對得上同一份詞庫才能用
+    var h = 0x811c9dc5, a = this.surf, i;
+    for (i = 0; i < a.length; i++) h = Math.imul(h ^ a[i], 0x01000193);
+    for (a = this.cost, i = 0; i < a.length; i++) h = Math.imul(h ^ a[i], 0x01000193);
+    return h >>> 0;
+  };
+  /* 上下文詞組（os/ime/data/zh-bi.bin，tools/ime/build-zh-bi.mjs 建的）：前一個詞 → 後一個詞 → 加幾分。
+     掛上去之後整句轉換會多看「前面是哪個詞」；沒掛、掛失敗（檔案壞了、跟詞庫對不上）就照舊只看詞頻。回傳有沒有掛成功。 */
+  Lexicon.prototype.setBigram = function (data) {
+    this.bi = null;
+    try {
+      var m = data && data.meta, s = data && data.s;
+      if (!m || m.kind !== 'zh-bi' || m.v !== 1 || !s || !m.lex) return false;
+      if (m.lex.words !== this.W || m.lex.groups !== this.G || m.lex.sig !== this.sig()) return false;
+      var V = m.vocab, P = m.pairs, W = this.W, step = m.step || 1, r, i, k = 0, g, j, d, sh, x;
+      if (!(V > 1) || s.rowN.length !== V || s.out.length !== V || s.w2lo.length !== P || s.w2hi.length !== P || s.bon.length !== P) return false;
+      /* 詞庫的第幾筆 → 詞的編號（0＝沒有搭配資料）。檔案裡只存有編號的：位置差（可變長度）＋編號 */
+      var vid = new Uint16Array(W), pos = 0;
+      for (i = 0, k = 0; k < s.vids.length; k++) {
+        d = 0; sh = 0;
+        do { if (i >= s.vpos.length) return false; x = s.vpos[i++]; d |= (x & 127) << sh; sh += 7; } while (x & 128);
+        pos += d; if (pos >= W || s.vids[k] >= V) return false;
+        vid[pos] = s.vids[k];
+      }
+      /* 每一列存的是「跟前一個差多少」（低、高位元組分開）：還原成編號；加分還原成 0.1 nat */
+      var start = new Uint32Array(V + 1), w2 = new Uint16Array(P), bon = new Uint8Array(P), maxIn = new Uint8Array(V);
+      for (r = 0, k = 0; r < V; r++) {
+        start[r] = k; var last = 0, n = s.rowN[r];
+        if (k + n > P) return false;
+        for (i = 0; i < n; i++, k++) { last += s.w2lo[k] | (s.w2hi[k] << 8); if (last >= V) return false; w2[k] = last; x = bon[k] = Math.min(255, s.bon[k] * step); if (x > maxIn[last]) maxIn[last] = x; }
+      }
+      if (k !== P) return false;
+      start[V] = k;
+      /* 每一組從第 j 個詞往後，「代價 − 最多能加的分」最小是多少：整句轉換用它提早停手 */
+      var suf = new Int16Array(this.W);
+      for (g = 0; g < this.G; g++) { var ws = this.wstart[g], min = 32767; for (j = this.gcnt[g] - 1; j >= 0; j--) { x = this.cost[ws + j] - maxIn[vid[ws + j]]; if (x < min) min = x; suf[ws + j] = min; } }
+      this.bi = { V: V, bos: m.bos || 1, vid: vid, start: start, w2: w2, bon: bon, out: s.out, maxIn: maxIn, suf: suf, txt: null, rep: null };
+      return true;
+    } catch (e) { this.bi = null; return false; }
+  };
+  /* 一段文字的結尾是哪個詞（當下一個詞的上下文）：空的／標點結尾＝句首；找不到＝0（不加分） */
+  var CTX_BREAK = /[\s，。、！？；：,.!?;:~～…「」『』（）()]/;
+  Lexicon.prototype.ctxOf = function (text) { var r = this.ctxWord(text); return r ? r.v : 0; };
+  Lexicon.prototype.ctxWord = function (text) {   // → { v: 編號, len: 這個詞幾個字（句首＝0） } 或 null
+    var bi = this.bi; if (!bi) return null;
+    text = String(text || ''); if (!text) return { v: bi.bos, len: 0 };
+    var c = text.charCodeAt(text.length - 1), L, v;
+    if (!((c >= 0x4e00 && c <= 0x9fff) || (c >= 0x3400 && c <= 0x4dbf))) return CTX_BREAK.test(text.charAt(text.length - 1)) ? { v: bi.bos, len: 0 } : null;
+    if (!bi.txt) { if (bi.tb) return null; this.biWarm(0); }   // 索引正在背景分段建：先當作「不知道」（不加分），不要卡住按鍵；沒有人在建就當場建好
+    for (L = Math.min(4, text.length); L >= 1; L--) { v = bi.txt.get(text.slice(-L)); if (v) return { v: v, len: L }; }
+    return null;
+  };
+  /* 「寫法 → 編號」的索引（繁、簡都收；ctxWord 與聯想用）。一次建完要幾十毫秒，所以可以分段：
+     biWarm(毫秒) 做一小段就回來，回傳 true＝全部好了；biWarm(0)＝一次做完。ime.js 在背景一小段一小段叫它，免得卡到按鍵；
+     分段建到一半的那一下子，游標前的文字先當作「不知道」（整句裡詞與詞的搭配不受影響，那個不用這份索引）。 */
+  Lexicon.prototype.biWarm = function (maxMs) {
+    var bi = this.bi; if (!bi || bi.txt) return true;
+    var st = bi.tb || (bi.tb = { m: new Map(), pass: 0, g: 0, wi: 0 }), m = st.m, t0 = maxMs ? Date.now() : 0, n = 0, v, t, j, cnt;
+    for (; st.pass < 2; st.pass++, st.g = 0, st.wi = 0) {   // 第一遍：繁體（詞庫本來的寫法）；第二遍：簡體
+      while (st.g < this.G) {
+        cnt = this.gcnt[st.g];
+        for (j = 0; j < cnt; j++) { v = bi.vid[st.wi + j]; if (!v) continue; t = st.pass ? this.hans(st.g, j) : this.text(st.g, j); if (t && !m.has(t)) m.set(t, v); n++; }
+        st.wi += cnt; st.g++;
+        if (maxMs && n >= 1000) { n = 0; if (Date.now() - t0 >= maxMs) return false; }
+      }
+    }
+    bi.txt = m; bi.tb = null; this.biRep();
+    return true;
+  };
+  /* 編號 → 代表它的那一筆（最便宜的讀音；他／她 這種共用編號的取詞頻高的） */
+  Lexicon.prototype.biRep = function () {
+    var bi = this.bi;
+    if (!bi.rep) {
+      var rep = new Int32Array(bi.V).fill(-1), wi, v;
+      for (wi = 0; wi < this.W; wi++) { v = bi.vid[wi]; if (v && (rep[v] < 0 || this.cost[wi] < this.cost[rep[v]])) rep[v] = wi; }
+      bi.rep = rep;
+    }
+    return bi.rep;
+  };
   /* 聲母索引：每個音節取第一個字母串起來 → 組編號（簡拼與沒打完的音節用） */
   Lexicon.prototype.ini = function (letters) {
     if (!this._ini) {
@@ -95,6 +176,10 @@
   MemUser.prototype.add = function (py, w) { var a = this.m.get(py); if (!a) this.m.set(py, (a = [])); for (var i = 0; i < a.length; i++) if (a[i][0] === w) { a[i][1]++; return; } a.push([w, 1]); };
   MemUser.prototype.hasPrefix = function (py) { var it = this.m.keys(), k; while (!(k = it.next()).done) if (k.value.length > py.length && k.value.slice(0, py.length + 1) === py + "'") return true; return false; };
   var userCost = function (n) { return Math.max(8, 40 - Math.min(n, 6) * 5); };
+  /* 學過的「單字」放在整句裡時的代價：只比詞庫原本的便宜一點（挑一次 −5，最多 −20），不是直接變成最便宜。
+     在／再、的／得、做／坐 這種同音字要看前後文；挑過幾次「再」就讓每一句的 zai 都變成「再」反而更常錯。
+     （單獨打那個音時照舊：挑過的排第一；兩個字以上學過的詞也照舊優先。） */
+  var userCostIn = function (n, lexCost) { return Math.max(userCost(n), lexCost - 5 * Math.min(n, 4)); };
 
   /* ================= 整句轉換 =================
      圖：nodes 0..n；edges[i] = [{ to, id（完整音節）或 0, set（旗標陣列，id=0 時用）, ch（聲母第一個字母）, tone（0＝沒指定）, pen }] */
@@ -145,7 +230,8 @@
     return bad * PEN_TONE;
   };
   var nodeOf = function (u) { return u.to; };
-  Conv.prototype.search = function (G) {
+  Conv.prototype.search = function (G, left) {
+    if (this.lex.bi && this.opt.bigram !== false) return this._searchBi(G, left || 0);
     var lex = this.lex, self = this, n = G.n, edges = G.edges, hasTone = !!G.tones;
     var best = new Float64Array(n + 1).fill(Infinity), back = new Array(n + 1).fill(null);
     best[0] = 0;
@@ -159,7 +245,9 @@
           if (ul) for (x = 0; x < ul.length; x++) {   // 學過的詞
             w = ul[x][0]; c = userCost(ul[x][1]) + pen;
             got = true;
-            if (base + c + PEN_WORD < best[to]) { best[to] = base + c + PEN_WORD; back[to] = { from: i, t: self.hansOut ? lex.toHans(w) : w, w: w, py: py, cost: c, nodes: units.map(nodeOf) }; }
+            var cp = c;   // 走整句時的代價（單字另外算，見 userCostIn）
+            if (!pen && w.length === 1 && g >= 0) for (j = 0; j < lex.gcnt[g]; j++) if (lex.text(g, j) === w) { cp = userCostIn(ul[x][1], lex.cost[lex.wstart[g] + j]); break; }
+            if (base + cp + PEN_WORD < best[to]) { best[to] = base + cp + PEN_WORD; back[to] = { from: i, t: self.hansOut ? lex.toHans(w) : w, w: w, py: py, cost: c, nodes: units.map(nodeOf) }; }
             if (i === 0) firsts.push({ t: self.hansOut ? lex.toHans(w) : w, w: w, len: to, py: py, cost: c, rank: c - 12 * (w.length - 1), user: true });
           }
           if (g < 0) return;
@@ -181,12 +269,94 @@
     }
     /* 走得到的最遠處 */
     var end = n; while (end > 0 && best[end] === Infinity) end--;
-    var bound = new Set(); var path = []; for (var p = end; p > 0;) { var b = back[p]; b.nodes.forEach(function (x) { bound.add(x); }); path.unshift({ from: b.from, to: p, t: b.t || self.out(b.g, b.j), w: b.w || lex.text(b.g, b.j), py: b.py || lex.pyKey(lex.keys[b.g]), g: b.g }); p = b.from; }
+    var bound = new Set(); var path = []; for (var p = end; p > 0;) { var b = back[p]; b.nodes.forEach(function (x) { bound.add(x); }); path.unshift({ from: b.from, to: p, t: b.t || self.out(b.g, b.j), w: b.w || lex.text(b.g, b.j), py: b.py || lex.pyKey(lex.keys[b.g]), g: b.g, j: b.j }); p = b.from; }
+    return { end: end, path: path, firsts: firsts, cost: best[end], bound: bound };
+  };
+  /* 有上下文詞組（lex.bi）時的整句轉換：每個位置不只記「到這裡最便宜多少」，而是記「以哪個詞結尾、多少」的幾種可能；
+     下一個詞的代價 = 詞庫的代價 ＋ 前一個詞的「離開」代價 − 兩個詞的搭配加分（沒有這一對就是 0）。
+     「離開」代價（bi.out）：前一個詞後面常接的就是那幾個詞的話，接沒看過的詞要多付一點（算在狀態的 eff 裡）。
+     left＝輸入最前面接的是什麼（句首、剛選好的詞、輸入框裡游標前的詞）；0＝不知道。 */
+  var byEff = function (a, b) { return a.eff - b.eff; };
+  Conv.prototype._searchBi = function (G, left) {
+    var lex = this.lex, bi = lex.bi, self = this, n = G.n, edges = G.edges, hasTone = !!G.tones;
+    var vid = bi.vid, start = bi.start, w2 = bi.w2, bon = bi.bon, out = bi.out, maxIn = bi.maxIn, suf = bi.suf, cost = lex.cost;
+    var bonus = function (a, b) {   // 這一列（前詞 a）裡找後詞 b：二分搜尋
+      var lo = start[a], hi = start[a + 1] - 1, m, x;
+      while (lo <= hi) { m = (lo + hi) >> 1; x = w2[m]; if (x === b) return bon[m]; if (x < b) lo = m + 1; else hi = m - 1; }
+      return 0;
+    };
+    var best = new Float64Array(n + 1).fill(Infinity), states = new Array(n + 1).fill(null);
+    best[0] = 0; states[0] = [{ v: left, cost: 0, eff: 0, ps: null }];
+    var firsts = [], i = 0, S = null, nS = 0, base = 0, pc = 0, ps = null;
+    var put = function (to, st) {
+      var T = states[to] || (states[to] = []);
+      if (st.cost < best[to]) best[to] = st.cost;
+      if (!st.v) {   // 沒有搭配資料的詞：對後面沒有影響，只留最便宜的一個
+        if (T.z) { if (st.cost < T.z.cost) { T[T.zi] = st; T.z = st; } return; }
+        T.z = st; T.zi = T.length;
+      }
+      T.push(st);
+    };
+    var pred = function (v) {   // 前面接哪一種結尾最划算 → pc（代價）、ps（那個狀態）
+      pc = base; ps = S[0];
+      if (!v) return;
+      var mi = maxIn[v];
+      for (var x = 0; x < nS; x++) { var q = S[x]; if (q.eff - mi >= pc) break; if (q.v) { var c = q.eff - bonus(q.v, v); if (c < pc) { pc = c; ps = q; } } }
+    };
+    for (i = 0; i < n; i++) {
+      S = states[i]; if (!S) continue;
+      for (var a = 0; a < S.length; a++) S[a].eff = S[a].cost + out[S[a].v];
+      if (S.length > 1) {   // 依代價排好；差太多的、同一個詞重複的丟掉；最多留 BI_KEEP 種
+        S.sort(byEff);
+        var kept = [S[0]], lim = S[0].eff + BI_BEAM;
+        for (a = 1; a < S.length && kept.length < BI_KEEP; a++) {
+          var sa = S[a], dup = false; if (sa.eff >= lim) break;
+          for (var b = 0; b < kept.length; b++) if (kept[b].v === sa.v) { dup = true; break; }
+          if (!dup) kept.push(sa);
+        }
+        S = states[i] = kept;
+      }
+      nS = S.length; base = S[0].eff;
+      var got = false;
+      var visit = function (strict) {
+        self._walk(edges, i, function (to, g, units, pen, key) {
+          var py = key ? lex.pyKey(key) : '', ul = key ? self.user.get(py) : null, x, w, j, c, tp, v, wi, nd = null, total;
+          var cnt = g < 0 ? 0 : lex.gcnt[g], ws = g < 0 ? 0 : lex.wstart[g];
+          if (ul) for (x = 0; x < ul.length; x++) {   // 學過的詞（詞庫裡也有這個寫法的話，沿用它的搭配資料；單字的代價見 userCostIn）
+            w = ul[x][0]; c = userCost(ul[x][1]) + pen; v = 0; var cp = c;
+            if (!pen) for (j = 0; j < cnt; j++) if (lex.text(g, j) === w) { v = vid[ws + j]; if (w.length === 1) cp = userCostIn(ul[x][1], cost[ws + j]); break; }
+            got = true; pred(v); total = pc + cp + PEN_WORD;
+            if (total < best[to] + BI_BEAM) put(to, { v: v, cost: total, ps: ps, from: i, to: to, t: self.hansOut ? lex.toHans(w) : w, w: w, py: py, nd: nd || (nd = units.map(nodeOf)) });
+            if (i === 0) firsts.push({ t: self.hansOut ? lex.toHans(w) : w, w: w, len: to, py: py, cost: c, rank: c + pc - 12 * (w.length - 1), user: true });
+          }
+          for (j = 0; j < cnt; j++) {
+            wi = ws + j;
+            /* 組內依代價排序。簡拼／沒打完的那格照舊（不比現在最好的便宜就停）；完整音節的要算上「最多能加的分」才停 */
+            if (i > 0 && (pen ? cost[wi] + pen + base + PEN_WORD >= best[to] : suf[wi] + base + PEN_WORD >= best[to] + BI_BEAM)) break;
+            v = pen ? 0 : vid[wi]; c = cost[wi] + pen;   // 簡拼／沒打完的詞是猜的：不拿上下文幫它加分，也不拿它當後面的上下文
+            if (i > 0 && c - maxIn[v] + base + PEN_WORD >= best[to] + BI_BEAM) continue;
+            if (self.hansOut && (lex.flag[wi] & 1)) continue;
+            tp = hasTone ? self._tonePen(g, j, units, strict) : 0;
+            if (tp < 0) continue;
+            c += tp; got = true;
+            pred(v); total = pc + c + PEN_WORD;
+            if (total < best[to] + BI_BEAM) put(to, { v: v, cost: total, ps: ps, from: i, to: to, g: g, j: j, nd: nd || (nd = units.map(nodeOf)) });
+            if (i === 0) firsts.push({ g: g, j: j, len: to, cost: c, rank: c + pc + (pen ? 30 : 0) - 12 * (lex.klen[g] - 1) });
+          }
+        });
+      };
+      visit(true);
+      if (!got && hasTone) visit(false);
+    }
+    var end = n; while (end > 0 && !states[end]) end--;
+    var bound = new Set(), path = [], st = null, addB = function (x) { bound.add(x); };
+    if (end > 0) { S = states[end]; st = S[0]; for (i = 1; i < S.length; i++) if (S[i].cost < st.cost) st = S[i]; }
+    for (; st && st.ps; st = st.ps) { st.nd.forEach(addB); path.unshift({ from: st.from, to: st.to, t: st.t || self.out(st.g, st.j), w: st.w || lex.text(st.g, st.j), py: st.py || lex.pyKey(lex.keys[st.g]), g: st.g, j: st.j }); }
     return { end: end, path: path, firsts: firsts, cost: best[end], bound: bound };
   };
   /* 候選清單：整句 → 從頭開始的詞（吃掉越多輸入的越前面，同樣長度依代價）→ 去掉重複 */
-  Conv.prototype.candidates = function (G, limit) {
-    var lex = this.lex, r = this.search(G), out = [], seen = new Set(), self = this, i;
+  Conv.prototype.candidates = function (G, limit, left) {
+    var lex = this.lex, r = this.search(G, left), out = [], seen = new Set(), self = this, i;
     var push = function (c) { if (!c.t || seen.has(c.t)) return; seen.add(c.t); out.push(c); };   // 同一個詞只留吃掉最多輸入的那一個（清單已依長度排序）
     if (r.path.length > 1) push({ t: r.path.map(function (x) { return x.t; }).join(''), len: r.end, parts: r.path, sentence: true });
     /* 先排「切法和整句一樣」的詞（jin'tian 的 今天、今），再排別種切法的（jin'ti'an 的 浸提） */
@@ -201,7 +371,10 @@
   /* 選了候選之後記起來 */
   Conv.prototype.learn = function (c) {
     if (!c || this.opt.learn === false) return;
-    if (c.parts) { for (var i = 0; i < c.parts.length; i++) this.user.add(c.parts[i].py, c.parts[i].w); return; }
+    if (c.parts) {   // 整句候選：裡面兩個字以上的詞記起來；單字不記（那是照前後文挑的，不是使用者特地選的——記了會把別句帶歪）
+      for (var i = 0; i < c.parts.length; i++) if (c.parts[i].w.length > 1) this.user.add(c.parts[i].py, c.parts[i].w);
+      return;
+    }
     if (c.py && c.w) this.user.add(c.py, c.w);
   };
   Conv.prototype.learnPhrase = function (picks) {   // 分好幾次選出來的一句：整句記成一個詞（最多 8 個字）
@@ -210,10 +383,14 @@
     for (i = 0; i < picks.length; i++) { var c = picks[i]; if (c.parts) for (j = 0; j < c.parts.length; j++) { w += c.parts[j].w; py.push(c.parts[j].py); } else if (c.py && c.w) { w += c.w; py.push(c.py); } else return; }
     if (w.length >= 2 && w.length <= MAXW) this.user.add(py.join("'"), w);
   };
-  /* 聯想：接在 text 後面最可能的字詞（從詞庫裡以它的最後 1–3 個字開頭的詞取後半） */
+  /* 聯想：接在 text 後面最可能的字詞。
+     補完：詞庫裡以 text 最後 1–3 個字開頭的詞，取後半（吃 → 吃飯 的「飯」）。
+     有上下文詞組時再加「最後一個詞後面最常接的詞」（今天 → 是、早上、晚上）。兩種排在一起，比的是「連同前面那個詞一起」的代價：
+       補完＝那個長詞本身的代價；接詞＝前詞的代價＋離開＋後詞的代價−加分＋PEN_WORD。 */
   Conv.prototype.predict = function (text, limit) {
-    var lex = this.lex, out = [], seen = new Set(), hans = this.hansOut, self = this;
+    var lex = this.lex, out = [], seen = new Set(), hans = this.hansOut, self = this, k;
     text = String(text || ''); if (!text) return out;
+    limit = limit || 12;
     var tail = text.slice(-3), found = [];
     for (var L = Math.min(3, tail.length); L >= 1; L--) {
       var ctx = tail.slice(-L), firstCode = ctx.charCodeAt(0), codes = [firstCode], i;
@@ -223,12 +400,41 @@
         for (i = 0; i < a.length; i += 2) {
           var g = a[i], j = a[i + 1], n = lex.klen[g]; if (n <= L) continue;
           var t = self.out(g, j); if (!t || t.slice(0, L) !== ctx) continue;
-          found.push({ t: t.slice(L), cost: lex.cost[lex.wstart[g] + j] - L * 12 });
+          found.push({ t: t.slice(L), cost: lex.cost[lex.wstart[g] + j] - L * 12, L: L });
         }
       }
     }
+    var bi = lex.bi, last = bi && this.opt.bigram !== false ? lex.ctxWord(text) : null;
+    if (last && last.v > 1) {
+      var rep = lex.biRep(), lw = last.len, cw = lex.cost[rep[last.v]], base = cw + bi.out[last.v] + PEN_WORD, wi, c, f;
+      var costOf = function (str) { var v = bi.txt.get(str); return v > 1 && rep[v] >= 0 ? lex.cost[rep[v]] : -1; };
+      for (k = 0; k < found.length; k++) {
+        f = found[k]; c = f.cost + f.L * 12;   // 那個長詞本身的代價
+        if (f.L >= lw) f.cost = c - (f.L - lw) * 12;
+        else { var pc = costOf(text.slice(-lw, -f.L)); f.cost = c + (pc < 0 ? 90 : pc) + PEN_WORD; }   // 會把剛打的詞拆開（今天＋氣＝今｜天氣）：連前半一起算，自然排到後面
+      }
+      /* 這個詞後面的每一對：只挑最好的 K 個出來（一列可能有幾千個，不整列排序） */
+      var K = 3 * limit, topW = [], topC = [], m;
+      for (k = bi.start[last.v]; k < bi.start[last.v + 1]; k++) {
+        wi = rep[bi.w2[k]]; if (wi < 0 || (hans && (lex.flag[wi] & 1))) continue;
+        c = lex.cost[wi] - bi.bon[k];
+        if (topW.length === K && c >= topC[K - 1]) continue;
+        for (m = Math.min(topW.length, K - 1); m > 0 && (topC[m - 1] > c || (topC[m - 1] === c && topW[m - 1] > wi)); m--) { topC[m] = topC[m - 1]; topW[m] = topW[m - 1]; }
+        topC[m] = c; topW[m] = wi;
+      }
+      var head = lw > 1 ? costOf(text.slice(-lw, -1)) : -1, lastCh = text.charAt(text.length - 1);
+      for (k = 0; k < topW.length; k++) {
+        var lo = 0, hi = lex.G - 1, gg = 0;   // 第幾筆 → 第幾組
+        wi = topW[k];
+        while (lo <= hi) { var mid = (lo + hi) >> 1; if (lex.wstart[mid] <= wi) { gg = mid; lo = mid + 1; } else hi = mid - 1; }
+        t = self.out(gg, wi - lex.wstart[gg]); if (!t) continue;
+        /* 語料斷詞時切錯邊的（你好｜像 其實是 你｜好像）：另一種切法也說得通的就不拿來聯想 */
+        if (head >= 0) { c = costOf(lastCh + t); if (c >= 0 && head + c <= cw + lex.cost[wi] + 25) continue; }
+        found.push({ t: t, cost: base + topC[k] - (lw > 1 ? 12 : 0), L: 0 });   // 前詞是兩個字以上時多信一點語料（詞庫裡的長詞代價比較粗）
+      }
+    }
     found.sort(function (x, y) { return x.cost - y.cost; });
-    for (var k = 0; k < found.length && out.length < (limit || 12); k++) if (!seen.has(found[k].t)) { seen.add(found[k].t); out.push({ t: found[k].t, predict: true }); }
+    for (k = 0; k < found.length && out.length < limit; k++) if (found[k].t && !seen.has(found[k].t)) { seen.add(found[k].t); out.push({ t: found[k].t, predict: true }); }
     return out;
   };
 
@@ -274,8 +480,17 @@
   };
   Composer.prototype.refresh = function () {
     if (!this.pending()) { this.cands = []; this.best = null; return; }
-    var G = this.graph(), r = this.conv.candidates(G, 240);
+    var G = this.graph(), r = this.conv.candidates(G, 240, this.left());
     this.G = G; this.cands = r.list; this.best = r.best;
+  };
+  /* 這次要轉換的輸入前面接的是什麼詞（給上下文詞組用）：剛選好的那一段的最後一個詞；沒有就看剛送出／游標前的文字 */
+  Composer.prototype.left = function () {
+    var lex = this.conv.lex, bi = lex.bi; if (!bi || this.conv.opt.bigram === false) return 0;
+    var f = this.fixed.length ? this.fixed[this.fixed.length - 1] : null;
+    if (!f) return lex.ctxOf(this.last);
+    if (f.parts) f = f.parts[f.parts.length - 1];
+    if (f.g >= 0 && f.j >= 0) return bi.vid[lex.wstart[f.g] + f.j];
+    return lex.ctxOf(f.w || f.t);
   };
   Composer.prototype.finish = function () {   // 全部選完：送出
     var t = this.fixed.map(function (c) { return c.t; }).join('');

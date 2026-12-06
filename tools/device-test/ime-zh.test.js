@@ -1,5 +1,6 @@
-/* 內建輸入法 · 中文（os/ime/zh.js）：拼音切音節、整句轉換、簡拼、繁／簡、注音與聲調、學習、聯想
-   整句轉換的正確率門檻訂得比實際量到的低一點（量到的數字寫在 docs/ime.md）；句子在 ime-zh-cases.js。 */
+/* 內建輸入法 · 中文（os/ime/zh.js）：拼音切音節、整句轉換、簡拼、繁／簡、注音與聲調、學習、聯想、上下文詞組
+   整句轉換的正確率門檻訂得比實際量到的低一點（量到的數字寫在 docs/ime.md）；句子在 ime-zh-cases.js。
+   前半段用「只看詞頻」的詞庫（沒掛 zh-bi.bin：下載不到時就是這個樣子）；最後幾段另外開一份詞庫掛上 zh-bi.bin 再量。 */
 'use strict';
 const L = require('./ime-lib.js');
 const cases = require('./ime-zh-cases.js');
@@ -102,4 +103,91 @@ module.exports = async function (t) {
   t.ok(E.ok >= 21, '第三份 30 句（簡體）：' + E.ok + '（門檻 21）');
   t.ok(A.avg < 6, '每按一鍵平均 ' + A.avg.toFixed(2) + ' ms（門檻 6 ms；手機大約慢 4–6 倍）');
   t.ok(Math.max(A.worst, B.worst, C.worst) < 250, '最慢的一鍵 ' + Math.max(A.worst, B.worst, C.worst).toFixed(0) + ' ms（門檻 250 ms）');
+
+  /* ================= 上下文詞組（zh-bi.bin） ================= */
+  t.section('上下文詞組：資料檔');
+  const biData = L.data('zh-bi'), biRaw = L.raw('zh-bi'), lexB = Z.open(L.data('zh'));
+  t.eq(biRaw.subarray(0, 8).toString('latin1'), L.raw('zh').subarray(0, 8).toString('latin1'), '檔頭跟其他資料檔一樣');
+  t.ok(biRaw.length < 1024 * 1024, '檔案 ' + (biRaw.length / 1024).toFixed(0) + ' KB（上限 1024 KB）');
+  t.eq([biData.meta.kind, biData.meta.v, biData.meta.bos], ['zh-bi', 1, 1], '種類與版本');
+  t.ok(biData.meta.pairs > 300000 && biData.meta.vocab > 20000 && biData.meta.vocab <= 65535, biData.meta.pairs + ' 對、' + biData.meta.vocab + ' 個詞（編號放得進 16 位元）');
+  t.eq([biData.meta.lex.words, biData.meta.lex.groups, biData.meta.lex.sig], [lex.W, lex.G, lex.sig()], '是照現在這份 zh.bin 建的（詞數、組數、指紋都對得上）');
+  t.eq(lexB.setBigram(biData), true, '掛得上去'); t.ok(lexB.bi && !lex.bi, '只影響掛上去的那份詞庫');
+  const pyB = (opt) => Z.pinyin(lexB, Object.assign({ script: 'hant', learn: false }, opt || {}));
+  const zyB = (opt) => Z.zhuyin(lexB, Object.assign({ script: 'hant', learn: false }, opt || {}));
+  const firstB = (keys, opt) => top(pyB(opt), keys)[0];
+
+  t.section('上下文詞組：同音字照前後文選');
+  const BI = [['tazaishuijiao', '他再睡覺', '他在睡覺'], ['xiacizaiyue', '下次在月', '下次再約'], ['tashuodetaikuaile', '他說的太快樂', '他說得太快了'], ['haohaodexiuxi', '好好的休息', '好好地休息'], ['wozuogongchequ', '我做公車去', '我坐公車去'], ['nayigebijiaohao', '那一個比較好', '哪一個比較好'], ['zheshizhendema', '這時真的嗎', '這是真的嗎'], ['wandekaixin', '萬的開心', '玩得開心'], ['yizhixiangqianzou', '一直想前奏', '一直向前走'], ['tapaodehenkuai', '他跑的很快', '他跑得很快']];
+  for (const [k, a, b] of BI) { t.eq(first(k), a, k + '：只看詞頻 → ' + a); t.eq(firstB(k), b, k + '：加上下文 → ' + b); t.eq(firstB(k, { script: 'hans' }), lex.toHans(b), k + '：簡體 → ' + lex.toHans(b)); }
+  const BIZ = [['ㄊㄚ ㄗㄞˋㄕㄨㄟˋㄐㄧㄠˋ', '他在睡覺'], ['ㄊㄚㄗㄞㄕㄨㄟㄐㄧㄠ', '他在睡覺'], ['ㄒㄧㄚˋㄘˋㄗㄞˋㄩㄝ ', '下次再約'], ['ㄏㄠˇㄏㄠˇㄉㄜ˙ㄒㄧㄡ ㄒㄧˊ', '好好地休息'], ['ㄨㄛˇㄗㄨㄛˋㄍㄨㄥ ㄔㄜ ㄑㄩˋ', '我坐公車去'], ['ㄨㄢˊㄉㄜ˙ㄎㄞ ㄒㄧㄣ ', '玩得開心']];
+  for (const [k, w] of BIZ) t.eq(top(zyB(), k)[0], w, '注音 ' + k + ' → ' + w);
+  for (const [k, w] of [['nhm', '你好嗎'], ['wxn', '我想你'], ['zhgr', '中國人'], ['xx', '謝謝'], ['nih', '你好'], ['tashiwopengyou', '他是我朋友'], ['zhoumoyukuai', '週末愉快'], ['tianqiyuelaiyuere', '天氣越來越熱']]) t.eq(firstB(k), w, '原本就對的不會被改掉：' + k + ' → ' + w);
+  t.eq(firstB('zhoumoyukuai', { script: 'hans' }), '周末愉快', '簡體：周末愉快');
+  t.eq(first('tazaishuijiao', { bigram: false }), first('tazaishuijiao'), '選項 bigram:false 等於沒掛'); t.eq(top(pyB({ bigram: false }), 'tazaishuijiao')[0], '他再睡覺', '掛了也可以關掉（bigram:false）');
+
+  t.section('上下文詞組：前面接的是什麼');
+  t.eq([lexB.ctxOf(''), lexB.ctxOf('好，'), lexB.ctxOf('abc'), lex.ctxOf('我')], [1, 1, 0, 0], '空的／標點後面＝句首；英文後面＝不知道；沒掛的詞庫一律 0');
+  t.ok(lexB.ctxOf('我') > 1 && lexB.ctxOf('等一下') > 1 && lexB.ctxOf('今天要等一下') === lexB.ctxOf('等一下'), '取結尾最長的那個詞');
+  t.eq([lexB.ctxOf('她') === lexB.ctxOf('他'), lexB.ctxOf('妳') === lexB.ctxOf('你'), lexB.ctxOf('周末') === lexB.ctxOf('週末')], [true, true, true], '他／她、你／妳、週末／周末 共用同一份搭配（不會因為上下文把 他 改成 她）');
+  t.eq([lexB.ctxOf('湯姆'), lexB.ctxOf('幹')], [0, 0], '不收的詞（例句裡的人名、粗話）沒有搭配資料');
+  e = pyB(); L.type(e, 'dengyixiazai'); e.pick(e.cands.findIndex((c) => c.t === '等一下')); t.eq(e.cands[0].t, '再', '先選了前面的「等一下」：剩下的 zai 用它當上下文 → 再');
+  e = py(); L.type(e, 'dengyixiazai'); e.pick(e.cands.findIndex((c) => c.t === '等一下')); t.eq(e.cands[0].t, '在', '（沒掛的話是 在）');
+  e = pyB(); L.type(e, 'tapaodehenkuai'); e.pick(e.cands.findIndex((c) => c.t === '他')); t.eq(e.cands[0].t, '跑得很快', '選了「他」之後剩下的整句照樣看上下文');
+  e = pyB(); L.type(e, 'dengyixia '); L.type(e, 'zai'); t.eq(e.cands[0].t, '再', '剛送出的詞是下一段的上下文');
+  e = pyB(); L.type(e, 'dengyixia，'); L.type(e, 'zai'); t.eq(e.cands[0].t, '在', '中間隔了標點就是新的一句');
+  e = pyB(); e.setContext('我今天會晚一點，你等一下'); L.type(e, 'zai'); t.eq(e.cands[0].t, '再', '輸入框裡游標前的字也算（setContext）');
+  e = pyB(); e.setContext('等一下 ok'); L.type(e, 'zai'); t.eq(e.cands[0].t, '在', '游標前是英文：不猜');
+  e = zyB(); e.setContext('等一下'); t.eq(L.type(e, 'ㄗㄞˋ').last.candidates[0].t, '再', '注音也一樣');
+  user = new Z.MemUser(); e = pyB({ user, learn: true }); L.type(e, 'nihao'); e.pick(1); L.type(e, 'nihaoxiexie'); t.eq(e.cands[0].t, '妳好謝謝', '學過的詞照樣優先');
+
+  const lexD = Z.open(L.data('zh')), lexE = Z.open(L.data('zh')); lexD.setBigram(biData); lexE.setBigram(biData);
+  let slices = 1; while (!lexD.biWarm(1)) slices++;
+  t.ok(slices > 1 && lexD.bi.txt.size === lexB.bi.txt.size && lexD.ctxOf('等一下') === lexB.ctxOf('等一下'), '「寫法→詞」的索引可以分段建（這次 ' + slices + ' 段），結果一樣');
+  t.eq([lexE.biWarm(1), lexE.ctxOf('等一下'), lexE.ctxOf(''), top(Z.pinyin(lexE, { learn: false }), 'tazaishuijiao')[0]], [false, 0, 1, '他在睡覺'], '分段建到一半：游標前的字先當作不知道（不卡住），句首與整句裡的搭配照常');
+  while (!lexE.biWarm(1)) { /* 繼續建 */ } t.eq([lexE.ctxOf('等一下'), lexE.ctxOf('周末')], [lexB.ctxOf('等一下'), lexB.ctxOf('週末')], '建完就認得了');
+
+  t.section('上下文詞組：跟「學習」一起用不會互相帶歪');
+  for (const [name, mk, good] of [['只看詞頻', py, ['我在家', '你在哪裡', '我在公司', '現在幾點']], ['加上下文', pyB, ['我在家', '你在哪裡', '他在睡覺', '我在公司', '現在幾點']]]) {
+    const KEYS = { '我在家': 'wozaijia', '你在哪裡': 'nizainali', '他在睡覺': 'tazaishuijiao', '我在公司': 'wozaigongsi', '現在幾點': 'xianzaijidian' };
+    user = new Z.MemUser(); e = mk({ user, learn: true });
+    for (let k = 0; k < 3; k++) for (const keys of ['xiacizaiyue', 'wanyidianzaishuo', 'zaijian', 'tashuodetaikuaile']) { L.type(e, keys); e.feed('SPACE'); }
+    t.ok(!user.get('zai') && !user.get('de') && !user.get('ta'), name + '：送出整句不會把裡面的單字（再、得、他）記成「學過的詞」');
+    t.eq(good.map((w) => { e.reset(); return L.type(e, KEYS[w]).last.candidates[0].t; }), good, name + '：送出過好幾句有「再」的句子之後，該是「在」的還是「在」');
+    user = new Z.MemUser(); e = mk({ user, learn: true });
+    for (let k = 0; k < 4; k++) { L.type(e, 'zai'); e.pick(e.cands.findIndex((c) => c.t === '再')); e.reset(); }
+    t.eq(L.type(e, 'zai').last.candidates[0].t, '再', name + '：自己挑過「再」→ 單獨打 zai 時 再 排第一'); e.reset();
+    t.eq(good.map((w) => { e.reset(); return L.type(e, KEYS[w]).last.candidates[0].t; }), good, name + '：但是句子裡照樣看前後文（不會整句都變成 再）');
+  }
+  user = new Z.MemUser(); e = pyB({ user, learn: true });
+  for (let k = 0; k < 4; k++) { L.type(e, 'ni'); e.pick(e.cands.findIndex((c) => c.t === '妳')); e.reset(); }
+  t.eq(L.type(e, 'nijintianlaima').last.candidates[0].t, '妳今天來嗎', '你／妳 這種前後文分不出來的：挑過幾次就照使用者的');
+
+  t.section('上下文詞組：檔案不能用就退回只看詞頻');
+  const lexC = Z.open(L.data('zh')), bad = (m, sec) => ({ meta: Object.assign({}, biData.meta, m || {}), s: Object.assign({}, biData.s, sec || {}) });
+  const BAD = { '沒有資料': null, '不是這種檔': bad({ kind: 'zh' }), '版本不認得': bad({ v: 2 }), '跟詞庫對不上（指紋）': bad({ lex: Object.assign({}, biData.meta.lex, { sig: 1 }) }), '跟詞庫對不上（詞數）': bad({ lex: Object.assign({}, biData.meta.lex, { words: lex.W - 1 }) }), '少了一段': bad(null, { bon: undefined }), '內容被截斷': bad(null, { bon: biData.s.bon.subarray(0, 1000) }), '列的長度不對': bad(null, { rowN: biData.s.rowN.map((x) => x + 1) }), '編號超出範圍': bad(null, { vids: biData.s.vids.map(() => 65535) }) };
+  for (const name in BAD) { lexC.setBigram(biData); t.eq([lexC.setBigram(BAD[name]), lexC.bi], [false, null], name + ' → 掛不上，原本掛著的也拿掉'); }
+  t.eq(top(Z.pinyin(lexC, { learn: false }), 'tazaishuijiao')[0], '他再睡覺', '掛不上之後打字照常（只看詞頻的結果）');
+  t.eq(new Z.Conv(lexC, {}).predict('今天', 12).map((p) => p.t), new Z.Conv(lex, {}).predict('今天', 12).map((p) => p.t), '聯想也照常');
+
+  t.section('上下文詞組：聯想');
+  const convB = new Z.Conv(lexB, { script: 'hant' }), pred = (w) => convB.predict(w, 12).map((p) => p.t);
+  t.ok(pred('今天').includes('晚上') && pred('今天').includes('早上') && !pred('今天').includes('安門'), '「今天」後面：' + pred('今天').join(' '));
+  t.ok(pred('明天').includes('見') && pred('明天').includes('要'), '「明天」後面：補完（見）和常接的詞（要）排在一起');
+  t.ok(pred('你').includes('好') && pred('謝').includes('謝') && pred('謝謝')[0] === '你', '單字的補完照舊排前面（你→好、謝→謝、謝謝→你）');
+  t.ok(!pred('你好').includes('像') && pred('你好').includes('嗎'), '語料斷詞切錯邊的不拿來聯想（你好｜像 其實是 你｜好像）');
+  t.ok(['你', '他', '我', '想你'].every((w) => !pred(w).includes('媽') && !pred(w).includes('娘')), '擋掉的搭配不會出現');
+  convB.setScript('hans'); t.ok(convB.predict('今天', 12).some((p) => p.t === '天气') && convB.predict('我们', 12).some((p) => p.t === '应该'), '簡體也有'); convB.setScript('hant');
+  t.eq(convB.predict('', 12), [], '沒有上文就沒有聯想');
+
+  t.section('上下文詞組：正確率與速度（拼音，不帶聲調）');
+  const runB = (list, script) => { let ok = 0, ms = 0, n = 0, worst = 0; const miss = []; for (const c of list) { const en = pyB({ script }); let res; for (const ch of c.py) { const t0 = process.hrtime.bigint(); res = en.feed(ch); const dt = Number(process.hrtime.bigint() - t0) / 1e6; ms += dt; n++; if (dt > worst) worst = dt; } if (c[script].includes(res.candidates[0].t)) ok++; else miss.push(c.py + '→' + res.candidates[0].t); } return { ok, miss, avg: ms / n, worst }; };
+  const A2 = runB(cases, 'hant'), B2 = runB(cases, 'hans'), C2 = runB(cases.holdout, 'hant'), D2 = runB(cases.fresh, 'hant'), E2 = runB(cases.fresh, 'hans'), F1 = run(cases.ctx, 'hant'), F2 = runB(cases.ctx, 'hant'), G2 = runB(cases.ctx, 'hans');
+  t.ok(A2.ok >= 98 && A2.ok >= A.ok, '100 句（繁體）：' + A.ok + ' → ' + A2.ok + '（門檻 98，而且不能比沒掛的少）；沒中的：' + A2.miss.join(' '));
+  t.ok(B2.ok >= 98 && B2.ok >= B.ok, '100 句（簡體）：' + B.ok + ' → ' + B2.ok + '（門檻 98）；沒中的：' + B2.miss.join(' '));
+  t.ok(C2.ok >= 36 && C2.ok >= C.ok, '第二份 40 句：' + C.ok + ' → ' + C2.ok + '（門檻 36）；沒中的：' + C2.miss.join(' '));
+  t.ok(D2.ok >= 27 && E2.ok >= 27, '第三份 30 句：繁 ' + D.ok + ' → ' + D2.ok + '、簡 ' + E.ok + ' → ' + E2.ok + '（門檻 27）；沒中的：' + D2.miss.join(' '));
+  t.ok(F2.ok >= 51 && G2.ok >= 51 && F2.ok >= F1.ok + 15, '同音字 63 句（動工前先寫好、沒拿來調）：' + F1.ok + ' → 繁 ' + F2.ok + '、簡 ' + G2.ok + '（門檻 51）；沒中的：' + F2.miss.join(' '));
+  t.ok(A2.avg < 6, '每按一鍵平均 ' + A2.avg.toFixed(2) + ' ms（沒掛 ' + A.avg.toFixed(2) + ' ms；門檻 6 ms）');
+  t.ok(Math.max(A2.worst, B2.worst, C2.worst, F2.worst) < 250, '最慢的一鍵 ' + Math.max(A2.worst, B2.worst, C2.worst, F2.worst).toFixed(0) + ' ms（門檻 250 ms）');
 };
