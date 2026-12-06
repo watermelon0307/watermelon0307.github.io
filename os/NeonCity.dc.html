@@ -17,6 +17,10 @@
 <script src="neon/place.js" defer></script><!-- 交互引擎：住宅、公寓大堂、便利商店、背包 -->
 <script src="neon/story.js" defer></script><!-- 日常／訪客／宿舍／地區事件 -->
 <script src="neon/mist.js" defer></script><!-- 灰線・迷霧事件簿 -->
+<script src="neon/shops.js" defer></script><!-- 舊巷商店街：家庭餐廳、烤吐司店、奶茶店 -->
+<script src="neon/guide.js" defer></script><!-- 新手任務 15 步、城市百科 -->
+<script src="neon/transit.js" defer></script><!-- 地鐵與城市導航中心 -->
+<script src="neon/growth.js" defer></script><!-- 技能樹、城內衣櫃、食物保存期限 -->
 </head>
 <body>
 <x-dc>
@@ -1518,6 +1522,9 @@ class Component extends DCLogic {
       locs: [['海月沙灘', '約會'], ['新霓水族館', '約會'], ['星海天文台', '約會'], ['浪花文創市集', '生活'], ['海堤度假酒店', '工作'], ['月光摩天輪', '約會'], ['海堤植物園', '生活']] }
   ];
   TYPEC = { '生活': '#9BE38B', '工作': '#6FB4FF', '學習': '#FFD86B', '約會': '#FF8AB4', '娛樂': '#B99CFF', '隱藏': '#A4ACC4' };
+  // 技能（企劃書 12 種，LV.1–100）：存的是經驗值，等級用 skillLv 算；只能透過 hostApply({ skill }) 增加
+  SKILLS = [['cook', '料理'], ['paint', '繪畫'], ['music', '音樂'], ['dance', '舞蹈'], ['act', '演技'], ['code', '程式'], ['biz', '商業'], ['photo', '攝影'], ['lang', '語言'], ['garden', '園藝'], ['design', '設計'], ['craft', '手作']];
+  skillLv(xp) { return Math.max(1, Math.min(100, 1 + Math.floor(Math.sqrt(Math.max(0, xp || 0) / 12)))); }
   ATTRS = [['cha', '魅力'], ['int', '智力'], ['phy', '體能'], ['eq', '情商'], ['cre', '創意'], ['fin', '財商'], ['hp', '健康']];
   EXPR = [['calm', '平靜'], ['joy', '開心'], ['shy', '害羞'], ['angry', '生氣'], ['pout', '委屈'], ['jealous', '吃醋'], ['sleepy', '想睡'], ['wow', '驚訝']];
   LAYERS = [['face', '臉型'], ['eyes', '眼睛'], ['brow', '眉毛'], ['mouth', '嘴'], ['hair', '髮型'], ['skin', '膚色'], ['outfit', '服裝'], ['acc', '配飾']];
@@ -2020,7 +2027,7 @@ class Component extends DCLogic {
     sheet: '', shY: 0, shDrag: false, abTab: 'abil', npTab: 'file', npId: '', npFil: 'all', npQ: '',
     mapOn: false, cam: { rz: -24, tl: 56, z: 0.9, fx: 320, fy: 330 }, mapFocus: 'alley', mapSel: null, mapNet: false,
     tr: null, nt: null, pvOpen: false, pvWx: '', pvTod: '', px: 0, py: 0, toast: null, cz: null, czAsk: false,
-    ext: {}, rep: {}, flags: {}, items: [], inv: {}, opt: {}, modV: 0
+    ext: {}, rep: {}, flags: {}, items: [], inv: {}, skill: {}, opt: {}, modV: 0
   };
   later(fn, ms) { const t = setTimeout(fn, ms || 0); this.timers.push(t); if (this.timers.length > 80) this.timers = this.timers.slice(-40); return t; }
   ls() { try { return window.localStorage; } catch (e) { return null; } }
@@ -2129,7 +2136,7 @@ class Component extends DCLogic {
     const me = Object.assign({}, me0, { name: (me0.name || '').trim() || '新住民' });
     const nst = {}; this.npcList().forEach((n, i) => { nst[i] = { aff: 0, met: false, bond: '', mem: [], ch: 0, msg: 0, gift: 0 }; });
     this.setState({ scr: 'city', me, attr, rd: Object.assign({}, attr), day: 1, min: 480, ap: 10, coin: 30000, en: 82, food: 70, mood: 62, fans: 0, clues: 0, wx: this.wxOf(1), dist: 'alley', loc: 7, home: 'green', virt: '', nst,
-      ta: { yan: 40, bai: 20, zhou: 10 }, taMet: { yan: true, bai: false, zhou: false }, job: 0, course: '', courses: {}, hob: {}, biz: '', ent: '', goals: {}, visited: { alley: 1 }, today: { ap: 0, cin: 0, cout: 0, attr: {}, met: [], acts: 0 }, ext: {}, rep: {}, flags: {}, items: [], inv: {},
+      ta: { yan: 40, bai: 20, zhou: 10 }, taMet: { yan: true, bai: false, zhou: false }, job: 0, course: '', courses: {}, hob: {}, biz: '', ent: '', goals: {}, visited: { alley: 1 }, today: { ap: 0, cin: 0, cout: 0, attr: {}, met: [], acts: 0 }, skill: {}, ext: {}, rep: {}, flags: {}, items: [], inv: {},
       log: [this.L('sys', '2049 年，新霓市。你拖著行李箱，搬進舊巷市集的青禾公寓。'), this.L('sys', '手機亮了一下——房東：「歡迎入住。樓上住的沈先生人很好。」')], tw: 0, feed: this.newsOf(1).map((n) => this.feedItem(n.cat, n.txt, n.dk)).concat([]), unread: 4, enc: null, sheet: '', mapOn: false, mapFocus: 'alley', mapSel: null });
     this.later(() => { this.toastMsg('第 1 天 · 歡迎來到新霓市'); this.saveNow(); this.modEmit('life'); }, 60);
     this.kick();
@@ -2491,7 +2498,7 @@ class Component extends DCLogic {
   saveSoon() { clearTimeout(this._sv); this._sv = this.later(() => this.saveNow(), 500); }
   saveNow() {
     const s = this.state; if (s.scr !== 'city') return;
-    const keys = ['av', 'attr', 'me', 'day', 'min', 'ap', 'coin', 'en', 'food', 'mood', 'fans', 'clues', 'wx', 'dist', 'loc', 'home', 'nst', 'ta', 'taMet', 'job', 'course', 'courses', 'hob', 'hobF', 'biz', 'ent', 'goals', 'visited', 'today', 'evDone', 'ext', 'rep', 'flags', 'items', 'inv'];
+    const keys = ['av', 'attr', 'me', 'day', 'min', 'ap', 'coin', 'en', 'food', 'mood', 'fans', 'clues', 'wx', 'dist', 'loc', 'home', 'nst', 'ta', 'taMet', 'job', 'course', 'courses', 'hob', 'hobF', 'biz', 'ent', 'goals', 'visited', 'today', 'evDone', 'ext', 'rep', 'flags', 'items', 'inv', 'skill'];
     const o = { v: 1 }; keys.forEach((k) => { o[k] = s[k]; });
     o.log = s.log.slice(-24); o.feed = s.feed.slice(0, 30);
     try { this.ls().setItem('warmth.neon.save', JSON.stringify(o)); } catch (e) { this.toastMsg('裝置空間不夠，進度沒存到'); }
@@ -2501,7 +2508,7 @@ class Component extends DCLogic {
       const v = JSON.parse(this.ls().getItem('warmth.neon.save') || 'null');
       if (!v || v.v !== 1 || !v.me) return false;
       const up = Object.assign({}, v); delete up.v;
-      ['ext', 'rep', 'flags', 'inv'].forEach((k) => { if (!up[k] || typeof up[k] !== 'object') up[k] = {}; }); if (!Array.isArray(up.items)) up.items = [];
+      ['ext', 'rep', 'flags', 'inv', 'skill'].forEach((k) => { if (!up[k] || typeof up[k] !== 'object') up[k] = {}; }); if (!Array.isArray(up.items)) up.items = [];
       up.rd = Object.assign({}, v.attr); up.scr = 'city'; up.tw = 999; up.enc = null; up.sheet = ''; up.mapOn = false; up.virt = ''; up.unread = 0; up.mapFocus = v.dist;
       if (!up.log || !up.log.length) up.log = [this.L('sys', '你回到了新霓市。')];
       this.setState(up); this.kick(); this.later(() => this.modEmit('load'), 80);
@@ -2530,7 +2537,16 @@ class Component extends DCLogic {
       opt: (k) => (self.state.opt || {})[k],
       setOpt: (k, v) => { const kk = String(k || '').slice(0, 32); if (!kk) return; self.setState((s) => ({ opt: Object.assign({}, s.opt, { [kk]: v }) })); self.saveSoon(); self.saveOpt(); },
       busy: () => { const s = self.state; return s.scr !== 'city' || !!(s.enc || s.tr || s.nt || s.mapOn); },
-      travel: (dk, l) => self.travelTo(dk, l),
+      // 走過去；opt.mins（5–240）可以指定路程分鐘（例如搭地鐵比較快），一樣花 1 點行動力。回傳有沒有出發
+      travel: (dk, l, opt) => { const s = self.state; if (s.scr !== 'city' || s.tr || s.nt || !self.DIST.some((d) => d.k === dk) || !self.locsOf(dk)[l]) return false; const m = opt && Math.round(opt.mins); const b = { d: s.dist, l: s.loc, v: s.virt }; if (m >= 5 && m <= 240) self._tOverride = m; try { self.travelTo(dk, l); } finally { self._tOverride = 0; } return !!self.state.tr && !(b.d === dk && b.l === l && !b.v); },
+      // 技能清單與等級：[{ k, n, xp, lv, next（升下一級還差多少經驗；滿級是 0） }]
+      skills: () => self.SKILLS.map((x) => { const xp = (self.state.skill || {})[x[0]] || 0, lv = self.skillLv(xp); return { k: x[0], n: x[1], xp, lv, next: lv >= 100 ? 0 : 12 * lv * lv - xp }; }),
+      // 角色外觀可以選的東西（唯讀）：髮型、髮色、服裝、配件的名稱清單，序號就是 av 裡存的數字
+      avOpts: () => ({ hair: self.HAIR.map((x) => x[1]), hairColor: self.HAIRC.map((x) => x[0]), outfit: self.OUTFIT.map((x) => x[1]), acc: self.ACC.map((x) => x[1]) }),
+      // 城內換裝：只能改 outfit、acc、hb（後髮）、hf（前髮）、hc（髮色），值要在 avOpts 的範圍內
+      setAvatar: (p) => { const s = self.state; if (s.scr !== 'city' || !p || typeof p !== 'object') return { ok: false, err: '還沒進城' }; const LIM = { outfit: self.OUTFIT.length, acc: self.ACC.length, hb: self.HAIR.length, hf: self.HAIR.length, hc: self.HAIRC.length }, up = {}; for (const k of Object.keys(p)) { if (!(k in LIM)) return { ok: false, err: '不能改這個：' + k }; const v = p[k]; if (typeof v !== 'number' || Math.round(v) !== v || v < 0 || v >= LIM[k]) return { ok: false, err: '沒有這個選項：' + k }; up[k] = v; } self.setState((st) => ({ av: Object.assign({}, st.av, up) })); self.saveSoon(); return { ok: true }; },
+      // 去睡覺（跟底下選單的「睡覺」一樣）；正在忙就不會睡，回傳有沒有睡
+      sleep: () => { const s = self.state; if (s.scr !== 'city' || s.enc || s.tr || s.nt || s.mapOn) return false; self.sleepNow(); return true; },
       refresh: () => { self.setState((s) => ({ modV: (s.modV || 0) + 1 })); },
       register: (m) => {
         if (!m || !m.id || m._on) return; m._on = 1; mods.push(m);
@@ -2551,12 +2567,21 @@ class Component extends DCLogic {
     mods.forEach((m) => { if (took && type !== 'day' && type !== 'life' && type !== 'load') return; try { if (m.on && m.on(type, snap, data || {}) === true) took = true; } catch (e) { console.warn('[新霓市] 模組出錯：', m.id, type, e); } });
     return took;
   }
-  // 模組在「這個地點」加的行動（例如灰線舊車站的「迷霧事件簿」）：每個模組最多 2 個、全部最多 4 個，排在原本行動前面
+  // 模組在「這個地點」加的行動（例如灰線舊車站的「迷霧事件簿」）：每個模組最多 2 個、全部最多 5 個，再加一個「城市選單」，排在原本行動前面
   modActs() {
     const mods = this._mods || [], s = this.state; if (!mods.length || s.virt) return [];
     const snap = this.hostSnap(), out = [];
-    mods.forEach((m) => { if (!m.acts) return; try { (m.acts(snap) || []).slice(0, 2).forEach((a) => { if (a && a.n && typeof a.run === 'function' && out.length < 4) out.push({ k: 'm:' + m.id + ':' + String(a.k || out.length), n: String(a.n).slice(0, 14), sub: String(a.sub || '').slice(0, 24), run: a.run, mod: true, t: 0 }); }); } catch (e) { console.warn('[新霓市] 模組出錯：', m.id, 'acts', e); } });
+    mods.forEach((m) => { if (!m.acts) return; try { (m.acts(snap) || []).slice(0, 2).forEach((a) => { if (a && a.n && typeof a.run === 'function' && out.length < 5) out.push({ k: 'm:' + m.id + ':' + String(a.k || out.length), n: String(a.n).slice(0, 14), sub: String(a.sub || '').slice(0, 24), run: a.run, mod: true, t: 0 }); }); } catch (e) { console.warn('[新霓市] 模組出錯：', m.id, 'acts', e); } });
+    // 隨時都能開的面板（技能、導航、新手任務…）不佔行動列：模組用 menu(snap) 提供，全部收進一個「城市選單」
+    if (mods.some((m) => typeof m.menu === 'function') && window.NeonUI) out.push({ k: 'm:host:menu', n: '城市選單', sub: '技能、導航、手帳…', run: () => this.modMenu(), mod: true, t: 0 });
     return out;
+  }
+  modMenu() {
+    const N = window.NeonUI, mods = this._mods || []; if (!N) return;
+    const snap = this.hostSnap(), h = N.open({ kick: 'NEON CITY', title: '城市選單', sub: snap.distName + ' · ' + snap.hhmm });
+    let n = 0;
+    mods.forEach((m) => { if (typeof m.menu !== 'function') return; try { (m.menu(snap) || []).slice(0, 4).forEach((a) => { if (!a || !a.n || typeof a.run !== 'function' || n >= 16) return; n++; h.body.appendChild(N.row({ icon: String(a.icon || '').slice(0, 4), title: String(a.n).slice(0, 14), sub: String(a.sub || '').slice(0, 40), run: () => { try { a.run(); } catch (e) { console.warn('[新霓市] 模組出錯：', m.id, 'menu', e); } } })); }); } catch (e) { console.warn('[新霓市] 模組出錯：', m.id, 'menu', e); } });
+    if (!n) h.body.appendChild(N.el('p', { class: 'nui-p', text: '目前沒有可以開的面板。' }));
   }
   hostSnap() {
     const s = this.state, D = this.distOf(s.dist), Hm = this.homeOf(), now = new Date(), mo = now.getMonth() + 1, cz = s.cz || {};
@@ -2569,14 +2594,14 @@ class Component extends DCLogic {
       coin: s.coin, en: s.en, food: s.food, mood: s.mood, fans: s.fans, clues: s.clues || 0, attr: cp(s.attr),
       me: { name: s.me.name, pron: s.me.pron, origin: s.me.origin, talent: s.me.talent, age: cz.age == null || cz.age === '' ? null : Number(cz.age), gk: cz.gk || '', bday: cp(cz.bday) || null },
       home: s.home, homeName: Hm[1], homeDist: Hm[2], ent: s.ent || '', job: s.job, biz: s.biz || '',
-      rep: cp(s.rep || {}), flags: cp(s.flags || {}), items: cp(s.items || []), inv: cp(s.inv || {}), visited: cp(s.visited || {}), opt: cp(s.opt || {}),
+      rep: cp(s.rep || {}), flags: cp(s.flags || {}), items: cp(s.items || []), inv: cp(s.inv || {}), skill: cp(s.skill || {}), av: cp(s.av || {}), visited: cp(s.visited || {}), opt: cp(s.opt || {}),
       tas: this.TAS.map((t) => ({ k: t.k, n: t.n, aff: s.ta[t.k] || 0, met: !!(s.taMet || {})[t.k] }))
     };
   }
   // 規則檢查：全部通過才回傳要套用的狀態（up）。單次上限刻意保守，避免任何一則事件把經濟或關係弄壞。
   hostCheck(s, fx) {
     const bad = (m) => ({ ok: false, err: m }), num = (v) => typeof v === 'number' && isFinite(v), int = (v) => num(v) && Math.round(v) === v;
-    const OK = ['coin', 'en', 'food', 'mood', 'fans', 'clues', 'ap', 'min', 'attr', 'ta', 'rep', 'flags', 'items', 'itemsDel', 'inv'];
+    const OK = ['coin', 'en', 'food', 'mood', 'fans', 'clues', 'ap', 'min', 'attr', 'ta', 'rep', 'flags', 'items', 'itemsDel', 'inv', 'skill'];
     const ks = Object.keys(fx || {}); const unk = ks.find((k) => OK.indexOf(k) < 0); if (unk) return bad('不認得的變化：' + unk);
     const up = {}, fxs = [], today = JSON.parse(JSON.stringify(s.today || { ap: 0, cin: 0, cout: 0, attr: {}, met: [], acts: 0 }));
     if (fx.coin != null) { if (!int(fx.coin) || Math.abs(fx.coin) > 20000) return bad('霓幣變化超出範圍'); if (s.coin + fx.coin < 0) return bad('霓幣不夠'); }
@@ -2592,6 +2617,7 @@ class Component extends DCLogic {
     if (fx.flags != null) { if (typeof fx.flags !== 'object') return bad('旗標格式不對'); for (const k of Object.keys(fx.flags)) { const v = fx.flags[k]; if (!FK.test(k)) return bad('旗標名稱不對：' + k); if (!(v === null || typeof v === 'boolean' || num(v) || (typeof v === 'string' && v.length <= 40))) return bad('旗標的值不對：' + k); } }
     if (fx.items != null) { if (!Array.isArray(fx.items) || fx.items.length > 5) return bad('物品格式不對'); for (const it of fx.items) if (!it || !IK.test(String(it.id || '')) || !it.n || String(it.n).length > 24) return bad('物品資料不對'); }
     if (fx.itemsDel != null && (!Array.isArray(fx.itemsDel) || fx.itemsDel.some((x) => !IK.test(String(x))))) return bad('物品格式不對');
+    if (fx.skill != null) { if (typeof fx.skill !== 'object' || Array.isArray(fx.skill)) return bad('技能格式不對'); for (const k of Object.keys(fx.skill)) { if (!this.SKILLS.some((x) => x[0] === k)) return bad('不認得的技能：' + k); if (!int(fx.skill[k]) || fx.skill[k] < 0 || fx.skill[k] > 60) return bad('技能經驗超出範圍'); } }
     // 背包（可以疊的東西：食材、飲料、日用品…）：{ 物品代號: 增減 }；扣到不夠就整筆拒絕（「缺少材料」）
     if (fx.inv != null) { if (typeof fx.inv !== 'object' || Array.isArray(fx.inv)) return bad('背包格式不對'); const iv = s.inv || {}, ks2 = Object.keys(fx.inv); if (ks2.length > 12) return bad('一次改太多樣東西'); for (const k of ks2) { const d = fx.inv[k]; if (!IK.test(k)) return bad('物品代號不對：' + k); if (!int(d) || Math.abs(d) > 30) return bad('物品數量超出範圍'); if ((iv[k] || 0) + d < 0) return bad('缺少材料：' + ((window.NeonCatalog && window.NeonCatalog.name(k)) || k)); if ((iv[k] || 0) + d > 999) return bad('放不下了'); } }
     // —— 全部合格，開始組要套用的狀態 ——
@@ -2615,6 +2641,7 @@ class Component extends DCLogic {
       up.items = it;
     }
     if (fx.inv && Object.keys(fx.inv).length) { const iv = Object.assign({}, s.inv); Object.keys(fx.inv).forEach((k) => { const d = fx.inv[k]; if (!d) return; const v = (iv[k] || 0) + d; if (v > 0) iv[k] = v; else delete iv[k]; if (d > 0) fxs.push([((window.NeonCatalog && window.NeonCatalog.name(k)) || k) + ' +' + d, '#8FF6FF']); }); if (Object.keys(iv).length > 400) return bad('背包滿了'); up.inv = iv; }
+    if (fx.skill && Object.keys(fx.skill).length) { const sk = Object.assign({}, s.skill); Object.keys(fx.skill).forEach((k) => { const d = fx.skill[k]; if (!d) return; const n0 = (this.SKILLS.find((x) => x[0] === k) || ['', k])[1], a0 = sk[k] || 0, a1 = Math.min(120000, a0 + d); sk[k] = a1; fxs.push([n0 + ' 經驗 +' + d, '#B8F0C0']); if (this.skillLv(a1) > this.skillLv(a0)) fxs.push([n0 + ' 升到 LV.' + this.skillLv(a1), '#FFE38A']); }); up.skill = sk; }
     up.today = today;
     return { ok: true, up, fxs };
   }

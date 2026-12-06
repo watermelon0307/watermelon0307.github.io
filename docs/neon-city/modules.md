@@ -10,6 +10,12 @@
 |---|---|
 | `os/neon/story.js` | 日常事件、訪客門鈴、LUCID 宿舍、藝人安全事件、地區事件、節慶、地區聲望、隱藏地點 |
 | `os/neon/mist.js` | 地下灰線・迷霧事件簿（GL-001～GL-004） |
+| `os/neon/place.js` | 交互引擎、我的家、公寓大堂、舊巷便利商店（購物、打工）、背包 |
+| `os/neon/mini-toast.js`、`mini-drink.js` | 烤吐司、飲品調製小遊戲 |
+| `os/neon/shops.js` | 舊巷商店街：家庭餐廳、烤吐司店、奶茶店（第二階段） |
+| `os/neon/transit.js` | 地鐵與城市導航中心（第二階段） |
+| `os/neon/growth.js` | 技能樹、城內衣櫃、食物保存期限（第二階段） |
+| `os/neon/guide.js` | 新手任務 15 步、城市百科（第二階段） |
 
 共用的（先載入）：
 
@@ -30,7 +36,10 @@
     on: function (type, snap, data) {  // 見下方「時機」；回傳 true 表示「這一刻我接手了」
       return false;
     },
-    acts: function (snap) {            // 在目前地點加行動（最多 3 個，排在原本行動前面）
+    menu: function (snap) {            // 隨時都能開的面板（技能、導航…）：收進行動列最後的「城市選單」，每個模組最多 4 個
+      return [{ icon: '🧭', n: '城市導航', sub: '搜尋地點、看營業時間', run: function () { /* 開自己的畫面 */ } }];
+    },
+    acts: function (snap) {            // 在目前地點加行動（每個模組最多 2 個、全部最多 5 個，排在原本行動前面）；只放「跟這個地點有關」的，其他放 menu
       return [{ k: 'open', n: '迷霧事件簿', sub: '3 件調查中', run: function () { /* 開自己的畫面 */ } }];
     }
   };
@@ -60,7 +69,7 @@
 `scr, day, min, hhmm, night, ap, dist, distName, loc, locName, locType, atHome, virt, wx, wxName,
 date{y,m,d}, season('spring'|'summer'|'autumn'|'winter'，依裝置的真實月份), coin, en, food, mood, fans, clues, attr{cha,int,phy,eq,cre,fin,hp},
 me{name, pron, origin, talent, age(數字或 null), gk, bday[月,日] 或 null}, home, homeName, homeDist, ent, job, biz,
-rep{地區: 0–100}, flags{}, items[], visited{}, opt{}, tas[{k,n,aff,met}]`
+rep{地區: 0–100}, flags{}, items[], inv{}, skill{技能: 經驗值}, av{face,skin,eyes,iris,brow,mouth,hb,hf,hc,outfit,acc}, visited{}, opt{}, tas[{k,n,aff,met}]`
 
 `me.age` 不是數字時當作未知，**一律當作可能未成年**處理（不出任何戀愛向內容）。
 
@@ -78,7 +87,11 @@ rep{地區: 0–100}, flags{}, items[], visited{}, opt{}, tas[{k,n,aff,met}]`
 | `H.ext(id)` / `H.setExt(id, 物件)` | 模組自己的進度，跟著存檔（開新人生會清空）；上限約 60KB |
 | `H.opt(k)` / `H.setOpt(k, v)` | 裝置層級的設定（開新人生也保留），例如「藝人安全事件：關」 |
 | `H.busy()` | 新霓市現在忙不忙 |
-| `H.travel(地區, 地點序號)` | 走過去（跟點地圖一樣：花行動力、時間） |
+| `H.travel(地區, 地點序號, { mins })` | 走過去（跟點地圖一樣：花 1 點行動力、時間）。`mins`（5–240）可以指定路程分鐘，例如搭地鐵比較快；車資請先用 `H.apply({ coin })` 收。回傳有沒有出發 |
+| `H.skills()` | 12 種技能：`[{k, n, xp, lv, next}]`（`cook` 料理、`paint` 繪畫、`music` 音樂、`dance` 舞蹈、`act` 演技、`code` 程式、`biz` 商業、`photo` 攝影、`lang` 語言、`garden` 園藝、`design` 設計、`craft` 手作）；等級 1–100，`lv = 1 + floor(sqrt(xp / 12))` |
+| `H.avOpts()` | 外觀可以選的名稱清單：`{hair[], hairColor[], outfit[], acc[]}`，序號就是 `snap.av` 裡的數字 |
+| `H.setAvatar({ outfit, acc, hb, hf, hc })` | 城內換裝（只能改這五項，值要在範圍內）：`{ok}` 或 `{ok:false, err}` |
+| `H.sleep()` | 去睡覺（跟底下選單的「睡覺」一樣）；正在忙就不會睡。回傳有沒有睡 |
 | `H.refresh()` | 模組的行動清單變了，請新霓市重畫 |
 
 ### `fx`：可以改的東西與每次上限
@@ -97,6 +110,7 @@ rep{地區: 0–100}, flags{}, items[], visited{}, opt{}, tas[{k,n,aff,met}]`
 | `flags` | `{名稱: 值}` | 名稱 `^[a-z][a-z0-9_.:-]{0,47}$`；值是布林、數字、40 字以內的字串，`null` 代表刪除 |
 | `items` | `[{id,n,cat,from,note,rare,back}]` | 一次最多 5 件；`id` 已存在就不重複加；收藏上限 300 |
 | `itemsDel` | `[id]` | 移除物品（例如歸還品牌借用的衣服） |
+| `skill` | `{技能代號: 整數}` | 每項 0–60 經驗（只能加）；只能是 12 種技能 |
 | `inv` | `{物品代號: 整數}` | 背包（可以疊的東西）每項 ±30、一次最多 12 項；扣到負數會被拒絕（「缺少材料：○○」）；上限 999 |
 
 `items` 是「收藏」（每件獨一無二：門票、紀念品、線索檔案、作品），`inv` 是「背包」（有數量：食材、飲料、日用品）。
