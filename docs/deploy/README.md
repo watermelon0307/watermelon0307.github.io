@@ -51,6 +51,9 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 
 社群角色庫（`20261215_warmth_community_library.sql`）套用後，`llm` 也要重新部署一次（`functions` 填 `llm`），營運後台的「角色庫審核」才讀得到；說明見 [`docs/community-library.md`](../community-library.md)。
 
+聊天監控、贈送（`20261226_warmth_ops_monitor_gifts.sql`）套用後，`llm` 也要重新部署一次（`functions` 填 `llm`），營運後台的「聊天監控」「贈送」才會動；說明見 [`docs/ops-monitor.md`](../ops-monitor.md)。
+**正式上線、送商店審核之前**：把 `yowen-auth-config.js` 的 `chatMonitorNotice` 改成 `true`（內測期間是 `false`）。打開後使用者第一次聊天會看到「營運人員可能查看對話」的告知，隱私說明也會多那一段；商店審核會檢查隱私政策有沒有說清楚資料怎麼用。
+
 所有遷移都寫成可以重複執行（`if not exists`、`create or replace`、`drop policy if exists`），
 所以就算以前在 SQL Editor 手動貼過其中幾份，再套用一次也不會壞資料。
 

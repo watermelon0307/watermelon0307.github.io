@@ -345,3 +345,9 @@ select.cr-in option { background: #141832; color: #EEF2FF; }
 .cr-lnk { display: inline; margin-left: 4px; color: var(--acc); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .cr-vsum ~ .cr-lnk, [data-vsum] > .cr-lnk { display: block; margin: 12px auto 0; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .cr-vplay .sp { animation: none; } }
+/* 公開到角色庫（建立畫面、匯入畫面） */
+.cr-pubon, .cr-puboff { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 4px; padding: 9px 12px; border-radius: 14px; font-size: 13.5px; font-weight: 700; line-height: 20px; }
+.cr-pubon { color: #CFF5DE; background: rgba(52, 199, 89, .14); box-shadow: inset 0 0 0 1px rgba(52, 199, 89, .35); }
+.cr-pubon svg { width: 16px; height: 16px; flex: none; }
+.cr-puboff { color: var(--dim); background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px rgba(196, 214, 255, .1); }
+[data-pubcard] .cr-note { text-align: left; }

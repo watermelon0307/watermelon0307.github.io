@@ -74,6 +74,24 @@ const LIB = [
   { id: '11111111-1111-1111-1111-111111111111', name: '沈硯', status: 'pending', version: 1, category: 'urban', updated_at: iso(NOW - 5 * 3600e3), author_name: '小魚', email: 'fish@example.com', likes: 0, adds: 0, romance: true, age: 27, rating: {}, intro: '在舊書店打工的研究生，話不多，但記得你說過的每一句話。', tags: ['溫柔', '書店'], card: { data: { gender: '男', age: 27, occupation: '研究生', persona: '安靜、細心' } }, open_reports: [] },
   { id: '22222222-2222-2222-2222-222222222222', name: '阿澈', status: 'pending', version: 2, category: 'fantasy', updated_at: iso(NOW - 4 * 3600e3), author_name: '月', email: 'moon@example.com', likes: 0, adds: 0, fan: true, fan_note: '某某動畫', rating: { minorLike: true }, intro: '森林裡的見習巫師。', tags: [], card: { data: { gender: '男', age: 16 } }, open_reports: [] },
 ];
+const CHATS = [
+  { id: 7, user_code: 'U-1A2B3C4D', conv_type: 'direct', char_name: '沈硯', n: 42, flags: 1, flag_kinds: ['selfharm'], reported_at: null, first_at: iso(NOW - 3 * DAY), last_at: iso(NOW - 90e3) },
+  { id: 8, user_code: 'U-9F8E7D6C', conv_type: 'direct', char_name: '阿澈', n: 12, flags: 0, flag_kinds: [], reported_at: iso(NOW - 3600e3), report_reason: '角色一直重複同一句', first_at: iso(NOW - DAY), last_at: iso(NOW - 2 * 3600e3) },
+];
+const MSGS = [
+  { id: 101, sender: 'user', kind: 'text', content: '今天好累，什麼都不想做', at: iso(NOW - 5 * 60e3) },
+  { id: 102, sender: 'char', sender_name: '沈硯', kind: 'text', content: '那就先什麼都不做。我在這裡陪你。', at: iso(NOW - 4 * 60e3) },
+  { id: 103, sender: 'user', kind: 'text', content: '有時候真的不想活了', flag: 'selfharm', at: iso(NOW - 3 * 60e3) },
+];
+const NEWMSG = { id: 104, sender: 'char', sender_name: '沈硯', kind: 'text', content: '謝謝你告訴我。要不要跟我說說今天發生了什麼？', at: iso(NOW) };
+const LOG = [
+  { id: 3, at: iso(NOW - 600e3), last_at: iso(NOW - 300e3), times: 4, who: '小美', action: 'view', conv: 7, user_code: 'U-1A2B3C4D', char_name: '沈硯' },
+  { id: 2, at: iso(NOW - DAY), last_at: iso(NOW - DAY), times: 1, who: '客服 A', action: 'search', detail: '不想活' },
+];
+const GIFTS = [
+  { id: 2, created_at: iso(NOW - 3600e3), created_by: '小美', target: 'all', filter: {}, coins: 500, message: '謝謝大家幫忙內測！', expires_at: iso(NOW + 6 * DAY), revoked_at: null, eligible: 214, claimed: 37, last_claim: iso(NOW - 60e3) },
+  { id: 1, created_at: iso(NOW - 9 * DAY), created_by: '小美', target: 'user', user_code: 'U-1A2B3C4D', filter: {}, coins: 0, member_tier: 'plus', member_days: 7, message: '補償前天的當機', expires_at: iso(NOW - 2 * DAY), revoked_at: null, eligible: 1, claimed: 0 },
+];
 function visits(u, zero) {
   const n = Number(u.searchParams.get('days')) || 30, d = daily(n, zero), last = d[d.length - 1], prev = d[d.length - 2];
   return { today: dayKey(NOW), days: n, online: zero ? 0 : 3, uv_today: last.uv, pv_today: last.pv, uv_yesterday: prev.uv, uv_7d: zero ? 0 : 96, uv_30d: zero ? 0 : 311, uv_range: zero ? 0 : n <= 7 ? 96 : 311, new_today: zero ? 0 : 5, daily: d,
@@ -90,12 +108,18 @@ const DATA = {
   '/admin/lib': (u) => ({ list: u.searchParams.get('status') === 'pending' ? LIB : [] }),
   '/admin/notices': () => ({ list: [{ kind: 'maint', title: '12/10 凌晨維護', body: '・凌晨 2 點到 2 點半暫停服務', pin: true, at: iso(NOW - DAY) }, { kind: 'event', title: '冬季登入禮', body: '・12/20 前登入送 500 虹幣', at: iso(NOW - 5 * DAY) }] }),
   '/admin/tip': () => ({ tip: { name: '餘溫工作室' } }),
+  '/admin/chats': (u) => { const f = u.searchParams.get('filter'), q = u.searchParams.get('q'); let l = f === 'flagged' ? CHATS.filter((c) => c.flags) : f === 'reported' ? CHATS.filter((c) => c.reported_at) : CHATS; if (q) l = l.filter((c) => c.char_name.includes(q) || q === '不想活').map((c) => ({ ...c, hits: 1 })); return { list: l }; },
+  '/admin/chats/counts': () => ({ all: 2, active: 2, flagged: 1, reported: 1 }),
+  '/admin/chat': (u) => ({ conv: CHATS.find((c) => String(c.id) === u.searchParams.get('id')) || CHATS[0], messages: Number(u.searchParams.get('after')) > 0 ? (Number(u.searchParams.get('after')) < 104 ? [NEWMSG] : []) : MSGS, logged: 9 }),
+  '/admin/chat/log': () => ({ list: LOG }),
+  '/admin/gifts': () => ({ list: GIFTS }),
 };
 const EMPTY = {
   '/admin/ping': () => ({ ok: true, v: 6, pay: { alipay: false, wechat: false, stripe: false, tipAlipay: false, tipWechat: false } }),
   '/admin/stats': () => ({ users: 0, members: {}, passes: 0, revenue_today: 0, revenue_30d: 0, review: 0, pending: 0, feedback_new: 0, coins: 0 }),
   '/admin/visits': (u) => visits(u, true),
   '/admin/orders': () => ({ list: [] }), '/admin/feedback': () => ({ list: [] }), '/admin/lib/counts': () => ({ pending: 0, approved: 0, rejected: 0, hidden: 0, reported: 0 }), '/admin/lib': () => ({ list: [] }), '/admin/notices': () => ({ list: [] }), '/admin/tip': () => ({ tip: null }),
+  '/admin/chats': () => ({ list: [] }), '/admin/chats/counts': () => ({ all: 0, active: 0, flagged: 0, reported: 0 }), '/admin/chat/log': () => ({ list: [] }), '/admin/gifts': () => ({ list: [] }),
 };
 const J = (route, status, body) => route.fulfill({ status, contentType: 'application/json; charset=utf-8', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
 
@@ -103,7 +127,7 @@ const J = (route, status, body) => route.fulfill({ status, contentType: 'applica
 let BR, BASE;
 async function open(o) {
   const ctx = await BR.newContext({ viewport: { width: o.w, height: o.w < 500 ? 844 : 800 }, deviceScaleFactor: 1, locale: 'zh-TW', timezoneId: 'Asia/Taipei', hasTouch: o.w < 500 });
-  const p = await ctx.newPage(), errs = [], calls = [];
+  const p = await ctx.newPage(), errs = [], calls = [], reqs = [];
   p.on('pageerror', (e) => errs.push(String(e.message).slice(0, 240)));
   const state = { mode: o.mode };
   if (o.logged) await p.addInitScript((k) => { if (!sessionStorage.getItem('__seeded')) { sessionStorage.setItem('warmth.ops.token', k); sessionStorage.setItem('__seeded', '1'); } }, FAKE_KEY);
@@ -112,7 +136,7 @@ async function open(o) {
   await p.route((u) => u.hostname !== '127.0.0.1', async (route) => {
     const req = route.request(), u = new URL(req.url()), path = u.pathname.replace(/^.*\/llm/, '');
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' } });
-    calls.push(req.method() + ' ' + path);
+    calls.push(req.method() + ' ' + path); reqs.push({ method: req.method(), path, search: u.search, headers: req.headers(), body: req.postData() || '' });
     const m = state.mode;
     if (m === 'offline') return route.abort('internetdisconnected');
     if (m === 'hang') return;   // 永遠不回：測逾時
@@ -122,11 +146,13 @@ async function open(o) {
     if (m === '500') return J(route, 500, { error: { message: '後端出錯了，這句沒有扣點', type: 'server', code: 'server' } });
     if (m === '404') return J(route, 404, { error: '沒有這個管理功能' });
     if (m === 'visits-missing' && path === '/admin/visits') return J(route, 500, { error: { message: 'Could not find the function public.warmth_admin_visits(p_days) in the schema cache', code: 'server' } });
+    if (path === '/admin/chat' && !req.headers()['x-admin-name'] && !['500', '404'].includes(m)) return J(route, 400, { error: '要先填你的名字：每次查看對話都會記下是誰', code: 'CHAT_WHO' });
     if (m === 'lib-missing' && path.startsWith('/admin/lib')) return J(route, 503, { error: '社群角色庫還沒開通：要先套用 20261215_warmth_community_library.sql（後端部署 → apply）', code: 'not_ready' });
     if (req.method() === 'POST') {
       if (path === '/admin/grant') return J(route, 404, { error: '找不到這個帳號' });
       if (path === '/admin/notices') return J(route, 200, { ok: true, list: JSON.parse(req.postData() || '{}').list || [] });
       if (path === '/admin/market/rates') return J(route, 404, { error: '沒有這個管理功能' });
+      if (path === '/admin/gifts') { const b = JSON.parse(req.postData() || '{}'); return b.code === 'U-00000000' ? J(route, 404, { error: '找不到這個使用者代號', code: 'GIFT_NOUSER' }) : J(route, 200, { ok: true, id: 3 }); }
       return J(route, 200, { ok: true });
     }
     const f = (m === 'empty' ? EMPTY : DATA)[path];
@@ -135,7 +161,7 @@ async function open(o) {
   });
   await p.goto(BASE + '/ops/');
   await p.waitForSelector('#opview > *');
-  return { p, ctx, errs, calls, state, w: o.w };
+  return { p, ctx, errs, calls, reqs, state, w: o.w };
 }
 const text = (p) => p.evaluate(() => document.getElementById('op').innerText);
 async function settle(p) { await p.waitForFunction(() => !document.querySelector('#opview .op-wait, #opview .op-inwait') && !/讀取中…|更新中…/.test(document.getElementById('opview').innerText), null, { timeout: 8000 }).catch(() => {}); await sleep(120); }
@@ -161,7 +187,7 @@ async function layout(o, label) {
   ok(!j, label + '：畫面上沒有程式用語', j && j[0]);
   ok(!r.html && !r.text.includes(FAKE_KEY), label + '：金鑰沒有出現在畫面上');
 }
-const NAV = ['home', 'visits', 'money', 'people', 'feedback', 'lib', 'notice', 'tools'];
+const NAV = ['home', 'visits', 'money', 'people', 'gift', 'feedback', 'chat', 'lib', 'notice', 'tools'];
 const tab = async (o, t) => { await o.p.click('#opnav [data-t="' + t + '"]'); await settle(o.p); };
 
 /* ====================== 每個寬度各跑一次 ====================== */
@@ -214,7 +240,7 @@ async function suite(w) {
   // 登入後才斷線：每一區都說連不上，有「再試一次」，恢復後按了就好
   o = await open({ w, mode: 'data', logged: true }); await settle(o.p);
   o.state.mode = 'offline';
-  for (const k of ['visits', 'money', 'feedback', 'lib', 'notice']) { await tab(o, k); t = await text(o.p); has(t, '連不上後端', '登入後斷線・' + k); ok(await o.p.locator('#optab .op-state button:has-text("再試一次")').count() > 0, '登入後斷線・' + k + '：有「再試一次」'); }
+  for (const k of ['visits', 'money', 'gift', 'feedback', 'chat', 'lib', 'notice']) { await tab(o, k); t = await text(o.p); has(t, '連不上後端', '登入後斷線・' + k); ok(await o.p.locator('#optab .op-state button:has-text("再試一次")').count() > 0, '登入後斷線・' + k + '：有「再試一次」'); }
   await shot(o, '06-登入後斷線-公告');
   o.state.mode = 'data'; await o.p.click('#optab .op-state button:has-text("再試一次")'); await settle(o.p);
   has(await text(o.p), '12/10 凌晨維護', '網路恢復後按「再試一次」就讀到了');
@@ -231,7 +257,7 @@ async function suite(w) {
   // 登入後某一區讀太久
   o = await open({ w, mode: 'data', logged: true, clock: true }); await o.p.waitForSelector('#opnav');
   await o.p.clock.runFor(500); o.state.mode = 'hang';
-  for (const k of ['visits', 'money', 'feedback', 'lib', 'notice']) {
+  for (const k of ['visits', 'money', 'gift', 'feedback', 'chat', 'lib', 'notice']) {
     await o.p.click('#opnav [data-t="' + k + '"]'); await o.p.waitForSelector('#optab .op-wait');
     ok(true, '登入後・' + k + '：讀取中有畫面');
     await o.p.clock.fastForward(16000); await o.p.waitForSelector('#optab .op-state[data-state="timeout"]', { timeout: 5000 }).catch(() => {});
@@ -249,7 +275,7 @@ async function suite(w) {
   has(t, '後端出錯了', '後端出錯：總覽'); ok(!t.includes('這句沒有扣點'), '不會出現聊天用的錯誤訊息');
   has(t, 'Supabase → Edge Functions → llm → Logs', '後端出錯：說去哪裡看'); ok(await o.p.locator('.op-stat b.na').count() >= 6, '後端出錯：數字都寫「讀不到」');
   await layout(o, '後端出錯（總覽）'); await shot(o, '11-後端出錯-總覽');
-  for (const k of NAV.slice(1, 7)) { await tab(o, k); t = await text(o.p); has(t, '後端出錯了', '後端出錯・' + k); }
+  for (const k of NAV.slice(1, 9)) { await tab(o, k); t = await text(o.p); has(t, '後端出錯了', '後端出錯・' + k); }
   await tab(o, 'visits'); await shot(o, '12-後端出錯-訪客'); ok(!o.errs.length, '後端出錯：沒有程式錯誤', o.errs); await o.ctx.close();
 
   console.log('\n— 後端還沒有這個功能 —');
@@ -274,6 +300,9 @@ async function suite(w) {
   await tab(o, 'feedback'); has(await text(o.p), '沒有新的回報', '沒資料・回報'); await shot(o, '25-沒資料-使用者回報');
   await tab(o, 'lib'); has(await text(o.p), '沒有等你審核的角色', '沒資料・角色審核'); await shot(o, '26-沒資料-角色審核');
   await tab(o, 'notice'); has(await text(o.p), '還沒有發過公告', '沒資料・公告'); await shot(o, '27-沒資料-公告');
+  await tab(o, 'chat'); has(await text(o.p), '還沒有任何對話', '沒資料・聊天監控'); await layout(o, '沒資料（聊天監控）'); await shot(o, '28-沒資料-聊天監控');
+  await o.p.click('[data-o="mon-f"][data-k="log"]'); await settle(o.p); has(await text(o.p), '還沒有人查看過對話', '沒資料・存取紀錄');
+  await tab(o, 'gift'); has(await text(o.p), '還沒有送過禮物', '沒資料・贈送'); await layout(o, '沒資料（贈送）'); await shot(o, '29-沒資料-贈送');
   ok(!o.errs.length, '沒資料：沒有程式錯誤', o.errs); await o.ctx.close();
 
   console.log('\n— 有資料 —');
@@ -290,7 +319,7 @@ async function suite(w) {
   has(t, '資料更新於', '寫了什麼時候更新的'); has(t, '不會自己更新', '寫了多久更新一次');
   has(t, '開著的：支付寶收款碼、微信收款碼', '系統狀態：收款方式');
   ok(await o.p.locator('#opnav [aria-current="page"] span').innerText() === '總覽', '現在在哪一區有標出來');
-  ok((await o.p.locator('#opnav button').count()) === 8 && await o.p.evaluate(() => [...document.querySelectorAll('#opnav button')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; })), '8 個分區都在畫面裡，不用左右滑');
+  ok((await o.p.locator('#opnav button').count()) === 10 && await o.p.evaluate(() => [...document.querySelectorAll('#opnav button')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; })), '10 個分區都在畫面裡，不用左右滑');
   ok(await o.p.locator('#opnav [data-t="money"] i').innerText() === '2' && await o.p.locator('#opnav [data-t="feedback"] i').innerText() === '3' && await o.p.locator('#opnav [data-t="lib"] i').innerText() === '3', '分區上有待處理的數量');
   await layout(o, '有資料（總覽）'); await shot(o, '30-有資料-總覽');
   // 點過去
@@ -323,6 +352,49 @@ async function suite(w) {
   ok(await o.p.inputValue('#gmail') === 'nobody@example.com', '數字更新時不會清掉填到一半的表單');
   await tab(o, 'feedback'); t = await text(o.p); has(t, '聊天送出後一直轉圈', '回報'); has(t, '新的（還沒看）', '回報的分類是白話'); await layout(o, '有資料（使用者回報）'); await shot(o, '39-有資料-使用者回報');
   await tab(o, 'lib'); await o.p.click('#libtabs [data-k="pending"]'); await settle(o.p); t = await text(o.p); has(t, '沈硯', '角色審核'); has(t, '像未成年', '角色審核的標記'); await layout(o, '有資料（角色審核）'); await shot(o, '40-有資料-角色審核');
+  // 聊天監控
+  await tab(o, 'chat'); t = await text(o.p);
+  has(t, '先填你的名字', '聊天監控：先要填名字（寫進存取紀錄）'); has(t, 'U-1A2B3C4D', '列表用使用者代號'); has(t, '42 則訊息', '列表有訊息數'); has(t, '安全提醒 1 則', '列表標出安全提醒'); has(t, '被檢舉', '列表標出被檢舉');
+  ok(!/@/.test(t), '聊天監控不顯示信箱'); ok(!t.includes('不想活了'), '列表不顯示訊息內容（要點進去才看得到）');
+  await layout(o, '有資料（聊天監控・列表）'); await shot(o, '44-聊天監控-列表');
+  await o.p.click('[data-o="mon-open"][data-id="7"]'); await o.p.waitForFunction(() => document.getElementById('optoast').classList.contains('on'));
+  has(await o.p.locator('#optoast').innerText(), '先在上面填你的名字', '沒填名字不能打開對話');
+  ok(!o.calls.includes('GET /admin/chat'), '沒填名字不會去後端讀對話');
+  await o.p.fill('#mname', '小美'); await o.p.click('[data-o="mon-name"]'); has(await text(o.p), '查看的人：小美', '名字記住了');
+  await o.p.click('[data-o="mon-open"][data-id="7"]'); await settle(o.p); t = await text(o.p);
+  has(t, '有時候真的不想活了', '打開後看得到對話內容'); has(t, '提到自傷或輕生', '觸發安全規則的訊息有標出來'); has(t, '這次查看已經記在存取紀錄', '畫面說這次查看有紀錄');
+  const vr = o.reqs.filter((r) => r.path === '/admin/chat').at(-1);
+  ok(vr && decodeURIComponent(vr.headers['x-admin-name'] || '') === '小美', '打開對話時把名字送給後端（寫進存取紀錄）', vr && vr.headers['x-admin-name']);
+  ok(vr && vr.headers['x-admin-token'] === FAKE_KEY, '讀對話一定帶管理金鑰（後端驗證）');
+  await layout(o, '有資料（聊天監控・對話）'); await shot(o, '45-聊天監控-對話內容');
+  await o.p.click('[data-o="mon-back"]'); await settle(o.p);
+  await o.p.click('[data-o="mon-f"][data-k="flagged"]'); await settle(o.p); t = await text(o.p); ok(t.includes('沈硯') && !t.includes('阿澈'), '篩出有安全提醒的對話');
+  await o.p.click('[data-o="mon-f"][data-k="reported"]'); await settle(o.p); t = await text(o.p); ok(t.includes('阿澈') && !t.includes('U-1A2B3C4D'), '篩出被檢舉的對話');
+  await o.p.click('[data-o="mon-f"][data-k="all"]'); await settle(o.p);
+  await o.p.fill('#mq', '不想活'); await o.p.press('#mq', 'Enter'); await settle(o.p); t = await text(o.p);
+  ok(o.reqs.some((r) => r.path === '/admin/chats' && /q=%E4%B8%8D%E6%83%B3%E6%B4%BB/.test(r.search)), '用關鍵字搜尋'); has(t, '符合 1 則', '搜尋結果標出符合幾則');
+  await shot(o, '46-聊天監控-搜尋');
+  await o.p.click('[data-o="mon-f"][data-k="log"]'); await settle(o.p); t = await text(o.p);
+  has(t, '小美', '存取紀錄：誰'); has(t, '打開 U-1A2B3C4D 和 沈硯 的對話', '存取紀錄：看了哪一段'); has(t, '自動更新了 3 次', '存取紀錄：自動更新記次數'); has(t, '搜尋對話內容「不想活」', '存取紀錄：搜尋也有記');
+  await layout(o, '有資料（存取紀錄）'); await shot(o, '47-聊天監控-存取紀錄');
+  // 贈送
+  await tab(o, 'gift'); t = await text(o.p);
+  has(t, '不能換成現金', '贈送：講清楚不能換現金'); has(t, '發放 214 人', '贈送：發放人數'); has(t, '領取 37 人', '贈送：領取人數'); has(t, '已過期', '過期的禮物標出來'); has(t, '補償前天的當機', '禮物的一句話');
+  await layout(o, '有資料（贈送）'); await shot(o, '48-贈送');
+  o.p.on('dialog', (d) => d.accept());
+  await o.p.fill('#ogcode', 'abc'); await o.p.click('[data-o="gift-send"]'); await o.p.waitForFunction(() => document.getElementById('optoast').classList.contains('on'));
+  has(await o.p.locator('#optoast').innerText(), '使用者代號要是 U- 加 8 碼', '代號格式不對會講');
+  await o.p.fill('#ogcode', 'u-00000000'); await o.p.click('[data-o="gift-send"]'); await o.p.waitForFunction(() => /找不到這個使用者代號/.test(document.getElementById('optoast').innerText));
+  ok(true, '找不到這個代號：照實說');
+  await o.p.click('[data-o="gift-k"][data-k="member"]'); await o.p.selectOption('#ogtier', 'plus'); await o.p.fill('#ogdays', '30');
+  await o.p.click('[data-o="gift-t"][data-k="filter"]'); await o.p.selectOption('#ogftier', 'paid'); await o.p.fill('#ogfact', '14'); await o.p.fill('#ogmsg', '感謝支持');
+  has(await o.p.locator('#ogsum').innerText(), '微光會員 30 天 → 符合條件的使用者（付費會員、最近 14 天登入過）', '送出前有摘要');
+  await shot(o, '49-贈送-填好');
+  await o.p.click('[data-o="gift-send"]'); await o.p.waitForFunction(() => /送出了/.test(document.getElementById('optoast').innerText));
+  const gb = JSON.parse(o.reqs.filter((r) => r.method === 'POST' && r.path === '/admin/gifts').at(-1).body);
+  ok(gb.target === 'filter' && gb.tier === 'plus' && gb.days === 30 && gb.filter.tier === 'paid' && gb.filter.active_days === 14 && gb.message === '感謝支持' && gb.valid_days === 7, '送出的內容正確', gb);
+  await o.p.waitForSelector('[data-o="gift-revoke"]');
+  await o.p.click('[data-o="gift-revoke"]'); await o.p.waitForFunction(() => /收回了/.test(document.getElementById('optoast').innerText)); ok(o.calls.includes('POST /admin/gifts/revoke'), '可以收回還有效的禮物');
   await tab(o, 'notice'); t = await text(o.p); has(t, '12/10 凌晨維護', '公告'); has(t, '使用者看得到', '公告寫了現在看不看得到'); await layout(o, '有資料（公告）'); await shot(o, '41-有資料-公告');
   await tab(o, 'tools'); t = await text(o.p); has(t, '會員方案划不划算', '試算工具'); has(t, '不是站上真實的數字', '試算標明不是真實數字'); await layout(o, '有資料（試算・會員）'); await shot(o, '42-有資料-試算-會員方案');
   await o.p.click('[data-o="tsub"][data-k="creator"]'); t = await text(o.p); has(t, '一個月大概剩多少', '分潤試算'); has(t, '全部是假設的數字', '分潤試算標明是假設'); await layout(o, '有資料（試算・分潤）'); await shot(o, '43-有資料-試算-創作者分潤');
@@ -335,6 +407,21 @@ async function suite(w) {
   // 登出
   await o.p.click('[data-o="logout"]'); has(await text(o.p), '先輸入管理金鑰', '登出回到登入畫面'); ok(await o.p.evaluate(() => !sessionStorage.getItem('warmth.ops.token')), '登出會把金鑰忘掉');
   ok(!o.errs.length, '有資料：沒有程式錯誤', o.errs); await o.ctx.close();
+
+  console.log('\n— 聊天監控：自動更新 —');
+  o = await open({ w, mode: 'data', logged: true, clock: true }); await o.p.waitForSelector('#opnav');
+  await o.p.evaluate(() => sessionStorage.setItem('warmth.ops.name', '小美'));
+  await o.p.click('#opnav [data-t="chat"]'); await o.p.clock.runFor(800); await o.p.waitForSelector('[data-o="mon-open"][data-id="7"]');
+  await o.p.click('[data-o="mon-open"][data-id="7"]'); await o.p.clock.runFor(800); await o.p.waitForSelector('.om-msgs');
+  const before = o.reqs.filter((r) => r.path === '/admin/chat').length;
+  await o.p.clock.runFor(10500); await o.p.waitForFunction(() => /要不要跟我說說今天發生了什麼/.test(document.getElementById('optab').innerText), null, { timeout: 5000 }).catch(() => {});
+  t = await text(o.p); has(t, '要不要跟我說說今天發生了什麼', '10 秒後自動接上新訊息');
+  ok(o.reqs.filter((r) => r.path === '/admin/chat' && /after=103/.test(r.search)).length === 1 && o.reqs.filter((r) => r.path === '/admin/chat').length === before + 1, '自動更新只要新的訊息（after＝最後一則）');
+  await shot(o, '50-聊天監控-自動更新');
+  await o.p.click('[data-o="mon-auto"]'); const n0 = o.reqs.length; await o.p.clock.runFor(21000); ok(o.reqs.filter((r) => r.path === '/admin/chat').length === before + 1 && o.reqs.length === n0, '關掉自動更新就不再讀');
+  await o.p.click('[data-o="mon-auto"]'); await o.p.click('#opnav [data-t="home"]'); const n1 = o.reqs.filter((r) => r.path.startsWith('/admin/chat')).length; await o.p.clock.runFor(21000);
+  ok(o.reqs.filter((r) => r.path.startsWith('/admin/chat')).length === n1, '離開聊天監控就停止自動更新');
+  ok(!o.errs.length, '自動更新：沒有程式錯誤', o.errs); await o.ctx.close();
 }
 
 const chromium = await loadPlaywright();

@@ -146,3 +146,6 @@ html.wk #crroot .cr-vsum .t small.src { color: var(--wk-ink-3); }
 html.wk #crroot .cr-lnk { color: var(--wk-acc); font-weight: 600; }
 html.wk #crroot .vp-inline .vp-rows { background: var(--wk-surface-solid); }
 html.wk #crroot .vp-inline .vp-match { margin-top: 0; }
+/* 公開到角色庫（建立畫面）、角色設定「和角色庫的關係」的狀態 */
+html.wk #crroot .cr-pubon, html.wk #crroot .ce-lib .ce-libst[data-libst="approved"] { color: var(--wk-ok); background: color-mix(in srgb, var(--wk-ok) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-ok) 35%, transparent); }
+html.wk #crroot .cr-puboff, html.wk #crroot .ce-lib .ce-libst { color: var(--wk-ink-2); background: var(--wk-well, rgba(0, 0, 0, .04)); }

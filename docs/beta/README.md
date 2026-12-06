@@ -18,6 +18,8 @@
 - [ ] **Android**：`main` 上最新一次「餘溫 App 編譯」是綠的，[Releases](https://github.com/watermelon0307/watermelon0307.github.io/releases) 有最新的 `android-b<編號>`。
       還沒設定固定簽章時，每一版要「先備份 → 解除安裝 → 裝新版 → 還原」（見 [docs/app/android.md](../app/android.md)）；長期內測建議先設好固定簽章。
 - [ ] **已知問題是不是還對**：改 `os/beta.js` 的 `KNOWN`，再照著改本文件下面那一份。
+- [ ] **聊天監控、贈送**：要用的話先照 [docs/ops-monitor.md](../ops-monitor.md) 部署（遷移 `20261226_warmth_ops_monitor_gifts.sql`＋重新部署 `llm`）。
+      內測期間 `yowen-auth-config.js` 的 `chatMonitorNotice` 是 `false`：不跳「營運人員可能查看對話」的告知、隱私說明也不寫那一段（聊天照樣會存到後端）。
 - [ ] **版本一致**：`sw.js` 的 `VERSION` 和 `index.html` 的 `<meta name="yw-build">` 一樣（上線前檢查會擋，見下面「版本」）。
 
 ## 怎麼邀請
@@ -86,6 +88,10 @@ Android App 和網頁版的資料是分開的（角色、聊天不會自己同�
 7. **聊天還不能傳一般檔案**：只能傳照片和語音。
 
 ## 內測結束時
+
+**正式上線、送商店審核之前一定要做**：把 `yowen-auth-config.js` 的 `chatMonitorNotice` 從 `false` 改成 `true`（見 [docs/ops-monitor.md](../ops-monitor.md)）。
+不改的話，營運看得到對話、使用者卻沒被告知，商店審核會因為隱私政策沒有說清楚而退件。
+
 
 把 `yw-diag.js` 最上面的 `CHANNEL` 從 `'beta'` 改成 `''`：歡迎卡、設定最上面那一列、「內測說明」那一列、「內測版」標籤都會收起來，診斷資訊的 `channel` 也變成空的。
 `os/Beta.html` 這一頁還在（直接打網址才看得到），要拿掉的話再刪 `os/Beta.html`、`os/beta.js`、`os/beta.css`、`os/skin/Beta.css`，

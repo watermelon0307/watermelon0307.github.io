@@ -162,7 +162,22 @@
       }
       box.innerHTML = (beta ? '<span class="sh-beta-chip">' + esc(T('beta.badge', '內測版')) + '</span>' : '') +
         '<span>' + esc(verTxt.web || T('set.version', '版本')) + '</span>' + (verTxt.app ? '<span>' + esc(verTxt.app) + '</span>' : '');
+      monPut(hit);
       return true;
+    }
+    // 關於與安全：「營運人員可能查看對話」那段說明（文字在最上層 yw-chat-sync.js）。
+    // 只有 yowen-auth-config.js 的 chatMonitorNotice 是 true 才顯示（內測期間關著；正式上線、送商店審核前一定要打開，見 docs/ops-monitor.md）
+    function monPut(hit) {
+      var cs = null; try { cs = window.top.YWChatSync; } catch (e) { cs = null; }
+      var gc = hit.parentNode && hit.parentNode.nextElementSibling;
+      if (!gc || !gc.parentNode) return;
+      var old = gc.parentNode.querySelector('.sh-mon');
+      if (!cs || !cs.noticeOn || !cs.noticeOn() || !cs.notice) { if (old) old.remove(); return; }
+      if (old && old.previousElementSibling === gc) return;
+      if (old) old.remove();
+      var el = document.createElement('div'); el.className = 'gc sh-mon'; el.setAttribute('data-sh-mon', '1');
+      el.innerHTML = '<b>' + esc(cs.notice.title) + '</b><p>' + esc(cs.notice.body) + '</p>';
+      gc.parentNode.insertBefore(el, gc.nextSibling);
     }
     // 設定最底下那一行「餘溫 WARMTH 版本 1.0.0（1127）」也是寫死的：一樣藏起來，換成真的版本
     var footVer = null;
@@ -385,6 +400,9 @@
       '.sh-beta-r svg { width: 17px; height: 17px; }',
       '.sh-ver { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12.5px; line-height: 1.5; color: var(--wk-ink-2); text-align: center; font-variant-numeric: tabular-nums; }',
       '.sh-ver .sh-beta-chip { margin-bottom: 2px; }',
+      '.sh-mon { margin-top: 12px; padding: 14px 16px; border-radius: 22px; }',
+      '.sh-mon b { display: block; font-size: 14px; }',
+      '.sh-mon p { margin: 4px 0 0; font-size: 12.5px; line-height: 19px; color: var(--wk-ink-2); }',
       '.sh-foot { margin-top: 24px; text-align: center; font-size: 12px; line-height: 1.5; color: var(--wk-ink-2); font-variant-numeric: tabular-nums; }'
     ].join('\n');
     document.head.appendChild(s);

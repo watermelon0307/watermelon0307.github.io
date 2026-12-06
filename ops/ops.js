@@ -6,7 +6,9 @@
  *   訪客        ops/visits.js
  *   收款與訂單  等你核對的付款、全部訂單、收款碼、創作者商城（ops/finance.js 的營業總覽與手續費率）
  *   帳號與會員  帳號數、各等級會員、日卡、虹幣；送會員／虹幣／素材
+ *   贈送        ops/ops-gift.js（OpsGift）：送虹幣、會員、日卡給一位／全部／符合條件的使用者，看發放與領取
  *   使用者回報  錯誤回報與建議（看截圖與診斷資訊、回覆）
+ *   聊天監控    ops/ops-monitor.js（OpsMonitor）：最近活躍的對話、安全提醒、被檢舉、存取紀錄（每次查看都留紀錄）
  *   角色審核    ops/ops-lib.js（OpsLib）
  *   公告
  *   試算工具    會員成本試算、創作者商城分潤試算（只在這個分頁算，不連後端）
@@ -22,12 +24,14 @@
   var view = document.getElementById('opview'), toastEl = document.getElementById('optoast');
   var TOKEN = sessionStorage.getItem('warmth.ops.token') || '';
   var TIMEOUT = 15000;   // 讀取最多等這麼久（毫秒）
-  var NAV = [['home', '總覽'], ['visits', '訪客'], ['money', '收款與訂單'], ['people', '帳號與會員'], ['feedback', '使用者回報'], ['lib', '角色審核'], ['notice', '公告'], ['tools', '試算工具']];
+  var NAV = [['home', '總覽'], ['visits', '訪客'], ['money', '收款與訂單'], ['people', '帳號與會員'], ['gift', '贈送'], ['feedback', '使用者回報'], ['chat', '聊天監控'], ['lib', '角色審核'], ['notice', '公告'], ['tools', '試算工具']];
   var INTRO = {
     visits: '有多少人打開餘溫、從哪裡來、都看哪幾頁。一位訪客＝一台裝置，跟有沒有註冊帳號無關。',
     money: '使用者付的錢：等你核對的付款、所有訂單、你的收款碼。金額都是人民幣。',
     people: '註冊了多少帳號、有多少付費會員；也可以從這裡送會員、虹幣或素材給某個帳號。',
     feedback: '使用者從 App 的「錯誤回報與建議」送來的訊息。回覆之後，對方在「我的回報」看得到。',
+    gift: '送虹幣、會員或日卡給使用者。對方下次打開餘溫會看到禮物卡，按「收下」才入帳，每份只能領一次。都是 App 裡的權益，不能換成現金。',
+    chat: '使用者跟角色的聊天。為了安全與客服才看；只顯示使用者代號，不顯示信箱或手機。每次打開一段對話都會記下是誰、什麼時候、看了哪一段。',
     lib: '玩家上傳到角色庫的角色。大部分會自動上架；戀愛向、像未成年、二創的要你看過才上架。',
     notice: '發公告、活動、維護通知。使用者下次登入餘溫時會跳出來。',
     tools: '自己填數字算算看。只在這個畫面計算，不會讀也不會改站上的任何資料。'
@@ -51,12 +55,14 @@
 
   // ---------- 跟後端要資料：一定會結束（成功、失敗，或 15 秒逾時） ----------
   function fail(kind, msg, status) { var e = new Error(msg || kind); e.kind = kind; e.status = status || 0; return e; }
+  // 營運的名字：看對話時寫進存取紀錄（標頭只能放英文字，所以先編碼）；名字只留在這個分頁
+  function hdrs() { var h = { 'x-admin-token': TOKEN, 'content-type': 'application/json' }, n = sessionStorage.getItem('warmth.ops.name') || ''; if (n) h['x-admin-name'] = encodeURIComponent(n); return h; }
   function api(path, body) {
     if (!BASE) return Promise.reject(fail('nobase'));
     var ac = typeof AbortController === 'function' ? new AbortController() : null, timed = false;
     var timer = setTimeout(function () { timed = true; if (ac) ac.abort(); }, TIMEOUT);
     var late = new Promise(function (_, rej) { setTimeout(function () { rej(fail('timeout')); }, TIMEOUT + 50); });   // 連中止都不支援的舊瀏覽器也不會一直等
-    var req = fetch(BASE + path, { method: body ? 'POST' : 'GET', headers: { 'x-admin-token': TOKEN, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: ac ? ac.signal : undefined })
+    var req = fetch(BASE + path, { method: body ? 'POST' : 'GET', headers: hdrs(), body: body ? JSON.stringify(body) : undefined, signal: ac ? ac.signal : undefined })
       .then(function (r) {
         return r.json().catch(function () { return null; }).then(function (j) {
           clearTimeout(timer);
@@ -152,15 +158,19 @@
   function show() {
     var t = S.tab, box = tabBox(); if (!box) return;
     box.onclick = null;
+    if (t !== 'chat' && window.OpsMonitor) window.OpsMonitor.stop();   // 離開聊天監控：停止自動更新
     if (t === 'home') drawHome();
     else if (t === 'visits') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.WarmthOpsVisits) window.WarmthOpsVisits.render(document.getElementById('opsub'), api); else box.innerHTML += emptyHtml('訪客這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'money') money();
     else if (t === 'people') people();
     else if (t === 'feedback') feedback();
     else if (t === 'lib') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsLib) window.OpsLib.show(document.getElementById('opsub'), { api: api, toast: toast, esc: esc, when: when, refresh: libCount, oops: oops }); }
+    else if (t === 'gift') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsGift) window.OpsGift.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('贈送這一頁沒有載入', '重新整理網頁試試。'); }
+    else if (t === 'chat') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsMonitor) window.OpsMonitor.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('聊天監控這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'notice') notices();
     else tools(true);
   }
+  function uiHooks() { return { api: api, toast: toast, esc: esc, when: when, oops: oops, nf: nf, tiers: TIERS }; }
   function libCount(c) { if (c) { D.lib.v = c; D.lib.err = null; S.libn = (c.pending || 0) + (c.reported || 0); nav(); if (S.tab === 'home') drawHome(); } }
 
   // ---------- 總覽要的資料：四份各自讀，誰先好誰先畫 ----------
@@ -492,7 +502,7 @@
     });
   }
 
-  function logout(e) { TOKEN = ''; D.ping = null; D.at = 0; ['stats', 'visits', 'lib', 'paid'].forEach(function (k) { D[k] = src(); }); S.libn = 0; sessionStorage.removeItem('warmth.ops.token'); login(e); }
+  function logout(e) { if (window.OpsMonitor) window.OpsMonitor.stop(true); TOKEN = ''; D.ping = null; D.at = 0; ['stats', 'visits', 'lib', 'paid'].forEach(function (k) { D[k] = src(); }); S.libn = 0; sessionStorage.removeItem('warmth.ops.token'); login(e); }
   document.getElementById('op').addEventListener('click', function (e) {
     var b = e.target.closest('[data-o]'); if (!b) return;
     var a = b.getAttribute('data-o');
@@ -530,6 +540,8 @@
     else if (a === 'qdel') { TIP[b.getAttribute('data-k')] = null; drawTip(); toast('按「儲存」才會生效'); }
     else if (a === 'grant') doGrant(b);
     else if (window.OpsLib && window.OpsLib.click(a, b)) { /* 角色審核（ops-lib.js） */ }
+    else if (window.OpsMonitor && window.OpsMonitor.click(a, b)) { /* 聊天監控（ops-monitor.js） */ }
+    else if (window.OpsGift && window.OpsGift.click(a, b)) { /* 贈送（ops-gift.js） */ }
     else if (a === 'nadd') {
       var nt = document.getElementById('ntitle').value.trim(); if (!nt) { toast('要有標題'); document.getElementById('ntitle').focus(); return; }
       NT.unshift({ kind: document.getElementById('nkind').value, title: nt, body: document.getElementById('nbody').value, pin: document.getElementById('npin').checked, at: new Date().toISOString() });

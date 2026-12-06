@@ -79,6 +79,14 @@
 //   GET  /llm/admin/lib?status=pending|reported|approved|rejected|hidden&limit=   社群角色庫的審核清單（含作者 email、待處理的檢舉）
 //   GET  /llm/admin/lib/counts        各狀態的數量；POST /llm/admin/lib/review { id, action: approve|reject|hide, reason, version }
 //                                      （要先執行 20261215_warmth_community_library.sql；docs/community-library.md）
+//   ── 聊天監控與贈送（要先執行 20261226_warmth_ops_monitor_gifts.sql；docs/ops-monitor.md）
+//   POST /llm/chat/sync               { items: [{ conv, type, char, charName, msg, sender, senderName, kind, text, at }] } App 把聊天訊息存一份到後端（要登入）
+//   POST /llm/chat/report             { conv, reason } 使用者檢舉自己的一段對話（要登入）
+//   GET  /llm/gifts                   營運送給我、還沒領的禮物（要登入）；POST /llm/gifts/claim { id } 收下（同一份只能領一次）
+//   GET  /llm/admin/chats?filter=all|flagged|reported&q=&limit=   最近活躍的對話（只有代號，不含內容；q＝關鍵字，會留存取紀錄）
+//   GET  /llm/admin/chats/counts｜admin/chat?id=&after=｜admin/chat/log?limit=   打開一段對話（每次都留存取紀錄）、存取紀錄
+//   GET  /llm/admin/gifts；POST /llm/admin/gifts { target: user|all|filter, code, filter, coins, tier, days, pass, message, valid_days }；POST /llm/admin/gifts/revoke { id }
+//        看對話的端點要帶 x-admin-name（營運的名字，encodeURIComponent 過），寫進存取紀錄
 
 import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily } from "./quota.ts";
 
@@ -224,7 +232,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const allowed = (o: string) => !!o && (origins().includes(o) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";
-    const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token, x-warmth-device", "Access-Control-Expose-Headers": "x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost, x-warmth-len, x-warmth-rc, x-warmth-coins, x-warmth-src, x-warmth-pack, x-warmth-settle", "Access-Control-Max-Age": "86400" };
+    const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token, x-admin-name, x-warmth-device", "Access-Control-Expose-Headers": "x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost, x-warmth-len, x-warmth-rc, x-warmth-coins, x-warmth-src, x-warmth-pack, x-warmth-settle", "Access-Control-Max-Age": "86400" };
     if (allowed(o)) h["Access-Control-Allow-Origin"] = o;
     return h;
   }
@@ -1182,6 +1190,26 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     return new Response(null, { status: 204, headers: cors(req) });
   }
 
+  // ---------- 聊天紀錄（yw-chat-sync.js 送來；要登入）：存一份給營運的「聊天監控」 ----------
+  // 一次最多 60 則、每則最多 4000 字；同一個帳號每分鐘最多 30 次。內容只整理格式，不改字。
+  const syncHits = new Map<string, number[]>();
+  async function chatSync(req: Request, who: { uid: string }) {
+    const now = Date.now(), list = (syncHits.get(who.uid) || []).filter((t) => t > now - 60_000);
+    if (list.length >= 30) return json(req, 429, { error: "太頻繁了，等一下再送" });
+    list.push(now); syncHits.set(who.uid, list); if (syncHits.size > 5000) syncHits.clear();
+    const b = await req.json().catch(() => null);
+    const raw = b && Array.isArray(b.items) ? b.items.slice(0, 60) : null;
+    if (!raw) return json(req, 400, { error: "格式不對" });
+    const s = (x: unknown, n: number) => typeof x === "string" ? x.slice(0, n) : typeof x === "number" ? String(x) : "";
+    const items = raw.filter((x: any) => x && typeof x === "object").map((x: any) => {
+      const t = typeof x.at === "number" ? x.at : Date.parse(String(x.at || ""));
+      return { conv: s(x.conv, 80), type: ["direct", "group", "story"].includes(x.type) ? x.type : "direct", char: s(x.char, 80), charName: s(x.charName, 60), msg: s(x.msg, 80),
+        sender: s(x.sender, 80), senderName: s(x.senderName, 60), kind: s(x.kind, 20) || "text", text: s(x.text, 4000), at: new Date(Number.isFinite(t) ? t : now).toISOString() };
+    }).filter((x: any) => x.conv && x.msg);
+    if (!items.length) return json(req, 200, { ok: true, n: 0 });
+    return await opsDb(req, () => rpc("warmth_chat_ingest", { p_user: who.uid, p_items: items }));
+  }
+
   // ---------- 營運後台 ----------
   // 社群角色庫的審核：資料庫丟出「LIB_XXX: 說明」→ 給營運看的話；資料表／函式還沒建 → 503，說要先套遷移
   async function libAdmin(req: Request, run: () => Promise<unknown>) {
@@ -1192,9 +1220,26 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       throw e;
     }
   }
+  // 聊天監控、贈送：資料庫丟出「CHAT_XXX／GIFT_XXX: 說明」→ 給畫面看的話；還沒套遷移 → 503
+  async function opsDb(req: Request, run: () => Promise<unknown>) {
+    try { return json(req, 200, await run()); } catch (e) {
+      const m = String((e as Error).message || ""), hit = /(CHAT|GIFT)_([A-Z]+):\s*([^"\\]+)/.exec(m);
+      if (hit) return json(req, hit[2] === "NONE" || hit[2] === "NOUSER" ? 404 : hit[2] === "GONE" || hit[2] === "EXPIRED" ? 410 : 400, { error: hit[3].trim(), code: hit[1] + "_" + hit[2] });
+      if ((e as any).http === 404 || /PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "這個功能還沒開通：要先套用 20261226_warmth_ops_monitor_gifts.sql（後端部署 → apply）", code: "not_ready" });
+      throw e;
+    }
+  }
+  // 營運的名字（寫進存取紀錄）：瀏覽器的標頭只能放英文字，所以前端先 encodeURIComponent
+  function opsName(req: Request) { let n = ""; try { n = decodeURIComponent(req.headers.get("x-admin-name") || ""); } catch { n = ""; } return n.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 30); }
+  const intOf = (x: unknown) => { const n = Math.floor(Number(x)); return Number.isFinite(n) ? n : 0; };
   async function adminRoute(req: Request, path: string) {
     const u = new URL(req.url);
     if (req.method === "GET") {
+      if (path === "/admin/chats") return await opsDb(req, () => rpc("warmth_admin_chat_list", { p_filter: u.searchParams.get("filter") || "", p_q: (u.searchParams.get("q") || "").slice(0, 40), p_limit: intOf(u.searchParams.get("limit")) || 60, p_who: opsName(req) }).then((list) => ({ list })));
+      if (path === "/admin/chats/counts") return await opsDb(req, () => rpc("warmth_admin_chat_counts", {}));
+      if (path === "/admin/chat") { if (!opsName(req)) return json(req, 400, { error: "要先填你的名字：每次查看對話都會記下是誰", code: "CHAT_WHO" }); return await opsDb(req, () => rpc("warmth_admin_chat_view", { p_id: intOf(u.searchParams.get("id")), p_who: opsName(req), p_after: intOf(u.searchParams.get("after")) })); }
+      if (path === "/admin/chat/log") return await opsDb(req, () => rpc("warmth_admin_access_log", { p_limit: intOf(u.searchParams.get("limit")) || 100 }).then((list) => ({ list })));
+      if (path === "/admin/gifts") return await opsDb(req, () => rpc("warmth_admin_gift_list", { p_limit: intOf(u.searchParams.get("limit")) || 50 }).then((list) => ({ list })));
       if (path === "/admin/ping") return json(req, 200, { ok: true, v: VERSION, pay: await payInfo().catch(() => null) });
       if (path === "/admin/stats") return json(req, 200, await rpc("warmth_admin_stats", {}));
       if (path === "/admin/orders") return json(req, 200, { list: await rpc("warmth_admin_orders", { p_status: u.searchParams.get("status") || "", p_limit: Number(u.searchParams.get("limit")) || 60 }) });
@@ -1214,6 +1259,17 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (!["approve", "reject", "hide"].includes(action)) return json(req, 400, { error: "action 只能是 approve、reject、hide" });
       return await libAdmin(req, () => rpc("warmth_admin_lib_review", { p_id: String(b.id || ""), p_action: action, p_reason: String(b.reason || "").slice(0, 300), p_version: Number.isInteger(b.version) ? b.version : null }));
     }
+    if (path === "/admin/gifts") {
+      const target = String(b.target || ""), f = b.filter && typeof b.filter === "object" ? b.filter : {};
+      const filter: Record<string, unknown> = {};
+      if (f.tier === "free" || f.tier === "paid") filter.tier = f.tier;
+      for (const k of ["min_days", "active_days"]) { const n = intOf(f[k]); if (n > 0) filter[k] = Math.min(n, 3650); }
+      const tier = b.tier ? String(b.tier) : "", pass = b.pass ? String(b.pass) : "";
+      if (tier && !PLAN[tier]?.rank || pass && !PLAN[pass]?.rank) return json(req, 400, { error: "沒有這個會員等級" });
+      return await opsDb(req, () => rpc("warmth_admin_gift_create", { p_by: opsName(req), p_target: target, p_code: String(b.code || "").slice(0, 20), p_filter: filter, p_coins: Math.max(0, intOf(b.coins)),
+        p_tier: tier || null, p_days: tier ? intOf(b.days) : null, p_pass: pass || null, p_message: String(b.message || "").trim().slice(0, 120), p_valid_days: intOf(b.valid_days) || 7 }));
+    }
+    if (path === "/admin/gifts/revoke") return await opsDb(req, () => rpc("warmth_admin_gift_revoke", { p_id: intOf(b.id) }));
     if (path === "/admin/grant") {
       const uid = await resolveUser(b); if (!uid) return json(req, 404, { error: "找不到這個帳號" });
       if (b.coins) { const n = Math.floor(Number(b.coins)); if (!(n > 0)) return json(req, 400, { error: "虹幣數量不對" }); await rpc("warmth_coins_add", { p_user: uid, p_amount: 0, p_bonus: n, p_kind: "grant", p_ref: null, p_note: b.note ? String(b.note).slice(0, 100) : "營運方贈送" }); return json(req, 200, { ok: true, user: uid, coins: await walletOf(uid) }); }
@@ -1408,6 +1464,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "POST" && path === "/order/claim") return await claimOrder(req, who);
       if (req.method === "POST" && path === "/order/check") return await checkOrder(req, who);
       if (req.method === "POST" && path === "/feedback") return await feedback(req, who);
+      if (req.method === "POST" && path === "/chat/sync") return await chatSync(req, who);
+      if (req.method === "POST" && path === "/chat/report") { const b = await req.json().catch(() => ({})); return await opsDb(req, () => rpc("warmth_chat_report", { p_user: who.uid, p_conv: String(b.conv || "").slice(0, 80), p_reason: String(b.reason || "").slice(0, 300) })); }
+      if (req.method === "GET" && path === "/gifts") return await opsDb(req, () => rpc("warmth_gifts_for", { p_user: who.uid }).then((list) => ({ list })));
+      if (req.method === "POST" && path === "/gifts/claim") { const b = await req.json().catch(() => ({})); return await opsDb(req, () => rpc("warmth_gift_claim", { p_user: who.uid, p_gift: intOf(b.id) })); }
       if (req.method === "GET" && path === "/feedback") return await myFeedback(req, who);
       return json(req, 404, { error: "沒有這個路徑" });
     } catch (e: any) {

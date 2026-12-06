@@ -188,4 +188,51 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
   assert.deepEqual(calls.at(-1), { fn: "warmth_admin_visits", args: { p_days: 7 } });
 }
 
+// 聊天監控：/chat/sync 要登入、整理格式；看對話要管理金鑰＋營運的名字（寫進存取紀錄）；後台看不到金鑰以外的人
+{
+  const T = "t".repeat(32);
+  const { calls, call, raw } = setup({ env: { WARMTH_ADMIN_TOKEN: T }, rpc: {
+    warmth_chat_ingest: (a) => ({ ok: true, n: a.p_items.length }),
+    warmth_admin_chat_list: (a) => [{ id: 1, user_code: "U-1234ABCD", n: 3 }],
+    warmth_admin_chat_view: (a) => ({ conv: { id: a.p_id }, messages: [], logged: 9 }),
+    warmth_gifts_for: () => [{ id: 5, coins: 500 }],
+    warmth_gift_claim: (a) => a.p_gift === 5 ? { ok: true } : (() => { throw new Error("x"); })(),
+    warmth_admin_gift_create: (a) => ({ ok: true, id: 1 }),
+  } });
+  const r = await call("POST", "/chat/sync", { items: [{ conv: "c_1", msg: "m_1", sender: "user", text: "早安", at: 1765000000000, extra: "x" }, { conv: "", msg: "m_2" }, "bad"] });
+  assert.equal(r.status, 200);
+  const ing = calls.find((c) => c.fn === "warmth_chat_ingest")!;
+  assert.equal(ing.args.p_user, "11111111-2222-3333-4444-555555555555");
+  assert.equal(ing.args.p_items.length, 1);
+  assert.equal(ing.args.p_items[0].at, new Date(1765000000000).toISOString());
+  assert.equal(ing.args.p_items[0].extra, undefined);
+  // 沒登入不能送
+  assert.equal((await raw("POST", "/chat/sync", { "content-type": "application/json" }, "{}")).status, 401);
+  // 後台：沒有金鑰 403；看對話沒有名字 400；有名字才會叫資料庫（名字照原樣寫進去）
+  assert.equal((await raw("GET", "/admin/chats", {})).status, 403);
+  assert.equal((await raw("GET", "/admin/chat?id=1", { "x-admin-token": T })).status, 400);
+  assert.equal(calls.filter((c) => c.fn === "warmth_admin_chat_view").length, 0);
+  const v = await raw("GET", "/admin/chat?id=1&after=4", { "x-admin-token": T, "x-admin-name": encodeURIComponent("小美") });
+  assert.equal(v.status, 200);
+  assert.deepEqual(calls.at(-1), { fn: "warmth_admin_chat_view", args: { p_id: 1, p_who: "小美", p_after: 4 } });
+  const l: any = await (await raw("GET", "/admin/chats?filter=flagged&q=想死", { "x-admin-token": T, "x-admin-name": encodeURIComponent("小美") })).json();
+  assert.equal(l.list[0].user_code, "U-1234ABCD");
+  assert.deepEqual(calls.at(-1)!.args, { p_filter: "flagged", p_q: "想死", p_limit: 60, p_who: "小美" });
+  // 贈送：使用者讀、收下；營運送出時贈品格式整理過
+  const g: any = await (await call("GET", "/gifts")).json();
+  assert.equal(g.list[0].id, 5);
+  assert.equal((await call("POST", "/gifts/claim", { id: 5 })).status, 200);
+  assert.equal((await raw("POST", "/admin/gifts", { "x-admin-token": T, "content-type": "application/json" }, JSON.stringify({ target: "all", tier: "nope", days: 3 }))).status, 400);
+  await raw("POST", "/admin/gifts", { "x-admin-token": T, "content-type": "application/json", "x-admin-name": encodeURIComponent("小美") }, JSON.stringify({ target: "filter", filter: { tier: "paid", active_days: "7", junk: 1 }, coins: 300, message: " 謝謝 ", valid_days: 3 }));
+  assert.deepEqual(calls.at(-1), { fn: "warmth_admin_gift_create", args: { p_by: "小美", p_target: "filter", p_code: "", p_filter: { tier: "paid", active_days: 7 }, p_coins: 300, p_tier: null, p_days: null, p_pass: null, p_message: "謝謝", p_valid_days: 3 } });
+}
+{
+  // 資料表還沒建：說要先套遷移
+  const T = "t".repeat(32);
+  const { raw } = setup({ env: { WARMTH_ADMIN_TOKEN: T } });
+  const r = await raw("GET", "/admin/gifts", { "x-admin-token": T });
+  assert.equal(r.status, 503);
+  assert.match((await r.json() as any).error, /20261226_warmth_ops_monitor_gifts/);
+}
+
 console.log("handler_test ok");

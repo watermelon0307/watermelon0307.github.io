@@ -316,7 +316,14 @@
   function libCard(cs, E) {
     var h = '<div class="cr-card ce-lib"><h3 class="ce-h">和角色庫的關係</h3>';
     if (cs.lib === 'from') h += '<p>TA 是你從角色庫認識的。這裡改的只是你這台裝置上的這一份，原作者放在角色庫的那一份不會變，別人認識到的也還是原本的樣子。</p>';
-    else if (cs.lib === 'up') h += '<p>你把 TA 上傳到角色庫過。這裡改的只會存在你這台裝置上的這一份，<b>角色庫上的那一份不會自動跟著變</b>。想讓角色庫也換成新的內容，要到「我的上傳」按「編輯」重新送出。</p><button type="button" class="cr-btn ce-b" data-act="cs-lib" data-v="mine">到「我的上傳」更新</button>';
+    else if (cs.lib === 'up') {
+      // 建立時預設公開（create.js publishLib）：這裡看得到現在的狀態，也可以下架／重新公開（WarmthCharLib.setVisibility）
+      var r = cs.libRow || {}, off = r.visibility === 'private';
+      var st = off ? '已經從角色庫下架：現在只有你看得到' : r.status === 'approved' ? '公開中：別人在角色庫看得到 TA' : r.status === 'pending' ? '等營運看過才會上架' : r.status === 'rejected' ? '沒有通過審核' + (r.reject_reason ? '：' + r.reject_reason : '') : r.status === 'hidden' ? '營運先把 TA 下架了（被檢舉或複查中）' : '';
+      h += (st ? '<p class="ce-libst" data-libst="' + (off ? 'private' : esc(r.status || '')) + '"><b>' + esc(st) + '</b></p>' : '') +
+        '<p>你把 TA 上傳到角色庫過。這裡改的只會存在你這台裝置上的這一份，<b>角色庫上的那一份不會自動跟著變</b>。想讓角色庫也換成新的內容，要到「我的上傳」按「編輯」重新送出。</p><button type="button" class="cr-btn ce-b" data-act="cs-lib" data-v="mine">到「我的上傳」更新</button>' +
+        (r.id && r.status !== 'rejected' ? '<button type="button" class="cr-btn ce-b" data-act="' + (off ? 'cs-repub' : 'cs-unpub') + '"' + (cs.libBusy ? ' disabled' : '') + '>' + (cs.libBusy ? '處理中…' : off ? '重新公開到角色庫' : '從角色庫下架') + '</button>' : '');
+    }
     else if (cs.lib === 'none') h += '<p>這裡改的只會存在你這台裝置上的這一份。TA 現在沒有放進角色庫，只有你看得到。</p><button type="button" class="cr-btn ce-b" data-act="cs-lib" data-v="upload">把 TA 上傳到角色庫</button>';
     else h += '<p>這裡改的只會存在你這台裝置上的這一份。如果你把 TA 上傳到角色庫過，角色庫上的那一份不會自動跟著變，要到「我的上傳」按「編輯」重新送出（要先登入）。</p><button type="button" class="cr-btn ce-b" data-act="cs-lib" data-v="mine">打開角色庫的「我的上傳」</button>';
     return h + '</div>';
@@ -624,6 +631,18 @@
   A['cs-look'] = function () { toChat(); };
   A['cs-voice'] = function (b) { var E = S.edit; if (E) go('Voice.html#c=' + cid(E.id), b); };
   A['cs-mem'] = function (b) { var E = S.edit; if (!E) return; try { sessionStorage.setItem('warmth.memory.char', E.id); } catch (e) { /* 略過 */ } go('Memory.html', b); };
+  function libVis(v) {
+    var cs = S.cs, L = window.WarmthCharLib, r = cs && cs.libRow;
+    if (!r || !r.id || !L || cs.libBusy) return;
+    cs.libBusy = true; C.render();
+    L.setVisibility(r.id, v).then(function () {
+      r.visibility = v; cs.libBusy = false;
+      C.toast(v === 'private' ? '下架了：角色庫裡別人看不到 TA 了（已經認識 TA 的人那邊不受影響）' : r.status === 'approved' ? '重新公開了：別人在角色庫又看得到 TA' : '重新公開了：等營運看過才會上架');
+      if (S.cs === cs) C.render();
+    }, function (e) { cs.libBusy = false; C.toast(e && e.message ? e.message : '沒有改成功，等一下再試'); if (S.cs === cs) C.render(); });
+  }
+  A['cs-unpub'] = function () { libVis('private'); };
+  A['cs-repub'] = function () { libVis('public'); };
   A['cs-lib'] = function (b) { go('Library.html#' + (b.getAttribute('data-v') === 'upload' ? 'upload' : 'mine'), b); };
 
   // ---------- 從別的畫面進來（聊天室、角色庫） ----------

@@ -57,3 +57,8 @@ html.wk #crroot .ce-row em { color: var(--wk-warn); }
 html.wk #crroot .cr-btn.ce-red { color: var(--wk-bad); background: var(--wk-bad-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-bad) 32%, transparent); }
 html.wk #crroot .cr-btn.ce-red.solid { color: #FFFFFF; background: var(--wk-bad); box-shadow: none; }
 html.wk #crroot .ce-row.fix { background: var(--wk-surface-2); box-shadow: none; }
+/* 和角色庫的關係：狀態＋下架／重新公開 */
+.ce-lib .ce-libst { margin: 0 0 6px; padding: 8px 12px; border-radius: 12px; font-size: 13px; line-height: 19px; background: rgba(255, 255, 255, .05); }
+.ce-lib .ce-libst[data-libst="approved"] { color: #CFF5DE; background: rgba(52, 199, 89, .12); }
+.ce-lib .cr-btn.ce-b { width: 100%; }
+.ce-lib .cr-btn.ce-b + .cr-btn.ce-b { margin-top: 8px; }

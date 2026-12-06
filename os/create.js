@@ -125,7 +125,8 @@
   function blank() {
     return {
       v: 1, id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), mode: 'quick', step: 0, sec: 'basic', at: Date.now(),
-      share: 'private',   // 私人：只在這台／這個帳號；開放：建好後也放進聊天裡的「角色庫」（char-lib.js）
+      share: 'private',   // 舊欄位（改版前的「私人／開放」）：只用來判斷舊草稿要不要公開，見 normalize()
+      pub: true, fan: false, fanNote: '',   // 公開到角色庫（預設開；建立時可以關掉）、二創與出處（二創要等營運看過才上架）
       name: '', roman: '', gender: '未設定', age: '', birthday: '', nationality: '', city: '', occupation: '', species: '人類', color: '#C2B0FF', emblem: '', avatar: '',
       tags: [], contrast: '', mbti: '', dims: { ext: 50, emo: 50, rat: 50, stab: 55, soc: 50, hum: 50, ord: 50, cur: 60 },
       strengths: '', flaws: '', fears: '', wishes: '',
@@ -146,6 +147,8 @@
   }
   function normalize(x) {
     var b = blank(), d = Object.assign(b, x || {});
+    // 改版前的草稿沒有 pub：照當時選的「私人／開放」，不自動幫使用者公開
+    if (x && typeof x === 'object' && x.pub === undefined) d.pub = x.share === 'public';
     ['dims', 'routine', 'mood', 'auto', 'social'].forEach(function (k) { d[k] = Object.assign(blank()[k], (x && x[k]) || {}); });
     ['tags', 'interests', 'dislikes', 'landmines', 'catchphrases', 'banned', 'examples', 'circle', 'memories', 'neverDo', 'rules', 'timeline', 'secrets'].forEach(function (k) { if (!Array.isArray(d[k])) d[k] = blank()[k]; });
     if (!Array.isArray(d.social.accounts)) d.social.accounts = [];
@@ -367,14 +370,25 @@
     return sec('依戀類型') + '<p class="cr-hint" style="margin-top:-4px">TA 怎麼靠近人、不安的時候會怎麼做。</p>' + radios('attach', ATTACH, 'one');
   }
   function mono(name) { var c = chars(String(name || '').trim()); return c.length ? esc(c[c.length - 1]) : '✦'; }
-  // 私人／開放：開放的角色建好後會放進聊天裡的「角色庫」，其他登入的玩家可以加入自己的聊天
-  function shareCard() {
-    var d = S.d, pub = d.share === 'public', n = ageNum(d.age);
-    var warn = pub && n === null ? '<p class="cr-warn">開放的角色要填年齡（「基本資料」或第一步）。</p>' : '';
-    return '<div class="cr-card">' + sec('要放進角色庫嗎') + chipsOne('share', [['private', '私人'], ['public', '開放']]) +
-      '<p class="cr-note" style="margin-top:10px">' + (pub
-        ? '開放：建好後會放進聊天裡的「角色庫」，登入的玩家都看得到 TA 的名字、頭像、簡介和人設，也能把 TA 加進自己的聊天。你們的聊天紀錄和記憶不會公開。需要登入；之後可以在角色庫收回。'
-        : '私人：只有你看得到，不會放進角色庫。') + '</p>' + warn + '</div>';
+  // 公開到角色庫（預設開）：建好後走社群角色庫的上傳流程（char-lib.js submit）。一般角色直接上架；戀愛向、像未成年、二創等營運看過
+  // imp＝匯入畫面（「直接建立」不會經過表單，所以開關也放在那裡）
+  function pubSw(on, act, f, title, sub) {
+    return '<button type="button" class="cr-sw" role="switch" aria-checked="' + on + '" data-act="' + act + '" data-f="' + f + '"><span><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><i aria-hidden="true"></i></button>';
+  }
+  function shareCard(imp) {
+    var d = imp ? (S.imp && S.imp.parsed) || {} : S.d, on = !!d.pub, act = imp ? 'impsw' : 'sw';
+    var h = '<div class="cr-card" data-pubcard>' + sec('角色庫') +
+      (on ? '<p class="cr-pubon" role="status">' + svg(IC.check || IC.spark) + '會公開到角色庫</p>' : '<p class="cr-puboff" role="status">不會公開，只有你看得到</p>') +
+      pubSw(on, act, 'pub', '公開到角色庫', on ? '開著：建好後其他玩家在「角色庫」看得到 TA，也能把 TA 加進自己的聊天' : '關著：TA 只在你這裡，不會放進角色庫');
+    if (on) {
+      h += '<p class="cr-note" style="margin-top:10px">公開的是名字、頭像、簡介和人設；你們的聊天、記憶和「TA 怎麼叫你」不會公開。一般的角色建好就直接上架；戀愛向、看起來像未成年、二創的角色要等營運看過才上架。有成人、露骨內容的角色不能公開。</p>' +
+        '<p class="cr-note">開著這個開關，就是你確認：TA 是你自己做的（二創請在下面標出來）、頭像你有權使用、不是在模仿真實存在的人。要登入餘溫帳號才會公開；之後可以在「角色設定」從角色庫下架。</p>' +
+        pubSw(!!d.fan, act, 'fan', 'TA 是二創角色', '改編自動漫、小說、遊戲等作品的角色；要等營運看過才上架');
+      if (d.fan) h += '<label class="cr-f" style="margin-top:10px"><span>原作與角色（二創一定要寫）</span>' + (imp
+        ? '<input class="cr-in" data-impf="fanNote" value="' + esc(d.fanNote || '') + '" maxlength="80" placeholder="例如：《某某傳》的某某" autocomplete="off">'
+        : inp('fanNote', '例如：《某某傳》的某某', { max: 80 })) + '</label>';
+    } else h += '<p class="cr-note" style="margin-top:10px">之後想公開：到「角色庫 → 上傳我的角色」選 TA。</p>';
+    return h + '</div>';
   }
   function avatarBlock() {
     var d = S.d;
@@ -754,7 +768,7 @@
       var p = I.parsed;
       h += '<div class="cr-card">' + sec('讀到的角色') + '<div class="cr-pc"><span class="av" data-img="' + esc(p.avatar) + '"><span class="mono">' + mono(p.name) + '</span></span><span style="flex:1;min-width:0"><b>' + esc(p.name || '（沒有名字）') + '</b><small>' + esc(I.note || '') + '</small></span></div>' +
         (p.intro ? '<p style="margin:10px 2px 0;font-size:13px;line-height:20px;color:#D5DDF5">' + esc(clip(p.intro, 160)) + '</p>' : '') +
-        '<div class="row" style="display:flex;gap:8px;margin-top:12px"><button type="button" class="cr-btn" data-act="impedit">用詳細創建檢查</button><button type="button" class="cr-btn p" data-act="impgo">直接建立</button></div></div>';
+        '<div class="row" style="display:flex;gap:8px;margin-top:12px"><button type="button" class="cr-btn" data-act="impedit">用詳細創建檢查</button><button type="button" class="cr-btn p" data-act="impgo">直接建立</button></div></div>' + shareCard(true);
     }
     main.innerHTML = h + '</div>';
     foot.innerHTML = '';
@@ -819,7 +833,11 @@
       '<p>' + (x.opening ? 'TA 已經傳了第一句話給你。' : '去打個招呼吧。') + (x.growth === false ? '養成模式關著：通話、視訊都可以直接用。' : '關係會跟著你們的相處慢慢往前走。') + '</p>' +
       (x.id && EXT.acts.cset ? '<p class="cr-note">之後想改名字、頭像、人設，按下面的「角色設定」；在聊天室點 TA 的頭像也找得到。</p>' : '') +
       (x.hist ? '<p class="cr-note">已經把 ' + x.hist + ' 則聊天記錄帶進你們的對話，TA 會接著聊下去。</p>' : x.histErr ? '<p class="cr-warn">' + esc(x.histErr) + '（角色已經建好）</p>' : '') +
-      (x.share === 'wait' ? '<p class="cr-note">正在放進角色庫…</p>' : x.share === 'ok' ? '<p class="cr-note">已放進角色庫：其他玩家在聊天的「角色庫」看得到 TA。</p>' : x.share === 'fail' ? '<p class="cr-warn">' + esc(x.shareMsg) + '</p>' : '') +
+      (x.share === 'wait' ? '<p class="cr-note" data-pubst="wait">正在公開到角色庫…</p>'
+        : x.share === 'ok' ? '<p class="cr-note" data-pubst="ok">已經公開到角色庫：其他玩家在「角色庫」看得到 TA。想下架，到「角色設定」。</p>'
+        : x.share === 'review' ? '<p class="cr-note" data-pubst="review">已經送到角色庫：TA 是戀愛向、看起來像未成年或二創，要等營運看過才會上架。想收回，到「角色設定」。</p>'
+        : x.share === 'login' ? '<p class="cr-note" data-pubst="login">' + esc(x.shareMsg) + '</p>'
+        : x.share === 'fail' ? '<p class="cr-warn" data-pubst="fail">' + esc(x.shareMsg) + '</p>' : '') +
       '<div style="display:flex;flex-direction:column;gap:10px;margin:30px 10px 0"><button type="button" class="cr-btn p" data-act="chat" data-conv="' + esc(x.conv || '') + '">' + svg(IC.chat) + '開始聊天</button>' +
       (x.id && EXT.acts.cset ? '<button type="button" class="cr-btn" data-act="cset" data-id="' + esc(x.id) + '">' + svg(IC.adv) + '角色設定</button>' : '') +
       '<button type="button" class="cr-btn" data-act="again">' + svg(IC.plus) + '再建立一個角色</button><button type="button" class="cr-btn" data-act="home">' + svg(IC.home) + '回主畫面</button></div></div>';
@@ -1093,7 +1111,7 @@
     if (rel.family && RT_RE.test(d.relText || '')) return '家人線的關係不能寫戀愛向的稱呼：請改掉「是哪一種家人」那一欄';
     var why = RT.blockReason({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age });
     if (why) return '走戀愛路線的角色要滿 18 歲：請填 18 以上的年齡，或換一種關係';
-    if (d.share === 'public' && ageNum(d.age) === null) return '開放到角色庫的角色要填年齡（「基本資料」或第一步）';
+    if (d.pub && d.fan && chars(String(d.fanNote || '').trim()).length < 2) return '二創角色要寫原作與角色（「公開到角色庫」那一欄）；不想公開也可以把開關關掉';
     return '';
   }
 
@@ -1124,26 +1142,51 @@
       dropDraft(d.id);
       try { localStorage.setItem('warmth.create.done', '1'); } catch (e) { /* 略過 */ }
       if (EXT.created) { try { EXT.created(x.ch, d); } catch (e) { /* 略過：沒記到建立時的內容，角色設定會從角色資料讀回來 */ } }
-      S.done = { id: x.ch.id, name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.share === 'public' ? 'wait' : '', hist: x.hist || 0, histErr: x.histErr || '' };
+      S.done = { id: x.ch.id, name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.pub ? 'wait' : '', hist: x.hist || 0, histErr: x.histErr || '' };
       S.busy = ''; S.view = 'done'; render();
-      if (d.share === 'public') publishLib(d, p, S.done);
+      if (d.pub) publishLib(d, x.ch, S.done);
     }).catch(function (e) {
       S.busy = ''; render();
       toast(e && e.message ? e.message : '沒有建立成功');
     });
   }
-  function publishLib(d, p, done) {
-    var L = window.WarmthCharLib, rel = REL[d.rel] || REL.friend;
+  // 建好之後公開到角色庫：跟「角色庫 → 上傳我的角色」同一套檢查（WarmthCard：能不能上傳、分級、公開版白名單、字詞、頭像壓縮）
+  // 三項聲明＝建立畫面上「公開到角色庫」開關旁邊那段確認；後端照舊再檢查一次（20261215／20261224 遷移）
+  function publishLib(d, ch, done) {
+    var L = window.WarmthCharLib, K = window.WarmthCard, rel = REL[d.rel] || REL.friend;
     var fin = function (st, msg) { done.share = st; done.shareMsg = msg || ''; if (S.done === done && S.view === 'done') render(); };
-    if (!L) { fin('fail', '角色庫尚未連線（沒有載入），角色已經建好，只是沒有放進角色庫'); return; }
-    var persona = JSON.parse(JSON.stringify(p));
-    persona.avatar = L.okAvatar(persona.avatar) || null;
-    // 「TA 怎麼叫你」是你自己的稱呼，不公開；加入的人會用自己的
-    if (persona.data && persona.data.speech) delete persona.data.speech.callUser;
-    if (persona.data && typeof persona.data.systemExtra === 'string' && chars(d.callUser.trim()).length >= 2) persona.data.systemExtra = persona.data.systemExtra.split(d.callUser.trim()).join('你');
-    L.publish({ name: d.name.trim(), age: d.age, gender: d.gender && d.gender !== '未設定' ? d.gender : '', occupation: d.occupation, tags: d.tags, intro: d.intro,
-      avatar: d.avatar, romance: RT.resolveTrack({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age }) === 'romance', persona: persona })
-      .then(function () { fin('ok'); }, function (e) { fin('fail', (e && e.message ? e.message : '沒有放上去') + '。角色已經建好，只是沒有放進角色庫'); });
+    var later = '角色已經建好，只是還沒公開；之後可以到「角色庫 → 上傳我的角色」再試';
+    if (!L || !K) { fin('fail', '角色庫沒有載入。' + later); return; }
+    var el = K.eligible(ch);
+    if (!el.ok) { fin('fail', el.msg + '。角色已經建好，留在你這裡'); return; }
+    var tr = RT.resolveTrack({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age }) === 'romance' ? 'romance' : 'bond';
+    var rt = K.rate(ch, tr);
+    if (!rt.ok) { fin('fail', rt.msg + '（角色已經建好，留在你這裡當私人角色）'); return; }
+    L.signedIn().then(function (on) {
+      if (!on) { fin('login', '還沒登入，所以這次沒有公開。登入之後到「角色庫 → 上傳我的角色」選 TA 就能公開。'); return; }
+      var acc = L.account() || {}, nick = K.clip(String(acc.nick || acc.login || ''), 20).replace(/@.*$/, '');
+      return api('/api/bootstrap').catch(function () { return null; }).then(function (bt) {
+        var u = (bt && bt.user) || {}, names = [u.name, u.nickname, nick, d.callUser && d.callUser.trim()].filter(Boolean);
+        var pc = K.publicCard(ch, { userNames: names }), dd = pc.card.data || {};
+        var intro = K.clip(dd.tagline || String(dd.persona || '').split(/\n/)[0] || ((dd.occupation ? dd.occupation + '・' : '') + pc.card.name), 200);
+        var seen = {}, tags = [].concat((dd.tags && dd.tags.core) || [], (dd.likes || []).slice(0, 2)).map(function (t) { return K.clip(t, 12); }).filter(function (t) { if (!t || seen[t]) return false; seen[t] = 1; return true; }).slice(0, 5);
+        var fanNote = d.fan ? K.clip(String(d.fanNote || '').trim(), 80) : '';
+        var hits = K.checkText(pc.card, { intro: intro, tags: tags, fanNote: fanNote, credit: nick });
+        if (hits.length) { fin('fail', '「' + hits[0].label + '」' + hits[0].why + '，所以沒有公開。' + later); return; }
+        var src = ch.avatar || d.avatar || '';
+        var avP = src ? K.shrinkAvatar(src, function (x) { return /^\/uploads\//.test(x) ? hostFetch(x) : fetch(/^\//.test(x) ? '..' + x : x); }).catch(function () { return ''; }) : Promise.resolve('');
+        return avP.then(function (av) {
+          var row = {
+            author_name: nick, name: pc.card.name, age: rt.age, gender: K.clip(dd.gender || '', 20), occupation: K.clip(dd.occupation || '', 60),
+            tags: tags, intro: intro, avatar: av || '', romance: rt.track === 'romance', card: pc.card, category: K.guessCategory(ch),
+            fan: !!d.fan, fan_note: fanNote, creator_note: '',
+            rating: { v: 1, track: rt.track, band: rt.band, minorLike: !!rt.minorLike, family: !!rt.family }, family: !!rt.family,
+            decl_own: true, decl_avatar: true, decl_real: true, source_id: ch.id
+          };
+          return L.submit(row, null).then(function (res) { fin(res && res.status === 'approved' ? 'ok' : 'review'); });
+        });
+      });
+    }).catch(function (e) { fin('fail', (e && e.message ? e.message : '沒有公開成功') + '。' + later); });
   }
   function openChat(conv) {
     if (!conv) { toast('找不到這段聊天'); return; }
@@ -1396,6 +1439,7 @@
       case 'vauto': d.voice = 'auto'; d.vsel = null; d.vt = {}; d.voicePreset = ''; saveDraft(); render(); toast('改回 AI 自動匹配了'); break;
       case 'vsvc': saveDraft(true); if (W && W.go) W.go('Voice.html#services', b); break;
       case 'sw': set(f, !get(f)); saveDraft(); render(); break;
+      case 'impsw': if (S.imp && S.imp.parsed) { S.imp.parsed[f] = !S.imp.parsed[f]; render(); } break;
       case 'theme': d.social.theme = v; saveDraft(); render(); break;
       case 'untag': { var L2 = (get(f) || []).slice(); L2.splice(+b.getAttribute('data-i'), 1); set(f, L2); saveDraft(); render(); break; }
       case 'tagadd': { var ti = $('[data-tag="' + f + '"]'); if (ti && !addTag(f, ti.value)) ti.focus(); break; }
@@ -1426,6 +1470,7 @@
   root.addEventListener('input', function (e) {
     var t = e.target;
     if (t.hasAttribute('data-imp')) { if (S.imp) S.imp.text = t.value; return; }
+    if (t.hasAttribute('data-impf')) { if (S.imp && S.imp.parsed) S.imp.parsed[t.getAttribute('data-impf')] = t.value; return; }
     if (t.hasAttribute('data-x')) { if (EXT.input) EXT.input(t, e); return; }
     var f = t.getAttribute('data-f');
     if (!f || !S.d) return;
