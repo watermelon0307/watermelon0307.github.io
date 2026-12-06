@@ -61,7 +61,8 @@
     if (el.__wb) return;
     el.__wb = true; css();
     var size = el.getAttribute('data-wb-size') === 'm' ? 'm' : 's';
-    el.innerHTML = '<div class="wbt-b"></div><div class="wbt-t"><span class="wbt-k" data-no-hans>WEATHER BOTTLE</span><span class="wbt-c"></span><span class="wbt-r"><b class="wbt-n" data-no-hans></b><span class="wbt-s"></span></span><span class="wbt-tip"></span><span class="wbt-u"></span></div>';
+    // 只「加上」瓶子的節點，不清掉 el 原有的子節點：el 是主畫面（React）管理的元素，清掉它的子節點會讓主畫面重畫時出錯（removeChild）
+    var tpl = document.createElement('template'); tpl.innerHTML = '<div class="wbt-b"></div><div class="wbt-t"><span class="wbt-k" data-no-hans>WEATHER BOTTLE</span><span class="wbt-c"></span><span class="wbt-r"><b class="wbt-n" data-no-hans></b><span class="wbt-s"></span></span><span class="wbt-tip"></span><span class="wbt-u"></span></div>'; el.appendChild(tpl.content);
     var q = function (c) { return el.querySelector(c); }, rec = { el: el, size: size, h: null, dead: false, t: { c: q('.wbt-c'), n: q('.wbt-n'), s: q('.wbt-s'), tip: q('.wbt-tip'), u: q('.wbt-u') } };
     live.push(rec);
     loadWB().then(function (WB) { return WB.mount(q('.wbt-b'), { interactive: false, maxTier: 'eco', onView: function (i) { fill(rec, i); } }); }).then(function (h) {

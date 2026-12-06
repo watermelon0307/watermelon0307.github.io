@@ -65,7 +65,7 @@ async function open(o) {
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));
   // 範本裡還沒填值的 {{…}} 會讓瀏覽器抱怨 SVG 屬性（各頁本來就有，和輸入法無關）、被擋掉的請求也會記一筆：這兩種不算
-  p.on('console', (m) => { if (m.type() === 'error' && !/attribute [\w-]+: Expected .*\{\{|Failed to load resource|ERR_INTERNET_DISCONNECTED|ERR_FAILED/.test(m.text())) errs.push('CONSOLE ' + m.text().slice(0, 240)); });
+  p.on('console', (m) => { if (m.type() === 'error' && !/attribute [\w-]+: Expected .*\{\{|Failed to load resource|ERR_INTERNET_DISCONNECTED|ERR_FAILED|blocked by CORS policy/.test(m.text())) errs.push('CONSOLE ' + m.text().slice(0, 240)); });
   const ls = Object.assign({ 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) }, o.ls || {});
   // 只在這個分頁第一次載入時放進去（重新整理不會把使用者後來改的設定蓋回去）
   await p.addInitScript((ls) => { try { if (window.top === window) { if (!sessionStorage.getItem('__seeded')) { for (const k in ls) localStorage.setItem(k, ls[k]); sessionStorage.setItem('__seeded', '1'); } sessionStorage.setItem('warmth.intro.session', '1'); } Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); } catch (e) { /* 略過 */ } }, ls);
