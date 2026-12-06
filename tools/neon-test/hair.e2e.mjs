@@ -30,15 +30,25 @@ let pass = 0, fail = 0;
 const ok = (cond, msg) => { if (cond) { pass++; console.log('  ✓ ' + msg); } else { fail++; console.log('  ✗ ' + msg); } };
 const savePng = (name, dataUrl) => fs.writeFileSync(path.join(OUT, name), Buffer.from(dataUrl.split(',')[1], 'base64'));
 
+// 從原始檔讀出新霓市的 HAIR 陣列（[代號, 名稱, 後髮 path, 前髮 path]），用來比對畫面上的 path
+const HAIR = fs.readFileSync(path.join(ROOT, 'os/NeonCity.dc.html'), 'utf8').split('\n')
+  .filter((l) => /^\s*\['[a-z0-9]+', '[^']+', 'M[^']*', 'M[^']*'\],?\s*$/.test(l) && l.indexOf('HAIR') < 0)
+  .map((l) => Function('return ' + l.trim().replace(/,$/, ''))());
+
+if (HAIR.length < 22 || HAIR[0][0] !== 'short') { console.log('讀不到新霓市 HAIR 陣列'); process.exit(1); }
 const browser = await chromium.launch();
-async function newPage() {
+// 任務指定的市民資料（go:1 → 新霓市會自動開新人生）
+const CITIZEN_GO = { v: 1, go: 1, name: '測試市民', gk: 'f', age: 22, dist: 'alley', car: 'busker', bg: 'warm', start: 'home' };
+// go:0 → 停在標題畫面，才能走「快速建立角色」的捏臉流程
+const CITIZEN_TITLE = { v: 1, name: '測試市民', go: 0 };
+async function newPage(citizen) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   // 只在第一次載入寫入市民資料；重新整理時保留頁面自己存的狀態
-  await ctx.addInitScript(() => {
+  await ctx.addInitScript((c) => {
     try {
-      if (!localStorage.getItem('warmth.neon.citizen')) localStorage.setItem('warmth.neon.citizen', JSON.stringify({ v: 1, name: '測試市民', go: 0 }));
+      if (!localStorage.getItem('warmth.neon.citizen')) localStorage.setItem('warmth.neon.citizen', JSON.stringify(c));
     } catch (e) {}
-  });
+  }, citizen || CITIZEN_TITLE);
   const page = await ctx.newPage();
   await page.route('**/*', (rt) => (rt.request().url().startsWith(BASE) ? rt.continue() : rt.abort()));
   const errs = [];
@@ -198,9 +208,45 @@ console.log('新霓市 NeonCity');
   ok(shots.length === MEN.length, '大頭像 ' + shots.length + ' 款都截到');
   savePng('city-portraits.png', await mosaic(shots, 150, 180, 4));
 
+  // 選一款男生髮型 → 下一步 ×2 → 開始新的人生：存檔要記住索引，畫面上的頭像要用那一款的 path；重新整理後還在
+  const PICK = '半扎小揪揪', idx = HAIR.findIndex((h) => h[1] === PICK);
+  await btn('後髮'); await page.waitForTimeout(80); await btn(PICK);
+  await btn('前髮'); await page.waitForTimeout(80); await btn(PICK);
+  for (let i = 0; i < 2; i++) { await page.waitForTimeout(400); ok(await btn('下一步'), '捏臉「下一步」第 ' + (i + 1) + ' 次'); }
+  await page.waitForTimeout(400);
+  ok(await btn('開始新的人生'), '可以按「開始新的人生」');
+  await page.waitForTimeout(3000);
+  const av = () => page.evaluate(() => { try { return (JSON.parse(localStorage.getItem('warmth.neon.save') || 'null') || {}).av || null; } catch (e) { return null; } });
+  const drawn = () => page.evaluate(([b, f]) => { const ds = [...document.querySelectorAll('svg path')].map((x) => x.getAttribute('d')); return { b: ds.includes(b), f: ds.includes(f) }; }, [HAIR[idx][2], HAIR[idx][3]]);
+  let a1 = await av();
+  ok(a1 && a1.hb === idx && a1.hf === idx, '開新人生後存檔記住「' + PICK + '」（hb=' + (a1 && a1.hb) + '、hf=' + (a1 && a1.hf) + '，應為 ' + idx + '）');
+  let d1 = await drawn();
+  ok(d1.b && d1.f, '遊戲畫面的頭像用的是「' + PICK + '」的後髮與前髮');
+  await page.screenshot({ path: path.join(OUT, 'city-game.png') });
   await page.reload();
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.offsetParent && /^繼續/.test(x.textContent.trim())); if (b) b.click(); });
+  await page.waitForTimeout(2500);
+  a1 = await av(); d1 = await drawn();
+  ok(a1 && a1.hb === idx && a1.hf === idx && d1.b && d1.f, '重新整理後髮型還在（存檔與頭像都是「' + PICK + '」）');
+  await page.screenshot({ path: path.join(OUT, 'city-game-reload.png') });
   ok(errs.length === 0, '新霓市沒有頁面錯誤' + (errs.length ? '：' + errs.slice(0, 3).join('；') : ''));
+  await ctx.close();
+}
+
+/* ---------------- 新霓市：任務指定的市民資料（go:1）自動開局 ---------------- */
+console.log('新霓市 NeonCity（入境市民自動開局）');
+{
+  const { ctx, page, errs } = await newPage(CITIZEN_GO);
+  await page.goto(BASE + '/os/NeonCity.dc.html');
+  // 這個分支還沒有 window.NeonHost，改等存檔出現（新霓市自動開新人生後會寫入 av）
+  await page.waitForFunction(() => window.NeonHost || (() => { try { return !!JSON.parse(localStorage.getItem('warmth.neon.save') || 'null').av; } catch (e) { return false; } })(), null, { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  const hb = await page.evaluate(() => { try { return (JSON.parse(localStorage.getItem('warmth.neon.save') || 'null') || {}).av.hb; } catch (e) { return null; } });
+  ok(typeof hb === 'number' && hb >= 0 && hb < HAIR.length, '自動開局的角色髮型索引在 HAIR 範圍內（' + hb + '）');
+  await page.reload();
+  await page.waitForTimeout(2500);
+  ok(errs.length === 0, '自動開局與重新整理都沒有頁面錯誤' + (errs.length ? '：' + errs.slice(0, 3).join('；') : ''));
   await ctx.close();
 }
 
