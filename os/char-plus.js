@@ -75,9 +75,16 @@
       try { o = JSON.parse(localStorage.getItem(OPEN_KEY) || 'null'); } catch (e) { o = null; }
       if (!o || !o.id || Date.now() - (o.t || 0) > 120000) return;
       try { localStorage.removeItem(OPEN_KEY); } catch (e) { /* 略過 */ }
-      var L = live();
+      var L = live(), tries = 0;
       var go = function () {
-        if (inst.__openConv && !inst.__openConv(o.id)) { flash('聊天室還在準備，稍等一下'); return; }
+        // 剛建立的角色：聊天列表可能還沒拿到這段對話（後端或網路慢）。重新讀幾次再打開，不要一次失敗就停住
+        if (inst.__openConv && !inst.__openConv(o.id)) {
+          tries++;
+          if (tries === 1) flash('聊天室還在準備，稍等一下');
+          if (tries < 8 && L && L.reload) { setTimeout(function () { L.reload().then(go, go); }, 1200); return; }
+          flash('聊天室打不開，請回到聊天列表點 TA 的名字');
+          return;
+        }
         // 從角色設定按「聊天設定」過來：聊天室開好就把聊天設定打開
         if (o.set && inst.__chatSettings) setTimeout(function () { try { inst.__chatSettings(inst.state.who); } catch (e) { /* 略過 */ } }, 450);
       };
