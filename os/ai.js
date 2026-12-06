@@ -463,7 +463,7 @@
     var h = '<div class="ed-bar"><button type="button" class="pill" data-act="ed-back" aria-label="' + (ed.step === 2 && !ed.editId ? '回到選服務商' : '取消') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>' + (ed.step === 2 && !ed.editId ? '返回' : '取消') + '</button><h2 id="ed-title" tabindex="-1">' + (ed.editId ? '修改 AI 服務' : (ed.step === 1 ? '選一家 AI' : '設定 ' + esc(ed.p.name))) + '</h2><span class="bar-gap" aria-hidden="true"></span></div><div class="ed-body">';
     if (ed.step === 1) {
       h += '<p class="lead">每家的價格、中文表現和內容規範都不一樣；之後隨時可以再加一家或換掉。</p><div class="pgrid">';
-      CAT.forEach(function (p) { if (p.hidden) return; h += '<button type="button" class="pcard" data-act="choose" data-p="' + p.id + '">' + tile(p, true) + '<span><b>' + esc(p.name) + '</b><span>' + esc(p.sub) + '</span></span></button>'; });
+      CAT.forEach(function (p) { if (p.hidden) return; if (OFFICIAL && OFFICIAL.v1 && p.id !== 'warmth') return; h += '<button type="button" class="pcard" data-act="choose" data-p="' + p.id + '">' + tile(p, true) + '<span><b>' + esc(p.name) + '</b><span>' + esc(p.sub) + '</span></span></button>'; });
       h += '</div>';
     } else {
       var p = ed.p, subs = subsOf(p), e = curEp();

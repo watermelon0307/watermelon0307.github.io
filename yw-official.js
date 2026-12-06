@@ -74,10 +74,7 @@
     h['delete']('xi-api-key');
     return { url: BASE + '/el/' + input.slice(EL.length), init: Object.assign({}, init, { headers: h }) };
   }
-  function voiceOn() { return !!(BASE && storedToken() && state.ready && state.ready.voice && state.quota && state.quota.tier && state.quota.tier !== 'free'); }
-  // 官方語音只給會員：登入後先查一次方案，之後每 10 分鐘更新；非會員靜靜地用瀏覽器內建語音
-  setTimeout(function () { if (storedToken()) quota(true).catch(function () {}); }, 3000);
-  setInterval(function () { if (storedToken()) quota(true).catch(function () {}); }, 600000);
+  function voiceOn() { return false; }   // 官方語音不開放：聲音由大家自己在「聲音與通話」填 ElevenLabs 金鑰
   window.fetch = function (input, init) {
     var elo = elOfficial(input, init);
     if (elo) { input = elo.url; init = elo.init; }
