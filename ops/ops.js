@@ -1,7 +1,12 @@
-/* 餘溫營運後台（/ops/，不在 App 裡、不會被搜尋引擎收錄）
+/* 餘溫 WARMTH｜官方營運管理後台 WARMTH ADMIN CONSOLE（/ops/，不在 App 裡、不會被搜尋引擎收錄）
  * 用管理金鑰（Supabase Secrets 的 WARMTH_ADMIN_TOKEN）登入；金鑰只存在這個分頁（sessionStorage），關掉就忘記。
  *
- * 版面（2026-12 改版：站長一眼看懂現況）
+ * 版面 v2（2026-12）：左邊欄 13 個中心（ops-pages.js 的 GROUPS），窄螢幕（iPad 直拿、手機）收成抽屜；網址 #頁面 可以直接打開某一頁。
+ *   原本的十個分區照舊在這個檔案，搬到對應的中心：總覽→營運中心／數據總覽、訪客→營運中心／訪客分析、聊天監控→營運中心／即時監控、
+ *   試算工具→營運中心／成本分析、帳號與會員→使用者中心／帳號管理、角色審核→角色管理中心、收款與訂單→財務中心／訂單、
+ *   贈送、公告→營銷中心、使用者回報→客服中心／問題回報。頁面代號沒變（#home、#visits、#money…），舊的書籤照樣打得開。
+ *   新加的頁面在 ops/ops-pages.js（OpsPages）：有後端資料的讀真的資料，還沒接上的照實寫「規劃中」與需要什麼（docs/ops-v2-backend.md）。
+ * 原本的十個分區
  *   總覽        今天的重點（完整句子）、等你處理的事（可以點過去）、訪客／收入／帳號的數字（每個都寫單位、期間、跟前一段比）、系統狀態
  *   訪客        ops/visits.js
  *   收款與訂單  等你核對的付款、全部訂單、收款碼、創作者商城（ops/finance.js 的營業總覽與手續費率）
@@ -24,20 +29,27 @@
   var view = document.getElementById('opview'), toastEl = document.getElementById('optoast');
   var TOKEN = sessionStorage.getItem('warmth.ops.token') || '';
   var TIMEOUT = 15000;   // 讀取最多等這麼久（毫秒）
-  var NAV = [['home', '總覽'], ['visits', '訪客'], ['money', '收款與訂單'], ['people', '帳號與會員'], ['gift', '贈送'], ['feedback', '使用者回報'], ['chat', '聊天監控'], ['lib', '角色審核'], ['notice', '公告'], ['tools', '試算工具']];
+  var P = window.OpsPages;
+  var NAV = [];   // [代號, 左邊欄的名字]：全部的頁面，照左邊欄的順序
+  P.groups.forEach(function (g) { g.p.forEach(function (x) { NAV.push(x); }); });
+  function known(t) { return NAV.some(function (n) { return n[0] === t; }); }
+  // 網址的 #頁面：直接用頁面代號；幾個好記的別名也接受
+  var ALIAS = { overview: 'home', dashboard: 'home', orders: 'money', accounts: 'people', members: 'people', review: 'lib', monitor: 'chat', notices: 'notice', calc: 'tools' };
+  function fromHash() { var h = ''; try { h = decodeURIComponent(String(location.hash || '').replace(/^#\/?/, '')).trim(); } catch (e) { return ''; } if (!h) return ''; h = ALIAS[h] || h; return known(h) ? h : ''; }
   var INTRO = {
     visits: '有多少人打開餘溫、從哪裡來、都看哪幾頁。一位訪客＝一台裝置，跟有沒有註冊帳號無關。',
     money: '使用者付的錢：等你核對的付款、所有訂單、你的收款碼。金額都是人民幣。',
     people: '註冊了多少帳號、有多少付費會員；也可以從這裡送會員、虹幣或素材給某個帳號。',
     feedback: '使用者從 App 的「錯誤回報與建議」送來的訊息。回覆之後，對方在「我的回報」看得到。',
     gift: '送虹幣、會員或日卡給使用者。對方下次打開餘溫會看到禮物卡，按「收下」才入帳，每份只能領一次。都是 App 裡的權益，不能換成現金。',
-    chat: '使用者跟角色的聊天。為了安全與客服才看；只顯示使用者代號，不顯示信箱或手機。每次打開一段對話都會記下是誰、什麼時候、看了哪一段。',
+    chat: '使用者跟角色的聊天。為了安全與客服才看；只顯示使用者代號，不顯示信箱或手機。查看要不要留存取紀錄，在「安全與權限 → 操作日誌」切換。',
     lib: '玩家上傳到角色庫的角色。大部分會自動上架；戀愛向、像未成年、二創的要你看過才上架。',
     notice: '發公告、活動、維護通知。使用者下次登入餘溫時會跳出來。',
-    tools: '自己填數字算算看。只在這個畫面計算，不會讀也不會改站上的任何資料。'
+    tools: '自己填數字算算看：會員方案划不划算、創作者商城分潤。只在這個畫面計算，不會讀也不會改站上的任何資料。AI 實際花了多少錢：後端還沒有記錄（見數據總覽的「今日 AI 成本」）。'
   };
-  var S = { tab: 'home', msub: 'review', tsub: 'member', ost: '', fst: 'new', libn: 0 };
-  try { var keep = sessionStorage.getItem('warmth.ops.tab'); if (keep && NAV.some(function (n) { return n[0] === keep; })) S.tab = keep; } catch (e) { /* 沒有就從總覽開始 */ }
+  var S = { tab: 'home', msub: 'review', tsub: 'member', ost: '', fst: 'new', libn: 0, open: {}, drawer: false };
+  try { var keep = sessionStorage.getItem('warmth.ops.tab'); if (keep && known(keep)) S.tab = keep; S.open = JSON.parse(sessionStorage.getItem('warmth.ops.groups') || '{}') || {}; } catch (e) { /* 沒有就從總覽開始 */ }
+  if (fromHash()) S.tab = fromHash();
   // 總覽用的四份資料：每份各自記「讀取中／讀到了／失敗的原因」
   var D = { ping: null, stats: src(), visits: src(), lib: src(), paid: src(), at: 0 };
   function src() { return { v: null, err: null, wait: false }; }
@@ -114,7 +126,7 @@
 
   // ---------- 登入 ----------
   function login(e) {
-    document.querySelector('[data-o="logout"]').hidden = true; document.getElementById('opfresh').hidden = true;
+    document.querySelector('[data-o="logout"]').hidden = true; document.getElementById('opfresh').hidden = true; document.getElementById('opmenu').hidden = true; document.body.classList.remove('op-in-app');
     var x = e ? explain(e) : null;
     view.innerHTML = '<section class="op-card"><h1 class="op-h1">先輸入管理金鑰</h1><p>這是只有站長看得到的後台。金鑰就是當初在後端（Supabase）設定的那串管理密碼（設定名稱叫 WARMTH_ADMIN_TOKEN）。金鑰只留在這個分頁，關掉分頁就會忘記。</p>' +
       (BASE ? '' : '<p class="op-warn" role="alert">這個網站還沒設定後端位址，請先打開下面的「進階：後端位址」填上。</p>') +
@@ -132,33 +144,63 @@
     api('/admin/ping').then(function (r) { sessionStorage.setItem('warmth.ops.token', TOKEN); D.ping = r; home(); }, function (e) { TOKEN = ''; login(e); var t = document.getElementById('optok'); if (t) t.focus(); });
   }
 
-  // ---------- 登入後的框架：上面是分區，下面是內容 ----------
+  // ---------- 登入後的框架：左邊欄（13 個中心）＋右邊內容；窄螢幕左邊欄收成抽屜 ----------
+  function groupOf(t) { return (P.page[t] || {}).g || P.groups[0]; }
   function home() {
-    document.querySelector('[data-o="logout"]').hidden = false; document.getElementById('opfresh').hidden = false;
-    view.innerHTML = '<nav class="op-nav" id="opnav" aria-label="後台分區">' + NAV.map(function (t) { return '<button type="button" data-o="tab" data-t="' + t[0] + '"><span>' + t[1] + '</span><i hidden></i></button>'; }).join('') + '</nav><div id="optab"></div>';
+    document.querySelector('[data-o="logout"]').hidden = false; document.getElementById('opfresh').hidden = false; document.getElementById('opmenu').hidden = false; document.body.classList.add('op-in-app');
+    S.open[groupOf(S.tab).id] = true;
+    view.innerHTML = '<div class="op-shell"><aside class="op-side" id="opside" aria-label="後台選單"><nav class="op-nav" id="opnav" aria-label="後台分區">' + P.groups.map(function (g) {
+      return '<div class="op-g" data-g="' + g.id + '"><button type="button" class="op-gh" data-o="grp" data-g="' + g.id + '" aria-expanded="false" aria-controls="opg-' + g.id + '"><span>' + g.n + '</span><i class="op-gn" hidden></i><em aria-hidden="true">›</em></button>' +
+        '<div class="op-gl" id="opg-' + g.id + '">' + g.p.map(function (t) { var plan = P.planned.indexOf(t[0]) >= 0; return '<button type="button" data-o="tab" data-t="' + t[0] + '"' + (plan ? ' class="plan"' : '') + '><span>' + t[1] + '</span>' + (plan ? '<small>規劃中</small>' : '') + '<i hidden></i></button>'; }).join('') + '</div></div>';
+    }).join('') + '</nav></aside><div class="op-scrim" data-o="menu-x" aria-hidden="true"></div><div class="op-main" id="optab"></div></div>';
     nav(); loadAll(); show();
   }
   // 只改標記，不重畫按鈕：用鍵盤切分區時焦點不會跑掉
   function nav() {
     var el = document.getElementById('opnav'); if (!el) return;
     var s = D.stats.v || {}, n = { money: s.review || 0, feedback: s.feedback_new || 0, lib: S.libn || 0 };
-    Array.prototype.forEach.call(el.children, function (b) {
+    Array.prototype.forEach.call(el.querySelectorAll('[data-o="tab"]'), function (b) {
       var t = b.getAttribute('data-t'), i = b.querySelector('i'), c = n[t] || 0, name = (NAV.filter(function (x) { return x[0] === t; })[0] || [])[1];
       if (S.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
       i.hidden = !c; i.textContent = c || '';
-      b.setAttribute('aria-label', name + (c ? '，有 ' + c + ' 件等你處理' : ''));
+      b.setAttribute('aria-label', name + (P.planned.indexOf(t) >= 0 ? '（規劃中）' : '') + (c ? '，有 ' + c + ' 件等你處理' : ''));
+    });
+    P.groups.forEach(function (g) {
+      var gb = el.querySelector('.op-g[data-g="' + g.id + '"]'); if (!gb) return;
+      var open = !!S.open[g.id], h = gb.querySelector('.op-gh'), gi = h.querySelector('i'), sum = g.p.reduce(function (a, x) { return a + (n[x[0]] || 0); }, 0);
+      h.setAttribute('aria-expanded', String(open)); gb.querySelector('.op-gl').hidden = !open;
+      gb.classList.toggle('cur', groupOf(S.tab).id === g.id);
+      gi.hidden = !sum || open; gi.textContent = sum || '';
+      h.setAttribute('aria-label', g.n + (sum ? '，有 ' + sum + ' 件等你處理' : ''));
     });
   }
-  function go(tab, sub) {
-    S.tab = tab; if (tab === 'money' && sub) S.msub = sub; if (tab === 'tools' && sub) S.tsub = sub;
-    try { sessionStorage.setItem('warmth.ops.tab', tab); } catch (e) { /* 存不了就算了 */ }
-    nav(); show(); window.scrollTo(0, 0);
+  function saveOpen() { try { sessionStorage.setItem('warmth.ops.groups', JSON.stringify(S.open)); } catch (e) { /* 存不了就算了 */ } }
+  function drawer(on) {
+    S.drawer = on; document.body.classList.toggle('op-drawer', on);
+    var m = document.getElementById('opmenu'); if (m) m.setAttribute('aria-expanded', String(on));
+    if (on) { var c = document.querySelector('#opnav [aria-current="page"]') || document.querySelector('#opnav button'); if (c) c.focus(); }
   }
-  function head(t) { var n = NAV.filter(function (x) { return x[0] === t; })[0]; return '<header class="op-sec"><h1 class="op-h1">' + n[1] + '</h1><p>' + INTRO[t] + '</p></header>'; }
+  function go(tab, sub) {
+    if (!known(tab)) tab = 'home';
+    S.tab = tab; if (tab === 'money' && sub) S.msub = sub; if (tab === 'tools' && sub) S.tsub = sub;
+    S.open[groupOf(tab).id] = true; saveOpen();
+    try { sessionStorage.setItem('warmth.ops.tab', tab); } catch (e) { /* 存不了就算了 */ }
+    if (String(location.hash).replace(/^#\/?/, '') !== tab) { try { window.history.replaceState(null, '', '#' + tab); } catch (e) { /* 沒關係 */ } }
+    var wasDrawer = S.drawer; if (S.drawer) drawer(false);
+    nav(); show(); window.scrollTo(0, 0);
+    if (wasDrawer) { var h = view.querySelector('#optab .op-h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus(); } }
+  }
+  function head(t) { var p = P.page[t]; return '<header class="op-sec"><p class="op-crumb">' + p.g.n + ' ›</p><h1 class="op-h1">' + (P.title[t] || p.n) + '</h1><p>' + INTRO[t] + '</p></header>'; }
+  // 給 ops-pages.js 的工具
+  function pageHooks() {
+    return { api: api, esc: esc, nf: nf, when: when, toast: toast, oops: oops, D: D, base: function () { return BASE; }, go: go, uiHooks: uiHooks, redraw: function () { if (S.tab === 'home') drawHome(); },
+      finance: function (el, subs) { if (window.WarmthOpsFinance) window.WarmthOpsFinance.render(el, api, { subs: subs }); else el.innerHTML = emptyHtml('這一頁沒有載入', '重新整理網頁試試。'); } };
+  }
   function show() {
     var t = S.tab, box = tabBox(); if (!box) return;
     box.onclick = null;
     if (t !== 'chat' && window.OpsMonitor) window.OpsMonitor.stop();   // 離開聊天監控：停止自動更新
+    P.stop();
     if (t === 'home') drawHome();
     else if (t === 'visits') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.WarmthOpsVisits) window.WarmthOpsVisits.render(document.getElementById('opsub'), api); else box.innerHTML += emptyHtml('訪客這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'money') money();
@@ -168,7 +210,8 @@
     else if (t === 'gift') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsGift) window.OpsGift.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('贈送這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'chat') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsMonitor) window.OpsMonitor.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('聊天監控這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'notice') notices();
-    else tools(true);
+    else if (t === 'tools') tools(true);
+    else P.render(t, box, pageHooks());
   }
   function uiHooks() { return { api: api, toast: toast, esc: esc, when: when, oops: oops, nf: nf, tiers: TIERS }; }
   function libCount(c) { if (c) { D.lib.v = c; D.lib.err = null; S.libn = (c.pending || 0) + (c.reported || 0); nav(); if (S.tab === 'home') drawHome(); } }
@@ -181,6 +224,7 @@
   }
   function loadAll() {
     pull('stats', '/admin/stats'); pull('visits', '/admin/visits?days=30'); pull('lib', '/admin/lib/counts'); pull('paid', '/admin/orders?status=paid&limit=200');
+    P.checkServices(pageHooks());
     if (!D.ping) api('/admin/ping').then(function (r) { D.ping = r; if (S.tab === 'home') drawHome(); }, function () { /* 系統狀態那一格會寫讀不到 */ });
     fresh();
   }
@@ -284,8 +328,8 @@
     // 4. 有沒有東西壞掉
     lines.push(['系統', broken.length ? '<b>有 ' + broken.length + ' 項資料讀不到</b>：' + broken.map(function (x) { return x[1].replace(/（.*）/, ''); }).join('、') + '。處理方式寫在下面「系統狀態」。' : waiting ? '正在檢查各項資料…' : '各項資料都讀得到，沒有發現東西壞掉。', null, broken.length > 0]);
 
-    box.innerHTML =
-      '<section class="op-card op-today" aria-labelledby="optoday"><header class="op-sec"><h1 class="op-h1" id="optoday">今天的重點</h1><p>' + Number(dp[1]) + ' 月 ' + Number(dp[2]) + ' 日（台北時間）· ' + (D.at ? '資料更新於 ' + hm(D.at) : '讀取中') + ' · 不會自己更新，要看最新的請按右上角「重新整理」</p></header>' +
+    box.innerHTML = P.homeTop(pageHooks()) +
+      '<section class="op-card op-today" aria-labelledby="optoday"><header class="op-sec"><h2 class="op-h2 op-today-h" id="optoday">今天的重點</h2><p>' + Number(dp[1]) + ' 月 ' + Number(dp[2]) + ' 日（台北時間）· ' + (D.at ? '資料更新於 ' + hm(D.at) : '讀取中') + ' · 不會自己更新，要看最新的請按右上角「重新整理」</p></header>' +
       '<h2 class="op-h2">等你處理的事</h2>' +
       (td.length ? '<ul class="op-todo">' + td.map(function (t) { return '<li><button type="button" data-o="goto" data-t="' + t.tab + '"' + (t.sub ? ' data-s="' + t.sub + '"' : '') + (t.lib ? ' data-l="' + t.lib + '"' : '') + '><i>' + t.n + '</i><span><b>' + (t.n === '!' ? '' : t.n + ' ') + t.text + '</b><small>' + t.hint + '</small></span><em>去處理 →</em></button></li>'; }).join('') + '</ul>'
         : '<p class="op-calm">' + (st.wait || D.lib.wait ? '正在看有沒有等你處理的事…' : (st.err || D.lib.err) ? '有些資料讀不到，沒辦法確定有沒有等你處理的事（看下面「系統狀態」）。' : '✓ 現在沒有等你處理的事：沒有待核對的付款、沒有新回報、沒有待審核或被檢舉的角色。') + '</p>') +
@@ -306,9 +350,9 @@
     if (pay) {
       var on = [], off = [];
       [['alipay', '支付寶官方'], ['wechat', '微信支付官方'], ['stripe', '信用卡'], ['tipAlipay', '支付寶收款碼'], ['tipWechat', '微信收款碼']].forEach(function (p) { (pay[p[0]] ? on : off).push(p[1]); });
-      rows.push([on.length ? 'ok' : 'bad', '收款方式', on.length ? '開著的：' + on.join('、') + (off.length ? '。還沒開的：' + off.join('、') : '') + '。' : '<b>一個都沒開</b>，使用者付不了錢。到「收款與訂單 → 收款碼」上傳你的收款碼就能開始收。']);
+      rows.push([on.length ? 'ok' : 'bad', '收款方式', on.length ? '開著的：' + on.join('、') + (off.length ? '。還沒開的：' + off.join('、') : '') + '。' : '<b>一個都沒開</b>，使用者付不了錢。到「財務中心 → 訂單 → 你的收款碼」上傳你的收款碼就能開始收。']);
     } else rows.push(['wait', '收款方式', '後端沒有回報開了哪些收款方式。']);
-    rows.push(['info', '創作者商城', '還沒接真的付款，所以不會有成交資料（在「收款與訂單 → 創作者商城」）。']);
+    rows.push(['info', '創作者商城', '還沒接真的付款，所以不會有成交資料（在「財務中心 → 創作者分潤」）。']);
     var ICON = { ok: '✓', bad: '✕', wait: '…', info: 'i' }, WORD = { ok: '正常', bad: '有問題', wait: '等待中', info: '說明' };
     return '<section class="op-card op-health"><h2 class="op-h2">系統狀態<small>後台的每一份資料現在讀不讀得到</small></h2><ul>' + rows.map(function (r) {
       return '<li class="' + r[0] + '" data-health="' + r[0] + '"><i aria-hidden="true">' + ICON[r[0]] + '</i><div><b>' + r[1] + '<span>' + WORD[r[0]] + '</span></b><p>' + r[2] + '</p>' + (r[3] ? '<button type="button" class="op-btn" data-o="repull" data-k="' + r[3] + '">再試一次</button>' : '') + '</div></li>';
@@ -502,7 +546,7 @@
     });
   }
 
-  function logout(e) { if (window.OpsMonitor) window.OpsMonitor.stop(true); TOKEN = ''; D.ping = null; D.at = 0; ['stats', 'visits', 'lib', 'paid'].forEach(function (k) { D[k] = src(); }); S.libn = 0; sessionStorage.removeItem('warmth.ops.token'); login(e); }
+  function logout(e) { if (window.OpsMonitor) window.OpsMonitor.stop(true); P.reset(); drawer(false); TOKEN = ''; D.ping = null; D.at = 0; ['stats', 'visits', 'lib', 'paid'].forEach(function (k) { D[k] = src(); }); S.libn = 0; sessionStorage.removeItem('warmth.ops.token'); login(e); }
   document.getElementById('op').addEventListener('click', function (e) {
     var b = e.target.closest('[data-o]'); if (!b) return;
     var a = b.getAttribute('data-o');
@@ -514,6 +558,10 @@
     else if (a === 'reload') show();
     else if (a === 'repull') { var sk = SRC.filter(function (x) { return x[0] === b.getAttribute('data-k'); })[0]; if (sk) { pull(sk[0], sk[2]); if (S.tab === 'home') drawHome(); } }
     else if (a === 'tab') go(b.getAttribute('data-t'));
+    else if (a === 'grp') { var gid = b.getAttribute('data-g'); S.open[gid] = !S.open[gid]; saveOpen(); nav(); }
+    else if (a === 'menu') drawer(!S.drawer);
+    else if (a === 'menu-x') { drawer(false); var mb = document.getElementById('opmenu'); if (mb) mb.focus(); }
+    else if (P.click(a, b)) { /* 新頁面（ops-pages.js） */ }
     else if (a === 'goto') { var lt = b.getAttribute('data-l'); if (lt && window.OpsLib && window.OpsLib.open) window.OpsLib.open(lt); go(b.getAttribute('data-t'), b.getAttribute('data-s')); var h = view.querySelector('#optab .op-h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus(); } }
     else if (a === 'msub') { S.msub = b.getAttribute('data-k'); money(); refocus('[data-o="msub"][data-k="' + S.msub + '"]'); }
     else if (a === 'tsub') { S.tsub = b.getAttribute('data-k'); tools(tabBox().getAttribute('data-logged') !== '0'); refocus('[data-o="tsub"][data-k="' + S.tsub + '"]'); }
@@ -553,6 +601,9 @@
       saveNotices('更新了');
     }
   });
+
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.drawer) { drawer(false); var mb = document.getElementById('opmenu'); if (mb) mb.focus(); } });
+  window.addEventListener('hashchange', function () { var t = fromHash(); if (t && t !== S.tab && document.getElementById('opnav')) go(t); });
 
   // ---------- 一打開 ----------
   if (!TOKEN) { login(); return; }

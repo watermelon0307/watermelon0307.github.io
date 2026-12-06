@@ -3,9 +3,12 @@
    用法（在專案根目錄）
      node tools/ops-test/ops.e2e.mjs                 全部跑一次（手機 390 寬、電腦 1280 寬）
      node tools/ops-test/ops.e2e.mjs --shots 資料夾   順便把每個畫面存成截圖
+     node tools/ops-test/ops.e2e.mjs --widths 820,1440   換寬度跑（iPad 直拿 820×1180、桌機 1440×900）
    做的事：自己開一個只送本專案檔案的本機伺服器，後端的請求全部攔下來、照「狀態」回假的回應：
      沒登入、沒設定後端位址、金鑰不對、連不上、讀取太久（逾時）、後端出錯、後端還沒有這個功能、沒有資料、有資料。
    假資料只在這個測試檔裡；ops/ 的程式裡沒有任何假資料。測試用的金鑰是一串固定的假字，不是真的金鑰。
+   v2（WARMTH ADMIN CONSOLE）：左邊欄 13 個中心、窄螢幕是抽屜（navTo 會先打開抽屜、展開那一個中心再點）；新頁面都開一次（真資料的頁面檢查內容、規劃中的頁面檢查照實寫「還沒接上後端」）；
+     聊天查看存取紀錄的開關（/admin/chat/audit：開著要填名字、關著不用；後端沒有這個開關時照舊要填名字）。
    檢查：每一區都開得起來、沒有沒接住的程式錯誤、狀態的說明文字有出現、讀取一定會停（15 秒逾時）、
          畫面不會比螢幕寬、能按的東西至少 44px 高、鍵盤可以操作、畫面上沒有程式用語、金鑰不會出現在畫面上。
    需要 Playwright（Chromium）：本機沒有的話 npm i --no-save playwright && npx playwright install chromium。 */
@@ -19,6 +22,8 @@ const ROOT = resolve(HERE, '../..');
 const argv = process.argv.slice(2);
 const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : ''; };
 const SHOTS = opt('--shots') ? resolve(opt('--shots')) : '';
+const WIDTHS = opt('--widths') ? opt('--widths').split(',').map(Number).filter((n) => n > 0) : [390, 1280];   // 例如 --widths 820,1440（iPad 直拿、桌機）
+const HEIGHT = { 390: 844, 820: 1180, 1180: 820, 1440: 900 };
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const FAKE_KEY = 'test-only-not-a-real-key-0000000000';   // 假的，只用來讓畫面以為登入過
@@ -98,7 +103,21 @@ function visits(u, zero) {
     platforms: zero ? [] : [{ k: 'web', n: 201 }, { k: 'pwa', n: 64 }, { k: 'android', n: 38 }, { k: 'ios', n: 8 }], refs: zero ? [] : [{ k: 'threads.net', n: 41 }, { k: 'google.com', n: 12 }],
     pages: zero ? [] : [{ k: 'app', n: 812 }, { k: 'Main', n: 640 }, { k: 'Messages', n: 233 }, { k: 'NeonCity', n: 120 }, { k: 'Library', n: 77 }, { k: 'intro', n: 60 }] };
 }
+const TIERS = [['free', '初見', 'FREE', 50, 0, 0, 0, 0], ['lite', '晨曦', 'LITE', 100, 3.9, 20, 58, 218], ['plus', '微光', 'PLUS', 250, 8.9, 48, 138, 518], ['premium', '星語', 'PREMIUM', 500, 15.9, 98, 278, 1058], ['pro', '星環', 'PRO', 1000, 25.9, 168, 478, 1818], ['infinity', '無垠', 'INFINITY', 2000, 39.9, 298, 848, 3218]];
+const PLANS = {
+  rate: 500,
+  plans: TIERS.map(([id, name, en, chat, day, month, quarter, year], i) => ({ id, name, en, rank: i, day, month, quarter, year, coins: 0, limits: { chat, adv: [0, 2, 5, 15, 30, 60][i], multi: 3, memory: 2, proactive: [1, 1, 3, 5, 10, 20][i], social: 3, other: Math.max(40, chat * 2), voice: 0, image: 0, ownApi: i >= 4, noAds: i >= 1 } })),
+  packs: [[6, 0, false], [30, 0, true], [68, 5, true], [98, 6, true]].map(([cny, pct, first]) => ({ sku: 'c' + cny, cny, coins: cny * 500, pct, bonus: Math.round(cny * 500 * pct / 100), first })),
+  lenCost: [[300, 1], [600, 2], [1000, 3]], coinPerReply: { minimal: 30, short: 50 },
+  lens: [{ id: 'minimal', name: '極簡模式', min: 1, max: 50, rc: 30 }, { id: 'short', name: '簡短模式', min: 51, max: 150, rc: 50 }],
+  qpacks: [{ sku: 'q50', n: 50, rc: 1500, name: '輕量補充包' }],
+  shop: [{ id: 'desk', name: '桌面主題', en: 'WARMTH OS', preview: '免費預覽' }, { id: 'brush', name: '繪畫筆刷', en: 'BRUSH STUDIO', preview: '試用 24 小時' }],
+  items: [{ sku: 'desk-dawn', cat: 'desk', name: '晨霧桌面', en: 'Dawn Mist', price: 6, desc: '基礎桌面主題' }, { sku: 'brush-pastel', cat: 'brush', name: '粉彩', en: 'Soft Pastel', price: 6, desc: '粉粉的顏料' }],
+  welcome: 18000, welcomeGift: { title: 'HELLO WARMTH · 新人見面禮', coins: 18000, chats: 30, voiceSec: 60, videoSec: 60, badge: 'badge-hello' },
+};
 const DATA = {
+  '': () => ({ ok: true, ready: true, adv: false, v: 6 }),
+  '/plans': () => PLANS,
   '/admin/ping': () => ({ ok: true, v: 6, pay: { alipay: false, wechat: false, stripe: false, tipAlipay: true, tipWechat: true } }),
   '/admin/stats': () => ({ users: 214, members: { lite: 6, plus: 3, premium: 1 }, passes: 2, revenue_today: 68, revenue_30d: 1240, review: 2, pending: 1, feedback_new: 3, coins: 182400 }),
   '/admin/visits': (u) => visits(u, false),
@@ -110,7 +129,7 @@ const DATA = {
   '/admin/tip': () => ({ tip: { name: '餘溫工作室' } }),
   '/admin/chats': (u) => { const f = u.searchParams.get('filter'), q = u.searchParams.get('q'); let l = f === 'flagged' ? CHATS.filter((c) => c.flags) : f === 'reported' ? CHATS.filter((c) => c.reported_at) : CHATS; if (q) l = l.filter((c) => c.char_name.includes(q) || q === '不想活').map((c) => ({ ...c, hits: 1 })); return { list: l }; },
   '/admin/chats/counts': () => ({ all: 2, active: 2, flagged: 1, reported: 1 }),
-  '/admin/chat': (u) => ({ conv: CHATS.find((c) => String(c.id) === u.searchParams.get('id')) || CHATS[0], messages: Number(u.searchParams.get('after')) > 0 ? (Number(u.searchParams.get('after')) < 104 ? [NEWMSG] : []) : MSGS, logged: 9 }),
+  '/admin/chat': (u, st) => ({ audit: st.audit, logged: st.audit ? 9 : null, conv: CHATS.find((c) => String(c.id) === u.searchParams.get('id')) || CHATS[0], messages: Number(u.searchParams.get('after')) > 0 ? (Number(u.searchParams.get('after')) < 104 ? [NEWMSG] : []) : MSGS }),
   '/admin/chat/log': () => ({ list: LOG }),
   '/admin/gifts': () => ({ list: GIFTS }),
 };
@@ -120,16 +139,18 @@ const EMPTY = {
   '/admin/visits': (u) => visits(u, true),
   '/admin/orders': () => ({ list: [] }), '/admin/feedback': () => ({ list: [] }), '/admin/lib/counts': () => ({ pending: 0, approved: 0, rejected: 0, hidden: 0, reported: 0 }), '/admin/lib': () => ({ list: [] }), '/admin/notices': () => ({ list: [] }), '/admin/tip': () => ({ tip: null }),
   '/admin/chats': () => ({ list: [] }), '/admin/chats/counts': () => ({ all: 0, active: 0, flagged: 0, reported: 0 }), '/admin/chat/log': () => ({ list: [] }), '/admin/gifts': () => ({ list: [] }),
+  '': () => ({ ok: true, ready: false, adv: false, v: 6 }), '/plans': () => PLANS,
+  // 沒有 /admin/chat/audit：當作後端還沒部署這個開關（要照舊填名字）
 };
 const J = (route, status, body) => route.fulfill({ status, contentType: 'application/json; charset=utf-8', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
 
 /* ---------- 開一個分頁：mode 決定後端怎麼回 ---------- */
 let BR, BASE;
 async function open(o) {
-  const ctx = await BR.newContext({ viewport: { width: o.w, height: o.w < 500 ? 844 : 800 }, deviceScaleFactor: 1, locale: 'zh-TW', timezoneId: 'Asia/Taipei', hasTouch: o.w < 500 });
+  const ctx = await BR.newContext({ viewport: { width: o.w, height: HEIGHT[o.w] || 800 }, deviceScaleFactor: 1, locale: 'zh-TW', timezoneId: 'Asia/Taipei', hasTouch: o.w < 500 });
   const p = await ctx.newPage(), errs = [], calls = [], reqs = [];
   p.on('pageerror', (e) => errs.push(String(e.message).slice(0, 240)));
-  const state = { mode: o.mode };
+  const state = { mode: o.mode, audit: o.audit === undefined ? true : o.audit };
   if (o.logged) await p.addInitScript((k) => { if (!sessionStorage.getItem('__seeded')) { sessionStorage.setItem('warmth.ops.token', k); sessionStorage.setItem('__seeded', '1'); } }, FAKE_KEY);
   if (o.nobase) await p.addInitScript(() => { Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); });
   if (o.clock) await p.clock.install();
@@ -142,11 +163,13 @@ async function open(o) {
     if (m === 'hang') return;   // 永遠不回：測逾時
     if (m === '403') return J(route, 403, { error: '管理員代碼不對' });
     if (m === 'html') return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>x</title>' });
+    if (path.startsWith('/functions/v1/')) return J(route, 200, { ok: true, v: 3 });   // 其他後端服務（版本管理、MCP）
     if (path === '/admin/ping' && m !== 'empty') return J(route, 200, DATA[path]());
+    if (path === '/admin/chat/audit' && m === 'data') { if (req.method() === 'POST') state.audit = !!JSON.parse(req.postData() || '{}').on; return J(route, 200, { on: state.audit }); }
     if (m === '500') return J(route, 500, { error: { message: '後端出錯了，這句沒有扣點', type: 'server', code: 'server' } });
     if (m === '404') return J(route, 404, { error: '沒有這個管理功能' });
     if (m === 'visits-missing' && path === '/admin/visits') return J(route, 500, { error: { message: 'Could not find the function public.warmth_admin_visits(p_days) in the schema cache', code: 'server' } });
-    if (path === '/admin/chat' && !req.headers()['x-admin-name'] && !['500', '404'].includes(m)) return J(route, 400, { error: '要先填你的名字：每次查看對話都會記下是誰', code: 'CHAT_WHO' });
+    if (path === '/admin/chat' && state.audit !== false && !req.headers()['x-admin-name'] && !['500', '404'].includes(m)) return J(route, 400, { error: '要先填你的名字：每次查看對話都會記下是誰', code: 'CHAT_WHO' });
     if (m === 'lib-missing' && path.startsWith('/admin/lib')) return J(route, 503, { error: '社群角色庫還沒開通：要先套用 20261215_warmth_community_library.sql（後端部署 → apply）', code: 'not_ready' });
     if (req.method() === 'POST') {
       if (path === '/admin/grant') return J(route, 404, { error: '找不到這個帳號' });
@@ -157,10 +180,10 @@ async function open(o) {
     }
     const f = (m === 'empty' ? EMPTY : DATA)[path];
     if (!f) return J(route, 404, { error: '沒有這個管理功能' });
-    return J(route, 200, f(u));
+    return J(route, 200, f(u, state));
   });
   await p.goto(BASE + '/ops/');
-  await p.waitForSelector('#opview > *');
+  await p.waitForSelector('#opview > *', { state: 'attached' });
   return { p, ctx, errs, calls, reqs, state, w: o.w };
 }
 const text = (p) => p.evaluate(() => document.getElementById('op').innerText);
@@ -183,16 +206,29 @@ async function layout(o, label) {
   ok(r.wide <= 0, label + '：畫面沒有比螢幕寬', '多出 ' + r.wide + 'px');
   ok(!r.small.length, label + '：能按的東西都至少 44px', r.small.slice(0, 6));
   ok(!r.clip.length, label + '：沒有東西跑出畫面或被切掉', r.clip.slice(0, 6));
-  const j = r.text.replace(/example\.com|threads\.net|google\.com|brush-butter|furniture-rose|yowen-auth-config\.js|docs\/creator-market\.md|WARMTH_ADMIN_TOKEN|iPhone App|Android App|App Store|GitHub|Supabase|Edge Functions|Actions|Secrets|Logs|functions|migrations|apply|llm|ANGEL TALK|WARMTH OPS|AI|App|Stripe/g, '').match(JARGON);
+  const j = r.text.replace(/API 渠道|Token 計費|example\.com|threads\.net|google\.com|brush-butter|furniture-rose|yowen-auth-config\.js|docs\/creator-market\.md|WARMTH_ADMIN_TOKEN|iPhone App|Android App|App Store|GitHub|Supabase|Edge Functions|Actions|Secrets|Logs|functions|migrations|apply|llm|ANGEL TALK|WARMTH OPS|AI|App|Stripe/g, '').match(JARGON);
   ok(!j, label + '：畫面上沒有程式用語', j && j[0]);
   ok(!r.html && !r.text.includes(FAKE_KEY), label + '：金鑰沒有出現在畫面上');
 }
 const NAV = ['home', 'visits', 'money', 'people', 'gift', 'feedback', 'chat', 'lib', 'notice', 'tools'];
-const tab = async (o, t) => { await o.p.click('#opnav [data-t="' + t + '"]'); await settle(o.p); };
+// 左邊欄：窄螢幕先打開抽屜；那一頁所在的中心收起來就先展開
+async function navTo(o, t) {
+  const b = o.p.locator('#opnav [data-t="' + t + '"]');
+  if (!(await b.isVisible())) {
+    if (!(await o.p.locator('#opnav').isVisible())) await o.p.click('#opmenu');
+    if (!(await b.isVisible())) { const g = await b.evaluate((el) => el.closest('.op-g').getAttribute('data-g')); await o.p.click('#opnav .op-gh[data-g="' + g + '"]'); }
+  }
+  await b.click();
+}
+const tab = async (o, t) => { await navTo(o, t); await settle(o.p); };
+const curName = (o) => o.p.locator('#opnav [aria-current="page"] span').textContent();
+// 全部的頁面（跟 ops/ops-pages.js 的 GROUPS 一樣的順序）
+const ALL = ['home', 'visits', 'chat', 'report', 'tools', 'ulist', 'people', 'perm', 'ban', 'models', 'channels', 'prompts', 'billing', 'officials', 'ugc', 'lib', 'voices', 'memory', 'sched', 'proactive', 'queue', 'coins', 'plans', 'money', 'refund', 'creator', 'angel', 'posts', 'comments', 'reports', 'trends', 'wos', 'games', 'neon', 'store', 'themes', 'outfits', 'furniture', 'sfx', 'brushes', 'eventart', 'codes', 'welcome', 'checkin', 'events', 'gift', 'notice', 'tickets', 'feedback', 'ideas', 'mcp', 'skills', 'webhook', 'sandbox', 'versions', 'admins', 'audit', 'backup', 'privacy'];
+const PLANNED = ['ulist', 'ban', 'prompts', 'memory', 'sched', 'proactive', 'queue', 'angel', 'posts', 'comments', 'trends', 'wos', 'games', 'neon', 'store', 'outfits', 'sfx', 'eventart', 'codes', 'checkin', 'events', 'tickets', 'ideas', 'skills', 'sandbox', 'backup'];
 
 /* ====================== 每個寬度各跑一次 ====================== */
 async function suite(w) {
-  console.log('\n══ ' + (w < 500 ? '手機' : '電腦') + ' ' + w + ' 寬 ══');
+  console.log('\n══ ' + (w < 500 ? '手機' : w < 1024 ? '平板' : '電腦') + ' ' + w + ' 寬 ══');
   let o, t;
 
   console.log('\n— 沒登入 —');
@@ -255,17 +291,17 @@ async function suite(w) {
   ok(!(await o.p.locator('.op-spin').count()), '逾時後沒有東西還在轉');
   await layout(o, '逾時'); await shot(o, '08-讀取太久-登入'); ok(!o.errs.length, '逾時（登入）：沒有程式錯誤', o.errs); await o.ctx.close();
   // 登入後某一區讀太久
-  o = await open({ w, mode: 'data', logged: true, clock: true }); await o.p.waitForSelector('#opnav');
+  o = await open({ w, mode: 'data', logged: true, clock: true }); await o.p.waitForSelector('#opnav', { state: 'attached' });
   await o.p.clock.runFor(500); o.state.mode = 'hang';
   for (const k of ['visits', 'money', 'gift', 'feedback', 'chat', 'lib', 'notice']) {
-    await o.p.click('#opnav [data-t="' + k + '"]'); await o.p.waitForSelector('#optab .op-wait');
+    await navTo(o, k); await o.p.waitForSelector('#optab .op-wait');
     ok(true, '登入後・' + k + '：讀取中有畫面');
     await o.p.clock.fastForward(16000); await o.p.waitForSelector('#optab .op-state[data-state="timeout"]', { timeout: 5000 }).catch(() => {});
     t = await text(o.p); has(t, '讀取太久，先停下來了', '登入後・' + k + '：逾時會停'); ok(!(await o.p.locator('#optab .op-spin').count()), '登入後・' + k + '：逾時後不再轉');
   }
-  await o.p.click('#opnav [data-t="visits"]'); await o.p.clock.fastForward(16000); await o.p.waitForSelector('#optab .op-state');
+  await navTo(o, 'visits'); await o.p.clock.fastForward(16000); await o.p.waitForSelector('#optab .op-state');
   await layout(o, '逾時（訪客）'); await shot(o, '09-讀取太久-訪客');
-  await o.p.click('[data-o="refresh"]'); await o.p.clock.fastForward(16000); await o.p.click('#opnav [data-t="home"]'); await o.p.waitForSelector('.op-health li.bad');
+  await o.p.click('[data-o="refresh"]'); await o.p.clock.fastForward(16000); await navTo(o, 'home'); await o.p.waitForSelector('.op-health li.bad');
   t = await text(o.p); has(t, '項資料讀不到', '總覽：讀不到的會在重點區講'); has(t, '讀取太久，先停下來了', '總覽的系統狀態：寫出是逾時');
   ok(await o.p.locator('.op-stat b.na').count() > 0, '總覽：讀不到的數字寫「讀不到」，不是填 0');
   await shot(o, '10-讀取太久-總覽'); ok(!o.errs.length, '逾時（登入後）：沒有程式錯誤', o.errs); await o.ctx.close();
@@ -290,7 +326,7 @@ async function suite(w) {
   console.log('\n— 沒有資料 —');
   o = await open({ w, mode: 'empty', logged: true }); await settle(o.p); t = await text(o.p);
   has(t, '今天的重點', '沒資料・總覽'); has(t, '今天到現在還沒有訪客', '沒資料：用句子講沒有訪客');
-  has(t, '現在沒有任何收款方式', '沒資料：沒有收款方式會列成要處理的事');
+  has(t, '現在沒有任何收款方式', '沒資料：沒有收款方式會列成要處理的事'); has(t, '有 1 項異常', '模型沒設定好：系統狀態標籤寫有異常'); has(t, '模型的設定還沒填好', '模型沒設定好：服務狀態說清楚');
   await layout(o, '沒資料（總覽）'); await shot(o, '20-沒資料-總覽');
   await tab(o, 'visits'); t = await text(o.p); has(t, '沒有任何訪客紀錄', '沒資料・訪客'); has(t, '這不是讀取失敗', '沒資料跟讀取失敗分得出來'); ok(!(await o.p.locator('.vs-chart').count()), '沒資料不畫空的圖'); await shot(o, '21-沒資料-訪客');
   await tab(o, 'money'); has(await text(o.p), '沒有等你核對的付款', '沒資料・付款'); await shot(o, '22-沒資料-收款與訂單');
@@ -300,8 +336,9 @@ async function suite(w) {
   await tab(o, 'feedback'); has(await text(o.p), '沒有新的回報', '沒資料・回報'); await shot(o, '25-沒資料-使用者回報');
   await tab(o, 'lib'); has(await text(o.p), '沒有等你審核的角色', '沒資料・角色審核'); await shot(o, '26-沒資料-角色審核');
   await tab(o, 'notice'); has(await text(o.p), '還沒有發過公告', '沒資料・公告'); await shot(o, '27-沒資料-公告');
-  await tab(o, 'chat'); has(await text(o.p), '還沒有任何對話', '沒資料・聊天監控'); await layout(o, '沒資料（聊天監控）'); await shot(o, '28-沒資料-聊天監控');
+  await tab(o, 'chat'); t = await text(o.p); has(t, '還沒有任何對話', '沒資料・聊天監控'); has(t, '先填你的名字', '後端還沒有存取紀錄開關：照舊要填名字'); await layout(o, '沒資料（聊天監控）'); await shot(o, '28-沒資料-聊天監控');
   await o.p.click('[data-o="mon-f"][data-k="log"]'); await settle(o.p); has(await text(o.p), '還沒有人查看過對話', '沒資料・存取紀錄');
+  await tab(o, 'audit'); t = await text(o.p); has(t, '後端還沒有這個開關', '沒有開關的後端：操作日誌照實說'); ok(!(await o.p.locator('[data-o="pg-audit"]').count()), '沒有開關的後端：不顯示開關');
   await tab(o, 'gift'); has(await text(o.p), '還沒有送過禮物', '沒資料・贈送'); await layout(o, '沒資料（贈送）'); await shot(o, '29-沒資料-贈送');
   ok(!o.errs.length, '沒資料：沒有程式錯誤', o.errs); await o.ctx.close();
 
@@ -318,15 +355,35 @@ async function suite(w) {
   ok(/[▲▼＝] (比|跟)/.test(await o.p.locator('.op-grp .op-cmp').first().innerText()), '多／少有箭頭和字，不只靠顏色');
   has(t, '資料更新於', '寫了什麼時候更新的'); has(t, '不會自己更新', '寫了多久更新一次');
   has(t, '開著的：支付寶收款碼、微信收款碼', '系統狀態：收款方式');
-  ok(await o.p.locator('#opnav [aria-current="page"] span').innerText() === '總覽', '現在在哪一區有標出來');
-  ok((await o.p.locator('#opnav button').count()) === 10 && await o.p.evaluate(() => [...document.querySelectorAll('#opnav button')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; })), '10 個分區都在畫面裡，不用左右滑');
-  ok(await o.p.locator('#opnav [data-t="money"] i').innerText() === '2' && await o.p.locator('#opnav [data-t="feedback"] i').innerText() === '3' && await o.p.locator('#opnav [data-t="lib"] i').innerText() === '3', '分區上有待處理的數量');
+  ok(await curName(o) === '數據總覽', '現在在哪一頁有標出來');
+  if (w < 1024) { ok(!(await o.p.locator('#opnav').isVisible()), '窄螢幕：左邊欄先收起來（抽屜）'); await o.p.click('#opmenu'); await sleep(400); ok(await o.p.locator('#opnav').isVisible() && await o.p.getAttribute('#opmenu', 'aria-expanded') === 'true', '按「選單」打開抽屜'); ok(await o.p.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-t') === 'home'), '打開抽屜時焦點在現在這一頁'); }
+  ok((await o.p.locator('#opnav .op-gh').count()) === 13 && await o.p.evaluate(() => [...document.querySelectorAll('#opnav .op-gh')].every((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth; })), '13 個中心都在左邊欄，不用左右滑');
+  ok((await o.p.locator('#opnav [data-o="tab"]').count()) === ALL.length, '每一頁都在左邊欄', await o.p.locator('#opnav [data-o="tab"]').count());
+  ok(await o.p.locator('#opnav [data-t="money"] i').textContent() === '2' && await o.p.locator('#opnav [data-t="feedback"] i').textContent() === '3' && await o.p.locator('#opnav [data-t="lib"] i').textContent() === '3', '頁面上有待處理的數量');
+  ok(await o.p.locator('#opnav .op-gh[data-g="fin"] i').textContent() === '2' && await o.p.locator('#opnav .op-gh[data-g="fin"] i').isVisible(), '收起來的中心也看得到待處理的數量');
+  ok(await o.p.locator('#opnav [data-t="ulist"] small').textContent() === '規劃中', '還沒接上後端的頁面在左邊欄標「規劃中」');
+  await layout(o, '有資料（左邊欄）');
+  if (w < 1024) { await shot(o, '29b-抽屜'); await o.p.keyboard.press('Escape'); ok(!(await o.p.locator('#opnav').isVisible()) && await o.p.evaluate(() => document.activeElement && document.activeElement.id === 'opmenu'), '按 Esc 關掉抽屜，焦點回到「選單」'); }
+  // v2 數據總覽
+  t = await text(o.p);
+  has(t, '官方營運控制中心', '數據總覽：標題'); has(t, 'WARMTH ADMIN · 餘溫', '數據總覽：英文標題');
+  has(t, '累計註冊使用者', '重點數字：註冊'); has(t, '目前在線', '重點數字：在線'); has(t, '今日營收', '重點數字：營收'); has(t, '今日 AI 成本', '重點數字：AI 成本');
+  ok(await o.p.locator('.op-kpi').nth(0).innerText().then((s) => s.includes('214')) && await o.p.locator('.op-kpi').nth(2).innerText().then((s) => s.includes('¥68')), '重點數字是真的資料');
+  ok(await o.p.locator('.op-kpi.off b.na').innerText() === '還沒接上', '沒有資料的 AI 成本寫「還沒接上」，不填數字');
+  has(t, '近 7 天營收 vs AI 成本', '圖：標題'); has(t, 'AI 成本：還沒接上後端', '圖：成本沒有資料照實說');
+  ok((await o.p.locator('.op-chart svg rect').count()) === 7, '圖：7 天各一根', await o.p.locator('.op-chart svg rect').count());
+  ok(await o.p.locator('.op-chart svg').innerHTML().then((h) => h.includes('¥20') && h.includes('今天')), '圖：昨天的營收跟已開通的訂單一樣、標出今天');
+  has(t, '服務運行狀態', '服務運行狀態');
+  for (const n of ['AI 模型服務', 'ElevenLabs 語音', 'ANGEL.NET', '虹幣交易', '長期記憶資料庫', '背景任務排程']) has(t, n, '服務運行狀態有「' + n + '」');
+  ok(await o.p.locator('.op-svc li.ok').count() === 2 && await o.p.locator('.op-svc li.skip').count() === 4, '查得到的兩項正常，其他寫「未檢查」', await o.p.locator('.op-svc li').evaluateAll((l) => l.map((x) => x.className)));
+  ok(o.reqs.some((r) => r.path === '' && r.method === 'GET'), '真的去問了模型服務');
+  has(t, '已檢查的 2 項都正常', '系統狀態標籤照實寫檢查了幾項');
   await layout(o, '有資料（總覽）'); await shot(o, '30-有資料-總覽');
   // 點過去
   await o.p.click('.op-todo button:has-text("個角色被檢舉")'); await settle(o.p);
-  ok(await o.p.locator('#opnav [aria-current="page"] span').innerText() === '角色審核' && await o.p.locator('#libtabs [aria-pressed="true"]').innerText().then((s) => s.includes('被檢舉')), '點「被檢舉」會到角色審核的被檢舉');
+  ok(await curName(o) === '角色審核' && await o.p.locator('#libtabs [aria-pressed="true"]').innerText().then((s) => s.includes('被檢舉')), '點「被檢舉」會到角色審核的被檢舉');
   await tab(o, 'home'); await o.p.click('.op-todo button:has-text("筆付款等你核對")'); await settle(o.p); t = await text(o.p);
-  ok(await o.p.locator('#opnav [aria-current="page"] span').innerText() === '收款與訂單', '點「付款等你核對」會到收款與訂單'); has(t, '確認收款，開通', '到了就能核對');
+  ok(await curName(o) === '訂單', '點「付款等你核對」會到財務中心的訂單'); has(t, '確認收款，開通', '到了就能核對');
   await layout(o, '有資料（等你核對的付款）'); await shot(o, '31-有資料-收款與訂單-等你核對');
   await o.p.click('[data-o="msub"][data-k="orders"]'); await settle(o.p); t = await text(o.p); has(t, '已開通', '全部訂單'); has(t, '（帳號已刪除）', '沒有信箱的訂單寫清楚'); await layout(o, '有資料（全部訂單）'); await shot(o, '32-有資料-全部訂單');
   ok(await o.p.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-k') === 'orders'), '切小分頁後鍵盤焦點還在那顆按鈕上');
@@ -395,23 +452,98 @@ async function suite(w) {
   ok(gb.target === 'filter' && gb.tier === 'plus' && gb.days === 30 && gb.filter.tier === 'paid' && gb.filter.active_days === 14 && gb.message === '感謝支持' && gb.valid_days === 7, '送出的內容正確', gb);
   await o.p.waitForSelector('[data-o="gift-revoke"]');
   await o.p.click('[data-o="gift-revoke"]'); await o.p.waitForFunction(() => /收回了/.test(document.getElementById('optoast').innerText)); ok(o.calls.includes('POST /admin/gifts/revoke'), '可以收回還有效的禮物');
+  // ===== v2 新頁面（真的資料）=====
+  await tab(o, 'coins'); await o.p.fill('#pgamt', '100'); await o.p.click('[data-o="pg-pct"][data-k="10"]');
+  t = await o.p.locator('#pgcoin').innerText(); ok(t.includes('50,000') && t.includes('5,000') && t.includes('55,000'), '虹幣試算：¥100 基本 50,000＋加贈 10% 5,000＝55,000', t);
+  await o.p.click('[data-o="pg-pct"][data-k="100"]'); ok((await o.p.locator('#pgcoin .tot').innerText()).includes('100,000'), '虹幣試算：加贈 100%');
+  t = await text(o.p); has(t, '¥1＝500 虹幣', '虹幣：基準'); has(t, '182,400 枚', '虹幣：使用者手上的虹幣是真的資料'); has(t, '首充雙倍', '虹幣：後端的檔位');
+  await layout(o, '有資料（虹幣）'); await shot(o, '60-虹幣');
+  await tab(o, 'plans'); t = await text(o.p);
+  has(t, 'PREMIUM 星語', '會員方案：後端的等級'); has(t, '¥98', '會員方案：後端的月費'); has(t, '500 次', '會員方案：後端的每天次數'); has(t, '營運規劃（還沒生效）', '會員方案：規劃值分開標'); has(t, '150 次／天 · ¥68', '會員方案：營運規劃的值');
+  ok((await o.p.locator('#pgplans tbody tr').nth(3).innerText()).includes('1 位'), '會員方案：有效會員人數是真的資料');
+  await o.p.fill('[data-pd="lite:chat"]', '50'); await o.p.click('[data-o="pg-draftcopy"]'); ok(await o.p.evaluate(() => JSON.parse(localStorage.getItem('warmth.ops.plandraft')).lite.chat === 50), '會員方案：草稿只存在這台裝置');
+  await layout(o, '有資料（會員方案）'); await shot(o, '61-會員方案');
+  await tab(o, 'perm'); t = await text(o.p); has(t, '基礎聊天（次／天）', '會員權限：額度表'); has(t, '2,000', '會員權限：無垠每天 2,000 次'); await layout(o, '有資料（會員權限）');
+  await tab(o, 'officials'); await o.p.waitForSelector('.op-char');
+  ok(await o.p.locator('.op-char').count() === 33, '官方角色：33 位', await o.p.locator('.op-char').count());
+  t = await text(o.p); has(t, '沈硯', '官方角色：名字'); has(t, '嘴上說隨你', '官方角色：一句話'); has(t, 'ElevenLabs · NDSwuySs7EP2fmK0xU9A', '官方角色：聲音'); has(t, '改官方角色要改程式', '官方角色：唯讀的說明');
+  await o.p.click('[data-o="pg-ocat"][data-k="ancient"]'); ok(await o.p.locator('.op-char').count() === 7, '官方角色：篩出古風 7 位');
+  ok(await o.p.waitForFunction(() => { const i = document.querySelector('.op-char img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 5000 }).then(() => true, () => false), '官方角色：頭像載得出來');
+  await layout(o, '有資料（官方角色）'); await shot(o, '62-官方角色');
+  await tab(o, 'voices'); await o.p.waitForSelector('[data-o="pg-vf"]');
+  await o.p.click('[data-o="pg-vf"][data-k="ko-KR"]'); let langs = await o.p.locator('#pgvo tbody tr td:nth-child(2)').allInnerTexts();
+  ok(langs.length > 0 && langs.every((x) => x === '韓語'), '聲音庫：篩出韓語', langs.slice(0, 3));
+  await o.p.click('[data-o="pg-vf"][data-k="zh-HK"]'); langs = await o.p.locator('#pgvo tbody tr td:nth-child(2)').allInnerTexts(); ok(langs.length > 0 && langs.every((x) => x === '粵語'), '聲音庫：篩出粵語');
+  await layout(o, '有資料（聲音庫）'); await shot(o, '63-聲音庫');
+  await tab(o, 'models'); t = await text(o.p); has(t, '設定好了', '模型管理：讀後端的狀態'); has(t, '沒有設定，商城不提供進階聊天', '模型管理：進階模型'); ok(!/sk-|deepseek/i.test(t), '模型管理：不顯示金鑰或模型名稱');
+  await layout(o, '有資料（模型管理）'); await shot(o, '64-模型管理');
+  await tab(o, 'channels'); t = await text(o.p); has(t, '支付寶收款碼', 'API 渠道：收款管道'); has(t, '未檢查', 'API 渠道：語音寫未檢查');
+  await tab(o, 'billing'); has(await text(o.p), '回覆長度 → 扣幾次額度', 'Token 計費：扣點規則');
+  await tab(o, 'report'); t = await text(o.p); has(t, '下載這張表', '營運報表'); ok(await o.p.locator('#pgrep tbody tr').count() === 30, '營運報表：30 天各一列'); await layout(o, '有資料（營運報表）'); await shot(o, '65-營運報表');
+  await tab(o, 'ugc'); t = await text(o.p); has(t, '已上架', '自創角色'); ok((await o.p.locator('.op-stat').first().innerText()).includes('31'), '自創角色：角色庫的數量是真的資料');
+  await tab(o, 'reports'); t = await text(o.p); has(t, '角色庫被檢舉的角色', '舉報：角色'); has(t, '被檢舉的對話', '舉報：對話');
+  await tab(o, 'welcome'); has(await text(o.p), '18,000 枚', '新手禮：後端的設定');
+  await tab(o, 'themes'); has(await text(o.p), '晨霧桌面', '主題：商城清單');
+  await tab(o, 'versions'); await o.p.waitForSelector('#pgver table'); t = await text(o.p); has(t, 'relay', '版本管理：每一支服務'); has(t, '有回應', '版本管理：真的去問了'); has(t, '第 6', '版本管理：後端版本');
+  await layout(o, '有資料（版本管理）'); await shot(o, '66-版本管理');
+  await tab(o, 'webhook'); has(await text(o.p), '/stripe-webhook', 'Webhook：付款通知網址');
+  // 規劃中的頁面：照實寫還沒接上，不放數字
+  for (const k of PLANNED) {
+    await tab(o, k); t = await text(o.p);
+    ok(t.includes('這裡還沒接上後端') && t.includes('需要：') && await o.p.locator('#optab .op-plan').count() > 0, '規劃中・' + k + '：寫清楚還沒接上、需要什麼');
+  }
+  await shot(o, '67-規劃中-使用者列表');
+  // 每一頁都開得起來、版面正常
+  for (const k of ALL) { await tab(o, k); await layout(o, '每一頁・' + k); }
+  await tab(o, 'memory'); await shot(o, '68-規劃中-記憶系統');
+  ok(!o.errs.length, '新頁面：沒有程式錯誤', o.errs);
+  // ===== 聊天查看存取紀錄：開關 =====
+  await tab(o, 'audit'); await o.p.waitForSelector('[data-o="pg-audit"]'); t = await text(o.p);
+  has(t, '聊天查看存取紀錄', '操作日誌：開關'); has(t, '正式上線或送商店審核前要打開', '操作日誌：提醒'); has(t, '打開 U-1A2B3C4D 和 沈硯 的對話', '操作日誌：存取紀錄的清單');
+  ok(await o.p.getAttribute('[data-o="pg-audit"]', 'aria-checked') === 'true', '操作日誌：現在開著');
+  await layout(o, '有資料（操作日誌）'); await shot(o, '69-操作日誌-開著');
+  await o.p.click('[data-o="pg-audit"]'); await o.p.waitForFunction(() => document.querySelector('[data-o="pg-audit"]') && document.querySelector('[data-o="pg-audit"]').getAttribute('aria-checked') === 'false', null, { timeout: 5000 }).catch(() => {});
+  const ab = o.reqs.filter((r) => r.method === 'POST' && r.path === '/admin/chat/audit').at(-1); ok(ab && JSON.parse(ab.body).on === false, '關掉：送 POST /admin/chat/audit { on: false }', { body: ab && ab.body, last: o.reqs.slice(-4).map((r) => r.method + ' ' + r.path), errs: o.errs });
+  has(await text(o.p), '關著（內測）', '操作日誌：現在關著'); await shot(o, '70-操作日誌-關著');
+  await tab(o, 'privacy'); t = await text(o.p); has(t, '內測：關閉存取紀錄', '隱私合規：照實寫現在的模式'); has(t, '正式上線或送商店審核前', '隱私合規：提醒'); has(t, '關著（網站設定 chatMonitorNotice＝false）', '隱私合規：App 的告知開關'); await layout(o, '有資料（隱私合規）'); await shot(o, '71-隱私合規');
+  await o.p.evaluate(() => sessionStorage.removeItem('warmth.ops.name'));
+  await tab(o, 'chat'); t = await text(o.p); has(t, '內測中：查看不留紀錄', '聊天監控：關著時寫內測中'); ok(!t.includes('先填你的名字'), '聊天監控：關著時不用填名字');
+  await o.p.click('[data-o="mon-f"][data-k="all"]'); await settle(o.p); await o.p.click('[data-o="mon-open"][data-id="7"]'); await settle(o.p); t = await text(o.p);
+  has(t, '有時候真的不想活了', '關著：不填名字也能打開對話'); has(t, '這次查看沒有留紀錄', '關著：畫面照實說沒有留紀錄');
+  const nr = o.reqs.filter((r) => r.path === '/admin/chat').at(-1); ok(nr && !nr.headers['x-admin-name'], '關著：不送名字');
+  await layout(o, '存取紀錄關著（聊天監控）'); await shot(o, '72-聊天監控-不留紀錄');
+  await o.p.click('[data-o="mon-back"]'); await settle(o.p);
+  ok(!o.errs.length, '存取紀錄開關：沒有程式錯誤', o.errs);
+  // 網址直接打開某一頁
+  await o.p.goto(BASE + '/ops/#voices'); await o.p.waitForSelector('#opnav', { state: 'attached' }); await settle(o.p); ok(await curName(o) === '聲音庫', '網址 #voices 直接打開聲音庫');
+  await o.p.evaluate(() => { location.hash = '#gift'; }); await settle(o.p); ok(await curName(o) === '贈送', '換網址的 #頁面也會切過去');
   await tab(o, 'notice'); t = await text(o.p); has(t, '12/10 凌晨維護', '公告'); has(t, '使用者看得到', '公告寫了現在看不看得到'); await layout(o, '有資料（公告）'); await shot(o, '41-有資料-公告');
   await tab(o, 'tools'); t = await text(o.p); has(t, '會員方案划不划算', '試算工具'); has(t, '不是站上真實的數字', '試算標明不是真實數字'); await layout(o, '有資料（試算・會員）'); await shot(o, '42-有資料-試算-會員方案');
   await o.p.click('[data-o="tsub"][data-k="creator"]'); t = await text(o.p); has(t, '一個月大概剩多少', '分潤試算'); has(t, '全部是假設的數字', '分潤試算標明是假設'); await layout(o, '有資料（試算・分潤）'); await shot(o, '43-有資料-試算-創作者分潤');
-  // 重新整理後留在同一區
-  await o.p.reload(); await o.p.waitForSelector('#opnav'); await settle(o.p); ok(await o.p.locator('#opnav [aria-current="page"] span').innerText() === '試算工具', '重新載入後留在原本那一區');
+  // 重新整理後留在同一區；網址帶著頁面
+  await o.p.reload(); await o.p.waitForSelector('#opnav', { state: 'attached' }); await settle(o.p); ok(await curName(o) === '成本分析', '重新載入後留在原本那一頁');
+  ok(new URL(o.p.url()).hash === '#tools', '網址帶著現在這一頁（#tools）', o.p.url());
   // 鍵盤：Tab 走得到分區，Enter 切換，焦點不會不見
+  if (w < 1024) await o.p.click('#opmenu');
   await o.p.locator('#opnav [data-t="home"]').focus(); await o.p.keyboard.press('Tab'); await o.p.keyboard.press('Enter'); await settle(o.p);
-  ok(await o.p.locator('#opnav [aria-current="page"] span').innerText() === '訪客' && await o.p.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-t') === 'visits'), '鍵盤 Tab＋Enter 可以切分區，焦點留在按鈕上');
-  ok(await o.p.evaluate(() => { const b = document.querySelector('#opnav [data-t="visits"]'); return getComputedStyle(b).outlineStyle !== 'none'; }), '鍵盤焦點看得到外框');
+  if (w < 1024) ok(await curName(o) === '訪客分析' && await o.p.evaluate(() => document.activeElement && document.activeElement.classList.contains('op-h1')) && !(await o.p.locator('#opnav').isVisible()), '鍵盤 Tab＋Enter 可以切頁；抽屜關起來，焦點到新頁面的標題');
+  else {
+    ok(await curName(o) === '訪客分析' && await o.p.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-t') === 'visits'), '鍵盤 Tab＋Enter 可以切頁，焦點留在按鈕上');
+    ok(await o.p.evaluate(() => { const b = document.querySelector('#opnav [data-t="visits"]'); return getComputedStyle(b).outlineStyle !== 'none'; }), '鍵盤焦點看得到外框');
+  }
+  // 中心可以收起來、再打開
+  if (w < 1024) await o.p.click('#opmenu');
+  await o.p.click('#opnav .op-gh[data-g="ops"]'); ok(!(await o.p.locator('#opnav [data-t="home"]').isVisible()) && await o.p.getAttribute('#opnav .op-gh[data-g="ops"]', 'aria-expanded') === 'false', '中心可以收起來');
+  await o.p.click('#opnav .op-gh[data-g="ops"]'); ok(await o.p.locator('#opnav [data-t="home"]').isVisible(), '再按一下打開');
+  if (w < 1024) await o.p.click('.op-scrim', { position: { x: w - 20, y: 400 } });
   // 登出
   await o.p.click('[data-o="logout"]'); has(await text(o.p), '先輸入管理金鑰', '登出回到登入畫面'); ok(await o.p.evaluate(() => !sessionStorage.getItem('warmth.ops.token')), '登出會把金鑰忘掉');
   ok(!o.errs.length, '有資料：沒有程式錯誤', o.errs); await o.ctx.close();
 
   console.log('\n— 聊天監控：自動更新 —');
-  o = await open({ w, mode: 'data', logged: true, clock: true }); await o.p.waitForSelector('#opnav');
+  o = await open({ w, mode: 'data', logged: true, clock: true }); await o.p.waitForSelector('#opnav', { state: 'attached' });
   await o.p.evaluate(() => sessionStorage.setItem('warmth.ops.name', '小美'));
-  await o.p.click('#opnav [data-t="chat"]'); await o.p.clock.runFor(800); await o.p.waitForSelector('[data-o="mon-open"][data-id="7"]');
+  await navTo(o, 'chat'); await o.p.clock.runFor(800); await o.p.waitForSelector('[data-o="mon-open"][data-id="7"]');
   await o.p.click('[data-o="mon-open"][data-id="7"]'); await o.p.clock.runFor(800); await o.p.waitForSelector('.om-msgs');
   const before = o.reqs.filter((r) => r.path === '/admin/chat').length;
   await o.p.clock.runFor(10500); await o.p.waitForFunction(() => /要不要跟我說說今天發生了什麼/.test(document.getElementById('optab').innerText), null, { timeout: 5000 }).catch(() => {});
@@ -419,7 +551,7 @@ async function suite(w) {
   ok(o.reqs.filter((r) => r.path === '/admin/chat' && /after=103/.test(r.search)).length === 1 && o.reqs.filter((r) => r.path === '/admin/chat').length === before + 1, '自動更新只要新的訊息（after＝最後一則）');
   await shot(o, '50-聊天監控-自動更新');
   await o.p.click('[data-o="mon-auto"]'); const n0 = o.reqs.length; await o.p.clock.runFor(21000); ok(o.reqs.filter((r) => r.path === '/admin/chat').length === before + 1 && o.reqs.length === n0, '關掉自動更新就不再讀');
-  await o.p.click('[data-o="mon-auto"]'); await o.p.click('#opnav [data-t="home"]'); const n1 = o.reqs.filter((r) => r.path.startsWith('/admin/chat')).length; await o.p.clock.runFor(21000);
+  await o.p.click('[data-o="mon-auto"]'); await navTo(o, 'home'); const n1 = o.reqs.filter((r) => r.path.startsWith('/admin/chat')).length; await o.p.clock.runFor(21000);
   ok(o.reqs.filter((r) => r.path.startsWith('/admin/chat')).length === n1, '離開聊天監控就停止自動更新');
   ok(!o.errs.length, '自動更新：沒有程式錯誤', o.errs); await o.ctx.close();
 }
@@ -427,7 +559,7 @@ async function suite(w) {
 const chromium = await loadPlaywright();
 const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
 BR = await chromium.launch();
-try { for (const w of [390, 1280]) await suite(w); }
+try { for (const w of WIDTHS) await suite(w); }
 catch (e) { fail++; failed.push('測試自己壞了：' + e.message); console.error(e); }
 await BR.close(); srv.close();
 console.log('\n結果：' + pass + ' 項通過、' + fail + ' 項失敗' + (fail ? '\n失敗的：\n  - ' + failed.join('\n  - ') : '') + (SHOTS ? '\n截圖在 ' + SHOTS : ''));

@@ -35,7 +35,7 @@
   }
   function who() {
     var el = document.getElementById('ogwho'); if (!el) return;
-    el.innerHTML = G.target === 'user' ? '<label class="op-lab" for="ogcode">使用者代號（U- 開頭，在「聊天監控」看得到）</label><input class="op-in" id="ogcode" maxlength="12" autocomplete="off" placeholder="U-1A2B3C4D" autocapitalize="characters">'
+    el.innerHTML = G.target === 'user' ? '<label class="op-lab" for="ogcode">使用者代號（U- 開頭，在「營運中心 → 即時監控」看得到）</label><input class="op-in" id="ogcode" maxlength="12" autocomplete="off" placeholder="U-1A2B3C4D" autocapitalize="characters">'
       : G.target === 'all' ? '<p class="op-tipline">送給現在每一個已經註冊的帳號。</p>'
       : '<label class="op-lab" for="ogftier">會員狀態</label>' + sel('ogftier', [['', '不限'], ['free', '只送沒有付費的'], ['paid', '只送付費會員']], '') +
         '<label class="op-lab" for="ogfmin">註冊滿幾天（0＝不限）</label><div class="op-unit"><input class="op-in" id="ogfmin" type="number" min="0" max="3650" value="0" inputmode="numeric"><span>天</span></div>' +
