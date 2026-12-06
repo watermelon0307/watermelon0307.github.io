@@ -19,7 +19,7 @@
     '.nui-k{font-family:Orbitron,"Noto Sans TC",sans-serif;font-size:10px;line-height:14px;font-weight:700;letter-spacing:.28em;color:#8FF6FF;text-transform:uppercase}',
     '.nui-h{font-size:20px;line-height:28px;font-weight:900;margin-top:2px;word-break:break-word}',
     '.nui-s{font-size:12.5px;line-height:18px;color:#A9B3D8;margin-top:2px}',
-    '.nui-x{flex:none;width:40px;height:40px;border-radius:20px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(190,200,255,.18);color:#E6E9FF;font-size:18px;line-height:40px;text-align:center;cursor:pointer;border:0}',
+    '.nui-x{flex:none;width:44px;height:44px;border-radius:22px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(190,200,255,.18);color:#E6E9FF;font-size:18px;line-height:44px;text-align:center;cursor:pointer;border:0}',
     '.nui-bd{overflow:auto;-webkit-overflow-scrolling:touch;padding:4px 16px 18px;scrollbar-width:none}',
     '.nui-bd::-webkit-scrollbar{display:none}',
     '.nui-p{font-size:14.5px;line-height:24px;color:#DDE2FF;margin:8px 2px}',
