@@ -250,6 +250,24 @@ console.log('新霓市 NeonCity（入境市民自動開局）');
   await ctx.close();
 }
 
+/* ---------------- 新霓市：入境登記選的髮型帶進城（nnc.citizen.v1 → av） ---------------- */
+console.log('新霓市 NeonCity（入境登記的髮型帶進城）');
+for (const [label, a, want] of [
+  ['MEN-017 短馬尾', { hairFront: 'frMenSweepBack', hairBack: 'bkMenSleek', hair: '#2A2630' }, { hb: 20, hf: 8, hc: 0 }],
+  ['MEN-005 日系碎蓋＋淺金髮', { hairFront: 'frMenJpChop', hairBack: 'bkMenMushroom', hair: '#C8996A' }, { hb: 17, hf: 17, hc: 2 }],
+  ['MEN-011 鯔魚頭', { hairFront: 'frMenJpChop', hairBack: 'bkMenMullet', hair: '#2A2630' }, { hb: 13, hf: 13, hc: 0 }]
+]) {
+  const { ctx, page, errs } = await newPage(CITIZEN_GO);
+  await ctx.addInitScript((x) => { try { if (!localStorage.getItem('nnc.citizen.v1')) localStorage.setItem('nnc.citizen.v1', JSON.stringify({ a: x })); } catch (e) {} }, a);
+  await page.goto(BASE + '/os/NeonCity.dc.html');
+  await page.waitForFunction(() => { try { return !!JSON.parse(localStorage.getItem('warmth.neon.save') || 'null').av; } catch (e) { return false; } }, null, { timeout: 30000 });
+  await page.waitForTimeout(1200);
+  const av = await page.evaluate(() => (JSON.parse(localStorage.getItem('warmth.neon.save') || 'null') || {}).av || {});
+  ok(av.hb === want.hb && av.hf === want.hf && av.hc === want.hc, label + ' 帶進城：後髮 ' + av.hb + '、前髮 ' + av.hf + '、髮色 ' + av.hc + '（應為 ' + want.hb + '/' + want.hf + '/' + want.hc + '）');
+  ok(errs.length === 0, label + ' 沒有頁面錯誤' + (errs.length ? '：' + errs.slice(0, 3).join('；') : ''));
+  await ctx.close();
+}
+
 await browser.close();
 server.close();
 console.log('截圖：' + OUT);

@@ -107,7 +107,7 @@
 
 ## 三、入境登記／入境流程的選擇有沒有帶進新霓市？
 
-**沒有。** 目前的資料流：
+**有（2026-12-06j 起）。** 新霓市的 `czLife()` 開新人生時會呼叫 `entryHair()`，讀入境登記的 `nnc.citizen.v1`（`a.hairFront`／`a.hairBack`／`a.hair`），照下表換成新霓市的 `hb`／`hf`，髮色取 HAIRC 裡最接近的一組；讀不到或認不出來就不動。以下是原本的分析：
 
 - `Arrival.dc.html` 的 `citizen()` 會寫 `warmth.neon.citizen`，裡面有 `look: s.lk`（入境流程自己的外觀選擇）。
 - 新霓市讀 `warmth.neon.citizen`，但 `czLife()` 只用名字、編號、區域等欄位，**不讀 `look`**。
