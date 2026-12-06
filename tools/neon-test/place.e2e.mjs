@@ -198,6 +198,7 @@ try {
   await row('班次 09:00–13:00');
   x = await ext();
   ok(!!x.job.cur && x.job.cur.s === 0, '打卡上班（09:00–13:00 班）');
+  const minIn = (await snap()).min;
   await shot('09-shift');
   // 交班
   await row('確認交班紀錄'); await foot('確認交班');
@@ -231,6 +232,7 @@ try {
   eq(x.job.cur.pf, cus.filter((c) => c.k === 'buy').length, '每位買東西的客人都是完美結帳');
   await shot('11-shift-done');
   s = await snap();
+  eq(s.min - minIn, 205, '五項工作真的花了 205 分（打卡 ' + minIn + ' → ' + s.min + '）');
   const pay = await page.evaluate(() => NeonPlace.R.shiftPay(100, NeonPlace.ext().job.cur.pf));
   await foot('下班結算');
   s2 = await snap();
@@ -340,8 +342,34 @@ try {
   s = await snap();
   await foot('下班結算');
   s2 = await snap(); x = await ext();
-  eq([s2.coin - s.coin, s2.min - s.min, s2.en - s.en], [32, 0, 0], '補結算只拿 10% 的 32 NC，不推進時間、不扣精力');
+  eq([s2.coin - s.coin, s2.min - s.min], [32, 0], '補結算只拿 10% 的 32 NC，不推進時間');
+  ok(s2.en < s.en, '補結算照完成度扣精力（' + s.en + ' → ' + s2.en + '）');
   ok(!x.job.cur && x.job.hist[x.job.hist.length - 1][4] === 0, '記成一般結算，不是快速完成');
+  await closeAll();
+
+  section('班次結束後才回來：不能快速完成、不能再做工作、不白拿時間');
+  await setMin(540);
+  await page.evaluate(() => NeonPlace.open.store()); await wait(400);
+  await cardAct('OL-007', '上班打卡');
+  await row('班次 09:00–13:00'); await wait(600);
+  await row('確認交班紀錄'); await foot('確認交班');
+  s = await snap();
+  eq(s.min, 555, '確認交班花了 15 分');
+  await closeAll();
+  await setMin(780); await setMin(810);
+  await page.evaluate(() => NeonPlace.open.store()); await wait(400);
+  await cardAct('OL-007', '工作面板');
+  eq(await topId(), 'shift', '打開工作面板');
+  ok(await top().locator('.nui-foot button[disabled]', { hasText: '快速完成' }).count() === 1, '13:30（班次已經結束）：快速完成變灰');
+  ok(await top().locator('button.nui-row[disabled]', { hasText: '檢查商品庫存' }).count() === 1, '班內工作也變灰');
+  ok(/班次時間已經結束（13:00）/.test(await top().innerText()), '寫出原因：班次時間已經結束');
+  await shot('17-late-shift');
+  s = await snap();
+  await foot('下班結算');
+  s2 = await snap(); x = await ext();
+  eq([s2.coin - s.coin, s2.min - s.min], [32, 0], '只照做完的 10% 拿 32 NC，時間不再推進');
+  ok(s2.en < s.en, '照完成度扣精力');
+  ok(!x.job.cur, '這班結算完了');
   await closeAll();
 
   section('頁面沒有錯誤');

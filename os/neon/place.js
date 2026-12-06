@@ -234,7 +234,7 @@
       { id: 'drink', label: '購買飲料', sub: '挑一瓶，直接結帳', aux: true, ui: 'quickDrink' },
       { id: 'new', label: '查看新品', sub: '每週輪替', aux: true, ui: 'newItems' },
       { id: 'restock', label: '補充庫存（店員限定）', needs: { role: 'shift' }, can: 'restockTodo', ui: 'restock' },
-      { id: 'clean', label: '清潔設備（店員限定）', needs: { role: 'shift' }, can: 'cleanTodo', post: 'cleanCooler', log: '你把冷藏櫃的玻璃擦得亮晶晶。' }
+      { id: 'clean', label: '清潔設備（店員限定）', min: 10, needs: { role: 'shift' }, can: 'cleanTodo', post: 'cleanCooler', log: '你把冷藏櫃的玻璃擦得亮晶晶。' }
     ] },
     { code: 'OL-002', k: 'bento', name: '便當與生鮮櫃', art: '🍱', type: 'goods', desc: '便當、飯糰、三明治，還有雞蛋、青菜這些做飯用的。', actions: [
       { id: 'browse', label: '看看便當和生鮮', aux: true, ui: 'shelf', arg: 'bento' }
@@ -454,13 +454,36 @@
   R.shiftPay = function (pct, pf) { return Math.round(SHIFT_PAY * cl(pct, 0, 100) / 100) + PERFECT_BONUS * Math.max(0, pf | 0); };
   R.quickPct = function (s) { var a = s.attr || {}; return cl(Math.round(45 + ((a.eq || 10) + (a.phy || 10)) / 4 + ((s.en || 0) - 50) / 5), 35, 80); };
   R.shiftEn = function (pct) { return -Math.round(6 + 8 * cl(pct, 0, 100) / 100); };
-  // 下班結算（純函式）：跨日沒結算的班只照真的做完的部分付錢，不能快速完成、不推進時間、不扣精力
+  // 每項工作真的花時間（分鐘）：交班 15、檢查庫存 25、補貨 45、每位客人 30、每個清潔點 10，加起來 205 分
+  R.TASK_MIN = { ho: 15, ck: 25, rs: 45, cs: 30, cl: 10, br: 10 };
+  // 現在還能做班內的工作嗎（回傳原因；空字串＝可以）
+  R.workCheck = function (cur, s) {
+    if (!cur || cur.d !== s.day) return '現在沒有在上班';
+    var end = SHIFTS[cur.s][1];
+    if (s.min >= end) return '班次時間已經結束（' + R.hm(end) + '），去下班結算';
+    return '';
+  };
+  // 班次是不是已經過了（跨日，或同一天已經過了下班時間）
+  R.shiftOver = function (cur, s) { return cur.d !== s.day || s.min >= SHIFTS[cur.s][1]; };
+  // 打卡後沒在工作的分鐘（跑去做別的事）
+  R.idleMin = function (cur, s) {
+    if (cur.d !== s.day) return 0;
+    var sh = SHIFTS[cur.s], st = Math.max(cur.st != null ? cur.st : sh[0], sh[0]);
+    return Math.max(0, Math.min(s.min, sh[1]) - st - (cur.wm || 0));
+  };
+  // 快速完成的完成度：照能力和精力，再扣掉打卡後跑去做別的事的時間比例
+  R.quickFor = function (cur, s) {
+    var sh = SHIFTS[cur.s], st = Math.max(cur.st != null ? cur.st : sh[0], sh[0]), span = Math.max(1, sh[1] - st);
+    return Math.round(R.quickPct(s) * Math.max(0, 1 - R.idleMin(cur, s) / span));
+  };
+  // 下班結算（純函式）：班次還沒結束才能快速完成、才推進時間到班次結束；
+  // 班次已經過了（同一天過了下班時間，或跨日沒結算）只照真的做完的部分付錢，精力照完成度扣
   R.settle = function (cur, s, quick) {
-    var stale = cur.d !== s.day, sh = SHIFTS[cur.s], real = R.shiftPct(cur);
-    var q = !stale && !!quick, pct = q ? Math.max(real, R.quickPct(s)) : real, pf = q ? 0 : cur.pf || 0;
-    var pay = R.shiftPay(pct, pf), fx = { coin: pay, en: stale ? 0 : R.shiftEn(pct) };
-    var left = stale ? 0 : Math.max(0, sh[1] - s.min); if (left > 240) left = 240; if (left) fx.min = left; R.tidy(fx);
-    return { stale: stale, quick: q, real: real, pct: pct, pf: pf, pay: pay, fx: fx };
+    var stale = cur.d !== s.day, over = R.shiftOver(cur, s), sh = SHIFTS[cur.s], real = R.shiftPct(cur);
+    var q = !over && !!quick, pct = q ? Math.max(real, R.quickFor(cur, s)) : real, pf = q ? 0 : cur.pf || 0;
+    var pay = R.shiftPay(pct, pf), fx = { coin: pay, en: R.shiftEn(pct) };
+    var left = over ? 0 : Math.max(0, sh[1] - s.min); if (left > 240) left = 240; if (left) fx.min = left; R.tidy(fx);
+    return { stale: stale, over: over, quick: q, real: real, pct: pct, pf: pf, pay: pay, fx: fx };
   };
   // 找零：用 500／100／50／10／5／1 湊（最少張數）
   R.coins = [500, 100, 50, 10, 5, 1];
@@ -564,8 +587,8 @@
     odenOk: function (c) { var p = R.price('cvs.oden'); if (!((c.x.sh.s || {})['cvs.oden'] > 0)) return ['lack', '缺少材料：關東煮賣完了']; return c.s.coin < p ? ['coin', '霓幣不夠（要 ' + p + ' NC）'] : ''; },
     heatFood: function (c) { return heatable(c.s).length ? '' : ['lack', '缺少材料：背包裡沒有便當或飯糰']; },
     ivOk: function (c) { return c.x.job.iv[0] === c.s.day ? '今天面試過了，明天再來' : ''; },
-    restockTodo: function (c) { return c.x.job.cur && c.x.job.cur.t.rs ? '這班已經補好貨了' : ''; },
-    cleanTodo: function (c) { var t = c.x.job.cur && c.x.job.cur.t; return t && t.cl && t.cl[0] ? '這班已經擦過了' : ''; }
+    restockTodo: function (c) { return c.x.job.cur && c.x.job.cur.t.rs ? '這班已經補好貨了' : c.x.job.cur ? R.workCheck(c.x.job.cur, c.s) : ''; },
+    cleanTodo: function (c) { var t = c.x.job.cur && c.x.job.cur.t; return t && t.cl && t.cl[0] ? '這班已經擦過了' : c.x.job.cur ? R.workCheck(c.x.job.cur, c.s) : ''; }
   };
   var VIS = {
     brokenHere: function (c, o) { return !!o.fix && R.broken(c.s) === o.fix; },
@@ -638,7 +661,7 @@
     lwStart: function (c) { c.x.lb.w = { e: R.T(c.s) + 5 + 60 }; },
     lwTake: function (c) { c.x.lb.w = null; },
     odenEat: function (c, o, a, P) { c.x.sh.s['cvs.oden'] = Math.max(0, (c.x.sh.s['cvs.oden'] || 0) - 1); R.receipt(c, P.rc, 0, 0, false); },
-    cleanCooler: function (c) { var t = c.x.job.cur && c.x.job.cur.t; if (t) { t.cl = t.cl || [0, 0, 0]; t.cl[0] = 1; } }
+    cleanCooler: function (c) { var cur = c.x.job.cur, t = cur && cur.t; if (t) { t.cl = t.cl || [0, 0, 0]; t.cl[0] = 1; cur.wm = (cur.wm || 0) + R.TASK_MIN.cl; } }
   };
   // 物件自己的狀態（使用中、已被占用、完成…）；沒有就交給動作推算
   var OST = {
@@ -1303,20 +1326,21 @@
         if (j.hist.length) { sec(h, '最近的班'); j.hist.slice().reverse().forEach(function (r0) { h.body.appendChild(UI().note('第 ' + r0[0] + ' 天 ' + R.hm(SHIFTS[r0[1]][0]) + ' 班・完成度 ' + r0[2] + '%・薪資 ' + r0[3] + ' NC' + (r0[4] ? '（快速完成）' : ''))); }); }
         return;
       }
-      var sh = SHIFTS[cur.s], pct = R.shiftPct(cur), stale = cur.d !== c.s.day;
+      var sh = SHIFTS[cur.s], pct = R.shiftPct(cur), stale = cur.d !== c.s.day, over = R.shiftOver(cur, c.s), wwhy = R.workCheck(cur, c.s);
       h.setTitle('店員工作面板', '班次 ' + R.hm(sh[0]) + '–' + R.hm(sh[1]) + ' · 現在 ' + c.s.hhmm);
       h.body.appendChild(UI().kv([['班次', R.hm(sh[0]) + '–' + R.hm(sh[1]) + (stale ? '（第 ' + cur.d + ' 天，還沒結算）' : '')], ['精力', Math.round(c.s.en) + (c.s.en < 35 ? '（偏低，休息一下）' : '')], ['完美結帳', (cur.pf || 0) + ' 位']]));
       h.body.appendChild(E('div', { class: 'npl-line' }, [E('div', { class: 't' }, [E('b', { text: '工作完成度 ' + pct + '%' }), E('span', { text: '預計薪資 ' + R.shiftPay(pct, cur.pf) + ' NC' })])]));
       h.body.appendChild(UI().bar(pct));
-      if (!stale) TASKS.forEach(function (t) { var ok = taskDone(cur, t[0]), extra = t[0] === 'cs' ? '（' + (cur.t.cs || []).length + '／3 位）' : t[0] === 'cl' ? '（' + (cur.t.cl || []).filter(Boolean).length + '／3）' : ''; h.body.appendChild(UI().row({ icon: ok ? '✅' : '⬜', title: t[1] + extra, sub: ok ? '完成' : '占完成度 ' + t[2] + '%', dis: ok, why: ok ? '完成' : '', run: function () { TASK_UI[t[0]](); } })); });
-      if (!stale && !cur.br) h.body.appendChild(UI().row({ icon: '☕', title: '休息一下（10 分，精力 +4）', sub: '累了就休息，不會影響薪資', once: true, run: function () { var P = { fx: { min: 10, en: 4 }, log: '你在後場喝了杯水、伸展一下。' }; if (doPlan(OBJ['OL-007'], { id: 'break' }, P, '休息了一下')) { var x = X(); if (x.job.cur) x.job.cur.br = 1; save(); redrawAll(); } } }));
-      var q = R.quickPct(c.s), endMin = stale ? 0 : Math.max(0, Math.min(240, sh[1] - c.s.min));
+      if (!stale) TASKS.forEach(function (t) { var ok = taskDone(cur, t[0]), extra = t[0] === 'cs' ? '（' + (cur.t.cs || []).length + '／3 位）' : t[0] === 'cl' ? '（' + (cur.t.cl || []).filter(Boolean).length + '／3）' : '', tm = t[0] === 'cs' ? '每位 ' + R.TASK_MIN.cs + ' 分' : t[0] === 'cl' ? '每處 ' + R.TASK_MIN.cl + ' 分' : R.TASK_MIN[t[0]] + ' 分'; h.body.appendChild(UI().row({ icon: ok ? '✅' : '⬜', title: t[1] + extra, sub: ok ? '完成' : '占完成度 ' + t[2] + '%・' + tm, dis: ok || !!wwhy, why: ok ? '完成' : wwhy, run: function () { TASK_UI[t[0]](); } })); });
+      if (!over && !cur.br) h.body.appendChild(UI().row({ icon: '☕', title: '休息一下（10 分，精力 +4）', sub: '累了就休息，不會影響薪資', once: true, run: function () { var P = { fx: { min: R.TASK_MIN.br, en: 4 }, log: '你在後場喝了杯水、伸展一下。' }; if (doPlan(OBJ['OL-007'], { id: 'break' }, P, '休息了一下')) { var x = X(); if (x.job.cur) { x.job.cur.br = 1; x.job.cur.wm = (x.job.cur.wm || 0) + R.TASK_MIN.br; } save(); redrawAll(); } } }));
+      var q = over ? 0 : R.quickFor(cur, c.s), endMin = over ? 0 : Math.max(0, Math.min(240, sh[1] - c.s.min)), idle = R.idleMin(cur, c.s);
       h.foot([
-        UI().btn(stale ? '快速完成' : '快速完成（約 ' + Math.max(pct, q) + '%）', function () { clockOut(true); }, { dis: stale }),
+        UI().btn(over ? '快速完成' : '快速完成 ' + Math.max(pct, q) + '%', function () { clockOut(true); }, { dis: over }),
         UI().btn('下班結算 ' + R.shiftPay(pct, cur.pf) + ' NC', function () { clockOut(false); }, { primary: true })
       ]);
-      if (stale) h.body.appendChild(E('div', { class: 'npl-err', role: 'alert', text: '班次已經過了，只能照做完的部分結算（完成度 ' + pct + '%），不能快速完成。' }));
-      h.body.appendChild(UI().note(stale ? '補結算不會推進時間，也不扣精力。' : '下班結算會把時間推到 ' + R.hm(c.s.min + endMin) + '。快速完成依你的能力和精力自動結算，拿得比認真做少、沒有完美結帳獎金。'));
+      if (over) h.body.appendChild(E('div', { class: 'npl-err', role: 'alert', text: (stale ? '班次已經過了' : '班次時間已經結束（' + R.hm(sh[1]) + '）') + '，只能照做完的部分結算（完成度 ' + pct + '%），不能快速完成。' }));
+      else if (idle >= 30) h.body.appendChild(UI().note('打卡後有 ' + idle + ' 分鐘沒在店裡工作，快速完成會照比例少算。'));
+      h.body.appendChild(UI().note(over ? '結算不會再推進時間，精力照完成度扣。' : '每項工作都要花時間；下班結算會把時間推到 ' + R.hm(c.s.min + endMin) + '。快速完成照能力和精力自動做完剩下的時間，拿得比認真做少、沒有完美結帳獎金。'));
     });
   };
   function clockIn(i) {
@@ -1332,12 +1356,18 @@
   }
   function clockOut(quick) {
     var c = ctx(), cur = c.x.job.cur; if (!cur) return;
-    if (quick && cur.d !== c.s.day) { flash('班次已經過了，只能照做完的部分結算', true); redrawAll(); return; }
+    if (quick && R.shiftOver(cur, c.s)) { flash('班次已經過了，只能照做完的部分結算', true); redrawAll(); return; }
     var st = R.settle(cur, c.s, quick), pct = st.pct, pf = st.pf, pay = st.pay; quick = st.quick;
     var r = M.H.apply(st.fx, 'place'); if (!r.ok) { flash(r.err, true); redrawAll(); return; }
     var x = X(); x.job.hist.push([cur.d, cur.s, pct, pay, quick ? 1 : 0]); x.job.cur = null; M.mg = null; save();
     M.H.log('下班了。完成度 ' + pct + '%' + (pf ? '、完美結帳 ' + pf + ' 位' : '') + '，拿到薪資 ' + pay + ' NC。' + (c.s.en < 35 ? '今天辛苦了，回家好好休息。' : ''), 'act');
     flash('下班結算：+' + pay + ' NC'); hold(450); redrawAll(); M.H.refresh();
+  }
+  // 做完一項班內工作：先確認還在班次時間內，再「一次」H.apply 推進這項工作的分鐘；失敗就不算完成
+  function work(k) {
+    var c = ctx(), why = R.workCheck(c.x.job.cur, c.s); if (why) { flash(why, true); redrawAll(); return false; }
+    var r = M.H.apply({ min: R.TASK_MIN[k] }, 'place'); if (!r || !r.ok) { flash((r && r.err) || '沒有成功', true); redrawAll(); return false; }
+    var x = X(); if (x.job.cur) x.job.cur.wm = (x.job.cur.wm || 0) + R.TASK_MIN[k]; save(); M.H.refresh(); return true;
   }
   function curShift() { var c = ctx(); return R.onShift(c) ? c.x.job.cur : null; }
   var TASK_UI = {
@@ -1346,7 +1376,7 @@
         var cur = curShift(); if (!cur) { h.body.appendChild(UI().p('現在沒有在上班。')); return; }
         var r = rng(hash('ho:' + cur.d + ':' + cur.s)), notes0 = shuffle(TXT.handover, r).slice(0, 3);
         notes0.forEach(function (t) { h.body.appendChild(E('div', { class: 'npl-line' }, [E('span', { text: '📝', 'aria-hidden': 'true' }), E('div', { class: 't' }, [E('b', { text: t })])])); });
-        h.foot([UI().btn(cur.t.ho ? '已經確認過了' : '我看完了，確認交班', function () { var x = X(); if (x.job.cur) x.job.cur.t.ho = 1; save(); flash('交班紀錄確認完成'); redrawAll(); closeTop(); }, { primary: !cur.t.ho, dis: !!cur.t.ho })]);
+        h.foot([UI().btn(cur.t.ho ? '已經確認過了' : '我看完了，確認交班', function () { if (!work('ho')) return; var x = X(); if (x.job.cur) x.job.cur.t.ho = 1; save(); flash('交班紀錄確認完成'); redrawAll(); closeTop(); }, { primary: !cur.t.ho, dis: !!cur.t.ho })]);
       });
     },
     ck: function () {
@@ -1359,7 +1389,7 @@
         h.foot([UI().btn('確認（選了 ' + Object.keys(sel).filter(function (k) { return sel[k]; }).length + ' 樣）', function () {
           var want = list.filter(function (it) { return it.n < 3; }).map(function (it) { return it.code; }).sort().join(), got = Object.keys(sel).filter(function (k) { return sel[k]; }).sort().join();
           var x = X(); if (!x.job.cur) return;
-          if (want === got) { x.job.cur.t.ck = 1; save(); flash('庫存檢查完成'); redrawAll(); closeTop(); }
+          if (want === got) { if (!work('ck')) return; x = X(); if (!x.job.cur) return; x.job.cur.t.ck = 1; save(); flash('庫存檢查完成'); redrawAll(); closeTop(); }
           else { x.job.cur.mis = (x.job.cur.mis || 0) + 1; save(); flash('不太對，再數一次（少於 3 個的才要補）', true); redrawAll(); }
         }, { primary: true, once: false })]);
       });
@@ -1371,7 +1401,7 @@
       openScreen({ id: 'clean', kick: 'CLEANING', title: '整理店內環境', back: true }, function (h) {
         var cur = curShift(); if (!cur) { h.body.appendChild(UI().p('現在沒有在上班。')); return; }
         h.body.appendChild(UI().p('三個地方都整理好就完成。'));
-        h.body.appendChild(grid(spots.map(function (t, i) { return tile(t, cur.t.cl[i] ? '整理好了' : '', function () { var x = X(); if (!x.job.cur) return; x.job.cur.t.cl[i] = 1; save(); flash(t + '：完成'); redrawAll(); if (x.job.cur.t.cl.every(Boolean)) closeTop(); }, { dis: !!cur.t.cl[i], data: 'spot-' + i }); }), true));
+        h.body.appendChild(grid(spots.map(function (t, i) { return tile(t, cur.t.cl[i] ? '整理好了' : '', function () { var x = X(); if (!x.job.cur || x.job.cur.t.cl[i]) return; if (!work('cl')) return; x = X(); if (!x.job.cur) return; x.job.cur.t.cl[i] = 1; save(); flash(t + '：完成'); redrawAll(); if (x.job.cur.t.cl.every(Boolean)) closeTop(); }, { dis: !!cur.t.cl[i], data: 'spot-' + i }); }), true));
       });
     }
   };
@@ -1389,7 +1419,7 @@
         if (sel < 0) { flash('先點一樣商品', true); return; }
         if (set[sel].shelf !== z.k) { mis++; var x0 = X(); if (x0.job.cur) x0.job.cur.mis = (x0.job.cur.mis || 0) + 1; save(); flash('放錯貨架了，再想想', true); redrawAll(); return; }
         placed.push(sel); var x = X(); x.sh.s[set[sel].code] = Math.max(x.sh.s[set[sel].code] || 0, baseStock(set[sel].code)); sel = -1;
-        if (placed.length === set.length && x.job.cur) { x.job.cur.t.rs = 1; save(); flash('補貨完成' + (mis ? '' : '，一次都沒放錯！')); redrawAll(); closeTop(); return; }
+        if (placed.length === set.length && x.job.cur) { if (!work('rs')) { placed.pop(); save(); return; } x = X(); if (!x.job.cur) return; x.job.cur.t.rs = 1; save(); flash('補貨完成' + (mis ? '' : '，一次都沒放錯！')); redrawAll(); closeTop(); return; }
         save(); flash('上架了'); redrawAll();
       }, { data: 'shelf-' + z.k }); })));
     });
@@ -1409,7 +1439,7 @@
       h.body.appendChild(E('div', { class: 'npl-ask' }, [E('b', { text: cu.who + '：' }), '「' + cu.ask + '」']));
       var wrong = function (msg) { st.mis++; var x = X(); if (x.job.cur) x.job.cur.mis = (x.job.cur.mis || 0) + 1; save(); flash(msg || '不對喔，再想想', true); redrawAll(); };
       var finish = function () {
-        var x = X(); if (!x.job.cur) return; var perfect = st.mis === 0;
+        if (!X().job.cur || !work('cs')) return; var x = X(); if (!x.job.cur) return; var perfect = st.mis === 0;
         x.job.cur.t.cs.push([cu.k === 'buy' ? 1 : 0, perfect ? 1 : 0]);
         if (cu.k === 'buy') { if (perfect) x.job.cur.pf = (x.job.cur.pf || 0) + 1; each(cu.want, function (k, q) { x.sh.s[k] = Math.max(0, (x.sh.s[k] || 0) - q); }); }
         save(); flash(perfect ? (cu.k === 'buy' ? '完美結帳！+' + PERFECT_BONUS + ' NC 獎金' : '處理得很好！') : '完成了（中途出錯 ' + st.mis + ' 次）');

@@ -328,18 +328,36 @@ module.exports = async function (t) {
     const s0 = fakeHost(win, { en: 100, attr: { cha: 25, int: 25, phy: 25, eq: 25, cre: 25, fin: 25, hp: 25 } }).snap();
     t.ok(R.quickPct(s0) <= 80 && R.shiftPay(R.quickPct(s0), 0) < R.shiftPay(100, 2), '快速完成拿得比認真做少（能力、精力再高也是）');
     t.ok(R.shiftEn(100) < 0 && R.shiftEn(100) >= -40, '下班扣精力在上限內');
-    // 跨日沒結算的班：只照真的做完的部分付錢，不能快速完成、不推進時間、不扣精力
+    // 跨日沒結算的班：只照真的做完的部分付錢，不能快速完成、不推進時間，但精力照完成度扣
     const sHi = fakeHost(win, { day: 3, min: 450, en: 100, attr: { cha: 25, int: 25, phy: 25, eq: 25, cre: 25, fin: 25, hp: 25 } }).snap();
     for (const real of [{ t: { cs: [], cl: [0, 0, 0] } }, { t: { ho: 1, ck: 1, cs: [[1, 1]], cl: [1, 0, 0] }, pf: 1 }, full]) {
       const cur = Object.assign({ d: 2, s: 2, pf: 0 }, real);
       for (const q of [true, false]) {
-        const st = R.settle(cur, sHi, q);
-        t.eq([st.stale, st.quick, st.pay, st.fx.min, st.fx.en], [true, false, R.shiftPay(R.shiftPct(cur), cur.pf || 0), undefined, undefined], '跨日的班（完成度 ' + R.shiftPct(cur) + '%、quick=' + q + '）薪資等於照實際完成度算');
+        const st = R.settle(cur, sHi, q), pc = R.shiftPct(cur);
+        t.eq([st.stale, st.over, st.quick, st.pay, st.fx.min, st.fx.en], [true, true, false, R.shiftPay(pc, cur.pf || 0), undefined, R.shiftEn(pc)], '跨日的班（完成度 ' + pc + '%、quick=' + q + '）薪資照實際完成度、精力照完成度扣、不推進時間');
       }
     }
     t.eq(R.settle({ d: 2, s: 2, t: { cs: [], cl: [0, 0, 0] }, pf: 0 }, sHi, true).pay, 0, '打卡後去睡覺、什麼都沒做：隔天補結算 0 NC');
-    const sNow = fakeHost(win, { day: 2, min: 1100, en: 80 }).snap(), stq = R.settle({ d: 2, s: 2, t: { cs: [], cl: [0, 0, 0] }, pf: 0 }, sNow, true);
+    t.ok(R.settle(full, sHi, false).fx.en < 0, '跨日補結算仍然扣精力');
+    // 同一天、班次已經結束（09:00 班，13:30 才來）：不能快速完成、不推進時間
+    const s1330 = fakeHost(win, { day: 2, min: 810, en: 100, attr: { cha: 25, int: 25, phy: 25, eq: 25, cre: 25, fin: 25, hp: 25 } }).snap();
+    const late0 = R.settle({ d: 2, s: 0, st: 540, t: { cs: [], cl: [0, 0, 0] }, pf: 0 }, s1330, true);
+    t.eq([late0.over, late0.quick, late0.pay, late0.fx.min, late0.fx.en], [true, false, 0, undefined, R.shiftEn(0)], '班次結束後快速完成 → 拒絕：什麼都沒做 0 NC、不推進時間、照樣扣精力');
+    t.eq(R.settle({ d: 2, s: 0, st: 540, t: { cs: [], cl: [0, 0, 0] }, pf: 0 }, fakeHost(win, { day: 2, min: 780 }).snap(), true).quick, false, '剛好 13:00（班次結束）也不能快速完成');
+    t.ok(/班次時間已經結束/.test(R.workCheck({ d: 2, s: 0 }, s1330)), '班次結束後不能再做班內工作');
+    t.eq(R.workCheck({ d: 2, s: 0 }, fakeHost(win, { day: 2, min: 779 }).snap()), '', '班次結束前一分鐘還能做');
+    t.ok(/沒有在上班/.test(R.workCheck({ d: 1, s: 0 }, s1330)), '跨日的班不能再做工作');
+    t.eq(Object.keys(R.TASK_MIN).filter((k) => !(R.TASK_MIN[k] > 0 && R.TASK_MIN[k] <= 240)), [], '每項工作的分鐘數在 1–240 內');
+    const workAll = R.TASK_MIN.ho + R.TASK_MIN.ck + R.TASK_MIN.rs + 3 * R.TASK_MIN.cs + 3 * R.TASK_MIN.cl;
+    t.ok(workAll >= 150 && workAll + 30 + R.TASK_MIN.br <= 240 + 45, '五項工作加起來 ' + workAll + ' 分：真的佔掉大部分班次，晚 30 分打卡也做得完');
+    // 當天的班：快速完成花時間到下班、扣精力
+    const sNow = fakeHost(win, { day: 2, min: 1100, en: 80 }).snap(), stq = R.settle({ d: 2, s: 2, st: 1080, wm: 20, t: { cs: [], cl: [0, 0, 0] }, pf: 0 }, sNow, true);
     t.ok(stq.quick && stq.pay > 0 && stq.fx.min === 220 && stq.fx.en < 0, '當天的班可以快速完成：花時間到下班、扣精力');
+    // 打卡後跑去做別的事：快速完成照比例少算
+    const cIdle = { d: 2, s: 0, st: 540, wm: 0, t: { cs: [], cl: [0, 0, 0] }, pf: 0 }, sMid = fakeHost(win, { day: 2, min: 660, en: 80 }).snap();
+    t.eq(R.idleMin(cIdle, sMid), 120, '打卡 2 小時都沒工作：閒置 120 分');
+    t.ok(R.quickFor(cIdle, sMid) <= Math.round(R.quickPct(sMid) / 2) && R.settle(cIdle, sMid, true).pay < R.settle(Object.assign({}, cIdle, { wm: 120 }), sMid, true).pay, '閒置一半的班：快速完成只算一半左右');
+    t.eq(R.idleMin(Object.assign({}, cIdle, { wm: 120 }), sMid), 0, '一直在工作：沒有閒置');
     // 找零
     for (const amt of [0, 1, 13, 47, 99, 188, 453, 999]) { const ch = R.change(amt); t.eq(ch.reduce((a, b) => a + b, 0), amt, '找零 ' + amt + ' 的組合加起來對'); }
     t.eq(R.coinText(R.change(13)), '10 元 ×1、1 元 ×3', '找零文字');
