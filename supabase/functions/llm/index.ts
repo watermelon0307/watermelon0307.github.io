@@ -527,12 +527,29 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
         if (!(e && e.http === 404)) throw e;
         return rpc("warmth_consume", { p_user: who.uid, p_bucket: P.bucket, p_cat: c, p_cost: cost, p_limit: lim, p_charge: charge }).then((x: any) => x && x.ok ? { ...x, src: "day", legacy: true } : x);
       });
-    let r = await consume(cat, limit, packOK && cat === "chat");
+    let hold = 0, holdRef = "", left: number | null = null;              // 這次用虹幣付：預扣多少、扣款編號、扣完剩多少
+    // 計費方式（Secrets 的 WARMTH_CHAT_BILLING）：填 coins＝一對一聊天每句直接扣虹幣（先預扣、照實際字數退回多的）；
+    // 虹幣不夠時退回用每日額度／額外對話包；沒填＝原本的規則（先用額度，用完才問要不要用虹幣）
+    const coinsFirst = get("WARMTH_CHAT_BILLING") === "coins" && !!lm && cat === "chat";
+    let r: any = null;
+    if (coinsFirst && lm) {
+      const C0 = await capsOf(who.uid);
+      holdRef = "chat:" + charge;
+      const sp0 = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: lm.rc, p_kind: "chat", p_ref: holdRef, p_note: lm.name, p_cap: C0.caps.day_rc || null, p_since: dayStartIso() }).catch((e: any) => { console.error("[llm] coins-first", e && e.message); return null; });
+      if (sp0 && sp0.ok) {
+        const u0 = await usageOf(who.uid, P.bucket).catch(() => ({} as Record<string, number>));
+        hold = sp0.dup ? 0 : lm.rc; left = Number(sp0.coins);
+        r = { ok: true, used: Number((u0 as any).chat || 0), month: 0, pack: 0, dup: !!sp0.dup, coinFirst: true };
+      } else if (sp0 && sp0.cap) {
+        return oaiErr(req, 402, "cap", `今天用虹幣的花費到你設定的上限了（${Number(C0.caps.day_rc).toLocaleString("en-US")} 虹幣），明天再聊，或到「餘溫商城 → 充值 → 消費上限」調整。`, { warmth: { cat, pay: { rc: lm.rc, len: lm.id, name: lm.name, coins: Number(sp0.coins || 0), cap: C0.caps.day_rc } } });
+      }
+      holdRef = hold || (sp0 && sp0.ok) ? holdRef : "";
+    }
+    if (!r) r = await consume(cat, limit, packOK && cat === "chat");
     if (!r.ok && cat === "adv") {                                       // 進階用完：改用一般模型、扣基礎聊天（再用完才扣額外對話包）
       adv = false; cat = "chat"; limit = P.plan.limits.chat;
       r = await consume(cat, limit, packOK);
     }
-    let hold = 0, holdRef = "", left: number | null = null;              // 這次用虹幣付：預扣多少、扣款編號、扣完剩多少
     if (!r.ok) {
       const when = P.via === "pass" ? "日卡額度用完了（日卡到期後回到原本的等級）" : "明天 0 點（台北時間）重置";
       const info: Record<string, unknown> = { cat, used: r.used, limit, tier: P.plan.id, reset: P.reset };

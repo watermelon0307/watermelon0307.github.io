@@ -159,3 +159,9 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 ### 7.8 手機號登入與真人確認（選用）
 
 見 [`docs/phone-login.md`](../phone-login.md)：選簡訊服務、Send SMS Hook、要設的 Secrets、防盜刷、CAPTCHA、約略費用。
+
+## 聊天計費方式（選用）
+Supabase → Edge Functions → Secrets 的 `WARMTH_CHAT_BILLING`：
+- 沒填（預設）：先用每日額度，用完才問要不要用虹幣。
+- 填 `coins`：一對一聊天每句直接扣虹幣（先預扣這句的上限、寫完照實際字數退回多的）；虹幣不夠時退回用每日額度與額外對話包。
+改回原樣：刪掉這一筆或清空。需要先部署 `llm`。

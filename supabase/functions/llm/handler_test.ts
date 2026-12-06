@@ -81,6 +81,42 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
   assert.equal(r.headers.get("x-warmth-used"), "1");
 }
 
+// 計費方式 coins：一對一聊天每句直接扣虹幣（照實際字數結算、退回多的），不動每日額度
+{
+  const { calls, call } = setup({
+    env: { WARMTH_CHAT_BILLING: "coins" },
+    rpc: {
+      warmth_coins_spend: () => ({ ok: true, coins: 9000 }),
+      warmth_coins_refund: (a) => ({ ok: true, coins: 9000 + a.p_amount }),
+      warmth_consume2: () => ({ ok: true, src: "day", used: 1, month: 1, pack: 0 }),
+    },
+    reply: "好".repeat(40),
+  });
+  const r = await call("POST", "/v1/chat/completions", chatBody("daily", "c1"));
+  assert.equal(r.status, 200);
+  const sp = calls.find((x) => x.fn === "warmth_coins_spend")!;
+  assert.equal(sp.args.p_kind, "chat");
+  assert.equal(sp.args.p_ref, "chat:" + "11111111:c1");
+  assert.equal(calls.filter((x) => x.fn === "warmth_consume2").length, 0);
+  assert.ok(r.headers.get("x-warmth-rc"));
+  await r.text();
+}
+// 計費方式 coins：虹幣不夠 → 退回用每日額度
+{
+  const { calls, call } = setup({
+    env: { WARMTH_CHAT_BILLING: "coins" },
+    rpc: {
+      warmth_coins_spend: () => ({ ok: false, coins: 0 }),
+      warmth_consume2: () => ({ ok: true, src: "day", used: 1, month: 1, pack: 0 }),
+      warmth_settle: (a) => ({ ok: true, back: 0, cost: a.p_cost }),
+    },
+  });
+  const r = await call("POST", "/v1/chat/completions", chatBody("daily", "c2"));
+  assert.equal(r.status, 200);
+  assert.equal(calls.filter((x) => x.fn === "warmth_consume2").length, 1);
+  await r.text();
+}
+
 // 通話不能用額外對話包
 {
   const { calls, call } = setup({ rpc: { warmth_consume2: () => ({ ok: true, src: "day", used: 1, month: 1, pack: 0 }) } });
