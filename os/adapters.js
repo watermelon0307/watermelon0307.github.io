@@ -858,10 +858,10 @@
         call('/api/search', { q: kw, limit: 30 }).then(function (d) { (d.songs || []).forEach(addSong); inst.setState({ ncmV: Date.now() }); }).catch(function () { /* 略過 */ });
       };
     }
-    function loadSong(so, at) {
+    function loadSong(so, at, level) {
       loadingFor = so.ncm; stallSince = 0;
       if (inst.state.together || inst.state.sheet === 'pick') setTimeout(inst.ncmLoadSimi, 0);
-      call('/api/playurl', { id: so.ncm }).then(function (d) {
+      call('/api/playurl', level ? { id: so.ncm, level: level } : { id: so.ncm }).then(function (d) {
         if (loadingFor !== so.ncm) return;
         loadingFor = 0;
         if (!d || !d.url) {
@@ -888,6 +888,7 @@
       });
     }
     var fixT = 0;
+    function diag(why) { var e = AU.error ? AU.error.code : 0; return why + ' e' + e + ' n' + AU.networkState + ' r' + AU.readyState + ' t' + Math.round(AU.currentTime || 0); }   // 給回報用的代碼
     function recover(so, why) {   // 重新拿一次播放地址，從剛剛的位置接著播（一次比一次等久一點，不要連續猛打伺服器）
       if (fixT) return;
       if (fixFor !== so.ncm) { fixFor = so.ncm; fixes = 0; }
@@ -900,9 +901,9 @@
       }
       var at = Math.max(0, inst.state.pos - 1);
       auFor = 0; try { AU.pause(); } catch (e) { /* 略過 */ }
-      if (fixes > 1) W.toast('網路有點慢，重新接上中…');
+      if (fixes > 1) W.toast('網路有點慢，重新接上中…（' + diag(why) + '）');
       loadingFor = so.ncm;   // 等待中也算「在取地址」：step 不會另外再要一次
-      fixT = setTimeout(function () { fixT = 0; if (loadingFor === so.ncm) loadingFor = 0; if (inst.state.cur === so.id && inst.state.playing) loadSong(so, at); }, 1200 * fixes);
+      fixT = setTimeout(function () { fixT = 0; if (loadingFor === so.ncm) loadingFor = 0; if (inst.state.cur === so.id && inst.state.playing) loadSong(so, at, fixes >= 2 ? 'standard' : 'higher'); }, 1200 * fixes);   // 重接時換低一點的音質（另一個網址、檔案也比較小）
     }
     AU.addEventListener('error', function () {
       var so = inst && inst.song(inst.state.cur);
