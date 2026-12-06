@@ -895,7 +895,7 @@
   function pickKind(ev) {
     var R = S.room;
     if (ev !== 'idle') return '';
-    var canSee = !!subNear() || !!dmNear() || ((R.src.kind === 'file' || extFresh(R)) && S.look && S.vision && !S.mock);
+    var canSee = !!subNear() || !!dmNear() || ((R.src.kind === 'file' || R.src.kind === 'video' || extFresh(R)) && S.look && S.vision && !S.mock);
     if (R.unanswered < 2 && R.n - R.lastAskN >= 3 && Math.random() < 0.45) { R.lastAskN = R.n; return 'ask'; }
     if (canSee && Math.random() < 0.4) return 'react';        // 看得到東西（字幕、畫面）才有短反應可言
     return 'thought';
@@ -929,7 +929,7 @@
       var b = dataBlob(R.ext.data); R.ext.used = true;
       return b ? upload(b).then(function (u) { return u || ''; }, function () { return ''; }) : Promise.resolve('');
     }
-    if (!R || !v || R.src.kind !== 'file' || !S.look || !S.vision || S.mock || !v.videoWidth) return Promise.resolve('');
+    if (!R || !v || (R.src.kind !== 'file' && R.src.kind !== 'video') || !S.look || !S.vision || S.mock || !v.videoWidth) return Promise.resolve('');
     return new Promise(function (res) {
       var done = false, out = function (u) { if (!done) { done = true; res(u || ''); } };
       setTimeout(out, 4000);
@@ -1528,7 +1528,7 @@
     setText(document.getElementById('wtfq'), S.talk ? FQ[S.freq][0] : '不主動');
   }
   function talkSheet() {
-    var nm = esc(S.ch.name), R = S.room, canLook = !!R && R.src.kind === 'file';
+    var nm = esc(S.ch.name), R = S.room, canLook = !!R && (R.src.kind === 'file' || R.src.kind === 'video');
     var h = '<div class="wt-shead"><h3>' + nm + ' 多常開口</h3><button type="button" class="wt-sw" role="switch" data-w="talk" aria-checked="' + S.talk + '" aria-label="主動搭話"></button></div>' +
       '<div class="wt-seg' + (S.talk ? '' : ' dis') + '" role="radiogroup" aria-label="搭話頻率" data-wk-capsule="wt-freq" data-v="' + S.freq + '" id="wtseg"><i class="th" aria-hidden="true"></i>' +
       ['quiet', 'normal', 'chatty'].map(function (k) { return '<button type="button" role="radio" data-w="setfreq" data-f="' + k + '" aria-checked="' + (S.freq === k) + '"' + (S.freq === k ? ' data-first' : '') + '>' + FQ[k][0] + '</button>'; }).join('') + '</div>' +
