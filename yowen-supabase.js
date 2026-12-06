@@ -198,11 +198,23 @@
       return window.supabase.createClient;
     }
 
+    // 登入服務不回應時不要一直等：每一次請求最多等 REQUEST_MS，到時間就當成連不上（畫面會說「連不上登入服務」、按鈕恢復可以再按）。
+    // 以前沒有上限：登入服務被擋住或很慢時，「發送驗證碼」會一直轉，已登入的人開 App 會一直停在黑畫面。
+    const REQUEST_MS = Math.max(3000, Number(configuration.requestTimeoutMs) || 12000);
+    const RESTORE_MS = Math.max(2000, Number(configuration.restoreTimeoutMs) || 8000);
+    function timedFetch(input, init = {}) {
+      if (typeof AbortController !== "function") return fetch(input, init);
+      const control = new AbortController(), outer = init.signal;
+      if (outer) { if (outer.aborted) control.abort(); else outer.addEventListener("abort", () => control.abort(), { once: true }); }
+      const timer = setTimeout(() => control.abort(), REQUEST_MS);
+      return fetch(input, { ...init, signal: control.signal }).finally(() => clearTimeout(timer));
+    }
+
     async function client() {
       if (!clientPromise) {
         clientPromise = (async () => {
           const factory = await loadFactory();
-          return factory(url, key, { auth: {
+          return factory(url, key, { global: { fetch: timedFetch }, auth: {
             persistSession: true, autoRefreshToken: true, detectSessionInUrl: true,
             flowType: "pkce", storageKey,
           } });
@@ -409,7 +421,12 @@
     async function restore() {
       let result;
       try {
-        result = await (await client()).auth.getSession();
+        // 存著的登入過期了要先跟登入服務換新的；對方不回應時最多等 RESTORE_MS，之後先用這台存的登入打開（上方會提示離線、可以重試）
+        let timer = 0;
+        const late = new Promise((_, reject) => { timer = setTimeout(() => reject(kindError("network", "連不上登入服務，請檢查網路後再試。")), RESTORE_MS); });
+        const work = (async () => (await client()).auth.getSession())();
+        work.catch(() => {});   // 超過時間之後才失敗的那一次：已經處理過了，不要變成沒人接的錯誤
+        try { result = await Promise.race([work, late]); } finally { clearTimeout(timer); }
       } catch (error) {
         const e = translated(error), stored = storedSession();
         if ((e.kind === "network" || e.kind === "library") && stored) return { ...accountFrom(stored.user), offline: true, reason: e.kind };

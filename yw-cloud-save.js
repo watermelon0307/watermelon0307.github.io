@@ -74,6 +74,9 @@
     tp_stop: ['雲端存檔已在另一台裝置刪除，這台已停止同步', '云端存档已在另一台设备删除，这台已停止同步', 'クラウドのセーブは別の端末で削除されました。この端末の同期を止めました', '다른 기기에서 클라우드 저장본이 삭제되어 이 기기의 동기화를 중지했습니다', 'The cloud save was deleted on another device; syncing stopped here'],
     ov_pull: ['正在取回雲端的資料… {p}%', '正在取回云端的数据… {p}%', 'クラウドのデータを取得中… {p}%', '클라우드 데이터를 가져오는 중… {p}%', 'Getting your cloud data… {p}%'],
     ov_keep: ['請先不要關閉這個畫面', '请先不要关闭这个页面', 'この画面を閉じないでください', '이 화면을 닫지 마세요', 'Please keep this screen open'],
+    ov_slow: ['連線比較慢。可以繼續等，或先不取回、直接進去——這台的資料不會動。', '连接比较慢。可以继续等，或先不取回、直接进去——这台的数据不会动。', '接続が遅いようです。このまま待つか、取得せずに開けます（この端末のデータは変わりません）。', '연결이 느려요. 계속 기다리거나, 가져오지 않고 바로 들어갈 수 있어요(이 기기의 데이터는 그대로예요).', 'The connection is slow. Keep waiting, or skip for now and go in — nothing on this device changes.'],
+    ov_skip: ['先不取回，直接進去', '先不取回，直接进去', '取得せずに開く', '가져오지 않고 들어가기', 'Skip for now'],
+    tp_skip: ['這次先不取回雲端的資料，這台的資料沒有動。之後可以到「雲端存檔」再取回。', '这次先不取回云端的数据，这台的数据没有动。之后可以到「云端存档」再取回。', '今回はクラウドのデータを取得しませんでした。この端末のデータはそのままです。あとで「クラウドセーブ」から取得できます。', '이번에는 클라우드 데이터를 가져오지 않았어요. 이 기기의 데이터는 그대로예요. 나중에 「클라우드 저장」에서 가져올 수 있어요.', 'Skipped getting your cloud data this time. Nothing on this device changed; you can get it later from Cloud save.'],
     e_net: ['連不上雲端', '连不上云端', 'クラウドに接続できません', '클라우드에 연결할 수 없습니다', 'Cannot reach the cloud'],
     e_big: ['存檔太大', '存档太大', 'セーブが大きすぎます', '저장본이 너무 큽니다', 'The save is too large'],
     e_full: ['雲端空間滿了（每個帳號 {mb} MB），這台的資料沒有被更動', '云端空间满了（每个账号 {mb} MB），这台的数据没有被更动', 'クラウドの容量がいっぱいです（1 アカウント {mb} MB）。この端末のデータは変更されていません', '클라우드 용량이 가득 찼습니다(계정당 {mb} MB). 이 기기의 데이터는 바뀌지 않았습니다', 'Cloud storage is full ({mb} MB per account). Nothing on this device was changed'],
@@ -124,7 +127,15 @@
     if (!tok) throw mkErr('SAVE_AUTH');
     const h = Object.assign({ authorization: 'Bearer ' + tok }, headers || {}); if (APIKEY) h.apikey = APIKEY;
     let r;
-    try { r = await W.fetch(SB + path, { method: method, headers: h, body: body }); } catch (e) { throw mkErr('SAVE_NET', String(e && e.message || e)); }
+    // 雲端不回應時不要一直等：查詢最多等 20 秒、每個檔案最多 120 秒（很慢的網路也下載得完），到時間就當成連不上。
+    // 取回雲端資料時（整個畫面蓋著進度）使用者按了「先不取回」，正在等的請求也一起停。
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null, mine = pullCtl;
+    const tm = ctl ? setTimeout(function () { ctl.abort(); }, !/^\/storage\//.test(path) ? 20000 : method === 'GET' ? 120000 : 300000) : 0;
+    const stop = function () { if (ctl) ctl.abort(); };
+    if (mine && ctl) { if (mine.signal.aborted) ctl.abort(); else mine.signal.addEventListener('abort', stop, { once: true }); }
+    try { r = await W.fetch(SB + path, { method: method, headers: h, body: body, signal: ctl ? ctl.signal : undefined }); }
+    catch (e) { clearTimeout(tm); throw mkErr(mine && mine.signal.aborted ? 'SAVE_SKIP' : 'SAVE_NET', String(e && e.message || e)); }
+    // 計時器不在這裡清：回應的內容（檔案本身）可能還在下載，卡在半路也要停得下來；內容讀完之後才到時間的話，abort 沒有任何作用
     if (r.ok) return r;
     let j = null; try { j = await r.json(); } catch (e) { j = null; }
     const msg = String((j && (j.message || j.error)) || r.statusText || ''), m = /^([A-Z][A-Z_]+):\s*(.*)$/.exec(msg);
@@ -286,6 +297,8 @@
 
   // ---------------------------------------------------------------- 上傳／取回
   let busy = null, again = false, timer = 0, firstDirty = 0, dirty = false, retryMs = 0;
+  // 取回雲端資料時整個畫面蓋著進度：pullCtl 讓使用者按「先不取回」時停得下來；按過之後這次開啟就不再自動取回
+  let pullCtl = null, noAutoPull = false, slowT = 0;
   function schedule(ms) {
     if (!isOn() || S.state === 'unavailable') return;
     const now = Date.now(); if (!firstDirty) firstDirty = now;
@@ -306,7 +319,9 @@
     return mine;
   }
   function onErr(e) {
-    const c = e && e.code;
+    const skipped = !!(pullCtl && pullCtl.signal.aborted); endPull();
+    const c = skipped ? 'SAVE_SKIP' : (e && e.code) || (e && e.name === 'AbortError' ? 'SAVE_NET' : '');
+    if (c === 'SAVE_SKIP') { set('idle'); toast(t('tp_skip')); return; }
     if (c === 'SAVE_AUTH') { set('signedout'); return; }
     if (c === 'SAVE_UNAVAILABLE') { set('unavailable'); return; }
     const m = c === 'SAVE_NET' ? t('e_net') : c === 'SAVE_TOO_BIG' ? t('e_big') : c === 'SAVE_FULL' ? t('e_full').replace('{mb}', String(e.mb || 700)) : c === 'SAVE_OLD' ? t('e_old') : (c === 'SAVE_MISSING' || c === 'SAVE_CORRUPT' || c === 'SAVE_GONE') ? t('e_bad') : t('e_gen');
@@ -342,9 +357,9 @@
     if (!meta) {   // 雲端的存檔在別台被刪了：這台跟著停，資料不動
       lsDel(K_ON); lsDel(K_REC); set('off'); toast(t('tp_stop')); return;
     }
-    if (!userActive(r)) return pull('auto');
+    if (!userActive(r)) return autoPull();
     const snap = await snapshot();
-    if (snap.sig === r.sig) return pull('auto');
+    if (snap.sig === r.sig) return autoPull();
     return choose('conflict', meta, snap, reason);
   }
 
@@ -387,8 +402,13 @@
     gcOrphans(false).catch(function () { /* 一週後再清 */ });
   }
 
+  function autoPull() { if (noAutoPull) { set('idle'); return; } return pull('auto'); }
+  function endPull() { clearTimeout(slowT); slowT = 0; pullCtl = null; if (ov) { ov.classList.remove('slow'); const b = ov.querySelector('button'); if (b) b.hidden = true; } }
   async function pull(mode) {
     set('syncing', 0); overlay(true, 0);
+    // 等超過 10 秒還沒下載完：說明連線慢，並給「先不取回，直接進去」（下載完、開始換資料之後就不能中途停了）
+    pullCtl = typeof AbortController === 'function' ? new AbortController() : null;
+    clearTimeout(slowT); slowT = setTimeout(function () { if (!pullCtl || !ov) return; ov.classList.add('slow'); ov.querySelector('small').textContent = t('ov_slow'); const b = ov.querySelector('button'); b.textContent = t('ov_skip'); b.hidden = false; }, 10000);
     const sc = scope(), base = S.uid + '/' + sc + '/b';
     const full = await rpc('warmth_save_get', { p_scope: sc });
     if (!full || !full.manifest || !Array.isArray(full.manifest.files)) throw mkErr('SAVE_GONE');
@@ -403,6 +423,8 @@
     });
     let lsObj = null;
     if (m.ls) { try { lsObj = JSON.parse(dec(out.get('#ls'))); } catch (e) { throw mkErr('SAVE_CORRUPT'); } }
+    if (pullCtl && pullCtl.signal.aborted) throw mkErr('SAVE_SKIP');
+    endPull(); overlay(true, 0.99);
     const L = local();
     try {   // 先把這台現在的留一份
       const cur = await snapshot();
@@ -462,7 +484,8 @@
     '#ywcl .b:focus-visible,#ywcl .sw:focus-visible,#ywclt button:focus-visible{outline:2px solid var(--wk-acc,#557DA6);outline-offset:2px}' +
     '#ywcl .nt{margin-top:14px;font-size:12.5px;line-height:1.6;color:var(--wk-ink-3,#7C8896)}' +
     '#ywclo{position:fixed;inset:0;z-index:10095;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:24px;text-align:center;background:var(--wk-bg0,var(--wk-surface-solid,#F4F7FA))}#ywclo.on{display:flex}' +
-    '#ywclo b{font:700 17px/1.4 var(--wk-serif,ui-serif,serif);font-variant-numeric:tabular-nums}#ywclo small{font-size:13px;color:var(--wk-ink-2,#5A6878)}' +
+    '#ywclo b{font:700 17px/1.4 var(--wk-serif,ui-serif,serif);font-variant-numeric:tabular-nums}#ywclo small{font-size:13px;line-height:1.6;max-width:30em;color:var(--wk-ink-2,#5A6878)}' +
+    '#ywclo button{min-height:44px;margin-top:8px;padding:0 20px;border-radius:999px;border:1px solid var(--wk-line,rgba(30,42,56,.22));background:transparent;color:inherit;font:600 14px/1 inherit;font-family:inherit;cursor:pointer}#ywclo button[hidden]{display:none}#ywclo button:active{transform:scale(.97)}#ywclo button:focus-visible{outline:2px solid var(--wk-acc-fill,#7FA3C9);outline-offset:2px}' +
     '#ywclo i{width:min(220px,60vw);height:6px;border-radius:3px;background:var(--wk-well,rgba(30,42,56,.12));overflow:hidden}#ywclo i u{display:block;height:100%;width:0;border-radius:3px;background:var(--wk-acc-fill,#7FA3C9);transition:width .3s ease}' +
     '#ywclt{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));z-index:10085;display:none;align-items:center;flex-wrap:wrap;gap:10px 12px;width:min(92vw,440px);box-sizing:border-box;padding:12px 14px 12px 18px;border-radius:20px;background:var(--wk-surface-solid,#fff);box-shadow:0 12px 34px -16px rgba(0,0,0,.45),inset 0 0 0 1px var(--wk-line,rgba(30,42,56,.08));font-size:14px;line-height:1.45;transform:translate(-50%,16px);opacity:0;transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .2s ease}' +
     '#ywclt.on{display:flex}#ywclt.in{transform:translate(-50%,0);opacity:1}#ywclt span{flex:1 1 210px;min-width:0}#ywclt span+button{margin-left:auto}#ywclt:has(button+button) span{flex-basis:100%}' +
@@ -473,7 +496,8 @@
     if (root) return;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     root = document.createElement('div'); root.id = 'ywcl'; root.innerHTML = '<div class="sc" data-a="scrim"></div><div class="sh" role="dialog" aria-modal="true" tabindex="-1"></div>';
-    ov = document.createElement('div'); ov.id = 'ywclo'; ov.setAttribute('role', 'status'); ov.innerHTML = '<b></b><i><u></u></i><small></small>';
+    ov = document.createElement('div'); ov.id = 'ywclo'; ov.setAttribute('role', 'status'); ov.innerHTML = '<b></b><i><u></u></i><small></small><button type="button" data-a="ov-skip" hidden></button>';
+    ov.addEventListener('click', function (e) { const b = e.target && e.target.closest && e.target.closest('[data-a="ov-skip"]'); if (!b || !pullCtl) return; noAutoPull = true; b.hidden = true; pullCtl.abort(); });
     tst = document.createElement('div'); tst.id = 'ywclt'; tst.setAttribute('role', 'status');
     document.body.appendChild(root); document.body.appendChild(ov); document.body.appendChild(tst);
     root.addEventListener('click', onClick);
@@ -483,7 +507,7 @@
   function overlay(on, pct) {
     if (!on) { if (ov) ov.classList.remove('on'); return; }
     mount(); ov.classList.add('on');
-    ov.firstChild.textContent = t('ov_pull', { p: Math.round((pct || 0) * 100) }); ov.querySelector('u').style.width = Math.round((pct || 0) * 100) + '%'; ov.lastChild.textContent = t('ov_keep');
+    ov.firstChild.textContent = t('ov_pull', { p: Math.round((pct || 0) * 100) }); ov.querySelector('u').style.width = Math.round((pct || 0) * 100) + '%'; if (!ov.classList.contains('slow')) ov.querySelector('small').textContent = t('ov_keep');
   }
   function toast(msg, act) {
     mount(); clearTimeout(tT);

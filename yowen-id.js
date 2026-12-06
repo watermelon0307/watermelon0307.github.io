@@ -285,7 +285,18 @@
     element.innerHTML = '<div class="yid-card" role="dialog" aria-modal="true" aria-labelledby="yidTitle"></div>';
     document.body.appendChild(element);
     G.el = element;
-    if (goNewGate()) { element.querySelector(".yid-card").hidden = true; return; }
+    if (goNewGate()) {
+      element.querySelector(".yid-card").hidden = true;
+      // 還在跟登入服務確認（存著的登入過期時要換新的）：不要只有一片黑，說明正在做什麼；最多等幾秒（yowen-supabase.js 的 restore 有上限），連不上就先用這台的資料打開
+      if (!cloudReady) {
+        const note = document.createElement("p");
+        note.className = "yid-wait";
+        note.setAttribute("role", "status");
+        note.textContent = bt("checking");
+        element.appendChild(note);
+      }
+      return;
+    }
     render();
     ticker = window.setInterval(updateCountdown, 1000);
   }
@@ -688,6 +699,7 @@
     network: ["目前離線：先用這台裝置上的資料，連上網路後雲端功能會自動恢復。", "目前离线：先用这台设备上的数据，连上网络后云端功能会自动恢复。", "オフラインです。この端末のデータで動いています。ネットにつながると自動で戻ります。", "오프라인이에요. 이 기기의 데이터로 쓰는 중이고, 인터넷에 연결되면 자동으로 돌아와요.", "You're offline. Using what's on this device; cloud features come back when you reconnect."],
     library: ["登入元件沒有載入完成：先用這台裝置上的資料。", "登录组件没有加载完成：先用这台设备上的数据。", "ログイン部品を読み込めませんでした。この端末のデータで動いています。", "로그인 구성 요소를 불러오지 못했어요. 이 기기의 데이터로 쓰는 중이에요.", "The sign-in component didn't load. Using what's on this device for now."],
     retry: ["重試", "重试", "再試行", "다시 시도", "Retry"],
+    checking: ["正在確認登入…連線慢的話會先用這台裝置上的資料打開。", "正在确认登录…连接慢的话会先用这台设备上的数据打开。", "ログインを確認中…接続が遅いときは、この端末のデータで先に開きます。", "로그인 확인 중… 연결이 느리면 이 기기의 데이터로 먼저 열어요.", "Checking your sign-in… If the connection is slow, we'll open with what's on this device."],
     close: ["關閉", "关闭", "閉じる", "닫기", "Close"],
   };
   function bt(key) {

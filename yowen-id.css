@@ -417,3 +417,8 @@
 .yid-banner button:focus-visible { outline: 2px solid #9DC4FF; outline-offset: 2px; }
 @keyframes yid-banner-in { from { opacity: 0; transform: translate(-50%, -8px); } }
 @media (prefers-reduced-motion: reduce) { .yid-banner { animation: none; } }
+
+/* 開 App 時還在跟登入服務確認：遮罩上說明正在做什麼（很快就好的時候不閃出來，超過一秒才淡入） */
+.yid-wait { margin: auto; max-width: 300px; padding: 0 12px; text-align: center; font: 400 14px/1.7 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; letter-spacing: .02em; color: rgba(226, 234, 250, .78); opacity: 0; animation: yid-wait-in .4s ease 1s forwards; }
+@keyframes yid-wait-in { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .yid-wait { animation-duration: .01s; } }
