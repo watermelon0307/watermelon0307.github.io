@@ -660,7 +660,8 @@ class Component extends DCLogic {
   LIC = [{ n: 'Noto Sans TC / Noto Serif TC', l: 'SIL OFL 1.1' }, { n: 'Iansui 芫荽', l: 'SIL OFL 1.1' }, { n: 'Press Start 2P', l: 'SIL OFL 1.1' },
     /* 內建輸入法的資料（來源、版本與授權全文見 docs/ime.md 與 os/ime/data/） */
     { n: 'jieba 詞頻 · pinyin-data · phrase-pinyin-data', l: 'MIT' }, { n: 'OpenCC 繁簡對照', l: 'Apache-2.0' }, { n: 'Unihan 字音', l: 'Unicode License' },
-    { n: 'mecab-ipadic 日文詞典', l: 'NAIST / ICOT' }, { n: 'Make Me a Hanzi 筆畫（文鼎字型衍生）', l: 'Arphic PL' }];
+    { n: 'mecab-ipadic 日文詞典', l: 'NAIST / ICOT' }, { n: 'Make Me a Hanzi 筆畫（文鼎字型衍生）', l: 'Arphic PL' },
+    { n: 'PTT 中文語料（詞組統計）', l: 'Apache-2.0' }, { n: 'Tatoeba 例句 tatoeba.org（詞組統計）', l: 'CC BY 2.0 FR' }];
   EVENTS = { 0: [['19:30', '和沈硯一起聽〈餘溫〉', '#9D8CFF']], 2: [['15:00', '去轉角冰室', 'var(--wk-warn)'], ['21:00', '顧醫師下班，打電話', 'var(--wk-ok)']], 4: [['10:00', '整理相簿', 'var(--wk-acc)']], 5: [['18:30', '雨季來信 · 第三章', '#FF9FCF']] };
   PROVS = [
     { k: 'claude', n: 'Claude（Anthropic）', short: 'Claude', d: '長對話穩定，角色不容易走樣', vis: true, ini: 'C', c: ['#E8A07A', '#C46A4E'], host: 'https://api.anthropic.com', sug: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'], site: 'Anthropic 開發者後台' },

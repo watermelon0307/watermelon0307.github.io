@@ -241,7 +241,7 @@ SOFTWARE.
 
 ## WARMTH 鍵盤的內建輸入法（os/ime/）
 
-查核日期：2026-12-05。引擎（`os/ime/*.js`）都是 WARMTH 自己寫的，沒有使用下列專案的程式；用到的只有資料，經 `tools/ime/build-*.mjs` 轉成 `os/ime/data/*.bin`。
+查核日期：2026-12-05（`zh-bi.bin`：2026-12-06）。引擎（`os/ime/*.js`）都是 WARMTH 自己寫的，沒有使用下列專案的程式；用到的只有資料，經 `tools/ime/build-*.mjs` 轉成 `os/ime/data/*.bin`。
 這些是 runtime 會下載的資料檔。來源版本、sha256、重建方式與完整說明在 `docs/ime.md` 與 `tools/ime/sources.lock.json`。
 
 | 資料檔 | 來源（版本） | 授權 | 授權全文 |
@@ -251,10 +251,17 @@ SOFTWARE.
 | | mozillazg/phrase-pinyin-data `pinyin.txt`（v0.18.0；沒有用混了 CC-CEDICT 的 `large_pinyin.txt`） | MIT | `os/ime/data/LICENSE-phrase-pinyin-data.txt` |
 | | Unicode Unihan `Unihan_Readings.txt`（16.0.0） | Unicode License v3 | `os/ime/data/LICENSE-unicode.txt` |
 | | BYVoid/OpenCC 字典（npm `opencc-data` 1.4.2） | Apache-2.0 | `os/ime/data/LICENSE-opencc.txt` |
+| `zh-bi.bin`（拼音、注音的上下文詞組：詞與詞的搭配分數） | zake7749/Gossiping-Chinese-Corpus `Gossiping-QA-Dataset-2_0.csv`（commit 65b7e36；PTT 八卦板的標題與推文，約 77 萬組） | Apache-2.0（語料專案自己標示的授權） | `os/ime/data/LICENSE-ptt-gossiping.txt` |
+| | Tatoeba 中文例句（tatoeba.org 及其貢獻者；經 OPUS-Tatoeba v2023-04-12 `mono/cmn.txt.gz` 取得，約 7.7 萬句） | CC BY 2.0 FR | `os/ime/data/LICENSE-tatoeba.txt` |
+| | 斷詞用的詞庫就是上面的 `zh.bin`；簡→繁用 OpenCC | 見上面 `zh.bin` 的各列 | 同上 |
 | `ja.bin`（日文詞典） | mecab-ipadic 2.7.0-20070801（npm `mecab-ipadic-seed` 0.0.2 內的資料） | NAIST／ICOT 授權 | `os/ime/data/LICENSE-ipadic.txt` |
 | `hw.bin`（手寫筆畫範本） | skishore/makemeahanzi 的 medians（npm `hanzi-writer-data` 2.0.1），衍生自文鼎開放字型 | Arphic Public License | `os/ime/data/ARPHICPL.TXT` |
 | | 字頻：jieba；繁／簡歸類：OpenCC | MIT；Apache-2.0 | 見上面 `zh.bin` 的兩列 |
 
 - `hw.bin` 仍適用 Arphic Public License：單獨一個檔、與程式分開，授權全文隨檔散佈，轉換方式即 `tools/ime/build-hw.mjs`。
+- `zh-bi.bin` 裡沒有任何句子：兩份語料只拿來數「前一個詞 → 後一個詞」出現幾次，換算成分數（做法即 `tools/ime/build-zh-bi.mjs`）。語料本身不進倉庫。
+  - PTT 語料的授權是語料專案（zake7749/Gossiping-Chinese-Corpus）在自己倉庫裡標示的 Apache-2.0；原始文字是 PTT 使用者的貼文與推文。若權利人提出異議，刪掉 `os/ime/data/zh-bi.bin` 即可——輸入法會自動退回只看詞頻的排法，其他功能不受影響。
+  - Tatoeba 例句採 CC BY 2.0 FR，需標示來源：已列在這裡、`docs/ime.md`、設定頁的開源授權清單，以及資料檔旁的 `LICENSE-tatoeba.txt`（含授權全文）。
+  - 沒有使用任何 CC BY-SA 的資料（例如維基百科的統計）。
 - 沒有使用任何 GPL 授權的程式或資料（SKK 辭書、libpinyin 資料、HanziLookup 等）。
 - KanjiVG（CC BY-SA 3.0）只在開發時用來量手寫辨識的正確率，沒有任何部分進入倉庫或資料檔。
