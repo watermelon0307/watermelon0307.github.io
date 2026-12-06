@@ -919,7 +919,8 @@
       if (so.trial) { inst.setState({ playing: false, pos: 0 }); W.toast('試聽片段結束：這首要網易雲 VIP 才能聽完整版（按下一首換歌）'); return; }
       // 平板／網路不穩時，串流會在歌中間被切斷、瀏覽器也會回報「播完了」：離歌曲長度還差很多，就當作斷線重接，不換歌
       var cutAt = AU.currentTime || 0;
-      if (so.dm > 30 && cutAt > 0 && cutAt < so.dm - 12 && !so.trial && !(so.cutAt != null && Math.abs(so.cutAt - cutAt) < 4)) { so.cutAt = cutAt; recover(so, 'cut'); return; }   // 同一個位置再斷一次＝這個版本就是這麼長，照常換歌
+      // 開頭幾秒就「播完」（iPad 上網址放不出來時會這樣）也算斷線：絕不當成真的播完，不然會一首接一首連跳
+      if (((so.dm > 30 && cutAt < so.dm - 12) || (!(so.dm > 30) && cutAt < 3)) && !so.trial && !(cutAt >= 5 && so.cutAt != null && Math.abs(so.cutAt - cutAt) < 4)) { so.cutAt = cutAt; recover(so, 'cut'); return; }   // 同一個位置（5 秒之後）再斷一次＝這個版本就是這麼長，照常換歌
       inst.onEnd();
     });
     if (inst && typeof inst.step === 'function') {
