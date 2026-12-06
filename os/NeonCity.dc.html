@@ -10,6 +10,8 @@
 <script src="bridge.js" data-page="NeonCity"></script>
 <script src="adapters.js"></script>
 <script src="lib/dc-runtime.js"></script>
+<script src="neon/story.js" defer></script><!-- 日常／訪客／宿舍／地區事件 -->
+<script src="neon/mist.js" defer></script><!-- 灰線・迷霧事件簿 -->
 </head>
 <body>
 <x-dc>
@@ -1766,6 +1768,7 @@ class Component extends DCLogic {
   worldTick() {
     const s = this.state;
     if (s.scr !== 'city' || s.tr || s.nt) return;
+    if (!s.enc && !s.mapOn && this.modEmit('tick')) return;
     this._wt = (this._wt || 0) + 1;
     const R = this.prng(this.hash('wt' + s.day + ':' + this._wt + ':' + s.min)), N = this.npcList();
     if (this._wt % 4 === 0) {
@@ -1785,7 +1788,7 @@ class Component extends DCLogic {
     const base = (this.ACTS[tp] || this.ACTS['生活']).slice();
     const out = sp.concat(base.filter((a) => !sp.some((x) => x.k === a.k)));
     if (nm === '我的家' && s.me.origin === 'free') out.splice(1, 0, this.ACTS['工作'][0]);
-    return out.slice(0, 4);
+    return this.modActs().concat(out.slice(0, 4));
   }
   netActs(k) {
     const A = {
@@ -1992,7 +1995,8 @@ class Component extends DCLogic {
     feed: [], unread: 0, feedTab: 'all',
     sheet: '', shY: 0, shDrag: false, abTab: 'abil', npTab: 'file', npId: '', npFil: 'all', npQ: '',
     mapOn: false, cam: { rz: -24, tl: 56, z: 0.9, fx: 320, fy: 330 }, mapFocus: 'alley', mapSel: null, mapNet: false,
-    tr: null, nt: null, pvOpen: false, pvWx: '', pvTod: '', px: 0, py: 0, toast: null, cz: null, czAsk: false
+    tr: null, nt: null, pvOpen: false, pvWx: '', pvTod: '', px: 0, py: 0, toast: null, cz: null, czAsk: false,
+    ext: {}, rep: {}, flags: {}, items: [], opt: {}, modV: 0
   };
   later(fn, ms) { const t = setTimeout(fn, ms || 0); this.timers.push(t); if (this.timers.length > 80) this.timers = this.timers.slice(-40); return t; }
   ls() { try { return window.localStorage; } catch (e) { return null; } }
@@ -2003,6 +2007,7 @@ class Component extends DCLogic {
     try { const c = JSON.parse((ls && ls.getItem('warmth.neon.citizen')) || 'null'), sv = ls && ls.getItem('warmth.neon.save'); if (c && c.v === 1 && c.name) { this.setState({ cz: c }); if (c.go === 1 && !sv) this.later(() => this.czLife(c), 40); } } catch (e) {}
     this.camT = Object.assign({}, this.state.cam);
     this.tick = setInterval(() => this.worldTick(), 8500);
+    this.loadOpt(); this.hostInit();
   }
   componentWillUnmount() { clearInterval(this.tick); clearInterval(this._hubT); this.timers.forEach(clearTimeout); if (this._raf) cancelAnimationFrame(this._raf); }
   componentDidUpdate(pp, ps) { if (!ps) return; pp = pp || {};
@@ -2100,9 +2105,9 @@ class Component extends DCLogic {
     const me = Object.assign({}, me0, { name: (me0.name || '').trim() || '新住民' });
     const nst = {}; this.npcList().forEach((n, i) => { nst[i] = { aff: 0, met: false, bond: '', mem: [], ch: 0, msg: 0, gift: 0 }; });
     this.setState({ scr: 'city', me, attr, rd: Object.assign({}, attr), day: 1, min: 480, ap: 10, coin: 30000, en: 82, food: 70, mood: 62, fans: 0, clues: 0, wx: this.wxOf(1), dist: 'alley', loc: 7, home: 'green', virt: '', nst,
-      ta: { yan: 40, bai: 20, zhou: 10 }, taMet: { yan: true, bai: false, zhou: false }, job: 0, course: '', courses: {}, hob: {}, biz: '', ent: '', goals: {}, visited: { alley: 1 }, today: { ap: 0, cin: 0, cout: 0, attr: {}, met: [], acts: 0 },
+      ta: { yan: 40, bai: 20, zhou: 10 }, taMet: { yan: true, bai: false, zhou: false }, job: 0, course: '', courses: {}, hob: {}, biz: '', ent: '', goals: {}, visited: { alley: 1 }, today: { ap: 0, cin: 0, cout: 0, attr: {}, met: [], acts: 0 }, ext: {}, rep: {}, flags: {}, items: [],
       log: [this.L('sys', '2049 年，新霓市。你拖著行李箱，搬進舊巷市集的青禾公寓。'), this.L('sys', '手機亮了一下——房東：「歡迎入住。樓上住的沈先生人很好。」')], tw: 0, feed: this.newsOf(1).map((n) => this.feedItem(n.cat, n.txt, n.dk)).concat([]), unread: 4, enc: null, sheet: '', mapOn: false, mapFocus: 'alley', mapSel: null });
-    this.later(() => { this.toastMsg('第 1 天 · 歡迎來到新霓市'); this.saveNow(); }, 60);
+    this.later(() => { this.toastMsg('第 1 天 · 歡迎來到新霓市'); this.saveNow(); this.modEmit('life'); }, 60);
     this.kick();
   }
   czLife(c0) {
@@ -2195,6 +2200,7 @@ class Component extends DCLogic {
     if (a.ta) this.later(() => this.inviteTA(), 700);
     else if (a.meet && R() < 0.55) this.later(() => this.meetSomeone(false), 900);
     else if (a.rare && R() < 0.35) this.later(() => this.meetSomeone(true), 900);
+    else this.later(() => this.modEmit('act', { k: a.k, n: a.n }), 900);
     this.saveSoon();
   }
   freeGo() {
@@ -2204,7 +2210,7 @@ class Component extends DCLogic {
     const m = this.KW.find((k) => new RegExp(k[0]).test(t)), key = m ? m[1] : '';
     const here = this.actsHere(), a = here.find((x) => x.k === key);
     this.setState({ input: '' });
-    if (a) { this.addLog([this.L('you', '「' + t + '」')]); this.later(() => this.doAct(a), 260); return; }
+    if (a) { this.addLog([this.L('you', '「' + t + '」')]); this.later(() => (a.mod ? a.run() : this.doAct(a)), 260); return; }
     if (key) {
       let where = '';
       this.DIST.some((D) => this.locsOf(D.k).some((L) => { const sp = this.SPECIAL[L[0]] || [], tp = this.ACTS[L[1]] || []; if (sp.concat(tp).some((x) => x.k === key)) { where = D.s + '的' + L[0]; return true; } return false; }));
@@ -2231,6 +2237,7 @@ class Component extends DCLogic {
   arrive() {
     const s = this.state;
     if (s.enc || s.virt) return;
+    if (this.modEmit('arrive')) return;
     const T = this.TAS.find((t) => { const p = this.taAt(t, s.min); return p.d === s.dist && p.l === s.loc; });
     if (T) { this.startEnc({ kind: 'ta', id: T.k }); return; }
     const N = this.npcList(), here = N.filter((n) => { const p = this.npcAt(n, s.day, s.min); return p.d === s.dist && p.l === s.loc; });
@@ -2370,7 +2377,7 @@ class Component extends DCLogic {
         today: { ap: 0, cin: biz, cout: 0, attr: {}, met: [], acts: 0 }, log: s2.log.concat(lines).slice(-40), tw: 0, feed: news.concat(s2.feed).slice(0, 60), unread: Math.min(99, s2.unread + news.length), nt: { ph: 'in', day }, mapFocus: H[2] });
       this.saveNow(); this.kick();
     }, 1300);
-    this.later(() => this.setState({ nt: null }), 2700);
+    this.later(() => { this.setState({ nt: null }); this.later(() => this.modEmit('day'), 60); }, 2700);
   }
   // ---------- people ----------
   npOpen(i) { this.setState({ npId: String(i), npTab: 'file' }); }
@@ -2445,7 +2452,7 @@ class Component extends DCLogic {
   saveSoon() { clearTimeout(this._sv); this._sv = this.later(() => this.saveNow(), 500); }
   saveNow() {
     const s = this.state; if (s.scr !== 'city') return;
-    const keys = ['av', 'attr', 'me', 'day', 'min', 'ap', 'coin', 'en', 'food', 'mood', 'fans', 'clues', 'wx', 'dist', 'loc', 'home', 'nst', 'ta', 'taMet', 'job', 'course', 'courses', 'hob', 'hobF', 'biz', 'ent', 'goals', 'visited', 'today', 'evDone'];
+    const keys = ['av', 'attr', 'me', 'day', 'min', 'ap', 'coin', 'en', 'food', 'mood', 'fans', 'clues', 'wx', 'dist', 'loc', 'home', 'nst', 'ta', 'taMet', 'job', 'course', 'courses', 'hob', 'hobF', 'biz', 'ent', 'goals', 'visited', 'today', 'evDone', 'ext', 'rep', 'flags', 'items'];
     const o = { v: 1 }; keys.forEach((k) => { o[k] = s[k]; });
     o.log = s.log.slice(-24); o.feed = s.feed.slice(0, 30);
     try { this.ls().setItem('warmth.neon.save', JSON.stringify(o)); } catch (e) { this.toastMsg('裝置空間不夠，進度沒存到'); }
@@ -2455,13 +2462,128 @@ class Component extends DCLogic {
       const v = JSON.parse(this.ls().getItem('warmth.neon.save') || 'null');
       if (!v || v.v !== 1 || !v.me) return false;
       const up = Object.assign({}, v); delete up.v;
+      ['ext', 'rep', 'flags'].forEach((k) => { if (!up[k] || typeof up[k] !== 'object') up[k] = {}; }); if (!Array.isArray(up.items)) up.items = [];
       up.rd = Object.assign({}, v.attr); up.scr = 'city'; up.tw = 999; up.enc = null; up.sheet = ''; up.mapOn = false; up.virt = ''; up.unread = 0; up.mapFocus = v.dist;
       if (!up.log || !up.log.length) up.log = [this.L('sys', '你回到了新霓市。')];
-      this.setState(up); this.kick();
+      this.setState(up); this.kick(); this.later(() => this.modEmit('load'), 80);
       return true;
     } catch (e) { return false; }
   }
   quitToTitle() { this.saveNow(); this.setState({ scr: 'title', hasSave: true, saveInfo: (this.state.me.name || '新住民') + ' · 第 ' + this.state.day + ' 天', sheet: '', mapOn: false, enc: null }); }
+  // ================= 劇情模組接口（os/neon/*.js） =================
+  // 模組（日常事件、訪客門鈴、宿舍、迷霧事件簿…）自己畫自己的畫面，但「改數值」一律經過 hostApply：
+  // 每一項都有上下限、不認得的項目或超出範圍就整筆拒絕（不會只生效一半）。AI 寫的文字永遠不會直接變成數值。
+  hostInit() {
+    if (this._host) return;
+    const self = this, mods = [], LK = { sys: 1, act: 1, npc: 1, ta: 1, ai: 1 };
+    const cp = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
+    const H = {
+      v: 1,
+      snap: () => self.hostSnap(),
+      dists: () => self.DIST.map((d) => ({ k: d.k, n: d.n, en: d.en, s: d.s, a: d.a, locs: self.locsOf(d.k).map((L) => ({ n: L[0], type: L[1] })) })),
+      check: (fx) => { const r = self.hostCheck(self.state, fx || {}); return { ok: r.ok, err: r.err || '' }; },
+      apply: (fx, src) => self.hostApply(fx, src),
+      log: (txt, k) => { if (self.state.scr === 'city' && txt) self.addLog([self.L(LK[k] ? k : 'sys', String(txt).slice(0, 300))]); },
+      toast: (t) => { if (t) self.toastMsg(String(t).slice(0, 80)); },
+      feed: (cat, txt, dk) => { if (self.state.scr === 'city' && txt) self.pushFeed([self.feedItem(String(cat || '城市').slice(0, 6), String(txt).slice(0, 200), self.DIST.some((d) => d.k === dk) ? dk : '')]); },
+      ext: (id) => cp((self.state.ext || {})[id]),
+      setExt: (id, v) => { const k = String(id || '').slice(0, 24); if (!k) return; const s0 = JSON.stringify(v == null ? null : v); if (s0.length > 60000) { console.warn('[新霓市] 模組資料太大，沒存：', k); return; } self.setState((s) => ({ ext: Object.assign({}, s.ext, { [k]: JSON.parse(s0) }) })); self.saveSoon(); },
+      opt: (k) => (self.state.opt || {})[k],
+      setOpt: (k, v) => { const kk = String(k || '').slice(0, 32); if (!kk) return; self.setState((s) => ({ opt: Object.assign({}, s.opt, { [kk]: v }) })); self.saveSoon(); self.saveOpt(); },
+      busy: () => { const s = self.state; return s.scr !== 'city' || !!(s.enc || s.tr || s.nt || s.mapOn); },
+      travel: (dk, l) => self.travelTo(dk, l),
+      refresh: () => { self.setState((s) => ({ modV: (s.modV || 0) + 1 })); },
+      register: (m) => {
+        if (!m || !m.id || m._on) return; m._on = 1; mods.push(m);
+        try { if (m.init) m.init(H); } catch (e) { console.warn('[新霓市] 模組啟動失敗：', m.id, e); }
+        self.setState((s) => ({ modV: (s.modV || 0) + 1 }));
+      }
+    };
+    this._host = H; this._mods = mods;
+    window.NeonHost = H;
+    (window.NeonMods || []).slice().forEach(H.register);
+  }
+  // 通知模組：tick（世界時鐘）、arrive（抵達地點）、day（新的一天）、act（做完一件事）、life（開始新人生）、load（讀檔）
+  // 任何一個模組回傳 true 表示「這一刻我接手了」（例如跳出事件），原本的隨機遭遇就不出。
+  modEmit(type, data) {
+    const mods = this._mods || []; if (!mods.length) return false;
+    const snap = this.hostSnap(); let took = false;
+    mods.forEach((m) => { if (took && type !== 'day' && type !== 'life' && type !== 'load') return; try { if (m.on && m.on(type, snap, data || {}) === true) took = true; } catch (e) { console.warn('[新霓市] 模組出錯：', m.id, type, e); } });
+    return took;
+  }
+  // 模組在「這個地點」加的行動（例如灰線舊車站的「迷霧事件簿」）：最多 3 個，排在原本行動前面
+  modActs() {
+    const mods = this._mods || [], s = this.state; if (!mods.length || s.virt) return [];
+    const snap = this.hostSnap(), out = [];
+    mods.forEach((m) => { if (!m.acts) return; try { (m.acts(snap) || []).forEach((a) => { if (a && a.n && typeof a.run === 'function' && out.length < 3) out.push({ k: 'm:' + m.id + ':' + String(a.k || out.length), n: String(a.n).slice(0, 14), sub: String(a.sub || '').slice(0, 24), run: a.run, mod: true, t: 0 }); }); } catch (e) { console.warn('[新霓市] 模組出錯：', m.id, 'acts', e); } });
+    return out;
+  }
+  hostSnap() {
+    const s = this.state, D = this.distOf(s.dist), Hm = this.homeOf(), now = new Date(), mo = now.getMonth() + 1, cz = s.cz || {};
+    const cp = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
+    return {
+      scr: s.scr, day: s.day, min: s.min, hhmm: this.hhmm(s.min), night: this.isNight(s.min), ap: s.ap,
+      dist: s.dist, distName: D.n, loc: s.loc, locName: s.virt ? '' : this.locName(s.dist, s.loc), locType: s.virt ? '靈網' : this.locType(s.dist, s.loc), atHome: !s.virt && s.dist === Hm[2] && s.loc === this.locsOf(s.dist).length - 1, virt: s.virt || '',
+      wx: s.wx, wxName: this.wxN(s.wx),
+      date: { y: now.getFullYear(), m: mo, d: now.getDate() }, season: mo >= 3 && mo <= 5 ? 'spring' : mo >= 6 && mo <= 8 ? 'summer' : mo >= 9 && mo <= 11 ? 'autumn' : 'winter',
+      coin: s.coin, en: s.en, food: s.food, mood: s.mood, fans: s.fans, clues: s.clues || 0, attr: cp(s.attr),
+      me: { name: s.me.name, pron: s.me.pron, origin: s.me.origin, talent: s.me.talent, age: cz.age == null || cz.age === '' ? null : Number(cz.age), gk: cz.gk || '', bday: cp(cz.bday) || null },
+      home: s.home, homeName: Hm[1], homeDist: Hm[2], ent: s.ent || '', job: s.job, biz: s.biz || '',
+      rep: cp(s.rep || {}), flags: cp(s.flags || {}), items: cp(s.items || []), visited: cp(s.visited || {}), opt: cp(s.opt || {}),
+      tas: this.TAS.map((t) => ({ k: t.k, n: t.n, aff: s.ta[t.k] || 0, met: !!(s.taMet || {})[t.k] }))
+    };
+  }
+  // 規則檢查：全部通過才回傳要套用的狀態（up）。單次上限刻意保守，避免任何一則事件把經濟或關係弄壞。
+  hostCheck(s, fx) {
+    const bad = (m) => ({ ok: false, err: m }), num = (v) => typeof v === 'number' && isFinite(v), int = (v) => num(v) && Math.round(v) === v;
+    const OK = ['coin', 'en', 'food', 'mood', 'fans', 'clues', 'ap', 'min', 'attr', 'ta', 'rep', 'flags', 'items', 'itemsDel'];
+    const ks = Object.keys(fx || {}); const unk = ks.find((k) => OK.indexOf(k) < 0); if (unk) return bad('不認得的變化：' + unk);
+    const up = {}, fxs = [], today = JSON.parse(JSON.stringify(s.today || { ap: 0, cin: 0, cout: 0, attr: {}, met: [], acts: 0 }));
+    if (fx.coin != null) { if (!int(fx.coin) || Math.abs(fx.coin) > 20000) return bad('霓幣變化超出範圍'); if (s.coin + fx.coin < 0) return bad('霓幣不夠'); }
+    for (const k of ['en', 'food', 'mood']) if (fx[k] != null && (!num(fx[k]) || Math.abs(fx[k]) > 40)) return bad('數值變化超出範圍：' + k);
+    if (fx.fans != null && (!int(fx.fans) || fx.fans < -5000 || fx.fans > 50000)) return bad('粉絲變化超出範圍');
+    if (fx.clues != null && (!int(fx.clues) || fx.clues < 0 || fx.clues > 3)) return bad('線索變化超出範圍');
+    if (fx.ap != null) { if (!int(fx.ap) || fx.ap < 0 || fx.ap > 3) return bad('行動力消耗超出範圍'); if (s.ap < fx.ap) return bad('行動力不夠'); }
+    if (fx.min != null) { if (!int(fx.min) || fx.min < 0 || fx.min > 240) return bad('時間超出範圍'); if (s.min + fx.min > 1440) return bad('太晚了，今天來不及'); }
+    if (fx.attr != null) { if (typeof fx.attr !== 'object') return bad('能力格式不對'); for (const k of Object.keys(fx.attr)) { if (!(k in s.attr)) return bad('不認得的能力：' + k); if (!int(fx.attr[k]) || Math.abs(fx.attr[k]) > 3) return bad('能力變化超出範圍'); } }
+    if (fx.ta != null) { if (typeof fx.ta !== 'object') return bad('關係格式不對'); for (const k of Object.keys(fx.ta)) { if (!this.TAS.some((t) => t.k === k)) return bad('不認得的人：' + k); if (!int(fx.ta[k]) || Math.abs(fx.ta[k]) > 10) return bad('關係變化超出範圍'); } }
+    if (fx.rep != null) { if (typeof fx.rep !== 'object') return bad('聲望格式不對'); for (const k of Object.keys(fx.rep)) { if (!this.DIST.some((d) => d.k === k)) return bad('不認得的地區：' + k); if (!int(fx.rep[k]) || Math.abs(fx.rep[k]) > 10) return bad('聲望變化超出範圍'); } }
+    const FK = /^[a-z][a-z0-9_.:-]{0,47}$/i, IK = /^[a-z0-9][a-z0-9_.:-]{0,47}$/i;
+    if (fx.flags != null) { if (typeof fx.flags !== 'object') return bad('旗標格式不對'); for (const k of Object.keys(fx.flags)) { const v = fx.flags[k]; if (!FK.test(k)) return bad('旗標名稱不對：' + k); if (!(v === null || typeof v === 'boolean' || num(v) || (typeof v === 'string' && v.length <= 40))) return bad('旗標的值不對：' + k); } }
+    if (fx.items != null) { if (!Array.isArray(fx.items) || fx.items.length > 5) return bad('物品格式不對'); for (const it of fx.items) if (!it || !IK.test(String(it.id || '')) || !it.n || String(it.n).length > 24) return bad('物品資料不對'); }
+    if (fx.itemsDel != null && (!Array.isArray(fx.itemsDel) || fx.itemsDel.some((x) => !IK.test(String(x))))) return bad('物品格式不對');
+    // —— 全部合格，開始組要套用的狀態 ——
+    const mins = fx.min || 0, st = this.applyStats(s, { en: fx.en || 0, food: fx.food || 0, mood: fx.mood || 0 }, mins);
+    if (mins || fx.en || fx.food || fx.mood) { up.en = st.en; up.food = st.food; up.mood = st.mood; }
+    ['en', 'food', 'mood'].forEach((k) => { if (fx[k]) fxs.push([{ en: '精力', food: '飽食', mood: '心情' }[k] + ' ' + (fx[k] > 0 ? '+' : '') + Math.round(fx[k]), fx[k] > 0 ? '#9BE38B' : '#9FC4FF']); });
+    if (mins) { up.min = s.min + mins; fxs.push(['⏱ ' + mins + ' 分', '#C9D3E6']); }
+    if (fx.coin) { up.coin = s.coin + fx.coin; if (fx.coin > 0) today.cin += fx.coin; else today.cout -= fx.coin; fxs.push([(fx.coin > 0 ? '+' : '') + fx.coin + ' 霓幣', fx.coin > 0 ? '#FFD86B' : '#FFB0A0']); }
+    if (fx.fans) { up.fans = Math.max(0, s.fans + fx.fans); fxs.push(['粉絲 ' + (fx.fans > 0 ? '+' : '') + fx.fans, '#B99CFF']); }
+    if (fx.clues) { up.clues = (s.clues || 0) + fx.clues; fxs.push(['線索 +' + fx.clues, '#7FF0FF']); }
+    if (fx.ap) { up.ap = s.ap - fx.ap; today.ap += fx.ap; fxs.push(['行動力 −' + fx.ap, '#7FF0FF']); }
+    if (fx.attr && Object.keys(fx.attr).length) { const a = Object.assign({}, s.attr); Object.keys(fx.attr).forEach((k) => { const d = fx.attr[k]; if (!d) return; a[k] = this.cl(a[k] + d, 0, 99); today.attr[k] = (today.attr[k] || 0) + d; fxs.push([(this.ATTRS.find((x) => x[0] === k) || ['', k])[1] + ' ' + (d > 0 ? '+' : '') + d, '#FF9CCB']); }); up.attr = a; }
+    if (fx.ta && Object.keys(fx.ta).length) { const t = Object.assign({}, s.ta); Object.keys(fx.ta).forEach((k) => { t[k] = this.cl((t[k] || 0) + fx.ta[k], 0, 1000); }); up.ta = t; }
+    if (fx.rep && Object.keys(fx.rep).length) { const r = Object.assign({}, s.rep); Object.keys(fx.rep).forEach((k) => { const d = fx.rep[k]; if (!d) return; r[k] = this.cl((r[k] || 0) + d, 0, 100); fxs.push([this.distOf(k).n + ' 聲望 ' + (d > 0 ? '+' : '') + d, '#FFE38A']); }); up.rep = r; }
+    if (fx.flags && Object.keys(fx.flags).length) { const f = Object.assign({}, s.flags); Object.keys(fx.flags).forEach((k) => { if (fx.flags[k] === null) delete f[k]; else f[k] = fx.flags[k]; }); if (Object.keys(f).length > 600) return bad('旗標太多了'); up.flags = f; }
+    if ((fx.items && fx.items.length) || (fx.itemsDel && fx.itemsDel.length)) {
+      let it = (s.items || []).slice(); const del = fx.itemsDel || [];
+      if (del.length) it = it.filter((x) => del.indexOf(x.id) < 0);
+      (fx.items || []).forEach((x) => { if (it.some((y) => y.id === x.id)) return; it.push({ id: String(x.id), n: String(x.n).slice(0, 24), cat: String(x.cat || '收藏').slice(0, 8), from: String(x.from || '').slice(0, 24), note: String(x.note || '').slice(0, 140), rare: String(x.rare || '').slice(0, 8), day: s.day, back: int(x.back) ? x.back : 0 }); fxs.push(['獲得 ' + String(x.n).slice(0, 12), '#8FF6FF']); });
+      if (it.length > 300) return bad('收藏已經滿了');
+      up.items = it;
+    }
+    up.today = today;
+    return { ok: true, up, fxs };
+  }
+  hostApply(fx, src) {
+    const s = this.state; if (s.scr !== 'city') return { ok: false, err: '還沒進城' };
+    const r = this.hostCheck(s, fx || {}); if (!r.ok) { console.warn('[新霓市] 模組的變化被拒絕：', src || '', r.err, fx); return { ok: false, err: r.err }; }
+    this.setState(r.up); if (r.fxs.length) this.floatFx(r.fxs); this.kick(); this.saveSoon();
+    return { ok: true };
+  }
+  // 「不想看到的劇情」這類設定跟著裝置走，不跟存檔（開新人生也保留）
+  saveOpt() { this.later(() => { try { this.ls().setItem('warmth.neon.opt', JSON.stringify(this.state.opt || {})); } catch (e) {} }, 0); }
+  loadOpt() { try { const o = JSON.parse(this.ls().getItem('warmth.neon.opt') || 'null'); if (o && typeof o === 'object') this.setState({ opt: o }); } catch (e) {} }
   // ================= view models =================
   chs(on, c) { const a = c || '#FF4FD8'; return { bg: on ? 'linear-gradient(110deg, ' + this.rgba(a, 0.5) + ', ' + this.rgba(this.mixc(a, '#41E8FF', 0.5), 0.38) + ')' : 'rgba(255,255,255,.06)', c: on ? '#FFFFFF' : '#B7BEDA', ring: on ? 'rgba(255,255,255,.34)' : 'rgba(200,210,255,.12)' }; }
   chipsOf(list, cur, fn, c) { return list.map((o) => Object.assign({ n: o[1], on: String(o[0] === cur), go: () => fn(o[0]) }, this.chs(o[0] === cur, c))); }
@@ -2563,6 +2685,7 @@ class Component extends DCLogic {
     const KC = { sys: '#AEB6D8', act: '#F2F4FF', npc: '#FFC6E8', ta: '#FFD9A8', ai: '#8FF6FF', you: '#FFE38A' };
     const lines = s.log.slice(-14).map((l, i, arr) => { const last = i === arr.length - 1, txt = last ? l.txt.slice(0, Math.ceil(s.tw)) : l.txt; return { id: l.id, txt, tm: l.tm || '', c: KC[l.k] || '#F2F4FF', op: last ? 1 : 0.62 + (i / arr.length) * 0.3, fw: last ? 700 : 500, k: l.k === 'you' ? '你' : l.k === 'ai' ? '推演' : l.k === 'ta' ? 'TA' : l.k === 'npc' ? '人物' : '', hasK: l.k === 'you' || l.k === 'ai' || l.k === 'ta' || l.k === 'npc' }; });
     const acts = this.actsHere().map((a) => {
+      if (a.mod) return { n: a.n, meta: a.sub || '', ef: '', go: () => { try { a.run(); } catch (e) { console.warn('[新霓市] 模組出錯：', a.k, e); } }, dis: false, op: 1 };
       const meta = []; if (a.t) meta.push(a.t >= 60 ? (a.t / 60).toFixed(a.t % 60 ? 1 : 0) + ' 小時' : a.t + ' 分'); if (a.ap) meta.push('行動力 −' + a.ap);
       const ef = []; if (a.coin) ef.push(a.coin[0] >= 0 ? '+霓幣' : '−' + Math.abs(a.coin[1]) + ' 霓幣'); if (a.fx) Object.keys(a.fx).forEach((k) => { const n = { en: '精力', food: '飽食', mood: '心情' }[k]; if (n) ef.push(n + (a.fx[k] > 0 ? '+' : '−')); }); if (a.attr) Object.keys(a.attr).forEach((k) => ef.push((this.ATTRS.find((x) => x[0] === k) || ['', k])[1] + '+')); if (a.ta) ef.push('可能見到 TA'); if (a.clue) ef.push('線索'); if (a.meet) ef.push('可能遇到人');
       const dis = !!(a.ap && s.ap < a.ap) || s.min + a.t > 1440;
