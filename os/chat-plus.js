@@ -638,6 +638,36 @@
     }, 250);
 
     // ============================================================
+    // 虹幣餘額：用「餘溫模型」聊天時，聊天室右上角小小顯示現在剩多少虹幣（每句扣完會更新）
+    // ============================================================
+    var coinChip = document.createElement('div');
+    coinChip.className = 'xp-coinchip';
+    coinChip.hidden = true;
+    coinChip.setAttribute('role', 'status');
+    coinChip.setAttribute('aria-label', '虹幣餘額');
+    root.appendChild(coinChip);
+    var coinVal = null, coinAt = 0, coinBusy = false;
+    function offTop() { try { return window.top.YWOfficial || null; } catch (e) { return null; } }
+    function coinShow() {
+      if (coinVal == null) { coinChip.hidden = true; return; }
+      coinChip.innerHTML = '<i aria-hidden="true"></i><b>' + Number(coinVal).toLocaleString('en-US') + '</b>';
+      coinChip.title = '虹幣餘額';
+    }
+    function coinLoad(force) {
+      var O = offTop();
+      if (!O || !O.wallet || coinBusy || (!force && Date.now() - coinAt < 30000)) return;
+      coinBusy = true;
+      O.wallet(1).then(function (w) { if (w && w.coins != null) { coinVal = Number(w.coins); coinAt = Date.now(); coinShow(); } }, function () { /* 沒登入或後端沒開：不顯示 */ }).then(function () { coinBusy = false; });
+    }
+    try { window.top.addEventListener('yw-len-paid', function (e) { var c = e && e.detail && e.detail.coins; if (c != null && c !== '') { coinVal = Number(c); coinAt = Date.now(); coinShow(); } else coinLoad(true); }); } catch (e) { /* 略過 */ }
+    setInterval(function () {
+      var s = inst.state || {}, on = !!(W.live && s.view === 'chat');
+      if (on) coinLoad(false);
+      var vis = on && coinVal != null;
+      if (coinChip.hidden === vis) { coinChip.hidden = !vis; if (vis) coinShow(); }
+    }, 1000);
+
+    // ============================================================
     // 按住說話：語音辨識（支援中文、粵語、英日韓），說完送出語音訊息或轉成文字
     // ============================================================
     var LANGS = [['zh-TW', '中文（台灣）'], ['cmn-Hans-CN', '普通話（簡體）'], ['yue-Hant-HK', '粵語'], ['en-US', 'English'], ['ja-JP', '日本語'], ['ko-KR', '한국어']];

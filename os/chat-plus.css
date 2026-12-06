@@ -280,3 +280,10 @@
 .xp-card.xp-bond .xp-ctx b { font-family: "Noto Serif TC", "Songti TC", serif; letter-spacing: .04em; }
 .xp-card.xp-bond .xp-cft { padding: 4px 11px; border-radius: 12px; font-size: 11.5px; font-weight: 700; color: #14110A !important; background: linear-gradient(120deg, #F6EBD0, #CDB58A) !important; }
 .xp-card.xp-bond.xp-b-accepted .xp-cft, .xp-card.xp-bond.xp-b-declined .xp-cft { color: #E9D7AE !important; background: rgba(205, 181, 138, .1) !important; box-shadow: inset 0 0 0 1px rgba(205, 181, 138, .4); font-weight: 500; }
+
+/* 虹幣餘額（聊天室右上角） */
+.xp-coinchip { position: absolute; z-index: 29; right: 12px; top: 74px; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border-radius: 13px;
+  font: 700 12px/1 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; color: #FFE3A3; background: rgba(14, 20, 46, .6); pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 227, 163, .28); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.xp-coinchip[hidden] { display: none; }
+.xp-coinchip i { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, #FFE3A3, #E8A94B); box-shadow: 0 0 8px rgba(255, 227, 163, .5); }
