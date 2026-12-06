@@ -12,7 +12,7 @@
 (function () {
   'use strict';
   var H = null, box = null, timer = 0, EVERY = 10000;
-  var M = { view: 'list', filter: 'all', q: '', list: null, err: null, counts: null, conv: null, msgs: [], lastId: 0, cerr: null, log: null, lerr: null, auto: true, at: 0, busy: false };
+  var M = { audit: null, view: 'list', filter: 'all', q: '', list: null, err: null, counts: null, conv: null, msgs: [], lastId: 0, cerr: null, log: null, lerr: null, auto: true, at: 0, busy: false };
   var FLAG = { selfharm: '提到自傷或輕生', minor_sexual: '未成年和性有關', violence: '暴力或威脅' };
   var TYPE = { direct: '一對一', group: '群組', story: '劇情' };
   function esc(s) { return H ? H.esc(s) : String(s); }
@@ -41,6 +41,7 @@
 
   // ---------- 畫面 ----------
   function nameBar() {
+    if (M.audit === false) return '<div class="om-who"><span>內測中：查看、搜尋對話都不留紀錄（後台開關關著）</span></div>';
     var n = name();
     return n ? '<div class="om-who"><span>查看的人：<b>' + esc(n) + '</b>（每次打開對話都會記下這個名字）</span><button type="button" class="op-btn" data-o="mon-rename">換名字</button></div>'
       : '<section class="op-card om-name"><h2>先填你的名字</h2><p>打開任何一段對話之前要先填。每一次查看都會記下「誰、什麼時候、看了哪一段」，在下面的「存取紀錄」看得到。名字只留在這個分頁。</p>' +
@@ -119,11 +120,13 @@
   }
 
   // ---------- 讀資料 ----------
+  // 存取紀錄開關（內測預設關）；後端還沒部署這條路由就照舊要填名字
+  function audit() { H.api('/admin/chat/audit').then(function (r) { var was = M.audit; M.audit = !!(r && r.on); if (was !== M.audit && alive()) { var el = box && box.querySelector('.om-who, .om-name'); if (el) el.outerHTML = nameBar(); } }, function () { M.audit = true; }); }
   function counts() { H.api('/admin/chats/counts').then(function (c) { M.counts = c; var el = box && box.querySelector('.op-chips'); if (el && alive()) el.outerHTML = chips(); }, function () { /* 數字讀不到就不顯示 */ }); }
   function load(quiet) {
     if (M.view === 'log') { loadLog(); return; }
     if (M.view !== 'list') return;
-    if (!quiet) { M.list = null; M.err = null; drawList(); counts(); }
+    if (!quiet) { M.list = null; M.err = null; drawList(); counts(); if (M.audit === null) audit(); }
     M.busy = true;
     H.api('/admin/chats?filter=' + encodeURIComponent(M.filter) + '&q=' + encodeURIComponent(M.q) + '&limit=60').then(function (r) {
       M.busy = false; M.list = r.list || []; M.err = null; M.at = Date.now(); if (M.view === 'list') { drawList(); stamp(); }
@@ -131,7 +134,7 @@
   }
   function stamp() { var s = box && box.querySelector('.om-at'); if (s) s.textContent = M.at ? '更新於 ' + hms(M.at) : ''; }
   function open(id) {
-    if (!name()) { H.toast('先在上面填你的名字：每次查看都會記下是誰'); var n = document.getElementById('mname'); if (n) n.focus(); return; }
+    if (M.audit !== false && !name()) { H.toast('先在上面填你的名字：每次查看都會記下是誰'); var n = document.getElementById('mname'); if (n) n.focus(); return; }
     M.view = 'conv'; M.convId = id; M.conv = null; M.msgs = []; M.lastId = 0; M.cerr = null; M.openedAt = Date.now();
     draw(); window.scrollTo(0, 0);
     M.busy = true;
@@ -153,7 +156,7 @@
     M.log = null; M.lerr = null; drawLog();
     H.api('/admin/chat/log?limit=100').then(function (r) { M.log = r.list || []; drawLog(); }, function (e) { M.lerr = e; drawLog(); });
   }
-  function search() { var q = document.getElementById('mq'); M.q = q ? q.value.trim() : ''; if (M.q && !name()) { H.toast('用對話內容搜尋也會留紀錄：先在上面填你的名字'); return; } draw(); load(); }
+  function search() { var q = document.getElementById('mq'); M.q = q ? q.value.trim() : ''; if (M.q && M.audit !== false && !name()) { H.toast('用對話內容搜尋也會留紀錄：先在上面填你的名字'); return; } draw(); load(); }
   function saveName() {
     var n = document.getElementById('mname'), v = n ? n.value.trim().slice(0, 30) : '';
     if (!v) { H.toast('要填一個名字'); if (n) n.focus(); return; }
