@@ -79,6 +79,8 @@
   // 案件狀態：lock 未解鎖／new 未開始／open 調查中／done 已完成
   R.state = function (D, P, cid) { var c = R.caseOf(D, cid), p = P.c[cid]; if (p && p.s === 2) return 'done'; if (p) return 'open'; return R.unlocked(D, P, c) ? 'new' : 'lock'; };
   R.STATE_N = { lock: '未解鎖', 'new': '未開始', open: '調查中', done: '已完成' };
+  // 唯讀時間軸：每一格 { y, t, on }，on 表示已經拿到對應線索
+  R.chron = function (P, c) { var p = P.c[c.id]; return (c.chron || []).map(function (e) { return { y: e.y, t: e.t, on: !!(p && p.k[e.need]) }; }); };
   R.clueCount = function (P, c) { var p = P.c[c.id]; return p ? c.clues.filter(function (x) { return p.k[x.id]; }).length : 0; };
   R.atOk = function (at, snap) { if (!at) return true; if (!snap || snap.virt) return false; return at.d === snap.dist && (at.l === -1 || at.l === snap.loc); };
   R.placeName = function (D, at, dists) {
@@ -264,11 +266,12 @@
     '.mi-cap{font-size:12px;color:#A9B3D8;margin:10px 2px 4px}',
     '.mi-btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.mi-btns>.nui-b{flex:1 1 140px}',
     '.mi-sel{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}',
-    '.mi-pick{min-height:44px;max-width:100%;padding:6px 12px;border-radius:14px;border:0;font:inherit;font-size:13.5px;line-height:18px;text-align:left;color:#C9CFEE;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(200,210,255,.14);cursor:pointer}',
+    '.mi-pick{min-height:44px;min-width:44px;max-width:100%;padding:6px 12px;border-radius:14px;border:0;font:inherit;font-size:13.5px;line-height:18px;text-align:left;color:#C9CFEE;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(200,210,255,.14);cursor:pointer}',
     '.mi-pick[aria-pressed="true"]{color:#fff;background:linear-gradient(110deg,rgba(255,79,216,.45),rgba(65,232,255,.32));box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}',
     '.mi-pick[disabled]{opacity:.45;cursor:default}',
     '.mi-ord{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;margin:6px 0;border-radius:16px;background:rgba(0,0,0,.26);box-shadow:inset 0 0 0 1px rgba(190,200,255,.12)}',
     '.mi-ord .n{flex:none;width:22px;font-family:Orbitron,sans-serif;font-size:12px;color:#8FF6FF}.mi-ord .t{flex:1;min-width:0;font-size:14px;line-height:20px}',
+    '.mi-ord.yr{padding:10px 12px;align-items:flex-start}.mi-ord.yr .n{width:auto;min-width:44px;max-width:38%;line-height:20px;overflow-wrap:anywhere}.mi-ord.off{opacity:.55}.mi-ord.off .t{color:#9AA3C6}',
     '.mi-ar{flex:none;width:44px;height:44px;border-radius:14px;border:0;font:inherit;font-size:16px;color:#E6E9FF;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(190,200,255,.18);cursor:pointer}.mi-ar[disabled]{opacity:.3;cursor:default}',
     '.mi-pipes{display:grid;gap:6px;margin:10px auto;position:relative}',
     '.mi-tile{width:100%;aspect-ratio:1;min-height:44px;border:0;padding:0;border-radius:12px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(190,200,255,.16);cursor:pointer;position:relative}',
@@ -427,7 +430,6 @@
         }
         var tabs = el('div', { class: 'mi-tabs', role: 'tablist' });
         TABS.forEach(function (t) {
-          if (t[0] === 'tl' && !c.puzzles.some(function (z) { return z.kind === 'order'; })) return;
           var b = el('button', { class: 'mi-tab', type: 'button', role: 'tab', 'aria-pressed': String(cur === t[0]), text: t[1] });
           b.addEventListener('click', function () { cur = t[0]; h.rr(h); });
           tabs.appendChild(b);
@@ -493,12 +495,21 @@
   }
   function tabTl(box, c, h) {
     var U = UI(), p = P.c[c.id];
+    // 沒有排序謎題的案件：資料裡寫死的唯讀時間軸，拿到對應線索的那一格才會亮
+    if (c.chron) {
+      var rows = R.chron(P, c), lit = rows.filter(function (e) { return e.on; }).length;
+      box.appendChild(el('div', { class: 'mi-h2', text: c.code + ' 的時間軸　' + lit + '/' + rows.length }));
+      box.appendChild(U.note(lit < rows.length ? '找到更多線索，空白的格子就會補上。' : '這件事的來龍去脈，已經全部對上了。'));
+      rows.forEach(function (e) {
+        box.appendChild(el('div', { class: 'mi-ord yr' + (e.on ? '' : ' off') }, [el('span', { class: 'n', text: e.on ? e.y : '？' }), el('span', { class: 't', text: e.on ? e.t : '（還不知道這段發生了什麼）' })]));
+      });
+    }
     c.puzzles.filter(function (z) { return z.kind === 'order'; }).forEach(function (z) {
       box.appendChild(el('div', { class: 'mi-h2', text: z.n }));
       if (p.p[z.id]) {
         var ord = z.events.map(function (e, i) { return i; }).sort(function (a, b) { return z.events[a].y - z.events[b].y; });
         box.appendChild(el('div', { class: 'mi-msg good', text: '時間軸已經還原（' + R.fmtT(p.p[z.id]) + '）。' }));
-        ord.forEach(function (i) { box.appendChild(el('div', { class: 'mi-ord' }, [el('span', { class: 'n', text: String(z.events[i].y) }), el('span', { class: 't', text: z.events[i].t })])); });
+        ord.forEach(function (i) { box.appendChild(el('div', { class: 'mi-ord yr' }, [el('span', { class: 'n', text: String(z.events[i].y) }), el('span', { class: 't', text: z.events[i].t })])); });
         return;
       }
       if (!R.needOk(D, P, c.id, z.need)) { box.appendChild(U.note('還需要更多線索，才排得出時間軸。')); return; }
@@ -997,9 +1008,9 @@
       (a.acts || []).forEach(function (x) {
         if (x.start) {
           var st = R.state(D, P, x.start);
-          h.body.appendChild(U.row({ title: x.n, sub: st === 'new' ? x.min + ' 分' : st === 'done' ? '已結案' : '已經接下這個委託了', dis: st !== 'new', why: st === 'done' ? '已結案' : '已經接下了', once: true, run: function () {
+          h.body.appendChild(U.row({ title: x.n, sub: st === 'new' ? x.min + ' 分' : st === 'done' ? '已結案' : '已經接下這個委託了', dis: st !== 'new', why: st === 'done' ? '已結案' : '已經接下了', once: true, run: function (r) {
             if (R.state(D, P, x.start) !== 'new') return;
-            var t = apply({ min: x.min }, out); if (!t) return;
+            var t = apply({ min: x.min }, out); if (!t) { r.disabled = false; return; }
             R.startCase(P, x.start, t); P.z.d[x.id] = 1;
             H.log('【迷霧事件簿】接下委託：GL-002〈午夜播放的空白唱片〉。', 'sys');
             changed(h); h.rr(h); msg(h.body.querySelector('[aria-live]'), x.txt + '（已加進迷霧事件簿）', 'good');
@@ -1018,10 +1029,11 @@
         h.body.appendChild(el('div', { class: 'mi-h2', text: '商品' }));
         a.shop.forEach(function (it) {
           var price = R.price(it.p), own = it.kind === 'item' && P.z.b[it.id], inv = (snap().inv || {})[it.id] || 0;
-          h.body.appendChild(U.row({ title: it.n, sub: own ? '已購買' : price + ' 霓幣' + (it.kind === 'inv' ? '（背包裡有 ' + inv + ' 瓶）' : '・限購一個'), dis: !!own, why: '已購買', once: true, run: function () {
+          h.body.appendChild(U.row({ title: it.n, sub: own ? '已購買' : price + ' 霓幣' + (it.kind === 'inv' ? '（背包裡有 ' + inv + ' 瓶）' : '・限購一個'), dis: !!own, why: '已購買', once: true, run: function (r) {
             if (it.kind === 'item' && P.z.b[it.id]) return;
             var fx = { coin: -price }; if (it.kind === 'item') fx.items = [{ id: it.id, n: it.n, cat: it.cat, note: it.note, from: '零號記憶車站' }]; else { fx.inv = {}; fx.inv[it.id] = 1; }
-            if (!apply(fx, out)) return;
+            // 被拒絕（例如霓幣不夠）：把這一列解鎖，玩家不用關掉商店就能再試
+            if (!apply(fx, out)) { r.disabled = false; return; }
             if (it.kind === 'item') P.z.b[it.id] = 1;
             changed(h); h.rr(h); msg(h.body.querySelector('[aria-live]'), '買了「' + it.n + '」。', 'good');
           } }));
@@ -1030,10 +1042,10 @@
       if (a.gift) {
         var got = P.z.g[a.id], can = a.giftNeed === 'visit' || P.z.d[a.giftNeed];
         h.body.appendChild(el('div', { class: 'mi-h2', text: '紀念收藏' }));
-        h.body.appendChild(U.row({ title: (got ? '已收下：' : '收下紀念：') + a.gift.n, sub: got ? '每樣只能拿一次' : can ? '5 分' : '先試試上面的互動', right: got ? '✓' : null, dis: !!got || !can, why: got ? '已收下' : '先試試上面的互動', once: true, run: function () {
+        h.body.appendChild(U.row({ title: (got ? '已收下：' : '收下紀念：') + a.gift.n, sub: got ? '每樣只能拿一次' : can ? '5 分' : '先試試上面的互動', right: got ? '✓' : null, dis: !!got || !can, why: got ? '已收下' : '先試試上面的互動', once: true, run: function (r) {
           if (P.z.g[a.id]) return;
           var it = { id: a.gift.id, n: a.gift.n, cat: a.gift.cat, note: a.gift.note, from: '零號記憶車站' };
-          var t = apply({ min: 5, items: [it] }, out); if (!t) return;
+          var t = apply({ min: 5, items: [it] }, out); if (!t) { r.disabled = false; return; }
           P.z.g[a.id] = t; changed(h); h.rr(h); msg(h.body.querySelector('[aria-live]'), '收下了「' + a.gift.n + '」，放進你的收藏。', 'good');
         } }));
       }

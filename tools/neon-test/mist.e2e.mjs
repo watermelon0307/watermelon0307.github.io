@@ -375,6 +375,79 @@ try {
   ok((await ext()).c.gl002 && (await ext()).c.gl002.s === 1, '在參觀服務站接下 GL-002 委託');
   await shot('desk');
 
+  sec('GL-002：時間軸分頁');
+  await clickAct('迷霧事件簿');
+  await clickTop('午夜播放的空白唱片');
+  await clickTop('時間軸');
+  t = await topText();
+  ok(t.indexOf('GL-002 的時間軸 0/6') >= 0 && t.indexOf('還不知道這段發生了什麼') >= 0, 'GL-002 也有時間軸分頁：還沒有線索時全是空格', t.slice(0, 200));
+  await layoutCheck('GL-002 時間軸（空）');
+
+  sec('紀念品商店：霓幣不夠被拒絕後可以再試');
+  {
+    const c0 = (await snap()).coin;
+    // 單次最多 ±20000，分幾次扣
+    const r0 = await page.evaluate((c) => { let r = { ok: true }; while (c > 0 && r.ok) { const d = Math.min(20000, c); r = window.NeonHost.apply({ coin: -d }, 'mist-e2e'); c -= d; } return r; }, c0);
+    ok(r0.ok && (await snap()).coin === 0, '（測試用）先把霓幣花光', r0);
+    await clickAct('前往：零號記憶車站');
+    await top().locator('.mi-zt[data-area="shop"]').click(); await wait(300);
+    const row = top().locator('button', { hasText: '零號站徽章' }).first();
+    await row.scrollIntoViewIfNeeded(); await row.click(); await wait(300);
+    t = await topText();
+    ok(t.indexOf('霓幣不夠') >= 0, '霓幣不夠：把原因顯示給玩家', t.slice(0, 300));
+    ok(!(await row.isDisabled()), '被拒絕後這一列解鎖，不用關掉商店就能再試');
+    ok((await ext()).z.b['mist.z.badge'] !== 1 && (await snap()).coin === 0, '沒買到就不記成已購買、霓幣不變');
+    await shot('shop-nocoin');
+  }
+
+  sec('GL-002：旋律謎題（手機版面）');
+  // 前面的探索流程 GL-001 已經實際點過；這裡用測試存檔直接給 GL-002 前五條線索，只驗旋律謎題的畫面與解題
+  await page.evaluate(() => {
+    const e = window.NeonHost.ext('mist');
+    e.c.gl002.k = { b1: [2, 600], b5: [2, 600], b2: [2, 610], b3: [2, 620], b6: [2, 630] };
+    window.NeonHost.setExt('mist', e);
+  });
+  await wait(1500);
+  s = await snap();
+  if (s.min >= 22 * 60 || s.ap < 2) {
+    await closeAllPanels();
+    await page.locator('button:visible', { hasText: '睡覺' }).last().click(); await wait(500);
+    await page.locator('button:visible', { hasText: '睡覺 · 進入第 ' + (s.day + 1) + ' 天' }).first().click();
+    await page.waitForFunction((d) => window.NeonHost.snap().day === d, s.day + 1, { timeout: 15000 });
+    await wait(1500); await dismissEncounters();
+  }
+  await page.reload();
+  await page.waitForFunction(() => window.NeonHost, null, { timeout: 60000 });
+  await wait(1500);
+  { const cont2 = page.locator('button:visible', { hasText: '繼續' }).first(); if (await cont2.count()) await cont2.click(); }
+  await page.waitForFunction(() => window.NeonHost.snap().scr === 'city', null, { timeout: 30000 });
+  await wait(1500); await dismissEncounters();
+  await waitUntil(12 * 60);
+  s = await travel('green', 4);
+  await clickAct('迷霧事件簿');
+  await clickTop('午夜播放的空白唱片');
+  await clickTop('時間軸');
+  t = await topText();
+  ok(t.indexOf('GL-002 的時間軸 5/6') >= 0 && t.indexOf('2041.10.24') >= 0, '拿到五條線索：時間軸亮了五格', t.slice(0, 240));
+  await layoutCheck('GL-002 時間軸');
+  await shot('gl002-timeline');
+  await clickTop('謎題');
+  await clickTop('聆聽唱片裡的旋律');
+  await wait(400);
+  const ans = await page.evaluate(() => { const z = window.NeonMistData.cases[1].puzzles.find((x) => x.kind === 'melody'); return window.NeonMist.R.melAnswer(z); });
+  for (const i of ans) { await top().locator('button.mi-pick[data-w="' + i + '"]').click(); await wait(80); }
+  await layoutCheck('旋律謎題');
+  {
+    const narrow = await top().locator('button.mi-pick').evaluateAll((bs) => bs.filter((b) => b.offsetParent && b.getBoundingClientRect().width < 43.5).length);
+    ok(narrow === 0, '旋律詞卡（連一個字的「還」「在」）都至少 44px 寬', narrow);
+  }
+  await shot('melody');
+  const m0 = await snap();
+  await clickTop('送出答案');
+  const e2 = await ext();
+  ok(!!(e2.c.gl002.p && e2.c.gl002.p['b.mel']), '旋律謎題解開，記進進度');
+  ok((await snap()).min > m0.min, '解謎花了時間', [m0.hhmm, (await snap()).hhmm]);
+
   sec('錯誤');
   ok(!pageErrors.length, '沒有頁面錯誤', pageErrors.slice(0, 5));
 } catch (e) {

@@ -335,6 +335,27 @@ module.exports = async function (t) {
   t.eq(R.norm({ v: 1, c: { gl001: { s: 1 } } }).c.gl001.k, {}, '讀到不完整的進度會補齊欄位');
   t.eq(R.norm('壞掉的資料'), R.blank(), '讀到壞掉的進度會從頭開始，不會出錯');
 
+  t.section('時間軸：每個案件都有');
+  D.cases.forEach((c) => {
+    const hasOrder = c.puzzles.some((z) => z.kind === 'order');
+    t.ok(hasOrder || (Array.isArray(c.chron) && c.chron.length >= 4), c.code + ' 有時間軸（排序謎題或唯讀時間軸）');
+    (c.chron || []).forEach((e, i) => {
+      t.ok(c.clues.some((x) => x.id === e.need), c.code + ' 時間軸第 ' + (i + 1) + ' 格對應的線索存在：' + e.need);
+      t.ok(typeof e.y === 'string' && e.y.length > 0 && e.y.length <= 12 && typeof e.t === 'string' && e.t.length > 4, c.code + ' 時間軸第 ' + (i + 1) + ' 格有年代與內容');
+    });
+    if (c.chron) {
+      t.ok(c.clues.every((x) => c.chron.some((e) => e.need === x.id)), c.code + ' 每條線索都會點亮至少一格時間軸');
+    }
+  });
+  {
+    const c2 = R.caseOf(D, 'gl002'), Pc = R.blank();
+    t.eq(R.chron(Pc, c2).filter((e) => e.on).length, 0, '還沒開始：時間軸全是空格');
+    R.startCase(Pc, 'gl002', [1, 600]); Pc.c.gl002.k.b1 = [1, 610]; Pc.c.gl002.k.b3 = [1, 620];
+    t.eq(R.chron(Pc, c2).map((e) => e.on), [true, false, true, false, false, false], '拿到唱片與報紙：只亮對應的兩格');
+    c2.clues.forEach((x) => { Pc.c.gl002.k[x.id] = [1, 700]; });
+    t.ok(R.chron(Pc, c2).every((e) => e.on), '線索找齊：時間軸全部亮起');
+  }
+
   t.section('模組的行動按鈕');
   const acts = (o) => M.acts(S(o)).map((a) => a.n);
   ext = null; M.on('load', S({}));
