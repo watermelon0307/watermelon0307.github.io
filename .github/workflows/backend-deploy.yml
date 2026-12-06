@@ -84,10 +84,10 @@ jobs:
         run: |
           supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
           if [ "$MIG" = "apply" ]; then
-            supabase db push --password "$SUPABASE_DB_PASSWORD"
+            supabase db push --yes --password "$SUPABASE_DB_PASSWORD"
             echo "✓ 遷移已套用" >> "$GITHUB_STEP_SUMMARY"
           else
-            supabase db push --dry-run --password "$SUPABASE_DB_PASSWORD" | tee "$RUNNER_TEMP/dry.txt"
+            supabase db push --dry-run --password "$SUPABASE_DB_PASSWORD" 2>&1 | tee "$RUNNER_TEMP/dry.txt"
             { echo "### 遷移（dry-run，沒有改資料庫）"; echo '```'; cat "$RUNNER_TEMP/dry.txt"; echo '```'; echo "確認沒問題後，再跑一次並選 apply。"; } >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -99,13 +99,14 @@ jobs:
           #   sms-hook 由 Supabase Auth 呼叫，帶的是 Standard Webhooks 簽名（不是使用者的 JWT），所以也不讓閘道檢查
           ALL="llm relay mcp bili b23 moss-live ocr push inbox studio account sms-hook"
           VERIFY=" mcp "
+          # 在 GitHub 上跑沒辦法回答「確定要部署嗎」，所以加 --yes（這個工作流程本來就是你手動按下去才會跑）
           if [ "$FNS" = "all" ]; then list="$ALL"; else list=$(printf '%s' "$FNS" | tr ',' ' '); fi
           echo "### 函式部署" >> "$GITHUB_STEP_SUMMARY"
           for f in $list; do
             if [ ! -f "supabase/functions/$f/index.ts" ]; then echo "::error::沒有這支函式：$f"; exit 1; fi
             if printf '%s' "$VERIFY" | grep -q " $f "; then flag=""; else flag="--no-verify-jwt"; fi
             echo "→ $f $flag"
-            supabase functions deploy "$f" --project-ref "$PROJECT_REF" $flag
+            supabase functions deploy "$f" --project-ref "$PROJECT_REF" --yes $flag
             echo "- ✓ $f" >> "$GITHUB_STEP_SUMMARY"
           done
 
