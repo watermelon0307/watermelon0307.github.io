@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SHOTS = process.env.NEON_SHOTS || '/tmp/claude-0/s/240464124309/scratchpad/neon-story';
+const SHOTS = process.env.NEON_SHOTS || ((process.env.TMPDIR || '/tmp') + '/neon-story');
 fs.mkdirSync(SHOTS, { recursive: true });
 
 // ---------- 自己的靜態伺服器（只服務倉庫裡的檔案） ----------
