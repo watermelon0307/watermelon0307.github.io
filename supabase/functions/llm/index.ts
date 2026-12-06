@@ -910,9 +910,17 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   }
   async function walletOf(uid: string) { return (await balanceOf(uid)).coins; }
   async function balanceOf(uid: string) {
+    // 先走 warmth_wallet_view（會順便讓昨天的簽到虹幣作廢）；還沒執行 20261228 遷移就照舊直接讀錢包
+    try {
+      const v = await rpc("warmth_wallet_view", { p_user: uid });
+      if (v && v.coins != null) {
+        const coins = Number(v.coins), bonus = Math.min(coins, Number(v.bonus || 0)), daily = Math.min(bonus, Number(v.daily || 0));
+        return { coins, bonus, paid: coins - bonus, daily, dailyDay: v.daily_day || null };
+      }
+    } catch { /* 沒有這個函式：用舊的方式 */ }
     const w = await db("warmth_wallets?user_id=eq." + uid + "&select=coins,bonus");
     const coins = w && w[0] ? Number(w[0].coins) : 0, bonus = w && w[0] ? Math.min(coins, Number(w[0].bonus || 0)) : 0;
-    return { coins, bonus, paid: coins - bonus };
+    return { coins, bonus, paid: coins - bonus, daily: 0, dailyDay: null as string | null };
   }
   async function wallet(req: Request, who: { uid: string }) {
     const url = new URL(req.url), more = Math.min(200, Math.max(40, Number(url.searchParams.get("limit")) || 40));

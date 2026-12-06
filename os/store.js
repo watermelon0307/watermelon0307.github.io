@@ -779,7 +779,8 @@
     return '<section class="wl-card" id="stbal" data-k="' + esc(pill.replace(/<[^>]+>/g, '')) + (wide ? '|wide' : '') + '" aria-label="虹幣餘額"><header><small>WARMTH 虹幣</small>' + pill + '</header>' +
       '<div class="wl-main"><div class="wl-total"><small>目前餘額</small><b class="num' + (tot.length > 10 ? ' sm' : '') + '" data-n="coins">' + tot + '</b></div>' +
       '<div class="wl-month"><small>本月收入 / 支出</small><span class="num" data-n="month">' + (m ? sg(m.i, '+') + ' / ' + sg(m.o, '−') : '—') + '</span></div></div>' +
-      '<div class="wl-pair' + (wide ? ' stack' : '') + '">' + cell('paid', '充值虹幣', w ? w.paid : null) + cell('free', '贈送虹幣', w ? w.bonus : null) + '</div></section>';
+      '<div class="wl-pair' + (wide ? ' stack' : '') + '">' + cell('paid', '充值虹幣', w ? w.paid : null) + cell('free', '贈送虹幣', w ? w.bonus : null) + '</div>' +
+      (w && Number(w.daily) > 0 ? '<p class="wl-daily" style="margin:10px 4px 0;font-size:12px;opacity:.8">其中今天簽到的 <b>' + nf(w.daily) + '</b> 虹幣只有今天有效，午夜（台北時間）沒用完就作廢。</p>' : '') + '</section>';
   }
   function off() { return !!((S.st && S.st.missing) || S.walletOff); }      // 後端的函式還沒部署（狀態或 /wallet 回 404）
   function whyHtml() {
@@ -1000,7 +1001,7 @@
     var pay = document.querySelector('.st-pay span'); if (pay) pay.textContent = payNote();
   }
   // 消費明細：充值、扣款、退款、贈送，每一筆都看得到（贈送虹幣的部分另外標）
-  var TXK = { topup: '充值', spend: '購買', chat: '聊天', refund: '退回', grant: '營運方贈送', welcome: '新人禮', task: '每日任務', qpack: '額外對話包' };
+  var TXK = { topup: '充值', spend: '購買', chat: '聊天', refund: '退回', grant: '營運方贈送', welcome: '新人禮', task: '每日任務', expire: '簽到虹幣過期', qpack: '額外對話包' };
   function txSheet(filter) {
     filter = filter || 'all';
     var F = [['all', '全部'], ['in', '充值'], ['out', '消費'], ['refund', '退回'], ['bonus', '贈送']];
