@@ -535,20 +535,26 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       for (const k2 of ["max_tokens", "max_completion_tokens"]) if (typeof up[k2] === "number") up[k2] = Math.min(up[k2], maxTok);
       if (up.max_tokens === undefined && up.max_completion_tokens === undefined) up.max_tokens = maxTok;
     }
-    delete up.user;
+    delete up.user; delete up.warmth;
     let res: Response;
+    const upUrl = get("WARMTH_LLM_BASE").replace(/\/+$/, "").replace(/\/chat\/completions$/, "") + "/chat/completions";
     try {
-      res = await fx(get("WARMTH_LLM_BASE").replace(/\/+$/, "") + "/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + get("WARMTH_LLM_KEY") }, body: JSON.stringify(up), signal: req.signal });
+      res = await fx(upUrl, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + get("WARMTH_LLM_KEY") }, body: JSON.stringify(up), signal: req.signal });
     } catch (e) {
       await refundAll();
-      return oaiErr(req, 502, "upstream", "餘溫官方的模型暫時連不上，這句沒有扣點" + (hold ? "（虹幣已退回）" : "") + "，請再試一次");
+      // 原因寫短一點給營運看（不含金鑰）：網址格式錯、連線被拒、逾時…
+      let why = "";
+      try { new URL(upUrl); } catch { why = "後端的 WARMTH_LLM_BASE 網址格式不對（要像 https://api.example.com/v1）"; }
+      if (!why) why = String((e as any)?.name || "") + ": " + String((e as any)?.message || e).replace(get("WARMTH_LLM_KEY") || "\u0000", "***").slice(0, 160);
+      console.error("[llm] upstream fetch failed", why);
+      return oaiErr(req, 502, "upstream", "餘溫官方的模型暫時連不上，這句沒有扣點" + (hold ? "（虹幣已退回）" : "") + "，請再試一次（原因：" + why + "）");
     }
     if (!res.ok) {
       await refundAll();
       const t = await res.text().catch(() => "");
       console.error("[llm] upstream", res.status, t.slice(0, 300));
       const busy = res.status === 429 || res.status >= 500;
-      return oaiErr(req, busy ? 503 : 502, "upstream", (busy ? "餘溫官方的模型現在太忙，這句沒有扣點" : "餘溫官方的模型回應錯誤（" + res.status + "），這句沒有扣點") + (hold ? "（虹幣已退回）" : ""));
+      return oaiErr(req, busy ? 503 : 502, "upstream", (busy ? "餘溫官方的模型現在太忙，這句沒有扣點" : "餘溫官方的模型回應錯誤（" + res.status + "），這句沒有扣點") + (hold ? "（虹幣已退回）" : "") + (busy ? "" : "（上游說：" + t.replace(/\s+/g, " ").slice(0, 160) + "）"));
     }
     const h: Record<string, string> = { ...cors(req), "Content-Type": res.headers.get("content-type") || "application/json", "Cache-Control": "no-store", "x-warmth-used": String(r.ok ? r.used : limit), "x-warmth-limit": String(limit), "x-warmth-cat": cat, "x-warmth-cost": String(r.ok ? cost : 0) };
     if (lm) h["x-warmth-len"] = lm.id;
