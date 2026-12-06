@@ -182,3 +182,72 @@ bieyongshoujile|別用手機了|别用手机了
 wobangnipaizhao|我幫你拍照|我帮你拍照
 zhoumoyukuai|週末愉快|周末愉快
 `.trim().split('\n').map((l) => { const p = l.split('|'); return { py: p[0], hant: p[1].split('/'), hans: p[2].split('/') }; });
+
+/* 第四份：加「上下文詞組」（詞與詞的搭配）之前先寫好的 63 句，專挑同音字容易選錯的地方
+   （在／再、的／得／地、做／作／坐、已／以、那／哪、像／向、只／隻、會／回…）。
+   寫完先量一次沒有搭配資料時的成績，之後只量不調；和上面三份都不重複。 */
+module.exports.ctx = `
+wozaijiadengni|我在家等你|我在家等你
+dengyixiazaidageini|等一下再打給你|等一下再打给你
+nizaizuoshenme|你在做什麼|你在做什么
+woyijingdaole|我已經到了|我已经到了
+yihouzaishuoba|以後再說吧|以后再说吧
+tapaodehenkuai|他跑得很快/她跑得很快|他跑得很快/她跑得很快
+zheshiwodeshouji|這是我的手機|这是我的手机
+tachanggechangdehenhaoting|他唱歌唱得很好聽/她唱歌唱得很好聽|他唱歌唱得很好听/她唱歌唱得很好听
+nimanmandezou|你慢慢地走|你慢慢地走
+wojuedezheyangbuxing|我覺得這樣不行|我觉得这样不行
+nizenmehaibushui|你怎麼還不睡|你怎么还不睡
+woxiangzaichiyiwan|我想再吃一碗|我想再吃一碗
+taxianzaizaigongsi|他現在在公司/她現在在公司|他现在在公司/她现在在公司
+nizuozainali|你坐在哪裡|你坐在哪里
+zuoyezuowanlema|作業做完了嗎|作业做完了吗
+wozuoleyigemeng|我做了一個夢|我做了一个梦
+qingzuozhebian|請坐這邊|请坐这边
+womenyiqiquchifan|我們一起去吃飯|我们一起去吃饭
+zhejianshiyijingjiejuele|這件事已經解決了|这件事已经解决了
+woyiweinibulaile|我以為你不來了|我以为你不来了
+keyibangwoyixiama|可以幫我一下嗎|可以帮我一下吗
+wohuijidede|我會記得的|我会记得的
+nishuodedui|你說得對|你说得对
+tazhangdehengao|他長得很高/她長得很高|他长得很高/她长得很高
+wanshangyaobuyaoyiqikandianying|晚上要不要一起看電影|晚上要不要一起看电影
+woganggangcaidaojia|我剛剛才到家|我刚刚才到家
+ninabiantianqizenmeyang|你那邊天氣怎麼樣|你那边天气怎么样
+naliyoumai|哪裡有賣|哪里有卖
+nagerenshishei|那個人是誰|那个人是谁
+womailehenduodongxi|我買了很多東西|我买了很多东西
+nichibaolemei|你吃飽了沒|你吃饱了没
+jidedaiyusan|記得帶雨傘|记得带雨伞
+wodeqianbaobujianle|我的錢包不見了|我的钱包不见了
+tamenyijingzoule|他們已經走了/她們已經走了|他们已经走了/她们已经走了
+wojintianyoudianlei|我今天有點累|我今天有点累
+yaobuyaozaishuiyixia|要不要再睡一下|要不要再睡一下
+wozaixiangni|我在想你|我在想你
+nidaodizaina|你到底在哪|你到底在哪
+wokuaidaole|我快到了|我快到了
+zheshougehenhaoting|這首歌很好聽|这首歌很好听
+wobuzhidaogaizenmeban|我不知道該怎麼辦|我不知道该怎么办
+niyoukongma|你有空嗎|你有空吗
+zhoumoyaozuoshenme|週末要做什麼|周末要做什么
+taxiangtababa|他像他爸爸|他像他爸爸
+wangqianzouzaiyouzhuan|往前走再右轉|往前走再右转
+woxiangtadaoqianle|我向他道歉了/我向她道歉了|我向他道歉了/我向她道歉了
+gongzuozuobuwan|工作做不完|工作做不完
+woxuyaoxiuxiyixia|我需要休息一下|我需要休息一下
+nideyisishishenme|你的意思是什麼|你的意思是什么
+wozhishikaiwanxiao|我只是開玩笑|我只是开玩笑
+zhiyaonixihuanjiuhao|只要你喜歡就好|只要你喜欢就好
+zhezhimaohaokeai|這隻貓好可愛|这只猫好可爱
+wohuiwanyidianhuijia|我會晚一點回家|我会晚一点回家
+shibushiyoushenmeshi|是不是有什麼事|是不是有什么事
+meishibuyongdanxin|沒事不用擔心|没事不用担心
+wojintianbuyongshangban|我今天不用上班|我今天不用上班
+tadehuawotingbudong|他的話我聽不懂/她的話我聽不懂|他的话我听不懂/她的话我听不懂
+womenzainalijianmian|我們在哪裡見面|我们在哪里见面
+wozaiyebuyaolinile|我再也不要理你了|我再也不要理你了
+nizuodecaihenhaochi|你做的菜很好吃|你做的菜很好吃
+woxiangmaiyitaixindediannao|我想買一台新的電腦/我想買一臺新的電腦|我想买一台新的电脑/我想买一台新的电脑
+qisiwole|氣死我了|气死我了
+shuidehaoma|睡得好嗎|睡得好吗
+`.trim().split('\n').map((l) => { const p = l.split('|'); return { py: p[0], hant: p[1].split('/'), hans: p[2].split('/') }; });
