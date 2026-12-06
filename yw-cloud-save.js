@@ -21,7 +21,7 @@
   const SB = String(cfg.supabaseUrl || '').replace(/\/+$/, '');
   const APIKEY = String(cfg.supabasePublishableKey || cfg.supabaseAnonKey || '');
   const BUCKET = 'warmth-saves';
-  const K_ON = 'warmth.cloud.on', K_ASK = 'warmth.cloud.asked', K_DEV = 'warmth.cloud.dev';            // 帳號／裝置層級（所有身分共用）
+  const K_ON = 'warmth.cloud.on', K_ASK = 'warmth.cloud.asked', K_DEV = 'warmth.cloud.dev', K_OPT = 'warmth.cloud.optout';            // 帳號／裝置層級（所有身分共用）
   const K_REC = 'warmth.cloud.sync', K_ACT = 'warmth.cloud.act', K_NOTE = 'warmth.cloud.note';          // 每個身分自己的
   // 不上傳的 localStorage：同步自己的紀錄、診斷、推播訂閱、這台裝置的一次性旗標、只屬於這台裝置的開關（warmth.local.*，例如「鎖機時也鎖住真的手機螢幕」）
   const EXCL = /^(warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
@@ -34,6 +34,7 @@
   const T = {
     title: ['雲端存檔', '云端存档', 'クラウドセーブ', '클라우드 저장', 'Cloud save'],
     lead: ['登入同一個信箱，角色、聊天和設定就會跟著你；換手機、清掉瀏覽器資料也拿得回來。', '登录同一个邮箱，角色、聊天和设置就会跟着你；换手机、清掉浏览器数据也拿得回来。', '同じメールでログインすれば、キャラクター・会話・設定がついてきます。機種変更やブラウザのデータ消去のあとも元に戻せます。', '같은 이메일로 로그인하면 캐릭터, 대화, 설정이 따라옵니다. 기기를 바꾸거나 브라우저 데이터를 지워도 되찾을 수 있어요.', 'Sign in with the same email and your characters, chats and settings come with you, even on a new phone or after clearing browser data.'],
+    auto_on: ['已自動開啟雲端存檔：角色、聊天和記憶會跟著你的帳號，換手機也拿得回來。想關掉，到「設定 → 雲端存檔」。', '已自动开启云端存档：角色、聊天和记忆会跟着你的账号，换手机也能找回。想关闭，到「设置 → 云端存档」。', 'クラウドセーブを自動でオンにしました。キャラ・チャット・記憶がアカウントに紐づきます。オフにするには「設定 → クラウドセーブ」へ。', '클라우드 저장을 자동으로 켰습니다. 캐릭터·채팅·기억이 계정과 함께 이동합니다. 끄려면 「설정 → 클라우드 저장」으로 가세요.', 'Cloud save is now on automatically: your characters, chats and memories follow your account. Turn it off in Settings → Cloud save.'],
     auto: ['自動同步', '自动同步', '自動で同期', '자동 동기화', 'Sync automatically'],
     st_off: ['未開啟', '未开启', 'オフ', '꺼짐', 'Off'],
     st_idle: ['已同步 · {t}', '已同步 · {t}', '同期済み · {t}', '동기화됨 · {t}', 'Synced · {t}'],
@@ -456,7 +457,7 @@
     set('syncing', 0);
     await rpc('warmth_save_delete', { p_scope: sc });
     try { const have = await stList(base); const all = []; have.forEach(function (n) { all.push(base + '/' + n); }); if (all.length) await stDel(all); } catch (e) { /* 清單已經刪了，剩下的檔案沒有人指向 */ }
-    lsDel(K_ON); lsDel(K_REC); S.cloud = null; set('off');
+    if (S.uid) lsSet(K_OPT, S.uid); lsDel(K_ON); lsDel(K_REC); S.cloud = null; set('off');
   }
 
   // ---------------------------------------------------------------- 畫面
@@ -593,11 +594,16 @@
     if (S.snooze || lsGet(K_ASK) === S.uid) return;
     if (meta) { S.snooze = true; return summary().then(function (sum) { const v = { mode: 'choose', kind: 'first', cloud: meta, local: sum }; S.pending = v; setTimeout(function () { if (!V && !isOn()) show(v); }, 2500); }); }
     const other = jget(K_REC); if (other && other.uid && other.uid !== S.uid) return;   // 這台的資料跟過別的帳號：不主動邀請，免得把別人的資料傳上來（設定裡仍可手動開）
+    if (lsGet(K_OPT) !== S.uid) {   // 大家都自動有：登入後沒有雲端存檔、也沒自己關過，就直接開啟並告知一次（關掉後不再自動開）
+      S.snooze = true;
+      setTimeout(function () { if (!V && !isOn() && S.uid && lsGet(K_OPT) !== S.uid) { enable(); toast(t('auto_on'), { pri: true }); } }, 6000);
+      return;
+    }
     S.snooze = true;
     setTimeout(function () { if (!V && !isOn() && S.uid) toast(t('lead'), { a: 't-on', n: t('b_enable'), pri: true, stay: true, b: { a: 't-no', n: t('b_later') } }); }, 9000);
   }
-  function enable() { if (!S.uid) return; lsSet(K_ON, S.uid); S.snooze = false; set('idle'); return run('manual', { force: true }); }
-  function disable() { lsDel(K_ON); clearTimeout(timer); set('off'); }
+  function enable() { if (!S.uid) return; lsDel(K_OPT); lsSet(K_ON, S.uid); S.snooze = false; set('idle'); return run('manual', { force: true }); }
+  function disable() { if (S.uid) lsSet(K_OPT, S.uid); lsDel(K_ON); clearTimeout(timer); set('off'); }
   function open() {
     mount();
     undoHas().then(function (h) { S.hasUndo = h; paint(); });
