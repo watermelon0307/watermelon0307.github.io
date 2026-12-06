@@ -11,6 +11,8 @@
 //   WARMTH_MODEL_BASIC   選填：一般對話用的模型（沒填就用預設 gemini-3.8-flash）
 //   對外一律叫「餘溫模型」：回覆裡的 model 欄位換成 warmth-basic／warmth-advanced，模型被問到身分也只說是餘溫模型。
 //   WARMTH_REASONING     選填：送給上游的 reasoning_effort（預設 low；填 off 就不送）
+//   WARMTH_ELEVEN_KEY    選填：官方語音（ElevenLabs）的金鑰。有填，登入的人不用自己的金鑰也能聽角色說話（POST /llm/el/v1/text-to-speech/{voice}[/with-timestamps]）
+//   WARMTH_VOICE_DAILY   選填：每人每天官方語音的字數上限（預設 3000 字；同一台後端機器內計算）
 //   WARMTH_MODEL_ADV     選填：「進階聊天」用的模型（沒有設定就不提供進階）
 //   WARMTH_VISION        選填：1＝一般模型看得懂圖（預設 0：圖會換成一句「（對方傳了一張圖片）」）
 //   WARMTH_VISION_ADV    選填：1＝進階模型看得懂圖
@@ -423,6 +425,41 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const u: Record<string, number> = {};
     for (const r of rows || []) u[r.cat] = r.used;
     return u;
+  }
+  // 官方語音：只轉 ElevenLabs 的文字轉語音（不給複製聲音等其他功能），每人每天有字數上限
+  const voiceUse = new Map<string, { day: string; n: number }>();
+  const VOICE_PATH = /^\/el\/v1\/text-to-speech\/[A-Za-z0-9]{8,40}(\/with-timestamps)?$/;
+  async function voice(req: Request, who: { uid: string }, path: string) {
+    const key = get("WARMTH_ELEVEN_KEY");
+    if (!key) return json(req, 503, { error: "官方語音還沒開通", code: "not_ready" });
+    if (!VOICE_PATH.test(path)) return json(req, 404, { error: "官方語音只提供文字轉語音" });
+    const raw = await req.text();
+    let b: any; try { b = JSON.parse(raw); } catch { return json(req, 400, { error: "格式不對" }); }
+    const text = String(b && b.text || "");
+    const n = [...text].length;
+    if (!n || n > 800) return json(req, 400, { error: "一次最多 800 字" });
+    if (tooFast("v:" + who.uid)) return json(req, 429, { error: "語音太頻繁了，等一下再試" });
+    const day = today().key, cap = Number(get("WARMTH_VOICE_DAILY")) || 3000;
+    const u = voiceUse.get(who.uid);
+    const used = u && u.day === day ? u.n : 0;
+    if (used + n > cap) return oaiErr(req, 402, "voice_quota", "今天的官方語音用完了，明天再來，或到「AI 與語音」接自己的 ElevenLabs 金鑰");
+    voiceUse.set(who.uid, { day, n: used + n });
+    if (voiceUse.size > 20000) voiceUse.clear();
+    const qs = new URL(req.url).search || "?output_format=mp3_44100_128";
+    let r: Response;
+    try {
+      r = await fx("https://api.elevenlabs.io" + path.slice(3) + qs, { method: "POST", headers: { "xi-api-key": key, "content-type": "application/json" }, body: raw, signal: req.signal });
+    } catch {
+      voiceUse.set(who.uid, { day, n: used });
+      return json(req, 502, { error: "官方語音暫時連不上" });
+    }
+    if (!r.ok) {
+      voiceUse.set(who.uid, { day, n: used });
+      const t = await r.text().catch(() => "");
+      console.error("[llm] voice", r.status, t.slice(0, 200));
+      return json(req, r.status === 429 ? 503 : 502, { error: "官方語音回應錯誤（" + r.status + "）" });
+    }
+    return new Response(r.body, { status: 200, headers: { ...cors(req), "Content-Type": r.headers.get("content-type") || "audio/mpeg", "Cache-Control": "no-store", "x-warmth-voice-left": String(Math.max(0, cap - used - n)) } });
   }
   function tooFast(uid: string) {
     const now = Date.now(), l = (burst.get(uid) || []).filter((t) => now - t < 60_000);
@@ -1494,7 +1531,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const path = new URL(req.url).pathname.replace(/^.*?\/llm(?=\/|$)/, "").replace(/\/+$/, "") || "/";
     const ready = llmReady();
     try {
-      if (req.method === "GET" && path === "/") return json(req, 200, { ok: true, ready, adv: !!get("WARMTH_MODEL_ADV"), v: VERSION });
+      if (req.method === "GET" && path === "/") return json(req, 200, { ok: true, ready, voice: !!get("WARMTH_ELEVEN_KEY"), adv: !!get("WARMTH_MODEL_ADV"), v: VERSION });
       if (req.method === "GET" && path === "/plans") { const pay = await payInfo().catch(() => ({ alipay: aliOn(), wechat: wxOn(), stripe: stripeOn() })); return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, lens: LENS, lenCost: LEN_COST, coinPerReply: COIN_PER_REPLY, callRc: CALL_RC_PER_MIN, callRates: CALL_RC, qpacks: QPACKS, monthDays: MONTH_DAYS, freeThemes: FREE_THEMES, bundles: BUNDLES, welcome: welcomeAmount(), welcomeGift: welcomeGift(), firstMode: firstMode(), minor: MINOR, online: stripeOn() || aliOn() || wxOn(), pay, adv: !!get("WARMTH_MODEL_ADV") }); }
       if (req.method === "GET" && path === "/v1/models") return json(req, 200, { object: "list", data: [{ id: "warmth-basic", name: "餘溫模型", object: "model", owned_by: "warmth" }, ...(get("WARMTH_MODEL_ADV") ? [{ id: "warmth-advanced", name: "餘溫模型（進階）", object: "model", owned_by: "warmth" }] : [])] });
 
@@ -1513,6 +1550,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (!who) return oaiErr(req, 401, "auth", "要先登入餘溫，才能用餘溫官方的對話服務");
       if (!sbUrl() || !service()) return oaiErr(req, 503, "not_ready", "後端缺少 Supabase 設定");
       if (req.method === "POST" && path === "/v1/chat/completions") return await chat(req, who);
+      if (req.method === "POST" && path.startsWith("/el/")) return await voice(req, who, path);
       if (req.method === "GET" && path === "/quota") return await quota(req, who);
       if (req.method === "GET" && path === "/usage") return await usage(req, who);
       if (req.method === "POST" && path === "/qpack/buy") return await buyPack(req, who);
