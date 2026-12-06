@@ -350,7 +350,7 @@
 
   // ---------- 我的上傳 ----------
   var ST = {
-    pending: ['審核中', 'wait', '只有你看得到；通過之後才會出現在社群。'],
+    pending: ['審核中', 'wait', '戀愛向、像未成年或二創的角色要等營運看過；通過之前只有你看得到。'],
     approved: ['已上架', 'ok', '大家都看得到。'],
     rejected: ['未通過', 'bad', ''],
     hidden: ['已下架', 'hid', '']
@@ -363,7 +363,7 @@
     return s;
   }
   function mineHtml() {
-    var h = '<section class="lb-hero lc-hero sm"><p>你上傳的角色都在這裡。審核中的只有你看得到；通過之後才會出現在「社群」。修改公開內容會重新審核。</p></section>';
+    var h = '<section class="lb-hero lc-hero sm"><p>你上傳的角色都在這裡。一般的角色送出就上架；戀愛向、像未成年、二創的要等營運看過，審核中的只有你看得到。</p></section>';
     if (C.signed === false || C.mineSt === 'login') return h + note('要登入餘溫帳號', '登入雲端帳號之後才能上傳角色、看自己的上傳（設定 → 帳號與身分）。瀏覽社群角色不用登入。', '');
     if (C.mineSt === 'not_ready' || C.st === 'not_ready') return h + note('社群角色庫還沒開通', '伺服器上還沒建好社群角色庫需要的資料表，開通之後才能上傳。官方角色照常可以認識。', '');
     if (C.mineSt === 'loading' || C.mineSt === 'idle' || !C.mine) {
@@ -527,7 +527,7 @@
     if (U.st === 'offline' || U.st === 'error') return note('現在沒辦法上傳', U.msg || '等一下再試。', '');
     if (U.st === 'loading' || !U.list) return '<p class="lb-empty">讀取你的角色…</p>';
     if (U.step === 'refused') return '<div class="lc-up">' + note(U.refuse.title, U.refuse.msg, '<button class="lb-btn" data-a="lc-prev">' + (U.editId ? '返回' : '換一位') + '</button>') + '</div>';
-    var h = '<div class="lc-up">' + (U.editId ? '<p class="lc-p lc-pad">修改「' + esc(U.editRow.name) + '」的公開內容。送出後會回到審核中，通過前社群裡看到的是舊的那一版會先收起來。</p>' : stepsHtml(U.step));
+    var h = '<div class="lc-up">' + (U.editId ? '<p class="lc-p lc-pad">修改「' + esc(U.editRow.name) + '」的公開內容。一般的角色送出就更新；戀愛向、像未成年、二創的要等營運看過，這段時間社群裡會先收起來。</p>' : stepsHtml(U.step));
     if (U.step === 'pick') h += pickHtml();
     else if (U.step === 'preview') h += previewHtml();
     else if (U.step === 'edit') h += editHtml();
@@ -591,7 +591,7 @@
         (fromChar ? '<p class="lc-small">名字、個性、背景這些來自角色本身的設定：到聊天裡 TA 的資料頁改好，再回來上傳。</p>' : '') +
         (pb.some(function (x) { return x.mine; }) ? '<button class="lb-btn" data-a="lc-goto-edit">回去改介紹</button>' : '') + '</div>';
     }
-    h += '<ul class="lc-rules"><li>送出後是「審核中」，只有你看得到；營運通過後才會出現在社群。</li><li>沒有通過會寫原因，改好可以重新送審。</li><li>上架後修改內容會重新審核；你隨時可以收回或刪除。</li><li>收到 3 位玩家檢舉會先自動下架，等營運複查。</li></ul>';
+    h += '<ul class="lc-rules"><li>一般的角色送出就自動上架，大家馬上看得到。</li><li>戀愛向、看起來像未成年、二創的角色，要等營運看過才上架（審核中只有你看得到）；沒有通過會寫原因，改好可以重新送出。</li><li>上架後修改內容，同樣規則再檢查一次；你隨時可以收回或刪除。</li><li>收到 3 位玩家檢舉會先自動下架，等營運複查。</li></ul>';
     if (U.err) h += '<p class="lc-err">' + esc(U.err) + '</p>';
     h += '</div>';
     return h + navHtml('上一步', U.sending ? '送出中…' : U.editId ? '送出修改' : '送出審核', 'lc-submit', !ok || U.sending);
@@ -608,10 +608,11 @@
       decl_own: true, decl_avatar: true, decl_real: true, source_id: U.ch.__local || !U.editId ? U.ch.id : ''
     };
     U.sending = true; U.err = ''; paint();
-    L().submit(row, U.editId || null).then(function () {
-      var from = U.from;
+    L().submit(row, U.editId || null).then(function (res) {
+      var from = U.from, live = res && res.status === 'approved';
       C.up = null; C.view = 'mine'; C.mine = null; C.mineSt = 'loading';
-      toast(from === 'mine' || U.editId ? '送出修改了：回到審核中' : '送出了！審核中，通過後大家就看得到');
+      // 一般的角色會自動通過（20261224 遷移）；戀愛向、像未成年、二創才停在審核中
+      toast(live ? (from === 'mine' || U.editId ? '修改好了，社群裡已經是新的這一版' : '上架了！大家在「社群」看得到 TA 了') : (from === 'mine' || U.editId ? '送出修改了：這一位要等營運看過才會更新' : '送出了！這一位要等營運看過才會上架'));
       paint(); loadMine(); load(false);
     }, function (e) {
       U.sending = false; U.err = e && e.message ? e.message : '沒有送出成功'; paint();
