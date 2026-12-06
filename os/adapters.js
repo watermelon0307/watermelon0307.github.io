@@ -875,7 +875,7 @@
         if (!seekTo) { try { AU.currentTime = 0; } catch (e) { /* 略過 */ } }
         if (inst.state.cur === so.id && inst.state.playing) tryPlay();
         if (d.freeTrial && !at) W.toast('這首只有試聽片段（需要 VIP）');
-      }).catch(function (e) { if (loadingFor === so.ncm) loadingFor = 0; W.toast(e.message); if (inst.state.cur === so.id) inst.setState({ playing: false }); });
+      }).catch(function (e) { if (loadingFor === so.ncm) loadingFor = 0; W.toast(e && e.status === 429 ? '音樂伺服器忙，等 20 秒再按播放' : e.message); if (inst.state.cur === so.id) inst.setState({ playing: false }); });
       if (!so.lrLoaded) {
         so.lrLoaded = true;
         call('/api/lyric', { id: so.ncm }).then(function (d) { so.lr = parseLrc(d && d.lrc); so.lrRaw = d || null; inst.setState({}); }).catch(function () { so.lrLoaded = false; });
@@ -887,13 +887,22 @@
         if (e && e.name === 'NotAllowedError') { inst.setState({ playing: false }); W.toast('按一下播放鍵開始'); }
       });
     }
-    function recover(so, why) {   // 重新拿一次播放地址，從剛剛的位置接著播
+    var skipAt = [], fixT = 0;
+    function recover(so, why) {   // 重新拿一次播放地址，從剛剛的位置接著播（一次比一次等久一點，不要連續猛打伺服器）
+      if (fixT) return;
       if (fixFor !== so.ncm) { fixFor = so.ncm; fixes = 0; }
-      if (++fixes > 3) { fixes = 0; W.toast('這首一直卡住，先換下一首'); inst.onEnd(); return; }
+      if (++fixes > 3) {
+        fixes = 0;
+        // 換歌也有上限：一分鐘內已經因為放不出來換過 2 首，就停下來，不再一路自動切歌（多半是網路或音樂伺服器的問題）
+        var now = Date.now(); skipAt = skipAt.filter(function (t) { return now - t < 60000; });
+        if (skipAt.length >= 2) { skipAt = []; auFor = 0; try { AU.pause(); } catch (e) { /* 略過 */ } inst.setState({ playing: false }); W.toast('連續幾首都放不出來，可能是網路或音樂伺服器忙：等一下再按播放'); return; }
+        skipAt.push(now); W.toast('這首一直卡住，先換下一首'); inst.onEnd(); return;
+      }
       var at = Math.max(0, inst.state.pos - 1);
       auFor = 0; try { AU.pause(); } catch (e) { /* 略過 */ }
       if (fixes > 1) W.toast('網路有點慢，重新接上中…');
-      loadSong(so, at);
+      loadingFor = so.ncm;   // 等待中也算「在取地址」：step 不會另外再要一次
+      fixT = setTimeout(function () { fixT = 0; if (loadingFor === so.ncm) loadingFor = 0; if (inst.state.cur === so.id && inst.state.playing) loadSong(so, at); }, 1200 * fixes);
     }
     AU.addEventListener('error', function () {
       var so = inst && inst.song(inst.state.cur);

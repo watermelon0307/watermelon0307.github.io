@@ -146,25 +146,22 @@
     return nativeFetch(BASE + '/plans', { headers: APIKEY ? { apikey: APIKEY } : {} }).then(function (r) { if (!r.ok) throw new Error('讀不到方案'); return r.json(); }).then(function (j) { state.plans = j; return j; });
   }
 
-  // 新帳號沒有任何模型：自動接上餘溫官方（只做一次；後端還沒架好就不加）
-  var PROV = { kind: 'openai', preset: 'warmth', name: '餘溫官方', baseUrl: BASE + '/v1', apiKey: 'warmth-official', model: 'warmth-basic', vision: true };
+  // 每個人都用「餘溫模型」：登入後自動接上並設成預設（每台裝置只做一次；之後使用者自己改回別的就尊重）。
+  // 還沒登入就每 20 秒看一次，登入了馬上接上；後端還沒架好就下次再試。
+  var PROV = { kind: 'openai', preset: 'warmth', name: '餘溫模型', baseUrl: BASE + '/v1', apiKey: 'warmth-official', model: 'warmth-basic', vision: true };
+  var AUTO_KEY = 'warmth.official.auto2', autoBusy = false;
   function autoProvide() {
-    if (!BASE || !window.WarmthOS || !window.WarmthOS.fetch) return;
-    try { if (localStorage.getItem('warmth.official.auto') === 'done') return; } catch (e) { return; }
+    if (!BASE || !window.WarmthOS || !window.WarmthOS.fetch || autoBusy) return;
+    try { if (localStorage.getItem(AUTO_KEY) === 'done') return; } catch (e) { return; }
     if (!storedToken()) return;
+    autoBusy = true;
     status().then(function (s) {
       if (!s || !s.ready) return null;
-      return window.WarmthOS.fetch('/api/providers').then(function (r) { return r.json(); }).then(function (j) {
-        var list = (j && j.providers) || [];
-        try { localStorage.setItem('warmth.official.auto', 'done'); } catch (e) { /* 略過 */ }
-        if (list.some(function (p) { return p.baseUrl === PROV.baseUrl; })) return null;
-        if (list.length) return null;                            // 已經接了自己的模型：不動
-        return window.WarmthOS.fetch('/api/providers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ makeDefault: true }, PROV)) }).then(function () {
-          try { localStorage.setItem('warmth.ai.rev', String(Date.now())); } catch (e) { /* 略過 */ }
-          emit('yw-official-added', null);
-        });
+      return addProvider(true).then(function () {
+        try { localStorage.setItem(AUTO_KEY, 'done'); localStorage.setItem('warmth.official.auto', 'done'); } catch (e) { /* 略過 */ }
+        emit('yw-official-added', null);
       });
-    }).catch(function () { /* 下次再試 */ });
+    }).catch(function () { /* 下次再試 */ }).then(function () { autoBusy = false; });
   }
   function addProvider(makeDefault) {
     return window.WarmthOS.fetch('/api/providers').then(function (r) { return r.json(); }).then(function (j) {
@@ -174,6 +171,8 @@
     }).then(function (id) { try { localStorage.setItem('warmth.ai.rev', String(Date.now())); } catch (e) { /* 略過 */ } return id; });
   }
   setTimeout(autoProvide, 5000);
+  setInterval(autoProvide, 20000);
+  window.addEventListener('storage', function (e) { if (e && e.key === 'yowen_supabase_auth_v1') setTimeout(autoProvide, 500); });
 
   // 從 Stripe 付款頁回來（網址帶 ?paid=訂單代碼）：記下來，外殼開好之後打開商城等開通
   (function back() {
