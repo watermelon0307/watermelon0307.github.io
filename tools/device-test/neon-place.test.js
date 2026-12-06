@@ -260,6 +260,15 @@ module.exports = async function (t) {
     t.ok(mail.some((m) => m.bill && /第 2 期/.test(m.t)), '到期前信箱有房租帳單');
     t.ok(!R.mail(H.snap(), R.blank(), true).some((m) => m.bill), '輕鬆模式不寄帳單');
     t.ok(!R.mail(fakeHost(win, { day: 20 }).snap(), R.blank(), false).some((m) => m.bill), '還沒到期不寄帳單');
+    // 輕鬆模式開著的期間不累積房租：關掉後只從下一期開始收
+    const xr = R.blank();
+    for (let d = 1; d <= 91; d++) R.relaxCover(xr, d);
+    t.eq(R.rentInfo(s(91), xr, false).late, 0, '開輕鬆模式 90 天後關掉，late 是 0');
+    t.eq(R.rentInfo(s(91), xr, false).due, 121, '關掉後下一期第 121 天才到期');
+    const xr2 = R.blank(); R.relaxCover(xr2, 100);
+    t.eq([R.rentInfo(s(100), xr2, false).late, R.rentInfo(s(100), xr2, false).period], [0, 5], '第 100 天關掉輕鬆模式：不補收第 2～4 期');
+    const xr3 = R.blank(); xr3.rent.p = 6; t.eq(R.relaxCover(xr3, 40), false, '已經預繳的期數不會被往回改');
+    t.eq(xr3.rent.p, 6, '預繳期數保留');
   }
 
   t.section('購物袋、折扣、庫存、新品輪替');
@@ -319,6 +328,18 @@ module.exports = async function (t) {
     const s0 = fakeHost(win, { en: 100, attr: { cha: 25, int: 25, phy: 25, eq: 25, cre: 25, fin: 25, hp: 25 } }).snap();
     t.ok(R.quickPct(s0) <= 80 && R.shiftPay(R.quickPct(s0), 0) < R.shiftPay(100, 2), '快速完成拿得比認真做少（能力、精力再高也是）');
     t.ok(R.shiftEn(100) < 0 && R.shiftEn(100) >= -40, '下班扣精力在上限內');
+    // 跨日沒結算的班：只照真的做完的部分付錢，不能快速完成、不推進時間、不扣精力
+    const sHi = fakeHost(win, { day: 3, min: 450, en: 100, attr: { cha: 25, int: 25, phy: 25, eq: 25, cre: 25, fin: 25, hp: 25 } }).snap();
+    for (const real of [{ t: { cs: [], cl: [0, 0, 0] } }, { t: { ho: 1, ck: 1, cs: [[1, 1]], cl: [1, 0, 0] }, pf: 1 }, full]) {
+      const cur = Object.assign({ d: 2, s: 2, pf: 0 }, real);
+      for (const q of [true, false]) {
+        const st = R.settle(cur, sHi, q);
+        t.eq([st.stale, st.quick, st.pay, st.fx.min, st.fx.en], [true, false, R.shiftPay(R.shiftPct(cur), cur.pf || 0), undefined, undefined], '跨日的班（完成度 ' + R.shiftPct(cur) + '%、quick=' + q + '）薪資等於照實際完成度算');
+      }
+    }
+    t.eq(R.settle({ d: 2, s: 2, t: { cs: [], cl: [0, 0, 0] }, pf: 0 }, sHi, true).pay, 0, '打卡後去睡覺、什麼都沒做：隔天補結算 0 NC');
+    const sNow = fakeHost(win, { day: 2, min: 1100, en: 80 }).snap(), stq = R.settle({ d: 2, s: 2, t: { cs: [], cl: [0, 0, 0] }, pf: 0 }, sNow, true);
+    t.ok(stq.quick && stq.pay > 0 && stq.fx.min === 220 && stq.fx.en < 0, '當天的班可以快速完成：花時間到下班、扣精力');
     // 找零
     for (const amt of [0, 1, 13, 47, 99, 188, 453, 999]) { const ch = R.change(amt); t.eq(ch.reduce((a, b) => a + b, 0), amt, '找零 ' + amt + ' 的組合加起來對'); }
     t.eq(R.coinText(R.change(13)), '10 元 ×1、1 元 ×3', '找零文字');

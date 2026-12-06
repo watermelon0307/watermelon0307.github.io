@@ -304,6 +304,46 @@ try {
   await shot('15-after-reload');
   await closeAll();
 
+  section('打卡連點：不會多做一個動作');
+  await setMin(1050);
+  await page.evaluate(() => NeonPlace.open.store()); await wait(400);
+  await cardAct('OL-007', '上班打卡');
+  eq(await topId(), 'shift', '打開店員工作面板');
+  s = await snap();
+  const rb = await top().locator('button.nui-row', { hasText: '班次 18:00–22:00' }).first().boundingBox();
+  const px = rb.x + rb.width / 2, py = rb.y + rb.height / 2;
+  await page.mouse.click(px, py);
+  const hit = await page.evaluate(([x0, y0]) => { const e = document.elementFromPoint(x0, y0); return e ? !!e.closest('.nui-bd') : true; }, [px, py]);
+  ok(!hit, '打卡後新畫面的內容暫時不接受點擊（同位置的新按鈕點不到）');
+  await page.mouse.click(px, py); await wait(700);
+  x = await ext(); s2 = await snap();
+  ok(!!x.job.cur && x.job.cur.s === 2, '連點打卡：打卡上 18:00 班');
+  eq([s2.min, !!x.job.cur.br], [1080, false], '連點的第二下沒有打到「休息一下」（時間只推到 18:00）');
+  eq(await topId(), 'shift', '連點的第二下沒有打開別的畫面');
+  await row('確認交班紀錄'); await foot('確認交班');
+  x = await ext(); ok(!!x.job.cur.t.ho, '做了交班（完成度 10%）');
+
+  section('打卡後直接睡覺：隔天只能照做完的部分結算');
+  await closeAll();
+  await page.getByText('睡覺', { exact: true }).last().click(); await wait(800);
+  await page.getByText('睡覺 · 進入第', { exact: false }).last().click(); await wait(4000);
+  for (let i = 0; i < 12; i++) { s = await snap(); if (s.scr === 'city' && s.day === s2.day + 1) break; await wait(1000); const b = page.getByText('繼續', { exact: false }); if (await b.count()) await b.last().click().catch(() => {}); }
+  s = await snap();
+  eq(s.day, s2.day + 1, '睡到隔天');
+  await closeAll();
+  await page.evaluate(() => NeonPlace.open.store()); await wait(400);
+  await row('上一班');
+  eq(await topId(), 'shift', '打開沒結算的那一班');
+  ok(await top().locator('.nui-foot button[disabled]', { hasText: '快速完成' }).count() === 1, '跨日的班：快速完成變灰');
+  ok(/班次已經過了，只能照做完的部分結算/.test(await top().innerText()), '寫出原因：只能照做完的部分結算');
+  await shot('16-stale-shift');
+  s = await snap();
+  await foot('下班結算');
+  s2 = await snap(); x = await ext();
+  eq([s2.coin - s.coin, s2.min - s.min, s2.en - s.en], [32, 0, 0], '補結算只拿 10% 的 32 NC，不推進時間、不扣精力');
+  ok(!x.job.cur && x.job.hist[x.job.hist.length - 1][4] === 0, '記成一般結算，不是快速完成');
+  await closeAll();
+
   section('頁面沒有錯誤');
   eq(errors, [], '沒有 pageerror');
 } catch (e) {

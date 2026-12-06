@@ -400,6 +400,12 @@
     var late = Math.max(0, s.day - due), canPay = !relax && s.day >= due - 5;
     return { amount: amount, due: due, period: period, paid: paid, late: late, canPay: canPay, relax: !!relax, opens: due - 5 };
   };
+  // 輕鬆模式開著的期間不收房租：把「已繳到」推到目前這一期，關掉後只從下一期開始收（不補收）
+  R.relaxCover = function (x, day) {
+    if (!x.rent) x.rent = { p: 1 };
+    var p = Math.max(x.rent.p || 1, Math.ceil(Math.max(1, day) / 30));
+    if (p === (x.rent.p || 1)) return false; x.rent.p = p; return true;
+  };
 
   // ---------- 花盆 ----------
   R.plant = function (pl, day) {
@@ -448,6 +454,14 @@
   R.shiftPay = function (pct, pf) { return Math.round(SHIFT_PAY * cl(pct, 0, 100) / 100) + PERFECT_BONUS * Math.max(0, pf | 0); };
   R.quickPct = function (s) { var a = s.attr || {}; return cl(Math.round(45 + ((a.eq || 10) + (a.phy || 10)) / 4 + ((s.en || 0) - 50) / 5), 35, 80); };
   R.shiftEn = function (pct) { return -Math.round(6 + 8 * cl(pct, 0, 100) / 100); };
+  // 下班結算（純函式）：跨日沒結算的班只照真的做完的部分付錢，不能快速完成、不推進時間、不扣精力
+  R.settle = function (cur, s, quick) {
+    var stale = cur.d !== s.day, sh = SHIFTS[cur.s], real = R.shiftPct(cur);
+    var q = !stale && !!quick, pct = q ? Math.max(real, R.quickPct(s)) : real, pf = q ? 0 : cur.pf || 0;
+    var pay = R.shiftPay(pct, pf), fx = { coin: pay, en: stale ? 0 : R.shiftEn(pct) };
+    var left = stale ? 0 : Math.max(0, sh[1] - s.min); if (left > 240) left = 240; if (left) fx.min = left; R.tidy(fx);
+    return { stale: stale, quick: q, real: real, pct: pct, pf: pf, pay: pay, fx: fx };
+  };
   // 找零：用 500／100／50／10／5／1 湊（最少張數）
   R.coins = [500, 100, 50, 10, 5, 1];
   R.change = function (amt) { var out = [], a = Math.max(0, Math.round(amt)); R.coins.forEach(function (c0) { while (a >= c0) { out.push(c0); a -= c0; } }); return out; };
@@ -794,12 +808,18 @@
   function openScreen(o, draw) {
     css();
     var sc = { draw: draw, o: o };
-    sc.h = UI().open({ kick: o.kick, title: o.title, sub: o.sub, back: !!o.back, onClose: function () { var i = SC.indexOf(sc); if (i >= 0) SC.splice(i, 1); if (o.onClose) try { o.onClose(); } catch (e) {} redrawAll(); } });
+    sc.h = UI().open({ kick: o.kick, title: o.title, sub: o.sub, back: !!o.back, onClose: function () { var i = SC.indexOf(sc); if (i >= 0) SC.splice(i, 1); if (!SC.length && M.holdT) { clearTimeout(M.holdT); M.holdT = 0; M.holdUntil = 0; } if (o.onClose) try { o.onClose(); } catch (e) {} redrawAll(); } });
     sc.h.el.classList.add('npl'); if (o.id) sc.h.el.setAttribute('data-npl', o.id);
     SC.push(sc); redraw(sc); return sc;
   }
+  // 重要動作後短暫鎖住畫面內容，避免連點打到重畫後同位置的新按鈕
+  function hold(ms) {
+    M.holdUntil = Date.now() + (ms || 450); clearTimeout(M.holdT);
+    M.holdT = setTimeout(function () { M.holdT = 0; M.holdUntil = 0; SC.forEach(function (sc) { if (!sc.h.closed) sc.h.body.style.pointerEvents = ''; }); }, ms || 450);
+  }
   function redraw(sc) {
     if (sc.h.closed) return; var top = sc.h.body.scrollTop; sc.h.clear();
+    sc.h.body.style.pointerEvents = M.holdUntil && Date.now() < M.holdUntil ? 'none' : '';
     try { sc.draw(sc.h, sc); } catch (e) { console.warn('[新霓市・場所]', e); sc.h.body.appendChild(UI().note('畫面出了點問題：' + (e && e.message))); }
     sc.h.body.scrollTop = top;
   }
@@ -1133,7 +1153,7 @@
       if (c.x.rent.log.length) h.body.appendChild(UI().note('繳費紀錄：' + c.x.rent.log.map(function (l) { return '第 ' + l[0] + ' 天 ' + l[1] + ' NC'; }).join('、')));
       sec(h, '輕鬆模式');
       h.body.appendChild(UI().p('打開後不收房租（這台裝置上的新霓市都適用），適合只想輕鬆過生活的時候。'));
-      h.body.appendChild(UI().chips([['off', '關（照常收房租）'], ['on', '開（不收房租）']], c.relax ? 'on' : 'off', function (v) { M.H.setOpt('place.relax', v === 'on'); flash(v === 'on' ? '輕鬆模式開了：不收房租' : '輕鬆模式關了'); redrawAll(); }));
+      h.body.appendChild(UI().chips([['off', '關（照常收房租）'], ['on', '開（不收房租）']], c.relax ? 'on' : 'off', function (v) { R.relaxCover(X(), M.H.snap().day); save(); M.H.setOpt('place.relax', v === 'on'); flash(v === 'on' ? '輕鬆模式開了：不收房租' : '輕鬆模式關了'); redrawAll(); }));
     });
   };
   SCREENS.vend = function () {
@@ -1292,10 +1312,11 @@
       if (!stale && !cur.br) h.body.appendChild(UI().row({ icon: '☕', title: '休息一下（10 分，精力 +4）', sub: '累了就休息，不會影響薪資', once: true, run: function () { var P = { fx: { min: 10, en: 4 }, log: '你在後場喝了杯水、伸展一下。' }; if (doPlan(OBJ['OL-007'], { id: 'break' }, P, '休息了一下')) { var x = X(); if (x.job.cur) x.job.cur.br = 1; save(); redrawAll(); } } }));
       var q = R.quickPct(c.s), endMin = stale ? 0 : Math.max(0, Math.min(240, sh[1] - c.s.min));
       h.foot([
-        UI().btn('快速完成（約 ' + Math.max(pct, q) + '%）', function () { clockOut(true); }),
+        UI().btn(stale ? '快速完成' : '快速完成（約 ' + Math.max(pct, q) + '%）', function () { clockOut(true); }, { dis: stale }),
         UI().btn('下班結算 ' + R.shiftPay(pct, cur.pf) + ' NC', function () { clockOut(false); }, { primary: true })
       ]);
-      h.body.appendChild(UI().note('下班結算會把時間推到 ' + (stale ? '（不再推進）' : R.hm(c.s.min + endMin)) + '。快速完成依你的能力和精力自動結算，拿得比認真做少、沒有完美結帳獎金。'));
+      if (stale) h.body.appendChild(E('div', { class: 'npl-err', role: 'alert', text: '班次已經過了，只能照做完的部分結算（完成度 ' + pct + '%），不能快速完成。' }));
+      h.body.appendChild(UI().note(stale ? '補結算不會推進時間，也不扣精力。' : '下班結算會把時間推到 ' + R.hm(c.s.min + endMin) + '。快速完成依你的能力和精力自動結算，拿得比認真做少、沒有完美結帳獎金。'));
     });
   };
   function clockIn(i) {
@@ -1307,17 +1328,16 @@
     x.job.lc = x.job.ld === s.day ? x.job.lc + 1 : 1; x.job.ld = s.day;
     R.shiftOpenStock(x, s.day, i); save();
     M.H.log('你換上店員背心，打卡上班（' + R.hm(sh[0]) + '–' + R.hm(sh[1]) + ' 班）。', 'act'); flash('打卡上班了');
-    redrawAll(); M.H.refresh();
+    hold(450); redrawAll(); M.H.refresh();
   }
   function clockOut(quick) {
     var c = ctx(), cur = c.x.job.cur; if (!cur) return;
-    var stale = cur.d !== c.s.day, sh = SHIFTS[cur.s], real = R.shiftPct(cur), pct = quick ? Math.max(real, R.quickPct(c.s)) : real, pf = quick ? 0 : cur.pf || 0;
-    var pay = R.shiftPay(pct, pf), fx = { coin: pay, en: stale ? 0 : R.shiftEn(pct) };
-    var left = stale ? 0 : Math.max(0, sh[1] - c.s.min); if (left > 240) left = 240; if (left) fx.min = left; R.tidy(fx);
-    var r = M.H.apply(fx, 'place'); if (!r.ok) { flash(r.err, true); redrawAll(); return; }
+    if (quick && cur.d !== c.s.day) { flash('班次已經過了，只能照做完的部分結算', true); redrawAll(); return; }
+    var st = R.settle(cur, c.s, quick), pct = st.pct, pf = st.pf, pay = st.pay; quick = st.quick;
+    var r = M.H.apply(st.fx, 'place'); if (!r.ok) { flash(r.err, true); redrawAll(); return; }
     var x = X(); x.job.hist.push([cur.d, cur.s, pct, pay, quick ? 1 : 0]); x.job.cur = null; M.mg = null; save();
     M.H.log('下班了。完成度 ' + pct + '%' + (pf ? '、完美結帳 ' + pf + ' 位' : '') + '，拿到薪資 ' + pay + ' NC。' + (c.s.en < 35 ? '今天辛苦了，回家好好休息。' : ''), 'act');
-    flash('下班結算：+' + pay + ' NC'); redrawAll(); M.H.refresh();
+    flash('下班結算：+' + pay + ' NC'); hold(450); redrawAll(); M.H.refresh();
   }
   function curShift() { var c = ctx(); return R.onShift(c) ? c.x.job.cur : null; }
   var TASK_UI = {
@@ -1442,7 +1462,7 @@
     if (type === 'load') { M.bag = {}; M.mg = null; reload(); return false; }
     if (type === 'day') {
       reload(); var x = X(), c = { s: snap, x: x, relax: !!M.H.opt('place.relax') };
-      R.restock(x, snap.day);
+      R.restock(x, snap.day); if (c.relax) R.relaxCover(x, snap.day);
       var ri = R.rentInfo(snap, x, c.relax), msgs = [];
       if (!ri.relax && ri.late > 0) msgs.push('管理處提醒：第 ' + ri.period + ' 期房租已經遲繳 ' + ri.late + ' 天，有空到一樓管理處繳就好（不會被趕出去）。');
       else if (!ri.relax && snap.day === ri.opens) msgs.push('信箱裡有一張房租帳單：第 ' + ri.period + ' 期 ' + ri.amount + ' NC，第 ' + ri.due + ' 天前繳。');
