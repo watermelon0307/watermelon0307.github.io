@@ -10,6 +10,11 @@
 <script src="bridge.js" data-page="NeonCity"></script>
 <script src="adapters.js"></script>
 <script src="lib/dc-runtime.js"></script>
+<script src="neon/catalog.js" defer></script><!-- 新霓市物品目錄（背包、商店、料理共用） -->
+<script src="neon/ui.js" defer></script><!-- 模組共用的介面元件 -->
+<script src="neon/mini-toast.js" defer></script><!-- 烤吐司小遊戲 -->
+<script src="neon/mini-drink.js" defer></script><!-- 飲品調製小遊戲 -->
+<script src="neon/place.js" defer></script><!-- 交互引擎：住宅、公寓大堂、便利商店、背包 -->
 <script src="neon/story.js" defer></script><!-- 日常／訪客／宿舍／地區事件 -->
 <script src="neon/mist.js" defer></script><!-- 灰線・迷霧事件簿 -->
 </head>
@@ -1996,7 +2001,7 @@ class Component extends DCLogic {
     sheet: '', shY: 0, shDrag: false, abTab: 'abil', npTab: 'file', npId: '', npFil: 'all', npQ: '',
     mapOn: false, cam: { rz: -24, tl: 56, z: 0.9, fx: 320, fy: 330 }, mapFocus: 'alley', mapSel: null, mapNet: false,
     tr: null, nt: null, pvOpen: false, pvWx: '', pvTod: '', px: 0, py: 0, toast: null, cz: null, czAsk: false,
-    ext: {}, rep: {}, flags: {}, items: [], opt: {}, modV: 0
+    ext: {}, rep: {}, flags: {}, items: [], inv: {}, opt: {}, modV: 0
   };
   later(fn, ms) { const t = setTimeout(fn, ms || 0); this.timers.push(t); if (this.timers.length > 80) this.timers = this.timers.slice(-40); return t; }
   ls() { try { return window.localStorage; } catch (e) { return null; } }
@@ -2105,7 +2110,7 @@ class Component extends DCLogic {
     const me = Object.assign({}, me0, { name: (me0.name || '').trim() || '新住民' });
     const nst = {}; this.npcList().forEach((n, i) => { nst[i] = { aff: 0, met: false, bond: '', mem: [], ch: 0, msg: 0, gift: 0 }; });
     this.setState({ scr: 'city', me, attr, rd: Object.assign({}, attr), day: 1, min: 480, ap: 10, coin: 30000, en: 82, food: 70, mood: 62, fans: 0, clues: 0, wx: this.wxOf(1), dist: 'alley', loc: 7, home: 'green', virt: '', nst,
-      ta: { yan: 40, bai: 20, zhou: 10 }, taMet: { yan: true, bai: false, zhou: false }, job: 0, course: '', courses: {}, hob: {}, biz: '', ent: '', goals: {}, visited: { alley: 1 }, today: { ap: 0, cin: 0, cout: 0, attr: {}, met: [], acts: 0 }, ext: {}, rep: {}, flags: {}, items: [],
+      ta: { yan: 40, bai: 20, zhou: 10 }, taMet: { yan: true, bai: false, zhou: false }, job: 0, course: '', courses: {}, hob: {}, biz: '', ent: '', goals: {}, visited: { alley: 1 }, today: { ap: 0, cin: 0, cout: 0, attr: {}, met: [], acts: 0 }, ext: {}, rep: {}, flags: {}, items: [], inv: {},
       log: [this.L('sys', '2049 年，新霓市。你拖著行李箱，搬進舊巷市集的青禾公寓。'), this.L('sys', '手機亮了一下——房東：「歡迎入住。樓上住的沈先生人很好。」')], tw: 0, feed: this.newsOf(1).map((n) => this.feedItem(n.cat, n.txt, n.dk)).concat([]), unread: 4, enc: null, sheet: '', mapOn: false, mapFocus: 'alley', mapSel: null });
     this.later(() => { this.toastMsg('第 1 天 · 歡迎來到新霓市'); this.saveNow(); this.modEmit('life'); }, 60);
     this.kick();
@@ -2452,7 +2457,7 @@ class Component extends DCLogic {
   saveSoon() { clearTimeout(this._sv); this._sv = this.later(() => this.saveNow(), 500); }
   saveNow() {
     const s = this.state; if (s.scr !== 'city') return;
-    const keys = ['av', 'attr', 'me', 'day', 'min', 'ap', 'coin', 'en', 'food', 'mood', 'fans', 'clues', 'wx', 'dist', 'loc', 'home', 'nst', 'ta', 'taMet', 'job', 'course', 'courses', 'hob', 'hobF', 'biz', 'ent', 'goals', 'visited', 'today', 'evDone', 'ext', 'rep', 'flags', 'items'];
+    const keys = ['av', 'attr', 'me', 'day', 'min', 'ap', 'coin', 'en', 'food', 'mood', 'fans', 'clues', 'wx', 'dist', 'loc', 'home', 'nst', 'ta', 'taMet', 'job', 'course', 'courses', 'hob', 'hobF', 'biz', 'ent', 'goals', 'visited', 'today', 'evDone', 'ext', 'rep', 'flags', 'items', 'inv'];
     const o = { v: 1 }; keys.forEach((k) => { o[k] = s[k]; });
     o.log = s.log.slice(-24); o.feed = s.feed.slice(0, 30);
     try { this.ls().setItem('warmth.neon.save', JSON.stringify(o)); } catch (e) { this.toastMsg('裝置空間不夠，進度沒存到'); }
@@ -2462,7 +2467,7 @@ class Component extends DCLogic {
       const v = JSON.parse(this.ls().getItem('warmth.neon.save') || 'null');
       if (!v || v.v !== 1 || !v.me) return false;
       const up = Object.assign({}, v); delete up.v;
-      ['ext', 'rep', 'flags'].forEach((k) => { if (!up[k] || typeof up[k] !== 'object') up[k] = {}; }); if (!Array.isArray(up.items)) up.items = [];
+      ['ext', 'rep', 'flags', 'inv'].forEach((k) => { if (!up[k] || typeof up[k] !== 'object') up[k] = {}; }); if (!Array.isArray(up.items)) up.items = [];
       up.rd = Object.assign({}, v.attr); up.scr = 'city'; up.tw = 999; up.enc = null; up.sheet = ''; up.mapOn = false; up.virt = ''; up.unread = 0; up.mapFocus = v.dist;
       if (!up.log || !up.log.length) up.log = [this.L('sys', '你回到了新霓市。')];
       this.setState(up); this.kick(); this.later(() => this.modEmit('load'), 80);
@@ -2507,15 +2512,16 @@ class Component extends DCLogic {
   // 任何一個模組回傳 true 表示「這一刻我接手了」（例如跳出事件），原本的隨機遭遇就不出。
   modEmit(type, data) {
     const mods = this._mods || []; if (!mods.length) return false;
+    if ((type === 'tick' || type === 'arrive' || type === 'act') && window.NeonUI && window.NeonUI.isOpen()) return false;   // 模組的畫面開著時不再跳別的事件
     const snap = this.hostSnap(); let took = false;
     mods.forEach((m) => { if (took && type !== 'day' && type !== 'life' && type !== 'load') return; try { if (m.on && m.on(type, snap, data || {}) === true) took = true; } catch (e) { console.warn('[新霓市] 模組出錯：', m.id, type, e); } });
     return took;
   }
-  // 模組在「這個地點」加的行動（例如灰線舊車站的「迷霧事件簿」）：最多 3 個，排在原本行動前面
+  // 模組在「這個地點」加的行動（例如灰線舊車站的「迷霧事件簿」）：每個模組最多 2 個、全部最多 4 個，排在原本行動前面
   modActs() {
     const mods = this._mods || [], s = this.state; if (!mods.length || s.virt) return [];
     const snap = this.hostSnap(), out = [];
-    mods.forEach((m) => { if (!m.acts) return; try { (m.acts(snap) || []).forEach((a) => { if (a && a.n && typeof a.run === 'function' && out.length < 3) out.push({ k: 'm:' + m.id + ':' + String(a.k || out.length), n: String(a.n).slice(0, 14), sub: String(a.sub || '').slice(0, 24), run: a.run, mod: true, t: 0 }); }); } catch (e) { console.warn('[新霓市] 模組出錯：', m.id, 'acts', e); } });
+    mods.forEach((m) => { if (!m.acts) return; try { (m.acts(snap) || []).slice(0, 2).forEach((a) => { if (a && a.n && typeof a.run === 'function' && out.length < 4) out.push({ k: 'm:' + m.id + ':' + String(a.k || out.length), n: String(a.n).slice(0, 14), sub: String(a.sub || '').slice(0, 24), run: a.run, mod: true, t: 0 }); }); } catch (e) { console.warn('[新霓市] 模組出錯：', m.id, 'acts', e); } });
     return out;
   }
   hostSnap() {
@@ -2529,14 +2535,14 @@ class Component extends DCLogic {
       coin: s.coin, en: s.en, food: s.food, mood: s.mood, fans: s.fans, clues: s.clues || 0, attr: cp(s.attr),
       me: { name: s.me.name, pron: s.me.pron, origin: s.me.origin, talent: s.me.talent, age: cz.age == null || cz.age === '' ? null : Number(cz.age), gk: cz.gk || '', bday: cp(cz.bday) || null },
       home: s.home, homeName: Hm[1], homeDist: Hm[2], ent: s.ent || '', job: s.job, biz: s.biz || '',
-      rep: cp(s.rep || {}), flags: cp(s.flags || {}), items: cp(s.items || []), visited: cp(s.visited || {}), opt: cp(s.opt || {}),
+      rep: cp(s.rep || {}), flags: cp(s.flags || {}), items: cp(s.items || []), inv: cp(s.inv || {}), visited: cp(s.visited || {}), opt: cp(s.opt || {}),
       tas: this.TAS.map((t) => ({ k: t.k, n: t.n, aff: s.ta[t.k] || 0, met: !!(s.taMet || {})[t.k] }))
     };
   }
   // 規則檢查：全部通過才回傳要套用的狀態（up）。單次上限刻意保守，避免任何一則事件把經濟或關係弄壞。
   hostCheck(s, fx) {
     const bad = (m) => ({ ok: false, err: m }), num = (v) => typeof v === 'number' && isFinite(v), int = (v) => num(v) && Math.round(v) === v;
-    const OK = ['coin', 'en', 'food', 'mood', 'fans', 'clues', 'ap', 'min', 'attr', 'ta', 'rep', 'flags', 'items', 'itemsDel'];
+    const OK = ['coin', 'en', 'food', 'mood', 'fans', 'clues', 'ap', 'min', 'attr', 'ta', 'rep', 'flags', 'items', 'itemsDel', 'inv'];
     const ks = Object.keys(fx || {}); const unk = ks.find((k) => OK.indexOf(k) < 0); if (unk) return bad('不認得的變化：' + unk);
     const up = {}, fxs = [], today = JSON.parse(JSON.stringify(s.today || { ap: 0, cin: 0, cout: 0, attr: {}, met: [], acts: 0 }));
     if (fx.coin != null) { if (!int(fx.coin) || Math.abs(fx.coin) > 20000) return bad('霓幣變化超出範圍'); if (s.coin + fx.coin < 0) return bad('霓幣不夠'); }
@@ -2552,6 +2558,8 @@ class Component extends DCLogic {
     if (fx.flags != null) { if (typeof fx.flags !== 'object') return bad('旗標格式不對'); for (const k of Object.keys(fx.flags)) { const v = fx.flags[k]; if (!FK.test(k)) return bad('旗標名稱不對：' + k); if (!(v === null || typeof v === 'boolean' || num(v) || (typeof v === 'string' && v.length <= 40))) return bad('旗標的值不對：' + k); } }
     if (fx.items != null) { if (!Array.isArray(fx.items) || fx.items.length > 5) return bad('物品格式不對'); for (const it of fx.items) if (!it || !IK.test(String(it.id || '')) || !it.n || String(it.n).length > 24) return bad('物品資料不對'); }
     if (fx.itemsDel != null && (!Array.isArray(fx.itemsDel) || fx.itemsDel.some((x) => !IK.test(String(x))))) return bad('物品格式不對');
+    // 背包（可以疊的東西：食材、飲料、日用品…）：{ 物品代號: 增減 }；扣到不夠就整筆拒絕（「缺少材料」）
+    if (fx.inv != null) { if (typeof fx.inv !== 'object' || Array.isArray(fx.inv)) return bad('背包格式不對'); const iv = s.inv || {}, ks2 = Object.keys(fx.inv); if (ks2.length > 12) return bad('一次改太多樣東西'); for (const k of ks2) { const d = fx.inv[k]; if (!IK.test(k)) return bad('物品代號不對：' + k); if (!int(d) || Math.abs(d) > 30) return bad('物品數量超出範圍'); if ((iv[k] || 0) + d < 0) return bad('缺少材料：' + ((window.NeonCatalog && window.NeonCatalog.name(k)) || k)); if ((iv[k] || 0) + d > 999) return bad('放不下了'); } }
     // —— 全部合格，開始組要套用的狀態 ——
     const mins = fx.min || 0, st = this.applyStats(s, { en: fx.en || 0, food: fx.food || 0, mood: fx.mood || 0 }, mins);
     if (mins || fx.en || fx.food || fx.mood) { up.en = st.en; up.food = st.food; up.mood = st.mood; }
@@ -2572,6 +2580,7 @@ class Component extends DCLogic {
       if (it.length > 300) return bad('收藏已經滿了');
       up.items = it;
     }
+    if (fx.inv && Object.keys(fx.inv).length) { const iv = Object.assign({}, s.inv); Object.keys(fx.inv).forEach((k) => { const d = fx.inv[k]; if (!d) return; const v = (iv[k] || 0) + d; if (v > 0) iv[k] = v; else delete iv[k]; if (d > 0) fxs.push([((window.NeonCatalog && window.NeonCatalog.name(k)) || k) + ' +' + d, '#8FF6FF']); }); if (Object.keys(iv).length > 400) return bad('背包滿了'); up.inv = iv; }
     up.today = today;
     return { ok: true, up, fxs };
   }

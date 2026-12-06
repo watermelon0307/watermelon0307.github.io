@@ -11,6 +11,13 @@
 | `os/neon/story.js` | 日常事件、訪客門鈴、LUCID 宿舍、藝人安全事件、地區事件、節慶、地區聲望、隱藏地點 |
 | `os/neon/mist.js` | 地下灰線・迷霧事件簿（GL-001～GL-004） |
 
+共用的（先載入）：
+
+| 檔案 | 內容 |
+|---|---|
+| `os/neon/catalog.js` | `NeonCatalog`：物品目錄（食材、麵包、醬料、茶飲材料、便利商店商品、日用品、禮物），`price(代號, 地區)` 照各區物價倍率算價錢；模組要加自己的東西用 `NeonCatalog.add('模組名.xxx', {...})` |
+| `os/neon/ui.js` | `NeonUI`：共用介面（底部面板、互動物件卡、事件對話框、按鈕、膠囊、清單列）；所有模組都用它，樣子才一致 |
+
 規格見 `docs/neon-city/story-spec.md`。
 
 ## 註冊
@@ -46,7 +53,7 @@
 | `life` | 開始新人生 | （全部模組都會收到） |
 | `load` | 讀取存檔之後 | （全部模組都會收到） |
 
-一次只跳一個事件：模組自己記得「現在有沒有開著畫面」，開著時不要再接手。`H.busy()` 是新霓市那邊忙不忙（對話框、移動、睡覺、地圖）。
+一次只跳一個事件：`NeonUI.isOpen()` 為真時（任何模組的畫面開著），新霓市不會送 `tick`／`arrive`／`act` 給模組。`H.busy()` 是新霓市本體忙不忙（對話框、移動、睡覺、地圖）。
 
 ## `snap`（唯讀的狀態快照）
 
@@ -90,5 +97,31 @@ rep{地區: 0–100}, flags{}, items[], visited{}, opt{}, tas[{k,n,aff,met}]`
 | `flags` | `{名稱: 值}` | 名稱 `^[a-z][a-z0-9_.:-]{0,47}$`；值是布林、數字、40 字以內的字串，`null` 代表刪除 |
 | `items` | `[{id,n,cat,from,note,rare,back}]` | 一次最多 5 件；`id` 已存在就不重複加；收藏上限 300 |
 | `itemsDel` | `[id]` | 移除物品（例如歸還品牌借用的衣服） |
+| `inv` | `{物品代號: 整數}` | 背包（可以疊的東西）每項 ±30、一次最多 12 項；扣到負數會被拒絕（「缺少材料：○○」）；上限 999 |
+
+`items` 是「收藏」（每件獨一無二：門票、紀念品、線索檔案、作品），`inv` 是「背包」（有數量：食材、飲料、日用品）。
+
+## 防止重複結算
+
+`NeonUI.btn()`、`NeonUI.row({once:true})`、`NeonUI.choice()` 的選項預設按一次就鎖住。結帳、領獎、扣材料一定要用這些，或自己做同樣的鎖，
+不能讓連點造成扣兩次錢或領兩次獎。
 
 有任何一項不合規則，整筆都不會生效。
+
+## 小遊戲接口（`window.NeonMini`）
+
+小遊戲是獨立檔案（`os/neon/mini-*.js`），由場所模組（家裡的料理台、烤吐司店、奶茶店…）呼叫：
+
+```js
+NeonMini.toast.open({ H: NeonHost, where: 'home', order: null, onDone: function (res) { … } });
+NeonMini.drink.open({ H: NeonHost, where: 'teashop', order: { want: '少冰、加珍珠的奶茶' }, onDone: function (res) { … } });
+```
+
+- `where`：`home`（用自己背包裡的材料，沒有就「缺少材料」）／店裡（照當區物價付材料錢）。
+- `order`：有客人點單時傳入（打工、經營），小遊戲依做得像不像給分。
+- **扣材料、付錢、拿成品都在小遊戲最後「完成」那一步用一次 `H.apply()` 做**（全部成功或全部不生效）。中途離開什麼都不扣。
+- 成品是背包裡的東西（可以之後吃掉）：代號 `toast.xxx`／`drink.xxx`，用 `NeonCatalog.add()` 註冊。
+  玩家自訂的食譜存在 `H.ext('mini')`，模組啟動（`init`）時要重新 `NeonCatalog.add()` 一次，重新整理後名字才不會不見。
+  「收藏食譜」另外放進收藏 `items`（`id: 'recipe.xxx'`）。
+- `onDone(res)`：`{ ok: true, id, name, score(0–100), match(對單是否符合，沒有單就 null) }` 或 `{ ok: false }`（取消）。
+- `NeonMini.toast` 不存在時（還沒載入或沒做），呼叫端要顯示「尚未開放」，不能放一顆按了沒反應的按鈕。
