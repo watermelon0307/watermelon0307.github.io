@@ -12,5 +12,9 @@
   "https://www.unicode.org/license.txt": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
   "opencc-data@1.4.2": "33b63d21451ec85101a4841698fce2d3bd70f8caaa374fb02f34193843c0796e",
   "mecab-ipadic-seed@0.0.2": "64a6cc686b9c0e2a3e96f6894981cbd582cda3f1a17f8db9a50e112bcf757d85",
-  "hanzi-writer-data@2.0.1": "72baf3d82b114e60d6e40ea05f24d2262a05cd39d544e2f322ba2fceb7beff15"
+  "hanzi-writer-data@2.0.1": "72baf3d82b114e60d6e40ea05f24d2262a05cd39d544e2f322ba2fceb7beff15",
+  "https://raw.githubusercontent.com/zake7749/Gossiping-Chinese-Corpus/65b7e3630a560223a2b4d702d78d120d5ff1e8dd/data/Gossiping-QA-Dataset-2_0.csv": "1f3689826277cf6a34e10ff633c6fec9a2cebb5985daec5a37f8a4f87dc87a88",
+  "https://raw.githubusercontent.com/zake7749/Gossiping-Chinese-Corpus/65b7e3630a560223a2b4d702d78d120d5ff1e8dd/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+  "https://raw.githubusercontent.com/zake7749/Gossiping-Chinese-Corpus/65b7e3630a560223a2b4d702d78d120d5ff1e8dd/README.md": "b4ce834b2f61b388389f21ed3ea75aaa57c772759c20de79120c7ba78724cf63",
+  "https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/mono/cmn.txt.gz": "7d8c04289d38802096685c567d81d7aba4f22c704a9483f475eff87997a5e8dc"
 }

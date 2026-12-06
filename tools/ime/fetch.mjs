@@ -40,6 +40,15 @@ const SOURCES = [
   { id: "opencc-data", kind: "npm", ver: "1.4.2", lic: "Apache-2.0" },
   { id: "mecab-ipadic-seed", kind: "npm", ver: "0.0.2", lic: "NAIST (IPADIC) / MIT (封裝)" },
   { id: "hanzi-writer-data", kind: "npm", ver: "2.0.1", lic: "Arphic Public License" },
+  /* 以下兩份是「句子」：只拿來數「哪個詞後面常接哪個詞」（build-zh-bi.mjs → zh-bi.bin），句子本身不進倉庫 */
+  { id: "ptt-gossiping", kind: "raw", ver: "65b7e36（2019 的 2.0 版）", lic: "Apache-2.0",
+    files: [
+      ["https://raw.githubusercontent.com/zake7749/Gossiping-Chinese-Corpus/65b7e3630a560223a2b4d702d78d120d5ff1e8dd/data/Gossiping-QA-Dataset-2_0.csv", "Gossiping-QA-Dataset-2_0.csv"],
+      ["https://raw.githubusercontent.com/zake7749/Gossiping-Chinese-Corpus/65b7e3630a560223a2b4d702d78d120d5ff1e8dd/LICENSE", "LICENSE"],
+      ["https://raw.githubusercontent.com/zake7749/Gossiping-Chinese-Corpus/65b7e3630a560223a2b4d702d78d120d5ff1e8dd/README.md", "README.md"],
+    ] },
+  { id: "tatoeba-cmn", kind: "raw", ver: "OPUS-Tatoeba v2023-04-12", lic: "CC BY 2.0 FR",
+    files: [["https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/mono/cmn.txt.gz", "cmn.txt.gz"]] },
 ];
 
 const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
