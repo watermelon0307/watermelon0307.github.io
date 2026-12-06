@@ -114,6 +114,8 @@ swiftc -o /tmp/core native/ios/App/Shared/WarmthCore.swift native/ios/Tests/Core
 ```
 GitHub Actions 每次都會跑這三個。
 
-## 三、為什麼這次沒有在開發機上編 Android
+## 三、開發機上編 Android（2026-12-06 起可以）
 
-開發用的機器有 Java 21 與 Gradle，但 Android SDK 與 Google 的 Maven 倉庫都在 `dl.google.com`，這台機器的網路代理拒絕連線（`CONNECT tunnel failed, response 403`；`maven.google.com` 也會轉到同一個網域）。沒有 Android SDK 和 AGP 就不能編，所以第一次編譯交給 GitHub Actions。`npx cap add`、`npx cap sync`、`npx cap doctor` 在開發機上都跑過（doctor：「Android looking great」，Xcode 未安裝）。
+以前開發機的網路代理擋 `dl.google.com`，沒辦法裝 Android SDK。12/06 再試已經通了：用 cmdline-tools 裝 `platforms;android-37.0`、`build-tools;37.0.0`、`platform-tools` 到 `/opt/android-sdk`，`./gradlew bundleRelease assembleRelease` 成功（AAB 與 APK 各約 127 MB）。Maven Central 偶爾回 429（太多請求），重跑一次就好。
+
+上架商店用的打包（AAB、TestFlight、不帶金鑰時產出未簽章版、商店版開關）見 [../store/README.md](../store/README.md)。
