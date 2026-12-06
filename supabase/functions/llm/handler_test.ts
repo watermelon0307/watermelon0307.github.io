@@ -120,7 +120,7 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
 
 // 官方語音：登入的人不用自己的金鑰，後端代轉 ElevenLabs（只轉文字轉語音），每人每天有字數上限
 {
-  const { calls, call } = setup({ env: { WARMTH_ELEVEN_KEY: "k-eleven", WARMTH_VOICE_DAILY: "30" }, tables: { warmth_members: [{ tier: "lite", tier_until: "2099-01-01T00:00:00Z" }] } });
+  const { calls, call } = setup({ env: { WARMTH_ELEVEN_KEY: "k-eleven", WARMTH_VOICE_DAILY: "30" }, rpc: { warmth_coins_spend: () => ({ ok: true, coins: 9000 }) } });
   const st: any = await (await call("GET", "/")).json();
   assert.equal(st.voice, true);
   const r = await call("POST", "/el/v1/text-to-speech/G1BBVoPgcaqt7sv34ZBL?output_format=mp3_44100_128", { text: "你今天又點了燕麥拿鐵。", model_id: "eleven_v3" });
@@ -134,11 +134,13 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
   const r2 = await call("POST", "/el/v1/text-to-speech/G1BBVoPgcaqt7sv34ZBL/with-timestamps", { text: "這一句字數很多，會超過今天的上限，所以要被擋下來。" });
   assert.equal(r2.status, 402);                                           // 11 + 24 > 30
   assert.equal(calls.filter((x) => x.fn.startsWith("eleven:")).length, 1);
+  assert.equal(calls.find((x) => x.fn === "warmth_coins_spend")!.args.p_amount, 250);   // 一句 250 虹幣
 }
 {
-  const { call } = setup({ env: { WARMTH_ELEVEN_KEY: "k-eleven" } });   // 非會員：官方語音不給用
+  const { calls, call } = setup({ env: { WARMTH_ELEVEN_KEY: "k-eleven" }, rpc: { warmth_coins_spend: () => ({ ok: false, coins: 10 }) } });   // 虹幣不夠
   const r = await call("POST", "/el/v1/text-to-speech/G1BBVoPgcaqt7sv34ZBL", { text: "哈囉" });
-  assert.equal(r.status, 403);
+  assert.equal(r.status, 402);
+  assert.equal(calls.filter((x) => x.fn.startsWith("eleven:")).length, 0);
 }
 {
   const { call } = setup();

@@ -74,7 +74,7 @@
     h['delete']('xi-api-key');
     return { url: BASE + '/el/' + input.slice(EL.length), init: Object.assign({}, init, { headers: h }) };
   }
-  function voiceOn() { return false; }   // 官方語音不開放：聲音由大家自己在「聲音與通話」填 ElevenLabs 金鑰
+  function voiceOn() { return !!(BASE && storedToken() && state.ready && state.ready.voice); }   // 官方語音：每句扣虹幣；自己填了金鑰的人優先用自己的
   window.fetch = function (input, init) {
     var elo = elOfficial(input, init);
     if (elo) { input = elo.url; init = elo.init; }

@@ -438,13 +438,18 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const text = String(b && b.text || "");
     const n = [...text].length;
     if (!n || n > 800) return json(req, 400, { error: "一次最多 800 字" });
-    const P = await planOf(who.uid);
-    if (P.plan.id === "free") return json(req, 403, { error: "官方語音是會員功能", code: "members_only" });
     if (tooFast("v:" + who.uid)) return json(req, 429, { error: "語音太頻繁了，等一下再試" });
-    const day = today().key, cap = Number(get("WARMTH_VOICE_DAILY")) || 3000;
+    // 官方語音：每句 250 虹幣（Secrets 的 WARMTH_VOICE_RC 可改）；失敗就退回。另有每人每天字數上限當防濫用保險
+    const day = today().key, cap = Number(get("WARMTH_VOICE_DAILY")) || 20000;
     const u = voiceUse.get(who.uid);
     const used = u && u.day === day ? u.n : 0;
-    if (used + n > cap) return oaiErr(req, 402, "voice_quota", "今天的官方語音用完了，明天再來，或到「AI 與語音」接自己的 ElevenLabs 金鑰");
+    if (used + n > cap) return oaiErr(req, 402, "voice_quota", "今天的官方語音用完了，明天再來");
+    const rc = Number(get("WARMTH_VOICE_RC")) || 250, ref = "voice:" + crypto.randomUUID();
+    const C = await capsOf(who.uid);
+    const sp = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: rc, p_kind: "voice", p_ref: ref, p_note: "官方語音", p_cap: C.caps.day_rc || null, p_since: dayStartIso() }).catch(() => null);
+    if (sp && sp.cap) return oaiErr(req, 402, "cap", "今天的虹幣花費到你設定的上限了", { coins: sp.coins });
+    if (!sp || !sp.ok) return oaiErr(req, 402, "no_coins", `虹幣不夠：一句語音要 ${rc} 虹幣，你有 ${Number(sp && sp.coins || 0).toLocaleString("en-US")}`, { coins: sp && sp.coins || 0 });
+    const back = () => rpc("warmth_coins_refund", { p_user: who.uid, p_ref: ref, p_amount: rc, p_note: "語音沒生成，退回" }).catch(() => null);
     voiceUse.set(who.uid, { day, n: used + n });
     if (voiceUse.size > 20000) voiceUse.clear();
     const qs = new URL(req.url).search || "?output_format=mp3_44100_128";
@@ -452,16 +457,16 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     try {
       r = await fx("https://api.elevenlabs.io" + path.slice(3) + qs, { method: "POST", headers: { "xi-api-key": key, "content-type": "application/json" }, body: raw, signal: req.signal });
     } catch {
-      voiceUse.set(who.uid, { day, n: used });
+      voiceUse.set(who.uid, { day, n: used }); await back();
       return json(req, 502, { error: "官方語音暫時連不上" });
     }
     if (!r.ok) {
-      voiceUse.set(who.uid, { day, n: used });
+      voiceUse.set(who.uid, { day, n: used }); await back();
       const t = await r.text().catch(() => "");
       console.error("[llm] voice", r.status, t.slice(0, 200));
       return json(req, r.status === 429 ? 503 : 502, { error: "官方語音回應錯誤（" + r.status + "）" });
     }
-    return new Response(r.body, { status: 200, headers: { ...cors(req), "Content-Type": r.headers.get("content-type") || "audio/mpeg", "Cache-Control": "no-store", "x-warmth-voice-left": String(Math.max(0, cap - used - n)) } });
+    return new Response(r.body, { status: 200, headers: { ...cors(req), "Content-Type": r.headers.get("content-type") || "audio/mpeg", "Cache-Control": "no-store", "x-warmth-voice-coins": String(Number(sp.coins)), "x-warmth-voice-left": String(Math.max(0, cap - used - n)) } });
   }
   function tooFast(uid: string) {
     const now = Date.now(), l = (burst.get(uid) || []).filter((t) => now - t < 60_000);
