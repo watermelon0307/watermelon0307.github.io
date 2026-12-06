@@ -252,6 +252,11 @@
         tool('讀圖片文字', 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9.5h8M8 12.5h8M8 15.5h5', 'rgba(127,227,189,.16)', '#7FE3BD', function () { inst.setState({ sheet: '' }); picSheet(who, 'ocr', ''); }));
       var ti = out.findIndex(function (o) { return o.n === '轉帳'; }) + 1 || out.length;
       out.splice(ti, 0, tool('紅包封面', 'M6 3.5h12a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM5 9.5c4.4 2.8 9.6 2.8 14 0M12 12.6a1.7 1.7 0 1 0 0 .01', 'linear-gradient(135deg, rgba(255,108,140,.32), rgba(255,214,120,.26))', '#FFE2B0', function () { inst.setState({ sheet: '' }); coverSheet(who); }));
+      // 一起看影片、請 TA 唱歌：快捷鈕拿掉之後放在加號面板
+      var c0 = chOf(who);
+      if (W.live && c0) out.push(
+        tool('一起看影片', 'M4 6h16v10.5H4zM10 9l4.5 2.25L10 13.5zM8 20h8', 'linear-gradient(135deg, rgba(255,140,120,.28), rgba(180,120,255,.24))', '#FFC9B8', function () { inst.setState({ sheet: '' }); try { sessionStorage.setItem('warmth.watch.char', c0.id); } catch (er) { /* 略過 */ } W.go('Watch.html'); }),
+        tool('請 TA 唱歌', 'M12 4a2.8 2.8 0 0 1 2.8 2.8v4.4a2.8 2.8 0 0 1-5.6 0V6.8A2.8 2.8 0 0 1 12 4zM6.5 11a5.5 5.5 0 0 0 11 0M12 16.5V20', 'rgba(255,196,110,.18)', '#FFD58A', function () { inst.setState({ sheet: '' }); singFor(who); }));
       return out;
     }
 
@@ -317,7 +322,7 @@
             // 發送前預估：這個長度在額度內最多扣幾次（寫完照實際字數結算）
             v.chips = [{ __len: true, name: cl.name + ' · ' + (LN.pts ? '預估 ≤' + LN.pts(cl) + ' 次' : cl.rc + ' RC'), ic: 'M5 7.5h14M5 12h10M5 16.5h6', icD: 'block', icC: '#5B7FD1', run: function () { LN.sheet(); }, bg: hl.bg, ring: hl.ring, ink: hl.ink }].concat(v.chips);
           }
-          // 「請 TA 唱歌」「一起看影片」不放在快捷鈕（使用者要求拿掉；唱歌、一起看還是可以從資料卡、加號面板或直接說）
+          // 「請 TA 唱歌」「一起看影片」不放在快捷鈕（使用者要求拿掉）；改放在加號面板（tools()）
           // Live2D 形象不再單獨開一頁：直接在視覺小說模式裡站上舞台（vn.js）
         }
       } catch (e) { console.warn('[chat-plus]', e); }
