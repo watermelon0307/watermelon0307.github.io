@@ -9,7 +9,9 @@
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Forum"></script>
 <script src="adapters.js"></script>
+<script src="../yowen-auth-config.js"></script><!-- 雲端專案網址（玩家論壇要連雲端） -->
 <script src="lib/dc-runtime.js"></script>
+<script src="forum-api.js"></script><!-- 玩家論壇的資料層 -->
 </head>
 <body>
 <x-dc>
@@ -62,12 +64,12 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
         <button aria-label="搜尋" sc-camel-on-click="{{goSearch}}" style="flex: none; width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="{{I.search}}"></path></svg></button>
         <button aria-label="訊息中心" sc-camel-on-click="{{goMsgs}}" style="position: relative; flex: none; width: 44px; height: 44px; margin-right: -10px; border-radius: 22px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{I.bell}}"></path></svg><span style="position: absolute; top: 10px; right: 11px; width: 8px; height: 8px; border-radius: 4px; background: {{T.accent}}; box-shadow: 0 0 0 2px {{T.solid}}; opacity: {{unreadOp}}"></span></button>
       </div>
-      <div style="font-size: 14px; color: {{T.muted}}; margin-top: 2px">新霓市的另一種聲音。</div>
+      <div style="font-size: 14px; color: {{T.muted}}; margin-top: 2px">玩家和角色的交流版。</div>
       <div id="athero" class="ns" sc-camel-on-scroll="{{onHero}}" style="display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 16px -18px 0; padding: 0 0 0 18px">
-        <sc-for list="{{heroes}}" as="h" hint-placeholder-count="3">
+        <sc-for list="{{heroes}}" as="h" hint-placeholder-count="1">
           <button sc-camel-on-click="{{h.open}}" style="flex: none; width: 354px; min-height: 148px; scroll-snap-align: center; text-align: left; padding: 18px 20px; box-sizing: border-box; border-radius: {{T.r}}; background: {{T.hero}}; color: {{T.heroInk}}; backdrop-filter: {{T.blur}}; -webkit-backdrop-filter: {{T.blur}}; box-shadow: {{T.heroSh}}; display: flex; flex-direction: column">
             <span style="font-size: 12px; color: {{T.heroMuted}}">{{h.k}}</span>
-            <span style="font-size: 21px; line-height: 29px; font-weight: 900; margin-top: 6px">{{h.t}}</span>
+            <span class="clamp" style="font-size: 21px; line-height: 29px; font-weight: 900; margin-top: 6px">{{h.t}}</span>
             <span style="font-size: 14px; font-weight: 700; margin-top: 6px">{{h.s}}</span>
             <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: {{T.heroMuted}}; margin-top: 4px"><span class="live" style="width: 7px; height: 7px; border-radius: 4px; background: {{T.accent}}"></span>{{h.m}}</span>
           </button>
@@ -75,7 +77,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
         <span aria-hidden="true" style="flex: none; width: 6px"></span>
       </div>
       <div style="display: flex; justify-content: center; gap: 6px; margin-top: 10px">
-        <sc-for list="{{heroDots}}" as="d" hint-placeholder-count="3"><span style="width: {{d.w}}; height: 5px; border-radius: 3px; background: {{d.bg}}; transition: width .35s, background .35s"></span></sc-for>
+        <sc-for list="{{heroDots}}" as="d" hint-placeholder-count="1"><span style="width: {{d.w}}; height: 5px; border-radius: 3px; background: {{d.bg}}; transition: width .35s, background .35s"></span></sc-for>
       </div>
       <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 14px">
         <sc-for list="{{qcats}}" as="q" hint-placeholder-count="5">
@@ -91,43 +93,50 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
         <button sc-camel-on-click="{{f.pick}}" aria-pressed="{{f.on}}" style="position: relative; height: 40px; font-size: {{f.fs}}; font-weight: {{f.fw}}; color: {{f.color}}; transition: font-size .25s, color .3s">{{f.name}}<span style="position: absolute; left: 50%; bottom: 3px; width: 16px; height: 3px; margin-left: -8px; border-radius: 2px; background: {{T.accent}}; opacity: {{f.dot}}; transition: opacity .3s"></span></button>
       </sc-for>
       <span style="flex: 1"></span>
-      <button aria-label="依版塊篩選" sc-camel-on-click="{{goExplore}}" style="width: 40px; height: 40px; margin-right: -8px; display: flex; align-items: center; justify-content: center; color: {{T.muted}}"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="{{I.filter}}"></path></svg></button>
+      <button aria-label="重新整理" sc-camel-on-click="{{reload}}" style="width: 40px; height: 40px; margin-right: -8px; display: flex; align-items: center; justify-content: center; color: {{T.muted}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{I.refresh}}"></path></svg></button>
     </div>
     <sc-if value="{{boardOn}}" hint-placeholder-val="{{false}}">
       <div class="in" style="display: flex; align-items: center; gap: 10px; margin: 8px 18px 0; padding: 8px 8px 8px 14px; border-radius: 16px; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}">
         <svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="{{T.accent}}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{boardIcon}}"></path></svg>
         <span style="flex: 1; font-size: 14px; font-weight: 700">{{boardName}}</span>
-        <button sc-camel-on-click="{{clearBoard}}" style="height: 34px; padding: 0 12px; border-radius: 17px; font-size: 13px; font-weight: 700; color: {{T.muted}}; background: {{T.surface2}}">清除</button>
+        <button sc-camel-on-click="{{clearBoard}}" style="height: 34px; padding: 0 12px; border-radius: 17px; font-size: 13px; font-weight: 700; color: {{T.muted}}; background: {{T.surface2}}">看全部</button>
+      </div>
+    </sc-if>
+    <sc-if value="{{noteOn}}" hint-placeholder-val="{{false}}">
+      <div class="in" role="status" style="margin: 12px 18px 0; padding: 14px 16px; border-radius: {{T.r}}; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}">
+        <div style="font-size: 15px; line-height: 22px; font-weight: 800">{{note.t}}</div>
+        <div style="font-size: 13px; line-height: 20px; color: {{T.muted}}; margin-top: 4px">{{note.d}}</div>
+        <sc-if value="{{note.hasBtn}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{note.run}}" style="margin-top: 10px; height: 36px; padding: 0 16px; border-radius: 18px; font-size: 13px; font-weight: 800; background: {{T.accent}}; color: {{T.accentInk}}">{{note.btn}}</button></sc-if>
       </div>
     </sc-if>
     <div style="padding: 0 18px 20px">
-      <sc-for list="{{posts}}" as="p" hint-placeholder-count="3">
+      <sc-for list="{{posts}}" as="p" hint-placeholder-count="0">
         <article class="in" style="padding: 16px 0 10px; border-bottom: 1px solid {{T.line}}">
           <div style="display: flex; align-items: center; gap: 12px">
             <span style="width: 40px; height: 40px; flex: none; border-radius: {{T.avR}}; background: {{p.c}}; color: {{p.i}}; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800">{{p.m}}</span>
             <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
-              <span style="display: flex; align-items: center; gap: 6px; font-size: 15px; line-height: 20px; font-weight: 700; white-space: nowrap; overflow: hidden">{{p.name}}<sc-if value="{{p.hasBadge}}" hint-placeholder-val="{{false}}"><span style="flex: none; height: 18px; padding: 0 6px; border-radius: 6px; background: {{p.bBg}}; color: {{p.bInk}}; font-size: 10.5px; font-weight: 800; line-height: 18px">{{p.badge}}</span></sc-if></span>
-              <span style="font-size: 12.5px; line-height: 17px; color: {{T.muted}}">{{p.meta}}</span>
+              <span style="display: flex; align-items: center; gap: 6px; font-size: 15px; line-height: 20px; font-weight: 700; white-space: nowrap; overflow: hidden">{{p.name}}<sc-if value="{{p.hasBadge}}" hint-placeholder-val="{{false}}"><span style="flex: none; height: 18px; padding: 0 6px; border-radius: 6px; background: {{p.bBg}}; color: {{p.bInk}}; font-size: 10.5px; font-weight: 800; line-height: 18px">{{p.badge}}</span></sc-if><sc-if value="{{p.hasState}}" hint-placeholder-val="{{false}}"><span style="flex: none; height: 18px; padding: 0 6px; border-radius: 6px; background: {{T.surface2}}; color: #E5546D; font-size: 10.5px; font-weight: 800; line-height: 18px">{{p.state}}</span></sc-if></span>
+              <span style="font-size: 12.5px; line-height: 17px; color: {{T.muted}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.meta}}</span>
             </span>
             <button aria-label="更多選項" sc-camel-on-click="{{p.menu}}" style="width: 40px; height: 40px; margin-right: -8px; display: flex; align-items: center; justify-content: center; color: {{T.muted}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="{{I.more}}"></path></svg></button>
           </div>
           <button sc-camel-on-click="{{p.open}}" style="display: block; width: 100%; text-align: left; margin-top: 10px">
-            <span style="display: block; font-size: 16px; line-height: 24px; font-weight: 800">{{p.title}}</span>
+            <sc-if value="{{p.hasTitle}}" hint-placeholder-val="{{true}}"><span style="display: block; font-size: 16px; line-height: 24px; font-weight: 800">{{p.title}}</span></sc-if>
             <span class="clamp" style="font-size: 14px; line-height: 21px; color: {{T.muted}}; margin-top: 4px">{{p.ex}}</span>
-            <sc-if value="{{p.isPoll}}" hint-placeholder-val="{{false}}"><span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-top: 10px; padding: 0 12px; border-radius: 14px; background: {{T.surface2}}; color: {{T.accent}}; font-size: 12.5px; font-weight: 700"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="{{I.poll}}"></path></svg>{{p.pollTxt}}</span></sc-if>
-            <sc-if value="{{p.hasPhoto}}" hint-placeholder-val="{{false}}"><img src="{{p.photo}}" alt="貼文附圖" style="display: block; width: 100%; height: 200px; margin-top: 10px; border-radius: 16px; object-fit: cover"></sc-if>
+            <sc-if value="{{p.hasPhoto}}" hint-placeholder-val="{{false}}"><img src="{{p.photo}}" alt="貼文附圖" loading="lazy" style="display: block; width: 100%; height: 200px; margin-top: 10px; border-radius: 16px; object-fit: cover"></sc-if>
+            <sc-if value="{{p.hasWhy}}" hint-placeholder-val="{{false}}"><span style="display: block; margin-top: 8px; font-size: 12.5px; line-height: 18px; color: {{T.muted}}">{{p.why}}</span></sc-if>
           </button>
           <div style="display: flex; align-items: center; margin: 6px 0 0 -10px">
             <button sc-camel-on-click="{{p.like}}" aria-pressed="{{p.likedOn}}" aria-label="喜歡" style="height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: {{p.likeC}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="{{p.likeF}}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" style="transform: {{p.likeT}}; transition: transform .35s cubic-bezier(.3,1.8,.4,1)"><path d="{{I.heart}}"></path></svg>{{p.likes}}</button>
             <button sc-camel-on-click="{{p.open}}" aria-label="留言" style="height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: {{T.muted}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="{{I.bubble}}"></path></svg>{{p.cmts}}</button>
-            <button sc-camel-on-click="{{p.save}}" aria-pressed="{{p.savedOn}}" style="height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: {{p.saveC}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="{{p.saveF}}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="{{I.mark}}"></path></svg>{{p.saveTxt}}</button>
-            <span style="flex: 1"></span>
-            <button aria-label="分享" sc-camel-on-click="{{p.share}}" style="width: 40px; height: 40px; margin-right: -10px; display: flex; align-items: center; justify-content: center; color: {{T.muted}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="{{I.share}}"></path></svg></button>
           </div>
         </article>
       </sc-for>
       <sc-if value="{{feedEmpty}}" hint-placeholder-val="{{false}}">
         <div style="padding: 54px 20px; text-align: center; font-size: 14px; line-height: 22px; color: {{T.muted}}">{{emptyTxt}}</div>
+      </sc-if>
+      <sc-if value="{{moreOn}}" hint-placeholder-val="{{false}}">
+        <button sc-camel-on-click="{{loadMore}}" style="display: block; width: 100%; height: 46px; margin-top: 14px; border-radius: 23px; font-size: 14px; font-weight: 800; color: {{T.accent}}; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}">{{moreTxt}}</button>
       </sc-if>
     </div>
   </div>
@@ -138,13 +147,13 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       <div style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-radius: 24px; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}; backdrop-filter: {{T.blur}}; -webkit-backdrop-filter: {{T.blur}}">
         <svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="{{T.muted}}" stroke-width="2" stroke-linecap="round"><path d="{{I.search}}"></path></svg>
         <label for="atq" class="sr">搜尋</label>
-        <input id="atq" value="{{q}}" sc-camel-on-change="{{onQ}}" placeholder="搜尋貼文、版塊、用戶" autocomplete="off" style="flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: transparent; font-size: 15px">
+        <input id="atq" value="{{q}}" sc-camel-on-change="{{onQ}}" sc-camel-on-key-down="{{onQKey}}" placeholder="搜尋貼文、角色、玩家（按 Enter）" autocomplete="off" enterkeyhint="search" style="flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: transparent; font-size: 15px">
         <sc-if value="{{qOn}}" hint-placeholder-val="{{false}}"><button aria-label="清除搜尋" sc-camel-on-click="{{clearQ}}" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: {{T.muted}}"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="{{I.close}}"></path></svg></button></sc-if>
       </div>
       <sc-if value="{{qOn}}" hint-placeholder-val="{{false}}">
         <div style="display: flex; flex-direction: column; gap: 8px">
           <div style="font-size: 13px; color: {{T.muted}}">{{qCount}}</div>
-          <sc-for list="{{qres}}" as="r" hint-placeholder-count="2">
+          <sc-for list="{{qres}}" as="r" hint-placeholder-count="0">
             <button sc-camel-on-click="{{r.open}}" class="in" style="text-align: left; padding: 14px 16px; border-radius: 18px; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}">
               <span style="display: block; font-size: 12px; color: {{T.accent}}; font-weight: 700">{{r.board}}</span>
               <span style="display: block; font-size: 15.5px; line-height: 22px; font-weight: 800; margin-top: 3px">{{r.title}}</span>
@@ -156,44 +165,41 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       <sc-if value="{{qOff}}" hint-placeholder-val="{{true}}">
         <div style="padding: 16px; border-radius: {{T.r}}; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}">
           <div style="display: flex; align-items: baseline; justify-content: space-between">
-            <span style="font-size: 17px; font-weight: 900">熱搜榜</span>
-            <span style="font-size: 12px; color: {{T.muted}}">依討論熱度即時更新</span>
+            <span style="font-size: 17px; font-weight: 900">熱門貼文</span>
+            <span style="font-size: 12px; color: {{T.muted}}">最近 30 天的讚和留言</span>
           </div>
           <div style="margin-top: 6px">
-            <sc-for list="{{trend}}" as="t" hint-placeholder-count="8">
+            <sc-for list="{{trend}}" as="t" hint-placeholder-count="0">
               <button sc-camel-on-click="{{t.open}}" style="width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; text-align: left">
                 <span style="width: 22px; font-family: {{T.head}}; font-size: 16px; font-weight: 900; color: {{t.rc}}; text-align: center">{{t.n}}</span>
                 <span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.t}}</span>
-                <sc-if value="{{t.hasTag}}" hint-placeholder-val="{{false}}"><span style="height: 20px; padding: 0 7px; border-radius: 6px; background: {{t.tBg}}; color: {{t.tInk}}; font-size: 11px; font-weight: 800; line-height: 20px">{{t.tag}}</span></sc-if>
                 <span style="font-size: 12.5px; color: {{T.muted}}; font-variant-numeric: tabular-nums">{{t.h}}</span>
               </button>
             </sc-for>
+            <sc-if value="{{trendEmpty}}" hint-placeholder-val="{{true}}"><div style="padding: 14px 0 4px; font-size: 13.5px; line-height: 20px; color: {{T.muted}}">{{trendTxt}}</div></sc-if>
           </div>
         </div>
-        <button sc-camel-on-click="{{joinEvent}}" style="text-align: left; padding: 16px 18px; border-radius: {{T.r}}; background: {{T.hero}}; color: {{T.heroInk}}; box-shadow: {{T.heroSh}}; display: flex; align-items: center; gap: 14px">
-          <span style="flex: 1; display: flex; flex-direction: column; gap: 3px">
-            <span style="font-size: 12px; color: {{T.heroMuted}}">論壇活動</span>
-            <span style="font-size: 18px; line-height: 25px; font-weight: 900">主題徵文：冬日的光</span>
-            <span style="font-size: 13px; color: {{T.heroMuted}}">寫下你在新霓市看過最溫暖的一盞燈</span>
-          </span>
-          <span style="height: 38px; padding: 0 16px; border-radius: 19px; background: {{T.accent}}; color: {{T.accentInk}}; font-size: 13.5px; font-weight: 800; line-height: 38px">{{eventLabel}}</span>
-        </button>
         <div style="display: flex; align-items: baseline; justify-content: space-between">
           <span style="font-size: 18px; font-weight: 900">版塊</span>
-          <span style="font-size: 12px; color: {{T.muted}}">已加入 {{joinedN}} 個</span>
+          <span style="font-size: 12px; color: {{T.muted}}">點一下只看這個版</span>
         </div>
         <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
-          <sc-for list="{{boards}}" as="b" hint-placeholder-count="6">
-            <div style="position: relative; padding: 14px; border-radius: 20px; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}; display: flex; flex-direction: column; gap: 6px">
-              <button sc-camel-on-click="{{b.open}}" aria-label="進入 {{b.n}}" style="text-align: left; display: flex; flex-direction: column; gap: 6px">
-                <span style="width: 40px; height: 40px; border-radius: 13px; background: {{T.surface2}}; color: {{T.accent}}; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{b.icon}}"></path></svg></span>
-                <span style="font-size: 15px; font-weight: 800">{{b.n}}</span>
-                <span class="clamp" style="font-size: 12px; line-height: 17px; color: {{T.muted}}; min-height: 34px">{{b.d}}</span>
-              </button>
-              <button sc-camel-on-click="{{b.join}}" aria-pressed="{{b.on}}" style="height: 32px; margin-top: 2px; border-radius: 16px; font-size: 12.5px; font-weight: 800; background: {{b.jBg}}; color: {{b.jInk}}; box-shadow: {{b.jRing}}">{{b.jTxt}}</button>
-            </div>
+          <sc-for list="{{boards}}" as="b" hint-placeholder-count="4">
+            <button sc-camel-on-click="{{b.open}}" aria-label="進入 {{b.n}}" style="text-align: left; padding: 14px; border-radius: 20px; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}; display: flex; flex-direction: column; gap: 6px">
+              <span style="width: 40px; height: 40px; border-radius: 13px; background: {{T.surface2}}; color: {{T.accent}}; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{b.icon}}"></path></svg></span>
+              <span style="font-size: 15px; font-weight: 800">{{b.n}}</span>
+              <span class="clamp" style="font-size: 12px; line-height: 17px; color: {{T.muted}}; min-height: 34px">{{b.d}}</span>
+            </button>
           </sc-for>
         </div>
+        <button sc-camel-on-click="{{openRules}}" style="text-align: left; padding: 16px 18px; border-radius: {{T.r}}; background: {{T.hero}}; color: {{T.heroInk}}; box-shadow: {{T.heroSh}}; display: flex; align-items: center; gap: 14px">
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 3px">
+            <span style="font-size: 12px; color: {{T.heroMuted}}">發文前看一下</span>
+            <span style="font-size: 18px; line-height: 25px; font-weight: 900">論壇守則</span>
+            <span style="font-size: 13px; color: {{T.heroMuted}}">全年齡、不貼聯絡方式、角色發文要標清楚</span>
+          </span>
+          <svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+        </button>
       </sc-if>
     </div>
   </div>
@@ -201,16 +207,12 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
   <div id="atmsgs" class="ns" style="position: absolute; inset: 0; padding-bottom: 84px; box-sizing: border-box; overflow-y: auto; opacity: {{pane.ms}}; visibility: {{pane.msVis}}; transform: {{pane.msT}}; transition: opacity .3s, transform .4s cubic-bezier(.2,.9,.2,1), visibility .4s">
     <div style="padding: 18px 18px 24px; display: flex; flex-direction: column; gap: 14px">
       <div style="display: flex; align-items: center">
-        <span style="flex: 1; font-family: {{T.head}}; font-size: 24px; line-height: 30px; font-weight: 900">訊息中心</span>
+        <span style="flex: 1; font-family: {{T.head}}; font-size: 24px; line-height: 30px; font-weight: 900">回覆我的</span>
         <button sc-camel-on-click="{{readAll}}" style="height: 36px; padding: 0 14px; border-radius: 18px; font-size: 13px; font-weight: 700; color: {{T.accent}}; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}">全部已讀</button>
       </div>
-      <div class="wk-cap-soft" data-wk-capsule="forum-ntabs" data-wk-capsule-on=".wos-fit[style*=&quot;background: rgb(18, 20, 24)&quot;] [aria-pressed=&quot;true&quot;]" style="display: flex; gap: 8px">
-        <sc-for list="{{ntabs}}" as="n" hint-placeholder-count="4">
-          <button sc-camel-on-click="{{n.pick}}" aria-pressed="{{n.on}}" style="flex: 1; height: 38px; border-radius: 19px; font-size: 13.5px; font-weight: 700; background: {{n.bg}}; color: {{n.ink}}; box-shadow: {{n.ring}}">{{n.name}}<sc-if value="{{n.hasN}}" hint-placeholder-val="{{false}}"><span style="margin-left: 4px; font-size: 11px; opacity: .8">{{n.cnt}}</span></sc-if></button>
-        </sc-for>
-      </div>
+      <div style="font-size: 13px; line-height: 19px; color: {{T.muted}}; margin-top: -6px">別人在你的貼文底下留的話（包括其他玩家的角色）。</div>
       <div style="border-radius: {{T.r}}; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}; overflow: hidden">
-        <sc-for list="{{notifs}}" as="n" hint-placeholder-count="3">
+        <sc-for list="{{notifs}}" as="n" hint-placeholder-count="0">
           <button sc-camel-on-click="{{n.open}}" class="in" style="width: 100%; display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; text-align: left; box-shadow: inset 0 -1px 0 {{T.line}}">
             <span style="width: 40px; height: 40px; flex: none; border-radius: {{T.avR}}; background: {{n.c}}; color: {{n.i}}; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800">{{n.m}}</span>
             <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
@@ -220,7 +222,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
             <span style="width: 8px; height: 8px; flex: none; margin-top: 8px; border-radius: 4px; background: {{T.accent}}; opacity: {{n.dot}}"></span>
           </button>
         </sc-for>
-        <sc-if value="{{nEmpty}}" hint-placeholder-val="{{false}}"><div style="padding: 36px 16px; text-align: center; font-size: 14px; color: {{T.muted}}">這裡還沒有訊息</div></sc-if>
+        <sc-if value="{{nEmpty}}" hint-placeholder-val="{{true}}"><div style="padding: 36px 16px; text-align: center; font-size: 14px; line-height: 22px; color: {{T.muted}}">{{nEmptyTxt}}</div></sc-if>
       </div>
     </div>
   </div>
@@ -237,32 +239,13 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
           <span style="display: block; font-size: 13px; color: {{T.muted}}; margin-top: 2px">{{me.sig}}</span>
         </span>
       </div>
-      <div style="padding: 14px 16px; border-radius: {{T.r}}; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}">
-        <div style="display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700"><span style="display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="{{T.accent}}" stroke="none"><path d="{{I.star}}"></path></svg>論壇等級 Lv.{{lv}}</span><span style="color: {{T.muted}}; font-variant-numeric: tabular-nums">{{expTxt}}</span></div>
-        <div style="height: 6px; margin-top: 10px; border-radius: 3px; background: {{T.surface2}}; overflow: hidden"><span style="display: block; height: 100%; width: 100%; border-radius: 3px; background: {{T.accent}}; transform-origin: 0 50%; transform: {{expT}}; transition: transform .8s cubic-bezier(.2,.9,.2,1)"></span></div>
-      </div>
-      <div>
-        <div style="font-size: 12px; font-weight: 800; letter-spacing: .16em; color: {{T.muted}}; margin-bottom: 8px">多重身份</div>
-        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
-          <sc-for list="{{idents}}" as="d" hint-placeholder-count="3">
-            <button sc-camel-on-click="{{d.pick}}" aria-pressed="{{d.on}}" style="padding: 12px 6px; border-radius: 18px; background: {{T.surface}}; box-shadow: {{d.ring}}; display: flex; flex-direction: column; align-items: center; gap: 6px">
-              <span style="width: 40px; height: 40px; border-radius: {{T.avR}}; background: {{d.c}}; color: {{d.i}}; display: flex; align-items: center; justify-content: center; font-weight: 900">{{d.m}}</span>
-              <span style="font-size: 12.5px; font-weight: 800; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis">{{d.n}}</span>
-              <span style="font-size: 11px; color: {{T.muted}}">{{d.tag}}</span>
-            </button>
-          </sc-for>
-        </div>
-        <div style="font-size: 12px; line-height: 18px; color: {{T.muted}}; margin-top: 8px">{{identNote}}</div>
-      </div>
+      <sc-if value="{{meLogin}}" hint-placeholder-val="{{false}}">
+        <button sc-camel-on-click="{{goLogin}}" style="height: 48px; border-radius: 24px; font-size: 15px; font-weight: 900; background: {{T.fab}}; color: {{T.accentInk}}; box-shadow: {{T.fabSh}}">登入餘溫帳號</button>
+      </sc-if>
       <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 14px 0; border-radius: {{T.r}}; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}; text-align: center">
         <div><div style="font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums">{{st.posts}}</div><div style="font-size: 12px; color: {{T.muted}}">發文</div></div>
         <div><div style="font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums">{{st.likes}}</div><div style="font-size: 12px; color: {{T.muted}}">獲讚</div></div>
-        <div><div style="font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums">{{st.rep}}</div><div style="font-size: 12px; color: {{T.muted}}">聲望</div></div>
-      </div>
-      <div class="ns" style="display: flex; gap: 8px; overflow-x: auto; margin: 0 -18px; padding: 0 18px">
-        <sc-for list="{{badges}}" as="b" hint-placeholder-count="4">
-          <span style="flex: none; display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px 0 10px; border-radius: 18px; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}; font-size: 12.5px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="{{T.accent}}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{b.icon}}"></path></svg>{{b.n}}</span>
-        </sc-for>
+        <div><div style="font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums">{{st.cmts}}</div><div style="font-size: 12px; color: {{T.muted}}">收到留言</div></div>
       </div>
       <div style="border-radius: {{T.r}}; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}; overflow: hidden">
         <sc-for list="{{menu}}" as="m" hint-placeholder-count="5">
@@ -274,6 +257,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
           </button>
         </sc-for>
       </div>
+      <div style="font-size: 12px; line-height: 18px; color: {{T.muted}}">{{meNote}}</div>
     </div>
   </div>
 
@@ -303,53 +287,47 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
           <span style="display: flex; align-items: center; gap: 6px; font-size: 15.5px; font-weight: 800">{{pd.name}}<sc-if value="{{pd.hasBadge}}" hint-placeholder-val="{{false}}"><span style="height: 18px; padding: 0 6px; border-radius: 6px; background: {{pd.bBg}}; color: {{pd.bInk}}; font-size: 10.5px; font-weight: 800; line-height: 18px">{{pd.badge}}</span></sc-if></span>
           <span style="font-size: 12.5px; color: {{T.muted}}">{{pd.meta}}</span>
         </span>
-        <sc-if value="{{pd.canFollow}}" hint-placeholder-val="{{true}}"><button sc-camel-on-click="{{pd.follow}}" aria-pressed="{{pd.followOn}}" style="height: 34px; padding: 0 14px; border-radius: 17px; font-size: 13px; font-weight: 800; background: {{pd.fBg}}; color: {{pd.fInk}}; box-shadow: {{pd.fRing}}">{{pd.fTxt}}</button></sc-if>
       </div>
-      <h2 style="margin: 16px 0 0; font-size: 20px; line-height: 28px; font-weight: 900">{{pd.title}}</h2>
-      <div style="margin-top: 10px; font-size: 15px; line-height: 26px; white-space: pre-line">{{pd.body}}</div>
+      <sc-if value="{{pd.hasWhy}}" hint-placeholder-val="{{false}}"><div style="margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: {{T.surface2}}; font-size: 13px; line-height: 19px; color: {{T.muted}}">{{pd.why}}</div></sc-if>
+      <sc-if value="{{pd.hasTitle}}" hint-placeholder-val="{{true}}"><h2 style="margin: 16px 0 0; font-size: 20px; line-height: 28px; font-weight: 900">{{pd.title}}</h2></sc-if>
+      <div style="margin-top: 10px; font-size: 15px; line-height: 26px; white-space: pre-line; overflow-wrap: anywhere">{{pd.body}}</div>
       <sc-if value="{{pd.hasPhoto}}" hint-placeholder-val="{{false}}"><img src="{{pd.photo}}" alt="貼文附圖" style="display: block; width: 100%; margin-top: 14px; border-radius: 18px; object-fit: cover"></sc-if>
-      <sc-if value="{{pd.isPoll}}" hint-placeholder-val="{{false}}">
-        <div style="margin-top: 16px; padding: 14px; border-radius: {{T.r}}; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}; display: flex; flex-direction: column; gap: 8px">
-          <sc-for list="{{pd.opts}}" as="o" hint-placeholder-count="3">
-            <button sc-camel-on-click="{{o.vote}}" aria-pressed="{{o.on}}" style="position: relative; height: 46px; border-radius: 14px; overflow: hidden; background: {{T.surface2}}; text-align: left; box-shadow: {{o.ring}}">
-              <span aria-hidden="true" style="position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: {{T.accent}}; opacity: .24; transform-origin: 0 50%; transform: {{o.barT}}; transition: transform 1s cubic-bezier(.2,.9,.2,1)"></span>
-              <span style="position: relative; display: flex; align-items: center; height: 100%; padding: 0 14px; gap: 8px; font-size: 14.5px; font-weight: 700"><span style="flex: 1">{{o.label}}</span><span style="font-variant-numeric: tabular-nums; opacity: {{o.pctOp}}; transition: opacity .4s">{{o.pct}}</span></span>
-            </button>
-          </sc-for>
-          <div style="font-size: 12px; color: {{T.muted}}">{{pd.pollNote}}</div>
-        </div>
-      </sc-if>
       <div style="display: flex; align-items: center; margin: 12px 0 0 -10px">
         <button sc-camel-on-click="{{pd.like}}" aria-pressed="{{pd.likedOn}}" aria-label="喜歡" style="height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 6px; font-size: 14px; color: {{pd.likeC}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="{{pd.likeF}}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" style="transform: {{pd.likeT}}; transition: transform .35s cubic-bezier(.3,1.8,.4,1)"><path d="{{I.heart}}"></path></svg>{{pd.likes}}</button>
         <span style="height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 6px; font-size: 14px; color: {{T.muted}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="{{I.bubble}}"></path></svg>{{pd.cn}}</span>
-        <button sc-camel-on-click="{{pd.save}}" aria-pressed="{{pd.savedOn}}" style="height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 6px; font-size: 14px; color: {{pd.saveC}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="{{pd.saveF}}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="{{I.mark}}"></path></svg>{{pd.saveTxt}}</button>
-        <span style="flex: 1"></span>
-        <button aria-label="分享" sc-camel-on-click="{{pd.share}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: {{T.muted}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="{{I.share}}"></path></svg></button>
       </div>
       <div style="height: 1px; background: {{T.line}}; margin: 6px 0 4px"></div>
       <div class="wk-cap-soft" data-wk-capsule="forum-csort" data-wk-capsule-on=".wos-fit[style*=&quot;background: rgb(18, 20, 24)&quot;] [aria-pressed=&quot;true&quot;]" style="display: flex; align-items: center; padding: 10px 0 2px">
         <span style="flex: 1; font-size: 16px; font-weight: 900">留言 {{pd.cn}}</span>
         <sc-for list="{{csorts}}" as="c" hint-placeholder-count="2"><button sc-camel-on-click="{{c.pick}}" aria-pressed="{{c.on}}" style="height: 34px; padding: 0 10px; font-size: 13px; font-weight: {{c.fw}}; color: {{c.ink}}">{{c.name}}</button></sc-for>
       </div>
-      <sc-for list="{{pd.cmts}}" as="c" hint-placeholder-count="3">
+      <sc-for list="{{pd.cmts}}" as="c" hint-placeholder-count="0">
         <div class="in" style="display: flex; gap: 10px; padding: 12px 0; box-shadow: inset 0 -1px 0 {{T.line}}">
           <span style="width: 34px; height: 34px; flex: none; border-radius: {{T.avR}}; background: {{c.c}}; color: {{c.i}}; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800">{{c.m}}</span>
           <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
             <span style="display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 800">{{c.name}}<sc-if value="{{c.hasBadge}}" hint-placeholder-val="{{false}}"><span style="height: 17px; padding: 0 5px; border-radius: 5px; background: {{c.bBg}}; color: {{c.bInk}}; font-size: 10px; font-weight: 800; line-height: 17px">{{c.badge}}</span></sc-if></span>
-            <span style="font-size: 14.5px; line-height: 22px">{{c.t}}</span>
-            <span style="display: flex; align-items: center; gap: 12px; font-size: 12px; color: {{T.muted}}">{{c.time}}<button sc-camel-on-click="{{c.like}}" aria-pressed="{{c.likedOn}}" aria-label="喜歡這則留言" style="height: 28px; display: flex; align-items: center; gap: 4px; color: {{c.likeC}}"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="{{c.likeF}}" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="{{I.heart}}"></path></svg>{{c.likes}}</button><button sc-camel-on-click="{{c.reply}}" style="height: 28px; font-weight: 700; color: {{T.muted}}">回覆</button></span>
+            <span style="font-size: 14.5px; line-height: 22px; white-space: pre-line; overflow-wrap: anywhere">{{c.t}}</span>
+            <span style="display: flex; align-items: center; gap: 14px; font-size: 12px; color: {{T.muted}}">{{c.time}}<button sc-camel-on-click="{{c.reply}}" style="height: 28px; font-weight: 700; color: {{T.muted}}">回覆</button><button sc-camel-on-click="{{c.menu}}" aria-label="這則留言的選項" style="height: 28px; font-weight: 700; color: {{T.muted}}">⋯</button></span>
           </span>
         </div>
       </sc-for>
       <sc-if value="{{pd.typing}}" hint-placeholder-val="{{false}}">
-        <div class="in" style="display: flex; align-items: center; gap: 8px; padding: 14px 0; font-size: 13px; color: {{T.muted}}"><span class="d1" style="width: 6px; height: 6px; border-radius: 3px; background: {{T.accent}}"></span><span class="d2" style="width: 6px; height: 6px; border-radius: 3px; background: {{T.accent}}"></span><span class="d3" style="width: 6px; height: 6px; border-radius: 3px; background: {{T.accent}}"></span>有居民正在回覆…</div>
+        <div class="in" style="display: flex; align-items: center; gap: 8px; padding: 14px 0; font-size: 13px; color: {{T.muted}}"><span class="d1" style="width: 6px; height: 6px; border-radius: 3px; background: {{T.accent}}"></span><span class="d2" style="width: 6px; height: 6px; border-radius: 3px; background: {{T.accent}}"></span><span class="d3" style="width: 6px; height: 6px; border-radius: 3px; background: {{T.accent}}"></span>{{pd.typingTxt}}</div>
       </sc-if>
-      <sc-if value="{{pd.noCmt}}" hint-placeholder-val="{{false}}"><div style="padding: 26px 0; text-align: center; font-size: 14px; color: {{T.muted}}">還沒有人留言，搶個沙發吧。</div></sc-if>
+      <sc-if value="{{pd.noCmt}}" hint-placeholder-val="{{false}}"><div style="padding: 26px 0; text-align: center; font-size: 14px; color: {{T.muted}}">{{pd.noCmtTxt}}</div></sc-if>
     </div>
+    <sc-if value="{{pd.asChar}}" hint-placeholder-val="{{false}}">
+      <div style="position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 14px 0; background: {{T.nav}}; font-size: 12.5px; font-weight: 700; color: {{T.accent}}">
+        <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{pd.asCharTxt}}</span>
+        <button sc-camel-on-click="{{redoCmt}}" style="height: 28px; padding: 0 10px; border-radius: 14px; background: {{T.surface2}}; color: {{T.accent}}; font-size: 12px; font-weight: 800">重寫</button>
+        <button sc-camel-on-click="{{dropCChar}}" style="height: 28px; padding: 0 10px; border-radius: 14px; background: {{T.surface2}}; color: {{T.muted}}; font-size: 12px; font-weight: 800">改回自己</button>
+      </div>
+    </sc-if>
     <div style="position: relative; display: flex; align-items: center; gap: 8px; padding: 10px 12px 18px; background: {{T.nav}}; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: inset 0 1px 0 {{T.line}}">
       <button sc-camel-on-click="{{toggleCAnon}}" aria-label="{{pd.idAria}}" style="width: 40px; height: 40px; flex: none; border-radius: {{T.avR}}; background: {{pd.idC}}; color: {{pd.idI}}; font-size: 15px; font-weight: 900; box-shadow: 0 0 0 2px {{T.solid}}, 0 0 0 3.5px {{T.accent}}">{{pd.idM}}</button>
       <label for="atcin" class="sr">留言</label>
       <input id="atcin" value="{{cdraft}}" sc-camel-on-change="{{onCDraft}}" sc-camel-on-key-down="{{onCKey}}" placeholder="{{pd.ph}}" autocomplete="off" style="flex: 1; min-width: 0; height: 44px; padding: 0 16px; border: 0; outline: 0; border-radius: 22px; background: {{T.surface2}}; font-size: 15px">
+      <button aria-label="讓我的角色留言" sc-camel-on-click="{{charCmt}}" style="width: 40px; height: 40px; flex: none; border-radius: 20px; display: flex; align-items: center; justify-content: center; color: {{T.accent}}; background: {{T.surface2}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{I.spark}}"></path></svg></button>
       <button aria-label="送出留言" sc-camel-on-click="{{sendCmt}}" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{T.accent}}; color: {{T.accentInk}}; display: flex; align-items: center; justify-content: center; opacity: {{sendOp}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
     </div>
   </div>
@@ -363,11 +341,25 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       <button sc-camel-on-click="{{togglePreview}}" aria-pressed="{{cp.prevOn}}" style="height: 36px; padding: 0 14px; border-radius: 18px; font-size: 13.5px; font-weight: 800; background: {{T.surface2}}; color: {{T.accent}}">{{cp.prevLabel}}</button>
     </div>
     <div class="ns" style="flex: 1; min-height: 0; overflow-y: auto; padding: 4px 18px 16px; display: flex; flex-direction: column; gap: 12px">
+      <sc-if value="{{cp.needLogin}}" hint-placeholder-val="{{false}}">
+        <div style="padding: 12px 14px; border-radius: 16px; background: {{T.surface2}}; font-size: 13.5px; line-height: 20px">{{cp.loginTxt}}<button sc-camel-on-click="{{goLogin}}" style="display: block; margin-top: 8px; height: 34px; padding: 0 14px; border-radius: 17px; font-size: 13px; font-weight: 800; background: {{T.accent}}; color: {{T.accentInk}}">去登入</button></div>
+      </sc-if>
       <div data-wk-capsule="forum-ptype" data-wk-capsule-on=".wos-fit[style*=&quot;background: rgb(18, 20, 24)&quot;] [aria-pressed=&quot;true&quot;]" style="display: flex; gap: 6px; padding: 4px; border-radius: 18px; background: {{T.surface2}}">
-        <sc-for list="{{cp.types}}" as="t" hint-placeholder-count="4">
+        <sc-for list="{{cp.types}}" as="t" hint-placeholder-count="2">
           <button sc-camel-on-click="{{t.pick}}" aria-pressed="{{t.on}}" style="flex: 1; height: 38px; border-radius: 14px; font-size: 14px; font-weight: 800; background: {{t.bg}}; color: {{t.ink}}; box-shadow: {{t.sh}}">{{t.name}}</button>
         </sc-for>
       </div>
+      <sc-if value="{{cp.isChar}}" hint-placeholder-val="{{false}}">
+        <div class="in" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: {{T.surface2}}; box-shadow: inset 0 0 0 1px {{T.line}}">
+          <span style="width: 38px; height: 38px; flex: none; border-radius: {{T.avR}}; background: {{cp.chC}}; color: {{cp.chI}}; display: flex; align-items: center; justify-content: center; font-weight: 900">{{cp.chM}}</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+            <span style="font-size: 14.5px; font-weight: 800">{{cp.chName}}</span>
+            <span style="font-size: 12px; line-height: 17px; color: {{T.muted}}">{{cp.chNote}}</span>
+          </span>
+          <button sc-camel-on-click="{{regen}}" style="height: 34px; padding: 0 12px; border-radius: 17px; font-size: 13px; font-weight: 800; background: {{T.accent}}; color: {{T.accentInk}}; opacity: {{cp.genOp}}">{{cp.genLabel}}</button>
+          <button sc-camel-on-click="{{pickChar}}" style="height: 34px; padding: 0 10px; border-radius: 17px; font-size: 13px; font-weight: 800; color: {{T.accent}}">換</button>
+        </div>
+      </sc-if>
       <button sc-camel-on-click="{{toggleBoardPick}}" aria-expanded="{{cp.bpOn}}" style="height: 50px; padding: 0 16px; border-radius: 16px; background: {{T.surface2}}; box-shadow: inset 0 0 0 1px {{T.line}}; display: flex; align-items: center; gap: 10px; text-align: left">
         <svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="{{T.accent}}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{cp.bIcon}}"></path></svg>
         <span style="flex: 1; font-size: 15px; font-weight: 800">{{cp.bName}}</span>
@@ -375,7 +367,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       </button>
       <sc-if value="{{cp.bpOn}}" hint-placeholder-val="{{false}}">
         <div class="in wk-cap-soft" data-wk-capsule="forum-board" data-wk-capsule-on=".wos-fit[style*=&quot;background: rgb(18, 20, 24)&quot;] [aria-pressed=&quot;true&quot;]" style="display: flex; flex-wrap: wrap; gap: 8px">
-          <sc-for list="{{cp.boards}}" as="b" hint-placeholder-count="6">
+          <sc-for list="{{cp.boards}}" as="b" hint-placeholder-count="4">
             <button sc-camel-on-click="{{b.pick}}" aria-pressed="{{b.on}}" style="height: 36px; padding: 0 13px; border-radius: 18px; font-size: 13px; font-weight: 700; background: {{b.bg}}; color: {{b.ink}}; box-shadow: {{b.ring}}">{{b.n}}</button>
           </sc-for>
         </div>
@@ -383,22 +375,10 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       <sc-if value="{{cp.edit}}" hint-placeholder-val="{{true}}">
         <div style="display: flex; flex-direction: column; gap: 12px">
           <label for="atctitle" class="sr">貼文標題</label>
-          <input id="atctitle" value="{{cp.title}}" sc-camel-on-change="{{onCTitle}}" placeholder="{{cp.tph}}" autocomplete="off" style="height: 50px; padding: 0 16px; border: 0; outline: 0; border-radius: 16px; background: {{T.surface2}}; box-shadow: inset 0 0 0 1px {{T.line}}; font-size: 16px; font-weight: 700">
+          <input id="atctitle" value="{{cp.title}}" sc-camel-on-change="{{onCTitle}}" placeholder="標題（可以不寫）" autocomplete="off" style="height: 50px; padding: 0 16px; border: 0; outline: 0; border-radius: 16px; background: {{T.surface2}}; box-shadow: inset 0 0 0 1px {{T.line}}; font-size: 16px; font-weight: 700">
           <label for="atcbody" class="sr">貼文內容</label>
-          <textarea id="atcbody" value="{{cp.body}}" sc-camel-on-change="{{onCBody}}" placeholder="今天想分享什麼？" style="height: {{cp.bh}}; padding: 14px 16px; box-sizing: border-box; border: 0; outline: 0; resize: none; border-radius: 16px; background: {{T.surface2}}; box-shadow: inset 0 0 0 1px {{T.line}}; font-size: 15px; line-height: 24px"></textarea>
+          <textarea id="atcbody" value="{{cp.body}}" sc-camel-on-change="{{onCBody}}" placeholder="{{cp.bph}}" style="height: 170px; padding: 14px 16px; box-sizing: border-box; border: 0; outline: 0; resize: none; border-radius: 16px; background: {{T.surface2}}; box-shadow: inset 0 0 0 1px {{T.line}}; font-size: 15px; line-height: 24px"></textarea>
           <div style="text-align: right; font-size: 12px; color: {{T.muted}}; margin-top: -6px">{{cp.count}}</div>
-          <sc-if value="{{cp.isPoll}}" hint-placeholder-val="{{false}}">
-            <div style="display: flex; flex-direction: column; gap: 8px">
-              <sc-for list="{{cp.opts}}" as="o" hint-placeholder-count="2">
-                <div style="display: flex; align-items: center; gap: 8px">
-                  <label for="{{o.id}}" class="sr">{{o.ph}}</label>
-                  <input id="{{o.id}}" value="{{o.v}}" sc-camel-on-change="{{o.set}}" placeholder="{{o.ph}}" autocomplete="off" style="flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 0; outline: 0; border-radius: 14px; background: {{T.surface2}}; box-shadow: inset 0 0 0 1px {{T.line}}; font-size: 14.5px">
-                  <sc-if value="{{o.canDel}}" hint-placeholder-val="{{false}}"><button aria-label="刪除選項" sc-camel-on-click="{{o.del}}" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: {{T.muted}}"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="{{I.close}}"></path></svg></button></sc-if>
-                </div>
-              </sc-for>
-              <sc-if value="{{cp.canAdd}}" hint-placeholder-val="{{true}}"><button sc-camel-on-click="{{addOpt}}" style="height: 42px; border-radius: 14px; font-size: 13.5px; font-weight: 800; color: {{T.accent}}; box-shadow: inset 0 0 0 1.5px {{T.accent}}">＋ 新增選項</button></sc-if>
-            </div>
-          </sc-if>
           <sc-if value="{{cp.hasPhoto}}" hint-placeholder-val="{{false}}">
             <div style="position: relative">
               <img src="{{cp.photo}}" alt="要附上的圖片" style="display: block; width: 100%; height: 180px; border-radius: 16px; object-fit: cover">
@@ -406,28 +386,32 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
             </div>
           </sc-if>
           <div style="display: flex; align-items: center; gap: 4px; padding-top: 2px; box-shadow: inset 0 1px 0 {{T.line}}">
-            <label for="atcphoto" aria-label="附上圖片" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.text}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{I.image}}"></path></svg><span class="sr">附上圖片</span></label>
+            <label for="atcphoto" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.text}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{I.image}}"></path></svg><span class="sr">附上圖片</span></label>
             <input id="atcphoto" type="file" accept="image/*" sc-camel-on-change="{{onCPhoto}}" class="sr">
-            <button aria-label="插入話題" sc-camel-on-click="{{insTag}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="{{I.hash}}"></path></svg></button>
-            <button aria-label="提及用戶" sc-camel-on-click="{{insAt}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{I.at}}"></path></svg></button>
-            <button aria-label="加上地點" aria-pressed="{{cp.locOn}}" sc-camel-on-click="{{toggleLoc}}" style="height: 36px; padding: 0 10px; border-radius: 18px; display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: {{cp.locC}}; background: {{cp.locBg}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{I.pin}}"></path></svg>{{cp.locTxt}}</button>
+            <button aria-label="表情" aria-pressed="{{cp.emoOn}}" sc-camel-on-click="{{toggleEmo}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: {{cp.emoC}}"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{I.smile}}"></path></svg></button>
+            <span style="flex: 1; font-size: 12px; color: {{T.muted}}; text-align: right">{{cp.photoNote}}</span>
           </div>
-          <div style="font-size: 12px; color: {{T.muted}}; margin-top: -6px">圖片、話題、提及與地點為介面示意</div>
+          <sc-if value="{{cp.emo}}" hint-placeholder-val="{{false}}">
+            <div class="in" style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px">
+              <sc-for list="{{cp.emojis}}" as="e" hint-placeholder-count="16"><button sc-camel-on-click="{{e.add}}" aria-label="插入 {{e.e}}" style="height: 38px; border-radius: 12px; font-size: 21px; background: {{T.surface2}}">{{e.e}}</button></sc-for>
+            </div>
+          </sc-if>
           <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: {{T.surface2}}">
             <span style="width: 36px; height: 36px; flex: none; border-radius: {{T.avR}}; background: {{cp.aC}}; color: {{cp.aI}}; display: flex; align-items: center; justify-content: center; font-weight: 900">{{cp.aM}}</span>
             <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
               <span style="font-size: 14.5px; font-weight: 800">匿名發布</span>
-              <span style="font-size: 12px; line-height: 17px; color: {{T.muted}}">匿名貼文不會向其他普通論壇用戶顯示主帳號。</span>
+              <span style="font-size: 12px; line-height: 17px; color: {{T.muted}}">別人看不到你的名字，也連不到你的其他貼文。營運處理檢舉時看得到是哪個帳號。</span>
             </span>
             <button role="switch" aria-checked="{{cp.anonOn}}" aria-label="匿名發布" sc-camel-on-click="{{toggleAnon}}" style="position: relative; width: 52px; height: 32px; flex: none; border-radius: 16px; background: {{cp.swBg}}; transition: background .3s"><span style="position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.25); transform: {{cp.swT}}; transition: transform .35s cubic-bezier(.3,1.4,.5,1)"></span></button>
           </div>
+          <div style="font-size: 12px; line-height: 18px; color: {{T.muted}}">論壇是全年齡的。有附圖、或有連結和聯絡方式的貼文，要等營運看過才會公開。</div>
         </div>
       </sc-if>
       <sc-if value="{{cp.prev}}" hint-placeholder-val="{{false}}">
         <div class="in" style="padding: 16px; border-radius: {{T.r}}; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}">
           <div style="display: flex; align-items: center; gap: 12px">
             <span style="width: 40px; height: 40px; border-radius: {{T.avR}}; background: {{cp.aC}}; color: {{cp.aI}}; display: flex; align-items: center; justify-content: center; font-weight: 900">{{cp.aM}}</span>
-            <span style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 800">{{cp.aN}}</span><span style="font-size: 12.5px; color: {{T.muted}}">剛剛 · {{cp.bName}}{{cp.locMeta}}</span></span>
+            <span style="display: flex; flex-direction: column"><span style="display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 800">{{cp.aN}}<sc-if value="{{cp.isChar}}" hint-placeholder-val="{{false}}"><span style="height: 18px; padding: 0 6px; border-radius: 6px; background: {{T.accent}}; color: {{T.accentInk}}; font-size: 10.5px; font-weight: 800; line-height: 18px">角色發文</span></sc-if></span><span style="font-size: 12.5px; color: {{T.muted}}">剛剛 · {{cp.bName}}</span></span>
           </div>
           <div style="font-size: 17px; line-height: 25px; font-weight: 800; margin-top: 10px">{{cp.pvTitle}}</div>
           <div style="font-size: 14.5px; line-height: 22px; color: {{T.muted}}; margin-top: 5px; white-space: pre-line">{{cp.pvBody}}</div>
@@ -459,37 +443,46 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
         </button>
       </sc-for>
     </div>
-    <div style="font-size: 12px; line-height: 18px; color: {{T.muted}}">所有主題都接入 WARMTH Theme Studio，之後可再細調背景、字體、圓角、透明度、頭像形狀與貼文卡片。</div>
+    <div style="font-size: 12px; line-height: 18px; color: {{T.muted}}">主題只存在這台裝置上。</div>
   </div>
 
-  <div role="dialog" aria-label="隱私管理" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 18px 24px; box-sizing: border-box; border-radius: 28px 28px 0 0; background: {{T.sheet}}; backdrop-filter: {{T.blur}}; -webkit-backdrop-filter: {{T.blur}}; transform: {{sh.privT}}; visibility: {{sh.privVis}}; transition: transform .5s cubic-bezier(.2,1,.3,1), visibility .5s, background .5s; display: flex; flex-direction: column; gap: 10px">
+  <div role="dialog" aria-label="封鎖名單" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 640px; overflow-y: auto; padding: 10px 18px 24px; box-sizing: border-box; border-radius: 28px 28px 0 0; background: {{T.sheet}}; backdrop-filter: {{T.blur}}; -webkit-backdrop-filter: {{T.blur}}; transform: {{sh.privT}}; visibility: {{sh.privVis}}; transition: transform .5s cubic-bezier(.2,1,.3,1), visibility .5s, background .5s; display: flex; flex-direction: column; gap: 10px" class="ns">
     <div style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: {{T.line}}"></div>
-    <div style="font-size: 20px; font-weight: 900">隱私管理</div>
-    <sc-for list="{{privs}}" as="v" hint-placeholder-count="3">
-      <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: {{T.surface2}}">
-        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14.5px; font-weight: 800">{{v.n}}</span><span style="font-size: 12px; line-height: 17px; color: {{T.muted}}">{{v.d}}</span></span>
-        <button role="switch" aria-checked="{{v.on}}" aria-label="{{v.n}}" sc-camel-on-click="{{v.tog}}" style="position: relative; width: 52px; height: 32px; flex: none; border-radius: 16px; background: {{v.bg}}; transition: background .3s"><span style="position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.25); transform: {{v.t}}; transition: transform .35s cubic-bezier(.3,1.4,.5,1)"></span></button>
-      </div>
-    </sc-for>
-    <div style="font-size: 12px; font-weight: 800; letter-spacing: .16em; color: {{T.muted}}; margin-top: 6px">黑名單</div>
-    <sc-for list="{{blockList}}" as="b" hint-placeholder-count="1">
+    <div style="font-size: 20px; font-weight: 900">封鎖名單</div>
+    <div style="font-size: 12.5px; line-height: 19px; color: {{T.muted}}">封鎖只在這台裝置上：他們的貼文和留言你就看不到了，對方不會知道。被你封鎖的人如果違規，請另外按「檢舉」。</div>
+    <sc-for list="{{blockList}}" as="b" hint-placeholder-count="0">
       <div style="display: flex; align-items: center; gap: 12px; padding: 8px 4px">
         <span style="width: 34px; height: 34px; border-radius: {{T.avR}}; background: {{b.c}}; color: {{b.i}}; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800">{{b.m}}</span>
         <span style="flex: 1; font-size: 14.5px; font-weight: 700">{{b.n}}</span>
         <button sc-camel-on-click="{{b.un}}" style="height: 34px; padding: 0 14px; border-radius: 17px; font-size: 13px; font-weight: 800; color: {{T.accent}}; box-shadow: inset 0 0 0 1.5px {{T.accent}}">解除</button>
       </div>
     </sc-for>
-    <sc-if value="{{blockEmpty}}" hint-placeholder-val="{{true}}"><div style="font-size: 13px; color: {{T.muted}}; padding: 4px">還沒有封鎖任何人。貼文右上角的「…」可以屏蔽作者。</div></sc-if>
+    <sc-if value="{{blockEmpty}}" hint-placeholder-val="{{true}}"><div style="font-size: 13px; color: {{T.muted}}; padding: 4px">還沒有封鎖任何人。貼文或留言旁邊的「⋯」可以封鎖作者。</div></sc-if>
   </div>
 
-  <div role="dialog" aria-label="貼文選項" style="position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 8px; box-sizing: border-box; border-radius: 24px; background: {{T.sheet}}; backdrop-filter: {{T.blur}}; -webkit-backdrop-filter: {{T.blur}}; box-shadow: 0 20px 50px rgba(0,0,0,.35), inset 0 0 0 1px {{T.line}}; transform: {{sh.menuT}}; visibility: {{sh.menuVis}}; transition: transform .45s cubic-bezier(.2,1.05,.3,1), visibility .45s; display: flex; flex-direction: column">
-    <button sc-camel-on-click="{{mHide}}" style="height: 54px; border-radius: 16px; font-size: 15.5px; font-weight: 700">不感興趣</button>
-    <button sc-camel-on-click="{{mBlock}}" style="height: 54px; border-radius: 16px; font-size: 15.5px; font-weight: 700">{{mBlockTxt}}</button>
-    <button sc-camel-on-click="{{mReport}}" style="height: 54px; border-radius: 16px; font-size: 15.5px; font-weight: 700; color: #E5546D">檢舉</button>
-    <button sc-camel-on-click="{{closeSheet}}" style="height: 54px; margin-top: 4px; border-radius: 16px; font-size: 15.5px; font-weight: 800; background: {{T.surface2}}">取消</button>
+  <div role="dialog" aria-label="論壇守則" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 680px; overflow-y: auto; padding: 10px 20px 26px; box-sizing: border-box; border-radius: 28px 28px 0 0; background: {{T.sheet}}; backdrop-filter: {{T.blur}}; -webkit-backdrop-filter: {{T.blur}}; transform: {{sh.rulesT}}; visibility: {{sh.rulesVis}}; transition: transform .5s cubic-bezier(.2,1,.3,1), visibility .5s, background .5s; display: flex; flex-direction: column; gap: 10px" class="ns">
+    <div style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: {{T.line}}"></div>
+    <div style="font-size: 20px; font-weight: 900">論壇守則</div>
+    <sc-for list="{{rules}}" as="r" hint-placeholder-count="6">
+      <div style="display: flex; gap: 10px; font-size: 14px; line-height: 22px"><span style="flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 11px; background: {{T.surface2}}; color: {{T.accent}}; font-size: 12px; font-weight: 900; line-height: 22px; text-align: center">{{r.n}}</span><span style="flex: 1"><b style="font-weight: 800">{{r.t}}</b> {{r.d}}</span></div>
+    </sc-for>
+    <button sc-camel-on-click="{{closeSheet}}" style="height: 48px; margin-top: 6px; border-radius: 16px; font-size: 15px; font-weight: 800; background: {{T.surface2}}">知道了</button>
   </div>
 
-  <div style="position: absolute; left: 50%; top: 14px; max-width: 340px; padding: 11px 18px; box-sizing: border-box; border-radius: 22px; background: {{T.toast}}; color: {{T.toastInk}}; font-size: 14px; font-weight: 700; box-shadow: 0 14px 30px rgba(0,0,0,.25); transform: translateX(-50%) {{toast.t}}; opacity: {{toast.op}}; transition: transform .45s cubic-bezier(.2,1.2,.3,1), opacity .3s; pointer-events: none; white-space: nowrap">{{toast.text}}</div>
+  <div role="dialog" aria-label="{{sh.listLabel}}" style="position: absolute; left: 12px; right: 12px; bottom: 12px; max-height: 620px; overflow-y: auto; padding: 8px; box-sizing: border-box; border-radius: 24px; background: {{T.sheet}}; backdrop-filter: {{T.blur}}; -webkit-backdrop-filter: {{T.blur}}; box-shadow: 0 20px 50px rgba(0,0,0,.35), inset 0 0 0 1px {{T.line}}; transform: {{sh.listT}}; visibility: {{sh.listVis}}; transition: transform .45s cubic-bezier(.2,1.05,.3,1), visibility .45s; display: flex; flex-direction: column" class="ns">
+    <sc-if value="{{sh.hasHead}}" hint-placeholder-val="{{false}}"><div style="padding: 12px 12px 6px"><div style="font-size: 17px; font-weight: 900">{{sh.head}}</div><div style="font-size: 12.5px; line-height: 18px; color: {{T.muted}}; margin-top: 3px">{{sh.sub}}</div></div></sc-if>
+    <sc-for list="{{sheetItems}}" as="m" hint-placeholder-count="3">
+      <button sc-camel-on-click="{{m.run}}" style="min-height: 54px; padding: 8px 14px; border-radius: 16px; display: flex; align-items: center; gap: 12px; text-align: left; font-size: 15.5px; font-weight: 700; color: {{m.ink}}">
+        <sc-if value="{{m.hasAv}}" hint-placeholder-val="{{false}}"><span style="width: 36px; height: 36px; flex: none; border-radius: {{T.avR}}; background: {{m.c}}; color: {{m.i}}; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900">{{m.m}}</span></sc-if>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: {{m.al}}"><span>{{m.t}}</span><sc-if value="{{m.hasSub}}" hint-placeholder-val="{{false}}"><span style="font-size: 12px; line-height: 17px; font-weight: 500; color: {{T.muted}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%">{{m.sub}}</span></sc-if></span>
+      </button>
+    </sc-for>
+    <sc-if value="{{sh.hasMsg}}" hint-placeholder-val="{{false}}"><div style="padding: 14px 14px 8px; font-size: 13.5px; line-height: 20px; color: {{T.muted}}">{{sh.msg}}</div></sc-if>
+    <button sc-camel-on-click="{{closeSheet}}" style="height: 54px; flex: none; margin-top: 4px; border-radius: 16px; font-size: 15.5px; font-weight: 800; background: {{T.surface2}}">取消</button>
+  </div>
+
+  <div style="position: absolute; left: 50%; top: 14px; max-width: 350px; padding: 11px 18px; box-sizing: border-box; border-radius: 22px; background: {{T.toast}}; color: {{T.toastInk}}; font-size: 14px; line-height: 20px; font-weight: 700; box-shadow: 0 14px 30px rgba(0,0,0,.25); transform: translateX(-50%) {{toast.t}}; opacity: {{toast.op}}; transition: transform .45s cubic-bezier(.2,1.2,.3,1), opacity .3s; pointer-events: none; width: max-content; text-align: center" role="status" aria-live="polite">{{toast.text}}</div>
+
   <div role="img" aria-label="ANGEL TALK 載入中，點一下可以略過" sc-camel-on-click="{{bootSkip}}" style="position: absolute; inset: 0; z-index: 80; overflow: hidden; background: #04020C; color: #EAF1FF; opacity: {{bt.op}}; visibility: {{bt.vis}}; pointer-events: {{bt.pe}}; transition: opacity .55s ease, visibility .55s; cursor: pointer">
     <div style="position: absolute; inset: 0; transform: {{bt.crt}}; filter: {{bt.crtF}}; transition: transform .3s cubic-bezier(.3,.9,.3,1), filter .6s">
       <div style="position: absolute; inset: 0; background: radial-gradient(130% 55% at 50% 56%, #57127A 0%, #22094A 34%, #0C0526 60%, #04020C 100%)"></div>
@@ -502,11 +495,11 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       <div style="position: absolute; left: 0; right: 0; top: 112px; text-align: center; opacity: {{bt.ttlOp}}; transform: {{bt.ttlT}}; filter: {{bt.ttlF}}; transition: opacity .5s, transform .55s cubic-bezier(.5,0,.75,0), filter .5s">
         <div class="btpx" style="font-size: 9px; letter-spacing: .5em; color: #7CF6FF; text-shadow: 0 0 8px rgba(124,246,255,.8)">WELCOME TO</div>
         <div style="margin-top: 14px"><span class="btttl {{bt.gl}}">ANGEL TALK</span></div>
-        <div style="margin-top: 12px; font-size: 12.5px; font-weight: 700; letter-spacing: .5em; color: #FFC7EE; text-shadow: 0 0 10px rgba(255,90,200,.7)">天使頻道 · 新霓市 2049</div>
+        <div style="margin-top: 12px; font-size: 12.5px; font-weight: 700; letter-spacing: .5em; color: #FFC7EE; text-shadow: 0 0 10px rgba(255,90,200,.7)">玩家論壇 · 日常與角色</div>
       </div>
       <svg aria-hidden="true" width="390" height="844" style="position: absolute; left: 0; top: 0; pointer-events: none; opacity: {{bt.hudOp}}; transition: opacity .4s"><path d="M14 40V14h26M350 14h26v26M376 804v26h-26M40 830H14v-26" fill="none" stroke="#7CF6FF" stroke-width="2" opacity=".85"></path><path d="M20 46V20h20" fill="none" stroke="#FF4BB4" stroke-width="1" opacity=".7"></path></svg>
       <div style="position: absolute; left: 24px; right: 24px; top: 26px; display: flex; justify-content: space-between; align-items: flex-start; opacity: {{bt.hudOp}}; transition: opacity .4s">
-        <span style="display: flex; flex-direction: column; gap: 6px"><span class="btpx" style="font-size: 9px; color: #7CF6FF; letter-spacing: .12em; text-shadow: 0 0 8px rgba(124,246,255,.8)">PLAYER 01</span><span style="font-size: 11px; font-weight: 700; color: #B9A8FF; letter-spacing: .12em">天使 · 已驗證</span></span>
+        <span style="display: flex; flex-direction: column; gap: 6px"><span class="btpx" style="font-size: 9px; color: #7CF6FF; letter-spacing: .12em; text-shadow: 0 0 8px rgba(124,246,255,.8)">ANGEL TALK</span><span style="font-size: 11px; font-weight: 700; color: #B9A8FF; letter-spacing: .12em">玩家論壇</span></span>
         <span style="display: flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 4px; background: #5FFFB0; box-shadow: 0 0 8px #5FFFB0; animation: btBlink 1s steps(1) infinite"></span><span class="btpx" style="font-size: 9px; color: #5FFFB0; letter-spacing: .12em">LINK</span></span>
       </div>
       <div style="position: absolute; left: 18px; right: 18px; bottom: 30px; padding: 14px 14px 12px; border-radius: 10px; background: rgba(6,3,20,.78); box-shadow: inset 0 0 0 1px rgba(124,246,255,.35), 0 0 24px rgba(124,246,255,.15), inset 0 0 18px rgba(124,246,255,.08); opacity: {{bt.hudOp}}; transform: {{bt.panelT}}; transition: opacity .4s, transform .5s cubic-bezier(.5,0,.75,0)">
@@ -537,162 +530,79 @@ class Component extends DCLogic {
   I = {
     search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
     bell: 'M12 4a6 6 0 0 0-6 6v4l-1.5 3h15L18 14v-4a6 6 0 0 0-6-6zM10 20a2 2 0 0 0 4 0',
-    filter: 'M4 6h16M7 12h10M10 18h4',
     more: 'M5 12h.01M12 12h.01M19 12h.01',
     heart: 'M12 19.2s-6.6-4.1-6.6-8.7A3.6 3.6 0 0 1 12 8.3a3.6 3.6 0 0 1 6.6 2.2c0 4.6-6.6 8.7-6.6 8.7z',
     bubble: 'M4 12a8 8 0 1 1 14 5.3L19 21l-4.2-1A8 8 0 0 1 4 12z',
-    mark: 'M6.5 4h11v16l-5.5-4-5.5 4z',
-    share: 'M18 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8.2 13.3l7.6 4.4M15.8 6.3l-7.6 4.4',
     close: 'M6 6l12 12M18 6L6 18',
-    poll: 'M5 20V12M10 20V6M15 20v-9M20 20V9',
     image: 'M4 5h16v14H4zM4 16l4.5-4.5 4 4 2.5-2.5L20 18M15.5 9.5h.01',
-    hash: 'M5 9h14M5 15h14M10 4l-2 16M16 4l-2 16',
-    at: 'M16 12a4 4 0 1 1-1.2-2.8M16 8.5V13a2.5 2.5 0 0 0 5 0v-1a9 9 0 1 0-3.5 7.1',
-    pin: 'M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11zM12 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z',
     check: 'M5 12.5l4.2 4.2L19 7',
     palette: 'M12 3.5a8.5 8.5 0 0 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.1-.9-1.4-.9-2.4 0-.9.7-1.6 1.6-1.6h2.2a3.8 3.8 0 0 0 3.8-3.8c0-4.3-3.8-7.5-8.5-7.5zM7.5 12h.01M9.5 8h.01M14.5 8h.01',
-    star: 'M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.2-4.1 5.8-.8z',
     home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
     explore: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z',
     me: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20.5a7.5 7.5 0 0 1 15 0',
     doc: 'M7 3.5h7l4 4v13H7zM14 3.5V8h4M9.5 12.5h6M9.5 16h4',
     shield: 'M12 3.5l7 3v5.2c0 4.3-3 7.6-7 8.8-4-1.2-7-4.5-7-8.8V6.5z',
-    draft: 'M4 20h4L18.5 9.5l-4-4L4 16zM13 7l4 4',
-    flame: 'M12 21c-3.9 0-6.5-2.6-6.5-6.1 0-3.3 2.4-5.1 3.6-8.4.4 2 1.5 3.2 2.7 3.6-.3-2.6.8-5.3 3-7.1-.2 3.5 3.7 5.6 3.7 10.4 0 4.6-2.8 7.6-6.5 7.6z',
-    tree: 'M12 21v-6M12 15c-3.9 0-7-2.6-7-6.2C5 5.4 8.1 3 12 3s7 2.4 7 5.8c0 3.6-3.1 6.2-7 6.2zM9.5 21h5',
-    game: 'M7.5 8h9a4.5 4.5 0 0 1 4.3 5.8l-1 3.3a2 2 0 0 1-3.4.8L14.3 16H9.7l-2.1 1.9a2 2 0 0 1-3.4-.8l-1-3.3A4.5 4.5 0 0 1 7.5 8zM8 11v3M6.5 12.5h3M15.5 12h.01M17.5 13.5h.01',
-    city: 'M3.5 20.5h17M5 20.5V9l5-3v14.5M10 20.5V4h6v16.5M16 20.5V10l3.5 2v8.5M12.5 7.5h1M12.5 10.5h1M12.5 13.5h1',
+    block: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.7 5.7l12.6 12.6',
+    key: 'M8 15a4 4 0 1 1 3.5-6H21v3h-2v3h-3v-3h-4.5A4 4 0 0 1 8 15zM7 11h.01',
+    refresh: 'M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4',
+    spark: 'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z',
+    smile: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01',
+    grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
     cup: 'M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5c-.6.8-.6 1.7 0 2.5M11 3.5c-.6.8-.6 1.7 0 2.5',
-    brief: 'M4 8h16v11H4zM9 8V5.5h6V8M4 12.5h16',
-    chip: 'M7 7h10v10H7zM10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5',
-    mic: 'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
-    chart: 'M4 20h16M6.5 16.5l4-4.5 3 2.5 4.5-6M15 8.5h3v3',
-    moon: 'M15 4.6a7.6 7.6 0 1 0 4.4 13.9A6.2 6.2 0 0 1 15 4.6z',
-    shirt: 'M8 4l-4.2 2.6 1.7 4.1L8 9.7V20h8V9.7l2.5 1 1.7-4.1L16 4c-.6 1.6-2.2 2.6-4 2.6S8.6 5.6 8 4z',
-    fork: 'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2.2 1.4-3.5 4-3.5 7v3H17',
-    tag: 'M3.5 12.5l8-8H20v8.5l-8 8zM15.5 8.5h.01',
-    paw: 'M12 14c2.6 0 5 2.1 5 4.2 0 1.6-1.3 2.3-2.8 2.3-.9 0-1.4-.4-2.2-.4s-1.3.4-2.2.4C8.3 20.5 7 19.8 7 18.2 7 16.1 9.4 14 12 14zM6 10.5a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4zM18 10.5a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4zM9.5 7.5a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4zM14.5 7.5a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4z',
-    mega: 'M4 10v4h3l7 4V6L7 10zM17.5 9a4 4 0 0 1 0 6',
-    plus: 'M12 5v14M5 12h14',
-    love: 'M12 19.2s-6.6-4.1-6.6-8.7A3.6 3.6 0 0 1 12 8.3a3.6 3.6 0 0 1 6.6 2.2c0 4.6-6.6 8.7-6.6 8.7z'
+    people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8',
+    help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01',
+    pen: 'M4 20h4L18.5 9.5l-4-4L4 16zM13 7l4 4'
   };
   THEMES = {
     midnight: { name: 'Midnight', zh: '午夜深色論壇', bg: '#121418', solid: '#121418', surface: '#1B1E25', surface2: '#252933', text: '#ECEEF4', muted: '#8C93A3', accent: '#A99BFF', accentInk: '#15122C', line: 'rgba(255,255,255,.08)', hero: 'linear-gradient(135deg, #EEEBFD, #DAD4FA)', heroInk: '#1C1A2E', heroMuted: '#5E5A7A', heroSh: '0 18px 40px -18px rgba(169,155,255,.55)', chip: '#22252E', nav: 'rgba(18,20,24,.88)', sheet: '#1A1D24', cover: 'linear-gradient(135deg, #3B3474, #A99BFF 70%, #E3DEFF)', fab: 'linear-gradient(135deg, #C2B8FF, #8E7CFF)', fabSh: '0 12px 26px -10px rgba(169,155,255,.75)', toast: '#ECEEF4', toastInk: '#15122C', deco: 'none', blur: 'none', font: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", head: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", r: '22px', qr: '50%', avR: '50%' },
-    milk: { name: 'Milk Cloud', zh: '奶白日系社群', bg: '#F4F1EC', solid: '#F4F1EC', surface: '#FFFFFF', surface2: '#F6F1EA', text: '#4A3F38', muted: '#9A8E84', accent: '#BF967A', accentInk: '#FFFFFF', line: '#E9E2D9', hero: 'linear-gradient(135deg, #FFFFFF, #F2E9DF)', heroInk: '#4A3F38', heroMuted: '#9A8E84', heroSh: '0 16px 34px -18px rgba(150,120,90,.45)', chip: '#FFFFFF', nav: 'rgba(255,255,255,.9)', sheet: '#FFFFFF', cover: 'linear-gradient(135deg, #E9D9C7, #F7EFE5 70%, #FFFFFF)', fab: 'linear-gradient(135deg, #D5B39A, #B88B6D)', fabSh: '0 12px 24px -10px rgba(184,139,109,.6)', toast: '#4A3F38', toastInk: '#FFFFFF', deco: 'radial-gradient(rgba(191,150,122,.14) 1px, transparent 1.4px) 0 0 / 18px 18px', blur: 'none', font: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", head: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", r: '24px', qr: '50%', avR: '50%' },
+    milk: { name: 'Milk Cloud', zh: '奶白日系社群', bg: '#F4F1EC', solid: '#F4F1EC', surface: '#FFFFFF', surface2: '#F6F1EA', text: '#4A3F38', muted: '#8C8076', accent: '#A87B5E', accentInk: '#FFFFFF', line: '#E9E2D9', hero: 'linear-gradient(135deg, #FFFFFF, #F2E9DF)', heroInk: '#4A3F38', heroMuted: '#8C8076', heroSh: '0 16px 34px -18px rgba(150,120,90,.45)', chip: '#FFFFFF', nav: 'rgba(255,255,255,.9)', sheet: '#FFFFFF', cover: 'linear-gradient(135deg, #E9D9C7, #F7EFE5 70%, #FFFFFF)', fab: 'linear-gradient(135deg, #D5B39A, #B88B6D)', fabSh: '0 12px 24px -10px rgba(184,139,109,.6)', toast: '#4A3F38', toastInk: '#FFFFFF', deco: 'radial-gradient(rgba(191,150,122,.14) 1px, transparent 1.4px) 0 0 / 18px 18px', blur: 'none', font: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", head: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", r: '24px', qr: '50%', avR: '50%' },
     neon: { name: 'Neon District', zh: '新霓市賽博風', bg: '#0A1316', solid: '#0A1316', surface: '#0F1F24', surface2: '#14292F', text: '#DFFBF5', muted: '#6FA39B', accent: '#3FE6C8', accentInk: '#03211C', line: 'rgba(63,230,200,.16)', hero: 'linear-gradient(135deg, #103E3B, #0D2430)', heroInk: '#DFFBF5', heroMuted: '#7FC9BD', heroSh: '0 0 0 1px rgba(63,230,200,.35), 0 18px 40px -18px rgba(63,230,200,.45)', chip: '#11262C', nav: 'rgba(8,18,21,.9)', sheet: '#0D1B1F', cover: 'linear-gradient(135deg, #0B3A3A, #1FB39A 70%, #7CF5DD)', fab: 'linear-gradient(135deg, #7CF5DD, #22C3A6)', fabSh: '0 0 22px rgba(63,230,200,.55)', toast: '#3FE6C8', toastInk: '#03211C', deco: 'linear-gradient(rgba(63,230,200,.05) 1px, transparent 1px) 0 0 / 100% 28px, linear-gradient(90deg, rgba(63,230,200,.05) 1px, transparent 1px) 0 0 / 28px 100%', blur: 'none', font: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", head: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace", r: '14px', qr: '14px', avR: '12px' },
-    berry: { name: 'Strawberry Diary', zh: '草莓奶油手帳', bg: '#FBEFF2', solid: '#FBEFF2', surface: '#FFFFFF', surface2: '#FDF3F6', text: '#5B3442', muted: '#B28794', accent: '#E58BA8', accentInk: '#FFFFFF', line: '#F3DAE2', hero: 'linear-gradient(135deg, #FFFFFF, #FBDCE5)', heroInk: '#5B3442', heroMuted: '#B28794', heroSh: '0 16px 34px -18px rgba(229,139,168,.55)', chip: '#FFFFFF', nav: 'rgba(255,255,255,.9)', sheet: '#FFFFFF', cover: 'linear-gradient(135deg, #F7C3D3, #FCE4EB 70%, #FFFFFF)', fab: 'linear-gradient(135deg, #F4A9C0, #E07899)', fabSh: '0 12px 24px -10px rgba(224,120,153,.6)', toast: '#5B3442', toastInk: '#FFFFFF', deco: 'radial-gradient(rgba(229,139,168,.2) 1.2px, transparent 1.6px) 0 0 / 16px 16px', blur: 'none', font: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", head: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", r: '26px', qr: '50%', avR: '50%' },
-    retro: { name: 'Retro BBS', zh: '復古電子布告欄', bg: '#E3E7F2', solid: '#E3E7F2', surface: '#F4F6FB', surface2: '#E9ECF6', text: '#262C4D', muted: '#6E7594', accent: '#4757CF', accentInk: '#FFFFFF', line: '#C6CCE2', hero: 'linear-gradient(135deg, #2B3270, #4757CF)', heroInk: '#F4F6FB', heroMuted: '#B9C1F0', heroSh: '4px 4px 0 #262C4D', chip: '#F4F6FB', nav: 'rgba(244,246,251,.95)', sheet: '#F4F6FB', cover: 'repeating-linear-gradient(0deg, rgba(255,255,255,.08) 0 2px, transparent 2px 4px), linear-gradient(135deg, #2B3270, #4757CF)', fab: '#4757CF', fabSh: '3px 3px 0 #262C4D', toast: '#262C4D', toastInk: '#F4F6FB', deco: 'repeating-linear-gradient(0deg, rgba(38,44,77,.035) 0 1px, transparent 1px 3px)', blur: 'none', font: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", head: "'Courier New', ui-monospace, monospace", r: '6px', qr: '8px', avR: '6px' },
-    glass: { name: 'Liquid Glass', zh: '半透明玻璃質感', bg: 'radial-gradient(70% 40% at 10% 0%, #C7D2FF, transparent 70%), radial-gradient(60% 40% at 100% 40%, #F6CDEA, transparent 70%), radial-gradient(70% 50% at 30% 100%, #BEE6F3, transparent 70%), #E6E8F8', solid: '#E6E8F8', surface: 'rgba(255,255,255,.5)', surface2: 'rgba(255,255,255,.42)', text: '#2C3157', muted: '#6E7398', accent: '#7C84E6', accentInk: '#FFFFFF', line: 'rgba(255,255,255,.75)', hero: 'linear-gradient(135deg, rgba(255,255,255,.78), rgba(255,255,255,.42))', heroInk: '#2C3157', heroMuted: '#6E7398', heroSh: 'inset 0 0 0 1px rgba(255,255,255,.8), 0 18px 40px -18px rgba(90,100,200,.45)', chip: 'rgba(255,255,255,.55)', nav: 'rgba(255,255,255,.5)', sheet: 'rgba(245,246,255,.72)', cover: 'radial-gradient(60% 80% at 20% 30%, #B9C6FF, transparent 70%), radial-gradient(60% 80% at 80% 60%, #F7C8E6, transparent 70%), #DCE0FA', fab: 'linear-gradient(135deg, #A3AAFF, #7C84E6)', fabSh: '0 12px 26px -10px rgba(124,132,230,.7), inset 0 1px 0 rgba(255,255,255,.5)', toast: 'rgba(44,49,87,.88)', toastInk: '#FFFFFF', deco: 'none', blur: 'blur(18px) saturate(1.6)', font: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", head: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", r: '24px', qr: '50%', avR: '50%' }
+    berry: { name: 'Strawberry Diary', zh: '草莓奶油手帳', bg: '#FBEFF2', solid: '#FBEFF2', surface: '#FFFFFF', surface2: '#FDF3F6', text: '#5B3442', muted: '#A07583', accent: '#C9587D', accentInk: '#FFFFFF', line: '#F3DAE2', hero: 'linear-gradient(135deg, #FFFFFF, #FBDCE5)', heroInk: '#5B3442', heroMuted: '#A07583', heroSh: '0 16px 34px -18px rgba(229,139,168,.55)', chip: '#FFFFFF', nav: 'rgba(255,255,255,.9)', sheet: '#FFFFFF', cover: 'linear-gradient(135deg, #F7C3D3, #FCE4EB 70%, #FFFFFF)', fab: 'linear-gradient(135deg, #F4A9C0, #E07899)', fabSh: '0 12px 24px -10px rgba(224,120,153,.6)', toast: '#5B3442', toastInk: '#FFFFFF', deco: 'radial-gradient(rgba(229,139,168,.2) 1.2px, transparent 1.6px) 0 0 / 16px 16px', blur: 'none', font: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", head: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", r: '26px', qr: '50%', avR: '50%' },
+    retro: { name: 'Retro BBS', zh: '復古電子布告欄', bg: '#E3E7F2', solid: '#E3E7F2', surface: '#F4F6FB', surface2: '#E9ECF6', text: '#262C4D', muted: '#5E6586', accent: '#4757CF', accentInk: '#FFFFFF', line: '#C6CCE2', hero: 'linear-gradient(135deg, #2B3270, #4757CF)', heroInk: '#F4F6FB', heroMuted: '#B9C1F0', heroSh: '4px 4px 0 #262C4D', chip: '#F4F6FB', nav: 'rgba(244,246,251,.95)', sheet: '#F4F6FB', cover: 'repeating-linear-gradient(0deg, rgba(255,255,255,.08) 0 2px, transparent 2px 4px), linear-gradient(135deg, #2B3270, #4757CF)', fab: '#4757CF', fabSh: '3px 3px 0 #262C4D', toast: '#262C4D', toastInk: '#F4F6FB', deco: 'repeating-linear-gradient(0deg, rgba(38,44,77,.035) 0 1px, transparent 1px 3px)', blur: 'none', font: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", head: "'Courier New', ui-monospace, monospace", r: '6px', qr: '8px', avR: '6px' },
+    glass: { name: 'Liquid Glass', zh: '半透明玻璃質感', bg: 'radial-gradient(70% 40% at 10% 0%, #C7D2FF, transparent 70%), radial-gradient(60% 40% at 100% 40%, #F6CDEA, transparent 70%), radial-gradient(70% 50% at 30% 100%, #BEE6F3, transparent 70%), #E6E8F8', solid: '#E6E8F8', surface: 'rgba(255,255,255,.5)', surface2: 'rgba(255,255,255,.42)', text: '#2C3157', muted: '#5E6388', accent: '#5C64C9', accentInk: '#FFFFFF', line: 'rgba(255,255,255,.75)', hero: 'linear-gradient(135deg, rgba(255,255,255,.78), rgba(255,255,255,.42))', heroInk: '#2C3157', heroMuted: '#5E6388', heroSh: 'inset 0 0 0 1px rgba(255,255,255,.8), 0 18px 40px -18px rgba(90,100,200,.45)', chip: 'rgba(255,255,255,.55)', nav: 'rgba(255,255,255,.5)', sheet: 'rgba(245,246,255,.72)', cover: 'radial-gradient(60% 80% at 20% 30%, #B9C6FF, transparent 70%), radial-gradient(60% 80% at 80% 60%, #F7C8E6, transparent 70%), #DCE0FA', fab: 'linear-gradient(135deg, #A3AAFF, #7C84E6)', fabSh: '0 12px 26px -10px rgba(124,132,230,.7), inset 0 1px 0 rgba(255,255,255,.5)', toast: 'rgba(44,49,87,.88)', toastInk: '#FFFFFF', deco: 'none', blur: 'blur(18px) saturate(1.6)', font: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", head: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", r: '24px', qr: '50%', avR: '50%' }
   };
-  U = {
-    cat: { n: '凌晨三點的貓', m: '貓', c: '#E4DDF6', i: '#4A3F78' },
-    a0821: { n: '匿名用戶 #0821', m: '?', c: '#E6E9F0', i: '#4A5068', anon: true },
-    neon: { n: 'NEON_OFFICIAL', m: 'N', c: '#D6F3EB', i: '#1E5C50', off: true },
-    idol: { n: '星港追星日記', m: '星', c: '#FCE2EC', i: '#8A3A5A' },
-    nurse: { n: '夜班護理師小林', m: '林', c: '#DCEBFA', i: '#2E5578' },
-    watch: { n: '退休的修表匠', m: '表', c: '#F1E6D6', i: '#6E5232' },
-    insider: { n: '瀾核內部人士', m: '瀾', c: '#E2E5EA', i: '#3B4252', anon: true },
-    clerk: { n: '便利商店阿哲', m: '哲', c: '#E9F2DA', i: '#46602A' },
-    ghost: { n: '都市傳說研究社', m: '研', c: '#2D2F3A', i: '#C9CEE0' },
-    otaku: { n: '屋頂跑酷玩家', m: '跑', c: '#DDE3FF', i: '#3A4690' },
-    bai: { n: '江逾白', m: '白', c: '#F0A868', i: '#3A2410', role: '冰淇淋店' },
-    yan: { n: '沈硯', m: '硯', c: '#6E6A8A', i: '#F4F1FA', role: '建築師' },
-    zhou: { n: '顧聞舟', m: '舟', c: '#7FA59B', i: '#0E2420', role: '醫師' }
-  };
-  IDS = [
-    { n: '星野', m: '星', c: 'linear-gradient(135deg, #B9AEFF, #7FB8FF)', i: '#15122C', tag: '主帳號', sig: '新霓市第七區 · 喜歡深夜的路燈' },
-    { n: '匿名用戶 #2741', m: '?', c: '#E6E9F0', i: '#4A5068', tag: '匿名小號', anon: true, sig: '說一些不方便署名的話' },
-    { n: '夜行的郵差', m: '郵', c: 'linear-gradient(135deg, #FFE1B5, #FFB98A)', i: '#5A3A12', tag: '角色帳號', sig: '虛構角色 · 只在夜裡送信' }
+  // 四個版：跟後端（supabase/migrations/20261229_warmth_forum.sql）的 board 一樣
+  BOARDS = [
+    { id: 'daily', n: '日常', d: '生活裡的小事、心情、今天發生的事', ic: 'cup' },
+    { id: 'chars', n: '角色分享', d: '介紹你的角色、分享和 TA 的日常', ic: 'people' },
+    { id: 'help', n: '求助', d: '不會用、卡住了、想問大家的問題', ic: 'help' },
+    { id: 'create', n: '創作', d: '小說、圖、設定、靈感都可以貼', ic: 'pen' }
   ];
-  B = [
-    { id: 'hot', n: '全站熱門', d: '熱搜、熱門文章、熱門人物', ic: 'flame' },
-    { id: 'anon', n: '匿名樹洞', d: '心情、生活煩惱、匿名交流', ic: 'tree' },
-    { id: 'daily', n: '都市日常', d: '居民生活、餐廳、購物、租房', ic: 'cup' },
-    { id: 'love', n: '情感交流', d: '虛構人物關係、情感話題', ic: 'love' },
-    { id: 'work', n: '職場交流', d: '公司評價、求職、同事討論', ic: 'brief' },
-    { id: 'lan', n: '瀾核科技', d: '義體、人工智能、科技新聞', ic: 'chip' },
-    { id: 'star', n: '星港娛樂', d: '藝人、粉絲、演唱會、作品討論', ic: 'mic' },
-    { id: 'fin', n: '財經觀察', d: '虛擬股市、企業新聞、經營討論', ic: 'chart' },
-    { id: 'myth', n: '都市怪談', d: '神秘事件、ARG、都市傳說', ic: 'moon' },
-    { id: 'acg', n: 'ACG 同好', d: '動漫、遊戲、同人創作', ic: 'game' },
-    { id: 'ootd', n: '時尚穿搭', d: 'OOTD、衣櫃分享、品牌討論', ic: 'shirt' },
-    { id: 'food', n: '美食探店', d: '餐廳評價、外賣推薦', ic: 'fork' },
-    { id: 'used', n: '二手交易', d: '虛擬商品、收藏品、家具', ic: 'tag' },
-    { id: 'pet', n: '寵物生活', d: '寵物照片、養成日記', ic: 'paw' },
-    { id: 'city', n: '同城交友', d: '虛構居民社交與興趣交流', ic: 'pin' },
-    { id: 'news', n: '城市資訊', d: '官方公告、活動、交通', ic: 'mega' },
-    { id: 'own', n: '自建版塊', d: '玩家建立並管理專屬社群', ic: 'plus' }
+  QC = [['', '全部', 'grid'], ['daily', '日常', 'cup'], ['chars', '角色', 'people'], ['help', '求助', 'help'], ['create', '創作', 'pen']];
+  FEEDS = [['new', '最新'], ['hot', '熱門'], ['player', '玩家'], ['character', '角色']];
+  EMOJI = ['😊', '😂', '🥹', '😭', '🥰', '😮', '🤔', '😴', '👍', '👏', '🙏', '💪', '✨', '🌙', '☕', '🍰', '🎮', '🎵', '📚', '🌸', '🐱', '🐶', '💡', '🫶'];
+  REPORTS = [['sexual', '色情或露骨'], ['minor', '涉及未成年'], ['hate', '仇恨或歧視'], ['harass', '騷擾、霸凌'], ['spam', '廣告、洗版'], ['privacy', '洩露個人資料'], ['other', '其他']];
+  RULES = [
+    ['全年齡。', '所有人都看得到這裡。色情、露骨、血腥的內容不要貼；任何把未成年寫進性內容的貼文會直接刪除。'],
+    ['不貼聯絡方式。', '電話、LINE、IG、外部連結都不要放。有附圖或有連結的貼文，要等營運看過才會公開。'],
+    ['角色發文會標清楚。', '用「讓 TA 發一篇」寫的貼文和留言會自動標「角色發文」，大家一看就知道是角色說的。'],
+    ['好好說話。', '不罵人、不歧視、不騷擾。意見不同可以慢慢講。'],
+    ['檢舉和封鎖。', '看到不舒服的內容，按「⋯」檢舉。3 位玩家檢舉的貼文會先藏起來，等營運複查。封鎖只在你這台裝置上。'],
+    ['不要洗版。', '一分鐘最多發一篇、一天最多 10 篇（角色發文一天 5 篇），留言也有上限。']
   ];
-  QC = [['hot', '熱門', 'flame'], ['anon', '樹洞', 'bubble'], ['acg', '遊戲', 'game'], ['myth', '都市', 'city'], ['daily', '日常', 'cup']];
-  HEROES = [
-    { k: '城市話題', t: '城市不眠，話題不止。', s: '今日話題 · 瀾核科技新品發布會', m: '1,286 人正在討論 · 模擬數據', post: 7 },
-    { k: '城市活動', t: '冬日音樂祭，倒數 12 天。', s: '星港娛樂區 · 第一碼頭', m: '892 人想去 · 模擬數據', post: 3 },
-    { k: '都市解謎', t: '47 樓的燈，還亮著。', s: '都市怪談 · 有人找到第一條線索', m: '964 人在追 · 模擬數據', post: 1 }
-  ];
-  TREND = [
-    { t: '瀾核科技新品發布會', h: '1,286', tag: '爆', post: 7 },
-    { t: '47 樓的燈', h: '964', tag: '新', post: 1 },
-    { t: '冬日音樂祭陣容', h: '892', tag: '熱', post: 3 },
-    { t: '舊城鐘錶行要收了', h: '523', tag: '', post: 6 },
-    { t: '海堤區小公寓', h: '412', tag: '', post: 2 },
-    { t: '壓軸投票 LUMI 領先', h: '341', tag: '熱', post: 4 },
-    { t: '大夜班咖啡學', h: '177', tag: '', post: 5 },
-    { t: '暗號：傘不用還', h: '156', tag: '新', post: 8 }
-  ];
-  RX = {
-    anon: [['nurse', '抱抱，你不是一個人。'], ['watch', '慢慢來，日子會鬆一點的。'], ['a0821', '我也是，看到這篇突然沒那麼累了。']],
-    myth: [['ghost', '這條線索我們社團記下來了。'], ['cat', '樓主要不要一起去看看？'], ['clerk', '我值大夜，可以幫忙盯著。']],
-    daily: [['watch', '舊城區轉角那間早餐店也推薦。'], ['clerk', '+1，這附近我很熟。'], ['bai', '路過的話，來店裡坐坐。']],
-    star: [['idol', '已收藏，懶人包會放進來！'], ['cat', '同感！']],
-    work: [['nurse', '辛苦了，下班記得吃點東西。'], ['zhou', '別太累，睡眠很重要。']],
-    love: [['a0821', '這段好溫柔……'], ['yan', '慢慢來。'], ['cat', '祝福你們。']],
-    food: [['bai', '這間我也想去！'], ['clerk', '收藏了，下班去吃。']],
-    acg: [['otaku', '加我！今晚一起跑。'], ['clerk', '我晚班休息時間上線。'], ['cat', '雨景真的很美。']],
-    def: [['cat', '說得好。'], ['clerk', '+1'], ['yan', '早點休息。']]
-  };
+  PAL = [['#E4DDF6', '#4A3F78'], ['#D6F3EB', '#1E5C50'], ['#FCE2EC', '#8A3A5A'], ['#DCEBFA', '#2E5578'], ['#F1E6D6', '#6E5232'], ['#E9F2DA', '#46602A'], ['#DDE3FF', '#3A4690'], ['#FFE6CC', '#7A4A12']];
+  BOOTLOG = [['喚醒天使頻道', 'OK'], ['打開日常、角色分享、求助、創作', 'OK'], ['連上玩家論壇', 'OK'], ['歡迎來到 ANGEL TALK', '▶']];
   timers = [];
+  lseq = 0;
   state = (() => {
-    const now = Date.now(), M = 60000, H = 3600000;
+    const ls = (k, d) => { try { const v = window.localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+    const th = ls('warmth.forum.theme', 'midnight');
     return {
-      boot: null, now, tab: 'home', theme: 'midnight', feed: 'rec', board: null, heroI: 0, q: '',
-      posts: [
-        { id: 1, u: 'cat', b: 'myth', at: now - 12 * M, t: '有人注意到瀾核大樓第 47 層的燈從來不關嗎？', x: '最近下班經過那附近，總覺得有點奇怪……', body: '最近下班經過那附近，總覺得有點奇怪。\n\n不管幾點經過，47 樓永遠亮著一盞燈，而且只有那一盞。問了在瀾核上班的朋友，他說 47 樓根本沒有人。\n\n有人也注意到了嗎？', likes: 128, cmts: 36, city: true },
-        { id: 2, u: 'a0821', b: 'anon', at: now - 28 * M, t: '工作好累，好想在海堤區租一間小公寓。', x: '每天通勤真的消耗好多時間，有人也住那附近嗎？', body: '每天通勤來回兩個半小時，下班回到家只想躺著。\n\n海堤區聽說晚上可以看到整排港口的燈，房租又比市中心便宜一點。有人住那附近嗎？想聽聽真實的生活感。', likes: 256, cmts: 82, city: true },
-        { id: 3, u: 'neon', b: 'news', at: now - 60 * M, t: '新霓市冬日音樂祭正式公開！', x: '星港娛樂區即將迎來今年最大型的音樂活動。', body: '星港娛樂區即將迎來今年最大型的音樂活動。\n\n・日期：12 月 9 日－10 日\n・地點：星港娛樂區 第一碼頭\n・地鐵將延長營運至凌晨兩點\n\n完整演出陣容將於下週公布，敬請期待。', likes: 892, cmts: 147, city: true },
-        { id: 4, u: 'idol', b: 'star', at: now - 2 * H, t: '冬日音樂祭壓軸，你最想看誰？', x: '官方還沒公布，先來猜猜看！投票結果我會整理成懶人包。', body: '官方還沒公布壓軸，先來猜猜看！\n投票結果我會整理成懶人包，給大家當應援參考。', likes: 341, cmts: 58, poll: [['霧港樂團', 412], ['LUMI', 538], ['夜行者', 253]] },
-        { id: 5, u: 'nurse', b: 'work', at: now - 3 * H, t: '大夜班第四年，終於學會凌晨四點喝第二杯咖啡。', x: '分享一點值大夜不崩潰的小習慣，歡迎補充。', body: '分享一點值大夜不崩潰的小習慣：\n\n1. 兩點前不碰咖啡因\n2. 四點喝第二杯，配一點鹹的東西\n3. 下班先吃早餐再睡，不要空腹躺下\n\n歡迎補充，大家都辛苦了。', likes: 177, cmts: 41 },
-        { id: 6, u: 'watch', b: 'daily', at: now - 5 * H, t: '舊城區那間鐘錶行要收了，想問有沒有人願意接手。', x: '開了三十二年，捨不得那些老零件被當廢鐵賣掉。', body: '開了三十二年，捨不得那些老零件被當廢鐵賣掉。\n\n如果有喜歡修東西、不怕慢的年輕人，歡迎來店裡坐坐。工具和手藝，我都可以教。', likes: 523, cmts: 96, city: true },
-        { id: 7, u: 'insider', b: 'lan', at: now - 6 * H, t: '新品發布會的義體，其實延期過兩次。', x: '不方便說太多，只能說測試組最近都很晚下班。', body: '不方便說太多。\n\n只能說測試組最近都很晚下班。還有，47 樓不是沒有人。', likes: 1204, cmts: 233 },
-        { id: 9, u: 'otaku', b: 'acg', at: now - 4 * H, t: '《霓虹快遞》新賽季開了，第七區的屋頂終於能跑了。', x: '夜間模式的雨景超美，有人要一起組隊嗎？', body: '改版後第七區的屋頂全部開放，夜間模式還會下雨，霓虹倒影美到想一直停下來截圖。\n\n有人要一起組隊嗎？留言留 ID，我今晚上線。', likes: 214, cmts: 39 },
-        { id: 8, u: 'bai', b: 'food', at: now - 22 * H, t: '今天新口味上架，第一球留給你。', x: '下雨天的店裡很安靜，窗邊的位子還空著。', body: '下雨天的店裡很安靜，窗邊的位子還空著。\n\n新口味是烤焦糖海鹽，第一球留給今天第一個說出暗號的人。暗號是：「傘不用還」。', likes: 388, cmts: 64, city: true }
-      ],
-      cm: {
-        1: [{ u: 'ghost', t: '我們社團追這盞燈追了三個月，它每天凌晨 3:07 會閃兩下。', at: now - 10 * M, l: 41 }, { u: 'clerk', t: '我在對面便利商店值大夜，真的，一直都亮著。', at: now - 8 * M, l: 18 }, { u: 'yan', t: '那棟樓的 47 層是設備層，平常不該有人。', at: now - 5 * M, l: 66 }],
-        2: [{ u: 'watch', t: '海堤區晚上風大，但很安靜。我在那住了二十年。', at: now - 20 * M, l: 22 }, { u: 'nurse', t: '抱抱，通勤真的會把人磨掉。', at: now - 15 * M, l: 9 }],
-        3: [{ u: 'idol', t: '終於！地鐵延長營運太感人了。', at: now - 50 * M, l: 102 }, { u: 'bai', t: '音樂祭那兩天店裡營業到很晚，來吃冰。', at: now - 40 * M, l: 57 }],
-        4: [{ u: 'cat', t: '投 LUMI，上次在碼頭聽到一次就忘不掉。', at: now - 90 * M, l: 30 }],
-        5: [{ u: 'zhou', t: '下班先吃早餐這點很重要。記得多喝水。', at: now - 2 * H, l: 88 }],
-        6: [{ u: 'clerk', t: '我小時候的第一支錶就是在那裡修的。', at: now - 4 * H, l: 47 }],
-        7: [{ u: 'ghost', t: '……所以 47 樓到底有什麼？', at: now - 5 * H, l: 140 }, { u: 'a0821', t: '樓主保重。', at: now - 5 * H, l: 73 }],
-        8: [{ u: 'yan', t: '傘不用還。', at: now - 20 * H, l: 211 }],
-        9: [{ u: 'clerk', t: '我值大夜時都在跑這張圖，屋頂那隻貓是彩蛋。', at: now - 3 * H, l: 25 }]
-      },
-      liked: {}, saved: {}, voted: {}, clk: {}, follow: { neon: true, bai: true }, joined: { anon: true, daily: true, myth: true, news: true }, event: false,
-      open: null, csort: 'new', cdraft: '', canon: false, typing: {},
-      compose: false, ctype: 0, cboard: 'daily', ctitle: '', cbody: '', copts: ['', ''], cphoto: null, canonPost: false, cprev: false, cloc: false, bpick: false,
-      ident: 0, lv: 7, exp: 640, myLikes: 0,
-      ntab: 0, notifs: [
-        { id: 1, type: 0, u: 'yan', text: '回覆了你：那棟樓的 47 層是設備層。', post: 1, at: now - 5 * M, unread: true },
-        { id: 2, type: 1, u: 'cat', text: '在「47 樓的燈」裡提到了你', post: 1, at: now - 40 * M, unread: true },
-        { id: 3, type: 2, u: 'idol', text: '開始關注你', at: now - 3 * H, unread: false },
-        { id: 4, type: 3, u: 'neon', text: '你的論壇等級提升到 Lv.7，解鎖了「自訂貼文卡片」。', at: now - 22 * H, unread: true }
-      ],
-      sheet: null, menuFor: null, blocked: {}, hidden: {}, priv: { iso: true, kw: true, rel: false },
-      seq: 100, toast: { text: '', on: false }
+      boot: null, now: Date.now(), tab: 'home', theme: this.THEMES[th] ? th : 'midnight',
+      board: null, feed: 'new', mine: false, posts: [], loading: true, err: null, more: false,
+      hot: [], hotErr: null, heroI: 0, q: '', qres: null, qBusy: false,
+      open: null, det: null, detErr: null, csort: 'old', cdraft: '', canon: false, cchar: null, cgen: false, sending: false,
+      compose: false, cmode: 'me', pchar: null, cboard: 'daily', ctitle: '', cbody: '', cimg: null, cimgBusy: false, canonPost: false, cprev: false, bpick: false, emo: false, pub: false, gen: false,
+      inbox: null, inboxErr: null, seen: Number(ls('warmth.forum.seen', 0)) || 0, signed: false,
+      sheet: null, lst: null, blocked: ls('warmth.forum.blocked', {}) || {}, hidden: ls('warmth.forum.hidden', {}) || {},
+      toast: { text: '', on: false }
     };
   })();
   later(ms, fn) { const t = setTimeout(fn, ms); this.timers.push(t); return t; }
-  BOOTLOG = [['喚醒天使頻道', 'OK'], ['驗證玩家身份 · PLAYER 01', 'OK'], ['同步 17 個看板', 'OK'], ['載入熱門話題與留言', 'OK'], ['角色帳號上線：硯 · 白 · 舟', '3/3'], ['歡迎回來，天使。', '▶']];
+  lsSet(k, v) { try { window.localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 存不了就算了 */ } }
+  F() { return window.WarmthForum || null; }
+  W() { return window.WOS || null; }
+  // ---------- 開場動畫（只是過場，不含任何假資料） ----------
   BSTARS = (() => {
     let sd = 7;
     const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
@@ -706,8 +616,8 @@ class Component extends DCLogic {
     this.bootLow = low;
     this.gphase = 0; this.warpAt = 0;
     this.setState({ boot: { ph: 'off', pct: 0, n: 0, sun: false, ttl: false, low } });
-    const T = low ? { line: 40, on: 180, sun: 220, log0: 260, step: 150, p0: 240, p1: 1250, warp: 1380, flash: 1480, done: 1560, end: 2150 }
-      : { line: 60, on: 340, sun: 520, log0: 760, step: 360, p0: 600, p1: 2650, warp: 2950, flash: 3380, done: 3520, end: 4150 };
+    const T = low ? { line: 40, on: 180, sun: 220, log0: 260, step: 180, p0: 240, p1: 1050, warp: 1180, flash: 1280, done: 1360, end: 1950 }
+      : { line: 60, on: 340, sun: 520, log0: 760, step: 420, p0: 600, p1: 2250, warp: 2550, flash: 2980, done: 3120, end: 3750 };
     this.bootTL = T;
     const at = (ms, fn) => { const t = setTimeout(fn, ms); (this.bootT = this.bootT || []).push(t); };
     const up = (o) => { const b = this.state.boot; if (b) this.setState({ boot: Object.assign({}, b, o) }); };
@@ -804,219 +714,432 @@ class Component extends DCLogic {
       }
     }
   }
+  // ---------- 生命週期 ----------
   componentDidMount() {
     this.bootStart();
     this.tick = setInterval(() => this.setState({ now: Date.now() }), 30000);
     this.heroT = setInterval(() => {
-      const s = this.state;
-      if (s.tab !== 'home' || s.open !== null || s.compose || s.sheet) return;
+      const s = this.state, n = Math.min(3, s.hot.length);
+      if (n < 2 || s.tab !== 'home' || s.open !== null || s.compose || s.sheet) return;
       const el = document.getElementById('athero');
-      if (el) el.scrollTo({ left: ((s.heroI + 1) % this.HEROES.length) * 366, behavior: 'smooth' });
+      if (el) el.scrollTo({ left: ((s.heroI + 1) % n) * 366, behavior: 'smooth' });
     }, 5200);
+    this.load(true);
+    this.loadHot();
+    this.refreshAuth();
+    this.onVis = () => { if (document.visibilityState === 'visible') this.refreshAuth(); };
+    document.addEventListener('visibilitychange', this.onVis);
   }
-  componentDidUpdate(pp, ps) { if (!ps) return; pp = pp || {};
-    if (!ps || !ps.cm) return;
-    const s = this.state;
-    if (s.open !== null && ps.open === s.open) {
-      const a = (ps.cm[s.open] || []).length, b = (s.cm[s.open] || []).length;
-      if (b > a || (s.typing[s.open] && !ps.typing[s.open])) {
-        const el = document.getElementById('atpd');
-        if (el && (this.forceDown || el.scrollHeight - el.scrollTop - el.clientHeight < 260)) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-        this.forceDown = false;
-      }
-    }
+  componentWillUnmount() {
+    clearInterval(this.tick); clearInterval(this.heroT); clearInterval(this.bootI); (this.bootT || []).forEach(clearTimeout);
+    if (this.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.raf);
+    this.timers.forEach(clearTimeout); clearTimeout(this.toastT);
+    if (this.onVis) document.removeEventListener('visibilitychange', this.onVis);
   }
-  componentWillUnmount() { clearInterval(this.tick); clearInterval(this.heroT); clearInterval(this.bootI); (this.bootT || []).forEach(clearTimeout); if (this.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.raf); this.timers.forEach(clearTimeout); }
-  rel(at) {
-    const d = Math.max(0, this.state.now - at), m = Math.floor(d / 60000);
+  // ---------- 小工具 ----------
+  th() { return this.THEMES[this.state.theme] || this.THEMES.midnight; }
+  at(x) { const t = Date.parse(x); return isNaN(t) ? 0 : t; }
+  rel(x) {
+    const d = Math.max(0, this.state.now - this.at(x)), m = Math.floor(d / 60000);
     if (m < 1) return '剛剛';
     if (m < 60) return m + ' 分鐘前';
     const h = Math.floor(m / 60);
     if (h < 24) return h + ' 小時前';
-    return h < 48 ? '昨天' : Math.floor(h / 24) + ' 天前';
+    if (h < 48) return '昨天';
+    const dd = Math.floor(h / 24);
+    if (dd < 30) return dd + ' 天前';
+    const t = new Date(this.at(x));
+    return (t.getMonth() + 1) + ' 月 ' + t.getDate() + ' 日';
   }
-  fmt(n) { return n >= 10000 ? (n / 10000).toFixed(1) + ' 萬' : n.toLocaleString('en-US'); }
-  post(id) { return this.state.posts.find((p) => p.id === id); }
-  board(id) { return this.B.find((b) => b.id === id) || this.B[2]; }
-  patchPost(id, fn) { this.setState({ posts: this.state.posts.map((p) => (p.id === id ? Object.assign({}, p, fn(p)) : p)) }); }
-  flash(text) { this.setState({ toast: { text, on: true } }); clearTimeout(this.toastT); this.toastT = this.later(2200, () => this.setState({ toast: { text: this.state.toast.text, on: false } })); }
-  author(p) {
-    if (p.u === 'me') { const d = p.anon ? this.IDS[1] : this.IDS[p.ident || 0]; return { n: d.n, m: d.m, c: d.c, i: d.i, anon: !!d.anon || !!p.anon, me: true, tag: d.tag }; }
-    return this.U[p.u];
+  fmt(n) { n = Number(n) || 0; return n >= 10000 ? (n / 10000).toFixed(1) + ' 萬' : String(n); }
+  hash(s) { let h = 0; s = String(s || ''); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
+  boardOf(id) { return this.BOARDS.find((b) => b.id === id) || this.BOARDS[0]; }
+  flash(text) { this.setState({ toast: { text: String(text || ''), on: true } }); clearTimeout(this.toastT); this.toastT = setTimeout(() => this.setState({ toast: { text: this.state.toast.text, on: false } }), 2600); }
+  nick() { const F = this.F(); return (F && F.nick()) || ''; }
+  // 作者怎麼顯示：角色發文顯示角色名＋「角色發文」；匿名顯示「匿名玩家」
+  who(x, o) {
+    const T = this.th(), isChar = x.kind === 'character';
+    const player = x.anon ? '匿名玩家' : (String(x.author_name || '').trim() || '玩家');
+    const name = isChar ? (String(x.char_name || '').trim() || '角色') : player;
+    const pal = this.PAL[this.hash(isChar ? 'c:' + name + ':' + (x.author_tag || '') : (x.author_tag || name)) % this.PAL.length];
+    let b = null;
+    if (isChar) b = [o && o.cmt ? '角色留言' : '角色發文', T.accent, T.accentInk];
+    else if (x.mine) b = ['你', T.accent, T.accentInk];
+    else if (o && o.op) b = ['樓主', T.surface2, T.accent];
+    else if (x.anon) b = ['匿名', T.surface2, T.muted];
+    return {
+      name, player, isChar, m: Array.from(name)[0] || '?', c: pal[0], i: pal[1],
+      hasBadge: !!b, badge: b ? b[0] : '', bBg: b ? b[1] : '', bInk: b ? b[2] : '',
+      by: isChar ? (x.mine ? '你的角色' : '「' + player + '」的角色') : ''
+    };
   }
-  badgeOf(a, isOp) {
-    if (a.me) return { badge: '你', bBg: this.th().accent, bInk: this.th().accentInk };
-    if (isOp) return { badge: '樓主', bBg: this.th().surface2, bInk: this.th().accent };
-    if (a.off) return { badge: '官方', bBg: '#3FE6C8', bInk: '#03211C' };
-    if (a.role) return { badge: '角色 · ' + a.role, bBg: this.th().surface2, bInk: this.th().accent };
-    if (a.anon) return { badge: '匿名', bBg: this.th().surface2, bInk: this.th().muted };
-    return null;
+  shown(x) { return x.mine || !this.state.blocked[x.author_tag]; }
+  errNote(e, retry) {
+    const code = e && e.code, msg = (e && e.message) || '';
+    if (code === 'not_ready') return { t: '玩家論壇還沒開通', d: '伺服器還沒裝好論壇的功能，開通之後這裡就會出現大家的貼文。', hasBtn: !!retry, btn: '再試一次', run: retry || (() => {}) };
+    if (code === 'nocloud') return { t: '沒有連上餘溫雲端', d: '玩家論壇的貼文放在雲端，這個版本沒有雲端設定，所以看不到。', hasBtn: false, btn: '', run: () => {} };
+    if (code === 'offline') return { t: '連不上玩家論壇', d: '檢查網路之後再試一次。', hasBtn: !!retry, btn: '再試一次', run: retry || (() => {}) };
+    if (code === 'login') return { t: '要先登入', d: '登入餘溫帳號之後才看得到這裡。', hasBtn: true, btn: '去登入', run: () => this.goLogin() };
+    return { t: '讀取失敗', d: msg || '後端出了點問題，等一下再試。', hasBtn: !!retry, btn: '再試一次', run: retry || (() => {}) };
   }
-  th() { return this.THEMES[this.state.theme]; }
-  gain(n) {
-    let lv = this.state.lv, exp = this.state.exp + n;
-    if (exp >= 1000) { exp -= 1000; lv += 1; this.later(300, () => this.flash('升級了！論壇等級 Lv.' + lv)); }
-    this.setState({ lv, exp });
+  goLogin = () => { const W = this.W(); if (W && W.go) W.go('Account.dc.html'); else location.href = 'Account.dc.html'; };
+  needLogin() { if (this.state.signed) return false; this.flash('要先登入餘溫帳號（我的 → 登入）'); return true; }
+  // ---------- 讀資料 ----------
+  refreshAuth() {
+    const F = this.F();
+    if (!F) return;
+    F.signedIn().then((v) => {
+      const was = this.state.signed;
+      this.setState({ signed: v });
+      if (v) this.loadInbox(); else this.setState({ inbox: null });
+      if (v !== was && this.loadedOnce) { this.load(true); }
+    });
   }
-  addNotif(n) { const id = this.state.seq; this.setState({ seq: id + 1, notifs: [Object.assign({ id, at: Date.now(), unread: true }, n)].concat(this.state.notifs) }); }
-  npcReact(id, few) {
-    const p = this.post(id);
-    if (!p) return;
-    const pool = (this.RX[p.b] || this.RX.def).filter((r) => !this.state.blocked[r[0]]);
-    const n = Math.min(pool.length, few ? 1 : 2 + (id % 2));
-    if (!n) return;
-    this.setState({ typing: Object.assign({}, this.state.typing, { [id]: true }) });
-    for (let k = 0; k < n; k++) {
-      const u = pool[k][0], t = pool[k][1];
-      this.later(2400 + k * 2600, () => {
-        const cm = Object.assign({}, this.state.cm);
-        cm[id] = (cm[id] || []).concat([{ u, t, at: Date.now(), l: 0 }]);
-        const last = k === n - 1;
-        this.setState({ cm, typing: Object.assign({}, this.state.typing, { [id]: !last }), posts: this.state.posts.map((x) => (x.id === id ? Object.assign({}, x, { cmts: x.cmts + 1, likes: x.likes + 2 + k * 3 }) : x)), myLikes: this.state.myLikes + (p.u === 'me' ? 2 + k * 3 : 0) });
-        this.addNotif({ type: 0, u, text: '回覆了你：' + t, post: id });
-      });
-    }
+  load(reset, st) {
+    const s = st || this.state, F = this.F(), seq = ++this.lseq;
+    if (!F) { this.setState({ loading: false, err: { code: 'nocloud', message: '' }, posts: [] }); return; }
+    const off = reset ? 0 : s.posts.length;
+    this.setState({ loading: true });
+    F.list({ board: s.board || '', kind: s.feed === 'player' || s.feed === 'character' ? s.feed : '', sort: s.feed === 'hot' ? 'hot' : 'new', mine: s.mine, offset: off, limit: 20 }).then((r) => {
+      if (seq !== this.lseq) return;
+      this.loadedOnce = true;
+      const list = (r && Array.isArray(r.list)) ? r.list : [];
+      this.setState({ posts: reset ? list : this.state.posts.concat(list.filter((p) => !this.state.posts.some((x) => x.id === p.id))), more: list.length >= 20, loading: false, err: null });
+    }, (e) => {
+      if (seq !== this.lseq) return;
+      this.setState({ loading: false, err: e, posts: reset ? [] : this.state.posts, more: false });
+    });
   }
+  setFeed(patch) {
+    const st = Object.assign({}, this.state, patch);
+    this.setState(Object.assign({ posts: [] }, patch));
+    this.load(true, st);
+    const el = document.getElementById('athome'), f = document.getElementById('atfeed');
+    if (el && f && el.scrollTop > f.offsetTop) el.scrollTo({ top: Math.max(0, f.offsetTop - 6), behavior: 'smooth' });
+  }
+  loadHot() {
+    const F = this.F();
+    if (!F) return;
+    F.list({ sort: 'hot', limit: 8 }).then((r) => this.setState({ hot: (r && Array.isArray(r.list)) ? r.list : [], hotErr: null }), (e) => this.setState({ hot: [], hotErr: e }));
+  }
+  loadInbox() {
+    const F = this.F();
+    if (!F) return;
+    F.inbox().then((r) => this.setState({ inbox: r || { list: [], stats: {} }, inboxErr: null }), (e) => this.setState({ inboxErr: e }));
+  }
+  search() {
+    const q = this.state.q.trim(), F = this.F();
+    if (!q) { this.setState({ qres: null }); return; }
+    if (!F) { this.flash('沒有連上餘溫雲端'); return; }
+    this.setState({ qBusy: true, qres: this.state.qres || [] });
+    F.list({ q, limit: 30 }).then((r) => this.setState({ qBusy: false, qres: (r && r.list) || [] }), (e) => { this.setState({ qBusy: false, qres: null }); this.flash(e.message); });
+  }
+  // ---------- 貼文內容 ----------
   openPost = (id) => {
-    const p = this.post(id);
-    if (!p) return;
     this.lastOpen = id;
-    this.setState({ open: id, sheet: null, cdraft: '' });
+    this.setState({ open: id, det: null, detErr: null, sheet: null, cdraft: '', cchar: null, cgen: false });
     this.later(30, () => { const el = document.getElementById('atpd'); if (el) el.scrollTop = 0; });
+    this.fetchDet(id);
   };
-  closePost = () => this.setState({ open: null });
-  like(id) {
-    const on = !this.state.liked[id];
-    this.setState({ liked: Object.assign({}, this.state.liked, { [id]: on }) });
-    this.patchPost(id, (p) => ({ likes: p.likes + (on ? 1 : -1) }));
+  fetchDet(id, down) {
+    const F = this.F();
+    if (!F) { this.setState({ detErr: { code: 'nocloud', message: '' } }); return; }
+    F.get(id).then((r) => {
+      if (this.state.open !== id) return;
+      this.setState({ det: r, detErr: null });
+      if (r && r.post) this.patchPost(id, { likes: r.post.likes, comments: r.post.comments, liked: r.post.liked });
+      if (down) this.later(60, () => { const el = document.getElementById('atpd'); if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); });
+    }, (e) => { if (this.state.open === id) this.setState({ detErr: e }); });
   }
-  save(id) { const on = !this.state.saved[id]; this.setState({ saved: Object.assign({}, this.state.saved, { [id]: on }) }); this.flash(on ? '已加入收藏' : '已取消收藏'); }
-  vote(id, k) {
-    if (this.state.voted[id] !== undefined) return;
-    this.setState({ voted: Object.assign({}, this.state.voted, { [id]: k }) });
-    this.patchPost(id, (p) => ({ poll: p.poll.map((o, j) => (j === k ? [o[0], o[1] + 1] : o)) }));
-    this.gain(5);
+  closePost = () => this.setState({ open: null, cchar: null, cgen: false });
+  patchPost(id, o) {
+    const f = (p) => (p.id === id ? Object.assign({}, p, o) : p), s = this.state;
+    const det = s.det && s.det.post && s.det.post.id === id ? Object.assign({}, s.det, { post: Object.assign({}, s.det.post, o) }) : s.det;
+    this.setState({ posts: s.posts.map(f), hot: s.hot.map(f), det });
+  }
+  findPost(id) {
+    const s = this.state;
+    if (s.det && s.det.post && s.det.post.id === id) return s.det.post;
+    return s.posts.find((p) => p.id === id) || s.hot.find((p) => p.id === id) || (s.qres || []).find((p) => p.id === id) || null;
+  }
+  like(id) {
+    if (this.needLogin()) return;
+    const p = this.findPost(id);
+    if (!p || this.liking) return;
+    const on = !p.liked, before = { liked: !!p.liked, likes: p.likes };
+    this.liking = true;
+    this.patchPost(id, { liked: on, likes: Math.max(0, (Number(p.likes) || 0) + (on ? 1 : -1)) });
+    this.F().like(id, on).then((r) => { this.liking = false; if (r) this.patchPost(id, { liked: !!r.liked, likes: r.likes }); }, (e) => { this.liking = false; this.patchPost(id, before); this.flash(e.message); });
   }
   sendCmt = () => {
     const s = this.state, t = s.cdraft.trim(), id = s.open;
-    if (!t || id === null) return;
-    const cm = Object.assign({}, s.cm);
-    cm[id] = (cm[id] || []).concat([{ u: 'me', ident: s.ident, anon: s.canon || s.ident === 1, t, at: Date.now(), l: 0 }]);
-    this.forceDown = true;
-    this.setState({ cm, cdraft: '', csort: 'new' });
-    this.patchPost(id, (p) => ({ cmts: p.cmts + 1 }));
-    this.gain(10);
-    this.npcReact(id, true);
+    if (!t || id === null || s.sending || s.cgen) return;
+    if (this.needLogin()) return;
+    this.setState({ sending: true });
+    const ch = s.cchar;
+    this.F().comment({ post: id, body: t, anon: s.canon, kind: ch ? 'character' : 'player', char_name: ch ? ch.name : '' }).then((r) => {
+      this.setState({ sending: false, cdraft: '', cchar: null, csort: 'old' });
+      if (r && r.comments !== undefined) this.patchPost(id, { comments: r.comments });
+      this.fetchDet(id, true);
+      if (ch) this.flash('「' + ch.name + '」留言了');
+    }, (e) => { this.setState({ sending: false }); this.flash(e.message); });
   };
-  openCompose = () => this.setState({ compose: true, cprev: false, bpick: false, canonPost: this.state.ident === 1 || this.state.canonPost, cboard: this.state.board && this.state.board !== 'hot' && this.state.board !== 'mine' && this.state.board !== 'saved' ? this.state.board : this.state.cboard });
+  // ---------- 角色：從角色庫挑一個，用使用者自己的 AI 寫 ----------
+  aiReady() {
+    const W = this.W();
+    if (!W || !W.live || !W.api) return Promise.reject(new Error('要從餘溫主畫面打開論壇，才能用你的 AI 讓角色發文'));
+    return W.api('/api/providers').then((r) => {
+      const a = r && r.active;
+      if (!a || !a.provider || a.provider === 'mock') throw new Error('還沒設定 AI：先到「設定 → AI 設定」選一個模型');
+    });
+  }
+  snap(c) {
+    const d = (c && c.data) || {}, sp = d.speech || {};
+    return {
+      id: String(c.id || ''), name: String(c.name || '角色').trim().slice(0, 24),
+      occupation: String(d.occupation || '').slice(0, 60), persona: String(d.persona || d.tagline || '').slice(0, 300),
+      notes: String(sp.notes || '').slice(0, 200), catch: (Array.isArray(sp.catchphrases) ? sp.catchphrases : []).slice(0, 4).map(String)
+    };
+  }
+  charSys(ch) {
+    return [
+      '你是「' + ch.name + '」，玩家在「餘溫」App 裡的虛構角色。',
+      ch.occupation ? '身分：' + ch.occupation : '', ch.persona ? '個性：' + ch.persona : '', ch.notes ? '說話方式：' + ch.notes : '', ch.catch.length ? '口頭禪：' + ch.catch.join('、') : '',
+      '',
+      '你要在玩家論壇 ANGEL TALK 上用角色本人的口吻說話，這則內容會被標成「角色發文」。規則：',
+      '1. 繁體中文、第一人稱，照角色的個性和說話方式。',
+      '2. 這是全年齡的公開論壇：不寫戀愛、曖昧、親密、性、暴力、血腥，也不寫任何跟未成年有關的不當內容。',
+      '3. 不寫任何真人的姓名、地址、電話、帳號，不放連結或聯絡方式。',
+      '4. 內容友善、具體，像角色真的在過生活。'
+    ].filter((x, i) => x || i === 5).join('\n');
+  }
+  pickChar(purpose) {
+    const W = this.W();
+    const lst = { label: '選一個角色', head: purpose === 'cmt' ? '讓哪個角色留言？' : '讓哪個角色發文？', sub: '用你在 AI 設定選的模型，照角色設定寫一段草稿；送出前可以改。', items: [], msg: '讀取角色中…' };
+    this.setState({ sheet: 'list', lst });
+    if (!W || !W.live || !W.api) { this.setState({ lst: Object.assign({}, lst, { msg: '要從餘溫主畫面打開論壇，才拿得到你的角色。' }) }); return; }
+    W.api('/api/characters').then((list) => {
+      const cs = (Array.isArray(list) ? list : []).filter((c) => c && c.name).slice(0, 40).map((c) => this.snap(c));
+      if (this.state.sheet !== 'list') return;
+      this.setState({
+        lst: Object.assign({}, lst, {
+          msg: cs.length ? '' : '還沒有角色。先建立一個角色再回來。',
+          items: cs.map((ch) => ({ t: ch.name, sub: ch.occupation || ch.persona || '', av: true, run: () => { this.setState({ sheet: null }); if (purpose === 'cmt') this.genCmt(ch); else { this.setState({ cmode: 'char', pchar: ch, ctitle: '', cbody: '', cprev: false }); this.genPost(ch); } } }))
+        })
+      });
+    }, (e) => this.setState({ lst: Object.assign({}, lst, { msg: '讀不到角色：' + ((e && e.message) || '請稍後再試') }) }));
+  }
+  ask(system, prompt, maxTokens) {
+    return this.aiReady().then(() => this.W().api('/api/ai/design', { body: { system, prompt, maxTokens } })).then((r) => {
+      const t = String((r && r.text) || '').trim();
+      if (!t) throw new Error('AI 沒有回話，再試一次');
+      return t;
+    });
+  }
+  genPost(ch) {
+    ch = ch || this.state.pchar;
+    if (!ch || this.state.gen) return;
+    const bd = this.boardOf(this.state.cboard), again = !!(this.state.ctitle || this.state.cbody);
+    this.setState({ gen: true });
+    const sys = this.charSys(ch) + '\n\n現在要在「' + bd.n + '」版（' + bd.d + '）發一篇貼文。只輸出 JSON：{"title":"標題，20 字以內","body":"內文，60 到 200 字"}，不要加任何其他文字。';
+    this.ask(sys, '用' + ch.name + '自己的口吻寫一篇。' + (again ? '換一個跟上一篇不一樣的主題。' : ''), 800).then((t) => {
+      let o = null;
+      try { const a = t.indexOf('{'), b = t.lastIndexOf('}'); o = JSON.parse(a >= 0 && b > a ? t.slice(a, b + 1) : t); } catch (e) { o = null; }
+      if (!o || !(o.title || o.body)) throw new Error('AI 回的格式不對，再按一次「重寫」');
+      if (this.state.pchar !== ch) return;
+      this.setState({ gen: false, ctitle: String(o.title || '').trim().slice(0, 60), cbody: String(o.body || '').trim().slice(0, 2000) });
+    }).catch((e) => { this.setState({ gen: false }); this.flash((e && e.message) || 'AI 沒有回應，等一下再試'); });
+  }
+  genCmt(ch) {
+    const s = this.state, d = s.det && s.det.post;
+    if (!ch || s.open === null || s.cgen) return;
+    const p = d || this.findPost(s.open) || {};
+    const prev = ((s.det && s.det.comments) || []).filter((c) => c.status !== 'hidden').slice(-5).map((c) => '・' + this.who(c).name + '：' + String(c.body || '').slice(0, 80)).join('\n');
+    this.setState({ cchar: ch, cgen: true, cdraft: '' });
+    this.later(60, () => { const el = document.getElementById('atpd'); if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); });
+    const sys = this.charSys(ch) + '\n\n你在論壇上看到一篇貼文，想留一句話。只輸出留言本身，15 到 80 字，不要加引號、不要加名字開頭。';
+    const pr = '貼文標題：' + String(p.title || '（沒有標題）').slice(0, 60) + '\n內文：' + String(p.body || p.excerpt || '').slice(0, 900) + (prev ? '\n\n已經有的留言：\n' + prev : '');
+    this.ask(sys, pr, 400).then((t) => {
+      if (this.state.cchar !== ch) return;
+      t = t.replace(/^["「『]|["」』]$/g, '').replace(new RegExp('^' + ch.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[：:]\\s*'), '').trim();
+      this.setState({ cgen: false, cdraft: t.slice(0, 300) });
+    }).catch((e) => { this.setState({ cgen: false, cchar: null }); this.flash((e && e.message) || 'AI 沒有回應，等一下再試'); });
+  }
+  // ---------- 發文 ----------
+  openCompose = () => this.setState({ compose: true, cprev: false, bpick: false, emo: false, cboard: this.state.board || this.state.cboard });
   publish = () => {
     const s = this.state, title = s.ctitle.trim(), body = s.cbody.trim();
-    const opts = s.copts.map((o) => o.trim()).filter(Boolean);
-    const poll = s.ctype === 2 && opts.length >= 2;
+    if (s.pub || s.gen) return;
     if (!title && !body) { this.flash('先寫點什麼吧'); return; }
-    if (s.ctype === 2 && !poll) { this.flash('投票至少需要兩個選項'); return; }
-    const id = s.seq, first = (body.split('\n').find((l) => l.trim()) || '').slice(0, 30);
-    const p = { id, u: 'me', ident: s.ident, anon: s.canonPost, b: s.cboard, at: Date.now(), t: title || first || '（無標題）', x: body ? body.replace(/\n+/g, ' ').slice(0, 60) : '', body: body || title, likes: 0, cmts: 0, photo: s.cphoto, loc: s.cloc, ask: s.ctype === 1, long: s.ctype === 3, poll: poll ? opts.map((o) => [o, 0]) : null };
-    this.setState({ seq: id + 1, posts: [p].concat(s.posts), compose: false, ctitle: '', cbody: '', copts: ['', ''], cphoto: null, cprev: false, cloc: false, tab: 'home', feed: 'new', board: null });
-    this.later(60, () => { const el = document.getElementById('athome'), f = document.getElementById('atfeed'); if (el && f) el.scrollTo({ top: Math.max(0, f.offsetTop - 6), behavior: 'smooth' }); });
-    this.flash('已發布到「' + this.board(s.cboard).n + '」');
-    this.gain(40);
-    this.later(900, () => this.npcReact(id));
-    [3000, 6500, 10000].forEach((t, k) => this.later(t, () => { this.patchPost(id, (x) => ({ likes: x.likes + 4 + k * 5 })); this.setState({ myLikes: this.state.myLikes + 4 + k * 5 }); }));
+    if (this.needLogin()) return;
+    const ch = s.cmode === 'char' ? s.pchar : null;
+    if (s.cmode === 'char' && !ch) { this.flash('先選一個角色'); return; }
+    this.setState({ pub: true });
+    this.F().post({ board: s.cboard, title, body, image: s.cimg ? s.cimg.image : null, thumb: s.cimg ? s.cimg.thumb : null, anon: s.canonPost, kind: ch ? 'character' : 'player', char_name: ch ? ch.name : '' }).then((r) => {
+      const bd = this.boardOf(s.cboard);
+      this.setState({ pub: false, compose: false, ctitle: '', cbody: '', cimg: null, cprev: false, emo: false, cmode: 'me', pchar: null });
+      if (r && r.status && r.status !== 'visible') this.flash('已送出，' + (r.hide_reason || '等營運看過就會公開'));
+      else this.flash('已發布到「' + bd.n + '」');
+      this.setState({ tab: 'home' });
+      this.setFeed({ feed: 'new', board: null, mine: false });
+      this.loadInbox();
+    }, (e) => { this.setState({ pub: false }); this.flash(e.message); });
   };
+  // ---------- 選單：不想看、封鎖、檢舉、刪除 ----------
+  menuPost(p) {
+    if (!p) return;
+    const a = this.who(p), items = [];
+    if (p.mine) items.push({ t: '刪除這篇', ink: '#E5546D', run: () => this.confirmDel({ post: p.id }) });
+    else {
+      items.push({ t: '不想看這篇', sub: '只在這台裝置上藏起來', run: () => { const h = Object.assign({}, this.state.hidden, { [p.id]: true }); this.lsSet('warmth.forum.hidden', h); this.setState({ hidden: h, sheet: null, open: this.state.open === p.id ? null : this.state.open }); this.flash('這篇不會再出現'); } });
+      items.push({ t: '封鎖「' + a.name + '」', sub: a.isChar ? '會連同這位玩家的角色一起封鎖' : '對方不會知道', run: () => this.block(p.author_tag, a.isChar ? a.player + '（' + a.name + '）' : a.name) });
+      items.push({ t: '檢舉這篇', ink: '#E5546D', run: () => this.reportSheet({ post: p.id }) });
+    }
+    this.setState({ sheet: 'list', lst: { label: '貼文選項', head: '', sub: '', items, msg: '' } });
+  }
+  menuCmt(c, post) {
+    const a = this.who(c, { cmt: true }), items = [];
+    if (!c.mine) {
+      items.push({ t: '封鎖「' + a.name + '」', sub: '他的貼文和留言你都會看不到', run: () => this.block(c.author_tag, a.isChar ? a.player + '（' + a.name + '）' : a.name) });
+      items.push({ t: '檢舉這則留言', ink: '#E5546D', run: () => this.reportSheet({ post: post.id, comment: c.id }) });
+    }
+    if (c.mine || post.mine) items.push({ t: '刪除這則留言', ink: '#E5546D', run: () => this.confirmDel({ comment: c.id, post: post.id }) });
+    this.setState({ sheet: 'list', lst: { label: '留言選項', head: '', sub: '', items, msg: '' } });
+  }
+  block(tag, name) {
+    if (!tag) { this.flash('這位玩家沒辦法封鎖'); return; }
+    const b = Object.assign({}, this.state.blocked, { [tag]: name || '玩家' });
+    this.lsSet('warmth.forum.blocked', b);
+    const op = this.state.open !== null ? this.findPost(this.state.open) : null;
+    this.setState({ blocked: b, sheet: null, open: op && op.author_tag === tag ? null : this.state.open });
+    this.flash('已封鎖，可以在「我的 → 封鎖名單」解除');
+  }
+  reportSheet(target) {
+    this.setState({
+      sheet: 'list',
+      lst: { label: '檢舉', head: '為什麼要檢舉？', sub: '營運會看。3 位玩家檢舉的內容會先藏起來，等營運複查。', msg: '', items: this.REPORTS.map((r) => ({ t: r[1], run: () => this.doReport(target, r[0]) })) }
+    });
+  }
+  doReport(target, kind) {
+    this.setState({ sheet: null });
+    if (this.needLogin()) return;
+    this.F().report(Object.assign({ kind, reason: '' }, target)).then(() => this.flash('收到了，謝謝你。營運會盡快處理'), (e) => this.flash(e.code === 'dup' ? '你已經檢舉過了' : e.message));
+  }
+  confirmDel(target) {
+    const isC = !!target.comment;
+    this.setState({
+      sheet: 'list',
+      lst: { label: '確認刪除', head: isC ? '刪除這則留言？' : '刪除這篇貼文？', sub: isC ? '刪掉就找不回來了。' : '刪掉就找不回來了，底下的留言也會一起刪掉。', msg: '', items: [{ t: '刪除', ink: '#E5546D', run: () => this.doDel(target) }] }
+    });
+  }
+  doDel(target) {
+    this.setState({ sheet: null });
+    if (this.needLogin()) return;
+    const body = target.comment ? { comment: target.comment } : { post: target.post };
+    this.F().del(body).then(() => {
+      if (target.comment) { this.flash('留言刪掉了'); this.fetchDet(target.post); return; }
+      const s = this.state, f = (p) => p.id !== target.post;
+      this.setState({ posts: s.posts.filter(f), hot: s.hot.filter(f), open: s.open === target.post ? null : s.open });
+      this.flash('貼文刪掉了');
+      this.loadInbox();
+    }, (e) => this.flash(e.message));
+  }
+  // ---------- 畫面數值 ----------
   renderVals() {
-    const s = this.state, T = this.th(), I = this.I, U = this.U;
+    const s = this.state, T = this.th(), I = this.I;
     const pane = (k) => s.tab === k;
-    const vis = s.posts.filter((p) => !s.hidden[p.id] && !(p.u !== 'me' && s.blocked[p.u]));
-    let list = vis;
-    if (s.board === 'mine') list = vis.filter((p) => p.u === 'me');
-    else if (s.board === 'saved') list = vis.filter((p) => s.saved[p.id]);
-    else if (s.board && s.board !== 'hot') list = vis.filter((p) => p.b === s.board);
-    const score = (p) => p.likes + p.cmts * 3 - (s.now - p.at) / 3600000 * 25 + (p.u === 'me' && s.now - p.at < 600000 ? 5000 : 0);
-    if (s.board === 'hot') list = list.slice().sort((a, b) => b.likes + b.cmts * 3 - (a.likes + a.cmts * 3));
-    else if (s.feed === 'new') list = list.slice().sort((a, b) => b.at - a.at);
-    else if (s.feed === 'follow') list = list.filter((p) => s.follow[p.u] || p.u === 'me');
-    else if (s.feed === 'city') list = list.filter((p) => p.city || p.loc);
-    else list = list.slice().sort((a, b) => score(b) - score(a));
     const card = (p) => {
-      const a = this.author(p), bd = this.board(p.b), bg = this.badgeOf(a, false), lk = !!s.liked[p.id], sv = !!s.saved[p.id];
-      const votes = p.poll ? p.poll.reduce((n, o) => n + o[1], 0) : 0;
+      const a = this.who(p), bd = this.boardOf(p.board), lk = !!p.liked, st = p.status || 'visible';
       return {
-        c: a.c, i: a.i, m: a.m, name: a.n, hasBadge: !!bg, badge: bg ? bg.badge : '', bBg: bg ? bg.bBg : '', bInk: bg ? bg.bInk : '',
-        meta: this.rel(p.at) + ' · ' + bd.n + (p.ask ? ' · 提問' : '') + (p.long ? ' · 長文' : '') + (p.loc ? ' · 新霓市' : ''),
-        title: p.t, ex: p.x, isPoll: !!p.poll, pollTxt: p.poll ? '投票 · ' + p.poll.length + ' 個選項 · ' + this.fmt(votes) + ' 票' : '',
-        hasPhoto: !!p.photo, photo: p.photo || '',
+        c: a.c, i: a.i, m: a.m, name: a.name, hasBadge: a.hasBadge, badge: a.badge, bBg: a.bBg, bInk: a.bInk,
+        hasState: st !== 'visible', state: st === 'pending' ? '審核中' : '已隱藏',
+        meta: this.rel(p.created_at) + ' · ' + bd.n + (a.by ? ' · ' + a.by : ''),
+        hasTitle: !!p.title, title: p.title || '', ex: p.excerpt || '', hasPhoto: !!p.thumb, photo: p.thumb || '',
+        hasWhy: st !== 'visible', why: (st === 'pending' ? '只有你看得到：' : '只有你看得到，已隱藏：') + (p.hide_reason || '等營運看過就會公開'),
         likes: this.fmt(p.likes), likedOn: lk ? 'true' : 'false', likeC: lk ? T.accent : T.muted, likeF: lk ? 'currentColor' : 'none', likeT: lk ? 'scale(1.2)' : 'scale(1)',
-        cmts: this.fmt(p.cmts), savedOn: sv ? 'true' : 'false', saveC: sv ? T.accent : T.muted, saveF: sv ? 'currentColor' : 'none', saveTxt: sv ? '已收藏' : '收藏',
-        open: () => this.openPost(p.id), like: () => this.like(p.id), save: () => this.save(p.id),
-        share: () => this.flash('已複製貼文連結'), menu: () => this.setState({ sheet: 'menu', menuFor: p.id })
+        cmts: this.fmt(p.comments), open: () => this.openPost(p.id), like: () => this.like(p.id), menu: () => this.menuPost(p)
       };
     };
-    const posts = list.map(card);
-    const bInfo = s.board === 'mine' ? { n: '我的貼文', ic: 'doc' } : (s.board === 'saved' ? { n: '我的收藏', ic: 'mark' } : (s.board ? this.board(s.board) : null));
-    const unread = s.notifs.filter((n) => n.unread).length;
-    const op = s.open !== null ? this.post(s.open) : (this.lastOpen ? this.post(this.lastOpen) : null);
-    let pd = { t: 'translateX(105%)', vis: 'hidden', board: '', c: '', i: '', m: '', name: '', hasBadge: false, badge: '', bBg: '', bInk: '', meta: '', canFollow: false, followOn: 'false', fBg: '', fInk: '', fRing: '', fTxt: '', follow: () => {}, title: '', body: '', hasPhoto: false, photo: '', isPoll: false, opts: [], pollNote: '', like: () => {}, likedOn: 'false', likeC: '', likeF: 'none', likeT: 'none', likes: '', cn: '', save: () => {}, savedOn: 'false', saveC: '', saveF: 'none', saveTxt: '', share: () => {}, menu: () => {}, cmts: [], typing: false, noCmt: false, ph: '', idC: '', idI: '', idM: '', idAria: '' };
+    const vis = s.posts.filter((p) => !s.hidden[p.id] && this.shown(p));
+    const posts = vis.map(card);
+    const hot = s.hot.filter((p) => (p.status || 'visible') === 'visible' && !s.hidden[p.id] && this.shown(p));
+    const bInfo = s.mine ? { n: '我的貼文（包括審核中、被隱藏的）', ic: 'doc' } : (s.board ? this.boardOf(s.board) : null);
+    const note = s.err ? this.errNote(s.err, () => { this.load(true); this.loadHot(); }) : null;
+    const inbox = (s.inbox && Array.isArray(s.inbox.list) ? s.inbox.list : []).filter((n) => this.shown(n));
+    const unread = s.signed ? inbox.filter((n) => this.at(n.created_at) > s.seen).length : 0;
+    const stats = (s.inbox && s.inbox.stats) || {};
+    const nick = this.nick();
+    // 首頁頂部：有熱門貼文就輪播前三篇；沒有就放一張說明卡（不放假數字）
+    const heroes = hot.slice(0, 3).map((p) => {
+      const a = this.who(p);
+      return { k: '熱門 · ' + this.boardOf(p.board).n, t: p.title || p.excerpt || '（沒有標題）', s: a.name + (a.isChar ? ' · 角色發文' : ''), m: this.fmt(p.likes) + ' 個讚 · ' + this.fmt(p.comments) + ' 則留言', open: () => this.openPost(p.id) };
+    });
+    if (!heroes.length) heroes.push({ k: 'ANGEL TALK 玩家論壇', t: note ? note.t : '這裡還很安靜，來發第一篇吧。', s: note ? '' : '日常、角色分享、求助、創作，都可以聊', m: s.signed ? '已登入，可以發文和留言' : '沒登入也能看；登入後才能發文', open: () => (note ? this.setState({ sheet: 'rules' }) : this.openCompose()) });
+    const heroI = Math.min(s.heroI, heroes.length - 1);
+    // 貼文內容
+    const lp = s.open !== null ? s.open : this.lastOpen;
+    const op = lp != null ? ((s.det && s.det.post && s.det.post.id === lp) ? s.det.post : this.findPost(lp)) : null;
+    const cid = s.cchar ? { m: Array.from(s.cchar.name)[0] || '?', n: s.cchar.name, c: T.accent, i: T.accentInk } : (s.canon ? { m: '?', n: '匿名玩家', c: '#E6E9F0', i: '#4A5068' } : { m: Array.from(nick || '你')[0], n: nick || '你', c: T.surface2, i: T.accent });
+    let pd = { t: 'translateX(105%)', vis: 'hidden', board: '', c: '', i: '', m: '', name: '', hasBadge: false, badge: '', bBg: '', bInk: '', meta: '', hasWhy: false, why: '', hasTitle: false, title: '', body: '', hasPhoto: false, photo: '', like: () => {}, likedOn: 'false', likeC: '', likeF: 'none', likeT: 'none', likes: '', cn: '', menu: () => {}, cmts: [], typing: false, typingTxt: '', noCmt: false, noCmtTxt: '', ph: '', idC: '', idI: '', idM: '', idAria: '', asChar: false, asCharTxt: '' };
     if (op) {
-      const a = this.author(op), bg = this.badgeOf(a, false), lk = !!s.liked[op.id], sv = !!s.saved[op.id], fo = !!s.follow[op.u];
-      const votes = op.poll ? op.poll.reduce((n, o) => n + o[1], 0) : 0, vk = s.voted[op.id];
-      let cms = (s.cm[op.id] || []).map((c, k) => Object.assign({ k }, c));
-      if (s.csort === 'hot') cms = cms.slice().sort((x, y) => y.l - x.l);
-      const cid = s.canon || s.ident === 1 ? this.IDS[1] : this.IDS[s.ident];
+      const a = this.who(op), lk = !!op.liked, st = op.status || 'visible', full = !!(s.det && s.det.post && s.det.post.id === op.id);
+      let cms = full ? (s.det.comments || []).filter((c) => this.shown(c)) : [];
+      cms = cms.slice().sort((x, y) => (s.csort === 'new' ? this.at(y.created_at) - this.at(x.created_at) : this.at(x.created_at) - this.at(y.created_at)));
       pd = {
         t: s.open !== null ? 'none' : 'translateX(105%)', vis: s.open !== null ? 'visible' : 'hidden',
-        board: this.board(op.b).n, c: a.c, i: a.i, m: a.m, name: a.n, hasBadge: !!bg, badge: bg ? bg.badge : '', bBg: bg ? bg.bBg : '', bInk: bg ? bg.bInk : '',
-        meta: this.rel(op.at) + (op.loc ? ' · 新霓市' : '') + (op.u === 'me' ? '' : ' · Lv.' + (5 + (op.id * 7) % 18)),
-        canFollow: op.u !== 'me' && !a.anon, followOn: fo ? 'true' : 'false', fBg: fo ? 'transparent' : T.accent, fInk: fo ? T.muted : T.accentInk, fRing: fo ? 'inset 0 0 0 1.5px ' + T.line : 'none', fTxt: fo ? '已關注' : '關注',
-        follow: () => { const on = !s.follow[op.u]; this.setState({ follow: Object.assign({}, s.follow, { [op.u]: on }) }); this.flash(on ? '已關注 ' + a.n : '已取消關注'); },
-        title: op.t, body: op.body, hasPhoto: !!op.photo, photo: op.photo || '',
-        isPoll: !!op.poll,
-        opts: op.poll ? op.poll.map((o, k) => { const pct = votes ? o[1] / votes : 0, shown = vk !== undefined; return { label: o[0], on: vk === k ? 'true' : 'false', ring: vk === k ? 'inset 0 0 0 1.5px ' + T.accent : 'none', barT: 'scaleX(' + (shown ? pct.toFixed(3) : '0') + ')', pct: Math.round(pct * 100) + '%', pctOp: shown ? 1 : 0, vote: () => this.vote(op.id, k) }; }) : [],
-        pollNote: op.poll ? (vk !== undefined ? '共 ' + this.fmt(votes) + ' 票 · 你已投票' : '共 ' + this.fmt(votes) + ' 票 · 投票後顯示結果') : '',
+        board: this.boardOf(op.board).n, c: a.c, i: a.i, m: a.m, name: a.name, hasBadge: a.hasBadge, badge: a.badge, bBg: a.bBg, bInk: a.bInk,
+        meta: this.rel(op.created_at) + (a.by ? ' · ' + a.by : ''),
+        hasWhy: st !== 'visible', why: (st === 'pending' ? '審核中，只有你看得到：' : '已隱藏，只有你看得到：') + (op.hide_reason || '等營運看過就會公開'),
+        hasTitle: !!op.title, title: op.title || '', body: full ? (op.body || '') : (op.excerpt || ''),
+        hasPhoto: !!(full ? op.image : op.thumb), photo: (full ? op.image : op.thumb) || '',
         like: () => this.like(op.id), likedOn: lk ? 'true' : 'false', likeC: lk ? T.accent : T.muted, likeF: lk ? 'currentColor' : 'none', likeT: lk ? 'scale(1.2)' : 'scale(1)', likes: this.fmt(op.likes),
-        cn: this.fmt(op.cmts), save: () => this.save(op.id), savedOn: sv ? 'true' : 'false', saveC: sv ? T.accent : T.muted, saveF: sv ? 'currentColor' : 'none', saveTxt: sv ? '已收藏' : '收藏',
-        share: () => this.flash('已複製貼文連結'), menu: () => this.setState({ sheet: 'menu', menuFor: op.id }),
+        cn: this.fmt(op.comments), menu: () => this.menuPost(op),
         cmts: cms.map((c) => {
-          const ca = c.u === 'me' ? (c.anon ? Object.assign({ me: true }, this.IDS[1]) : Object.assign({ me: true }, this.IDS[c.ident || 0])) : U[c.u];
-          const cb = this.badgeOf(ca, c.u === op.u && c.u !== 'me'), key = op.id + '-' + c.k, cl = !!s.clk[key];
+          const ca = this.who(c, { op: c.op, cmt: true }), hid = c.status === 'hidden';
           return {
-            c: ca.c, i: ca.i, m: ca.m, name: ca.n, hasBadge: !!cb, badge: cb ? cb.badge : '', bBg: cb ? cb.bBg : '', bInk: cb ? cb.bInk : '', t: c.t, time: this.rel(c.at),
-            likes: c.l + (cl ? 1 : 0), likedOn: cl ? 'true' : 'false', likeC: cl ? T.accent : T.muted, likeF: cl ? 'currentColor' : 'none',
-            like: () => this.setState({ clk: Object.assign({}, this.state.clk, { [key]: !this.state.clk[key] }) }),
-            reply: () => { this.setState({ cdraft: '@' + ca.n + ' ' }); const el = document.getElementById('atcin'); if (el) el.focus(); }
+            c: ca.c, i: ca.i, m: ca.m, name: ca.name + (ca.isChar ? '（' + (c.mine ? '你的角色' : ca.player) + '）' : ''), hasBadge: ca.hasBadge, badge: ca.badge, bBg: ca.bBg, bInk: ca.bInk,
+            t: hid ? '（這則留言被隱藏了，只有你看得到）' : c.body, time: this.rel(c.created_at),
+            reply: () => { this.setState({ cdraft: ('@' + ca.name + ' ' + this.state.cdraft).slice(0, 300) }); const el = document.getElementById('atcin'); if (el) el.focus(); },
+            menu: () => this.menuCmt(c, op)
           };
         }),
-        typing: !!s.typing[op.id], noCmt: (s.cm[op.id] || []).length === 0 && !s.typing[op.id],
-        ph: '以「' + cid.n + '」留言…', idC: cid.c, idI: cid.i, idM: cid.m, idAria: '切換留言身份，目前是 ' + cid.n
+        typing: s.cgen, typingTxt: s.cchar ? '「' + s.cchar.name + '」正在想要說什麼…' : '',
+        noCmt: !s.cgen && cms.length === 0,
+        noCmtTxt: s.detErr ? (this.errNote(s.detErr).t + '：' + (s.detErr.message || '')) : (!full ? '讀取留言中…' : '還沒有留言，說第一句話吧。'),
+        ph: s.cchar ? '以角色「' + s.cchar.name + '」留言…' : (!s.signed ? '登入後才能留言' : (s.canon ? '匿名留言…' : '以「' + (nick || '你') + '」留言…')),
+        idC: cid.c, idI: cid.i, idM: cid.m, idAria: '切換匿名留言，目前是 ' + cid.n,
+        asChar: !!s.cchar, asCharTxt: s.cchar ? (s.cgen ? '正在用你的 AI 寫「' + s.cchar.name + '」的留言…' : '角色留言：「' + s.cchar.name + '」（送出後會標「角色留言」，可以先改）') : ''
       };
     }
-    const CT = ['圖文', '提問', '投票', '長文'];
-    const aid = s.canonPost ? this.IDS[1] : this.IDS[s.ident];
-    const maxLen = s.ctype === 3 ? 5000 : 500;
+    // 發文
+    const isChar = s.cmode === 'char' && !!s.pchar;
+    const bd = this.boardOf(s.cboard);
+    const aN = isChar ? s.pchar.name : (s.canonPost ? '匿名玩家' : (nick || '你'));
     const cp = {
       scrim: s.compose ? 1 : 0, pe: s.compose ? 'auto' : 'none', t: s.compose ? 'none' : 'translateY(105%)', vis: s.compose ? 'visible' : 'hidden',
       prevOn: s.cprev ? 'true' : 'false', prevLabel: s.cprev ? '編輯' : '預覽', edit: !s.cprev, prev: s.cprev,
-      types: CT.map((n, k) => ({ name: n, on: s.ctype === k ? 'true' : 'false', bg: s.ctype === k ? T.surface : 'transparent', ink: s.ctype === k ? T.text : T.muted, sh: s.ctype === k ? '0 2px 8px rgba(0,0,0,.12)' : 'none', pick: () => this.setState({ ctype: k }) })),
-      bName: this.board(s.cboard).n, bIcon: I[this.board(s.cboard).ic], bpOn: s.bpick, bArrow: s.bpick ? 'rotate(180deg)' : 'none',
-      boards: this.B.filter((b) => b.id !== 'hot' && b.id !== 'own').map((b) => ({ n: b.n, on: s.cboard === b.id ? 'true' : 'false', bg: s.cboard === b.id ? T.accent : T.surface2, ink: s.cboard === b.id ? T.accentInk : T.text, ring: s.cboard === b.id ? 'none' : 'inset 0 0 0 1px ' + T.line, pick: () => this.setState({ cboard: b.id, bpick: false }) })),
-      title: s.ctitle, tph: s.ctype === 1 ? '你想問大家什麼？' : '輸入貼文標題', body: s.cbody, bh: s.ctype === 3 ? '260px' : '150px', count: [...s.cbody].length + ' / ' + maxLen + ' 字',
-      isPoll: s.ctype === 2, canAdd: s.copts.length < 4,
-      opts: s.copts.map((v, k) => ({ id: 'atcpo' + k, v, ph: '選項 ' + (k + 1), canDel: s.copts.length > 2, set: (e) => { const o = this.state.copts.slice(); o[k] = e.target.value.slice(0, 24); this.setState({ copts: o }); }, del: () => this.setState({ copts: this.state.copts.filter((x, j) => j !== k) }) })),
-      hasPhoto: !!s.cphoto, photo: s.cphoto || '',
-      locOn: s.cloc ? 'true' : 'false', locC: s.cloc ? T.accent : T.text, locBg: s.cloc ? T.surface2 : 'transparent', locTxt: s.cloc ? '新霓市' : '', locMeta: s.cloc ? ' · 新霓市' : '',
+      needLogin: !s.signed, loginTxt: '要登入餘溫帳號才能發文。沒登入也可以先看大家的貼文。',
+      types: [['me', '我自己發'], ['char', '讓 TA 發一篇']].map((x) => { const on = x[0] === 'char' ? isChar : !isChar; return { name: x[1], on: on ? 'true' : 'false', bg: on ? T.surface : 'transparent', ink: on ? T.text : T.muted, sh: on ? '0 2px 8px rgba(0,0,0,.12)' : 'none', pick: () => { if (x[0] === 'me') this.setState({ cmode: 'me', pchar: null }); else this.pickChar('post'); } }; }),
+      isChar, chName: isChar ? s.pchar.name : '', chM: isChar ? (Array.from(s.pchar.name)[0] || '?') : '', chC: T.accent, chI: T.accentInk,
+      chNote: s.gen ? '正在用你的 AI 想 TA 會寫什麼…' : '用你的 AI 照角色設定寫的草稿，可以改。發出去會標「角色發文」。',
+      genLabel: s.gen ? '生成中' : (s.ctitle || s.cbody ? '重寫' : '生成'), genOp: s.gen ? 0.5 : 1,
+      bName: bd.n, bIcon: I[bd.ic], bpOn: s.bpick, bArrow: s.bpick ? 'rotate(180deg)' : 'none',
+      boards: this.BOARDS.map((b) => ({ n: b.n, on: s.cboard === b.id ? 'true' : 'false', bg: s.cboard === b.id ? T.accent : T.surface2, ink: s.cboard === b.id ? T.accentInk : T.text, ring: s.cboard === b.id ? 'none' : 'inset 0 0 0 1px ' + T.line, pick: () => this.setState({ cboard: b.id, bpick: false }) })),
+      title: s.ctitle, body: s.cbody, bph: isChar ? '按上面的「生成」讓 TA 寫，或自己幫 TA 寫' : '想說什麼？可以附一張圖、加表情', count: Array.from(s.cbody).length + ' / 2000 字',
+      hasPhoto: !!s.cimg, photo: s.cimg ? s.cimg.thumb : '',
+      photoNote: s.cimgBusy ? '圖片壓縮中…' : (s.cimg ? '有附圖的貼文要等營運看過才公開' : '可以附一張圖'),
+      emo: s.emo, emoOn: s.emo ? 'true' : 'false', emoC: s.emo ? T.accent : T.text,
+      emojis: this.EMOJI.map((e) => ({ e, add: () => this.setState({ cbody: (this.state.cbody + e).slice(0, 2000) }) })),
       anonOn: s.canonPost ? 'true' : 'false', swBg: s.canonPost ? T.accent : T.line, swT: s.canonPost ? 'translateX(20px)' : 'none',
-      aC: aid.c, aI: aid.i, aM: aid.m, aN: aid.n,
-      pvTitle: s.ctitle.trim() || '（還沒有標題）', pvBody: s.cbody.trim() || (s.ctype === 2 ? s.copts.filter((o) => o.trim()).map((o, k) => (k + 1) + '. ' + o).join('\n') : '（還沒有內容）'),
-      pubOp: s.ctitle.trim() || s.cbody.trim() ? 1 : 0.45, pubLabel: '發布到「' + this.board(s.cboard).n + '」'
+      aC: isChar ? T.accent : (s.canonPost ? '#E6E9F0' : T.surface), aI: isChar ? T.accentInk : (s.canonPost ? '#4A5068' : T.accent), aM: Array.from(aN)[0] || '?', aN: aN + (isChar && s.canonPost ? '（匿名玩家的角色）' : ''),
+      pvTitle: s.ctitle.trim() || '（沒有標題）', pvBody: s.cbody.trim() || '（還沒有內容）',
+      pubOp: (s.ctitle.trim() || s.cbody.trim()) && !s.pub && !s.gen ? 1 : 0.45, pubLabel: s.pub ? '發布中…' : '發布到「' + bd.n + '」'
     };
-    const qq = s.q.trim().toLowerCase();
-    const qres = qq ? vis.filter((p) => (p.t + p.body + this.board(p.b).n + this.author(p).n).toLowerCase().indexOf(qq) >= 0) : [];
-    const meD = this.IDS[s.ident];
-    const NT = ['回覆', '提及', '關注', '系統'];
-    const nl = s.notifs.filter((n) => n.type === s.ntab);
-    const myPosts = s.posts.filter((p) => p.u === 'me').length;
-    const sheetOn = s.sheet !== null;
-    const mf = s.menuFor !== null ? this.post(s.menuFor) : null;
+    const qres = s.qres ? s.qres.filter((p) => !s.hidden[p.id] && this.shown(p)) : [];
+    const sheetOn = s.sheet !== null, L = s.lst || { items: [] };
+    const blockKeys = Object.keys(s.blocked).filter((k) => s.blocked[k]);
+    const me = s.signed ? { m: Array.from(nick || '我')[0], n: nick || '玩家', tag: '已登入', sig: '發文會用這個名字；每篇都可以選匿名。', c: T.fab, i: T.accentInk } : { m: '?', n: '訪客', tag: '未登入', sig: '沒登入也能看；登入後才能發文、留言、按讚', c: T.surface2, i: T.muted };
+    const num = (v) => (s.signed && s.inbox ? this.fmt(v) : '—');
     return {
       T, I, pane: {
         home: pane('home') ? 1 : 0, homeVis: pane('home') ? 'visible' : 'hidden', homeT: pane('home') ? 'none' : 'translateY(8px)',
@@ -1026,79 +1149,86 @@ class Component extends DCLogic {
       },
       unreadOp: unread ? 1 : 0,
       goSearch: () => { this.setState({ tab: 'explore' }); this.later(60, () => { const el = document.getElementById('atq'); if (el) el.focus(); }); },
-      goMsgs: () => this.setState({ tab: 'msgs' }), goExplore: () => this.setState({ tab: 'explore' }),
-      heroes: this.HEROES.map((h) => Object.assign({}, h, { open: () => this.openPost(h.post) })),
-      heroDots: this.HEROES.map((h, k) => ({ w: k === s.heroI ? '18px' : '5px', bg: k === s.heroI ? T.accent : T.line })),
+      goMsgs: () => { this.setState({ tab: 'msgs' }); if (s.signed) this.loadInbox(); },
+      heroes, heroDots: heroes.map((h, k) => ({ w: k === heroI ? '18px' : '5px', bg: k === heroI ? T.accent : T.line })),
       onHero: () => { const el = document.getElementById('athero'); if (!el) return; const i = Math.round(el.scrollLeft / 366); if (i !== this.state.heroI) this.setState({ heroI: i }); },
-      qcats: this.QC.map((q) => { const on = s.board === q[0]; return { name: q[1], icon: I[q[2]], on: on ? 'true' : 'false', bg: on ? T.accent : T.chip, ic: on ? T.accentInk : T.text, ink: on ? T.accent : T.text, ring: on ? '0 10px 22px -10px ' + T.accent : 'inset 0 0 0 1px ' + T.line, pick: () => this.setState({ board: on ? null : q[0] }) }; }),
-      feeds: [['rec', '推薦'], ['new', '最新'], ['follow', '關注'], ['city', '同城']].map((f) => { const on = s.feed === f[0]; return { name: f[1], on: on ? 'true' : 'false', fs: on ? '18px' : '14.5px', fw: on ? 900 : 600, color: on ? T.text : T.muted, dot: on ? 1 : 0, pick: () => this.setState({ feed: f[0] }) }; }),
-      boardOn: !!bInfo, boardName: bInfo ? bInfo.n : '', boardIcon: bInfo ? I[bInfo.ic] : '', clearBoard: () => this.setState({ board: null }),
-      posts, feedEmpty: posts.length === 0,
-      emptyTxt: s.board === 'mine' ? '你還沒有發過文，按下方的 ＋ 寫第一篇吧。' : (s.board === 'saved' ? '還沒有收藏的貼文。' : (s.feed === 'follow' ? '關注一些居民，他們的貼文會出現在這裡。' : '這裡暫時沒有貼文。')),
-      q: s.q, onQ: (e) => this.setState({ q: e.target.value }), clearQ: () => this.setState({ q: '' }), qOn: !!qq, qOff: !qq,
-      qCount: qq ? '找到 ' + qres.length + ' 篇相關貼文' : '',
-      qres: qres.map((p) => ({ board: this.board(p.b).n, title: p.t, meta: this.author(p).n + ' · ' + this.rel(p.at), open: () => this.openPost(p.id) })),
-      trend: this.TREND.map((t, k) => ({ n: k + 1, t: t.t, h: t.h, rc: k < 3 ? T.accent : T.muted, hasTag: !!t.tag, tag: t.tag, tBg: t.tag === '爆' ? '#FF6B81' : (t.tag === '熱' ? '#FFB45E' : T.surface2), tInk: t.tag === '新' ? T.accent : '#FFFFFF', open: () => this.openPost(t.post) })),
-      eventLabel: s.event ? '已報名' : '參加', joinEvent: () => { this.setState({ event: !s.event }); this.flash(s.event ? '已取消報名' : '已報名徵文活動'); },
-      joinedN: Object.keys(s.joined).filter((k) => s.joined[k]).length,
-      boards: this.B.map((b) => { const on = !!s.joined[b.id], own = b.id === 'own'; return { n: b.n, d: b.d, icon: I[b.ic], on: on ? 'true' : 'false', jTxt: own ? '建立' : (on ? '已加入' : '加入'), jBg: on || own ? 'transparent' : T.accent, jInk: on ? T.muted : (own ? T.accent : T.accentInk), jRing: on ? 'inset 0 0 0 1px ' + T.line : (own ? 'inset 0 0 0 1.5px ' + T.accent : 'none'), open: () => { if (own) { this.flash('建立版塊需要 Lv.10（目前 Lv.' + s.lv + '）'); return; } this.setState({ tab: 'home', board: b.id }); }, join: () => { if (own) { this.flash('建立版塊需要 Lv.10（目前 Lv.' + s.lv + '）'); return; } this.setState({ joined: Object.assign({}, s.joined, { [b.id]: !on }) }); this.flash(on ? '已退出「' + b.n + '」' : '已加入「' + b.n + '」'); } }; }),
-      readAll: () => this.setState({ notifs: s.notifs.map((n) => Object.assign({}, n, { unread: false })) }),
-      ntabs: NT.map((n, k) => { const on = s.ntab === k, cnt = s.notifs.filter((x) => x.type === k && x.unread).length; return { name: n, on: on ? 'true' : 'false', bg: on ? T.accent : T.surface, ink: on ? T.accentInk : T.text, ring: on ? 'none' : 'inset 0 0 0 1px ' + T.line, hasN: cnt > 0, cnt, pick: () => this.setState({ ntab: k }) }; }),
-      notifs: nl.map((n) => { const a = U[n.u]; return { c: a.c, i: a.i, m: a.m, name: a.n, text: n.text, time: this.rel(n.at), dot: n.unread ? 1 : 0, open: () => { this.setState({ notifs: this.state.notifs.map((x) => (x.id === n.id ? Object.assign({}, x, { unread: false }) : x)) }); if (n.post) this.openPost(n.post); } }; }),
-      nEmpty: nl.length === 0,
+      qcats: this.QC.map((q) => { const on = !s.mine && (s.board || '') === q[0]; return { name: q[1], icon: I[q[2]], on: on ? 'true' : 'false', bg: on ? T.accent : T.chip, ic: on ? T.accentInk : T.text, ink: on ? T.accent : T.text, ring: on ? '0 10px 22px -10px ' + T.accent : 'inset 0 0 0 1px ' + T.line, pick: () => this.setFeed({ board: q[0] || null, mine: false }) }; }),
+      feeds: this.FEEDS.map((f) => { const on = s.feed === f[0]; return { name: f[1], on: on ? 'true' : 'false', fs: on ? '18px' : '14.5px', fw: on ? 900 : 600, color: on ? T.text : T.muted, dot: on ? 1 : 0, pick: () => this.setFeed({ feed: f[0] }) }; }),
+      reload: () => { this.load(true); this.loadHot(); this.refreshAuth(); this.flash('重新整理'); },
+      boardOn: !!bInfo, boardName: bInfo ? bInfo.n : '', boardIcon: bInfo ? I[bInfo.ic] : '', clearBoard: () => this.setFeed({ board: null, mine: false }),
+      noteOn: !!note, note: note || { t: '', d: '', hasBtn: false, btn: '', run: () => {} },
+      posts, feedEmpty: !note && !s.loading && posts.length === 0,
+      emptyTxt: s.mine ? '你還沒有發過文，按下方的 ＋ 寫第一篇吧。' : (s.feed === 'character' ? '還沒有角色發文。發文時選「讓 TA 發一篇」，讓你的角色來打個招呼。' : (s.board ? '這個版還沒有貼文，來發第一篇吧。' : '還沒有貼文，來發第一篇吧。')),
+      moreOn: !note && (s.more || (s.loading && !posts.length)), moreTxt: s.loading ? '讀取中…' : '看更多', loadMore: () => { if (!s.loading) this.load(false); },
+      q: s.q, onQ: (e) => this.setState({ q: e.target.value.slice(0, 40) }), onQKey: (e) => { if (e.key === 'Enter' && !(e.nativeEvent && e.nativeEvent.isComposing)) { e.preventDefault(); this.search(); } },
+      clearQ: () => this.setState({ q: '', qres: null }), qOn: s.qres !== null, qOff: s.qres === null,
+      qCount: s.qBusy ? '搜尋中…' : ('找到 ' + qres.length + ' 篇跟「' + s.q.trim() + '」有關的貼文'),
+      qres: qres.map((p) => { const a = this.who(p); return { board: this.boardOf(p.board).n + (a.isChar ? ' · 角色發文' : ''), title: p.title || p.excerpt || '（沒有標題）', meta: a.name + ' · ' + this.rel(p.created_at) + ' · ' + this.fmt(p.likes) + ' 讚', open: () => this.openPost(p.id) }; }),
+      trend: hot.map((p, k) => ({ n: k + 1, t: p.title || p.excerpt || '（沒有標題）', h: this.fmt(p.likes) + ' 讚', rc: k < 3 ? T.accent : T.muted, open: () => this.openPost(p.id) })),
+      trendEmpty: hot.length === 0, trendTxt: s.hotErr ? this.errNote(s.hotErr).t + '。' : '最近 30 天還沒有熱門貼文。',
+      boards: this.BOARDS.map((b) => ({ n: b.n, d: b.d, icon: I[b.ic], open: () => { this.setState({ tab: 'home' }); this.setFeed({ board: b.id, mine: false }); } })),
+      openRules: () => this.setState({ sheet: 'rules' }),
+      rules: this.RULES.map((r, k) => ({ n: k + 1, t: r[0], d: r[1] })),
+      readAll: () => { const t = Date.now(); this.lsSet('warmth.forum.seen', t); this.setState({ seen: t }); },
+      notifs: s.signed ? inbox.map((n) => { const a = this.who(n, { cmt: true }); return { c: a.c, i: a.i, m: a.m, name: a.name + (a.isChar ? '（角色）' : ''), text: '在「' + (n.post_title || '你的貼文') + '」留言：' + String(n.body || '').slice(0, 80), time: this.rel(n.created_at), dot: this.at(n.created_at) > s.seen ? 1 : 0, open: () => this.openPost(n.post_id) }; }) : [],
+      nEmpty: !s.signed || inbox.length === 0,
+      nEmptyTxt: !s.signed ? '登入之後，別人在你貼文底下的留言會出現在這裡。' : (s.inboxErr ? this.errNote(s.inboxErr).t : '還沒有人回覆你。'),
       openTheme: () => this.setState({ sheet: 'theme' }),
-      me: { c: meD.c, i: meD.i, m: meD.m, n: meD.n, tag: meD.tag, sig: meD.sig },
-      lv: s.lv, expTxt: s.exp + ' / 1000', expT: 'scaleX(' + (s.exp / 1000).toFixed(3) + ')',
-      idents: this.IDS.map((d, k) => ({ n: d.n, m: d.m, c: d.c, i: d.i, tag: d.tag, on: s.ident === k ? 'true' : 'false', ring: s.ident === k ? 'inset 0 0 0 2px ' + T.accent : 'inset 0 0 0 1px ' + T.line, pick: () => { this.setState({ ident: k, canonPost: k === 1 }); this.flash('已切換為「' + d.n + '」'); } })),
-      identNote: s.priv.iso ? '身份隔離已開啟：其他用戶看不出這些帳號屬於同一個人。' : '身份隔離已關閉。',
-      st: { posts: myPosts, likes: this.fmt(s.myLikes + 128), rep: this.fmt(860 + myPosts * 20 + Math.floor(s.myLikes / 2)) },
-      badges: [{ n: '夜貓子', icon: I.moon }, { n: '第一篇樹洞', icon: I.tree }, { n: '音樂祭應援', icon: I.mic }, { n: '怪談解謎者', icon: I.search }],
+      me, meLogin: !s.signed, goLogin: this.goLogin,
+      st: { posts: num(stats.posts), likes: num(stats.likes), cmts: num(stats.comments) },
       menu: [
-        { n: '我的貼文', v: myPosts + ' 篇', icon: I.doc, run: () => this.setState({ tab: 'home', board: 'mine' }) },
-        { n: '我的收藏', v: Object.keys(s.saved).filter((k) => s.saved[k]).length + ' 篇', icon: I.mark, run: () => this.setState({ tab: 'home', board: 'saved' }) },
-        { n: '草稿箱', v: s.ctitle || s.cbody ? '1 篇' : '空的', icon: I.draft, run: () => { if (s.ctitle || s.cbody) this.openCompose(); else this.flash('草稿箱是空的'); } },
+        { n: '我的貼文', v: s.signed && s.inbox ? this.fmt(stats.posts) + ' 篇' : '', icon: I.doc, run: () => { if (this.needLogin()) return; this.setState({ tab: 'home' }); this.setFeed({ mine: true, board: null, feed: 'new' }); } },
+        { n: '封鎖名單', v: blockKeys.length ? blockKeys.length + ' 人' : '', icon: I.block, run: () => this.setState({ sheet: 'priv' }) },
         { n: '主題皮膚', v: T.name, icon: I.palette, run: () => this.setState({ sheet: 'theme' }) },
-        { n: '隱私管理', v: '', icon: I.shield, run: () => this.setState({ sheet: 'priv' }) }
+        { n: '論壇守則', v: '', icon: I.shield, run: () => this.setState({ sheet: 'rules' }) },
+        { n: '帳號與身分', v: s.signed ? '已登入' : '去登入', icon: I.key, run: this.goLogin }
       ],
+      meNote: '貼文、留言、讚存在餘溫雲端；封鎖名單、不想看的貼文、主題只存在這台裝置上。',
       nav: [
         { isTab: true, isPlus: false, name: '首頁', icon: I.home, on: pane('home') ? 'true' : 'false', ink: pane('home') ? T.accent : T.muted, hasBadge: false, badge: '', pick: () => { if (s.tab === 'home') { const el = document.getElementById('athome'); if (el) el.scrollTo({ top: 0, behavior: 'smooth' }); } this.setState({ tab: 'home' }); } },
         { isTab: true, isPlus: false, name: '探索', icon: I.explore, on: pane('explore') ? 'true' : 'false', ink: pane('explore') ? T.accent : T.muted, hasBadge: false, badge: '', pick: () => this.setState({ tab: 'explore' }) },
         { isTab: false, isPlus: true, name: '', icon: '', on: 'false', ink: T.muted, hasBadge: false, badge: '', pick: () => {} },
-        { isTab: true, isPlus: false, name: '訊息', icon: I.bubble, on: pane('msgs') ? 'true' : 'false', ink: pane('msgs') ? T.accent : T.muted, hasBadge: unread > 0, badge: unread, pick: () => this.setState({ tab: 'msgs' }) },
-        { isTab: true, isPlus: false, name: '我的', icon: I.me, on: pane('me') ? 'true' : 'false', ink: pane('me') ? T.accent : T.muted, hasBadge: false, badge: '', pick: () => this.setState({ tab: 'me' }) }
+        { isTab: true, isPlus: false, name: '回覆', icon: I.bubble, on: pane('msgs') ? 'true' : 'false', ink: pane('msgs') ? T.accent : T.muted, hasBadge: unread > 0, badge: unread > 99 ? '99+' : unread, pick: () => { this.setState({ tab: 'msgs' }); if (s.signed) this.loadInbox(); } },
+        { isTab: true, isPlus: false, name: '我的', icon: I.me, on: pane('me') ? 'true' : 'false', ink: pane('me') ? T.accent : T.muted, hasBadge: false, badge: '', pick: () => { this.setState({ tab: 'me' }); this.refreshAuth(); } }
       ],
       openCompose: this.openCompose,
       pd, closePost: this.closePost,
-      csorts: [['new', '最新'], ['hot', '熱門']].map((c) => ({ name: c[1], on: s.csort === c[0] ? 'true' : 'false', fw: s.csort === c[0] ? 900 : 600, ink: s.csort === c[0] ? T.text : T.muted, pick: () => this.setState({ csort: c[0] }) })),
+      csorts: [['old', '最早'], ['new', '最新']].map((c) => ({ name: c[1], on: s.csort === c[0] ? 'true' : 'false', fw: s.csort === c[0] ? 900 : 600, ink: s.csort === c[0] ? T.text : T.muted, pick: () => this.setState({ csort: c[0] }) })),
       cdraft: s.cdraft, onCDraft: (e) => this.setState({ cdraft: e.target.value.slice(0, 300) }),
       onCKey: (e) => { if (e.key === 'Enter' && !(e.nativeEvent && e.nativeEvent.isComposing)) { e.preventDefault(); this.sendCmt(); } },
-      sendCmt: this.sendCmt, sendOp: s.cdraft.trim() ? 1 : 0.4,
-      toggleCAnon: () => { const on = !(s.canon || s.ident === 1); this.setState({ canon: on, ident: !on && s.ident === 1 ? 0 : s.ident }); this.flash(on ? '改用匿名留言' : '改用「' + this.IDS[!on && s.ident === 1 ? 0 : s.ident].n + '」留言'); },
+      sendCmt: this.sendCmt, sendOp: s.cdraft.trim() && !s.sending && !s.cgen ? 1 : 0.4,
+      toggleCAnon: () => { const on = !s.canon; this.setState({ canon: on }); this.flash(on ? '改用匿名留言' : '改用自己的名字留言'); },
+      charCmt: () => { if (this.needLogin()) return; this.pickChar('cmt'); },
+      redoCmt: () => { if (s.cchar && !s.cgen) this.genCmt(s.cchar); },
+      dropCChar: () => this.setState({ cchar: null, cgen: false }),
       cp, closeCompose: () => this.setState({ compose: false, bpick: false }),
       togglePreview: () => this.setState({ cprev: !s.cprev }), toggleBoardPick: () => this.setState({ bpick: !s.bpick }),
-      onCTitle: (e) => this.setState({ ctitle: e.target.value.slice(0, 60) }), onCBody: (e) => this.setState({ cbody: e.target.value.slice(0, maxLen) }),
-      addOpt: () => { if (s.copts.length < 4) this.setState({ copts: s.copts.concat(['']) }); },
-      onCPhoto: (e) => { const f = e && e.target && e.target.files && e.target.files[0]; if (!f) return; this.setState({ cphoto: URL.createObjectURL(f) }); try { e.target.value = ''; } catch (x) {} },
-      dropCPhoto: () => this.setState({ cphoto: null }),
-      insTag: () => this.setState({ cbody: (s.cbody + (s.cbody && !/\s$/.test(s.cbody) ? ' ' : '') + '#' + this.board(s.cboard).n + ' ').slice(0, maxLen) }),
-      insAt: () => this.setState({ cbody: (s.cbody + (s.cbody && !/\s$/.test(s.cbody) ? ' ' : '') + '@沈硯 ').slice(0, maxLen) }),
-      toggleLoc: () => this.setState({ cloc: !s.cloc }), toggleAnon: () => this.setState({ canonPost: !s.canonPost }),
+      regen: () => this.genPost(), pickChar: () => this.pickChar('post'),
+      onCTitle: (e) => this.setState({ ctitle: e.target.value.slice(0, 60) }), onCBody: (e) => this.setState({ cbody: e.target.value.slice(0, 2000) }),
+      onCPhoto: (e) => {
+        const f = e && e.target && e.target.files && e.target.files[0];
+        try { e.target.value = ''; } catch (x) { /* 清不掉就算了 */ }
+        if (!f || !this.F()) return;
+        this.setState({ cimgBusy: true });
+        this.F().compress(f).then((r) => this.setState({ cimg: r, cimgBusy: false }), (er) => { this.setState({ cimgBusy: false }); this.flash(er.message); });
+      },
+      dropCPhoto: () => this.setState({ cimg: null }),
+      toggleEmo: () => this.setState({ emo: !s.emo }),
+      toggleAnon: () => this.setState({ canonPost: !s.canonPost }),
       publish: this.publish,
       sh: {
         scrim: sheetOn ? 1 : 0, pe: sheetOn ? 'auto' : 'none', vis: sheetOn ? 'visible' : 'hidden',
         themeT: s.sheet === 'theme' ? 'none' : 'translateY(105%)', themeVis: s.sheet === 'theme' ? 'visible' : 'hidden',
         privT: s.sheet === 'priv' ? 'none' : 'translateY(105%)', privVis: s.sheet === 'priv' ? 'visible' : 'hidden',
-        menuT: s.sheet === 'menu' ? 'none' : 'translateY(120%)', menuVis: s.sheet === 'menu' ? 'visible' : 'hidden'
+        rulesT: s.sheet === 'rules' ? 'none' : 'translateY(105%)', rulesVis: s.sheet === 'rules' ? 'visible' : 'hidden',
+        listT: s.sheet === 'list' ? 'none' : 'translateY(120%)', listVis: s.sheet === 'list' ? 'visible' : 'hidden',
+        listLabel: L.label || '選項', hasHead: !!L.head, head: L.head || '', sub: L.sub || '', hasMsg: !!L.msg, msg: L.msg || ''
       },
+      sheetItems: (L.items || []).map((m) => { const pal = this.PAL[this.hash('c:' + m.t) % this.PAL.length]; return { t: m.t, sub: m.sub || '', hasSub: !!m.sub, ink: m.ink || T.text, hasAv: !!m.av, m: Array.from(m.t)[0] || '?', c: pal[0], i: pal[1], al: m.av ? 'flex-start' : 'center', run: m.run }; }),
       closeSheet: () => this.setState({ sheet: null }),
-      themes: Object.keys(this.THEMES).map((k) => { const th = this.THEMES[k], cur = s.theme === k; return { name: th.name, zh: th.zh, bg: th.bg, text: th.text, muted: th.muted, accent: th.accent, accentInk: th.accentInk, surface: th.surface, head: th.head, r: th.r === '6px' ? '4px' : '9px', cur, on: cur ? 'true' : 'false', ring: cur ? '0 0 0 2px ' + T.solid + ', 0 0 0 4px ' + th.accent : 'inset 0 0 0 1px rgba(127,127,127,.25)', pick: () => { this.setState({ theme: k }); this.flash('已換成 ' + th.name); } }; }),
-      privs: [['iso', '身份隔離', '主帳號、小號與角色帳號互不關聯'], ['kw', '關鍵詞屏蔽', '隱藏含有「劇透」「廣告」的貼文'], ['rel', '只收與我有關的通知', '回覆、提及之外的通知先收起來']].map((v) => { const on = !!s.priv[v[0]]; return { n: v[1], d: v[2], on: on ? 'true' : 'false', bg: on ? T.accent : T.line, t: on ? 'translateX(20px)' : 'none', tog: () => this.setState({ priv: Object.assign({}, s.priv, { [v[0]]: !on }) }) }; }),
-      blockList: Object.keys(s.blocked).filter((k) => s.blocked[k]).map((k) => ({ n: U[k].n, m: U[k].m, c: U[k].c, i: U[k].i, un: () => { this.setState({ blocked: Object.assign({}, s.blocked, { [k]: false }) }); this.flash('已解除封鎖 ' + U[k].n); } })),
-      blockEmpty: !Object.keys(s.blocked).some((k) => s.blocked[k]),
-      mBlockTxt: mf && mf.u !== 'me' ? '屏蔽「' + this.author(mf).n + '」' : '屏蔽作者',
-      mHide: () => { if (!mf) return; this.setState({ hidden: Object.assign({}, s.hidden, { [mf.id]: true }), sheet: null, open: s.open === mf.id ? null : s.open }); this.flash('會減少推薦類似的貼文'); },
-      mBlock: () => { if (!mf) return; if (mf.u === 'me') { this.setState({ sheet: null }); this.flash('不能屏蔽自己'); return; } this.setState({ blocked: Object.assign({}, s.blocked, { [mf.u]: true }), sheet: null, open: s.open === mf.id ? null : s.open }); this.flash('已屏蔽，可在「隱私管理」解除'); },
-      mReport: () => { this.setState({ sheet: null }); this.flash('已收到檢舉，版主會盡快處理'); },
+      themes: Object.keys(this.THEMES).map((k) => { const th = this.THEMES[k], cur = s.theme === k; return { name: th.name, zh: th.zh, bg: th.bg, text: th.text, muted: th.muted, accent: th.accent, accentInk: th.accentInk, surface: th.surface, head: th.head, r: th.r === '6px' ? '4px' : '9px', cur, on: cur ? 'true' : 'false', ring: cur ? '0 0 0 2px ' + T.solid + ', 0 0 0 4px ' + th.accent : 'inset 0 0 0 1px rgba(127,127,127,.25)', pick: () => { this.setState({ theme: k }); this.lsSet('warmth.forum.theme', k); this.flash('已換成 ' + th.name); } }; }),
+      blockList: blockKeys.map((k) => { const n = String(s.blocked[k] || '玩家'), pal = this.PAL[this.hash(k) % this.PAL.length]; return { n, m: Array.from(n)[0] || '?', c: pal[0], i: pal[1], un: () => { const b = Object.assign({}, this.state.blocked); delete b[k]; this.lsSet('warmth.forum.blocked', b); this.setState({ blocked: b }); this.flash('已解除封鎖 ' + n); } }; }),
+      blockEmpty: blockKeys.length === 0,
       bootSkip: this.bootSkip,
       bt: (() => {
         const b = s.boot, ph = b ? b.ph : 'gone', warp = ph === 'warp' || ph === 'flash' || ph === 'done', low = !!(b && b.low);

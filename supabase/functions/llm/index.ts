@@ -91,6 +91,14 @@
 //   GET  /llm/admin/chats/counts｜admin/chat?id=&after=｜admin/chat/log?limit=   打開一段對話（每次都留存取紀錄）、存取紀錄
 //   GET  /llm/admin/gifts；POST /llm/admin/gifts { target: user|all|filter, code, filter, coins, tier, days, pass, message, valid_days }；POST /llm/admin/gifts/revoke { id }
 //        看對話的端點要帶 x-admin-name（營運的名字，encodeURIComponent 過），寫進存取紀錄
+//   ── ANGEL TALK 玩家論壇（要先執行 20261229_warmth_forum.sql）
+//   GET  /llm/forum/list?board=daily|chars|help|create&kind=player|character&sort=new|hot&q=&offset=&limit=&mine=1   貼文清單（不用登入；有登入會標 mine、liked）
+//   GET  /llm/forum/post?id=           一篇貼文（完整內文、原圖）＋留言（不用登入）
+//   POST /llm/forum/post               { board, title, body, image, thumb, anon, kind: player|character, char_name, author_name } 發文（要登入）
+//   POST /llm/forum/comment            { post, body, anon, kind, char_name, author_name } 留言；POST /llm/forum/like { post, on }；POST /llm/forum/report { post, comment, kind, reason }
+//   POST /llm/forum/delete             { post } 或 { comment } 刪自己的（或自己貼文底下的留言）；GET /llm/forum/inbox 別人在我貼文底下的留言、我的數字
+//   GET  /llm/admin/forum?status=reported|hidden|pending&limit=   營運：論壇審核清單（貼文＋留言、作者 email、待處理的檢舉）
+//   GET  /llm/admin/forum/counts｜admin/forum/image?id=；POST /llm/admin/forum/review { type: post|comment, id, action: restore|hide|delete, reason }
 
 import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily, CHECKIN_COINS, dailyCoinsOf } from "./quota.ts";
 
@@ -224,6 +232,26 @@ export function catOf(w: any, adv: boolean): Cat {
 }
 
 type Env = { get(k: string): string | undefined };
+
+// ---------- ANGEL TALK 玩家論壇的內容規則（跟 20261229_warmth_forum.sql 的 warmth_forum__flag／__review 同一份；資料庫是最後一道）----------
+// 直接擋：minor（未成年相關的性或裸露）、sexual（色情、露骨）、hate（仇恨、歧視、叫人去死）
+export function forumCheck(t: string): "minor" | "sexual" | "hate" | null {
+  const s = String(t || "");
+  if (/(戀童|蘿莉控|正太控|兒童色情|兒少色情|幼女|幼交)/i.test(s)) return "minor";
+  if (/(未成年|國中生|高中生|小學生|國小生|小朋友|兒童|蘿莉|正太|幼童|童顏巨乳).{0,12}(裸|胸部|內褲|上床|援交|約炮|做愛|性交|性愛|色色|摸)/i.test(s)) return "minor";
+  if (/(R-?18|十八禁|18禁|NSFW|成人向|限制級|色情|情色|性愛|做愛|性交|性行為|性服務|炮友|砲友|約炮|一夜情|援交|裸照|裸體|全裸|肉文|H文|高H|陰莖|陰道|肉棒|乳頭|自慰|口交|強暴|強姦|迷姦|亂倫)/i.test(s) || /\b(sex|porn|hentai|nude|nsfw)\b/i.test(s)) return "sexual";
+  if (/(支那人|支那豬|黑鬼|死gay|死同性戀|娘炮去死|種族清洗|滅族|殺光他們|全部殺光|希特勒萬歲|納粹萬歲|怎麼不去死|快去死|去死吧|你去自殺|去自殺吧)/i.test(s)) return "hate";
+  return null;
+}
+// 要營運看過才公開（貼文）／不能留（留言）：連結、聯絡方式、一長串數字
+export function forumNeedsReview(t: string): boolean {
+  return /(https?:\/\/|www\.|t\.me\/|\b[a-z0-9-]+\.(com|net|org|cn|cc|io|me|tw|xyz|top|link)\b|加微信|加我微信|加賴|加line|加我line|\bvx[:：]|\bwx[:：]|QQ[號号:：]|\d{8,})/i.test(String(t || ""));
+}
+export const FORUM_MSG: Record<string, string> = {
+  minor: "內容涉及未成年人的性或裸露，餘溫絕對不允許",
+  sexual: "有成人或露骨的字詞；論壇是全年齡的，請改掉再發",
+  hate: "有仇恨、歧視或叫人去死的字詞，請改掉再發",
+};
 
 export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const get = (k: string) => String(env.get(k) ?? "").trim();
@@ -1330,6 +1358,98 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     return await opsDb(req, () => rpc("warmth_chat_ingest", { p_user: who.uid, p_items: items }));
   }
 
+  // ---------- ANGEL TALK 玩家論壇（要先執行 20261229_warmth_forum.sql）----------
+  // 讀（清單、一篇）不用登入；發文、留言、按讚、檢舉、刪除、訊息要登入。資料庫函式只給 service role，這裡驗過登入才把帳號帶進去。
+  // 內容規則：這裡先用 forumCheck() 擋一次、講清楚；資料庫的觸發器是最後一道（同一份規則），頻率限制也在資料庫。
+  async function forumDb(req: Request, run: () => Promise<unknown>) {
+    try { return json(req, 200, await run()); } catch (e) {
+      const m = String((e as Error).message || ""), hit = /FORUM_([A-Z]+):\s*([^"\\]+)/.exec(m);
+      if (hit) {
+        const k = hit[1], st = k === "AUTH" ? 401 : k === "RATE" ? 429 : k === "GONE" || k === "NONE" ? 404 : k === "DUP" ? 409 : 400;
+        return json(req, st, { error: hit[2].trim(), code: "FORUM_" + k });
+      }
+      if (/warmth_forum_posts_img_ck/.test(m)) return json(req, 400, { error: "圖片格式不對或太大", code: "FORUM_IMAGE" });
+      if ((e as any).http === 404 || /PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "玩家論壇還沒開通：要先套用 20261229_warmth_forum.sql（後端部署 → apply），再重新部署 llm", code: "not_ready" });
+      throw e;
+    }
+  }
+  const forumHits = new Map<string, number[]>();
+  function forumBurst(uid: string) {                                   // 同一個帳號每分鐘最多 30 次寫入（真正的發文頻率在資料庫）
+    const now = Date.now(), l = (forumHits.get(uid) || []).filter((t) => t > now - 60_000);
+    if (l.length >= 30) return true;
+    l.push(now); forumHits.set(uid, l); if (forumHits.size > 5000) forumHits.clear();
+    return false;
+  }
+  const FORUM_BOARDS = ["daily", "chars", "help", "create"];
+  const FORUM_REPORTS = ["sexual", "minor", "hate", "harass", "spam", "privacy", "other"];
+  const str = (x: unknown, n: number) => typeof x === "string" ? x.trim().slice(0, n) : "";
+  const idOf = (x: unknown) => { const n = Math.floor(Number(x)); return Number.isFinite(n) && n > 0 ? n : 0; };
+  const okImg = (v: unknown, max: number) => typeof v === "string" && v.length <= max && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(v);
+  function who4forum(b: any) {                                         // 用誰的身分：玩家自己（可匿名）或玩家的角色（標「角色發文」）
+    const kind = b.kind === "character" ? "character" : "player", char = kind === "character" ? str(b.char_name, 24) : "";
+    return { kind, char, anon: !!b.anon, name: b.anon ? "" : str(b.author_name, 24) };
+  }
+  async function forumRead(req: Request, path: string) {
+    const u = new URL(req.url), me = await userOf(req).catch(() => null);
+    if (path === "/forum/list") {
+      const board = u.searchParams.get("board") || "", kind = u.searchParams.get("kind") || "", sort = u.searchParams.get("sort") === "hot" ? "hot" : "new";
+      const mine = u.searchParams.get("mine") === "1";
+      if (mine && !me) return json(req, 401, { error: "要先登入餘溫帳號", code: "FORUM_AUTH" });
+      return await forumDb(req, () => rpc("warmth_forum_list", {
+        p_user: me ? me.uid : null, p_board: FORUM_BOARDS.includes(board) ? board : "", p_kind: kind === "player" || kind === "character" ? kind : "", p_sort: sort,
+        p_q: (u.searchParams.get("q") || "").replace(/[%_\\]/g, "").trim().slice(0, 40), p_mine: mine,
+        p_offset: Math.max(0, Math.min(intOf(u.searchParams.get("offset")), 2000)), p_limit: Math.max(1, Math.min(intOf(u.searchParams.get("limit")) || 20, 50)),
+      }).then((list) => ({ list, signedIn: !!me })));
+    }
+    const id = idOf(u.searchParams.get("id"));
+    if (!id) return json(req, 400, { error: "缺少貼文編號" });
+    return await forumDb(req, () => rpc("warmth_forum_get", { p_user: me ? me.uid : null, p_id: id }).then((r) => r || Promise.reject(new Error("FORUM_GONE: 這篇貼文已經不在了（可能被刪掉或隱藏）"))));
+  }
+  async function forumWrite(req: Request, path: string, who: { uid: string }) {
+    if (path === "/forum/inbox" && req.method === "GET") return await forumDb(req, () => rpc("warmth_forum_inbox", { p_user: who.uid, p_limit: 50 }));
+    if (req.method !== "POST") return json(req, 405, { error: "不支援" });
+    if (forumBurst(who.uid)) return json(req, 429, { error: "太頻繁了，等一下再試", code: "FORUM_RATE" });
+    const b = await req.json().catch(() => ({})) || {};
+    if (path === "/forum/post") {
+      const w = who4forum(b), title = str(b.title, 60), body = str(b.body, 3000), board = FORUM_BOARDS.includes(b.board) ? b.board : "";
+      if (!board) return json(req, 400, { error: "選一個版塊", code: "FORUM_BOARD" });
+      if (!title && !body) return json(req, 400, { error: "先寫點什麼吧", code: "FORUM_EMPTY" });
+      if (w.kind === "character" && !w.char) return json(req, 400, { error: "角色發文要有角色的名字", code: "FORUM_CHAR" });
+      const bad = forumCheck([title, body, w.name, w.char].join(" "));
+      if (bad) return json(req, 400, { error: FORUM_MSG[bad], code: "FORUM_TEXT", why: bad });
+      const image = b.image == null || b.image === "" ? null : b.image, thumb = b.thumb == null || b.thumb === "" ? null : b.thumb;
+      if (image !== null && !okImg(image, 450_000)) return json(req, 400, { error: "圖片格式不對或太大（壓縮後要小於 300KB）", code: "FORUM_IMAGE" });
+      if (thumb !== null && (!image || !okImg(thumb, 80_000))) return json(req, 400, { error: "縮圖格式不對", code: "FORUM_IMAGE" });
+      return await forumDb(req, () => rpc("warmth_forum_post", { p_user: who.uid, p_author_name: w.name, p_anon: w.anon, p_kind: w.kind, p_char_name: w.char, p_board: board, p_title: title, p_body: body, p_image: image, p_thumb: thumb }));
+    }
+    if (path === "/forum/comment") {
+      const w = who4forum(b), post = idOf(b.post), body = str(b.body, 500);
+      if (!post) return json(req, 400, { error: "缺少貼文編號" });
+      if (!body) return json(req, 400, { error: "先寫點什麼吧", code: "FORUM_EMPTY" });
+      if (w.kind === "character" && !w.char) return json(req, 400, { error: "角色留言要有角色的名字", code: "FORUM_CHAR" });
+      const bad = forumCheck([body, w.name, w.char].join(" "));
+      if (bad) return json(req, 400, { error: FORUM_MSG[bad], code: "FORUM_TEXT", why: bad });
+      if (forumNeedsReview(body)) return json(req, 400, { error: "留言不能放連結或聯絡方式", code: "FORUM_LINK" });
+      return await forumDb(req, () => rpc("warmth_forum_comment", { p_user: who.uid, p_post: post, p_author_name: w.name, p_anon: w.anon, p_kind: w.kind, p_char_name: w.char, p_body: body }));
+    }
+    if (path === "/forum/delete") {
+      const post = idOf(b.post), comment = idOf(b.comment);
+      if (!post && !comment) return json(req, 400, { error: "缺少編號" });
+      return await forumDb(req, () => rpc("warmth_forum_delete", { p_user: who.uid, p_post: comment ? null : post, p_comment: comment || null }));
+    }
+    if (path === "/forum/like") {
+      const post = idOf(b.post); if (!post) return json(req, 400, { error: "缺少貼文編號" });
+      return await forumDb(req, () => rpc("warmth_forum_like", { p_user: who.uid, p_post: post, p_on: !!b.on }));
+    }
+    if (path === "/forum/report") {
+      const post = idOf(b.post), comment = idOf(b.comment), kind = String(b.kind || "");
+      if (!post) return json(req, 400, { error: "缺少貼文編號" });
+      if (!FORUM_REPORTS.includes(kind)) return json(req, 400, { error: "選一個檢舉的原因", code: "FORUM_KIND" });
+      return await forumDb(req, () => rpc("warmth_forum_report", { p_user: who.uid, p_post: post, p_comment: comment || null, p_kind: kind, p_reason: str(b.reason, 300) }));
+    }
+    return json(req, 404, { error: "沒有這個路徑" });
+  }
+
   // ---------- 營運後台 ----------
   // 社群角色庫的審核：資料庫丟出「LIB_XXX: 說明」→ 給營運看的話；資料表／函式還沒建 → 503，說要先套遷移
   async function libAdmin(req: Request, run: () => Promise<unknown>) {
@@ -1372,6 +1492,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (path === "/admin/visits") return json(req, 200, await rpc("warmth_admin_visits", { p_days: Number(u.searchParams.get("days")) || 30 }));
       if (path === "/admin/lib") return await libAdmin(req, () => rpc("warmth_admin_lib_list", { p_status: u.searchParams.get("status") || "", p_limit: Number(u.searchParams.get("limit")) || 40 }).then((list) => ({ list })));
       if (path === "/admin/lib/counts") return await libAdmin(req, () => rpc("warmth_admin_lib_counts", {}));
+      if (path === "/admin/forum") { const st = u.searchParams.get("status") || ""; return await forumDb(req, () => rpc("warmth_admin_forum_list", { p_status: ["reported", "hidden", "pending"].includes(st) ? st : "", p_limit: Math.max(1, Math.min(intOf(u.searchParams.get("limit")) || 60, 200)) }).then((list) => ({ list }))); }
+      if (path === "/admin/forum/counts") return await forumDb(req, () => rpc("warmth_admin_forum_counts", {}));
+      if (path === "/admin/forum/image") return await forumDb(req, () => rpc("warmth_admin_forum_image", { p_id: intOf(u.searchParams.get("id")) }));
       return json(req, 404, { error: "沒有這個管理功能" });
     }
     if (req.method !== "POST") return json(req, 405, { error: "不支援" });
@@ -1380,6 +1503,12 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const action = String(b.action || "");
       if (!["approve", "reject", "hide"].includes(action)) return json(req, 400, { error: "action 只能是 approve、reject、hide" });
       return await libAdmin(req, () => rpc("warmth_admin_lib_review", { p_id: String(b.id || ""), p_action: action, p_reason: String(b.reason || "").slice(0, 300), p_version: Number.isInteger(b.version) ? b.version : null }));
+    }
+    if (path === "/admin/forum/review") {
+      const type = String(b.type || ""), action = String(b.action || "");
+      if (!["post", "comment"].includes(type)) return json(req, 400, { error: "type 只能是 post、comment" });
+      if (!["restore", "hide", "delete"].includes(action)) return json(req, 400, { error: "action 只能是 restore、hide、delete" });
+      return await forumDb(req, () => rpc("warmth_admin_forum_review", { p_type: type, p_id: intOf(b.id), p_action: action, p_reason: String(b.reason || "").slice(0, 300) }));
     }
     if (path === "/admin/gifts") {
       const target = String(b.target || ""), f = b.filter && typeof b.filter === "object" ? b.filter : {};
@@ -1561,12 +1690,17 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "GET" && path === "/notices") return json(req, 200, { list: await noticesPublic().catch(() => []) }, { "Cache-Control": "public, max-age=60" });
       if (req.method === "GET" && path === "/pay/tip") { const t = await tipConfOn(); return json(req, 200, { alipay: t && t.alipay || null, wechat: t && t.wechat || null, name: t && t.name || "", wechatCode: t && t.wechat ? null : tipWxCode() || null }, { "Cache-Control": "public, max-age=300" }); }
       if (req.method === "POST" && path === "/hit") return await hit(req);
+      if (req.method === "GET" && (path === "/forum/list" || path === "/forum/get" || path === "/forum/post")) {
+        if (!sbUrl() || !service()) return json(req, 503, { error: "後端缺少 Supabase 設定", code: "not_ready" });
+        return await forumRead(req, path);
+      }
       if (path.startsWith("/admin/")) {
         if (!admin(req)) return json(req, 403, { error: "管理員代碼不對" });
         return await adminRoute(req, path);
       }
 
       const who = await userOf(req);
+      if (!who && path.startsWith("/forum/")) return json(req, 401, { error: "要先登入餘溫帳號（設定 → 帳號與身分）", code: "FORUM_AUTH" });
       if (!who) return oaiErr(req, 401, "auth", "要先登入餘溫，才能用餘溫官方的對話服務");
       if (!sbUrl() || !service()) return oaiErr(req, 503, "not_ready", "後端缺少 Supabase 設定");
       if (req.method === "POST" && path === "/v1/chat/completions") return await chat(req, who);
@@ -1593,6 +1727,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "GET" && path === "/gifts") return await opsDb(req, () => rpc("warmth_gifts_for", { p_user: who.uid }).then((list) => ({ list })));
       if (req.method === "POST" && path === "/gifts/claim") { const b = await req.json().catch(() => ({})); return await opsDb(req, () => rpc("warmth_gift_claim", { p_user: who.uid, p_gift: intOf(b.id) })); }
       if (req.method === "GET" && path === "/feedback") return await myFeedback(req, who);
+      if (path.startsWith("/forum/")) return await forumWrite(req, path, who);
       return json(req, 404, { error: "沒有這個路徑" });
     } catch (e: any) {
       console.error("[llm] failed:", e && e.message);

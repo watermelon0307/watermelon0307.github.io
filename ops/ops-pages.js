@@ -17,7 +17,7 @@
     { id: 'chars', n: '角色管理中心', p: [['officials', '官方角色'], ['ugc', '自創角色'], ['lib', '角色審核'], ['voices', '聲音庫']] },
     { id: 'mem', n: '記憶與任務', p: [['memory', '記憶系統'], ['sched', '背景排程'], ['proactive', '主動訊息'], ['queue', '任務佇列']] },
     { id: 'fin', n: '財務中心', p: [['coins', '虹幣'], ['plans', '會員訂閱'], ['money', '訂單'], ['refund', '退款'], ['creator', '創作者分潤']] },
-    { id: 'social', n: '社交管理', p: [['angel', 'ANGEL.NET'], ['posts', '貼文'], ['comments', '留言'], ['reports', '舉報'], ['trends', '熱搜']] },
+    { id: 'social', n: '社交管理', p: [['forum', '論壇審核'], ['angel', 'ANGEL.NET'], ['posts', '貼文'], ['comments', '留言'], ['reports', '舉報'], ['trends', '熱搜']] },
     { id: 'apps', n: '應用管理', p: [['wos', 'WARMTH OS'], ['games', '小遊戲'], ['neon', '新霓市'], ['store', '應用商店']] },
     { id: 'assets', n: '內容與素材', p: [['themes', '主題'], ['outfits', '服裝'], ['furniture', '家具'], ['sfx', '音效'], ['brushes', '筆刷'], ['eventart', '活動素材']] },
     { id: 'mkt', n: '營銷中心', p: [['codes', '兌換碼'], ['welcome', '新手禮'], ['checkin', '簽到'], ['events', '活動'], ['gift', '贈送'], ['notice', '公告']] },
@@ -30,7 +30,7 @@
   // 整頁都還沒接上後端的（左邊欄標「規劃中」）
   var PLANNED = ['ulist', 'ban', 'prompts', 'memory', 'sched', 'proactive', 'queue', 'angel', 'posts', 'comments', 'trends', 'wos', 'games', 'neon', 'store', 'outfits', 'sfx', 'eventart', 'codes', 'checkin', 'events', 'tickets', 'ideas', 'skills', 'sandbox', 'backup'];
   // 原本的分區換了位置：頁面標題（左邊欄用短的名字）
-  var TITLE = { home: '數據總覽', visits: '訪客分析', chat: '即時監控 · 聊天', tools: '成本分析 · 試算工具', people: '帳號管理', money: '訂單 · 收款', gift: '贈送', notice: '公告', feedback: '問題回報', lib: '角色審核' };
+  var TITLE = { home: '數據總覽', visits: '訪客分析', chat: '即時監控 · 聊天', tools: '成本分析 · 試算工具', people: '帳號管理', money: '訂單 · 收款', gift: '贈送', notice: '公告', feedback: '問題回報', lib: '角色審核', forum: '論壇審核 · ANGEL TALK' };
   var INTRO = {
     report: '把訪客與已確認的收入排成每天一列，可以下載成表格檔。數字都是後台讀得到的真實資料；讀不到的那一格會寫出來，不會補 0。',
     perm: '各會員等級每天能用多少：直接讀後端正在用的等級表（跟使用者在商城看到的同一份）。',
@@ -44,7 +44,7 @@
     plans: '各會員等級的價格與每天額度（後端正在用的），以及現在各等級的有效會員人數。',
     refund: '退款與取消的訂單。',
     creator: '創作者商城的成交、手續費率與分潤試算。',
-    reports: '使用者的檢舉都在這裡集合：角色庫被檢舉的角色、被檢舉的對話。',
+    reports: '使用者的檢舉都在這裡集合：角色庫被檢舉的角色、ANGEL TALK 論壇被檢舉的貼文與留言、被檢舉的對話。',
     themes: '商城裡的桌面主題（後端正在賣的清單）。', furniture: '商城裡的 3D 家具套裝（後端正在賣的清單）。', brushes: '商城裡的繪畫筆刷（後端正在賣的清單）。',
     welcome: '新帳號第一次登入可以領的見面禮：讀後端正在用的設定。',
     mcp: '餘溫的 MCP 服務（讓外部的 AI 工具連進餘溫）。',
@@ -427,15 +427,18 @@
   R.reports = function () {
     box.innerHTML = head('reports') + pending('pgrpt', '檢舉數量讀取中');
     var c = X.D.lib.v;
-    X.api('/admin/chats/counts').then(function (cc) { return cc; }, function (e) { return { err: e }; }).then(function (cc) {
+    var tryApi = function (p) { return X.api(p).then(function (v) { return v; }, function (e) { return { err: e }; }); };
+    Promise.all([tryApi('/admin/chats/counts'), tryApi('/admin/forum/counts')]).then(function (rr) {
+      var cc = rr[0], fc = rr[1];
       if (!alive('reports')) return;
       var rows = [
         ['角色庫被檢舉的角色', c ? c.reported || 0 : null, X.D.lib.err, 'lib', '3 位不同玩家檢舉會先自動下架'],
+        ['論壇被檢舉的貼文與留言', fc.err ? null : fc.reported || 0, fc.err, 'forum', 'ANGEL TALK：3 位不同玩家檢舉會先自動隱藏'],
         ['被檢舉的對話', cc.err ? null : cc.reported || 0, cc.err, 'chat', '使用者檢舉自己的一段對話']
       ];
       fill('pgrpt', '<ul class="op-todo">' + rows.map(function (r) {
-        return '<li><button type="button" data-o="goto" data-t="' + r[3] + '"' + (r[3] === 'lib' ? ' data-l="reported"' : '') + '><i>' + (r[1] == null ? '?' : r[1]) + '</i><span><b>' + r[0] + '</b><small>' + (r[1] == null ? '讀不到' + (r[2] ? '（' + UI().explain(r[2]).title + '）' : '') : r[4]) + '</small></span><em>去看 →</em></button></li>';
-      }).join('') + '</ul>' + soon('ANGEL.NET 貼文與留言的舉報：還沒有（內容沒有存到後端）'));
+        return '<li><button type="button" data-o="goto" data-t="' + r[3] + '"' + (r[3] === 'lib' ? ' data-l="reported"' : '') + (r[3] === 'forum' ? ' data-f="reported"' : '') + '><i>' + (r[1] == null ? '?' : r[1]) + '</i><span><b>' + r[0] + '</b><small>' + (r[1] == null ? '讀不到' + (r[2] ? '（' + UI().explain(r[2]).title + '）' : '') : r[4]) + '</small></span><em>去看 →</em></button></li>';
+      }).join('') + '</ul>' + soon('ANGEL.NET（裝置上的社群）貼文與留言的舉報：還沒有（內容沒有存到後端）。ANGEL TALK 玩家論壇的檢舉在「論壇審核」'));
     });
   };
 
