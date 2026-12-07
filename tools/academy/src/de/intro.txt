@@ -1,0 +1,70 @@
+// 德文入門：字母、變母音、ß、常見字母組合與發音規則
+
+# ALPHA
+a | aː、a | 像注音「ㄚ」。長音要拉長（Name），短音短促（Mann）。 | der Name | 名字
+e | eː、ɛ、ə | 長音 eː 嘴角往兩邊拉，像「ㄟ」但不滑向「ㄧ」（lesen）；短音 ɛ 像「ㄝ」（Bett）；非重音字尾的 e 唸很輕的 ə（bitte）。 | lesen | 閱讀
+i | iː、ɪ | 長音像注音「ㄧ」（Kino）；短音嘴巴放鬆、短促，像英文 sit 的 i（Kind）。 | das Kind | 小孩
+o | oː、ɔ | 長音嘴唇圓而緊，像「ㄛ」但不滑動（Brot）；短音嘴巴張得比較開（kommen）。 | das Brot | 麵包
+u | uː、ʊ | 長音像注音「ㄨ」（gut）；短音比較鬆、比較短（Mutter）。 | gut | 好的
+ä | ɛː、ɛ | a 的變母音，嘴巴張開像「ㄝ」。長音如 Käse，短音如 Männer。 | der Käse | 起司
+ö | øː、œ | o 的變母音。舌頭擺在「ㄝ」的位置不動，嘴唇圓起來像要說「ㄛ」。中文沒有這個音，要多練。 | schön | 漂亮的
+ü | yː、ʏ | u 的變母音，就是注音的「ㄩ」（「魚」的韻母）。長音如 Tür，短音如 fünf。 | die Tür | 門
+ß | s | 叫做 Eszett 或 scharfes S，永遠唸清音 s，不是字母 B。只出現在長母音和雙母音後面。 | die Straße | 街道
+ei、ai | aɪ̯ | 唸成「ㄞ」。看到 ei 不要唸成「ㄟ」。 | mein | 我的
+ie | iː | 唸成長音「ㄧ」，後面的 e 不發音。 | die Liebe | 愛
+eu、äu | ɔʏ̯ | 唸成「ㄛ」滑到「ㄧ」，像英文 boy 的 oy。 | heute | 今天
+au | aʊ̯ | 唸成「ㄠ」。 | das Haus | 房子
+ch（ich-Laut） | ç | 在 i、e、ä、ö、ü、ei、eu 和子音後面。舌面抬高靠近上顎送氣，像只發「ㄒ」的氣音，嘴角向兩邊拉。 | ich | 我
+ch（ach-Laut） | x | 在 a、o、u、au 後面。舌根靠近軟顎摩擦，像用力的「ㄏ」。 | das Buch | 書
+sch | ʃ | 像英文的 sh，嘴唇圓起往前突；接近「ㄕ」但舌頭不捲。 | die Schule | 學校
+sp、st | ʃp、ʃt | 在字首或字幹開頭時，s 要唸成 sch 的音。在字的中間或字尾仍照字面唸（Fenster、ist）。 | spielen | 玩
+z、tz | ts | 像注音「ㄘ」，不是英文的 z。 | die Zeit | 時間
+w | v | 像英文的 v：上齒輕碰下唇並振動聲帶，不是英文的 w。 | das Wasser | 水
+v | f、v | 德語本來的字唸 f（Vater、viel、vor）；外來字多唸 v（Vase、Universität）。 | der Vater | 父親
+r | ʁ、ɐ | 母音前的 r 是喉嚨深處的摩擦音，像輕輕漱口。字尾的 -er 和長母音後面的 r 弱化成輕輕的「ㄚ」（Mutter、Uhr）。 | rot | 紅色的
+s | z、s | 母音前面的 s 唸濁音 z（Sonne、lesen）；字尾或子音前面唸清音 s（Haus、ist）。ss 永遠唸清音 s。 | die Sonne | 太陽
+j | j | 像英文 yes 的 y，也就是「ㄧ」當聲母的音，不是英文的 j。 | ja | 是
+h | h | 字首唸 h（Haus）。在母音後面不發音，只表示前面的母音是長音（gehen、Uhr）。 | die Uhr | 時鐘
+字尾的 b、d、g | p、t、k | 在字尾或音節尾的濁子音要唸成清音：b→p、d→t、g→k，拼寫不變。 | der Tag | 天
+-ig | ɪç | 字尾 -ig 唸成 ich 的音；後面再加母音字尾時恢復成 g（billige）。 | zwanzig | 二十
+pf | pf | p 和 f 緊接著一起唸：先閉唇，再讓上齒碰下唇送氣。 | der Apfel | 蘋果
+qu | kv | 唸成 k 加 v，不是英文的 kw。 | die Qualität | 品質
+ng | ŋ | 像「ㄥ」結尾的鼻音，後面不要多唸一個 g。 | singen | 唱歌
+tsch | tʃ | 像英文 chair 的 ch。 | Deutsch | 德語
+chs | ks | 同一個字幹裡的 chs 唸成 ks。 | sechs | 六
+ck | k | 唸 k，前面的母音一定是短音。 | der Rock | 裙子
+aa、ee、oo | aː、eː、oː | 雙寫的母音是長音，只唸一個長母音，不要唸兩次。 | der Tee | 茶
+y | yː、ʏ | 多出現在外來字，唸成 ü（ㄩ）。 | typisch | 典型的
+-tion | tsi̯oːn | t 唸成 ts，整個字尾聽起來像「ㄘㄧㄛㄣ」，重音落在這個音節。 | die Information | 資訊
+
+# GRAMMAR
+G | 長母音與短母音 | 母音的長短會改變字義。長音的線索：母音後面只有一個子音（Tag）、母音後面有不發音的 h（Sohn）、雙寫母音（Tee）、ie（Liebe）。短音的線索：母音後面有雙寫子音或兩個以上的子音（Bett、kommen），以及 ck、tz 前面。 | der Staat – die Stadt | 國家（a 是長音）－城市（a 是短音）
+Q | 下列哪一個字的母音是短音？ | Tag | Sohn | Bett | Tee | C | Bett 的 e 後面是雙寫子音 tt，所以是短音。Tag（後面一個子音）、Sohn（母音＋h）、Tee（雙寫母音）都是長音。
+Q | 下列哪一個字的 i 唸長音 [iː]？ | bitte | Kind | Tisch | Liebe | D | ie 一定是長音。bitte、Kind、Tisch 的 i 後面都有兩個子音字母，是短音。
+G | 字尾清化（Auslautverhärtung） | b、d、g 在字尾或音節尾要唸成清音 p、t、k，但拼寫不變。加上母音字尾之後，子音不在字尾了，就恢復濁音：Tag [taːk] → Tage [ˈtaːɡə]。 | der Hund – die Hunde | 狗（字尾唸 t）－狗的複數（d 唸 d）
+Q | Hund（狗）字尾的 d 實際上唸成哪個音？ | [t] | [d] | [n] | 不發音 | A | 字尾的 d 要清化，唸成 [t]，所以 Hund 唸 [hʊnt]。
+Q | 下列哪一個字裡的 g 唸成 [k]？ | gut | Tage | sagen | Tag | D | Tag 的 g 在字尾，清化成 [k]。gut、Tage、sagen 的 g 都在母音前面，維持濁音 [ɡ]。
+G | ch 的兩種唸法 | ch 在 a、o、u、au 後面唸 ach-Laut [x]（Buch、Nacht）。在其他母音（i、e、ä、ö、ü、ei、eu）和子音後面，以及字尾 -chen 裡，唸 ich-Laut [ç]（ich、Milch、Mädchen）。同一個字的單複數可能不同：Buch [x] → Bücher [ç]。 | ich – auch | 我（ç）－也（x）
+Q | 下列哪一個字的 ch 唸 ach-Laut [x]？ | ich | Nacht | Milch | Mädchen | B | Nacht 的 ch 在 a 後面，唸 [x]。ich（i 後面）、Milch（子音 l 後面）、Mädchen（-chen）都唸 [ç]。
+Q | München 的 ch 怎麼唸？ | [x] | [k] | [ç] | [ʃ] | C | ch 在子音 n 後面，唸 ich-Laut [ç]。[x] 只出現在 a、o、u、au 後面。
+G | 字首的 sp 和 st | sp、st 在字首或字幹開頭（包括前綴後面，如 verstehen、aufstehen）唸 [ʃp]、[ʃt]。在字的中間或結尾則照字面唸 [sp]、[st]（Fenster、Post、ist）。 | die Straße – das Fenster | 街道（唸 ʃt）－窗戶（唸 st）
+Q | 下列哪一個字的 st 唸成 [ʃt]？ | Fenster | Post | Stadt | ist | C | Stadt 的 st 在字首，唸 [ʃt]。Fenster、Post、ist 的 st 在字中或字尾，唸 [st]。
+Q | spielen 的開頭怎麼唸？ | [sp] | [ʃp] | [zp] | [ʃ] | B | 字首的 sp 唸 [ʃp]，s 要發成 sch 的音，p 仍然要唸出來。
+G | ei 和 ie 不要弄混 | ei 唸 [aɪ̯]（ㄞ），ie 唸長音 [iː]（ㄧ）。記法：看第二個字母的英文名稱——ei 的第二個字母是 i（唸「ㄞ」），ie 的第二個字母是 e（唸「ㄧ」）。 | der Wein – Wien | 葡萄酒－維也納
+Q | Wien（維也納）怎麼唸？ | [viːn] | [vaɪ̯n] | [veːn] | [vɔʏ̯n] | A | ie 唸長音 [iː]，w 唸 [v]，所以是 [viːn]。[vaɪ̯n] 是 Wein（葡萄酒）。
+Q | 下列哪一個字含有 [aɪ̯] 的音？ | Bier | Brief | Spiel | Wein | D | Wein 的 ei 唸 [aɪ̯]。Bier、Brief、Spiel 都是 ie，唸長音 [iː]。
+G | s、ss、ß 的發音與拼寫 | 母音前的單一個 s 唸濁音 [z]（Sonne、Rose）。ss 和 ß 都唸清音 [s]：短母音後面寫 ss（Wasser、muss），長母音和雙母音後面寫 ß（Straße、heißen、groß）。ß 不會出現在字首。 | der Fluss – der Fuß | 河流（u 是短音）－腳（u 是長音）
+Q | 依照德國的標準拼字，下列哪一個字拼對了？ | der Fluß | heissen | die Strasse | der Fuß | D | Fuß 的 u 是長音，所以用 ß。Fluss 的 u 是短音要寫 ss；heißen 在雙母音後面、Straße 在長母音後面，都要寫 ß。
+Q | Sonne 開頭的 s 怎麼唸？ | [s] | [z] | [ʃ] | [ts] | B | 母音前面的單一個 s 唸濁音 [z]。[ʃ] 是 sch 或字首 sp、st 裡的音，[ts] 是字母 z 的音。
+G | w、v、f 的發音 | w 唸 [v]（Wasser、wo）。f 唸 [f]。v 在德語本來的字裡唸 [f]（Vater、viel、vier、von），在外來字裡多唸 [v]（Vase、November、Universität）。 | viel Wasser | 很多水
+Q | Wasser 的 w 怎麼唸？ | 像英文的 w | [f] | [v] | 不發音 | C | 德語的 w 唸 [v]，上齒要碰下唇，不是英文圓唇的 w。
+Q | 下列哪一個字的 v 唸 [f]？ | Vase | Vater | Universität | November | B | Vater 是德語本來的字，v 唸 [f]。Vase、Universität、November 是外來字，v 唸 [v]。
+G | z 的發音 | z 永遠唸 [ts]，像注音「ㄘ」，不論在字首、字中或字尾（Zeit、tanzen、kurz），tz 也唸 [ts]。英文 z 的音 [z] 在德語是用母音前的 s 來拼。 | zehn Katzen | 十隻貓
+Q | Zeit 開頭的音是？ | [z] | [s] | [ts] | [ʃ] | C | 德語的 z 唸 [ts]。[z] 是母音前 s 的音，不是 z。
+Q | 下列哪一個字的開頭唸 [z]？ | Zug | sehr | Schule | Stadt | B | sehr 的 s 在母音前，唸 [z]。Zug 唸 [ts]，Schule 唸 [ʃ]，Stadt 唸 [ʃt]。
+G | 名詞一律大寫 | 德語所有的名詞，不論在句子的哪個位置，第一個字母都要大寫。句首的字和禮貌稱呼 Sie、Ihr 也要大寫；ich 在句子中間不大寫，動詞和形容詞也不大寫。 | Ich habe einen Hund und eine Katze. | 我有一隻狗和一隻貓。
+Q | 下列哪一句的大小寫正確？ | ich habe einen Hund. | Ich habe einen hund. | Ich habe einen Hund. | Ich Habe einen Hund. | C | 句首的 Ich 和名詞 Hund 要大寫，動詞 habe 不大寫。
+Q | 下列哪一句的大小寫正確？ | Das Kind trinkt Milch. | Das kind trinkt Milch. | Das Kind Trinkt Milch. | Das Kind trinkt milch. | A | Kind 和 Milch 都是名詞，要大寫；動詞 trinkt 小寫。
+G | 重音的位置 | 德語本來的字，重音大多在第一個音節（Arbeit、Mutter）。前綴 be-、ge-、er-、ver-、zer-、ent- 不重讀，重音在字幹上（verstehen、bezahlen）；可分離的前綴（auf-、an-、ein-）則要重讀（aufstehen）。-ieren 結尾的動詞和 -tion 結尾的名詞，重音在這些字尾上（studieren、Information）。 | verstehen – aufstehen | 理解（重音在 ste）－起床（重音在 auf）
+Q | verstehen 的重音在哪個音節？ | ver | hen | 三個音節一樣重 | ste | D | ver- 是不重讀的前綴，重音落在字幹 ste 上。
+Q | studieren 的重音在哪個音節？ | die | stu | ren | 沒有重音 | A | -ieren 結尾的動詞，重音在 ie 這個音節：stu-DIE-ren。

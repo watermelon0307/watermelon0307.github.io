@@ -1,0 +1,187 @@
+// B1・獨立
+# VOCAB
+// 工作
+un emploi | ɑ̃plwa | 名 | 工作、職位 | Elle cherche un [emploi] dans le tourisme. | 她在找觀光業的工作。 | 工作
+le métier | metje | 名 | 職業、行業 | Infirmier, c'est un [métier] difficile mais utile. | 護理師是一個辛苦但有意義的職業。 | 工作
+une entreprise | ɑ̃tʁəpʁiz | 名 | 公司、企業 | Mon frère travaille pour une [entreprise] japonaise. | 我哥哥在一家日本公司工作。 | 工作
+le collègue | kɔlɛɡ | 名 | 同事 | Je déjeune souvent avec mes [collègues]. | 我常和同事一起吃午餐。 | 工作
+la réunion | ʁeynjɔ̃ | 名 | 會議 | La [réunion] a duré plus de deux heures. | 會議開了兩個多小時。 | 工作
+le salaire | salɛʁ | 名 | 薪水 | Il a demandé une augmentation de [salaire]. | 他要求加薪。 | 工作
+un entretien | ɑ̃tʁətjɛ̃ | 名 | 面試、面談 | J'ai un [entretien] d'embauche lundi matin. | 我星期一早上有一場工作面試。 | 工作
+embaucher | ɑ̃boʃe | 動 | 僱用 | L'entreprise va [embaucher] dix personnes cette année. | 公司今年要僱用十個人。 | 工作
+le chômage | ʃomaʒ | 名 | 失業 | Il est au [chômage] depuis six mois. | 他已經失業六個月了。 | 工作
+le stage | staʒ | 名 | 實習 | J'ai fait un [stage] de trois mois dans une banque. | 我在一家銀行實習了三個月。 | 工作
+une expérience | ɛkspeʁjɑ̃s | 名 | 經驗 | Elle a cinq ans d'[expérience] dans la vente. | 她有五年的銷售經驗。 | 工作
+// 健康
+la santé | sɑ̃te | 名 | 健康 | Le sport est bon pour la [santé]. | 運動有益健康。 | 健康
+la douleur | dulœʁ | 名 | 疼痛 | Ce médicament calme la [douleur]. | 這種藥可以止痛。 | 健康
+la fièvre | fjɛvʁ | 名 | 發燒 | L'enfant a de la [fièvre] depuis hier soir. | 這個孩子從昨天晚上開始發燒。 | 健康
+tousser | tuse | 動 | 咳嗽 | Il [tousse] beaucoup, surtout la nuit. | 他咳得很厲害，尤其是晚上。 | 健康
+une ordonnance | ɔʁdɔnɑ̃s | 名 | 處方箋 | Le médecin m'a donné une [ordonnance]. | 醫生開了一張處方箋給我。 | 健康
+guérir | ɡeʁiʁ | 動 | 痊癒、治好 | Avec du repos, vous allez [guérir] rapidement. | 只要多休息，您很快就會好起來。 | 健康
+le rendez-vous | ʁɑ̃devu | 名 | 約會、預約 | J'ai un [rendez-vous] chez le dentiste à trois heures. | 我三點跟牙醫有約。 | 健康
+se sentir | sə sɑ̃tiʁ | 動 | 覺得、感覺 | Je ne [me sens] pas très bien aujourd'hui. | 我今天覺得不太舒服。 | 健康
+se reposer | sə ʁəpoze | 動 | 休息 | Tu devrais [te reposer] quelques jours. | 你應該休息幾天。 | 健康
+un hôpital | opital | 名 | 醫院 | Sa grand-mère est à l'[hôpital] depuis lundi. | 他的奶奶從星期一開始住院。 | 健康
+une habitude | abityd | 名 | 習慣 | J'ai l'[habitude] de marcher une heure par jour. | 我習慣每天走路一個小時。 | 健康
+// 意見
+un avis | avi | 名 | 意見、看法 | À mon [avis], ce projet est trop cher. | 依我看，這個計畫太貴了。 | 意見
+penser | pɑ̃se | 動 | 想、認為 | Qu'est-ce que tu [penses] de ce film ? | 你覺得這部電影怎麼樣？ | 意見
+croire | kʁwaʁ | 動 | 相信、認為 | Je [crois] qu'il a raison. | 我認為他是對的。 | 意見
+proposer | pʁɔpoze | 動 | 提議 | Je [propose] de reporter la réunion à jeudi. | 我提議把會議延到星期四。 | 意見
+convaincre | kɔ̃vɛ̃kʁ | 動 | 說服 | Elle a réussi à [convaincre] ses parents. | 她成功說服了她的父母。 | 意見
+la raison | ʁɛzɔ̃ | 名 | 理由、原因 | Pour quelle [raison] veux-tu changer de travail ? | 你為了什麼理由想換工作？ | 意見
+le choix | ʃwa | 名 | 選擇 | Tu as fait le bon [choix]. | 你做了正確的選擇。 | 意見
+décider | deside | 動 | 決定 | Nous avons [décidé] de partir plus tôt. | 我們決定早一點出發。 | 意見
+un avantage | avɑ̃taʒ | 名 | 優點、好處 | Habiter en ville a beaucoup d'[avantages]. | 住在城市有很多好處。 | 意見
+un inconvénient | ɛ̃kɔ̃venjɑ̃ | 名 | 缺點、壞處 | Le seul [inconvénient] de cet appartement, c'est le bruit. | 這間公寓唯一的缺點就是吵。 | 意見
+pourtant | puʁtɑ̃ | 副 | 然而、可是 | Il est fatigué ; [pourtant], il continue à travailler. | 他很累，可是他還是繼續工作。 | 意見
+// 情感
+heureux | øʁø | 形 | 幸福的、快樂的 | Elle est [heureuse] de revoir ses amis. | 她很高興能再見到朋友。 | 情感
+triste | tʁist | 形 | 難過的 | Il était [triste] de quitter sa ville. | 離開他的城市讓他很難過。 | 情感
+inquiet | ɛ̃kjɛ | 形 | 擔心的 | Je suis [inquiet] pour mon examen. | 我很擔心我的考試。 | 情感
+la peur | pœʁ | 名 | 害怕 | Mon petit frère a [peur] du noir. | 我弟弟怕黑。 | 情感
+la colère | kɔlɛʁ | 名 | 憤怒 | Elle était en [colère] contre son frère. | 她當時在生她哥哥的氣。 | 情感
+fier | fjɛʁ | 形 | 驕傲的 | Ses parents sont [fiers] de lui. | 他的父母以他為榮。 | 情感
+déçu | desy | 形 | 失望的 | J'ai été [déçu] par la fin du film. | 電影的結局讓我很失望。 | 情感
+s'ennuyer | sɑ̃nɥije | 動 | 覺得無聊 | Les enfants [s'ennuient] quand il pleut. | 下雨的時候孩子們覺得很無聊。 | 情感
+espérer | ɛspeʁe | 動 | 希望 | J'[espère] que tu viendras à ma fête. | 我希望你會來我的派對。 | 情感
+regretter | ʁəɡʁete | 動 | 後悔、遺憾 | Je [regrette] de ne pas avoir appris le piano. | 我後悔沒有學鋼琴。 | 情感
+la confiance | kɔ̃fjɑ̃s | 名 | 信任、信心 | J'ai [confiance] en toi. | 我信任你。 | 情感
+// 教育
+un examen | ɛɡzamɛ̃ | 名 | 考試 | J'ai un [examen] de maths vendredi. | 我星期五有數學考試。 | 教育
+réussir | ʁeysiʁ | 動 | 成功、通過 | Elle a [réussi] son examen de conduite. | 她通過了駕照考試。 | 教育
+échouer | eʃwe | 動 | 失敗、沒通過 | Il a [échoué] à l'examen, mais il va le repasser. | 他考試沒過，但是他會重考。 | 教育
+la note | nɔt | 名 | 分數、筆記 | J'ai eu une bonne [note] en français. | 我的法文拿到好成績。 | 教育
+le diplôme | diplom | 名 | 文憑、學位 | Elle a obtenu son [diplôme] l'année dernière. | 她去年拿到了文憑。 | 教育
+s'inscrire | sɛ̃skʁiʁ | 動 | 報名、註冊 | Je vais [m'inscrire] à un cours de yoga. | 我要去報名瑜伽課。 | 教育
+réviser | ʁevize | 動 | 複習 | Je dois [réviser] toute la soirée. | 我整個晚上都得複習功課。 | 教育
+une université | ynivɛʁsite | 名 | 大學 | Il étudie le droit à l'[université] de Bordeaux. | 他在波爾多大學讀法律。 | 教育
+// 媒體科技
+le journal | ʒuʁnal | 名 | 報紙、新聞節目 | Mon grand-père lit le [journal] tous les matins. | 我爺爺每天早上看報紙。 | 媒體科技
+un article | aʁtikl | 名 | 文章 | J'ai lu un [article] intéressant sur le climat. | 我讀了一篇關於氣候的有趣文章。 | 媒體科技
+une émission | emisjɔ̃ | 名 | 節目 | C'est mon [émission] de radio préférée. | 這是我最喜歡的廣播節目。 | 媒體科技
+la publicité | pyblisite | 名 | 廣告 | Il y a trop de [publicité] sur ce site. | 這個網站的廣告太多了。 | 媒體科技
+le réseau | ʁezo | 名 | 網路、人脈 | Elle passe trop de temps sur les [réseaux] sociaux. | 她花太多時間在社群網站上。 | 媒體科技
+télécharger | teleʃaʁʒe | 動 | 下載 | Tu peux [télécharger] cette application gratuitement. | 你可以免費下載這個應用程式。 | 媒體科技
+un écran | ekʁɑ̃ | 名 | 螢幕 | Les enfants passent trop de temps devant les [écrans]. | 孩子們花太多時間看螢幕。 | 媒體科技
+le logiciel | lɔʒisjɛl | 名 | 軟體 | Ce [logiciel] est facile à utiliser. | 這個軟體很容易使用。 | 媒體科技
+le mot de passe | mo də pas | 名 | 密碼 | J'ai encore oublié mon [mot de passe]. | 我又忘記密碼了。 | 媒體科技
+se connecter | sə kɔnɛkte | 動 | 連線、登入 | Je n'arrive pas à [me connecter] à Internet. | 我連不上網路。 | 媒體科技
+// 環境
+un environnement | ɑ̃viʁɔnmɑ̃ | 名 | 環境 | Les jeunes s'intéressent beaucoup à l'[environnement]. | 年輕人很關心環境。 | 環境
+la pollution | pɔlysjɔ̃ | 名 | 污染 | La [pollution] de l'air est un problème dans les grandes villes. | 空氣污染是大城市的一個問題。 | 環境
+le déchet | deʃɛ | 名 | 垃圾、廢棄物 | Nous trions nos [déchets] à la maison. | 我們在家做垃圾分類。 | 環境
+recycler | ʁəsikle | 動 | 回收 | On peut [recycler] le papier et le verre. | 紙和玻璃可以回收。 | 環境
+protéger | pʁɔteʒe | 動 | 保護 | Cette association [protège] les animaux. | 這個協會保護動物。 | 環境
+la planète | planɛt | 名 | 地球、行星 | Nous n'avons qu'une seule [planète]. | 我們只有一個地球。 | 環境
+gaspiller | ɡaspije | 動 | 浪費 | Il ne faut pas [gaspiller] l'eau. | 不可以浪費水。 | 環境
+économiser | ekɔnɔmize | 動 | 節省、存錢 | J'[économise] de l'argent pour mon voyage. | 我為了旅行在存錢。 | 環境
+// 住房
+le loyer | lwaje | 名 | 房租 | Le [loyer] est de huit cents euros par mois. | 房租是每個月八百歐元。 | 住房
+le propriétaire | pʁɔpʁijetɛʁ | 名 | 房東、所有人 | Le [propriétaire] habite au premier étage. | 房東住在二樓。 | 住房
+déménager | demenaʒe | 動 | 搬家 | Nous allons [déménager] le mois prochain. | 我們下個月要搬家。 | 住房
+le quartier | kaʁtje | 名 | 街區、社區 | C'est un [quartier] calme et agréable. | 這是一個安靜又舒適的社區。 | 住房
+le voisin | vwazɛ̃ | 名 | 鄰居 | Mon [voisin] fait du bruit le soir. | 我的鄰居晚上很吵。 | 住房
+un immeuble | imœbl | 名 | 大樓 | Il n'y a pas d'ascenseur dans cet [immeuble]. | 這棟大樓沒有電梯。 | 住房
+un étage | etaʒ | 名 | 樓層 | Mon bureau est au troisième [étage]. | 我的辦公室在四樓。 | 住房
+louer | lwe | 動 | 租 | Ils veulent [louer] un appartement plus grand. | 他們想租一間大一點的公寓。 | 住房
+// 人際與經驗
+rencontrer | ʁɑ̃kɔ̃tʁe | 動 | 遇見、認識 | J'ai [rencontré] ma femme à l'université. | 我是在大學認識我太太的。 | 人際與經驗
+se disputer | sə dispyte | 動 | 吵架 | Mes voisins [se disputent] souvent. | 我的鄰居常常吵架。 | 人際與經驗
+s'entendre | sɑ̃tɑ̃dʁ | 動 | 相處（融洽） | Je [m'entends] bien avec mes collègues. | 我和同事相處得很好。 | 人際與經驗
+se souvenir | sə suvniʁ | 動 | 記得 | Je [me souviens] de mon premier jour d'école. | 我記得我第一天上學的情形。 | 人際與經驗
+raconter | ʁakɔ̃te | 動 | 敘述、講（故事） | Ma grand-mère nous [racontait] des histoires. | 我奶奶以前常講故事給我們聽。 | 人際與經驗
+un événement | evɛnmɑ̃ | 名 | 事件、活動 | Ce mariage a été un grand [événement] pour la famille. | 這場婚禮是家裡的一件大事。 | 人際與經驗
+la chance | ʃɑ̃s | 名 | 運氣、機會 | Tu as de la [chance] d'habiter près de la mer. | 你住在海邊，真幸運。 | 人際與經驗
+améliorer | ameljɔʁe | 動 | 改善 | Je veux [améliorer] mon français. | 我想讓我的法文進步。 | 人際與經驗
+le rêve | ʁɛv | 名 | 夢、夢想 | Mon [rêve] est de faire le tour du monde. | 我的夢想是環遊世界。 | 人際與經驗
+le projet | pʁɔʒɛ | 名 | 計畫、專案 | Quels sont tes [projets] pour les vacances ? | 你假期有什麼計畫？ | 人際與經驗
+
+# GRAMMAR
+G | passé composé 與 imparfait 的分工 | passé composé 說「發生了什麼事」：一次性的、已經完成的動作，或一件接一件發生的事。imparfait 說「當時的情況」：背景、描述、習慣，或正在進行中的動作。兩者常常一起出現：背景用 imparfait，打斷它的事件用 passé composé。 | Je dormais quand le téléphone a sonné. | 電話響的時候我正在睡覺。
+Q | Pendant que je ___ la cuisine, mon frère est arrivé. | faisais | ai fait | fais | ferai | A | pendant que 帶出正在進行的背景動作，用 imparfait；「哥哥到了」是打斷它的事件，用 passé composé。
+Q | Hier soir, nous ___ au cinéma et ensuite nous avons dîné en ville. | allions | allons | sommes allés | irons | C | 昨天晚上一件接一件完成的動作用 passé composé；aller 的助動詞是 être。
+G | 代名詞 y | y 代替「à + 事物」或地點（à、dans、chez、en、sur + 地方），意思是「那裡」或「對那件事」，放在動詞前面。y 不能代替人：à + 人要用 lui、leur。 | Tu vas à la banque ? — Oui, j'y vais. | 你要去銀行嗎？——對，我要去。
+Q | Vous allez souvent au cinéma ? — Oui, nous ___ allons chaque semaine. | en | le | y | lui | C | au cinéma 是「à + 地點」，用 y 代替。en 代替「de + 事物」；lui 代替「à + 人」。
+Q | Tu penses à ton examen ? — Oui, j'___ pense tout le temps. | en | y | ai | lui | B | penser à + 事物，用 y 代替。en 用在接 de 的動詞。
+G | 代名詞 en | en 代替「de + 事物」：部分冠詞或不定冠詞帶出的名詞（du pain、des amis）、數量詞後面的名詞，以及接 de 的動詞的受詞（parler de、avoir besoin de）。有數量時，要把數量留在動詞後面：J'en ai deux。 | Tu veux du café ? — Oui, j'en veux bien. | 你要咖啡嗎？——好，我要。
+Q | Tu as des frères ? — Oui, j'___ ai deux. | y | les | leur | en | D | des frères 是不定冠詞帶出的名詞，而且後面有數量 deux，用 en 代替。
+Q | Il parle souvent de son voyage ? — Oui, il ___ parle tout le temps. | en | y | le | lui | A | parler de + 事物，用 en 代替。y 代替的是「à + 事物」。
+G | 關係代名詞 qui 與 que | qui 在關係子句裡當主詞，後面直接接動詞；que 當直接受詞，後面接「主詞 + 動詞」，遇到母音縮寫成 qu'。兩者都可以指人或物。qui 永遠不縮寫。 | C'est le film que j'ai vu hier. C'est un film qui fait rire. | 這是我昨天看的電影。這是一部讓人發笑的電影。
+Q | J'ai un ami ___ habite à Montréal. | que | qui | où | dont | B | 空格後面直接是動詞 habite，關係代名詞當主詞，用 qui。
+Q | Le livre ___ tu m'as prêté est passionnant. | qui | dont | où | que | D | 空格後面有主詞 tu，關係代名詞是 prêter 的直接受詞，用 que。
+G | 關係代名詞 où 與 dont | où 代替地點或時間（la ville où je suis né、le jour où…）。dont 代替「de + 名詞」，用在接 de 的動詞或片語（parler de、avoir besoin de、se souvenir de），也表示所屬（un ami dont le père est médecin）。 | C'est le film dont je t'ai parlé. | 這就是我跟你提過的那部電影。
+Q | Voici le restaurant ___ nous avons dîné hier. | que | qui | où | dont | C | 在餐廳「裡」吃晚餐，關係代名詞代替地點，用 où。dîner 不直接接受詞，所以不能用 que。
+Q | C'est le dictionnaire ___ j'ai besoin. | dont | que | où | qui | A | avoir besoin de + 名詞，關係代名詞代替「de + 名詞」，用 dont。
+G | 其他否定：ne ... plus、jamais、rien、personne | ne ... plus（不再）、ne ... jamais（從不）、ne ... rien（什麼都不）、ne ... personne（誰都不）。位置和 ne ... pas 一樣；在複合時態裡，rien 放在助動詞後面，personne 放在過去分詞後面（Je n'ai rien vu / Je n'ai vu personne）。這些詞不能再和 pas 一起用。 | Je ne mange plus de viande. | 我不再吃肉了。
+Q | Tu as mangé quelque chose ? — Non, je n'ai ___ mangé. | personne | rien | pas rien | aucun | B | quelque chose（某個東西）的否定是 ne ... rien。personne 指人；rien 不能和 pas 一起用。
+Q | Avant, il habitait ici, mais il n'y habite ___. | rien | personne | pas jamais | plus | D | 「以前…現在不再…」用 ne ... plus。
+G | 時間的說法：depuis、il y a、pendant、dans | depuis + 現在式：動作從過去持續到現在（J'habite ici depuis deux ans）。il y a + 一段時間：多久以前（Je suis arrivé il y a deux ans）。pendant：動作持續了多久（J'ai dormi pendant deux heures）。dans + 一段時間：多久以後（Je pars dans deux jours）。 | J'apprends le français depuis six mois. | 我學法文已經六個月了。
+Q | J'ai rencontré Paul ___ trois ans. | depuis | il y a | dans | pendant | B | 「三年前認識」是過去某一個時間點發生的事，用 il y a。depuis 和 pendant 表示持續；dans 指未來。
+Q | Le train part ___ dix minutes. Dépêche-toi ! | il y a | depuis | pendant | dans | D | 「十分鐘後」出發，表示未來多久以後用 dans。
+G | 條件式現在時（conditionnel présent） | 做法：未來式的字幹加上 imparfait 的字尾（-ais、-ais、-ait、-ions、-iez、-aient）：je parlerais、je voudrais、j'aimerais、je pourrais、il faudrait。用來客氣地請求、表達願望和給建議（Tu devrais…）。 | Je voudrais un renseignement, s'il vous plaît. | 我想請問一件事，麻煩您。
+Q | ___-vous m'aider, s'il vous plaît ? | Pouviez | Pourriez | Pourrai | Pouvoir | B | 客氣地請求用條件式；vous 的字尾是 -iez，字幹是 pourr-。Pouviez 是 imparfait。
+Q | Tu es fatigué ? Tu ___ te coucher plus tôt. | devrais | devrait | devriez | devoir | A | 給建議用 devoir 的條件式；主詞 tu 的字尾是 -ais。devrait 配 il/elle，devriez 配 vous。
+G | 假設句：si + imparfait → conditionnel | 假設和現在的事實相反，或不太可能實現的情況：si + imparfait，主句用 conditionnel présent。如果是可能實現的情況，就用 si + 現在式，主句用未來式（S'il fait beau, nous sortirons）。si 的後面絕對不接 conditionnel 或 futur。 | Si j'avais plus de temps, j'apprendrais l'espagnol. | 如果我有更多時間，我會學西班牙文。
+Q | Si j'___ riche, je ferais le tour du monde. | étais | serais | suis | serai | A | 主句是條件式 ferais，si 子句要用 imparfait。si 後面不能接條件式或未來式。
+Q | S'il pleut demain, nous ___ à la maison. | resterions | restions | resterons | sommes restés | C | si + 現在式表示可能發生的情況，主句用未來式 resterons。
+G | 虛擬式現在時（subjonctif présent）：變化與 il faut que | 做法：取現在式 ils 的字幹（ils parlent → parl-），加上 -e、-es、-e、-ions、-iez、-ent。常見不規則：être → que je sois、avoir → que j'aie、aller → que j'aille、faire → que je fasse、pouvoir → que je puisse。il faut que 後面一定用虛擬式。 | Il faut que tu finisses tes devoirs. | 你必須把功課做完。
+Q | Il faut que nous ___ à l'heure. | sommes | soyons | serons | étions | B | il faut que 後面用虛擬式；être 的虛擬式是 que nous soyons。
+Q | Il faut que tu ___ chez le médecin. | vas | iras | aller | ailles | D | il faut que 後面用虛擬式；aller 的虛擬式是 que tu ailles。
+G | 虛擬式：表達願望、情感與必要 | 主句表示願望（vouloir que、souhaiter que、aimer que）、情感（être content que、avoir peur que、regretter que）或必要（il faut que、il est important que）時，que 子句用虛擬式。如果兩個動作的主詞相同，要改用原形動詞：Je veux partir（不說 Je veux que je parte）。espérer que 接直陳式。 | Je suis content que tu sois là. | 我很高興你在這裡。
+Q | Mes parents veulent que je ___ médecin. | deviens | deviendrai | devienne | devenir | C | vouloir que 後面用虛擬式；devenir 的虛擬式是 que je devienne。
+Q | 下列哪一句正確？ | Je veux partir demain. | Je veux que je parte demain. | Je veux que partir demain. | Je veux de partir demain. | A | 兩個動作的主詞相同（都是 je）時，vouloir 直接接原形動詞，不用 que 子句，也不加 de。
+G | 愈過去式（plus-que-parfait） | 表示在過去某個動作「之前」就已經完成的事。做法：avoir 或 être 的 imparfait 加過去分詞（j'avais mangé、j'étais parti）。助動詞的選擇和過去分詞的配合規則都和 passé composé 相同。 | Quand je suis arrivé à la gare, le train était déjà parti. | 我到火車站的時候，火車已經開走了。
+Q | Elle n'avait pas faim parce qu'elle ___ avant de venir. | mange | avait mangé | mangera | avait manger | B | 「吃過了」發生在「不餓」之前，用愈過去式：avoir 的 imparfait 加過去分詞 mangé。
+Q | Quand nous sommes arrivés, le film ___ déjà ___. | avait / commencé | aura / commencé | était / commencé | avait / commencer | A | 電影在我們到達之前就已經開始，用愈過去式；commencer 的助動詞是 avoir，後面接過去分詞。
+G | 間接引述（discours indirect） | 轉述別人的話時：陳述句用 dire que；是非問句用 demander si；qu'est-ce que 改成 ce que；où、quand、pourquoi、comment 等疑問詞保留，但是後面用「主詞 + 動詞」的直述語序。人稱代名詞和所有格也要跟著調整。 | Il demande si tu viens ce soir. | 他問你今天晚上來不來。
+Q | « Est-ce que tu as faim ? » → Elle me demande ___ j'ai faim. | que | est-ce que | si | ce que | C | 轉述是非問句用 si；間接引述裡不保留 est-ce que。
+Q | « Qu'est-ce que vous faites ? » → Il veut savoir ___ nous faisons. | qu'est-ce que | ce que | que | si | B | 間接引述裡 qu'est-ce que 要改成 ce que。
+
+# READING
+R | Mon premier entretien d'embauche | La semaine dernière, j'ai passé mon premier entretien d'embauche dans une entreprise d'informatique. J'étais très stressée, alors je suis arrivée une demi-heure en avance. La directrice m'a posé beaucoup de questions sur mes études et sur mon stage de l'année dernière. Elle m'a aussi demandé pourquoi je voulais travailler chez eux. J'ai répondu que j'aimais le travail en équipe et que je voulais améliorer mes compétences. À la fin, elle m'a dit qu'elle me donnerait une réponse dans une semaine. Hier, j'ai reçu un message : je commence le mois prochain ! Mes parents sont très fiers de moi. | 上個星期，我在一家資訊公司參加了人生第一場工作面試。我非常緊張，所以提早半個小時到。主管問了我很多關於學業和去年實習的問題。她也問我為什麼想在他們公司工作。我回答說我喜歡團隊合作，也想提升自己的能力。最後她告訴我一個星期內會給我答覆。昨天我收到一則訊息：我下個月開始上班！我的父母非常以我為榮。
+Q | Pourquoi est-elle arrivée en avance ? | Parce qu'elle était stressée | Parce que le bus était en avance | Parce que la directrice le voulait | Parce qu'elle habitait loin | A | 短文說 J'étais très stressée, alors je suis arrivée une demi-heure en avance：因為很緊張，所以提早到。
+Q | Sur quoi la directrice a-t-elle posé des questions ? | Sur le salaire et les vacances | Sur les études et le stage de la candidate | Sur la famille de la candidate | Sur les autres candidats | B | La directrice m'a posé beaucoup de questions sur mes études et sur mon stage：問的是學業和實習。
+Q | Quel est le résultat de l'entretien ? | Elle doit passer un deuxième entretien. | Elle n'a pas encore de réponse. | Elle a refusé le poste. | Elle a été embauchée. | D | 她收到訊息說 je commence le mois prochain（下個月開始上班），表示被錄取了。
+R | Quitter la ville pour la campagne | Pendant dix ans, Julien a habité dans un petit appartement au centre de Paris. Il aimait sortir le soir et il pouvait aller au travail à pied. Pourtant, le loyer était très cher et il y avait beaucoup de bruit. L'année dernière, il a décidé de déménager à la campagne avec sa famille. Maintenant, ils ont une grande maison avec un jardin où les enfants peuvent jouer. L'air est plus pur et les voisins sont sympathiques. Le seul inconvénient, c'est que Julien doit prendre le train pendant une heure pour aller au bureau. Mais il ne regrette pas son choix : il se sent beaucoup moins stressé qu'avant. | 朱利安在巴黎市中心的一間小公寓住了十年。他喜歡晚上出門，也可以走路去上班。可是房租很貴，而且很吵。去年，他決定和家人搬到鄉下。現在他們有一棟帶花園的大房子，孩子們可以在花園裡玩。空氣比較乾淨，鄰居也很友善。唯一的缺點是朱利安必須搭一個小時的火車去辦公室。但是他不後悔自己的選擇：他覺得壓力比以前小多了。
+Q | Quel était le problème de l'appartement à Paris ? | Il était trop loin du travail. | Il était cher et bruyant. | Il était trop grand. | Les voisins étaient désagréables. | B | le loyer était très cher et il y avait beaucoup de bruit：房租貴又吵。他當時可以走路上班，所以不是離公司遠。
+Q | Quel est l'inconvénient de sa nouvelle vie ? | Le trajet pour aller au travail est long. | Les enfants s'ennuient. | La maison est trop petite. | Le loyer a augmenté. | A | Le seul inconvénient：他必須搭一個小時的火車去上班。
+Q | Que pense Julien de sa décision ? | Il veut retourner à Paris. | Il hésite encore. | Il en est satisfait. | Il regrette d'avoir déménagé. | C | il ne regrette pas son choix，而且覺得壓力比以前小，表示他對這個決定很滿意。
+R | Protéger la planète au quotidien | Dans ma famille, nous avons changé nos habitudes pour protéger l'environnement. Avant, nous prenions la voiture pour tous nos déplacements et nous jetions beaucoup de plastique. Depuis deux ans, nous trions nos déchets et nous achetons nos fruits et légumes au marché, sans emballage. Mon père va au travail à vélo, ce qui est aussi bon pour sa santé. Ma mère a installé une application qui nous aide à ne pas gaspiller la nourriture. Bien sûr, ce n'est pas toujours facile et nous ne sommes pas parfaits. Mais je crois que si chacun faisait un petit effort, la situation s'améliorerait. | 為了保護環境，我們家改變了生活習慣。以前我們去哪裡都開車，也丟掉很多塑膠。這兩年來，我們做垃圾分類，並且在市場買沒有包裝的蔬菜水果。我爸爸騎腳踏車上班，這對他的健康也有好處。我媽媽裝了一個應用程式，幫助我們不浪費食物。當然，這並不總是容易，我們也不完美。但是我相信，如果每個人都盡一點力，情況就會改善。
+Q | Qu'est-ce que la famille faisait avant ? | Elle utilisait la voiture pour tous ses déplacements. | Elle triait déjà ses déchets. | Elle n'achetait jamais de plastique. | Elle allait partout à vélo. | A | Avant, nous prenions la voiture pour tous nos déplacements：以前去哪裡都開車。
+Q | À quoi sert l'application de la mère ? | À trouver un marché | À trier les déchets | À éviter de gaspiller la nourriture | À compter les kilomètres à vélo | C | une application qui nous aide à ne pas gaspiller la nourriture：幫助他們不浪費食物。
+Q | Quelle est l'opinion de la personne qui écrit ? | Les efforts individuels sont inutiles. | Sa famille est parfaite. | Il est trop tard pour agir. | Les petits efforts de chacun peuvent améliorer la situation. | D | 最後一句：si chacun faisait un petit effort, la situation s'améliorerait（如果每個人都盡一點力，情況就會改善）。
+
+# DIALOG
+D | 工作面試
+- | M. Dubois | Bonjour, madame Chen. Asseyez-vous, je vous en prie. | 陳小姐您好，請坐。
+- | Mme Chen | Bonjour, monsieur. Merci de me recevoir. | 先生您好，謝謝您撥空見我。
+- | M. Dubois | Pouvez-vous me parler un peu de votre parcours ? | 可以請您談談您的經歷嗎？
+- | Mme Chen | Bien sûr. J'ai étudié le commerce à Taipei, puis j'ai travaillé pendant trois ans dans une entreprise d'import-export. | 當然。我在台北讀商科，之後在一家進出口公司工作了三年。
+- | M. Dubois | Pourquoi souhaitez-vous travailler chez nous ? | 您為什麼想來我們公司工作？
+- | Mme Chen | Parce que votre entreprise se développe en Asie et que je parle chinois, anglais et français. | 因為貴公司正在亞洲拓展業務，而我會說中文、英文和法文。
+- | M. Dubois | Quelles sont vos principales qualités ? | 您主要的優點是什麼？
+- | Mme Chen | Je suis organisée et j'aime travailler en équipe. | 我做事有條理，也喜歡團隊合作。
+- | M. Dubois | Très bien. Quand seriez-vous disponible ? | 很好。您什麼時候可以開始上班？
+- | Mme Chen | Je pourrais commencer dès le mois prochain. | 我下個月就可以開始。
+D | 看房子、談租約
+- | Mme Roux | Voici l'appartement. Il fait quarante mètres carrés. | 這就是那間公寓，面積四十平方公尺。
+- | Antoine | Il est très lumineux. Le loyer est de combien ? | 採光很好。房租是多少？
+- | Mme Roux | Sept cent cinquante euros par mois, charges comprises. | 每個月七百五十歐元，含管理費。
+- | Antoine | Est-ce que le chauffage est compris dans les charges ? | 管理費有包含暖氣嗎？
+- | Mme Roux | Oui, ainsi que l'eau. Mais vous devez payer l'électricité. | 有，水費也包含在內。不過電費要您自己付。
+- | Antoine | D'accord. Et le quartier est calme ? | 好的。這一帶安靜嗎？
+- | Mme Roux | Très calme. Et il y a une station de métro à cinq minutes à pied. | 非常安靜。而且走路五分鐘就有地鐵站。
+- | Antoine | Parfait. Quand est-ce que je pourrais emménager ? | 太好了。我什麼時候可以搬進來？
+- | Mme Roux | L'appartement sera libre à partir du premier septembre. | 公寓從九月一日起可以入住。
+- | Antoine | Il me plaît beaucoup. Je vous envoie mon dossier ce soir. | 我很喜歡。我今天晚上就把資料寄給您。
+D | 和朋友討論一部電影
+- | Inès | Tu as vu le film dont tout le monde parle ? | 你看了大家都在討論的那部電影嗎？
+- | Hugo | Oui, je l'ai vu samedi. Franchement, j'ai été un peu déçu. | 看了，我星期六看的。老實說，我有點失望。
+- | Inès | Ah bon ? Moi, je l'ai trouvé génial. Les acteurs jouaient très bien. | 是喔？我覺得很棒啊。演員演得很好。
+- | Hugo | C'est vrai, mais à mon avis, l'histoire était trop longue. | 是沒錯，但是我覺得故事太長了。
+- | Inès | Je ne suis pas d'accord. Il fallait du temps pour comprendre les personnages. | 我不同意。要了解那些角色本來就需要時間。
+- | Hugo | Peut-être. En tout cas, la musique était magnifique. | 也許吧。不過音樂真的很棒。
+- | Inès | Là, on est d'accord ! Tu voudrais voir autre chose ce week-end ? | 這一點我們意見一致！這個週末你想看別的嗎？
+- | Hugo | Pourquoi pas ? Mais cette fois, c'est moi qui choisis le film ! | 好啊！不過這次換我選電影！

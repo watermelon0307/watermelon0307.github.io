@@ -1,0 +1,206 @@
+// 西班牙文 B2：社會議題、抽象概念、正式場合
+# VOCAB
+// 社會
+la sociedad | so-cie-DAD | 名 | 社會 | Vivimos en una [sociedad] cada vez más diversa. | 我們生活在一個越來越多元的社會。 | 社會
+la desigualdad | de-si-gual-DAD | 名 | 不平等 | La [desigualdad] económica ha aumentado en los últimos años. | 近年來經濟不平等加劇了。 | 社會
+la pobreza | - | 名 | 貧窮 | La educación es clave para luchar contra la [pobreza]. | 教育是對抗貧窮的關鍵。 | 社會
+el desempleo | de-sem-PLE-o | 名 | 失業 | El [desempleo] juvenil sigue siendo muy alto. | 青年失業率仍然很高。 | 社會
+el ciudadano | ciu-da-DA-no | 名 | 公民、市民 | Los [ciudadanos] pueden participar en las decisiones del barrio. | 市民可以參與社區的決策。 | 社會
+el derecho | - | 名 | 權利、法學 | La educación es un [derecho] fundamental. | 受教育是一項基本權利。 | 社會
+la igualdad | i-gual-DAD | 名 | 平等 | Trabajan por la [igualdad] de oportunidades. | 他們為機會平等而努力。 | 社會
+la vivienda | vi-VIEN-da | 名 | 住宅、住房 | El precio de la [vivienda] no deja de subir. | 房價不斷上漲。 | 社會
+el envejecimiento | en-ve-je-ci-MIEN-to | 名 | 老化、高齡化 | El [envejecimiento] de la población es un reto para muchos países. | 人口老化對許多國家是一大難題。 | 社會
+el voluntariado | vo-lun-ta-RIA-do | 名 | 志願服務 | Hizo un [voluntariado] en un centro de mayores. | 他在長者中心做過志願服務。 | 社會
+la convivencia | con-vi-VEN-cia | 名 | 共同生活、共處 | El respeto es necesario para una buena [convivencia]. | 尊重是良好共處的必要條件。 | 社會
+// 經濟
+la economía | e-co-no-MÍ-a | 名 | 經濟 | La [economía] de la isla depende del turismo. | 這座島的經濟仰賴觀光業。 | 經濟
+la inversión | in-ver-SIÓN | 名 | 投資 | Abrir una tienda exige una gran [inversión]. | 開一家店需要大筆投資。 | 經濟
+el impuesto | im-PUES-to | 名 | 稅 | Este precio ya incluye los [impuestos]. | 這個價格已經含稅。 | 經濟
+la deuda | DEU-da | 名 | 債務 | Tardó diez años en pagar su [deuda]. | 他花了十年才還清債務。 | 經濟
+el consumo | - | 名 | 消費、消耗 | El [consumo] de electricidad aumenta en verano. | 夏天的用電量增加。 | 經濟
+el presupuesto | pre-su-PUES-to | 名 | 預算 | No tenemos [presupuesto] para contratar a más gente. | 我們沒有預算多雇人。 | 經濟
+la crisis | - | 名 | 危機 | Muchas tiendas cerraron durante la [crisis]. | 危機期間許多商店倒閉了。 | 經濟
+el crecimiento | cre-ci-MIEN-to | 名 | 成長 | El [crecimiento] económico fue menor de lo previsto. | 經濟成長低於預期。 | 經濟
+el beneficio | be-ne-FI-cio | 名 | 利潤、好處 | La empresa obtuvo grandes [beneficios] el año pasado. | 這家公司去年獲利豐厚。 | 經濟
+la competencia | com-pe-TEN-cia | 名 | 競爭、能力 | Hay mucha [competencia] en este sector. | 這個產業競爭很激烈。 | 經濟
+// 公共事務
+el gobierno | go-BIER-no | 名 | 政府 | El [gobierno] anunció nuevas ayudas para las familias. | 政府宣布了新的家庭補助。 | 公共事務
+la ley | - | 名 | 法律 | La nueva [ley] entrará en vigor en enero. | 新法將於一月生效。 | 公共事務
+las elecciones | e-lec-CIO-nes | 名 | 選舉 | Las próximas [elecciones] se celebrarán en mayo. | 下次選舉將在五月舉行。 | 公共事務
+el acuerdo | a-CUER-do | 名 | 協議 | Las dos empresas firmaron un [acuerdo] comercial. | 兩家公司簽署了商業協議。 | 公共事務
+la medida | - | 名 | 措施 | Se tomaron [medidas] para mejorar el transporte público. | 已採取措施改善大眾運輸。 | 公共事務
+la propuesta | pro-PUES-ta | 名 | 提案、提議 | Su [propuesta] fue aceptada por todos. | 他的提案獲得所有人接受。 | 公共事務
+garantizar | ga-ran-ti-ZAR | 動 | 保障、保證 | El Estado debe [garantizar] el acceso a la sanidad. | 國家應保障人民就醫的權利。 | 公共事務
+el debate | - | 名 | 辯論 | Hubo un [debate] muy interesante sobre la educación. | 有一場關於教育的精彩辯論。 | 公共事務
+exigir | e-xi-GIR | 動 | 強烈要求 | Los vecinos [exigen] más zonas verdes. | 居民要求更多綠地。 | 公共事務
+// 科學
+la investigación | in-ves-ti-ga-CIÓN | 名 | 研究、調查 | La [investigación] duró más de cinco años. | 這項研究持續了五年多。 | 科學
+el descubrimiento | des-cu-bri-MIEN-to | 名 | 發現 | Fue un [descubrimiento] muy importante para la medicina. | 這對醫學是非常重要的發現。 | 科學
+el experimento | - | 名 | 實驗 | Repitieron el [experimento] tres veces. | 他們把實驗重做了三次。 | 科學
+la inteligencia artificial | - | 名 | 人工智慧 | La [inteligencia artificial] está cambiando muchos trabajos. | 人工智慧正在改變許多工作。 | 科學
+el avance | - | 名 | 進步、進展 | Los [avances] tecnológicos han transformado la comunicación. | 科技進步改變了溝通方式。 | 科學
+desarrollar | de-sa-rro-LLAR | 動 | 發展、開發 | Están [desarrollando] una vacuna nueva. | 他們正在研發一種新疫苗。 | 科學
+comprobar | com-pro-BAR | 動 | 查證、確認 | Conviene [comprobar] la información antes de publicarla. | 發布資訊之前最好先查證。 | 科學
+el dato | - | 名 | 資料、數據 | Según los últimos [datos], la población ha disminuido. | 根據最新數據，人口減少了。 | 科學
+la herramienta | e-rra-MIEN-ta | 名 | 工具 | Internet es una [herramienta] muy útil para aprender. | 網路是很有用的學習工具。 | 科學
+// 文化
+la obra | - | 名 | 作品、工程 | Es la [obra] más conocida de la autora. | 這是那位女作家最著名的作品。 | 文化
+el patrimonio | pa-tri-MO-nio | 名 | 遺產、資產 | El casco antiguo es [patrimonio] de la humanidad. | 這片舊城區是世界遺產。 | 文化
+la exposición | ex-po-si-CIÓN | 名 | 展覽 | La [exposición] estará abierta hasta marzo. | 展覽將開放到三月。 | 文化
+el escritor | es-cri-TOR | 名 | 作家 | Es uno de los [escritores] más leídos del país. | 他是該國讀者最多的作家之一。 | 文化
+la tradición | tra-di-CIÓN | 名 | 傳統 | Esta fiesta es una [tradición] muy antigua. | 這個節慶是很古老的傳統。 | 文化
+la identidad | i-den-ti-DAD | 名 | 身分、認同 | La lengua forma parte de nuestra [identidad]. | 語言是我們身分認同的一部分。 | 文化
+la diversidad | di-ver-si-DAD | 名 | 多樣性、多元 | América Latina es conocida por su [diversidad] cultural. | 拉丁美洲以文化多元聞名。 | 文化
+destacar | des-ta-CAR | 動 | 強調、突出 | El informe [destaca] la importancia de la lectura. | 報告強調閱讀的重要性。 | 文化
+// 抽象概念
+el concepto | - | 名 | 概念 | Es un [concepto] difícil de explicar. | 這是個很難解釋的概念。 | 抽象概念
+la consecuencia | con-se-CUEN-cia | 名 | 後果、結果 | Sus decisiones tuvieron graves [consecuencias]. | 他的決定造成了嚴重的後果。 | 抽象概念
+la causa | CAU-sa | 名 | 原因 | Todavía no se conoce la [causa] del accidente. | 事故的原因仍然不明。 | 抽象概念
+el desafío | de-sa-FÍ-o | 名 | 挑戰 | Aprender un idioma es un [desafío] apasionante. | 學習一種語言是令人著迷的挑戰。 | 抽象概念
+el valor | va-LOR | 名 | 價值、勇氣 | El respeto es un [valor] fundamental. | 尊重是一項基本價值。 | 抽象概念
+la libertad | li-ber-TAD | 名 | 自由 | Defienden la [libertad] de expresión. | 他們捍衛言論自由。 | 抽象概念
+la responsabilidad | res-pon-sa-bi-li-DAD | 名 | 責任 | Cuidar el planeta es [responsabilidad] de todos. | 愛護地球是所有人的責任。 | 抽象概念
+la actitud | ac-ti-TUD | 名 | 態度 | Me sorprendió su [actitud] positiva. | 他積極的態度讓我很驚訝。 | 抽象概念
+el punto de vista | - | 名 | 觀點 | Desde mi [punto de vista], la medida es insuficiente. | 從我的觀點來看，這項措施還不夠。 | 抽象概念
+el prejuicio | pre-JUI-cio | 名 | 偏見 | Viajar ayuda a eliminar los [prejuicios]. | 旅行有助於消除偏見。 | 抽象概念
+el criterio | cri-TE-rio | 名 | 標準、判斷力 | ¿Qué [criterios] se usan para elegir a los candidatos? | 用什麼標準來挑選候選人？ | 抽象概念
+// 正式場合
+la solicitud | so-li-ci-TUD | 名 | 申請書、申請 | Debe presentar la [solicitud] antes del viernes. | 您必須在星期五之前提交申請。 | 正式場合
+el informe | - | 名 | 報告 | El [informe] se publicará la semana que viene. | 報告將於下週公布。 | 正式場合
+la conferencia | con-fe-REN-cia | 名 | 演講、研討會 | Asistí a una [conferencia] sobre economía digital. | 我參加了一場關於數位經濟的演講。 | 正式場合
+agradecer | a-gra-de-CER | 動 | 感謝 | Le [agradezco] mucho su ayuda. | 非常感謝您的幫忙。 | 正式場合
+lamentar | la-men-TAR | 動 | 遺憾、抱歉 | [Lamentamos] las molestias causadas. | 造成不便，我們深感抱歉。 | 正式場合
+el plazo | - | 名 | 期限 | El [plazo] de inscripción termina mañana. | 報名期限明天截止。 | 正式場合
+el contrato | - | 名 | 合約 | Lea el [contrato] con atención antes de aceptarlo. | 接受之前請仔細閱讀合約。 | 正式場合
+negociar | ne-go-CIAR | 動 | 談判、協商 | Los sindicatos van a [negociar] con la empresa. | 工會將與公司協商。 | 正式場合
+firmar | fir-MAR | 動 | 簽名、簽署 | Tiene que [firmar] aquí, por favor. | 請您在這裡簽名。 | 正式場合
+el requisito | re-qui-SI-to | 名 | 必要條件 | Hablar inglés es un [requisito] para este puesto. | 會說英文是這個職位的必要條件。 | 正式場合
+atentamente | - | 副 | 敬上（信件結尾）、專心地 | Le saluda [atentamente], Marta Ruiz. | 瑪塔・魯伊斯 敬上。 | 正式場合
+// 媒體
+los medios de comunicación | - | 名 | 媒體 | Los [medios de comunicación] influyen en la opinión pública. | 媒體影響輿論。 | 媒體
+la fuente | FUEN-te | 名 | 來源、噴泉 | Hay que citar siempre la [fuente] de la información. | 一定要註明資訊來源。 | 媒體
+difundir | di-fun-DIR | 動 | 傳播、散布 | Las redes sociales [difunden] las noticias en segundos. | 社群網站在幾秒內就把新聞傳播出去。 | 媒體
+el titular | ti-tu-LAR | 名 | 新聞標題、頭條 | El [titular] del periódico me llamó la atención. | 報紙的標題引起了我的注意。 | 媒體
+la audiencia | au-DIEN-cia | 名 | 觀眾、收視率 | El programa tiene una [audiencia] de dos millones de personas. | 這個節目有兩百萬名觀眾。 | 媒體
+argumentar | ar-gu-men-TAR | 動 | 論述、提出論點 | Hay que [argumentar] las opiniones con ejemplos claros. | 意見必須用清楚的例子來論證。 | 媒體
+// 永續
+la sostenibilidad | sos-te-ni-bi-li-DAD | 名 | 永續性 | La empresa apuesta por la [sostenibilidad]. | 這家公司致力於永續發展。 | 永續
+el cambio climático | - | 名 | 氣候變遷 | El [cambio climático] afecta a todo el planeta. | 氣候變遷影響整個地球。 | 永續
+la sequía | se-QUÍ-a | 名 | 乾旱 | La [sequía] ha dañado las cosechas. | 乾旱損害了農作物。 | 永續
+los recursos | - | 名 | 資源 | Los [recursos] naturales no son infinitos. | 自然資源不是無限的。 | 永續
+renovable | - | 形 | 可再生的 | Cada vez se usan más energías [renovables]. | 可再生能源的使用越來越多。 | 永續
+reducir | re-du-CIR | 動 | 減少 | Debemos [reducir] el uso de plástico. | 我們應該減少使用塑膠。 | 永續
+// 心理
+la autoestima | au-to-es-TI-ma | 名 | 自尊、自信 | El deporte puede mejorar la [autoestima]. | 運動可以提升自信。 | 心理
+la ansiedad | an-sie-DAD | 名 | 焦慮 | Siente [ansiedad] antes de hablar en público. | 他在公開演說前會感到焦慮。 | 心理
+superar | su-pe-RAR | 動 | 克服、超越 | Logró [superar] todas las dificultades. | 他成功克服了所有困難。 | 心理
+el bienestar | bie-nes-TAR | 名 | 身心健康、福祉 | El [bienestar] de los empleados es una prioridad. | 員工的福祉是優先事項。 | 心理
+afrontar | a-fron-TAR | 動 | 面對 | Hay que [afrontar] los problemas con calma. | 要冷靜面對問題。 | 心理
+el equilibrio | e-qui-LI-brio | 名 | 平衡 | Busco un [equilibrio] entre el trabajo y la vida personal. | 我在尋求工作與個人生活的平衡。 | 心理
+
+# GRAMMAR
+G | 虛擬式未完成過去式（imperfecto de subjuntivo）：變化 | 從簡單過去式第三人稱複數（hablaron、comieron、tuvieron）去掉 -ron，加上 -ra、-ras、-ra、-ramos、-rais、-ran（另有 -se、-ses 的形式）。nosotros 的形式要寫重音符號：habláramos、tuviéramos。主要子句是過去式或條件式，而且需要虛擬式時，就用這個時態。 | Mis padres querían que estudiara Medicina. | 我父母當時希望我讀醫學。
+Q | 「tener」的虛擬式未完成過去式第一人稱單數是？ | tenía | tuviera | tendría | tenga | B | 從 tuvieron 去掉 -ron 加 -ra：tuviera。tenía 是直述式未完成過去式，tendría 是條件式，tenga 是虛擬式現在式。
+Q | El profesor nos pidió que ___ el trabajo antes del lunes. | entregamos | entreguemos | entregáramos | entregaríamos | C | 主要子句 pidió 是過去式，pedir que 後面要用虛擬式未完成過去式：entregáramos。
+
+G | si 條件句（一）：可能實現的條件 | 條件有可能實現時：si + 直述式現在式，主要子句用現在式、未來式或命令式。si 後面絕對不能用未來式或虛擬式現在式（不能說 si tendré、si tenga）。 | Si tengo tiempo, te ayudaré con el informe. | 如果我有時間，我會幫你處理報告。
+Q | Si mañana ___ buen tiempo, iremos a la playa. | hará | haga | hace | haría | C | 可能實現的條件用 si + 直述式現在式：si hace。si 後面不能接未來式、條件式或虛擬式現在式。
+Q | Si ves a Marta, ___ que la estoy buscando. | dile | le dijeras | le dirías | decirle | A | 條件可能實現，主要子句可以用命令式：dile（告訴她）。
+
+G | si 條件句（二）：與現在事實相反 | 假設與現在事實相反，或不太可能發生的情況：si + 虛擬式未完成過去式，主要子句用條件式。si 子句裡不能用條件式（不能說 si tendría）。 | Si tuviera más dinero, viajaría por todo el mundo. | 如果我有更多錢，我會環遊世界。
+Q | Si yo ___ tú, aceptaría el trabajo. | soy | sería | era | fuera | D | 「如果我是你」和事實相反，si 後面用虛擬式未完成過去式 fuera，主要子句用條件式 aceptaría。
+Q | Si viviéramos más cerca, nos ___ más a menudo. | vemos | veríamos | viéramos | veremos | B | si + 虛擬式未完成過去式（viviéramos），主要子句用條件式 veríamos。
+
+G | si 條件句（三）：與過去事實相反 | 假設過去沒有發生的事：si + 虛擬式過去完成式（hubiera + 過去分詞），主要子句用複合條件式（habría + 過去分詞）。如果結果影響到現在，主要子句用簡單條件式。 | Si hubiera estudiado más, habría aprobado el examen. | 如果我當時多讀一點書，就會通過考試了。
+Q | Si me ___ antes, habría ido contigo. | hubieras avisado | avisaste | habrías avisado | has avisado | A | 和過去事實相反的條件，si 後面用虛擬式過去完成式 hubieras avisado。si 子句裡不能用條件式 habrías。
+Q | Si no hubiera llovido, ___ el partido. | jugaremos | hemos jugado | habríamos jugado | habremos jugado | C | si + hubiera + 分詞，主要子句用複合條件式 habríamos jugado（我們本來會比賽的）。
+
+G | 間接引述（estilo indirecto） | 轉述別人的話時，如果引述動詞是過去式（dijo que、preguntó si），時態要往過去移：現在式 → 未完成過去式，簡單過去式和現在完成式 → 過去完成式，未來式 → 條件式，命令式 → 虛擬式未完成過去式。人稱、時間和地點的詞也要跟著調整。 | Ana dijo que estaba cansada y que llegaría tarde. | 安娜說她很累，會晚點到。
+Q | «Iré a la reunión», dijo Pedro ayer. → Pedro dijo que ___ a la reunión. | iré | iría | haya ido | había ido | B | 原句是未來式 iré，引述動詞 dijo 是過去式，未來式要改成條件式 iría，人稱也從「我」改成「他」。
+Q | «¿Tienes hambre?» → Me preguntó ___ hambre. | que tengo | si tendría | que tuviera | si tenía | D | 沒有疑問詞的問句用 si 引導；原句是現在式，引述動詞是過去式，所以改成未完成過去式 tenía。
+
+G | 被動語態：ser + 過去分詞與 se | 被動語態用 ser + 過去分詞，分詞要和主詞的性數一致，行為者用 por 引出，多見於正式的書面語。口語和一般的敘述更常用 se + 第三人稱動詞（pasiva refleja），這時通常不說出行為者。 | La novela fue escrita por una autora chilena. | 這部小說是一位智利女作家寫的。
+Q | Las cartas fueron ___ por el director. | firmado | firmada | firmados | firmadas | D | 主詞 las cartas 是陰性複數，過去分詞要一致：firmadas。
+Q | El puente ___ en 1990. | fue construida | fue construido | se construyeron | estuvo construyendo | B | el puente 是陽性單數，被動語態用 fue construido。se construyeron 是複數；estuvo construyendo 是主動的進行式。
+
+G | 動詞迂說法（perífrasis verbales） | 由「變化的動詞 + 原形或現在分詞」組成，用來表達動作的階段：acabar de + 原形（剛剛）、volver a + 原形（再一次）、dejar de + 原形（停止）、ponerse a + 原形（開始）、seguir + 現在分詞（繼續）、soler + 原形（習慣）。 | Acabo de llegar y ya me pongo a trabajar. | 我剛到，馬上就開始工作。
+Q | Hace un mes que dejé ___ comer dulces. | de | a | en | por | A | 「停止做某事」是 dejar de + 動詞原形。
+Q | Aunque está cansada, sigue ___. | trabajar | a trabajar | trabajando | trabajado | C | 「繼續做」是 seguir + 現在分詞：sigue trabajando。
+
+G | 連接詞（conectores）：對比、因果、補充 | 對比與讓步：sin embargo、no obstante、en cambio、a pesar de；原因：ya que、puesto que、debido a；結果：por lo tanto、por eso、así que；補充：además、asimismo。寫正式的文章時，用連接詞把句子之間的邏輯關係說清楚。 | Estudió mucho; por lo tanto, aprobó sin problemas. | 他很用功，因此順利通過了。
+Q | Llovía mucho; ___, decidimos salir a pasear. | por lo tanto | ya que | sin embargo | es decir | C | 下大雨卻還是出門，前後是對比的關係，用 sin embargo（然而）。por lo tanto 表示結果，ya que 表示原因，es decir 用來換句話說。
+Q | No pudo asistir a la reunión ___ estaba enfermo. | sin embargo | por lo tanto | a pesar de | ya que | D | 「生病」是沒辦法出席的原因，用 ya que（因為）。a pesar de 後面不能直接接變化的動詞。
+
+G | 副詞子句的虛擬式：目的與時間 | para que、a fin de que（目的）、antes de que、sin que、a menos que、con tal de que 後面一定用虛擬式。時間連接詞 cuando、en cuanto、hasta que、después de que 指未來時用虛擬式，指習慣或過去的事實時用直述式。主詞相同時改用「介系詞 + 原形」：para aprender、antes de salir。 | Te lo explico para que lo entiendas. | 我解釋給你聽，好讓你明白。
+Q | Te llamaré en cuanto ___ los resultados. | sepa | sabré | sé | sabría | A | en cuanto 指還沒發生的未來，用虛擬式現在式 sepa；時間子句裡不能用未來式。
+Q | Salió de casa sin que nadie lo ___. | vio | veía | viera | vería | C | sin que 後面一定用虛擬式；主要子句 salió 是過去式，所以用虛擬式未完成過去式 viera。
+
+G | aunque + 直述式或虛擬式 | aunque 後面用直述式，表示說話者把這件事當作事實（雖然）；用虛擬式，表示這是假設、不確定，或說話者覺得不重要的事（即使、就算）。 | Aunque llueve, voy a salir. Aunque llueva mañana, iré. | 雖然正在下雨，我還是要出門。就算明天下雨，我也會去。
+Q | No sé qué tiempo hará mañana, pero aunque ___ frío, saldremos a correr. | hacer | haría | haga | hizo | C | 明天的天氣還不確定，是假設，aunque 後面用虛擬式現在式 haga。
+Q | Aunque ___ cansado, ayer terminé todo el informe. | esté | estaba | estaría | estar | B | 昨天很累是已經發生的事實，aunque 後面用直述式的過去式 estaba。
+
+G | 虛擬式現在完成式（pretérito perfecto de subjuntivo） | haya、hayas、haya、hayamos、hayáis、hayan + 過去分詞。用在需要虛擬式的句子裡，指已經完成的動作，主要子句通常是現在式或未來式：Espero que hayas llegado bien. | Me alegro de que hayas conseguido el trabajo. | 我很高興你得到了那份工作。
+Q | No creo que ellos ___ todavía. | han llegado | hayan llegado | habían llegado | llegaron | B | no creo que 後面要用虛擬式；指到現在為止是否完成，用 hayan llegado。其他三個都是直述式。
+Q | Es una pena que no ___ venir a la fiesta de ayer. | has podido | habrás podido | podrás | hayas podido | D | es una pena que 表達情感，後面用虛擬式；指已經過去的事，用 hayas podido。
+
+G | 關係子句裡的虛擬式 | 關係子句修飾的人或東西是不確定、未知或不存在的，動詞用虛擬式；如果是已知、確實存在的，就用直述式。常出現在 buscar、necesitar、querer 之後，以及 no hay nadie que、no conozco a nadie que 這類句子。 | Busco un apartamento que tenga terraza. | 我在找一間有露台的公寓。
+Q | Necesitamos a alguien que ___ hablar chino, pero todavía no hemos encontrado a nadie. | sabe | sabrá | sepa | saber | C | 要找的人還不確定是誰、也還沒找到，關係子句用虛擬式 sepa。
+Q | Tengo un amigo que ___ en una embajada. | trabaja | trabaje | trabajara | trabajar | A | 這個朋友是確實存在、說話者認識的人，關係子句用直述式 trabaja。
+
+G | ojalá 與 como si | ojalá + 虛擬式現在式表示可能實現的願望；ojalá + 虛擬式未完成過去式表示不太可能，或與事實相反的願望。como si（好像）後面一定用虛擬式未完成過去式或過去完成式，不能用直述式。 | Habla como si lo supiera todo. ¡Ojalá tengas suerte! | 他說話的樣子好像什麼都懂。祝你好運！
+Q | Me mira como si no me ___. | conoce | conozca | conocería | conociera | D | como si 後面一定用虛擬式未完成過去式：conociera。不能用直述式、條件式或虛擬式現在式。
+Q | ¡Ojalá ___ sol mañana! | hace | haga | hará | haría | B | ojalá 後面一定用虛擬式；明天出太陽是可能實現的願望，用虛擬式現在式 haga。
+
+G | 表示推測的未來式與條件式 | 未來式可以表示對現在的推測（Serán las diez：現在大概十點），未來完成式（habrá + 分詞）推測剛發生的事，條件式推測過去的事（Tendría unos veinte años：他當時大概二十歲）。 | No contesta; estará en una reunión. | 他沒接電話，大概在開會。
+Q | —¿Qué hora es? —No tengo reloj, pero ___ las seis. | fueron | sean | serán | serían | C | 推測「現在」的情況用未來式：serán las seis（大概六點）。serían 是推測過去的時間。
+Q | Cuando lo conocí, ___ unos treinta años. | tendría | tendrá | tenga | habrá tenido | A | 推測過去某個時候的情況用條件式：tendría unos treinta años（他當時大概三十歲）。
+
+# READING
+R | El teletrabajo: ¿ventaja o problema? | En los últimos años, el teletrabajo ha dejado de ser una excepción para convertirse en algo habitual en muchas empresas. Sus defensores destacan que permite ahorrar tiempo y dinero en transporte, organizar mejor el horario y pasar más tiempo con la familia. Además, se reduce la contaminación en las ciudades, ya que hay menos coches en las carreteras. No obstante, no todo son ventajas. Muchos empleados reconocen que les cuesta separar la vida personal de la profesional y que terminan trabajando más horas que en la oficina. Otros echan de menos el contacto diario con sus compañeros y aseguran que se sienten solos. Por otra parte, no todas las casas disponen de un espacio adecuado ni de una buena conexión a internet. Los expertos opinan que la solución ideal sería un modelo mixto, en el que se combinaran algunos días en casa con otros en la oficina. De este modo, las empresas podrían aprovechar las ventajas de ambos sistemas sin que los trabajadores perdieran el equilibrio entre su trabajo y su bienestar. | 近幾年，遠距工作已經不再是例外，而成為許多公司的常態。支持者強調，遠距工作可以節省通勤的時間和金錢、更妥善地安排時間，並且有更多時間陪伴家人。此外，由於路上的車變少了，城市的污染也跟著減少。不過，它並非只有優點。許多員工坦言，他們很難把個人生活和工作分開，結果工作的時數比在辦公室還多。也有人想念每天和同事的接觸，表示自己覺得孤單。另一方面，不是每個家庭都有合適的空間和良好的網路連線。專家認為，理想的解決方式是混合模式，也就是幾天在家、幾天在辦公室。這樣一來，公司可以利用兩種制度的優點，員工也不會失去工作與身心健康之間的平衡。
+Q | Según el texto, ¿por qué el teletrabajo reduce la contaminación? | Porque las oficinas consumen menos energía | Porque hay menos coches en las carreteras | Porque la gente viaja más en tren | Porque las empresas reciclan más | B | 短文說「se reduce la contaminación en las ciudades, ya que hay menos coches en las carreteras」。
+Q | ¿Qué dificultad reconocen muchos empleados? | Separar la vida personal de la profesional | Aprender a usar la computadora | Llegar a tiempo a la oficina | Cobrar un sueldo más bajo | A | 短文說許多員工「les cuesta separar la vida personal de la profesional」。
+Q | ¿Qué solución proponen los expertos? | Volver todos a la oficina | Trabajar siempre desde casa | Reducir el horario de trabajo | Combinar días en casa y días en la oficina | D | 專家認為理想的是「un modelo mixto」，幾天在家、幾天在辦公室。
+
+R | Las noticias falsas en la era digital | Nunca antes habíamos tenido acceso a tanta información y, sin embargo, cada vez resulta más difícil saber qué es verdad. En las redes sociales, una noticia falsa puede difundirse en pocos minutos y llegar a millones de personas antes de que alguien compruebe los datos. Varios estudios indican que este tipo de contenidos se comparte con más rapidez que las noticias verdaderas, probablemente porque provoca sorpresa, miedo o enfado. Las consecuencias no son pequeñas: la desinformación puede influir en decisiones sobre la salud, crear prejuicios contra ciertos grupos o disminuir la confianza en los medios de comunicación. ¿Qué se puede hacer? Los especialistas recomiendan que los lectores consulten siempre la fuente original, que desconfíen de los titulares demasiado llamativos y que comparen la información en distintos medios. También consideran fundamental que en las escuelas se enseñe a leer de forma crítica. Al fin y al cabo, si los ciudadanos no fueran capaces de distinguir los hechos de las opiniones, el debate público perdería gran parte de su valor. | 我們從來沒有像現在這樣能接觸到這麼多資訊，然而要分辨什麼是真的卻越來越難。在社群網站上，一則假新聞可以在幾分鐘內傳開，在有人查證資料之前就傳到數百萬人眼前。多項研究指出，這類內容被分享的速度比真實新聞還快，可能是因為它會引起驚訝、恐懼或憤怒。後果並不小：不實資訊可能影響與健康有關的決定、造成對某些群體的偏見，或降低人們對媒體的信任。我們能做什麼呢？專家建議讀者一定要查看原始來源、對過於聳動的標題保持懷疑，並比較不同媒體的報導。他們也認為，學校教導學生批判性閱讀是非常重要的。畢竟，如果公民無法分辨事實與意見，公共討論就會失去大部分的價值。
+Q | Según el texto, ¿por qué se comparten tan rápido las noticias falsas? | Porque son más cortas | Porque las publican los periódicos | Porque provocan emociones fuertes | Porque citan fuentes fiables | C | 短文說可能是因為這類內容「provoca sorpresa, miedo o enfado」，也就是引起強烈的情緒。
+Q | ¿Cuál de estas consecuencias se menciona en el texto? | El aumento del precio de los periódicos | La pérdida de confianza en los medios | El cierre de las redes sociales | La desaparición de los libros | B | 短文提到不實資訊可能「disminuir la confianza en los medios de comunicación」。
+Q | ¿Qué recomiendan los especialistas a los lectores? | Consultar la fuente original | No leer noticias en internet | Compartir solo titulares llamativos | Informarse en un único medio | A | 專家建議「que los lectores consulten siempre la fuente original」，並且比較不同媒體的報導。
+
+R | Una carta de motivación | Estimados señores: Me dirijo a ustedes con el fin de solicitar una de las becas de investigación que ofrece su fundación para el próximo curso. Soy graduada en Ciencias Ambientales por una universidad de Taiwán y durante los dos últimos años he trabajado en un proyecto sobre el consumo de agua en las ciudades. Gracias a esta experiencia he aprendido a analizar datos y a redactar informes, además de desarrollar mi capacidad para trabajar en equipo. Me interesa especialmente su programa porque combina la investigación con actividades de voluntariado, lo que me permitiría aplicar mis conocimientos en proyectos reales. Si me concedieran la beca, me comprometería a compartir los resultados de mi trabajo en conferencias y publicaciones. Adjunto mi currículum y dos cartas de recomendación, tal como se indica en los requisitos. Quedo a su disposición para ampliar cualquier información que consideren necesaria. Les agradezco de antemano su atención. Atentamente, Lin Mei-hua | 敬啟者：本人來信是為了申請貴基金會下學年度提供的研究獎學金。我畢業於台灣一所大學的環境科學系，過去兩年參與了一項關於城市用水量的研究計畫。這段經驗讓我學會分析數據和撰寫報告，也培養了團隊合作的能力。我對貴單位的計畫特別感興趣，因為它結合了研究與志願服務活動，讓我能把所學應用在實際的專案上。如果能獲得這份獎學金，我承諾在研討會和出版品中分享我的研究成果。依照申請條件的規定，隨信附上我的履歷和兩封推薦信。如需補充任何資料，我隨時樂意提供。在此先感謝您的關注。林美華 敬上
+Q | ¿Para qué escribe la autora esta carta? | Para pedir trabajo en una empresa | Para quejarse de un servicio | Para solicitar una beca de investigación | Para invitar a una conferencia | C | 第一句說她寫信是「con el fin de solicitar una de las becas de investigación」。
+Q | ¿Por qué le interesa especialmente el programa? | Porque está cerca de su casa | Porque dura solo un año | Porque ofrece un sueldo alto | Porque combina investigación y voluntariado | D | 信中說「porque combina la investigación con actividades de voluntariado」。
+Q | ¿Qué documentos envía con la carta? | Su pasaporte y una foto | Su currículum y dos cartas de recomendación | Un informe sobre el agua | Su título y un contrato | B | 信中說「Adjunto mi currículum y dos cartas de recomendación」。
+
+# DIALOG
+D | 在會議上提出提案
+- | Marina | Buenos días a todos. Si les parece, empezamos con la propuesta de horario flexible. | 各位早安。如果大家同意，我們就從彈性工時的提案開始。
+- | Héctor | Adelante. Me gustaría saber en qué consiste exactamente. | 請說。我想了解提案的具體內容。
+- | Marina | La idea es que cada empleado pueda elegir su hora de entrada entre las siete y las diez, siempre que cumpla las ocho horas. | 構想是只要做滿八小時，每位員工都可以在七點到十點之間選擇上班時間。
+- | Héctor | Entiendo, pero me preocupa que sea difícil organizar las reuniones. | 我明白，但我擔心會議會很難安排。
+- | Marina | Lo hemos tenido en cuenta. Por eso proponemos que todas las reuniones se celebren entre las diez y las cuatro. | 我們考慮過這一點。因此我們提議所有會議都在十點到四點之間舉行。
+- | Héctor | ¿Hay datos de otras empresas que lo hayan probado? | 有沒有其他試行過的公司的數據？
+- | Marina | Sí. En las dos empresas que consultamos, la satisfacción de los empleados aumentó y la productividad no bajó. | 有。在我們詢問過的兩家公司，員工滿意度提高了，生產力也沒有下降。
+- | Héctor | En ese caso, podríamos hacer una prueba de tres meses y evaluar los resultados. | 這樣的話，我們可以試辦三個月，再評估成果。
+- | Marina | Me parece razonable. Prepararé un plan detallado para el viernes. | 我覺得很合理。我會在星期五前準備好詳細的計畫。
+
+D | 向客服反映問題
+- | Gloria | Atención al cliente, buenos días. ¿En qué puedo ayudarle? | 客服中心您好，早安。有什麼可以為您服務的嗎？
+- | Ernesto | Buenos días. Llamo porque hace dos semanas pedí una impresora y todavía no la he recibido. | 早安。我打來是因為兩個星期前我訂了一台印表機，到現在還沒收到。
+- | Gloria | Lamento mucho lo ocurrido. ¿Me podría decir el número de pedido? | 發生這樣的事非常抱歉。可以告訴我訂單編號嗎？
+- | Ernesto | Sí, es el 4582. Me dijeron que llegaría en tres días. | 好的，是 4582。當初你們告訴我三天內會到。
+- | Gloria | Veo que hubo un error en la dirección de entrega. Por eso el paquete fue devuelto al almacén. | 我看到送貨地址有誤，所以包裹被退回倉庫了。
+- | Ernesto | Pues nadie me avisó. Si lo hubiera sabido, habría llamado antes. | 可是沒有人通知我。要是我早知道，就會早點打來了。
+- | Gloria | Tiene usted toda la razón. Se la enviaremos mañana mismo sin gastos de envío. | 您說得完全正確。我們明天就為您寄出，並且免運費。
+- | Ernesto | De acuerdo. Le agradecería que me confirmara el envío por correo electrónico. | 好的。麻煩您用電子郵件跟我確認出貨，謝謝。
+- | Gloria | Por supuesto. Recibirá la confirmación en unos minutos. Disculpe las molestias. | 當然。您幾分鐘內就會收到確認信。造成不便，敬請見諒。
+
+D | 討論觀光對城市的影響
+- | Irene | ¿Has leído que el ayuntamiento quiere limitar el número de apartamentos turísticos? | 你有看到市政府想限制觀光出租公寓的數量嗎？
+- | Fernando | Sí, y me parece lógico. Desde que hay tantos, los alquileres no han dejado de subir. | 有，而且我覺得很合理。自從這種公寓變多之後，租金就一直漲。
+- | Irene | Ya, pero el turismo genera muchos puestos de trabajo. Si se redujera, mucha gente lo pasaría mal. | 是沒錯，但觀光業創造很多工作機會。如果觀光減少，很多人日子會不好過。
+- | Fernando | No digo que haya que eliminarlo, sino que hace falta un equilibrio. | 我不是說要消滅觀光，而是需要取得平衡。
+- | Irene | ¿Y cómo se consigue ese equilibrio, según tú? | 那依你看，要怎麼達到這種平衡？
+- | Fernando | Por ejemplo, repartiendo a los visitantes por más barrios y fuera de la temporada alta. | 比方說，把遊客分散到更多地區，也分散到旺季以外的時間。
+- | Irene | Puede ser. Aun así, dudo que los vecinos del centro estén de acuerdo. | 也許吧。即使如此，我懷疑市中心的居民會不會同意。
+- | Fernando | Por eso es importante que el ayuntamiento los escuche antes de tomar una decisión. | 所以市政府在做決定之前聽取他們的意見是很重要的。
+- | Irene | En eso sí que estamos de acuerdo. | 這一點我們倒是意見一致。

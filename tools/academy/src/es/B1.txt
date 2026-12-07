@@ -1,0 +1,215 @@
+// 西班牙文 B1：工作、健康、表達意見、敘述經驗
+# VOCAB
+// 工作
+la empresa | - | 名 | 公司、企業 | Trabajo en una [empresa] de tecnología. | 我在一家科技公司工作。 | 工作
+el sueldo | SUEL-do | 名 | 薪水 | Con este [sueldo] no puedo ahorrar mucho. | 靠這份薪水我存不了多少錢。 | 工作
+la entrevista | - | 名 | 面試、訪談 | Mañana tengo una [entrevista] de trabajo. | 我明天有工作面試。 | 工作
+el currículum | cu-RRÍ-cu-lum | 名 | 履歷 | Envié mi [currículum] a diez empresas. | 我把履歷寄給了十家公司。 | 工作
+contratar | con-tra-TAR | 動 | 雇用 | La empresa va a [contratar] a veinte personas. | 公司將雇用二十個人。 | 工作
+despedir | des-pe-DIR | 動 | 解雇 | [Despidieron] a mi compañero el mes pasado. | 我的同事上個月被解雇了。 | 工作
+el horario | o-RA-rio | 名 | 時間表、上班時間 | Tengo un [horario] flexible. | 我的上班時間很彈性。 | 工作
+la experiencia | ex-pe-RIEN-cia | 名 | 經驗 | Tiene cinco años de [experiencia] en ventas. | 他有五年的銷售經驗。 | 工作
+el puesto | PUES-to | 名 | 職位 | Le ofrecieron un [puesto] de profesor. | 有人提供他一個教師職位。 | 工作
+solicitar | so-li-ci-TAR | 動 | 申請、應徵 | Voy a [solicitar] una beca para estudiar en España. | 我要申請獎學金去西班牙讀書。 | 工作
+el éxito | É-xi-to | 名 | 成功 | El concierto fue un gran [éxito]. | 這場音樂會非常成功。 | 工作
+el proyecto | - | 名 | 專案、計畫 | Estamos preparando un [proyecto] nuevo. | 我們正在準備一個新專案。 | 工作
+// 健康
+la salud | sa-LUD | 名 | 健康 | Dormir bien es importante para la [salud]. | 睡得好對健康很重要。 | 健康
+la receta | - | 名 | 處方、食譜 | El médico me dio una [receta]. | 醫生開了處方給我。 | 健康
+el dolor | do-LOR | 名 | 疼痛 | Tengo un [dolor] fuerte en la espalda. | 我的背很痛。 | 健康
+la enfermedad | en-fer-me-DAD | 名 | 疾病 | Es una [enfermedad] poco común. | 這是一種少見的疾病。 | 健康
+el tratamiento | tra-ta-MIEN-to | 名 | 治療 | El [tratamiento] dura tres semanas. | 治療為期三週。 | 健康
+recuperarse | re-cu-pe-RAR-se | 動 | 康復 | [Se recuperó] muy rápido de la operación. | 他手術後恢復得很快。 | 健康
+el estrés | es-TRÉS | 名 | 壓力 | El deporte me ayuda a controlar el [estrés]. | 運動幫助我調適壓力。 | 健康
+la dieta | DIE-ta | 名 | 飲食、節食 | Una [dieta] equilibrada incluye fruta y verdura. | 均衡的飲食包含水果和蔬菜。 | 健康
+el síntoma | SÍN-to-ma | 名 | 症狀（陽性名詞） | La fiebre es un [síntoma] de la gripe. | 發燒是流感的症狀之一。 | 健康
+mejorar | me-jo-RAR | 動 | 改善、進步 | Mi español ha [mejorado] mucho este año. | 我的西班牙文今年進步很多。 | 健康
+el consejo | con-SE-jo | 名 | 建議、忠告 | Te voy a dar un [consejo]. | 我要給你一個建議。 | 健康
+evitar | e-vi-TAR | 動 | 避免 | Debes [evitar] las bebidas con mucho azúcar. | 你應該避免含糖量高的飲料。 | 健康
+// 意見
+la opinión | o-pi-NIÓN | 名 | 意見、看法 | En mi [opinión], es una buena idea. | 依我看，這是個好主意。 | 意見
+creer | cre-ER | 動 | 相信、認為 | [Creo] que tienes razón. | 我認為你說得對。 | 意見
+opinar | o-pi-NAR | 動 | 發表意見、覺得 | ¿Qué [opinas] de este libro? | 你覺得這本書怎麼樣？ | 意見
+estar de acuerdo | - | 片語 | 同意 | No [estoy de acuerdo] contigo. | 我不同意你的看法。 | 意見
+la razón | ra-ZÓN | 名 | 理由、道理 | No entiendo la [razón] de su decisión. | 我不明白他做這個決定的理由。 | 意見
+la ventaja | ven-TA-ja | 名 | 優點、好處 | Vivir en el centro tiene muchas [ventajas]. | 住在市中心有很多好處。 | 意見
+la desventaja | des-ven-TA-ja | 名 | 缺點、壞處 | La única [desventaja] es el precio. | 唯一的缺點是價格。 | 意見
+sin embargo | - | 片語 | 然而 | Es caro; [sin embargo], vale la pena. | 很貴；然而很值得。 | 意見
+además | a-de-MÁS | 副 | 此外、而且 | Es barato y, [además], está muy cerca. | 很便宜，而且又很近。 | 意見
+dudar | du-DAR | 動 | 懷疑 | [Dudo] que llegue a tiempo. | 我懷疑他能不能準時到。 | 意見
+discutir | dis-cu-TIR | 動 | 爭論、討論 | No quiero [discutir] contigo. | 我不想跟你吵。 | 意見
+convencer | con-ven-CER | 動 | 說服 | Al final me [convenció] para ir. | 最後他說服了我去。 | 意見
+// 經驗
+recordar | re-cor-DAR | 動 | 記得 | No [recuerdo] su nombre. | 我不記得他的名字。 | 經驗
+olvidar | ol-vi-DAR | 動 | 忘記 | [Olvidé] las llaves en la oficina. | 我把鑰匙忘在辦公室了。 | 經驗
+la costumbre | cos-TUM-bre | 名 | 習慣、習俗 | Tengo la [costumbre] de leer antes de dormir. | 我有睡前閱讀的習慣。 | 經驗
+el recuerdo | re-CUER-do | 名 | 回憶、紀念品 | Tengo muy buenos [recuerdos] de aquel verano. | 我對那年夏天有很美好的回憶。 | 經驗
+ocurrir | o-cu-RRIR | 動 | 發生 | ¿Qué [ocurrió] después? | 後來發生了什麼事？ | 經驗
+de repente | - | 片語 | 突然 | [De repente] empezó a llover. | 突然開始下雨了。 | 經驗
+la sorpresa | - | 名 | 驚喜、驚訝 | ¡Qué [sorpresa] verte aquí! | 在這裡見到你真是驚喜！ | 經驗
+la aventura | - | 名 | 冒險 | El viaje fue una gran [aventura]. | 那趟旅行是一場大冒險。 | 經驗
+perderse | per-DER-se | 動 | 迷路 | [Nos perdimos] en el centro de la ciudad. | 我們在市中心迷路了。 | 經驗
+darse cuenta | - | 片語 | 發覺、意識到 | No [me di cuenta] del error. | 我沒有發覺那個錯誤。 | 經驗
+// 情感
+la alegría | a-le-GRÍ-a | 名 | 喜悅、快樂 | ¡Qué [alegría] verte otra vez! | 再見到你真開心！ | 情感
+la tristeza | - | 名 | 悲傷 | Sentí mucha [tristeza] al despedirme. | 道別時我感到很悲傷。 | 情感
+el miedo | MIE-do | 名 | 害怕、恐懼 | Tengo [miedo] de volar. | 我害怕搭飛機。 | 情感
+preocuparse | pre-o-cu-PAR-se | 動 | 擔心 | No [te preocupes], todo va a salir bien. | 別擔心，一切都會順利的。 | 情感
+enfadarse | en-fa-DAR-se | 動 | 生氣（拉丁美洲常說 enojarse） | Mi padre [se enfadó] conmigo. | 我爸爸生我的氣了。 | 情感
+orgulloso | or-gu-LLO-so | 形 | 驕傲的、自豪的 | Estoy [orgulloso] de mi hija. | 我以我的女兒為榮。 | 情感
+nervioso | ner-VIO-so | 形 | 緊張的 | Siempre me pongo [nervioso] antes de un examen. | 考試前我總是很緊張。 | 情感
+la esperanza | - | 名 | 希望 | No pierdas la [esperanza]. | 不要失去希望。 | 情感
+echar de menos | - | 片語 | 想念（拉丁美洲常說 extrañar） | [Echo de menos] a mi familia. | 我想念我的家人。 | 情感
+aburrido | - | 形 | 無聊的 | La película era muy [aburrida]. | 那部電影很無聊。 | 情感
+emocionado | e-mo-cio-NA-do | 形 | 興奮的、感動的 | Estamos muy [emocionados] con el viaje. | 我們對這趟旅行感到很興奮。 | 情感
+tranquilo | tran-QUI-lo | 形 | 平靜的、安靜的 | Vivo en un barrio muy [tranquilo]. | 我住在一個很安靜的社區。 | 情感
+// 教育
+la universidad | u-ni-ver-si-DAD | 名 | 大學 | Estudio Historia en la [universidad]. | 我在大學讀歷史。 | 教育
+la carrera | ca-RRE-ra | 名 | 大學學業、職涯 | Terminó la [carrera] de Medicina en junio. | 他六月讀完了醫學系。 | 教育
+el examen | e-XA-men | 名 | 考試 | El [examen] de mañana es muy difícil. | 明天的考試很難。 | 教育
+aprobar | a-pro-BAR | 動 | 通過（考試）、及格 | [Aprobé] todos los exámenes. | 我所有考試都通過了。 | 教育
+suspender | sus-pen-DER | 動 | 不及格（拉丁美洲說 reprobar） | [Suspendió] el examen de matemáticas. | 他數學考試不及格。 | 教育
+la beca | - | 名 | 獎學金 | Ganó una [beca] para estudiar en Chile. | 他得到去智利讀書的獎學金。 | 教育
+el conocimiento | co-no-ci-MIEN-to | 名 | 知識 | Tiene buenos [conocimientos] de informática. | 他有不錯的資訊知識。 | 教育
+la asignatura | - | 名 | 科目（拉丁美洲也說 la materia） | Mi [asignatura] favorita es Historia. | 我最喜歡的科目是歷史。 | 教育
+esforzarse | es-for-ZAR-se | 動 | 努力 | Tienes que [esforzarte] más. | 你必須更努力。 | 教育
+el título | TÍ-tu-lo | 名 | 學位、標題 | Tiene un [título] universitario. | 他有大學學位。 | 教育
+// 環境
+el medio ambiente | - | 名 | 環境 | Debemos cuidar el [medio ambiente]. | 我們應該愛護環境。 | 環境
+reciclar | re-ci-CLAR | 動 | 回收 | En casa [reciclamos] el papel y el plástico. | 我們在家回收紙類和塑膠。 | 環境
+la contaminación | con-ta-mi-na-CIÓN | 名 | 污染 | La [contaminación] del aire es un problema grave. | 空氣污染是嚴重的問題。 | 環境
+la basura | - | 名 | 垃圾 | Saca la [basura], por favor. | 請把垃圾拿出去。 | 環境
+la energía | e-ner-GÍ-a | 名 | 能源、精力 | La [energía] solar es limpia. | 太陽能是乾淨的能源。 | 環境
+proteger | pro-te-GER | 動 | 保護 | Hay que [proteger] a los animales del parque. | 必須保護公園裡的動物。 | 環境
+el clima | - | 名 | 氣候（陽性名詞） | El [clima] de esta región es muy seco. | 這個地區的氣候很乾燥。 | 環境
+la naturaleza | - | 名 | 大自然 | Me encanta pasear por la [naturaleza]. | 我很喜歡在大自然中散步。 | 環境
+ahorrar | a-o-RRAR | 動 | 節省、存錢 | Apaga la luz para [ahorrar] electricidad. | 關燈以節省用電。 | 環境
+el bosque | BOS-que | 名 | 森林 | Caminamos tres horas por el [bosque]. | 我們在森林裡走了三個小時。 | 環境
+// 科技
+la red social | - | 名 | 社群網站 | Paso demasiado tiempo en las [redes sociales]. | 我花太多時間在社群網站上。 | 科技
+la aplicación | a-pli-ca-CIÓN | 名 | 應用程式 | Uso una [aplicación] para aprender idiomas. | 我用一個應用程式學語言。 | 科技
+descargar | des-car-GAR | 動 | 下載 | Puedes [descargar] el archivo aquí. | 你可以在這裡下載檔案。 | 科技
+la pantalla | pan-TA-lla | 名 | 螢幕 | La [pantalla] de mi teléfono está rota. | 我的手機螢幕破了。 | 科技
+la noticia | no-TI-cia | 名 | 新聞、消息 | Tengo una buena [noticia] para ti. | 我有個好消息要告訴你。 | 科技
+el periódico | pe-RIÓ-di-co | 名 | 報紙 | Mi abuelo lee el [periódico] cada mañana. | 我爺爺每天早上看報紙。 | 科技
+la contraseña | con-tra-SE-ña | 名 | 密碼 | He olvidado mi [contraseña]. | 我忘了我的密碼。 | 科技
+compartir | com-par-TIR | 動 | 分享、共用 | [Comparto] apartamento con dos estudiantes. | 我和兩個學生合租公寓。 | 科技
+el usuario | u-SUA-rio | 名 | 使用者、用戶 | Escribe tu nombre de [usuario]. | 請輸入你的使用者名稱。 | 科技
+// 人際
+la relación | re-la-CIÓN | 名 | 關係 | Tengo una buena [relación] con mis vecinos. | 我和鄰居關係很好。 | 人際
+el vecino | - | 名 | 鄰居 | Mi [vecino] toca el piano por las tardes. | 我的鄰居下午會彈鋼琴。 | 人際
+la pareja | pa-RE-ja | 名 | 伴侶、一對 | Vive con su [pareja] en Valencia. | 他和伴侶住在瓦倫西亞。 | 人際
+invitar | in-vi-TAR | 動 | 邀請、請客 | Me [invitaron] a su boda. | 他們邀請我參加他們的婚禮。 | 人際
+la boda | - | 名 | 婚禮 | La [boda] será en septiembre. | 婚禮將在九月舉行。 | 人際
+quedar | que-DAR | 動 | 約見面 | ¿[Quedamos] a las ocho en la plaza? | 我們八點在廣場見好嗎？ | 人際
+la confianza | con-FIAN-za | 名 | 信任、信心 | La [confianza] es la base de la amistad. | 信任是友誼的基礎。 | 人際
+apoyar | a-po-YAR | 動 | 支持 | Mis padres siempre me [apoyan]. | 我的父母總是支持我。 | 人際
+el mensaje | men-SA-je | 名 | 訊息、簡訊 | Te dejé un [mensaje] esta mañana. | 我今天早上留了訊息給你。 | 人際
+
+# GRAMMAR
+G | 簡單過去式與未完成過去式的對比 | 簡單過去式（indefinido）說已經完成、有明確起訖的事件；未完成過去式（imperfecto）說背景、習慣和當時正在進行的狀態。兩者常常一起出現：用 imperfecto 鋪陳情境，用 indefinido 說突然發生的事。 | Cuando llegué a casa, mi hermana estaba cocinando. | 我到家的時候，我姊姊正在做菜。
+Q | Mientras yo ___ la televisión, sonó el teléfono. | vi | veía | he visto | veré | B | mientras 後面是正在進行的背景動作，用未完成過去式 veía；電話響（sonó）才是打斷它的事件。
+Q | Ayer ___ a las siete y fui a trabajar. | me levantaba | me levanto | me levantaré | me levanté | D | 昨天某個時間點完成的一連串動作，用簡單過去式：me levanté … y fui。未完成過去式不用來說單一次、已完成的動作。
+
+G | 過去完成式（pretérito pluscuamperfecto） | haber 的未完成過去式（había、habías、había、habíamos、habíais、habían）+ 過去分詞，表示在過去某個時間點之前就已經發生的事，也就是「過去的過去」。常和 ya、todavía no、nunca 一起用。 | Cuando llegamos al cine, la película ya había empezado. | 我們到電影院的時候，電影已經開始了。
+Q | Cuando llegué a la estación, el tren ya ___. | había salido | ha salido | saldrá | habrá salido | A | 火車離開比「我到車站」更早，是過去的過去，用 había salido。ha salido 是現在完成式，和過去的 llegué 時間不合。
+Q | Antes de viajar a España, yo nunca ___ paella. | he comiendo | había comer | había comido | habíamos comida | C | 過去完成式是 había + 過去分詞：había comido。分詞在這裡不變化，也不能用原形或現在分詞。
+
+G | 簡單未來式（futuro simple） | 在動詞原形後面直接加 -é、-ás、-á、-emos、-éis、-án，三組動詞的字尾相同。常見的不規則字根：tener → tendr-、hacer → har-、poder → podr-、salir → saldr-、decir → dir-、venir → vendr-、saber → sabr-。 | Mañana lloverá y haremos la reunión en casa. | 明天會下雨，我們將在家裡開會。
+Q | El año que viene yo ___ a Argentina. | viajé | viajaré | viajaba | viajará | B | 「明年」是未來，主詞 yo 的未來式字尾是 -é：viajaré。viajará 是第三人稱；viajé、viajaba 是過去式。
+Q | Estoy seguro de que mañana nosotros no ___ tiempo. | tuvimos | teneremos | tendramos | tendremos | D | tener 的未來式字根是 tendr-，nosotros 加 -emos：tendremos。teneremos、tendramos 都是錯誤的形式，tuvimos 是過去式。
+
+G | 條件式（condicional simple） | 在動詞原形後面加 -ía、-ías、-ía、-íamos、-íais、-ían，不規則字根和未來式相同（tendría、haría、podría）。用來表達客氣的請求、建議、願望，以及假設情況下的結果。 | Me gustaría viajar por Sudamérica. | 我想去南美洲旅行。
+Q | ¿Qué ___ tú en mi lugar? | hacerías | haría | harías | harás | C | en mi lugar（換作是你）是假設，用條件式；hacer 的字根是 har-，tú 的形式是 harías。hacerías 不存在，haría 是 yo 或 él 的形式。
+Q | Me ___ vivir cerca del mar. | gustaría | gustaríamos | gustaré | gustarías | A | 主詞是動詞原形 vivir，所以 gustar 用第三人稱單數的條件式 gustaría，表示願望。
+
+G | 虛擬式現在式（presente de subjuntivo）：變化 | 從現在式 yo 的形式去掉 -o，再換上「相反」的母音：-ar 動詞用 -e、-es、-e、-emos、-éis、-en；-er、-ir 動詞用 -a、-as、-a、-amos、-áis、-an。yo 不規則的動詞跟著變（tengo → tenga、hago → haga）；完全不規則的有 ser → sea、ir → vaya、haber → haya、saber → sepa、estar → esté、dar → dé。 | Espero que tengas un buen día. | 希望你有美好的一天。
+Q | 「hablar」的虛擬式現在式第一人稱單數是？ | hablo | hable | habla | hablé | B | -ar 動詞的虛擬式用母音 e：hable。hablo、habla 是直述式現在式，hablé 是簡單過去式。
+Q | Quiero que tú ___ a mi fiesta. | vienes | venas | vendrás | vengas | D | venir 的 yo 是 vengo，所以虛擬式是 venga、vengas…。quiero que 後面要用虛擬式，不能用直述式 vienes 或未來式 vendrás。
+
+G | 虛擬式：願望、要求與建議 | 主要子句表達願望、要求、建議或禁止（querer que、esperar que、pedir que、recomendar que），而且兩個子句的主詞不同時，que 後面的動詞用虛擬式。主詞相同時直接接動詞原形：Quiero ir（我想去）／Quiero que vayas（我要你去）。 | El médico me recomienda que haga más deporte. | 醫生建議我多運動。
+Q | Mis padres quieren que yo ___ más. | estudio | estudie | estudiar | estudiaré | B | 主詞不同（父母／我），querer que 後面用虛擬式 estudie。
+Q | Quiero ___ español este año. | aprenda | aprendo | aprender | que aprendo | C | 想要的人和學的人都是「我」，主詞相同時直接接動詞原形 aprender。
+
+G | 虛擬式：情感、懷疑與評價 | 表達情感（me alegra que、siento que、me molesta que）、懷疑或否定（dudo que、no creo que），以及評價（es importante que、es posible que）時，que 後面用虛擬式。注意：creo que、es verdad que 表示肯定，用直述式；否定的 no creo que 才用虛擬式。 | Me alegra que estés aquí, pero no creo que Luis venga. | 我很高興你在這裡，但我不認為路易斯會來。
+Q | Creo que Marta ___ razón. | tiene | tenga | tener | tuviera | A | 肯定的 creo que 表示說話者認為是事實，用直述式 tiene。
+Q | No creo que ___ mañana. | llueve | lloverá | llueva | llover | C | 否定的 no creo que 表示懷疑，後面用虛擬式 llueva。
+
+G | 肯定命令式（imperativo afirmativo） | 對 tú 的規則命令式和現在式 él 的形式相同（habla、come、escribe）；不規則的有 di、haz、ve、pon、sal、sé、ten、ven。對 usted 用虛擬式現在式（hable、coma、venga）。代名詞要接在動詞後面連寫：dímelo、siéntese。 | Abre la ventana y ven aquí, por favor. | 請打開窗戶，然後過來這裡。
+Q | Pablo, hijo, ¡___ la verdad! | Dices | Diga | Decir | Di | D | 對 tú 的肯定命令式，decir 不規則，是 di。diga 是對 usted 的形式；dices 是現在式。
+Q | Señor García, ___ aquí, por favor. | firma | firmas | firme | firmar | C | 對 usted 的命令式用虛擬式現在式：firme。firma 是對 tú 的命令式。
+
+G | 否定命令式（imperativo negativo） | 否定的命令一律用 no + 虛擬式現在式：no hables（tú）、no hable（usted）、no habléis（vosotros）、no hablen（ustedes）。代名詞要放在動詞前面：no me lo digas。不能直接在肯定命令式前面加 no。 | No comas tan rápido y no te preocupes. | 別吃那麼快，也別擔心。
+Q | Hijo, no ___ tarde a casa, por favor. | llegues | llega | llegas | llegar | A | 對 tú 的否定命令式用虛擬式：no llegues。no llega 是把肯定命令式直接加 no，是錯的。
+Q | 「不要告訴我（那件事）。」的正確說法是？ | No dímelo. | No me lo digas. | No me lo di. | No lo me digas. | B | 否定命令式用虛擬式 digas，代名詞放在動詞前面，順序是間接受詞 me 在前、直接受詞 lo 在後。
+
+G | 關係子句 que、quien、donde | que 最常用，可以指人也可以指事物；quien、quienes 只指人，通常用在介系詞後面（con quien、a quien）；donde 指地點。關係子句緊跟在它修飾的名詞後面，que 不能省略。 | El libro que compré ayer es muy interesante. | 我昨天買的那本書很有趣。
+Q | La chica ___ vive aquí es mi prima. | donde | lo que | que | cuando | C | 修飾人（la chica）並且當子句的主詞，用 que。donde 指地點，cuando 指時間，lo que 前面不能有名詞。
+Q | Este es el pueblo ___ nací. | que | donde | quien | cuando | B | el pueblo 是地點，「我在那裡出生」用 donde（等於 en el que）。只寫 que 少了介系詞 en。
+
+G | se 的無人稱與被動用法 | 不說出是誰做的時候，用 se + 第三人稱動詞。有名詞當主詞時，動詞跟著名詞的單複數（Se vende casa／Se venden casas）；沒有名詞主詞時用單數（Se vive bien aquí）。常用來說規定和一般的情況。 | En España se cena muy tarde. | 在西班牙人們很晚吃晚餐。
+Q | En esta tienda ___ zapatos muy baratos. | se vende | se venden | venden se | se vendes | B | zapatos 是複數，動詞跟著用複數：se venden。se 要放在變化的動詞前面。
+Q | Aquí no ___ entrar con comida. | se pueden | puede se | se puede | se puedes | C | 後面是動詞原形、沒有複數名詞當主詞，用單數 se puede。
+
+G | 雙受詞代名詞：se lo、se la | 間接和直接受詞代名詞一起用時，順序是「間接＋直接」：me lo、te la、nos los。le、les 碰到 lo、la、los、las 時要改成 se：le + lo → se lo。和動詞原形或肯定命令式連用時接在後面，並且要加重音符號：dámelo、voy a dártelo。 | —¿Le diste el libro a Ana? —Sí, se lo di ayer. | 「你把書給安娜了嗎？」「是的，我昨天給她了。」
+Q | —¿Me prestas tu bicicleta? —Sí, ___ presto. | me la | te lo | se la | te la | D | 借給「你」用 te，bicicleta 是陰性單數用 la，順序是間接在前：te la presto。
+Q | Compré flores para mi madre y ___ di ayer. | le las | se los | se las | las se | C | le 碰到 las 要改成 se；flores 是陰性複數用 las，所以是 se las di。
+
+G | cuando + 虛擬式：還沒發生的未來 | cuando、en cuanto、hasta que 引導的子句如果指「還沒發生的未來」，動詞用虛擬式現在式，不能用未來式。如果說的是習慣或過去的事，就用直述式。 | Cuando llegue a casa, te llamaré. | 我到家的時候會打電話給你。
+Q | Cuando ___ dinero, compraré un coche. | tendré | tengo | tenga | tener | C | 主要子句是未來式 compraré，cuando 子句指還沒發生的事，用虛擬式 tenga；cuando 後面不能接未來式。
+Q | Cuando ___ niño, vivía en el campo. | era | sea | seré | fuera | A | 這裡說的是過去的事實，用直述式的未完成過去式 era。
+
+G | llevar + gerundio 與 desde hace | 表示一個動作從過去持續到現在：llevar + 一段時間 + 現在分詞，或「現在式 + desde hace + 一段時間」。desde 後面接起點（desde 2020、desde el lunes），desde hace 後面接時間的長度（desde hace dos años）。 | Llevo tres años estudiando español. | 我學西班牙文三年了。
+Q | Vivo en Madrid ___ cinco años. | desde | hace que | en | desde hace | D | cinco años 是一段時間的長度，用 desde hace。desde 後面要接起點，例如 desde 2020。
+Q | Llevamos dos horas ___ el autobús. | esperar | esperando | esperado | esperamos | B | llevar + 時間 + 現在分詞：llevamos dos horas esperando（我們已經等了兩個小時）。
+
+# READING
+R | Mi primera entrevista de trabajo | Cuando terminé la universidad, envié mi currículum a muchas empresas, pero casi ninguna me contestó. Un día recibí un correo de una empresa de tecnología que me invitaba a una entrevista. Estaba muy nervioso porque no tenía experiencia. La noche anterior casi no dormí. Sin embargo, la entrevista fue mejor de lo que esperaba: la directora era muy amable y me preguntó por mis proyectos de clase. Dos semanas después me llamaron para decirme que el puesto era mío. El sueldo no era alto, pero aprendí muchísimo. Ahora, cuando un amigo busca trabajo, siempre le digo que no pierda la esperanza y que prepare bien cada entrevista. | 大學畢業後，我把履歷寄給很多公司，但幾乎沒有一家回覆我。有一天，我收到一家科技公司的郵件，邀請我去面試。我非常緊張，因為我沒有經驗。前一天晚上我幾乎沒睡。然而，面試比我預期的順利：主管人很親切，還問了我課堂上做過的專案。兩個星期後，他們打電話告訴我，那個職位是我的了。薪水不高，但我學到非常多。現在，每當朋友在找工作，我總是告訴他不要失去希望，並且要好好準備每一場面試。
+Q | ¿Por qué estaba nervioso el narrador antes de la entrevista? | Porque llegó tarde | Porque no tenía experiencia | Porque no había estudiado | Porque el sueldo era bajo | B | 短文說「Estaba muy nervioso porque no tenía experiencia」，他緊張是因為沒有經驗。
+Q | ¿Cómo fue la entrevista? | Peor de lo que esperaba | Muy corta | Mejor de lo que esperaba | Muy difícil | C | 短文說「la entrevista fue mejor de lo que esperaba」，比他預期的還好。
+Q | ¿Qué consejo da el narrador a sus amigos? | Que busquen un sueldo alto | Que estudien otra carrera | Que envíen pocos currículums | Que no pierdan la esperanza | D | 最後一句說他總是告訴朋友「que no pierda la esperanza y que prepare bien cada entrevista」。
+
+R | Una vida más sana | Hace un año, Carmen trabajaba diez horas al día, comía mal y casi nunca hacía deporte. Siempre estaba cansada y le dolía la cabeza con frecuencia. Cuando fue al médico, este le dijo que tenía demasiado estrés y le aconsejó cambiar sus costumbres. Al principio le pareció imposible, pero decidió intentarlo. Empezó a caminar media hora cada mañana y a cocinar en casa con más verdura y menos azúcar. También dejó de mirar el teléfono antes de dormir. Tres meses después se sentía mucho mejor: dormía bien y tenía más energía. Carmen cree que lo más difícil no es empezar, sino continuar cuando no se tienen ganas. | 一年前，卡門每天工作十小時，吃得不好，而且幾乎從不運動。她總是很累，還經常頭痛。她去看醫生時，醫生說她壓力太大，建議她改變生活習慣。一開始她覺得不可能做到，但還是決定試試看。她開始每天早上走路半小時，並且在家做菜，多吃蔬菜、少吃糖。她也不再在睡前看手機。三個月後，她覺得好多了：睡得好，也更有精神。卡門認為最難的不是開始，而是在沒有動力的時候繼續下去。
+Q | Según el médico, ¿qué problema tenía Carmen? | Demasiado estrés | Una enfermedad grave | Una mala postura | Falta de vitaminas | A | 短文說醫生「le dijo que tenía demasiado estrés」，她的壓力太大。
+Q | ¿Qué cambió Carmen en su vida? | Empezó a trabajar más horas | Dejó de cocinar en casa | Empezó a caminar cada mañana | Empezó a usar más el teléfono | C | 短文說「Empezó a caminar media hora cada mañana」；她也開始在家做菜，並且睡前不再看手機。
+Q | Según Carmen, ¿qué es lo más difícil? | Empezar | Ir al médico | Cocinar con verdura | Continuar cuando no se tienen ganas | D | 最後一句說「lo más difícil no es empezar, sino continuar cuando no se tienen ganas」。
+
+R | ¿Vivir en la ciudad o en el campo? | Mucha gente joven se va a las grandes ciudades porque allí hay más trabajo, más universidades y más ocio. Sin embargo, la vida en la ciudad también tiene desventajas: los alquileres son caros, hay contaminación y se pierde mucho tiempo en el transporte. Por eso, en los últimos años algunas personas han decidido volver a los pueblos. Gracias a internet pueden trabajar desde casa y disfrutar de la naturaleza y de un ritmo más tranquilo. Claro que el campo no es perfecto: a veces faltan médicos, tiendas o una buena conexión. En mi opinión, no hay una respuesta única; lo importante es que cada persona encuentre el lugar donde se sienta bien. | 很多年輕人搬到大城市，因為那裡有更多工作、更多大學和更多休閒娛樂。然而，城市生活也有缺點：房租很貴、有污染，而且通勤要花很多時間。因此，近幾年有些人決定回到鄉鎮。多虧了網路，他們可以在家工作，享受大自然和比較悠閒的步調。當然，鄉下也不完美：有時候缺少醫生、商店或良好的網路連線。依我看，這沒有唯一的答案；重要的是每個人都能找到讓自己感到自在的地方。
+Q | ¿Por qué se van muchos jóvenes a las grandes ciudades? | Porque los alquileres son baratos | Porque hay más trabajo y ocio | Porque hay menos contaminación | Porque quieren vivir tranquilos | B | 第一句說「allí hay más trabajo, más universidades y más ocio」。
+Q | ¿Qué permite a algunas personas volver a los pueblos? | El transporte público | Los precios de las tiendas | El trabajo desde casa por internet | Las nuevas universidades | C | 短文說「Gracias a internet pueden trabajar desde casa」，網路讓他們可以在家工作。
+Q | ¿Cuál es la opinión del autor? | Cada persona debe encontrar su lugar | La ciudad es siempre mejor | El campo es perfecto | Nadie debería vivir en la ciudad | A | 最後一句說沒有唯一的答案，「lo importante es que cada persona encuentre el lugar donde se sienta bien」。
+
+# DIALOG
+D | 工作面試
+- | Beatriz | Buenos días, Javier. Siéntese, por favor. Hábleme un poco de usted. | 早安，哈維爾。請坐。請跟我談談您自己。
+- | Javier | Gracias. Estudié Administración de Empresas y trabajé dos años en una tienda de deportes. | 謝謝。我讀的是企業管理，在一家運動用品店工作過兩年。
+- | Beatriz | ¿Por qué le interesa este puesto? | 您為什麼對這個職位有興趣？
+- | Javier | Porque me gustaría aprender más sobre ventas internacionales y creo que puedo aportar mi experiencia con clientes. | 因為我想多學習國際銷售，而且我認為我可以貢獻我服務顧客的經驗。
+- | Beatriz | ¿Qué idiomas habla? | 您會說哪些語言？
+- | Javier | Hablo español e inglés, y llevo un año estudiando chino. | 我會說西班牙文和英文，而且學中文一年了。
+- | Beatriz | Muy bien. ¿Podría empezar el mes que viene? | 很好。您下個月可以開始上班嗎？
+- | Javier | Sí, por supuesto. Estoy disponible desde el día uno. | 當然可以。我從一號起就有空。
+- | Beatriz | Perfecto. Le llamaremos esta semana para darle una respuesta. | 太好了。我們這星期會打電話給您答覆。
+- | Javier | Muchas gracias por su tiempo. | 非常感謝您撥出時間。
+
+D | 租房子
+- | Nuria | Buenas tardes, llamo por el anuncio del apartamento. ¿Todavía está libre? | 午安，我是看到公寓的廣告打來的。房子還空著嗎？
+- | Óscar | Sí, todavía está disponible. Tiene dos habitaciones y un salón con mucha luz. | 是的，還可以租。有兩個房間和一間採光很好的客廳。
+- | Nuria | ¿Cuánto es el alquiler al mes? | 每個月租金多少？
+- | Óscar | Setecientos euros, con el agua incluida. La luz y el internet se pagan aparte. | 七百歐元，含水費。電費和網路費另外付。
+- | Nuria | ¿Está cerca del metro? | 離捷運近嗎？
+- | Óscar | A cinco minutos andando. Además, el barrio es muy tranquilo. | 走路五分鐘。而且這一區很安靜。
+- | Nuria | Me interesa. ¿Sería posible verlo mañana por la tarde? | 我有興趣。明天下午可以看房嗎？
+- | Óscar | Claro. ¿Le viene bien a las seis? | 當然。六點您方便嗎？
+- | Nuria | Perfecto. Allí estaré. | 好的。我會準時到。
+
+D | 給朋友建議
+- | Sofía | Te veo preocupado. ¿Qué te pasa? | 你看起來很擔心。怎麼了？
+- | Raúl | Tengo un examen muy importante el viernes y no consigo concentrarme. | 我星期五有一場很重要的考試，可是我沒辦法專心。
+- | Sofía | ¿Has dormido bien últimamente? | 你最近睡得好嗎？
+- | Raúl | La verdad es que no. Me acuesto tarde porque me quedo estudiando. | 老實說沒有。我都熬夜讀書，所以很晚睡。
+- | Sofía | Yo en tu lugar descansaría más. Es mejor que estudies por la mañana, cuando tienes más energía. | 換作是我，我會多休息。你最好早上讀書，那時候精神比較好。
+- | Raúl | Puede que tengas razón. ¿Y qué hago con los nervios? | 你說的可能有道理。那緊張的問題怎麼辦？
+- | Sofía | Sal a caminar un rato cada día y no mires el teléfono mientras estudias. | 每天出去走一走，讀書的時候不要看手機。
+- | Raúl | Lo intentaré. Gracias por escucharme. | 我會試試看。謝謝妳聽我說。
+- | Sofía | De nada. Ya verás como todo sale bien. | 不客氣。你會發現一切都會順利的。

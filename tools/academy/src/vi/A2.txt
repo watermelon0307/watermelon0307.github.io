@@ -1,0 +1,226 @@
+// 越南文 A2・生活：購物、交通、旅行、日常作息、天氣
+
+# VOCAB
+// 購物
+mua | - | 動 | 買 | Tôi muốn [mua] một cái áo mới. | 我想買一件新衣服。 | 購物
+bán | - | 動 | 賣 | Cửa hàng này [bán] hoa quả. | 這家店賣水果。 | 購物
+giá | 漢越：價 | 名 | 價格 | [Giá] cái túi này là bao nhiêu? | 這個包包的價格是多少？ | 購物
+đắt | - | 形 | 貴（南方說 mắc） | Đôi giày này [đắt] quá! | 這雙鞋太貴了！ | 購物
+rẻ | - | 形 | 便宜 | Rau ở chợ [rẻ] hơn ở siêu thị. | 市場的菜比超市便宜。 | 購物
+chợ | - | 名 | 市場 | Sáng nào mẹ tôi cũng đi [chợ]. | 我媽媽每天早上都去市場。 | 購物
+siêu thị | 漢越：超市 | 名 | 超市 | Tôi thường mua sữa ở [siêu thị]. | 我通常在超市買牛奶。 | 購物
+cửa hàng | - | 名 | 商店 | [Cửa hàng] này mở cửa lúc chín giờ. | 這家店九點開門。 | 購物
+trả | - | 動 | 付（錢）、還 | Tôi có thể [trả] tiền bằng thẻ không? | 我可以刷卡付錢嗎？ | 購物
+giảm giá | 漢越：減價 | 動 | 打折、降價 | Hôm nay siêu thị [giảm giá] nhiều đồ. | 今天超市很多東西打折。 | 購物
+đồng | 漢越：銅 | 名 | 越南盾（貨幣單位） | Một cốc trà đá giá năm nghìn [đồng]. | 一杯冰茶五千盾。 | 購物
+túi | - | 名 | 袋子、包包 | Chị có cần [túi] không ạ? | 您需要袋子嗎？ | 購物
+// 衣著與顏色
+áo | - | 名 | 上衣、衣服 | Cái [áo] trắng này rất đẹp. | 這件白色上衣很漂亮。 | 衣著
+quần | - | 名 | 褲子 | Tôi cần một cái [quần] dài. | 我需要一條長褲。 | 衣著
+giày | - | 名 | 鞋子 | Em trai tôi có ba đôi [giày]. | 我弟弟有三雙鞋。 | 衣著
+mặc | - | 動 | 穿（衣服） | Trời lạnh, em [mặc] áo ấm nhé. | 天氣冷，你要穿暖一點喔。 | 衣著
+thử | - | 動 | 試、試穿 | Chị có muốn [thử] cái áo này không? | 妳想試穿這件衣服嗎？ | 衣著
+vừa | - | 形 | 合身、剛好 | Cái áo này rất [vừa], tôi sẽ mua. | 這件衣服很合身，我要買。 | 衣著
+màu | - | 名 | 顏色 | Em thích [màu] gì? | 你喜歡什麼顏色？ | 衣著
+đỏ | - | 形 | 紅色 | Cô ấy mặc áo dài [đỏ]. | 她穿紅色的奧黛。 | 衣著
+xanh | - | 形 | 藍色、綠色 | Trời hôm nay rất [xanh]. | 今天天空很藍。 | 衣著
+trắng | - | 形 | 白色 | Con mèo [trắng] kia là của tôi. | 那隻白貓是我的。 | 衣著
+đen | - | 形 | 黑色 | Anh ấy thích uống cà phê [đen]. | 他喜歡喝黑咖啡。 | 衣著
+// 交通
+xe máy | - | 名 | 機車、摩托車 | Người Việt Nam thường đi làm bằng [xe máy]. | 越南人通常騎機車上班。 | 交通
+xe buýt | - | 名 | 公車 | Tôi đi học bằng [xe buýt]. | 我搭公車上學。 | 交通
+xe đạp | - | 名 | 腳踏車 | Cuối tuần tôi hay đi [xe đạp] ở công viên. | 週末我常在公園騎腳踏車。 | 交通
+ô tô | - | 名 | 汽車（南方說 xe hơi） | Bố tôi lái [ô tô] đi làm. | 我爸爸開車上班。 | 交通
+taxi | - | 名 | 計程車 | Chúng ta đi [taxi] ra sân bay nhé. | 我們搭計程車去機場吧。 | 交通
+tàu hỏa | - | 名 | 火車（南方說 xe lửa） | Tôi thích đi du lịch bằng [tàu hỏa]. | 我喜歡搭火車旅行。 | 交通
+máy bay | - | 名 | 飛機 | Từ Đài Bắc đến Hà Nội đi [máy bay] mất khoảng ba tiếng. | 從台北到河內搭飛機大約要三個小時。 | 交通
+sân bay | - | 名 | 機場 | Anh ấy đang ở [sân bay] Nội Bài. | 他正在內排機場。 | 交通
+ga | - | 名 | 車站（火車站） | [Ga] Hà Nội ở gần khách sạn của tôi. | 河內火車站在我的飯店附近。 | 交通
+vé | - | 名 | 票 | Tôi muốn mua hai [vé] đi Huế. | 我想買兩張去順化的票。 | 交通
+đường | - | 名 | 路、街道 | [Đường] này rất đông xe. | 這條路車很多。 | 交通
+lái | - | 動 | 開（車）、駕駛 | Chị tôi [lái] xe rất cẩn thận. | 我姊姊開車很小心。 | 交通
+dừng | - | 動 | 停 | Xe buýt số 9 [dừng] ở trước trường. | 9 號公車停在學校前面。 | 交通
+tắc đường | - | 動 | 塞車（南方說 kẹt xe） | Buổi sáng Hà Nội hay [tắc đường]. | 河內早上常塞車。 | 交通
+nhanh | - | 形 | 快 | Đi máy bay [nhanh] hơn đi tàu. | 搭飛機比搭火車快。 | 交通
+chậm | - | 形 | 慢 | Xin anh nói [chậm] một chút. | 請你說慢一點。 | 交通
+// 問路
+ngã tư | - | 名 | 十字路口 | Đến [ngã tư] thì rẽ phải. | 到十字路口就右轉。 | 問路
+rẽ | - | 動 | 轉彎（南方說 quẹo） | Anh đi thẳng rồi [rẽ] trái. | 你直走然後左轉。 | 問路
+thẳng | - | 形 | 直 | Chị cứ đi [thẳng] đường này. | 妳沿著這條路一直走。 | 問路
+gần | - | 形 | 近 | Khách sạn rất [gần] biển. | 飯店離海很近。 | 問路
+xa | - | 形 | 遠 | Sân bay có [xa] không? | 機場遠嗎？ | 問路
+bên trái | - | 名 | 左邊 | Ngân hàng ở [bên trái] siêu thị. | 銀行在超市的左邊。 | 問路
+bên phải | - | 名 | 右邊 | Nhà vệ sinh ở [bên phải]. | 洗手間在右邊。 | 問路
+đến | - | 動 | 到、來 | Mấy giờ xe buýt [đến]? | 公車幾點到？ | 問路
+về | - | 動 | 回 | Tôi thường [về] nhà lúc sáu giờ. | 我通常六點回家。 | 問路
+// 旅行
+du lịch | 漢越：遊歷 | 動 | 旅行、旅遊 | Tôi muốn đi [du lịch] Đà Nẵng. | 我想去峴港旅行。 | 旅行
+khách sạn | 漢越：客棧 | 名 | 飯店、旅館 | [Khách sạn] này có bể bơi. | 這家飯店有游泳池。 | 旅行
+hộ chiếu | 漢越：護照 | 名 | 護照 | Anh cho tôi xem [hộ chiếu] ạ. | 請給我看您的護照。 | 旅行
+hành lý | 漢越：行李 | 名 | 行李 | [Hành lý] của chị nặng quá! | 妳的行李好重！ | 旅行
+bản đồ | 漢越：版圖 | 名 | 地圖 | Tôi xem [bản đồ] trên điện thoại. | 我看手機上的地圖。 | 旅行
+biển | - | 名 | 海 | Mùa hè chúng tôi thường đi [biển]. | 夏天我們常去海邊。 | 旅行
+núi | - | 名 | 山 | Sa Pa có nhiều [núi] cao. | 沙壩有很多高山。 | 旅行
+thành phố | 漢越：城舖 | 名 | 城市 | Đà Nẵng là một [thành phố] đẹp. | 峴港是一座美麗的城市。 | 旅行
+chụp ảnh | - | 動 | 拍照（南方說 chụp hình） | Chúng tôi [chụp ảnh] ở hồ Hoàn Kiếm. | 我們在還劍湖拍照。 | 旅行
+đặt | - | 動 | 訂、預訂 | Tôi muốn [đặt] một phòng đôi. | 我想訂一間雙人房。 | 旅行
+phòng | 漢越：房 | 名 | 房間 | [Phòng] của tôi ở tầng ba. | 我的房間在三樓。 | 旅行
+tham quan | 漢越：參觀 | 動 | 參觀、遊覽 | Chúng tôi sẽ [tham quan] phố cổ Hội An. | 我們會去參觀會安古城。 | 旅行
+nổi tiếng | - | 形 | 有名 | Phở là món ăn [nổi tiếng] của Việt Nam. | 河粉是越南有名的料理。 | 旅行
+nước ngoài | - | 名 | 國外、外國 | Chị tôi đang học ở [nước ngoài]. | 我姊姊正在國外讀書。 | 旅行
+quê | - | 名 | 故鄉、鄉下 | [Quê] tôi ở Đài Nam. | 我的故鄉在台南。 | 旅行
+// 作息
+thức dậy | - | 動 | 起床 | Tôi thường [thức dậy] lúc sáu giờ. | 我通常六點起床。 | 作息
+ngủ | - | 動 | 睡覺 | Tối qua tôi [ngủ] rất ngon. | 昨晚我睡得很好。 | 作息
+tắm | - | 動 | 洗澡 | Tôi thường [tắm] trước khi đi ngủ. | 我通常睡覺前洗澡。 | 作息
+đánh răng | - | 動 | 刷牙 | Con [đánh răng] chưa? | 你刷牙了嗎？ | 作息
+rửa | - | 動 | 洗（手、臉、碗） | Em [rửa] tay trước khi ăn nhé. | 吃飯前要洗手喔。 | 作息
+nấu ăn | - | 動 | 煮飯、做菜 | Chồng tôi [nấu ăn] rất ngon. | 我先生做菜很好吃。 | 作息
+dọn dẹp | - | 動 | 打掃、整理 | Chủ nhật tôi [dọn dẹp] nhà cửa. | 星期日我打掃家裡。 | 作息
+giặt | - | 動 | 洗（衣服） | Tôi [giặt] quần áo hai lần một tuần. | 我一個星期洗兩次衣服。 | 作息
+làm việc | - | 動 | 工作 | Anh ấy [làm việc] ở một ngân hàng. | 他在一家銀行工作。 | 作息
+bữa sáng | - | 名 | 早餐 | [Bữa sáng] hôm nay có bánh mì và trứng. | 今天的早餐有麵包和蛋。 | 作息
+bữa trưa | - | 名 | 午餐 | Tôi thường ăn [bữa trưa] ở trường. | 我通常在學校吃午餐。 | 作息
+bữa tối | - | 名 | 晚餐 | Cả nhà ăn [bữa tối] lúc bảy giờ. | 全家七點吃晚餐。 | 作息
+bắt đầu | - | 動 | 開始 | Lớp học [bắt đầu] lúc tám giờ. | 課八點開始。 | 作息
+kết thúc | 漢越：結束 | 動 | 結束 | Bộ phim [kết thúc] lúc mười giờ tối. | 電影晚上十點結束。 | 作息
+quên | - | 動 | 忘記 | Tôi [quên] chìa khóa ở nhà rồi. | 我把鑰匙忘在家裡了。 | 作息
+// 時間與狀態
+thường | 漢越：常 | 副 | 通常、常常 | Buổi tối tôi [thường] xem phim. | 晚上我通常看電影。 | 時間
+thỉnh thoảng | - | 副 | 偶爾、有時候 | [Thỉnh thoảng] tôi đi bơi với bạn. | 我偶爾跟朋友去游泳。 | 時間
+cuối tuần | - | 名 | 週末 | [Cuối tuần] tôi thường về quê. | 週末我通常回鄉下。 | 時間
+sớm | - | 形 | 早 | Ngày mai chúng ta phải đi [sớm]. | 明天我們必須早點出發。 | 時間
+muộn | - | 形 | 晚、遲（南方說 trễ） | Xin lỗi, tôi đến [muộn]. | 對不起，我來晚了。 | 時間
+bận | - | 形 | 忙 | Tuần này tôi rất [bận]. | 這個星期我很忙。 | 狀態
+rảnh | - | 形 | 有空 | Cuối tuần này anh có [rảnh] không? | 這個週末你有空嗎？ | 狀態
+mệt | - | 形 | 累 | Đi làm về tôi thấy rất [mệt]. | 下班回家我覺得很累。 | 狀態
+// 天氣
+thời tiết | 漢越：時節 | 名 | 天氣 | [Thời tiết] hôm nay rất đẹp. | 今天天氣很好。 | 天氣
+trời | - | 名 | 天、天空 | [Trời] sắp mưa rồi. | 天快下雨了。 | 天氣
+mưa | - | 動 | 下雨、雨 | Hôm nay trời [mưa] to. | 今天下大雨。 | 天氣
+nắng | - | 形 | 晴朗、出太陽 | Trời [nắng] nên tôi đội mũ. | 出太陽，所以我戴帽子。 | 天氣
+nóng | - | 形 | 熱、燙 | Mùa hè ở Hà Nội rất [nóng]. | 河內的夏天很熱。 | 天氣
+lạnh | - | 形 | 冷 | Tháng một ở Sa Pa rất [lạnh]. | 一月的沙壩很冷。 | 天氣
+mát | - | 形 | 涼爽 | Buổi tối trời [mát] hơn. | 晚上天氣比較涼。 | 天氣
+ấm | - | 形 | 溫暖 | Hôm nay trời [ấm] hơn hôm qua. | 今天比昨天暖和。 | 天氣
+gió | - | 名 | 風 | Hôm nay [gió] to quá. | 今天風好大。 | 天氣
+mùa | - | 名 | 季節 | Miền Bắc Việt Nam có bốn [mùa]. | 越南北部有四季。 | 天氣
+mùa xuân | - | 名 | 春天 | [Mùa xuân] có nhiều hoa đẹp. | 春天有很多漂亮的花。 | 天氣
+mùa hè | - | 名 | 夏天 | [Mùa hè] tôi thích ăn kem. | 夏天我喜歡吃冰淇淋。 | 天氣
+mùa thu | - | 名 | 秋天 | [Mùa thu] Hà Nội rất đẹp. | 河內的秋天很美。 | 天氣
+mùa đông | - | 名 | 冬天 | [Mùa đông] ở Đài Bắc hay mưa. | 台北冬天常下雨。 | 天氣
+nhiệt độ | 漢越：熱度 | 名 | 溫度、氣溫 | [Nhiệt độ] hôm nay là ba mươi độ. | 今天氣溫是三十度。 | 天氣
+bão | - | 名 | 颱風 | Ngày mai có [bão], chúng ta ở nhà nhé. | 明天有颱風，我們待在家吧。 | 天氣
+ô | - | 名 | 雨傘（南方說 dù） | Trời mưa rồi, anh có mang [ô] không? | 下雨了，你有帶傘嗎？ | 天氣
+// 地點
+ngân hàng | 漢越：銀行 | 名 | 銀行 | [Ngân hàng] mở cửa đến năm giờ chiều. | 銀行開到下午五點。 | 地點
+công viên | 漢越：公園 | 名 | 公園 | Buổi sáng ông tôi đi bộ ở [công viên]. | 早上我爺爺在公園散步。 | 地點
+nhà vệ sinh | - | 名 | 廁所、洗手間 | Xin hỏi, [nhà vệ sinh] ở đâu ạ? | 請問洗手間在哪裡？ | 地點
+nhà hàng | - | 名 | 餐廳 | [Nhà hàng] này có nhiều món Việt Nam. | 這家餐廳有很多越南菜。 | 地點
+// 休閒
+phim | - | 名 | 電影、影片 | Tối nay chúng ta đi xem [phim] nhé. | 今晚我們去看電影吧。 | 休閒
+âm nhạc | 漢越：音樂 | 名 | 音樂 | Em gái tôi học [âm nhạc]. | 我妹妹學音樂。 | 休閒
+bơi | - | 動 | 游泳 | Tôi [bơi] mỗi sáng chủ nhật. | 我每個星期日早上游泳。 | 休閒
+bóng đá | - | 名 | 足球 | Em trai tôi thích chơi [bóng đá]. | 我弟弟喜歡踢足球。 | 休閒
+chơi | - | 動 | 玩 | Cuối tuần các con [chơi] ở công viên. | 週末孩子們在公園玩。 | 休閒
+khó | - | 形 | 難 | Bài tập hôm nay hơi [khó]. | 今天的作業有點難。 | 狀態
+dễ | - | 形 | 容易 | Nấu món này rất [dễ]. | 煮這道菜很簡單。 | 狀態
+
+# GRAMMAR
+G | 時間標記：đã、đang、sẽ | 動詞本身不變化，在動詞前面加 đã（已經，過去）、đang（正在）、sẽ（將要）表示時間。句子裡已經有 hôm qua、ngày mai 這類時間詞時，常常省略不說。 | Tôi đang học tiếng Việt. | 我正在學越南語。
+Q | 「我媽媽現在正在煮飯。」Bây giờ mẹ tôi ___ nấu ăn. | đã | đang | sẽ | rồi | B | 正在進行的動作用 đang。đã 是已經，sẽ 是將要，rồi 要放在句尾。
+Q | 「明年我要去越南旅行。」Năm sau tôi ___ đi du lịch Việt Nam. | đã | đang | rồi | sẽ | D | 未來的事用 sẽ。
+G | rồi 和 chưa：做了沒 | 句尾加 rồi 表示「已經…了」。問「…了嗎？」用「(đã)＋動詞＋chưa？」，回答 Rồi（…了）或 Chưa（還沒）。「還沒做」是「chưa＋動詞」。 | Anh ăn cơm chưa? – Tôi ăn rồi. | 你吃飯了嗎？—我吃了。
+Q | Chị đã đến Việt Nam ___? – Chưa, tôi chưa đến. | chưa | gì | ai | nào | A | 問「…了嗎、…過嗎」用句尾的 chưa，回答也是 Chưa（還沒）。
+Q | 「我還沒吃早餐。」哪一句正確？ | Tôi không ăn sáng rồi. | Tôi ăn sáng chưa. | Tôi chưa ăn sáng. | Tôi rồi ăn sáng. | C | 「還沒」是把 chưa 放在動詞前面。
+G | 比較：hơn、nhất、bằng | 「A＋形容詞＋hơn＋B」表示 A 比 B 更…；「形容詞＋nhất」是最…；「A＋形容詞＋bằng＋B」是 A 和 B 一樣…。形容詞放在 hơn 的前面，和中文「比」的順序不同。 | Hà Nội lạnh hơn Thành phố Hồ Chí Minh. | 河內比胡志明市冷。
+Q | 「機車比腳踏車快。」哪一句正確？ | Xe máy hơn nhanh xe đạp. | Xe máy nhanh hơn xe đạp. | Xe máy hơn xe đạp nhanh. | Xe máy nhanh xe đạp hơn. | B | 順序是「A＋形容詞＋hơn＋B」。
+Q | Trong gia đình tôi, bố tôi cao ___. | rất | bằng | hơn | nhất | D | 在一個範圍裡「最高」用 cao nhất。hơn 和 bằng 後面要有比較的對象，rất 要放在形容詞前面。
+G | 類別詞進階：chiếc、đôi、bức、tờ、quả | 除了 cái、con、quyển，常見的還有：chiếc（車輛、單件物品）、đôi（成雙的東西）、bức（照片、畫、信）、tờ（紙張、報紙）、quả（水果、球狀物；南方說 trái）。 | Tôi mua một đôi giày và hai quả cam. | 我買一雙鞋和兩顆柳橙。
+Q | Tôi muốn mua một ___ giày. | quyển | con | đôi | tờ | C | 鞋子是成雙的，用 đôi。
+Q | Đây là một ___ ảnh gia đình tôi. | bức | đôi | con | quả | A | 照片、畫用 bức。
+G | 時間的說法：鐘點、星期、日期 | 鐘點說「數字＋giờ＋(數字＋phút)」，半點用 rưỡi：bảy giờ rưỡi。星期說 thứ hai 到 thứ bảy 和 chủ nhật。日期從小單位說到大單位：ngày＋日、tháng＋月、năm＋年。鐘點前面用 lúc，日期和星期前面用 vào。 | Tôi sinh ngày 5 tháng 10 năm 2000. | 我在 2000 年 10 月 5 日出生。
+Q | 「七點半」的越南文是哪一個？ | bảy rưỡi giờ | rưỡi bảy giờ | bảy giờ rưỡi | giờ bảy rưỡi | C | 順序是「數字＋giờ＋rưỡi」。
+Q | 「3 月 20 日」的正確說法是哪一個？ | tháng ba ngày hai mươi | ngày hai mươi tháng ba | hai mươi ngày tháng ba | ba tháng hai mươi ngày | B | 越南語的日期先說日（ngày）再說月（tháng）。
+G | cho：給、替、讓 | cho 當動詞是「給」：Cho tôi một cốc nước. 當介詞是「給、替」，放在動作後面：mua cà phê cho bố（買咖啡給爸爸）。「cho＋人＋動詞」是讓某人做：Cho tôi xem.（讓我看看。） | Tôi mua một cái áo cho mẹ tôi. | 我買一件衣服給我媽媽。
+Q | 「給我兩張去順化的票。」 ___ tôi hai vé đi Huế. | Của | Cho | Bằng | Với | B | 買東西、點餐時說「Cho tôi＋東西」。
+Q | 「我買咖啡給爸爸。」哪一句正確？ | Tôi cho bố mua cà phê. | Tôi mua cho cà phê bố. | Tôi cà phê mua bố cho. | Tôi mua cà phê cho bố. | D | 「動詞＋東西＋cho＋人」。Tôi cho bố mua cà phê 的意思是「我讓爸爸買咖啡」。
+G | 助動詞：phải、nên、có thể | 都放在動詞前面：phải（必須）、nên（應該）、có thể（可以、能夠）。否定是 không phải（不必）、không nên（不應該）、không thể（不能）。 | Ngày mai tôi phải dậy sớm. | 明天我必須早起。
+Q | 「快下雨了，你應該帶傘。」Trời sắp mưa, em ___ mang ô. | nên | đã | hơn | rồi | A | 給建議用 nên（應該）。
+Q | 「我不能去，因為我很忙。」Tôi ___ đi vì tôi rất bận. | không nên | phải | không thể | có thể | C | 「不能」是 không thể。không nên 是「不應該」。
+G | 因果：vì … nên … | 「Vì＋原因，nên＋結果」，和中文「因為…所以…」一樣可以兩個都說，也可以只用其中一個。問原因用 tại sao 或 vì sao。 | Vì trời mưa nên tôi ở nhà. | 因為下雨，所以我待在家。
+Q | ___ tắc đường nên tôi đến muộn. | Nhưng | Nên | Hơn | Vì | D | 後半句有 nên（所以），前半句說原因，用 Vì。
+Q | 「今天我很累，所以我早點睡。」Hôm nay tôi mệt ___ tôi đi ngủ sớm. | nên | vì | nhưng | của | A | 後面是結果，用 nên。vì 後面要接原因。
+G | 轉折與對比：nhưng、còn | nhưng 是「但是」，連接意思相反的兩句。còn 是「而、至於」，用來對比兩個主題：Tôi thích trà, còn anh ấy thích cà phê. 反問「那你呢？」說 Còn anh? | Cái áo này đẹp nhưng đắt quá. | 這件衣服很漂亮，但是太貴了。
+Q | 「這家飯店很漂亮，但是離海很遠。」Khách sạn này đẹp ___ xa biển. | vì | nên | nhưng | hơn | C | 前後意思相反，用 nhưng。
+Q | 「我是台灣人。妳呢？」Tôi là người Đài Loan. ___ chị? | Nhưng | Còn | Vì | Nên | B | 反問對方用 Còn。
+G | được 和 bị（入門） | được 放在動詞前面表示遇到好事或得到許可（được nghỉ：可以放假），放在動詞後面表示「能、可以」（Tôi nói được tiếng Việt）。bị 表示遇到不好的事：bị ốm（生病）、bị tắc đường（遇到塞車）。 | Hôm qua tôi bị ốm nên không đi làm được. | 昨天我生病，所以沒辦法去上班。
+Q | Tôi ___ tắc đường nên đến muộn. | được | cho | bị | của | C | 塞車是不好的事，用 bị。
+Q | 「我能說一點越南語。」哪一句正確？ | Tôi nói được một ít tiếng Việt. | Tôi bị nói một ít tiếng Việt. | Tôi nói bị một ít tiếng Việt. | Tôi được là nói một ít tiếng Việt. | A | 表示能力時 được 放在動詞後面。bị 用在不好的事，不表示能力。
+G | bằng 和 từ … đến … | 「bằng＋交通工具／工具」表示方式：đi bằng xe buýt（搭公車去）、trả bằng thẻ（刷卡付）。「từ A đến B」是「從 A 到 B」，時間和地點都可以用。 | Tôi đi làm bằng xe máy từ thứ hai đến thứ sáu. | 我星期一到星期五騎機車上班。
+Q | Chị đi học bằng gì? – Tôi đi ___ xe buýt. | của | ở | cho | bằng | D | 交通工具前面用 bằng。
+Q | 「我從八點工作到五點。」Tôi làm việc ___ tám giờ ___ năm giờ. | vì … nên | từ … đến | ở … với | bằng … cho | B | 「從…到…」是 từ … đến …。
+G | 命令與勸告：hãy、đừng、đi、nhé | 請對方做某事：「(Hãy)＋動詞」，或在句尾加 đi（催促）、nhé（親切的提醒）。叫對方不要做：「đừng＋動詞」。客氣地請人做事可以用 mời：Mời anh ngồi.（請坐。） | Trời lạnh lắm, đừng quên mặc áo ấm nhé. | 天氣很冷，別忘了穿暖一點喔。
+Q | 「不要遲到！」哪一句正確？ | Hơn đến muộn! | Đừng đến muộn! | Chưa đến muộn! | Đến đừng muộn! | B | 禁止、勸阻用「đừng＋動詞」，đừng 要放在動詞前面。
+Q | 「很晚了，你快去睡吧！」Muộn rồi, con ngủ ___! | đi | đừng | hãy | bị | A | 句尾的 đi 表示催促對方去做。đừng 和 hãy 都要放在動詞前面。
+G | khi、trước khi、sau khi | khi 是「…的時候」，trước khi 是「…之前」，sau khi 是「…之後」，後面接動詞或句子。這個子句可以放在句首或句尾。 | Tôi thường tắm trước khi đi ngủ. | 我通常睡覺前洗澡。
+Q | 「吃飯之前，你要洗手。」 ___ ăn cơm, em phải rửa tay. | Sau khi | Từ | Trước khi | Hơn | C | 「…之前」是 trước khi。sau khi 是「…之後」。
+Q | 「下班回家以後，我去超市。」哪一句正確？ | Trước khi đi làm về, tôi đi siêu thị. | Khi tôi đi siêu thị, đi làm về. | Tôi đi siêu thị sau đi làm về khi. | Sau khi đi làm về, tôi đi siêu thị. | D | 「…以後」用 sau khi，放在子句的最前面。
+
+# READING
+R | Đi chợ cuối tuần | Sáng thứ bảy, tôi thường đi chợ với mẹ. Chợ gần nhà tôi rất đông người. Ở đó có rau, thịt, cá và nhiều loại hoa quả. Rau ở chợ rẻ hơn ở siêu thị, nhưng chúng tôi phải đi sớm. Hôm nay mẹ tôi mua một con gà, hai cân cam và một ít rau. Tôi mua một đôi giày màu trắng, giá hai trăm nghìn đồng. Sau khi đi chợ, hai mẹ con về nhà nấu bữa trưa. | 星期六早上，我通常跟媽媽去市場。我家附近的市場人很多。那裡有蔬菜、肉、魚和很多種水果。市場的菜比超市便宜，但是我們必須早點去。今天我媽媽買了一隻雞、兩公斤柳橙和一些蔬菜。我買了一雙白色的鞋子，價錢是二十萬盾。逛完市場以後，我和媽媽回家煮午餐。
+Q | Người viết thường đi chợ với ai? | Với bố | Với mẹ | Với bạn | Với chị gái | B | 短文第一句說「đi chợ với mẹ」。
+Q | Rau ở chợ thế nào? | Rẻ hơn ở siêu thị | Đắt hơn ở siêu thị | Không ngon | Rất ít | A | 短文說「Rau ở chợ rẻ hơn ở siêu thị」。
+Q | Sau khi đi chợ, hai mẹ con làm gì? | Đi siêu thị | Đi ăn phở | Đi mua giày | Về nhà nấu bữa trưa | D | 最後一句說「về nhà nấu bữa trưa」。
+R | Một ngày của anh Tuấn | Anh Tuấn làm việc ở một ngân hàng ở Hà Nội. Mỗi ngày anh thức dậy lúc sáu giờ, đánh răng, rửa mặt rồi ăn sáng. Bảy giờ anh đi làm bằng xe máy. Buổi sáng đường hay tắc nên anh phải đi sớm. Anh làm việc từ tám giờ đến năm giờ chiều. Buổi trưa anh ăn cơm với bạn ở gần ngân hàng. Buổi tối anh nấu ăn, xem phim hoặc đọc sách. Anh thường đi ngủ trước mười một giờ. | 俊哥在河內的一家銀行工作。他每天六點起床，刷牙、洗臉，然後吃早餐。七點他騎機車去上班。早上路上常塞車，所以他必須早點出門。他從八點工作到下午五點。中午他和朋友在銀行附近吃飯。晚上他煮飯、看電影或看書。他通常十一點以前睡覺。
+Q | Anh Tuấn đi làm bằng gì? | Xe buýt | Xe đạp | Xe máy | Ô tô | C | 短文說「đi làm bằng xe máy」。
+Q | Vì sao anh Tuấn phải đi sớm? | Vì trời mưa | Vì ngân hàng ở xa | Vì anh ấy thích đi sớm | Vì buổi sáng đường hay tắc | D | 短文說「Buổi sáng đường hay tắc nên anh phải đi sớm」。
+Q | Anh Tuấn làm việc đến mấy giờ? | Năm giờ chiều | Sáu giờ chiều | Bảy giờ tối | Mười một giờ | A | 短文說「từ tám giờ đến năm giờ chiều」。
+R | Thời tiết ở Việt Nam | Thời tiết ở miền Bắc và miền Nam Việt Nam rất khác nhau. Miền Bắc có bốn mùa: xuân, hè, thu, đông. Mùa hè ở Hà Nội rất nóng và hay mưa, còn mùa đông thì lạnh. Nhiều người thích mùa thu nhất vì trời mát và đẹp. Miền Nam chỉ có hai mùa: mùa mưa và mùa khô. Ở Thành phố Hồ Chí Minh, trời nóng quanh năm. Nếu bạn muốn đi du lịch Hà Nội, bạn nên đi vào mùa thu. | 越南北部和南部的天氣很不一樣。北部有四季：春、夏、秋、冬。河內的夏天很熱而且常下雨，冬天則很冷。很多人最喜歡秋天，因為天氣涼爽又漂亮。南部只有兩季：雨季和乾季。在胡志明市，一年到頭都很熱。如果你想去河內旅行，應該在秋天去。
+Q | Miền Bắc Việt Nam có mấy mùa? | Hai mùa | Ba mùa | Bốn mùa | Năm mùa | C | 短文說「Miền Bắc có bốn mùa」。只有兩季的是南部。
+Q | Vì sao nhiều người thích mùa thu nhất? | Vì trời nóng | Vì trời mát và đẹp | Vì hay mưa | Vì trời lạnh | B | 短文說「vì trời mát và đẹp」。
+Q | Ở Thành phố Hồ Chí Minh, thời tiết thế nào? | Nóng quanh năm | Lạnh quanh năm | Có bốn mùa | Không bao giờ mưa | A | 短文說「trời nóng quanh năm」，一年到頭都很熱。
+R | Chuyến du lịch Đà Nẵng | Tháng trước, tôi và hai người bạn đã đi du lịch Đà Nẵng. Chúng tôi đi máy bay từ Đài Bắc, mất khoảng ba tiếng. Khách sạn của chúng tôi ở gần biển, phòng sạch và không đắt. Buổi sáng chúng tôi đi bơi, buổi chiều đi tham quan thành phố bằng xe máy. Chúng tôi còn đến Hội An và chụp rất nhiều ảnh ở phố cổ. Món ăn ở đó vừa ngon vừa rẻ. Tôi chưa đến Huế, nên năm sau tôi sẽ quay lại Việt Nam. | 上個月，我和兩個朋友去峴港旅行。我們從台北搭飛機，花了大約三個小時。我們的飯店離海很近，房間乾淨又不貴。早上我們去游泳，下午騎機車遊覽市區。我們還去了會安，在古城拍了很多照片。那裡的食物又好吃又便宜。我還沒去過順化，所以明年我會再回越南。
+Q | Họ đi Đà Nẵng bằng gì? | Tàu hỏa | Xe buýt | Ô tô | Máy bay | D | 短文說「đi máy bay từ Đài Bắc」。
+Q | Khách sạn của họ thế nào? | Xa biển và đắt | Gần biển và không đắt | Gần sân bay | Cũ và nhỏ | B | 短文說飯店「ở gần biển」，房間「sạch và không đắt」。
+Q | Người viết chưa đến thành phố nào? | Đà Nẵng | Hội An | Huế | Đài Bắc | C | 短文說「Tôi chưa đến Huế」。
+
+# DIALOG
+D | 買衣服
+- | Hà | Chị ơi, cái áo này bao nhiêu tiền? | 小姐，這件衣服多少錢？
+- | Người bán | Ba trăm nghìn đồng em ạ. Áo này đẹp lắm. | 三十萬盾。這件很漂亮喔。
+- | Hà | Em mặc thử được không? | 我可以試穿嗎？
+- | Người bán | Được chứ. Em mặc cỡ nào? | 當然可以。妳穿什麼尺寸？
+- | Hà | Cỡ M ạ. Chị có màu khác không? | M 號。有其他顏色嗎？
+- | Người bán | Có màu trắng và màu xanh. | 有白色和藍色。
+- | Hà | Em thích màu trắng, nhưng hơi đắt. Chị giảm giá được không? | 我喜歡白色，但是有點貴。可以算便宜一點嗎？
+- | Người bán | Thôi được, chị bán cho em hai trăm rưỡi. | 好吧，算妳二十五萬。
+- | Hà | Vâng, em lấy cái này. Em cảm ơn chị. | 好，我要這件。謝謝妳。
+D | 問路
+- | Vy | Anh ơi, cho em hỏi, ga Hà Nội ở đâu ạ? | 先生，請問一下，河內火車站在哪裡？
+- | Long | Em đi thẳng đường này, đến ngã tư thì rẽ trái. | 妳沿著這條路直走，到十字路口左轉。
+- | Vy | Từ đây đến đó có xa không ạ? | 從這裡到那裡遠嗎？
+- | Long | Không xa lắm, đi bộ khoảng mười phút. | 不太遠，走路大約十分鐘。
+- | Vy | Em có thể đi xe buýt không? | 我可以搭公車嗎？
+- | Long | Có, nhưng đi bộ nhanh hơn vì bây giờ đang tắc đường. | 可以，但是走路比較快，因為現在在塞車。
+- | Vy | Ga ở bên trái hay bên phải ạ? | 車站在左邊還是右邊？
+- | Long | Ở bên phải, đối diện một khách sạn lớn. | 在右邊，一家大飯店的對面。
+- | Vy | Em cảm ơn anh nhiều ạ. | 非常謝謝你。
+D | 飯店辦理入住
+- | Lễ tân | Xin chào anh. Tôi có thể giúp gì cho anh ạ? | 您好。有什麼可以為您服務的嗎？
+- | Minh | Tôi đã đặt một phòng đôi. Tên tôi là Trần Minh. | 我訂了一間雙人房。我的名字是陳明。
+- | Lễ tân | Vâng, anh cho tôi xem hộ chiếu ạ. | 好的，請給我看您的護照。
+- | Minh | Hộ chiếu của tôi đây. Phòng có nhìn ra biển không? | 這是我的護照。房間看得到海嗎？
+- | Lễ tân | Có ạ. Phòng của anh ở tầng tám, số 805. | 有的。您的房間在八樓，805 號。
+- | Minh | Bữa sáng bắt đầu lúc mấy giờ? | 早餐幾點開始？
+- | Lễ tân | Từ sáu giờ đến mười giờ ở tầng hai ạ. Đây là chìa khóa phòng. | 六點到十點，在二樓。這是房間鑰匙。
+- | Minh | Cảm ơn chị. | 謝謝妳。
+D | 約週末出去玩
+- | Thu | Cuối tuần này anh có rảnh không? | 這個週末你有空嗎？
+- | Đức | Thứ bảy anh phải làm việc, nhưng chủ nhật thì rảnh. | 星期六我要工作，但是星期日有空。
+- | Thu | Chủ nhật chúng ta đi biển nhé? | 星期日我們去海邊好嗎？
+- | Đức | Em xem dự báo thời tiết chưa? Anh nghe nói chủ nhật trời mưa. | 妳看天氣預報了嗎？我聽說星期日會下雨。
+- | Thu | Thế à? Vậy chúng ta đi xem phim đi. | 是喔？那我們去看電影吧。
+- | Đức | Được. Em muốn xem phim lúc mấy giờ? | 好。妳想看幾點的電影？
+- | Thu | Hai giờ chiều nhé. Sau khi xem phim, chúng ta đi ăn tối. | 下午兩點吧。看完電影，我們去吃晚餐。
+- | Đức | Ừ, anh sẽ đặt vé trước. | 嗯，我會先訂票。

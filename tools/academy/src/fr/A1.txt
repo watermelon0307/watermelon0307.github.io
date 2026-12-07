@@ -1,0 +1,219 @@
+// A1・入門
+# VOCAB
+// 問候
+bonjour | bɔ̃ʒuʁ | 感 | 你好、日安 | [Bonjour], madame Martin ! | 馬丁太太，您好！ | 問候
+salut | saly | 感 | 嗨、掰掰 | [Salut], Paul ! Ça va ? | 嗨，保羅！你好嗎？ | 問候
+au revoir | o ʁəvwaʁ | 片語 | 再見 | [Au revoir] et à demain ! | 再見，明天見！ | 問候
+merci | mɛʁsi | 感 | 謝謝 | [Merci] pour le café ! | 謝謝你的咖啡！ | 問候
+s'il vous plaît | sil vu plɛ | 片語 | 請、麻煩您 | Un thé, [s'il vous plaît]. | 請給我一杯茶。 | 問候
+pardon | paʁdɔ̃ | 感 | 對不起、不好意思 | [Pardon], où est la gare ? | 不好意思，火車站在哪裡？ | 問候
+oui | wi | 副 | 是、對 | [Oui], je suis étudiant. | 是的，我是大學生。 | 問候
+non | nɔ̃ | 副 | 不、不是 | [Non], je n'habite pas ici. | 不，我不住這裡。 | 問候
+s'appeler | saple | 動 | 名叫 | Je [m'appelle] Léa et j'ai vingt ans. | 我叫蕾雅，我二十歲。 | 問候
+// 家人
+la famille | famij | 名 | 家庭、家人 | Ma [famille] habite à Lyon. | 我的家人住在里昂。 | 家人
+le père | pɛʁ | 名 | 父親 | Mon [père] travaille dans un restaurant. | 我爸爸在餐廳工作。 | 家人
+la mère | mɛʁ | 名 | 母親 | Ma [mère] aime beaucoup la musique. | 我媽媽很喜歡音樂。 | 家人
+le frère | fʁɛʁ | 名 | 哥哥、弟弟 | Mon [frère] a quinze ans. | 我弟弟十五歲。 | 家人
+la sœur | sœʁ | 名 | 姊姊、妹妹 | Ma [sœur] habite à Paris. | 我姊姊住在巴黎。 | 家人
+un enfant | ɑ̃fɑ̃ | 名 | 孩子、兒童 | Ils ont un [enfant] de six ans. | 他們有一個六歲的孩子。 | 家人
+la fille | fij | 名 | 女兒、女孩 | La [fille] de Marie a huit ans. | 瑪麗的女兒八歲。 | 家人
+un ami | ami | 名 | 朋友 | Paul est un [ami] de mon frère. | 保羅是我哥哥的朋友。 | 家人
+un homme | ɔm | 名 | 男人 | L'[homme] à la porte est mon père. | 門口那個男人是我爸爸。 | 家人
+la femme | fam | 名 | 女人、妻子 | La [femme] de Marc est professeur. | 馬克的太太是老師。 | 家人
+// 食物
+le pain | pɛ̃ | 名 | 麵包 | J'achète du [pain] tous les matins. | 我每天早上買麵包。 | 食物
+une eau | o | 名 | 水 | Je voudrais de l'[eau], s'il vous plaît. | 麻煩給我水。 | 食物
+le café | kafe | 名 | 咖啡、咖啡館 | Je bois un [café] le matin. | 我早上喝一杯咖啡。 | 食物
+le thé | te | 名 | 茶 | Tu veux du [thé] ? | 你要喝茶嗎？ | 食物
+le lait | lɛ | 名 | 牛奶 | Les enfants boivent du [lait]. | 孩子們喝牛奶。 | 食物
+le fromage | fʁɔmaʒ | 名 | 起司 | Les Français aiment le [fromage]. | 法國人喜歡起司。 | 食物
+la pomme | pɔm | 名 | 蘋果 | Je mange une [pomme] à midi. | 我中午吃一顆蘋果。 | 食物
+le riz | ʁi | 名 | 米飯 | À Taïwan, on mange souvent du [riz]. | 在台灣，大家常吃米飯。 | 食物
+le poisson | pwasɔ̃ | 名 | 魚 | Ce soir, nous mangeons du [poisson]. | 今天晚上我們吃魚。 | 食物
+le fruit | fʁɥi | 名 | 水果 | La pomme est mon [fruit] préféré. | 蘋果是我最喜歡的水果。 | 食物
+le gâteau | ɡɑto | 名 | 蛋糕 | Ce [gâteau] est très bon ! | 這個蛋糕很好吃！ | 食物
+manger | mɑ̃ʒe | 動 | 吃 | Nous [mangeons] à la maison ce soir. | 我們今天晚上在家吃飯。 | 食物
+boire | bwaʁ | 動 | 喝 | Tu [bois] du thé ou du café ? | 你喝茶還是咖啡？ | 食物
+le restaurant | ʁɛstɔʁɑ̃ | 名 | 餐廳 | Ce [restaurant] est petit mais très bon. | 這家餐廳很小，但是很好吃。 | 食物
+// 數字
+un | œ̃ | 數 | 一 | J'ai [un] frère et deux sœurs. | 我有一個哥哥和兩個妹妹。 | 數字
+deux | dø | 數 | 二 | Elle a [deux] chats. | 她有兩隻貓。 | 數字
+trois | tʁwa | 數 | 三 | J'ai [trois] cours aujourd'hui. | 我今天有三堂課。 | 數字
+quatre | katʁ | 數 | 四 | Nous sommes [quatre] dans ma famille. | 我們家有四個人。 | 數字
+cinq | sɛ̃k | 數 | 五 | Le cours commence à [cinq] heures. | 課五點開始。 | 數字
+dix | dis | 數 | 十 | Il y a [dix] chaises dans la classe. | 教室裡有十張椅子。 | 數字
+vingt | vɛ̃ | 數 | 二十 | Ma sœur a [vingt] ans. | 我姊姊二十歲。 | 數字
+// 時間
+le jour | ʒuʁ | 名 | 天、日子 | Je travaille cinq [jours] par semaine. | 我一個星期工作五天。 | 時間
+la semaine | səmɛn | 名 | 星期、週 | Cette [semaine], j'ai beaucoup de cours. | 這個星期我有很多課。 | 時間
+le mois | mwa | 名 | 月 | Il y a douze [mois] dans une année. | 一年有十二個月。 | 時間
+une année | ane | 名 | 年 | Bonne [année] à toute la famille ! | 祝全家新年快樂！ | 時間
+une heure | œʁ | 名 | 小時、點鐘 | Il est trois [heures]. | 現在三點。 | 時間
+le matin | matɛ̃ | 名 | 早上 | Le [matin], je vais à l'école à pied. | 早上我走路去學校。 | 時間
+le soir | swaʁ | 名 | 晚上 | Le [soir], je regarde un film. | 晚上我看一部電影。 | 時間
+la nuit | nɥi | 名 | 夜晚 | La [nuit], la ville est très calme. | 夜裡城市很安靜。 | 時間
+aujourd'hui | oʒuʁdɥi | 副 | 今天 | [Aujourd'hui], il fait beau. | 今天天氣很好。 | 時間
+demain | dəmɛ̃ | 副 | 明天 | [Demain], je vais à Paris. | 明天我要去巴黎。 | 時間
+maintenant | mɛ̃tnɑ̃ | 副 | 現在 | Je suis à la gare [maintenant]. | 我現在在火車站。 | 時間
+// 住家
+la maison | mɛzɔ̃ | 名 | 房子、家 | Leur [maison] a un petit jardin. | 他們的房子有一個小花園。 | 住家
+un appartement | apaʁtəmɑ̃ | 名 | 公寓 | J'habite dans un petit [appartement]. | 我住在一間小公寓裡。 | 住家
+la chambre | ʃɑ̃bʁ | 名 | 臥室、房間 | Ma [chambre] est petite mais belle. | 我的房間很小，但是很漂亮。 | 住家
+la cuisine | kɥizin | 名 | 廚房 | Ma mère est dans la [cuisine]. | 我媽媽在廚房裡。 | 住家
+la table | tabl | 名 | 桌子 | Le livre est sur la [table]. | 書在桌子上。 | 住家
+la chaise | ʃɛz | 名 | 椅子 | Il y a quatre [chaises] dans la cuisine. | 廚房裡有四張椅子。 | 住家
+le lit | li | 名 | 床 | Le chat dort sur mon [lit]. | 貓睡在我的床上。 | 住家
+la porte | pɔʁt | 名 | 門 | Ferme la [porte], s'il te plaît. | 請把門關上。 | 住家
+habiter | abite | 動 | 住 | Nous [habitons] à Taipei. | 我們住在台北。 | 住家
+// 學校
+une école | ekɔl | 名 | 學校 | Les enfants vont à l'[école] à huit heures. | 孩子們八點去學校。 | 學校
+le livre | livʁ | 名 | 書 | Ce [livre] est facile à lire. | 這本書很容易讀。 | 學校
+le professeur | pʁɔfesœʁ | 名 | 老師、教授 | Notre [professeur] est très gentil. | 我們的老師人很好。 | 學校
+un étudiant | etydjɑ̃ | 名 | 大學生 | Marc est [étudiant] à Paris. | 馬克是巴黎的大學生。 | 學校
+le cours | kuʁ | 名 | 課、課程 | Le [cours] de français commence à neuf heures. | 法文課九點開始。 | 學校
+la question | kɛstjɔ̃ | 名 | 問題 | J'ai une [question], madame. | 老師，我有一個問題。 | 學校
+apprendre | apʁɑ̃dʁ | 動 | 學習 | J'[apprends] le français à Taipei. | 我在台北學法文。 | 學校
+parler | paʁle | 動 | 說、講 | Vous [parlez] français ? | 您會說法文嗎？ | 學校
+lire | liʁ | 動 | 閱讀 | Elle [lit] un livre dans sa chambre. | 她在房間裡看書。 | 學校
+écrire | ekʁiʁ | 動 | 寫 | J'[écris] à mon ami français. | 我寫信給我的法國朋友。 | 學校
+comprendre | kɔ̃pʁɑ̃dʁ | 動 | 懂、理解 | Pardon, je ne [comprends] pas. | 不好意思，我聽不懂。 | 學校
+// 城市
+la ville | vil | 名 | 城市 | Paris est une grande [ville]. | 巴黎是一個大城市。 | 城市
+la rue | ʁy | 名 | 街道 | L'école est dans cette [rue]. | 學校就在這條街上。 | 城市
+la gare | ɡaʁ | 名 | 火車站 | Le bus numéro cinq va à la [gare]. | 五號公車開往火車站。 | 城市
+le magasin | maɡazɛ̃ | 名 | 商店 | Ce [magasin] ferme à sept heures. | 這家店七點關門。 | 城市
+un hôtel | otɛl | 名 | 旅館、飯店 | Notre [hôtel] est près de la gare. | 我們的旅館離火車站很近。 | 城市
+le bus | bys | 名 | 公車 | Je prends le [bus] pour aller à l'école. | 我搭公車去學校。 | 城市
+la voiture | vwatyʁ | 名 | 汽車 | Mon père va au travail en [voiture]. | 我爸爸開車去上班。 | 城市
+le pays | pei | 名 | 國家 | La France est un beau [pays]. | 法國是一個美麗的國家。 | 城市
+aller | ale | 動 | 去 | Je [vais] à l'école en bus. | 我搭公車去學校。 | 城市
+venir | vəniʁ | 動 | 來 | Tu [viens] avec nous ? | 你要跟我們一起來嗎？ | 城市
+ici | isi | 副 | 這裡 | J'habite [ici] avec ma famille. | 我和家人住在這裡。 | 城市
+// 日常動作
+être | ɛtʁ | 動 | 是、在 | Je [suis] taïwanais. | 我是台灣人。 | 日常動作
+avoir | avwaʁ | 動 | 有 | Nous [avons] un chat. | 我們有一隻貓。 | 日常動作
+faire | fɛʁ | 動 | 做 | Qu'est-ce que tu [fais] ce soir ? | 你今天晚上要做什麼？ | 日常動作
+aimer | eme | 動 | 喜歡、愛 | J'[aime] le chocolat. | 我喜歡巧克力。 | 日常動作
+travailler | tʁavaje | 動 | 工作 | Elle [travaille] dans un magasin. | 她在一家商店工作。 | 日常動作
+regarder | ʁəɡaʁde | 動 | 看 | Le soir, ils [regardent] la télévision. | 晚上他們看電視。 | 日常動作
+écouter | ekute | 動 | 聽 | J'[écoute] de la musique dans le bus. | 我在公車上聽音樂。 | 日常動作
+acheter | aʃte | 動 | 買 | Il [achète] des fruits tous les jours. | 他每天買水果。 | 日常動作
+vouloir | vulwaʁ | 動 | 想要 | Je [veux] apprendre le français. | 我想學法文。 | 日常動作
+pouvoir | puvwaʁ | 動 | 能、可以 | Tu [peux] venir demain ? | 你明天可以來嗎？ | 日常動作
+dormir | dɔʁmiʁ | 動 | 睡覺 | Le bébé [dort] dans sa chambre. | 寶寶在他的房間裡睡覺。 | 日常動作
+// 描述
+grand | ɡʁɑ̃ | 形 | 大的、高的 | Mon frère est très [grand]. | 我哥哥很高。 | 描述
+petit | pəti | 形 | 小的、矮的 | J'ai un [petit] chat. | 我有一隻小貓。 | 描述
+bon | bɔ̃ | 形 | 好的、好吃的 | Ce pain est très [bon]. | 這個麵包很好吃。 | 描述
+beau | bo | 形 | 漂亮的、帥的 | Quel [beau] jardin ! | 好漂亮的花園！ | 描述
+jeune | ʒœn | 形 | 年輕的 | Ma mère est encore [jeune]. | 我媽媽還很年輕。 | 描述
+content | kɔ̃tɑ̃ | 形 | 高興的 | Je suis [content] de te voir. | 我很高興見到你。 | 描述
+fatigué | fatiɡe | 形 | 累的 | Ce soir, je suis très [fatigué]. | 今天晚上我很累。 | 描述
+chaud | ʃo | 形 | 熱的 | Attention, le café est [chaud] ! | 小心，咖啡很燙！ | 描述
+froid | fʁwa | 形 | 冷的 | L'eau est très [froide]. | 水很冷。 | 描述
+facile | fasil | 形 | 容易的 | Cette question est [facile]. | 這個問題很容易。 | 描述
+beaucoup | boku | 副 | 很多、非常 | J'aime [beaucoup] ce film. | 我非常喜歡這部電影。 | 描述
+très | tʁɛ | 副 | 很、非常 | Cette ville est [très] belle. | 這個城市很美。 | 描述
+bien | bjɛ̃ | 副 | 好、很好 | Elle parle [bien] français. | 她法文說得很好。 | 描述
+// 顏色
+rouge | ʁuʒ | 形 | 紅色的 | J'ai une voiture [rouge]. | 我有一輛紅色的車。 | 顏色
+bleu | blø | 形 | 藍色的 | Le ciel est [bleu] aujourd'hui. | 今天的天空是藍色的。 | 顏色
+blanc | blɑ̃ | 形 | 白色的 | Elle a un chat [blanc]. | 她有一隻白色的貓。 | 顏色
+noir | nwaʁ | 形 | 黑色的 | Mon sac est [noir]. | 我的包包是黑色的。 | 顏色
+
+# GRAMMAR
+G | 主詞代名詞與 être（是） | être 是不規則動詞：je suis、tu es、il/elle/on est、nous sommes、vous êtes、ils/elles sont。用來說身分、國籍、職業和狀態。說職業時不加冠詞：Je suis étudiant。 | Nous sommes taïwanais. | 我們是台灣人。
+Q | Vous ___ français ? | es | est | êtes | sont | C | 主詞 vous 配 êtes。es 配 tu，est 配 il/elle，sont 配 ils/elles。
+Q | Marie et Léa ___ étudiantes. | sont | est | sommes | suis | A | Marie et Léa 等於 elles（她們），第三人稱複數用 sont。
+G | avoir（有）與年齡的說法 | avoir 的變化：j'ai、tu as、il/elle a、nous avons、vous avez、ils/elles ont。法文說年齡用 avoir，不用 être：J'ai vingt ans（我二十歲）。 | J'ai deux frères. | 我有兩個兄弟。
+Q | Ma sœur ___ dix-huit ans. | est | a | as | ont | B | 說年齡用 avoir；主詞 ma sœur 是第三人稱單數，用 a。用 est 是受中文、英文影響的常見錯誤。
+Q | Nous ___ un petit appartement. | avez | ont | sommes | avons | D | 主詞 nous 配 avons。avez 配 vous，ont 配 ils/elles；sommes 是 être，意思不對。
+G | 冠詞：un、une、des 與 le、la、l'、les | 不定冠詞 un（陽性）、une（陰性）、des（複數）指不特定的「一個、一些」；定冠詞 le、la、les 指特定或已經提過的東西，也用來談整體的喜好（J'aime le café）。母音或啞音 h 開頭的單數名詞前，le、la 要縮寫成 l'。 | J'ai un chat. Le chat s'appelle Mimi. | 我有一隻貓。那隻貓叫咪咪。
+Q | C'est ___ école de Paul. | le | la | l' | un | C | école 以母音開頭，定冠詞要縮寫成 l'，不能寫 la école。école 是陰性，所以 le、un 都不對。
+Q | J'aime ___ musique. | la | une | des | le | A | 談整體的喜好用定冠詞；musique 是陰性單數，所以用 la。
+G | 現在式：-er 動詞 | 去掉字尾 -er，依主詞加上 -e、-es、-e、-ons、-ez、-ent。je、tu、il、ils 的字尾都不發音，所以 parle、parles、parlent 唸起來一樣。je 遇到母音開頭的動詞要寫成 j'（j'aime）。 | Nous parlons français. | 我們說法文。
+Q | Tu ___ à Taipei ? | habite | habites | habitez | habitent | B | 主詞 tu 的字尾是 -es。habite 配 je、il/elle，habitez 配 vous，habitent 配 ils/elles。
+Q | Mes parents ___ dans un restaurant. | travaille | travaillons | travaillez | travaillent | D | mes parents 等於 ils（他們），第三人稱複數的字尾是 -ent。
+G | 否定句：ne ... pas | 把 ne 放在動詞前面、pas 放在動詞後面；ne 遇到母音要寫成 n'。否定句裡的 un、une、des 要改成 de（d'）：J'ai un chat → Je n'ai pas de chat。 | Je ne parle pas anglais. | 我不說英文。
+Q | Elle ___ à Paris. | ne habite pas | n'habite pas | habite ne pas | pas habite | B | ne 和 pas 夾住動詞；habite 以啞音 h 開頭，ne 要縮寫成 n'。
+Q | Je n'ai pas ___ voiture. | une | des | de | un | C | 否定句裡不定冠詞 une 要改成 de，所以是 pas de voiture。
+G | 疑問句：語調、est-ce que 與疑問詞 | 最簡單的問法是句尾語調上揚（Tu viens ?）；也可以在句首加 est-ce que（Est-ce que tu viens ?）。常用疑問詞：où（哪裡）、quand（什麼時候）、comment（怎麼）、combien（多少）、pourquoi（為什麼）、qui（誰）。est-ce que 遇到母音寫成 est-ce qu'。 | Où est-ce que tu habites ? | 你住在哪裡？
+Q | ___ est-ce que tu habites ? — J'habite à Lyon. | Quand | Où | Qui | Combien | B | 回答是地點（住在里昂），所以用 où（哪裡）發問。
+Q | ___ tu parles français ? — Oui, un peu. | Qu'est-ce que | Où | Comment | Est-ce que | D | 回答是 Oui，表示這是是非問句，用 Est-ce que 開頭。其他三個疑問詞都不能用 Oui 回答。
+G | 形容詞的性數配合 | 形容詞要跟名詞的性別和單複數一致：陰性通常加 -e（petit → petite），複數加 -s（petits、petites）。原本就以 -e 結尾的形容詞，陰性不變（jeune）。大部分形容詞放在名詞後面，但是 petit、grand、bon、beau、jeune 等常用的短形容詞放在名詞前面。 | Elle a une petite maison blanche. | 她有一間白色的小房子。
+Q | Ma sœur est très ___. | grand | grands | grande | grandes | C | 主詞 ma sœur 是陰性單數，形容詞加 -e，用 grande。
+Q | Ils ont deux chats ___. | noirs | noir | noire | noires | A | chats 是陽性複數，形容詞加 -s，用 noirs。noires 是陰性複數。
+G | 名詞的複數 | 複數通常在字尾加 -s，這個 -s 不發音，要靠冠詞 les、des 才聽得出複數。以 -eau 結尾的名詞加 -x（gâteau → gâteaux）；以 -s、-x、-z 結尾的名詞複數不變（le pays → les pays）。 | J'achète trois livres et deux gâteaux. | 我買三本書和兩個蛋糕。
+Q | J'ai deux ___ et un frère. | sœur | sœurs | sœurx | sœures | B | 數量是兩個，名詞要用複數；一般名詞的複數加 -s。
+Q | 「le gâteau」的複數是哪一個？ | les gâteaus | les gâteau | le gâteaux | les gâteaux | D | 以 -eau 結尾的名詞，複數加 -x；冠詞也要改成複數的 les。
+G | aller（去）與 à 的縮合：au、à la、à l'、aux | aller 的變化：je vais、tu vas、il/elle va、nous allons、vous allez、ils/elles vont。介系詞 à 遇到 le 要合寫成 au，遇到 les 合寫成 aux；à la 和 à l' 不變。 | Je vais au restaurant. | 我去餐廳。
+Q | Nous ___ à la gare. | vont | allez | allons | vais | C | 主詞 nous 配 allons。
+Q | Les enfants vont ___ école. | à l' | au | aux | à la | A | école 是母音開頭的單數名詞，用 à l'。au 用在陽性單數名詞前，aux 用在複數名詞前。
+G | 近未來式：aller + 原形動詞 | 用 aller 的現在式加原形動詞，表示「即將、打算要」做的事。否定時 ne ... pas 夾住 aller：Je ne vais pas sortir。 | Demain, je vais visiter Paris. | 明天我要去參觀巴黎。
+Q | Ce soir, nous ___ regarder un film. | allons | sommes | avons | allez | A | 近未來式用 aller 的現在式加原形動詞；主詞 nous 配 allons。
+Q | 下列哪一句正確？ | Je vais mange au restaurant. | Je aller manger au restaurant. | Je vais mangé au restaurant. | Je vais manger au restaurant. | D | aller 要依主詞變化（je vais），後面的動詞用原形 manger。
+G | 所有格形容詞：mon、ma、mes… | 所有格跟「被擁有的東西」的性數一致，不看擁有者是男是女：mon/ton/son（陽性）、ma/ta/sa（陰性）、mes/tes/ses（複數）、notre/votre/leur（單數）、nos/vos/leurs（複數）。母音開頭的陰性名詞前面要用 mon、ton、son（mon amie）。 | Paul aime sa mère. | 保羅愛他的媽媽。
+Q | Voici Marie et ___ frère. | sa | son | ses | leur | B | frère 是陽性單數，所以用 son；所有格看的是 frère 的性別，不是 Marie 的性別。
+Q | C'est ___ école. | ma | mes | mon | me | C | école 雖然是陰性，但是以母音開頭，為了好唸要用 mon。
+G | 地點介系詞：à、en、au、aux、chez | 城市前面用 à（à Paris）；陰性國家（多半以 -e 結尾）和母音開頭的國家用 en（en France、en Italie）；陽性國家用 au（au Japon、au Canada）；複數國家用 aux（aux États-Unis）。「在某人家」用 chez（chez moi）。Taïwan 不加冠詞，說 à Taïwan。 | J'habite à Taipei, à Taïwan. | 我住在台灣的台北。
+Q | Mon ami habite ___ France. | à | au | en | aux | C | France 是陰性國家，用 en。
+Q | Elle travaille ___ Japon. | en | au | à | chez | B | Japon 是陽性國家，用 au（à + le）。
+G | il y a 與 c'est | il y a 表示「有、存在」，後面接單數或複數都不變（Il y a un livre / Il y a des livres），否定是 il n'y a pas de。c'est 用來介紹或指認人事物（C'est mon ami），複數用 ce sont。 | Il y a un restaurant dans ma rue. C'est un bon restaurant. | 我家那條街上有一家餐廳。那是一家好餐廳。
+Q | Dans ma chambre, ___ un lit et une table. | c'est | elle est | ils sont | il y a | D | 說某個地方「有」什麼東西，用 il y a。
+Q | Qui est-ce ? — ___ mon professeur. | C'est | Il y a | Il a | Ce sont | A | 介紹、指認一個人用 c'est。ce sont 用在複數；il y a 是「有」。
+
+# READING
+R | Ma famille | Je m'appelle Lin. J'ai vingt ans et je suis étudiante à Taipei. Dans ma famille, nous sommes quatre : mon père, ma mère, mon frère et moi. Mon père est professeur et ma mère travaille dans un magasin. Mon frère a quinze ans. Nous avons aussi un petit chat blanc. Il s'appelle Mochi. | 我姓林。我二十歲，是台北的大學生。我們家有四個人：爸爸、媽媽、弟弟和我。我爸爸是老師，我媽媽在一家商店工作。我弟弟十五歲。我們還有一隻白色的小貓，牠叫麻糬。
+Q | 林小姐幾歲？ | 十五歲 | 十八歲 | 二十歲 | 二十五歲 | C | 短文說 J'ai vingt ans（我二十歲）。十五歲的是她弟弟。
+Q | 她的爸爸做什麼工作？ | 老師 | 店員 | 大學生 | 醫生 | A | Mon père est professeur（我爸爸是老師）。在商店工作的是媽媽。
+Q | Mochi 是什麼？ | 她的弟弟 | 一隻白色的小貓 | 一家商店 | 她的朋友 | B | Nous avons aussi un petit chat blanc. Il s'appelle Mochi：他們有一隻白色的小貓叫 Mochi。
+R | Ma journée | Le matin, je bois un café et je mange du pain. À huit heures, je vais à l'école en bus. J'ai un cours de français à neuf heures. Le professeur est très gentil. À midi, je mange au restaurant avec mes amis. Le soir, je rentre à la maison et je lis un livre. | 早上我喝一杯咖啡、吃麵包。八點我搭公車去學校。九點我有法文課。老師人很好。中午我和朋友在餐廳吃飯。晚上我回家看書。
+Q | 作者怎麼去學校？ | 走路 | 開車 | 搭火車 | 搭公車 | D | je vais à l'école en bus：搭公車去學校。
+Q | 法文課幾點開始？ | 九點 | 八點 | 中午 | 晚上 | A | J'ai un cours de français à neuf heures：九點有法文課。八點是出門去學校的時間。
+Q | 作者中午在哪裡吃飯？ | 在家 | 在學校 | 在餐廳 | 在公車上 | C | À midi, je mange au restaurant avec mes amis：中午和朋友在餐廳吃飯。
+R | Mon appartement | J'habite dans un petit appartement à Lyon. Il y a une chambre, une cuisine et une salle de bain. Dans ma chambre, il y a un lit, une table et deux chaises. La cuisine est petite, mais j'aime faire la cuisine. Mon appartement n'est pas grand, mais il est près de la gare. | 我住在里昂的一間小公寓。公寓裡有一間臥室、一間廚房和一間浴室。我的臥室裡有一張床、一張桌子和兩張椅子。廚房很小，但是我喜歡做菜。我的公寓不大，但是離火車站很近。
+Q | 這間公寓在哪個城市？ | 巴黎 | 里昂 | 台北 | 馬賽 | B | J'habite dans un petit appartement à Lyon：住在里昂。
+Q | 臥室裡有幾張椅子？ | 四張 | 三張 | 一張 | 兩張 | D | il y a un lit, une table et deux chaises：兩張椅子。
+Q | 下列哪一項符合短文的內容？ | 公寓離火車站很近 | 公寓很大 | 作者不喜歡做菜 | 公寓沒有廚房 | A | 短文最後說 il est près de la gare。公寓不大（n'est pas grand）、作者喜歡做菜、公寓有廚房，所以其他三項都不對。
+
+# DIALOG
+D | 初次見面，自我介紹
+- | Léa | Bonjour ! Je m'appelle Léa. Et toi ? | 你好！我叫蕾雅。你呢？
+- | Wei | Bonjour, Léa. Moi, je m'appelle Wei. | 蕾雅，你好。我叫小偉。
+- | Léa | Tu es chinois ? | 你是中國人嗎？
+- | Wei | Non, je suis taïwanais. J'habite à Taipei. Et toi, tu es française ? | 不是，我是台灣人，我住在台北。你呢？你是法國人嗎？
+- | Léa | Oui, je viens de Lyon. Tu parles très bien français ! | 對，我來自里昂。你法文說得很好！
+- | Wei | Merci ! J'apprends le français à l'université. | 謝謝！我在大學學法文。
+- | Léa | Tu as quel âge ? | 你幾歲？
+- | Wei | J'ai vingt-deux ans. Et toi ? | 我二十二歲。你呢？
+- | Léa | Moi, j'ai vingt ans. Enchantée, Wei ! | 我二十歲。很高興認識你，小偉！
+- | Wei | Enchanté ! | 我也很高興認識你！
+D | 在咖啡館點餐
+- | Serveur | Bonjour, madame. Vous désirez ? | 女士您好，請問要點什麼？
+- | Claire | Bonjour. Je voudrais un café et un croissant, s'il vous plaît. | 您好，我想要一杯咖啡和一個可頌，麻煩您。
+- | Serveur | Très bien. Et pour vous, monsieur ? | 好的。先生，您呢？
+- | Marc | Un thé et un gâteau au chocolat, s'il vous plaît. | 一杯茶和一塊巧克力蛋糕，麻煩您。
+- | Serveur | Voilà : un café, un croissant, un thé et un gâteau. | 來，一杯咖啡、一個可頌、一杯茶和一塊蛋糕。
+- | Claire | Merci. C'est combien ? | 謝謝。多少錢？
+- | Serveur | Ça fait douze euros, s'il vous plaît. | 一共十二歐元，謝謝。
+- | Claire | Voilà. Merci, au revoir ! | 給您。謝謝，再見！
+- | Serveur | Merci à vous. Bonne journée ! | 謝謝您，祝您有美好的一天！
+D | 問路：火車站在哪裡
+- | Mei | Pardon, monsieur. Où est la gare, s'il vous plaît ? | 先生，不好意思，請問火車站在哪裡？
+- | Paul | La gare ? Elle est près d'ici. Vous allez tout droit. | 火車站嗎？離這裡很近。您直直走。
+- | Mei | C'est loin ? | 很遠嗎？
+- | Paul | Non, c'est à cinq minutes à pied. | 不遠，走路五分鐘。
+- | Mei | Est-ce qu'il y a un bus ? | 有公車嗎？
+- | Paul | Oui, le bus numéro trois va à la gare. | 有，三號公車會到火車站。
+- | Mei | Merci beaucoup, monsieur ! | 先生，非常謝謝您！
+- | Paul | De rien. Bonne journée ! | 不客氣，祝您有美好的一天！
+D | 和朋友約明天
+- | Paul | Salut, Emma ! Qu'est-ce que tu vas faire demain ? | 嗨，艾瑪！你明天要做什麼？
+- | Emma | Salut ! Demain matin, je vais travailler. Et toi ? | 嗨！明天早上我要工作。你呢？
+- | Paul | Moi, je vais regarder un film avec mon frère. Tu veux venir ? | 我要和我弟弟看電影。你要來嗎？
+- | Emma | Oui, avec plaisir ! C'est à quelle heure ? | 好啊，我很樂意！幾點？
+- | Paul | À sept heures du soir, chez moi. | 晚上七點，在我家。
+- | Emma | D'accord. Je peux acheter un gâteau ? | 好。我可以買一個蛋糕去嗎？
+- | Paul | Bonne idée ! Mon frère aime beaucoup les gâteaux. | 好主意！我弟弟很喜歡蛋糕。
+- | Emma | Super ! À demain, alors ! | 太好了！那明天見！

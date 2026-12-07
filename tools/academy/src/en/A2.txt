@@ -1,0 +1,239 @@
+// 英文 A2・生活
+
+# VOCAB
+// 購物
+shop | ʃɑp | 名 | 商店 | There is a small [shop] near my house. | 我家附近有一間小商店。 | 購物
+price | praɪs | 名 | 價格 | What is the [price] of this jacket? | 這件夾克的價格是多少？ | 購物
+cheap | tʃip | 形 | 便宜的 | The shoes were [cheap], so I bought two pairs. | 這鞋子很便宜，所以我買了兩雙。 | 購物
+expensive | ɪkˈspɛnsɪv | 形 | 昂貴的 | This watch is too [expensive] for me. | 這支手錶對我來說太貴了。 | 購物
+money | ˈmʌni | 名 | 錢 | I don't have enough [money] to buy it. | 我沒有足夠的錢買它。 | 購物
+pay | peɪ | 動 | 付錢 | Can I [pay] by credit card? | 我可以用信用卡付款嗎？ | 購物
+sell | sɛl | 動 | 賣 | They [sell] fresh fruit at the market. | 他們在市場賣新鮮水果。 | 購物
+buy | baɪ | 動 | 買 | I need to [buy] a gift for my mother. | 我需要買一份禮物給我媽媽。 | 購物
+size | saɪz | 名 | 尺寸 | Do you have this shirt in a larger [size]? | 這件襯衫有大一點的尺寸嗎？ | 購物
+cash | kæʃ | 名 | 現金 | Sorry, we only take [cash] here. | 抱歉，我們這裡只收現金。 | 購物
+receipt | rɪˈsit | 名 | 收據 | Please keep your [receipt]. | 請保留您的收據。 | 購物
+discount | ˈdɪskaʊnt | 名 | 折扣 | Students can get a ten percent [discount]. | 學生可以打九折。 | 購物
+customer | ˈkʌstəmɚ | 名 | 顧客 | The store was full of [customers] on Saturday. | 星期六店裡擠滿了顧客。 | 購物
+try on | traɪ ɑn | 片語 | 試穿 | Can I [try on] these shoes? | 我可以試穿這雙鞋嗎？ | 購物
+// 交通
+bus | bʌs | 名 | 公車 | I take the [bus] to work every day. | 我每天搭公車上班。 | 交通
+train | treɪn | 名 | 火車 | The [train] to Tainan leaves at nine. | 往台南的火車九點開。 | 交通
+station | ˈsteɪʃən | 名 | 車站 | Let's meet at the train [station]. | 我們在火車站碰面吧。 | 交通
+ticket | ˈtɪkɪt | 名 | 票 | I bought a train [ticket] to Hualien. | 我買了一張到花蓮的火車票。 | 交通
+airport | ˈɛrpɔrt | 名 | 機場 | We arrived at the [airport] two hours early. | 我們提早兩個小時到機場。 | 交通
+taxi | ˈtæksi | 名 | 計程車 | It was raining, so we took a [taxi]. | 下雨了，所以我們搭計程車。 | 交通
+subway | ˈsʌbweɪ | 名 | 地鐵、捷運 | The [subway] is faster than the bus. | 地鐵比公車快。 | 交通
+drive | draɪv | 動 | 開車 | My father [drives] to work. | 我爸爸開車上班。 | 交通
+ride | raɪd | 動 | 騎、搭乘 | She [rides] her bike to school. | 她騎腳踏車上學。 | 交通
+street | strit | 名 | 街道 | The bank is on this [street]. | 銀行就在這條街上。 | 交通
+traffic | ˈtræfɪk | 名 | 交通、車流 | There is a lot of [traffic] in the morning. | 早上車很多。 | 交通
+turn | tɝn | 動 | 轉彎 | [Turn] left at the next corner. | 在下一個轉角左轉。 | 交通
+far | fɑr | 形 | 遠的 | Is the museum [far] from here? | 博物館離這裡遠嗎？ | 交通
+near | nɪr | 介 | 在…附近 | My office is [near] the station. | 我的辦公室在車站附近。 | 交通
+get off | gɛt ɔf | 片語 | 下車 | We [get off] at the next stop. | 我們在下一站下車。 | 交通
+// 旅行
+trip | trɪp | 名 | 旅行、行程 | We took a three-day [trip] to Kenting. | 我們去墾丁玩了三天。 | 旅行
+travel | ˈtrævəl | 動 | 旅行 | I want to [travel] around Japan next year. | 我明年想去日本各地旅行。 | 旅行
+hotel | hoʊˈtɛl | 名 | 飯店、旅館 | Our [hotel] is next to the beach. | 我們的飯店在海灘旁邊。 | 旅行
+passport | ˈpæspɔrt | 名 | 護照 | Don't forget to bring your [passport]. | 別忘了帶護照。 | 旅行
+luggage | ˈlʌgɪdʒ | 名 | 行李 | How much [luggage] do you have? | 你有多少行李？ | 旅行
+map | mæp | 名 | 地圖 | I used a [map] on my phone to find the hotel. | 我用手機上的地圖找飯店。 | 旅行
+visit | ˈvɪzɪt | 動 | 參觀、拜訪 | We will [visit] the night market tonight. | 我們今晚要去逛夜市。 | 旅行
+vacation | veɪˈkeɪʃən | 名 | 假期 | Where did you go on your summer [vacation]? | 你暑假去了哪裡？ | 旅行
+beach | bitʃ | 名 | 海灘 | The children played on the [beach] all day. | 孩子們在海灘玩了一整天。 | 旅行
+country | ˈkʌntri | 名 | 國家 | Which [country] do you want to visit? | 你想去哪個國家？ | 旅行
+tourist | ˈtʊrɪst | 名 | 觀光客 | Many [tourists] come to Taiwan for the food. | 很多觀光客為了美食來台灣。 | 旅行
+reserve | rɪˈzɝv | 動 | 預訂 | I'd like to [reserve] a room for two nights. | 我想訂一間房間，住兩晚。 | 旅行
+// 作息
+wake up | weɪk ʌp | 片語 | 醒來 | I [wake up] at six thirty every morning. | 我每天早上六點半醒來。 | 作息
+shower | ˈʃaʊɚ | 名 | 淋浴 | I take a [shower] before I go to bed. | 我睡前會沖澡。 | 作息
+usually | ˈjuʒuəli | 副 | 通常 | She [usually] has lunch at noon, but today she ate at one. | 她通常中午吃午餐，但今天一點才吃。 | 作息
+always | ˈɔlweɪz | 副 | 總是 | He [always] brushes his teeth after meals. He never forgets. | 他飯後總是會刷牙，從來不會忘記。 | 作息
+sometimes | ˈsʌmtaɪmz | 副 | 有時候 | I [sometimes] work on Saturdays, but not every week. | 我有時候星期六要上班，但不是每個星期。 | 作息
+early | ˈɝli | 副 | 早 | I went to bed [early] last night because I was tired. | 我昨晚很累，所以很早就上床睡覺。 | 作息
+late | leɪt | 形 | 遲到的、晚的 | Hurry up, or we will be [late] for school. | 快一點，不然我們上學會遲到。 | 作息
+weekend | ˈwikɛnd | 名 | 週末 | What do you do on the [weekend]? | 你週末都做什麼？ | 作息
+housework | ˈhaʊswɝk | 名 | 家事 | We share the [housework] at home. | 我們在家分擔家事。 | 作息
+cook | kʊk | 動 | 煮、烹飪 | My father [cooks] dinner on Sundays. | 我爸爸星期天會煮晚餐。 | 作息
+clean | klin | 動 | 打掃、清理 | I [clean] my room every Saturday. | 我每個星期六打掃房間。 | 作息
+busy | ˈbɪzi | 形 | 忙碌的 | I am very [busy] this week. I have three tests. | 我這個星期很忙，有三個考試。 | 作息
+tired | ˈtaɪɚd | 形 | 疲倦的 | She was [tired] after the long trip. | 長途旅行之後她很累。 | 作息
+// 天氣
+weather | ˈwɛðɚ | 名 | 天氣 | How is the [weather] in Taipei today? | 今天台北的天氣怎麼樣？ | 天氣
+rain | reɪn | 名 | 雨 | We stayed home because of the [rain]. | 因為下雨，我們待在家。 | 天氣
+sunny | ˈsʌni | 形 | 晴朗的 | It will be [sunny] tomorrow, so let's go hiking. | 明天會放晴，我們去爬山吧。 | 天氣
+cloudy | ˈklaʊdi | 形 | 多雲的 | It is [cloudy], but it is not raining. | 天氣多雲，但沒有下雨。 | 天氣
+wind | wɪnd | 名 | 風 | The [wind] is very strong today. | 今天風很大。 | 天氣
+snow | snoʊ | 名 | 雪 | I saw [snow] for the first time in Japan. | 我在日本第一次看到雪。 | 天氣
+umbrella | ʌmˈbrɛlə | 名 | 雨傘 | Take an [umbrella]. It might rain. | 帶把傘吧，可能會下雨。 | 天氣
+warm | wɔrm | 形 | 溫暖的 | It is [warm] in spring. | 春天很溫暖。 | 天氣
+summer | ˈsʌmɚ | 名 | 夏天 | It is very hot in Taiwan in [summer]. | 台灣的夏天很熱。 | 天氣
+winter | ˈwɪntɚ | 名 | 冬天 | I wear a thick coat in [winter]. | 我冬天穿厚外套。 | 天氣
+// 餐廳
+restaurant | ˈrɛstərɑnt | 名 | 餐廳 | We had dinner at an Italian [restaurant]. | 我們在一家義大利餐廳吃晚餐。 | 餐廳
+menu | ˈmɛnju | 名 | 菜單 | Could we see the [menu], please? | 可以給我們看菜單嗎？ | 餐廳
+order | ˈɔrdɚ | 動 | 點餐、訂購 | Are you ready to [order]? | 您準備好點餐了嗎？ | 餐廳
+waiter | ˈweɪtɚ | 名 | 服務生 | The [waiter] brought us some water. | 服務生幫我們送了水來。 | 餐廳
+bill | bɪl | 名 | 帳單 | Can we have the [bill], please? | 可以給我們帳單嗎？ | 餐廳
+delicious | dɪˈlɪʃəs | 形 | 美味的 | The beef noodles here are [delicious]. | 這裡的牛肉麵很好吃。 | 餐廳
+soup | sup | 名 | 湯 | I'd like a bowl of hot [soup]. | 我想要一碗熱湯。 | 餐廳
+chicken | ˈtʃɪkən | 名 | 雞肉 | I'll have the fried [chicken] with rice. | 我要炸雞配飯。 | 餐廳
+vegetable | ˈvɛdʒtəbəl | 名 | 蔬菜 | You should eat more [vegetables]. | 你應該多吃蔬菜。 | 餐廳
+salt | sɔlt | 名 | 鹽 | Could you pass me the [salt]? | 可以把鹽遞給我嗎？ | 餐廳
+sugar | ˈʃʊgɚ | 名 | 糖 | I don't put [sugar] in my coffee. | 我的咖啡不加糖。 | 餐廳
+spicy | ˈspaɪsi | 形 | 辣的 | I can't eat [spicy] food. | 我不能吃辣的食物。 | 餐廳
+// 地點
+city | ˈsɪti | 名 | 城市 | Tainan is an old [city] with a lot of history. | 台南是一座歷史悠久的古老城市。 | 地點
+park | pɑrk | 名 | 公園 | We often go jogging in the [park]. | 我們常去公園慢跑。 | 地點
+bank | bæŋk | 名 | 銀行 | I need to go to the [bank] to get some money. | 我需要去銀行領點錢。 | 地點
+hospital | ˈhɑspɪtəl | 名 | 醫院 | She is a nurse at the [hospital]. | 她是那家醫院的護理師。 | 地點
+supermarket | ˈsupɚmɑrkɪt | 名 | 超市 | I buy milk and eggs at the [supermarket]. | 我在超市買牛奶和蛋。 | 地點
+library | ˈlaɪbrɛri | 名 | 圖書館 | You can borrow books from the [library]. | 你可以向圖書館借書。 | 地點
+museum | mjuˈziəm | 名 | 博物館 | The [museum] is closed on Mondays. | 博物館星期一休館。 | 地點
+corner | ˈkɔrnɚ | 名 | 轉角、角落 | The coffee shop is on the [corner]. | 咖啡店就在轉角。 | 地點
+building | ˈbɪldɪŋ | 名 | 建築物、大樓 | Taipei 101 is a very tall [building]. | 台北 101 是一棟很高的大樓。 | 地點
+// 衣物
+clothes | kloʊz | 名 | 衣服 | I need to wash my [clothes] today. | 我今天需要洗衣服。 | 衣物
+shirt | ʃɝt | 名 | 襯衫 | He wears a white [shirt] to work. | 他穿白襯衫上班。 | 衣物
+shoe | ʃu | 名 | 鞋子 | These [shoes] are too small for my feet. | 這雙鞋對我的腳來說太小了。 | 衣物
+jacket | ˈdʒækɪt | 名 | 夾克、外套 | It's cold outside. Put on your [jacket]. | 外面很冷，把外套穿上。 | 衣物
+wear | wɛr | 動 | 穿、戴 | She likes to [wear] jeans on weekends. | 她週末喜歡穿牛仔褲。 | 衣物
+hat | hæt | 名 | 帽子 | Put a [hat] on your head when you go out in the sun. | 在大太陽下出門時，頭上戴頂帽子。 | 衣物
+dress | drɛs | 名 | 洋裝 | She bought a red [dress] for the party. | 她為了派對買了一件紅色洋裝。 | 衣物
+// 休閒
+movie | ˈmuvi | 名 | 電影 | Let's see a [movie] this Friday night. | 我們這個星期五晚上去看電影吧。 | 休閒
+music | ˈmjuzɪk | 名 | 音樂 | I listen to [music] on the bus. | 我在公車上聽音樂。 | 休閒
+game | geɪm | 名 | 遊戲、比賽 | We watched a baseball [game] last night. | 我們昨晚看了一場棒球比賽。 | 休閒
+swim | swɪm | 動 | 游泳 | I [swim] in the pool twice a week. | 我一個星期在游泳池游兩次泳。 | 休閒
+sport | spɔrt | 名 | 運動 | Basketball is a popular [sport] in Taiwan. | 籃球在台灣是很受歡迎的運動。 | 休閒
+hobby | ˈhɑbi | 名 | 嗜好 | My [hobby] is taking photos. | 我的嗜好是拍照。 | 休閒
+party | ˈpɑrti | 名 | 派對 | Are you coming to my birthday [party]? | 你會來我的生日派對嗎？ | 休閒
+dance | dæns | 動 | 跳舞 | When she hears music, she wants to [dance]. | 她一聽到音樂就想跳舞。 | 休閒
+watch | wɑtʃ | 動 | 觀看 | I [watch] TV after dinner. | 我晚餐後看電視。 | 休閒
+// 感受
+excited | ɪkˈsaɪtɪd | 形 | 興奮的 | I am [excited] about the trip to Korea. | 我對韓國之旅感到很興奮。 | 感受
+worried | ˈwɝid | 形 | 擔心的 | She is [worried] about the test tomorrow. | 她很擔心明天的考試。 | 感受
+angry | ˈæŋgri | 形 | 生氣的 | My mother was [angry] because I came home late. | 我媽媽很生氣，因為我很晚回家。 | 感受
+sad | sæd | 形 | 難過的 | He felt [sad] when his friend moved away. | 朋友搬走時，他覺得很難過。 | 感受
+afraid | əˈfreɪd | 形 | 害怕的 | My little sister is [afraid] of dogs. | 我妹妹怕狗。 | 感受
+interesting | ˈɪntrəstɪŋ | 形 | 有趣的 | The book was so [interesting] that I read it twice. | 這本書太有趣了，我讀了兩遍。 | 感受
+boring | ˈbɔrɪŋ | 形 | 無聊的 | The movie was [boring], so I fell asleep. | 那部電影很無聊，所以我睡著了。 | 感受
+favorite | ˈfeɪvərɪt | 形 | 最喜歡的 | Blue is my [favorite] color. | 藍色是我最喜歡的顏色。 | 感受
+
+# GRAMMAR
+G | 過去簡單式：was / were | be 動詞的過去式：I、he、she、it 和單數名詞用 was，you、we、they 和複數名詞用 were。否定是 wasn't / weren't。常和 yesterday、last week、two days ago 一起用。 | We were at the beach yesterday. | 我們昨天在海邊。
+Q | I ___ very tired last night. | am | were | was | be | C | last night 是過去的時間，主詞 I 的 be 動詞過去式是 was。
+Q | ___ they at home yesterday? | Was | Were | Are | Did | B | 主詞 they 的過去式用 Were；yesterday 是過去，不能用 Are。Did 後面要接一般動詞。
+
+G | 過去簡單式：規則動詞加 -ed | 過去發生並結束的事用過去式。規則動詞加 -ed（played）；字尾是 e 只加 -d（lived）；子音＋y 把 y 改成 i 再加 -ed（studied）；短母音＋單子音結尾要重複字尾（stopped）。 | We visited a museum last weekend. | 我們上週末參觀了一間博物館。
+Q | She ___ English for two hours last night. | study | studyed | studies | studied | D | last night 用過去式；study 是子音＋y 結尾，把 y 改成 i 加 -ed：studied。
+Q | The bus ___ in front of the hotel ten minutes ago. | stopped | stoped | stops | stop | A | ten minutes ago 用過去式；stop 是短母音＋單子音結尾，要重複 p：stopped。
+
+G | 過去簡單式：不規則動詞 | 很多常用動詞的過去式不加 -ed，要個別記：go → went、buy → bought、eat → ate、see → saw、take → took、have → had。 | I bought a jacket and took a taxi home. | 我買了一件夾克，然後搭計程車回家。
+Q | We ___ to Tainan by train last month. | go | goed | went | gone | C | go 的過去式是不規則的 went。gone 是過去分詞，不能單獨當過去式。
+Q | He ___ a delicious cake yesterday. | eat | ate | eated | eats | B | yesterday 用過去式，eat 的過去式是 ate，沒有 eated 這個字。
+
+G | 過去式的否定與疑問：did | 一般動詞的過去式否定用 didn't + 原形動詞，疑問句用 Did + 主詞 + 原形動詞。用了 did，後面的動詞就要變回原形。 | Did you see the movie? — No, I didn't. | 你看了那部電影嗎？——沒有，我沒看。
+Q | I ___ breakfast this morning. | didn't eat | didn't ate | wasn't eat | don't ate | A | 過去式的否定是 didn't + 原形動詞 eat，後面不能再用過去式 ate。
+Q | Where ___ you go last summer? | do | were | was | did | D | last summer 是過去，一般動詞 go 的過去式疑問句用 did。
+
+G | 未來式：be going to | be going to + 原形動詞，用來說已經計畫好要做的事，或根據眼前的跡象判斷即將發生的事。be 動詞要跟著主詞變化。 | I am going to visit my grandparents this weekend. | 我這個週末要去看爺爺奶奶。
+Q | She ___ buy a new phone next week. | going to | is going | are going to | is going to | D | 完整的形式是 be going to，主詞 She 搭配 is，不能少了 be 動詞或 to。
+Q | Look at those dark clouds. It ___ rain. | going to | are going to | is going to | goes to | C | 看到烏雲、判斷快要下雨，用 be going to；主詞 It 搭配 is。
+
+G | 未來式：will | will + 原形動詞，用在說話當下臨時決定的事、對未來的預測，以及答應或提議幫忙。否定是 won't（will not）。 | Don't worry. I will help you. | 別擔心，我會幫你。
+Q | A: The phone is ringing. B: I ___ answer it. | am | will | did | going to | B | 當下臨時決定去接電話，用 will + 原形動詞。going to 前面少了 be 動詞。
+Q | Don't worry. I ___ tell anyone your secret. | won't | don't will | not will | willn't | A | will 的否定是 will not，縮寫成 won't。
+
+G | 形容詞比較級 | 兩者比較時用比較級 + than。短的形容詞加 -er（taller、bigger、easier）；較長的形容詞前面加 more（more expensive）。不規則：good → better、bad → worse。 | The subway is faster than the bus. | 地鐵比公車快。
+Q | This hotel is ___ than that one. | cheap | more cheap | cheaper | cheapest | C | cheap 是單音節形容詞，比較級加 -er：cheaper。
+Q | This bag is ___ than the black one. | expensiver | more expensive | most expensive | expensive | B | expensive 是三個音節的長形容詞，比較級用 more expensive。
+
+G | 形容詞最高級 | 三者以上比較、表示「最…」時用 the + 最高級。短的形容詞加 -est（the tallest），較長的形容詞用 the most（the most beautiful）。不規則：good → the best、bad → the worst。 | This is the best restaurant in town. | 這是鎮上最好的餐廳。
+Q | Jade Mountain is ___ mountain in Taiwan. | higher | the most high | highest | the highest | D | 在整個台灣的範圍裡比較，用最高級，前面要加 the：the highest。
+Q | It was ___ movie of the year. | the most interesting | the interestingest | more interesting | most interesting than | A | interesting 是長形容詞，最高級用 the most interesting。
+
+G | 可數與不可數名詞：some / any / much / many | 可數名詞有複數形（apples），不可數名詞沒有（water、money、rice）。many 接可數複數，much 接不可數；肯定句常用 some，否定句和疑問句常用 any。 | We don't have any milk, but we have some eggs. | 我們沒有牛奶，但是有一些蛋。
+Q | How ___ money do you have? | many | any | much | a | C | money 是不可數名詞，問數量用 How much。
+Q | There aren't ___ tickets left. | some | any | much | a | B | 否定句用 any。tickets 是可數複數，不能用 much 或 a。
+
+G | 頻率副詞 | always、usually、often、sometimes、never 表示事情多常發生。位置在一般動詞的前面、be 動詞的後面。 | She is always busy, so she never cooks. | 她總是很忙，所以她從不煮飯。
+Q | 下列哪一句正確？ | I go usually to work by bus. | I go to usually work by bus. | I usually going to work by bus. | I usually go to work by bus. | D | 頻率副詞放在一般動詞 go 的前面，而且動詞要用現在簡單式 go。
+Q | He ___ late for class. | is never | never does | never be | does never | A | 頻率副詞放在 be 動詞後面：is never late。late 是形容詞，要搭配 be 動詞，不能用 does。
+
+G | 現在完成式入門：have / has + 過去分詞 | 用來說「到現在為止的經驗」，不說明確切的時間。常和 ever（曾經）、never（從未）一起用。規則動詞的過去分詞加 -ed，不規則的要個別記：be → been、see → seen、eat → eaten。 | Have you ever been to Japan? | 你去過日本嗎？
+Q | I have never ___ snow. | see | saw | seen | seeing | C | have 後面接過去分詞，see 的過去分詞是 seen；saw 是過去式。
+Q | ___ she ever tried stinky tofu? | Have | Did | Is | Has | D | tried 是過去分詞，這是現在完成式；主詞 she 用 Has。Did 後面要接原形動詞 try。
+
+G | 助動詞 should / have to | should + 原形動詞表示建議（應該）；have to + 原形動詞表示必須、非做不可。否定的意思不同：shouldn't 是「不應該」，don't have to 是「不必」。 | You should see a doctor. | 你應該去看醫生。
+Q | You look tired. You ___ go to bed early. | should | shouldn't | don't have to | should to | A | 看到對方很累，給建議用 should + 原形動詞；should 後面不加 to。
+Q | Tomorrow is a holiday, so I ___ get up early. | have to | should | don't have to | has to | C | 放假所以「不必」早起，用 don't have to。
+
+G | 過去進行式：was / were + V-ing | 表示過去某個時間點正在進行的動作，常和 when、while 一起用：持續進行的背景動作用過去進行式，中途發生的短動作用過去簡單式。 | I was taking a shower when you called. | 你打電話來的時候，我正在洗澡。
+Q | What ___ you doing at eight last night? | did | were | was | are | B | 問過去某個時間點正在做什麼，用過去進行式；主詞 you 搭配 were。
+Q | It started to rain while we ___ in the park. | were walking | are walking | walks | was walking | A | 下雨時正在進行的背景動作用過去進行式；主詞 we 搭配 were。
+
+G | 動詞後面接不定詞或動名詞 | 有些動詞後面接 to + 原形動詞：want、need、plan、decide、hope。有些動詞後面接 V-ing：enjoy、finish、mind、practice。like、love、start 兩種都可以。 | I want to travel, and I enjoy taking photos. | 我想去旅行，也喜歡拍照。
+Q | She enjoys ___ to music. | listen | to listen | listened | listening | D | enjoy 後面接動名詞 V-ing：enjoys listening。
+Q | We decided ___ a taxi. | take | taking | to take | took | C | decide 後面接不定詞：decided to take。
+
+# READING
+R | 週末的夜市 | Last Saturday, my friends and I went to a night market in Taichung. We took the bus because parking is difficult there. The market was crowded, but the food was cheap and delicious. I ate fried chicken and drank bubble tea. My friend Kevin bought a jacket for only three hundred dollars. We also played some games, but we didn't win anything. We got home at eleven. I was tired but very happy. | 上星期六，我和朋友去了台中的一個夜市。因為那裡很難停車，所以我們搭公車。夜市很擠，但是食物便宜又好吃。我吃了炸雞，喝了珍珠奶茶。我的朋友凱文只花三百元就買了一件夾克。我們還玩了一些遊戲，不過什麼都沒贏到。我們十一點到家。我很累，但是非常開心。
+Q | Why did they take the bus? | Because it was raining. | Because parking is difficult there. | Because the bus was free. | Because they were late. | B | 短文說 We took the bus because parking is difficult there。
+Q | What did Kevin buy? | A jacket | Fried chicken | Bubble tea | A game | A | 短文說 My friend Kevin bought a jacket。炸雞和珍珠奶茶是作者自己吃喝的。
+Q | How did the writer feel at the end of the night? | Angry and hungry | Sad and bored | Tired but happy | Worried and afraid | C | 最後一句說 I was tired but very happy。
+
+R | 訂房的電子郵件 | Dear Sunshine Hotel, My name is Lin Mei-ling. I am going to visit Hualien with my family next month. I would like to reserve a room for four people from July 10 to July 12. We need two large beds. Is breakfast included in the price? Also, how far is the hotel from the train station? We will arrive by train at about three in the afternoon. Thank you for your help. Best wishes, Lin Mei-ling | 陽光飯店您好：我的名字是林美玲。我下個月要和家人去花蓮玩。我想訂一間四人房，從七月十日住到七月十二日。我們需要兩張大床。請問房價有包含早餐嗎？另外，飯店離火車站多遠？我們會搭火車，大約下午三點抵達。謝謝您的協助。祝好，林美玲
+Q | How many people will stay in the room? | Four | Two | Three | Five | A | 信中說 a room for four people。
+Q | What does Mei-ling ask about? | The price of train tickets | The weather in Hualien | Whether breakfast is included | Where to buy gifts | C | 信中問 Is breakfast included in the price?
+Q | How will the family get to Hualien? | By bus | By car | By plane | By train | D | 信中說 We will arrive by train。
+
+R | 傑森的日常作息 | Jason works in a supermarket near his home. He usually wakes up at six and takes a shower. Then he rides his bike to work because it is faster than walking. He starts work at seven thirty. On rainy days, he takes the subway. After work, he sometimes swims at the sports center. He cooks dinner at home because restaurants are expensive. On weekends, he doesn't work. He likes to watch movies or visit his parents in Taoyuan. | 傑森在他家附近的超市工作。他通常六點醒來，然後沖澡。接著他騎腳踏車上班，因為比走路快。他七點半開始工作。下雨天他會搭捷運。下班後，他有時候會去運動中心游泳。他在家煮晚餐，因為餐廳很貴。他週末不用上班，喜歡看電影或去桃園看爸媽。
+Q | How does Jason usually go to work? | By bike | By subway | On foot | By bus | A | 短文說 he rides his bike to work。搭捷運只有下雨天。
+Q | When does Jason take the subway? | On weekends | When he is late | On rainy days | Every morning | C | 短文說 On rainy days, he takes the subway。
+Q | Why does Jason cook dinner at home? | Because he loves cooking. | Because he has no time. | Because his parents visit him. | Because restaurants are expensive. | D | 短文說 He cooks dinner at home because restaurants are expensive。
+
+# DIALOG
+D | 在服飾店買外套
+- | Clerk | Hello. Can I help you? | 您好，需要幫忙嗎？
+- | Emma | Yes, please. I'm looking for a jacket. | 是的，麻煩你。我在找一件外套。
+- | Clerk | How about this blue one? It's on sale today. | 這件藍色的怎麼樣？今天有特價。
+- | Emma | It looks nice. Can I try it on? | 看起來不錯。我可以試穿嗎？
+- | Clerk | Of course. The fitting room is over there. | 當然可以。試衣間在那邊。
+- | Emma | It's a little small. Do you have a bigger size? | 有點小。有大一點的尺寸嗎？
+- | Clerk | Yes, here is a medium. | 有的，這是 M 號。
+- | Emma | This one is perfect. How much is it? | 這件剛剛好。多少錢？
+- | Clerk | It's nine hundred dollars with the discount. | 折扣後是九百元。
+- | Emma | Great. I'll take it. Can I pay by credit card? | 太好了，我買這件。可以刷卡嗎？
+
+D | 問路
+- | Tourist | Excuse me. How can I get to the train station? | 不好意思，請問火車站怎麼走？
+- | Local | Go straight on this street for two blocks. | 沿著這條街直走兩個路口。
+- | Tourist | OK. And then? | 好的，然後呢？
+- | Local | Turn right at the bank. The station is next to a big supermarket. | 在銀行那裡右轉。車站就在一間大超市旁邊。
+- | Tourist | Is it far from here? | 離這裡遠嗎？
+- | Local | No, it's only about ten minutes on foot. | 不遠，走路大約十分鐘而已。
+- | Tourist | Great. Thank you so much! | 太好了，非常謝謝你！
+- | Local | You're welcome. Have a nice trip! | 不客氣，祝你旅途愉快！
+
+D | 在餐廳點餐
+- | Waiter | Good evening. Are you ready to order? | 晚安。準備好點餐了嗎？
+- | Mark | Yes. I'd like the chicken soup and the beef noodles. | 是的，我要雞湯和牛肉麵。
+- | Waiter | Would you like the noodles spicy? | 麵要辣的嗎？
+- | Mark | Just a little, please. I can't eat very spicy food. | 一點點就好。我不太能吃辣。
+- | Waiter | No problem. Anything to drink? | 沒問題。要喝點什麼嗎？
+- | Mark | A glass of iced tea with no sugar, please. | 請給我一杯無糖冰茶。
+- | Waiter | Sure. Your food will be ready in ten minutes. | 好的，您的餐點十分鐘後就好。
+- | Mark | Thank you. Oh, could I have the bill with the food? I'm in a hurry. | 謝謝。對了，可以上菜時順便給我帳單嗎？我趕時間。
+- | Waiter | Of course. | 當然可以。
+
+D | 飯店辦理入住
+- | Clerk | Good afternoon. Welcome to the Ocean Hotel. | 午安，歡迎光臨海洋飯店。
+- | Nina | Hi. I reserved a room for two nights. My name is Nina Wang. | 嗨，我訂了一間房間，住兩晚。我叫王妮娜。
+- | Clerk | Let me check. Yes, a double room. May I see your passport? | 我查一下。有的，一間雙人房。可以看一下您的護照嗎？
+- | Nina | Here you are. What time is breakfast? | 在這裡。早餐是幾點？
+- | Clerk | Breakfast is from six thirty to ten on the second floor. | 早餐是六點半到十點，在二樓。
+- | Nina | Great. Is there a subway station near here? | 太好了。這附近有地鐵站嗎？
+- | Clerk | Yes, it's a five-minute walk. Here is a map. | 有的，走路五分鐘。這是地圖。
+- | Nina | Thank you very much. | 非常謝謝你。

@@ -1,0 +1,223 @@
+// 德文 A2：購物、交通、旅行、日常作息
+
+# VOCAB
+das Geschäft | ɡəˈʃɛft | 名 | 商店 | Das [Geschäft] schließt um 20 Uhr. | 這家店晚上八點關門。 | 購物
+der Preis | pʁaɪ̯s | 名 | 價格 | Der [Preis] ist mir zu hoch. | 這個價格對我來說太高了。 | 購物
+kosten | ˈkɔstn̩ | 動 | 要價、值（多少錢） | Wie viel [kostet] diese Jacke? | 這件外套多少錢？ | 購物
+bezahlen | bəˈtsaːlən | 動 | 付錢 | Kann ich mit Karte [bezahlen]? | 我可以刷卡付款嗎？ | 購物
+die Kasse | ˈkasə | 名 | 收銀台 | Bitte bezahlen Sie an der [Kasse]. | 請在收銀台結帳。 | 購物
+das Angebot | ˈanɡəˌboːt | 名 | 特價、優惠 | Die Tomaten sind heute im [Angebot]. | 番茄今天特價。 | 購物
+einkaufen | ˈaɪ̯nˌkaʊ̯fn̩ | 動 | 購物、買東西 | Ich habe gestern im Supermarkt [eingekauft]. | 我昨天在超市買了東西。 | 購物
+verkaufen | fɛɐ̯ˈkaʊ̯fn̩ | 動 | 賣 | Er hat sein altes Fahrrad [verkauft]. | 他把他的舊腳踏車賣掉了。 | 購物
+günstig | ˈɡʏnstɪç | 形 | 划算的、實惠的 | Auf dem Markt ist das Gemüse [günstig]. | 市場的蔬菜很划算。 | 購物
+der Markt | maʁkt | 名 | 市場（複數 Märkte） | Samstags gehe ich auf den [Markt]. | 我星期六都去市場。 | 購物
+der Kunde | ˈkʊndə | 名 | 顧客（女性 Kundin） | Der [Kunde] fragt nach dem Preis. | 那位顧客詢問價格。 | 購物
+die Haltestelle | ˈhaltəˌʃtɛlə | 名 | 公車站、站牌 | Die [Haltestelle] ist direkt vor dem Hotel. | 公車站就在飯店前面。 | 交通
+die Fahrkarte | ˈfaːɐ̯ˌkaʁtə | 名 | 車票 | Ich muss noch eine [Fahrkarte] kaufen. | 我還得買一張車票。 | 交通
+das Fahrrad | ˈfaːɐ̯ˌʁaːt | 名 | 腳踏車（複數 Fahrräder） | Sie fährt jeden Tag mit dem [Fahrrad] zur Arbeit. | 她每天騎腳踏車上班。 | 交通
+die U-Bahn | ˈuːˌbaːn | 名 | 地鐵、捷運 | Mit der [U-Bahn] bist du schneller im Zentrum. | 搭地鐵到市中心比較快。 | 交通
+das Flugzeug | ˈfluːkˌtsɔʏ̯k | 名 | 飛機 | Das [Flugzeug] landet um 15 Uhr. | 飛機下午三點降落。 | 交通
+der Flughafen | ˈfluːkˌhaːfn̩ | 名 | 機場 | Wir fahren mit dem Taxi zum [Flughafen]. | 我們搭計程車去機場。 | 交通
+umsteigen | ˈʊmˌʃtaɪ̯ɡn̩ | 動 | 轉車、換車 | Sie müssen in Frankfurt [umsteigen]. | 您必須在法蘭克福轉車。 | 交通
+abfahren | ˈapˌfaːʁən | 動 | 出發、開走 | Der Zug ist schon [abgefahren]. | 火車已經開走了。 | 交通
+ankommen | ˈanˌkɔmən | 動 | 抵達 | Wann seid ihr in Wien [angekommen]? | 你們什麼時候到維也納的？ | 交通
+die Verspätung | fɛɐ̯ˈʃpɛːtʊŋ | 名 | 誤點、延遲 | Der Bus hat zehn Minuten [Verspätung]. | 公車誤點十分鐘。 | 交通
+pünktlich | ˈpʏŋktlɪç | 形 | 準時的 | Der Zug kommt heute [pünktlich]. | 火車今天準時到。 | 交通
+die Reise | ˈʁaɪ̯zə | 名 | 旅行、旅程 | Die [Reise] nach Japan war wunderbar. | 去日本的旅行非常棒。 | 旅行
+der Urlaub | ˈuːɐ̯ˌlaʊ̯p | 名 | 假期、休假 | Im August machen wir [Urlaub] in Spanien. | 八月我們去西班牙度假。 | 旅行
+das Hotel | hoˈtɛl | 名 | 飯店、旅館 | Das [Hotel] liegt direkt am See. | 這家飯店就在湖邊。 | 旅行
+der Koffer | ˈkɔfɐ | 名 | 行李箱 | Mein [Koffer] ist zu schwer. | 我的行李箱太重了。 | 旅行
+der Reisepass | ˈʁaɪ̯zəˌpas | 名 | 護照 | Ich habe meinen [Reisepass] vergessen. | 我忘了帶護照。 | 旅行
+buchen | ˈbuːxn̩ | 動 | 預訂 | Wir haben ein Zimmer für drei Nächte [gebucht]. | 我們訂了三個晚上的房間。 | 旅行
+besuchen | bəˈzuːxn̩ | 動 | 拜訪、參觀 | Im Sommer [besuche] ich meine Tante in Köln. | 夏天我要去科隆拜訪我阿姨。 | 旅行
+die Sehenswürdigkeit | ˈzeːənsˌvʏʁdɪçkaɪ̯t | 名 | 景點、名勝 | Das Schloss ist eine bekannte [Sehenswürdigkeit]. | 這座城堡是有名的景點。 | 旅行
+das Meer | meːɐ̯ | 名 | 海 | Wir schwimmen gern im [Meer]. | 我們喜歡在海裡游泳。 | 旅行
+der Berg | bɛʁk | 名 | 山 | Der [Berg] ist über 3000 Meter hoch. | 這座山超過三千公尺高。 | 旅行
+übernachten | yːbɐˈnaxtn̩ | 動 | 過夜、住宿 | Wir [übernachten] bei Freunden. | 我們在朋友家過夜。 | 旅行
+das Wetter | ˈvɛtɐ | 名 | 天氣 | Wie ist das [Wetter] bei euch? | 你們那邊天氣怎麼樣？ | 天氣
+die Sonne | ˈzɔnə | 名 | 太陽 | Heute scheint die [Sonne]. | 今天出太陽。 | 天氣
+der Regen | ˈʁeːɡn̩ | 名 | 雨 | Bei [Regen] bleiben wir zu Hause. | 下雨的話我們就待在家。 | 天氣
+regnen | ˈʁeːɡnən | 動 | 下雨 | Es hat den ganzen Tag [geregnet]. | 下了一整天的雨。 | 天氣
+der Schnee | ʃneː | 名 | 雪 | Im Winter liegt hier viel [Schnee]. | 冬天這裡積很多雪。 | 天氣
+der Wind | vɪnt | 名 | 風 | Der [Wind] ist heute sehr stark. | 今天風很大。 | 天氣
+warm | vaʁm | 形 | 溫暖的 | Im Mai ist es schon [warm]. | 五月天氣已經暖和了。 | 天氣
+kalt | kalt | 形 | 冷的 | Mir ist [kalt]. | 我覺得冷。 | 天氣
+die Jahreszeit | ˈjaːʁəsˌtsaɪ̯t | 名 | 季節 | Der Herbst ist meine liebste [Jahreszeit]. | 秋天是我最喜歡的季節。 | 天氣
+der Frühling | ˈfʁyːlɪŋ | 名 | 春天 | Im [Frühling] blühen die Blumen. | 春天花會開。 | 天氣
+der Arzt | aːɐ̯tst | 名 | 醫生（女性 Ärztin） | Ich muss heute zum [Arzt] gehen. | 我今天必須去看醫生。 | 健康
+krank | kʁaŋk | 形 | 生病的 | Ich bin [krank] und bleibe heute im Bett. | 我生病了，今天躺在床上休息。 | 健康
+gesund | ɡəˈzʊnt | 形 | 健康的 | Obst und Gemüse sind [gesund]. | 水果和蔬菜很健康。 | 健康
+der Kopf | kɔpf | 名 | 頭 | Sie trägt einen Hut auf dem [Kopf]. | 她頭上戴著一頂帽子。 | 健康
+der Bauch | baʊ̯x | 名 | 肚子 | Mir tut der [Bauch] weh. | 我肚子痛。 | 健康
+die Schmerzen | ˈʃmɛʁtsn̩ | 名 | 疼痛（複數） | Haben Sie starke [Schmerzen]? | 您很痛嗎？ | 健康
+das Fieber | ˈfiːbɐ | 名 | 發燒 | Das Kind hat seit gestern [Fieber]. | 這個孩子從昨天開始發燒。 | 健康
+das Medikament | medikaˈmɛnt | 名 | 藥、藥品 | Nehmen Sie das [Medikament] dreimal am Tag. | 這個藥請一天吃三次。 | 健康
+die Apotheke | apoˈteːkə | 名 | 藥局 | Die [Apotheke] ist gleich um die Ecke. | 藥局就在轉角。 | 健康
+der Termin | tɛʁˈmiːn | 名 | 預約、約定的時間 | Ich habe morgen einen [Termin] beim Zahnarzt. | 我明天跟牙醫有約診。 | 健康
+wehtun | ˈveːˌtuːn | 動 | 痛 | Mein Rücken hat gestern sehr [wehgetan]. | 我的背昨天很痛。 | 健康
+die Freizeit | ˈfʁaɪ̯ˌtsaɪ̯t | 名 | 空閒時間 | In meiner [Freizeit] spiele ich Gitarre. | 我空閒的時候彈吉他。 | 休閒
+das Hobby | ˈhɔbi | 名 | 嗜好、興趣 | Mein [Hobby] ist Fotografieren. | 我的興趣是攝影。 | 休閒
+schwimmen | ˈʃvɪmən | 動 | 游泳 | Im Sommer gehen wir oft [schwimmen]. | 夏天我們常去游泳。 | 休閒
+wandern | ˈvandɐn | 動 | 健行、爬山 | Am Sonntag sind wir in den Bergen [gewandert]. | 星期天我們去山裡健行了。 | 休閒
+das Kino | ˈkiːno | 名 | 電影院 | Gehen wir heute Abend ins [Kino]? | 我們今天晚上去看電影好嗎？ | 休閒
+die Musik | muˈziːk | 名 | 音樂 | Welche [Musik] hörst du gern? | 你喜歡聽什麼音樂？ | 休閒
+der Sport | ʃpɔʁt | 名 | 運動 | Ich mache zweimal pro Woche [Sport]. | 我每個星期運動兩次。 | 休閒
+treffen | ˈtʁɛfn̩ | 動 | 見面、遇見 | Ich [treffe] meine Freunde im Café. | 我跟朋友在咖啡店見面。 | 休閒
+das Museum | muˈzeːʊm | 名 | 博物館（複數 Museen） | Das [Museum] ist montags geschlossen. | 博物館星期一休館。 | 休閒
+der Ausflug | ˈaʊ̯sˌfluːk | 名 | 郊遊、短途旅行 | Wir machen einen [Ausflug] an den See. | 我們去湖邊郊遊。 | 休閒
+die Kleidung | ˈklaɪ̯dʊŋ | 名 | 衣服、服裝 | Im Winter brauchst du warme [Kleidung]. | 冬天你需要保暖的衣服。 | 服裝
+die Hose | ˈhoːzə | 名 | 褲子 | Die [Hose] ist mir zu lang. | 這條褲子對我來說太長了。 | 服裝
+das Hemd | hɛmt | 名 | 襯衫 | Er trägt heute ein weißes [Hemd]. | 他今天穿一件白襯衫。 | 服裝
+das Kleid | klaɪ̯t | 名 | 洋裝 | Das rote [Kleid] gefällt mir sehr. | 我很喜歡那件紅色洋裝。 | 服裝
+die Jacke | ˈjakə | 名 | 外套、夾克 | Zieh eine [Jacke] an, es ist kalt! | 穿件外套，天氣很冷！ | 服裝
+der Schuh | ʃuː | 名 | 鞋子（複數 Schuhe） | Der linke [Schuh] ist mir zu klein. | 左腳的鞋子我穿太小。 | 服裝
+tragen | ˈtʁaːɡn̩ | 動 | 穿、戴、提 | Sie [trägt] gern bunte Röcke. | 她喜歡穿鮮豔的裙子。 | 服裝
+anprobieren | ˈanpʁoˌbiːʁən | 動 | 試穿 | Kann ich diese Hose [anprobieren]? | 我可以試穿這條褲子嗎？ | 服裝
+die Farbe | ˈfaʁbə | 名 | 顏色 | Welche [Farbe] magst du am liebsten? | 你最喜歡什麼顏色？ | 服裝
+rot | ʁoːt | 形 | 紅色的 | Der Pullover ist [rot]. | 這件毛衣是紅色的。 | 服裝
+schwarz | ʃvaʁts | 形 | 黑色的 | Ich suche einen [schwarzen] Mantel. | 我在找一件黑色大衣。 | 服裝
+das Restaurant | ʁɛstoˈʁɑ̃ː | 名 | 餐廳 | Wir essen heute Abend im [Restaurant]. | 我們今天晚上在餐廳吃飯。 | 飲食
+die Speisekarte | ˈʃpaɪ̯zəˌkaʁtə | 名 | 菜單 | Können wir bitte die [Speisekarte] haben? | 可以給我們菜單嗎？ | 飲食
+bestellen | bəˈʃtɛlən | 動 | 點餐、訂購 | Ich habe eine Pizza [bestellt]. | 我點了一個披薩。 | 飲食
+das Gemüse | ɡəˈmyːzə | 名 | 蔬菜 | Kinder sollen viel [Gemüse] essen. | 小孩應該多吃蔬菜。 | 飲食
+das Obst | oːpst | 名 | 水果 | Zum Nachtisch gibt es frisches [Obst]. | 飯後甜點是新鮮水果。 | 飲食
+das Fleisch | flaɪ̯ʃ | 名 | 肉 | Meine Schwester isst kein [Fleisch]. | 我妹妹不吃肉。 | 飲食
+der Fisch | fɪʃ | 名 | 魚 | Freitags gibt es bei uns [Fisch]. | 我們家星期五吃魚。 | 飲食
+die Kartoffel | kaʁˈtɔfl̩ | 名 | 馬鈴薯 | Ich schäle die [Kartoffeln] für die Suppe. | 我削馬鈴薯皮準備煮湯。 | 飲食
+der Kuchen | ˈkuːxn̩ | 名 | 蛋糕 | Meine Oma hat einen [Kuchen] gebacken. | 我奶奶烤了一個蛋糕。 | 飲食
+schmecken | ˈʃmɛkn̩ | 動 | 嚐起來、好吃 | Der Salat [schmeckt] mir sehr gut. | 這個沙拉我覺得很好吃。 | 飲食
+die Rechnung | ˈʁɛçnʊŋ | 名 | 帳單 | Die [Rechnung], bitte! | 麻煩結帳！ | 飲食
+die Miete | ˈmiːtə | 名 | 房租 | Ich bezahle 600 Euro [Miete] im Monat. | 我每個月付六百歐元房租。 | 住家
+der Nachbar | ˈnaxbaːɐ̯ | 名 | 鄰居（女性 Nachbarin） | Unser [Nachbar] hat zwei Hunde. | 我們的鄰居有兩隻狗。 | 住家
+der Schlüssel | ˈʃlʏsl̩ | 名 | 鑰匙 | Ich finde meinen [Schlüssel] nicht. | 我找不到我的鑰匙。 | 住家
+das Bad | baːt | 名 | 浴室 | Das [Bad] ist klein, aber sauber. | 浴室很小，但是很乾淨。 | 住家
+das Wohnzimmer | ˈvoːnˌtsɪmɐ | 名 | 客廳 | Im [Wohnzimmer] steht ein großes Sofa. | 客廳裡有一張大沙發。 | 住家
+der Kühlschrank | ˈkyːlˌʃʁaŋk | 名 | 冰箱 | Die Milch steht im [Kühlschrank]. | 牛奶在冰箱裡。 | 住家
+aufräumen | ˈaʊ̯fˌʁɔʏ̯mən | 動 | 整理、收拾 | Ich muss mein Zimmer [aufräumen]. | 我必須整理我的房間。 | 住家
+putzen | ˈpʊtsn̩ | 動 | 打掃、擦洗 | Am Samstag [putzen] wir die Wohnung. | 星期六我們打掃公寓。 | 住家
+umziehen | ˈʊmˌtsiːən | 動 | 搬家 | Wir sind letztes Jahr nach Leipzig [umgezogen]. | 我們去年搬到萊比錫。 | 住家
+der Garten | ˈɡaʁtn̩ | 名 | 花園、院子 | Im [Garten] wachsen Tomaten. | 花園裡種著番茄。 | 住家
+der Geburtstag | ɡəˈbuːɐ̯tsˌtaːk | 名 | 生日 | Wann hast du [Geburtstag]? | 你什麼時候生日？ | 人際
+das Geschenk | ɡəˈʃɛŋk | 名 | 禮物 | Ich suche ein [Geschenk] für meinen Vater. | 我在找要送給爸爸的禮物。 | 人際
+einladen | ˈaɪ̯nˌlaːdn̩ | 動 | 邀請 | Ich möchte dich zu meiner Party [einladen]. | 我想邀請你來我的派對。 | 人際
+feiern | ˈfaɪ̯ɐn | 動 | 慶祝 | Wir [feiern] heute Omas Geburtstag. | 我們今天慶祝奶奶的生日。 | 人際
+helfen | ˈhɛlfn̩ | 動 | 幫助 | Kannst du mir bitte [helfen]? | 可以請你幫我嗎？ | 人際
+anrufen | ˈanˌʁuːfn̩ | 動 | 打電話給 | Ich habe dich gestern [angerufen]. | 我昨天打過電話給你。 | 人際
+sich freuen | zɪç ˈfʁɔʏ̯ən | 動 | 高興、期待 | Ich [freue] mich auf das Wochenende. | 我很期待週末。 | 人際
+glücklich | ˈɡlʏklɪç | 形 | 幸福的、快樂的 | Die Kinder sind sehr [glücklich]. | 孩子們很快樂。 | 人際
+traurig | ˈtʁaʊ̯ʁɪç | 形 | 難過的 | Warum bist du so [traurig]? | 你為什麼這麼難過？ | 人際
+nett | nɛt | 形 | 親切的、友善的 | Unsere neue Lehrerin ist sehr [nett]. | 我們的新老師很親切。 | 人際
+antworten | ˈantvɔʁtn̩ | 動 | 回答、回覆 | Er hat noch nicht auf meine E-Mail [geantwortet]. | 他還沒回覆我的電子郵件。 | 人際
+
+# GRAMMAR
+G | 與格（Dativ）：冠詞與常用動詞 | 與格表示「給誰、對誰」。冠詞變化：der / das→dem，die→der，複數 die→den（名詞字尾再加 -n）；ein→einem，eine→einer。helfen、danken、gefallen、gehören、schmecken 等動詞固定接與格。 | Ich helfe dem Kind und danke der Lehrerin. | 我幫助那個孩子，並感謝老師。
+Q | Ich helfe ___ Mann. | der | den | dem | des | C | helfen 接與格，陽性 der Mann 的與格是 dem Mann。den 是受格，des 是屬格。
+Q | Das Auto gehört ___ Lehrerin. | die | der | dem | den | B | gehören 接與格，陰性 die Lehrerin 的與格是 der Lehrerin。
+Q | Wir danken ___ Kindern. | den | die | der | dem | A | danken 接與格；複數的與格冠詞是 den，名詞加 -n（Kindern）。
+G | 人稱代名詞的受格與與格 | 受格：mich、dich、ihn、sie、es、uns、euch、sie / Sie。與格：mir、dir、ihm、ihr、ihm、uns、euch、ihnen / Ihnen。句子裡有兩個受詞時，通常「人」用與格、「東西」用受格（Ich gebe dir das Buch）。 | Kannst du mir helfen? Ich verstehe ihn nicht. | 你可以幫我嗎？我聽不懂他說的。
+Q | Das Kleid gefällt ___ sehr gut. | ich | mich | mein | mir | D | gefallen 接與格，ich 的與格是 mir。mich 是受格，mein 是所有格冠詞。
+Q | Wo ist Paul? Ich sehe ___ nicht. | er | ihn | ihm | sein | B | sehen 接受格，er 的受格是 ihn。ihm 是與格。
+Q | Meine Oma hat Geburtstag. Ich schenke ___ Blumen. | sie | ihm | ihr | ihn | C | schenken 的對象（人）用與格；Oma 是女性，sie 的與格是 ihr。ihm 是「他」的與格。
+G | 接與格的介系詞 | aus、bei、mit、nach、seit、von、zu 後面一定接與格。常見的縮寫：zu dem→zum、zu der→zur、bei dem→beim、von dem→vom。seit 搭配現在式，表示「從…一直到現在」。 | Ich fahre mit dem Bus zur Arbeit. | 我搭公車去上班。
+Q | Ich fahre mit ___ Fahrrad zur Schule. | das | dem | den | der | B | mit 接與格，中性 das Fahrrad 的與格是 dem Fahrrad。
+Q | Sie wohnt seit ___ Jahr in Berlin. | ein | einen | einer | einem | D | seit 接與格，中性 ein Jahr 的與格是 einem Jahr。
+Q | Nach ___ Arbeit gehe ich einkaufen. | der | die | dem | den | A | nach 接與格，陰性 die Arbeit 的與格是 der Arbeit。
+G | 雙向介系詞（Wechselpräpositionen） | in、an、auf、über、unter、vor、hinter、neben、zwischen 這九個介系詞：表示位置（Wo?）接與格，表示移動的方向（Wohin?）接受格。常見的縮寫：in dem→im、in das→ins、an dem→am。 | Das Buch liegt auf dem Tisch. Ich lege das Buch auf den Tisch. | 書在桌上。我把書放到桌上。
+Q | Ich gehe heute Abend ___ Kino. | im | in der | ins | in dem | C | gehen 表示方向（Wohin?），in 接受格；das Kino 的受格 in das 縮寫成 ins。im 是與格，表示位置。
+Q | Die Katze schläft unter ___ Tisch. | den | dem | der | das | B | schlafen 表示位置（Wo?），unter 接與格；陽性 der Tisch 的與格是 dem Tisch。
+Q | Stell die Flasche bitte in ___ Kühlschrank! | dem | der | das | den | D | stellen 表示把東西移到某處（Wohin?），in 接受格；陽性 der Kühlschrank 的受格是 den。
+G | 現在完成式（Perfekt）：haben＋過去分詞 | 口語談過去的事多用 Perfekt：助動詞 haben 或 sein 變位放在第二位，過去分詞放在句尾。規則動詞的分詞是 ge-＋字幹＋-t（gemacht、gekauft），不規則動詞多是 ge-…-en（gegessen、geschrieben）。可分離動詞把 ge 夾在中間（eingekauft）；be-、ver-、er- 開頭和 -ieren 結尾的動詞不加 ge-（besucht、studiert）。 | Ich habe gestern einen Film gesehen. | 我昨天看了一部電影。
+Q | Wir haben gestern Pizza ___ . | essen | geesst | gegessen | gegesst | C | essen 是不規則動詞，過去分詞是 gegessen。
+Q | Sie hat ihre Oma ___ . | gebesucht | besucht | besuchen | begesucht | B | be- 開頭的動詞過去分詞不加 ge-：besucht。
+Q | 下列哪一句正確？ | Ich habe ein Buch gekauft. | Ich habe gekauft ein Buch. | Ich ein Buch habe gekauft. | Ich habe ein Buch kaufen. | A | 助動詞 habe 在第二位，過去分詞 gekauft 在句尾。
+G | 現在完成式：用 sein 的動詞 | 表示位置移動（gehen、fahren、kommen、fliegen）或狀態改變（aufstehen、einschlafen、werden）的動詞，以及 sein、bleiben、passieren，Perfekt 的助動詞用 sein。其他大部分的動詞用 haben。 | Wir sind mit dem Zug nach Prag gefahren. | 我們搭火車去了布拉格。
+Q | Ich ___ gestern um sechs Uhr aufgestanden. | habe | hat | ist | bin | D | aufstehen 表示狀態改變，Perfekt 用 sein；主詞 ich 配 bin。
+Q | Am Wochenende ___ wir zu Hause geblieben. | haben | seid | sind | hat | C | bleiben 的 Perfekt 用 sein；主詞 wir 配 sind。
+Q | Er ___ den ganzen Abend gelernt. | ist | hat | bin | sind | B | lernen 沒有位置移動或狀態改變，Perfekt 用 haben；主詞 er 配 hat。
+G | sein 與 haben 的過去式：war、hatte | sein 和 haben 談過去時，口語也常用過去式（Präteritum）而不用 Perfekt：ich war、du warst、er war、wir waren、ihr wart、sie waren；ich hatte、du hattest、er hatte、wir hatten、ihr hattet、sie hatten。ich 和 er/sie/es 的形式相同。 | Gestern war ich krank und hatte Fieber. | 昨天我生病了，還發燒。
+Q | Wo ___ du gestern Abend? | war | wart | waren | warst | D | 主詞 du 配 warst。war 配 ich 或 er/sie/es，wart 配 ihr，waren 配 wir 或 sie/Sie。
+Q | Wir ___ leider keine Zeit. | hatten | hattet | hatte | hattest | A | 主詞 wir 配 hatten。hattet 配 ihr，hatte 配 ich 或 er/sie/es，hattest 配 du。
+G | 比較級與最高級 | 比較級在形容詞後面加 -er（schnell→schneller），最高級用 am …-sten（am schnellsten）。許多單音節形容詞要變音（alt→älter、groß→größer、jung→jünger）。不規則的有 gut–besser–am besten、viel–mehr–am meisten、gern–lieber–am liebsten。「比…」用 als，「和…一樣」用 so … wie。 | Der Zug ist schneller als der Bus. | 火車比公車快。
+Q | Mein Bruder ist ___ als ich. | alt | älter | am ältesten | alter | B | 後面有 als，要用比較級；alt 的比較級要變音：älter。
+Q | Ich trinke ___ Tee als Kaffee. | gerner | gern | lieber | am liebsten | C | 後面有 als，要用比較級；gern 的比較級是不規則的 lieber。gerner 這個形式不存在。
+Q | Anna ist so groß ___ ihre Mutter. | wie | als | dass | wenn | A | 「和…一樣」的句型是 so＋形容詞原級＋wie。als 用在比較級後面。
+G | 從屬子句：weil 與 dass | weil（因為）和 dass（引導說話或想法的內容）是從屬連接詞：子句裡變位的動詞放在最後，主句和子句之間要加逗號。可分離動詞在子句句尾要合起來寫（weil ich früh aufstehe）。 | Ich bleibe zu Hause, weil ich krank bin. | 我待在家，因為我生病了。
+Q | Ich lerne Deutsch, weil ich in Deutschland ___ . | möchte studieren | studiere möchte | möchten studieren | studieren möchte | D | weil 子句裡變位的動詞 möchte 放在最後，不定式 studieren 在它前面。
+Q | 下列哪一句正確？ | Er sagt, dass er hat keine Zeit. | Er sagt, dass er keine Zeit hat. | Er sagt, dass hat er keine Zeit. | Er sagt, er dass keine Zeit hat. | B | dass 緊接在逗號後面，子句的動詞 hat 放在句尾。
+Q | Sie kommt nicht, ___ sie arbeiten muss. | dass | denn | weil | aber | C | 動詞 muss 在句尾，表示這是從屬子句，而且意思是「因為」，所以用 weil。denn 和 aber 後面是主句語序（動詞在第二位）。
+G | 條件與時間子句：wenn | wenn 表示「如果」或「每當」，子句的動詞放在最後。子句放在句首時，整個子句算第一位，所以主句直接以動詞開頭（動詞緊接在逗號後面）。 | Wenn es regnet, bleiben wir zu Hause. | 如果下雨，我們就待在家。
+Q | Wenn ich Zeit habe, ___ . | ich besuche dich | besuche ich dich | ich dich besuche | dich ich besuche | B | wenn 子句在句首，佔了第一位，主句必須馬上接動詞 besuche，然後才是主詞 ich。
+Q | Ich nehme einen Regenschirm mit, wenn es ___ . | regnet | regnen | geregnet | regnest | A | wenn 子句的動詞放在句尾並依主詞變位；主詞 es 配 regnet。
+G | 反身動詞（reflexive Verben） | 反身動詞要搭配和主詞一致的反身代名詞：ich mich、du dich、er/sie/es sich、wir uns、ihr euch、sie/Sie sich。常見的有 sich freuen（高興）、sich waschen（洗）、sich setzen（坐下）、sich treffen（見面）、sich fühlen（覺得）、sich interessieren（感興趣）。 | Ich freue mich auf den Urlaub. | 我很期待假期。
+Q | Wir treffen ___ um acht Uhr vor dem Kino. | sich | euch | uns | mich | C | 主詞 wir 的反身代名詞是 uns。
+Q | Er fühlt ___ heute nicht gut. | ihn | ihm | mich | sich | D | 第三人稱的反身代名詞是 sich，不能用 ihn 或 ihm。
+G | 形容詞字尾：不定冠詞之後 | 形容詞放在名詞前面要加字尾。在 ein / eine / kein / mein 之後：主格陽性 -er（ein neuer Tisch）、中性 -es（ein neues Auto）、陰性 -e（eine neue Lampe）；受格只有陽性變成 -en（einen neuen Tisch），其他和主格相同。形容詞放在 sein 後面時不加字尾（Der Tisch ist neu）。 | Ich habe einen kleinen Hund und eine alte Katze. | 我有一隻小狗和一隻老貓。
+Q | Das ist ein ___ Buch. | interessant | interessante | interessantes | interessanter | C | Buch 是中性，在 ein 後面主格的形容詞字尾是 -es。
+Q | Sie kauft einen ___ Mantel. | warme | warmer | warmes | warmen | D | Mantel 是陽性，在這裡是受格（einen），形容詞字尾是 -en。
+Q | Wir haben eine ___ Wohnung. | schöne | schönen | schöner | schönes | A | Wohnung 是陰性，在 eine 後面主格和受格的形容詞字尾都是 -e。
+G | 命令式（Imperativ） | 對 Sie：動詞原形＋Sie（Kommen Sie bitte!）。對 du：用 du 的現在式去掉 -st，不說主詞（du kommst→Komm!、du nimmst→Nimm!），但 a→ä 的變音不保留（du fährst→Fahr!）。對 ihr：和現在式相同，不說主詞（Kommt!）。sein 的命令式是 Sei! / Seid! / Seien Sie! | Nimm bitte Platz und warte einen Moment! | 請坐，稍等一下！
+Q | Paul, ___ bitte das Fenster auf! | machst | mach | machen | macht | B | 對一個人用 du 的命令式：du machst 去掉 -st 變成 mach。macht 是對 ihr（好幾個人）說的。
+Q | Herr Meier, ___ bitte hier! | warte | wartet | warten Sie | wartest | C | 對 Herr Meier 要用尊稱 Sie 的命令式：動詞原形＋Sie。
+Q | Kinder, ___ bitte leise! | seid | sei | seien | bist | A | 對好幾個孩子說話用 ihr 的命令式；sein 的 ihr 命令式是 seid。sei 是對一個人說的，seien 後面必須有 Sie。
+G | 情態動詞：dürfen、sollen、wollen | dürfen 表示許可（ich darf），nicht dürfen 表示禁止；sollen 表示別人的要求或建議（ich soll）；wollen 表示自己的意願或計畫（ich will），語氣比 möchten 直接。用法和其他情態動詞一樣：變位後放第二位，不定式放句尾。 | Hier darf man nicht parken. | 這裡不可以停車。
+Q | Im Museum ___ man nicht fotografieren. | darf | dürft | dürfen | darfst | A | 主詞 man 是第三人稱單數，配 darf。nicht dürfen 表示禁止。
+Q | Der Arzt sagt, ich ___ mehr Wasser trinken. | sollst | sollen | sollt | soll | D | 轉述別人（醫生）的建議用 sollen；主詞 ich 配 soll。
+Q | Was ___ du später werden? | will | willst | wollt | wollen | B | 主詞 du 配 willst。will 配 ich 或 er/sie/es，wollt 配 ihr。
+
+# READING
+R | Ein Wochenende in Salzburg | Letztes Wochenende bin ich mit meiner Freundin nach Salzburg gefahren. Wir haben den Zug genommen, weil die Fahrkarten günstig waren. Das Wetter war leider schlecht: Am Samstag hat es den ganzen Tag geregnet. Deshalb haben wir zwei Museen besucht und in einem kleinen Restaurant gegessen. Am Sonntag hat endlich die Sonne geschienen. Wir sind auf einen Berg gewandert und haben viele Fotos gemacht. Am Abend waren wir müde, aber glücklich. | 上個週末我和我的朋友去了薩爾茲堡。我們搭火車去，因為車票很划算。可惜天氣很差：星期六下了一整天的雨。所以我們參觀了兩間博物館，並在一家小餐廳吃飯。星期天終於出太陽了。我們爬上一座山，拍了很多照片。晚上我們很累，但是很開心。
+Q | Warum sind sie mit dem Zug gefahren? | Weil das Auto kaputt war. | Weil die Fahrkarten günstig waren. | Weil der Zug schneller ist. | Weil es geregnet hat. | B | 短文說 Wir haben den Zug genommen, weil die Fahrkarten günstig waren（因為車票划算）。
+Q | Was haben sie am Samstag gemacht? | Sie sind gewandert. | Sie sind zu Hause geblieben. | Sie haben Museen besucht. | Sie haben eingekauft. | C | 星期六下雨，所以他們參觀了兩間博物館（zwei Museen besucht）。健行是星期天的事。
+Q | Wie war das Wetter am Sonntag? | Es war sonnig. | Es hat geregnet. | Es hat geschneit. | Es war sehr windig. | A | Am Sonntag hat endlich die Sonne geschienen（星期天終於出太陽）。
+R | Meine neue Wohnung | Seit einem Monat wohne ich in einer neuen Wohnung. Sie liegt im dritten Stock und hat zwei Zimmer, eine Küche und ein Bad. Das Wohnzimmer ist hell, weil es große Fenster hat. Die Miete ist nicht billig, aber die U-Bahn-Haltestelle ist nur drei Minuten entfernt. Meine Nachbarin, Frau Schulz, ist sehr nett. Gestern hat sie mir einen Kuchen gebracht. Am Samstag möchte ich meine Freunde einladen und mit ihnen feiern. | 我搬進新公寓已經一個月了。它在四樓，有兩個房間、一間廚房和一間浴室。客廳很明亮，因為有大窗戶。房租不便宜，不過地鐵站只要三分鐘就到。我的鄰居舒爾茲太太人很好，昨天她送了一個蛋糕給我。星期六我想邀請朋友來，和他們一起慶祝。
+Q | Wie lange wohnt die Person schon in der Wohnung? | Seit einer Woche | Seit drei Monaten | Seit einem Jahr | Seit einem Monat | D | 第一句：Seit einem Monat wohne ich in einer neuen Wohnung（已經住了一個月）。
+Q | Warum ist das Wohnzimmer hell? | Weil es im dritten Stock liegt. | Weil es große Fenster hat. | Weil es neu ist. | Weil die Lampen neu sind. | B | Das Wohnzimmer ist hell, weil es große Fenster hat（因為有大窗戶）。
+Q | Was hat Frau Schulz gestern gemacht? | Sie hat die Miete bezahlt. | Sie hat Freunde eingeladen. | Sie hat einen Kuchen gebracht. | Sie hat die Wohnung geputzt. | C | Gestern hat sie mir einen Kuchen gebracht（昨天她送來一個蛋糕）。要邀請朋友的是作者自己。
+R | Beim Arzt | Herr Wang fühlt sich seit drei Tagen nicht gut. Er hat Kopfschmerzen und Fieber, und sein Hals tut weh. Am Montag ruft er in der Praxis an und bekommt einen Termin um zehn Uhr. Die Ärztin untersucht ihn und sagt, dass er eine Erkältung hat. Er soll viel Tee trinken und im Bett bleiben. Sie gibt ihm ein Rezept. Mit dem Rezept holt er in der Apotheke ein Medikament. Am Freitag ist er wieder gesund. | 王先生三天來一直覺得不舒服。他頭痛、發燒，喉嚨也痛。星期一他打電話到診所，約到十點的門診。醫生幫他檢查後說他感冒了。他應該多喝茶，並且躺在床上休息。醫生開了一張處方箋給他。他拿著處方箋到藥局領藥。星期五他就康復了。
+Q | Was hat Herr Wang? | Er hat Bauchschmerzen. | Er hat eine Erkältung. | Er hat Zahnschmerzen. | Er hat Rückenschmerzen. | B | 醫生說 dass er eine Erkältung hat（他感冒了）。
+Q | Was soll er tun? | Viel Sport machen | Zur Arbeit gehen | Im Bett bleiben und Tee trinken | Kein Medikament nehmen | C | Er soll viel Tee trinken und im Bett bleiben（多喝茶、躺著休息）。
+Q | Wo bekommt er das Medikament? | In der Praxis | Im Supermarkt | Im Krankenhaus | In der Apotheke | D | Mit dem Rezept holt er in der Apotheke ein Medikament（拿處方箋到藥局領藥）。
+R | Einkaufen für die Party | Am Freitag hat Lena Geburtstag. Sie will mit zehn Freunden feiern, deshalb geht sie heute einkaufen. Zuerst fährt sie mit dem Fahrrad zum Markt. Dort kauft sie Obst und Gemüse, weil es frischer als im Supermarkt ist. Danach geht sie in ein Kaufhaus und probiert ein blaues Kleid an. Es passt gut, aber es ist ihr zu teuer. Am Ende kauft sie nur eine Tüte Luftballons. Den Kuchen backt ihre Mutter. | 星期五是蕾娜的生日。她想和十個朋友一起慶祝，所以今天去買東西。她先騎腳踏車去市場，在那裡買水果和蔬菜，因為比超市的新鮮。接著她去百貨公司試穿一件藍色洋裝。很合身，但是她覺得太貴了。最後她只買了一包氣球。蛋糕由她媽媽來烤。
+Q | Warum kauft Lena Obst und Gemüse auf dem Markt? | Weil es dort frischer ist. | Weil es dort billiger ist. | Weil der Supermarkt geschlossen ist. | Weil der Markt näher ist. | A | weil es frischer als im Supermarkt ist（因為比超市新鮮）。短文沒有提到價格或距離。
+Q | Was macht Lena mit dem blauen Kleid? | Sie kauft es sofort. | Sie schenkt es ihrer Mutter. | Sie bestellt es im Internet. | Sie probiert es an, kauft es aber nicht. | D | 她試穿了（probiert … an），很合身，但是太貴，最後只買了氣球，所以沒有買洋裝。
+Q | Wer backt den Kuchen? | Lena | Lenas Freunde | Lenas Mutter | Der Bäcker | C | 最後一句：Den Kuchen backt ihre Mutter（蛋糕由她媽媽烤）。
+
+# DIALOG
+D | 在火車站買票
+- | Frau Lin | Guten Tag! Ich möchte eine Fahrkarte nach Hamburg, bitte. | 您好！我想買一張到漢堡的車票。
+- | Herr Braun | Einfach oder hin und zurück? | 單程還是來回？
+- | Frau Lin | Hin und zurück, bitte. Wann fährt der nächste Zug? | 來回，謝謝。下一班火車幾點開？
+- | Herr Braun | Um 10:15 Uhr von Gleis 7. Sie müssen in Hannover umsteigen. | 十點十五分，第七月台。您必須在漢諾威轉車。
+- | Frau Lin | Wie lange dauert die Fahrt? | 車程要多久？
+- | Herr Braun | Ungefähr drei Stunden. Das macht 89 Euro. | 大約三個小時。一共是八十九歐元。
+- | Frau Lin | Kann ich mit Karte bezahlen? | 我可以刷卡嗎？
+- | Herr Braun | Ja, natürlich. Hier ist Ihre Fahrkarte. Gute Reise! | 當然可以。這是您的車票。祝您旅途愉快！
+D | 在服飾店試穿
+- | Frau Vogel | Kann ich Ihnen helfen? | 需要幫忙嗎？
+- | Jonas | Ja, ich suche eine Jacke für den Winter. | 是的，我在找一件冬天穿的外套。
+- | Frau Vogel | Welche Größe haben Sie? | 您穿什麼尺寸？
+- | Jonas | Größe M, glaube ich. | 我想是 M 號。
+- | Frau Vogel | Wie gefällt Ihnen diese schwarze Jacke? | 您覺得這件黑色外套怎麼樣？
+- | Jonas | Sie sieht gut aus. Kann ich sie anprobieren? | 看起來不錯。我可以試穿嗎？
+- | Frau Vogel | Natürlich. Die Umkleidekabine ist dort hinten. | 當然。試衣間在後面那邊。
+- | Jonas | Sie passt gut. Was kostet sie? | 很合身。這件多少錢？
+- | Frau Vogel | 79 Euro. Sie ist heute im Angebot. | 七十九歐元。今天正好特價。
+- | Jonas | Prima, ich nehme sie. | 太好了，我要買這件。
+D | 打電話預約看診
+- | Frau Keller | Praxis Doktor Hoffmann, guten Morgen! | 霍夫曼醫師診所，早安！
+- | Herr Chen | Guten Morgen, hier ist Chen. Ich brauche einen Termin. | 早安，我姓陳。我需要預約看診。
+- | Frau Keller | Was fehlt Ihnen denn? | 您哪裡不舒服呢？
+- | Herr Chen | Ich habe seit zwei Tagen Fieber und Halsschmerzen. | 我發燒和喉嚨痛已經兩天了。
+- | Frau Keller | Können Sie heute um 11 Uhr kommen? | 您今天十一點可以過來嗎？
+- | Herr Chen | Ja, das passt mir gut. | 可以，這個時間我方便。
+- | Frau Keller | Bringen Sie bitte Ihre Versichertenkarte mit. | 請帶您的健保卡過來。
+- | Herr Chen | Mache ich. Vielen Dank und bis später! | 好的。非常感謝，待會見！
+D | 邀請朋友參加生日派對
+- | Sara | Hallo Ben! Ich habe am Samstag Geburtstag und mache eine Party. Kommst du? | 哈囉，班！我星期六生日，要辦派對。你要來嗎？
+- | Ben | Sehr gern! Wann fängt die Party an? | 當然好！派對幾點開始？
+- | Sara | Um sieben Uhr bei mir zu Hause. | 七點，在我家。
+- | Ben | Soll ich etwas mitbringen? | 我需要帶什麼東西嗎？
+- | Sara | Vielleicht einen Salat? Getränke habe ich schon gekauft. | 也許帶一份沙拉？飲料我已經買好了。
+- | Ben | Kein Problem. Darf ich auch meine Schwester mitbringen? | 沒問題。我也可以帶我妹妹去嗎？
+- | Sara | Klar, ich freue mich auf euch! | 當然，很期待你們來！
+- | Ben | Super, dann bis Samstag! | 太好了，那就星期六見！

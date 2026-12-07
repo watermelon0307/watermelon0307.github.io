@@ -1,0 +1,246 @@
+// 西班牙文 A2：購物、交通、旅行、日常作息
+# VOCAB
+// 購物
+el precio | PRE-cio | 名 | 價格 | ¿Cuál es el [precio] de esta camisa? | 這件襯衫的價格是多少？ | 購物
+barato | - | 形 | 便宜的 | Este mercado es muy [barato]. | 這個市場很便宜。 | 購物
+caro | - | 形 | 貴的 | El hotel es demasiado [caro]. | 這家飯店太貴了。 | 購物
+pagar | pa-GAR | 動 | 付錢 | ¿Puedo [pagar] con tarjeta? | 我可以刷卡嗎？ | 購物
+la tarjeta | tar-JE-ta | 名 | 卡片、信用卡 | Solo llevo la [tarjeta], no tengo dinero. | 我只帶了卡，沒有現金。 | 購物
+el mercado | - | 名 | 市場 | Compramos fruta en el [mercado]. | 我們在市場買水果。 | 購物
+el supermercado | - | 名 | 超市 | El [supermercado] cierra a las diez. | 超市十點關門。 | 購物
+vender | ven-DER | 動 | 賣 | Aquí [venden] pan muy bueno. | 這裡賣很好吃的麵包。 | 購物
+costar | cos-TAR | 動 | 值（多少錢）、花費 | ¿Cuánto [cuestan] estos zapatos? | 這雙鞋多少錢？ | 購物
+la talla | TA-lla | 名 | 尺寸、尺碼 | ¿Tiene una [talla] más grande? | 有大一號的尺寸嗎？ | 購物
+el descuento | des-CUEN-to | 名 | 折扣 | Hoy hay un [descuento] del veinte por ciento. | 今天打八折。 | 購物
+la bolsa | - | 名 | 袋子 | ¿Necesita una [bolsa]? | 您需要袋子嗎？ | 購物
+necesitar | ne-ce-si-TAR | 動 | 需要 | [Necesito] comprar un regalo para mi madre. | 我需要買一個禮物給我媽媽。 | 購物
+// 交通
+el tren | - | 名 | 火車 | El [tren] sale a las nueve. | 火車九點開。 | 交通
+el avión | a-VIÓN | 名 | 飛機 | Viajamos a México en [avión]. | 我們搭飛機去墨西哥。 | 交通
+la estación | es-ta-CIÓN | 名 | 車站 | La [estación] está al final de la calle. | 車站在這條街的盡頭。 | 交通
+el aeropuerto | a-e-ro-PUER-to | 名 | 機場 | Fuimos al [aeropuerto] en taxi. | 我們搭計程車去機場。 | 交通
+el billete | bi-LLE-te | 名 | 票（拉丁美洲說 el boleto） | Compré un [billete] de ida y vuelta. | 我買了一張來回票。 | 交通
+el metro | - | 名 | 捷運、地鐵 | Voy al trabajo en [metro]. | 我搭捷運上班。 | 交通
+la bicicleta | bi-ci-CLE-ta | 名 | 腳踏車 | Los domingos monto en [bicicleta]. | 我星期日騎腳踏車。 | 交通
+conducir | con-du-CIR | 動 | 開車（拉丁美洲常說 manejar） | Mi hermano [conduce] muy bien. | 我哥哥開車開得很好。 | 交通
+llegar | lle-GAR | 動 | 到達 | Ayer [llegué] a casa a las once. | 昨天我十一點到家。 | 交通
+salir | sa-LIR | 動 | 出去、出發 | [Salgo] de casa a las siete y media. | 我七點半出門。 | 交通
+el taxi | - | 名 | 計程車 | Tomamos un [taxi] para ir al hotel. | 我們搭計程車去飯店。 | 交通
+girar | ji-RAR | 動 | 轉彎 | Tienes que [girar] a la derecha. | 你要向右轉。 | 交通
+la esquina | es-QUI-na | 名 | 轉角 | La farmacia está en la [esquina]. | 藥局在轉角。 | 交通
+lejos | LE-jos | 副 | 遠 | El aeropuerto está muy [lejos]. | 機場很遠。 | 交通
+cerca | - | 副 | 近 | Mi oficina está [cerca] de la estación. | 我的辦公室離車站很近。 | 交通
+// 旅行
+el viaje | VIA-je | 名 | 旅行、旅程 | El [viaje] a Perú fue increíble. | 那趟祕魯之旅棒極了。 | 旅行
+viajar | via-JAR | 動 | 去旅行 | Me gusta [viajar] con mis amigos. | 我喜歡和朋友旅行。 | 旅行
+el hotel | o-TEL | 名 | 飯店、旅館 | El [hotel] está cerca de la playa. | 飯店離海灘很近。 | 旅行
+la maleta | - | 名 | 行李箱 | Mi [maleta] es roja. | 我的行李箱是紅色的。 | 旅行
+el pasaporte | - | 名 | 護照 | No encuentro mi [pasaporte]. | 我找不到我的護照。 | 旅行
+la playa | - | 名 | 海灘 | En verano vamos a la [playa]. | 夏天我們去海邊。 | 旅行
+la montaña | mon-TA-ña | 名 | 山 | Prefiero la [montaña] a la playa. | 比起海邊我更喜歡山。 | 旅行
+el mapa | - | 名 | 地圖（陽性名詞） | ¿Tiene un [mapa] de la ciudad? | 您有這個城市的地圖嗎？ | 旅行
+reservar | re-ser-VAR | 動 | 預訂 | Quiero [reservar] una habitación para dos noches. | 我想訂一間房，住兩晚。 | 旅行
+las vacaciones | va-ca-CIO-nes | 名 | 假期 | Las [vacaciones] empiezan en julio. | 假期七月開始。 | 旅行
+el turista | - | 名 | 觀光客 | Hay muchos [turistas] en Barcelona. | 巴塞隆納有很多觀光客。 | 旅行
+visitar | vi-si-TAR | 動 | 參觀、拜訪 | Ayer [visitamos] un museo. | 昨天我們參觀了一間博物館。 | 旅行
+// 作息
+levantarse | le-van-TAR-se | 動 | 起床 | [Me levanto] a las siete. | 我七點起床。 | 作息
+ducharse | du-CHAR-se | 動 | 淋浴、洗澡 | [Me ducho] por la mañana. | 我早上洗澡。 | 作息
+acostarse | a-cos-TAR-se | 動 | 上床睡覺 | Los niños [se acuestan] a las nueve. | 孩子們九點上床睡覺。 | 作息
+despertarse | des-per-TAR-se | 動 | 醒來 | [Me despierto] muy temprano. | 我很早醒來。 | 作息
+desayunar | de-sa-yu-NAR | 動 | 吃早餐 | [Desayuno] pan con café. | 我早餐吃麵包配咖啡。 | 作息
+almorzar | al-mor-ZAR | 動 | 吃午餐 | [Almorzamos] a las dos. | 我們兩點吃午餐。 | 作息
+cenar | ce-NAR | 動 | 吃晚餐 | En España [cenan] muy tarde. | 西班牙人很晚吃晚餐。 | 作息
+dormir | dor-MIR | 動 | 睡覺 | [Duermo] ocho horas cada noche. | 我每晚睡八小時。 | 作息
+temprano | - | 副 | 早 | Mañana tengo que salir [temprano]. | 明天我得早點出門。 | 作息
+tarde | - | 副 | 晚、遲 | Siempre llega [tarde] a clase. | 他上課總是遲到。 | 作息
+siempre | SIEM-pre | 副 | 總是 | [Siempre] desayuno en casa. | 我總是在家吃早餐。 | 作息
+a veces | - | 片語 | 有時候 | [A veces] ceno con mis compañeros. | 我有時候和同事吃晚餐。 | 作息
+nunca | - | 副 | 從不 | [Nunca] bebo café por la noche. | 我晚上從不喝咖啡。 | 作息
+// 天氣
+el tiempo | TIEM-po | 名 | 天氣、時間 | ¿Qué [tiempo] hace hoy? | 今天天氣怎麼樣？ | 天氣
+el sol | - | 名 | 太陽 | Hoy hace mucho [sol]. | 今天太陽很大。 | 天氣
+la lluvia | LLU-via | 名 | 雨 | No me gusta la [lluvia]. | 我不喜歡下雨。 | 天氣
+llover | llo-VER | 動 | 下雨 | En Taipéi [llueve] mucho. | 台北很常下雨。 | 天氣
+el frío | FRÍ-o | 名 | 冷、寒冷 | En invierno hace mucho [frío]. | 冬天很冷。 | 天氣
+el calor | ca-LOR | 名 | 熱、炎熱 | Hoy hace demasiado [calor]. | 今天太熱了。 | 天氣
+la nieve | NIE-ve | 名 | 雪 | Hay [nieve] en la montaña. | 山上有雪。 | 天氣
+el viento | VIEN-to | 名 | 風 | Hace mucho [viento] en la playa. | 海邊風很大。 | 天氣
+el verano | - | 名 | 夏天 | El [verano] aquí es muy largo. | 這裡的夏天很長。 | 天氣
+el invierno | in-VIER-no | 名 | 冬天 | Este [invierno] voy a esquiar. | 今年冬天我要去滑雪。 | 天氣
+// 健康
+la cabeza | - | 名 | 頭 | Me duele la [cabeza]. | 我頭痛。 | 健康
+la mano | - | 名 | 手（陰性名詞） | Lávate las [manos] antes de comer. | 吃飯前要洗手。 | 健康
+el pie | - | 名 | 腳 | Me duelen los [pies]. | 我的腳很痛。 | 健康
+el ojo | O-jo | 名 | 眼睛 | Tiene los [ojos] negros. | 他的眼睛是黑色的。 | 健康
+el estómago | es-TÓ-ma-go | 名 | 胃、肚子 | Me duele el [estómago] desde ayer. | 我從昨天開始肚子痛。 | 健康
+el médico | MÉ-di-co | 名 | 醫生 | Tengo que ir al [médico]. | 我得去看醫生。 | 健康
+doler | do-LER | 動 | 痛 | ¿Te [duele] la garganta? | 你喉嚨痛嗎？ | 健康
+enfermo | - | 形 | 生病的 | Mi hijo está [enfermo]. | 我兒子生病了。 | 健康
+la farmacia | far-MA-cia | 名 | 藥局 | ¿Hay una [farmacia] por aquí? | 這附近有藥局嗎？ | 健康
+la fiebre | FIE-bre | 名 | 發燒 | Tengo [fiebre] y tos. | 我發燒又咳嗽。 | 健康
+descansar | des-can-SAR | 動 | 休息 | Necesitas [descansar] unos días. | 你需要休息幾天。 | 健康
+// 衣服
+la ropa | - | 名 | 衣服 | Compro la [ropa] por internet. | 我在網路上買衣服。 | 衣服
+la camisa | - | 名 | 襯衫 | Esta [camisa] es de algodón. | 這件襯衫是棉的。 | 衣服
+los pantalones | - | 名 | 褲子 | Estos [pantalones] son muy cómodos. | 這條褲子很舒服。 | 衣服
+los zapatos | - | 名 | 鞋子 | Necesito [zapatos] nuevos. | 我需要新鞋。 | 衣服
+el abrigo | - | 名 | 大衣 | Ponte el [abrigo], hace frío. | 穿上大衣，天氣很冷。 | 衣服
+el vestido | - | 名 | 洋裝 | Ana tiene un [vestido] azul muy bonito. | 安娜有一件很漂亮的藍色洋裝。 | 衣服
+llevar | lle-VAR | 動 | 穿著、帶 | Hoy [llevo] una camisa blanca. | 我今天穿白襯衫。 | 衣服
+probarse | pro-BAR-se | 動 | 試穿 | ¿Puedo [probarme] estos pantalones? | 我可以試穿這條褲子嗎？ | 衣服
+// 休閒
+la película | pe-LÍ-cu-la | 名 | 電影、影片 | Anoche vimos una [película] muy divertida. | 昨晚我們看了一部很有趣的電影。 | 休閒
+la música | MÚ-si-ca | 名 | 音樂 | Escucho [música] mientras cocino. | 我一邊做菜一邊聽音樂。 | 休閒
+el deporte | - | 名 | 運動 | Mi [deporte] favorito es el baloncesto. | 我最喜歡的運動是籃球。 | 休閒
+el fútbol | FÚT-bol | 名 | 足球 | Juego al [fútbol] los sábados. | 我每週六踢足球。 | 休閒
+nadar | na-DAR | 動 | 游泳 | Aprendí a [nadar] a los seis años. | 我六歲學會游泳。 | 休閒
+bailar | bai-LAR | 動 | 跳舞 | A mi hermana le encanta [bailar]. | 我姊姊非常喜歡跳舞。 | 休閒
+cantar | can-TAR | 動 | 唱歌 | Mi padre [canta] en la ducha. | 我爸爸在洗澡時唱歌。 | 休閒
+jugar | ju-GAR | 動 | 玩、打（球） | Los niños [juegan] en el jardín. | 孩子們在花園玩。 | 休閒
+el fin de semana | - | 名 | 週末 | ¿Qué hiciste el [fin de semana]? | 你週末做了什麼？ | 休閒
+la fiesta | FIES-ta | 名 | 派對、節日 | El sábado hay una [fiesta] en casa de Luis. | 星期六路易斯家有派對。 | 休閒
+pasear | pa-se-AR | 動 | 散步 | Me gusta [pasear] por el centro. | 我喜歡在市中心散步。 | 休閒
+el cine | - | 名 | 電影院 | ¿Vamos al [cine] esta noche? | 我們今晚去看電影好嗎？ | 休閒
+// 餐廳
+el camarero | - | 名 | 服務生（拉丁美洲常說 el mesero） | El [camarero] trae la carta. | 服務生把菜單拿來。 | 餐廳
+la cuenta | CUEN-ta | 名 | 帳單 | La [cuenta], por favor. | 麻煩結帳。 | 餐廳
+el menú | me-NÚ | 名 | 菜單、套餐 | El [menú] del día cuesta doce euros. | 今日套餐十二歐元。 | 餐廳
+el plato | - | 名 | 盤子、一道菜 | Este [plato] lleva carne y arroz. | 這道菜有肉和飯。 | 餐廳
+pedir | pe-DIR | 動 | 點（餐）、要求 | Voy a [pedir] una ensalada. | 我要點一份沙拉。 | 餐廳
+la sopa | - | 名 | 湯 | La [sopa] está muy caliente. | 湯很燙。 | 餐廳
+el pollo | PO-llo | 名 | 雞肉、雞 | Quiero [pollo] con arroz. | 我要雞肉配飯。 | 餐廳
+la ensalada | - | 名 | 沙拉 | La [ensalada] lleva tomate y cebolla. | 沙拉裡有番茄和洋蔥。 | 餐廳
+la verdura | - | 名 | 蔬菜 | Como [verdura] todos los días. | 我每天吃蔬菜。 | 餐廳
+el postre | - | 名 | 甜點 | De [postre] quiero fruta. | 甜點我要水果。 | 餐廳
+delicioso | de-li-CIO-so | 形 | 美味的 | La paella está [deliciosa]. | 這海鮮燉飯很好吃。 | 餐廳
+la bebida | - | 名 | 飲料 | ¿Qué [bebida] prefieres? | 你比較想喝什麼飲料？ | 餐廳
+// 工作
+el trabajo | tra-BA-jo | 名 | 工作 | Busco [trabajo] en Madrid. | 我在馬德里找工作。 | 工作
+la oficina | - | 名 | 辦公室 | Mi [oficina] está en el centro. | 我的辦公室在市中心。 | 工作
+el jefe | JE-fe | 名 | 主管、老闆 | Mi [jefe] es muy amable. | 我的主管人很好。 | 工作
+el compañero | com-pa-ÑE-ro | 名 | 同事、同學 | Mi [compañero] me explicó el problema. | 我的同事向我說明了那個問題。 | 工作
+la reunión | reu-NIÓN | 名 | 會議 | Tenemos una [reunión] a las diez. | 我們十點有會議。 | 工作
+la computadora | - | 名 | 電腦（西班牙說 el ordenador） | Trabajo con la [computadora] todo el día. | 我整天用電腦工作。 | 工作
+el correo electrónico | - | 名 | 電子郵件 | Te envié un [correo electrónico] esta mañana. | 我今天早上寄了一封電子郵件給你。 | 工作
+enviar | en-VIAR | 動 | 寄、傳送 | Voy a [enviar] las fotos a mi madre. | 我要把照片傳給我媽媽。 | 工作
+el teléfono | te-LÉ-fo-no | 名 | 電話 | ¿Cuál es tu número de [teléfono]? | 你的電話號碼是幾號？ | 工作
+ayudar | a-yu-DAR | 動 | 幫忙 | ¿Me puedes [ayudar], por favor? | 可以請你幫我嗎？ | 工作
+ocupado | - | 形 | 忙碌的 | Esta semana estoy muy [ocupado]. | 我這星期很忙。 | 工作
+
+# GRAMMAR
+G | 簡單過去式（pretérito indefinido）：規則動詞 | 表示過去某個時間點已經完成的動作，常和 ayer、anoche、el año pasado 一起用。-ar 動詞的字尾是 -é、-aste、-ó、-amos、-asteis、-aron；-er、-ir 動詞是 -í、-iste、-ió、-imos、-isteis、-ieron。yo 和 él 的形式要寫重音符號。 | Ayer compré pan y comí en casa. | 昨天我買了麵包，在家吃飯。
+Q | Ayer yo ___ con mi madre por teléfono. | hablo | hablé | habló | hablaste | B | ayer 表示過去，主詞 yo 的 -ar 動詞字尾是 -é：hablé。habló 是 él 的形式，hablo 是現在式。
+Q | El año pasado ellos ___ en Perú. | vivieron | vivió | viven | vivimos | A | 主詞 ellos 的 -ir 動詞過去式字尾是 -ieron：vivieron。viven 是現在式，和 el año pasado 不合。
+
+G | 簡單過去式：常見的不規則動詞 | ser 和 ir 的簡單過去式完全相同：fui、fuiste、fue、fuimos、fuisteis、fueron。其他常見的不規則動詞有 hacer（hice、hiciste、hizo）、tener（tuve）、estar（estuve）、poder（pude）。這些不規則形式都不寫重音符號。 | Ayer fui al cine y después hice la cena. | 昨天我去看電影，之後做了晚餐。
+Q | El sábado pasado nosotros ___ a la playa. | fueron | imos | fuimos | fuisteis | C | ir 的簡單過去式不規則，nosotros 的形式是 fuimos。imos 不存在，fueron 配 ellos，fuisteis 配 vosotros。
+Q | ¿Qué ___ tú ayer por la tarde? | hizo | hice | haces | hiciste | D | hacer 的簡單過去式不規則，tú 的形式是 hiciste。hice 配 yo，hizo 配 él；haces 是現在式，和 ayer 不合。
+
+G | 未完成過去式（pretérito imperfecto） | 用來描述過去的習慣、反覆發生的動作，或是過去的背景和狀態（年齡、天氣、時間）。-ar 動詞的字尾是 -aba、-abas、-aba、-ábamos、-abais、-aban；-er、-ir 動詞是 -ía、-ías、-ía、-íamos、-íais、-ían。不規則的只有 ser（era）、ir（iba）、ver（veía）。 | Cuando era niño, jugaba en la calle todos los días. | 我小時候每天在街上玩。
+Q | Cuando éramos pequeños, nosotros ___ en un pueblo. | vivían | vivíamos | vivía | vivíais | B | 主詞 nosotros 的 -ir 動詞未完成過去式字尾是 -íamos：vivíamos。
+Q | Antes mi abuelo ___ al parque todos los días. | ibas | iban | ía | iba | D | ir 的未完成過去式不規則：iba、ibas、iba…。主詞 mi abuelo 是第三人稱單數，用 iba；ía 不是正確的形式。
+
+G | 反身動詞（verbos reflexivos） | 動作回到自己身上時用反身動詞，原形以 -se 結尾（levantarse、ducharse、llamarse）。反身代名詞 me、te、se、nos、os、se 放在變化的動詞前面；和動詞原形一起用時，可以接在原形後面連寫。 | Me levanto a las siete y me ducho. | 我七點起床，然後洗澡。
+Q | Mis hijos ___ acuestan a las nueve. | me | te | se | nos | C | 主詞 mis hijos 是第三人稱複數，反身代名詞用 se。
+Q | Mañana tengo que ___ temprano. | levantarme | levantarse | me levanto | levanto | A | tengo que 後面接動詞原形，主詞是 yo，所以代名詞用 me 並接在原形後面：levantarme。
+
+G | 直接受詞代名詞 lo、la、los、las | 用來代替前面提過的人或東西，避免重複：lo（陽性單數）、la（陰性單數）、los、las（複數）。放在變化的動詞前面，或接在動詞原形後面。 | —¿Tienes el pasaporte? —Sí, lo tengo aquí. | 「你有帶護照嗎？」「有，在我這裡。」
+Q | —¿Compraste las manzanas? —Sí, ___ compré ayer. | lo | la | los | las | D | las manzanas 是陰性複數，代名詞用 las。
+Q | No encuentro mi maleta. ¿___ ves tú? | Lo | La | Le | Las | B | mi maleta 是陰性單數的直接受詞，用 la。le 是間接受詞代名詞。
+
+G | 間接受詞代名詞 me、te、le | 表示動作的對象「給誰、對誰」：me、te、le、nos、os、les。第三人稱不分性別，單數用 le，複數用 les。句子裡就算已經有「a + 人」，通常還是要加上 le 或 les。 | Le escribo un correo a mi profesora. | 我寫一封郵件給我的老師。
+Q | ___ compré un regalo a mis padres. | Le | Les | Los | Las | B | a mis padres 是複數的間接受詞（買給誰），用 les。los、las 是直接受詞代名詞。
+Q | A mí, mi abuela ___ dio veinte euros. | mi | yo | me | le | C | 「給我」的間接受詞代名詞是 me。mi 是所有格，yo 是主詞，le 是「給他、給她」。
+
+G | 比較級 | 「比較…」用 más + 形容詞 + que，「比較不…」用 menos + 形容詞 + que，「一樣…」用 tan + 形容詞 + como。不規則的形式：bueno → mejor、malo → peor；說年紀時 grande → mayor、pequeño → menor。 | El tren es más rápido que el autobús. | 火車比公車快。
+Q | Mi hermano es más alto ___ yo. | que | como | de | tan | A | más … que 是「比…更…」。como 要和 tan 搭配。
+Q | Esta película es ___ que la otra. | más mejor | tan buena | mejor | la mejor | C | bueno 的比較級是 mejor，前面不能再加 más。tan buena 後面要接 como；la mejor 是最高級，後面不接 que。
+
+G | estar + gerundio：正在進行 | 表示此刻正在進行的動作：estar 的現在式 + 現在分詞（gerundio）。-ar 動詞變成 -ando，-er、-ir 動詞變成 -iendo；不規則的有 leyendo（leer）、durmiendo（dormir）、pidiendo（pedir）。 | Ahora estoy estudiando español. | 我現在正在學西班牙文。
+Q | Los niños están ___ en el parque. | jugar | jugando | juegan | jugado | B | estar 後面接現在分詞，-ar 動詞變成 -ando：jugando。jugado 是過去分詞。
+Q | —¿Qué haces? —Estoy ___ un libro. | leído | leiendo | leendo | leyendo | D | leer 的現在分詞不規則，兩個母音之間的 i 要改成 y：leyendo。
+
+G | 現在完成式（pretérito perfecto） | haber 的現在式（he、has、ha、hemos、habéis、han）+ 過去分詞（-ar → -ado，-er、-ir → -ido）。用來說和現在有關的過去經驗，或「今天、這星期」發生的事，常和 ya、todavía no、alguna vez 一起用。不規則的過去分詞有 hecho、visto、escrito、dicho、puesto、vuelto、abierto。 | ¿Has estado alguna vez en México? | 你去過墨西哥嗎？
+Q | Esta semana nosotros ___ mucho. | hemos trabajado | han trabajado | hemos trabajando | habemos trabajado | A | nosotros 配 hemos，後面接過去分詞 trabajado。trabajando 是現在分詞；habemos 不是正確的形式。
+Q | Todavía no he ___ la tarea. | hacido | haciendo | hecho | hago | C | hacer 的過去分詞不規則，是 hecho。hacido 不存在。
+
+G | por 和 para 的基本用法 | para 表示目的、對象、目的地和期限（para ti、para mañana、para aprender）；por 表示原因、經過的地方、時段、交換和方式（por la mañana、por el parque、por teléfono、gracias por）。 | Este regalo es para ti. Gracias por tu ayuda. | 這個禮物是給你的。謝謝你的幫忙。
+Q | Estudio español ___ trabajar en Chile. | para | por | de | a | A | 表示目的（為了去智利工作）用 para + 動詞原形。
+Q | Gracias ___ la invitación. | de | con | para | por | D | 感謝的原因用 por：gracias por…
+
+G | 現在式的字根變化動詞 | 有些動詞在現在式裡，重讀音節的母音會改變：e → ie（querer → quiero、empezar → empiezo）、o → ue（poder → puedo、dormir → duermo）、e → i（pedir → pido）。nosotros 和 vosotros 的形式不變。 | Quiero dormir, pero no puedo. | 我想睡覺，但是睡不著。
+Q | Mi hija ___ diez horas cada noche. | duerme | dorme | durme | dormi | A | dormir 是 o → ue 的動詞，第三人稱單數是 duerme。
+Q | Nosotros ___ ir a la playa. | quieren | quiero | queremos | quieremos | C | nosotros 的形式字根不變：queremos。quieremos 是常見的錯誤。
+
+G | 指示詞 este、ese、aquel | este、esta（這個）指離說話者近的東西；ese、esa（那個）指離聽話者近的；aquel、aquella（那個，更遠）指離兩個人都遠的。複數是 estos、estas、esos、esas、aquellos、aquellas，都要和名詞的性數一致。 | Esta camisa es bonita, pero prefiero aquella. | 這件襯衫很好看，但我比較喜歡那邊那件。
+Q | ¿Cuánto cuestan ___ zapatos? | este | esta | estos | estas | C | zapatos 是陽性複數，用 estos。
+Q | ___ maleta de aquí es mía. | Este | Estos | Aquel | Esta | D | maleta 是陰性單數，而且 de aquí 表示離說話者近，所以用 esta。
+
+G | tener que 與 hay que + 動詞原形 | tener que + 原形表示某個人「必須」做某件事，tener 要跟著主詞變化；hay que + 原形是一般性的「必須、應該」，沒有特定的主詞，形式不變。 | Tengo que trabajar mañana. Hay que llegar temprano. | 我明天必須工作。大家都得早到。
+Q | Mañana yo ___ que ir al médico. | hay | tengo | tiene | debo | B | 主詞是 yo，用 tengo que。hay que 沒有特定主詞；deber 後面直接接原形，不加 que。
+Q | Para viajar a otro país, ___ que llevar el pasaporte. | hay | tener | es | está | A | 說一般性的規定、沒有特定主詞時用 hay que。tener 沒有變化不能直接用；es que、está que 不表示義務。
+
+G | muy 和 mucho | muy（很）放在形容詞或副詞前面，不變化：muy caro、muy bien。mucho 修飾名詞時要跟著變性數（mucho、mucha、muchos、muchas）；放在動詞後面當副詞時不變化：Trabaja mucho. | Hace mucho calor y estoy muy cansado. | 天氣很熱，我很累。
+Q | Este hotel es ___ caro. | mucho | muy | muchos | mucha | B | caro 是形容詞，前面用 muy。
+Q | En verano hay ___ turistas. | muy | mucho | muchos | muchas | C | turistas 在這裡是陽性複數名詞，前面用 muchos。muy 不能直接修飾名詞。
+
+# READING
+R | Un viaje a Barcelona | El mes pasado fui a Barcelona con dos amigas. Viajamos en tren desde Madrid y llegamos por la tarde. El hotel estaba cerca de la playa y no era muy caro. El primer día visitamos el centro y comimos paella en un restaurante pequeño. Por la noche paseamos por la ciudad. Hizo sol todos los días, así que también nadamos en el mar. Fue un viaje corto, pero me encantó. Quiero volver el próximo verano. | 上個月我和兩個女生朋友去了巴塞隆納。我們從馬德里搭火車，下午抵達。飯店離海灘很近，而且不太貴。第一天我們參觀了市中心，在一家小餐廳吃了海鮮燉飯。晚上我們在城裡散步。每天都出太陽，所以我們也在海裡游泳。這趟旅行很短，但是我非常喜歡。明年夏天我想再去一次。
+Q | ¿Cómo viajaron a Barcelona? | En avión | En tren | En coche | En autobús | B | 短文說「Viajamos en tren desde Madrid」，她們是搭火車去的。
+Q | ¿Cómo era el hotel? | Estaba lejos de la playa | Era muy caro | Estaba cerca de la playa | Era muy pequeño | C | 短文說「El hotel estaba cerca de la playa y no era muy caro」，飯店離海灘近，也不太貴。
+Q | ¿Qué tiempo hizo? | Llovió mucho | Hizo frío | Hizo viento | Hizo sol | D | 短文說「Hizo sol todos los días」，每天都出太陽。
+
+R | Mi rutina diaria | Me llamo Sergio y trabajo en una oficina. De lunes a viernes me levanto a las seis y media, me ducho y desayuno café con pan. Salgo de casa a las siete y cuarto y voy al trabajo en metro porque es más rápido que el autobús. Almuerzo con mis compañeros a la una. Por la tarde tengo muchas reuniones y termino a las seis. Después voy al gimnasio o paseo un poco. Ceno a las nueve y me acuesto temprano. | 我叫塞吉歐，在辦公室工作。週一到週五我六點半起床，洗澡，早餐吃麵包配咖啡。我七點十五分出門，搭捷運上班，因為比公車快。一點我和同事一起吃午餐。下午我有很多會議，六點下班。之後我去健身房或散散步。我九點吃晚餐，然後早早上床睡覺。
+Q | ¿A qué hora se levanta Sergio? | A las seis y media | A las siete y cuarto | A las seis | A las nueve | A | 短文說「me levanto a las seis y media」。七點十五分是他出門的時間。
+Q | ¿Por qué va al trabajo en metro? | Porque es más barato | Porque no tiene coche | Porque es más rápido | Porque está cerca | C | 短文說「porque es más rápido que el autobús」，因為捷運比公車快。
+Q | ¿Qué hace después del trabajo? | Cena con sus compañeros | Va al gimnasio o pasea | Tiene reuniones | Se acuesta | B | 短文說「Después voy al gimnasio o paseo un poco」，下班後他去健身房或散步。
+
+R | De compras | El sábado fui al centro comercial porque necesitaba ropa para el invierno. Primero me probé un abrigo negro. Me gustaba mucho, pero era demasiado caro. En otra tienda encontré un abrigo azul con un descuento del treinta por ciento. Me lo probé y la talla era perfecta, así que lo compré. También compré unos zapatos para mi hermano porque su cumpleaños es la próxima semana. Pagué con tarjeta y volví a casa muy contenta. | 星期六我去了購物中心，因為我需要冬天的衣服。我先試穿了一件黑色大衣。我很喜歡，可是太貴了。在另一家店我找到一件打七折的藍色大衣。我試穿了，尺寸剛剛好，所以就買了。我還買了一雙鞋給我哥哥，因為他下星期生日。我刷卡付款，很開心地回家了。
+Q | ¿Por qué no compró el abrigo negro? | Porque era pequeño | Porque era demasiado caro | Porque no le gustaba | Porque no había su talla | B | 短文說「Me gustaba mucho, pero era demasiado caro」，她喜歡，但是太貴了。
+Q | ¿Qué descuento tenía el abrigo azul? | El diez por ciento | El veinte por ciento | El cincuenta por ciento | El treinta por ciento | D | 短文說「un descuento del treinta por ciento」，也就是打七折。
+Q | ¿Para quién compró los zapatos? | Para su hermano | Para su madre | Para una amiga | Para ella | A | 短文說「unos zapatos para mi hermano」，鞋子是買給哥哥的生日禮物。
+
+# DIALOG
+D | 在火車站買票
+- | Daniel | Buenos días. Quería un billete para Sevilla, por favor. | 早安。我想買一張到塞維亞的票，麻煩您。
+- | Rosa | ¿Solo ida o ida y vuelta? | 單程還是來回？
+- | Daniel | Ida y vuelta. Salgo hoy y vuelvo el domingo. | 來回。我今天出發，星期日回來。
+- | Rosa | Hay un tren a las once y otro a las tres. | 十一點有一班車，三點還有一班。
+- | Daniel | El de las once, por favor. ¿Cuánto cuesta? | 請給我十一點那班。多少錢？
+- | Rosa | Son sesenta euros. ¿Paga con tarjeta? | 一共六十歐元。您要刷卡嗎？
+- | Daniel | Sí. ¿De qué andén sale el tren? | 是的。火車從哪個月台出發？
+- | Rosa | Del andén cuatro. ¡Buen viaje! | 第四月台。祝您旅途愉快！
+
+D | 在餐廳點餐
+- | Julia | Buenas tardes. ¿Tienen una mesa libre? | 午安。請問有空位嗎？
+- | Mario | Sí, puede sentarse aquí. ¿Qué va a tomar? | 有，您可以坐這裡。請問要點什麼？
+- | Julia | De primero, una sopa de verduras. | 前菜我要一份蔬菜湯。
+- | Mario | ¿Y de segundo? | 主菜呢？
+- | Julia | Pollo con ensalada. ¿Qué me recomienda de postre? | 雞肉配沙拉。甜點您推薦什麼？
+- | Mario | La tarta de queso está muy buena. | 起司蛋糕很好吃。
+- | Julia | Perfecto. Y para beber, agua, por favor. | 太好了。喝的請給我水。
+- | Mario | Muy bien. Ahora mismo se lo traigo. | 好的。我馬上為您送來。
+
+D | 看醫生
+- | Isabel | Buenos días. ¿Qué le pasa? | 早安。您哪裡不舒服？
+- | Tomás | Me duele mucho la cabeza y tengo fiebre. | 我頭很痛，而且發燒。
+- | Isabel | ¿Desde cuándo está así? | 這樣多久了？
+- | Tomás | Desde ayer por la noche. Tampoco he dormido bien. | 從昨天晚上開始。我也沒睡好。
+- | Isabel | ¿Le duele la garganta? | 您喉嚨痛嗎？
+- | Tomás | Sí, un poco. | 會，有一點。
+- | Isabel | Tiene gripe. Tiene que descansar y beber mucha agua. | 您得了流感。您必須休息並多喝水。
+- | Tomás | ¿Puedo ir a trabajar mañana? | 我明天可以去上班嗎？
+- | Isabel | No, es mejor quedarse en casa unos días. | 不行，最好在家待幾天。
+- | Tomás | De acuerdo. Muchas gracias, doctora. | 好的。非常謝謝您，醫生。
+
+D | 在服飾店
+- | Laura | Perdone, ¿tiene esta camisa en azul? | 不好意思，這件襯衫有藍色的嗎？
+- | Andrés | Sí, aquí la tiene. ¿Qué talla necesita? | 有，在這裡。您需要什麼尺寸？
+- | Laura | La mediana. ¿Puedo probármela? | 中號。我可以試穿嗎？
+- | Andrés | Claro, los probadores están al fondo. | 當然，試衣間在最裡面。
+- | Laura | Me queda un poco pequeña. ¿Tiene una talla más grande? | 我穿有點小。有大一號的嗎？
+- | Andrés | Sí, tome. Esta le va a quedar mejor. | 有，請拿去。這件您穿會比較合身。
+- | Laura | Perfecta. ¿Cuánto cuesta? | 剛剛好。多少錢？
+- | Andrés | Veinticinco euros, y hoy tiene un diez por ciento de descuento. | 二十五歐元，今天還打九折。
+- | Laura | ¡Qué bien! Me la llevo. | 太好了！我買了。

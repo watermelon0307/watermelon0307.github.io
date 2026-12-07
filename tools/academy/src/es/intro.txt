@@ -1,0 +1,64 @@
+// 西班牙文入門：字母與發音
+# ALPHA
+a | a | 像注音「ㄚ」，嘴巴張大。西班牙文的五個母音各只有一個音，不像英文會變來變去。 | casa | 房子
+e | e | 像注音「ㄝ」，短而清楚，不要拖成英文的「ei」。 | mesa | 桌子
+i | i | 像注音「ㄧ」，嘴角往兩邊拉。 | sí | 是
+o | o | 像注音「ㄛ」，嘴唇圓，不要拖成英文的「ou」。 | poco | 少
+u | u | 像注音「ㄨ」，嘴唇圓而往前突出。 | uno | 一
+p、t、c | p、t、k | 這三個音不送氣，聽起來接近注音「ㄅ、ㄉ、ㄍ」，不是「ㄆ、ㄊ、ㄎ」。唸的時候嘴巴前面幾乎沒有氣流。 | pato | 鴨子
+b、v | b 或 β | b 和 v 發音完全一樣。在句首或 m、n 後面像英文的 b；在其他位置雙唇不完全閉合，聲音比較輕。不要把 v 唸成英文咬唇的 v。 | vivir | 住、生活
+d | d 或 ð | 舌尖碰上排牙齒的背面。在母音之間會變輕，接近英文 this 的 th。 | dedo | 手指
+ñ | ɲ | 鼻音，像把「ㄋ」和「ㄧ」黏在一起快速唸出來，類似英文 canyon 的 ny。 | año | 年
+ll | ʝ | 多數地區唸得像英文 yes 的 y，摩擦稍微明顯一點，不是唸兩個 l。 | llave | 鑰匙
+y | ʝ 或 i | 當子音時和 ll 同音；單獨一個字 y（和）或在字尾時唸「ㄧ」。 | yo、hoy | 我、今天
+ch | tʃ | 一個音，像英文 chair 的 ch，接近注音「ㄑ」。 | chico | 男孩
+r | ɾ | 字中間單獨一個 r：舌尖在上牙齦輕彈一下，類似美式英文 water 中間的 t。 | pero | 但是
+rr | r | 舌尖連續顫動的顫舌音。寫成 rr 的地方，以及字首的 r，都要顫。 | perro | 狗
+j | x | 像注音「ㄏ」，但是喉嚨的摩擦更明顯。 | jamón | 火腿
+g（ge、gi） | x | g 在 e、i 前面和 j 同音，唸「ㄏ」。 | gente | 人們
+g（ga、go、gu） | g | g 在 a、o、u 或子音前面是濁音，像英文 go 的 g。 | gato | 貓
+gue、gui | ge、gi | 這裡的 u 不發音，只是用來讓 g 保持濁音 g。 | guitarra | 吉他
+güe、güi | gwe、gwi | u 上面加兩點（diéresis），表示這個 u 要唸出來。 | pingüino | 企鵝
+c（ca、co、cu） | k | 在 a、o、u 或子音前面唸不送氣的 k，接近注音「ㄍ」。 | comer | 吃
+c（ce、ci） | θ 或 s | 在 e、i 前面：西班牙大部分地區唸咬舌的 θ（英文 think 的 th），拉丁美洲唸 s。兩種都正確。 | cine | 電影院
+z | θ 或 s | 和 ce、ci 的 c 一樣：西班牙唸 θ，拉丁美洲唸 s。永遠不唸英文的 z。 | zapato | 鞋子
+qu | k | 只出現在 que、qui，u 不發音，唸起來接近「ㄍㄝ、ㄍㄧ」。 | queso | 起司
+h | 不發音 | h 永遠不發音，看到直接跳過。只有 ch 是另一個音。 | hola | 你好
+s | s | 清音，像注音「ㄙ」。在兩個母音之間也不要唸成英文的 z。 | sopa | 湯
+x | ks | 通常唸 ks。少數地名例外，例如 México 的 x 唸成 j 的音。 | examen | 考試
+雙母音（ie、ue、ai、au…） | 一個音節 | 強母音（a、e、o）和弱母音（i、u）相鄰，或兩個弱母音相鄰時，合成一個音節，要唸得連貫，不要分開。 | bueno（bue-no） | 好的
+母音分讀（ía、ío、úa） | 兩個音節 | 弱母音 i、u 寫了重音符號，就和旁邊的母音分成兩個音節，重音落在 í 或 ú 上。 | día（dí-a） | 天、日子
+´（重音符號） | 標出重音 | 寫在母音上（á、é、í、ó、ú），表示重音落在這個音節。它不改變母音本身的唸法。 | café | 咖啡
+¿ ? ¡ ! | 標點 | 問句的開頭加倒過來的 ¿，結尾加 ?；驚嘆句的開頭加 ¡，結尾加 !。 | ¿Cómo estás? | 你好嗎？
+
+# GRAMMAR
+G | 重音規則一：母音、n、s 結尾 | 單字以母音（a、e、i、o、u）或 n、s 結尾，而且沒有寫重音符號時，重音落在倒數第二個音節。大部分西班牙文單字屬於這一類。 | Mi hermano trabaja los lunes. | 我哥哥星期一工作。
+Q | 下列哪個字的重音在倒數第二個音節？ | hotel | ciudad | ventana | español | C | ventana 以母音結尾，重音在倒數第二個音節 ta。hotel、ciudad、español 以 l、d 結尾，重音在最後一個音節。
+Q | 「hablan」（他們說）的重音在哪個音節？ | ha | blan | 兩個音節一樣重 | 沒有重音 | A | 以 n 結尾又沒有重音符號，重音在倒數第二個音節：HA-blan。
+
+G | 重音規則二：其他子音結尾 | 單字以 n、s 以外的子音（例如 l、r、d、z）結尾，而且沒有寫重音符號時，重音落在最後一個音節。所有動詞原形（-ar、-er、-ir）都屬於這一類。 | Quiero comer en el hotel. | 我想在飯店吃飯。
+Q | 「profesor」（老師）的重音在哪個音節？ | 每個音節一樣重 | pro | fe | sor | D | 以 r 結尾，重音在最後一個音節：pro-fe-SOR。
+Q | 下列哪個字的重音在最後一個音節？ | mesa | feliz | joven | libro | B | feliz 以 z 結尾，重音在最後：fe-LIZ。mesa、libro 以母音結尾，joven 以 n 結尾，重音都在倒數第二個音節。
+
+G | 重音符號（la tilde）的用法 | 重音位置不符合前兩條規則時，要在重讀的母音上寫重音符號（á、é、í、ó、ú）。重音在倒數第三個音節的字一定要寫，例如 teléfono、música。 | El médico toma café. | 醫生喝咖啡。
+Q | 「咖啡」的正確拼法是？ | café | cafe | cáfe | cafè | A | 重音在最後一個音節，但這個字以母音結尾，不合規則一，所以要寫重音符號：café。西班牙文的重音符號只有往右上撇的 ´。
+Q | 為什麼「teléfono」要寫重音符號？ | 因為它是外來語 | 因為它以母音結尾 | 因為重音在倒數第三個音節 | 因為這個字很長 | C | 重音在倒數第三個音節的字一律要寫重音符號：te-LÉ-fo-no。
+
+G | c、z、qu 的拼寫 | k 的音寫成 ca、que、qui、co、cu；θ 的音（拉丁美洲唸 s）寫成 za、ce、ci、zo、zu。所以 que、qui 的 u 不發音，而 ce、ci 的 c 不唸 k。 | ¿Quién quiere queso y cerveza? | 誰想要起司和啤酒？
+Q | 下列哪個字裡的 c 唸 k 的音？ | cine | cena | cielo | casa | D | c 在 a、o、u 前面唸 k，所以是 casa。cine、cena、cielo 的 c 在 e、i 前面，唸 θ 或 s。
+Q | 「queso」（起司）的唸法最接近哪一個？ | kwe-so | ke-so | che-so | se-so | B | que 的 u 不發音，qu 唸 k，所以是 ke-so。
+
+G | g、j 與 gue、gui、güe、güi | g 在 e、i 前面和 j 一樣唸「ㄏ」（ge、gi）。要在 e、i 前面保持濁音 g，就寫成 gue、gui，這時 u 不發音。如果 u 要唸出來，就加兩點寫成 güe、güi。 | Mi amigo Jorge toca la guitarra. | 我的朋友荷黑彈吉他。
+Q | 下列哪個字裡的 g 發音和 j 相同？ | gente | gato | guerra | gusto | A | g 在 e、i 前面和 j 同音，所以是 gente。gato、gusto 的 g 在 a、u 前面，guerra 寫成 gue，都是濁音 g。
+Q | 「guitarra」（吉他）裡的 u 怎麼唸？ | 唸「ㄨ」 | 唸成長音 | 不發音 | 和 i 合成「ㄩ」 | C | gui 的 u 不發音，只是讓 g 保持濁音，唸 gi-ta-rra。u 要發音時會寫成 güi。
+
+G | r 與 rr | 字中間單獨一個 r 只輕彈一下；rr、字首的 r，以及 l、n、s 後面的 r 要顫舌。兩者會區分意思，例如 pero（但是）和 perro（狗）、caro（貴的）和 carro（車子）。 | El perro de Rosa corre rápido. | 蘿莎的狗跑得很快。
+Q | 下列哪個字的 r 只輕彈一下，不顫舌？ | rojo | caro | perro | Enrique | B | caro 的 r 在兩個母音之間而且只寫一個，輕彈一下就好。rojo 的 r 在字首，perro 寫 rr，Enrique 的 r 在 n 後面，都要顫舌。
+Q | 「狗」的西班牙文是？ | pero | pelo | pera | perro | D | perro（狗）寫 rr。pero 是「但是」，pelo 是「頭髮」，pera 是「梨子」。
+
+G | h 不發音，b 和 v 同音 | h 永遠不發音：hola 唸「ola」，hotel 唸「otel」。b 和 v 的發音完全相同，所以聽到的音可能寫成 b 也可能寫成 v，拼字要靠記憶。 | Hola, vivo en Barcelona. | 你好，我住在巴塞隆納。
+Q | 「hablar」（說話）唸出來的第一個音是？ | a | h | j | b | A | h 不發音，所以第一個聽到的音是母音 a：a-BLAR。
+Q | 關於 b 和 v，下列哪一個說法正確？ | v 要像英文一樣咬下唇 | b 是濁音，v 是清音 | 兩個字母發音相同 | v 只在西班牙才發音 | C | 西班牙文的 b 和 v 發音完全相同，沒有英文那種咬唇的 v。
+
+G | 問句、驚嘆句的符號與疑問詞 | 問句前後用 ¿ ?，驚嘆句前後用 ¡ !。疑問詞 qué、cómo、dónde、cuándo、quién、cuánto 都要寫重音符號。 | ¿Cómo te llamas? ¡Qué bien! | 你叫什麼名字？太好了！
+Q | 下列哪一句的標點和拼寫完全正確？ | Como estás? | ¿Como estás? | ¿Cómo estás¿ | ¿Cómo estás? | D | 問句開頭用 ¿、結尾用 ?，而且疑問詞 cómo 要寫重音符號。
