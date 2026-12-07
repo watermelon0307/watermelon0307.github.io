@@ -40398,6 +40398,8 @@ const _A = { get: () => Cs, set: gr, async load() {
     $x.delete(e);
   };
 } }, HsA = "yw_fx", _sA = "yw_ui";
+// 別的畫面（os/me-avatar.js：主畫面「你和 TA」、聊天室點自己的頭像）直接改了 /api/user 的頭像：重讀一次開機資料，免得之後存「我的資料」時用舊的頭像蓋回去
+window.addEventListener("yw-user-changed", () => { Cs.boot && _A.load(); });
 function FjA() {
   try {
     return Eu(localStorage.getItem(_sA));
