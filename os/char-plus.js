@@ -10,6 +10,8 @@
   window.__charPlus = true;
   // 雙向查手機（資料卡的「看 TA 的手機」「把手機給 TA 看」「允許 TA 主動要求查崗」）：os/snoop-chat.js
   if (W.loadScript) W.loadScript('snoop-chat.js');
+  // 角色代購（資料卡的「讓 TA 幫我代購」「TA 的驚喜代購」開關）：os/shop-chat.js
+  if (W.loadScript) W.loadScript('shop-chat.js');
 
   W.adapt('Main', function (inst) {
     if (!inst || typeof inst.renderVals !== 'function' || inst.__charp) return;

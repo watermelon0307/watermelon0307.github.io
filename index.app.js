@@ -29886,6 +29886,18 @@ async function ZSA(e, A, t) {
     Ul(e, { conv: i, character: sC, directorNote: `（導演提示）${sT}` }).catch((er) => console.error("[snoop]", er));
     return;
   }
+  if (t.type === "daigou") {
+    // 角色代購（os/shop-agent.js）：你在確認卡按了「買」、/api/life/mall/buy 扣完虹幣之後才會送來。
+    // 聊天留一則系統小字（「沈硯 幫你買了 米白針織外套（−680 虹幣）」），記一筆事件給 TA 的記憶；這裡不碰錢，也不叫 TA 回覆
+    const gC = i.type === "direct" ? zA(e.db, i.members[0]) : null, gS = String(t.system ?? "").replace(/\s+/g, " ").trim().slice(0, 120), gM = String(t.mem ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!gC || !gS) return;
+    Et(e, { conversationId: A, sender: "system", kind: "system", content: gS });
+    try {
+      gM && $s(e, gC.id, { content: gM, state: "", importance: 2, kind: "event", source: "chat" });
+    } catch {
+    }
+    return;
+  }
   if (t.type === "checkin") {
     const cC2 = i.type === "direct" ? zA(e.db, i.members[0]) : null;
     if (!cC2) return;
@@ -35325,7 +35337,7 @@ function oGA(e, A = {}) {
     }
   }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C) => jFA(I, C) + RvA(I, C) + YvA(I, C) + oyA(I, C) + (() => {
     try {
-      return (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.YWSnoop?.note(C) || "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明
+      return (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）
     } catch {
       return "";
     }
