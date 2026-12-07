@@ -709,7 +709,7 @@ html.wk-lite .rsig .rsig-run{animation:none!important}
     <sc-if value="{{rs.fallOn}}" hint-placeholder-val="{{false}}"><div aria-hidden="true" style="position: absolute; inset: 0; overflow: hidden; pointer-events: none"><sc-for list="{{rs.fall}}" as="p" hint-placeholder-count="10"><i style="position: absolute; left: {{p.x}}px; top: {{p.y}}px; width: {{p.w}}px; height: {{p.h}}px; border-radius: {{p.r}}; background: {{p.bg}}; opacity: {{p.op}}; filter: {{p.f}}; animation: {{p.an}} {{p.d}}s {{p.ease}} {{p.dl}}s infinite; animation-play-state: {{rs.spin}}"></i></sc-for></div></sc-if>
 
     <div style="position: absolute; left: 14px; right: 14px; top: 14px; z-index: 3; display: flex; align-items: center; gap: 8px">
-      <button sc-camel-on-click="{{rm.min}}" aria-label="縮小視窗" class="gls" style="width: 42px; height: 42px; flex: none; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+      <button sc-camel-on-click="{{rm.min}}" aria-label="返回音樂（歌繼續放）" class="gls" style="height: 42px; padding: 0 14px 0 8px; flex: none; border-radius: 21px; display: flex; align-items: center; gap: 2px; font-size: 13.5px; font-weight: 800"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>返回</button>
       <span style="flex: 1; min-width: 0; text-align: center"><b style="display: block; font-size: 16px">一起聽</b></span>
       <button sc-camel-on-click="{{rs.bgPick}}" aria-label="換一起聽背景" class="gls" style="width: 42px; height: 42px; flex: none; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8"></path></svg></button>
       <button sc-camel-on-click="{{rs.open}}" aria-label="一起聽風格" class="gls" style="width: 42px; height: 42px; flex: none; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.1 0 1.7-.7 1.7-1.6 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-.9.8-1.6 1.7-1.6h2.2a4.4 4.4 0 0 0 4.4-4.4C21 6.6 17 3.5 12 3.5zM7.6 11.6h.01M9.7 7.6h.01M14.4 7.6h.01"></path></svg></button>
@@ -1723,9 +1723,10 @@ class Component extends DCLogic {
     this.fontInit();
     const inv = this.lsJson('warmth.listen', null);
     if (inv && inv.who && this.WHO[inv.who] && now - (inv.at || 0) < 45 * 60000) {
-      const song = this.song(inv.song) ? inv.song : 1;
+      // 聊天室傳來的歌可能不在這裡的曲庫（例如網易雲的歌還沒載入）：沒有就不硬塞一首不存在的歌，房間顯示「點一首歌開始」
+      const song = this.song(inv.song) ? inv.song : this.song(1) ? 1 : null;
       this.startSession(inv.who, false);
-      this.setState({ cur: song, pos: 0, playing: true });
+      if (song) this.setState({ cur: song, pos: 0, playing: true });
       this.later(500, () => this.flash(this.WHO[inv.who].name + ' 加入了一起聽 · 右下角可以打開房間'));
     }
   }
@@ -1790,7 +1791,8 @@ class Component extends DCLogic {
   }
   play(id, list) {
     const so = this.song(id);
-    if (!so) return;
+    // 沒有這首（網易雲的歌還沒載入、或連不上音樂伺服器）：說清楚，不要按了沒反應
+    if (!so) { if (this.ncmOnly) this.flash(this.ncmErr ? '連不上音樂伺服器，現在沒有歌可以放：按上面網易雲卡片的「重試」' : '歌還在載入，等一下再按播放'); return; }
     if (so.nc) { this.flash('這首暫時無法播放（版權限制）'); return; }
     if (this.state.cur === id) { this.setState({ playing: true, open: true }); return; }
     this.acc = 0;
@@ -1932,7 +1934,7 @@ class Component extends DCLogic {
     this.setState({ inviting: k });
     this.later(1700, () => {
       if (this.state.inviting !== k) return;
-      if (!this.state.cur) this.play(this.WHO[k].fav[0], this.state.queue);
+      if (!this.state.cur) { const first = this.WHO[k].fav.find((id) => this.song(id) && !this.song(id).nc) || (this.deckList()[0] || {}).id; this.play(first, this.state.queue); }   // 角色喜歡的歌不在曲庫裡（網易雲模式）就放封面牆第一首
       else this.setState({ playing: true });
       this.startSession(k, true);
       this.setState({ sheet: '' });
@@ -1969,7 +1971,7 @@ class Component extends DCLogic {
   }
   deckVals() {
     const s = this.state, L = this.deckList(), dI = Math.max(0, Math.min(L.length - 1, s.deck || 0)), ddx = s.deckDx || 0, c = L[dI];
-    if (!c) return { cards: [], t: '網易雲的歌載入中…', a: '', ly: '電腦上的音樂伺服器要開著', pt: '播放', ic: this.P_PLAY, play: () => {}, down: this.deckDown, move: this.deckMove, up: this.deckUp };
+    if (!c) return { cards: [], t: this.ncmErr ? '連不上音樂伺服器' : '網易雲的歌載入中…', a: '', ly: this.ncmErr ? '現在放不出聲音 · 按上面網易雲卡片的「重試」' : '第一次打開要等伺服器醒來，約半分鐘', pt: '播放', ic: this.P_PLAY, play: () => this.play(null), down: this.deckDown, move: this.deckMove, up: this.deckUp };
     const pd = (n) => String(n).padStart(2, '0'), playingC = s.cur === c.id && s.playing;
     return {
       cards: L.map((x, i) => {
@@ -2027,6 +2029,7 @@ class Component extends DCLogic {
     let win = null, max = 0;
     v.cands.forEach((id) => { const n = cnt[id] || 0; if (n > max || (n === max && n > 0 && id === v.mine)) { win = id; max = n; } });
     if (!win) win = v.cands[0];
+    if (!this.song(win)) return;   // 沒有可以投的歌（曲庫還是空的）
     const q = s.queue.filter((id) => id !== win);
     const at = Math.max(0, q.indexOf(s.cur)) + 1;
     q.splice(at, 0, win);
@@ -2040,7 +2043,12 @@ class Component extends DCLogic {
     const s = this.state, k = s.together;
     if (!k) return;
     const W = this.WHO[k];
-    const id = W.fav.find((x) => x !== s.cur && s.req[x] !== k) || W.fav[0];
+    // 只點曲庫裡真的有、放得出來的歌：網易雲模式下角色的「最愛」是設計稿的示意歌，不存在——以前會在一起聽 25 秒後每一格都出錯，
+    // 進度跟著亂跳、聲音一直被拉回開頭。找不到就從相似的歌、封面牆裡挑一首；真的沒有就這次不點
+    const ok = (x) => { const so = this.song(x); return !!so && !so.nc && x !== s.cur && s.req[x] !== k; };
+    const pool = (this.ncmSimi || []).concat(this.deckList().map((x) => x.id)).filter(ok);
+    const id = W.fav.find(ok) || pool[(k.length + (s.queue.length || 0)) % (pool.length || 1)];
+    if (!id) { this.setRoom({ asked: true }); return; }
     const q = s.queue.filter((x) => x !== id);
     q.push(id);
     const req = Object.assign({}, s.req, { [id]: k });
@@ -2084,7 +2092,10 @@ class Component extends DCLogic {
       return;
     }
     if (/推薦|想聽|點一首|你點|你來點/.test(t)) {
-      const id = W.fav.find((x) => x !== s.cur && s.queue.indexOf(x) < 0) || W.fav.find((x) => x !== s.cur) || W.fav[0];
+      const has = (x) => { const so = this.song(x); return !!so && !so.nc && x !== s.cur; };   // 只推曲庫裡真的有的歌（網易雲模式下「最愛」是示意歌）
+      const pool = W.fav.concat(this.ncmSimi || [], this.deckList().map((x) => x.id)).filter(has);
+      const id = pool.find((x) => s.queue.indexOf(x) < 0) || pool[0];
+      if (!id) { say('等歌載入了，我再推一首給你。'); return; }
       say('這首你應該會喜歡：〈' + this.song(id).t + '〉', { n: '加入佇列', kind: 'add', id });
       return;
     }
@@ -2391,7 +2402,7 @@ class Component extends DCLogic {
     const ids = found.map((x) => x.s.id), recList = this.ncmList(this.ncmDaily, 12).length ? this.ncmList(this.ncmDaily, 12) : this.ncmList(this.ncmChart, 12).length ? this.ncmList(this.ncmChart, 12) : this.SONGS.filter((x) => x.id > 0).slice(0, 8), recIds = recList.filter((x) => !x.nc).map((x) => x.id);
     const enter = (fn) => (e) => { if (e.key === 'Enter' && !(e.nativeEvent && e.nativeEvent.isComposing)) { e.preventDefault(); fn(); } };
     const dur = tw ? this.hms(s.now - R.t0) : '00:00:00';
-    const hero = so || this.ncmList(this.ncmDaily, 1)[0] || this.ncmList(this.ncmChart, 1)[0] || this.song(13) || { id: null, t: '網易雲音樂', a: ['歌曲載入中'], al: '掃碼登入就會換成你的歌', c: ['#2A3266', '#8C6FD8'], d: 1 };   // 第一首：今天的日推 → 熱歌榜
+    const hero = so || this.ncmList(this.ncmDaily, 1)[0] || this.ncmList(this.ncmChart, 1)[0] || this.song(13) || { id: null, t: '網易雲音樂', a: [this.ncmErr ? '連不上音樂伺服器，現在放不出聲音' : '歌曲載入中'], al: this.ncmErr ? '按上面網易雲卡片的「重試」' : '掃碼登入就會換成你的歌', c: ['#2A3266', '#8C6FD8'], d: 1 };   // 第一首：今天的日推 → 熱歌榜
     const sheetOn = s.sheet !== '';
     const shown = s.sheet || s.sheetLast;
     const c0 = so ? so.c[0] : '#3A3F7A', c1 = so ? so.c[1] : '#8FB8FF';
@@ -2555,7 +2566,7 @@ class Component extends DCLogic {
       best: best0 ? (() => { const h = hlOf(best0); return { on: true, play: () => { this.pushSearch(qt); this.play(best0.s.id, ids); }, cover: this.cover(best0.s), pre: h[0], hit: h[1], post: h[2], sub: best0.s.a.join(' / ') + (best0.s.al ? '《' + best0.s.al + '》' : ''), why: best0.m.why }; })() : { on: false, play: () => {}, cover: '', pre: '', hit: '', post: '', sub: '', why: '' },
       artOn: artSet.length > 0, arts: artSet.slice(0, 4).map((n) => ({ go: () => this.setState({ q: n }), n, i: n.slice(0, 1), bg: 'var(--mk-fill2)' })),
       res: found.slice(1).map((x) => { const h = hlOf(x), wc = this.whyCol(x.m.why), r = this.row(x.s, ids); return { play: () => { this.pushSearch(qt); this.play(x.s.id, ids); }, op: r.op, cover: r.cover, tc: r.tc, cur: r.cur, ac: r.ac, pre: h[0], hit: h[1], post: h[2], why: x.m.why, whyBg: wc[0], whyC: wc[1], sub: x.s.a.join(' / '), q: r.q }; }),
-      hero: { play: () => { if (so) this.setState({ playing: !s.playing }); else if (hero.id != null) this.play(hero.id, s.queue); }, cover: this.cover(hero), ps: playing ? 'running' : 'paused', kick: so ? (playing ? '正在播放' : '已暫停') : '今晚的第一首', t: hero.t, sub: hero.a.join(' / ') + ' · ' + hero.al, icon: playing ? this.P_PAUSE : this.P_PLAY, btn: playing ? '暫停' : '播放' },
+      hero: { play: () => { if (so) this.setState({ playing: !s.playing }); else this.play(hero.id, s.queue); }, cover: this.cover(hero), ps: playing ? 'running' : 'paused', kick: so ? (playing ? '正在播放' : '已暫停') : '今晚的第一首', t: hero.t, sub: hero.a.join(' / ') + ' · ' + hero.al, icon: playing ? this.P_PAUSE : this.P_PLAY, btn: playing ? '暫停' : '播放' },
       hots: this.HOT.map((t, i) => ({ t, k: ['簡體', '羅馬拼音', '片假名', '拼音縮寫', '英文', '繁中'][i] || '', go: () => this.setState({ q: t }) })),
       hasSearches: s.searches.length > 0, searches: s.searches.map((t) => ({ t, go: () => this.setState({ q: t }) })),
       recs: recList.map((x) => this.row(x, recIds)), recent: s.recent.map((id) => this.song(id)).filter(Boolean).map((x) => this.row(x, s.recent)),

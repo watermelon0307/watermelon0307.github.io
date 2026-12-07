@@ -1327,6 +1327,8 @@
     if (ignorePop > 0) { ignorePop--; return; }
     if (!visible || !booted || wins.length < 2) return;
     const d = e.state && typeof e.state.wos === "number" ? e.state.wos : 0;
+    // 手機／瀏覽器的返回鍵只退一格時，跟外殼的返回一樣先問畫面：有疊開的一層（聊天的表情面板…）就先收起來，補回剛被退掉的那格歷史
+    if (d === wins.length - 2 && !busy) { try { const tw = topWin(); if (tw && tw.WOS && tw.WOS.handleBack && tw.WOS.handleBack()) { pushHistory(); return; } } catch { /* 略過 */ } }
     // iOS 的左滑返回自己會播一段動畫，這裡就直接切；其他平台（Android 返回鍵）播正常的返回動畫
     if (d < wins.length - 1) { if (busy) { queued = () => popTo(Math.min(d, wins.length - 2), { instant: IOS, noHistory: true }); return; } popTo(d, { instant: IOS, noHistory: true }); }
   });
@@ -1743,6 +1745,8 @@
 .wosm-card a{color:var(--wk-acc)}
 #wos-mpill{position:fixed;z-index:10011;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 132px);max-width:min(70vw,280px);height:52px;padding:0 8px 0 6px;border:0;border-radius:26px;display:flex;align-items:center;gap:8px;color:var(--wk-ink);background:var(--wk-glass);backdrop-filter:var(--wk-glass-blur);-webkit-backdrop-filter:var(--wk-glass-blur);box-shadow:var(--wk-edge),var(--wk-float-shadow);font:500 12.5px/1.3 var(--wk-sans);cursor:pointer}
 #wos-mpill[hidden]{display:none}
+#wos-mstop{position:fixed;z-index:10011;left:220px;bottom:calc(env(safe-area-inset-bottom,0px) + 136px);width:44px;height:44px;padding:0;border:0;border-radius:22px;display:flex;align-items:center;justify-content:center;color:var(--wk-ink);background:var(--wk-glass);backdrop-filter:var(--wk-glass-blur);-webkit-backdrop-filter:var(--wk-glass-blur);box-shadow:var(--wk-edge),var(--wk-float-shadow);cursor:pointer}
+#wos-mstop[hidden]{display:none}
 #wos-mpill img,#wos-mpill .cv{width:40px;height:40px;border-radius:20px;object-fit:cover;flex:none;background:var(--wk-surface-2)}
 #wos-mpill.pl img{animation:wosspin 9s linear infinite}
 @keyframes wosspin{to{transform:rotate(360deg)}}
@@ -1769,12 +1773,21 @@
       mpill.hidden = true;
       mpill.addEventListener("click", () => show());
       document.body.appendChild(mpill);
+      const stop = document.createElement("button");
+      stop.id = "wos-mstop"; stop.type = "button"; stop.hidden = true;
+      stop.setAttribute("aria-label", "停止播放");
+      stop.innerHTML = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>';
+      stop.addEventListener("click", () => { carryStop(); toast("已停止播放"); });
+      document.body.appendChild(stop);
     }
     function renderPill() {
       if (!mpill) return;
       const s = state.song;
       // 靈動島開著時由它顯示正在播放，這顆膠囊就不重複出現
       mpill.hidden = open || !s || !(frame2 || carry) || !!(window.WarmthIsland && window.WarmthIsland.showsMusic());
+      // 膠囊旁邊的「停止」：離開音樂頁後外殼接著播的歌，在任何畫面都能直接停掉（不用回到音樂頁）
+      const stop = document.getElementById("wos-mstop");
+      if (stop) { stop.hidden = mpill.hidden || !carry; if (!stop.hidden) requestAnimationFrame(() => { stop.style.left = Math.round(mpill.getBoundingClientRect().right + 6) + "px"; }); }
       if (!s) return;
       mpill.classList.toggle("pl", !!state.playing);
       mpill.setAttribute("aria-label", `打開播放器：${s.name || ""}`);

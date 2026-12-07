@@ -617,12 +617,14 @@
       var btns = me ? bMore
         : qrKey ? '<button data-n="cancel">取消</button>'
         : bMore + '<button class="p" data-n="qr"' + (busy ? ' disabled' : '') + '>掃碼登入</button>';
+      if (inst && inst.ncmErr && !qrKey) btns = '<button class="p" data-n="retry">重試</button>';   // 連不上音樂伺服器：只留「重試」
       if (!me) sub = qrKey || busy ? '用網易雲 App 掃下面的二維碼' : '登入後換成你的日推和收藏';
+      if (inst && inst.ncmErr && !qrKey) sub = '暫時連不上音樂伺服器';
       card.innerHTML = '<div class="h"><span class="lg' + (playing ? ' pl' : '') + '" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5V6l10-2v12.5"/><circle cx="6.5" cy="18.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg></span>' +
         '<div class="t"><b>網易雲音樂</b><small>' + esc(sub) + '</small></div><div class="r">' + btns + '</div></div>' +
         (qrKey ? '<div class="qr">' + (lastImg ? '<img alt="網易雲登入二維碼" src="' + lastImg + '">' : '') + '<p class="qst" role="status">' + esc(msg) + '</p>' +
           '<p class="qh">二維碼就在這支手機上？長按圖片「儲存到照片」或截圖，再到網易雲 App 的「掃一掃」→ 右上角「相簿」選它。</p><button data-n="qr">重新取得</button></div>'
-          : msg ? '<p class="qst" role="status">' + esc(msg) + '</p>' : '') +
+          : msg || (inst && inst.ncmErr) ? '<p class="qst" role="status">' + esc(msg || inst.ncmErr) + '</p>' : '') +
         (inst && panel ? '<div class="ntab" role="tablist">' + (me ? [['disc', '發現'], ['daily', '每日推薦'], ['lists', '我的歌單'], ['search', '搜尋'], ['cmt', '評論']] : [['disc', '發現'], ['search', '搜尋'], ['cmt', '評論']]).map(function (t) { var on = view === t[0] || (t[0] === 'lists' && view === 'pl' && plBack === 'lists') || (t[0] === 'disc' && (view === 'heart' || (view === 'pl' && plBack === 'disc'))); return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
           (view === 'search' ? '<form class="ns2" role="search"><input type="search" enterkeyhint="search" placeholder="搜網易雲的歌，點了就播、也能一起聽" value="' + esc(nq) + '" aria-label="搜網易雲的歌"><button class="p" type="submit">搜尋</button></form>' : '') +
           (view === 'pl' ? '<div class="nph"><button type="button" data-v="' + plBack + '">‹ ' + (plBack === 'disc' ? '發現' : '歌單') + '</button><b>' + esc(plTitle) + '</b><small>' + (plTotal ? plTotal + ' 首' : '') + '</small></div>' : '') +
@@ -742,6 +744,7 @@
       if (n === 'qr') startQr();
       else if (n === 'cancel') { stopQr(); msg = ''; render(); }
       else if (n === 'more') { panel = !panel; if (panel && (view === 'daily' && !me || view === 'disc')) setView('disc'); else render(); }
+      else if (n === 'retry') loadChart(true);
       else if (n === 'heart') heart();
       else if (n === 'hotall') { hotAll = !hotAll; render(); }
       else if (n === 'cmore') loadCmts(true);
@@ -798,10 +801,22 @@
       inst.SONGS = inst.SONGS.filter(function (x) { return x.id < 0; });
       inst.HOT = ['周杰倫', '陳奕迅', '告白氣球', 'YOASOBI', '鄧紫棋', '晴天'];
       inst.setState({ queue: [], recent: [], liked: {}, deck: 0 });
+      loadChart();
+    }
+    // 熱歌榜＝沒登入時唯一的歌。伺服器連不上就明說（卡片上寫原因、留「重試」），不要一直顯示「載入中」、按播放沒反應
+    function loadChart(again) {
+      if (!inst) return;
+      inst.ncmErr = ''; msg = again ? '重新連線中…（伺服器剛醒來要等半分鐘）' : '';
+      if (again) render();
       ready.then(function () { return call('/api/chart', { limit: 100 }); }).then(function (d) {
         var ok = (d.songs || []).filter(function (r) { return !r.noCopyright; }).slice(0, 40);
         ok.forEach(addSong); inst.ncmChart = ok.map(function (r) { return -Number(r.id); }); inst.setState({ ncmV: Date.now() });
-      }).catch(function () { /* 伺服器沒開：主畫面顯示載入中 */ });
+        if (again) { msg = ''; render(); }
+      }).catch(function () {
+        msg = '';
+        inst.ncmErr = '連不上網易雲的音樂伺服器，所以現在沒有歌、也放不出聲音（不是你的設定問題）。伺服器可能在休息或網路不通，過幾分鐘按「重試」。';
+        inst.setState({ ncmV: Date.now() }); render();
+      });
     }
     if (inst && inst.pushSearch && !inst._ncmSearch) {
       inst._ncmSearch = true;
@@ -838,7 +853,23 @@
       return 'data:audio/wav;base64,' + btoa(s2);
     }
     var SILENT = silent();
-    function unlock() { try { if (!auFor) { AU.src = SILENT; var p = AU.play(); if (p && p.catch) p.catch(function () {}); } } catch (e) { /* 略過 */ } }
+    var blessed = false;
+    function unlock() { try { if (!auFor) { AU.src = SILENT; var p = AU.play(); if (p && p.then) p.then(function () { blessed = true; }, function () {}); } } catch (e) { /* 略過 */ } }
+    // iPhone／iPad：<audio> 要在使用者點擊的當下 play() 過一次，之後計時器裡的 play()（換歌、取到播放地址後）才放得出聲音。
+    // 封面牆、主卡「播放」、迷你播放器、一起聽房間的播放鍵都是先改狀態、晚一點才 play()：以前只有點搜尋結果會先解鎖，
+    // 其他入口在 iPhone 上會一直「按一下播放鍵開始」、按了還是沒聲音。現在頁面上任何一次點擊都先解鎖一次
+    function bless() {
+      if (blessed || !inst) return;
+      if (!AU.paused) { blessed = true; return; }
+      if (!auFor) { unlock(); return; }
+      // 已經載好一首、但被擋下沒出聲：等這次點擊的處理跑完（例如按了播放鍵），還是「要播」就在點擊的當下補一次 play()
+      setTimeout(function () {
+        if (blessed || !AU.paused || AU.ended || !auFor || !inst.state.playing) return;
+        try { var p = AU.play(); if (p && p.then) p.then(function () { blessed = true; }, function () {}); } catch (e) { /* 略過 */ }
+      }, 0);
+    }
+    ['touchend', 'click', 'keydown'].forEach(function (t) { document.addEventListener(t, bless, true); });
+    AU.addEventListener('playing', function () { blessed = true; });
     function playNcm(i) {
       var r = nres[i];
       if (!r || !inst) return;
@@ -876,6 +907,34 @@
         call('/api/search', { q: kw, limit: 30 }).then(function (d) { (d.songs || []).forEach(addSong); inst.setState({ ncmV: Date.now() }); }).catch(function () { /* 略過 */ });
       };
     }
+    // 確認網易雲真的給得出播放地址（角色點歌只點確認過的歌；結果記起來，不重複問）
+    var okUrl = {};
+    function canPlay(so) {
+      if (!so || !so.ncm || so.nc) return Promise.resolve(false);
+      if (okUrl[so.ncm]) return Promise.resolve(true);
+      return call('/api/playurl', { id: so.ncm }).then(function (d) { if (d && d.url) { okUrl[so.ncm] = true; return true; } so.nc = true; return false; }, function () { return false; });
+    }
+    if (inst && typeof inst.charRequest === 'function') {
+      // 角色主動點歌：先在候選裡找一首確認拿得到音源的，再讓原本的流程點它；一首都沒有就這次不點
+      var origReq = inst.charRequest.bind(inst), reqBusy = false;
+      inst.charRequest = function () {
+        var s = inst.state, k = s.together, Wk = k && inst.WHO[k];
+        if (!Wk || reqBusy) return;
+        reqBusy = true; inst.setRoom({ asked: true });
+        var pool = (inst.ncmSimi || []).concat(inst.deckList().map(function (x) { return x.id; })).filter(function (x, i, a) { var so = inst.song(x); return so && !so.nc && x !== s.cur && a.indexOf(x) === i && !s.req[x]; }).slice(0, 6);
+        (function tryAt(i) {
+          if (i >= pool.length) { reqBusy = false; return; }
+          canPlay(inst.song(pool[i])).then(function (ok) {
+            if (!ok) return tryAt(i + 1);
+            reqBusy = false;
+            if (inst.state.together !== k) return;
+            var keep = Wk.fav; Wk.fav = [pool[i]];
+            inst.setRoom({ asked: false });
+            try { origReq(); } finally { Wk.fav = keep; }
+          });
+        })(0);
+      };
+    }
     function loadSong(so, at, level) {
       loadingFor = so.ncm; stallSince = 0;
       if (inst.state.together || inst.state.sheet === 'pick') setTimeout(inst.ncmLoadSimi, 0);
@@ -884,10 +943,13 @@
         loadingFor = 0;
         if (!d || !d.url) {
           so.nc = true;
+          // 一起聽中拿不到播放地址：不要停在一首沒有聲音的歌上，直接換下一首能放的
+          if (inst.state.cur === so.id && inst.state.together) { W.toast('《' + so.t + '》拿不到音源，換下一首'); inst.next(); return; }
           W.toast(d && d.message ? d.message : '這首暫時無法播放');
           if (inst.state.cur === so.id) inst.setState({ playing: false });
           return;
         }
+        okUrl[so.ncm] = true;
         so.trial = !!d.freeTrial;   // 只有試聽片段（沒登入網易雲或需要 VIP）：播完停下來，不自動換歌
         auFor = so.ncm; urlAt = Date.now(); seekTo = at || 0; expPos = at || 0; AU.src = d.url;
         if (!seekTo) { try { AU.currentTime = 0; } catch (e) { /* 略過 */ } }
@@ -995,9 +1057,9 @@
         try { AU.pause(); } catch (e) { /* 略過 */ }
       }
       function takeBack() {
-        var M = hostMusic(), back = M && M.carrying && M.takeBack ? M.takeBack() : null;
+        var M = hostMusic(), back = M && M.carrying && M.takeBack ? M.takeBack() : null, was = carried;
         carried = false;
-        if (!back || !back.ncm) return;
+        if (!back || !back.ncm) { if (was && inst.state.playing) inst.setState({ playing: false }); return; }   // 交出去的歌在外殼被按了「停止」：回來時不要自己又放起來
         var meta = back.meta || { id: back.ncm, name: '', artists: [], album: '', duration: 0, cover: '' };
         var id = addSong(meta), so = inst.song(id);
         if (!so) return;
@@ -1100,6 +1162,54 @@
     var off = host.music.on(function () { render(); });
     window.addEventListener('storage', function (e) { if (e.key === AUTH) status(); });   // 在播放器裡登入／登出也同步
     window.addEventListener('pagehide', function () { off && off(); });
+  });
+
+  // ============================================================
+  // 音樂 · 一起聽的對象：App 裡真的角色（官方角色＋自己建立的），和聊天室的「一起聽」是同一份狀態
+  // 設計稿只有沈硯、江逾白、顧聞舟三位；聊天室用的代號（slotKey）在這裡也用同一個，localStorage「warmth.listen」兩邊共用：
+  // 聊天裡邀請 → 這裡也是「一起聽中」；這裡邀請或結束 → 聊天室同步（兩個畫面都開著時靠 storage 事件）
+  // ============================================================
+  W.adapt('Music', function (inst) {
+    if (!LIVE || !inst || !inst.WHO || typeof inst.startSession !== 'function') return;
+    var TPL = ['yan', 'bai', 'zhou'], tpl = {};
+    TPL.forEach(function (k) { if (inst.WHO[k]) tpl[k] = inst.WHO[k]; });
+    // 自己建立的角色沒有設計稿寫好的台詞：用不帶人設的句子（真的聊天在聊天室）
+    var SAY = ['這首好好聽。', '我在聽。', '副歌那句，再放一次。', '跟你一起聽，感覺不太一樣。'];
+    function readListen() { var v = inst.lsJson('warmth.listen', null); return v && v.who && Date.now() - (v.at || 0) < 45 * 60000 ? v : null; }
+    function applyListen() {
+      var inv = readListen(), s = inst.state;
+      if (inv && inst.WHO[inv.who]) {
+        if (s.together === inv.who) return;
+        if (s.together) inst.endSession();
+        inst.startSession(inv.who, false);
+        inst.flash(inst.WHO[inv.who].name + ' 在一起聽 · 右下角可以打開房間');
+      } else if (!inv && s.together && !s.inviting) inst.endSession();
+    }
+    Promise.all([W.api('/api/characters'), W.api('/api/conversations')]).then(function (r) {
+      var chars = Array.isArray(r[0]) ? r[0] : [], convs = Array.isArray(r[1]) ? r[1] : [], byId = {}, keys = [], i = 0;
+      chars.forEach(function (c) { if (c && c.id) byId[c.id] = c; });
+      convs.forEach(function (c) {
+        if (!c || c.type !== 'direct' || !c.members || c.members.length !== 1) return;
+        var ch = byId[c.members[0]];
+        if (!ch || !ch.name) return;
+        var key = slotKey(ch);
+        if (keys.indexOf(key) >= 0) return;
+        keys.push(key);
+        if (inst.WHO[key]) { inst.WHO[key].name = ch.name; return; }
+        var t = tpl[TPL[i++ % TPL.length]] || {}, h = hashHue(ch.name);
+        inst.WHO[key] = Object.assign({}, t, { name: ch.name, mark: lastChar(ch.name), color: hsl(h, 32, 58), ink: hsl(h, 40, 14), status: '在線', dot: '#5FE0B0', say: SAY.slice(), like: ['嗯，我也喜歡這段。', '你挑的歌，都不錯。'], fav: [] });
+      });
+      if (!keys.length) return;
+      // 只留真的有聊天室的角色（設計稿的三位如果不在這個帳號裡就拿掉；正在一起聽的那位先留著）
+      Object.keys(inst.WHO).forEach(function (k) { if (keys.indexOf(k) < 0 && k !== inst.state.together) delete inst.WHO[k]; });
+      // 一起聽的累計時間：剛加進來的角色把存著的秒數讀回來
+      var lt = inst.lsJson('warmth.listentime', {}) || {};
+      inst.LT = inst.LT || {};
+      keys.forEach(function (k) { var v = +lt[k]; if (!(k in inst.LT) && isFinite(v) && v > 0) inst.LT[k] = Math.min(v, 1e8); });
+      applyListen();
+      inst.setState({ ncmV: Date.now() });
+    }).catch(function () { /* 讀不到角色：維持原本的名單 */ });
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.listen') applyListen(); });
   });
 
   // ============================================================
@@ -2190,7 +2300,48 @@
       }
     }
 
-    load().then(openPending).catch(function (e) { console.warn('[WOS] chat live data', e); W.toast('聊天資料載入失敗：' + (e && e.message ? e.message : '')); });
+    // ---------- 一起聽：聊天裡的聽歌條＝真的在放的那首（外殼播放器的狀態），不再拿設計稿的示意歌、假進度假裝在播 ----------
+    // 誰在一起聽存在 localStorage「warmth.listen」，音樂頁（os/Music.dc.html，os/adapters.js 的「音樂 · 一起聽的對象」）讀同一筆，
+    // 兩個畫面都開著時用 storage 事件同步。離開音樂頁後歌由外殼接著播（host.music）：在放就顯示那首、播放鍵直接暫停／繼續；
+    // 沒在放歌就寫「還沒選歌」，播放鍵＝打開音樂挑一首。
+    var HM = W.host && W.host.music, npSig = '';
+    function npSet(force) {
+      if (!inst.SONGS) return;
+      var st = HM ? HM.state : null, so = st && st.song && st.song.name ? st.song : null;
+      var at = st ? Number(st.at) || 0 : 0, playing = !!(so && st.playing);
+      inst.SONGS.np = so ? { t: so.name, a: so.artist || '網易雲音樂', c: ['#2A3266', '#8C6FD8'] } : { t: '還沒選歌', a: '按播放鍵去音樂挑一首', c: ['#3A3F5C', '#8C8FB0'] };
+      if (inst.SDUR) inst.SDUR.np = so && st.duration > 1 ? st.duration : so ? 240 : 1;
+      var sig = (so ? so.name + '|' + so.artist : '') + '|' + playing, s = inst.state;
+      var exp = s.tplay ? (Date.now() - (s.tT0 || Date.now())) / 1000 : (s.tPos || 0);
+      if (!force && sig === npSig && Math.abs(exp - at) < 3) return;
+      npSig = sig;
+      if (s.together) inst.setState({ tsong: 'np', tplay: playing, tT0: Date.now() - at * 1000, tPos: at, tnow: Date.now() });
+    }
+    function listenSync() {
+      var v = null;
+      try { v = JSON.parse(localStorage.getItem('warmth.listen') || 'null'); } catch (e) { v = null; }
+      if (v && v.who && inst.CH[v.who] && Date.now() - (v.at || 0) < 45 * 60000) {
+        if (inst.state.together !== v.who) inst.setState({ together: v.who, tsong: 'np' });
+        npSet(true);
+      } else if (!v && inst.state.together) inst.setState({ together: null });
+    }
+    npSet(true);
+    var origInvite = inst.invite;
+    if (typeof origInvite === 'function') inst.invite = function (who) {
+      var k = who || inst.state.who, P = inst.PICK, keep = P && P[k];
+      npSet(true);
+      if (P) P[k] = ['np', 'np', 'np'];   // 邀請卡片上的歌＝現在真的在放的（沒有就是「還沒選歌」）
+      try { return origInvite.apply(inst, arguments); } finally { if (P) P[k] = keep; setTimeout(function () { npSet(true); }, 2800); }
+    };
+    inst.lbToggle = function () {
+      var st = HM && HM.state;
+      if (st && st.song && HM.control && HM.control('toggle')) return;
+      W.go('Music.dc.html');
+    };
+    if (HM && HM.on) { var offNp = HM.on(function () { npSet(false); }); window.addEventListener('pagehide', function () { if (offNp) offNp(); }); }
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.listen') listenSync(); });
+
+    load().then(function () { openPending(); listenSync(); }).catch(function (e) { console.warn('[WOS] chat live data', e); W.toast('聊天資料載入失敗：' + (e && e.message ? e.message : '')); });
   });
 
   // ============================================================

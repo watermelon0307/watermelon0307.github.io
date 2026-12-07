@@ -122,6 +122,27 @@
       });
     }
     paintOn(root);
+    // ---------- 收起表情／表情包面板：再點一次按鈕、點輸入框、點訊息區、按 Esc、按返回（外殼返回鍵、手機返回）都要收得起來 ----------
+    // 以前：表情面板只能再點一次按鈕關；開過表情包再關掉時，表情面板又冒出來（emoOn 沒清）；點輸入框只收表情包
+    function panelOpen() { return !!(inst.state.emoOn || inst.state.stkOn); }
+    function closePanels() { if (panelOpen()) inst.setState({ emoOn: false, stkOn: false }); }
+    var origStk = inst.stkToggle;
+    if (typeof origStk === 'function') inst.stkToggle = function () {
+      var r = origStk.apply(inst, arguments);
+      if (inst.state.emoOn) inst.setState({ emoOn: false });   // 開或關表情包，都不留著表情面板
+      return r;
+    };
+    document.addEventListener('focusin', function (e) { if (e.target && e.target.id === 'draft') closePanels(); });
+    document.addEventListener('pointerdown', function (e) {
+      if (!panelOpen() || !e.target || !e.target.closest) return;
+      if (e.target.closest('#msglist')) closePanels();   // 點訊息區＝點面板外
+    }, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && panelOpen()) { e.preventDefault(); closePanels(); } });
+    if (typeof W.handleBack === 'function' && !W.__emoBack) {
+      W.__emoBack = true;
+      var origBack = W.handleBack;
+      W.handleBack = function () { if (panelOpen() && inst.state.view === 'chat') { closePanels(); return true; } return origBack.apply(this, arguments); };
+    }
     try { inst.setState({ emoOn: false, emoK: WE ? 'wemo' : 'recent' }); } catch (e) { /* 略過 */ }   // 讓畫面重畫一次，按鍵才接得上
   });
 })();
