@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TA 的手機</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="TaPhone"></script>
+<link rel="stylesheet" href="ta-phone.css">
+</head>
+<body>
+<!-- TA 的手機：從聊天室的資料卡「看 TA 的手機」進來（?c=角色）。資料全部來自 /api/characters/:id/phone、/phone/extras、
+     /phone/open、/phone/mutual、/privacy/request、/diary；上鎖、親密度解鎖、養成模式都照後端的規則。程式在 ta-phone.js。 -->
+<div id="tproot" data-wos-root>
+  <header class="tp-top">
+    <button type="button" class="tp-ic" data-a="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="tp-tt"><b id="tptitle">TA 的手機</b><small id="tpsub"></small></div>
+    <button type="button" class="tp-ic" data-a="pick" aria-label="換一位角色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></button>
+  </header>
+  <main id="tpview" class="tp-view" tabindex="-1"><p class="tp-loading" role="status">打開中…</p></main>
+  <div id="tptoast" class="tp-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="ta-phone.js"></script>
+</body>
+</html>

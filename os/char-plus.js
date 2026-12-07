@@ -8,6 +8,8 @@
   var W = window.WOS;
   if (!W || window.__charPlus) return;
   window.__charPlus = true;
+  // 雙向查手機（資料卡的「看 TA 的手機」「把手機給 TA 看」「允許 TA 主動要求查崗」）：os/snoop-chat.js
+  if (W.loadScript) W.loadScript('snoop-chat.js');
 
   W.adapt('Main', function (inst) {
     if (!inst || typeof inst.renderVals !== 'function' || inst.__charp) return;

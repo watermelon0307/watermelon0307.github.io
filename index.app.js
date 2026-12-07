@@ -29873,6 +29873,19 @@ async function ZSA(e, A, t) {
     Ul(e, { conv: i, character: pC, directorNote: `（導演提示）${pT}` });
     return;
   }
+  if (t.type === "snoop") {
+    // 雙向查手機（os/snoop.js）：你把餘溫裡的虛擬手機給 TA 看了（勾選的範圍與摘要），或沒答應 TA 要看。聊天裡留一則系統小字，
+    // 摘要／拒絕當導演提示交給角色，TA 依人設反應；記一筆事件給 TA 的記憶。只有餘溫裡的資料，不碰真的手機
+    const sC = i.type === "direct" ? zA(e.db, i.members[0]) : null, sT = String(t.text ?? "").trim().slice(0, 3e3), sS = String(t.system ?? "").replace(/\s+/g, " ").trim().slice(0, 120), sM = String(t.mem ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!sC || !sT) return;
+    sS && Et(e, { conversationId: A, sender: "system", kind: "system", content: sS });
+    try {
+      sM && $s(e, sC.id, { content: sM, state: "", importance: 2, kind: "event", source: "chat" });
+    } catch {
+    }
+    Ul(e, { conv: i, character: sC, directorNote: `（導演提示）${sT}` }).catch((er) => console.error("[snoop]", er));
+    return;
+  }
   if (t.type === "checkin") {
     const cC2 = i.type === "direct" ? zA(e.db, i.members[0]) : null;
     if (!cC2) return;
@@ -35289,7 +35302,7 @@ function oGA(e, A = {}) {
     }
   }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C) => jFA(I, C) + RvA(I, C) + YvA(I, C) + oyA(I, C) + (() => {
     try {
-      return globalThis.YWPhoneAgent?.note(C) || "";
+      return (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWSnoop?.note(C) || "");   // 查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明
     } catch {
       return "";
     }
