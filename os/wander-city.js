@@ -2661,7 +2661,7 @@
         ramp: function (it) { var q = it.q; pramp(q[0], q[1], q[2], q[3], it.ya, it.yb, colOf(it.c, PALC.marbleTop)); },
         map: function (it) { var q = it.q; mapBox(q[0], q[1], q[2], q[3], it.top, it.y0); },
         glow: function (it) { pglow(it.at[0], it.at[1], it.y || 3, it.c || [246, 206, 150], it.size || 4, it.cl || 6); },
-        tree: function (it) { if (it.y != null) htree(it.at[0], it.at[1], it.y === 'g' ? gy(it.at[0], it.at[1]) : it.y, it.h || 7, it.r || 2.5, it.kind); else ptree(it.at[0], it.at[1], it.h || 7, it.r || 2.5, it.kind); },   // y＝種在平台或屋頂上（離地的高度）
+        tree: function (it) { if (it.y != null) { var n0 = DBG ? DBG.trees.length : 0; htree(it.at[0], it.at[1], it.y === 'g' ? gy(it.at[0], it.at[1]) : it.y, it.h || 7, it.r || 2.5, it.kind); if (DBG && it.y !== 'g') DBG.trees.length = n0; } else ptree(it.at[0], it.at[1], it.h || 7, it.r || 2.5, it.kind); },   // y＝種在平台或屋頂上（離地的高度）
         gate: function (it) { streetGate(it); },
         ropeway: function (it) {   // 纜車：兩條鋼索、幾個吊廂、幾根支柱（只是擺著，不會動）。a、b＝[x, y, z]；gy＝支柱腳下的地面高度（給城外的山用）
           var A = it.a, Bq = it.b, dx = Bq[0] - A[0], dz = Bq[2] - A[2], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, c = colOf(it.c, [226, 80, 62]), n = it.n || 4, k, sd;

@@ -3413,7 +3413,8 @@
     commercial: [{ axis: 'x', at: 280, from: -260, to: 20 }, { axis: 'x', at: 140, from: -260, to: 300 }, { axis: 'z', at: 20, from: -280, to: 560 }, { axis: 'x', at: -140, from: -260, to: 300 }, { axis: 'z', at: 160, from: -280, to: 0 }, { axis: 'x', at: 560, from: -260, to: 300 }, { axis: 'z', at: -260, from: -280, to: 560 }],
     admin: [['博多區', '中洲、屋台、運河邊的商場、櫛田神社、川端商店街', 200, ['河邊的屋台', '運河邊的商場', '櫛田神社', '川端商店街']], ['中央區', '天神、大濠公園、城跡', 150, ['大濠公園']], ['早良區', '海邊的高塔', 80, ['海邊的高塔', '巨蛋']], ['東區', '', 40, []], ['南區', '', 40, []]],
     note: '這一版是壓縮還原：北邊是海，一條河從南到北穿過中間，河邊晚上是一整排屋台；西邊是天神和大濠公園，再往西的海邊是高塔和巨蛋，東邊是博多的老街。屋台只是擺著的攤子，不能坐下來點菜；太宰府、能古島都在城外，沒有建。價錢是虛擬貨幣，不是日圓。',
-    rects: [[-280, -260, 0, 300, 'center'], [140, -260, 560, 160, 'sakariba'], [560, -260, 1120, 300, 'center'], [-1120, -820, 1120, -540, 'bay']],
+    rects: [[420, -260, 560, 20, 'machi'], [560, 440, 1120, 860, 'machi'], [-280, -260, 0, 300, 'center'], [140, -260, 560, 160, 'sakariba'], [560, -260, 1120, 300, 'center'], [-1120, -820, 1120, -540, 'bay']],
+    gates: [{ t: 'torii', at: [280, -252], ax: 'z', w: 9.6, h: 7 }, { t: 'torii', at: [280, 12], ax: 'z', w: 9.6, h: 7 }],
     plan: { views: ['yatai', 'ohori', 'ftower', 'kushida', 'canal'], rainViews: ['cafe_kissa', 'tea'], firstView: 'kushida', night: ['yatai', 'canal', 'dessert'], lunch: 'noodle', dinner: 'snack', skyline: 'ftower' },
     home: { look: [0, 0, -100], pos: [-600, 1700, 2300], fov: 30 }, metro: [{ id: 'K', name: '機場線', color: '#E0A060', stops: ['m_ohori', 'm_tenjin', 'm_nakasu', 'm_hakata'] }],
     zones: fukZ.concat([
@@ -3454,6 +3455,58 @@
     { id: 'kushida', n: '櫛田神社', k: 'landmark', zone: 'kushida', h: [4, 22], tags: ['history', 'local'], desc: '老街裡的神社，院子裡擺著一座很高的祭典花車。' },
     { id: 'kawabata', n: '川端商店街', k: 'street', lp: [280, -120], street: [[280, -250], [280, 10]], tags: ['walk', 'shop', 'local'], desc: '有拱廊的老商店街。' }
   ], jpMetro([['m_ohori', '大濠公園站', -280, -260], ['m_tenjin', '天神站', -140, 20], ['m_nakasu', '中洲川端站', 280, 20], ['m_hakata', '博多站', 560, 160]]));
+
+  /* ── 福岡補細（12/07）：天滿宮（參道、太鼓橋、樓門、本殿、梅樹）、紅色港塔與渡輪碼頭、階梯花園大樓、五重塔的老寺、車站、河邊的霓虹招牌架；大濠公園、海邊、運河商場加細 ── */
+  (function () {
+    var oh = zoneOf(fukuoka, 'ohori').scene, mo = zoneOf(fukuoka, 'momochi').scene, cn = zoneOf(fukuoka, 'canal').scene, k, z, steps = [], stn = [];
+    // 中洲：河東岸立在水邊的霓虹招牌架（面向屋台那一側）
+    ['naka_2', 'naka_3'].forEach(function (id, zi) { var sc = zoneOf(fukuoka, id).scene, z0 = zi ? 20 : -260, NC = [[236, 84, 84], [250, 190, 80], [90, 200, 230], [240, 120, 190], [120, 220, 150]];
+      for (k = 0; k < 8; k++) { var zz = z0 + 34 + k * 30; sc.items.push({ t: 'box', q: [113.4, zz - 6.6, 114, zz - 6], y1: 14, o: { c: [70, 72, 78], noMap: true }, keep: false }, { t: 'box', q: [113.4, zz + 6, 114, zz + 6.6], y1: 14, o: { c: [70, 72, 78], noMap: true }, keep: false }, { t: 'sign', scr: k % 3 === 0 ? 1 : 0, at: [113.2, zz], y: 6, w: 12, h: 8, ax: 'z', c: NC[(k + zi * 2) % 5] }); } });
+    // 大濠公園：東岸的白色船屋、南邊的美術館、多幾盞燈
+    oh.items.push({ t: 'box', q: [-408, -110, -398, -80], y1: 5, o: { st: 'res', c: [240, 240, 236], seed: 3, roof: 'gable', rc: [176, 70, 60], rise: 2.4 } }, { t: 'box', q: [-380, 96, -316, 140], y1: 10, o: { st: 'office', cl: 'office', c: [176, 120, 96], seed: 5 } }, { t: 'row', a: [-676, -160], b: [-404, -160], lamp: 1, gap: 44 }, { t: 'row', a: [-676, 60], b: [-404, 60], lamp: 1, gap: 44 }, { t: 'row', a: [-600, -172], b: [-480, -172], bench: 1, gap: 30 });
+    // 海邊：博物館、遠處的兩座島
+    mo.items.push({ t: 'box', q: [-962, -640, -880, -592], y1: 22, o: { st: 'curtain', cl: 'office', c: [176, 200, 220], seed: 7 } }, { t: 'lathe', at: [-560, -1560], prof: [[280, 0.2], [220, 26], [120, 54], [0.05, 66]], seg: 16, o: { c: [112, 150, 110], noMap: true }, keep: false }, { t: 'lathe', at: [520, -1760], prof: [[330, 0.2], [240, 30], [110, 50], [0.05, 58]], seg: 16, o: { c: [112, 150, 110], noMap: true }, keep: false });
+    // 運河商場：池子中間的舞台、會閃的噴水
+    cn.items.push({ t: 'disc', at: [296, 300], r: 10, y: 0.26, c: [226, 222, 214] }, { t: 'glow', at: [272, 292], y: 2, size: -3.4, c: [170, 220, 255], cl: 5 }, { t: 'glow', at: [320, 308], y: 2, size: -3.4, c: [255, 200, 240], cl: 5 }, { t: 'glow', at: [296, 284], y: 3, size: -3.4, c: [200, 255, 220], cl: 5 });
+    for (k = 0; k < 7; k++) { steps.push({ t: 'box', q: [-262, -108, -166, -52 - k * 7], y0: k === 0 ? 0.15 : k * 6, y1: (k + 1) * 6, o: { st: 'curtain', cl: 'office', c: [200, 210, 214], cr: [112, 150, 104], seed: k + 2, noMap: k > 0 }, keep: k === 0 }); if (k < 6) for (var x = -252; x <= -176; x += 19) steps.push({ t: 'tree', at: [x + (k % 2) * 6, -55.5 - k * 7], y: (k + 1) * 6 - 0.15, h: 4.4, r: 1.9, kind: k % 3 === 1 ? 'sakura' : null }); }
+    [[640, 60], [640, 100], [700, 60], [700, 100], [760, 60], [760, 100]].forEach(function (q, i) { stn.push({ t: 'tree', at: q, y: 49.85, h: 5, r: 2.2, kind: i % 2 ? 'sakura' : null }); });
+    for (k = 0; k < 9; k++) for (z = 0; z < 2; z++) stn.push({ t: 'glow', at: [610 + k * 25, 122 + z * 14], y: 2.4, size: 3.6, c: [130, 180, 255], season: 'winter' });
+    fukuoka.zones.push(
+      { id: 'dazaifu', type: 'scene', rect: [700, 440, 1120, 860], scene: {
+        items: [{ t: 'strip', pts: [[714, 760], [900, 760]], w: 8, c: [200, 194, 182] }, { t: 'houses', q: [716, 720, 888, 750], typ: 'machiya', d: 'machi', sides: { S: true } }, { t: 'houses', q: [716, 770, 888, 800], typ: 'machiya', d: 'machi', sides: { N: true } },
+          { t: 'torii', at: [732, 760], ax: 'x', s: 1.5, c: [176, 172, 164] }, { t: 'torii', at: [880, 760], ax: 'x', s: 1.2, c: [176, 172, 164] }, { t: 'lake', e: [900, 660, 54, 30, 0], kinds: ['peach', 'pine', 'momiji'], gap: 0.24 }, { t: 'bridge', at: [900, 660], len: 66, w: 5, ax: 'z', arc: 3.8 },
+          { t: 'hall', q: [884, 596, 916, 606], o: { h: 8, dbl: true, c: [206, 76, 58], rc: [110, 84, 64], open: true, noMap: true, bay: 7.4 } }, { t: 'hall', q: [874, 520, 926, 556], o: { h: 9, c: [206, 76, 58], rc: [110, 84, 64], base: [1.4, 0.7], bay: 5.2, porch: 's', pd: 3.4 } },
+          { t: 'wall', q: [840, 602, 882, 602], h: 3, c: [206, 76, 58], cap: [110, 84, 64] }, { t: 'wall', q: [918, 602, 960, 602], h: 3, c: [206, 76, 58], cap: [110, 84, 64] }, { t: 'wall', q: [840, 510, 840, 602], h: 3, c: [206, 76, 58], cap: [110, 84, 64] }, { t: 'wall', q: [960, 510, 960, 602], h: 3, c: [206, 76, 58], cap: [110, 84, 64] },
+          { t: 'tree', at: [936, 570], kind: 'peach', h: 6.4, r: 3.2 }, { t: 'tree', at: [864, 570], kind: 'peach', h: 6, r: 3 }, { t: 'tree', at: [806, 566], h: 16, r: 8.4 },
+          { t: 'box', q: [876, 706, 879.4, 708], y1: 0.5, o: { c: [150, 146, 138], noMap: true }, keep: false }, { t: 'box', q: [876.3, 706.3, 879, 707.7], y0: 0.5, y1: 1.5, o: { c: [70, 64, 58], cr: [70, 64, 58], noMap: true }, keep: false }, { t: 'box', q: [878.8, 706.6, 879.8, 707.4], y0: 1.1, y1: 1.9, o: { c: [70, 64, 58], cr: [70, 64, 58], noMap: true }, keep: false },
+          { t: 'row', a: [980, 540], b: [1090, 540], kind: 'peach', gap: 11 }, { t: 'row', a: [980, 566], b: [1090, 566], kind: 'peach', gap: 11 }, { t: 'row', a: [980, 592], b: [1090, 592], kind: 'peach', gap: 11 }, { t: 'row', a: [892, 714], b: [892, 746], lantern: 1, gap: 10 }, { t: 'row', a: [908, 714], b: [908, 746], lantern: 1, gap: 10 }, { t: 'lmglow', at: [900, 538], r: 22, y: 3, n: 10, size: 3, c: [255, 220, 170] }],
+        paths: [[714, 760, 820, 760], [820, 760, 900, 760], [900, 760, 900, 700], [900, 700, 900, 620], [900, 620, 900, 612], [900, 612, 900, 590], [900, 590, 900, 568]], pw: 0, hub: [900, 760], pos: [900, 538], top: 16, spots: [[900, 568], [900, 700], [820, 760], [900, 612]], gates: [['W', 760, 714, 760]], trees: { n: 220, kinds: ['peach', null, 'cedar', 'peach', 'momiji'] } } },
+      { id: 'bayside', type: 'scene', rect: [140, -820, 420, -540], scene: { ground: 'walk',
+        items: [{ t: 'lattice', at: [300, -680], h: 100, w: 22, c: [206, 60, 50], levels: 7, frac: 0.84, tk: 0.9, decks: [[0.72, 6, 3]], gc: [255, 170, 90] }, { t: 'box', q: [176, -772, 262, -722], y1: 14, o: { st: 'curtain', cl: 'shop', c: [170, 200, 220], seed: 3 } }, { t: 'box', q: [320, -640, 400, -600], y1: 10, o: { st: 'shop', cl: 'shop', c: [236, 230, 216], seed: 5 } },
+          { t: 'box', q: [300, -870, 312, -812], y0: 0, y1: 1.4, o: { c: [186, 186, 182], noMap: true }, keep: false }, { t: 'row', a: [160, -802], b: [404, -802], lamp: 1, gap: 34 }, { t: 'row', a: [160, -790], b: [280, -790], kind: 'palm', gap: 18, h: 8, r: 2.4 }, { t: 'row', a: [320, -790], b: [404, -790], kind: 'palm', gap: 18, h: 8, r: 2.4 }, { t: 'sail', at: [200, -880], ax: 'x' }]
+          .concat(jpShip(322, -856, 404, -830, [240, 240, 236], [70, 110, 180])),
+        paths: [[220, -554, 220, -704], [220, -704, 270, -704], [270, -704, 270, -796]], pw: 0, hub: [220, -704], pos: [300, -680], top: 100, spots: [[270, -796], [270, -704], [220, -704]], gates: [['S', 220, 220, -704]] } },
+      { id: 'across', type: 'scene', rect: [-280, -120, -140, 20], scene: {
+        items: steps.concat([{ t: 'row', a: [-260, -36], b: [-168, -36], kind: 'sakura', gap: 14 }, { t: 'row', a: [-256, -12], b: [-172, -12], bench: 1, gap: 20 }, { t: 'disc', at: [-190, -24], r: 7, c: 'water' }]),
+        paths: [[-214, -2, -214, -30]], pw: 3, hub: [-214, -30], pos: [-214, -80], top: 42, spots: [[-214, -30]], gates: [['S', -214, -214, -30]] } },
+      { id: 'tochoji', type: 'scene', rect: [420, -260, 560, -120], scene: {
+        items: [{ t: 'pagoda', at: [502, -200], r: 3.6, n: 5, o: { seg: 4, c: [206, 76, 58], rc: [86, 90, 96], fh: 5, taper: 0.07, eave: 2.1 } }, { t: 'hall', q: [438, -234, 480, -204], o: { h: 8, c: [236, 230, 216], rc: [86, 90, 96], base: [1, 0.5], bay: 5 } }, { t: 'pav', at: [522, -158], r: 3.4, n: 6, rc: [86, 90, 96] },
+          { t: 'hall', q: [460, -140, 484, -132], o: { h: 5.4, gab: true, c: [124, 100, 80], rc: [86, 90, 96], open: true, noMap: true, noPlq: true, bay: 6 } }, { t: 'row', a: [464, -150], b: [464, -186], lantern: 1, gap: 12 }, { t: 'row', a: [480, -150], b: [480, -186], lantern: 1, gap: 12 }],
+        paths: [[472, -128, 472, -146], [472, -146, 472, -192], [472, -192, 488, -192]], pw: 2.6, hub: [472, -146], pos: [502, -200], top: 30, spots: [[472, -192], [488, -192]], gates: [['S', 472, 472, -128]], trees: { n: 30, kinds: ['pine', 'sakura', null] } } },
+      { id: 'hakataeki', type: 'scene', rect: [560, 20, 840, 160], scene: { ground: 'plaza',
+        items: stn.concat([{ t: 'box', q: [600, 46, 820, 112], y1: 50, o: { st: 'curtain', cl: 'shop', c: [200, 206, 214], seed: 3 } }, { t: 'glow', at: [710, 112.6], y: 36, size: 6, c: [255, 240, 200] }, { t: 'box', q: [596, 108, 824, 116], y0: 10, y1: 11, o: { c: [226, 228, 232], noMap: true }, keep: false }, { t: 'sign', scr: 1, at: [640, 112.4], y: 16, w: 40, h: 16, ax: 'x', c: [120, 200, 240] }, { t: 'row', a: [600, 146], b: [820, 146], kind: 'ginkgo', gap: 20 }]),
+        paths: [[700, 150, 700, 126]], pw: 0, hub: [700, 126], pos: [710, 80], top: 56, spots: [[700, 126]], gates: [['S', 700, 700, 126]] } });
+    fukuoka.pois.push(
+      { id: 'dazaifu', n: '天滿宮', k: 'landmark', zone: 'dazaifu', h: [6, 19], look: 'ftower', tags: ['history', 'walk', 'local'], desc: '兩排賣烤梅枝餅的老店夾著參道，走到底左轉，過一座拱得很高的紅橋，樓門後面是本殿和一棵梅樹。' },
+      { id: 'bayside', n: '紅色的港塔', k: 'deck', zone: 'bayside', h: [10, 20], look: 'ftower', tags: ['view', 'walk'], desc: '渡輪碼頭旁邊一座紅色的鐵塔，免費上去，看得到海上的島。' },
+      { id: 'across', n: '階梯花園大樓', k: 'landmark', zone: 'across', h: [9, 18], tags: ['view', 'walk', 'quiet'], desc: '面對公園的那一面做成一階一階的平台，每一階都種滿了樹，像一座小山。' },
+      { id: 'tochoji', n: '五重塔的老寺', k: 'landmark', zone: 'tochoji', h: [9, 16.5], tags: ['history', 'quiet'], desc: '老街裡一座朱紅的五重塔，旁邊的殿裡坐著很大的木佛。' },
+      { id: 'hakataeki', n: '車站', k: 'landmark', zone: 'hakataeki', tags: ['view', 'shop'], desc: '很大的玻璃車站，樓頂種著樹；冬天站前廣場鋪滿藍色的燈。' });
+    fukuoka.plan.views = ['yatai', 'ohori', 'dazaifu', 'ftower', 'kushida'];
+    fukuoka.admin[0] = ['博多區', '中洲、屋台、運河邊的商場、櫛田神社、老寺、車站、港塔', 240, ['河邊的屋台', '運河邊的商場', '櫛田神社', '五重塔的老寺', '川端商店街', '車站', '紅色的港塔']];
+    fukuoka.admin[1] = ['中央區', '天神、階梯花園大樓、大濠公園、城跡', 170, ['大濠公園', '階梯花園大樓']];
+    fukuoka.admin[3] = ['太宰府', '天滿宮', 90, ['天滿宮']];
+  })();
 
   /* ───────── 仙台：四排櫸樹的大道（冬天掛燈）、山上的城跡、杉林裡的靈廟、車站前的空中步道、拱廊商店街 ───────── */
   var senZ = [], SAB = [-920, 90, 170, 180, 40], SABY = 0.15 + hillY(SAB, -920, 90) + 0.25;
