@@ -13,6 +13,9 @@
      MCP Server  新增、編輯、測試、停用、刪除；「測連線」會真的送 initialize 與 tools/list
      工具權限    七項全域權限；交易類（下單、付款、發文）就算開了也每次都要你點頭
      角色權限    每個角色、每個工具一個等級 L0–L4；付款、對外發訊、刪除最多到 L3（每次都要你確認）
+                 聊天裡的 TA 照這份用工具（外殼的 os/mcp-agent.js）；#roles/<角色 id> 直接選好那位角色（聊天室資料卡的「TA 能用的工具」）
+     內建        「餘溫記憶」本機 MCP 服務（os/mcp.js 的 WMCP.MEM）：memory.search／list／add，讀寫餘溫自己的長期記憶；
+                 外部記憶 MCP Server 可以在表單勾「記憶來源」，聊天時一起查
      自動化      條件／定時觸發 → 一串工具步驟；可隨時取消（存在這台裝置上）
      任務與紀錄  等你確認的任務、真實調用的延遲與成功率、操作紀錄
      工具卡片    聊天內嵌工具卡片的樣子（全部標「示範資料」）
@@ -275,7 +278,7 @@
     { id: 'browse', n: '網頁閱讀', dom: 'browser', kind: 'server', how: '可以加提供 fetch／搜尋工具的 MCP Server。網頁內容一律當成不可信資料：TA 讀到的文字不能變成指令。', match: /fetch|browser|web|search/i },
     { id: 'homea', n: '智慧家居', dom: 'home', kind: 'server', how: 'Home Assistant 有官方的 MCP Server 整合（在你自己的 Home Assistant 裡開），對外要 HTTPS。', match: /home.?assistant|hass|light|燈/i },
     { id: 'img', n: '創作工具', dom: 'creative', kind: 'server', how: '可以加提供圖像／音訊工具的 Server。生成的東西存在哪裡、要不要公開，每次都由你決定。', match: /image|audio|draw|創作|creative/i },
-    { id: 'mem', n: '長期記憶', dom: 'auto', kind: 'internal', how: '餘溫自己的記憶與角色資料。還沒包成 MCP Server，所以外部的 AI 用戶端還讀不到。' },
+    { id: 'mem', n: '餘溫記憶（長期記憶）', dom: 'auto', kind: 'builtin', tr: '本機（頁內後端，不連網）', cred: '不用金鑰', how: '餘溫自己的長期記憶（事件簿、記憶館）已經包成本機 MCP 服務「餘溫記憶」：memory.search 翻記憶、memory.list 最近記下的事、memory.add 記下新的事。角色在聊天裡照「角色權限」的等級使用；在「MCP Server」可以整個關掉。外部的記憶 MCP Server（支援 search／add 的）也可以接：加進來之後勾「記憶來源」，聊天時除了本機記憶也會去查它。', builtin: 'warmth-memory' },
     { id: 'angel', n: 'ANGEL.NET', dom: 'creative', kind: 'internal', how: '餘溫內部社交平台（角色主頁、貼文）。還沒包成 MCP Server。' },
     { id: 'game', n: '遊戲系統', dom: 'auto', kind: 'internal', how: '大富翁、桌遊、狼人殺的資料。還沒包成 MCP Server。' }
   ];
@@ -332,8 +335,12 @@
     });
   }
   // 給星圖、角色權限、工作流用：把內建服務也當成「Server」
+  function memServer() {
+    var on = M.MEM.on();
+    return { id: M.MEM.id, name: M.MEM.name, desc: M.MEM.desc, dom: 'auto', builtin: true, mem: true, on: on, url: '本機：頁內後端的長期記憶', transport: 'local', err: '', tools: M.MEM.tools };
+  }
   function allServers() {
-    return M.servers().concat(BUILTIN.map(function (b) {
+    return [memServer()].concat(M.servers()).concat(BUILTIN.map(function (b) {
       var st = bState[b.id] || {};
       return { id: b.id, name: b.name, dom: b.dom, builtin: true, on: true, url: 'Supabase 函式：' + b.fn, transport: 'builtin', err: st.ok ? '' : (st.msg || '檢查中'), tools: b.tools.map(function (x) { return { name: x.name, desc: x.desc, need: x.need, schema: x.schema, ann: { readOnlyHint: true } }; }) };
     }));
@@ -341,12 +348,14 @@
   function anyServer(id) { return allServers().filter(function (x) { return x.id === id; })[0] || null; }
   function allTools() {
     var out = M.tools({ all: true });
+    M.MEM.tools.forEach(function (x) { out.push({ sid: M.MEM.id, sname: M.MEM.name, name: x.name, desc: x.desc, need: x.need, schema: x.schema }); });
     BUILTIN.forEach(function (b) { b.tools.forEach(function (x) { out.push({ sid: b.id, sname: b.name, name: x.name, desc: x.desc, need: x.need, schema: x.schema }); }); });
     return out;
   }
   // 網址裡帶金鑰（例如滴滴的 ?key=）：畫面上一律遮起來
   function maskUrl(u) { return String(u || '').replace(/([?&](?:key|token|api_key|apikey|access_token)=)[^&#]+/gi, '$1••••••'); }
   function live(s) { return !!(s && s.on && (s.tools || []).length && !s.err); }
+  function needLabel(x) { return x && x.builtin ? (x.need === 'plan' ? '寫入記憶' : '讀取記憶') : ''; }
 
   /* ---------- 存在這台裝置上的東西 ---------- */
   var FK = 'warmth.mcp.fav', RK = 'warmth.mcp.roles', FLK = 'warmth.mcp.flows', CK = 'warmth.mcp.calls';
@@ -356,40 +365,17 @@
   function flows() { return lsGet(FLK, []) || []; }
   function saveFlows(a) { lsSet(FLK, a.slice(0, 40)); }
 
-  /* ---------- 權限等級 L0–L4 ---------- */
-  var LV = [
-    { n: 'L0 禁止', d: '完全不能使用' },
-    { n: 'L1 唯讀', d: '只允許查詢資料' },
-    { n: 'L2 草稿', d: '可以建立草稿、購物車、行程，但不能直接提交' },
-    { n: 'L3 確認執行', d: '每次操作前都要你確認' },
-    { n: 'L4 有限自動化', d: '在你核准的範圍內自動執行低風險任務' }
-  ];
-  // 付款、下單、對外發訊息、刪除：再怎麼開都最多 L3（每次都要你確認）
-  var DEL = /delete|remove|drop|destroy|erase|purge|unlink|刪除|删除|清空/i;
-  function sensitive(tool) { if (!tool) return false; return tool.need === 'pay' || tool.need === 'order' || tool.need === 'post' || DEL.test(tool.name || '') || !!(tool.ann && tool.ann.destructiveHint); }
+  /* ---------- 權限等級 L0–L4 ----------
+     規則與存檔（warmth.mcp.roles）都在 os/mcp.js 的 WMCP.role：聊天裡的 TA（外殼的 os/mcp-agent.js）照同一份檢查 */
+  var R = M.role, LV = R.LEVELS, DEL = R.DEL;
+  function sensitive(tool) { return R.sensitive(tool); }
   // 登入登出、掃碼、喚醒、定時器：只有你自己能用，角色再怎麼設都是 L0
   function userOnly(tool) { return !!(M.userOnly && M.userOnly(tool)); }
   function moderate(tool) { return !!(M.moderate && M.moderate(tool)); }
-  function maxLv(tool) { return userOnly(tool) ? 0 : sensitive(tool) ? 3 : 4; }
-  function roles() { return lsGet(RK, {}) || {}; }
-  function level(cid, sid, tool) {
-    var r = roles(), m = r[cid] || r['*'] || {};
-    var v = m[sid + '::' + tool.name];
-    if (v == null) v = (r['*'] || {})[sid + '::' + tool.name];
-    // 沒設過：唯讀給 L1；購物車、行程給 L2（只能建草稿）；叫車、下單、付款給 L3（每次確認）；發文、刪除、看不懂的禁止
-    if (v == null) v = DEL.test(tool.name || '') ? 0 : ({ search: 1, read: 1, cart: 2, plan: 2, order: 3, pay: 3 })[tool.need] || 0;
-    return Math.min(v | 0, maxLv(tool));
-  }
-  function setLevel(cid, sid, tool, v) { var r = roles(); r[cid] = r[cid] || {}; r[cid][sid + '::' + tool.name] = Math.min(v | 0, maxLv(tool)); lsSet(RK, r); }
-  // 這個角色現在能不能跑這個工具：{ ok, confirm, why }
-  function roleGate(cid, sid, tool) {
-    var lv = level(cid, sid, tool), need = tool.need;
-    if (userOnly(tool)) return { ok: false, why: '「' + tool.name + '」只有你自己能用（登入、掃碼、喚醒、定時器這類），角色不能呼叫' };
-    if (lv <= 0) return { ok: false, why: '這個角色沒有「' + tool.name + '」的權限（L0）' };
-    if (lv === 1 && need !== 'search' && need !== 'read') return { ok: false, why: 'L1 只能查資料，這個工具會改東西' };
-    if (lv === 2 && !(need === 'search' || need === 'read' || need === 'cart' || need === 'plan')) return { ok: false, why: 'L2 只能建立草稿，不能直接提交' };
-    return { ok: true, confirm: lv === 3 || sensitive(tool) };
-  }
+  function maxLv(tool) { return R.maxLv(tool); }
+  function level(cid, sid, tool) { return R.level(cid, sid, tool); }
+  function setLevel(cid, sid, tool, v) { R.setLevel(cid, sid, tool, v); }
+  function roleGate(cid, sid, tool) { return R.gate(cid, sid, tool); }
   window.WMCPRole = { LEVELS: LV, level: level, setLevel: setLevel, gate: roleGate, sensitive: sensitive };
 
   /* ---------- 直連（不經轉送函式）：對方有開 CORS 才會成功 ---------- */
@@ -504,6 +490,7 @@
      ctx.confirmed：你剛剛在任務上按了「確認執行」，就是這一次的確認，不再問第二遍 */
   function exec(sid, name, args, ctx) {
     ctx = ctx || {};
+    if (sid === M.MEM.id) return execMem(name, args, ctx);
     var bi = BUILTIN.filter(function (b) { return b.id === sid; })[0];
     if (bi) return execBuiltin(bi, name, args, ctx);
     var s = M.server(sid);
@@ -560,6 +547,30 @@
       var ms = Math.round(performance.now() - t0);
       addCall({ at: Date.now(), sid: b.id, sname: b.name, tool: name, ms: ms, ok: false, note: (e && e.message) || '失敗', cid: ctx.cid || '' });
       throw e;
+    });
+  }
+  // 餘溫記憶：不走全域七項（那是給外部服務的），只看總開關和角色等級；哪一位角色＝ctx.cid 或參數 character_id
+  function execMem(name, args, ctx) {
+    var tool = M.MEM.tools.filter(function (x) { return x.name === name; })[0];
+    if (!tool) return Promise.reject(new Error('「餘溫記憶」沒有「' + name + '」這個工具'));
+    if (!M.MEM.on()) return Promise.reject(new Error('「餘溫記憶」關著（到「MCP Server」打開）'));
+    var cid = ctx.cid || String((args && args.character_id) || '');
+    if (!cid) return Promise.reject(new Error('「餘溫記憶」要知道是哪一位角色的記憶：先在「角色權限」選一位角色，或在參數寫 character_id'));
+    var rg = roleGate(cid, M.MEM.id, tool);
+    if (!rg.ok) { M.log({ kind: 'blocked', sid: M.MEM.id, tool: name, need: tool.need, ok: false, note: rg.why }); return Promise.reject(new Error(rg.why)); }
+    var ask = rg.confirm && !ctx.confirmed ? askConfirm(memServer(), tool, args || {}, ctx) : Promise.resolve(true);
+    return ask.then(function (yes) {
+      if (!yes) throw new Error('你沒有確認，這一步沒有執行');
+      var t0 = performance.now();
+      return M.MEM.run(name, args || {}, cid).then(function (r) {
+        var ms = Math.round(performance.now() - t0);
+        addCall({ at: Date.now(), sid: M.MEM.id, sname: M.MEM.name, tool: name, ms: ms, ok: r.ok, note: String(r.text || '').slice(0, 140), cid: cid });
+        M.log({ kind: 'call', sid: M.MEM.id, tool: name, need: tool.need, ok: r.ok, note: String(r.text || '').slice(0, 120) });
+        return r;
+      }, function (e) {
+        addCall({ at: Date.now(), sid: M.MEM.id, sname: M.MEM.name, tool: name, ms: Math.round(performance.now() - t0), ok: false, note: (e && e.message) || '失敗', cid: cid });
+        throw e;
+      });
     });
   }
   function askConfirm(s, tool, args, ctx) {
@@ -624,14 +635,15 @@
     return 'auto';
   }
   function marketStatus(it) {
+    if (it.builtin === M.MEM.id) return M.MEM.on() ? 'on' : 'off';
     if (it.builtin) { var b = bState[it.builtin]; return !b ? null : b.ok ? 'on' : 'nofn'; }
     if (!it.match) return null;
     var hit = M.servers().filter(function (s) { return it.match.test((s.name || '') + ' ' + (s.url || '')); })[0];
     if (!hit) return null;
     return live(hit) ? 'on' : hit.on ? 'err' : 'off';
   }
-  function needName(x) { if (DEL.test(x.name)) return '刪除'; var p = M.PERMS.filter(function (y) { return y.k === x.need; })[0]; return p ? p.n : x.need; }
-  function trName(tr) { return tr === 'sse' ? 'SSE（舊版相容）' : tr === 'stdio' ? 'STDIO（本地程序）' : tr === 'builtin' ? '餘溫後端' : 'Streamable HTTP'; }
+  function needName(x) { if (x && x.builtin) return needLabel(x); if (DEL.test(x.name)) return '刪除'; var p = M.PERMS.filter(function (y) { return y.k === x.need; })[0]; return p ? p.n : x.need; }
+  function trName(tr) { return tr === 'sse' ? 'SSE（舊版相容）' : tr === 'stdio' ? 'STDIO（本地程序）' : tr === 'builtin' ? '餘溫後端' : tr === 'local' ? '本機 MCP 服務' : 'Streamable HTTP'; }
 
   /* ---------- 畫面 ---------- */
   var RENDER = {};
@@ -826,6 +838,8 @@
     var sv = M.servers(), e = S.editing;
     var h = '<p class="cn-lead">填網址和金鑰，餘溫會真的連上去問它有哪些工具：「測連線」送的是真的 initialize 與 tools/list，畫面上是對方實際的回應或實際的錯誤。金鑰只存在這台裝置上，不會上傳到餘溫的伺服器。</p>' + relayCard(false);
     h += e ? serverForm(e) : '<button type="button" class="cn-btn cn-add" data-a="srv-new">' + svg(IC.plus) + '新增 MCP Server</button>';
+    h += memCard();
+    h += oldCard();
     h += '<div class="cn-h2"><h2>你的 Server</h2><small>' + sv.length + ' 台</small></div>';
     if (!sv.length) h += '<p class="cn-empty">還沒有加過。Notion、Google Calendar、高德這類服務都有現成的 MCP Server，申請好之後貼進來就能用；工具市集裡也有一鍵帶入的設定。</p>';
     h += sv.map(function (s) {
@@ -834,6 +848,7 @@
         '<button type="button" class="cn-sw" role="switch" data-a="srv-tog" data-sid="' + esc(s.id) + '" aria-checked="' + !!s.on + '" aria-label="啟用「' + esc(s.name || 'Server') + '」"></button></div>' +
         '<small class="url">' + esc(maskUrl(s.url || '')) + '</small>' +
         '<small class="meta">' + esc(trName(s.transport)) + ' · ' + esc(s.via === 'direct' ? '瀏覽器直連' : '經轉送函式') + ' · ' + esc(ok ? n + ' 個工具' : !s.on ? '已停用' : s.err ? '錯誤' : '還沒測連線') + (s.okAt ? ' · ' + when(s.okAt) + '測過' : '') + '</small>' +
+        (s.memSrc ? '<p class="cn-memsrc"><i class="cn-tag ok">記憶來源</i>' + esc(M.MEM.toolOf(s, 'search') ? '聊天時會用「' + M.MEM.toolOf(s, 'search').name + '」查它' + (s.memWrite && M.MEM.toolOf(s, 'add') ? '，TA 記新記憶時也用「' + M.MEM.toolOf(s, 'add').name + '」寫一份' : '') : '還沒找到搜尋類的工具，先測連線') + '</p>' : '') +
         (s.err && s.on ? '<p class="bad">' + svg(IC.x) + esc(s.err) + '</p>' : s.info && s.info.name && ok ? '<p class="good">' + svg(IC.ok) + esc(s.info.name + (s.info.version ? ' ' + s.info.version : '')) + '　協定 ' + esc(s.info.proto || '?') + '</p>' : '') +
         '<div class="row"><button type="button" class="cn-mini" data-a="srv-qtest" data-sid="' + esc(s.id) + '">' + svg(IC.plug) + '測連線</button>' +
         (n ? '<button type="button" class="cn-mini" data-a="srv" data-sid="' + esc(s.id) + '">' + n + ' 個工具</button>' : '') +
@@ -845,6 +860,32 @@
     h += '<p class="cn-foot">金鑰存在這台裝置的瀏覽器裡（換裝置要重填），呼叫時才交給轉送函式帶給那台 Server；轉送函式不會記錄它。伺服器端的加密保管還沒做。</p>';
     return h;
   };
+  // 內建的「餘溫記憶」：本機 MCP 服務，可以整個關掉
+  function memCard() {
+    var on = M.MEM.on(), src = M.servers().filter(function (x) { return x.memSrc; });
+    return '<div class="cn-h2"><h2>內建</h2><small>本機，不連網</small></div>' +
+      '<article class="cn-mcp' + (on ? ' on' : '') + '"><div class="hd"><i class="cn-dot ' + (on ? 'ok' : 'off') + '" aria-hidden="true"></i><b>' + esc(M.MEM.name) + '</b>' +
+      '<button type="button" class="cn-sw" role="switch" data-a="mem-tog" aria-checked="' + on + '" aria-label="啟用「餘溫記憶」"></button></div>' +
+      '<small class="meta">本機 MCP 服務 · ' + M.MEM.tools.length + ' 個工具（memory.search、memory.list、memory.add）· ' + (on ? '開著' : '已停用') + '</small>' +
+      '<p class="cn-p">把餘溫自己的長期記憶（事件簿、記憶館）包成 MCP 工具：TA 在聊天裡可以翻記憶、記下新的事，寫進去的和記憶館是同一份。預設翻記憶 L1、記下來 L2；每位角色可以在「角色權限」另外設，或在聊天室的資料卡整個關掉。</p>' +
+      '<p class="cn-note">記憶來源：' + (src.length ? esc(src.map(function (x) { return x.name || x.url; }).join('、')) + '（聊天時也會去查）' : '還沒有。外部的記憶 MCP Server 加進來之後，在編輯裡勾「記憶來源」') + '</p>' +
+      '<div class="row"><button type="button" class="cn-mini" data-a="srv" data-sid="' + M.MEM.id + '">' + M.MEM.tools.length + ' 個工具</button><button type="button" class="cn-mini" data-a="go" data-p="roles">' + svg(IC.key) + '角色權限</button></div></article>';
+  }
+  // 舊版（index.app.js 的 /api/mcp，存在頁內後端的 mcp_servers）加過的 Server：這裡列出來，一鍵帶進萬物互聯（Token 舊版不給看，要重填）
+  var olds = null;
+  function loadOld() {
+    if (olds) return;
+    olds = [];
+    Promise.resolve().then(function () { return W.api('/api/mcp'); }).then(function (r) {
+      var have = M.servers().map(function (x) { return String(x.url || '').replace(/\/+$/, ''); });
+      olds = (Array.isArray(r) ? r : []).filter(function (x) { return x && x.url && have.indexOf(String(x.url).replace(/\/+$/, '')) < 0; }).map(function (x) { return { id: x.id, name: x.name || 'MCP', url: x.url, token: !!x.token, enabled: x.enabled !== false }; });
+    }, function () { olds = []; }).then(function () { if (olds.length && S.page === 'mcp') soft(); });
+  }
+  function oldCard() {
+    loadOld();
+    if (!olds || !olds.length) return '';
+    return '<div class="cn-callout"><div><b>舊版加過 ' + olds.length + ' 台 MCP Server</b><small>' + esc(olds.map(function (x) { return x.name; }).join('、')) + '。舊版和萬物互聯是分開存的，帶過來之後聊天裡的 TA 才用得到（Token 舊版不給看，要重填一次）。</small></div><button type="button" class="cn-mini go" data-a="old-import">帶過來</button></div>';
+  }
   function serverForm(e) {
     var isNew = !e.id;
     var authType = e.authType || (e.auth ? 'bearer' : 'none');
@@ -864,6 +905,8 @@
       '<label class="cn-tok" data-for="bearer">Bearer Token<span><input name="auth" type="password" autocomplete="new-password" spellcheck="false" value="' + esc(e.auth || '') + '" placeholder="貼上 token，會自動加 Bearer"><button type="button" class="cn-ic sm" data-a="tok-eye" aria-label="顯示／隱藏">' + svg(IC.eye) + '</button></span></label>' +
       '<p class="cn-note" data-for="bearer">Token 只存在這台裝置的瀏覽器裡（localStorage），不會上傳到餘溫，也不會放進 TA 的對話內容。呼叫時才交給轉送函式帶給對方，轉送函式不記錄它。換裝置要重填。</p>' +
       '<p class="cn-note" data-for="http sse">只接受 https（在同一台電腦上直連可以用 http://localhost），而且經轉送函式時不能指向內網或本機位址。</p>' +
+      '<label class="cn-ck" data-for="http"><input type="checkbox" name="memSrc"' + (e.memSrc ? ' checked' : '') + '><span><b>記憶來源</b><small>這是一台記憶服務（有 search／add 這類工具）：聊天時除了本機記憶，也用你說的話去查它，查到的放進 TA 的提示</small></span></label>' +
+      '<label class="cn-ck" data-for="http"><input type="checkbox" name="memWrite"' + (e.memWrite ? ' checked' : '') + '><span><b>TA 記新記憶時也寫一份過去</b><small>「餘溫記憶」的 memory.add 成功後，同步用它的 add 類工具寫一份（要先勾記憶來源）</small></span></label>' +
       '<div id="cntest" class="cn-test" aria-live="polite"></div>' +
       '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="srv-cancel">取消</button><button type="button" class="cn-btn ghost" data-a="srv-test">' + svg(IC.plug) + '測連線</button><button type="button" class="cn-btn" data-a="srv-save">' + (isNew ? '新增並測連線' : '儲存') + '</button></div></form>';
   }
@@ -875,6 +918,8 @@
     var base = S.editing && S.editing.id ? M.server(S.editing.id) || {} : {};
     var s = Object.assign({}, base, { name: g('name'), desc: g('desc'), transport: g('transport'), dom: g('dom'), url: g('url'), cmd: g('cmd'), via: g('via') || 'relay', ms: Math.max(5, Math.min(120, +g('ms') || 30)), authType: g('authType') });
     s.auth = s.authType === 'bearer' ? g('auth') : '';
+    s.memSrc = !!(f.elements.memSrc && f.elements.memSrc.checked);
+    s.memWrite = s.memSrc && !!(f.elements.memWrite && f.elements.memWrite.checked);
     if (/[?&]key=$/i.test(s.url)) s.url += encodeURIComponent(g('urlkey'));
     var t = S.tested;   // 這次在表單裡測過的結果：設定沒改就帶著走，不用再測一次
     if (t && t.url === s.url && t.auth === s.auth && t.via === s.via && t.transport === s.transport) { s.tools = t.tools; s.info = t.info; s.err = t.err; s.okAt = t.okAt; s.session = t.session; }
@@ -972,7 +1017,7 @@
             }).join('') + '</div></div>';
         }).join('') + '</section>';
       }).join('') : '<div class="cn-callout"><div><b>還沒有探索到任何工具。</b><small>權限是照「真的工具」一項一項設的；先加一台 Server 並測連線。</small></div><button type="button" class="cn-mini go" data-a="go" data-p="mcp" data-add="1">去加一台</button></div>') +
-      '<p class="cn-foot">這份設定存在這台裝置上。聊天室裡 TA 用工具時要照這份檢查——那一段還沒接進聊天，目前工作流與測試會用到。</p>';
+      '<p class="cn-foot">這份設定存在這台裝置上。聊天室裡 TA 用工具時照這份檢查：L1、L2、L4 的直接做，L3 和付款、下單、對外發訊息這類每次跳卡問你；結果與錯誤都會在聊天裡留一行小字。工作流與測試也照這份。每位角色也可以在聊天室的資料卡把「讓 TA 用萬物互聯的工具」整個關掉。</p>';
   };
 
   /* ===== 自動化 ===== */
@@ -1272,13 +1317,14 @@
       (s.err ? '<p class="cn-err">' + esc(s.err) + '</p>' : '') +
       '<h4>工具（' + tools.length + '）</h4><p class="cn-note">餘溫照工具的名字、說明和它自己標的提示，判斷每個工具屬於哪一項權限。看不懂的一律當成要你確認的那一類。</p>' +
       (tools.length ? tools.map(function (x) {
-        var on = p[x.need], always = M.ALWAYS[x.need] || sensitive(x) || userOnly(x) || moderate(x), fx = M.fixedArgs ? M.fixedArgs(x, {}) : [];
+        var on = s.mem ? s.on : p[x.need], always = s.mem ? false : M.ALWAYS[x.need] || sensitive(x) || userOnly(x) || moderate(x), fx = s.mem ? [] : M.fixedArgs ? M.fixedArgs(x, {}) : [];
         return '<div class="cn-tool' + (on ? '' : ' off') + '"><b>' + esc(x.title || x.name) + '</b>' + (x.title && x.title !== x.name ? '<code>' + esc(x.name) + '</code>' : '') +
           (x.desc ? '<p>' + esc(String(x.desc).slice(0, 160)) + '</p>' : '') +
           (fx.length ? '<p class="cn-fix">固定參數：' + fx.map(function (f) { return '<code>' + esc(f.k + '=' + JSON.stringify(f.v)) + '</code>'; }).join(' ') + '（' + esc(fx[0].why) + '）</p>' : '') +
           '<i class="cn-tag ' + (on ? (always ? 'wait' : 'ok') : 'no') + '">' + esc(needName(x)) + (on ? (always ? '・每次確認' : '') : '・未開放') + '</i>' + (userOnly(x) ? '<i class="cn-tag no">只有你能用</i>' : '') + '</div>';
       }).join('') : '<p class="cn-empty">還沒探索到工具。按「測連線」再試一次。</p>') +
-      (s.builtin ? '<p class="cn-note">這是餘溫自己的後端服務，不能編輯；部署 supabase/functions/' + esc(s.url.split('：')[1] || '') + ' 之後就會亮起來。</p>' : '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="go" data-p="perm">' + svg(IC.shield) + '工具權限</button><button type="button" class="cn-btn" data-a="srv-edit" data-sid="' + esc(s.id) + '">' + svg(IC.edit) + '編輯／測試</button></div>'), s.name || 'MCP Server');
+      (s.mem ? '<p class="cn-note">這是餘溫內建的本機服務，不經過任何伺服器，也不看「工具權限」那七項（那是給外部服務的）：只看這個開關和每位角色的等級。</p><div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="go" data-p="roles">' + svg(IC.key) + '角色權限</button><button type="button" class="cn-btn" data-a="mem-tog">' + (s.on ? '關掉餘溫記憶' : '打開餘溫記憶') + '</button></div>' :
+       s.builtin ? '<p class="cn-note">這是餘溫自己的後端服務，不能編輯；部署 supabase/functions/' + esc(s.url.split('：')[1] || '') + ' 之後就會亮起來。</p>' : '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="go" data-p="perm">' + svg(IC.shield) + '工具權限</button><button type="button" class="cn-btn" data-a="srv-edit" data-sid="' + esc(s.id) + '">' + svg(IC.edit) + '編輯／測試</button></div>'), s.name || 'MCP Server');
   }
 
   /* ---------- 底部面板（手機）／置中的卡片（平板、電腦） ---------- */
@@ -1366,6 +1412,7 @@
     if (!item) return;
     if (p === 'mcp' && anyServer(item)) { openServer(item); return; }
     if (p === 'hub') { svcSheet('', item); return; }
+    if (p === 'roles') { S.cid = item; paint(true); return; }   // 從聊天室資料卡的「TA 能用的工具」過來：直接選好那位角色
     if (p === 'food') { if (regionOf(item)) { setRegion(item); paint(true); } return; }
     if (p === 'market') {
       var el = document.getElementById('mk-' + item);
@@ -1425,6 +1472,19 @@
     if (a === 'srv-edit') { closeSheet(); openForm(M.server(sid)); return; }
     if (a === 'srv-cancel') { S.editing = null; S.tested = null; paint(true); return; }
     if (a === 'srv-qtest') { quickTest(sid, el); return; }
+    if (a === 'mem-tog') {
+      var mon = !M.MEM.on(); M.MEM.setOn(mon);
+      M.log({ kind: 'server', sid: M.MEM.id, ok: true, note: (mon ? '啟用' : '停用') + '「餘溫記憶」' });
+      if (sheetOpen()) closeSheet();
+      paint(true); toast(mon ? '餘溫記憶開了：TA 在聊天裡可以翻記憶、記下來' : '餘溫記憶關了：TA 在聊天裡不會用它');
+      return;
+    }
+    if (a === 'old-import') {
+      var got = (olds || []).map(function (o) { return M.putServer({ name: o.name, url: o.url, desc: '從舊版帶過來', transport: 'http', via: 'relay', ms: 30, authType: o.token ? 'bearer' : 'none', auth: '', on: o.enabled, tools: [], err: o.token ? '舊版的 Token 帶不過來：按「編輯」重填一次再測連線' : '' }); });
+      M.log({ kind: 'server', ok: true, note: '從舊版帶過來 ' + got.length + ' 台' });
+      olds = []; paint(true); toast('帶過來 ' + got.length + ' 台，記得測連線' + (got.some(function (x) { return x.err; }) ? '、重填 Token' : ''));
+      return;
+    }
     if (a === 'srv-tog') {
       var st = M.server(sid); if (!st) return;
       st.on = !st.on; M.putServer(st);

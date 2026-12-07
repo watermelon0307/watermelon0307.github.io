@@ -12,6 +12,11 @@
      warmth.connect.perms     { search, read, cart, plan, order, pay, post }  都預設關
      warmth.connect.tasks     最近 60 筆任務（等待授權／執行中／等待確認／已完成／失敗／已取消）
      warmth.connect.log       最近 200 筆操作紀錄
+     warmth.mcp.roles         每位角色、每個工具的等級 L0–L4（WMCP.role；萬物互聯和聊天裡的 TA 共用）
+     warmth.mcp.chat          每位角色「在聊天裡用工具」的總開關（只記關掉的）
+     warmth.mcp.mem           內建「餘溫記憶」本機 MCP 服務的開關（WMCP.MEM，預設開）
+   Server 上的 memSrc／memWrite：使用者標成「記憶來源」的外部記憶服務（聊天時一起查／同步寫一份）。
+   這個檔也在外殼（index.html）載入一份，給聊天裡的 os/mcp-agent.js 用。
    金鑰（auth）也存在這台裝置上，不會上傳到餘溫自己的伺服器；換一台裝置要重新填。
    呼叫的時候才交給轉送函式帶給那個 MCP Server，轉送函式不記錄它。 */
 (function () {
@@ -351,14 +356,246 @@
     });
   }
 
+  /* ---------- 瀏覽器直連（對方有開 CORS 才行；本機橋接器 http://localhost 常用這條） ---------- */
+  var dseq = 0;
+  function directRpc(srv, method, params, notify) {
+    var msg = { jsonrpc: '2.0', method: method };
+    if (!notify) msg.id = ++dseq;
+    if (params) msg.params = params;
+    var h = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': PROTO };
+    if (srv.session) h['Mcp-Session-Id'] = srv.session;
+    if (srv.auth) h.Authorization = /^(Bearer|Basic|Token)\s/i.test(srv.auth) ? srv.auth : 'Bearer ' + srv.auth;
+    var ctl = window.AbortController ? new AbortController() : null;
+    var tm = setTimeout(function () { if (ctl) ctl.abort(); }, (srv.ms || 30) * 1000);
+    return fetch(srv.url, { method: 'POST', headers: h, body: JSON.stringify(msg), signal: ctl ? ctl.signal : undefined, mode: 'cors' }).then(function (r) {
+      clearTimeout(tm);
+      var sid = r.headers.get('mcp-session-id'); if (sid) srv.session = sid;
+      return r.text().then(function (txt) {
+        if (notify) return null;
+        if (!r.ok) { var er = new Error('HTTP ' + r.status + (txt ? '：' + txt.slice(0, 160) : '')); er.status = r.status; throw er; }
+        var m = null;
+        if (/event-stream/i.test(r.headers.get('content-type') || '')) String(txt).split(/\r?\n/).forEach(function (ln) { if (/^data:/.test(ln)) { try { m = JSON.parse(ln.slice(5).trim()); } catch (e) { /* 略過 */ } } });
+        else { try { m = txt ? JSON.parse(txt) : null; } catch (e) { m = null; } }
+        if (!m) throw new Error('回應不是 JSON-RPC（HTTP ' + r.status + '）');
+        if (m.error) throw new Error(m.error.message || 'MCP Server 回報錯誤');
+        return m.result;
+      });
+    }, function (e) {
+      clearTimeout(tm);
+      if (e && e.name === 'AbortError') throw new Error('等了 ' + (srv.ms || 30) + ' 秒沒有回應');
+      throw new Error('瀏覽器擋下了這次請求（多半是對方沒開跨網域 CORS，或連不上）');
+    });
+  }
+  function directInit(srv) {
+    srv.session = '';
+    return directRpc(srv, 'initialize', { protocolVersion: PROTO, capabilities: {}, clientInfo: { name: 'WARMTH CONNECT', version: '1' } })
+      .then(function () { return directRpc(srv, 'notifications/initialized', {}, true).catch(function () { return null; }); });
+  }
+  function textOf(r) {
+    var items = (r && r.content) || [];
+    return { ok: !(r && r.isError), text: items.filter(function (c) { return c && c.type === 'text'; }).map(function (c) { return String(c.text || ''); }).join('\n'), content: items, structured: (r && r.structuredContent) || null, raw: r };
+  }
+  // 照這台 Server 的連線方式呼叫一個工具（經轉送函式或瀏覽器直連）。session 過期（對方重開過）就重新握手再試一次。
+  // 不檢查權限：權限由呼叫的一方（萬物互聯的 exec、聊天裡的 mcp-agent.js）先檢查好。
+  function callVia(srv, name, args, opt) {
+    opt = opt || {};
+    if (srv.transport === 'stdio' || srv.transport === 'sse') return Promise.reject(new Error(srv.transport === 'sse' ? '舊版 SSE 還不能呼叫工具' : 'STDIO 要先用橋接器包成 HTTP'));
+    var direct = srv.via === 'direct';
+    var once = function () { return direct ? directRpc(srv, 'tools/call', { name: name, arguments: args || {} }).then(textOf) : call(srv, name, args || {}, opt); };
+    var stale = function (e) { var m = String((e && e.message) || ''); return /session|HTTP 40[04]|not initiali[sz]ed|未初始化/i.test(m); };
+    return once().catch(function (e) {
+      if (!stale(e)) throw e;
+      return (direct ? directInit(srv) : connect(srv)).then(once);
+    }).then(function (r) { try { var cur = server(srv.id); if (cur) { cur.session = srv.session; putServer(cur); } } catch (e) { /* 略過 */ } return r; });
+  }
+
+  /* ---------- 角色權限 L0–L4（萬物互聯「角色權限」和聊天裡的 TA 共用同一份） ----------
+     存在 warmth.mcp.roles：{ 角色 id 或 '*': { 'sid::工具名': 0..4 } } */
+  var RK = 'warmth.mcp.roles';
+  var LV = [
+    { n: 'L0 禁止', d: '完全不能使用' },
+    { n: 'L1 唯讀', d: '只允許查詢資料' },
+    { n: 'L2 草稿', d: '可以建立草稿、購物車、行程，但不能直接提交' },
+    { n: 'L3 確認執行', d: '每次操作前都要你確認' },
+    { n: 'L4 有限自動化', d: '在你核准的範圍內自動執行低風險任務' }
+  ];
+  // 付款、下單、對外發訊息、刪除：再怎麼開都最多 L3（每次都要你確認）
+  var DEL = /delete|remove|drop|destroy|erase|purge|unlink|刪除|删除|清空/i;
+  function sensitive(t) { if (!t) return false; return t.need === 'pay' || t.need === 'order' || t.need === 'post' || DEL.test(t.name || '') || !!(t.ann && t.ann.destructiveHint); }
+  function maxLv(t) { return userOnly(t) ? 0 : sensitive(t) ? 3 : 4; }
+  function roles() { return load(RK, {}) || {}; }
+  function level(cid, sid, t) {
+    var r = roles(), m = r[cid] || r['*'] || {};
+    var v = m[sid + '::' + t.name];
+    if (v == null) v = (r['*'] || {})[sid + '::' + t.name];
+    // 沒設過：唯讀給 L1；購物車、行程給 L2（只能建草稿）；叫車、下單、付款給 L3（每次確認）；發文、刪除、看不懂的禁止
+    if (v == null) v = DEL.test(t.name || '') ? 0 : ({ search: 1, read: 1, cart: 2, plan: 2, order: 3, pay: 3 })[t.need] || 0;
+    return Math.min(v | 0, maxLv(t));
+  }
+  function setLevel(cid, sid, t, v) { var r = roles(); r[cid] = r[cid] || {}; r[cid][sid + '::' + t.name] = Math.min(v | 0, maxLv(t)); save(RK, r); }
+  // 這個角色現在能不能跑這個工具：{ ok, confirm, why }
+  function roleGate(cid, sid, t) {
+    var lv = level(cid, sid, t), need = t.need;
+    if (userOnly(t)) return { ok: false, why: '「' + t.name + '」只有你自己能用（登入、掃碼、喚醒、定時器這類），角色不能呼叫' };
+    if (lv <= 0) return { ok: false, why: '這個角色沒有「' + t.name + '」的權限（L0）' };
+    if (lv === 1 && need !== 'search' && need !== 'read') return { ok: false, why: 'L1 只能查資料，這個工具會改東西' };
+    if (lv === 2 && !(need === 'search' || need === 'read' || need === 'cart' || need === 'plan')) return { ok: false, why: 'L2 只能建立草稿，不能直接提交' };
+    return { ok: true, confirm: lv === 3 || sensitive(t) || moderate(t) };
+  }
+  // 每位角色「在聊天裡用工具」的總開關（預設開；資料卡可以關）：warmth.mcp.chat { off: { 角色 id: 1 } }
+  var CHK = 'warmth.mcp.chat';
+  function chatOn(cid) { var o = load(CHK, null); return !!cid && !(o && o.off && o.off[cid]); }
+  function setChatOn(cid, on) { var o = load(CHK, null) || {}; o.off = o.off || {}; if (on) delete o.off[cid]; else o.off[cid] = 1; save(CHK, o); }
+
+  /* ---------- 內建：「餘溫記憶」本機 MCP 服務 ----------
+     把餘溫自己的長期記憶（事件簿，頁內後端的 /api/characters/:id/memories，記憶館 os/memory.js 用的同一份）
+     包成三個工具：memory.search、memory.list、memory.add。不另外開資料庫。
+     搜尋的排序用 yw-mind.js 的 ywMind.rank（和聊天時想起相關的事同一套）。
+     不走「工具權限」那七項（那是給外部服務的），只看這裡的總開關和每位角色的等級（預設：查 L1、記 L2）。
+     「哪一位角色的記憶」由呼叫端給（聊天裡就是正在說話的那位）。
+     記憶來源：使用者在萬物互聯把某台外部 MCP Server 標成「記憶來源」（s.memSrc），聊天時也會去查它；
+     勾了「TA 記新記憶時也寫一份過去」（s.memWrite）的，memory.add 成功後同步寫一份。 */
+  var MEMK = 'warmth.mcp.mem', MEMID = 'warmth-memory';
+  var KINDS = ['event', 'fact', 'preference', 'promise'];
+  var MEMT = [
+    { name: 'memory.search', title: '翻記憶', desc: '在你和對方的長期記憶（事件簿）裡找相關的事：對方問「你還記得…嗎」、提到過去時用', need: 'read', ann: { readOnlyHint: true },
+      schema: { type: 'object', properties: { query: { type: 'string', description: '要找什麼，例如「生日」「上次吵架」' }, limit: { type: 'integer', description: '最多幾條（預設 5）' } }, required: ['query'] } },
+    { name: 'memory.list', title: '最近記下的事', desc: '列出最近記下的幾件事，新的在前', need: 'read', ann: { readOnlyHint: true },
+      schema: { type: 'object', properties: { limit: { type: 'integer', description: '幾條（預設 6，最多 20）' }, kind: { type: 'string', description: 'event 事件／fact 事實／preference 偏好／promise 約定' } } } },
+    { name: 'memory.add', title: '記下來', desc: '把對方說的一件值得記住的事寫進長期記憶：喜好、習慣、計畫、重要經歷、你們的約定。寒暄不用記', need: 'plan', ann: { readOnlyHint: false },
+      schema: { type: 'object', properties: { content: { type: 'string', description: '發生了什麼（平實地寫，一句話）' }, kind: { type: 'string', description: 'event／fact／preference／promise' }, importance: { type: 'integer', description: '1–5，預設 3' }, state: { type: 'string', description: '這件事現在的狀態（選填）' } }, required: ['content'] } }
+  ];
+  MEMT.forEach(function (t) { t.builtin = true; });
+  function memOn() { var o = load(MEMK, null); return !(o && o.on === false); }
+  function setMemOn(on) { save(MEMK, { on: !!on, at: Date.now() }); }
+  // 頁內後端：在外殼（top）上用 fetch 打 /api/…；從 iframe 呼叫也是交給 top
+  function api(path, opt) {
+    opt = opt || {};
+    var f = null; try { f = TOP.fetch ? TOP.fetch.bind(TOP) : null; } catch (e) { f = null; }
+    if (!f) f = window.fetch.bind(window);
+    var init = { method: opt.method || (opt.body !== undefined ? 'POST' : 'GET'), headers: { 'Content-Type': 'application/json' }, cache: 'no-store' };
+    if (opt.body !== undefined) init.body = JSON.stringify(opt.body);
+    return f(path, init).then(function (r) {
+      return r.text().then(function (t) {
+        var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+        if (!r.ok || !j) throw new Error((j && j.error) || (r.status === 404 ? '要從餘溫主畫面打開才讀得到記憶' : '讀不到記憶（HTTP ' + r.status + '）'));
+        return j;
+      });
+    }, function () { throw new Error('讀不到記憶'); });
+  }
+  function memLine(m) {
+    var d = new Date(Number(m.createdAt) || Date.now());
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(m.content || '').replace(/\s+/g, ' ').slice(0, 120) + (m.state ? '（現在：' + String(m.state).slice(0, 40) + '）' : '');
+  }
+  function memList(cid) {
+    return api('/api/characters/' + encodeURIComponent(cid) + '/memories').then(function (j) {
+      return ((j && j.memories) || []).filter(function (m) { return m && m.content && !m.retracted; });
+    });
+  }
+  function memOut(items, empty) {
+    var lines = items.map(function (m, i) { return (i + 1) + '. ' + memLine(m); });
+    return { ok: true, text: lines.length ? lines.join('\n') : empty, structured: { items: items.map(function (m) { return { id: m.id, content: m.content, state: m.state || '', kind: m.kind, importance: m.importance, at: m.createdAt }; }) } };
+  }
+  function memRun(name, args, cid) {
+    args = args && typeof args === 'object' ? args : {};
+    cid = cid || String(args.character_id || '');
+    if (!memOn()) return Promise.reject(new Error('「餘溫記憶」在萬物互聯裡關著'));
+    if (!cid) return Promise.reject(new Error('要指定是哪一位角色的記憶'));
+    if (name === 'memory.search') {
+      var q = String(args.query || args.q || '').trim().slice(0, 120), n = Math.max(1, Math.min(10, args.limit | 0 || 5));
+      if (!q) return Promise.reject(new Error('要給搜尋的字（query）'));
+      return memList(cid).then(function (all) {
+        var mind = null; try { mind = TOP.ywMind || window.ywMind || null; } catch (e) { mind = window.ywMind || null; }
+        var hit = mind && mind.rank ? mind.rank(all, q, { limit: n }) : all.filter(function (m) { return String(m.content + ' ' + (m.state || '')).indexOf(q) >= 0; }).slice(0, n);
+        return memOut(hit, '沒有找到和「' + q + '」有關的記憶');
+      });
+    }
+    if (name === 'memory.list') {
+      var k = KINDS.indexOf(String(args.kind || '')) >= 0 ? String(args.kind) : '', c = Math.max(1, Math.min(20, args.limit | 0 || 6));
+      return memList(cid).then(function (all) {
+        var a = all.filter(function (m) { return !k || m.kind === k; }).sort(function (x, y) { return (Number(y.createdAt) || 0) - (Number(x.createdAt) || 0); }).slice(0, c);
+        return memOut(a, '事件簿裡還沒有記下任何事');
+      });
+    }
+    if (name === 'memory.add') {
+      var content = String(args.content || args.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+      if (!content) return Promise.reject(new Error('沒有內容可以記'));
+      var body = { content: content, kind: KINDS.indexOf(String(args.kind || '')) >= 0 ? String(args.kind) : 'event', importance: Math.max(1, Math.min(5, args.importance | 0 || 3)), state: String(args.state || '').slice(0, 120), source: 'chat' };
+      return api('/api/characters/' + encodeURIComponent(cid) + '/memories', { body: body }).then(function (m) {
+        if (!m || m.id === 'mem_off') return { ok: false, text: '這位角色的長期記憶是關著的，沒有記下來（記憶館裡可以打開）' };
+        mirror(cid, content);
+        return { ok: true, text: '記下了：「' + content + '」', structured: { id: m.id, content: m.content } };
+      });
+    }
+    return Promise.reject(new Error('「餘溫記憶」沒有「' + name + '」這個工具'));
+  }
+
+  /* ---------- 外部的記憶來源 ---------- */
+  var SEARCHN = /(^|[_.\-])(search|query|recall|retrieve|find|lookup)([_.\-]|$)|search_memor|搜尋|搜索|查詢|回憶/i;
+  var ADDN = /(^|[_.\-])(add|save|store|remember|create|insert|write|upsert)([_.\-]|$)|add_memor|記住|記下|新增/i;
+  function memSources() { return servers().filter(function (s) { return s.on && s.memSrc && (s.tools || []).length && s.transport !== 'stdio' && s.transport !== 'sse'; }); }
+  function memTool(s, kind) {
+    var re = kind === 'add' ? ADDN : SEARCHN, ts = s.tools || [];
+    return ts.filter(function (t) { return re.test(t.name) && /memor|記憶|记忆|note|fact/i.test(t.name + ' ' + (t.desc || '')); })[0] || ts.filter(function (t) { return re.test(t.name); })[0] || null;
+  }
+  // 照工具自己的參數表，把「要找的字／要記的內容」和「這是哪個角色的」填進去
+  var QK = ['query', 'q', 'text', 'search', 'keyword', 'keywords', 'question', 'prompt', 'input'];
+  var CK = ['content', 'text', 'memory', 'messages', 'message', 'data', 'input', 'note'];
+  var UK = ['user_id', 'userId', 'agent_id', 'agentId', 'namespace', 'collection', 'tag', 'tags', 'session_id'];
+  function argsFill(t, kind, value, cid) {
+    var sc = (t && t.schema) || {}, pr = (sc.properties && typeof sc.properties === 'object') ? sc.properties : {}, req = Array.isArray(sc.required) ? sc.required : [], out = {};
+    var keys = Object.keys(pr), main = (kind === 'add' ? CK : QK).filter(function (k) { return k in pr; })[0];
+    if (!main) main = req.filter(function (k) { return !pr[k] || !pr[k].type || pr[k].type === 'string'; })[0] || keys[0] || (kind === 'add' ? 'content' : 'query');
+    out[main] = main === 'messages' ? [{ role: 'user', content: value }] : (pr[main] && pr[main].type === 'array') ? [value] : value;
+    UK.forEach(function (k) { if (k in pr && !(k in out)) out[k] = (pr[k] && pr[k].type === 'array') ? ['warmth_' + cid] : 'warmth_' + cid; });
+    if (kind !== 'add') ['limit', 'top_k', 'topK', 'k', 'n'].forEach(function (k) { if (k in pr && !(k in out)) out[k] = 5; });
+    return out;
+  }
+  // 從外部記憶的回應裡挑出一條一條的記憶（JSON 陣列、{ results: [...] }、或一行一條的文字都認得）
+  function hitsOf(r) {
+    var raw = r && (r.structured || null), txt = String((r && r.text) || '').trim(), out = [];
+    if (!raw && /^[\[{]/.test(txt)) { try { raw = JSON.parse(txt); } catch (e) { raw = null; } }
+    var arr = Array.isArray(raw) ? raw : raw && (raw.results || raw.memories || raw.items || raw.data || raw.hits);
+    if (Array.isArray(arr)) arr.forEach(function (x) { var v = typeof x === 'string' ? x : x && (x.memory || x.content || x.text || x.value || x.fact || x.note); if (v) out.push(String(v)); });
+    else if (txt) txt.split(/\n+/).forEach(function (l) { l = l.replace(/^\s*(?:[-*・•]|\d+[.、)])\s*/, '').trim(); if (l.length > 1) out.push(l); });
+    return out.map(function (s) { return s.replace(/\s+/g, ' ').slice(0, 160); }).filter(function (s, i, a) { return s && a.indexOf(s) === i; }).slice(0, 6);
+  }
+  function memSearchExt(cid, query) {
+    var list = memSources();
+    return Promise.all(list.map(function (s) {
+      var t = memTool(s, 'search');
+      if (!t) return { sid: s.id, sname: s.name || 'MCP', hits: [], err: '找不到搜尋類的工具' };
+      return callVia(s, t.name, argsFill(t, 'search', query, cid), { ms: 12000 }).then(function (r) {
+        log({ kind: 'call', sid: s.id, tool: t.name, need: 'read', ok: r.ok, note: '記憶來源：' + hitsOf(r).length + ' 條' });
+        return { sid: s.id, sname: s.name || 'MCP', hits: r.ok ? hitsOf(r) : [], err: r.ok ? '' : String(r.text || '').slice(0, 80) };
+      }, function (e) { return { sid: s.id, sname: s.name || 'MCP', hits: [], err: (e && e.message) || '連不上' }; });
+    }));
+  }
+  function mirror(cid, content) {
+    servers().filter(function (s) { return s.on && s.memSrc && s.memWrite; }).forEach(function (s) {
+      var t = memTool(s, 'add'); if (!t) return;
+      callVia(s, t.name, argsFill(t, 'add', content, cid), { ms: 12000 }).then(function (r) {
+        log({ kind: 'call', sid: s.id, tool: t.name, need: 'cart', ok: r.ok, note: '同步寫入記憶來源' });
+      }, function (e) { log({ kind: 'call', sid: s.id, tool: t.name, need: 'cart', ok: false, note: '同步寫入失敗：' + ((e && e.message) || '') }); });
+    });
+  }
+  var MEM = {
+    id: MEMID, name: '餘溫記憶', desc: '餘溫自己的長期記憶（事件簿、記憶館），包成本機 MCP 服務', tools: MEMT,
+    on: memOn, setOn: setMemOn, run: memRun,
+    sources: memSources, searchExt: memSearchExt, toolOf: memTool
+  };
+
   window.WMCP = {
     PERMS: PERMS, ALWAYS: ALWAYS, STATES: ST, PROTO: PROTO,
     ready: ready, relay: fn,
-    connect: connect, list: list, call: call, run: run, rpc: rpc,
+    connect: connect, list: list, call: call, run: run, rpc: rpc, callVia: callVia, direct: directRpc,
     servers: servers, server: server, putServer: putServer, delServer: delServer, tools: tools,
     perms: perms, setPerm: setPerm, gate: gate, needOf: needOf,
     userOnly: userOnly, moderate: moderate, fixedArgs: fixedArgs, argsFor: argsFor, targets: targets,
     tasks: tasks, task: task, upTask: upTask, clearTasks: clearTasks,
-    log: log, logs: logs, clearLogs: clearLogs
+    log: log, logs: logs, clearLogs: clearLogs,
+    role: { LEVELS: LV, DEL: DEL, level: level, setLevel: setLevel, gate: roleGate, sensitive: sensitive, maxLv: maxLv, roles: roles },
+    chatOn: chatOn, setChatOn: setChatOn,
+    MEM: MEM
   };
 })();

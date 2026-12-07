@@ -478,3 +478,12 @@
 @media (prefers-reduced-motion: reduce) {
   #cnroot *, #cnroot *::before, #cnroot *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
+
+/* 記憶來源（MCP Server 表單的勾選、卡片上的標記）與內建的「餘溫記憶」 */
+.cn-form .cn-ck { display: flex; align-items: flex-start; gap: 12px; margin-top: 14px; padding: 12px 14px; border-radius: var(--wk-r-sm); background: var(--wk-well); box-shadow: var(--wk-inset); cursor: pointer; }
+.cn-form .cn-ck input { flex: none; width: 22px; height: 22px; min-height: 22px; margin: 1px 0 0; padding: 0; border-radius: 6px; -webkit-appearance: auto; appearance: auto; accent-color: var(--wk-acc); box-shadow: none; background: none; }
+.cn-form .cn-ck span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cn-form .cn-ck b { font-size: 14px; font-weight: 600; color: var(--wk-ink); }
+.cn-form .cn-ck small { font-size: 12.5px; line-height: 1.6; color: var(--wk-ink-2); }
+.cn-mcp .cn-memsrc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: var(--wk-ink-2); }
+.cn-mcp > .cn-p { margin-top: 10px; font-size: 13px; }

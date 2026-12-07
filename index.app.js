@@ -29898,6 +29898,15 @@ async function ZSA(e, A, t) {
     }
     return;
   }
+  if (t.type === "mcp_tool") {
+    // 萬物互聯（os/mcp-agent.js）：TA 在聊天裡用了 MCP 工具（含內建的「餘溫記憶」）。聊天裡留一則系統小字（結果、錯誤、被擋下、你沒答應），
+    // 結果摘要當導演提示交給 TA 接著回（不存成訊息、不當成使用者說的話）；只有小字沒有 text 時，TA 不會被叫起來
+    const mC = i.type === "direct" ? zA(e.db, i.members[0]) : null, mS = String(t.system ?? "").replace(/\s+/g, " ").trim().slice(0, 200), mT = String(t.text ?? "").trim().slice(0, 4e3);
+    if (!mC || !mS && !mT) return;
+    mS && Et(e, { conversationId: A, sender: "system", kind: "system", content: mS });
+    mT && Ul(e, { conv: i, character: mC, directorNote: `（導演提示）${mT}` }).catch((er) => console.error("[mcp]", er));
+    return;
+  }
   if (t.type === "checkin") {
     const cC2 = i.type === "direct" ? zA(e.db, i.members[0]) : null;
     if (!cC2) return;
@@ -35337,7 +35346,7 @@ function oGA(e, A = {}) {
     }
   }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C) => jFA(I, C) + RvA(I, C) + YvA(I, C) + oyA(I, C) + (() => {
     try {
-      return (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）
+      return (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWMcpAgent?.note?.(C) || "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）
     } catch {
       return "";
     }
@@ -38431,7 +38440,7 @@ function zUA(e) {
   }), i.post("/api/characters/:id/memories", async (c) => {
     const E = await c.req.json();
     try {
-      return c.json($s(A, c.req.param("id"), { ...E, source: "user" }));
+      return c.json($s(A, c.req.param("id"), { ...E, source: E.source === "chat" ? "chat" : "user" }));   // source:"chat"：TA 在聊天裡用「餘溫記憶」memory.add 記的（os/mcp.js），照「從對話記下」算、也照長期記憶開關
     } catch (d) {
       if (d instanceof ZE) return c.json({ error: d.message }, 400);
       throw d;

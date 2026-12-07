@@ -12,6 +12,8 @@
   if (W.loadScript) W.loadScript('snoop-chat.js');
   // 角色代購（資料卡的「讓 TA 幫我代購」「TA 的驚喜代購」開關）：os/shop-chat.js
   if (W.loadScript) W.loadScript('shop-chat.js');
+  // 萬物互聯（資料卡的「讓 TA 用萬物互聯的工具」開關、「TA 能用的工具」→ Connect.html#roles/角色）：os/mcp-chat.js
+  if (W.loadScript) W.loadScript('mcp-chat.js');
 
   W.adapt('Main', function (inst) {
     if (!inst || typeof inst.renderVals !== 'function' || inst.__charp) return;
