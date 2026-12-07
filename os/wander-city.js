@@ -2466,6 +2466,18 @@
       pbeam(x - nx * hw * 1.42, y + H + 0.62 * s, z - nz * hw * 1.42, x + nx * hw * 1.42, y + H + 0.62 * s, z + nz * hw * 1.42, t * 0.55, [56, 54, 54]);
       pbeam(x - nx * hw * 1.12, y + H * 0.8, z - nz * hw * 1.12, x + nx * hw * 1.12, y + H * 0.8, z + nz * hw * 1.12, t * 0.7, c);
     }
+    /* 跨在路上的門：鳥居（寬、高自己給），或中華街那種牌樓（兩根柱子、匾、兩層小屋頂）。ax＝路的走向 */
+    function streetGate(g) {
+      var alongX = g.ax === 'x', nx = alongX ? 0 : 1, nz = alongX ? 1 : 0, x = g.at[0], z = g.at[1], hw = (g.w || 9) / 2, H = g.h || 7, t, c, wl = wp(x - nx * hw, z - nz * hw), wr = wp(x + nx * hw, z + nz * hw);
+      function bar(k, y, th, col) { pbeam(x - nx * hw * k, y, z - nz * hw * k, x + nx * hw * k, y, z + nz * hw * k, th, col); }
+      function slab(k, y0, y1, col, dp) { pbox(alongX ? x - dp : x - hw * k, alongX ? z - hw * k : z - dp, alongX ? x + dp : x + hw * k, alongX ? z + hw * k : z + dp, y0, y1, { c: col, cr: col, noMap: true }); }
+      if ((g.kind || g.t) !== 'pailou') { c = g.c || [206, 70, 52]; t = g.tk || Math.max(0.5, H * 0.075); pole(wl[0], wl[1], 0.15, H, t * 0.5, c); pole(wr[0], wr[1], 0.15, H, t * 0.5, c); bar(1.3, H + 0.1, t * 1.05, c); bar(1.36, H + 0.1 + t * 0.9, t * 0.55, [56, 54, 54]); bar(1.1, H * 0.8, t * 0.7, c); return; }
+      c = g.c || [206, 60, 50]; var rc = g.rc || [222, 170, 60];
+      pole(wl[0], wl[1], 0.15, H, 0.36, c); pole(wr[0], wr[1], 0.15, H, 0.36, c);
+      bar(1.08, H - 0.5, 0.8, c); bar(0.72, H - 1.7, 1.2, g.pc || [44, 76, 140]); bar(1.0, H - 2.7, 0.5, [70, 150, 110]);
+      slab(1.34, H + 0.1, H + 0.5, rc, 1.3); bar(0.5, H + 0.9, 0.9, c); slab(0.66, H + 1.3, H + 1.7, rc, 1.1); bar(0.7, H + 1.95, 0.3, [70, 150, 110]);
+      pglow(x, z, H - 1.7, [255, 150, 100], 4.5, 6);
+    }
     function pglowW(x, z, y, color, size, cl) { glows.push(x, y, z, color[0], color[1], color[2], size, cl || 3); }
     /* 石拱橋（平面座標，橋面是平的、人照走；兩側的欄板做成中間高的弧形，遠看是一座拱橋）。ax＝橋的走向 */
     function pbridge(cx, cz, len, w, ax, arc) {
@@ -2649,7 +2661,15 @@
         ramp: function (it) { var q = it.q; pramp(q[0], q[1], q[2], q[3], it.ya, it.yb, colOf(it.c, PALC.marbleTop)); },
         map: function (it) { var q = it.q; mapBox(q[0], q[1], q[2], q[3], it.top, it.y0); },
         glow: function (it) { pglow(it.at[0], it.at[1], it.y || 3, it.c || [246, 206, 150], it.size || 4, it.cl || 6); },
-        tree: function (it) { ptree(it.at[0], it.at[1], it.h || 7, it.r || 2.5, it.kind); },
+        tree: function (it) { if (it.y != null) { var n0 = DBG ? DBG.trees.length : 0; htree(it.at[0], it.at[1], it.y === 'g' ? gy(it.at[0], it.at[1]) : it.y, it.h || 7, it.r || 2.5, it.kind); if (DBG && it.y !== 'g') DBG.trees.length = n0; } else ptree(it.at[0], it.at[1], it.h || 7, it.r || 2.5, it.kind); },   // y＝種在平台或屋頂上（離地的高度）
+        gate: function (it) { streetGate(it); },
+        ropeway: function (it) {   // 纜車：兩條鋼索、幾個吊廂、幾根支柱（只是擺著，不會動）。a、b＝[x, y, z]；gy＝支柱腳下的地面高度（給城外的山用）
+          var A = it.a, Bq = it.b, dx = Bq[0] - A[0], dz = Bq[2] - A[2], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, c = colOf(it.c, [226, 80, 62]), n = it.n || 4, k, sd;
+          for (sd = -1; sd <= 1; sd += 2) pbeam(A[0] - uz * 1.3 * sd, A[1], A[2] + ux * 1.3 * sd, Bq[0] - uz * 1.3 * sd, Bq[1], Bq[2] + ux * 1.3 * sd, it.tk || 0.14, [70, 72, 78]);
+          for (k = 0; k < n; k++) { var t = (k + 0.5) / n, s2 = k % 2 ? 1 : -1, x = A[0] + dx * t - uz * 1.3 * s2, zz = A[2] + dz * t + ux * 1.3 * s2, y = A[1] + (Bq[1] - A[1]) * t, cc = k % 3 === 0 ? [240, 240, 236] : c;
+            var cs = it.cs || 1; pbox(x - cs, zz - cs, x + cs, zz + cs, y - 1.2 - cs * 2.2, y - 1.2, { c: cc, cr: [70, 72, 78], noMap: true }); pbeam(x, y, zz, x, y - 1.2, zz, 0.1, [70, 72, 78]); if (it.lit) pglow(x, zz, y - 2.3, [255, 236, 200], 2.4, 6); }
+          var np = it.pylons == null ? Math.max(0, Math.round(L / 90) - 1) : it.pylons;
+          for (k = 1; k <= np; k++) { var t2 = k / (np + 1), px = A[0] + dx * t2, pz = A[2] + dz * t2, py = A[1] + (Bq[1] - A[1]) * t2, w = wp(px, pz), g0 = it.gy ? it.gy(px, pz) : gy(px, pz); pole(w[0], w[1], 0.15 + g0, py, 0.3, [200, 204, 208]); pbeam(px - uz * 1.8, py, pz + ux * 1.8, px + uz * 1.8, py, pz - ux * 1.8, 0.3, [200, 204, 208]); } },
         row: function (it) { var A = it.a, B = it.b, L = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.max(1, Math.round(L / (it.gap || 9))); for (var k = 0; k <= n; k++) { var x = A[0] + (B[0] - A[0]) * k / n, zz = A[1] + (B[1] - A[1]) * k / n; if (it.lamp) plamp(x, zz, 4.4, 1); else if (it.bench) pbox(x - (it.bx ? 0.3 : 0.9), zz - (it.bx ? 0.9 : 0.3), x + (it.bx ? 0.3 : 0.9), zz + (it.bx ? 0.9 : 0.3), 0.18, 0.64, { c: [132, 104, 78], noMap: true }); else if (it.planter) { pbox(x - 1.3, zz - 1.3, x + 1.3, zz + 1.3, 0.15, 0.75, { c: [204, 200, 192], noMap: true }); pbox(x - 1.1, zz - 1.1, x + 1.1, zz + 1.1, 0.75, 1.25, { c: it.fc || [120, 160, 112], noMap: true }); } else if (it.vend) { var vc = [[236, 236, 232], [206, 70, 58], [70, 110, 170]][k % 3]; pbox(x - (it.bx ? 0.36 : 0.52), zz - (it.bx ? 0.52 : 0.36), x + (it.bx ? 0.36 : 0.52), zz + (it.bx ? 0.52 : 0.36), 0.15, 1.95, { c: vc, noMap: true }); pglow(x, zz, 1.3, [236, 244, 255], 2.4, 3); } else if (it.lantern) { plathe(x, zz, [[0.32, 0.15], [0.2, 0.5], [0.2, 1.1], [0.42, 1.2], [0.36, 1.6], [0.5, 1.7], [0.05, 2.05]], 6, { c: [176, 176, 170], noMap: true }); pglow(x, zz, 1.4, [246, 200, 140], 1.6, 6); } else ptree(x, zz, it.h || 7.5, it.r || 2.6, it.kind); } },
         lotus: function (it) { if (ICE) return; pdisc(it.at[0], it.at[1], it.r, it.rz || it.r, 0.215, [118, 158, 112], null, 14); if (DET > 0.5) for (var k = 0; k < 7; k++) { var a = k * 0.9, d = it.r * (0.2 + (k % 3) * 0.24); pbox(it.at[0] + Math.cos(a) * d - 0.3, it.at[1] + Math.sin(a) * d - 0.3, it.at[0] + Math.cos(a) * d + 0.3, it.at[1] + Math.sin(a) * d + 0.3, 0.22, 0.8, { c: [232, 170, 182], noMap: true }); } },
         wheel: function (it) {   // 摩天輪：ax＝輪面沿著 x 或 z；一圈輪框、輻條、吊艙，兩邊各一組 A 字腳
@@ -2922,11 +2942,16 @@
     /* 路邊的東西（細節）：停在路邊的車、紅綠燈、公車亭、一排共享單車、步行街的花箱。
        全部用自己的亂數（位置算出來的），不佔用上面行道樹那一串，所以關掉細節時樹的位置不變 */
     if (DET > 0) (function furniture() {
-      (def.arcades || []).forEach(function (it) {   // 步行街上的拱廊骨架（def.arcades：[{ a, b, w, y, c }]）
+      (def.gates || []).forEach(streetGate);   // 街上的鳥居、牌樓（def.gates：[{ t: 'torii'|'pailou', at, ax, w, h, c }]）
+      (def.arcades || []).forEach(function (it) {   // 步行街上的拱廊骨架（def.arcades：[{ a, b, w, y, c, fest }]）；fest＝'summer' 之類：那個季節掛彩色的吊飾
         var A = it.a, Bq = it.b, L = Math.hypot(Bq[0] - A[0], Bq[1] - A[1]), ux = (Bq[0] - A[0]) / L, uz = (Bq[1] - A[1]) / L, hw = (it.w || 10) / 2, y = it.y || 8.5, c = it.c || [226, 228, 230], k, n = Math.max(1, Math.round(L / 10));
         for (k = 0; k <= n; k++) { var x = A[0] + (Bq[0] - A[0]) * k / n, zz = A[1] + (Bq[1] - A[1]) * k / n, lx = x - uz * hw, lz = zz + ux * hw, rx = x + uz * hw, rz = zz - ux * hw, wl = wp(lx, lz), wr = wp(rx, rz);
           pole(wl[0], wl[1], 0.15, y, 0.14, c); pole(wr[0], wr[1], 0.15, y, 0.14, c); pbeam(lx, y, lz, x, y + 1.7, zz, 0.3, c); pbeam(x, y + 1.7, zz, rx, y, rz, 0.3, c);
-          if (k % 2 === 0) pglow(x, zz, y - 0.4, [250, 236, 200], 4.5, 6); if (k % 3 === 1) { pbox(x - 0.2, zz - 0.2, x + 0.2, zz + 0.2, y - 1.6, y - 0.7, { c: k % 2 ? [226, 80, 62] : [240, 232, 210], noMap: true }); } }
+          if (k % 2 === 0) pglow(x, zz, y - 0.4, [250, 236, 200], 4.5, 6); if (k % 3 === 1) { pbox(x - 0.2, zz - 0.2, x + 0.2, zz + 0.2, y - 1.6, y - 0.7, { c: k % 2 ? [226, 80, 62] : [240, 232, 210], noMap: true }); }
+          if (it.fest && it.fest.indexOf(SEAN) >= 0 && k % 2 === 1) [-0.5, 0, 0.5].forEach(function (sd, si) {   // 一顆彩球底下垂著幾條長長的紙穗
+            var FC = [[236, 96, 110], [250, 200, 80], [110, 190, 220], [150, 200, 120], [200, 140, 220]], cx = x - uz * hw * sd, cz = zz + ux * hw * sd, col = FC[(k + si) % 5], j;
+            pbox(cx - 0.45, cz - 0.45, cx + 0.45, cz + 0.45, y - 1.5, y - 0.6, { c: col, cr: col, noMap: true });
+            for (j = 0; j < 4; j++) pbeam(cx + (j % 2 ? 0.26 : -0.26), y - 1.5, cz + (j < 2 ? 0.26 : -0.26), cx + (j % 2 ? 0.26 : -0.26), y - 4.7, cz + (j < 2 ? 0.26 : -0.26), 0.16, FC[(k + si + j) % 5]); }); }
         pbeam(A[0], y + 1.7, A[1], Bq[0], y + 1.7, Bq[1], 0.3, c); pbeam(A[0] - uz * hw, y, A[1] + ux * hw, Bq[0] - uz * hw, y, Bq[1] + ux * hw, 0.3, c); pbeam(A[0] + uz * hw, y, A[1] - ux * hw, Bq[0] + uz * hw, y, Bq[1] - ux * hw, 0.3, c);
       });
       var CARC = [[228, 228, 224], [202, 205, 208], [78, 82, 90], [152, 160, 170], [178, 162, 152], [112, 130, 142], [216, 210, 198], [150, 60, 58]], BIKE = [[226, 196, 92], [110, 168, 196], [120, 184, 150]];
