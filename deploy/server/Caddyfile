@@ -1,0 +1,84 @@
+# 餘溫自架版：一個網址分三條路（Tailscale Funnel → 本機 127.0.0.1:8080 → 這個 Caddy）
+#
+#   /sb/...     自架 Supabase（登入、資料庫 API、即時連線、檔案、Edge Functions）
+#   /music/...  網易雲音樂伺服器（ncm_web）
+#   其他        網站本身（倉庫 main 分支的檔案）
+#
+# HTTPS 由 Tailscale Funnel 處理（它幫忙拿 *.ts.net 的憑證），所以這裡只聽 http。
+# 這個檔案由 install.sh／update.sh 掛進容器，改完執行 sudo warmth restart 生效。
+{
+	admin off
+	auto_https off
+	servers {
+		# Funnel 在本機轉進來；容器內看到的是 docker 的內部位址
+		trusted_proxies static 127.0.0.1/32 ::1/128 172.16.0.0/12 192.168.0.0/16 10.0.0.0/8
+	}
+}
+
+:8080 {
+	encode zstd gzip
+
+	# ---------- 自架 Supabase：只放行網站用得到的六種 API，其他（後台 Studio、/pg 管理介面）一律不開 ----------
+	@supabase path /sb/auth/v1/* /sb/rest/v1/* /sb/realtime/v1/* /sb/storage/v1/* /sb/functions/v1/* /sb/graphql/v1 /sb/graphql/v1/*
+	handle @supabase {
+		uri strip_prefix /sb
+		reverse_proxy api-gw:8000 {
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {host}
+			# 聊天的打字機效果（串流回應）要一邊收一邊送
+			flush_interval -1
+			transport http {
+				read_timeout 420s
+				write_timeout 420s
+			}
+		}
+	}
+	handle /sb/* {
+		respond "Not found" 404
+	}
+
+	# ---------- 音樂伺服器 ----------
+	handle_path /music/* {
+		# 同一個網址打開的網頁送 GET 時，瀏覽器不會帶 Origin；音樂伺服器只回應帶了白名單 Origin 的請求，所以這裡補上
+		@sameorigin {
+			header Sec-Fetch-Site same-origin
+			not header Origin *
+		}
+		request_header @sameorigin Origin {$WARMTH_ORIGIN}
+		reverse_proxy ncm:10000
+	}
+
+	# ---------- 伺服器專用設定（install.sh 產生）：前端改連自架後端、音樂改連 /music ----------
+	# github.io 上的網站讀的是倉庫裡原本的檔案，照舊連雲端，不受影響。
+	@serverconf path /yowen-auth-config.js /ncm_web/public-config.js
+	handle @serverconf {
+		root * /srv/config
+		header Cache-Control "no-cache"
+		file_server
+	}
+
+	# ---------- 網站本身 ----------
+	handle {
+		# 不給看的：git 資料、點開頭的檔案、伺服器部署資料夾
+		@private path /.* /*/.* /deploy/server/*
+		respond @private "Not found" 404
+
+		root * /srv/site
+		@nocache path / *.html /sw.js /manifest.webmanifest /yowen-auth-config.js
+		header @nocache Cache-Control "no-cache"
+		try_files {path} {path}/ {path}/index.html
+		file_server
+	}
+
+	handle_errors 404 {
+		root * /srv/site
+		rewrite * /404.html
+		file_server
+	}
+}
+
+# 只給內部用（不對外）：Supabase Auth 寄信用的範本（{{ .Token }} 六位數驗證碼）
+:8081 {
+	root * /srv/mail
+	file_server
+}
