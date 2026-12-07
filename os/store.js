@@ -48,7 +48,8 @@
       { id: 'furniture', name: '3D 家具套裝', en: 'FURNITURE', preview: '3D 互動預覽', tiers: [[6, '小型家具套裝'], [12, '標準家具套裝'], [18, '完整房間家具'], [28, '大型主題家具及互動動畫']] },
       { id: 'board', name: '大型桌遊地圖', en: 'BOARD WORLD', preview: '地圖預覽', tiers: [[12, '標準主題地圖'], [18, '特殊事件地圖'], [22, '大型互動地圖'], [28, '完整世界地圖及專屬玩法']] },
       { id: 'brush', name: '繪畫筆刷', en: 'BRUSH STUDIO', preview: '試用 24 小時', tiers: [[6, '基礎材質筆刷'], [8, '進階仿真筆刷'], [10, '特殊效果筆刷'], [12, '高精度複合材質筆刷']] },
-      { id: 'motion', name: '動畫素材包', en: 'MOTION STUDIO', preview: '素材展示', tiers: [[30, '粒子特效、動作模板、骨骼預設、轉場動畫、攝影機運鏡、物理參數預設']] }
+      { id: 'motion', name: '動畫素材包', en: 'MOTION STUDIO', preview: '素材展示', tiers: [[30, '粒子特效、動作模板、骨骼預設、轉場動畫、攝影機運鏡、物理參數預設']] },
+      { id: 'app', name: 'App 買斷', en: 'APPS', preview: '免費試讀', tiers: [[58, '語伴學院（內測價；首發 ¥68、正式 ¥88）']] }
     ],
     items: [
       { sku: 'desk-dawn', cat: 'desk', name: '晨霧桌面', en: 'Dawn Mist', price: 6, desc: '基礎桌面主題' },
@@ -67,7 +68,8 @@
       { sku: 'brush-butter', cat: 'brush', name: '奶油水彩', en: 'Butter Watercolor', price: 8, desc: '柔和混色・濕邊擴散・紙張紋理' },
       { sku: 'brush-glow', cat: 'brush', name: '星塵光筆', en: 'Stardust', price: 10, desc: '特殊效果筆刷' },
       { sku: 'brush-oil', cat: 'brush', name: '厚塗油彩', en: 'Impasto', price: 12, desc: '高精度複合材質筆刷' },
-      { sku: 'motion-basic', cat: 'motion', name: '動畫工作室素材包', en: 'Motion Kit', price: 30, desc: '粒子、動作模板、骨骼預設、轉場、運鏡、物理參數' }
+      { sku: 'motion-basic', cat: 'motion', name: '動畫工作室素材包', en: 'Motion Kit', price: 30, desc: '粒子、動作模板、骨骼預設、轉場、運鏡、物理參數' },
+      { sku: 'academy-full', cat: 'app', name: '語伴學院', en: 'Language Academy', price: 58, desc: '日文、韓文首批題庫・永久買斷（內測價）' }
     ]
   };
   // 聊天主題（os/wx-themes.js 的 24 套）與聊天背景：2026-12 起全部免費，不在商城賣，「主題」分類只放一個免費主題的展示＋去套用的按鈕。
@@ -246,7 +248,7 @@
   }
 
   // ---------- 素材 ----------
-  var CATS = [['all', '全部'], ['theme', '主題'], ['furniture', '家具'], ['board', '桌遊'], ['brush', '筆刷'], ['motion', '動畫']];
+  var CATS = [['all', '全部'], ['theme', '主題'], ['furniture', '家具'], ['board', '桌遊'], ['brush', '筆刷'], ['motion', '動畫'], ['app', 'App']];
   function inCat(it) { return S.cat === 'all' || it.cat === S.cat || (S.cat === 'theme' && it.cat === 'desk'); }
   function renderShop() {
     var list = DATA.items.filter(inCat);
@@ -292,7 +294,8 @@
     'furniture-tea': ['#2B1E16', '#6B4A33', '#F1DFC6', '#C89B6D'], 'furniture-study': ['#14202A', '#35505E', '#E2D8C3', '#8AA6A0'], 'furniture-snow': ['#1A2638', '#4E6A8C', '#F4FAFF', '#BFD9F2'], 'furniture-rose': ['#14060C', '#4A0F22', '#E9C9A8', '#B3243F'],
     'board-harbor': ['#0E2233', '#2C6E8C', '#F2E2C4', '#6FB4FF'], 'board-festival': ['#1C0A16', '#6B1F3A', '#FFD98A', '#FF8F6B'], 'board-sky': ['#14203C', '#6F8FD8', '#FFFFFF', '#A8E0FF'], 'board-world': ['#050914', '#1B2550', '#7CF5FF', '#FF6FD8'],
     'brush-pastel': ['#F3ECE4', '#E3D3E8', '#9FB8E0', '#F0A9B8'], 'brush-butter': ['#F6EFE2', '#EBD9B8', '#F2A7A0', '#9FC7E8'], 'brush-glow': ['#0A0F24', '#1E2A5A', '#FFE9A8', '#B9A5FF'], 'brush-oil': ['#2A1A12', '#6B3A1E', '#E8B04B', '#C2462C'],
-    'motion-basic': ['#080B18', '#1E2350', '#AEC8F5', '#FF9FC4']
+    'motion-basic': ['#080B18', '#1E2350', '#AEC8F5', '#FF9FC4'],
+    'academy-full': ['#2B1820', '#8C4A5E', '#FFF1E6', '#F6B8C8']
   };
   function themeOf(it) { var X = window.WXT; return it && it.cat === 'chat' && X ? X.get(String(it.sku).replace(/^chat-/, '')) : null; }
   function art(it, big) {
@@ -313,6 +316,7 @@
   var stopPv = null;
   function openItem(sku) {
     var it = item(sku); if (!it) return;
+    if (it.cat === 'app') { openApp(it); return; }
     var c = catOf(it.cat), trying = window.WarmthTrial ? window.WarmthTrial.until(sku) : 0, owned = !!S.owned[sku], bid = sku.replace('brush-', '');
     var bar = { chat: themeOf(it) ? [['chat', '聊天室'], ['head', '頭圖'], ['replay', '播放訊息動畫']] : [['day', '白天'], ['night', '夜晚'], ['replay', '播放訊息動畫']], desk: [['tap', '點圖示'], ['dock', 'Dock 動畫']], furniture: [['m0', '原色'], ['m1', '胡桃木'], ['m2', '霧白']], board: [['spin', '環繞'], ['event', '事件格']], brush: [['clear', '清空畫布'], ['paper', '換紙']], motion: [['p', '粒子'], ['t', '轉場'], ['c', '運鏡']] }[it.cat] || [];
     openSheet('<div class="st-grab"></div><h2>' + esc(it.name) + '</h2><p class="sub">' + esc(c ? c.name + ' · ' : '') + esc(it.desc) + '</p>' +
@@ -328,6 +332,19 @@
       (it.cat === 'brush' ? '<p class="st-note">試用 24 小時：會員免廣告直接試用；已確認成年的人看一支自願的廣告；還沒確認成年的不放廣告，每天可以免費試用一次。到期只會鎖回筆刷，畫好的作品不受影響；不會自動扣款。</p>' : '') +
       (it.cat === 'chat' ? '' : '<p class="st-note">預覽是示意，素材套用到桌面、3D 房間的功能會跟著素材上架。</p>'), it.name);
     mountPreview(it);
+  }
+  // App 買斷（目前只有語伴學院）：照實際有的內容寫，不寫企劃書的目標數字
+  function openApp(it) {
+    var owned = !!S.owned[it.sku];
+    openSheet('<div class="st-grab"></div><h2>' + esc(it.name) + '</h2><p class="sub">' + esc(it.en || '') + ' · 永久買斷</p>' +
+      '<div class="st-kv app"><span>價格</span><b>¥' + it.price + ' · ' + coins(it.price) + ' 虹幣（內測價；首發 ¥68、正式 ¥88，已買的不用補差價）</b></div>' +
+      '<div class="st-kv app"><span>日文</span><b>300 個單字、799 題：假名發音、詞彙讀音、N5～N1 文法與閱讀、敬語與方言等專門課程</b></div>' +
+      '<div class="st-kv app"><span>韓文</span><b>576 個單字、1,298 題、58 個文法點：字母與音變、1～6 級詞彙與文法、閱讀、情境對話、寫作題</b></div>' +
+      '<div class="st-kv app"><span>功能</span><b>學習地圖、單字卡與間隔複習、錯題本、程度測驗、5 種學習遊戲、學習報告、AI 私人老師與寫作批改</b></div>' +
+      '<div class="st-kv app"><span>試讀</span><b>每種語言的入門和第一個等級免費，英文、中文、廣東話、法文、德文、西班牙文有試讀單字</b></div>' +
+      '<p class="st-note">教材是餘溫自編的首批草稿，結構檢查過，還沒有經過母語教師逐題審校；不是官方檢定題庫。發音用裝置語音，不是真人錄音。AI 老師與寫作批改每次用你的 AI 額度（跟聊天一樣算）。其他語言之後陸續開放、包含在買斷內，還在製作中，不保證時程。</p>' +
+      '<div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="st-btn" style="margin:0" data-s="academy">免費試讀</button>' +
+        (owned ? '<button type="button" class="st-btn pri" style="margin:0" data-s="academy">已擁有 · 打開</button>' : '<button type="button" class="st-btn pri" style="margin:0" data-s="buy" data-kind="item" data-sku="' + it.sku + '">購買 ¥' + it.price + '</button>') + '</div>', it.name);
   }
   function mountPreview(it) {
     if (stopPv) { stopPv(); stopPv = null; }
@@ -1175,6 +1192,7 @@
     else if (a === 'pay') pay(b);
     else if (a === 'claim') claim(b.getAttribute('data-v'), b);
     else if (a === 'paint') { closeSheet(); W.go('Paint.html#brush=' + b.getAttribute('data-b')); }
+    else if (a === 'academy') { closeSheet(); W.go('Academy.html'); }
     else if (a === 'feedback') W.go('Feedback.html#pay');
     else if (a === 'creator') W.go('Creator.html#rules');
     else if (a === 'pack') { S.pack = b.getAttribute('data-sku'); Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); var bb = view.querySelector('[data-s="buy"][data-kind="coins"]'); if (bb) { bb.setAttribute('data-sku', S.pack); bb.textContent = buyLabel(); } }

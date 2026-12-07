@@ -1,0 +1,669 @@
+/* 語伴學院 WARMTH LANGUAGE ACADEMY（os/Academy.html）
+ *
+ * 教材：每種語言一份 JSON（os/academy/<語言>.json，tools/academy/convert.py 從教材原始檔轉出來），用到才下載，不塞進 JS。
+ *   目前有完整題庫的：日文（餘溫日語資料庫 v0.1）、韓文（餘溫韓語教材 首批）。其他語言用 academy-data.js 的試讀單字，並列出開放順序。
+ * 每種語言的進度各自分開（localStorage「warmth.academy.v1」的 L[語言]）：單字掌握與間隔複習、做過的題、錯題本、程度測驗、寫作、遊戲。
+ * 間隔複習：1、3、7、14、30、60 天；「不認識」從頭來、「有點印象」退一格、「已掌握」進一格。不強制每天完成。
+ * 試讀：每種語言的「入門」和第一個等級免費；其他章節、全部遊戲、AI 老師、寫作批改要買斷（商城 sku academy-full，價格見 academy-data.js 的 PRICE）。
+ * AI 老師、寫作批改走 POST /api/ai/design（使用者目前的 AI 與額度，跟聊天一樣算）；發音用這台裝置的語音（speechSynthesis），不是真人錄音。
+ */
+(function () {
+  'use strict';
+  var W = window.WOS, AD = window.AcademyData || {}, PRICE = AD.PRICE || { sku: 'academy-full', cny: 58, coins: 29000 };
+  var root = document.getElementById('acroot'), view = document.getElementById('acview'), sheetWrap = document.getElementById('acsheet'), toastEl = document.getElementById('actoast');
+  if (!root) return;
+  var LIVE = !!(W && W.live), KEY = 'warmth.academy.v1', CHAT = 'warmth.academy.chat.v1';
+  var TOP = window; try { if (window.top && window.top.document) TOP = window.top; } catch (e) { TOP = window; }
+  var DAY = 86400000, INT = [1, 3, 7, 14, 30, 60];
+
+  // ---------- 小工具 ----------
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function lsJson(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  var tT = 0;
+  function toast(m) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, 2600); }
+  function api(p, o) { return LIVE && W.api ? W.api(p, o) : Promise.reject(new Error('要在 WARMTH OS 裡打開語伴學院')); }
+  function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function pct(a, b) { return b ? Math.round(a / b * 100) : 0; }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function nf(n) { return Number(n || 0).toLocaleString('en-US'); }
+  var IC = {
+    back: '<path d="M15 5l-7 7 7 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', spk: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+    card: '<path d="M4 6.5h12v13H4zM8 4h12v13"/>', quiz: '<path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.5V14M12 17.5h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/>',
+    book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20"/>', gram: '<path d="M4 6h16M4 12h10M4 18h13"/>',
+    read: '<path d="M3 5.5c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1zM12 6.5v13"/>', miss: '<path d="M5 4h14v17l-7-4-7 4z"/>', game: '<path d="M6.5 8h11a3.5 3.5 0 0 1 3.4 4.3l-1 4.2a2 2 0 0 1-3.4.9L14.6 15H9.4l-1.9 2.4a2 2 0 0 1-3.4-.9l-1-4.2A3.5 3.5 0 0 1 6.5 8zM8 10.5v3M6.5 12h3"/>',
+    teach: '<path d="M3 9l9-5 9 5-9 5zM7 11.5V16c3 2 7 2 10 0v-4.5M21 9v5"/>', pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', chart: '<path d="M5 19V11M10 19V5M15 19v-8M20 19v-4"/>', flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+    lock: '<path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>', send: '<path d="M4 12l16-8-6 16-2.5-6.5z"/>', star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7"/>'
+  };
+  function ic(k) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC[k] + '</svg>'; }
+
+  // ---------- 語言 ----------
+  // full：有完整題庫；trial：只有試讀單字（academy-data.js）
+  var LANGS = [
+    { id: 'ja', n: '日文', en: 'JAPANESE', glyph: 'あ', tts: 'ja-JP', hue: 350, theme: '櫻花學園・古都與都市', full: true },
+    { id: 'ko', n: '韓文', en: 'KOREAN', glyph: '한', tts: 'ko-KR', hue: 205, theme: '首爾街區・偶像學院', full: true },
+    { id: 'en', n: '英文', en: 'ENGLISH', glyph: 'A', tts: 'en-US', hue: 225, theme: '倫敦學院・世界城市' },
+    { id: 'zh', n: '中文', en: 'CHINESE', glyph: '文', tts: 'zh-TW', hue: 15, theme: '書院・古詩山水世界' },
+    { id: 'yue', n: '廣東話', en: 'CANTONESE', glyph: '粵', tts: 'zh-HK', hue: 30, theme: '' },
+    { id: 'fr', n: '法文', en: 'FRENCH', glyph: 'F', tts: 'fr-FR', hue: 235, theme: '巴黎咖啡館・藝術街' },
+    { id: 'de', n: '德文', en: 'GERMAN', glyph: 'D', tts: 'de-DE', hue: 45, theme: '' },
+    { id: 'es', n: '西班牙文', en: 'SPANISH', glyph: 'E', tts: 'es-ES', hue: 5, theme: '' }
+  ];
+  function lang(id) { return LANGS.filter(function (l) { return l.id === id; })[0] || LANGS[0]; }
+  // 規劃中的語言與開放順序（企劃書的開發順序；還沒有教材）
+  var PLAN = [
+    ['V1.0', '日文、韓文（首批題庫已開放）；英文、中文核心課程'], ['V1.1', '廣東話、閩南語、客家話、古典日語'], ['V1.2', '法文、德文、西班牙文、義大利文、葡萄牙文'],
+    ['V1.3', '俄文、烏克蘭語、荷蘭語、瑞典語、挪威語、丹麥語、芬蘭語、冰島語、波蘭語、捷克語、斯洛伐克語、匈牙利語、羅馬尼亞語、希臘語、愛爾蘭語、威爾斯語、加泰隆尼亞語'],
+    ['V1.4', '泰文、越南文、印尼文、馬來文、菲律賓語、緬甸語、高棉語、寮語、爪哇語'], ['V1.5', '印地語、孟加拉語、泰米爾語、泰盧固語、烏爾都語、尼泊爾語、僧伽羅語、阿拉伯語、土耳其語、波斯語、希伯來語'],
+    ['V1.6', '斯瓦希里語、祖魯語、南非荷蘭語、毛利語、夏威夷語、蒙古語、藏語'], ['V1.7', '拉丁文、古希臘文、世界語'], ['V2.0', '沉浸式課堂及虛擬城市'], ['V3.0', 'Live2D 教師、多語言語音課堂、互動式留學模擬']
+  ];
+  var CAT = { kana: '假名與發音', vocab: '詞彙', vocab2: '詞彙（中→韓）', grammar: '文法', reading: '閱讀', special: '專門課程', alpha: '字母', phon: '音變規則', batchim: '收音' };
+  var SKILL = { vocab: '詞彙', vocab2: '詞彙', grammar: '文法', reading: '閱讀', kana: '文字與發音', alpha: '文字與發音', phon: '文字與發音', batchim: '文字與發音', special: '會話與專門' };
+
+  // ---------- 教材載入與章節 ----------
+  var BANK = {};
+  function loadBank(id) {
+    if (BANK[id]) return Promise.resolve(BANK[id]);
+    var L = lang(id);
+    if (!L.full) return Promise.resolve(BANK[id] = trialBank(id));
+    return fetch('academy/' + id + '.json', { cache: 'force-cache' }).then(function (r) { if (!r.ok) throw new Error('教材下載失敗（' + r.status + '）'); return r.json(); }).then(function (d) { return (BANK[id] = build(id, d)); });
+  }
+  function starterUnits(id) { var l = (AD.LANGS || []).filter(function (x) { return x.id === id; })[0]; return l ? l.units || [] : []; }
+  function cardOf(it, lv) { return { id: it.id, lv: lv, w: it.w, r: it.r || '', p: it.p || '', m: it.m || '', ex: it.ex ? it.ex[0] || '' : '', exz: it.ex ? it.ex[1] || '' : '', col: it.col || [], syn: it.syn || [], ant: it.ant || [], note: it.note || '', lines: it.lines || null }; }
+  function trialBank(id) {
+    var units = starterUnits(id), vocab = [];
+    units.forEach(function (u) { (u.items || []).forEach(function (it) { if (!it.lines) vocab.push(cardOf(it, u.id)); }); });
+    var chs = units.map(function (u, i) { var v = vocab.filter(function (x) { return x.lv === u.id; }); return { id: u.id, n: u.n, sub: v.length + ' 個試讀單字', free: true, vocab: v, q: autoQ(v, vocab), grammar: [], read: [] }; }).filter(function (c) { return c.vocab.length; });
+    return { id: id, meta: { title: '試讀單字', notice: '這是試讀單字（自編），完整課程還在製作中，開放順序見語言列表下方。', counts: { vocab: vocab.length, q: 0, grammar: 0 } }, vocab: vocab, q: [], chs: chs, trial: true };
+  }
+  // 試讀語言沒有題庫：用單字做「意思選擇」題
+  function autoQ(list, all) {
+    return list.map(function (v) {
+      var wrong = shuffle(all.filter(function (x) { return x.m !== v.m; })).slice(0, 3).map(function (x) { return x.m; }), o = shuffle(wrong.concat([v.m]));
+      return { id: 'auto:' + v.id, lv: v.lv, c: 'vocab', q: '「' + v.w + '」的意思是？', o: o, a: o.indexOf(v.m), e: v.w + (v.r ? '（' + v.r + '）' : '') + '：' + v.m, v: v.id };
+    }).filter(function (q) { return q.o.length >= 2; });
+  }
+  function build(id, d) {
+    var vocab = d.vocab || [], q = d.q || [], X = d.extra || {};
+    // 日文：起步教材裡同一個字的搭配、近反義、用法補到詞條上
+    var rich = {}; starterUnits(id).forEach(function (u) { (u.items || []).forEach(function (it) { if (it.w && !rich[it.w]) rich[it.w] = it; }); });
+    vocab.forEach(function (v) { var r = rich[v.w]; if (r) { v.col = r.col || []; v.syn = r.syn || []; v.ant = r.ant || []; v.note = r.note || ''; } });
+    var chs = [];
+    function ch(o) { o.vocab = o.vocab || []; o.q = o.q || []; o.grammar = o.grammar || []; o.read = o.read || []; chs.push(o); }
+    function passages(list) { var m = {}, out = []; list.filter(function (x) { return x.c === 'reading' && x.ps; }).forEach(function (x) { if (!m[x.ps]) { m[x.ps] = { ps: x.ps, pz: x.pz || '', t: x.t || '', q: [] }; out.push(m[x.ps]); } m[x.ps].q.push(x); }); return out; }
+    if (id === 'ja') {
+      var kana = starterUnits('ja').filter(function (u) { return u.kana; }), kv = [];
+      kana.forEach(function (u) { (u.items || []).forEach(function (it) { kv.push(cardOf(it, 'intro')); }); });
+      ch({ id: 'intro', n: '入門・假名與發音', sub: '平假名、片假名、濁音、拗音、音拍', free: true, vocab: kv, q: q.filter(function (x) { return x.lv === 'intro'; }) });
+      ['N5', 'N4', 'N3', 'N2', 'N1'].forEach(function (lv, i) {
+        var ql = q.filter(function (x) { return x.lv === lv; });
+        ch({ id: lv, n: lv + ({ N5: '・日常基礎', N4: '・生活會話', N3: '・日常生活', N2: '・社會與職場', N1: '・評論與抽象' })[lv], sub: '', free: i === 0, vocab: vocab.filter(function (v) { return v.lv === lv; }), q: ql,
+          grammar: ql.filter(function (x) { return x.c === 'grammar'; }).map(function (x) { return { id: x.id, pat: x.t || '', e: x.e, ex: x.full || '', exz: x.tr || '', q: x }; }), read: passages(ql) });
+      });
+      ch({ id: 'special', n: '專門課程', sub: '敬語、授受、關西方言、動漫日語、擬聲擬態', vocab: [], q: q.filter(function (x) { return x.lv === 'special'; }) });
+    } else if (id === 'ko') {
+      var al = (X.alphabet || []).map(function (a) { return { id: a.id, lv: 0, w: a.jamo, r: a.romanization, p: a.kind, m: a.kind + '「' + a.romanization + '」', ex: '', exz: '' }; });
+      var ph = (X.phonology || []).map(function (p, i) { return { id: 'KO-P-' + i, lv: 0, w: p.ko, r: '[' + p.pronunciationHangul + ']', p: '音變・' + p.rule, m: p.explanationZh, ex: '', exz: '' }; });
+      ch({ id: 'L0', n: '入門・字母與音變', sub: '母音、子音、收音、緊音化等音變規則', free: true, vocab: al.concat(ph), q: q.filter(function (x) { return x.lv === 0; }) });
+      var gram = d.grammar || [];
+      for (var lv = 1; lv <= 6; lv++) {
+        (function (lv) {
+          var ql = q.filter(function (x) { return x.lv === lv && x.c !== 'special'; });
+          var rd = (X.reading || []).filter(function (r) { return r.level === lv; }).map(function (r) { return { ps: r.passageKo, pz: '', t: r.id, q: ql.filter(function (x) { return x.c === 'reading'; }) }; });
+          ch({ id: 'L' + lv, n: lv + ' 級・' + ['', '入門生活', '日常進階', '社會日常', '公共議題', '學術論述', '高階專業'][lv], sub: '', free: lv === 1, vocab: vocab.filter(function (v) { return v.lv === lv; }), q: ql,
+            grammar: gram.filter(function (g) { return g.lv === lv; }).map(function (g) { return { id: g.id, pat: g.pat, e: g.e, ex: g.ex, exz: g.exz, q: q.filter(function (x) { return x.g === g.id; })[0] || null }; }), read: rd });
+        })(lv);
+      }
+      var sp = X.specialty || [];
+      ch({ id: 'special', n: '專門課程', sub: '敬語、半語、釜山方言、網路用語、韓劇、偶像訪談、正式郵件', vocab: sp.map(function (s) { return { id: s.id, lv: 'special', w: s.context, r: '', p: s.topic, m: '回答：' + s.modelAnswer, ex: s.modelAnswer, exz: s.explanationZh }; }), q: q.filter(function (x) { return x.c === 'special'; }) });
+    }
+    return { id: id, meta: d.meta || {}, vocab: vocab, q: q, chs: chs, writing: X.writing || null };
+  }
+
+  // ---------- 進度（每種語言各自一份） ----------
+  var ST = lsJson(KEY, {}); if (!ST || typeof ST !== 'object') ST = {}; ST.L = ST.L || {};
+  function P(id) { var p = ST.L[id || S.lang]; if (!p) p = ST.L[id || S.lang] = { v: {}, q: {}, mis: {}, days: {}, wr: [], gm: {}, place: '' }; ['v', 'q', 'mis', 'days', 'gm'].forEach(function (k) { p[k] = p[k] || {}; }); p.wr = p.wr || []; return p; }
+  var sT = 0;
+  function save() { clearTimeout(sT); sT = setTimeout(function () { if (!lsSet(KEY, ST)) toast('這台裝置的空間不夠，學習進度沒存到'); }, 200); }
+  function bump() { var p = P(), d = today(); p.days[d] = (p.days[d] || 0) + 1; var ks = Object.keys(p.days); if (ks.length > 120) delete p.days[ks[0]]; }
+  function rateWord(id, k) {
+    var p = P(), s = p.v[id] || { b: 0, n: 0 };
+    s.n++; s.last = Date.now();
+    if (k === 0) { s.b = 0; s.due = Date.now(); }
+    else if (k === 1) { s.b = Math.max(0, s.b - 1); s.due = Date.now() + INT[0] * DAY; }
+    else { s.due = Date.now() + INT[Math.min(s.b, INT.length - 1)] * DAY; s.b = Math.min(INT.length, s.b + 1); }
+    p.v[id] = s; bump(); save();
+  }
+  function mastered(id) { var s = P().v[id]; return !!(s && s.b >= 2); }
+  function due(list) { var now = Date.now(); return list.filter(function (v) { var s = P().v[v.id]; return s && s.due <= now; }); }
+  function answer(q, ok) {
+    var p = P(), s = p.q[q.id] || { n: 0, ok: 0 };
+    s.n++; if (ok) s.ok++; s.last = ok ? 1 : 0; p.q[q.id] = s;
+    if (!ok) { var m = p.mis[q.id] || { n: 0, c: q.c, lv: q.lv }; m.n++; m.at = Date.now(); m.streak = 0; p.mis[q.id] = m; }
+    else if (p.mis[q.id]) { var mm = p.mis[q.id]; mm.streak = (mm.streak || 0) + 1; if (mm.streak >= 2 && !mm.star) delete p.mis[q.id]; }
+    bump(); save();
+  }
+  function chPct(c) {
+    var p = P(), tot = c.vocab.length + c.q.length; if (!tot) return 0;
+    var d = c.vocab.filter(function (v) { return mastered(v.id); }).length + c.q.filter(function (q) { var s = p.q[q.id]; return s && s.ok; }).length;
+    return pct(d, tot);
+  }
+
+  // ---------- 買斷 ----------
+  var OWN = null;
+  function ownedCache() { var m = {}; [lsJson('warmth.store.owned', {}), lsJson('warmth.owned', [])].forEach(function (x) { if (Array.isArray(x)) x.forEach(function (k) { m[k] = 1; }); else if (x && typeof x === 'object') Object.keys(x).forEach(function (k) { if (x[k]) m[k] = 1; }); }); return m; }
+  function refreshOwned() {
+    OWN = !!ownedCache()[PRICE.sku];
+    var O = null; try { O = TOP.YWOfficial || null; } catch (e) { O = null; }
+    if (!O || !O.signedIn || !O.orders) return Promise.resolve(OWN);
+    return O.orders().then(function (r) { var has = (r && r.items || []).some(function (x) { return x && x.sku === PRICE.sku; }); OWN = has || OWN; return OWN; }, function () { return OWN; });
+  }
+  function canUse(c) { return OWN || !c || c.free; }
+  function buySheet(why) {
+    sheet('<div class="ac-form"><small class="ac-k">WARMTH LANGUAGE ACADEMY</small><h3 class="ac-ft">買斷語伴學院</h3><p class="ac-note">' + esc(why || '這個部分要買斷才能用。') + '</p>' +
+      '<div class="ac-price"><b>¥' + PRICE.cny + '</b><span>' + nf(PRICE.coins) + ' 虹幣 · 內測價 · 永久</span></div>' +
+      '<ul class="ac-list"><li>日文：300 個單字、799 題（假名發音、詞彙、N5～N1 文法、閱讀、專門課程）</li><li>韓文：576 個單字、1,298 題、58 個文法點、字母與音變、閱讀、情境對話、寫作題</li>' +
+      '<li>所有章節、5 種學習遊戲、錯題本與間隔複習、程度測驗、學習報告</li><li>AI 私人老師與寫作批改（每次對話用你的 AI 額度，跟聊天一樣算）</li><li>之後開放的語言與教材更新包含在內（開放順序見語言列表；還在製作，不保證時程）</li></ul>' +
+      '<p class="ac-note">目前的教材是首批自編草稿，結構檢查過、還沒有經過母語教師逐題審校；發音用裝置語音，不是真人錄音。內測價之後會調整（首發 ¥' + ((PRICE.stages || {}).launch || 68) + '、正式 ¥' + ((PRICE.stages || {}).final || 88) + '），已經買的不用補差價。</p></div>',
+      '<div class="ac-foot"><button class="ac-btn" data-a="close">先試讀</button><button class="ac-btn pri" data-a="buy">去商城購買</button></div>', '買斷語伴學院');
+  }
+
+  // ---------- 畫面狀態 ----------
+  var S = { lang: ST.cur || '', ch: '', view: 'home', back: [] };
+  function go(v, keep) { if (!keep) S.back.push(S.view); S.view = v; render(); view.scrollTop = 0; }
+  function goBack() { stopGame(); var v = S.back.pop(); if (!v) { if (W && W.back) W.back(); else history.back(); return; } S.view = v; render(); }
+
+  function render() {
+    stopGame();
+    var f = { home: homeView, lang: langView, ch: chView, cards: cardsView, quiz: quizView, book: bookView, gram: gramView, read: readView, miss: missView, games: gamesView, game: gameView, teach: teachView, write: writeView, report: reportView, place: placeView }[S.view] || homeView;
+    f();
+  }
+  function top(title, en, right) {
+    return '<header class="ac-top"><button class="ac-ic" data-a="back" aria-label="返回">' + ic('back') + '</button><div class="t"><small>' + esc(en || 'LANGUAGE ACADEMY') + '</small><b>' + esc(title) + '</b></div>' + (right || '<span class="ac-sp"></span>') + '</header>';
+  }
+  function setHue(h) { root.style.setProperty('--h', h); }
+
+  // ---------- 首頁：選語言 ----------
+  function homeView() {
+    setHue(lang(S.lang || 'ja').hue);
+    var h = top('語伴學院', 'WARMTH LANGUAGE ACADEMY') +
+      '<section class="ac-hero"><h1>從零開始，<br>一種語言一張地圖。</h1><p>每種語言各自的單字、文法、題庫、錯題本和進度，不互相混在一起。入門和第一個等級免費試讀。</p></section>';
+    h += '<h2 class="ac-h">開放中</h2><div class="ac-langs">' + LANGS.filter(function (l) { return l.full; }).map(langCard).join('') + '</div>';
+    h += '<h2 class="ac-h">試讀單字<small>完整課程製作中</small></h2><div class="ac-langs sm">' + LANGS.filter(function (l) { return !l.full; }).map(langCard).join('') + '</div>';
+    h += '<h2 class="ac-h">開放順序<small>規劃中，還沒有教材</small></h2><ol class="ac-plan">' + PLAN.map(function (p) { return '<li><b>' + p[0] + '</b><span>' + esc(p[1]) + '</span></li>'; }).join('') + '</ol>';
+    h += OWN ? '<p class="ac-own">' + ic('ok') + '已買斷，全部內容都能用</p>' : '<button class="ac-cta" data-a="buysheet">買斷全部內容 · ¥' + PRICE.cny + '（內測價）</button>';
+    h += '<p class="ac-fine">教材是餘溫自編的練習題，不是官方檢定題庫；分級是 App 暫定的難度。發現錯誤請到「設定 → 錯誤回報與建議」告訴我們。</p>';
+    view.innerHTML = h;
+  }
+  function langCard(l) {
+    var p = ST.L[l.id], learned = p ? Object.keys(p.v || {}).length : 0;
+    var sub = l.id === 'ja' ? '300 單字・799 題' : l.id === 'ko' ? '576 單字・1,298 題・58 文法' : (function () { var n = 0; starterUnits(l.id).forEach(function (u) { n += (u.items || []).filter(function (x) { return !x.lines; }).length; }); return n + ' 個試讀單字'; })();
+    return '<button class="ac-lang" data-a="lang" data-v="' + l.id + '" style="--h:' + l.hue + '"><i aria-hidden="true">' + esc(l.glyph) + '</i><span><b>' + esc(l.n) + '</b><small>' + esc(sub) + '</small>' + (learned ? '<em>學過 ' + learned + ' 個字</em>' : l.theme ? '<em>' + esc(l.theme) + '</em>' : '') + '</span></button>';
+  }
+
+  // ---------- 語言首頁：學習地圖 ----------
+  function withBank(f) {
+    var B = BANK[S.lang];
+    if (B) return f(B);
+    view.innerHTML = top(lang(S.lang).n, lang(S.lang).en) + '<p class="ac-empty">教材下載中…</p>';
+    loadBank(S.lang).then(function () { render(); }, function (e) { view.innerHTML = top(lang(S.lang).n) + '<div class="ac-empty"><p>' + esc(e.message || '教材讀不到') + '</p><button class="ac-btn" data-a="retry">再試一次</button></div>'; });
+  }
+  function curCh(B) { return B.chs.filter(function (c) { return c.id === S.ch; })[0] || B.chs[0]; }
+  function langView() {
+    var L = lang(S.lang); setHue(L.hue);
+    withBank(function (B) {
+      var p = P(), all = [].concat.apply([], B.chs.map(function (c) { return c.vocab; })), du = due(all).length, mis = Object.keys(p.mis).length;
+      var h = top(L.n + '學習之旅', L.en, '<button class="ac-ic" data-a="report" aria-label="學習報告">' + ic('chart') + '</button>');
+      h += '<section class="ac-today"><div><b>' + du + '</b><small>今天要複習的單字</small></div><div><b>' + mis + '</b><small>錯題本</small></div><div><b>' + Object.keys(p.v).filter(mastered).length + '</b><small>已掌握</small></div></section>';
+      h += '<div class="ac-quick">' + (du ? '<button class="ac-btn pri" data-a="review">' + ic('card') + '複習 ' + du + ' 個單字</button>' : '') + (B.trial ? '' : '<button class="ac-btn" data-a="place">' + ic('flag') + (p.place ? '程度：' + esc(p.place) + '（重測）' : '程度測驗・跳級') + '</button>') + '</div>';
+      h += '<h2 class="ac-h">學習地圖' + (L.theme ? '<small>' + esc(L.theme) + '</small>' : '') + '</h2><ol class="ac-map">' + B.chs.map(function (c, i) {
+        var lock = !canUse(c), pc = chPct(c);
+        return '<li class="' + (lock ? 'lock' : '') + (p.place === c.id ? ' here' : '') + '"><button data-a="ch" data-v="' + esc(c.id) + '"><span class="no">' + (lock ? ic('lock') : (i + 1)) + '</span><span class="tx"><b>' + esc(c.n) + '</b><small>' + esc(c.sub || (c.vocab.length + ' 單字・' + c.q.length + ' 題' + (c.grammar.length ? '・' + c.grammar.length + ' 文法' : ''))) + '</small>' +
+          '<i class="bar"><i style="width:' + pc + '%"></i></i></span><em>' + (c.free && !OWN ? '試讀' : pc + '%') + '</em></button></li>';
+      }).join('') + '</ol>';
+      h += '<h2 class="ac-h">工具</h2><div class="ac-tools">' + [['book', 'book', '單字圖鑑'], ['miss', 'miss', '錯題本'], ['games', 'game', '語言遊樂場'], ['teach', 'teach', 'AI 私人老師'], ['write', 'pen', '寫作工作室'], ['report', 'chart', '學習報告']]
+        .filter(function (t) { return !(B.trial && (t[0] === 'write')); }).map(function (t) { return '<button data-a="' + t[0] + '">' + ic(t[1]) + '<span>' + t[2] + '</span></button>'; }).join('') + '</div>';
+      h += '<p class="ac-fine">' + esc((B.meta && B.meta.notice) || '') + '</p>';
+      view.innerHTML = h;
+    });
+  }
+
+  // ---------- 章節 ----------
+  function chView() {
+    withBank(function (B) {
+      var c = curCh(B);
+      if (!canUse(c)) { S.view = 'lang'; render(); buySheet('「' + c.n + '」要買斷才能學。入門和第一個等級可以免費試讀。'); return; }
+      var cats = {}; c.q.forEach(function (q) { cats[q.c] = (cats[q.c] || 0) + 1; });
+      var dv = due(c.vocab).length, nv = c.vocab.filter(function (v) { return !P().v[v.id]; }).length;
+      var h = top(c.n, lang(S.lang).n + ' · ' + chPct(c) + '%');
+      if (c.vocab.length) h += sec('單字', '<div class="ac-row2"><button class="ac-btn pri" data-a="cards" data-v="new">' + ic('card') + '學新字 · ' + nv + '</button><button class="ac-btn" data-a="cards" data-v="due"' + (dv ? '' : ' disabled') + '>複習 ' + dv + '</button></div><button class="ac-link" data-a="book" data-v="ch">看這一章的單字（' + c.vocab.length + '）</button>');
+      if (c.q.length) h += sec('練習', '<div class="ac-cats">' + Object.keys(cats).map(function (k) { return '<button data-a="quiz" data-v="' + k + '"><b>' + esc(CAT[k] || k) + '</b><small>' + cats[k] + ' 題</small></button>'; }).join('') + '</div><button class="ac-btn wide" data-a="quiz" data-v="test">' + ic('quiz') + '章節測驗（隨機 20 題）</button>');
+      if (c.grammar.length) h += sec('文法教室', '<button class="ac-btn wide" data-a="gram">' + ic('gram') + c.grammar.length + ' 個文法點</button>');
+      if (c.read.length) h += sec('閱讀殿堂', '<button class="ac-btn wide" data-a="read">' + ic('read') + c.read.length + ' 篇短文</button>');
+      view.innerHTML = h;
+    });
+  }
+  function sec(t, b) { return '<section class="ac-sec"><h3>' + esc(t) + '</h3>' + b + '</section>'; }
+
+  // ---------- 單字卡 ----------
+  var CS = null;   // { list, i, flip }
+  function startCards(list, title) { if (!list.length) { toast('沒有要學的單字了'); return; } CS = { list: list, i: 0, flip: false, title: title, done: 0 }; go('cards'); }
+  function cardsView() {
+    if (!CS) { goBack(); return; }
+    var v = CS.list[CS.i];
+    if (!v) { view.innerHTML = top(CS.title || '單字卡') + '<div class="ac-done"><b>' + CS.done + '</b><p>這一輪的單字都看過了。<br>系統會照你的回答排好下次複習的時間（1、3、7、14、30、60 天）。</p><button class="ac-btn pri" data-a="back">回去</button></div>'; return; }
+    var s = P().v[v.id];
+    var h = top(CS.title || '單字卡', (CS.i + 1) + ' / ' + CS.list.length) + '<div class="ac-cardwrap"><button class="ac-card' + (CS.flip ? ' flip' : '') + '" data-a="flip" aria-label="翻面">' +
+      '<span class="fr"><small>' + esc(v.p || '') + (s ? ' · 看過 ' + s.n + ' 次' : ' · 新字') + '</small><b class="w">' + esc(v.w) + '</b>' + (CS.flip ? '' : '<em>點一下翻面</em>') + '</span>' +
+      (CS.flip ? '<span class="bk">' + (v.r ? '<span class="r">' + esc(v.r) + '</span>' : '') + '<span class="m">' + esc(v.m) + '</span>' + (v.ex ? '<span class="ex">' + esc(v.ex) + (v.exz ? '<i>' + esc(v.exz) + '</i>' : '') + '</span>' : '') +
+        (v.col && v.col.length ? '<span class="xt"><b>搭配</b>' + esc(v.col.join('、')) + '</span>' : '') + (v.syn && v.syn.length ? '<span class="xt"><b>近義</b>' + esc(v.syn.join('、')) + '</span>' : '') + (v.ant && v.ant.length ? '<span class="xt"><b>反義</b>' + esc(v.ant.join('、')) + '</span>' : '') + (v.note ? '<span class="xt"><b>用法</b>' + esc(v.note) + '</span>' : '') + '</span>' : '') +
+      '</button>' + (ttsOk() ? '<button class="ac-ic spk" data-a="say" data-v="' + esc(v.w) + '" aria-label="唸出來（裝置語音）">' + ic('spk') + '</button>' : '') + '</div>';
+    h += CS.flip ? '<div class="ac-rate"><button data-a="rate" data-v="0">不認識</button><button data-a="rate" data-v="1">有點印象</button><button data-a="rate" data-v="2" class="ok">已掌握</button></div>' : '<div class="ac-rate"><button class="wide" data-a="flip">看答案</button></div>';
+    view.innerHTML = h;
+  }
+  function rateCard(k) {
+    var v = CS.list[CS.i]; rateWord(v.id, k); CS.done++;
+    if (k === 0 && CS.list.length - CS.i > 3) CS.list.splice(CS.i + 3 + Math.floor(Math.random() * 3), 0, v);   // 不認識：這一輪稍後再出現一次
+    CS.i++; CS.flip = false; cardsView();
+  }
+
+  // ---------- 練習題 ----------
+  var QS = null;   // { list, i, pick, ok, wrong[], title, src }
+  function startQuiz(list, title, src) { if (!list.length) { toast('這裡沒有題目'); return; } QS = { list: list, i: 0, pick: -1, ok: 0, title: title, src: src || '', wrong: [], showZ: false }; go('quiz'); }
+  function quizView() {
+    if (!QS) { goBack(); return; }
+    var q = QS.list[QS.i];
+    if (!q) {
+      var n = QS.list.length;
+      view.innerHTML = top(QS.title) + '<div class="ac-done"><b>' + QS.ok + ' / ' + n + '</b><p>' + (QS.ok === n ? '全對！' : '答錯的 ' + (n - QS.ok) + ' 題已經放進錯題本，解析在那裡看得到。') + '</p>' +
+        (QS.wrong.length ? '<button class="ac-btn" data-a="redo">' + ic('quiz') + '馬上重做錯的 ' + QS.wrong.length + ' 題</button>' : '') + '<button class="ac-btn pri" data-a="back">回去</button></div>';
+      if (QS.src === 'place') placeDone();
+      return;
+    }
+    var done = QS.pick >= 0, L = lang(S.lang);
+    var h = top(QS.title, (QS.i + 1) + ' / ' + QS.list.length + ' · ' + (CAT[q.c] || '')) + '<div class="ac-q">';
+    if (q.ps) h += '<div class="ac-pass"><p lang="' + esc(L.tts) + '">' + esc(q.ps) + '</p>' + (q.pz ? (QS.showZ ? '<p class="z">' + esc(q.pz) + '</p>' : '<button class="ac-link" data-a="showz">看中文翻譯</button>') : '') + (ttsOk() ? '<button class="ac-link" data-a="say" data-v="' + esc(q.ps) + '">' + ic('spk') + '唸文章</button>' : '') + '</div>';
+    h += '<p class="ac-qq">' + esc(q.q) + '</p><div class="ac-opts">' + q.o.map(function (o, i) {
+      var cls = done ? (i === q.a ? 'ok' : i === QS.pick ? 'no' : 'dim') : '';
+      return '<button class="' + cls + '" data-a="pick" data-v="' + i + '"' + (done ? ' disabled' : '') + '><i>' + 'ABCD'.charAt(i) + '</i><span>' + esc(o) + '</span></button>';
+    }).join('') + '</div>';
+    if (done) {
+      h += '<div class="ac-exp ' + (QS.pick === q.a ? 'ok' : 'no') + '"><b>' + (QS.pick === q.a ? '答對了' : '正解是 ' + 'ABCD'.charAt(q.a) + '：' + esc(q.o[q.a])) + '</b>' + (q.full ? '<p lang="' + esc(L.tts) + '">' + esc(q.full) + '</p>' : '') + (q.tr ? '<p class="z">' + esc(q.tr) + '</p>' : '') + '<p>' + esc(q.e || '') + '</p>' + (q.ej ? '<p class="z">' + esc(q.ej) + '</p>' : '') + '</div>' +
+        '<button class="ac-btn pri wide" data-a="next">' + (QS.i + 1 < QS.list.length ? '下一題' : '看結果') + '</button>';
+    }
+    view.innerHTML = h + '</div>';
+  }
+  function pick(i) {
+    var q = QS.list[QS.i]; if (QS.pick >= 0) return;
+    QS.pick = i; var ok = i === q.a; if (ok) QS.ok++; else QS.wrong.push(q);
+    if (QS.src !== 'place') answer(q, ok); else QS.res = (QS.res || []).concat([{ lv: q.lv, ok: ok }]);
+    quizView();
+  }
+
+  // ---------- 程度測驗 ----------
+  function placeView() {
+    withBank(function (B) {
+      var chs = B.chs.filter(function (c) { return c.id !== 'special' && c.q.length; });
+      var list = [];
+      chs.forEach(function (c) { list = list.concat(shuffle(c.q.filter(function (q) { return q.c !== 'reading' || q.ps; })).slice(0, 3).map(function (q) { return Object.assign({}, q, { lv: c.id }); })); });
+      S.view = S.back.pop() || 'lang'; startQuiz(list, '程度測驗', 'place');
+    });
+  }
+  function placeDone() {
+    var B = BANK[S.lang], res = QS.res || [], best = '';
+    B.chs.forEach(function (c) { var r = res.filter(function (x) { return x.lv === c.id; }); if (r.length && r.filter(function (x) { return x.ok; }).length >= Math.ceil(r.length * 2 / 3)) best = c.id; });
+    // 建議從「最後一個過關的下一章」開始
+    var ids = B.chs.map(function (c) { return c.id; }), at = best ? Math.min(ids.length - 1, ids.indexOf(best) + 1) : 0, rec = B.chs[at];
+    P().place = rec.id; save();
+    var el = view.querySelector('.ac-done p'); if (el) el.innerHTML = '建議從「<b>' + esc(rec.n) + '</b>」開始。<br>測驗只是建議，地圖上每一章都可以自由選。';
+    QS.src = '';
+  }
+
+  // ---------- 單字圖鑑 ----------
+  var BK = { q: '', ch: '' };
+  function bookView() {
+    withBank(function (B) {
+      var list = BK.ch ? (curCh(B).vocab) : [].concat.apply([], B.chs.filter(canUse).map(function (c) { return c.vocab; }));
+      var q = BK.q.trim().toLowerCase();
+      if (q) list = list.filter(function (v) { return (v.w + ' ' + v.r + ' ' + v.m).toLowerCase().indexOf(q) >= 0; });
+      var h = top('單字圖鑑', BK.ch ? curCh(B).n : lang(S.lang).n) + '<label class="ac-search"><input id="acq" type="search" placeholder="搜尋單字、讀音、意思" value="' + esc(BK.q) + '" autocomplete="off"></label>' +
+        '<p class="ac-note pad">' + list.length + ' 個 · 已掌握的有 ' + ic('ok') + '</p><div class="ac-words">' + list.slice(0, 400).map(function (v) {
+          return '<button data-a="word" data-v="' + esc(v.id) + '"><b>' + esc(v.w) + '</b><small>' + esc(v.r ? v.r + ' · ' : '') + esc(v.m) + '</small>' + (mastered(v.id) ? ic('ok') : '') + '</button>';
+        }).join('') + '</div>' + (list.length > 400 ? '<p class="ac-note pad">只列出前 400 個，用搜尋找其他的。</p>' : '');
+      view.innerHTML = h;
+    });
+  }
+  function wordSheet(id) {
+    var B = BANK[S.lang], v = null; B.chs.forEach(function (c) { c.vocab.forEach(function (x) { if (x.id === id) v = x; }); });
+    if (!v) return;
+    var s = P().v[id];
+    sheet('<div class="ac-form"><small class="ac-k">' + esc(v.p || '') + '</small><h3 class="ac-ft big">' + esc(v.w) + '</h3>' + (v.r ? '<p class="ac-r">' + esc(v.r) + '</p>' : '') + '<p class="ac-m">' + esc(v.m) + '</p>' +
+      (v.ex ? '<p class="ac-ex">' + esc(v.ex) + (v.exz ? '<br><i>' + esc(v.exz) + '</i>' : '') + '</p>' : '') + (v.note ? '<p class="ac-note">' + esc(v.note) + '</p>' : '') +
+      '<p class="ac-note">' + (s ? '看過 ' + s.n + ' 次 · ' + (s.b >= 2 ? '已掌握' : '學習中') + ' · 下次複習 ' + new Date(s.due).toLocaleDateString() : '還沒學過') + '</p></div>',
+      '<div class="ac-foot">' + (ttsOk() ? '<button class="ac-btn" data-a="say" data-v="' + esc(v.w) + '">' + ic('spk') + '唸出來</button>' : '') + '<button class="ac-btn pri" data-a="close">好</button></div>', v.w);
+  }
+
+  // ---------- 文法 ----------
+  function gramView() {
+    withBank(function (B) {
+      var c = curCh(B), L = lang(S.lang);
+      view.innerHTML = top('文法教室', c.n) + '<div class="ac-gram">' + c.grammar.map(function (g, i) {
+        return '<article><h3><i>' + (i + 1) + '</i>' + esc(g.pat || '文法') + '</h3>' + (g.ex ? '<p class="ex" lang="' + esc(L.tts) + '">' + esc(g.ex) + '</p>' : '') + (g.exz ? '<p class="z">' + esc(g.exz) + '</p>' : '') + '<p>' + esc(g.e) + '</p>' +
+          (g.q ? '<button class="ac-link" data-a="gq" data-v="' + esc(g.q.id) + '">' + ic('quiz') + '練習這一題</button>' : '') + '</article>';
+      }).join('') + '</div><button class="ac-btn pri wide" data-a="quiz" data-v="grammar">' + ic('quiz') + '這一章的文法全部練一次</button>';
+    });
+  }
+  // ---------- 閱讀 ----------
+  function readView() {
+    withBank(function (B) {
+      var c = curCh(B), L = lang(S.lang);
+      view.innerHTML = top('閱讀殿堂', c.n) + '<div class="ac-gram">' + c.read.map(function (r, i) {
+        return '<article><h3><i>' + (i + 1) + '</i>' + esc(r.t && !/^KO-R/.test(r.t) ? r.t : '短文 ' + (i + 1)) + '</h3><p class="ex" lang="' + esc(L.tts) + '">' + esc(r.ps) + '</p>' + (r.pz ? '<details><summary>中文翻譯</summary><p class="z">' + esc(r.pz) + '</p></details>' : '') +
+          '<div class="ac-row2">' + (ttsOk() ? '<button class="ac-btn" data-a="say" data-v="' + esc(r.ps) + '">' + ic('spk') + '唸</button>' : '') + (r.q.length ? '<button class="ac-btn pri" data-a="rq" data-v="' + i + '">做題（' + r.q.length + '）</button>' : '') + '</div></article>';
+      }).join('') + '</div>';
+    });
+  }
+
+  // ---------- 錯題本 ----------
+  function missView() {
+    withBank(function (B) {
+      var p = P(), byId = {}; B.q.concat([].concat.apply([], B.chs.map(function (c) { return c.q; }))).forEach(function (q) { byId[q.id] = q; });
+      var ids = Object.keys(p.mis).filter(function (id) { return byId[id]; }).sort(function (a, b) { return (p.mis[b].at || 0) - (p.mis[a].at || 0); });
+      var groups = {}; ids.forEach(function (id) { var c = p.mis[id].c || byId[id].c; (groups[c] = groups[c] || []).push(id); });
+      var h = top('錯題本', lang(S.lang).n + ' · ' + ids.length + ' 題');
+      if (!ids.length) { view.innerHTML = h + '<div class="ac-empty"><p>沒有錯題。答錯的題會自動收進來，連續答對兩次就會拿掉（加星號的會留著）。</p></div>'; return; }
+      h += '<div class="ac-row2 pad"><button class="ac-btn pri" data-a="mredo" data-v="">' + ic('quiz') + '全部重測</button><button class="ac-btn" data-a="mredo" data-v="rep">反覆出錯的</button></div>';
+      Object.keys(groups).forEach(function (c) {
+        h += '<h2 class="ac-h">' + esc(CAT[c] || c) + '<small>' + groups[c].length + ' 題 · <button class="ac-link in" data-a="mredo" data-v="c:' + c + '">重測這類</button></small></h2><div class="ac-miss">' + groups[c].slice(0, 60).map(function (id) {
+          var q = byId[id], m = p.mis[id];
+          return '<div><button class="st' + (m.star ? ' on' : '') + '" data-a="mstar" data-v="' + esc(id) + '" aria-label="收藏" aria-pressed="' + !!m.star + '">' + ic('star') + '</button><span><b>' + esc(q.q) + '</b><small>正解：' + esc(q.o[q.a]) + (m.n >= 2 ? ' · <em>錯了 ' + m.n + ' 次</em>' : '') + '</small><small>' + esc(q.e || '') + '</small></span></div>';
+        }).join('') + '</div>';
+      });
+      view.innerHTML = h;
+    });
+  }
+
+  // ---------- 遊戲 ----------
+  var GAMES = [['flip', '翻牌記憶', '單字和意思配成一對', true], ['match', '單字消消樂', '原文和翻譯配對消除', true], ['bubble', '單字泡泡', '點破寫著正確答案的泡泡'], ['spell', '拼字工坊', '照意思把字排回去'], ['listen', '聽力音樂盒', '聽裝置唸，選出聽到的字']];
+  var GM = null, gT = 0;
+  function stopGame() { clearInterval(gT); gT = 0; }
+  function gamesView() {
+    withBank(function (B) {
+      var c = curCh(B);
+      view.innerHTML = top('語言遊樂場', lang(S.lang).n) + '<p class="ac-note pad">用「' + esc(c.n) + '」的單字玩（在學習地圖換章節就會換字）。不扣體力、不用看廣告。</p><div class="ac-games">' + GAMES.map(function (g) {
+        var lock = !OWN && !g[3], off = g[0] === 'listen' && !ttsOk();
+        return '<button data-a="game" data-v="' + g[0] + '"' + (off ? ' disabled' : '') + '><b>' + esc(g[1]) + (lock ? ' ' + ic('lock') : '') + '</b><small>' + esc(off ? '這台裝置沒有語音，玩不了' : g[2]) + '</small><em>最高 ' + (P().gm[g[0]] || 0) + '</em></button>';
+      }).join('') + '</div><p class="ac-fine">目前開放 5 種，其他遊戲之後陸續加入。</p>';
+    });
+  }
+  function pool(B) { var c = curCh(B), v = c.vocab.filter(function (x) { return x.w && x.m && Array.from(x.w).length <= 12; }); return v.length >= 6 ? v : [].concat.apply([], B.chs.filter(canUse).map(function (x) { return x.vocab; })).filter(function (x) { return x.w && x.m; }); }
+  function startGame(id) {
+    var g = GAMES.filter(function (x) { return x[0] === id; })[0];
+    if (!g) return;
+    if (!OWN && !g[3]) { buySheet('「' + g[1] + '」要買斷才能玩。翻牌記憶和單字消消樂可以免費玩。'); return; }
+    var B = BANK[S.lang], vs = shuffle(pool(B));
+    GM = { id: id, n: g[1], vs: vs, score: 0, round: 0, t0: Date.now() };
+    if (id === 'flip') { var six = vs.slice(0, 6); GM.cards = shuffle(six.map(function (v) { return { k: v.id, t: v.w, w: 1 }; }).concat(six.map(function (v) { return { k: v.id, t: v.m, w: 0 }; }))); GM.open = []; GM.got = {}; GM.moves = 0; }
+    if (id === 'match') { GM.left = vs.slice(0, 5); GM.sel = null; GM.got = {}; GM.right = shuffle(GM.left.slice()); }
+    if (id === 'bubble' || id === 'listen' || id === 'spell') nextRound();
+    go('game');
+  }
+  function nextRound() {
+    var vs = GM.vs; GM.round++; var v = vs[(GM.round - 1) % vs.length];
+    GM.cur = v; GM.res = null;
+    if (GM.id === 'spell') { GM.parts = shuffle(Array.from(v.w).map(function (ch, i) { return { c: ch, i: i }; })); GM.put = []; }
+    else { var wrong = shuffle(vs.filter(function (x) { return x.id !== v.id && x.w !== v.w; })).slice(0, GM.id === 'bubble' ? 5 : 3); GM.opts = shuffle(wrong.concat([v])); }
+    if (GM.id === 'listen') setTimeout(function () { say(v.w); }, 250);
+  }
+  function gameView() {
+    if (!GM) { goBack(); return; }
+    var h = top(GM.n, '分數 ' + GM.score), L = lang(S.lang);
+    if (GM.id === 'flip') {
+      h += '<p class="ac-note pad">翻開兩張：單字和它的意思是一對。步數 ' + GM.moves + '</p><div class="ac-flip">' + GM.cards.map(function (c, i) {
+        var on = GM.open.indexOf(i) >= 0 || GM.got[c.k];
+        return '<button data-a="g-flip" data-v="' + i + '" class="' + (GM.got[c.k] ? 'got' : on ? 'on' : '') + '"' + (GM.got[c.k] ? ' disabled' : '') + '>' + (on ? '<span' + (c.w ? ' lang="' + esc(L.tts) + '"' : '') + '>' + esc(c.t) + '</span>' : '<i>?</i>') + '</button>';
+      }).join('') + '</div>';
+      if (Object.keys(GM.got).length === 6) h += winHtml('用了 ' + GM.moves + ' 步');
+    } else if (GM.id === 'match') {
+      h += '<p class="ac-note pad">先點左邊的字，再點右邊的意思。</p><div class="ac-match"><div>' + GM.left.map(function (v) { return '<button data-a="g-ml" data-v="' + esc(v.id) + '" class="' + (GM.got[v.id] ? 'got' : GM.sel === v.id ? 'sel' : '') + '"' + (GM.got[v.id] ? ' disabled' : '') + ' lang="' + esc(L.tts) + '">' + esc(v.w) + '</button>'; }).join('') +
+        '</div><div>' + GM.right.map(function (v) { return '<button data-a="g-mr" data-v="' + esc(v.id) + '" class="' + (GM.got[v.id] ? 'got' : '') + '"' + (GM.got[v.id] ? ' disabled' : '') + '>' + esc(v.m) + '</button>'; }).join('') + '</div></div>';
+      if (Object.keys(GM.got).length === GM.left.length) h += winHtml('全部配對完成');
+    } else if (GM.id === 'bubble' || GM.id === 'listen') {
+      var v = GM.cur;
+      h += GM.id === 'bubble' ? '<p class="ac-big">' + esc(v.m) + '</p><p class="ac-note pad">點破寫著這個意思的字</p>' : '<div class="ac-center"><button class="ac-btn pri" data-a="say" data-v="' + esc(v.w) + '">' + ic('spk') + '再聽一次</button></div><p class="ac-note pad">選出聽到的字（裝置語音）</p>';
+      h += '<div class="' + (GM.id === 'bubble' ? 'ac-bubbles' : 'ac-opts') + '">' + GM.opts.map(function (o, i) {
+        var cls = GM.res ? (o.id === v.id ? 'ok' : GM.res === o.id ? 'no' : 'dim') : '';
+        return '<button class="' + cls + '" data-a="g-pick" data-v="' + esc(o.id) + '" style="--d:' + (i * 0.4) + 's"' + (GM.res ? ' disabled' : '') + ' lang="' + esc(L.tts) + '"><span>' + esc(o.w) + '</span></button>';
+      }).join('') + '</div>' + (GM.res ? '<div class="ac-exp ' + (GM.res === v.id ? 'ok' : 'no') + '"><b>' + esc(v.w) + (v.r ? '（' + esc(v.r) + '）' : '') + '</b><p>' + esc(v.m) + '</p></div><button class="ac-btn pri wide" data-a="g-next">下一個</button>' : '');
+    } else if (GM.id === 'spell') {
+      var w = GM.cur;
+      h += '<p class="ac-big">' + esc(w.m) + '</p>' + (w.r && w.r !== w.w ? '<p class="ac-note pad">讀音：' + esc(w.r) + '</p>' : '') + '<div class="ac-slots" lang="' + esc(L.tts) + '">' + Array.from(w.w).map(function (_, i) { var p = GM.put[i]; return '<span class="' + (GM.res ? (GM.res === 'ok' ? 'ok' : 'no') : '') + '">' + (p ? esc(p.c) : '') + '</span>'; }).join('') + '</div>' +
+        '<div class="ac-tiles" lang="' + esc(L.tts) + '">' + GM.parts.map(function (p, i) { var used = GM.put.indexOf(p) >= 0; return '<button data-a="g-tile" data-v="' + i + '"' + (used || GM.res ? ' disabled' : '') + '>' + esc(p.c) + '</button>'; }).join('') + '</div>' +
+        (GM.res ? '<div class="ac-exp ' + GM.res + '"><b>' + esc(w.w) + '</b><p>' + esc(w.m) + '</p></div><button class="ac-btn pri wide" data-a="g-next">下一個</button>' : '<div class="ac-row2 pad"><button class="ac-btn" data-a="g-undo">退一格</button></div>');
+    }
+    view.innerHTML = h;
+  }
+  function winHtml(t) { best(); return '<div class="ac-done sm"><b>完成！</b><p>' + esc(t) + ' · ' + Math.round((Date.now() - GM.t0) / 1000) + ' 秒</p><button class="ac-btn pri" data-a="game" data-v="' + GM.id + '">再玩一次</button></div>'; }
+  function best() { var p = P(); if (GM.score > (p.gm[GM.id] || 0)) { p.gm[GM.id] = GM.score; save(); } }
+  function gameAct(a, v) {
+    if (a === 'g-flip') {
+      var i = +v, c = GM.cards[i]; if (GM.open.length >= 2 || GM.open.indexOf(i) >= 0) return;
+      GM.open.push(i); gameView();
+      if (GM.open.length === 2) {
+        GM.moves++; var x = GM.cards[GM.open[0]], y = GM.cards[GM.open[1]];
+        setTimeout(function () { if (!GM) return; if (x.k === y.k && x.w !== y.w) { GM.got[x.k] = 1; GM.score += 10; rateSeen(x.k); } GM.open = []; gameView(); }, x.k === y.k ? 300 : 800);
+      }
+    } else if (a === 'g-ml') { GM.sel = v; gameView(); }
+    else if (a === 'g-mr') {
+      if (!GM.sel) { toast('先點左邊的字'); return; }
+      if (GM.sel === v) { GM.got[v] = 1; GM.score += 10; rateSeen(v); } else { GM.score = Math.max(0, GM.score - 2); toast('不是這個，再試一次'); }
+      GM.sel = null; gameView();
+    } else if (a === 'g-pick') { GM.res = v; if (v === GM.cur.id) { GM.score += 10; rateSeen(v); } best(); gameView(); }
+    else if (a === 'g-next') { nextRound(); gameView(); }
+    else if (a === 'g-tile') {
+      GM.put.push(GM.parts[+v]);
+      if (GM.put.length === GM.parts.length) { var ok = GM.put.map(function (p) { return p.c; }).join('') === GM.cur.w; GM.res = ok ? 'ok' : 'no'; if (ok) { GM.score += 10; rateSeen(GM.cur.id); } best(); }
+      gameView();
+    } else if (a === 'g-undo') { GM.put.pop(); gameView(); }
+  }
+  // 遊戲裡配對成功：當作看過一次（不改複習排程）
+  function rateSeen(id) { var p = P(), s = p.v[id]; if (s) { s.n++; } bump(); save(); }
+
+  // ---------- 發音（裝置語音） ----------
+  function ttsOk() { try { return 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function'; } catch (e) { return false; } }
+  function say(t) {
+    if (!ttsOk() || !t) return;
+    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(String(t).slice(0, 400)); u.lang = lang(S.lang).tts; u.rate = (ST.rate || 0.9); speechSynthesis.speak(u); } catch (e) { /* 略過 */ }
+  }
+
+  // ---------- AI 私人老師 ----------
+  var STYLES = [['gentle', '溫柔型', '零基礎・日常會話・背單字：依你的程度放慢說明，耐心給例句'], ['strict', '嚴謹型', '文法・檢定：詳細指出語序、助詞、時態的錯，給正解和相似題'], ['lively', '活潑型', '口語・遊戲式：用生活情境和有趣的例句教'], ['literary', '文學型', '閱讀・作文：逐句分析文章、修辭和用法']];
+  var TC = lsJson(CHAT, {}); if (!TC || typeof TC !== 'object') TC = {};
+  function tc() { var t = TC[S.lang]; if (!t) t = TC[S.lang] = { style: 'gentle', mode: 'bi', fix: 'now', cid: '', log: [] }; return t; }
+  var CHARS = null, TBUSY = false;
+  function teachView() {
+    if (!OWN) { S.view = S.back.pop() || 'lang'; render(); buySheet('AI 私人老師要買斷才能用（每次對話用你的 AI 額度）。'); return; }
+    var t = tc(), L = lang(S.lang), st = STYLES.filter(function (s) { return s[0] === t.style; })[0] || STYLES[0];
+    if (CHARS === null) { CHARS = []; api('/api/characters').then(function (l) { CHARS = (Array.isArray(l) ? l : []).slice(0, 30); if (S.view === 'teach') teachView(); }, function () { CHARS = []; }); }
+    var who = (CHARS || []).filter(function (c) { return c.id === t.cid; })[0];
+    var h = top((who ? who.name : st[1] + '老師') + '的' + L.n + '課', 'PRIVATE TUTOR', '<button class="ac-ic" data-a="tset" aria-label="老師設定">' + ic('teach') + '</button>');
+    h += '<div class="ac-chat" id="acchat">' + (t.log.length ? '' : '<p class="ac-note pad">想學什麼都可以問：「教我用敬語點餐」「幫我看這句對不對」「用我錯過的單字出 5 題」。老師會記得你的錯題和程度。</p>') + t.log.map(function (m) {
+      return '<div class="' + (m.r === 'u' ? 'me' : 'te') + '"><p>' + esc(m.t).replace(/\n/g, '<br>') + '</p></div>';
+    }).join('') + (TBUSY ? '<div class="te busy"><p>老師正在寫…</p></div>' : '') + '</div>' +
+      '<div class="ac-in"><label class="sr" for="acin">對老師說</label><textarea id="acin" rows="1" maxlength="600" placeholder="問老師，或用' + esc(L.n) + '說說看…"' + (TBUSY ? ' disabled' : '') + '></textarea><button class="ac-ic pri" data-a="tsend" aria-label="送出"' + (TBUSY ? ' disabled' : '') + '>' + ic('send') + '</button></div>';
+    view.innerHTML = h;
+    var ch = document.getElementById('acchat'); if (ch) ch.scrollTop = ch.scrollHeight;
+  }
+  function teachSet() {
+    var t = tc();
+    sheet('<div class="ac-form"><h3 class="ac-ft">老師設定</h3><p class="ac-note">個性只影響說話方式；教學內容一律要正確，答錯也不會被嘲笑。</p>' +
+      '<h4 class="ac-sub">教學風格</h4><div class="ac-radio">' + STYLES.map(function (s) { return '<label><input type="radio" name="tst" value="' + s[0] + '"' + (t.style === s[0] ? ' checked' : '') + '><span><b>' + s[1] + '</b><small>' + esc(s[2]) + '</small></span></label>'; }).join('') + '</div>' +
+      '<h4 class="ac-sub">請誰來當老師</h4><div class="ac-radio"><label><input type="radio" name="tch" value=""' + (!t.cid ? ' checked' : '') + '><span><b>學院老師</b><small>照上面的風格</small></span></label>' + (CHARS || []).map(function (c) { return '<label><input type="radio" name="tch" value="' + esc(c.id) + '"' + (t.cid === c.id ? ' checked' : '') + '><span><b>' + esc(c.name) + '</b><small>用 TA 的個性上課</small></span></label>'; }).join('') + '</div>' +
+      '<h4 class="ac-sub">上課方式</h4><div class="ac-radio row"><label><input type="radio" name="tmo" value="bi"' + (t.mode !== 'full' ? ' checked' : '') + '><span>雙語授課</span></label><label><input type="radio" name="tmo" value="full"' + (t.mode === 'full' ? ' checked' : '') + '><span>全外語</span></label></div>' +
+      '<div class="ac-radio row"><label><input type="radio" name="tfx" value="now"' + (t.fix !== 'end' ? ' checked' : '') + '><span>即時糾錯</span></label><label><input type="radio" name="tfx" value="end"' + (t.fix === 'end' ? ' checked' : '') + '><span>說完再一起改</span></label></div>' +
+      '<label class="ac-fld"><span>發音速度</span><input id="acrate" type="range" min="0.6" max="1.2" step="0.1" value="' + (ST.rate || 0.9) + '"></label></div>',
+      '<div class="ac-foot"><button class="ac-btn danger" data-a="tclear">清除這堂課的對話</button><button class="ac-btn pri" data-a="tsave">好</button></div>', '老師設定');
+  }
+  function profileOf(c) {
+    var d = (c && c.data) || {}, out = [];
+    [['personality', '個性'], ['speech', '說話方式'], ['tagline', '一句話介紹'], ['occupation', '職業']].forEach(function (k) { var v = d[k[0]]; if (typeof v === 'string' && v.trim()) out.push(k[1] + '：' + v.trim().slice(0, 200)); else if (v && typeof v === 'object') { var s = JSON.stringify(v).slice(0, 200); out.push(k[1] + '：' + s); } });
+    return out.join('\n');
+  }
+  function teachSend(text) {
+    text = String(text || '').trim(); if (!text || TBUSY) return;
+    var t = tc(), L = lang(S.lang), B = BANK[S.lang], st = STYLES.filter(function (s) { return s[0] === t.style; })[0] || STYLES[0], who = (CHARS || []).filter(function (c) { return c.id === t.cid; })[0];
+    var p = P(), byId = {}; if (B) B.chs.forEach(function (c) { c.q.forEach(function (q) { byId[q.id] = q; }); });
+    var weak = Object.keys(p.mis).filter(function (id) { return byId[id]; }).slice(-8).map(function (id) { var q = byId[id]; return q.q + ' → 正解 ' + q.o[q.a]; });
+    var lv = p.place ? (B && B.chs.filter(function (c) { return c.id === p.place; })[0] || {}).n : '';
+    var sys = '你是語言老師，教使用者' + L.n + '。用繁體中文' + (t.mode === 'full' ? '時盡量少，主要用' + L.n + '上課（使用者看不懂時再補中文）' : '和' + L.n + '雙語上課') + '。\n' +
+      (who ? '你是「' + who.name + '」，照這個角色的個性和說話方式上課：\n' + profileOf(who) + '\n上課時以老師身分為主，不談戀愛、不撒嬌。\n' : '教學風格：' + st[1] + '（' + st[2] + '）。\n') +
+      '原則（一定要遵守）：\n- 教的內容一定要正確；不確定就說不確定，不要編造規則或用法。\n- 使用者答錯或寫錯時' + (t.fix === 'end' ? '先回應內容，最後再統一列出要改的地方' : '直接指出錯在哪、給正確說法和原因') + '；不嘲笑、不羞辱，就算角色個性毒舌也一樣。\n' +
+      '- 一次教一個重點，給 1～3 個例句（原文＋翻譯' + (S.lang === 'ja' ? '＋假名讀音' : S.lang === 'ko' ? '' : '') + '）。可以出小題目讓使用者回答。\n- 回覆 300 字以內。\n' +
+      (lv ? '使用者的程度：大約「' + lv + '」。\n' : '') + (weak.length ? '使用者最近答錯的題（可以拿來複習）：\n' + weak.join('\n') + '\n' : '');
+    var hist = t.log.slice(-12).map(function (m) { return (m.r === 'u' ? '學生：' : '老師：') + m.t; }).join('\n');
+    t.log.push({ r: 'u', t: text }); TBUSY = true; lsSet(CHAT, TC); teachView();
+    api('/api/ai/design', { body: { system: sys, prompt: (hist ? '【前面的對話】\n' + hist + '\n\n' : '') + '學生：' + text + '\n\n老師：', maxTokens: 900, len: 'detailed', timeoutMs: 120000 } }).then(function (r) {
+      var out = String((r && r.text) || '').replace(/^\s*老師[:：]/, '').trim(); if (!out) throw new Error('老師沒有回應，再試一次');
+      t.log.push({ r: 't', t: out }); if (t.log.length > 80) t.log = t.log.slice(-80); TBUSY = false; lsSet(CHAT, TC); if (S.view === 'teach') teachView();
+    }).catch(function (e) { t.log.pop(); TBUSY = false; lsSet(CHAT, TC); if (S.view === 'teach') { teachView(); var i = document.getElementById('acin'); if (i) i.value = text; } toast((e && e.message) || '老師沒有回應'); });
+  }
+
+  // ---------- 寫作工作室 ----------
+  var JA_WRITE = [
+    { lv: 'N5', p: '自己紹介をしてください。', z: '用 3 句日文自我介紹（名字、身分、喜歡的東西）。' },
+    { lv: 'N5', p: '昨日、何をしましたか。', z: '用過去式寫昨天做了哪些事（3～4 句）。' },
+    { lv: 'N4', p: '週末の予定を書いてください。', z: '寫週末的計畫，試著用「〜つもりです」「〜たいです」。' },
+    { lv: 'N3', p: '好きな季節とその理由', z: '寫你喜歡的季節和理由，用「〜から」「〜ので」連接。' },
+    { lv: 'N2', p: 'オンライン授業の長所と短所', z: '寫線上課程的優缺點，至少用一個「〜一方で」。' },
+    { lv: 'N1', p: '言葉の変化について、あなたの考え', z: '寫你對語言變化的看法（150 字左右），試著用「〜であれ」「〜に至るまで」。' }
+  ];
+  var WR = null;
+  function writeView() {
+    if (!OWN) { S.view = S.back.pop() || 'lang'; render(); buySheet('寫作批改要買斷才能用（每次批改用你的 AI 額度）。'); return; }
+    withBank(function (B) {
+      var list = S.lang === 'ko' ? (B.writing || []).map(function (w) { return { lv: w.level + ' 級', p: w.promptKo, z: w.instructionZh, model: w.modelAnswerKo, rub: w.rubric }; }) : S.lang === 'ja' ? JA_WRITE : [];
+      if (WR == null) {
+        view.innerHTML = top('寫作工作室', lang(S.lang).n) + '<p class="ac-note pad">選一個題目寫寫看，AI 老師會批改：哪裡錯、怎麼改、為什麼，再給你一個參考寫法。也可以自由寫日記。</p><div class="ac-miss">' +
+          list.map(function (w, i) { return '<div><span><b>' + esc(w.p) + '</b><small>' + esc(w.lv) + ' · ' + esc(w.z) + '</small></span><button class="ac-btn" data-a="wpick" data-v="' + i + '">寫</button></div>'; }).join('') +
+          '<div><span><b>自由日記</b><small>想寫什麼都可以</small></span><button class="ac-btn" data-a="wpick" data-v="-1">寫</button></div></div>' +
+          (P().wr.length ? '<h2 class="ac-h">批改紀錄</h2><div class="ac-miss">' + P().wr.slice(-10).reverse().map(function (r, i) { return '<div><span><b>' + esc(r.p) + '</b><small>' + new Date(r.at).toLocaleDateString() + '</small></span><button class="ac-btn" data-a="wold" data-v="' + i + '">看</button></div>'; }).join('') + '</div>' : '');
+        S._wl = list; return;
+      }
+      var w = WR;
+      view.innerHTML = top('寫作工作室', w.p) + '<div class="ac-q"><p class="ac-qq">' + esc(w.p) + '</p><p class="ac-note">' + esc(w.z || '') + '</p>' +
+        '<textarea id="acwr" class="ac-ta" rows="8" maxlength="1200" placeholder="用' + esc(lang(S.lang).n) + '寫…">' + esc(w.text || '') + '</textarea>' +
+        (w.fb ? '<div class="ac-exp ok"><b>老師的批改</b><p>' + esc(w.fb).replace(/\n/g, '<br>') + '</p></div>' : '') +
+        '<button class="ac-btn pri wide" data-a="wsend"' + (w.busy ? ' disabled' : '') + '>' + (w.busy ? '批改中…' : w.fb ? '改好了，再批一次' : '請老師批改') + '</button></div>';
+    });
+  }
+  function writeSend() {
+    var w = WR, ta = document.getElementById('acwr'); if (!w || !ta) return;
+    w.text = ta.value.trim(); if (w.text.length < 2) { toast('先寫一點東西'); return; }
+    var L = lang(S.lang); w.busy = true; writeView();
+    api('/api/ai/design', { body: { system: '你是' + L.n + '寫作老師，用繁體中文批改。內容要正確，不確定就說不確定；不嘲笑學生。\n格式：\n1. 整體評語（1～2 句）\n2. 逐句修改：原句 → 改正後，並說明原因\n3. 參考寫法（完整的一篇）' + (w.rub ? '\n評分重點：' + w.rub.join('、') : ''), prompt: '題目：' + w.p + (w.z ? '（' + w.z + '）' : '') + '\n\n學生寫的：\n' + w.text, maxTokens: 1500, len: 'detailed', timeoutMs: 150000 } }).then(function (r) {
+      w.fb = String((r && r.text) || '').trim() || '老師沒有回應，再試一次'; w.busy = false;
+      var p = P(); p.wr.push({ p: w.p, text: w.text, fb: w.fb, at: Date.now() }); if (p.wr.length > 30) p.wr = p.wr.slice(-30); bump(); save();
+      if (S.view === 'write') writeView();
+    }, function (e) { w.busy = false; if (S.view === 'write') writeView(); toast((e && e.message) || '沒有批改成功'); });
+  }
+
+  // ---------- 學習報告 ----------
+  function reportView() {
+    withBank(function (B) {
+      var p = P(), byId = {}; B.chs.forEach(function (c) { c.q.forEach(function (q) { byId[q.id] = q; }); });
+      var sk = {}; Object.keys(p.q).forEach(function (id) { var q = byId[id]; if (!q) return; var k = SKILL[q.c] || '其他', s = sk[k] = sk[k] || { n: 0, ok: 0 }; s.n += p.q[id].n; s.ok += p.q[id].ok; });
+      var all = [].concat.apply([], B.chs.map(function (c) { return c.vocab; })), learned = all.filter(function (v) { return p.v[v.id]; }).length, mast = all.filter(function (v) { return mastered(v.id); }).length;
+      var days = Object.keys(p.days).length, wk = 0; for (var i = 0; i < 7; i++) { var d = new Date(Date.now() - i * DAY); wk += p.days[d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate()] || 0; }
+      var h = top('學習報告', lang(S.lang).n) + '<section class="ac-today"><div><b>' + learned + '</b><small>學過的單字</small></div><div><b>' + mast + '</b><small>已掌握</small></div><div><b>' + Object.keys(p.mis).length + '</b><small>待複習錯題</small></div></section>';
+      h += '<h2 class="ac-h">能力分析<small>正確率（做過的題）</small></h2><div class="ac-skills">' + ['詞彙', '文法', '閱讀', '文字與發音', '會話與專門'].map(function (k) {
+        var s = sk[k]; return '<div><span>' + k + '</span><i class="bar"><i style="width:' + (s ? pct(s.ok, s.n) : 0) + '%"></i></i><b>' + (s ? pct(s.ok, s.n) + '%' : '—') + '</b></div>';
+      }).join('') + '<div><span>寫作</span><i class="bar"><i style="width:0"></i></i><b>' + p.wr.length + ' 篇</b></div><div><span>聽力</span><i class="bar"><i style="width:0"></i></i><b>' + (p.gm.listen ? '遊戲 ' + p.gm.listen + ' 分' : '—') + '</b></div></div>' +
+        '<p class="ac-fine">口說、聽力還沒有正式的評分（教材還沒有真人音檔）；寫作看批改紀錄。</p>';
+      h += '<h2 class="ac-h">各章進度</h2><div class="ac-skills">' + B.chs.map(function (c) { var x = chPct(c); return '<div><span>' + esc(c.n) + '</span><i class="bar"><i style="width:' + x + '%"></i></i><b>' + x + '%</b></div>'; }).join('') + '</div>';
+      h += '<p class="ac-note pad">有學習紀錄的天數：' + days + ' 天 · 這 7 天做了 ' + wk + ' 次練習。不用每天打卡，想學再來。</p>';
+      view.innerHTML = h;
+    });
+  }
+
+  // ---------- 面板 ----------
+  function sheet(body, foot, label) {
+    sheetWrap.hidden = false;
+    sheetWrap.innerHTML = '<div class="ac-dim" data-a="close"></div><div class="ac-sheet" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '"><div class="ac-sbody">' + body + '</div>' + (foot || '') + '</div>';
+    var f = sheetWrap.querySelector('.ac-sheet button, .ac-sheet input'); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
+  }
+  function closeSheet() { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; }
+
+  // ---------- 事件 ----------
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-a]'); if (!b || !root.contains(b) || b.disabled) return;
+    var a = b.getAttribute('data-a'), v = b.getAttribute('data-v');
+    if (a === 'close') { closeSheet(); return; }
+    if (a === 'back') { closeSheet(); goBack(); return; }
+    if (a === 'buysheet') { buySheet('買斷之後，全部章節、遊戲、AI 老師和寫作批改都能用。'); return; }
+    if (a === 'buy') { closeSheet(); if (W && W.go) W.go('Store.html#item=' + PRICE.sku, b); else location.href = 'Store.html#item=' + PRICE.sku; return; }
+    if (a === 'say') { say(v); return; }
+    if (a === 'retry') { render(); return; }
+    if (a === 'lang') { S.lang = v; S.ch = ''; ST.cur = v; save(); BK = { q: '', ch: '' }; go('lang'); return; }
+    var B = BANK[S.lang];
+    if (a === 'ch') { var c = B.chs.filter(function (x) { return x.id === v; })[0]; if (!canUse(c)) { buySheet('「' + c.n + '」要買斷才能學。入門和第一個等級可以免費試讀。'); return; } S.ch = v; go('ch'); return; }
+    if (a === 'review') { var all = [].concat.apply([], B.chs.filter(canUse).map(function (x) { return x.vocab; })); startCards(shuffle(due(all)).slice(0, 30), '今日複習'); return; }
+    if (a === 'cards') { var cc = curCh(B), l = v === 'due' ? due(cc.vocab) : cc.vocab.filter(function (x) { return !P().v[x.id]; }); startCards(v === 'due' ? shuffle(l).slice(0, 30) : l.slice(0, 12), cc.n); return; }
+    if (a === 'flip') { if (CS) { CS.flip = !CS.flip; cardsView(); } return; }
+    if (a === 'rate') { rateCard(+v); return; }
+    if (a === 'quiz') { var ch = curCh(B), list = v === 'test' ? shuffle(ch.q).slice(0, 20) : shuffle(ch.q.filter(function (q) { return q.c === v; })).slice(0, 15); startQuiz(list, v === 'test' ? ch.n + '・章節測驗' : (CAT[v] || v)); return; }
+    if (a === 'pick') { pick(+v); return; }
+    if (a === 'next') { QS.i++; QS.pick = -1; QS.showZ = false; quizView(); view.scrollTop = 0; return; }
+    if (a === 'showz') { QS.showZ = true; quizView(); return; }
+    if (a === 'redo') { var w = QS.wrong.slice(); QS = null; S.view = S.back.pop() || 'lang'; startQuiz(shuffle(w), '重做錯題'); return; }
+    if (a === 'place') { go('place'); return; }
+    if (a === 'book') { BK.ch = v === 'ch' ? S.ch : ''; go('book'); return; }
+    if (a === 'word') { wordSheet(v); return; }
+    if (a === 'gram') { go('gram'); return; }
+    if (a === 'gq') { var gq = curCh(B).q.filter(function (q) { return q.id === v; })[0]; if (gq) startQuiz([gq], '文法練習'); return; }
+    if (a === 'read') { go('read'); return; }
+    if (a === 'rq') { var r = curCh(B).read[+v]; startQuiz(r.q.map(function (q) { return Object.assign({}, q, { ps: q.ps || r.ps, pz: q.pz || r.pz }); }), '閱讀練習'); return; }
+    if (a === 'miss') { go('miss'); return; }
+    if (a === 'mstar') { var m = P().mis[v]; if (m) { m.star = !m.star; save(); missView(); } return; }
+    if (a === 'mredo') {
+      var p = P(), byId = {}; B.chs.forEach(function (x) { x.q.forEach(function (q) { byId[q.id] = q; }); });
+      var ids = Object.keys(p.mis).filter(function (id) { return byId[id] && (!v || (v === 'rep' ? p.mis[id].n >= 2 : 'c:' + p.mis[id].c === v)); });
+      if (!ids.length) { toast(v === 'rep' ? '沒有反覆出錯的題' : '沒有題目'); return; }
+      startQuiz(shuffle(ids.map(function (id) { return byId[id]; })).slice(0, 20), '錯題重測'); return;
+    }
+    if (a === 'games') { go('games'); return; }
+    if (a === 'game') { if (S.view === 'game') S.view = S.back.pop() || 'games'; startGame(v); return; }
+    if (/^g-/.test(a) && GM) { gameAct(a, v); return; }
+    if (a === 'teach') { go('teach'); return; }
+    if (a === 'tset') { teachSet(); return; }
+    if (a === 'tsave') {
+      var t = tc(), g = function (n) { var el = sheetWrap.querySelector('input[name="' + n + '"]:checked'); return el ? el.value : ''; };
+      t.style = g('tst') || t.style; t.cid = g('tch'); t.mode = g('tmo') || t.mode; t.fix = g('tfx') || t.fix;
+      var rr = document.getElementById('acrate'); if (rr) ST.rate = +rr.value; save(); lsSet(CHAT, TC); closeSheet(); teachView(); return;
+    }
+    if (a === 'tclear') { tc().log = []; lsSet(CHAT, TC); closeSheet(); teachView(); return; }
+    if (a === 'tsend') { var inp = document.getElementById('acin'); if (inp) teachSend(inp.value); return; }
+    if (a === 'write') { WR = null; go('write'); return; }
+    if (a === 'wpick') { var wl = S._wl || []; WR = +v >= 0 ? Object.assign({}, wl[+v]) : { lv: '', p: '自由日記', z: '想寫什麼都可以' }; writeView(); return; }
+    if (a === 'wold') { var o = P().wr.slice(-10).reverse()[+v]; if (o) { WR = { p: o.p, text: o.text, fb: o.fb }; writeView(); } return; }
+    if (a === 'wsend') { writeSend(); return; }
+    if (a === 'report') { go('report'); return; }
+  });
+  root.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.id === 'acq') { BK.q = t.value; var pos = t.selectionStart; bookView(); var n = document.getElementById('acq'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (er) { /* 略過 */ } } }
+    if (t.id === 'acin') { t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight) + 'px'; }
+  });
+  root.addEventListener('keydown', function (e) {
+    if (e.target.id === 'acin' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); teachSend(e.target.value); }
+    if (e.key === 'Escape' && !sheetWrap.hidden) closeSheet();
+  });
+  // 回到這一頁（例如從商城買完回來）：重新看一次有沒有買斷
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshOwned().then(function (o) { if (o && S.view === 'home') render(); }); });
+
+  // ---------- 開始 ----------
+  var hl = /^#(ja|ko|en|zh|yue|fr|de|es)\b/.exec(location.hash || '');
+  if (hl) { S.lang = hl[1]; S.view = 'lang'; S.back = ['home']; }
+  render();
+  refreshOwned().then(function () { render(); });
+  window.WarmthAcademy = { loadBank: loadBank, get state() { return S; }, P: P };
+})();
