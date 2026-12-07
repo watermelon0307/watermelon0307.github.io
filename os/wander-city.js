@@ -2471,7 +2471,7 @@
       var alongX = g.ax === 'x', nx = alongX ? 0 : 1, nz = alongX ? 1 : 0, x = g.at[0], z = g.at[1], hw = (g.w || 9) / 2, H = g.h || 7, t, c, wl = wp(x - nx * hw, z - nz * hw), wr = wp(x + nx * hw, z + nz * hw);
       function bar(k, y, th, col) { pbeam(x - nx * hw * k, y, z - nz * hw * k, x + nx * hw * k, y, z + nz * hw * k, th, col); }
       function slab(k, y0, y1, col, dp) { pbox(alongX ? x - dp : x - hw * k, alongX ? z - hw * k : z - dp, alongX ? x + dp : x + hw * k, alongX ? z + hw * k : z + dp, y0, y1, { c: col, cr: col, noMap: true }); }
-      if (g.t !== 'pailou') { c = g.c || [206, 70, 52]; t = g.tk || Math.max(0.5, H * 0.075); pole(wl[0], wl[1], 0.15, H, t * 0.5, c); pole(wr[0], wr[1], 0.15, H, t * 0.5, c); bar(1.3, H + 0.1, t * 1.05, c); bar(1.36, H + 0.1 + t * 0.9, t * 0.55, [56, 54, 54]); bar(1.1, H * 0.8, t * 0.7, c); return; }
+      if ((g.kind || g.t) !== 'pailou') { c = g.c || [206, 70, 52]; t = g.tk || Math.max(0.5, H * 0.075); pole(wl[0], wl[1], 0.15, H, t * 0.5, c); pole(wr[0], wr[1], 0.15, H, t * 0.5, c); bar(1.3, H + 0.1, t * 1.05, c); bar(1.36, H + 0.1 + t * 0.9, t * 0.55, [56, 54, 54]); bar(1.1, H * 0.8, t * 0.7, c); return; }
       c = g.c || [206, 60, 50]; var rc = g.rc || [222, 170, 60];
       pole(wl[0], wl[1], 0.15, H, 0.36, c); pole(wr[0], wr[1], 0.15, H, 0.36, c);
       bar(1.08, H - 0.5, 0.8, c); bar(0.72, H - 1.7, 1.2, g.pc || [44, 76, 140]); bar(1.0, H - 2.7, 0.5, [70, 150, 110]);
