@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>夢境</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Dream"></script>
+<link rel="stylesheet" href="dream.css?v=20261207a">
+</head>
+<body>
+<div id="drroot" data-wos-root>
+  <div id="drbg" class="dr-bg" aria-hidden="true"></div>
+  <header class="dr-top">
+    <button type="button" class="dr-ic" data-t="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="dr-tt"><b id="drtitle">夢境</b><small id="drsub">和 TA 一起走進平行世界</small></div>
+    <button type="button" class="dr-ic" data-t="side" id="drside" aria-label="我的夢"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+  </header>
+  <main id="drview" class="dr-view"></main>
+  <div id="drbar"></div>
+  <div id="drbusy" class="dr-busy" hidden>
+    <div class="dr-busy-card" role="status" aria-live="polite">
+      <i class="dr-spin" aria-hidden="true"></i>
+      <b id="drbusyt">正在入夢…</b>
+      <p id="drbusyp">請先不要離開這一頁。</p>
+    </div>
+  </div>
+  <div id="drsheet" class="dr-sheetwrap" hidden></div>
+  <div id="drtoast" class="dr-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="rating.js"></script>
+<script src="dream-store.js?v=20261207a"></script>
+<script src="dream.js?v=20261207a"></script>
+</body>
+</html>
