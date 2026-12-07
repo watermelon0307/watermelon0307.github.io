@@ -67,7 +67,7 @@
     momentsSub: ['看看 TA 們今天在做什麼', '看看 TA 们今天在做什么', 'みんなの今日をのぞく', '오늘 다들 뭐 하는지 보기', 'See what everyone is up to'],
     letters: ['信箱', '信箱', '手紙', '편지함', 'Letters'],
     photos: ['相簿', '相册', 'アルバム', '앨범', 'Photos'],
-    wallet: ['錢包', '钱包', 'ウォレット', '지갑', 'Wallet'],
+    wallet: ['充值中心', '充值中心', 'チャージ', '충전 센터', 'Top up'],
     stickers: ['表情', '表情', 'スタンプ', '이모티콘', 'Stickers'],
     roomLook: ['聊天室外觀', '聊天室外观', 'トークルームの見た目', '채팅방 꾸미기', 'Chat room look'],
     uiPick: ['聊天介面與主題', '聊天界面与主题', 'レイアウトとテーマ', '레이아웃·테마', 'Layout & theme'],

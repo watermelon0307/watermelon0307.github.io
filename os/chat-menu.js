@@ -68,11 +68,12 @@
           if (m.reacts) Object.keys(m.reacts).forEach(function (k) { if (m.reacts[k]) bits.push(m.reacts[k]); });
           if (m.edited) bits.push('已編輯');
           if (m.failed && m.from === 'me') bits.push('沒送出 · 長按重送');
-          if (m.rejected && m.from === 'me') bits.push('被拒收');
           vm.xMetaOn = bits.length > 0;
           vm.xMeta = bits.join(' · ');
           vm.xMetaCls = (m.from === 'me' ? 'xm-me' : 'xm-npc') + (m.failed || m.rejected ? ' xm-bad' : '');
           if (!vm.xid) vm.xid = String(m.id);
+          // TA 把你拉黑：系統那一行後面的「傳送朋友驗證」（拉黑已經解除就不顯示）
+          vm.vfOn = !!(m.verify && blockedMe(chNow)); vm.vf = vm.vfOn ? function () { inst.__verify(who); } : null;
           // 中文字幕：泡泡裡第二行；補翻譯中是三個點；失敗了泡泡下方可以點一下重試
           var plain = m.from === 'npc' && !m.type && !m.card && !m.pic && !m.voice && !!String(m.text || '').trim();
           vm.xSub = m.sub || ''; vm.xSubOn = false; vm.xSubErr = false; vm.xSubV = false; vm.xSubCls = '';
@@ -648,9 +649,7 @@
       var s = inst.state || {}, ch = s.view === 'chat' ? chOf(s.who) : null, d = (ch && ch.data) || {}, m = blockedMe(ch);
       if (d.blocked) blkBar.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM6 6l12 12"/></svg><span><b>你已把 ' + esc(ch.name) + ' 拉黑</b>收不到 TA 的訊息，也傳不出去</span><button type="button" data-blk="un">解除拉黑</button>';
       blkBar.hidden = !d.blocked;
-      if (m) meBar.innerHTML = '<i aria-hidden="true"></i><span><b>' + esc(ch.name) + ' 把你拉黑了</b>' + (m.until ? '・大約 ' + leftT(m.until - Date.now()) + '後解除' : '') + '，這段時間傳的訊息會被拒收</span>';
-      meBar.hidden = !m;
-      if (!banner.hidden && m) banner.hidden = true;
+      meBar.hidden = true;   // TA 拉黑你時不另外提示（跟一般通訊軟體一樣，傳了才知道）
       // TA 可能在剛剛那一輪用了 block_user：聊天室開著時，隔一陣子重讀一次 TA 的資料
       if (ch && Date.now() - (blkAt[ch.id] || 0) > 15000) {
         blkAt[ch.id] = Date.now();
@@ -658,7 +657,7 @@
         api('/api/characters/' + encodeURIComponent(ch.id)).then(function (r) {
           if (!r || !r.data) return;
           var was = !!blockedMe(chOf(who)); setCh(who, r);
-          if (!was && blockedMe(r) && !blkSeen[r.id]) { blkSeen[r.id] = 1; flash(r.name + ' 把你拉黑了'); }
+          if (was !== !!blockedMe(r)) try { inst.setState({}); } catch (er) { /* 略過 */ }
           paintBlock();
         }, function () { /* 略過 */ });
       }
@@ -670,6 +669,24 @@
       var s = inst.state || {}, ch = chOf(s.who);
       if (!cmd && ch && ch.data && ch.data.blocked) { flash('你已經把 ' + ch.name + ' 拉黑了，解除拉黑後才能傳訊息'); return; }
       return oSend.apply(inst, arguments);
+    };
+    // 朋友驗證：寫一段自我介紹送給 TA，TA 照自己的個性決定通不通過
+    inst.__verify = function (who) {
+      var ch = chOf(who); if (!ch) return;
+      var me = '我'; try { var se = JSON.parse(localStorage.getItem('yowen_session') || 'null'); if (se && se.nick) me = se.nick; } catch (e) { /* 略過 */ }
+      var el = openSheet('<div class="xm-peek"><b>傳送朋友驗證</b><p>你需要傳送驗證申請，等' + esc(ch.name) + '通過</p></div>' +
+        '<label class="xm-fld"><textarea data-in="vf" maxlength="120" rows="3" style="width:100%;box-sizing:border-box;padding:12px 14px;border:0;border-radius:14px;background:rgba(127,140,170,.14);box-shadow:inset 0 0 0 1px rgba(127,140,170,.3);color:inherit;font:inherit;font-size:15px;resize:none">' + esc('我是' + me) + '</textarea></label>' +
+        '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">取消</button><button type="button" class="xm-btn p" data-xm="vfsend">傳送</button></div>', '傳送朋友驗證', function (k, b) {
+          if (k !== 'vfsend') return;
+          var t = (el.querySelector('[data-in="vf"]') || {}).value || '';
+          b.disabled = true; b.textContent = '傳送中…';
+          api('/api/characters/' + encodeURIComponent(ch.id) + '/verify', { body: { text: t } }).then(function (r) {
+            closeSheet();
+            if (r && r.accepted) { flash(ch.name + ' 通過了你的朋友驗證'); blkAt[ch.id] = 0; paintBlock(); }
+            else flash(r && r.error ? r.error : '已傳送，等' + ch.name + '通過');
+          }, function (e) { b.disabled = false; b.textContent = '傳送'; flash(e.message); });
+        });
+      setTimeout(function () { var ta = el.querySelector('[data-in="vf"]'); if (ta) { ta.focus(); ta.select(); } }, 120);
     };
     inst.__blkRecheck = function (who) { var ch = chOf(who); if (ch) blkAt[ch.id] = 0; paintBlock(); };
 

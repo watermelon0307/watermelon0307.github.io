@@ -123,7 +123,7 @@
     'set.cat.notify':     { 'zh-Hant': '通知與聲音', 'zh-Hans': '通知与声音', ja: '通知とサウンド', ko: '알림과 소리', en: 'Notifications & Sound' },
     'set.cat.notify.s':   { 'zh-Hant': '訊息通知、通知預覽、深夜勿擾、鈴聲', 'zh-Hans': '消息通知、通知预览、深夜勿扰、铃声', ja: 'メッセージ通知、おやすみ、着信音', ko: '메시지 알림, 방해 금지, 벨소리', en: 'Alerts, quiet hours, ringtone' },
     'set.cat.companion':  { 'zh-Hant': '陪伴與聊天', 'zh-Hans': '陪伴与聊天', ja: 'つながりとチャット', ko: '함께하기와 채팅', en: 'Companions & Chat' },
-    'set.cat.companion.s': { 'zh-Hant': '回覆長度、用語、18+、收藏、桌寵', 'zh-Hans': '回复长度、用语、18+、收藏、桌宠', ja: '返信の長さ、言葉づかい、18+、ペット', ko: '답장 길이, 말투, 18+, 펫', en: 'Reply length, wording, 18+, pets' },
+    'set.cat.companion.s': { 'zh-Hant': '回覆長度、用語、18+、黑名單、桌寵', 'zh-Hans': '回复长度、用语、18+、黑名单、桌宠', ja: '返信の長さ、言葉づかい、18+、ブロック、ペット', ko: '답장 길이, 말투, 18+, 차단 목록, 펫', en: 'Reply length, wording, 18+, blocklist, pets' },
     'set.cat.account':    { 'zh-Hant': '帳號與錢包', 'zh-Hans': '账号与钱包', ja: 'アカウントとウォレット', ko: '계정과 지갑', en: 'Account & Wallet' },
     'set.cat.account.s':  { 'zh-Hant': '帳號與身分、雲端存檔、會員、語言', 'zh-Hans': '账号与身分、云端存档、会员、语言', ja: 'ID、クラウドセーブ、会員、言語', ko: '프로필, 클라우드 저장, 언어', en: 'Identities, cloud save, language' },
     'set.cat.service':    { 'zh-Hant': '連線與服務', 'zh-Hans': '连线与服务', ja: '接続とサービス', ko: '연결과 서비스', en: 'Connections & Services' },

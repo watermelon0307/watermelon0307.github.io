@@ -16,7 +16,7 @@
   var CATS = [
     { k: 'look', n: '外觀與主題', s: '介面工作室、系統配色、裝扮、動效', c: ['#C9A7FF', '#7B6BFF'], d: 'M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9-8.5-9zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01' },
     { k: 'notify', n: '通知與聲音', s: '訊息通知、通知預覽、深夜勿擾、鈴聲', c: ['#FFC15E', '#FF7A59'], d: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4' },
-    { k: 'companion', n: '陪伴與聊天', s: '回覆長度、用語、18+、收藏、桌寵', c: ['#FF9EC0', '#E0609A'], d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' },
+    { k: 'companion', n: '陪伴與聊天', s: '回覆長度、用語、18+、黑名單、桌寵', c: ['#FF9EC0', '#E0609A'], d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' },
     { k: 'account', n: '帳號與錢包', s: '帳號與身分、雲端存檔、會員、語言', c: ['#F6EBD0', '#B8955A'], d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0' },
     { k: 'service', n: '連線與服務', s: 'AI 服務、外部服務、網易雲、診斷', c: ['#8FD3FF', '#4F7BFF'], d: 'M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0zM12 16v5' },
     { k: 'device', n: '這台裝置與資料', s: '加入主畫面、這台手機、備份與還原', c: ['#A8E6D8', '#3F9C8C'], d: 'M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM11 17.5h2' },
@@ -26,7 +26,7 @@
   function catS(c) { return T('set.cat.' + c.k + '.s', c.s); }
   var BY_ID = { frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look',
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
-    widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion',
+    widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion',
     identity: 'account', security: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', ai: 'service', mcp: 'service', diag: 'service',
     install: 'device', device: 'device', backup: 'device', restore: 'device', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
   var BY_TEXT = [

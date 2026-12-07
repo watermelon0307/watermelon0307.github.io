@@ -1277,6 +1277,16 @@
   // 商城和虹幣錢包合成一個「錢包」App（會員、素材、錢包、我的四個分頁），標題不再跟著分頁換
   setTab(itemHash ? 'shop' : /topup|wallet/.test(location.hash) || ret ? 'topup' : /usage/.test(location.hash) ? 'me' : 'member');
   if (/qpack/.test(location.hash)) setTimeout(function () { var t = document.getElementById('qpack'); if (t) view.scrollTo({ top: t.offsetTop - 10 }); }, 120);
+  // 從聊天「我」的「充值中心」進來（os/wx.js、os/adapters.js 先在 sessionStorage 留 warmth.store.center）：直接捲到虹幣充值中心；
+  // 這一頁在聊天裡疊開過、還沒收掉時，再按一次也會收到 storage 事件
+  function toCenter() {
+    var f = false; try { f = sessionStorage.getItem('warmth.store.center') === '1'; if (f) sessionStorage.removeItem('warmth.store.center'); } catch (e) { f = false; }
+    if (!f && !/center/.test(location.hash)) return;
+    if (S.tab !== 'topup') setTab('topup');
+    setTimeout(function () { var t = document.getElementById('stcenter'); if (t) view.scrollTo({ top: t.offsetTop - 10 }); }, 160);
+  }
+  toCenter();
+  window.addEventListener('storage', function (e) { if (e.key && /warmth\.store\.center$/.test(e.key) && e.newValue === '1') toCenter(); });
   if (itemHash && item(itemHash[1])) setTimeout(function () { openItem(itemHash[1]); }, 250);
   if (ret && OF && OF.signedIn) {
     if (ret.ok) { toast('付款完成，確認中…'); watchOrder(ret.code); }

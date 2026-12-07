@@ -22748,6 +22748,7 @@ function ywBlkN(b) {
   const o = { at: Number(b.at) };
   Number(b.until) > 0 && (o.until = Number(b.until));
   typeof b.reason == "string" && b.reason.trim() && (o.reason = b.reason.trim().slice(0, 80));
+  Number(b.verifyAt) > 0 && (o.verifyAt = Number(b.verifyAt));
   return o;
 }
 function ywBlkOn(e, ch) {
@@ -22756,6 +22757,36 @@ function ywBlkOn(e, ch) {
   if (d.blocked) return true;
   const m = d.blockedMe;
   return !!(m && (!m.until || m.until > e.now().getTime()));
+}
+function ywVfLine(ch) {
+  const g = String(ch?.data?.gender ?? ""), p = /^(男|male|m)$/i.test(g) ? "他" : /^(女|female|f)$/i.test(g) ? "她" : "他（她）";
+  return `${ch?.name ?? "對方"}開啟了朋友驗證，你還不是${p}朋友。請先自我介紹，對方接受後，才能聊天。`;
+}
+// 朋友驗證：TA 把你拉黑時，你寫一段自我介紹／道歉送過去，TA 照自己的個性決定通不通過（一次模型請求；十分鐘內只能送一次）
+async function ywVerify(e, ch, text) {
+  const bm = ch.data.blockedMe, now = e.now().getTime();
+  if (!bm || bm.until && bm.until <= now) return { accepted: true, already: true };
+  if (bm.verifyAt && now - bm.verifyAt < 6e5) return { error: "剛剛送過朋友驗證了，等一下再試", wait: true };
+  const conv = Rt(e, ch.id), t = String(text ?? "").trim().slice(0, 120) || "我想跟你聊聊";
+  Et(e, { conversationId: conv.id, sender: "system", kind: "system", content: `你送出了朋友驗證：「${t}」`, meta: { blockedNote: true, verifySent: true } });
+  let ok = !!ywCrisisKind(t), reply = "";
+  if (!ok) try {
+    const d = ch.data, h = Math.max(1, Math.round((now - bm.at) / 36e5)), sys = `你是「${ch.name}」。${d.personaLine ?? ""}\n${String(d.persona ?? "").slice(0, 700)}\n只用繁體中文。只輸出一行 JSON，不要其他文字。`;
+    const pr = `大約 ${h} 小時前你把對方拉黑了${bm.reason ? `（原因：${bm.reason}）` : ""}。現在對方傳來朋友驗證：「${t}」。照你的個性和你們的關係，決定要不要通過。\n通過的話 reply 寫你對對方說的第一句話（20～60 字，可以還有點情緒，但不要責怪、不要說教、不要威脅）。不通過的話 reply 留空。\n格式：{"accept": true 或 false, "reply": "…"}`;
+    const out = String(await e.llm.get({ characterId: ch.id }).stream({ purpose: "task", maxTokens: 300, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "persona", topic: "朋友驗證" } }, void 0, { onFinish: () => {} }) ?? "");
+    const m = out.match(/\{[\s\S]*\}/);
+    let j = null; try { j = m ? JSON.parse(m[0]) : null; } catch { j = null; }
+    if (j && "accept" in j) { ok = j.accept === true || j.accept === "true"; reply = ok ? String(j.reply ?? "").trim().slice(0, 200) : ""; }
+    else ok = true;   // 示範回覆（沒有設定 AI）或模型沒照格式：當作通過，不卡住使用者
+  } catch (x) {
+    console.error("[verify]", x);
+    return sc(e, ch.id, { data: { blockedMe: { ...bm, verifyAt: now } } }), { accepted: false, error: "朋友驗證沒有送到：" + String(x && x.message || "").slice(0, 80) };
+  }
+  if (!ok) return sc(e, ch.id, { data: { blockedMe: { ...bm, verifyAt: now } } }), e.bus.publish({ type: "refresh", scope: "characters" }), { accepted: false };
+  sc(e, ch.id, { data: { blockedMe: void 0 } }), e.bus.publish({ type: "refresh", scope: "characters" });
+  Et(e, { conversationId: conv.id, sender: "system", kind: "system", content: `你已添加了${ch.name}，現在可以開始聊天了。`, meta: { verifyOk: true } });
+  reply && Et(e, { conversationId: conv.id, sender: ch.id, kind: "text", content: reply });
+  return { accepted: true, reply };
 }
 function ywBlkMsg(e, A) {
   if (!A.sender || A.sender === "user" || A.sender === "system") return false;
@@ -29491,8 +29522,18 @@ function F1(e, A) {
   const t = A.repost_of ? e.db.get("SELECT * FROM posts WHERE id = ?", String(A.repost_of)) : void 0;
   return { id: String(A.id), authorType: A.author_type, authorId: String(A.author_id), content: String(A.content), mood: A.mood ?? null, images: st(A.images, []), likes: st(A.likes, []), createdAt: Number(A.created_at), comments: e.db.all("SELECT * FROM comments WHERE post_id = ? ORDER BY created_at", String(A.id)).map((i) => ({ id: String(i.id), authorType: String(i.author_type), authorId: String(i.author_id), content: String(i.content), replyTo: i.reply_to ?? null, createdAt: Number(i.created_at) })), category: A.category ?? null, clubId: A.club_id ?? null, art: A.art ?? null, saved: Number(A.saved ?? 0) === 1, shares: Number(A.shares ?? 0), repost: t ? { id: String(t.id), authorType: String(t.author_type), authorId: String(t.author_id), content: String(t.content), images: st(t.images, []) } : null };
 }
+// 朋友圈看不到的角色：TA 把你拉黑了（看不到 TA 的朋友圈），或你把 TA 拉黑了
+function ywHidAuth(e) {
+  const o = new Set();
+  for (const r of e.db.all("SELECT id, data FROM characters")) { const d = st(r.data, {}); if (ywBlkOn(e, { data: { blocked: d.blocked, blockedMe: d.blockedMe } })) o.add(String(r.id)); }
+  return o;
+}
+function ywHidPosts(e, L) {
+  const h = ywHidAuth(e);
+  return h.size ? L.filter((p) => !(p.author_type === "character" && h.has(String(p.author_id)))) : L;
+}
 function rtA(e, A = 30, t, i) {
-  return (i ? e.db.all("SELECT * FROM posts WHERE created_at < ? AND author_type = 'character' AND author_id = ? ORDER BY created_at DESC LIMIT ?", t ?? Number.MAX_SAFE_INTEGER, i, A) : e.db.all("SELECT * FROM posts WHERE created_at < ? ORDER BY created_at DESC LIMIT ?", t ?? Number.MAX_SAFE_INTEGER, A)).map((s) => F1(e, s));
+  return ywHidPosts(e, i ? e.db.all("SELECT * FROM posts WHERE created_at < ? AND author_type = 'character' AND author_id = ? ORDER BY created_at DESC LIMIT ?", t ?? Number.MAX_SAFE_INTEGER, i, A) : e.db.all("SELECT * FROM posts WHERE created_at < ? ORDER BY created_at DESC LIMIT ?", t ?? Number.MAX_SAFE_INTEGER, A)).map((s) => F1(e, s));
 }
 function rg(e, A, t) {
   return A + (t - A) * e.rand();
@@ -29571,7 +29612,7 @@ ${L.map((x) => "- " + x).join("\n")}
 }
 async function ctA(e, A, t, i) {
   const n = zA(e.db, t);
-  if (!n || n.kind === "npc" || !e.db.get("SELECT id FROM posts WHERE id = ?", A)) return;
+  if (!n || n.kind === "npc" || ywBlkOn(e, n) || !e.db.get("SELECT id FROM posts WHERE id = ?", A)) return;
   const s = ot(e.db), a = ItA(e, A), r = Zl({ character: n, user: s, rules: mr(e, n.id).map((c) => c.content), relations: dc(e.db, n.id), allowActions: false, scene: "chat", speechLine: oi(e), worldLine: Lg(e, n), nl: "post" }), g = e.llm.get({ characterId: t }), I = `（導演提示）你在社群平台上看到這則貼文，作者是${a.author}：
 「${a.post}」
 目前的留言：
@@ -33790,7 +33831,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "") {
       r || (ywUnb = `你之前把對方拉黑了${bm.reason ? `（原因：${bm.reason}）` : ""}，現在已經解除；對方剛剛又傳了訊息來，態度由你自己決定，可以還有點情緒，但要好好說話。`);
     } else {
       const rj = pa(e, C.id, C.content, { ...C.meta, rejected: true });
-      return Et(e, { conversationId: A, sender: "system", kind: "system", content: "訊息已發出，但被對方拒收了。", meta: { blockedNote: true } }), rj;
+      return Et(e, { conversationId: A, sender: "system", kind: "system", content: ywVfLine(B), meta: { blockedNote: true, verify: true } }), rj;
     }
   }
   if (Vi.onUserReplied(e, B.id), a.type === "direct") try {
@@ -36144,7 +36185,7 @@ function hb(e, A) {
     const s = uu(e);
     t.push(`(author_type = 'user' OR author_id IN (${s.map(() => "?").join(",") || "''"}))`), i.push(...s);
   }
-  return A.category && (t.push("category = ?"), i.push(A.category)), A.clubId && (t.push("club_id = ?"), i.push(A.clubId)), A.author && (t.push("author_id = ?"), i.push(A.author)), A.tag && (t.push("content LIKE ?"), i.push(`%#${A.tag}%`)), A.q && (t.push("content LIKE ?"), i.push(`%${A.q.replace(/[%_]/g, "")}%`)), e.db.all(`SELECT * FROM posts WHERE ${t.join(" AND ")} ORDER BY created_at DESC LIMIT ?`, ...i, Math.min(A.limit ?? 30, 60)).map((s) => F1(e, s));
+  return A.category && (t.push("category = ?"), i.push(A.category)), A.clubId && (t.push("club_id = ?"), i.push(A.clubId)), A.author && (t.push("author_id = ?"), i.push(A.author)), A.tag && (t.push("content LIKE ?"), i.push(`%#${A.tag}%`)), A.q && (t.push("content LIKE ?"), i.push(`%${A.q.replace(/[%_]/g, "")}%`)), ywHidPosts(e, e.db.all(`SELECT * FROM posts WHERE ${t.join(" AND ")} ORDER BY created_at DESC LIMIT ?`, ...i, Math.min(A.limit ?? 30, 60))).map((s) => F1(e, s));
 }
 function lUA(e, A) {
   const t = String(A.content ?? "").trim(), i = Array.isArray(A.images) ? A.images : [];
@@ -38481,8 +38522,22 @@ function zUA(e) {
   }), i.post("/api/characters/:id/block", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
     if (!d) return c.json({ error: "not found" }, 404);
-    const f = sc(A, d.id, { data: { blocked: E.on ? { at: A.now().getTime() } : void 0 } });
+    // 解除拉黑的四種方式（os/Blocklist.html、聊天室）：restore 恢復原本關係／distance 保留距離（TA 不主動找你）／friend 重新成為朋友／fresh 全新開始（清掉聊天與這段聊天的記憶）。
+    // 拉黑期間沒收到的訊息不會補發。拉黑與解除都由使用者決定，不呼叫模型、不扣額度。
+    const was = !!(d.data && d.data.blocked), mode = ["restore", "distance", "friend", "fresh"].includes(E.mode) ? E.mode : "restore", patch = { blocked: E.on ? { at: A.now().getTime(), reason: typeof E.reason == "string" ? E.reason : void 0 } : void 0 };
+    if (!E.on && was) { mode === "distance" && (patch.proactiveOff = true); mode === "friend" && (patch.proactiveOff = false); }
+    const f = sc(A, d.id, { data: patch });
+    if (!E.on && was) {
+      const cv = Rt(A, d.id);
+      mode === "fresh" && ywWipeConv(A, cv.id, { forget: true });
+      Et(A, { conversationId: cv.id, sender: "system", kind: "system", content: mode === "fresh" ? `你和${d.name}重新開始了。` : mode === "friend" ? `你和${d.name}重新成為朋友了。` : mode === "distance" ? `你已解除對${d.name}的拉黑，TA 不會主動來找你。` : `你已解除對${d.name}的拉黑。`, meta: { blockedNote: true } });
+    }
     return A.bus.publish({ type: "refresh", scope: "characters" }), c.json(f);
+  }), i.post("/api/characters/:id/verify", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
+    if (!d) return c.json({ error: "not found" }, 404);
+    const r = await ywVerify(A, d, E.text);
+    return r.wait ? c.json(r, 429) : c.json(r);
   }), i.delete("/api/characters/:id", (c) => (CMA(A, c.req.param("id")), globalThis.YWVecMem?.clear?.(c.req.param("id")), c.json({ ok: true }))), i.get("/api/characters/:id/home", async (c) => {
     const E = c.req.param("id"), d = zA(A.db, E);
     if (!d) return c.json({ error: "not found" }, 404);
