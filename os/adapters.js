@@ -304,17 +304,21 @@
 
   // ============================================================
   // 主畫面：「你和 TA」主卡（Home.dc.html 的 duo 小組件）的真資料
-  //   挑最近一次一對一聊過天的角色（沒有就第一位）；認識天數從角色加進來那天算（跟 bond.js 一樣）；
+  //   展示哪一位：主卡設定（os/duo-cfg.js，localStorage warmth.home.duo.cfg）固定的那一位；沒固定就跟著最近一次一對一聊過天的角色（沒有就第一位）。
+  //   認識天數從角色加進來那天算（跟 bond.js 一樣）；
   //   那一句話用角色自己的簽名／一句話介紹，沒有就用你綁定的關係稱號，再沒有就寫從哪一天開始。
-  //   頭像只用網址或內嵌圖片（/uploads 的要經過後端、內建的 SVG 是一個大字，都改用名字的最後一個字）。
+  //   頭像：主卡設定裡「只給桌面用」的圖 → 你的個人頭像／角色自己的頭像（/uploads 的經 os/me-avatar.js 跟外殼拿回來換成 blob 網址）→ 都沒有才用名字的最後一個字。
+  //   點兩個頭像（或編輯小組件時）打開主卡設定。
   // ============================================================
   W.adapt('Home', function (inst) {
     if (!LIVE || !inst) return;
     function pic(a) {
       a = typeof a === 'string' ? a.trim() : '';
-      if (!/^(https?:|data:image\/|blob:|\.?\/(?!uploads\/))/.test(a) || /\.svg(?:[?#]|$)/i.test(a)) return '';
-      try { return new URL(a, window.top.location.href).href; } catch (e) { return ''; }
+      if (window.WarmthAvatar) return window.WarmthAvatar.src(a);
+      if (!/^(https?:|data:image\/|blob:|\.?\/(?!uploads\/))/.test(a)) return Promise.resolve('');
+      try { return Promise.resolve(new URL(a, window.top.location.href).href); } catch (e) { return Promise.resolve(''); }
     }
+    var duoData = null;
     function bondTitle(ch) { try { var b = JSON.parse(localStorage.getItem('warmth.bond.' + ch.id) || 'null'); return b && b.t ? String(b.t) : ''; } catch (e) { return ''; } }
     var refresh = debounce(function () {
       Promise.all([
@@ -331,20 +335,32 @@
           var t = Number(c.lastMessageAt) || 0;
           if (t > bt) { bt = t; best = byId[c.members[0]]; bestConv = c.id; }
         });
-        var ch = best || chars[0], u = (r[2] && r[2].user) || {}, d = ch.data || {};
+        var DC = window.WarmthDuo ? window.WarmthDuo.load() : { who: 'recent', me: '', ch: {} };
+        var ch = (DC.who !== 'recent' && byId[DC.who]) || best || chars[0], u = (r[2] && r[2].user) || {}, d = ch.data || {};
         var sig = String(d.signature || d.tagline || '').replace(/\s+/g, ' ').trim(), bt2 = bondTitle(ch), since = Number(ch.createdAt) || Date.now(), sd = new Date(since);
         var line = sig ? sig.slice(0, 40) : bt2 ? '你們是「' + bt2 + '」' : '從 ' + sd.getFullYear() + ' 年 ' + (sd.getMonth() + 1) + ' 月 ' + sd.getDate() + ' 日開始。';
-        inst.wosDuo = {
-          me: { name: String(u.nickname || u.name || '你').slice(0, 10), pic: pic(u.avatar) },
-          ch: { id: ch.id, name: String(ch.name || 'TA').slice(0, 10), pic: pic(ch.avatar), since: since },
-          line: line
-        };
-        // 「好感度等級」小組件：同一位角色（要有一對一的聊天，點了才打得開「心情與好感」）＋這台裝置記下的好感度
-        affCh = best ? { id: best.id, name: String(best.name || 'TA').slice(0, 10), pic: pic(best.avatar), kin: !!(best.data && best.data.familyLock), conv: String(bestConv) } : null;
-        setAff();
-        W.refresh();
+        var meName = String(u.nickname || u.name || '你').slice(0, 10);
+        duoData = { chars: chars.map(function (c) { return { id: c.id, name: String(c.name || 'TA').slice(0, 10), avatar: c.avatar }; }), recentId: best ? best.id : '', me: { name: meName, raw: typeof u.avatar === 'string' ? u.avatar : '' } };
+        return Promise.all([pic(DC.me || u.avatar), pic(DC.ch[ch.id] || ch.avatar), best ? pic(best.avatar) : '']).then(function (px) {
+          inst.wosDuo = {
+            me: { name: meName, pic: px[0] },
+            ch: { id: ch.id, name: String(ch.name || 'TA').slice(0, 10), pic: px[1], since: since },
+            line: line
+          };
+          // 「好感度等級」小組件：最近聊天的那一位（要有一對一的聊天，點了才打得開「心情與好感」）＋這台裝置記下的好感度
+          affCh = best ? { id: best.id, name: String(best.name || 'TA').slice(0, 10), pic: px[2], kin: !!(best.data && best.data.familyLock), conv: String(bestConv) } : null;
+          setAff();
+          W.refresh();
+        });
       }).catch(function (e) { console.warn('[WOS] home duo', e); });
     }, 300);
+    // 主卡設定：點兩個頭像或在編輯小組件時打開（os/duo-cfg.js）；改了馬上重畫
+    inst.openDuo = function () {
+      Promise.all([loadScript('me-avatar.js'), loadScript('duo-cfg.js')]).then(function () {
+        if (!window.WarmthDuo || !duoData) { W.toast('角色資料還在讀，等一下再試'); return; }
+        window.WarmthDuo.open({ chars: duoData.chars, recentId: duoData.recentId, me: { name: duoData.me.name, raw: duoData.me.raw }, changed: refresh });
+      });
+    };
     // 好感度是聊天頁（adapters.js 的 Main）存在 localStorage「warmth.aff.<角色 id>」的；沒有紀錄就是 0（跟聊天頁一樣），不放假分數
     var affCh = null;
     function setAff() {
@@ -359,12 +375,13 @@
         if (window.WarmthTogether) window.WarmthTogether.open({ id: id, name: name, done: function () { W.refresh(); } });
       });
     };
-    loadScript('together.js').then(function () { refresh(); });
+    Promise.all([loadScript('together.js'), loadScript('me-avatar.js'), loadScript('duo-cfg.js')]).then(function () { refresh(); });
     W.on(function (ev) { if (ev && ev.type === 'refresh') refresh(); });
-    // 聊天頁在別的畫面改了好感、在一起的日期：同一個網域的 localStorage 會通知這一頁
+    // 聊天頁在別的畫面改了好感、在一起的日期、你的頭像：同一個網域的 localStorage 會通知這一頁
     window.addEventListener('storage', function (e) {
       if (affCh && e.key === 'warmth.aff.' + affCh.id) { setAff(); W.refresh(); }
       else if (e.key && e.key.indexOf('warmth.together.') === 0) W.refresh();
+      else if (e.key === 'warmth.home.duo.cfg' || e.key === 'warmth.local.meav.at' || e.key === null) refresh();
     });
   });
 
@@ -1602,6 +1619,45 @@
       if (e.key.indexOf('warmth.chat.wallimg.') === 0 && !e.newValue && inst.imgs) delete inst.imgs['w_' + e.key.slice(20)];
       try { inst.setState({ look: inst.lookLoad() }); } catch (x) { /* 略過 */ }
     });
+  });
+
+  // 聊天室裡自己那一側的頭像：沒在「聊天室外觀」另外設一張只給聊天室用的，就用你的個人頭像（os/me-avatar.js；/uploads 的跟外殼拿回來換成 blob 網址）。
+  //   點自己的頭像 → 看／換個人頭像；還沒設頭像時，「我」的角落有一個小「＋」。換好之後主畫面「你和 TA」也跟著換。
+  W.adapt('Main', function (inst) {
+    if (!LIVE || !inst || !inst.imgs) return;
+    var prof = '', H = document.documentElement;
+    function own() { try { return localStorage.getItem('warmth.chat.meav') || ''; } catch (e) { return ''; } }
+    function apply() {
+      var o = own();
+      if (o) inst.imgs.meav = o; else if (prof) inst.imgs.meav = prof; else delete inst.imgs.meav;
+      H.classList.toggle('wos-meav-none', !inst.imgs.meav);
+      W.refresh();
+    }
+    function load() {
+      loadScript('me-avatar.js').then(function () {
+        if (window.WarmthAvatar) window.WarmthAvatar.profile().then(function (p) { prof = p.src || ''; apply(); });
+      });
+    }
+    var oRm = inst.meRm;
+    if (typeof oRm === 'function') inst.meRm = function () { var r = oRm.apply(inst, arguments); apply(); return r; };
+    var st = document.createElement('style');
+    st.textContent = '.cr-meav{cursor:pointer}html.wos-meav-none .cr-meav::after{content:"+";position:absolute;right:-4px;bottom:-4px;width:15px;height:15px;border-radius:50%;background:#557DA6;color:#fff;font:700 12px/15px -apple-system,sans-serif;text-align:center;box-shadow:0 0 0 1.5px #fff;pointer-events:none}';
+    document.head.appendChild(st);
+    load();
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.local.meav.at') load(); else if (e.key === 'warmth.chat.meav') apply(); });
+    document.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest && e.target.closest('.cr-meav');
+      if (!t) return;
+      e.preventDefault(); e.stopPropagation();
+      loadScript('me-avatar.js').then(function () {
+        if (!window.WarmthAvatar) return;
+        window.WarmthAvatar.sheet({
+          src: prof,
+          note: own() ? '「聊天室外觀」裡另外設了一張只給聊天室用的頭像；換了之後，聊天室會改用新的這張。' : '',
+          done: function (u) { try { localStorage.removeItem('warmth.chat.meav'); } catch (x) { /* 略過 */ } prof = u; apply(); }
+        });
+      });
+    }, true);
   });
 
   // ============================================================
