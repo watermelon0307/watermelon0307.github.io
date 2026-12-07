@@ -312,7 +312,7 @@
       if (themeId()) return themedHtml();
       var list = convs(), unread = list.filter(function (c) { return c.unread; });
       var h = '';
-      if (!list.length) return h + '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有對話。角色傳訊息來就會出現在這裡。</div></div>';
+      if (!list.length) return h + '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有對話。到角色庫認識一位，或自己建立一位，TA 的聊天就會出現在這裡。<br><button type="button" class="wx-empty-go" data-wx="lib">去角色庫</button></div></div>';
       var shown = filter === 'unread' ? unread : list;
       h += '<div class="wx-cur wx-glass">';
       if (filter === 'recent') {
@@ -357,7 +357,7 @@
       var art = c0.hdr ? "url('" + c0.hdr.replace(/'/g, '%27') + "')" : X.art(t.id);
       var h = '<button type="button" class="wxt-hero" data-wx="themes" aria-label="聊天主題：' + esc(t.n) + '，點一下換主題" style="background-image:' + esc(art) + '"><span class="ttl">' + esc(t.title) + '</span><span class="nm">' + esc(t.n) + '</span></button>';
       h += weekHtml(list);
-      if (!list.length) return h + '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有對話。角色傳訊息來就會出現在這裡。</div></div>' + musicHtml() + quickHtml();
+      if (!list.length) return h + '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有對話。到角色庫認識一位，或自己建立一位，TA 的聊天就會出現在這裡。<br><button type="button" class="wx-empty-go" data-wx="lib">去角色庫</button></div></div>' + musicHtml() + quickHtml();
       var top = list[0], p0 = preview(top);
       h += '<button type="button" class="wxt-pin wx-glass" data-wx="open" data-k="' + esc(top.key) + '" aria-label="最近：' + esc(top.name) + '">' + avatar(top.name, top.avatar) +
         '<span class="tx"><b>' + esc(top.name) + '</b><small' + (p0.ty ? ' class="ty"' : '') + '>' + esc(p0.t) + '</small></span>' +
@@ -789,6 +789,7 @@
       else if (a === 'q-clear') { var qi = panes.inbox.querySelector('#wx-q'); if (qi) { qi.value = ''; qi.dispatchEvent(new Event('input')); qi.focus(); } }
       else if (a === 'wt-tab') { wtab = b.getAttribute('data-f'); paint(true); }
       else if (a === 'groups') { W.go('Group.html', b); }
+      else if (a === 'lib') { W.go('Library.html', b); }
       else if (a === 'themes') openGallery();
       else if (a === 'th-pick') { var pid = b.getAttribute('data-p'); if (CS) WCS.set('warmth'); X.set({ id: pid, mono: false, follow: false }); afterTheme(true); }
       else if (a === 'th-follow') { if (CS) WCS.set('warmth'); X.set({ id: '', mono: false, follow: true }); afterTheme(true); }

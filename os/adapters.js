@@ -1214,8 +1214,7 @@
         var t = tpl[TPL[i++ % TPL.length]] || {}, h = hashHue(ch.name);
         inst.WHO[key] = Object.assign({}, t, { name: ch.name, mark: lastChar(ch.name), color: hsl(h, 32, 58), ink: hsl(h, 40, 14), status: '在線', dot: '#5FE0B0', say: SAY.slice(), like: ['嗯，我也喜歡這段。', '你挑的歌，都不錯。'], fav: [], pic: picOf(ch, key) });
       });
-      if (!keys.length) return;
-      // 只留真的有聊天室的角色（設計稿的三位如果不在這個帳號裡就拿掉；正在一起聽的那位先留著）
+      // 只留真的有聊天室的角色（設計稿的三位如果不在這個帳號裡就拿掉；正在一起聽的那位先留著）。一位都還沒認識：名單是空的，不放示意角色
       Object.keys(inst.WHO).forEach(function (k) { if (keys.indexOf(k) < 0 && k !== inst.state.together) delete inst.WHO[k]; });
       // 一起聽的累計時間：剛加進來的角色把存著的秒數讀回來
       var lt = inst.lsJson('warmth.listentime', {}) || {};

@@ -1079,7 +1079,7 @@ html.wk-lite .rsig .rsig-run{animation:none!important}
         </div></sc-for>
         <input id="mrphw" type="file" accept="image/*" sc-camel-on-change="{{onPhW}}" style="display: none">
       </div>
-      <div style="margin-top: 8px; font-size: 11.5px; line-height: 17px; color: var(--mk-ink3)">點頭像可以從相簿替 TA 換一張，每個角色各自記住；只存在這台裝置。</div>
+      <div style="margin-top: 8px; font-size: 11.5px; line-height: 17px; color: var(--mk-ink3)">{{invHint}}</div>
       <button sc-camel-on-click="{{rsv.openFromInvite}}" class="gc" style="width: 100%; display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 12px; border-radius: 20px; text-align: left">
         <span style="width: 40px; height: 64px; flex: none; border-radius: 10px; background: {{rsv.curThumb}}; box-shadow: inset 0 0 0 1px var(--mk-line2)"></span>
         <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 14px">一起聽風格 · {{rsv.curName}}</b><span style="display: block; margin-top: 2px; font-size: 12px; color: var(--mk-ink2)">7 種風格，桌布可以從相簿選</span></span>
@@ -2618,7 +2618,7 @@ class Component extends DCLogic {
       fp, fx, lyr, sayOn: !!s.say && !!tw, sayText: s.say || '', rm, rs: RSV.rs, rv: RSV.rv, rsv: RSV.rsv, fl: RSV.fl,
       closeSheet: () => this.setState({ sheet: '' }),
       sh: { hid: String(!sheetOn), scrim: sheetOn ? (shown === 'rstyle' && R.open ? 0.35 : 1) : 0, mh: shown === 'rstyle' && R.open ? 520 : 760, rstyle: shown === 'rstyle', fonts: shown === 'fonts', vis: sheetOn ? 'visible' : 'hidden', t: sheetOn ? 'none' : 'translateY(105%)', title: { rstyle: '一起聽風格', fonts: '字體庫（' + RSV.rsv.fontCount + '）', invite: '邀請一起聽', queue: '播放清單（' + s.queue.length + '）', skin: '播放器外觀', eq: '音效與音質', pick: '點歌', savepl: '存成歌單' }[shown] || '', en: { rstyle: 'ROOM STYLE', fonts: 'FONTS', invite: 'LISTEN TOGETHER', queue: 'UP NEXT', skin: 'PLAYER SKIN', eq: 'SOUND', pick: 'REQUEST', savepl: 'PLAYLIST' }[shown] || '', invite: shown === 'invite', queue: shown === 'queue', skin: shown === 'skin', eq: shown === 'eq', pick: shown === 'pick', savepl: shown === 'savepl' },
-      onPhW: (e) => this.onPhotoFile('r', e, this._phWho || ''),
+      onPhW: (e) => this.onPhotoFile('r', e, this._phWho || ''), invHint: Object.keys(W).length ? '點頭像可以從相簿替 TA 換一張，每個角色各自記住；只存在這台裝置。' : '還沒有可以邀請的角色。先到角色庫認識一位，或自己建立一位。',
       invites: shown === 'invite' ? Object.keys(W).map((k) => { const w = W[k], on = s.together === k, wait = s.inviting === k, f = this.face(k); return { name: w.name, mark: f.txt, color: f.bg, ink: f.ink, dot: w.dot, avLbl: '從相簿選' + w.name + '的頭像', pick: () => this.pickFace(k), avN: f.own ? '換回預設頭像' : '換頭像', avAct: f.own ? () => this.applyPhoto('r', '', k) : () => this.pickFace(k), sub: on ? '正在和你一起聽' : wait ? '等待回覆⋯' : w.status, subC: on ? 'var(--mk-ok)' : 'var(--mk-ink2)', btn: on ? '結束' : wait ? '邀請中' : '邀請', cls: on ? 'gbtn' : 'pearl', op: s.inviting && !wait ? 0.5 : 1, run: () => this.invite(k) }; }) : [],   // 名單沒打開就不用算
       queue: s.queue.map((id) => this.song(id)).filter(Boolean).map((x) => Object.assign(this.row(x, s.queue), { del: () => this.setState({ queue: this.state.queue.filter((y) => y !== x.id) }) })),
       qEmpty: !s.queue.some((id) => this.song(id)), qHas: s.queue.some((id) => this.song(id)), qPick: () => this.setState({ sheet: '', open: false }),

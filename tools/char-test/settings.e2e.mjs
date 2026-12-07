@@ -401,6 +401,13 @@ async function phone() {
   eq(raw2.data.relation, '筆友', '沒動到的關係維持原樣');
 
   // ---- 內建角色：說明為什麼不能改＋複製成我的角色 ----
+  // 新帳號一開始沒有內建角色、沒有聊天室：到角色庫認識一位才有；認識之前可以改開場白和 TA 怎麼叫你
+  ok(!(await chars(p)).some((c) => c.kind === 'official'), '新帳號一開始沒有內建角色（要自己認識才有）');
+  const met = (await api(p, '/api/officials/official_shenyan/add', { body: { opening: '測試開場白第一行\n第二行', callUser: '小瓜' } })).body;
+  const metMsgs = (await api(p, '/api/conversations/' + met.conversationId + '/messages')).body;
+  const metTxt = JSON.stringify(metMsgs);
+  ok(/測試開場白第一行/.test(metTxt) && /第二行/.test(metTxt), '認識時改的開場白就是 TA 傳來的第一句', metTxt.slice(0, 200));
+  eq(met.character.data.speech.callUser, '小瓜', '認識時填的「TA 怎麼叫你」有存進去');
   const off = (await chars(p)).find((c) => c.kind === 'official');
   await fr.evaluate((id) => window.YWCharSet.open(id, 'ext'), off.id); await hubReady(fr);
   ok(/為什麼這位不能改/.test(await text(fr, '.ce-why')) && /劇情/.test(await text(fr, '.ce-why')), '內建角色：說明為什麼不能改');

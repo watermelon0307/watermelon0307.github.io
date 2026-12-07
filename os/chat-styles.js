@@ -55,7 +55,8 @@
     groupsSub: ['和幾位角色一起聊', '和几位角色一起聊', '複数のキャラと一緒に', '여러 캐릭터와 함께', 'Talk with several characters'],
     yday: ['昨天', '昨天', '昨日', '어제', 'Yesterday'],
     wk: ['週日 週一 週二 週三 週四 週五 週六', '周日 周一 周二 周三 周四 周五 周六', '日曜 月曜 火曜 水曜 木曜 金曜 土曜', '일 월 화 수 목 금 토', 'Sun Mon Tue Wed Thu Fri Sat'],
-    none: ['還沒有對話。角色傳訊息來，就會出現在這裡。', '还没有对话。角色发消息来，就会出现在这里。', 'まだトークがありません。キャラからメッセージが届くと、ここに表示されます。', '아직 대화가 없어요. 캐릭터가 메시지를 보내면 여기에 표시돼요.', 'No chats yet. Messages from your characters will show up here.'],
+    none: ['還沒有對話。到角色庫認識一位，或自己建立一位，TA 的聊天就會出現在這裡。', '还没有对话。到角色库认识一位，或自己创建一位，TA 的聊天就会出现在这里。', 'まだトークがありません。キャラライブラリで誰かと出会うか、自分で作ると、ここに表示されます。', '아직 대화가 없어요. 캐릭터 라이브러리에서 만나거나 직접 만들면 여기에 표시돼요.', 'No chats yet. Meet someone in the Character Library, or create your own, and they will show up here.'],
+    noneGo: ['去角色庫', '去角色库', 'キャラライブラリへ', '캐릭터 라이브러리로', 'Open Character Library'],
     noneT: ['這裡還很安靜', '这里还很安静', 'まだ静かです', '아직 조용해요', 'Quiet for now'],
     allread: ['都看過了', '都看过了', 'すべて既読です', '모두 읽었어요', 'All caught up'],
     noChar: ['還沒有角色。', '还没有角色。', 'まだキャラがいません。', '아직 캐릭터가 없어요.', 'No characters yet.'],
@@ -249,7 +250,7 @@
       var f = s.chips && x.getFilter() === 'unread' ? 'unread' : 'all', h = '';
       if (s.stories && list.length) h += stories(list);
       if (s.chips && list.length) h += '<div class="cs-chips" data-wk-capsule="chatflt" data-wk-capsule-on="[aria-pressed=&quot;true&quot;]" role="group" aria-label="' + esc(t('all')) + ' / ' + esc(t('unread')) + '">' + chip('all', t('all'), f === 'all') + chip('unread', t('unread'), f === 'unread', nU) + '</div>';
-      if (!list.length) return h + empty(t('noneT'), t('none'));
+      if (!list.length) return h + empty(t('noneT'), t('none')).replace(/<\/div>$/, '<button type="button" class="cs-empty-go" data-wx="lib">' + esc(t('noneGo')) + '</button></div>');
       var shown = f === 'unread' ? unread : list;
       h += '<div class="cs-list">' + (shown.length ? shown.map(row).join('') : empty('', t('allread'))) + '</div>';
       var m = x.musicState && x.musicState();
