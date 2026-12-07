@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="frame-src 'none'; child-src 'none'"><!-- 小 App 不能把自己導到外面的網址（沙盒 iframe 是 srcdoc，不受影響） -->
+<title>我的 App</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="MyApp"></script>
+<link rel="stylesheet" href="applab.css">
+</head>
+<body>
+<!-- 我的 App 的共用執行頁（os/MyApp.html#<App id>）：主畫面上自訂 App 的圖示都打開這一頁，
+     從 os/myapps.js 讀出存好的 HTML，放進沙盒 iframe 執行（不能連網、沒有同源權限），App 的資料存回本機。 -->
+<div id="ma" data-wos-root>
+  <header class="al-top">
+    <button type="button" class="wk-round" id="ma-back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <div class="al-head"><span class="wk-kicker" data-no-hans>MY APP</span><h1 id="ma-name">我的 App</h1></div>
+    <button type="button" class="wk-round" id="ma-more" aria-label="更多" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/></svg></button>
+  </header>
+  <div class="ma-stage" id="ma-stage"></div>
+  <div class="ma-msg" id="ma-msg" hidden><div><p id="ma-msgt"></p><button type="button" class="wk-btn" id="ma-lab">打開 APP 工坊</button></div></div>
+  <div class="ma-menu" id="ma-menu" hidden role="menu">
+    <button type="button" role="menuitem" data-m="edit">到 APP 工坊修改</button>
+    <button type="button" role="menuitem" data-m="home">放到主畫面</button>
+    <button type="button" role="menuitem" data-m="reload">重新開始</button>
+    <button type="button" role="menuitem" data-m="reset">清掉這個 App 存的資料</button>
+  </div>
+  <p class="al-warn ma-bug" id="ma-bug" hidden><span id="ma-bugt"></span><button type="button" id="ma-bugx">知道了</button></p>
+</div>
+<script src="myapps.js"></script>
+<script src="myapp.js"></script>
+</body>
+</html>
