@@ -331,6 +331,7 @@
   // <html> 加上 wk：skin 的選擇器都以 html.wk 開頭，比頁面原本的樣式多一層。
   var SKINS = {AI: 1, Abyss: 1, Anima: 1, Arrival: 1, Beta: 1, BoardClub: 1, BoardWorkshop: 1, Buddy: 1, Camera: 1, Clock: 1, Closet: 1, Couple: 1, Create: 1, Cycle: 1, Debate: 1, Device: 1, Diary: 1, Favorites: 1, Feedback: 1, Forum: 1, Frames: 1, Gallery: 1, Group: 1, Home: 1, Identity: 1, IconStudio: 1, Keyboard: 1, Ledger: 1, Letters: 1, Library: 1, Main: 1, Me: 1, Memory: 1, Messages: 1, Moments: 1, Mood: 1, Music: 1, NeonCity: 1, Notes: 1, OST: 1, Paint: 1, Pet: 1, PhoneAgent: 1, Photos: 1, Read: 1, RoundTable: 1, Settings: 1, Shortcuts: 1, SingLab: 1, Space: 1, Store: 1, Studio: 1, StudioPro: 1, Voice: 1, Wallet: 1, Wander: 1, Watch: 1, Werewolf: 1, World: 1 };
   SKINS.Weather = 1; SKINS.Guide = 1;   // 天氣瓶（os/Weather.html）：另外一行登記，免得和上面那一長行的其他修改撞在一起
+  SKINS.Schedule = 1;   // TA 的一天（os/Schedule.html）
   (function () {
     if (!document.head || document.getElementById('wk-kit')) return;
     var base;

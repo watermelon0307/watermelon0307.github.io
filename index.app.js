@@ -31470,6 +31470,29 @@ function BNA(e, A, t) {
     return [];
   }
 }
+// TA 的一天（os/Schedule.html）：GET /api/characters/:id/schedule 與 POST …/schedule/regen 共用。
+// 行程照舊由 Wo → QNA 產生、存在 daily 表；這裡只負責讀出來給畫面看。inner（沒說出口的內心話）不給畫面，只留給聊天用。
+// lock＝路由那邊的關係階段檢查（和 /home 的 scheduleLocked 同一個）；regen＝"today"／"tomorrow" 時先清掉那天再重排。
+async function ywSchedView(e, A, lock, regen) {
+  const ch = zA(e.db, A);
+  if (!ch) return null;
+  const now = Mg(e, A), tmr = new Date(now.getTime() + 864e5), locked = lock(A, "schedule") || null, p = (n) => String(n).padStart(2, "0");
+  const clean = (L) => (Array.isArray(L) ? L : []).filter((x) => x && typeof x.time == "string").map((x) => ({ time: x.time, activity: String(x.activity ?? ""), place: x.place ? String(x.place) : "", mood: x.mood ? String(x.mood) : "", busy: x.busy === void 0 ? gJ(String(x.activity ?? "")) : !!x.busy }));
+  let today = [], tomorrow = [], cur = null;
+  if (!locked) {
+    if (regen) {
+      const d = regen === "tomorrow" ? tmr : now;
+      e.db.run("DELETE FROM daily WHERE date = ? AND kind = 'schedule' AND ref = ?", Ye(d), A);
+      await Wo(e, A, d).catch(() => []);
+    }
+    today = await Wo(e, A, now).catch(() => BNA(e, A, now));
+    tomorrow = BNA(e, A, tmr);
+    cur = today.length ? fg(today, now) : null;
+  }
+  return { id: ch.id, name: ch.name, avatar: ch.avatar ?? null, kind: ch.kind, timezone: ch.data.timezone || null, routine: ch.data.routine || null, ai: e.llm.get({ characterId: A }).name !== "mock",
+    date: Ye(now), tomorrowDate: Ye(tmr), clock: `${p(now.getHours())}:${p(now.getMinutes())}`, weekday: now.getDay(), locked,
+    today: clean(today), tomorrow: tomorrow.length ? clean(tomorrow) : null, now: cur ? cur.time : null };
+}
 function ENA(e, A) {
   const t = Lg(e, A);
   if (!t) return "";
@@ -35289,7 +35312,7 @@ function oGA(e, A = {}) {
     }
   }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C) => jFA(I, C) + RvA(I, C) + YvA(I, C) + oyA(I, C) + (() => {
     try {
-      return globalThis.YWPhoneAgent?.note(C) || "";
+      return (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）
     } catch {
       return "";
     }
@@ -38345,6 +38368,14 @@ function zUA(e) {
     if (!d) return c.json({ error: "not found" }, 404);
     const f = Mg(A, E), m = r(E, "schedule"), p = m ? [] : await Wo(A, E, f), y = Rt(A, E), S = A.db.get("SELECT COUNT(*) n FROM memories WHERE character_id = ? AND retracted_at IS NULL", E)?.n ?? 0, b = A.db.get("SELECT run_at FROM jobs WHERE type = 'proactive' AND status = 'pending' AND character_id = ? ORDER BY run_at LIMIT 1", E)?.run_at ?? null, L = d.kind === "official" ? Ox(A).chapters.filter((x) => x.cast.includes(E)) : [];
     return c.json({ character: d, schedule: p, scheduleLocked: m, current: m ? null : fg(p, f), relations: dc(A.db, E), conversationId: y.id, memoryCount: S, nextProactive: b, proactive: HC(A, E), story: L });
+  }), i.get("/api/characters/:id/schedule", async (c) => {
+    // TA 的一天（os/Schedule.html）：今天的行程（沒有就照原本的方式排）、明天（已經排好才給）、現在在哪一段
+    const E = await ywSchedView(A, c.req.param("id"), r, "");
+    return E ? c.json(E) : c.json({ error: "not found" }, 404);
+  }), i.post("/api/characters/:id/schedule/regen", async (c) => {
+    // 「重新安排今天」：清掉那天的行程，再走同一個生成（QNA）；body.day＝"tomorrow" 時先排明天
+    const B = await c.req.json().catch(() => null) ?? {}, E = await ywSchedView(A, c.req.param("id"), r, B.day === "tomorrow" ? "tomorrow" : "today");
+    return E ? E.locked ? c.json({ error: E.locked }, 403) : c.json(E) : c.json({ error: "not found" }, 404);
   }), i.get("/api/characters/:id/note", async (c) => c.json(await SSA(A, c.req.param("id")))), i.post("/api/characters/:id/poke", async (c) => c.json(await bSA(A, c.req.param("id")))), i.post("/api/characters/:id/proactive-now", async (c) => (await br(A, c.req.param("id"), "你突然很想找對方聊天，自己找一個符合你生活的話題"), ur(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/characters/:id/call-me", async (c) => {
     const E = r(c.req.param("id"), "call");
     if (E) return c.json({ error: E }, 403);

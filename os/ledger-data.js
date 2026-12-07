@@ -74,7 +74,10 @@
     accounts: [], tx: [], goals: [], specimens: []
   };
   var ver = 0, subs = [];
-  function emit(what) { ver++; cache = {}; subs.slice().forEach(function (f) { try { f(what || 'data'); } catch (e) { console.warn('[ledger] listener', e); } }); }
+  function emit(what) { ver++; cache = {}; subs.slice().forEach(function (f) { try { f(what || 'data'); } catch (e) { console.warn('[ledger] listener', e); } }); if (what !== 'ready' && what !== 'reload' && what !== 'settings') pingRev(); }
+  // 帳變了：告訴外殼（os/ledger-agent.js 給 TA 的「這個月花了多少」摘要跟著更新）
+  var revT = 0;
+  function pingRev() { clearTimeout(revT); revT = setTimeout(function () { try { localStorage.setItem('warmth.ledger.rev', JSON.stringify({ t: Date.now(), by: 'page' })); } catch (e) { /* 略過 */ } }, 300); }
   function on(fn) { subs.push(fn); return function () { subs = subs.filter(function (f) { return f !== fn; }); }; }
   var cache = {};
 
@@ -175,6 +178,20 @@
     S.goals = (o.goals || []).filter(okRec);
     S.specimens = (o.specimens || []).filter(okRec);
   }
+  // TA 在聊天裡幫你記的帳（外殼的 os/ledger-agent.js）直接寫進同一個資料庫，寫好會改 localStorage「warmth.ledger.rev」（by:'ta'）。
+  // 這一頁開著的話重新讀一次，畫面跟著更新，流水號也不會撞。
+  function reload() {
+    if (mem) { try { var o = JSON.parse(localStorage.getItem(FB_KEY) || 'null'); if (o && typeof o === 'object') adopt(o); } catch (e) { /* 略過 */ } emit('reload'); return Promise.resolve(S); }
+    return Promise.all([all('meta'), all('accounts'), all('tx'), all('goals'), all('specimens')]).then(function (r) {
+      var m = {}; r[0].forEach(function (x) { m[x.k] = x.v; });
+      adopt({ settings: m.settings, budget: m.budget, accounts: r[1], tx: r[2], goals: r[3], specimens: r[4] });
+      emit('reload'); return S;
+    });
+  }
+  window.addEventListener('storage', function (e) {
+    if (!e.key || e.key.slice(-17) !== 'warmth.ledger.rev' || !e.newValue || e.newValue.indexOf('"ta"') < 0) return;
+    ready.then(reload);
+  });
   function okRec(r) { return r && typeof r === 'object' && r.id; }
   function byAt(a, b) { return b.at - a.at || (b.no || 0) - (a.no || 0); }
 
@@ -660,7 +677,7 @@
   }
 
   LG.D = {
-    ready: ready, S: S, on: on,
+    ready: ready, S: S, on: on, reload: reload,
     CATS: CATS, CATBY: CATBY, ACCT_TYPES: ACCT_TYPES, ACCTBY: ACCTBY, FLOWERS: FLOWERS, FLBY: FLBY, CURRENCIES: CURRENCIES, TYPE_ZH: TYPE_ZH,
     cur: cur, fmt: fmt, num: num, seqNo: seqNo, pad: pad, ymOf: ymOf, ymdOf: ymdOf, ymShift: ymShift, ymParts: ymParts, daysIn: daysIn, monthRange: monthRange, round2: round2,
     setSetting: setSetting,

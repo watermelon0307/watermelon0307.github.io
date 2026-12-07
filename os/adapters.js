@@ -16,7 +16,8 @@
   var LIVE = !!W.live;
 
   // TA 回覆最後的手機動作標記 [[手機 …]]：外殼的 phone-agent.js 負責執行，聊天畫面只顯示其餘的文字
-  var PHONE_MARK = /\[\[\s*手機\s+[^\]]*\]\]/g;
+  // 記帳標記 [[記帳 …]] 也一樣：外殼的 ledger-agent.js 跳確認卡，聊天畫面不顯示
+  var PHONE_MARK = /\[\[\s*(?:手機|記帳)\s+[^\]]*\]\]/g;
   function noMark(t) { return String(t || '').replace(PHONE_MARK, '').replace(/[ \t]+\n/g, '\n').trim(); }
 
   // ---------- 撥出：先響回鈴（鈴聲在按下撥號的同一個手勢裡開始），至少響一陣再接通；響鈴中掛斷是真的取消 ----------

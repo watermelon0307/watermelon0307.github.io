@@ -17,6 +17,7 @@
     function refresh() { try { inst.setState({}); } catch (e) { /* 略過 */ } }
     function flash(t) { if (typeof inst.flash === 'function') inst.flash(t); else W.toast(t); }
     function growOn(ch) { return !(ch && ch.data && ch.data.growth && ch.data.growth.enabled === false); }
+    function ledgerAgent() { try { return window.top.YWLedgerAgent || null; } catch (e) { return null; } }
 
     // ---------- 養成模式 ----------
     var busy = {};
@@ -62,6 +63,15 @@
           charSet: function () { if (!ch) return; inst.setState({ prof: false }); openCharSet(ch.id); },
           charSub: ch && (ch.kind === 'custom' || ch.kind === 'memorial') ? '改名字、頭像、人設、說話方式' : '看設定、複製成自己的角色'
         };
+        // TA 的一天（os/Schedule.html）、讓 TA 幫我記帳（外殼的 os/ledger-agent.js，每位角色分開，預設開）
+        var LA = ledgerAgent(), led = !!(ch && LA && LA.perm(ch.id));
+        v.grow.dayGo = function () { if (!ch) return; try { sessionStorage.setItem('warmth.schedule.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Schedule.html'); };
+        v.grow.daySub = '現在在做什麼、今天每個時段、什麼時候忙';
+        v.grow.ledOn = String(led);
+        v.grow.ledSub = !LA ? '要從餘溫主畫面打開才能用' : led ? '開著：你說「午餐 85」，TA 幫你記進歲序簿（你確認了才記），也答得出這個月花了多少' : '關了：TA 不會幫你記帳，也看不到你的帳';
+        v.grow.ledBg = led ? '#34C759' : 'rgba(255,255,255,.18)';
+        v.grow.ledKx = led ? 'translateX(20px)' : 'none';
+        v.grow.ledToggle = function () { if (!ch || !LA) { flash('要從餘溫主畫面打開才能用'); return; } var on = !LA.perm(ch.id); LA.setPerm(ch.id, on); refresh(); flash(on ? '好，之後你說花了多少，' + (ch.name || 'TA') + ' 會幫你記' : '關了：' + (ch.name || 'TA') + ' 不會幫你記帳'); };
         v.newChar = openCreate;
       } catch (e) { /* 原型模式沒有真資料 */ }
       return v;
