@@ -1,0 +1,67 @@
+/* PRIVATE ARCHIVE「未讀的另一面」（os/block-archive.js）。特效只在這一頁裡：故障、紅黑色調、劃掉與疊字、亂碼。
+ * 所有動畫都慢（至少 1 秒一個週期，閃動遠低於每秒 3 次），「減少動態效果」開著時全部靜止。 */
+#wbroot { position: absolute; inset: 0; z-index: 30; overflow: hidden; color: #F1E4E8; background: #0F0B12;
+  --wbr: #D4545E; --wbd: #8B1F2E; font: 400 14px/1.6 var(--wk-sans, -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif); }
+#wbroot[hidden] { display: none !important; }
+#wbroot * { box-sizing: border-box; }
+:where(#wbroot) :is(h1, h2, h3, p) { margin: 0; }
+:where(#wbroot) button { font: inherit; color: #F1E4E8; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: left; }
+#wbroot button:focus-visible, #wbroot input:focus-visible { outline: 2px solid #E6A0A8; outline-offset: 2px; }
+#wbroot svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wb-top { position: absolute; inset: 0 0 auto; z-index: 3; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px; background: linear-gradient(#0F0B12 70%, transparent); }
+.wb-ic { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; background: rgba(255, 255, 255, .07); }
+.wb-tt { text-align: center; }
+.wb-tt small { display: block; font-size: 10px; letter-spacing: .28em; color: var(--wbr); }
+.wb-tt b { display: block; font: 600 18px/1.3 var(--wk-serif, "Songti TC", "Noto Serif TC", serif); }
+.wb-view { position: absolute; inset: 64px 0 0; overflow-y: auto; padding: 6px 18px 70px; scrollbar-width: none; }
+.wb-view::-webkit-scrollbar { display: none; }
+.wb-hero { padding: 18px; border-radius: 20px; background: linear-gradient(160deg, rgba(212, 84, 94, .16), rgba(255, 255, 255, .04)); border: 1px solid rgba(212, 84, 94, .24); }
+.wb-hero b { font: 600 20px/1.3 var(--wk-serif, serif); margin-right: 8px; }
+.wb-chip { display: inline-block; font-size: 11px; padding: 2px 9px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .22); color: #D5C6CB; }
+.wb-hero p { margin-top: 8px; font-size: 12.5px; color: #C9BCC2; }
+.wb-sec { margin-top: 20px; }
+.wb-h { display: flex; justify-content: space-between; align-items: baseline; margin: 0 4px 8px; }
+.wb-h b { font: 600 15px/1.3 var(--wk-serif, serif); }
+.wb-h span { font-size: 12px; color: #A4949B; }
+.wb-card { border-radius: 18px; background: rgba(255, 255, 255, .06); overflow: hidden; }
+.wb-pad { padding: 14px 16px; }
+.wb-opt { display: block; width: 100%; padding: 12px 16px; position: relative; }
+.wb-opt + .wb-opt { border-top: 1px solid rgba(255, 255, 255, .08); }
+.wb-opt b { display: block; font-size: 15px; }
+.wb-opt small { display: block; font-size: 12px; color: #B5A7AD; }
+.wb-opt[aria-checked="true"] { background: rgba(212, 84, 94, .18); }
+.wb-opt[aria-checked="true"] b::after { content: " ✓"; color: #F0A0A8; }
+.wb-note { margin: 18px 6px 0; font-size: 12px; color: #A4949B; text-align: center; }
+.wb-tone { font: 500 15px/1.7 var(--wk-serif, serif); color: #F1E4E8; }
+.wb-mix { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 8px; }
+.wb-mix span { font-size: 11px; padding: 2px 9px; border-radius: 10px; background: rgba(255, 255, 255, .09); }
+.wb-dim { display: block; font-size: 11.5px; color: #A4949B; line-height: 1.55; margin-top: 6px; }
+.wb-bar { display: grid; grid-template-columns: 76px 1fr 28px; align-items: center; gap: 8px; font-size: 12px; margin: 6px 0; }
+.wb-bar i { display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.wb-bar u { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #8B6FD4, #D4545E); text-decoration: none; transition: width .6s ease; }
+.wb-bar em { font-style: normal; color: #B5A7AD; text-align: right; }
+.wb-steps { display: flex; gap: 4px; margin: 10px 0; }
+.wb-steps i { flex: 1; text-align: center; font-style: normal; font-size: 10.5px; padding: 4px 0; border-radius: 8px; background: rgba(255, 255, 255, .07); color: #8F8187; }
+.wb-steps i.past { background: rgba(212, 84, 94, .18); color: #D7B3B8; }
+.wb-steps i.on { background: var(--wbd); color: #fff; }
+.wb-slide { display: block; margin-top: 12px; font-size: 12.5px; }
+.wb-slide input { width: 100%; accent-color: #D4545E; margin: 6px 0 0; }
+.wb-snd { display: flex; gap: 8px; margin-top: 10px; }
+.wb-btn { padding: 7px 14px; border-radius: 16px; background: rgba(255, 255, 255, .1); font-size: 12.5px; }
+.wb-btn[aria-pressed="true"] { background: var(--wbd); color: #fff; }
+.wb-list { display: grid; gap: 8px; }
+.wb-entry { display: block; width: 100%; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, .06); border: 1px solid transparent; }
+.wb-entry:not(.read) { border-color: rgba(212, 84, 94, .35); }
+.wb-k { display: flex; gap: 6px; align-items: baseline; font-size: 11.5px; color: #B5A7AD; }
+.wb-k em { margin-left: auto; font-style: normal; color: #8F8187; }
+.wb-txt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 4px; font-size: 14px; line-height: 1.65; color: #F1E4E8; }
+.wb-entry.open .wb-txt { display: block; -webkit-line-clamp: unset; }
+.wb-s { text-decoration: line-through; text-decoration-color: var(--wbr); text-decoration-thickness: 2px; opacity: .8; }
+.wb-ov { position: relative; display: inline-block; }
+.wb-ov::after { content: attr(data-t); position: absolute; left: 0; top: 0; transform: translate(1.5px, 1px); color: var(--wbr); opacity: .7; mix-blend-mode: screen; pointer-events: none; }
+/* 沉浸式＋病嬌：紅黑色調與故障（強度由 --wbfx 控制，0 = 不加任何效果） */
+.wb-fx .wb-entry.y { background: linear-gradient(160deg, rgba(139, 31, 46, calc(.22 * var(--wbfx))), rgba(0, 0, 0, .35)); border-color: rgba(212, 84, 94, calc(.5 * var(--wbfx) + .1)); }
+.wb-fx .wb-entry.y .wb-txt { text-shadow: calc(1.5px * var(--wbfx)) 0 rgba(212, 84, 94, .6), calc(-1.5px * var(--wbfx)) 0 rgba(90, 160, 255, .35); animation: wbGlitch 3.2s steps(1, end) infinite; }
+@keyframes wbGlitch { 0%, 92%, 100% { transform: none; clip-path: none; } 93% { transform: translateX(calc(2px * var(--wbfx))); } 95% { transform: translateX(calc(-2px * var(--wbfx))); } 97% { transform: none; } }
+.wb-y .wb-card { background: linear-gradient(160deg, rgba(139, 31, 46, .28), rgba(255, 255, 255, .04)); }
+@media (prefers-reduced-motion: reduce) { .wb-fx .wb-entry.y .wb-txt { animation: none; } .wb-bar u { transition: none; } }

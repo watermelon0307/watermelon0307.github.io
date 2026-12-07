@@ -35,7 +35,7 @@
     var h = '<section class="bl-sec"><div class="bl-h"><b>你拉黑的角色</b><span>' + mine.length + ' 位</span></div><div class="bl-card">';
     h += mine.length ? mine.map(function (c) {
       var b = c.data.blocked;
-      return '<div class="bl-row">' + av(c) + '<span class="bl-tx"><b>' + esc(c.name) + '</b><small>' + day(b.at) + ' 拉黑' + (b.reason ? '・' + esc(b.reason) : '') + '</small></span><button type="button" class="bl-btn" data-b="un" data-id="' + esc(c.id) + '">解除</button></div>';
+      return '<div class="bl-row">' + av(c) + '<span class="bl-tx"><b>' + esc(c.name) + '</b><small>' + day(b.at) + ' 拉黑' + (b.reason ? '・' + esc(b.reason) : '') + '</small></span><button type="button" class="bl-btn" data-b="wb" data-id="' + esc(c.id) + '">另一面</button><button type="button" class="bl-btn" data-b="un" data-id="' + esc(c.id) + '">解除</button></div>';
     }).join('') : '<p class="bl-empty">沒有拉黑任何角色</p>';
     h += '</div><p class="bl-note">拉黑後，TA 的訊息、主動來找你、來電、朋友圈和群組裡的發言你都看不到，你也傳不出去。拉黑免費、不限次數，也不會用到 AI 額度。</p></section>';
     h += '<section class="bl-sec"><div class="bl-h"><b>把你拉黑的角色</b><span>' + them.length + ' 位</span></div><div class="bl-card">';
@@ -114,6 +114,7 @@
     var k = b.getAttribute('data-b'), id = b.getAttribute('data-id');
     if (k === 'back') W.back();
     else if (k === 'un') unSheet(id);
+    else if (k === 'wb') { var wc = chOf(id); if (wc && window.WBArchive) window.WBArchive.open(wc, { toast: toast, changed: function (c2) { for (var q = 0; q < S.chars.length; q++) if (S.chars[q].id === c2.id) S.chars[q] = c2; }, closed: render }); }
     else if (k === 'mode') wrap.__pick(b.getAttribute('data-m'));
     else if (k === 'unok') doUn(id, b);
     else if (k === 'vf') vfSheet(id);

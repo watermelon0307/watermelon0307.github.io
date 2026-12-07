@@ -22775,6 +22775,8 @@ function ywBlkN(b) {
   typeof b.reasonKey == "string" && /^[a-z_]{2,16}$/.test(b.reasonKey) && (o.reasonKey = b.reasonKey);
   b.hideFeed === false && (o.hideFeed = false);
   b.keepHistory === false && (o.keepHistory = false);
+  b.story === "silent" || b.story === "immersive" ? o.story = b.story : 0;
+  Number.isFinite(Number(b.fx)) && b.fx !== null && b.fx !== "" && (o.fx = Math.min(100, Math.max(0, Math.round(Number(b.fx)))));
   return o;
 }
 function ywBlkOn(e, ch) {
@@ -38922,6 +38924,17 @@ function zUA(e) {
       Et(A, { conversationId: cv.id, sender: "system", kind: "system", content: mode === "fresh" ? `你和${d.name}重新開始了。` : mode === "friend" ? `你和${d.name}重新成為朋友了。` : mode === "distance" ? `你已解除對${d.name}的拉黑，TA 不會主動來找你。` : `你已解除對${d.name}的拉黑。`, meta: { blockedNote: true } });
     }
     return A.bus.publish({ type: "refresh", scope: "characters" }), c.json(f);
+  }), i.post("/api/characters/:id/block-story", async (c) => {
+    // 「未讀的另一面」設定：story = off（完全封鎖，預設）／silent（靜默）／immersive（沉浸式）；fx = 病嬌特效強度 0–100（預設 80）。
+    // 只改這兩個欄位；真正的拉黑一直有效（TA 不能傳訊息、打電話、主動找你）。內容全部在本機用情緒引擎產生，不呼叫模型。
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
+    if (!d) return c.json({ error: "not found" }, 404);
+    if (!d.data.blocked) return c.json({ error: "還沒拉黑這個角色" }, 400);
+    const b = { ...d.data.blocked };
+    if ("story" in E) E.story === "silent" || E.story === "immersive" ? b.story = E.story : delete b.story;
+    if ("fx" in E) b.fx = E.fx;
+    const f = sc(A, d.id, { data: { blocked: ywBlkN(b) } });
+    return A.bus.publish({ type: "refresh", scope: "characters" }), c.json({ blocked: f.data.blocked ?? null });
   }), i.get("/api/characters/:id/rel", (c) => {
     const d = zA(A.db, c.req.param("id"));
     return d ? c.json({ rel: d.data.rel ?? {}, state: ywRelOf(A, d), blocked: d.data.blocked ?? null }) : c.json({ error: "not found" }, 404);

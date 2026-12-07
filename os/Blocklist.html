@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="Blocklist"></script>
 <link rel="stylesheet" href="blocklist.css?v=20261208b">
+<link rel="stylesheet" href="block-archive.css?v=20261208d">
 </head>
 <body>
 <div id="blroot" data-wos-root>
@@ -18,8 +19,11 @@
   </header>
   <main id="blview" class="bl-view"><p class="bl-load" role="status">讀取中…</p></main>
   <div id="blsheet" class="bl-sheetwrap" hidden></div>
+  <div id="wbroot" hidden></div>
   <div id="bltoast" class="bl-toast" role="status" aria-live="polite"></div>
 </div>
-<script src="blocklist.js?v=20261208b"></script>
+<script src="block-engine.js?v=20261208d"></script>
+<script src="block-archive.js?v=20261208d"></script>
+<script src="blocklist.js?v=20261208d"></script>
 </body>
 </html>
