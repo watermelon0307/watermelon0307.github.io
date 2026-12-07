@@ -1,0 +1,200 @@
+/* WARMTH PAY 餘溫錢包（os/Pay.html）：霧白香檳的私人銀行風格；卡面八款＋自訂（os/pay.js 的 FACES）。所有金額都是模擬資產。 */
+#pyroot {
+  --ink: #23293A; --sub: #5E6678; --dim: #8A92A3; --line: rgba(35, 41, 58, .08); --card: rgba(255, 255, 255, .78); --solid: #FFFFFF; --well: rgba(35, 41, 58, .05);
+  --gold: #9C8355; --gold-soft: rgba(156, 131, 85, .12); --in: #2F8F6B; --out: #C9574F; --btn: #23293A; --btn-ink: #FFFFFF; --ease: cubic-bezier(.2, .8, .2, 1);
+  --serif: "Bodoni Moda", "Didot", "Songti TC", "Noto Serif TC", Georgia, serif; --sans: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
+  --num: "SF Pro Display", -apple-system, "Helvetica Neue", Arial, sans-serif;
+  width: 390px; height: 844px; position: relative; overflow: hidden; box-sizing: border-box; color: var(--ink);
+  background: radial-gradient(80% 40% at 85% 0%, rgba(214, 196, 160, .35), transparent 70%), radial-gradient(70% 40% at 0% 100%, rgba(186, 205, 226, .4), transparent 70%), linear-gradient(180deg, #F7F4EF, #EEF0F4);
+  font: 400 14px/1.55 var(--sans); -webkit-font-smoothing: antialiased;
+}
+:where(#pyroot) * { box-sizing: border-box; }
+:where(#pyroot) button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: inherit; }
+:where(#pyroot) :is(input, select, textarea) { font: inherit; color: inherit; }
+:where(#pyroot) :is(h1, h2, h3, p) { margin: 0; }
+#pyroot :is(button, input, select, textarea, label):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#pyroot svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#pyroot [hidden] { display: none !important; }
+.py-top { position: absolute; z-index: 5; inset: 0 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 8px) 14px 6px; display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; }
+.py-ic { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; background: var(--card); box-shadow: 0 1px 2px rgba(35, 41, 58, .08), inset 0 0 0 1px rgba(255, 255, 255, .8); }
+.py-brand { text-align: center; line-height: 1.15; }
+.py-brand b { display: block; font: 600 13px/1.3 var(--sans); letter-spacing: .32em; }
+.py-brand small { font: italic 400 12px var(--serif); color: var(--gold); letter-spacing: .04em; }
+.py-view { position: absolute; inset: 58px 0 0; overflow-y: auto; padding: 6px 18px 110px; scrollbar-width: none; overscroll-behavior: contain; }
+.py-view::-webkit-scrollbar { display: none; }
+.py-load { text-align: center; color: var(--dim); margin-top: 60px; }
+.py-enter { animation: pyIn .35s var(--ease) both; }
+@keyframes pyIn { from { opacity: 0; transform: translateY(8px); } }
+.py-h1 { display: flex; align-items: baseline; justify-content: space-between; margin: 6px 2px 12px; }
+.py-h1 b { font: 500 34px/1 var(--serif); letter-spacing: -.01em; }
+.py-who { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 14px; background: var(--card); font-size: 12px; color: var(--sub); box-shadow: inset 0 0 0 1px var(--line); }
+.py-who i { width: 6px; height: 6px; border-radius: 3px; background: var(--in); }
+.py-sec { margin-top: 22px; }
+.py-sh { display: flex; align-items: baseline; justify-content: space-between; margin: 0 2px 10px; }
+.py-sh b { font: 600 15px/1.3 var(--sans); }
+.py-sh small { font-size: 10.5px; letter-spacing: .22em; color: var(--gold); font-weight: 700; }
+.py-sh button { font-size: 12.5px; color: var(--sub); }
+.py-box { border-radius: 22px; background: var(--card); box-shadow: 0 1px 2px rgba(35, 41, 58, .05), 0 14px 30px -22px rgba(35, 41, 58, .35), inset 0 0 0 1px rgba(255, 255, 255, .85); padding: 14px 16px; }
+.py-note { margin: 10px 4px 0; font-size: 11.5px; line-height: 1.7; color: var(--dim); }
+.py-empty { padding: 18px 8px; text-align: center; color: var(--dim); font-size: 13px; }
+/* 銀行卡 */
+.pc { position: relative; width: 100%; aspect-ratio: 1.586; border-radius: 20px; padding: 18px 20px; overflow: hidden; color: var(--pc-ink, #2B3440); background: var(--pc-bg); background-size: cover; background-position: center;
+  box-shadow: 0 22px 40px -24px rgba(35, 41, 58, .55), inset 0 0 0 1px rgba(255, 255, 255, .35); display: flex; flex-direction: column; isolation: isolate; text-align: left; }
+.pc::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(120% 80% at 100% 0%, rgba(255, 255, 255, .45), transparent 55%); pointer-events: none; }
+.pc.holo::after { content: ""; position: absolute; inset: 0; z-index: -1; background: conic-gradient(from 200deg at 70% 30%, rgba(255, 120, 180, .28), rgba(120, 200, 255, .28), rgba(160, 255, 200, .28), rgba(255, 230, 140, .28), rgba(255, 120, 180, .28)); mix-blend-mode: soft-light; animation: pcHolo 6s linear infinite; background-size: 160% 160%; }
+@keyframes pcHolo { 50% { background-position: 100% 100%; } }
+.pc.glass { background: rgba(255, 255, 255, .28) !important; backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); }
+.pc-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.pc-bank { font: 700 12px/1.2 var(--sans); letter-spacing: .26em; }
+.pc-sub { display: block; font-size: 9.5px; letter-spacing: .2em; opacity: .7; margin-top: 3px; }
+.pc-mk { font-size: 22px; line-height: 1; opacity: .85; }
+.pc-mid { margin-top: auto; }
+.pc-mid small { display: block; font-size: 9.5px; letter-spacing: .24em; opacity: .7; }
+.pc-mid b { display: block; font: 600 28px/1.15 var(--num); letter-spacing: -.01em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.pc-bot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 10px; font: 500 12.5px/1 var(--num); letter-spacing: .16em; }
+.pc-bot span:last-child { font: 700 9.5px/1 var(--sans); letter-spacing: .2em; opacity: .75; }
+.pc-sign { position: absolute; right: 20px; top: 44%; font: italic 400 20px var(--serif); opacity: .7; }
+.pc.mini { aspect-ratio: 1.586; padding: 12px 14px; border-radius: 16px; }
+.pc.mini .pc-mid b { font-size: 18px; }
+.pc.mini .pc-bank { font-size: 10px; }
+.pc.mini .pc-mk { font-size: 16px; }
+.pc.mini .pc-bot { font-size: 10px; margin-top: 6px; }
+.pc-st { position: absolute; top: 12px; right: 12px; padding: 2px 8px; border-radius: 8px; font-size: 10.5px; font-weight: 700; background: rgba(0, 0, 0, .35); color: #fff; letter-spacing: .04em; }
+/* 卡面 */
+.pf-minimal { --pc-bg: linear-gradient(135deg, #FFFFFF, #EEF1F5 70%, #E2E7EE); --pc-ink: #2B3440; }
+.pf-sakura { --pc-bg: linear-gradient(135deg, #FFF2F4, #F9C9D6 55%, #FBE3D4); --pc-ink: #8A4A5E; }
+.pf-black { --pc-bg: linear-gradient(135deg, #2B2925, #111 55%, #3A3326); --pc-ink: #E6CE97; }
+.pf-aqua { --pc-bg: linear-gradient(135deg, #E9FAFF, #A8DCF0 55%, #D8F3FF); --pc-ink: #2D6A84; }
+.pf-matcha { --pc-bg: linear-gradient(135deg, #EEF5E2, #A9C58A 60%, #DCE9C8); --pc-ink: #3F5A2C; }
+.pf-lunar { --pc-bg: linear-gradient(135deg, #F2ECFA, #BBA6E2 58%, #E6DCF6); --pc-ink: #4F3D7A; }
+.pf-teddy { --pc-bg: linear-gradient(135deg, #F8EEE2, #D4B08C 60%, #EEDCC6); --pc-ink: #6B4A2E; }
+.pf-galaxy { --pc-bg: radial-gradient(1.5px 1.5px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 20%, #fff, transparent), radial-gradient(1.5px 1.5px at 85% 70%, #fff, transparent), radial-gradient(1px 1px at 40% 80%, #fff, transparent), linear-gradient(135deg, #1B1F4B, #4E3A92 55%, #0E1230); --pc-ink: #F2EEFF; }
+/* 錢包主頁 */
+.py-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px; }
+.py-act { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0 10px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .85), 0 8px 20px -16px rgba(35, 41, 58, .4); font-size: 12.5px; font-weight: 600; }
+.py-act span { width: 38px; height: 38px; border-radius: 19px; display: grid; place-items: center; background: var(--gold-soft); color: var(--gold); }
+.py-mon { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.py-mon > div { padding: 2px 0; }
+.py-mon small { font-size: 11.5px; color: var(--sub); }
+.py-mon b { display: block; font: 600 21px/1.3 var(--num); font-variant-numeric: tabular-nums; }
+.py-mon .in b { color: var(--in); }
+.py-mon .out b { color: var(--out); }
+.py-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--well); margin-top: 12px; }
+.py-bar i { display: block; height: 100%; }
+.py-leg { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; font-size: 11.5px; color: var(--sub); }
+.py-leg span { display: inline-flex; align-items: center; gap: 5px; }
+.py-leg i { width: 8px; height: 8px; border-radius: 2px; }
+.py-gcards { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -18px; padding: 2px 18px 8px; scrollbar-width: none; }
+.py-gcards::-webkit-scrollbar { display: none; }
+.py-gc { flex: 0 0 86%; scroll-snap-align: center; }
+.py-gc .pc-mid small { letter-spacing: .12em; }
+.py-alert { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; margin-top: 10px; background: linear-gradient(135deg, #FFF1EC, #FFE1D8); box-shadow: inset 0 0 0 1px rgba(201, 87, 79, .18); }
+.py-alert.bill { background: linear-gradient(135deg, #F4F7EC, #E7F0DA); box-shadow: inset 0 0 0 1px rgba(47, 143, 107, .2); }
+.py-alert .tx { flex: 1; min-width: 0; }
+.py-alert b { display: block; font-size: 14px; }
+.py-alert small { display: block; font-size: 12px; color: var(--sub); }
+.py-btn { flex: none; height: 34px; padding: 0 14px; border-radius: 17px; font-size: 13px; font-weight: 700; background: var(--btn); color: var(--btn-ink); }
+.py-btn.ghost { background: var(--well); color: var(--ink); }
+.py-btn.red { background: #D6453D; }
+/* 交易 */
+.py-tx { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 0; }
+.py-tx + .py-tx { border-top: 1px solid var(--line); }
+.py-tx .ic { width: 38px; height: 38px; border-radius: 13px; display: grid; place-items: center; flex: none; font-size: 15px; font-weight: 700; }
+.py-tx .tx { flex: 1; min-width: 0; }
+.py-tx .tx b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.py-tx .tx small { display: block; font-size: 11.5px; color: var(--dim); }
+.py-tx em { font: 600 15px var(--num); font-style: normal; font-variant-numeric: tabular-nums; }
+.py-tx em.in { color: var(--in); }
+.py-day { margin: 14px 4px 2px; font-size: 11.5px; color: var(--dim); display: flex; justify-content: space-between; }
+/* 卡包 */
+.py-cardrow { margin-bottom: 18px; }
+.py-meter { height: 6px; border-radius: 3px; background: var(--well); overflow: hidden; margin: 12px 2px 6px; }
+.py-meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), #CDB27B); border-radius: 3px; }
+.py-cmeta { display: flex; justify-content: space-between; font-size: 12px; color: var(--sub); margin: 0 2px; }
+.py-cbtns { display: flex; gap: 8px; margin-top: 10px; }
+.py-cbtns button { flex: 1; text-align: center; height: 40px; border-radius: 20px; font-weight: 700; font-size: 13.5px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.py-cbtns .pri { background: var(--btn); color: var(--btn-ink); box-shadow: none; }
+/* 資產、市場 */
+.py-big { font: 600 32px/1.1 var(--num); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.py-gain { font-size: 13px; font-weight: 700; }
+.py-gain.up { color: var(--in); }
+.py-gain.dn { color: var(--out); }
+.py-fund { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0; }
+.py-fund + .py-fund { border-top: 1px solid var(--line); }
+.py-fund .tx { flex: 1; min-width: 0; }
+.py-fund .tx b { display: block; font-size: 14.5px; }
+.py-fund .tx small { font-size: 11.5px; color: var(--dim); }
+.py-fund svg.sp { width: 72px; height: 30px; stroke-width: 1.6; }
+.py-fund .pr { text-align: right; min-width: 70px; }
+.py-fund .pr b { display: block; font: 600 14px var(--num); }
+.py-fund .pr small { font-size: 12px; font-weight: 700; }
+.up { color: var(--in); }
+.dn { color: var(--out); }
+/* 我的、表單 */
+.py-list { border-radius: 22px; background: var(--card); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .85), 0 14px 30px -22px rgba(35, 41, 58, .3); overflow: hidden; }
+.py-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 16px; }
+.py-row + .py-row { border-top: 1px solid var(--line); }
+.py-row .tx { flex: 1; min-width: 0; }
+.py-row .tx b { display: block; font-size: 14.5px; font-weight: 600; }
+.py-row .tx small { display: block; font-size: 12px; color: var(--dim); }
+.py-row .val { font-size: 13px; color: var(--sub); }
+.py-av { width: 38px; height: 38px; border-radius: 19px; flex: none; display: grid; place-items: center; overflow: hidden; background: var(--gold-soft); color: var(--gold); font-weight: 700; }
+.py-av img { width: 100%; height: 100%; object-fit: cover; }
+.py-fld { display: block; margin-top: 12px; }
+.py-fld > span { display: block; font-size: 12px; color: var(--sub); margin: 0 2px 6px; }
+.py-in { width: 100%; height: 46px; border: 0; border-radius: 14px; padding: 0 14px; background: var(--well); font-size: 15px; }
+textarea.py-in { height: auto; min-height: 76px; padding: 10px 14px; resize: none; }
+.py-amt { display: flex; align-items: baseline; gap: 8px; border-bottom: 1px solid var(--line); padding: 6px 2px 8px; }
+.py-amt span { font: 600 26px var(--num); }
+.py-amt input { flex: 1; min-width: 0; border: 0; background: none; font: 600 36px/1.2 var(--num); outline: none; }
+.py-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.py-chip { height: 32px; padding: 0 12px; border-radius: 16px; font-size: 13px; background: var(--well); }
+.py-chip[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); }
+.py-seg { display: flex; padding: 3px; border-radius: 14px; background: var(--well); }
+.py-seg button { flex: 1; height: 36px; border-radius: 11px; font-weight: 700; font-size: 13.5px; color: var(--sub); text-align: center; }
+.py-seg button[aria-pressed="true"] { background: var(--solid); color: var(--ink); box-shadow: 0 1px 3px rgba(35, 41, 58, .12); }
+.py-faces { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.py-face { text-align: center; font-size: 12px; color: var(--sub); }
+.py-face .pc { margin-bottom: 6px; }
+.py-face[aria-pressed="true"] .pc { box-shadow: 0 0 0 3px var(--gold), 0 14px 24px -18px rgba(35, 41, 58, .5); }
+.py-tog { display: flex; align-items: center; justify-content: space-between; padding: 10px 2px; }
+.py-tog input { width: 20px; height: 20px; accent-color: var(--ink); }
+/* 記帳月曆 */
+.py-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; font-size: 11px; }
+.py-cal .wd { color: var(--dim); padding-bottom: 2px; }
+.py-cal .d { aspect-ratio: 1; border-radius: 10px; padding-top: 4px; background: var(--well); color: var(--sub); }
+.py-cal .d b { display: block; font-size: 12px; color: var(--ink); font-weight: 600; }
+.py-cal .d em { display: block; font-style: normal; font-size: 9px; color: var(--out); }
+.py-cal .d.today { box-shadow: inset 0 0 0 1.5px var(--gold); }
+.py-mnav { display: flex; align-items: center; justify-content: space-between; }
+.py-mnav b { font: 500 22px var(--serif); }
+.py-mnav button { width: 34px; height: 34px; border-radius: 17px; display: grid; place-items: center; background: var(--card); }
+.py-cbar { display: flex; align-items: center; gap: 10px; font-size: 12.5px; margin-top: 8px; }
+.py-cbar span:first-child { width: 36px; color: var(--sub); }
+.py-cbar .tr { flex: 1; height: 8px; border-radius: 4px; background: var(--well); overflow: hidden; }
+.py-cbar .tr i { display: block; height: 100%; border-radius: 4px; }
+.py-cbar span:last-child { min-width: 64px; text-align: right; font-family: var(--num); }
+/* 底部分頁 */
+.py-tabs { position: absolute; z-index: 6; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); height: 64px; border-radius: 32px; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px;
+  background: rgba(255, 255, 255, .82); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); box-shadow: 0 16px 32px -20px rgba(35, 41, 58, .5), inset 0 0 0 1px rgba(255, 255, 255, .9); }
+.py-tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 26px; font-size: 11px; font-weight: 600; color: var(--dim); }
+.py-tabs button[aria-selected="true"] { color: var(--ink); background: rgba(156, 131, 85, .12); }
+/* 面板 */
+.py-sheetwrap { position: absolute; inset: 0; z-index: 20; background: rgba(20, 24, 34, .4); display: flex; align-items: flex-end; animation: pyFade .2s ease both; }
+.py-sheet { width: 100%; max-height: 90%; overflow-y: auto; border-radius: 28px 28px 0 0; background: #FBFAF7; padding: 10px 20px calc(env(safe-area-inset-bottom, 0px) + 24px); animation: pyUp .34s var(--ease) both; scrollbar-width: none; }
+.py-sheet::-webkit-scrollbar { display: none; }
+.py-grab { width: 38px; height: 5px; border-radius: 3px; background: rgba(35, 41, 58, .15); margin: 0 auto 12px; }
+.py-sheet h3 { font: 600 18px/1.4 var(--sans); text-align: center; }
+.py-sheet .sub { text-align: center; font-size: 12.5px; color: var(--sub); margin-top: 4px; }
+.py-sacts { display: flex; gap: 10px; margin-top: 18px; }
+.py-sacts button { flex: 1; height: 50px; border-radius: 25px; font-weight: 800; font-size: 15px; background: var(--well); text-align: center; }
+.py-sacts .go { background: var(--btn); color: var(--btn-ink); }
+.py-sacts .go.red { background: linear-gradient(135deg, #E25A4F, #C33D35); }
+.py-sacts .go:disabled { opacity: .45; }
+.py-rp { margin: 6px auto 0; width: 150px; height: 190px; border-radius: 18px; background: linear-gradient(180deg, #E0483F, #C2322B); position: relative; box-shadow: 0 16px 30px -18px rgba(150, 30, 20, .6); }
+.py-rp::after { content: ""; position: absolute; left: 50%; top: 54%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFE6A6, #E5B85A); }
+.py-toast { position: absolute; z-index: 30; left: 50%; bottom: 100px; transform: translate(-50%, 16px); opacity: 0; pointer-events: none; max-width: 86%; padding: 10px 16px; border-radius: 18px; background: rgba(28, 32, 44, .92); color: #fff; font-size: 13px; transition: opacity .2s, transform .25s var(--ease); text-align: center; }
+.py-toast.on { opacity: 1; transform: translate(-50%, 0); }
+@keyframes pyFade { from { opacity: 0; } }
+@keyframes pyUp { from { transform: translateY(50px); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .py-enter, .py-sheetwrap, .py-sheet, .pc.holo::after { animation: none; } }

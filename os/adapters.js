@@ -153,9 +153,12 @@
           if (from === 'npc' && stt === 'returned') { out = base({ from: 'sys', text: text, icon: ty === 'redpacket' ? 'rp' : 'tf' }); break; }
           // 轉帳一送出錢就到 TA 的錢包了（後端不會再改狀態），所以直接是「已收款」；紅包要等 TA 決定收下或退回
           out = base({ type: ty === 'redpacket' ? 'rp' : 'tf', amt: Math.max(0, Math.round(+act.amount || 0)), note: String(act.note || '') || (ty === 'redpacket' ? '恭喜發財，大吉大利' : ''),
-            st: from === 'me' ? (stt === 'returned' ? 'back' : stt === 'received' || stt === 'accepted' || ty === 'transfer' ? 'got' : 'sent') : 'new' });
+            st: from === 'me' ? (stt === 'returned' ? 'back' : stt === 'received' || stt === 'accepted' || ty === 'transfer' ? 'got' : 'sent') : stt === 'expired' ? 'back' : act.packetId && stt === 'received' ? 'got' : 'new' });
+          if (from === 'npc' && act.packetId) out.pkt = String(act.packetId);   // WARMTH PAY：要到後端領取（24 小時沒領退回）
           var sk0 = from === 'me' ? localMap('skin')[m.id] : null;
           if (sk0 && sk0.skin) { out.skin = sk0.skin; if (sk0.mimg) out.mimg = sk0.mimg; }
+        } else if (ty === 'card' || ty === 'bill') {
+          out = base({ from: 'sys', text: text, icon: 'none', pay: act });   // WARMTH PAY：角色給的卡、記帳建議（chat-menu.js 畫成卡片）
         } else if (ty === 'photo') {
           out = base({ pic: String(act.url || ''), picCap: String(act.caption || ''), picGrad: Array.isArray(act.gradient) ? act.gradient.slice(0, 3) : null, text: '' });
         } else if (ty === 'poke') {
@@ -176,6 +179,7 @@
       case 'call': case 'system':
         out = base({ from: 'sys', text: text });
         if (meta.blockedNote || meta.verifyOk) { out.icon = 'none'; if (meta.verify) out.verify = true; }   // TA 把你拉黑：「…開啟了朋友驗證…」＋「傳送朋友驗證」
+        if (meta.payNote) out.icon = meta.icon === 'rp' ? 'rp' : 'tf';   // WARMTH PAY 的系統訊息（領紅包、收卡、過期退回）
         // AI 回覆沒送出：chat-err.js 畫成錯誤卡（原因、怎麼辦、重試、去設定）；舊的訊息只有內容，也一樣認得
         if (m.kind === 'system' && (meta.error || /^（[^）]{0,60}?訊息沒送出：/.test(text))) out.err = { meta: meta, text: text };
         break;
@@ -1881,7 +1885,7 @@
       var av = u.av ? ' style="background-image:url(\'' + u.av.replace(/'/g, '%27') + '\')"' : '';
       return head('我', 'ME // PROFILE') +
         '<a class="gc wos-mecard" href="Me.dc.html"><span class="av"' + av + '>' + (u.av ? '' : esc(u.ini)) + '</span><span style="flex:1;min-width:0"><b>' + esc(u.name) + '</b><small>WARMTH ID：' + esc(u.id) + '</small><small>' + (u.about ? esc(u.about) : '點這裡編輯個人資料') + '</small></span>' + CH + '</a>' +
-        '<div class="gc wos-rows">' + row({ n: '充值中心', s: (u.coins != null ? '餘額 ' + u.coins.toLocaleString('en-US') + ' 虹幣・' : '') + '充值虹幣、會員、消費明細', act: 'center', bg: 'linear-gradient(135deg,#7ED957,#2FBF71)', d: 'M4 7h16v12H4zM4 7l2-3h12l2 3M16 13h.01' }) + '</div>' +
+        '<div class="gc wos-rows">' + row({ n: '錢包', s: 'WARMTH PAY・身分帳戶、角色給的卡、記帳', act: 'pay', bg: 'linear-gradient(135deg,#D9C49A,#9C8355)', d: 'M4 7.5h16v11H4zM4 7.5l2.5-3h11l2.5 3M15.5 13h1.5' }) + row({ n: '充值中心', s: (u.coins != null ? '餘額 ' + u.coins.toLocaleString('en-US') + ' 虹幣・' : '') + '充值虹幣、會員、消費明細', act: 'center', bg: 'linear-gradient(135deg,#7ED957,#2FBF71)', d: 'M4 7h16v12H4zM4 7l2-3h12l2 3M16 13h.01' }) + '</div>' +
         '<div class="gc wos-rows">' +
           row({ n: '朋友圈', s: '我的動態', href: 'Moments.dc.html', bg: 'conic-gradient(from 20deg,#FF8FA3,#FFC36B,#7ED957,#4FC3F7,#B49CFF,#FF8FA3)', d: AP }) +
           row({ n: '相簿', href: 'Photos.dc.html', bg: 'linear-gradient(135deg,#6FB4FF,#9D8CFF)', d: 'M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8' }) +
@@ -1964,6 +1968,7 @@
       if (!b) return;
       var a = b.getAttribute('data-act');
       if (a === 'music') { var h = W.host; if (h && h.music) { if (h.music.configured) h.music.open(); else h.music.setup(); } else W.toast('從 WARMTH OS 打開才能使用播放器'); }
+      else if (a === 'pay') { if (W.openNested) W.openNested('Pay'); else W.go('Pay.html'); }   // WARMTH PAY 餘溫錢包：模擬的生活錢包（和虹幣分開）
       else if (a === 'center') { try { sessionStorage.setItem('warmth.store.center', '1'); } catch (er) { /* 略過 */ } if (W.openNested) W.openNested('Wallet'); else W.go('Wallet.dc.html'); }   // 充值中心：在聊天裡滑進來，直接到虹幣充值中心
       else if (a === 'stickers') inst.setState({ sheet: '', stkMgr: true });
       else if (a === 'look') inst.setState({ sheet: '', lkOn: true, lkScope: 'all' });

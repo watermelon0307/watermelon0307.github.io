@@ -12628,6 +12628,29 @@ CREATE TABLE IF NOT EXISTS neon_ledger_daily (
 -- 新霓市 N3 的 NPC 狀態（design/companion/neon-city.md §3.4.1、附錄 C）：好感 0–100、遇過沒有、旗標（交往中、前任…，成人旗標對未成年 NPC 一律擋掉）、
 -- 最後一次遇到的城市日。從舊的 settings world:npcs 冪等遷移（neon:migrated:npcs 旗標；遷移前備份到 neon:backup:world:npcs；舊鍵保留只讀）。
 -- 一位 NPC 一列，不會一直變多，不裁剪；匯出時一起帶走（/api/export）。
+-- WARMTH PAY 餘溫錢包（2026-12）：每筆收支、角色給的卡、角色發的紅包（等你領）、AI 記帳建議、角色的職業與月收入。全部是模擬資產，和虹幣無關。
+CREATE TABLE IF NOT EXISTS pay_tx (
+  id TEXT PRIMARY KEY, at INTEGER NOT NULL, amount REAL NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', cat TEXT NOT NULL DEFAULT '其他',
+  note TEXT NOT NULL DEFAULT '', char_id TEXT, card_id TEXT, src TEXT NOT NULL DEFAULT 'auto', meta TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_pay_tx_at ON pay_tx(at);
+CREATE TABLE IF NOT EXISTS pay_cards (
+  id TEXT PRIMARY KEY, char_id TEXT NOT NULL, type TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', lim REAL NOT NULL DEFAULT 0, period TEXT NOT NULL DEFAULT 'month',
+  used REAL NOT NULL DEFAULT 0, pkey TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'offer', card4 TEXT NOT NULL DEFAULT '', face TEXT NOT NULL DEFAULT '{}',
+  note TEXT NOT NULL DEFAULT '', msg_id TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pay_packets (
+  id TEXT PRIMARY KEY, char_id TEXT NOT NULL, kind TEXT NOT NULL, amount REAL NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending',
+  msg_id TEXT, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, done_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS pay_drafts (
+  id TEXT PRIMARY KEY, at INTEGER NOT NULL, amount REAL NOT NULL, dir TEXT NOT NULL DEFAULT 'out', cat TEXT NOT NULL, title TEXT NOT NULL, char_id TEXT, msg_id TEXT,
+  status TEXT NOT NULL DEFAULT 'pending'
+);
+CREATE TABLE IF NOT EXISTS pay_char (
+  char_id TEXT PRIMARY KEY, job TEXT NOT NULL DEFAULT '', income REAL NOT NULL DEFAULT 0, card4 TEXT NOT NULL DEFAULT '', month TEXT NOT NULL DEFAULT '',
+  extra REAL NOT NULL DEFAULT 0, extra_month TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS npc_state (
   npc_id TEXT PRIMARY KEY, affinity INTEGER NOT NULL DEFAULT 0, met INTEGER NOT NULL DEFAULT 0,
   flags TEXT NOT NULL DEFAULT '{}', last_seen_day INTEGER, updated_at INTEGER NOT NULL DEFAULT 0
@@ -33376,7 +33399,7 @@ async function Ul(e, A) {
   ywPMAnchorPush(m, ywAn);
   (c || t.type === "group") && !A.crisis && globalThis.YWVecMem?.note && (A = { ...A, extraContext: ((A.extraContext ?? "") + await globalThis.YWVecMem.note(e, i, t, d, { perTurn: n.memoriesPerTurn })).trim() || void 0 });   // 向量記憶：憑「意思相近」想起很久以前的對話和記憶（os/vecmem.js）；群聊也會，每位角色只想起自己在的群聊
   const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = y ? `
-你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "", b = t.type === "direct" && f.tools ? await nRA(e, i, t) : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
+你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "", b = t.type === "direct" && f.tools ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))] : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
 ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
 你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis ? Vi.actionNote(e, i) : "") + S + (b?.length ? `
 需要時可以使用工具（查天氣、記下重要的事、翻事件簿、待辦、換頭像、布置小家…），用完自然地接著聊，不要說「我呼叫了工具」。` : ""), J = [...d].reverse().find((hA) => hA.sender === "user"), R = J ? J.kind === "image" ? `${J.meta.caption ?? ""} [圖片]` : J.content : "", Y = { ...iJ, ...i.data.alive ?? {} }, O = e.data.tuning.alive, P = t.type === "direct" && r === "chat" && !A.crisis, z = P && !A.directorNote && !!J;
@@ -33610,6 +33633,7 @@ async function inA(e, A, t, i, n, s) {
   switch (i.type) {
     case "transfer":
     case "redpacket": {
+      if (A.type === "direct") return ypCharSend(e, A, t, i.type, Math.max(1, Math.min(Number(i.amount) || 0, 1e5)), i.note, n, s);   // WARMTH PAY：等你領取，24 小時沒領退回
       const I = Math.max(1, Math.min(Number(i.amount) || 0, 1e5)), C = Math.max(0, Math.min(I, Math.floor(a.wallet)));
       return C ? (e.db.tx(() => {
         e.db.run("UPDATE characters SET wallet = wallet - ? WHERE id = ?", C, t.id);
@@ -33665,9 +33689,289 @@ function mi(e) {
 function dr(e, A, t, i = {}) {
   return e.db.tx(() => {
     const n = mi(e), s = Math.max(0, Math.round((n + (Number.isFinite(A) ? A : 0)) * 10) / 10);
-    return e.db.setSetting("wallet_user", s), n1(e) && pDA(e, { delta: s - n, balance: s, kind: t, ref: i.ref, note: i.note }), s;
+    return e.db.setSetting("wallet_user", s), n1(e) && pDA(e, { delta: s - n, balance: s, kind: t, ref: i.ref, note: i.note }), ypLog(e, s - n, t, i), s;
   });
 }
+// ───────── WARMTH PAY｜餘溫錢包（2026-12）─────────
+// 沉浸式虛擬生活錢包：所有金額都是模擬資產，和虹幣（付費、免費）完全分開——不能買虹幣、語言包，也不能付 AI 費用。
+// 每個身分自己一個資料庫（yw-idn.js），所以錢包、交易、卡片自然跟著身分走。
+// 餘額沿用 wallet_user（dr() 是唯一的寫入點）；dr() 每次變動都記一筆 pay_tx，所以聊天、外賣、新霓市、商城的收支都會出現在帳單裡。
+// 角色有自己的帳戶（characters.wallet）與月收入（pay_char）；紅包、轉帳、副卡的錢都從角色帳戶出，不會憑空生成。
+const ywPay = {
+  CUR: { CNY: "¥", JPY: "¥", USD: "$", KRW: "₩", TWD: "NT$", HKD: "HK$", EUR: "€", GBP: "£" },
+  CATS: ["餐飲", "交通", "購物", "娛樂", "居家", "醫療", "學習", "人情", "旅行", "寵物", "收入", "其他"],
+  TYPES: { auth: "授權副卡", limit: "限額副卡", black: "黑金卡", shop: "購物專用卡", travel: "旅行卡", family: "家庭共享卡", gift: "禮品卡", cobrand: "聯名卡", memorial: "限定紀念卡" },
+  FACE: { auth: "aqua", limit: "minimal", black: "black", shop: "sakura", travel: "galaxy", family: "teddy", gift: "sakura", cobrand: "lunar", memorial: "galaxy" },
+  JOBS: [[/高中|國中|中學生|高校生/, "高中生", 1500], [/大學|研究生|學生|大學生/, "大學生", 3500], [/偶像|藝人|明星|歌手|演員|愛豆/, "偶像", 150000], [/企業家|總裁|CEO|董事|老闆|集團/i, "企業家", 500000], [/律師/, "律師", 50000], [/醫生|醫師|外科|內科/, "醫師", 35000], [/建築師/, "建築師", 28000], [/插畫|畫師|漫畫家|自由/, "自由工作者", 9000], [/無業|待業|退休/, "無業", 0], [/./, "上班族", 8000]],
+  PKT_MS: 864e5
+};
+function ypMonth(e, t) { const d = t ? new Date(t) : e.now(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
+function ypDay(e, t) { const d = t ? new Date(t) : e.now(); return `${ypMonth(e, d.getTime())}-${String(d.getDate()).padStart(2, "0")}`; }
+function ypR(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+function ypCat(c) { const s = String(c ?? "").trim().slice(0, 12); return s || "其他"; }
+function ypGuess(kind, note) {
+  const k = `${kind} ${note ?? ""}`;
+  return /redpacket|transfer|_ta_|gift|紅包|轉帳/.test(k) ? "人情" : /salary|wage|job|work|signin|income|薪|工資/.test(k) ? "收入" : /eat|food|order|meal|cafe|coffee|外賣|餐|咖啡/.test(k) ? "餐飲" : /pet|寵物/.test(k) ? "寵物" : /mall|shop|store|buy|商城|購物/.test(k) ? "購物" : /rent|house|home|mortgage|房/.test(k) ? "居家" : /taxi|bus|metro|車/.test(k) ? "交通" : /travel|trip|旅/.test(k) ? "旅行" : "其他";
+}
+function ypTitle(kind, delta, i) {
+  const n = i.note ? String(i.note) : "";
+  const M = { b9_transfer: `轉帳給${n || "TA"}`, b9_redpacket: `發紅包給${n || "TA"}`, b9_redpacket_return: `${n || "TA"}退回的紅包`, b9_redpacket_reply: `${n || "TA"}回的紅包`, b9_ta_redpacket: `收到${n || "TA"}的紅包`, b9_ta_transfer: `收到${n || "TA"}的轉帳`, b9_signin: "簽到獎勵", b9_mall: n ? `商城・${n}` : "商城消費", b9_pet_doctor: "寵物看診", pay_salary: "月度薪資入帳", pay_init: "初始資產", pay_save_in: "存入月光儲蓄", pay_save_out: "月光儲蓄轉出" };
+  return i.title ? String(i.title).slice(0, 40) : M[kind] || n.slice(0, 40) || (delta > 0 ? "收入" : "支出");
+}
+// dr() 呼叫：每次餘額變動記一筆帳（i.nolog 不記，例如刪掉手動記的帳）
+function ypLog(e, delta, kind, i) {
+  if (i.nolog || !delta) return;
+  try {
+    e.db.run("INSERT INTO pay_tx(id, at, amount, kind, title, cat, note, char_id, card_id, src, meta) VALUES(?,?,?,?,?,?,?,?,?,?,?)", Ze("ptx_"), e.now().getTime(), ypR(delta), String(kind).slice(0, 40), ypTitle(kind, delta, i), i.cat ? ypCat(i.cat) : ypGuess(kind, i.note), String(i.memo ?? "").slice(0, 200), i.char ?? null, i.card ?? null, i.src ?? "auto", "{}");
+  } catch (x) { console.error("[pay log]", x); }
+}
+function ypProfile(e) {
+  const p = e.db.getSetting("pay:profile", null);
+  if (p) return p;
+  const n = { holder: "", job: "上班族", currency: "CNY", bank: "WARMTH BANK", card4: String(1e3 + Math.floor(Math.random() * 9e3)), face: { preset: "minimal" }, income: { kind: "salary", amount: 8500, day: 1 }, setup: false, createdAt: e.now().getTime() };
+  e.db.setSetting("pay:profile", n), e.db.setSetting("pay:salary:last", ypMonth(e));
+  return n;
+}
+function ypFace(f) {
+  f = f && typeof f == "object" ? f : {};
+  const c = (v) => typeof v == "string" && /^#[0-9a-f]{3,8}$/i.test(v) ? v : void 0;
+  const img = typeof f.img == "string" && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(f.img) && f.img.length < 6e5 ? f.img : void 0;
+  const css = typeof f.css == "string" ? f.css.replace(/[<>{}]|@import|expression|javascript:|url\(\s*['"]?(?!data:image)/gi, "").slice(0, 600) : void 0;
+  return { preset: /^[a-z]{2,12}$/.test(f.preset ?? "") ? f.preset : "minimal", c1: c(f.c1), c2: c(f.c2), img, holo: !!f.holo, glass: !!f.glass, text: typeof f.text == "string" ? f.text.slice(0, 24) : void 0, sign: typeof f.sign == "string" ? f.sign.slice(0, 16) : void 0, css };
+}
+// 角色的經濟：職業 → 月收入；每過一個月入帳（扣掉生活開支，大約留三成）。第一次用時給一筆和收入相稱的存款。
+function ypJob(txt) { const s = String(txt ?? ""); for (const [r, n, v] of ywPay.JOBS) if (r.test(s)) return { job: n, income: v }; return { job: "上班族", income: 8e3 }; }
+function ypChar(e, id) {
+  const ch = zA(e.db, id);
+  if (!ch) return null;
+  let r = e.db.get("SELECT * FROM pay_char WHERE char_id = ?", id);
+  const m = ypMonth(e);
+  if (!r) {
+    const j = ypJob(ch.data?.occupation), card4 = String(1e3 + Math.floor(Math.random() * 9e3));
+    e.db.run("INSERT INTO pay_char(char_id, job, income, card4, month, extra, extra_month) VALUES(?,?,?,?,?,0,?)", id, j.job, j.income, card4, m, m);
+    Number(ch.wallet) <= 200 && e.db.run("UPDATE characters SET wallet = ? WHERE id = ?", Math.round(Math.max(3e3, j.income * 1.5)), id);
+    r = e.db.get("SELECT * FROM pay_char WHERE char_id = ?", id);
+  } else if (r.month !== m) {
+    const [y0, m0] = String(r.month).split("-").map(Number), [y1, m1] = m.split("-").map(Number), k = Math.max(0, Math.min(24, (y1 - y0) * 12 + (m1 - m0)));
+    k && e.db.run("UPDATE characters SET wallet = wallet + ? WHERE id = ?", Math.round(Number(r.income) * 0.3 * k), id);
+    e.db.run("UPDATE pay_char SET month = ? WHERE char_id = ?", m, id);
+  }
+  return { ...r, month: m, name: ch.name, avatar: ch.avatar, balance: Number(zA(e.db, id).wallet) };
+}
+function ypCardRow(e, r) {
+  const ch = zA(e.db, r.char_id), pk = r.period === "day" ? ypDay(e) : r.period === "month" ? ypMonth(e) : "once";
+  let used = Number(r.used);
+  if (r.period !== "once" && r.pkey !== pk) used = 0, e.db.run("UPDATE pay_cards SET used = 0, pkey = ? WHERE id = ?", pk, r.id);
+  return { id: r.id, charId: r.char_id, charName: ch?.name ?? "TA", charAvatar: ch?.avatar ?? null, type: r.type, typeName: ywPay.TYPES[r.type] ?? "授權副卡", name: r.name || `${ch?.name ?? "TA"}的${ywPay.TYPES[r.type] ?? "副卡"}`, limit: Number(r.lim), period: r.period, used: ypR(used), left: ypR(Math.max(0, Number(r.lim) - used)), status: r.status, card4: r.card4, face: st(r.face, {}), note: r.note, createdAt: Number(r.created_at), msgId: r.msg_id };
+}
+function ypCardMsg(e, id) {
+  const r = e.db.get("SELECT * FROM pay_cards WHERE id = ?", id);
+  if (!r || !r.msg_id) return;
+  const m = e.db.get("SELECT content, meta FROM messages WHERE id = ?", r.msg_id);
+  if (!m) return;
+  const meta = st(m.meta, {}), c = ypCardRow(e, r);
+  meta.action = { ...meta.action ?? {}, type: "card", cardId: id, status: c.status, limit: c.limit, left: c.left, typeName: c.typeName, name: c.name, card4: c.card4, period: c.period, face: c.face };
+  pa(e, r.msg_id, m.content, meta);
+}
+function ypSys(e, convId, text, meta = {}) { return Et(e, { conversationId: convId, sender: "system", kind: "system", content: text, meta: { payNote: true, ...meta } }); }
+// 角色發卡（wallet_issue_card 工具）：額度不能超過角色收入撐得起的範圍
+function ypIssue(e, ch, conv, o) {
+  const pc = ypChar(e, ch.id), type = ywPay.TYPES[o.type] ? o.type : "auth", cap = type === "gift" ? Math.max(0, pc.balance) : Math.max(3e3, Number(pc.income) * 3);
+  const def = { auth: 5e3, limit: 1e3, black: 5e4, gift: 520 }[type] ?? 3e3, lim = Math.min(cap, Math.max(1, Math.round(Number(o.limit) || def)));
+  if (!(lim >= 1)) return { error: "你的帳戶裡沒有錢可以放進禮品卡" };
+  if (e.db.get("SELECT COUNT(*) n FROM pay_cards WHERE char_id = ? AND status IN ('offer','active','paused')", ch.id).n >= 3) return { error: "你已經給過對方三張卡了，先撤銷一張" };
+  const id = Ze("card_"), now = e.now().getTime(), period = type === "gift" ? "once" : type === "limit" && o.period === "day" ? "day" : "month";
+  type === "gift" && e.db.run("UPDATE characters SET wallet = wallet - ? WHERE id = ?", lim, ch.id);
+  e.db.run("INSERT INTO pay_cards(id, char_id, type, name, lim, period, used, pkey, status, card4, face, note, created_at, updated_at) VALUES(?,?,?,?,?,?,0,?,?,?,?,?,?,?)", id, ch.id, type, String(o.name ?? "").slice(0, 24), lim, period, period === "day" ? ypDay(e) : period === "month" ? ypMonth(e) : "once", "offer", String(1e3 + Math.floor(Math.random() * 9e3)), JSON.stringify({ preset: ywPay.FACE[type] ?? "aqua" }), String(o.note ?? "").slice(0, 60), now, now);
+  const c = ypCardRow(e, e.db.get("SELECT * FROM pay_cards WHERE id = ?", id));
+  const msg = Et(e, { conversationId: conv.id, sender: ch.id, kind: "action", content: `［${c.typeName}］${c.name}`, meta: { action: { type: "card", cardId: id, status: "offer", limit: c.limit, left: c.left, typeName: c.typeName, name: c.name, card4: c.card4, period, face: c.face, note: c.note } } });
+  e.db.run("UPDATE pay_cards SET msg_id = ? WHERE id = ?", msg.id, id);
+  return { card: c };
+}
+// 角色發紅包／轉帳給你：先從角色帳戶扣（凍結），等你領取；24 小時沒領自動退回。
+function ypCharSend(e, conv, ch, kind, amount, note, turnId, variant) {
+  const pc = ypChar(e, ch.id), C = Math.max(0, Math.min(Math.round(Number(amount) || 0), 1e6, Math.floor(pc.balance)));
+  if (!C) return null;
+  const id = Ze("pkt_"), now = e.now().getTime(), nt = String(note ?? "").slice(0, 60);
+  e.db.run("UPDATE characters SET wallet = wallet - ? WHERE id = ?", C, ch.id);
+  const msg = Et(e, { conversationId: conv.id, sender: ch.id, kind: "action", content: `${kind === "redpacket" ? "紅包" : "轉帳"} ${C} 元${nt ? `｜${nt}` : ""}`, meta: { action: { type: kind, amount: C, note: nt, status: "pending", packetId: id, expiresAt: now + ywPay.PKT_MS } }, turnId, variant });
+  e.db.run("INSERT INTO pay_packets(id, char_id, kind, amount, note, status, msg_id, created_at, expires_at) VALUES(?,?,?,?,?,'pending',?,?,?)", id, ch.id, kind, C, nt, msg.id, now, now + ywPay.PKT_MS);
+  return msg;
+}
+function ypPktMsg(e, p, status) {
+  const m = p.msg_id && e.db.get("SELECT content, meta FROM messages WHERE id = ?", p.msg_id);
+  if (!m) return;
+  const meta = st(m.meta, {});
+  meta.action = { ...meta.action ?? {}, status };
+  pa(e, p.msg_id, m.content, meta);
+}
+function ypClaim(e, p) {
+  if (p.status !== "pending") return { error: p.status === "expired" ? "已經超過 24 小時，退回給對方了" : "已經領過了", status: p.status };
+  if (p.expires_at <= e.now().getTime()) return ypSweep(e), { error: "已經超過 24 小時，退回給對方了", status: "expired" };
+  const ch = zA(e.db, p.char_id), now = e.now().getTime(), conv = Rt(e, p.char_id);
+  e.db.run("UPDATE pay_packets SET status = 'claimed', done_at = ? WHERE id = ?", now, p.id);
+  dr(e, Number(p.amount), `b9_ta_${p.kind}`, { ref: p.id, note: ch?.name ?? "TA", char: p.char_id });
+  e.db.run("INSERT INTO wallet_tx(id, character_id, direction, kind, amount, note, created_at) VALUES(?,?,?,?,?,?,?)", Ze("tx_"), p.char_id, "from_char", p.kind, p.amount, p.note, now);
+  ypPktMsg(e, p, "received");
+  ypSys(e, conv.id, p.kind === "redpacket" ? `你領取了${ch?.name ?? "TA"}的紅包` : `你已收款 ${p.amount} 元`, { icon: p.kind === "redpacket" ? "rp" : "tf" });
+  return { ok: true, amount: Number(p.amount), balance: mi(e) };
+}
+// 定時（工作排程每一輪、打開錢包時）：過期的紅包／轉帳退回角色；每月薪資入帳；每個月結算角色收入
+function ypSweep(e) {
+  const now = e.now().getTime();
+  for (const p of e.db.all("SELECT * FROM pay_packets WHERE status = 'pending' AND expires_at <= ? LIMIT 20", now)) {
+    e.db.run("UPDATE pay_packets SET status = 'expired', done_at = ? WHERE id = ?", now, p.id);
+    e.db.run("UPDATE characters SET wallet = wallet + ? WHERE id = ?", p.amount, p.char_id);
+    ypPktMsg(e, p, "expired");
+    const ch = zA(e.db, p.char_id);
+    ch && ypSys(e, Rt(e, p.char_id).id, `${ch.name}的${p.kind === "redpacket" ? "紅包" : "轉帳"}超過 24 小時未領取，已退回`, { icon: p.kind === "redpacket" ? "rp" : "tf" });
+  }
+  const pf = e.db.getSetting("pay:profile", null);
+  if (pf && pf.income && pf.income.kind === "salary" && Number(pf.income.amount) > 0) {
+    const m = ypMonth(e), last = e.db.getSetting("pay:salary:last", m), day = Math.min(28, Math.max(1, Number(pf.income.day) || 1));
+    last !== m && e.now().getDate() >= day && (e.db.setSetting("pay:salary:last", m), dr(e, Math.min(1e7, Number(pf.income.amount)), "pay_salary", { cat: "收入" }));
+  }
+}
+// 模擬金融市場：虛構基金、教學示範數據；每日價格是固定種子的隨機漫步（同一天大家看到一樣的數字）。初始模擬資金免費，和錢包、虹幣都不相通。
+const ywPayF = [
+  { id: "neon", name: "新霓科技指數", kind: "虛構市場", base: 1280, vol: 0.022, drift: 4e-4, desc: "追蹤新霓市科技公司的虛構指數，漲跌大。" },
+  { id: "star", name: "星港文化基金", kind: "虛構基金", base: 3.62, vol: 0.013, drift: 3e-4, desc: "投資影視、音樂、遊戲的虛構主題基金。" },
+  { id: "warm", name: "餘溫綜合指數", kind: "教學組合", base: 100, vol: 0.007, drift: 2e-4, desc: "股債平衡的示範組合，波動小。" },
+  { id: "moon", name: "月光儲蓄計畫", kind: "模擬儲蓄", base: 1, vol: 0, drift: 0.025 / 365, desc: "年利率 2.5% 的模擬定存，只漲不跌。" }
+];
+function ypDayIdx(e) { return Math.floor((e.now().getTime() + 288e5) / 864e5) - 20454; }
+function ypPrices(f, n) {
+  const r = eM(`fund:${f.id}`), out = [];
+  let p = f.base;
+  for (let i = 0; i <= n; i++) { const z = (r() + r() + r() - 1.5) * 2; p = Math.max(f.base * 0.2, p * (1 + f.drift + f.vol * z)); out.push(p); }
+  return out;
+}
+function ypMarket(e) {
+  const mk = e.db.getSetting("pay:market", null) ?? { cash: 1e5, start: 1e5, hold: {}, cost: {}, createdAt: e.now().getTime() }, d = Math.max(30, ypDayIdx(e));
+  let total = mk.cash;
+  const funds = ywPayF.map((f) => {
+    const ps = ypPrices(f, d), price = ps[ps.length - 1], prev = ps[ps.length - 2], units = Number(mk.hold[f.id]) || 0, value = units * price;
+    total += value;
+    return { id: f.id, name: f.name, kind: f.kind, desc: f.desc, price: Math.round(price * 1e4) / 1e4, chg: Math.round((price / prev - 1) * 1e4) / 100, hist: ps.slice(-30).map((v) => Math.round(v * 1e4) / 1e4), units: Math.round(units * 1e4) / 1e4, value: ypR(value), cost: ypR(mk.cost[f.id] || 0) };
+  });
+  return { cash: ypR(mk.cash), start: mk.start, total: ypR(total), gain: ypR(total - mk.start), funds, tips: ["分散投資：不要把所有模擬資金放進同一檔。", "波動大的指數，短期可能大漲也可能大跌。", "定存利率低，但不會虧本金。", "這裡的數據全部是虛構的教學示範，不代表任何真實市場。"] };
+}
+function ypTrade(e, o) {
+  const mk = e.db.getSetting("pay:market", null) ?? { cash: 1e5, start: 1e5, hold: {}, cost: {}, createdAt: e.now().getTime() }, f = ywPayF.find((x) => x.id === o.fund);
+  if (!f) return { error: "沒有這檔基金" };
+  const ps = ypPrices(f, Math.max(30, ypDayIdx(e))), price = ps[ps.length - 1], amt = ypR(o.amount);
+  if (!(amt > 0)) return { error: "金額要大於 0" };
+  if (o.side === "buy") {
+    if (amt > mk.cash) return { error: "模擬資金不夠" };
+    mk.cash = ypR(mk.cash - amt), mk.hold[f.id] = (Number(mk.hold[f.id]) || 0) + amt / price, mk.cost[f.id] = ypR((mk.cost[f.id] || 0) + amt);
+  } else {
+    const units = Number(mk.hold[f.id]) || 0, have = units * price;
+    if (amt > have + 0.01) return { error: "持有的不夠賣" };
+    const part = Math.min(1, amt / have);
+    mk.hold[f.id] = units * (1 - part), mk.cost[f.id] = ypR((mk.cost[f.id] || 0) * (1 - part)), mk.cash = ypR(mk.cash + Math.min(amt, have));
+    mk.hold[f.id] < 1e-6 && (delete mk.hold[f.id], delete mk.cost[f.id]);
+  }
+  return e.db.setSetting("pay:market", mk), ypMarket(e);
+}
+function ypTxOut(e, r, names) {
+  return { id: r.id, at: Number(r.at), amount: Number(r.amount), kind: r.kind, title: r.title, cat: r.cat, note: r.note, src: r.src, charId: r.char_id, charName: r.char_id ? names(r.char_id) : null, cardId: r.card_id };
+}
+function ypView(e) {
+  ypSweep(e);
+  const pf = ypProfile(e), m = ypMonth(e), names = (id) => zA(e.db, id)?.name ?? "TA";
+  const [y, mo] = m.split("-").map(Number), t0 = new Date(y, mo - 1, 1).getTime(), t1 = new Date(y, mo, 1).getTime();
+  const rows = e.db.all("SELECT amount, cat FROM pay_tx WHERE at >= ? AND at < ? AND src != 'card' AND kind != 'pay_init'", t0, t1);
+  let inc = 0, out = 0;
+  const by = {};
+  for (const r of rows) r.amount > 0 ? inc += r.amount : (out -= r.amount, by[r.cat] = ypR((by[r.cat] || 0) - r.amount));
+  const cardOut = e.db.get("SELECT COALESCE(SUM(amount),0) s FROM pay_tx WHERE at >= ? AND at < ? AND src = 'card'", t0, t1).s;
+  const chars = En(e.db).slice(0, 60).map((c) => { const p = ypChar(e, c.id); return p ? { id: c.id, name: c.name, avatar: c.avatar, job: p.job, income: Number(p.income), card4: p.card4 } : null; }).filter(Boolean);
+  return {
+    profile: { ...pf, symbol: ywPay.CUR[pf.currency] ?? "¥" }, balance: mi(e), separate: true,
+    month: { key: m, income: ypR(inc), expense: ypR(out), byCat: by, cardSpend: ypR(-cardOut) },
+    tx: e.db.all("SELECT * FROM pay_tx ORDER BY at DESC, rowid DESC LIMIT 80").map((r) => ypTxOut(e, r, names)),
+    cards: e.db.all("SELECT * FROM pay_cards WHERE status NOT IN ('returned','revoked') ORDER BY created_at DESC").map((r) => ypCardRow(e, r)),
+    drafts: e.db.all("SELECT * FROM pay_drafts WHERE status = 'pending' ORDER BY at DESC LIMIT 20").map((r) => ({ id: r.id, at: Number(r.at), amount: Number(r.amount), dir: r.dir, cat: r.cat, title: r.title, charId: r.char_id, charName: r.char_id ? names(r.char_id) : null })),
+    packets: e.db.all("SELECT * FROM pay_packets WHERE status = 'pending' ORDER BY created_at DESC").map((p) => ({ id: p.id, charId: p.char_id, charName: names(p.char_id), kind: p.kind, amount: Number(p.amount), note: p.note, expiresAt: Number(p.expires_at) })),
+    chars, cats: [...ywPay.CATS, ...(e.db.getSetting("pay:cats", []) || [])], types: ywPay.TYPES
+  };
+}
+function ypDraftMsg(e, d, status) {
+  const m = d.msg_id && e.db.get("SELECT content, meta FROM messages WHERE id = ?", d.msg_id);
+  if (!m) return;
+  const meta = st(m.meta, {});
+  meta.action = { ...meta.action ?? {}, status };
+  pa(e, d.msg_id, m.content, meta);
+}
+// AI 角色的錢包工具：只能動自己的帳戶與自己發的卡；你的帳戶只會收到「待你確認」的帳單建議與「待你領取」的紅包。
+function ypTools(e, A, t) {
+  if (t.type !== "direct" || ywBlkOn(e, A)) return [];
+  const rich = ba(e, A.id, "redpacket");   // 給錢、發卡要等關係解鎖「發紅包和轉帳」；記帳建議、看自己的帳戶不用
+  const conv = t, mine = () => e.db.all("SELECT * FROM pay_cards WHERE char_id = ? AND status IN ('offer','active','paused') ORDER BY created_at DESC", A.id).map((r) => ypCardRow(e, r));
+  const money = (n) => `${Math.round(n).toLocaleString("en-US")} 元`;
+  const ALL = [
+    { name: "wallet_get_balance", description: "查你自己的虛擬銀行帳戶：餘額、職業、月收入、你給對方的副卡。要給錢、發卡之前先看看自己有多少錢。", schema: { type: "object", properties: {} }, run: async () => {
+      const p = ypChar(e, A.id), cs = mine();
+      return { content: `你的帳戶餘額 ${money(p.balance)}；職業 ${p.job}，月收入 ${money(p.income)}。` + (cs.length ? `你給對方的卡：${cs.map((c) => `${c.name}（${c.status === "offer" ? "對方還沒收下" : c.status === "paused" ? "已暫停" : "使用中"}，額度 ${money(c.limit)}，剩 ${money(c.left)}）`).join("；")}` : "你還沒給對方卡。"), chip: "看了自己的帳戶" };
+    } },
+    { name: "wallet_send_transfer", description: "真的轉帳給對方（從你自己的帳戶扣，對方要點收款；24 小時沒收會退回給你）。想給對方錢時一定要用這個工具，不要只在文字裡說「我轉給你了」。", schema: { type: "object", properties: { amount: { type: "number" }, note: { type: "string" } }, required: ["amount"] }, run: async (n) => {
+      const m = ypCharSend(e, conv, A, "transfer", n.amount, n.note);
+      return m ? { content: `已轉帳，等對方收款`, chip: "轉帳給你" } : { content: "你的帳戶餘額不夠", isError: true, chip: "轉帳沒成功：餘額不夠" };
+    } },
+    { name: "wallet_send_red_packet", description: "真的發紅包給對方（從你自己的帳戶扣，對方要點開領取；24 小時沒領會退回給你）。節日、生日、想哄對方時可以用；不要只在文字裡說發了紅包。", schema: { type: "object", properties: { amount: { type: "number" }, note: { type: "string", description: "祝福語" } }, required: ["amount"] }, run: async (n) => {
+      const m = ypCharSend(e, conv, A, "redpacket", n.amount, n.note);
+      return m ? { content: "已發紅包，等對方領取", chip: "發了紅包" } : { content: "你的帳戶餘額不夠", isError: true, chip: "紅包沒發成：餘額不夠" };
+    } },
+    { name: "wallet_issue_card", description: `把你的虛擬銀行副卡授權給對方，對方可以用你的錢在虛擬生活裡消費（對方可以收下或退還）。type：${Object.entries(ywPay.TYPES).map(([k, v]) => `${k}=${v}`).join("、")}；limit：每月額度（limit 卡可以用 period=day 改成每日；gift 禮品卡是一次性的固定金額，會先從你帳戶扣）。額度要和你的收入相稱。`, schema: { type: "object", properties: { type: { type: "string" }, limit: { type: "number" }, period: { type: "string" }, name: { type: "string", description: "卡片名稱，可以不填" }, note: { type: "string", description: "給對方的一句話" } } }, run: async (n) => {
+      const r = ypIssue(e, A, conv, n);
+      return r.error ? { content: r.error, isError: true, chip: "發卡沒成功" } : { content: `已把「${r.card.name}」（額度 ${money(r.card.limit)}）給對方，等對方收下`, chip: `給了你一張${r.card.typeName}` };
+    } },
+    { name: "wallet_revoke_card", description: "撤銷你給對方的副卡授權（吵架冷靜、不想再讓對方用時）。不指定就撤銷最新那張。", schema: { type: "object", properties: { card4: { type: "string", description: "卡號末四碼，可以不填" } } }, run: async (n) => {
+      const c = mine().find((x) => !n.card4 || x.card4 === String(n.card4));
+      if (!c) return { content: "你沒有給對方使用中的卡", isError: true };
+      e.db.run("UPDATE pay_cards SET status = 'revoked', updated_at = ? WHERE id = ?", e.now().getTime(), c.id), ypCardMsg(e, c.id);
+      return ypSys(e, conv.id, `${A.name}撤銷了「${c.name}」的授權`), { content: "已撤銷", chip: "撤銷了副卡" };
+    } },
+    { name: "wallet_set_card_limit", description: "調整你給對方的副卡：limit 新額度；paused=true 暫停、false 恢復。", schema: { type: "object", properties: { limit: { type: "number" }, paused: { type: "boolean" }, card4: { type: "string" } } }, run: async (n) => {
+      const c = mine().find((x) => x.type !== "gift" && (!n.card4 || x.card4 === String(n.card4)));
+      if (!c) return { content: "你沒有可以調整的卡", isError: true };
+      const p = ypChar(e, A.id), now = e.now().getTime(), out = [];
+      if (Number(n.limit) > 0) { const l = Math.min(Math.max(3e3, Number(p.income) * 3), Math.round(Number(n.limit))); e.db.run("UPDATE pay_cards SET lim = ?, updated_at = ? WHERE id = ?", l, now, c.id), out.push(`額度改成 ${money(l)}`); }
+      if (typeof n.paused == "boolean" && c.status !== "offer") e.db.run("UPDATE pay_cards SET status = ?, updated_at = ? WHERE id = ?", n.paused ? "paused" : "active", now, c.id), out.push(n.paused ? "暫停" : "恢復使用");
+      if (!out.length) return { content: "沒有要改的", isError: true };
+      return ypCardMsg(e, c.id), ypSys(e, conv.id, `${A.name}把「${c.name}」${out.join("、")}`), { content: "已調整：" + out.join("、"), chip: "調整了副卡" };
+    } },
+    { name: "wallet_get_transactions", description: "看對方用你的副卡買了什麼（只看得到你自己的卡）。", schema: { type: "object", properties: {} }, run: async () => {
+      const rows = e.db.all("SELECT * FROM pay_tx WHERE src = 'card' AND char_id = ? ORDER BY at DESC LIMIT 15", A.id);
+      return { content: rows.length ? rows.map((r) => `${new Date(r.at).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} ${r.title}（${r.cat}）${money(-r.amount)}`).join("\n") : "對方還沒用你的卡買過東西", chip: "看了副卡的消費紀錄" };
+    } },
+    { name: "wallet_add_expense", description: "記一筆你自己的生活花費（從你自己的帳戶扣），例如請客、買禮物、付房租。", schema: { type: "object", properties: { amount: { type: "number" }, title: { type: "string" } }, required: ["amount", "title"] }, run: async (n) => {
+      const p = ypChar(e, A.id), v = Math.round(Number(n.amount) || 0);
+      if (!(v > 0) || v > p.balance) return { content: "金額不對或餘額不夠", isError: true };
+      return e.db.run("UPDATE characters SET wallet = wallet - ? WHERE id = ?", v, A.id), { content: `已記下，帳戶剩 ${money(p.balance - v)}`, chip: `花了 ${v} 元：${String(n.title).slice(0, 12)}` };
+    } },
+    { name: "wallet_add_income", description: "記一筆你自己的額外收入（獎金、接案、兼職），會進你的帳戶。一個月的額外收入有上限，要符合你的職業。", schema: { type: "object", properties: { amount: { type: "number" }, title: { type: "string" } }, required: ["amount", "title"] }, run: async (n) => {
+      const p = ypChar(e, A.id), m = ypMonth(e), used = p.extra_month === m ? Number(p.extra) : 0, cap = Math.max(500, Number(p.income) * 0.5), v = Math.min(Math.round(Number(n.amount) || 0), Math.floor(cap - used));
+      if (!(v > 0)) return { content: "這個月的額外收入已經到上限了", isError: true };
+      return e.db.run("UPDATE characters SET wallet = wallet + ? WHERE id = ?", v, A.id), e.db.run("UPDATE pay_char SET extra = ?, extra_month = ? WHERE char_id = ?", used + v, m, A.id), { content: `已入帳 ${money(v)}`, chip: `收入 ${v} 元：${String(n.title).slice(0, 12)}` };
+    } },
+    { name: "wallet_suggest_bill", description: "對方在聊天裡提到花了錢或收了錢（例如「今天早餐 35 元」）時，幫對方產生一張待確認的記帳單（對方按確認才會記）。dir：out 支出、in 收入；cat：" + ywPay.CATS.join("、") + "。", schema: { type: "object", properties: { amount: { type: "number" }, title: { type: "string" }, cat: { type: "string" }, dir: { type: "string" } }, required: ["amount", "title"] }, run: async (n) => {
+      const v = ypR(n.amount);
+      if (!(v > 0) || v > 1e7) return { content: "金額不對", isError: true };
+      const id = Ze("draft_"), now = e.now().getTime(), dir = n.dir === "in" ? "in" : "out", cat = ypCat(n.cat || (dir === "in" ? "收入" : ypGuess("", n.title))), title = String(n.title).slice(0, 30);
+      const msg = Et(e, { conversationId: conv.id, sender: A.id, kind: "action", content: `［記帳建議］${title} ${v} 元`, meta: { action: { type: "bill", draftId: id, amount: v, dir, cat, title, status: "pending" } } });
+      e.db.run("INSERT INTO pay_drafts(id, at, amount, dir, cat, title, char_id, msg_id, status) VALUES(?,?,?,?,?,?,?,?,'pending')", id, now, v, dir, cat, title, A.id, msg.id);
+      return { content: "已產生記帳單，等對方確認", chip: "幫你記了一筆帳" };
+    } },
+    { name: "wallet_get_budget", description: "看對方這個月的收支總額（只有總數，看不到明細）。", schema: { type: "object", properties: {} }, run: async () => {
+      const v = ypView(e);
+      return { content: `對方這個月收入 ${money(v.month.income)}、支出 ${money(v.month.expense)}，錢包餘額 ${money(v.balance)}。`, chip: "看了你這個月的收支" };
+    } }
+  ];
+  const FREE = ["wallet_get_balance", "wallet_suggest_bill", "wallet_add_expense", "wallet_add_income", "wallet_get_transactions", "wallet_revoke_card"];
+  return rich ? ALL : ALL.filter((x) => FREE.includes(x.name));
+}
+
 function ywTouchCtx(v) {
   if (typeof v != "string") return "";
   let t = v.replace(/[\r\n\t]+/g, " ").trim();
@@ -35093,6 +35397,7 @@ class GxA {
     this.busy = true;
     let A = 0;
     try {
+      try { ypSweep(this.ctx); } catch (x) { console.error("[pay sweep]", x); }   // WARMTH PAY：過期紅包退回、薪資入帳
       const t = this.ctx.now().getTime(), i = this.ctx.db.all("SELECT * FROM jobs WHERE status = 'pending' AND run_at <= ? ORDER BY run_at LIMIT 8", t);
       for (const n of i) {
         if (n.character_id && I7(n.type) && yr(this.ctx.db, n.character_id)) {
@@ -38856,6 +39161,103 @@ function zUA(e) {
   }), i.get("/api/life/wallet", (c) => c.json(Pw(A))), i.get("/api/wallet/paid", (c) => c.json(Zf(A))), i.get("/api/wallet/paid/check", (c) => {
     const E = c.req.query("amountJiao");
     return c.json(teA(A, c.req.query("use") ?? "", E === void 0 ? void 0 : Number(E)));
+  }), i.get("/api/pay", (c) => c.json(ypView(A))), i.get("/api/pay/tx", (c) => {
+    // 記帳的月份檢視：這個月每一筆（含副卡消費），最多 1,000 筆
+    const m = /^\d{4}-\d{2}$/.test(c.req.query("month") ?? "") ? c.req.query("month") : ypMonth(A), [y, mo] = m.split("-").map(Number), names = (id) => zA(A.db, id)?.name ?? "TA";
+    return c.json({ month: m, tx: A.db.all("SELECT * FROM pay_tx WHERE at >= ? AND at < ? ORDER BY at DESC, rowid DESC LIMIT 1000", new Date(y, mo - 1, 1).getTime(), new Date(y, mo, 1).getTime()).map((r) => ypTxOut(A, r, names)) });
+  }), i.put("/api/pay/profile", async (c) => {
+    // WARMTH PAY 身分錢包設定：持有人、職業、收入、幣別、銀行、卡面；初始資產只能在第一次設定時改
+    const E = await c.req.json().catch(() => null) ?? {}, pf = ypProfile(A), nx = { ...pf };
+    typeof E.holder == "string" && (nx.holder = E.holder.trim().slice(0, 24));
+    typeof E.job == "string" && (nx.job = E.job.trim().slice(0, 16));
+    ywPay.CUR[E.currency] && (nx.currency = E.currency);
+    typeof E.bank == "string" && E.bank.trim() && (nx.bank = E.bank.trim().slice(0, 24));
+    E.face && (nx.face = ypFace(E.face));
+    E.income && typeof E.income == "object" && (nx.income = { kind: ["salary", "irregular", "none"].includes(E.income.kind) ? E.income.kind : "salary", amount: Math.max(0, Math.min(1e7, Math.round(Number(E.income.amount) || 0))), day: Math.max(1, Math.min(28, Math.round(Number(E.income.day) || 1))) });
+    if (!pf.setup && Number.isFinite(Number(E.initBalance)) && Number(E.initBalance) >= 0) { const v = Math.min(1e8, ypR(E.initBalance)), d = v - mi(A); d && dr(A, d, "pay_init", { cat: "收入" }); }
+    E.setup && (nx.setup = true);
+    return A.db.setSetting("pay:profile", nx), c.json(ypView(A));
+  }), i.post("/api/pay/tx", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, v = ypR(E.amount), out = E.dir !== "in";
+    if (!(v > 0) || v > 1e8) return c.json({ error: "金額要大於 0" }, 400);
+    if (out && v > mi(A)) return c.json({ error: "錢包餘額不夠" }, 400);
+    return dr(A, out ? -v : v, "pay_manual", { title: String(E.title ?? "").trim() || (out ? "支出" : "收入"), cat: E.cat, memo: E.note, src: "manual" }), c.json(ypView(A));
+  }), i.put("/api/pay/tx/:id", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, r = A.db.get("SELECT * FROM pay_tx WHERE id = ?", c.req.param("id"));
+    if (!r) return c.json({ error: "找不到這筆帳" }, 404);
+    return A.db.run("UPDATE pay_tx SET title = ?, cat = ?, note = ? WHERE id = ?", String(E.title ?? r.title).slice(0, 40), ypCat(E.cat ?? r.cat), String(E.note ?? r.note).slice(0, 200), r.id), c.json(ypView(A));
+  }), i.delete("/api/pay/tx/:id", (c) => {
+    const r = A.db.get("SELECT * FROM pay_tx WHERE id = ?", c.req.param("id"));
+    if (!r) return c.json({ error: "找不到這筆帳" }, 404);
+    if (r.src !== "manual") return c.json({ error: "只有自己記的帳可以刪；聊天、紅包、副卡的紀錄會保留" }, 400);
+    if (r.amount > 0 && mi(A) < r.amount) return c.json({ error: "餘額不夠，刪掉這筆收入會變成負數" }, 400);
+    return dr(A, -r.amount, "pay_undo", { nolog: true }), A.db.run("DELETE FROM pay_tx WHERE id = ?", r.id), c.json(ypView(A));
+  }), i.post("/api/pay/cats", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, n = ypCat(E.name), l = A.db.getSetting("pay:cats", []) || [];
+    return !ywPay.CATS.includes(n) && !l.includes(n) && l.length < 12 && A.db.setSetting("pay:cats", [...l, n]), c.json(ypView(A));
+  }), i.post("/api/pay/spend", async (c) => {
+    // 虛擬生活消費：用自己的錢包，或用角色授權的副卡（從角色帳戶扣、計入副卡額度）
+    const E = await c.req.json().catch(() => null) ?? {}, v = ypR(E.amount), title = String(E.title ?? "").trim().slice(0, 30) || "消費", cat = ypCat(E.cat);
+    if (!(v > 0) || v > 1e8) return c.json({ error: "金額要大於 0" }, 400);
+    if (!E.cardId) {
+      if (v > mi(A)) return c.json({ error: "錢包餘額不夠" }, 400);
+      return dr(A, -v, "pay_spend", { title, cat, src: "manual" }), c.json(ypView(A));
+    }
+    const r = A.db.get("SELECT * FROM pay_cards WHERE id = ?", E.cardId);
+    if (!r) return c.json({ error: "找不到這張卡" }, 404);
+    const cd = ypCardRow(A, r);
+    if (cd.status !== "active") return c.json({ error: cd.status === "paused" ? `${cd.charName}暫停了這張卡` : cd.status === "offer" ? "先把卡收進卡包" : "這張卡不能用了" }, 400);
+    if (r.type === "shop" && cat !== "購物") return c.json({ error: "購物專用卡只能用在購物" }, 400);
+    if (r.type === "travel" && !["旅行", "交通"].includes(cat)) return c.json({ error: "旅行卡只能用在旅行和交通" }, 400);
+    if (v > cd.left) return c.json({ error: `超過這張卡的${cd.period === "day" ? "今日" : cd.period === "once" ? "" : "本月"}可用額度（剩 ${cd.left}）` }, 400);
+    const pc = ypChar(A, r.char_id);
+    if (r.type !== "gift" && v > pc.balance) return c.json({ error: `${cd.charName}的帳戶餘額不夠` }, 400);
+    const now = A.now().getTime();
+    A.db.tx(() => {
+      r.type !== "gift" && A.db.run("UPDATE characters SET wallet = wallet - ? WHERE id = ?", v, r.char_id);
+      A.db.run("UPDATE pay_cards SET used = used + ?, updated_at = ? WHERE id = ?", v, now, r.id);
+      A.db.run("INSERT INTO pay_tx(id, at, amount, kind, title, cat, note, char_id, card_id, src, meta) VALUES(?,?,?,?,?,?,?,?,?,'card','{}')", Ze("ptx_"), now, -v, "pay_card", title, cat, `${cd.name}支付`, r.char_id, r.id);
+      A.db.run("INSERT INTO wallet_tx(id, character_id, direction, kind, amount, note, created_at) VALUES(?,?,?,?,?,?,?)", Ze("tx_"), r.char_id, "spend", "card", Math.round(v), title, now);
+    });
+    return ypCardMsg(A, r.id), c.json(ypView(A));
+  }), i.post("/api/pay/cards/:id/:act", async (c) => {
+    // 你這邊：收下（offer→active）、退還或解除授權（→returned）。暫停、額度只有發卡的角色能改。
+    const r = A.db.get("SELECT * FROM pay_cards WHERE id = ?", c.req.param("id")), act = c.req.param("act");
+    if (!r) return c.json({ error: "找不到這張卡" }, 404);
+    const ch = zA(A.db, r.char_id), now = A.now().getTime(), conv = Rt(A, r.char_id), nm = ch?.name ?? "TA";
+    if (act === "accept") {
+      if (r.status !== "offer") return c.json({ error: "這張卡已經處理過了" }, 400);
+      A.db.run("UPDATE pay_cards SET status = 'active', updated_at = ? WHERE id = ?", now, r.id), ypSys(A, conv.id, `你收下了${nm}的「${ypCardRow(A, r).name}」`);
+    } else if (act === "return") {
+      if (!["offer", "active", "paused"].includes(r.status)) return c.json({ error: "這張卡已經不能用了" }, 400);
+      A.db.run("UPDATE pay_cards SET status = 'returned', updated_at = ? WHERE id = ?", now, r.id);
+      r.type === "gift" && A.db.run("UPDATE characters SET wallet = wallet + ? WHERE id = ?", Math.max(0, Number(r.lim) - Number(r.used)), r.char_id);
+      ypSys(A, conv.id, r.status === "offer" ? `你退還了${nm}的卡片` : `你解除了「${ypCardRow(A, r).name}」的授權`);
+    } else return c.json({ error: "不支援的操作" }, 400);
+    return ypCardMsg(A, r.id), A.bus.publish({ type: "refresh", scope: "characters" }), c.json(ypView(A));
+  }), i.post("/api/pay/packets/claim", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, p = E.id ? A.db.get("SELECT * FROM pay_packets WHERE id = ?", E.id) : A.db.get("SELECT * FROM pay_packets WHERE msg_id = ?", E.messageId ?? "");
+    if (!p) return c.json({ error: "找不到這個紅包", legacy: true }, 404);
+    const r = ypClaim(A, p);
+    return r.error ? c.json(r, 409) : c.json(r);
+  }), i.post("/api/pay/drafts/:id/:act", async (c) => {
+    const d = A.db.get("SELECT * FROM pay_drafts WHERE id = ?", c.req.param("id")), ok = c.req.param("act") === "ok";
+    if (!d || d.status !== "pending") return c.json({ error: "這張帳單已經處理過了" }, 400);
+    if (ok) {
+      if (d.dir === "out" && d.amount > mi(A)) return c.json({ error: "錢包餘額不夠" }, 400);
+      dr(A, d.dir === "out" ? -d.amount : d.amount, "pay_bill", { title: d.title, cat: d.cat, src: "manual", char: d.char_id });
+    }
+    return A.db.run("UPDATE pay_drafts SET status = ? WHERE id = ?", ok ? "ok" : "no", d.id), ypDraftMsg(A, d, ok ? "ok" : "no"), c.json(ypView(A));
+  }), i.put("/api/pay/chars/:id", async (c) => {
+    // 自訂角色的職業與月收入（例如幻想世界角色）
+    const E = await c.req.json().catch(() => null) ?? {}, p = ypChar(A, c.req.param("id"));
+    if (!p) return c.json({ error: "找不到角色" }, 404);
+    return A.db.run("UPDATE pay_char SET job = ?, income = ? WHERE char_id = ?", String(E.job ?? p.job).trim().slice(0, 16) || p.job, Math.max(0, Math.min(1e7, Math.round(Number(E.income ?? p.income) || 0))), p.char_id), c.json(ypView(A));
+  }), i.get("/api/pay/market", (c) => c.json(ypMarket(A))), i.post("/api/pay/market/trade", async (c) => {
+    const r = ypTrade(A, await c.req.json().catch(() => null) ?? {});
+    return r.error ? c.json(r, 400) : c.json(r);
+  }), i.post("/api/pay/market/reset", (c) => {
+    return A.db.setSetting("pay:market", null), c.json(ypMarket(A));
   }), i.post("/api/life/wallet/transfer", async (c) => {
     const E = await c.req.json().catch(() => ({ characterId: "", amount: 0, note: "" }));
     if (!E?.characterId || !zA(A.db, E.characterId)) return c.json({ error: "找不到角色" }, 404);

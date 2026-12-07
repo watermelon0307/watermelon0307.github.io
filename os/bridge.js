@@ -401,7 +401,7 @@
     return b.bottom > rr.bottom - (rr.height * 0.16);
   }
   function go(target, from) {
-    var href = /\.html(\?|#|$)/.test(target) ? target : target + '.dc.html';
+    var href = /\.html(\?|#|$)/.test(target) ? target : target + (PLAIN_PG && PLAIN_PG[target] ? '.html' : '.dc.html');
     var url = pageURL(href);
     if (host && host.nav && url) {
       host.nav(url, { from: from ? topRect(from) : null });
@@ -426,8 +426,8 @@
 
   // ---------- 疊一層：在這個畫面裡面打開另一個畫面（聊天裡的朋友圈、錢包），不用跳出 App；返回就收起來 ----------
   // （錢包 2026-12 起不在主畫面，住在聊天的「我」分頁裡；預熱只載第一個，也就是朋友圈）
-  var NESTABLE = { Main: ['Moments', 'Wallet'], Studio: ['IconStudio', 'Keyboard'] }, PREWARM = { Main: 1 }, nest = null;
-  var PLAIN_PG = { IconStudio: 1, Anima: 1, AI: 1, Abyss: 1, Frames: 1, Pet: 1, NeonEntry: 1, Gashapon: 1, OST: 1, Create: 1, Camera: 1, Favorites: 1, Read: 1 };   // 不是 .dc.html 的畫面
+  var NESTABLE = { Main: ['Moments', 'Wallet', 'Pay'], Studio: ['IconStudio', 'Keyboard'] }, PREWARM = { Main: 1 }, nest = null;
+  var PLAIN_PG = { IconStudio: 1, Anima: 1, AI: 1, Abyss: 1, Frames: 1, Pet: 1, NeonEntry: 1, Gashapon: 1, OST: 1, Create: 1, Camera: 1, Favorites: 1, Read: 1, Pay: 1 };   // 不是 .dc.html 的畫面
   function canNest(pg) { return !!(host && !NEST && NESTABLE[PAGE] && NESTABLE[PAGE].indexOf(pg) >= 0); }
   function nestCSS() {
     if (document.getElementById('wos-nest-css')) return;

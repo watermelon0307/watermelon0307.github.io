@@ -48,6 +48,35 @@
     function setSubsHidden(ch, on) { if (!ch) return; var o = hidMap(); if (on) o[ch.id] = 1; else delete o[ch.id]; try { localStorage.setItem(SUBK, JSON.stringify(o)); } catch (e) { /* 存不了就只在這次有效 */ } }
     var subBusy = {}, subWake = 0;
 
+    // ---------- WARMTH PAY：聊天裡的卡片訊息（角色給的副卡、記帳建議）----------
+    // 卡面和 os/pay.css 的 .pf-* 同一組顏色；按鈕直接打後端，後端改了訊息的狀態會推 message_update 回來重畫。
+    var PF = { minimal: ['linear-gradient(135deg,#FFFFFF,#EEF1F5 70%,#E2E7EE)', '#2B3440'], sakura: ['linear-gradient(135deg,#FFF2F4,#F9C9D6 55%,#FBE3D4)', '#8A4A5E'], black: ['linear-gradient(135deg,#2B2925,#111 55%,#3A3326)', '#E6CE97'],
+      aqua: ['linear-gradient(135deg,#E9FAFF,#A8DCF0 55%,#D8F3FF)', '#2D6A84'], matcha: ['linear-gradient(135deg,#EEF5E2,#A9C58A 60%,#DCE9C8)', '#3F5A2C'], lunar: ['linear-gradient(135deg,#F2ECFA,#BBA6E2 58%,#E6DCF6)', '#4F3D7A'],
+      teddy: ['linear-gradient(135deg,#F8EEE2,#D4B08C 60%,#EEDCC6)', '#6B4A2E'], galaxy: ['linear-gradient(135deg,#1B1F4B,#4E3A92 55%,#0E1230)', '#F2EEFF'] };
+    function yen(n) { return '¥ ' + (Math.round((+n || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function openPay(tab) { try { sessionStorage.setItem('warmth.pay.tab', tab); } catch (e) { /* 略過 */ } if (W.openNested) W.openNested('Pay'); else W.go('Pay.html'); }
+    var payBusy = {};
+    function payDo(path, okMsg) {
+      if (payBusy[path]) return; payBusy[path] = 1;
+      W.api(path, { method: 'POST', body: {} }).then(function () { flash(okMsg); }).catch(function (e) { flash(e && e.message ? e.message : '沒有成功'); }).then(function () { delete payBusy[path]; if (inst.__live && inst.__live.reload) try { inst.__live.reload(); } catch (er) { /* 略過 */ } });
+    }
+    function payCard(a, ch) {
+      var nm = (ch && ch.name) || 'TA';
+      if (a.type === 'bill') {
+        var pend = a.status === 'pending' || !a.status;
+        return { pcOn: true, pcAR: 'auto', pcBg: 'linear-gradient(135deg,#FBF7EE,#F1E8D6)', pcInk: '#4A3F2C', pcBank: '記帳建議', pcName: String(a.title || ''), pcLabel: String(a.cat || '其他') + (a.dir === 'in' ? '・收入' : '・支出'),
+          pcAmt: (a.dir === 'in' ? '+' : '−') + yen(a.amount), pcNo: '', pcWho: nm + ' 幫你記的', pcAria: '打開記帳', pcGo: function () { openPay('wallet'); },
+          pcBtn: pend, pcNT: '忽略', pcYT: '確認記帳', pcN: function () { payDo('/api/pay/drafts/' + encodeURIComponent(a.draftId) + '/no', '忽略了'); }, pcY: function () { payDo('/api/pay/drafts/' + encodeURIComponent(a.draftId) + '/ok', '記進錢包了'); },
+          pcFoot: pend ? '確認後才會記進你的錢包' : a.status === 'ok' ? '已記帳' : '已忽略' };
+      }
+      var f = PF[(a.face && a.face.preset) || 'aqua'] || PF.aqua, st = a.status || 'offer';
+      return { pcOn: true, pcAR: '1.586', pcBg: f[0], pcInk: f[1], pcBank: (a.face && a.face.preset === 'black') ? 'WARMTH PRIVATE BANK' : 'PRIVATE BANKING', pcName: String(a.name || nm + '的副卡'),
+        pcLabel: a.period === 'once' ? '禮品卡金額' : a.period === 'day' ? '每日授權額度' : '授權消費額度', pcAmt: yen(a.limit), pcNo: '•••• ' + String(a.card4 || ''), pcWho: nm.toUpperCase().slice(0, 12),
+        pcAria: '打開卡包看' + String(a.name || '這張卡'), pcGo: function () { openPay('cards'); },
+        pcBtn: st === 'offer', pcNT: '退還卡片', pcYT: '收入卡包', pcN: function () { payDo('/api/pay/cards/' + encodeURIComponent(a.cardId) + '/return', '退還給' + nm + '了'); }, pcY: function () { payDo('/api/pay/cards/' + encodeURIComponent(a.cardId) + '/accept', '收進卡包了'); },
+        pcFoot: st === 'offer' ? (a.note ? '「' + a.note + '」・' : '') + '此卡僅限虛擬生活消費' : st === 'active' ? '已收入卡包・可以在錢包裡用這張卡消費' : st === 'paused' ? nm + '暫停了這張卡' : st === 'revoked' ? nm + '撤銷了授權' : '已退還' };
+    }
+
     // ---------- 畫面資料：引用帶伺服器 id、泡泡下方的小字 ----------
     var prevVals = inst.renderVals;
     inst.renderVals = function () {
@@ -74,6 +103,7 @@
           if (!vm.xid) vm.xid = String(m.id);
           // TA 把你拉黑：系統那一行後面的「傳送朋友驗證」（拉黑已經解除就不顯示）
           vm.vfOn = !!(m.verify && blockedMe(chNow)); vm.vf = vm.vfOn ? function () { inst.__verify(who); } : null;
+          if (m.pay) Object.assign(vm, payCard(m.pay, chNow));   // WARMTH PAY：角色給的卡、記帳建議
           // 中文字幕：泡泡裡第二行；補翻譯中是三個點；失敗了泡泡下方可以點一下重試
           var plain = m.from === 'npc' && !m.type && !m.card && !m.pic && !m.voice && !!String(m.text || '').trim();
           vm.xSub = m.sub || ''; vm.xSubOn = false; vm.xSubErr = false; vm.xSubV = false; vm.xSubCls = '';

@@ -67,6 +67,8 @@
     momentsSub: ['看看 TA 們今天在做什麼', '看看 TA 们今天在做什么', 'みんなの今日をのぞく', '오늘 다들 뭐 하는지 보기', 'See what everyone is up to'],
     letters: ['信箱', '信箱', '手紙', '편지함', 'Letters'],
     photos: ['相簿', '相册', 'アルバム', '앨범', 'Photos'],
+    pay: ['錢包', '钱包', 'ウォレット', '지갑', 'Wallet'],
+    paySub: ['WARMTH PAY・身分帳戶、角色給的卡', 'WARMTH PAY・身份账户、角色给的卡', 'WARMTH PAY・キャラからのカード', 'WARMTH PAY・캐릭터가 준 카드', 'WARMTH PAY · cards from characters'],
     wallet: ['充值中心', '充值中心', 'チャージ', '충전 센터', 'Top up'],
     stickers: ['表情', '表情', 'スタンプ', '이모티콘', 'Stickers'],
     roomLook: ['聊天室外觀', '聊天室外观', 'トークルームの見た目', '채팅방 꾸미기', 'Chat room look'],
@@ -287,7 +289,7 @@
         ? '<span class="cs-stin"><input id="wx-st" maxlength="24" value="' + esc(me.status) + '" placeholder="' + esc(t('statusPh')) + '" aria-label="' + esc(t('yourNote')) + '"><button type="button" data-wx="st-save">' + esc(me.status ? t('save') : t('done')) + '</button></span>'
         : '<button type="button" class="cs-stat" data-wx="st-edit">' + (me.status ? esc(me.status) : esc(t('status'))) + '</button>';
       return head('me') + '<div class="cs-prof">' + av(me.name, me.av, 'cs-av-xl') + '<div class="cs-pn"><b>' + esc(me.name) + '</b>' + (sid ? '<small>' + esc(sid) + '</small>' : '') + stat + '</div></div>' +
-        '<div class="cs-group cs-fn cs-apps">' + fn('go', 'Wallet', I.wallet, t('wallet'), '') + fn('go', 'Photos', I.photo, t('photos'), '') + fn('go', 'Moments', I.moments, t('moments'), '') + '</div>' +
+        '<div class="cs-group cs-fn cs-apps">' + fn('go', 'Pay', I.wallet, t('pay'), t('paySub')) + fn('go', 'Wallet', I.wallet, t('wallet'), '') + fn('go', 'Photos', I.photo, t('photos'), '') + fn('go', 'Moments', I.moments, t('moments'), '') + '</div>' +
         '<div class="cs-group cs-fn">' + fn('go', 'Create.html', I.addc, t('newChar'), '') + fn('stickers', '', I.smile, t('stickers'), '') + fn('look', '', I.brush, t('roomLook'), '') + fn('themes', '', I.all, t('uiPick'), '') + '</div>' +
         '<div class="cs-group cs-fn">' + fn('go', 'Me', I.me, t('profile'), '') + fn('go', 'Studio', I.studio, t('studio'), '') + fn('go', 'Frames.html', I.star, t('frames'), '') + fn('go', 'Settings', I.gear, t('settings'), '') + '</div>';
     }
