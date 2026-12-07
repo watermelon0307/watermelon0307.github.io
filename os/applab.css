@@ -85,6 +85,7 @@
 .al-li-a button { min-height: 34px; padding: 0 12px; border-radius: 17px; font-size: 12.5px; font-weight: 600; background: var(--wk-surface-2); }
 .al-li-a button.on { background: var(--wk-acc-soft); color: var(--wk-sel-ink, var(--wk-ink)); }
 .al-li-a button.bad { color: var(--wk-bad, #C2405A); }
+.al-mklink { color: var(--wk-acc, #6F8FD8); text-decoration: underline; text-underline-offset: 2px; }
 .al-empty { padding: 40px 10px; text-align: center; color: var(--wk-ink-3); font-size: 13px; }
 
 /* 執行頁 */

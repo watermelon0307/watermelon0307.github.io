@@ -151,6 +151,7 @@
     toast(m.home ? '已從主畫面拿掉「' + m.name + '」' : '已放到主畫面：回主畫面最後一頁就看得到「' + m.name + '」');
     drawIdent(); drawList();
   }
+  function go(p) { try { if (W.go) W.go(p); else location.href = p; } catch (e) { location.href = p; } }
   function openApp(id) { try { if (W.go) W.go('MyApp.html#' + id); else location.href = 'MyApp.html#' + id; } catch (e) { location.href = 'MyApp.html#' + id; } }
   function download(name, text) {
     try {
@@ -165,7 +166,7 @@
     if (!a.length) { el.innerHTML = '<li class="al-empty">還沒有存任何 App。到「做一個」描述你想要的小 App 吧。</li>'; return; }
     el.innerHTML = a.map(function (m) {
       return '<li class="al-li" data-id="' + esc(m.id) + '"><div class="al-li-h"><span class="al-li-ic" style="background-image:url(' + m.icon + ')"></span><span class="al-li-t"><b>' + esc(m.name) + '</b><small>第 ' + (m.ver || 1) + ' 版 · ' + ago(m.at) + (m.home ? ' · 在主畫面' : '') + '</small></span></div>' +
-        '<div class="al-li-a"><button type="button" data-a="open">打開</button><button type="button" data-a="edit">修改</button><button type="button" data-a="home" class="' + (m.home ? 'on' : '') + '" aria-pressed="' + !!m.home + '">' + (m.home ? '在主畫面' : '放到主畫面') + '</button><button type="button" data-a="exp">匯出</button><button type="button" data-a="del" class="bad">刪除</button></div></li>';
+        '<div class="al-li-a"><button type="button" data-a="open">打開</button><button type="button" data-a="edit">修改</button><button type="button" data-a="home" class="' + (m.home ? 'on' : '') + '" aria-pressed="' + !!m.home + '">' + (m.home ? '在主畫面' : '放到主畫面') + '</button><button type="button" data-a="exp">匯出</button><button type="button" data-a="mk">上傳到市場</button><button type="button" data-a="del" class="bad">刪除</button></div></li>';
     }).join('');
   }
   var delArm = '';
@@ -175,6 +176,7 @@
     if (!app) { drawList(); return; }
     if (a === 'open') openApp(id);
     else if (a === 'home') toggleHome(id);
+    else if (a === 'mk') go('Market.html#upload=app:' + id);   // 應用市場的上傳面板會把這個 App 帶進去（os/market.js 的 fromHash）
     else if (a === 'exp') { download((app.name || 'app').replace(/[\\/:*?"<>|\s]+/g, '-') + '.warmth-app.json', A.exportText(id)); toast('已匯出 App 檔'); }
     else if (a === 'edit') { D = { id: id, name: app.name, emoji: app.emoji, color: app.color, html: app.html, q: app.q || '', prev: (app.hist || []).map(function (h) { return h.html; }), src: 'ai' }; saveDraft(); tab('make'); showDraft(true); }
     else if (a === 'del') {
@@ -191,6 +193,7 @@
     if (v === 'mine') drawList();
     $('al-scroll').scrollTop = 0;
   }
+  $('al-mine').addEventListener('click', function (e) { if (e.target.closest('[data-go-market]')) { e.preventDefault(); go('Market.html'); } });
   $('al-tab').addEventListener('click', function (e) { var b = e.target.closest('button[data-v]'); if (b) tab(b.dataset.v); });
 
   // ---------- 事件 ----------

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="frame-src 'none'; child-src 'none'"><!-- 試玩的小 App 不能把自己導到外面的網址（沙盒 iframe 是 srcdoc，不受影響） -->
+<title>應用市場</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Market"></script>
+<link rel="stylesheet" href="market.css?v=20261230a">
+</head>
+<body>
+<!-- 應用市場（os/Market.html）：App、主題、狀態欄、桌布、圖示包、聊天氣泡的倉庫。
+     「官方精選」跟著 App 一起下載（os/market-picks.js），沒網路也能裝；「玩家分享」連到雲端（os/market-api.js → llm 的 /market/*）。
+     白名單、安裝、套用在 os/market-kit.js；狀態欄的畫法在 os/statusbar.js；App 一律在 os/myapps.js 的沙盒裡跑。 -->
+<div id="mk" data-wos-root>
+  <header class="mk-top">
+    <button type="button" class="wk-round" data-m="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <div class="mk-head"><span class="wk-kicker" data-no-hans>MARKET</span><h1>應用市場</h1></div>
+    <button type="button" class="wk-round" data-m="upload" aria-label="上傳作品到市場"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9M5 19.5h14"/></svg></button>
+  </header>
+  <div class="mk-tabs"><div class="wk-seg" id="mk-tab" role="tablist" aria-label="分頁"><button type="button" role="tab" data-v="explore">探索</button><button type="button" role="tab" data-v="installed">已安裝</button><button type="button" role="tab" data-v="mine">我的上傳</button></div></div>
+  <main class="mk-scroll" id="mk-scroll">
+    <section id="mk-explore">
+      <label class="mk-search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5 20 20"/></svg><input id="mk-q" type="search" maxlength="40" placeholder="搜尋名字、標籤、作者" aria-label="搜尋"></label>
+      <div class="mk-chips" id="mk-kinds" role="group" aria-label="種類"></div>
+      <h2 class="mk-h2"><span>官方精選</span><small>離線也能裝</small></h2>
+      <div class="mk-grid" id="mk-picks"></div>
+      <h2 class="mk-h2"><span>玩家分享</span><span class="mk-sort" id="mk-sort" role="group" aria-label="排序"><button type="button" data-s="hot">熱門</button><button type="button" data-s="new">最新</button></span></h2>
+      <div id="mk-cloud"></div>
+    </section>
+    <section id="mk-installed" hidden></section>
+    <section id="mk-mine" hidden></section>
+  </main>
+  <div class="mk-scrim" id="mk-scrim" hidden></div>
+  <div class="mk-sheet" id="mk-sheet" role="dialog" aria-modal="true" aria-labelledby="mk-sht" hidden>
+    <div class="mk-grab" aria-hidden="true"></div>
+    <header class="mk-shh"><b id="mk-sht"></b><button type="button" class="mk-x" data-m="close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="mk-shb" id="mk-shb"></div>
+  </div>
+  <div class="mk-toast" id="mk-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="myapps.js"></script>
+<script src="applab-tpl.js"></script>
+<script src="wall-lib.js"></script>
+<script src="icons.js"></script>
+<script src="wx-themes.js"></script>
+<script src="statusbar.js"></script>
+<script src="market-kit.js?v=20261230a"></script>
+<script src="market-picks.js?v=20261230a"></script>
+<script src="market-api.js?v=20261230a"></script>
+<script src="market.js?v=20261230a"></script>
+</body>
+</html>

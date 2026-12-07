@@ -336,6 +336,7 @@
   SKINS.TaPhone = 1;   // TA 的手機（os/TaPhone.html）
   SKINS.Alts = 1;   // TA 的小號（os/Alts.html）
   SKINS.AppLab = 1; SKINS.MyApp = 1;   // APP 工坊（os/AppLab.html）與我的 App 執行頁（os/MyApp.html）
+  SKINS.Market = 1;   // 應用市場（os/Market.html）
   (function () {
     if (!document.head || document.getElementById('wk-kit')) return;
     var base;

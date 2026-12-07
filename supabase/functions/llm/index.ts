@@ -99,6 +99,13 @@
 //   POST /llm/forum/delete             { post } 或 { comment } 刪自己的（或自己貼文底下的留言）；GET /llm/forum/inbox 別人在我貼文底下的留言、我的數字
 //   GET  /llm/admin/forum?status=reported|hidden|pending&limit=   營運：論壇審核清單（貼文＋留言、作者 email、待處理的檢舉）
 //   GET  /llm/admin/forum/counts｜admin/forum/image?id=；POST /llm/admin/forum/review { type: post|comment, id, action: restore|hide|delete, reason }
+//   ── 應用市場（要先執行 20261230_warmth_market.sql；前端 os/Market.html、os/market-api.js、os/market-kit.js）
+//   GET  /llm/market/list?kind=app|theme|statusbar|wallpaper|icons|bubble&sort=new|hot&q=&offset=&limit=&mine=1   作品清單（不用登入；mine=1 要登入，含審核中、退回）
+//   GET  /llm/market/item?id=          一件作品（完整內容 content）；POST /llm/market/download { id, d: 裝置代號 } 算一次下載（不用登入）
+//   POST /llm/market/upload            { kind, title, desc, tags, version, content, preview, author_name } 上傳送審（要登入；content 只收白名單欄位，見 marketCheck）
+//   POST /llm/market/like { id, on }；POST /llm/market/report { id, kind, reason }；POST /llm/market/delete { id } 刪自己的
+//   GET  /llm/admin/market?status=pending|reported|approved|rejected|hidden&limit=｜admin/market/counts｜admin/market/item?id=
+//   POST /llm/admin/market/review      { id, action: approve|reject|hide|delete, reason }
 
 import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily, CHECKIN_COINS, dailyCoinsOf } from "./quota.ts";
 
@@ -252,6 +259,96 @@ export const FORUM_MSG: Record<string, string> = {
   sexual: "有成人或露骨的字詞；論壇是全年齡的，請改掉再發",
   hate: "有仇恨、歧視或叫人去死的字詞，請改掉再發",
 };
+
+// ---------- 應用市場的內容白名單（跟 os/market-kit.js 的 SPEC、20261230_warmth_market.sql 的 warmth_market__shape 同一份；改一邊要改另外兩邊）----------
+// 每一種作品只收認得的欄位；不認得的欄位、型別不對、超出範圍一律退回（前端上傳前已經整理過，會走到這裡的是被改過的請求）。
+type MSpec = "color" | "color?" | "bool" | "id" | { e: readonly (string | number)[] } | { r: [number, number] } | { t: number } | { o: Record<string, MSpec>; req?: string[] } | { a: MSpec; min: number; max: number } | { img: number; png?: boolean } | { fixed: string | number };
+const MK_TPL = ["star-glass", "warmth-original", "mint-diary", "strawberry-letter", "midnight-dream", "black-ribbon", "liquid-aurora", "neon-system", "aether-grimoire", "clear-sky", "pink-fog", "celadon", "wisteria", "apricot", "ember", "moonlight"];
+const MK_TONES = ["mist", "night", "deep", "graphite", "auto", "sakura", "mint", "violet", "amber", "ocean"];
+const MK_WX = ["", "dune", "moonlake", "neonrain", "sakura", "seoul", "y2k", "strawberry", "midnight", "angel", "velvet", "archive", "pixel", "ocean", "vapor", "winter", "choco", "forest", "aurora", "ink", "harbor", "candy", "crystal", "backstage", "cherry"];
+const MK_CHAT = ["warmth", "green", "sky", "ink", "butter", "plane", "lime", "dusk", "night", "mint"];
+const MK_ICON_STYLES = ["design", "clay", "jelly", "pearl", "plush", "chrome", "holo", "glass", "line", "neon", "duo", "mono", "sticker", "paper", "stitch", "crayon", "jirai", "pixel", "handdrawn", "handdrawn2", "dandadan", "dandadan2", "dream"];
+const MK_ICON_SHAPES = ["squircle", "circle", "square", "drop", "heart", "star", "cloud", "blob", "none"];
+const MK_ICON_DECOS = ["none", "bow", "pearl", "star", "heart", "crown", "cross"];
+const MK_SB: Record<string, MSpec> = {
+  layout: { e: ["split", "center", "left"] }, bg: { e: ["none", "glass", "solid", "gradient"] }, bgColor: "color", bgColor2: "color", color: "color",
+  font: { e: ["sans", "serif", "mono", "round", "pixel"] }, size: { r: [0.85, 1.25] }, weight: { e: ["400", "600", "800"] }, radius: { r: [0, 20] },
+  time: { e: ["24", "12", "off"] }, seconds: "bool", date: { e: ["off", "md", "week", "full"] }, battery: { e: ["bar", "num", "heart", "pill", "off"] },
+  signal: { e: ["bars", "dots", "off"] }, wifi: "bool", text: { t: 16 }, emoji: { t: 4 },
+};
+const MK_WALL: Record<string, MSpec> = { type: { e: ["gradient", "image"] }, colors: { a: "color", min: 2, max: 4 }, angle: { r: [0, 360] }, image: { img: 450_000 }, dim: { r: [0, 60] }, blur: { r: [0, 20] }, light: "bool" };
+const MK_ICONS: Record<string, MSpec> = { style: { e: MK_ICON_STYLES }, shape: { e: MK_ICON_SHAPES }, deco: { e: MK_ICON_DECOS }, color: "color?", scale: { r: [0.6, 1.35] }, gloss: { r: [0, 1] }, depth: { r: [0, 1] }, shadow: { r: [0, 1] }, label: "bool" };
+const MK_BUBBLE: Record<string, MSpec> = { theme: { e: MK_WX }, style: { e: MK_CHAT }, mono: "bool" };
+const MK_TOKENS: Record<string, MSpec> = {
+  tpl: { e: MK_TPL }, bg: "color", surface: "color", accent: "color", accent2: "color?", text: "color",
+  mat: { e: ["paper", "glass", "liquid", "satin", "tech", "parchment"] }, mode: { e: ["auto", "dark", "light"] }, btn: { e: ["pill", "round", "square"] },
+  font: "id", fscale: { r: [0.9, 1.25] }, radius: { r: [0.5, 1.5] }, wBlur: { r: [0, 20] }, wDim: { r: [0, 60] }, wp: "id",
+  icon: { o: { style: { e: ["tint", "glass", "mono", "line"] }, shape: { e: ["squircle", "circle", "square", "drop"] }, size: { r: [0.8, 1.2] } } },
+  desk: { o: { cols: { e: [4, 5] }, labels: "bool", clock: { e: ["big", "center", "mini", "card"] }, dock: { e: ["glass", "solid", "float", "clear"] } } },
+};
+const mkTop = (schema: string, more: Record<string, MSpec>, req: string[]): MSpec => ({ o: { schema: { fixed: schema }, schemaVersion: { fixed: 1 }, name: { t: 20 }, ...more }, req: ["schema", ...req] });
+export const MARKET_SPEC: Record<string, MSpec> = {
+  app: { o: { schema: { fixed: "warmth.app" }, schemaVersion: { fixed: 1 }, name: { t: 16 }, icon: { o: { emoji: { t: 8 }, color: "color", png: { img: 60_000, png: true } } }, version: { t: 16 }, html: { t: 150_000 }, author: { t: 24 }, description: { t: 80 }, createdAt: { t: 40 }, updatedAt: { t: 40 } }, req: ["schema", "html"] },
+  theme: mkTop("warmth.theme", { base: { e: MK_TPL }, tokens: { o: MK_TOKENS }, tone: { e: MK_TONES }, wallpaper: { o: MK_WALL, req: ["type"] }, icons: { o: MK_ICONS }, bubble: { o: MK_BUBBLE }, statusbar: { o: MK_SB } }, ["tokens"]),
+  statusbar: mkTop("warmth.statusbar", { style: { o: MK_SB } }, ["style"]),
+  wallpaper: mkTop("warmth.wallpaper", MK_WALL, ["type"]),
+  icons: mkTop("warmth.icons", MK_ICONS, ["style"]),
+  bubble: mkTop("warmth.bubble", MK_BUBBLE, ["style"]),
+};
+export const MARKET_KINDS = Object.keys(MARKET_SPEC);
+// App 的程式：一律在沙盒裡跑（os/myapps.js），上架前再擋一次「從外部網址載入東西」「連網」
+export function marketScanApp(html: string): { errors: string[]; warns: string[] } {
+  const h = String(html || ""), errors: string[] = [], warns: string[] = [];
+  if (!h.trim()) errors.push("App 的程式是空的");
+  if (h.length > 150_000) errors.push("App 的程式超過 150KB");
+  if (/<script\b[^>]*\ssrc\s*=/i.test(h)) errors.push("不能從外部載入腳本（<script src>）");
+  if (/<(iframe|frame|object|embed|applet|base|portal)\b/i.test(h)) errors.push("不能放 iframe、object、embed、base");
+  if (/<meta\b[^>]*http-equiv/i.test(h)) errors.push("不能用 meta http-equiv（重新導向、改安全規則）");
+  if (/(src|href|action|formaction|poster|data|srcset|background)\s*=\s*["']?\s*(https?:)?\/\//i.test(h) || /url\(\s*["']?\s*(https?:)?\/\//i.test(h) || /@import/i.test(h)) errors.push("不能載入外部網址（圖片、樣式、字型、連結都要放在檔案裡）");
+  if (/\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|RTCPeerConnection|importScripts|SharedWorker|serviceWorker)\b/i.test(h) || /\bimport\s*\(/i.test(h) || /new\s+Worker\b/i.test(h)) errors.push("不能連網或開背景程式（fetch、XMLHttpRequest、WebSocket、Worker…）");
+  if (/\beval\s*\(|new\s+Function\b/.test(h)) warns.push("用了 eval／new Function：沙盒裡不能用，那段程式不會動");
+  return { errors, warns };
+}
+// 檢查並整理一份作品內容 → { ok, content } 或 { ok: false, code, error }
+export function marketCheck(kind: string, raw: unknown): { ok: true; content: any; words: string } | { ok: false; code: string; error: string } {
+  const spec = MARKET_SPEC[kind];
+  if (!spec) return { ok: false, code: "MARKET_KIND", error: "沒有這個種類" };
+  const words: string[] = [];
+  const fail = (code: string, error: string) => { throw Object.assign(new Error(error), { mk: code }); };
+  const walk = (v: unknown, s: MSpec, path: string): unknown => {
+    const name = path || "內容";
+    if (s === "color" || s === "color?") { if (s === "color?" && v === "") return ""; if (typeof v !== "string" || !/^#[0-9a-f]{6}$/i.test(v)) fail("MARKET_VALUE", name + " 要是色碼（#RRGGBB）"); return (v as string).toUpperCase(); }
+    if (s === "bool") { if (typeof v !== "boolean") fail("MARKET_VALUE", name + " 要是開或關"); return v; }
+    if (s === "id") { if (typeof v !== "string" || !/^[a-z0-9][a-z0-9-]{0,31}$/.test(v)) fail("MARKET_VALUE", name + " 的代號不對"); return v; }
+    if ("fixed" in s) { if (v !== s.fixed) fail("MARKET_SHAPE", name + " 要是 " + s.fixed); return v; }
+    if ("e" in s) { if (!s.e.includes(v as never)) fail("MARKET_VALUE", name + " 的值不認得"); return v; }
+    if ("r" in s) { const n = Number(v); if (typeof v !== "number" || !Number.isFinite(n) || n < s.r[0] || n > s.r[1]) fail("MARKET_VALUE", name + " 要在 " + s.r[0] + "～" + s.r[1] + " 之間"); return n; }
+    if ("t" in s) { if (typeof v !== "string" || v.length > s.t || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v) || (s.t <= 400 && /[<>]/.test(v))) fail("MARKET_VALUE", name + " 太長或有不能用的字元"); if (s.t <= 400) words.push(v as string); return v; }
+    if ("img" in s) { if (v === "") return ""; const re = s.png ? /^data:image\/png;base64,[A-Za-z0-9+/=]+$/ : /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/; if (typeof v !== "string" || v.length > s.img || !re.test(v)) fail("MARKET_VALUE", name + " 要是 " + Math.round(s.img / 1000) + "KB 以內的圖片（data:image）"); return v; }
+    if ("a" in s) { if (!Array.isArray(v) || v.length < s.min || v.length > s.max) fail("MARKET_VALUE", name + " 要有 " + s.min + "～" + s.max + " 個"); return (v as unknown[]).map((x, i) => walk(x, s.a, name + "[" + i + "]")); }
+    if (!v || typeof v !== "object" || Array.isArray(v)) fail("MARKET_SHAPE", name + " 要是一個物件");
+    const o = v as Record<string, unknown>, out: Record<string, unknown> = {};
+    for (const k of Object.keys(o)) {
+      if (!Object.hasOwn(s.o, k) || k === "__proto__" || k === "constructor" || k === "prototype") fail("MARKET_FIELD", "不認得的欄位：" + (path ? path + "." : "") + k.slice(0, 30));
+      out[k] = walk(o[k], s.o[k], (path ? path + "." : "") + k);
+    }
+    for (const k of s.req || []) if (!Object.hasOwn(o, k)) fail("MARKET_SHAPE", "少了 " + (path ? path + "." : "") + k);
+    return out;
+  };
+  try {
+    const content = walk(raw, spec, "") as any;
+    if (kind === "app") { const sc = marketScanApp(content.html); if (sc.errors.length) return { ok: false, code: "MARKET_UNSAFE", error: "App 沒通過安全檢查：" + sc.errors.join("；") }; }
+    const wall = kind === "wallpaper" ? content : kind === "theme" ? content.wallpaper : null;
+    if (wall && wall.type === "image" && !wall.image) return { ok: false, code: "MARKET_SHAPE", error: "圖片桌布少了圖" };
+    if (wall && wall.type === "gradient" && !wall.colors) return { ok: false, code: "MARKET_SHAPE", error: "漸層桌布少了顏色" };
+    const size = new TextEncoder().encode(JSON.stringify(content)).length;
+    if (size > 600_000) return { ok: false, code: "MARKET_SIZE", error: "內容太大了（整份最多 600KB）" };
+    return { ok: true, content, words: words.join(" ") };
+  } catch (e) {
+    const code = (e as any).mk; if (!code) throw e;
+    return { ok: false, code, error: (e as Error).message };
+  }
+}
 
 export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const get = (k: string) => String(env.get(k) ?? "").trim();
@@ -1450,6 +1547,77 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     return json(req, 404, { error: "沒有這個路徑" });
   }
 
+  // ---------- 應用市場（要先執行 20261230_warmth_market.sql）----------
+  // 讀（清單、一件、下載）不用登入；上傳、按讚、檢舉、刪除、「我的上傳」要登入。上傳先用 marketCheck() 白名單整理、擋明顯違規，資料庫再擋一次。
+  async function marketDb(req: Request, run: () => Promise<unknown>) {
+    try { return json(req, 200, await run()); } catch (e) {
+      const m = String((e as Error).message || ""), hit = /MARKET_([A-Z]+):\s*([^"\\]+)/.exec(m);
+      if (hit) {
+        const k = hit[1], st = k === "AUTH" ? 401 : k === "RATE" ? 429 : k === "GONE" || k === "NONE" ? 404 : k === "DUP" ? 409 : 400;
+        return json(req, st, { error: hit[2].trim(), code: "MARKET_" + k });
+      }
+      if (/warmth_market_items_\w+_ck/.test(m)) return json(req, 400, { error: "內容格式不對或太大", code: "MARKET_SHAPE" });
+      if ((e as any).http === 404 || /PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "應用市場還沒開通：要先套用 20261230_warmth_market.sql（後端部署 → apply），再重新部署 llm", code: "not_ready" });
+      throw e;
+    }
+  }
+  const MARKET_REPORTS = ["sexual", "minor", "hate", "harass", "spam", "privacy", "malware", "copyright", "other"];
+  async function hexKey(s: string) { const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))); return Array.from(d.slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join(""); }
+  async function marketRead(req: Request, path: string) {
+    const u = new URL(req.url), me = await userOf(req).catch(() => null);
+    if (path === "/market/list") {
+      const kind = u.searchParams.get("kind") || "", sort = u.searchParams.get("sort") === "hot" ? "hot" : "new", mine = u.searchParams.get("mine") === "1";
+      if (mine && !me) return json(req, 401, { error: "要先登入餘溫帳號", code: "MARKET_AUTH" });
+      return await marketDb(req, () => rpc("warmth_market_list", {
+        p_user: me ? me.uid : null, p_kind: MARKET_KINDS.includes(kind) ? kind : "", p_sort: sort,
+        p_q: (u.searchParams.get("q") || "").replace(/[%_\\]/g, "").trim().slice(0, 40), p_mine: mine,
+        p_offset: Math.max(0, Math.min(intOf(u.searchParams.get("offset")), 2000)), p_limit: Math.max(1, Math.min(intOf(u.searchParams.get("limit")) || 20, 50)),
+      }).then((list) => ({ list, signedIn: !!me })));
+    }
+    if (path === "/market/item") {
+      const id = idOf(u.searchParams.get("id"));
+      if (!id) return json(req, 400, { error: "缺少作品編號" });
+      return await marketDb(req, () => rpc("warmth_market_get", { p_user: me ? me.uid : null, p_id: id }).then((r) => r || Promise.reject(new Error("MARKET_GONE: 這件作品已經不在了（可能被刪掉或下架）"))));
+    }
+    // 下載：算一次下載數（同一個帳號；沒登入時同一台裝置的代號，只算一次）
+    const b = await req.json().catch(() => ({})) || {}, id = idOf(b.id);
+    if (!id) return json(req, 400, { error: "缺少作品編號" });
+    const dev = typeof b.d === "string" && /^[a-z0-9]{16,40}$/i.test(b.d) ? b.d : "";
+    const key = me ? await hexKey("u:" + me.uid) : dev ? await hexKey("d:" + dev) : "";
+    return await marketDb(req, () => rpc("warmth_market_download", { p_id: id, p_key: key }));
+  }
+  async function marketWrite(req: Request, path: string, who: { uid: string }) {
+    if (req.method !== "POST") return json(req, 405, { error: "不支援" });
+    if (forumBurst("m:" + who.uid)) return json(req, 429, { error: "太頻繁了，等一下再試", code: "MARKET_RATE" });
+    if (Number(req.headers.get("content-length") || 0) > 900_000) return json(req, 413, { error: "上傳的內容太大了（最多約 600KB）", code: "MARKET_SIZE" });
+    const b = await req.json().catch(() => ({})) || {};
+    if (path === "/market/upload") {
+      const kind = String(b.kind || "");
+      if (!MARKET_KINDS.includes(kind)) return json(req, 400, { error: "選一個種類", code: "MARKET_KIND" });
+      const title = str(b.title, 30), descr = str(b.desc, 300), version = str(b.version, 16) || "1", name = str(b.author_name, 24);
+      if (!title) return json(req, 400, { error: "幫作品取個名字", code: "MARKET_EMPTY" });
+      if (!/^[\w.\- ]{1,16}$/.test(version)) return json(req, 400, { error: "版本只能用英文字母、數字、點和減號", code: "MARKET_VALUE" });
+      const tags = (Array.isArray(b.tags) ? b.tags : []).filter((t: unknown) => typeof t === "string").map((t: string) => t.replace(/[#,，、\s]+/g, " ").trim().slice(0, 12)).filter(Boolean).slice(0, 5);
+      const c = marketCheck(kind, b.content);
+      if (!c.ok) return json(req, 400, { error: c.error, code: c.code });
+      const bad = forumCheck([title, descr, tags.join(" "), name, c.words].join(" "));
+      if (bad) return json(req, 400, { error: FORUM_MSG[bad].replace("論壇", "應用市場"), code: "MARKET_TEXT", why: bad });
+      const preview = b.preview == null || b.preview === "" ? null : b.preview;
+      if (preview !== null && !okImg(preview, 160_000)) return json(req, 400, { error: "預覽圖格式不對或太大（壓縮後要小於 120KB）", code: "MARKET_IMAGE" });
+      return await marketDb(req, () => rpc("warmth_market_upload", { p_user: who.uid, p_author_name: name, p_kind: kind, p_title: title, p_descr: descr, p_tags: tags, p_version: version, p_content: c.content, p_preview: preview }));
+    }
+    const id = idOf(b.id);
+    if (!id) return json(req, 400, { error: "缺少作品編號" });
+    if (path === "/market/like") return await marketDb(req, () => rpc("warmth_market_like", { p_user: who.uid, p_id: id, p_on: !!b.on }));
+    if (path === "/market/delete") return await marketDb(req, () => rpc("warmth_market_delete", { p_user: who.uid, p_id: id }));
+    if (path === "/market/report") {
+      const kind = String(b.kind || "");
+      if (!MARKET_REPORTS.includes(kind)) return json(req, 400, { error: "選一個檢舉的原因", code: "MARKET_KIND" });
+      return await marketDb(req, () => rpc("warmth_market_report", { p_user: who.uid, p_id: id, p_kind: kind, p_reason: str(b.reason, 300) }));
+    }
+    return json(req, 404, { error: "沒有這個路徑" });
+  }
+
   // ---------- 營運後台 ----------
   // 社群角色庫的審核：資料庫丟出「LIB_XXX: 說明」→ 給營運看的話；資料表／函式還沒建 → 503，說要先套遷移
   async function libAdmin(req: Request, run: () => Promise<unknown>) {
@@ -1495,6 +1663,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (path === "/admin/forum") { const st = u.searchParams.get("status") || ""; return await forumDb(req, () => rpc("warmth_admin_forum_list", { p_status: ["reported", "hidden", "pending"].includes(st) ? st : "", p_limit: Math.max(1, Math.min(intOf(u.searchParams.get("limit")) || 60, 200)) }).then((list) => ({ list }))); }
       if (path === "/admin/forum/counts") return await forumDb(req, () => rpc("warmth_admin_forum_counts", {}));
       if (path === "/admin/forum/image") return await forumDb(req, () => rpc("warmth_admin_forum_image", { p_id: intOf(u.searchParams.get("id")) }));
+      if (path === "/admin/market") { const st = u.searchParams.get("status") || ""; return await marketDb(req, () => rpc("warmth_admin_market_list", { p_status: ["pending", "reported", "approved", "rejected", "hidden"].includes(st) ? st : "", p_limit: Math.max(1, Math.min(intOf(u.searchParams.get("limit")) || 60, 200)) }).then((list) => ({ list }))); }
+      if (path === "/admin/market/counts") return await marketDb(req, () => rpc("warmth_admin_market_counts", {}));
+      if (path === "/admin/market/item") return await marketDb(req, () => rpc("warmth_admin_market_get", { p_id: intOf(u.searchParams.get("id")) }).then((r) => r || Promise.reject(new Error("MARKET_NONE: 找不到這件作品"))));
       return json(req, 404, { error: "沒有這個管理功能" });
     }
     if (req.method !== "POST") return json(req, 405, { error: "不支援" });
@@ -1509,6 +1680,12 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (!["post", "comment"].includes(type)) return json(req, 400, { error: "type 只能是 post、comment" });
       if (!["restore", "hide", "delete"].includes(action)) return json(req, 400, { error: "action 只能是 restore、hide、delete" });
       return await forumDb(req, () => rpc("warmth_admin_forum_review", { p_type: type, p_id: intOf(b.id), p_action: action, p_reason: String(b.reason || "").slice(0, 300) }));
+    }
+    if (path === "/admin/market/review") {
+      const action = String(b.action || "");
+      if (!["approve", "reject", "hide", "delete"].includes(action)) return json(req, 400, { error: "action 只能是 approve、reject、hide、delete" });
+      if ((action === "reject" || action === "hide") && !String(b.reason || "").trim()) return json(req, 400, { error: "退回或下架要寫原因（作者看得到）", code: "MARKET_REASON" });
+      return await marketDb(req, () => rpc("warmth_admin_market_review", { p_id: intOf(b.id), p_action: action, p_reason: String(b.reason || "").slice(0, 300) }));
     }
     if (path === "/admin/gifts") {
       const target = String(b.target || ""), f = b.filter && typeof b.filter === "object" ? b.filter : {};
@@ -1694,6 +1871,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
         if (!sbUrl() || !service()) return json(req, 503, { error: "後端缺少 Supabase 設定", code: "not_ready" });
         return await forumRead(req, path);
       }
+      if ((req.method === "GET" && (path === "/market/list" || path === "/market/item")) || (req.method === "POST" && path === "/market/download")) {
+        if (!sbUrl() || !service()) return json(req, 503, { error: "後端缺少 Supabase 設定", code: "not_ready" });
+        return await marketRead(req, path);
+      }
       if (path.startsWith("/admin/")) {
         if (!admin(req)) return json(req, 403, { error: "管理員代碼不對" });
         return await adminRoute(req, path);
@@ -1701,6 +1882,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
 
       const who = await userOf(req);
       if (!who && path.startsWith("/forum/")) return json(req, 401, { error: "要先登入餘溫帳號（設定 → 帳號與身分）", code: "FORUM_AUTH" });
+      if (!who && path.startsWith("/market/")) return json(req, 401, { error: "要先登入餘溫帳號（設定 → 帳號與身分）", code: "MARKET_AUTH" });
       if (!who) return oaiErr(req, 401, "auth", "要先登入餘溫，才能用餘溫官方的對話服務");
       if (!sbUrl() || !service()) return oaiErr(req, 503, "not_ready", "後端缺少 Supabase 設定");
       if (req.method === "POST" && path === "/v1/chat/completions") return await chat(req, who);
@@ -1728,6 +1910,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "POST" && path === "/gifts/claim") { const b = await req.json().catch(() => ({})); return await opsDb(req, () => rpc("warmth_gift_claim", { p_user: who.uid, p_gift: intOf(b.id) })); }
       if (req.method === "GET" && path === "/feedback") return await myFeedback(req, who);
       if (path.startsWith("/forum/")) return await forumWrite(req, path, who);
+      if (path.startsWith("/market/")) return await marketWrite(req, path, who);
       return json(req, 404, { error: "沒有這個路徑" });
     } catch (e: any) {
       console.error("[llm] failed:", e && e.message);

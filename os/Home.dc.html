@@ -13,6 +13,7 @@
 <script src="home-library.js"></script>
 <script src="weather-bottle/home-widget.js"></script><!-- 天氣瓶小組件：把瓶子放進下面的 .wbt（其餘邏輯都在那支檔案） -->
 <script src="wall-lib.js"></script><!-- 自己上傳過的桌布（「我的」分類，IndexedDB） -->
+<script src="statusbar.js" data-mount></script><!-- 主畫面最上面的狀態欄（應用市場可以裝、自己做；沒開就什麼都不畫） -->
 <script src="lib/dc-runtime.js"></script>
 </head>
 <body>
@@ -1467,6 +1468,7 @@ class Component extends DCLogic {
     weather: { n: '天氣瓶', href: 'Weather.html', g: 'gChat', glow: 'rgba(170,205,240,.3)', d: 'M9.5 3.5h5M10 3.5v3.3a6.6 6.6 0 1 0 4 0V3.5M7.7 14.6c1.4-1 2.9-1 4.3 0s2.9 1 4.3 0' },   // 天氣瓶 WEATHER BOTTLE（os/Weather.html）
     schedule: { n: 'TA 的一天', k: '行程 日程 作息 忙碌 現在在做什麼', href: 'Schedule.html', g: 'gChat', glow: 'rgba(174,200,245,.3)', d: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2M3.5 12h1.5M19 12h1.5M12 3.5V5' },   // TA 的一天（os/Schedule.html）
     applab: { n: 'APP 工坊', k: '自訂 App 小程式 AI 工作助手', href: 'AppLab.html', g: 'gForum', glow: 'rgba(170,190,255,.32)', d: 'M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM16.5 13.5v6M13.5 16.5h6' },   // APP 工坊（os/AppLab.html）：請 AI 做小 App；做好的 App 勾「放到主畫面」就以 my_<id> 出現在這裡（myAppsMerge）
+    market: { n: '應用市場', k: '商店 下載 主題 美化 狀態欄 桌布 圖示 氣泡 分享 App', href: 'Market.html', g: 'gMood', glow: 'rgba(255,190,150,.32)', d: 'M4 9.5 5.5 4.5h13L20 9.5M4 9.5c0 1.4 1.1 2.5 2.5 2.5S9 10.9 9 9.5c0 1.4 1.1 2.5 2.5 2.5h1c1.4 0 2.5-1.1 2.5-2.5 0 1.4 1.1 2.5 2.5 2.5S20 10.9 20 9.5M5.5 12v7.5h13V12M10 19.5v-4.5h4v4.5' },   // 應用市場（os/Market.html）：官方精選（離線）＋玩家分享
     space: { n: '3D 房間', href: 'Space.html', g: 'gChat', glow: 'rgba(127,227,255,.32)', d: 'M3.5 10.2 12 4l8.5 6.2V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM9 20v-5.5h6V20M7.2 10.5h.01M16.8 10.5h.01' },
     ledger: { n: '歲序簿', href: 'Ledger.html', g: 'gChat', glow: 'rgba(108,134,230,.3)', d: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM11.3 7.2l5.3 8-9.3-.9zM12 1.8V4M12 20v2.2M1.8 12H4M20 12h2.2M12 11.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z' },
     boardclub: { n: '桌遊俱樂部', href: 'BoardClub.html', g: 'gMood', glow: 'rgba(217,199,156,.3)', d: 'M12 3.6a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM10.2 9.4h3.6M10.7 9.4l-1.2 6.1h5l-1.2-6.1M3.6 17.4 12 13.9l8.4 3.5L12 20.9z' },
@@ -1481,7 +1483,7 @@ class Component extends DCLogic {
     identity: { n: '身分中心', href: 'Identity.html', g: 'gMe', glow: 'rgba(201,184,255,.3)', d: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.3M18.5 14.2a6.5 6.5 0 0 1 3 5.8' },
     settings: { n: '設定', href: 'Settings.dc.html', g: 'gMe', glow: 'rgba(140,220,220,.24)', d: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7.6 7.6 0 0 1-2 1.2L14.8 21h-4l-.3-2a7.6 7.6 0 0 1-2-1.2l-1.9.7-2-3.4 1.6-1.2a7.4 7.4 0 0 1 0-2.4L4.6 10.3l2-3.4 1.9.7a7.6 7.6 0 0 1 2-1.2l.3-2h4l.3 2a7.6 7.6 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7.4 7.4 0 0 1 0 2.4z' }
   };
-  DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['space', 'photos', 'music', 'cycle', 'neon', 'camera', 'map', 'notes', 'wallet', 'clock', 'settings', 'sms', 'diary', 'anima', 'memory', 'gallery', 'roundtable', 'debate', 'werewolf', 'library', 'ledger'], ['world', 'couple', 'theater', 'tycoon', 'gamecreator', 'boardclub', 'buddy', 'store', 'paint', 'wander', 'connect', 'identity', 'applab']], dock: ['chat', 'moments', 'phone', 'mail'] };
+  DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['space', 'photos', 'music', 'cycle', 'neon', 'camera', 'map', 'notes', 'wallet', 'clock', 'settings', 'sms', 'diary', 'anima', 'memory', 'gallery', 'roundtable', 'debate', 'werewolf', 'library', 'ledger'], ['world', 'couple', 'theater', 'tycoon', 'gamecreator', 'boardclub', 'buddy', 'store', 'paint', 'wander', 'connect', 'identity', 'applab', 'market']], dock: ['chat', 'moments', 'phone', 'mail'] };
   // 霧（預設，淺色系統配色）：霧藍水彩暈＋紙紋（紙紋在 .wmist，用 CSS 類別畫，色相配色才會跟著換色）
   WPM = { id: 'mist', n: '霧', f: 'cool', bg: 'radial-gradient(130% 62% at 12% -6%, var(--mw-a), transparent 64%), radial-gradient(80% 42% at 104% 34%, var(--mw-b), transparent 72%), radial-gradient(120% 48% at 40% 104%, rgba(255,255,255,.95), rgba(255,255,255,0) 72%), linear-gradient(180deg, var(--mw-0) 0%, var(--mw-1) 34%, var(--mw-2) 66%, var(--mw-3) 100%)', o1: 'rgba(255,255,255,.55)', o2: 'var(--mw-o, rgba(150,180,215,.3))', o3: 'rgba(255,255,255,.6)', light: true, tex: 'wmist' };
   WPS = [

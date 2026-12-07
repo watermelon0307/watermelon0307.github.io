@@ -2,7 +2,7 @@
 //   node supabase/functions/llm/handler_test.ts      （Node 22.6 以上，直接跑 TypeScript）
 // 用假的 PostgREST／Auth／上游模型，檢查函式送給資料庫的參數與回給 App 的內容。SQL 本身沒有在這裡跑。
 import assert from "node:assert/strict";
-import { makeHandler, forumCheck, forumNeedsReview } from "./index.ts";
+import { makeHandler, forumCheck, forumNeedsReview, marketCheck, marketScanApp } from "./index.ts";
 
 type Call = { fn: string; args: any };
 function setup(opts: { rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
@@ -391,6 +391,122 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
   const r = await call("GET", "/forum/list");
   assert.equal(r.status, 503);
   assert.match(((await r.json()) as any).error, /20261229_warmth_forum/);
+}
+
+// 應用市場：白名單、App 安全檢查、讀不用登入、寫要登入、營運審核
+{
+  // 白名單：只收認得的欄位，型別與範圍不對就退回
+  const th = { schema: "warmth.theme", schemaVersion: 1, name: "夜藍", tokens: { tpl: "star-glass", bg: "#0b1026", accent: "#6FB4FF", icon: { style: "glass" } }, tone: "night", wallpaper: { type: "gradient", colors: ["#0B1026", "#2A3A7A"], angle: 160 } };
+  const ok = marketCheck("theme", th);
+  assert.equal(ok.ok, true);
+  assert.equal((ok as any).content.tokens.bg, "#0B1026");                 // 色碼統一大寫
+  assert.equal((marketCheck("theme", { ...th, evil: 1 }) as any).code, "MARKET_FIELD");
+  assert.equal((marketCheck("theme", { ...th, tokens: { tpl: "star-glass", onload: "x" } }) as any).code, "MARKET_FIELD");
+  assert.equal((marketCheck("theme", { ...th, tokens: { bg: "red; background:url(//x)" } }) as any).code, "MARKET_VALUE");
+  assert.equal((marketCheck("theme", { ...th, tone: "rainbow" }) as any).code, "MARKET_VALUE");
+  assert.equal((marketCheck("theme", JSON.parse('{"schema":"warmth.theme","tokens":{},"__proto__":{"x":1}}')) as any).ok, false);
+  assert.equal((marketCheck("theme", { schema: "warmth.theme" }) as any).code, "MARKET_SHAPE");   // 少了 tokens
+  const sb = { schema: "warmth.statusbar", schemaVersion: 1, name: "小熊", style: { layout: "split", time: "24", battery: "heart", text: "今天也要好好的", emoji: "🐻", size: 1, color: "#FFFFFF" } };
+  assert.equal(marketCheck("statusbar", sb).ok, true);
+  assert.equal((marketCheck("statusbar", { ...sb, style: { ...sb.style, size: 9 } }) as any).code, "MARKET_VALUE");
+  assert.equal((marketCheck("statusbar", { ...sb, style: { ...sb.style, text: "<img src=x>" } }) as any).code, "MARKET_VALUE");
+  assert.equal((marketCheck("statusbar", { ...sb, style: { ...sb.style, css: "x" } }) as any).code, "MARKET_FIELD");
+  assert.equal((marketCheck("wallpaper", { schema: "warmth.wallpaper", type: "image", image: "https://evil/x.png" }) as any).code, "MARKET_VALUE");
+  assert.equal((marketCheck("wallpaper", { schema: "warmth.wallpaper", type: "image" }) as any).code, "MARKET_SHAPE");
+  assert.equal(marketCheck("wallpaper", { schema: "warmth.wallpaper", type: "image", image: "data:image/webp;base64,AAAA", dim: 10 }).ok, true);
+  assert.equal(marketCheck("icons", { schema: "warmth.icons", style: "clay", shape: "heart", color: "" }).ok, true);
+  assert.equal((marketCheck("icons", { schema: "warmth.icons", style: "nope" }) as any).code, "MARKET_VALUE");
+  assert.equal(marketCheck("bubble", { schema: "warmth.bubble", theme: "sakura", style: "warmth" }).ok, true);
+  assert.equal((marketCheck("nope", {}) as any).code, "MARKET_KIND");
+  // App：外部腳本、外部網址、連網一律擋；沙盒裡本來就不能用的 eval 只提醒
+  const app = (html: string) => ({ schema: "warmth.app", schemaVersion: 1, name: "喝水", icon: { emoji: "💧", color: "#4F9BFF", png: "" }, version: "1", html });
+  assert.equal(marketCheck("app", app("<!DOCTYPE html><h1>hi</h1><script>localStorage.setItem('a','1')</script>")).ok, true);
+  for (const bad of ['<script src="https://cdn.x/a.js"></script>', "<script src=//x/a.js></script>", '<img src="https://x/a.png">', "<style>@import url(x.css)</style>",
+    "<div style=\"background:url('//x/a.png')\"></div>", "<script>fetch('/x')</script>", "<script>new WebSocket('wss://x')</script>", "<iframe></iframe>", '<meta http-equiv="refresh" content="0;url=https://x">',
+    "<script>import('https://x/m.js')</script>", '<a href="https://evil.test">點我</a>']) {
+    const r = marketCheck("app", app("<h1>x</h1>" + bad));
+    assert.equal((r as any).code, "MARKET_UNSAFE", bad);
+  }
+  assert.deepEqual(marketScanApp("<script>eval('1')</script>").warns.length, 1);
+  assert.equal((marketCheck("app", { ...app("<h1>x</h1>"), icon: { emoji: "x", color: "#000000", png: "data:image/jpeg;base64,AA" } }) as any).code, "MARKET_VALUE");   // 圖示只收 PNG
+}
+{
+  const T = "t".repeat(32);
+  const up: any[] = [];
+  const { calls, call, raw } = setup({ env: { WARMTH_ADMIN_TOKEN: T }, rpc: {
+    warmth_market_list: (a) => [{ id: 1, kind: "theme", title: "夜藍", mine: a.p_user === "11111111-2222-3333-4444-555555555555" }],
+    warmth_market_get: (a) => a.p_id === 1 ? { id: 1, kind: "theme", content: { schema: "warmth.theme" } } : null,
+    warmth_market_upload: (a) => { up.push(a); return { id: 7, status: "pending", size: 100 }; },
+    warmth_market_download: (a) => ({ ok: true, downloads: a.p_key ? 5 : 4 }),
+    warmth_market_like: (a) => ({ liked: a.p_on, likes: 2 }),
+    warmth_market_report: () => { throw new Error('db 400 {"code":"P0001","message":"MARKET_DUP: 你已經檢舉過了，營運會盡快處理"}'); },
+    warmth_market_delete: () => ({ ok: true }),
+    warmth_admin_market_list: (a) => [{ id: 1, status: a.p_status }],
+    warmth_admin_market_counts: () => ({ pending: 3, reported: 1 }),
+    warmth_admin_market_get: (a) => a.p_id === 1 ? { id: 1, content: {} } : null,
+    warmth_admin_market_review: (a) => ({ ok: true, ...a }),
+  } });
+  const anon = (m: string, p: string, body?: unknown) => raw(m, p, { "content-type": "application/json", origin: "https://watermelon0307.github.io" }, body === undefined ? undefined : JSON.stringify(body));
+  // 沒登入：讀清單、一件、下載（裝置代號換成雜湊）
+  const l = await anon("GET", "/market/list?kind=theme&sort=hot&q=%25夜_藍&limit=999");
+  assert.equal(l.status, 200);
+  assert.equal(((await l.json()) as any).signedIn, false);
+  assert.deepEqual(calls.at(-1), { fn: "warmth_market_list", args: { p_user: null, p_kind: "theme", p_sort: "hot", p_q: "夜藍", p_mine: false, p_offset: 0, p_limit: 50 } });
+  assert.equal((await anon("GET", "/market/list?kind=evil")).status, 200);
+  assert.equal(calls.at(-1)!.args.p_kind, "");
+  assert.equal((await anon("GET", "/market/list?mine=1")).status, 401);
+  assert.equal((await anon("GET", "/market/item?id=1")).status, 200);
+  assert.equal((await anon("GET", "/market/item?id=2")).status, 404);
+  assert.equal((await anon("POST", "/market/download", { id: 1, d: "abcdefghijklmnop12" })).status, 200);
+  assert.match(calls.at(-1)!.args.p_key, /^[0-9a-f]{32}$/);
+  await anon("POST", "/market/download", { id: 1, d: "x" });                              // 不像裝置代號：照樣回，不算數
+  assert.equal(calls.at(-1)!.args.p_key, "");
+  const nw = await anon("POST", "/market/upload", { kind: "theme", title: "x" });
+  assert.equal(nw.status, 401);
+  assert.equal(((await nw.json()) as any).code, "MARKET_AUTH");
+  // 登入：上傳走白名單；違規字詞、未知欄位、不安全的 App 都不會送到資料庫
+  const sbc = { schema: "warmth.statusbar", schemaVersion: 1, name: "小熊", style: { layout: "split", time: "24", battery: "heart" } };
+  assert.equal((await call("POST", "/market/upload", { kind: "nope", title: "x", content: sbc })).status, 400);
+  assert.equal((await call("POST", "/market/upload", { kind: "statusbar", title: " ", content: sbc })).status, 400);
+  assert.equal((await call("POST", "/market/upload", { kind: "statusbar", title: "x", content: { ...sbc, hack: 1 } })).status, 400);
+  const fl = await call("POST", "/market/upload", { kind: "statusbar", title: "約炮", content: sbc });
+  assert.equal(((await fl.json()) as any).code, "MARKET_TEXT");
+  const un = await call("POST", "/market/upload", { kind: "app", title: "x", content: { schema: "warmth.app", html: '<script src="https://x/a.js"></script>' } });
+  assert.equal(((await un.json()) as any).code, "MARKET_UNSAFE");
+  assert.equal((await call("POST", "/market/upload", { kind: "statusbar", title: "x", content: sbc, preview: "https://x/a.png" })).status, 400);
+  assert.equal(up.length, 0);
+  const okr = await call("POST", "/market/upload", { kind: "statusbar", title: " 小熊狀態欄 ", desc: "可愛", tags: ["#可愛", "小熊", 3, "a,b", "x", "y", "z"], version: "1.2", content: sbc, author_name: "星野", extra: 1 });
+  assert.equal(okr.status, 200);
+  assert.deepEqual(up[0], { p_user: "11111111-2222-3333-4444-555555555555", p_author_name: "星野", p_kind: "statusbar", p_title: "小熊狀態欄", p_descr: "可愛", p_tags: ["可愛", "小熊", "a b", "x", "y"], p_version: "1.2", p_content: sbc, p_preview: null });
+  // 按讚、檢舉（資料庫說重複 → 409）、刪除、我的上傳
+  assert.equal(((await (await call("POST", "/market/like", { id: 1, on: true })).json()) as any).likes, 2);
+  assert.equal((await call("POST", "/market/report", { id: 1, kind: "nope" })).status, 400);
+  const rp = await call("POST", "/market/report", { id: 1, kind: "malware", reason: "偷資料" });
+  assert.equal(rp.status, 409);
+  assert.deepEqual(await rp.json(), { error: "你已經檢舉過了，營運會盡快處理", code: "MARKET_DUP" });
+  assert.equal((await call("POST", "/market/delete", {})).status, 400);
+  assert.equal((await call("POST", "/market/delete", { id: 3 })).status, 200);
+  assert.deepEqual(calls.at(-1), { fn: "warmth_market_delete", args: { p_user: "11111111-2222-3333-4444-555555555555", p_id: 3 } });
+  const mine: any = await (await call("GET", "/market/list?mine=1")).json();
+  assert.equal(mine.list[0].mine, true);
+  // 營運：要管理員代碼；退回、下架要寫原因
+  assert.equal((await raw("GET", "/admin/market?status=pending", {})).status, 403);
+  const al: any = await (await raw("GET", "/admin/market?status=pending", { "x-admin-token": T })).json();
+  assert.equal(al.list[0].status, "pending");
+  assert.equal(((await (await raw("GET", "/admin/market/counts", { "x-admin-token": T })).json()) as any).pending, 3);
+  assert.equal((await raw("GET", "/admin/market/item?id=9", { "x-admin-token": T })).status, 404);
+  const adm = (body: unknown) => raw("POST", "/admin/market/review", { "x-admin-token": T, "content-type": "application/json" }, JSON.stringify(body));
+  assert.equal((await adm({ id: 1, action: "nuke" })).status, 400);
+  assert.equal((await adm({ id: 1, action: "reject", reason: " " })).status, 400);
+  assert.equal((await adm({ id: 1, action: "approve" })).status, 200);
+  assert.deepEqual(calls.at(-1), { fn: "warmth_admin_market_review", args: { p_id: 1, p_action: "approve", p_reason: "" } });
+}
+{
+  // 還沒套遷移：說要先套 20261230
+  const { call } = setup();
+  const r = await call("GET", "/market/list");
+  assert.equal(r.status, 503);
+  assert.match(((await r.json()) as any).error, /20261230_warmth_market/);
 }
 
 console.log("handler_test ok");
