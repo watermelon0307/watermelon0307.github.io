@@ -22762,7 +22762,7 @@ function Q7(e) {
   return { id: String(e.id), kind: e.kind, name: String(e.name), avatar: e.avatar ?? null, data: BS(ywKinFix(e.id, st(e.data, {}))), wallet: Number(e.wallet), pinned: !!e.pinned, createdAt: Number(e.created_at) };
 }
 function BS(e) {
-  return { memoryPrefs: e.memoryPrefs && typeof e.memoryPrefs == "object" ? { longTerm: e.memoryPrefs.longTerm !== false, prefs: e.memoryPrefs.prefs !== false, share: e.memoryPrefs.share === true, sensitive: e.memoryPrefs.sensitive !== false, trace: e.memoryPrefs.trace !== false } : void 0, relation: e.familyLock === true && !ywKinRelOk(e.relation) ? "家人" : e.relation ?? "", gender: e.gender ?? "", age: e.age, occupation: e.occupation, appearance: e.appearance ?? "", persona: e.persona ?? "", background: e.background ?? "", personality: jhA(e.personality), speech: { catchphrases: [], emojis: [], length: "short", callUser: "", notes: "", ...e.speech ?? {} }, voice: { provider: "browser", rate: 1, pitch: 1, ...e.voice ?? {} }, opening: e.opening ?? "", activeness: e.activeness, distilled: e.distilled, anniversaries: e.anniversaries ?? [], frame: e.frame, frameFit: RF(e.frameFit), cover: e.cover, tagline: e.tagline, deepThinking: e.deepThinking ?? false, proactiveOff: e.proactiveOff ?? false, model: e.model, toolsOff: e.toolsOff ?? false, alive: { ...iJ, ...e.alive ?? {} }, nativeLang: ywNL.norm(e.nativeLang), systemExtra: e.systemExtra ? String(e.systemExtra).slice(0, 2e4) : void 0, emotion: { showMood: true, ...e.emotion ?? {} }, attachment: ["secure", "anxious", "avoidant", "disorganized"].includes(e.attachment) ? e.attachment : void 0, growth: { enabled: true, ...e.growth ?? {}, ...e.familyLock === true ? { track: "bond" } : {} }, neverDo: uh(e.neverDo, 3, 80), birthday: JhA(e.birthday), zodiac: MB(e.zodiac, 10), district: MB(e.district, 40), tags: e.tags ? { core: uh(e.tags.core, 3, 12), contrast: MB(e.tags.contrast, 40) ?? "" } : void 0, likes: uh(e.likes, 12, 40), dislikes: uh(e.dislikes, 12, 40), landmines: uh(e.landmines, 6, 60), secrets: (Array.isArray(e.secrets) ? e.secrets : []).filter((A) => A && typeof A.text == "string" && A.text.trim()).slice(0, 3).map((A) => ({ text: A.text.trim().slice(0, 200), revealed: !!A.revealed })), routine: uS(e.routine), timezone: MB(e.timezone, 40), economy: e.economy ? { incomeTier: MB(e.economy.incomeTier, 20) ?? "", spending: MB(e.economy.spending, 60) ?? "" } : void 0, circle: (Array.isArray(e.circle) ? e.circle : []).filter((A) => A && typeof A.name == "string" && A.name.trim()).slice(0, 6).map((A) => ({ name: A.name.trim().slice(0, 20), role: String(A.role ?? "").trim().slice(0, 20), personaLine: String(A.personaLine ?? "").trim().slice(0, 80) })), privacyLock: { phone: e.privacyLock?.phone ?? true, diary: e.privacyLock?.diary ?? false }, busyReplies: e.busyReplies === true, homeStyle: GhA.includes(e.homeStyle) ? e.homeStyle : void 0, cohabit: e.cohabit, proactiveDailyCap: typeof e.proactiveDailyCap == "number" && Number.isFinite(e.proactiveDailyCap) ? Math.min(12, Math.max(0, Math.round(e.proactiveDailyCap))) : void 0, pronunciation: Array.isArray(e.pronunciation) ? e.pronunciation.filter((A) => A && typeof A.from == "string" && typeof A.to == "string" && A.from && A.to).map((A) => ({ from: A.from, to: A.to })) : void 0, familyLock: e.familyLock === true || void 0, virtualSelf: e.virtualSelf === true || void 0, proactiveCallOff: e.proactiveCallOff === true || void 0, voiceSamples: ywKinList(e.voiceSamples), stage: ywKinStage(e.stage), blocked: ywBlkN(e.blocked), blockedMe: ywBlkN(e.blockedMe) };
+  return { memoryPrefs: e.memoryPrefs && typeof e.memoryPrefs == "object" ? { longTerm: e.memoryPrefs.longTerm !== false, prefs: e.memoryPrefs.prefs !== false, share: e.memoryPrefs.share === true, sensitive: e.memoryPrefs.sensitive !== false, trace: e.memoryPrefs.trace !== false } : void 0, relation: e.familyLock === true && !ywKinRelOk(e.relation) ? "家人" : e.relation ?? "", gender: e.gender ?? "", age: e.age, occupation: e.occupation, appearance: e.appearance ?? "", persona: e.persona ?? "", background: e.background ?? "", personality: jhA(e.personality), speech: { catchphrases: [], emojis: [], length: "short", callUser: "", notes: "", ...e.speech ?? {} }, voice: { provider: "browser", rate: 1, pitch: 1, ...e.voice ?? {} }, opening: e.opening ?? "", activeness: e.activeness, distilled: e.distilled, anniversaries: e.anniversaries ?? [], frame: e.frame, frameFit: RF(e.frameFit), cover: e.cover, tagline: e.tagline, deepThinking: e.deepThinking ?? false, proactiveOff: e.proactiveOff ?? false, model: e.model, toolsOff: e.toolsOff ?? false, alive: { ...iJ, ...e.alive ?? {} }, nativeLang: ywNL.norm(e.nativeLang), systemExtra: e.systemExtra ? String(e.systemExtra).slice(0, 2e4) : void 0, emotion: { showMood: true, ...e.emotion ?? {} }, attachment: ["secure", "anxious", "avoidant", "disorganized"].includes(e.attachment) ? e.attachment : void 0, growth: { enabled: true, ...e.growth ?? {}, ...e.familyLock === true ? { track: "bond" } : {} }, neverDo: uh(e.neverDo, 3, 80), birthday: JhA(e.birthday), zodiac: MB(e.zodiac, 10), district: MB(e.district, 40), tags: e.tags ? { core: uh(e.tags.core, 3, 12), contrast: MB(e.tags.contrast, 40) ?? "" } : void 0, likes: uh(e.likes, 12, 40), dislikes: uh(e.dislikes, 12, 40), landmines: uh(e.landmines, 6, 60), secrets: (Array.isArray(e.secrets) ? e.secrets : []).filter((A) => A && typeof A.text == "string" && A.text.trim()).slice(0, 3).map((A) => ({ text: A.text.trim().slice(0, 200), revealed: !!A.revealed })), routine: uS(e.routine), timezone: MB(e.timezone, 40), economy: e.economy ? { incomeTier: MB(e.economy.incomeTier, 20) ?? "", spending: MB(e.economy.spending, 60) ?? "" } : void 0, circle: (Array.isArray(e.circle) ? e.circle : []).filter((A) => A && typeof A.name == "string" && A.name.trim()).slice(0, 6).map((A) => ({ name: A.name.trim().slice(0, 20), role: String(A.role ?? "").trim().slice(0, 20), personaLine: String(A.personaLine ?? "").trim().slice(0, 80) })), privacyLock: { phone: e.privacyLock?.phone ?? true, diary: e.privacyLock?.diary ?? false }, busyReplies: e.busyReplies === true, homeStyle: GhA.includes(e.homeStyle) ? e.homeStyle : void 0, cohabit: e.cohabit, proactiveDailyCap: typeof e.proactiveDailyCap == "number" && Number.isFinite(e.proactiveDailyCap) ? Math.min(12, Math.max(0, Math.round(e.proactiveDailyCap))) : void 0, pronunciation: Array.isArray(e.pronunciation) ? e.pronunciation.filter((A) => A && typeof A.from == "string" && typeof A.to == "string" && A.from && A.to).map((A) => ({ from: A.from, to: A.to })) : void 0, familyLock: e.familyLock === true || void 0, virtualSelf: e.virtualSelf === true || void 0, proactiveCallOff: e.proactiveCallOff === true || void 0, voiceSamples: ywKinList(e.voiceSamples), stage: ywKinStage(e.stage), blocked: ywBlkN(e.blocked), blockedMe: ywBlkN(e.blockedMe), rel: ywRelN(e.rel) };
 }
 // 拉黑（2026-12）：blocked＝你把 TA 拉黑（TA 的訊息、主動來找你都收不到，你也傳不出去）；blockedMe＝TA 把你拉黑（block_user 工具，到 until 自動解除；
 // 這段時間你傳的訊息會被拒收）。兩個都只能從專用的路由或工具改，PUT /api/characters/:id 會把它們拿掉。
@@ -22772,6 +22772,9 @@ function ywBlkN(b) {
   Number(b.until) > 0 && (o.until = Number(b.until));
   typeof b.reason == "string" && b.reason.trim() && (o.reason = b.reason.trim().slice(0, 80));
   Number(b.verifyAt) > 0 && (o.verifyAt = Number(b.verifyAt));
+  typeof b.reasonKey == "string" && /^[a-z_]{2,16}$/.test(b.reasonKey) && (o.reasonKey = b.reasonKey);
+  b.hideFeed === false && (o.hideFeed = false);
+  b.keepHistory === false && (o.keepHistory = false);
   return o;
 }
 function ywBlkOn(e, ch) {
@@ -22780,6 +22783,81 @@ function ywBlkOn(e, ch) {
   if (d.blocked) return true;
   const m = d.blockedMe;
   return !!(m && (!m.until || m.until > e.now().getTime()));
+}
+// ───────── 關係管理（2026-12）：拉黑、暫停互動、限制互動、免打擾、隱藏、取消關注、刪除好友、重置關係 ─────────
+// 全部由使用者控制（專用路由），角色不能改。data.rel 與 data.blocked 都是白名單欄位，PUT /api/characters/:id 會把它們拿掉。
+// 統一的狀態在 ywRelOf()：dm 私聊、voice 通話、group 群組、proactive 主動訊息／動態，伺服器端強制（排程、通話、群組、朋友圈都看這裡）。
+const ywRelJobs = new Set(["proactive", "reminder", "call_retry", "care", "festival", "gift_give", "gift_hint", "greeting", "home_note", "home_reply", "date_start", "plan", "promise_checkin", "char_comment", "char_post", "npc_comment"]);
+const ywRelPause = { "1h": 36e5, "6h": 216e5, "24h": 864e5, "3d": 2592e5, "7d": 6048e5, "30d": 2592e6 };
+function ywRelN(r) {
+  if (!r || typeof r != "object") return void 0;
+  const o = {};
+  r.mute === true && (o.mute = true);
+  r.hidden === true && (o.hidden = true);
+  r.unfollow === true && (o.unfollow = true);
+  r.unfriend === true && (o.unfriend = true);
+  if (r.pause && typeof r.pause == "object" && Number(r.pause.at) > 0) {
+    o.pause = { at: Number(r.pause.at), autoResume: r.pause.autoResume !== false };
+    Number(r.pause.until) > 0 && (o.pause.until = Number(r.pause.until));
+    r.pause.due === true && (o.pause.due = true);
+  }
+  if (r.restrict && typeof r.restrict == "object") {
+    const q = {};
+    for (const k of ["dm", "voice", "group", "proactive"]) r.restrict[k] === false && (q[k] = false);
+    Object.keys(q).length && (o.restrict = q);
+  }
+  return Object.keys(o).length ? o : void 0;
+}
+function ywRelOf(e, ch) {
+  const d = ch && ch.data || {}, now = e.now().getTime(), r = d.rel || {}, bm = d.blockedMe, rs = r.restrict || {};
+  const blocked = !!d.blocked, blockedMe = !!(bm && (!bm.until || bm.until > now));
+  const p = r.pause, paused = !!(p && (p.autoResume === false || !p.until || p.until > now)), gone = r.unfriend === true;
+  const off = blocked || blockedMe || paused || gone;
+  return { blocked, blockedMe, paused, unfriend: gone, muted: r.mute === true, hidden: r.hidden === true, unfollow: r.unfollow === true, pauseUntil: p && p.until || null,
+    dm: !off && rs.dm !== false, voice: !off && rs.voice !== false, group: !(blocked || blockedMe || gone) && rs.group !== false, proactive: !off && rs.proactive !== false && rs.dm !== false };
+}
+function ywRelOff(e, ch, what) { return !ywRelOf(e, ch)[what]; }
+// 動態（朋友圈、ANGEL.NET、推薦）：拉黑（有勾「同時隱藏動態與推薦」）、被拉黑、取消關注、隱藏、刪除好友
+function ywRelFeedOff(e, ch) {
+  const d = ch && ch.data || {}, r = d.rel || {}, bm = d.blockedMe;
+  return !!(d.blocked && d.blocked.hideFeed !== false || bm && (!bm.until || bm.until > e.now().getTime()) || r.unfollow || r.hidden || r.unfriend);
+}
+// 暫停到期：自動恢復的清掉並在聊天裡說一聲；不自動恢復的只提醒一次（一直暫停到你自己恢復）
+function ywRelSweep(e) {
+  const now = e.now().getTime();
+  for (const row of e.db.all("SELECT id, data FROM characters")) {
+    const d = st(row.data, {}), p = d.rel && d.rel.pause;
+    if (!p || !p.until || p.until > now) continue;
+    const ch = zA(e.db, row.id);
+    if (!ch) continue;
+    if (p.autoResume !== false) {
+      const nx = { ...d.rel };
+      delete nx.pause;
+      sc(e, ch.id, { data: { rel: ywRelN(nx) ?? null } });
+      ywSys(e, ch, `和${ch.name}的暫停互動結束了，TA 又可以來找你了。`);
+      e.bus.publish({ type: "refresh", scope: "characters" });
+    } else if (!p.due) {
+      sc(e, ch.id, { data: { rel: { ...d.rel, pause: { ...p, due: true } } } });
+      ywSys(e, ch, `和${ch.name}約定的暫停時間到了，要恢復互動嗎？（聊天設定 → 關係管理）`);
+      e.bus.publish({ type: "refresh", scope: "characters" });
+    }
+  }
+}
+function ywSys(e, ch, text, meta = {}) {
+  const cv = Rt(e, ch.id);
+  return Et(e, { conversationId: cv.id, sender: "system", kind: "system", content: text, meta: { blockedNote: true, ...meta } });
+}
+// 重置關係：好感、關係進度、約定、情緒狀態回到剛認識；keepMemory 保留 TA 記得的事，不保留就連事件簿一起清。聊天紀錄是否保留由 keepChat 決定。
+function ywRelReset(e, ch, o) {
+  const keepMemory = o.keepMemory === true, keepChat = o.keepChat === true, id = ch.id;
+  e.db.tx(() => {
+    for (const t of ["relationship", "char_state", "inner_state", "plans", "unresolved"]) e.db.run(`DELETE FROM ${t} WHERE character_id = ?`, id);
+    keepMemory || e.db.run("UPDATE memories SET retracted_at = COALESCE(retracted_at, ?) WHERE character_id = ? AND retracted_at IS NULL", e.now().getTime(), id);
+  });
+  const cv = Rt(e, id);
+  keepChat || ywWipeConv(e, cv.id, { forget: !keepMemory });
+  ywSys(e, ch, keepMemory ? `你和${ch.name}把關係重新來過了，TA 還記得你們說過的事。` : `你和${ch.name}把關係重新來過了，像剛認識一樣。`, { reset: true });
+  return { ok: true };
 }
 function ywVfLine(ch) {
   const g = String(ch?.data?.gender ?? ""), p = /^(男|male|m)$/i.test(g) ? "他" : /^(女|female|f)$/i.test(g) ? "她" : "他（她）";
@@ -26988,7 +27066,7 @@ function mAA(e) {
 }
 async function Kf(e, A, t) {
   const i = zA(e.db, A);
-  if (!i || i.kind === "npc" && t.kind === "proactive") return null;
+  if (!i || i.kind === "npc" && t.kind === "proactive" || ywRelOff(e, i, "voice")) return null;
   const n = e.now().getTime(), s = { id: Ze("call_"), characterId: A, status: "ringing", kind: t.kind, reason: t.reason, attempt: t.attempt ?? 1, createdAt: n, startedAt: null, endedAt: null, transcript: [] };
   return ru(e, s), t.seed && e.db.setSetting(YJ(s), { seed: t.seed, ...t.topic ? { topic: t.topic } : {} }), Wi(e, A, "call", t.kind === "wake" ? "打電話叫你起床" : t.kind === "plan" ? "打電話監督你" : "打電話給你", t.reason), e.bus.publish({ type: "call", characterId: A, reason: t.reason, callId: s.id }), e.push && await e.push.send({ title: `${i.name} 來電`, body: t.kind === "wake" ? "起床時間到了" : "點一下接聽", url: `/call/${s.id}`, tag: `call-${s.id}`, icon: i.avatar, call: true }).catch(() => {
   }), $t(e, "call_timeout", n + e.data.tuning.reminders.callRingSeconds * 1e3, { callId: s.id }, A), s;
@@ -29170,7 +29248,7 @@ function b1(e, A, t) {
 }
 function ip(e, A) {
   const t = zA(e.db, A);
-  return !t || hg(t.kind) || t.data.proactiveOff || ywBlkOn(e, t) ? 0 : SpA(t.data.personality.clingy, t.data.activeness);
+  return !t || hg(t.kind) || t.data.proactiveOff || ywRelOff(e, t, "proactive") ? 0 : SpA(t.data.personality.clingy, t.data.activeness);
 }
 const S1 = { multiplier: (e, A) => 1 };
 function ur(e, A, t) {
@@ -29295,7 +29373,7 @@ function ywPushDue(e, j, stale) {
 }
 async function ywPushDeliver(e, A) {
   const i = zA(e.db, A);
-  if (!i || hg(i.kind) || ywBlkOn(e, i)) return false;
+  if (!i || hg(i.kind) || ywRelOff(e, i, "proactive")) return false;
   const n = e.data.tuning.proactive, s = HC(e, A), a = e.now();
   if (s.lastUserAt && a.getTime() - s.lastUserAt < n.skipIfUserActiveWithinMin * 6e4) return ur(e, A), false;
   await RS(e, A);
@@ -29313,7 +29391,7 @@ async function ywPushDeliver(e, A) {
 }
 async function zeA(e, A, t = "") {
   const i = zA(e.db, A);
-  if (!i || hg(i.kind) || ywBlkOn(e, i)) return false;
+  if (!i || hg(i.kind) || ywRelOff(e, i, "proactive")) return false;
   const n = e.data.tuning.proactive, s = HC(e, A), a = e.now();
   if (s.lastUserAt && a.getTime() - s.lastUserAt < n.skipIfUserActiveWithinMin * 6e4) return ur(e, A), false;
   const r = VeA(e, A), g = ZF(r, n);
@@ -29548,7 +29626,7 @@ function F1(e, A) {
 // 朋友圈看不到的角色：TA 把你拉黑了（看不到 TA 的朋友圈），或你把 TA 拉黑了
 function ywHidAuth(e) {
   const o = new Set();
-  for (const r of e.db.all("SELECT id, data FROM characters")) { const d = st(r.data, {}); if (ywBlkOn(e, { data: { blocked: d.blocked, blockedMe: d.blockedMe } })) o.add(String(r.id)); }
+  for (const r of e.db.all("SELECT id, data FROM characters")) { const d = st(r.data, {}); if (ywRelFeedOff(e, { data: { blocked: d.blocked, blockedMe: d.blockedMe, rel: d.rel } })) o.add(String(r.id)); }
   return o;
 }
 function ywHidPosts(e, L) {
@@ -29635,7 +29713,7 @@ ${L.map((x) => "- " + x).join("\n")}
 }
 async function ctA(e, A, t, i) {
   const n = zA(e.db, t);
-  if (!n || n.kind === "npc" || ywBlkOn(e, n) || !e.db.get("SELECT id FROM posts WHERE id = ?", A)) return;
+  if (!n || n.kind === "npc" || ywRelFeedOff(e, n) || !e.db.get("SELECT id FROM posts WHERE id = ?", A)) return;
   const s = ot(e.db), a = ItA(e, A), r = Zl({ character: n, user: s, rules: mr(e, n.id).map((c) => c.content), relations: dc(e.db, n.id), allowActions: false, scene: "chat", speechLine: oi(e), worldLine: Lg(e, n), nl: "post" }), g = e.llm.get({ characterId: t }), I = `（導演提示）你在社群平台上看到這則貼文，作者是${a.author}：
 「${a.post}」
 目前的留言：
@@ -32438,7 +32516,7 @@ async function ZkA(e, A) {
   n.setHours(0, 0, 0, 0);
   const s = e.db.all("SELECT a, b, created_at FROM ai_chats WHERE created_at >= ?", n.getTime() - kiA).map((y) => ({ a: y.a, b: y.b, at: y.created_at }));
   if (s.some((y) => y.at >= n.getTime() && (y.a === A.id || y.b === A.id))) return;
-  const a = En(e.db).filter((y) => y.id !== A.id);
+  const a = En(e.db).filter((y) => y.id !== A.id && ywRelOf(e, y).group);   // 被你拉黑、刪除好友的角色不會在角色之間的聊天裡出現
   if (!a.length) return;
   const r = e.db.all("SELECT a, b, description FROM relations WHERE a = ? OR b = ?", A.id, A.id), g = (y, S) => r.find((b) => b.a === y && b.b === S)?.description ?? "", I = a.map((y) => ({ a: A.id, b: y.id, aSeesB: g(A.id, y.id), bSeesA: g(y.id, A.id) })), C = I.filter((y) => y.aSeesB || y.bSeesA), B = new Set(e.db.all("SELECT DISTINCT c.members FROM conversations c JOIN messages m ON m.conversation_id = c.id WHERE c.type = 'direct' AND m.sender = 'user'").flatMap((y) => {
     try {
@@ -32778,7 +32856,7 @@ async function jiA(e, A) {
   const f = rvA({ firstAt: Hf(e, A).firstAt, togetherSince: pvA(e, A), now: s }, n), m = /* @__PURE__ */ new Set([...C.anniversaries, ...I.filter((J) => J.reason === "anniversary" && J.anniversary).map((J) => rD(J.createdAt, J.anniversary))]), p = f && !m.has(rD(f.on, f.label)) ? f : null, y = `letters:rolled:${A}`, S = Ye(e.now());
   let b = null;
   e.db.getSetting(y, "") !== S && (b = e.rand(), e.db.setSetting(y, S));
-  const L = gvA({ now: s, taLetterTimes: d, anniversary: p, pendingUserLetterAt: E?.createdAt ?? null, daysKnown: Hf(e, A).days, lastCrisisAt: wvA(e, A), roll: b, initiativeOff: !!t.data.proactiveOff || ywBlkOn(e, t), unreadFromTa: I.some((J) => J.readAt === null) }, n);
+  const L = gvA({ now: s, taLetterTimes: d, anniversary: p, pendingUserLetterAt: E?.createdAt ?? null, daysKnown: Hf(e, A).days, lastCrisisAt: wvA(e, A), roll: b, initiativeOff: !!t.data.proactiveOff || ywRelOff(e, t, "proactive"), unreadFromTa: I.some((J) => J.readAt === null) }, n);
   if (!L.write) return null;
   i.add(A);
   const x = Go(e);
@@ -33905,7 +33983,7 @@ function ypDraftMsg(e, d, status) {
 }
 // AI 角色的錢包工具：只能動自己的帳戶與自己發的卡；你的帳戶只會收到「待你確認」的帳單建議與「待你領取」的紅包。
 function ypTools(e, A, t) {
-  if (t.type !== "direct" || ywBlkOn(e, A)) return [];
+  if (t.type !== "direct" || ywRelOff(e, A, "dm")) return [];
   const rich = ba(e, A.id, "redpacket");   // 給錢、發卡要等關係解鎖「發紅包和轉帳」；記帳建議、看自己的帳戶不用
   const conv = t, mine = () => e.db.all("SELECT * FROM pay_cards WHERE char_id = ? AND status IN ('offer','active','paused') ORDER BY created_at DESC", A.id).map((r) => ypCardRow(e, r));
   const money = (n) => `${Math.round(n).toLocaleString("en-US")} 元`;
@@ -34138,6 +34216,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "") {
       return Et(e, { conversationId: A, sender: "system", kind: "system", content: ywVfLine(B), meta: { blockedNote: true, verify: true } }), rj;
     }
   }
+  if (a.type === "direct" && !ywRelOf(e, zA(e.db, B.id)).dm) return C;   // 暫停互動、刪除好友、限制私聊：你的訊息留在聊天裡，TA 不回
   if (Vi.onUserReplied(e, B.id), a.type === "direct") try {
     Vi.onUserText(e, B.id, n ? "" : t, { crisis: r });
   } catch (m) {
@@ -34226,7 +34305,7 @@ function ywPick(e, A, n, C, def) {
   return def.filter((x) => !mu.includes(x.id));
 }
 async function bQ(e, A, t, i = {}) {
-  const n = A.members.map((_) => zA(e.db, _)).filter((_) => !!_);
+  const n = A.members.map((_) => zA(e.db, _)).filter((_) => !!_ && ywRelOf(e, _).group);   // 拉黑、被拉黑、刪除好友、限制群組的角色不在群組裡發言
   if (!n.length) return [];
   const s = e.data.tuning.group, a = ot(e.db), r = A.settings && A.settings.myNick || a.nickname || a.name || "我", g = ta(e.db, A.id, i.historyBefore ?? null, Math.max(6, Math.min(120, Number(A.settings?.contextSize) || e.data.tuning.chat.historyMessages))), I = [...g].reverse().find((_) => _.sender === "user"), C = I?.content ?? "", B = !!I?.meta.crisis && !i.directorNote, ywGk = I?.meta?.crisisKind, c = ywPick(e, A, n, C, ONA(n.filter((_) => !(Array.isArray(A.settings?.muted) ? A.settings.muted : []).includes(_.id)).map((_) => ({ id: _.id, name: _.name, humor: _.data.personality.humor, candor: _.data.personality.candor, clingy: _.data.personality.clingy })), C, s.maxResponders, e.rand)), E = A.settings.chapterId ? e.data.story.chapters.find((_) => _.id === A.settings.chapterId) : null, d = TpA(s.personaBudgetChars, s.personaMaxChars, n.length), f = n.map((_) => OpA({ character: _, callUser: _.data.speech.callUser || r, rules: mr(e, _.id).filter((nA) => !nA.global).map((nA) => nA.content), relations: dc(e.db, _.id).filter((nA) => A.members.includes(nA.id)), distilledBudget: d, stageLines: QY(e, _), oocNotes: yS(e, _.id) })).join(`
 
@@ -35397,11 +35476,15 @@ class GxA {
     this.busy = true;
     let A = 0;
     try {
-      try { ypSweep(this.ctx); } catch (x) { console.error("[pay sweep]", x); }   // WARMTH PAY：過期紅包退回、薪資入帳
+      try { ypSweep(this.ctx); ywRelSweep(this.ctx); } catch (x) { console.error("[pay sweep]", x); }   // WARMTH PAY：過期紅包退回、薪資入帳
       const t = this.ctx.now().getTime(), i = this.ctx.db.all("SELECT * FROM jobs WHERE status = 'pending' AND run_at <= ? ORDER BY run_at LIMIT 8", t);
       for (const n of i) {
         if (n.character_id && I7(n.type) && yr(this.ctx.db, n.character_id)) {
           this.ctx.db.run("UPDATE jobs SET status = 'cancelled', last_error = 'npc' WHERE id = ?", n.id);
+          continue;
+        }
+        if (n.character_id && ywRelJobs.has(n.type) && ywRelOff(this.ctx, zA(this.ctx.db, n.character_id), "proactive")) {   // 拉黑、暫停、限制之後，排好還沒送的主動訊息、來電、提醒送出前再檢查一次，一律取消
+          this.ctx.db.run("UPDATE jobs SET status = 'cancelled', last_error = 'rel' WHERE id = ?", n.id);
           continue;
         }
         const s = xxA[n.type];
@@ -38246,7 +38329,7 @@ function ywCplUserMsgs(e, cid) {
 }
 // 誰可以邀請、什麼時候：門檻（戀人以上）＋聊過至少 10 句或認識 3 天以上＋沒有進行中的邀請＋冷卻；全站一天最多一封新邀請
 function ywCplCanInvite(e, ch) {
-  if (!ywCplGate(e, ch, "invite").ok) return false;
+  if (!ywCplGate(e, ch, "invite").ok || ywRelOff(e, ch, "proactive")) return false;   // 拉黑、暫停、限制主動：不再邀請你
   const now = e.now().getTime(), sp = ywCplRow(e, ch.id);
   if (sp && sp.status === "active") return false;
   if (sp && sp.status === "closed" && now - Number(sp.updated_at) < 30 * ywCplDay) return false;
@@ -38274,7 +38357,7 @@ async function ywCplTick(e) {
     if (!ywCplCanInvite(e, ch)) continue;
     const id = Ze("cpi_");
     let mid = null;
-    if (!ch.data.proactiveOff && !ywBlkOn(e, ch)) {
+    if (!ch.data.proactiveOff && !ywRelOff(e, ch, "proactive")) {
       const conv = Rt(e, ch.id);
       Et(e, { conversationId: conv.id, sender: ch.id, kind: "text", content: line });
       mid = Et(e, { conversationId: conv.id, sender: ch.id, kind: "action", content: "（邀請你一起建立情侶空間）", meta: { action: { type: "couple_invite", inviteId: id, st: "pending", line } } }).id;
@@ -38821,7 +38904,7 @@ function zUA(e) {
       if (p) return c.json({ error: p }, 400);
     }
     E.data && I(E.data.frame) && delete E.data.frame, E.data && I(E.data.cover) && delete E.data.cover;
-    E.data && (delete E.data.blocked, delete E.data.blockedMe);   // 拉黑只能走 /block（你）或 block_user 工具（TA）
+    E.data && (delete E.data.blocked, delete E.data.blockedMe, delete E.data.rel);   // 拉黑只能走 /block（你）或 block_user 工具（TA）
     const f = sc(A, c.req.param("id"), E);
     return f ? c.json(f) : c.json({ error: "not found" }, 404);
   }), i.post("/api/characters/:id/block", async (c) => {
@@ -38829,7 +38912,8 @@ function zUA(e) {
     if (!d) return c.json({ error: "not found" }, 404);
     // 解除拉黑的四種方式（os/Blocklist.html、聊天室）：restore 恢復原本關係／distance 保留距離（TA 不主動找你）／friend 重新成為朋友／fresh 全新開始（清掉聊天與這段聊天的記憶）。
     // 拉黑期間沒收到的訊息不會補發。拉黑與解除都由使用者決定，不呼叫模型、不扣額度。
-    const was = !!(d.data && d.data.blocked), mode = ["restore", "distance", "friend", "fresh"].includes(E.mode) ? E.mode : "restore", patch = { blocked: E.on ? { at: A.now().getTime(), reason: typeof E.reason == "string" ? E.reason : void 0 } : void 0 };
+    const was = !!(d.data && d.data.blocked), mode = ["restore", "distance", "friend", "fresh"].includes(E.mode) ? E.mode : "restore", patch = { blocked: E.on ? { at: A.now().getTime(), reason: typeof E.reason == "string" ? E.reason : void 0, reasonKey: E.reasonKey, hideFeed: E.hideFeed !== false, keepHistory: E.keepHistory !== false } : void 0 };
+    if (E.on && !was) { patch.rel = ywRelN({ ...d.data.rel ?? {}, pause: void 0 }) ?? null; E.keepHistory === false && ywWipeConv(A, Rt(A, d.id).id, { forget: false }); }   // 拉黑會蓋過暫停；沒勾「保留歷史聊天」就清掉聊天紀錄（TA 記得的事還在）
     if (!E.on && was) { mode === "distance" && (patch.proactiveOff = true); mode === "friend" && (patch.proactiveOff = false); }
     const f = sc(A, d.id, { data: patch });
     if (!E.on && was) {
@@ -38838,6 +38922,39 @@ function zUA(e) {
       Et(A, { conversationId: cv.id, sender: "system", kind: "system", content: mode === "fresh" ? `你和${d.name}重新開始了。` : mode === "friend" ? `你和${d.name}重新成為朋友了。` : mode === "distance" ? `你已解除對${d.name}的拉黑，TA 不會主動來找你。` : `你已解除對${d.name}的拉黑。`, meta: { blockedNote: true } });
     }
     return A.bus.publish({ type: "refresh", scope: "characters" }), c.json(f);
+  }), i.get("/api/characters/:id/rel", (c) => {
+    const d = zA(A.db, c.req.param("id"));
+    return d ? c.json({ rel: d.data.rel ?? {}, state: ywRelOf(A, d), blocked: d.data.blocked ?? null }) : c.json({ error: "not found" }, 404);
+  }), i.post("/api/characters/:id/rel", async (c) => {
+    // 關係管理：訊息免打擾 mute、暫停互動 pause（{ duration: 1h|6h|24h|3d|7d|30d|manual, autoResume }）、resume、限制互動 restrict { dm, voice, group, proactive }、
+    // 隱藏角色 hidden、取消關注 unfollow、刪除好友 unfriend。免費、不限次數、不用 AI；角色不能改這份設定。
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
+    if (!d) return c.json({ error: "not found" }, 404);
+    const r = { ...d.data.rel ?? {} }, now = A.now().getTime(), notes = [];
+    for (const k of ["mute", "hidden", "unfollow"]) typeof E[k] == "boolean" && (E[k] ? r[k] = true : delete r[k]);
+    if (typeof E.unfriend == "boolean") {
+      E.unfriend ? (r.unfriend = true, notes.push(`你把${d.name}刪除好友了，TA 不會再來找你；想恢復的話到「關係管理」重新加回來。`)) : (delete r.unfriend, notes.push(`你把${d.name}重新加回好友了。`));
+    }
+    if (E.resume === true && r.pause) delete r.pause, notes.push(`你恢復了和${d.name}的互動。`);
+    if (E.pause) {
+      const dur = ywRelPause[E.pause.duration];
+      if (!dur && E.pause.duration !== "manual") return c.json({ error: "暫停時間不對" }, 400);
+      r.pause = { at: now, autoResume: E.pause.autoResume !== false, ...dur ? { until: now + dur } : {} };
+      notes.push(`你暫停了和${d.name}的互動${dur ? `（${{ "1h": "1 小時", "6h": "6 小時", "24h": "24 小時", "3d": "3 天", "7d": "7 天", "30d": "30 天" }[E.pause.duration]}）` : "（直到你恢復）"}，這段時間 TA 不會主動來找你，也不會回覆。`);
+    }
+    if (E.restrict && typeof E.restrict == "object") {
+      const q = { ...r.restrict ?? {} };
+      for (const k of ["dm", "voice", "group", "proactive"]) typeof E.restrict[k] == "boolean" && (E.restrict[k] ? delete q[k] : q[k] = false);
+      Object.keys(q).length ? r.restrict = q : delete r.restrict;
+    }
+    const f = sc(A, d.id, { data: { rel: ywRelN(r) ?? null } });
+    for (const t of notes) ywSys(A, d, t);
+    return A.bus.publish({ type: "refresh", scope: "characters" }), c.json({ rel: f.data.rel ?? {}, state: ywRelOf(A, f) });
+  }), i.post("/api/characters/:id/reset", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
+    if (!d) return c.json({ error: "not found" }, 404);
+    const r = ywRelReset(A, d, E);
+    return A.bus.publish({ type: "refresh", scope: "characters" }), c.json(r);
   }), i.post("/api/characters/:id/verify", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
     if (!d) return c.json({ error: "not found" }, 404);
@@ -39017,6 +39134,7 @@ function zUA(e) {
   }), i.get("/api/music/search", async (c) => c.json(await stA(A, c.req.query("q") ?? "", 8))), i.delete("/api/messages/:id", (c) => (pY(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/calls", async (c) => {
     const E = await c.req.json().catch(() => ({ characterId: "" }));
     if (!E?.characterId || !zA(A.db, E.characterId)) return c.json({ error: "not found" }, 404);
+    { const rs = ywRelOf(A, zA(A.db, E.characterId)); if (!rs.voice) return c.json({ error: rs.blocked ? "你已經把 TA 拉黑了" : rs.blockedMe ? "對方現在不想接你的電話" : rs.paused ? "你們現在暫停互動中" : rs.unfriend ? "你們已經不是好友了" : "你限制了 TA 的通話" }, 403); }
     const f = await pAA(A, E.characterId);
     return f ? c.json(f) : c.json({ error: "not found" }, 404);
   }), i.get("/api/calls/:id", (c) => {

@@ -23,6 +23,8 @@
     var m = Math.max(1, Math.round((t - Date.now()) / 60000));
     return m < 60 ? m + ' 分鐘' : m < 1440 ? Math.round(m / 60) + ' 小時' : Math.round(m / 1440) + ' 天';
   }
+  function relOf(c) { return (c.data && c.data.rel) || {}; }
+  function pauseOn(c) { var p = relOf(c).pause; return p && (p.autoResume === false || !p.until || p.until > Date.now()) ? p : null; }
   function meOn(c) { var m = c.data && c.data.blockedMe; return m && (!m.until || m.until > Date.now()) ? m : null; }
   function chOf(id) { return S.chars.filter(function (c) { return c.id === id; })[0]; }
 
@@ -42,6 +44,18 @@
       return '<div class="bl-row">' + av(c) + '<span class="bl-tx"><b>' + esc(c.name) + '<span class="bl-tag">朋友驗證</span></b><small>' + (m.until ? '大約 ' + left(m.until) + '後自動解除' : '要等 TA 通過朋友驗證') + '</small></span><button type="button" class="bl-btn pri" data-b="vf" data-id="' + esc(c.id) + '">朋友驗證</button></div>';
     }).join('') : '<p class="bl-empty">目前沒有角色把你拉黑</p>';
     h += '</div><p class="bl-note">角色被你吵到、被騷擾時可能會把你拉黑。這段時間你傳的訊息會被拒收，也看不到 TA 的朋友圈。送一段自我介紹或道歉，TA 會照自己的個性決定要不要通過。</p></section>';
+    // 其他關係設定：暫停互動、限制、隱藏、已刪好友、免打擾、取消關注（隱藏和刪除好友後聊天列表看不到 TA，這裡是找回的地方）
+    var other = S.chars.filter(function (c) { var r = relOf(c); return !(c.data && c.data.blocked) && (pauseOn(c) || r.hidden || r.unfriend || r.mute || r.unfollow || (r.restrict && Object.keys(r.restrict).length)); });
+    h += '<section class="bl-sec"><div class="bl-h"><b>其他關係設定</b><span>' + other.length + ' 位</span></div><div class="bl-card">';
+    h += other.length ? other.map(function (c) {
+      var r = relOf(c), tags = [], p = pauseOn(c), rs = r.restrict || {};
+      if (p) tags.push(p.until ? '暫停中・剩 ' + left(p.until) : '暫停中');
+      if (r.unfriend) tags.push('已刪除好友'); if (r.hidden) tags.push('已隱藏'); if (r.mute) tags.push('免打擾'); if (r.unfollow) tags.push('已取消關注');
+      [['dm', '私聊'], ['voice', '通話'], ['group', '群組'], ['proactive', '主動訊息']].forEach(function (x) { if (rs[x[0]] === false) tags.push('限制' + x[1]); });
+      var btn = r.unfriend ? ['readd', '加回好友'] : p ? ['resume', '恢復互動'] : r.hidden ? ['unhide', '取消隱藏'] : ['clear', '全部還原'];
+      return '<div class="bl-row">' + av(c) + '<span class="bl-tx"><b>' + esc(c.name) + '</b><small>' + esc(tags.join('・')) + '</small></span><button type="button" class="bl-btn" data-b="' + btn[0] + '" data-id="' + esc(c.id) + '">' + btn[1] + '</button></div>';
+    }).join('') : '<p class="bl-empty">沒有暫停、隱藏或被限制的角色</p>';
+    h += '</div><p class="bl-note">這些在聊天室的「聊天設定 → 關係管理」設定。暫停互動時間到了會自動恢復（除非你選了直到手動恢復）。</p></section>';
     h += '<p class="bl-note" style="margin-top:22px;text-align:center;color:var(--dim)">拉黑、解除拉黑都只能由你決定，角色不能改你的黑名單。<br>解除後，拉黑期間的訊息不會補發。</p>';
     view.innerHTML = h;
   }
@@ -105,6 +119,11 @@
     else if (k === 'vf') vfSheet(id);
     else if (k === 'vfok') doVf(id, b);
     else if (k === 'x') close();
+    else if (k === 'readd' || k === 'resume' || k === 'unhide' || k === 'clear') {
+      var body = k === 'readd' ? { unfriend: false } : k === 'resume' ? { resume: true } : k === 'unhide' ? { hidden: false } : { mute: false, hidden: false, unfollow: false, unfriend: false, resume: true, restrict: { dm: true, voice: true, group: true, proactive: true } };
+      b.disabled = true;
+      W.api('/api/characters/' + encodeURIComponent(id) + '/rel', { body: body }).then(function () { toast('已還原'); return load(); }).catch(function (e) { b.disabled = false; toast('沒有成功：' + (e && e.message || '')); });
+    }
   });
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !wrap.hidden) close(); });
   load();

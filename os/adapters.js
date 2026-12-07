@@ -261,7 +261,8 @@
     var refresh = debounce(function () {
       Promise.all([W.api('/api/conversations'), W.api('/api/characters')]).then(function (r) {
         var convs = Array.isArray(r[0]) ? r[0] : [], chars = (Array.isArray(r[1]) ? r[1] : []).filter(function (c) { return c.kind !== 'npc'; });
-        var unread = convs.reduce(function (n, c) { return n + (Number(c.unread) || 0); }, 0);
+        var quiet = {}; chars.forEach(function (c) { var rl = c.data && c.data.rel; if (rl && (rl.mute || rl.hidden || rl.unfriend)) quiet[c.id] = 1; });
+        var unread = convs.reduce(function (n, c) { return n + (c.members && c.members.length === 1 && quiet[c.members[0]] ? 0 : Number(c.unread) || 0); }, 0);
         if (inst.A && inst.A.chat) inst.A.chat.badge = unread;
         return letters(chars).then(function (ml) {
           if (inst.A && inst.A.mail) inst.A.mail.badge = ml.unread;
@@ -2089,6 +2090,8 @@
           if (c.type !== 'direct' || !c.members || c.members.length !== 1) return;
           var ch = byId[c.members[0]];
           if (!ch) return;
+          var rl = (ch.data && ch.data.rel) || {};
+          if (rl.hidden || rl.unfriend) return;   // 隱藏角色、刪除好友：不在聊天列表裡（設定 → 黑名單管理 可以找回）
           var key = slotKey(ch);
           if (convOf[key] && convOf[key].id !== c.id) return;
           ensureSlot(key, ch, i++);
@@ -2097,7 +2100,7 @@
           convOf[key] = c; charOf[key] = ch; keyOfConv[c.id] = key;
           if (inst.CH[key] && !inst.CH[key].pic && inst.__faceURL) inst.CH[key].pic = inst.__faceURL(key) || '';   // /uploads 的頭像：拿到 blob 網址後會補上
           keys.push(key);
-          unread[key] = Number(c.unread) || 0;
+          unread[key] = rl.mute ? 0 : Number(c.unread) || 0;   // 訊息免打擾：照常收訊息，不算未讀數
         });
         // 刪掉的角色（或沒有一對一聊天了）：從清單拿掉，不然重新載入後還會留在消息列表
         Object.keys(convOf).forEach(function (k) { if (keys.indexOf(k) < 0) { if (convOf[k]) delete keyOfConv[convOf[k].id]; delete convOf[k]; delete charOf[k]; } });

@@ -142,3 +142,21 @@
 .xm-blkme { box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(255, 125, 147, .45); }
 .xm-blkme i { background: #FF7D93; box-shadow: 0 0 8px #FF7D93; }
 .xm-blkme b { color: #FFC2CE; }
+
+/* 關係管理（__relSheet）：開關列、解除拉黑的選項 */
+.xm-tg { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 6px; text-align: left; }
+.xm-tg + .xm-tg { border-top: 1px solid rgba(190, 215, 255, .1); }
+.xm-tg b { display: block; font-size: 14px; font-weight: 700; }
+.xm-tg small { display: block; font-size: 11.5px; font-weight: 500; color: #8E9CC0; line-height: 1.45; }
+.xm-tg i { flex: none; position: relative; width: 46px; height: 28px; border-radius: 14px; background: rgba(255, 255, 255, .14); transition: background .2s; }
+.xm-tg i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 11px; background: #fff; transition: transform .2s cubic-bezier(.2, .8, .2, 1); box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+.xm-tg[aria-checked="true"] i { background: #6FA6FF; }
+.xm-tg[aria-checked="true"] i::after { transform: translateX(18px); }
+.xm-opt { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, .06); margin-top: 8px; }
+.xm-opt[aria-checked="true"] { background: rgba(143, 184, 255, .2); box-shadow: inset 0 0 0 1.5px rgba(143, 184, 255, .85); }
+.xm-opt i { flex: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 9px; box-shadow: inset 0 0 0 2px #8E9CC0; }
+.xm-opt[aria-checked="true"] i { box-shadow: inset 0 0 0 5px #8FB8FF; }
+.xm-opt b { display: block; font-size: 14.5px; }
+.xm-opt.bad b { color: #FFB3C0; }
+.xm-opt small { display: block; font-size: 12px; color: #9BA8C8; line-height: 1.55; }
+@media (prefers-reduced-motion: reduce) { .xm-tg i, .xm-tg i::after { transition: none; } }
