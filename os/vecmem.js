@@ -4,6 +4,7 @@
  * 架在現有的記憶系統上，不另起爐灶：
  *   - 記憶條目還是頁內後端 memories 表那一份（記憶館、事件簿、「餘溫記憶」MCP 用的同一份），這裡只存它們的「向量」。
  *   - 一對一聊天的訊息也建向量，所以很久以前聊過、早就不在最近對話裡的事也找得回來。
+ *   - 群聊也建：每位角色只收自己在的群聊裡「你說的」和「TA 自己說的」，群聊回覆時也會想起（只想起自己的那份）。
  *   - 原本的關鍵字想起（yw-mind.js 的 ywMind.rank）照舊；這裡另外補一段「意思相近」的舊事進系統提示。
  *
  * 向量從哪裡來：
@@ -279,10 +280,11 @@
         .map(function (m) { return { id: String(m.id), kind: m.kind, content: m.content, state: m.state, importance: Number(m.importance) || 3, at: Number(m.createdAt) || 0 }; });
     }).catch(function () { return []; });
   }
+  // 這位角色的一對一對話＋TA 在裡面的群聊（群聊只取 TA 參與的那幾個）
   function directConvs(cid) {
-    if (APP) return Promise.resolve(qa("SELECT id, members FROM conversations WHERE type = 'direct' AND members LIKE ?", '%"' + cid + '"%').map(function (c) { return String(c.id); }));
+    if (APP) return Promise.resolve(qa("SELECT id, members FROM conversations WHERE type IN ('direct','group') AND members LIKE ?", '%"' + cid + '"%').filter(function (c) { return jp(c.members, []).indexOf(cid) >= 0; }).map(function (c) { return String(c.id); }));
     return api('/api/conversations').then(function (l) {
-      return (Array.isArray(l) ? l : []).filter(function (c) { return c && c.type === 'direct' && ((c.members || []).indexOf(cid) >= 0 || c.characterId === cid); }).map(function (c) { return String(c.id); });
+      return (Array.isArray(l) ? l : []).filter(function (c) { return c && (c.type === 'direct' || c.type === 'group') && ((c.members || []).indexOf(cid) >= 0 || c.characterId === cid); }).map(function (c) { return String(c.id); });
     }).catch(function () { return []; });
   }
   function convMsgs(convId) {
@@ -474,21 +476,31 @@
     if (!c || c.type !== 'direct') return null;
     var mm = jp(c.members, []); return Array.isArray(mm) && mm[0] ? String(mm[0]) : null;
   }
+  // 這段對話算在哪幾位角色身上：一對一＝那一位；群聊＝群裡的每一位（每位只收自己和你說的話）
+  function convOwners(convId) {
+    var c = q1('SELECT type, members FROM conversations WHERE id = ?', convId);
+    if (!c || (c.type !== 'direct' && c.type !== 'group')) return [];
+    var mm = jp(c.members, []); mm = Array.isArray(mm) ? mm.map(String).filter(function (x) { return x && x !== 'user'; }) : [];
+    return c.type === 'direct' ? mm.slice(0, 1) : mm;
+  }
   function onBus(ev) {
     if (!ev || !ev.type) return;
     try {
       if (ev.type === 'message' || ev.type === 'message_update') {
         var m = ev.message; if (!m || !m.id) return;
-        var cid = convOwner(m.conversationId); if (!cid) return;
-        if (m.sender !== 'user' && m.sender !== cid) return;
-        var k = key(cid, 'msg', m.id), t = msgText(m);
-        if (!t || !allowed(cid)) { delKeys(cid, [k]); return; }
-        (queue[cid] = queue[cid] || {})[k] = rec(cid, 'msg', { id: String(m.id), conv: String(m.conversationId), sender: m.sender, at: Number(m.createdAt) || now() }, t);
-        clearTimeout(qT); qT = setTimeout(flush, 1500);
+        convOwners(m.conversationId).forEach(function (cid) {
+          if (m.sender !== 'user' && m.sender !== cid) return;
+          var k = key(cid, 'msg', m.id), t = msgText(m);
+          if (!t || !allowed(cid)) { delKeys(cid, [k]); return; }
+          (queue[cid] = queue[cid] || {})[k] = rec(cid, 'msg', { id: String(m.id), conv: String(m.conversationId), sender: m.sender, at: Number(m.createdAt) || now() }, t);
+          clearTimeout(qT); qT = setTimeout(flush, 1500);
+        });
       } else if (ev.type === 'messages_removed') {
-        var c2 = convOwner(ev.conversationId); if (!c2 || !Array.isArray(ev.ids)) return;
-        if (queue[c2]) ev.ids.forEach(function (id) { delete queue[c2][key(c2, 'msg', id)]; });
-        delKeys(c2, ev.ids.map(function (id) { return key(c2, 'msg', id); }));
+        if (!Array.isArray(ev.ids)) return;
+        convOwners(ev.conversationId).forEach(function (c2) {
+          if (queue[c2]) ev.ids.forEach(function (id) { delete queue[c2][key(c2, 'msg', id)]; });
+          delKeys(c2, ev.ids.map(function (id) { return key(c2, 'msg', id); }));
+        });
       }
     } catch (e) { /* 建索引失敗不影響聊天 */ }
   }
@@ -506,8 +518,9 @@
     id = String(id || ''); if (!id) return Promise.resolve(0);
     var cid = null;
     if (APP && type === 'mem') { var r = q1('SELECT character_id FROM memories WHERE id = ?', id); cid = r ? String(r.character_id) : null; }
-    if (APP && type === 'msg') { var r2 = q1('SELECT conversation_id FROM messages WHERE id = ?', id); cid = r2 ? convOwner(r2.conversation_id) : null; }
-    var cids = cid ? [cid] : Object.keys(CACHE);
+    var cids0 = null;
+    if (APP && type === 'msg') { var r2 = q1('SELECT conversation_id FROM messages WHERE id = ?', id); cids0 = r2 ? convOwners(r2.conversation_id) : null; if (cids0 && cids0.length) cid = cids0[0]; else cids0 = null; }
+    var cids = cids0 || (cid ? [cid] : Object.keys(CACHE));
     return Promise.all(cids.map(function (c) {
       var k = key(c, type, id);
       if (queue[c]) delete queue[c][k];
@@ -668,6 +681,12 @@
     var t = r ? msgText(r) : null;
     return t ? { id: String(r.id), sender: r.sender, text: t } : null;
   }
+  var GRP = {};
+  function grpConv(id) {
+    if (!APP || !id) return false;
+    if (!(id in GRP)) { var c = q1('SELECT type FROM conversations WHERE id = ?', id); GRP[id] = !!(c && c.type === 'group'); }
+    return GRP[id];
+  }
   // used：已經寫進去的訊息 id（一問一答兩句都被找到時，只寫一行）
   function line(h, cid, used) {
     if (h.type === 'mem') return '- ' + when(h.at) + ' 記得：' + cut(h.text, 110);
@@ -676,7 +695,7 @@
     var nb = neighbor(h, cid), a = who(h.sender) + '「' + cut(h.text, 70) + '」';
     if (nb) a = h.sender === 'user' ? a + '，你回「' + cut(nb.text, 50) + '」' : '對方說「' + cut(nb.text, 50) + '」，' + a;
     if (used) { used[h.id] = 1; if (nb) used[nb.id] = 1; }
-    return '- ' + when(h.at) + ' 聊過：' + a;
+    return '- ' + when(h.at) + (grpConv(h.conv) ? ' 在群聊裡聊過：' : ' 聊過：') + a;
   }
   // 最近一次聊天時想起了什麼（記憶館顯示給你看，只放在記憶體裡）
   var LAST = {};
@@ -688,7 +707,7 @@
     try {
       attach(app);
       var cid = ch && ch.id ? String(ch.id) : '';
-      if (!cid || !conv || conv.type !== 'direct' || !allowed(cid)) return Promise.resolve('');
+      if (!cid || !conv || (conv.type !== 'direct' && conv.type !== 'group') || !allowed(cid)) return Promise.resolve('');
       hist = Array.isArray(hist) ? hist : [];
       var last = null;
       for (var i = hist.length - 1; i >= 0; i--) if (hist[i] && hist[i].sender === 'user' && msgText(hist[i])) { last = hist[i]; break; }

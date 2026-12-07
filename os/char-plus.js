@@ -84,6 +84,9 @@
           // 形象（os/Avatar.html）：視訊通話時用內建、我的 Live2D 或我的 VRM（os/avatar.js 讀 sessionStorage「warmth.avatar.char」）
           avatar: function () { if (!ch) return; try { sessionStorage.setItem('warmth.avatar.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Avatar.html'); },
           avatarSub: avatarSub(ch),
+          // 進入夢境（os/Dream.html）：帶這位角色過去開一場 IF 線／AU（os/dream.js 讀 sessionStorage「warmth.dream.char」）
+          dream: function () { if (!ch) return; try { sessionStorage.setItem('warmth.dream.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Dream.html'); },
+          dreamSub: '和 TA 進入平行世界，一句一句演一場夢',
           chatSub: inst.__chatSub ? inst.__chatSub(who) : 'TA 用哪個模型、回覆風格、記得多少對話',
           charSet: function () { if (!ch) return; inst.setState({ prof: false }); openCharSet(ch.id); },
           charSub: ch && (ch.kind === 'custom' || ch.kind === 'memorial') ? '改名字、頭像、人設、說話方式' : '看設定、複製成自己的角色'

@@ -88,7 +88,7 @@
     if (!S.w) return null;
     if (id === 'player') return meActor();
     if (!S._cm || S._cmw !== S.w) { S._cm = {}; S._cmw = S.w; S.w.cast.forEach(function (a) { S._cm[a.id] = a; }); }
-    return S._cm[id] || null;
+    return S._cm[id] || (window.YWAltWorld && /^alt_/.test(String(id)) ? window.YWAltWorld.actor(id) : null);   // 角色小號（os/alts-world.js）
   }
   function mine() { return S.w ? S.w.cast.filter(function (a) { return a.mine; }) : []; }
   function nameOf(id) { var a = cast(id); return a ? a.name : '某人'; }
@@ -269,7 +269,7 @@
   // 頻道：伺服器的動態＋還在送的那一句（依時間排、同一則不重複）
   function feedList() {
     var seen = {}, out = [];
-    S.w.feed.concat(S.local).forEach(function (f) { if (!seen[f.id]) { seen[f.id] = 1; out.push(f); } });
+    S.w.feed.concat(S.local, window.YWAltWorld ? window.YWAltWorld.feed() : []).forEach(function (f) { if (!seen[f.id]) { seen[f.id] = 1; out.push(f); } });
     return out.sort(function (x, y) { return x.at - y.at; });
   }
   function typingRow(ids, any) {
@@ -749,7 +749,7 @@
       case 'cfg': showCfg(); break;
       case 'shclose': closeSheet(); break;
       case 'phone': if (!LIVE) { toast('請從 WARMTH OS 打開'); break; } if (!S.w) { toast('世界頻道還在讀取'); break; } openContacts(); break;
-      case 'actor': if (id) showActor(id); break;
+      case 'actor': if (id && /^alt_/.test(id) && window.YWAltWorld) { window.YWAltWorld.open(id); break; } if (id) showActor(id); break;
       case 'team': if (id) showTeam(id); break;
       case 'rankall': S.rankMine = false; renderRank(); break;
       case 'rankmine': S.rankMine = true; renderRank(); break;
@@ -860,4 +860,5 @@
     load().then(function () { paintTop(); refreshView(true); return tick(); }).then(function () { startTimer(); });
     loadCouple();
   }
+  document.addEventListener('yw:altworld', function () { if (S.w && S.tab === 'ch') renderChannel(); });   // 角色小號剛在頻道說了一句（os/alts-world.js）
 })();

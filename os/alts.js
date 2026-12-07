@@ -53,7 +53,7 @@
     if (f.img) return '<span class="al-av' + (cls ? ' ' + cls : '') + '"><img src="' + esc(f.img) + '" alt=""></span>';
     return '<span class="al-av' + (cls ? ' ' + cls : '') + '" style="background:' + esc(f.bg) + ';color:' + esc(f.ink) + '">' + esc(f.mark) + '</span>';
   }
-  function whereTxt(a) { var w = []; if (a.where.moments !== false) w.push('朋友圈'); if (a.where.forum !== false) w.push('論壇'); return w.length ? '出沒在' + w.join('、') : '目前沒有出沒'; }
+  function whereTxt(a) { var w = []; if (a.where.moments !== false) w.push('朋友圈'); if (a.where.forum !== false) w.push('論壇'); if (a.where.world !== false) w.push('世界頻道'); return w.length ? '出沒在' + w.join('、') : '目前沒有出沒'; }
   var LOGK = { moments: '朋友圈動態', forum: '論壇發文', cmt: '在你的朋友圈留言', fcmt: '論壇留言' };
 
   // ---------- 導覽 ----------
@@ -135,7 +135,7 @@
     var lg = a.log || [];
     h += '<section class="al-sec"><div class="al-h"><b>這個帳號說過的話</b><span>' + lg.length + ' 則</span></div>';
     h += lg.length ? '<div class="al-log">' + lg.map(function (l) { return '<div class="al-post"><p>' + esc(l.t) + '</p><small>' + esc(LOGK[l.k] || '') + ' · ' + esc(ago(l.at)) + '</small></div>'; }).join('') + '</div>'
-      : '<p class="al-note">還沒說過話。' + (a.where.moments !== false ? '開著朋友圈，小號過一陣子就會發動態。' : '') + '</p>';
+      : '<p class="al-note">還沒說過話。' + (a.where.moments !== false ? '開著朋友圈，小號過一陣子就會發動態（不用開著朋友圈頁，下次打開就看得到）。' : '') + '</p>';
     h += '</section>';
     return h;
   }
@@ -153,7 +153,8 @@
     h += '<div class="al-field"><label for="alvoice">說話的樣子（跟主號的差別）</label><textarea id="alvoice" class="al-ta" maxlength="200" placeholder="' + esc(st.voice || '例如：主號很溫柔，這個帳號講話很衝、愛吐槽同事') + '">' + esc(d.voice) + '</textarea></div>';
     h += '<div class="al-field"><span class="al-lb">出沒的地方</span>' +
       '<button type="button" class="al-switch" role="switch" data-t="wm" aria-checked="' + (d.where.moments !== false) + '"><span><b>朋友圈</b><small>發動態、偶爾按讚或留言你的動態</small></span><span class="al-tg" aria-hidden="true"></span></button>' +
-      '<button type="button" class="al-switch" role="switch" data-t="wf" aria-checked="' + (d.where.forum !== false) + '"><span><b>ANGEL TALK 論壇</b><small>「讓 TA 發一篇／留言」時可以選這個小號</small></span><span class="al-tg" aria-hidden="true"></span></button></div>';
+      '<button type="button" class="al-switch" role="switch" data-t="wf" aria-checked="' + (d.where.forum !== false) + '"><span><b>ANGEL TALK 論壇</b><small>「讓 TA 發一篇／留言」時可以選這個小號</small></span><span class="al-tg" aria-hidden="true"></span></button>' +
+      '<button type="button" class="al-switch" role="switch" data-t="ww" aria-checked="' + (d.where.world !== false) + '"><span><b>世界頻道</b><small>偶爾用小號在頻道說一句（每天最多兩句，要有 AI）</small></span><span class="al-tg" aria-hidden="true"></span></button></div>';
     h += '<div class="al-field"><span class="al-lb">在朋友圈發動態的頻率</span><div class="al-chips">' + A.FREQ.map(function (n, i) { return '<button type="button" class="al-chip" data-t="freq" data-f="' + i + '" aria-pressed="' + (d.freq === i) + '">' + n + '</button>'; }).join('') + '</div>' +
       '<p class="al-note">用你的 AI 寫（打開朋友圈的時候才會發）：很少≈半天一則、普通≈幾小時一則、常常≈兩三小時一則。</p></div>';
     if (d.id) h += '<div class="al-field"><button type="button" class="al-ghost danger" data-t="del">刪掉這個小號</button><p class="al-note">刪掉之後，它在朋友圈的動態和留言也會一起不見。</p></div>';
@@ -308,6 +309,7 @@
       case 'noimg': S.draft.av = { hue: S.draft.av.hue || 0, img: '' }; render(); break;
       case 'style': S.draft.style = id; render(); break;
       case 'wm': S.draft.where = Object.assign({}, S.draft.where, { moments: S.draft.where.moments === false }); b.setAttribute('aria-checked', String(S.draft.where.moments !== false)); break;
+      case 'ww': S.draft.where = Object.assign({}, S.draft.where, { world: S.draft.where.world === false }); b.setAttribute('aria-checked', String(S.draft.where.world !== false)); break;
       case 'wf': S.draft.where = Object.assign({}, S.draft.where, { forum: S.draft.where.forum === false }); b.setAttribute('aria-checked', String(S.draft.where.forum !== false)); break;
       case 'freq': S.draft.freq = Number(b.getAttribute('data-f')) || 0; render(); break;
       case 'save': saveDraft(); break;

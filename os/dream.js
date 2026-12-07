@@ -490,7 +490,7 @@
   // 夢裡的回覆不擋整個畫面：顯示「TA 正在想…」
   function typing(on, d) {
     var old = view.querySelector('.dr-typing'); if (old) old.remove();
-    if (on) { view.firstChild.insertAdjacentHTML('beforeend', '<div class="dr-msg ta dr-typing">' + avatar(charFor(d), 'dr-av xs') + '<span class="dr-bub"><i class="dr-dots"><b></b><b></b><b></b></i></span></div>'); toBottom(); }
+    if (on) { view.firstChild.insertAdjacentHTML('beforeend', '<div class="dr-msg ta dr-typing">' + avatar(charFor(d), 'dr-av xs') + '<span class="dr-bub"><i class="dr-dots"><b></b><b></b><b></b></i></span></div>'); stopBtn(true); toBottom(); }
   }
   function errMsg(e) {
     var m = e && e.message ? String(e.message) : '';
@@ -580,19 +580,59 @@
     turn(d.id, '正在入夢…');
   }
   // 讓 TA 回一句（最後一句是你的、或夢剛開始）
+  // /api/ai/design 回的是整段 JSON、沒有串流介面，所以收到後在前端一段一段打出來（最長約 2.5 秒）；
+  // 等待中或打字中都可以按「停」：等待中＝不要這句，打字中＝停在已經出現的地方
+  var live = null;
+  function stopLive() {
+    if (!live) return;
+    live.stop = true;
+    live.done(true);
+  }
+  function streamIn(id, text, onEnd) {
+    var bub = view.querySelector('.dr-msg.ta:last-of-type .dr-bub') || (function () { var l = view.querySelectorAll('.dr-msg.ta .dr-bub'); return l[l.length - 1]; })();
+    var reduce = false; try { reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduce = false; }
+    if (!bub || reduce || text.length < 8) { onEnd(); return; }
+    var n = 0, step = Math.max(2, Math.ceil(text.length / 80)), my = live;
+    bub.classList.add('dr-streaming');
+    my.done = function (cut) {
+      if (my.timer) clearInterval(my.timer); my.timer = 0;
+      if (cut && n < text.length) {
+        var part = text.slice(0, n).replace(/\s+$/, '') + '……';
+        edit(id, function (x) { var l = x.msgs[x.msgs.length - 1]; if (l && l.r === 'a') l.t = part; });
+        toast('停在這裡了', 1600);
+      }
+      onEnd();
+    };
+    my.timer = setInterval(function () {
+      n = Math.min(text.length, n + step);
+      bub.innerHTML = para(text.slice(0, n));
+      view.scrollTop = view.scrollHeight;
+      if (n >= text.length) my.done(false);
+    }, 30);
+  }
   function turn(id, label) {
     if (busy) return;
     var d = dreamOf(id); if (!d) return;
     busy = true; typing(true, d);
+    var my = live = { stop: false, timer: 0, done: function () { toast('這句不要了；可以按「讓 TA 回這一句」再來', 2400); fin(); } };
     if (label) toast(label, 1800);
+    var ended = false;
+    var fin = function () { if (ended) return; ended = true; stopBtn(false); busy = false; if (live === my) live = null; if (S.view === 'chat' && S.cur === id) { render(false); toBottom(); } };
     reply(d).then(function (r) {
+      if (my.stop) return;   // 等待中按了停：這句不要了
       if (!r.text) throw new Error('模型沒有寫出東西');
-      edit(id, function (x) { x.msgs.push({ id: D.newId('m_'), r: 'a', t: r.text.slice(0, 6000), at: Date.now() }); x.level = r.level || x.level; if (!r.demo) x.demo = false; });
+      var text = r.text.slice(0, 6000);
+      edit(id, function (x) { x.msgs.push({ id: D.newId('m_'), r: 'a', t: text, at: Date.now() }); x.level = r.level || x.level; if (!r.demo) x.demo = false; });
       if (r.cut) toast('這句寫到字數上限停了', 2400);
-    }, function (e) { toast(errMsg(e), 4200); }).then(function () {
-      busy = false;
-      if (S.view === 'chat' && S.cur === id) { render(false); toBottom(); }
-    });
+      if (S.view === 'chat' && S.cur === id) { render(false); stopBtn(true); toBottom(); streamIn(id, text, fin); } else fin();
+    }).catch(function (e) { if (!my.stop) toast(errMsg(e), 4200); fin(); });
+  }
+  // 等待中、打字中在最後一句下面放「停」
+  function stopBtn(on) {
+    var old = document.getElementById('drstop'); if (old) old.remove();
+    if (!on || !view.firstChild) return;
+    Array.prototype.forEach.call(view.querySelectorAll('.dr-retry'), function (x) { x.remove(); });   // 打字中先收起「換一個回覆」
+    view.firstChild.insertAdjacentHTML('beforeend', '<div class="dr-retry" id="drstop"><button type="button" class="dr-inl" data-t="stop" aria-label="停止這一句">■ 停</button></div>');
   }
   function send() {
     var ta = document.getElementById('drmsg'), t = ta ? String(ta.value || '').trim() : '';
@@ -765,6 +805,7 @@
   root.addEventListener('click', function (e) {
     var b = e.target.closest('[data-t]'); if (!b || !root.contains(b) || b.closest('#drsheet')) return;
     var a = b.getAttribute('data-t'), f = S.f;
+    if (a === 'stop') { stopLive(); return; }
     if (busy && a !== 'back' && a !== 'msg') { if (a !== 'side' && a !== 'menu') toast('TA 還在想，等一下'); return; }
     if (a === 'back') { if (busy && !busyEl.hidden) { toast('還在寫，好了會自動打開'); return; } back(); }
     else if (a === 'side') { if (S.view === 'list') { S.f = blankForm(); S.f.len = defLen(); go('new'); } else go('list'); }
