@@ -84,7 +84,7 @@
   function voiceOn() { return !!(BASE && storedToken() && state.ready && state.ready.voice); }   // 官方語音：每句扣虹幣；自己填了金鑰的人優先用自己的
   // 第三方 AI 資料分享同意（Apple 5.1.2(i)、Google Play AI 政策）：第一次把聊天送到官方對話服務前問一次，同意存在本機；不同意就不送出去
   var CK = 'warmth.ai.consent.v1', askP = null;
-  function consented() { try { return localStorage.getItem(CK) === '1'; } catch (e) { return true; } }
+  function consented() { if (!window.__YW_STORE_BUILD__) return true; try { return localStorage.getItem(CK) === '1'; } catch (e) { return true; } }
   function askConsent() {
     if (askP) return askP;
     askP = new Promise(function (res) {
