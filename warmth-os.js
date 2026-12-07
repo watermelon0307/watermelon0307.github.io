@@ -49,6 +49,7 @@
   NAMES.Wander = "平行漫遊"; PLAIN.add("Wander");   // 平行漫遊 WANDER（os/Wander.html）：3D 微縮城市＋角色自主旅行
   NAMES.Identity = "身分中心"; PLAIN.add("Identity");   // 身分中心（os/Identity.html）：小號的切換、建立、管理；外殼另有快速切換的底板（identitySheet）
   NAMES.Creator = "創作者收益"; PLAIN.add("Creator");   // 創作者收益（os/Creator.html）：創作者商城的分潤明細、結算、提現；規則見 os/market-settle.js
+  NAMES.Guide = "新手引導"; PLAIN.add("Guide");   // 新手引導（os/Guide.html）：一步一步介紹功能、虹幣與儲值；第一次登入的歡迎卡與設定 › 幫助與關於會連過去
   NAMES.Beta = "內測說明"; PLAIN.add("Beta");   // 內測說明（os/Beta.html）：這次內測要試什麼、怎麼回報、已知問題；設定最上面與第一次登入的歡迎卡會連過去
   NAMES.World = "世界頻道"; PLAIN.add("World");   // 世界頻道（os/World.html）：角色們聊天、組隊探索、交朋友；後端 /api/social/*
   NAMES.Couple = "情侶空間"; PLAIN.add("Couple");   // 情侶空間（os/Couple.html）：戀人邀請你一起存回憶、布置房間、換情頭；後端 /api/couple…
@@ -323,7 +324,9 @@
   // 官方公告（yw-notice.js）登入後會先決定要不要跳，這張等它決定好再看（等不到就 20 秒後照跳，例如沒有官方後端時）。
   const BETA_KEY = "warmth.beta.welcome.v1";
   let betaT = 0, betaEl = null, betaClear = 0;
-  const betaDue = () => { try { return !!window.YWDiag && window.YWDiag.channel === "beta" && !localStorage.getItem(BETA_KEY); } catch { return false; } };
+  const GUIDE_KEY = "warmth.guide.offer.v1";   // 新手引導的邀請：登入後第一次回到主畫面跳一次（所有版本，不只內測）；看過引導也算
+  const isBeta = () => { try { return !!window.YWDiag && window.YWDiag.channel === "beta"; } catch { return false; } };
+  const betaDue = () => { try { return (isBeta() && !localStorage.getItem(BETA_KEY)) || !(localStorage.getItem(GUIDE_KEY) || localStorage.getItem("warmth.guide.done.v1")); } catch { return false; } };
   function maybeBeta() {
     if (betaT || betaEl || !betaDue()) return;
     let tries = 0;
@@ -346,7 +349,17 @@
     if (betaEl || !layer) return;
     const el = document.createElement("div");
     el.className = "wos-inst-wrap wos-beta";
-    el.innerHTML = `<button type="button" class="wos-inst-scrim" data-b="close" aria-label="關閉"></button>` +
+    const beta = isBeta() && !localStorage.getItem(BETA_KEY);
+    el.innerHTML = !beta ?
+      `<button type="button" class="wos-inst-scrim" data-b="close" aria-label="關閉"></button>` +
+      `<section class="wos-inst-sheet" role="dialog" aria-modal="true" aria-labelledby="wos-beta-h"><i class="wos-inst-grab" aria-hidden="true"></i>` +
+      `<header><img src="icons/apple-touch-icon.png" alt="" width="52" height="52"><div><h2 id="wos-beta-h">歡迎來到餘溫</h2><p>要不要花 2 分鐘認識一下？</p></div>` +
+      `<button type="button" class="wos-inst-x" data-b="close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>` +
+      `<ol class="wos-inst-steps"><li><b>1</b><span>聊天、通話、一起聽、小遊戲，餘溫有哪些功能。</span></li>` +
+      `<li><b>2</b><span>虹幣怎麼拿、聊一句要多少、怎麼儲值與開會員。</span></li>` +
+      `<li><b>3</b><span>遇到問題怎麼求助。隨時可以跳過，之後在「設定 › 幫助與關於」再看。</span></li></ol>` +
+      `<div class="wos-beta-acts"><button type="button" class="wos-inst-btn p" data-b="tour">開始新手引導</button></div>` +
+      `<button type="button" class="wos-beta-skip" data-b="close">先逛逛，晚點再看</button></section>` : `<button type="button" class="wos-inst-scrim" data-b="close" aria-label="關閉"></button>` +
       `<section class="wos-inst-sheet" role="dialog" aria-modal="true" aria-labelledby="wos-beta-h"><i class="wos-inst-grab" aria-hidden="true"></i>` +
       `<header><img src="icons/apple-touch-icon.png" alt="" width="52" height="52"><div><h2 id="wos-beta-h">歡迎來試餘溫內測版</h2><p>謝謝你願意先用用看</p></div>` +
       `<button type="button" class="wos-inst-x" data-b="close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>` +
@@ -354,10 +367,10 @@
       `<li><b>1</b><span>這是還在做的版本：有些功能還沒接好，也可能出錯。</span></li>` +
       `<li><b>2</b><span>遇到問題，到「設定」最上面按「回報問題」，會自動附上版本和你剛剛在的畫面。</span></li>` +
       `<li><b>3</b><span>這次想請你試什麼、哪些是已經知道的問題，都寫在「內測說明」。</span></li></ol>` +
-      `<div class="wos-beta-acts"><button type="button" class="wos-inst-btn" data-b="report">回報問題</button><button type="button" class="wos-inst-btn p" data-b="guide">看內測說明</button></div>` +
+      `<div class="wos-beta-acts"><button type="button" class="wos-inst-btn" data-b="report">回報問題</button><button type="button" class="wos-inst-btn" data-b="guide">內測說明</button><button type="button" class="wos-inst-btn p" data-b="tour">新手引導</button></div>` +
       `<button type="button" class="wos-beta-skip" data-b="close">知道了，先逛逛</button></section>`;
     const close = () => {
-      try { localStorage.setItem(BETA_KEY, String(Date.now())); } catch { /* 存不了：這次關掉就好 */ }
+      try { if (isBeta()) localStorage.setItem(BETA_KEY, String(Date.now())); localStorage.setItem(GUIDE_KEY, String(Date.now())); } catch { /* 存不了：這次關掉就好 */ }
       if (betaEl !== el) return;
       betaEl = null;
       el.classList.remove("on"); el.classList.add("off");
@@ -370,6 +383,7 @@
       close();
       if (k === "report") nav(urlOf("Feedback") + "#bug", {});
       else if (k === "guide") nav(urlOf("Beta"), {});
+      else if (k === "tour") nav(urlOf("Guide"), {});
     });
     el.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
     layer.append(el);

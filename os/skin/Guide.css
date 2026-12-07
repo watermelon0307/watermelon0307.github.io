@@ -1,0 +1,12 @@
+/* 新手引導（Guide）的統一介面：霧 Mist（os/skin/kit.css）。版面在 os/guide.css；這裡只把顏色、字、按鈕換成共用變數。 */
+html.wk #gdroot {
+  --ink: var(--wk-ink); --sub: var(--wk-ink-2); --dim: var(--wk-ink-3); --acc: var(--wk-acc-fill); --acc-soft: var(--wk-acc-soft);
+  --line: var(--wk-line); --card: var(--wk-card); --card2: var(--wk-surface-2);
+  --btn: var(--wk-btn); --btn-ink: var(--wk-btn-ink); --btn-r: var(--wk-btn-r);
+  --serif: var(--wk-serif);
+  background: var(--wk-bg); color: var(--wk-ink); font-family: var(--wk-sans);
+}
+html.wk #gdroot .gd-card, html.wk #gdroot .gd-list button { box-shadow: var(--wk-edge), var(--wk-shadow); }
+html.wk #gdroot .gd-open { color: var(--wk-sel-ink); }
+html.wk #gdroot .gd-foot { background: linear-gradient(0deg, var(--wk-bg0, var(--wk-bg)) 60%, transparent); }
+html.wk #gdroot .gd-toast { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }

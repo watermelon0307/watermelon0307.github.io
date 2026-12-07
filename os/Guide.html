@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>新手引導</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Guide"></script>
+<link rel="stylesheet" href="guide.css?v=20261207a">
+</head>
+<body>
+<div id="gdroot" data-wos-root>
+  <header class="gd-top">
+    <button type="button" class="gd-ic" data-g="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="gd-tt"><b>新手引導</b><small id="gdpos"></small></div>
+    <button type="button" class="gd-skip" data-g="list">目錄</button>
+  </header>
+  <div class="gd-bar" aria-hidden="true"><i id="gdfill"></i></div>
+  <main id="gdview" class="gd-view"></main>
+  <footer class="gd-foot">
+    <button type="button" class="gd-prev" data-g="prev">上一步</button>
+    <button type="button" class="gd-next" data-g="next">下一步</button>
+  </footer>
+  <div id="gdtoast" class="gd-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="guide.js?v=20261207a"></script>
+</body>
+</html>

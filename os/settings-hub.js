@@ -127,7 +127,28 @@
       W.go('Feedback.html#bug' + (from ? '&from=' + encodeURIComponent(from) : ''));
     }
     function betaSub() { return T('beta.badge', '內測版') + (verTxt.web ? ' · ' + verTxt.web : '') + (verTxt.app ? ' · ' + verTxt.app : ''); }
+    // 幫助與關於：「新手引導」（所有版本都有），接在「錯誤回報與建議」前面
+    var guideRow = null, guideDv = null;
+    function guideRowPut() {
+      var fb = sc.querySelector('button.row[data-wos="feedback"]');
+      if (!fb || !fb.parentNode) return;
+      if (!guideRow) {
+        guideRow = document.createElement('button');
+        guideRow.type = 'button'; guideRow.className = 'row'; guideRow.setAttribute('data-wos', 'guide');
+        guideRow.setAttribute('data-sh-keys', '新手 引導 教學 教程 說明 怎麼用 入門 guide tutorial 虹幣 儲值 會員');
+        guideRow.innerHTML = '<span class="tile">' + icon('M12 21s-7-4.4-7-10a4.2 4.2 0 0 1 7-3 4.2 4.2 0 0 1 7 3c0 5.6-7 10-7 10z') + '</span>' +
+          '<span style="flex:1;min-width:0"><span class="rt">' + esc(T('guide.title', '新手引導')) + '</span><span class="rs">' + esc(T('guide.sub', '功能介紹、虹幣與儲值、怎麼求助')) + '</span></span>' + CHEV;
+        guideRow.addEventListener('click', function () { W.go('Guide.html', guideRow); });
+      }
+      if (!guideDv) { guideDv = document.createElement('div'); guideDv.className = 'dv'; }
+      var anchor = beta && betaRow && betaRow.parentNode === fb.parentNode ? betaRow : fb;   // 內測版：排在「內測說明」前面，兩個列才不會互相擠來擠去
+      if (guideRow.nextElementSibling !== guideDv || guideDv.nextElementSibling !== anchor) {
+        fb.parentNode.insertBefore(guideRow, anchor);
+        fb.parentNode.insertBefore(guideDv, anchor);
+      }
+    }
     function betaRowPut() {   // 幫助與關於：接在「錯誤回報與建議」前面
+      guideRowPut();
       if (!beta) return;
       var fb = sc.querySelector('button.row[data-wos="feedback"]');
       if (!fb || !fb.parentNode) return;
