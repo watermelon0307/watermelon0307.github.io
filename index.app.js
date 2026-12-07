@@ -35347,7 +35347,7 @@ function oGA(e, A = {}) {
     }
   }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C) => jFA(I, C) + RvA(I, C) + YvA(I, C) + oyA(I, C) + (() => {
     try {
-      return (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWMcpAgent?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js
+      return (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWMcpAgent?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (globalThis.YWDream?.note?.(C) || "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js；夢境：os/dream-store.js（TA 隱約記得的夢）
     } catch {
       return "";
     }
@@ -39018,7 +39018,7 @@ function zUA(e) {
     const E = await c.req.json().catch(() => null) ?? {}, ywIm = E.image && typeof E.image.data === "string" && /^image\/(png|jpeg|webp|gif)$/.test(String(E.image.mime)) && E.image.data.length < 3e6 && A.llm.get()?.vision !== false ? { type: "image", mime: String(E.image.mime), data: E.image.data } : null, ywMs = Number(E.timeoutMs) > 0 ? Math.min(3e5, Math.max(1e4, Number(E.timeoutMs))) : 0, ywAc = ywMs ? new AbortController() : null, ywTm = ywAc ? (c.req.raw?.signal?.addEventListener?.("abort", () => ywAc.abort(), { once: true }), setTimeout(() => ywAc.abort(), ywMs)) : 0, ywLate = (ywP) => c.json({ error: `等了 ${Math.round(ywMs / 1e3)} 秒，模型還沒寫完。`, why: "timeout", ...ywP && String(ywP).trim() ? { partial: String(ywP) } : {} }, 504);
     let ywFin = null;
     try {
-      const ywLn = /^(detailed|immersive|story|novel)$/.test(String(E.len || "")) ? String(E.len) : "", r10 = await A.llm.get().stream({ purpose: "task", ...ywLn ? { ywK: "chat", ywLen: ywLn } : {}, fast: E.fast === true, priority: E.priority !== "low", signal: ywAc?.signal, maxTokens: Math.min(E.long === true ? 6e3 : 2e3, Math.max(200, Number(E.maxTokens) || 900)), system: ywKinSys(A, String(E.system ?? "").slice(0, 8e3), String(E.prompt ?? "")), messages: [{ role: "user", content: ywIm ? [ywIm, { type: "text", text: String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }] : String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }], mock: { kind: "persona", topic: String(E.prompt ?? "").slice(0, 60) } }, void 0, { onFinish: (f) => {
+      const ywLn = /^(minimal|daily|detailed|immersive|story|novel)$/.test(String(E.len || "")) ? String(E.len) : "", r10 = await A.llm.get().stream({ purpose: "task", ...ywLn ? { ywK: "chat", ywLen: ywLn } : {}, fast: E.fast === true, priority: E.priority !== "low", signal: ywAc?.signal, maxTokens: Math.min(E.long === true ? 6e3 : 2e3, Math.max(200, Number(E.maxTokens) || 900)), system: ywKinSys(A, String(E.system ?? "").slice(0, 8e3), String(E.prompt ?? "")), messages: [{ role: "user", content: ywIm ? [ywIm, { type: "text", text: String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }] : String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }], mock: { kind: "persona", topic: String(E.prompt ?? "").slice(0, 60) } }, void 0, { onFinish: (f) => {
         ywFin = f;
       } }), ywTx = String(r10 ?? "");
       if (ywAc?.signal.aborted && !ywFin?.reason) return ywLate(ywTx);
@@ -39031,7 +39031,7 @@ function zUA(e) {
       ywTm && clearTimeout(ywTm);
     }
   }), /* 小劇場（os/Theater.html）寫番外前問一次分級：只用 App 既有的判斷（ywToneOk、ywMinorOn），不另開後門。
-     上面的 /api/ai/design 帶 len（detailed／immersive／story／novel）＝照聊天長度計價：用餘溫官方時算一則一對一聊天（warmth.k＝chat），虹幣照那個長度收，字數上限也照那個長度給 */
+     上面的 /api/ai/design 帶 len（minimal／daily／detailed／immersive／story／novel；夢境 os/dream.js 每句也帶）＝照聊天長度計價：用餘溫官方時算一則一對一聊天（warmth.k＝chat），虹幣照那個長度收，字數上限也照那個長度給 */
   i.get("/api/theater/gate", (c) => {
     const ywU = ot(A.db), ywMn = ywMinorOn(A), ywIds = String(c.req.query("ids") ?? "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 6);
     return c.json({ minor: ywMn, adult: ywU.adult === true, user: { name: String(ywU.nickname || ywU.name || "").slice(0, 20), gender: String(ywU.gender || "").slice(0, 10), about: String(ywU.about || "").slice(0, 200) }, chars: ywIds.map((id) => { const ch = zA(A.db, id); return ch ? { id: ch.id, romance: !ywMn && ywToneOk(A, ch), kin: !!ywKinOn(ch) } : null; }).filter(Boolean) });
