@@ -40,6 +40,8 @@
 .gd-card + .gd-card { margin-top: 0; }
 .gd-open { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; padding: 6px 12px; border-radius: 14px; font-size: 13px; background: var(--acc-soft); color: var(--acc); }
 .gd-open svg { width: 14px; height: 14px; }
+/* 主要按鈕（例如「現在就去聊天」）：實心主色、大一點 */
+.gd-open.pri { padding: 9px 16px; border-radius: 18px; font-size: 14px; font-weight: 700; background: var(--acc); color: #0E1A30; }
 .gd-tip { margin: 4px 2px 0; font-size: 12.5px; color: var(--dim); }
 .gd-tbl { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
 .gd-tbl td, .gd-tbl th { padding: 5px 4px; text-align: right; border-top: 1px solid var(--line); }

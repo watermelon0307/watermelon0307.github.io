@@ -404,9 +404,10 @@
       if (a === 'lq-call' || a === 'lq-video') { var L = x.convs(); if (!L.length) { W.toast('還沒有可以打給的人'); return true; } inst.openChat(L[0].key); W.toast('在聊天室右上角就能打給 ' + L[0].name); return true; }
       return false;
     }
-    // 按住一段聊天：加星標／取消
+    // 按住一段聊天：加星標／取消（有「管理對話」wx-manage.js 時，按住改開它的選單，星標在選單裡）
     var lpT = 0, lpK = '', lpHit = false;
     x.layer.addEventListener('pointerdown', function (e) {
+      if (window.WXM) return;
       var r = e.target.closest && e.target.closest('[data-lq-star]'); if (!r || !on()) return;
       lpK = r.getAttribute('data-lq-star'); lpHit = false; clearTimeout(lpT);
       lpT = setTimeout(function () { lpHit = true; var now = toggleStar(lpK); W.toast(now ? '加上星標' : '拿掉星標'); try { navigator.vibrate && navigator.vibrate(10); } catch (er) { /* 略過 */ } x.paint(true); }, 520);
@@ -478,7 +479,7 @@
         el.animate([{ transform: 'perspective(900px) translate3d(0,26px,-140px) rotateX(18deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: loud ? 760 : 520, delay: i * (loud ? 55 : 32), easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'backwards' });
       });
     }
-    return { on: on, key: key, tone: tone, off: off, head: head, inbox: inbox, gallery: gallery, act: act, inAct: inAct, after: after, fold: fold, nav: navLiquid };
+    return { on: on, key: key, tone: tone, off: off, head: head, inbox: inbox, gallery: gallery, act: act, inAct: inAct, after: after, fold: fold, nav: navLiquid, starOf: function (k) { return stars().indexOf(k) >= 0; }, toggleStar: toggleStar };
   }
 
   window.WXL = { KEY: KEY, WALLS: WALLS, get: get, set: set, wallURL: wallURL, photoURL: photoURL, REDUCE: REDUCE, attach: attach };

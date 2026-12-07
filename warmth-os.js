@@ -367,7 +367,7 @@
       `<ol class="wos-inst-steps"><li><b>1</b><span>聊天、通話、一起聽、小遊戲，餘溫有哪些功能。</span></li>` +
       `<li><b>2</b><span>虹幣怎麼拿、聊一句要多少、怎麼儲值與開會員。</span></li>` +
       `<li><b>3</b><span>遇到問題怎麼求助。隨時可以跳過，之後在「設定 › 幫助與關於」再看。</span></li></ol>` +
-      `<div class="wos-beta-acts"><button type="button" class="wos-inst-btn p" data-b="tour">開始新手引導</button></div>` +
+      `<div class="wos-beta-acts"><button type="button" class="wos-inst-btn" data-b="chat">先去聊天</button><button type="button" class="wos-inst-btn p" data-b="tour">開始新手引導</button></div>` +   // 「先去聊天」：新手最常找不到的入口，直接帶過去
       `<button type="button" class="wos-beta-skip" data-b="close">先逛逛，晚點再看</button></section>` : `<button type="button" class="wos-inst-scrim" data-b="close" aria-label="關閉"></button>` +
       `<section class="wos-inst-sheet" role="dialog" aria-modal="true" aria-labelledby="wos-beta-h"><i class="wos-inst-grab" aria-hidden="true"></i>` +
       `<header><img src="icons/apple-touch-icon.png" alt="" width="52" height="52"><div><h2 id="wos-beta-h">歡迎來試餘溫內測版</h2><p>謝謝你願意先用用看</p></div>` +
@@ -393,6 +393,7 @@
       if (k === "report") nav(urlOf("Feedback") + "#bug", {});
       else if (k === "guide") nav(urlOf("Beta"), {});
       else if (k === "tour") nav(urlOf("Guide"), {});
+      else if (k === "chat") nav(urlOf("Main"), {});
     });
     el.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
     layer.append(el);

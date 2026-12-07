@@ -260,7 +260,7 @@
       return '<button type="button" class="cs-row cs-fnrow" data-wx="' + act + '"' + (p ? ' data-p="' + p + '"' : '') + '><span class="cs-fi">' + svg(ic) + '</span><span class="cs-tx"><b class="cs-name">' + esc(title) + '</b>' + (sub ? '<span class="cs-prev">' + esc(sub) + '</span>' : '') + '</span>' + (right || '') + '<span class="cs-chev">' + svg(I.chev) + '</span></button>';
     }
     function contacts() {
-      var list = x.convs(), groups = {};
+      var list = x.convs(true), groups = {};
       list.slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'zh-Hant'); }).forEach(function (c) { var L = x.initial(c.name); (groups[L] = groups[L] || []).push(c); });
       var h = '<div class="cs-group cs-fn">' + fn('go', 'Create.html', I.addc, t('newChar'), t('newCharSub')) + fn('groups', '', IC.bubble2, t('groups'), t('groupsSub')) +
         fn('go', 'Moments', I.moments, t('moments'), '') + fn('go', 'Letters', I.mail, t('letters'), '') + fn('go', 'Photos', I.photo, t('photos'), '') + '</div>';

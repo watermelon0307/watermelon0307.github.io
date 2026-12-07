@@ -33925,6 +33925,26 @@ function onA(e, A) {
     for (const s of i) e.db.run("UPDATE messages SET deleted_at = ? WHERE id = ?", n, s), e.db.run("UPDATE memories SET retracted_at = ? WHERE source_message_id = ? AND retracted_at IS NULL", n, s), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND json_extract(payload, '$.sourceMessageId') = ?", s);
   }), e.bus.publish({ type: "messages_removed", conversationId: t.conversation_id, ids: i }), i;
 }
+// 聊天列表的「刪除聊天」（os/wx-manage.js）：清空這段對話——不先整理成記憶（和 jx 的「清空」不同），訊息內容一起抹掉、對話摘要刪掉，刪了不能復原；
+// b.forget＝true 時，從這段對話整理出來的記憶也一起忘掉（向量索引跟著刪）。訊息的向量索引由 messages_removed 事件處理（os/vecmem.js）。角色本身不動。
+function ywWipeConv(e, A, b) {
+  const t = Xn(e.db, A);
+  if (!t) return { ok: false, error: "找不到這段對話" };
+  const n = e.now().getTime(), ids = e.db.all("SELECT id FROM messages WHERE conversation_id = ? AND deleted_at IS NULL", A).map((s) => s.id);
+  let mem = [];
+  e.db.tx(() => {
+    if (b && b.forget) {
+      mem = e.db.all("SELECT id FROM memories WHERE retracted_at IS NULL AND source_message_id IN (SELECT id FROM messages WHERE conversation_id = ?)", A).map((s) => s.id);
+      for (const s of mem) e.db.run("UPDATE memories SET retracted_at = ? WHERE id = ?", n, s);
+    }
+    e.db.run("UPDATE messages SET deleted_at = COALESCE(deleted_at, ?), content = '', meta = '{}' WHERE conversation_id = ?", n, A);
+    e.db.run("DELETE FROM threads WHERE conversation_id = ?", A);
+    e.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", n, A);
+  });
+  e.db.setSetting(`extract:${A}`, { count: 0, since: n });
+  for (const s of mem) try { globalThis.YWVecMem?.forget?.("mem", s); } catch (x) { /* 索引刪不掉不影響 */ }
+  return e.bus.publish({ type: "messages_removed", conversationId: A, ids }), { ok: true, removed: ids.length, forgot: mem.length };
+}
 async function jx(e, A) {
   const t = Xn(e.db, A);
   if (!t) return 0;
@@ -38539,7 +38559,7 @@ function zUA(e) {
     if (!E.text?.trim() && !d) return c.json({ error: "空訊息" }, 400);
     const f = typeof E.quoteId == "string" && /^m_[\w-]+$/.test(E.quoteId) ? E.quoteId : void 0;
     return c.json(await nnA(A, c.req.param("id"), (E.text ?? "").trim(), E.kind ?? "text", d, f, d && typeof E.ocr == "string" ? E.ocr.trim() : "", ywTouchCtx(E.touch)));
-  }), i.post("/api/conversations/:id/clear", async (c) => c.json({ summarized: await jx(A, c.req.param("id")) })), i.post("/api/conversations/:id/read", (c) => (A.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", A.now().getTime(), c.req.param("id")), c.json({ ok: true }))), i.post("/api/conversations/:id/action", async (c) => {
+  }), i.post("/api/conversations/:id/clear", async (c) => c.json({ summarized: await jx(A, c.req.param("id")) })), i.post("/api/conversations/:id/wipe", async (c) => c.json(ywWipeConv(A, c.req.param("id"), await c.req.json().catch(() => null)))), i.post("/api/conversations/:id/read", (c) => (A.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", A.now().getTime(), c.req.param("id")), c.json({ ok: true }))), i.post("/api/conversations/:id/action", async (c) => {
     const E = await c.req.json();
     return await ZSA(A, c.req.param("id"), E), c.json({ ok: true });
   }), i.post("/api/turns/:id/regenerate", async (c) => (mY(A, c.req.param("id")).catch((E) => console.error("[regenerate]", E)), c.json({ ok: true }))), i.post("/api/turns/:id/variant", async (c) => {
