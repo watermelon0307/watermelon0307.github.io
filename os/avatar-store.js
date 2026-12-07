@@ -1,0 +1,507 @@
+/* 餘溫 WARMTH · 使用者自己導入的形象（window.YWAvatars）
+   使用者把 Live2D（zip 或整個資料夾）或 VRM（.vrm）放進來，存在這台裝置的 IndexedDB，再綁到某位角色；
+   視訊通話（最上層的 yw-call-avatar.js）和「形象」頁（os/Avatar.html）都用這一份。
+
+   ── 存在哪裡 ──
+   IndexedDB「warmth-avatars」（有多重身分時 yw-idn.js 會自動換成每個身分自己的資料庫）
+     meta：{ id, kind:'live2d'|'vrm', name, size, at, thumb（小縮圖 dataURL）, info:{ 表情、動作、作者、授權… }, warn:[…] }
+     data：{ id, settings（清過的 model3.json）, files:[{ p 路徑, t 類型, b ArrayBuffer }] }   ← Live2D
+           { id, buf: ArrayBuffer }                                                    ← VRM
+           { id:'bg:<角色 id>', buf, type }                                             ← 自己選的通話背景圖
+   綁定放 localStorage「warmth.avatar.bind」（小、同步讀得到，通話一接通就知道要不要換形象）：
+     { 角色 id: { model, kind, framing:'face'|'half'|'full', x, y, scale, bg, map:{ 情緒: 表情名 }, at } }
+     沒有這一筆＝用內建（角色本來的 Live2D，沒有就是頭像）。
+
+   ── 為什麼存 ArrayBuffer 不存 Blob ──
+   舊的 Safari 在 IndexedDB 存 Blob 會失敗或讀回來是壞的；ArrayBuffer 每個瀏覽器都穩。
+
+   ── 上限 ──
+   單一檔案 50MB；zip 解開後全部加起來 120MB、最多 800 個檔（防止惡意的壓縮炸彈把手機塞爆）。 */
+(function (root) {
+  'use strict';
+  if (root.YWAvatars) return;
+
+  var SELF = (document.currentScript && document.currentScript.src) || location.href;
+  var OS = SELF.replace(/[^/]*$/, '');
+  var DB_NAME = 'warmth-avatars', DB_VER = 1;
+  var BIND_KEY = 'warmth.avatar.bind';
+  var MB = 1024 * 1024;
+  var LIMIT = { file: 50 * MB, unzipped: 120 * MB, files: 800 };
+
+  // ───────── 錯誤：一律說人話 ─────────
+  function AvatarError(code, msg, detail) { var e = new Error(msg); e.code = code; e.detail = detail || ''; e.human = true; return e; }
+  function mb(n) { return (n / MB).toFixed(n < 10 * MB ? 1 : 0) + 'MB'; }
+
+  // ───────── IndexedDB ─────────
+  var dbP = null;
+  function db() {
+    if (dbP) return dbP;
+    dbP = new Promise(function (res, rej) {
+      if (!root.indexedDB) { rej(AvatarError('nodb', '這個瀏覽器不能存模型（沒有 IndexedDB，可能是無痕模式）')); return; }
+      var rq;
+      try { rq = indexedDB.open(DB_NAME, DB_VER); } catch (e) { rej(AvatarError('nodb', '這個瀏覽器不讓網頁存資料（可能是無痕模式）')); return; }
+      rq.onupgradeneeded = function () {
+        var d = rq.result;
+        if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta', { keyPath: 'id' });
+        if (!d.objectStoreNames.contains('data')) d.createObjectStore('data', { keyPath: 'id' });
+      };
+      rq.onsuccess = function () {
+        var d = rq.result;
+        d.onversionchange = function () { try { d.close(); } catch (e) { /* 略過 */ } dbP = null; };
+        res(d);
+      };
+      rq.onerror = function () { dbP = null; rej(AvatarError('nodb', '打不開這台裝置的模型資料庫：' + ((rq.error && rq.error.name) || '不明原因'))); };
+      rq.onblocked = function () { /* 另一個分頁還開著舊版：等它關 */ };
+    });
+    return dbP;
+  }
+  function run(store, mode, fn) {
+    return db().then(function (d) {
+      return new Promise(function (res, rej) {
+        var t, out;
+        try { t = d.transaction(store, mode); } catch (e) { dbP = null; rej(e); return; }
+        var stores = Array.isArray(store) ? store.map(function (n) { return t.objectStore(n); }) : t.objectStore(store);
+        try { out = fn(stores, t); } catch (e) { rej(e); return; }
+        t.oncomplete = function () { res(out && out.__rq ? out.__rq.result : out); };
+        t.onerror = function () { rej(quota(t.error)); };
+        t.onabort = function () { rej(quota(t.error)); };
+      });
+    });
+  }
+  function quota(err) {
+    var n = err && err.name;
+    if (n === 'QuotaExceededError') return AvatarError('quota', '這台裝置的儲存空間不夠了。刪掉用不到的模型，或清出一些手機空間再試。');
+    return err || new Error('存取失敗');
+  }
+  function wrap(rq) { return { __rq: rq }; }
+
+  function list(kind) {
+    return run('meta', 'readonly', function (s) { return wrap(s.getAll()); }).then(function (all) {
+      return (all || []).filter(function (m) { return !kind || m.kind === kind; }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    });
+  }
+  function get(id) { return run('meta', 'readonly', function (s) { return wrap(s.get(id)); }).then(function (m) { return m || null; }); }
+  function data(id) { return run('data', 'readonly', function (s) { return wrap(s.get(id)); }).then(function (m) { return m || null; }); }
+  function save(meta, dat) {
+    return run(['meta', 'data'], 'readwrite', function (s) { s[0].put(meta); s[1].put(dat); return meta; }).then(function () { ping(); return meta; });
+  }
+  function patchMeta(id, patch) {
+    return run('meta', 'readwrite', function (s) {
+      var rq = s.get(id);
+      rq.onsuccess = function () { if (rq.result) s.put(Object.assign(rq.result, patch)); };
+    }).then(function () { ping(); });
+  }
+  function remove(id) {
+    return run(['meta', 'data'], 'readwrite', function (s) { s[0].delete(id); s[1].delete(id); }).then(function () {
+      // 綁著這個模型的角色改回內建
+      var all = bindings(), n = 0;
+      Object.keys(all).forEach(function (k) { if (all[k] && all[k].model === id) { delete all[k]; n++; } });
+      if (n) writeBind(all);
+      ping();
+      return n;
+    });
+  }
+  function usage() {
+    return list().then(function (l) {
+      var used = l.reduce(function (s, m) { return s + (m.size || 0); }, 0);
+      var est = navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().catch(function () { return null; }) : Promise.resolve(null);
+      return est.then(function (e) { return { used: used, count: l.length, quota: e && e.quota || 0, all: e && e.usage || 0 }; });
+    });
+  }
+  // 請瀏覽器不要在空間緊的時候自動清掉（不保證會答應）
+  function persist() { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) { /* 略過 */ } }
+
+  // 同一頁的其他地方、別的分頁（storage 事件）都知道有變動
+  function ping() {
+    try { localStorage.setItem('warmth.avatar.rev', String(Date.now())); } catch (e) { /* 略過 */ }
+    try { root.dispatchEvent(new CustomEvent('yw-avatars-changed')); } catch (e) { /* 略過 */ }
+  }
+
+  // ───────── 綁定 ─────────
+  var DEF = { framing: 'half', x: 0, y: 0, scale: 1, bg: 'none', map: {} };
+  function bindings() { try { var o = JSON.parse(localStorage.getItem(BIND_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function writeBind(all) { try { localStorage.setItem(BIND_KEY, JSON.stringify(all)); } catch (e) { /* 略過 */ } ping(); }
+  /** 角色 id → 綁定設定（沒綁＝null，用內建） */
+  function binding(charId) {
+    var b = charId ? bindings()[charId] : null;
+    if (!b || !b.model || (b.kind !== 'live2d' && b.kind !== 'vrm')) return null;
+    return Object.assign({}, DEF, b, { map: Object.assign({}, b.map || {}) });
+  }
+  function bind(charId, meta, cfg) {
+    if (!charId || !meta) return null;
+    var all = bindings(), old = all[charId], same = old && old.model === meta.id;
+    // 換成另一個模型：位置大小重來（每個模型比例不同），背景和鏡頭沿用
+    var keep = same ? old : old ? { bg: old.bg, framing: old.framing } : {};
+    var b = Object.assign({}, DEF, keep, cfg || {}, { model: meta.id, kind: meta.kind, at: Date.now() });
+    if (!same && meta.kind === 'live2d' && meta.info && meta.info.expressions) b.map = guessMap(meta.info.expressions);
+    all[charId] = b; writeBind(all);
+    return binding(charId);
+  }
+  function update(charId, patch) {
+    var all = bindings(); if (!all[charId]) return null;
+    all[charId] = Object.assign({}, all[charId], patch || {}); writeBind(all);
+    return binding(charId);
+  }
+  function unbind(charId) { var all = bindings(); if (all[charId]) { delete all[charId]; writeBind(all); } }
+  function boundTo(modelId) { var all = bindings(); return Object.keys(all).filter(function (k) { return all[k] && all[k].model === modelId; }); }
+
+  // 情緒 → 這個模型的哪個表情（猜不到的留空，形象頁可以自己選）
+  var EMO_KEYS = ['happy', 'angry', 'sad', 'surprised', 'shy', 'relaxed', 'think'];
+  var GUESS = {
+    happy: /happy|smile|joy|laugh|glad|grin|fun|heart|笑|喜|開心|开心|高興|高兴|嬉|ニコ|わら/i,
+    angry: /angry|anger|mad|rage|pout|annoy|怒|生氣|生气|ぷん|イラ/i,
+    sad: /sad|cry|tear|sorrow|upset|哭|淚|泪|難過|难过|悲|涙|かなし/i,
+    surprised: /surpri|shock|astonish|wow|amaze|驚|惊|吃驚|びっくり|おどろ/i,
+    shy: /shy|blush|embarra|害羞|臉紅|脸红|照れ|赤面|てれ/i,
+    relaxed: /relax|calm|sleep|tired|drowsy|daze|放鬆|放松|睏|困|眠|ねむ/i,
+    think: /think|wonder|confus|doubt|question|疑|思考|困惑|考え|はてな/i
+  };
+  function guessMap(names) {
+    var map = {}, used = {};
+    EMO_KEYS.forEach(function (k) {
+      for (var i = 0; i < names.length; i++) if (!used[names[i]] && GUESS[k].test(names[i])) { map[k] = names[i]; used[names[i]] = 1; return; }
+    });
+    return map;
+  }
+
+  // ───────── 讀檔 ─────────
+  function readBuf(file) {
+    if (file.arrayBuffer) return file.arrayBuffer();
+    return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; r.readAsArrayBuffer(file); });
+  }
+  var fflP = null;
+  function fflate() {
+    if (root.fflate) return Promise.resolve(root.fflate);
+    if (fflP) return fflP;
+    fflP = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = new URL('../vendor/fflate/fflate.umd.js', OS).href;
+      s.onload = function () { root.fflate ? res(root.fflate) : rej(new Error('fflate')); };
+      s.onerror = function () { fflP = null; rej(AvatarError('net', '解壓縮工具載不下來，檢查一下網路再試')); };
+      document.head.appendChild(s);
+    });
+    return fflP;
+  }
+  function norm(p) {
+    p = String(p || '').replace(/\\/g, '/').replace(/^\.?\/+/, '');
+    var out = [];
+    p.split('/').forEach(function (seg) { if (!seg || seg === '.') return; if (seg === '..') out.pop(); else out.push(seg); });
+    return out.join('/');
+  }
+  function junk(p) { return /(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db|desktop\.ini)(\/|$)/i.test(p) || /(^|\/)\._/.test(p); }
+  // 不是 UTF-8 存的 zip 檔名（日文 Windows 常見的 Shift-JIS、簡體的 GBK、繁體的 Big5）：fflate 會當成 latin1，這裡多做幾個解讀
+  function nameVariants(name) {
+    var out = [name];
+    if (!/[\u0080-ÿ]/.test(name) || /[^\u0000-ÿ]/.test(name) || typeof TextDecoder !== 'function') return out;
+    var bytes = new Uint8Array(name.length);
+    for (var i = 0; i < name.length; i++) bytes[i] = name.charCodeAt(i);
+    ['utf-8', 'shift_jis', 'gbk', 'big5'].forEach(function (enc) {
+      try { var s = new TextDecoder(enc, { fatal: true }).decode(bytes); if (out.indexOf(s) < 0) out.push(s); } catch (e) { /* 這個編碼不對 */ }
+    });
+    return out;
+  }
+  function mimeOf(p) {
+    var x = (p.match(/\.([a-z0-9]+)$/i) || [])[1]; x = x ? x.toLowerCase() : '';
+    return { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', json: 'application/json', moc3: 'application/octet-stream' }[x] || 'application/octet-stream';
+  }
+  function emit(cb, step, p) { if (cb) try { cb({ step: step, p: p == null ? 0 : p }); } catch (e) { /* 略過 */ } }
+
+  /** zip → [{ path, bytes }] */
+  function unzipFile(file, onProgress) {
+    return Promise.all([fflate(), readBuf(file)]).then(function (r) {
+      var F = r[0], u8 = new Uint8Array(r[1]);
+      if (!(u8[0] === 0x50 && u8[1] === 0x4B)) {
+        if (u8[0] === 0x52 && u8[1] === 0x61 && u8[2] === 0x72) throw AvatarError('rar', '這是 RAR 壓縮檔，目前只認得 zip。請用電腦解開後重新壓成 zip，或直接選整個資料夾。');
+        if (u8[0] === 0x37 && u8[1] === 0x7A) throw AvatarError('7z', '這是 7z 壓縮檔，目前只認得 zip。請用電腦解開後重新壓成 zip，或直接選整個資料夾。');
+        throw AvatarError('notzip', '這個檔案不是 zip 壓縮檔（可能壞了或只下載了一半）。');
+      }
+      emit(onProgress, 'unzip', 0.1);
+      var total = 0, count = 0, tooBig = false, tooMany = false;
+      return new Promise(function (res, rej) {
+        F.unzip(u8, {
+          filter: function (f) {
+            if (junk(f.name) || /\/$/.test(f.name)) return false;
+            count++; total += f.originalSize || 0;
+            if (count > LIMIT.files) { tooMany = true; return false; }
+            if (total > LIMIT.unzipped) { tooBig = true; return false; }
+            return true;
+          }
+        }, function (err, out) {
+          if (err) { rej(AvatarError('unzip', '壓縮檔解不開：' + (/encrypt|password/i.test(String(err.message)) ? '有設密碼的 zip 不支援' : '檔案可能壞了') + '。')); return; }
+          if (tooBig) { rej(AvatarError('big', '解壓縮之後超過 ' + mb(LIMIT.unzipped) + '，太大了。把用不到的貼圖、動作拿掉再壓一次。')); return; }
+          if (tooMany) { rej(AvatarError('many', '壓縮檔裡超過 ' + LIMIT.files + ' 個檔案，看起來不是單一個模型。')); return; }
+          emit(onProgress, 'unzip', 1);
+          res(Object.keys(out).map(function (k) { return { path: norm(k), bytes: out[k], names: nameVariants(norm(k)) }; }));
+        });
+      });
+    });
+  }
+  /** 資料夾（input webkitdirectory 或拖進來的多個檔）→ [{ path, bytes }] */
+  function readFolder(files, onProgress) {
+    files = Array.prototype.slice.call(files).filter(function (f) { return !junk(f.webkitRelativePath || f.name); });
+    if (files.length > LIMIT.files) return Promise.reject(AvatarError('many', '資料夾裡超過 ' + LIMIT.files + ' 個檔案。請只選模型那一層的資料夾。'));
+    var total = files.reduce(function (s, f) { return s + (f.size || 0); }, 0);
+    if (total > LIMIT.unzipped) return Promise.reject(AvatarError('big', '這個資料夾有 ' + mb(total) + '，超過 ' + mb(LIMIT.unzipped) + '。請只選模型那一層，或拿掉用不到的檔案。'));
+    // 只有一個 zip：當成 zip 處理
+    if (files.length === 1 && /\.zip$/i.test(files[0].name)) return unzipFile(files[0], onProgress);
+    var done = 0;
+    return Promise.all(files.map(function (f) {
+      return readBuf(f).then(function (b) { done++; emit(onProgress, 'read', done / files.length); var p = norm(f.webkitRelativePath || f.name); return { path: p, bytes: new Uint8Array(b), names: [p] }; });
+    }));
+  }
+
+  // ───────── Live2D ─────────
+  function stripBOM(s) { return s.charCodeAt(0) === 0xFEFF ? s.slice(1) : s; }
+  function txt(u8) { return stripBOM(new TextDecoder('utf-8').decode(u8)); }
+  function base(p) { return p.split('/').pop(); }
+  function dir(p) { var i = p.lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i + 1); }
+  function depth(p) { return p.split('/').length; }
+
+  function pickModel3(entries) {
+    var cands = entries.filter(function (e) { return /\.model3\.json$/i.test(e.path); }).sort(function (a, b) { return depth(a.path) - depth(b.path) || a.path.length - b.path.length; });
+    if (cands.length) return cands;
+    var has = function (re) { return entries.some(function (e) { return re.test(e.path); }); };
+    if (has(/\.model\.json$/i) || has(/\.moc$/i)) throw AvatarError('cubism2', '這是 Cubism 2 的舊格式模型（.model.json／.moc），目前只支援 Cubism 3 以上（.model3.json＋.moc3）。可以用 Live2D Cubism Editor 開啟後重新輸出成 Cubism 3／4 的格式。');
+    if (has(/\.vrm$/i)) throw AvatarError('isvrm', '裡面是 VRM 模型。請到「我的 VRM」那裡匯入 .vrm 檔。');
+    if (has(/\.zip$/i)) throw AvatarError('nested', '壓縮檔裡面還有壓縮檔。請先解開裡面那個，或直接選它。');
+    if (has(/\.moc3$/i)) throw AvatarError('nomodel3', '找到 .moc3，但缺少說明檔 .model3.json。輸出模型時要連同 model3.json 一起輸出（Cubism Editor 的「書き出し」會一起產生）。');
+    if (has(/\.(cmo3|can3)$/i)) throw AvatarError('project', '這是 Cubism Editor 的工程檔（.cmo3／.can3），不能直接用。請在 Cubism Editor 裡「輸出給執行環境用的檔案」（moc3＋model3.json＋貼圖），再把輸出的資料夾壓成 zip。');
+    if (has(/\.(pmx|pmd|fbx|obj|glb|gltf)$/i)) throw AvatarError('3d', '這看起來是 3D 模型（MMD／FBX／glb），不是 Live2D。3D 角色請轉成 VRM 後到「我的 VRM」匯入。');
+    throw AvatarError('nomodel3', '找不到 Live2D 模型。需要一個 .model3.json，加上它指到的 .moc3 和貼圖（png）。');
+  }
+
+  function makeResolver(entries, root0) {
+    var byPath = {}, byLower = {}, byBase = {};
+    entries.forEach(function (e) {
+      (e.names || [e.path]).forEach(function (n) {
+        byPath[n] = e; byLower[n.toLowerCase()] = byLower[n.toLowerCase()] || e;
+        var b = base(n).toLowerCase(); (byBase[b] = byBase[b] || []).indexOf(e) < 0 && byBase[b].push(e);
+      });
+    });
+    return function (ref) {
+      if (!ref || typeof ref !== 'string') return null;
+      var raw = ref, dec = ref; try { dec = decodeURIComponent(ref); } catch (e) { /* 原樣 */ }
+      var tries = [norm(root0 + raw), norm(root0 + dec), norm(raw), norm(dec)];
+      for (var i = 0; i < tries.length; i++) { if (byPath[tries[i]]) return byPath[tries[i]]; if (byLower[tries[i].toLowerCase()]) return byLower[tries[i].toLowerCase()]; }
+      var b = byBase[base(norm(dec)).toLowerCase()];
+      return b && b.length === 1 ? b[0] : null;
+    };
+  }
+
+  function importLive2D(input, opts) {
+    opts = opts || {};
+    var cb = opts.onProgress, files = input && input.length != null && !(input instanceof Blob) ? Array.prototype.slice.call(input) : [input];
+    if (!files.length || !files[0]) return Promise.reject(AvatarError('empty', '沒有選到檔案'));
+    var big = files.filter(function (f) { return (f.size || 0) > LIMIT.file; })[0];
+    if (big) return Promise.reject(AvatarError('big', '「' + big.name + '」有 ' + mb(big.size) + '，超過單一檔案 ' + mb(LIMIT.file) + ' 的上限。手機載太大的模型會很燙也很慢，建議把貼圖縮成 2048 以下再試。'));
+    var isZip = files.length === 1 && (/\.zip$/i.test(files[0].name) || /zip/.test(files[0].type || ''));
+    if (files.length === 1 && /\.vrm$/i.test(files[0].name)) return Promise.reject(AvatarError('isvrm', '這是 VRM 檔，請到「我的 VRM」那裡匯入。'));
+    persist();
+    return (isZip ? unzipFile(files[0], cb) : readFolder(files, cb)).then(function (entries) {
+      emit(cb, 'check', 0.2);
+      var cands = pickModel3(entries), warn = [];
+      if (cands.length > 1) warn.push('裡面有 ' + cands.length + ' 個模型，先用「' + base(cands[0].path) + '」。想用別的，請只壓那一個。');
+      var m3 = cands[0], root0 = dir(m3.path), json;
+      try { json = JSON.parse(txt(m3.bytes)); } catch (e) { throw AvatarError('badjson', '「' + base(m3.path) + '」不是正確的 JSON（可能壞了或被改過）。'); }
+      var FR = json && json.FileReferences;
+      if (!FR || typeof FR !== 'object') throw AvatarError('badjson', '「' + base(m3.path) + '」裡沒有 FileReferences，不是 Live2D 的模型說明檔。');
+      var find = makeResolver(entries, root0), keep = {}, files2 = [];
+      function take(ref, label, required) {
+        var e = find(ref);
+        if (!e) { if (required) throw AvatarError('missing', label + '「' + ref + '」不在你選的檔案裡。請確認整個模型資料夾都有壓進去。'); warn.push(label + '「' + ref + '」找不到，先略過。'); return null; }
+        var p = norm(e.path.slice(0, root0.length) === root0 ? e.path.slice(root0.length) : e.path);
+        if (!keep[p]) { keep[p] = 1; files2.push({ p: p, t: mimeOf(p), b: e.bytes.buffer.slice(e.bytes.byteOffset, e.bytes.byteOffset + e.bytes.byteLength) }); }
+        return p;
+      }
+      if (!FR.Moc) throw AvatarError('nomoc', '模型說明檔裡沒有寫 .moc3 在哪裡。');
+      var mocE = find(FR.Moc);
+      if (!mocE) throw AvatarError('missing', '模型本體「' + FR.Moc + '」不在你選的檔案裡。');
+      var h = mocE.bytes;
+      if (!(h[0] === 0x4D && h[1] === 0x4F && h[2] === 0x43 && h[3] === 0x33)) throw AvatarError('badmoc', '「' + base(mocE.path) + '」不是正確的 .moc3（檔頭不對，可能是加密過或壞掉的模型）。');
+      var mocVer = h[4] || 0;
+      if (mocVer > 6) warn.push('這個模型是比較新的 Cubism 版本輸出的，可能有部分效果顯示不出來。');
+      var out = JSON.parse(JSON.stringify(json));
+      out.FileReferences = {};
+      out.FileReferences.Moc = take(FR.Moc, '模型本體', true);
+      var tex = Array.isArray(FR.Textures) ? FR.Textures : [];
+      if (!tex.length) throw AvatarError('notex', '模型說明檔裡沒有任何貼圖。');
+      out.FileReferences.Textures = tex.map(function (t, i) { return take(t, '第 ' + (i + 1) + ' 張貼圖', true); });
+      ['Physics', 'Pose', 'DisplayInfo', 'UserData'].forEach(function (k) { if (FR[k]) { var p = take(FR[k], { Physics: '物理設定', Pose: '姿勢設定', DisplayInfo: '顯示設定', UserData: '使用者資料' }[k], false); if (p) out.FileReferences[k] = p; } });
+      var exps = [];
+      if (Array.isArray(FR.Expressions)) {
+        out.FileReferences.Expressions = [];
+        FR.Expressions.forEach(function (x) {
+          if (!x || !x.File) return;
+          var p = take(x.File, '表情', false); if (!p) return;
+          var nm = String(x.Name || base(p).replace(/\.exp3\.json$/i, ''));
+          out.FileReferences.Expressions.push({ Name: nm, File: p }); exps.push(nm);
+        });
+      }
+      var motions = {};
+      if (FR.Motions && typeof FR.Motions === 'object') {
+        out.FileReferences.Motions = {};
+        Object.keys(FR.Motions).forEach(function (g) {
+          var arr = (Array.isArray(FR.Motions[g]) ? FR.Motions[g] : []).map(function (mo) {
+            if (!mo || !mo.File) return null;
+            var p = take(mo.File, '動作', false); if (!p) return null;
+            var c = Object.assign({}, mo, { File: p }); delete c.Sound;   // 動作附帶的音效不帶（通話有自己的聲音）
+            return c;
+          }).filter(Boolean);
+          if (arr.length) { out.FileReferences.Motions[g] = arr; motions[g] = arr.length; }
+        });
+      }
+      // 太多「找不到」的時候不要一條一條列
+      if (warn.length > 6) warn = warn.slice(0, 5).concat(['還有 ' + (warn.length - 5) + ' 個檔案找不到，先略過。']);
+      var size = files2.reduce(function (s, f) { return s + f.b.byteLength; }, 0);
+      var groups = Array.isArray(json.Groups) ? json.Groups : [];
+      var lip = groups.filter(function (g) { return g && /lipsync/i.test(g.Name); })[0], blink = groups.filter(function (g) { return g && /eyeblink/i.test(g.Name); })[0];
+      var nm = String(opts.name || base(m3.path).replace(/\.model3\.json$/i, '') || '我的 Live2D').slice(0, 40);
+      var id = 'l2d_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      var meta = {
+        id: id, kind: 'live2d', name: nm, size: size, at: Date.now(), thumb: '',
+        info: { expressions: exps, motions: motions, textures: tex.length, lipSync: lip ? (lip.Ids || []).length : 0, eyeBlink: blink ? (blink.Ids || []).length : 0, moc: mocVer },
+        warn: warn
+      };
+      emit(cb, 'save', 0.6);
+      return save(meta, { id: id, settings: out, files: files2 }).then(function () { emit(cb, 'done', 1); return meta; });
+    });
+  }
+
+  // ───────── VRM ─────────
+  function glbJSON(buf) {
+    var dv = new DataView(buf);
+    if (buf.byteLength < 20 || dv.getUint32(0, true) !== 0x46546C67) return null;   // 'glTF'
+    var ver = dv.getUint32(4, true), off = 12, json = null, bin = null;
+    while (off + 8 <= buf.byteLength) {
+      var len = dv.getUint32(off, true), type = dv.getUint32(off + 4, true);
+      if (type === 0x4E4F534A && !json) { try { json = JSON.parse(stripBOM(new TextDecoder('utf-8').decode(new Uint8Array(buf, off + 8, len)))); } catch (e) { json = 'bad'; } }
+      else if (type === 0x004E4942 && !bin) bin = { off: off + 8, len: len };
+      off += 8 + len;
+    }
+    return { ver: ver, json: json, bin: bin };
+  }
+  function imageBytes(buf, g, idx) {
+    try {
+      var img = g.json.images[idx]; if (!img || img.bufferView == null || !g.bin) return null;
+      var bv = g.json.bufferViews[img.bufferView];
+      return new Blob([new Uint8Array(buf, g.bin.off + (bv.byteOffset || 0), bv.byteLength)], { type: img.mimeType || 'image/png' });
+    } catch (e) { return null; }
+  }
+  /** 圖片 → 小縮圖（dataURL）；失敗回 '' */
+  function thumbFrom(blob, size) {
+    size = size || 192;
+    if (!blob) return Promise.resolve('');
+    return new Promise(function (res) {
+      var u = URL.createObjectURL(blob), im = new Image();
+      im.onload = function () {
+        try {
+          var c = document.createElement('canvas'), s = Math.min(1, size / Math.max(im.width, im.height));
+          c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+          res(c.toDataURL('image/webp', 0.82));
+        } catch (e) { res(''); }
+        URL.revokeObjectURL(u);
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); res(''); };
+      im.src = u;
+    });
+  }
+  function vrmMeta(g) {
+    var ext = (g.json && g.json.extensions) || {}, out = { version: '', title: '', author: '', license: [], expressions: [] };
+    if (ext.VRMC_vrm) {
+      var v = ext.VRMC_vrm, m = v.meta || {};
+      out.version = '1.0'; out.title = m.name || ''; out.author = (m.authors || []).join('、');
+      var lic = [];
+      if (m.avatarPermission) lic.push({ onlyAuthor: '只有作者本人可以使用', onlySeparatelyLicensedPerson: '要另外取得授權才能使用', everyone: '任何人都可以使用' }[m.avatarPermission] || m.avatarPermission);
+      if (m.commercialUsage) lic.push({ personalNonProfit: '只能個人非營利使用', personalProfit: '個人可以營利使用', corporation: '公司也可以商用' }[m.commercialUsage] || m.commercialUsage);
+      if (m.allowExcessivelySexualUsage === false) lic.push('不允許性暗示的用途');
+      if (m.allowExcessivelyViolentUsage === false) lic.push('不允許暴力的用途');
+      if (m.licenseUrl) lic.push('授權條款：' + m.licenseUrl);
+      out.license = lic;
+      var ex = v.expressions || {};
+      out.expressions = Object.keys(ex.preset || {}).concat(Object.keys(ex.custom || {}));
+      out.thumbIdx = m.thumbnailImage;
+    } else if (ext.VRM) {
+      var v0 = ext.VRM, m0 = v0.meta || {};
+      out.version = '0.x'; out.title = m0.title || ''; out.author = m0.author || '';
+      var l0 = [];
+      if (m0.allowedUserName) l0.push({ OnlyAuthor: '只有作者本人可以使用', ExplicitlyLicensedPerson: '要另外取得授權才能使用', Everyone: '任何人都可以使用' }[m0.allowedUserName] || m0.allowedUserName);
+      if (m0.commercialUssageName) l0.push(m0.commercialUssageName === 'Allow' ? '可以商用' : '不能商用');
+      if (m0.sexualUssageName === 'Disallow') l0.push('不允許性暗示的用途');
+      if (m0.violentUssageName === 'Disallow') l0.push('不允許暴力的用途');
+      if (m0.licenseName) l0.push('授權：' + m0.licenseName + (m0.otherLicenseUrl ? '（' + m0.otherLicenseUrl + '）' : ''));
+      out.license = l0;
+      var gs = (v0.blendShapeMaster && v0.blendShapeMaster.blendShapeGroups) || [];
+      out.expressions = gs.map(function (x) { return x.presetName && x.presetName !== 'unknown' ? x.presetName : x.name; }).filter(Boolean);
+      if (m0.texture != null && g.json.textures && g.json.textures[m0.texture]) out.thumbIdx = g.json.textures[m0.texture].source;
+    }
+    return out;
+  }
+  function importVRM(file, opts) {
+    opts = opts || {};
+    var cb = opts.onProgress;
+    if (!file) return Promise.reject(AvatarError('empty', '沒有選到檔案'));
+    if (/\.zip$/i.test(file.name)) return Promise.reject(AvatarError('iszip', '這是 zip。Live2D 模型請到「我的 Live2D」匯入；VRM 請直接選 .vrm 檔。'));
+    if (/\.(pmx|pmd|fbx|obj|blend)$/i.test(file.name)) return Promise.reject(AvatarError('notvrm', '這是一般的 3D 模型檔，不是 VRM。可以用 VRoid Studio、Blender 的 VRM 外掛或 Unity 的 UniVRM 轉成 .vrm。'));
+    if ((file.size || 0) > LIMIT.file) return Promise.reject(AvatarError('big', '這個 VRM 有 ' + mb(file.size) + '，超過 ' + mb(LIMIT.file) + ' 的上限。可以在 VRoid Studio 輸出時把貼圖縮小、減少多邊形。'));
+    persist();
+    emit(cb, 'read', 0.1);
+    return readBuf(file).then(function (buf) {
+      emit(cb, 'check', 0.4);
+      var g = glbJSON(buf);
+      if (!g) throw AvatarError('notvrm', '這不是 VRM 檔（檔頭不對，可能壞了或只下載了一半）。');
+      if (g.ver !== 2) throw AvatarError('notvrm', '這個檔案是舊版的 glTF（第 ' + g.ver + ' 版），VRM 需要 glTF 2.0。');
+      if (!g.json || g.json === 'bad') throw AvatarError('notvrm', '檔案裡的模型說明壞掉了，讀不出來。');
+      var ext = g.json.extensions || {};
+      if (!ext.VRMC_vrm && !ext.VRM) throw AvatarError('novrm', '這是一般的 glb 3D 模型，沒有 VRM 的人體骨架和表情設定，沒辦法眨眼、說話。請用 VRoid Studio 或 UniVRM 輸出成 VRM。');
+      var info = vrmMeta(g), warn = [];
+      if (!info.expressions.length) warn.push('這個模型沒有設定表情，說話時嘴巴和表情不會動。');
+      else {
+        var low = info.expressions.map(function (x) { return String(x).toLowerCase(); });
+        if (low.indexOf('aa') < 0 && low.indexOf('a') < 0) warn.push('這個模型沒有「啊」的嘴型，說話時嘴巴可能不會動。');
+        if (low.indexOf('blink') < 0) warn.push('這個模型沒有眨眼的表情。');
+      }
+      if (/onlyAuthor|OnlyAuthor/.test(JSON.stringify(ext))) warn.push('作者設定「只有作者本人可以使用」。如果這不是你自己做的模型，請先確認授權。');
+      var nm = String(opts.name || info.title || file.name.replace(/\.vrm$/i, '') || '我的 VRM').slice(0, 40);
+      var id = 'vrm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      return thumbFrom(info.thumbIdx != null ? imageBytes(buf, g, info.thumbIdx) : null).then(function (thumb) {
+        delete info.thumbIdx;
+        var meta = { id: id, kind: 'vrm', name: nm, size: buf.byteLength, at: Date.now(), thumb: thumb, info: info, warn: warn };
+        emit(cb, 'save', 0.7);
+        return save(meta, { id: id, buf: buf }).then(function () { emit(cb, 'done', 1); return meta; });
+      });
+    });
+  }
+
+  // ───────── 通話背景圖 ─────────
+  function setBgImage(charId, file) {
+    if (!file || !/^image\//.test(file.type || '')) return Promise.reject(AvatarError('notimg', '請選一張圖片（jpg、png、webp）'));
+    if (file.size > 12 * MB) return Promise.reject(AvatarError('big', '背景圖超過 12MB，換一張小一點的。'));
+    // 縮成最長邊 1600，省空間也省顯示記憶體
+    return new Promise(function (res, rej) {
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var s = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(u);
+        c.toBlob(function (b) { if (!b) { rej(AvatarError('notimg', '這張圖讀不出來')); return; } readBuf(b).then(res, rej); }, 'image/jpeg', 0.86);
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); rej(AvatarError('notimg', '這張圖讀不出來（格式不支援？）')); };
+      im.src = u;
+    }).then(function (buf) {
+      return run('data', 'readwrite', function (s) { s.put({ id: 'bg:' + charId, buf: buf, type: 'image/jpeg' }); });
+    }).then(function () { ping(); return true; });
+  }
+  function bgImage(charId) { return data('bg:' + charId).then(function (d) { return d && d.buf ? new Blob([d.buf], { type: d.type || 'image/jpeg' }) : null; }); }
+  function clearBgImage(charId) { return run('data', 'readwrite', function (s) { s.delete('bg:' + charId); }).then(function () { ping(); }); }
+
+  root.YWAvatars = {
+    LIMIT: LIMIT, EMO_KEYS: EMO_KEYS, AvatarError: AvatarError, mb: mb,
+    list: list, get: get, data: data, remove: remove, rename: function (id, name) { return patchMeta(id, { name: String(name || '').slice(0, 40) }); },
+    setThumb: function (id, thumb) { return patchMeta(id, { thumb: thumb }); },
+    usage: usage, importLive2D: importLive2D, importVRM: importVRM,
+    bindings: bindings, binding: binding, bind: bind, update: update, unbind: unbind, boundTo: boundTo, guessMap: guessMap,
+    setBgImage: setBgImage, bgImage: bgImage, clearBgImage: clearBgImage,
+    thumbFrom: thumbFrom
+  };
+})(window);

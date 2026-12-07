@@ -1,0 +1,133 @@
+/* 形象（os/Avatar.html）：版面。顏色先寫深夜的預設值，統一介面（html.wk）的配色在 os/skin/Avatar.css。
+   畫面：選角色 → 這位角色的形象（預覽、內建／我的 Live2D／我的 VRM、位置大小、背景、表情對應）。 */
+#avroot {
+  --bg: radial-gradient(90% 46% at 80% 0%, rgba(255, 190, 220, .14), transparent 70%), linear-gradient(180deg, #161B2C 0%, #0D111C 100%);
+  --ink: #EAF0FA; --sub: #B3BED3; --dim: #8592AB; --line: rgba(200, 215, 240, .13); --card: rgba(255, 255, 255, .05); --card2: rgba(255, 255, 255, .08);
+  --solid: #1C2334; --well: rgba(255, 255, 255, .06);
+  --btn: #FFC9DC; --btn-ink: #3A1426; --btn-sh: none; --btn-r: 16px; --acc: #FFB3CF; --acc-soft: rgba(255, 179, 207, .16); --sel: #FFE6EF; --bad: #F08C8C; --good: #7FD6A8;
+  --shadow: 0 12px 28px -18px rgba(0, 0, 0, .6); --edge: inset 0 0 0 1px rgba(255, 255, 255, .06); --r: 22px;
+  --serif: "Songti TC", "Noto Serif TC", "Noto Serif SC", Georgia, serif; --sans: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
+  --ease: cubic-bezier(.2, .8, .2, 1); --sheet-ease: cubic-bezier(.32, .72, 0, 1);
+  width: 390px; height: 844px; position: relative; overflow: hidden; box-sizing: border-box; color: var(--ink); background: var(--bg);
+  font: 400 14px/1.6 var(--sans); -webkit-font-smoothing: antialiased;
+}
+:where(#avroot) * { box-sizing: border-box; }
+:where(#avroot) button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: inherit; }
+:where(#avroot) :is(input, select) { font: inherit; color: inherit; }
+:where(#avroot) :is(h2, p) { margin: 0; }
+#avroot :is(button, input, select, a, label):focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+#avroot svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#avroot [hidden] { display: none !important; }
+#avroot a { color: var(--acc); }
+
+.av-top { position: absolute; z-index: 6; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center;
+  background: linear-gradient(180deg, #161B2C 55%, rgba(22, 27, 44, 0)); }
+.av-ic { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; background: var(--card2); }
+.av-tt { text-align: center; min-width: 0; }
+.av-tt b { display: block; font: 600 18px/1.3 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.av-tt small { display: block; font-size: 11px; color: var(--dim); letter-spacing: .06em; }
+
+.av-view { position: absolute; inset: 60px 0 0; overflow-y: auto; padding: 8px 18px 120px; scrollbar-width: none; overscroll-behavior: contain; }
+.av-view::-webkit-scrollbar { display: none; }
+.av-in { animation: avIn .35s var(--ease) both; }
+@keyframes avIn { from { opacity: 0; transform: translateY(8px); } }
+
+.av-sec { margin-top: 20px; }
+.av-sec:first-child { margin-top: 6px; }
+.av-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 2px 8px; }
+.av-h b { font: 600 15px/1.3 var(--serif); }
+.av-h span { font-size: 12px; color: var(--dim); }
+.av-note { margin: 8px 2px 0; font-size: 12.5px; line-height: 1.7; color: var(--sub); }
+.av-note b { color: var(--ink); font-weight: 600; }
+.av-warn { margin-top: 8px; padding: 9px 12px; border-radius: 14px; font-size: 12.5px; line-height: 1.6; color: #FFE2B8; background: rgba(255, 190, 110, .1); box-shadow: inset 0 0 0 1px rgba(255, 190, 110, .22); }
+
+/* 角色清單 */
+.av-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.av-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: var(--r); text-align: left; background: var(--card); box-shadow: var(--edge), var(--shadow); }
+.av-card > div { flex: 1; min-width: 0; }
+.av-card b { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.av-card p { margin-top: 2px; font-size: 12.5px; line-height: 1.5; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.av-card .av-chev { color: var(--dim); width: 16px; height: 16px; }
+.av-face { position: relative; width: 48px; height: 48px; flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font: 600 18px var(--serif); color: var(--sub); background: var(--card2); box-shadow: var(--edge); }
+.av-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* 預覽 */
+.av-pv { position: relative; height: 380px; border-radius: 26px; overflow: hidden; background: radial-gradient(70% 50% at 50% 35%, rgba(255, 214, 230, .12), transparent 70%), linear-gradient(180deg, #232A40, #121726); box-shadow: var(--edge), var(--shadow); }
+.av-pv iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+.av-pv-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; color: var(--sub); font-size: 13px; line-height: 1.7; }
+.av-pv-empty .av-face { width: 108px; height: 108px; font-size: 40px; }
+.av-pv-empty b { color: var(--ink); font: 600 16px/1.4 var(--serif); }
+.av-pv-bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 10px 10px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; background: linear-gradient(0deg, rgba(8, 10, 18, .62), rgba(8, 10, 18, 0)); }
+.av-pv-bar::-webkit-scrollbar { display: none; }
+.av-pv-bar button { flex: none; height: 30px; padding: 0 11px; border-radius: 15px; font-size: 12.5px; color: #F4F6FB; background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.av-pv-bar button[aria-pressed="true"] { color: #3A1426; background: #FFD3E2; }
+.av-pv-bar button.say { color: #3A1426; background: #FFF1C9; font-weight: 600; }
+.av-pv-tip { position: absolute; left: 12px; top: 10px; padding: 3px 9px; border-radius: 10px; font-size: 11px; color: rgba(244, 246, 251, .85); background: rgba(8, 10, 18, .4); pointer-events: none; }
+
+/* 分段（內建／我的 Live2D／我的 VRM） */
+.av-seg { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 18px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); }
+.av-seg button { position: relative; z-index: 1; height: 38px; border-radius: 14px; font-size: 13.5px; font-weight: 600; text-align: center; color: var(--sub); transition: color .25s; }
+.av-seg button[aria-selected="true"] { color: var(--sel); background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }
+
+/* 模型卡 */
+.av-mods { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.av-mod { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 20px; background: var(--card); box-shadow: var(--edge); }
+.av-mod.on { background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }
+.av-thumb { width: 56px; height: 56px; flex: none; border-radius: 14px; overflow: hidden; display: grid; place-items: center; font-size: 11px; color: var(--dim); background: var(--card2); }
+.av-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.av-mod > div { flex: 1; min-width: 0; }
+.av-mod b { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.av-mod small { display: block; font-size: 11.5px; line-height: 1.5; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.av-mod .av-use { flex: none; height: 32px; padding: 0 12px; border-radius: 16px; font-size: 12.5px; font-weight: 600; background: var(--card2); box-shadow: inset 0 0 0 1px var(--line); }
+.av-mod.on .av-use { color: var(--btn-ink); background: var(--btn); box-shadow: none; }
+.av-mod .av-more { flex: none; width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; color: var(--sub); }
+.av-empty { padding: 18px 14px; border-radius: 20px; text-align: center; font-size: 13px; line-height: 1.7; color: var(--sub); border: 1.5px dashed var(--line); }
+
+.av-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.av-btns.one { grid-template-columns: 1fr; }
+.av-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 48px; border-radius: var(--btn-r); font-size: 15px; font-weight: 700; letter-spacing: .03em; color: var(--btn-ink); background: var(--btn); box-shadow: var(--btn-sh); }
+.av-ghost { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 46px; border-radius: var(--btn-r); font-size: 14px; font-weight: 600; background: var(--card2); box-shadow: inset 0 0 0 1px var(--line); }
+.av-ghost.danger { color: var(--bad); }
+.av-btn[disabled], .av-ghost[disabled] { opacity: .45; pointer-events: none; }
+
+/* 調整 */
+.av-panel { padding: 12px 14px; border-radius: 20px; background: var(--card); box-shadow: var(--edge); }
+.av-row { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.av-row + .av-row { margin-top: 4px; }
+.av-row > label, .av-row > span:first-child { width: 58px; flex: none; font-size: 13px; color: var(--sub); }
+.av-row input[type=range] { flex: 1; min-width: 0; accent-color: var(--acc); height: 28px; }
+.av-row output { width: 44px; flex: none; text-align: right; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.av-row select { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: 12px; border: 0; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); }
+.av-row select option { color: #111; }
+.av-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.av-chip { min-height: 34px; padding: 5px 12px; border-radius: 17px; font-size: 13px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); display: inline-flex; align-items: center; gap: 6px; }
+.av-chip i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.av-chip[aria-pressed="true"] { color: var(--sel); background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); font-weight: 600; }
+.av-lic { margin-top: 8px; font-size: 12px; line-height: 1.7; color: var(--sub); }
+.av-lic li { margin-left: 1.1em; }
+
+/* 忙碌、表單、提示 */
+.av-busy { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(8, 10, 18, .55); animation: avFade .25s both; }
+.av-busy-card { width: 270px; padding: 22px 20px 18px; border-radius: 24px; text-align: center; background: var(--solid); box-shadow: var(--edge), 0 20px 50px -20px rgba(0, 0, 0, .7); }
+.av-busy-card b { display: block; margin-top: 12px; font: 600 16px/1.4 var(--serif); }
+.av-busy-card p { margin-top: 4px; font-size: 12.5px; color: var(--sub); }
+.av-spin { display: inline-block; width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--acc); animation: avSpin .9s linear infinite; }
+.av-bar { margin-top: 12px; height: 4px; border-radius: 2px; overflow: hidden; background: var(--well); }
+.av-bar i { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--acc); transition: width .25s; }
+@keyframes avSpin { to { transform: rotate(360deg); } }
+@keyframes avFade { from { opacity: 0; } }
+.av-sheetwrap { position: absolute; inset: 0; z-index: 15; }
+.av-scrim { position: absolute; inset: 0; background: rgba(4, 6, 14, .5); animation: avFade .25s both; }
+.av-sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 86%; overflow-y: auto; padding: 10px 18px calc(18px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; background: var(--solid); box-shadow: var(--edge), 0 -16px 40px -20px rgba(0, 0, 0, .6); animation: avUp .38s var(--sheet-ease) both; scrollbar-width: none; }
+.av-sheet::-webkit-scrollbar { display: none; }
+.av-sheet::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto 12px; border-radius: 2px; background: var(--line); }
+.av-sheet h2 { font: 600 18px/1.4 var(--serif); }
+.av-sheet > p { margin-top: 6px; font-size: 13px; line-height: 1.7; color: var(--sub); }
+.av-sheet ul { margin: 8px 0 0; padding-left: 1.2em; font-size: 13px; line-height: 1.7; color: var(--sub); }
+.av-sheet .av-btn { margin-top: 16px; }
+.av-sheet .av-ghost { margin-top: 10px; }
+.av-sheet input[type=text] { display: block; width: 100%; height: 46px; margin-top: 12px; padding: 0 14px; border-radius: 14px; border: 0; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); }
+@keyframes avUp { from { transform: translateY(100%); } }
+.av-toast { position: absolute; z-index: 30; left: 50%; bottom: 104px; max-width: 320px; transform: translate(-50%, 8px); padding: 9px 14px; border-radius: 14px; font-size: 13px; line-height: 1.5; text-align: center; background: #262E42; color: #EAF0FA; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
+.av-toast.on { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .av-in, .av-sheet, .av-scrim, .av-busy { animation: none; } .av-spin { animation-duration: 3s; } }

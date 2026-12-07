@@ -337,6 +337,7 @@
   SKINS.Alts = 1;   // TA 的小號（os/Alts.html）
   SKINS.AppLab = 1; SKINS.MyApp = 1;   // APP 工坊（os/AppLab.html）與我的 App 執行頁（os/MyApp.html）
   SKINS.Dream = 1;   // 夢境（os/Dream.html）
+  SKINS.Avatar = 1;   // 形象（os/Avatar.html）：視訊通話用的 Live2D／VRM
   (function () {
     if (!document.head || document.getElementById('wk-kit')) return;
     var base;

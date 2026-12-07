@@ -30,6 +30,12 @@
       return l.length ? l.map(function (a) { return '「' + a.nick + '」'; }).join('、') + (l.some(function (a) { return a.caught; }) ? '（有被你認出來的）' : '') : '分身帳號：在朋友圈、論壇用另一個名字說話';
     }
 
+    // 形象：這位角色現在用哪個（綁定在 localStorage「warmth.avatar.bind」，os/avatar-store.js 寫）
+    function avatarSub(ch) {
+      var b = null; try { b = ch ? (JSON.parse(localStorage.getItem('warmth.avatar.bind') || '{}') || {})[ch.id] : null; } catch (e) { b = null; }
+      return b && b.model ? '視訊通話用我導入的' + (b.kind === 'vrm' ? ' VRM' : ' Live2D') + '・可以換、調位置和背景' : '視訊通話時的樣子：內建，或自己導入 Live2D／VRM';
+    }
+
     // ---------- 養成模式 ----------
     var busy = {};
     function setGrow(who) {
@@ -75,6 +81,9 @@
           // TA 的小號：帶這位角色過去（os/alts.js 讀 sessionStorage「warmth.alts.char」；小號資料在 os/char-alts.js）
           alts: function () { if (!ch) return; try { sessionStorage.setItem('warmth.alts.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Alts.html'); },
           altSub: altSub(ch),
+          // 形象（os/Avatar.html）：視訊通話時用內建、我的 Live2D 或我的 VRM（os/avatar.js 讀 sessionStorage「warmth.avatar.char」）
+          avatar: function () { if (!ch) return; try { sessionStorage.setItem('warmth.avatar.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Avatar.html'); },
+          avatarSub: avatarSub(ch),
           chatSub: inst.__chatSub ? inst.__chatSub(who) : 'TA 用哪個模型、回覆風格、記得多少對話',
           charSet: function () { if (!ch) return; inst.setState({ prof: false }); openCharSet(ch.id); },
           charSub: ch && (ch.kind === 'custom' || ch.kind === 'memorial') ? '改名字、頭像、人設、說話方式' : '看設定、複製成自己的角色'

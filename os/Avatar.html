@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>形象</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Avatar"></script>
+<link rel="stylesheet" href="avatar.css?v=20261207a">
+</head>
+<body>
+<div id="avroot" data-wos-root>
+  <header class="av-top">
+    <button type="button" class="av-ic" data-t="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="av-tt"><b id="avtitle">形象</b><small id="avsub">視訊通話時 TA 的樣子</small></div>
+    <span aria-hidden="true"></span>
+  </header>
+  <main id="avview" class="av-view"></main>
+  <div id="avbusy" class="av-busy" hidden>
+    <div class="av-busy-card" role="status" aria-live="polite">
+      <i class="av-spin" aria-hidden="true"></i>
+      <b id="avbusyt">正在匯入…</b>
+      <p id="avbusyp"></p>
+      <div class="av-bar"><i id="avbar"></i></div>
+    </div>
+  </div>
+  <div id="avsheet" class="av-sheetwrap" hidden></div>
+  <div id="avtoast" class="av-toast" role="status" aria-live="polite"></div>
+  <!-- 選檔用（看不到） -->
+  <input id="avf-zip" type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden>
+  <input id="avf-dir" type="file" webkitdirectory directory multiple hidden>
+  <input id="avf-vrm" type="file" hidden><!-- 不設 accept：iPhone 不認得 .vrm 會整個變灰選不到，選了再檢查 -->
+  <input id="avf-bg" type="file" accept="image/*" hidden>
+</div>
+<script src="avatar-store.js?v=20261207a"></script>
+<script src="avatar.js?v=20261207a"></script>
+</body>
+</html>
