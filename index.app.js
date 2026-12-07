@@ -33288,6 +33288,7 @@ async function Ul(e, A) {
   A.directorNote && m.push({ role: "user", content: `${Eq}${A.directorNote}` }), (!m.length || m[m.length - 1].role !== "user") && m.push({ role: "user", content: `${Eq}自然地接著聊。` });
   const ywSt = c && r === "chat" ? ywPMStyle(e, i) : null, ywAn = ywSt && d.length >= 6 ? ywPMAnchor(e, i, { stageLines: QY(e, i), crisis: A.crisis, callUser: a }) : "";
   ywPMAnchorPush(m, ywAn);
+  c && !A.crisis && globalThis.YWVecMem?.note && (A = { ...A, extraContext: ((A.extraContext ?? "") + await globalThis.YWVecMem.note(e, i, t, d, { perTurn: n.memoriesPerTurn })).trim() || void 0 });   // 向量記憶：憑「意思相近」想起很久以前的對話和記憶（os/vecmem.js）
   const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = y ? `
 你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "", b = t.type === "direct" && f.tools ? await nRA(e, i, t) : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
 ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
@@ -38397,7 +38398,7 @@ function zUA(e) {
     E.data && I(E.data.frame) && delete E.data.frame, E.data && I(E.data.cover) && delete E.data.cover;
     const f = sc(A, c.req.param("id"), E);
     return f ? c.json(f) : c.json({ error: "not found" }, 404);
-  }), i.delete("/api/characters/:id", (c) => (CMA(A, c.req.param("id")), c.json({ ok: true }))), i.get("/api/characters/:id/home", async (c) => {
+  }), i.delete("/api/characters/:id", (c) => (CMA(A, c.req.param("id")), globalThis.YWVecMem?.clear?.(c.req.param("id")), c.json({ ok: true }))), i.get("/api/characters/:id/home", async (c) => {
     const E = c.req.param("id"), d = zA(A.db, E);
     if (!d) return c.json({ error: "not found" }, 404);
     const f = Mg(A, E), m = r(E, "schedule"), p = m ? [] : await Wo(A, E, f), y = Rt(A, E), S = A.db.get("SELECT COUNT(*) n FROM memories WHERE character_id = ? AND retracted_at IS NULL", E)?.n ?? 0, b = A.db.get("SELECT run_at FROM jobs WHERE type = 'proactive' AND status = 'pending' AND character_id = ? ORDER BY run_at LIMIT 1", E)?.run_at ?? null, L = d.kind === "official" ? Ox(A).chapters.filter((x) => x.cast.includes(E)) : [];
@@ -38457,7 +38458,7 @@ function zUA(e) {
   }), i.get("/api/memories/:id/detail", (c) => {
     const E = r$(A, c.req.param("id"));
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
-  }), i.delete("/api/memories/:id", (c) => (c.req.query("hard") === "1" ? ywMemHard(A, c.req.param("id")) : l$(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/memories/:id/restore", async (c) => {
+  }), i.delete("/api/memories/:id", (c) => (globalThis.YWVecMem?.forget?.("mem", c.req.param("id")), c.req.query("hard") === "1" ? ywMemHard(A, c.req.param("id")) : l$(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/memories/:id/restore", async (c) => {
     const E = c.req.param("id"), d = A.db.get("SELECT * FROM memories WHERE id = ?", E);
     if (!d) return c.json({ error: "not found" }, 404);
     if (d.superseded_by) return c.json({ error: "這一條已經被更新過，取回最新的那一條就好" }, 400);
@@ -47386,6 +47387,7 @@ function uKA() {
 }
 function BKA() {
   const e = oGA(IF), A = new wU();
+  globalThis.YWVecMemApp = e.ctx, globalThis.YWVecMem?.attach?.(e.ctx);   // 向量記憶（os/vecmem.js）：新訊息自動建索引、讀記憶表與 AI 設定
   A.route("/", zUA(e)), lKA(A, IF.dataDir), uKA(), e.scheduler.start(5e3), moA(), OIA.createRoot(document.getElementById("root")).render(M.createElement(M.StrictMode, null, M.createElement(TWA)));
 }
 function wG(e) {

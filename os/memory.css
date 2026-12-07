@@ -353,3 +353,28 @@ html[data-mm3d^="lite"] .mm-only3d { display: none; }
 .mm-carry .mm-line .tx small { margin-bottom: 4px; letter-spacing: .08em; }
 .mm-carryi { display: inline-block; margin: 0 6px 6px 0; padding: 4px 10px; border-radius: 12px; font-size: 12.5px; line-height: 1.6; text-align: left; color: var(--ink); background: rgba(174, 200, 245, .06); box-shadow: inset 0 0 0 1px var(--line); }
 .mm-carryi:active { background: rgba(174, 200, 245, .14); }
+
+/* ---------- 記憶管理：向量記憶（os/memory-vec.js） ---------- */
+.mv-panel .mm-line .mm-btn + .mm-btn { margin-left: -2px; }
+.mv-warn { margin: 0 0 10px; padding: 8px 12px; border-radius: 12px; font-size: 12px; line-height: 1.7; color: var(--gold); background: rgba(205, 181, 138, .08); }
+.mv-prog { padding: 0 0 12px; }
+.mv-bar { height: 6px; border-radius: 3px; overflow: hidden; background: rgba(174, 200, 245, .1); }
+.mv-bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, #8FB0E6, var(--glow)); transition: width .3s var(--ease); }
+.mv-prog small { display: block; margin-top: 6px; font-size: 11px; color: var(--sub); }
+.mv-seg { padding: 0 0 4px; }
+.mv-model { margin: 10px 0 4px; }
+.mv-model input { padding: 10px 14px; font-size: 13px; }
+.mv-try { display: flex; gap: 8px; align-items: center; padding: 12px 0 8px; border-top: 1px solid var(--line); margin-top: 10px; }
+.mv-try input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 0; outline: 0; border-radius: 22px; background: rgba(255, 255, 255, .045); box-shadow: inset 0 0 0 1px var(--line2); color: var(--ink); font-size: 14px; }
+.mv-try .mm-btn { height: 44px; padding: 0 18px; }
+.mv-res { padding: 0 0 6px; }
+.mv-hit { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.7; }
+.mv-hit:first-child { border-top: 0; }
+.mv-hit .tx { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mv-hit .tx small { display: block; font-size: 11px; color: var(--dim); }
+.mv-k { flex: none; margin-top: 2px; padding: 1px 8px; border-radius: 10px; font-size: 11px; color: var(--glow); box-shadow: inset 0 0 0 1px var(--line2); white-space: nowrap; }
+.mv-empty { margin: 6px 0 10px; font-size: 12.5px; color: var(--dim); }
+.mv-last { margin: 4px 0 8px; padding: 10px 12px; border-radius: 14px; background: rgba(174, 200, 245, .05); box-shadow: inset 0 0 0 1px var(--line); }
+.mv-last small { display: block; margin-bottom: 4px; font-size: 11px; letter-spacing: .08em; color: var(--dim); }
+.mv-last p { margin: 2px 0; font-size: 12.5px; line-height: 1.7; color: var(--sub); overflow-wrap: anywhere; }
+.mv-tip { margin: 6px 0 12px; font-size: 11.5px; line-height: 1.75; color: var(--dim); }

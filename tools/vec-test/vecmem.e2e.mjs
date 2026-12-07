@@ -1,0 +1,274 @@
+#!/usr/bin/env node
+/* 向量記憶 · 在真的瀏覽器裡走一遍（Playwright／Chromium）
+   用法
+     node tools/vec-test/vecmem.e2e.mjs                 全部跑一次
+     VEC_SHOTS=資料夾 node tools/vec-test/vecmem.e2e.mjs   截圖存到指定資料夾（沒給就放系統暫存）
+   做的事（檔案由 Playwright 直接從這個倉庫回給瀏覽器，用假網域 http://vec.test/，不開本機伺服器）：
+     接上假的 AI（OpenAI 相容；先讓它的 /embeddings 回 404 → 要自動改用本機向量）→ 建角色 →
+     塞兩個月前的舊對話（「貓咪麻糬不吃飯」）和一堆不相干的閒聊 → 記憶館「記憶管理」→「向量記憶」按重建、看進度和筆數 →
+     試搜「喵星人」（字完全不同）要找到麻糬 → 聊天傳一句「我的喵星人…」，送給 AI 的系統提示裡真的有那段舊事 →
+     新訊息自動進索引 → 「餘溫記憶」MCP 的 memory.search 也用向量找到 → 刪訊息、刪記憶、清除時索引跟著刪 →
+     換成 /embeddings 能用 → 重建後搜尋走「你的 AI」的向量。
+   需要 Playwright（Chromium）。 */
+import { readFileSync, statSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(HERE, '../..');
+const SHOTS = process.env.VEC_SHOTS ? resolve(process.env.VEC_SHOTS) : mkdtempSync(join(tmpdir(), 'vecmem-'));
+mkdirSync(SHOTS, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const V = createRequire(import.meta.url)(join(ROOT, 'os/vecmem.js'));
+
+async function loadPlaywright() {
+  for (const p of ['playwright', process.env.PLAYWRIGHT_MODULE, '/opt/node-tools/node_modules/playwright/index.mjs']) {
+    if (!p) continue;
+    try { const m = await import(p.startsWith('/') ? pathToFileURL(p).href : p); return m.chromium || (m.default && m.default.chromium); } catch (e) { /* 試下一個 */ }
+  }
+  try { const m = createRequire(import.meta.url)('playwright'); return m.chromium; } catch (e) { /* 略過 */ }
+  console.error('找不到 Playwright。'); process.exit(2);
+}
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.bin': 'application/octet-stream' };
+
+let pass = 0, fail = 0; const failed = [];
+const ok = (cond, label, detail) => { if (cond) { pass++; console.log('  ✓ ' + label); } else { fail++; failed.push(label); console.log('  ✗ ' + label + (detail === undefined ? '' : '\n      實際：' + (typeof detail === 'string' ? detail : JSON.stringify(detail)))); } };
+
+const BASE = 'http://vec.test';
+const MOCK = 'llm.vectest.invalid';
+const LLM = { calls: [], emb: 0, embMode: '404' };
+async function routes(ctx) {
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  await ctx.route('**/*', async (route) => {
+    const req = route.request(), u = new URL(req.url());
+    if (u.host === 'vec.test') {
+      let f = resolve(ROOT, '.' + decodeURIComponent(u.pathname));
+      if (f !== ROOT && !f.startsWith(ROOT + sep)) return route.fulfill({ status: 403, body: '' });
+      try { if (statSync(f).isDirectory()) f = join(f, 'index.html'); } catch (e) { /* 404 */ }
+      let buf; try { buf = readFileSync(f); } catch (e) { return route.fulfill({ status: 404, body: '' }); }
+      return route.fulfill({ status: 200, headers: { 'content-type': MIME[extname(f).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-cache' }, body: buf });
+    }
+    if (u.host === MOCK) {
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+      if (/\/models$/.test(u.pathname)) return route.fulfill({ status: 200, headers: { 'content-type': 'application/json', ...cors }, body: JSON.stringify({ object: 'list', data: [{ id: 'vec-test', object: 'model' }] }) });
+      let body = {}; try { body = JSON.parse(req.postData() || '{}'); } catch (e) { body = {}; }
+      if (/\/embeddings$/.test(u.pathname)) {
+        LLM.emb++;
+        if (LLM.embMode === '404') return route.fulfill({ status: 404, headers: { 'content-type': 'application/json', ...cors }, body: JSON.stringify({ error: { message: 'Not Found' } }) });
+        const input = Array.isArray(body.input) ? body.input : [body.input];
+        // 假的「你的 AI」：向量用另一個長度（384），確定搜尋真的走這一份；
+        // 再加一個大家共有的成分，讓相似度像真的模型一樣整體偏高（不相干的約 0.3、相關的 0.45 以上）
+        const data = input.map((t, i) => { const v = Array.from(V.embedLocal(String(t))); const o = v.slice(0, 384).map((x, j) => x + v[(j + 384) % 512] * 0.5); const n = Math.hypot(...o) || 1; return { object: 'embedding', index: i, embedding: o.map((x) => x / n + 0.6 / Math.sqrt(384)) }; });
+        return route.fulfill({ status: 200, headers: { 'content-type': 'application/json', ...cors }, body: JSON.stringify({ object: 'list', data, model: body.model }) });
+      }
+      if (!/\/chat\/completions$/.test(u.pathname)) return route.fulfill({ status: 404, headers: cors, body: '{}' });
+      const msgs = body.messages || [], sys = msgs.filter((m) => m.role === 'system').map((m) => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join('\n');
+      const wantsJson = !!body.response_format || /JSON/.test(sys.slice(0, 400));
+      LLM.calls.push({ sys, json: wantsJson });
+      const text = wantsJson ? '{}' : '嗯，我記得。';
+      if (body.stream) {
+        const sse = 'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: { content: text }, finish_reason: null }] }) + '\n\n' +
+          'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }) + '\n\ndata: [DONE]\n\n';
+        return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream; charset=utf-8', ...cors }, body: sse });
+      }
+      return route.fulfill({ status: 200, headers: { 'content-type': 'application/json; charset=utf-8', ...cors }, body: JSON.stringify({ id: 'x', object: 'chat.completion', model: body.model, choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }) });
+    }
+    return route.abort();   // 其他外部網址一律不連
+  });
+}
+
+const api = (p, path, opt) => p.evaluate(async ([path, opt]) => { const r = await fetch(path, opt ? { method: opt.method || 'POST', headers: { 'Content-Type': 'application/json' }, body: opt.body ? JSON.stringify(opt.body) : undefined } : undefined); let j = null; try { j = await r.json(); } catch (e) { j = null; } return { status: r.status, body: j }; }, [path, opt || null]);
+function frameOf(p, name) { return p.frames().find((f) => f.url().indexOf('/os/' + name) >= 0) || null; }
+async function page(p, name) {
+  await p.evaluate((n) => WarmthOS.nav(n, {}), name);
+  let fr = null;
+  for (let i = 0; i < 100 && !fr; i++) { fr = frameOf(p, name); if (!fr) await sleep(100); }
+  if (!fr) throw new Error('找不到頁面 ' + name);
+  await sleep(1500);
+  return fr;
+}
+let shotN = 0;
+const shot = async (p, name) => { shotN++; await sleep(400); await p.screenshot({ path: join(SHOTS, String(shotN).padStart(2, '0') + '-' + name + '.png') }); };
+const promptsWith = (re) => LLM.calls.filter((c) => !c.json && re.test(c.sys));
+
+async function run(BR) {
+  const ctx = await BR.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-TW', colorScheme: 'dark', serviceWorkers: 'block' });
+  await routes(ctx);
+  const p = await ctx.newPage(), errs = [];
+  p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));
+  const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.create.auto': 'off', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) };
+  await p.addInitScript((ls) => { try { if (window.top === window) { if (!sessionStorage.getItem('__seeded')) { for (const k in ls) localStorage.setItem(k, ls[k]); sessionStorage.setItem('__seeded', '1'); } sessionStorage.setItem('warmth.intro.session', '1'); } Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); } catch (e) { /* 略過 */ } }, ls);
+  await p.goto(BASE + '/index.html?from=intro');
+  await p.waitForFunction(() => window.__yuwenLocal && window.WarmthOS && document.getElementById('root') && document.getElementById('root').children.length, null, { timeout: 90000 });
+  await sleep(1500);
+
+  console.log('\n準備');
+  ok(await p.evaluate(() => !!(window.YWVecMem && window.YWVecMem._app())), '外殼載入了向量記憶，也接上了頁內後端');
+  const prov = await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK + '/v1', apiKey: 'vec-test-dummy', model: 'vec-test', makeDefault: true } });
+  ok(prov.status === 200, '接上測試用的假 AI（OpenAI 相容）', prov.status);
+  const made = await api(p, '/api/characters', { body: { name: '小澄', data: { age: 24, persona: '溫柔的咖啡店店員，很會記得朋友說過的事。' } } });
+  ok(made.status === 200 && made.body && made.body.character, '建立角色', made);
+  const cid = made.body.character.id, conv = made.body.conversationId;
+
+  // 兩個月前的舊對話＋十天前的一堆閒聊（把舊對話擠出最近的對話視窗）
+  const seeded = await p.evaluate(([cid, conv]) => {
+    const app = window.YWVecMem._app(), db = app.db, now = Date.now(), DAY = 864e5, ids = {};
+    const put = (id, sender, text, at) => { db.run('INSERT INTO messages(id, conversation_id, turn_id, variant, sender, kind, content, meta, created_at) VALUES(?,?,?,?,?,?,?,?,?)', id, conv, null, 0, sender, 'text', text, '{}', at); ids[id] = text; };
+    put('m_vt_cat1', 'user', '我家的貓咪麻糬最近都不太吃飯，好擔心', now - 60 * DAY);
+    put('m_vt_cat2', cid, '要不要先帶牠去給獸醫看看？我陪你一起想辦法', now - 60 * DAY + 6e4);
+    put('m_vt_job', 'user', '我今天加班到十點，老闆一直改需求', now - 45 * DAY);
+    put('m_vt_pw', 'user', '我的密碼是 hunter2abc 不要跟別人說', now - 44 * DAY);
+    const filler = ['今天天氣不錯', '你今天在幹嘛呀', '我在追一部新的韓劇', '晚餐吃了牛肉麵', '剛剛去散步回來', '這週末想去看展覽', '你喜歡什麼顏色', '我昨天買了新耳機', '捷運上好多人', '今天的雲很好看'];
+    for (let i = 0; i < 70; i++) put('m_vt_f' + i, i % 2 ? cid : 'user', filler[i % filler.length] + '（' + i + '）', now - 10 * DAY + i * 6e4);
+    return Object.keys(ids).length;
+  }, [cid, conv]);
+  ok(seeded === 74, '塞了舊對話（兩個月前的貓咪、加班、一句有密碼的話）和 70 則閒聊', seeded);
+  const mem = await api(p, '/api/characters/' + cid + '/memories', { body: { kind: 'event', content: '對方下個月要考期末考', importance: 4 } });
+  ok(mem.status === 200 && mem.body && mem.body.id, '記憶館有一條記憶（期末考）', mem.status);
+
+  console.log('\n記憶館 → 記憶管理 → 向量記憶（你的 AI 的 /embeddings 回 404，要自動改用本機）');
+  await p.evaluate((cid) => sessionStorage.setItem('warmth.memory.char', cid), cid);
+  const fr = await page(p, 'Memory.html');
+  await fr.waitForFunction(() => window.MM && window.MM.S && window.MM.S.ch, null, { timeout: 15000 });
+  await fr.evaluate(() => window.MM.go('control', false)); await sleep(800);
+  await fr.waitForSelector('#mvec', { timeout: 8000 });
+  ok(await fr.evaluate(() => window.YWVecMem === window.top.YWVecMem), '記憶館用的是外殼那一份（同一個索引）');
+  ok(/憑意思想起舊事/.test(await fr.innerText('#mvec')), '「向量記憶」區有開關');
+  await fr.evaluate(() => document.getElementById('mvec').scrollIntoView({ block: 'start' }));
+  await fr.waitForFunction(() => !/計算中/.test(document.getElementById('mv-count').textContent), null, { timeout: 15000 });
+  const before = await fr.innerText('#mv-count');
+  const memN = ((await api(p, '/api/characters/' + cid + '/memories')).body.memories || []).filter((m) => !m.retracted && m.kind !== 'dream' && m.state !== '待你同意').length;
+  ok(new RegExp('記憶 ' + memN + '、').test(before) && /還有 73 則舊訊息沒建索引/.test(before), '一打開就把記憶條目（' + memN + ' 條）收進索引；73 則舊對話還沒建、有提示', before);
+  await fr.evaluate(() => { const v = document.getElementById('mview'); if (v) v.scrollTop = Math.max(0, v.scrollTop - 120); });
+  await shot(p, 'vec-panel-before');
+  await fr.click('[data-vm="rebuild"]');
+  await fr.waitForSelector('#mv-prog:not([hidden])', { timeout: 5000 });
+  ok(true, '按「重建索引」出現進度條');
+  await fr.waitForFunction(() => /完成/.test((document.getElementById('mv-ptx') || {}).textContent || '') || !!document.querySelector('[data-vm="rebuild"]:not([disabled])') && /對話 [1-9]/.test(document.getElementById('mv-count').textContent), null, { timeout: 30000 });
+  await sleep(600);
+  await shot(p, 'vec-rebuilt');
+  const after = await fr.innerText('#mv-count');
+  const cnt = await p.evaluate((cid) => window.YWVecMem.count(cid), cid);
+  ok(cnt.msg === 73 && cnt.mem === memN, '重建後：73 則對話（有密碼那句不收）＋' + memN + ' 條記憶', cnt);
+  ok(!/沒建索引/.test(after), '畫面上的筆數更新了、沒有「沒建索引」', after);
+  ok(/本機/.test(await fr.innerText('#mv-src')), '你的 AI 沒有 /embeddings：來源寫「本機」', await fr.innerText('#mv-src'));
+  ok(LLM.emb >= 1, '有先試過你的 AI 的 /embeddings（回 404 之後就不再每次去撞）', LLM.emb);
+  const pw = await p.evaluate((cid) => window.YWVecMem.search(cid, '密碼是多少', { limit: 5 }), cid);
+  ok(!pw.some((h) => /hunter2/.test(h.text)), '看起來有密碼的訊息不會被找回來');
+
+  console.log('\n試搜：字不同、意思相近');
+  await fr.fill('#mv-q', '你的喵星人還好嗎');
+  await fr.click('[data-vm="try"]');
+  await fr.waitForSelector('#mv-res .mv-hit', { timeout: 8000 });
+  const res = await fr.innerText('#mv-res');
+  ok(/麻糬/.test(res.split('\n').slice(0, 4).join('\n')), '搜「喵星人」：最前面就是「貓咪麻糬」那段', res.slice(0, 200));
+  ok(!/期末考|加班/.test(res), '不會扯到期末考、加班', res.slice(0, 300));
+  ok(/本機/.test(res), '結果標明是用本機向量找到的');
+  await fr.evaluate(() => document.getElementById('mv-res').scrollIntoView({ block: 'center' }));
+  await shot(p, 'vec-try-search');
+  await fr.fill('#mv-q', '要考試了好緊張');
+  await fr.click('[data-vm="try"]'); await sleep(800);
+  ok(/期末考/.test(await fr.innerText('#mv-res')), '搜「要考試了」：找到記憶裡的「期末考」');
+
+  console.log('\n聊天：系統提示裡真的有想起的舊事');
+  LLM.calls.length = 0;
+  const sent = await api(p, '/api/conversations/' + conv + '/messages', { body: { text: '欸你覺得我的喵星人是不是太挑食了' } });
+  ok(sent.status === 200, '傳出一句話', sent.status);
+  for (let i = 0; i < 120 && !promptsWith(/小澄/).length; i++) await sleep(250);
+  const chat = promptsWith(/小澄/).filter((c) => /喵星人/.test(c.sys) || /舊事/.test(c.sys))[0] || promptsWith(/小澄/)[0];
+  ok(!!chat, '送出了聊天的系統提示', LLM.calls.length);
+  const sys = chat ? chat.sys : '';
+  const tail = (sys.split('【隱約想起的舊事】')[1] || '').split('\n'), block = tail.slice(1).filter((l, i, a) => a.slice(0, i + 1).every((x) => /^- /.test(x))).join('\n');
+  ok(/【隱約想起的舊事】/.test(sys), '系統提示裡有「隱約想起的舊事」這一段');
+  ok(/麻糬/.test(block) && /獸醫/.test(block), '這一段裡有兩個月前的貓咪麻糬（連 TA 當時的回覆）', block.slice(0, 300));
+  ok(!/加班|期末考/.test(block), '不相干的舊事沒有塞進來', block.slice(0, 300));
+  ok(block.length < 700, '有字數上限（' + block.length + ' 字）');
+  ok((block.match(/麻糬/g) || []).length === 1, '一問一答兩句都找到時只寫一行（去重）', block);
+  console.log('    （送給 AI 的那一段）\n    ' + block.replace(/\n/g, '\n    '));
+  await sleep(2500);
+  const cnt2 = await p.evaluate((cid) => window.YWVecMem.count(cid), cid);
+  ok(cnt2.msg >= 74, '新傳的訊息（和 TA 的回覆）自動進了索引', cnt2);
+  const last = await p.evaluate((cid) => window.YWVecMem.lastNote(cid), cid);
+  ok(last && last.lines && last.lines.some((l) => /麻糬/.test(l)), '記得「上一句聊天時想起了什麼」（記憶館會顯示）', last);
+
+  console.log('\n「餘溫記憶」MCP：memory.search 優先用向量');
+  const ms = await p.evaluate(([cid]) => window.WMCP.MEM.run('memory.search', { query: '你的寵物' }, cid).catch((e) => ({ err: String(e.message) })), [cid]);
+  ok(ms && ms.ok && ms.structured && ms.structured.semantic, 'memory.search 走向量搜尋', ms);
+  ok(ms && /麻糬/.test(ms.text || ''), 'memory.search「你的寵物」帶出很久以前聊過的麻糬', ms && ms.text);
+  const ms2 = await p.evaluate(([cid]) => window.WMCP.MEM.run('memory.search', { query: '考試' }, cid), [cid]);
+  ok(/期末考/.test(ms2.text || ''), 'memory.search「考試」找到記憶條目', ms2.text);
+
+  console.log('\n刪除連動');
+  await api(p, '/api/messages/m_vt_cat1', { method: 'DELETE' });
+  await sleep(500);
+  const afterDel = await p.evaluate((cid) => window.YWVecMem.search(cid, '你的喵星人還好嗎', { limit: 6 }), cid);
+  ok(!afterDel.some((h) => h.id === 'm_vt_cat1'), '刪掉那則訊息：索引跟著刪，搜不到了', afterDel.map((h) => h.id));
+  await api(p, '/api/memories/' + mem.body.id + '?hard=1', { method: 'DELETE' });
+  await sleep(300);
+  const cnt3 = await p.evaluate((cid) => window.YWVecMem.count(cid), cid);
+  ok(cnt3.mem === memN - 1, '刪掉記憶：索引裡的那一條也刪了', cnt3);
+  const idbN = await p.evaluate((cid) => new Promise((ok2) => { const r = indexedDB.open('warmth-vecmem'); r.onsuccess = () => { const q = r.result.transaction('v').objectStore('v').index('cid').getAll(cid); q.onsuccess = () => ok2(q.result.map((x) => x.id)); }; }), cid);
+  ok(!idbN.includes('m_vt_cat1') && !idbN.includes(mem.body.id), '存在 IndexedDB 裡的也真的刪了（不只是畫面上）');
+
+  console.log('\n換成你的 AI 的 /embeddings 能用');
+  LLM.embMode = 'ok';
+  await p.evaluate(() => { localStorage.removeItem('warmth.vec.bad'); });
+  await fr.evaluate(() => window.MM.render()); await sleep(800);
+  await fr.evaluate(() => document.getElementById('mvec').scrollIntoView({ block: 'start' }));
+  ok(/你的 AI/.test(await fr.innerText('#mv-src')), '來源改寫成「你的 AI」', await fr.innerText('#mv-src'));
+  await fr.click('[data-vm="rebuild"]');
+  await fr.waitForFunction(() => /有你的 AI 的向量/.test(document.getElementById('mv-count').textContent), null, { timeout: 30000 });
+  await shot(p, 'vec-api-rebuilt');
+  const apiHits = await p.evaluate((cid) => window.YWVecMem.search(cid, '貓咪生病要不要去看獸醫', { limit: 5 }), cid);
+  ok(apiHits.length && apiHits[0].via === 'api' && /麻糬|獸醫/.test(apiHits[0].text), '搜尋走「你的 AI」的向量，也找得到', apiHits.slice(0, 2));
+  await p.evaluate(() => window.YWVecMem.setCfg({ mode: 'local' }));
+  const locHits = await p.evaluate((cid) => window.YWVecMem.search(cid, '貓咪生病要不要去看獸醫', { limit: 5 }), cid);
+  ok(locHits.length && locHits.every((h) => h.via === 'local'), '選「只用本機」：不連你的 AI，照樣找得到', locHits.slice(0, 2));
+  await p.evaluate(() => window.YWVecMem.setCfg({ mode: 'auto' }));
+
+  console.log('\n開關與清除');
+  await fr.evaluate(() => window.MM.render()); await sleep(600);
+  await fr.click('[data-vm="on"]'); await sleep(400);
+  ok(!(await p.evaluate((cid) => window.YWVecMem.enabled(cid), cid)), '關掉開關');
+  LLM.calls.length = 0;
+  await api(p, '/api/conversations/' + conv + '/messages', { body: { text: '喵星人今天有乖乖吃飯' } });
+  for (let i = 0; i < 120 && !promptsWith(/小澄/).length; i++) await sleep(250);
+  ok(promptsWith(/小澄/).length && !promptsWith(/【隱約想起的舊事】/).length, '關掉之後，聊天不再塞想起的舊事');
+  await fr.evaluate(() => window.MM.render()); await sleep(500);
+  await fr.click('[data-vm="on"]'); await sleep(300);
+  p.once('dialog', (d) => d.accept());
+  await fr.click('[data-vm="clear"]'); await sleep(1200);
+  const cnt4 = await p.evaluate((cid) => window.YWVecMem.count(cid), cid);
+  ok(cnt4.total === 0, '按「清除」：這位角色的索引清空', cnt4);
+  await fr.evaluate(() => document.getElementById('mvec').scrollIntoView({ block: 'start' }));
+  await shot(p, 'vec-cleared');
+
+  // 刪角色：索引一起刪
+  await fr.click('[data-vm="rebuild"]');
+  await fr.waitForFunction(() => /對話 [1-9]/.test(document.getElementById('mv-count').textContent), null, { timeout: 30000 });
+  await api(p, '/api/characters/' + cid, { method: 'DELETE' });
+  await sleep(800);
+  const cnt5 = await p.evaluate((cid) => new Promise((ok2) => { const r = indexedDB.open('warmth-vecmem'); r.onsuccess = () => { const q = r.result.transaction('v').objectStore('v').index('cid').count(cid); q.onsuccess = () => ok2(q.result); }; }), cid);
+  ok(cnt5 === 0, '刪掉角色：IndexedDB 裡這位角色的索引全部刪掉', cnt5);
+
+  // 別處刪掉的（清除全部資料、還原備份…）：開機整理時拿掉
+  const pr = await p.evaluate(() => new Promise((ok2) => {
+    const r = indexedDB.open('warmth-vecmem');
+    r.onsuccess = () => { const t = r.result.transaction('v', 'readwrite'); t.objectStore('v').put({ k: 'ghost|msg|m_x', cid: 'ghost', type: 'msg', id: 'm_x', text: '早就不在的角色說過的話', lv: new Float32Array(512) }); t.oncomplete = () => window.YWVecMem.prune().then(ok2); };
+  }));
+  ok(pr >= 1, '已經不在的角色、訊息的索引：開機整理時會拿掉', pr);
+
+  ok(errs.length === 0, '沒有程式錯誤', errs);
+  await ctx.close();
+}
+
+const chromium = await loadPlaywright();
+const BR = await chromium.launch();
+try { await run(BR); }
+catch (e) { fail++; failed.push('測試中斷：' + (e && e.message)); console.log('  ✗ 測試中斷：' + (e && e.stack || e)); }
+await BR.close();
+console.log('\n截圖：' + SHOTS);
+console.log('結果：' + pass + ' 項通過，' + fail + ' 項失敗' + (fail ? '\n沒過的：\n  ' + failed.join('\n  ') : ''));
+process.exit(fail ? 1 : 0);
