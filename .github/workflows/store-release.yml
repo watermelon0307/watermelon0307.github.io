@@ -86,6 +86,10 @@ jobs:
           node scripts/copy-web.mjs
           npx cap sync android
 
+      # Google Play 對無障礙、通知監聽、裝置管理員、懸浮窗、使用情況、電池最佳化每項都要另填聲明＋示範影片：商店版先拿掉（見 docs/store/review-notes.md）
+      - name: 商店版 manifest（拿掉高風險權限）
+        run: node native/scripts/store-manifest.mjs
+
       - name: 上傳金鑰（有在 Secrets 設定才會用）
         id: key
         env:

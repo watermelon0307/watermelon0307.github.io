@@ -82,11 +82,39 @@
     try { if (window.WarmthOS && window.WarmthOS.toast) window.WarmthOS.toast(m); } catch (e) { /* 略過 */ }
   }
   function voiceOn() { return !!(BASE && storedToken() && state.ready && state.ready.voice); }   // 官方語音：每句扣虹幣；自己填了金鑰的人優先用自己的
+  // 第三方 AI 資料分享同意（Apple 5.1.2(i)、Google Play AI 政策）：第一次把聊天送到官方對話服務前問一次，同意存在本機；不同意就不送出去
+  var CK = 'warmth.ai.consent.v1', askP = null;
+  function consented() { try { return localStorage.getItem(CK) === '1'; } catch (e) { return true; } }
+  function askConsent() {
+    if (askP) return askP;
+    askP = new Promise(function (res) {
+      var d = document, w = d.createElement('div');
+      w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
+      w.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;font-family:-apple-system,system-ui,"PingFang TC","Noto Sans TC",sans-serif';
+      w.innerHTML = '<div style="max-width:360px;width:100%;background:#fff;color:#222;border-radius:18px;padding:22px 20px;box-shadow:0 12px 40px rgba(0,0,0,.35);line-height:1.6;font-size:14px">'
+        + '<div style="font-size:17px;font-weight:700;margin-bottom:8px">先跟你說一聲</div>'
+        + '<div>角色的回覆是由 AI 產生的。你傳的訊息、角色的設定、最近的聊天內容（以及你傳的圖片），會送到<b>餘溫官方對話服務</b>，再交給第三方 AI 模型供應商處理後產生回覆。</div>'
+        + '<div style="margin-top:8px;color:#555">餘溫不會拿你的聊天內容來訓練模型，也不會賣給別人；細節見「帳號與安全」最下面的隱私權政策。不要在聊天裡輸入身分證字號、銀行卡或密碼。</div>'
+        + '<div style="display:flex;gap:10px;margin-top:16px"><button data-n style="flex:1;padding:11px;border-radius:12px;border:1px solid #ccc;background:#f4f4f4;font-size:15px">不同意</button><button data-y style="flex:1;padding:11px;border-radius:12px;border:0;background:#222;color:#fff;font-size:15px;font-weight:600">同意並繼續</button></div></div>';
+      function done(v) { try { if (v) localStorage.setItem(CK, '1'); } catch (e) { /* 略過 */ } if (w.parentNode) w.parentNode.removeChild(w); askP = null; res(v); }
+      w.querySelector('[data-y]').onclick = function () { done(true); };
+      w.querySelector('[data-n]').onclick = function () { done(false); };
+      (d.body || d.documentElement).appendChild(w);
+    });
+    return askP;
+  }
+  function isChatCall(url, init) { return /\/chat\/completions(\?|$)/.test(url) && init && typeof init.body === 'string'; }
   window.fetch = function (input, init) {
     var elo = elOfficial(input, init);
     if (elo) { input = elo.url; init = elo.init; }
     var url = typeof input === 'string' ? input : (input && input.url) || '';
     if (!is(url)) return nativeFetch(input, init);
+    if (isChatCall(url, init) && !consented()) {
+      return askConsent().then(function (ok) {
+        if (ok) return window.fetch(input, init);
+        return new Response(JSON.stringify({ error: { code: 'consent', message: '你還沒同意把聊天送到 AI 服務，所以這句沒有送出。想用的話，下次送出時按「同意並繼續」。' } }), { status: 403, headers: { 'content-type': 'application/json' } });
+      });
+    }
     return token().then(function (t) {
       var h = new Headers((init && init.headers) || (typeof input !== 'string' && input.headers) || {});
       if (t) h.set('authorization', 'Bearer ' + t); else h['delete']('authorization');
@@ -230,6 +258,7 @@
     orders: function () { return api('/orders'); },
     addProvider: addProvider,
     get usage() { return state.usage; },
+    consent: { has: consented, ask: askConsent, reset: function () { try { localStorage.removeItem(CK); } catch (e) { /* 略過 */ } } },
     get signedIn() { return !!storedToken(); }
   };
 })();
