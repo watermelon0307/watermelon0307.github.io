@@ -3617,7 +3617,7 @@
     over: [{ axis: 'x', at: 140, from: 20, to: 300, cls: 'ped', name: '市場本通' }],
     commercial: [{ axis: 'z', at: 20, from: -560, to: 420 }, { axis: 'x', at: 140, from: 20, to: 300 }, { axis: 'z', at: 300, from: -140, to: 420 }, { axis: 'x', at: -560, from: -260, to: 300 }, { axis: 'z', at: -120, from: -560, to: 420 }, { axis: 'x', at: 280, from: 20, to: 440 }],
     admin: [['首里', '紅色王城、守禮門', 150, ['紅色王城', '守禮門']], ['牧志', '國際通、市場', 130, ['國際通', '市場本通']], ['壺屋', '紅瓦屋頂、陶器街', 70, ['紅瓦的巷子']], ['若狹', '崖上的神社、海灘', 80, ['崖上的神社']], ['久米', '中式庭園', 60, ['中式庭園']], ['小祿', '', 30, []]],
-    note: '這一版是壓縮還原：西邊是海，中間一條種滿椰子樹的大街，旁邊是市場的拱廊和紅瓦屋頂的巷子，東邊的山上是紅色的王城。單軌電車、美麗海水族館、離島都沒有建；王城畫的是修好的樣子。價錢是虛擬貨幣，不是日圓。',
+    note: '這一版是壓縮還原：西邊是海，中間一條種滿椰子樹的大街，旁邊是市場的拱廊和紅瓦屋頂的巷子，東邊的山上是紅色的王城。單軌電車只有縣廳前那一小段、不能搭；美麗海水族館、離島都沒有建；王城畫的是修好的樣子。價錢是虛擬貨幣，不是日圓。',
     rects: [[-560, -120, 420, 160, 'sakariba']],
     districts: { ryukyu: { name: '紅瓦的巷子', typo: [['jphouse', 0.6], ['mid', 0.4]], floors: [2, 4], tower: [8, 10], rc: [[176, 84, 60], [190, 100, 70], [160, 76, 56], [206, 200, 190]], wc: [[240, 236, 226], [226, 220, 206], [236, 226, 210]] } },
     plan: { views: ['shuri', 'naminoue', 'fukushuen', 'kokusai', 'makishi'], rainViews: ['cafe_kissa', 'tea'], firstView: 'shuri', night: ['kokusai', 'makishi', 'dessert'], lunch: 'noodle', dinner: 'snack', skyline: 'shuri' },
@@ -3649,6 +3649,60 @@
     { id: 'kokusai', n: '國際通', k: 'street', lp: [-70, 20], street: [[-550, 20], [410, 20]], tags: ['walk', 'shop', 'view'], desc: '種滿椰子樹的大街，兩邊都是土產店和牛排館的招牌。' },
     { id: 'makishi', n: '市場本通', k: 'street', lp: [140, 160], street: [[140, 30], [140, 290]], tags: ['walk', 'shop', 'local'], desc: '拱廊底下賣彩色的魚、島辣韭和黑糖。' }
   ], jpMetro([['m_asahi', '旭橋', -560, 160], ['m_kencho', '縣廳前', -280, 20], ['m_makishi', '牧志', 280, 20], ['m_shuri', '首里', 420, -260]]));
+
+  /* ── 那霸補細（12/07）：池子邊的王家庭園、陶器街的登窯、海邊一階一階的白色露台、縣廳前的一段單軌電車、白色的博物館、王城山腳的龍潭和石疊道；海灘、中式庭園加細 ── */
+  (function () {
+    var UM = [-960, 720, 110, 110, 22], sh = zoneOf(naha, 'shuri').scene, nm = zoneOf(naha, 'naminoue').scene, fk = zoneOf(naha, 'fukushuen').scene, k, r, a2, tr = [], kiln = [];
+    function shisa(x, z) { return { t: 'lathe', at: [x, z], prof: [[0.5, 0.15], [0.5, 0.8], [0.34, 0.9], [0.5, 1.3], [0.42, 1.7], [0.05, 1.9]], seg: 6, o: { c: [176, 96, 70] }, keep: false }; }
+    // 王城：西北山腳的龍潭、石階口的石門和一對風獅爺、南邊山腳的石疊道和紅瓦屋
+    sh.items.push({ t: 'lake', e: [520, -462, 40, 26, 0], kinds: ['banyan', 'palm', null], gap: 0.26 }, { t: 'box', q: [552, -343, 556, -340], y1: 5, o: { c: [214, 206, 188], st: 'stone', noMap: true }, keep: false }, { t: 'box', q: [552, -320, 556, -317], y1: 5, o: { c: [214, 206, 188], st: 'stone', noMap: true }, keep: false }, { t: 'box', q: [551.4, -343.6, 556.6, -316.4], y0: 5, y1: 6.2, o: { c: [214, 206, 188], st: 'stone', noMap: true }, keep: false },
+      shisa(549, -344), shisa(549, -316), { t: 'strip', pts: [[436, -178], [612, -178]], w: 4.4, c: [200, 192, 170] }, { t: 'houses', q: [440, -170, 604, -136], typ: 'jphouse', d: 'ryukyu', sides: { N: true } }, { t: 'row', a: [450, -183], b: [600, -183], kind: 'banyan', gap: 30, h: 8, r: 3.4 });
+    sh.paths.push([436, -178, 520, -178], [520, -178, 606, -178]); sh.spots.push([520, -178]); sh.gates.push(['W', -178, 436, -178]);
+    // 海灘：陽傘、海上的浮球線、港邊的大郵輪
+    for (k = 0; k < 7; k++) nm.items.push({ t: 'lathe', at: [-1080 + k * 30, -34 + (k % 2) * 10], prof: [[1.8, 2.1], [0.05, 2.7]], seg: 8, season: 'spring summer autumn', o: { c: [[240, 236, 226], [90, 160, 200], [240, 200, 96]][k % 3] }, keep: false }, { t: 'box', q: [-1080.1 + k * 30, -34.1 + (k % 2) * 10, -1079.9 + k * 30, -33.9 + (k % 2) * 10], y1: 2.2, season: 'spring summer autumn', o: { c: [200, 200, 196], noMap: true }, keep: false });
+    for (k = 0; k < 12; k++) nm.items.push({ t: 'box', q: [-1150, -70 + k * 5, -1149.4, -69.4 + k * 5], y0: 0.1, y1: 0.5, o: { c: [240, 120, 60], noMap: true }, keep: false });
+    Array.prototype.push.apply(nm.items, jpShip(-1236, -560, -1202, -400, [240, 240, 236], [70, 110, 180]));
+    // 中式庭園：跨過池子的石橋、荷葉
+    fk.items.push({ t: 'bridge', at: [-420, -120], len: 84, w: 2.8, ax: 'x', arc: 1.4 }, { t: 'lotus', at: [-436, -138], r: 9 }, { t: 'lotus', at: [-400, -104], r: 7 }, shisa(-486, 0), shisa(-474, 0));
+    // 白色露台：小山面海的那一側，一階一階的白色小店（貼著坡面）
+    for (r = 0; r < 4; r++) for (k = 0; k < 6 + r; k++) { a2 = Math.PI * (0.72 + 0.56 * k / (5 + r)); var bx = -960 + Math.cos(a2) * (38 + r * 17), bz = 720 + Math.sin(a2) * (38 + r * 17);
+      tr.push({ t: 'box', q: [bx - 3.6, bz - 3.6, bx + 3.6, bz + 3.6], y0: -0.6, y1: 3.2, yg: 1, o: { c: [246, 246, 242], cr: [236, 236, 230], seed: r * 7 + k, noMap: true } }); if ((k + r) % 3 === 0) tr.push({ t: 'glow', at: [bx, bz], y: 0.15 + hillY(UM, bx, bz) + 4, size: 3, c: [255, 214, 150] }); }
+    for (k = 0; k < 5; k++) kiln.push({ t: 'box', q: [168 + k * 13, 342, 181 + k * 13, 360], y1: 2 + k * 1.1, o: { c: [170, 96, 78], st: 'brick', cr: [176, 84, 60], seed: k, noMap: k > 0 }, keep: k === 0 });
+    naha.zones.push(
+      { id: 'shikinaen', type: 'scene', rect: [420, 300, 700, 580], scene: {
+        items: [{ t: 'lake', e: [560, 444, 70, 50, 0.2], kinds: ['banyan', 'palm', null], gap: 0.22 }, { t: 'isle', at: [598, 432], r: 6.4, pav: 6, pr: 3.6, trees: 0, rc: [60, 56, 54] }, { t: 'bridge', at: [621, 432], len: 30, w: 2.6, ax: 'x', arc: 1.8 }, { t: 'isle', at: [536, 458], r: 8, trees: 2, kind: 'palm' },
+          { t: 'hall', q: [468, 356, 522, 390], o: { h: 5, gab: true, c: [150, 118, 88], rc: [176, 84, 60], base: [0.8, 0.4], bay: 4.6 } }, { t: 'disc', at: [450, 420], r: 4, c: 'water' }, { t: 'rock', at: [446, 416], r: 1.6, h: 1.4, n: 2 }, { t: 'pav', at: [656, 520], r: 3.4, n: 4, rc: [176, 84, 60] },
+          { t: 'wall', q: [432, 320, 500, 320], h: 2.4, c: [214, 206, 188], cap: [176, 84, 60] }, { t: 'wall', q: [520, 320, 688, 320], h: 2.4, c: [214, 206, 188], cap: [176, 84, 60] }, shisa(504, 322), shisa(516, 322)],
+        paths: [[432, 440, 472, 440], [472, 440, 482, 402], [482, 402, 525, 397], [525, 397, 560, 378], [560, 378, 652, 402], [652, 402, 656, 500]], pw: 2.6, hub: [472, 440], pos: [560, 444], top: 10, spots: [[482, 402], [652, 402], [656, 500], [472, 440]], gates: [['W', 440, 432, 440]], trees: { n: 130, kinds: ['banyan', 'palm', null, 'banyan'] } } },
+      { id: 'tsuboya', type: 'scene', rect: [140, 300, 280, 440], scene: { ground: 'walk',
+        items: kiln.concat([{ t: 'box', q: [164, 338, 236, 364], y0: 7.6, y1: 8, o: { c: [176, 84, 60], cr: [176, 84, 60], noMap: true }, keep: false }, { t: 'lathe', at: [240, 351], prof: [[1.4, 0.15], [1.0, 9], [0.05, 9]], seg: 8, o: { c: [170, 96, 78], st: 'brick' } },
+          { t: 'houses', q: [150, 312, 204, 332], typ: 'jphouse', d: 'ryukyu', sides: { S: true } }, { t: 'tree', at: [236, 404], kind: 'banyan', h: 10, r: 6.4 }, shisa(204, 426), shisa(216, 426),
+          { t: 'row', a: [156, 376], b: [196, 376], lantern: 1, gap: 10 }]).concat([0, 1, 2, 3, 4, 5].map(function (i) { return { t: 'lathe', at: [160 + i * 2.2, 392], prof: [[0.36, 0.15], [0.62, 0.7], [0.5, 1.3], [0.3, 1.5], [0.05, 1.5]], seg: 8, o: { c: [[150, 96, 70], [70, 110, 150], [200, 180, 140]][i % 3] }, keep: false }; }))
+          .concat([164, 180, 196, 212, 228].map(function (x) { return { t: 'box', q: [x - 0.3, 337.6, x + 0.3, 338.2], y1: 7.6, o: { c: [120, 96, 72], noMap: true }, keep: false }; }), [164, 180, 196, 212, 228].map(function (x) { return { t: 'box', q: [x - 0.3, 363.8, x + 0.3, 364.4], y1: 7.6, o: { c: [120, 96, 72], noMap: true }, keep: false }; })),
+        paths: [[210, 430, 210, 382], [210, 382, 232, 378]], pw: 0, hub: [210, 382], pos: [200, 351], top: 10, spots: [[210, 382], [232, 378]], gates: [['S', 210, 210, 382]] } },
+      { id: 'umikaji', type: 'scene', rect: [-1120, 580, -840, 860], scene: {
+        items: [{ t: 'hill', e: UM, top: 10, c: [170, 176, 140], trees: 14, kinds: ['palm', 'banyan'], up: [[-856, 720], [-890, 720], [-930, 720], [-952, 720]], upw: 3, stairs: 1 }].concat(tr, [{ t: 'row', a: [-1100, 600], b: [-1100, 840], kind: 'palm', gap: 24, h: 8, r: 2.4 }, { t: 'lmglow', at: [-960, 720], r: 8, y: 0.15 + hillY(UM, -960, 720) + 2.6, n: 8, size: 3, c: [255, 214, 150] }, { t: 'sail', at: [-1200, 700], ax: 'z' }, { t: 'sail', at: [-1240, 800], ax: 'z' }]),
+        paths: [[-852, 720, -856, 720]], pw: 0, hub: [-856, 720], pos: [-960, 720], top: 30, spots: [[-952, 720], [-856, 720]], gates: [['E', 720, -856, 720]] } },
+      { id: 'kencho', type: 'scene', rect: [-420, 20, -280, 160], scene: { ground: 'plaza',
+        items: [{ t: 'box', q: [-402, 72, -332, 142], y1: 60, o: { st: 'office', cl: 'office', c: [206, 204, 198], seed: 3 } }, { t: 'box', q: [-390, 84, -344, 130], y0: 60, y1: 68, o: { st: 'office', cl: 'office', c: [206, 204, 198], seed: 5, noMap: true }, keep: false }, { t: 'rail', a: [-408, 46], b: [-292, 46], y: 12, cars: 2, c: [226, 80, 62], pos: 0.5 },
+          { t: 'box', q: [-372, 40, -330, 52], y0: 12.4, y1: 17, o: { c: [236, 236, 232], cr: [200, 204, 208], noMap: true }, keep: false }, shisa(-316, 64), shisa(-304, 64), { t: 'row', a: [-320, 80], b: [-320, 140], kind: 'palm', gap: 14, h: 8, r: 2.4 }, { t: 'row', a: [-300, 80], b: [-300, 140], bench: 1, bx: 1, gap: 20 }],
+        paths: [[-310, 34, -310, 62]], pw: 0, hub: [-310, 62], pos: [-350, 46], top: 60, spots: [[-310, 62]], gates: [['N', -310, -310, 62]] } },
+      { id: 'museum', type: 'scene', rect: [-140, -680, 140, -400], scene: {
+        items: [{ t: 'frust', at: [10, -556], a: [62, 40], b: [56, 34], y0: 0.15, y1: 18, o: { c: [242, 238, 228], st: 'plain' } }, { t: 'box', q: [-48, -596, 68, -516], y0: 0.15, y1: 0.4, o: { noMap: true } }, { t: 'box', q: [-20, -520, 0, -514], y1: 5, o: { c: [70, 72, 78], noMap: true }, keep: false },
+          { t: 'row', a: [-120, -470], b: [120, -470], kind: 'palm', gap: 20, h: 8.4, r: 2.6 }, { t: 'disc', at: [70, -440], r: 14, rz: 9, c: [226, 110, 120] }, { t: 'disc', at: [70, -440], r: 7, rz: 4, y: 0.2, c: [250, 214, 120] }, { t: 'lmglow', at: [10, -556], r: 60, y: 3, n: 10, size: 6, c: [255, 236, 200] }],
+        paths: [[-80, -414, -80, -460], [-80, -460, -10, -500]], pw: 3, hub: [-80, -460], pos: [10, -556], top: 18, spots: [[-10, -500], [-80, -460]], gates: [['S', -80, -80, -460]], trees: { n: 60, kinds: ['banyan', 'palm', null] } } });
+    naha.pois.push(
+      { id: 'shikinaen', n: '池邊的王家庭園', short: '王家庭園', k: 'park', zone: 'shikinaen', h: [9, 17.5], c: 30, tags: ['quiet', 'walk', 'history'], desc: '繞著池子走的庭園：紅瓦的御殿、池中黑瓦的六角堂，一座小石橋通過去。' },
+      { id: 'tsuboya', n: '陶器街的登窯', short: '陶器街', k: 'landmark', zone: 'tsuboya', h: [10, 18], tags: ['history', 'local', 'shop'], desc: '一格比一格高的紅磚老窯蓋在紅瓦棚子底下，旁邊一棵大榕樹，路邊擺著陶壺和風獅爺。' },
+      { id: 'umikaji', n: '海邊的白色露台', short: '白色露台', k: 'view', zone: 'umikaji', h: [0, 24], tags: ['view', 'walk', 'cute'], desc: '小山面海的那一側排著一階一階的白色小店，傍晚整片被夕陽染成橘色。' },
+      { id: 'kencho', n: '縣廳前・單軌電車', short: '縣廳前', k: 'landmark', zone: 'kencho', tags: ['view'], desc: '大街的西頭，電車在頭頂的單軌上開過去。' },
+      { id: 'museum', n: '白色的博物館', k: 'landmark', zone: 'museum', h: [9, 18], c: 40, tags: ['art', 'quiet'], desc: '像一座白色城塞的博物館，牆面往裡收，前面是一排椰子樹。' },
+      { id: 'ishidatami', n: '王城下的石疊道', short: '石疊道', k: 'view', lp: [520, -178], zone: 'shuri', h: [0, 24], tags: ['walk', 'history', 'quiet'], desc: '石板鋪的老路，一邊是紅瓦白牆的屋子，抬頭就是城牆。' });
+    naha.plan.views = ['shuri', 'naminoue', 'shikinaen', 'umikaji', 'fukushuen'];
+    naha.admin[0] = ['首里', '紅色王城、守禮門、龍潭、石疊道', 190, ['紅色王城', '守禮門', '石疊道']];
+    naha.admin[2] = ['壺屋', '紅瓦屋頂、陶器街的登窯', 90, ['紅瓦的巷子', '陶器街']];
+    naha.admin.push(['真地', '王家庭園', 60, ['王家庭園']], ['新都心', '白色的博物館', 50, ['博物館']], ['瀨長', '海邊的白色露台', 60, ['白色露台']]);
+  })();
 
   var WORLD = [
     { id: 'china', name: '中國', en: 'CHINA',
