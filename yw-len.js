@@ -9,12 +9,12 @@
   if (window.YWLen) return;
   var CC = 'warmth.len.color', LK = 'warmth.len', CK = 'warmth.len.confirm', SK = 'warmth.len.show';
   var LENS = [
-    { id: 'minimal', name: '極簡模式', en: 'MINIMAL', min: 1, max: 150, rc: 45, d: '簡短自然的回應，快問快答' },
-    { id: 'daily', name: '日常模式', en: 'DAILY', min: 151, max: 300, rc: 100, d: '完整的日常交流與角色語氣' },
+    { id: 'minimal', name: '極簡模式', en: 'MINIMAL', min: 1, max: 50, rc: 45, d: '簡短自然的回應，快問快答' },
+    { id: 'daily', name: '日常模式', en: 'DAILY', min: 51, max: 300, rc: 100, d: '完整的日常交流與角色語氣' },
     { id: 'detailed', name: '詳細模式', en: 'DETAILED', min: 301, max: 600, rc: 150, d: '更多情緒與細節描寫' },
     { id: 'immersive', name: '沉浸模式', en: 'IMMERSIVE', min: 601, max: 1000, rc: 300, d: '場景、動作、心理都寫出來' },
     { id: 'story', name: '劇情模式', en: 'STORY', min: 1001, max: 2000, rc: 600, d: '推進劇情的長篇回應' },
-    { id: 'novel', name: '長篇模式', en: 'NOVEL', min: 2001, max: 8000, rc: 1200, d: '小說章節等級的長篇章節' }
+    { id: 'novel', name: '長篇模式', en: 'NOVEL', min: 2001, max: 4000, rc: 1200, d: '小說章節等級的長篇章節' }
   ];
   // 回覆字數 → 扣幾次（上限含）；後端 quota.ts 的 LEN_COST 一樣
   var PTS = [[300, 1], [600, 2], [1000, 3], [2000, 5], [4000, 10], [8000, 20]];

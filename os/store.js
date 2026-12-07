@@ -25,7 +25,7 @@
   var FALLBACK = {
     rate: 500,
     packs: [[6, 0], [30, 0], [68, 5], [98, 6], [128, 8], [198, 10], [328, 12], [648, 15]].map(function (c) { return { sku: 'c' + c[0], cny: c[0], coins: c[0] * 500, pct: c[1], bonus: Math.round(c[0] * 500 * c[1] / 100), first: c[0] !== 6 }; }),
-    lens: [['minimal', '極簡模式', 'MINIMAL', 1, 150, 45], ['daily', '日常模式', 'DAILY', 151, 300, 100], ['detailed', '詳細模式', 'DETAILED', 301, 600, 150], ['immersive', '沉浸模式', 'IMMERSIVE', 601, 1000, 300], ['story', '劇情模式', 'STORY', 1001, 2000, 600], ['novel', '長篇模式', 'NOVEL', 2001, 8000, 1200]].map(function (l) { return { id: l[0], name: l[1], en: l[2], min: l[3], max: l[4], rc: l[5] }; }),
+    lens: [['minimal', '極簡模式', 'MINIMAL', 1, 50, 45], ['daily', '日常模式', 'DAILY', 51, 300, 100], ['detailed', '詳細模式', 'DETAILED', 301, 600, 150], ['immersive', '沉浸模式', 'IMMERSIVE', 601, 1000, 300], ['story', '劇情模式', 'STORY', 1001, 2000, 600], ['novel', '長篇模式', 'NOVEL', 2001, 4000, 1200]].map(function (l) { return { id: l[0], name: l[1], en: l[2], min: l[3], max: l[4], rc: l[5] }; }),
     bundles: { starter: { title: '餘溫新手禮包', price: 12, coins: 5000, items: ['frame-halo', 'frame-stardust', 'widget-aurora'], desc: '5,000 虹幣＋動態頭像框 ×2＋Widget 套裝 ×1' } },
     // 2026-12-05 版對話額度（和 supabase/functions/llm/quota.ts 一樣）
     lenCost: [[300, 1], [600, 2], [1000, 3], [2000, 5], [4000, 10], [8000, 20]], monthDays: 30,

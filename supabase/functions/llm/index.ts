@@ -143,12 +143,12 @@ export const BUNDLES: Record<string, { title: string; price: number; coins: numb
 // 額度用完、使用者同意後才扣虹幣：先扣這個模式的上限，回覆寫完照實際字數結算，多扣的退回；生成失敗全部退回。
 // 2026-12-05：名稱照新版（詳細、長篇），多一種「超長篇模式」（4,001～8,000 字）；扣幾次照 quota.ts 的 LEN_COST
 export const LENS = [
-  { id: "minimal", name: "極簡模式", en: "MINIMAL", min: 1, max: 150, rc: COIN_PER_REPLY.minimal },
-  { id: "daily", name: "日常模式", en: "DAILY", min: 151, max: 300, rc: COIN_PER_REPLY.daily },
+  { id: "minimal", name: "極簡模式", en: "MINIMAL", min: 1, max: 50, rc: COIN_PER_REPLY.minimal },
+  { id: "daily", name: "日常模式", en: "DAILY", min: 51, max: 300, rc: COIN_PER_REPLY.daily },
   { id: "detailed", name: "詳細模式", en: "DETAILED", min: 301, max: 600, rc: COIN_PER_REPLY.detailed },
   { id: "immersive", name: "沉浸模式", en: "IMMERSIVE", min: 601, max: 1000, rc: COIN_PER_REPLY.immersive },
   { id: "story", name: "劇情模式", en: "STORY", min: 1001, max: 2000, rc: COIN_PER_REPLY.story },
-  { id: "novel", name: "長篇模式", en: "NOVEL", min: 2001, max: 8000, rc: COIN_PER_REPLY.novel },
+  { id: "novel", name: "長篇模式", en: "NOVEL", min: 2001, max: 4000, rc: COIN_PER_REPLY.novel },
 ] as const;
 type Len = typeof LENS[number];
 const LEN: Record<string, Len> = Object.fromEntries(LENS.map((l) => [l.id, l]));
