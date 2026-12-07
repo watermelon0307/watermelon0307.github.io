@@ -15,8 +15,8 @@
   'use strict';
   if (root.WarmthScriptLib) return;
   var TABLE = 'warmth_script_library';
-  var LIST_COLS = 'id,author_name,title,tagline,intro,cover,genre,tags,romance,modes,fan,fan_note,plays,likes,version,approved_at,created_at';
-  var FULL_COLS = LIST_COLS + ',card,creator_note,rating';
+  var LIST_COLS = 'id,author_name,title,tagline,intro,cover,genre,tags,romance,modes,fan,fan_note,plays,likes,version,approved_at,created_at,rating';
+  var FULL_COLS = LIST_COLS + ',card,creator_note';
 
   function top() { try { return root.top && root.top.document ? root.top : root; } catch (e) { return root; } }
   function cfg() {

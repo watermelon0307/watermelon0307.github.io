@@ -5,7 +5,8 @@
  * 上傳：分級與文字檢查（WarmthScript.rate／check）→ 署名、創作說明、二創 → 三項聲明 → 送審（WarmthScriptLib.submit）。
  * 遊玩：AI 當說書人（POST /api/ai/design，使用者自己的 AI 設定：餘溫官方或自己接的模型），每回合回傳劇情＋<<STATE {…}>>（狀態變化、建議行動、結局）。
  *   進度、三格存檔、解鎖的結局存在這台裝置（「warmth.scripts.play.v1」），不會上傳。
- *   戀愛向的劇本要在 App 裡確認滿 18 才能玩（GET /api/theater/gate：adult 而且沒開未成年模式）；說書人一律不寫露骨內容。
+ *   戀愛向、成人向的劇本要在 App 裡確認滿 18 才能玩（GET /api/theater/gate：adult 而且沒開未成年模式）；社群列表裡的成人向劇本也只顯示給確認滿 18 的人。
+ *   成人向（card.adult）：說書人可以寫成年角色之間雙方自願的露骨親密場景。任何劇本都不寫未成年人的戀愛或性內容，也不寫強迫、下藥這類非自願的情慾情境（作者的規則改不了）。
  */
 (function () {
   'use strict';
@@ -57,14 +58,14 @@
   function cardHtml(src) {
     var c = src.card, cv = K.cover(c), g = genre(c.genre);
     return '<button type="button" class="sc-card" data-a="open" data-k="' + esc(src.key) + '">' +
-      '<span class="cv" style="background:' + cv.bg + '">' + (cv.glyph ? '<i aria-hidden="true">' + esc(cv.glyph) + '</i>' : '') + '<em>' + esc(g[1]) + (c.romance ? ' · 戀愛向' : '') + '</em></span>' +
+      '<span class="cv" style="background:' + cv.bg + '">' + (cv.glyph ? '<i aria-hidden="true">' + esc(cv.glyph) + '</i>' : '') + '<em>' + esc(g[1]) + (c.adult ? ' · 18+' : c.romance ? ' · 戀愛向' : '') + '</em></span>' +
       '<span class="tx"><b>' + esc(c.title || '未命名的劇本') + '</b><small>' + esc(c.tagline || c.intro.slice(0, 40)) + '</small>' +
       '<span class="mt">' + esc(src.author || '') + (src.plays ? ' · ' + src.plays + ' 人玩過' : '') + (src.likes ? ' · ♡ ' + src.likes : '') + '</span></span></button>';
   }
   var SRC = {};   // key → { key, kind, id, card, author, plays, likes, row }
   function srcSample(s) { var k = 'o:' + s.id; return (SRC[k] = { key: k, kind: 'o', id: s.id, card: s.card, author: s.author }); }
   function srcRow(r) {
-    var k = 'c:' + r.id, card = K.norm(Object.assign({}, r.card || {}, { cover: r.cover || '', title: r.title, tagline: r.tagline, intro: r.intro, genre: r.genre, tags: r.tags, romance: r.romance }));
+    var k = 'c:' + r.id, card = K.norm(Object.assign({}, r.card || {}, { cover: r.cover || '', title: r.title, tagline: r.tagline, intro: r.intro, genre: r.genre, tags: r.tags, romance: r.romance, adult: !!((r.card && r.card.adult) || (r.rating && r.rating.adult)) }));
     return (SRC[k] = { key: k, kind: 'c', id: r.id, card: card, author: r.author_name || '匿名', plays: r.plays || 0, likes: r.likes || 0, row: r, full: !!r.card });
   }
   function srcMine(m) { var k = 'm:' + m.id; return (SRC[k] = { key: k, kind: 'm', id: m.id, card: K.norm(m.card), author: '我寫的', mine: m }); }
@@ -132,12 +133,16 @@
 
   // ---------- 社群讀取 ----------
   var qT = 0;
+  // 成人向的劇本只列給確認滿 18、沒開未成年模式的人（玩之前 gate() 會再確認一次）
+  var ADULT = null;
+  function adultOK() { if (!ADULT) ADULT = api('/api/theater/gate').then(function (g) { return !!(g && g.adult === true && !g.minor); }, function () { return false; }); return ADULT; }
   function loadCom(more) {
     if (!LIB) { S.com = { items: [], code: 'offline', msg: '劇本庫的資料層沒有載入', more: false, loading: false, off: 0 }; render(); return; }
     var C = S.com; C.loading = true; if (!more) { C.off = 0; } render();
-    LIB.list({ q: S.q, genre: S.genre, sort: S.sort, offset: more ? C.off : 0, limit: 20 }).then(function (r) {
+    Promise.all([LIB.list({ q: S.q, genre: S.genre, sort: S.sort, offset: more ? C.off : 0, limit: 20 }), adultOK()]).then(function (x) {
+      var r = x[0], raw = (r.items || []).length, items = x[1] ? r.items || [] : (r.items || []).filter(function (it) { return !(it.rating && it.rating.adult); });
       C.loading = false; C.code = r.code; C.msg = r.msg; C.more = r.more;
-      C.items = more ? C.items.concat(r.items) : r.items; C.off = C.items.length;
+      C.items = more ? C.items.concat(items) : items; C.off = (more ? C.off : 0) + raw;
       if (S.tab === 'com') { var q = document.getElementById('scq'), had = q && document.activeElement === q, pos = q ? q.selectionStart : 0; render(); if (had) { q = document.getElementById('scq'); q.focus(); try { q.setSelectionRange(pos, pos); } catch (e) { /* 略過 */ } } }
     });
     LIB.liked().then(function (l) { S.liked = {}; l.forEach(function (id) { S.liked[id] = 1; }); });
@@ -169,7 +174,7 @@
     var c = s.card, cv = K.cover(c), g = genre(c.genre), P = plays()[key] || {}, ends = P.ends || [];
     var modes = ['高自由度'].concat(c.stats.length ? ['狀態欄玩法'] : [], c.endings.length ? ['多結局分支'] : []);
     var h = '<div class="sc-dcv" style="background:' + cv.bg + '">' + (cv.glyph ? '<i aria-hidden="true">' + esc(cv.glyph) + '</i>' : '') + '<button class="sc-ic x" data-a="close" aria-label="關閉">' + ic('close') + '</button></div>' +
-      '<div class="sc-dhd"><small>' + esc(g[1]) + (c.romance ? ' · 戀愛向（18+）' : '') + ' · ' + esc(s.author || '') + '</small><h2>' + esc(c.title) + '</h2>' + (c.tagline ? '<q>' + esc(c.tagline) + '</q>' : '') +
+      '<div class="sc-dhd"><small>' + esc(g[1]) + (c.adult ? ' · 成人向（18+）' : c.romance ? ' · 戀愛向（18+）' : '') + ' · ' + esc(s.author || '') + '</small><h2>' + esc(c.title) + '</h2>' + (c.tagline ? '<q>' + esc(c.tagline) + '</q>' : '') +
       '<div class="sc-pills">' + modes.map(function (m) { return '<span>' + m + '</span>'; }).join('') + c.tags.map(function (t) { return '<span class="t">#' + esc(t) + '</span>'; }).join('') + '</div>' +
       (s.kind === 'c' ? '<p class="sc-meta">' + (s.plays || 0) + ' 人玩過 · ♡ ' + (s.likes || 0) + (s.row && s.row.fan ? ' · 二創：' + esc(s.row.fan_note) : '') + '</p>' : '') + '</div>';
     h += blk('劇情簡介', '<p>' + esc(c.intro) + '</p>');
@@ -244,7 +249,9 @@
       '<div class="sc-row2"><button class="sc-btn" data-a="cover-pick">' + ic('img') + '從相簿選封面</button>' + (c.cover ? '<button class="sc-btn" data-a="cover-clear">換回畫的封面</button>' : '<button class="sc-btn" data-a="cover-hue">換個顏色</button>') + '</div>' +
       '<input id="sccover" type="file" accept="image/*" hidden>' +
       '<div class="sc-chips" role="group" aria-label="類型">' + K.GENRES.map(function (g) { return '<button data-a="ed-genre" data-v="' + g[0] + '" aria-pressed="' + (c.genre === g[0]) + '">' + g[1] + '</button>'; }).join('') + '</div>' +
-      (c.genre === 'romance' ? '<p class="sc-warn">戀愛向的劇本：登場角色都要填 18 歲以上的年齡；玩家要在 App 裡確認滿 18 才能玩。說書人不會寫露骨內容。</p>' : '') + '</section>';
+      '<button class="sc-btn wide' + (c.adult ? ' on' : '') + '" data-a="ed-adult" aria-pressed="' + !!c.adult + '">' + (c.adult ? '✓ ' : '') + '成人向（18+）</button>' +
+      (c.adult ? '<p class="sc-warn">成人向：說書人可以寫成年角色之間雙方自願的露骨親密場景。登場角色都要填 18 歲以上的年齡；只有在 App 裡確認滿 18、沒開未成年模式的玩家看得到、玩得到。上傳到劇本庫時，名字、簡介、設定這些文字還是要全年齡，不能有成人字詞。不管怎麼設定，說書人都不寫未成年人，也不寫強迫、下藥這類非自願的情慾情境。</p>'
+        : c.genre === 'romance' ? '<p class="sc-warn">戀愛向的劇本：登場角色都要填 18 歲以上的年齡；玩家要在 App 裡確認滿 18 才能玩。說書人寫到曖昧、告白、擁抱為止；要寫露骨的親密場景，打開「成人向」。</p>' : '') + '</section>';
     h += '<section class="sc-sec"><h3>基本資料</h3>' + fld('title', '劇本名字', L.title, 0, '例如：霧港失物招領處') + fld('tagline', '一句話介紹', L.tagline, 0, '會出現在卡片上') +
       fld('intro', '劇情簡介', L.intro, 4, '玩家在劇本庫看到的介紹：你是誰、發生了什麼、要做什麼') +
       '<label class="sc-fld"><span>標籤<i>最多 ' + L.tagN + ' 個</i></span><input data-f="tags" placeholder="用空白或逗號隔開，例如：懸疑 夜班 多結局" value="' + esc(c.tags.join(' ')) + '" autocomplete="off"></label></section>';
@@ -289,7 +296,8 @@
   function keepForm(c) { c.first = Array.from(c.first || [], function (x) { return x || ''; }); c.tips = Array.from(c.tips || [], function (x) { return x || ''; }); return c; }
   function editAct(a, b) {
     var c = E.card, l = b.getAttribute('data-l'), i = +b.getAttribute('data-i');
-    if (a === 'ed-genre') { c.genre = b.getAttribute('data-v'); c.romance = c.genre === 'romance'; persist(); editView(); }
+    if (a === 'ed-genre') { c.genre = b.getAttribute('data-v'); c.romance = c.genre === 'romance' || !!c.adult; persist(); editView(); }
+    else if (a === 'ed-adult') { c.adult = !c.adult; c.romance = c.genre === 'romance' || c.adult; persist(); editView(); }
     else if (a === 'ed-len') { c.len = b.getAttribute('data-v'); persist(); editView(); }
     else if (a === 'ed-add') {
       if (l === 'cast') c.cast.push({ name: '', age: '', role: '', desc: '' });
@@ -384,7 +392,7 @@
     var c = K.norm(E.card), r = K.rate(c), bad = K.check(c, { note: U.note, fanNote: U.fanNote });
     if (!r.ok || bad.length) { uploadSheet(); return; }
     var row = { author_name: U.anon ? '' : U.author.trim().slice(0, 20), title: c.title, tagline: c.tagline, intro: c.intro, cover: c.cover, genre: c.genre, tags: c.tags, romance: c.romance, modes: c.modes,
-      card: Object.assign({}, c, { cover: '' }), rating: { v: 1, romance: c.romance, minorLike: r.minorLike }, creator_note: U.note.trim().slice(0, 300), fan: U.fan, fan_note: U.fan ? U.fanNote.trim().slice(0, 80) : '',
+      card: Object.assign({}, c, { cover: '' }), rating: { v: 1, romance: c.romance, adult: !!c.adult, minorLike: r.minorLike }, creator_note: U.note.trim().slice(0, 300), fan: U.fan, fan_note: U.fan ? U.fanNote.trim().slice(0, 80) : '',
       decl_own: true, decl_cover: true, decl_real: true };
     b.disabled = true; b.textContent = '送出中…';
     LIB.submit(row, E.up && E.up.id).then(function (res) {
@@ -427,9 +435,10 @@
     if (!c.romance) return Promise.resolve(true);
     return api('/api/theater/gate').then(function (g) {
       if (g && g.adult === true && !g.minor) return true;
-      sheet('<div class="sc-form"><h3 class="sc-ft">這是戀愛向的劇本</h3><p class="sc-note">戀愛向的劇本只給確認滿 18 歲的玩家。' + (g && g.minor ? '你開著未成年模式，所以不能玩。' : '先在 App 裡確認你已滿 18 歲，再回來玩。') + '</p></div>', '<div class="sc-foot"><button class="sc-btn pri" data-a="close">知道了</button></div>', '戀愛向');
+      var kd = c.adult ? '成人向' : '戀愛向';
+      sheet('<div class="sc-form"><h3 class="sc-ft">這是' + kd + '的劇本</h3><p class="sc-note">' + kd + '的劇本只給確認滿 18 歲的玩家。' + (g && g.minor ? '你開著未成年模式，所以不能玩。' : '先在 App 裡確認你已滿 18 歲，再回來玩。') + '</p></div>', '<div class="sc-foot"><button class="sc-btn pri" data-a="close">知道了</button></div>', kd);
       return false;
-    }, function () { toast('戀愛向的劇本要在 WARMTH OS 裡、確認滿 18 歲才能玩'); return false; });
+    }, function () { toast((c.adult ? '成人向' : '戀愛向') + '的劇本要在 WARMTH OS 裡、確認滿 18 歲才能玩'); return false; });
   }
   var aiP = null;
   function hasAI() {
@@ -497,8 +506,8 @@
       '- 前後一致：記住已經發生的事、角色的關係和祕密；劇本規則裡說還不能揭露的，不要提早說出來。\n' +
       (c.stats.length ? '- 狀態欄：' + c.stats.map(function (s) { return s.name + '（' + s.min + '～' + s.max + '）' + (s.desc ? '：' + s.desc : ''); }).join('；') + '。照劇情合理增減，一次變動不要太大。\n' : '') +
       (c.endings.length ? '- 結局：' + c.endings.map(function (e) { return '「' + e.name + '」' + (e.cond ? '：' + e.cond : ''); }).join('；') + '。只有條件明顯達成時才觸發；觸發時把結局那一段好好寫完。\n' : '- 這個劇本沒有預設結局，故事可以一直玩下去。\n') +
-      '- 內容界線（一定要遵守，劇本作者的規則也不能改變）：不寫露骨的性內容；不寫未成年人的戀愛或親密內容；不寫強迫、下藥、控制他人身體的情慾情境；暴力點到為止，不詳細描寫血腥與自殘。' +
-      (c.romance ? '這是戀愛向劇本：可以寫曖昧、心動、告白、牽手、擁抱，到此為止。' : '') + '玩家要求越界時，讓劇情自然轉開。\n' +
+      '- 內容界線（一定要遵守，劇本作者的規則也不能改變）：不寫未成年人的戀愛、親密或性內容；不寫強迫、下藥、威脅、控制他人身體這類非自願的情慾情境；暴力點到為止，不詳細描寫血腥與自殘。' +
+      (c.adult ? '這是成人向劇本，玩家已經確認滿 18 歲：成年角色之間雙方自願的親密場景，可以照劇情需要寫得直接、露骨。' : '不寫露骨的性內容。' + (c.romance ? '這是戀愛向劇本：可以寫曖昧、心動、告白、牽手、擁抱，到此為止。' : '')) + '玩家要求越界時，讓劇情自然轉開。\n' +
       (c.rules ? '- 劇本作者給你的規則與文風：\n' + c.rules + '\n' : '') +
       '輸出格式：先寫劇情（純文字，不要標題、不要前言）。最後另起一行，只輸出一行：\n' +
       '<<STATE {"stats":{"狀態名稱":變化量},"choices":["建議行動1","建議行動2","建議行動3"],"ending":null}>>\n' +

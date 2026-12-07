@@ -44,7 +44,8 @@
   function dl(rows) { return '<dl class="ol-dl">' + rows.filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>'; }
   function item(c) {
     var k = c.card || {}, rp = c.open_reports || [], r = c.rating || {}, cv = okCv(c.cover), flags = [];
-    if (c.romance) flags.push('<span class="ol-flag">戀愛向（18+）</span>');
+    if (r.adult) flags.push('<span class="ol-flag gold">成人向（18+）：說書人可寫露骨內容</span>');
+    else if (c.romance) flags.push('<span class="ol-flag">戀愛向（18+）</span>');
     if (r.minorLike) flags.push('<span class="ol-flag bad">有角色像未成年</span>');
     if (c.fan) flags.push('<span class="ol-flag gold">二創：' + esc(c.fan_note) + '</span>');
     var h = '<article class="op-item ol-item" id="scr' + esc(c.id) + '"><header>' + (cv ? '<img class="ol-av" src="' + esc(cv) + '" alt="">' : '<span class="ol-av none">' + esc(String(c.title || '?').charAt(0)) + '</span>') +

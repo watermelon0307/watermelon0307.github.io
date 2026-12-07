@@ -15,7 +15,9 @@
 --   上傳者玩過的進度、存檔、跟 AI 的對話都不會傳上來（只存在玩家自己的裝置）。
 --
 -- 分級：全年齡，沒有成人專區。戀愛向（romance）的劇本：登場角色都要填 18 歲以上的年齡、沒有看起來像未成年的角色（rating.minorLike = false）；
---   玩家那邊要在 App 裡確認滿 18 才能開始玩戀愛向的劇本（前端 os/scripts.js 用 /api/theater/gate）。露骨、成人向的內容前端直接拒絕，這裡再擋一次。
+--   玩家那邊要在 App 裡確認滿 18 才能開始玩戀愛向的劇本（前端 os/scripts.js 用 /api/theater/gate）。
+-- 成人向（card.adult、rating.adult）：說書人可以寫成年角色之間雙方自願的露骨親密場景；一定也是戀愛向（同樣擋未成年角色），列表只給確認滿 18 的人看。
+--   上傳的文字本身（名字、簡介、設定）不分成人向與否都要全年齡：露骨字詞前端拒絕，這裡再擋一次。
 
 create table if not exists public.warmth_script_library (
   id            uuid primary key default gen_random_uuid(),
@@ -56,7 +58,9 @@ create table if not exists public.warmth_script_library (
   constraint warmth_script_library_counts_ck check (plays >= 0 and likes >= 0 and reports >= 0 and version >= 1),
   constraint warmth_script_library_fan_ck    check (not fan or char_length(btrim(fan_note)) >= 2),
   -- 戀愛向：登場角色裡不能有看起來像未成年的（前端 rate() 算好寫進 rating.minorLike）
-  constraint warmth_script_library_minor_ck  check (not romance or coalesce(rating ->> 'minorLike', 'false') <> 'true')
+  constraint warmth_script_library_minor_ck  check (not romance or coalesce(rating ->> 'minorLike', 'false') <> 'true'),
+  -- 成人向一定是戀愛向，card 和 rating 的標記要一致
+  constraint warmth_script_library_adult_ck  check ((coalesce(card ->> 'adult', 'false') = 'true') = (coalesce(rating ->> 'adult', 'false') = 'true') and (coalesce(card ->> 'adult', 'false') <> 'true' or romance))
 );
 
 create index if not exists warmth_script_library_listed_new   on public.warmth_script_library (approved_at desc) where status = 'approved' and visibility = 'public';

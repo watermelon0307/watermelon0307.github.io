@@ -7,7 +7,8 @@
  *     stats[{ name, init, min, max, desc }], endings[{ name, cond }], tips[] }
  *
  * WarmthScript.blank() / norm(card) / rate(card) / check(card, meta) / LIMITS / GENRES / REPORTS / SAMPLES / cover(card)
- * 分級規則和社群角色庫一樣（docs/script-library.md）：全年齡；戀愛向的劇本，登場角色都要填 18 歲以上、沒有看起來像未成年的；露骨內容不能上傳。
+ * 分級規則（docs/script-library.md）：劇本庫的公開文字是全年齡的（露骨字詞不能上傳）；戀愛向和成人向（adult）的劇本，登場角色都要填 18 歲以上、沒有看起來像未成年的。
+ * 成人向只改變說書人能寫什麼（給確認滿 18 的玩家）；強迫、下藥這類非自願的情慾情境，任何劇本都不能寫。
  */
 (function (root) {
   'use strict';
@@ -23,7 +24,7 @@
   function ageNum(a) { var m = String(a == null ? '' : a).match(/\d{1,4}/); return m ? Number(m[0]) : null; }
 
   function blank() {
-    return { v: 1, title: '', tagline: '', intro: '', cover: '', hue: Math.floor(Math.random() * 360), genre: 'daily', tags: [], modes: ['free'], romance: false,
+    return { v: 1, title: '', tagline: '', intro: '', cover: '', hue: Math.floor(Math.random() * 360), genre: 'daily', tags: [], modes: ['free'], romance: false, adult: false,
       world: '', you: '', youAsk: true, cast: [{ name: '', age: '', role: '', desc: '' }], opening: '', first: [], rules: '', len: 'mid',
       stats: [], endings: [], tips: [] };
   }
@@ -49,7 +50,9 @@
     }).filter(function (s) { return s.name; }).slice(0, LIMITS.statN);
     o.endings = (Array.isArray(c.endings) ? c.endings : []).map(function (e) { e = e || {}; return { name: clip(e.name, LIMITS.endName), cond: clip(e.cond, LIMITS.endCond) }; }).filter(function (e) { return e.name; }).slice(0, LIMITS.endN);
     o.tips = (Array.isArray(c.tips) ? c.tips : []).map(function (t) { return clip(t, LIMITS.tip); }).filter(Boolean).slice(0, LIMITS.tipN);
-    o.romance = !!c.romance || o.genre === 'romance';
+    // 成人向（18+）一定也是戀愛向：一樣要所有登場角色都填 18 歲以上，玩家一樣要確認滿 18
+    o.adult = !!c.adult;
+    o.romance = !!c.romance || o.genre === 'romance' || o.adult;
     o.modes = ['free'].concat(o.stats.length ? ['status'] : [], o.endings.length ? ['endings'] : []);
     return o;
   }
