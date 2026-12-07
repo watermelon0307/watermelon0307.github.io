@@ -1073,11 +1073,13 @@ html.wk-lite .rsig .rsig-run{animation:none!important}
       <div style="margin-top: 6px; font-size: 12.5px; line-height: 19px; color: var(--mk-ink2)">邀請之後，你們會聽到同一首歌、同一個進度，也能一起點歌和聊天。</div>
       <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px">
         <sc-for list="{{invites}}" as="v" hint-placeholder-count="3"><div class="gc" style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 20px; opacity: {{v.op}}">
-          <span style="position: relative; width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{v.color}}; color: {{v.ink}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 17px; font-weight: 700">{{v.mark}}<span style="position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 6px; background: {{v.dot}}; box-shadow: 0 0 0 2px var(--mk-ring)"></span></span>
-          <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 15px">{{v.name}}</b><span style="display: block; margin-top: 2px; font-size: 12px; color: {{v.subC}}">{{v.sub}}</span></span>
+          <button sc-camel-on-click="{{v.pick}}" aria-label="{{v.avLbl}}" style="position: relative; width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{v.color}}; color: {{v.ink}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 17px; font-weight: 700">{{v.mark}}<span aria-hidden="true" style="position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 6px; background: {{v.dot}}; box-shadow: 0 0 0 2px var(--mk-ring)"></span></button>
+          <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{v.name}}</b><span style="display: block; margin-top: 2px; font-size: 12px; color: {{v.subC}}">{{v.sub}}</span><button sc-camel-on-click="{{v.avAct}}" style="display: block; margin-top: 3px; min-height: 24px; font-size: 11.5px; font-weight: 800; color: var(--mk-acc)">{{v.avN}}</button></span>
           <button sc-camel-on-click="{{v.run}}" class="{{v.cls}}" style="height: 36px; padding: 0 16px; border-radius: 18px; font-size: 13px; font-weight: 800">{{v.btn}}</button>
         </div></sc-for>
+        <input id="mrphw" type="file" accept="image/*" sc-camel-on-change="{{onPhW}}" style="display: none">
       </div>
+      <div style="margin-top: 8px; font-size: 11.5px; line-height: 17px; color: var(--mk-ink3)">點頭像可以從相簿替 TA 換一張，每個角色各自記住；只存在這台裝置。</div>
       <button sc-camel-on-click="{{rsv.openFromInvite}}" class="gc" style="width: 100%; display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 12px; border-radius: 20px; text-align: left">
         <span style="width: 40px; height: 64px; flex: none; border-radius: 10px; background: {{rsv.curThumb}}; box-shadow: inset 0 0 0 1px var(--mk-line2)"></span>
         <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 14px">一起聽風格 · {{rsv.curName}}</b><span style="display: block; margin-top: 2px; font-size: 12px; color: var(--mk-ink2)">7 種風格，桌布可以從相簿選</span></span>
@@ -1572,7 +1574,7 @@ class Component extends DCLogic {
     fx: { spec: true, ripple: true, part: true, glow: true, reduce: false, clear: false },
     eq: { preset: 'flat', b: [0, 0, 0, 0, 0], bass: 0, bal: 0 },
     now: Date.now(), toast: { text: '', on: false }, deck: 0, deckDx: 0, deckDrag: false, deckIn: false, deckSet: false,
-    rs: this.rsDefault(), rwall: '', rph: { l: '', r: '' }, rv: 'music', rsBack: false,
+    rs: this.rsDefault(), rwall: '', rph: { l: '', r: '', who: {} }, rv: 'music', rsBack: false,
     fontQ: '', fontLang: 'all', fontCat: '全部風格', fontShow: 24, fontFav: [], fontImp: [], fontFail: {}, fontBusy: false
   };
   freshRoom() { return { open: false, min: false, t0: 0, tab: 'queue', perm: { skip: false, pause: false }, chat: [], typing: false, unread: false, vote: null, assist: null, aBusy: false, played: [], draft: '', expand: -1, asked: false }; }
@@ -1717,7 +1719,12 @@ class Component extends DCLogic {
     const rw = this.lsGet('warmth.roomwall');
     if (rw && /^data:image\//.test(rw)) patch.rwall = rw; else if (patch.rs.wall === 'photo') patch.rs.wall = 'none';
     const rp = this.lsJson('warmth.roomphotos', null);
-    if (rp && typeof rp === 'object') patch.rph = { l: /^data:image\//.test(String(rp.l || '')) ? rp.l : '', r: /^data:image\//.test(String(rp.r || '')) ? rp.r : '' };
+    if (rp && typeof rp === 'object') {
+      // who：每個角色各自的頭像（你替 TA 選的）；r 是以前那張「對方」共用的，留著當沒有自己那張時的照片
+      const img = (v) => (typeof v === 'string' && /^data:image\//.test(v) ? v : ''), who = {};
+      if (rp.who && typeof rp.who === 'object') Object.keys(rp.who).slice(0, 60).forEach((k) => { if (img(rp.who[k])) who[k] = rp.who[k]; });
+      patch.rph = { l: img(rp.l), r: img(rp.r), who };
+    }
     if (this.lsGet('warmth.music.open') === 'rstyle') { this.lsSet('warmth.music.open', null); patch.sheet = 'rstyle'; patch.sheetLast = 'rstyle'; }
     this.setState(patch);
     this.fontInit();
@@ -2251,15 +2258,39 @@ class Component extends DCLogic {
     if (this.state.rs.wall === 'photo') this.setRs({ wall: T.wall || 'none' });
     this.flash('已移除相簿照片');
   }
-  onPhotoFile(side, e) { const f = this.pickedImg(e); if (f) this.readImg(f, 360, 0.86, (url) => this.applyPhoto(side, url)); }
-  applyPhoto(side, url) {
+  onPhotoFile(side, e, who) { const f = this.pickedImg(e); if (f) this.readImg(f, 360, 0.86, (url) => this.applyPhoto(side, url, who)); }
+  // 頭像照片。side 'l'＝你；'r'＝對方：有指定角色（who）就只換那一位的，沒有就換「還沒有自己那張的角色」共用的那張
+  applyPhoto(side, url, who) {
     if (url && !/^data:image\//.test(String(url))) return;
-    const rph = Object.assign({}, this.state.rph, { [side]: url || '' });
+    const cur = this.state.rph || {}, rph = { l: cur.l || '', r: cur.r || '', who: Object.assign({}, cur.who) };
+    if (side === 'r' && who) {
+      if (url) rph.who[who] = url; else { delete rph.who[who]; if (who === this.state.together) rph.r = ''; }   // 換回預設：連以前共用的那張一起拿掉，才真的回到角色自己的頭像
+    } else rph[side] = url || '';
     this.setState({ rph });
     let ok = true;
     try { window.localStorage.setItem('warmth.roomphotos', JSON.stringify(rph)); } catch (x) { ok = false; }
-    this.flash(!url ? '已換回預設頭像' : ok ? '頭像照片換好了' : '照片太大存不下，這次先用');
+    const nm = side === 'r' && who && this.WHO[who] ? this.WHO[who].name + '的' : '';
+    this.flash(!url ? '已換回預設頭像' : ok ? nm + '頭像換好了' : '照片太大存不下，這次先用');
   }
+  // 從相簿替某個角色選頭像（邀請名單、房間風格都走這裡）；_phWho 記住這次是替誰選
+  pickFace(k) { this._phWho = k || ''; this.clickInput(k ? 'mrphw' : 'mrphr'); }
+  // 圖片網址 → CSS background。同一張圖回傳同一個字串（相簿照片是幾十 KB 的 data URL，不要每次重畫都重新接一次）
+  ucss(src) {
+    if (!src) return '';
+    const c = this._uc || (this._uc = new Map());
+    let v = c.get(src);
+    if (!v) { if (c.size > 80) c.clear(); v = 'url("' + String(src).replace(/["\\\n\r]/g, '') + '") center / cover no-repeat'; c.set(src, v); }
+    return v;
+  }
+  // 一個角色的頭像怎麼畫。順序：你替 TA 選的相簿照片 → 以前那張共用的（只給正在一起聽的那位）→ 角色自己的頭像（角色資料裡上傳的）→ 底色＋一個字
+  face(k) {
+    const w = this.WHO[k], ph = this.state.rph || {}, own = (k && ph.who && ph.who[k]) || '', old = !own && ph.r && (!k || k === this.state.together) ? ph.r : '';
+    const src = own || old || (w && w.pic) || '';
+    if (src) return { bg: this.ucss(src), ink: 'rgba(0,0,0,0)', txt: '', pic: true, own: !!(own || old) };
+    return { bg: w ? w.color : 'linear-gradient(135deg, #6E6A8A, #9C8FB8)', ink: w ? w.ink : '#F4F1FA', txt: w ? w.mark : '?', pic: false, own: false };
+  }
+  faceMe() { const l = (this.state.rph || {}).l; return l ? { bg: this.ucss(l), ink: 'rgba(0,0,0,0)', txt: '' } : null; }
+
   rchips(opts, cur, fn) {
     return opts.map((o) => { const on = o[0] === cur; return { go: () => fn(o[0]), on: String(on), n: o[1], bg: on ? 'var(--mk-chip-on)' : 'var(--mk-fill)', c: on ? 'var(--mk-chip-on-ink)' : 'var(--mk-ink2)', ring: on ? 'var(--mk-chip-on-ring)' : 'var(--mk-line)' }; });
   }
@@ -2290,11 +2321,11 @@ class Component extends DCLogic {
     const reduce = s.fx.reduce;
     const spin = playing && !reduce && !this.auBusy(so) ? 'running' : 'paused';   // 緩衝中唱片不轉：聲音還沒出來就不要假裝在播
     const wd = this.RWALL.find((w) => w.id === RS.wall);
-    const ucss = (src) => { if (!src) return ''; const c = this._uc || (this._uc = []); const hit = c.find((x) => x[0] === src); if (hit) return hit[1]; const val = 'url("' + src + '") center / cover no-repeat'; c.unshift([src, val]); if (c.length > 4) c.length = 4; return val; };
+    const ucss = (src) => this.ucss(src);
     const wallBg = RS.wall === 'photo' ? ucss(s.rwall) : wd && wd.bg ? wd.bg : '';
     const ph = s.rph || { l: '', r: '' };
     const meBg = ph.l ? ucss(ph.l) : 'linear-gradient(135deg, #8FD3FF, #A68FFF)';
-    const thBg = ph.r ? ucss(ph.r) : tw ? tw.color : 'linear-gradient(135deg, #6E6A8A, #9C8FB8)';
+    const thF = this.face(s.together), thBg = thF.bg;
     // 一起聽的總時長：真的播放的秒數（ltCount），不是開著房間的時間，也不拿示意紀錄來加；不滿一分鐘就寫秒數（使用者要求：聽了就要顯示）
     const totalSec = this.ltSec(s.together);
     const durTxt = totalSec >= 1 ? '一起聽了 ' + this.ltTxt(totalSec) : tw ? '剛開始一起聽' : '還沒有一起聽過';
@@ -2328,7 +2359,7 @@ class Component extends DCLogic {
       gyY: 146 - Math.max(0, lines ? li : 0) * 38, gyHrs: durTxt, gyNames: '你 & ' + name, gyT: so ? so.t : '還沒有播放', gyA: so ? so.a.join(' / ') : '和' + name + '一起挑一首歌', bgPick: () => this.clickInput('mrwall2'),
       fallOn: fall.length > 0, fall, spin,
       meBg, meInk2: ph.l ? 'rgba(0,0,0,0)' : '#06102A', meTxt: ph.l ? '' : '你',
-      thBg, thInk2: ph.r ? 'rgba(0,0,0,0)' : tw ? tw.ink : '#F4F1FA', thTxt: ph.r ? '' : tw ? tw.mark : '?',
+      thBg, thInk2: thF.ink, thTxt: thF.txt,
       line: (sk === 'buf' ? ['緩衝中…'] : []).concat(parts).join(' · '),   // 只放真的數字；狀態交給畫面（光點、播放鍵），緩衝中才寫字
       sig: {
         k: sk, txt: { idle: '等你點歌', buf: '緩衝中', sync: '同步中', pause: '已暫停' }[sk],
@@ -2372,9 +2403,9 @@ class Component extends DCLogic {
       ],
       photos: [
         { n: '你的頭像', lbl: '從相簿選你的頭像', bg: meBg, ink: ph.l ? 'rgba(0,0,0,0)' : '#06102A', txt: ph.l ? '' : '你', pick: () => this.clickInput('mrphl'), act: ph.l ? () => this.applyPhoto('l', '') : () => this.clickInput('mrphl'), actN: ph.l ? '換回預設' : '從相簿選' },
-        { n: name + '的頭像', lbl: '從相簿選' + name + '的頭像', bg: thBg, ink: ph.r ? 'rgba(0,0,0,0)' : tw ? tw.ink : '#F4F1FA', txt: ph.r ? '' : tw ? tw.mark : '?', pick: () => this.clickInput('mrphr'), act: ph.r ? () => this.applyPhoto('r', '') : () => this.clickInput('mrphr'), actN: ph.r ? '換回預設' : '從相簿選' }
+        { n: name + '的頭像', lbl: '從相簿選' + name + '的頭像', bg: thBg, ink: thF.ink, txt: thF.txt, pick: () => this.pickFace(s.together), act: thF.own ? () => this.applyPhoto('r', '', s.together) : () => this.pickFace(s.together), actN: thF.own ? '換回預設' : '從相簿選' }
       ],
-      onPhL: (e) => this.onPhotoFile('l', e), onPhR: (e) => this.onPhotoFile('r', e),
+      onPhL: (e) => this.onPhotoFile('l', e), onPhR: (e) => this.onPhotoFile('r', e, ''),
       fonts: qf.map((id) => { const F = this.fontById(id), on = id === fontId; return { go: () => this.setRs({ font: id === B.font ? '' : id }), on: String(on), n: (id === B.font ? '預設 · ' : '') + F.n, fam: this.fontFam(id), bg: on ? 'linear-gradient(110deg, rgba(166,143,255,.42), rgba(247,198,214,.3))' : 'rgba(255,255,255,.06)', c: on ? '#FFFFFF' : '#DCE4FF', ring: on ? 'rgba(255,255,255,.3)' : 'rgba(200,215,255,.12)' }; }),
       openFonts: () => this.setState({ sheet: 'fonts', sheetLast: 'fonts', rsBack: true, fontShow: 24 }),
       fontCount: this.FONTLIB.length + (s.fontImp || []).length, fontName: (this.fontById(fontId) || { n: '系統預設' }).n, fontFam: this.fontFam(fontId),
@@ -2392,6 +2423,7 @@ class Component extends DCLogic {
   renderVals() {
     const s = this.state, so = this.song(s.cur), W = this.WHO, S = this.skin(), P = s.pl, R = s.room;
     const tw = s.together ? W[s.together] : null;
+    const twF = this.face(s.together), meF = this.faceMe();   // 對方／你的頭像（有照片就畫照片）
     const frac = so ? Math.min(1, s.pos / so.d) : 0;
     const playing = !!(so && s.playing);
     const reduce = s.fx.reduce;
@@ -2525,14 +2557,14 @@ class Component extends DCLogic {
       savePl: () => this.setState({ sheet: 'savepl', sheetLast: 'savepl', plSrc: 'room', plName: '和' + (tw ? tw.name : '') + '一起聽 · ' + (new Date(Date.now()).getMonth() + 1) + '/' + new Date(Date.now()).getDate() }),
       share: () => { const txt = '一起聽的歌單\n' + s.queue.map((id, i) => (i + 1) + '. ' + this.song(id).t + ' — ' + this.song(id).a.join(' / ')).join('\n'); try { navigator.clipboard.writeText(txt).then(() => this.flash('歌單文字已複製，可以貼給朋友'), () => this.flash('這個瀏覽器不讓複製')); } catch (e) { this.flash('這個瀏覽器不讓複製'); } },
       voteSub: totalV + ' 票 · 這首播完揭曉',
-      cands: v ? v.cands.map((id) => { const x = this.song(id), n = votes(id), on = v.mine === id; const voters = []; if (v.mine === id) voters.push({ m: '你', bg: 'linear-gradient(135deg, #8FD3FF, #A68FFF)', ink: '#06102A' }); if (v.theirs === id && tw) voters.push({ m: tw.mark, bg: tw.color, ink: tw.ink }); return { go: () => this.setRoom({ vote: Object.assign({}, this.state.room.vote, { mine: this.state.room.vote.mine === id ? null : id }) }), on: String(on), ring: on ? 'inset 0 0 0 1.5px var(--ra)' : 'inset 0 0 0 1px var(--rsep)', pct: totalV ? Math.round((n / totalV) * 100) : 0, cover: this.cover(x), t: x.t, a: x.a.join(' / '), voters, n }; }) : [],
+      cands: v ? v.cands.map((id) => { const x = this.song(id), n = votes(id), on = v.mine === id; const voters = []; if (v.mine === id) voters.push(meF ? { m: '', bg: meF.bg, ink: meF.ink } : { m: '你', bg: 'linear-gradient(135deg, #8FD3FF, #A68FFF)', ink: '#06102A' }); if (v.theirs === id && tw) voters.push({ m: twF.txt, bg: twF.bg, ink: twF.ink }); return { go: () => this.setRoom({ vote: Object.assign({}, this.state.room.vote, { mine: this.state.room.vote.mine === id ? null : id }) }), on: String(on), ring: on ? 'inset 0 0 0 1.5px var(--ra)' : 'inset 0 0 0 1px var(--rsep)', pct: totalV ? Math.round((n / totalV) * 100) : 0, cover: this.cover(x), t: x.t, a: x.a.join(' / '), voters, n }; }) : [],
       voteEnd: () => this.resolveVote(false),
       msgs: R.chat.map((m, i) => ({ sys: m.k === 'sys', them: m.k === 'them', me: m.k === 'me', t: m.t, act: !!(m.act && !m.done), an: m.act ? m.act.n : '', go: () => this.doAct(i) })),
       typing: R.typing, chatEmpty: !R.chat.some((m) => m.k !== 'sys'),
       asks: [['rec', '推薦相似', 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z'], ['artist', '介紹歌手', 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 21a7.5 7.5 0 0 1 15 0'], ['story', '歌的故事', 'M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3zM9 9h6M9 13h4']].map((k) => ({ go: () => this.ask(k[0]), on: String(!!A && A.k === k[0]), ring: A && A.k === k[0] ? 'inset 0 0 0 1.5px var(--ra)' : 'inset 0 0 0 1px var(--rcb)', icon: k[2], n: k[1] })),
       aBusy: R.aBusy, aRec: !!A && A.k === 'rec', aText: !!A && A.k !== 'rec', aTitle: A && A.title ? A.title : '', aBody: A && A.body ? A.body : '',
       recs: A && A.k === 'rec' ? A.ids.map((id, i) => { const x = this.song(id), inQ = s.queue.indexOf(id) >= 0; return { cover: this.cover(x), t: x.t + ' · ' + x.a.join(' / '), why: A.why[i], btn: inQ ? '已在佇列' : '加入', op: inQ ? 0.55 : 1, add: () => this.addReq(id, 'me') }; }) : [],
-      logs: logs.map((g, i) => { const w = W[g.who] || W.yan, open = R.expand === i; return { tog: () => this.setRoom({ expand: this.state.room.expand === i ? -1 : i }), open: String(open), bg: w.color, ink: w.ink, m: w.mark, date: fmtD(g.at), live: !!g.live, who: w.name, n: g.tracks.length, dur: Math.max(1, Math.round(g.dur / 60)) + ' 分鐘', rot: open ? 180 : 0, rows: open ? '1fr' : '0fr', tracks: g.tracks.map((id) => ({ n: (this.song(id) || { t: '?' }).t })) }; }),
+      logs: logs.map((g, i) => { const w = W[g.who] || W.yan || { name: 'TA' }, open = R.expand === i, lf = this.face(W[g.who] ? g.who : 'yan'); return { tog: () => this.setRoom({ expand: this.state.room.expand === i ? -1 : i }), open: String(open), bg: lf.bg, ink: lf.ink, m: lf.txt, date: fmtD(g.at), live: !!g.live, who: w.name, n: g.tracks.length, dur: Math.max(1, Math.round(g.dur / 60)) + ' 分鐘', rot: open ? 180 : 0, rows: open ? '1fr' : '0fr', tracks: g.tracks.map((id) => ({ n: (this.song(id) || { t: '?' }).t })) }; }),
       quick: ['這首好聽', '換下一首', '你來點一首', '暫停一下'].map((t) => ({ t, go: () => this.send(t) })),
       draft: R.draft, onDraft: (e) => this.setRoom({ draft: String(e.target.value).slice(0, 80) }), onKey: enter(() => this.send(this.state.room.draft)), send: () => this.send(this.state.room.draft), sendOp: R.draft.trim() ? 1 : 0.5,
       pick: () => { this.setState({ sheet: 'pick', sheetLast: 'pick', pk: '' }); if (this.ncmLoadSimi) this.ncmLoadSimi(); }, chat: () => { this.setRoom({ tab: 'chat', unread: false }); this.setState({ rv: 'talk' }); this.later(90, () => { const el = document.getElementById('mrin'); if (el && el.focus) el.focus(); }); },
@@ -2554,9 +2586,9 @@ class Component extends DCLogic {
       stars: this.STARS, pPlay: this.P_PLAY,
       tg: {
         go: () => (tw ? this.setRoom({ open: true, min: false }) : this.setState({ sheet: 'invite', sheetLast: 'invite' })),
-        color: tw ? tw.color : 'var(--mk-fill2)', ink: tw ? tw.ink : 'var(--mk-ink2)', mark: tw ? tw.mark : '+', name: tw ? tw.name : 'TA',
+        color: tw ? twF.bg : 'var(--mk-fill2)', ink: tw ? twF.ink : 'var(--mk-ink2)', mark: tw ? twF.txt : '+', name: tw ? tw.name : 'TA',
         dot: tw ? 'var(--mk-ok)' : s.inviting ? 'var(--mk-warn)' : 'var(--mk-ink3)', btn: tw ? '一起聽中' : s.inviting ? '邀請中…' : '一起聽',
-        faces: tw ? [{ color: 'var(--mk-me)', ink: 'var(--mk-me-ink)', mark: '你' }, { color: tw.color, ink: tw.ink, mark: tw.mark }] : Object.keys(W).map((k) => ({ color: W[k].color, ink: W[k].ink, mark: W[k].mark })),
+        faces: tw ? [meF ? { color: meF.bg, ink: meF.ink, mark: '' } : { color: 'var(--mk-me)', ink: 'var(--mk-me-ink)', mark: '你' }, { color: twF.bg, ink: twF.ink, mark: twF.txt }] : Object.keys(W).slice(0, 6).map((k) => { const f = this.face(k); return { color: f.bg, ink: f.ink, mark: f.txt }; }),
         title: tw ? '正在和' + tw.name + '一起聽' : '邀請 TA 一起聽', sub: tw ? dur + ' · ' + (so ? so.t : '') : '同一首歌、同一個進度，還能一起點歌', subC: tw ? 'var(--mk-ok)' : 'var(--mk-ink2)'
       },
       sq: { ring: s.qf ? 'var(--mk-well-sh), 0 0 0 2px var(--mk-focus)' : 'var(--mk-well-sh)', tips: s.qf && !qt, langs: ['繁中', '简中', 'English', '日本語', 'かな', '羅馬拼音', '拼音縮寫', '別名'].map((n) => ({ n })) },
@@ -2586,7 +2618,8 @@ class Component extends DCLogic {
       fp, fx, lyr, sayOn: !!s.say && !!tw, sayText: s.say || '', rm, rs: RSV.rs, rv: RSV.rv, rsv: RSV.rsv, fl: RSV.fl,
       closeSheet: () => this.setState({ sheet: '' }),
       sh: { hid: String(!sheetOn), scrim: sheetOn ? (shown === 'rstyle' && R.open ? 0.35 : 1) : 0, mh: shown === 'rstyle' && R.open ? 520 : 760, rstyle: shown === 'rstyle', fonts: shown === 'fonts', vis: sheetOn ? 'visible' : 'hidden', t: sheetOn ? 'none' : 'translateY(105%)', title: { rstyle: '一起聽風格', fonts: '字體庫（' + RSV.rsv.fontCount + '）', invite: '邀請一起聽', queue: '播放清單（' + s.queue.length + '）', skin: '播放器外觀', eq: '音效與音質', pick: '點歌', savepl: '存成歌單' }[shown] || '', en: { rstyle: 'ROOM STYLE', fonts: 'FONTS', invite: 'LISTEN TOGETHER', queue: 'UP NEXT', skin: 'PLAYER SKIN', eq: 'SOUND', pick: 'REQUEST', savepl: 'PLAYLIST' }[shown] || '', invite: shown === 'invite', queue: shown === 'queue', skin: shown === 'skin', eq: shown === 'eq', pick: shown === 'pick', savepl: shown === 'savepl' },
-      invites: Object.keys(W).map((k) => { const w = W[k], on = s.together === k, wait = s.inviting === k; return { name: w.name, mark: w.mark, color: w.color, ink: w.ink, dot: w.dot, sub: on ? '正在和你一起聽' : wait ? '等待回覆⋯' : w.status, subC: on ? 'var(--mk-ok)' : 'var(--mk-ink2)', btn: on ? '結束' : wait ? '邀請中' : '邀請', cls: on ? 'gbtn' : 'pearl', op: s.inviting && !wait ? 0.5 : 1, run: () => this.invite(k) }; }),
+      onPhW: (e) => this.onPhotoFile('r', e, this._phWho || ''),
+      invites: shown === 'invite' ? Object.keys(W).map((k) => { const w = W[k], on = s.together === k, wait = s.inviting === k, f = this.face(k); return { name: w.name, mark: f.txt, color: f.bg, ink: f.ink, dot: w.dot, avLbl: '從相簿選' + w.name + '的頭像', pick: () => this.pickFace(k), avN: f.own ? '換回預設頭像' : '換頭像', avAct: f.own ? () => this.applyPhoto('r', '', k) : () => this.pickFace(k), sub: on ? '正在和你一起聽' : wait ? '等待回覆⋯' : w.status, subC: on ? 'var(--mk-ok)' : 'var(--mk-ink2)', btn: on ? '結束' : wait ? '邀請中' : '邀請', cls: on ? 'gbtn' : 'pearl', op: s.inviting && !wait ? 0.5 : 1, run: () => this.invite(k) }; }) : [],   // 名單沒打開就不用算
       queue: s.queue.map((id) => this.song(id)).filter(Boolean).map((x) => Object.assign(this.row(x, s.queue), { del: () => this.setState({ queue: this.state.queue.filter((y) => y !== x.id) }) })),
       qEmpty: !s.queue.some((id) => this.song(id)), qHas: s.queue.some((id) => this.song(id)), qPick: () => this.setState({ sheet: '', open: false }),
       openSavePl: () => this.setState({ sheet: 'savepl', sheetLast: 'savepl', plSrc: 'queue', plName: '我的歌單 ' + (s.playlists.length + 1) }),

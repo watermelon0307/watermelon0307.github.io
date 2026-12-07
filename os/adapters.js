@@ -1176,6 +1176,21 @@
     // 自己建立的角色沒有設計稿寫好的台詞：用不帶人設的句子（真的聊天在聊天室）
     var SAY = ['這首好好聽。', '我在聽。', '副歌那句，再放一次。', '跟你一起聽，感覺不太一樣。'];
     function readListen() { var v = inst.lsJson('warmth.listen', null); return v && v.who && Date.now() - (v.at || 0) < 45 * 60000 ? v : null; }
+    // 角色自己的頭像（角色資料裡的那張）帶進一起聽：WHO[key].pic。使用者在音樂頁替 TA 另外選的相簿照片優先（Music.dc.html 的 face()）。
+    // 內建那批「一個大字」的 SVG 不算（照舊畫底色＋一個字）；/uploads/… 存在外殼那邊，跟外殼拿回來換成 blob 網址，拿到後補上再重畫一次。
+    function picOf(ch, key) {
+      var a = ch && typeof ch.avatar === 'string' ? ch.avatar.trim() : '';
+      var up = /^(?:https?:\/\/[^/]+)?(\/uploads\/[\w.-]+)$/.exec(a);
+      if (up) {
+        var H = null; try { H = window.parent !== window && window.parent.WarmthOS; } catch (er) { H = null; }
+        Promise.resolve(H && typeof H.fetch === 'function' ? H.fetch(up[1]) : fetch(up[1])).then(function (r) { if (!r || !r.ok) throw new Error('HTTP'); return r.blob(); })
+          .then(function (b) { if (inst.WHO[key]) { inst.WHO[key].pic = URL.createObjectURL(b); inst.setState({ ncmV: Date.now() }); } }, function () { /* 拿不到：畫底色＋一個字 */ });
+        return '';
+      }
+      if (!/^(https?:|data:image\/|blob:|\.?\/(?!uploads\/))/.test(a) || /\.svg(?:[?#]|$)/i.test(a)) return '';
+      if (/^(data:image\/|blob:)/.test(a)) return a;
+      try { return new URL(a, window.top.location.href).href; } catch (e) { return ''; }
+    }
     function applyListen() {
       var inv = readListen(), s = inst.state;
       if (inv && inst.WHO[inv.who]) {
@@ -1195,9 +1210,9 @@
         var key = slotKey(ch);
         if (keys.indexOf(key) >= 0) return;
         keys.push(key);
-        if (inst.WHO[key]) { inst.WHO[key].name = ch.name; return; }
+        if (inst.WHO[key]) { inst.WHO[key].name = ch.name; inst.WHO[key].pic = picOf(ch, key); return; }
         var t = tpl[TPL[i++ % TPL.length]] || {}, h = hashHue(ch.name);
-        inst.WHO[key] = Object.assign({}, t, { name: ch.name, mark: lastChar(ch.name), color: hsl(h, 32, 58), ink: hsl(h, 40, 14), status: '在線', dot: '#5FE0B0', say: SAY.slice(), like: ['嗯，我也喜歡這段。', '你挑的歌，都不錯。'], fav: [] });
+        inst.WHO[key] = Object.assign({}, t, { name: ch.name, mark: lastChar(ch.name), color: hsl(h, 32, 58), ink: hsl(h, 40, 14), status: '在線', dot: '#5FE0B0', say: SAY.slice(), like: ['嗯，我也喜歡這段。', '你挑的歌，都不錯。'], fav: [], pic: picOf(ch, key) });
       });
       if (!keys.length) return;
       // 只留真的有聊天室的角色（設計稿的三位如果不在這個帳號裡就拿掉；正在一起聽的那位先留著）
