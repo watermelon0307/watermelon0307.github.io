@@ -727,3 +727,65 @@
   };
   document.dispatchEvent(new CustomEvent('wos:ready'));
 })();
+
+/* 頁內上傳的圖片（/uploads/…，例如自己建立的角色頭像）存在外殼的記憶體裡，
+   iframe 裡直接當 <img src> 會變破圖。這裡統一接手：看到 /uploads/ 的圖片或背景，
+   就跟外殼拿回來換成 blob 網址（同一張只拿一次）。各頁不用自己處理。 */
+(function () {
+  'use strict';
+  var host = null;
+  try { if (window.parent !== window && window.parent.WarmthOS && window.parent.location.origin === location.origin) host = window.parent.WarmthOS; } catch (e) { host = null; }
+  if (!host || typeof host.fetch !== 'function' || !window.MutationObserver) return;
+  var RE = /^(?:\.\.)?(\/uploads\/[\w.-]+)$/, BG = /url\((["']?)(?:\.\.)?(\/uploads\/[\w.-]+)\1\)/g, cache = {};
+  function get(p) {
+    var e = cache[p];
+    if (!e) {
+      e = cache[p] = { url: '', wait: [] };
+      Promise.resolve(host.fetch(p)).then(function (r) { if (!r || !r.ok) throw new Error('HTTP'); return r.blob(); })
+        .then(function (b) { e.url = URL.createObjectURL(b); var w = e.wait; e.wait = null; w.forEach(function (f) { f(e.url); }); }, function () { e.wait = null; e.err = true; });
+    }
+    return e;
+  }
+  function want(p, f) { var e = get(p); if (e.url) f(e.url); else if (e.wait) e.wait.push(f); }
+  function fixImg(el) {
+    var m = RE.exec(el.getAttribute('src') || '');
+    if (!m) return;
+    var e = get(m[1]);
+    if (e.url) { el.src = e.url; return; }
+    el.removeAttribute('src');   // 先別讓瀏覽器去要一個不存在的網址（會出現破圖）
+    el.setAttribute('data-up-src', m[1]);
+    want(m[1], function (u) { if (el.getAttribute('data-up-src') === m[1] && !el.getAttribute('src')) el.src = u; });
+  }
+  function fixBg(el) {
+    var s = el.getAttribute('style') || '';
+    if (s.indexOf('/uploads/') < 0) return;
+    s.replace(BG, function (all, q, p) {
+      want(p, function (u) {
+        var cur = el.getAttribute('style') || '';
+        var next = cur.replace(BG, function (a2, q2, p2) { return p2 === p ? 'url("' + u + '")' : a2; });
+        if (next !== cur) el.setAttribute('style', next);
+      });
+      return all;
+    });
+  }
+  function scan(n) {
+    if (!n || n.nodeType !== 1) return;
+    if (n.tagName === 'IMG') fixImg(n); else if (n.hasAttribute('style')) fixBg(n);
+    if (!n.firstElementChild) return;
+    var a = n.querySelectorAll('img[src*="/uploads/"]'), i;
+    for (i = 0; i < a.length; i++) fixImg(a[i]);
+    a = n.querySelectorAll('[style*="/uploads/"]');
+    for (i = 0; i < a.length; i++) fixBg(a[i]);
+  }
+  function start() {
+    scan(document.documentElement);
+    new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i];
+        if (r.type === 'attributes') { if (r.attributeName === 'src' && r.target.tagName === 'IMG') fixImg(r.target); else if (r.attributeName === 'style') fixBg(r.target); }
+        else for (var j = 0; j < r.addedNodes.length; j++) scan(r.addedNodes[j]);
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'style'] });
+  }
+  if (document.documentElement) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
