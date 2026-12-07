@@ -1,0 +1,12 @@
+/* TA 的一天（Schedule）的統一介面：見 os/skin/kit.css
+   這一頁本來就照 kit 的變數寫（os/schedule.css），這裡只放夜色調的幾個微調。 */
+/* 夜色調：抽屜用實心的深色面 */
+html.wk.wk-night #sd .sd-sheet { box-shadow: 0 -18px 50px -24px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .06); }
+html.wk.wk-night #sd .sd-dot::before { background: var(--wk-surface-solid-2, #2A3342); }
+html.wk.wk-night #sd .sd-slot.now .sd-dot::before { background: var(--wk-acc-fill, #8FB2D6); }
+/* 時間輸入框在夜裡用深色的系統控制項 */
+html.wk.wk-night #sd .sd-rt input { color-scheme: dark; }
+/* 不支援 color-mix 的舊瀏覽器：忙碌／有空的小標籤改用淡底 */
+@supports not (background: color-mix(in srgb, red 10%, transparent)) {
+  html.wk #sd .sd-busy, html.wk #sd .sd-free { background: var(--wk-surface-2); }
+}

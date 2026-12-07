@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TA 的一天</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Schedule"></script>
+<link rel="stylesheet" href="schedule.css">
+</head>
+<body>
+<!-- TA 的一天（os/Schedule.html）：角色今天的行程時間軸。
+     行程本來就由舊後端每天排一次（index.app.js 的 QNA：6–10 個時段，含忙不忙、心情），存在 daily 表，聊天時 TA 會照著說「我現在在…」。
+     這一頁只是把它攤開來看：現在在哪一段、每段做什麼、什麼時候忙（回覆會慢）；可以重新安排今天、看明天（排好了才有）、改固定作息。
+     後端：GET /api/characters/:id/schedule、POST …/schedule/regen、PUT /api/characters/:id（固定作息）。從聊天室的角色資料卡或主畫面圖示進來。 -->
+<div id="sd" data-wos-root>
+  <header class="sd-top">
+    <button type="button" class="wk-round" id="sd-back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <div class="sd-head"><span class="wk-kicker" data-no-hans>A DAY OF</span><h1>TA 的一天</h1></div>
+    <button type="button" class="wk-round" id="sd-routine" aria-label="固定作息"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.5h9M18 7.5h1M5 16.5h1M10 16.5h9"/><circle cx="16" cy="7.5" r="2"/><circle cx="8" cy="16.5" r="2"/></svg></button>
+  </header>
+
+  <main class="sd-scroll" id="sd-scroll">
+    <div class="sd-chars" id="sd-chars" role="tablist" aria-label="選一位角色"></div>
+
+    <section class="sd-now wk-card" id="sd-now" aria-live="polite"></section>
+
+    <div class="sd-days">
+      <div class="wk-seg" id="sd-day" role="tablist" aria-label="哪一天">
+        <button type="button" role="tab" data-day="today" aria-selected="true">今天</button>
+        <button type="button" role="tab" data-day="tomorrow" aria-selected="false">明天</button>
+      </div>
+    </div>
+
+    <ol class="sd-line" id="sd-line" aria-label="行程"></ol>
+    <div class="sd-empty" id="sd-empty" hidden></div>
+
+    <div class="sd-acts" id="sd-acts">
+      <button type="button" class="wk-btn-ghost" id="sd-regen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></svg><span>重新安排今天</span></button>
+    </div>
+    <p class="sd-foot" id="sd-foot"></p>
+  </main>
+
+  <div class="sd-scrim" id="sd-scrim" hidden></div>
+  <section class="sd-sheet" id="sd-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sd-sheet-t">
+    <div class="sd-sheet-h"><h2 id="sd-sheet-t"></h2><button type="button" class="wk-round" id="sd-sheet-x" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+    <div class="sd-sheet-b" id="sd-sheet-b"></div>
+  </section>
+</div>
+<script src="schedule.js"></script>
+</body>
+</html>
