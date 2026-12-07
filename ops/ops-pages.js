@@ -14,7 +14,7 @@
     { id: 'ops', n: '營運中心', p: [['home', '數據總覽'], ['visits', '訪客分析'], ['chat', '即時監控'], ['report', '營運報表'], ['tools', '成本分析']] },
     { id: 'users', n: '使用者中心', p: [['ulist', '使用者列表'], ['people', '帳號管理'], ['perm', '會員權限'], ['ban', '封禁申訴']] },
     { id: 'ai', n: 'AI 控制中心', p: [['models', '模型管理'], ['channels', 'API 渠道'], ['prompts', '提示詞'], ['billing', 'Token 計費']] },
-    { id: 'chars', n: '角色管理中心', p: [['officials', '官方角色'], ['ugc', '自創角色'], ['lib', '角色審核'], ['voices', '聲音庫']] },
+    { id: 'chars', n: '角色管理中心', p: [['officials', '官方角色'], ['ugc', '自創角色'], ['lib', '角色審核'], ['scr', '劇本審核'], ['voices', '聲音庫']] },
     { id: 'mem', n: '記憶與任務', p: [['memory', '記憶系統'], ['sched', '背景排程'], ['proactive', '主動訊息'], ['queue', '任務佇列']] },
     { id: 'fin', n: '財務中心', p: [['coins', '虹幣'], ['plans', '會員訂閱'], ['money', '訂單'], ['refund', '退款'], ['creator', '創作者分潤']] },
     { id: 'social', n: '社交管理', p: [['forum', '論壇審核'], ['market', '市場審核'], ['angel', 'ANGEL.NET'], ['posts', '貼文'], ['comments', '留言'], ['reports', '舉報'], ['trends', '熱搜']] },
@@ -428,17 +428,18 @@
     box.innerHTML = head('reports') + pending('pgrpt', '檢舉數量讀取中');
     var c = X.D.lib.v;
     var tryApi = function (p) { return X.api(p).then(function (v) { return v; }, function (e) { return { err: e }; }); };
-    Promise.all([tryApi('/admin/chats/counts'), tryApi('/admin/forum/counts'), tryApi('/admin/market/counts')]).then(function (rr) {
-      var cc = rr[0], fc = rr[1], mc = rr[2] || {};
+    Promise.all([tryApi('/admin/chats/counts'), tryApi('/admin/forum/counts'), tryApi('/admin/market/counts'), tryApi('/admin/scr/counts')]).then(function (rr) {
+      var cc = rr[0], fc = rr[1], mc = rr[2] || {}, sc = rr[3] || {};
       if (!alive('reports')) return;
       var rows = [
         ['角色庫被檢舉的角色', c ? c.reported || 0 : null, X.D.lib.err, 'lib', '3 位不同玩家檢舉會先自動下架'],
         ['論壇被檢舉的貼文與留言', fc.err ? null : fc.reported || 0, fc.err, 'forum', 'ANGEL TALK：3 位不同玩家檢舉會先自動隱藏'],
         ['被檢舉的對話', cc.err ? null : cc.reported || 0, cc.err, 'chat', '使用者檢舉自己的一段對話'],
-        ['應用市場被檢舉的作品', mc.err ? null : mc.reported || 0, mc.err, 'market', '3 位不同玩家檢舉會先自動下架']
+        ['應用市場被檢舉的作品', mc.err ? null : mc.reported || 0, mc.err, 'market', '3 位不同玩家檢舉會先自動下架'],
+        ['劇本庫被檢舉的劇本', sc.err ? null : sc.reported || 0, sc.err, 'scr', '3 位不同玩家檢舉會先自動下架']
       ];
       fill('pgrpt', '<ul class="op-todo">' + rows.map(function (r) {
-        return '<li><button type="button" data-o="goto" data-t="' + r[3] + '"' + (r[3] === 'lib' ? ' data-l="reported"' : '') + (r[3] === 'forum' ? ' data-f="reported"' : '') + (r[3] === 'market' ? ' data-mk="reported"' : '') + '><i>' + (r[1] == null ? '?' : r[1]) + '</i><span><b>' + r[0] + '</b><small>' + (r[1] == null ? '讀不到' + (r[2] ? '（' + UI().explain(r[2]).title + '）' : '') : r[4]) + '</small></span><em>去看 →</em></button></li>';
+        return '<li><button type="button" data-o="goto" data-t="' + r[3] + '"' + (r[3] === 'lib' ? ' data-l="reported"' : '') + (r[3] === 'forum' ? ' data-f="reported"' : '') + (r[3] === 'market' ? ' data-mk="reported"' : '') + (r[3] === 'scr' ? ' data-sc="reported"' : '') + '><i>' + (r[1] == null ? '?' : r[1]) + '</i><span><b>' + r[0] + '</b><small>' + (r[1] == null ? '讀不到' + (r[2] ? '（' + UI().explain(r[2]).title + '）' : '') : r[4]) + '</small></span><em>去看 →</em></button></li>';
       }).join('') + '</ul>' + soon('ANGEL.NET（裝置上的社群）貼文與留言的舉報：還沒有（內容沒有存到後端）。ANGEL TALK 玩家論壇的檢舉在「論壇審核」'));
     });
   };

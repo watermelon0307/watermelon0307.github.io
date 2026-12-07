@@ -9,7 +9,7 @@
   var GROUPS = [
     ['social', '聊天與社交', ['chat', 'moments', 'mail', 'sms', 'forum', 'world', 'couple', 'library', 'buddy']],
     ['life', '生活', ['me', 'mood', 'cycle', 'diary', 'notes', 'clock', 'ledger', 'wallet', 'store', 'closet', 'weather']],
-    ['world', '世界與遊戲', ['neon', 'map', 'wander', 'space', 'roundtable', 'debate', 'werewolf', 'boardclub', 'tycoon', 'gamecreator']],
+    ['world', '世界與遊戲', ['neon', 'map', 'wander', 'space', 'roundtable', 'debate', 'werewolf', 'boardclub', 'tycoon', 'gamecreator', 'scripts']],
     ['create', '創作與回憶', ['photos', 'camera', 'music', 'paint', 'gallery', 'memory', 'theater', 'anima', 'dream']],
     ['system', '系統', ['settings', 'identity', 'connect']]
   ];

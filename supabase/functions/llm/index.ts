@@ -82,6 +82,8 @@
 //   POST /llm/admin/reject｜feedback/reply｜tip
 //   GET  /llm/admin/lib?status=pending|reported|approved|rejected|hidden&limit=   社群角色庫的審核清單（含作者 email、待處理的檢舉）
 //   GET  /llm/admin/lib/counts        各狀態的數量；POST /llm/admin/lib/review { id, action: approve|reject|hide, reason, version }
+//   GET  /llm/admin/scr?status=pending|reported|approved|rejected|hidden&limit=   社群劇本庫的審核清單（同上；表 warmth_script_library）
+//   GET  /llm/admin/scr/counts        各狀態的數量；POST /llm/admin/scr/review { id, action: approve|reject|hide, reason, version }
 //                                      （要先執行 20261215_warmth_community_library.sql；docs/community-library.md）
 //   ── 聊天監控與贈送（要先執行 20261226_warmth_ops_monitor_gifts.sql；docs/ops-monitor.md）
 //   POST /llm/chat/sync               { items: [{ conv, type, char, charName, msg, sender, senderName, kind, text, at }] } App 把聊天訊息存一份到後端（要登入）
@@ -1628,6 +1630,15 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       throw e;
     }
   }
+  // 社群劇本庫（20261231_warmth_script_library.sql）：資料庫丟出「SCR_XXX: 說明」
+  async function scrAdmin(req: Request, run: () => Promise<unknown>) {
+    try { return json(req, 200, await run()); } catch (e) {
+      const m = String((e as Error).message || ""), hit = /SCR_([A-Z]+):\s*([^"\\]+)/.exec(m);
+      if (hit) return json(req, hit[1] === "STALE" ? 409 : hit[1] === "NONE" ? 404 : 400, { error: hit[2].trim(), code: "SCR_" + hit[1] });
+      if (/PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "社群劇本庫還沒開通：要先套用 20261231_warmth_script_library.sql", code: "SCR_NOT_READY" });
+      throw e;
+    }
+  }
   // 聊天監控、贈送：資料庫丟出「CHAT_XXX／GIFT_XXX: 說明」→ 給畫面看的話；還沒套遷移 → 503
   async function opsDb(req: Request, run: () => Promise<unknown>) {
     try { return json(req, 200, await run()); } catch (e) {
@@ -1660,6 +1671,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (path === "/admin/visits") return json(req, 200, await rpc("warmth_admin_visits", { p_days: Number(u.searchParams.get("days")) || 30 }));
       if (path === "/admin/lib") return await libAdmin(req, () => rpc("warmth_admin_lib_list", { p_status: u.searchParams.get("status") || "", p_limit: Number(u.searchParams.get("limit")) || 40 }).then((list) => ({ list })));
       if (path === "/admin/lib/counts") return await libAdmin(req, () => rpc("warmth_admin_lib_counts", {}));
+      if (path === "/admin/scr") return await scrAdmin(req, () => rpc("warmth_admin_scr_list", { p_status: u.searchParams.get("status") || "", p_limit: Number(u.searchParams.get("limit")) || 40 }).then((list) => ({ list })));
+      if (path === "/admin/scr/counts") return await scrAdmin(req, () => rpc("warmth_admin_scr_counts", {}));
       if (path === "/admin/forum") { const st = u.searchParams.get("status") || ""; return await forumDb(req, () => rpc("warmth_admin_forum_list", { p_status: ["reported", "hidden", "pending"].includes(st) ? st : "", p_limit: Math.max(1, Math.min(intOf(u.searchParams.get("limit")) || 60, 200)) }).then((list) => ({ list }))); }
       if (path === "/admin/forum/counts") return await forumDb(req, () => rpc("warmth_admin_forum_counts", {}));
       if (path === "/admin/forum/image") return await forumDb(req, () => rpc("warmth_admin_forum_image", { p_id: intOf(u.searchParams.get("id")) }));
@@ -1674,6 +1687,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const action = String(b.action || "");
       if (!["approve", "reject", "hide"].includes(action)) return json(req, 400, { error: "action 只能是 approve、reject、hide" });
       return await libAdmin(req, () => rpc("warmth_admin_lib_review", { p_id: String(b.id || ""), p_action: action, p_reason: String(b.reason || "").slice(0, 300), p_version: Number.isInteger(b.version) ? b.version : null }));
+    }
+    if (path === "/admin/scr/review") {
+      const action = String(b.action || "");
+      if (!["approve", "reject", "hide"].includes(action)) return json(req, 400, { error: "action 只能是 approve、reject、hide" });
+      return await scrAdmin(req, () => rpc("warmth_admin_scr_review", { p_id: String(b.id || ""), p_action: action, p_reason: String(b.reason || "").slice(0, 300), p_version: Number.isInteger(b.version) ? b.version : null }));
     }
     if (path === "/admin/forum/review") {
       const type = String(b.type || ""), action = String(b.action || "");
