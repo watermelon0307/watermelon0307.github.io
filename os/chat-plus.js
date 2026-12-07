@@ -106,6 +106,13 @@
       });
     }
     addCovers();
+    // 動態封面：金色流光、錦鯉、燈籠、流星、櫻吹雪（動畫放在 chat-plus.css，減少動態效果時靜止）
+    function addAnim() {
+      if (!Array.isArray(inst.MSKIN) || inst.MSKIN.some(function (r) { return r[0] === 'an_koi'; })) return;
+      [['an_koi', '錦鯉・動態', '#FF8A5C', '#E8453C', '#C8372F', '#FFF1DC'], ['an_lantern', '燈籠・動態', '#FFB347', '#C73A22', '#8E2316', '#FFF0C8'], ['an_star', '流星・動態', '#3A2A7A', '#141B4A', '#0E1230', '#F2EEFF'], ['an_sakura', '櫻吹雪・動態', '#FFD6E0', '#F29BB5', '#E888A6', '#6E2842']].forEach(function (r) { inst.MSKIN.push([r[0], r[1], r[2], r[3], r[4], r[5], 'none']); });
+    }
+    addAnim();
+    function anCls(k) { return /^an_[a-z]+$/.test(k) ? ' xp-an ' + k : ''; }
     // 信封（微信那種直式紅包）的配色：經典紅照微信的顏色
     function envLook(k, mimg) {
       if (k === 'custom') {
@@ -962,7 +969,7 @@
         rpDetail({ av: avHTML(who, 'sm'), from: nm, note: note, amt: shown(m.amt), dep: '已存入錢包，可以用來發紅包', reply: true, hidden: !was }) +
         (was ? '' : '<div class="xp-rp-env" style="--ink:' + esc(lk.ink) + '">' +
           '<div class="xp-rp-lo" style="background:' + esc(lk.lo) + '"></div>' +
-          '<div class="xp-rp-hiw"><div class="xp-rp-hi" style="background:' + esc(lk.hi) + '"><div class="xp-rp-from">' + avHTML(who, 'xs') + '<span>' + esc(nm) + '發出的紅包</span></div><div class="xp-rp-msg">' + esc(note) + '</div></div></div>' +
+          '<div class="xp-rp-hiw"><div class="xp-rp-hi' + anCls(m.skin || (coverFor(who, 'rp', false) || {}).k || 'red') + '" style="background:' + esc(lk.hi) + '"><div class="xp-rp-from">' + avHTML(who, 'xs') + '<span>' + esc(nm) + '發出的紅包</span></div><div class="xp-rp-msg">' + esc(note) + '</div></div></div>' +
           '<button type="button" class="xp-rp-coin" data-x="open" data-focus aria-label="拆開 ' + esc(nm) + ' 的紅包"><span class="f" aria-hidden="true">開</span><span class="b" aria-hidden="true"></span></button>' +
         '</div><button type="button" class="xp-rp-x" data-x="close" aria-label="關閉">' + svgI('M7 7l10 10M17 7L7 17', 22) + '</button>'), '紅包');
       var first = !was;
@@ -1079,7 +1086,7 @@
       }
       function tileHTML(k, n, mimg, on) {
         var lk = envLook(k, mimg), bg = tab === 'tf' ? skinBg(k, mimg) : lk.hi;
-        return '<button type="button" class="xp-cv ' + (tab === 'tf' ? 'xp-cvtf' : 'xp-cvrp') + (on ? ' xp-on' : '') + '" data-x="pick" data-v="' + esc(k) + '" aria-pressed="' + on + '" aria-label="封面：' + esc(n) + '">' +
+        return '<button type="button" class="xp-cv ' + (tab === 'tf' ? 'xp-cvtf' : 'xp-cvrp') + (on ? ' xp-on' : '') + anCls(k) + '" data-x="pick" data-v="' + esc(k) + '" aria-pressed="' + on + '" aria-label="封面：' + esc(n) + '">' +
           '<span class="xp-cv-art" style="--cv:' + esc(bg) + ';--lo:' + esc(lk.lo) + '"><i></i></span><b>' + esc(n) + '</b></button>';
       }
       function save(v) {
