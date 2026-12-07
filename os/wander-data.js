@@ -3517,7 +3517,8 @@
     id: 'sendai', name: '仙台', en: 'SENDAI', lat: 38.27, lng: 140.87, seed: 20261230, meet: '黃昏在櫸樹大道的長椅會合', flora: [null, null, 'ginkgo', null], outerHills: [[-1950, 100, 560, 1400, 180, 560]],
     xs: jpGrid(-1120, 1120, { '280': ['ave', '東二番丁通'] }), zs: jpGrid(-960, 960, { '160': ['ave', '青葉通'] }),
     climate: { temp: { winter: [-2, 6], spring: [6, 17], summer: [21, 29], autumn: [10, 19] }, wx: WX_SEA },
-    neon: [{ axis: 'x', at: -140, from: -260, to: 300 }, { axis: 'z', at: 20, from: -140, to: 280 }, { axis: 'z', at: -540, from: -420, to: 140, big: 1 }], arcades: [{ a: [-130, 20], b: [270, 20], w: 9.6 }, { a: [-140, -250], b: [-140, 290], w: 9.6 }],
+    neon: [{ axis: 'x', at: -140, from: -260, to: 300 }, { axis: 'z', at: 20, from: -140, to: 280 }, { axis: 'z', at: -540, from: -420, to: 140, big: 1 }], arcades: [{ a: [-130, 20], b: [270, 20], w: 9.6, fest: 'summer' }, { a: [-140, -250], b: [-140, 290], w: 9.6, fest: 'summer' }],
+    gates: [{ t: 'torii', at: [-140, -252], ax: 'z', w: 9.6, h: 7, c: [236, 236, 232] }, { t: 'torii', at: [-140, 292], ax: 'z', w: 9.6, h: 7, c: [236, 236, 232] }, { t: 'torii', at: [272, 20], ax: 'x', w: 9.6, h: 7, c: [236, 236, 232] }],
     over: [{ axis: 'z', at: 20, from: -140, to: 280, cls: 'ped', name: '中央通拱廊' }, { axis: 'x', at: -140, from: -260, to: 300, cls: 'ped', name: '一番町' }], leafy: [{ axis: 'z', at: 160, from: -700, to: 560 }],
     commercial: [{ axis: 'z', at: 20, from: -140, to: 280 }, { axis: 'x', at: -140, from: -260, to: 300 }, { axis: 'z', at: 160, from: -420, to: 560 }, { axis: 'z', at: -540, from: -420, to: 140 }, { axis: 'x', at: 280, from: -260, to: 440 }, { axis: 'x', at: 0, from: -260, to: 300 }],
     admin: [['青葉區', '櫸樹大道、一番町、城跡', 220, ['櫸樹大道', '城跡', '一番町', '中央通拱廊']], ['宮城野區', '車站東口', 60, ['車站']], ['若林區', '', 40, []], ['太白區', '杉林裡的靈廟', 70, ['杉林裡的靈廟']], ['泉區', '', 30, []]],
@@ -3552,6 +3553,57 @@
     { id: 'ichibancho', n: '一番町', k: 'street', lp: [-140, 20], street: [[-140, -250], [-140, 290]], tags: ['walk', 'shop'], desc: '很寬的拱廊商店街。' },
     { id: 'chuodori', n: '中央通拱廊', k: 'street', lp: [70, 20], street: [[-130, 20], [270, 20]], tags: ['walk', 'shop', 'local'], desc: '從車站一路通到一番町的拱廊。' }
   ], jpMetro([['m_kotodai', '勾當台公園站', 0, -400], ['m_hirose', '廣瀨通站', 0, -120], ['m_sendai', '仙台站', 280, 160], ['m_itsutsu', '五橋站', 280, 440], ['m_aobayama', '青葉山站', -700, 160], ['m_omachi', '大町西公園站', -420, 160]]));
+
+  /* ── 仙台補細（12/07）：遠處的白色大觀音、黑漆貼金的八幡宮（石階上去）、廣瀨川、榴岡公園的櫻花、市民廣場；拱廊夏天掛七夕的彩球和紙穗；城跡、靈廟、車站加細 ── */
+  (function () {
+    var OSH = [-700, -560, 90, 80, 14], OY2 = 0.15 + hillY(OSH, -700, -560) + 0.25, ab = zoneOf(sendai, 'aobajo').scene, zh = zoneOf(sendai, 'zuihoden').scene, ek = zoneOf(sendai, 'sendaieki').scene, k, z, x, kt = [], ts = [];
+    // 城跡：山腳的白色角樓、石階旁的石垣
+    ab.items.push({ t: 'tenshu', at: [-744, 150], s: 9, n: 2, base: 5 }, { t: 'box', q: [-800, 104, -770, 108], y1: 5, o: { c: [150, 146, 138], st: 'stone', noMap: true }, keep: false }, { t: 'lmglow', at: [-920, 90], r: 28, y: SABY + 2.4, n: 10, size: 3.4, c: [255, 226, 180] });
+    // 靈廟：左右再各一座殿、更多石燈籠
+    zh.items.push({ t: 'hall', q: [-364, 640, -332, 662], o: { h: 6, c: [52, 48, 46], rc: [84, 88, 96], base: [1, 0.5], bay: 4.4, noPlq: true } }, { t: 'hall', q: [-228, 640, -196, 662], o: { h: 6, c: [52, 48, 46], rc: [84, 88, 96], base: [1, 0.5], bay: 4.4, noPlq: true } },
+      { t: 'box', q: [-364.2, 639.8, -331.8, 640.1], y0: 4, y1: 4.5, o: { c: [222, 180, 80], noMap: true }, keep: false }, { t: 'box', q: [-228.2, 639.8, -195.8, 640.1], y0: 4, y1: 4.5, o: { c: [222, 180, 80], noMap: true }, keep: false }, { t: 'row', a: [-288, 580], b: [-288, 620], lantern: 1, gap: 8 }, { t: 'row', a: [-272, 580], b: [-272, 620], lantern: 1, gap: 8 }, { t: 'lmglow', at: [-280, 644], r: 26, y: 3, n: 10, size: 3, c: [255, 214, 150] });
+    // 車站：空中步道上的樹和冬天的燈
+    [[340, -30], [340, 60], [420, -30], [420, 60]].forEach(function (q) { ek.items.push({ t: 'tree', at: q, y: 6.45, h: 5, r: 2.2 }); });
+    for (x = 316; x <= 462; x += 16) ek.items.push({ t: 'glow', at: [x, -58], y: 8.4, size: 3.6, c: [255, 214, 140], season: 'winter' }, { t: 'glow', at: [x, 98], y: 8.4, size: 3.6, c: [255, 214, 140], season: 'winter' });
+    // 廣瀨川：城跡和市區中間的河，東岸是步道
+    [[-260, -120], [-120, 160], [160, 440], [440, 720], [720, 960]].forEach(function (q, i) { var z0 = q[0], z1 = q[1], zm = (z0 + z1) / 2;
+      sendai.zones.push({ id: 'hirose_' + i, type: 'scene', rect: [-700, z0, -560, z1], scene: {
+        items: [{ t: 'water', q: [-662, z0 + 14, -606, z1 - 14], rim: false, wc: [128, 160, 158] }, { t: 'disc', at: [-672, zm - 50], r: 8, rz: 34, c: [214, 208, 194] }, { t: 'disc', at: [-598, zm + 40], r: 6, rz: 30, c: [214, 208, 194] }, { t: 'row', a: [-584, z0 + 22], b: [-584, z1 - 22], kind: i % 2 ? 'sakura' : 'willow', gap: 14 }, { t: 'row', a: [-580, z0 + 30], b: [-580, z1 - 30], lamp: 1, gap: 44 },
+          { t: 'rock', at: [-684, zm - 30], r: 3, h: 3.6, n: 3 }, { t: 'rock', at: [-686, zm + 24], r: 2.6, h: 3, n: 2 }, { t: 'rock', at: [-640, zm + 8], r: 1.6, h: 0.8, n: 2 }, { t: 'rock', at: [-620, zm - 40], r: 1.4, h: 0.7, n: 2 }],
+        paths: [[-575, z0 + 18, -575, zm], [-575, zm, -575, z1 - 18]], pw: 2.6, hub: [-575, zm], pos: [-634, zm], top: 3, spots: [[-575, zm], [-575, z0 + 18], [-575, z1 - 18]], gates: [['E', zm, -575, zm]] } }); });
+    for (x = -110; x <= 110; x += 20) kt.push({ t: 'glow', at: [x, -424], y: 4.4, size: 5, c: [255, 210, 130], season: 'winter' }, { t: 'glow', at: [x, -520], y: 4.4, size: 5, c: [255, 210, 130], season: 'winter' });
+    [[760, 90], [790, 110], [860, 96], [900, 70], [880, -60], [930, 20]].forEach(function (q) { ts.push({ t: 'disc', at: q, r: 2.6, rz: 2, y: 0.2, c: [90, 130, 200], season: 'spring' }); });
+    sendai.zones.push(
+      { id: 'daikannon', type: 'scene', rect: [-1120, -960, -840, -680], scene: {
+        items: [{ t: 'box', q: [-1010, -852, -950, -792], y1: 8, o: { st: 'office', cl: 'office', c: [240, 240, 236], seed: 3 } }, { t: 'lathe', at: [-980, -822], prof: [[9, 8], [10.6, 12], [8.4, 30], [7.2, 50], [6.2, 62], [7.6, 72], [7.8, 77], [3, 82]], seg: 16, o: { c: [246, 246, 242], cl: 'flood' }, keep: false }, { t: 'beam', a: [-986.4, 76, -821], b: [-983.6, 67, -814.6], w: 2, c: [246, 246, 242] }, { t: 'beam', a: [-973.6, 76, -821], b: [-976.4, 67, -814.6], w: 2, c: [246, 246, 242] },
+          { t: 'lathe', at: [-980, -822], prof: [[2.6, 81], [4.2, 85], [4.4, 90], [3.2, 94], [2, 96]], seg: 14, o: { c: [246, 246, 242], cl: 'flood' }, keep: false }, { t: 'lathe', at: [-980, -822], prof: [[2.4, 95], [2.9, 99], [1.3, 103], [0.3, 106]], seg: 8, o: { c: [240, 236, 220], cl: 'flood' }, keep: false },
+          { t: 'glow', at: [-980, -816], y: 66, size: 7, c: [255, 240, 200] }, { t: 'glow', at: [-980, -822], y: 108, size: -7, c: [255, 90, 80], cl: 5 }, { t: 'lmglow', at: [-980, -822], r: 16, y: 10, n: 8, size: 9, c: [255, 250, 236] },
+          { t: 'row', a: [-990, -700], b: [-990, -780], lantern: 1, gap: 14 }, { t: 'row', a: [-970, -700], b: [-970, -780], lantern: 1, gap: 14 }],
+        paths: [[-980, -694, -980, -770]], pw: 4, hub: [-980, -770], pos: [-980, -822], top: 102, spots: [[-980, -770]], gates: [['S', -980, -980, -770]], trees: { n: 80, kinds: ['sakura', null, 'cedar'] } } },
+      { id: 'osaki', type: 'scene', rect: [-840, -680, -560, -400], scene: {
+        items: [{ t: 'hill', e: OSH, top: 32, trees: 150, kinds: ['cedar', 'cedar', null], up: [[-700, -450], [-700, -490], [-700, -524], [-700, -532]], upw: 4.4, stairs: 1 }, { t: 'lathe', at: [-700, -560], prof: [[36, OY2 - 9], [32.4, OY2 - 0.2]], seg: 22, o: { c: [150, 146, 138], st: 'stone' }, keep: false },
+          { t: 'torii', at: [-700, -430], s: 2.0, c: [176, 172, 164] }, { t: 'hall', q: [-716, -548, -684, -540], y: OY2, o: { h: 5, c: [124, 100, 80], rc: [110, 84, 64], open: true, noMap: true, noPlq: true, bay: 6.4 } },
+          { t: 'hall', q: [-720, -582, -680, -560], y: OY2, o: { h: 7.4, dbl: true, c: [52, 48, 46], rc: [110, 84, 64], base: [1, 0.5], bay: 4.4 } }, { t: 'box', q: [-720.2, -560.1, -679.8, -559.8], y0: OY2 + 4.4, y1: OY2 + 5, o: { c: [222, 180, 80], noMap: true }, keep: false }, { t: 'box', q: [-720.2, -560.1, -679.8, -559.8], y0: OY2 + 2.6, y1: OY2 + 2.9, o: { c: [206, 76, 58], noMap: true }, keep: false },
+          { t: 'row', a: [-706, -444], b: [-706, -456], lantern: 1, gap: 6 }, { t: 'row', a: [-694, -444], b: [-694, -456], lantern: 1, gap: 6 }, { t: 'lmglow', at: [-700, -560], r: 28, y: OY2 + 2.6, n: 10, size: 3, c: [255, 214, 150] }],
+        paths: [[-700, -414, -700, -450], [-700, -532, -700, -554]], pw: 0, hub: [-700, -450], pos: [-700, -570], top: OY2 + 12, spots: [[-700, -554], [-700, -450]], gates: [['S', -700, -700, -450]], trees: { n: 240, kinds: ['cedar', 'cedar', null], hmin: 9, hmax: 14 } } },
+      { id: 'tsutsuji', type: 'scene', rect: [700, -120, 980, 160], scene: {
+        items: ts.concat([{ t: 'disc', at: [840, 20], r: 16, c: 'water' }, { t: 'lmglow', at: [840, 20], r: 12, y: 0.8, n: 8, size: 2.4, c: [170, 210, 240] }, { t: 'box', q: [760, -92, 842, -62], y1: 8, o: { st: 'res', c: [240, 240, 236], seed: 3, roof: 'hip', rc: [84, 110, 100], rise: 3.4 } },
+          { t: 'row', a: [730, -30], b: [950, -30], kind: 'sakura', gap: 12, h: 7.4, r: 3.4 }, { t: 'row', a: [730, 70], b: [950, 70], kind: 'sakura', gap: 12, h: 7.4, r: 3.4 }, { t: 'row', a: [740, 14], b: [800, 14], lantern: 1, gap: 12, season: 'spring' }, { t: 'row', a: [870, 14], b: [950, 14], lantern: 1, gap: 12, season: 'spring' }, { t: 'row', a: [740, 28], b: [790, 28], bench: 1, gap: 16 }]),
+        paths: [[712, 20, 800, 20], [800, 20, 814, -44], [800, 20, 800, 104]], pw: 3, hub: [800, 20], pos: [840, 20], top: 10, spots: [[800, 20], [814, -44], [800, 104]], gates: [['W', 20, 712, 20]], trees: { n: 240, kinds: ['sakura', 'sakura', null, 'sakura'] } } },
+      { id: 'kotodai', type: 'scene', rect: [-140, -540, 140, -400], scene: { ground: 'walk',
+        items: kt.concat([{ t: 'disc', at: [40, -470], r: 12, c: 'water' }, { t: 'lmglow', at: [40, -470], r: 9, y: 0.8, n: 8, size: 2.4, c: [170, 210, 240] }, { t: 'dome', at: [-84, -478], r: 11, drum: 0, sq: 0.8, seg: 14, o: { c: [240, 240, 236] } },
+          { t: 'row', a: [-120, -424], b: [120, -424], gap: 20, h: 11, r: 4.6 }, { t: 'row', a: [-120, -520], b: [120, -520], gap: 20, h: 11, r: 4.6 }, { t: 'row', a: [-20, -446], b: [100, -446], bench: 1, gap: 20 }]),
+        paths: [[0, -414, 0, -470], [0, -470, 0, -526]], pw: 0, hub: [0, -470], pos: [0, -470], top: 12, spots: [[0, -470]], gates: [['S', 0, 0, -414], ['N', 0, 0, -526]] } });
+    sendai.pois.push(
+      { id: 'daikannon', n: '白色的大觀音', k: 'view', zone: 'daikannon', h: [0, 24], tags: ['view', 'quiet'], desc: '住宅區裡突然冒出來一尊一百公尺高的白色觀音，從城裡很多地方都看得到。' },
+      { id: 'osaki', n: '黑漆的八幡宮', k: 'landmark', zone: 'osaki', h: [6, 18], tags: ['history', 'quiet', 'walk'], desc: '大鳥居後面一段很長的石階，杉林裡的社殿整座是黑漆貼金。' },
+      { id: 'hirose', n: '廣瀨川', k: 'view', zone: 'hirose_1', h: [0, 24], look: 'aobajo', tags: ['view', 'walk', 'quiet'], desc: '城跡山腳下的河，水很淺、看得到石頭，東岸是一條櫻花和柳樹的步道。' },
+      { id: 'tsutsuji', n: '榴岡公園', k: 'park', zone: 'tsutsuji', h: [0, 24], tags: ['walk', 'quiet', 'cute'], desc: '滿園的櫻花；春天樹下掛著燈籠，草地上鋪著一塊一塊藍色的墊子。' },
+      { id: 'kotodai', n: '市民廣場', k: 'park', zone: 'kotodai', h: [0, 24], tags: ['walk', 'quiet'], desc: '櫸樹圍著的廣場，有噴水池和白色的小舞台；冬天樹下也掛燈。' });
+    sendai.plan.views = ['jozenji', 'aobajo', 'daikannon', 'osaki', 'zuihoden'];
+    sendai.admin[0] = ['青葉區', '櫸樹大道、一番町、城跡、八幡宮、大觀音、廣瀨川', 280, ['櫸樹大道', '市民廣場', '城跡', '廣瀨川', '八幡宮', '大觀音', '一番町', '中央通拱廊']];
+    sendai.admin[1] = ['宮城野區', '車站東口、榴岡公園', 90, ['車站', '榴岡公園']];
+  })();
 
   /* ───────── 那霸：山上的紅色王城、守禮門、國際通的椰子樹、市場的拱廊、紅瓦屋頂的巷子、崖上的神社與海灘、中式庭園 ───────── */
   var NSH = [720, -330, 200, 150, 26], NSY = 0.15 + hillY(NSH, 720, -330) + 0.25, NNM = [-1040, -150, 50, 50, 14], NNY = 0.15 + hillY(NNM, -1040, -150) + 0.25, nahaStripes = [];
