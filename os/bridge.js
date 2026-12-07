@@ -191,6 +191,8 @@
       var s0 = W / DESIGN_W, h0 = H / s0, x0 = 0, kb = kbOpen(W, H);
       // 手機鍵盤跳出來時（寬度不變、高度突然少一大截）：照寬度縮放、畫面變矮就好，不要整頁縮小、右邊空一塊
       if (h0 < MIN_H && !kb) { s0 = H / MIN_H; h0 = MIN_H; x0 = (W - DESIGN_W * s0) / 2; }
+      // 主畫面的 Dock 和頁點擺在 844 高的位置：瀏覽器網址列／導覽列把畫面變矮時，整頁照高度縮小，Dock 才不會被切掉
+      if (PAGED && h0 < DESIGN_H && !kb) { s0 = H / DESIGN_H; h0 = DESIGN_H; x0 = (W - DESIGN_W * s0) / 2; }
       return { s: s0, h: h0, x: x0, dw: DESIGN_W };
     }
     var sMin = Math.min(1, H / MIN_H);

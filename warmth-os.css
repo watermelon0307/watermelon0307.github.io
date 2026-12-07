@@ -89,6 +89,8 @@
 }
 #wos-layer {
   position: fixed; inset: 0; z-index: 10000; overflow: hidden;
+  /* 高度用真正看得到的範圍（不含網址列、瀏覽器底列、鍵盤）：warmth-os.js 用 visualViewport 算 --wos-app-h，沒算到就用 100dvh */
+  top: var(--wos-app-top, 0px); bottom: auto; height: 100%; height: 100dvh; height: var(--wos-app-h, 100dvh);
   background: var(--wos-desk); contain: strict; touch-action: pan-x pan-y;
   transform-origin: 50% 50%;
 }

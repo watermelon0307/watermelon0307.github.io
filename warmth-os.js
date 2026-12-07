@@ -405,8 +405,19 @@
   // ---------- 版面：手機、平板、電腦都滿版 ----------
   // 平板／電腦以前是「置中的手機比例卡片」，橫拿時只剩中間一小條；現在整個螢幕都是畫面，
   // 每個 App 自己把設計稿加寬（os/bridge.js 的 sizing()，比例照螢幕高度）。s 和 bridge.js 算法一樣。
+  // 真正看得到的高度：手機瀏覽器的 100vh／innerHeight 可能把網址列、底部工具列、鍵盤蓋住的部分也算進去，
+  // 有 visualViewport 就用它（外殼層 #wos-layer 的高度、位置也跟著它，見 warmth-os.css 的 --wos-app-h）
+  function viewH() {
+    const vv = window.visualViewport, ih = window.innerHeight || 844;
+    return vv && vv.height > 0 ? Math.min(ih, Math.round(vv.height)) : ih;
+  }
+  function syncViewH() {
+    const vv = window.visualViewport, hs = document.documentElement.style;
+    hs.setProperty("--wos-app-h", viewH() + "px");
+    hs.setProperty("--wos-app-top", (vv ? Math.max(0, Math.round(vv.offsetTop)) : 0) + "px");
+  }
   function geom() {
-    const W = window.innerWidth || 390, H = window.innerHeight || 844;
+    const W = window.innerWidth || 390, H = viewH();
     if (W < 600) return { x: 0, y: 0, w: W, h: H, s: W / 390, r: 0, tablet: false };
     const s = clamp(H / 844, Math.min(1, H / 640), 1.5);
     return { x: 0, y: 0, w: W, h: H, s, r: 0, tablet: true };
@@ -414,7 +425,7 @@
   // 電腦／平板有自己版面的畫面：視窗不再是放大的手機，而是整張桌面大的卡片
   const WIDE = new Set(["Connect"]);
   function wideGeom() {
-    const W = window.innerWidth || 390, H = window.innerHeight || 844;
+    const W = window.innerWidth || 390, H = viewH();
     const m = Math.round(clamp(Math.min(W, H) * 0.024, 12, 28));
     const w = Math.min(W - m * 2, 1240), h = H - m * 2;
     return { x: Math.round((W - w) / 2), y: Math.round((H - h) / 2), w, h, r: 26 };
@@ -434,6 +445,7 @@
 
   function layout() {
     if (!layer) return;
+    syncViewH();
     const g = geom(), st = layer.style;
     st.setProperty("--wx", g.x + "px"); st.setProperty("--wy", g.y + "px");
     st.setProperty("--ww", g.w + "px"); st.setProperty("--wh", g.h + "px");
@@ -464,6 +476,9 @@
     document.body.append(layer, pill);
     layout();
     window.addEventListener("resize", layout);
+    // 網址列收合、轉向、鍵盤彈出：visualViewport 的大小會變，但 window 的 resize 不一定會發
+    window.addEventListener("orientationchange", () => setTimeout(layout, 250));
+    if (window.visualViewport) { window.visualViewport.addEventListener("resize", layout); window.visualViewport.addEventListener("scroll", syncViewH); }
     // iPad 上兩指縮放會把整個桌面縮掉；桌面開著時擋掉
     for (const t of ["gesturestart", "gesturechange"]) document.addEventListener(t, (e) => { if (visible) e.preventDefault(); }, { passive: false });
   }
