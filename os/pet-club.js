@@ -111,7 +111,8 @@
       '</section>' +
       '<section class="sec"><h3>狀態<small id="moodline"></small></h3><div class="vitals" id="vitals"></div></section>' +
       '<section class="sec"><h3>成長方向<small>決定成熟期以後能選哪些形態</small></h3><div class="grow" id="grow"></div></section>' +
-      '<section class="sec"><h3>照顧</h3><div class="acts">' + acts.map(function (a) { return '<button type="button" class="act" data-a="' + (a[0] === 'codex' ? 'codex' : 'sheet') + '" data-v="' + a[0] + '"><i>' + ico(a[0]) + '</i>' + a[1] + '</button>'; }).join('') + '</div></section>' +
+      '<section class="sec"><h3>照顧</h3><div class="acts">' + acts.map(function (a) { return '<button type="button" class="act" data-a="' + (a[0] === 'codex' ? 'codex' : 'sheet') + '" data-v="' + a[0] + '"><i>' + ico(a[0]) + '</i>' + a[1] + '</button>'; }).join('') + '</div>' +
+      '<button type="button" class="maker-cta" data-a="maker"><i>' + ico('wear') + '</i><span><b>自訂捏人' + (p.look ? '・穿著自訂造型' : '') + '</b><small>把 ' + esc(p.nick || p.name) + ' 捏成 Q 版小人：臉、髮型、服裝，還能上傳自己畫的部件</small></span><em aria-hidden="true">›</em></button></section>' +
       '<section class="sec"><h3>今日養成<small>陪伴值只會增加，離線也不會扣</small></h3><ul class="today" id="today"></ul></section>';
   }
   function gauge(k, v) {
@@ -689,6 +690,7 @@
         if (v === 'bath') { S.care('bath', p.id); play(p.st.clean > 85 ? '梳毛' : '洗澡', 5000, p.st.clean > 85 ? '已經很乾淨了，梳梳毛就好' : '洗香香～'); break; }
         openSheet(v); break;
       case 'codex': st.tab = 'collect'; st.codexSeg = 'forms'; render(); break;
+      case 'maker': if (window.WOS && WOS.go) WOS.go('PetMaker.html'); else location.href = 'PetMaker.html'; break;   // 桌寵捏人（os/PetMaker.html）
       case 'closeSheet': closeSheet(); break;
       case 'feedMode': st.feedMode = v; $$('[data-a="feedMode"]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); break;
       case 'food': {

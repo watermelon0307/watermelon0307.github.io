@@ -352,7 +352,7 @@
     const O = OS();
     if (!enabled() || !O || !O.visible || html.classList.contains('wos-legacy') || document.hidden) return false;
     if (kbd && C().avoidKb !== false) return false;
-    if (O.current === 'Pet') return false;   // 桌寵小屋自己有大的舞台
+    if (O.current === 'Pet' || O.current === 'PetMaker') return false;   // 桌寵小屋、桌寵捏人自己有大的舞台
     if (C().homeOnly && O.current && O.current !== 'Home' && O.current !== 'Abyss') return false;
     const mp = document.getElementById('wos-music');
     if (mp && !mp.hidden) return false;
@@ -607,7 +607,7 @@
   let started = false, libs = null;
   function loadLibs() {
     if (libs) return libs;
-    const files = ['pet-rig.js', 'pet-props.js', 'pet-anims.js', 'pet-store.js'];
+    const files = ['pet-rig.js', 'pet-look.js', 'pet-props.js', 'pet-anims.js', 'pet-store.js'];   // pet-look.js：自訂捏人的畫法
     libs = files.reduce((pr, f) => pr.then(() => new Promise((res) => {
       const s = document.createElement('script'); s.src = new URL('os/' + f, document.baseURI).href;
       s.onload = () => res(); s.onerror = () => res(); document.head.appendChild(s);

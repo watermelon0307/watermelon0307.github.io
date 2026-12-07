@@ -1,0 +1,26 @@
+/* 桌寵捏人（PetMaker）的統一介面：霧 Mist（淺色預設＋夜、深夜…）（os/skin/kit.css）。
+   版面在 os/pet-maker.css；這裡只把外框（頂部、分類、面板、按鈕、底部）換成共用變數。
+   預覽舞台、選項小圖裡的小人是內容，維持原本的粉色晨霧。 */
+html.wk, html.wk body { background: var(--wk-bg0); }
+html.wk #pmroot {
+  --ink: var(--wk-ink); --ink2: var(--wk-ink-2); --ink3: var(--wk-ink-3);
+  --paper: var(--wk-surface-solid); --paper2: var(--wk-surface-2); --card: var(--wk-surface-solid); --line: var(--wk-line-2);
+  --acc: var(--wk-acc); --acc-soft: var(--wk-acc-soft); --btn: var(--wk-btn); --btn-ink: var(--wk-btn-ink);
+  --f-d: var(--wk-serif);
+  background: var(--wk-bg); color: var(--wk-ink); font-family: var(--wk-sans);
+}
+html.wk.wk-night #pmroot { --paper: var(--wk-surface); --card: var(--wk-surface); }
+html.wk #pmroot .pm-tt b { font-weight: 600; letter-spacing: .02em; }
+html.wk #pmroot .pm-ic { color: var(--wk-ink); }
+html.wk #pmroot .pm-tile canvas { background: #F6EDF1; }
+html.wk #pmroot :is(.pm-tile, .pm-layer, .pm-char) { background: var(--wk-surface); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #pmroot :is(.pm-tile, .pm-layer)[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--wk-acc); color: var(--wk-sel-ink); }
+html.wk #pmroot :is(.pm-chip, .pm-slot)[aria-pressed="true"], html.wk #pmroot .pm-slot[aria-selected="true"] { color: var(--wk-sel-ink); background: var(--wk-acc-soft); box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
+html.wk #pmroot .pm-btn { border-radius: var(--wk-btn-r, 20px); }
+html.wk #pmroot .pm-btn:not(.pri) { color: var(--wk-ink); background: var(--wk-surface); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
+html.wk #pmroot .pm-btn.pri { box-shadow: var(--wk-btn-shadow, none); }
+html.wk #pmroot .pm-foot { background: var(--wk-surface-solid); border-top-color: var(--wk-line); }
+html.wk.wk-night #pmroot .pm-foot { background: var(--wk-bg0); }
+html.wk #pmroot .pm-pnl { background: var(--wk-surface-solid); }
+html.wk #pmroot .pm-in { background: var(--wk-surface-2); color: var(--wk-ink); }
+html.wk #pmroot .pm-toast { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }

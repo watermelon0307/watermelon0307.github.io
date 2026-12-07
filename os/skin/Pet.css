@@ -120,3 +120,8 @@ html.wk #club .field input:is([type="text"], [type="date"], [type="search"]):foc
 html.wk #club .btn { border-radius: var(--wk-btn-r); }
 html.wk #club :is(.btn.pri, .evo-cta):not(:disabled) { box-shadow: var(--wk-btn-shadow); }
 html.wk #club .stage .evo-cta { border-radius: var(--wk-btn-r); }
+/* 自訂捏人的入口（os/PetMaker.html） */
+html.wk #club .maker-cta { background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); color: var(--wk-ink); }
+html.wk #club .maker-cta i { background: var(--wk-surface-2); }
+html.wk #club .maker-cta svg { stroke: var(--wk-ink); }
+html.wk #club .maker-cta small { color: var(--wk-ink-2); }

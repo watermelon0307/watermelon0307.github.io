@@ -249,7 +249,32 @@
   }
 
   // 精靈的外觀（給 PetRig / PetAnims）
-  function spec(p, form) { return { sp: p.sp, form: form || p.form, pal: p.pal || {}, mat: p.mat || null, gloss: p.gloss == null ? 0.55 : p.gloss }; }
+  function spec(p, form) { var lk = lookOf(p); return { sp: p.sp, form: form || p.form, pal: p.pal || {}, mat: p.mat || null, gloss: p.gloss == null ? 0.55 : p.gloss, look: lk }; }
+
+  // ---------------------------------------------------------------- 自訂捏人的造型槽位（os/PetMaker.html 編輯；os/pet-look.js 畫）
+  // 存在 localStorage：warmth.pet2.looks ＝ { v: 1, slots: [{ id, name, at, look }] }；精靈身上的 p.look ＝ 穿著哪一個槽位（空字串＝原本的樣子）
+  var LOOK_KEY = 'warmth.pet2.looks', MAX_SLOTS = 12, lookCache = null;
+  function looks() {
+    if (lookCache) return lookCache;
+    var d = read(LOOK_KEY);
+    if (!d || d.v !== 1 || !Array.isArray(d.slots)) d = { v: 1, slots: [] };
+    d.slots = d.slots.filter(function (x) { return x && x.id && x.look && typeof x.look === 'object'; });
+    lookCache = d; return d;
+  }
+  function saveLooks(d) {
+    var ok = write(LOOK_KEY, { v: 1, slots: (d.slots || []).slice(0, MAX_SLOTS).map(function (x) { return { id: x.id, name: x.name, at: x.at, look: x.look }; }) });
+    lookCache = null;
+    if (ok) subs.forEach(function (f) { try { f(load(), 'looks'); } catch (e) { /* 略過 */ } });
+    return ok;
+  }
+  function lookOf(p) {
+    if (!p || !p.look) return null;
+    var sl = looks().slots.filter(function (x) { return x.id === p.look; })[0];
+    if (!sl) return null;
+    if (window.PetLook && !sl._pre) { sl._pre = 1; window.PetLook.preload(sl.look); }
+    return sl.look;
+  }
+  window.addEventListener('storage', function (e) { if (e.key === LOOK_KEY || e.key === null) { lookCache = null; subs.forEach(function (f) { try { f(load(), 'storage'); } catch (er) { /* 略過 */ } }); } });
 
   window.PetStore = {
     KEY: KEY, MAX: MAX_PETS, STAGES: STAGES, SRC: SRC, SRC_ORDER: SRC_ORDER, GROW: GROW, STAT: STAT, PERS: PERS, ITEMS: ITEMS, FOODS: FOODS, WEAR: WEAR, PLATES: PLATES, EGGS: EGGS, GLOSS: GLOSS,
@@ -257,6 +282,7 @@
     lv: lv, stageOf: stageOf, nextAt: nextAt, tickStats: tickStats, left: left,
     earn: earn, care: care, options: options, canEvolve: canEvolve, evolve: evolve,
     adopt: adopt, update: update, release: release, dailyLogin: dailyLogin, spec: spec, explore: explore, settle: settle,
+    LOOK_KEY: LOOK_KEY, MAX_SLOTS: MAX_SLOTS, looks: looks, saveLooks: saveLooks, lookOf: lookOf,
     pet: function (id) { var d = load(); return d.pets.filter(function (p) { return p.id === (id || d.active); })[0] || d.pets[0] || null; },
     subscribe: function (f) { subs.push(f); return function () { subs = subs.filter(function (g) { return g !== f; }); }; }
   };

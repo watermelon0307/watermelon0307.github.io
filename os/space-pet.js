@@ -1,6 +1,7 @@
 /* WARMTH 3D SPACE · 房間裡的寵物（第三輪）
    只讀「桌寵小屋」既有的資料（PetStore）：目前那隻精靈的種族（棉花兔／夜影貓／水晶龍）、形態部件（耳朵、尾巴、翅膀、光環）、
    配色、名字、性格、四項狀態；出門探險中（away）就不在家。不寫入任何資料、不做新的養成（不是桌寵）。
+   有「自訂捏人」造型（os/PetMaker.html）時改成一張面向鏡頭的 2D 立牌（用 PetRig／PetLook 即時畫）；
    外形沿用桌寵引擎 PetRig.resolve 算出來的配色與部件，做成 3D 小公仔：整隻身體一個網格（頂點色）、眼睛一個（眨眼、睡覺閉眼）、
    會搖的尾巴與翅膀各一個、地上一片柔影——平常 3～5 個 draw call，不投影。
    同一隻寵物只在「目前這一層」：換樓層時跟過去（從門口、樓梯口走進來）。
@@ -25,12 +26,15 @@ const SP0 = {
 
 /** 載入桌寵引擎（只拿 resolve 算配色與部件；載不到就用備用配色）。 */
 function loadRig() {
-  if (window.PetRig) return Promise.resolve(window.PetRig);
-  return new Promise((res) => {
-    const s = document.createElement('script'); let done = false; const end = () => { if (!done) { done = true; res(window.PetRig || null); } };
-    s.src = new URL('./pet-rig.js', import.meta.url).href; s.onload = end; s.onerror = end; document.head.appendChild(s); setTimeout(end, 5000);
-  });
+  const one = (f, ok) => (ok() ? Promise.resolve() : new Promise((res) => {
+    const s = document.createElement('script'); let done = false; const end = () => { if (!done) { done = true; res(); } };
+    s.src = new URL('./' + f, import.meta.url).href; s.onload = end; s.onerror = end; document.head.appendChild(s); setTimeout(end, 5000);
+  }));
+  // pet-look.js：自訂捏人（有捏好的造型時改用 2D 小人立牌）
+  return one('pet-rig.js', () => !!window.PetRig).then(() => one('pet-look.js', () => !!window.PetLook)).then(() => window.PetRig || null);
 }
+/** 這隻寵物穿著的自訂造型（沒有就 null）。 */
+function lookOf(pd) { try { return window.PetStore && window.PetStore.lookOf && window.PetLook ? window.PetStore.lookOf(pd) : null; } catch (e) { return null; } }
 
 /** 讀目前那隻寵物（沒有、或出門探險中 → null）。 */
 function activePet(ctx) {
@@ -144,7 +148,7 @@ export function petUpdate(id, dt, t, night, calm) { if (PET && PET.cur === id) P
 export function petTap(id, p) { return !!(PET && PET.cur === id && PET.tap(p)); }
 /** 寵物窩：從窩裡跳出來。 */
 export function petPop(id, f) { if (PET && HOSTS[id]) { if (PET.cur !== id) PET.go(id, true); PET.pop(f); } }
-export function petInfo() { return PET ? { cur: PET.cur, mode: PET.mode, name: PET.name, pos: PET.pos(), yaw: +PET.g.rotation.y.toFixed(2) } : null; }
+export function petInfo() { return PET ? { cur: PET.cur, mode: PET.mode, name: PET.name, pos: PET.pos(), yaw: +PET.g.rotation.y.toFixed(2), look: PET.look } : null; }
 
 function createPet(ctx, T, W3D, pd, rig) {
   let R = null; try { R = rig && rig.resolve ? rig.resolve({ sp: pd.sp, form: pd.form, pal: pd.pal || {}, mat: pd.mat || null }) : null; } catch (e) { R = null; }
@@ -154,7 +158,19 @@ function createPet(ctx, T, W3D, pd, rig) {
   const g = new T.Group(); g.name = 'pet'; g.scale.setScalar(K);
   const rigG = new T.Group(); g.add(rigG);
   const mk = (geo, part, y) => { if (!geo) return null; const m = new T.Mesh(geo, petMat(T, W3D, R, part)); m.material.userData.w3dKeep = true; m.position.y = y || 0; m.userData.noPick = true; m.raycast = () => {}; rigG.add(m); return m; };
-  const core = mk(body.core, 'core'), eyes = mk(body.eyes, 'eyes', body.eyeY), tail = mk(body.tail, 'tail', 0.13), wings = mk(body.wings, 'wings', 0.3);
+  // 自訂捏人：用桌寵引擎畫成一張面向鏡頭的立牌（會眨眼、走路擺手、睡覺閉眼、開心揮手），不做 3D 網格
+  const look = rig && rig.draw ? lookOf(pd) : null;
+  let spr = null, sprG = null, sprTex = null, sprT = 0, sprFace = 1;
+  if (look) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256; sprG = cv.getContext('2d');
+    sprTex = new T.CanvasTexture(cv); sprTex.colorSpace = T.SRGBColorSpace;
+    spr = new T.Sprite(new T.SpriteMaterial({ map: sprTex, transparent: true, alphaTest: 0.08 }));
+    spr.center.set(0.5, 64 / 512); spr.scale.set(1.0, 1.0, 1); spr.userData.noPick = true; spr.raycast = () => {}; rigG.add(spr);
+    spr.material.userData.w3dKeep = true;
+    // 往哪邊走：跟鏡頭的右方比，決定小人臉朝左或朝右
+    spr.onBeforeRender = (r, sc, cam) => { const e = cam.matrixWorld.elements, d = Math.sin(S.yaw) * e[0] + Math.cos(S.yaw) * e[2]; if (Math.abs(d) > 0.25) sprFace = d >= 0 ? 1 : -1; };
+  }
+  const core = look ? null : mk(body.core, 'core'), eyes = look ? null : mk(body.eyes, 'eyes', body.eyeY), tail = look ? null : mk(body.tail, 'tail', 0.13), wings = look ? null : mk(body.wings, 'wings', 0.3);
   if (tail) tail.position.z = -0.17; if (wings) wings.position.z = -0.12;
   // 地上的柔影
   const sc = document.createElement('canvas'); sc.width = sc.height = 64; const sg = sc.getContext('2d'), gr = sg.createRadialGradient(32, 32, 0, 32, 32, 31); gr.addColorStop(0, 'rgba(20,10,30,.55)'); gr.addColorStop(1, 'rgba(20,10,30,0)'); sg.fillStyle = gr; sg.fillRect(0, 0, 64, 64);
@@ -247,7 +263,7 @@ function createPet(ctx, T, W3D, pd, rig) {
   function turn(a, dt, k) { let d = a - S.yaw; while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI; S.yaw += d * Math.min(1, dt * (k || 5)); g.rotation.y = S.yaw; }
 
   const api = {
-    g, cur: null, name, get mode() { return S.mode; },
+    g, cur: null, name, look: !!look, get mode() { return S.mode; },
     pos() { return [+g.position.x.toFixed(2), +g.position.y.toFixed(2), +g.position.z.toFixed(2)]; },
     go(id, quiet) {
       const h = HOSTS[id]; if (!h) return; H = h; api.cur = id; h.root.add(g); ball.visible = false; if (ball.parent) ball.parent.remove(ball);
@@ -324,6 +340,17 @@ function createPet(ctx, T, W3D, pd, rig) {
       if (!zOn) zz.visible = false; else { const ph = (t * 0.32) % 1; zz.visible = true; zz.position.set(0.16 + ph * 0.08, 0.56 + ph * 0.26, 0); zz.scale.setScalar(0.26 + ph * 0.06); zz.material.opacity = Math.min(1, Math.sin(ph * PI) * 1.4) * 0.95; }
       if (hearts.pts.visible) { hearts.update(dt, t, false); S.heartT -= dt; if (S.heartT <= 0) hearts.pts.visible = false; }
       shadow.material.opacity = 0.8 - Math.min(0.5, (g.position.y - gy) * 2 + hopY * 2);
+      // 立牌：一秒重畫 24 次
+      if (spr && (sprT += dt) >= 1 / 24) {
+        sprT = 0;
+        const sleep = S.mode === 'sleep', happy = S.happy > 0, sniff = S.mode === 'explore' && !S.path.length;
+        const pose = { facing: sprFace, shadow: 0, blink: S.blink < 0.12 ? 1 : 0, eyes: sleep ? 'sleep' : happy || S.mode === 'play' ? 'happy' : sniff ? 'wide' : 'open',
+          mouth: sleep ? 'flat' : happy ? 'open' : sniff ? 'o' : 'smile', mouthOpen: happy ? 0.6 : 0, blush: happy ? 1.1 : 0.6, lookX: sniff ? 0.8 : 0,
+          feet: moving && !calm ? S.phase / (PI * 2) : 0, pawL: happy ? 'rest' : moving ? 'swing' : 'rest', pawR: happy ? 'wave' : moving ? 'swing' : 'rest', tail: wag * 30, wing: flap ? t * 2 : 0 };
+        sprG.setTransform(1, 0, 0, 1, 0, 0); sprG.clearRect(0, 0, 256, 256); sprG.setTransform(0.5, 0, 0, 0.5, 0, 0);
+        try { rig.draw(sprG, { sp: pd.sp, form: pd.form, pal: pd.pal || {}, look }, pose, calm ? 0.6 : t, { noShadow: true }); } catch (e) { /* 畫壞一格就跳過 */ }
+        sprTex.needsUpdate = true;
+      }
     }
   };
   return api;
