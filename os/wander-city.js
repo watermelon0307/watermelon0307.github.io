@@ -1027,9 +1027,9 @@
     }
     function densify(pts, step) { var o = [pts[0]], i, k; for (i = 0; i + 1 < pts.length; i++) { var a = pts[i], b = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (k = 1; k <= n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; }
     /* 斜坡（踏跺簡化成一片斜面）：(x0…x1, z0) 高 ya → (x0…x1, z1) 高 yb，兩側補三角形 */
-    function pramp(x0, z0, x1, z1, ya, yb, c) {
+    function pramp(x0, z0, x1, z1, ya, yb, c, m) {
       var a = wp(x0, z0), b = wp(x1, z0), d = wp(x1, z1), e = wp(x0, z1), lo = Math.min(ya, yb);
-      M.qo([a[0], ya, a[1]], [b[0], ya, b[1]], [d[0], yb, d[1]], [e[0], yb, e[1]], c, 0, 0, 1, 1, M0, 0, 1, 0);
+      M.qo([a[0], ya, a[1]], [b[0], ya, b[1]], [d[0], yb, d[1]], [e[0], yb, e[1]], c, 0, 0, 1, 1, m || M0, 0, 1, 0);
       var o1 = wallDir((x0 + x1) / 2, (z0 + z1) / 2, -1, 0), o2 = wallDir((x0 + x1) / 2, (z0 + z1) / 2, 1, 0);
       M.qo([a[0], lo, a[1]], [e[0], lo, e[1]], [e[0], yb, e[1]], [a[0], ya, a[1]], shade(c, 0.94), 0, 0, 1, 1, M0, o1[0], 0, o1[1]); M.qo([b[0], lo, b[1]], [d[0], lo, d[1]], [d[0], yb, d[1]], [b[0], ya, b[1]], shade(c, 0.94), 0, 0, 1, 1, M0, o2[0], 0, o2[1]);
     }
@@ -2631,7 +2631,7 @@
             if (DET > 0) { var b4x = Math.cos(a4 + it.lamps * 0.5) * (e[2] + 8.6), b4z = Math.sin(a4 + it.lamps * 0.5) * (e[3] + 8.6), x5 = e[0] + b4x * Math.cos(e[4]) - b4z * Math.sin(e[4]), z5 = e[1] + b4x * Math.sin(e[4]) + b4z * Math.cos(e[4]); if (!blocked(x5, z5, 2.4)) pbox(x5 - 0.9, z5 - 0.3, x5 + 0.9, z5 + 0.3, 0.2, 0.66, { c: [132, 104, 78], noMap: true }); } }
           if (it.willow !== false) for (var a = 0; a < TAU; a += (it.gap || 0.12)) { var lx = Math.cos(a) * (e[2] + 5), lz = Math.sin(a) * (e[3] + 5), x = e[0] + lx * Math.cos(e[4]) - lz * Math.sin(e[4]), zz = e[1] + lx * Math.sin(e[4]) + lz * Math.cos(e[4]); if (blocked(x, zz, 3.2)) continue; ptree(x, zz, 7 + r() * 2, 2.6 + r() * 0.6, (it.kinds || ['willow'])[Math.floor(a * 9) % (it.kinds || ['willow']).length]); } },
         water: function (it) { var q = it.q; pquad(q[0], q[1], q[2], q[3], 0.2, it.wc && !ICE ? it.wc : WATC, WATM); keepR.push(q); if (it.rim !== false) { if (it.ax === 'x') { rimBox(q[0], q[1] - 0.3, q[2], q[1]); rimBox(q[0], q[3], q[2], q[3] + 0.3); } else { rimBox(q[0] - 0.3, q[1], q[0], q[3]); rimBox(q[2], q[1], q[2] + 0.3, q[3]); } } },
-        strip: function (it) { var wat = it.c === 'water'; pstrip(densify(it.pts, it.step || 6), it.w, wat ? WATC : colOf(it.c, C.path), wat ? WATM : it.pave ? m4(ST.pave, 0, 0, 0) : null, it.y == null ? (wat ? 0.2 : 0.19) : it.y); },
+        strip: function (it) { var wat = it.c === 'water'; pstrip(densify(it.pts, it.step || 6), it.w, wat ? WATC : colOf(it.c, C.path), wat ? WATM : it.pave ? m4(ST.pave, 0, 0, 0) : null, it.y == null ? (wat ? 0.2 : it.yg ? 0.24 : 0.19) : it.y, it.yg ? function (x, zz) { return gy(x, zz); } : undefined); },
         causeway: function (it) {   // 堤：一條高出水面的路，兩邊柳樹和桃樹交錯；人沿著它走
           pstrip(densify(it.pts, 6), it.w || 9, C.walk, m4(ST.pave, 0, 0, 0), 0.27); pstrip(densify(it.pts, 6), (it.w || 9) + 2.4, shade(C.bank, 1.02), null, 0.24);
           for (var k = 0; k + 1 < it.pts.length; k++) { var A = it.pts[k], B = it.pts[k + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L; paths.push([A[0], A[1], B[0], B[1]]);
@@ -2658,10 +2658,11 @@
         frust: function (it) { pfrust(it.at[0], it.at[1], it.a[0], it.a[1], it.y0, it.b[0], it.b[1], it.y1, optOf(it.o), it.rot); },
         beam: function (it) { pbeam(it.a[0], it.a[1], it.a[2], it.b[0], it.b[1], it.b[2], it.w || 0.4, colOf(it.c, [226, 228, 230]), it.cl ? m4(0, 0, CL[it.cl] || 0, 0) : null); },
         disc: function (it) { pdisc(it.at[0], it.at[1], it.r, it.rz || it.r, it.y == null ? 0.19 : it.y, colOf(it.c, C.plaza), it.c === 'water' ? WATM : it.pave ? m4(ST.pave, 0, 0, 0) : null, it.seg || 22); if (it.c === 'water') { var c2 = WATC; pdisc(it.at[0], it.at[1], it.r, it.rz || it.r, 0.2, c2, WATM, it.seg || 22); keepE.push([it.at[0], it.at[1], it.r, it.rz || it.r, 0]); } },
-        ramp: function (it) { var q = it.q; pramp(q[0], q[1], q[2], q[3], it.ya, it.yb, colOf(it.c, PALC.marbleTop)); },
+        ramp: function (it) { var q = it.q; pramp(q[0], q[1], q[2], q[3], it.ya, it.yb, colOf(it.c, PALC.marbleTop), it.cl ? m4(0, 0, CL[it.cl] || 0, 0) : null); },   // cl＝斜面晚上會亮（夜間照明的滑雪坡）
         map: function (it) { var q = it.q; mapBox(q[0], q[1], q[2], q[3], it.top, it.y0); },
         glow: function (it) { pglow(it.at[0], it.at[1], it.y || 3, it.c || [246, 206, 150], it.size || 4, it.cl || 6); },
         tree: function (it) { if (it.y != null) { var n0 = DBG ? DBG.trees.length : 0; htree(it.at[0], it.at[1], it.y === 'g' ? gy(it.at[0], it.at[1]) : it.y, it.h || 7, it.r || 2.5, it.kind); if (DBG && it.y !== 'g') DBG.trees.length = n0; } else ptree(it.at[0], it.at[1], it.h || 7, it.r || 2.5, it.kind); },   // y＝種在平台或屋頂上（離地的高度）
+        keep: function (it) { if (it.q) keepR.push(it.q); if (it.e) keepE.push(it.e); },   // 只登記「這裡不種樹」的範圍（q＝矩形、e＝橢圓），不產生幾何
         gate: function (it) { streetGate(it); },
         ropeway: function (it) {   // 纜車：兩條鋼索、幾個吊廂、幾根支柱（只是擺著，不會動）。a、b＝[x, y, z]；gy＝支柱腳下的地面高度（給城外的山用）
           var A = it.a, Bq = it.b, dx = Bq[0] - A[0], dz = Bq[2] - A[2], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, c = colOf(it.c, [226, 80, 62]), n = it.n || 4, k, sd;
