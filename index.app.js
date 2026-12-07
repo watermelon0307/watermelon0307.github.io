@@ -26967,6 +26967,10 @@ async function ywTtsAlign(t, A, v) {
   }
   const st2 = typeof v.stability === "number" ? v.stability : YW_EL_DEF.stability, r = await ywEl.run(() => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(v.voiceId)}/with-timestamps?output_format=mp3_44100_128`, { method: "POST", headers: { "xi-api-key": k.elevenlabsKey, "content-type": "application/json" }, body: JSON.stringify({ text: A, model_id: v.model || "eleven_multilingual_v2", ...ywElLang(v, A), voice_settings: { stability: /^eleven_v3/.test(v.model || "") ? st2 < 0.25 ? 0 : st2 < 0.75 ? 0.5 : 1 : st2, similarity_boost: typeof v.similarity === "number" ? v.similarity : YW_EL_DEF.similarity, style: typeof v.style === "number" ? v.style : YW_EL_DEF.style, speed: typeof v.rate === "number" ? Math.min(1.2, Math.max(0.7, v.rate)) : 1, use_speaker_boost: true } }) }), { pri: 2, chars: Array.from(A).length });
   if ([400, 404, 405, 422].includes(r.status)) return null;
+  if (!r.ok && k.elevenlabsKey === "warmth-official") {
+    try { globalThis.YWOfficial?.voiceFail?.(r.status); } catch {}
+    return null;
+  }
   if (!r.ok) throw new Error(`語音服務錯誤 ${r.status}: ${(await r.text()).slice(0, 200)}`);
   const j = await r.json(), al2 = j.alignment || j.normalized_alignment, o10 = { audio: String(j.audio_base64 || ""), mime: "audio/mpeg", align: al2 && Array.isArray(al2.characters) ? { chars: al2.characters, starts: al2.character_start_times_seconds, ends: al2.character_end_times_seconds } : null };
   if (!o10.audio) return null;
@@ -34966,6 +34970,10 @@ class UxA {
     } else if (t.provider === "fish" && i.fishKey && t.voiceId) a = await fetch("https://api.fish.audio/v1/tts", { method: "POST", headers: { authorization: `Bearer ${i.fishKey}`, "content-type": "application/json", model: "s1" }, body: JSON.stringify({ text: A, reference_id: t.voiceId, format: "mp3", latency: t.ywFast ? "balanced" : "normal", prosody: { speed: t.rate || 1, ...typeof t.volume === "number" ? { volume: Math.max(-10, Math.min(10, t.volume)) } : {} } }) });
     else if (t.provider === "openai" && i.openaiKey) a = await fetch(`${i.openaiBaseUrl.replace(/\/$/, "")}/audio/speech`, { method: "POST", headers: { authorization: `Bearer ${i.openaiKey}`, "content-type": "application/json" }, body: JSON.stringify({ model: i.openaiTtsModel, voice: t.voiceId || "alloy", input: A, speed: t.rate || 1, ...t.instruct && /gpt-4o|mini-tts/i.test(i.openaiTtsModel || "") ? { instructions: String(t.instruct).slice(0, 400) } : {}, response_format: "mp3" }) });
     else return null;
+    if (!a.ok && i.elevenlabsKey === "warmth-official" && t.provider === "elevenlabs") {
+      try { globalThis.YWOfficial?.voiceFail?.(a.status); } catch {}
+      return null;
+    }
     if (!a.ok) throw new Error(`語音服務錯誤 ${a.status}: ${(await a.text()).slice(0, 200)}`);
     return Dn.writeFileSync(s, Buffer.from(await a.arrayBuffer())), { file: s, mime: "audio/mpeg" };
   }

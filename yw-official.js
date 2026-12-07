@@ -74,6 +74,13 @@
     h['delete']('xi-api-key');
     return { url: BASE + '/el/' + input.slice(EL.length), init: Object.assign({}, init, { headers: h }) };
   }
+  // 官方語音失敗（虹幣不夠、沒登入、後端暫時連不上）：不要讓角色的語音默默消失，提示一次，這句改用裝置的聲音
+  var vfAt = 0;
+  function voiceFail(code) {
+    if (Date.now() - vfAt < 60000) return; vfAt = Date.now();
+    var m = code === 402 ? '虹幣不夠，這句沒有用官方語音（每句 250 虹幣），先用裝置的聲音念' : (code === 401 || code === 403) ? '要先登入餘溫帳號才能用官方語音，先用裝置的聲音念' : '官方語音暫時連不上，先用裝置的聲音念';
+    try { if (window.WarmthOS && window.WarmthOS.toast) window.WarmthOS.toast(m); } catch (e) { /* 略過 */ }
+  }
   function voiceOn() { return !!(BASE && storedToken() && state.ready && state.ready.voice); }   // 官方語音：每句扣虹幣；自己填了金鑰的人優先用自己的
   window.fetch = function (input, init) {
     var elo = elOfficial(input, init);
@@ -203,7 +210,7 @@
   })();
 
   window.YWOfficial = {
-    base: BASE, v1: BASE ? BASE + '/v1' : '', provider: PROV, is: is, status: status, voiceOn: voiceOn, quota: quota, plans: plans,
+    base: BASE, v1: BASE ? BASE + '/v1' : '', provider: PROV, is: is, status: status, voiceOn: voiceOn, voiceFail: voiceFail, quota: quota, plans: plans,
     order: function (kind, sku, channel, mobile) { return api('/order', { body: { kind: kind, sku: sku, channel: channel || '', mobile: !!mobile } }); },
     claim: function (code, payer) { return api('/order/claim', { body: { code: code, payer: payer || '' } }); },
     check: function (code) { return api('/order/check', { body: { code: code } }); },
