@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小劇場</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Theater"></script>
+<link rel="stylesheet" href="theater.css?v=20261207a">
+</head>
+<body>
+<div id="throot" data-wos-root>
+  <header class="th-top">
+    <button type="button" class="th-ic" data-t="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="th-tt"><b id="thtitle">小劇場</b><small id="thsub">番外短篇</small></div>
+    <button type="button" class="th-ic" data-t="side" id="thside" aria-label="我的作品"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h10.5L19 8v11.5H5zM15 4.5V8h4M8 12h8M8 15.5h5"/></svg></button>
+  </header>
+  <main id="thview" class="th-view"></main>
+  <div id="thbusy" class="th-busy" hidden>
+    <div class="th-busy-card" role="status" aria-live="polite">
+      <i class="th-spin" aria-hidden="true"></i>
+      <b id="thbusyt">正在寫…</b>
+      <p id="thbusyp">長一點的番外要等一兩分鐘。</p>
+    </div>
+  </div>
+  <div id="thsheet" class="th-sheetwrap" hidden></div>
+  <div id="thtoast" class="th-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="rating.js"></script>
+<script src="theater.js?v=20261207a"></script>
+</body>
+</html>

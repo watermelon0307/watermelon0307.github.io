@@ -21658,7 +21658,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
       let E;
       try {
         E = await this.complete(A.maxTokens, { stream: true, messages: a, ...r.length ? { tools: r } : {}, ...ywPx(this.ywExtra, ywQ?.off ? "chat" : A.purpose, this), .../*ywOfficialV1*/
-        globalThis.YWOfficial && globalThis.YWOfficial.is(this.baseUrl) ? { warmth: { p: A.purpose || "", k: A.mock?.kind || "", id: A.ywWid || "" } } : {} }, ywAC.signal, ywQ);
+        globalThis.YWOfficial && globalThis.YWOfficial.is(this.baseUrl) ? { warmth: { p: A.purpose || "", k: A.ywK || A.mock?.kind || "", id: A.ywWid || "", ...A.ywLen ? { len: A.ywLen } : {} } } : {} }, ywAC.signal, ywQ);
       } catch (ywE) {
         if (ywSg?.removeEventListener("abort", ywAb), ywAC.signal.aborted) return ywD.ab = 1, g;
         throw ywE;
@@ -38983,7 +38983,7 @@ function zUA(e) {
     const E = await c.req.json().catch(() => null) ?? {}, ywMs = Number(E.timeoutMs) > 0 ? Math.min(3e5, Math.max(1e4, Number(E.timeoutMs))) : 0, ywAc = ywMs ? new AbortController() : null, ywTm = ywAc ? (c.req.raw?.signal?.addEventListener?.("abort", () => ywAc.abort(), { once: true }), setTimeout(() => ywAc.abort(), ywMs)) : 0, ywLate = (ywP) => c.json({ error: `等了 ${Math.round(ywMs / 1e3)} 秒，模型還沒寫完。`, why: "timeout", ...ywP && String(ywP).trim() ? { partial: String(ywP) } : {} }, 504);
     let ywFin = null;
     try {
-      const r10 = await A.llm.get().stream({ purpose: "task", fast: E.fast === true, priority: E.priority !== "low", signal: ywAc?.signal, maxTokens: Math.min(E.long === true ? 6e3 : 2e3, Math.max(200, Number(E.maxTokens) || 900)), system: ywKinSys(A, String(E.system ?? "").slice(0, 8e3), String(E.prompt ?? "")), messages: [{ role: "user", content: String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }], mock: { kind: "persona", topic: String(E.prompt ?? "").slice(0, 60) } }, void 0, { onFinish: (f) => {
+      const ywLn = /^(detailed|immersive|story|novel)$/.test(String(E.len || "")) ? String(E.len) : "", r10 = await A.llm.get().stream({ purpose: "task", ...ywLn ? { ywK: "chat", ywLen: ywLn } : {}, fast: E.fast === true, priority: E.priority !== "low", signal: ywAc?.signal, maxTokens: Math.min(E.long === true ? 6e3 : 2e3, Math.max(200, Number(E.maxTokens) || 900)), system: ywKinSys(A, String(E.system ?? "").slice(0, 8e3), String(E.prompt ?? "")), messages: [{ role: "user", content: String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }], mock: { kind: "persona", topic: String(E.prompt ?? "").slice(0, 60) } }, void 0, { onFinish: (f) => {
         ywFin = f;
       } }), ywTx = String(r10 ?? "");
       if (ywAc?.signal.aborted && !ywFin?.reason) return ywLate(ywTx);
@@ -38995,6 +38995,11 @@ function zUA(e) {
     } finally {
       ywTm && clearTimeout(ywTm);
     }
+  }), /* 小劇場（os/Theater.html）寫番外前問一次分級：只用 App 既有的判斷（ywToneOk、ywMinorOn），不另開後門。
+     上面的 /api/ai/design 帶 len（detailed／immersive／story／novel）＝照聊天長度計價：用餘溫官方時算一則一對一聊天（warmth.k＝chat），虹幣照那個長度收，字數上限也照那個長度給 */
+  i.get("/api/theater/gate", (c) => {
+    const ywU = ot(A.db), ywMn = ywMinorOn(A), ywIds = String(c.req.query("ids") ?? "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 6);
+    return c.json({ minor: ywMn, adult: ywU.adult === true, user: { name: String(ywU.nickname || ywU.name || "").slice(0, 20), gender: String(ywU.gender || "").slice(0, 10), about: String(ywU.about || "").slice(0, 200) }, chars: ywIds.map((id) => { const ch = zA(A.db, id); return ch ? { id: ch.id, romance: !ywMn && ywToneOk(A, ch), kin: !!ywKinOn(ch) } : null; }).filter(Boolean) });
   }), i.post("/api/user/generate", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {};
     try {
