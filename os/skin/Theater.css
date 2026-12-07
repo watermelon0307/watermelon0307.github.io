@@ -1,0 +1,23 @@
+/* 小劇場（Theater）的統一介面：霧 Mist（淺色預設＋夜、深夜…）（os/skin/kit.css）。
+   版面在 os/theater.css；這裡只把顏色、字、按鈕、卡片、輸入換成共用變數。 */
+html.wk #throot {
+  --bg: var(--wk-bg); --ink: var(--wk-ink); --sub: var(--wk-ink-2); --dim: var(--wk-ink-3); --line: var(--wk-line-2);
+  --card: var(--wk-card); --card2: var(--wk-surface-2); --solid: var(--wk-surface-solid); --well: var(--wk-well); --inset: var(--wk-inset);
+  --btn: var(--wk-btn); --btn-ink: var(--wk-btn-ink); --btn-sh: var(--wk-btn-shadow); --btn-r: var(--wk-btn-r);
+  --acc: var(--wk-acc); --acc-soft: var(--wk-acc-soft); --sel: var(--wk-sel-ink); --bad: var(--wk-bad);
+  --edge: var(--wk-edge); --shadow: var(--wk-shadow); --r: var(--wk-r); --paper: var(--wk-surface-solid);
+  --serif: var(--wk-serif); --sans: var(--wk-sans);
+  --ease: var(--wk-ease); --sheet-ease: var(--wk-ease-sheet);
+  background: var(--wk-bg); color: var(--wk-ink); font-family: var(--wk-sans);
+}
+html.wk.wk-night #throot { --paper: var(--wk-surface); }
+html.wk #throot .th-top { background: linear-gradient(180deg, var(--wk-bg1) 55%, transparent); }
+html.wk.wk-night #throot .th-top { background: linear-gradient(180deg, var(--wk-bg0) 55%, transparent); }
+html.wk #throot .th-ic { color: var(--wk-ink); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); }
+html.wk #throot :is(.th-go, .th-acts) { background: linear-gradient(0deg, var(--wk-bg0, var(--wk-bg1)) 62%, transparent); }
+html.wk #throot :is(.th-chip, .th-type, .th-len) { background: var(--wk-surface); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #throot :is(.th-chip, .th-type, .th-len)[aria-pressed="true"] { background: var(--wk-acc-soft); box-shadow: inset 0 0 0 1.5px var(--wk-acc); color: var(--wk-sel-ink); }
+html.wk #throot .th-ghost { color: var(--wk-ink); background: var(--wk-surface); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
+html.wk #throot .th-ghost.danger { color: var(--wk-bad); }
+html.wk #throot .th-busy, html.wk #throot .th-scrim { background: var(--wk-scrim); }
+html.wk #throot .th-toast { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }

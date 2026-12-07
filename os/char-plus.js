@@ -58,6 +58,8 @@
           chatSet: function () { if (inst.__chatSettings) inst.__chatSettings(who); },
           toGroup: function () { if (!ch) return; try { sessionStorage.setItem('warmth.group.new', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Group.html'); },
           memory: function () { inst.setState({ prof: false }); if (inst.__openMemory) inst.__openMemory(who); else if (ch) { try { sessionStorage.setItem('warmth.memory.char', ch.id); } catch (er) { /* 略過 */ } W.go('Memory.html'); } },
+          // 小劇場：帶這位角色過去寫一篇番外（os/theater.js 讀 sessionStorage「warmth.theater.char」）
+          theater: function () { if (!ch) return; try { sessionStorage.setItem('warmth.theater.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Theater.html'); },
           chatSub: inst.__chatSub ? inst.__chatSub(who) : 'TA 用哪個模型、回覆風格、記得多少對話',
           charSet: function () { if (!ch) return; inst.setState({ prof: false }); openCharSet(ch.id); },
           charSub: ch && (ch.kind === 'custom' || ch.kind === 'memorial') ? '改名字、頭像、人設、說話方式' : '看設定、複製成自己的角色'
