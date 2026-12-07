@@ -12647,6 +12647,10 @@ CREATE TABLE IF NOT EXISTS pay_drafts (
   id TEXT PRIMARY KEY, at INTEGER NOT NULL, amount REAL NOT NULL, dir TEXT NOT NULL DEFAULT 'out', cat TEXT NOT NULL, title TEXT NOT NULL, char_id TEXT, msg_id TEXT,
   status TEXT NOT NULL DEFAULT 'pending'
 );
+CREATE TABLE IF NOT EXISTS pay_gpk (
+  id TEXT PRIMARY KEY, conv_id TEXT NOT NULL, mode TEXT NOT NULL, total REAL NOT NULL, cnt INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', cover TEXT NOT NULL DEFAULT '',
+  shares TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'open', msg_id TEXT, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS pay_char (
   char_id TEXT PRIMARY KEY, job TEXT NOT NULL DEFAULT '', income REAL NOT NULL DEFAULT 0, card4 TEXT NOT NULL DEFAULT '', month TEXT NOT NULL DEFAULT '',
   extra REAL NOT NULL DEFAULT 0, extra_month TEXT NOT NULL DEFAULT ''
@@ -33788,6 +33792,7 @@ const ywPay = {
 function ypMonth(e, t) { const d = t ? new Date(t) : e.now(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
 function ypDay(e, t) { const d = t ? new Date(t) : e.now(); return `${ypMonth(e, d.getTime())}-${String(d.getDate()).padStart(2, "0")}`; }
 function ypR(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+function ypImg(v) { return typeof v == "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 4e5 ? v : ""; }
 function ypCat(c) { const s = String(c ?? "").trim().slice(0, 12); return s || "其他"; }
 function ypGuess(kind, note) {
   const k = `${kind} ${note ?? ""}`;
@@ -33906,11 +33911,122 @@ function ypSweep(e) {
     const ch = zA(e.db, p.char_id);
     ch && ypSys(e, Rt(e, p.char_id).id, `${ch.name}的${p.kind === "redpacket" ? "紅包" : "轉帳"}超過 24 小時未領取，已退回`, { icon: p.kind === "redpacket" ? "rp" : "tf" });
   }
+  ypGSweep(e), ypFixedSweep(e);
   const pf = e.db.getSetting("pay:profile", null);
   if (pf && pf.income && pf.income.kind === "salary" && Number(pf.income.amount) > 0) {
     const m = ypMonth(e), last = e.db.getSetting("pay:salary:last", m), day = Math.min(28, Math.max(1, Number(pf.income.day) || 1));
     last !== m && e.now().getDate() >= day && (e.db.setSetting("pay:salary:last", m), dr(e, Math.min(1e7, Number(pf.income.amount)), "pay_salary", { cat: "收入" }));
   }
+}
+// 固定支出（房租、訂閱、薪水以外的固定收入）：每月到日子自動記一筆；剛新增時如果這個月的日子已經過了，從下個月開始，不補記。餘額不夠就跳過這個月並標記。
+function ypFixedList(e) { return (e.db.getSetting("pay:fixed", []) || []).filter((f) => f && f.id); }
+function ypFixedSweep(e) {
+  const fx = ypFixedList(e); if (!fx.length) return;
+  const m = ypMonth(e), today = e.now().getDate(); let dirty = false;
+  for (const f of fx) {
+    if (!f.on || f.last === m || today < f.day) continue;
+    f.last = m, dirty = true;
+    if (f.dir === "in") dr(e, f.amount, "pay_fixed", { title: f.title, cat: f.cat || "收入", memo: "固定收入", src: "auto" });
+    else if (f.amount <= mi(e)) dr(e, -f.amount, "pay_fixed", { title: f.title, cat: f.cat, memo: "固定支出", src: "auto" });
+    else f.skipped = m;
+  }
+  dirty && e.db.setSetting("pay:fixed", fx);
+}
+// 群組紅包：你從錢包發出去，群裡的角色過幾秒到幾分鐘陸續領；沒人領的部分 24 小時後退回。拼手氣（二倍均值法）、平均、指定成員三種。
+function ypSplit(mode, cents, n, rnd) {
+  const out = []; let R = cents;
+  for (let i = 0; i < n; i++) {
+    const left = n - i;
+    if (left === 1) { out.push(R); break; }
+    let a;
+    if (mode === "random") { const max = Math.max(1, Math.floor(R / left * 2) - 1); a = Math.min(1 + Math.floor(rnd() * max), R - (left - 1)); } else a = Math.floor(R / left);
+    out.push(a), R -= a;
+  }
+  return out;
+}
+function ypGEligible(e, conv) { return (conv.members ?? []).map((id) => zA(e.db, id)).filter((c) => c && ywRelOf(e, c).group); }
+function ypGMsg(e, g, mut) {
+  const m = g.msg_id && e.db.get("SELECT content, meta FROM messages WHERE id = ?", g.msg_id);
+  if (!m) return;
+  const meta = st(m.meta, {}); meta.action = mut({ ...meta.action ?? {} }), pa(e, g.msg_id, m.content, meta);
+}
+function ypGSweep(e) {
+  const now = e.now().getTime();
+  for (const g of e.db.all("SELECT * FROM pay_gpk WHERE status = 'open' LIMIT 20")) {
+    const sh = st(g.shares, []); let dirty = false;
+    for (const s of sh) {
+      if (s.at || !s.cid || s.claimAt > now) continue;
+      const ch = zA(e.db, s.cid);
+      if (!ch || !ywRelOf(e, ch).group) continue;
+      s.at = now, dirty = true, e.db.run("UPDATE characters SET wallet = wallet + ? WHERE id = ?", s.cents / 100, s.cid);
+      e.db.run("INSERT INTO wallet_tx(id, character_id, direction, kind, amount, note, created_at) VALUES(?,?,?,?,?,?,?)", Ze("tx_"), s.cid, "to_char", "redpacket", s.cents / 100, "群紅包", now);
+      ypSys(e, g.conv_id, `${ch.name}領取了你的紅包 ${ypR(s.cents / 100)} 元`, { icon: "rp" });
+      ypGMsg(e, g, (a) => ({ ...a, claimed: (a.claimed ?? 0) + 1, claims: [...a.claims ?? [], { cid: s.cid, name: ch.name, amount: ypR(s.cents / 100), at: now }] }));
+    }
+    const all = sh.length && sh.every((s) => s.at);
+    if (all || g.expires_at <= now) {
+      const left = sh.filter((s) => !s.at).reduce((n, s) => n + s.cents, 0);
+      e.db.run("UPDATE pay_gpk SET shares = ?, status = ? WHERE id = ?", JSON.stringify(sh), all ? "done" : "expired", g.id);
+      if (left > 0) dr(e, left / 100, "pay_gpacket_back", { ref: g.id, note: "群紅包退回", cat: "人情" });
+      ypGMsg(e, g, (a) => ({ ...a, status: all ? "done" : "expired", left: ypR(left / 100) }));
+      all ? g.mode === "random" && sh.length > 1 && (() => { const b = sh.reduce((x, y) => y.cents > x.cents ? y : x), ch = zA(e.db, b.cid); ch && ypSys(e, g.conv_id, `${ch.name}手氣最佳，搶到 ${ypR(b.cents / 100)} 元`, { icon: "rp" }); })() : ypSys(e, g.conv_id, `你的紅包有 ${sh.filter((s) => !s.at).length} 份沒人領，${ypR(left / 100)} 元已退回錢包`, { icon: "rp" });
+    } else dirty && e.db.run("UPDATE pay_gpk SET shares = ? WHERE id = ?", JSON.stringify(sh), g.id);
+  }
+}
+function ypGSend(e, o) {
+  const conv = Xn(e.db, String(o.convId ?? ""));
+  if (!conv || conv.type !== "group") return { error: "只能在群組裡發群紅包" };
+  const mode = ["random", "equal", "target"].includes(o.mode) ? o.mode : "random", el = ypGEligible(e, conv), total = ypR(o.total), cents = Math.round(total * 100);
+  if (!el.length) return { error: "群組裡沒有可以領紅包的成員（拉黑、限制群組的角色領不到）" };
+  let targets = [];
+  if (mode === "target") {
+    targets = (Array.isArray(o.targets) ? o.targets : []).map(String).filter((id) => el.some((c) => c.id === id)).slice(0, 20);
+    if (!targets.length) return { error: "先選一位要領紅包的成員" };
+  }
+  const n = mode === "target" ? targets.length : Math.max(1, Math.min(20, Math.round(Number(o.count) || el.length)));
+  if (!(total > 0) || total > 1e6) return { error: "金額要大於 0，最多 1,000,000" };
+  if (cents < n) return { error: `每個人至少 0.01 元，${n} 份最少要 ${ypR(n / 100)} 元` };
+  if (total > mi(e)) return { error: "錢包餘額不夠" };
+  const rnd = Math.random, parts = ypSplit(mode === "random" ? "random" : "equal", cents, n, rnd), now = e.now().getTime();
+  const pool = mode === "target" ? targets : el.map((c) => c.id).sort(() => rnd() - 0.5), id = Ze("gpk_");
+  const shares = parts.map((c, i) => ({ cents: c, cid: pool[i] ?? null, claimAt: now + 4e3 + Math.floor(rnd() * 6e4) + (rnd() < 0.15 ? Math.floor(rnd() * 12e5) : 0) }));
+  const note = String(o.note ?? "").trim().slice(0, 40) || "恭喜發財，大吉大利", cover = /^[a-z0-9_]{1,16}$/.test(String(o.cover ?? "")) ? String(o.cover) : "red";
+  dr(e, -total, "pay_gpacket", { ref: id, note: conv.title ?? "群組", cat: "人情" });
+  const msg = Et(e, { conversationId: conv.id, sender: "user", kind: "action", content: `群紅包 ${total} 元｜${note}`, meta: { action: { type: "gpacket", packetId: id, mode, total, count: n, note, cover, status: "open", claimed: 0, claims: [], targets: targets.map((t) => zA(e.db, t)?.name ?? "TA") } } });
+  e.db.run("INSERT INTO pay_gpk(id, conv_id, mode, total, cnt, note, cover, shares, status, msg_id, created_at, expires_at) VALUES(?,?,?,?,?,?,?,?,'open',?,?,?)", id, conv.id, mode, total, n, note, cover, JSON.stringify(shares), msg.id, now, now + ywPay.PKT_MS);
+  return { ok: true, id, count: n, balance: mi(e) };
+}
+// 週／月／年統計：每個時段的收入、支出、分類占比、最大筆；副卡消費另外算（不扣你自己的錢）
+function ypStats(e, range, anchor) {
+  const now = e.now(), b = /^\d{4}-\d{2}-\d{2}$/.test(anchor ?? "") ? new Date(anchor + "T00:00:00") : new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  range = ["week", "month", "year"].includes(range) ? range : "month";
+  const span = (d) => {
+    if (range === "year") return [new Date(d.getFullYear(), 0, 1), new Date(d.getFullYear() + 1, 0, 1), 12];
+    if (range === "month") { const t0 = new Date(d.getFullYear(), d.getMonth(), 1), t1 = new Date(d.getFullYear(), d.getMonth() + 1, 1); return [t0, t1, Math.round((t1 - t0) / 864e5)]; }
+    const t0 = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7); return [t0, new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + 7), 7];
+  };
+  const [t0, t1, n] = span(b), pb = range === "year" ? new Date(b.getFullYear() - 1, 0, 1) : range === "month" ? new Date(b.getFullYear(), b.getMonth() - 1, 1) : new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - 7), [p0, p1] = span(pb);
+  const sum = (a, z) => { let i = 0, o = 0; for (const r of e.db.all("SELECT amount FROM pay_tx WHERE at >= ? AND at < ? AND src != 'card' AND kind != 'pay_init'", a, z)) r.amount > 0 ? i += r.amount : o -= r.amount; return { income: ypR(i), expense: ypR(o) }; };
+  const income = Array(n).fill(0), expense = Array(n).fill(0), by = {}, big = []; let card = 0, inc = 0, out = 0;
+  for (const r of e.db.all("SELECT * FROM pay_tx WHERE at >= ? AND at < ? AND kind != 'pay_init' ORDER BY at", t0.getTime(), t1.getTime())) {
+    if (r.src === "card") { card -= r.amount; continue; }
+    const d = new Date(r.at), ix = range === "year" ? d.getMonth() : range === "month" ? d.getDate() - 1 : Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - t0) / 864e5);
+    if (ix < 0 || ix >= n) continue;
+    r.amount > 0 ? (income[ix] += r.amount, inc += r.amount) : (expense[ix] -= r.amount, out -= r.amount, by[r.cat] = (by[r.cat] ?? 0) - r.amount, big.push({ title: r.title, cat: r.cat, amount: ypR(-r.amount), at: Number(r.at) }));
+  }
+  const catList = Object.entries(by).sort((x, y) => y[1] - x[1]).map(([cat, v]) => ({ cat, amount: ypR(v), pct: out ? Math.round(v / out * 100) : 0 }));
+  const days = range === "year" ? Math.max(1, Math.min(365, Math.round((Math.min(now, t1) - t0) / 864e5))) : range === "month" ? Math.max(1, Math.min(n, Math.ceil((Math.min(now, t1) - t0) / 864e5))) : 7;
+  return { range, from: t0.getTime(), to: t1.getTime(), n, income: income.map(ypR), expense: expense.map(ypR), total: { income: ypR(inc), expense: ypR(out), net: ypR(inc - out) }, cardSpend: ypR(card), byCat: catList.slice(0, 8), top: big.sort((x, y) => y.amount - x.amount).slice(0, 5), prev: sum(p0.getTime(), p1.getTime()), avgDaily: ypR(out / days), prevFrom: p0.getTime() };
+}
+// 生活帳單：依你的月收入，在本機算出這個月常見的幾張帳單（房租、水電、網路、手機、訂閱…），變成「待確認」的記帳建議。一個月一次，不用 AI。
+function ypGenBills(e, force) {
+  const m = ypMonth(e); if (!force && e.db.getSetting("pay:gen:month", "") === m) return { error: "這個月已經產生過帳單了" };
+  const pf = ypProfile(e), inc = Math.max(8e3, Number(pf.income?.amount) || 3e4), rnd = eM(`${m}:bills:${inc}`), r = (a, b) => Math.round((a + (b - a) * rnd()) / 10) * 10;
+  const fixed = new Set(ypFixedList(e).map((f) => f.title)), now = e.now().getTime();
+  const list = [["房租", Math.round(inc * (0.18 + 0.1 * rnd()) / 100) * 100, "居家"], ["水費", r(150, 420), "居家"], ["電費", r(380, 1500), "居家"], ["網路費", r(499, 899), "居家"], ["手機費", r(299, 999), "居家"], ["影音訂閱", r(149, 390), "娛樂"], ["通勤", r(300, 1200), "交通"], ["日用品", r(300, 1500), "購物"]].filter((x) => !fixed.has(x[0]));
+  const pick = list.sort(() => rnd() - 0.5).slice(0, 4 + Math.floor(rnd() * 3));
+  for (const [title, amount, cat] of pick) e.db.run("INSERT INTO pay_drafts(id, at, amount, dir, cat, title, char_id, msg_id, status) VALUES(?,?,?,'out',?,?,NULL,NULL,'pending')", Ze("draft_"), now, amount, cat, `${m.slice(5)} 月${title}`);
+  return e.db.setSetting("pay:gen:month", m), { ok: true, n: pick.length };
 }
 // 模擬金融市場：虛構基金、教學示範數據；每日價格是固定種子的隨機漫步（同一天大家看到一樣的數字）。初始模擬資金免費，和錢包、虹幣都不相通。
 const ywPayF = [
@@ -33954,7 +34070,8 @@ function ypTrade(e, o) {
   return e.db.setSetting("pay:market", mk), ypMarket(e);
 }
 function ypTxOut(e, r, names) {
-  return { id: r.id, at: Number(r.at), amount: Number(r.amount), kind: r.kind, title: r.title, cat: r.cat, note: r.note, src: r.src, charId: r.char_id, charName: r.char_id ? names(r.char_id) : null, cardId: r.card_id };
+  const mt = st(r.meta, {});
+  return { id: r.id, at: Number(r.at), amount: Number(r.amount), kind: r.kind, title: r.title, cat: r.cat, note: r.note, src: r.src, charId: r.char_id, charName: r.char_id ? names(r.char_id) : null, cardId: r.card_id, ...mt.img ? { img: mt.img } : {}, ...mt.refunded ? { refunded: true } : {} };
 }
 function ypView(e) {
   ypSweep(e);
@@ -33973,7 +34090,7 @@ function ypView(e) {
     cards: e.db.all("SELECT * FROM pay_cards WHERE status NOT IN ('returned','revoked') ORDER BY created_at DESC").map((r) => ypCardRow(e, r)),
     drafts: e.db.all("SELECT * FROM pay_drafts WHERE status = 'pending' ORDER BY at DESC LIMIT 20").map((r) => ({ id: r.id, at: Number(r.at), amount: Number(r.amount), dir: r.dir, cat: r.cat, title: r.title, charId: r.char_id, charName: r.char_id ? names(r.char_id) : null })),
     packets: e.db.all("SELECT * FROM pay_packets WHERE status = 'pending' ORDER BY created_at DESC").map((p) => ({ id: p.id, charId: p.char_id, charName: names(p.char_id), kind: p.kind, amount: Number(p.amount), note: p.note, expiresAt: Number(p.expires_at) })),
-    chars, cats: [...ywPay.CATS, ...(e.db.getSetting("pay:cats", []) || [])], types: ywPay.TYPES
+    chars, cats: [...ywPay.CATS, ...(e.db.getSetting("pay:cats", []) || [])], types: ywPay.TYPES, fixed: ypFixedList(e), billsDone: e.db.getSetting("pay:gen:month", "") === m
   };
 }
 function ypDraftMsg(e, d, status) {
@@ -34043,12 +34160,44 @@ function ypTools(e, A, t) {
       e.db.run("INSERT INTO pay_drafts(id, at, amount, dir, cat, title, char_id, msg_id, status) VALUES(?,?,?,?,?,?,?,?,'pending')", id, now, v, dir, cat, title, A.id, msg.id);
       return { content: "已產生記帳單，等對方確認", chip: "幫你記了一筆帳" };
     } },
+    { name: "wallet_claim_packet", description: "對方剛發了紅包給你，你決定收下時用這個（比在文字最後加標記更確定）。只有對方的紅包還沒處理時才能用。", schema: { type: "object", properties: {} }, run: async () => {
+      const r = e.db.getSetting(Ef(A.id), null);
+      if (!r || r.reply) return { content: "現在沒有等你處理的紅包", isError: true };
+      return e.db.setSetting(Ef(A.id), { ...r, reply: { decision: "accept" } }), { content: "已收下紅包", chip: "收下了紅包" };
+    } },
+    { name: "wallet_return_packet", description: "對方剛發了紅包給你，你決定退回時用這個（太貴重、還沒那麼熟、或在吵架時）。只有對方的紅包還沒處理時才能用。", schema: { type: "object", properties: {} }, run: async () => {
+      const r = e.db.getSetting(Ef(A.id), null);
+      if (!r || r.reply) return { content: "現在沒有等你處理的紅包", isError: true };
+      return e.db.setSetting(Ef(A.id), { ...r, reply: { decision: "return" } }), { content: "已退回紅包", chip: "退回了紅包" };
+    } },
+    { name: "wallet_pay_order", description: "幫對方代付一筆帳（請客、買單、幫忙付外送）。從你自己的帳戶扣，金額不能超過你的餘額，也不能太誇張（單筆最多約你月收入的三分之一）。想請客時用這個，不要只在文字裡說「我付好了」。", schema: { type: "object", properties: { title: { type: "string", description: "買了什麼" }, amount: { type: "number" } }, required: ["title", "amount"] }, run: async (n) => {
+      const p = ypChar(e, A.id), v = Math.round(Number(n.amount) || 0), cap = Math.max(300, Math.round(Number(p.income) / 3)), title = String(n.title ?? "").trim().slice(0, 24) || "這筆帳";
+      if (!(v > 0)) return { content: "金額不對", isError: true };
+      if (v > p.balance) return { content: "你的帳戶餘額不夠", isError: true, chip: "代付沒成功：餘額不夠" };
+      if (v > cap) return { content: `單筆太多了，你的職業大約只能代付 ${money(cap)} 以內`, isError: true };
+      const now = e.now().getTime();
+      e.db.run("UPDATE characters SET wallet = wallet - ? WHERE id = ?", v, A.id), e.db.run("INSERT INTO wallet_tx(id, character_id, direction, kind, amount, note, created_at) VALUES(?,?,?,?,?,?,?)", Ze("tx_"), A.id, "spend", "order", v, title, now);
+      return ypSys(e, conv.id, `${A.name}幫你付了「${title}」${money(v)}`, { icon: "tf" }), { content: `已代付 ${money(v)}，帳戶剩 ${money(p.balance - v)}`, chip: `幫你付了 ${v} 元` };
+    } },
+    { name: "wallet_refund_order", description: "把對方最近用你的副卡付掉的一筆消費退回去（買錯了、你心軟了、道歉時）。錢會回到你的帳戶，副卡額度也恢復。title 可以不填（退最近一筆）。", schema: { type: "object", properties: { title: { type: "string", description: "消費的名稱，可以不填" } } }, run: async (n) => {
+      const q = String(n.title ?? "").trim(), rows = e.db.all("SELECT * FROM pay_tx WHERE src = 'card' AND char_id = ? AND amount < 0 AND at > ? ORDER BY at DESC LIMIT 20", A.id, e.now().getTime() - 6048e5);
+      const r = rows.find((x) => !st(x.meta, {}).refunded && (!q || x.title.includes(q)));
+      if (!r) return { content: "最近一週沒有可以退的副卡消費", isError: true };
+      const v = -Number(r.amount), now = e.now().getTime(), cd = r.card_id && e.db.get("SELECT * FROM pay_cards WHERE id = ?", r.card_id);
+      e.db.tx(() => {
+        cd && cd.type !== "gift" && e.db.run("UPDATE characters SET wallet = wallet + ? WHERE id = ?", v, A.id);
+        cd && e.db.run("UPDATE pay_cards SET used = MAX(0, used - ?), updated_at = ? WHERE id = ?", v, now, cd.id);
+        e.db.run("UPDATE pay_tx SET meta = ? WHERE id = ?", JSON.stringify({ ...st(r.meta, {}), refunded: true }), r.id);
+        e.db.run("INSERT INTO pay_tx(id, at, amount, kind, title, cat, note, char_id, card_id, src, meta) VALUES(?,?,?,?,?,?,?,?,?,'card','{}')", Ze("ptx_"), now, v, "pay_refund", `退款：${r.title}`.slice(0, 40), r.cat, `${A.name}退回`, A.id, r.card_id ?? null);
+      });
+      return ypSys(e, conv.id, `${A.name}退回了你用副卡付的「${r.title}」${money(v)}`, { icon: "tf" }), { content: `已退回 ${money(v)}`, chip: `退了你 ${v} 元` };
+    } },
     { name: "wallet_get_budget", description: "看對方這個月的收支總額（只有總數，看不到明細）。", schema: { type: "object", properties: {} }, run: async () => {
       const v = ypView(e);
       return { content: `對方這個月收入 ${money(v.month.income)}、支出 ${money(v.month.expense)}，錢包餘額 ${money(v.balance)}。`, chip: "看了你這個月的收支" };
     } }
   ];
-  const FREE = ["wallet_get_balance", "wallet_suggest_bill", "wallet_add_expense", "wallet_add_income", "wallet_get_transactions", "wallet_revoke_card"];
+  const FREE = ["wallet_get_balance", "wallet_suggest_bill", "wallet_add_expense", "wallet_add_income", "wallet_get_transactions", "wallet_revoke_card", "wallet_claim_packet", "wallet_return_packet", "wallet_refund_order"];
   return rich ? ALL : ALL.filter((x) => FREE.includes(x.name));
 }
 
@@ -39312,17 +39461,40 @@ function zUA(e) {
     const E = await c.req.json().catch(() => null) ?? {}, v = ypR(E.amount), out = E.dir !== "in";
     if (!(v > 0) || v > 1e8) return c.json({ error: "金額要大於 0" }, 400);
     if (out && v > mi(A)) return c.json({ error: "錢包餘額不夠" }, 400);
-    return dr(A, out ? -v : v, "pay_manual", { title: String(E.title ?? "").trim() || (out ? "支出" : "收入"), cat: E.cat, memo: E.note, src: "manual" }), c.json(ypView(A));
+    const img = ypImg(E.img);
+    if (E.img && !img) return c.json({ error: "圖片太大或格式不對（只收 300KB 以內的圖片）" }, 400);
+    dr(A, out ? -v : v, "pay_manual", { title: String(E.title ?? "").trim() || (out ? "支出" : "收入"), cat: E.cat, memo: E.note, src: "manual" });
+    if (img) { const row = A.db.get("SELECT id FROM pay_tx ORDER BY rowid DESC LIMIT 1"); row && A.db.run("UPDATE pay_tx SET meta = ? WHERE id = ?", JSON.stringify({ img }), row.id); }
+    return c.json(ypView(A));
   }), i.put("/api/pay/tx/:id", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, r = A.db.get("SELECT * FROM pay_tx WHERE id = ?", c.req.param("id"));
     if (!r) return c.json({ error: "找不到這筆帳" }, 404);
-    return A.db.run("UPDATE pay_tx SET title = ?, cat = ?, note = ? WHERE id = ?", String(E.title ?? r.title).slice(0, 40), ypCat(E.cat ?? r.cat), String(E.note ?? r.note).slice(0, 200), r.id), c.json(ypView(A));
+    const mt = st(r.meta, {});
+    if ("img" in E) { const im = ypImg(E.img); if (E.img && !im) return c.json({ error: "圖片太大或格式不對（只收 300KB 以內的圖片）" }, 400); im ? mt.img = im : delete mt.img; }
+    return A.db.run("UPDATE pay_tx SET title = ?, cat = ?, note = ?, meta = ? WHERE id = ?", String(E.title ?? r.title).slice(0, 40), ypCat(E.cat ?? r.cat), String(E.note ?? r.note).slice(0, 200), JSON.stringify(mt), r.id), c.json(ypView(A));
   }), i.delete("/api/pay/tx/:id", (c) => {
     const r = A.db.get("SELECT * FROM pay_tx WHERE id = ?", c.req.param("id"));
     if (!r) return c.json({ error: "找不到這筆帳" }, 404);
     if (r.src !== "manual") return c.json({ error: "只有自己記的帳可以刪；聊天、紅包、副卡的紀錄會保留" }, 400);
     if (r.amount > 0 && mi(A) < r.amount) return c.json({ error: "餘額不夠，刪掉這筆收入會變成負數" }, 400);
     return dr(A, -r.amount, "pay_undo", { nolog: true }), A.db.run("DELETE FROM pay_tx WHERE id = ?", r.id), c.json(ypView(A));
+  }), i.get("/api/pay/stats", (c) => c.json(ypStats(A, c.req.query("range"), c.req.query("at")))), i.post("/api/pay/fixed", async (c) => {
+    // 固定支出／固定收入：每月到日子自動記一筆
+    const E = await c.req.json().catch(() => null) ?? {}, l = ypFixedList(A), v = ypR(E.amount), title = String(E.title ?? "").trim().slice(0, 20);
+    if (!title || !(v > 0) || v > 1e8) return c.json({ error: "名稱和金額都要填（金額大於 0）" }, 400);
+    const day = Math.max(1, Math.min(28, Math.round(Number(E.day) || 1))), old = E.id ? l.find((f) => f.id === E.id) : null;
+    if (!old && l.length >= 20) return c.json({ error: "最多 20 筆固定收支" }, 400);
+    const f = { id: old?.id ?? Ze("fx_"), title, amount: v, cat: ypCat(E.cat ?? (E.dir === "in" ? "收入" : ypGuess("", title))), day, dir: E.dir === "in" ? "in" : "out", on: E.on !== false, last: old && old.day === day ? old.last : A.now().getDate() >= day ? ypMonth(A) : "" };
+    return A.db.setSetting("pay:fixed", old ? l.map((x) => x.id === old.id ? f : x) : [...l, f]), c.json(ypView(A));
+  }), i.delete("/api/pay/fixed/:id", (c) => (A.db.setSetting("pay:fixed", ypFixedList(A).filter((f) => f.id !== c.req.param("id"))), c.json(ypView(A)))), i.post("/api/pay/gen-bills", async (c) => {
+    const r = ypGenBills(A, false);
+    return r.error ? c.json(r, 409) : c.json({ ...r, ...ypView(A) });
+  }), i.post("/api/pay/group-packet", async (c) => {
+    const r = ypGSend(A, await c.req.json().catch(() => null) ?? {});
+    return r.error ? c.json(r, 400) : (A.bus.publish({ type: "refresh", scope: "wallet" }), c.json(r));
+  }), i.get("/api/pay/group-packet/:id", (c) => {
+    const g = A.db.get("SELECT * FROM pay_gpk WHERE id = ?", c.req.param("id"));
+    return g ? c.json({ id: g.id, mode: g.mode, total: Number(g.total), count: g.cnt, status: g.status, note: g.note, shares: st(g.shares, []).map((s) => ({ name: s.cid ? zA(A.db, s.cid)?.name ?? "TA" : "（沒人領）", amount: ypR(s.cents / 100), done: !!s.at })), expiresAt: Number(g.expires_at) }) : c.json({ error: "找不到這個紅包" }, 404);
   }), i.post("/api/pay/cats", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, n = ypCat(E.name), l = A.db.getSetting("pay:cats", []) || [];
     return !ywPay.CATS.includes(n) && !l.includes(n) && l.length < 12 && A.db.setSetting("pay:cats", [...l, n]), c.json(ypView(A));

@@ -8,7 +8,7 @@
   var W = window.WOS;
   var root = document.getElementById('pyroot'), view = document.getElementById('pyview'), wrap = document.getElementById('pysheet'), toastEl = document.getElementById('pytoast');
   if (!W || !root) return;
-  var S = { tab: 'wallet', d: null, mk: null, sub: '', month: '', mtx: null, err: '' };
+  var S = { tab: 'wallet', d: null, mk: null, sub: '', month: '', mtx: null, err: '', rng: 'month', off: 0, st: null, billImg: '' };
   try { var t0 = sessionStorage.getItem('warmth.pay.tab'); if (t0) { S.tab = t0; sessionStorage.removeItem('warmth.pay.tab'); } } catch (e) { /* 略過 */ }
   if (/#(cards|assets|me|ledger)/.test(location.hash)) { var h = location.hash.slice(1); if (h === 'ledger') S.sub = 'ledger'; else S.tab = h; }
 
@@ -88,7 +88,7 @@
     var h = S.sub === 'ledger' ? ledgerHtml() : S.tab === 'cards' ? cardsHtml() : S.tab === 'assets' ? assetsHtml() : S.tab === 'me' ? meHtml() : walletHtml();
     view.innerHTML = '<div class="py-enter">' + h + '</div>';
     if (S.tab === 'assets' && !S.sub && !S.mk) loadMarket();
-    if (S.sub === 'ledger' && !S.mtx) loadMonth();
+    if (S.sub === 'ledger' && S.rng === 'month' && !S.mtx) loadMonth();
   }
   function head(t) { return '<div class="py-h1"><b>' + esc(t) + '</b><span class="py-who"><i aria-hidden="true"></i>' + esc(idName()) + '</span></div>'; }
 
@@ -127,7 +127,7 @@
     return h;
   }
   function txRow(t) {
-    var c = catColor(t.cat), sub = (t.src === 'card' ? (t.note || '副卡支付') : t.cat) + '・' + when(t.at);
+    var c = catColor(t.cat), sub = (t.src === 'card' ? (t.note || '副卡支付') : t.cat) + '・' + when(t.at) + (t.img ? '・附單據' : '') + (t.refunded ? '・已退款' : '');
     return '<button type="button" class="py-tx" data-a="tx" data-id="' + esc(t.id) + '"><span class="ic" style="background:' + c + '22;color:' + c + '">' + esc(Array.from(t.cat)[0]) + '</span><span class="tx"><b>' + esc(t.title) + '</b><small>' + esc(sub) + '</small></span><em class="' + (t.amount > 0 ? 'in' : '') + '">' + esc(money(t.amount, true)) + '</em></button>';
   }
 
@@ -180,7 +180,8 @@
       row('profile', '身分錢包', (p.holder || idName()) + '・' + (p.job || '未設定職業') + '・' + p.currency) +
       row('income', '收入來源', inc.kind === 'none' ? '沒有固定收入' : inc.kind === 'irregular' ? '不定期收入（自己記帳）' : '每月 ' + inc.day + ' 日薪資 ' + money(inc.amount)) +
       row('workshop', '銀行卡美化工坊', (FACES[p.face && p.face.preset] || FACES.minimal).n + (p.face && (p.face.img || p.face.c1) ? '・自訂' : '')) +
-      row('ledger', '記帳', '日曆、分類統計、手動記帳') + '</div>';
+      row('ledger', '記帳', '週、月、年統計、日曆、單據照片') +
+      row('fixed', '固定收支', ((d.fixed || []).length ? (d.fixed || []).length + ' 筆' : '房租、訂閱、零用錢每月自動記') ) + '</div>';
     h += '<section class="py-sec"><div class="py-sh"><b>角色的經濟</b><small>可自訂</small></div><div class="py-list">' +
       (d.chars.length ? d.chars.map(function (c) { return '<button type="button" class="py-row" data-a="charecon" data-id="' + esc(c.id) + '">' + avatar(c) + '<span class="tx"><b>' + esc(c.name) + '</b><small>' + esc(c.job) + '・月收入 ' + esc(c.income ? money(c.income) : '浮動／沒有') + '</small></span>' + svg(IC.chev) + '</button>'; }).join('') : '<p class="py-empty">還沒有角色</p>') +
       '</div><p class="py-note">角色會照自己的職業和收入過日子：紅包、轉帳、副卡的錢都從 TA 自己的帳戶出，不會憑空變出來。以上收入是遊戲平衡用的示範數值，不是現實薪資資料。</p></section>';
@@ -195,6 +196,8 @@
   function ledgerHtml() {
     var m = curMonth(), ym = m.split('-').map(Number), tx = S.mtx;
     var h = '<div class="py-h1"><b>Ledger.</b><button type="button" class="py-who" data-a="unsub">返回錢包</button></div>';
+    h += '<div class="py-seg" role="group" aria-label="統計範圍" style="margin-top:10px">' + [['week', '週'], ['month', '月'], ['year', '年']].map(function (r) { return '<button type="button" data-a="rng" data-v="' + r[0] + '" aria-pressed="' + (S.rng === r[0]) + '">' + r[1] + '</button>'; }).join('') + '</div>';
+    if (S.rng !== 'month') return h + statsHtml();
     h += '<div class="py-mnav"><button type="button" data-a="mon" data-v="-1" aria-label="上個月">' + svg(IC.l) + '</button><b>' + ym[0] + ' 年 ' + ym[1] + ' 月</b><button type="button" data-a="mon" data-v="1" aria-label="下個月">' + svg(IC.r) + '</button></div>';
     if (!tx) return h + '<p class="py-load">讀取中…</p>';
     var inc = 0, out = 0, by = {}, day = {};
@@ -216,7 +219,7 @@
       h += '<span class="d' + (isT ? ' today' : '') + '"><b>' + dd + '</b>' + (day[dd] ? '<em>' + Math.round(day[dd]) + '</em>' : '') + '</span>';
     }
     h += '</div></div></section>';
-    h += '<section class="py-sec"><div class="py-sh"><b>明細</b><button type="button" data-a="bill">＋ 記一筆</button></div>';
+    h += '<section class="py-sec"><div class="py-sh"><b>明細</b><span><button type="button" data-a="fixed">固定收支</button> <button type="button" data-a="gen">生活帳單</button> <button type="button" data-a="bill">＋ 記一筆</button></span></div>';
     if (!tx.length) h += '<div class="py-box py-empty">這個月還沒有紀錄</div>';
     else {
       var groups = [], cur = null;
@@ -226,6 +229,64 @@
     h += '</section>';
     return h;
   }
+
+  // ---------- 週／年統計 ----------
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function stAnchor() { var d = new Date(); if (S.rng === 'week') d.setDate(d.getDate() - 7 * S.off); else d = new Date(d.getFullYear() - S.off, 0, 1); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function loadStats() { var k = S.rng + ':' + S.off; api('/api/pay/stats?range=' + S.rng + '&at=' + stAnchor()).then(function (r) { if (S.rng + ':' + S.off === k) { S.st = r; if (S.sub === 'ledger') render(); } }).catch(fail); }
+  function pct(a, b) { if (!b) return a ? '新增' : '持平'; var v = Math.round((a - b) / b * 100); return v === 0 ? '持平' : (v > 0 ? '多 ' : '少 ') + Math.abs(v) + '%'; }
+  function statsHtml() {
+    var st = S.st, wk = S.rng === 'week';
+    var title = wk ? (function () { var a = new Date(st ? st.from : Date.now()), b = new Date((st ? st.to : Date.now()) - 864e5); return (a.getMonth() + 1) + '/' + a.getDate() + ' – ' + (b.getMonth() + 1) + '/' + b.getDate(); })() : (st ? new Date(st.from).getFullYear() : new Date().getFullYear()) + ' 年';
+    var h = '<div class="py-mnav" style="margin-top:12px"><button type="button" data-a="off" data-v="1" aria-label="上一期">' + svg(IC.l) + '</button><b>' + esc(title) + (S.off === 0 ? '（這' + (wk ? '週' : '年') + '）' : '') + '</b><button type="button" data-a="off" data-v="-1" aria-label="下一期"' + (S.off === 0 ? ' disabled style="opacity:.3"' : '') + '>' + svg(IC.r) + '</button></div>';
+    if (!st || st.range !== S.rng) return h + '<p class="py-load">讀取中…</p>';
+    var t = st.total, max = 0, i;
+    for (i = 0; i < st.n; i++) max = Math.max(max, st.expense[i], st.income[i]);
+    h += '<div class="py-box" style="margin-top:12px"><div class="py-mon"><div class="in"><small>收入</small><b>' + esc(money(t.income, true)) + '</b></div><div class="out"><small>支出</small><b>' + esc(money(-t.expense, true)) + '</b></div></div>' +
+      '<p class="py-note" style="margin:8px 0 0">結餘 ' + esc(money(t.net, true)) + '・支出比上一' + (wk ? '週' : '年') + pct(t.expense, st.prev.expense) + '・平均每天 ' + esc(money(st.avgDaily)) + (st.cardSpend ? '・副卡消費 ' + esc(money(st.cardSpend)) + '（不算你的支出）' : '') + '</p>';
+    h += '<div class="py-chart" role="img" aria-label="' + (wk ? '每天' : '每月') + '收支長條圖" style="--n:' + st.n + '">';
+    for (i = 0; i < st.n; i++) h += '<div class="b"><span class="o" style="height:' + (max ? (st.expense[i] / max * 100).toFixed(1) : 0) + '%"></span><span class="i" style="height:' + (max ? (st.income[i] / max * 100).toFixed(1) : 0) + '%"></span><em>' + (wk ? '一二三四五六日'.charAt(i) : i + 1) + '</em></div>';
+    h += '</div><p class="py-note" style="margin:6px 0 0;text-align:center"><i class="py-dot o"></i>支出　<i class="py-dot i"></i>收入</p></div>';
+    if (st.byCat.length) h += '<section class="py-sec"><div class="py-sh"><b>花在哪裡</b></div><div class="py-box">' + st.byCat.map(function (c) { return '<div class="py-cbar"><span>' + esc(c.cat) + '</span><span class="tr"><i style="width:' + (c.amount / st.byCat[0].amount * 100).toFixed(1) + '%;background:' + catColor(c.cat) + '"></i></span><span>' + esc(money(c.amount)) + ' ' + c.pct + '%</span></div>'; }).join('') + '</div></section>';
+    if (st.top.length) h += '<section class="py-sec"><div class="py-sh"><b>最大的幾筆</b></div><div class="py-box" style="padding:2px 16px">' + st.top.map(function (x) { return '<div class="py-tx" style="cursor:default"><span class="ic" style="background:' + catColor(x.cat) + '22;color:' + catColor(x.cat) + '">' + esc(Array.from(x.cat)[0]) + '</span><span class="tx"><b>' + esc(x.title) + '</b><small>' + esc(x.cat + '・' + when(x.at)) + '</small></span><em>' + esc(money(-x.amount)) + '</em></div>'; }).join('') + '</div></section>';
+    else h += '<div class="py-box py-empty" style="margin-top:12px">這' + (wk ? '週' : '年') + '還沒有支出</div>';
+    return h;
+  }
+
+  // ---------- 固定收支、生活帳單 ----------
+  function fixedSheet() {
+    var l = S.d.fixed || [];
+    var el = sheet('<h3>固定收支</h3><p class="sub">每月到日子自動記一筆（餘額不夠的月份會跳過）。新增時如果這個月的日子已經過了，從下個月開始。</p>' +
+      (l.length ? '<div class="py-list" style="margin-top:10px">' + l.map(function (f) { return '<button type="button" class="py-row" data-s="edit" data-v="' + esc(f.id) + '"><span class="tx"><b>' + esc(f.title) + (f.on ? '' : '（已停用）') + '</b><small>每月 ' + f.day + ' 日・' + (f.dir === 'in' ? '收入' : '支出') + ' ' + esc(money(f.amount)) + (f.skipped ? '・' + f.skipped + ' 餘額不足已跳過' : '') + '</small></span>' + svg(IC.chev) + '</button>'; }).join('') + '</div>' : '<p class="py-empty">還沒有固定收支。房租、訂閱、零用錢都可以放這裡。</p>') +
+      '<div class="py-sacts"><button type="button" data-s="x">關閉</button><button type="button" class="go" data-s="new">＋ 新增</button></div>', function (k, b) {
+      if (k === 'x') close();
+      else if (k === 'new') fixedEdit(null);
+      else if (k === 'edit') fixedEdit((S.d.fixed || []).filter(function (f) { return f.id === b.getAttribute('data-v'); })[0]);
+    });
+  }
+  function fixedEdit(f) {
+    f = f || { title: '', amount: '', day: 1, dir: 'out', on: true }; var dir = f.dir;
+    var el = sheet('<h3>' + (f.id ? '編輯固定收支' : '新增固定收支') + '</h3><div class="py-seg" style="margin-top:12px" role="group"><button type="button" data-s="dir" data-v="out" aria-pressed="' + (dir === 'out') + '">每月支出</button><button type="button" data-s="dir" data-v="in" aria-pressed="' + (dir === 'in') + '">每月收入</button></div>' +
+      '<label class="py-fld"><span>名稱</span><input class="py-in" data-in="title" maxlength="20" value="' + esc(f.title) + '" placeholder="例如：房租、影音訂閱"></label>' + amtField(f.amount) +
+      '<label class="py-fld"><span>每月幾號（1–28）</span><input class="py-in" type="number" min="1" max="28" data-in="day" value="' + esc(f.day) + '"></label>' +
+      '<div class="py-sacts">' + (f.id ? '<button type="button" data-s="del" style="color:var(--out)">刪除</button>' : '<button type="button" data-s="x">取消</button>') + '<button type="button" class="go" data-s="ok">儲存</button></div>', function (k, b) {
+      if (k === 'x') fixedSheet();
+      else if (k === 'dir') { dir = b.getAttribute('data-v'); Array.prototype.forEach.call(el.querySelectorAll('[data-s="dir"]'), function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }
+      else if (k === 'del') { if (!confirm('刪掉「' + f.title + '」？已經記過的帳不會動。')) return; apply(api('/api/pay/fixed/' + encodeURIComponent(f.id), undefined, 'DELETE')).then(function () { toast('刪掉了'); fixedSheet(); }).catch(fail); }
+      else if (k === 'ok') { var a = +val(el, 'amt'); if (!(a > 0) || !val(el, 'title').trim()) { toast('名稱和金額都要填'); return; } b.disabled = true; apply(api('/api/pay/fixed', { id: f.id, title: val(el, 'title'), amount: a, day: +val(el, 'day') || 1, dir: dir, on: f.on !== false })).then(function () { toast('存好了'); fixedSheet(); }).catch(function (e) { b.disabled = false; fail(e); }); }
+    });
+  }
+  function genBills(btn) {
+    if (btn) btn.disabled = true;
+    apply(api('/api/pay/gen-bills', {})).then(function (r) { toast('整理了 ' + ((r && r.n) || 0) + ' 張待確認的帳單，到錢包首頁確認'); S.sub = ''; S.tab = 'wallet'; render(); }).catch(function (e) { if (btn) btn.disabled = false; fail(e); });
+  }
+  // 單據照片：縮到長邊 800px、JPEG，300KB 以內才收
+  function shrinkImg(file, cb) {
+    var r = new FileReader();
+    r.onload = function () { var im = new Image(); im.onload = function () { var sc = Math.min(1, 800 / Math.max(im.width, im.height)), w = Math.round(im.width * sc), h = Math.round(im.height * sc), cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(im, 0, 0, w, h); var q = 0.78, u = cv.toDataURL('image/jpeg', q); while (u.length > 3.6e5 && q > 0.3) { q -= 0.12; u = cv.toDataURL('image/jpeg', q); } if (u.length > 3.9e5) { toast('這張圖太大了，換一張小一點的'); return; } cb(u); }; im.onerror = function () { toast('讀不到這張圖'); }; im.src = r.result; };
+    r.readAsDataURL(file);
+  }
+  function imgField(img) { return '<div class="py-fld"><span>單據照片（可以不加）</span><div class="py-img">' + (img ? '<img src="' + esc(img) + '" alt="單據照片"><button type="button" data-s="imgdel" class="py-link">移除</button>' : '<label class="py-link" tabindex="0">選一張照片<input type="file" accept="image/*" data-in="file" hidden></label>') + '</div></div>'; }
 
   // ---------- 面板 ----------
   function close() { wrap.hidden = true; wrap.innerHTML = ''; wrap.onclick = null; }
@@ -255,18 +316,21 @@
     var el = sheet('<h3>記一筆帳</h3><div class="py-seg" style="margin-top:12px" role="group"><button type="button" data-s="dir" data-v="out" aria-pressed="' + (dir === 'out') + '">支出</button><button type="button" data-s="dir" data-v="in" aria-pressed="' + (dir === 'in') + '">收入</button></div>' +
       amtField() + '<label class="py-fld"><span>用途</span><input class="py-in" data-in="title" maxlength="30" placeholder="' + (dir === 'out' ? '例如：便利商店早餐' : '例如：兼職收入') + '"></label>' +
       '<div class="py-fld"><span>分類</span>' + catChips(dir === 'out' ? '餐飲' : '收入', dir === 'in') + '</div>' +
-      '<label class="py-fld"><span>備註（可以不填）</span><input class="py-in" data-in="note" maxlength="100"></label>' +
+      '<label class="py-fld"><span>備註（可以不填）</span><input class="py-in" data-in="note" maxlength="100"></label>' + imgField(S.billImg) +
       '<div class="py-sacts"><button type="button" data-s="x">取消</button><button type="button" class="go" data-s="ok">記下</button></div>', function (k, b) {
-      if (k === 'x') close();
+      if (k === 'x') { S.billImg = ''; close(); }
+      else if (k === 'imgdel') { S.billImg = ''; billSheet(dir); }
       else if (k === 'dir') billSheet(b.getAttribute('data-v'));
       else if (k === 'cat') pickChip(el, b);
       else if (k === 'newcat') newCat(el, function () { billSheet(dir); });
       else if (k === 'ok') {
         var a = +val(el, 'amt'); if (!(a > 0)) { toast('先填金額'); return; }
         b.disabled = true;
-        apply(api('/api/pay/tx', { amount: a, dir: dir, title: val(el, 'title'), cat: chipVal(el), note: val(el, 'note') })).then(function () { close(); S.mtx = null; toast('記下了'); if (S.sub === 'ledger') loadMonth(); }).catch(function (e) { b.disabled = false; fail(e); });
+        apply(api('/api/pay/tx', { amount: a, dir: dir, title: val(el, 'title'), cat: chipVal(el), note: val(el, 'note'), img: S.billImg || undefined })).then(function () { S.billImg = ''; close(); S.mtx = null; toast('記下了'); if (S.sub === 'ledger') loadMonth(); }).catch(function (e) { b.disabled = false; fail(e); });
       }
     });
+    var fi = el.querySelector('[data-in="file"]');
+    if (fi) fi.addEventListener('change', function (ev) { var file = ev.target.files && ev.target.files[0]; if (file) shrinkImg(file, function (u) { S.billImg = u; billSheet(dir); }); });
   }
   function sendSheet(kind, cid) {
     var rp = kind === 'rp', chars = S.d.chars;
@@ -315,15 +379,18 @@
     var el = sheet('<h3>' + esc(t.title) + '</h3><p class="sub">' + esc(new Date(t.at).toLocaleString('zh-TW')) + (t.charName ? '・' + esc(t.charName) : '') + '</p>' +
       '<div class="py-big" style="text-align:center;margin:10px 0;color:' + (t.amount > 0 ? 'var(--in)' : 'var(--ink)') + '">' + esc(money(t.amount, true)) + '</div>' +
       '<label class="py-fld"><span>名稱</span><input class="py-in" data-in="title" maxlength="40" value="' + esc(t.title) + '"></label>' +
-      '<div class="py-fld"><span>分類</span>' + catChips(t.cat, t.amount > 0) + '</div><label class="py-fld"><span>備註</span><input class="py-in" data-in="note" maxlength="100" value="' + esc(t.note || '') + '"></label>' +
+      '<div class="py-fld"><span>分類</span>' + catChips(t.cat, t.amount > 0) + '</div><label class="py-fld"><span>備註</span><input class="py-in" data-in="note" maxlength="100" value="' + esc(t.note || '') + '"></label>' + imgField(t.img) +
       (t.src === 'card' ? '<p class="py-note">用' + esc(t.charName || '角色') + '的副卡付的，錢從 TA 的帳戶扣。</p>' : !man ? '<p class="py-note">聊天、紅包、外賣、新霓市自動記的帳不能刪，可以改名稱和分類。</p>' : '') +
       '<div class="py-sacts">' + (man ? '<button type="button" data-s="del" style="color:var(--out)">刪除</button>' : '<button type="button" data-s="x">關閉</button>') + '<button type="button" class="go" data-s="ok">儲存</button></div>', function (k, b) {
       if (k === 'x') close();
+      else if (k === 'imgdel') apply(api('/api/pay/tx/' + encodeURIComponent(id), { img: '' }, 'PUT')).then(function () { S.mtx = null; toast('移除了單據'); if (S.sub === 'ledger') loadMonth(); close(); }).catch(fail);
       else if (k === 'cat') pickChip(el, b);
       else if (k === 'newcat') newCat(el, function () { txSheet(id); });
       else if (k === 'ok') apply(api('/api/pay/tx/' + encodeURIComponent(id), { title: val(el, 'title'), cat: chipVal(el), note: val(el, 'note') }, 'PUT')).then(function () { close(); S.mtx = null; toast('改好了'); }).catch(fail);
       else if (k === 'del') { if (!confirm('刪掉這筆帳？金額會退回錢包餘額。')) return; apply(api('/api/pay/tx/' + encodeURIComponent(id), undefined, 'DELETE')).then(function () { close(); S.mtx = null; toast('刪掉了'); }).catch(fail); }
     });
+    var fi = el.querySelector('[data-in="file"]');
+    if (fi) fi.addEventListener('change', function (ev) { var file = ev.target.files && ev.target.files[0]; if (file) shrinkImg(file, function (u) { apply(api('/api/pay/tx/' + encodeURIComponent(id), { img: u }, 'PUT')).then(function () { S.mtx = null; toast('附上單據了'); if (S.sub === 'ledger') loadMonth(); txSheet(id); }).catch(fail); }); });
   }
   function cardSheet(id) {
     var c = S.d.cards.filter(function (x) { return x.id === id; })[0]; if (!c) return;
@@ -426,8 +493,12 @@
     else if (!S.d) return;
     else if (a === 'bill') billSheet('out');
     else if (a === 'send') sendSheet(v);
-    else if (a === 'ledger') { S.sub = 'ledger'; S.mtx = null; render(); view.scrollTop = 0; }
+    else if (a === 'ledger') { S.sub = 'ledger'; S.mtx = null; if (S.rng !== 'month') { S.st = null; loadStats(); } render(); view.scrollTop = 0; }
     else if (a === 'unsub') { S.sub = ''; render(); }
+    else if (a === 'rng') { S.rng = v; S.off = 0; S.st = null; if (v === 'month') S.mtx = null; render(); if (v !== 'month') loadStats(); }
+    else if (a === 'off') { S.off = Math.max(0, S.off + (+v)); S.st = null; render(); loadStats(); }
+    else if (a === 'fixed') fixedSheet();
+    else if (a === 'gen') genBills(b);
     else if (a === 'mon') { var p = curMonth().split('-').map(Number), d = new Date(p[0], p[1] - 1 + (+v), 1); S.month = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); S.mtx = null; render(); }
     else if (a === 'claim') { b.disabled = true; api('/api/pay/packets/claim', { id: id }).then(function (r) { toast('已存入錢包 ' + money(r.amount)); return load(); }).catch(function (er) { fail(er); load(); }); }
     else if (a === 'draft') apply(api('/api/pay/drafts/' + encodeURIComponent(id) + '/' + v, {})).then(function () { toast(v === 'ok' ? '記下了' : '忽略了'); }).catch(fail);
