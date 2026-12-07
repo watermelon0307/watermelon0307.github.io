@@ -3186,7 +3186,8 @@
     commercial: [{ axis: 'z', at: 440, from: -140, to: 420 }, { axis: 'x', at: 140, from: 440, to: 580 }, { axis: 'z', at: 20, from: -700, to: 560 }, { axis: 'x', at: 280, from: -400, to: 300 }, { axis: 'x', at: -700, from: -260, to: 300 }, { axis: 'z', at: 160, from: -140, to: 560 }, { axis: 'x', at: 420, from: -260, to: 300 }],
     admin: [['中區', '城、榮、電視塔、大須', 200, ['名古屋城', '電視塔', '玻璃大屋頂', '大須觀音', '大須商店街']], ['中村區', '車站', 80, ['車站的雙圓塔']], ['熱田區', '熱田神宮', 80, ['熱田神宮']], ['東區', '', 40, []], ['千種區', '', 40, []], ['港區', '', 30, []]],
     note: '這一版是壓縮還原：北邊是城，中間是榮和電視塔，西邊是車站，南邊是大須和熱田神宮。港邊、樂高樂園、磁浮鐵道館都沒有建。價錢是虛擬貨幣，不是日圓。',
-    rects: [[-700, -260, -140, 300, 'center'], [-140, -400, 560, 300, 'sakariba'], [-140, 300, 420, 580, 'sakariba']],
+    rects: [[-560, -540, -420, -400, 'machi'], [-700, -260, -140, 300, 'center'], [-140, -400, 560, 300, 'sakariba'], [-140, 300, 420, 580, 'sakariba']],
+    gates: [{ t: 'torii', at: [-132, 440], ax: 'x', w: 9.6, h: 7, c: [206, 70, 52] }, { t: 'torii', at: [412, 440], ax: 'x', w: 9.6, h: 7, c: [206, 70, 52] }],
     plan: { views: ['nagoyajo', 'tvtower', 'atsuta', 'osukannon', 'meieki'], rainViews: ['cafe_kissa', 'tea'], firstView: 'nagoyajo', night: ['tvtower', 'osu', 'dessert'], lunch: 'noodle', dinner: 'snack', skyline: 'tvtower' },
     home: { look: [0, 0, -100], pos: [-600, 1700, 2400], fov: 30 }, metro: [{ id: 'H', name: '東山線', color: '#E0B050', stops: ['m_meieki', 'm_fushimi', 'm_sakae'] }, { id: 'M', name: '名城線', color: '#B08AD0', stops: ['m_shiyakusho', 'm_sakae', 'm_kamimaezu', 'm_jingu'] }],
     zones: [
@@ -3226,6 +3227,63 @@
     { id: 'meieki', n: '車站的雙圓塔', k: 'deck', zone: 'meieki', h: [10, 22], c: 80, look: 'tvtower', tags: ['view', 'shop'], desc: '車站上面立著兩根圓柱形的玻璃高樓。' },
     { id: 'osu', n: '大須商店街', k: 'street', lp: [140, 440], street: [[-130, 440], [410, 440]], tags: ['walk', 'shop', 'local'], desc: '有拱廊的商店街，古著、扭蛋、小吃什麼都有。' }
   ], jpMetro([['m_meieki', '名古屋站', -700, 20], ['m_fushimi', '伏見站', -280, 20], ['m_sakae', '榮站', 280, 20], ['m_shiyakusho', '市役所站', 140, -540], ['m_kamimaezu', '上前津站', 280, 440], ['m_jingu', '神宮西站', -140, 720]]));
+
+  /* ── 名古屋補細（12/07）：科學館的大銀球、紅磚陶瓷工廠與煙囪、港邊（水族館、橘色的觀測船、摩天輪）、大名庭園、榮的樓面摩天輪；城、電視塔、大須、熱田、車站加細 ── */
+  (function () {
+    var jo = zoneOf(nagoya, 'nagoyajo').scene, hi = zoneOf(nagoya, 'hisaya').scene, os2 = zoneOf(nagoya, 'osukannon').scene, at = zoneOf(nagoya, 'atsuta').scene, me = zoneOf(nagoya, 'meieki').scene, k, x, chim = [];
+    // 城：二之丸的小池和亭子、大石頭、城牆裡的松樹
+    jo.items.push({ t: 'lake', e: [30, -700, 28, 18, 0], kinds: ['pine', 'momiji'], gap: 0.3 }, { t: 'pav', at: [66, -690], r: 3.2, n: 4, rc: [86, 90, 96] }, { t: 'rock', at: [-150, -640], r: 2.6, h: 2.6, n: 1 }, { t: 'row', a: [-350, -880], b: [-350, -620], kind: 'pine', gap: 16, h: 8, r: 2.6 }, { t: 'row', a: [90, -880], b: [90, -740], kind: 'pine', gap: 16, h: 8, r: 2.6 },
+      { t: 'hall', q: [-300, -760, -270, -740], o: { h: 4.6, gab: true, c: [176, 150, 110], rc: [86, 90, 96], noPlq: true } }, { t: 'row', a: [-132, -604], b: [-132, -660], lantern: 1, gap: 14 });
+    // 電視塔：腳下的長水池、冬天的燈飾
+    hi.items.push({ t: 'water', q: [200, -276, 224, -176], rim: true }, { t: 'lmglow', at: [212, -226], r: 10, y: 0.8, n: 6, size: 2.4, c: [200, 230, 255] });
+    for (x = -380; x <= 140; x += 15) hi.items.push({ t: 'glow', at: [250, x], y: 4.4, size: 5, c: [255, 214, 140], season: 'winter' });
+    // 大須觀音：廣場上的大招財貓
+    os2.items.push({ t: 'box', q: [98, 404, 104, 410], y1: 0.9, o: { c: [150, 146, 138], noMap: true } }, { t: 'lathe', at: [101, 407], prof: [[1.5, 0.9], [2.0, 2.2], [1.7, 3.6], [1.1, 4.2]], seg: 12, o: { c: [246, 244, 238] }, keep: false }, { t: 'lathe', at: [101, 407], prof: [[1.1, 4.0], [1.7, 4.8], [1.6, 5.8], [0.6, 6.5], [0.05, 6.6]], seg: 12, o: { c: [246, 244, 238] }, keep: false },
+      { t: 'lathe', at: [101, 407], prof: [[1.75, 3.7], [1.75, 4.1]], seg: 12, o: { c: [206, 60, 50] }, keep: false }, { t: 'lathe', at: [100, 407], prof: [[0.5, 6.2], [0.05, 7.1]], seg: 4, o: { c: [246, 244, 238] }, keep: false }, { t: 'lathe', at: [102, 407], prof: [[0.5, 6.2], [0.05, 7.1]], seg: 4, o: { c: [246, 244, 238] }, keep: false },
+      { t: 'beam', a: [102.5, 4.2, 407.6], b: [103, 6.8, 408], w: 0.6, c: [246, 244, 238] }, { t: 'lathe', at: [101, 408.6], prof: [[0.05, 2.2], [0.5, 2.5], [0.5, 3.1], [0.05, 3.4]], seg: 8, o: { c: [222, 180, 80] }, keep: false });
+    // 熱田神宮：土牆、很大的石燈籠、池子和石橋、別宮
+    at.items.push({ t: 'wall', q: [-100, 740, 30, 740], h: 3, c: [176, 150, 110], cap: [86, 90, 96] }, { t: 'lathe', at: [112, 800], prof: [[1.4, 0.15], [0.9, 1.2], [0.6, 4.6], [1.6, 5], [1.6, 6.6], [2.2, 7], [0.05, 8.2]], seg: 8, o: { c: [176, 172, 164] } }, { t: 'lake', e: [180, 880, 34, 24, 0], kinds: ['cedar', null], gap: 0.3 }, { t: 'bridge', at: [180, 880], len: 52, w: 3.4, ax: 'z', arc: 1.6 },
+      { t: 'hall', q: [-90, 660, -60, 680], o: { h: 5, gab: true, c: [176, 150, 110], rc: [120, 104, 84], noPlq: true } }, { t: 'hall', q: [150, 700, 200, 724], o: { h: 6, c: [226, 220, 206], rc: [86, 90, 96], noPlq: true } });
+    // 車站：再多兩棟高樓
+    me.items.push({ t: 'box', q: [-880, 92, -836, 140], y1: 174, o: { st: 'curtain', cl: 'office', c: [186, 196, 208], seed: 11 } }, { t: 'box', q: [-800, -110, -764, -92], y1: 220, o: { st: 'curtain', cl: 'office', c: [160, 176, 196], seed: 13 } }, { t: 'glow', at: [-782, -101], y: 222, size: -7, c: [255, 90, 80], cl: 5 });
+    for (k = 0; k < 6; k++) chim.push({ t: 'lathe', at: [-524 + k * 14, -362], prof: [[2.4, 0.15], [1.8, 13 - (k % 3)], [0.05, 13 - (k % 3)]], seg: 8, o: { c: [170, 96, 78], st: 'brick' } });
+    nagoya.zones.push(
+      { id: 'kagaku', type: 'scene', rect: [-140, 160, 140, 300], scene: {
+        items: [{ t: 'box', q: [-92, 178, -40, 232], y1: 34, o: { st: 'office', cl: 'office', c: [160, 180, 170], seed: 3 } }, { t: 'box', q: [40, 178, 92, 232], y1: 34, o: { st: 'office', cl: 'office', c: [160, 180, 170], seed: 5 } },
+          { t: 'lathe', at: [0, 205], prof: [[0.05, 4.5], [9, 7], [15, 13.5], [17.5, 22], [15, 30.5], [9, 37], [0.05, 39.5]], seg: 18, o: { c: [204, 210, 216], cl: 'flood' } }, { t: 'box', q: [-40, 200, 40, 210], y0: 20, y1: 24, o: { c: [176, 182, 190], noMap: true }, keep: false },
+          { t: 'lathe', at: [-112, 254], prof: [[2, 0.15], [2, 34], [1.4, 40], [0.1, 46]], seg: 10, o: { c: [240, 240, 236], cl: 'flood' } }, { t: 'lathe', at: [-112, 254], prof: [[2.06, 20], [2.06, 26]], seg: 10, o: { c: [226, 120, 60] }, keep: false },
+          { t: 'disc', at: [60, 262], r: 9, c: 'water' }, { t: 'row', a: [-80, 284], b: [120, 284], gap: 15, h: 9, r: 3.4 }, { t: 'row', a: [-60, 246], b: [-24, 246], bench: 1, gap: 12 }, { t: 'lmglow', at: [0, 205], r: 20, y: 6, n: 8, size: 6, c: [220, 236, 255] }],
+        paths: [[0, 290, 0, 250]], pw: 3, hub: [0, 250], pos: [0, 205], top: 40, spots: [[0, 250]], gates: [['S', 0, 0, 250]], trees: { n: 30, kinds: [null, 'ginkgo', 'sakura'] } } },
+      { id: 'noritake', type: 'scene', rect: [-700, -400, -420, -120], scene: {
+        items: chim.concat([{ t: 'box', q: [-664, -372, -560, -342], y1: 12, o: { st: 'lilong', c: [176, 92, 72], seed: 3, roof: 'gable', rc: [96, 100, 108], rise: 3.6 } }, { t: 'box', q: [-664, -322, -604, -272], y1: 10, o: { st: 'lilong', c: [176, 92, 72], seed: 5, roof: 'gable', rc: [96, 100, 108], rise: 3.4 } }, { t: 'box', q: [-470, -200, -436, -150], y1: 9, o: { st: 'shop', cl: 'shop', c: [240, 238, 232], seed: 7 } },
+          { t: 'lathe', at: [-470, -300], prof: [[3, 0.15], [1.9, 44], [2.3, 45], [0.05, 45]], seg: 10, o: { c: [170, 96, 78], st: 'brick' } }, { t: 'disc', at: [-540, -232], r: 12, c: 'water' }, { t: 'lmglow', at: [-540, -232], r: 9, y: 0.8, n: 8, size: 2.4, c: [170, 210, 240] },
+          { t: 'row', a: [-640, -150], b: [-640, -250], kind: 'ginkgo', gap: 14, h: 8, r: 2.6 }, { t: 'row', a: [-600, -180], b: [-560, -180], bench: 1, gap: 14 }]),
+        paths: [[-540, -134, -540, -200], [-540, -200, -500, -244], [-500, -244, -500, -332]], pw: 3, hub: [-540, -200], pos: [-500, -350], top: 45, spots: [[-500, -332], [-540, -200], [-500, -244]], gates: [['S', -540, -540, -200]], trees: { n: 90, kinds: ['momiji', null, 'ginkgo', 'sakura'] } } },
+      { id: 'port', type: 'scene', rect: [-980, 580, -560, 960], scene: { ground: 'walk',
+        items: [{ t: 'water', q: [-962, 760, -584, 944], rim: true, wc: [96, 128, 150] }, { t: 'box', q: [-944, 618, -862, 702], y1: 22, o: { st: 'curtain', cl: 'shop', c: [236, 238, 240], seed: 3 } }, { t: 'dome', at: [-828, 662], r: 23, drum: 5, sq: 0.6, seg: 18, o: { c: [240, 240, 236] } },
+          { t: 'frust', at: [-766, 690], a: [14, 7], b: [2.4, 7], y0: 0.15, y1: 63, o: { st: 'curtain', cl: 'office', c: [238, 240, 242], seed: 5 } }, { t: 'wheel', at: [-642, 662], r: 42, ax: 'x', n: 28 },
+          { t: 'row', a: [-950, 752], b: [-600, 752], lamp: 1, gap: 34 }, { t: 'row', a: [-940, 738], b: [-610, 738], kind: 'palm', gap: 22, h: 8, r: 2.4 }, { t: 'row', a: [-900, 748], b: [-640, 748], bench: 1, gap: 30 }, { t: 'sail', at: [-880, 880], ax: 'x' }, { t: 'boat', at: [-640, 900], ax: 'x', big: 1, c: [236, 236, 232] }]
+          .concat(jpShip(-800, 772, -700, 794, [226, 120, 60], [226, 120, 60])),
+        paths: [[-720, 592, -720, 744], [-720, 744, -860, 744], [-720, 744, -600, 744]], pw: 0, hub: [-720, 744], pos: [-750, 782], top: 63, spots: [[-720, 744], [-860, 744], [-600, 744]], gates: [['N', -720, -720, 592]] } },
+      { id: 'tokugawaen', type: 'scene', rect: [560, -540, 840, -260], scene: {
+        items: [{ t: 'lake', e: [700, -396, 70, 48, 0], kinds: ['momiji', 'pine', 'sakura'], gap: 0.2, boats: 0 }, { t: 'isle', at: [716, -392], r: 8, trees: 2, kind: 'pine' }, { t: 'hall', q: [600, -522, 684, -492], o: { h: 9, c: [226, 220, 206], rc: [84, 120, 108], base: [1.2, 0.6], bay: 5.6 } }, { t: 'hall', q: [578, -412, 590, -388], o: { h: 6, gab: true, c: [52, 48, 46], rc: [86, 90, 96], open: true, noMap: true, noPlq: true, bay: 7 } },
+          { t: 'hall', q: [740, -470, 780, -452], o: { h: 5.4, gab: true, c: [150, 118, 88], rc: [86, 90, 96], noPlq: true } }, { t: 'rock', at: [790, -360], r: 3, h: 4.6, n: 3 }, { t: 'rock', at: [800, -350], r: 2.4, h: 3, n: 2 }, { t: 'disc', at: [640, -320], r: 10, rz: 6, c: [170, 150, 220], season: 'summer' }, { t: 'disc', at: [660, -310], r: 8, rz: 5, c: [226, 120, 140], season: 'spring' },
+          { t: 'row', a: [610, -430], b: [610, -470], lantern: 1, gap: 10 }],
+        paths: [[574, -400, 604, -400], [604, -400, 612, -462], [612, -462, 700, -470], [700, -470, 802, -404]], pw: 2.6, hub: [604, -400], pos: [700, -396], top: 12, spots: [[700, -470], [802, -404], [604, -400]], gates: [['W', -400, 574, -400]], trees: { n: 130, kinds: ['momiji', 'pine', 'sakura', null] } } },
+      { id: 'sakae', type: 'scene', rect: [280, 20, 420, 160], scene: { ground: 'walk',
+        items: [{ t: 'box', q: [324, 44, 408, 128], y1: 40, o: { st: 'curtain', cl: 'shop', c: [214, 220, 228], seed: 3 } }, { t: 'wheel', at: [317, 86], r: 20, ax: 'z', n: 14, c: [236, 238, 240] }, { t: 'sign', scr: 1, at: [366, 128.4], y: 10, w: 60, h: 20, ax: 'x', c: [240, 120, 190] }, { t: 'row', a: [310, 140], b: [404, 140], kind: 'ginkgo', gap: 16 }],
+        paths: [[366, 146, 366, 136]], pw: 0, hub: [366, 136], pos: [330, 86], top: 50, spots: [[366, 136]], gates: [['S', 366, 366, 136]] } });
+    nagoya.pois.push(
+      { id: 'kagaku', n: '科學館的大銀球', short: '科學館', k: 'landmark', zone: 'kagaku', h: [9.5, 17], c: 80, tags: ['view', 'cute'], desc: '兩棟樓中間夾著一顆很大的銀色球，旁邊的草地上立著一支白色的火箭。' },
+      { id: 'noritake', n: '紅磚的陶瓷工廠', short: '陶瓷工廠', k: 'landmark', zone: 'noritake', h: [10, 18], tags: ['history', 'walk', 'quiet'], desc: '老廠房改成的公園：紅磚的廠房、一排截短的老煙囪、噴水池。' },
+      { id: 'port', n: '港邊', k: 'view', zone: 'port', h: [0, 24], tags: ['view', 'walk'], desc: '碼頭邊停著一艘橘色的南極觀測船，旁邊是水族館的白色圓頂、帆形的白樓和摩天輪。' },
+      { id: 'tokugawaen', n: '大名庭園', k: 'park', zone: 'tokugawaen', h: [9.5, 17.5], c: 30, tags: ['quiet', 'walk', 'history'], desc: '黑色的大門進去是一座繞著池子走的庭園，北邊是綠瓦的美術館。' },
+      { id: 'sunshine', n: '榮・樓面上的摩天輪', short: '樓面摩天輪', k: 'view', zone: 'sakae', h: [12, 22], c: 60, look: 'tvtower', tags: ['view', 'shop'], desc: '商場的外牆上掛著一座白色的摩天輪，正面是很大的螢幕。' });
+    nagoya.plan.views = ['nagoyajo', 'tvtower', 'kagaku', 'atsuta', 'port'];
+    nagoya.admin[0] = ['中區', '城、榮、電視塔、科學館、大須', 240, ['名古屋城', '電視塔', '玻璃大屋頂', '樓面摩天輪', '科學館', '大須觀音', '大須商店街']];
+    nagoya.admin[1] = ['中村區・西區', '車站、陶瓷工廠', 110, ['車站的雙圓塔', '陶瓷工廠']];
+    nagoya.admin[3] = ['東區', '大名庭園', 70, ['大名庭園']]; nagoya.admin[5] = ['港區', '港邊', 70, ['港邊']];
+  })();
 
   /* ───────── 札幌：大通公園（冬天的雪雕、夏天的啤酒座）、電視塔、紅磚廳舍、時計台、薄野、啤酒園的煙囪、大學的銀杏道 ───────── */
   var sapZ = [];
