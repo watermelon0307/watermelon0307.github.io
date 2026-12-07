@@ -211,7 +211,7 @@ export const ITEMS: { sku: string; cat: string; name: string; en?: string; price
   { sku: "brush-oil", cat: "brush", name: "厚塗油彩", en: "Impasto", price: 12, desc: "高精度複合材質筆刷" },
   { sku: "motion-basic", cat: "motion", name: "動畫工作室素材包", en: "Motion Kit", price: 30, desc: "粒子、動作模板、骨骼預設、轉場、運鏡、物理參數" },
   // 語伴學院（os/Academy.html）：內測價 ¥58；換到首發 ¥68、正式 ¥88 時，這裡和 os/academy-data.js 的 PRICE.stage、os/store.js 的 FALLBACK 一起改
-  { sku: "academy-full", cat: "app", name: "語伴學院", en: "Language Academy", price: 58, desc: "日文、韓文首批題庫・永久買斷（內測價）" },
+  { sku: "academy-full", cat: "app", name: "語伴學院", en: "Language Academy", price: 58, desc: "多種語言課程・永久買斷（內測價）" },
 ];
 const ITEM = Object.fromEntries(ITEMS.map((i) => [i.sku, i]));
 

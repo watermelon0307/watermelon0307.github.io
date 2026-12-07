@@ -69,7 +69,7 @@
       { sku: 'brush-glow', cat: 'brush', name: '星塵光筆', en: 'Stardust', price: 10, desc: '特殊效果筆刷' },
       { sku: 'brush-oil', cat: 'brush', name: '厚塗油彩', en: 'Impasto', price: 12, desc: '高精度複合材質筆刷' },
       { sku: 'motion-basic', cat: 'motion', name: '動畫工作室素材包', en: 'Motion Kit', price: 30, desc: '粒子、動作模板、骨骼預設、轉場、運鏡、物理參數' },
-      { sku: 'academy-full', cat: 'app', name: '語伴學院', en: 'Language Academy', price: 58, desc: '日文、韓文首批題庫・永久買斷（內測價）' }
+      { sku: 'academy-full', cat: 'app', name: '語伴學院', en: 'Language Academy', price: 58, desc: '多種語言課程・永久買斷（內測價）' }
     ]
   };
   // 聊天主題（os/wx-themes.js 的 24 套）與聊天背景：2026-12 起全部免費，不在商城賣，「主題」分類只放一個免費主題的展示＋去套用的按鈕。
@@ -335,14 +335,15 @@
   }
   // App 買斷（目前只有語伴學院）：照實際有的內容寫，不寫企劃書的目標數字
   function openApp(it) {
-    var owned = !!S.owned[it.sku];
+    var owned = !!S.owned[it.sku], AI = window.AcademyIndex || {}, ks = Object.keys(AI), tv = 0, tq = 0;
+    ks.forEach(function (k) { tv += AI[k].vocab || 0; tq += AI[k].q || 0; });
     openSheet('<div class="st-grab"></div><h2>' + esc(it.name) + '</h2><p class="sub">' + esc(it.en || '') + ' · 永久買斷</p>' +
       '<div class="st-kv app"><span>價格</span><b>¥' + it.price + ' · ' + coins(it.price) + ' 虹幣（內測價；首發 ¥68、正式 ¥88，已買的不用補差價）</b></div>' +
-      '<div class="st-kv app"><span>日文</span><b>300 個單字、799 題：假名發音、詞彙讀音、N5～N1 文法與閱讀、敬語與方言等專門課程</b></div>' +
-      '<div class="st-kv app"><span>韓文</span><b>576 個單字、1,298 題、58 個文法點：字母與音變、1～6 級詞彙與文法、閱讀、情境對話、寫作題</b></div>' +
+      (ks.length ? '<div class="st-kv app"><span>語言</span><b>' + ks.length + ' 種：' + esc(ks.map(function (k) { return AI[k].n || k; }).join('、')) + '</b></div>' +
+        '<div class="st-kv app"><span>內容</span><b>共 ' + tv.toLocaleString('en-US') + ' 個單字、' + tq.toLocaleString('en-US') + ' 題練習（含由單字和例句出的題），各語言有入門發音、分級單字、文法、閱讀與情境會話</b></div>' : '') +
       '<div class="st-kv app"><span>功能</span><b>學習地圖、單字卡與間隔複習、錯題本、程度測驗、5 種學習遊戲、學習報告、AI 私人老師與寫作批改</b></div>' +
-      '<div class="st-kv app"><span>試讀</span><b>每種語言的入門和第一個等級免費，英文、中文、廣東話、法文、德文、西班牙文有試讀單字</b></div>' +
-      '<p class="st-note">教材是餘溫自編的首批草稿，結構檢查過，還沒有經過母語教師逐題審校；不是官方檢定題庫。發音用裝置語音，不是真人錄音。AI 老師與寫作批改每次用你的 AI 額度（跟聊天一樣算）。其他語言之後陸續開放、包含在買斷內，還在製作中，不保證時程。</p>' +
+      '<div class="st-kv app"><span>試讀</span><b>每種語言的入門和第一個等級免費</b></div>' +
+      '<p class="st-note">教材是餘溫自編的練習教材（AI 輔助編寫），結構檢查過，還沒有經過母語教師逐題審校；不是官方檢定題庫。發音用裝置語音，不是真人錄音。AI 老師與寫作批改每次用你的 AI 額度（跟聊天一樣算）。其他語言之後陸續開放、包含在買斷內，還在製作中，不保證時程。</p>' +
       '<div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="st-btn" style="margin:0" data-s="academy">免費試讀</button>' +
         (owned ? '<button type="button" class="st-btn pri" style="margin:0" data-s="academy">已擁有 · 打開</button>' : '<button type="button" class="st-btn pri" style="margin:0" data-s="buy" data-kind="item" data-sku="' + it.sku + '">購買 ¥' + it.price + '</button>') + '</div>', it.name);
   }
