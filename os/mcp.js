@@ -458,7 +458,7 @@
   var MEMK = 'warmth.mcp.mem', MEMID = 'warmth-memory';
   var KINDS = ['event', 'fact', 'preference', 'promise'];
   var MEMT = [
-    { name: 'memory.search', title: '翻記憶', desc: '在你和對方的長期記憶（事件簿）裡找相關的事：對方問「你還記得…嗎」、提到過去時用', need: 'read', ann: { readOnlyHint: true },
+    { name: 'memory.search', title: '翻記憶', desc: '在你和對方的長期記憶（事件簿）裡找相關的事，意思相近的也找得到，也會帶出很久以前聊過的片段：對方問「你還記得…嗎」、提到過去時用', need: 'read', ann: { readOnlyHint: true },
       schema: { type: 'object', properties: { query: { type: 'string', description: '要找什麼，例如「生日」「上次吵架」' }, limit: { type: 'integer', description: '最多幾條（預設 5）' } }, required: ['query'] } },
     { name: 'memory.list', title: '最近記下的事', desc: '列出最近記下的幾件事，新的在前', need: 'read', ann: { readOnlyHint: true },
       schema: { type: 'object', properties: { limit: { type: 'integer', description: '幾條（預設 6，最多 20）' }, kind: { type: 'string', description: 'event 事件／fact 事實／preference 偏好／promise 約定' } } } },
@@ -506,8 +506,28 @@
       if (!q) return Promise.reject(new Error('要給搜尋的字（query）'));
       return memList(cid).then(function (all) {
         var mind = null; try { mind = TOP.ywMind || window.ywMind || null; } catch (e) { mind = window.ywMind || null; }
-        var hit = mind && mind.rank ? mind.rank(all, q, { limit: n }) : all.filter(function (m) { return String(m.content + ' ' + (m.state || '')).indexOf(q) >= 0; }).slice(0, n);
-        return memOut(hit, '沒有找到和「' + q + '」有關的記憶');
+        var kw = function () { return mind && mind.rank ? mind.rank(all, q, { limit: n }) : all.filter(function (m) { return String(m.content + ' ' + (m.state || '')).indexOf(q) >= 0; }).slice(0, n); };
+        // 優先用向量記憶（os/vecmem.js）：意思相近也找得到；不夠的再用關鍵字補，向量那邊不能用就照舊
+        var V = null; try { V = TOP.YWVecMem || window.YWVecMem || null; } catch (e) { V = window.YWVecMem || null; }
+        if (!V || !V.search || (V.enabled && !V.enabled(cid))) return memOut(kw(), '沒有找到和「' + q + '」有關的記憶');
+        return V.search(cid, q, { limit: n + 2 }).then(function (vh) {
+          var byId = {}; all.forEach(function (m) { byId[m.id] = m; });
+          var hit = [], seen = {}, chats = [];
+          vh.forEach(function (h) {
+            if (h.type === 'mem' && byId[h.id] && !seen[h.id] && hit.length < n) { seen[h.id] = 1; hit.push(byId[h.id]); }
+            else if (h.type === 'msg' && chats.length < 2) chats.push(h);
+          });
+          if (hit.length < n) kw().forEach(function (m) { if (!seen[m.id] && hit.length < n) { seen[m.id] = 1; hit.push(m); } });
+          var out = memOut(hit, chats.length ? '' : '沒有找到和「' + q + '」有關的記憶');
+          if (chats.length) {
+            // 很久以前聊過、意思相近的對話片段（不是記憶條目，標成「聊過」）
+            var lines = chats.map(function (h) { var d = new Date(Number(h.at) || Date.now()); return '聊過 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + (h.sender === 'user' ? '對方說' : '你說') + '「' + String(h.text).slice(0, 80) + '」'; });
+            out.text = (out.text ? out.text + '\n' : '') + lines.join('\n');
+            out.structured.chats = chats.map(function (h) { return { id: h.id, text: h.text, sender: h.sender === 'user' ? 'user' : 'character', at: h.at }; });
+          }
+          out.structured.semantic = true;
+          return out;
+        }, function () { return memOut(kw(), '沒有找到和「' + q + '」有關的記憶'); });
       });
     }
     if (name === 'memory.list') {

@@ -1,0 +1,113 @@
+/* 餘溫・記憶館 — 「記憶管理」裡的「向量記憶」區
+ * 開關、索引筆數、一鍵重建（有進度）、試搜一句看結果、清除、向量從哪裡來。
+ * 真正的索引與搜尋在 os/vecmem.js（外殼那一份，記憶館打開時直接用它）。
+ */
+(function () {
+  'use strict';
+  var MM = window.MM; if (!MM || !MM.VIEWS) return;
+  var V = window.YWVecMem; if (!V) return;
+  var S = MM.S, esc = MM.esc, toast = MM.toast;
+
+  var ui = { cid: null, prog: null, res: null, q: '' };
+  function fmtD(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate(); }
+
+  function section() {
+    var cid = S.cid, on = V.enabled(cid), pf = MM.prefs ? MM.prefs() : { longTerm: true }, c = V.cfg();
+    var h = '<section class="mm-panel mv-panel" id="mvec" aria-label="向量記憶"><h3>向量記憶</h3>';
+    h += '<button class="mm-tog" role="switch" aria-checked="' + on + '" data-vm="on"><span class="tx"><b>憑意思想起舊事</b><small>聊天時，用「意思相近」從很久以前的對話和記憶裡找回有關的事，不只看關鍵字（例如你說「喵星人」，TA 想得起你提過的「貓咪」）。索引只存在這台裝置。</small></span><span class="mm-sw2" aria-hidden="true"></span></button>';
+    if (pf.longTerm === false) h += '<p class="mv-warn">「長期記憶」關著：這位角色不建索引、聊天時也不會用。</p>';
+    h += '<div class="mm-line"><span class="tx">索引<small id="mv-count">計算中…</small></span><button class="mm-btn sm" data-vm="rebuild"' + (on && pf.longTerm !== false ? '' : ' disabled') + '>重建索引</button><button class="mm-btn sm warn" data-vm="clear">清除</button></div>';
+    h += '<div class="mv-prog" id="mv-prog" hidden><div class="mv-bar"><i id="mv-bar"></i></div><small id="mv-ptx"></small></div>';
+    h += '<div class="mm-line mv-src"><span class="tx">向量從哪裡來<small id="mv-src">' + esc(srcText(cid)) + '</small></span></div>';
+    h += '<div class="mm-seg wk-cap-soft mv-seg" role="radiogroup" aria-label="向量來源">' +
+      [['auto', '能用你的 AI 就用'], ['local', '只用本機']].map(function (o) { return '<button class="mm-chip' + (c.mode === o[0] ? ' on' : '') + '" role="radio" aria-checked="' + (c.mode === o[0]) + '" data-vm="mode" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    h += '<label class="mm-field mv-model"><span>你的 AI 用的向量模型</span><input id="mv-model" maxlength="80" placeholder="text-embedding-3-small" value="' + esc(c.model) + '"></label>';
+    h += '<div class="mv-try"><input id="mv-q" maxlength="200" placeholder="試搜一句，例如：你的喵星人還好嗎" value="' + esc(ui.q) + '" aria-label="試搜一句"><button class="mm-btn sm pri" data-vm="try">搜尋</button></div>';
+    h += '<div id="mv-res" class="mv-res">' + (ui.cid === cid && ui.res ? ui.res : '') + '</div>';
+    var ln = V.lastNote && V.lastNote(cid);
+    if (ln && ln.lines && ln.lines.length) h += '<div class="mv-last"><small>上一句聊天時想起的</small>' + ln.lines.map(function (l) { return '<p>' + esc(l.replace(/^- /, '')) + '</p>'; }).join('') + '</div>';
+    h += '<p class="mv-tip">刪掉記憶、封存、刪訊息、清空對話或刪角色時，索引會跟著刪。「清除」只清掉這位角色的索引，記憶和對話都不會動。</p>';
+    return h + '</section>';
+  }
+
+  function srcText(cid) {
+    var src = V.source(cid);
+    return src.kind === 'api' ? '你的 AI（' + (src.name || '') + '・' + src.model + '）' : '本機（不用網路）' + (src.why ? '：' + src.why : '');
+  }
+  function fill() {
+    var el = document.getElementById('mv-count'); if (!el) return;
+    var cid = S.cid, se = document.getElementById('mv-src');
+    if (se) se.textContent = srcText(cid);
+    V.sync(cid).catch(function () {}).then(function () { return Promise.all([V.count(cid), V.pending(cid).catch(function () { return 0; })]); }).then(function (r) {
+      if (S.cid !== cid || !document.getElementById('mv-count')) return;
+      var c = r[0], p = r[1];
+      document.getElementById('mv-count').textContent = c.total + ' 筆（記憶 ' + (c.mem || 0) + '、對話 ' + (c.msg || 0) + (c.api ? '；其中 ' + c.api + ' 筆有你的 AI 的向量' : '') + '）' + (p ? '・還有 ' + p + ' 則舊訊息沒建索引' : '');
+    }, function () { el.textContent = '讀不到索引'; });
+    if (V.building(cid)) document.getElementById('mv-prog').hidden = false;
+  }
+
+  var base = MM.VIEWS.control, after = MM.VIEWS.controlAfter;
+  MM.VIEWS.control = function () {
+    var h = base.apply(this, arguments), sec = section(), mark = '<section class="mm-panel"><h3>匯出與備份</h3>';
+    return h.indexOf(mark) >= 0 ? h.replace(mark, sec + mark) : h + sec;
+  };
+  MM.VIEWS.controlAfter = function () { if (after) after.apply(this, arguments); fill(); };
+
+  function progress(p) {
+    var box = document.getElementById('mv-prog'), bar = document.getElementById('mv-bar'), tx = document.getElementById('mv-ptx');
+    if (!box) return;
+    box.hidden = false;
+    var pct = p.total ? Math.round(p.done / p.total * 100) : 0;
+    if (p.phase === 'read') { bar.style.width = '4%'; tx.textContent = '讀取記憶和對話…'; return; }
+    if (p.phase === 'local') { bar.style.width = Math.max(4, Math.round(pct * (V.source(S.cid).kind === 'api' ? 0.5 : 1))) + '%'; tx.textContent = '本機向量 ' + p.done + ' / ' + p.total; return; }
+    if (p.phase === 'api') { bar.style.width = (50 + Math.round(pct / 2)) + '%'; tx.textContent = '你的 AI 的向量 ' + p.done + ' / ' + p.total; return; }
+    if (p.phase === 'done') { bar.style.width = '100%'; tx.textContent = '完成'; }
+  }
+
+  function act(a, b) {
+    var cid = S.cid;
+    switch (a) {
+      case 'on':
+        var nv = b.getAttribute('aria-checked') !== 'true';
+        V.setEnabled(cid, nv); b.setAttribute('aria-checked', String(nv));
+        toast('向量記憶：' + (nv ? '開' : '關') + (nv ? '' : '（索引還留著，要刪可以按「清除」）'));
+        MM.render(); return;
+      case 'rebuild':
+        b.disabled = true;
+        V.rebuild(cid, progress).then(function (c) {
+          toast('重建好了：' + c.total + ' 筆' + (c.apiNew ? '（' + c.apiNew + ' 筆用你的 AI）' : ''));
+          if (S.cid === cid) { fill(); var bt = document.querySelector('[data-vm="rebuild"]'); if (bt) bt.disabled = false; setTimeout(function () { var x = document.getElementById('mv-prog'); if (x) x.hidden = true; }, 1600); }
+        }, function (e) { toast(e && e.message ? e.message : '沒有重建成功'); b.disabled = false; });
+        return;
+      case 'clear':
+        if (!confirm('清除 ' + S.ch.name + ' 的向量索引？記憶和對話都不會動，之後可以再重建。')) return;
+        V.clear(cid).then(function (n) { ui.res = null; toast('清掉了 ' + n + ' 筆索引'); MM.render(); });
+        return;
+      case 'mode':
+        V.setCfg({ mode: b.getAttribute('data-v') }); MM.render(); toast(b.getAttribute('data-v') === 'local' ? '只用本機的向量' : '能用你的 AI 就用');
+        return;
+      case 'try':
+        var q = (document.getElementById('mv-q').value || '').trim();
+        if (!q) { toast('先打一句話'); return; }
+        ui.q = q; ui.cid = cid;
+        var box = document.getElementById('mv-res'); box.innerHTML = '<p class="mv-empty">找找看…</p>';
+        V.search(cid, q, { limit: 6 }).then(function (r) {
+          ui.res = r.length ? r.map(function (h) {
+            return '<div class="mv-hit"><span class="mv-k">' + (h.type === 'mem' ? '記憶' : (h.sender === 'user' ? '你說' : S.ch.name + '說')) + '</span><span class="tx">' + esc(h.text) + '<small>' + fmtD(h.at) + '・相似度 ' + h.score.toFixed(2) + '・' + (h.via === 'api' ? '你的 AI' : '本機') + '</small></span></div>';
+          }).join('') : '<p class="mv-empty">沒有找到意思相近的舊事' + (V.allowed(cid) ? '' : '（向量記憶或長期記憶關著）') + '</p>';
+          if (S.cid === cid && document.getElementById('mv-res')) document.getElementById('mv-res').innerHTML = ui.res;
+        }, function (e) { box.innerHTML = '<p class="mv-empty">' + esc(e && e.message ? e.message : '搜尋失敗') + '</p>'; });
+        return;
+    }
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-vm]'); if (!b || b.disabled) return;
+    act(b.getAttribute('data-vm'), b);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target && e.target.id === 'mv-q') { e.preventDefault(); var b = document.querySelector('[data-vm="try"]'); if (b) act('try', b); }
+  });
+  document.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'mv-model') { V.setCfg({ model: e.target.value }); toast(e.target.value.trim() ? '向量模型改成 ' + e.target.value.trim() + '，按「重建索引」換新' : '用預設的向量模型'); var s = document.getElementById('mv-src'); if (s) s.textContent = srcText(S.cid); }
+  });
+})();
