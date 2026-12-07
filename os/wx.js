@@ -65,15 +65,17 @@
     }
 
     // ---------- 資料 ----------
-    function convs() {
+    // all＝true：連「不顯示」的也要（通訊錄、搜尋）；管理對話（wx-manage.js）負責藏起來的與置頂排前面
+    function convs(all) {
       var L = inst.__live, s = inst.state || {};
       if (!L) return [];
-      return Object.keys(L.convOf).map(function (k) {
+      var list = Object.keys(L.convOf).map(function (k) {
         var c = L.convOf[k], ch = L.charOf[k] || {}, th = (s.threads && s.threads[k]) || [], last = null;
         for (var i = th.length - 1; i >= 0; i--) if (th[i].from !== 'sys') { last = th[i]; break; }
         var sig = inst.CH && inst.CH[k] && inst.CH[k].sigs ? inst.CH[k].sigs[0] : '';
-        return { isGroup: c.type === 'group', key: k, id: c.id, name: ch.name || (inst.CH && inst.CH[k] && inst.CH[k].name) || 'TA', avatar: ch.avatar, sig: sig, last: last, ts: last ? last.ts : (Number(c.lastMessageAt) || 0), unread: (s.unread && s.unread[k]) || 0, typing: s.typing === k, count: th.length, threads: th };
+        return { isGroup: c.type === 'group', key: k, id: c.id, name: ch.name || (inst.CH && inst.CH[k] && inst.CH[k].name) || 'TA', avatar: ch.avatar, sig: sig, last: last, ts: last ? last.ts : (Number(c.lastMessageAt) || 0), unread: (s.unread && s.unread[k]) || 0, typing: s.typing === k, count: th.length, threads: th, pinned: !!c.pinned };
       }).sort(function (a, b) { return b.ts - a.ts; });
+      return window.WXM ? window.WXM.arrange(list, !!all) : list;
     }
     // 一則訊息的摘要文字（列表預覽、搜尋結果）：圖片、語音、貼圖、紅包、轉帳、卡片各有自己的寫法
     function brief(m) {
@@ -184,7 +186,7 @@
       return (a > 0 ? '…' : '') + t.slice(a, b) + (b < t.length ? '…' : '');
     }
     function search(query) {
-      var qq = query.trim(), lq = lc(qq), list = convs(), L = inst.__live || {}, res = { q: qq, people: [], hits: {}, busy: !!W.live };
+      var qq = query.trim(), lq = lc(qq), list = convs(true), L = inst.__live || {}, res = { q: qq, people: [], hits: {}, busy: !!W.live };
       list.forEach(function (c) {
         var ch = L.charOf && L.charOf[c.key], d = (ch && ch.data) || {}, core = d.tags && d.tags.core ? d.tags.core.join(' ') : '';
         var why = [c.sig, d.occupation, d.tagline, core, d.district].find(function (x) { return x && lc(x).indexOf(lq) >= 0; });
@@ -209,7 +211,7 @@
       return res;
     }
     function resultsHtml() {
-      var r = qRes, h = '<div class="wx-sres">', list = convs();
+      var r = qRes, h = '<div class="wx-sres">', list = convs(true);
       if (r.people.length) h += '<div class="wx-sh">角色<em>' + r.people.length + '</em></div><div class="wx-cur wx-glass"><div class="wx-rows">' + r.people.map(function (p) {
         return '<button type="button" class="wx-row" data-wx="open" data-k="' + esc(p.c.key) + '">' + avatar(p.c.name, p.c.avatar) + '<span class="tx"><b><span>' + hl(p.c.name, r.q) + '</span></b><small>' + (p.why ? hl(snippet(p.why, r.q), r.q) : esc(preview(p.c).t)) + '</small></span></button>';
       }).join('') + '</div></div>';
@@ -444,7 +446,7 @@
     }
     var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
     function contactsHtml() {
-      var list = convs(), now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), today = 0;
+      var list = convs(true), now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), today = 0;
       list.forEach(function (c) { c.threads.forEach(function (m) { if (m.ts >= start && m.from !== 'sys') today++; }); });
       var groups = {};
       list.slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'zh-Hant'); }).forEach(function (c) { var L = initial(c.name); (groups[L] = groups[L] || []).push(c); });
@@ -716,7 +718,7 @@
       }
       if (k === 'contacts') {
         html = canon() ? CS.pane(k) : contactsHtml();
-        var present = {}, cl = convs(); cl.forEach(function (c) { present[initial(c.name)] = 1; });
+        var present = {}, cl = convs(true); cl.forEach(function (c) { present[initial(c.name)] = 1; });
         panes.contacts.classList.toggle('cs-many', cl.length > 10);
         html += '';
         if (!panes.contacts.querySelector('.wx-scrub')) panes.contacts.insertAdjacentHTML('beforeend', scrubHtml(present));
@@ -863,7 +865,7 @@
     var lastKey = '';
     function sigNow() {
       var s = inst.state || {}, m = musicState();
-      var t = convs().map(function (c) { return c.key + ':' + c.count + ':' + c.unread + ':' + (c.typing ? 1 : 0); }).join(',');
+      var t = convs().map(function (c) { return c.key + ':' + c.count + ':' + c.unread + ':' + (c.typing ? 1 : 0) + (c.pinned ? 'p' : ''); }).join(',');
       return [s.view, t, m && m.st.song ? (m.st.song.songId || m.st.song.name) + ':' + m.st.playing + ':' + Math.floor((m.st.at || 0) / 2) : '-', m ? m.caps.join('') : ''].join('|');
     }
     setInterval(function () {
@@ -907,6 +909,8 @@
       closeSheet: function () { openSheet(false); }
     });
     if (LQ && LQ.on() && window.WXL.get().chat) { var Lk0 = (inst.state || {}).look || {}; if (Lk0.pk !== 'wxt_lq') chatApply('lq', false); }
+    // 管理對話（wx-manage.js）：長按或左滑一段聊天 → 置頂、標為已讀、不顯示、刪除聊天
+    if (window.WXM) window.WXM.attach({ inst: inst, W: W, layer: layer, panes: panes, convs: convs, paint: paint, esc: esc, avatar: avatar, LQ: function () { return LQ; } });
     var WCS = window.WCS || null;
     if (WCS) {
       CS = WCS.attach({

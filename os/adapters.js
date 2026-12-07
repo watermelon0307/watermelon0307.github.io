@@ -2154,7 +2154,7 @@
     var l = document.createElement('link'); l.id = 'wx-css'; l.rel = 'stylesheet'; l.href = 'wx.css'; document.head.appendChild(l);
     var l2 = document.createElement('link'); l2.id = 'wxl-css'; l2.rel = 'stylesheet'; l2.href = 'wx-liquid.css'; document.head.appendChild(l2);
     // 主題庫、Liquid UI 先到（消息列表一開始就是選好的樣子），再蓋微信風格；等它蓋好畫面再顯示，原本的列表不會先閃一下
-    var ready = loadScript('wx-themes.js').then(function () { return loadScript('wx-liquid.js'); }).then(function () { return loadScript('wx.js'); }).then(function () { return new Promise(function (res) { setTimeout(res, 0); }); });
+    var ready = loadScript('wx-themes.js').then(function () { return loadScript('wx-liquid.js'); }).then(function () { return loadScript('wx-manage.js'); }).then(function () { return loadScript('wx.js'); }).then(function () { return new Promise(function (res) { setTimeout(res, 0); }); });
     if (W.hold) W.hold(ready);
   });
 
