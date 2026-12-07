@@ -1,0 +1,102 @@
+# 餘溫自架版：疊在官方 Supabase docker-compose.yml（deploy/server/supabase/，版本釘在 self-hosted/v0.8.6）上面的設定。
+# install.sh／update.sh 會把它和官方檔案一起複製到 /opt/warmth/stack/，用 /opt/warmth/stack/.env 的 COMPOSE_FILE 疊起來。
+# 裡面的 ${...} 都來自 /opt/warmth/stack/.env（伺服器上產生，不在倉庫裡）。
+
+services:
+
+  # ---------- Edge Functions：跑倉庫 supabase/functions/ 全部的函式 ----------
+  functions:
+    volumes:
+      - ${WARMTH_APP_DIR}/supabase/functions:/home/deno/functions:ro
+      - ${WARMTH_APP_DIR}/deploy/server/functions-main:/home/deno/main:ro
+    # WARMTH_* 這些秘密：自架的函式容器只拿得到明確列出的環境變數，所以用 env_file 帶進去（檔案在伺服器上，權限 600）
+    env_file:
+      - ${WARMTH_CONF_DIR}/functions.env
+    environment:
+      # 官方的 VERIFY_JWT 是全部一起開關；改由我們的總機（functions-main）只檢查下面列出的函式（跟雲端部署一致：只有 mcp）
+      VERIFY_JWT: "false"
+      VERIFY_JWT_FUNCTIONS: "mcp"
+      # 允許哪些網站呼叫函式（CORS）、付款完回到哪裡：github.io 照舊＋這台伺服器的網址
+      WARMTH_ORIGINS: "https://watermelon0307.github.io,${WARMTH_ORIGIN}"
+      WARMTH_SITE_URL: "${WARMTH_ORIGIN}/"
+    command:
+      [
+        "start",
+        "--user-worker-request-idle-timeout",
+        "150000",
+        "--main-service",
+        "/home/deno/main"
+      ]
+
+  # Studio（資料庫後台）也看得到函式的程式碼
+  studio:
+    volumes:
+      - ${WARMTH_APP_DIR}/supabase/functions:/app/edge-functions:ro
+
+  # ---------- 登入：信件改成「六位數驗證碼」範本、規則跟雲端後台的建議一致（docs/deploy/README.md 第 7 節） ----------
+  auth:
+    environment:
+      GOTRUE_MAILER_OTP_LENGTH: "6"
+      GOTRUE_MAILER_OTP_EXP: "3600"
+      GOTRUE_PASSWORD_MIN_LENGTH: "8"
+      GOTRUE_PASSWORD_REQUIRED_CHARACTERS: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789"
+      GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED: "true"
+      GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION: "true"
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: "100"
+      GOTRUE_SMTP_MAX_FREQUENCY: "60s"
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: "http://web:8081/confirmation.html"
+      GOTRUE_MAILER_TEMPLATES_INVITE: "http://web:8081/invite.html"
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: "http://web:8081/magic_link.html"
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: "http://web:8081/recovery.html"
+      GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGE: "http://web:8081/email_change.html"
+      GOTRUE_MAILER_TEMPLATES_REAUTHENTICATION: "http://web:8081/reauthentication.html"
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: "餘溫 WARMTH 驗證碼"
+      GOTRUE_MAILER_SUBJECTS_INVITE: "餘溫 WARMTH 驗證碼"
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: "餘溫 WARMTH 驗證碼"
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: "餘溫 WARMTH 驗證碼"
+      GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGE: "餘溫 WARMTH 驗證碼"
+      GOTRUE_MAILER_SUBJECTS_REAUTHENTICATION: "餘溫 WARMTH 驗證碼"
+
+  # 連線池（Supavisor）用不到：網站和函式都直接連資料庫。關掉省記憶體，也不會在主機上多開 5432／6543 埠
+  supavisor:
+    profiles: ["pooler"]
+
+  # 圖片縮圖服務在 ghcr.io；在中國可以換成鏡像（.env 的 IMGPROXY_IMAGE）
+  imgproxy:
+    image: ${IMGPROXY_IMAGE:-ghcr.io/imgproxy/imgproxy:v4.0.25}
+
+  # ---------- 網站＋路徑分流（Caddy） ----------
+  web:
+    container_name: warmth-web
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      # 只開給本機：外面的人經過 Tailscale Funnel（https://<機器名>.<tailnet>.ts.net）進來
+      - ${WARMTH_HTTP_BIND:-127.0.0.1:8080}:8080
+    environment:
+      WARMTH_ORIGIN: ${WARMTH_ORIGIN}
+    volumes:
+      - ${WARMTH_APP_DIR}:/srv/site:ro
+      - ${WARMTH_CONF_DIR}/site:/srv/config:ro
+      - ${WARMTH_APP_DIR}/deploy/server/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${WARMTH_APP_DIR}/deploy/server/mail-templates:/srv/mail:ro
+      - caddy-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/manifest.webmanifest"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ---------- 音樂伺服器（ncm_web/cloud.py，原本跑在家裡電腦） ----------
+  ncm:
+    container_name: warmth-ncm
+    build: ${WARMTH_APP_DIR}/ncm_web
+    image: warmth-ncm:local
+    restart: unless-stopped
+    env_file:
+      - ${WARMTH_CONF_DIR}/ncm.env
+    environment:
+      NCM_ALLOW_ORIGINS: "https://watermelon0307.github.io,${WARMTH_ORIGIN}"
+
+volumes:
+  caddy-data:
