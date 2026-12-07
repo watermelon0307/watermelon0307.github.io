@@ -39014,15 +39014,15 @@ function zUA(e) {
     }
     return c.json({ hints: o10.slice(0, ywKt.n), max: ywKt.n });
   }), i.post("/api/ai/design", async (c) => {
-    const E = await c.req.json().catch(() => null) ?? {}, ywMs = Number(E.timeoutMs) > 0 ? Math.min(3e5, Math.max(1e4, Number(E.timeoutMs))) : 0, ywAc = ywMs ? new AbortController() : null, ywTm = ywAc ? (c.req.raw?.signal?.addEventListener?.("abort", () => ywAc.abort(), { once: true }), setTimeout(() => ywAc.abort(), ywMs)) : 0, ywLate = (ywP) => c.json({ error: `等了 ${Math.round(ywMs / 1e3)} 秒，模型還沒寫完。`, why: "timeout", ...ywP && String(ywP).trim() ? { partial: String(ywP) } : {} }, 504);
+    const E = await c.req.json().catch(() => null) ?? {}, ywIm = E.image && typeof E.image.data === "string" && /^image\/(png|jpeg|webp|gif)$/.test(String(E.image.mime)) && E.image.data.length < 3e6 && A.llm.get()?.vision !== false ? { type: "image", mime: String(E.image.mime), data: E.image.data } : null, ywMs = Number(E.timeoutMs) > 0 ? Math.min(3e5, Math.max(1e4, Number(E.timeoutMs))) : 0, ywAc = ywMs ? new AbortController() : null, ywTm = ywAc ? (c.req.raw?.signal?.addEventListener?.("abort", () => ywAc.abort(), { once: true }), setTimeout(() => ywAc.abort(), ywMs)) : 0, ywLate = (ywP) => c.json({ error: `等了 ${Math.round(ywMs / 1e3)} 秒，模型還沒寫完。`, why: "timeout", ...ywP && String(ywP).trim() ? { partial: String(ywP) } : {} }, 504);
     let ywFin = null;
     try {
-      const ywLn = /^(detailed|immersive|story|novel)$/.test(String(E.len || "")) ? String(E.len) : "", r10 = await A.llm.get().stream({ purpose: "task", ...ywLn ? { ywK: "chat", ywLen: ywLn } : {}, fast: E.fast === true, priority: E.priority !== "low", signal: ywAc?.signal, maxTokens: Math.min(E.long === true ? 6e3 : 2e3, Math.max(200, Number(E.maxTokens) || 900)), system: ywKinSys(A, String(E.system ?? "").slice(0, 8e3), String(E.prompt ?? "")), messages: [{ role: "user", content: String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }], mock: { kind: "persona", topic: String(E.prompt ?? "").slice(0, 60) } }, void 0, { onFinish: (f) => {
+      const ywLn = /^(detailed|immersive|story|novel)$/.test(String(E.len || "")) ? String(E.len) : "", r10 = await A.llm.get().stream({ purpose: "task", ...ywLn ? { ywK: "chat", ywLen: ywLn } : {}, fast: E.fast === true, priority: E.priority !== "low", signal: ywAc?.signal, maxTokens: Math.min(E.long === true ? 6e3 : 2e3, Math.max(200, Number(E.maxTokens) || 900)), system: ywKinSys(A, String(E.system ?? "").slice(0, 8e3), String(E.prompt ?? "")), messages: [{ role: "user", content: ywIm ? [ywIm, { type: "text", text: String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }] : String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }], mock: { kind: "persona", topic: String(E.prompt ?? "").slice(0, 60) } }, void 0, { onFinish: (f) => {
         ywFin = f;
       } }), ywTx = String(r10 ?? "");
       if (ywAc?.signal.aborted && !ywFin?.reason) return ywLate(ywTx);
       if (!ywTx.trim()) return ywAc?.signal.aborted ? ywLate() : c.json({ error: "模型沒有輸出任何內容。請再試一次；一直這樣的話請換一個模型。", why: "empty" }, 502);
-      return c.json({ text: ywTx, ...ywFin?.truncated ? { truncated: true } : {} });
+      return c.json({ text: ywTx, ...ywFin?.truncated ? { truncated: true } : {}, ...E.image && !ywIm ? { noImage: true } : {} });
     } catch (d) {
       const ywNet = d instanceof TypeError && /fetch|network|load failed/i.test(String(d.message || ""));
       return ywAc?.signal.aborted ? ywLate() : c.json({ error: ywNet ? "連不上模型供應商。請檢查網路；一直這樣的話，到「AI 設定」確認服務網址。" : String(d && d.message || "").slice(0, 200) || "生成失敗", why: d && d.ywWhy || (d instanceof AJ ? "refusal" : d instanceof TypeError ? "net" : d && d.status ? "http" : ""), status: d && d.status || 0 }, 502);

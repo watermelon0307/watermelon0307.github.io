@@ -1,0 +1,5 @@
+/* APP 工坊（AppLab）的統一介面：見 os/skin/kit.css
+   這一頁本來就照 kit 的變數寫（os/applab.css），這裡只放夜色調的微調。 */
+html.wk.wk-night #al .al-stage { box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 18px 40px -24px rgba(0, 0, 0, .8); }
+html.wk.wk-night #al .al-mode[data-k="kw"] { background: rgba(255, 201, 138, .1); }
+html.wk.wk-lite #al .al-spin { animation-duration: 1.6s; }

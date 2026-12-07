@@ -10,6 +10,7 @@
 <script src="bridge.js" data-page="StudioPro"></script>
 <script src="adapters.js"></script>
 <script src="pro-gate.js"></script>
+<script src="ai-maker.js"></script><!-- AI 設計師：用使用者目前的 AI（/api/ai/design） -->
 <script src="lib/dc-runtime.js"></script>
 </head>
 <body>
@@ -410,18 +411,28 @@ input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-we
     </div><sc-if value="{{pn.versions.floating}}" hint-placeholder-val="{{false}}"><span sc-camel-on-pointer-down="{{pn.versions.size}}" aria-hidden="true" style="position: absolute; right: 0; bottom: 0; width: 26px; height: 26px; touch-action: none; cursor: nwse-resize; background: linear-gradient(135deg, rgba(0,0,0,0) 55%, var(--wk-line-2) 56% 61%, rgba(0,0,0,0) 62% 71%, var(--wk-line-2) 72% 77%, rgba(0,0,0,0) 78%)"></span></sc-if></div>
 
     <div sc-camel-on-pointer-down="{{pn.ai.focus}}" style="position: absolute; left: {{pn.ai.x}}px; top: {{pn.ai.y}}px; width: {{pn.ai.w}}px; height: {{pn.ai.h}}px; z-index: {{pn.ai.z}}; border-radius: {{pn.ai.r}}; visibility: {{pn.ai.vis}}; opacity: {{pn.ai.op}}; transform: {{pn.ai.tf}}; transition: {{pn.ai.tr}}; display: flex; flex-direction: column; overflow: hidden; background: linear-gradient(rgba(255,255,255,.06), rgba(255,255,255,0) 90px), var(--wk-surface-solid); box-shadow: {{pn.ai.sh}}; backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4)"><div sc-camel-on-pointer-down="{{pn.ai.drag}}" style="height: 46px; flex: none; display: flex; align-items: center; gap: 1px; padding: 0 6px 0 14px; box-sizing: border-box; cursor: {{pn.ai.cur}}; touch-action: none; box-shadow: inset 0 -1px 0 var(--wk-line)"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" style="color: var(--wk-acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg><b style="margin-left: 7px; font-size: 14px; white-space: nowrap">AI 設計師</b><sc-if value="{{pn.ai.pin}}" hint-placeholder-val="{{false}}"><span class="tag" style="margin-left: 6px; background: var(--wk-acc-soft); color: var(--wk-acc)">釘選</span></sc-if><span style="flex: 1"></span><sc-if value="{{pn.ai.docked}}" hint-placeholder-val="{{true}}"><span style="display: flex"><button sc-camel-on-pointer-down="{{stop}}" sc-camel-on-click="{{pn.ai.float}}" aria-label="變成浮動視窗" style="width: 32px; height: 32px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--wk-ink-2)"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M8 8h11v11H8zM5 15V5h10"></path></svg></button><button sc-camel-on-pointer-down="{{stop}}" sc-camel-on-click="{{pn.ai.close}}" aria-label="收起面板" style="width: 32px; height: 32px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--wk-ink-2)"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 9l6 6 6-6"></path></svg></button></span></sc-if><sc-if value="{{pn.ai.floating}}" hint-placeholder-val="{{false}}"><span style="display: flex"><button sc-camel-on-pointer-down="{{stop}}" sc-camel-on-click="{{pn.ai.min}}" aria-label="最小化" style="width: 32px; height: 32px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--wk-ink-2)"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 12h14"></path></svg></button><button sc-camel-on-pointer-down="{{stop}}" sc-camel-on-click="{{pn.ai.max}}" aria-label="{{pn.ai.maxL}}" style="width: 32px; height: 32px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--wk-ink-2)"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="{{pn.ai.maxD}}"></path></svg></button><button sc-camel-on-pointer-down="{{stop}}" sc-camel-on-click="{{pn.ai.pinTog}}" aria-label="{{pn.ai.pinL}}" style="width: 32px; height: 32px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--wk-ink-2); color: {{pn.ai.pinC}}"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"></path></svg></button><button sc-camel-on-pointer-down="{{stop}}" sc-camel-on-click="{{pn.ai.dock}}" aria-label="停靠到下方" style="width: 32px; height: 32px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--wk-ink-2)"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 15h16v5H4zM12 4v8M8.5 8.5L12 12l3.5-3.5"></path></svg></button><button sc-camel-on-pointer-down="{{stop}}" sc-camel-on-click="{{pn.ai.close}}" aria-label="關閉視窗" style="width: 32px; height: 32px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--wk-ink-2)"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span></sc-if></div><div class="ns" style="flex: 1; min-height: 0; overflow-y: auto; padding: 6px 14px 22px; box-sizing: border-box; display: {{pn.ai.body}}">
-      <div style="margin-top: 4px; padding: 10px 12px; border-radius: 14px; background: rgba(255,201,138,.1); font-size: 11.5px; line-height: 17px; color: #FFE1BA">示範版：用關鍵字套規則產生建議，不會連網，也不會呼叫 AI 模型。所有改動都要你按「套用」才會生效。</div>
+      <div style="margin-top: 4px; padding: 10px 12px; border-radius: 14px; background: {{ai.modeBg}}; font-size: 11.5px; line-height: 17px; color: {{ai.modeC}}"><b style="display: block; font-size: 12px; margin-bottom: 2px">{{ai.modeH}}</b>{{ai.modeT}}<sc-if value="{{ai.needSet}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{ai.goSet}}" class="gbtn" style="display: block; margin-top: 8px; height: 30px; padding: 0 12px; border-radius: 15px; font-size: 12px; font-weight: 800">去設定 AI</button></sc-if></div>
       <label for="paiq" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">想怎麼改</label>
-      <textarea id="paiq" value="{{ai.q}}" sc-camel-on-change="{{ai.onQ}}" placeholder="想怎麼改？例如：改成櫻花季、可讀性好一點" rows="3" style="width: 100%; margin-top: 10px; padding: 10px 12px; box-sizing: border-box; border: 0; outline: 0; border-radius: 14px; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line); font-size: 14px; line-height: 20px; resize: none; color: var(--wk-ink)"></textarea>
+      <textarea id="paiq" value="{{ai.q}}" sc-camel-on-change="{{ai.onQ}}" placeholder="{{ai.ph}}" rows="3" maxlength="300" style="width: 100%; margin-top: 10px; padding: 10px 12px; box-sizing: border-box; border: 0; outline: 0; border-radius: 14px; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line); font-size: 14px; line-height: 20px; resize: none; color: var(--wk-ink)"></textarea>
       <div class="ns" style="display: flex; gap: 6px; overflow-x: auto; margin-top: 8px"><sc-for list="{{ai.chips}}" as="c" hint-placeholder-count="4"><button sc-camel-on-click="{{c.go}}" class="gbtn" style="flex: none; height: 30px; padding: 0 11px; border-radius: 15px; font-size: 12px; font-weight: 800; white-space: nowrap">{{c.n}}</button></sc-for></div>
-      <button sc-camel-on-click="{{ai.run}}" class="pbtn" style="width: 100%; height: 42px; margin-top: 10px; border-radius: 21px; font-size: 13.5px; font-weight: 700">產生建議</button>
+      <sc-if value="{{ai.imgOk}}" hint-placeholder-val="{{false}}"><div style="display: flex; align-items: center; gap: 8px; margin-top: 8px">
+        <sc-if value="{{ai.hasImg}}" hint-placeholder-val="{{false}}"><span style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0"><span aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 10px; background: {{ai.imgBg}}; box-shadow: inset 0 0 0 1px var(--wk-line)"></span><span style="flex: 1; min-width: 0; font-size: 11.5px; line-height: 16px; color: var(--wk-ink-2)">{{ai.imgNote}}</span><button sc-camel-on-click="{{ai.imgDel}}" class="gbtn" style="height: 30px; padding: 0 11px; flex: none; border-radius: 15px; font-size: 12px; font-weight: 800">移除</button></span></sc-if>
+        <sc-if value="{{ai.noImg}}" hint-placeholder-val="{{true}}"><button sc-camel-on-click="{{ai.imgPick}}" class="gbtn" style="flex: 1; height: 34px; border-radius: 17px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 800"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8"></path></svg>附一張參考圖（可不附）</button></sc-if>
+        <input id="paiimg" type="file" accept="image/*" sc-camel-on-change="{{ai.imgFile}}" style="display: none">
+      </div></sc-if>
+      <sc-if value="{{ai.costOn}}" hint-placeholder-val="{{false}}"><div style="margin: 8px 2px 0; font-size: 11px; line-height: 16px; color: var(--wk-ink-3)">{{ai.costT}}</div></sc-if>
+      <button sc-camel-on-click="{{ai.run}}" disabled="{{ai.busy}}" class="pbtn" style="width: 100%; height: 42px; margin-top: 10px; border-radius: 21px; font-size: 13.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px"><sc-if value="{{ai.busy}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite"></span></sc-if>{{ai.runL}}</button>
+      <sc-if value="{{ai.errOn}}" hint-placeholder-val="{{false}}"><div role="alert" style="margin-top: 8px; padding: 8px 10px; border-radius: 12px; background: var(--wk-bad-soft, rgba(255,120,140,.12)); font-size: 12px; line-height: 17px; color: var(--wk-bad, #C2405A)">{{ai.err}}</div></sc-if>
       <sc-if value="{{ai.planOn}}" hint-placeholder-val="{{false}}"><div class="gc in" style="margin-top: 12px; padding: 12px; border-radius: 18px">
-        <span class="kick">建議的改動 · {{ai.count}} 項</span>
+        <div style="display: flex; align-items: center; gap: 6px"><span class="kick" style="flex: 1; min-width: 0">建議的改動 · {{ai.count}} 項</span><span class="tag" style="background: {{ai.srcBg}}; color: {{ai.srcC}}">{{ai.srcT}}</span><sc-if value="{{ai.pvOn}}" hint-placeholder-val="{{false}}"><span class="tag" style="background: rgba(255,201,138,.3); color: var(--wk-ink)">預覽中</span></sc-if></div>
+        <sc-if value="{{ai.headOn}}" hint-placeholder-val="{{false}}"><div style="margin-top: 6px"><b style="display: block; font-size: 13.5px">{{ai.name}}</b><span style="display: block; margin-top: 1px; font-size: 11.5px; line-height: 17px; color: var(--wk-ink-2)">{{ai.sum}}</span></div></sc-if>
         <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px">
-          <sc-for list="{{ai.ops}}" as="o" hint-placeholder-count="2"><div style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; min-width: 0"><b style="display: block; font-size: 12.5px; font-family: ui-monospace, Menlo, monospace">{{o.k}}</b><span style="display: block; margin-top: 1px; font-size: 11px; color: var(--wk-ink-2)">{{o.why}}</span></span><span style="height: 24px; min-width: 24px; padding: 0 6px; box-sizing: border-box; border-radius: 8px; background: {{o.fromSw}}; font-size: 10.5px; font-weight: 800; line-height: 24px; text-align: center; color: #0A0F2C">{{o.fromT}}</span><span style="color: var(--wk-ink-3)">→</span><span style="height: 24px; min-width: 24px; padding: 0 6px; box-sizing: border-box; border-radius: 8px; background: {{o.toSw}}; font-size: 10.5px; font-weight: 800; line-height: 24px; text-align: center; color: #0A0F2C">{{o.toT}}</span></div></sc-for>
+          <sc-for list="{{ai.ops}}" as="o" hint-placeholder-count="2"><div style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; min-width: 0"><b style="display: block; font-size: 12.5px; font-family: ui-monospace, Menlo, monospace">{{o.k}}</b><span style="display: block; margin-top: 1px; font-size: 11px; color: var(--wk-ink-2)">{{o.why}}</span></span><span style="height: 24px; min-width: 24px; max-width: 64px; overflow: hidden; padding: 0 6px; box-sizing: border-box; border-radius: 8px; background: {{o.fromSw}}; font-size: 10.5px; font-weight: 800; line-height: 24px; text-align: center; white-space: nowrap; color: #0A0F2C">{{o.fromT}}</span><span style="color: var(--wk-ink-3)">→</span><span style="height: 24px; min-width: 24px; max-width: 64px; overflow: hidden; padding: 0 6px; box-sizing: border-box; border-radius: 8px; background: {{o.toSw}}; font-size: 10.5px; font-weight: 800; line-height: 24px; text-align: center; white-space: nowrap; color: #0A0F2C">{{o.toT}}</span></div></sc-for>
         </div>
-        <sc-for list="{{ai.notes}}" as="n" hint-placeholder-count="1"><div style="margin-top: 8px; font-size: 11.5px; line-height: 17px; color: var(--wk-ink-2)">· {{n.t}}</div></sc-for>
-        <div style="display: flex; gap: 8px; margin-top: 12px"><button sc-camel-on-click="{{ai.no}}" class="gbtn" style="flex: 1; height: 40px; border-radius: 20px; font-size: 13px; font-weight: 800">不要</button><button sc-camel-on-click="{{ai.yes}}" disabled="{{ai.noOps}}" class="pbtn" style="flex: 1; height: 40px; border-radius: 20px; font-size: 13px; font-weight: 700">套用</button></div>
+        <sc-for list="{{ai.notes}}" as="n" hint-placeholder-count="1"><div style="margin-top: 8px; font-size: 11.5px; line-height: 17px; color: {{n.c}}">· {{n.t}}</div></sc-for>
+        <sc-if value="{{ai.todo}}" hint-placeholder-val="{{true}}"><div style="display: flex; gap: 8px; margin-top: 12px"><button sc-camel-on-click="{{ai.no}}" class="gbtn" style="flex: 1; height: 40px; border-radius: 20px; font-size: 13px; font-weight: 800">不要</button><button sc-camel-on-click="{{ai.pv}}" disabled="{{ai.noOps}}" class="gbtn" style="flex: 1; height: 40px; border-radius: 20px; font-size: 13px; font-weight: 800">{{ai.pvL}}</button><button sc-camel-on-click="{{ai.yes}}" disabled="{{ai.noOps}}" class="pbtn" style="flex: 1; height: 40px; border-radius: 20px; font-size: 13px; font-weight: 700">套用</button></div></sc-if>
+        <sc-if value="{{ai.done}}" hint-placeholder-val="{{false}}"><div style="margin-top: 10px; font-size: 12px; font-weight: 800; color: var(--wk-ok, #2E9E74)">已套用到這個主題</div><div style="display: flex; gap: 8px; margin-top: 8px"><button sc-camel-on-click="{{ai.undo}}" class="gbtn" style="flex: 1; height: 40px; border-radius: 20px; font-size: 13px; font-weight: 800">復原</button><button sc-camel-on-click="{{ai.close}}" class="gbtn" style="flex: 1; height: 40px; border-radius: 20px; font-size: 13px; font-weight: 800">完成</button></div></sc-if>
+        <button sc-camel-on-click="{{ai.mine}}" disabled="{{ai.noOps}}" class="gbtn" style="width: 100%; height: 38px; margin-top: 8px; border-radius: 19px; font-size: 12.5px; font-weight: 800">存成我的主題（另存一份新主題）</button>
       </div></sc-if>
     </div><sc-if value="{{pn.ai.floating}}" hint-placeholder-val="{{false}}"><span sc-camel-on-pointer-down="{{pn.ai.size}}" aria-hidden="true" style="position: absolute; right: 0; bottom: 0; width: 26px; height: 26px; touch-action: none; cursor: nwse-resize; background: linear-gradient(135deg, rgba(0,0,0,0) 55%, var(--wk-line-2) 56% 61%, rgba(0,0,0,0) 62% 71%, var(--wk-line-2) 72% 77%, rgba(0,0,0,0) 78%)"></span></sc-if></div>
 
@@ -1279,13 +1290,162 @@ class Component extends DCLogic {
     if (has(/動態|暈|慢|安靜/)) { ops.push({ g: 'n', k: 'dur', from: tok.n.dur, to: Math.max(120, Math.round(tok.n.dur * 0.6)), why: '動畫縮短' }); notes.push('也可以到「裝置」打開減少動態'); }
     if (has(/對比|清楚|看不清|可讀/) || !ops.length && has(/修|改善/)) this.fixContrast(tok).forEach((o) => ops.push(o));
     if (!ops.length) return { ops: [], notes: ['看不出想改哪裡，試試「櫻花季」「夜間模式」「提高對比」「更圓潤」「減少動態」'] };
-    const next = this.applyOps(JSON.parse(JSON.stringify(tok)), ops);
+    return this.aiFinish(tok, ops, notes);
+  }
+  // 建議的改動都要過這一關：套上去之後文字、按鈕、次要文字的對比不夠，就自動補救（並寫進說明）
+  aiFinish(tok, ops, notes) {
+    const T = this.tc(tok), next = this.applyOps(JSON.parse(JSON.stringify(tok)), ops);
     const before = this.contrast(T.text, T.bg), A = this.tc(next), after = this.contrast(A.text, A.bg);
-    const btnB = this.contrast(T.btnTx, T.btnBg), btnA = this.contrast(A.btnTx, A.btnBg);
-    if (after < 4.5 || btnA < 4.5) this.fixContrast(next).forEach((o) => { ops.push(Object.assign(o, { why: o.why + '（自動補救）' })); this.applyOps(next, [o]); });
-    const A2 = this.tc(next);
-    notes.push('文字對比 ' + before.toFixed(1) + ' → ' + this.contrast(A2.text, A2.bg).toFixed(1) + '　按鈕對比 ' + btnB.toFixed(1) + ' → ' + this.contrast(A2.btnTx, A2.btnBg).toFixed(1));
+    const btnB = this.contrast(T.btnTx, T.btnBg), btnA = this.contrast(A.btnTx, A.btnBg), mutA = this.contrast(A.muted, A.bg);
+    let fixed = 0;
+    if (after < 4.5 || btnA < 4.5 || mutA < 3) this.fixContrast(next).forEach((o) => { fixed++; ops.push(Object.assign(o, { why: o.why + '（自動補救）', auto: true })); this.applyOps(next, [o]); });
+    const A2 = this.tc(next), t2 = this.contrast(A2.text, A2.bg), b2 = this.contrast(A2.btnTx, A2.btnBg), m2 = this.contrast(A2.muted, A2.bg);
+    if (fixed) notes.push({ t: '有 ' + fixed + ' 個顏色對比不夠，已自動調整（標「自動補救」的那幾項）', w: true });
+    if (t2 < 4.5 || b2 < 4.5 || m2 < 3) notes.push({ t: '自動補救後還是有對比不足的地方，套用後到「變數 → 對比檢查」再看一下', w: true });
+    notes.push('文字對比 ' + before.toFixed(1) + ' → ' + t2.toFixed(1) + '　按鈕對比 ' + btnB.toFixed(1) + ' → ' + b2.toFixed(1));
     return { ops, notes };
+  }
+  // ---------- AI 設計師：真的叫 AI（window.YWMaker，os/ai-maker.js）；沒設定 AI 時用上面 aiPlan 的關鍵字版 ----------
+  aiReady() { const i = this.state.aiInf; return !!(i && i.ready && window.YWMaker); }
+  aiSet(o) { this.setState({ ai: Object.assign({}, this.state.ai, o) }); }
+  aiNum() { return { radius: [0, 40, '圓角'], space: [2, 32, '間距'], font: [10, 24, '基本字級'], blur: [0, 40, '玻璃模糊'], dur: [80, 1200, '動畫長度（毫秒）'], opacity: [40, 100, '不透明度'] }; }
+  aiSN() { return { bg: '背景', surface: '卡片底色', accent: '強調色', accent2: '第二強調色', text: '文字', muted: '次要文字', danger: '提醒色', overlay: '最深 / 最淺' }; }
+  aiCN() { return { 'button.bg': '按鈕底色', 'button.text': '按鈕文字', 'card.bg': '卡片', 'bubble.mine': '我的氣泡', 'bubble.theirs': '對方氣泡', 'icon.base': '圖示底座', 'key.bg': '鍵帽', 'notice.bg': '通知卡片', 'nav.bg': '導覽列 / Dock', 'window.bg': '浮動視窗' }; }
+  aiFonts() { return ['sys', 'noto-sans', 'noto-serif', 'wenkai', 'iansui', 'huninn', 'zen-maru', 'hachimaru', 'klee', 'dotgothic', 'orbitron'].filter((id) => !!this.fontById(id)); }
+  aiSys() {
+    return '你是手機主題設計師，幫使用者改「餘溫」虛擬手機的介面主題。只能改主題裡已經有的欄位，不能新增欄位、不能寫 CSS 或程式。\n' +
+      '只輸出一個 JSON 物件，不要任何說明文字、不要 Markdown 程式碼框。只放要改的欄位，沒要改的不要寫。格式：\n' +
+      '{"name":"新主題名稱（12 字內）","summary":"一句話說明改了什麼（40 字內）","palette":{"色票名":"#RRGGBB"},"semantic":{"語意名":"#RRGGBB 或 {色票名}"},"component":{"元件名":"#RRGGBB 或 {語意名}"},"numbers":{"radius":16},"font":"字體 id","mat":"材質 id","motion":"fade","shadow":"soft","wallpaper":{"top":"#RRGGBB","bottom":"#RRGGBB","glow":"#RRGGBB"},"notes":["給使用者的一兩句提醒"]}\n' +
+      '規則：顏色一律 6 位數 #RRGGBB；文字和背景、按鈕文字和按鈕底色的對比至少 4.5:1，次要文字至少 3:1；深色背景配淺色文字、淺色背景配深色文字；numbers 只能用給你的範圍；font、mat、motion、shadow 只能從清單裡選。' +
+      '如果附了參考圖片，就從圖片取主要的顏色和氣氛。全部用繁體中文。';
+  }
+  aiPrompt(q, doc, img) {
+    const t = doc.tok, N = this.aiNum(), SN = this.aiSN(), CN = this.aiCN();
+    const nums = Object.keys(N).map((k) => k + '（' + N[k][2] + '）' + N[k][0] + '～' + N[k][1] + '，現在 ' + t.n[k]).join('；');
+    const fonts = this.aiFonts().map((id) => id + '＝' + this.fontById(id).n).join('、');
+    return '使用者想怎麼改：' + (q || '（沒寫，照參考圖片的感覺改）') + (img ? '\n（附了一張參考圖片）' : '') + '\n\n目前的主題「' + doc.name + '」：\n' +
+      'palette（色票）：' + JSON.stringify(t.p) + '\n' +
+      'semantic（語意色，可以指到色票）：' + JSON.stringify(t.s) + '　說明：' + Object.keys(SN).map((k) => k + '＝' + SN[k]).join('、') + '\n' +
+      'component（元件色，可以指到語意色）：' + JSON.stringify(t.c) + '　說明：' + Object.keys(CN).map((k) => k + '＝' + CN[k]).join('、') + '\n' +
+      'numbers：' + nums + '\n' +
+      'font（現在 ' + t.font + '）可選：' + fonts + '\n' +
+      'mat（現在 ' + t.mat + '）可選：' + this.MATS.map((m) => m[0] + '＝' + m[1]).join('、') + '\n' +
+      'motion（現在 ' + t.motion + '）可選：fade＝淡入淡出、slide＝滑動、scale＝縮放\n' +
+      'shadow（現在 ' + t.shadow + '）可選：none、soft、float、neon、inner\n' +
+      'wallpaper：鎖定畫面和主畫面桌布的漸層（上、下、光暈三個顏色），想換桌布氣氛才給。';
+  }
+  // 前端驗證：只收既有欄位、合法的值、範圍內的數字；其他一律丟掉並說明
+  aiCheck(o, doc) {
+    const tok = doc.tok, ops = [], notes = [], drop = [], N = this.aiNum(), SN = this.aiSN(), CN = this.aiCN();
+    const hex = (v) => { const x = String(v == null ? '' : v).trim(); if (/^#[0-9a-f]{6}$/i.test(x)) return x.toUpperCase(); if (/^#[0-9a-f]{3}$/i.test(x)) return ('#' + x.slice(1).split('').map((c) => c + c).join('')).toUpperCase(); return null; };
+    const ref = (v, keys) => { const m = String(v == null ? '' : v).trim().match(/^\{([a-z0-9.]+)\}$/i); return m && keys.indexOf(m[1]) >= 0 ? '{' + m[1] + '}' : null; };
+    const obj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+    const group = (src, g, keys, label, why) => {
+      if (!obj(src)) return;
+      Object.keys(src).slice(0, 40).forEach((k) => {
+        if (!Object.prototype.hasOwnProperty.call(tok[g], k)) { drop.push(label + '.' + k); return; }
+        const v = hex(src[k]) || (keys ? ref(src[k], keys) : null);
+        if (!v) { drop.push(label + '.' + k); return; }
+        if (v !== tok[g][k]) ops.push({ g, k, from: tok[g][k], to: v, why: why(k) });
+      });
+    };
+    group(o.palette, 'p', null, 'palette', (k) => '色票 ' + k);
+    group(o.semantic, 's', Object.keys(tok.p), 'semantic', (k) => SN[k] || k);
+    group(o.component, 'c', Object.keys(tok.s).concat(Object.keys(tok.p)), 'component', (k) => CN[k] || k);
+    if (obj(o.numbers)) Object.keys(o.numbers).slice(0, 12).forEach((k) => {
+      const R = N[k], v = Number(o.numbers[k]);
+      if (!R || !isFinite(v)) { drop.push('numbers.' + k); return; }
+      const c = Math.round(Math.max(R[0], Math.min(R[1], v)));
+      if (c !== v) notes.push(R[2] + ' 超出範圍，改成 ' + c);
+      if (c !== tok.n[k]) ops.push({ g: 'n', k, from: tok.n[k], to: c, why: R[2] });
+    });
+    const pick = (k, ok, nm, why) => { if (o[k] == null || o[k] === '') return; const v = String(o[k]); if (!ok(v)) { drop.push(k); return; } if (v !== tok[k]) ops.push({ g: 'top', k, from: tok[k], to: v, why, fromT: nm(tok[k]), toT: nm(v) }); };
+    pick('font', (v) => this.aiFonts().indexOf(v) >= 0, (v) => (this.fontById(v) || { n: String(v) }).n.slice(0, 4), '字體');
+    pick('mat', (v) => this.MATS.some((m) => m[0] === v), (v) => (this.MATS.find((m) => m[0] === v) || [v, String(v)])[1], '材質');
+    pick('motion', (v) => ['fade', 'slide', 'scale'].indexOf(v) >= 0, (v) => ({ fade: '淡入', slide: '滑動', scale: '縮放' })[v] || String(v), '換頁方式');
+    pick('shadow', (v) => Object.prototype.hasOwnProperty.call(this.SHADOWS, v), (v) => ({ none: '無', soft: '柔和', float: '浮起', neon: '霓虹', inner: '內陰影' })[v] || String(v), '陰影');
+    if (obj(o.wallpaper)) {
+      const a = hex(o.wallpaper.top), b = hex(o.wallpaper.bottom), gl = hex(o.wallpaper.glow) || a;
+      if (a && b) {
+        const wh = 'radial-gradient(60% 45% at 20% 12%, ' + this.rgba(gl, 0.55) + ', ' + this.rgba(gl, 0) + ' 70%), linear-gradient(180deg, ' + a + ', ' + b + ')';
+        const wl = 'radial-gradient(70% 50% at 75% 20%, ' + this.rgba(gl, 0.6) + ', ' + this.rgba(gl, 0) + ' 70%), linear-gradient(170deg, ' + a + ', ' + b + ')';
+        ops.push({ g: 'top', k: 'wh', from: tok.wh, to: wh, why: '主畫面桌布' }, { g: 'top', k: 'wl', from: tok.wl, to: wl, why: '鎖定畫面桌布' });
+      } else drop.push('wallpaper');
+    }
+    if (drop.length) notes.push({ t: '略過了 ' + drop.length + ' 個不能用的欄位或值：' + drop.slice(0, 6).join('、') + (drop.length > 6 ? '…' : ''), w: true });
+    if (Array.isArray(o.notes)) o.notes.slice(0, 3).forEach((n) => { if (typeof n === 'string' && n.trim()) notes.push(n.trim().slice(0, 80)); });
+    const name = typeof o.name === 'string' ? o.name.trim().replace(/[<>]/g, '').slice(0, 16) : '', sum = typeof o.summary === 'string' ? o.summary.trim().replace(/[<>]/g, '').slice(0, 60) : '';
+    if (!ops.length) return { ops: [], notes: notes.concat(['AI 這次沒有給出能用的改動，換個說法再試一次']), src: 'ai', name, sum };
+    return Object.assign(this.aiFinish(tok, ops, notes), { src: 'ai', name, sum });
+  }
+  // 套到文件：顏色、數值走 applyOps；桌布另外把每一頁的桌布圖層換掉（自己放的照片不動）
+  applyPlan(d, ops) {
+    this.applyOps(d.tok, ops);
+    if (ops.some((o) => o.g === 'top' && (o.k === 'wl' || o.k === 'wh'))) Object.keys(d.pages).forEach((x) => d.pages[x].layers.forEach((L) => { if (L.t === 'wall' && !/^img:/.test(L.fill || '')) L.fill = x === 'lock' || x === 'notif' ? d.tok.wl : d.tok.wh; }));
+    if (ops.some((o) => o.g === 'top' && o.k === 'motion')) Object.keys(d.pages).forEach((k) => { d.pages[k].trans = d.tok.motion; });
+    return d;
+  }
+  aiRun(q0) {
+    const s = this.state, doc = s.doc;
+    if (!doc || s.ai.busy) return;
+    const q = String(q0 == null ? s.ai.q : q0).trim().slice(0, 300);
+    const base = s.ai.pv ? JSON.parse(s.ai.pv) : doc;
+    if (s.ai.pv) this.setState({ doc: base });
+    if (!this.aiReady()) { this.aiSet({ q, plan: Object.assign(this.aiPlan(q, base), { src: 'kw' }), err: '', pv: '' }); return; }
+    if (!q && !s.ai.img) { this.aiSet({ q, err: '先寫一句想怎麼改，或附一張參考圖', pv: '' }); return; }
+    const seq = (this._aiSeq = (this._aiSeq || 0) + 1), img = s.ai.img;
+    this.aiSet({ q, busy: true, err: '', plan: null, pv: '' });
+    window.YWMaker.ask({ system: this.aiSys(), prompt: this.aiPrompt(q, base, !!img), image: img, maxTokens: 1400, timeoutMs: 90000 }).then((r) => {
+      if (seq !== this._aiSeq) return;
+      const o = window.YWMaker.json(r.text);
+      if (!o) { this.aiSet({ busy: false, err: 'AI 回的格式看不懂，再按一次試試，或換個說法' }); return; }
+      const st = this.state, plan = this.aiCheck(o, st.ai.pv ? JSON.parse(st.ai.pv) : st.doc);
+      if (r.noImage && img) plan.notes.unshift({ t: '目前的模型看不到圖片，這次只照文字描述', w: true });
+      if (r.truncated) plan.notes.push({ t: 'AI 的回覆被截斷，可能少了幾個欄位', w: true });
+      this.aiSet({ busy: false, plan });
+    }, (e) => { if (seq !== this._aiSeq) return; this.aiSet({ busy: false, err: (e && e.message) || 'AI 沒有回應，等一下再試' }); });
+  }
+  aiPv() {
+    const s = this.state, pl = s.ai.plan;
+    if (!pl || !pl.ops.length || !s.doc || pl.done) return;
+    if (s.ai.pv) { this.aiPvEnd(); return; }
+    const base = JSON.stringify(s.doc), d = this.applyPlan(JSON.parse(base), pl.ops);
+    this.setState({ doc: d, ai: Object.assign({}, s.ai, { pv: base }) });
+  }
+  aiPvEnd() { const s = this.state; if (!s.ai.pv) return; this.setState({ doc: JSON.parse(s.ai.pv), ai: Object.assign({}, s.ai, { pv: '' }) }); }
+  aiNo() { const s = this.state; this.setState(Object.assign(s.ai.pv ? { doc: JSON.parse(s.ai.pv) } : {}, { ai: Object.assign({}, s.ai, { plan: null, pv: '' }) })); }
+  aiYes() {
+    const s = this.state, pl = s.ai.plan;
+    if (!pl || !pl.ops.length || pl.done) return;
+    this._aiHist = s.hist.length + 1;
+    this.edit((d) => { this.applyPlan(d, pl.ops); });
+    this.setState({ ai: Object.assign({}, this.state.ai, { pv: '', plan: Object.assign({}, pl, { done: true }) }) });
+    this.toastMsg('已套用 ' + pl.ops.length + ' 項，不滿意可以按復原');
+  }
+  aiUndo() {
+    const s = this.state, pl = s.ai.plan;
+    if (s.hist.length !== this._aiHist) { this.toastMsg('套用之後又改過別的，請用上方的「復原」一步一步退'); return; }
+    this.undo();
+    this.setState({ ai: Object.assign({}, this.state.ai, { plan: pl ? Object.assign({}, pl, { done: false }) : null }) });
+    this.toastMsg('已復原 AI 的改動');
+  }
+  // 存成我的主題：另存一份新的專案（不動現在這份），名字用 AI 取的
+  aiSaveMine() {
+    const s = this.state, pl = s.ai.plan;
+    if (!s.doc || !pl || !pl.ops.length) return;
+    const cur = s.ai.pv ? JSON.parse(s.ai.pv) : s.doc, doc = JSON.parse(JSON.stringify(cur));
+    if (!pl.done) this.applyPlan(doc, pl.ops);
+    doc.name = (pl.name || (cur.name + ' · 新配色')).slice(0, 30); doc.versions = [];
+    const p = { id: this.uid('p'), name: doc.name, at: Date.now(), trash: false, doc };
+    const projects = [p].concat(s.projects.map((x) => (x.id === s.pid ? Object.assign({}, x, { name: cur.name, at: Date.now(), doc: cur }) : x)));
+    this.setState({ projects }); this.persist(projects);
+    this.toastMsg('已存成我的主題「' + doc.name + '」，回首頁的「最近」就看得到');
+  }
+  aiImg(e) {
+    const f = e && e.target && e.target.files && e.target.files[0];
+    try { e.target.value = ''; } catch (x) {}
+    if (!f || !window.YWMaker) return;
+    window.YWMaker.shrink(f, 768).then((im) => this.aiSet({ img: im, err: '' }), (er) => this.aiSet({ err: er.message }));
   }
   // ================= PRO state & handlers =================
   PANELS = [['layers', '圖層', 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5'], ['insp', '屬性', 'M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0M14 5v4M8 10v4M16 15v4'], ['motion', '動畫', 'M4 17c4 0 4-10 8-10s4 10 8 10M4 20h16'], ['rules', '規則', 'M5 6h14M5 12h9M5 18h5M17 14l2 2 4-4'], ['assets', '素材', 'M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8'], ['tokens', '變數', 'M12 3.5a8.5 8.5 0 1 0 0 17c1.1 0 1.7-.7 1.7-1.6 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-.9.8-1.6 1.7-1.6h2.2a4.4 4.4 0 0 0 4.4-4.4C21 6.6 17 3.5 12 3.5z'], ['versions', '版本', 'M12 7.5V12l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4h4'], ['ai', 'AI 設計', 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z']];
@@ -1297,7 +1457,7 @@ class Component extends DCLogic {
     dev: 'phone', land: false, safe: true, fscale: 100, reduce: false, zoom: 1, pan: { x: 0, y: 0 }, drag: null, wdrag: null,
     dock: '', wins: {}, zTop: 20, hist: [], fut: [], sim: { time: 'day', weather: 'sun', season: 'autumn', scene: 'daily' },
     tl: { on: false, pos: 0, loop: true, track: 'o', ki: -1 }, sheet: '', sheetLast: 'newproj', imp: { text: '', diag: [], ok: false, doc: null },
-    ai: { q: '', plan: null }, vName: '', rule: { when: 'weather', is: 'rain', act: 'particle', key: 'bg', val: 'petal', comp: 'Button' },
+    ai: { q: '', plan: null, busy: false, err: '', img: null, pv: '' }, aiInf: null, vName: '', rule: { when: 'weather', is: 'rain', act: 'particle', key: 'bg', val: 'petal', comp: 'Button' },
     asTab: 'img', up: null, asLic: false, mine: [], layQ: '', pvT0: 0, pvTap: {}, pvPage: 'home', pvFade: false, press: '', demo: 'open', demoOn: false,
     tokTrace: 'button.bg', imgs: {}, toast: null, toastLast: '', now: Date.now(), renameV: '', menu: '',
     fontQ: '', fontLang: 'all', fontCat: '全部風格', fontShow: 24, fontFav: [], fontImp: [], fontFail: {}, fontBusy: false, fontFor: 'layer', compCat: '全部'
@@ -1318,6 +1478,7 @@ class Component extends DCLogic {
     const imgs = {};
     list.forEach((p) => Object.keys(p.doc.pages).forEach((k) => { const b = p.doc.pages[k].bg; if (/^img:/.test(b || '')) { try { const d = ls && ls.getItem('warmth.pro.img.' + b.slice(4)); if (d) imgs[b.slice(4)] = d; } catch (e) {} } }));
     this.setState({ projects: list, imgs });
+    if (window.YWMaker) window.YWMaker.info().then((i) => this.setState({ aiInf: i }));
     this.fontInit();
     this.tick = setInterval(() => this.step(), 33);
   }
@@ -1337,14 +1498,17 @@ class Component extends DCLogic {
   saveNow() {
     const s = this.state;
     if (!s.doc || !s.pid) return;
-    const projects = s.projects.map((p) => (p.id === s.pid ? Object.assign({}, p, { name: s.doc.name, at: Date.now(), doc: s.doc }) : p));
+    const cur = s.ai && s.ai.pv ? JSON.parse(s.ai.pv) : s.doc;   // AI 設計師預覽中：存的是預覽前的樣子
+    const projects = s.projects.map((p) => (p.id === s.pid ? Object.assign({}, p, { name: cur.name, at: Date.now(), doc: cur }) : p));
     this.setState({ projects });
     this.persist(projects);
   }
   persist(list) { try { this.ls().setItem('warmth.pro.projects', JSON.stringify(list)); } catch (e) { this.toastMsg('裝置空間不夠，最近的修改沒存到'); } }
   edit(fn, key) {
-    const s = this.state, now = Date.now();
+    let s = this.state;
+    const now = Date.now();
     if (!s.doc) return;
+    if (s.ai && s.ai.pv) { s = Object.assign({}, s, { doc: JSON.parse(s.ai.pv) }); this.setState({ doc: s.doc, ai: Object.assign({}, this.state.ai, { pv: '' }) }); }   // 預覽中又改了別的：先結束預覽
     const doc = JSON.parse(JSON.stringify(s.doc));
     if (fn(doc) === false) return;
     const co = !!key && key === this._ek && now - this._et < 900;
@@ -1355,7 +1519,7 @@ class Component extends DCLogic {
     this.saveSoon();
   }
   snap(doc) { const d = JSON.parse(JSON.stringify(doc)); delete d.versions; return JSON.stringify(d); }
-  undo() { const s = this.state; if (!s.hist.length) return; const prev = JSON.parse(s.hist[s.hist.length - 1]); this.setState({ doc: prev, hist: s.hist.slice(0, -1), fut: [JSON.stringify(s.doc)].concat(s.fut).slice(0, 60), sel: s.sel.filter((id) => this.findIn(prev, id)) }); this._ek = ''; this.saveSoon(); }
+  undo() { const s = this.state; if (s.ai && s.ai.pv) { this.aiPvEnd(); return; } if (!s.hist.length) return; const prev = JSON.parse(s.hist[s.hist.length - 1]); this.setState({ doc: prev, hist: s.hist.slice(0, -1), fut: [JSON.stringify(s.doc)].concat(s.fut).slice(0, 60), sel: s.sel.filter((id) => this.findIn(prev, id)) }); this._ek = ''; this.saveSoon(); }
   redo() { const s = this.state; if (!s.fut.length) return; const nx = JSON.parse(s.fut[0]); this.setState({ doc: nx, fut: s.fut.slice(1), hist: s.hist.concat([JSON.stringify(s.doc)]).slice(-60), sel: s.sel.filter((id) => this.findIn(nx, id)) }); this._ek = ''; this.saveSoon(); }
   findIn(doc, id) { let f = null; Object.keys(doc.pages).forEach((k) => { const L = doc.pages[k].layers.find((x) => x.id === id); if (L) f = L; }); return f; }
   layers(doc) { const d = doc || this.state.doc; return d ? d.pages[this.state.page].layers : []; }
@@ -1867,19 +2031,36 @@ class Component extends DCLogic {
     } else out.ve = { name: '', onName: () => {}, empty: true, make: () => {}, list: [] };
     // ----- ai -----
     if (this.panelVisible('ai')) {
-      const plan = s.ai.plan;
-      const sw = (v) => (typeof v === 'number' ? 'rgba(255,255,255,.85)' : this.isHex(v) ? v : this.isHex(this.rv(String(v), tok)) ? this.rv(String(v), tok) : 'rgba(255,255,255,.85)');
-      const txt = (v) => (typeof v === 'number' ? String(v) : this.isHex(v) || /^\{/.test(String(v)) ? '' : String(v).slice(0, 6));
+      const A = s.ai, plan = A.plan, inf = s.aiInf, M = window.YWMaker, ready = this.aiReady();
+      const grad = (v) => typeof v === 'string' && /gradient\(/.test(v);
+      const sw = (v) => (typeof v === 'number' ? 'rgba(255,255,255,.85)' : grad(v) ? v : this.isHex(v) ? v : this.isHex(this.rv(String(v), tok)) ? this.rv(String(v), tok) : 'rgba(255,255,255,.85)');
+      const txt = (v) => (typeof v === 'number' ? String(v) : grad(v) || this.isHex(v) || /^\{/.test(String(v)) ? '' : String(v).slice(0, 6));
+      const mode = !M || !M.live ? ['離線示範版', '不在餘溫主畫面裡打開，只能用關鍵字套規則產生建議（不連網、不呼叫 AI）。', 'rgba(255,201,138,.22)', 'var(--wk-ink)']
+        : !inf ? ['正在確認 AI 設定…', '馬上好。', 'var(--wk-surface-2)', 'var(--wk-ink-2)']
+        : !ready ? ['關鍵字示範版（還沒設定 AI）', '現在用關鍵字套規則產生建議，不會連網、也不會呼叫 AI。到「AI 服務」設定好之後，就能用描述或參考圖片請 AI 幫你配色。', 'rgba(255,201,138,.22)', 'var(--wk-ink)']
+        : ['AI 設計師 · ' + (inf.official ? '餘溫官方' : inf.name || 'AI') + (inf.model ? '（' + inf.model + '）' : ''), '照你的描述（可以附一張參考圖）請 AI 產生改動。只會改主題裡已有的顏色、數值、字體、材質和桌布；套用前會先檢查對比，所有改動都要你按「套用」才會生效。', 'var(--wk-acc-soft)', 'var(--wk-ink)'];
+      const costT = ready && M ? M.costText(900, !!A.img, inf) : '';
+      const pv = !!A.pv, done = !!(plan && plan.done);
       out.ai = {
-        q: s.ai.q, onQ: (e) => this.setState({ ai: Object.assign({}, this.state.ai, { q: String(e.target.value).slice(0, 120) }) }),
-        chips: ['改成櫻花季', '夜間模式', '提高對比', '更圓潤', '減少動態', '霓虹科技'].map((n) => ({ n, go: () => this.setState({ ai: { q: n, plan: this.aiPlan(n, this.state.doc) } }) })),
-        run: () => this.setState({ ai: Object.assign({}, this.state.ai, { plan: this.aiPlan(this.state.ai.q, this.state.doc) }) }),
+        modeH: mode[0], modeT: mode[1], modeBg: mode[2], modeC: mode[3], needSet: !!(M && M.live && inf && !ready), goSet: () => { try { window.WOS.go('AI.html'); } catch (e) {} },
+        ph: ready ? '想怎麼改？例如：秋天的楓葉色、像深夜的咖啡店、字大一點好讀' : '想怎麼改？例如：改成櫻花季、可讀性好一點',
+        q: A.q, onQ: (e) => this.aiSet({ q: String(e.target.value).slice(0, 300) }),
+        chips: (ready ? ['秋天楓葉', '深夜咖啡店', '海邊清晨', '提高對比', '更圓潤', '減少動態'] : ['改成櫻花季', '夜間模式', '提高對比', '更圓潤', '減少動態', '霓虹科技']).map((n) => ({ n, go: () => (ready ? this.aiSet({ q: n }) : this.aiRun(n)) })),
+        imgOk: ready, hasImg: !!A.img, noImg: !A.img, imgBg: A.img ? 'center / cover no-repeat url("' + A.img.url + '")' : 'none',
+        imgNote: inf && inf.vision === false ? '目前的模型可能看不到圖片，會只照文字改' : '參考圖會跟著描述一起送給 AI',
+        imgPick: () => this.clickInput('paiimg'), imgFile: (e) => this.aiImg(e), imgDel: () => this.aiSet({ img: null }),
+        costOn: !!costT, costT,
+        run: () => this.aiRun(), busy: !!A.busy, runL: A.busy ? 'AI 正在想…' : ready ? '請 AI 產生建議' : '產生建議（關鍵字版）',
+        errOn: !!A.err, err: A.err || '',
         planOn: !!plan, count: plan ? plan.ops.length : 0, noOps: !(plan && plan.ops.length),
-        ops: plan ? plan.ops.map((o) => ({ k: o.k, why: o.why, fromSw: sw(o.from), fromT: txt(o.from), toSw: sw(o.to), toT: txt(o.to) })) : [], notes: plan ? plan.notes.map((t) => ({ t })) : [],
-        no: () => this.setState({ ai: Object.assign({}, this.state.ai, { plan: null }) }),
-        yes: () => { const pl = this.state.ai.plan; if (!pl || !pl.ops.length) return; this.edit((d) => { this.applyOps(d.tok, pl.ops); }); this.setState({ ai: Object.assign({}, this.state.ai, { plan: null }) }); this.toastMsg('已套用 ' + pl.ops.length + ' 項，不滿意可以按復原'); }
+        srcT: plan && plan.src === 'ai' ? 'AI' : '關鍵字', srcBg: plan && plan.src === 'ai' ? 'var(--wk-acc-soft)' : 'rgba(255,201,138,.24)', srcC: plan && plan.src === 'ai' ? 'var(--wk-acc)' : 'var(--wk-ink)',
+        headOn: !!(plan && (plan.name || plan.sum)), name: (plan && plan.name) || '新配色', sum: (plan && plan.sum) || '',
+        ops: plan ? plan.ops.map((o) => ({ k: o.k, why: o.why, fromSw: sw(o.from), fromT: o.fromT != null ? o.fromT : txt(o.from), toSw: sw(o.to), toT: o.toT != null ? o.toT : txt(o.to) })) : [],
+        notes: plan ? plan.notes.map((n) => (typeof n === 'string' ? { t: n, c: 'var(--wk-ink-2)' } : { t: n.t, c: n.w ? 'var(--wk-warn, #B7791F)' : 'var(--wk-ink-2)' })) : [],
+        pvOn: pv, pvL: pv ? '結束預覽' : '預覽', todo: !done, done,
+        no: () => this.aiNo(), pv: () => this.aiPv(), yes: () => this.aiYes(), undo: () => this.aiUndo(), close: () => this.aiSet({ plan: null }), mine: () => this.aiSaveMine()
       };
-    } else out.ai = { q: '', onQ: () => {}, chips: [], run: () => {}, planOn: false, count: 0, noOps: true, ops: [], notes: [], no: () => {}, yes: () => {} };
+    } else out.ai = { modeH: '', modeT: '', modeBg: '', modeC: '', needSet: false, goSet: () => {}, ph: '', q: '', onQ: () => {}, chips: [], imgOk: false, hasImg: false, noImg: true, imgBg: 'none', imgNote: '', imgPick: () => {}, imgFile: () => {}, imgDel: () => {}, costOn: false, costT: '', run: () => {}, busy: false, runL: '', errOn: false, err: '', planOn: false, count: 0, noOps: true, srcT: '', srcBg: '', srcC: '', headOn: false, name: '', sum: '', ops: [], notes: [], pvOn: false, pvL: '', todo: true, done: false, no: () => {}, pv: () => {}, yes: () => {}, undo: () => {}, close: () => {}, mine: () => {} };
     return out;
   }
   quickFonts(cur, pick) {

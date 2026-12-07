@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="frame-src 'none'; child-src 'none'"><!-- 預覽的小 App 不能把自己導到外面的網址（沙盒 iframe 是 srcdoc，不受影響） -->
+<title>APP 工坊</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="AppLab"></script>
+<link rel="stylesheet" href="applab.css">
+</head>
+<body>
+<!-- APP 工坊（os/AppLab.html）：描述想要的小 App，AI 寫成一個單檔 HTML；在沙盒裡預覽、再描述一次修改、存成「我的 App」、放到主畫面。
+     存放與沙盒在 os/myapps.js；AI 接頭在 os/ai-maker.js；沒設定 AI 時用 os/applab-tpl.js 的離線範本。打開存好的 App 用 os/MyApp.html。 -->
+<div id="al" data-wos-root>
+  <header class="al-top">
+    <button type="button" class="wk-round" id="al-back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <div class="al-head"><span class="wk-kicker" data-no-hans>APP LAB</span><h1>APP 工坊</h1></div>
+    <button type="button" class="wk-round" id="al-imp" aria-label="匯入 App 檔"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg></button>
+    <input type="file" id="al-impf" accept=".json,application/json" hidden>
+  </header>
+  <div class="al-tabs"><div class="wk-seg" id="al-tab" data-wk-capsule role="tablist" aria-label="分頁"><button type="button" role="tab" data-v="make">做一個</button><button type="button" role="tab" data-v="mine">我的 App</button></div></div>
+
+  <main class="al-scroll" id="al-scroll">
+    <section id="al-make">
+      <div class="al-mode" id="al-mode" role="status"></div>
+      <label class="al-lbl" for="al-q" id="al-qlbl">想要什麼小 App？</label>
+      <textarea id="al-q" class="al-ta" rows="3" maxlength="400" placeholder="例如：喝水紀錄，一天八杯，每喝一杯點一下，晚上會顯示今天喝了幾杯"></textarea>
+      <div class="al-chips" id="al-chips"></div>
+      <p class="al-cost" id="al-cost" hidden></p>
+      <button type="button" class="wk-btn al-go" id="al-go"><span class="al-spin" aria-hidden="true"></span><span id="al-gol">請 AI 做出來</span></button>
+      <p class="al-err" id="al-err" role="alert" hidden></p>
+
+      <div class="al-pv" id="al-pv" hidden>
+        <div class="al-pvbar">
+          <span class="al-pvic" id="al-pvic" aria-hidden="true"></span>
+          <b id="al-pvn">預覽</b>
+          <span class="al-tag" id="al-pvtag"></span>
+          <span class="al-sp"></span>
+          <button type="button" class="al-mini" id="al-reload" aria-label="重新開始預覽"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></svg></button>
+        </div>
+        <div class="al-stage" id="al-stage"></div>
+        <p class="al-warn" id="al-bug" hidden><span id="al-bugt"></span><button type="button" id="al-fix">請 AI 修好</button></p>
+        <p class="al-note">預覽在沙盒裡跑：不能連網、不能打開別的頁面；預覽裡存的資料只是暫時的。</p>
+
+        <label class="al-lbl" for="al-mod">想改哪裡？</label>
+        <div class="al-modrow"><textarea id="al-mod" class="al-ta" rows="2" maxlength="300" placeholder="例如：按鈕改成圓的、加一個每週統計"></textarea></div>
+        <div class="al-row"><button type="button" class="wk-btn-ghost al-half" id="al-undo" disabled>退回上一版</button><button type="button" class="wk-btn al-half" id="al-modgo">請 AI 修改</button></div>
+
+        <details class="al-code"><summary>看程式碼／自己改</summary><textarea id="al-src" class="al-ta al-mono" rows="10" spellcheck="false" aria-label="程式碼"></textarea><button type="button" class="wk-btn-ghost al-full" id="al-srcgo">用這份程式碼更新預覽</button></details>
+
+        <div class="al-card">
+          <div class="al-ident">
+            <span class="al-icon" id="al-icon" aria-hidden="true"></span>
+            <div class="al-idf">
+              <label class="al-lbl" for="al-name">名稱</label>
+              <input id="al-name" class="wk-input al-in" maxlength="16" placeholder="App 名稱">
+            </div>
+          </div>
+          <div class="al-lbl">圖示</div>
+          <div class="al-emojis" id="al-emojis" role="radiogroup" aria-label="圖示"></div>
+          <div class="al-colors" id="al-colors" role="radiogroup" aria-label="顏色"></div>
+          <button type="button" class="wk-btn al-full" id="al-save">存成我的 App</button>
+          <div class="al-row" id="al-after" hidden><button type="button" class="wk-btn-ghost al-half" id="al-home">放到主畫面</button><button type="button" class="wk-btn-ghost al-half" id="al-open">打開</button></div>
+          <button type="button" class="al-link" id="al-new">清掉，重新做一個</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="al-mine" hidden>
+      <p class="al-note al-top-note">存在這台裝置（有開雲端存檔就會一起備份）。匯出的 App 檔是 JSON，之後可以拿去「應用市場」分享。</p>
+      <ul class="al-list" id="al-list"></ul>
+    </section>
+  </main>
+</div>
+<script src="ai-maker.js"></script>
+<script src="myapps.js"></script>
+<script src="applab-tpl.js"></script>
+<script src="applab.js"></script>
+</body>
+</html>

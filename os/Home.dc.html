@@ -1466,6 +1466,7 @@ class Component extends DCLogic {
     wander: { n: '平行漫遊', href: 'Wander.html', g: 'gChat', glow: 'rgba(174,200,245,.3)', d: 'M11 5.5a7.5 7.5 0 1 0 7.2 9.6M3.5 13H11M11 5.5c-2 2.2-3 4.7-3 7.5s1 5.3 3 7.5c1.2-1.3 2-2.7 2.5-4.2M17.5 3.2a3 3 0 0 1 3 3c0 2.1-3 4.8-3 4.8s-3-2.7-3-4.8a3 3 0 0 1 3-3zM17.5 6.2h.01' },
     weather: { n: '天氣瓶', href: 'Weather.html', g: 'gChat', glow: 'rgba(170,205,240,.3)', d: 'M9.5 3.5h5M10 3.5v3.3a6.6 6.6 0 1 0 4 0V3.5M7.7 14.6c1.4-1 2.9-1 4.3 0s2.9 1 4.3 0' },   // 天氣瓶 WEATHER BOTTLE（os/Weather.html）
     schedule: { n: 'TA 的一天', k: '行程 日程 作息 忙碌 現在在做什麼', href: 'Schedule.html', g: 'gChat', glow: 'rgba(174,200,245,.3)', d: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2M3.5 12h1.5M19 12h1.5M12 3.5V5' },   // TA 的一天（os/Schedule.html）
+    applab: { n: 'APP 工坊', k: '自訂 App 小程式 AI 工作助手', href: 'AppLab.html', g: 'gForum', glow: 'rgba(170,190,255,.32)', d: 'M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM16.5 13.5v6M13.5 16.5h6' },   // APP 工坊（os/AppLab.html）：請 AI 做小 App；做好的 App 勾「放到主畫面」就以 my_<id> 出現在這裡（myAppsMerge）
     space: { n: '3D 房間', href: 'Space.html', g: 'gChat', glow: 'rgba(127,227,255,.32)', d: 'M3.5 10.2 12 4l8.5 6.2V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM9 20v-5.5h6V20M7.2 10.5h.01M16.8 10.5h.01' },
     ledger: { n: '歲序簿', href: 'Ledger.html', g: 'gChat', glow: 'rgba(108,134,230,.3)', d: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM11.3 7.2l5.3 8-9.3-.9zM12 1.8V4M12 20v2.2M1.8 12H4M20 12h2.2M12 11.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z' },
     boardclub: { n: '桌遊俱樂部', href: 'BoardClub.html', g: 'gMood', glow: 'rgba(217,199,156,.3)', d: 'M12 3.6a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM10.2 9.4h3.6M10.7 9.4l-1.2 6.1h5l-1.2-6.1M3.6 17.4 12 13.9l8.4 3.5L12 20.9z' },
@@ -1480,7 +1481,7 @@ class Component extends DCLogic {
     identity: { n: '身分中心', href: 'Identity.html', g: 'gMe', glow: 'rgba(201,184,255,.3)', d: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.3M18.5 14.2a6.5 6.5 0 0 1 3 5.8' },
     settings: { n: '設定', href: 'Settings.dc.html', g: 'gMe', glow: 'rgba(140,220,220,.24)', d: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7.6 7.6 0 0 1-2 1.2L14.8 21h-4l-.3-2a7.6 7.6 0 0 1-2-1.2l-1.9.7-2-3.4 1.6-1.2a7.4 7.4 0 0 1 0-2.4L4.6 10.3l2-3.4 1.9.7a7.6 7.6 0 0 1 2-1.2l.3-2h4l.3 2a7.6 7.6 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7.4 7.4 0 0 1 0 2.4z' }
   };
-  DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['space', 'photos', 'music', 'cycle', 'neon', 'camera', 'map', 'notes', 'wallet', 'clock', 'settings', 'sms', 'diary', 'anima', 'memory', 'gallery', 'roundtable', 'debate', 'werewolf', 'library', 'ledger'], ['world', 'couple', 'theater', 'tycoon', 'gamecreator', 'boardclub', 'buddy', 'store', 'paint', 'wander', 'connect', 'identity']], dock: ['chat', 'moments', 'phone', 'mail'] };
+  DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['space', 'photos', 'music', 'cycle', 'neon', 'camera', 'map', 'notes', 'wallet', 'clock', 'settings', 'sms', 'diary', 'anima', 'memory', 'gallery', 'roundtable', 'debate', 'werewolf', 'library', 'ledger'], ['world', 'couple', 'theater', 'tycoon', 'gamecreator', 'boardclub', 'buddy', 'store', 'paint', 'wander', 'connect', 'identity', 'applab']], dock: ['chat', 'moments', 'phone', 'mail'] };
   // 霧（預設，淺色系統配色）：霧藍水彩暈＋紙紋（紙紋在 .wmist，用 CSS 類別畫，色相配色才會跟著換色）
   WPM = { id: 'mist', n: '霧', f: 'cool', bg: 'radial-gradient(130% 62% at 12% -6%, var(--mw-a), transparent 64%), radial-gradient(80% 42% at 104% 34%, var(--mw-b), transparent 72%), radial-gradient(120% 48% at 40% 104%, rgba(255,255,255,.95), rgba(255,255,255,0) 72%), linear-gradient(180deg, var(--mw-0) 0%, var(--mw-1) 34%, var(--mw-2) 66%, var(--mw-3) 100%)', o1: 'rgba(255,255,255,.55)', o2: 'var(--mw-o, rgba(150,180,215,.3))', o3: 'rgba(255,255,255,.6)', light: true, tex: 'wmist' };
   WPS = [
@@ -2131,9 +2132,10 @@ class Component extends DCLogic {
     this.csMount();
     this.npRead(); this.extRead(); this.npI = setInterval(() => { this.npRead(); this.extRead(); }, 4000);
     this._onSt = () => { this.npRead(); this.extRead(); }; try { window.addEventListener('storage', this._onSt); } catch (x) {}
+    this._onMy = (e) => this.myAppsSync(e); try { window.addEventListener('storage', this._onMy); } catch (x) {}
     this.tick = setInterval(() => { const c = this.state.call; this.setState({ now: Date.now(), secs: c && c.phase === 'live' ? this.state.secs + 1 : this.state.secs }); }, 1000);
   }
-  componentWillUnmount() { this.csUnmount(); try { window.removeEventListener('storage', this._onSt); } catch (x) {} clearTimeout(this.wEdgeT); clearTimeout(this._wsT); clearTimeout(this.mgT); clearInterval(this.npI); clearInterval(this.tick); clearTimeout(this.lpT); clearTimeout(this.edgeT); this.timers.forEach(clearTimeout); }
+  componentWillUnmount() { this.csUnmount(); try { window.removeEventListener('storage', this._onSt); window.removeEventListener('storage', this._onMy); } catch (x) {} clearTimeout(this.wEdgeT); clearTimeout(this._wsT); clearTimeout(this.mgT); clearInterval(this.npI); clearInterval(this.tick); clearTimeout(this.lpT); clearTimeout(this.edgeT); this.timers.forEach(clearTimeout); }
   p2(n) { return (n < 10 ? '0' : '') + n; }
   dur(s) { return s >= 60 ? Math.floor(s / 60) + ' 分 ' + this.p2(s % 60) + ' 秒' : s + ' 秒'; }
   when(ts) {
@@ -2377,11 +2379,12 @@ class Component extends DCLogic {
   CATS = { forum: 's', chat: 's', moments: 's', phone: 's', mail: 's', me: 's', photos: 'm', music: 'm', camera: 'm', closet: 'l', mood: 'l', cycle: 'l', notes: 't', clock: 't', settings: 't', map: 't', wallet: 't', neon: 'p' };
   FN = { s: '社交', m: '影音', l: '生活', t: '工具', p: '娛樂' };
   loadLay() {
+    this.myAppsMerge();
     const W = this.wLoad(), fit = (L0) => { const mp = W.wl.reduce((m, w) => Math.max(m, w.p), 0); while (L0.pages.length <= mp) L0.pages.push([]); return this.trimW(this.norm(L0, W.wl), W.wl); };
     let o = null;
     try { o = JSON.parse(window.localStorage.getItem('warmth.home.layout') || 'null'); } catch (e) { o = null; }
     W.wl = this.wDuoOnce(W.wl, W.wseq, o && o.L && Array.isArray(o.L.pages) && Array.isArray(o.L.pages[0]) ? o.L.pages[0].length : this.DEF.pages[0].length);
-    const r0 = fit(JSON.parse(JSON.stringify(this.DEF))), out = { L: r0.L, F: {}, lib: [], fseq: 0, wl: r0.wl, wseq: W.wseq };
+    const r0 = fit(this.myAppsDef(JSON.parse(JSON.stringify(this.DEF)))), out = { L: r0.L, F: {}, lib: [], fseq: 0, wl: r0.wl, wseq: W.wseq };
     if (!o || o.v !== 1 || !o.L || !Array.isArray(o.L.pages) || !Array.isArray(o.L.dock)) return out;
     this.migRetired(o);   // 收掉的 App（mcp、eats）換成接手的 App
     const seen = {}, F = {}, okF = {};
@@ -2394,6 +2397,29 @@ class Component extends DCLogic {
     if (!L.pages.length) L.pages.push([]);
     const r1 = fit(L);
     return { L: r1.L, F, lib, fseq: Math.max(0, +o.fseq || 0), wl: r1.wl, wseq: W.wseq };
+  }
+  // 我的 App（APP 工坊做的；清單在 warmth.myapps，見 os/myapps.js）：勾了「放到主畫面」的才加進 App 清單（鍵是 my_<id>），
+  // 圖示用它自己的 PNG，點了打開共用的執行頁 MyApp.html#<id>。拿掉勾選或刪掉的，下次排版時自然就不在了。
+  myAppsMerge() {
+    let a = [];
+    try { const o = JSON.parse(window.localStorage.getItem('warmth.myapps') || 'null'); a = o && Array.isArray(o.list) ? o.list : []; } catch (e) { a = []; }
+    Object.keys(this.A).forEach((k) => { if (k.indexOf('my_') === 0) delete this.A[k]; });
+    a.slice(0, 40).forEach((m) => {
+      if (!m || !m.home || !/^[a-z0-9]{4,24}$/i.test(String(m.id || ''))) return;
+      const ic = /^data:image\/png;base64,[a-z0-9+/=]+$/i.test(String(m.icon || '')) ? m.icon : '';
+      this.A['my_' + m.id] = { n: String(m.name || '我的 App').slice(0, 16), k: '我的 App 自訂', href: 'MyApp.html#' + m.id, img: ic, g: 'gForum', glow: 'rgba(170,190,255,.3)', d: 'M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z' };
+    });
+  }
+  myAppsDef(L) { Object.keys(this.A).forEach((k) => { if (k.indexOf('my_') === 0) L.pages[L.pages.length - 1].push(k); }); return L; }
+  // APP 工坊改了清單（別的畫面寫 localStorage 會收到 storage 事件）：重新排一次
+  myAppsSync(e) {
+    if (e && e.key !== null && !/(^|:)warmth\.myapps$/.test(String(e.key))) return;   // 小號的鍵會是 idn:<id>:warmth.myapps
+    const before = Object.keys(this.A).filter((k) => k.indexOf('my_') === 0).map((k) => k + '|' + this.A[k].n + '|' + this.A[k].img.length).join(',');
+    this.myAppsMerge();
+    const after = Object.keys(this.A).filter((k) => k.indexOf('my_') === 0).map((k) => k + '|' + this.A[k].n + '|' + this.A[k].img.length).join(',');
+    if (before === after) return;
+    const lay = this.loadLay();
+    this.setState({ L: lay.L, F: lay.F, lib: lay.lib, fseq: lay.fseq, wl: lay.wl, page: Math.min(this.state.page || 0, lay.L.pages.length - 1) });
   }
   // 收掉的 App → 接手的 App（2026-12）：「MCP 控制中心」（mcp）併進「萬物互聯」；「外賣」（eats）收掉，外賣改在萬物互聯的「外賣」分頁（Connect.html#food）。
   // 舊排版裡的收掉的 App：接手的 App 還沒擺在主畫面、資料夾或 Dock 上，就接手它的位置；已經擺了就直接拿掉
