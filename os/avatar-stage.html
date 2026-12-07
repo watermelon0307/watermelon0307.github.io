@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>形象舞台</title>
+<!-- 使用者自己導入的 Live2D／VRM 在這一頁畫。永遠開在 iframe 裡（通話畫面、形象頁的預覽）：
+     Live2D 用的 PixiJS、VRM 用的 three.js 都關在這裡，不會跟外面頁面的版本打架；拿掉 iframe 就把顯示記憶體全部放掉。
+     外面用 iframe.contentWindow.YWAvatarStage 控制（說明在 avatar-stage.js 開頭）。 -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #bg { position: fixed; inset: 0; background-size: cover; background-position: center; transition: opacity .4s; }
+  #stage { position: fixed; inset: 0; touch-action: none; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  #msg { position: fixed; left: 50%; top: 50%; translate: -50% -50%; max-width: 78%; padding: 10px 14px; border-radius: 14px; background: rgba(12, 14, 24, .62); color: #EEF2FB;
+    font: 500 13px/1.6 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; text-align: center; pointer-events: none; opacity: 0; transition: opacity .3s; }
+  #msg.on { opacity: 1; }
+  #msg i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: #fff; animation: sp .8s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { #msg i { animation-duration: 2s; } }
+</style>
+</head>
+<body>
+<div id="bg" aria-hidden="true"></div>
+<div id="stage"></div>
+<div id="msg" role="status" aria-live="polite"></div>
+<script src="avatar-store.js?v=20261207a"></script>
+<script src="l2d-emotion.js"></script>
+<script src="avatar-stage.js?v=20261207a"></script>
+</body>
+</html>

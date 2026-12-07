@@ -208,7 +208,8 @@
   // ---------- 通話畫面出現、消失 ----------
   function check() {
     const call = $(".call"), C = window.YWCall, st = C && C.state, id = st && st.id, charId = st && st.charId;
-    if (!call || !id || !charId || lsGet("yw_call_l2d") === "off") { if (S.call) stop(false); return; }
+    // 角色綁了我自己導入的形象（yw-call-avatar.js）：這通電話交給它
+    if (!call || !id || !charId || lsGet("yw_call_l2d") === "off" || (window.YWCallAvatar && window.YWCallAvatar.claims(charId))) { if (S.call) stop(false); return; }
     if (S.call === call && S.id === id && S.charId === charId) {
       if (S.host && !S.host.isConnected) { const bg = $(".blur-bg", call); call.insertBefore(S.host, bg && bg.parentNode === call ? bg.nextSibling : call.firstChild); }
       return;

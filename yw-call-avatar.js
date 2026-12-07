@@ -1,0 +1,197 @@
+/* 餘溫通話：我自己導入的形象（window.YWCallAvatar）
+   角色在「形象」頁（os/Avatar.html）綁了我導入的 Live2D 或 VRM：電話接通後，通話畫面換成它——
+   - 畫在 os/avatar-stage.html 這個 iframe 裡（PixiJS／three.js 關在裡面，不跟外面的版本打架；掛斷就整個拿掉，顯示記憶體全放掉）。
+   - 嘴：每一格讀 __ywCallMonitor（drawSource==='out' 時的 level，就是聲波那個音量）→ level；
+     讀不到音量（系統朗讀之類）但 TA 正在說話 → 照那句話的字數一開一合（talk）。
+   - 表情：TA 在想是思考的樣子；每說一句用那句話換表情（os/l2d-emotion.js，在 iframe 裡）；回到聆聽幾秒後回平常。
+   - 通話中可以直接在 TA 身上拖曳移動、兩指縮放；放開就存回綁定（下次通話、形象頁都一樣）。
+   - 失敗（裝置畫不動、模型壞了、被刪了）：名字下方的小膠囊說一聲，改回內建的樣子（yw-call-l2d.js 接手）。
+   - 版面跟內建 Live2D 一樣（yw-call-l2d.css 的 .ycl 那一套：名字收成一小行、字幕在下面）。
+   - 關掉：localStorage yw_call_avatar="off"（照舊用內建）。
+   給 yw-call-l2d.js：YWCallAvatar.claims(角色 id) → 這通電話由我負責（內建的 Live2D 就不要掛）。
+   除錯：YWCallAvatar.state、YWCallAvatar.stage。 */
+(() => {
+  "use strict";
+  if (window.YWCallAvatar) return;
+  const $ = (s, el = document) => el.querySelector(s);
+  const SITE = new URL(".", (document.currentScript && document.currentScript.src) || location.href).href;
+  const BIND_KEY = "warmth.avatar.bind";
+  const S = { gen: 0, call: null, id: "", charId: "", host: null, frame: null, stage: null, chip: null, raf: 0, n: 0, speaking: false, talking: false, phase: "", lastLine: "", idleT: 0, failed: "", cfgSig: "" };
+
+  function lsGet(k) { try { return localStorage.getItem(k) || ""; } catch { return ""; } }
+  function bindOf(charId) {
+    if (!charId || lsGet("yw_call_avatar") === "off") return null;
+    let all = {};
+    try { all = JSON.parse(lsGet(BIND_KEY) || "{}") || {}; } catch { all = {}; }
+    const b = all[charId];
+    return b && b.model && (b.kind === "live2d" || b.kind === "vrm") ? b : null;
+  }
+  /** 這位角色這通電話由自己導入的形象負責？（載入失敗過的那一通不算，讓內建接手） */
+  function claims(charId) {
+    if (!bindOf(charId)) return false;
+    const st = window.YWCall && window.YWCall.state;
+    return !(S.failed && st && S.failed === st.id);
+  }
+
+  // ---------- 樣式（只有幾條，跟 yw-call-l2d.css 的 .ycl 版面一起用） ----------
+  (function css() {
+    if ($("style[data-yca]")) return;
+    const st = document.createElement("style"); st.dataset.yca = "1";
+    st.textContent = ".call>.yca-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:1;background:transparent;color-scheme:normal}" +
+      ".call.yca-in .top,.call.yca-in .subs{pointer-events:none}";
+    document.head.appendChild(st);
+  })();
+
+  // 她的半身擺在名字與字幕之間（跟 yw-call-l2d.js 的 insets 一樣）
+  function insets() {
+    const W = innerWidth || 390, H = innerHeight || 844;
+    if (W > H * 1.15) return { top: 0.1, bottom: 0.25 };
+    if (W >= 700) return { top: 0.11, bottom: 0.27 };
+    return { top: H < 700 ? 0.15 : 0.135, bottom: 0.29 };
+  }
+
+  // ---------- 掛上、拿掉 ----------
+  function start(call, id, charId) {
+    const gen = ++S.gen, b = bindOf(charId);
+    Object.assign(S, { call, id, charId, host: null, frame: null, stage: null, speaking: false, talking: false, phase: "", lastLine: "", cfgSig: JSON.stringify(b) });
+    const host = document.createElement("div"); host.className = "ycl-stage yca-stage"; host.setAttribute("aria-hidden", "true");
+    const bg = $(".blur-bg", call);
+    call.insertBefore(host, bg && bg.parentNode === call ? bg.nextSibling : call.firstChild);
+    const f = document.createElement("iframe");
+    f.title = "通話形象"; f.setAttribute("allowtransparency", "true"); f.tabIndex = -1;
+    f.src = SITE + "os/avatar-stage.html?mode=call";
+    host.appendChild(f);
+    S.host = host; S.frame = f;
+    call.classList.add("ycl"); document.documentElement.classList.add("ycl-call");
+    chip("正在叫醒" + nameOf() + "…", false);
+    f.addEventListener("load", () => {
+      if (gen !== S.gen) return;
+      const w = f.contentWindow, stage = w && w.YWAvatarStage;
+      if (!stage) { fail("形象的畫面打不開"); return; }
+      S.stage = stage;
+      stage.onstate = (d) => { if (gen !== S.gen) return; if (d.state === "ready") ready(); else if (d.state === "error") fail(d.message); };
+      stage.onmove = (p) => { try { w.YWAvatars && w.YWAvatars.update(S.charId, p); S.cfgSig = JSON.stringify(bindOf(S.charId)); } catch { /* 略過 */ } };
+      stage.open(b.model, b, { charId, edit: true, inset: insets() });
+    });
+  }
+  function nameOf() { const h = S.call && $(".top h2", S.call); const t = h ? (h.textContent || "").trim() : ""; return t && t !== "…" ? t : "TA"; }
+  function ready() {
+    const call = S.call; if (!call) return;
+    chip(null);
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (S.call === call) call.classList.add("ycl-in", "ycl-live", "yca-in"); }));
+    try { S.stage.emotion("neutral"); } catch { /* 略過 */ }
+    S.phase = ""; S.lastLine = ""; loop();
+  }
+  function fail(msg) {
+    const id = S.id;
+    console.warn("[通話形象]", msg);
+    stop(true);
+    S.failed = id;
+    // 名字下方說一聲；內建形象（yw-call-l2d.js）下一次檢查就會接手
+    const call = $(".call");
+    if (call) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "ycl-chip"; b.disabled = true; b.style.top = "calc(var(--safe-t, 0px) + 14px)";   // 版面已經回到圓頭像：放最上面，不蓋住頭像
+      b.textContent = String(msg || "形象載不起來").slice(0, 60);
+      call.appendChild(b);
+      requestAnimationFrame(() => b.classList.add("on"));
+      setTimeout(() => { b.classList.remove("on"); setTimeout(() => b.remove(), 400); }, 5200);
+    }
+  }
+  function stop(now) {
+    S.gen++;
+    cancelAnimationFrame(S.raf); S.raf = 0; clearTimeout(S.idleT);
+    const call = S.call, host = S.host, stage = S.stage, ch = S.chip;
+    Object.assign(S, { call: null, id: "", charId: "", host: null, frame: null, stage: null, chip: null, speaking: false, talking: false, phase: "", lastLine: "" });
+    if (ch) ch.remove();
+    if (call) call.classList.remove("ycl-in", "ycl-live", "yca-in");
+    document.documentElement.classList.remove("ycl-call");
+    const done = () => { try { stage && stage.destroy(); } catch { /* 略過 */ } if (host) host.remove(); if (call && !call.querySelector(".ycl-stage")) call.classList.remove("ycl"); };
+    if (now || !call || !call.isConnected) done(); else setTimeout(done, 380);
+  }
+  function chip(text, btn) {
+    const call = S.call; if (!call) return;
+    let b = S.chip;
+    if (!text) { if (b) { b.classList.remove("on"); const x = b; S.chip = null; setTimeout(() => x.remove(), 400); } return; }
+    if (!b) { b = S.chip = document.createElement("button"); b.type = "button"; b.className = "ycl-chip"; call.appendChild(b); }
+    b.textContent = text; b.disabled = !btn;
+    requestAnimationFrame(() => { if (S.chip === b) b.classList.add("on"); });
+  }
+
+  // ---------- 每一格：嘴、表情 ----------
+  function loop() { if (!S.raf && S.stage && !document.hidden) S.raf = requestAnimationFrame(tick); }
+  function tick() {
+    S.raf = 0;
+    const st = S.stage;
+    if (!st || !S.call || !S.call.isConnected) return;
+    // 通話畫面被收起來（縮成小視窗、切到別的 App）：形象也停
+    const hidden = S.call.offsetParent === null && getComputedStyle(S.call).position !== "fixed";
+    try { st.pause(hidden); } catch { /* 略過 */ }
+    const M = window.__ywCallMonitor;
+    if (M && M.drawSource === "out") { S.speaking = true; S.talking = false; try { st.level(Math.min(1, (+M.level || 0) * 1.15)); } catch { /* 略過 */ } }
+    else if (S.speaking) { S.speaking = false; try { st.quiet(); } catch { /* 略過 */ } }
+    if (++S.n % 6 === 0) poll(st);
+    if (!document.hidden) S.raf = requestAnimationFrame(tick);
+  }
+  function poll(st) {
+    const C = window.YWCall; if (!C) return;
+    const s = C.state;
+    if (s.phase !== S.phase) { const prev = S.phase; S.phase = s.phase; phase(st, s.phase, prev); }
+    const said = s.said || [], last = said.length ? String(said[said.length - 1] || "") : "";
+    if (last && last !== S.lastLine) {
+      S.lastLine = last; S.talking = false;
+      try { st.react(last, { hold: 0 }); } catch { /* 略過 */ }
+    }
+    // 讀不到音量但 TA 在說：照字數開合嘴巴（這句只做一次）
+    if ((s.phase === "speak" || s.phase === "sing") && !S.speaking && !S.talking && S.lastLine) { S.talking = true; try { st.talk(S.lastLine); } catch { /* 略過 */ } }
+  }
+  function phase(st, p, prev) {
+    clearTimeout(S.idleT);
+    try {
+      if (p === "think") st.emotion("think", { hold: 0 });
+      else if (p === "sing") st.emotion("happy", { hold: 0 });
+      else if (p === "speak") { if (prev === "think") st.emotion("neutral"); }
+      else {
+        if (S.talking) { S.talking = false; st.quiet(); }
+        if (p === "idle") S.idleT = setTimeout(() => { if (S.stage === st && S.phase === "idle") { try { st.emotion("neutral"); } catch { /* 略過 */ } } }, prev === "speak" || prev === "sing" ? 2600 : 400);
+      }
+    } catch { /* 略過 */ }
+  }
+
+  // ---------- 通話畫面出現、消失 ----------
+  function check() {
+    const call = $(".call"), C = window.YWCall, st = C && C.state, id = st && st.id, charId = st && st.charId;
+    if (S.failed && (!id || S.failed !== id)) S.failed = "";
+    if (!call || !id || !charId || !claims(charId)) { if (S.call) stop(false); return; }
+    // 內建的 Live2D 先掛上了（綁定是通話中才換的）：讓它下來
+    const l2d = call.querySelector(".ycl-stage:not(.yca-stage)");
+    if (l2d && window.YWCallL2D && window.YWCallL2D.handle) return;   // yw-call-l2d.js 下一次檢查會自己收掉，收完再換我
+    if (S.call === call && S.id === id && S.charId === charId) {
+      if (S.host && !S.host.isConnected) { const bg = $(".blur-bg", call); call.insertBefore(S.host, bg && bg.parentNode === call ? bg.nextSibling : call.firstChild); }
+      // 通話中在形象頁換了模型或設定
+      const sig = JSON.stringify(bindOf(charId));
+      if (sig !== S.cfgSig) {
+        const b = bindOf(charId), prev = S.cfgSig ? JSON.parse(S.cfgSig) : null;
+        S.cfgSig = sig;
+        if (!prev || prev.model !== b.model) { stop(true); start($(".call"), id, charId); }
+        else if (S.stage) { try { S.stage.config(Object.assign({}, b, { bgRev: Date.now() })); } catch { /* 略過 */ } }
+      }
+      return;
+    }
+    if (S.call) stop(true);
+    start(call, id, charId);
+  }
+  let queued = false;
+  const later = () => { if (queued) return; queued = true; setTimeout(() => { queued = false; check(); }, 300); };
+  new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true });
+  addEventListener("storage", (e) => { if (e.key === BIND_KEY || e.key === "warmth.avatar.rev" || (e.key || "").endsWith(":" + BIND_KEY)) later(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) loop(); });
+  let rz = 0;
+  addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { try { S.stage && S.stage.inset(insets()); } catch { /* 略過 */ } }, 160); });
+  addEventListener("pagehide", () => { if (S.call) stop(true); });
+
+  window.YWCallAvatar = {
+    claims,
+    get stage() { return S.stage; },
+    get state() { return { on: !!S.stage, charId: S.charId, callId: S.id, failed: S.failed, speaking: S.speaking, talking: S.talking, phase: S.phase, stage: S.stage ? S.stage.state : null }; },
+  };
+})();
