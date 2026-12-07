@@ -1850,6 +1850,29 @@
       }
     }
 
+    // 角色頭像 → 能顯示的網址後，疊在原本的底色上（模板用 C.bg／C.av 當 background、C.mark 當字），有圖就不放字。
+    //   原本的底色與字記在 av0／bg0／mark0，頭像拿掉時還原。
+    function avatarOf(key, raw) {
+      var C = inst.CH[key]; if (!C) return;
+      if (C.av0 === undefined) { C.av0 = (C.av || []).slice(); C.bg0 = C.bg; C.mark0 = C.mark; }
+      var a = typeof raw === 'string' ? raw.trim() : '';
+      function put(u) {
+        if (!inst.CH[key]) return;
+        var L = u ? 'url("' + String(u).replace(/["\\\n\r]/g, '') + '") center/cover no-repeat, ' : '';
+        C.pic = u || '';
+        C.av = C.av0.map(function (b) { return L + b; });
+        C.bg = L + C.bg0;
+        C.mark = u ? '' : C.mark0;
+      }
+      if (C.picRaw === a) return;   // 同一張就不重拿，免得重讀時閃一下
+      C.picRaw = a;
+      put('');
+      if (!a) return;
+      loadScript('me-avatar.js').then(function () {
+        return window.WarmthAvatar ? window.WarmthAvatar.src(a) : '';
+      }).then(function (u) { if (u && C.picRaw === a) { put(u); W.refresh(); } }).catch(function () { /* 用字就好 */ });
+    }
+
     function stateWith(keys) {
       var s = inst.state, add = function (obj, k, v) { var o = Object.assign({}, obj); if (o[k] === undefined) o[k] = v; return o; };
       var patch = { npc: s.npc, threads: s.threads, unread: s.unread, aff: s.aff, alog: s.alog, listens: s.listens, today: s.today };
@@ -1929,8 +1952,8 @@
           var key = slotKey(ch);
           if (convOf[key] && convOf[key].id !== c.id) return;
           ensureSlot(key, ch, i++);
-          // 響鈴卡片上用 TA 真正的頭像（網址或內嵌圖片；/uploads 的要經過後端，先不放）
-          if (inst.CH[key]) inst.CH[key].pic = typeof ch.avatar === 'string' && /^(https?:|data:image\/|blob:|\.?\/(?!uploads\/))/.test(ch.avatar.trim()) ? new URL(ch.avatar.trim(), window.top.location.href).href : '';
+          // TA 真正的頭像：標題列、訊息列、資料卡、響鈴卡片都用（/uploads 的經外殼拿回來換成 blob 網址）
+          avatarOf(key, ch.avatar);
           convOf[key] = c; charOf[key] = ch; keyOfConv[c.id] = key;
           keys.push(key);
           unread[key] = Number(c.unread) || 0;
