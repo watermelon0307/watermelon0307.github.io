@@ -36,12 +36,12 @@
     welcomeGift: { title: 'HELLO WARMTH · 新人見面禮', amount: 3500, cny: 7, chats: 0, voiceSec: 60, videoSec: 60, badge: 'badge-hello', firstDay: 46 },
     callRc: 350, welcome: 3500, firstMode: 'tier', freeThemes: ['dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor', 'candy', 'crystal', 'backstage', 'cherry'], minor: { single: 50, month: 200 },
     plans: [
-      { id: 'free', name: '初見', en: 'FREE', rank: 0, day: 0, month: 0, quarter: 0, year: 0, limits: L(50, 0, 3, 2, 1, 3, 0, 0, false, false) },
-      { id: 'lite', name: '晨曦', en: 'LITE', rank: 1, day: 3.9, month: 20, quarter: 58, year: 218, limits: L(100, 2, 5, 2, 1, 5, 1, 0, false, true) },
-      { id: 'plus', name: '微光', en: 'PLUS', rank: 2, day: 8.9, month: 48, quarter: 138, year: 518, limits: L(250, 5, 10, 5, 3, 10, 2, 0, false, true) },
-      { id: 'premium', name: '星語', en: 'PREMIUM', rank: 3, day: 15.9, month: 98, quarter: 278, year: 1058, limits: L(500, 15, 20, 10, 5, 20, 3, 1, false, true) },
-      { id: 'pro', name: '星環', en: 'PRO', rank: 4, day: 25.9, month: 168, quarter: 478, year: 1818, limits: L(1000, 30, 50, 20, 10, 40, 5, 2, true, true) },
-      { id: 'infinity', name: '無垠', en: 'INFINITY', rank: 5, day: 39.9, month: 298, quarter: 848, year: 3218, limits: L(2000, 60, 100, 40, 20, 80, 8, 3, true, true) }
+      { id: 'free', dailyCoins: 1800, name: '初見', en: 'FREE', rank: 0, day: 0, month: 0, quarter: 0, year: 0, limits: L(50, 0, 3, 2, 1, 3, 0, 0, false, false) },
+      { id: 'lite', dailyCoins: 2500, name: '晨曦', en: 'LITE', rank: 1, day: 3.9, month: 20, quarter: 58, year: 218, limits: L(100, 2, 5, 2, 1, 5, 1, 0, false, true) },
+      { id: 'plus', dailyCoins: 5000, name: '微光', en: 'PLUS', rank: 2, day: 5.9, month: 42, quarter: 120, year: 458, limits: L(250, 5, 10, 5, 3, 10, 2, 0, false, true) },
+      { id: 'premium', dailyCoins: 8000, name: '星語', en: 'PREMIUM', rank: 3, day: 9.9, month: 68, quarter: 198, year: 738, limits: L(500, 15, 20, 10, 5, 20, 3, 1, true, true) },
+      { id: 'pro', dailyCoins: 13000, name: '星環', en: 'PRO', rank: 4, day: 15.9, month: 108, quarter: 308, year: 1178, limits: L(1000, 30, 50, 20, 10, 40, 5, 2, true, true) },
+      { id: 'infinity', dailyCoins: 25000, name: '無垠', en: 'INFINITY', rank: 5, day: 25.9, month: 198, quarter: 568, year: 2158, limits: L(2000, 60, 100, 40, 20, 80, 8, 3, true, true) }
     ],
     shop: [
       { id: 'desk', name: '桌面主題', en: 'WARMTH OS', preview: '免費預覽', tiers: [[6, '基礎桌面主題'], [12, '圖標與 Widget 套裝'], [18, '動態桌面及 Dock 動畫'], [28, '全系統沉浸式主題']] },
@@ -123,7 +123,7 @@
     }).join('');
     var extra = (q.monthUsed != null ? '<span>' + T('quota.month', '本月') + ' <b>' + nf(q.monthUsed) + '</b> / ' + nf(q.monthLimit || lim.chat * monthDays()) + '</span>' : '') +
       (q.pack != null ? '<span>' + T('quota.pack', '額外對話包') + ' <b>' + nf(q.pack) + '</b> ' + T('quota.times', '次') + '</span>' : '');
-    return '<div class="st-quota"><div class="st-qhead"><span class="num"><b>' + nf(left) + '</b><small> / ' + nf(lim.chat) + ' 次</small></span><em>' + (q.via === 'pass' ? '日卡額度 · 到 ' + fmtTime(q.passUntil) : '今天的對話 · 每天 0 點（台北時間）恢復') + '</em></div>' +
+    return '<div class="st-quota"><div class="st-qhead"><span class="num"><b>' + nf((plan(q.tier) || {}).dailyCoins || 0) + '</b><small> 虹幣／天</small></span><em>' + (q.via === 'pass' ? '日卡 · 到 ' + fmtTime(q.passUntil) : '每天到「任務」簽到領，當天有效（台北時間 0 點清空）') + '</em></div>' +
       '<i class="st-qbar' + (left <= 0 ? ' empty' : '') + '" style="--w:' + pct.toFixed(1) + '%"></i>' +
       (extra ? '<div class="st-qx">' + extra + '</div>' : '') +
       (bars ? '<div class="st-bars">' + bars + '</div>' : '') +
@@ -159,7 +159,7 @@
         var term = S.term[p.id] || 'month'; if (term === 'day' && !(p.day > 0)) term = 'month';
         var price = p[term], tc = TIERC[p.id];
         var per = term === 'day' ? '／日' : term === 'month' ? '／月' : term === 'quarter' ? '／季' : '／年';
-        var save = term === 'day' ? '24 小時 · ' + nf(p.limits.chat) + ' 次' : term === 'quarter' ? '比月費省 ¥' + (p.month * 3 - p.quarter) : term === 'year' ? '比月費省 ¥' + (p.month * 12 - p.year) : '¥' + (p.month / 30).toFixed(1) + '／天';
+        var save = term === 'day' ? '24 小時日卡' : term === 'quarter' ? '比月費省 ¥' + (p.month * 3 - p.quarter) : term === 'year' ? '比月費省 ¥' + (p.month * 12 - p.year) : '¥' + (p.month / 30).toFixed(1) + '／天';
         var lim = p.limits;
         var badge = p.id === base && p.id !== 'free' ? '目前' : p.id === 'premium' ? '推薦' : '';
         return '<article class="st-plan' + (p.id === cur ? ' cur' : '') + '" style="--tc:' + tc + '"><i class="glow"></i>' +
@@ -167,8 +167,9 @@
           '<div class="st-price"><b>¥' + price + '</b><span>' + per + '</span>' + (badge ? '<span class="st-pbadge">' + badge + '</span>' : '') + '<em>' + esc(save) + '</em></div>' +
           '<div class="st-terms" role="group" aria-label="期間" data-wk-capsule="st-term-' + p.id + '">' + TERMS.filter(function (t) { return t[0] !== 'day' || p.day > 0; }).map(function (t) { return '<button type="button" data-s="term" data-p="' + p.id + '" data-k="' + t[0] + '" aria-pressed="' + (term === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' +
           '<ul class="st-perks">' +
-            '<li><span>基礎聊天</span><b>' + nf(lim.chat) + ' 次／天</b></li>' +
-            '<li><span>每月最高</span><b>' + nf(lim.chat * monthDays()) + ' 次</b></li>' +
+            '<li><span>每日虹幣（簽到領，當天有效）</span><b>' + nf(p.dailyCoins || 0) + '</b></li>' +
+            '<li><span>每月發放</span><b>' + nf((p.dailyCoins || 0) * monthDays()) + ' 虹幣</b></li>' +
+            '<li><span>每日極簡／日常</span><b>' + Math.floor((p.dailyCoins || 0) / 45) + '／' + Math.floor((p.dailyCoins || 0) / 100) + ' 次</b></li>' +
             '<li' + (lim.adv ? '' : ' class="off"') + '><span>進階聊天</span><b>' + (lim.adv || '—') + '</b></li>' +
             '<li><span>多角色回覆</span><b>' + lim.multi + '</b></li>' +
             '<li><span>記憶整理</span><b>' + lim.memory + '</b></li>' +
@@ -237,8 +238,10 @@
     var cell = function (p, k) { var v = p.limits[k]; if (typeof v === 'boolean') return v ? '<td class="y">✓</td>' : '<td class="n">—</td>'; return v ? '<td>' + v + '</td>' : '<td class="n">0</td>'; };
     return '<div class="st-table"><div class="sc"><table><thead><tr><th>權益</th>' + plans.map(function (p) { return '<th style="color:' + TIERC[p.id] + '">' + p.name + '</th>'; }).join('') + '</tr></thead><tbody>' +
       [['day', '日費'], ['month', '月費'], ['quarter', '季費'], ['year', '年費']].map(function (t) { return '<tr><td>' + t[1] + '</td>' + plans.map(function (p) { return '<td>' + (p[t[0]] ? '¥' + p[t[0]] : t[0] === 'day' && p.rank ? '—' : '¥0') + '</td>'; }).join('') + '</tr>'; }).join('') +
-      '<tr><td>每月最高</td>' + plans.map(function (p) { return '<td>' + nf(p.limits.chat * monthDays()) + '</td>'; }).join('') + '</tr>' +
-      ROWS.map(function (r) { return '<tr><td>' + r[1] + '</td>' + plans.map(function (p) { return cell(p, r[0]); }).join('') + '</tr>'; }).join('') +
+      '<tr><td>每日虹幣（簽到領）</td>' + plans.map(function (p) { return '<td>' + nf(p.dailyCoins || 0) + '</td>'; }).join('') + '</tr>' +
+      '<tr><td>每月發放虹幣</td>' + plans.map(function (p) { return '<td>' + nf((p.dailyCoins || 0) * monthDays()) + '</td>'; }).join('') + '</tr>' +
+      '<tr><td>每日極簡／日常</td>' + plans.map(function (p) { return '<td>' + Math.floor((p.dailyCoins || 0) / 45) + '／' + Math.floor((p.dailyCoins || 0) / 100) + '</td>'; }).join('') + '</tr>' +
+      ROWS.filter(function (r) { return r[0] !== 'chat'; }).map(function (r) { return '<tr><td>' + r[1] + '</td>' + plans.map(function (p) { return cell(p, r[0]); }).join('') + '</tr>'; }).join('') +
       '<tr><td>贈送虹幣</td>' + plans.map(function () { return '<td class="n">0</td>'; }).join('') + '</tr></tbody></table></div></div>';
   }
 

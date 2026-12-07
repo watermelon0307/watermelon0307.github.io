@@ -92,7 +92,7 @@
 //   GET  /llm/admin/gifts；POST /llm/admin/gifts { target: user|all|filter, code, filter, coins, tier, days, pass, message, valid_days }；POST /llm/admin/gifts/revoke { id }
 //        看對話的端點要帶 x-admin-name（營運的名字，encodeURIComponent 過），寫進存取紀錄
 
-import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily, CHECKIN_COINS } from "./quota.ts";
+import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily, CHECKIN_COINS, dailyCoinsOf } from "./quota.ts";
 
 const VERSION = 6;
 
@@ -105,16 +105,16 @@ export const CATS = {
 } as const;
 type Cat = keyof typeof CATS;
 type Limits = Record<Cat, number> & { voice: number; image: number; ownApi: boolean; noAds: boolean };
-type Plan = { id: string; name: string; en: string; rank: number; day: number; month: number; quarter: number; year: number; limits: Limits; coins: number };
+type Plan = { dailyCoins: number; id: string; name: string; en: string; rank: number; day: number; month: number; quarter: number; year: number; limits: Limits; coins: number };
 const L = (chat: number, adv: number, multi: number, memory: number, proactive: number, social: number, voice: number, image: number, ownApi: boolean, noAds: boolean): Limits =>
   ({ chat, adv, multi, memory, proactive, social, other: Math.max(40, chat * 2), voice, image, ownApi, noAds });
 export const PLANS: Plan[] = [
-  { id: "free", name: "初見", en: "FREE", rank: 0, coins: 0, ...PRICES.free, limits: L(DAILY.free, 0, 3, 2, 1, 3, 0, 0, false, false) },
-  { id: "lite", name: "晨曦", en: "LITE", rank: 1, coins: 0, ...PRICES.lite, limits: L(DAILY.lite, 2, 5, 2, 1, 5, 1, 0, false, true) },
-  { id: "plus", name: "微光", en: "PLUS", rank: 2, coins: 0, ...PRICES.plus, limits: L(DAILY.plus, 5, 10, 5, 3, 10, 2, 0, false, true) },
-  { id: "premium", name: "星語", en: "PREMIUM", rank: 3, coins: 0, ...PRICES.premium, limits: L(DAILY.premium, 15, 20, 10, 5, 20, 3, 1, false, true) },
-  { id: "pro", name: "星環", en: "PRO", rank: 4, coins: 0, ...PRICES.pro, limits: L(DAILY.pro, 30, 50, 20, 10, 40, 5, 2, true, true) },
-  { id: "infinity", name: "無垠", en: "INFINITY", rank: 5, coins: 0, ...PRICES.infinity, limits: L(DAILY.infinity, 60, 100, 40, 20, 80, 8, 3, true, true) },
+  { id: "free", name: "初見", en: "FREE", rank: 0, coins: 0, dailyCoins: dailyCoinsOf("free"), ...PRICES.free, limits: L(DAILY.free, 0, 3, 2, 1, 3, 0, 0, false, false) },
+  { id: "lite", name: "晨曦", en: "LITE", rank: 1, coins: 0, dailyCoins: dailyCoinsOf("lite"), ...PRICES.lite, limits: L(DAILY.lite, 2, 5, 2, 1, 5, 1, 0, false, true) },
+  { id: "plus", name: "微光", en: "PLUS", rank: 2, coins: 0, dailyCoins: dailyCoinsOf("plus"), ...PRICES.plus, limits: L(DAILY.plus, 5, 10, 5, 3, 10, 2, 0, false, true) },
+  { id: "premium", name: "星語", en: "PREMIUM", rank: 3, coins: 0, dailyCoins: dailyCoinsOf("premium"), ...PRICES.premium, limits: L(DAILY.premium, 15, 20, 10, 5, 20, 3, 1, true, true) },
+  { id: "pro", name: "星環", en: "PRO", rank: 4, coins: 0, dailyCoins: dailyCoinsOf("pro"), ...PRICES.pro, limits: L(DAILY.pro, 30, 50, 20, 10, 40, 5, 2, true, true) },
+  { id: "infinity", name: "無垠", en: "INFINITY", rank: 5, coins: 0, dailyCoins: dailyCoinsOf("infinity"), ...PRICES.infinity, limits: L(DAILY.infinity, 60, 100, 40, 20, 80, 8, 3, true, true) },
 ];
 const PLAN = Object.fromEntries(PLANS.map((p) => [p.id, p]));
 const TERMS: Record<string, number> = { month: 30, quarter: 90, year: 365 };
@@ -585,6 +585,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       } else if (sp0 && sp0.cap) {
         return oaiErr(req, 402, "cap", `今天用虹幣的花費到你設定的上限了（${Number(C0.caps.day_rc).toLocaleString("en-US")} 虹幣），明天再聊，或到「餘溫商城 → 充值 → 消費上限」調整。`, { warmth: { cat, pay: { rc: lm.rc, len: lm.id, name: lm.name, coins: Number(sp0.coins || 0), cap: C0.caps.day_rc } } });
       }
+      else if (sp0 && !sp0.ok) {
+        // 新制：額度就是每日虹幣（簽到領、當天有效）＋儲值，不再有另外的免費次數；虹幣不夠就直接告訴他
+        const pay0 = { rc: lm.rc, len: lm.id, name: lm.name, coins: Number(sp0.coins || 0), short: true };
+        return oaiErr(req, 402, "coins", `虹幣不夠：${lm.name}這句要 ${lm.rc} 虹幣，你有 ${Number(sp0.coins || 0).toLocaleString("en-US")}。每天到「任務」簽到領今天的虹幣，或到「餘溫商城 → 充值」補一點，也可以換短一點的聊天長度。`, { warmth: { cat, tier: P.plan.id, pay: pay0 } });
+      }
       holdRef = hold || (sp0 && sp0.ok) ? holdRef : "";
     }
     if (!r) r = await consume(cat, limit, packOK && cat === "chat");
@@ -983,6 +988,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const tasks: Task[] = [];
     let left = 0;
     if (C.checkin) {
+      // 每日簽到領的虹幣依會員等級（初見 1,800 … 無垠 25,000，當天有效）；等級的金額已包含簽到福利
+      C.checkin.reward = dailyCoinsOf((await planOf(uid)).plan.id);
       tasks.push({ id: "checkin", title: "每日簽到", reward: C.checkin.reward, progress: 1, goal: 1, state: got.has("checkin") ? "claimed" : "ready" });
       if (!got.has("checkin")) left += C.checkin.reward;
     }

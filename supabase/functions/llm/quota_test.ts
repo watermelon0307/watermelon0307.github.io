@@ -26,16 +26,16 @@ assert.equal(qpackOf("x"), null);
 assert.deepEqual({ ...CALL_RC }, { voice: 350, video: 550 });
 
 // 收費表
-assert.deepEqual(PRICES.infinity, { day: 39.9, month: 298, quarter: 848, year: 3218 });
+assert.deepEqual(PRICES.infinity, { day: 25.9, month: 198, quarter: 568, year: 2158 });
 assert.equal(repliesFor("premium", 600), 250);
 
 // 成本試算：晨曦 ¥0.005、使用率 30% → 成本 ¥4.50
 const m = margin("lite", 0.005, 0.3, 0);
 assert.ok(Math.abs(m.spend - 4.5) < 1e-9);
 assert.ok(Math.abs(m.left - 15.5) < 1e-9);
-// 無垠滿額 60% 毛利的每次成本上限 ≈ ¥0.00199
+// 無垠滿額 60% 毛利的每次成本上限 ≈ ¥0.00132
 const cap = costCap("infinity", 0.6);
-assert.ok(Math.abs(cap - 0.0019867) < 1e-6, String(cap));
+assert.ok(Math.abs(cap - 0.00132) < 1e-6, String(cap));
 assert.ok(margin("infinity", cap, 1, 0).rate > 0.5999);
 
 // 虹幣兌換對話與新人見面禮
@@ -47,9 +47,9 @@ assert.equal(welcomeChats(3500, "detailed"), 23);
 assert.equal(welcomeChats(3500, "immersive"), 11);
 assert.equal(welcomeChats(3500, "story"), 5);
 assert.equal(welcomeChats(3500, "novel"), 2);
-assert.equal(firstDayDaily(), 46);
-assert.equal(firstDayDaily(3500, 0, "minimal"), 103);
-assert.equal(firstDayDaily(3500, 0, "novel"), 3);
+assert.equal(firstDayDaily(), 53);
+assert.equal(firstDayDaily(3500, 0, "minimal"), 117);
+assert.equal(firstDayDaily(3500, 0, "novel"), 4);
 // 對話包的單價跟 1 元＝500 虹幣一致（50 次 1,500 虹幣＝¥3）
 assert.equal(QPACKS[0].rc / RC_PER_CNY, 3);
 

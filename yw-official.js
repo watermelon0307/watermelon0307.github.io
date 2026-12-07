@@ -188,7 +188,7 @@
   }
   function quota(force) {
     if (!force && state.quota && Date.now() - state.quotaAt < 30000) return Promise.resolve(state.quota);
-    return api('/quota').then(function (q) { state.quota = q; state.quotaAt = Date.now(); return q; });
+    return api('/quota').then(function (q) { state.quota = q; state.quotaAt = Date.now(); try { localStorage.setItem('warmth.ownapi', q && q.limits && q.limits.ownApi ? '1' : '0'); } catch (e) { /* 略過 */ } return q; });
   }
   function plans() {
     if (state.plans) return Promise.resolve(state.plans);
@@ -257,6 +257,7 @@
     redeem: function (sku) { return api('/redeem', { body: { sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
     orders: function () { return api('/orders'); },
     addProvider: addProvider,
+    ownApi: function () { try { return localStorage.getItem('warmth.ownapi') === '1'; } catch (e) { return false; } },   // 星語（含）以上的會員才能自接 API；數字來自上一次問到的額度
     get usage() { return state.usage; },
     consent: { has: consented, ask: askConsent, reset: function () { try { localStorage.removeItem(CK); } catch (e) { /* 略過 */ } } },
     get signedIn() { return !!storedToken(); }

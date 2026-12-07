@@ -8,14 +8,16 @@ export const MONTH_DAYS = 30;
 export const monthlyOf = (tier: string) => (DAILY[tier] ?? DAILY.free) * MONTH_DAYS;
 
 // 收費表（人民幣）：日費（24 小時日卡）、月費、季費、年費
+// 2026-12-07 新方案：月費 20／42／68／108／198；日卡、季費、年費沿用原本跟月費的比例（日 ≈ 月 ÷ 7.7、季 ≈ 月 × 2.9、年 ≈ 月 × 10.9），取整數
 export const PRICES: Record<string, { day: number; month: number; quarter: number; year: number }> = {
   free: { day: 0, month: 0, quarter: 0, year: 0 },
   lite: { day: 3.9, month: 20, quarter: 58, year: 218 },
-  plus: { day: 8.9, month: 48, quarter: 138, year: 518 },
-  premium: { day: 15.9, month: 98, quarter: 278, year: 1058 },
-  pro: { day: 25.9, month: 168, quarter: 478, year: 1818 },
-  infinity: { day: 39.9, month: 298, quarter: 848, year: 3218 },
+  plus: { day: 5.9, month: 42, quarter: 120, year: 458 },
+  premium: { day: 9.9, month: 68, quarter: 198, year: 738 },
+  pro: { day: 15.9, month: 108, quarter: 308, year: 1178 },
+  infinity: { day: 25.9, month: 198, quarter: 568, year: 2158 },
 };
+
 
 // 回覆字數 → 扣幾次（上限含）。超過最後一級也算最後一級。
 export const LEN_COST: ReadonlyArray<readonly [number, number]> = [[300, 1], [600, 2], [1000, 3], [2000, 5], [4000, 10], [8000, 20]];
@@ -70,7 +72,11 @@ export const WELCOME = { title: "HELLO WARMTH · 新人見面禮", coins: 3500, 
 // 見面禮能聊幾次（給畫面顯示）：每種模式用贈送虹幣能兌換幾則
 export const welcomeChats = (coins: number, mode: string) => Math.floor(coins / (COIN_PER_REPLY[mode] || COIN_PER_REPLY.daily));
 // 新人第一天能聊幾次日常對話：虹幣兌換＋額外對話＋每日免費
-// 每日簽到送的虹幣（當天簽到就領；2026-12-07 定為 1,150）
-export const CHECKIN_COINS = 1150;
+// 每日虹幣（每天簽到領；當天有效、不累積）：各級會員不同，已經包含簽到福利（不重複發）。免費 1,800 ≈ 40 次極簡。
+export const DAILY_COINS: Record<string, number> = { free: 1800, lite: 2500, plus: 5000, premium: 8000, pro: 13000, infinity: 25000 };
+export const dailyCoinsOf = (tier: string) => DAILY_COINS[tier] ?? DAILY_COINS.free;
+export const CHECKIN_COINS = DAILY_COINS.free;
+// 自接 API（自己填金鑰）：星語（premium）以上才開放
+export const OWN_API_TIERS = ["premium", "pro", "infinity"] as const;
 // 新人第一天能聊幾次（照模式價格）：註冊禮＋當天簽到的虹幣合併來扣
 export const firstDayDaily = (coins = WELCOME.coins as number, chats = WELCOME.chats as number, mode = "daily") => Math.floor((coins + CHECKIN_COINS) / (COIN_PER_REPLY[mode] || COIN_PER_REPLY.daily)) + chats;

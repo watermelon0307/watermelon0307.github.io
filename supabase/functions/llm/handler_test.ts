@@ -51,7 +51,7 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
   assert.equal(j.welcome, 3500);
   const g = j.welcomeGift;
   assert.equal(g.title, "HELLO WARMTH · 新人見面禮");
-  assert.deepEqual([g.amount, g.cny, g.chats, g.voiceSec, g.videoSec, g.badge, g.firstDay], [3500, 7, 0, 60, 60, "badge-hello", 46]);
+  assert.deepEqual([g.amount, g.cny, g.chats, g.voiceSec, g.videoSec, g.badge, g.firstDay], [3500, 7, 0, 60, 60, "badge-hello", 53]);
   assert.deepEqual(j.lens.map((l: any) => l.rc), [45, 100, 150, 300, 600, 1200]);
   const lite = j.plans.find((p: any) => p.id === "lite");
   assert.equal(lite.limits.chat, 100);
@@ -102,19 +102,15 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
   assert.ok(r.headers.get("x-warmth-rc"));
   await r.text();
 }
-// 計費方式 coins：虹幣不夠 → 退回用每日額度
+// 計費方式 coins：虹幣不夠 → 直接回 402（新制不再有另外的免費次數），不碰舊的每日次數
 {
   const { calls, call } = setup({
     env: { WARMTH_CHAT_BILLING: "coins" },
-    rpc: {
-      warmth_coins_spend: () => ({ ok: false, coins: 0 }),
-      warmth_consume2: () => ({ ok: true, src: "day", used: 1, month: 1, pack: 0 }),
-      warmth_settle: (a) => ({ ok: true, back: 0, cost: a.p_cost }),
-    },
+    rpc: { warmth_coins_spend: () => ({ ok: false, coins: 0 }) },
   });
   const r = await call("POST", "/v1/chat/completions", chatBody("daily", "c2"));
-  assert.equal(r.status, 200);
-  assert.equal(calls.filter((x) => x.fn === "warmth_consume2").length, 1);
+  assert.equal(r.status, 402);
+  assert.equal(calls.filter((x) => x.fn === "warmth_consume2").length, 0);
   await r.text();
 }
 
