@@ -8,7 +8,7 @@
 <title>應用市場</title>
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="Market"></script>
-<link rel="stylesheet" href="market.css?v=20261230a">
+<link rel="stylesheet" href="market.css?v=20261208a">
 </head>
 <body>
 <!-- 應用市場（os/Market.html）：App、主題、狀態欄、桌布、圖示包、聊天氣泡的倉庫。
@@ -25,6 +25,7 @@
     <section id="mk-explore">
       <label class="mk-search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5 20 20"/></svg><input id="mk-q" type="search" maxlength="40" placeholder="搜尋名字、標籤、作者" aria-label="搜尋"></label>
       <div class="mk-chips" id="mk-kinds" role="group" aria-label="種類"></div>
+      <div id="mk-bi"></div>
       <h2 class="mk-h2"><span>官方精選</span><small>離線也能裝</small></h2>
       <div class="mk-grid" id="mk-picks"></div>
       <h2 class="mk-h2"><span>玩家分享</span><span class="mk-sort" id="mk-sort" role="group" aria-label="排序"><button type="button" data-s="hot">熱門</button><button type="button" data-s="new">最新</button></span></h2>
@@ -47,9 +48,10 @@
 <script src="icons.js"></script>
 <script src="wx-themes.js"></script>
 <script src="statusbar.js"></script>
+<script src="market-builtin.js?v=20261208a"></script>
 <script src="market-kit.js?v=20261230a"></script>
 <script src="market-picks.js?v=20261230a"></script>
 <script src="market-api.js?v=20261230a"></script>
-<script src="market.js?v=20261230a"></script>
+<script src="market.js?v=20261208a"></script>
 </body>
 </html>

@@ -175,6 +175,7 @@
       }
       case 'call': case 'system':
         out = base({ from: 'sys', text: text });
+        if (meta.blockedNote) out.icon = 'block';   // 「訊息已發出，但被對方拒收了。」
         // AI 回覆沒送出：chat-err.js 畫成錯誤卡（原因、怎麼辦、重試、去設定）；舊的訊息只有內容，也一樣認得
         if (m.kind === 'system' && (meta.error || /^（[^）]{0,60}?訊息沒送出：/.test(text))) out.err = { meta: meta, text: text };
         break;
@@ -186,6 +187,7 @@
     // 只說原文的角色：中文字幕跟著訊息存（meta.sub）；補翻譯失敗時 meta.subErr，畫面上可以點一下重試
     out.sub = from === 'npc' && typeof meta.sub === 'string' ? meta.sub : '';
     out.subErr = from === 'npc' && !!meta.subErr;
+    if (from === 'me' && meta.rejected) out.rejected = true;   // TA 把你拉黑了：這則被拒收
     return out;
   }
 
@@ -1879,7 +1881,7 @@
       var av = u.av ? ' style="background-image:url(\'' + u.av.replace(/'/g, '%27') + '\')"' : '';
       return head('我', 'ME // PROFILE') +
         '<a class="gc wos-mecard" href="Me.dc.html"><span class="av"' + av + '>' + (u.av ? '' : esc(u.ini)) + '</span><span style="flex:1;min-width:0"><b>' + esc(u.name) + '</b><small>WARMTH ID：' + esc(u.id) + '</small><small>' + (u.about ? esc(u.about) : '點這裡編輯個人資料') + '</small></span>' + CH + '</a>' +
-        '<div class="gc wos-rows">' + row({ n: '錢包', s: '充值虹幣、會員、素材與消費明細', href: 'Wallet.dc.html', bg: 'linear-gradient(135deg,#7ED957,#2FBF71)', d: 'M4 7h16v12H4zM4 7l2-3h12l2 3M16 13h.01' }) + '</div>' +
+        '<div class="gc wos-rows">' + row({ n: '錢包', s: (u.coins != null ? '餘額 ' + u.coins.toLocaleString('en-US') + ' 虹幣・' : '') + '充值、會員、素材與消費明細', href: 'Wallet.dc.html', bg: 'linear-gradient(135deg,#7ED957,#2FBF71)', d: 'M4 7h16v12H4zM4 7l2-3h12l2 3M16 13h.01' }) + '</div>' +
         '<div class="gc wos-rows">' +
           row({ n: '朋友圈', s: '我的動態', href: 'Moments.dc.html', bg: 'conic-gradient(from 20deg,#FF8FA3,#FFC36B,#7ED957,#4FC3F7,#B49CFF,#FF8FA3)', d: AP }) +
           row({ n: '相簿', href: 'Photos.dc.html', bg: 'linear-gradient(135deg,#6FB4FF,#9D8CFF)', d: 'M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8' }) +
@@ -2091,6 +2093,8 @@
           keys.push(key);
           unread[key] = Number(c.unread) || 0;
         });
+        // 刪掉的角色（或沒有一對一聊天了）：從清單拿掉，不然重新載入後還會留在消息列表
+        Object.keys(convOf).forEach(function (k) { if (keys.indexOf(k) < 0) { if (convOf[k]) delete keyOfConv[convOf[k].id]; delete convOf[k]; delete charOf[k]; } });
         var patch = stateWith(keys);
         patch.unread = Object.assign({}, patch.unread, unread);
         // 原型裡的假對話先清掉，等真的訊息載入
@@ -2139,7 +2143,8 @@
       W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }).then(function (msg) {
         if (msg && msg.id) {
           seenSid[msg.id] = true;
-          if (local) patchMsg(who, function (m) { return m.id === local.id; }, { sid: msg.id });
+          if (local) patchMsg(who, function (m) { return m.id === local.id; }, msg.meta && msg.meta.rejected ? { sid: msg.id, rejected: true } : { sid: msg.id });
+          if (msg.meta && msg.meta.rejected && inst.__blkRecheck) inst.__blkRecheck(who);
         }
       }).catch(function (e) {
         inst.push(who, [{ from: 'sys', text: '這則沒有送出：' + (e && e.message ? e.message : '連線失敗') + '（長按你的訊息可以重送）', failed: true }]);

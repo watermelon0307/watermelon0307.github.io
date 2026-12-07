@@ -35,11 +35,13 @@
     root.appendChild(pane);
 
     function tile(id) {
-      var a = A[id]; if (!a || !a.href) return '';
+      var a = A[id]; if (!a || !a.href || off[id]) return '';   // 不放主畫面的 App（錢包、還沒從應用市場取得的）不列出來
       var col = solid(a.glow);
       return '<button type="button" class="hl-app" data-id="' + id + '" data-n="' + esc(a.n + (a.k ? ' ' + a.k : '')) + '"><span class="hl-ic" style="--c:' + col + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + esc(a.d || '') + '"/></svg></span><b>' + esc(a.n) + '</b></button>';
     }
+    var off = {};
     function build() {
+      off = inst.offHome ? inst.offHome() : {};
       var used = {}, html = '<div class="hl-top"><label class="hl-q"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" placeholder="搜尋 App" enterkeyhint="search" autocomplete="off"></label><button type="button" class="hl-close">完成</button></div><div class="hl-scroll">';
       GROUPS.forEach(function (g) {
         var t = g[2].map(function (id) { used[id] = 1; return tile(id); }).join('');

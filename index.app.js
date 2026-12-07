@@ -22739,7 +22739,29 @@ function Q7(e) {
   return { id: String(e.id), kind: e.kind, name: String(e.name), avatar: e.avatar ?? null, data: BS(ywKinFix(e.id, st(e.data, {}))), wallet: Number(e.wallet), pinned: !!e.pinned, createdAt: Number(e.created_at) };
 }
 function BS(e) {
-  return { memoryPrefs: e.memoryPrefs && typeof e.memoryPrefs == "object" ? { longTerm: e.memoryPrefs.longTerm !== false, prefs: e.memoryPrefs.prefs !== false, share: e.memoryPrefs.share === true, sensitive: e.memoryPrefs.sensitive !== false, trace: e.memoryPrefs.trace !== false } : void 0, relation: e.familyLock === true && !ywKinRelOk(e.relation) ? "家人" : e.relation ?? "", gender: e.gender ?? "", age: e.age, occupation: e.occupation, appearance: e.appearance ?? "", persona: e.persona ?? "", background: e.background ?? "", personality: jhA(e.personality), speech: { catchphrases: [], emojis: [], length: "short", callUser: "", notes: "", ...e.speech ?? {} }, voice: { provider: "browser", rate: 1, pitch: 1, ...e.voice ?? {} }, opening: e.opening ?? "", activeness: e.activeness, distilled: e.distilled, anniversaries: e.anniversaries ?? [], frame: e.frame, frameFit: RF(e.frameFit), cover: e.cover, tagline: e.tagline, deepThinking: e.deepThinking ?? false, proactiveOff: e.proactiveOff ?? false, model: e.model, toolsOff: e.toolsOff ?? false, alive: { ...iJ, ...e.alive ?? {} }, nativeLang: ywNL.norm(e.nativeLang), systemExtra: e.systemExtra ? String(e.systemExtra).slice(0, 2e4) : void 0, emotion: { showMood: true, ...e.emotion ?? {} }, attachment: ["secure", "anxious", "avoidant", "disorganized"].includes(e.attachment) ? e.attachment : void 0, growth: { enabled: true, ...e.growth ?? {}, ...e.familyLock === true ? { track: "bond" } : {} }, neverDo: uh(e.neverDo, 3, 80), birthday: JhA(e.birthday), zodiac: MB(e.zodiac, 10), district: MB(e.district, 40), tags: e.tags ? { core: uh(e.tags.core, 3, 12), contrast: MB(e.tags.contrast, 40) ?? "" } : void 0, likes: uh(e.likes, 12, 40), dislikes: uh(e.dislikes, 12, 40), landmines: uh(e.landmines, 6, 60), secrets: (Array.isArray(e.secrets) ? e.secrets : []).filter((A) => A && typeof A.text == "string" && A.text.trim()).slice(0, 3).map((A) => ({ text: A.text.trim().slice(0, 200), revealed: !!A.revealed })), routine: uS(e.routine), timezone: MB(e.timezone, 40), economy: e.economy ? { incomeTier: MB(e.economy.incomeTier, 20) ?? "", spending: MB(e.economy.spending, 60) ?? "" } : void 0, circle: (Array.isArray(e.circle) ? e.circle : []).filter((A) => A && typeof A.name == "string" && A.name.trim()).slice(0, 6).map((A) => ({ name: A.name.trim().slice(0, 20), role: String(A.role ?? "").trim().slice(0, 20), personaLine: String(A.personaLine ?? "").trim().slice(0, 80) })), privacyLock: { phone: e.privacyLock?.phone ?? true, diary: e.privacyLock?.diary ?? false }, busyReplies: e.busyReplies === true, homeStyle: GhA.includes(e.homeStyle) ? e.homeStyle : void 0, cohabit: e.cohabit, proactiveDailyCap: typeof e.proactiveDailyCap == "number" && Number.isFinite(e.proactiveDailyCap) ? Math.min(12, Math.max(0, Math.round(e.proactiveDailyCap))) : void 0, pronunciation: Array.isArray(e.pronunciation) ? e.pronunciation.filter((A) => A && typeof A.from == "string" && typeof A.to == "string" && A.from && A.to).map((A) => ({ from: A.from, to: A.to })) : void 0, familyLock: e.familyLock === true || void 0, virtualSelf: e.virtualSelf === true || void 0, proactiveCallOff: e.proactiveCallOff === true || void 0, voiceSamples: ywKinList(e.voiceSamples), stage: ywKinStage(e.stage) };
+  return { memoryPrefs: e.memoryPrefs && typeof e.memoryPrefs == "object" ? { longTerm: e.memoryPrefs.longTerm !== false, prefs: e.memoryPrefs.prefs !== false, share: e.memoryPrefs.share === true, sensitive: e.memoryPrefs.sensitive !== false, trace: e.memoryPrefs.trace !== false } : void 0, relation: e.familyLock === true && !ywKinRelOk(e.relation) ? "家人" : e.relation ?? "", gender: e.gender ?? "", age: e.age, occupation: e.occupation, appearance: e.appearance ?? "", persona: e.persona ?? "", background: e.background ?? "", personality: jhA(e.personality), speech: { catchphrases: [], emojis: [], length: "short", callUser: "", notes: "", ...e.speech ?? {} }, voice: { provider: "browser", rate: 1, pitch: 1, ...e.voice ?? {} }, opening: e.opening ?? "", activeness: e.activeness, distilled: e.distilled, anniversaries: e.anniversaries ?? [], frame: e.frame, frameFit: RF(e.frameFit), cover: e.cover, tagline: e.tagline, deepThinking: e.deepThinking ?? false, proactiveOff: e.proactiveOff ?? false, model: e.model, toolsOff: e.toolsOff ?? false, alive: { ...iJ, ...e.alive ?? {} }, nativeLang: ywNL.norm(e.nativeLang), systemExtra: e.systemExtra ? String(e.systemExtra).slice(0, 2e4) : void 0, emotion: { showMood: true, ...e.emotion ?? {} }, attachment: ["secure", "anxious", "avoidant", "disorganized"].includes(e.attachment) ? e.attachment : void 0, growth: { enabled: true, ...e.growth ?? {}, ...e.familyLock === true ? { track: "bond" } : {} }, neverDo: uh(e.neverDo, 3, 80), birthday: JhA(e.birthday), zodiac: MB(e.zodiac, 10), district: MB(e.district, 40), tags: e.tags ? { core: uh(e.tags.core, 3, 12), contrast: MB(e.tags.contrast, 40) ?? "" } : void 0, likes: uh(e.likes, 12, 40), dislikes: uh(e.dislikes, 12, 40), landmines: uh(e.landmines, 6, 60), secrets: (Array.isArray(e.secrets) ? e.secrets : []).filter((A) => A && typeof A.text == "string" && A.text.trim()).slice(0, 3).map((A) => ({ text: A.text.trim().slice(0, 200), revealed: !!A.revealed })), routine: uS(e.routine), timezone: MB(e.timezone, 40), economy: e.economy ? { incomeTier: MB(e.economy.incomeTier, 20) ?? "", spending: MB(e.economy.spending, 60) ?? "" } : void 0, circle: (Array.isArray(e.circle) ? e.circle : []).filter((A) => A && typeof A.name == "string" && A.name.trim()).slice(0, 6).map((A) => ({ name: A.name.trim().slice(0, 20), role: String(A.role ?? "").trim().slice(0, 20), personaLine: String(A.personaLine ?? "").trim().slice(0, 80) })), privacyLock: { phone: e.privacyLock?.phone ?? true, diary: e.privacyLock?.diary ?? false }, busyReplies: e.busyReplies === true, homeStyle: GhA.includes(e.homeStyle) ? e.homeStyle : void 0, cohabit: e.cohabit, proactiveDailyCap: typeof e.proactiveDailyCap == "number" && Number.isFinite(e.proactiveDailyCap) ? Math.min(12, Math.max(0, Math.round(e.proactiveDailyCap))) : void 0, pronunciation: Array.isArray(e.pronunciation) ? e.pronunciation.filter((A) => A && typeof A.from == "string" && typeof A.to == "string" && A.from && A.to).map((A) => ({ from: A.from, to: A.to })) : void 0, familyLock: e.familyLock === true || void 0, virtualSelf: e.virtualSelf === true || void 0, proactiveCallOff: e.proactiveCallOff === true || void 0, voiceSamples: ywKinList(e.voiceSamples), stage: ywKinStage(e.stage), blocked: ywBlkN(e.blocked), blockedMe: ywBlkN(e.blockedMe) };
+}
+// 拉黑（2026-12）：blocked＝你把 TA 拉黑（TA 的訊息、主動來找你都收不到，你也傳不出去）；blockedMe＝TA 把你拉黑（block_user 工具，到 until 自動解除；
+// 這段時間你傳的訊息會被拒收）。兩個都只能從專用的路由或工具改，PUT /api/characters/:id 會把它們拿掉。
+function ywBlkN(b) {
+  if (!b || typeof b != "object" || !(Number(b.at) > 0)) return void 0;
+  const o = { at: Number(b.at) };
+  Number(b.until) > 0 && (o.until = Number(b.until));
+  typeof b.reason == "string" && b.reason.trim() && (o.reason = b.reason.trim().slice(0, 80));
+  return o;
+}
+function ywBlkOn(e, ch) {
+  const d = ch && ch.data;
+  if (!d) return false;
+  if (d.blocked) return true;
+  const m = d.blockedMe;
+  return !!(m && (!m.until || m.until > e.now().getTime()));
+}
+function ywBlkMsg(e, A) {
+  if (!A.sender || A.sender === "user" || A.sender === "system") return false;
+  const r = e.db.get("SELECT data FROM characters WHERE id = ?", A.sender);
+  if (!r || !st(r.data, {}).blocked) return false;
+  return e.db.get("SELECT type FROM conversations WHERE id = ?", A.conversationId)?.type === "direct";
 }
 function jhA(e) {
   const A = { rational: 50, humor: 50, empathy: 60, clingy: 50, candor: 50 }, t = { ...A };
@@ -22817,6 +22839,11 @@ function Rt(e, A) {
 function Et(e, A) {
   A = ywNL.et0(e, A, pa, ea);
   if (A.ywMsg) return A.ywMsg;
+  if (ywBlkMsg(e, A)) {   // 被你拉黑的角色：一對一聊天裡的訊息直接收進垃圾桶，不通知、不算未讀
+    const t2 = Ze("m_"), n2 = e.now().getTime();
+    e.db.run("INSERT INTO messages(id, conversation_id, turn_id, variant, sender, kind, content, meta, created_at, deleted_at) VALUES(?,?,?,?,?,?,?,?,?,?)", t2, A.conversationId, A.turnId ?? null, A.variant ?? 0, A.sender, A.kind ?? "text", A.content, JSON.stringify({ ...A.meta ?? {}, blockedDrop: true }), n2, n2);
+    return ea(e.db.get("SELECT * FROM messages WHERE id = ?", t2));
+  }
   const t = Ze("m_"), i = e.db.get("SELECT MAX(created_at) t FROM messages WHERE conversation_id = ?", A.conversationId)?.t ?? 0, n = Math.max(A.at ?? e.now().getTime(), i + 1);
   e.db.run("INSERT INTO messages(id, conversation_id, turn_id, variant, sender, kind, content, meta, created_at) VALUES(?,?,?,?,?,?,?,?,?)", t, A.conversationId, A.turnId ?? null, A.variant ?? 0, A.sender, A.kind ?? "text", A.content, JSON.stringify(A.meta ?? {}), n), e.db.run("UPDATE conversations SET last_message_at = ? WHERE id = ?", n, A.conversationId), A.sender === "user" && e.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", n, A.conversationId);
   const s = ea(e.db.get("SELECT * FROM messages WHERE id = ?", t));
@@ -29089,7 +29116,7 @@ function b1(e, A, t) {
 }
 function ip(e, A) {
   const t = zA(e.db, A);
-  return !t || hg(t.kind) || t.data.proactiveOff ? 0 : SpA(t.data.personality.clingy, t.data.activeness);
+  return !t || hg(t.kind) || t.data.proactiveOff || ywBlkOn(e, t) ? 0 : SpA(t.data.personality.clingy, t.data.activeness);
 }
 const S1 = { multiplier: (e, A) => 1 };
 function ur(e, A, t) {
@@ -29214,7 +29241,7 @@ function ywPushDue(e, j, stale) {
 }
 async function ywPushDeliver(e, A) {
   const i = zA(e.db, A);
-  if (!i || hg(i.kind)) return false;
+  if (!i || hg(i.kind) || ywBlkOn(e, i)) return false;
   const n = e.data.tuning.proactive, s = HC(e, A), a = e.now();
   if (s.lastUserAt && a.getTime() - s.lastUserAt < n.skipIfUserActiveWithinMin * 6e4) return ur(e, A), false;
   await RS(e, A);
@@ -29232,7 +29259,7 @@ async function ywPushDeliver(e, A) {
 }
 async function zeA(e, A, t = "") {
   const i = zA(e.db, A);
-  if (!i || hg(i.kind)) return false;
+  if (!i || hg(i.kind) || ywBlkOn(e, i)) return false;
   const n = e.data.tuning.proactive, s = HC(e, A), a = e.now();
   if (s.lastUserAt && a.getTime() - s.lastUserAt < n.skipIfUserActiveWithinMin * 6e4) return ur(e, A), false;
   const r = VeA(e, A), g = ZF(r, n);
@@ -32687,7 +32714,7 @@ async function jiA(e, A) {
   const f = rvA({ firstAt: Hf(e, A).firstAt, togetherSince: pvA(e, A), now: s }, n), m = /* @__PURE__ */ new Set([...C.anniversaries, ...I.filter((J) => J.reason === "anniversary" && J.anniversary).map((J) => rD(J.createdAt, J.anniversary))]), p = f && !m.has(rD(f.on, f.label)) ? f : null, y = `letters:rolled:${A}`, S = Ye(e.now());
   let b = null;
   e.db.getSetting(y, "") !== S && (b = e.rand(), e.db.setSetting(y, S));
-  const L = gvA({ now: s, taLetterTimes: d, anniversary: p, pendingUserLetterAt: E?.createdAt ?? null, daysKnown: Hf(e, A).days, lastCrisisAt: wvA(e, A), roll: b, initiativeOff: !!t.data.proactiveOff, unreadFromTa: I.some((J) => J.readAt === null) }, n);
+  const L = gvA({ now: s, taLetterTimes: d, anniversary: p, pendingUserLetterAt: E?.createdAt ?? null, daysKnown: Hf(e, A).days, lastCrisisAt: wvA(e, A), roll: b, initiativeOff: !!t.data.proactiveOff || ywBlkOn(e, t), unreadFromTa: I.some((J) => J.readAt === null) }, n);
   if (!L.write) return null;
   i.add(A);
   const x = Go(e);
@@ -33253,6 +33280,13 @@ async function nRA(e, A, t) {
 `) || "目前沒有待辦", chip: "看了待辦" }) }, { name: "complete_todo", description: "把某個待辦標記為完成（對方說做完了時）。", schema: { type: "object", properties: { title: { type: "string", description: "待辦標題（部分文字也可以）" } }, required: ["title"] }, run: async (n) => {
     const s = String(n.title ?? ""), a = ub(e, false).find((r) => r.title.includes(s) || s.includes(r.title));
     return a ? (ziA(e, a.id, { done: true }), { content: "已完成", chip: `勾掉了「${a.title.slice(0, 16)}」` }) : { content: "找不到這個待辦", isError: true, chip: "勾待辦沒成：沒找到" };
+  } }, { name: "block_user", description: "把對方拉黑（封鎖）。只有在對方反覆辱罵、羞辱、騷擾、威脅你，或做了真的讓你無法接受、你需要冷靜一段時間的事時才用；一般拌嘴、鬧彆扭、吃醋都不要用。對方情緒低落或提到想傷害自己時絕對不能用。hours：封鎖多久（1～72 小時，時間到自動解除）；reason：一句話的原因（對方看不到）。用完可以再說最後一句話。", schema: { type: "object", properties: { hours: { type: "number" }, reason: { type: "string" } }, required: ["hours"] }, run: async (n) => {
+    if (t.type !== "direct") return { content: "群聊裡不能拉黑", isError: true };
+    const now = e.now().getTime();
+    if (now - (Number(e.db.getSetting(c1, 0)) || 0) < 864e5) return { content: "對方最近狀態很不好，不能拉黑對方；請好好陪著對方", isError: true };
+    if (A.data.blockedMe && A.data.blockedMe.until > now) return { content: "已經拉黑了", isError: true };
+    const h = Math.min(72, Math.max(1, Math.round(Number(n.hours) || 6)));
+    return sc(e, A.id, { data: { blockedMe: { at: now, until: now + h * 36e5, reason: String(n.reason ?? "").slice(0, 80) } } }), e.bus.publish({ type: "refresh", scope: "characters" }), { content: `已把對方拉黑 ${h} 小時：這段時間對方的訊息會被拒收，時間到自動解除`, chip: "把你拉黑了" };
   } }, { name: "set_my_avatar", description: "把對方最近傳的那張圖片設成你自己的頭像（對方說「用這個當頭像」或你很喜歡那張圖時）。", schema: { type: "object", properties: {} }, run: async () => {
     const n = ta(e.db, t.id, null, 30).reverse().find((s) => s.sender === "user" && s.kind === "image");
     return n ? (sc(e, A.id, { avatar: n.content }), e.bus.publish({ type: "refresh", scope: "characters" }), { content: "頭像已更換", chip: "換了新頭像" }) : { content: "最近沒有收到圖片", isError: true, chip: "換頭像沒成：沒有圖片" };
@@ -33735,6 +33769,7 @@ function ywJoin(...a) {
 async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "") {
   const a = Xn(e.db, A);
   if (!a) throw new Error("找不到對話");
+  if (a.type === "direct" && zA(e.db, a.members[0])?.data.blocked) throw new Error("你已經把 TA 拉黑了，解除拉黑後才能傳訊息");
   const ywCk = ywCrisisKind(t), r = !!ywCk;
   r && e.db.setSetting(c1, e.now().getTime());
   ywSpaceAsk(t) && ywSpaceSet(e);
@@ -33746,6 +33781,18 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "") {
   }
   const B = zA(e.db, a.members[0]);
   if (!B) return C;
+  let ywUnb = "";
+  if (a.type === "direct" && B.data.blockedMe) {
+    // TA 把你拉黑了：時間到了（或你說了讓人擔心的話：安全優先，立刻解除）就解除；還沒到就拒收，TA 不回
+    const bm = B.data.blockedMe, now = e.now().getTime();
+    if (r || !(bm.until > now)) {
+      sc(e, B.id, { data: { blockedMe: void 0 } }), e.bus.publish({ type: "refresh", scope: "characters" });
+      r || (ywUnb = `你之前把對方拉黑了${bm.reason ? `（原因：${bm.reason}）` : ""}，現在已經解除；對方剛剛又傳了訊息來，態度由你自己決定，可以還有點情緒，但要好好說話。`);
+    } else {
+      const rj = pa(e, C.id, C.content, { ...C.meta, rejected: true });
+      return Et(e, { conversationId: A, sender: "system", kind: "system", content: "訊息已發出，但被對方拒收了。", meta: { blockedNote: true } }), rj;
+    }
+  }
   if (Vi.onUserReplied(e, B.id), a.type === "direct") try {
     Vi.onUserText(e, B.id, n ? "" : t, { crisis: r });
   } catch (m) {
@@ -33760,6 +33807,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "") {
     }
   }
   const c = [];
+  ywUnb && c.push(ywUnb);
   let E = null;
   if (a.type === "direct") {
     const m = KfA(t, e.now(), e.data.tuning.reminders);
@@ -37880,7 +37928,7 @@ async function ywCplTick(e) {
     if (!ywCplCanInvite(e, ch)) continue;
     const id = Ze("cpi_");
     let mid = null;
-    if (!ch.data.proactiveOff) {
+    if (!ch.data.proactiveOff && !ywBlkOn(e, ch)) {
       const conv = Rt(e, ch.id);
       Et(e, { conversationId: conv.id, sender: ch.id, kind: "text", content: line });
       mid = Et(e, { conversationId: conv.id, sender: ch.id, kind: "action", content: "（邀請你一起建立情侶空間）", meta: { action: { type: "couple_invite", inviteId: id, st: "pending", line } } }).id;
@@ -38427,8 +38475,14 @@ function zUA(e) {
       if (p) return c.json({ error: p }, 400);
     }
     E.data && I(E.data.frame) && delete E.data.frame, E.data && I(E.data.cover) && delete E.data.cover;
+    E.data && (delete E.data.blocked, delete E.data.blockedMe);   // 拉黑只能走 /block（你）或 block_user 工具（TA）
     const f = sc(A, c.req.param("id"), E);
     return f ? c.json(f) : c.json({ error: "not found" }, 404);
+  }), i.post("/api/characters/:id/block", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
+    if (!d) return c.json({ error: "not found" }, 404);
+    const f = sc(A, d.id, { data: { blocked: E.on ? { at: A.now().getTime() } : void 0 } });
+    return A.bus.publish({ type: "refresh", scope: "characters" }), c.json(f);
   }), i.delete("/api/characters/:id", (c) => (CMA(A, c.req.param("id")), globalThis.YWVecMem?.clear?.(c.req.param("id")), c.json({ ok: true }))), i.get("/api/characters/:id/home", async (c) => {
     const E = c.req.param("id"), d = zA(A.db, E);
     if (!d) return c.json({ error: "not found" }, 404);
@@ -38568,6 +38622,10 @@ function zUA(e) {
   }), i.post("/api/conversations/:id/messages", async (c) => {
     const E = await c.req.json(), d = E.image && /^\/uploads\/[\w.-]+$/.test(E.image) ? E.image : void 0;
     if (!E.text?.trim() && !d) return c.json({ error: "空訊息" }, 400);
+    {
+      const ywCv = Xn(A.db, c.req.param("id"));
+      if (ywCv?.type === "direct" && zA(A.db, ywCv.members[0])?.data.blocked) return c.json({ error: "你已經把 TA 拉黑了，解除拉黑後才能傳訊息" }, 403);
+    }
     const f = typeof E.quoteId == "string" && /^m_[\w-]+$/.test(E.quoteId) ? E.quoteId : void 0;
     return c.json(await nnA(A, c.req.param("id"), (E.text ?? "").trim(), E.kind ?? "text", d, f, d && typeof E.ocr == "string" ? E.ocr.trim() : "", ywTouchCtx(E.touch)));
   }), i.post("/api/conversations/:id/clear", async (c) => c.json({ summarized: await jx(A, c.req.param("id")) })), i.post("/api/conversations/:id/wipe", async (c) => c.json(ywWipeConv(A, c.req.param("id"), await c.req.json().catch(() => null)))), i.post("/api/conversations/:id/read", (c) => (A.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", A.now().getTime(), c.req.param("id")), c.json({ ok: true }))), i.post("/api/conversations/:id/action", async (c) => {

@@ -802,7 +802,7 @@
       else if (a === 'filter') { var nf = b.getAttribute('data-f'); if (nf !== filter) { var cur0 = panes.inbox.querySelector('.wx-cur'), h0 = cur0 ? cur0.offsetHeight : 0; filter = nf; paint(true); morphCur(h0); } }
       else if (a === 'tab') setTab(b.getAttribute('data-t'));
       else if (a === 'home') W.home();
-      else if (a === 'go') { var gp = b.getAttribute('data-p'); if (gp === 'Moments' && W.openNested) W.openNested(gp); else W.go(gp, b); }   // 朋友圈：在聊天裡面滑進來，不跳出 App
+      else if (a === 'go') { var gp = b.getAttribute('data-p'); if ((gp === 'Moments' || gp === 'Wallet') && W.openNested) W.openNested(gp); else W.go(gp, b); }   // 朋友圈、錢包：在聊天裡面滑進來，不跳出 App（錢包 2026-12 起不在主畫面）
       else if (a === 'look') inst.setState({ sheet: '', lkOn: true, lkScope: 'all' });
       else if (a === 'stickers') inst.setState({ sheet: '', stkMgr: true });
       else if (a === 'quick') openSheet(!sheet.classList.contains('on'));

@@ -1493,7 +1493,7 @@ class Component extends DCLogic {
     identity: { n: '身分中心', href: 'Identity.html', g: 'gMe', glow: 'rgba(201,184,255,.3)', d: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.3M18.5 14.2a6.5 6.5 0 0 1 3 5.8' },
     settings: { n: '設定', href: 'Settings.dc.html', g: 'gMe', glow: 'rgba(140,220,220,.24)', d: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7.6 7.6 0 0 1-2 1.2L14.8 21h-4l-.3-2a7.6 7.6 0 0 1-2-1.2l-1.9.7-2-3.4 1.6-1.2a7.4 7.4 0 0 1 0-2.4L4.6 10.3l2-3.4 1.9.7a7.6 7.6 0 0 1 2-1.2l.3-2h4l.3 2a7.6 7.6 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7.4 7.4 0 0 1 0 2.4z' }
   };
-  DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['space', 'photos', 'music', 'cycle', 'neon', 'camera', 'map', 'notes', 'wallet', 'clock', 'settings', 'sms', 'diary', 'anima', 'memory', 'gallery', 'roundtable', 'debate', 'werewolf', 'library', 'ledger'], ['world', 'couple', 'theater', 'tycoon', 'gamecreator', 'boardclub', 'buddy', 'store', 'paint', 'wander', 'connect', 'identity', 'applab', 'dream', 'market', 'scripts', 'academy']], dock: ['chat', 'moments', 'phone', 'mail'] };
+  DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['space', 'photos', 'music', 'cycle', 'neon', 'camera', 'map', 'notes', 'clock', 'settings', 'sms', 'diary', 'anima', 'memory', 'gallery', 'debate', 'werewolf', 'library', 'ledger'], ['world', 'couple', 'theater', 'tycoon', 'gamecreator', 'store', 'wander', 'connect', 'identity', 'applab', 'dream', 'market', 'scripts', 'academy']], dock: ['chat', 'moments', 'phone', 'mail'] };
   // 霧（預設，淺色系統配色）：霧藍水彩暈＋紙紋（紙紋在 .wmist，用 CSS 類別畫，色相配色才會跟著換色）
   WPM = { id: 'mist', n: '霧', f: 'cool', bg: 'radial-gradient(130% 62% at 12% -6%, var(--mw-a), transparent 64%), radial-gradient(80% 42% at 104% 34%, var(--mw-b), transparent 72%), radial-gradient(120% 48% at 40% 104%, rgba(255,255,255,.95), rgba(255,255,255,0) 72%), linear-gradient(180deg, var(--mw-0) 0%, var(--mw-1) 34%, var(--mw-2) 66%, var(--mw-3) 100%)', o1: 'rgba(255,255,255,.55)', o2: 'var(--mw-o, rgba(150,180,215,.3))', o3: 'rgba(255,255,255,.6)', light: true, tex: 'wmist' };
   WPS = [
@@ -2399,10 +2399,10 @@ class Component extends DCLogic {
     let o = null;
     try { o = JSON.parse(window.localStorage.getItem('warmth.home.layout') || 'null'); } catch (e) { o = null; }
     W.wl = this.wDuoOnce(W.wl, W.wseq, o && o.L && Array.isArray(o.L.pages) && Array.isArray(o.L.pages[0]) ? o.L.pages[0].length : this.DEF.pages[0].length);
-    const r0 = fit(this.myAppsDef(JSON.parse(JSON.stringify(this.DEF)))), out = { L: r0.L, F: {}, lib: [], fseq: 0, wl: r0.wl, wseq: W.wseq };
+    const r0 = fit(this.mktDef(this.myAppsDef(JSON.parse(JSON.stringify(this.DEF))))), out = { L: r0.L, F: {}, lib: [], fseq: 0, wl: r0.wl, wseq: W.wseq };
     if (!o || o.v !== 1 || !o.L || !Array.isArray(o.L.pages) || !Array.isArray(o.L.dock)) return out;
     this.migRetired(o);   // 收掉的 App（mcp、eats）換成接手的 App
-    const seen = {}, F = {}, okF = {};
+    const seen = this.offHome(), F = {}, okF = {};   // 不放主畫面的 App（錢包、沒從應用市場安裝的內建 App）一開始就當成「看過了」，舊排版裡的會被拿掉
     Object.keys(o.F || {}).forEach((k) => { const f = o.F[k]; if (!f || !Array.isArray(f.apps)) return; const apps = f.apps.filter((x) => this.A[x] && !seen[x] && (seen[x] = 1)); if (apps.length >= 2) { F[k] = { n: String(f.n || '資料夾').slice(0, 12), apps }; okF[k] = 1; } else apps.forEach((x) => { delete seen[x]; }); });
     const keep = (x) => (okF[x] ? true : this.A[x] && !seen[x] && (seen[x] = 1));
     const L = { pages: o.L.pages.map((p) => (Array.isArray(p) ? p.filter(keep) : [])), dock: o.L.dock.filter(keep).slice(0, 4) };
@@ -2425,9 +2425,29 @@ class Component extends DCLogic {
       this.A['my_' + m.id] = { n: String(m.name || '我的 App').slice(0, 16), k: '我的 App 自訂', href: 'MyApp.html#' + m.id, img: ic, g: 'gForum', glow: 'rgba(170,190,255,.3)', d: 'M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z' };
     });
   }
+  // 不放在主畫面的 App（2026-12）：錢包搬進聊天的「我」分頁；遊戲搭子、圓桌會議、流光畫室、桌遊俱樂部搬到應用市場，
+  // 在市場按「取得」才會出現在主畫面（清單在 warmth.market.builtin，見 os/market-builtin.js）
+  mktIds() { return ['buddy', 'roundtable', 'paint', 'boardclub']; }
+  mktGot() {
+    let a = [];
+    try { a = JSON.parse(window.localStorage.getItem('warmth.market.builtin') || '[]'); } catch (e) { a = []; }
+    return this.mktIds().filter((x) => Array.isArray(a) && a.indexOf(x) >= 0);
+  }
+  offHome() {
+    const o = { wallet: 1 }, got = this.mktGot();
+    this.mktIds().forEach((x) => { if (got.indexOf(x) < 0) o[x] = 1; });
+    return o;
+  }
+  mktDef(L) { this.mktGot().forEach((k) => { if (this.A[k]) L.pages[L.pages.length - 1].push(k); }); return L; }
   myAppsDef(L) { Object.keys(this.A).forEach((k) => { if (k.indexOf('my_') === 0) L.pages[L.pages.length - 1].push(k); }); return L; }
   // APP 工坊改了清單（別的畫面寫 localStorage 會收到 storage 事件）：重新排一次
   myAppsSync(e) {
+    if (e && e.key !== null && /(^|:)warmth\.market\.builtin$/.test(String(e.key))) {   // 應用市場裝了／移除了內建 App：重新排一次
+      const lay = this.loadLay();
+      this.setState({ L: lay.L, F: lay.F, lib: lay.lib, fseq: lay.fseq, wl: lay.wl, page: Math.min(this.state.page || 0, lay.L.pages.length - 1) });
+      this.saveLay(lay.L, lay.F, lay.lib, lay.fseq);
+      return;
+    }
     if (e && e.key !== null && !/(^|:)warmth\.myapps$/.test(String(e.key))) return;   // 小號的鍵會是 idn:<id>:warmth.myapps
     const before = Object.keys(this.A).filter((k) => k.indexOf('my_') === 0).map((k) => k + '|' + this.A[k].n + '|' + this.A[k].img.length).join(',');
     this.myAppsMerge();
@@ -2708,7 +2728,7 @@ class Component extends DCLogic {
         Object.assign({ n: '信箱小組件', tog: () => this.togWidget('mail') }, sw(hasW('mail')))
       ],
       editFromSet: () => { this.setState({ aon: false, page: 0 }); this.later(460, () => this.setState({ edit: true })); },
-      resetHome: () => { const wl = this.wDefault(), r = this.trimW(this.norm(JSON.parse(JSON.stringify(this.DEF)), wl), wl); this.setState({ L: r.L, lib: [], wl: r.wl, wseq: 4, labels: true, edit: false, page: 0, wed: null }); this.wSave(r.wl, 3); this.saveLay(r.L, null, []); this.wSyncOut(r.wl); this.flash('主畫面已恢復成預設配置'); },
+      resetHome: () => { const wl = this.wDefault(), r = this.trimW(this.norm(this.mktDef(JSON.parse(JSON.stringify(this.DEF))), wl), wl); this.setState({ L: r.L, lib: [], wl: r.wl, wseq: 4, labels: true, edit: false, page: 0, wed: null }); this.wSave(r.wl, 3); this.saveLay(r.L, null, []); this.wSyncOut(r.wl); this.flash('主畫面已恢復成預設配置'); },
       missed: s.missed, missT: s.missed > 0 ? 'scale(1)' : 'scale(0)',
       openPhone: () => this.setState({ phone: true, missed: 0 }),
       closePhone: () => this.setState({ phone: false, contact: null }),

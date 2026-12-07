@@ -54,6 +54,10 @@
       var v = prevVals.apply(this, arguments);
       try {
         var s = inst.state, who = s.who, list = thread(who), chNow = chOf(who), nlNow = nlOf(chNow), hideSubs = subsHidden(chNow), waitUntil = 0;
+        var chR = chOf(who);
+        v.rel = { has: !!chR, blkN: chR && chR.data && chR.data.blocked ? '解除拉黑' : '拉黑',
+          blk: function () { var c = chOf(who); if (!c) return; try { inst.setState({ prof: false }); } catch (er) { /* 略過 */ } inst.__blockChar(who, !(c.data && c.data.blocked)); },
+          del: function () { try { inst.setState({ prof: false }); } catch (er) { /* 略過 */ } inst.__deleteChar(who); } };
         var runErr = false;   // 這一串（連續的 TA 的訊息）裡有沒有字幕沒出來的
         if (v && Array.isArray(v.msgs)) v.msgs.forEach(function (vm, i) {
           var m = list[i];
@@ -64,9 +68,10 @@
           if (m.reacts) Object.keys(m.reacts).forEach(function (k) { if (m.reacts[k]) bits.push(m.reacts[k]); });
           if (m.edited) bits.push('已編輯');
           if (m.failed && m.from === 'me') bits.push('沒送出 · 長按重送');
+          if (m.rejected && m.from === 'me') bits.push('被拒收');
           vm.xMetaOn = bits.length > 0;
           vm.xMeta = bits.join(' · ');
-          vm.xMetaCls = (m.from === 'me' ? 'xm-me' : 'xm-npc') + (m.failed ? ' xm-bad' : '');
+          vm.xMetaCls = (m.from === 'me' ? 'xm-me' : 'xm-npc') + (m.failed || m.rejected ? ' xm-bad' : '');
           if (!vm.xid) vm.xid = String(m.id);
           // 中文字幕：泡泡裡第二行；補翻譯中是三個點；失敗了泡泡下方可以點一下重試
           var plain = m.from === 'npc' && !m.type && !m.card && !m.pic && !m.voice && !!String(m.text || '').trim();
@@ -554,10 +559,14 @@
             '<div class="xm-sec">說話語言<em>' + (draft.nl === 'zh' ? '用中文跟你聊' : '只說' + NLN[draft.nl][0] + '，畫面附中文字幕') + '</em></div>' + chips('nl', NLS, draft.nl) +
             (draft.nl !== 'zh' ? '<p class="xm-nlnote">你照樣用中文跟 TA 說話。字幕由 AI 翻譯，偶爾會跟原文有點出入；朗讀和通話只念' + NLN[draft.nl][0] + '。</p>' +
               '<div class="xm-sec">畫面附中文字幕<em>只影響這台裝置；長按訊息也可以切換</em></div>' + chips('subs', [['on', '開'], ['off', '關，只看原文']], draft.subs) : '') +
-            '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">取消</button><button type="button" class="xm-btn p" data-xm="save">儲存</button></div>';
+            '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">取消</button><button type="button" class="xm-btn p" data-xm="save">儲存</button></div>' +
+            '<div class="xm-sec">關係<em>' + esc(blockLine(ch)) + '</em></div>' +
+            '<div class="xm-row xm-danger"><button type="button" class="xm-btn" data-xm="blk">' + (d.blocked ? '解除拉黑' : '拉黑 TA') + '</button><button type="button" class="xm-btn bad" data-xm="delch">刪除角色</button></div>';
         };
         var el = openSheet(paint(), '聊天設定', function (k, b) {
           if (k === 'set') { var key = b.getAttribute('data-k'), val = b.getAttribute('data-v'); draft[key] = key === 'ctx' ? +val : val; var sel = sheet.querySelector('[data-in="prov"]'); if (sel) draft.prov = sel.value; sheet.querySelector('.xm-card').innerHTML = paint(); return; }
+          if (k === 'blk') { closeSheet(); inst.__blockChar(who, !d.blocked); return; }
+          if (k === 'delch') { closeSheet(); inst.__deleteChar(who); return; }
           if (k !== 'save') return;
           var sel2 = sheet.querySelector('[data-in="prov"]'); if (sel2) draft.prov = sel2.value;
           var pv = list.filter(function (x) { return x.id === draft.prov; })[0];
@@ -593,6 +602,76 @@
         void el;
       });
     };
+
+    // ---------- 拉黑與刪除角色（2026-12） ----------
+    // 你拉黑 TA（data.blocked）：TA 的訊息和主動來找你都收不到，你也傳不出去，輸入框換成「已拉黑」的橫條；
+    // TA 拉黑你（data.blockedMe，TA 被罵、被騷擾時自己用 block_user 工具；到時間自動解除）：你照樣可以傳，但會被拒收。
+    function blockedMe(ch) { var m = ch && ch.data && ch.data.blockedMe; return m && (!m.until || m.until > Date.now()) ? m : null; }
+    function leftT(ms) { var h = Math.ceil(ms / 3600000); return h <= 1 ? '不到 1 小時' : h + ' 小時'; }
+    function blockLine(ch) {
+      var m = blockedMe(ch);
+      if (ch && ch.data && ch.data.blocked) return '你已經把 TA 拉黑了';
+      if (m) return 'TA 把你拉黑了，' + (m.until ? '大約 ' + leftT(m.until - Date.now()) + '後解除' : '');
+      return '拉黑後收不到 TA 的訊息；刪除會連同聊天和記憶一起移除';
+    }
+    function setCh(who, ch2) { var L = live(); if (L && L.charOf && ch2 && ch2.id) L.charOf[who] = ch2; }
+    inst.__blockChar = function (who, on) {
+      var ch = chOf(who); if (!ch) { flash('這段聊天還沒有接上'); return; }
+      var go = function () {
+        api('/api/characters/' + encodeURIComponent(ch.id) + '/block', { body: { on: !!on } }).then(function (r) {
+          if (r && r.data) setCh(who, r); else ch.data = Object.assign({}, ch.data, { blocked: on ? { at: Date.now() } : undefined });
+          flash(on ? '已把 ' + ch.name + ' 拉黑' : '已解除拉黑'); paintBlock(); try { inst.setState({}); } catch (e) { /* 略過 */ }
+        }, function (e) { flash('沒有成功：' + e.message); });
+      };
+      if (!on) { go(); return; }
+      confirmSheet('把 ' + ch.name + ' 拉黑？', '拉黑後收不到 TA 的訊息、TA 也不會主動找你，你也傳不出訊息給 TA。聊天記錄和記憶都會留著，隨時可以解除。', '拉黑', true, go);
+    };
+    inst.__deleteChar = function (who) {
+      var ch = chOf(who); if (!ch) { flash('這段聊天還沒有接上'); return; }
+      confirmSheet('刪除 ' + ch.name + '？', '你和 TA 一對一的聊天記錄、TA 的記憶、關係進度都會一起刪掉，刪了就找不回來。群聊裡只會把 TA 移出去。', '刪除', true, function () {
+        api('/api/characters/' + encodeURIComponent(ch.id), { method: 'DELETE' }).then(function () {
+          flash('已刪除 ' + ch.name);
+          try { inst.setState({ view: 'inbox', prof: false }); } catch (e) { /* 略過 */ }
+          var L = live(); if (L && L.reload) L.reload();
+        }, function (e) { flash('沒有刪成功：' + e.message); });
+      });
+    };
+    var blkBar = document.createElement('div');
+    blkBar.className = 'xm-blkbar'; blkBar.hidden = true; blkBar.setAttribute('role', 'status');
+    root.appendChild(blkBar);
+    var meBar = document.createElement('div');
+    meBar.className = 'xm-banner xm-blkme'; meBar.hidden = true; meBar.setAttribute('role', 'status');
+    root.appendChild(meBar);
+    blkBar.addEventListener('click', function (e) { var b = e.target.closest('[data-blk]'); if (!b) return; inst.__blockChar((inst.state || {}).who, false); });
+    var blkSeen = {}, blkAt = {};
+    function paintBlock() {
+      var s = inst.state || {}, ch = s.view === 'chat' ? chOf(s.who) : null, d = (ch && ch.data) || {}, m = blockedMe(ch);
+      if (d.blocked) blkBar.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM6 6l12 12"/></svg><span><b>你已把 ' + esc(ch.name) + ' 拉黑</b>收不到 TA 的訊息，也傳不出去</span><button type="button" data-blk="un">解除拉黑</button>';
+      blkBar.hidden = !d.blocked;
+      if (m) meBar.innerHTML = '<i aria-hidden="true"></i><span><b>' + esc(ch.name) + ' 把你拉黑了</b>' + (m.until ? '・大約 ' + leftT(m.until - Date.now()) + '後解除' : '') + '，這段時間傳的訊息會被拒收</span>';
+      meBar.hidden = !m;
+      if (!banner.hidden && m) banner.hidden = true;
+      // TA 可能在剛剛那一輪用了 block_user：聊天室開著時，隔一陣子重讀一次 TA 的資料
+      if (ch && Date.now() - (blkAt[ch.id] || 0) > 15000) {
+        blkAt[ch.id] = Date.now();
+        var who = s.who;
+        api('/api/characters/' + encodeURIComponent(ch.id)).then(function (r) {
+          if (!r || !r.data) return;
+          var was = !!blockedMe(chOf(who)); setCh(who, r);
+          if (!was && blockedMe(r) && !blkSeen[r.id]) { blkSeen[r.id] = 1; flash(r.name + ' 把你拉黑了'); }
+          paintBlock();
+        }, function () { /* 略過 */ });
+      }
+    }
+    setInterval(paintBlock, 1500);
+    // 拉黑中不送出（後端也會擋）
+    var oSend = inst.send;
+    if (typeof oSend === 'function') inst.send = function (override, cmd) {
+      var s = inst.state || {}, ch = chOf(s.who);
+      if (!cmd && ch && ch.data && ch.data.blocked) { flash('你已經把 ' + ch.name + ' 拉黑了，解除拉黑後才能傳訊息'); return; }
+      return oSend.apply(inst, arguments);
+    };
+    inst.__blkRecheck = function (who) { var ch = chOf(who); if (ch) blkAt[ch.id] = 0; paintBlock(); };
 
     // ---------- 搜尋：關鍵字（全部聊天）＋日期 ----------
     function keys() { var L = live(); return L && L.convOf ? Object.keys(L.convOf) : []; }

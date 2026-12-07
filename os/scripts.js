@@ -250,7 +250,7 @@
       '<input id="sccover" type="file" accept="image/*" hidden>' +
       '<div class="sc-chips" role="group" aria-label="類型">' + K.GENRES.map(function (g) { return '<button data-a="ed-genre" data-v="' + g[0] + '" aria-pressed="' + (c.genre === g[0]) + '">' + g[1] + '</button>'; }).join('') + '</div>' +
       '<button class="sc-btn wide' + (c.adult ? ' on' : '') + '" data-a="ed-adult" aria-pressed="' + !!c.adult + '">' + (c.adult ? '✓ ' : '') + '成人向（18+）</button>' +
-      (c.adult ? '<p class="sc-warn">成人向：說書人可以寫成年角色之間雙方自願的露骨親密場景。登場角色都要填 18 歲以上的年齡；只有在 App 裡確認滿 18、沒開未成年模式的玩家看得到、玩得到。上傳到劇本庫時，名字、簡介、設定這些文字還是要全年齡，不能有成人字詞。不管怎麼設定，說書人都不寫未成年人，也不寫強迫、下藥這類非自願的情慾情境。</p>'
+      (c.adult ? ''
         : c.genre === 'romance' ? '<p class="sc-warn">戀愛向的劇本：登場角色都要填 18 歲以上的年齡；玩家要在 App 裡確認滿 18 才能玩。說書人寫到曖昧、告白、擁抱為止；要寫露骨的親密場景，打開「成人向」。</p>' : '') + '</section>';
     h += '<section class="sc-sec"><h3>基本資料</h3>' + fld('title', '劇本名字', L.title, 0, '例如：霧港失物招領處') + fld('tagline', '一句話介紹', L.tagline, 0, '會出現在卡片上') +
       fld('intro', '劇情簡介', L.intro, 4, '玩家在劇本庫看到的介紹：你是誰、發生了什麼、要做什麼') +

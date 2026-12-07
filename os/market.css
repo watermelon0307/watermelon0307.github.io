@@ -154,3 +154,15 @@
 .mk-row .mk-art .mk-tone { display: none; }
 .mk-card .mk-icons { grid-template-columns: repeat(4, 32px); gap: 7px; }
 .mk-card .mk-icons img, .mk-card .mk-icons i { width: 32px; height: 32px; }
+
+/* 內建 App（以前在主畫面上的四個；os/market-builtin.js） */
+.mk-bil { margin-bottom: 4px; }
+.mk-bir { display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; padding: 10px 12px 10px 10px; border-radius: 20px; background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); }
+.mk-biic { width: 56px; height: 56px; border-radius: 16px; overflow: hidden; display: block; box-shadow: 0 10px 20px -12px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.45); }
+.mk-biic img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.mk-bir .mk-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mk-bia { display: grid; gap: 6px; justify-items: stretch; }
+.mk-bia .mk-mini { min-width: 64px; }
+.mk-mini.bad { color: var(--wk-bad, #C2405A); }
+.mk-biic { display: grid; place-items: center; }
+.mk-biic svg { width: 30px; height: 30px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
