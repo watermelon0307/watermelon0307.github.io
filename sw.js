@@ -40,7 +40,7 @@ const SHELL_LIST = [
   "os/Abyss.html", "os/abyss-bridge.js",
   // 主畫面
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
-  "os/icons.js", "os/adapters.js", "os/home-library.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/Home.css", "os/skin/motion.js",
+  "os/icons.js", "os/adapters.js", "os/home-library.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   "os/fonts/jost-300.woff2", "os/fonts/jost-400.woff2", "os/fonts/jost-500.woff2", "os/fonts/cormorant-garamond-300.woff2", "os/fonts/cormorant-garamond-400.woff2", "os/fonts/playfair-display-900.woff2",
   "avatars/jiangyu.webp", "avatars/gen.webp", "avatars/zero.webp", "avatars/shenyan.svg", "avatars/guwenzhou.svg", "avatars/jiangyubai.svg",
   // 聊天

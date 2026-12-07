@@ -492,6 +492,7 @@ input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-we
         <sc-for list="{{pub.diag}}" as="d" hint-placeholder-count="2"><div style="display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 14px; background: {{d.bg}}; font-size: 12.5px; line-height: 19px; color: {{d.c}}"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-top: 2px"><path d="{{d.d}}"></path></svg><span style="flex: 1">{{d.t}}</span><sc-if value="{{d.fixOn}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{d.fix}}" class="gbtn" style="height: 28px; padding: 0 10px; flex: none; border-radius: 14px; font-size: 11.5px; font-weight: 800">{{d.fixN}}</button></sc-if></div></sc-for>
       </div>
       <button sc-camel-on-click="{{pub.apply}}" disabled="{{pub.dis}}" class="pbtn" style="width: 100%; height: 46px; margin-top: 14px; border-radius: 23px; font-size: 14px; font-weight: 700">套用到餘溫</button>
+      <button sc-camel-on-click="{{pub.market}}" disabled="{{pub.dis}}" class="gbtn" style="width: 100%; height: 40px; margin-top: 8px; border-radius: 20px; font-size: 12.5px; font-weight: 800">上傳到應用市場</button><!-- 應用市場（os/Market.html）：只帶全域顏色（跟「套用到餘溫」同一份），頁面和圖層不會上傳 -->
       <div style="display: flex; gap: 8px; margin-top: 8px">
         <a href="{{pub.proHref}}" download="{{pub.proFile}}" class="gbtn tap" style="flex: 1; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 800">下載 PRO 專案檔</a>
         <a href="{{pub.v2Href}}" download="{{pub.v2File}}" class="gbtn tap" style="flex: 1; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 800">下載相容主題檔</a>
@@ -1750,6 +1751,15 @@ class Component extends DCLogic {
     this.edit((d) => { d.versions = [{ id: this.uid('v'), n: '發布 · ' + new Date(Date.now()).toLocaleDateString('zh-TW'), at: Date.now(), auto: false, snap: this.snap(d) }].concat(d.versions || []).slice(0, 12); });
     this.toastMsg('已套用：介面工作室和整支手機都會換上「' + doc.name + '」的顏色');
   }
+  // 上傳到應用市場：做成跟「套用到餘溫」一樣的全域顏色，交給市場的上傳面板（os/market.js 讀 warmth.market.handoff）
+  toMarket() {
+    const doc = this.state.doc, T = this.tc(doc.tok);
+    if (this.validate(doc).some((d) => d.lv === 'err')) { this.toastMsg('還有需要修正的項目，先處理再上傳'); return; }
+    const matMap = { glass: 'glass', liquid: 'liquid', paper: 'paper', plush: 'paper', metal: 'satin', pixel: 'tech', grad: 'liquid', solid: 'paper' };
+    const tok = { tpl: T.dark ? 'star-glass' : 'clear-sky', bg: T.bg, surface: T.surface, accent: T.accent, accent2: T.accent2, text: T.text, mat: matMap[doc.tok.mat] || 'glass', font: doc.tok.font, radius: Math.max(0.5, Math.min(1.5, doc.tok.n.radius / 22)) };
+    try { this.ls().setItem('warmth.market.handoff', JSON.stringify({ at: Date.now(), kind: 'theme', title: String(doc.name || '我的主題').slice(0, 30), content: { schema: 'warmth.theme', schemaVersion: 1, name: String(doc.name || '我的主題').slice(0, 20), base: tok.tpl, tokens: tok } })); } catch (e) {}
+    try { window.WOS.go('Market.html#upload'); } catch (e) { location.href = 'Market.html#upload'; }
+  }
   // ================= render =================
   ch(on) { return { bg: on ? 'var(--wk-acc-soft)' : 'var(--wk-surface-2)', c: on ? 'var(--wk-acc)' : 'var(--wk-ink-2)', ring: 'rgba(0,0,0,0)' }; }
   chips(opts, cur, fn) { return opts.map((o) => Object.assign({ go: () => fn(o[0]), on: String(o[0] === cur), n: o[1] }, this.ch(o[0] === cur))); }
@@ -2251,12 +2261,12 @@ class Component extends DCLogic {
       const v = this.validate(doc);
       out.pub = {
         diag: v.map((d) => ({ bg: d.lv === 'ok' ? 'rgba(95,224,176,.1)' : d.lv === 'warn' ? 'rgba(255,210,122,.1)' : 'rgba(255,125,147,.12)', c: col(d.lv), d: icon(d.lv), t: d.t, fixOn: d.fix === 'contrast' || /^forge:/.test(d.fix) || d.fix === 'sys', fixN: d.fix === 'contrast' ? '自動修正' : /^forge:/.test(d.fix) ? '去修改' : '恢復', fix: () => this.fixIssue(d.fix) })),
-        dis: v.some((d) => d.lv === 'err'), apply: () => { this.applyToPhone(); this.setState({ sheet: '' }); },
+        dis: v.some((d) => d.lv === 'err'), apply: () => { this.applyToPhone(); this.setState({ sheet: '' }); }, market: () => this.toMarket(),
         proHref: 'data:application/json;charset=utf-8,' + encodeURIComponent(this.exportPro(doc)), proFile: (doc.name || 'theme').replace(/[\\/:*?"<>|\s]+/g, '-') + '.warmth-pro.json',
         v2Href: 'data:application/json;charset=utf-8,' + encodeURIComponent(this.exportV2(doc)), v2File: (doc.name || 'theme').replace(/[\\/:*?"<>|\s]+/g, '-') + '.theme.json',
         copy: () => { const j = this.exportPro(this.state.doc); try { navigator.clipboard.writeText(j).then(() => this.toastMsg('已複製 PRO 專案 JSON'), () => this.toastMsg('這個瀏覽器不讓複製，請用下載')); } catch (e) { this.toastMsg('這個瀏覽器不讓複製，請用下載'); } }, copyN: '複製 JSON'
       };
-    } else out.pub = { diag: [], dis: true, apply: z, proHref: '#', proFile: 'theme.json', v2Href: '#', v2File: 'theme.json', copy: z, copyN: '' };
+    } else out.pub = { diag: [], dis: true, apply: z, market: z, proHref: '#', proFile: 'theme.json', v2Href: '#', v2File: 'theme.json', copy: z, copyN: '' };
     out.dv = {
       list: Object.keys(this.DEV).map((k) => { const D = this.DEV[k], on = s.dev === k, sc = 26 / Math.max(D.w, D.h); return { go: () => this.setState({ dev: k, zoom: 1, pan: { x: 0, y: 0 }, land: k === 'desktop' ? false : s.land }), on: String(on), ring: on ? 'inset 0 0 0 1.5px rgba(143,184,255,.7), 0 12px 28px -14px rgba(0,0,0,.6)' : '', iw: Math.max(8, Math.round(D.w * sc)), ih: Math.max(8, Math.round(D.h * sc)), c: on ? '#8FB8FF' : '#6E7FA8', n: D.n, wh: D.w + ' × ' + D.h }; }),
       sws: [this.sw(s.land, () => this.setState({ land: !this.state.land, pan: { x: 0, y: 0 } }), '橫向', '把手機或平板轉成橫的'), this.sw(s.safe, () => this.setState({ safe: !this.state.safe }), '顯示安全區域', '瀏海和主畫面指示條附近不要放重要東西'), this.sw(s.reduce, () => this.setState({ reduce: !this.state.reduce }), '減少動態', '關掉粒子、動態桌布和元素動畫')],

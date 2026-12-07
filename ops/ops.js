@@ -16,6 +16,7 @@
  *   聊天監控    ops/ops-monitor.js（OpsMonitor）：最近活躍的對話、安全提醒、被檢舉、存取紀錄（每次查看都留紀錄）
  *   角色審核    ops/ops-lib.js（OpsLib）
  *   論壇審核    ops/ops-forum.js（OpsForum）：ANGEL TALK 玩家論壇被檢舉、審核中、已隱藏的貼文與留言
+ *   市場審核    ops/ops-market.js（OpsMarket）：應用市場玩家上傳的 App、主題、狀態欄等（審核中、被檢舉、已上架、被退回、已下架）
  *   公告
  *   試算工具    會員成本試算、創作者商城分潤試算（只在這個分頁算，不連後端）
  *
@@ -46,6 +47,7 @@
     chat: '使用者跟角色的聊天。為了安全與客服才看；只顯示使用者代號，不顯示信箱或手機。查看要不要留存取紀錄，在「安全與權限 → 操作日誌」切換。',
     lib: '玩家上傳到角色庫的角色。大部分會自動上架；戀愛向、像未成年、二創的要你看過才上架。',
     forum: 'ANGEL TALK 玩家論壇的貼文與留言。被 3 位玩家檢舉的會先自動隱藏；有附圖、有連結的貼文要你看過才公開。',
+    market: '應用市場玩家上傳的 App、主題、狀態欄、桌布、圖示包、聊天氣泡。每件都要你看過才上架；被 3 位玩家檢舉的會先自動下架。',
     notice: '發公告、活動、維護通知。使用者下次登入餘溫時會跳出來。',
     tools: '自己填數字算算看：會員方案划不划算、創作者商城分潤。只在這個畫面計算，不會讀也不會改站上的任何資料。AI 實際花了多少錢：後端還沒有記錄（見數據總覽的「今日 AI 成本」）。'
   };
@@ -210,6 +212,7 @@
     else if (t === 'feedback') feedback();
     else if (t === 'lib') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsLib) window.OpsLib.show(document.getElementById('opsub'), { api: api, toast: toast, esc: esc, when: when, refresh: libCount, oops: oops }); }
     else if (t === 'forum') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsForum) window.OpsForum.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('論壇審核這一頁沒有載入', '重新整理網頁試試。'); }
+    else if (t === 'market') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsMarket) window.OpsMarket.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('市場審核這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'gift') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsGift) window.OpsGift.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('贈送這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'chat') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsMonitor) window.OpsMonitor.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('聊天監控這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'notice') notices();
@@ -565,7 +568,7 @@
     else if (a === 'menu') drawer(!S.drawer);
     else if (a === 'menu-x') { drawer(false); var mb = document.getElementById('opmenu'); if (mb) mb.focus(); }
     else if (P.click(a, b)) { /* 新頁面（ops-pages.js） */ }
-    else if (a === 'goto') { var lt = b.getAttribute('data-l'); if (lt && window.OpsLib && window.OpsLib.open) window.OpsLib.open(lt); var ft = b.getAttribute('data-f'); if (ft && window.OpsForum) window.OpsForum.open(ft); go(b.getAttribute('data-t'), b.getAttribute('data-s')); var h = view.querySelector('#optab .op-h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus(); } }
+    else if (a === 'goto') { var lt = b.getAttribute('data-l'); if (lt && window.OpsLib && window.OpsLib.open) window.OpsLib.open(lt); var ft = b.getAttribute('data-f'); if (ft && window.OpsForum) window.OpsForum.open(ft); var mt = b.getAttribute('data-mk'); if (mt && window.OpsMarket) window.OpsMarket.open(mt); go(b.getAttribute('data-t'), b.getAttribute('data-s')); var h = view.querySelector('#optab .op-h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus(); } }
     else if (a === 'msub') { S.msub = b.getAttribute('data-k'); money(); refocus('[data-o="msub"][data-k="' + S.msub + '"]'); }
     else if (a === 'tsub') { S.tsub = b.getAttribute('data-k'); tools(tabBox().getAttribute('data-logged') !== '0'); refocus('[data-o="tsub"][data-k="' + S.tsub + '"]'); }
     else if (a === 'ost') { S.ost = b.getAttribute('data-k'); orders(); refocus('[data-o="ost"][data-k="' + S.ost + '"]'); }
@@ -592,6 +595,7 @@
     else if (a === 'grant') doGrant(b);
     else if (window.OpsLib && window.OpsLib.click(a, b)) { /* 角色審核（ops-lib.js） */ }
     else if (window.OpsForum && window.OpsForum.click(a, b)) { /* 論壇審核（ops-forum.js） */ }
+    else if (window.OpsMarket && window.OpsMarket.click(a, b)) { /* 市場審核（ops-market.js） */ }
     else if (window.OpsMonitor && window.OpsMonitor.click(a, b)) { /* 聊天監控（ops-monitor.js） */ }
     else if (window.OpsGift && window.OpsGift.click(a, b)) { /* 贈送（ops-gift.js） */ }
     else if (a === 'nadd') {

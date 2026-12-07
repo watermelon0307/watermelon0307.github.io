@@ -339,6 +339,7 @@
   SKINS.Dream = 1;   // 夢境（os/Dream.html）
   SKINS.Avatar = 1;   // 形象（os/Avatar.html）：視訊通話用的 Live2D／VRM
   SKINS.PetMaker = 1;   // 桌寵捏人（os/PetMaker.html）
+  SKINS.Market = 1;   // 應用市場（os/Market.html）
   (function () {
     if (!document.head || document.getElementById('wk-kit')) return;
     var base;

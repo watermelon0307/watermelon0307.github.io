@@ -1,0 +1,6 @@
+/* 應用市場（Market）的統一介面：見 os/skin/kit.css
+   這一頁本來就照 kit 的變數寫（os/market.css），這裡只放夜色調的微調。 */
+html.wk.wk-night #mk .mk-card, html.wk.wk-night #mk .mk-row, html.wk.wk-night #mk .mk-bar { box-shadow: 0 0 0 1px rgba(255, 255, 255, .07), 0 14px 30px -20px rgba(0, 0, 0, .8); }
+html.wk.wk-night #mk .mk-stage { box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 18px 40px -24px rgba(0, 0, 0, .8); }
+html.wk.wk-night #mk .mk-tone { background: rgba(20, 24, 40, .7); color: #E8ECF6; }
+html.wk.wk-lite #mk .mk-sheet { animation: none; }
