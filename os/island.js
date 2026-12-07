@@ -223,7 +223,7 @@
       const ctl = caps.length ? `<div class="isl-ctl">${caps.indexOf("prev") >= 0 ? `<button type="button" class="isl-btn" data-a="m-prev" aria-label="上一首">${I.prev}</button>` : ""}${caps.indexOf("toggle") >= 0 ? `<button type="button" class="isl-btn main" data-a="m-toggle" aria-label="${a.st.playing ? "暫停" : "播放"}">${a.st.playing ? I.pause : I.play}</button>` : ""}${caps.indexOf("next") >= 0 ? `<button type="button" class="isl-btn" data-a="m-next" aria-label="下一首">${I.next}</button>` : ""}</div>` : "";
       const together = O && O.music && O.music.state.together ? `和 ${esc(O.music.state.together)} 一起聽` : "網易雲 · 雲端播放器";
       return { w, h: caps.length ? 172 : 128, r: 44, sig: "me" + (s.songId || s.name) + a.st.playing + caps.join(), label: `${s.name || ""}，${s.artist || ""}`, html:
-        `<div class="isl-v isl-e" style="width:${w}px"><div class="isl-top">${safeImg(s.cover) ? `<img class="isl-cv" alt="" src="${esc(s.cover)}">` : `<span class="isl-cv" aria-hidden="true"></span>`}<span class="isl-txt"><small>${together}</small><b>${esc(s.name || "")}</b><small>${esc(s.artist || "")}</small></span><button type="button" class="isl-pill" data-a="m-open">打開</button></div>` +
+        `<div class="isl-v isl-e" style="width:${w}px"><div class="isl-top">${safeImg(s.cover) ? `<img class="isl-cv" alt="" src="${esc(s.cover)}">` : `<span class="isl-cv" aria-hidden="true"></span>`}<span class="isl-txt"><small>${together}</small><b>${esc(s.name || "")}</b><small>${esc(s.artist || "")}</small></span><button type="button" class="isl-pill" data-a="m-open">打開</button>${O && O.music && O.music.carrying ? `<button type="button" class="isl-pill red" data-a="m-stop" aria-label="停止播放">停止</button>` : ""}</div>` +
         `<div class="isl-prog"><span data-k="at">${fmt(a.st.at || 0)}</span><span class="isl-bar"><i data-k="bar" style="width:${pct(a.st.at, a.st.duration)}%"></i></span><span data-k="rest">-${fmt(Math.max(0, (a.st.duration || 0) - (a.st.at || 0)))}</span></div>` +
         ctl + `</div>` };
     }
@@ -478,6 +478,7 @@
     else if (name === "callopen" && a) { collapse(); openCall(a); }
     else if (name === "m-toggle" || name === "m-next" || name === "m-prev") { const O = OS(); if (O && O.music) O.music.control(name.slice(2)); }
     else if (name === "m-open") { collapse(); const O = OS(); if (O && O.music) O.music.open(); }
+    else if (name === "m-stop") { collapse(); const O = OS(); if (O && O.music && O.music.stopCarry) O.music.stopCarry(); }   // 離開音樂頁後外殼接著播的歌：直接停掉
     else if (name === "t-toggle") timerToggle();
     else if (name === "t-cancel") { timerCancel(); collapse(); }
     else if (name === "t-open") { collapse(); openClock(); }
