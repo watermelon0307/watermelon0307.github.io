@@ -1277,6 +1277,7 @@
     // App 版（或已經從主畫面打開）：不用再出現「加入主畫面」，這台的事都在「這台手機」
     var natApp = false; try { natApp = !!(window.top.YWDevice && window.top.YWDevice.info.native); } catch (er) { natApp = false; }
     var I18 = (function () { try { return window.WarmthI18n || null; } catch (e) { return null; } })();
+    function stickySub() { var k = window.WarmthSticky ? window.WarmthSticky.label() : '跟著戀人'; return T('set.sticky.sub', 'TA 每天在主畫面留一張便利貼') + ' · ' + ({ '已關閉': T('set.sticky.off', '已關閉'), '跟著戀人': T('set.sticky.auto', '跟著戀人'), '指定的角色': T('set.sticky.pick', '指定的角色') }[k] || k); }
     function transMode() { try { var v = localStorage.getItem('warmth.fx.trans'); return v === 'classic' || v === 'off' ? v : 'veil'; } catch (er) { return 'veil'; } }
     function vautoOn() { try { return localStorage.getItem('warmth.voice.autoplay') === '1'; } catch (er) { return false; } }
     function vautoSub() { return vautoOn() ? T('set.vauto.on', '開 · TA 傳來的新訊息會用 TA 的聲音自動唸（點一下關閉）') : T('set.vauto.off', '關 · 點泡泡上方的播放鍵才唸（點一下打開）'); }
@@ -1290,6 +1291,7 @@
       row('frames', T('set.frames', '頭像框工坊'), T('set.frames.sub', '530 多款頭像框、貼紙、材質與動態特效，做好可以戴在聊天和朋友圈'), ['#F6E2B8', '#C99A5B'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 1.5v2M4.6 4.6l1.4 1.4M19.4 4.6L18 6') + '<div class="dv"></div>' +
       row('pet', T('set.pet', '桌寵小屋'), T('set.pet.sub', '孵出棉花兔、夜影貓、水晶龍，用陪伴值養大、分支進化，牠們會跟著你在做的事換動作'), ['#FFD1E5', '#B49CFF'], 'M12 3.5c-3.6 0-6.5 5-6.5 9.2A6.5 6.5 0 0 0 12 19.5a6.5 6.5 0 0 0 6.5-6.8c0-4.2-2.9-9.2-6.5-9.2zM9.5 12.5h.01M14.5 12.5h.01M10.5 15.2c.8.6 2.2.6 3 0') + '<div class="dv"></div>' +
       row('music', T('set.music', '網易雲播放器'), host && host.music && host.music.configured ? T('set.music.on', '已連接 · 一起聽') : T('set.music.off', '雲端一鍵部署、和 TA 一起聽'), ['#FF9AA8', '#E5474F'], 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z') + '<div class="dv"></div>' +
+      row('sticky', T('set.sticky', '桌面便利貼'), stickySub(), ['#FFF0B0', '#E0B84A'], 'M5 4.5h14v9.5l-5 5H5zM14 19v-5h5M8.5 9h7M8.5 12.5h4') + '<div class="dv"></div>' +
       row('vautoplay', T('set.vauto', '自動播放語音'), vautoSub(), ['#FFD39A', '#E0805A'], 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11') + '<div class="dv"></div>' +
       row('trans', T('set.trans', '轉場風格'), transSub(), ['#C9D8FA', '#5B78D6'], 'M4 19 10 5M11 19 17 5M18 19 21 12') + '<div class="dv"></div>' +
       row('fx', T('set.fx', '動效、靈動島與開場'), T('set.fx.sub', '靈動島要顯示什麼、開場主題（手機桌布與圖示跟著換）、開場長度（只影響這台裝置）'), ['#8FE3FF', '#4F7BFF'], 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z') + '<div class="dv"></div>' +
@@ -1382,6 +1384,7 @@
       if (id === 'install') { if (host && host.installGuide) host.installGuide(); else W.go('Device.html#install', b); return; }
       if (id === 'device') { W.go('Device.html', b); return; }
       if (id === 'pet') { W.go('Pet.html', b); return; }
+      if (id === 'sticky') { if (window.WarmthSticky) window.WarmthSticky.choose(function () { var sEl = b.querySelector('.rs'); if (sEl) sEl.textContent = stickySub(); }); return; }
       if (id === 'vautoplay') {   // 聊天室自動播放語音（os/chat-voice.js 讀 warmth.voice.autoplay）
         var von = !vautoOn();
         try { if (von) localStorage.setItem('warmth.voice.autoplay', '1'); else localStorage.removeItem('warmth.voice.autoplay'); } catch (er) { /* 存不了就不換 */ }

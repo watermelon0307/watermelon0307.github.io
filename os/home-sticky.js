@@ -1,0 +1,245 @@
+/* WARMTH OS 主畫面：TA 留的便利貼（os/home-sticky.js，在 adapters.js 之後載入；主畫面與設定頁都會載）
+   誰來寫：預設「跟著戀人」——情侶空間裡綁定的那一位（GET /api/couple 的第一位）；也可以自己指定任何一位角色，或關掉。
+   寫什麼：每天一張。有設定 AI 就照 TA 的人設寫一兩行；沒有 AI／太久沒回就用不帶人設的通用句（照時段挑）。
+   放哪裡：貼在主畫面上，可以拖到喜歡的位置；點一下打開——回 TA、再寫一張、換人寫、先收起來。
+   資料只存在這台裝置：localStorage「warmth.sticky.v1」= { who: 'auto'|角色 id|'off', note: { cid, name, text, day, n }, pos: { x, y }, hideDay }
+   對外：window.WarmthSticky.choose()（設定頁的「桌面便利貼」也用這個選人） */
+(function () {
+  'use strict';
+  var W = window.WOS;
+  if (!W || typeof W.adapt !== 'function') return;
+  var KEY = 'warmth.sticky.v1', MAX_DAY = 4;   // 一天最多寫幾張（含自動那張）
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function read() { try { var v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
+  function write(p) { var v = Object.assign(read(), p); try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* 存不了：這次有效 */ } return v; }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function slot() { var h = new Date().getHours(); return h < 5 ? 'night' : h < 11 ? 'morning' : h < 14 ? 'noon' : h < 18 ? 'afternoon' : h < 23 ? 'evening' : 'night'; }
+  var SLOT_ZH = { morning: '早上', noon: '中午', afternoon: '下午', evening: '晚上', night: '深夜' };
+  var FALL = {
+    morning: ['早安。\n記得吃早餐。', '今天也慢慢來，不用急。', '出門前看一下天氣。'],
+    noon: ['午餐吃了嗎？\n不要又隨便吃。', '中午了，起來走一走。'],
+    afternoon: ['喝口水，休息一下。', '下午也加油，我在。'],
+    evening: ['今天辛苦了。\n晚點跟我說說。', '回到家記得跟我說一聲。'],
+    night: ['很晚了，早點睡。', '睡不著的話，來找我。']
+  };
+
+  // ---------- 誰來寫 ----------
+  function people() {
+    return Promise.all([W.api('/api/characters').catch(function () { return []; }), W.api('/api/couple').catch(function () { return []; })]).then(function (r) {
+      var chars = (Array.isArray(r[0]) ? r[0] : []).filter(function (c) { return c && c.id && c.name; });
+      var lover = null;
+      (Array.isArray(r[1]) ? r[1] : []).some(function (s) { lover = chars.filter(function (c) { return c.id === s.characterId; })[0] || null; return !!lover; });
+      return { chars: chars, lover: lover };
+    });
+  }
+  function writerOf(P) {
+    var who = read().who || 'auto';
+    if (who === 'off') return null;
+    if (who !== 'auto') { var c = P.chars.filter(function (x) { return x.id === who; })[0]; if (c) return c; }
+    return P.lover;
+  }
+
+  // ---------- 寫一張 ----------
+  var aiOn = null;
+  function hasAI() {
+    if (!aiOn) aiOn = W.api('/api/providers').then(function (p) { return !!(p && p.active && p.active.provider && p.active.provider !== 'mock'); }, function () { return false; });
+    return aiOn;
+  }
+  function persona(ch) {
+    var d = (ch && ch.data) || {}, o = {};
+    ['persona', 'relation', 'occupation', 'tagline'].forEach(function (f) { if (typeof d[f] === 'string' && d[f]) o[f] = d[f].slice(0, 300); });
+    if (d.speech) o.speech = { catchphrases: (d.speech.catchphrases || []).slice(0, 4), notes: String(d.speech.notes || '').slice(0, 160), callUser: String(d.speech.callUser || '').slice(0, 20) };
+    return JSON.stringify(o).slice(0, 1400);
+  }
+  function clean(t) {
+    var lines = String(t || '').replace(/\r/g, '').split('\n').map(function (l) { return l.trim().replace(/^["「『“]+|["」』”]+$/g, '').trim(); }).filter(Boolean).slice(0, 3);
+    var s = lines.join('\n');
+    return s && Array.from(s).length <= 70 ? s : '';
+  }
+  function compose(ch, prev) {
+    var pool = FALL[slot()], fall = pool[Math.floor(Math.random() * pool.length)];
+    if (prev && pool.length > 1) { var alt = pool.filter(function (x) { return x !== prev; }); fall = alt[Math.floor(Math.random() * alt.length)]; }
+    var late = new Promise(function (res) { setTimeout(function () { res(''); }, 12000); });
+    var job = hasAI().then(function (ok) {
+      if (!ok) return '';
+      return W.api('/api/ai/design', { body: {
+        system: '你在扮演聊天 App 裡的角色「' + String(ch.name).slice(0, 40) + '」。照角色設定的性格與說話方式，用繁體中文寫一張貼在對方手機桌面上的便利貼：一到兩行、總共 40 字以內，像隨手寫下的叮嚀、想念或一件小事。只輸出便利貼上的字，不要引號、不要署名、不要旁白或動作描寫，不要寫親密或露骨的內容。',
+        prompt: '角色設定：' + persona(ch) + '\n現在是' + SLOT_ZH[slot()] + '。' + (prev ? '上一張寫的是「' + String(prev).replace(/\n/g, ' ').slice(0, 60) + '」，這張換一件事寫。' : '') + '寫今天的便利貼。',
+        maxTokens: 200, fast: true } }).then(function (r) { return clean(r && r.text); }, function () { return ''; });
+    });
+    return Promise.race([job, late]).then(function (t) { return t || fall; });
+  }
+
+  // ---------- 選人（主畫面、設定頁共用） ----------
+  var CSS_ON = false;
+  function css() {
+    if (CSS_ON) return; CSS_ON = true;
+    var s = document.createElement('style');
+    s.textContent =
+      '.hs-note{position:absolute;z-index:30;width:148px;min-height:128px;padding:26px 14px 12px;box-sizing:border-box;border:0;margin:0;text-align:left;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;' +
+      'font:500 15px/1.6 "LXGW WenKai TC","Iansui","Noto Serif TC","Songti TC",serif;color:#4A3F2A;background:linear-gradient(172deg,#FFF6C9 0%,#FCEBA4 100%);border-radius:3px 3px 14px 3px;' +
+      'box-shadow:0 14px 26px -14px rgba(60,48,20,.55),0 2px 4px rgba(60,48,20,.12);transform:rotate(-2.4deg);transition:transform .35s cubic-bezier(.22,1,.36,1),opacity .3s;animation:hsIn .6s cubic-bezier(.22,1,.36,1) both}' +
+      '.hs-note[hidden]{display:none}.hs-note.drag{cursor:grabbing;transform:rotate(0deg) scale(1.04);transition:none}' +
+      '.hs-note:focus-visible{outline:2px solid #6E8FD8;outline-offset:3px}' +
+      '.hs-note::before{content:"";position:absolute;left:50%;top:-9px;width:58px;height:20px;margin-left:-29px;background:rgba(255,255,255,.55);box-shadow:0 1px 2px rgba(60,48,20,.14);transform:rotate(1.5deg)}' +
+      '.hs-note::after{content:"";position:absolute;right:0;bottom:0;width:16px;height:16px;background:linear-gradient(135deg,rgba(210,180,90,.55) 50%,rgba(255,255,255,0) 50%);border-radius:0 0 14px 0}' +
+      '.hs-t{display:block;white-space:pre-line;overflow-wrap:anywhere;text-wrap:pretty;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}' +
+      '.hs-by{display:block;margin-top:8px;font-size:12px;text-align:right;color:#8A7648;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.hs-note.busy .hs-t{opacity:.45}' +
+      '@keyframes hsIn{from{opacity:0;transform:rotate(-9deg) translateY(-14px)}to{opacity:1;transform:rotate(-2.4deg)}}' +
+      '.hs-dim{position:absolute;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(8,12,26,.46);animation:hsFade .25s both}' +
+      '.hs-dim.fix{position:fixed}' +
+      '@keyframes hsFade{from{opacity:0}to{opacity:1}}@keyframes hsUp{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}' +
+      '.hs-sheet{width:100%;max-width:420px;max-height:86%;overflow-y:auto;box-sizing:border-box;margin:0 10px 14px;padding:20px 18px 16px;border-radius:26px;background:#F7F8FB;color:#232B3D;font:400 14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;box-shadow:0 24px 60px -24px rgba(0,0,0,.6);animation:hsUp .4s cubic-bezier(.22,1,.36,1) both;scrollbar-width:none}' +
+      '.hs-sheet h3{margin:0;font:600 17px/1.4 "Noto Serif TC",serif;letter-spacing:.04em}.hs-sheet p{margin:6px 0 0;font-size:12.5px;line-height:1.7;color:#6B768C}' +
+      '.hs-big{position:relative;margin:22px auto 6px;width:230px;padding:30px 20px 16px;box-sizing:border-box;font:500 18px/1.7 "LXGW WenKai TC","Iansui","Noto Serif TC",serif;color:#4A3F2A;background:linear-gradient(172deg,#FFF6C9,#FCEBA4);border-radius:3px 3px 18px 3px;box-shadow:0 16px 30px -18px rgba(60,48,20,.6);transform:rotate(-1.2deg);white-space:pre-line;overflow-wrap:anywhere}' +
+      '.hs-big::before{content:"";position:absolute;left:50%;top:-10px;width:74px;height:22px;margin-left:-37px;background:rgba(255,255,255,.7);box-shadow:0 1px 2px rgba(60,48,20,.14)}' +
+      '.hs-big small{display:block;margin-top:10px;font-size:13px;text-align:right;color:#8A7648}' +
+      '.hs-row{display:flex;gap:8px;margin-top:14px}.hs-btn{flex:1;min-height:46px;padding:0 12px;border:0;border-radius:23px;font:inherit;font-size:14px;font-weight:600;color:#232B3D;background:#E6EAF2;cursor:pointer}' +
+      '.hs-btn.pri{flex:1.4;color:#fff;background:linear-gradient(120deg,#6E8FD8,#9A86E0)}.hs-btn:disabled{opacity:.5}.hs-btn.txt{background:none;color:#5B6B8C;font-weight:500}' +
+      '.hs-list{display:flex;flex-direction:column;gap:6px;margin-top:14px}' +
+      '.hs-opt{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 14px;border:0;border-radius:16px;font:inherit;text-align:left;color:#232B3D;background:#fff;box-shadow:inset 0 0 0 1px rgba(40,60,90,.08);cursor:pointer}' +
+      '.hs-opt[aria-checked="true"]{box-shadow:inset 0 0 0 1.5px #6E8FD8;background:#EEF3FF}' +
+      '.hs-opt b{display:block;font-size:14.5px;font-weight:600}.hs-opt small{display:block;font-size:12px;color:#6B768C}.hs-opt span{flex:1;min-width:0}' +
+      '.hs-opt i{flex:none;width:20px;height:20px;border-radius:10px;box-shadow:inset 0 0 0 1.5px #B8C2D6}.hs-opt[aria-checked="true"] i{background:#6E8FD8;box-shadow:inset 0 0 0 5px #EEF3FF,0 0 0 1.5px #6E8FD8}' +
+      '@media (prefers-reduced-motion:reduce){.hs-note,.hs-dim,.hs-sheet{animation:none;transition:none}}';
+    document.head.appendChild(s);
+  }
+  function overlay(html, fixed) {
+    css();
+    var host = (!fixed && W.root && W.root()) || document.body, dim = document.createElement('div');
+    dim.className = 'hs-dim' + (host === document.body ? ' fix' : '');
+    dim.innerHTML = '<div class="hs-sheet" role="dialog" aria-modal="true">' + html + '</div>';
+    dim.addEventListener('click', function (e) { if (e.target === dim) dim.remove(); });
+    dim.addEventListener('keydown', function (e) { if (e.key === 'Escape') dim.remove(); });
+    host.appendChild(dim);
+    var f = dim.querySelector('button'); if (f) f.focus();
+    return dim;
+  }
+  function choose(done) {
+    if (!W.live) { if (W.toast) W.toast('要在 WARMTH OS 裡才能設定便利貼'); return; }
+    people().then(function (P) {
+      var cur = read().who || 'auto';
+      if (cur !== 'auto' && cur !== 'off' && !P.chars.some(function (c) { return c.id === cur; })) cur = 'auto';
+      function opt(v, name, sub) { return '<button type="button" class="hs-opt" role="radio" aria-checked="' + (cur === v) + '" data-v="' + esc(v) + '"><span><b>' + esc(name) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><i aria-hidden="true"></i></button>'; }
+      var h = '<h3>誰來留便利貼</h3><p>TA 每天會在你的桌面留一張便利貼。預設是你綁定的戀人；也可以指定任何一位，或關掉。</p><div class="hs-list" role="radiogroup" aria-label="誰來留便利貼">' +
+        opt('auto', '跟著戀人', P.lover ? '現在是 ' + P.lover.name : '還沒有綁定戀人：先不會有便利貼') +
+        P.chars.map(function (c) { return opt(c.id, c.name, P.lover && P.lover.id === c.id ? '你的戀人' : ''); }).join('') +
+        opt('off', '不要便利貼', '') + '</div>' +
+        (P.chars.length ? '' : '<p>還沒有角色。先到角色庫認識一位，或自己建立一位。</p>') +
+        '<div class="hs-row"><button type="button" class="hs-btn" data-a="x">好了</button></div>';
+      var dim = overlay(h, true);
+      dim.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('[data-v],[data-a]'); if (!b) return;
+        if (b.getAttribute('data-a') === 'x') { dim.remove(); return; }
+        cur = b.getAttribute('data-v');
+        write({ who: cur, hideDay: '' });
+        Array.prototype.forEach.call(dim.querySelectorAll('.hs-opt'), function (o) { o.setAttribute('aria-checked', String(o === b)); });
+        if (typeof done === 'function') done(cur, P);
+      });
+    });
+  }
+  function whoLabel() {
+    var who = read().who || 'auto';
+    return who === 'off' ? '已關閉' : who === 'auto' ? '跟著戀人' : '指定的角色';
+  }
+  window.WarmthSticky = { choose: choose, read: read, label: whoLabel };
+
+  // ---------- 主畫面 ----------
+  W.adapt('Home', function (inst) {
+    var root = W.root();
+    if (!root || !inst || root.__hs || !W.live) return;
+    root.__hs = true;
+    css();
+    var note = document.createElement('button');
+    note.type = 'button'; note.className = 'hs-note'; note.hidden = true;
+    root.appendChild(note);
+    var writer = null, busy = false, moved = false;
+
+    function place() {
+      var p = read().pos, x = p && isFinite(p.x) ? p.x : 214, y = p && isFinite(p.y) ? p.y : 362;
+      note.style.left = Math.max(4, Math.min(390 - 152, x)) + 'px'; note.style.top = Math.max(60, Math.min(844 - 250, y)) + 'px';
+    }
+    function draw() {
+      var S = read(), n = S.note;
+      var show = !!(writer && n && n.cid === writer.id && S.hideDay !== today());
+      if (show) {
+        note.innerHTML = '<span class="hs-t">' + esc(n.text) + '</span><span class="hs-by">— ' + esc(writer.name) + '</span>';
+        note.setAttribute('aria-label', writer.name + ' 留的便利貼：' + String(n.text).replace(/\n/g, ' ') + '。點一下打開');
+        place();
+      }
+      note.__show = show; sync();
+    }
+    // 打開電話、App、資料夾或來電時不要浮在上面
+    function sync() { var st = inst.state || {}, hide = !note.__show || !!(st.phone || st.aon || st.fo != null || st.call); if (note.hidden !== hide) note.hidden = hide; }
+    setInterval(sync, 300);
+
+    function fresh(force) {
+      if (!writer || busy) return Promise.resolve();
+      var S = read(), n = S.note, same = n && n.cid === writer.id && n.day === today();
+      if (same && !force) { draw(); return Promise.resolve(); }
+      if (force && same && (n.n || 1) >= MAX_DAY) { if (W.toast) W.toast(writer.name + ' 今天寫了好幾張了，明天再來看'); return Promise.resolve(); }
+      busy = true; note.classList.add('busy');
+      var w = writer;
+      return compose(w, same ? n.text : '').then(function (text) {
+        busy = false; note.classList.remove('busy');
+        if (writer !== w) return;
+        write({ note: { cid: w.id, name: w.name, text: text, day: today(), n: same ? (n.n || 1) + 1 : 1 }, hideDay: '' });
+        draw();
+      }, function () { busy = false; note.classList.remove('busy'); });
+    }
+    function load() {
+      return people().then(function (P) { writer = writerOf(P); if (!writer) { draw(); return; } return fresh(false); }).catch(function () { /* 讀不到角色：這次不貼 */ });
+    }
+
+    // 拖曳換位置（主畫面是 390×844 的設計稿縮放過的：位移要除回比例）；沒拖動就當成點一下
+    var drag = null;
+    note.addEventListener('pointerdown', function (e) {
+      if (e.button) return;
+      var sc = root.getBoundingClientRect().width / (root.offsetWidth || 390) || 1;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, l: parseFloat(note.style.left) || 0, t: parseFloat(note.style.top) || 0, sc: sc, on: false };
+      try { note.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
+    });
+    note.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = (e.clientX - drag.x) / drag.sc, dy = (e.clientY - drag.y) / drag.sc;
+      if (!drag.on && Math.abs(dx) + Math.abs(dy) < 8) return;
+      drag.on = true; note.classList.add('drag');
+      note.style.left = Math.max(4, Math.min(390 - 152, drag.l + dx)) + 'px'; note.style.top = Math.max(60, Math.min(844 - 250, drag.t + dy)) + 'px';
+    });
+    function drop(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      moved = drag.on; drag = null; note.classList.remove('drag');
+      if (moved) write({ pos: { x: parseFloat(note.style.left), y: parseFloat(note.style.top) } });
+      setTimeout(function () { moved = false; }, 60);
+    }
+    note.addEventListener('pointerup', drop); note.addEventListener('pointercancel', drop);
+    note.addEventListener('click', function (e) { e.stopPropagation(); if (!moved) openNote(); });
+
+    function openNote() {
+      var n = read().note; if (!writer || !n) return;
+      var h = '<h3>' + esc(writer.name) + ' 留的便利貼</h3><div class="hs-big">' + esc(n.text) + '<small>— ' + esc(writer.name) + '</small></div>' +
+        '<div class="hs-row"><button type="button" class="hs-btn" data-a="again">再寫一張</button><button type="button" class="hs-btn pri" data-a="chat">回 ' + esc(writer.name) + '</button></div>' +
+        '<div class="hs-row"><button type="button" class="hs-btn txt" data-a="who">換人寫</button><button type="button" class="hs-btn txt" data-a="hide">今天先收起來</button></div>' +
+        '<p>便利貼可以拖到喜歡的位置。每天一張，只存在這台裝置。</p>';
+      var dim = overlay(h, false);
+      dim.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('[data-a]'); if (!b) return;
+        var a = b.getAttribute('data-a');
+        if (a === 'chat') {
+          b.disabled = true;
+          W.api('/api/characters/' + encodeURIComponent(writer.id) + '/home').then(function (x) {
+            if (x && x.conversationId) { try { localStorage.setItem('warmth.openConv', JSON.stringify({ id: x.conversationId, t: Date.now() })); } catch (er) { /* 略過 */ } }
+            dim.remove(); W.go('Main.dc.html');
+          }, function () { dim.remove(); W.go('Main.dc.html'); });
+        } else if (a === 'again') { dim.remove(); fresh(true); }
+        else if (a === 'hide') { write({ hideDay: today() }); dim.remove(); draw(); if (W.toast) W.toast('收起來了，明天會有新的一張'); }
+        else if (a === 'who') { dim.remove(); choose(function () { load(); }); }
+      });
+    }
+    load();
+    // 從別的畫面回來（可能剛綁定戀人、換了人、過了一天）：重看一次
+    ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { load(); }); });
+    window.addEventListener('storage', function (e) { if (e.key === KEY) load(); });
+  });
+})();
