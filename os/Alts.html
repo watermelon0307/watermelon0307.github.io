@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TA 的小號</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Alts"></script>
+<link rel="stylesheet" href="alts.css?v=20261207a">
+</head>
+<body>
+<div id="alroot" data-wos-root>
+  <header class="al-top">
+    <button type="button" class="al-ic" data-t="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="al-tt"><b id="altitle">TA 的小號</b><small id="alsub">角色的分身帳號</small></div>
+    <span aria-hidden="true"></span>
+  </header>
+  <main id="alview" class="al-view"></main>
+  <div id="albusy" class="al-busy" hidden>
+    <div class="al-busy-card" role="status" aria-live="polite">
+      <i class="al-spin" aria-hidden="true"></i>
+      <b id="albusyt">正在想…</b>
+      <p id="albusyp">用你在 AI 設定選的模型。</p>
+    </div>
+  </div>
+  <div id="alsheet" class="al-sheetwrap" hidden></div>
+  <div id="altoast" class="al-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="char-alts.js?v=20261207a"></script>
+<script src="alts.js?v=20261207a"></script>
+</body>
+</html>

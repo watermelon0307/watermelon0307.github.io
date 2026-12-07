@@ -24,6 +24,11 @@
     function flash(t) { if (typeof inst.flash === 'function') inst.flash(t); else W.toast(t); }
     function growOn(ch) { return !(ch && ch.data && ch.data.growth && ch.data.growth.enabled === false); }
     function ledgerAgent() { try { return window.top.YWLedgerAgent || null; } catch (e) { return null; } }
+    function altSub(ch) {
+      var A = null; try { A = window.top.YWCharAlts || null; } catch (e) { A = null; }
+      var l = ch && A ? A.of(ch.id).filter(A.known) : [];
+      return l.length ? l.map(function (a) { return '「' + a.nick + '」'; }).join('、') + (l.some(function (a) { return a.caught; }) ? '（有被你認出來的）' : '') : '分身帳號：在朋友圈、論壇用另一個名字說話';
+    }
 
     // ---------- 養成模式 ----------
     var busy = {};
@@ -67,6 +72,9 @@
           memory: function () { inst.setState({ prof: false }); if (inst.__openMemory) inst.__openMemory(who); else if (ch) { try { sessionStorage.setItem('warmth.memory.char', ch.id); } catch (er) { /* 略過 */ } W.go('Memory.html'); } },
           // 小劇場：帶這位角色過去寫一篇番外（os/theater.js 讀 sessionStorage「warmth.theater.char」）
           theater: function () { if (!ch) return; try { sessionStorage.setItem('warmth.theater.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Theater.html'); },
+          // TA 的小號：帶這位角色過去（os/alts.js 讀 sessionStorage「warmth.alts.char」；小號資料在 os/char-alts.js）
+          alts: function () { if (!ch) return; try { sessionStorage.setItem('warmth.alts.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Alts.html'); },
+          altSub: altSub(ch),
           chatSub: inst.__chatSub ? inst.__chatSub(who) : 'TA 用哪個模型、回覆風格、記得多少對話',
           charSet: function () { if (!ch) return; inst.setState({ prof: false }); openCharSet(ch.id); },
           charSub: ch && (ch.kind === 'custom' || ch.kind === 'memorial') ? '改名字、頭像、人設、說話方式' : '看設定、複製成自己的角色'
