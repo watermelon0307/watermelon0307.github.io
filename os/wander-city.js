@@ -1027,9 +1027,9 @@
     }
     function densify(pts, step) { var o = [pts[0]], i, k; for (i = 0; i + 1 < pts.length; i++) { var a = pts[i], b = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (k = 1; k <= n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; }
     /* 斜坡（踏跺簡化成一片斜面）：(x0…x1, z0) 高 ya → (x0…x1, z1) 高 yb，兩側補三角形 */
-    function pramp(x0, z0, x1, z1, ya, yb, c) {
+    function pramp(x0, z0, x1, z1, ya, yb, c, m) {
       var a = wp(x0, z0), b = wp(x1, z0), d = wp(x1, z1), e = wp(x0, z1), lo = Math.min(ya, yb);
-      M.qo([a[0], ya, a[1]], [b[0], ya, b[1]], [d[0], yb, d[1]], [e[0], yb, e[1]], c, 0, 0, 1, 1, M0, 0, 1, 0);
+      M.qo([a[0], ya, a[1]], [b[0], ya, b[1]], [d[0], yb, d[1]], [e[0], yb, e[1]], c, 0, 0, 1, 1, m || M0, 0, 1, 0);
       var o1 = wallDir((x0 + x1) / 2, (z0 + z1) / 2, -1, 0), o2 = wallDir((x0 + x1) / 2, (z0 + z1) / 2, 1, 0);
       M.qo([a[0], lo, a[1]], [e[0], lo, e[1]], [e[0], yb, e[1]], [a[0], ya, a[1]], shade(c, 0.94), 0, 0, 1, 1, M0, o1[0], 0, o1[1]); M.qo([b[0], lo, b[1]], [d[0], lo, d[1]], [d[0], yb, d[1]], [b[0], ya, b[1]], shade(c, 0.94), 0, 0, 1, 1, M0, o2[0], 0, o2[1]);
     }
@@ -2658,7 +2658,7 @@
         frust: function (it) { pfrust(it.at[0], it.at[1], it.a[0], it.a[1], it.y0, it.b[0], it.b[1], it.y1, optOf(it.o), it.rot); },
         beam: function (it) { pbeam(it.a[0], it.a[1], it.a[2], it.b[0], it.b[1], it.b[2], it.w || 0.4, colOf(it.c, [226, 228, 230]), it.cl ? m4(0, 0, CL[it.cl] || 0, 0) : null); },
         disc: function (it) { pdisc(it.at[0], it.at[1], it.r, it.rz || it.r, it.y == null ? 0.19 : it.y, colOf(it.c, C.plaza), it.c === 'water' ? WATM : it.pave ? m4(ST.pave, 0, 0, 0) : null, it.seg || 22); if (it.c === 'water') { var c2 = WATC; pdisc(it.at[0], it.at[1], it.r, it.rz || it.r, 0.2, c2, WATM, it.seg || 22); keepE.push([it.at[0], it.at[1], it.r, it.rz || it.r, 0]); } },
-        ramp: function (it) { var q = it.q; pramp(q[0], q[1], q[2], q[3], it.ya, it.yb, colOf(it.c, PALC.marbleTop)); },
+        ramp: function (it) { var q = it.q; pramp(q[0], q[1], q[2], q[3], it.ya, it.yb, colOf(it.c, PALC.marbleTop), it.cl ? m4(0, 0, CL[it.cl] || 0, 0) : null); },   // cl＝斜面晚上會亮（夜間照明的滑雪坡）
         map: function (it) { var q = it.q; mapBox(q[0], q[1], q[2], q[3], it.top, it.y0); },
         glow: function (it) { pglow(it.at[0], it.at[1], it.y || 3, it.c || [246, 206, 150], it.size || 4, it.cl || 6); },
         tree: function (it) { if (it.y != null) { var n0 = DBG ? DBG.trees.length : 0; htree(it.at[0], it.at[1], it.y === 'g' ? gy(it.at[0], it.at[1]) : it.y, it.h || 7, it.r || 2.5, it.kind); if (DBG && it.y !== 'g') DBG.trees.length = n0; } else ptree(it.at[0], it.at[1], it.h || 7, it.r || 2.5, it.kind); },   // y＝種在平台或屋頂上（離地的高度）
