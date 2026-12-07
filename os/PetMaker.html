@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>桌寵捏人</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="PetMaker"></script>
+<link rel="stylesheet" href="pet-maker.css?v=20261207a">
+<script src="pet-rig.js"></script>
+<script src="pet-look.js"></script>
+<script src="pet-props.js"></script>
+<script src="pet-anims.js"></script>
+<script src="pet-store.js"></script>
+</head>
+<body>
+<div id="pmroot" data-wos-root>
+  <header class="pm-top">
+    <button type="button" class="pm-ic" data-a="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="pm-tt"><b>桌寵捏人</b><small id="pmsub"></small></div>
+    <div class="pm-tr">
+      <button type="button" class="pm-ic" data-a="undo" id="pmundo" aria-label="復原" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+      <button type="button" class="pm-ic" data-a="redo" id="pmredo" aria-label="重做" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+      <button type="button" class="pm-ic" data-a="menu" aria-label="更多：匯出、匯入、照角色捏"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
+    </div>
+  </header>
+  <section class="pm-stage" id="pmstage">
+    <canvas id="pmcv" role="img" aria-label="造型預覽"></canvas>
+    <div class="pm-sbtn">
+      <button type="button" data-a="random"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg>隨機一下</button>
+      <button type="button" data-a="anim" id="pmanim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span>待機</span></button>
+      <button type="button" data-a="ai" id="pmaibtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg>照角色捏</button>
+    </div>
+    <p class="pm-drag" id="pmdrag" hidden>拖曳預覽裡的圖片可以移動位置</p>
+  </section>
+  <div class="pm-slots" id="pmslots" role="tablist" aria-label="造型槽位"></div>
+  <nav class="pm-tabs" id="pmtabs" aria-label="編輯項目"></nav>
+  <main class="pm-panel" id="pmpanel"></main>
+  <footer class="pm-foot" id="pmfoot"></footer>
+  <div class="pm-sheet" id="pmsheet" hidden></div>
+  <input type="file" id="pmimg" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+  <input type="file" id="pmjson" accept="application/json,.json" hidden>
+  <div class="pm-toast" id="pmtoast" role="status" aria-live="polite"></div>
+</div>
+<script src="pet-maker.js?v=20261207a"></script>
+</body>
+</html>

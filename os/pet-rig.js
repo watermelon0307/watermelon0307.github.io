@@ -1,7 +1,8 @@
 /* WARMTH 桌寵角色引擎：MIMI 棉花兔、NOIR 夜影貓、LUMI 水晶龍。
    全部用向量路徑即時畫（設計座標 512×512，地面在 y=448），所以 32～512 px 都清楚。
    角色＝種族 × 形態（16 種，含部件、配色、材質、粒子）× 玩家自訂配色 × 姿勢（動畫每一格給的 pose）。
-   PetRig.draw(ctx, spec, pose, t)：ctx 已經縮放成 512 設計座標；spec＝{ sp, form, pal, mat, gloss, stage }；pose 見 POSE0。 */
+   PetRig.draw(ctx, spec, pose, t)：ctx 已經縮放成 512 設計座標；spec＝{ sp, form, pal, mat, gloss, stage, look }；pose 見 POSE0。
+   spec.look（自訂捏人的造型）有值、而且載入了 os/pet-look.js 時，改用 PetLook 畫成 Q 版小人。 */
 (function () {
   'use strict';
   if (window.PetRig) return;
@@ -212,10 +213,13 @@
     var parts = Object.assign({}, f.parts || {});
     var mat = spec.mat || f.mat || S.mat;
     var st = f.stage, scale = st <= 1 ? 0.78 : st === 2 ? 0.86 : st === 3 ? 0.93 : 1;
-    return { S: S, f: f, P: P, parts: parts, mat: mat, scale: scale, gloss: spec.gloss == null ? 0.55 : spec.gloss, sp: spec.sp || 'mimi' };
+    var LK = spec.look && window.PetLook ? window.PetLook : null;   // 自訂捏人（os/pet-look.js）：大小跟著捏好的身高
+    if (LK) scale = LK.scaleOf(spec.look);
+    return { S: S, f: f, P: P, parts: parts, mat: mat, scale: scale, gloss: spec.gloss == null ? 0.55 : spec.gloss, sp: spec.sp || 'mimi', look: LK ? spec.look : null };
   }
   function draw(x, spec, pose, t, opt) {
     opt = opt || {};
+    if (spec && spec.look && window.PetLook) return window.PetLook.draw(x, spec, pose, t, opt);   // 自訂捏人：改畫 Q 版小人，姿勢照用
     var R = resolve(spec), P = R.P, pa = R.parts, mat = R.mat, sp = R.sp;
     pose = Object.assign({}, POSE0, pose || {});
     var W = 292 * R.scale, H = 250 * R.scale;

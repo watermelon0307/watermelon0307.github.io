@@ -272,9 +272,12 @@
     // 分身：先畫兩個半透明的影子
     if (d.clone) { [-1, 1].forEach(function (s) { x.save(); x.globalAlpha *= 0.35; x.translate(s * W * 0.55 * (0.8 + 0.2 * Math.sin(t * 2)), 0); RIG.draw(x, spec, Object.assign({}, pose, { shadow: 0 }), t + s); x.restore(); }); }
     var hat = d.hat || (d.h && HAT[d.h] ? d.h : null) || opt.wear || null;
-    var held = function (c) {
+    var held = function (c, rc) {
       if (d.h && !HAT[d.h] && !UNDER[d.h]) PROPS.held(c, d.h, o);
-      if (hat === 'phones') phonesHat(c, o); else if (hat === 'witchhat') witch(c, o); else if (hat) PROPS.held(c, hat, o);
+      if (!hat) return;
+      var hx = rc && rc.headXf; if (hx) { c.save(); hx(c); }   // 自訂捏人：帽子、眼鏡對到小人的頭
+      if (hat === 'phones') phonesHat(c, o); else if (hat === 'witchhat') witch(c, o); else PROPS.held(c, hat, o);
+      if (hx) c.restore();
     };
     RIG.draw(x, spec, pose, t, { held: held, under: UNDER[d.h] ? function (c) { PROPS.held(c, d.h, o); } : null, noShadow: opt.noShadow || d.h === 'swingseat' });
     x.save(); x.translate(256, 448);
