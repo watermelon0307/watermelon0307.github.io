@@ -132,9 +132,17 @@
       repaint();
       W.toast('已從列表隱藏。有新訊息，或從通訊錄點進去，就會再出現');
     }
+    // 營運備份（最上層 yw-chat-sync.js）：登入後聊天會另外存一份到餘溫伺服器給安全審核與客服，保留天數由營運設定（預設 180 天），使用者這邊刪不到
+    function syncOf() { try { return window.top.YWChatSync || null; } catch (e) { return null; } }
+    function opsNote() {
+      var CS = syncOf(), on = false;
+      try { on = !!(CS && (CS.active ? CS.active() : true)); } catch (e) { on = false; }
+      return on ? '<p class="wxm-ops" style="margin-top:8px;font-size:12px;opacity:.75">已經送到餘溫伺服器、給安全審核與客服用的聊天備份不會跟著刪除，會依「聊天內容與安全」的說明保留（預設 180 天後自動清除）；還沒送出的部分會一起刪掉。</p>' : '';
+    }
     function doDelete(c, forget) {
       return W.api('/api/conversations/' + encodeURIComponent(c.id) + '/wipe', { body: { forget: !!forget } }).then(function (r) {
         if (r && r.ok === false) throw new Error(r.error || '刪除失敗');
+        var CS = syncOf(); if (CS && CS.drop) { try { CS.drop(c.id); } catch (er) { /* 略過 */ } }   // 還沒送出的營運備份一起丟掉
         hide(c.id);
         var L = inst.__live, conv = L && L.convOf[c.key];
         if (conv && conv.pinned) { conv.pinned = false; W.api('/api/conversations/' + encodeURIComponent(c.id), { method: 'PUT', body: { pinned: false } }).catch(function () {}); }
@@ -200,7 +208,7 @@
     function confirmDel(c, back) {
       var el = openModal('<div class="wxm-card" role="alertdialog" aria-modal="true" aria-labelledby="wxm-dh" aria-describedby="wxm-dp">' +
         '<h3 id="wxm-dh">刪除和 ' + esc(c.name) + ' 的聊天？</h3>' +
-        '<p id="wxm-dp">這段對話的 ' + (c.count || '所有') + (c.count ? ' 則' : '') + '訊息會全部清掉，<strong>刪了不能復原</strong>。<br>' + esc(c.name) + ' 這個角色不會被刪，之後從通訊錄點 TA 就能重新開始聊。</p>' +
+        '<p id="wxm-dp">這段對話的 ' + (c.count || '所有') + (c.count ? ' 則' : '') + '訊息會全部清掉，<strong>刪了不能復原</strong>。<br>' + esc(c.name) + ' 這個角色不會被刪，之後從通訊錄點 TA 就能重新開始聊。</p>' + opsNote() +
         '<label class="wxm-chk"><input type="checkbox" id="wxm-fg"><span>也讓 TA 忘掉從這段對話記住的事<small>不勾的話，「記憶」裡 TA 記得的事會留著</small></span></label>' +
         '<div class="wxm-btns"><button type="button" data-d="x">取消</button><button type="button" class="red" data-d="ok">刪除</button></div></div>', true, back);
       el.addEventListener('click', function (e) {

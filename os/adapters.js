@@ -1210,6 +1210,34 @@
       inst.setState({ ncmV: Date.now() });
     }).catch(function () { /* 讀不到角色：維持原本的名單 */ });
     window.addEventListener('storage', function (e) { if (e.key === 'warmth.listen') applyListen(); });
+    // 從聊天室來挑歌（聊天室按一起聽時沒在放歌）：底部一條提示，挑好一首網易雲的歌按下播放，再按這裡回聊天室送出邀請
+    var ask = null;
+    try { ask = JSON.parse(sessionStorage.getItem('warmth.listen.ask') || 'null'); } catch (e) { ask = null; }
+    if (ask && ask.who && Date.now() - (ask.at || 0) < 30 * 60000) {
+      var bar = document.createElement('div');
+      bar.id = 'wos-lsbar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', '挑歌邀請');
+      bar.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:9998;display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;border-radius:20px;background:rgba(21,26,60,.94);color:#EEF2FF;font-size:13px;line-height:19px;box-shadow:0 14px 34px -14px rgba(0,0,0,.8),inset 0 0 0 1px rgba(200,215,255,.16)';
+      var nm = String(ask.name || 'TA').replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
+      bar.innerHTML = '<span style="flex:1;min-width:0">搜一首網易雲的歌、或從歌單挑一首，按下播放後再邀請 ' + nm + '</span>' +
+        '<button type="button" data-a="x" aria-label="不邀請了" style="width:34px;height:34px;flex:none;border-radius:17px;background:rgba(255,255,255,.08);color:#EEF2FF">✕</button>' +
+        '<button type="button" data-a="go" style="height:36px;padding:0 12px;flex:none;border-radius:18px;background:linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF);color:#0B0A24;font-weight:800">回聊天室邀請</button>';
+      bar.addEventListener('click', function (e) {
+        var a = e.target && e.target.closest ? e.target.closest('[data-a]') : null;
+        if (!a) return;
+        if (a.getAttribute('data-a') === 'x') { try { sessionStorage.removeItem('warmth.listen.ask'); } catch (er) { /* 略過 */ } bar.remove(); return; }
+        var cur = inst.state.cur, so = cur && inst.song ? inst.song(cur) : null;
+        // 只有網易雲的歌（負數 id）離開這頁後外殼能接著播；設計稿的示意歌沒有聲音，不能拿來邀請
+        if (!so || !(cur < 0) || so.nc) { inst.flash('先挑一首網易雲能播的歌，按下播放'); return; }
+        if (!inst.state.playing) inst.setState({ playing: true });
+        try {
+          sessionStorage.removeItem('warmth.listen.ask');
+          if (ask.conv) sessionStorage.setItem('wos.openConv', ask.conv);
+          sessionStorage.setItem('warmth.listen.go', JSON.stringify({ who: ask.who, at: Date.now() }));
+        } catch (er) { /* 略過 */ }
+        bar.remove(); W.go('Main.dc.html');
+      });
+      document.body.appendChild(bar);
+    }
   });
 
   // ============================================================
@@ -2042,6 +2070,7 @@
           // 響鈴卡片上用 TA 真正的頭像（網址或內嵌圖片；/uploads 的要經過後端，先不放）
           if (inst.CH[key]) inst.CH[key].pic = typeof ch.avatar === 'string' && /^(https?:|data:image\/|blob:|\.?\/(?!uploads\/))/.test(ch.avatar.trim()) ? new URL(ch.avatar.trim(), window.top.location.href).href : '';
           convOf[key] = c; charOf[key] = ch; keyOfConv[c.id] = key;
+          if (inst.CH[key] && !inst.CH[key].pic && inst.__faceURL) inst.CH[key].pic = inst.__faceURL(key) || '';   // /uploads 的頭像：拿到 blob 網址後會補上
           keys.push(key);
           unread[key] = Number(c.unread) || 0;
         });
@@ -2263,8 +2292,22 @@
       v.pf.nextTxt = '再 ' + (nx - days) + ' 天，就是第 ' + nx + ' 天'; v.pf.nextDate = (nd.getMonth() + 1) + ' 月 ' + nd.getDate() + ' 日';
     }
     // 有真的頭像圖的角色（例如大肥魚；內建那批「一個大字」的 SVG 和 /uploads 的不算）：聊天室原本畫「底色＋一個字」的地方改放真的頭像
+    // 自己建立的角色頭像是 /uploads/…（存在外殼的記憶體裡）：跟外殼拿回來換成 blob 網址（同一張只拿一次），拿到前先畫字，拿到後重畫一次
+    var upFace = {};
+    function upURL(p) {
+      var e = upFace[p];
+      if (e) return e.url;
+      upFace[p] = { url: '' };
+      var H = null; try { H = window.parent !== window && window.parent.WarmthOS; } catch (er) { H = null; }
+      Promise.resolve(H && typeof H.fetch === 'function' ? H.fetch(p) : fetch(p)).then(function (r) { if (!r || !r.ok) throw new Error('HTTP'); return r.blob(); })
+        .then(function (b) { upFace[p] = { url: URL.createObjectURL(b) }; Object.keys(charOf).forEach(function (k) { if (inst.CH[k] && charOf[k] && String(charOf[k].avatar || '').indexOf(p) >= 0) inst.CH[k].pic = upFace[p].url; }); inst.setState({}); }, function () { upFace[p] = { url: '', err: true }; });
+      return '';
+    }
+    inst.__faceURL = function (k) { var ch = charOf[k], a = ch && typeof ch.avatar === 'string' ? ch.avatar.trim() : '', m = /^(?:https?:\/\/[^/]+)?(\/uploads\/[\w.-]+)$/.exec(a); return m ? upURL(m[1]) : ''; };
     function faceOf(ch) {
       var a = ch && typeof ch.avatar === 'string' ? ch.avatar.trim() : '';
+      var up = /^(?:https?:\/\/[^/]+)?(\/uploads\/[\w.-]+)$/.exec(a);
+      if (up) { var u = upURL(up[1]); return u ? 'url("' + u + '") center / cover no-repeat' : ''; }
       if (!/^(https?:|data:image\/|blob:|\.?\/(?!uploads\/))/.test(a) || /\.svg(?:[?#]|$)/i.test(a)) return '';
       try { return 'url("' + new URL(a, window.top.location.href).href.replace(/["\\\n\r]/g, '') + '") center / cover no-repeat'; } catch (e) { return ''; }
     }
@@ -2278,10 +2321,12 @@
           if (!f || !C || !Array.isArray(C.av)) return;
           look = look || {};
           C.av.forEach(function (c) { look[C.mark + '|' + c] = f; });
+          if (typeof C.bg === 'string') look[C.mark + '|' + C.bg] = f;
         });
         if (look && v) {
           var fix = function (o) { var f = o && typeof o.bg === 'string' && look[o.mark + '|' + o.bg]; if (f) { o.bg = f; o.mark = ''; } };
           fix(v.npc); fix(v.cn);
+          [v.rpk, v.tfk, v.payk].forEach(function (o) { var f = o && typeof o.c === 'string' && look[o.mark + '|' + o.c]; if (f) { o.c = f; o.mark = ''; } });
           [v.rows, v.stories, v.newOpts].forEach(function (L) { if (Array.isArray(L)) L.forEach(fix); });
         }
       } catch (e) { /* 維持原本的字 */ }
@@ -2327,12 +2372,83 @@
     }
     npSet(true);
     var origInvite = inst.invite;
+    // 一起聽的邀請：
+    //   ① 沒在放歌 → 不送「還沒選歌」的邀請，先引導去音樂挑一首網易雲能播的歌（sessionStorage「warmth.listen.ask」記住要邀誰），
+    //      在音樂頁按「回聊天室邀請」才回來真的送出（「warmth.listen.go」），好感紀錄寫的就是那首歌的真名字。
+    //   ② TA 答應的那句：不用設計稿（沈硯）的固定台詞。有設定 AI 就照 TA 的人設產生一句短回覆；沒有 AI／太久沒回就用不帶名字的通用句。
+    var YES = ['好啊，我也戴上耳機了。', '好，一起聽。', '嗯，我在聽了。', '好，我這邊也按下播放了。'];
+    var aiOn = null;
+    function hasAI() {
+      if (!aiOn) aiOn = W.api('/api/providers').then(function (p) { return !!(p && p.active && p.active.provider && p.active.provider !== 'mock'); }, function () { return false; });
+      return aiOn;
+    }
+    function persona(ch) {
+      var d = (ch && ch.data) || {}, o = {};
+      ['personality', 'persona', 'speech', 'speechStyle', 'tone', 'occupation', 'tagline', 'signature', 'description', 'background'].forEach(function (f) { if (d[f]) o[f] = typeof d[f] === 'string' ? d[f].slice(0, 300) : d[f]; });
+      if (ch && ch.description) o.description = String(ch.description).slice(0, 300);
+      return JSON.stringify(o).slice(0, 1500);
+    }
+    function yesLine(k, so) {
+      var fall = YES[Math.floor(Math.random() * YES.length)], ch = charOf[k];
+      if (!ch) return Promise.resolve(fall);
+      var late = new Promise(function (res) { setTimeout(function () { res(''); }, 6000); });
+      var job = hasAI().then(function (ok) {
+        if (!ok) return '';
+        return W.api('/api/ai/design', { body: {
+          system: '你在扮演聊天 App 裡的角色「' + String(ch.name).slice(0, 40) + '」。照角色設定的性格與說話方式，用繁體中文回一句很短的話（30 字內），表示答應和對方一起聽歌。只輸出那句話本身，不要引號、不要旁白、不要動作描寫，不要寫親密或露骨的內容。',
+          prompt: '角色設定：' + persona(ch) + '\n對方邀請你一起聽〈' + String(so.name).slice(0, 60) + '〉' + (so.artist ? '（' + String(so.artist).slice(0, 40) + '）' : '') + '。回一句答應的話。',
+          maxTokens: 120 } }).then(function (r) {
+          var t = String((r && r.text) || '').trim().split('\n')[0].replace(/^["「『“]+|["」』”]+$/g, '').trim();
+          return t && t.length <= 60 ? t : '';
+        }, function () { return ''; });
+      });
+      return Promise.race([job, late]).then(function (t) { return t || fall; });
+    }
+    function askSong(k) {
+      var C = inst.CH[k] || {}, conv = convOf[k], nm = C.name || 'TA';
+      var old = document.getElementById('wos-lsask'); if (old) old.remove();
+      var box = document.createElement('div');
+      box.id = 'wos-lsask'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', '先選一首歌');
+      box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-end;justify-content:center;background:rgba(3,5,16,.55)';
+      box.innerHTML = '<div style="width:100%;max-width:420px;margin:0 10px 18px;padding:20px 18px 16px;border-radius:24px;background:#151A3C;color:#EEF2FF;box-shadow:0 20px 50px -20px rgba(0,0,0,.8),inset 0 0 0 1px rgba(200,215,255,.14);font-size:14px;line-height:22px">' +
+        '<b style="display:block;font-size:16px;margin-bottom:6px">先選一首歌</b>' +
+        '<span style="display:block;color:#AEBCDC">現在沒有在放歌。去音樂搜一首網易雲能播的歌（或從你的歌單挑一首）按下播放，再按「回聊天室邀請」，就會把那首歌送給 ' + String(nm).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }) + '。</span>' +
+        '<div style="display:flex;gap:8px;margin-top:14px"><button type="button" data-a="no" style="flex:1;height:44px;border-radius:22px;background:rgba(255,255,255,.08);color:#EEF2FF;font-weight:700">取消</button>' +
+        '<button type="button" data-a="go" style="flex:2;height:44px;border-radius:22px;background:linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF);color:#0B0A24;font-weight:800">去音樂挑歌</button></div></div>';
+      box.addEventListener('click', function (e) {
+        var a = e.target && e.target.closest ? e.target.closest('[data-a]') : null;
+        if (e.target === box || (a && a.getAttribute('data-a') === 'no')) { box.remove(); return; }
+        if (a && a.getAttribute('data-a') === 'go') {
+          try { sessionStorage.setItem('warmth.listen.ask', JSON.stringify({ who: k, name: nm, conv: conv ? conv.id : '', at: Date.now() })); } catch (er) { /* 略過 */ }
+          box.remove(); W.go('Music.dc.html');
+        }
+      });
+      document.body.appendChild(box);
+      var b = box.querySelector('[data-a="go"]'); if (b) b.focus();
+    }
     if (typeof origInvite === 'function') inst.invite = function (who) {
-      var k = who || inst.state.who, P = inst.PICK, keep = P && P[k];
-      npSet(true);
-      if (P) P[k] = ['np', 'np', 'np'];   // 邀請卡片上的歌＝現在真的在放的（沒有就是「還沒選歌」）
-      try { return origInvite.apply(inst, arguments); } finally { if (P) P[k] = keep; setTimeout(function () { npSet(true); }, 2800); }
+      var k = who || inst.state.who, P = inst.PICK, keep = P && P[k], self = this, args = arguments;
+      if (inst.state.together === k) return origInvite.apply(inst, args);
+      var st = HM ? HM.state : null, so = st && st.song && st.song.name ? st.song : null;
+      if (!so) { inst.setState({ sheet: '', prof: false }); askSong(k); return; }
+      var C = inst.CH[k];
+      inst.setState({ sheet: '', prof: false });
+      if (inst.flash) inst.flash('正在邀請 ' + ((C && C.name) || 'TA') + ' 一起聽〈' + so.name + '〉');
+      return yesLine(k, so).then(function (line) {
+        var keepYes = C ? C.yes : null;
+        if (C) C.yes = line;
+        npSet(true);
+        if (P) P[k] = ['np', 'np', 'np'];   // 邀請卡片上的歌＝現在真的在放的
+        try { return origInvite.apply(self, args); } finally { if (P) P[k] = keep; if (C) C.yes = keepYes; setTimeout(function () { npSet(true); }, 2800); }
+      });
     };
+    // 從音樂頁挑好歌回來：打開那段聊天後送出邀請
+    function listenGo() {
+      var g = null;
+      try { g = JSON.parse(sessionStorage.getItem('warmth.listen.go') || 'null'); sessionStorage.removeItem('warmth.listen.go'); } catch (e) { g = null; }
+      if (!g || !g.who || !inst.CH[g.who] || Date.now() - (g.at || 0) > 10 * 60000) return;
+      setTimeout(function () { npSet(true); inst.invite(g.who); }, 900);
+    }
     inst.lbToggle = function () {
       var st = HM && HM.state;
       if (st && st.song && HM.control && HM.control('toggle')) return;
@@ -2341,7 +2457,7 @@
     if (HM && HM.on) { var offNp = HM.on(function () { npSet(false); }); window.addEventListener('pagehide', function () { if (offNp) offNp(); }); }
     window.addEventListener('storage', function (e) { if (e.key === 'warmth.listen') listenSync(); });
 
-    load().then(function () { openPending(); listenSync(); }).catch(function (e) { console.warn('[WOS] chat live data', e); W.toast('聊天資料載入失敗：' + (e && e.message ? e.message : '')); });
+    load().then(function () { openPending(); listenSync(); listenGo(); }).catch(function (e) { console.warn('[WOS] chat live data', e); W.toast('聊天資料載入失敗：' + (e && e.message ? e.message : '')); });
   });
 
   // ============================================================
