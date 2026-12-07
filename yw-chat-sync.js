@@ -137,5 +137,9 @@
   setTimeout(loop, EVERY);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
 
-  W.YWChatSync = { notice: NOTICE, noticeOn: noticeOn, flush: flush, report: report, pending: function () { return Q.length; }, showNotice: showNotice };
+  // 使用者刪除一段聊天：還在這台裝置排隊、沒送出的那段訊息一起丟掉（已經送到伺服器的營運備份不在這裡處理，照告知的天數保留）
+  function drop(conv) { if (!conv) return 0; var n = Q.length; Q = Q.filter(function (x) { return x.conv !== conv; }); if (Q.length !== n) keep(); return n - Q.length; }
+  // 這台現在會不會送備份：有設定後端、而且登入了（刪除確認框用來決定要不要寫那一句說明）
+  function active() { return !!base() && !!storedToken(); }
+  W.YWChatSync = { notice: NOTICE, noticeOn: noticeOn, flush: flush, report: report, pending: function () { return Q.length; }, showNotice: showNotice, drop: drop, active: active };
 })();
