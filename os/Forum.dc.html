@@ -12,6 +12,7 @@
 <script src="../yowen-auth-config.js"></script><!-- 雲端專案網址（玩家論壇要連雲端） -->
 <script src="lib/dc-runtime.js"></script>
 <script src="forum-api.js"></script><!-- 玩家論壇的資料層 -->
+<script src="char-alts.js"></script><!-- 角色的小號：「讓 TA 發一篇／留言」可以選小號身分 -->
 </head>
 <body>
 <x-dc>
@@ -882,6 +883,7 @@ class Component extends DCLogic {
       if (r && r.comments !== undefined) this.patchPost(id, { comments: r.comments });
       this.fetchDet(id, true);
       if (ch) this.flash('「' + ch.name + '」留言了');
+      if (ch && ch.alt && window.YWCharAlts) window.YWCharAlts.log(ch.alt.id, 'fcmt', t);
     }, (e) => { this.setState({ sending: false }); this.flash(e.message); });
   };
   // ---------- 角色：從角色庫挑一個，用使用者自己的 AI 寫 ----------
@@ -902,6 +904,7 @@ class Component extends DCLogic {
     };
   }
   charSys(ch) {
+    if (ch.alt && window.YWCharAlts) return window.YWCharAlts.forumSys(ch, ch.alt);
     return [
       '你是「' + ch.name + '」，玩家在「餘溫」App 裡的虛構角色。',
       ch.occupation ? '身分：' + ch.occupation : '', ch.persona ? '個性：' + ch.persona : '', ch.notes ? '說話方式：' + ch.notes : '', ch.catch.length ? '口頭禪：' + ch.catch.join('、') : '',
@@ -919,12 +922,15 @@ class Component extends DCLogic {
     this.setState({ sheet: 'list', lst });
     if (!W || !W.live || !W.api) { this.setState({ lst: Object.assign({}, lst, { msg: '要從餘溫主畫面打開論壇，才拿得到你的角色。' }) }); return; }
     W.api('/api/characters').then((list) => {
-      const cs = (Array.isArray(list) ? list : []).filter((c) => c && c.name).slice(0, 40).map((c) => this.snap(c));
+      let cs = (Array.isArray(list) ? list : []).filter((c) => c && c.name).slice(0, 40).map((c) => this.snap(c));
+      // 角色的小號（os/char-alts.js）：你知道的、開著「論壇」的，接在主號後面；發出去顯示小號的名字，一樣標「角色發文」
+      const AL = window.YWCharAlts;
+      if (AL) cs = cs.reduce((o, ch) => o.concat([ch], AL.of(ch.id).filter((a) => AL.known(a) && a.where.forum !== false).map((a) => Object.assign({}, ch, { alt: a, main: ch.name, name: a.nick, altSub: '「' + ch.name + '」的小號 · ' + AL.styleOf(a).n }))), []);
       if (this.state.sheet !== 'list') return;
       this.setState({
         lst: Object.assign({}, lst, {
           msg: cs.length ? '' : '還沒有角色。先建立一個角色再回來。',
-          items: cs.map((ch) => ({ t: ch.name, sub: ch.occupation || ch.persona || '', av: true, run: () => { this.setState({ sheet: null }); if (purpose === 'cmt') this.genCmt(ch); else { this.setState({ cmode: 'char', pchar: ch, ctitle: '', cbody: '', cprev: false }); this.genPost(ch); } } }))
+          items: cs.map((ch) => ({ t: ch.name, sub: ch.altSub || ch.occupation || ch.persona || '', av: true, run: () => { this.setState({ sheet: null }); if (purpose === 'cmt') this.genCmt(ch); else { this.setState({ cmode: 'char', pchar: ch, ctitle: '', cbody: '', cprev: false }); this.genPost(ch); } } }))
         })
       });
     }, (e) => this.setState({ lst: Object.assign({}, lst, { msg: '讀不到角色：' + ((e && e.message) || '請稍後再試') }) }));
@@ -977,6 +983,7 @@ class Component extends DCLogic {
     this.setState({ pub: true });
     this.F().post({ board: s.cboard, title, body, image: s.cimg ? s.cimg.image : null, thumb: s.cimg ? s.cimg.thumb : null, anon: s.canonPost, kind: ch ? 'character' : 'player', char_name: ch ? ch.name : '' }).then((r) => {
       const bd = this.boardOf(s.cboard);
+      if (ch && ch.alt && window.YWCharAlts) window.YWCharAlts.log(ch.alt.id, 'forum', (title ? title + '｜' : '') + body);
       this.setState({ pub: false, compose: false, ctitle: '', cbody: '', cimg: null, cprev: false, emo: false, cmode: 'me', pchar: null });
       if (r && r.status && r.status !== 'visible') this.flash('已送出，' + (r.hide_reason || '等營運看過就會公開'));
       else this.flash('已發布到「' + bd.n + '」');

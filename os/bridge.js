@@ -334,6 +334,7 @@
   SKINS.Schedule = 1;   // TA 的一天（os/Schedule.html）
   SKINS.Theater = 1;   // 小劇場（os/Theater.html）
   SKINS.TaPhone = 1;   // TA 的手機（os/TaPhone.html）
+  SKINS.Alts = 1;   // TA 的小號（os/Alts.html）
   (function () {
     if (!document.head || document.getElementById('wk-kit')) return;
     var base;

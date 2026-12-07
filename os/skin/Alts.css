@@ -1,0 +1,22 @@
+/* TA 的小號（Alts）的統一介面：顏色換成共用變數（os/skin/kit.css）。版面在 os/alts.css。 */
+html.wk #alroot {
+  --bg: var(--wk-bg); --ink: var(--wk-ink); --sub: var(--wk-ink-2); --dim: var(--wk-ink-3); --line: var(--wk-line-2);
+  --card: var(--wk-card); --card2: var(--wk-surface-2); --solid: var(--wk-surface-solid); --well: var(--wk-well); --inset: var(--wk-inset);
+  --btn: var(--wk-btn); --btn-ink: var(--wk-btn-ink); --btn-sh: var(--wk-btn-shadow); --btn-r: var(--wk-btn-r);
+  --acc: var(--wk-acc); --acc-soft: var(--wk-acc-soft); --sel: var(--wk-sel-ink); --bad: var(--wk-bad);
+  --edge: var(--wk-edge); --shadow: var(--wk-shadow); --r: var(--wk-r);
+  --serif: var(--wk-serif); --sans: var(--wk-sans);
+  --ease: var(--wk-ease); --sheet-ease: var(--wk-ease-sheet);
+  background: var(--wk-bg); color: var(--wk-ink); font-family: var(--wk-sans);
+}
+html.wk #alroot .al-top { background: linear-gradient(180deg, var(--wk-bg1) 55%, transparent); }
+html.wk.wk-night #alroot .al-top { background: linear-gradient(180deg, var(--wk-bg0) 55%, transparent); }
+html.wk #alroot .al-ic { color: var(--wk-ink); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px rgba(60, 84, 110, .35); }
+html.wk #alroot .al-go { background: linear-gradient(0deg, var(--wk-bg0, var(--wk-bg1)) 62%, transparent); }
+html.wk #alroot :is(.al-chip, .al-switch) { background: var(--wk-surface); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #alroot .al-chip[aria-pressed="true"] { background: var(--wk-acc-soft); box-shadow: inset 0 0 0 1.5px var(--wk-acc); color: var(--wk-sel-ink); }
+html.wk #alroot .al-ghost { color: var(--wk-ink); background: var(--wk-surface); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
+html.wk #alroot .al-ghost.danger { color: var(--wk-bad); }
+html.wk #alroot .al-tg { background: var(--wk-line-2); }
+html.wk #alroot :is(.al-busy, .al-scrim) { background: var(--wk-scrim); }
+html.wk #alroot .al-toast { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
