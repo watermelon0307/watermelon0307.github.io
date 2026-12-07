@@ -1654,7 +1654,7 @@
       return head('發現', 'FIND // DISCOVER') +
         '<div class="gc wos-rows">' + row({ n: '朋友圈', s: '看看大家今天在做什麼', href: 'Moments.dc.html', bg: 'conic-gradient(from 20deg,#FF8FA3,#FFC36B,#7ED957,#4FC3F7,#B49CFF,#FF8FA3)', d: AP }) + '</div>' +
         '<div class="gc wos-rows">' +
-          row({ n: 'ANGEL TALK', s: '論壇與匿名樹洞', href: 'Forum.dc.html', bg: 'linear-gradient(135deg,#FF9FCF,#9D8CFF)', d: 'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z' }) +
+          row({ n: 'ANGEL TALK', s: '玩家論壇（連網）', href: 'Forum.dc.html', bg: 'linear-gradient(135deg,#FF9FCF,#9D8CFF)', d: 'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z' }) +
           row({ n: '心情日曆', s: '每天的心情與日常', href: 'Mood.dc.html', bg: 'linear-gradient(135deg,#FFD36B,#FF9F68)', d: 'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5' }) +
         '</div>' +
         '<div class="gc wos-rows">' +

@@ -2,7 +2,7 @@
 //   node supabase/functions/llm/handler_test.ts      （Node 22.6 以上，直接跑 TypeScript）
 // 用假的 PostgREST／Auth／上游模型，檢查函式送給資料庫的參數與回給 App 的內容。SQL 本身沒有在這裡跑。
 import assert from "node:assert/strict";
-import { makeHandler } from "./index.ts";
+import { makeHandler, forumCheck, forumNeedsReview } from "./index.ts";
 
 type Call = { fn: string; args: any };
 function setup(opts: { rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
@@ -295,6 +295,102 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
   const r = await raw("GET", "/admin/gifts", { "x-admin-token": T });
   assert.equal(r.status, 503);
   assert.match((await r.json() as any).error, /20261226_warmth_ops_monitor_gifts/);
+}
+
+// ANGEL TALK 玩家論壇：讀不用登入；寫要登入、先擋明顯違規的內容；資料庫的錯誤代碼（FORUM_XXX）照樣講給畫面聽
+{
+  assert.equal(forumCheck("今天好冷，大家記得穿外套"), null);
+  assert.equal(forumCheck("這篇是 R18 的"), "sexual");
+  assert.equal(forumCheck("I like porn"), "sexual");
+  assert.equal(forumCheck("Sussex 的海邊"), null);                  // 英文字要整個字才算
+  assert.equal(forumCheck("高中生的裸照"), "minor");
+  assert.equal(forumCheck("蘿莉控"), "minor");
+  assert.equal(forumCheck("高中生的個性很好"), null);
+  assert.equal(forumCheck("你怎麼不去死"), "hate");
+  assert.equal(forumNeedsReview("看這裡 https://x.y"), true);
+  assert.equal(forumNeedsReview("加我微信"), true);
+  assert.equal(forumNeedsReview("電話 0912345678"), true);
+  assert.equal(forumNeedsReview("我養了 3 隻貓"), false);
+}
+{
+  const T = "t".repeat(32);
+  const posted: any[] = [];
+  const { calls, call, raw } = setup({ env: { WARMTH_ADMIN_TOKEN: T }, rpc: {
+    warmth_forum_list: (a) => [{ id: 1, title: "嗨", mine: a.p_user === "11111111-2222-3333-4444-555555555555" }],
+    warmth_forum_get: (a) => a.p_id === 1 ? { post: { id: 1 }, comments: [] } : null,
+    warmth_forum_post: (a) => { posted.push(a); return { id: 9, status: a.p_image ? "pending" : "visible" }; },
+    warmth_forum_comment: () => { throw new Error('db 400 {"code":"P0001","message":"FORUM_RATE: 留言太快了，等幾秒再送"}'); },
+    warmth_forum_like: (a) => ({ liked: a.p_on, likes: 3 }),
+    warmth_forum_report: () => ({ ok: true }),
+    warmth_forum_delete: () => ({ ok: true }),
+    warmth_forum_inbox: () => ({ list: [], stats: { posts: 1 } }),
+    warmth_admin_forum_list: (a) => [{ type: "post", id: 1, status: a.p_status }],
+    warmth_admin_forum_counts: () => ({ reported: 2, hidden: 1, pending: 0 }),
+    warmth_admin_forum_review: (a) => ({ ok: true, ...a }),
+  } });
+  const anon = (m: string, p: string, body?: unknown) => raw(m, p, { "content-type": "application/json", origin: "https://watermelon0307.github.io" }, body === undefined ? undefined : JSON.stringify(body));
+  // 沒登入：讀得到清單與一篇，不能寫
+  const l = await anon("GET", "/forum/list?board=chars&sort=hot&q=%25雨_天&limit=999");
+  assert.equal(l.status, 200);
+  const lj: any = await l.json();
+  assert.equal(lj.signedIn, false);
+  assert.deepEqual(calls.at(-1), { fn: "warmth_forum_list", args: { p_user: null, p_board: "chars", p_kind: "", p_sort: "hot", p_q: "雨天", p_mine: false, p_offset: 0, p_limit: 50 } });
+  assert.equal(l.headers.get("access-control-allow-origin"), "https://watermelon0307.github.io");
+  assert.equal((await anon("GET", "/forum/list?board=nope")).status, 200);
+  assert.equal(calls.at(-1)!.args.p_board, "");
+  assert.equal((await anon("GET", "/forum/list?mine=1")).status, 401);
+  assert.equal((await anon("GET", "/forum/post?id=1")).status, 200);
+  assert.equal((await anon("GET", "/forum/post?id=2")).status, 404);   // 不在了（刪掉、隱藏或審核中）
+  const nw = await anon("POST", "/forum/post", { board: "daily", title: "x" });
+  assert.equal(nw.status, 401);
+  assert.equal(((await nw.json()) as any).code, "FORUM_AUTH");
+  // 有登入：清單帶帳號
+  const l2: any = await (await call("GET", "/forum/list?mine=1")).json();
+  assert.equal(l2.list[0].mine, true);
+  assert.equal(calls.at(-1)!.args.p_mine, true);
+  // 發文：版塊、空白、角色名字、違規字詞先擋；角色發文與匿名照實傳
+  assert.equal((await call("POST", "/forum/post", { board: "nope", title: "x" })).status, 400);
+  assert.equal((await call("POST", "/forum/post", { board: "daily", title: "  ", body: "" })).status, 400);
+  assert.equal((await call("POST", "/forum/post", { board: "chars", title: "x", kind: "character", char_name: " " })).status, 400);
+  const bad = await call("POST", "/forum/post", { board: "daily", title: "約炮嗎" });
+  assert.equal(bad.status, 400);
+  assert.equal(((await bad.json()) as any).why, "sexual");
+  assert.equal((await call("POST", "/forum/post", { board: "create", title: "畫", image: "https://evil/x.png" })).status, 400);
+  assert.equal(posted.length, 0);
+  const ok = await call("POST", "/forum/post", { board: "chars", title: " 雨天的工地 ", body: "模型又改了", kind: "character", char_name: "沈硯", anon: true, author_name: "星野", extra: 1 });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(posted[0], { p_user: "11111111-2222-3333-4444-555555555555", p_author_name: "", p_anon: true, p_kind: "character", p_char_name: "沈硯", p_board: "chars", p_title: "雨天的工地", p_body: "模型又改了", p_image: null, p_thumb: null });
+  const img: any = await (await call("POST", "/forum/post", { board: "create", title: "畫", image: "data:image/webp;base64,AAAA", thumb: "data:image/webp;base64,AA==" })).json();
+  assert.equal(img.status, "pending");
+  // 留言：連結先擋；資料庫說太快 → 429 加上原話
+  assert.equal((await call("POST", "/forum/comment", { post: 1, body: "加我微信 abc" })).status, 400);
+  const rc = await call("POST", "/forum/comment", { post: 1, body: "你也是" });
+  assert.equal(rc.status, 429);
+  assert.deepEqual(await rc.json(), { error: "留言太快了，等幾秒再送", code: "FORUM_RATE" });
+  // 按讚、檢舉、刪除、訊息
+  assert.equal(((await (await call("POST", "/forum/like", { post: 1, on: true })).json()) as any).likes, 3);
+  assert.equal((await call("POST", "/forum/report", { post: 1, kind: "nope" })).status, 400);
+  assert.equal((await call("POST", "/forum/report", { post: 1, comment: 4, kind: "harass", reason: "罵人" })).status, 200);
+  assert.deepEqual(calls.at(-1), { fn: "warmth_forum_report", args: { p_user: "11111111-2222-3333-4444-555555555555", p_post: 1, p_comment: 4, p_kind: "harass", p_reason: "罵人" } });
+  assert.equal((await call("POST", "/forum/delete", { comment: 4 })).status, 200);
+  assert.deepEqual(calls.at(-1)!.args, { p_user: "11111111-2222-3333-4444-555555555555", p_post: null, p_comment: 4 });
+  assert.equal((await call("GET", "/forum/inbox")).status, 200);
+  // 營運：要管理員代碼；清單、數量、處理
+  assert.equal((await raw("GET", "/admin/forum?status=reported", {})).status, 403);
+  const al: any = await (await raw("GET", "/admin/forum?status=reported", { "x-admin-token": T })).json();
+  assert.equal(al.list[0].status, "reported");
+  assert.equal(((await (await raw("GET", "/admin/forum/counts", { "x-admin-token": T })).json()) as any).reported, 2);
+  const adm = (body: unknown) => raw("POST", "/admin/forum/review", { "x-admin-token": T, "content-type": "application/json" }, JSON.stringify(body));
+  assert.equal((await adm({ type: "post", id: 1, action: "nuke" })).status, 400);
+  assert.equal((await adm({ type: "post", id: 1, action: "hide", reason: "洗版" })).status, 200);
+  assert.deepEqual(calls.at(-1), { fn: "warmth_admin_forum_review", args: { p_type: "post", p_id: 1, p_action: "hide", p_reason: "洗版" } });
+}
+{
+  // 還沒套遷移：說要先套 20261229
+  const { call } = setup();
+  const r = await call("GET", "/forum/list");
+  assert.equal(r.status, 503);
+  assert.match(((await r.json()) as any).error, /20261229_warmth_forum/);
 }
 
 console.log("handler_test ok");

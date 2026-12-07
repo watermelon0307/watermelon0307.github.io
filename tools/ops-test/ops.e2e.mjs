@@ -115,6 +115,8 @@ const PLANS = {
   items: [{ sku: 'desk-dawn', cat: 'desk', name: '晨霧桌面', en: 'Dawn Mist', price: 6, desc: '基礎桌面主題' }, { sku: 'brush-pastel', cat: 'brush', name: '粉彩', en: 'Soft Pastel', price: 6, desc: '粉粉的顏料' }],
   welcome: 18000, welcomeGift: { title: 'HELLO WARMTH · 新人見面禮', coins: 18000, chats: 30, voiceSec: 60, videoSec: 60, badge: 'badge-hello' },
 };
+// ANGEL TALK 論壇：一篇被檢舉的角色發文
+const FORUM = [{ type: 'post', id: 7, post_id: 7, title: '排練到很晚', body: '團練結束已經快十二點。', thumb: null, has_image: false, board: 'daily', kind: 'character', char_name: '江逾白', author_name: '星野', anon: false, author_tag: 'abc', email: 'a@example.com', status: 'visible', hidden_by: '', hide_reason: '', reports: 1, likes: 3, comments: 1, created_at: iso(NOW - 3600000), updated_at: iso(NOW - 3600000), open_reports: [{ id: 1, kind: 'spam', reason: '一直貼', at: iso(NOW - 600000) }] }];
 const DATA = {
   '': () => ({ ok: true, ready: true, adv: false, v: 6 }),
   '/plans': () => PLANS,
@@ -132,6 +134,9 @@ const DATA = {
   '/admin/chat': (u, st) => ({ audit: st.audit, logged: st.audit ? 9 : null, conv: CHATS.find((c) => String(c.id) === u.searchParams.get('id')) || CHATS[0], messages: Number(u.searchParams.get('after')) > 0 ? (Number(u.searchParams.get('after')) < 104 ? [NEWMSG] : []) : MSGS }),
   '/admin/chat/log': () => ({ list: LOG }),
   '/admin/gifts': () => ({ list: GIFTS }),
+  '/admin/forum/counts': () => ({ reported: 1, pending: 1, hidden: 0, posts: 12, comments: 30, today: 2 }),
+  '/admin/forum': (u) => ({ list: u.searchParams.get('status') === 'reported' ? FORUM : [] }),
+  '/admin/forum/image': () => ({ image: null }),
 };
 const EMPTY = {
   '/admin/ping': () => ({ ok: true, v: 6, pay: { alipay: false, wechat: false, stripe: false, tipAlipay: false, tipWechat: false } }),
@@ -139,6 +144,7 @@ const EMPTY = {
   '/admin/visits': (u) => visits(u, true),
   '/admin/orders': () => ({ list: [] }), '/admin/feedback': () => ({ list: [] }), '/admin/lib/counts': () => ({ pending: 0, approved: 0, rejected: 0, hidden: 0, reported: 0 }), '/admin/lib': () => ({ list: [] }), '/admin/notices': () => ({ list: [] }), '/admin/tip': () => ({ tip: null }),
   '/admin/chats': () => ({ list: [] }), '/admin/chats/counts': () => ({ all: 0, active: 0, flagged: 0, reported: 0 }), '/admin/chat/log': () => ({ list: [] }), '/admin/gifts': () => ({ list: [] }),
+  '/admin/forum/counts': () => ({ reported: 0, pending: 0, hidden: 0, posts: 0, comments: 0, today: 0 }), '/admin/forum': () => ({ list: [] }),
   '': () => ({ ok: true, ready: false, adv: false, v: 6 }), '/plans': () => PLANS,
   // 沒有 /admin/chat/audit：當作後端還沒部署這個開關（要照舊填名字）
 };
@@ -223,7 +229,7 @@ async function navTo(o, t) {
 const tab = async (o, t) => { await navTo(o, t); await settle(o.p); };
 const curName = (o) => o.p.locator('#opnav [aria-current="page"] span').textContent();
 // 全部的頁面（跟 ops/ops-pages.js 的 GROUPS 一樣的順序）
-const ALL = ['home', 'visits', 'chat', 'report', 'tools', 'ulist', 'people', 'perm', 'ban', 'models', 'channels', 'prompts', 'billing', 'officials', 'ugc', 'lib', 'voices', 'memory', 'sched', 'proactive', 'queue', 'coins', 'plans', 'money', 'refund', 'creator', 'angel', 'posts', 'comments', 'reports', 'trends', 'wos', 'games', 'neon', 'store', 'themes', 'outfits', 'furniture', 'sfx', 'brushes', 'eventart', 'codes', 'welcome', 'checkin', 'events', 'gift', 'notice', 'tickets', 'feedback', 'ideas', 'mcp', 'skills', 'webhook', 'sandbox', 'versions', 'admins', 'audit', 'backup', 'privacy'];
+const ALL = ['home', 'visits', 'chat', 'report', 'tools', 'ulist', 'people', 'perm', 'ban', 'models', 'channels', 'prompts', 'billing', 'officials', 'ugc', 'lib', 'voices', 'memory', 'sched', 'proactive', 'queue', 'coins', 'plans', 'money', 'refund', 'creator', 'forum', 'angel', 'posts', 'comments', 'reports', 'trends', 'wos', 'games', 'neon', 'store', 'themes', 'outfits', 'furniture', 'sfx', 'brushes', 'eventart', 'codes', 'welcome', 'checkin', 'events', 'gift', 'notice', 'tickets', 'feedback', 'ideas', 'mcp', 'skills', 'webhook', 'sandbox', 'versions', 'admins', 'audit', 'backup', 'privacy'];
 const PLANNED = ['ulist', 'ban', 'prompts', 'memory', 'sched', 'proactive', 'queue', 'angel', 'posts', 'comments', 'trends', 'wos', 'games', 'neon', 'store', 'outfits', 'sfx', 'eventart', 'codes', 'checkin', 'events', 'tickets', 'ideas', 'skills', 'sandbox', 'backup'];
 
 /* ====================== 每個寬度各跑一次 ====================== */
