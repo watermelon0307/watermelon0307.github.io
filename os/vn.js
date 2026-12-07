@@ -258,7 +258,7 @@
 
   // ---------- 後端訊息 → 舞台的格式（群聊、回想載入更早的對話用） ----------
   var PIC_RE = /^(\/uploads\/[\w.-]+|https?:\/\/\S+|data:image\/[\w.+-]+;base64,\S+)$/i;
-  var PHONE_MARK = /\[\[\s*(?:手機|記帳)\s+[^\]]*\]\]/g;   // 記帳標記也拿掉（os/ledger-agent.js）
+  var PHONE_MARK = /\[\[\s*(?:手機\s+|記帳\s+|查崗)[^\]]*\]\]/g;   // 手機動作、記帳（os/ledger-agent.js）、查崗（os/snoop.js）標記不顯示
   function fromRaw(m) {
     if (!m || m.kind === 'tool' || m.kind === 'thinking') return null;
     var meta = m.meta || {}, text = String(m.content || '').replace(PHONE_MARK, '').trim(), act = meta.action || {};

@@ -56,6 +56,7 @@
   NAMES.Weather = "天氣瓶"; PLAIN.add("Weather");   // 天氣瓶 WEATHER BOTTLE（os/Weather.html）：跟著真實天氣走的玻璃小世界；瓶子本身在 os/weather-bottle/
   NAMES.Schedule = "TA 的一天"; PLAIN.add("Schedule");   // TA 的一天（os/Schedule.html）：角色今天的行程時間軸、忙碌時段、重新安排、固定作息；後端 /api/characters/:id/schedule
   NAMES.Theater = "小劇場"; PLAIN.add("Theater");   // 小劇場（os/Theater.html）：照角色和你們的聊天寫番外短篇；存在 localStorage 的 warmth.theater.v1，後端 /api/theater/gate＋/api/ai/design
+  NAMES.TaPhone = "TA 的手機"; PLAIN.add("TaPhone");   // TA 的手機（os/TaPhone.html）：從聊天室資料卡進來，看角色手機裡的日程、聊天、相簿、軌跡；後端 /api/characters/:id/phone*
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
   const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';

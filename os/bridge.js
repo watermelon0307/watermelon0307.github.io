@@ -333,6 +333,7 @@
   SKINS.Weather = 1; SKINS.Guide = 1;   // 天氣瓶（os/Weather.html）：另外一行登記，免得和上面那一長行的其他修改撞在一起
   SKINS.Schedule = 1;   // TA 的一天（os/Schedule.html）
   SKINS.Theater = 1;   // 小劇場（os/Theater.html）
+  SKINS.TaPhone = 1;   // TA 的手機（os/TaPhone.html）
   (function () {
     if (!document.head || document.getElementById('wk-kit')) return;
     var base;
