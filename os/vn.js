@@ -145,7 +145,40 @@
     }).catch(function () {});
   }
   function artOf(id) { var a = ART[id]; return a && typeof a === 'object' ? a : {}; }
-  function hasArt(id) { var a = artOf(id); return EMO_ZH.some(function (e) { return !!a[e[0]]; }); }
+  function hasArt(id) { var a = artOf(id); return !!packOf(id) || EMO_ZH.some(function (e) { return !!a[e[0]]; }); }
+
+  // ---------- 劇情立繪包（os/vn-pack.js）：綁在 vnArt.pack；會依情緒換表情、說話時換張嘴版 ----------
+  var PK = {}, pkP = null, PK_LOCAL = [];
+  function loadPackJs() {
+    if (window.YWVNPack) return Promise.resolve(window.YWVNPack);
+    if (pkP) return pkP;
+    pkP = new Promise(function (res) {
+      var sc = document.createElement('script'); sc.src = 'vn-pack.js';
+      sc.onload = function () { res(window.YWVNPack || null); }; sc.onerror = function () { pkP = null; res(null); };
+      document.head.appendChild(sc);
+    });
+    return pkP;
+  }
+  function packOf(id) { var p = artOf(id).pack; return p && PK[p] ? PK[p] : null; }
+  function packLoad(pid) {
+    return loadPackJs().then(function (P) { return P && pid ? P.load(pid) : null; }).then(function (pk) { if (pk) PK[pid] = pk; return pk; });
+  }
+  // 打開劇情模式前：還沒設定過劇情立繪、名字或人設對得上內建包的角色（例如 Load・學生會長）自動套用；再把要用的包讀好
+  function packPrep(cs) {
+    return loadPackJs().then(function (P) {
+      if (!P) return null;
+      return Promise.all(cs.map(function (ch) {
+        if (!ch || !ch.id) return null;
+        var art = artOf(ch.id);
+        if (!('pack' in art)) {
+          var sug = P.suggest(ch);
+          if (sug) { ART[ch.id] = Object.assign({}, art, { pack: sug, packAuto: 1 }); saveArt(ch, function (a) { a.pack = sug; a.packAuto = 1; }, null, true); }
+        }
+        var pid = artOf(ch.id).pack;
+        return pid ? packLoad(pid) : null;
+      }));
+    }).catch(function () { return null; });
+  }
   /* 每位角色的鏡頭（存在 vnArt.pos，一對一和群聊共用）：
      y 高低（正數往下，舊資料沿用）、s 大小、z 遠近（負數＝站遠一點：變小、退到地平線、淡一點）、
      v 鏡頭（full 全身／half 半身／head 特寫，空字串＝這種呈現的預設）、m 呈現方式（auto／l2d／art／bust／win）、
@@ -460,7 +493,8 @@
     var stages = src.group ? Promise.resolve() : Promise.race([loadStages(src.chars()).then(function () {
       if (prefs().l2d && src.chars().some(l2dStageOf)) return loadL2D();
     }), new Promise(function (res) { setTimeout(res, 2500); })]);
-    Promise.all([loadArt(), loadArtMap(), badges, stages]).then(function (r) { var ok = r[0];
+    var packs = loadArtMap().then(function () { return Promise.race([packPrep(src.chars()), new Promise(function (res) { setTimeout(res, 2500); })]); });
+    Promise.all([loadArt(), packs, badges, stages]).then(function (r) { var ok = r[0];
       if (!ok) { W.toast('視覺小說模式載入失敗，先用一般聊天'); return; }
       if (!src.active() || src.convId() !== conv || (V && V.conv === conv)) return;
       build(src, opts);
@@ -560,7 +594,7 @@
     opts = opts || {};
     var v = V; if (!v) return;
     V = null;
-    clearTimeout(v.tw.t); clearTimeout(v.waitT); clearTimeout(v.autoT); clearTimeout(v.toastT); clearTimeout(v.idleT); clearTimeout(v.holdT); clearTimeout(v.chapT);
+    clearTimeout(v.tw.t); clearTimeout(v.waitT); clearTimeout(v.autoT); clearTimeout(v.toastT); clearTimeout(v.idleT); clearTimeout(v.holdT); clearTimeout(v.chapT); clearInterval(v.pkT);
     v.timers.forEach(clearTimeout);
     v.offs.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } });
     stopVoice(v); stopMic(v);
@@ -1290,15 +1324,15 @@
     place();
   }
   // 立繪：這個表情的圖（沒有就用平常那張）先壓進色調，好了才換上
-  function artImg(s, emo) {
-    var v = V, art = artOf(s.id), url = art[emo] || art.normal || EMO_ZH.map(function (e) { return art[e[0]]; }).filter(Boolean)[0];
+  function artImg(s, emo, direct) {
+    var v = V, art = artOf(s.id), url = direct || art[emo] || art.normal || EMO_ZH.map(function (e) { return art[e[0]]; }).filter(Boolean)[0];
     if (!url) return null;
     if (s.imgs[url]) return s.imgs[url];
     var tk = s.el.querySelector('.tk'); if (!tk) return null;
     var im = document.createElement('img'); im.className = 'vn-art'; im.alt = ''; im.draggable = false;
     tk.insertBefore(im, tk.querySelector('.dim'));
     s.imgs[url] = im;
-    var raw = prefs().raw, pal = v.pal;
+    var raw = prefs().raw || !!direct, pal = v.pal;
     var set = function (u) {
       var p = raw ? Promise.resolve(u) : v.A.bake(u, pal, { tone: pal.dark ? 0.32 : 0.24, rim: pal.dark ? 0.22 : 0.3, shade: pal.dark ? 0.3 : 0.12, side: 'l', alpha: true });
       p.then(function (b) {
@@ -1440,6 +1474,61 @@
     tag.innerHTML = name || t ? '<b>' + esc(name) + '</b>' + esc(t) : '';
     tag.style.left = Math.round(x - fs) + 'px'; tag.style.top = Math.round(y) + 'px'; tag.style.right = 'auto'; tag.style.fontSize = fs + 'px';
   }
+  // 立繪包：這句話要哪套服裝、哪一組表情；把這組的幾張（待機＋張嘴）先載好，其他的用到才載
+  var SIDE_RE = /想|思考|托腮|轉頭|轉過|別過|撇過|側過|看向|望向|若有所思|嗯[…．.]/;
+  function packEmo(s, emo) {
+    var v = V, pk = packOf(s.id), P = window.YWVNPack, art = artOf(s.id); if (!pk || !P) return;
+    var line = v.lines[v.idx], text = line && line.speaker === s.id ? String(line.text || '') : '';
+    var fine = P.detect(text, emo), pick;
+    if (art.fix && pk.urls[art.fix]) pick = { idle: [art.fix], say: [] };
+    else {
+      var cos = art.costume || 'uniform', outfit;
+      var ofs = pk.outfits.filter(function (o) { return !o.special && (o.costume || 'uniform') === cos; });
+      var fronts = ofs.filter(function (o) { return o.pose !== 'side'; }), side = ofs.filter(function (o) { return o.pose === 'side'; })[0];
+      // 正面有兩套時：自動＝換段落（換一則訊息）時偶爾換一套
+      var sid = line ? (line.sid || line.id || line.key) : '';
+      if (art.front && fronts.some(function (o) { return o.id === art.front; })) outfit = art.front;
+      else {
+        if (!s.pkFront || (sid && s.pkSid !== sid && Math.random() < 0.3)) s.pkFront = fronts.length ? fronts[Math.floor(Math.random() * fronts.length)].id : pk.outfits[0].id;
+        outfit = s.pkFront;
+      }
+      s.pkSid = sid;
+      var pose = art.pose || 'auto';
+      if (side && (pose === 'side' || (pose === 'auto' && P.has(pk, side.id, fine) && (/^(worry|shy|okfine)$/.test(fine) || SIDE_RE.test(text))))) outfit = side.id;
+      if (!fronts.length && !side) outfit = (ofs[0] || pk.outfits[0]).id;
+      pick = P.pick(pk, outfit, fine);
+    }
+    s.pk = { idle: pick.idle, say: pick.say, fine: fine, t0: Date.now(), alt: 0 };
+    var urls = pick.idle.concat(pick.say).slice(0, 6).map(function (k) { return pk.urls[k]; }).filter(Boolean);
+    urls.forEach(function (u) { artImg(s, null, u); });
+    pkShow(s, pick.idle[0], false);
+    if (!v.pkT) v.pkT = setInterval(function () { if (V === v) pkTick(v); }, 120);
+  }
+  function pkShow(s, key, snap) {
+    var pk = packOf(s.id), u = pk && pk.urls[key]; if (!u) return;
+    var im = artImg(s, null, u); if (!im) return;
+    s.want = im; s.pkKey = key;
+    s.el.classList.toggle('snap', !!snap);
+    if (im.dataset.ready) showArt(s, im);
+  }
+  // 說話（打字機在跑或語音在播）：張嘴的幾張和閉嘴輪流；不說話：主圖，偶爾換成變體一下（眨眼、小動作）
+  function pkTick(v) {
+    Object.keys(v.sprites).forEach(function (id) {
+      var s = v.sprites[id], k = s.pk; if (!k || s.kind !== 'art') return;
+      var talking = s.el.classList.contains('talk') || !!(v.voice && v.voice.playing && v.voice.line && v.voice.line.speaker === id);
+      var now = Date.now(), want = k.idle[0];
+      if (talking && k.say.length) {
+        k.ph = (k.ph || 0) + 1;
+        var open = k.ph % 3 !== 0;   // 張、張、閉
+        want = open ? k.say[Math.floor(k.ph / 3) % k.say.length] : k.idle[0];
+      } else if (k.idle.length > 1) {
+        if (!k.altAt) k.altAt = now + 3500 + Math.random() * 4500;
+        if (now >= k.altAt) { k.alt = 1 + Math.floor(Math.random() * (k.idle.length - 1)); k.altEnd = now + 700 + Math.random() * 900; k.altAt = now + 4500 + Math.random() * 5000; }
+        if (k.alt && now < k.altEnd) want = k.idle[k.alt];
+      }
+      if (want && want !== s.pkKey) pkShow(s, want, true);
+    });
+  }
   function setEmo(s, emo, quiet) {
     var v = V; if (!v || !s) return;
     emo = emo || 'normal';
@@ -1452,7 +1541,8 @@
       hasVariant = !!want && s.l2dv.expression(want) !== false;
       if (!hasVariant) s.l2dv.expression('');
     } else if (s.kind === 'wl2d') hasVariant = true;   // 模型還在載：表情等它好了再換，不先冒符號
-    if (s.kind === 'art') {
+    if (s.kind === 'art' && packOf(s.id)) { hasVariant = true; packEmo(s, emo); }
+    else if (s.kind === 'art') {
       var art = artOf(s.id);
       hasVariant = !!art[emo];
       var im = artImg(s, emo); s.want = im;
@@ -2077,7 +2167,12 @@
     var k = kindOf(ch), st = k === 'wl2d' ? wlStage(ch) : k === 'l2d' ? ywStage(ch) : null;
     if (st && st.poster) pv = /^(https?:|data:|\/)/.test(st.poster) ? absURL(st.poster) : wlBase() + st.poster;
     else if (k === 'bust') pv = avatarKind(ch).url;
-    return '<div class="vn-cast-who">' + esc(ch.name) + '</div>' + frameHtml(ch, k) +
+    var pkb = packHtml(ch), pko = packOf(ch.id);
+    if (pko) { var fk = pko.sets && artOf(ch.id).fix && pko.urls[artOf(ch.id).fix] ? artOf(ch.id).fix : (pko.sets[(pko.outfits[0] || {}).id] && pko.sets[pko.outfits[0].id].normal ? pko.sets[pko.outfits[0].id].normal.idle[0] : Object.keys(pko.urls)[0]); pv = pko.urls[fk]; }
+    if (pko) return '<div class="vn-cast-who">' + esc(ch.name) + '</div>' + frameHtml(ch, k) + pkb +
+      '<div class="vn-cast-row"><div class="vn-pv" style="background-image:' + esc(th) + '" aria-hidden="true"><img alt="" src="' + esc(pv || '') + '" style="height:' + Math.round(ps.s * 92) + '%;bottom:' + (-ps.y - 2) + '%"></div>' +
+      '<p class="vn-note vn-pk-note">立繪包會依台詞的情緒自動換表情，說話時換成張嘴的版本。想用自己上傳的單張立繪，把上面改成「不用」。</p></div>';
+    return '<div class="vn-cast-who">' + esc(ch.name) + '</div>' + frameHtml(ch, k) + pkb +
       '<div class="vn-cast-row"><div class="vn-pv" style="background-image:' + esc(th) + '" aria-hidden="true">' + (pv ? '<img alt="" data-u="' + esc(pv) + '" style="height:' + Math.round(ps.s * 92) + '%;bottom:' + (-ps.y - 2) + '%">' : '<span class="g">' + esc(((badgeCache[avatarKind(ch).url] || {}).glyph) || Array.from(ch.name || '').slice(-1)[0] || '') + '</span>') + '</div>' +
       '<div class="vn-tiles">' + EMO_ZH.map(function (e) {
         var u = art[e[0]];
@@ -2087,6 +2182,68 @@
       '<button type="button" class="vn-btn q wide" data-p="multi" data-c="' + esc(ch.id) + '">一次選好幾張（依檔名對應表情）</button>' +
       '';
   }
+  // 劇情立繪包：不用／內建／本機匯入（＋匯入 zip、刪除）；綁了包再選服裝、姿勢、正面哪一套、特殊
+  function packHtml(ch) {
+    var P = window.YWVNPack; if (!P) return '';
+    var art = artOf(ch.id), cur = art.pack || '', pk = packOf(ch.id), id = esc(ch.id), nm = esc(ch.name);
+    var seg = function (f, items, val, label) {
+      return '<div class="vn-frm-l">' + label + '</div><div class="vn-seg vn-pk-seg" role="group" aria-label="' + nm + ' ' + label + '">' + items.map(function (x) {
+        return '<button type="button" data-p="pkseg" data-f="' + f + '" data-c="' + id + '" data-v="' + esc(x[0]) + '" aria-pressed="' + (x[0] === val) + '">' + esc(x[1]) + '</button>';
+      }).join('') + '</div>';
+    };
+    var opts = [['', '不用']].concat(P.builtins().map(function (b) { return [b.id, b.name]; })).concat(PK_LOCAL.map(function (b) { return [b.id, b.name + '（本機）']; }));
+    if (cur && !opts.some(function (o) { return o[0] === cur; })) opts.push([cur, /^u:/.test(cur) ? '這台裝置沒有的匯入包' : cur]);
+    var h = '<div class="vn-frm vn-pk">' + seg('pack', opts, cur, '劇情立繪');
+    if (art.packAuto && cur) h += '<p class="vn-note">已依角色名字／人設自動套用「' + esc(pk ? pk.name : cur) + '」，不想用可以改成「不用」。</p>';
+    h += '<div class="vn-pk-act"><button type="button" class="vn-btn q" data-p="pkimp" data-c="' + id + '">匯入我的立繪包（zip）</button>' +
+      (/^u:/.test(cur) ? '<button type="button" class="vn-btn q" data-p="pkdel" data-c="' + id + '" data-v="' + esc(cur) + '">刪除這個匯入包</button>' : '') + '</div>';
+    if (pk) {
+      var cos = (pk.costumes || []).filter(function (c) { return pk.outfits.some(function (o) { return !o.special && (o.costume || 'uniform') === c.id; }); });
+      if (cos.length > 1) h += seg('costume', cos.map(function (c) { return [c.id, c.name]; }), art.costume || 'uniform', '服裝');
+      var ccos = art.costume || 'uniform', fr = pk.outfits.filter(function (o) { return !o.special && (o.costume || 'uniform') === ccos && o.pose !== 'side'; });
+      if (pk.outfits.some(function (o) { return o.pose === 'side' && (o.costume || 'uniform') === ccos; })) h += seg('pose', [['auto', '自動'], ['front', '正面'], ['side', '側身']], art.pose || 'auto', '姿勢');
+      if (fr.length > 1) h += seg('front', [['', '輪流']].concat(fr.map(function (o, i) { return [o.id, '正面 ' + (i + 1)]; })), art.front || '', '正面');
+      var sp = P.specials(pk);
+      if (sp.length) h += '<div class="vn-frm-l">特殊</div><select class="vn-pk-sel" data-pkfix="' + id + '" aria-label="' + nm + ' 特殊立繪（固定不換）"><option value="">不用（跟著情緒換）</option>' +
+        sp.map(function (x) { return '<option value="' + esc(x.id) + '"' + (art.fix === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>';
+      h += '<button type="button" class="vn-btn q wide" data-p="pkall" data-c="' + id + '">預覽全部表情（' + pk.files.length + ' 張）</button>';
+    }
+    return h + '</div>';
+  }
+  // 全部表情：依服裝、分類排好，中文名稱；點一張就固定成那張（再點「跟著情緒」取消）
+  function packAll(ch) {
+    var pk = packOf(ch.id); if (!pk) return;
+    var cats = pk.cats || [], art = artOf(ch.id);
+    var html = '<button type="button" class="vn-btn q wide" data-p="pkpin" data-c="' + esc(ch.id) + '" data-v="">跟著情緒自動換' + (art.fix ? '' : '（目前）') + '</button>' + pk.outfits.map(function (o) {
+      var fs = pk.files.filter(function (f) { return f.outfit === o.id; }); if (!fs.length) return '';
+      return '<h3 class="vn-pk-h">' + esc(o.name) + '</h3>' + cats.map(function (c) {
+        var xs = fs.filter(function (f) { return f.category === c[0]; }); if (!xs.length) return '';
+        return '<div class="vn-frm-l">' + esc(c[1]) + '</div><div class="vn-pk-grid">' + xs.map(function (f) {
+          var key = o.id + '/' + f.key;
+          return '<button type="button" class="vn-pk-cell" data-p="pkpin" data-c="' + esc(ch.id) + '" data-v="' + esc(key) + '" aria-pressed="' + (art.fix === key) + '"><img alt="" loading="lazy" src="' + esc(pk.urls[key]) + '"><span>' + esc(f.name) + '</span></button>';
+        }).join('') + '</div>';
+      }).join('');
+    }).join('');
+    openPanel('全部表情', pk.name, html, function (k, b) {
+      if (k !== 'pkpin') return;
+      var val = b.getAttribute('data-v');
+      saveArt(ch, function (a) { if (val) a.fix = val; else delete a.fix; }, null, true).then(function () { if (V && V.sprites[ch.id]) setEmo(V.sprites[ch.id], V.sprites[ch.id].emo, true); toast(val ? '固定成這張了' : '改回跟著情緒換'); openCast(); });
+    });
+  }
+  function packImport(ch) {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.zip,application/zip'; inp.style.display = 'none';
+    document.body.appendChild(inp);
+    inp.addEventListener('change', function () {
+      var f = inp.files && inp.files[0]; inp.remove(); if (!f) return;
+      toast('匯入中……');
+      loadPackJs().then(function (P) { if (!P) throw new Error('載不到立繪包工具'); return P.importZip(f); }).then(function (pid) {
+        return packLoad(pid).then(function () { return refreshLocal(); }).then(function () { return saveArt(ch, function (a) { a.pack = pid; delete a.packAuto; delete a.fix; }, null, true); });
+      }).then(function () { toast('匯入好了，只存在這台裝置'); afterPack(ch); }).catch(function (er) { toast('沒有匯入成功：' + ((er && er.message) || '')); });
+    });
+    inp.click();
+  }
+  function refreshLocal() { return loadPackJs().then(function (P) { return P ? P.listLocal() : []; }).then(function (l) { PK_LOCAL = l || []; }); }
+  function afterPack(ch) { if (!V) return; if (V.sprites[ch.id]) { makeSprite(ch.id); place(); } else rebuildCast(); openCast(); }
   // 呈現方式、鏡頭（全身／半身／特寫）、遠近、高低、大小；改了舞台上馬上看得到
   function frameHtml(ch, k) {
     var ps = artPos(ch.id), id = esc(ch.id), nm = esc(ch.name), ms = modesOf(ch), h = '<div class="vn-frm">';
@@ -2127,6 +2284,29 @@
     var el = openPanel('角色形象', 'Cast', html, function (k, b) {
       var cid = b.getAttribute('data-c'), ch = v.src.char(cid) || cs.filter(function (c) { return c.id === cid; })[0];
       if (!ch) return;
+      if (k === 'pkseg') {
+        var pf = b.getAttribute('data-f'), pv2 = b.getAttribute('data-v');
+        if (pf === 'pack') {
+          (pv2 ? packLoad(pv2) : Promise.resolve(null)).then(function () {
+            return saveArt(ch, function (a) { a.pack = pv2; delete a.packAuto; delete a.fix; delete a.costume; delete a.pose; delete a.front; }, null, true);
+          }).then(function () { afterPack(ch); });
+          return;
+        }
+        saveArt(ch, function (a) { if (pv2 && pv2 !== 'auto') a[pf] = pv2; else delete a[pf]; if (pf === 'costume') delete a.front; }, null, true).then(function () { var sp = V && V.sprites[ch.id]; if (sp) { sp.pkFront = ''; setEmo(sp, sp.emo, true); } openCast(); });
+        return;
+      }
+      if (k === 'pkimp') { packImport(ch); return; }
+      if (k === 'pkdel') {
+        var del = b.getAttribute('data-v');
+        popMenu([['rm', '刪除這個匯入包（只刪這台裝置的）'], ['no', '先不要']], function (a) {
+          if (a !== 'rm') return;
+          window.YWVNPack.remove(del).then(function () { delete PK[del]; return refreshLocal(); }).then(function () {
+            return saveArt(ch, function (x) { x.pack = ''; delete x.fix; }, null, true);
+          }).then(function () { toast('刪掉了'); afterPack(ch); });
+        }, true);
+        return;
+      }
+      if (k === 'pkall') { packAll(ch); return; }
       if (k === 'fseg') {
         var f = b.getAttribute('data-f'), val = b.getAttribute('data-v');
         if (f === 'm') { setFrame(ch, { m: val, v: null }); if (v.sprites[ch.id]) { makeSprite(ch.id); place(); } openCast(); return; }
@@ -2158,6 +2338,13 @@
       else pickArt(ch, e, b, true);
     }, keep);
     Array.prototype.forEach.call(el.querySelectorAll('img[data-u]'), function (im) { var x = mediaURL(im.getAttribute('data-u'), function (u) { im.src = u; }); if (x) im.src = x; });
+    el.addEventListener('change', function (e) {
+      var t = e.target; if (!t || !t.getAttribute || !t.getAttribute('data-pkfix')) return;
+      var ch = v.src.char(t.getAttribute('data-pkfix')) || cs.filter(function (c) { return c.id === t.getAttribute('data-pkfix'); })[0]; if (!ch) return;
+      var val = t.value;
+      saveArt(ch, function (a) { if (val) a.fix = val; else delete a.fix; }, null, true).then(function () { var sp = V && V.sprites[ch.id]; if (sp) setEmo(sp, sp.emo, true); });
+    });
+    if (!el.dataset.pkl) { el.dataset.pkl = '1'; var n0 = PK_LOCAL.length; refreshLocal().then(function () { if (V === v && v.panel === el && PK_LOCAL.length !== n0) openCast(); }); }
     // 調鏡頭時面板變透明，只留控制項，舞台上的角色看得到；放開手一下子就回來
     var peekT = 0;
     function peek(ms) { clearTimeout(peekT); el.classList.add('peek'); if (ms) peekT = setTimeout(function () { el.classList.remove('peek'); }, ms); }
