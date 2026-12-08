@@ -76,7 +76,8 @@
   }
   function pickIn(sets, emo) {
     var order = [emo].concat(CHAIN[emo] || ['normal']).concat(['normal']), idle = null, say = null;
-    order.forEach(function (e) { var s = sets && sets[e]; if (!s) return; if (!idle && s.idle.length) idle = s.idle; if (!say && s.say.length) say = s.say; });
+    // 張嘴版只用同一組表情的（借別的情緒的嘴型，說話時看起來就像表情在亂跳）；這組沒有張嘴版就不動嘴
+    order.forEach(function (e) { var s = sets && sets[e]; if (!s || idle) return; if (s.idle.length) { idle = s.idle; say = s.say.length ? s.say : null; } });
     return { idle: idle, say: say };
   }
   // 這套服裝、這個情緒要用哪幾張；這套沒有的就借它的 fallback（圍裙→便服、正面二→正面一、側身→正面一）
@@ -88,9 +89,9 @@
       var a = pickIn(pack.sets[o.id], emo);
       // 側身這種表情很少的：只在對得上這個情緒時才用，對不上就整組交給 fallback
       if (o.strict && !(pack.sets[o.id] || {})[emo]) a = { idle: null, say: null };
-      if (!idle && a.idle) { idle = a.idle; if (a.say) say = a.say; }
-      if (idle && say) break;
-      if (idle && !say && a.say) { say = a.say; break; }
+      if (!idle && a.idle) { idle = a.idle; say = a.say; if (say) break; }
+      // 這套沒有張嘴版：fallback 那套有「同一張臉」（檔名相同）的張嘴版才借
+      else if (idle && a.say) { var nm = String(idle[0]).split('/').pop(), m = a.say.filter(function (k) { return k.split('/').pop().replace(/_say_*$/, '') === nm; }); if (m.length) { say = m; break; } }
       o = o.fallback ? outfitOf(pack, o.fallback) : null;
     }
     if (!idle) { var any = Object.keys(pack.urls)[0]; idle = any ? [any] : []; }

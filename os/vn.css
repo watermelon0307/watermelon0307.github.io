@@ -506,7 +506,9 @@ html.vn-on .wos-fit, html.vn-on .wos-fit * { animation-play-state: paused !impor
 .vn .vn-l2dc { position: absolute; inset: 0; z-index: 80; overflow: hidden; }
 
 /* 劇情立繪包（vn-pack.js）：說話的嘴型、待機的小變化要快速切換；換表情維持淡入淡出 */
-.vn-sp.snap .vn-art { transition-duration: .07s; }
+.vn-sp .vn-art.on { z-index: 1; }
+.vn-sp .vn-art.prev { opacity: 1; transition: none; z-index: 0; }
+.vn-sp.snap .vn-art { transition: none; }
 .vn-pk { margin-bottom: 10px; }
 .vn-pk-seg { flex-wrap: wrap; }
 .vn-pk-seg button { min-width: 30%; }

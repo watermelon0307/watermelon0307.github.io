@@ -594,7 +594,7 @@
     opts = opts || {};
     var v = V; if (!v) return;
     V = null;
-    clearTimeout(v.tw.t); clearTimeout(v.waitT); clearTimeout(v.autoT); clearTimeout(v.toastT); clearTimeout(v.idleT); clearTimeout(v.holdT); clearTimeout(v.chapT); clearInterval(v.pkT);
+    clearTimeout(v.tw.t); clearTimeout(v.waitT); clearTimeout(v.autoT); clearTimeout(v.toastT); clearTimeout(v.idleT); clearTimeout(v.holdT); clearTimeout(v.chapT); clearInterval(v.pkT); v.pkT = null;
     v.timers.forEach(clearTimeout);
     v.offs.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } });
     stopVoice(v); stopMic(v);
@@ -868,6 +868,7 @@
   }
 
   function show(i, o) {
+    if (V) pkHush(V);   // 下一則開始：上一則的嘴型先收掉
     var v = V; if (!v) return;
     o = o || {};
     var line = v.lines[i]; if (!line) return;
@@ -988,6 +989,7 @@
     if (tw.cs) for (; tw.i < tw.cs.length; tw.i++) tw.cs[tw.i].classList.add('on');
     tw.done = true;
     Object.keys(v.sprites).forEach(function (k) { v.sprites[k].el.classList.remove('talk'); });
+    pkHush(v, true);
     var line = v.lines[v.idx];
     var lastPage = v.page >= v.pages.length - 1;
     var oc = v.sayEl.querySelector('.vn-caret'); if (oc) oc.remove();
@@ -1274,7 +1276,7 @@
     if (k === 'wl2d' && s.kind === 'wl2d' && s.l2dTok) { setEmo(s, s.emo, true); return s; }
     if (s.kind === 'wl2d') { wlDrop(s); s.el.classList.remove('live', 'still'); }
     if (k !== 'l2d' && s.l2d) l2dDrop(s);
-    s.kind = k; s.imgs = {}; s.ready = false;
+    s.kind = k; s.imgs = {}; s.ready = false; s.pkPick = null; s.pkKey = '';
     s.el.setAttribute('data-k', k);
     var ak = avatarKind(ch), bi = badgeCache[ak.url];
     if (k === 'l2d') {
@@ -1337,8 +1339,12 @@
       var p = raw ? Promise.resolve(u) : v.A.bake(u, pal, { tone: pal.dark ? 0.32 : 0.24, rim: pal.dark ? 0.22 : 0.3, shade: pal.dark ? 0.3 : 0.12, side: 'l', alpha: true });
       p.then(function (b) {
         if (V !== v) return;
+        // 先解碼完才算好：避免換上去那一刻還是空白（閃一下）
         im.onload = function () {
-          im.dataset.ready = '1';
+          var ok = function () { if (V !== v) return; im.dataset.ready = '1'; ready(); };
+          if (im.decode) im.decode().then(ok, ok); else ok();
+        };
+        var ready = function () {
           var ar = im.naturalWidth / Math.max(1, im.naturalHeight);
           if (ar && Math.abs(ar - s.ar) > 0.01 && (url === art.normal || !s.arSet)) { s.ar = clamp(ar, 0.3, 1.4); s.arSet = true; place(); }
           if (s.want === im) showArt(s, im);
@@ -1349,8 +1355,18 @@
     var x = mediaURL(url, set); if (x) set(x);
     return im;
   }
+  // 兩層交叉淡化：舊圖（prev）保持不透明墊在下面，新圖在上面淡入，淡完才收舊圖；snap（嘴型、小動作）直接瞬間換
   function showArt(s, im) {
-    Array.prototype.forEach.call(s.el.querySelectorAll('.vn-art'), function (x) { x.classList.toggle('on', x === im); });
+    var snap = s.el.classList.contains('snap'), old = null;
+    Array.prototype.forEach.call(s.el.querySelectorAll('.vn-art'), function (x) {
+      if (x === im) return;
+      if (x.classList.contains('on') && !snap) old = x;
+      x.classList.remove('on', 'prev');
+    });
+    if (old && !im.classList.contains('on')) old.classList.add('prev');
+    im.classList.remove('prev'); im.classList.add('on');
+    clearTimeout(s.prevT);
+    if (old) s.prevT = setTimeout(function () { if (!old.classList.contains('on')) old.classList.remove('prev'); }, 520);
     if (im.src) s.el.style.setProperty('--art', 'url("' + im.src + '")');
     s.ready = true;
     if (s.el.classList.contains('wait')) { s.el.classList.remove('wait'); }
@@ -1478,7 +1494,10 @@
   var SIDE_RE = /想|思考|托腮|轉頭|轉過|別過|撇過|側過|看向|望向|若有所思|嗯[…．.]/;
   function packEmo(s, emo) {
     var v = V, pk = packOf(s.id), P = window.YWVNPack, art = artOf(s.id); if (!pk || !P) return;
-    var line = v.lines[v.idx], text = line && line.speaker === s.id ? String(line.text || '') : '';
+    var line = v.lines[v.idx], mine = !!(line && line.speaker === s.id), text = mine ? String(line.text || '') : '';
+    // 表情一則訊息只決定一次：同一則（重繪、翻頁、打字中）沿用；不是 TA 的訊息（輪到你、等回覆）就維持上一則的樣子
+    var lk = mine ? String(line.sid || line.id || line.key || line.ts || v.idx) + '|' + emo : '';
+    if (s.pk && s.pkPick && (lk ? s.pkLine === lk : true)) { if (!s.pkKey) pkShow(s, s.pk.idle[0], false); return; }
     var fine = P.detect(text, emo), pick;
     if (art.fix && pk.urls[art.fix]) pick = { idle: [art.fix], say: [] };
     else {
@@ -1489,7 +1508,9 @@
       var sid = line ? (line.sid || line.id || line.key) : '';
       if (art.front && fronts.some(function (o) { return o.id === art.front; })) outfit = art.front;
       else {
-        if (!s.pkFront || (sid && s.pkSid !== sid && Math.random() < 0.3)) s.pkFront = fronts.length ? fronts[Math.floor(Math.random() * fronts.length)].id : pk.outfits[0].id;
+        // 換套只在換段落時、且距離上次換至少 4 則訊息
+        if (sid && s.pkSid !== sid) s.pkN = (s.pkN || 0) + 1;
+        if (!s.pkFront || (sid && s.pkSid !== sid && s.pkN >= 4 && Math.random() < 0.3)) { s.pkFront = fronts.length ? fronts[Math.floor(Math.random() * fronts.length)].id : pk.outfits[0].id; s.pkN = 0; }
         outfit = s.pkFront;
       }
       s.pkSid = sid;
@@ -1498,7 +1519,11 @@
       if (!fronts.length && !side) outfit = (ofs[0] || pk.outfits[0]).id;
       pick = P.pick(pk, outfit, fine);
     }
-    s.pk = { idle: pick.idle, say: pick.say, fine: fine, t0: Date.now(), alt: 0 };
+    // 嘴型只配主圖那一張：主圖 xxx 配 xxx_say；沒有對應的才用第一張張嘴版（不在幾張不同臉之間輪替）
+    var main = pick.idle[0] || '', nm0 = main.split('/').pop(), pair = pick.say.filter(function (k) { return k.split('/').pop().replace(/_say_*$/, '') === nm0; });
+    pick = { idle: pick.idle, say: pair.length ? pair.slice(0, 1) : pick.say.slice(0, 1) };
+    s.pkLine = lk; s.pkPick = pick;
+    s.pk = { idle: pick.idle, say: pick.say, fine: fine, t0: Date.now(), alt: 0, altAt: Date.now() + 6000 + Math.random() * 6000 };
     var urls = pick.idle.concat(pick.say).slice(0, 6).map(function (k) { return pk.urls[k]; }).filter(Boolean);
     urls.forEach(function (u) { artImg(s, null, u); });
     pkShow(s, pick.idle[0], false);
@@ -1517,16 +1542,29 @@
       var s = v.sprites[id], k = s.pk; if (!k || s.kind !== 'art') return;
       var talking = s.el.classList.contains('talk') || !!(v.voice && v.voice.playing && v.voice.line && v.voice.line.speaker === id);
       var now = Date.now(), want = k.idle[0];
+      // 保險：單則最長 15 秒，超過就當說完了
+      if (talking) { if (!k.talkAt) k.talkAt = now; if (now - k.talkAt > 15000) talking = false; } else k.talkAt = 0;
       if (talking && k.say.length) {
         k.ph = (k.ph || 0) + 1;
         var open = k.ph % 3 !== 0;   // 張、張、閉
         want = open ? k.say[Math.floor(k.ph / 3) % k.say.length] : k.idle[0];
       } else if (k.idle.length > 1) {
-        if (!k.altAt) k.altAt = now + 3500 + Math.random() * 4500;
-        if (now >= k.altAt) { k.alt = 1 + Math.floor(Math.random() * (k.idle.length - 1)); k.altEnd = now + 700 + Math.random() * 900; k.altAt = now + 4500 + Math.random() * 5000; }
+        // 待機小變化（眨眼、同表情的 _ 變體）：6～12 秒一次，只在這組表情自己的幾張裡換
+        if (!k.altAt) k.altAt = now + 6000 + Math.random() * 6000;
+        if (now >= k.altAt) { k.alt = 1 + Math.floor(Math.random() * (k.idle.length - 1)); k.altEnd = now + 500 + Math.random() * 500; k.altAt = now + 6000 + Math.random() * 6000; }
         if (k.alt && now < k.altEnd) want = k.idle[k.alt];
       }
       if (want && want !== s.pkKey) pkShow(s, want, true);
+    });
+  }
+  // 說完了（打字完成且語音結束／被打斷、換下一則、退出）：嘴型輪替歸零，換回閉嘴的主圖，暫時不做待機小變化
+  function pkHush(v, keepVoice) {
+    v = v || V; if (!v || v !== V) return;   // 已退出劇情模式：計時器已停，不再動畫面
+    Object.keys(v.sprites).forEach(function (id) {
+      var s = v.sprites[id], k = s.pk; if (!k || s.kind !== 'art') return;
+      if (keepVoice && v.voice && v.voice.playing && v.voice.line && v.voice.line.speaker === id) return;
+      k.ph = 0; k.talkAt = 0; k.alt = 0; k.altAt = Date.now() + 6000 + Math.random() * 6000;
+      if (k.idle[0] && s.pkKey !== k.idle[0]) pkShow(s, k.idle[0], true);
     });
   }
   function setEmo(s, emo, quiet) {
@@ -1806,7 +1844,8 @@
   }
   function stopVoice(v) {
     v = v || V; if (!v || !v.voice) return;
-    var h = v.voice; v.voice = null;
+    var h = v.voice; v.voice = null; h.playing = false;
+    if (v.tw.done) pkHush(v);
     try { if (h.h && h.h.stop) h.h.stop(); } catch (e) { /* 略過 */ }
     if (h.mouth) { try { h.mouth.stop(); } catch (e) { /* 略過 */ } }
     try { if (h.sys && window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* 略過 */ }
@@ -1833,7 +1872,7 @@
     var h = v.voice = { line: line, playing: true, h: null, sys: false };
     var b = v.q('.vn-media[data-a="voice"]'); if (b) b.setAttribute('aria-pressed', 'true');
     if (v.amb) v.amb.duck(true);
-    var end = function () { if (V !== v || v.voice !== h) return; h.playing = false; v.voice = null; var bb = v.q('.vn-media[data-a="voice"]'); if (bb) bb.setAttribute('aria-pressed', 'false'); if (v.amb) v.amb.duck(false); };
+    var end = function () { if (V !== v || v.voice !== h) return; h.playing = false; v.voice = null; if (v.tw.done) pkHush(v); var bb = v.q('.vn-media[data-a="voice"]'); if (bb) bb.setAttribute('aria-pressed', 'false'); if (v.amb) v.amb.duck(false); };
     var T = topWin();
     var browser = function (vo) {
       var S = window.speechSynthesis;
@@ -2227,7 +2266,7 @@
     openPanel('全部表情', pk.name, html, function (k, b) {
       if (k !== 'pkpin') return;
       var val = b.getAttribute('data-v');
-      saveArt(ch, function (a) { if (val) a.fix = val; else delete a.fix; }, null, true).then(function () { if (V && V.sprites[ch.id]) setEmo(V.sprites[ch.id], V.sprites[ch.id].emo, true); toast(val ? '固定成這張了' : '改回跟著情緒換'); openCast(); });
+      saveArt(ch, function (a) { if (val) a.fix = val; else delete a.fix; }, null, true).then(function () { if (V && V.sprites[ch.id]) { V.sprites[ch.id].pkPick = null; setEmo(V.sprites[ch.id], V.sprites[ch.id].emo, true); } toast(val ? '固定成這張了' : '改回跟著情緒換'); openCast(); });
     });
   }
   function packImport(ch) {
@@ -2292,7 +2331,7 @@
           }).then(function () { afterPack(ch); });
           return;
         }
-        saveArt(ch, function (a) { if (pv2 && pv2 !== 'auto') a[pf] = pv2; else delete a[pf]; if (pf === 'costume') delete a.front; }, null, true).then(function () { var sp = V && V.sprites[ch.id]; if (sp) { sp.pkFront = ''; setEmo(sp, sp.emo, true); } openCast(); });
+        saveArt(ch, function (a) { if (pv2 && pv2 !== 'auto') a[pf] = pv2; else delete a[pf]; if (pf === 'costume') delete a.front; }, null, true).then(function () { var sp = V && V.sprites[ch.id]; if (sp) { sp.pkFront = ''; sp.pkPick = null; setEmo(sp, sp.emo, true); } openCast(); });
         return;
       }
       if (k === 'pkimp') { packImport(ch); return; }
@@ -2342,7 +2381,7 @@
       var t = e.target; if (!t || !t.getAttribute || !t.getAttribute('data-pkfix')) return;
       var ch = v.src.char(t.getAttribute('data-pkfix')) || cs.filter(function (c) { return c.id === t.getAttribute('data-pkfix'); })[0]; if (!ch) return;
       var val = t.value;
-      saveArt(ch, function (a) { if (val) a.fix = val; else delete a.fix; }, null, true).then(function () { var sp = V && V.sprites[ch.id]; if (sp) setEmo(sp, sp.emo, true); });
+      saveArt(ch, function (a) { if (val) a.fix = val; else delete a.fix; }, null, true).then(function () { var sp = V && V.sprites[ch.id]; if (sp) { sp.pkPick = null; setEmo(sp, sp.emo, true); } });
     });
     if (!el.dataset.pkl) { el.dataset.pkl = '1'; var n0 = PK_LOCAL.length; refreshLocal().then(function () { if (V === v && v.panel === el && PK_LOCAL.length !== n0) openCast(); }); }
     // 調鏡頭時面板變透明，只留控制項，舞台上的角色看得到；放開手一下子就回來
