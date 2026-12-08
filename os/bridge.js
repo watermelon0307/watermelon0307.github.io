@@ -295,11 +295,11 @@
 
   // ---------- 小提示 ----------
   var toastEl = null, toastT = 0;
-  function toast(msg) {
+  function toast(msg, ms) {
     if (!document.body) return;
     if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'wos-toast'; toastEl.setAttribute('role', 'status'); document.body.appendChild(toastEl); }
     toastEl.textContent = msg; toastEl.classList.add('on');
-    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, 2600);
+    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, ms > 0 ? ms : 2600);
   }
 
   // ---------- 開場主題風格：手機跟著開場主題時（warmth.dream.ui 不是 off），在 <html> 標上 wos-dskin 與這個主題的顏色變數；

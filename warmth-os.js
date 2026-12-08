@@ -1392,6 +1392,7 @@
 
     let h = null;
     bar.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse") e.preventDefault();   // 觸控：Home 條不要搶走焦點（點穿下去的輸入框才叫得出鍵盤）
       if (busy || w !== topW()) return;
       h = { id: e.pointerId, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false };
       try { bar.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
@@ -1404,9 +1405,40 @@
       if (!h.on) { if (dy < 6) return; h.on = liftStart(w); if (!h.on) { h = null; return; } }
       liftMove(dy);
     });
-    bar.addEventListener("pointerup", (e) => { if (!h || e.pointerId !== h.id) return; const s = h; h = null; if (s.on) liftEnd(Math.max(0, s.y0 - e.clientY), s.v); else home(); });
+    bar.addEventListener("pointerup", (e) => {
+      if (!h || e.pointerId !== h.id) return;
+      const s = h; h = null;
+      if (s.on) { liftEnd(Math.max(0, s.y0 - e.clientY), s.v); return; }
+      // 手指點一下（沒往上推）：Home 條蓋在畫面最底下，常常剛好壓在輸入框、送出鍵上——
+      // 以前點一下就回主畫面，在聊天點輸入框準備打字會整個退回桌面。現在觸控的點一下交給底下的東西，往上推才回主畫面；滑鼠點照舊
+      if (e.pointerType === "mouse") home(); else tapThrough(w, e.clientX, e.clientY);
+    });
     bar.addEventListener("pointercancel", (e) => { if (!h || e.pointerId !== h.id) return; const s = h; h = null; if (s.on) liftEnd(0, 0); });
     bar.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); home(); } });
+  }
+  // 把一次點擊交給視窗裡、這個位置底下的東西（輸入框就聚焦叫出鍵盤，其他就當作點了它）
+  function tapThrough(w, cx, cy) {
+    try {
+      let f = w.frame, x = cx, y = cy;
+      for (let n = 0; n < 3 && f; n++) {
+        const r = f.getBoundingClientRect(), d = f.contentDocument;
+        if (!d || !r.width || !r.height) return;
+        x = (x - r.left - (f.clientLeft || 0)) * ((f.clientWidth || r.width) / r.width);
+        y = (y - r.top - (f.clientTop || 0)) * ((f.clientHeight || r.height) / r.height);
+        const el = d.elementFromPoint(x, y);
+        if (!el) return;
+        if (el.tagName === "IFRAME") { f = el; continue; }
+        const field = el.closest("input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]):not([type=range]),textarea,[contenteditable=\"\"],[contenteditable=true]");
+        // 點在輸入框正下方一點點（Home 條的高度內）：也當作點輸入框
+        const near = field || Array.from(d.querySelectorAll("input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]),textarea,[contenteditable=\"\"],[contenteditable=true]")).filter((q) => {
+          const b = q.getBoundingClientRect(); return b.width && b.height && x >= b.left - 6 && x <= b.right + 6 && y >= b.top && y <= b.bottom + 34;
+        })[0];
+        if (near) { near.focus(); try { near.click(); } catch { /* 略過 */ } return; }
+        const hit = el.closest("button,a,label,[role=button],[onclick],[data-t],[data-act]") || el;
+        if (typeof hit.click === "function") hit.click(); else hit.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+        return;
+      }
+    } catch { /* 略過 */ }
   }
   function dragStart(w) {
     const i = wins.indexOf(w), below = wins[i - 1];

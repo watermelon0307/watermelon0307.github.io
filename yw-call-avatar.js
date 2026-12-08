@@ -38,7 +38,16 @@
     if ($("style[data-yca]")) return;
     const st = document.createElement("style"); st.dataset.yca = "1";
     st.textContent = ".call>.yca-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:1;background:transparent;color-scheme:normal}" +
-      ".call.yca-in .top,.call.yca-in .subs{pointer-events:none}";
+      ".call.yca-in .top,.call.yca-in .subs{pointer-events:none}" +
+      // 表情按鍵：右側一顆小鈕，點開是這個模型自己的表情（形象頁取的名字）
+      ".call>.yca-ex{position:absolute!important;z-index:7;right:12px;left:auto;bottom:auto;top:30%;margin:0;width:auto;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}" +
+      ".yca-ex>*{pointer-events:auto}" +
+      ".yca-exb{height:36px;padding:0 13px;border:0;border-radius:18px;font:600 12.5px/1 -apple-system,BlinkMacSystemFont,'PingFang TC','Noto Sans TC',sans-serif;color:#F4F6FB;background:rgba(12,14,24,.42);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}" +
+      ".yca-exb[aria-expanded=true]{color:#3A1426;background:#FFD3E2}" +
+      ".yca-ext{display:flex;flex-direction:column;gap:6px;max-height:min(46vh,340px);overflow-y:auto;padding:2px;scrollbar-width:none;opacity:0;transform:translateX(8px);transition:opacity .2s,transform .25s;pointer-events:none}" +
+      ".yca-ext.on{opacity:1;transform:none;pointer-events:auto}.yca-ext::-webkit-scrollbar{display:none}" +
+      ".yca-ext button{flex:none;height:32px;padding:0 12px;border:0;border-radius:16px;font:500 12.5px/1 -apple-system,BlinkMacSystemFont,'PingFang TC','Noto Sans TC',sans-serif;color:#F4F6FB;background:rgba(12,14,24,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);text-align:right;white-space:nowrap}" +
+      ".yca-ext button[aria-pressed=true]{color:#3A1426;background:#FFD3E2}";
     document.head.appendChild(st);
   })();
 
@@ -81,6 +90,33 @@
     requestAnimationFrame(() => requestAnimationFrame(() => { if (S.call === call) call.classList.add("ycl-in", "ycl-live", "yca-in"); }));
     try { S.stage.emotion("neutral"); } catch { /* 略過 */ }
     S.phase = ""; S.lastLine = ""; loop();
+    exTray();
+  }
+  // 通話中換表情：模型有表情檔才出現
+  function exTray() {
+    const call = S.call, st = S.stage; if (!call || !st) return;
+    let names = [];
+    try { names = (st.info && st.info.expressions) || []; } catch { names = []; }
+    if (S.ex) { S.ex.remove(); S.ex = null; }
+    if (!names.length) return;
+    const b = bindOf(S.charId) || {}, lab = b.label || {};
+    const box = document.createElement("div"); box.className = "yca-ex";
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "yca-exb"; btn.textContent = "表情"; btn.setAttribute("aria-expanded", "false"); btn.setAttribute("aria-label", "換表情");
+    const tray = document.createElement("div"); tray.className = "yca-ext"; tray.setAttribute("role", "group"); tray.setAttribute("aria-label", "表情");
+    let cur = "";
+    const paint = () => { tray.innerHTML = ""; [""].concat(names).forEach((n) => { const x = document.createElement("button"); x.type = "button"; x.textContent = n ? (lab[n] || n) : "平常"; x.dataset.n = n; x.setAttribute("aria-pressed", String(cur === n)); tray.appendChild(x); }); };
+    paint();
+    btn.addEventListener("click", (e) => { e.stopPropagation(); const on = !tray.classList.contains("on"); tray.classList.toggle("on", on); btn.setAttribute("aria-expanded", String(on)); });
+    tray.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const x = e.target.closest("button[data-n]"); if (!x || !S.stage) return;
+      try { cur = S.stage.expression(x.dataset.n) || ""; } catch { cur = ""; }
+      tray.querySelectorAll("button").forEach((y) => y.setAttribute("aria-pressed", String(y.dataset.n === cur)));
+    });
+    ["pointerdown", "touchstart"].forEach((ev) => box.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
+    box.append(btn, tray);
+    call.appendChild(box);
+    S.ex = box;
   }
   function fail(msg) {
     const id = S.id;
@@ -101,6 +137,7 @@
     S.gen++;
     cancelAnimationFrame(S.raf); S.raf = 0; clearTimeout(S.idleT);
     const call = S.call, host = S.host, stage = S.stage, ch = S.chip;
+    if (S.ex) { S.ex.remove(); S.ex = null; }
     Object.assign(S, { call: null, id: "", charId: "", host: null, frame: null, stage: null, chip: null, speaking: false, talking: false, phase: "", lastLine: "" });
     if (ch) ch.remove();
     if (call) call.classList.remove("ycl-in", "ycl-live", "yca-in");
@@ -173,7 +210,7 @@
         const b = bindOf(charId), prev = S.cfgSig ? JSON.parse(S.cfgSig) : null;
         S.cfgSig = sig;
         if (!prev || prev.model !== b.model) { stop(true); start($(".call"), id, charId); }
-        else if (S.stage) { try { S.stage.config(Object.assign({}, b, { bgRev: Date.now() })); } catch { /* 略過 */ } }
+        else if (S.stage) { try { S.stage.config(Object.assign({}, b, { bgRev: Date.now() })); } catch { /* 略過 */ } if (JSON.stringify(prev.label || {}) !== JSON.stringify(b.label || {})) exTray(); }
       }
       return;
     }

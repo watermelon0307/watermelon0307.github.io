@@ -84,7 +84,8 @@
       try {
         var s = inst.state, who = s.who, list = thread(who), chNow = chOf(who), nlNow = nlOf(chNow), hideSubs = subsHidden(chNow), waitUntil = 0;
         var chR = chOf(who);
-        v.rel = { has: !!chR, blkN: chR && chR.data && chR.data.blocked ? '解除拉黑' : '拉黑',
+        v.rel = { has: !!chR, blkN: chR && chR.data && chR.data.blocked ? '解除拉黑' : '拉黑', unfN: chR && chR.data && chR.data.rel && chR.data.rel.unfriend ? '加回好友' : '刪除好友',
+          unf: function () { try { inst.setState({ prof: false }); } catch (er) { /* 略過 */ } inst.__unfriendChar(who); },
           blk: function () { var c = chOf(who); if (!c) return; try { inst.setState({ prof: false }); } catch (er) { /* 略過 */ } inst.__blockChar(who, !(c.data && c.data.blocked)); },
           del: function () { try { inst.setState({ prof: false }); } catch (er) { /* 略過 */ } inst.__deleteChar(who); } };
         var runErr = false;   // 這一串（連續的 TA 的訊息）裡有沒有字幕沒出來的
@@ -593,11 +594,12 @@
             '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">取消</button><button type="button" class="xm-btn p" data-xm="save">儲存</button></div>' +
             '<div class="xm-sec">關係<em>' + esc(blockLine(ch)) + '</em></div>' +
             '<div class="xm-row"><button type="button" class="xm-btn" data-xm="rel">關係管理（免打擾、暫停、限制、拉黑…）</button></div>' +
-            '<div class="xm-row xm-danger"><button type="button" class="xm-btn bad" data-xm="delch">刪除角色</button></div>';
+            '<div class="xm-row xm-danger"><button type="button" class="xm-btn" data-xm="unf">' + (relOf(ch).unfriend ? '加回好友' : '刪除好友') + '</button><button type="button" class="xm-btn bad" data-xm="delch">刪除角色</button></div>';
         };
         var el = openSheet(paint(), '聊天設定', function (k, b) {
           if (k === 'set') { var key = b.getAttribute('data-k'), val = b.getAttribute('data-v'); draft[key] = key === 'ctx' ? +val : val; var sel = sheet.querySelector('[data-in="prov"]'); if (sel) draft.prov = sel.value; sheet.querySelector('.xm-card').innerHTML = paint(); return; }
           if (k === 'rel') { closeSheet(); inst.__relSheet(who); return; }
+          if (k === 'unf') { closeSheet(); inst.__unfriendChar(who); return; }
           if (k === 'blk') { closeSheet(); inst.__blockChar(who, !d.blocked); return; }
           if (k === 'delch') { closeSheet(); inst.__deleteChar(who); return; }
           if (k !== 'save') return;
@@ -659,6 +661,14 @@
     function tg(k, label, sub, on) { return '<button type="button" class="xm-tg" role="switch" aria-checked="' + !!on + '" data-xm="tg" data-k="' + k + '"><span><b>' + esc(label) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><i aria-hidden="true"></i></button>'; }
     function relPost(ch, body) { return api('/api/characters/' + encodeURIComponent(ch.id) + '/rel', { body: body }); }
     function merge(who, ch, r) { if (r && r.rel !== undefined) { ch.data = Object.assign({}, ch.data, { rel: r.rel && Object.keys(r.rel).length ? r.rel : undefined }); } paintBlock(); try { inst.setState({}); } catch (e) { /* 略過 */ } var L = live(); if (L && L.reload) L.reload(); }
+    // 刪除好友／加回好友（資料卡、聊天設定、關係管理都用這一個）
+    inst.__unfriendChar = function (who) {
+      var c = chOf(who); if (!c) { flash('這段聊天還沒有接上'); return; }
+      if (relOf(c).unfriend) { relPost(c, { unfriend: false }).then(function (res) { merge(who, c, res); flash('把 ' + c.name + ' 加回好友了'); }, function (e) { flash('沒有成功：' + e.message); }); return; }
+      confirmSheet('刪除好友：' + c.name + '？', 'TA 不會再來找你、不會回你的訊息，消息列表裡也看不到 TA；聊天紀錄和記憶都留著。想再聊天，到「設定 → 黑名單管理」或 TA 的資料卡按「加回好友」。', '刪除好友', true, function () {
+        relPost(c, { unfriend: true }).then(function (res) { merge(who, c, res); flash('已刪除好友'); try { inst.setState({ view: 'inbox', prof: false }); } catch (e) { /* 略過 */ } }, function (e) { flash('沒有成功：' + e.message); });
+      });
+    };
     inst.__relSheet = function (who) {
       var ch = chOf(who); if (!ch) { flash('這段聊天還沒有接上'); return; }
       var pick = '24h', auto = true;
@@ -694,7 +704,7 @@
         }
         if (k === 'pause') { relPost(c, { pause: { duration: pick, autoResume: auto } }).then(function (res) { merge(who, c, res); flash('已暫停和 ' + c.name + ' 的互動'); redraw(); }, function (e) { flash('沒有成功：' + e.message); }); return; }
         if (k === 'resume') { relPost(c, { resume: true }).then(function (res) { merge(who, c, res); flash('恢復互動了'); redraw(); }, function (e) { flash('沒有成功：' + e.message); }); return; }
-        if (k === 'unfriend') { closeSheet(); confirmSheet('刪除好友：' + c.name + '？', 'TA 不會再來找你，列表裡也看不到 TA；聊天紀錄和記憶留著。之後到「設定 → 黑名單管理」可以重新加回。', '刪除好友', true, function () { relPost(c, { unfriend: true }).then(function (res) { merge(who, c, res); flash('已刪除好友'); try { inst.setState({ view: 'inbox', prof: false }); } catch (e) { /* 略過 */ } }, function (e) { flash('沒有成功：' + e.message); }); }); return; }
+        if (k === 'unfriend') { closeSheet(); inst.__unfriendChar(who); return; }
         if (k === 'blk') { closeSheet(); inst.__blockChar(who, !(c.data && c.data.blocked)); return; }
         if (k === 'reset') { closeSheet(); resetSheet(who); return; }
         if (k === 'wipe') { closeSheet(); wipeSheet(who); return; }

@@ -10,7 +10,18 @@
   var fZip = document.getElementById('avf-zip'), fDir = document.getElementById('avf-dir'), fVrm = document.getElementById('avf-vrm'), fBg = document.getElementById('avf-bg');
   if (!root || !A) return;
 
-  var S = { chars: [], loaded: false, err: '', cid: '', tab: 'builtin', models: [], usage: null, builtin: null, pv: null, stage: null, stageState: '', emo: 'neutral', busy: false };
+  var S = { chars: [], loaded: false, err: '', cid: '', tab: 'builtin', models: [], usage: null, builtin: null, pv: null, stage: null, stageState: '', emo: 'neutral', busy: false,
+    info: null, pvTab: 'emo', curExp: '', pq: '', partQ: '' };
+  // 整體色調的預設組合
+  var TONES = [['orig', '原色', { hue: 0, sat: 1, bri: 1 }, 'linear-gradient(135deg,#f6d7c8,#c9a6d8)'], ['warm', '暖陽', { hue: -12, sat: 1.12, bri: 1.04 }, 'linear-gradient(135deg,#ffd29a,#e08a6a)'],
+    ['cool', '冷調', { hue: 24, sat: 0.92, bri: 1 }, 'linear-gradient(135deg,#bfe3ff,#7c9de0)'], ['pink', '粉嫩', { hue: -28, sat: 1.18, bri: 1.06 }, 'linear-gradient(135deg,#ffd0e4,#f08cb8)'],
+    ['night', '夜晚', { hue: 12, sat: 0.8, bri: 0.82 }, 'linear-gradient(135deg,#5b6aa8,#1d2347)'], ['mono', '黑白', { hue: 0, sat: 0, bri: 1 }, 'linear-gradient(135deg,#eee,#555)'],
+    ['vivid', '鮮豔', { hue: 0, sat: 1.5, bri: 1.02 }, 'linear-gradient(135deg,#ff6b8a,#5fd3ff)']];
+  // 部位：名字猜得到的先列成快捷鍵
+  var PARTS_GUESS = [['hair', '頭髮', /hair|髮|发|頭髮|头发|前髪|後髪|后发|前发|髪/i, '#E8A0BF'], ['eye', '眼睛', /eye(?!brow|lash|lid)|眼球|瞳|眼珠|虹彩|目(?!.?[眉蓋])/i, '#7FB3FF'],
+    ['cloth', '衣服', /cloth|shirt|dress|coat|skirt|衣|服|裙|外套|上衣|制服/i, '#9FD6B8'], ['acc', '飾品', /acc|ribbon|bow|hat|飾|饰|蝴蝶結|帽|髮飾|头饰|頭飾/i, '#FFD27F'],
+    ['skin', '皮膚', /skin|face(?!.?shadow)|膚|肤|臉|脸|顔|身体|身體/i, '#FFD9C7']];
+  var TOUCH_EMO = [['f:happy', '開心'], ['f:shy', '害羞'], ['f:surprised', '驚訝'], ['f:angry', '生氣'], ['f:sad', '難過'], ['f:think', '思考']];
   var EMOS = [['neutral', '平常'], ['happy', '開心'], ['angry', '生氣'], ['sad', '難過'], ['surprised', '驚訝'], ['shy', '害羞'], ['relaxed', '放鬆'], ['think', '思考']];
   var BGS = [['none', '通話原本的', 'linear-gradient(135deg,#4a3f52,#1d2233)'], ['warm', '暖光', 'linear-gradient(135deg,#6b4a3c,#2a1d19)'], ['night', '夜空', 'linear-gradient(135deg,#2d3c78,#0b1024)'], ['pink', '粉霧', 'linear-gradient(135deg,#f3d6e2,#c9a9c8)'], ['mint', '薄荷', 'linear-gradient(135deg,#d3ede4,#9fc6bc)'], ['room', '房間', 'linear-gradient(180deg,#e9dccb 60%,#4a3428 60%)'], ['black', '黑', '#000']];
   var SAMPLES = ['欸，你來啦！今天過得怎麼樣？我一直在等你喔。', '哼，你又這麼晚才打來……算了，看到你就好。', '真的嗎？好厲害！你要再多說一點給我聽！', '嗯……讓我想想看，這個問題有點難耶。'];
@@ -32,7 +43,14 @@
     var n = c && c.name ? String(c.name).charAt(0) : '？';
     return '<span class="av-face">' + (c && c.avatar ? '<img src="' + esc(c.avatar) + '" alt="">' : esc(n)) + '</span>';
   }
-  function curBind() { return S.cid ? A.binding(S.cid) : null; }
+  var pend = null, pendT = 0;   // 拉桿拉動中的設定：先套到預覽，停一下才存（不要每一格都寫 localStorage）
+  function curBind() { var b = S.cid ? A.binding(S.cid) : null; return b && pend ? Object.assign(b, pend) : b; }
+  function live(p) {
+    if (S.stage) S.stage.config(p);
+    pend = Object.assign(pend || {}, p);
+    clearTimeout(pendT); pendT = setTimeout(flush, 260);
+  }
+  function flush() { clearTimeout(pendT); if (pend && S.cid) A.update(S.cid, pend); pend = null; }
   function modelName(id) { var m = S.models.filter(function (x) { return x.id === id; })[0]; return m ? m.name : ''; }
 
   // ---------- 資料 ----------
@@ -135,17 +153,7 @@
       '<button type="button" class="av-chip" data-t="bgImg" aria-pressed="' + (b.bg === 'image') + '">' + svg(IC.img) + (b.bg === 'image' ? '換一張圖' : '自己的圖片') + '</button>' +
       (b.bg === 'image' ? '<button type="button" class="av-chip" data-t="bgClear">拿掉圖片</button>' : '') + '</div>' +
       '<p class="av-note">「通話原本的」是 TA 頭像糊開的底色。</p></section>';
-    if (b.kind === 'live2d' && m) {
-      var ex = (m.info && m.info.expressions) || [];
-      h += '<section class="av-sec"><div class="av-h"><b>表情對應</b><span>聊天的情緒 → 模型的表情</span></div><div class="av-panel">';
-      if (!ex.length) h += '<p class="av-note" style="margin:0">這個模型沒有表情檔（.exp3.json），會改用眉毛、嘴角、臉紅這些常見參數做出情緒（有的模型參數名不同就不會動）。</p>';
-      else h += EMOS.slice(1).map(function (e) {
-        var cur = (b.map || {})[e[0]] || '';
-        return '<div class="av-row"><label for="avmap-' + e[0] + '">' + e[1] + '</label><select id="avmap-' + e[0] + '" data-t="map" data-k="' + e[0] + '"><option value="">（不換表情檔，用參數）</option>' +
-          ex.map(function (n) { return '<option value="' + esc(n) + '"' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></div>';
-      }).join('');
-      h += '</div><p class="av-note">在預覽下面點情緒，就能看到換上去的樣子。</p></section>';
-    }
+    if (b.kind === 'live2d' && m) h += '<div id="avl2d">' + l2dHtml(b, m) + '</div>';
     if (m && ((m.warn && m.warn.length) || (m.kind === 'vrm' && m.info))) {
       h += '<section class="av-sec"><div class="av-h"><b>這個模型</b></div><div class="av-panel">';
       if (m.kind === 'vrm' && m.info) {
@@ -157,6 +165,137 @@
     }
     return h;
   }
+  // ---------- Live2D：表情、顏色、點她的反應、參數（預覽載好、讀到模型資訊之後才畫完整） ----------
+  function renderL2D() {
+    var box = document.getElementById('avl2d'), b = curBind(); if (!box || !b || b.kind !== 'live2d') return;
+    var m = S.models.filter(function (x) { return x.id === b.model; })[0]; if (!m) return;
+    var y = view.scrollTop; box.innerHTML = l2dHtml(b, m); view.scrollTop = y;
+  }
+  function partName(p) { return p.name || p.id; }
+  function guessParts() {
+    var inf = S.info; if (!inf || !inf.parts) return [];
+    return PARTS_GUESS.map(function (g) {
+      // 名字對得上的部件裡，最上層那幾個（前髮、後髮常常是兄弟）一起改
+      var hits = inf.parts.filter(function (p) { return g[2].test(p.name || '') || g[2].test(p.id); });
+      if (!hits.length) return null;
+      var top = Math.min.apply(null, hits.map(function (p) { return p.depth; }));
+      var ids = hits.filter(function (p) { return p.depth === top; }).slice(0, 8).map(function (p) { return p.id; });
+      return { key: g[0], label: g[1], id: ids.join(','), ids: ids, def: g[3] };
+    }).filter(Boolean);
+  }
+  function l2dHtml(b, m) {
+    var inf = S.info, ex = inf ? inf.expressions : ((m.info && m.info.expressions) || []), h = '';
+    var wait = !inf ? '<p class="av-note" style="margin:0">預覽載好之後，這裡會列出這個模型的部件和參數。</p>' : '';
+    // 表情
+    h += '<section class="av-sec"><div class="av-h"><b>表情</b><span>' + (ex.length ? '偵測到 ' + ex.length + ' 個表情檔' : '這個模型沒有表情檔') + '</span></div><div class="av-panel">';
+    if (!ex.length) h += '<p class="av-note" style="margin:0">沒有表情檔（.exp3.json）：會改用眉毛、嘴角、臉紅這些常見參數做出情緒（有的模型參數名不同就不會動）。</p>';
+    else {
+      h += '<div class="av-chips av-exps">' + ex.map(function (n) { return '<button type="button" class="av-chip" data-t="expTry" data-k="' + esc(n) + '" aria-pressed="' + (S.curExp === n) + '">' + esc(expLabel(b, n)) + '</button>'; }).join('') + '</div>' +
+        '<p class="av-note">點一下在預覽試看，再點一次回到平常。</p>' +
+        '<div class="av-row" style="margin-top:6px"><label for="avbase">平常就帶著</label><select id="avbase" data-t="baseExp"><option value="">（不帶表情）</option>' + ex.map(function (n) { return '<option value="' + esc(n) + '"' + (b.baseExp === n ? ' selected' : '') + '>' + esc(expLabel(b, n)) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="av-sub">聊天的情緒 → 換成哪個表情</div>' +
+        EMOS.slice(1).map(function (e) {
+          var cur = (b.map || {})[e[0]] || '';
+          return '<div class="av-row"><label for="avmap-' + e[0] + '">' + e[1] + '</label><select id="avmap-' + e[0] + '" data-t="map" data-k="' + e[0] + '"><option value="">（不換表情檔，用參數）</option>' +
+            ex.map(function (n) { return '<option value="' + esc(n) + '"' + (n === cur ? ' selected' : '') + '>' + esc(expLabel(b, n)) + '</option>'; }).join('') + '</select></div>';
+        }).join('') +
+        '<button type="button" class="av-ghost" data-t="labels" style="margin-top:10px;height:40px">幫表情取名字</button>';
+    }
+    h += '</div></section>';
+    // 顏色
+    var t = b.tone || {}, parts = b.parts || {}, hide = b.hide || {}, pids = Object.keys(parts), hids = Object.keys(hide).filter(function (k) { return hide[k]; });
+    var pById = {}; if (inf) inf.parts.forEach(function (p) { pById[p.id] = p; });
+    h += '<section class="av-sec"><div class="av-h"><b>顏色</b><span>只改這位角色的，模型本身不動</span></div><div class="av-panel">' +
+      '<div class="av-chips">' + TONES.map(function (x) { var on = Math.abs((+t.hue || 0) - x[2].hue) < 1 && Math.abs((t.sat == null ? 1 : +t.sat) - x[2].sat) < 0.02 && Math.abs((t.bri == null ? 1 : +t.bri) - x[2].bri) < 0.02; return '<button type="button" class="av-chip" data-t="tonePre" data-k="' + x[0] + '" aria-pressed="' + on + '"><i style="background:' + x[3] + '"></i>' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div style="margin-top:8px">' + rngT('hue', '色相', +t.hue || 0, -180, 180, 1) + rngT('sat', '飽和', t.sat == null ? 1 : +t.sat, 0, 2, 0.01) + rngT('bri', '亮度', t.bri == null ? 1 : +t.bri, 0.5, 1.5, 0.01) + '</div>' +
+      '<div class="av-sub">部位顏色<em>例如只換髮色、眼睛、衣服</em></div>';
+    if (wait) h += wait;
+    else {
+      var gs = guessParts().filter(function (g) { return !g.ids.some(function (x) { return parts[x]; }); });
+      if (gs.length) h += '<div class="av-chips">' + gs.map(function (g) { return '<button type="button" class="av-chip" data-t="paddq" data-id="' + esc(g.id) + '" data-c="' + g.def + '">＋' + g.label + '</button>'; }).join('') + '</div>';
+      h += pids.length ? '<div class="av-parts">' + pids.map(function (id) {
+        var o = parts[id] || {}, p = pById[id], k = o.k == null ? 0.85 : +o.k;
+        return '<div class="av-part"><label class="av-sw" style="background:' + esc(o.c || '#ffffff') + '"><input type="color" data-t="pcol" data-id="' + esc(id) + '" value="' + esc(o.c || '#ffffff') + '" aria-label="' + esc(p ? partName(p) : id) + '的顏色"></label>' +
+          '<div class="av-part-m"><button type="button" class="av-part-n" data-t="pflash" data-id="' + esc(id) + '">' + esc(p ? partName(p) : id) + '</button>' +
+          '<div class="av-part-c"><input type="range" data-t="pk" data-id="' + esc(id) + '" min="0" max="1" step="0.01" value="' + k + '" aria-label="濃淡"><button type="button" class="av-mini" data-t="pm" data-id="' + esc(id) + '" aria-pressed="' + (o.m === 'paint') + '">' + (o.m === 'paint' ? '覆色' : '染色') + '</button></div></div>' +
+          '<button type="button" class="av-x" data-t="pdel" data-id="' + esc(id) + '" aria-label="拿掉這個部位的顏色">×</button></div>';
+      }).join('') + '</div><p class="av-note">「染色」疊在原本的顏色上（淺色部位效果好）；深色的頭髮、衣服換「覆色」才換得過去。點部位名字會在預覽上閃一下。</p>' : '';
+      h += '<button type="button" class="av-ghost" data-t="partPick" style="margin-top:8px;height:40px">選部位改色、藏起來（' + inf.parts.length + ' 個部件）</button>';
+      if (hids.length) h += '<div class="av-sub">藏起來的部件</div><div class="av-chips">' + hids.map(function (id) { var p = pById[id]; return '<button type="button" class="av-chip" data-t="unhide" data-id="' + esc(id) + '">' + esc(p ? partName(p) : id) + ' ・顯示</button>'; }).join('') + '</div>';
+    }
+    if (pids.length || hids.length || t.hue || (t.sat != null && t.sat != 1) || (t.bri != null && t.bri != 1)) h += '<button type="button" class="av-ghost" data-t="colReset" style="margin-top:8px;height:40px">顏色全部還原</button>';
+    h += '</div></section>';
+    // 點她的反應
+    var tc = b.touch || {}, areas = [['head', '摸頭'], ['body', '戳身體']];
+    if (inf && inf.hitAreas.length) inf.hitAreas.forEach(function (a) { if (!/^(head|body)$/i.test(a.name)) areas.push([a.name, '點「' + a.name + '」']); });
+    var mg = inf ? Object.keys(inf.motions || {}).filter(function (g) { return !/idle/i.test(g); }) : [];
+    h += '<section class="av-sec"><div class="av-h"><b>點 TA 的反應</b><span>預覽、視訊通話裡都能點</span></div><div class="av-panel">' +
+      areas.map(function (a) {
+        var cur = tc[a[0]] || '';
+        var opts = '<option value="">自動</option><option value="none"' + (cur === 'none' ? ' selected' : '') + '>不反應</option>' +
+          '<optgroup label="情緒">' + TOUCH_EMO.map(function (x) { return '<option value="' + x[0] + '"' + (cur === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</optgroup>' +
+          (ex.length ? '<optgroup label="表情">' + ex.map(function (n) { return '<option value="e:' + esc(n) + '"' + (cur === 'e:' + n ? ' selected' : '') + '>' + esc(expLabel(b, n)) + '</option>'; }).join('') + '</optgroup>' : '') +
+          (mg.length ? '<optgroup label="動作">' + mg.map(function (g) { var n = inf.motions[g], o = '<option value="m:' + esc(g) + '"' + (cur === 'm:' + g ? ' selected' : '') + '>' + esc(g) + (n > 1 ? '（隨機）' : '') + '</option>'; for (var i = 0; n > 1 && i < Math.min(n, 8); i++) o += '<option value="m:' + esc(g) + '#' + i + '"' + (cur === 'm:' + g + '#' + i ? ' selected' : '') + '>' + esc(g) + ' ' + (i + 1) + '</option>'; return o; }).join('') + '</optgroup>' : '');
+        return '<div class="av-row"><label for="avtc-' + esc(a[0]) + '">' + esc(a[1]) + '</label><select id="avtc-' + esc(a[0]) + '" data-t="touch" data-k="' + esc(a[0]) + '">' + opts + '</select></div>';
+      }).join('') +
+      '<p class="av-note" style="margin:2px 0 0">「自動」：模型有對應的動作（例如 TapBody）就播，沒有就' + '摸頭害羞、戳身體開心。</p>' +
+      tog('follow', '視線跟著你', '手指按著、滑鼠移過去，TA 會看過來', b.follow !== false) +
+      tog('lock', '固定位置', '拖曳不會移動 TA，改成讓 TA 看著你的手指', !!b.lock) +
+      '</div></section>';
+    // 參數（進階）
+    if (inf && inf.params.length) {
+      var fixed = b.params || {}, nf = Object.keys(fixed).length, q = S.pq.trim().toLowerCase();
+      var list = inf.params.filter(function (p) { return !q || (p.name + ' ' + p.id).toLowerCase().indexOf(q) >= 0; });
+      list.sort(function (a, c) { return (fixed[c.id] != null) - (fixed[a.id] != null); });
+      h += '<section class="av-sec"><details class="av-adv"' + (S.advOpen ? ' open' : '') + ' data-t="adv"><summary><b>參數（進階）</b><span>' + inf.params.length + ' 個' + (nf ? '・固定了 ' + nf + ' 個' : '') + '</span></summary><div class="av-panel">' +
+        '<p class="av-note" style="margin:0 0 8px">拉了就固定在那個值（蓋過待機動作），例如換裝、手勢、髮型的切換參數。按 ↺ 放開。</p>' +
+        '<input type="search" class="av-search" data-t="pq" value="' + esc(S.pq) + '" placeholder="搜尋參數名稱，例如 眼、Angle、衣" aria-label="搜尋參數">' +
+        '<div id="avplist">' + paramRows(list.slice(0, 40), fixed) + '</div>' +
+        (list.length > 40 ? '<p class="av-note">還有 ' + (list.length - 40) + ' 個，用搜尋找。</p>' : '') +
+        (nf ? '<button type="button" class="av-ghost" data-t="paramReset" style="margin-top:8px;height:40px">全部放開</button>' : '') +
+        '</div></details></section>';
+    }
+    return h;
+  }
+  function paramRows(list, fixed) {
+    return list.map(function (p) {
+      var f = fixed[p.id] != null, v = f ? +fixed[p.id] : p.def, st = Math.max(0.001, (p.max - p.min) / 100);
+      return '<div class="av-prm' + (f ? ' on' : '') + '"><div class="av-prm-h"><b>' + esc(p.name || p.id) + '</b>' + (p.name ? '<small>' + esc(p.id) + '</small>' : '') + '<output>' + (+v).toFixed(2) + '</output>' +
+        (f ? '<button type="button" class="av-mini" data-t="pfree" data-id="' + esc(p.id) + '" aria-label="放開">↺</button>' : '') + '</div>' +
+        '<input type="range" data-t="prm" data-id="' + esc(p.id) + '" min="' + p.min + '" max="' + p.max + '" step="' + st + '" value="' + v + '" aria-label="' + esc(p.name || p.id) + '"></div>';
+    }).join('');
+  }
+  function rngT(k, label, v, lo, hi, st) {
+    var o = k === 'hue' ? (v > 0 ? '+' : '') + Math.round(v) + '°' : Math.round(v * 100) + '%';
+    return '<div class="av-row"><label for="avt-' + k + '">' + label + '</label><input id="avt-' + k + '" type="range" data-t="tone" data-k="' + k + '" min="' + lo + '" max="' + hi + '" step="' + st + '" value="' + v + '"><output id="avto-' + k + '">' + o + '</output></div>';
+  }
+  function tog(k, label, sub, on) {
+    return '<button type="button" class="av-tog" data-t="tog" data-k="' + k + '" role="switch" aria-checked="' + on + '"><span><b>' + label + '</b><small>' + sub + '</small></span><i aria-hidden="true"></i></button>';
+  }
+  // 選部位：搜尋、點一下閃一下、改色、藏起來
+  function partSheet() {
+    var inf = S.info, b = curBind(); if (!inf || !b) return;
+    var paint = function () {
+      var q = S.partQ.trim().toLowerCase(), parts = b.parts || {}, hide = b.hide || {};
+      var list = inf.parts.filter(function (p) { return !q || (p.name + ' ' + p.id).toLowerCase().indexOf(q) >= 0; });
+      return list.slice(0, 120).map(function (p) {
+        return '<div class="av-pick" style="padding-left:' + (10 + Math.min(p.depth, 6) * 12) + 'px"><button type="button" class="av-pick-n" data-t="pflash" data-id="' + esc(p.id) + '"><b>' + esc(partName(p)) + '</b><small>' + esc(p.name ? p.id + '・' : '') + p.n + ' 個圖層</small></button>' +
+          '<button type="button" class="av-mini" data-t="padd" data-id="' + esc(p.id) + '" aria-pressed="' + !!parts[p.id] + '">' + (parts[p.id] ? '已改色' : '改色') + '</button>' +
+          '<button type="button" class="av-mini" data-t="phide" data-id="' + esc(p.id) + '" aria-pressed="' + !!hide[p.id] + '">' + (hide[p.id] ? '顯示' : '藏起來') + '</button></div>';
+      }).join('') + (list.length > 120 ? '<p class="av-note">還有 ' + (list.length - 120) + ' 個，用搜尋找。</p>' : '') + (!list.length ? '<p class="av-note">找不到</p>' : '');
+    };
+    sheet('<h2>選部位</h2><p>點名字會在預覽上閃一下，看看是哪一塊。' + (inf.named ? '' : '這個模型沒有附部件名稱，只能看代號。') + '</p>' +
+      '<input type="search" class="av-search" id="avpq" data-t="partq" value="' + esc(S.partQ) + '" placeholder="搜尋，例如 髮、hair、眼、衣" aria-label="搜尋部件">' +
+      '<div class="av-picks" id="avpicks">' + paint() + '</div><button type="button" class="av-btn" data-t="close">好了</button>');
+    S.partPaint = paint;
+  }
+  function labelSheet() {
+    var b = curBind(), inf = S.info, ex = inf ? inf.expressions : []; if (!b || !ex.length) return;
+    sheet('<h2>幫表情取名字</h2><p>表情檔的名字常常是英文或代號，取個看得懂的名字，預覽按鍵和選單都會用它。</p><div class="av-labels">' +
+      ex.map(function (n, i) { return '<label class="av-lab"><span>' + esc(n) + '</span><input type="text" maxlength="12" data-n="' + esc(n) + '" id="avlab' + i + '" value="' + esc((b.label || {})[n] || '') + '" placeholder="' + esc(n) + '"></label>'; }).join('') +
+      '</div><button type="button" class="av-btn" data-t="labelSave">存好</button><button type="button" class="av-ghost" data-t="close">取消</button>');
+  }
+  function patchL2D(p, redraw) { var nb = patch(p); if (redraw) renderL2D(); return nb; }
   function rng(k, label, v, lo, hi, st) {
     return '<div class="av-row"><label for="avr-' + k + '">' + label + '</label><input id="avr-' + k + '" type="range" data-t="rng" data-k="' + k + '" min="' + lo + '" max="' + hi + '" step="' + st + '" value="' + (+v || (k === 'scale' ? 1 : 0)) + '"><output id="avo-' + k + '">' + fmt(k, v) + '</output></div>';
   }
@@ -189,23 +328,48 @@
       f.title = '形象預覽'; f.setAttribute('allowtransparency', 'true');
       f.src = 'avatar-stage.html?mode=preview';
       box.appendChild(f); S.pv = f;
-      var tip = document.createElement('span'); tip.className = 'av-pv-tip'; tip.id = 'avpvtip'; tip.textContent = '拖曳移動・兩指／滾輪縮放'; box.appendChild(tip);
+      var tip = document.createElement('span'); tip.className = 'av-pv-tip'; tip.id = 'avpvtip'; box.appendChild(tip);
       var bar = document.createElement('div'); bar.className = 'av-pv-bar'; bar.id = 'avpvbar';
-      bar.innerHTML = '<button type="button" class="say" data-t="say">試講話</button>' + EMOS.map(function (e) { return '<button type="button" data-t="emo" data-k="' + e[0] + '" aria-pressed="false">' + e[1] + '</button>'; }).join('');
       box.appendChild(bar);
+      renderBar();
       f.addEventListener('load', function () { S.stage = f.contentWindow && f.contentWindow.YWAvatarStage; openStage(); });
     } else { S.pv.hidden = false; openStage(); }
     var bar1 = box.querySelector('.av-pv-bar'); if (bar1) bar1.hidden = false;
-    markEmo();
+    renderBar();
   }
+  // 預覽下面的按鍵：情緒／這個模型自己的表情／動作
+  function renderBar() {
+    var bar = document.getElementById('avpvbar'), tip = document.getElementById('avpvtip'); if (!bar) return;
+    var b = curBind(), inf = S.info, l2d = b && b.kind === 'live2d' && inf;
+    var nE = l2d ? inf.expressions.length : 0, mg = l2d ? Object.keys(inf.motions || {}) : [];
+    if (!l2d || (S.pvTab === 'exp' && !nE) || (S.pvTab === 'mot' && !mg.length)) S.pvTab = l2d ? S.pvTab : 'emo';
+    if ((S.pvTab === 'exp' && !nE) || (S.pvTab === 'mot' && !mg.length)) S.pvTab = 'emo';
+    if (tip) tip.textContent = b && b.lock ? '位置固定中・拖曳讓 TA 看你・點 TA 有反應' : '拖曳移動・兩指／滾輪縮放・點 TA 有反應';
+    var h = '';
+    if (l2d && (nE || mg.length)) {
+      h += '<div class="av-pv-tabs" role="tablist" aria-label="預覽按鍵">' + [['emo', '情緒'], ['exp', '表情 ' + nE], ['mot', '動作 ' + mg.length]].filter(function (t) { return t[0] === 'emo' || (t[0] === 'exp' ? nE : mg.length); })
+        .map(function (t) { return '<button type="button" role="tab" data-t="pvtab" data-k="' + t[0] + '" aria-selected="' + (S.pvTab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    }
+    h += '<div class="av-pv-row">';
+    if (S.pvTab === 'exp') {
+      h += '<button type="button" data-t="exp" data-k="" aria-pressed="' + (!S.curExp) + '">平常</button>' + inf.expressions.map(function (n) { return '<button type="button" data-t="exp" data-k="' + esc(n) + '" aria-pressed="' + (S.curExp === n) + '">' + esc(expLabel(b, n)) + '</button>'; }).join('');
+    } else if (S.pvTab === 'mot') {
+      mg.forEach(function (g) { var n = inf.motions[g]; for (var i = 0; i < Math.min(n, 12); i++) h += '<button type="button" data-t="mot" data-k="' + esc(g) + '" data-i="' + i + '">' + esc(g) + (n > 1 ? ' ' + (i + 1) : '') + '</button>'; });
+    } else {
+      h += '<button type="button" class="say" data-t="say">試講話</button>' + EMOS.map(function (e) { return '<button type="button" data-t="emo" data-k="' + e[0] + '" aria-pressed="' + (S.emo === e[0]) + '">' + e[1] + '</button>'; }).join('');
+    }
+    bar.innerHTML = h + '</div>';
+  }
+  function expLabel(b, n) { var l = b && b.label && b.label[n]; return l ? l : n; }
   function openStage() {
     var st = S.stage, b = curBind(); if (!st || !b) return;
     var key = b.model;
     if (S.pvFor === key) return;
-    S.pvFor = key; S.emo = 'neutral'; markEmo();
+    S.pvFor = key; S.emo = 'neutral'; S.curExp = ''; S.info = null; markEmo();
     st.onstate = function (d) {
       S.stageState = d.state;
       if (d.state === 'ready') {
+        S.info = d.info || null; renderBar(); renderL2D();
         // 還沒有縮圖（Live2D 匯入時拍不到）：載好一下下之後拍一張
         var m = S.models.filter(function (x) { return x.id === key; })[0];
         if (m && !m.thumb) setTimeout(function () {
@@ -215,6 +379,10 @@
         }, 1100);
       }
     };
+    st.ontap = function (r) {
+      if (!r || r.did === 'none') return;
+      toast(r.area === 'head' ? '摸摸頭' : r.area === 'body' ? '戳了 TA 一下' : '點了「' + r.area + '」', 1100);
+    };
     st.onmove = function (p) {
       var nb = A.update(S.cid, p); if (!nb) return;
       ['scale', 'x', 'y'].forEach(function (k) { var i = document.getElementById('avr-' + k), o = document.getElementById('avo-' + k); if (i) i.value = nb[k]; if (o) o.textContent = fmt(k, nb[k]); });
@@ -222,6 +390,7 @@
     st.open(b.model, b, { charId: S.cid, edit: true, inset: { top: 0.04, bottom: 0.14 } });
   }
   function markEmo() { Array.prototype.forEach.call(document.querySelectorAll('#avpvbar [data-t=emo]'), function (x) { x.setAttribute('aria-pressed', String(x.dataset.k === S.emo)); }); }
+  function markExp() { Array.prototype.forEach.call(document.querySelectorAll('#avpvbar [data-t=exp]'), function (x) { x.setAttribute('aria-pressed', String(x.dataset.k === S.curExp)); }); }
 
   // ---------- 匯入 ----------
   var STEP = { unzip: '正在解壓縮…', read: '正在讀檔…', check: '正在檢查格式…', save: '正在存到這台裝置…', done: '好了' };
@@ -285,6 +454,7 @@
   var saveT = 0;
   function patch(p) {
     if (!S.cid) return;
+    flush();
     var nb = A.update(S.cid, p);
     if (S.stage && nb) S.stage.config(p);
     return nb;
@@ -328,6 +498,45 @@
       case 'bgImg': fBg.click(); break;
       case 'bgClear': A.clearBgImage(S.cid).then(function () { patch({ bg: 'none' }); renderBody(); }); break;
       case 'emo': S.emo = k; markEmo(); if (S.stage) S.stage.emotion(k, { hold: 0 }); break;
+      case 'pvtab': S.pvTab = k; renderBar(); break;
+      case 'exp': case 'expTry': {
+        var nx = t === 'expTry' && S.curExp === k ? '' : k;
+        S.curExp = S.stage ? S.stage.expression(nx) : nx; markExp();
+        Array.prototype.forEach.call(root.querySelectorAll('[data-t=expTry]'), function (x) { x.setAttribute('aria-pressed', String(x.dataset.k === S.curExp)); });
+        break;
+      }
+      case 'mot': if (S.stage && !S.stage.motion(k, +el.dataset.i)) toast('這個動作放不出來'); break;
+      case 'labels': labelSheet(); break;
+      case 'labelSave': {
+        var lab = {}; Array.prototype.forEach.call(sheetWrap.querySelectorAll('input[data-n]'), function (x) { var v = x.value.trim(); if (v) lab[x.dataset.n] = v.slice(0, 12); });
+        patch({ label: lab }); closeSheet(); renderL2D(); renderBar(); toast('名字存好了');
+        break;
+      }
+      case 'tonePre': { var tp = TONES.filter(function (x) { return x[0] === k; })[0]; if (tp) { patch({ tone: Object.assign({}, tp[2]) }); renderL2D(); } break; }
+      case 'paddq': case 'padd': {
+        var cb = curBind(), ps = Object.assign({}, cb.parts || {});
+        if (t === 'padd' && ps[id]) delete ps[id];
+        else String(id).split(',').forEach(function (x) { ps[x] = { c: el.dataset.c || '#E8A0BF', k: 0.85, m: 'tint' }; if (S.stage) setTimeout(function () { S.stage.flashPart(x); }, 50); });
+        patch({ parts: ps }); renderL2D();
+        if (t === 'padd' && S.partPaint) { var pk0 = document.getElementById('avpicks'); if (pk0) pk0.innerHTML = S.partPaint(); }
+        break;
+      }
+      case 'phide': {
+        var hb = curBind(), hs = Object.assign({}, hb.hide || {});
+        if (hs[id]) delete hs[id]; else hs[id] = 1;
+        patch({ hide: hs }); renderL2D();
+        var pk1 = document.getElementById('avpicks'); if (pk1 && S.partPaint) pk1.innerHTML = S.partPaint();
+        break;
+      }
+      case 'unhide': { var ub = curBind(), us = Object.assign({}, ub.hide || {}); delete us[id]; patch({ hide: us }); renderL2D(); break; }
+      case 'pflash': if (S.stage) S.stage.flashPart(id); break;
+      case 'pm': { var mb0 = curBind(), mp = Object.assign({}, mb0.parts || {}); if (mp[id]) { mp[id] = Object.assign({}, mp[id], { m: mp[id].m === 'paint' ? 'tint' : 'paint' }); patch({ parts: mp }); renderL2D(); } break; }
+      case 'pdel': { var db = curBind(), dp = Object.assign({}, db.parts || {}); delete dp[id]; patch({ parts: dp }); renderL2D(); break; }
+      case 'partPick': partSheet(); break;
+      case 'colReset': patch({ tone: {}, parts: {}, hide: {} }); renderL2D(); toast('顏色還原了'); break;
+      case 'tog': { var tb = curBind(), pv = {}; pv[k] = k === 'follow' ? tb.follow === false : !tb[k]; patch(pv); renderL2D(); renderBar(); break; }
+      case 'pfree': { var fb = curBind(), fp = Object.assign({}, fb.params || {}); delete fp[id]; patch({ params: fp }); renderL2D(); break; }
+      case 'paramReset': patch({ params: {} }); renderL2D(); break;
       case 'say': {
         if (!S.stage) return;
         var line = SAMPLES[(S.sayN = ((S.sayN || 0) + 1)) % SAMPLES.length];
@@ -339,7 +548,31 @@
     }
   });
   root.addEventListener('input', function (e) {
-    var el = e.target; if (!el || el.dataset.t !== 'rng') return;
+    var el = e.target; if (!el) return;
+    var t = el.dataset.t, b, o;
+    if (t === 'tone') {
+      b = curBind(); var tn = Object.assign({}, b.tone || {}); tn[el.dataset.k] = +el.value;
+      o = document.getElementById('avto-' + el.dataset.k); if (o) o.textContent = el.dataset.k === 'hue' ? (tn.hue > 0 ? '+' : '') + Math.round(tn.hue) + '°' : Math.round(+el.value * 100) + '%';
+      live({ tone: tn }); return;
+    }
+    if (t === 'pk' || t === 'pcol') {
+      b = curBind(); var ps = Object.assign({}, b.parts || {}), cur = Object.assign({}, ps[el.dataset.id] || { c: '#ffffff', k: 0.85 });
+      if (t === 'pk') cur.k = +el.value; else { cur.c = el.value; if (el.parentNode) el.parentNode.style.background = el.value; }
+      ps[el.dataset.id] = cur; live({ parts: ps }); return;
+    }
+    if (t === 'prm') {
+      b = curBind(); var pr = Object.assign({}, b.params || {}); pr[el.dataset.id] = +el.value;
+      var row = el.closest('.av-prm'); if (row) { row.classList.add('on'); var out = row.querySelector('output'); if (out) out.textContent = (+el.value).toFixed(2); }
+      live({ params: pr }); return;
+    }
+    if (t === 'pq') {
+      S.pq = el.value; var inf = S.info, q = S.pq.trim().toLowerCase(), fx = (curBind() || {}).params || {};
+      var l = inf ? inf.params.filter(function (p) { return !q || (p.name + ' ' + p.id).toLowerCase().indexOf(q) >= 0; }) : [];
+      var box = document.getElementById('avplist'); if (box) box.innerHTML = paramRows(l.slice(0, 40), fx);
+      return;
+    }
+    if (t === 'partq') { S.partQ = el.value; var pk = document.getElementById('avpicks'); if (pk && S.partPaint) pk.innerHTML = S.partPaint(); return; }
+    if (t !== 'rng') return;
     var k = el.dataset.k, v = +el.value, o = document.getElementById('avo-' + k);
     if (o) o.textContent = fmt(k, v);
     var p = {}; p[k] = v;
@@ -347,16 +580,22 @@
     clearTimeout(saveT); saveT = setTimeout(function () { A.update(S.cid, p); }, 200);
   });
   root.addEventListener('change', function (e) {
-    var el = e.target; if (!el || el.dataset.t !== 'map') return;
+    var el = e.target; if (!el) return;
+    if (el.dataset.t === 'baseExp') { patch({ baseExp: el.value }); return; }
+    if (el.dataset.t === 'touch') { var tb = curBind(), tc = Object.assign({}, tb.touch || {}); if (el.value) tc[el.dataset.k] = el.value; else delete tc[el.dataset.k]; patch({ touch: tc }); toast('在預覽上點 TA 試試看', 1600); return; }
+    if (el.dataset.t === 'prm') { flush(); var y = view.scrollTop; renderL2D(); view.scrollTop = y; return; }
+    if (el.dataset.t === 'pcol' || el.dataset.t === 'pk') { flush(); return; }
+    if (el.dataset.t !== 'map') return;
     var b = curBind(); if (!b) return;
     var map = Object.assign({}, b.map || {}); if (el.value) map[el.dataset.k] = el.value; else delete map[el.dataset.k];
     patch({ map: map });
     if (S.stage) { S.emo = el.dataset.k; markEmo(); S.stage.emotion(el.dataset.k, { hold: 0 }); }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheetWrap.hidden) closeSheet(); });
+  root.addEventListener('toggle', function (e) { if (e.target && e.target.classList && e.target.classList.contains('av-adv')) S.advOpen = e.target.open; }, true);
   // 別的地方改了（例如在通話裡拖曳過）：重新讀
   window.addEventListener('storage', function (e) { if (e.key === 'warmth.avatar.rev' && !S.busy) loadModels().then(function () { if (S.cid) renderBody(); else render(); }); });
-  window.addEventListener('pagehide', teardownPreview);
+  window.addEventListener('pagehide', function () { flush(); teardownPreview(); });
 
   // ---------- 開始 ----------
   var want = '';

@@ -877,6 +877,7 @@
     }
     ['touchend', 'click', 'keydown'].forEach(function (t) { document.addEventListener(t, bless, true); });
     AU.addEventListener('playing', function () { blessed = true; });
+    AU.addEventListener('timeupdate', function () { if (startCuts && AU.currentTime > 3) startCuts = 0; });   // 真的放出來了：剛剛那幾次「一開始就結束」不算
     function playNcm(i) {
       var r = nres[i];
       if (!r || !inst) return;
@@ -975,7 +976,12 @@
       });
     }
     var fixT = 0;
-    function diag(why) { var e = AU.error ? AU.error.code : 0; return why + ' e' + e + ' n' + AU.networkState + ' r' + AU.readyState + ' t' + Math.round(AU.currentTime || 0); }   // 給回報用的代碼
+    // 用 App 內建瀏覽器打開（Google App、LINE、IG、FB…）：iPhone／iPad 上這些瀏覽器對串流音樂的限制比 Safari 多
+    var INAPP = (function () { var ua = navigator.userAgent || ''; var m = ua.match(/\bGSA\/|FBAN|FBAV|FB_IAB|Instagram|\bLine\/|Threads|Barcelona|MicroMessenger|DuckDuckGo/i); return m ? (/GSA/.test(m[0]) ? 'Google App' : /Line/i.test(m[0]) ? 'LINE' : /Instagram/i.test(m[0]) ? 'Instagram' : /FB/.test(m[0]) ? 'Facebook' : /MicroMessenger/i.test(m[0]) ? '微信' : 'App') : ''; })();
+    var IOSD = /iP(hone|ad|od)/.test(navigator.platform || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var startCuts = 0;
+    function diag(why) { var e = AU.error ? AU.error.code : 0, d = AU.duration; return why + ' e' + e + ' n' + AU.networkState + ' r' + AU.readyState + ' t' + Math.round(AU.currentTime || 0) + ' d' + (isFinite(d) ? Math.round(d) : d !== d ? 'x' : 'i') + (INAPP ? ' ' + INAPP : '') + (IOSD ? ' ios' : ''); }   // 給回報用的代碼
+    function inAppHint() { return IOSD && INAPP ? '：' + INAPP + ' 內建的瀏覽器放不出網易雲的串流。點右上角「⋯」或分享 →「用 Safari 開啟」，就能正常播放' : ''; }
     function recover(so, why) {   // 重新拿一次播放地址，從剛剛的位置接著播（一次比一次等久一點，不要連續猛打伺服器）
       if (fixT) return;
       if (fixFor !== so.ncm) { fixFor = so.ncm; fixes = 0; }
@@ -983,7 +989,8 @@
         // 重試幾次還是放不出來：停在這首、告訴使用者，不自動切歌（要換歌讓使用者自己按）
         fixes = 0; auFor = 0; try { AU.pause(); } catch (e) { /* 略過 */ }
         inst.setState({ playing: false });
-        W.toast('這首一直放不出來（網路或音樂伺服器有點慢）：可以再按一次播放，或按下一首換歌');
+        var hint = startCuts >= 2 ? inAppHint() : '';
+        W.toast(hint ? '這首放不出來' + hint : '這首一直放不出來（網路或音樂伺服器有點慢）：可以再按一次播放，或按下一首換歌（' + diag(why) + '）', hint ? 9000 : undefined);
         return;
       }
       var at = Math.max(0, inst.state.pos - 1);
@@ -1008,7 +1015,7 @@
       // 平板／網路不穩時，串流會在歌中間被切斷、瀏覽器也會回報「播完了」：離歌曲長度還差很多，就當作斷線重接，不換歌
       var cutAt = AU.currentTime || 0;
       // 開頭幾秒就「播完」（iPad 上網址放不出來時會這樣）也算斷線：絕不當成真的播完，不然會一首接一首連跳
-      if (((so.dm > 30 && cutAt < so.dm - 12) || (!(so.dm > 30) && cutAt < 3)) && !so.trial && !(cutAt >= 5 && so.cutAt != null && Math.abs(so.cutAt - cutAt) < 4)) { so.cutAt = cutAt; recover(so, 'cut'); return; }   // 同一個位置（5 秒之後）再斷一次＝這個版本就是這麼長，照常換歌
+      if (((so.dm > 30 && cutAt < so.dm - 12) || (!(so.dm > 30) && cutAt < 3)) && !so.trial && !(cutAt >= 5 && so.cutAt != null && Math.abs(so.cutAt - cutAt) < 4)) { so.cutAt = cutAt; if (cutAt < 1) startCuts++; recover(so, 'cut'); return; }   // 同一個位置（5 秒之後）再斷一次＝這個版本就是這麼長，照常換歌
       if (fastNext(so)) return;
       inst.onEnd();
     });
