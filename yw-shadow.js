@@ -99,7 +99,7 @@
   // ---------- 擴充功能、桌面主題 ----------
   var EXT = [['dual', '表裏人格系統', true], ['diary', '秘密日記系統', true], ['angel', '隱藏劇情帳號', true], ['voice', '特殊語音演出', true], ['portrait', '動態立繪表情', true], ['meta', 'Meta 第四面牆', false],
     ['dream', '虛構夢境事件', true], ['parallel', '平行世界存檔', false], ['glitch', '故障視覺特效', true], ['endings', '多重結局', true], ['social', '劇情專屬社群', true], ['ng', '二周目伏筆', true],
-    ['chat', '劇情伏筆帶進日常聊天', false]].map(function (x) { return { id: x[0], n: x[1], def: x[2] }; });
+    ['chat', '聊天 App 也帶入病嬌人格', false]].map(function (x) { return { id: x[0], n: x[1], def: x[2] }; });
   var THEMES = [['rose', '病愛薔薇', '黑粉色、蕾絲、蝴蝶結'], ['err', 'ERROR 404', '故障像素、紅黑終端機'], ['lycoris', '深紅彼岸', '彼岸花、紅月、暗紅色'], ['white', '純白偽裝', '純白百合、羽毛、冷白色']].map(function (t) { return { id: t[0], n: t[1], d: t[2] }; });
 
   // ---------- 秘密日記骨架（固定劇情，確保伏筆連貫）：[標題, 內文, 解鎖條件（階段或事件）] ----------
@@ -144,7 +144,8 @@
     var f = fresh(null); if (!sv || typeof sv !== 'object') return f;
     var o = Object.assign(f, sv); o.stats = Object.assign({}, f.stats, sv.stats || {}); o.ext = Object.assign({}, f.ext, sv.ext || {});
     if (!BR[o.branch]) o.branch = 'hidden'; o.sub = (o.sub || []).filter(function (b) { return BR[b] && b !== o.branch; }).slice(0, 2);
-    ['log', 'diary', 'cg', 'angel'].forEach(function (k) { if (!Array.isArray(o[k])) o[k] = []; });
+    ['log', 'diary', 'cg', 'angel', 'msgs'].forEach(function (k) { if (!Array.isArray(o[k])) o[k] = []; });
+    if (o.msgs.length > 200) o.msgs = o.msgs.slice(-200);
     ['events', 'cool', 'endings'].forEach(function (k) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; });
     o.dark = clamp(o.dark); o.prog = clamp(o.prog); return o;
   }
@@ -218,7 +219,7 @@
       '\n目前階段：第 ' + st.i + ' 階段「' + st.n + '」——' + st.d + '\n人格數值：' + stats + '\n黑暗劇情程度：' + sv.dark + '%';
   }
   // 劇情 App 用：一回合的劇情
-  function turnPrompt(ch, sv, choice, gate) {
+  function turnPrompt(ch, sv, choice, gate, custom) {
     var st = stageOf(sv.prog), last = sv.log.slice(-4).map(function (l) { return (l.scene ? '［場景］' + l.scene + '\n' : '') + (l.line ? ch.name + '：' + l.line + '\n' : '') + (l.pick ? '［玩家選擇］' + l.pick : ''); }).join('\n');
     var romance = gate && gate.romance && !gate.minor;
     var sys = '你在寫一款心理驚悚視覺小說的下一幕。' + HARD + (romance ? '' : '\n這段關係不寫戀愛：執念放在記憶、事件、謎題與自我認同上。') +
@@ -227,20 +228,51 @@
       '\n表情差分可用：' + EXPR.map(function (e) { return e.id + ' ' + e.n; }).join('、') + '。聲音標籤可用：' + VOICE.map(function (v) { return v.id; }).join('、') + '。' +
       (sv.ext.dual ? '\n可以寫一句裏人格的內心獨白（inner）。' : '') + (sv.ext.meta ? '\n可以偶爾碰觸第四面牆，但只質疑劇情規則，不指責玩家。' : '') +
       '\n只輸出 JSON：{"scene":"場景敘述（60–140 字，第三人稱）","line":"' + ch.name + '說的話（一到兩句）","inner":"內心獨白（可空字串）","expr":"EXP 編號","voice":"聲音標籤","choices":[{"t":"玩家選項（≤16 字）","fx":{"數值鍵":增減}}×3]}\n數值鍵只能用：' + STATS.map(function (s) { return s.k; }).join(',') + '，每項增減在 -10 到 10 之間。三個選項要有不同方向：靠近理解、保持距離觀察、追查真相。';
-    var pr = '第 ' + sv.chapter + ' 章，第 ' + (sv.turns + 1) + ' 幕，第 ' + st.i + ' 階段。' + (last ? '\n前情：\n' + last : '\n這是故事的開頭：先寫日常，只埋一個不易察覺的伏筆。') + (choice ? '\n玩家剛剛選了：' + choice : '');
+    var daily = msgLines(ch, sv, 6);
+    var pr = '第 ' + sv.chapter + ' 章，第 ' + (sv.turns + 1) + ' 幕，第 ' + st.i + ' 階段。' + (last ? '\n前情：\n' + last : '\n這是故事的開頭：先寫日常，只埋一個不易察覺的伏筆。') + (daily ? '\n兩人最近平時傳的訊息（劇情可以自然接上，不必逐句回應）：\n' + daily : '') + (choice ? '\n玩家剛剛' + (custom ? '自己寫的行動／說的話：' : '選了：') + choice : '');
     return { system: sys, prompt: pr };
   }
   function diaryPrompt(ch, sv) {
     return { system: '你替虛構角色寫一篇「秘密日記」。' + HARD + '\n' + charBlock(ch, sv) + '\n用角色第一人稱，80–160 字，帶一點懸疑伏筆和象徵物，不要解釋。只輸出 JSON：{"title":"標題（≤10 字）","text":"內文"}', prompt: '最近的劇情：' + sv.log.slice(-3).map(function (l) { return l.scene || ''; }).join(' ') };
   }
+  // ---------- 日常訊息（病嬌模式裡的另一種玩法：像平常傳訊息一樣聊，人格照劇情階段透出來） ----------
+  function msgLines(ch, sv, n) { return sv.msgs.slice(-n).map(function (m) { return (m.f === 'me' ? '對方' : ch.name) + '：' + m.t; }).join('\n'); }
+  var MSG_TONE = ['幾乎就是平常的你，最多一個很淡的違和感（記錯的小細節、一個停頓）。', '平常的你，偶爾冒出一句和記憶對不上的話，但馬上帶過。', '表面照舊，字裡行間開始有點表裏不一：說的和想的不太一樣。', '偶爾語氣突然變冷或變得太平靜，又若無其事地切回來。', '裏人格會在某些句子裡探出頭：意味不明的話、反覆確認某段記憶。', '對某個秘密或謎題的執念很明顯，會主動提起劇情裡的線索。', '清醒又疏離，像知道這個世界有裂縫，但仍然溫和地和對方說話。'];
+  function msgPrompt(ch, sv, gate) {
+    var st = stageOf(sv.prog), romance = gate && gate.romance && !gate.minor;
+    var story = sv.log.slice(-3).map(function (l) { return l.scene || ''; }).filter(Boolean).join(' ');
+    var sys = '你是 ' + ch.name + '，正在用手機和對方傳訊息。這是病嬌模式裡的「日常訊息」：' + HARD + (romance ? '' : '\n這段關係不寫戀愛：執念放在記憶、事件、謎題與自我認同上。') +
+      '\n' + charBlock(ch, sv) +
+      '\n這一階段透出隱藏人格的程度：' + MSG_TONE[st.i - 1] +
+      '\n寫法：像真人傳訊息，口語、短句，不寫場景旁白，不用括號寫動作；說話方式照原始人設（三無型就話少，傲嬌就嘴硬），不准用通用的偏執台詞。' +
+      '\n對方說「停」「不要」或聊到現實的煩惱時，立刻用原本溫和的你回應，不放任何異常。' +
+      (story ? '\n最近的劇情（你記得，可以自然提起，但不要重述）：' + story : '') +
+      '\n只輸出 JSON：{"msgs":["第一則","第二則"],"expr":"EXP 編號"}，一到三則，每則不超過 60 字。表情差分可用：' + EXPR.map(function (e) { return e.id; }).join('、') + '。';
+    var hist = msgLines(ch, sv, 14);
+    return { system: sys, prompt: (hist ? '最近的訊息：\n' + hist + '\n\n' : '') + '請回覆對方剛剛的訊息。' };
+  }
+  function parseMsg(text) {
+    var t = String(text || '').trim(), out = null, i = t.indexOf('{'), j = t.lastIndexOf('}');
+    if (i >= 0 && j > i) try { var o = JSON.parse(t.slice(i, j + 1)); if (o && Array.isArray(o.msgs)) out = { msgs: o.msgs, expr: o.expr }; } catch (e) { /* 略過 */ }
+    if (!out) { if (!t || /^[\[{]/.test(t)) return null; out = { msgs: t.split(/\n+/) }; }
+    out.msgs = out.msgs.map(function (m) { return String(m || '').replace(/^["「]|["」]$/g, '').trim().slice(0, 160); }).filter(Boolean).slice(0, 3);
+    if (!out.msgs.length) return null;
+    if (!EXPR.some(function (e) { return e.id === out.expr; })) out.expr = '';
+    return out;
+  }
+  var DEMO_MSG = [['嗯，我在。', '今天還好嗎？'], ['剛剛好像有人敲門，打開卻沒人。', '算了，大概是我聽錯。'], ['你剛剛說的那句話……我好像在哪裡聽過。', '沒事，繼續說吧。'], ['我很好。', '真的。只是鏡子今天有點慢。'], ['你記得上週三嗎？', '我記得的版本，好像跟大家不一樣。'], ['那本筆記，我又翻開了。', '這次我不會忘記。'], ['如果這個世界有存檔，', '我想把今天存起來。']];
+  function demoMsg(ch, sv) { var st = stageOf(sv.prog), R = rng(ch.id + ':m' + sv.msgs.length); var l = (DEMO_LINE[sv.branch] || DEMO_LINE._); return { msgs: R() < 0.5 ? DEMO_MSG[st.i - 1] : [l[Math.floor(R() * l.length)]], expr: '', demo: true }; }
+
   // 聊天提示詞：只有你自己開了「劇情伏筆帶進日常聊天」、劇情進行中、沒拉黑時才有
   function prompt(cid, opt) {
     try {
       opt = opt || {}; if (opt.blocked) return '';
       var sv = store.get(cid); if (!sv || !sv.on || !sv.ext.chat || sv.ended) return '';
       var st = stageOf(sv.prog), b = BR[sv.branch];
-      return '## 病嬌劇情的伏筆（使用者自己開啟的虛構心理驚悚劇情，目前第 ' + st.i + ' 階段「' + st.n + '」，人格分支：' + b.n + '）\n' +
-        '- 平常聊天還是照原本的你，只是偶爾（大約十則一次）留下一點不易察覺的小異常：一個停頓、一句意味不明的話、一個和記憶對不上的細節。不要解釋，也不要每則都放。\n' +
+      var story = sv.log.slice(-2).map(function (l) { return l.scene || ''; }).filter(Boolean).join(' ');
+      return '## 病嬌人格（使用者自己開啟的虛構心理驚悚劇情，目前第 ' + st.i + ' 階段「' + st.n + '」，人格分支：' + b.n + '——' + b.core + '）\n' +
+        '- 平常聊天還是照原本的你，隱藏人格透出的程度：' + MSG_TONE[st.i - 1] + '不要每則都放，也不要解釋。\n' +
+        (story ? '- 你記得最近的劇情：' + story.slice(0, 220) + '（可以偶爾自然提起）\n' : '') +
         '- ' + HARD + '\n- 對方說「停」「不要」「退出劇情」或話題明顯是現實的煩惱時，立刻回到正常的你，不再放伏筆。';
     } catch (e) { return ''; }
   }
@@ -285,6 +317,6 @@
     BRANCHES: BRANCHES, BR: BR, STATS: STATS, HIDDEN_STATS: HIDDEN_STATS, STAGES: STAGES, EVENTS: EVENTS, EV: EV, TRIGGER: TRIGGER, EXPR: EXPR, VOICE: VOICE,
     ENDINGS: ENDINGS, END: END, EXT: EXT, THEMES: THEMES, DIARY: DIARY, PRESET: PRESET, RULES: RULES,
     store: store, fresh: fresh, norm: norm, guessBranch: guessBranch, stageOf: stageOf, advance: advance, newGamePlus: newGamePlus, gauges: gauges,
-    turnPrompt: turnPrompt, diaryPrompt: diaryPrompt, prompt: prompt, demoTurn: demoTurn, parseTurn: parseTurn, exportSettings: exportSettings, pickEnding: pickEnding
+    turnPrompt: turnPrompt, diaryPrompt: diaryPrompt, msgPrompt: msgPrompt, parseMsg: parseMsg, demoMsg: demoMsg, MSG_TONE: MSG_TONE, prompt: prompt, demoTurn: demoTurn, parseTurn: parseTurn, exportSettings: exportSettings, pickEnding: pickEnding
   };
 })();
