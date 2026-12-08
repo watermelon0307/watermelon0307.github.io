@@ -2393,7 +2393,9 @@ function yIA() {
 }
 var DIA = yIA();
 const bIA = yz(DIA), K0 = "./yw-sqlite.wasm", SIA = "yuwen-html", XI = "files";
-let JE = null;
+let JE = null, ywLoadOk = false, ywGaveUp = false, ywWarned = false;
+// 存檔保護：只有「這次啟動完整讀到存檔」（ywLoadOk）之後才寫入 IndexedDB。
+// 以前讀存檔只等 4 秒，逾時就照常啟動、建一個空的資料庫，200 毫秒後把空的寫回去，蓋掉玩家原本的角色和聊天（12/8 內測回報「重新登入後角色全部消失」）。
 function MIA() {
   return new Promise((e, A) => {
     const t = indexedDB.open(SIA, 1);
@@ -2401,9 +2403,9 @@ function MIA() {
   });
 }
 const zs = /* @__PURE__ */ new Map();
-async function LIA() {
-  JE = await MIA(), await new Promise((e, A) => {
-    const i = JE.transaction(XI, "readonly").objectStore(XI).openCursor();
+function ywReadRange(r) {
+  return new Promise((e, A) => {
+    const i = JE.transaction(XI, "readonly").objectStore(XI).openCursor(r);
     i.onsuccess = () => {
       const n = i.result;
       if (!n) return e();
@@ -2412,7 +2414,20 @@ async function LIA() {
     }, i.onerror = () => A(i.error);
   });
 }
-function AS(e, A) {
+async function LIA() {
+  JE = await MIA();
+  // 先讀資料庫本體（sqlite:）和設定檔（/data/，含加密金鑰），再讀上傳的圖片與語音。
+  // 以前照鍵名順序讀，「sqlite:」排在所有「/uploads/」後面：圖片、語音越多的玩家，資料庫越晚才讀到。
+  const K = IDBKeyRange;
+  for (const r of [K.bound("sqlite:", "sqlite:\uffff"), K.bound("/data/", "/data/\uffff"), K.upperBound("/data/", true), K.bound("/data/\uffff", "sqlite:", true, true), K.lowerBound("sqlite:\uffff", true)]) await ywReadRange(r);
+  if (ywGaveUp) return;   // 已經逾時放棄：記憶體裡是空的資料庫，讀完了也不能開放寫入
+  ywLoadOk = true;
+}
+function AS(e, A, force) {
+  if (!ywLoadOk && !force) {
+    if (!ywWarned) ywWarned = true, console.warn("[存檔保護] 這次啟動沒有完整讀到存檔，先不寫入，免得蓋掉原本的資料");
+    return Promise.resolve();
+  }
   try {
     window.__yuwenDirty && window.__yuwenDirty(e);
   } catch {
@@ -48390,8 +48405,13 @@ async function cKA() {
     return;
   }
   if (confirm(`要用 ${t.savedAt.slice(0, 10)} 的備份取代目前所有資料嗎？目前的資料會被覆蓋。`)) {
+    try {
+      await ywBackupNow("pre");
+    } catch (x) {
+      console.warn("[備份] 還原前沒有備份成功", x);
+    }
     bz(), await Dz();
-    for (const [i, n] of Object.entries(t.files)) await AS(i, new Uint8Array($n.Buffer.from(n, "base64")));
+    for (const [i, n] of Object.entries(t.files)) await AS(i, new Uint8Array($n.Buffer.from(n, "base64")), true);
     location.reload(), await new Promise(() => {
     });
   }
@@ -48400,8 +48420,192 @@ async function CKA() {
   confirm("要清除這個瀏覽器裡的所有餘溫資料嗎？建議先備份。") && (bz(), await Dz(), location.reload(), await new Promise(() => {
   }));
 }
+// ---------------------------------------------------------------- 自動備份（這台裝置上，另一個 IndexedDB：yuwen-html-backup）
+// 備份資料庫本體與 /data/ 設定檔（不含上傳的圖片與語音快取）。每天第一次啟動備份一份；從檔案或備份還原前也先備份現在的。
+// 保留：最近 3 天的每日備份、最近 3 份其他備份，另外一定留著最新一份「有角色或有對話」的（空的資料庫不會把它擠掉）。
+// 小號：yw-idn.js 會把資料庫名稱換成 yuwen-html-backup~<身分>，各身分的備份自動分開。
+function ywSnapDb() {
+  return new Promise((ok, no) => {
+    const q = indexedDB.open("yuwen-html-backup", 1);
+    q.onupgradeneeded = () => {
+      q.result.createObjectStore("meta", { keyPath: "id" }), q.result.createObjectStore("data", { keyPath: "id" });
+    }, q.onsuccess = () => ok(q.result), q.onerror = () => no(q.error), q.onblocked = () => no(new Error("blocked"));
+  });
+}
+function ywSnapTx(db, stores, mode, fn) {
+  return new Promise((ok, no) => {
+    const tx = db.transaction(stores, mode), r = fn(tx);
+    tx.oncomplete = () => ok(r && "result" in r ? r.result : r), tx.onerror = () => no(tx.error), tx.onabort = () => no(tx.error || new Error("abort"));
+  });
+}
+function ywSnapCount(bytes) {
+  if (!_y || !bytes) return null;
+  let d = null;
+  try {
+    d = new _y.Database(bytes);
+    const q = (sql) => {
+      try {
+        const r = d.exec(sql);
+        return r[0] ? r[0].values : [];
+      } catch {
+        return [];
+      }
+    };
+    const n = (sql) => Number((q(sql)[0] || [0])[0]) || 0;
+    return { chars: n("SELECT COUNT(*) FROM characters WHERE kind != 'npc'"), convs: n("SELECT COUNT(*) FROM conversations"), msgs: n("SELECT COUNT(*) FROM messages"), names: q("SELECT name FROM characters WHERE kind != 'npc' ORDER BY rowid LIMIT 6").map((r) => String(r[0]).slice(0, 20)) };
+  } catch {
+    return null;
+  } finally {
+    try {
+      d && d.close();
+    } catch {
+    }
+  }
+}
+function ywDay(t) {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+async function ywBackupNow(reason) {
+  if (reason !== "daily") await bD();
+  const files = [...zs].filter(([k]) => !/^\/(uploads|tts)\//.test(k) && !k.includes("/tts/")), main = files.find(([k]) => k.startsWith("sqlite:"));
+  if (!main) return null;
+  const now = Date.now(), id = reason === "daily" ? "daily|" + ywDay(now) : reason + "|" + now, db = await ywSnapDb();
+  try {
+    if (reason === "daily" && await ywSnapTx(db, "meta", "readonly", (t) => t.objectStore("meta").count(id))) return null;
+    const c = ywSnapCount(main[1]) || {}, meta = { id, reason, at: now, n: files.reduce((a, [, v]) => a + v.byteLength, 0), chars: c.chars ?? null, convs: c.convs ?? null, msgs: c.msgs ?? null, names: c.names || [] };
+    await ywSnapTx(db, ["meta", "data"], "readwrite", (t) => {
+      t.objectStore("meta").put(meta), t.objectStore("data").put({ id, files: files.map(([k, v]) => [k, v.slice()]) });
+    });
+    const all = (await ywSnapTx(db, "meta", "readonly", (t) => t.objectStore("meta").getAll())) || [];
+    all.sort((a, b) => b.at - a.at);
+    const keep = new Set([...all.filter((m) => m.reason === "daily").slice(0, 3), ...all.filter((m) => m.reason !== "daily").slice(0, 3)].map((m) => m.id)), full = all.find((m) => (m.chars || 0) > 0 || (m.convs || 0) > 0);
+    full && keep.add(full.id);
+    const drop = all.filter((m) => !keep.has(m.id)).map((m) => m.id);
+    drop.length && await ywSnapTx(db, ["meta", "data"], "readwrite", (t) => {
+      drop.forEach((x) => (t.objectStore("meta").delete(x), t.objectStore("data").delete(x)));
+    });
+    return meta;
+  } finally {
+    db.close();
+  }
+}
+async function ywBackupList() {
+  const db = await ywSnapDb();
+  try {
+    return ((await ywSnapTx(db, "meta", "readonly", (t) => t.objectStore("meta").getAll())) || []).sort((a, b) => b.at - a.at);
+  } finally {
+    db.close();
+  }
+}
+async function ywBackupRestore(id) {
+  const db = await ywSnapDb();
+  let rec;
+  try {
+    rec = await ywSnapTx(db, "data", "readonly", (t) => t.objectStore("data").get(id));
+  } finally {
+    db.close();
+  }
+  if (!rec || !Array.isArray(rec.files) || !rec.files.some(([k]) => String(k).startsWith("sqlite:"))) throw new Error("找不到這份備份");
+  if (ywLoadOk) await ywBackupNow("pre");
+  bz();
+  for (const [k, v] of rec.files) await AS(k, new Uint8Array(v), true);
+  location.reload(), await new Promise(() => {
+  });
+}
+let ywBootChecked = false;
+async function ywBackupBoot() {
+  if (!ywLoadOk) return;
+  try {
+    const m = await ywBackupNow("daily");
+    if (ywBootChecked) return;
+    ywBootChecked = true;
+    // 這台現在的資料是空的，但備份裡有角色：多半是以前被蓋掉了，主動告訴玩家
+    const cur = m || ywSnapCount([...zs].find(([k]) => k.startsWith("sqlite:"))?.[1]);
+    if (!cur || (cur.chars || 0) > 0 || (cur.convs || 0) > 0) return;
+    const full = (await ywBackupList()).find((x) => (x.chars || 0) > 0 || (x.convs || 0) > 0);
+    full && ywBanner(`這台現在沒有角色，但 ${ywEsc(new Date(full.at).toLocaleString())} 的自動備份裡有 ${full.chars || 0} 位角色、${full.convs || 0} 段對話。`, [["看看備份", () => ywBackupsUI()]]);
+  } catch (x) {
+    console.warn("[備份] 自動備份沒有完成", x);
+  }
+}
+function ywEsc(t) {
+  return String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+function ywBanner(html, acts) {
+  const A = document.createElement("div");
+  A.className = "yw-banner", A.setAttribute("role", "status"), A.innerHTML = `<span>${html}</span>` + (acts || []).map((a, i) => `<button type="button" data-i="${i}" style="width:auto;padding:0 10px;margin-left:6px;border-radius:9px;white-space:nowrap;font-size:13px;line-height:28px;background:rgba(255,255,255,.75)">${ywEsc(a[0])}</button>`).join("") + '<button type="button" aria-label="關閉">×</button>';
+  A.querySelectorAll("button").forEach((b) => b.onclick = () => {
+    const i = b.getAttribute("data-i");
+    i == null ? A.remove() : (A.remove(), acts[+i][1]());
+  }), document.body.appendChild(A);
+}
+const ywWhyName = { daily: "每日自動備份", pre: "還原前自動留的", manual: "手動備份" };
+async function ywBackupsUI() {
+  document.getElementById("yw-bk")?.remove();
+  const el = document.createElement("div");
+  el.id = "yw-bk", el.setAttribute("role", "dialog"), el.setAttribute("aria-modal", "true"), el.setAttribute("aria-label", "存檔備份與還原");
+  el.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:rgba(10,14,24,.45);display:flex;align-items:flex-end;justify-content:center;font:14px/1.6 system-ui,-apple-system,'PingFang TC','Noto Sans TC',sans-serif;color:#27313D";
+  const btn = "border:0;border-radius:12px;padding:10px 14px;font:600 14px/1.2 inherit;cursor:pointer;background:#EEF2F7;color:#27313D";
+  const paint = async (msg) => {
+    let list = [], err = "";
+    try {
+      list = await ywBackupList();
+    } catch (x) {
+      err = String(x && x.message || x);
+    }
+    const cur = ywSnapCount([...zs].find(([k]) => k.startsWith("sqlite:"))?.[1]);
+    const line = (m) => `${m.chars ?? "?"} 位角色 · ${m.convs ?? "?"} 段對話` + (m.msgs != null ? ` · ${m.msgs} 則訊息` : "");
+    el.innerHTML = `<div style="background:#fff;width:100%;max-width:460px;max-height:86vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.18)">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b style="font-size:17px">存檔備份與還原</b><button type="button" data-a="x" aria-label="關閉" style="${btn};padding:6px 10px">×</button></div>
+<p style="margin:8px 0;color:${ywLoadOk ? "#4A6A52" : "#9A3B2E"}">${ywLoadOk ? "這次啟動完整讀到了你的存檔。" : "這次啟動沒有完整讀到存檔：為了保護原本的資料，現在不會保存任何變更。"}</p>
+${cur ? `<p style="margin:0 0 10px;color:#5F6E7E">這台現在：${line(cur)}</p>` : ""}
+${msg ? `<p role="status" style="margin:0 0 10px;padding:8px 10px;border-radius:10px;background:#F2F6EE">${ywEsc(msg)}</p>` : ""}
+<b style="display:block;margin:12px 0 6px">這台裝置上的自動備份</b>
+${err ? `<p>讀不到備份：${ywEsc(err)}</p>` : list.length ? list.map((m) => `<div style="border:1px solid #E3E8EF;border-radius:14px;padding:10px 12px;margin:0 0 8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span><b>${ywEsc(new Date(m.at).toLocaleString())}</b><br><small style="color:#5F6E7E">${ywEsc(ywWhyName[m.reason] || m.reason)} · ${line(m)} · ${Math.max(1, Math.round(m.n / 1024))} KB</small></span><button type="button" data-a="r" data-id="${ywEsc(m.id)}" style="${btn};white-space:nowrap">還原</button></div>${m.names && m.names.length ? `<small style="color:#7A8796">${ywEsc(m.names.join("、"))}${(m.chars || 0) > m.names.length ? "…" : ""}</small>` : ""}</div>`).join("") : "<p style='color:#5F6E7E'>還沒有自動備份：每天第一次打開餘溫時會備份一份。</p>"}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
+<button type="button" data-a="now" style="${btn}"${ywLoadOk ? "" : " disabled"}>立刻備份一份</button>
+<button type="button" data-a="exp" style="${btn}">匯出成檔案</button>
+<button type="button" data-a="file" style="${btn}">從備份檔還原</button>
+<button type="button" data-a="cloud" style="${btn}"${window.YWCloud ? "" : " disabled"}>雲端存檔</button></div>
+<p style="margin:12px 0 0;color:#7A8796;font-size:12.5px">還原前會先把這台現在的資料另外備份一份，還原後覺得不對可以再換回來。備份只存在這台裝置；清除網站資料會一起清掉，換手機請用「匯出成檔案」或雲端存檔。</p></div>`;
+  };
+  el.addEventListener("click", async (ev) => {
+    const b = ev.target.closest && ev.target.closest("button[data-a]");
+    if (ev.target === el) return el.remove();
+    if (!b) return;
+    const a = b.getAttribute("data-a");
+    if (a === "x") return el.remove();
+    if (a === "exp") return IKA();
+    if (a === "file") return cKA();
+    if (a === "cloud") return el.remove(), window.YWCloud && window.YWCloud.open();
+    if (a === "now") {
+      b.disabled = true;
+      try {
+        await ywBackupNow("manual"), await paint("已經備份好了。");
+      } catch (x) {
+        await paint("沒有備份成功：" + (x && x.message || x));
+      }
+      return;
+    }
+    if (a === "r") {
+      const m = (await ywBackupList()).find((x) => x.id === b.getAttribute("data-id"));
+      if (!m || !confirm(`要用 ${new Date(m.at).toLocaleString()} 的備份（${m.chars ?? "?"} 位角色、${m.convs ?? "?"} 段對話）取代這台現在的資料嗎？
+
+現在的資料會先另外備份一份，之後可以再換回來。`)) return;
+      b.disabled = true, b.textContent = "還原中…";
+      try {
+        await ywBackupRestore(m.id);
+      } catch (x) {
+        await paint("沒有還原成功：" + (x && x.message || x));
+      }
+    }
+  }), document.body.appendChild(el), await paint("");
+}
 function uKA() {
-  window.__yuwenLocal = { backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, files: zs };
+  window.__yuwenLocal = { backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, files: zs, get ok() {
+    return ywLoadOk;
+  }, backups: ywBackupList, backupNow: () => ywBackupNow("manual"), restoreBackup: ywBackupRestore, openBackups: ywBackupsUI };
 }
 function BKA() {
   const e = oGA(IF), A = new wU();
@@ -48475,12 +48679,17 @@ async function hKA() {
     } catch {
     }
   })();
-  let A = true;
+  let A = true, ywWhy = "";
+  clearTimeout(e);   // 讀存檔有自己的提示：資料多的時候要等，不能 15 秒就說「打不開」
+  const ywSlow = setTimeout(() => wG("正在讀取你的資料…<br><small>資料比較多或手機比較忙時要久一點，請先不要關掉這一頁。</small>"), 3e3);
   try {
-    await qoA(LIA(), 4e3);
-  } catch {
-    A = false;
+    await qoA(LIA(), 9e4);
+  } catch (x) {
+    A = false, ywGaveUp = true, ywWhy = x && x.message === "timeout" ? "timeout" : "unavailable";
+    console.warn("[存檔] 這次沒有讀完：", ywWhy, x);
   }
+  clearTimeout(ywSlow);
+  const ywStuck = setTimeout(() => wG("一直打不開嗎？<br>請用 <b>Chrome、Edge 或 Safari</b> 直接打開這個檔案，<br>不要用聊天 App 或檔案 App 的「預覽」。"), 15e3);
   NIA(await bIA({ wasmBinary: (await dKA()).buffer, useOldExtensionFunctions: false }));
   const t = () => {
     bD();
@@ -48491,7 +48700,10 @@ async function hKA() {
     });
   } catch {
   }
-  BKA(), clearTimeout(e), document.getElementById("boot")?.remove(), A && QKA(), A || ZoA("這裡<b>不能保存資料</b>（可能是 App 內預覽或無痕模式），關掉就會消失。<br>想留下聊天，請用 Chrome、Edge 或 Safari 直接打開這個檔案。");
+  BKA(), clearTimeout(ywStuck), document.getElementById("boot")?.remove();
+  if (A) QKA(), setTimeout(() => ywBackupBoot(), 1500), setInterval(() => ywBackupBoot(), 36e5);
+  else if (ywWhy === "timeout") ywBanner("這次沒有在時間內讀完你的存檔。<b>為了保護原本的資料，這次先不保存任何變更</b>；角色和聊天還在這台裝置上，請重新整理再試一次。", [["重新整理", () => location.reload()], ["備份與還原", () => ywBackupsUI()]]);
+  else ZoA("這裡<b>不能保存資料</b>（可能是 App 內預覽或無痕模式），關掉就會消失。<br>想留下聊天，請用 Chrome、Edge 或 Safari 直接打開這個檔案。");
 }
 hKA().catch((e) => {
   console.error(e), wG(`啟動失敗：${String(e?.message ?? e)}<br>請用 Chrome、Edge 或 Safari 直接打開這個檔案。`);

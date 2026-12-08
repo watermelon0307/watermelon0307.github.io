@@ -1678,6 +1678,8 @@
     }
     function restore() {
       var L = local();
+      // 先打開「存檔備份與還原」：自動備份、從檔案還原、雲端存檔都在裡面
+      if (L && L.openBackups) { try { L.openBackups(); } catch (er) { W.toast('打不開備份：' + (er && er.message || '請再試一次')); } return; }
       if (L && L.restore) { try { L.restore(); } catch (er) { W.toast('還原沒有成功：' + (er && er.message || '請再試一次')); } return; }
       W.toast('伺服器版的資料存在伺服器上，不需要從檔案還原');
     }
