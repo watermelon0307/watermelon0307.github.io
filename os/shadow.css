@@ -210,3 +210,46 @@
 .sh-toast { position: absolute; z-index: 30; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 40px); width: max-content; max-width: 330px; padding: 10px 16px; border-radius: 16px; font-size: 13px; text-align: center; color: var(--btn-ink); background: var(--pale); box-shadow: 0 10px 30px rgba(0, 0, 0, .4); transform: translate(-50%, 20px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s; }
 .sh-toast.on { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { #shroot.fx::before, #shroot.fx::after, .sh-hero h1::after, .sh-inner::after, .sh-in, #shroot.glitch .sh-view { animation: none; } }
+
+/* 兩種玩法：劇情、日常訊息 */
+.sh-btns .sh-btn { flex: 1; margin-top: 0; padding: 0 10px; }
+.sh-btns .sh-btn.alt { color: var(--ink); background: var(--card); box-shadow: inset 0 0 0 1px var(--acc); }
+.sh-modes { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 10px; margin-top: 14px; }
+.sh-modes.one { grid-template-columns: minmax(0, 1fr); margin-top: 10px; }
+.sh-mode { position: relative; display: grid; gap: 4px; align-content: end; min-height: 92px; padding: 14px 14px 12px; border-radius: 20px; overflow: hidden; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.sh-mode.main { color: var(--btn-ink); background: linear-gradient(135deg, var(--pale), var(--acc)); box-shadow: 0 10px 26px -12px var(--acc); }
+.sh-mode b { font: 600 16px var(--serif); }
+.sh-mode small { font-size: 12px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-mode em { position: absolute; top: 10px; right: 12px; font: 600 10px var(--mono); letter-spacing: .14em; font-style: normal; opacity: .6; }
+.sh-mode:disabled { opacity: .45; }
+.sh-playtop span .sh-av { vertical-align: middle; }
+
+.sh-view.msgv { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); }
+.sh-thread { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.sh-center { text-align: center; padding: 18px 12px; }
+.sh-day { align-self: center; margin: 6px 0 2px; font: 10.5px var(--mono); letter-spacing: .12em; color: var(--dim); }
+.sh-msg { max-width: 78%; display: grid; gap: 3px; }
+.sh-msg p { padding: 9px 13px; border-radius: 18px; font: 400 14.5px/1.6 var(--sans); white-space: pre-wrap; word-break: break-word; }
+.sh-msg.ta { align-self: flex-start; }
+.sh-msg.ta p { border-bottom-left-radius: 6px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.sh-msg.me { align-self: flex-end; justify-items: end; }
+.sh-msg.me p { border-bottom-right-radius: 6px; color: var(--btn-ink); background: linear-gradient(135deg, var(--pale), var(--acc)); }
+.sh-msg em { font: 10px var(--mono); font-style: normal; color: var(--acc); padding-left: 6px; }
+.sh-msg.typing p { display: flex; gap: 4px; padding: 13px 14px; }
+.sh-msg.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--sub); animation: shDot 1.2s infinite; }
+.sh-msg.typing i:nth-child(2) { animation-delay: .2s; }
+.sh-msg.typing i:nth-child(3) { animation-delay: .4s; }
+@keyframes shDot { 0%, 60%, 100% { opacity: .25; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+.sh-compose { position: absolute; z-index: 5; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 24px; background: color-mix(in srgb, var(--bg1) 88%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px var(--line), 0 10px 30px -12px rgba(0, 0, 0, .6); }
+.sh-compose textarea { flex: 1; min-width: 0; min-height: 36px; max-height: 120px; padding: 8px 0; border: 0; outline: 0; resize: none; font: 15px/1.4 var(--sans); color: var(--ink); background: none; }
+.sh-compose textarea::placeholder, .sh-own input::placeholder { color: var(--dim); }
+.sh-send { flex: none; width: 38px; height: 38px; border-radius: 19px; display: grid; place-items: center; color: var(--btn-ink); background: linear-gradient(135deg, var(--pale), var(--acc)); }
+.sh-link { display: block; margin: 16px auto 0; font-size: 12px; color: var(--dim); text-decoration: underline; }
+.sh-own { display: flex; gap: 8px; margin-top: 10px; }
+.sh-own input { flex: 1; min-width: 0; height: 46px; padding: 0 14px; border: 0; outline: 0; border-radius: 16px; font-size: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.sh-own button { flex: none; padding: 0 16px; border-radius: 16px; font-size: 13.5px; font-weight: 600; color: var(--btn-ink); background: linear-gradient(135deg, var(--pale), var(--acc)); }
+.sh-playtop > span:first-child { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.sh-playtop > span:nth-child(2) { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#shroot #shcomp:not(:empty) ~ .sh-toast { bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
+#shroot .sh-compose textarea:focus-visible { outline: 0; }
+.sh-compose:focus-within { box-shadow: inset 0 0 0 1px var(--acc), 0 10px 30px -12px rgba(0, 0, 0, .6); }
