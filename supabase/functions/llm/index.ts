@@ -168,6 +168,8 @@ export const LENS = [
   { id: "novel", name: "長篇模式", en: "NOVEL", min: 2001, max: 4000, rc: COIN_PER_REPLY.novel },
 ] as const;
 type Len = typeof LENS[number];
+// 思考的預算（reasoning_effort → 大約會用掉的 token；Gemini：low 1,024、medium 8,192、high 24,576，這裡多留一點）
+export const THINK_TOK: Record<string, number> = { minimal: 512, low: 1536, medium: 8192, high: 16384 };
 const LEN: Record<string, Len> = Object.fromEntries(LENS.map((l) => [l.id, l]));
 export const CALL_RC_PER_MIN = CALL_RC.voice;                          // AI 語音通話（付費虹幣／分鐘起；視訊見 CALL_RC.video）：商城公告價，通話還沒有計費機制
 // 這則回覆實際寫了幾個字 → 該收多少虹幣（不超過選的模式）；一個字都沒寫出來＝失敗，不收
@@ -757,13 +759,17 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       else await rpc("warmth_refund", { p_charge: charge }).catch(() => null);
     };
     const vision = adv ? get("WARMTH_VISION_ADV") === "1" : get("WARMTH_VISION") === "1";
-    const maxTok = lm ? Math.max(200, Math.min(Math.ceil(lm.max * 1.6) + 80, Number(get("WARMTH_MAX_TOKENS_LONG")) || 8000)) : Math.max(200, Number(get("WARMTH_MAX_TOKENS")) || 1200);
+    // 會思考的模型（例如 Gemini）預設只想一點點：回得快，額度也不會被思考吃掉（WARMTH_REASONING 可以改，填 off 就不送）
+    const effort = get("WARMTH_REASONING") || "low";
+    // max_tokens：思考用掉的 token 也算在裡面（Gemini 的 low 最多約 1,024）。以前極簡只給 200、日常 560，思考完就沒剩幾個字可以寫，
+    // 回覆在句子中間被切斷（12/8 內測：「今天天」）。長度交給提示詞（withRules）控制，max_tokens 只是保險：
+    // 字數的量（中文一個字最多約 2 個 token）再加上思考的預算。實際扣的虹幣照寫出來的字數結算，給得多不會多收。
+    const think = effort === "off" || effort === "none" ? 0 : (THINK_TOK[effort] ?? 2048);
+    const maxTok = (lm ? Math.max(400, Math.min(lm.max * 2 + 200, Number(get("WARMTH_MAX_TOKENS_LONG")) || 8000)) : Math.max(200, Number(get("WARMTH_MAX_TOKENS")) || 1200)) + think;
     let msgs = vision ? body.messages : noImages(body.messages);
     if (talk || cat === "multi" || cat === "proactive") msgs = withRules(msgs, lm);
     const up: any = { ...body, model: adv ? get("WARMTH_MODEL_ADV") : modelBasic(), messages: [{ role: "system", content: BRAND }, ...msgs] };
     const pubModel = adv ? "warmth-advanced" : "warmth-basic";
-    // 會思考的模型（例如 Gemini）預設只想一點點：回得快，額度也不會被思考吃掉（WARMTH_REASONING 可以改，填 off 就不送）
-    const effort = get("WARMTH_REASONING") || "low";
     if (up.reasoning_effort === undefined && effort !== "off") up.reasoning_effort = effort;
     if (lm) { const key = typeof up.max_completion_tokens === "number" ? "max_completion_tokens" : "max_tokens"; delete up.max_tokens; delete up.max_completion_tokens; up[key] = maxTok; }   // 選了長度：照長度給
     else {

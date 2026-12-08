@@ -161,7 +161,8 @@
   // 這次請求要帶的 pay：關掉確認、或這次開啟已同意自動扣＝auto
   function modeFor() { try { if (sessionStorage.getItem('warmth.len.auto') === '1') return 'auto'; } catch (e) { /* 略過 */ } return confirmOn() ? '' : 'auto'; }
   // 這句用虹幣聊完了：實際收了多少
-  function paid(rc, coins) { if (showOn()) toast('這句用了 ' + num(rc) + ' 虹幣' + (coins != null && coins !== '' ? '，剩 ' + num(coins) : '')); emit('yw-len-paid', { rc: rc, coins: coins }); }
+  // 0 虹幣（同一句接著寫完、重送，伺服器不重複扣）：不跳提示，只更新餘額
+  function paid(rc, coins) { if (showOn() && +rc > 0) toast('這句用了 ' + num(rc) + ' 虹幣' + (coins != null && coins !== '' ? '，剩 ' + num(coins) : '')); emit('yw-len-paid', { rc: rc, coins: coins }); }
   // 發送前預估：選的長度最多扣幾次（實際照字數結算）
   function estimate(id) { var l = by(id || get()); return { id: l.id, name: l.name, pts: pts(l), max: l.max, rc: l.rc }; }
   window.YWLen = { lens: LENS, pts: pts, ptsFor: ptsFor, estimate: estimate, get: get, set: function (id) { lset(LK, by(id).id); emit('yw-len-change', { id: by(id).id }); }, by: by, sheet: sheet, ask: ask, modeFor: modeFor, paid: paid, confirmOn: confirmOn, showOn: showOn };

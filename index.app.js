@@ -20974,7 +20974,7 @@ class QdA {
           if (!g.trim()) throw ywFail(ywM ? "length" : "empty", { tl: c.content.some((m) => m.type === "thinking" || m.type === "redacted_thinking") ? 1 : 0 }, null, true);
         }
         ywFl();
-        i?.onFinish?.({ reason: String(c.stop_reason ?? ""), truncated: c.stop_reason === "max_tokens" });
+        i?.onFinish?.({ reason: String(c.stop_reason ?? "dropped"), truncated: c.stop_reason === "max_tokens" || c.stop_reason == null });
         break;
       }
       ywFl();
@@ -21612,7 +21612,7 @@ async function ywGuard(P, A, cb2, call) {
     used > (st2[key] || 0) * 1.1 + 64 && (st2[key] = used, dirty = 1);
     cut && st2.nb && (delete st2.nb, delete st2.cap, dirty = 1);
     dirty && ywMem.put(st2);
-    if (ok2) return D.th && cb2?.onThinking?.(D.th[0], D.th[1]), cb2?.onFinish?.({ reason: D.fr, truncated: D.fr === "length" || D.fr === "max_tokens" }), out;
+    if (ok2) return D.th && cb2?.onThinking?.(D.th[0], D.th[1]), cb2?.onFinish?.({ reason: D.fr, truncated: D.fr === "length" || D.fr === "max_tokens" || D.fr === "dropped" }), out;
     if (D.html) throw Object.assign(cl(200, D.html), { ywWhy: "provider" });
     const w = D.err || !D.n && D.raw ? "provider" : D.rf ? "refusal" : D.fr === "content_filter" || D.pf || /safety|recitation|blocklist|prohibited|spii/i.test(D.fr) ? "filter" : cut ? "length" : saw ? "think" : "empty";
     if (!again && !D.tc && (w === "length" || w === "think" || w === "empty")) {
@@ -21738,13 +21738,13 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
           }
         }
       };
-      let b = false, L = "", x = null;
+      let b = false, L = "", x = null, ywDn = 0;
       const J = (O) => {
         const P = O.trim();
         if (!P.startsWith("data:")) return;
         b = true;
         const z = P.slice(5).trim();
-        if (z === "[DONE]") return;
+        if (z === "[DONE]") return void (ywDn = 1);
         let q;
         try {
           const H = JSON.parse(z), ywC = H.choices?.[0];
@@ -21794,6 +21794,8 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
         ywD.raw = L.trim().slice(0, 300);
       }
       else b || !L.trim() || (Yf(L) ? ywD.html = L.slice(0, 2e3) : ywD.raw = L.trim().slice(0, 300));
+      // 串流沒有 finish_reason 也沒有 [DONE] 就結束了（代理逾時、連線被關掉）：不能當成寫完了（12/8 內測：回覆停在「今天天」）
+      b && !ywStop && !ywDn && !ywD.fr && !ywD.err && !p.length && d.trim() && (ywD.fr = "dropped", console.warn("[llm] 串流沒有收到結束訊號就斷了，當成沒寫完"));
       {
         ywK && (ywD.uc = 1);
         const ywR = ywK ? (f += ywB, "") : ywB;
@@ -33566,6 +33568,29 @@ function $iA(e, A, t, i, n, s, a = 3) {
 `) : C.parts }));
 }
 const Eq = "（導演提示，這則不是對方說的話，不要回應這段提示本身）";
+// 回覆被長度上限切斷（finish_reason＝length／max_tokens）：接著寫完（12/8 內測：回覆停在「今天天」）。
+// 接著寫的請求帶同一個 ywWid（這一輪＋版本）：餘溫官方把它當成同一句重送，不會再扣一次虹幣。
+const ywContMax = 2;
+function ywContTail(s) { return [...String(s || "").replace(/\s+$/, "")].slice(-14).join(""); }
+function ywContNote(tail, bare) { return `${bare ? "" : Eq}你上一則訊息沒有說完，斷在「${tail}」。直接從斷掉的地方接著說完：第一個字就接在「${tail}」後面，不要重複已經說過的字，不要加開場白或解釋，把這次想說的話說完就停。`; }
+// 接上的開頭重複了斷掉前的最後幾個字：去掉重複的部分
+function ywContTrim(prev, add) {
+  const p = String(prev || ""), a = String(add || "");
+  for (let k = Math.min(24, p.length, a.length); k >= 2; k--) if (p.endsWith(a.slice(0, k))) return a.slice(k);
+  return a;
+}
+// 包住串流的回呼：開頭先收一小段，去掉跟前文重複的字（斷在一行中間時也去掉開頭的空白、換行）再交出去；text() 是實際交出去的全部
+function ywContFeed(prev, midLine, out) {
+  let buf = "", open = true, sent = "";
+  const go = (x) => { x && (sent += x, out(x)); };
+  const flush = () => { if (!open) return; open = false; let x = ywContTrim(prev, buf); midLine && (x = x.replace(/^[ \t\r\n]+/, "")); go(x); };
+  return { push: (x) => { if (!open) return go(x); buf += x; [...buf].length >= 16 && flush(); }, end: flush, text: () => sent };
+}
+// 接著寫了還是沒寫完：在這一輪最後放一張「回覆未完成」卡（os/chat-err.js 畫成卡片：繼續生成、重新生成）
+function ywCutCard(e, t, i, I, C, why) {
+  const ywDrop = why === "dropped";
+  return Et(e, { conversationId: t.id, sender: "system", kind: "system", content: `（${i.name} 這次的回覆沒有說完）`, turnId: I, variant: C, meta: { ...ywErrMeta({ kind: "cut", title: "回覆未完成", hint: `TA 這次的回覆${ywDrop ? "寫到一半連線就斷了" : "被長度上限切斷了"}。按「繼續生成」讓 TA 接著說完（同一句不會再扣虹幣），或「重新生成」整句重寫。`, detail: ywDrop ? "串流沒有收到結束訊號" : "", acts: ["continue", "retry"] }, I), cut: 1 } });
+}
 async function Ul(e, A) {
   const { conv: t, character: i } = A, n = e.data.tuning.chat, s = ot(e.db), a = s.nickname || s.name || "你", r = t.settings.mode ?? (t.type === "story" ? "novel" : "chat"), g = n.modes[r], I = A.turnId ?? Ze("t_"), C = A.variant ?? 0;
   A.turnId || e.db.run("INSERT INTO turns(id, conversation_id, created_at) VALUES(?,?,?)", I, t.id, e.now().getTime());
@@ -33587,24 +33612,47 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis ? XkA(e, i.id, [...
   e.bus.publish({ type: "typing", conversationId: t.id, sender: i.id, on: true });
   const nA = [];
   let rA = "", CA = null;
+  // ywWid：這一輪＋版本的請求編號。接著寫完、風格重寫、手動「繼續生成」都帶同一個，餘溫官方不會重複扣虹幣（重新生成是新的版本，照常計價）
+  const ywWid = `${I}~${C}`.slice(0, 40);
+  let ywMA = null, ywTailOf = null, ywProse = null, ywCut = false, ywPart = false;
   try {
     if (r === "chat") {
-      const hA = A.crisis || !c ? 1 : await $mA(e, i.id).catch(() => 1), mA = new IRA(e, t.id, i.id, I, C, n.maxBubbles, { quoteFrom: H, typo: W, delayMult: hA, pm: ywSt });
+      const hA = A.crisis || !c ? 1 : await $mA(e, i.id).catch(() => 1), mA = new IRA(e, t.id, i.id, I, C, n.maxBubbles, { quoteFrom: H, typo: W, delayMult: hA, pm: ywSt, join: A.ywJoin || null });
       let IA = "", ywHold = ywSt?.fit === "strict" && !A.crisis, ywTool = false;
+      ywMA = mA, ywTailOf = () => IA;
       const V = { onTool: (vA, Ae, Fe) => {
         ywTool = true, IA.trim() && (IA.split(`
 `).forEach((ywL) => mA.push(ywL)), IA = ""), mA.pushChip("tool", Fe.chip ?? vA, { tool: vA, ok: !Fe.isError }), Fe.chip && Wi(e, i.id, "tool", Fe.chip);
       }, onThinking: (vA, Ae) => mA.pushChip("thinking", Ae >= 1500 ? `想了 ${Math.round(Ae / 1e3)} 秒` : "想了一下", { thinking: vA.slice(0, 4e3), ms: Ae }) };
-      rA = await f.stream({ system: E, context: x, messages: m, maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, tools: b, deepThinking: i.data.deepThinking }, (vA) => {
+      const ywOnTxt = (vA) => {
         IA += vA;
         let Ae;
         for (; !ywHold && (Ae = IA.indexOf(`
 `)) >= 0; ) mA.push(IA.slice(0, Ae)), IA = IA.slice(Ae + 1);
-      }, V);
+      };
+      // 手動「繼續生成」：接在被切斷的那一則後面，開頭重複的字去掉
+      const ywJoinFeed = A.ywJoin ? ywContFeed(A.ywJoin.content, true, ywOnTxt) : null;
+      let ywFin = null;
+      V.onFinish = (vA) => {
+        ywFin = vA;
+      };
+      rA = await f.stream({ system: E, context: x, messages: m, maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, tools: b, deepThinking: i.data.deepThinking, ywWid }, ywJoinFeed ? ywJoinFeed.push : ywOnTxt, V);
+      ywJoinFeed && ywJoinFeed.end();
+      // 被長度上限切斷：接著寫完（最多 2 次）；接上的字直接接在還沒送出的那一行後面，不會變成另一個氣泡
+      for (let ywK = 0; ywK < ywContMax && ywFin?.truncated && String(rA ?? "").trim() && !ywTool; ywK++) {
+        console.warn(`[chat] 回覆沒寫完（${ywFin.reason === "dropped" ? "串流斷了" : "長度上限"}），接著寫完（第 ${ywK + 1} 次）`);
+        ywFin = null;
+        const ywF = ywContFeed(rA, IA.length > 0, ywOnTxt);
+        await f.stream({ system: E, context: x, messages: [...m, { role: "assistant", content: rA }, { role: "user", content: ywContNote(ywContTail(rA)) }], maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, deepThinking: i.data.deepThinking, ywWid }, ywF.push, { onFinish: (vA) => {
+          ywFin = vA;
+        } });
+        ywF.end(), rA += ywF.text();
+      }
+      ywCut = ywFin?.truncated ? String(ywFin.reason || "length") : "";
       if (ywHold) {
         const ywBad = ywTool ? [] : ywPMCheck(ywSt, IA);
         if (ywBad.length) try {
-          const ywR = await f.stream({ system: E, context: x, messages: [...m, { role: "user", content: ywPMRedo(ywBad, ywAn || ywPMAnchor(e, i, { stageLines: QY(e, i), callUser: a }), i.name) }], maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _ }, () => {
+          const ywR = await f.stream({ system: E, context: x, messages: [...m, { role: "user", content: ywPMRedo(ywBad, ywAn || ywPMAnchor(e, i, { stageLines: QY(e, i), callUser: a }), i.name) }], maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, ywWid }, () => {
           });
           ywR && ywR.trim() && ywPMCheck(ywSt, ywR).length < ywBad.length && (rA = ywR, IA = ywR);
         } catch (ywE) {
@@ -33613,11 +33661,11 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis ? XkA(e, i.id, [...
         IA = IA.split(`
 `), IA.slice(0, -1).forEach((ywL) => mA.push(ywL)), IA = IA[IA.length - 1];
       }
-      mA.push(IA), nA.push(...await mA.drain()), ywNL.flush(e, nA, pa, ea);
+      mA.push(IA), IA = "", nA.push(...await mA.drain()), ywNL.flush(e, nA, pa, ea);
       const EA = (vA) => {
         const Ae = nA.findIndex((Fe) => Fe.id === vA.id);
         Ae >= 0 && (nA[Ae] = vA);
-      }, cA = () => nA.filter((vA) => vA.kind === "text" && !vA.meta.fix), aA = cA().at(-1);
+      }, cA = () => nA.filter((vA) => vA.kind === "text" && !vA.meta.fix && vA.id !== A.ywJoin?.id), aA = cA().at(-1);   // 「繼續生成」接上的那則是玩家已經看過的：不收回、不改成語音
       z && Y.recall && aA && !aA.meta.typo && chA(aA.content, R, O, e.rand, gRA(e, i.id)) && (CA = aA);
       const dA = P && Y.innerVoice ? q3(rA) : null, xA = cA().filter((vA) => vA !== CA).at(-1);
       dA && xA && EA(pa(e, xA.id, xA.content, { ...xA.meta, os: dA }));
@@ -33628,24 +33676,58 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis ? XkA(e, i.id, [...
         const Fe = { ...vA, kind: "voice", meta: Ae };
         e.bus.publish({ type: "message_update", message: Fe }), EA(Fe);
       }
+      ywCut && nA.push(ywCutCard(e, t, i, I, C, ywCut));
     } else {
       const hA = { msg: null, acc: "", last: 0 }, mA = (cA, aA, dA) => {
         nA.push(Et(e, { conversationId: t.id, sender: i.id, kind: cA, content: aA, meta: dA, turnId: I, variant: C }));
       }, IA = { onTool: (cA, aA, dA) => {
         mA("tool", dA.chip ?? cA, { tool: cA, ok: !dA.isError }), dA.chip && Wi(e, i.id, "tool", dA.chip);
       }, onThinking: (cA, aA) => mA("thinking", aA >= 1500 ? `想了 ${Math.round(aA / 1e3)} 秒` : "想了一下", { thinking: cA.slice(0, 4e3), ms: aA }) };
-      rA = await f.stream({ system: E, context: x, messages: m, maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, tools: b, deepThinking: i.data.deepThinking }, (cA) => {
+      ywProse = hA;
+      const ywOnAcc = (cA) => {
         hA.acc += cA;
         const aA = rf(ywNL.inline(hA.acc));
         if (!aA) return;
         const dA = Date.now();
         hA.msg ? dA - hA.last > 300 && (hA.msg = pa(e, hA.msg.id, aA), hA.last = dA) : (hA.msg = Et(e, { conversationId: t.id, sender: i.id, content: aA, turnId: I, variant: C }), hA.last = dA);
-      }, IA);
+      };
+      let ywFin = null;
+      IA.onFinish = (cA) => {
+        ywFin = cA;
+      };
+      rA = await f.stream({ system: E, context: x, messages: m, maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, tools: b, deepThinking: i.data.deepThinking, ywWid }, ywOnAcc, IA);
+      for (let ywK = 0; ywK < ywContMax && ywFin?.truncated && String(rA ?? "").trim(); ywK++) {
+        console.warn(`[chat] 回覆沒寫完（${ywFin.reason === "dropped" ? "串流斷了" : "長度上限"}），接著寫完（第 ${ywK + 1} 次）`);
+        ywFin = null;
+        const ywF = ywContFeed(rA, !/\n\s*$/.test(rA), ywOnAcc);
+        await f.stream({ system: E, context: x, messages: [...m, { role: "assistant", content: rA }, { role: "user", content: ywContNote(ywContTail(rA)) }], maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, deepThinking: i.data.deepThinking, ywWid }, ywF.push, { onFinish: (cA) => {
+          ywFin = cA;
+        } });
+        ywF.end(), rA += ywF.text();
+      }
+      ywCut = ywFin?.truncated ? String(ywFin.reason || "length") : "";
       const V = rf(ywNL.inline(rA)), EA = t.type === "direct" && Y.innerVoice ? q3(rA) : null;
       hA.msg ? hA.msg = pa(e, hA.msg.id, V, EA ? { ...hA.msg.meta, os: EA } : void 0) : V && (hA.msg = Et(e, { conversationId: t.id, sender: i.id, content: V, turnId: I, variant: C, meta: EA ? { os: EA } : {} })), hA.msg && nA.push(hA.msg);
+      ywCut && hA.msg && nA.push(ywCutCard(e, t, i, I, C, ywCut));
     }
   } catch (hA) {
-    const mA = hA instanceof AJ, ywE = mA ? null : ywErrOf(hA, { official: !!f.ywSrc?.official }), IA = Et(e, { conversationId: t.id, sender: mA ? i.id : "system", kind: mA ? "text" : "system", content: mA ? ywNL.alt(i, "……這個我不太想聊，換個話題好不好", "refuse") : `（${i.name} 的訊息沒送出：${ywE.title}）`, turnId: I, variant: C, meta: mA ? {} : ywErrMeta(ywE, I) });
+    // 串流到一半斷掉（網路、逾時、服務商出錯）：已經說出來的部分留著（最後一行以前會掉），卡片多一個「繼續生成」
+    try {
+      if (ywMA) {
+        const ywT = ywTailOf ? ywTailOf() : "";
+        ywT && ywT.trim() && ywMA.push(ywT), await ywMA.drain(), ywPart = ywMA.lines.length > 0;
+      } else if (ywProse && ywProse.msg) {
+        const ywV = rf(ywNL.inline(ywProse.acc));
+        ywV && (ywProse.msg = pa(e, ywProse.msg.id, ywV)), nA.push(ywProse.msg), ywPart = true;
+      }
+    } catch (ywE2) {
+      console.error("[chat] 留下已經說出來的部分", ywE2);
+    }
+    const mA = hA instanceof AJ, ywE = mA ? null : ywErrOf(hA, { official: !!f.ywSrc?.official }), ywEM = mA ? {} : ywErrMeta(ywE, I);
+    // 已經串流出字了：不可能是中轉站不讓連、網址錯；瀏覽器把連線被重設也回報成「failed to fetch」→ 說成「連線中斷」
+    !mA && ywPart && /^(cors|network|url)$/.test(ywEM.errKind) && (ywE.kind = "network", ywE.title = "連線中斷") && Object.assign(ywEM, { errKind: "network", errTitle: "連線中斷", errHint: "TA 寫到一半連線斷了。按「繼續生成」讓 TA 接著說完（同一句不會再扣虹幣），或「重新生成」整句重寫。", errActs: ["retry"] });
+    !mA && ywPart && (ywEM.errActs = ["continue", ...ywEM.errActs.filter((ywX) => ywX !== "continue")], ywEM.errTitle = `回覆未完成：${ywEM.errTitle}`, ywEM.retry = { turnId: I }, ywEM.cut = 1);
+    const IA = Et(e, { conversationId: t.id, sender: mA ? i.id : "system", kind: mA ? "text" : "system", content: mA ? ywNL.alt(i, "……這個我不太想聊，換個話題好不好", "refuse") : `（${i.name} ${ywPart ? "的回覆沒有說完" : "的訊息沒送出"}：${ywE.title}）`, turnId: I, variant: C, meta: ywEM });
     nA.push(IA);
   } finally {
     e.bus.publish({ type: "typing", conversationId: t.id, sender: i.id, on: false });
@@ -33799,13 +33881,17 @@ class IRA {
         const g = ghA(t, this.ctx.rand);
         g && (a = g.wrong, r = g.fix, s.typo = true, this.typoPending = false);
       }
-      ywS.sub && (s.sub = ywS.sub), this.out.push(this.add(a, "text", s)), r && (await eQ.wait(ob(r, i.typingMsPerChar, i.typingMinMs, i.typingMaxMs)), this.add(r, "text", { fix: true }));
+      ywS.sub && (s.sub = ywS.sub), this.out.push(n === 0 && this.style.join ? this.ywJoin(a) : this.add(a, "text", s)), r && (await eQ.wait(ob(r, i.typingMsPerChar, i.typingMinMs, i.typingMaxMs)), this.add(r, "text", { fix: true }));
     });
   }
   pushChip(A, t, i) {
     this.chain = this.chain.then(() => {
       this.add(t, A, i);
     });
+  }
+  ywJoin(A) {
+    const j = this.style.join, cur = this.ctx.db.get("SELECT content FROM messages WHERE id = ? AND deleted_at IS NULL", j.id), n = pa(this.ctx, j.id, `${cur ? cur.content : j.content}${A}`);
+    return this.order.push(n.id), this.latest.set(n.id, n), n;
   }
   async drain() {
     return await this.chain, this.order.map((A) => this.latest.get(A)).filter((A) => A.kind !== "tool" && A.kind !== "thinking");
@@ -34625,6 +34711,26 @@ ${S}${ywKinGrpEnd(n)}` }], maxTokens: 900, purpose: "chat", mock: { kind: "group
     }
   }
   return P;
+}
+// 「回覆未完成」卡的「繼續生成」：讓 TA 從被切斷的地方接著說完（同一輪、同一個版本；請求編號一樣，餘溫官方不重複扣虹幣）
+function ywContPrep(e, A) {
+  const t = e.db.get("SELECT * FROM turns WHERE id = ?", A);
+  if (!t) throw Object.assign(new Error("找不到這一輪"), { st: 404 });
+  const i = Xn(e.db, t.conversation_id);
+  if (!i || i.type !== "direct" || i.members.length !== 1) throw Object.assign(new Error("這裡不能繼續生成，請按重新生成"), { st: 400 });
+  const ch = zA(e.db, i.members[0]);
+  if (!ch) throw Object.assign(new Error("找不到這位角色"), { st: 404 });
+  const rows = e.db.all("SELECT * FROM messages WHERE turn_id = ? AND variant = ? AND deleted_at IS NULL ORDER BY created_at", A, t.active_variant).map(ea), last = [...rows].reverse().find((m) => m.sender === ch.id && (m.kind === "text" || m.kind === "voice"));
+  if (!last) throw Object.assign(new Error("這一輪還沒有說出任何話，請按重新生成"), { st: 400 });
+  const later = e.db.get("SELECT id FROM messages WHERE conversation_id = ? AND sender = 'user' AND deleted_at IS NULL AND created_at > ? LIMIT 1", i.id, last.createdAt);
+  if (later) throw Object.assign(new Error("之後已經聊了別的，接著說會插到後面去；要的話請長按那則重新生成"), { st: 409 });
+  return { t, conv: i, ch, rows, last };
+}
+async function ywContinue(e, P) {
+  const { t, conv, ch, rows, last } = P;
+  for (const m of rows) m.sender === "system" && m.meta && (m.meta.errKind || m.meta.cut) && pY(e, m.id);   // 先把「回覆未完成」卡拿掉
+  const join = last.kind === "text" && !/[。！？!?…~～」』）)\]]$/.test(String(last.content).trim()) ? last : null;
+  await Ul(e, { conv, character: ch, turnId: t.id, variant: t.active_variant, directorNote: ywContNote(ywContTail(last.content), true), ywJoin: join });
 }
 async function mY(e, A) {
   const t = e.db.get("SELECT * FROM turns WHERE id = ?", A);
@@ -39452,7 +39558,15 @@ ${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房�
   }), i.post("/api/conversations/:id/clear", async (c) => c.json({ summarized: await jx(A, c.req.param("id")) })), i.post("/api/conversations/:id/wipe", async (c) => c.json(ywWipeConv(A, c.req.param("id"), await c.req.json().catch(() => null)))), i.post("/api/conversations/:id/read", (c) => (A.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", A.now().getTime(), c.req.param("id")), c.json({ ok: true }))), i.post("/api/conversations/:id/action", async (c) => {
     const E = await c.req.json();
     return await ZSA(A, c.req.param("id"), E), c.json({ ok: true });
-  }), i.post("/api/turns/:id/regenerate", async (c) => (mY(A, c.req.param("id")).catch((E) => console.error("[regenerate]", E)), c.json({ ok: true }))), i.post("/api/turns/:id/variant", async (c) => {
+  }), i.post("/api/turns/:id/regenerate", async (c) => (mY(A, c.req.param("id")).catch((E) => console.error("[regenerate]", E)), c.json({ ok: true }))), i.post("/api/turns/:id/continue", async (c) => {
+    let E;
+    try {
+      E = ywContPrep(A, c.req.param("id"));
+    } catch (d) {
+      return c.json({ error: String(d && d.message || d) }, d && d.st || 400);
+    }
+    return ywContinue(A, E).catch((d) => console.error("[continue]", d)), c.json({ ok: true });
+  }), i.post("/api/turns/:id/variant", async (c) => {
     const E = await c.req.json();
     return anA(A, c.req.param("id"), E.variant), c.json({ ok: true });
   }), i.get("/api/turns/:id", (c) => {
