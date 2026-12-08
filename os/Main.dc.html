@@ -1909,11 +1909,12 @@ class Component extends DCLogic {
     this.setState({ coins: this.walletGet().coins });
     if (inv && inv.who && this.CH[inv.who] && Date.now() - (inv.at || 0) < 45 * 60000) this.setState({ together: inv.who, tsong: this.SONGS[inv.song] ? inv.song : 2, tT0: inv.at || Date.now(), tnow: Date.now() });
   }
-  componentDidUpdate(pp, ps) { if (!ps) return; pp = pp || {};
-    if (!ps) return;
-    const s = this.state;
-    const a = (ps.threads[ps.who] || []).length, b = (s.threads[s.who] || []).length;
-    if (a !== b || ps.typing !== s.typing || ps.replyTo !== s.replyTo || ps.who !== s.who || (ps.view !== s.view && s.view === 'chat')) this.toBottom();
+  componentDidUpdate() {
+    // dc-runtime 只傳上一次的 props、不傳上一次的 state（以前在這裡等 prevState，捲到底從來沒執行過）：自己記上一次看到的
+    const s = this.state, n = ((s.threads || {})[s.who] || []).length, p = this._cdu;
+    this._cdu = { n, typing: s.typing, replyTo: s.replyTo, who: s.who, view: s.view };
+    if (!p) return;
+    if (p.n !== n || p.typing !== s.typing || p.replyTo !== s.replyTo || p.who !== s.who || (p.view !== s.view && s.view === 'chat')) this.toBottom();
   }
   componentWillUnmount() { clearInterval(this.tick); this.timers.forEach(clearTimeout); }
   toBottom() { this.later(30, () => { const el = document.getElementById('msglist'); if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); }); }
