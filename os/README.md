@@ -207,6 +207,7 @@
   `proactiveCallOff`（不主動來電）、`voiceSamples`（試音台詞，字串陣列；聲音頁的試聽用，沒有就用通用台詞）、`stage`（形象：`{ type: 'live2d', model, profile, poster }`，給視覺小說、之後的通話用）。
   `/api/officials` 多回 `family`、`fan`、`note`、`voiceSamples`、`stage`（不含任何聲音代碼）。`stage` 由視覺小說模式使用（見下面「形象」）。
   第 33 位齋田綠（`official_saitamidori`）也是使用者給的人設，也帶 Live2D 形象（`assets/live2d/saitamidori/`）；年齡依原設定的「實際年齡」記成 18。
+  第 34 位 Load（`official_load`，遊戲《空盒子》Empty Box 的學生會長／世界管理員）是使用者給的二創人設，`fan: true` 附出處說明；原作沒交代年齡，以高中生看待：`growth.track: "bond"`（不走戀愛），`virtualSelf`（知道自己在遊戲裡），管理員能力與異常演出只在故事裡、不碰真實裝置，`neverDo` 寫明不監控、不阻止退出。頭像 `avatars/load.svg`。
   古風 7 位共用的世界規則：雲州的「傳字鏡」經玄月山靈泉裡的「泉中匣」中繼，和新霓市的手機互通（只能傳字、聲音、照片；朔月那晚收不到）。頭像在 `avatars/`。
 - `RoundTable.html`＋`roundtable*.js`／`roundtable.css`：圓桌會議（大廳、四步建立、會議室五種視圖、觀點地圖、WARMTH ARCHIVE 成果與封存、紀錄、收藏）。localStorage `warmth.roundtable.*`。
 - `Werewolf.html`＋`werewolf-engine.js`（規則引擎 `window.WWEngine`）／`werewolf-ai.js`（AI 玩家 `window.WWAI`，只拿得到自己該知道的資訊）／`werewolf.js`（介面）／`werewolf-sfx.js`／`werewolf.css`。
