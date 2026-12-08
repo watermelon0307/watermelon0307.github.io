@@ -1,0 +1,261 @@
+// 西班牙文 A1：打招呼、自我介紹、數字、家人、食物
+# VOCAB
+// 問候
+hola | O-la | 感 | 你好、嗨 | ¡[Hola]! ¿Cómo estás? | 嗨！你好嗎？ | 問候
+adiós | a-DIÓS | 感 | 再見 | [Adiós], hasta mañana. | 再見，明天見。 | 問候
+gracias | GRA-cias | 感 | 謝謝 | Muchas [gracias] por tu ayuda. | 非常謝謝你的幫忙。 | 問候
+por favor | por fa-VOR | 片語 | 請、麻煩你 | Un café, [por favor]. | 請給我一杯咖啡。 | 問候
+buenos días | BUE-nos DÍ-as | 片語 | 早安 | [Buenos días], señora García. | 早安，賈西亞太太。 | 問候
+buenas noches | - | 片語 | 晚安 | [Buenas noches], mamá. | 晚安，媽媽。 | 問候
+perdón | per-DÓN | 感 | 對不起、不好意思 | [Perdón], ¿habla usted chino? | 不好意思，請問您會說中文嗎？ | 問候
+sí | - | 副 | 是、對 | [Sí], soy de Taiwán. | 對，我來自台灣。 | 問候
+no | - | 副 | 不、沒有 | [No] tengo hermanos. | 我沒有兄弟姊妹。 | 問候
+bien | - | 副 | 好、很好 | Estoy muy [bien], gracias. | 我很好，謝謝。 | 問候
+mucho gusto | - | 片語 | 幸會 | [Mucho gusto], soy Elena. | 幸會，我是艾蓮娜。 | 問候
+el nombre | - | 名 | 名字 | Mi [nombre] es Ana. | 我的名字是安娜。 | 問候
+llamarse | lla-MAR-se | 動 | 叫（某個名字） | [Me llamo] Carlos. | 我叫卡洛斯。 | 問候
+el señor | se-ÑOR | 名 | 先生 | El [señor] López es mi profesor. | 羅培茲先生是我的老師。 | 問候
+la señora | se-ÑO-ra | 名 | 女士、太太 | La [señora] Pérez vive aquí. | 裴瑞茲太太住在這裡。 | 問候
+// 家庭
+la familia | fa-MI-lia | 名 | 家庭、家人 | Mi [familia] es pequeña. | 我的家庭很小。 | 家庭
+el padre | - | 名 | 父親 | Mi [padre] trabaja en un banco. | 我父親在銀行工作。 | 家庭
+la madre | - | 名 | 母親 | Mi [madre] cocina muy bien. | 我母親很會做菜。 | 家庭
+el hermano | er-MA-no | 名 | 哥哥、弟弟 | Mi [hermano] tiene diez años. | 我弟弟十歲。 | 家庭
+la hermana | er-MA-na | 名 | 姊姊、妹妹 | Mi [hermana] estudia inglés. | 我姊姊學英文。 | 家庭
+el hijo | I-jo | 名 | 兒子 | Su [hijo] tiene cinco años. | 他的兒子五歲。 | 家庭
+la hija | I-ja | 名 | 女兒 | Mi [hija] se llama Lucía. | 我女兒叫露西亞。 | 家庭
+el abuelo | a-BUE-lo | 名 | 爺爺、外公 | Mi [abuelo] vive en el campo. | 我爺爺住在鄉下。 | 家庭
+la abuela | a-BUE-la | 名 | 奶奶、外婆 | Mi [abuela] tiene ochenta años. | 我奶奶八十歲。 | 家庭
+el amigo | - | 名 | 朋友 | Pedro es mi [amigo]. | 佩德羅是我的朋友。 | 家庭
+el niño | NI-ño | 名 | 小孩、男孩 | El [niño] juega en el parque. | 小男孩在公園玩。 | 家庭
+la mujer | mu-JER | 名 | 女人、妻子 | La [mujer] de Juan es médica. | 胡安的妻子是醫生。 | 家庭
+el hombre | OM-bre | 名 | 男人 | Ese [hombre] es mi tío. | 那個男人是我的叔叔。 | 家庭
+// 數字
+uno | - | 數 | 一 | Solo quiero [uno], gracias. | 我只要一個，謝謝。 | 數字
+dos | - | 數 | 二 | Tengo [dos] hermanas. | 我有兩個姊妹。 | 數字
+tres | - | 數 | 三 | Hay [tres] sillas en la cocina. | 廚房裡有三張椅子。 | 數字
+cuatro | CUA-tro | 數 | 四 | Mi hijo tiene [cuatro] años. | 我兒子四歲。 | 數字
+cinco | - | 數 | 五 | Trabajo [cinco] días a la semana. | 我一星期工作五天。 | 數字
+seis | - | 數 | 六 | La clase empieza a las [seis]. | 課六點開始。 | 數字
+siete | SIE-te | 數 | 七 | Una semana tiene [siete] días. | 一個星期有七天。 | 數字
+ocho | - | 數 | 八 | Son las [ocho] de la mañana. | 現在是早上八點。 | 數字
+nueve | NUE-ve | 數 | 九 | La tienda abre a las [nueve]. | 商店九點開門。 | 數字
+diez | - | 數 | 十 | El libro cuesta [diez] euros. | 這本書十歐元。 | 數字
+veinte | VEIN-te | 數 | 二十 | Mi hermana tiene [veinte] años. | 我姊姊二十歲。 | 數字
+cien | - | 數 | 一百 | En la escuela hay [cien] estudiantes. | 學校裡有一百個學生。 | 數字
+// 食物
+el pan | - | 名 | 麵包 | Compro [pan] todos los días. | 我每天買麵包。 | 食物
+el agua | A-gua | 名 | 水（陰性名詞，單數冠詞用 el） | Bebo mucha [agua]. | 我喝很多水。 | 食物
+la leche | - | 名 | 牛奶 | El niño bebe [leche]. | 小男孩喝牛奶。 | 食物
+el café | ca-FÉ | 名 | 咖啡 | Quiero un [café] con leche. | 我想要一杯牛奶咖啡。 | 食物
+el té | - | 名 | 茶 | Mi madre bebe [té] verde. | 我母親喝綠茶。 | 食物
+la manzana | - | 名 | 蘋果 | Como una [manzana] cada día. | 我每天吃一顆蘋果。 | 食物
+el arroz | a-RROZ | 名 | 米飯 | En Taiwán comemos mucho [arroz]. | 在台灣我們吃很多米飯。 | 食物
+la carne | - | 名 | 肉 | No como [carne]. | 我不吃肉。 | 食物
+el pescado | - | 名 | 魚（食物） | Hoy comemos [pescado]. | 今天我們吃魚。 | 食物
+el huevo | UE-vo | 名 | 蛋 | Quiero un [huevo] y pan. | 我要一顆蛋和麵包。 | 食物
+la fruta | - | 名 | 水果 | Me gusta la [fruta]. | 我喜歡水果。 | 食物
+el queso | QUE-so | 名 | 起司 | Este [queso] es muy bueno. | 這個起司很好吃。 | 食物
+comer | co-MER | 動 | 吃 | ¿Qué quieres [comer]? | 你想吃什麼？ | 食物
+beber | be-BER | 動 | 喝 | ¿Quieres [beber] algo? | 你想喝點什麼嗎？ | 食物
+el desayuno | de-sa-YU-no | 名 | 早餐 | El [desayuno] es a las siete. | 早餐是七點。 | 食物
+la cena | - | 名 | 晚餐 | La [cena] está en la mesa. | 晚餐在桌上。 | 食物
+// 住家
+la casa | - | 名 | 房子、家 | Mi [casa] tiene tres habitaciones. | 我家有三個房間。 | 住家
+la habitación | a-bi-ta-CIÓN | 名 | 房間 | Mi [habitación] es pequeña. | 我的房間很小。 | 住家
+la cocina | - | 名 | 廚房 | Mi padre está en la [cocina]. | 我父親在廚房。 | 住家
+el baño | BA-ño | 名 | 浴室、廁所 | ¿Dónde está el [baño]? | 廁所在哪裡？ | 住家
+la mesa | - | 名 | 桌子 | El libro está en la [mesa]. | 書在桌上。 | 住家
+la silla | SI-lla | 名 | 椅子 | Esta [silla] es nueva. | 這張椅子是新的。 | 住家
+la cama | - | 名 | 床 | El gato está en la [cama]. | 貓在床上。 | 住家
+la puerta | PUER-ta | 名 | 門 | La [puerta] está abierta. | 門開著。 | 住家
+la ventana | - | 名 | 窗戶 | Mi habitación tiene una [ventana] grande. | 我的房間有一扇大窗戶。 | 住家
+vivir | vi-VIR | 動 | 住、生活 | [Vivo] en Taipéi con mi familia. | 我和家人住在台北。 | 住家
+// 學校
+la escuela | es-CUE-la | 名 | 學校 | Los niños van a la [escuela]. | 孩子們去上學。 | 學校
+el libro | - | 名 | 書 | Este [libro] es muy interesante. | 這本書很有趣。 | 學校
+el estudiante | - | 名 | 學生 | Soy [estudiante] de español. | 我是學西班牙文的學生。 | 學校
+el profesor | pro-fe-SOR | 名 | 老師 | El [profesor] es de México. | 老師來自墨西哥。 | 學校
+la clase | - | 名 | 課、班級 | Tengo [clase] de español los lunes. | 我每週一有西班牙文課。 | 學校
+estudiar | es-tu-DIAR | 動 | 讀書、研讀 | [Estudio] en casa por la noche. | 我晚上在家讀書。 | 學校
+aprender | a-pren-DER | 動 | 學、學會 | Quiero [aprender] español. | 我想學西班牙文。 | 學校
+leer | le-ER | 動 | 讀、閱讀 | Me gusta [leer] libros. | 我喜歡看書。 | 學校
+escribir | es-cri-BIR | 動 | 寫 | [Escribo] mi nombre en el libro. | 我把名字寫在書上。 | 學校
+el español | es-pa-ÑOL | 名 | 西班牙文 | El [español] es un idioma bonito. | 西班牙文是很美的語言。 | 學校
+la pregunta | - | 名 | 問題 | Tengo una [pregunta], profesor. | 老師，我有一個問題。 | 學校
+// 時間
+el día | DÍ-a | 名 | 天、日子（陽性名詞） | Hoy es un [día] bonito. | 今天是美好的一天。 | 時間
+la semana | - | 名 | 星期、週 | Esta [semana] tengo mucho trabajo. | 這個星期我有很多工作。 | 時間
+el mes | - | 名 | 月 | Un año tiene doce [meses]. | 一年有十二個月。 | 時間
+el año | A-ño | 名 | 年、歲 | Este [año] voy a España. | 今年我要去西班牙。 | 時間
+hoy | oy | 副 | 今天 | [Hoy] no tengo clase. | 我今天沒有課。 | 時間
+mañana | ma-ÑA-na | 副 | 明天 | [Mañana] voy a la escuela. | 我明天去學校。 | 時間
+ahora | a-O-ra | 副 | 現在 | [Ahora] estoy en casa. | 我現在在家。 | 時間
+la hora | O-ra | 名 | 小時、鐘點 | ¿Qué [hora] es? | 現在幾點？ | 時間
+la noche | - | 名 | 晚上、夜晚 | Leo un libro por la [noche]. | 我晚上看書。 | 時間
+la tarde | - | 名 | 下午 | Por la [tarde] voy al parque. | 我下午去公園。 | 時間
+el lunes | - | 名 | 星期一 | El [lunes] trabajo en la tienda. | 我星期一在店裡工作。 | 時間
+el domingo | - | 名 | 星期日 | El [domingo] como con mis abuelos. | 我星期日和爺爺奶奶吃飯。 | 時間
+// 描述
+grande | - | 形 | 大的 | Madrid es una ciudad [grande]. | 馬德里是一座大城市。 | 描述
+pequeño | pe-QUE-ño | 形 | 小的 | Mi coche es [pequeño]. | 我的車很小。 | 描述
+bueno | BUE-no | 形 | 好的 | Es un restaurante muy [bueno]. | 這是一家很好的餐廳。 | 描述
+malo | - | 形 | 壞的、不好的 | Este café es [malo]. | 這咖啡不好喝。 | 描述
+bonito | - | 形 | 漂亮的 | Tu casa es muy [bonita]. | 你的家很漂亮。 | 描述
+nuevo | NUE-vo | 形 | 新的 | Tengo un coche [nuevo]. | 我有一輛新車。 | 描述
+viejo | VIE-jo | 形 | 舊的、老的 | Este libro es muy [viejo]. | 這本書很舊。 | 描述
+alto | - | 形 | 高的 | Mi hermano es muy [alto]. | 我哥哥很高。 | 描述
+feliz | fe-LIZ | 形 | 快樂的、幸福的 | Soy muy [feliz] aquí. | 我在這裡很快樂。 | 描述
+cansado | - | 形 | 累的 | Hoy estoy muy [cansado]. | 我今天很累。 | 描述
+rojo | RO-jo | 形 | 紅色的 | La puerta es [roja]. | 門是紅色的。 | 描述
+blanco | - | 形 | 白色的 | Tengo un gato [blanco]. | 我有一隻白貓。 | 描述
+negro | - | 形 | 黑色的 | Mi coche es [negro]. | 我的車是黑色的。 | 描述
+azul | a-ZUL | 形 | 藍色的 | Mi silla es [azul]. | 我的椅子是藍色的。 | 描述
+mucho | - | 形 | 很多的 | Tengo [muchos] amigos en España. | 我在西班牙有很多朋友。 | 描述
+muy | - | 副 | 很、非常 | Mi abuela es [muy] simpática. | 我奶奶人很好。 | 描述
+// 動作
+ser | - | 動 | 是（身分、特徵） | Quiero [ser] profesor. | 我想當老師。 | 動作
+estar | es-TAR | 動 | 在、處於（某種狀態） | ¿Dónde [está] el hospital? | 醫院在哪裡？ | 動作
+tener | te-NER | 動 | 有 | [Tengo] dos gatos. | 我有兩隻貓。 | 動作
+ir | - | 動 | 去 | [Voy] a casa de mi abuela. | 我去奶奶家。 | 動作
+hablar | a-BLAR | 動 | 說、講話 | [Hablo] chino y un poco de español. | 我說中文和一點西班牙文。 | 動作
+trabajar | tra-ba-JAR | 動 | 工作 | Mi madre [trabaja] en un hospital. | 我母親在醫院工作。 | 動作
+querer | que-RER | 動 | 想要、愛 | [Quiero] un vaso de agua. | 我想要一杯水。 | 動作
+hacer | a-CER | 動 | 做 | ¿Qué [haces] los domingos? | 你星期日都做什麼？ | 動作
+poder | po-DER | 動 | 能、可以 | ¿[Puedes] hablar más despacio? | 你可以說慢一點嗎？ | 動作
+venir | ve-NIR | 動 | 來 | Mi amigo [viene] a mi casa hoy. | 我朋友今天來我家。 | 動作
+comprar | com-PRAR | 動 | 買 | Quiero [comprar] fruta. | 我想買水果。 | 動作
+mirar | mi-RAR | 動 | 看 | Los niños [miran] la televisión. | 孩子們在看電視。 | 動作
+escuchar | es-cu-CHAR | 動 | 聽 | [Escucho] música en el autobús. | 我在公車上聽音樂。 | 動作
+gustar | gus-TAR | 動 | 使喜歡 | Me [gusta] el café. | 我喜歡咖啡。 | 動作
+// 城市
+la ciudad | ciu-DAD | 名 | 城市 | Taipéi es una [ciudad] muy bonita. | 台北是一座很美的城市。 | 城市
+la calle | CA-lle | 名 | 街道 | Vivo en esta [calle]. | 我住在這條街。 | 城市
+la tienda | TIEN-da | 名 | 商店 | La [tienda] está cerrada hoy. | 商店今天沒開。 | 城市
+el restaurante | res-tau-RAN-te | 名 | 餐廳 | Comemos en un [restaurante] chino. | 我們在一家中餐廳吃飯。 | 城市
+el hospital | os-pi-TAL | 名 | 醫院 | El [hospital] es muy grande. | 這間醫院很大。 | 城市
+el parque | PAR-que | 名 | 公園 | Hay un [parque] cerca de mi casa. | 我家附近有一座公園。 | 城市
+el coche | - | 名 | 汽車（拉丁美洲也說 el carro、el auto） | Voy al trabajo en [coche]. | 我開車去上班。 | 城市
+el autobús | au-to-BÚS | 名 | 公車 | Voy a la escuela en [autobús]. | 我搭公車去學校。 | 城市
+el dinero | - | 名 | 錢 | No tengo [dinero]. | 我沒有錢。 | 城市
+el país | pa-ÍS | 名 | 國家 | España es un [país] muy bonito. | 西班牙是很美的國家。 | 城市
+aquí | a-QUÍ | 副 | 這裡 | Mi casa está [aquí]. | 我家在這裡。 | 城市
+dónde | DÓN-de | 副 | 哪裡 | ¿[Dónde] vives? | 你住在哪裡？ | 城市
+
+# GRAMMAR
+G | ser 的現在式與主詞代名詞 | ser（是）用來說身分、職業、國籍和特徵，變化是 soy、eres、es、somos、sois、son。主詞代名詞（yo、tú、él、ella、usted、nosotros、vosotros、ellos、ustedes）常常省略，因為動詞字尾已經表示主詞。vosotros 主要在西班牙使用，拉丁美洲用 ustedes。 | Soy estudiante y mis padres son profesores. | 我是學生，我的父母是老師。
+Q | Nosotros ___ de Taiwán. | soy | es | somos | son | C | 主詞 nosotros（我們）配 somos。soy 配 yo，es 配 él、ella、usted，son 配 ellos、ustedes。
+Q | ¿Tú ___ el hermano de Ana? | eres | es | soy | sois | A | 主詞 tú 配 eres。es 是 él、ella、usted 的形式，sois 是 vosotros 的形式。
+
+G | estar：位置與暫時的狀態 | estar 用來說「在哪裡」以及暫時的狀態、心情，變化是 estoy、estás、está、estamos、estáis、están。注意 estás、está、estáis、están 要寫重音符號。 | Estoy en casa y estoy cansado. | 我在家，而且我很累。
+Q | Mis padres ___ en el restaurante. | está | están | estamos | estoy | B | 主詞 mis padres 是第三人稱複數，用 están。
+Q | ¿Cómo ___ usted? | estás | estoy | están | está | D | usted（您）雖然是對聽話的人說，動詞要用第三人稱單數 está。estás 是 tú 的形式。
+
+G | ser 和 estar 的差別 | 兩個動詞中文常常都翻成「是」。ser 說本質：身分、職業、國籍、個性、時間；estar 說位置和暫時的狀態。簡單的記法：「是什麼」用 ser，「在哪裡、現在怎麼樣」用 estar。 | Mi madre es médica y ahora está en el hospital. | 我母親是醫生，她現在在醫院。
+Q | Madrid ___ en España. | es | está | son | están | B | 說地點的位置用 estar；Madrid 是單數，所以用 está。
+Q | Mi hermana ___ profesora. | está | estás | es | eres | C | 職業用 ser；mi hermana 是第三人稱單數，用 es。
+
+G | 名詞的性別與定冠詞 el、la、los、las | 名詞分陽性和陰性：-o 結尾的多半是陽性（el libro），-a 結尾的多半是陰性（la casa），-ción、-dad 結尾的是陰性。常見的例外有 el día、el problema、la mano。定冠詞單數用 el、la，複數用 los、las。 | El libro está en la mesa. | 書在桌上。
+Q | ___ ciudad es muy grande. | El | Los | Las | La | D | -dad 結尾的名詞是陰性，ciudad 又是單數，所以用 la。
+Q | 下列哪一個組合正確？ | la día | el mano | el problema | la libro | C | problema 雖然以 -a 結尾，卻是陽性名詞。其他正確的寫法是 el día、la mano、el libro。
+
+G | 不定冠詞 un、una 與名詞複數 | 不定冠詞 un（陽性）、una（陰性）表示「一個」，複數 unos、unas 表示「一些」。名詞變複數：母音結尾加 -s，子音結尾加 -es；-z 結尾要改成 -ces（lápiz → lápices）。 | Tengo un hermano y dos hermanas. | 我有一個哥哥和兩個姊姊。
+Q | Quiero ___ manzana, por favor. | un | una | unos | el | B | manzana 是陰性單數名詞，用 una。un 和 el 用在陽性名詞，unos 是複數。
+Q | 「ciudad」的複數是？ | ciudads | ciudaces | ciudad | ciudades | D | 子音結尾的名詞加 -es：ciudades。只有 -z 結尾的字才改成 -ces。
+
+G | 形容詞的性數一致 | 形容詞要跟著名詞變化性別和單複數，通常放在名詞後面。-o 結尾的形容詞有四種形式（-o、-a、-os、-as）；-e 或子音結尾的形容詞只分單複數（grande、grandes；azul、azules）。 | Tengo una casa pequeña y dos gatos negros. | 我有一間小房子和兩隻黑貓。
+Q | Las sillas son ___. | blancas | blanca | blancos | blanco | A | sillas 是陰性複數，形容詞要用 blancas。
+Q | Mi hermana es muy ___. | alto | alta | altos | altas | B | hermana 是陰性單數，形容詞用 alta。
+
+G | 現在式：-ar 動詞 | 去掉 -ar，依主詞加 -o、-as、-a、-amos、-áis、-an。現在式可以表示習慣，也可以表示現在正在做的事。 | Hablo español y trabajo en Taipéi. | 我說西班牙文，在台北工作。
+Q | Mi padre ___ en un banco. | trabajo | trabajas | trabaja | trabajan | C | 主詞 mi padre 是第三人稱單數，字尾是 -a：trabaja。
+Q | ¿Vosotros ___ español? | habláis | hablamos | hablan | hablas | A | 主詞 vosotros（你們）的字尾是 -áis：habláis。
+
+G | 現在式：-er 和 -ir 動詞 | -er 動詞的字尾是 -o、-es、-e、-emos、-éis、-en；-ir 動詞的字尾是 -o、-es、-e、-imos、-ís、-en。兩組只有 nosotros 和 vosotros 的字尾不同。 | Comemos en casa y vivimos en Madrid. | 我們在家吃飯，我們住在馬德里。
+Q | Nosotros ___ en Taiwán. | vivemos | vivimos | viven | vivís | B | -ir 動詞的 nosotros 字尾是 -imos：vivimos。vivemos 是不存在的形式。
+Q | Los niños ___ mucha fruta. | come | comes | comemos | comen | D | 主詞 los niños 是第三人稱複數，-er 動詞的字尾是 -en：comen。
+
+G | tener：有、年齡與感覺 | tener（有）的現在式不規則：tengo、tienes、tiene、tenemos、tenéis、tienen。說年齡用 tener … años，不用 ser；「餓、渴、冷、熱」也用 tener：tener hambre、sed、frío、calor。 | Tengo veinte años y tengo hambre. | 我二十歲，我肚子餓了。
+Q | ¿Cuántos años ___ tú? | eres | tiene | tienes | estás | C | 西班牙文說年齡用 tener；主詞 tú 配 tienes。
+Q | 「我很餓。」的正確說法是？ | Tengo mucha hambre. | Soy mucha hambre. | Estoy mucha hambre. | Tengo muy hambre. | A | 「餓」用 tener hambre。hambre 是名詞，前面用 mucha，不能用副詞 muy；也不能用 ser 或 estar。
+
+G | hay：有（表示存在） | hay 表示「有、存在」，單複數同形，後面接不定冠詞、數字或沒有冠詞的名詞。要說特定的東西「在哪裡」則用 estar：Hay un parque（有一座公園）／El parque está allí（那座公園在那裡）。 | En mi calle hay dos restaurantes. | 我住的那條街有兩家餐廳。
+Q | En la mesa ___ tres libros. | está | hay | es | eres | B | 說「某處有…」用 hay，後面可以直接接數字和名詞。está、es 是單數，也不用來表示存在。
+Q | ¿Dónde ___ el baño? | hay | es | son | está | D | 問特定的東西（el baño）在哪裡用 estar。hay 後面不接定冠詞 el、la。
+
+G | gustar：喜歡 | gustar 的主詞是「被喜歡的東西」，喜歡的人用 me、te、le、nos、os、les 表示。喜歡的是單數名詞或動詞原形時用 gusta，是複數名詞時用 gustan。名詞前面要有定冠詞。 | Me gusta el café, pero no me gustan los huevos. | 我喜歡咖啡，但是不喜歡蛋。
+Q | Me ___ las manzanas. | gusto | gusta | gustan | gustas | C | 被喜歡的東西 las manzanas 是複數，所以用 gustan。
+Q | A mi hermano ___ gusta leer. | le | les | me | te | A | a mi hermano 是第三人稱單數，對應的代名詞是 le。
+
+G | 所有格形容詞 mi、tu、su | 所有格放在名詞前面：mi（我的）、tu（你的）、su（他的、她的、您的、他們的）、nuestro（我們的）、vuestro（你們的）。mi、tu、su 只跟著名詞變單複數（mis、tus、sus）；nuestro、vuestro 還要變性別。 | Mi hermano y mis padres viven en nuestra casa. | 我哥哥和我父母住在我們家。
+Q | Tengo dos gatos. ___ gatos son blancos. | Mi | Mis | Mía | Me | B | gatos 是複數，所有格要用複數的 mis。
+Q | Vivimos aquí. Esta es ___ casa. | nuestros | nuestras | nuestro | nuestra | D | casa 是陰性單數，「我們的」要用 nuestra。
+
+G | ir 與 ir a + 動詞原形 | ir（去）的現在式不規則：voy、vas、va、vamos、vais、van。「ir a + 地點」表示去某個地方，a 和 el 要合寫成 al；「ir a + 動詞原形」表示打算做或即將做的事。 | Mañana voy a estudiar con Ana. | 明天我要和安娜一起讀書。
+Q | Mañana nosotros ___ a comer en un restaurante. | vamos | van | voy | vas | A | 主詞 nosotros 配 vamos；vamos a comer 表示「我們要去吃飯」。
+Q | Los niños van ___ parque. | a el | a la | al | en | C | parque 是陽性名詞，a + el 一定要合寫成 al。
+
+G | 疑問詞 | 常用的疑問詞：qué（什麼）、quién（誰）、dónde（哪裡）、cuándo（什麼時候）、cómo（怎麼樣）、cuánto（多少）、por qué（為什麼）。疑問詞都要寫重音符號，問句前後用 ¿ ?。 | ¿Dónde vives y cómo te llamas? | 你住在哪裡？你叫什麼名字？
+Q | —¿___ es ella? —Es mi profesora. | Dónde | Quién | Cuándo | Cuánto | B | 回答是「她是我的老師」，問的是人，所以用 quién（誰）。
+Q | —¿___ vives? —En Taipéi. | Qué | Quién | Cuántos | Dónde | D | 回答是地點「在台北」，所以用 dónde（哪裡）。
+
+G | 否定句：no 的位置 | 否定時把 no 放在變化的動詞前面；如果動詞前面有 me、te、le 等代名詞，no 要放在代名詞前面。用否定回答問題時常常說兩次 no：No, no hablo inglés. | No hablo japonés y no me gusta el té. | 我不會說日文，也不喜歡茶。
+Q | 下列哪一句正確？ | No hablo inglés. | Hablo no inglés. | Hablo inglés no. | No inglés hablo. | A | no 要直接放在變化的動詞 hablo 前面。
+Q | 「我不喜歡牛奶。」的正確說法是？ | Me no gusta la leche. | Me gusta no la leche. | No me gusta la leche. | No gusta me la leche. | C | 動詞前面有代名詞 me 時，no 放在代名詞前面：No me gusta…
+
+# READING
+R | Mi familia | Me llamo Lucía y tengo veinte años. Vivo en Madrid con mi familia. Mi padre es profesor y mi madre trabaja en un hospital. Tengo un hermano pequeño; se llama Pablo y tiene ocho años. Los domingos comemos en casa de mis abuelos. Mi abuela cocina muy bien. | 我叫露西亞，今年二十歲。我和家人住在馬德里。我父親是老師，我母親在醫院工作。我有一個弟弟，他叫巴布羅，今年八歲。星期日我們在爺爺奶奶家吃飯。我奶奶很會做菜。
+Q | ¿Cuántos años tiene Pablo? | Ocho | Diez | Veinte | Cinco | A | 短文說 Pablo「tiene ocho años」，他八歲。二十歲的是露西亞。
+Q | ¿Dónde trabaja la madre de Lucía? | En una escuela | En una tienda | En un hospital | En un restaurante | C | 短文說「mi madre trabaja en un hospital」，母親在醫院工作。
+Q | ¿Qué hace la familia los domingos? | Trabaja en Madrid | Come en un restaurante | Estudia español | Come en casa de los abuelos | D | 短文說「Los domingos comemos en casa de mis abuelos」，星期日在爺爺奶奶家吃飯。
+
+R | Mi casa | Vivo en una casa pequeña, pero muy bonita. Tiene dos habitaciones, una cocina y un baño. En mi habitación hay una cama, una mesa y una silla. La ventana es grande y la puerta es blanca. Cerca de mi casa hay un parque. Me gusta leer allí por la tarde. | 我住在一間小小的但很漂亮的房子裡。它有兩個房間、一間廚房和一間浴室。我的房間裡有一張床、一張桌子和一張椅子。窗戶很大，門是白色的。我家附近有一座公園。我喜歡下午在那裡看書。
+Q | ¿Cuántas habitaciones tiene la casa? | Una | Dos | Tres | Cuatro | B | 短文說「Tiene dos habitaciones」，有兩個房間。
+Q | ¿De qué color es la puerta? | Roja | Negra | Azul | Blanca | D | 短文說「la puerta es blanca」，門是白色的。
+Q | ¿Qué hay cerca de la casa? | Un parque | Una escuela | Un hospital | Una tienda | A | 短文說「Cerca de mi casa hay un parque」，家附近有一座公園。
+
+R | Un día de Marcos | Marcos es estudiante. Los lunes tiene clase de español a las nueve. Va a la escuela en autobús. En la clase habla con sus amigos y escribe mucho. A las dos come arroz con pescado en un restaurante pequeño. Por la noche estudia en casa y lee un libro. | 馬可斯是學生。他每週一九點有西班牙文課。他搭公車去學校。在課堂上他和朋友說話，也寫很多字。兩點他在一家小餐廳吃魚配飯。晚上他在家讀書，還看一本書。
+Q | ¿Cómo va Marcos a la escuela? | En coche | En autobús | Con su padre | Con sus amigos | B | 短文說「Va a la escuela en autobús」，他搭公車上學。
+Q | ¿A qué hora tiene clase de español? | A las dos | A las ocho | A las nueve | A las diez | C | 短文說西班牙文課是「a las nueve」，九點。兩點是他吃飯的時間。
+Q | ¿Qué hace Marcos por la noche? | Estudia en casa | Come en un restaurante | Habla con sus amigos | Va al parque | A | 短文說「Por la noche estudia en casa y lee un libro」，晚上他在家讀書。
+
+# DIALOG
+D | 第一次見面自我介紹
+- | Ana | ¡Hola! Me llamo Ana. ¿Cómo te llamas? | 嗨！我叫安娜。你叫什麼名字？
+- | Wei | Hola, Ana. Me llamo Wei. Mucho gusto. | 嗨，安娜。我叫阿偉。幸會。
+- | Ana | Mucho gusto. ¿De dónde eres? | 幸會。你是哪裡人？
+- | Wei | Soy de Taiwán. ¿Y tú? | 我來自台灣。妳呢？
+- | Ana | Soy de México, pero vivo aquí en Madrid. | 我來自墨西哥，不過我住在馬德里這裡。
+- | Wei | ¿Eres estudiante? | 妳是學生嗎？
+- | Ana | No, soy profesora de inglés. ¿Y tú? | 不是，我是英文老師。你呢？
+- | Wei | Yo estudio español en una escuela de idiomas. | 我在一間語言學校學西班牙文。
+
+D | 在咖啡店點餐
+- | Luis | Buenos días. ¿Qué quiere tomar? | 早安。您想喝點什麼？
+- | Marta | Buenos días. Un café con leche, por favor. | 早安。請給我一杯牛奶咖啡。
+- | Luis | ¿Quiere comer algo? | 您想吃點什麼嗎？
+- | Marta | Sí. ¿Qué hay? | 好。有什麼呢？
+- | Luis | Hay pan con queso y fruta. | 有起司麵包和水果。
+- | Marta | Pan con queso, por favor. ¿Cuánto es? | 請給我起司麵包。多少錢？
+- | Luis | Son cinco euros. | 一共五歐元。
+- | Marta | Aquí tiene. Muchas gracias. | 給您。非常謝謝。
+
+D | 問路
+- | Elena | Perdón, ¿dónde está el hospital? | 不好意思，請問醫院在哪裡？
+- | Diego | Está en la calle Mayor, cerca del parque. | 在馬約爾街，公園附近。
+- | Elena | ¿Está lejos de aquí? | 離這裡遠嗎？
+- | Diego | No, está a diez minutos a pie. | 不遠，走路十分鐘。
+- | Elena | ¿Hay un autobús? | 有公車嗎？
+- | Diego | Sí, el autobús número seis va al hospital. | 有，六號公車到醫院。
+- | Elena | Muchas gracias, señor. | 非常謝謝您，先生。
+- | Diego | De nada. ¡Adiós! | 不客氣。再見！
+
+D | 聊週末的計畫
+- | Carmen | ¿Qué vas a hacer el domingo? | 你星期日要做什麼？
+- | Pablo | Voy a comer con mi familia. ¿Y tú? | 我要和家人吃飯。妳呢？
+- | Carmen | Voy a ir al parque con mis amigos. | 我要和朋友去公園。
+- | Pablo | ¡Qué bien! ¿Te gusta leer en el parque? | 真好！妳喜歡在公園看書嗎？
+- | Carmen | Sí, me gusta mucho. ¿Quieres venir? | 喜歡，我很喜歡。你想來嗎？
+- | Pablo | No puedo, pero gracias. | 我沒辦法去，不過謝謝妳。
+- | Carmen | Bueno, hasta el lunes. | 好吧，星期一見。
+- | Pablo | Hasta el lunes. ¡Adiós! | 星期一見。再見！

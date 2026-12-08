@@ -1,0 +1,251 @@
+/* 聊天自動捲動（WARMTH OS · 一對一聊天 #msglist、群聊 #gmsgs）
+   - 你送出（文字、貼圖、照片、語音、紅包…）：不管現在捲到哪裡，都跳到最新一則（像 QQ）
+   - 本來就停在最新：TA 的回覆、多則氣泡一則一則進來、正在輸入、圖片／貼圖／語音載入完、鍵盤或表情面板開合 → 一直停在最新
+   - 正在往上看舊訊息：不硬把畫面拉走；右下角浮出「↓ N 則新訊息」，點一下回到最新（離最新很遠時顯示「回到最新」）
+   - 打開聊天、換人：直接在最新一則
+   12/8 內測：Main.dc.html 原本的 componentDidUpdate(prevProps, prevState) 等的是上一次的 state，
+   但 dc-runtime 只傳 prevProps，所以「有新訊息就捲到底」從來沒執行過。原本的 toBottom() 改成交給這裡判斷。
+   捲動一律直接設 scrollTop：平滑捲動在一些手機 WebView 會被鍵盤、版面變動或下一次重畫打斷而停在半路
+   （群聊以前就是這樣：串流時每來一則就重畫，平滑捲動還沒捲完就被當成「沒在底部」，之後都不跟了）。
+   除錯：localStorage「yw.debug.scroll」設成 1，主控台會印出捲動的判斷。 */
+(function () {
+  'use strict';
+  if (window.YWChatStick) return;
+
+  var NEAR = 72;   // 離最底下幾 px 以內，算「停在最新」
+  var REDUCE = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+
+  function css() {
+    if (document.getElementById('yw-cscroll-css')) return;
+    var st = document.createElement('style');
+    st.id = 'yw-cscroll-css';
+    st.textContent =
+      '.yw-newmsg{position:absolute;z-index:31;right:14px;bottom:120px;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px 0 11px;border:0;border-radius:18px;cursor:pointer;' +
+      'font:700 12.5px/1 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;color:#EAF1FF;background:rgba(14,20,46,.8);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);' +
+      'box-shadow:0 10px 24px -12px rgba(0,0,0,.7),inset 0 0 0 1px rgba(190,215,255,.24),inset 0 1px 0 rgba(255,255,255,.1);animation:ywNmIn .24s cubic-bezier(.22,1,.36,1)}' +
+      '.yw-newmsg[hidden]{display:none}.yw-newmsg svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}' +
+      '.yw-newmsg.has{background:linear-gradient(135deg,rgba(255,143,190,.92),rgba(150,128,255,.92));color:#fff}' +
+      '.yw-newmsg:active{transform:scale(.96)}.yw-newmsg:focus-visible{outline:2px solid #8FB8FF;outline-offset:2px}' +
+      '@keyframes ywNmIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}' +
+      '@media (prefers-reduced-motion:reduce){.yw-newmsg{animation:none}}';
+    document.head.appendChild(st);
+  }
+
+  /**
+   * 一個聊天捲動區的「停在最新」控制。
+   * o.find()   → 現在的捲動區元素（重畫後可能換成新的，會自己重新接上）
+   * o.host()   → 放「新訊息」按鈕的容器（要是 position: relative/absolute）
+   * o.active() → 現在是不是在聊天畫面
+   * 回傳：force() 跳到最新、follow() 停在最新就跟著、added(n) 來了 n 則別人的訊息、release() 別人要捲到某一則、state()
+   */
+  function makeStick(o) {
+    var box = null, ro = null, mo = null, btn = null, btnTxt = null, btnLast = '', btnBottom = -1, btnHost = null;
+    var stick = true, unseen = 0, touching = false, progUntil = 0, raf = 0, wantForce = false, lastH = 0;
+    var name = o.name || '聊天捲動';
+
+    function gapOf(el) { return el.scrollHeight - el.clientHeight - el.scrollTop; }
+    function active() { try { return !!o.active(); } catch (e) { return false; } }
+    function dbg(msg) { try { if (localStorage.getItem('yw.debug.scroll') === '1') console.log('[' + name + ']', msg); } catch (e) { /* 略過 */ } }
+    function toEnd(el) { progUntil = Date.now() + 120; el.scrollTop = el.scrollHeight; lastTop = el.scrollTop; }
+
+    // ---------- 浮動按鈕：↓ N 則新訊息 ----------
+    function ensureBtn() {
+      var host = null;
+      try { host = o.host(); } catch (e) { host = null; }
+      if (!host) return null;
+      if (btn && btnHost === host && btn.isConnected) return btn;
+      css();
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'yw-newmsg';
+        btn.hidden = true;
+        btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span></span>';
+        btnTxt = btn.querySelector('span');
+        btn.addEventListener('click', jump);
+      }
+      btnHost = host; btnBottom = -1;
+      host.appendChild(btn);
+      return btn;
+    }
+    function paint() {
+      var el = box, show = false;
+      if (el && el.isConnected && active() && !stick) show = unseen > 0 || gapOf(el) > el.clientHeight * 0.8;
+      var b = show ? ensureBtn() : btn;
+      if (!b) return;
+      if (show) {
+        var t = unseen > 0 ? (unseen > 99 ? '99+' : unseen) + ' 則新訊息' : '回到最新';
+        if (t !== btnLast) { btnLast = t; btnTxt.textContent = t; b.setAttribute('aria-label', unseen > 0 ? '有 ' + unseen + ' 則新訊息，回到最新' : '回到最新的訊息'); }
+        b.classList.toggle('has', unseen > 0);
+        // 放在訊息區的右下角（輸入列、表情面板、鍵盤高度不同時跟著動）；畫面有縮放時換回設計稿的 px
+        try {
+          var hr = btnHost.getBoundingClientRect(), br = el.getBoundingClientRect(), k = (hr.height / btnHost.offsetHeight) || 1;
+          var bt = Math.max(8, Math.round((hr.bottom - br.bottom) / k + 12));
+          if (bt !== btnBottom) { btnBottom = bt; b.style.bottom = bt + 'px'; }
+        } catch (e) { /* 略過 */ }
+      }
+      if (b.hidden === show) b.hidden = !show;
+    }
+    function jump() {
+      var el = cur(); if (!el) return;
+      stick = true; unseen = 0; paint();
+      progUntil = Date.now() + 700;
+      try { el.scrollTo({ top: el.scrollHeight, behavior: REDUCE ? 'auto' : 'smooth' }); } catch (e) { el.scrollTop = el.scrollHeight; }
+      setTimeout(function () { if (stick && box === el) toEnd(el); }, 720);
+    }
+
+    // ---------- 內容或大小變了：停在最新的話就跟著 ----------
+    function check() {
+      raf = 0;
+      var el = cur();
+      if (!el || !active()) { paint(); return; }
+      var h = el.clientHeight;
+      if (wantForce) { wantForce = false; stick = true; unseen = 0; toEnd(el); dbg('跳到最新'); }
+      else if (stick) { if (!touching && gapOf(el) > 1) toEnd(el); }
+      else if (lastH && h !== lastH) {
+        // 正在看舊訊息時鍵盤／面板開合：保持畫面最下面那一行不動
+        progUntil = Date.now() + 120;
+        el.scrollTop += lastH - h;
+        lastTop = el.scrollTop;
+      }
+      lastH = h;
+      paint();
+    }
+    function soon(force) {
+      if (force) wantForce = true;
+      if (!raf) raf = requestAnimationFrame(check);
+    }
+
+    // 玩家自己往上捲（手指、滑鼠滾輪、捲軸、鍵盤，而且 scrollTop 變小）才算在看舊訊息。
+    // 內容變多、整段重畫時瀏覽器的捲動錨點會自己微調 scrollTop、發出捲動事件，那些不能當成玩家滑走
+    // （群聊每次重畫都整段換掉，錨點會往上調幾十 px；以前因此不再跟著最新）
+    var lastTop = 0, lastInput = 0;
+    function onScroll() {
+      var el = box; if (!el) return;
+      var g = gapOf(el), top = el.scrollTop, up = top < lastTop - 2;
+      var byUser = touching || Date.now() - lastInput < 900;
+      lastTop = top;
+      if (g <= NEAR) { if (!stick || unseen) dbg('回到最新'); stick = true; unseen = 0; }
+      else if (up && byUser && Date.now() > progUntil) { if (stick) dbg('往上看舊訊息（離最新 ' + Math.round(g) + 'px）'); stick = false; }
+      else if (stick) soon(false);
+      paint();
+    }
+    function onDown() { touching = true; lastInput = Date.now(); }
+    function onUp() { if (!touching) return; touching = false; lastInput = Date.now(); if (stick) soon(false); }
+    function onInput() { lastInput = Date.now(); }
+    function onLoad(e) { var t = e && e.target; if (t && /^(IMG|VIDEO|IFRAME)$/.test(t.tagName)) soon(false); }
+    function observeKids(el) {
+      if (!ro) return;
+      for (var c = el.firstElementChild; c; c = c.nextElementSibling) { if (!c.__ywRo) { c.__ywRo = true; ro.observe(c); } }
+    }
+    function unbind() {
+      if (!box) return;
+      box.removeEventListener('scroll', onScroll);
+      box.removeEventListener('pointerdown', onDown); box.removeEventListener('touchstart', onDown); box.removeEventListener('wheel', onInput);
+      box.removeEventListener('load', onLoad, true);
+      if (ro) ro.disconnect();
+      if (mo) mo.disconnect();
+      ro = mo = null; box = null;
+    }
+    function cur() {
+      var el = null;
+      try { el = o.find(); } catch (e) { el = null; }
+      if (el === box) return el;
+      unbind();
+      if (!el) return null;
+      box = el; lastH = el.clientHeight; lastTop = el.scrollTop;
+      el.addEventListener('scroll', onScroll, { passive: true });
+      el.addEventListener('pointerdown', onDown, { passive: true });
+      el.addEventListener('touchstart', onDown, { passive: true });
+      el.addEventListener('wheel', onInput, { passive: true });
+      el.addEventListener('load', onLoad, true);   // 圖片、貼圖、影片載入完（load 不會冒泡，用捕捉）
+      if (window.ResizeObserver) {
+        ro = new ResizeObserver(function () { soon(false); });
+        ro.observe(el);   // 捲動區本身變矮／變高：鍵盤、表情面板、引用列
+        observeKids(el);  // 每一則訊息變高：照片撐開、文字變語音、卡片載好
+      }
+      if (window.MutationObserver) {
+        mo = new MutationObserver(function (recs) {
+          if (ro) recs.forEach(function (r) { for (var i = 0; i < r.removedNodes.length; i++) { var n = r.removedNodes[i]; if (n.__ywRo) { n.__ywRo = false; ro.unobserve(n); } } });
+          if (box) observeKids(box);
+          soon(false);
+        });
+        mo.observe(el, { childList: true, subtree: true, characterData: true });
+      }
+      return el;
+    }
+    // 手指放開不一定發生在捲動區上（滑出去才放開）：放開事件聽整頁
+    ['pointerup', 'pointercancel', 'touchend', 'touchcancel'].forEach(function (t) { document.addEventListener(t, onUp, true); });
+    document.addEventListener('keydown', function (e) { if (/^(PageUp|PageDown|ArrowUp|ArrowDown|Home|End| )$/.test(e.key) && !/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) onInput(); }, true);
+
+    // 保險：有些變化（字型載完、CSS 動畫改高度、整個畫面重畫換了捲動區）不會觸發上面任何一個，每 0.5 秒對齊一次
+    setInterval(function () {
+      var el = cur();
+      if (el && active() && stick && !touching && gapOf(el) > 2) toEnd(el);
+      paint();
+    }, 500);
+
+    return {
+      force: function () { soon(true); },
+      follow: function () { soon(false); },
+      added: function (n) { n = Math.max(0, n | 0); if (!stick && n) { unseen += n; dbg('看舊訊息中，新訊息 ' + unseen); } soon(false); },
+      release: function () { stick = false; paint(); },
+      state: function () { var el = cur(); return { stick: stick, unseen: unseen, gap: el ? Math.round(gapOf(el)) : null }; }
+    };
+  }
+  window.YWChatStick = makeStick;
+
+  // ============================================================
+  // 一對一聊天（Main.dc.html，dc-runtime）
+  // ============================================================
+  var W = window.WOS;
+  if (!W) return;
+  W.adapt('Main', function (inst) {
+    if (!inst || inst.__cscroll) return;
+    var root = W.root();
+    if (!root) return;
+    inst.__cscroll = true;
+    function inChat() { var s = inst.state || {}; return s.view === 'chat'; }
+    var S = makeStick({ name: '聊天捲動', find: function () { return document.getElementById('msglist'); }, host: function () { return W.root(); }, active: inChat });
+
+    // 打開聊天、換人：直接在最新
+    var snap = { who: undefined, view: undefined };
+    function sync() {
+      var s = inst.state || {};
+      if (s.view !== snap.view || s.who !== snap.who) {
+        var entering = s.view === 'chat' && (snap.view !== 'chat' || s.who !== snap.who);
+        snap.view = s.view; snap.who = s.who;
+        if (entering) S.force();
+      }
+      S.follow();
+    }
+    var oCdu = inst.componentDidUpdate;
+    inst.componentDidUpdate = function () {
+      var r = oCdu ? oCdu.apply(this, arguments) : undefined;
+      try { sync(); } catch (e) { console.warn('[聊天捲動]', e); }
+      return r;
+    };
+
+    // 新訊息：你送出的 → 跳到最新；別人的 → 停在最新就跟著，不然算進「N 則新訊息」
+    var oPush = inst.push;
+    if (typeof oPush === 'function') inst.push = function (who, list) {
+      var r = oPush.apply(this, arguments);
+      try {
+        var s = inst.state || {};
+        if (who === s.who && s.view === 'chat' && Array.isArray(list)) {
+          if (list.some(function (m) { return m && m.from === 'me'; })) S.force();
+          else S.added(list.filter(function (m) { return m && !m.divider; }).length);
+        }
+      } catch (e) { console.warn('[聊天捲動]', e); }
+      return r;
+    };
+
+    // 原本的 toBottom()（打開聊天、vn.js 關掉視覺小說模式時會叫）：停在最新才捲
+    inst.toBottom = function () { S.follow(); };
+
+    // 其他功能要捲到某一則（搜尋結果跳到那則訊息）時先叫 release()，免得被拉回最新
+    W.chatScroll = S;
+    sync();
+    S.force();
+  });
+})();

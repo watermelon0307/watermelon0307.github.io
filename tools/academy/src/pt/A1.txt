@@ -1,0 +1,244 @@
+// 葡萄牙文 A1・入門（巴西葡萄牙文）
+
+# VOCAB
+// 問候
+olá | oˈla | 感 | 你好 | [Olá], tudo bem? | 你好，一切都好嗎？ | 問候
+oi | - | 感 | 嗨（巴西口語） | [Oi], Ana! Como vai? | 嗨，安娜！你好嗎？ | 問候
+bom dia | bõ ˈdʒiɐ | 片語 | 早安 | [Bom dia], professor! | 老師早安！ | 問候
+boa tarde | ˈboɐ ˈtaɾdʒi | 片語 | 午安 | [Boa tarde], dona Maria. | 瑪麗亞太太，午安。 | 問候
+boa noite | ˈboɐ ˈnojtʃi | 片語 | 晚安、晚上好 | [Boa noite]! Até amanhã. | 晚安！明天見。 | 問候
+obrigado | - | 感 | 謝謝（女性說 obrigada） | Muito [obrigado] pela ajuda! | 非常謝謝你的幫忙！ | 問候
+por favor | - | 片語 | 請、麻煩你 | Um café, [por favor]. | 請給我一杯咖啡。 | 問候
+desculpe | dʒisˈkuwpi | 感 | 對不起、不好意思 | [Desculpe], onde fica o banheiro? | 不好意思，廁所在哪裡？ | 問候
+tchau | tʃaw | 感 | 再見、掰掰 | [Tchau]! Até logo. | 掰掰！待會見。 | 問候
+sim | sĩ | 副 | 是、對 | [Sim], eu sou de Taiwan. | 對，我來自台灣。 | 問候
+não | nɐ̃w̃ | 副 | 不、不是 | Eu [não] falo espanhol. | 我不會說西班牙文。 | 問候
+o nome | ˈnomi | 名 | 名字 | Meu [nome] é Lin. | 我的名字是林。 | 問候
+// 家人
+a família | - | 名 | 家庭、家人 | Minha [família] mora em Taipé. | 我的家人住在台北。 | 家人
+o pai | - | 名 | 爸爸、父親 | Meu [pai] trabalha num banco. | 我爸爸在銀行工作。 | 家人
+a mãe | mɐ̃j̃ | 名 | 媽媽、母親 | Minha [mãe] é professora. | 我媽媽是老師。 | 家人
+o irmão | iɾˈmɐ̃w̃ | 名 | 哥哥、弟弟 | Eu tenho um [irmão] mais velho. | 我有一個哥哥。 | 家人
+a irmã | iɾˈmɐ̃ | 名 | 姊姊、妹妹 | Minha [irmã] tem dez anos. | 我妹妹十歲。 | 家人
+o filho | ˈfiʎu | 名 | 兒子（女兒是 a filha） | O [filho] dela estuda em São Paulo. | 她的兒子在聖保羅讀書。 | 家人
+o avô | aˈvo | 名 | 祖父、外公 | Meu [avô] tem oitenta anos. | 我爺爺八十歲。 | 家人
+a avó | aˈvɔ | 名 | 祖母、外婆 | Minha [avó] faz um bolo muito gostoso. | 我奶奶做的蛋糕很好吃。 | 家人
+o amigo | - | 名 | 朋友（女性是 a amiga） | O Pedro é meu [amigo]. | 佩德羅是我的朋友。 | 家人
+o homem | ˈɔmẽj̃ | 名 | 男人 | Aquele [homem] é meu professor. | 那個男人是我的老師。 | 家人
+a mulher | muˈʎɛɾ | 名 | 女人、妻子 | Aquela [mulher] é médica. | 那個女人是醫生。 | 家人
+a criança | kɾiˈɐ̃sɐ | 名 | 小孩 | A [criança] está na escola. | 小孩在學校。 | 家人
+// 數字
+um | ũ | 數 | 一（陰性 uma） | Eu tenho [um] irmão. | 我有一個兄弟。 | 數字
+dois | - | 數 | 二（陰性 duas） | Ela tem [dois] gatos. | 她有兩隻貓。 | 數字
+três | tɾes | 數 | 三 | Eu falo [três] línguas. | 我會說三種語言。 | 數字
+quatro | ˈkwatɾu | 數 | 四 | A mesa tem [quatro] cadeiras. | 這張桌子有四張椅子。 | 數字
+cinco | ˈsĩku | 數 | 五 | São [cinco] horas da tarde. | 現在是下午五點。 | 數字
+seis | - | 數 | 六 | Meu filho tem [seis] anos. | 我兒子六歲。 | 數字
+sete | ˈsɛtʃi | 數 | 七 | A semana tem [sete] dias. | 一個星期有七天。 | 數字
+oito | - | 數 | 八 | A aula começa às [oito]. | 八點開始上課。 | 數字
+nove | ˈnɔvi | 數 | 九 | O banco abre às [nove]. | 銀行九點開門。 | 數字
+dez | dɛs | 數 | 十 | O café custa [dez] reais. | 這杯咖啡十雷亞爾（巴西幣）。 | 數字
+// 食物
+a água | ˈaɡwɐ | 名 | 水 | Eu bebo muita [água]. | 我喝很多水。 | 食物
+o café | - | 名 | 咖啡 | Eu tomo [café] de manhã. | 我早上喝咖啡。 | 食物
+o pão | pɐ̃w̃ | 名 | 麵包 | Eu como [pão] todos os dias. | 我每天吃麵包。 | 食物
+o leite | ˈlejtʃi | 名 | 牛奶 | A criança bebe [leite]. | 小孩喝牛奶。 | 食物
+o arroz | aˈhos | 名 | 米飯 | No Brasil, comemos [arroz] todos os dias. | 在巴西，我們每天吃米飯。 | 食物
+o feijão | fejˈʒɐ̃w̃ | 名 | 豆子 | Eu gosto de arroz com [feijão]. | 我喜歡米飯配豆子。 | 食物
+a carne | ˈkaɾni | 名 | 肉 | Eu não como [carne]. | 我不吃肉。 | 食物
+o peixe | ˈpejʃi | 名 | 魚 | Hoje nós vamos comer [peixe]. | 今天我們要吃魚。 | 食物
+a fruta | - | 名 | 水果 | A maçã é uma [fruta]. | 蘋果是一種水果。 | 食物
+a maçã | maˈsɐ̃ | 名 | 蘋果 | Eu como uma [maçã] de manhã. | 我早上吃一顆蘋果。 | 食物
+o suco | - | 名 | 果汁（葡萄牙說 o sumo） | Eu quero um [suco] de laranja. | 我想要一杯柳橙汁。 | 食物
+comer | - | 動 | 吃 | Nós [comemos] em casa. | 我們在家吃飯。 | 食物
+beber | - | 動 | 喝 | Você [bebe] café? | 你喝咖啡嗎？ | 食物
+o restaurante | hestawˈɾɐ̃tʃi | 名 | 餐廳 | O [restaurante] abre ao meio-dia. | 餐廳中午開門。 | 食物
+gostoso | ɡosˈtozu | 形 | 好吃的 | Este pão é muito [gostoso]. | 這個麵包很好吃。 | 食物
+// 住家
+a casa | ˈkazɐ | 名 | 房子、家 | Minha [casa] é pequena. | 我的家很小。 | 住家
+o quarto | ˈkwaɾtu | 名 | 房間、臥室 | Meu [quarto] tem uma janela grande. | 我的房間有一扇大窗戶。 | 住家
+a sala | - | 名 | 客廳、教室 | A família está na [sala]. | 全家人在客廳。 | 住家
+a cozinha | koˈziɲɐ | 名 | 廚房 | Minha mãe está na [cozinha]. | 我媽媽在廚房。 | 住家
+o banheiro | bɐˈɲejɾu | 名 | 廁所、浴室（葡萄牙說 a casa de banho） | O [banheiro] fica ali. | 廁所在那邊。 | 住家
+a mesa | ˈmezɐ | 名 | 桌子 | O livro está na [mesa]. | 書在桌上。 | 住家
+a cadeira | - | 名 | 椅子 | Esta [cadeira] é nova. | 這張椅子是新的。 | 住家
+a porta | ˈpɔɾtɐ | 名 | 門 | A [porta] da casa é azul. | 房子的門是藍色的。 | 住家
+a janela | ʒaˈnɛlɐ | 名 | 窗戶 | A [janela] do quarto é pequena. | 房間的窗戶很小。 | 住家
+// 時間
+o dia | ˈdʒiɐ | 名 | 天、日子 | Eu estudo português todos os [dias]. | 我每天讀葡萄牙文。 | 時間
+hoje | ˈoʒi | 副 | 今天 | [Hoje] eu não trabalho. | 今天我不上班。 | 時間
+amanhã | amɐˈɲɐ̃ | 副 | 明天 | [Amanhã] nós vamos ao supermercado. | 明天我們要去超市。 | 時間
+agora | aˈɡɔɾɐ | 副 | 現在 | Eu estou em casa [agora]. | 我現在在家。 | 時間
+a hora | ˈɔɾɐ | 名 | 小時、鐘點 | Que [horas] são? | 現在幾點？ | 時間
+a semana | - | 名 | 星期、週 | Eu trabalho cinco dias por [semana]. | 我一個星期工作五天。 | 時間
+o ano | - | 名 | 年、歲 | Eu tenho vinte [anos]. | 我二十歲。 | 時間
+a manhã | mɐˈɲɐ̃ | 名 | 早上、上午 | Eu estudo de [manhã]. | 我早上讀書。 | 時間
+cedo | ˈsedu | 副 | 早 | Meu pai acorda muito [cedo]. | 我爸爸很早起床。 | 時間
+sempre | ˈsẽpɾi | 副 | 總是 | Ela [sempre] bebe café de manhã. | 她早上總是喝咖啡。 | 時間
+// 城市
+a cidade | siˈdadʒi | 名 | 城市 | Lisboa é uma [cidade] bonita. | 里斯本是一座漂亮的城市。 | 城市
+a rua | ˈhuɐ | 名 | 街道、路 | Eu moro nesta [rua]. | 我住在這條街。 | 城市
+a escola | - | 名 | 學校 | A [escola] fica perto da minha casa. | 學校在我家附近。 | 城市
+o banco | - | 名 | 銀行 | O [banco] fecha às quatro horas. | 銀行四點關門。 | 城市
+o supermercado | - | 名 | 超市 | Eu compro frutas no [supermercado]. | 我在超市買水果。 | 城市
+a loja | ˈlɔʒɐ | 名 | 商店 | Esta [loja] abre às dez. | 這家店十點開門。 | 城市
+o país | paˈis | 名 | 國家 | O Brasil é um [país] muito grande. | 巴西是一個很大的國家。 | 城市
+aqui | aˈki | 副 | 這裡 | Meus pais moram [aqui]. | 我父母住在這裡。 | 城市
+perto | ˈpɛɾtu | 副 | 近 | O banco fica [perto] daqui. | 銀行離這裡很近。 | 城市
+longe | ˈlõʒi | 副 | 遠 | A praia fica [longe] da cidade. | 海灘離城市很遠。 | 城市
+onde | ˈõdʒi | 副 | 哪裡 | [Onde] você mora? | 你住哪裡？ | 城市
+// 動作
+ser | - | 動 | 是（身分、特質） | Eu [sou] estudante. | 我是學生。 | 動作
+estar | - | 動 | 在、是（狀態） | Nós [estamos] em casa. | 我們在家。 | 動作
+ter | - | 動 | 有 | Você [tem] irmãos? | 你有兄弟姊妹嗎？ | 動作
+ir | - | 動 | 去 | Eu [vou] para a escola de ônibus. | 我搭公車去學校。 | 動作
+falar | - | 動 | 說、講 | Ela [fala] português muito bem. | 她葡萄牙文說得很好。 | 動作
+morar | - | 動 | 住、居住 | Eles [moram] no Rio de Janeiro. | 他們住在里約熱內盧。 | 動作
+trabalhar | tɾabaˈʎaɾ | 動 | 工作 | Minha irmã [trabalha] numa loja. | 我姊姊在一家店工作。 | 動作
+estudar | - | 動 | 讀書、研讀 | Nós [estudamos] português juntos. | 我們一起讀葡萄牙文。 | 動作
+gostar | - | 動 | 喜歡（後面接 de） | Eu [gosto] de música. | 我喜歡音樂。 | 動作
+querer | keˈɾeɾ | 動 | 想要 | Eu [quero] um copo de água. | 我想要一杯水。 | 動作
+fazer | - | 動 | 做 | O que você [faz] no domingo? | 你星期天做什麼？ | 動作
+chamar-se | ʃaˈmaɾ si | 動 | 名叫 | Eu [me chamo] Mei. | 我叫小美。 | 動作
+entender | - | 動 | 懂、了解 | Eu não [entendo] esta palavra. | 我不懂這個單字。 | 動作
+comprar | - | 動 | 買 | Eu vou [comprar] pão. | 我要去買麵包。 | 動作
+abrir | - | 動 | 打開、開門 | Ela [abre] a janela de manhã. | 她早上打開窗戶。 | 動作
+ler | - | 動 | 讀、閱讀 | Eu [leio] um livro à noite. | 我晚上看書。 | 動作
+// 描述
+grande | ˈɡɾɐ̃dʒi | 形 | 大的 | São Paulo é uma cidade [grande]. | 聖保羅是一座大城市。 | 描述
+pequeno | - | 形 | 小的 | Meu quarto é [pequeno]. | 我的房間很小。 | 描述
+bom | bõ | 形 | 好的（陰性 boa） | Este livro é muito [bom]. | 這本書很好。 | 描述
+bonito | - | 形 | 漂亮的、好看的 | O Rio de Janeiro é muito [bonito]. | 里約熱內盧很漂亮。 | 描述
+novo | - | 形 | 新的、年輕的 | Eu tenho um professor [novo]. | 我有一位新老師。 | 描述
+velho | ˈvɛʎu | 形 | 舊的、老的 | Este livro é muito [velho]. | 這本書很舊。 | 描述
+feliz | feˈlis | 形 | 快樂的、幸福的 | Eu estou muito [feliz] hoje. | 我今天很快樂。 | 描述
+cansado | - | 形 | 累的 | Meu pai está [cansado]. | 我爸爸累了。 | 描述
+quente | ˈkẽtʃi | 形 | 熱的、燙的 | O café está [quente]. | 咖啡是熱的。 | 描述
+frio | - | 形 | 冷的 | Hoje o dia está [frio]. | 今天天氣很冷。 | 描述
+muito | ˈmũj̃tu | 副 | 很、非常 | Esta casa é [muito] bonita. | 這棟房子很漂亮。 | 描述
+fácil | ˈfasiw | 形 | 容易的 | Esta palavra é [fácil]. | 這個單字很簡單。 | 描述
+difícil | dʒiˈfisiw | 形 | 困難的 | Português não é [difícil]. | 葡萄牙文不難。 | 描述
+// 學習
+o livro | - | 名 | 書 | Eu leio um [livro] por semana. | 我一個星期讀一本書。 | 學習
+o professor | - | 名 | 老師（女老師是 a professora） | O [professor] é brasileiro. | 老師是巴西人。 | 學習
+o aluno | - | 名 | 學生（女學生是 a aluna） | O [aluno] estuda na sala. | 學生在教室讀書。 | 學習
+a língua | ˈlĩɡwɐ | 名 | 語言、舌頭 | O português é uma [língua] bonita. | 葡萄牙文是一種優美的語言。 | 學習
+o português | poɾtuˈɡes | 名 | 葡萄牙文 | Eu estudo [português] na escola. | 我在學校讀葡萄牙文。 | 學習
+a aula | - | 名 | 課、一堂課 | Eu tenho [aula] de português hoje. | 我今天有葡萄牙文課。 | 學習
+a palavra | - | 名 | 單字、詞 | Eu aprendo dez [palavras] por dia. | 我一天學十個單字。 | 學習
+escrever | - | 動 | 寫 | Ela [escreve] o nome no livro. | 她把名字寫在書上。 | 學習
+aprender | - | 動 | 學會、學習 | Eu quero [aprender] português. | 我想學葡萄牙文。 | 學習
+
+# GRAMMAR
+G | 主詞代名詞與動詞 ser | ser 表示身分、國籍、職業、特質這些不太改變的事。變化：eu sou、você／ele／ela é、nós somos、vocês／eles／elas são。巴西日常用 você 當「你」，動詞跟 ele 一樣用第三人稱；葡萄牙和巴西部分地區用 tu（tu és）。 | Eu sou taiwanês e ela é brasileira. | 我是台灣人，她是巴西人。
+Q | Eu ___ de Taiwan. | é | sou | somos | são | B | 主詞 eu 配 sou。é 是 você、ele、ela 用的，somos 配 nós，são 配複數主詞。
+Q | Nós ___ estudantes. | sou | é | são | somos | D | 主詞 nós（我們）配 somos。
+
+G | 冠詞與名詞的性別 | 名詞分陽性和陰性。定冠詞是 o、a（複數 os、as），不定冠詞是 um、uma。字尾 -o 多半是陽性，-a、-ção、-dade、-gem 多半是陰性，但有例外，例如 o dia、o problema、o mapa 是陽性。 | O menino tem um livro e a menina tem uma caneta. | 男孩有一本書，女孩有一枝筆。
+Q | ___ casa é grande. | O | Os | A | Um | C | casa 是陰性單數名詞，定冠詞用 a。
+Q | Eu tenho ___ problema. | um | uma | a | as | A | problema 雖然以 -a 結尾，卻是陽性名詞，所以用 um。
+
+G | 複數與形容詞的一致 | 母音結尾的字加 -s；r、z 結尾加 -es；-m 變 -ns；-l 變 -is；-ão 多半變 -ões。形容詞要跟名詞的性別和單複數一致，通常放在名詞後面。 | As casas novas são bonitas. | 那些新房子很漂亮。
+Q | 「o homem」的複數是哪一個？ | os homems | os homens | os homemes | os homões | B | 字尾 -m 的複數要改成 -ns，所以是 homens。
+Q | As meninas são ___. | bonito | bonita | bonitos | bonitas | D | 主詞 as meninas 是陰性複數，形容詞也要用陰性複數 bonitas。
+
+G | 動詞 estar，以及 ser 和 estar 的分別 | estar 表示暫時的狀態、感覺和所在位置：eu estou、você／ele／ela está、nós estamos、vocês／eles／elas estão。ser 說「是什麼」，estar 說「現在怎麼樣、在哪裡」。中文都說「是」或「很」，要特別注意。 | Ela é professora, mas hoje está doente. | 她是老師，但是今天生病了。
+Q | Hoje eu ___ muito cansado. | sou | estou | é | está | B | 「累」是暫時的狀態，用 estar；主詞 eu 配 estou。
+Q | O Paulo ___ brasileiro e agora ___ em Lisboa. | é … está | está … é | é … é | está … está | A | 國籍是不變的身分，用 é；人現在在哪裡是位置，用 está。
+
+G | 現在式：-ar 動詞 | 去掉 -ar，加上 -o、-a、-amos、-am：eu falo、você／ele fala、nós falamos、vocês／eles falam。現在式用來說習慣和事實，也常用來說很近的未來。主詞常常可以省略。 | Eu falo chinês e estudo português. | 我說中文，也在學葡萄牙文。
+Q | Você ___ português? | falo | falamos | fala | falam | C | 主詞 você 用第三人稱單數，字尾是 -a。
+Q | Eles ___ em Lisboa. | moro | mora | moramos | moram | D | 主詞 eles（他們）字尾是 -am。
+
+G | 現在式：-er 與 -ir 動詞 | -er 動詞加 -o、-e、-emos、-em（como、come、comemos、comem）；-ir 動詞加 -o、-e、-imos、-em（abro、abre、abrimos、abrem）。兩類只有 nós 的形式不同。 | Nós comemos às sete e abrimos a loja às nove. | 我們七點吃飯，九點開店。
+Q | Nós ___ arroz e feijão todos os dias. | como | come | comemos | comem | C | 主詞 nós 配 -emos。
+Q | Ela ___ a janela de manhã. | abre | abro | abrimos | abrem | A | 主詞 ela 是第三人稱單數，-ir 動詞的字尾是 -e。
+
+G | 動詞 ter 與「有」的說法 | ter 表示擁有，也用來說年齡：eu tenho、você／ele tem、nós temos、vocês／eles têm（複數要加 ^）。說「某個地方有……」時，正式寫法用 há，巴西口語常用 tem。 | Eu tenho vinte anos e tenho dois irmãos. | 我二十歲，有兩個兄弟。
+Q | Eu ___ vinte e cinco anos. | sou | estou | tem | tenho | D | 葡萄牙文說年齡用 ter，不用 ser 或 estar；主詞 eu 配 tenho。
+Q | Meus pais ___ um carro novo. | tem | têm | tenho | temos | B | 主詞 meus pais 是複數（他們），要用有揚抑符的 têm。
+
+G | 介系詞和冠詞的縮合 | 介系詞 em、de、a 遇到定冠詞要合成一個字：em + o／a = no／na；de + o／a = do／da；a + o = ao，a + a = à。複數加 s（nos、das、aos、às）。國名多半帶冠詞，所以說 no Brasil、do Japão；但 Portugal 和 Taiwan 不加冠詞，說 em Portugal、de Taiwan。 | Eu moro no Brasil, mas sou de Taiwan. | 我住在巴西，但是我來自台灣。
+Q | Minha amiga mora ___ Brasil. | em | no | na | do | B | Brasil 是帶冠詞的陽性國名，em + o 縮合成 no。
+Q | Este livro é ___ professora. | do | de a | da | na | C | de + a 一定要縮合成 da。do 是陽性，na 是「在」的意思。
+
+G | 所有格 | meu／minha（我的）、seu／sua（你的）、nosso／nossa（我們的），性別和單複數跟著「被擁有的東西」，不是跟著擁有的人。巴西口語裡 seu／sua 通常指「你的」，「他的、她的」多半說成 dele、dela，放在名詞後面。巴西常省略所有格前面的冠詞，葡萄牙則說 o meu、a minha。 | Minha casa é pequena, mas a casa dele é grande. | 我的房子很小，但是他的房子很大。
+Q | ___ mãe é professora.（我的媽媽） | Meu | Meus | Minha | Minhas | C | mãe 是陰性單數，所以用 minha；跟說話的人是男是女沒有關係。
+Q | 想清楚地說「他的書」，巴西人最常怎麼說？ | o livro dele | o dele livro | o livro de ele | o livro dela | A | de + ele 縮合成 dele，放在名詞後面。de ele 沒有縮合是錯的，dela 是「她的」。
+
+G | 動詞 ir 與「ir + 原形動詞」 | ir（去）是不規則動詞：eu vou、você／ele vai、nós vamos、vocês／eles vão。「ir + 原形動詞」表示打算做或即將發生的事，是口語最常用的未來說法。「去某地」用 ir a 或 ir para。 | Amanhã eu vou visitar minha avó. | 明天我要去看我奶奶。
+Q | Amanhã eu ___ estudar português. | vai | vamos | vão | vou | D | 主詞 eu 配 vou；vou + 原形動詞表示「將要」。
+Q | No sábado nós ___ comer num restaurante. | vamos | vou | vai | vão | A | 主詞 nós 配 vamos。
+
+G | 疑問詞與問句 | 一般問句不改變語序，只把語調上揚：Você fala inglês? 常用疑問詞有 o que（什麼）、quem（誰）、onde（哪裡）、quando（什麼時候）、como（怎麼）、quanto（多少）、qual（哪一個）、por que（為什麼）。巴西口語常在疑問詞後面加 é que：Onde é que você mora? | Onde você mora e o que você faz? | 你住哪裡？做什麼工作？
+Q | — ___ você mora? — Moro em Taipé. | Quem | Quando | Onde | Quanto | C | 回答的是地點，所以用 onde 問「哪裡」。
+Q | ___ custa este livro? | Quem | Quanto | Onde | Quando | B | 問價錢用 quanto（多少）。
+
+G | 否定句 | 把 não 放在動詞前面就是否定。nunca（從不）、nada（什麼都沒有）、ninguém（沒有人）放在動詞後面時，動詞前面還是要有 não，這種雙重否定是正確的：Eu não quero nada. | Eu não como carne e nunca bebo café. | 我不吃肉，也從不喝咖啡。
+Q | 下列哪一句正確？ | Eu falo não francês. | Eu no falo francês. | Não eu falo francês. | Eu não falo francês. | D | não 要緊接在動詞前面。no 是 em + o 的縮合，不是否定詞。
+Q | Eu não quero comer ___.（我什麼都不想吃） | nada | ninguém | nunca | nenhum | A | 「什麼都不」是 não … nada。ninguém 是「沒有人」，nunca 是「從不」，nenhum 後面要接名詞。
+
+G | gostar de：喜歡 | 「喜歡」是 gostar de，de 不能省略，後面可以接名詞或原形動詞。de 遇到定冠詞要縮合：gosto do Brasil、gosto da minha cidade。泛指一類東西時不加冠詞：gosto de café。 | Eu gosto de música e gosto de dançar. | 我喜歡音樂，也喜歡跳舞。
+Q | Ela gosta ___ viajar. | a | de | do | que | B | gostar 後面接原形動詞時用 de，不加冠詞，所以不是 do。
+Q | 下列哪一句正確？ | Eu gosto café. | Eu gosto o café. | Eu gosto de café. | Eu gosto em café. | C | gostar 一定要接 de；直接接名詞或用 em 都不對。
+
+G | 指示詞：este、esse、aquele | este／esta 指靠近說話者的東西，esse／essa 指靠近聽話者的，aquele／aquela 指離兩個人都遠的。不指明名詞時用中性的 isto、isso、aquilo。巴西口語常用 esse 代替 este。和 em、de 也會縮合：neste、nesse、daquele。 | Este livro é meu e aquela caneta é sua. | 這本書是我的，那枝筆是你的。
+Q | ___ casa lá longe é da minha avó. | Este | Aquele | Isso | Aquela | D | casa 是陰性名詞，而且離得很遠（lá longe），所以用 aquela。
+Q | O que é ___ na sua mão? | isso | essa | esses | aquelas | A | 不知道是什麼東西、後面沒有名詞時，用中性的 isso。
+
+# READING
+R | Minha família | Meu nome é Lucas. Eu tenho vinte anos e moro em São Paulo com minha família. Meu pai é professor e minha mãe trabalha num banco. Eu tenho uma irmã. Ela se chama Júlia e tem quinze anos. No domingo, nós sempre comemos juntos em casa. | 我的名字是盧卡斯。我二十歲，和家人住在聖保羅。我爸爸是老師，我媽媽在銀行工作。我有一個妹妹，她叫茱莉亞，今年十五歲。星期天我們總是一起在家吃飯。
+Q | Lucas 今年幾歲？ | 十五歲 | 二十歲 | 二十五歲 | 三十歲 | B | 短文說 Eu tenho vinte anos，vinte 是二十。十五歲（quinze）是妹妹的年齡。
+Q | Lucas 的媽媽在哪裡工作？ | 學校 | 餐廳 | 銀行 | 超市 | C | 短文說 minha mãe trabalha num banco，她在一家銀行工作。
+Q | Quem é Júlia? | A mãe do Lucas | A professora do Lucas | A amiga do Lucas | A irmã do Lucas | D | 短文說 Eu tenho uma irmã. Ela se chama Júlia，所以 Júlia 是他的妹妹。
+
+R | Meu dia | Eu acordo cedo todos os dias. De manhã, tomo café com leite e como pão. Depois vou para a escola de ônibus. As aulas começam às oito horas. À tarde, estudo português em casa. À noite, janto com meus pais e leio um livro. | 我每天都很早起床。早上我喝咖啡牛奶、吃麵包，然後搭公車去學校。八點開始上課。下午我在家讀葡萄牙文。晚上我和父母一起吃晚餐，然後看書。
+Q | 他怎麼去學校？ | 走路 | 搭公車 | 開車 | 騎腳踏車 | B | 短文說 vou para a escola de ônibus，de ônibus 是「搭公車」。
+Q | 課幾點開始？ | 七點 | 九點 | 十點 | 八點 | D | 短文說 As aulas começam às oito horas，oito 是八。
+Q | O que ele faz à tarde? | Estuda português em casa. | Vai para a escola. | Janta com os pais. | Toma café com leite. | A | 短文說 À tarde, estudo português em casa：下午在家讀葡萄牙文。
+
+R | A casa da Ana | A casa da Ana é pequena, mas é muito bonita. Tem dois quartos, uma cozinha e um banheiro. Na sala há uma mesa grande e quatro cadeiras. A casa fica perto do supermercado e longe da escola. A Ana gosta muito da casa dela. | 安娜的家很小，但是很漂亮。有兩個房間、一間廚房和一間浴室。客廳裡有一張大桌子和四張椅子。她家離超市很近，離學校很遠。安娜很喜歡她的家。
+Q | 安娜的家有幾個房間（quartos）？ | 兩個 | 一個 | 三個 | 四個 | A | 短文說 Tem dois quartos，dois 是二。
+Q | 安娜的家離哪裡很近？ | 學校 | 銀行 | 超市 | 餐廳 | C | 短文說 fica perto do supermercado（離超市近）e longe da escola（離學校遠）。
+Q | O que há na sala? | Uma cama e uma cadeira | Uma mesa grande e quatro cadeiras | Duas mesas pequenas | Um banheiro | B | 短文說 Na sala há uma mesa grande e quatro cadeiras：客廳有一張大桌子和四張椅子。
+
+# DIALOG
+D | 第一次見面
+- | Ana | Oi! Tudo bem? | 嗨！你好嗎？
+- | Wei | Tudo bem, obrigado. E você? | 我很好，謝謝。你呢？
+- | Ana | Tudo ótimo. Como você se chama? | 很好。你叫什麼名字？
+- | Wei | Eu me chamo Wei. E você? | 我叫小偉。你呢？
+- | Ana | Meu nome é Ana. De onde você é? | 我的名字是安娜。你是哪裡人？
+- | Wei | Eu sou de Taiwan, mas moro aqui em São Paulo. | 我來自台灣，不過我住在聖保羅這裡。
+- | Ana | Que legal! Você fala português muito bem. | 好酷！你葡萄牙文說得很好。
+- | Wei | Obrigado! Muito prazer, Ana. | 謝謝！很高興認識你，安娜。
+
+D | 在咖啡店點餐
+- | Atendente | Bom dia! O que você vai querer? | 早安！你想點什麼？
+- | Cliente | Bom dia. Eu quero um café com leite, por favor. | 早安。我要一杯咖啡牛奶，麻煩你。
+- | Atendente | Mais alguma coisa? | 還要別的嗎？
+- | Cliente | Sim, um pão de queijo. Quanto custa? | 要，一個起司麵包球。多少錢？
+- | Atendente | O café custa seis reais e o pão de queijo, cinco. | 咖啡六雷亞爾，起司麵包球五雷亞爾。
+- | Cliente | Está bem. Aqui está o dinheiro. | 好的。錢在這裡。
+- | Atendente | Obrigada. É para comer aqui ou para levar? | 謝謝。內用還是外帶？
+- | Cliente | Para comer aqui. Obrigado! | 內用。謝謝！
+
+D | 問路
+- | Turista | Desculpe, onde fica o banco? | 不好意思，銀行在哪裡？
+- | Moça | O banco fica na Rua das Flores, perto do supermercado. | 銀行在花街，在超市附近。
+- | Turista | É longe daqui? | 離這裡遠嗎？
+- | Moça | Não, é perto. São cinco minutos a pé. | 不遠，很近。走路五分鐘。
+- | Turista | E a que horas o banco abre? | 那銀行幾點開門？
+- | Moça | Abre às dez horas. | 十點開。
+- | Turista | Muito obrigado pela ajuda! | 非常謝謝你的幫忙！
+- | Moça | De nada. Tchau! | 不客氣。再見！
+
+D | 聊家人
+- | Pedro | Você tem irmãos, Lin? | 小林，你有兄弟姊妹嗎？
+- | Lin | Tenho. Eu tenho um irmão e uma irmã. | 有。我有一個哥哥和一個妹妹。
+- | Pedro | Eles moram em Taiwan? | 他們住在台灣嗎？
+- | Lin | Meu irmão mora em Taipé, mas minha irmã estuda no Japão. | 我哥哥住在台北，但我妹妹在日本讀書。
+- | Pedro | E seus pais? O que eles fazem? | 那你的父母呢？他們做什麼工作？
+- | Lin | Meu pai é médico e minha mãe trabalha numa escola. | 我爸爸是醫生，我媽媽在學校工作。
+- | Pedro | Que legal! Minha família é pequena: só eu e minha mãe. | 真好！我的家庭很小：只有我和我媽媽。
+- | Lin | Mas você tem muitos amigos! | 可是你有很多朋友啊！

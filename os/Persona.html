@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>人格調配</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Persona"></script>
+<link rel="stylesheet" href="persona.css?v=20261208j">
+</head>
+<body>
+<div id="psroot" data-wos-root>
+  <header class="ps-top">
+    <button type="button" class="ps-ic" data-a="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="ps-tt"><b>PERSONA STUDIO</b><small>人格調香實驗室</small></div>
+    <button type="button" class="ps-who" data-a="who" id="pswho" aria-label="換角色"></button>
+  </header>
+  <nav class="ps-tabs" id="pstabs" role="tablist" aria-label="分頁"></nav>
+  <main id="psview" class="ps-view"></main>
+  <div id="pssheet" class="ps-sheetwrap" hidden></div>
+  <div id="pstoast" class="ps-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="../yw-persona.js?v=20261208j"></script>
+<script src="persona.js?v=20261208j"></script>
+</body>
+</html>

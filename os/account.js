@@ -119,6 +119,7 @@
 
     // 資料
     h += '<h2 class="ac-sec">資料</h2><div class="ac-list">';
+    h += row('backups', 'down', '存檔備份與還原', '這台每天自動備份一份；角色不見時可以從這裡換回來', '');
     h += row('export', 'down', '匯出資料', '把這台裝置上的聊天、角色與設定存成一個備份檔', '');
     h += row('delete', 'trash', '刪除帳號', '永久刪除帳號與雲端資料；刪除前會再跟你確認一次', '', 'bad');
     h += '</div>';
@@ -309,6 +310,11 @@
     if (!window.confirm('要登出所有裝置嗎？\n\n你的手機、電腦、平板都要重新登入（包括這台）。每台裝置上的資料會留在那台。')) return;
     Promise.resolve(ID && ID.logoutAll ? ID.logoutAll() : P.logoutAll()).then(function () { toast('所有裝置都登出了'); setTimeout(function () { try { TOP.location.reload(); } catch (e) { /* 略過 */ } }, 700); }, function (x) { toast(msgOf(x)); });
   }
+  function openBackups() {
+    var L = null; try { L = TOP.__yuwenLocal || null; } catch (e) { L = null; }
+    if (L && L.openBackups) { try { L.openBackups(); } catch (er) { toast('打不開備份：' + msgOf(er)); } return; }
+    toast('請從餘溫主畫面打開這一頁（設定 › 這台裝置與資料）');
+  }
   function exportData() {
     var L = null; try { L = TOP.__yuwenLocal || null; } catch (e) { L = null; }
     if (L && L.backup) { try { Promise.resolve(L.backup()).catch(function (er) { toast('備份沒有成功：' + msgOf(er)); }); } catch (er) { toast('備份沒有成功：' + msgOf(er)); } return; }
@@ -421,6 +427,7 @@
     if (a === 'avatar') { toast('頭像在「我」頁換；開了雲端存檔就會同步到別台'); return; }
     if (a === 'logout') return logoutHere();
     if (a === 'logout-all') return logoutAll();
+    if (a === 'backups') return openBackups();
     if (a === 'export') return exportData();
     if (a === 'delete') return openDelete();
     if (a === 'del-cancel') { render(); return; }

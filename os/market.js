@@ -107,10 +107,41 @@
     return [it.title, it.desc, it.author, (it.tags || []).join(' '), KN[it.kind]].join(' ').toLowerCase().indexOf(q) >= 0;
   }
 
+  // ---------- 內建 App（以前在主畫面上的；取得後才放回主畫面，見 os/market-builtin.js） ----------
+  var BI = window.YWBuiltin;
+  function biIcon(x) {
+    var I = window.WarmthIcons, u = '';
+    try { u = I ? I.url(x.id) : ''; } catch (e) { u = ''; }
+    var a = I && I.APPS && I.APPS[x.id], c = (a && a.c) || ['#DDE8FF', '#8F7BFF'];
+    if (!u && x.img) u = x.img;   // 預設（設計款）圖示沒有圖檔：有自己圖示的用自己的，其他畫線條圖示
+    return '<span class="mk-biic" style="background:linear-gradient(150deg,' + c[0] + ',' + c[1] + ')">' + (u ? '<img src="' + esc(u) + '" alt="">'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + esc((a && a.d) || '') + '"/></svg>') + '</span>';
+  }
+  function biRow(x, full) {
+    var on = BI.has(x.id);
+    return '<div class="mk-bir">' + biIcon(x) + '<div class="mk-rb"><b>' + esc(x.n) + '</b><span class="mk-note">' + esc(x.s) + '</span>' +
+      (full ? '<span class="mk-note">' + x.tags.map(function (t) { return '#' + esc(t); }).join(' ') + '</span>' : '') + '</div>' +
+      '<div class="mk-bia">' + (on ? '<button type="button" class="mk-mini p" data-bi="open" data-id="' + x.id + '">打開</button><button type="button" class="mk-mini bad" data-bi="del" data-id="' + x.id + '" aria-label="從主畫面移除' + esc(x.n) + '">移除</button>'
+        : '<button type="button" class="mk-mini p" data-bi="get" data-id="' + x.id + '" aria-label="取得' + esc(x.n) + '">取得</button>') + '</div></div>';
+  }
+  function drawBuiltin() {
+    var el = $('mk-bi'); if (!el || !BI) return;
+    var q = S.q.trim().toLowerCase(), a = BI.LIST.filter(function (x) { return (!S.kind || S.kind === 'app') && (!q || [x.n, x.s, x.tags.join(' ')].join(' ').toLowerCase().indexOf(q) >= 0); });
+    el.innerHTML = a.length ? '<h2 class="mk-h2"><span>WARMTH 內建 App</span><small>免費・取得後放到主畫面</small></h2><div class="mk-list mk-bil">' + a.map(function (x) { return biRow(x, false); }).join('') + '</div>' : '';
+  }
+  function biAct(act, id) {
+    var x = BI && BI.get(id); if (!x) return;
+    if (act === 'open') { go(x.href); return; }
+    if (act === 'get') { if (BI.add(id)) toast('已取得「' + x.n + '」，放在主畫面最後一頁；可以拖到別的 App 上合成資料夾'); else toast('存不下來，可能是空間滿了'); }
+    if (act === 'del') { BI.remove(id); toast('已從主畫面移除「' + x.n + '」；裡面的存檔還在，之後再取得就回來了'); }
+    drawBuiltin(); if (S.tab === 'installed') drawInstalled();
+  }
+
   // ---------- 探索 ----------
   function drawKinds() { $('mk-kinds').innerHTML = KINDS.map(function (k) { return '<button type="button" data-kind="' + k[0] + '" aria-pressed="' + (S.kind === k[0]) + '">' + k[1] + '</button>'; }).join(''); }
   function drawSort() { Array.prototype.forEach.call($('mk-sort').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-s') === S.sort)); }); }
   function drawPicks() {
+    drawBuiltin();
     var a = P.list.map(pickItem).filter(match);
     $('mk-picks').innerHTML = a.length ? a.map(card).join('') : '<p class="mk-state mk-empty">官方精選裡沒有符合的作品，換個關鍵字試試。</p>';
   }
@@ -153,6 +184,8 @@
         '<div class="mk-acts"><button type="button" class="' + (on ? 'on' : 'p') + '" data-sb="use" data-id="' + esc(s.id) + '">' + (on ? '使用中' : '套用') + '</button><button type="button" data-sb="edit" data-id="' + esc(s.id) + '">修改</button>' +
         (s.src ? '' : '<button type="button" data-sb="up" data-id="' + esc(s.id) + '">上傳到市場</button><button type="button" class="bad" data-sb="del" data-id="' + esc(s.id) + '">刪除</button>') + '</div></div></div>';
     }).join('') + '</div>';
+    var bis = BI ? BI.got() : [];
+    if (bis.length) h += '<h3 class="mk-sec">內建 App（' + bis.length + '）</h3><div class="mk-list mk-bil">' + bis.map(function (x) { return biRow(x, false); }).join('') + '</div>';
     var rest = L.filter(function (x) { return x.kind !== 'statusbar'; });
     h += '<h3 class="mk-sec">從市場安裝的（' + rest.length + '）</h3>';
     if (!rest.length) h += '<div class="mk-state">還沒有安裝任何東西。到「探索」挑一個喜歡的吧。</div>';
@@ -405,6 +438,7 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || b.disabled) return;
     var m = b.getAttribute('data-m');
+    var bia = b.getAttribute('data-bi'); if (bia) { biAct(bia, b.getAttribute('data-id')); return; }
     if (m === 'back') { if (S.sheet) close(); else { try { W.back(); } catch (x) { history.back(); } } return; }
     if (m === 'close') { close(); return; }
     if (m === 'upload') { openUpload({ kind: S.kind || 'theme' }); return; }

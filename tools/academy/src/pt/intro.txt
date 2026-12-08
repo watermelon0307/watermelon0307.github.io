@@ -1,0 +1,73 @@
+// 葡萄牙文入門：字母與發音（以巴西發音為主，並說明和葡萄牙的差異）
+
+# ALPHA
+a | a | 重音節裡像注音「ㄚ」，嘴巴張大。非重音的字尾 -a 唸得短而弱，接近 [ɐ]，像輕聲的「ㄜ」。 | casa | 房子
+e | e、ɛ | 有兩種音：閉口的 [e]（嘴形扁，像「ㄟ」但不滑到ㄧ）和開口的 [ɛ]（嘴張大，像英文 bed 的 e）。ele 是閉口，ela 是開口。巴西的非重音字尾 -e 唸成「ㄧ」。 | ele, ela | 他、她
+i | i | 像注音「ㄧ」。 | livro | 書
+o | o、ɔ | 有兩種音：閉口的 [o]（嘴唇圓而小，像「ㄛ」）和開口的 [ɔ]（嘴張大，像英文 law 的母音）。巴西的非重音字尾 -o 唸成「ㄨ」。 | avô, avó | 祖父、祖母
+u | u | 像注音「ㄨ」，嘴唇要圓。 | uva | 葡萄
+ã | ɐ̃ | 鼻母音：先發輕聲的「ㄜ」，讓氣流同時從鼻子出去。舌頭不要碰上顎，後面不要多出 n 或 ng 的音。 | maçã | 蘋果
+ão | ɐ̃w̃ | 鼻化的雙母音，從鼻音的「ㄜ」滑向「ㄨ」，整段都帶鼻音，聽起來有點像「ㄤ」加「ㄨ」。這是葡萄牙文最有代表性的音。 | pão | 麵包
+ãe, õe | ɐ̃j̃、õj̃ | 鼻化的雙母音，結尾滑向「ㄧ」。-ão 結尾的字，複數常變成 -ões 或 -ães。 | mãe, limões | 母親、檸檬（複數）
+am（字尾） | ɐ̃w̃ | 動詞字尾 -am 的發音和 ão 一樣，只是不重讀，嘴唇不要閉起來唸 m。falam 的重音在 fa。 | falam | 他們說
+em（字尾） | ẽj̃ | 字尾 -em 唸成鼻化的「ㄟ」，嘴唇不閉合。 | bem, também | 好、也
+母音 + m、n | ĩ、õ、ũ | 音節尾的 m、n 本身幾乎不發音，只是把前面的母音變成鼻母音：sim、bom、um、cinco。 | sim, bom | 是、好的
+c | k、s | 在 a、o、u 前唸 [k]；在 e、i 前唸 [s]。 | casa, cidade | 房子、城市
+ç | s | 叫做 cê-cedilha，永遠唸 [s]。只出現在 a、o、u 前面，不會出現在字首。 | açúcar | 糖
+ch | ʃ | 像英文 sh 的音，在「ㄒ」和「ㄕ」之間；不是英文 church 的 ch。 | chá | 茶
+g | ɡ、ʒ | 在 a、o、u 前唸 [ɡ]；在 e、i 前唸 [ʒ]，像英文 vision 中間的音。gue、gui 的 u 通常不發音，唸 [ɡe]、[ɡi]。 | gato, gente | 貓、人們
+j | ʒ | 永遠唸 [ʒ]，和 ge、gi 的 g 同音。不是英文的 j，也不是西班牙文的 j。 | janela | 窗戶
+h | 不發音 | 字首的 h 不發音：hoje 唸成 [ˈoʒi]。h 只在 ch、lh、nh 三個組合裡改變前一個字母的發音。 | hoje, hora | 今天、小時
+lh | ʎ | 舌面貼住上顎發的 l，聽起來像「ㄌㄧ」很快地連到後面的母音：filho 接近「ㄈㄧ-ㄌㄧㄨ」。 | filho | 兒子
+nh | ɲ | 舌面貼住上顎發的 n，像「ㄋㄧ」很快地連到後面的母音，等於西班牙文的 ñ。 | amanhã | 明天
+r（字首）、rr | h | 在巴西唸成喉嚨的摩擦音，像中文的「ㄏ」：rua 聽起來像「ㄏㄨ-ㄚ」，carro 像「ㄎㄚ-ㄏㄨ」。 | rua, carro | 街道、車子
+r（兩個母音之間） | ɾ | 舌尖在上齒齦輕彈一下，像美式英文 water 中間的 t，或日文ら行的子音。子音後面的 r（pr、tr、br）也是這個音。 | caro | 貴的
+r（音節尾） | h、ɾ | 音節尾和字尾的 r 各地唸法不同：里約多唸成「ㄏ」，聖保羅多唸輕彈的 [ɾ]。口語裡動詞原形字尾的 r 常常不唸出來。 | porta, falar | 門、說
+s（兩個母音之間） | z | 單獨一個 s 夾在兩個母音中間唸 [z]；字首的 s 唸 [s]。 | casa, mesa | 房子、桌子
+ss | s | 只出現在兩個母音之間，唸清楚的 [s]，用來和唸 [z] 的單一 s 區別。 | isso | 那個
+x | ʃ、s、z、ks | 有四種唸法，要跟著單字記：xícara [ʃ]、próximo [s]、exame [z]、táxi [ks]。字首的 x 一定唸 [ʃ]。 | xícara, táxi | 杯子、計程車
+z | z、s | 字首和字中唸 [z]；字尾唸 [s]，例如 feliz、dez。 | zero, feliz | 零、快樂的
+l（音節尾） | w | 在巴西，音節尾和字尾的 l 唸成「ㄨ」：Brasil 的結尾聽起來像「ㄗㄧㄨ」，mal 和 mau 同音。葡萄牙則保留 l 的音。 | Brasil, papel | 巴西、紙
+te, ti | tʃi | 巴西大部分地區，ti 和非重音的字尾 -te 唸成 [tʃi]，像「ㄑㄧ」：leite 像「ㄌㄟ-ㄑㄧ」。 | leite, tia | 牛奶、阿姨
+de, di | dʒi | 同樣地，di 和非重音的字尾 -de 唸成 [dʒi]，像英文 jeep 的開頭：dia 聽起來像有聲的「ㄐㄧ-ㄚ」。 | dia, cidade | 天、城市
+qu | k、kw | que、qui 通常唸 [ke]、[ki]，u 不發音；qua、quo 唸 [kwa]、[kwo]。少數字的 u 要唸出來，例如 cinquenta [kw]。 | quero, quatro | 我想要、四
+á, é, ó | 重音＋開口 | 尖音符（acento agudo）標出重音所在，同時表示 e、o 是開口音 [ɛ]、[ɔ]。í、ú 上面的尖音符只表示重音。 | café, avó | 咖啡、祖母
+â, ê, ô | 重音＋閉口 | 揚抑符（acento circunflexo）標出重音，同時表示母音是閉口音。 | você, avô | 你、祖父
+à | a | 抑音符（acento grave）不表示重音，而是表示介系詞 a 和冠詞 a 合寫在一起，這個現象叫 crase。 | à noite | 在晚上
+~（til） | 鼻音 | 波浪號只出現在 ã 和 õ 上，表示鼻母音。字裡沒有別的重音符號時，重音通常就在這個音節。 | irmã, limões | 姊妹、檸檬（複數）
+s（字尾，巴西與葡萄牙） | s、ʃ | 巴西多數地區字尾的 s 唸 [s]，里約唸 [ʃ]；葡萄牙一律唸 [ʃ]，所以 dois 在里斯本聽起來像 doish。 | dois | 二
+非重音母音（巴西與葡萄牙） | - | 巴西把每個母音都唸得清楚，節奏平均；葡萄牙的非重音母音很弱，常常幾乎聽不到，te、de 也不會唸成 [tʃi]、[dʒi]。 | telefone | 電話
+拼字差異（巴西與葡萄牙） | - | 少數字在兩國的重音符號不同：巴西寫 ô、ê 的地方，葡萄牙常寫 ó、é，因為實際發音不同。 | econômico, económico | 經濟的（巴西、葡萄牙）
+
+# GRAMMAR
+G | 重音規則一：倒數第二音節 | 字尾是 a、e、o（後面加 s 也一樣）或 -am、-em 的字，重音落在倒數第二個音節，不需要寫重音符號。大部分的葡萄牙文單字都屬於這一類。 | A menina mora nesta casa bonita. | 那個女孩住在這棟漂亮的房子裡。
+Q | 下列哪個字的重音在倒數第二個音節？ | café | falar | Brasil | mesa | D | mesa 以 a 結尾，重音在倒數第二音節 me。café 有重音符號、falar 以 r 結尾、Brasil 以 l 結尾，重音都在最後一個音節。
+Q | 「falam」（他們說）的重音在哪裡？ | 在 fa | 在 lam | 兩個音節一樣重 | 這個字沒有重音 | A | 字尾 -am 的動詞重音在倒數第二音節，所以是 FA-lam。重音在最後時會寫成 -ão，例如未來式的 falarão。
+
+G | 重音規則二：最後一個音節 | 字尾是 i、u、l、r、z，或是鼻母音 ã、ão、im、um 的字，重音落在最後一個音節，也不需要重音符號。所以動詞原形（-ar、-er、-ir）的重音都在最後。 | Eu quero falar com o senhor aqui no hotel. | 我想在飯店這裡和您談話。
+Q | 下列哪個字的重音在最後一個音節？ | livro | porta | comer | escola | C | comer 以 r 結尾，重音在最後的 mer。其他三個字以 o、a 結尾，重音在倒數第二音節。
+Q | 「feliz」的重音在哪個音節？ | 在 fe | 在 liz | 兩個音節一樣重 | 這個字沒有重音 | B | 以 z 結尾的字重音在最後一個音節，所以唸 fe-LIZ。
+
+G | 重音符號的用法 | 重音位置不符合前兩條規則時，就要寫重音符號，例如 café、você、fácil。重音在倒數第三音節的字一律要寫，例如 música、médico。á、é、ó 是開口音，â、ê、ô 是閉口音。 | O médico gosta de música e de café. | 那位醫生喜歡音樂和咖啡。
+Q | 「音樂」的正確拼法是哪一個？ | musica | musíca | música | musicá | C | 重音在倒數第三音節 mú，這類字一定要標重音符號，所以寫 música。
+Q | avô 和 avó 有什麼不同？ | 意思完全一樣，只是拼法不同 | avô 是祖母，avó 是祖父 | avô 是單數，avó 是複數 | avô 是祖父（閉口 o），avó 是祖母（開口 o） | D | ô 表示閉口的 [o]，ó 表示開口的 [ɔ]。avô 是祖父，avó 是祖母，只靠母音的開合來區別。
+
+G | 鼻母音的拼法 | 鼻母音有兩種寫法：加波浪號的 ã、õ（如 irmã、pão、limões），或是母音後面接同一音節裡的 m、n（如 sim、bom、cinco）。這時 m、n 不另外發音，只表示前面的母音帶鼻音。 | Minha irmã não come pão de manhã. | 我姊姊早上不吃麵包。
+Q | 下列哪個字含有鼻母音？ | pai | pão | sala | pato | B | pão 的 ão 是鼻化雙母音。pai 的 ai 是普通的口部雙母音，sala 和 pato 也都沒有鼻音。
+Q | 動詞字尾 -am（例如 moram）的發音最接近下列哪一個？ | 不重讀的 -ão | -ama | -a 加上清楚的 m | -an 加上 ng | A | 字尾 -am 唸成 [ɐ̃w̃]，和 -ão 一樣但不重讀，嘴唇不需要閉起來發 m。
+
+G | c、ç 和 g、j 的拼字規則 | c 在 e、i 前唸 [s]，在 a、o、u 前唸 [k]；要在 a、o、u 前表示 [s] 就寫 ç。g 在 e、i 前唸 [ʒ]，和 j 同音；要在 e、i 前保持 [ɡ] 就寫 gu。所以動詞變化時拼字會跟著調整，例如 começar → começo、comecei。 | Eu começo a trabalhar cedo na cidade. | 我在城裡很早開始工作。
+Q | 下列哪個字的 c 唸 [s]？ | casa | comer | cidade | cuidado | C | c 在 e、i 前唸 [s]，所以 cidade 的 c 是 [s]。其他三個字的 c 在 a、o、u 前，唸 [k]。
+Q | Eu ___ a estudar às oito.（começar 的現在式） | comeco | comesso | comezo | começo | D | 在 o 前面要保持 [s] 的音必須寫 ç，所以是 começo。comeco 會唸成 [k]，另外兩個拼法不存在。
+
+G | 巴西的字尾母音與 te、de、ti、di | 巴西發音中，非重音的字尾 -e 唸成 [i]，-o 唸成 [u]。t 和 d 遇到 [i] 的音時會變成 [tʃ] 和 [dʒ]，所以 leite 唸 [ˈlejtʃi]，cidade 唸 [siˈdadʒi]。葡萄牙沒有這個變化。 | De noite, a cidade é diferente. | 到了晚上，這座城市不一樣。
+Q | 在巴西發音中，「leite」最接近哪一個唸法？ | [ˈlejtʃi] | [ˈlejte] | [ˈlajt] | [leˈite] | A | 字尾非重音的 -te 在巴西唸成 [tʃi]，重音在 lei，所以是 [ˈlejtʃi]。
+Q | 下列哪個字的 d 在巴西唸成 [dʒ]？ | dado | dia | dois | duro | B | d 只有在 [i] 的音前面才變成 [dʒ]，dia 符合。dado、dois、duro 的 d 後面是 a、o、u，維持 [d]。
+
+G | r 的幾種唸法 | 字首的 r 和兩個母音之間的 rr 在巴西唸成喉音 [h]，像中文的「ㄏ」。兩個母音之間的單一 r，以及子音後面的 r（pr、tr、br），是舌尖輕彈一下的 [ɾ]。所以 caro（貴的）和 carro（車子）是兩個不同的字。 | O carro do Roberto é caro. | 羅貝多的車很貴。
+Q | 下列哪個字的 r 唸成像「ㄏ」的喉音？ | caro | para | praia | rua | D | 字首的 r 唸喉音 [h]，所以是 rua。caro、para 的 r 在兩個母音之間，praia 的 r 在子音後面，都是輕彈的 [ɾ]。
+Q | 想說「車子」，應該寫哪一個？ | caro | carro | cárro | carho | B | 「車子」是 carro，rr 唸喉音。caro 只有一個 r，是「貴的」；另外兩個拼法不存在。
+
+G | s、ss 和 z | 字首的 s 唸 [s]。單獨一個 s 夾在兩個母音之間唸 [z]，和 z 同音；要在兩個母音之間唸 [s] 就寫 ss 或 ç。所以 casa（房子）唸 [ˈkazɐ]，而 massa（麵團、義大利麵）唸 [ˈmasɐ]。 | A casa da Rosa tem uma mesa azul. | 蘿莎的家有一張藍色的桌子。
+Q | 下列哪個字的 s 唸 [z]？ | sala | sol | mesa | passo | C | mesa 的 s 夾在兩個母音之間，唸 [z]。sala、sol 的 s 在字首，passo 是 ss，都唸 [s]。
+Q | 下列哪一組的兩個音相同？ | casa 的 s 和 zero 的 z | casa 的 s 和 sala 的 s | isso 的 ss 和 mesa 的 s | chá 的 ch 和 casa 的 c | A | 母音之間的 s 和 z 都唸 [z]。sala 的 s 是 [s]；isso 的 ss 是 [s] 而 mesa 的 s 是 [z]；ch 是 [ʃ] 而 casa 的 c 是 [k]。

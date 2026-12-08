@@ -1,0 +1,206 @@
+// 越南文 B1・獨立：工作、健康、表達意見、敘述經驗
+
+# VOCAB
+// 工作
+công việc | - | 名 | 工作、事務 | [Công việc] mới của tôi khá thú vị. | 我的新工作滿有趣的。 | 工作
+công ty | 漢越：公司 | 名 | 公司 | Chị ấy làm việc cho một [công ty] Đài Loan ở Bình Dương. | 她在平陽的一家台灣公司工作。 | 工作
+nhân viên | 漢越：人員 | 名 | 員工、職員 | [Nhân viên] ở đây rất thân thiện. | 這裡的員工很親切。 | 工作
+giám đốc | 漢越：監督 | 名 | 經理、總經理 | [Giám đốc] muốn gặp anh vào chiều nay. | 經理今天下午想見你。 | 工作
+đồng nghiệp | 漢越：同業 | 名 | 同事 | Tôi thường ăn trưa với [đồng nghiệp]. | 我通常和同事一起吃午餐。 | 工作
+phỏng vấn | 漢越：訪問 | 動 | 面試、採訪 | Ngày mai công ty sẽ [phỏng vấn] tôi. | 明天公司要面試我。 | 工作
+lương | 漢越：糧 | 名 | 薪水 | Công việc này vất vả nhưng [lương] khá cao. | 這份工作很辛苦，但是薪水滿高的。 | 工作
+kinh nghiệm | 漢越：經驗 | 名 | 經驗 | Anh ấy có nhiều [kinh nghiệm] làm việc ở nước ngoài. | 他有很多在國外工作的經驗。 | 工作
+cuộc họp | - | 名 | 會議 | [Cuộc họp] sáng nay kéo dài hai tiếng. | 今天早上的會議開了兩個小時。 | 工作
+hợp đồng | 漢越：合同 | 名 | 合約 | Hai công ty đã ký [hợp đồng] hôm qua. | 兩家公司昨天簽了合約。 | 工作
+khách hàng | - | 名 | 客戶、顧客 | Chúng tôi luôn lắng nghe ý kiến của [khách hàng]. | 我們總是傾聽客戶的意見。 | 工作
+xin việc | - | 動 | 找工作、應徵 | Sau khi tốt nghiệp, em gái tôi đang [xin việc]. | 畢業之後，我妹妹正在找工作。 | 工作
+nghỉ việc | - | 動 | 辭職、離職 | Anh ấy [nghỉ việc] để mở cửa hàng riêng. | 他辭職去開自己的店。 | 工作
+tăng ca | - | 動 | 加班 | Cuối năm chúng tôi thường phải [tăng ca]. | 年底我們常常要加班。 | 工作
+dự án | 漢越：預案 | 名 | 專案 | [Dự án] này cần thêm ba tháng nữa. | 這個專案還需要三個月。 | 工作
+trách nhiệm | 漢越：責任 | 名 | 責任 | Bảo vệ môi trường là [trách nhiệm] của mọi người. | 保護環境是每個人的責任。 | 工作
+// 計畫與成敗
+kế hoạch | 漢越：計劃 | 名 | 計畫 | Anh đã có [kế hoạch] cho kỳ nghỉ chưa? | 你假期有計畫了嗎？ | 計畫
+cơ hội | 漢越：機會 | 名 | 機會 | Đây là [cơ hội] tốt để học tiếng Việt. | 這是學越南語的好機會。 | 計畫
+thành công | 漢越：成功 | 動 | 成功 | Nếu cố gắng, bạn sẽ [thành công]. | 如果努力，你會成功的。 | 計畫
+thất bại | 漢越：失敗 | 動 | 失敗 | Đừng sợ [thất bại], hãy thử lại. | 不要怕失敗，再試一次吧。 | 計畫
+quyết định | 漢越：決定 | 動 | 決定 | Tôi đã [quyết định] chuyển đến Đà Nẵng. | 我已經決定搬到峴港。 | 計畫
+lựa chọn | - | 動 | 選擇 | Bạn nên [lựa chọn] công việc phù hợp với mình. | 你應該選擇適合自己的工作。 | 計畫
+thay đổi | - | 動 | 改變 | Thành phố này đã [thay đổi] rất nhiều. | 這座城市改變了很多。 | 計畫
+cố gắng | - | 動 | 努力 | Em sẽ [cố gắng] học tốt hơn. | 我會努力學得更好。 | 計畫
+ước mơ | - | 名 | 夢想 | [Ước mơ] của em là trở thành bác sĩ. | 我的夢想是成為醫生。 | 計畫
+tương lai | 漢越：將來 | 名 | 未來 | Trong [tương lai], tôi muốn mở một quán cà phê. | 未來我想開一家咖啡店。 | 計畫
+// 健康
+sức khỏe | - | 名 | 健康、身體狀況 | Ngủ đủ giấc rất tốt cho [sức khỏe]. | 睡眠充足對健康很好。 | 健康
+bệnh viện | 漢越：病院 | 名 | 醫院 | Mẹ tôi làm việc ở [bệnh viện] này. | 我媽媽在這家醫院工作。 | 健康
+thuốc | - | 名 | 藥 | Chị nhớ uống [thuốc] sau bữa ăn nhé. | 記得飯後吃藥喔。 | 健康
+đau | - | 形 | 痛 | Tôi bị [đau] đầu từ sáng. | 我從早上就頭痛。 | 健康
+ốm | - | 形 | 生病（南方說 bệnh） | Con tôi bị [ốm] nên tôi xin nghỉ một ngày. | 我的孩子生病，所以我請了一天假。 | 健康
+sốt | - | 動 | 發燒 | Em bé [sốt] cao, phải đưa đi bệnh viện ngay. | 寶寶發高燒，要馬上送醫院。 | 健康
+ho | - | 動 | 咳嗽 | Tôi [ho] suốt đêm nên không ngủ được. | 我咳了一整夜，所以睡不著。 | 健康
+cảm | 漢越：感 | 動 | 感冒 | Trời lạnh quá, tôi bị [cảm] rồi. | 天氣太冷，我感冒了。 | 健康
+khám bệnh | - | 動 | 看病、看診 | Chiều nay tôi phải đi [khám bệnh]. | 今天下午我要去看病。 | 健康
+y tá | 漢越：醫佐 | 名 | 護理師 | [Y tá] đo nhiệt độ cho tôi. | 護理師幫我量體溫。 | 健康
+tập thể dục | 漢越：習體育 | 動 | 運動、做體操 | Sáng nào ông tôi cũng [tập thể dục]. | 我爺爺每天早上都運動。 | 健康
+căng thẳng | - | 形 | 緊張、壓力大 | Dạo này công việc nhiều nên tôi rất [căng thẳng]. | 最近工作很多，所以我壓力很大。 | 健康
+nghỉ ngơi | - | 動 | 休息 | Bác sĩ khuyên tôi nên [nghỉ ngơi] vài ngày. | 醫生建議我應該休息幾天。 | 健康
+bảo hiểm | 漢越：保險 | 名 | 保險 | Công ty mua [bảo hiểm] y tế cho nhân viên. | 公司幫員工買醫療保險。 | 健康
+dị ứng | 漢越：異應 | 動 | 過敏 | Tôi bị [dị ứng] với hải sản. | 我對海鮮過敏。 | 健康
+// 情緒
+cảm thấy | - | 動 | 覺得、感到 | Tôi [cảm thấy] khỏe hơn sau khi nghỉ ngơi. | 休息之後我覺得好多了。 | 情緒
+hạnh phúc | 漢越：幸福 | 形 | 幸福 | Họ sống rất [hạnh phúc] bên nhau. | 他們在一起過得很幸福。 | 情緒
+buồn | - | 形 | 難過、傷心 | Cô ấy [buồn] vì phải xa gia đình. | 她因為必須離開家人而難過。 | 情緒
+lo lắng | - | 動 | 擔心 | Bố mẹ luôn [lo lắng] cho con cái. | 父母總是為孩子擔心。 | 情緒
+tức giận | - | 形 | 生氣 | Anh ấy [tức giận] vì bị hiểu lầm. | 他因為被誤會而生氣。 | 情緒
+ngạc nhiên | 漢越：愕然 | 形 | 驚訝 | Tôi rất [ngạc nhiên] khi gặp lại cô giáo cũ. | 再見到以前的老師，我很驚訝。 | 情緒
+thất vọng | 漢越：失望 | 形 | 失望 | Kết quả thi làm em ấy [thất vọng]. | 考試結果讓他很失望。 | 情緒
+tự hào | 漢越：自豪 | 形 | 自豪、驕傲 | Bố mẹ rất [tự hào] về con. | 爸媽很以你為榮。 | 情緒
+sợ | - | 動 | 怕、害怕 | Hồi nhỏ tôi rất [sợ] chó. | 小時候我很怕狗。 | 情緒
+xấu hổ | - | 形 | 害羞、不好意思 | Em bé [xấu hổ] nên đứng sau lưng mẹ. | 小朋友害羞，所以站在媽媽背後。 | 情緒
+hài lòng | - | 形 | 滿意 | Khách hàng rất [hài lòng] với dịch vụ ở đây. | 客人對這裡的服務很滿意。 | 情緒
+nhớ | - | 動 | 想念、記得 | Sống ở nước ngoài, tôi rất [nhớ] nhà. | 住在國外，我很想家。 | 情緒
+hy vọng | 漢越：希望 | 動 | 希望 | Tôi [hy vọng] sẽ được gặp lại anh. | 我希望能再見到你。 | 情緒
+yên tâm | 漢越：安心 | 形 | 放心 | Anh cứ [yên tâm], mọi việc sẽ ổn. | 你儘管放心，一切都會沒事的。 | 情緒
+cô đơn | 漢越：孤單 | 形 | 孤單、寂寞 | Mới đến Đài Loan, cô ấy thấy hơi [cô đơn]. | 剛到台灣的時候，她覺得有點孤單。 | 情緒
+// 意見
+ý kiến | 漢越：意見 | 名 | 意見 | Anh có [ý kiến] gì về kế hoạch này không? | 你對這個計畫有什麼意見嗎？ | 意見
+đồng ý | 漢越：同意 | 動 | 同意 | Tôi hoàn toàn [đồng ý] với chị. | 我完全同意妳的看法。 | 意見
+nghĩ | - | 動 | 想、認為 | Tôi [nghĩ] chúng ta nên bắt đầu sớm hơn. | 我認為我們應該早一點開始。 | 意見
+cho rằng | - | 動 | 認為（較正式） | Nhiều người [cho rằng] tiếng Việt khó phát âm. | 很多人認為越南語發音很難。 | 意見
+quan trọng | 漢越：關重 | 形 | 重要 | Sức khỏe [quan trọng] hơn tiền bạc. | 健康比金錢重要。 | 意見
+lý do | 漢越：理由 | 名 | 理由、原因 | Anh có thể cho tôi biết [lý do] không? | 你可以告訴我理由嗎？ | 意見
+ví dụ | 漢越：譬喻 | 名 | 例子 | Cô giáo cho chúng tôi nhiều [ví dụ] dễ hiểu. | 老師給我們很多容易懂的例子。 | 意見
+thảo luận | 漢越：討論 | 動 | 討論 | Chúng ta sẽ [thảo luận] vấn đề này trong cuộc họp. | 我們會在會議上討論這個問題。 | 意見
+giải thích | 漢越：解釋 | 動 | 解釋、說明 | Thầy [giải thích] lại một lần nữa cho cả lớp. | 老師再為全班解釋一次。 | 意見
+ưu điểm | 漢越：優點 | 名 | 優點 | [Ưu điểm] của căn phòng này là gần trường. | 這個房間的優點是離學校近。 | 意見
+nhược điểm | 漢越：弱點 | 名 | 缺點 | [Nhược điểm] duy nhất là giá hơi cao. | 唯一的缺點是價格有點高。 | 意見
+có lẽ | - | 副 | 也許、大概 | [Có lẽ] ngày mai trời sẽ mưa. | 明天也許會下雨。 | 意見
+chắc chắn | - | 副 | 一定、肯定 | Anh ấy [chắc chắn] sẽ đến đúng giờ. | 他一定會準時到。 | 意見
+thực ra | - | 副 | 其實 | [Thực ra] tôi không thích ăn cay lắm. | 其實我不太喜歡吃辣。 | 意見
+tuy nhiên | 漢越：雖然 | 連 | 然而、不過 | Căn nhà rất đẹp, [tuy nhiên] giá quá cao. | 房子很漂亮，不過價格太高了。 | 意見
+// 經驗
+trải nghiệm | - | 名 | 體驗 | Sống cùng gia đình người Việt là một [trải nghiệm] đáng nhớ. | 和越南家庭一起生活是一次難忘的體驗。 | 經驗
+kỷ niệm | 漢越：紀念 | 名 | 回憶、紀念 | Tôi có nhiều [kỷ niệm] đẹp ở Huế. | 我在順化有很多美好的回憶。 | 經驗
+thói quen | - | 名 | 習慣 | Đọc sách trước khi ngủ là [thói quen] của tôi. | 睡前看書是我的習慣。 | 經驗
+quen | - | 動 | 認識、習慣 | Tôi [quen] anh ấy từ thời đại học. | 我從大學時期就認識他。 | 經驗
+từng | - | 副 | 曾經 | Tôi đã [từng] làm việc ở Hà Nội hai năm. | 我曾經在河內工作兩年。 | 經驗
+lần | - | 名 | 次 | Đây là [lần] đầu tiên tôi ăn bún chả. | 這是我第一次吃烤肉米線。 | 經驗
+// 教育
+đại học | 漢越：大學 | 名 | 大學 | Em trai tôi đang học [đại học] ở Đài Nam. | 我弟弟正在台南讀大學。 | 教育
+tốt nghiệp | 漢越：卒業 | 動 | 畢業 | Chị ấy [tốt nghiệp] năm ngoái. | 她去年畢業。 | 教育
+kỳ thi | - | 名 | 考試 | [Kỳ thi] tiếng Việt sẽ diễn ra vào tháng sáu. | 越南語考試將在六月舉行。 | 教育
+kiến thức | 漢越：見識 | 名 | 知識 | Đọc sách giúp chúng ta có thêm [kiến thức]. | 閱讀幫助我們增加知識。 | 教育
+// 社會
+văn hóa | 漢越：文化 | 名 | 文化 | Tôi muốn tìm hiểu [văn hóa] Việt Nam. | 我想了解越南文化。 | 社會
+xã hội | 漢越：社會 | 名 | 社會 | Mạng [xã hội] giúp mọi người liên lạc dễ dàng hơn. | 社群網路讓大家聯絡更方便。 | 社會
+môi trường | - | 名 | 環境 | Chúng ta cần bảo vệ [môi trường]. | 我們需要保護環境。 | 社會
+kinh tế | 漢越：經濟 | 名 | 經濟 | [Kinh tế] Việt Nam đang phát triển nhanh. | 越南經濟正在快速發展。 | 社會
+phát triển | 漢越：發展 | 動 | 發展 | Du lịch ở Đà Nẵng [phát triển] rất mạnh. | 峴港的旅遊業發展得很蓬勃。 | 社會
+truyền thống | 漢越：傳統 | 名 | 傳統 | Áo dài là trang phục [truyền thống] của Việt Nam. | 奧黛是越南的傳統服裝。 | 社會
+vấn đề | 漢越：問題 | 名 | 問題 | Giao thông là một [vấn đề] lớn ở các thành phố. | 交通是各個城市的一大問題。 | 社會
+giải quyết | 漢越：解決 | 動 | 解決 | Chúng ta phải [giải quyết] việc này ngay hôm nay. | 我們今天就必須解決這件事。 | 社會
+thông tin | 漢越：通信 | 名 | 資訊、訊息 | Bạn có thể tìm [thông tin] trên mạng. | 你可以在網路上找資訊。 | 社會
+mạng | - | 名 | 網路 | Hôm nay [mạng] ở công ty rất chậm. | 今天公司的網路很慢。 | 社會
+tin tức | - | 名 | 新聞、消息 | Sáng nào bố tôi cũng đọc [tin tức]. | 我爸爸每天早上都看新聞。 | 社會
+quan hệ | 漢越：關係 | 名 | 關係 | Tôi có [quan hệ] tốt với hàng xóm. | 我和鄰居關係很好。 | 社會
+giúp đỡ | - | 動 | 幫助 | Cảm ơn anh đã [giúp đỡ] tôi rất nhiều. | 謝謝你幫了我很多。 | 社會
+
+# GRAMMAR
+G | 假設：nếu … thì … | 「Nếu＋條件，(thì)＋結果」是「如果…就…」。thì 可以省略，結果句常搭配 sẽ。 | Nếu ngày mai trời đẹp thì chúng ta sẽ đi leo núi. | 如果明天天氣好，我們就去爬山。
+Q | ___ anh bận thì tôi sẽ gọi lại sau. | Vì | Nếu | Mặc dù | Để | B | 後面有 thì，表示「如果你忙，我就晚點再打」，用 Nếu。Vì 要搭配 nên，Mặc dù 要搭配 nhưng。
+Q | Nếu có nhiều tiền, tôi ___ đi du lịch khắp thế giới. | rất | bị | từng | sẽ | D | 假設的結果還沒發生，用 sẽ。từng 表示過去的經驗，bị 表示遭遇不好的事，rất 不能直接放在 đi 前面。
+G | 修飾名詞的子句：mà | 修飾名詞的子句要放在名詞後面，可以用 mà 連接：「名詞＋(mà)＋子句」。口語常常省略 mà，但是加上 mà 可以讓長句更清楚。不能像中文一樣把子句放在名詞前面。 | Quyển sách mà tôi mua hôm qua rất hay. | 我昨天買的書很好看。
+Q | 「我昨天遇到的那個人是醫生。」哪一句正確？ | Tôi hôm qua gặp người là bác sĩ. | Mà tôi gặp hôm qua người là bác sĩ. | Người mà tôi gặp hôm qua là bác sĩ. | Người tôi mà gặp hôm qua là bác sĩ. | C | 順序是「名詞（Người）＋mà＋子句（tôi gặp hôm qua）」，再接述語。
+Q | Đây là món ăn ___ tôi thích nhất. | mà | thì | nên | để | A | 「tôi thích nhất」是修飾 món ăn 的子句，用 mà 連接。
+G | 被動：được、bị | 「主詞＋được／bị＋(做動作的人)＋動詞」。說話者覺得是好事用 được，覺得是壞事用 bị。越南語的被動句比中文少用，沒有好壞之分時通常直接用主動句。 | Tôi được giám đốc khen, còn anh ấy bị phê bình. | 我被經理稱讚，而他被批評了。
+Q | Em ấy ___ cô giáo khen vì học rất chăm chỉ. | bị | được | làm | mà | B | 被稱讚是好事，用 được。
+Q | Hôm qua anh ấy ___ cảnh sát phạt vì đi quá nhanh. | bị | được | nên | thì | A | 被罰是不好的事，用 bị。
+G | 使役：làm (cho)、khiến、nhờ、bảo | 「原因＋làm (cho)／khiến＋人＋形容詞或動詞」表示「使、讓某人產生某種感受或結果」。請別人做事則用 nhờ（拜託）、bảo（叫、吩咐）、cho（允許）。 | Tin này làm cho tôi rất vui. | 這個消息讓我很高興。
+Q | Bộ phim đó ___ tôi nhớ nhà. | được | nếu | mà | làm cho | D | 電影「使」我想家，用 làm cho。
+Q | 「我拜託朋友幫我買票。」Tôi ___ bạn mua vé giúp tôi. | làm | khiến | nhờ | bị | C | 拜託別人幫忙用 nhờ。làm、khiến 是「使人產生某種結果」，不用在請人幫忙。
+G | 讓步：mặc dù／tuy … nhưng … | 「Mặc dù／Tuy＋事實，nhưng＋相反的結果」是「雖然…但是…」，兩個連接詞可以同時出現。後半句常加 vẫn（還是）。 | Mặc dù trời mưa to nhưng anh ấy vẫn đi làm. | 雖然下大雨，他還是去上班。
+Q | ___ rất mệt nhưng chị ấy vẫn tiếp tục làm việc. | Vì | Nếu | Mặc dù | Để | C | 後面有 nhưng … vẫn，前面是「雖然」，用 Mặc dù。
+Q | Tuy căn phòng nhỏ ___ rất sạch sẽ. | nên | nhưng | thì | vì | B | Tuy 和 nhưng 搭配：雖然房間小，但是很乾淨。
+G | 目的：để | 「動作＋để＋目的」表示「為了…」，để 後面接動詞。也可以把目的放在前面：「Để＋目的，主詞＋動作」。 | Tôi học tiếng Việt để nói chuyện với gia đình chồng. | 我學越南語是為了跟先生的家人聊天。
+Q | 「他早起是為了運動。」Anh ấy dậy sớm ___ tập thể dục. | để | nên | mà | thì | A | 表示目的用 để。
+Q | 「為了通過考試，她每天讀書。」哪一句正確？ | Nếu thi đỗ, cô ấy học mỗi ngày. | Mặc dù thi đỗ, cô ấy học mỗi ngày. | Cô ấy thi đỗ để học mỗi ngày. | Để thi đỗ, cô ấy học mỗi ngày. | D | 目的「thi đỗ」（考上、通過）放在 Để 後面。第三句把目的和動作說反了。
+G | càng … càng … 與 càng ngày càng | 「càng A càng B」是「越 A 越 B」。「càng ngày càng＋形容詞」或「ngày càng＋形容詞」是「越來越…」。 | Tiếng Việt càng học càng thú vị. | 越南語越學越有趣。
+Q | 「天氣越來越熱。」Trời ___ nóng. | càng hơn càng | càng ngày càng | ngày càng ngày | càng nhiều hơn | B | 「越來越…」的固定說法是 càng ngày càng。
+Q | Món này càng ăn ___ thấy ngon. | hơn | nhất | rất | càng | D | 「越吃越覺得好吃」，兩個 càng 搭配使用。
+G | không những … mà còn … | 「không những A mà còn B」是「不但 A，而且 B」，A 和 B 是同一類的詞組。也可以說 không chỉ … mà còn …。 | Chị ấy không những nói tiếng Việt giỏi mà còn nấu món Việt rất ngon. | 她不但越南語說得好，越南菜也做得很好吃。
+Q | Anh ấy không những thông minh ___ chăm chỉ. | mà còn | nhưng không | thì sẽ | nên phải | A | không những 和 mà còn 搭配：不但聰明，而且勤奮。
+Q | 下列哪一句正確？ | Quán này mà còn ngon không những rẻ. | Quán này không những ngon thì còn rẻ. | Quán này không những ngon mà còn rẻ. | Quán này những không ngon mà còn rẻ. | C | 順序是「không những＋A＋mà còn＋B」。
+G | 句尾語氣詞：ạ、nhé、nhỉ、đấy、chứ | ạ 表示禮貌和尊敬，對長輩、客人說話時加在句尾。nhé 是親切的提議或提醒，希望對方答應。nhỉ 是尋求認同或感嘆（…對吧、…呢）。đấy 用來強調、提醒對方注意。chứ 表示「當然」。 | Hôm nay trời đẹp nhỉ! Chúng ta đi dạo nhé. | 今天天氣真好呢！我們去散步吧。
+Q | 學生向女老師打招呼，哪一句最有禮貌？ | Chào cô nhỉ! | Em chào cô ạ! | Chào cô đấy! | Cô chào em nhé! | B | 對老師自稱 em，句尾加 ạ 表示尊敬。
+Q | 「這道菜真好吃呢！」（感嘆，並希望對方認同）Món này ngon ___! | đi | hãy | nhỉ | đừng | C | 感嘆並尋求對方認同用 nhỉ。đi 是催促對方去做，hãy 和 đừng 要放在動詞前面，都不能用在這裡。
+G | 稱呼與禮貌層級 | 越南語要依對方的年齡和關係選稱謂，並用成對的稱謂自稱：對父母輩的人稱 cô、chú、bác，自稱 cháu；對老師稱 thầy（男）、cô（女），自稱 em。正式場合自稱 tôi，稱對方 ông、bà、anh、chị。回答長輩時句首加 Dạ 或 Vâng、句尾加 ạ 才有禮貌。mày、tao 只用在非常親密的朋友之間，不能對長輩用。 | Cháu chào bác ạ. Bác có khỏe không ạ? | 伯伯好。您身體好嗎？
+Q | 你到越南朋友家，見到朋友的爸爸。哪一句打招呼最適當？ | Chào bạn! | Em chào anh ạ! | Tao chào mày! | Cháu chào bác ạ! | D | 對朋友的父母自稱 cháu，稱對方 bác（或 chú、cô），句尾加 ạ。
+Q | 在正式的商務會議上第一次見到一位中年男性客戶，最合適的自稱和稱呼是哪一組？ | 自稱 tôi，稱對方 anh 或 ông | 自稱 tao，稱對方 mày | 自稱 cháu，稱對方 em | 自稱 anh，稱對方 cháu | A | 正式場合自稱 tôi，依對方年紀稱 anh 或 ông。tao、mày 很不禮貌，另外兩組的輩分也不對。
+G | 經驗：đã từng、chưa bao giờ | 「(đã) từng＋動詞」表示曾經做過。「chưa bao giờ＋動詞」表示從來沒有做過。問經驗用「… đã bao giờ＋動詞＋chưa？」，次數用 lần。 | Tôi đã từng sống ở Huế, nhưng chưa bao giờ đến Sa Pa. | 我曾經住過順化，但是從來沒去過沙壩。
+Q | Anh đã bao giờ ăn bún chả ___? | không | chưa | rồi | đã | B | 問有沒有某種經驗用「đã bao giờ … chưa？」。
+Q | 「我從來沒去過越南。」哪一句正確？ | Tôi chưa bao giờ đến Việt Nam. | Tôi đã từng đến Việt Nam. | Tôi bao giờ không đã đến Việt Nam. | Tôi từng chưa Việt Nam đến. | A | 「從來沒有」是 chưa bao giờ＋動詞。đã từng 是「曾經」，意思相反。
+G | vừa … vừa … | 「vừa A vừa B」連接兩個同時進行的動作（一邊…一邊…），或兩個同時具備的性質（又…又…）。 | Món này vừa ngon vừa rẻ. | 這道菜又好吃又便宜。
+Q | 「她一邊工作一邊聽音樂。」Cô ấy ___ làm việc ___ nghe nhạc. | càng … hơn | nếu … thì | vừa … vừa | tuy … nên | C | 兩個動作同時進行，用 vừa … vừa …。
+Q | 「這個房間又大又亮。」哪一句正確？ | Căn phòng này càng rộng vừa sáng. | Căn phòng này vừa rộng vừa sáng. | Căn phòng này vừa rộng càng sáng. | Căn phòng này rộng vừa sáng vừa. | B | 兩個 vừa 分別放在兩個形容詞前面。
+G | 轉述與表達看法：rằng／là、theo tôi | 轉述別人的話或說出想法時，用「nói／nghĩ／cho＋rằng（或 là）＋句子」；rằng 比較書面，là 比較口語。說個人意見常用「Theo tôi, …」（依我看）。 | Theo tôi, chúng ta nên thảo luận thêm. | 依我看，我們應該再討論一下。
+Q | Bác sĩ nói ___ tôi cần nghỉ ngơi nhiều hơn. | để | nếu | bị | rằng | D | 轉述醫生說的內容，用 nói rằng。
+Q | 「依我看，學外語需要時間。」 ___ tôi, học ngoại ngữ cần thời gian. | Bằng | Của | Theo | Cho | C | 「依…看」是 Theo＋人。
+
+# READING
+R | Công việc đầu tiên của tôi | Sau khi tốt nghiệp đại học, tôi xin việc ở một công ty du lịch tại Đà Nẵng. Buổi phỏng vấn đầu tiên làm tôi rất căng thẳng, nhưng may mắn là tôi đã được nhận. Lúc mới đi làm, tôi chưa có kinh nghiệm nên thường mắc lỗi. Các đồng nghiệp không những không trách tôi mà còn kiên nhẫn giải thích từng việc. Nhờ họ, tôi học được cách nói chuyện với khách hàng và giải quyết vấn đề. Bây giờ tôi đã làm ở đây ba năm. Lương không cao lắm, tuy nhiên tôi rất hài lòng vì công việc cho tôi cơ hội gặp nhiều người thú vị. Tôi nghĩ rằng kinh nghiệm quan trọng hơn tiền bạc. | 大學畢業後，我到峴港一家旅遊公司應徵。第一次面試讓我非常緊張，但幸運的是我被錄取了。剛上班的時候，我還沒有經驗，所以常常出錯。同事們不但沒有責怪我，還很有耐心地一件一件解釋。多虧他們，我學會了怎麼跟客戶說話、怎麼解決問題。現在我已經在這裡做了三年。薪水不算很高，不過我很滿意，因為這份工作給我機會認識很多有趣的人。我認為經驗比金錢重要。
+Q | Vì sao lúc đầu người viết thường mắc lỗi? | Vì lương thấp | Vì chưa có kinh nghiệm | Vì đồng nghiệp không giúp đỡ | Vì không thích công việc | B | 短文說「tôi chưa có kinh nghiệm nên thường mắc lỗi」。
+Q | Các đồng nghiệp đã làm gì? | Kiên nhẫn giải thích từng việc | Trách người viết | Nghỉ việc | Không nói chuyện với người viết | A | 短文說同事「không những không trách tôi mà còn kiên nhẫn giải thích từng việc」。
+Q | Người viết nghĩ gì về công việc hiện tại? | Rất thất vọng vì lương thấp | Muốn nghỉ việc ngay | Thấy công việc quá dễ | Hài lòng vì được gặp nhiều người thú vị | D | 短文說「tôi rất hài lòng vì công việc cho tôi cơ hội gặp nhiều người thú vị」。
+R | Giữ gìn sức khỏe | Năm ngoái, tôi làm việc quá nhiều và thường xuyên tăng ca. Tôi ăn uống không đúng giờ, ngủ ít và hầu như không tập thể dục. Một hôm, tôi bị đau đầu và sốt cao nên phải đến bệnh viện. Bác sĩ nói rằng tôi không bị bệnh nặng, nhưng cơ thể tôi quá mệt vì căng thẳng. Bác sĩ khuyên tôi nên nghỉ ngơi và thay đổi thói quen sống. Từ đó, tôi cố gắng đi ngủ trước mười một giờ và đi bộ ba mươi phút mỗi sáng. Cuối tuần tôi không mang việc về nhà nữa. Sau vài tháng, tôi cảm thấy khỏe hơn và làm việc cũng tốt hơn. Bây giờ tôi hiểu rằng nếu không có sức khỏe thì không làm được gì cả. | 去年，我工作太多，經常加班。我吃飯不定時、睡得少，而且幾乎不運動。有一天，我頭痛又發高燒，只好去醫院。醫生說我沒有生重病，但是我的身體因為壓力太大而過度疲勞。醫生建議我應該休息，並且改變生活習慣。從那時起，我努力在十一點前睡覺，每天早上走路三十分鐘。週末我不再把工作帶回家。幾個月後，我覺得身體好多了，工作也做得更好。現在我明白，如果沒有健康，什麼事都做不了。
+Q | Vì sao người viết phải đến bệnh viện? | Vì bị dị ứng | Vì bị ngã xe | Vì bị đau đầu và sốt cao | Vì muốn mua bảo hiểm | C | 短文說「tôi bị đau đầu và sốt cao nên phải đến bệnh viện」。
+Q | Bác sĩ khuyên người viết làm gì? | Uống nhiều thuốc hơn | Nghỉ ngơi và thay đổi thói quen sống | Nghỉ việc ngay | Làm việc nhiều hơn | B | 短文說「Bác sĩ khuyên tôi nên nghỉ ngơi và thay đổi thói quen sống」。
+Q | Bây giờ mỗi sáng người viết làm gì? | Đi bơi | Ngủ đến trưa | Mang việc về nhà | Đi bộ ba mươi phút | D | 短文說「đi bộ ba mươi phút mỗi sáng」。
+R | Sống ở thành phố hay ở quê? | Nhiều bạn trẻ muốn sống ở thành phố lớn vì ở đó có nhiều cơ hội việc làm, trường học tốt và bệnh viện hiện đại. Tuy nhiên, cuộc sống ở thành phố cũng có nhược điểm: giá nhà cao, đường hay tắc và không khí không trong lành. Ở quê, mọi thứ chậm hơn nhưng yên tĩnh hơn. Hàng xóm quen biết nhau và sẵn sàng giúp đỡ nhau. Theo tôi, không có nơi nào hoàn hảo. Nếu bạn còn trẻ và muốn phát triển sự nghiệp, thành phố là lựa chọn tốt. Còn nếu bạn thích một cuộc sống nhẹ nhàng, gần thiên nhiên, có lẽ quê là nơi phù hợp hơn. Điều quan trọng là bạn cảm thấy hạnh phúc ở nơi mình sống. | 很多年輕人想住在大城市，因為那裡有很多工作機會、好的學校和現代化的醫院。然而，城市生活也有缺點：房價高、路上常塞車、空氣不清新。在鄉下，一切都比較慢，但是比較安靜。鄰居彼此認識，也樂意互相幫忙。依我看，沒有一個地方是完美的。如果你還年輕、想發展事業，城市是好選擇。如果你喜歡輕鬆、親近大自然的生活，鄉下也許更適合。重要的是你在自己住的地方覺得幸福。
+Q | Theo bài đọc, nhược điểm của thành phố là gì? | Ít cơ hội việc làm | Giá nhà cao và đường hay tắc | Trường học không tốt | Cuộc sống quá chậm | B | 短文列出的缺點是「giá nhà cao, đường hay tắc và không khí không trong lành」。
+Q | Ở quê, hàng xóm thế nào? | Sẵn sàng giúp đỡ nhau | Không quen biết nhau | Thường xuyên chuyển nhà | Rất bận rộn | A | 短文說「Hàng xóm quen biết nhau và sẵn sàng giúp đỡ nhau」。
+Q | Theo người viết, điều gì quan trọng? | Có nhiều tiền | Sống ở thành phố lớn | Cảm thấy hạnh phúc ở nơi mình sống | Có nhà gần thiên nhiên | C | 最後一句說「Điều quan trọng là bạn cảm thấy hạnh phúc ở nơi mình sống」。
+R | Lần đầu ăn Tết ở Việt Nam | Năm ngoái, tôi được một người bạn Việt Nam mời về quê ăn Tết. Đó là lần đầu tiên tôi đón năm mới ở nước ngoài. Trước Tết, cả gia đình cùng dọn dẹp nhà cửa và gói bánh chưng. Tôi chưa bao giờ gói bánh nên làm rất chậm, nhưng mọi người vẫn khen tôi. Sáng mùng một, chúng tôi mặc quần áo đẹp, chúc ông bà sức khỏe, và trẻ con được nhận lì xì. Tôi ngạc nhiên vì Tết Việt Nam có nhiều điểm giống Tết ở Đài Loan, mặc dù món ăn khá khác nhau. Trải nghiệm này làm tôi hiểu thêm về văn hóa Việt Nam và càng yêu quý gia đình bạn tôi hơn. | 去年，一位越南朋友邀請我回他的家鄉過年。那是我第一次在國外迎接新年。過年前，全家人一起打掃房子、包越南方粽（bánh chưng）。我從來沒包過，所以做得很慢，但是大家還是稱讚我。大年初一早上，我們穿上漂亮的衣服，祝爺爺奶奶身體健康，小孩子則收到紅包。我很驚訝，因為越南的春節和台灣的春節有很多相似的地方，雖然食物相當不同。這次體驗讓我更了解越南文化，也更喜愛我朋友的家人。
+Q | Trước Tết, cả gia đình làm gì? | Đi du lịch nước ngoài | Dọn dẹp nhà cửa và gói bánh chưng | Đi làm tăng ca | Mua vé máy bay | B | 短文說「cả gia đình cùng dọn dẹp nhà cửa và gói bánh chưng」。
+Q | Vì sao người viết ngạc nhiên? | Vì không ai khen mình | Vì trẻ con không được nhận lì xì | Vì bánh chưng không ngon | Vì Tết Việt Nam có nhiều điểm giống Tết ở Đài Loan | D | 短文說「Tôi ngạc nhiên vì Tết Việt Nam có nhiều điểm giống Tết ở Đài Loan」。
+Q | Sáng mùng một, trẻ con được nhận gì? | Bánh chưng | Quần áo mới | Lì xì | Sách | C | 短文說「trẻ con được nhận lì xì」，小孩子收到紅包。
+
+# DIALOG
+D | 工作面試
+- | Giám đốc | Chào chị. Mời chị ngồi. Chị có thể giới thiệu về mình được không? | 您好，請坐。可以請您自我介紹嗎？
+- | Ngọc | Vâng, tôi tên là Ngọc. Tôi tốt nghiệp đại học ngành tiếng Trung và đã làm việc ở một công ty du lịch hai năm. | 好的，我叫玉。我大學讀中文系，畢業後在一家旅遊公司工作了兩年。
+- | Giám đốc | Vì sao chị muốn làm việc ở công ty chúng tôi? | 您為什麼想來我們公司工作？
+- | Ngọc | Vì tôi muốn dùng tiếng Trung nhiều hơn, và tôi biết công ty có nhiều khách hàng Đài Loan. | 因為我想多用中文，而且我知道貴公司有很多台灣客戶。
+- | Giám đốc | Theo chị, ưu điểm lớn nhất của chị là gì? | 您認為自己最大的優點是什麼？
+- | Ngọc | Tôi nghĩ là tôi kiên nhẫn và có trách nhiệm với công việc. | 我想是我有耐心，對工作有責任感。
+- | Giám đốc | Nếu phải tăng ca vào cuối tuần thì chị có đồng ý không? | 如果週末需要加班，您可以接受嗎？
+- | Ngọc | Nếu công việc cần thì tôi sẵn sàng ạ. | 如果工作需要，我願意配合。
+- | Giám đốc | Tốt lắm. Chúng tôi sẽ thông báo kết quả cho chị trong tuần này. | 很好。我們這個星期內會通知您結果。
+- | Ngọc | Vâng, cảm ơn anh. Tôi hy vọng sẽ có cơ hội làm việc với anh. | 好的，謝謝您。希望有機會與您共事。
+D | 看醫生
+- | Bác sĩ | Chào anh. Anh thấy trong người thế nào? | 你好。你覺得哪裡不舒服？
+- | Quang | Thưa bác sĩ, tôi bị ho và đau họng ba ngày rồi. | 醫生，我咳嗽、喉嚨痛三天了。
+- | Bác sĩ | Anh có bị sốt không? | 有發燒嗎？
+- | Quang | Tối qua tôi sốt nhẹ, khoảng ba mươi tám độ. | 昨晚有點發燒，大約三十八度。
+- | Bác sĩ | Anh có bị dị ứng với thuốc nào không? | 你對什麼藥過敏嗎？
+- | Quang | Dạ không. | 沒有。
+- | Bác sĩ | Anh bị cảm thôi, không nặng đâu. Tôi sẽ kê đơn thuốc cho anh, anh uống trong năm ngày nhé. | 你只是感冒，不嚴重。我開藥給你，要吃五天喔。
+- | Quang | Tôi có cần nghỉ làm không, bác sĩ? | 醫生，我需要請假嗎？
+- | Bác sĩ | Anh nên nghỉ ngơi một hai ngày, uống nhiều nước ấm và đừng thức khuya nhé. | 你應該休息一兩天，多喝溫水，不要熬夜喔。
+- | Quang | Vâng, cảm ơn bác sĩ. | 好的，謝謝醫生。
+D | 和同事討論計畫
+- | Hạnh | Anh Khoa ơi, anh nghĩ thế nào về kế hoạch mới của nhóm? | 科哥，你覺得小組的新計畫怎麼樣？
+- | Khoa | Theo anh, ý tưởng thì hay, nhưng thời gian hơi gấp. | 依我看，點子很好，但是時間有點趕。
+- | Hạnh | Em cũng nghĩ vậy. Ba tuần thì khó mà làm xong được. | 我也這麼想。三個星期很難做得完。
+- | Khoa | Hay là chúng ta đề nghị giám đốc cho thêm một tuần nữa? | 還是我們向經理提議再多給一個星期？
+- | Hạnh | Em đồng ý, nhưng mình cần giải thích lý do rõ ràng. | 我同意，但是我們需要把理由解釋清楚。
+- | Khoa | Đúng rồi. Em chuẩn bị số liệu, còn anh sẽ viết báo cáo nhé. | 沒錯。妳準備數據，報告我來寫。
+- | Hạnh | Vâng. Chiều mai mình thảo luận lại được không ạ? | 好。明天下午我們再討論一次可以嗎？
+- | Khoa | Được, ba giờ chiều ở phòng họp nhé. | 可以，下午三點在會議室。
+D | 分享旅行經驗
+- | Trang | Chị đã bao giờ đến Sa Pa chưa? | 妳去過沙壩嗎？
+- | Yến | Rồi, chị đã từng đến đó hai lần. Còn em? | 去過，我去過那裡兩次。妳呢？
+- | Trang | Em chưa bao giờ đi. Em nghe nói phong cảnh ở đó đẹp lắm. | 我從來沒去過。聽說那裡的風景很美。
+- | Yến | Ừ, đẹp lắm. Lần đầu chị đi vào mùa đông, lạnh nhưng rất thú vị. | 嗯，很美。我第一次是冬天去的，很冷但是很有趣。
+- | Trang | Theo chị, nên đi vào mùa nào? | 依妳看，應該哪個季節去？
+- | Yến | Chị nghĩ mùa thu là đẹp nhất vì lúa trên ruộng bậc thang chín vàng. | 我覺得秋天最美，因為梯田上的稻子成熟變成金黃色。
+- | Trang | Nghe thích quá! Nếu được nghỉ phép thì em sẽ đi ngay. | 聽起來好棒！如果請得到假，我馬上去。
+- | Yến | Em nhớ đặt phòng sớm nhé, mùa đó đông khách lắm đấy. | 記得早點訂房喔，那個季節遊客很多。

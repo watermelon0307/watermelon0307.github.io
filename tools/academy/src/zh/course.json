@@ -1,0 +1,58 @@
+{
+ "title": "餘溫國文課程 1.0",
+ "version": "1.0",
+ "notice": "餘溫自編的練習教材（AI 輔助編寫），結構檢查過，還沒有經過母語教師逐題審校；分級是 App 暫定的難度，不是官方檢定題庫。發音用裝置語音，不是真人錄音。",
+ "intro": null,
+ "introMin": null,
+ "levels": [
+  {
+   "id": "CY1",
+   "n": "成語・基礎",
+   "sub": "常用成語：意思、出處、用法",
+   "min": {
+    "vocab": 80,
+    "grammar": 8,
+    "gq": 16,
+    "reading": 3,
+    "dialog": 0
+   }
+  },
+  {
+   "id": "CY2",
+   "n": "成語・進階",
+   "sub": "易混淆、易誤用的成語",
+   "min": {
+    "vocab": 80,
+    "grammar": 8,
+    "gq": 16,
+    "reading": 3,
+    "dialog": 0
+   }
+  },
+  {
+   "id": "TS",
+   "n": "唐詩宋詞",
+   "sub": "名句、作者、賞析",
+   "min": {
+    "vocab": 80,
+    "grammar": 8,
+    "gq": 16,
+    "reading": 3,
+    "dialog": 0
+   }
+  },
+  {
+   "id": "WY",
+   "n": "文言文",
+   "sub": "常見虛詞、實詞、句式與名篇選讀",
+   "min": {
+    "vocab": 80,
+    "grammar": 8,
+    "gq": 16,
+    "reading": 3,
+    "dialog": 0
+   }
+  }
+ ],
+ "zhOnly": true
+}

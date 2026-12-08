@@ -60,9 +60,13 @@
   NAMES.Alts = "TA 的小號"; PLAIN.add("Alts");   // TA 的小號（os/Alts.html）：角色的分身帳號（朋友圈、論壇出沒、「我知道是你」）；資料 os/char-alts.js（localStorage warmth.charalts）
   NAMES.AppLab = "APP 工坊"; PLAIN.add("AppLab"); NAMES.MyApp = "我的 App"; PLAIN.add("MyApp");   // APP 工坊（os/AppLab.html）：請 AI 做單檔小 App；做好的 App 用 os/MyApp.html#<id> 在沙盒裡跑
   NAMES.Dream = "夢境"; PLAIN.add("Dream");   // 夢境（os/Dream.html）：和角色進入 IF 線／AU 的互動劇情；存在 localStorage 的 warmth.dream.v1（os/dream-store.js），後端 /api/theater/gate＋/api/ai/design
+  NAMES.Shadow = "病嬌模式"; PLAIN.add("Shadow");   // 病嬌模式 V2 WARMTH SHADOW（os/Shadow.html）：自己選擇進入的虛構心理驚悚劇情；資料與提示詞 yw-shadow.js（localStorage warmth.shadow.v1）
+  NAMES.Persona = "人格調配"; PLAIN.add("Persona");   // PERSONA STUDIO（os/Persona.html）：性格包混合、人格存檔；資料與提示詞 yw-persona.js（localStorage warmth.persona.v1）
   NAMES.Avatar = "形象"; PLAIN.add("Avatar");   // 形象（os/Avatar.html）：視訊通話時角色用內建、我自己導入的 Live2D 或 VRM；資料 os/avatar-store.js（IndexedDB），通話套用 yw-call-avatar.js
   NAMES.PetMaker = "桌寵捏人"; PLAIN.add("PetMaker");   // 桌寵捏人（os/PetMaker.html）：把精靈捏成 Q 版小人（臉、髮、服裝、上傳圖片、AI 照角色捏）；造型存在 localStorage 的 warmth.pet2.looks，畫法 os/pet-look.js
   NAMES.Market = "應用市場"; PLAIN.add("Market");   // 應用市場（os/Market.html）：App、主題、狀態欄、桌布、圖示、聊天氣泡的倉庫（官方精選離線可裝＋玩家分享連 llm 的 /market/*）
+  NAMES.Academy = "語伴學院"; PLAIN.add("Academy");   // 語伴學院（os/Academy.html）：語言學習；題庫 os/academy/<語言>.json（tools/academy/convert.py 轉出），進度在 localStorage 的 warmth.academy.v1；買斷 sku academy-full
+  NAMES.Scripts = "劇本庫"; PLAIN.add("Scripts");   // 劇本庫（os/Scripts.html）：大家寫的 AI 互動劇本，上傳送審（Supabase warmth_script_library）、AI 說書遊玩；進度存在 localStorage 的 warmth.scripts.play.v1
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
   const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
@@ -1013,9 +1017,17 @@
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:park")); } catch { /* 略過 */ }   // 讓畫面停掉還在播的聲音
     warm.delete(w.page); warm.set(w.page, w);
     clearTimeout(w.warmT);
-    w.warmT = setTimeout(() => { if (warm.get(w.page) === w) { warm.delete(w.page); removeWin(w); } }, 240000);
-    while (warm.size > WARM_MAX) { const k = warm.keys().next().value, v = warm.get(k); warm.delete(k); removeWin(v); }
+    const expire = () => { if (warm.get(w.page) !== w) return; if (keepsAlive(w)) { w.warmT = setTimeout(expire, 60000); return; } warm.delete(w.page); removeWin(w); };
+    w.warmT = setTimeout(expire, 240000);
+    // 太多留著的畫面：先收最久沒用的，但正在背景放歌的（一起聽）不收，歌才不會斷
+    while (warm.size > WARM_MAX) {
+      let k = null; for (const [kk, v] of warm) { if (!keepsAlive(v)) { k = kk; break; } }
+      if (k == null) break;
+      const v = warm.get(k); warm.delete(k); removeWin(v);
+    }
   }
+  // 畫面自己說「我在背景還有事（例如正在放歌）」：window.__wosKeep() 回 true 就先不收
+  function keepsAlive(w) { try { const f = w && !w.unloaded && w.frame.contentWindow; return !!(f && typeof f.__wosKeep === "function" && f.__wosKeep()); } catch { return false; } }
   function unpark(page, url) {
     const w = warm.get(page);
     if (!w) return null;
@@ -1382,6 +1394,7 @@
 
     let h = null;
     bar.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse") e.preventDefault();   // 觸控：Home 條不要搶走焦點（點穿下去的輸入框才叫得出鍵盤）
       if (busy || w !== topW()) return;
       h = { id: e.pointerId, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false };
       try { bar.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
@@ -1394,9 +1407,40 @@
       if (!h.on) { if (dy < 6) return; h.on = liftStart(w); if (!h.on) { h = null; return; } }
       liftMove(dy);
     });
-    bar.addEventListener("pointerup", (e) => { if (!h || e.pointerId !== h.id) return; const s = h; h = null; if (s.on) liftEnd(Math.max(0, s.y0 - e.clientY), s.v); else home(); });
+    bar.addEventListener("pointerup", (e) => {
+      if (!h || e.pointerId !== h.id) return;
+      const s = h; h = null;
+      if (s.on) { liftEnd(Math.max(0, s.y0 - e.clientY), s.v); return; }
+      // 手指點一下（沒往上推）：Home 條蓋在畫面最底下，常常剛好壓在輸入框、送出鍵上——
+      // 以前點一下就回主畫面，在聊天點輸入框準備打字會整個退回桌面。現在觸控的點一下交給底下的東西，往上推才回主畫面；滑鼠點照舊
+      if (e.pointerType === "mouse") home(); else tapThrough(w, e.clientX, e.clientY);
+    });
     bar.addEventListener("pointercancel", (e) => { if (!h || e.pointerId !== h.id) return; const s = h; h = null; if (s.on) liftEnd(0, 0); });
     bar.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); home(); } });
+  }
+  // 把一次點擊交給視窗裡、這個位置底下的東西（輸入框就聚焦叫出鍵盤，其他就當作點了它）
+  function tapThrough(w, cx, cy) {
+    try {
+      let f = w.frame, x = cx, y = cy;
+      for (let n = 0; n < 3 && f; n++) {
+        const r = f.getBoundingClientRect(), d = f.contentDocument;
+        if (!d || !r.width || !r.height) return;
+        x = (x - r.left - (f.clientLeft || 0)) * ((f.clientWidth || r.width) / r.width);
+        y = (y - r.top - (f.clientTop || 0)) * ((f.clientHeight || r.height) / r.height);
+        const el = d.elementFromPoint(x, y);
+        if (!el) return;
+        if (el.tagName === "IFRAME") { f = el; continue; }
+        const field = el.closest("input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]):not([type=range]),textarea,[contenteditable=\"\"],[contenteditable=true]");
+        // 點在輸入框正下方一點點（Home 條的高度內）：也當作點輸入框
+        const near = field || Array.from(d.querySelectorAll("input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]),textarea,[contenteditable=\"\"],[contenteditable=true]")).filter((q) => {
+          const b = q.getBoundingClientRect(); return b.width && b.height && x >= b.left - 6 && x <= b.right + 6 && y >= b.top && y <= b.bottom + 34;
+        })[0];
+        if (near) { near.focus(); try { near.click(); } catch { /* 略過 */ } return; }
+        const hit = el.closest("button,a,label,[role=button],[onclick],[data-t],[data-act]") || el;
+        if (typeof hit.click === "function") hit.click(); else hit.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+        return;
+      }
+    } catch { /* 略過 */ }
   }
   function dragStart(w) {
     const i = wins.indexOf(w), below = wins[i - 1];
@@ -1697,12 +1741,46 @@
       carryAu.addEventListener("error", () => { if (carry && !carryAu.paused) return; if (carry) { state = { ...state, playing: false }; emit(); } });
       return carryAu;
     };
-    // iPhone：外殼自己的 <audio> 要先在使用者點擊時播過一次，之後才能在沒有點擊的當下開始播
-    document.addEventListener("pointerdown", function unlockCarry() {
-      document.removeEventListener("pointerdown", unlockCarry, true);
-      try { const a = carryEl(); if (!carry && a.paused) { a.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="; const p = a.play(); if (p && p.catch) p.catch(() => {}); } } catch { /* 略過 */ }
-    }, true);
+    // iPhone：外殼自己的 <audio> 要先在使用者點擊時播過一次，之後才能在沒有點擊的當下開始播（離開「一起聽」時交棒是在動畫結束後，不是點擊當下）。
+    // 手指點的幾乎都是 App 畫面（iframe），點擊不會傳到外殼這一層，所以每一頁的 bridge.js 在點擊當下也會叫 WarmthOS.music.unlock()。
+    // 放一小段真的有長度的無聲 WAV（零長度的 iPhone 不算播過），成功播起來才算解鎖。
+    let carryOk = false, carryTry = false;
+    const silentWav = (() => { const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+      w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true); b.fill(128, 44);
+      let t = ""; for (let i = 0; i < b.length; i++) t += String.fromCharCode(b[i]); return "data:audio/wav;base64," + btoa(t); })();
+    function carryUnlock() {
+      if (carryOk || carryTry || carry) return;
+      try {
+        const a = carryEl();
+        if (!a.paused) return;
+        carryTry = true;
+        a.src = silentWav;
+        const p = a.play();
+        const done = (ok) => { carryTry = false; if (ok) carryOk = true; if (!carry) { try { a.pause(); a.removeAttribute("src"); a.load(); } catch { /* 略過 */ } } };
+        if (p && p.then) p.then(() => done(true), () => done(false)); else done(true);
+      } catch { carryTry = false; }
+    }
+    ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => document.addEventListener(ev, carryUnlock, true));
+    // 遙控模式（info.remote）：頁面留在背景自己放（換歌、一起聽的房間照常），外殼只顯示正在播放、轉送播放／暫停與停止
+    const songOf = (so) => ({ songId: so.songId || null, name: String(so.name || ""), artist: String(so.artist || ""), album: String(so.album || ""), cover: /^https?:\/\//.test(String(so.cover || "")) ? String(so.cover) : "" });
+    function carryRemote(info) {
+      if (frame2) return false;
+      if (carry && !carry.remote) carryStop();
+      carry = { remote: info.remote, together: String(info.together || "").slice(0, 40), page: info.page || "Music.dc.html", duration: Number(info.duration) || 0 };
+      state = { song: songOf(info.song || {}), at: Number(info.at) || 0, duration: carry.duration, playing: info.playing !== false };
+      caps = ["toggle"];
+      build(); emit();
+      return true;
+    }
+    function carryUpdate(info) {
+      if (!carry || !carry.remote || !info) return;
+      if (info.song) state = { ...state, song: songOf(info.song) };
+      if ("together" in info) carry.together = String(info.together || "").slice(0, 40);
+      state = { ...state, at: Number(info.at) || 0, duration: Number(info.duration) || state.duration, playing: !!info.playing };
+      emit();
+    }
     function carryStart(info) {
+      if (info && info.remote && typeof info.remote.toggle === "function") return carryRemote(info);
       if (!info || typeof info.src !== "string" || !/^https?:\/\//.test(info.src)) return false;
       if (frame2) return false;   // 自己的雲端播放器正在用：不搶
       const a = carryEl();
@@ -1716,7 +1794,9 @@
         const seek = () => { try { a.currentTime = at; } catch { /* 略過 */ } };
         if (a.readyState >= 1) seek(); else a.addEventListener("loadedmetadata", seek, { once: true });
         const p = a.play();
-        if (p && p.catch) p.catch(() => { state = { ...state, playing: false }; emit(); });
+        const me = carry;
+        // 沒點擊過、iPhone 不讓外殼開始播：把歌還給原本的頁面（它留在背景還能自己播），不要整個靜音
+        if (p && p.then) p.then(() => { carryOk = true; }, () => { if (carry !== me) return; if (typeof info.fail === "function") { carryStop(); try { info.fail(); } catch { /* 略過 */ } } else { state = { ...state, playing: false }; emit(); } });
       } catch { carry = null; return false; }
       build();
       emit();
@@ -1724,13 +1804,16 @@
     }
     function carryTake() {
       if (!carry) return null;
+      if (carry.remote) { carry = null; caps = []; state = { song: null, at: 0, duration: 0, playing: false }; emit(); return { remote: true }; }
       const a = carryEl(), out = { src: carry.src, ncm: carry.ncm, at: a.currentTime || 0, playing: !a.paused && !a.ended, ended: !!carry.ended, together: carry.together, meta: carry.meta };
       carryStop();
       return out;
     }
     function carryStop() {
       if (!carry) return;
+      const rm = carry.remote;
       carry = null;
+      if (rm) { try { rm.stop(); } catch { /* 略過 */ } caps = []; state = { song: null, at: 0, duration: 0, playing: false }; emit(); return; }
       try { carryAu.pause(); carryAu.removeAttribute("src"); carryAu.load(); } catch { /* 略過 */ }
       caps = [];
       state = { song: null, at: 0, duration: 0, playing: false };
@@ -1860,6 +1943,7 @@
     function control(cmd) {
       if (carry && !frame2) {
         if (cmd !== "toggle") return false;
+        if (carry.remote) { try { carry.remote.toggle(); } catch { /* 略過 */ } return true; }
         const a = carryEl();
         if (a.paused || a.ended) { if (a.ended) { try { a.currentTime = 0; } catch { /* 略過 */ } carry.ended = false; } const p = a.play(); if (p && p.catch) p.catch(() => {}); } else a.pause();
         return true;
@@ -1978,7 +2062,7 @@
       get configured() { return !!readCfg(); },
       get state() { return { ...state, open, together: shareTo ? shareTo.name : (carry ? carry.together : "") }; },
       // 「一起聽」頁面離開時交棒、回來時拿回去（只收網易雲的 https 播放地址）
-      carry: carryStart, takeBack: carryTake, stopCarry: carryStop,
+      carry: carryStart, carryUpdate, takeBack: carryTake, stopCarry: carryStop, unlock: carryUnlock,
       get carrying() { return !!carry; },
       get caps() { return caps.slice(); },
       open: show, setup: () => show("setup"), minimize, quit, share: shareFlow, control,

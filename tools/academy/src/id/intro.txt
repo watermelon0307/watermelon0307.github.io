@@ -1,0 +1,62 @@
+// 印尼文入門：字母與發音（給說中文的學習者）
+# ALPHA
+a | a | 像注音「ㄚ」，嘴巴張開。不管在哪個位置都唸同一個音，不會像英文那樣變來變去。 | apa | 什麼
+i | i | 像注音「ㄧ」。在以子音結尾的音節裡會短一點、鬆一點（例如 adik），不必特別區分。 | ini | 這個
+u | u | 像注音「ㄨ」，嘴唇要圓。 | susu | 牛奶
+o | o | 像注音「ㄛ」，嘴唇圓，不要唸成「ㄡ」。 | toko | 商店
+e（弱音） | ə | 最常見的 e：很輕、很短的「ㄜ」，像英文 about 的 a。字首 me-、ber-、ke-、se-、ter- 的 e 都是這個音。 | empat | 四
+é | e | 第二種 e：像注音「ㄝ」。平常書寫不加符號，一樣寫成 e，所以要一個字一個字記；字典和本課程的讀音欄用 é 標出來。 | meja（méja） | 桌子
+ai | ai | 雙母音，像注音「ㄞ」，多半在字尾。口語有時唸成「ㄝ」（pantai 聽起來像 pante）。 | pantai | 海灘
+au | au | 雙母音，像注音「ㄠ」。口語有時唸成「ㄛ」（kalau 聽起來像 kalo）。 | pulau | 島
+oi | oi | 雙母音，像「ㄛㄧ」連在一起快速唸。有這個音的字不多。 | sepoi-sepoi | （風）徐徐地吹
+ei | ei | 雙母音，像注音「ㄟ」，多半是外來語。 | survei | 調查
+母音相連 | a-i、a-u、u-a | 不是雙母音的兩個母音要分開唸成兩個音節：baik 是 ba-ik、air 是 a-ir、laut 是 la-ut。兩個相同的母音中間要輕輕頓一下：maaf 是 ma-af。 | baik | 好
+p | p | 不送氣，嘴前不噴氣，聽起來像注音「ㄅ」而不是「ㄆ」。 | pagi | 早上
+b | b | 真正的濁音，聲帶要振動，像英文 baby 或台語「肉（bah）」的 b；不要唸成注音「ㄅ」，否則會和 p 分不清。 | baru | 新的
+t | t | 不送氣，舌尖抵在上排牙齒背面，聽起來像注音「ㄉ」而不是「ㄊ」。 | tiga | 三
+d | d | 濁音，聲帶振動，像英文 day 的 d；不要唸成注音「ㄉ」，否則會和 t 分不清。 | dua | 二
+k（字首、字中） | k | 不送氣，聽起來像注音「ㄍ」而不是「ㄎ」。 | kaki | 腳
+k（字尾） | ʔ | 字尾的 k 不發出 k 的聲音，只是喉嚨輕輕頓住（喉塞音），像台語入聲字「鴨（ah）」的收尾。 | tidak | 不
+g | g | 濁音，聲帶振動，像英文 go 或台語「我（guá）」的 g。永遠是硬音，後面接 e、i 也不會變成 j 的音。 | gigi | 牙齒
+c | tʃ | 像不送氣的注音「ㄐ」，接近英文 ch 但不噴氣。絕對不唸成 k 或 s。 | cuci | 洗
+j | dʒ | 濁音，像英文 jeep 的 j，聲帶要振動。 | jalan | 路
+r | r | 彈舌音（大舌音），舌尖在上牙齦快速彈動，像西班牙文的 r。在字尾也要唸出來，不可以省略。 | rumah | 家、房子
+ng | ŋ | 像注音「ㄥ」收尾的鼻音，可以出現在字首和字中。後面不要多加一個 g：dengan 唸 de-ngan，bunga 唸 bu-nga。 | dengan | 和、跟
+ngg | ŋg | 寫成 ngg 的時候，才是鼻音 ng 後面再加一個真正的 g。 | tinggal | 住
+ny | ɲ | 一個音，像「ㄋㄧ」黏在一起，和西班牙文的 ñ 一樣。banyak 唸 ba-nyak。 | nyamuk | 蚊子
+kh | x | 像注音「ㄏ」但摩擦比較重，出現在阿拉伯語來的外來語。口語裡很多人直接唸成 k 或 h。 | khusus | 特別的
+sy | ʃ | 像英文 sh 的音。 | syarat | 條件
+h | h | 像注音「ㄏ」但比較輕。字尾的 h 也要輕輕送氣（rumah、murah）；夾在兩個相同母音之間要唸清楚（mahal、pohon）。 | mahal | 貴
+s | s | 永遠是清音「ㄙ」，夾在母音中間也不會變成 z。 | nasi | 飯
+l | l | 和注音「ㄌ」相同。在字尾時舌尖也要頂到上牙齦，不要省略。 | kecil | 小
+m（字尾） | m | 字尾的 m 要把雙唇閉起來，像台語「金（kim）」的收尾，不要唸成 n。 | minum | 喝
+p、t（字尾） | p̚、t̚ | 字尾的 p、t 只做出嘴型、不把氣放出來，像台語入聲字「十（tsa̍p）」、「一（tsi̍t）」的收尾。 | tutup | 關
+w | w | 像注音「ㄨ」開頭的滑音，和英文 w 相同。 | warna | 顏色
+y | j | 像注音「ㄧ」開頭的滑音，和英文 yes 的 y 相同。 | saya | 我
+f、v | f | f 和英文相同；v 通常也唸成 f，例如 televisi 唸成 té-lé-fi-si。 | foto | 照片
+z | z | 像英文 zoo 的 z，是濁音，多半出現在外來語。 | zaman | 時代
+重音 | - | 重音很輕，通常落在倒數第二個音節；如果那個音節的母音是弱音 e，重音移到最後一個音節（besar 唸 be-SAR）。重音不區分意思，整個字平平地唸就很自然。 | membaca（mem-BA-ca） | 讀
+字母名稱 | a bé cé dé é éf gé ha i jé ka él ém én o pé ki ér és té u vé wé éks yé zét | 拼字和唸縮寫時用字母名稱。注意 c 叫 cé、h 叫 ha、k 叫 ka、q 叫 ki。縮寫照字母名稱唸，例如 HP（手機）唸 ha-pé、KTP（身分證）唸 ka-té-pé。 | HP（ha-pé） | 手機
+
+# GRAMMAR
+G | e 的兩種唸法：弱音 e 和 é | 字母 e 有兩種唸法：弱音 [ə]（很輕的「ㄜ」）和 é [e]（像「ㄝ」）。一般書寫都只寫 e，看不出差別，其中弱音占多數；字首 me-、ber-、ke-、se-、ter- 的 e 一定是弱音。遇到新字時要連 e 的唸法一起記。 | enam（弱音 e）、enak（é） | 六、好吃
+Q | 下列哪個字的 e 唸成「ㄝ」（é）？ | enam | besar | kecil | meja | D | meja（桌子）唸 méja。enam、besar、kecil 的 e 都是弱音，像很輕的「ㄜ」。
+Q | 下列哪個字的 e 是弱音（很輕的「ㄜ」）？ | empat | merah | sore | enak | A | empat（四）的 e 是弱音。merah（紅）、sore（下午）、enak（好吃）的 e 都唸成 é。
+G | c、j 和不送氣的 p、t、k | c 永遠唸 [tʃ]，像不送氣的「ㄐ」；j 是它的濁音 [dʒ]，像英文 jeep 的 j。p、t、k 都不送氣，聽起來像注音「ㄅ、ㄉ、ㄍ」；b、d、g 則是聲帶振動的濁音。說中文的人最常犯的錯是把 p、t、k 唸成送氣的「ㄆ、ㄊ、ㄎ」，或把 c 唸成 k。 | Cuci tangan dulu. | 先洗手。
+Q | cuci（洗）的 c 最接近哪個音？ | 英文 k | 英文 s | 不送氣的「ㄐ」 | 英文 sh | C | 印尼文的 c 永遠唸 [tʃ]，像不送氣的「ㄐ」，不會唸成 k、s 或 sh。
+Q | 印尼文字首的 p、t、k 最接近哪一組注音？ | ㄆ、ㄊ、ㄎ | ㄅ、ㄉ、ㄍ | ㄇ、ㄋ、ㄏ | ㄈ、ㄌ、ㄎ | B | p、t、k 不送氣，聽起來像「ㄅ、ㄉ、ㄍ」。「ㄆ、ㄊ、ㄎ」是送氣音，印尼文沒有這種唸法。
+G | 字尾的 k：喉塞音 | k 在字尾時不發出 k 的聲音，只讓喉嚨輕輕頓住，像台語入聲字的收尾：tidak、anak、bapak、enak。k 在字首和字中則照常唸成不送氣的 k：kaki、makan。 | Anak itu tidak mau makan. | 那個孩子不想吃。
+Q | tidak（不）字尾的 k 怎麼唸？ | 喉嚨輕輕頓住，不發出 k 的聲音 | 唸成送氣很強的 k | 唸成 g | 唸成 s | A | 字尾的 k 是喉塞音，只讓喉嚨頓一下，不把 k 唸出來。
+Q | 下列哪個字的字尾是喉塞音？ | makan | anak | rumah | minum | B | anak 的字尾是 k，唸成喉塞音。makan 收 n、rumah 收輕輕的 h、minum 收 m。
+G | ng、ngg 和 ny | ng 是一個鼻音 [ŋ]，像「ㄥ」的收尾，後面沒有 g 的聲音：dengan 是 de-ngan。要聽到 g，必須寫成 ngg：tinggal、minggu。ny 也是一個音 [ɲ]，像「ㄋㄧ」黏在一起：banyak 是 ba-nyak。 | Saya tinggal dengan banyak teman. | 我和很多朋友一起住。
+Q | dengan（和、跟）要怎麼分音節？ | den-gan | deng-gan | de-ngan | de-gan | C | ng 是一個鼻音，後面沒有 g 的聲音，所以是 de-ngan。
+Q | 下列哪個字裡面真的有 g 的聲音？ | bunga | dengan | senang | minggu | D | minggu 寫成 ngg，鼻音後面還有一個 g。bunga、dengan、senang 的 ng 都只是鼻音。
+G | 母音相連：雙母音還是兩個音節 | ai、au、oi、ei 在字尾的開音節裡是雙母音，唸成一個音節：pantai、pulau。後面還有子音時就不是雙母音，要分成兩個音節：baik 是 ba-ik、air 是 a-ir、laut 是 la-ut。兩個相同的母音也分開唸，中間輕輕頓一下：maaf 是 ma-af。 | Air di pantai itu baik. | 那個海灘的水質很好。
+Q | 下列哪個字的 ai 要分成兩個音節來唸？ | pantai | sampai | ramai | baik | D | baik 的 ai 後面還有子音 k，要唸成 ba-ik。pantai、sampai、ramai 的 ai 在字尾，是雙母音。
+Q | maaf（對不起）怎麼唸？ | 唸成一個音節 maf | ma-af，兩個 a 中間輕輕頓一下 | 唸成 mai-f | 第二個 a 唸成弱音 e | B | 兩個相同的母音要分開唸，中間有輕微的停頓：ma-af。
+G | 重音 | 印尼文的重音很輕，通常落在倒數第二個音節：mem-BA-ca、se-KO-lah。倒數第二個音節是弱音 e 時，重音移到最後一個音節：be-SAR、ke-CIL。重音位置不會改變字的意思，所以不用像英文那樣用力強調。 | Saya membaca buku di sekolah. | 我在學校看書。
+Q | membaca 有三個音節 mem-ba-ca，依一般規則重音落在哪一個？ | 第一個 mem | 第二個 ba | 第三個 ca | 字首 me- 一定最重 | B | 重音通常在倒數第二個音節，也就是 ba。字首 me- 的 e 是弱音，不會是重音。
+Q | 關於印尼文的重音，下列哪一項正確？ | 重音位置不同，字的意思就不同 | 重音一定在第一個音節 | 重音很輕，通常在倒數第二個音節 | 重音一定在最後一個音節 | C | 印尼文重音很輕，通常在倒數第二個音節，而且不區分意思。
+G | h、r、kh、sy | h 在字尾要輕輕送氣（rumah），夾在兩個相同母音之間要唸清楚（mahal）。r 是彈舌音，在任何位置都要唸出來（kamar、pergi）。kh 的標準唸法是摩擦較重的「ㄏ」[x]，sy 像英文 sh [ʃ]，兩個都各算一個音。 | Rumah itu khusus untuk tamu. | 那棟房子是專門給客人用的。
+Q | rumah（家）字尾的 h 怎麼唸？ | 輕輕送氣 | 唸成 k | 唸成 ng | 唸成彈舌的 r | A | 字尾的 h 要輕輕把氣送出來，不會變成別的音。
+Q | khusus（特別的）的 kh，標準唸法最接近哪個音？ | 送氣很強的「ㄎ」 | 英文 ch | 英文 sh | 摩擦較重的「ㄏ」 | D | kh 的標準唸法是 [x]，像摩擦較重的「ㄏ」。像英文 sh 的是 sy，像英文 ch（不送氣）的是 c。

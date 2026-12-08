@@ -166,13 +166,26 @@
     gateTick();
     flushRaf();
   }
+  // 點擊當下順便解鎖外殼的接手播放器（iPhone：沒在點擊當下播過的 <audio> 之後不能自己開始播；手指點的是這一頁，外殼收不到）
+  (function () {
+    var done = false;
+    function un() {
+      if (done) return;
+      try { var M = window.parent && window.parent !== window && window.parent.WarmthOS && window.parent.WarmthOS.music; if (M && M.unlock) M.unlock(); else done = true; } catch (e) { done = true; }
+    }
+    ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, un, true); });
+  })();
   window.addEventListener('wos:cover', function () { setCovered(true); });
   window.addEventListener('wos:uncover', function () { setCovered(false); });
   window.addEventListener('wos:park', function () {
     setParked(true);
-    playing.forEach(function (m) { try { if (!m.paused) m.pause(); } catch (e) {} });
-    playing.clear();
-    try { Array.prototype.forEach.call(document.querySelectorAll('audio,video'), function (m) { if (!m.paused) m.pause(); }); } catch (e) {}
+    // 畫面說自己在背景還要放聲音（一起聽正在放歌：window.__wosKeep() 回 true）：不停它的聲音，外殼也會先留著這個畫面
+    var keep = false; try { keep = typeof window.__wosKeep === 'function' && !!window.__wosKeep(); } catch (e) { keep = false; }
+    if (!keep) {
+      playing.forEach(function (m) { try { if (!m.paused) m.pause(); } catch (e) {} });
+      playing.clear();
+      try { Array.prototype.forEach.call(document.querySelectorAll('audio,video'), function (m) { if (!m.paused) m.pause(); }); } catch (e) {}
+    }
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
     try { document.dispatchEvent(new CustomEvent('wos:hidden')); } catch (e) {}
   });
@@ -282,11 +295,11 @@
 
   // ---------- 小提示 ----------
   var toastEl = null, toastT = 0;
-  function toast(msg) {
+  function toast(msg, ms) {
     if (!document.body) return;
     if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'wos-toast'; toastEl.setAttribute('role', 'status'); document.body.appendChild(toastEl); }
     toastEl.textContent = msg; toastEl.classList.add('on');
-    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, 2600);
+    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, ms > 0 ? ms : 2600);
   }
 
   // ---------- 開場主題風格：手機跟著開場主題時（warmth.dream.ui 不是 off），在 <html> 標上 wos-dskin 與這個主題的顏色變數；
@@ -403,7 +416,7 @@
     return b.bottom > rr.bottom - (rr.height * 0.16);
   }
   function go(target, from) {
-    var href = /\.html(\?|#|$)/.test(target) ? target : target + '.dc.html';
+    var href = /\.html(\?|#|$)/.test(target) ? target : target + (PLAIN_PG && PLAIN_PG[target] ? '.html' : '.dc.html');
     var url = pageURL(href);
     if (host && host.nav && url) {
       host.nav(url, { from: from ? topRect(from) : null });
@@ -426,9 +439,10 @@
     host.nav(url, { from: topRect(tile), mode: isTabbar(a) ? 'tab' : '' });
   }, false);
 
-  // ---------- 疊一層：在這個畫面裡面打開另一個畫面（聊天裡的朋友圈），不用跳出 App；返回就收起來 ----------
-  var NESTABLE = { Main: ['Moments'], Studio: ['IconStudio', 'Keyboard'] }, PREWARM = { Main: 1 }, nest = null;
-  var PLAIN_PG = { IconStudio: 1, Anima: 1, AI: 1, Abyss: 1, Frames: 1, Pet: 1, NeonEntry: 1, Gashapon: 1, OST: 1, Create: 1, Camera: 1, Favorites: 1, Read: 1 };   // 不是 .dc.html 的畫面
+  // ---------- 疊一層：在這個畫面裡面打開另一個畫面（聊天裡的朋友圈、錢包），不用跳出 App；返回就收起來 ----------
+  // （錢包 2026-12 起不在主畫面，住在聊天的「我」分頁裡；預熱只載第一個，也就是朋友圈）
+  var NESTABLE = { Main: ['Moments', 'Wallet', 'Pay'], Studio: ['IconStudio', 'Keyboard'] }, PREWARM = { Main: 1 }, nest = null;
+  var PLAIN_PG = { IconStudio: 1, Anima: 1, AI: 1, Abyss: 1, Frames: 1, Pet: 1, NeonEntry: 1, Gashapon: 1, OST: 1, Create: 1, Camera: 1, Favorites: 1, Read: 1, Pay: 1 };   // 不是 .dc.html 的畫面
   function canNest(pg) { return !!(host && !NEST && NESTABLE[PAGE] && NESTABLE[PAGE].indexOf(pg) >= 0); }
   function nestCSS() {
     if (document.getElementById('wos-nest-css')) return;

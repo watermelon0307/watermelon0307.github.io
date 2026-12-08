@@ -241,7 +241,8 @@
         var cand = Array.prototype.filter.call(box.querySelectorAll('button, span'), function (el) { return el.children.length < 4 && (el.textContent || '').replace(/\s+/g, ' ').indexOf(t) >= 0; });
         var el = cand[cand.length - 1];
         if (!el) { W.toast('這則訊息比較早，聊天室只載入了最近的對話'); return; }
-        // 只捲聊天列表本身（scrollIntoView 會連外面的頁面一起捲）
+        // 只捲聊天列表本身（scrollIntoView 會連外面的頁面一起捲）；先告訴自動捲動（chat-scroll.js）別把畫面拉回最新
+        if (W.chatScroll) W.chatScroll.release();
         var br = box.getBoundingClientRect(), er = el.getBoundingClientRect(), to = box.scrollTop + (er.top - br.top) - (box.clientHeight - er.height) / 2;
         try { box.scrollTo({ top: Math.max(0, to), behavior: 'smooth' }); } catch (e) { box.scrollTop = Math.max(0, to); }
         el.classList.add('wx-hitflash'); setTimeout(function () { el.classList.remove('wx-hitflash'); }, 2200);
@@ -312,7 +313,7 @@
       if (themeId()) return themedHtml();
       var list = convs(), unread = list.filter(function (c) { return c.unread; });
       var h = '';
-      if (!list.length) return h + '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有對話。角色傳訊息來就會出現在這裡。</div></div>';
+      if (!list.length) return h + '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有對話。到角色庫認識一位，或自己建立一位，TA 的聊天就會出現在這裡。<br><button type="button" class="wx-empty-go" data-wx="lib">去角色庫</button></div></div>';
       var shown = filter === 'unread' ? unread : list;
       h += '<div class="wx-cur wx-glass">';
       if (filter === 'recent') {
@@ -357,7 +358,7 @@
       var art = c0.hdr ? "url('" + c0.hdr.replace(/'/g, '%27') + "')" : X.art(t.id);
       var h = '<button type="button" class="wxt-hero" data-wx="themes" aria-label="聊天主題：' + esc(t.n) + '，點一下換主題" style="background-image:' + esc(art) + '"><span class="ttl">' + esc(t.title) + '</span><span class="nm">' + esc(t.n) + '</span></button>';
       h += weekHtml(list);
-      if (!list.length) return h + '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有對話。角色傳訊息來就會出現在這裡。</div></div>' + musicHtml() + quickHtml();
+      if (!list.length) return h + '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有對話。到角色庫認識一位，或自己建立一位，TA 的聊天就會出現在這裡。<br><button type="button" class="wx-empty-go" data-wx="lib">去角色庫</button></div></div>' + musicHtml() + quickHtml();
       var top = list[0], p0 = preview(top);
       h += '<button type="button" class="wxt-pin wx-glass" data-wx="open" data-k="' + esc(top.key) + '" aria-label="最近：' + esc(top.name) + '">' + avatar(top.name, top.avatar) +
         '<span class="tx"><b>' + esc(top.name) + '</b><small' + (p0.ty ? ' class="ty"' : '') + '>' + esc(p0.t) + '</small></span>' +
@@ -492,7 +493,7 @@
         (statusEdit
           ? '<div class="wx-stin"><input id="wx-st" maxlength="24" value="' + esc(me.status) + '" placeholder="現在的狀態，例如：在讀書" aria-label="狀態"><button type="button" data-wx="st-save">' + (me.status ? '儲存' : '完成') + '</button></div>'
           : '<button type="button" class="wx-stat" data-wx="st-edit">' + (me.status ? esc(me.status) : '＋ 狀態') + '</button>') +
-        '<div class="wx-seg"><button type="button" data-wx="go" data-p="Wallet">錢包</button><button type="button" data-wx="go" data-p="Photos">相簿</button><button type="button" data-wx="go" data-p="Moments">朋友圈</button></div>' +
+        '<div class="wx-seg"><button type="button" data-wx="go" data-p="Pay">錢包</button><button type="button" data-wx="go" data-p="Wallet" data-center="1">充值中心</button><button type="button" data-wx="go" data-p="Photos">相簿</button><button type="button" data-wx="go" data-p="Moments">朋友圈</button></div>' +
         '<div class="wx-more"><h3>更多</h3><div class="list">' +
           li('新增角色', 'go', 'Create.html') + li('表情', 'stickers', '') + li('聊天室外觀', 'look', '') + li('個人資料', 'go', 'Me') + li('介面工作室', 'go', 'Studio') + li('頭像框工坊', 'go', 'Frames.html') + li('設定', 'go', 'Settings') +
         '</div></div></div>';
@@ -505,7 +506,7 @@
       var g = function (act, p, d, label) { return '<button type="button" data-wx="' + act + '"' + (p ? ' data-p="' + p + '"' : '') + '>' + svg(d) + label + '</button>'; };
       return '<div class="card" role="dialog" aria-modal="true" aria-label="快捷面板"><div class="hd">' + avatar(me.name, me.av, 'md') + '<span><b>' + esc(me.name) + '</b>' + ((me.status || shortId()) ? '<small>' + esc(me.status || shortId()) + '</small>' : '') + '</span></div><div class="wx-grid">' +
         g('go', 'Create.html', I.addc, '新增角色') + g('go', 'Moments', I.moments, '朋友圈') + g('readall', '', I.check, '一鍵已讀') + g('stickers', '', I.smile, '表情') + g('look', '', I.brush, '聊天室外觀') +
-        g('go', 'Wallet', I.wallet, '錢包') + g('go', 'Letters', I.mail, '信箱') + g('go', 'Settings', I.gear, '設定') + '</div></div>';
+        g('go', 'Pay', I.wallet, '錢包') + g('go', 'Wallet', I.wallet, '充值中心') + g('go', 'Letters', I.mail, '信箱') + g('go', 'Settings', I.gear, '設定') + '</div></div>';
     }
 
     // ---------- 掛上去 ----------
@@ -789,6 +790,7 @@
       else if (a === 'q-clear') { var qi = panes.inbox.querySelector('#wx-q'); if (qi) { qi.value = ''; qi.dispatchEvent(new Event('input')); qi.focus(); } }
       else if (a === 'wt-tab') { wtab = b.getAttribute('data-f'); paint(true); }
       else if (a === 'groups') { W.go('Group.html', b); }
+      else if (a === 'lib') { W.go('Library.html', b); }
       else if (a === 'themes') openGallery();
       else if (a === 'th-pick') { var pid = b.getAttribute('data-p'); if (CS) WCS.set('warmth'); X.set({ id: pid, mono: false, follow: false }); afterTheme(true); }
       else if (a === 'th-follow') { if (CS) WCS.set('warmth'); X.set({ id: '', mono: false, follow: true }); afterTheme(true); }
@@ -801,7 +803,7 @@
       else if (a === 'filter') { var nf = b.getAttribute('data-f'); if (nf !== filter) { var cur0 = panes.inbox.querySelector('.wx-cur'), h0 = cur0 ? cur0.offsetHeight : 0; filter = nf; paint(true); morphCur(h0); } }
       else if (a === 'tab') setTab(b.getAttribute('data-t'));
       else if (a === 'home') W.home();
-      else if (a === 'go') { var gp = b.getAttribute('data-p'); if (gp === 'Moments' && W.openNested) W.openNested(gp); else W.go(gp, b); }   // 朋友圈：在聊天裡面滑進來，不跳出 App
+      else if (a === 'go') { var gp = b.getAttribute('data-p'); if (gp === 'Wallet') { try { sessionStorage.setItem('warmth.store.center', '1'); } catch (er) { /* 略過 */ } } if ((gp === 'Moments' || gp === 'Wallet' || gp === 'Pay') && W.openNested) W.openNested(gp); else W.go(gp, b); }   // 朋友圈、錢包：在聊天裡面滑進來，不跳出 App（錢包 2026-12 起不在主畫面）
       else if (a === 'look') inst.setState({ sheet: '', lkOn: true, lkScope: 'all' });
       else if (a === 'stickers') inst.setState({ sheet: '', stkMgr: true });
       else if (a === 'quick') openSheet(!sheet.classList.contains('on'));

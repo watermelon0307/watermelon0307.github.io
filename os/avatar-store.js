@@ -16,7 +16,8 @@
    舊的 Safari 在 IndexedDB 存 Blob 會失敗或讀回來是壞的；ArrayBuffer 每個瀏覽器都穩。
 
    ── 上限 ──
-   單一檔案 50MB；zip 解開後全部加起來 120MB、最多 800 個檔（防止惡意的壓縮炸彈把手機塞爆）。 */
+   單一檔案（zip、.vrm）300MB；zip 只解開模型用得到的檔（json、moc3、圖片），加起來 600MB、最多 3000 個檔（防止惡意的壓縮炸彈把手機塞爆）。
+   工程檔、影片、音效這些不解開，所以 300MB 的 zip 裡放了一堆別的東西也匯得進來。 */
 (function (root) {
   'use strict';
   if (root.YWAvatars) return;
@@ -26,7 +27,10 @@
   var DB_NAME = 'warmth-avatars', DB_VER = 1;
   var BIND_KEY = 'warmth.avatar.bind';
   var MB = 1024 * 1024;
-  var LIMIT = { file: 50 * MB, unzipped: 120 * MB, files: 800 };
+  var LIMIT = { file: 300 * MB, unzipped: 600 * MB, files: 3000 };
+  // 模型會用到的檔：其他（.cmo3、.psd、影片、音效…）不解開、不讀，省記憶體
+  var USEFUL = /\.(json|moc3|moc|png|jpe?g|webp|vrm|zip|cmo3|can3|pmx|pmd|fbx|obj|glb|gltf)$/i;
+  var HEAVY = /\.(cmo3|can3|pmx|pmd|fbx|obj|glb|gltf|vrm|zip)$/i;   // 只用來判斷「這是什麼」，不需要內容
 
   // ───────── 錯誤：一律說人話 ─────────
   function AvatarError(code, msg, detail) { var e = new Error(msg); e.code = code; e.detail = detail || ''; e.human = true; return e; }
@@ -215,11 +219,13 @@
         throw AvatarError('notzip', '這個檔案不是 zip 壓縮檔（可能壞了或只下載了一半）。');
       }
       emit(onProgress, 'unzip', 0.1);
-      var total = 0, count = 0, tooBig = false, tooMany = false;
+      var total = 0, count = 0, tooBig = false, tooMany = false, hints = [];
       return new Promise(function (res, rej) {
         F.unzip(u8, {
           filter: function (f) {
             if (junk(f.name) || /\/$/.test(f.name)) return false;
+            if (!USEFUL.test(f.name)) return false;
+            if (HEAVY.test(f.name)) { hints.push(norm(f.name)); return false; }
             count++; total += f.originalSize || 0;
             if (count > LIMIT.files) { tooMany = true; return false; }
             if (total > LIMIT.unzipped) { tooBig = true; return false; }
@@ -230,7 +236,7 @@
           if (tooBig) { rej(AvatarError('big', '解壓縮之後超過 ' + mb(LIMIT.unzipped) + '，太大了。把用不到的貼圖、動作拿掉再壓一次。')); return; }
           if (tooMany) { rej(AvatarError('many', '壓縮檔裡超過 ' + LIMIT.files + ' 個檔案，看起來不是單一個模型。')); return; }
           emit(onProgress, 'unzip', 1);
-          res(Object.keys(out).map(function (k) { return { path: norm(k), bytes: out[k], names: nameVariants(norm(k)) }; }));
+          res(Object.keys(out).map(function (k) { return { path: norm(k), bytes: out[k], names: nameVariants(norm(k)) }; }).concat(hints.map(function (h) { return { path: h, bytes: new Uint8Array(0), names: [h], hint: true }; })));
         });
       });
     });
@@ -238,15 +244,17 @@
   /** 資料夾（input webkitdirectory 或拖進來的多個檔）→ [{ path, bytes }] */
   function readFolder(files, onProgress) {
     files = Array.prototype.slice.call(files).filter(function (f) { return !junk(f.webkitRelativePath || f.name); });
+    // 只有一個 zip：當成 zip 處理
+    if (files.length === 1 && /\.zip$/i.test(files[0].name)) return unzipFile(files[0], onProgress);
+    var hints = files.filter(function (f) { return HEAVY.test(f.name); }).map(function (f) { var p = norm(f.webkitRelativePath || f.name); return { path: p, bytes: new Uint8Array(0), names: [p], hint: true }; });
+    files = files.filter(function (f) { return USEFUL.test(f.name) && !HEAVY.test(f.name); });
     if (files.length > LIMIT.files) return Promise.reject(AvatarError('many', '資料夾裡超過 ' + LIMIT.files + ' 個檔案。請只選模型那一層的資料夾。'));
     var total = files.reduce(function (s, f) { return s + (f.size || 0); }, 0);
     if (total > LIMIT.unzipped) return Promise.reject(AvatarError('big', '這個資料夾有 ' + mb(total) + '，超過 ' + mb(LIMIT.unzipped) + '。請只選模型那一層，或拿掉用不到的檔案。'));
-    // 只有一個 zip：當成 zip 處理
-    if (files.length === 1 && /\.zip$/i.test(files[0].name)) return unzipFile(files[0], onProgress);
     var done = 0;
     return Promise.all(files.map(function (f) {
       return readBuf(f).then(function (b) { done++; emit(onProgress, 'read', done / files.length); var p = norm(f.webkitRelativePath || f.name); return { path: p, bytes: new Uint8Array(b), names: [p] }; });
-    }));
+    })).then(function (l) { return l.concat(hints); });
   }
 
   // ───────── Live2D ─────────
@@ -352,6 +360,7 @@
       // 太多「找不到」的時候不要一條一條列
       if (warn.length > 6) warn = warn.slice(0, 5).concat(['還有 ' + (warn.length - 5) + ' 個檔案找不到，先略過。']);
       var size = files2.reduce(function (s, f) { return s + f.b.byteLength; }, 0);
+      if (size > 120 * MB) warn.push('這個模型有 ' + mb(size) + '，比較大：手機、平板第一次載入會慢一點、也比較耗電。貼圖縮到 2048 以下會順很多。');
       var groups = Array.isArray(json.Groups) ? json.Groups : [];
       var lip = groups.filter(function (g) { return g && /lipsync/i.test(g.Name); })[0], blink = groups.filter(function (g) { return g && /eyeblink/i.test(g.Name); })[0];
       var nm = String(opts.name || base(m3.path).replace(/\.model3\.json$/i, '') || '我的 Live2D').slice(0, 40);
@@ -454,6 +463,7 @@
       var ext = g.json.extensions || {};
       if (!ext.VRMC_vrm && !ext.VRM) throw AvatarError('novrm', '這是一般的 glb 3D 模型，沒有 VRM 的人體骨架和表情設定，沒辦法眨眼、說話。請用 VRoid Studio 或 UniVRM 輸出成 VRM。');
       var info = vrmMeta(g), warn = [];
+      if (buf.byteLength > 120 * MB) warn.push('這個 VRM 有 ' + mb(buf.byteLength) + '，比較大：手機、平板載入會慢一點、也比較耗電。');
       if (!info.expressions.length) warn.push('這個模型沒有設定表情，說話時嘴巴和表情不會動。');
       else {
         var low = info.expressions.map(function (x) { return String(x).toLowerCase(); });

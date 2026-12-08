@@ -1,0 +1,230 @@
+// A2・生活
+# VOCAB
+// 購物
+il supermercato | - | 名 | 超市 | Faccio la spesa al [supermercato]. | 我在超市買菜。 | 購物
+il mercato | - | 名 | 市場 | Al [mercato] la frutta è fresca. | 市場的水果很新鮮。 | 購物
+il prezzo | ˈprɛttso | 名 | 價格 | Il [prezzo] di questa borsa è troppo alto. | 這個包包的價格太高了。 | 購物
+i soldi | ˈsɔldi | 名 | 錢 | Non ho abbastanza [soldi]. | 我的錢不夠。 | 購物
+pagare | - | 動 | 付錢 | Posso [pagare] con la carta? | 我可以刷卡嗎？ | 購物
+costare | - | 動 | 值（多少錢） | Quanto [costa] questo libro? | 這本書多少錢？ | 購物
+vendere | VÉN-de-re | 動 | 賣 | In quel negozio [vendono] scarpe. | 那家店賣鞋子。 | 購物
+lo sconto | - | 名 | 折扣 | Oggi c'è uno [sconto] del trenta per cento. | 今天打七折。 | 購物
+caro | - | 形 | 貴的、親愛的 | Questo ristorante è troppo [caro]. | 這家餐廳太貴了。 | 購物
+economico | e-co-NÒ-mi-co | 形 | 便宜的、經濟的 | Cerco un albergo [economico]. | 我在找便宜的旅館。 | 購物
+// 衣服顏色
+il vestito | - | 名 | 衣服、洋裝 | Per la festa ho comprato un [vestito] nuovo. | 為了派對我買了一件新衣服。 | 衣服顏色
+la camicia | kaˈmitʃa | 名 | 襯衫 | Questa [camicia] è troppo grande. | 這件襯衫太大了。 | 衣服顏色
+i pantaloni | - | 名 | 褲子 | Questi [pantaloni] sono troppo corti. | 這條褲子太短了。 | 衣服顏色
+la scarpa | - | 名 | 鞋子 | Ho comprato un paio di [scarpe] comode. | 我買了一雙舒服的鞋子。 | 衣服顏色
+la giacca | ˈdʒakka | 名 | 外套、夾克 | Metti la [giacca], fa freddo! | 穿上外套，天氣很冷！ | 衣服顏色
+la maglietta | maʎˈʎetta | 名 | T 恤 | D'estate porto sempre una [maglietta]. | 夏天我總是穿 T 恤。 | 衣服顏色
+portare | - | 動 | 穿、帶 | Oggi Anna [porta] un vestito elegante. | 今天 Anna 穿一件很優雅的洋裝。 | 衣服顏色
+provare | - | 動 | 試、試穿 | Posso [provare] questa giacca? | 我可以試穿這件外套嗎？ | 衣服顏色
+rosso | - | 形 | 紅色的 | Mi piace quella macchina [rossa]. | 我喜歡那輛紅色的車。 | 衣服顏色
+bianco | - | 形 | 白色的 | Per il colloquio metto una camicia [bianca]. | 面試我要穿白襯衫。 | 衣服顏色
+// 交通
+un autobus | ÀU-to-bus | 名 | 公車 | L'[autobus] arriva tra cinque minuti. | 公車五分鐘後到。 | 交通
+la metropolitana | - | 名 | 捷運、地鐵 | A Milano prendo sempre la [metropolitana]. | 在米蘭我都搭地鐵。 | 交通
+il biglietto | biʎˈʎetto | 名 | 票 | Ho comprato il [biglietto] del treno. | 我買了火車票。 | 交通
+la fermata | - | 名 | 站牌、停靠站 | La [fermata] dell'autobus è davanti alla scuola. | 公車站在學校前面。 | 交通
+un aereo | a-È-re-o | 名 | 飛機 | L'[aereo] per Roma parte alle sei. | 往羅馬的飛機六點起飛。 | 交通
+un aeroporto | - | 名 | 機場 | Vado all'[aeroporto] in taxi. | 我搭計程車去機場。 | 交通
+il binario | - | 名 | 月台、軌道 | Il treno parte dal [binario] tre. | 火車從第三月台出發。 | 交通
+partire | - | 動 | 出發、離開 | [Partiamo] domani mattina alle sette. | 我們明天早上七點出發。 | 交通
+arrivare | - | 動 | 到達 | A che ora [arriva] il treno? | 火車幾點到？ | 交通
+guidare | - | 動 | 開車、駕駛 | Mio fratello [guida] molto bene. | 我哥哥車開得很好。 | 交通
+la bicicletta | bitʃiˈkletta | 名 | 腳踏車 | Vado a scuola in [bicicletta]. | 我騎腳踏車上學。 | 交通
+il ritardo | - | 名 | 延誤、遲到 | Il treno ha venti minuti di [ritardo]. | 火車誤點二十分鐘。 | 交通
+scendere | SCÉN-de-re | 動 | 下（車）、下去 | [Scendo] alla prossima fermata. | 我下一站下車。 | 交通
+// 旅行
+il viaggio | ˈvjaddʒo | 名 | 旅行、旅程 | Il [viaggio] in treno dura due ore. | 火車車程兩個小時。 | 旅行
+viaggiare | vjadˈdʒare | 動 | 旅行 | Mi piace [viaggiare] da sola. | 我喜歡一個人旅行。 | 旅行
+la vacanza | vaˈkantsa | 名 | 假期 | In agosto andiamo in [vacanza] in Sicilia. | 八月我們去西西里度假。 | 旅行
+un albergo | - | 名 | 旅館、飯店 | L'[albergo] è vicino al mare. | 旅館離海邊很近。 | 旅行
+la valigia | vaˈlidʒa | 名 | 行李箱 | La mia [valigia] è troppo pesante. | 我的行李箱太重了。 | 旅行
+il passaporto | - | 名 | 護照 | Non trovo il [passaporto]! | 我找不到護照！ | 旅行
+prenotare | - | 動 | 預訂 | Ho [prenotato] una camera per due notti. | 我訂了兩晚的房間。 | 旅行
+il mare | - | 名 | 海 | D'estate andiamo al [mare]. | 夏天我們去海邊。 | 旅行
+la montagna | monˈtaɲɲa | 名 | 山 | In inverno andiamo in [montagna] a sciare. | 冬天我們去山上滑雪。 | 旅行
+la spiaggia | ˈspjaddʒa | 名 | 海灘 | I bambini giocano sulla [spiaggia]. | 孩子們在海灘上玩。 | 旅行
+il museo | - | 名 | 博物館 | Il [museo] è chiuso il lunedì. | 博物館星期一休館。 | 旅行
+visitare | - | 動 | 參觀、拜訪 | Domani [visitiamo] il centro di Firenze. | 明天我們參觀佛羅倫斯市中心。 | 旅行
+// 日常作息
+svegliarsi | zveʎˈʎarsi | 動 | 醒來 | [Mi sveglio] alle sei ogni mattina. | 我每天早上六點醒來。 | 日常作息
+alzarsi | alˈtsarsi | 動 | 起床、站起來 | La domenica [mi alzo] tardi. | 星期日我很晚起床。 | 日常作息
+lavarsi | - | 動 | 洗（自己） | [Mi lavo] i denti dopo cena. | 我晚餐後刷牙。 | 日常作息
+vestirsi | - | 動 | 穿衣服 | Il bambino [si veste] da solo. | 小孩自己穿衣服。 | 日常作息
+la doccia | ˈdottʃa | 名 | 淋浴 | Faccio la [doccia] ogni sera. | 我每天晚上沖澡。 | 日常作息
+cucinare | kutʃiˈnare | 動 | 煮飯、做菜 | Stasera [cucino] io. | 今天晚上我來煮。 | 日常作息
+pulire | - | 動 | 打掃、清潔 | Il sabato [pulisco] la casa. | 星期六我打掃家裡。 | 日常作息
+uscire | uʃˈʃire | 動 | 出門、出去 | [Esco] di casa alle otto. | 我八點出門。 | 日常作息
+tornare | - | 動 | 回來、回去 | [Torno] a casa verso le sette. | 我七點左右回家。 | 日常作息
+cominciare | kominˈtʃare | 動 | 開始 | Il film [comincia] alle nove. | 電影九點開始。 | 日常作息
+finire | - | 動 | 結束、完成 | [Finisco] di lavorare alle sei. | 我六點下班。 | 日常作息
+riposarsi | - | 動 | 休息 | Dopo pranzo [mi riposo] un po'. | 午餐後我休息一下。 | 日常作息
+// 時間頻率
+ieri | ˈjɛri | 副 | 昨天 | [Ieri] ho lavorato fino a tardi. | 我昨天工作到很晚。 | 時間頻率
+il mese | - | 名 | 月、月份 | Il [mese] prossimo vado in Italia. | 下個月我要去義大利。 | 時間頻率
+un'estate | - | 名 | 夏天 | Quest'[estate] resto in città. | 今年夏天我留在城裡。 | 時間頻率
+un inverno | inˈvɛrno | 名 | 冬天 | Qui l'[inverno] è lungo e freddo. | 這裡的冬天又長又冷。 | 時間頻率
+sempre | ˈsɛmpre | 副 | 總是 | Marco arriva [sempre] in ritardo. | Marco 總是遲到。 | 時間頻率
+spesso | - | 副 | 常常 | Vado [spesso] al cinema. | 我常去看電影。 | 時間頻率
+mai | - | 副 | 從不 | Non bevo [mai] caffè la sera. | 我晚上從不喝咖啡。 | 時間頻率
+presto | ˈprɛsto | 副 | 早、很快 | Domani devo alzarmi [presto]. | 明天我得早起。 | 時間頻率
+tardi | - | 副 | 晚、遲 | Ieri sono andato a letto [tardi]. | 我昨天很晚才睡。 | 時間頻率
+di solito | di SÒ-li-to | 片語 | 通常 | [Di solito] pranzo a casa. | 我通常在家吃午餐。 | 時間頻率
+scorso | - | 形 | 上一個的 | L'anno [scorso] sono stato a Napoli. | 去年我去了拿坡里。 | 時間頻率
+prossimo | PRÒS-si-mo | 形 | 下一個的 | La settimana [prossima] ho un esame. | 下星期我有考試。 | 時間頻率
+// 天氣
+il tempo | ˈtɛmpo | 名 | 天氣、時間 | Che [tempo] fa oggi? | 今天天氣怎麼樣？ | 天氣
+il sole | - | 名 | 太陽 | Oggi c'è il [sole]. | 今天出太陽。 | 天氣
+la pioggia | ˈpjɔddʒa | 名 | 雨 | Non esco con questa [pioggia]. | 雨下成這樣我不出門。 | 天氣
+piovere | PIÒ-ve-re | 動 | 下雨 | A novembre [piove] spesso. | 十一月常下雨。 | 天氣
+la neve | - | 名 | 雪 | In montagna c'è molta [neve]. | 山上有很多雪。 | 天氣
+il vento | ˈvɛnto | 名 | 風 | Oggi c'è un [vento] forte. | 今天風很大。 | 天氣
+// 餐廳
+il cameriere | kameˈrjɛre | 名 | 服務生 | Il [cameriere] porta il menù. | 服務生拿菜單來。 | 餐廳
+il menù | me-NÙ | 名 | 菜單 | Possiamo avere il [menù], per favore? | 可以給我們菜單嗎？ | 餐廳
+il conto | - | 名 | 帳單 | Il [conto], per favore! | 麻煩結帳！ | 餐廳
+ordinare | - | 動 | 點餐、訂購 | Siete pronti per [ordinare]? | 你們準備好點餐了嗎？ | 餐廳
+il piatto | - | 名 | 盤子、菜餚 | Qual è il [piatto] del giorno? | 今日特餐是什麼？ | 餐廳
+il bicchiere | bikˈkjɛre | 名 | 杯子 | Vorrei un [bicchiere] d'acqua. | 我想要一杯水。 | 餐廳
+la bottiglia | botˈtiʎʎa | 名 | 瓶子 | Prendiamo una [bottiglia] di vino rosso. | 我們點一瓶紅酒。 | 餐廳
+il dolce | ˈdoltʃe | 名 | 甜點 | Come [dolce] prendo il tiramisù. | 甜點我點提拉米蘇。 | 餐廳
+il pomodoro | pomoˈdɔro | 名 | 番茄 | Vorrei un'insalata di [pomodori]. | 我想要一份番茄沙拉。 | 餐廳
+la patata | - | 名 | 馬鈴薯 | Il pollo con le [patate] è buonissimo. | 雞肉配馬鈴薯非常好吃。 | 餐廳
+// 休閒
+il film | - | 名 | 電影 | Ieri ho visto un bel [film]. | 我昨天看了一部好電影。 | 休閒
+la musica | MÙ-si-ca | 名 | 音樂 | Ascolto [musica] mentre cucino. | 我做菜的時候聽音樂。 | 休閒
+il cinema | CÌ-ne-ma | 名 | 電影院 | Andiamo al [cinema] sabato sera? | 我們星期六晚上去看電影好嗎？ | 休閒
+lo sport | - | 名 | 運動 | Il calcio è lo [sport] preferito di Luca. | 足球是 Luca 最喜歡的運動。 | 休閒
+giocare | dʒoˈkare | 動 | 玩、打（球） | I ragazzi [giocano] a calcio nel parco. | 男孩們在公園踢足球。 | 休閒
+nuotare | - | 動 | 游泳 | In piscina [nuoto] per un'ora. | 我在游泳池游一個小時。 | 休閒
+la festa | ˈfɛsta | 名 | 派對、節日 | Sabato c'è la [festa] di Giulia. | 星期六有 Giulia 的派對。 | 休閒
+il regalo | - | 名 | 禮物 | Ho comprato un [regalo] per mia madre. | 我買了一份禮物給我媽媽。 | 休閒
+invitare | - | 動 | 邀請 | Ho [invitato] tutti i miei amici. | 我邀請了所有的朋友。 | 休閒
+divertirsi | - | 動 | 玩得開心 | Alla festa [ci siamo divertiti] molto. | 我們在派對上玩得很開心。 | 休閒
+// 城市方位
+un appartamento | - | 名 | 公寓 | Abito in un [appartamento] in centro. | 我住在市中心的一間公寓。 | 城市方位
+il piano | - | 名 | 樓層 | A che [piano] abiti? | 你住幾樓？ | 城市方位
+il centro | ˈtʃɛntro | 名 | 市中心、中心 | Il [centro] della città è molto antico. | 市中心非常古老。 | 城市方位
+la farmacia | far-ma-CÌ-a | 名 | 藥局 | C'è una [farmacia] qui vicino? | 這附近有藥局嗎？ | 城市方位
+vicino | - | 形 | 近的 | La scuola è [vicina] a casa mia. | 學校離我家很近。 | 城市方位
+lontano | - | 形 | 遠的 | L'aeroporto è [lontano] dal centro. | 機場離市中心很遠。 | 城市方位
+la destra | ˈdɛstra | 名 | 右邊 | La banca è sulla [destra]. | 銀行在右手邊。 | 城市方位
+la sinistra | - | 名 | 左邊 | La farmacia è a [sinistra] della banca. | 藥局在銀行的左邊。 | 城市方位
+// 描述
+contento | konˈtɛnto | 形 | 高興的、滿意的 | Sono [contento] del mio nuovo lavoro. | 我對新工作很滿意。 | 描述
+triste | - | 形 | 難過的 | Perché sei così [triste] oggi? | 你今天為什麼這麼難過？ | 描述
+simpatico | sim-PÀ-ti-co | 形 | 親切討喜的 | Il nuovo collega è molto [simpatico]. | 新同事人很好相處。 | 描述
+gentile | dʒenˈtile | 形 | 親切的、客氣的 | La commessa è stata molto [gentile]. | 店員非常親切。 | 描述
+giovane | GIÓ-va-ne | 形 | 年輕的 | Mia madre è ancora [giovane]. | 我媽媽還很年輕。 | 描述
+alto | - | 形 | 高的 | Mio fratello è più [alto] di me. | 我哥哥比我高。 | 描述
+veloce | veˈlotʃe | 形 | 快的 | Il treno è più [veloce] dell'autobus. | 火車比公車快。 | 描述
+libero | LÌ-be-ro | 形 | 有空的、自由的 | Sei [libero] sabato sera? | 你星期六晚上有空嗎？ | 描述
+importante | - | 形 | 重要的 | Domani ho una riunione [importante]. | 明天我有一個重要的會議。 | 描述
+
+# GRAMMAR
+G | 近過去式（passato prossimo）：avere＋過去分詞 | 表示已經完成的動作。大部分動詞用 avere 的現在式加過去分詞：-are → -ato、-ere → -uto、-ire → -ito。用 avere 時，過去分詞不跟主詞變化。 | Ieri ho mangiato una pizza. | 我昨天吃了一個披薩。
+Q | Ieri sera ho ___ una pizza. | mangio | mangiato | mangiare | mangiata | B | passato prossimo 是 avere＋過去分詞，mangiare 的過去分詞是 mangiato；用 avere 時不跟後面的受詞一致，所以不是 mangiata。
+Q | Voi ___ dormito bene? | siete | hanno | avete | abbiamo | C | dormire 用 avere 當助動詞，主詞 voi 配 avete。
+G | 近過去式：essere＋過去分詞 | 表示移動或狀態改變的動詞（andare、venire、arrivare、partire、tornare、uscire、nascere、restare…）和所有反身動詞用 essere 當助動詞。這時過去分詞要跟主詞的性別、數一致：-o、-a、-i、-e。 | Maria è andata al mercato. | Maria 去了市場。
+Q | Ieri Maria ___ a Roma. | ha andato | è andato | è andata | ha andata | C | andare 用 essere，過去分詞要跟主詞 Maria（陰性單數）一致：è andata。
+Q | I ragazzi ___ tardi. | sono arrivati | hanno arrivato | sono arrivato | sono arrivate | A | arrivare 用 essere；主詞 i ragazzi 是陽性複數，過去分詞用 -i：sono arrivati。
+G | 不規則的過去分詞 | 很多常用動詞的過去分詞不規則：fare → fatto、dire → detto、leggere → letto、scrivere → scritto、vedere → visto、prendere → preso、mettere → messo、aprire → aperto、essere → stato、venire → venuto。 | Ho letto il tuo messaggio. | 我讀了你的訊息。
+Q | Che cosa hai ___ ieri sera? | faciuto | fare | fato | fatto | D | fare 的過去分詞是不規則的 fatto。
+Q | Ho ___ una lettera a mia nonna. | scritto | scrivuto | scrivato | scrivere | A | scrivere 的過去分詞是不規則的 scritto。
+G | 反身動詞 | 動作回到主詞自己身上時用反身動詞，原形以 -si 結尾（alzarsi）。反身代名詞 mi、ti、si、ci、vi、si 放在變化後的動詞前面：mi alzo、ti alzi、si alza、ci alziamo、vi alzate、si alzano。 | Mi sveglio alle sette. | 我七點醒來。
+Q | Io ___ alle sette. | si alza | mi alzo | ti alzi | mi alza | B | 主詞 io 的反身代名詞是 mi，動詞字尾是 -o：mi alzo。
+Q | I bambini ___ le mani prima di mangiare. | si lava | ci laviamo | si lavano | li lavano | C | 主詞 i bambini 是第三人稱複數，反身代名詞用 si，動詞用 lavano。
+G | 未完成過去式（imperfetto） | 描述過去的習慣、持續的狀態或背景。字尾：-are → -avo、-avi、-ava、-avamo、-avate、-avano；-ere → -evo、-evi、-eva…；-ire → -ivo、-ivi、-iva…。essere 不規則：ero、eri、era、eravamo、eravate、erano。 | Da bambina abitavo in campagna. | 我小時候住在鄉下。
+Q | Da bambino io ___ a calcio ogni giorno. | giocavi | giocava | giocavano | giocavo | D | 過去的習慣用 imperfetto；主詞 io 的字尾是 -avo。
+Q | Quando ero piccola, la mia casa ___ vicino al mare. | ero | era | erano | eri | B | 主詞 la mia casa 是第三人稱單數，essere 的 imperfetto 是 era。
+G | 簡單未來式（futuro semplice） | 表示未來的事或推測。-are 和 -ere 動詞：-erò、-erai、-erà、-eremo、-erete、-eranno；-ire 動詞：-irò、-irai、-irà…。常見不規則：essere → sarò、avere → avrò、andare → andrò、fare → farò、venire → verrò。 | Domani pioverà. | 明天會下雨。
+Q | Domani noi ___ per Venezia. | partirò | partiremo | partirete | partiranno | B | 主詞 noi 的未來式字尾是 -emo：partiremo。
+Q | L'anno prossimo io ___ in Italia. | andrò | anderò | andrai | andrà | A | andare 的未來式字根是 andr-，io 是 andrò。anderò 是錯誤的拼法，andrai 是 tu，andrà 是 lui/lei。
+G | 直接受詞代名詞 lo、la、li、le | 代替直接受詞：lo（陽性單數）、la（陰性單數）、li（陽性複數）、le（陰性複數）；另外還有 mi、ti、ci、vi。放在變化後的動詞前面。 | — Leggi il giornale? — Sì, lo leggo ogni giorno. | 「你看報紙嗎？」「看，我每天都看。」
+Q | — Conosci Marco? — Sì, ___ conosco bene. | la | li | lo | gli | C | Marco 是陽性單數的直接受詞，用 lo。gli 是間接受詞代名詞。
+Q | — Compri le mele? — Sì, ___ compro. | lo | la | li | le | D | le mele 是陰性複數，代名詞用 le。
+G | 間接受詞代名詞 | 代替「a＋人」：mi（給我）、ti（給你）、gli（給他）、le（給她）、ci（給我們）、vi（給你們）、gli（給他們）。常搭配 telefonare、scrivere、dare、dire、piacere 等動詞，放在動詞前面。 | Le scrivo un messaggio. | 我寫訊息給她。
+Q | Telefono a Maria. → ___ telefono. | La | Le | Lo | Gli | B | telefonare a 接間接受詞；Maria 是女性，用 le。la 是直接受詞代名詞。
+Q | Scrivo a Paolo. → ___ scrivo. | Lo | Le | Li | Gli | D | a Paolo 是間接受詞，男性單數用 gli。
+G | 比較級與最高級 | 比較級：più＋形容詞＋di（比…更…）、meno＋形容詞＋di（不如…）。最高級：定冠詞＋più＋形容詞，範圍用 di 帶出（il più alto della classe）。 | Il treno è più veloce dell'autobus. | 火車比公車快。
+Q | Roma è ___ grande ___ Firenze. | più / che | più / di | come / di | tanto / di | B | 比較兩個名詞用 più…di。兩個名詞比較同一個性質時不用 che。
+Q | Luca è ___ alto della classe. | molto | più | tanto | il più | D | 最高級要加定冠詞：il più alto della classe（全班最高的）。
+G | 進行式：stare＋gerundio | 表示「正在做」：stare 的現在式（sto、stai、sta、stiamo、state、stanno）加 gerundio（副動詞）。-are → -ando，-ere 和 -ire → -endo。 | Sto leggendo un libro. | 我正在看書。
+Q | Non posso uscire: ___ studiando. | ho | sono | sto | faccio | C | 進行式的助動詞是 stare，不是 essere 或 avere：sto studiando。
+Q | Che cosa stai ___? | leggendo | leggiando | leggere | letto | A | -ere 動詞的 gerundio 字尾是 -endo：leggendo。
+G | 代名詞 ci（那裡） | ci 可以代替前面提過的地點（a Roma、al cinema、in Italia…），意思是「去那裡、在那裡」，放在動詞前面。 | — Vai in palestra? — Sì, ci vado ogni lunedì. | 「你去健身房嗎？」「去，我每個星期一都去。」
+Q | — Vai spesso al cinema? — Sì, ___ vado ogni sabato. | ne | lo | ci | gli | C | al cinema 是地點，用 ci 代替。
+Q | — Quando andate a Roma? — ___ andiamo domani. | Ci | Ne | La | Li | A | a Roma 是地點，用 ci 代替：Ci andiamo domani。
+G | 代名詞 ne（其中的） | ne 代替「di＋名詞」，最常用在數量上：說「其中幾個、一些」時，名詞用 ne 代替，數量留在動詞後面。 | — Quante mele vuoi? — Ne voglio tre. | 「你要幾顆蘋果？」「我要三顆。」
+Q | — Quanti fratelli hai? — ___ ho due. | Li | Ne | Ci | Lo | B | 後面有數量 due，要用 ne 代替 fratelli：Ne ho due。
+Q | — Vuoi del pane? — Sì, ___ prendo un po'. | lo | ci | li | ne | D | 有數量詞 un po'（一點），用 ne 代替 pane。
+G | 情態動詞 dovere、potere、volere | 後面直接接動詞原形。dovere（必須）：devo、devi、deve、dobbiamo、dovete、devono。potere（能、可以）：posso、puoi、può、possiamo、potete、possono。volere（想要）：voglio、vuoi、vuole、vogliamo、volete、vogliono。 | Devo studiare stasera. | 我今天晚上必須念書。
+Q | Domani ho un esame: ___ studiare. | devo | devi | dovere | deve | A | 前一句的主詞是 io（ho），所以用 devo；後面接原形 studiare。
+Q | Ragazzi, ___ venire alla festa sabato? | puoi | può | possono | potete | D | 對 ragazzi（你們）說話，主詞是 voi，用 potete。
+G | 部分冠詞 del、della、dei… | 「di＋定冠詞」可以表示不確定的數量。單數（del pane、della frutta、dell'acqua）是「一些、一點」；複數（dei libri、degli amici、delle mele）是「一些、幾個」。 | Compro del formaggio e delle mele. | 我買一些起司和幾顆蘋果。
+Q | Vorrei ___ pane. | dei | della | del | degli | C | pane 是陽性單數（il pane），di＋il＝del。
+Q | Ho comprato ___ mele. | delle | dei | della | degli | A | mele 是陰性複數（le mele），di＋le＝delle。
+G | 時間表達：da、fa、tra | 「da＋一段時間」：動作從過去持續到現在，動詞用現在式（studio da due anni）。「一段時間＋fa」：…以前，動詞用過去式（due anni fa）。「tra＋一段時間」：…之後（tra due giorni）。 | Abito qui da tre anni. | 我在這裡住了三年。
+Q | Studio italiano ___ due anni.（到現在還在學） | fa | da | tra | a | B | 動作從過去持續到現在，用「現在式＋da＋時間」。
+Q | Sono arrivato in Italia tre mesi ___. | da | tra | fa | di | C | 「三個月前」是 tre mesi fa，fa 放在時間後面。
+
+# READING
+R | Elena 的一天 | Mi chiamo Elena e lavoro in un ufficio a Torino. Di solito mi sveglio alle sei e mezza, faccio la doccia e mi vesto in fretta. Faccio colazione al bar sotto casa e poi prendo la metropolitana. Comincio a lavorare alle otto e finisco alle cinque. Dopo il lavoro vado in palestra oppure incontro gli amici in centro. La sera cucino qualcosa di semplice e vado a letto presto, perché sono sempre stanca. | 我叫 Elena，在杜林的一間辦公室上班。我通常六點半醒來，沖個澡，然後匆匆穿好衣服。我在家樓下的咖啡吧吃早餐，接著搭地鐵。我八點開始工作，五點下班。下班後我去健身房，或是在市中心和朋友見面。晚上我煮點簡單的東西，然後早早上床睡覺，因為我總是很累。
+Q | A che ora si sveglia Elena? | Alle sei | Alle sei e mezza | Alle otto | Alle cinque | B | 文中說 mi sveglio alle sei e mezza（六點半醒來）。
+Q | Come va al lavoro? | In macchina | In autobus | In metropolitana | A piedi | C | 文中說 prendo la metropolitana（搭地鐵）。
+Q | Perché va a letto presto? | Perché è stanca | Perché lavora di notte | Perché non ha amici | Perché deve cucinare | A | 文中說 perché sono sempre stanca（因為我總是很累）。
+R | 威尼斯的週末 | Lo scorso fine settimana sono andato a Venezia con due amici. Siamo partiti sabato mattina in treno e siamo arrivati verso le dieci. Abbiamo visitato Piazza San Marco e abbiamo fatto molte foto. A pranzo abbiamo mangiato pesce in un piccolo ristorante vicino a un canale. Il pomeriggio ha piovuto, quindi siamo entrati in un museo. L'albergo era caro, ma la città è bellissima. Voglio tornarci in primavera! | 上個週末我和兩個朋友去了威尼斯。我們星期六早上搭火車出發，十點左右抵達。我們參觀了聖馬可廣場，拍了很多照片。午餐我們在運河旁的一家小餐廳吃魚。下午下雨了，所以我們進了一間博物館。旅館很貴，不過這座城市非常美。我想春天再去一次！
+Q | Con chi è andato a Venezia il ragazzo? | Con la famiglia | Da solo | Con due amici | Con i colleghi | C | 文中說 sono andato a Venezia con due amici。
+Q | Che cosa hanno fatto quando ha piovuto? | Sono tornati in albergo | Sono entrati in un museo | Hanno preso il treno | Hanno mangiato pesce | B | 文中說 Il pomeriggio ha piovuto, quindi siamo entrati in un museo。
+Q | Com'era l'albergo? | Caro | Economico | Piccolo | Lontano | A | 文中說 L'albergo era caro（旅館很貴）。
+R | 和奶奶逛市場 | Ogni sabato mattina mia nonna va al mercato in piazza. Dice che la frutta e la verdura lì sono più fresche e meno care che al supermercato. Compra sempre pomodori, patate e un po' di formaggio. Conosce tutti i venditori e parla con loro per molto tempo. Sabato scorso sono andata con lei: ho comprato una maglietta rossa con uno sconto del venti per cento. Poi abbiamo preso un caffè insieme al bar. | 每個星期六早上，我奶奶都去廣場上的市場。她說那裡的蔬菜水果比超市新鮮，也比較便宜。她總是買番茄、馬鈴薯和一點起司。她認識所有的攤販，會跟他們聊很久。上星期六我跟她一起去：我買了一件打八折的紅色 T 恤。然後我們一起在咖啡吧喝了咖啡。
+Q | Quando va al mercato la nonna? | Ogni domenica | Ogni sabato mattina | Ogni sera | Una volta al mese | B | 文中第一句說 Ogni sabato mattina mia nonna va al mercato。
+Q | Perché la nonna preferisce il mercato? | Perché è vicino a casa | Perché ci sono molti vestiti | Perché frutta e verdura sono più fresche e meno care | Perché non le piace parlare | C | 文中說那裡的蔬果 più fresche e meno care che al supermercato。
+Q | Che cosa ha comprato la nipote? | Una maglietta rossa | Dei pomodori | Delle patate | Del formaggio | A | 文中說 ho comprato una maglietta rossa。番茄、馬鈴薯和起司是奶奶平常買的。
+R | Davide 的新家 | Il mese scorso Davide ha cambiato casa. Prima abitava in periferia, in un appartamento piccolo e lontano dall'ufficio: ogni giorno prendeva due autobus. Adesso vive in centro, all'ultimo piano di un palazzo antico. Il nuovo appartamento è più grande e più luminoso, ma purtroppo non c'è l'ascensore. Davide è contento lo stesso: va al lavoro a piedi e la sera esce spesso con i vicini, che sono molto simpatici. | 上個月 Davide 搬家了。以前他住在郊區一間又小、離辦公室又遠的公寓，每天要搭兩班公車。現在他住在市中心一棟老建築的頂樓。新公寓比較大、比較明亮，可惜沒有電梯。Davide 還是很滿意：他走路上班，晚上常和鄰居出去，他們人都很好相處。
+Q | Dove abitava prima Davide? | In centro | In periferia | Al mare | In montagna | B | 文中說 Prima abitava in periferia（以前住在郊區）。
+Q | Che problema ha il nuovo appartamento? | È piccolo | È lontano dall'ufficio | È poco luminoso | Non ha l'ascensore | D | 文中說 purtroppo non c'è l'ascensore（可惜沒有電梯）。又小又遠的是以前的公寓。
+Q | Come va al lavoro adesso? | A piedi | In autobus | In bicicletta | In macchina | A | 文中說 va al lavoro a piedi（走路上班）。
+
+# DIALOG
+D | 在車站買票
+- | Paola | Buongiorno. Vorrei un biglietto per Firenze, per favore. | 您好。我想買一張到佛羅倫斯的票，麻煩您。
+- | Impiegato | Solo andata o andata e ritorno? | 單程還是來回？
+- | Paola | Andata e ritorno. Parto oggi e torno domenica sera. | 來回。我今天出發，星期日晚上回來。
+- | Impiegato | Il prossimo treno parte alle dieci e un quarto dal binario quattro. | 下一班火車十點十五分從第四月台出發。
+- | Paola | Perfetto. Quanto costa? | 太好了。多少錢？
+- | Impiegato | Trentotto euro in seconda classe. | 二等車廂三十八歐元。
+- | Paola | Posso pagare con la carta di credito? | 我可以用信用卡付款嗎？
+- | Impiegato | Certo. Ecco i biglietti. Buon viaggio! | 當然可以。這是您的車票。祝您旅途愉快！
+- | Paola | Grazie mille, arrivederci! | 非常感謝，再見！
+D | 在服飾店
+- | Commessa | Buongiorno, posso aiutarLa? | 您好，需要幫忙嗎？
+- | Sofia | Sì, cerco una giacca per l'inverno. | 是的，我在找一件冬天穿的外套。
+- | Commessa | Che taglia porta? | 您穿什麼尺寸？
+- | Sofia | La quarantadue. Posso provare quella nera? | 四十二號。我可以試穿那件黑色的嗎？
+- | Commessa | Certo, il camerino è lì a sinistra. | 當然，試衣間在那邊左手邊。
+- | Sofia | Mi sta bene, ma è un po' cara. C'è uno sconto? | 我穿起來很合身，不過有點貴。有折扣嗎？
+- | Commessa | Sì, oggi c'è il venti per cento di sconto. | 有的，今天打八折。
+- | Sofia | Benissimo, allora la prendo! | 太好了，那我買了！
+D | 在餐廳
+- | Cameriere | Buonasera! Avete prenotato? | 晚安！請問有訂位嗎？
+- | Giorgio | Sì, un tavolo per due a nome Bianchi. | 有，兩位，訂位的名字是 Bianchi。
+- | Cameriere | Prego, da questa parte. Ecco il menù. | 這邊請。這是菜單。
+- | Giorgio | Grazie. Che cosa ci consiglia? | 謝謝。您推薦什麼？
+- | Cameriere | Oggi abbiamo le lasagne fatte in casa e il pesce fresco. | 今天有自製千層麵和新鮮的魚。
+- | Giorgio | Allora due lasagne e una bottiglia d'acqua naturale. | 那就兩份千層麵和一瓶無氣泡的水。
+- | Cameriere | Volete anche un dolce? | 還要來份甜點嗎？
+- | Giorgio | No, grazie. Dopo ci porta il conto, per favore? | 不用了，謝謝。待會可以麻煩您拿帳單來嗎？
+- | Cameriere | Certo, subito! | 當然，馬上來！
+D | 聊週末做了什麼
+- | Luca | Ciao Chiara! Che cosa hai fatto nel fine settimana? | 嗨，Chiara！你週末做了什麼？
+- | Chiara | Sono andata in montagna con mio fratello. E tu? | 我和我哥哥去了山上。你呢？
+- | Luca | Io sono rimasto a casa, perché pioveva. | 我待在家裡，因為下雨。
+- | Chiara | Peccato! In montagna c'era il sole. | 真可惜！山上是晴天。
+- | Luca | Davvero? Avete camminato molto? | 真的嗎？你們走了很多路嗎？
+- | Chiara | Sì, quasi cinque ore. Oggi mi fanno male le gambe! | 對，差不多五個小時。今天我的腿好痠！
+- | Luca | Sabato prossimo vengo anch'io, va bene? | 下星期六我也去，好嗎？
+- | Chiara | Certo! Ti chiamo giovedì. | 當然好！我星期四打電話給你。

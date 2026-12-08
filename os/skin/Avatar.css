@@ -20,3 +20,9 @@ html.wk #avroot .av-ghost.danger { color: var(--wk-bad); }
 html.wk #avroot .av-row select option { color: var(--wk-ink); background: var(--wk-surface-solid); }
 html.wk #avroot :is(.av-busy, .av-scrim) { background: var(--wk-scrim); }
 html.wk #avroot .av-toast { color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: inset 0 0 0 1px var(--wk-line), var(--wk-float-shadow); }
+html.wk #avroot :is(.av-part, .av-search, .av-picks) { background: var(--wk-well); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #avroot .av-mini { color: var(--wk-ink); background: var(--wk-surface); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
+html.wk #avroot .av-mini[aria-pressed="true"] { color: var(--wk-sel-ink); background: var(--wk-acc-soft); box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
+html.wk #avroot .av-tog i { background: var(--wk-surface-2); }
+html.wk #avroot .av-tog[aria-checked="true"] i { background: var(--wk-acc); }
+html.wk #avroot .av-part-n { text-decoration-color: var(--wk-line-2); }

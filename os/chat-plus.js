@@ -106,6 +106,13 @@
       });
     }
     addCovers();
+    // 動態封面：金色流光、錦鯉、燈籠、流星、櫻吹雪（動畫放在 chat-plus.css，減少動態效果時靜止）
+    function addAnim() {
+      if (!Array.isArray(inst.MSKIN) || inst.MSKIN.some(function (r) { return r[0] === 'an_koi'; })) return;
+      [['an_koi', '錦鯉・動態', '#FF8A5C', '#E8453C', '#C8372F', '#FFF1DC'], ['an_lantern', '燈籠・動態', '#FFB347', '#C73A22', '#8E2316', '#FFF0C8'], ['an_star', '流星・動態', '#3A2A7A', '#141B4A', '#0E1230', '#F2EEFF'], ['an_sakura', '櫻吹雪・動態', '#FFD6E0', '#F29BB5', '#E888A6', '#6E2842']].forEach(function (r) { inst.MSKIN.push([r[0], r[1], r[2], r[3], r[4], r[5], 'none']); });
+    }
+    addAnim();
+    function anCls(k) { return /^an_[a-z]+$/.test(k) ? ' xp-an ' + k : ''; }
     // 信封（微信那種直式紅包）的配色：經典紅照微信的顏色
     function envLook(k, mimg) {
       if (k === 'custom') {
@@ -922,7 +929,7 @@
     inst.mv = function (m, who, ch) {
       if (!m || (m.type !== 'rp' && m.type !== 'tf') || !m.srv && !m.live) return origMv.apply(this, arguments);
       var mm = m, c;
-      if (m.from === 'npc') { c = coverFor(who, m.type, false); mm = Object.assign({}, m, { st: opened[keyOf(m)] || m.st === 'got' ? 'got' : 'new' }); if (!m.skin && c) { mm.skin = c.k; mm.mimg = c.mimg || ''; } }
+      if (m.from === 'npc') { c = coverFor(who, m.type, false); mm = Object.assign({}, m, { st: m.st === 'back' ? 'back' : opened[keyOf(m)] || m.st === 'got' ? 'got' : 'new' }); if (!m.skin && c) { mm.skin = c.k; mm.mimg = c.mimg || ''; } }
       else if (!m.skin) { c = coverFor(who, m.type, true); if (c) mm = Object.assign({}, m, { skin: c.k, mimg: c.mimg || '' }); }
       var r = origMv.call(this, mm, who, ch);
       if (m.type === 'tf') { r.mTitle = shown(m.amt); r.mUnit = cur.name; r.mAria = '轉帳 ' + shown(m.amt) + ' ' + cur.name + '，' + r.mSub; }
@@ -945,14 +952,24 @@
         (o.reply ? '<button type="button" class="xp-rpd-reply" data-x="reply"><i aria-hidden="true">' + svgI('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5c1.9 2 5.1 2 7 0M9 9.5h.01M15 9.5h.01', 18) + '</i>用表情回覆</button>' : '') +
         '</div></div>';
     }
+    // WARMTH PAY：角色發的紅包／轉帳要到後端領取（m.pkt）；24 小時沒領會退回（st 'back'）。舊的（沒有 pkt）照原本只在這台記「拆過了」。
+    function claimPkt(m) {
+      return W.api('/api/pay/packets/claim', { body: { messageId: m.sid } }).then(function () { return 'ok'; }, function (e) {
+        if (e && e.status === 404) return 'legacy';
+        flash(e && e.message ? e.message : '沒有領到');
+        return 'no';
+      });
+    }
+    function payWallet() { if (W.openNested) W.openNested('Pay'); else W.go('Pay.html'); }
     function rpNpc(who, m) {
+      if (m.st === 'back') { flash(nameOf(who) + '的紅包超過 24 小時沒領，已經退回去了'); return; }
       var nm = nameOf(who), lk = envLook(m.skin || (coverFor(who, 'rp', false) || {}).k || 'red', m.mimg || (coverFor(who, 'rp', false) || {}).mimg), note = m.note || '恭喜發財，大吉大利', key = keyOf(m);
       var was = !!opened[key] || m.st === 'got';
       var el = overlay('xp-rp' + (was ? ' xp-page' : ''), '<div class="xp-rp-scrim" data-x="' + (was ? '' : 'close') + '"></div>' +
         rpDetail({ av: avHTML(who, 'sm'), from: nm, note: note, amt: shown(m.amt), dep: '已存入錢包，可以用來發紅包', reply: true, hidden: !was }) +
         (was ? '' : '<div class="xp-rp-env" style="--ink:' + esc(lk.ink) + '">' +
           '<div class="xp-rp-lo" style="background:' + esc(lk.lo) + '"></div>' +
-          '<div class="xp-rp-hiw"><div class="xp-rp-hi" style="background:' + esc(lk.hi) + '"><div class="xp-rp-from">' + avHTML(who, 'xs') + '<span>' + esc(nm) + '發出的紅包</span></div><div class="xp-rp-msg">' + esc(note) + '</div></div></div>' +
+          '<div class="xp-rp-hiw"><div class="xp-rp-hi' + anCls(m.skin || (coverFor(who, 'rp', false) || {}).k || 'red') + '" style="background:' + esc(lk.hi) + '"><div class="xp-rp-from">' + avHTML(who, 'xs') + '<span>' + esc(nm) + '發出的紅包</span></div><div class="xp-rp-msg">' + esc(note) + '</div></div></div>' +
           '<button type="button" class="xp-rp-coin" data-x="open" data-focus aria-label="拆開 ' + esc(nm) + ' 的紅包"><span class="f" aria-hidden="true">開</span><span class="b" aria-hidden="true"></span></button>' +
         '</div><button type="button" class="xp-rp-x" data-x="close" aria-label="關閉">' + svgI('M7 7l10 10M17 7L7 17', 22) + '</button>'), '紅包');
       var first = !was;
@@ -960,7 +977,7 @@
         if (!first) return;
         first = false;
         mark(opened, OPENED, key);
-        inst.msgUpd(who, m.id, { st: 'got' }, [{ from: 'sys', text: '你領取了' + nm + '的紅包', icon: 'rp' }]);
+        inst.msgUpd(who, m.id, { st: 'got' }, m.pkt ? [] : [{ from: 'sys', text: '你領取了' + nm + '的紅包', icon: 'rp' }]);   // 有 pkt 的，「你領取了」由後端寫進聊天
       }
       el.addEventListener('click', function (e) {
         var b = e.target.closest('[data-x]'); if (!b) return;
@@ -969,11 +986,15 @@
           if (el.classList.contains('xp-spin')) return;
           el.classList.add('xp-spin');
           if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) { /* 略過 */ }
-          setTimeout(function () { el.classList.add('xp-split'); el.querySelector('.xp-rpd').setAttribute('aria-hidden', 'false'); claim(); }, REDUCE ? 200 : 1150);
-          setTimeout(function () { el.classList.add('xp-page'); var bk = el.querySelector('.xp-rpd-back'); if (bk) bk.focus({ preventScroll: true }); }, REDUCE ? 260 : 1700);
+          var spin = function () {
+            setTimeout(function () { el.classList.add('xp-split'); el.querySelector('.xp-rpd').setAttribute('aria-hidden', 'false'); claim(); }, REDUCE ? 200 : 1150);
+            setTimeout(function () { el.classList.add('xp-page'); var bk = el.querySelector('.xp-rpd-back'); if (bk) bk.focus({ preventScroll: true }); }, REDUCE ? 260 : 1700);
+          };
+          if (m.pkt && first) claimPkt(m).then(function (r) { if (r === 'no') { el.classList.remove('xp-spin'); closeOv(el); } else spin(); });
+          else spin();
         } else if (x === 'close') { if (el.classList.contains('xp-spin') && !el.classList.contains('xp-page')) return; closeOv(el); }
         else if (x === 'reply') { closeOv(el); setTimeout(function () { inst.setState({ stkOn: true }); }, 200); }
-        else if (x === 'wallet') { closeOv(el); W.go('Wallet.dc.html#local'); }
+        else if (x === 'wallet') { closeOv(el); payWallet(); }
       });
       el.__esc = function () { if (el.classList.contains('xp-spin') && !el.classList.contains('xp-page')) return; closeOv(el); };
     }
@@ -1001,10 +1022,11 @@
         var b = e.target.closest('[data-x]'); if (!b) return;
         var x = b.getAttribute('data-x');
         if (x === 'close') closeOv(el);
-        else if (x === 'wallet') { closeOv(el); W.go('Wallet.dc.html#local'); }
+        else if (x === 'wallet') { closeOv(el); payWallet(); }
         else if (x === 'accept') {
+          if (m.pkt && !b.__ok) { b.disabled = true; claimPkt(m).then(function (r) { b.disabled = false; if (r === 'no') { closeOv(el); return; } b.__ok = r; b.click(); }); return; }
           mark(opened, OPENED, key);
-          inst.msgUpd(who, m.id, { st: 'got' }, [{ from: 'sys', text: '你已收款 ' + shown(m.amt) + ' ' + cur.name, icon: 'tf' }]);
+          inst.msgUpd(who, m.id, { st: 'got' }, m.pkt && b.__ok === 'ok' ? [] : [{ from: 'sys', text: '你已收款 ' + shown(m.amt) + ' ' + cur.name, icon: 'tf' }]);
           el.classList.remove('xp-wait'); el.classList.add('xp-ok');
           el.querySelector('.xp-tf-st').textContent = '你已收款';
           b.remove();
@@ -1064,7 +1086,7 @@
       }
       function tileHTML(k, n, mimg, on) {
         var lk = envLook(k, mimg), bg = tab === 'tf' ? skinBg(k, mimg) : lk.hi;
-        return '<button type="button" class="xp-cv ' + (tab === 'tf' ? 'xp-cvtf' : 'xp-cvrp') + (on ? ' xp-on' : '') + '" data-x="pick" data-v="' + esc(k) + '" aria-pressed="' + on + '" aria-label="封面：' + esc(n) + '">' +
+        return '<button type="button" class="xp-cv ' + (tab === 'tf' ? 'xp-cvtf' : 'xp-cvrp') + (on ? ' xp-on' : '') + anCls(k) + '" data-x="pick" data-v="' + esc(k) + '" aria-pressed="' + on + '" aria-label="封面：' + esc(n) + '">' +
           '<span class="xp-cv-art" style="--cv:' + esc(bg) + ';--lo:' + esc(lk.lo) + '"><i></i></span><b>' + esc(n) + '</b></button>';
       }
       function save(v) {

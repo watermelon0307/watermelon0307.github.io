@@ -1,0 +1,232 @@
+// 德文 A1：打招呼、自我介紹、數字、家人、食物
+
+# VOCAB
+Hallo | haˈloː | 感 | 哈囉、你好 | [Hallo], ich bin Anna. | 哈囉，我是安娜。 | 問候
+Guten Tag | ˌɡuːtn̩ ˈtaːk | 片語 | 您好、日安 | [Guten Tag], Frau Müller! | 穆勒太太，您好！ | 問候
+Tschüss | tʃʏs | 感 | 再見、掰掰 | [Tschüss], bis morgen! | 掰掰，明天見！ | 問候
+Auf Wiedersehen | aʊ̯f ˈviːdɐˌzeːən | 片語 | 再見（正式） | [Auf Wiedersehen], Herr Schmidt! | 施密特先生，再見！ | 問候
+danke | ˈdaŋkə | 感 | 謝謝 | Mir geht es gut, [danke]. | 我很好，謝謝。 | 問候
+bitte | ˈbɪtə | 感 | 請、不客氣 | Einen Kaffee, [bitte]. | 請給我一杯咖啡。 | 問候
+Entschuldigung | ɛntˈʃʊldɪɡʊŋ | 感 | 對不起、不好意思 | [Entschuldigung], wo ist der Bahnhof? | 不好意思，火車站在哪裡？ | 問候
+ja | jaː | 副 | 是、對 | [Ja], ich komme aus Taiwan. | 是的，我來自台灣。 | 問候
+nein | naɪ̯n | 副 | 不、不是 | [Nein], ich bin kein Student. | 不，我不是大學生。 | 問候
+heißen | ˈhaɪ̯sn̩ | 動 | 名叫 | Ich [heiße] Lena. | 我叫蕾娜。 | 問候
+der Name | ˈnaːmə | 名 | 名字 | Mein [Name] ist Paul Weber. | 我的名字是保羅・韋伯。 | 問候
+wie | viː | 副 | 怎麼、如何 | [Wie] geht es dir? | 你好嗎？ | 問候
+die Familie | faˈmiːli̯ə | 名 | 家庭、家人 | Meine [Familie] wohnt in Taipeh. | 我的家人住在台北。 | 家人
+die Mutter | ˈmʊtɐ | 名 | 母親（複數 Mütter） | Meine [Mutter] kocht sehr gut. | 我媽媽很會做菜。 | 家人
+der Vater | ˈfaːtɐ | 名 | 父親（複數 Väter） | Mein [Vater] ist Lehrer. | 我爸爸是老師。 | 家人
+die Eltern | ˈɛltɐn | 名 | 父母（只有複數） | Meine [Eltern] wohnen in Berlin. | 我的父母住在柏林。 | 家人
+der Bruder | ˈbʁuːdɐ | 名 | 哥哥、弟弟 | Mein [Bruder] ist zehn Jahre alt. | 我弟弟十歲。 | 家人
+die Schwester | ˈʃvɛstɐ | 名 | 姊姊、妹妹 | Ich habe eine [Schwester]. | 我有一個姊姊。 | 家人
+das Kind | kɪnt | 名 | 小孩（複數 Kinder） | Das [Kind] spielt im Garten. | 那個小孩在花園裡玩。 | 家人
+der Freund | fʁɔʏ̯nt | 名 | 朋友、男朋友 | Das ist mein [Freund] Tom. | 這是我的朋友湯姆。 | 家人
+die Frau | fʁaʊ̯ | 名 | 女人、太太 | Die [Frau] dort ist meine Lehrerin. | 那邊那位女士是我的老師。 | 家人
+der Mann | man | 名 | 男人、丈夫 | Der [Mann] liest ein Buch. | 那個男人在看書。 | 家人
+der Sohn | zoːn | 名 | 兒子 | Ihr [Sohn] geht schon in die Schule. | 她的兒子已經上學了。 | 家人
+die Tochter | ˈtɔxtɐ | 名 | 女兒 | Unsere [Tochter] heißt Emma. | 我們的女兒叫艾瑪。 | 家人
+eins | aɪ̯ns | 數 | 一 | Ich wohne in Zimmer Nummer [eins]. | 我住一號房。 | 數字
+zwei | tsvaɪ̯ | 數 | 二 | Ich habe [zwei] Brüder. | 我有兩個兄弟。 | 數字
+drei | dʁaɪ̯ | 數 | 三 | Wir haben [drei] Katzen. | 我們有三隻貓。 | 數字
+vier | fiːɐ̯ | 數 | 四 | Der Tisch hat [vier] Beine. | 桌子有四隻腳。 | 數字
+fünf | fʏnf | 數 | 五 | Der Kurs beginnt in [fünf] Minuten. | 課程五分鐘後開始。 | 數字
+sechs | zɛks | 數 | 六 | Ich stehe um [sechs] Uhr auf. | 我六點起床。 | 數字
+sieben | ˈziːbn̩ | 數 | 七 | Eine Woche hat [sieben] Tage. | 一個星期有七天。 | 數字
+acht | axt | 數 | 八 | Die Schule beginnt um [acht] Uhr. | 學校八點開始上課。 | 數字
+neun | nɔʏ̯n | 數 | 九 | Meine Tochter ist [neun] Jahre alt. | 我女兒九歲。 | 數字
+zehn | tseːn | 數 | 十 | Das Buch kostet [zehn] Euro. | 這本書十歐元。 | 數字
+hundert | ˈhʊndɐt | 數 | 一百 | Das Hotel hat [hundert] Zimmer. | 這間飯店有一百個房間。 | 數字
+die Nummer | ˈnʊmɐ | 名 | 號碼 | Welche [Nummer] hat dein Zimmer? | 你的房間是幾號？ | 數字
+das Brot | bʁoːt | 名 | 麵包 | Ich esse morgens [Brot] mit Butter. | 我早上吃麵包配奶油。 | 食物
+das Wasser | ˈvasɐ | 名 | 水 | Ich möchte ein Glas [Wasser], bitte. | 請給我一杯水。 | 食物
+der Kaffee | ˈkafe | 名 | 咖啡 | Der [Kaffee] ist heiß. | 咖啡很燙。 | 食物
+der Tee | teː | 名 | 茶 | Trinkst du [Tee] oder Kaffee? | 你喝茶還是咖啡？ | 食物
+die Milch | mɪlç | 名 | 牛奶 | Das Kind trinkt gern [Milch]. | 那個小孩喜歡喝牛奶。 | 食物
+der Apfel | ˈapfl̩ | 名 | 蘋果（複數 Äpfel） | Der [Apfel] ist rot und süß. | 這顆蘋果又紅又甜。 | 食物
+das Ei | aɪ̯ | 名 | 蛋（複數 Eier） | Zum Frühstück esse ich ein [Ei]. | 早餐我吃一顆蛋。 | 食物
+der Käse | ˈkɛːzə | 名 | 起司 | Ich kaufe [Käse] und Brot. | 我買起司和麵包。 | 食物
+der Reis | ʁaɪ̯s | 名 | 米飯 | In Taiwan essen wir oft [Reis]. | 在台灣我們常吃飯。 | 食物
+die Suppe | ˈzʊpə | 名 | 湯 | Die [Suppe] schmeckt gut. | 這個湯很好喝。 | 食物
+das Frühstück | ˈfʁyːʃtʏk | 名 | 早餐 | Das [Frühstück] im Hotel ist sehr gut. | 飯店的早餐很好。 | 食物
+essen | ˈɛsn̩ | 動 | 吃 | Was [isst] du gern? | 你喜歡吃什麼？ | 食物
+trinken | ˈtʁɪŋkn̩ | 動 | 喝 | Ich [trinke] jeden Morgen Kaffee. | 我每天早上喝咖啡。 | 食物
+lecker | ˈlɛkɐ | 形 | 好吃的 | Der Kuchen ist sehr [lecker]. | 這個蛋糕很好吃。 | 食物
+das Haus | haʊ̯s | 名 | 房子（複數 Häuser） | Das [Haus] hat einen Garten. | 這棟房子有一個花園。 | 居家
+die Wohnung | ˈvoːnʊŋ | 名 | 公寓、住處 | Meine [Wohnung] ist klein, aber schön. | 我的公寓很小，但是很漂亮。 | 居家
+das Zimmer | ˈtsɪmɐ | 名 | 房間 | Mein [Zimmer] hat zwei Fenster. | 我的房間有兩扇窗戶。 | 居家
+der Tisch | tɪʃ | 名 | 桌子 | Das Buch liegt auf dem [Tisch]. | 書在桌子上。 | 居家
+der Stuhl | ʃtuːl | 名 | 椅子（複數 Stühle） | Der [Stuhl] ist neu. | 這張椅子是新的。 | 居家
+das Bett | bɛt | 名 | 床 | Ich gehe um elf Uhr ins [Bett]. | 我十一點上床睡覺。 | 居家
+die Tür | tyːɐ̯ | 名 | 門 | Die [Tür] ist offen. | 門開著。 | 居家
+das Fenster | ˈfɛnstɐ | 名 | 窗戶 | Das [Fenster] ist groß. | 這扇窗戶很大。 | 居家
+die Küche | ˈkʏçə | 名 | 廚房 | Wir essen in der [Küche]. | 我們在廚房吃飯。 | 居家
+wohnen | ˈvoːnən | 動 | 住 | Ich [wohne] in Kaohsiung. | 我住在高雄。 | 居家
+der Tag | taːk | 名 | 天、白天 | Der [Tag] hat 24 Stunden. | 一天有二十四小時。 | 時間
+die Woche | ˈvɔxə | 名 | 星期、週 | Diese [Woche] habe ich viel Arbeit. | 這個星期我有很多工作。 | 時間
+das Jahr | jaːɐ̯ | 名 | 年 | Ein [Jahr] hat zwölf Monate. | 一年有十二個月。 | 時間
+heute | ˈhɔʏ̯tə | 副 | 今天 | [Heute] ist Montag. | 今天是星期一。 | 時間
+morgen | ˈmɔʁɡn̩ | 副 | 明天 | [Morgen] habe ich frei. | 明天我放假。 | 時間
+jetzt | jɛtst | 副 | 現在 | Ich habe [jetzt] keine Zeit. | 我現在沒有時間。 | 時間
+die Uhr | uːɐ̯ | 名 | 時鐘、…點鐘 | Es ist drei [Uhr]. | 現在三點。 | 時間
+der Abend | ˈaːbn̩t | 名 | 晚上 | Am [Abend] lese ich ein Buch. | 晚上我看書。 | 時間
+das Wochenende | ˈvɔxn̩ˌʔɛndə | 名 | 週末 | Am [Wochenende] schlafe ich lange. | 週末我睡得很晚。 | 時間
+die Zeit | tsaɪ̯t | 名 | 時間 | Hast du heute [Zeit]? | 你今天有空嗎？ | 時間
+die Schule | ˈʃuːlə | 名 | 學校 | Die Kinder gehen in die [Schule]. | 孩子們去上學。 | 學習
+der Lehrer | ˈleːʁɐ | 名 | 老師（女性 Lehrerin） | Der [Lehrer] kommt aus Deutschland. | 老師來自德國。 | 學習
+das Buch | buːx | 名 | 書（複數 Bücher） | Das [Buch] ist interessant. | 這本書很有趣。 | 學習
+lernen | ˈlɛʁnən | 動 | 學習 | Ich [lerne] Deutsch. | 我在學德語。 | 學習
+lesen | ˈleːzn̩ | 動 | 閱讀、讀 | Er [liest] jeden Tag die Zeitung. | 他每天看報紙。 | 學習
+schreiben | ˈʃʁaɪ̯bn̩ | 動 | 寫 | Ich [schreibe] eine E-Mail. | 我在寫一封電子郵件。 | 學習
+sprechen | ˈʃpʁɛçn̩ | 動 | 說、講 | [Sprichst] du Englisch? | 你會說英語嗎？ | 學習
+verstehen | fɛɐ̯ˈʃteːən | 動 | 懂、理解 | Ich [verstehe] das nicht. | 我不懂這個。 | 學習
+die Sprache | ˈʃpʁaːxə | 名 | 語言 | Deutsch ist eine schöne [Sprache]. | 德語是一種美麗的語言。 | 學習
+die Frage | ˈfʁaːɡə | 名 | 問題 | Ich habe eine [Frage]. | 我有一個問題。 | 學習
+Deutsch | dɔʏ̯tʃ | 名 | 德語 | Wir sprechen im Kurs nur [Deutsch]. | 我們在課堂上只說德語。 | 學習
+die Stadt | ʃtat | 名 | 城市（複數 Städte） | Taipeh ist eine große [Stadt]. | 台北是一個大城市。 | 城市
+die Straße | ˈʃtʁaːsə | 名 | 街道、路 | Die [Straße] ist sehr lang. | 這條街很長。 | 城市
+der Bahnhof | ˈbaːnˌhoːf | 名 | 火車站 | Der [Bahnhof] ist nicht weit. | 火車站不遠。 | 城市
+der Bus | bʊs | 名 | 公車 | Der [Bus] kommt in fünf Minuten. | 公車五分鐘後來。 | 城市
+der Zug | tsuːk | 名 | 火車（複數 Züge） | Der [Zug] fährt nach München. | 這班火車開往慕尼黑。 | 城市
+das Auto | ˈaʊ̯to | 名 | 汽車 | Mein Vater hat ein neues [Auto]. | 我爸爸有一輛新車。 | 城市
+der Supermarkt | ˈzuːpɐˌmaʁkt | 名 | 超市 | Der [Supermarkt] ist heute geöffnet. | 超市今天有開。 | 城市
+das Geld | ɡɛlt | 名 | 錢 | Ich habe kein [Geld] dabei. | 我身上沒帶錢。 | 城市
+kaufen | ˈkaʊ̯fn̩ | 動 | 買 | Ich [kaufe] Obst im Supermarkt. | 我在超市買水果。 | 城市
+fahren | ˈfaːʁən | 動 | 搭乘、開車 | Wir [fahren] mit dem Bus. | 我們搭公車去。 | 城市
+gehen | ˈɡeːən | 動 | 去、走 | Ich [gehe] jetzt nach Hause. | 我現在要回家。 | 城市
+sein | zaɪ̯n | 動 | 是 | Ich [bin] Studentin. | 我是大學生。 | 日常
+haben | ˈhaːbn̩ | 動 | 有 | Wir [haben] einen Hund. | 我們有一隻狗。 | 日常
+kommen | ˈkɔmən | 動 | 來 | Woher [kommst] du? | 你從哪裡來？ | 日常
+machen | ˈmaxn̩ | 動 | 做 | Was [machst] du heute Abend? | 你今天晚上要做什麼？ | 日常
+arbeiten | ˈaʁbaɪ̯tn̩ | 動 | 工作 | Sie [arbeitet] in einem Büro. | 她在辦公室工作。 | 日常
+spielen | ˈʃpiːlən | 動 | 玩、打（球） | Die Kinder [spielen] Fußball. | 孩子們在踢足球。 | 日常
+schlafen | ˈʃlaːfn̩ | 動 | 睡覺 | Das Baby [schläft] schon. | 寶寶已經睡了。 | 日常
+aufstehen | ˈaʊ̯fˌʃteːən | 動 | 起床 | Ich muss morgen früh [aufstehen]. | 我明天必須早起。 | 日常
+sehen | ˈzeːən | 動 | 看、看見 | [Siehst] du das Haus dort? | 你看到那邊那棟房子嗎？ | 日常
+hören | ˈhøːʁən | 動 | 聽 | Ich [höre] gern Musik. | 我喜歡聽音樂。 | 日常
+kochen | ˈkɔxn̩ | 動 | 煮、做菜 | Am Sonntag [kocht] mein Vater. | 星期天是我爸爸做菜。 | 日常
+können | ˈkœnən | 動 | 能、會 | Ich [kann] gut schwimmen. | 我很會游泳。 | 日常
+müssen | ˈmʏsn̩ | 動 | 必須 | Du [musst] jetzt schlafen. | 你現在必須睡覺。 | 日常
+möchten | ˈmœçtn̩ | 動 | 想要 | Ich [möchte] einen Tee, bitte. | 我想要一杯茶，麻煩你。 | 日常
+brauchen | ˈbʁaʊ̯xn̩ | 動 | 需要 | Ich [brauche] einen Stift. | 我需要一枝筆。 | 日常
+gut | ɡuːt | 形 | 好的 | Das Essen ist [gut]. | 這餐很好吃。 | 描述
+schlecht | ʃlɛçt | 形 | 壞的、差的 | Das Wetter ist heute [schlecht]. | 今天天氣不好。 | 描述
+groß | ɡʁoːs | 形 | 大的、高的 | Mein Bruder ist sehr [groß]. | 我哥哥很高。 | 描述
+klein | klaɪ̯n | 形 | 小的 | Die Küche ist [klein]. | 廚房很小。 | 描述
+neu | nɔʏ̯ | 形 | 新的 | Ist dein Handy [neu]? | 你的手機是新的嗎？ | 描述
+alt | alt | 形 | 老的、舊的 | Wie [alt] bist du? | 你幾歲？ | 描述
+schön | ʃøːn | 形 | 漂亮的、美好的 | Der Garten ist sehr [schön]. | 這個花園很漂亮。 | 描述
+teuer | ˈtɔʏ̯ɐ | 形 | 貴的 | Die Wohnung ist zu [teuer]. | 這間公寓太貴了。 | 描述
+billig | ˈbɪlɪç | 形 | 便宜的 | Das T-Shirt ist [billig]. | 這件 T 恤很便宜。 | 描述
+müde | ˈmyːdə | 形 | 累的、睏的 | Ich bin heute sehr [müde]. | 我今天很累。 | 描述
+sehr | zeːɐ̯ | 副 | 很、非常 | Die Suppe ist [sehr] heiß. | 這個湯很燙。 | 描述
+gern | ɡɛʁn | 副 | 喜歡、樂意 | Ich spiele [gern] Tennis. | 我喜歡打網球。 | 描述
+auch | aʊ̯x | 副 | 也 | Ich komme [auch] aus Taiwan. | 我也來自台灣。 | 描述
+aber | ˈaːbɐ | 連 | 但是 | Das Auto ist alt, [aber] gut. | 這輛車很舊，但是很好。 | 描述
+und | ʊnt | 連 | 和、而且 | Ich trinke Tee [und] esse Brot. | 我喝茶、吃麵包。 | 描述
+
+# GRAMMAR
+G | 人稱代名詞與 sein（是） | sein 是最重要的不規則動詞：ich bin、du bist、er/sie/es ist、wir sind、ihr seid、sie/Sie sind。用來說身分、職業、國籍和狀態。說職業時名詞前面不加冠詞（Ich bin Lehrer）；說年齡也用 sein（Ich bin 20 Jahre alt）。 | Ich bin Studentin und er ist Lehrer. | 我是大學生，他是老師。
+Q | Wir ___ aus Taiwan. | bin | seid | sind | ist | C | 主詞 wir 配 sind。bin 配 ich，seid 配 ihr，ist 配 er/sie/es。
+Q | ___ du müde? | Bist | Ist | Bin | Seid | A | 主詞 du 配 bist。是非問句把動詞放在句首。
+G | haben（有） | 變化：ich habe、du hast、er/sie/es hat、wir haben、ihr habt、sie/Sie haben。注意 du 和 er/sie/es 的形式沒有 b。haben 表示擁有，後面的名詞用受格；也用在 Hunger haben（餓）、Zeit haben（有空）等固定說法。 | Ich habe einen Bruder und zwei Schwestern. | 我有一個哥哥和兩個姊姊。
+Q | Er ___ zwei Schwestern. | habe | hast | habt | hat | D | 主詞 er 配 hat。habe 配 ich，hast 配 du，habt 配 ihr。
+Q | ___ ihr heute Zeit? | Haben | Habt | Hast | Hat | B | 主詞 ihr（你們）配 habt。Haben 配 wir 或 sie/Sie，Hast 配 du，Hat 配 er/sie/es。
+G | 現在式：規則動詞變化 | 去掉不定式的 -en，加上字尾：ich -e、du -st、er/sie/es -t、wir -en、ihr -t、sie/Sie -en。字幹以 -t 或 -d 結尾時，du、er、ihr 的字尾前要多加一個 e（du arbeitest、er arbeitet）。德語的現在式也可以表示正在進行或未來的事。 | Ich wohne in Taipeh und arbeite in Hsinchu. | 我住在台北，在新竹工作。
+Q | Du ___ jeden Tag Deutsch. | lerne | lernst | lernt | lernen | B | 主詞 du 的字尾是 -st：du lernst。lerne 配 ich，lernt 配 er/sie/es 或 ihr，lernen 配 wir 或 sie/Sie。
+Q | Meine Mutter ___ in einer Bank. | arbeitet | arbeitt | arbeitest | arbeite | A | 主詞是第三人稱單數，字尾 -t；字幹 arbeit- 以 t 結尾，要多加 e，所以是 arbeitet。arbeitest 配 du，arbeite 配 ich。
+G | 現在式：字幹母音會變的動詞 | 有些動詞在 du 和 er/sie/es 的形式裡字幹母音會改變：e→i（sprechen: du sprichst、er spricht；essen: du isst、er isst）、e→ie（lesen: du liest；sehen: du siehst）、a→ä（fahren: du fährst；schlafen: er schläft）。其他人稱照規則變化。 | Er fährt mit dem Bus und liest ein Buch. | 他搭公車，同時看書。
+Q | Mein Bruder ___ gern Pizza. | esst | esse | isst | essen | C | essen 的 e 在第三人稱單數變成 i：er isst。esst 是 ihr 的形式，esse 配 ich。
+Q | ___ du morgen nach Berlin? | Fahrst | Fährt | Fahren | Fährst | D | fahren 在 du 的形式要變音：du fährst。Fahrst 沒有變音是錯的，Fährt 配 er/sie/es。
+G | 語序：動詞在第二位 | 直述句裡變位的動詞永遠在第二個位置。主詞可以放在第一位；如果把時間或地點放在句首，主詞就要移到動詞後面。動詞前面只能有一個成分。 | Heute lerne ich Deutsch. | 今天我學德語。
+Q | 下列哪一句正確？ | Heute ich gehe ins Kino. | Heute gehe ich ins Kino. | Ich heute gehe ins Kino. | Gehe heute ich ins Kino. | B | Heute 佔第一位，動詞 gehe 必須在第二位，主詞 ich 緊跟在動詞後面。其他三句的動詞都不在第二位。
+Q | Am Wochenende ___ . | wir spielen Fußball | Fußball wir spielen | wir Fußball spielen | spielen wir Fußball | D | Am Wochenende 已經佔了第一位，接著必須是動詞 spielen，然後才是主詞 wir。
+G | 問句：是非問句與 W- 問句 | 是非問句把動詞放在第一位（Kommst du aus Japan?）。W- 問句用疑問詞開頭，動詞在第二位：wer（誰）、was（什麼）、wo（在哪裡）、woher（從哪裡）、wohin（去哪裡）、wie（如何）、wann（什麼時候）。 | Woher kommst du? – Ich komme aus Taiwan. | 你從哪裡來？－我來自台灣。
+Q | ___ wohnst du? – In Tainan. | Wer | Was | Wo | Wann | C | 回答是地點「在台南」，所以問 Wo（在哪裡）。Wer 問人，Was 問事物，Wann 問時間。
+Q | ___ kommt ihr? – Aus Österreich. | Woher | Wohin | Wo | Wie | A | 回答「來自奧地利」，要用 Woher（從哪裡）。Wohin 問去哪裡，Wo 問在哪裡。
+G | 冠詞與名詞的性：der、die、das | 德語名詞有三種性：陽性 der、陰性 die、中性 das，複數一律用 die。不定冠詞是 ein（陽性、中性）和 eine（陰性），複數沒有不定冠詞。名詞的性要和名詞一起背；-ung、-heit、-keit 結尾的是陰性，-chen 結尾的是中性。 | Das ist ein Tisch. Der Tisch ist neu. | 這是一張桌子。這張桌子是新的。
+Q | Das ist ___ Lampe. | ein | der | das | eine | D | Lampe 是陰性（die Lampe），不定冠詞用 eine。ein 用於陽性和中性，der、das 的性別不對。
+Q | ___ Wohnung ist groß. | Der | Die | Das | Ein | B | -ung 結尾的名詞都是陰性，所以是 die Wohnung。
+Q | ___ Mädchen spielt im Garten. | Der | Die | Das | Eine | C | -chen 結尾的名詞都是中性，所以是 das Mädchen，雖然意思是「女孩」。動詞 spielt 是單數，所以也不是複數的 die。
+G | 主格與受格（Nominativ / Akkusativ） | 主詞用主格，直接受詞用受格。只有陽性的冠詞在受格會變：der→den、ein→einen、kein→keinen；陰性、中性、複數和主格一樣。haben、brauchen、kaufen、sehen、möchten 等動詞後面接受格。 | Der Mann kauft einen Apfel. | 那個男人買一顆蘋果。
+Q | Ich brauche ___ Stuhl. | ein | einen | eine | einer | B | Stuhl 是陽性，在這裡當受詞，受格用 einen。
+Q | Wir haben ___ Auto. | ein | einen | eine | einem | A | Auto 是中性，受格和主格一樣是 ein。einen 只用於陽性受格。
+Q | Siehst du ___ Bus dort? | der | das | den | dem | C | Bus 是陽性，當 sehen 的受詞，定冠詞 der 變成 den。
+G | 否定：nicht 與 kein | kein 用來否定帶不定冠詞或沒有冠詞的名詞（Ich habe kein Auto），字尾變化和 ein 一樣。nicht 用來否定動詞、形容詞、副詞或帶定冠詞的名詞，通常放在句尾或被否定的成分前面（Ich komme heute nicht. / Das ist nicht teuer.）。 | Ich habe keine Zeit und komme heute nicht. | 我沒有時間，今天不來。
+Q | Ich habe ___ Hunger. | nicht | kein | keinen | keine | C | Hunger 是沒有冠詞的陽性名詞（der Hunger），用 kein 否定；在這裡是受格，所以是 keinen。
+Q | Das Buch ist ___ interessant. | kein | keine | keinen | nicht | D | 否定形容詞 interessant 要用 nicht。kein 只用來否定名詞。
+G | 情態動詞：können、müssen、möchten | 情態動詞變位後放在第二位，另一個動詞用不定式放在句尾。ich 和 er/sie/es 的形式相同：ich kann / er kann、ich muss / er muss、ich möchte / er möchte。können 表示能力或可能，müssen 表示必須，möchten 表示想要。 | Ich kann heute nicht kommen. | 我今天不能來。
+Q | Ich ___ heute lange arbeiten. | musst | muss | müssen | müsst | B | 主詞 ich 配 muss（沒有字尾）。musst 配 du，müssen 配 wir 或 sie/Sie，müsst 配 ihr。
+Q | 下列哪一句正確？ | Er kann spielen gut Gitarre. | Er kannt gut Gitarre spielen. | Er kann gut Gitarre spielen. | Er gut Gitarre spielen kann. | C | 情態動詞 kann 在第二位，不定式 spielen 放在句尾。er 的形式是 kann，沒有 -t。
+Q | ___ Sie einen Kaffee trinken? | Möchten | Möchtest | Möchtet | Möchte | A | 禮貌稱呼 Sie 配 möchten。Möchtest 配 du，Möchtet 配 ihr，Möchte 配 ich 或 er/sie/es。
+G | 可分離動詞（trennbare Verben） | aufstehen（起床）、einkaufen（購物）、anrufen（打電話）、fernsehen（看電視）這類動詞的前綴有重音。現在式裡前綴要分開，放到句尾（Ich stehe um sieben auf）；和情態動詞連用時不分開，整個不定式放在句尾（Ich muss früh aufstehen）。 | Ich stehe jeden Tag um sechs Uhr auf. | 我每天六點起床。
+Q | 下列哪一句正確？ | Ich aufstehe um sieben Uhr. | Ich um sieben Uhr stehe auf. | Ich auf stehe um sieben Uhr. | Ich stehe um sieben Uhr auf. | D | 動詞主體 stehe 在第二位，前綴 auf 放在句尾。
+Q | Ich ___ meine Mutter jeden Sonntag an. | anrufe | rufe | rufen | angerufen | B | anrufen 是可分離動詞，句尾已經有 an，第二位放變位的 rufe（主詞 ich）。
+Q | Ich möchte heute Abend ___ . | sehe fern | fern sehe | fernsehen | sehen fern | C | 有情態動詞 möchte 時，可分離動詞不分開，以不定式 fernsehen 放在句尾。
+G | 所有格冠詞：mein、dein、sein、ihr | ich→mein、du→dein、er/es→sein、sie（她）→ihr、wir→unser、ihr→euer、sie（他們）→ihr、Sie→Ihr。字尾和 ein 一樣：陰性和複數加 -e（meine Mutter、meine Eltern），陽性受格加 -en（meinen Bruder）。 | Das ist mein Bruder und das ist seine Frau. | 這是我哥哥，這是他的太太。
+Q | Das ist Anna. ___ Bruder heißt Max. | Sein | Ihr | Ihre | Seine | B | Anna 是女性，「她的」用 ihr；Bruder 是陽性主格，不加字尾，所以是 Ihr Bruder。Sein 是「他的」。
+Q | Ich besuche ___ Eltern. | mein | meinen | meiner | meine | D | Eltern 是複數，所有格冠詞加 -e：meine Eltern。
+Q | Peter liebt ___ Hund. | sein | seine | seinen | ihr | C | Peter 是男性，用 sein；Hund 是陽性受格，要加 -en：seinen Hund。
+G | 地點介系詞：aus、in、nach | 說來自哪裡用 aus（Ich komme aus Taiwan）；說住在或位於哪裡用 in（Ich wohne in Berlin）；說去某個城市或不帶冠詞的國家用 nach（Ich fahre nach Wien）。回家是 nach Hause，在家是 zu Hause。 | Ich komme aus Taiwan, wohne in Berlin und fahre morgen nach Wien. | 我來自台灣，住在柏林，明天要去維也納。
+Q | Woher kommst du? – Ich komme ___ Japan. | aus | in | nach | zu | A | 問 Woher（從哪裡來），回答用 aus＋地名。
+Q | Wohin fährst du? – Ich fahre ___ Hamburg. | aus | in | bei | nach | D | 問 Wohin（去哪裡），目的地是城市時用 nach。
+Q | Nach der Arbeit gehe ich ___ Hause. | zu | nach | in | aus | B | 「回家」是固定說法 nach Hause。zu Hause 是「在家」，表示位置而不是方向。
+G | 時間表達：um、am、im | 幾點鐘用 um（um acht Uhr）；星期幾和一天中的時段用 am（am Montag、am Abend，但「夜裡」是 in der Nacht）；月份和季節用 im（im Mai、im Winter）。時間放在句首時，動詞仍然在第二位。 | Am Montag stehe ich um sechs Uhr auf. | 星期一我六點起床。
+Q | Der Kurs beginnt ___ neun Uhr. | am | im | um | in | C | 鐘點前面用 um。
+Q | ___ Samstag spielen wir Tennis. | Am | Um | Im | In | A | 星期幾前面用 am。
+Q | ___ Winter ist es in Deutschland kalt. | Am | Um | An | Im | D | 季節前面用 im。
+
+# READING
+R | Meine Familie | Ich heiße Mia und bin zwölf Jahre alt. Meine Familie wohnt in Hamburg. Mein Vater ist Koch und meine Mutter ist Lehrerin. Ich habe einen Bruder. Er heißt Jonas und ist acht Jahre alt. Wir haben auch eine Katze. Am Wochenende kochen wir zusammen und spielen im Garten. | 我叫米亞，今年十二歲。我的家人住在漢堡。我爸爸是廚師，媽媽是老師。我有一個弟弟，他叫約拿斯，今年八歲。我們還有一隻貓。週末我們一起做菜，也在花園裡玩。
+Q | Wie alt ist Jonas? | Acht Jahre | Zehn Jahre | Zwölf Jahre | Sechs Jahre | A | 短文說 Er heißt Jonas und ist acht Jahre alt（八歲）。十二歲的是米亞。
+Q | Was ist Mias Mutter von Beruf? | Köchin | Ärztin | Lehrerin | Studentin | C | 短文說 meine Mutter ist Lehrerin（媽媽是老師）。當廚師的是爸爸。
+Q | Was macht die Familie am Wochenende? | Sie fährt nach Berlin. | Sie kocht zusammen. | Sie geht ins Kino. | Sie lernt Deutsch. | B | 短文最後一句：Am Wochenende kochen wir zusammen（週末一起做菜）。
+R | Mein Tag | Ich stehe um sieben Uhr auf. Zum Frühstück esse ich Brot mit Käse und trinke Tee. Um acht Uhr fahre ich mit dem Bus in die Schule. Der Unterricht beginnt um halb neun. Am Nachmittag mache ich Hausaufgaben. Am Abend lese ich ein Buch. Um zehn Uhr gehe ich ins Bett. | 我七點起床。早餐我吃麵包配起司，喝茶。八點我搭公車去學校。八點半開始上課。下午我寫功課。晚上我看書。十點我上床睡覺。
+Q | Wann steht die Person auf? | Um sechs Uhr | Um sieben Uhr | Um acht Uhr | Um zehn Uhr | B | 第一句：Ich stehe um sieben Uhr auf（七點起床）。八點是搭公車的時間，十點是睡覺的時間。
+Q | Wie fährt die Person in die Schule? | Mit dem Auto | Mit dem Zug | Mit dem Fahrrad | Mit dem Bus | D | 短文說 fahre ich mit dem Bus in die Schule（搭公車去學校）。
+Q | Was macht die Person am Abend? | Sie liest ein Buch. | Sie kocht Suppe. | Sie spielt Fußball. | Sie macht Hausaufgaben. | A | Am Abend lese ich ein Buch（晚上看書）。寫功課是下午的事。
+R | Im Supermarkt | Heute ist Samstag. Herr Lin geht in den Supermarkt. Er braucht Milch, Eier und Äpfel. Die Äpfel sind heute billig: Ein Kilo kostet nur zwei Euro. Er kauft auch ein Brot. Käse kauft er nicht, denn der Käse ist zu teuer. An der Kasse bezahlt er zwölf Euro. | 今天是星期六。林先生去超市。他需要牛奶、雞蛋和蘋果。蘋果今天很便宜：一公斤只要兩歐元。他還買了一個麵包。他沒買起司，因為起司太貴了。他在收銀台付了十二歐元。
+Q | Was kauft Herr Lin nicht? | Milch | Brot | Äpfel | Käse | D | 短文說 Käse kauft er nicht（他不買起司），因為太貴。
+Q | Wie viel kostet ein Kilo Äpfel? | Einen Euro | Zwölf Euro | Zwei Euro | Zehn Euro | C | Ein Kilo kostet nur zwei Euro（一公斤只要兩歐元）。十二歐元是他總共付的錢。
+Q | Welcher Tag ist heute? | Samstag | Sonntag | Montag | Freitag | A | 第一句就說 Heute ist Samstag（今天是星期六）。
+R | Eine E-Mail aus Wien | Liebe Yu-Ting, ich bin jetzt in Wien. Die Stadt ist groß und sehr schön. Meine Wohnung ist klein, aber sie hat zwei Fenster und eine neue Küche. Jeden Tag lerne ich vier Stunden Deutsch. Meine Lehrerin heißt Frau Bauer. Sie ist sehr nett. Kommst du im Sommer? Viele Grüße, Jia-Hao | 親愛的郁婷：我現在在維也納。這個城市很大，也很漂亮。我的公寓很小，但是有兩扇窗戶和一個新廚房。我每天學四個小時的德語。我的老師是鮑爾女士，她人很好。你夏天要來嗎？祝好，家豪
+Q | Wo ist Jia-Hao jetzt? | In Berlin | In Wien | In Taipeh | In München | B | 信裡說 ich bin jetzt in Wien（我現在在維也納）。
+Q | Wie ist seine Wohnung? | Groß und teuer | Alt und billig | Klein, mit einer neuen Küche | Groß, mit vier Fenstern | C | Meine Wohnung ist klein, aber sie hat … eine neue Küche（公寓小，但有新廚房）。「四」指的是每天學四小時德語。
+Q | Wer ist Frau Bauer? | Seine Lehrerin | Seine Mutter | Seine Freundin | Seine Schwester | A | Meine Lehrerin heißt Frau Bauer（我的老師是鮑爾女士）。
+
+# DIALOG
+D | 初次見面自我介紹
+- | Lukas | Hallo! Ich bin Lukas. Wie heißt du? | 哈囉！我是盧卡斯。你叫什麼名字？
+- | Mei | Hallo, Lukas! Ich heiße Mei. | 哈囉，盧卡斯！我叫小美。
+- | Lukas | Woher kommst du, Mei? | 小美，你從哪裡來？
+- | Mei | Ich komme aus Taiwan. Und du? | 我來自台灣。你呢？
+- | Lukas | Ich komme aus Köln. Was machst du hier in Berlin? | 我來自科隆。你在柏林這裡做什麼？
+- | Mei | Ich lerne Deutsch. Ich bin Studentin. | 我在學德語。我是大學生。
+- | Lukas | Dein Deutsch ist schon sehr gut! | 你的德語已經很好了！
+- | Mei | Danke! Das ist nett von dir. | 謝謝！你人真好。
+D | 在咖啡店點餐
+- | Sophie | Guten Tag! Was möchten Sie? | 您好！您想要什麼？
+- | Herr Chen | Guten Tag! Ich möchte einen Kaffee, bitte. | 您好！請給我一杯咖啡。
+- | Sophie | Mit Milch? | 要加牛奶嗎？
+- | Herr Chen | Ja, mit Milch, aber ohne Zucker. | 要，加牛奶，但是不加糖。
+- | Sophie | Möchten Sie auch etwas essen? | 您也想吃點什麼嗎？
+- | Herr Chen | Ja, ein Stück Apfelkuchen, bitte. | 好，請給我一塊蘋果蛋糕。
+- | Sophie | Gern. Das macht sechs Euro fünfzig. | 好的。一共是六歐元五十分。
+- | Herr Chen | Hier, bitte. Danke schön! | 這裡，請收下。謝謝！
+D | 問路
+- | Herr Wu | Entschuldigung, wo ist der Bahnhof? | 不好意思，火車站在哪裡？
+- | Frau Koch | Der Bahnhof? Gehen Sie hier geradeaus und dann links. | 火車站嗎？您從這裡直走，然後左轉。
+- | Herr Wu | Ist das weit? | 很遠嗎？
+- | Frau Koch | Nein, nur fünf Minuten zu Fuß. | 不遠，走路只要五分鐘。
+- | Herr Wu | Gibt es hier auch einen Supermarkt? | 這附近也有超市嗎？
+- | Frau Koch | Ja, der Supermarkt ist neben dem Bahnhof. | 有，超市就在火車站旁邊。
+- | Herr Wu | Vielen Dank! | 非常感謝！
+- | Frau Koch | Bitte, gern. Auf Wiedersehen! | 不客氣。再見！
+D | 約朋友週末見面
+- | Tim | Hallo Lina! Hast du am Samstag Zeit? | 哈囉，莉娜！你星期六有空嗎？
+- | Lina | Am Samstag muss ich arbeiten. Aber am Sonntag habe ich frei. | 星期六我必須工作。不過星期天我休假。
+- | Tim | Gut! Möchtest du ins Kino gehen? | 太好了！你想去看電影嗎？
+- | Lina | Ja, gern. Wann beginnt der Film? | 好啊。電影幾點開始？
+- | Tim | Um sieben Uhr abends. | 晚上七點。
+- | Lina | Super. Wo treffen wir uns? | 太棒了。我們在哪裡碰面？
+- | Tim | Vor dem Kino, um halb sieben. | 在電影院前面，六點半。
+- | Lina | Okay, bis Sonntag! | 好，星期天見！

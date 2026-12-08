@@ -1,0 +1,245 @@
+// 印尼文 A2：購物、交通、旅行、日常作息
+# VOCAB
+// 購物
+berbelanja | - | 動 | 購物、買東西（字根 belanja） | Kami [berbelanja] di pasar pada hari Minggu. | 我們星期天在市場買東西。 | 購物
+membeli | - | 動 | 買（字根 beli） | Saya mau [membeli] tiket kereta. | 我想買火車票。 | 購物
+menjual | - | 動 | 賣（字根 jual） | Toko itu [menjual] buah dan sayur. | 那家店賣水果和蔬菜。 | 購物
+harga | - | 名 | 價錢 | [Harga] baju ini berapa? | 這件衣服多少錢？ | 購物
+mahal | - | 形 | 貴 | Tas ini terlalu [mahal]. | 這個包包太貴了。 | 購物
+murah | - | 形 | 便宜 | Sayur di pasar lebih [murah]. | 市場的菜比較便宜。 | 購物
+membayar | - | 動 | 付錢（字根 bayar） | Saya [membayar] dengan uang tunai. | 我用現金付款。 | 購物
+kembalian | - | 名 | 找的零錢 | Ini [kembalian] Anda, lima ribu rupiah. | 這是找您的五千印尼盾。 | 購物
+diskon | - | 名 | 折扣 | Hari ini ada [diskon] dua puluh persen. | 今天打八折。 | 購物
+menawar | - | 動 | 殺價、討價還價（字根 tawar） | Di pasar kita boleh [menawar]. | 在市場可以殺價。 | 購物
+ukuran | - | 名 | 尺寸、大小 | Ada [ukuran] yang lebih besar? | 有大一點的尺寸嗎？ | 購物
+mencoba | c 像不送氣的ㄐ | 動 | 試、嘗試（字根 coba） | Boleh saya [mencoba] sepatu ini? | 我可以試穿這雙鞋嗎？ | 購物
+// 衣物顏色
+baju | - | 名 | 衣服、上衣 | [Baju] ini terlalu kecil untuk saya. | 這件衣服對我來說太小了。 | 衣物顏色
+celana | c 像不送氣的ㄐ | 名 | 褲子 | Saya mencari [celana] panjang. | 我在找長褲。 | 衣物顏色
+sepatu | - | 名 | 鞋子 | [Sepatu] ini ukuran berapa? | 這雙鞋是幾號？ | 衣物顏色
+memakai | - | 動 | 穿、戴、使用（字根 pakai） | Dia [memakai] baju merah hari ini. | 他今天穿紅色的衣服。 | 衣物顏色
+warna | - | 名 | 顏色 | Saya suka [warna] tas ini. | 我喜歡這個包包的顏色。 | 衣物顏色
+merah | mérah | 形 | 紅色 | Mobil [merah] itu punya kakak saya. | 那輛紅色的車是我哥哥的。 | 衣物顏色
+putih | - | 形 | 白色 | Saya mau membeli sepatu [putih]. | 我想買白色的鞋子。 | 衣物顏色
+hitam | - | 形 | 黑色 | Kucing [hitam] itu tidur di kursi. | 那隻黑貓在椅子上睡覺。 | 衣物顏色
+biru | - | 形 | 藍色 | Langit hari ini [biru] sekali. | 今天的天空非常藍。 | 衣物顏色
+// 交通
+naik | na-ik，兩個音節 | 動 | 搭、騎、上（車） | Saya [naik] bus ke kantor. | 我搭公車去上班。 | 交通
+turun | - | 動 | 下（車）、下降 | Kami [turun] di stasiun berikutnya. | 我們在下一站下車。 | 交通
+bus | 口語常唸成 bis | 名 | 公車、巴士 | [Bus] ke Bandung berangkat pukul delapan. | 往萬隆的巴士八點出發。 | 交通
+kereta | keréta | 名 | 火車（全稱 kereta api） | Kami naik [kereta] ke Yogyakarta. | 我們搭火車去日惹。 | 交通
+mobil | - | 名 | 汽車 | [Mobil] ayah saya sudah lama. | 我爸爸的車已經很舊了。 | 交通
+sepeda | sepéda | 名 | 腳踏車 | Adik pergi ke sekolah naik [sepeda]. | 弟弟騎腳踏車上學。 | 交通
+motor | - | 名 | 機車（全稱 sepeda motor） | Banyak orang Indonesia naik [motor]. | 很多印尼人騎機車。 | 交通
+taksi | - | 名 | 計程車 | Sudah malam, kita naik [taksi] saja. | 已經很晚了，我們搭計程車就好。 | 交通
+pesawat | - | 名 | 飛機 | [Pesawat] kami berangkat pukul sepuluh. | 我們的飛機十點起飛。 | 交通
+stasiun | - | 名 | 車站、火車站 | [Stasiun] kereta tidak jauh dari hotel. | 火車站離飯店不遠。 | 交通
+bandara | - | 名 | 機場 | Kami pergi ke [bandara] naik taksi. | 我們搭計程車去機場。 | 交通
+tiket | tikét | 名 | 票 | [Tiket] pesawat ke Bali mahal. | 去峇里島的機票很貴。 | 交通
+macet | macét；c 像不送氣的ㄐ | 形 | 塞車 | Jalan ke kantor [macet] setiap pagi. | 去公司的路每天早上都塞車。 | 交通
+berhenti | - | 動 | 停、停止（字根 henti） | Bus ini [berhenti] di depan pasar. | 這班公車停在市場前面。 | 交通
+jalan | - | 名 | 路、街 | [Jalan] ini ramai sekali. | 這條路非常熱鬧。 | 交通
+cepat | c 像不送氣的ㄐ | 形 | 快 | Kereta ini [cepat] sekali. | 這班火車非常快。 | 交通
+// 方位
+kanan | - | 名 | 右邊 | Toilet ada di sebelah [kanan]. | 廁所在右手邊。 | 方位
+kiri | - | 名 | 左邊 | Bank ada di sebelah [kiri] hotel. | 銀行在飯店的左邊。 | 方位
+lurus | - | 形 | 直的、直走 | Jalan [lurus] saja sampai lampu merah. | 一直直走到紅綠燈。 | 方位
+belok | bélok；字尾 k 是喉塞音 | 動 | 轉彎 | [Belok] kiri di depan toko itu. | 在那家店前面左轉。 | 方位
+depan | - | 名 | 前面、下一個 | Ada taman di [depan] sekolah. | 學校前面有公園。 | 方位
+belakang | - | 名 | 後面 | Mobil saya ada di [belakang] hotel. | 我的車在飯店後面。 | 方位
+dekat | - | 形 | 近 | Hotel kami [dekat] dengan pantai. | 我們的飯店離海灘很近。 | 方位
+jauh | - | 形 | 遠 | Bandara [jauh] dari kota. | 機場離市區很遠。 | 方位
+atas | - | 名 | 上面 | Buku itu ada di [atas] meja. | 那本書在桌子上。 | 方位
+bawah | - | 名 | 下面 | Kucing tidur di [bawah] kursi. | 貓在椅子下面睡覺。 | 方位
+dalam | - | 名 | 裡面 | Uang saya ada di [dalam] tas. | 我的錢在包包裡。 | 方位
+sebelah | - | 名 | 旁邊、…邊 | Rumah saya di [sebelah] kantor pos. | 我家在郵局旁邊。 | 方位
+// 旅行
+hotel | hotél | 名 | 飯店 | [Hotel] ini dekat dengan stasiun. | 這家飯店離車站很近。 | 旅行
+kamar | - | 名 | 房間 | [Kamar] saya ada di lantai tiga. | 我的房間在三樓。 | 旅行
+toilet | toilét | 名 | 廁所 | Permisi, [toilet] di mana? | 不好意思，請問廁所在哪裡？ | 旅行
+pantai | - | 名 | 海灘 | Kami berjalan-jalan di [pantai] pada sore hari. | 我們傍晚在海灘散步。 | 旅行
+gunung | - | 名 | 山 | Udara di [gunung] dingin. | 山上的空氣很冷。 | 旅行
+pulau | - | 名 | 島 | Bali adalah [pulau] yang indah. | 峇里島是一座美麗的島。 | 旅行
+kota | - | 名 | 城市、市區 | Surabaya adalah [kota] besar. | 泗水是大城市。 | 旅行
+paspor | - | 名 | 護照 | Jangan lupa membawa [paspor]. | 別忘了帶護照。 | 旅行
+liburan | - | 名 | 假期（字根 libur） | [Liburan] kami di Lombok menyenangkan. | 我們在龍目島的假期很愉快。 | 旅行
+memesan | - | 動 | 預訂、點（餐）（字根 pesan） | Saya sudah [memesan] kamar hotel. | 我已經訂了飯店房間。 | 旅行
+menginap | - | 動 | 過夜、住宿（字根 inap） | Kami [menginap] dua malam di Bandung. | 我們在萬隆住兩晚。 | 旅行
+oleh-oleh | oléh-oléh | 名 | 伴手禮 | Saya membeli [oleh-oleh] untuk keluarga. | 我買了伴手禮給家人。 | 旅行
+tempat | - | 名 | 地方 | Ini [tempat] yang bagus untuk berfoto. | 這是拍照的好地方。 | 旅行
+indah | - | 形 | 美麗（風景） | Pantai di pulau ini [indah] sekali. | 這座島的海灘非常美。 | 旅行
+// 日常作息
+mandi | - | 動 | 洗澡 | Saya [mandi] dua kali sehari. | 我一天洗兩次澡。 | 日常作息
+sarapan | - | 動 | 吃早餐、早餐 | Saya [sarapan] pukul setengah tujuh. | 我六點半吃早餐。 | 日常作息
+berangkat | - | 動 | 出發（字根 angkat） | Saya [berangkat] ke kantor pukul tujuh. | 我七點出發去公司。 | 日常作息
+memasak | 字尾 k 是喉塞音 | 動 | 煮、做菜（字根 masak） | Ibu sedang [memasak] di dapur. | 媽媽正在廚房做菜。 | 日常作息
+beristirahat | - | 動 | 休息（字根 istirahat） | Setelah makan siang, kami [beristirahat] sebentar. | 吃完午餐後，我們休息一下。 | 日常作息
+menonton | - | 動 | 看（電視、電影、表演）（字根 tonton） | Kami [menonton] film di bioskop. | 我們在電影院看電影。 | 日常作息
+berolahraga | - | 動 | 運動（字根 olahraga） | Ayah [berolahraga] setiap pagi. | 爸爸每天早上運動。 | 日常作息
+bertemu | - | 動 | 見面、遇到（字根 temu） | Besok saya [bertemu] dengan teman lama. | 明天我要和老朋友見面。 | 日常作息
+menunggu | ngg 的 g 要唸出來 | 動 | 等（字根 tunggu） | Saya [menunggu] Anda di depan hotel. | 我在飯店前面等您。 | 日常作息
+mulai | - | 動 | 開始 | Film [mulai] pukul tujuh malam. | 電影晚上七點開始。 | 日常作息
+selesai | - | 動 | 結束、完成 | Kelas [selesai] pukul empat sore. | 課在下午四點結束。 | 日常作息
+terlambat | - | 形 | 遲到、太晚 | Maaf, saya [terlambat]. | 對不起，我遲到了。 | 日常作息
+biasanya | - | 副 | 通常 | [Biasanya] saya tidur pukul sebelas. | 我通常十一點睡覺。 | 日常作息
+sering | - | 副 | 常常 | Saya [sering] makan di warung itu. | 我常常在那家小吃店吃飯。 | 日常作息
+selalu | - | 副 | 總是 | Dia [selalu] datang tepat waktu. | 他總是準時到。 | 日常作息
+jam | - | 名 | 小時、鐘錶 | Perjalanan ke Bandung tiga [jam]. | 到萬隆的車程是三小時。 | 日常作息
+// 天氣
+cuaca | 兩個 c 都像不送氣的ㄐ | 名 | 天氣 | [Cuaca] hari ini bagus. | 今天天氣很好。 | 天氣
+hujan | - | 名 | 雨、下雨 | Sore ini [hujan] deras. | 今天下午下大雨。 | 天氣
+panas | - | 形 | 熱、燙 | Jakarta [panas] sepanjang tahun. | 雅加達一整年都很熱。 | 天氣
+dingin | - | 形 | 冷、冰 | Malam ini [dingin], pakai jaket, ya. | 今晚很冷，要穿外套喔。 | 天氣
+angin | - | 名 | 風 | [Angin] di pantai kencang sekali. | 海邊的風非常大。 | 天氣
+musim | - | 名 | 季節 | Indonesia punya dua [musim]. | 印尼有兩個季節。 | 天氣
+cerah | c 像不送氣的ㄐ | 形 | 晴朗 | Besok cuaca [cerah]. | 明天天氣晴朗。 | 天氣
+payung | - | 名 | 雨傘 | Saya lupa membawa [payung]. | 我忘了帶傘。 | 天氣
+// 飲食
+telur | - | 名 | 蛋 | Saya makan dua [telur] untuk sarapan. | 我早餐吃兩顆蛋。 | 飲食
+susu | - | 名 | 牛奶 | Adik minum [susu] setiap malam. | 妹妹每天晚上喝牛奶。 | 飲食
+gula | - | 名 | 糖 | Saya minum kopi tanpa [gula]. | 我喝咖啡不加糖。 | 飲食
+manis | - | 形 | 甜 | Teh ini terlalu [manis]. | 這杯茶太甜了。 | 飲食
+pedas | - | 形 | 辣 | Sambal ini [pedas] sekali. | 這個辣椒醬非常辣。 | 飲食
+gelas | - | 名 | 玻璃杯、…杯 | Saya mau satu [gelas] air. | 我要一杯水。 | 飲食
+warung | - | 名 | 小吃店、小雜貨店 | Kami makan siang di [warung] dekat kantor. | 我們在公司附近的小吃店吃午餐。 | 飲食
+kenyang | ny 像「ㄋㄧ」黏在一起 | 形 | 飽 | Terima kasih, saya sudah [kenyang]. | 謝謝，我已經吃飽了。 | 飲食
+// 日期
+Senin | - | 名 | 星期一 | Hari [Senin] saya mulai bekerja. | 我星期一開始上班。 | 日期
+Selasa | - | 名 | 星期二 | Kami ada kelas pada hari [Selasa]. | 我們星期二有課。 | 日期
+Rabu | - | 名 | 星期三 | Hari [Rabu] toko ini tutup. | 這家店星期三休息。 | 日期
+Kamis | - | 名 | 星期四 | Saya pergi ke Jakarta hari [Kamis]. | 我星期四去雅加達。 | 日期
+Jumat | - | 名 | 星期五 | Hari [Jumat] kami pulang lebih cepat. | 星期五我們比較早回家。 | 日期
+Sabtu | - | 名 | 星期六 | Hari [Sabtu] saya tidak bekerja. | 我星期六不上班。 | 日期
+Minggu | 字首大寫；小寫的 minggu 是「星期、週」 | 名 | 星期日 | Hari [Minggu] kami pergi ke pantai. | 星期日我們去海邊。 | 日期
+tanggal | ngg 的 g 要唸出來 | 名 | 日期、…號 | Hari ini [tanggal] berapa? | 今天幾號？ | 日期
+akhir pekan | pékan | 名 | 週末 | Pada [akhir pekan] saya suka berjalan-jalan. | 週末我喜歡出去走走。 | 日期
+lalu | - | 形 | 上一個、過去的 | Minggu [lalu] saya pergi ke Bali. | 上星期我去了峇里島。 | 日期
+// 時態
+sudah | - | 副 | 已經 | Saya [sudah] makan. | 我已經吃了。 | 時態
+belum | - | 副 | 還沒 | Dia [belum] datang. | 他還沒來。 | 時態
+sedang | - | 副 | 正在 | Adik [sedang] belajar di kamar. | 弟弟正在房間裡讀書。 | 時態
+akan | - | 副 | 將、會 | Besok kami [akan] berangkat pagi-pagi. | 明天我們會一大早出發。 | 時態
+pernah | - | 副 | 曾經 | Saya [pernah] tinggal di Surabaya. | 我曾經住過泗水。 | 時態
+masih | - | 副 | 還、仍然 | Ayah [masih] bekerja di kantor. | 爸爸還在公司工作。 | 時態
+// 常用詞
+harus | - | 副 | 必須 | Anda [harus] membawa paspor. | 您必須帶護照。 | 常用詞
+boleh | boléh | 副 | 可以（許可） | [Boleh] saya duduk di sini? | 我可以坐這裡嗎？ | 常用詞
+bisa | - | 副 | 會、能 | Saya [bisa] berbicara bahasa Indonesia. | 我會說印尼文。 | 常用詞
+karena | - | 連 | 因為 | Saya tidak pergi [karena] hujan. | 因為下雨，我沒有去。 | 常用詞
+tetapi | - | 連 | 但是（口語 tapi） | Hotel itu bagus, [tetapi] mahal. | 那家飯店很好，但是很貴。 | 常用詞
+jadi | - | 連 | 所以 | Saya lapar, [jadi] saya mau makan sekarang. | 我餓了，所以我想現在吃飯。 | 常用詞
+jangan | - | 副 | 不要、別 | [Jangan] terlambat, ya! | 別遲到喔！ | 常用詞
+yang | - | 連 | …的（連接修飾語） | Saya mau tas [yang] merah itu. | 我要那個紅色的包包。 | 常用詞
+lebih | - | 副 | 更、比較 | Kereta [lebih] cepat daripada bus. | 火車比公車快。 | 常用詞
+paling | - | 副 | 最 | Ini warung [paling] enak di kota ini. | 這是這個城市最好吃的小吃店。 | 常用詞
+bersama | - | 介 | 一起、和…一起 | Saya makan malam [bersama] keluarga. | 我和家人一起吃晚餐。 | 常用詞
+untuk | - | 介 | 給、為了 | Oleh-oleh ini [untuk] Anda. | 這個伴手禮是給您的。 | 常用詞
+setelah | - | 連 | 在…之後 | [Setelah] mandi, saya sarapan. | 洗完澡後，我吃早餐。 | 常用詞
+sebelum | - | 連 | 在…之前 | Saya membaca buku [sebelum] tidur. | 我睡前看書。 | 常用詞
+sangat | - | 副 | 很、非常（放在形容詞前面） | Kota ini [sangat] ramai. | 這個城市非常熱鬧。 | 常用詞
+bagaimana | - | 代 | 怎麼樣、如何 | [Bagaimana] cuaca di sana? | 那裡的天氣怎麼樣？ | 常用詞
+silakan | - | 動 | 請（請對方自便） | [Silakan] duduk, Bu. | 女士，請坐。 | 常用詞
+tolong | - | 動 | 請（幫忙） | [Tolong] buka pintu itu. | 請幫忙把那扇門打開。 | 常用詞
+lupa | - | 動 | 忘記 | Maaf, saya [lupa] nama Anda. | 抱歉，我忘了您的名字。 | 常用詞
+
+# GRAMMAR
+G | sudah 和 belum：已經、還沒 | 印尼文動詞沒有時態變化，用副詞表示。sudah（已經）表示動作完成，放在動詞前面；belum（還沒）表示還沒發生，但預期會發生。回答「Sudah …?」的問句時，肯定說 Sudah，否定說 Belum，不說 Tidak。口語裡 sudah 常說成 udah。 | Saya sudah makan. | 我已經吃了。
+Q | Kamu sudah mandi? — ___, saya baru bangun. | Tidak sudah | Bukan | Belum | Jangan | C | 回答 sudah 的問句，否定用 Belum（還沒）。bukan 否定名詞，jangan 是「不要」。
+Q | Kami ___ membeli tiket, jadi sekarang kami bisa masuk. | belum | sudah | bukan | jangan | B | 「所以現在可以進去」表示票已經買好了，用 sudah。用 belum 的話前後意思矛盾。
+G | sedang 和 akan：正在、將要 | 「sedang＋動詞」表示動作正在進行，口語常說 lagi；「akan＋動詞」表示未來會發生的事。句子裡已經有 besok、nanti 等時間詞時，akan 可以省略。這些詞都放在動詞前面，動詞本身不變。 | Ibu sedang memasak di dapur. | 媽媽正在廚房做菜。
+Q | Jangan berisik, adik ___ tidur.（不要吵，弟弟正在睡覺。） | sedang | akan | pernah | belum | A | 正在進行的動作用 sedang。akan 是將要，pernah 是曾經，belum 是還沒。
+Q | Minggu depan kami ___ pergi ke Lombok. | sedang | kemarin | pernah | akan | D | minggu depan（下星期）是未來，用 akan。sedang 表示現在進行，pernah 表示過去的經驗，kemarin 是「昨天」。
+G | pernah：曾經做過 | 「pernah＋動詞」表示有過某種經驗。否定有兩種：belum pernah 是「還不曾」（以後可能會），tidak pernah 是「從來不」。問經驗可以說 Apakah Anda pernah …? 或 Sudah pernah …? | Saya pernah pergi ke Bali. | 我去過峇里島。
+Q | 「我還沒去過印尼。」Saya ___ pergi ke Indonesia. | bukan pernah | belum pernah | pernah belum | sedang pernah | B | 「還不曾」是 belum pernah，belum 要放在 pernah 前面。bukan 不能否定 pernah。
+Q | Ayah saya tidak suka kopi, jadi dia ___ minum kopi. | tidak pernah | sudah pernah | sedang | pernah | A | 不喜歡咖啡，所以「從來不喝」，用 tidak pernah。其他選項都表示他喝或喝過，和前半句矛盾。
+G | 字首 ber-：不及物動詞 | ber- 接在字根前面，多半構成不接受詞的動詞：berjalan（走路）、bermain（玩）、berbicara（說話）。接在名詞前表示「有、穿戴、使用」：bersepeda（騎腳踏車）、berkeluarga（有家室）。字根以 r 開頭，或第一個音節以 er 結尾時，只加 be-：berenang（游泳）、bekerja（工作）；ajar 是例外，變成 belajar。 | Anak-anak bermain di taman. | 孩子們在公園玩。
+Q | 字根 kerja（工作）加上 ber- 的正確形式是哪一個？ | berkerja | belkerja | bekerja | mengerja | C | kerja 的第一個音節是 ker，以 er 結尾，所以 ber- 少一個 r，變成 bekerja。
+Q | Setiap pagi ayah ___ di taman.（字根 olahraga） | beolahraga | belolahraga | mengolahraga | berolahraga | D | olahraga 以母音開頭，直接加 ber-：berolahraga（運動）。只有 r 開頭或第一音節以 er 結尾的字根才用 be-。
+G | 字首 me-（一）：me-、mem-、men-、meng- | 字首 me- 構成主動動詞，形式依字根的第一個音改變：l、m、n、r、w、y 前面用 me-（melihat、memasak）；b、f、v 前面用 mem-（membeli）；d、c、j 前面用 men-（mendengar、mencuci）；母音和 g、h 前面用 meng-（mengambil、menghitung）。這些字根的第一個音都保留不變。 | Saya membeli buah di pasar. | 我在市場買水果。
+Q | 字根 cari（找）加上 me-： | mecari | memcari | mencari | mengcari | C | 字根以 c 開頭，字首用 men-：mencari。
+Q | 字根 ambil（拿）加上 me-： | mengambil | meambil | memambil | menambil | A | 字根以母音開頭，字首用 meng-：mengambil。
+G | 字首 me-（二）：p、t、k、s 開頭的字根 | 字根以 p、t、k、s 開頭時，這個音會脫落，換成對應的鼻音：p 變 mem-（pakai → memakai）、t 變 men-（tulis → menulis）、k 變 meng-（kirim → mengirim）、s 變 meny-（sewa → menyewa）。只有一個音節的字根用 menge-：cat → mengecat（油漆）。查字典時要先還原成字根。 | Dia menulis surat untuk ibunya. | 他寫信給他媽媽。
+Q | 字根 tunggu（等）加上 me-： | mentunggu | menunggu | memunggu | mengunggu | B | t 開頭的字根，t 脫落並換成 n：menunggu。
+Q | 「menyapu」（掃地）的字根是哪一個？ | nyapu | yapu | sapu | capu | C | meny- 來自 s 開頭的字根：sapu → menyapu。
+Q | 字根 pesan（預訂）加上 me-： | memesan | mempesan | menesan | mengpesan | A | p 開頭的字根，p 脫落並換成 m：memesan。
+G | 比較：lebih … daripada、paling | 比較級是「lebih＋形容詞＋daripada＋比較對象」：A lebih besar daripada B（A 比 B 大）。最高級用「paling＋形容詞」：paling besar（最大）。注意語序和中文「A 比 B 大」不同，形容詞要放在比較對象前面。 | Kereta lebih cepat daripada bus. | 火車比公車快。
+Q | Tas ini ___ mahal daripada tas itu. | paling | lebih | sangat | sekali | B | 後面有 daripada（比），要用比較級 lebih。paling 是「最」，sangat 和 sekali 只表示程度，不能和 daripada 搭配。
+Q | Dari tiga hotel ini, Hotel Mawar yang ___ murah.（這三家飯店裡，玫瑰飯店最便宜。） | lebih | daripada | sama | paling | D | 在三個以上之中「最…」用 paling。lebih 是比較級，daripada 是「比」，sama 是「一樣」。
+G | yang：連接修飾語 | yang 把後面的形容詞、動詞或子句連到前面的名詞，相當於中文的「…的」，但修飾語放在名詞後面：orang yang tinggal di sana（住在那裡的人）。也可以用來指定「…的那個」：yang merah（紅色的那個）。問「哪一個」說 yang mana。 | Orang yang duduk di sana guru saya. | 坐在那裡的人是我的老師。
+Q | 「我昨天買的書」怎麼說？ | buku yang saya beli kemarin | yang saya beli kemarin buku | saya beli kemarin yang buku | buku saya yang beli kemarin | A | 順序是「名詞＋yang＋修飾的子句」：buku yang saya beli kemarin。修飾語不能放在名詞前面。
+Q | Saya mau baju ___ biru itu.（我要那件藍色的衣服。） | apa | di | yang | dan | C | 用 yang 把 biru 連到 baju，指定「藍色的那件」。apa 是「什麼」，di 是「在」，dan 是「和」。
+G | 介系詞 di、ke、dari 和方位詞 | di 表示「在」（位置不動），ke 表示「去、往」（移動的方向），dari 表示「從」（起點）。可以和方位詞組合：di atas（在上面）、ke dalam（往裡面）、dari belakang（從後面）。介系詞 di 要和後面的字分開寫（di rumah），不要和連寫的被動字首 di- 混淆。 | Saya berangkat dari rumah ke kantor pukul tujuh. | 我七點從家裡出發去公司。
+Q | Kami naik kereta dari Jakarta ___ Bandung. | di | dari | yang | ke | D | 從雅加達「到」萬隆，表示移動的方向用 ke。di 表示位置，dari 是起點（前面已經用過）。
+Q | Kunci mobil ada ___ atas meja. | ke | dari | di | untuk | C | ada（在）表示位置，用 di：di atas meja（在桌子上）。ke 是方向，dari 是起點。
+G | harus、boleh、bisa：必須、可以、會 | 這三個詞都放在動詞前面：harus（必須）、boleh（可以，表示許可）、bisa（會、能，表示能力或可能）。否定時加 tidak：tidak harus（不必）、tidak boleh（不可以）、tidak bisa（不會、不能）。請求許可常說 Boleh saya …? | Anda harus membawa paspor. | 您必須帶護照。
+Q | Di museum ini kita tidak ___ memotret.（這間博物館規定不可以拍照。） | boleh | sudah | harus | pernah | A | 「不被允許」用 tidak boleh。tidak harus 是「不必」，sudah 和 pernah 表示完成和經驗。
+Q | Saya tidak ___ berenang, jadi saya tidak mau pergi ke kolam renang.（我不會游泳，所以不想去游泳池。） | harus | boleh | mau | bisa | D | 表示能力「會不會」用 bisa。harus 是必須，boleh 是許可，mau 是想要。
+G | 連接詞：karena、tetapi、jadi | karena（因為）引導原因，tetapi（但是，口語說 tapi）表示轉折，jadi（所以）引導結果。印尼文不像中文成對地說「因為…所以…」，用了 karena 就不要再加 jadi。tetapi 和 jadi 前面通常加逗號。 | Saya tidak pergi karena hujan. | 我因為下雨沒有去。
+Q | Saya terlambat ___ jalan macet. | jadi | tetapi | karena | atau | C | 塞車是遲到的原因，用 karena（因為）。jadi 後面接的是結果，不是原因。
+Q | Saya lapar, ___ saya belum mau makan. | karena | tetapi | jadi | yang | B | 「餓了」和「還不想吃」是轉折關係，用 tetapi（但是）。
+Q | Hari ini hujan deras, ___ kami tidak pergi ke pantai. | jadi | karena | tetapi | atau | A | 下大雨是原因，不去海邊是結果，用 jadi（所以）。
+G | 祈使句：動詞、-lah、tolong、silakan | 請別人做事時直接用動詞，me- 動詞通常去掉字首：Baca ini!、Duduk! 加上 -lah 語氣比較柔和：Duduklah。禮貌的說法有兩種：tolong 用在請對方幫忙，silakan 用在請對方自便。邀人一起做用 ayo 或 mari。 | Tolong buka pintu itu. | 請幫忙把那扇門打開。
+Q | 你請客人坐下，最得體的是哪一句？ | Silakan duduk. | Tolong duduk saya. | Jangan duduk. | Duduk kamu harus. | A | 請對方自便用 silakan。B 和 D 不合文法，C 是「不要坐」。
+Q | 你想請路人幫你們拍照：___ foto kami, Pak. | Silakan | Tolong | Jangan | Sudah | B | 請別人幫忙用 tolong。silakan 是請對方做對他自己方便的事，jangan 是「不要」。
+G | jangan：不要、別 | 否定的祈使句用「jangan＋動詞」，意思是「不要、別」。禁止別人做事不能用 tidak 或 bukan。加上 -lah 或在句尾加 ya 語氣比較緩和：Janganlah …、Jangan lupa, ya. | Jangan lupa membawa payung. | 別忘了帶傘。
+Q | ___ makan di dalam kelas!（不要在教室裡吃東西！） | Tidak | Bukan | Belum | Jangan | D | 禁止、勸阻用 jangan。tidak 和 bukan 只是否定敘述，belum 是「還沒」。
+Q | 「別遲到。」是哪一句？ | Tidak terlambat. | Bukan terlambat. | Jangan terlambat. | Belum terlambat. | C | 叫別人不要做某事用 jangan。A 是「沒有遲到」，D 是「還沒遲到」。
+G | 時間子句：sebelum、setelah、waktu | sebelum（在…之前）、setelah 或 sesudah（在…之後）、waktu 或 ketika（當…的時候）後面可以接名詞、動詞或子句。這個部分可以放在句首或句尾；放在句首時後面加逗號。 | Setelah makan malam, saya menonton televisi. | 吃完晚餐後，我看電視。
+Q | Cuci tangan ___ makan.（吃飯前要洗手。） | setelah | karena | waktu | sebelum | D | 「在…之前」用 sebelum。setelah 是「之後」，waktu 是「…的時候」，karena 是「因為」。
+Q | ___ selesai bekerja, dia langsung pulang ke rumah.（下班以後，他直接回家。） | Sebelum | Setelah | Jangan | Tetapi | B | 「在…之後」用 setelah。sebelum 是「之前」，jangan 和 tetapi 不能引導時間子句。
+
+# READING
+R | Pergi ke pasar | Hari Minggu pagi saya pergi ke pasar bersama ibu. Kami naik motor karena pasar itu tidak jauh dari rumah. Di pasar, ibu membeli sayur, ikan, dan mangga. Harga mangga lima belas ribu rupiah per kilo, tetapi ibu menawar dan penjual memberi harga dua belas ribu. Saya membeli baju biru untuk adik. Bajunya murah dan bagus. Setelah berbelanja, kami makan bakso di warung dekat pasar. Kami pulang pukul sepuluh. | 星期天早上我和媽媽去市場。因為市場離家不遠，我們騎機車去。在市場，媽媽買了蔬菜、魚和芒果。芒果一公斤一萬五千印尼盾，但是媽媽殺價，老闆就算一萬二。我買了一件藍色的衣服給弟弟。那件衣服便宜又好看。買完東西後，我們在市場附近的小吃店吃貢丸湯。我們十點回家。
+Q | Mereka pergi ke pasar naik apa? | Naik bus | Naik motor | Naik taksi | Naik sepeda | B | 短文說 Kami naik motor（我們騎機車）。
+Q | Berapa harga mangga setelah ibu menawar? | Sepuluh ribu rupiah | Lima belas ribu rupiah | Dua belas ribu rupiah | Dua puluh ribu rupiah | C | 原價是 lima belas ribu，殺價後老闆給 dua belas ribu（一萬二）。
+Q | Apa yang mereka lakukan setelah berbelanja? | Makan bakso di warung | Membeli sepatu | Pergi ke sekolah | Memasak di rumah | A | 短文說 Setelah berbelanja, kami makan bakso di warung dekat pasar。
+R | Liburan di Yogyakarta | Bulan lalu saya berlibur ke Yogyakarta selama tiga hari. Saya naik kereta dari Jakarta. Perjalanannya kira-kira tujuh jam. Saya menginap di hotel kecil yang dekat dengan stasiun. Pada hari pertama saya berjalan-jalan di Jalan Malioboro dan membeli oleh-oleh. Hari kedua saya pergi ke Candi Borobudur. Candi itu besar dan indah sekali, tetapi cuacanya panas. Hari ketiga hujan, jadi saya hanya minum kopi di kafe. Saya ingin pergi ke sana lagi. | 上個月我去日惹度假三天。我從雅加達搭火車去，車程大約七小時。我住在離車站很近的一家小飯店。第一天我在馬里奧波羅街逛街、買伴手禮。第二天我去了婆羅浮屠。那座古蹟又大又美，但是天氣很熱。第三天下雨，所以我只在咖啡店喝咖啡。我還想再去那裡。
+Q | Berapa lama perjalanan kereta dari Jakarta ke Yogyakarta? | Kira-kira tiga jam | Kira-kira lima jam | Kira-kira tujuh jam | Kira-kira sepuluh jam | C | 短文說 Perjalanannya kira-kira tujuh jam（車程大約七小時）。
+Q | Di mana dia menginap? | Di rumah teman | Di hotel dekat stasiun | Di hotel dekat candi | Di Jalan Malioboro | B | 短文說他住在 hotel kecil yang dekat dengan stasiun（離車站很近的小飯店）。
+Q | Mengapa dia hanya minum kopi di kafe pada hari ketiga? | Karena dia sakit | Karena cuaca panas | Karena kafenya murah | Karena hujan | D | 短文說 Hari ketiga hujan, jadi saya hanya minum kopi di kafe（第三天下雨，所以只喝咖啡）。
+R | Hari kerja Agus | Nama saya Agus. Saya bekerja di sebuah bank di Surabaya. Setiap hari saya bangun pukul lima pagi. Setelah mandi dan sarapan, saya berangkat ke kantor pukul setengah tujuh. Biasanya saya naik bus, tetapi kalau hujan saya naik taksi. Saya bekerja dari pukul delapan sampai pukul lima sore. Jalan sering macet, jadi saya baru sampai di rumah pukul tujuh malam. Sesudah makan malam, saya menonton televisi atau membaca buku. Saya tidur pukul sebelas. | 我叫阿古斯。我在泗水的一家銀行上班。我每天早上五點起床。洗澡、吃早餐之後，我六點半出發去公司。我通常搭公車，但是下雨的話就搭計程車。我從八點工作到下午五點。路上常常塞車，所以我晚上七點才到家。吃完晚餐後，我看電視或看書。我十一點睡覺。
+Q | Pukul berapa Agus berangkat ke kantor? | Pukul lima pagi | Pukul setengah tujuh | Pukul tujuh | Pukul delapan | B | 短文說 saya berangkat ke kantor pukul setengah tujuh（六點半出發）。五點是起床時間，八點是開始工作的時間。
+Q | Kalau hujan, Agus naik apa ke kantor? | Bus | Motor | Kereta | Taksi | D | 短文說 kalau hujan saya naik taksi（下雨的話我搭計程車）。平常才搭公車。
+Q | Mengapa Agus baru sampai di rumah pukul tujuh malam? | Karena jalan sering macet | Karena dia makan malam di restoran | Karena dia bekerja sampai pukul tujuh | Karena dia berolahraga dulu | A | 短文說 Jalan sering macet, jadi saya baru sampai di rumah pukul tujuh malam。他五點就下班了。
+
+# DIALOG
+D | 在服飾店買衣服
+- | Penjual | Selamat sore. Ada yang bisa saya bantu? | 午安。有什麼需要幫忙的嗎？
+- | Lina | Saya mencari baju untuk ayah saya. | 我想找一件衣服給我爸爸。
+- | Penjual | Ukurannya apa, Bu? | 請問要什麼尺寸？
+- | Lina | Ukuran L. Ada warna biru? | L 號。有藍色的嗎？
+- | Penjual | Ada. Ini yang biru, dan ini yang putih. | 有。這件是藍色的，這件是白色的。
+- | Lina | Yang biru bagus. Berapa harganya? | 藍色的很好看。多少錢？
+- | Penjual | Dua ratus ribu rupiah. | 二十萬印尼盾。
+- | Lina | Wah, mahal. Boleh kurang? | 哇，好貴。可以算便宜一點嗎？
+- | Penjual | Boleh. Seratus delapan puluh ribu saja. | 可以。算您十八萬就好。
+- | Lina | Baik, saya ambil yang ini. | 好，我買這件。
+D | 問路：火車站怎麼走
+- | Wei | Permisi, Pak. Stasiun kereta ada di mana? | 先生，不好意思。請問火車站在哪裡？
+- | Pak Hadi | Tidak jauh dari sini. Jalan lurus saja sampai lampu merah. | 離這裡不遠。一直直走到紅綠燈。
+- | Wei | Setelah itu belok kanan atau kiri? | 然後右轉還是左轉？
+- | Pak Hadi | Belok kiri. Stasiun ada di sebelah kanan, di depan bank. | 左轉。車站在右手邊，銀行對面。
+- | Wei | Bisa jalan kaki ke sana? | 可以走路過去嗎？
+- | Pak Hadi | Bisa. Kira-kira sepuluh menit. | 可以。大約十分鐘。
+- | Wei | Baik. Terima kasih banyak, Pak. | 好的。非常謝謝您。
+- | Pak Hadi | Sama-sama. Hati-hati di jalan! | 不客氣。路上小心！
+D | 在車站買火車票
+- | Petugas | Selamat pagi. Mau ke mana? | 早安。要去哪裡？
+- | Dewi | Saya mau membeli tiket kereta ke Bandung untuk hari ini. | 我想買今天去萬隆的火車票。
+- | Petugas | Untuk berapa orang? | 幾位？
+- | Dewi | Dua orang. Kereta berangkat pukul berapa? | 兩位。火車幾點開？
+- | Petugas | Ada yang pukul sembilan dan pukul sebelas. | 有九點和十一點的。
+- | Dewi | Yang pukul sembilan saja. Berapa harganya? | 九點的就好。多少錢？
+- | Petugas | Seratus lima puluh ribu rupiah per orang. | 一個人十五萬印尼盾。
+- | Dewi | Boleh membayar dengan kartu? | 可以刷卡嗎？
+- | Petugas | Boleh. Ini tiketnya. Kereta berangkat dari jalur dua. | 可以。這是您的票。火車從第二月台出發。
+- | Dewi | Terima kasih. | 謝謝。
+D | 飯店辦理入住
+- | Resepsionis | Selamat malam. Ada yang bisa saya bantu? | 晚安。有什麼需要幫忙的嗎？
+- | Andi | Selamat malam. Saya sudah memesan kamar atas nama Andi Wijaya. | 晚安。我訂了房間，名字是安迪・維查亞。
+- | Resepsionis | Sebentar, ya. Kamar untuk dua malam, betul? | 請稍等。房間是住兩晚，對嗎？
+- | Andi | Betul. Apakah sudah termasuk sarapan? | 對。有含早餐嗎？
+- | Resepsionis | Sudah. Sarapan mulai pukul enam sampai pukul sepuluh pagi. | 有的。早餐從早上六點供應到十點。
+- | Andi | Baik. Kamar saya di lantai berapa? | 好。我的房間在幾樓？
+- | Resepsionis | Di lantai tiga, nomor 305. Ini kuncinya. | 在三樓，305 號房。這是鑰匙。
+- | Andi | Terima kasih. | 謝謝。

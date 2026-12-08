@@ -13,6 +13,11 @@
      S.snapshot(邊長)         → 縮圖 dataURL（形象頁存縮圖用）
      S.onstate = fn({ state:'loading'|'ready'|'error', message, kind, expressions })
      S.onmove  = fn({ x, y, scale })     使用者在畫面上拖曳、兩指縮放、滾輪之後（edit 開著才會動）
+     S.ontap   = fn({ area, did })       點了她一下（area：'head'／'body'／模型的點擊區名字）
+     S.info    → { expressions, motions:{組:數量}, hitAreas, parts:[{id,name,depth,n}], params:[{id,name,min,max,def}] }（Live2D）
+     S.expression(名字)／S.motion(組, 第幾個)／S.flashPart(部件 id)
+     綁定設定（cfg）另外認得：tone{hue,sat,bri}、parts{部件id:{c:'#rrggbb',k:0~1,m:'tint'|'paint'}}、hide{部件id:1}、
+       params{參數id:值}、baseExp、touch{head|body|點擊區:'m:組#i'|'e:表情'|'f:情緒'|'none'}、follow、lock
      S.destroy()
    ── 效能 ──
    畫素比最多 1.5（手機）／2（電腦）；手機 30 fps、電腦 60 fps；分頁看不到就整個停（不畫、不算）；
@@ -154,13 +159,21 @@
     g0 = { cx: cx, cy: cy, d: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0, x: c.x || 0, y: c.y || 0, s: c.scale || 1 };
   }
   function moved() { clearTimeout(moveT); moveT = setTimeout(function () { if (typeof api.onmove === 'function') try { api.onmove({ x: S.cfg.x, y: S.cfg.y, scale: S.cfg.scale }); } catch (e) { /* 略過 */ } }, 220); }
+  // 點一下（沒拖）＝摸她；固定位置（cfg.lock）時拖曳改成讓她的視線跟著手指；滑鼠移過去她也會看過來
+  var tapD = null, hoverT = 0;
   stageEl.addEventListener('pointerdown', function (e) {
-    if (!S.edit || !S.cfg) return;
+    tapD = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), n: Object.keys(ptr).length };
+    if (!S.cfg) return;
+    if (S.cfg.lock || !S.edit) { if (S.r && S.r.lookAt && S.cfg.follow !== false) S.r.lookAt(e.clientX, e.clientY); return; }
     ptr[e.pointerId] = { x: e.clientX, y: e.clientY };
     try { stageEl.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
     startGesture();
   });
   stageEl.addEventListener('pointermove', function (e) {
+    if (S.r && S.r.lookAt && S.cfg && S.cfg.follow !== false && S.state === 'ready') {
+      var follow = (S.cfg.lock || !S.edit) ? (e.buttons || e.pointerType === 'mouse') : (e.pointerType === 'mouse' && !e.buttons);
+      if (follow) { clearTimeout(hoverT); hoverT = setTimeout(function () { S.r.lookAt(e.clientX, e.clientY); }, 0); }
+    }
     if (!ptr[e.pointerId] || !g0) return;
     ptr[e.pointerId] = { x: e.clientX, y: e.clientY };
     var p = pts(), z = size(), cx = 0, cy = 0;
@@ -172,7 +185,17 @@
     if (S.r) S.r.layout();
     moved();
   });
-  function up(e) { if (!ptr[e.pointerId]) return; delete ptr[e.pointerId]; startGesture(); }
+  function up(e) {
+    var d = tapD; tapD = null;
+    if (d && d.id === e.pointerId && !d.n && e.type === 'pointerup' && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 9 && performance.now() - d.t < 450 && S.state === 'ready') touch(e.clientX, e.clientY);
+    if (!ptr[e.pointerId]) return; delete ptr[e.pointerId]; startGesture();
+  }
+  function touch(x, y) {
+    var r = null;
+    if (S.r && S.r.tap) r = S.r.tap(x, y);
+    else if (S.r) { r = { area: 'body', did: 'emotion' }; api.emotion('happy', { hold: 2400 }); }
+    if (r && typeof api.ontap === 'function') try { api.ontap(r); } catch (e) { /* 略過 */ }
+  }
   stageEl.addEventListener('pointerup', up); stageEl.addEventListener('pointercancel', up);
   stageEl.addEventListener('wheel', function (e) {
     if (!S.edit || !S.cfg) return;
@@ -241,10 +264,131 @@
         } catch (e) { /* 沒有動作也能活 */ }
         var exps = ((st.FileReferences && st.FileReferences.Expressions) || []).map(function (x) { return x.Name; });
         var curExp = '';
+        // ── 模型資訊：部件（含子部件的所有圖層）、參數、動作、點擊區；名字從 cdi3 顯示設定拿 ──
+        var cdi = null;
+        try {
+          var dpath = dat.settings.FileReferences && dat.settings.FileReferences.DisplayInfo, df = dpath && dat.files.filter(function (f) { return f.p === dpath; })[0];
+          if (df) cdi = JSON.parse(new TextDecoder('utf-8').decode(df.b).replace(/^\uFEFF/, ''));
+        } catch (e) { cdi = null; }
+        var nameMap = function (k) { var o = {}; ((cdi && cdi[k]) || []).forEach(function (x) { if (x && x.Id) o[x.Id] = String(x.Name || '').slice(0, 40); }); return o; };
+        var partName = nameMap('Parts'), paramName = nameMap('Parameters');
+        var raw = core.getModel(), PT = raw.parts, DR = raw.drawables, PR = raw.parameters, NP = PT.count, i;
+        var PAR = PT.parentIndices || new Int32Array(NP).fill(-1), kids = [], own = [], subD = {}, partIdx = {};
+        for (i = 0; i < NP; i++) { kids.push([]); own.push([]); partIdx[PT.ids[i]] = i; }
+        for (i = 0; i < NP; i++) if (PAR[i] >= 0 && PAR[i] < NP) kids[PAR[i]].push(i);
+        for (i = 0; i < DR.count; i++) { var pp = DR.parentPartIndices ? DR.parentPartIndices[i] : -1; if (pp >= 0 && pp < NP) own[pp].push(i); }
+        function drawsOf(p) { if (subD[p]) return subD[p]; var out = own[p].slice(); kids[p].forEach(function (k) { out = out.concat(drawsOf(k)); }); return (subD[p] = out); }
+        function depthOf(p) { var d = 0; while (PAR[p] >= 0 && d < 40) { p = PAR[p]; d++; } return d; }
+        var partsInfo = [];
+        (function walk(list, d) { list.forEach(function (p) { var n = drawsOf(p).length; if (n) partsInfo.push({ id: PT.ids[p], name: partName[PT.ids[p]] || '', depth: d, n: n }); walk(kids[p], d + 1); }); })(Array.from({ length: NP }, function (_, k) { return k; }).filter(function (k) { return PAR[k] < 0; }), 0);
+        var paramsInfo = [];
+        for (i = 0; i < PR.count; i++) paramsInfo.push({ id: PR.ids[i], name: paramName[PR.ids[i]] || '', min: PR.minimumValues[i], max: PR.maximumValues[i], def: PR.defaultValues[i] });
+        var motionsInfo = {};
+        Object.keys((st.FileReferences && st.FileReferences.Motions) || {}).forEach(function (g) { motionsInfo[g] = st.FileReferences.Motions[g].length; });
+        var hitInfo = (Array.isArray(st.HitAreas) ? st.HitAreas : []).map(function (h) { return { id: h.Id, name: h.Name || h.Id }; }).filter(function (h) { return h.id; });
+        var info = { expressions: exps, motions: motionsInfo, hitAreas: hitInfo, parts: partsInfo, params: paramsInfo, named: !!cdi };
+
+        // ── 顏色：整體（色相、飽和、亮度：濾鏡）＋部位（乘色／濾色，只改那個部件底下的圖層） ──
+        var filt = null, painted = [], hidPrev = {}, flash = null;
+        function rgbOf(c) { var m = /^#?([0-9a-f]{6})$/i.exec(String(c || '')); if (!m) return null; var n = parseInt(m[1], 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; }
+        function setCol(d, mul, scr) {
+          try {
+            if (mul) { core.setMultiplyColorByRGBA(d, mul[0], mul[1], mul[2], 1); core.setOverwriteFlagForDrawableMultiplyColors(d, true); } else core.setOverwriteFlagForDrawableMultiplyColors(d, false);
+            if (scr) { core.setScreenColorByRGBA(d, scr[0], scr[1], scr[2], 1); core.setOverwriteFlagForDrawableScreenColors(d, true); } else core.setOverwriteFlagForDrawableScreenColors(d, false);
+          } catch (e) { /* 舊版框架沒有乘色 */ }
+        }
+        function applyLook() {
+          var c = S.cfg || {}, t = c.tone || {};
+          var hue = +t.hue || 0, sat = t.sat == null ? 1 : +t.sat, bri = t.bri == null ? 1 : +t.bri;
+          var CMF = P.ColorMatrixFilter || (P.filters && P.filters.ColorMatrixFilter);
+          if (CMF && (hue || Math.abs(sat - 1) > 0.01 || Math.abs(bri - 1) > 0.01)) {
+            if (!filt) { filt = new CMF(); }
+            filt.resolution = app.renderer.resolution;
+            filt.reset();
+            if (hue) filt.hue(hue, true);
+            if (Math.abs(sat - 1) > 0.01) filt.saturate(sat - 1, true);
+            if (Math.abs(bri - 1) > 0.01) filt.brightness(bri, true);
+            model.filters = [filt];
+          } else model.filters = null;
+          painted.forEach(function (d) { setCol(d, null, null); }); painted = [];
+          var parts = c.parts || {};
+          Object.keys(parts).filter(function (id) { return partIdx[id] != null; }).sort(function (a, b) { return depthOf(partIdx[a]) - depthOf(partIdx[b]); }).forEach(function (id) {
+            var o = parts[id] || {}, rgb = rgbOf(o.c); if (!rgb) return;
+            var k = o.k == null ? 0.85 : clamp(+o.k, 0, 1), paint = o.m === 'paint';
+            var mul = [1 + (rgb[0] - 1) * k, 1 + (rgb[1] - 1) * k, 1 + (rgb[2] - 1) * k], scr = paint ? [rgb[0] * k * 0.62, rgb[1] * k * 0.62, rgb[2] * k * 0.62] : null;
+            drawsOf(partIdx[id]).forEach(function (d) { setCol(d, mul, scr); painted.push(d); });
+          });
+          // 藏起來的部件拿掉了：透明度還原
+          var hide = c.hide || {};
+          Object.keys(hidPrev).forEach(function (id) { if (!hide[id]) try { core.setPartOpacityById(id, 1); } catch (e) { /* 略過 */ } });
+          hidPrev = Object.assign({}, hide);
+        }
+        // 在預覽上閃一下某個部件（形象頁挑部位時，讓人知道是哪一塊）
+        function flashPart(id) {
+          var p = partIdx[id]; if (p == null) return;
+          flash = { d: drawsOf(p), until: performance.now() + 1100 };
+        }
+        // ── 表情：情緒對應 > 手動選的 > 平常就帶著的 ──
+        var manExp = '', tmpExp = '', tmpT = 0;
+        function setExp(want) {
+          if (want && exps.indexOf(want) < 0) want = '';
+          if (want === curExp) return;
+          curExp = want;
+          try {
+            var em = im.motionManager.expressionManager;
+            if (!em) return;
+            if (want) model.expression(want); else if (em.resetExpression) em.resetExpression();
+          } catch (er) { /* 略過 */ }
+        }
+        function wantExp(e) { var c = S.cfg || {}; return tmpExp || (e !== 'neutral' && c.map ? c.map[e] || '' : '') || manExp || c.baseExp || ''; }
+        function playMotion(g, idx) {
+          if (!motionsInfo[g]) return false;
+          try { model.motion(g, idx == null || idx < 0 ? undefined : idx, 3); return true; } catch (e) { return false; }
+        }
+        // ── 點她：點擊區（模型有設 HitAreas）或用上下位置分「頭」「身體」 ──
+        var focusT = 0;
+        function lookAt(x, y) { try { model.focus(x, y); } catch (e) { /* 略過 */ } clearTimeout(focusT); focusT = setTimeout(function () { try { im.focusController.focus(0, 0); } catch (e) { /* 略過 */ } }, 1600); }
+        function boxOnScreen() {
+          var b = BOX || { x0: 0, y0: 0, x1: im.originalWidth, y1: im.originalHeight }, s = model.scale.x, mw = im.originalWidth, mh = im.originalHeight;
+          return { l: model.x + (b.x0 - mw / 2) * s, r: model.x + (b.x1 - mw / 2) * s, t: model.y + (b.y0 - mh / 2) * s, b: model.y + (b.y1 - mh / 2) * s };
+        }
+        function findGroup(re) { return Object.keys(motionsInfo).filter(function (g) { return re.test(g) && !/idle/i.test(g); })[0] || ''; }
+        function tap(x, y) {
+          var c = S.cfg || {}, rule, area = '', hits = [];
+          try { hits = model.hitTest(x, y) || []; } catch (e) { hits = []; }
+          if (hits.length) area = hits[0];
+          else {
+            var bx = boxOnScreen();
+            if (x < bx.l || x > bx.r || y < bx.t || y > bx.b) return null;
+            area = y < bx.t + (bx.b - bx.t) * 0.24 ? 'head' : 'body';
+          }
+          lookAt(x, y);
+          rule = (c.touch || {})[area];
+          if (rule == null && hits.length) rule = (c.touch || {})[/head|face|頭|脸|臉/i.test(area) ? 'head' : 'body'];
+          var head = area === 'head' || /head|face|hair|頭|脸|臉|髮|发/i.test(area);
+          if (rule === 'none') return { area: area, did: 'none' };
+          if (rule && rule.indexOf('m:') === 0) { var mm = rule.slice(2).split('#'); playMotion(mm[0], mm[1] != null ? +mm[1] : -1); return { area: area, did: 'motion' }; }
+          if (rule && rule.indexOf('e:') === 0) { clearTimeout(tmpT); tmpExp = rule.slice(2); setExp(wantExp(S.emo)); tmpT = setTimeout(function () { tmpExp = ''; setExp(wantExp(S.emo)); }, 3200); return { area: area, did: 'expression' }; }
+          if (rule && rule.indexOf('f:') === 0) { api.emotion(rule.slice(2), { hold: 2800 }); return { area: area, did: 'emotion' }; }
+          // 自動：先找名字對得上的動作，沒有就換表情
+          var g = hits.length ? findGroup(new RegExp('tap.?' + String(area).replace(/[^\w]/g, ''), 'i')) : '';
+          if (!g) g = head ? findGroup(/tap.?head|head|頭/i) : findGroup(/tap.?body|body|tap|touch/i);
+          if (g) { playMotion(g, -1); return { area: area, did: 'motion' }; }
+          api.emotion(head ? 'shy' : 'happy', { hold: 2600 });
+          return { area: area, did: 'emotion' };
+        }
         function add(id, v, w) { if (P_[id] !== false && v) try { core.addParameterValueById(id, v, w == null ? 1 : w); } catch (e) { /* 略過 */ } }
         // 物理算完之後：眼睛、嘴、說話時點頭、沒有表情檔時用參數做出情緒（這裡改的值下一幀會被還原，所以不會累加）
         im.on('beforeModelUpdate', function () {
-          var t = (performance.now() - S.t0) / 1000, m = S.mouth;
+          var t = (performance.now() - S.t0) / 1000, m = S.mouth, cf = S.cfg || {};
+          // 固定的參數（形象頁「參數」）、藏起來的部件
+          if (cf.params) Object.keys(cf.params).forEach(function (id) { var v = +cf.params[id]; if (isFinite(v)) try { core.setParameterValueById(id, v); } catch (e) { /* 略過 */ } });
+          if (cf.hide) Object.keys(cf.hide).forEach(function (id) { if (cf.hide[id]) try { core.setPartOpacityById(id, 0); } catch (e) { /* 略過 */ } });
+          if (flash) {
+            var left = flash.until - performance.now();
+            if (left <= 0) { flash = null; applyLook(); }
+            else { var a = 0.55 * Math.abs(Math.sin((1100 - left) / 1100 * Math.PI * 3)); flash.d.forEach(function (d) { setCol(d, null, [a, a * 0.55, a * 0.8]); }); }
+          }
           if (S.blink > 0) EYE.forEach(function (id) { try { core.setParameterValueById(id, core.getParameterValueById(id) * (1 - S.blink)); } catch (e) { /* 略過 */ } });
           if (m > 0) LIP.forEach(function (id) { try { core.setParameterValueById(id, Math.max(core.getParameterValueById(id), m)); } catch (e) { /* 略過 */ } });
           if (m > 0.1) { add('ParamMouthForm', S.vowel === 'ee' || S.vowel === 'ih' ? 0.35 * m : S.vowel === 'ou' || S.vowel === 'oh' ? -0.3 * m : 0); add('ParamAngleY', Math.sin(t * 9) * 2.2 * m); add('ParamAngleX', Math.sin(t * 3.1) * 1.5 * m); }
@@ -260,17 +404,7 @@
             else if (e === 'think') { add('ParamEyeBallX', 0.5, w); add('ParamEyeBallY', 0.5, w); add('ParamAngleX', 8, w); add('ParamAngleZ', -5, w); }
           }
         });
-        function onEmotion(e) {
-          var want = e !== 'neutral' && S.cfg.map ? S.cfg.map[e] || '' : '';
-          if (want && exps.indexOf(want) < 0) want = '';
-          if (want === curExp) return;
-          curExp = want;
-          try {
-            var em = im.motionManager.expressionManager;
-            if (!em) return;
-            if (want) model.expression(want); else if (em.resetExpression) em.resetExpression();
-          } catch (er) { /* 略過 */ }
-        }
+        function onEmotion(e) { setExp(wantExp(e)); }
         // 人實際畫在畫布的哪一塊：很多模型的畫布比人大一圈（上下左右都是空的），量看得見的部件頂點才框得準
         var BOX = null;
         function measure() {
@@ -298,9 +432,15 @@
         function resize() { var z2 = size(); app.renderer.resolution = z2.dpr; app.renderer.resize(z2.w, z2.h); layout(); }
         try { model.update(16); app.renderer.render(app.stage); BOX = measure(); } catch (e) { BOX = null; }
         layout();
+        applyLook();
+        setExp(wantExp('neutral'));
         return {
-          kind: 'live2d', expressions: exps, layout: layout, resize: resize, onEmotion: onEmotion,
-          frame: function (dt) { if (lost) return; model.update(dt * 1000); app.renderer.render(app.stage); },
+          kind: 'live2d', expressions: exps, info: info, layout: layout, resize: resize, onEmotion: onEmotion,
+          look: function () { applyLook(); setExp(wantExp(S.emo)); },
+          expression: function (n) { manExp = n && exps.indexOf(n) >= 0 ? n : ''; setExp(wantExp(S.emo)); return manExp; },
+          motion: playMotion, tap: tap, lookAt: lookAt, flashPart: flashPart,
+          lookReset: function () { try { im.focusController.focus(0, 0); } catch (e) { /* 略過 */ } },
+          frame: function (dt) { if (lost) return; model.update(dt * 1000); if (filt) filt.resolution = app.renderer.resolution; app.renderer.render(app.stage); },
           snapshot: function () { app.renderer.render(app.stage); return canvas; },
           destroy: function () { try { app.stage.removeChild(model); model.destroy({ children: true, texture: true, baseTexture: true }); } catch (e) { /* 略過 */ } try { app.destroy(true, { children: true, texture: true, baseTexture: true }); } catch (e) { /* 略過 */ } if (canvas.parentNode) canvas.remove(); }
         };
@@ -465,7 +605,7 @@
       return (meta.kind === 'vrm' ? mountVRM(dat, gen) : mountLive2D(dat, gen)).then(function (r2) {
         if (gen !== S.gen || !r2) { if (r2) r2.destroy(); return false; }
         S.r = r2; S.t0 = performance.now(); S.nextBlink = 0;
-        report('ready', { expressions: r2.expressions || [], name: meta.name });
+        report('ready', { expressions: r2.expressions || [], name: meta.name, info: r2.info || null });
         loop();
         return true;
       });
@@ -488,6 +628,8 @@
       Object.assign(S.cfg, patch || {});
       if (patch && patch.inset) S.inset = patch.inset;
       if (bgChanged) applyBg();
+      if (S.r && S.r.look && patch && ('tone' in patch || 'parts' in patch || 'hide' in patch || 'baseExp' in patch || 'params' in patch)) S.r.look();
+      if (S.r && patch && 'follow' in patch && patch.follow === false && S.r.lookReset) S.r.lookReset();
       if (S.r) { S.r.layout(); if (patch && patch.map && S.r.onEmotion) { var e = S.emo; S.emo = 'neutral'; try { S.r.onEmotion('neutral'); } catch (er) { /* 略過 */ } setEmo(e); } }
     },
     inset: function (o) { S.inset = o || { top: 0, bottom: 0 }; if (S.r) S.r.layout(); },
@@ -525,8 +667,15 @@
     },
     get state() { return { state: S.state, kind: S.kind, id: S.id, emotion: S.emo, mouth: +S.mouth.toFixed(2), blink: +S.blink.toFixed(2), paused: S.paused, fps: FPS, dpr: size().dpr, cfg: S.cfg }; },
     get expressions() { return S.r ? S.r.expressions || [] : []; },
+    get info() { return S.r && S.r.info ? S.r.info : { expressions: S.r ? S.r.expressions || [] : [], motions: {}, hitAreas: [], parts: [], params: [] }; },
+    expression: function (n) { return S.r && S.r.expression ? S.r.expression(n || '') : ''; },   // 手動換成模型的某個表情（'' ＝回到平常）
+    motion: function (g, i) { return S.r && S.r.motion ? S.r.motion(g, i) : false; },          // 播一個動作（組名、第幾個；不給＝隨機）
+    flashPart: function (id) { if (S.r && S.r.flashPart) S.r.flashPart(id); },
+    tap: function (x, y) { touch(x, y); },
     destroy: function () { S.gen++; teardown(); if (S.bgURL) { URL.revokeObjectURL(S.bgURL); S.bgURL = ''; } S.state = 'idle'; },
-    onstate: null, onmove: null
+    onstate: null, onmove: null, ontap: null
   };
   window.addEventListener('pagehide', function () { api.destroy(); });
+  // 單獨打開這一頁（不在通話畫面、形象頁的 iframe 裡）時說明這是什麼，不要留一片空白
+  try { if (window.top === window) setMsg('這裡是形象舞台：你導入的 Live2D／VRM 形象會在視訊通話和形象頁裡出現。'); } catch (e) { /* 跨網域讀不到 top：一定是在 iframe 裡 */ }
 })();

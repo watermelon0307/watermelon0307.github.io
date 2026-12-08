@@ -82,6 +82,8 @@
 //   POST /llm/admin/reject｜feedback/reply｜tip
 //   GET  /llm/admin/lib?status=pending|reported|approved|rejected|hidden&limit=   社群角色庫的審核清單（含作者 email、待處理的檢舉）
 //   GET  /llm/admin/lib/counts        各狀態的數量；POST /llm/admin/lib/review { id, action: approve|reject|hide, reason, version }
+//   GET  /llm/admin/scr?status=pending|reported|approved|rejected|hidden&limit=   社群劇本庫的審核清單（同上；表 warmth_script_library）
+//   GET  /llm/admin/scr/counts        各狀態的數量；POST /llm/admin/scr/review { id, action: approve|reject|hide, reason, version }
 //                                      （要先執行 20261215_warmth_community_library.sql；docs/community-library.md）
 //   ── 聊天監控與贈送（要先執行 20261226_warmth_ops_monitor_gifts.sql；docs/ops-monitor.md）
 //   POST /llm/chat/sync               { items: [{ conv, type, char, charName, msg, sender, senderName, kind, text, at }] } App 把聊天訊息存一份到後端（要登入）
@@ -166,6 +168,8 @@ export const LENS = [
   { id: "novel", name: "長篇模式", en: "NOVEL", min: 2001, max: 4000, rc: COIN_PER_REPLY.novel },
 ] as const;
 type Len = typeof LENS[number];
+// 思考的預算（reasoning_effort → 大約會用掉的 token；Gemini：low 1,024、medium 8,192、high 24,576，這裡多留一點）
+export const THINK_TOK: Record<string, number> = { minimal: 512, low: 1536, medium: 8192, high: 16384 };
 const LEN: Record<string, Len> = Object.fromEntries(LENS.map((l) => [l.id, l]));
 export const CALL_RC_PER_MIN = CALL_RC.voice;                          // AI 語音通話（付費虹幣／分鐘起；視訊見 CALL_RC.video）：商城公告價，通話還沒有計費機制
 // 這則回覆實際寫了幾個字 → 該收多少虹幣（不超過選的模式）；一個字都沒寫出來＝失敗，不收
@@ -180,6 +184,7 @@ export const SHOP = [
   { id: "board", name: "大型桌遊地圖", en: "BOARD WORLD", preview: "地圖預覽", tiers: [[12, "標準主題地圖"], [18, "特殊事件地圖"], [22, "大型互動地圖"], [28, "完整世界地圖及專屬玩法"]] },
   { id: "brush", name: "繪畫筆刷", en: "BRUSH STUDIO", preview: "試用 24 小時", tiers: [[6, "基礎材質筆刷"], [8, "進階仿真筆刷"], [10, "特殊效果筆刷"], [12, "高精度複合材質筆刷"]] },
   { id: "motion", name: "動畫素材包", en: "MOTION STUDIO", preview: "素材展示", tiers: [[30, "粒子特效、動作模板、骨骼預設、轉場動畫、攝影機運鏡、物理參數預設"]] },
+  { id: "app", name: "App 買斷", en: "APPS", preview: "免費試讀", tiers: [[58, "語伴學院（內測價；首發 ¥68、正式 ¥88）"]] },
 ] as const;
 // 聊天主題（os/wx-themes.js 的 24 套）與聊天背景：2026-12 起全部免費，不在商城賣，也不用兌換券。
 // 以前賣過的 4 套（chat-candy、chat-crystal、chat-backstage、chat-cherry）：不能再買（下單、用虹幣買都回 410），
@@ -207,6 +212,8 @@ export const ITEMS: { sku: string; cat: string; name: string; en?: string; price
   { sku: "brush-glow", cat: "brush", name: "星塵光筆", en: "Stardust", price: 10, desc: "特殊效果筆刷" },
   { sku: "brush-oil", cat: "brush", name: "厚塗油彩", en: "Impasto", price: 12, desc: "高精度複合材質筆刷" },
   { sku: "motion-basic", cat: "motion", name: "動畫工作室素材包", en: "Motion Kit", price: 30, desc: "粒子、動作模板、骨骼預設、轉場、運鏡、物理參數" },
+  // 語伴學院（os/Academy.html）：內測價 ¥58；換到首發 ¥68、正式 ¥88 時，這裡和 os/academy-data.js 的 PRICE.stage、os/store.js 的 FALLBACK 一起改
+  { sku: "academy-full", cat: "app", name: "語伴學院", en: "Language Academy", price: 58, desc: "多種語言課程・永久買斷（內測價）" },
 ];
 const ITEM = Object.fromEntries(ITEMS.map((i) => [i.sku, i]));
 
@@ -752,13 +759,17 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       else await rpc("warmth_refund", { p_charge: charge }).catch(() => null);
     };
     const vision = adv ? get("WARMTH_VISION_ADV") === "1" : get("WARMTH_VISION") === "1";
-    const maxTok = lm ? Math.max(200, Math.min(Math.ceil(lm.max * 1.6) + 80, Number(get("WARMTH_MAX_TOKENS_LONG")) || 8000)) : Math.max(200, Number(get("WARMTH_MAX_TOKENS")) || 1200);
+    // 會思考的模型（例如 Gemini）預設只想一點點：回得快，額度也不會被思考吃掉（WARMTH_REASONING 可以改，填 off 就不送）
+    const effort = get("WARMTH_REASONING") || "low";
+    // max_tokens：思考用掉的 token 也算在裡面（Gemini 的 low 最多約 1,024）。以前極簡只給 200、日常 560，思考完就沒剩幾個字可以寫，
+    // 回覆在句子中間被切斷（12/8 內測：「今天天」）。長度交給提示詞（withRules）控制，max_tokens 只是保險：
+    // 字數的量（中文一個字最多約 2 個 token）再加上思考的預算。實際扣的虹幣照寫出來的字數結算，給得多不會多收。
+    const think = effort === "off" || effort === "none" ? 0 : (THINK_TOK[effort] ?? 2048);
+    const maxTok = (lm ? Math.max(400, Math.min(lm.max * 2 + 200, Number(get("WARMTH_MAX_TOKENS_LONG")) || 8000)) : Math.max(200, Number(get("WARMTH_MAX_TOKENS")) || 1200)) + think;
     let msgs = vision ? body.messages : noImages(body.messages);
     if (talk || cat === "multi" || cat === "proactive") msgs = withRules(msgs, lm);
     const up: any = { ...body, model: adv ? get("WARMTH_MODEL_ADV") : modelBasic(), messages: [{ role: "system", content: BRAND }, ...msgs] };
     const pubModel = adv ? "warmth-advanced" : "warmth-basic";
-    // 會思考的模型（例如 Gemini）預設只想一點點：回得快，額度也不會被思考吃掉（WARMTH_REASONING 可以改，填 off 就不送）
-    const effort = get("WARMTH_REASONING") || "low";
     if (up.reasoning_effort === undefined && effort !== "off") up.reasoning_effort = effort;
     if (lm) { const key = typeof up.max_completion_tokens === "number" ? "max_completion_tokens" : "max_tokens"; delete up.max_tokens; delete up.max_completion_tokens; up[key] = maxTok; }   // 選了長度：照長度給
     else {
@@ -1628,6 +1639,15 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       throw e;
     }
   }
+  // 社群劇本庫（20261231_warmth_script_library.sql）：資料庫丟出「SCR_XXX: 說明」
+  async function scrAdmin(req: Request, run: () => Promise<unknown>) {
+    try { return json(req, 200, await run()); } catch (e) {
+      const m = String((e as Error).message || ""), hit = /SCR_([A-Z]+):\s*([^"\\]+)/.exec(m);
+      if (hit) return json(req, hit[1] === "STALE" ? 409 : hit[1] === "NONE" ? 404 : 400, { error: hit[2].trim(), code: "SCR_" + hit[1] });
+      if (/PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "社群劇本庫還沒開通：要先套用 20261231_warmth_script_library.sql", code: "SCR_NOT_READY" });
+      throw e;
+    }
+  }
   // 聊天監控、贈送：資料庫丟出「CHAT_XXX／GIFT_XXX: 說明」→ 給畫面看的話；還沒套遷移 → 503
   async function opsDb(req: Request, run: () => Promise<unknown>) {
     try { return json(req, 200, await run()); } catch (e) {
@@ -1660,6 +1680,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (path === "/admin/visits") return json(req, 200, await rpc("warmth_admin_visits", { p_days: Number(u.searchParams.get("days")) || 30 }));
       if (path === "/admin/lib") return await libAdmin(req, () => rpc("warmth_admin_lib_list", { p_status: u.searchParams.get("status") || "", p_limit: Number(u.searchParams.get("limit")) || 40 }).then((list) => ({ list })));
       if (path === "/admin/lib/counts") return await libAdmin(req, () => rpc("warmth_admin_lib_counts", {}));
+      if (path === "/admin/scr") return await scrAdmin(req, () => rpc("warmth_admin_scr_list", { p_status: u.searchParams.get("status") || "", p_limit: Number(u.searchParams.get("limit")) || 40 }).then((list) => ({ list })));
+      if (path === "/admin/scr/counts") return await scrAdmin(req, () => rpc("warmth_admin_scr_counts", {}));
       if (path === "/admin/forum") { const st = u.searchParams.get("status") || ""; return await forumDb(req, () => rpc("warmth_admin_forum_list", { p_status: ["reported", "hidden", "pending"].includes(st) ? st : "", p_limit: Math.max(1, Math.min(intOf(u.searchParams.get("limit")) || 60, 200)) }).then((list) => ({ list }))); }
       if (path === "/admin/forum/counts") return await forumDb(req, () => rpc("warmth_admin_forum_counts", {}));
       if (path === "/admin/forum/image") return await forumDb(req, () => rpc("warmth_admin_forum_image", { p_id: intOf(u.searchParams.get("id")) }));
@@ -1674,6 +1696,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const action = String(b.action || "");
       if (!["approve", "reject", "hide"].includes(action)) return json(req, 400, { error: "action 只能是 approve、reject、hide" });
       return await libAdmin(req, () => rpc("warmth_admin_lib_review", { p_id: String(b.id || ""), p_action: action, p_reason: String(b.reason || "").slice(0, 300), p_version: Number.isInteger(b.version) ? b.version : null }));
+    }
+    if (path === "/admin/scr/review") {
+      const action = String(b.action || "");
+      if (!["approve", "reject", "hide"].includes(action)) return json(req, 400, { error: "action 只能是 approve、reject、hide" });
+      return await scrAdmin(req, () => rpc("warmth_admin_scr_review", { p_id: String(b.id || ""), p_action: action, p_reason: String(b.reason || "").slice(0, 300), p_version: Number.isInteger(b.version) ? b.version : null }));
     }
     if (path === "/admin/forum/review") {
       const type = String(b.type || ""), action = String(b.action || "");

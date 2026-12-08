@@ -41,7 +41,7 @@
   function ic(k, cls) { return '<svg class="i' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + P[k] + '</svg>'; }
 
   // ---------- 分類 ----------
-  function cats() { return (K() && K().CATS) || [{ k: 'urban', zh: '現代都市', c: '#9FC4FF' }, { k: 'ancient', zh: '古風', c: '#E3C69A' }, { k: 'fantasy', zh: '幻想', c: '#C7B3F5' }, { k: 'scifi', zh: '仿生人與科幻', c: '#7FE3E0' }]; }
+  function cats() { return (K() && K().CATS) || [{ k: 'urban', zh: '現代都市', c: '#9FC4FF' }, { k: 'ancient', zh: '古風', c: '#E3C69A' }, { k: 'fantasy', zh: '幻想', c: '#C7B3F5' }, { k: 'scifi', zh: '科幻', c: '#7FE3E0' }]; }
   function catOf(k) { var cs = cats(); for (var i = 0; i < cs.length; i++) if (cs[i].k === k) return cs[i]; return cs[0]; }
   var SORTS = [['new', '最新'], ['adds', '最多人認識'], ['likes', '最多喜歡']];
 
@@ -285,12 +285,21 @@
     var fd = new FD(); fd.append('file', b, /webp/.test(b.type) ? 'avatar.webp' : 'avatar.jpg');
     return Promise.resolve(hostFetch('/api/upload', { method: 'POST', body: fd })).then(function (r) { return r.json(); }).then(function (d) { return d && d.url ? d.url : src; }, function () { return src; });
   }
+  // 先到「認識之前」那一步（library.js 的 preAdd）：可以改開場白、TA 怎麼叫你，再真的建立
   function addRow(btn) {
     var r = C.cur; if (!r || C.busy) return;
     if (!W || !W.live || !W.api) { toast('要在 WARMTH OS 裡打開角色庫才能認識 TA'); return; }
     if (!K()) { toast('角色卡工具沒有載入，重新打開角色庫再試'); return; }
+    var pv = K().importBody(r);
+    if (!LB().preAdd) { addGo(btn, r, null); return; }
+    LB().preAdd({ name: r.name, opening: (pv.data && pv.data.opening) || '', back: function () { openRow(r.id); } }, function (ed, b2) { addGo(b2, r, ed); });
+  }
+  function addGo(btn, r, ed) {
+    if (C.busy) return;
     C.busy = true; btn.disabled = true; btn.lastChild.textContent = '正在打招呼…';
     var body = K().importBody(r);
+    if (ed && ed.changed) { body.data.opening = ed.opening; delete body.data.nativeOpening; }
+    if (ed && ed.callUser) body.data.speech = Object.assign({}, body.data.speech, { callUser: ed.callUser });
     keepAvatar(body.avatar).then(function (av) {
       body.avatar = av;
       return W.api('/api/characters', { body: body });
@@ -301,7 +310,7 @@
       var ms = metStore(); ms[r.id] = { ch: ch.id, v: r.version || 1 }; metStore(ms);
       return L().added(r.id).then(function (n) {
         if (typeof n === 'number') { r.adds = n; C.items.forEach(function (x) { if (x.id === r.id) x.adds = n; }); }
-        C.busy = false; toast('認識了 ' + r.name + '，TA 已經傳訊息給你了'); paint();
+        C.busy = false; toast('認識了 ' + r.name + (body.data.opening ? '，TA 已經傳訊息給你了' : '，去跟 TA 說第一句話吧')); if (ed) openRow(r.id); else paint();
         setTimeout(function () { if (conv) LB().goChat(conv); else W.go('Main.dc.html'); }, 700);
       });
     }).catch(function (e) {

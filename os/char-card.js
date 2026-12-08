@@ -24,7 +24,7 @@
     { k: 'urban', zh: '現代都市', c: '#9FC4FF' },
     { k: 'ancient', zh: '古風', c: '#E3C69A' },
     { k: 'fantasy', zh: '幻想', c: '#C7B3F5' },
-    { k: 'scifi', zh: '仿生人與科幻', c: '#7FE3E0' }
+    { k: 'scifi', zh: '科幻', c: '#7FE3E0' }
   ];
   var REPORTS = [
     ['minor', '涉及未成年人'], ['sexual', '色情或露骨'], ['real_person', '冒充真實存在的人'],
@@ -70,7 +70,7 @@
   // ---------- 分級 ----------
   function textOf(d, keys) { return keys.map(function (k) { var v = d[k]; return Array.isArray(v) ? v.join(' ') : v && typeof v === 'object' ? JSON.stringify(v) : String(v == null ? '' : v); }).join(' '); }
   function minorLike(d) {
-    if (band(d.age) === 'minor') return true;
+    if (d.schoolLock === true || band(d.age) === 'minor') return true;
     var t = textOf(d, ['age', 'occupation', 'appearance', 'tagline']) + ' ' + ((d.tags && d.tags.core) || []).join(' ');
     if (MINOR_RE.test(t) || MINOR_JK.test(t)) return true;
     var m = MINOR_AGE_RE.exec(t); return !!(m && Number(m[2]) < 18);
@@ -154,7 +154,7 @@
       homeStyle: clip(d.homeStyle, 20)
     };
     var speech = drop({
-      catchphrases: arr(sp.catchphrases, 5, 30).map(f), emojis: arr(sp.emojis, 10, 8),
+      catchphrases: arr(sp.catchphrases, 20, 30).map(f), emojis: arr(sp.emojis, 10, 8),
       length: /^(short|medium|long)$/.test(String(sp.length || '')) ? sp.length : undefined, notes: f(clip(sp.notes, 200)),
       callUser: opt.includeCallUser && callUser ? clip(callUser, 20) : undefined
     });
@@ -174,6 +174,7 @@
     if (R && ['wake', 'work', 'lunch', 'off', 'sleep'].every(function (k) { return /^\d{1,2}:\d{2}$/.test(String(R[k] || '')); })) x.routine = { wake: R.wake, work: R.work, lunch: R.lunch, off: R.off, sleep: R.sleep };
     if (d.economy && typeof d.economy === 'object') { var ec = drop({ incomeTier: clip(d.economy.incomeTier, 20), spending: clip(d.economy.spending, 20) }); if (Object.keys(ec).length) x.economy = ec; }
     if (d.familyLock === true) x.familyLock = true;
+    if (d.schoolLock === true) x.schoolLock = true;   // 原作是高中生：分享出去的那一份也只走友情線
     if (d.growth && typeof d.growth === 'object') x.growth = drop({ enabled: d.growth.enabled !== false, startRelation: clip(d.growth.startRelation, 20) });
     var v = d.voice && typeof d.voice === 'object' ? d.voice : null;
     if (v) x.voice = drop({ provider: 'browser', rate: v.rate != null ? Math.max(0.5, Math.min(2, Number(v.rate) || 1)) : undefined, pitch: v.pitch != null ? Math.max(0.5, Math.min(2, Number(v.pitch) || 1)) : undefined, language: /^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(String(v.language || '')) ? v.language : undefined });

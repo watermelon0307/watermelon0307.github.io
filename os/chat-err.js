@@ -14,8 +14,8 @@
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function topW() { try { return window.top || window; } catch (e) { return window; } }
   var LEGACY = /^（[^）]{0,60}?訊息沒送出：/;
-  var LABEL = { retry: '重試', settings: '去設定', chat: '聊天設定', quota: '查看額度', topup: '去充值', login: '登入' };
-  var ORDER = ['retry', 'chat', 'quota', 'topup', 'login', 'settings'];
+  var LABEL = { continue: '繼續生成', retry: '重試', settings: '去設定', chat: '聊天設定', quota: '查看額度', topup: '去充值', login: '登入' };
+  var ORDER = ['continue', 'retry', 'chat', 'quota', 'topup', 'login', 'settings'];
   var IC = {
     key: 'M10.8 12.2 20 3M17 6l2.5 2.5M14.5 8.5l2 2M8 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
     coin: 'M4 7.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7.5l11-3v3M16 13.5h.01',
@@ -28,7 +28,7 @@
     alert: 'M12 4.5 2.8 19.5h18.4zM12 10v4M12 17v.01'
   };
   var KIND_IC = { auth: 'key', login: 'key', relogin: 'key', balance: 'coin', quota: 'coin', coins: 'coin', timeout: 'clock', rate: 'clock', offline: 'wifi', network: 'wifi', cors: 'wifi',
-    server: 'cloud', official_down: 'cloud', official_off: 'cloud', filter: 'shield', adult: 'shield', context: 'lines', model: 'cube', request: 'cube', empty: 'cube', url: 'cube', region: 'cube' };
+    server: 'cloud', official_down: 'cloud', official_off: 'cloud', filter: 'shield', adult: 'shield', context: 'lines', model: 'cube', request: 'cube', empty: 'cube', url: 'cube', region: 'cube', cut: 'lines' };
   function icon(kind) { return IC[KIND_IC[kind]] || IC.alert; }
 
   // 這則系統訊息是不是「AI 回覆沒送出」；是的話回傳 { kind, title, hint, detail, acts }
@@ -36,7 +36,7 @@
     meta = meta || {};
     text = String(text || '');
     if (!meta.error && !LEGACY.test(text)) return null;
-    if (meta.errKind) return { kind: String(meta.errKind), title: String(meta.errTitle || '這句沒有送出'), hint: String(meta.errHint || ''), detail: String(meta.errDetail || ''), acts: Array.isArray(meta.errActs) ? meta.errActs.slice() : ['retry', 'settings'] };
+    if (meta.errKind) return { cut: !!meta.cut || meta.errKind === 'cut', kind: String(meta.errKind), title: String(meta.errTitle || '這句沒有送出'), hint: String(meta.errHint || ''), detail: String(meta.errDetail || ''), acts: Array.isArray(meta.errActs) ? meta.errActs.slice() : ['retry', 'settings'] };
     var E = null;
     try { E = topW().YWErr || null; } catch (e) { E = null; }
     if (E && typeof E.classify === 'function') {
@@ -55,7 +55,7 @@
   // 卡片的 HTML（群聊用；私聊走模板）。o：{ id, retry, busy, open }
   function html(info, o) {
     o = o || {};
-    var ok = function (k) { return (k !== 'retry' || o.retry) && (k !== 'chat' || o.chat !== false); };
+    var ok = function (k) { return ((k !== 'retry' && k !== 'continue') || o.retry) && (k !== 'chat' || o.chat !== false); };
     var acts = ORDER.filter(function (k) { return info.acts.indexOf(k) >= 0 && ok(k); });
     var pri = info.acts.filter(ok)[0] || '';
     var id = esc(o.id || '');
@@ -65,8 +65,8 @@
       (info.detail ? '<button type="button" class="xe-more" data-xe="more" data-xid="' + id + '" aria-expanded="' + (o.open ? 'true' : 'false') + '"><span>' + (o.open ? '收起' : '詳細') + '</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>' +
         (o.open ? '<p class="xe-det">' + esc(info.detail) + '</p>' : '') : '') +
       (acts.length ? '<div class="xe-acts">' + acts.map(function (k) {
-        var busy = k === 'retry' && o.busy;
-        return '<button type="button" class="xe-btn' + (k === pri ? ' xe-p' : '') + '" data-xe="' + k + '" data-xid="' + id + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '重試中…' : LABEL[k]) + '</button>';
+        var busy = (k === 'retry' || k === 'continue') && o.busy;
+        return '<button type="button" class="xe-btn' + (k === pri ? ' xe-p' : '') + '" data-xe="' + k + '" data-xid="' + id + '"' + (busy ? ' disabled' : '') + '>' + (busy ? (k === 'continue' ? '生成中…' : '重試中…') : (k === 'retry' && info.cut ? '重新生成' : LABEL[k])) + '</button>';
       }).join('') + '</div>' : '') +
       '</div>';
   }
@@ -111,7 +111,7 @@
     function keyOf(m) { return String(m.sid || m.id); }
     function info(m) { return m && m.err ? infoOf(m.err.meta, m.err.text) : null; }
     // 只有最後一段（之後你沒有再說話）的錯誤卡放「重試」：重新生成的回覆會排在最後面
-    function canRetry(m, later) { var x = info(m); return !!(x && x.acts.indexOf('retry') >= 0 && m.turn && m.sid && !later); }
+    function canRetry(m, later) { var x = info(m); return !!(x && (x.acts.indexOf('retry') >= 0 || x.acts.indexOf('continue') >= 0) && m.turn && m.sid && !later); }
 
     var prev = inst.renderVals;
     inst.renderVals = function () {
@@ -127,14 +127,16 @@
             var x = info(m); if (!x) return;
             var k = keyOf(m), b = !!busy[k], op = !!open[k] && !!x.detail, has = function (a) { return x.acts.indexOf(a) >= 0; };
             var rt = canRetry(m, later[i]), ch = has('chat') && typeof inst.__chatSettings === 'function';
-            var acts = { xeRetry: rt, xeChat: ch, xeQuota: has('quota'), xeTopup: has('topup'), xeLogin: has('login'), xeSet: has('settings') || (has('chat') && !ch) };
+            var ct = rt && has('continue');   // 繼續生成：跟重試一樣，之後你又說了話就不放
+            var acts = { xeCont: ct, xeRetry: rt, xeChat: ch, xeQuota: has('quota'), xeTopup: has('topup'), xeLogin: has('login'), xeSet: has('settings') || (has('chat') && !ch) };
             // 實心的主要按鈕：這類錯誤最該做的那一個（金鑰錯是「去設定」、額度用完是「查看額度」…）
-            var shown = x.acts.filter(function (a) { return a === 'retry' ? rt : a === 'chat' ? ch : true; }), pri = shown[0] || '';
-            ['Retry:retry', 'Chat:chat', 'Quota:quota', 'Topup:topup', 'Login:login', 'Set:settings'].forEach(function (s) { var q = s.split(':'); vm['xe' + q[0] + 'P'] = pri === q[1] ? 'xe-p' : ''; });
+            var shown = x.acts.filter(function (a) { return a === 'retry' ? rt && has('retry') : a === 'continue' ? ct : a === 'chat' ? ch : true; }), pri = shown[0] || '';
+            acts.xeRetry = rt && has('retry');
+            ['Cont:continue', 'Retry:retry', 'Chat:chat', 'Quota:quota', 'Topup:topup', 'Login:login', 'Set:settings'].forEach(function (s) { var q = s.split(':'); vm['xe' + q[0] + 'P'] = pri === q[1] ? 'xe-p' : ''; });
             Object.assign(vm, acts, {
               isSys: false, xErr: true, xid: String(m.id), xErrCls: 'xe-' + x.kind + (b ? ' xe-busy' : ''), xErrIc: icon(x.kind),
               xErrTitle: x.title, xErrHint: x.hint, xErrHintOn: !!x.hint, xErrDetOn: !!x.detail, xErrOpen: op, xErrOpenA: op ? 'true' : 'false', xErrMoreT: op ? '收起' : '詳細', xErrDetail: x.detail,
-              xeBusy: b, xeRetryT: b ? '重試中…' : '重試', xErrActsOn: acts.xeRetry || acts.xeChat || acts.xeQuota || acts.xeTopup || acts.xeLogin || acts.xeSet,
+              xeBusy: b, xeRetryT: b ? (busy[k] === 'continue' ? '重新生成' : '重試中…') : (x.cut ? '重新生成' : '重試'), xeContT: b && busy[k] === 'continue' ? '生成中…' : '繼續生成', xErrActsOn: acts.xeCont || acts.xeRetry || acts.xeChat || acts.xeQuota || acts.xeTopup || acts.xeLogin || acts.xeSet,
               xErrAria: '沒送出：' + x.title + (x.hint ? '。' + x.hint : '') + '。長按可以複製'
             });
           });
@@ -152,10 +154,21 @@
         setTimeout(function () { if (busy[k]) { delete busy[k]; refresh(); } }, 20000);
       }, function (e) { delete busy[k]; refresh(); flash('沒辦法重試：' + (e && e.message ? e.message : '連線失敗')); });
     }
+    // 繼續生成：TA 從被切斷的地方接著說完（後端 /api/turns/:id/continue；同一句不會再扣虹幣）
+    function cont(who, m) {
+      var k = keyOf(m);
+      if (busy[k] || !m.turn) return;
+      busy[k] = 'continue'; refresh();
+      W.api('/api/turns/' + encodeURIComponent(m.turn) + '/continue', { body: {} }).then(function () {
+        // 後端先把這張卡拿掉（messages_removed），接著說的話會照常一則一則進來；萬一一直沒動靜，二十秒後按鈕回來
+        setTimeout(function () { if (busy[k]) { delete busy[k]; refresh(); } }, 20000);
+      }, function (e) { delete busy[k]; refresh(); flash('沒辦法繼續：' + (e && e.message ? e.message : '連線失敗')); });
+    }
     function act(a, who, m) {
       if (!m || !m.err) return;
       if (a === 'more') { var k = keyOf(m); open[k] = !open[k]; refresh(); return; }
       if (a === 'retry') { retry(who, m); return; }
+      if (a === 'continue') { cont(who, m); return; }
       go(a, { flash: flash, chatSettings: typeof inst.__chatSettings === 'function' ? function () { inst.__chatSettings(who); } : null });
     }
     // 長按選單（chat-menu.js）用
