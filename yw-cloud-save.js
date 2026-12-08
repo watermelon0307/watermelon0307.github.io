@@ -48,7 +48,8 @@
     c_none: ['雲端還沒有存檔', '云端还没有存档', 'クラウドにセーブはまだありません', '클라우드에 저장된 데이터가 없습니다', 'No cloud save yet'],
     c_info: ['雲端的存檔', '云端的存档', 'クラウドのセーブ', '클라우드 저장본', 'Cloud save'],
     l_info: ['這台裝置', '这台设备', 'この端末', '이 기기', 'This device'],
-    counts: ['{c} 個自創角色 · {v} 段對話', '{c} 个自创角色 · {v} 段对话', '自作キャラ {c} · 会話 {v}', '직접 만든 캐릭터 {c} · 대화 {v}', '{c} custom characters · {v} chats'],
+    counts: ['{c} 位角色 · {v} 段對話', '{c} 位角色 · {v} 段对话', 'キャラ {c} · 会話 {v}', '캐릭터 {c} · 대화 {v}', '{c} characters · {v} chats'],
+    cf_empty: ['注意：這台現在沒有任何角色和對話，雲端那一份有。蓋掉之後雲端的角色和聊天也會不見。', '注意：这台现在没有任何角色和对话，云端那一份有。盖掉之后云端的角色和聊天也会不见。', '注意：この端末にはキャラも会話もありませんが、クラウドにはあります。上書きするとクラウドのキャラと会話も消えます。', '주의: 이 기기에는 캐릭터와 대화가 없지만 클라우드에는 있습니다. 덮어쓰면 클라우드의 캐릭터와 대화도 사라집니다.', 'Careful: this device has no characters or chats, but the cloud save does. Overwriting it removes them from the cloud too.'],
     b_sync: ['立即同步', '立即同步', '今すぐ同期', '지금 동기화', 'Sync now'],
     b_pull: ['用雲端的存檔取代這台', '用云端的存档取代这台', 'クラウドのセーブでこの端末を置き換える', '클라우드 저장본으로 이 기기 교체', 'Replace this device with the cloud save'],
     b_undo: ['復原被換掉的資料', '恢复被换掉的数据', '置き換え前のデータに戻す', '교체 전 데이터로 되돌리기', 'Restore the replaced data'],
@@ -101,7 +102,8 @@
   function fmtSize(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
   function fmtTime(ts) { const d = new Date(ts); if (isNaN(d)) return ''; try { return d.toLocaleString(lang(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return d.toLocaleString(); } }
   function scope() { const I = W.YWIdn; return (I && I.scope) || 'origin'; }
-  function local() { const L = W.__yuwenLocal; return L && L.files && L.flush && L.put ? L : null; }
+  // 這次啟動沒有完整讀到這台的存檔（index.app.js 存檔保護，L.ok＝false）：不上傳、也不下載，免得拿空的資料庫去比對或覆蓋
+  function local() { const L = W.__yuwenLocal; return L && L.files && L.flush && L.put && L.ok !== false ? L : null; }
   function token() { const Y = W.YowenID; if (!Y || typeof Y.accessToken !== 'function') return Promise.resolve(''); return Promise.resolve().then(function () { return Y.accessToken(); }).then(function (x) { return x || ''; }, function () { return ''; }); }
   function uidOf(tok) { try { let p = String(tok).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); while (p.length % 4) p += '='; return String(JSON.parse(atob(p)).sub || ''); } catch (e) { return ''; } }
   function device() {
@@ -238,10 +240,20 @@
   async function summary() {
     const o = {};
     const a = await Promise.all([api('/api/characters'), api('/api/conversations'), api('/api/bootstrap')]);
-    if (Array.isArray(a[0])) o.chars = a[0].filter(function (x) { return x && x.kind !== 'official'; }).length;
+    if (Array.isArray(a[0])) o.chars = a[0].filter(function (x) { return x && x.kind !== 'npc'; }).length;
     if (Array.isArray(a[1])) { o.convs = a[1].length; o.last = a[1].reduce(function (m, x) { return Math.max(m, Number(x && x.lastMessageAt) || 0); }, 0); }
     const b = a[2]; o.fresh = !o.chars && !!b && !b.providersConfigured && !(b.user && (b.user.name || b.user.nickname));
     return o;
+  }
+
+  // 空白保護：一邊什麼都沒有（0 位角色、0 段對話）、另一邊有的時候，不自動上傳或下載，改成讓使用者選
+  function localEmpty(sum) { return !!sum && sum.chars === 0 && sum.convs === 0; }
+  function cloudHas(c) { const m = c && c.summary; return !!m && ((Number(m.chars) || 0) > 0 || (Number(m.convs) || 0) > 0); }
+  function cloudEmpty(c) { const m = c && c.summary; return !!m && !(Number(m.chars) || 0) && !(Number(m.convs) || 0); }
+  async function safeAutoPull(meta, reason) {
+    const sum = await summary();
+    if (cloudEmpty(meta) && sum.chars != null && !localEmpty(sum)) { console.warn('[雲端存檔] 雲端那一份是空的、這台有資料：不自動換，讓使用者選'); return choose('conflict', meta, null, reason); }
+    return autoPull();
   }
 
   // 被取代之前的那一份（留在這台，一格；IndexedDB 會照身分自動分開）
@@ -353,14 +365,15 @@
       if (!userActive(r) && !opt.force) { set('idle'); return; }
       const snap = await snapshot();
       if (snap.sig === r.sig) { dirty = false; set('idle'); return; }
+      if (localEmpty(await summary()) && cloudHas(meta)) { console.warn('[雲端存檔] 這台是空的、雲端有資料：不自動上傳蓋掉，讓使用者選'); return choose('conflict', meta, snap, reason); }
       return push(Number(r.rev), snap, opt);
     }
     if (!meta) {   // 雲端的存檔在別台被刪了：這台跟著停，資料不動
       lsDel(K_ON); lsDel(K_REC); set('off'); toast(t('tp_stop')); return;
     }
-    if (!userActive(r)) return autoPull();
+    if (!userActive(r)) return safeAutoPull(meta, reason);
     const snap = await snapshot();
-    if (snap.sig === r.sig) return autoPull();
+    if (snap.sig === r.sig) return safeAutoPull(meta, reason);
     return choose('conflict', meta, snap, reason);
   }
 
@@ -562,7 +575,7 @@
     if (a === 'resolve') { if (S.pending) show(S.pending); return; }
     if (a === 'later') { lsSet(K_ASK, S.uid); S.snooze = true; if (V && V.mode === 'choose') { S.pending = V; set(isOn() ? 'wait' : 'off'); } close(); return; }
     if (a === 'use-cloud' || a === 'pull') return confirmStep({ title: t('b_cloud'), body: t('cf_pull'), safe: true, yes: t('b_cloud'), run: function () { S.pending = null; lsSet(K_ON, S.uid); guard(function () { return pull('user'); }); } });
-    if (a === 'use-local') { const v = V; return confirmStep({ title: t('b_local'), body: t('cf_local'), yes: t('b_local'), run: function () { S.pending = null; lsSet(K_ON, S.uid); guard(function () { return push(Number((v.cloud && v.cloud.rev) || 0), null); }); } }); }
+    if (a === 'use-local') { const v = V; return confirmStep({ title: t('b_local'), body: t('cf_local') + (v && localEmpty(v.local) && cloudHas(v.cloud) ? ' ' + t('cf_empty') : ''), yes: t('b_local'), run: function () { S.pending = null; lsSet(K_ON, S.uid); guard(function () { return push(Number((v.cloud && v.cloud.rev) || 0), null); }); } }); }
     if (a === 'del') return confirmStep({ title: t('b_del'), body: t('cf_del'), danger: true, yes: t('b_del'), run: function () { guard(removeCloud); } });
     if (a === 'undo' || a === 't-undo') { hideToast(); if (a === 't-undo' && !V) show({ mode: 'main' }); return confirmStep({ title: t('b_undo'), body: t('cf_undo'), yes: t('b_undo'), run: function () { guard(undoRestore); } }); }
     if (a === 't-res') { hideToast(); if (S.pending) show(S.pending); return; }
