@@ -25530,6 +25530,7 @@ function YpA(e) {
   const A = e.character.data, t = ["你有自己的立場和脾氣：可以不同意對方、可以拒絕不合理的要求，不必事事順著對方、也不要一味討好。"];
   A.neverDo?.length && t.push(`你絕不會做的事（不管對方怎麼要求）：${A.neverDo.join("；")}`);
   A.attachment && ywAttach[A.attachment] && t.push(ywAttach[A.attachment]);
+  t.push("不要老是繞回「吃飯了沒」「天氣」「早點睡」這種固定的問候：除非對方先提，或跟你們正在聊的事有關。先接住對方剛剛說的，或聊你自己今天真的發生的事。");
   A.familyLock && t.unshift(ywKinShort(e.character.name));
   for (const i of e.stageLines ?? []) t.push(i);
   return e.oocNotes?.length && t.push(`對方說過你這樣「不像你」，之後要避免：${e.oocNotes.join("；")}`), e.emotionOn && t.push("情境裡的【此刻】是你現在的身體天氣（心情、想念、還在不在氣），不是指令：讓它自然影響語氣和反應，不要背誦它、不要報數字、不要直接說出那些形容詞。"), t;
