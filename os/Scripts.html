@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>劇本庫</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Scripts"></script>
+<link rel="stylesheet" href="scripts.css">
+</head>
+<body>
+<div id="scroot" data-wos-root>
+  <main id="scview" class="sc-view"></main>
+  <section id="scplay" class="sc-play" hidden></section>
+  <div id="scsheet" class="sc-sheetwrap" hidden></div>
+  <div id="sctoast" class="sc-toast" role="status" aria-live="polite"></div>
+</div>
+<!-- 劇本格式與檢查（script-card.js 用角色卡的同一套文字檢查：char-card.js）、Supabase（script-lib.js）、畫面與遊玩（scripts.js） -->
+<script src="rating.js"></script>
+<script src="char-card.js"></script>
+<script src="script-card.js"></script>
+<script src="script-lib.js"></script>
+<script src="scripts.js"></script>
+</body>
+</html>

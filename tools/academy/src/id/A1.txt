@@ -1,0 +1,248 @@
+// 印尼文 A1：打招呼、自我介紹、數字、家人、食物
+# VOCAB
+// 問候
+halo | - | 感 | 哈囉、你好 | [Halo], nama saya Rina. | 哈囉，我叫莉娜。 | 問候
+selamat pagi | - | 片語 | 早安 | [Selamat pagi], Bu Sari. | 早安，莎莉女士。 | 問候
+selamat siang | - | 片語 | 午安（約上午十一點到下午三點） | [Selamat siang], Pak Budi. | 午安，布迪先生。 | 問候
+selamat malam | - | 片語 | 晚安（晚上見面的問候） | [Selamat malam], apa kabar? | 晚安，你好嗎？ | 問候
+terima kasih | - | 片語 | 謝謝 | [Terima kasih] banyak, Pak. | 非常謝謝您，先生。 | 問候
+sama-sama | - | 片語 | 不客氣 | "Terima kasih." "[Sama-sama]." | 「謝謝。」「不客氣。」 | 問候
+maaf | ma-af，兩個 a 分開唸 | 感 | 對不起、抱歉 | [Maaf], saya tidak tahu. | 對不起，我不知道。 | 問候
+permisi | - | 感 | 不好意思、借過 | [Permisi], toko buku di mana? | 不好意思，請問書店在哪裡？ | 問候
+apa kabar | - | 片語 | 你好嗎 | Halo Dewi, [apa kabar]? | 哈囉黛薇，妳好嗎？ | 問候
+baik | ba-ik，兩個音節 | 形 | 好 | Kabar saya [baik]. | 我很好。 | 問候
+sampai jumpa | - | 片語 | 再見 | [Sampai jumpa] besok! | 明天見！ | 問候
+ya | - | 感 | 是、對 | [Ya], saya orang Taiwan. | 是的，我是台灣人。 | 問候
+nama | - | 名 | 名字 | [Nama] saya Meiling. | 我的名字是美玲。 | 問候
+// 人物
+saya | - | 代 | 我（禮貌、通用） | [Saya] tinggal di Taipei. | 我住在台北。 | 人物
+aku | - | 代 | 我（對熟人） | [Aku] suka nasi goreng. | 我喜歡炒飯。 | 人物
+kamu | - | 代 | 你（對熟人、平輩） | [Kamu] mau makan apa? | 你想吃什麼？ | 人物
+Anda | - | 代 | 您（正式，字首大寫） | Apakah [Anda] orang Indonesia? | 您是印尼人嗎？ | 人物
+dia | - | 代 | 他、她 | [Dia] guru saya. | 他是我的老師。 | 人物
+kami | - | 代 | 我們（不包括聽的人） | [Kami] belajar bahasa Indonesia. | 我們學印尼文。 | 人物
+kita | - | 代 | 我們（包括聽的人） | Ayo, [kita] makan! | 來，我們吃飯吧！ | 人物
+mereka | meréka | 代 | 他們 | [Mereka] teman saya. | 他們是我的朋友。 | 人物
+kalian | - | 代 | 你們 | [Kalian] dari mana? | 你們從哪裡來？ | 人物
+bapak | 字尾 k 是喉塞音 | 名 | 先生、爸爸（稱呼時簡稱 Pak） | Nama [Bapak] siapa? | 先生，請問您貴姓大名？ | 人物
+ibu | - | 名 | 媽媽、女士（稱呼時簡稱 Bu） | [Ibu] saya ada di rumah. | 我媽媽在家。 | 人物
+orang | - | 名 | 人 | Dia [orang] Jepang. | 他是日本人。 | 人物
+teman | - | 名 | 朋友 | Ini [teman] saya, Rina. | 這是我的朋友莉娜。 | 人物
+guru | - | 名 | 老師 | [Guru] kami baik sekali. | 我們的老師人非常好。 | 人物
+murid | - | 名 | 學生 | Ada sepuluh [murid] di kelas. | 教室裡有十個學生。 | 人物
+// 數字
+satu | - | 數 | 一 | Saya punya [satu] kakak. | 我有一個哥哥。 | 數字
+dua | - | 數 | 二 | Dia punya [dua] anak. | 他有兩個孩子。 | 數字
+tiga | - | 數 | 三 | Ada [tiga] buku di atas meja. | 桌上有三本書。 | 數字
+empat | - | 數 | 四 | Di keluarga saya ada [empat] orang. | 我家有四個人。 | 數字
+lima | - | 數 | 五 | Harga roti ini [lima] ribu rupiah. | 這個麵包五千印尼盾。 | 數字
+enam | - | 數 | 六 | Ada [enam] kursi di kelas ini. | 這間教室有六張椅子。 | 數字
+tujuh | - | 數 | 七 | Satu minggu ada [tujuh] hari. | 一個星期有七天。 | 數字
+delapan | - | 數 | 八 | Toko itu buka pukul [delapan]. | 那家店八點開門。 | 數字
+sembilan | - | 數 | 九 | Umur adik saya [sembilan] tahun. | 我弟弟九歲。 | 數字
+sepuluh | - | 數 | 十 | Saya punya [sepuluh] buku bahasa Indonesia. | 我有十本印尼文的書。 | 數字
+sebelas | - | 數 | 十一 | Sekarang pukul [sebelas]. | 現在十一點。 | 數字
+seratus | - | 數 | 一百 | Di sekolah ini ada [seratus] murid. | 這所學校有一百個學生。 | 數字
+seribu | - | 數 | 一千 | Ini uang [seribu] rupiah. | 這是一千印尼盾的鈔票。 | 數字
+umur | - | 名 | 年齡 | Berapa [umur] Anda? | 您幾歲？ | 數字
+// 家人
+keluarga | - | 名 | 家庭、家人 | Saya tinggal bersama [keluarga]. | 我和家人一起住。 | 家人
+ayah | - | 名 | 爸爸 | Nama [ayah] saya Hendra. | 我爸爸的名字是亨德拉。 | 家人
+kakak | 字尾 k 是喉塞音 | 名 | 哥哥、姊姊 | [Kakak] saya tinggal di Jakarta. | 我哥哥住在雅加達。 | 家人
+adik | 字尾 k 是喉塞音 | 名 | 弟弟、妹妹 | [Adik] saya masih kecil. | 我妹妹還很小。 | 家人
+anak | 字尾 k 是喉塞音 | 名 | 孩子、小孩 | [Anak] itu suka membaca. | 那個孩子喜歡看書。 | 家人
+suami | - | 名 | 丈夫 | [Suami] saya orang Taiwan. | 我先生是台灣人。 | 家人
+istri | - | 名 | 妻子 | Itu [istri] Pak Budi. | 那是布迪先生的太太。 | 家人
+orang tua | - | 名 | 父母 | [Orang tua] saya tinggal di Tainan. | 我父母住在台南。 | 家人
+// 食物
+makan | - | 動 | 吃 | Saya [makan] nasi setiap hari. | 我每天吃飯。 | 食物
+minum | - | 動 | 喝 | Ayah [minum] kopi setiap pagi. | 爸爸每天早上喝咖啡。 | 食物
+nasi | - | 名 | 飯 | Saya mau [nasi] dan ayam. | 我要飯和雞肉。 | 食物
+air | a-ir，兩個音節 | 名 | 水 | Saya mau minum [air]. | 我想喝水。 | 食物
+teh | téh | 名 | 茶 | Ibu suka minum [teh]. | 媽媽喜歡喝茶。 | 食物
+kopi | - | 名 | 咖啡 | Bapak mau [kopi] atau teh? | 先生您要咖啡還是茶？ | 食物
+roti | - | 名 | 麵包 | Pagi ini saya makan [roti]. | 今天早上我吃麵包。 | 食物
+ayam | - | 名 | 雞、雞肉 | Adik suka [ayam] goreng. | 弟弟喜歡炸雞。 | 食物
+ikan | - | 名 | 魚 | Kucing itu makan [ikan]. | 那隻貓在吃魚。 | 食物
+buah | - | 名 | 水果 | Saya makan [buah] setiap hari. | 我每天吃水果。 | 食物
+sayur | - | 名 | 蔬菜 | Anak itu tidak suka [sayur]. | 那個孩子不喜歡蔬菜。 | 食物
+enak | énak；字尾 k 是喉塞音 | 形 | 好吃、好喝 | Roti ini [enak]. | 這個麵包很好吃。 | 食物
+lapar | - | 形 | 餓 | Saya [lapar], ayo makan! | 我餓了，走，去吃飯吧！ | 食物
+haus | ha-us，兩個音節 | 形 | 渴 | Saya [haus], ada air? | 我口渴，有水嗎？ | 食物
+// 時間
+hari | - | 名 | 天、日 | Saya bekerja lima [hari] seminggu. | 我一星期工作五天。 | 時間
+hari ini | - | 片語 | 今天 | [Hari ini] saya tidak bekerja. | 今天我不上班。 | 時間
+besok | bésok；字尾 k 是喉塞音 | 名 | 明天 | [Besok] saya pergi ke Bali. | 明天我去峇里島。 | 時間
+kemarin | - | 名 | 昨天 | [Kemarin] kami makan di restoran. | 昨天我們在餐廳吃飯。 | 時間
+sekarang | - | 副 | 現在 | [Sekarang] saya tinggal di Jakarta. | 現在我住在雅加達。 | 時間
+pagi | - | 名 | 早上 | Saya minum teh setiap [pagi]. | 我每天早上喝茶。 | 時間
+siang | - | 名 | 中午、白天 | [Siang] ini ayah ada di kantor. | 今天中午爸爸在辦公室。 | 時間
+sore | soré | 名 | 下午、傍晚（約三點到六點，問候說 selamat sore） | Saya pulang pukul lima [sore]. | 我下午五點回家。 | 時間
+malam | - | 名 | 晚上 | Saya belajar setiap [malam]. | 我每天晚上讀書。 | 時間
+pukul | - | 名 | …點（鐘點） | Sekarang [pukul] tiga sore. | 現在是下午三點。 | 時間
+minggu | ngg 的 g 要唸出來 | 名 | 星期、週 | [Minggu] ini saya sibuk. | 這星期我很忙。 | 時間
+bulan | - | 名 | 月、月亮 | [Bulan] ini kami belajar di Bandung. | 這個月我們在萬隆上課。 | 時間
+tahun | - | 名 | 年、歲 | Umur saya dua puluh [tahun]. | 我二十歲。 | 時間
+// 地點
+rumah | - | 名 | 家、房子 | [Rumah] saya ada di Taichung. | 我家在台中。 | 地點
+sekolah | - | 名 | 學校 | Adik pergi ke [sekolah] pukul tujuh. | 弟弟七點去學校。 | 地點
+kantor | - | 名 | 辦公室、公司 | Ibu bekerja di [kantor] itu. | 媽媽在那間辦公室工作。 | 地點
+toko | - | 名 | 商店 | [Toko] buku itu besar. | 那家書店很大。 | 地點
+pasar | - | 名 | 市場 | Ibu pergi ke [pasar] setiap pagi. | 媽媽每天早上去市場。 | 地點
+restoran | réstoran | 名 | 餐廳 | Kami makan malam di [restoran]. | 我們在餐廳吃晚餐。 | 地點
+kelas | - | 名 | 教室、班級 | Guru ada di [kelas]. | 老師在教室裡。 | 地點
+sini | - | 代 | 這裡 | Saya bekerja di [sini]. | 我在這裡工作。 | 地點
+// 物品
+buku | - | 名 | 書 | Ini [buku] bahasa Indonesia. | 這是印尼文的書。 | 物品
+meja | méja | 名 | 桌子 | Tas saya ada di atas [meja]. | 我的包包在桌上。 | 物品
+kursi | - | 名 | 椅子 | [Kursi] ini baru. | 這張椅子是新的。 | 物品
+tas | - | 名 | 包包 | [Tas] ini punya siapa? | 這個包包是誰的？ | 物品
+uang | - | 名 | 錢 | Saya tidak punya [uang]. | 我沒有錢。 | 物品
+foto | - | 名 | 照片 | Ini [foto] keluarga saya. | 這是我家人的照片。 | 物品
+bahasa | - | 名 | 語言 | Saya suka belajar [bahasa]. | 我喜歡學語言。 | 物品
+// 動作
+pergi | - | 動 | 去 | Besok kami [pergi] ke pasar. | 明天我們去市場。 | 動作
+datang | - | 動 | 來 | Dia [datang] dari Surabaya. | 他從泗水來。 | 動作
+pulang | - | 動 | 回家、回去 | Ayah [pulang] pukul enam sore. | 爸爸下午六點回家。 | 動作
+tinggal | ngg 的 g 要唸出來 | 動 | 住 | Saya [tinggal] di Taichung. | 我住在台中。 | 動作
+belajar | - | 動 | 學習（字根 ajar） | Saya [belajar] bahasa Indonesia di sekolah. | 我在學校學印尼文。 | 動作
+bekerja | - | 動 | 工作（字根 kerja） | Kakak saya [bekerja] di restoran. | 我姊姊在餐廳工作。 | 動作
+tidur | - | 動 | 睡覺 | Anak itu [tidur] pukul sembilan malam. | 那個孩子晚上九點睡覺。 | 動作
+bangun | - | 動 | 起床、醒來 | Saya [bangun] pukul enam pagi. | 我早上六點起床。 | 動作
+duduk | 字尾 k 是喉塞音 | 動 | 坐 | Kami [duduk] di kursi itu. | 我們坐在那張椅子上。 | 動作
+membaca | c 像不送氣的ㄐ | 動 | 讀、看（書）（字根 baca） | Kakak suka [membaca] buku. | 哥哥喜歡看書。 | 動作
+menulis | - | 動 | 寫（字根 tulis） | Saya [menulis] nama saya di buku. | 我把名字寫在書上。 | 動作
+melihat | - | 動 | 看、看見（字根 lihat） | Saya [melihat] guru saya di pasar. | 我在市場看到我的老師。 | 動作
+berbicara | c 像不送氣的ㄐ | 動 | 說話（字根 bicara） | Kami [berbicara] bahasa Indonesia di kelas. | 我們在課堂上說印尼文。 | 動作
+mengerti | - | 動 | 懂、了解 | Saya [mengerti] bahasa Indonesia sedikit. | 我懂一點印尼文。 | 動作
+punya | ny 像「ㄋㄧ」黏在一起 | 動 | 有（擁有） | Saya [punya] dua adik. | 我有兩個弟弟。 | 動作
+tahu | h 很輕，常聽到 tau | 動 | 知道 | Apakah kamu [tahu] nama guru itu? | 你知道那位老師的名字嗎？ | 動作
+mau | - | 動 | 想要、要 | Saya [mau] nasi goreng satu. | 我要一份炒飯。 | 動作
+suka | - | 動 | 喜歡 | Saya [suka] musik Indonesia. | 我喜歡印尼音樂。 | 動作
+// 形容
+besar | - | 形 | 大 | Rumah itu [besar] sekali. | 那棟房子非常大。 | 形容
+kecil | c 像不送氣的ㄐ | 形 | 小 | Tas saya [kecil]. | 我的包包很小。 | 形容
+baru | - | 形 | 新 | Ini buku [baru] saya. | 這是我的新書。 | 形容
+bagus | - | 形 | 好、棒、好看 | Foto ini [bagus]. | 這張照片很好看。 | 形容
+banyak | ny 像「ㄋㄧ」黏在一起 | 形 | 多 | Dia punya [banyak] teman. | 他有很多朋友。 | 形容
+sedikit | - | 形 | 少、一點點 | Saya mau nasi [sedikit] saja. | 我只要一點點飯。 | 形容
+senang | - | 形 | 高興 | Saya [senang] bertemu dengan Anda. | 很高興認識您。 | 形容
+sibuk | 字尾 k 是喉塞音 | 形 | 忙 | Hari ini ayah [sibuk] sekali. | 今天爸爸非常忙。 | 形容
+// 疑問詞
+apa | - | 代 | 什麼 | Ini [apa]? | 這是什麼？ | 疑問詞
+siapa | - | 代 | 誰 | [Siapa] nama Anda? | 您叫什麼名字？ | 疑問詞
+di mana | - | 片語 | 在哪裡 | Anda tinggal [di mana]? | 您住在哪裡？ | 疑問詞
+berapa | - | 代 | 多少、幾 | [Berapa] harga buku ini? | 這本書多少錢？ | 疑問詞
+kapan | - | 代 | 什麼時候 | [Kapan] kamu pulang? | 你什麼時候回家？ | 疑問詞
+// 常用詞
+ini | - | 代 | 這、這個 | [Ini] ibu saya. | 這是我媽媽。 | 常用詞
+itu | - | 代 | 那、那個 | [Itu] rumah siapa? | 那是誰的家？ | 常用詞
+tidak | 字尾 k 是喉塞音 | 副 | 不 | Saya [tidak] suka kopi. | 我不喜歡咖啡。 | 常用詞
+bukan | - | 副 | 不是 | Dia [bukan] guru, dia murid. | 他不是老師，他是學生。 | 常用詞
+ada | - | 動 | 有、在 | [Ada] kucing di rumah saya. | 我家有貓。 | 常用詞
+dan | - | 連 | 和 | Saya suka teh [dan] kopi. | 我喜歡茶和咖啡。 | 常用詞
+atau | - | 連 | 或、還是 | Kamu mau nasi [atau] roti? | 你要飯還是麵包？ | 常用詞
+juga | - | 副 | 也 | Saya [juga] orang Taiwan. | 我也是台灣人。 | 常用詞
+sekali | - | 副 | 非常（放在形容詞後面） | Nasi goreng ini enak [sekali]. | 這個炒飯非常好吃。 | 常用詞
+dengan | 唸 de-ngan，不加 g | 介 | 和、跟 | Saya tinggal [dengan] orang tua saya. | 我和父母一起住。 | 常用詞
+di | - | 介 | 在 | Ayah bekerja [di] bank. | 爸爸在銀行工作。 | 常用詞
+ke | - | 介 | 去、往 | Kami pergi [ke] sekolah. | 我們去學校。 | 常用詞
+dari | - | 介 | 從、來自 | Saya [dari] Taiwan. | 我來自台灣。 | 常用詞
+
+# GRAMMAR
+G | 基本語序：主詞＋動詞＋受詞 | 印尼文的基本語序和中文一樣，是「主詞＋動詞＋受詞」。動詞不會隨人稱、單複數或時間改變，saya makan、dia makan、mereka makan 的動詞都一樣。過去或未來用 kemarin（昨天）、besok（明天）這類時間詞表示。 | Saya makan nasi. | 我吃飯。
+Q | 「他讀書」的正確說法是哪一句？ | Dia buku membaca. | Membaca dia buku. | Buku membaca dia. | Dia membaca buku. | D | 語序是「主詞 dia＋動詞 membaca＋受詞 buku」。其他選項的語序都不對，C 的意思還變成「書讀他」。
+Q | 「Saya minum teh.」如果主詞換成 mereka（他們），句子要怎麼說？ | Mereka minums teh. | Mereka minum teh. | Mereka teh minum. | Mereka meminum-minum teh. | B | 印尼文動詞不隨人稱或單複數變化，只要把主詞換掉，語序維持「主詞＋動詞＋受詞」。
+G | 沒有 be 動詞：名詞和形容詞直接當述語 | 說「A 是 B」時，把兩個名詞直接放在一起就可以，不需要「是」：Dia guru。形容詞當述語也一樣：Rumah itu besar（那棟房子很大）。adalah 是比較正式的「是」，後面只能接名詞，不能接形容詞，日常對話通常省略。 | Dia guru. | 他是老師。
+Q | 「我是學生」最自然的說法是哪一句？ | Saya murid. | Saya ada murid. | Saya di murid. | Saya punya murid. | A | 名詞直接當述語，不用加任何字。ada 是「有、在」，punya 是「擁有」，di 是「在」，都不是「是」。
+Q | Rumah itu ___.（那棟房子很大。） | adalah besar | ada besar | besar | punya besar | C | 形容詞直接當述語。adalah 後面只能接名詞，ada 和 punya 是「有」的意思。
+G | 人稱代名詞與稱呼：saya、kamu、Anda、Bapak、Ibu | saya 是禮貌、通用的「我」，aku 用在熟人之間；kamu 是對熟人、平輩或晚輩的「你」，Anda 是正式但有距離感的「您」。對年長或不熟的人，最自然的做法是用 Bapak／Pak（先生）、Ibu／Bu（女士）代替「您」。「我們」有兩種：kami 不包括聽的人，kita 包括聽的人。 | Bapak mau minum apa? | 先生您想喝什麼？
+Q | 你想問一位年長的女老師「您住在哪裡？」，最得體的是哪一句？ | Kamu tinggal di mana? | Ibu tinggal di mana? | Aku tinggal di mana? | Dia tinggal di mana? | B | 對年長的女性用 Ibu 當稱呼最有禮貌。kamu 太隨便，aku 是「我」，dia 是「他、她」。
+Q | 你邀朋友一起吃飯，「我們」包括對方，要用哪一個字？Ayo, ___ makan! | kami | kalian | mereka | kita | D | kita 是包括聽話者的「我們」。kami 不包括對方，kalian 是「你們」，mereka 是「他們」。
+G | ini 和 itu：這、那 | ini（這）和 itu（那）修飾名詞時放在名詞後面：buku ini（這本書）、rumah itu（那棟房子）。放在句首則是代名詞，當主詞用：Ini buku（這是書）。注意 buku ini 是「這本書」，Ini buku 是「這是書」，意思不一樣。 | Buku ini bagus. | 這本書很好。
+Q | 「那個人是我的老師。」___ guru saya. | Orang itu | Itu orang | Orang ini | Ini orang | A | 「那個人」是「名詞＋itu」：orang itu。Orang ini 是「這個人」，itu、ini 放在名詞前面不能表示「那個、這個…」。
+Q | 「Ini tas.」的意思是哪一個？ | 這個包包 | 那個包包 | 這是包包。 | 那是包包。 | C | ini 在句首當主詞，意思是「這是…」。「這個包包」要說 tas ini。
+G | 所有格：名詞＋擁有者 | 表示「誰的」時，把擁有者放在名詞後面，中間不用加「的」：rumah saya（我的家）、nama guru saya（我老師的名字）。aku、kamu、dia 常縮成字尾 -ku、-mu、-nya，直接黏在名詞後面：bukuku（我的書）、bukumu（你的書）、bukunya（他的書）。 | Ini rumah saya. | 這是我的家。
+Q | 「我的朋友」怎麼說？ | saya teman | teman ke saya | teman saya | saya di teman | C | 擁有者放在名詞後面：teman saya。順序和中文相反，中間也不需要介系詞。
+Q | 「namanya」的意思是哪一個？ | 他（她）的名字 | 我的名字 | 你的名字 | 我們的名字 | A | 字尾 -nya 代表 dia，所以 namanya 是「他（她）的名字」。「我的名字」是 namaku 或 nama saya。
+G | 形容詞放在名詞後面 | 形容詞放在它修飾的名詞後面：rumah besar（大房子）、buku baru（新書）。如果還有 ini 或 itu，順序是「名詞＋形容詞＋ini／itu」：rumah besar itu（那棟大房子）。表示「非常」的 sekali 放在形容詞後面：besar sekali。 | Saya punya tas baru. | 我有一個新包包。
+Q | 「那隻小貓」怎麼說？ | itu kecil kucing | kecil kucing itu | kucing itu kecil | kucing kecil itu | D | 順序是「名詞 kucing＋形容詞 kecil＋itu」。C 的 kucing itu kecil 是一個句子，意思是「那隻貓很小」。
+Q | Kopi ini enak ___.（這咖啡非常好喝。） | banyak | sekali | besar | baru | B | sekali 放在形容詞後面表示「非常」。banyak 是「多」、besar 是「大」、baru 是「新」，都不能用來加強 enak。
+G | 否定：tidak 和 bukan | tidak 用來否定動詞和形容詞：tidak makan（不吃）、tidak besar（不大）。bukan 用來否定名詞和代名詞：bukan guru（不是老師）、bukan saya（不是我）。口語裡 tidak 常說成 nggak（也寫成 enggak），聽得懂就好，正式場合和書寫還是用 tidak。 | Saya tidak suka kopi. Dia bukan guru. | 我不喜歡咖啡。他不是老師。
+Q | Saya ___ orang Jepang, saya orang Taiwan. | tidak | ada | apa | bukan | D | orang Jepang 是名詞，否定名詞用 bukan。tidak 用在動詞和形容詞前面。
+Q | Hari ini ayah ___ bekerja.（今天爸爸不上班。） | bukan | tidak | ini | apa | B | bekerja 是動詞，否定動詞用 tidak。bukan 用來否定名詞。
+G | 是非問句：Apakah …? | 把直述句的語調上揚就可以變成問句；比較正式時在句首加 Apakah。肯定的回答用 ya；否定的回答要看述語：述語是動詞或形容詞用 tidak，是名詞用 bukan。 | Apakah Anda orang Indonesia? | 您是印尼人嗎？
+Q | 「Apakah dia guru?」否定的回答是哪一句？ | Bukan, dia bukan guru. | Tidak, dia tidak guru. | Ya, dia bukan guru. | Ada, dia guru. | A | guru 是名詞，否定要用 bukan。B 用 tidak 否定名詞是錯的，C 的 ya 和後面的否定互相矛盾。
+Q | 把「Anda suka kopi.」改成正式的是非問句： | Apa kabar Anda suka kopi? | Anda apakah kopi suka? | Apakah Anda suka kopi? | Siapa Anda suka kopi? | C | 在直述句前面加 Apakah，語序不變。apa kabar 是「你好嗎」，siapa 是「誰」。
+G | 疑問詞：apa、siapa、di mana、berapa、kapan | apa（什麼）、siapa（誰）、di mana（在哪裡）、berapa（多少、幾）、kapan（什麼時候）。疑問詞可以留在答案出現的位置，也可以移到句首。問名字要用 siapa：Siapa nama Anda?，不用 apa。 | Anda tinggal di mana? | 您住在哪裡？
+Q | ___ nama Anda?（您叫什麼名字？） | Apa | Berapa | Siapa | Kapan | C | 印尼文問人的名字用 siapa（誰），不用 apa。berapa 問數量，kapan 問時間。
+Q | ___ harga roti ini?（這個麵包多少錢？） | Siapa | Kapan | Di mana | Berapa | D | 問價錢、數量用 berapa。siapa 問人，kapan 問時間，di mana 問地點。
+G | ada 和 punya：有、在 | ada 表示「存在」或「在某個地方」：Ada buku di atas meja（桌上有書）、Ibu ada di rumah（媽媽在家）。表示「擁有」用 punya：Saya punya dua adik。否定分別是 tidak ada（沒有、不在）和 tidak punya（沒有）。 | Ada tiga kursi di kelas ini. | 這間教室有三張椅子。
+Q | ___ dua kucing di rumah saya.（我家有兩隻貓。） | Ada | Adalah | Bukan | Apa | A | 表示某處存在某物用 ada。adalah 是正式的「是」，bukan 是「不是」，apa 是「什麼」。
+Q | Saya tidak ___ uang.（我沒有錢。） | adalah | bukan | punya | di | C | 表示擁有用 punya，否定是 tidak punya。adalah 是「是」，bukan 不能接在 tidak 後面，di 是介系詞。
+G | mau 和 suka：想要、喜歡 | mau（想要）和 suka（喜歡）後面可以直接接名詞或動詞，中間不用加任何字：mau teh、mau minum teh、suka membaca。否定時在前面加 tidak：tidak mau、tidak suka。 | Saya mau minum teh. | 我想喝茶。
+Q | 下列哪一句正確？ | Saya mau ke minum kopi. | Saya mau minum kopi. | Saya minum mau kopi. | Saya kopi mau minum. | B | mau 後面直接接動詞 minum，再接受詞 kopi。A 多了介系詞 ke，C、D 的語序錯誤。
+Q | 「我不喜歡魚。」Saya ___ ikan. | tidak suka | bukan suka | suka tidak | suka bukan | A | suka 是動詞，用 tidak 否定，而且 tidak 要放在 suka 前面。
+G | 數字：belas、puluh、ratus、ribu | 11 到 19 是「個位數＋belas」：dua belas（12），但 11 是 sebelas。幾十是「數字＋puluh」：dua puluh（20）；幾百用 ratus，幾千用 ribu。「一十、一百、一千」用字首 se-：sepuluh、seratus、seribu。組合時由大到小直接排列：dua puluh lima（25）。 | Harganya lima belas ribu rupiah. | 價錢是一萬五千印尼盾。
+Q | 「15」怎麼說？ | lima puluh | lima belas | sepuluh lima | belas lima | B | 11 到 19 是「個位數＋belas」，15 是 lima belas。lima puluh 是 50。
+Q | 「tiga ratus dua puluh」是多少？ | 302 | 3,020 | 320 | 32 | C | tiga ratus 是 300，dua puluh 是 20，合起來是 320。
+G | 量詞：orang、ekor、buah | 數字後面可以加量詞再接名詞：人用 orang，動物用 ekor，一般物品用 buah：dua orang guru（兩位老師）、tiga ekor kucing（三隻貓）、satu buah meja（一張桌子）。日常口語常省略量詞，直接說 dua guru、tiga kucing。「一個」常縮成 se-：seorang、seekor、sebuah。 | Saya punya dua ekor kucing. | 我有兩隻貓。
+Q | Di kelas ada lima ___ murid. | ekor | buah | orang | hari | C | murid 是人，量詞用 orang。ekor 用於動物，buah 用於物品，hari 是「天」。
+Q | Ayah punya tiga ___ ikan. | ekor | orang | tahun | pukul | A | ikan 是動物，量詞用 ekor。orang 用於人，tahun 是「年」，pukul 是「…點」。
+G | 幾點鐘：pukul＋數字 | 說幾點用「pukul＋數字」，口語也說 jam：pukul tujuh（七點）。半點是「setengah＋下一個整點」：setengah delapan 是七點半，不是八點半。後面加 pagi、siang、sore、malam 區分時段。問時間說 Pukul berapa? | Saya bangun pukul enam pagi. | 我早上六點起床。
+Q | 「setengah sembilan」是幾點？ | 九點半 | 八點半 | 九點十五分 | 八點十五分 | B | setengah 是「一半」，setengah sembilan 指「往九點走了一半」，也就是八點半。
+Q | 「下午四點」怎麼說？ | empat pukul sore | sore empat pukul | pukul sore empat | pukul empat sore | D | 順序是「pukul＋數字＋時段」：pukul empat sore。
+
+# READING
+R | Keluarga Rina | Nama saya Rina. Saya orang Indonesia. Saya tinggal di Bandung bersama keluarga saya. Ayah saya guru. Ibu saya bekerja di toko buku. Saya punya satu kakak dan satu adik. Kakak saya tinggal di Jakarta. Adik saya masih kecil, umurnya tujuh tahun. Kami suka makan malam bersama. | 我叫莉娜。我是印尼人。我和家人一起住在萬隆。我爸爸是老師。我媽媽在書店工作。我有一個姊姊和一個弟弟。我姊姊住在雅加達。我弟弟還小，今年七歲。我們喜歡一起吃晚餐。
+Q | Rina tinggal di mana? | Di Jakarta | Di Bandung | Di Bali | Di Taipei | B | 短文說 Saya tinggal di Bandung。住在雅加達的是她的姊姊。
+Q | Ibu Rina bekerja di mana? | Di sekolah | Di restoran | Di toko buku | Di kantor | C | 短文說 Ibu saya bekerja di toko buku（我媽媽在書店工作）。
+Q | Berapa umur adik Rina? | Lima tahun | Enam tahun | Sembilan tahun | Tujuh tahun | D | 短文說 umurnya tujuh tahun（他七歲）。
+R | Hari saya | Setiap pagi saya bangun pukul enam. Saya minum teh dan makan roti. Ayah saya minum kopi, tetapi saya tidak suka kopi. Pukul tujuh saya pergi ke kantor. Siang hari saya makan nasi dan ayam di restoran kecil. Makanannya enak dan tidak mahal. Malam hari saya makan di rumah bersama keluarga. | 我每天早上六點起床。我喝茶、吃麵包。我爸爸喝咖啡，但是我不喜歡咖啡。七點我去公司。中午我在一家小餐廳吃飯和雞肉。那裡的菜好吃又不貴。晚上我在家和家人一起吃飯。
+Q | Pukul berapa dia bangun? | Pukul lima | Pukul enam | Pukul tujuh | Pukul delapan | B | 短文第一句說 saya bangun pukul enam（我六點起床）。七點是去公司的時間。
+Q | Dia tidak suka apa? | Teh | Roti | Nasi | Kopi | D | 短文說 saya tidak suka kopi（我不喜歡咖啡）。喝咖啡的是爸爸。
+Q | Siang hari dia makan di mana? | Di restoran | Di rumah | Di sekolah | Di pasar | A | 短文說中午在 restoran kecil（小餐廳）吃飯，晚上才在家吃。
+R | Teman baru | Ini teman baru saya. Namanya Wei. Dia orang Taiwan, bukan orang Jepang. Dia datang dari Kaohsiung dan sekarang tinggal di Yogyakarta. Wei belajar bahasa Indonesia di sekolah bahasa. Di kelasnya ada sebelas murid. Gurunya bernama Ibu Dewi. Wei suka nasi goreng, tetapi dia tidak suka sayur. Besok kami mau pergi ke toko buku. | 這是我的新朋友。他叫阿偉。他是台灣人，不是日本人。他來自高雄，現在住在日惹。阿偉在語言學校學印尼文。他班上有十一個學生。他的老師是黛薇女士。阿偉喜歡炒飯，但是不喜歡蔬菜。明天我們要去書店。
+Q | Wei orang mana? | Orang Jepang | Orang Indonesia | Orang Taiwan | Orang Korea | C | 短文說 Dia orang Taiwan, bukan orang Jepang（他是台灣人，不是日本人）。
+Q | Berapa murid di kelas Wei? | Sebelas | Sepuluh | Dua belas | Dua puluh | A | 短文說 Di kelasnya ada sebelas murid（他班上有十一個學生）。
+Q | Besok mereka mau pergi ke mana? | Ke sekolah | Ke toko buku | Ke restoran | Ke Kaohsiung | B | 最後一句說 Besok kami mau pergi ke toko buku（明天我們要去書店）。
+
+# DIALOG
+D | 第一次見面：自我介紹
+- | Sari | Selamat pagi. Nama saya Sari. Siapa nama Anda? | 早安。我叫莎莉。請問您叫什麼名字？
+- | Wei | Selamat pagi, Bu Sari. Nama saya Wei. | 早安，莎莉女士。我叫阿偉。
+- | Sari | Anda dari mana? | 您從哪裡來？
+- | Wei | Saya dari Taiwan. Sekarang saya tinggal di Jakarta. | 我來自台灣。現在我住在雅加達。
+- | Sari | Apakah Anda bekerja di sini? | 您在這裡工作嗎？
+- | Wei | Tidak, saya belajar bahasa Indonesia di sini. | 不是，我在這裡學印尼文。
+- | Sari | Senang bertemu dengan Anda. | 很高興認識您。
+- | Wei | Saya juga senang bertemu dengan Ibu. | 我也很高興認識您。
+D | 在小吃店點餐
+- | Pelayan | Selamat siang. Mau makan apa? | 午安。想吃什麼？
+- | Dian | Saya mau nasi goreng satu. | 我要一份炒飯。
+- | Pelayan | Mau minum apa? | 想喝什麼？
+- | Dian | Es teh satu, tanpa gula. | 一杯冰茶，不加糖。
+- | Pelayan | Baik. Mau ayam goreng juga? | 好的。也要炸雞嗎？
+- | Dian | Tidak, terima kasih. Berapa harganya? | 不用，謝謝。多少錢？
+- | Pelayan | Dua puluh lima ribu rupiah. | 兩萬五千印尼盾。
+- | Dian | Ini uangnya. Terima kasih. | 錢在這裡。謝謝。
+- | Pelayan | Sama-sama. | 不客氣。
+D | 看家人的照片
+- | Andi | Rina, ini foto siapa? | 莉娜，這是誰的照片？
+- | Rina | Ini foto keluarga saya. Ini ayah dan ibu saya. | 這是我家人的照片。這是我爸爸和媽媽。
+- | Andi | Ini siapa? Kakak kamu? | 這是誰？妳姊姊嗎？
+- | Rina | Bukan, itu adik saya. Kakak saya tidak ada di foto ini. | 不是，那是我妹妹。我姊姊不在這張照片裡。
+- | Andi | Berapa umur adik kamu? | 妳妹妹幾歲？
+- | Rina | Umurnya lima belas tahun. Kamu punya adik? | 她十五歲。你有弟弟妹妹嗎？
+- | Andi | Tidak. Saya punya dua kakak. | 沒有。我有兩個哥哥。
+- | Rina | Mereka tinggal di mana? | 他們住在哪裡？
+- | Andi | Mereka tinggal di Surabaya bersama orang tua saya. | 他們和我父母一起住在泗水。
+D | 約朋友吃晚餐
+- | Dewi | Halo, Budi. Apa kabar? | 哈囉，布迪。你好嗎？
+- | Budi | Baik. Kamu? | 很好。妳呢？
+- | Dewi | Baik juga. Besok kamu sibuk? | 我也很好。你明天忙嗎？
+- | Budi | Pagi saya bekerja. Sore saya tidak sibuk. | 早上我要上班。下午我不忙。
+- | Dewi | Kita makan malam bersama, mau? | 我們一起吃晚餐，好嗎？
+- | Budi | Mau! Pukul berapa? | 好啊！幾點？
+- | Dewi | Pukul tujuh di restoran dekat kantor saya. | 七點，在我公司附近的餐廳。
+- | Budi | Baik. Sampai jumpa besok! | 好。明天見！

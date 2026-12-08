@@ -1,0 +1,60 @@
+// 法文入門：字母與發音（給中文母語者）
+# ALPHA
+a | a | 嘴巴張大，像注音「ㄚ」。 | papa | 爸爸
+e | ə | 沒有符號的 e 在音節裡常唸輕短的 [ə]，像輕輕的「ㄜ」但嘴唇略圓；在字尾通常不發音。 | le | 定冠詞（陽性）
+é | e | 嘴角往兩邊拉、嘴巴半閉，像「ㄟ」只唸前半段，不要滑到「ㄧ」。 | café | 咖啡
+è、ê | ɛ | 嘴巴比 é 張得更開，像英文 bed 的 e，接近「謝」的韻母「ㄝ」。 | mère | 母親
+i、y | i | 像注音「ㄧ」，嘴角拉開。 | ici | 這裡
+o、au、eau | o | 嘴唇圓起來，像注音「ㄛ」。au 和 eau 也唸 [o]，好幾個字母只有一個音。 | beau | 漂亮的
+u | y | 就是注音「ㄩ」：舌頭擺在「ㄧ」的位置，嘴唇圓得像吹口哨。 | tu | 你
+ou | u | 像注音「ㄨ」，嘴唇圓而突出。要和 u [y] 分清楚：vous（您）／ vu（看到了）。 | vous | 您、你們
+eu、œu | ø、œ | 舌頭擺在「ㄝ」的位置，嘴唇圓起來。deux 的 [ø] 嘴巴較閉，sœur 的 [œ] 嘴巴較開。 | deux | 二
+oi | wa | 唸成「ㄨㄚ」，不是「ㄛㄧ」。 | moi | 我
+ai、ei | ɛ | 兩個字母合起來唸一個音 [ɛ]，和 è 一樣。 | lait | 牛奶
+ui | ɥi | 先做出「ㄩ」的嘴形，再很快滑到「ㄧ」，像「ㄩㄧ」，不是「ㄨㄧ」。 | nuit | 夜晚
+an、en、am、em | ɑ̃ | 鼻母音：嘴巴張開唸偏後面的「ㄚ」，氣同時從鼻子出來。結尾舌頭不要碰上顎，不要唸出 n。 | enfant | 孩子
+on、om | ɔ̃ | 鼻母音：嘴唇圓起來像「ㄛ」，氣同時從鼻子出來，有點像「ㄨㄥ」但結尾不閉合。 | bon | 好的
+in、ain、ein、im | ɛ̃ | 鼻母音：嘴形像 è [ɛ]，氣同時從鼻子出來，不要唸出 n。 | pain | 麵包
+un、um | œ̃ | 鼻母音：嘴形像 eu [œ] 再加鼻音。現在很多法國人唸得和 in [ɛ̃] 幾乎一樣。 | lundi | 星期一
+r | ʁ | 小舌音：舌尖放在下排牙齒後面不動，舌根靠近喉嚨輕輕摩擦，像輕輕漱口的聲音。不是捲舌的「ㄖ」，也不是英文的 r。 | rue | 街道
+ch | ʃ | 像英文的 sh，嘴唇稍微突出；接近「ㄕ」但舌頭不捲。 | chat | 貓
+j | ʒ | ch 的有聲版本，喉嚨要振動，像英文 pleasure 裡的 s；不是英文 j 的 [dʒ]。 | jour | 天、日子
+gn | ɲ | 像「ㄋㄧ」黏在一起的一個音，和「娘」的聲母很接近。 | montagne | 山
+c | k 或 s | 在 a、o、u 和子音前唸 [k]（café）；在 e、i、y 前唸 [s]（merci）。 | merci | 謝謝
+ç | s | c 下面加一個小尾巴（cédille），表示在 a、o、u 前面也唸 [s]。 | garçon | 男孩
+g | ɡ 或 ʒ | 在 a、o、u 和子音前唸 [ɡ]（gare）；在 e、i、y 前唸 [ʒ]（manger）。gu 後面接 e、i 時 u 不發音（guide）。 | gare | 火車站
+h | 不發音 | 法文的 h 永遠不發音。「啞音 h」前面可以連音和省略（l'hôtel）；少數「噓音 h」不行（le héros）。 | hôtel | 旅館
+qu | k | 唸 [k]，u 不發音，不像英文的 [kw]。 | qui | 誰
+ph | f | 唸 [f]。 | photo | 照片
+th | t | 唸 [t]，沒有英文咬舌的音。 | thé | 茶
+ill | j 或 ij | 母音後面的 ill 唸 [j]（travailler）；子音後面的 ill 唸 [ij]（fille、famille）。少數例外唸 [il]：ville、mille、tranquille。 | fille | 女孩、女兒
+s（夾在兩個母音之間） | z | 單獨一個 s 夾在兩個母音之間唸 [z]；ss 才唸 [s]。比較 poison（毒藥）和 poisson（魚）。 | maison | 房子
+-tion | sjɔ̃ | 字尾 -tion 的 t 唸 [s]，整個唸 [sjɔ̃]。 | attention | 注意
+p、t、k | p、t、k | 法文的 p、t、k 不送氣，聽起來接近注音「ㄅ、ㄉ、ㄍ」；b、d、g 是聲帶振動的濁音，中文沒有，要多練習分辨 pain（麵包）和 bain（洗澡）。 | tout | 全部
+-er、-ez（字尾） | e | 動詞原形字尾 -er 和 vous 變化字尾 -ez 都唸 [e]，和 é 一樣，r、z 不發音。 | parler | 說
+字尾子音 | 不發音 | 字尾的 -s、-t、-d、-x、-p 通常不發音；c、r、f、l 結尾則常常要發音（avec、bonjour、neuf、il）。 | petit | 小的
+
+# GRAMMAR
+G | 字尾子音通常不發音 | 法文單字最後的子音（特別是 -s、-t、-d、-x、-p）通常不發音：petit 唸 [pəti]，trois 唸 [tʁwa]。但是 c、r、f、l 結尾的字常常要發音，可以用英文 CaReFuL 裡的四個子音來記：avec、bonjour、neuf、hôtel。動詞原形字尾 -er 的 r 不發音。 | Paris est grand. | 巴黎很大。
+Q | 下列哪一個字的字尾子音「要」發音？ | petit | trois | avec | grand | C | avec 以 c 結尾，要唸 [avɛk]；petit、trois、grand 的字尾子音都不發音。
+Q | 「beaucoup」怎麼唸？ | [boku] | [bokup] | [beoku] | [bokuz] | A | eau 唸 [o]、ou 唸 [u]，字尾的 p 不發音，所以是 [boku]。
+G | 字尾的 e 不發音 | 沒有符號的字尾 -e 不發音，但它會讓前面的子音唸出來：petit [pəti] → petite [pətit]、grand [ɡʁɑ̃] → grande [ɡʁɑ̃d]。所以形容詞的陰性常常「聽得到」字尾子音。有符號的 -é 則一定要唸 [e]。 | Elle est grande. | 她很高。
+Q | 「petite」最後唸出來的音是什麼？ | [i] | [e] | [ə] | [t] | D | 字尾的 e 不發音，但讓前面的 t 唸出來，所以 petite 唸 [pətit]。
+Q | 下列哪一個字的最後一個字母「要」發音？ | table | café | porte | madame | B | café 的 é 有符號，唸 [e]；table、porte、madame 的字尾 e 都不發音。
+G | 連音（liaison） | 前一個字原本不發音的字尾子音，遇到後面母音或啞音 h 開頭的字時，要唸出來並接到下一個字：les amis 唸 [lezami]、vous avez 唸 [vuzave]。連音時 s、x 唸 [z]，d 唸 [t]，n 唸 [n]。et（和）的後面永遠不連音。 | Nous avons deux enfants. | 我們有兩個孩子。
+Q | 「les enfants」正確的唸法是哪一個？ | [le ɑ̃fɑ̃] | [lezɑ̃fɑ̃] | [lesɑ̃fɑ̃] | [lɛs ɑ̃fɑ̃t] | B | les 的 s 遇到母音開頭的 enfants 要連音，而且唸成 [z]；enfants 字尾的 ts 不發音。
+Q | 下列哪一組「不可以」連音？ | vous êtes | un ami | ils ont | et elle | D | et 的 t 永遠不發音，後面也不連音。其他三組都必須連音：[vuzɛt]、[œ̃nami]、[ilzɔ̃]。
+G | 省略（élision） | je、le、la、ne、de、me、te、se、que 這些短字遇到母音或啞音 h 開頭的字時，要把字尾的母音換成撇號：je aime → j'aime、le hôtel → l'hôtel。si 只在 il、ils 前面省略（s'il）。tu 和 qui 不省略，要寫 tu as、qui est。 | J'habite à l'hôtel. | 我住在旅館。
+Q | 下列哪一個寫法正確？ | je aime | j'aime | j aime | ja'ime | B | je 遇到母音開頭的 aime，要省略 e、加撇號，寫成 j'aime。
+Q | ___ école est grande. | L' | La | Le | Les | A | école 是母音開頭的陰性單數名詞，la 要省略成 l'。Les 是複數，和動詞 est 不合。
+Q | 下列哪一個寫法正確？ | t'as un livre | si elle veut | le ami | je ne ai pas | B | si 只在 il、ils 前省略，所以 si elle 不省略，寫法正確。標準寫法裡 tu 不省略（tu as）；le ami 要寫 l'ami；ne ai 要寫 n'ai。
+G | 重音符號與拼字符號 | 法文有五種符號：é（尖音符，唸 [e]）；è、à、ù（重音符，è 唸 [ɛ]）；ê、â、î、ô、û（長音符，ê 唸 [ɛ]）；ç（軟音符，唸 [s]）；ë、ï（分音符，表示和前一個母音分開唸，例如 Noël）。符號是拼字的一部分，不能省略：ou 是「或者」，où 是「哪裡」。 | Où est le café ? | 咖啡館在哪裡？
+Q | 哪一個字母唸嘴巴較閉的 [e]？ | è | ê | é | 字尾沒有符號的 e | C | é（尖音符）唸 [e]；è 和 ê 唸嘴巴較開的 [ɛ]；字尾沒有符號的 e 不發音。
+Q | 「où」是什麼意思？ | 哪裡 | 或者 | 和 | 有 | A | 有重音符的 où 是「哪裡」；沒有符號的 ou 才是「或者」。
+Q | 「français」裡的 ç 怎麼唸？ | [k] | [ʃ] | [z] | [s] | D | ç 表示 c 在 a、o、u 前面也唸 [s]，所以 français 唸 [fʁɑ̃sɛ]。
+G | 鼻母音什麼時候不鼻化 | 「母音 + n 或 m」在字尾或子音前面唸鼻母音（bon [bɔ̃]、enfant [ɑ̃fɑ̃]）。但是如果 n、m 後面接母音，或是寫成 nn、mm，就不鼻化，n、m 要清楚唸出來：bonne [bɔn]、ami [ami]、une [yn]。 | Un bon ami, une bonne amie. | 一個好朋友（男），一個好朋友（女）。
+Q | 下列哪一個字含有鼻母音？ | bonne | une | pain | ami | C | pain 的 ain 在字尾，唸鼻母音 [pɛ̃]。bonne、une、ami 的 n、m 後面都有母音，所以不鼻化。
+Q | 「bon」和「bonne」的發音差在哪裡？ | 兩個字發音完全一樣 | bon 唸鼻母音 [bɔ̃]，bonne 唸 [bɔn] | bon 唸 [bɔn]，bonne 唸鼻母音 [bɔ̃] | bonne 的字尾多唸一個 [e] | B | bon 的 on 在字尾，唸鼻母音；bonne 寫成 nn 加 e，不鼻化，n 要唸出來，字尾的 e 不發音。
+G | c 和 g 的兩種唸法 | c 和 g 在 a、o、u 前面唸硬音 [k]、[ɡ]（café、gare），在 e、i、y 前面唸軟音 [s]、[ʒ]（merci、manger）。要在 a、o、u 前面保持軟音時，c 要寫成 ç（garçon），g 的後面要加 e（nous mangeons）。 | Nous mangeons avec un garçon français. | 我們和一個法國男孩一起吃飯。
+Q | 下列哪一個字的 c 唸 [s]？ | café | école | cuisine | cinéma | D | c 在 i 前面唸 [s]，所以 cinéma 唸 [sinema]。café、école、cuisine 的 c 在 a、o、u 前面，唸 [k]。
+Q | 為什麼「nous mangeons」要多寫一個 e？ | 讓 g 在 o 前面保持 [ʒ] 的音 | 表示主詞是複數 | 表示過去的時間 | 讓字尾唸成 [e] | A | g 在 o 前面會變成硬音 [ɡ]，加一個 e 才能保持 manger 原來的 [ʒ]。這個 e 本身不發音。

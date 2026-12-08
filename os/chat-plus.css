@@ -287,3 +287,17 @@
   box-shadow: inset 0 0 0 1px rgba(255, 227, 163, .28); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .xp-coinchip[hidden] { display: none; }
 .xp-coinchip i { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, #FFE3A3, #E8A94B); box-shadow: 0 0 8px rgba(255, 227, 163, .5); }
+
+/* 動態紅包封面：都很慢（4 秒以上一個週期）、不閃爍；減少動態效果時靜止 */
+.xp-rp-hi.xp-an::after, .xp-cv.xp-an .xp-cv-art::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.xp-cv.xp-an .xp-cv-art::before { z-index: 0; }
+.xp-cv.xp-an .xp-cv-art::after { z-index: 1; -webkit-clip-path: ellipse(92% 74% at 50% 0%); clip-path: ellipse(92% 74% at 50% 0%); }
+.xp-rp-hi.an_koi::after, .xp-cv.an_koi .xp-cv-art::after { background: radial-gradient(60px 26px at 22% 28%, rgba(255, 245, 230, .7), transparent 70%), radial-gradient(50px 22px at 72% 66%, rgba(255, 200, 150, .65), transparent 70%); animation: xpKoi 9s ease-in-out infinite alternate; }
+@keyframes xpKoi { from { transform: translate(-14px, 6px); } to { transform: translate(20px, -8px); } }
+.xp-rp-hi.an_lantern::after, .xp-cv.an_lantern .xp-cv-art::after { background: radial-gradient(120px 90px at 50% 0%, rgba(255, 221, 140, .8), transparent 72%); animation: xpGlow 4.5s ease-in-out infinite alternate; }
+@keyframes xpGlow { from { opacity: .3; } to { opacity: 1; } }
+.xp-rp-hi.an_star::after, .xp-cv.an_star .xp-cv-art::after { background-image: radial-gradient(1.6px 1.6px at 12px 8px, #fff, transparent), radial-gradient(1.2px 1.2px at 40px 30px, #cfd8ff, transparent), radial-gradient(1.8px 1.8px at 70px 16px, #fff, transparent); background-size: 90px 48px; animation: xpStar 7s linear infinite; }
+@keyframes xpStar { to { background-position: -90px 48px; } }
+.xp-rp-hi.an_sakura::after, .xp-cv.an_sakura .xp-cv-art::after { background-image: radial-gradient(5px 3px at 10px 6px, rgba(255, 255, 255, .9), transparent), radial-gradient(4px 2.5px at 44px 26px, rgba(255, 240, 245, .85), transparent), radial-gradient(5px 3px at 74px 12px, rgba(255, 255, 255, .8), transparent); background-size: 90px 40px; animation: xpPetal 8s linear infinite; }
+@keyframes xpPetal { to { background-position: -30px 40px; } }
+@media (prefers-reduced-motion: reduce) { .xp-rp-hi.xp-an::after, .xp-cv.xp-an .xp-cv-art::after { animation: none !important; } }

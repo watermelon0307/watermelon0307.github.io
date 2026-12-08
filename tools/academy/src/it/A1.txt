@@ -1,0 +1,232 @@
+// A1・入門
+# VOCAB
+// 問候
+ciao | ˈtʃao | 感 | 嗨、再見 | [Ciao], Marco! Come stai? | 嗨，Marco！你好嗎？ | 問候
+buongiorno | bwonˈdʒorno | 感 | 早安、您好 | [Buongiorno], signora Rossi! | 早安，Rossi 太太！ | 問候
+buonasera | - | 感 | 晚安（見面用） | [Buonasera], un tavolo per due, per favore. | 晚安，麻煩給我們兩個人的位子。 | 問候
+grazie | ˈɡrattsje | 感 | 謝謝 | [Grazie] per il caffè! | 謝謝你的咖啡！ | 問候
+prego | ˈprɛɡo | 感 | 不客氣、請 | — Grazie mille! — [Prego]! | 「非常感謝！」「不客氣！」 | 問候
+scusa | - | 感 | 對不起、不好意思 | [Scusa], dov'è il bagno? | 不好意思，廁所在哪裡？ | 問候
+per favore | - | 片語 | 請、麻煩 | Un caffè, [per favore]. | 請給我一杯咖啡。 | 問候
+arrivederci | arriveˈdertʃi | 感 | 再見（客氣） | [Arrivederci], a domani! | 再見，明天見！ | 問候
+sì | - | 副 | 是、對 | [Sì], sono italiano. | 是的，我是義大利人。 | 問候
+no | - | 副 | 不、不是 | [No], non sono di Roma. | 不，我不是羅馬人。 | 問候
+piacere | pjaˈtʃere | 感 | 幸會 | [Piacere], io sono Anna. | 幸會，我是 Anna。 | 問候
+// 家人朋友
+la famiglia | faˈmiʎʎa | 名 | 家庭、家人 | La mia [famiglia] abita a Taipei. | 我的家人住在台北。 | 家人朋友
+la madre | - | 名 | 母親 | Mia [madre] lavora in una banca. | 我母親在銀行工作。 | 家人朋友
+il padre | - | 名 | 父親 | Mio [padre] ha cinquant'anni. | 我父親五十歲。 | 家人朋友
+il fratello | - | 名 | 兄弟 | Mio [fratello] si chiama Luca. | 我的哥哥叫 Luca。 | 家人朋友
+la sorella | - | 名 | 姊妹 | Mia [sorella] studia a Roma. | 我的姊姊在羅馬念書。 | 家人朋友
+il figlio | ˈfiʎʎo | 名 | 兒子 | Il loro [figlio] ha tre anni. | 他們的兒子三歲。 | 家人朋友
+il nonno | - | 名 | 爺爺、外公 | Il [nonno] legge il giornale. | 爺爺在看報紙。 | 家人朋友
+un amico | - | 名 | 朋友 | Paolo è un [amico] di mio fratello. | Paolo 是我哥哥的朋友。 | 家人朋友
+il bambino | - | 名 | 小孩、小男孩 | Il [bambino] gioca con il gatto. | 小男孩在跟貓玩。 | 家人朋友
+il nome | - | 名 | 名字 | Il mio [nome] è Marta. | 我的名字是 Marta。 | 家人朋友
+// 食物
+il pane | - | 名 | 麵包 | Compro il [pane] ogni mattina. | 我每天早上買麵包。 | 食物
+un'acqua | ˈakkwa | 名 | 水 | Bevo molta [acqua]. | 我喝很多水。 | 食物
+il caffè | caf-FÈ | 名 | 咖啡 | Prendo un [caffè] al bar. | 我在咖啡吧喝一杯咖啡。 | 食物
+il vino | - | 名 | 葡萄酒 | Questo [vino] è italiano. | 這瓶葡萄酒是義大利的。 | 食物
+la pasta | - | 名 | 義大利麵 | Oggi mangiamo la [pasta] al pomodoro. | 今天我們吃番茄義大利麵。 | 食物
+la pizza | ˈpittsa | 名 | 披薩 | La [pizza] è pronta! | 披薩好了！ | 食物
+il formaggio | forˈmaddʒo | 名 | 乳酪、起司 | Mi piace molto il [formaggio]. | 我很喜歡起司。 | 食物
+la carne | - | 名 | 肉 | Non mangio la [carne]. | 我不吃肉。 | 食物
+il pesce | ˈpeʃʃe | 名 | 魚 | Il venerdì mangiamo il [pesce]. | 星期五我們吃魚。 | 食物
+la mela | - | 名 | 蘋果 | Mangio una [mela] ogni giorno. | 我每天吃一顆蘋果。 | 食物
+il gelato | dʒeˈlato | 名 | 冰淇淋 | Ti piace il [gelato]? | 你喜歡冰淇淋嗎？ | 食物
+la colazione | kolatˈtsjone | 名 | 早餐 | Faccio [colazione] alle sette. | 我七點吃早餐。 | 食物
+il pranzo | ˈprandzo | 名 | 午餐 | Il [pranzo] è all'una. | 午餐是一點。 | 食物
+la cena | ˈtʃena | 名 | 晚餐 | La [cena] è alle otto. | 晚餐是八點。 | 食物
+mangiare | manˈdʒare | 動 | 吃 | A pranzo [mangio] un panino. | 午餐我吃一個三明治。 | 食物
+bere | - | 動 | 喝 | Che cosa [bevi]? | 你喝什麼？ | 食物
+// 數字
+il numero | NÙ-me-ro | 名 | 數字、號碼 | Qual è il tuo [numero] di telefono? | 你的電話號碼是幾號？ | 數字
+due | - | 數 | 二 | Ho [due] gatti. | 我有兩隻貓。 | 數字
+tre | - | 數 | 三 | Il bambino ha [tre] anni. | 這個小孩三歲。 | 數字
+quattro | ˈkwattro | 數 | 四 | In casa siamo in [quattro]. | 我們家有四個人。 | 數字
+cinque | ˈtʃinkwe | 數 | 五 | La lezione finisce alle [cinque]. | 課五點結束。 | 數字
+dieci | ˈdjɛtʃi | 數 | 十 | Il biglietto costa [dieci] euro. | 票要十歐元。 | 數字
+// 時間
+oggi | ˈɔddʒi | 副 | 今天 | [Oggi] non lavoro. | 我今天不上班。 | 時間
+domani | - | 副 | 明天 | [Domani] vado al mare. | 我明天去海邊。 | 時間
+il giorno | ˈdʒorno | 名 | 天、日子 | Che [giorno] è oggi? | 今天星期幾？ | 時間
+la settimana | - | 名 | 星期、週 | Una [settimana] ha sette giorni. | 一個星期有七天。 | 時間
+un anno | - | 名 | 年 | Un [anno] ha dodici mesi. | 一年有十二個月。 | 時間
+un'ora | - | 名 | 小時 | La lezione dura un'[ora]. | 這堂課一個小時。 | 時間
+la mattina | - | 名 | 早上 | La [mattina] bevo un caffè. | 我早上喝一杯咖啡。 | 時間
+la sera | - | 名 | 晚上 | La [sera] guardo un film. | 我晚上看一部電影。 | 時間
+la notte | ˈnɔtte | 名 | 夜晚 | Di [notte] la città è tranquilla. | 夜裡城市很安靜。 | 時間
+il lunedì | lu-ne-DÌ | 名 | 星期一 | Il [lunedì] ho lezione di italiano. | 我每個星期一有義大利文課。 | 時間
+la domenica | do-MÉ-ni-ca | 名 | 星期日 | La [domenica] pranzo con i nonni. | 星期日我和爺爺奶奶一起吃午餐。 | 時間
+// 居家
+la casa | - | 名 | 家、房子 | La mia [casa] è vicino alla stazione. | 我家在車站附近。 | 居家
+la camera | CÀ-me-ra | 名 | 房間、臥室 | La mia [camera] è piccola. | 我的房間很小。 | 居家
+la cucina | kuˈtʃina | 名 | 廚房 | La mamma è in [cucina]. | 媽媽在廚房。 | 居家
+il bagno | ˈbaɲɲo | 名 | 浴室、廁所 | Il [bagno] è vicino alla cucina. | 浴室在廚房旁邊。 | 居家
+il tavolo | TÀ-vo-lo | 名 | 桌子 | Le chiavi sono sul [tavolo]. | 鑰匙在桌上。 | 居家
+il letto | ˈlɛtto | 名 | 床 | Vado a [letto] alle undici. | 我十一點上床睡覺。 | 居家
+la porta | ˈpɔrta | 名 | 門 | Chiudi la [porta], per favore. | 請把門關上。 | 居家
+la finestra | - | 名 | 窗戶 | Apro la [finestra] perché fa caldo. | 因為很熱，我把窗戶打開。 | 居家
+la chiave | ˈkjave | 名 | 鑰匙 | Dov'è la [chiave] di casa? | 家裡的鑰匙在哪裡？ | 居家
+il gatto | - | 名 | 貓 | Il [gatto] dorme sul letto. | 貓在床上睡覺。 | 居家
+// 城市
+la città | cit-TÀ | 名 | 城市 | Roma è una [città] molto bella. | 羅馬是一座很美的城市。 | 城市
+la piazza | ˈpjattsa | 名 | 廣場 | Ci vediamo in [piazza] alle sei. | 我們六點在廣場見。 | 城市
+il bar | - | 名 | 咖啡吧 | Il [bar] apre alle sei di mattina. | 咖啡吧早上六點開門。 | 城市
+il ristorante | - | 名 | 餐廳 | Stasera mangiamo al [ristorante]. | 今天晚上我們在餐廳吃飯。 | 城市
+il negozio | neˈɡɔttsjo | 名 | 商店 | Il [negozio] è chiuso la domenica. | 這家店星期日不營業。 | 城市
+la stazione | statˈtsjone | 名 | 車站 | Scusi, dov'è la [stazione]? | 不好意思，請問車站在哪裡？ | 城市
+il treno | ˈtrɛno | 名 | 火車 | Il [treno] per Milano parte alle nove. | 往米蘭的火車九點開。 | 城市
+la macchina | MÀC-chi-na | 名 | 汽車 | Vado al lavoro in [macchina]. | 我開車去上班。 | 城市
+// 學習工作
+la scuola | ˈskwɔla | 名 | 學校 | I bambini vanno a [scuola] a piedi. | 孩子們走路上學。 | 學習工作
+il libro | - | 名 | 書 | Leggo un [libro] in italiano. | 我在讀一本義大利文的書。 | 學習工作
+lo studente | stuˈdɛnte | 名 | 學生 | Lo [studente] ascolta il professore. | 學生在聽老師講課。 | 學習工作
+il professore | - | 名 | 教授、老師 | Il [professore] parla lentamente. | 老師說得很慢。 | 學習工作
+la lezione | letˈtsjone | 名 | 課、課程 | La [lezione] comincia alle nove. | 課九點開始。 | 學習工作
+la parola | paˈrɔla | 名 | 字、單字 | Non capisco questa [parola]. | 我不懂這個字。 | 學習工作
+la domanda | - | 名 | 問題 | Ho una [domanda]. | 我有一個問題。 | 學習工作
+il lavoro | - | 名 | 工作 | Mio padre cerca un [lavoro]. | 我父親在找工作。 | 學習工作
+// 日常動作
+essere | ÈS-se-re | 動 | 是、在 | Io [sono] di Taipei. | 我是台北人。 | 日常動作
+avere | - | 動 | 有 | [Ho] una sorella e un fratello. | 我有一個姊姊和一個哥哥。 | 日常動作
+parlare | - | 動 | 說、講 | [Parli] italiano? | 你會說義大利文嗎？ | 日常動作
+abitare | - | 動 | 住 | [Abito] a Milano con due amici. | 我和兩個朋友住在米蘭。 | 日常動作
+andare | - | 動 | 去 | Stasera [vado] al cinema. | 今天晚上我去看電影。 | 日常動作
+venire | - | 動 | 來 | [Vieni] a casa mia domani? | 你明天來我家嗎？ | 日常動作
+fare | - | 動 | 做 | Che cosa [fai] stasera? | 你今天晚上做什麼？ | 日常動作
+volere | - | 動 | 想要 | [Voglio] imparare l'italiano. | 我想學義大利文。 | 日常動作
+potere | - | 動 | 能、可以 | [Posso] entrare? | 我可以進來嗎？ | 日常動作
+capire | - | 動 | 懂、了解 | Scusi, non [capisco]. | 不好意思，我聽不懂。 | 日常動作
+leggere | LÈG-ge-re | 動 | 讀、閱讀 | La sera [leggo] un libro. | 晚上我看書。 | 日常動作
+scrivere | SCRÌ-ve-re | 動 | 寫 | [Scrivo] un messaggio a Maria. | 我寫訊息給 Maria。 | 日常動作
+dormire | - | 動 | 睡覺 | Il sabato [dormo] fino alle dieci. | 星期六我睡到十點。 | 日常動作
+comprare | - | 動 | 買 | Devo [comprare] il latte. | 我得買牛奶。 | 日常動作
+studiare | - | 動 | 學習、讀書 | [Studio] italiano da tre mesi. | 我學義大利文三個月了。 | 日常動作
+lavorare | - | 動 | 工作 | Mia sorella [lavora] in un negozio. | 我姊姊在一家店工作。 | 日常動作
+guardare | - | 動 | 看 | I bambini [guardano] la TV. | 孩子們在看電視。 | 日常動作
+prendere | PRÈN-de-re | 動 | 拿、搭、點（餐） | [Prendo] l'autobus alle otto. | 我八點搭公車。 | 日常動作
+// 描述
+grande | - | 形 | 大的 | Milano è una città [grande]. | 米蘭是一座大城市。 | 描述
+piccolo | PÌC-co-lo | 形 | 小的 | Abbiamo un giardino [piccolo]. | 我們有一個小花園。 | 描述
+bello | ˈbɛllo | 形 | 漂亮的、美好的 | Che [bella] giornata! | 多麼美好的一天！ | 描述
+buono | ˈbwɔno | 形 | 好的、好吃的 | Questo gelato è molto [buono]. | 這個冰淇淋很好吃。 | 描述
+nuovo | ˈnwɔvo | 形 | 新的 | Ho un telefono [nuovo]. | 我有一支新手機。 | 描述
+vecchio | ˈvɛkkjo | 形 | 老的、舊的 | La mia macchina è [vecchia]. | 我的車很舊。 | 描述
+caldo | - | 形 | 熱的 | Il caffè è ancora [caldo]. | 咖啡還是熱的。 | 描述
+freddo | - | 形 | 冷的 | L'acqua del mare è [fredda]. | 海水很冰。 | 描述
+stanco | - | 形 | 累的 | Stasera sono molto [stanco]. | 我今天晚上很累。 | 描述
+felice | feˈlitʃe | 形 | 快樂的 | Sono [felice] di vederti. | 我很高興見到你。 | 描述
+italiano | - | 形 | 義大利的 | Mi piace il cinema [italiano]. | 我喜歡義大利電影。 | 描述
+molto | - | 副 | 很、非常 | Questa casa è [molto] grande. | 這棟房子很大。 | 描述
+bene | ˈbɛne | 副 | 好、很好 | Parli [bene] l'italiano! | 你義大利文說得很好！ | 描述
+anche | - | 副 | 也 | Parlo italiano e [anche] inglese. | 我會說義大利文，也會說英文。 | 描述
+qui | - | 副 | 這裡 | Abito [qui] da due anni. | 我在這裡住了兩年。 | 描述
+dove | - | 副 | 哪裡 | [Dove] abiti? | 你住哪裡？ | 描述
+
+# GRAMMAR
+G | essere（是）與主詞代名詞 | essere 是不規則動詞：io sono、tu sei、lui/lei è、noi siamo、voi siete、loro sono。動詞變化已經看得出主詞，所以主詞代名詞常常省略。注意 è（是）有重音符號，e（和）沒有。 | Sono di Taiwan. | 我是台灣人。
+Q | Noi ___ studenti. | sono | siete | siamo | sei | C | 主詞 noi（我們）配 siamo。sono 是 io 或 loro，siete 是 voi，sei 是 tu。
+Q | Maria ___ di Milano. | è | e | sei | sono | A | 主詞是第三人稱單數，用 è。沒有重音符號的 e 是連接詞「和」；sei 配 tu，sono 配 io 或 loro。
+G | avere（有） | avere 也是不規則動詞：ho、hai、ha、abbiamo、avete、hanno，h 不發音。除了表示「有」，年齡、餓、渴也用 avere：ho vent'anni（我二十歲）、ho fame（我餓了）、ho sete（我渴了）。 | Ho un fratello e due sorelle. | 我有一個哥哥和兩個姊姊。
+Q | Quanti anni ___ tu? | ha | hai | ho | avete | B | 主詞 tu 配 hai。ha 是 lui/lei，ho 是 io，avete 是 voi。
+Q | 「我二十歲」怎麼說？ | Sono vent'anni. | Faccio vent'anni. | Sto vent'anni. | Ho vent'anni. | D | 義大利文說年齡用 avere：Ho vent'anni。不能照中文或英文的習慣用 essere。
+G | 名詞的性別與複數 | 名詞分陽性和陰性。-o 結尾多半是陽性，複數變 -i；-a 結尾多半是陰性，複數變 -e；-e 結尾的陽性、陰性都有，複數一律變 -i。 | Un libro, due libri; una casa, due case. | 一本書、兩本書；一棟房子、兩棟房子。
+Q | 「il libro」的複數是？ | i libri | le libre | i libro | gli libri | A | -o 結尾的陽性名詞複數變 -i，冠詞 il 的複數是 i。libro 開頭是一般子音，不用 gli。
+Q | 「la lezione」的複數是？ | le lezione | i lezioni | le lezioni | le leziona | C | -e 結尾的名詞複數變 -i；lezione 是陰性，冠詞用 le，所以是 le lezioni。
+G | 定冠詞 il、lo、la、l'、i、gli、le | 陽性：一般子音前用 il（複數 i）；s＋子音、z、gn、ps 前面用 lo（複數 gli）；母音前用 l'（複數 gli）。陰性：子音前用 la，母音前用 l'，複數都是 le。 | Il ragazzo, lo studente, l'amico, la ragazza. | 男孩、學生、朋友、女孩。
+Q | ___ studente è in classe. | Il | Lo | La | L' | B | studente 是陽性，開頭是 s＋子音，冠詞用 lo。
+Q | ___ amici di Paolo sono simpatici. | I | Le | Gli | Lo | C | amici 是陽性複數，而且開頭是母音，冠詞用 gli。i 用在一般子音前，le 是陰性複數，lo 是單數。
+G | 不定冠詞 un、uno、una、un' | 陽性一般用 un，在 s＋子音、z 等前面用 uno；陰性在子音前用 una，在母音前用 un'。不定冠詞沒有複數形。 | Ho un gatto e una macchina. | 我有一隻貓和一輛車。
+Q | Ho ___ amica a Roma. | un | uno | una | un' | D | amica 是陰性，開頭是母音，用 un'。un 和 uno 是陽性；una 用在子音前。
+Q | Vorrei ___ zaino nuovo. | un | uno | una | un' | B | zaino（背包）是陽性，開頭是 z，要用 uno。
+G | 現在式：-are 動詞 | 去掉 -are，加上 -o、-i、-a、-iamo、-ate、-ano：parlo、parli、parla、parliamo、parlate、parlano。loro 的重音不在字尾上（PAR-la-no）。 | Parlo italiano e inglese. | 我會說義大利文和英文。
+Q | Voi ___ italiano? | parli | parlate | parlano | parliamo | B | 主詞 voi 的字尾是 -ate。parli 是 tu，parlano 是 loro，parliamo 是 noi。
+Q | Loro ___ a Napoli. | abita | abitiamo | abitate | abitano | D | 主詞 loro 的字尾是 -ano。
+G | 現在式：-ere 與 -ire 動詞 | -ere 動詞：-o、-i、-e、-iamo、-ete、-ono（prendo、prendi、prende…）。-ire 動詞：-o、-i、-e、-iamo、-ite、-ono（dormo、dormi、dorme…）。許多 -ire 動詞（capire、finire、preferire）在 io、tu、lui、loro 要加 -isc-：capisco、capisci、capisce、capiscono。 | Capisci l'italiano? | 你懂義大利文嗎？
+Q | Tu ___ un caffè? | prendo | prende | prendi | prendete | C | 主詞 tu 的字尾是 -i。prendo 是 io，prende 是 lui/lei，prendete 是 voi。
+Q | Io non ___ la domanda. | capo | capisco | capisce | capiamo | B | capire 在 io 要加 -isc-：capisco。capisce 是 lui/lei，capiamo 是 noi；沒有 capo 這個變化。
+G | 形容詞的一致 | 形容詞要跟名詞的性別、單複數一致，通常放在名詞後面。-o 結尾的形容詞有四種形式：-o、-a、-i、-e；-e 結尾的只有兩種：單數 -e、複數 -i。 | Una casa piccola, due case piccole. | 一棟小房子、兩棟小房子。
+Q | Le case sono ___. | piccolo | piccola | piccoli | piccole | D | case 是陰性複數，形容詞用 -e：piccole。
+Q | I ragazzi sono ___. | felice | felici | felicie | felica | B | felice 是 -e 結尾的形容詞，複數不分陰陽性都變 -i：felici。
+G | c'è 與 ci sono（有） | 表示「某個地方有…」：後面接單數名詞用 c'è，接複數名詞用 ci sono。否定是 non c'è、non ci sono。 | In piazza c'è un bar. | 廣場上有一家咖啡吧。
+Q | In cucina ___ un tavolo. | c'è | ci sono | sono | ci è | A | un tavolo 是單數，用 c'è。ci sono 接複數；ci 和 è 一定要縮寫成 c'è。
+Q | In classe ___ venti studenti. | c'è | ci è | ci sono | è | C | venti studenti 是複數，用 ci sono。
+G | 否定：non | 把 non 放在動詞前面就變成否定句。單獨回答「不」用 no，但否定動詞一定用 non。 | Non parlo francese. | 我不會說法文。
+Q | 下列哪一句正確？ | Non mangio carne. | Mangio non carne. | Mangio carne non. | No mangio carne. | A | non 要放在動詞前面。no 只能單獨當回答，不能用來否定動詞。
+Q | — Sei di Roma? — No, ___ sono di Roma. | né | niente | no | non | D | 否定動詞用 non，放在動詞 sono 前面。
+G | 疑問詞 | 常用疑問詞：chi（誰）、che cosa（什麼）、dove（哪裡）、quando（什麼時候）、come（怎麼樣）、perché（為什麼）、quanto（多少）。問句的語序和直述句一樣，靠句尾語調上揚來表示。 | Che cosa mangi? | 你吃什麼？
+Q | — ___ abiti? — Abito a Taipei. | Chi | Quando | Dove | Quanto | C | 回答是地點（住在台北），所以用 dove（哪裡）。
+Q | — ___ ti chiami? — Mi chiamo Luca. | Come | Che | Dove | Chi | A | 問名字的固定說法是 Come ti chiami?（你叫什麼名字？）。
+G | 所有格 | 所有格前面通常要加定冠詞，而且跟「被擁有的東西」的性別、數一致：il mio libro、la mia casa、i miei amici、le mie amiche。單數的親屬稱謂不加冠詞：mia madre、mio fratello。 | La mia casa è vicino al mare. | 我家在海邊附近。
+Q | ___ libro è sul tavolo.（我的書） | Mio | Il mio | La mia | I miei | B | libro 是陽性單數，所有格前面要加冠詞：il mio libro。
+Q | ___ sorella si chiama Anna.（我的姊姊） | Il mio | La mia | Mio | Mia | D | 單數的親屬稱謂不加冠詞，sorella 是陰性，所以是 mia sorella。
+G | 介系詞 a、in、di、da | a 用在城市前（a Roma）；in 用在國家、大區前（in Italia），也用在交通工具前（in treno）；di 表示所屬或出身（il libro di Maria、sono di Taipei）；da 表示「從…」（vengo da Milano）。 | Vado a Roma in treno. | 我搭火車去羅馬。
+Q | Abito ___ Roma. | in | a | di | da | B | 城市名稱前面用 a：abito a Roma。
+Q | In estate vado ___ Italia. | a | di | in | per | C | 國家名稱前面用 in：vado in Italia。
+G | 介系詞與冠詞的合併 | a、di、da、in、su 遇到定冠詞要合成一個字：a＋il＝al、di＋il＝del、da＋il＝dal、in＋il＝nel、su＋il＝sul；遇到 lo、la、l' 則是 allo、alla、all'（dello、della、dell'…）。 | Il gatto è sul letto. | 貓在床上。
+Q | Vado ___ supermercato.（a ＋ il） | allo | alla | al | ai | C | supermercato 是陽性單數，冠詞是 il，a＋il＝al。
+Q | Il libro ___ studente è nuovo.（di ＋ lo） | del | dello | della | dei | B | studente 的冠詞是 lo，di＋lo＝dello。
+G | piacere（喜歡） | 義大利文的「喜歡」是「某物讓我喜歡」，喜歡的東西才是主詞。單數名詞或動詞原形用 mi piace，複數名詞用 mi piacciono。「你喜歡」是 ti piace、ti piacciono。 | Mi piace il gelato. | 我喜歡冰淇淋。
+Q | Mi ___ la pizza. | piace | piacciono | piaccio | piaci | A | la pizza 是單數，用 piace。
+Q | Ti ___ i gatti? | piace | piaci | piacete | piacciono | D | i gatti 是複數，動詞用 piacciono。
+G | 不規則動詞 andare、fare、venire | andare（去）：vado、vai、va、andiamo、andate、vanno。fare（做）：faccio、fai、fa、facciamo、fate、fanno。venire（來）：vengo、vieni、viene、veniamo、venite、vengono。 | Che cosa fai stasera? | 你今天晚上做什麼？
+Q | Domani noi ___ al mare. | vanno | andate | andiamo | vado | C | 主詞 noi 配 andiamo。vanno 是 loro，andate 是 voi，vado 是 io。
+Q | Che cosa ___ i bambini? | fa | fanno | fate | facciamo | B | 主詞 i bambini 是第三人稱複數，fare 的變化是 fanno。
+
+# READING
+R | 我的家人 | Mi chiamo Sara e ho ventidue anni. Abito a Bologna con la mia famiglia. Mio padre lavora in una banca e mia madre è insegnante. Ho un fratello, Luca: ha sedici anni e va a scuola. Abbiamo anche un gatto bianco. La domenica mangiamo insieme a casa dei nonni. | 我叫 Sara，今年二十二歲。我和家人住在波隆那。我父親在銀行工作，母親是老師。我有一個弟弟 Luca，他十六歲，還在上學。我們還有一隻白貓。星期日我們一起在爺爺奶奶家吃飯。
+Q | Sara 住在哪裡？ | 羅馬 | 波隆那 | 米蘭 | 拿坡里 | B | 文中說 Abito a Bologna（我住在波隆那）。
+Q | Sara 的弟弟幾歲？ | 六歲 | 十二歲 | 二十二歲 | 十六歲 | D | 文中說 Luca: ha sedici anni（十六歲）。二十二歲是 Sara 自己。
+Q | 星期日他們在哪裡吃飯？ | 在爺爺奶奶家 | 在餐廳 | 在學校 | 在銀行 | A | 文中說 La domenica mangiamo insieme a casa dei nonni。
+R | 早上的咖啡吧 | Ogni mattina Paolo va al bar vicino alla stazione. Prende un cappuccino e un cornetto. Il bar è piccolo ma molto bello. Il barista si chiama Gino ed è simpatico. Paolo legge il giornale e poi prende il treno per andare al lavoro. | 每天早上 Paolo 都去車站附近的咖啡吧。他點一杯卡布奇諾和一個可頌。咖啡吧很小，但是很漂亮。店員叫 Gino，人很親切。Paolo 看看報紙，然後搭火車去上班。
+Q | Paolo 早上喝什麼？ | 一杯卡布奇諾 | 一杯茶 | 一杯牛奶 | 一杯葡萄酒 | A | 文中說 Prende un cappuccino e un cornetto。
+Q | 咖啡吧在哪裡？ | 在學校旁邊 | 在車站附近 | 在廣場上 | 在超市裡 | B | 文中說 il bar vicino alla stazione（車站附近的咖啡吧）。
+Q | Paolo 怎麼去上班？ | 開車 | 走路 | 搭火車 | 搭公車 | C | 文中說 prende il treno per andare al lavoro（搭火車去上班）。
+R | 我的房間 | La mia camera è piccola ma luminosa. Ci sono un letto, un tavolo e una sedia. Sul tavolo ci sono molti libri e un computer. La finestra è grande e vedo la piazza. Mi piace studiare qui, perché è una camera tranquilla. | 我的房間很小，但是很明亮。有一張床、一張桌子和一把椅子。桌上有很多書和一台電腦。窗戶很大，我看得到廣場。我喜歡在這裡念書，因為這個房間很安靜。
+Q | 桌上有什麼？ | 一隻貓 | 一把鑰匙 | 很多書和一台電腦 | 一張床 | C | 文中說 Sul tavolo ci sono molti libri e un computer。
+Q | 從窗戶可以看到什麼？ | 廣場 | 車站 | 學校 | 海 | A | 文中說 La finestra è grande e vedo la piazza。
+Q | 作者為什麼喜歡在這裡念書？ | 因為房間很大 | 因為有很多朋友 | 因為離學校很近 | 因為房間很安靜 | D | 文中說 perché è una camera tranquilla（因為房間很安靜）。房間其實是小的（piccola）。
+R | Giulia 的星期六 | Il sabato Giulia non lavora. La mattina va al supermercato e compra frutta, pane e formaggio. Il pomeriggio incontra la sua amica Chiara in centro: prendono un gelato e parlano molto. La sera Giulia cucina la pasta e guarda un film. | 星期六 Giulia 不上班。早上她去超市買水果、麵包和起司。下午她在市中心和朋友 Chiara 見面：她們吃冰淇淋，聊了很多。晚上 Giulia 煮義大利麵、看一部電影。
+Q | Giulia 星期六早上去哪裡？ | 學校 | 超市 | 銀行 | 車站 | B | 文中說 La mattina va al supermercato。
+Q | Giulia 晚上做什麼？ | 去餐廳吃飯 | 和 Chiara 吃冰淇淋 | 煮義大利麵、看電影 | 去上班 | C | 文中說 La sera Giulia cucina la pasta e guarda un film。吃冰淇淋是下午的事。
+
+# DIALOG
+D | 初次見面自我介紹
+- | Marco | Ciao! Io sono Marco. E tu, come ti chiami? | 嗨！我是 Marco。你呢，你叫什麼名字？
+- | Mei | Ciao, Marco! Mi chiamo Mei. Piacere! | 嗨，Marco！我叫 Mei。幸會！
+- | Marco | Piacere! Di dove sei? | 幸會！你是哪裡人？
+- | Mei | Sono di Taiwan, di Taipei. E tu? | 我是台灣人，從台北來的。你呢？
+- | Marco | Io sono italiano, di Firenze. Che cosa fai qui? | 我是義大利人，佛羅倫斯人。你在這裡做什麼？
+- | Mei | Studio italiano all'università. | 我在大學學義大利文。
+- | Marco | Parli molto bene! | 你說得很好！
+- | Mei | Grazie, sei gentile! | 謝謝，你人真好！
+D | 在咖啡吧點餐
+- | Barista | Buongiorno! Che cosa prende? | 早安！您要點什麼？
+- | Anna | Buongiorno! Un cappuccino e un cornetto, per favore. | 早安！請給我一杯卡布奇諾和一個可頌。
+- | Barista | Il cornetto con la crema o con la marmellata? | 可頌要卡士達口味還是果醬口味？
+- | Anna | Con la crema, grazie. Quant'è? | 卡士達的，謝謝。多少錢？
+- | Barista | Sono due euro e ottanta. | 兩歐元八十分。
+- | Anna | Ecco tre euro. | 這裡是三歐元。
+- | Barista | Grazie, ecco il resto. Buona giornata! | 謝謝，這是找您的錢。祝您有美好的一天！
+- | Anna | Grazie, anche a Lei! Arrivederci! | 謝謝，您也是！再見！
+D | 問路
+- | Lin | Scusi, dov'è la stazione? | 不好意思，請問車站在哪裡？
+- | Signora | È vicina. Lei va sempre dritto e poi gira a destra. | 很近。您一直直走，然後右轉。
+- | Lin | A destra dopo la piazza? | 過了廣場右轉嗎？
+- | Signora | Sì, esatto. La stazione è davanti al supermercato. | 對，沒錯。車站在超市對面。
+- | Lin | È lontana a piedi? | 走路去很遠嗎？
+- | Signora | No, sono solo cinque minuti. | 不遠，只要五分鐘。
+- | Lin | Grazie mille, signora! | 非常感謝您，女士！
+- | Signora | Prego! Buona giornata! | 不客氣！祝您有美好的一天！
+D | 看家人的照片
+- | Luca | Chi è questa ragazza nella foto? | 照片裡這個女生是誰？
+- | Sara | È mia sorella. Si chiama Elena. | 是我妹妹。她叫 Elena。
+- | Luca | Quanti anni ha? | 她幾歲？
+- | Sara | Ha diciannove anni. Studia a Milano. | 她十九歲。在米蘭念書。
+- | Luca | E questi sono i tuoi genitori? | 那這兩位是你的父母嗎？
+- | Sara | Sì. Mio padre è medico e mia madre lavora in un negozio. | 對。我父親是醫生，我母親在一家店工作。
+- | Luca | Hai una bella famiglia! | 你的家庭真美滿！
+- | Sara | Grazie! E tu, hai fratelli o sorelle? | 謝謝！你呢，你有兄弟姊妹嗎？
+- | Luca | No, sono figlio unico. | 沒有，我是獨生子。

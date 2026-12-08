@@ -253,6 +253,38 @@
       '<button class="lb-btn pri" data-a="' + (c.added ? 'chat' : 'add') + '">' + ic('chat') + (c.added ? '去聊天' : '認識 ' + esc(c.name)) + '</button></div>';
     sheet(h, foot, c.name + ' 的檔案');
   }
+  // ---------- 認識之前：先改開場白 ----------
+  // 每個角色有自己固定的開場白；按「認識 TA」先到這一步，可以照原樣認識，也可以改成自己想要的開頭（內建角色、社群角色共用這一頁）。
+  // o：{ name, opening, color, back() }；done(edit, btn)：edit = { opening, changed, callUser }
+  var PRE = null;
+  function preAdd(o, done) {
+    PRE = { o: o, done: done, orig: String(o.opening || '').trim() };
+    var h = '<div class="lb-pre" style="--c:' + esc(o.color || '#B9D7FF') + '">' +
+      '<button class="lb-ic x" data-a="pre-back" aria-label="回到檔案">' + ic('back') + '</button>' +
+      '<small>BEFORE YOU MEET</small><h2>認識 ' + esc(o.name) + ' 之前</h2>' +
+      '<p class="lb-pre-p">' + (PRE.orig ? 'TA 有自己的開場白。想換個方式開始，可以先改一改；不改就照 TA 原本的來。' : 'TA 沒有寫開場白。想讓 TA 先開口，可以在這裡寫。') + '</p>' +
+      '<label class="lb-fld" for="lbpo"><span>TA 傳給你的第一句話</span><i id="lbpn"></i></label>' +
+      '<textarea id="lbpo" class="lb-ta" rows="5" maxlength="300" placeholder="例如：在嗎。剛下班，想到你。">' + esc(PRE.orig) + '</textarea>' +
+      '<p class="lb-pre-hint">換行就是分開傳的訊息。清空的話，TA 不會先傳訊息，由你先開口。</p>' +
+      (PRE.orig ? '<button class="lb-pre-reset" data-a="pre-reset" hidden>換回 TA 原本的開場白</button>' : '') +
+      '<label class="lb-fld" for="lbpc"><span>TA 怎麼叫你</span><i>選填</i></label>' +
+      '<input id="lbpc" class="lb-in" maxlength="20" placeholder="不填就照你的暱稱" autocomplete="off">' +
+      '<p class="lb-pre-hint">名字、人設、頭像這些，認識之後到「角色設定」隨時可以改。</p></div>';
+    var foot = '<div class="lb-foot" style="--c:' + esc(o.color || '#B9D7FF') + '"><button class="lb-btn" data-a="pre-back">返回</button><button class="lb-btn pri" data-a="pre-go">' + ic('chat') + '<span>認識 ' + esc(o.name) + '</span></button></div>';
+    sheet(h, foot, '認識 ' + o.name + ' 之前');
+    preSync();
+  }
+  function preSync() {
+    var ta = document.getElementById('lbpo'), n = document.getElementById('lbpn'), rs = sheetWrap.querySelector('[data-a="pre-reset"]');
+    if (!ta || !PRE) return;
+    if (n) n.textContent = Array.from(ta.value).length + ' / 300';
+    if (rs) rs.hidden = ta.value.trim() === PRE.orig;
+  }
+  function preEdit() {
+    var ta = document.getElementById('lbpo'), cu = document.getElementById('lbpc');
+    var op = ta ? ta.value.replace(/\r/g, '').trim().slice(0, 300) : PRE.orig;
+    return { opening: op, changed: op !== PRE.orig, callUser: cu ? cu.value.trim().slice(0, 20) : '' };
+  }
   function sheet(body, foot, label) {
     sheetWrap.hidden = false; sheetWrap.classList.remove('out');
     sheetWrap.innerHTML = '<div class="lb-dim" data-a="close"></div><div class="lb-sheet" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '"><div class="lb-sbody">' + body + '</div>' + (foot || '') + '</div>';
@@ -286,12 +318,22 @@
     else if (a === 'create') W.go('Create.html');
     else if (a === 'fav') { var on = favs().indexOf(cur.id) < 0; setFav(cur.id, on); b.textContent = on ? '★' : '☆'; b.setAttribute('aria-pressed', String(on)); toast(on ? '收藏了 ' + cur.name : '取消收藏'); render(); }
     else if (a === 'add') {
-      b.disabled = true; b.textContent = '正在打招呼…';
-      W.api('/api/officials/' + encodeURIComponent(cur.id) + '/add', { body: {} }).then(function (r) {
-        cur.added = true; toast('認識了 ' + cur.name + '，TA 已經傳訊息給你了');
-        setTimeout(function () { goChat(r.conversationId); }, 700);
-      }, function (er) { b.disabled = false; b.textContent = '再試一次'; toast(er && er.message ? er.message : '沒有加成功'); });
+      var c0 = cur;
+      preAdd({ name: c0.name, opening: c0.opening, color: catOf(c0).c, back: function () { open(c0.id); } }, function (ed, btn) {
+        var lab = btn.lastChild, body = {};
+        if (ed.changed) body.opening = ed.opening;
+        if (ed.callUser) body.callUser = ed.callUser;
+        btn.disabled = true; lab.textContent = '正在打招呼…';
+        W.api('/api/officials/' + encodeURIComponent(c0.id) + '/add', { body: body }).then(function (r) {
+          c0.added = true; if (ed.changed) c0.opening = ed.opening;
+          toast('認識了 ' + c0.name + (ed.opening ? '，TA 已經傳訊息給你了' : '，去跟 TA 說第一句話吧'));
+          setTimeout(function () { goChat(r.conversationId); }, 700);
+        }, function (er) { btn.disabled = false; lab.textContent = '再試一次'; toast(er && er.message ? er.message : '沒有加成功'); });
+      });
     }
+    else if (a === 'pre-back') { var bk = PRE && PRE.o.back; PRE = null; if (bk) bk(); else close(); }
+    else if (a === 'pre-reset') { var ta0 = document.getElementById('lbpo'); if (ta0 && PRE) { ta0.value = PRE.orig; preSync(); ta0.focus(); } }
+    else if (a === 'pre-go') { if (PRE) PRE.done(preEdit(), b); }
     else if (a === 'chat') {
       W.api('/api/officials/' + encodeURIComponent(cur.id) + '/add', { body: {} }).then(function (r) { goChat(r.conversationId); }, function () { W.go('Main.dc.html'); });
     }
@@ -304,10 +346,11 @@
     render();
     var q = document.getElementById('lbq'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) { /* 略過 */ } }
   });
+  sheetWrap.addEventListener('input', function (e) { if (e.target.id === 'lbpo') preSync(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
 
   // 給 library-community.js（社群分頁）用的掛勾
-  window.WarmthLibrary = Object.assign(window.WarmthLibrary || {}, { S: S, render: render, toast: toast, esc: esc, ic: ic, blk: blk, sheet: sheet, close: close, goChat: goChat, sheetWrap: sheetWrap, view: view, openCharSet: openCharSet });
+  window.WarmthLibrary = Object.assign(window.WarmthLibrary || {}, { S: S, render: render, toast: toast, esc: esc, ic: ic, blk: blk, sheet: sheet, close: close, goChat: goChat, sheetWrap: sheetWrap, view: view, openCharSet: openCharSet, preAdd: preAdd });
   var want = location.hash ? decodeURIComponent(location.hash.slice(1)) : null;
   if (want === 'my') { S.cat = 'mine'; want = null; }
   if (want === 'official' || want === 'fan') { S.cat = want; want = null; }   // #my：直接看「我的角色」

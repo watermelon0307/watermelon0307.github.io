@@ -268,8 +268,9 @@
     var mine = m.sender === 'user';
     if (meta.recalled) return head + '<div class="g-sys"><span>' + esc(mine ? '你' : nameOf(m.sender)) + '撤回了一則訊息</span></div>';
     var c = S.byId[m.sender], same = !head && prev && prev.sender === m.sender && prev.kind !== 'system' && !(prev.meta && prev.meta.recalled) && m.createdAt - prev.createdAt < 300000;
-    var body;
-    if (m.kind === 'image') { var u = /^\/uploads\//.test(String(m.content).trim()) ? String(m.content).trim() : (meta.url || meta.image || ''); body = u ? '<img class="g-img" src="' + esc(u) + '" alt="圖片" loading="lazy">' + (meta.caption ? '<span class="g-cap">' + esc(meta.caption) + '</span>' : '') : '［圖片］'; }
+    var body, gpa = m.kind === 'action' && meta.action && meta.action.type === 'gpacket' ? meta.action : null;
+    if (gpa) body = gpHtml(gpa);
+    else if (m.kind === 'image') { var u = /^\/uploads\//.test(String(m.content).trim()) ? String(m.content).trim() : (meta.url || meta.image || ''); body = u ? '<img class="g-img" src="' + esc(u) + '" alt="圖片" loading="lazy">' + (meta.caption ? '<span class="g-cap">' + esc(meta.caption) + '</span>' : '') : '［圖片］'; }
     else if (m.kind === 'sticker' && meta.sticker && meta.sticker.url) body = '<img class="g-stk" src="' + esc(meta.sticker.url) + '" alt="' + esc(meta.sticker.name || '表情') + '">';
     else if (m.kind === 'voice') body = '<span class="g-voice">' + ico('M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2') + esc(meta.transcript || m.content) + '</span>';
     else body = esc(m.content).replace(/@([^\s@，。！？,.!?]{1,12})/g, '<span class="g-at">@$1</span>').replace(/^［轉發自「([^」]+)」］/, '<span class="g-fw">轉發自「$1」</span>');
@@ -284,6 +285,57 @@
     var col = NAMEC[Math.max(0, g.members.indexOf(m.sender)) % NAMEC.length], title = (s.titles || {})[m.sender], role = (s.roles || {})[m.sender] === 'admin';
     return head + '<div class="g-msg' + (same ? ' cont' : '') + '" style="--nc:' + col + '" data-mid="' + esc(m.id) + '">' + (same ? '<span class="g-avsp"></span>' : '<button type="button" class="g-avbtn" data-g="who" data-id="' + esc(m.sender) + '" aria-label="' + esc(nameOf(m.sender)) + ' 的資料">' + av(c, 36) + '</button>') +
       '<div class="g-col">' + (same ? '' : '<span class="g-nameline"><b class="g-name">' + esc(nameOf(m.sender)) + '</b>' + (role ? '<i class="g-role">管理員</i>' : '') + (title ? '<i class="g-title-b">' + esc(title) + '</i>' : '') + '</span>') + '<div class="g-bub" data-mid="' + esc(m.id) + '">' + q + body + '</div>' + foot + '</div></div>';
+  }
+  // ---------- 群紅包（WARMTH PAY）：從你的錢包發，群裡的角色陸續領；沒人領的 24 小時後退回 ----------
+  var GPMODE = { random: '拼手氣', equal: '平均', target: '指定成員' };
+  var GPCOV = [['red', '經典紅'], ['koi', '錦鯉・動態'], ['lantern', '燈籠・動態'], ['star', '流星・動態'], ['sakura', '櫻吹雪・動態'], ['gold', '鎏金'], ['night', '月夜']];
+  var GP = { mode: 'random', total: '', count: '', note: '', cover: 'red', targets: [], bal: null };
+  var RPI = 'M5 4h14v16H5zM5 9.5c4 2.6 10 2.6 14 0M12 12.5a1.8 1.8 0 1 0 0 .01';
+  function gpHtml(a) {
+    var st = a.status === 'done' ? '已領完' : a.status === 'expired' ? '已過期' + (a.left ? '，退回 ' + a.left + ' 元' : '') : (a.claimed || 0) + '／' + a.count + ' 已領取';
+    return '<button type="button" class="g-gp cv-' + esc(/^[a-z0-9_]{1,16}$/.test(a.cover || '') ? a.cover : 'red') + (a.status === 'open' ? '' : ' done') + '" data-g="gp" data-id="' + esc(a.packetId) + '" aria-label="群紅包，' + esc(GPMODE[a.mode] || '') + '，' + esc(st) + '"><span class="g-gp-top"><span class="g-gp-ic">' + ico(RPI) + '</span><span class="g-gp-tx"><b>' + esc(a.note || '恭喜發財，大吉大利') + '</b><small>' + esc(GPMODE[a.mode] || '') + (a.mode === 'target' && a.targets && a.targets.length ? '・' + esc(a.targets.join('、')) : '') + '</small></span></span><span class="g-gp-foot"><span>' + esc(st) + '</span><span>群紅包・' + esc(a.total) + ' 元</span></span></button>';
+  }
+  function gpRead() {
+    var root = $('#gsheet'); if (!root) return;
+    var t = root.querySelector('[data-in="gp-total"]'), c = root.querySelector('[data-in="gp-count"]'), n = root.querySelector('[data-in="gp-note"]');
+    if (t) GP.total = t.value; if (c) GP.count = c.value; if (n) GP.note = n.value;
+  }
+  function gpSheet() {
+    var g = S.conv; if (!g) return;
+    var elig = g.members.filter(function (id) { return !!S.byId[id]; });
+    function draw() {
+      var tg = GP.mode === 'target';
+      var html = sheetHead('群紅包', '從你的餘溫錢包扣' + (GP.bal != null ? '・餘額 ¥' + GP.bal : '') + '，24 小時沒人領的會退回') + '<div class="g-sbody">' +
+        '<div class="g-seg3" role="group" aria-label="紅包方式">' + Object.keys(GPMODE).map(function (k) { return '<button type="button" data-sx="mode" data-v="' + k + '" aria-pressed="' + (GP.mode === k) + '">' + GPMODE[k] + '</button>'; }).join('') + '</div>' +
+        '<p class="g-hint">' + (GP.mode === 'random' ? '總金額隨機分給大家，有人手氣最佳。' : GP.mode === 'equal' ? '每個人領到差不多的金額。' : '只有你選的成員領得到，平分總金額。') + '</p>' +
+        (tg ? '<div class="g-fld"><span>給誰</span><div class="g-chips">' + elig.map(function (id) { return '<button type="button" class="g-chip" data-sx="who" data-v="' + esc(id) + '" aria-pressed="' + (GP.targets.indexOf(id) >= 0) + '">' + esc(nameOf(id)) + '</button>'; }).join('') + '</div></div>' : '') +
+        '<label class="g-fld"><span>總金額（元）</span><input type="number" inputmode="decimal" min="0.01" step="0.01" data-in="gp-total" value="' + esc(GP.total) + '" placeholder="例如 66.66"></label>' +
+        (tg ? '' : '<label class="g-fld"><span>份數<em>最多 20 份，沒人領的份數會退回</em></span><input type="number" inputmode="numeric" min="1" max="20" data-in="gp-count" value="' + esc(GP.count) + '" placeholder="' + elig.length + '"></label>') +
+        '<label class="g-fld"><span>祝福語</span><input type="text" maxlength="40" data-in="gp-note" value="' + esc(GP.note) + '" placeholder="恭喜發財，大吉大利"></label>' +
+        '<div class="g-fld"><span>封面</span><div class="g-gpcov">' + GPCOV.map(function (c) { return '<button type="button" class="cv-' + c[0] + '" data-sx="cover" data-v="' + c[0] + '" aria-pressed="' + (GP.cover === c[0]) + '" aria-label="' + esc(c[1]) + '"><i></i><b>' + esc(c[1]) + '</b></button>'; }).join('') + '</div></div>' +
+        '<div class="g-row2"><button type="button" class="g-btn" data-sx="close">取消</button><button type="button" class="g-btn p" data-sx="send">塞進紅包</button></div></div>';
+      sheet(html, '群紅包', function (k, b) {
+        gpRead();
+        if (k === 'mode') { GP.mode = b.getAttribute('data-v'); draw(); }
+        else if (k === 'who') { var id = b.getAttribute('data-v'), i = GP.targets.indexOf(id); if (i >= 0) GP.targets.splice(i, 1); else GP.targets.push(id); draw(); }
+        else if (k === 'cover') { GP.cover = b.getAttribute('data-v'); draw(); }
+        else if (k === 'send') {
+          var total = +GP.total; if (!(total > 0)) { toast('先填總金額'); return; }
+          if (tg && !GP.targets.length) { toast('先選一位要領紅包的成員'); return; }
+          b.disabled = true;
+          api('/api/pay/group-packet', { body: { convId: g.id, mode: GP.mode, total: total, count: +GP.count || undefined, targets: GP.targets, note: GP.note, cover: GP.cover } }).then(function () { closeSheet(); GP.total = ''; GP.note = ''; toast('紅包發出去了'); }).catch(function (e) { b.disabled = false; toast(e && e.message ? e.message : '沒有送出'); });
+        }
+      }, 'g-gpsheet');
+    }
+    GP.targets = GP.targets.filter(function (id) { return elig.indexOf(id) >= 0; });
+    draw();
+    api('/api/pay').then(function (v) { GP.bal = v && v.balance != null ? Math.round(v.balance * 100) / 100 : null; if ($('#gsheet') && !$('#gsheet').hidden && $('#gsheet .g-gpsheet')) { gpRead(); draw(); } }).catch(function () {});
+  }
+  function gpDetail(id) {
+    api('/api/pay/group-packet/' + encodeURIComponent(id)).then(function (r) {
+      var left = r.expiresAt - Date.now(), lt = left > 0 && r.status === 'open' ? '還剩 ' + (left > 36e5 ? Math.round(left / 36e5) + ' 小時' : Math.max(1, Math.round(left / 6e4)) + ' 分鐘') + '，沒人領的會退回' : '';
+      sheet(sheetHead('群紅包', (GPMODE[r.mode] || '') + '・' + r.total + ' 元・' + r.count + ' 份') + '<div class="g-sbody"><ul class="g-gplist">' + r.shares.map(function (x) { return '<li class="' + (x.done ? 'on' : '') + '"><b>' + esc(x.name) + '</b><span>' + (x.done ? x.amount + ' 元' : '等著領') + '</span></li>'; }).join('') + '</ul>' + (lt ? '<p class="g-hint">' + esc(lt) + '</p>' : r.status === 'expired' ? '<p class="g-hint">已過期，沒人領的部分退回錢包了。</p>' : '') + '</div>', '群紅包明細', function () {});
+    }).catch(function (e) { toast(e && e.message ? e.message : '讀不到明細'); });
   }
   function typingLine() {
     var ids = Object.keys(S.typing).filter(function (k) { return S.typing[k]; });
@@ -311,7 +363,7 @@
     h += '<main class="g-msgs" id="gmsgs" aria-live="polite">' + msgsInner() + '</main>';
     h += '<button type="button" class="g-stop" data-g="stop" hidden><i aria-hidden="true"></i>停止回覆</button>';
     h += '<div class="g-mention" id="gment" hidden>' + g.members.map(function (id) { return '<button type="button" data-g="at" data-id="' + esc(id) + '">' + av(S.byId[id], 26) + esc(nameOf(id)) + '</button>'; }).join('') + '<button type="button" data-g="at" data-id="*">所有人</button></div>';
-    h += '<div class="g-tools" id="gtools" hidden>' + [['t-photo', '照片', I.photo], ['t-chain', '接龍', I.chain], ['t-act', '群活動', I.act], ['ann', '公告', I.ann], ['t-story', '推進劇情', I.story], ['mem', '群組記憶', I.mem], ['search', '搜尋', I.search], ['t-sing', '一起唱歌', 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z']].map(function (x) { return '<button type="button" data-g="' + x[0] + '"><span>' + ico(x[2]) + '</span>' + x[1] + '</button>'; }).join('') + '<input type="file" accept="image/*" data-in="t-file" hidden></div>';
+    h += '<div class="g-tools" id="gtools" hidden>' + [['t-photo', '照片', I.photo], ['t-rp', '群紅包', 'M5 4h14v16H5zM5 9.5c4 2.6 10 2.6 14 0M12 12.5a1.8 1.8 0 1 0 0 .01'], ['t-chain', '接龍', I.chain], ['t-act', '群活動', I.act], ['ann', '公告', I.ann], ['t-story', '推進劇情', I.story], ['mem', '群組記憶', I.mem], ['search', '搜尋', I.search], ['t-sing', '一起唱歌', 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z']].map(function (x) { return '<button type="button" data-g="' + x[0] + '"><span>' + ico(x[2]) + '</span>' + x[1] + '</button>'; }).join('') + '<input type="file" accept="image/*" data-in="t-file" hidden></div>';
     h += '<div class="g-replying" id="greply" hidden></div>';
     h += '<footer class="g-composer"><button type="button" class="g-cbtn" data-g="tools" aria-label="更多功能">' + ico(I.plus) + '</button><textarea id="gdraft" rows="1" maxlength="2000" placeholder="傳訊息到 ' + esc(g.title || '群組') + '…">' + esc(S.draft || '') + '</textarea><button type="button" class="g-cbtn" data-g="atmenu" aria-label="提到某人">' + ico(I.at) + '</button><button type="button" class="g-send" data-g="send" aria-label="送出">' + ico(I.send) + '</button></footer>';
     return h;
@@ -690,6 +742,8 @@
     }
     if (a === 'search') { if ($('#gtools')) $('#gtools').hidden = true; openSearch(''); return; }
     if (a === 't-photo') { var fi = $('[data-in="t-file"]'); if (fi) fi.click(); return; }
+    if (a === 't-rp') { $('#gtools').hidden = true; gpSheet(); return; }
+    if (a === 'gp') { gpDetail(b.getAttribute('data-id')); return; }
     if (a === 't-chain') { $('#gtools').hidden = true; startChain(); return; }
     if (a === 'chain') { chainSheet(b.getAttribute('data-id')); return; }
     if (a === 't-act') { $('#gtools').hidden = true; startActivity(); return; }

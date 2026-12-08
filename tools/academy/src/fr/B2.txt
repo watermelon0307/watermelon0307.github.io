@@ -1,0 +1,188 @@
+// B2・流利
+# VOCAB
+// 社會
+la société | sɔsjete | 名 | 社會 | Notre [société] vieillit rapidement. | 我們的社會正在快速高齡化。 | 社會
+une inégalité | ineɡalite | 名 | 不平等 | Les [inégalités] entre les régions restent importantes. | 各地區之間的不平等仍然很嚴重。 | 社會
+la pauvreté | povʁəte | 名 | 貧窮 | Cette association lutte contre la [pauvreté]. | 這個協會致力於對抗貧窮。 | 社會
+le citoyen | sitwajɛ̃ | 名 | 公民 | Chaque [citoyen] a des droits et des devoirs. | 每個公民都有權利和義務。 | 社會
+la solidarité | sɔlidaʁite | 名 | 團結互助 | Après l'inondation, la [solidarité] entre voisins a été remarquable. | 水災過後，鄰居之間的互助精神令人感動。 | 社會
+le bénévole | benevɔl | 名 | 志工 | Des [bénévoles] distribuent des repas chaque soir. | 志工每天晚上發送餐點。 | 社會
+la discrimination | diskʁiminasjɔ̃ | 名 | 歧視 | La loi interdit toute [discrimination] à l'embauche. | 法律禁止任何僱用上的歧視。 | 社會
+la mondialisation | mɔ̃djalizasjɔ̃ | 名 | 全球化 | La [mondialisation] a transformé nos modes de vie. | 全球化改變了我們的生活方式。 | 社會
+le vieillissement | vjɛjismɑ̃ | 名 | 老化、高齡化 | Le [vieillissement] de la population pose de nouveaux problèmes. | 人口高齡化帶來新的問題。 | 社會
+la génération | ʒeneʁasjɔ̃ | 名 | 世代 | La jeune [génération] s'informe surtout en ligne. | 年輕世代主要在網路上獲取資訊。 | 社會
+// 經濟
+une économie | ekɔnɔmi | 名 | 經濟 | Le tourisme joue un rôle essentiel dans l'[économie] du pays. | 觀光業在這個國家的經濟裡扮演重要的角色。 | 經濟
+la croissance | kʁwasɑ̃s | 名 | 成長 | La [croissance] a ralenti au dernier trimestre. | 上一季的成長趨緩。 | 經濟
+la crise | kʁiz | 名 | 危機 | De nombreuses entreprises ont fermé pendant la [crise]. | 許多企業在危機期間倒閉。 | 經濟
+un impôt | ɛ̃po | 名 | 稅 | Les [impôts] financent les services publics. | 稅收用來支應公共服務。 | 經濟
+le pouvoir d'achat | puvwaʁ daʃa | 名 | 購買力 | La hausse des prix réduit le [pouvoir d'achat] des ménages. | 物價上漲降低了家庭的購買力。 | 經濟
+la consommation | kɔ̃sɔmasjɔ̃ | 名 | 消費、消耗 | Notre [consommation] d'énergie a baissé de dix pour cent. | 我們的能源消耗減少了百分之十。 | 經濟
+investir | ɛ̃vɛstiʁ | 動 | 投資 | La ville a [investi] dans les transports en commun. | 這個城市投資了大眾運輸。 | 經濟
+la concurrence | kɔ̃kyʁɑ̃s | 名 | 競爭 | La [concurrence] oblige les entreprises à innover. | 競爭迫使企業創新。 | 經濟
+rentable | ʁɑ̃tabl | 形 | 有利可圖的、划算的 | Ce projet ne sera pas [rentable] avant cinq ans. | 這個計畫五年內不會賺錢。 | 經濟
+// 科技
+une innovation | inɔvasjɔ̃ | 名 | 創新 | Cette [innovation] facilite la vie des personnes âgées. | 這項創新讓年長者的生活更方便。 | 科技
+le numérique | nymeʁik | 名 | 數位科技 | Le [numérique] a bouleversé le monde du travail. | 數位科技徹底改變了職場。 | 科技
+la donnée | dɔne | 名 | 資料、數據 | Les entreprises collectent nos [données] personnelles. | 企業蒐集我們的個人資料。 | 科技
+la vie privée | vi pʁive | 名 | 隱私、私生活 | Il faut respecter la [vie privée] des utilisateurs. | 必須尊重使用者的隱私。 | 科技
+le progrès | pʁɔɡʁɛ | 名 | 進步 | Les [progrès] de la médecine sont impressionnants. | 醫學的進步令人驚嘆。 | 科技
+la recherche | ʁəʃɛʁʃ | 名 | 研究 | L'État doit financer davantage la [recherche]. | 國家應該提供更多研究經費。 | 科技
+le chercheur | ʃɛʁʃœʁ | 名 | 研究人員 | Des [chercheurs] ont mis au point un nouveau vaccin. | 研究人員研發出一種新疫苗。 | 科技
+un outil | uti | 名 | 工具 | Cette plateforme est un [outil] précieux pour les enseignants. | 這個平台對教師來說是很寶貴的工具。 | 科技
+une intelligence artificielle | ɛ̃teliʒɑ̃s aʁtifisjɛl | 名 | 人工智慧 | L'[intelligence artificielle] soulève de nombreuses questions éthiques. | 人工智慧引發許多倫理問題。 | 科技
+// 環境
+le réchauffement climatique | ʁeʃofmɑ̃ klimatik | 名 | 全球暖化 | Le [réchauffement climatique] menace de nombreuses régions côtières. | 全球暖化威脅著許多沿海地區。 | 環境
+le développement durable | devlɔpmɑ̃ dyʁabl | 名 | 永續發展 | Cette entreprise s'engage en faveur du [développement durable]. | 這家企業致力於永續發展。 | 環境
+la biodiversité | bjodivɛʁsite | 名 | 生物多樣性 | La disparition des forêts met en danger la [biodiversité]. | 森林消失危及生物多樣性。 | 環境
+la sécheresse | seʃʁɛs | 名 | 乾旱 | La [sécheresse] a détruit une grande partie des récoltes. | 乾旱毀掉了大部分的收成。 | 環境
+renouvelable | ʁənuvlabl | 形 | 可再生的 | Le pays mise sur les énergies [renouvelables]. | 這個國家把希望放在再生能源上。 | 環境
+la ressource | ʁəsuʁs | 名 | 資源 | L'eau est une [ressource] précieuse. | 水是珍貴的資源。 | 環境
+préserver | pʁezɛʁve | 動 | 維護、保存 | Il est urgent de [préserver] les océans. | 保護海洋刻不容緩。 | 環境
+// 文化藝術
+une œuvre | œvʁ | 名 | 作品 | Cette [œuvre] a été peinte au dix-neuvième siècle. | 這件作品是十九世紀畫的。 | 文化藝術
+le patrimoine | patʁimwan | 名 | 文化遺產 | Ce château fait partie du [patrimoine] mondial. | 這座城堡是世界遺產的一部分。 | 文化藝術
+un écrivain | ekʁivɛ̃ | 名 | 作家 | Cet [écrivain] a publié plus de vingt livres. | 這位作家出版了二十多本書。 | 文化藝術
+le roman | ʁɔmɑ̃ | 名 | 小說 | Son dernier [roman] se passe à Marseille. | 他最新的小說以馬賽為背景。 | 文化藝術
+une exposition | ɛkspozisjɔ̃ | 名 | 展覽 | L'[exposition] attire des milliers de visiteurs. | 這個展覽吸引了成千上萬的參觀者。 | 文化藝術
+le spectacle | spɛktakl | 名 | 表演、演出 | Le [spectacle] a été annulé à cause de la pluie. | 演出因為下雨而取消。 | 文化藝術
+le réalisateur | ʁealizatœʁ | 名 | 導演 | Le [réalisateur] a présenté son film au festival. | 導演在影展上發表了他的電影。 | 文化藝術
+la critique | kʁitik | 名 | 評論、批評 | La [critique] a très bien accueilli cette pièce. | 評論界對這齣戲的評價很好。 | 文化藝術
+// 抽象概念
+la liberté | libɛʁte | 名 | 自由 | La [liberté] d'expression est un droit fondamental. | 言論自由是一項基本權利。 | 抽象概念
+une égalité | eɡalite | 名 | 平等 | L'[égalité] entre les femmes et les hommes progresse lentement. | 男女平等進展緩慢。 | 抽象概念
+la justice | ʒystis | 名 | 正義、司法 | Ils font confiance à la [justice] de leur pays. | 他們信任自己國家的司法。 | 抽象概念
+la valeur | valœʁ | 名 | 價值 | Le respect est une [valeur] essentielle à mes yeux. | 在我看來，尊重是最重要的價值。 | 抽象概念
+le préjugé | pʁeʒyʒe | 名 | 偏見 | Voyager aide à lutter contre les [préjugés]. | 旅行有助於打破偏見。 | 抽象概念
+la responsabilité | ʁɛspɔ̃sabilite | 名 | 責任 | Chacun doit assumer ses [responsabilités]. | 每個人都應該承擔自己的責任。 | 抽象概念
+le droit | dʁwa | 名 | 權利、法律 | Tout le monde a le [droit] de donner son opinion. | 每個人都有權利表達自己的意見。 | 抽象概念
+un enjeu | ɑ̃ʒø | 名 | 關鍵議題、利害關係 | L'éducation est un [enjeu] majeur pour l'avenir. | 教育是攸關未來的重大議題。 | 抽象概念
+le défi | defi | 名 | 挑戰 | Nourrir la planète est un [défi] immense. | 餵飽全球人口是一項巨大的挑戰。 | 抽象概念
+la tendance | tɑ̃dɑ̃s | 名 | 趨勢、傾向 | Le télétravail est une [tendance] qui se confirme. | 遠距工作是一個越來越明確的趨勢。 | 抽象概念
+la conséquence | kɔ̃sekɑ̃s | 名 | 後果、結果 | Cette décision aura des [conséquences] graves. | 這個決定會帶來嚴重的後果。 | 抽象概念
+le phénomène | fenɔmɛn | 名 | 現象 | Ce [phénomène] touche toutes les grandes villes. | 這個現象影響所有的大城市。 | 抽象概念
+// 論述
+néanmoins | neɑ̃mwɛ̃ | 副 | 儘管如此、然而 | Le projet est coûteux ; [néanmoins], il mérite d'être soutenu. | 這個計畫很花錢；儘管如此，它還是值得支持。 | 論述
+toutefois | tutfwa | 副 | 不過、然而 | La situation s'améliore ; [toutefois], il faut rester prudent. | 情況正在好轉；不過還是要保持謹慎。 | 論述
+en revanche | ɑ̃ ʁəvɑ̃ʃ | 片語 | 相反地、另一方面 | Il parle peu ; [en revanche], il écoute beaucoup. | 他話不多；相反地，他很會傾聽。 | 論述
+par conséquent | paʁ kɔ̃sekɑ̃ | 片語 | 因此 | Les prix ont augmenté ; [par conséquent], les ventes ont baissé. | 價格上漲了，因此銷售量下降。 | 論述
+souligner | suliɲe | 動 | 強調 | Le rapport [souligne] l'importance de la prévention. | 報告強調預防的重要性。 | 論述
+affirmer | afiʁme | 動 | 聲稱、斷言 | Le ministre [affirme] que la réforme est nécessaire. | 部長表示這項改革是必要的。 | 論述
+constater | kɔ̃state | 動 | 觀察到、發現 | On [constate] une baisse du chômage depuis un an. | 我們觀察到一年來失業率下降。 | 論述
+remettre en cause | ʁəmɛtʁ ɑ̃ koz | 片語 | 質疑 | Cette étude [remet en cause] plusieurs idées reçues. | 這項研究質疑了好幾個既有的成見。 | 論述
+soutenir | sutniʁ | 動 | 支持、主張 | De nombreux habitants [soutiennent] ce projet. | 許多居民支持這個計畫。 | 論述
+un argument | aʁɡymɑ̃ | 名 | 論點 | Son [argument] principal ne m'a pas convaincu. | 他的主要論點沒有說服我。 | 論述
+le débat | deba | 名 | 辯論、討論 | Le [débat] sur l'avenir de l'école a duré des mois. | 關於學校未來的辯論持續了好幾個月。 | 論述
+// 制度與法律
+la loi | lwa | 名 | 法律 | La nouvelle [loi] entrera en vigueur en janvier. | 新法將在一月生效。 | 制度與法律
+le gouvernement | ɡuvɛʁnəmɑ̃ | 名 | 政府 | Le [gouvernement] a annoncé un plan pour l'emploi des jeunes. | 政府宣布了一項青年就業方案。 | 制度與法律
+une élection | elɛksjɔ̃ | 名 | 選舉 | Les prochaines [élections] auront lieu au printemps. | 下一次選舉將在春天舉行。 | 制度與法律
+voter | vɔte | 動 | 投票 | En France, on peut [voter] à partir de dix-huit ans. | 在法國，滿十八歲就可以投票。 | 制度與法律
+la réforme | ʁefɔʁm | 名 | 改革 | Cette [réforme] vise à simplifier les démarches administratives. | 這項改革的目的是簡化行政手續。 | 制度與法律
+interdire | ɛ̃tɛʁdiʁ | 動 | 禁止 | La mairie a [interdit] les voitures dans le centre-ville. | 市政府禁止汽車進入市中心。 | 制度與法律
+la mesure | məzyʁ | 名 | 措施 | Ces [mesures] visent à réduire la pollution. | 這些措施的目的是減少污染。 | 制度與法律
+// 職場
+le syndicat | sɛ̃dika | 名 | 工會 | Les [syndicats] négocient avec la direction. | 工會正在和資方協商。 | 職場
+la grève | ɡʁɛv | 名 | 罷工 | Les conducteurs de train sont en [grève] depuis lundi. | 火車駕駛從星期一開始罷工。 | 職場
+le télétravail | teletʁavaj | 名 | 遠距工作 | Le [télétravail] permet de mieux concilier vie professionnelle et vie familiale. | 遠距工作讓人更能兼顧工作和家庭。 | 職場
+licencier | lisɑ̃sje | 動 | 解僱、裁員 | L'usine a dû [licencier] une centaine de salariés. | 工廠不得不裁掉一百名左右的員工。 | 職場
+la retraite | ʁətʁɛt | 名 | 退休 | Mon père prendra sa [retraite] dans deux ans. | 我爸爸兩年後退休。 | 職場
+gérer | ʒeʁe | 動 | 管理、處理 | Elle [gère] une équipe de quinze personnes. | 她管理一個十五人的團隊。 | 職場
+un échec | eʃɛk | 名 | 失敗 | Cet [échec] lui a beaucoup appris. | 這次失敗讓他學到很多。 | 職場
+négocier | neɡɔsje | 動 | 談判、協商 | Les deux parties ont [négocié] pendant toute la nuit. | 雙方談判了一整夜。 | 職場
+// 心理
+le comportement | kɔ̃pɔʁtəmɑ̃ | 名 | 行為 | Son [comportement] a surpris tout le monde. | 他的行為讓所有人都很驚訝。 | 心理
+une attitude | atityd | 名 | 態度 | Une [attitude] positive facilite les relations. | 正面的態度有助於人際關係。 | 心理
+s'adapter | sadapte | 動 | 適應 | Il a su [s'adapter] rapidement à sa nouvelle vie. | 他很快就適應了新生活。 | 心理
+le bien-être | bjɛ̃nɛtʁ | 名 | 身心健康、幸福感 | Le sommeil est essentiel au [bien-être]. | 睡眠對身心健康非常重要。 | 心理
+épanoui | epanwi | 形 | 充實自在的 | Elle se sent [épanouie] dans son nouveau métier. | 她在新工作中感到充實自在。 | 心理
+la solitude | sɔlityd | 名 | 孤獨 | Beaucoup de personnes âgées souffrent de la [solitude]. | 許多年長者為孤獨所苦。 | 心理
+surmonter | syʁmɔ̃te | 動 | 克服 | Elle a [surmonté] sa peur de parler en public. | 她克服了在眾人面前說話的恐懼。 | 心理
+
+# GRAMMAR
+G | 意見動詞：直陳式還是虛擬式？ | penser que、croire que、trouver que、être sûr que 在肯定句裡接直陳式，因為說話者把內容當成事實。變成否定時帶有懷疑，通常改用虛擬式：Je ne pense pas qu'il vienne。douter que（懷疑）永遠接虛擬式。 | Je crois qu'il a raison, mais je ne pense pas qu'il soit prêt. | 我相信他是對的，但是我不認為他準備好了。
+Q | Je doute que ce projet ___ réalisable. | est | soit | sera | était | B | douter que 表示懷疑，後面一定用虛擬式；être 的虛擬式是 soit。
+Q | Je pense que tu ___ raison. | aies | ais | avoir | as | D | 肯定句的 penser que 接直陳式，所以用 tu as。aies 是虛擬式；ais 不是 avoir 的變化。
+G | 連接詞後面的虛擬式 | 有些連接詞後面一定用虛擬式：bien que、quoique（雖然）、pour que、afin que（為了讓）、avant que（在…之前）、à condition que（只要）、à moins que（除非）、sans que（沒有…就）、jusqu'à ce que（直到）。相反地，parce que、pendant que、alors que、puisque 接直陳式。主詞相同時多半改用「介系詞 + 原形動詞」（pour partir、avant de partir）。 | Bien qu'il soit fatigué, il continue à travailler. | 雖然他很累，他還是繼續工作。
+Q | Je t'explique tout pour que tu ___ bien. | comprends | comprendras | comprennes | compris | C | pour que 後面用虛擬式；comprendre 的虛擬式是 que tu comprennes。
+Q | Nous sortirons ___ il pleuve. | bien qu' | parce qu' | pendant qu' | puisqu' | A | pleuve 是虛擬式，四個選項裡只有 bien que 接虛擬式；意思是「雖然下雨，我們還是會出門」。
+G | 虛擬式過去時（subjonctif passé） | 做法：avoir 或 être 的虛擬式現在時加過去分詞（que j'aie fini、qu'elle soit partie）。用在需要虛擬式的句子裡，表示子句的動作比主句更早完成。 | Je suis content que tu aies réussi ton examen. | 我很高興你通過了考試。
+Q | Je regrette qu'elle ___ sans dire au revoir. | est partie | soit partie | ait partie | sera partie | B | regretter que 接虛擬式；「離開」比「遺憾」早發生，用虛擬式過去時。partir 的助動詞是 être，所以是 soit partie。
+Q | C'est dommage que vous n'___ pas ___ venir hier. | avez / pu | aviez / pu | ayez / pu | ayez / pouvoir | C | c'est dommage que 接虛擬式；昨天的事用虛擬式過去時：avoir 的虛擬式 ayez 加過去分詞 pu。
+G | 條件式過去時（conditionnel passé） | 做法：avoir 或 être 的條件式現在時加過去分詞（j'aurais aimé、je serais venu）。用來表達遺憾、責備（Tu aurais dû…）和過去沒有實現的事；新聞裡也用它表示還沒有證實的消息。 | J'aurais dû partir plus tôt. | 我早該早點出發的。
+Q | Tu ___ me prévenir ! Je t'ai attendu une heure. | aurais pu | auras pu | avais pu | aies pu | A | 責備對方「你本來可以通知我的」，用條件式過去時 aurais pu。
+Q | Sans ton aide, je n'___ jamais ___ ce travail. | aurais / finir | serais / fini | ai / finirais | aurais / fini | D | 表示過去沒有實現的假設（要是沒有你的幫忙），用條件式過去時；finir 的助動詞是 avoir，後面接過去分詞 fini。
+G | 過去的非真實假設：si + plus-que-parfait → conditionnel passé | 假設過去沒有發生的事和它的結果：si + plus-que-parfait，主句用 conditionnel passé。如果結果延續到現在，主句可以用 conditionnel présent（Si j'avais étudié la médecine, je serais médecin aujourd'hui）。si 的後面不能用條件式。 | Si j'avais su, je serais venu plus tôt. | 如果我早知道，我就會早點來了。
+Q | Si tu m'___, je t'aurais aidé. | aurais appelé | avais appelé | appellerais | as appelé | B | 主句是條件式過去時 aurais aidé，si 子句要用愈過去式 avais appelé。si 後面不能接條件式。
+Q | Si nous étions partis plus tôt, nous ___ le train. | n'avions pas raté | n'aurons pas raté | n'aurions pas raté | ne raterons pas | C | si + 愈過去式，主句用條件式過去時：n'aurions pas raté（就不會錯過火車了）。
+G | 被動語態（voix passive） | 做法：être（依時態變化）加過去分詞，過去分詞跟主詞的性數一致；動作的執行者用 par 帶出來。只有帶直接受詞的動詞才能改成被動。時態看 être：est construit（現在）、a été construit（複合過去）、sera construit（未來）。 | Ce pont a été construit par les Romains. | 這座橋是羅馬人建造的。
+Q | La décision ___ par le directeur hier. | a pris | a été pris | a été prise | était prendre | C | 被動語態的複合過去式是 a été + 過去分詞；主詞 la décision 是陰性，過去分詞要加 -e。
+Q | 把「Les étudiants organiseront la fête.」改成被動語態，哪一句正確？ | La fête sera organisée par les étudiants. | La fête est organisée par les étudiants. | La fête sera organisé par les étudiants. | La fête a été organisée par les étudiants. | A | 原句是未來式，被動語態的 être 也要用未來式 sera；la fête 是陰性，過去分詞要寫 organisée。
+G | 副動詞（gérondif）：en + -ant | 做法：en 加現在分詞（現在式 nous 的字幹 + -ant：en parlant、en finissant、en prenant；不規則：en étant、en ayant、en sachant）。表示同時進行的動作、方式或條件，它的主詞必須和主句的主詞相同。 | J'ai appris le français en regardant des films. | 我是靠看電影學法文的。
+Q | Elle écoute la radio ___. | en conduit | en conduisant | en conduire | conduisante | B | 表示兩個動作同時進行，用 en + 現在分詞；conduire 的現在分詞是 conduisant。
+Q | ___ plus de sport, tu te sentirais mieux. | En faire | En fait | En fais | En faisant | D | 副動詞可以表示條件（如果多運動）；faire 的現在分詞是 faisant。
+G | 邏輯連接詞：原因與結果 | 原因：parce que（回答 pourquoi）、puisque（對方已經知道的理由）、comme（放在句首）、car（書面）、grâce à + 名詞（正面的原因）、à cause de + 名詞（負面的原因）。結果：donc、alors、c'est pourquoi、par conséquent、si bien que。 | Comme il pleuvait, nous sommes restés à la maison. | 因為下雨，我們就待在家裡。
+Q | ___ ton aide, j'ai réussi mon examen. | À cause de | Parce que | Grâce à | Puisque | C | 後面接名詞 ton aide，而且是正面的原因，用 grâce à。à cause de 用在負面的原因；parce que 和 puisque 後面要接子句。
+Q | Il a beaucoup neigé ; ___, les routes sont fermées. | par conséquent | parce que | grâce à | comme | A | 後半句是結果（道路封閉），用表示結果的 par conséquent。其他三個都是帶出原因的說法。
+G | 邏輯連接詞：對比與讓步 | 對比：mais、alors que、tandis que、en revanche、par contre。讓步（雖然…還是…）：pourtant、cependant、néanmoins、toutefois、malgré + 名詞、bien que + 虛擬式、même si + 直陳式。注意 malgré 後面接名詞，不接子句。 | Malgré la pluie, le match a eu lieu. | 儘管下雨，比賽還是舉行了。
+Q | ___ son jeune âge, elle dirige déjà une entreprise. | Bien que | Malgré | Pourtant | Même si | B | 後面是名詞片語 son jeune âge，只能用 malgré。bien que、même si 後面要接子句；pourtant 是副詞，不能直接接名詞。
+Q | ___ il soit très occupé, il trouve toujours du temps pour ses enfants. | Même s' | Malgré | Alors qu' | Bien qu' | D | soit 是虛擬式，只有 bien que 接虛擬式。même si 和 alors que 接直陳式；malgré 後面接名詞。
+G | 複合關係代名詞：lequel、auquel、duquel | 介系詞後面指「物」時用 lequel、laquelle、lesquels、lesquelles，跟先行詞的性數一致（la raison pour laquelle、le stylo avec lequel）。和 à 合寫成 auquel、à laquelle、auxquels、auxquelles；和 de（在 près de、à côté de 等片語裡）合寫成 duquel、de laquelle、desquels、desquelles。指人時通常用「介系詞 + qui」。 | C'est la raison pour laquelle je suis venu. | 這就是我來的原因。
+Q | Voici l'entreprise pour ___ je travaille. | lequel | laquelle | lesquels | quoi | B | 先行詞 l'entreprise 是陰性單數，介系詞 pour 後面用 laquelle。
+Q | C'est un problème ___ nous n'avions pas pensé. | lequel | duquel | à laquelle | auquel | D | penser à + 事物；先行詞 un problème 是陽性單數，à + lequel 合寫成 auquel。
+G | 過去的間接引述與時態一致 | 引述動詞是過去時（il a dit que…）時，子句的時態要往後退：現在式 → imparfait、passé composé → plus-que-parfait、futur → conditionnel présent；imparfait 不變。時間詞也要調整：demain → le lendemain、hier → la veille、aujourd'hui → ce jour-là。 | Il a dit qu'il viendrait le lendemain. | 他說他隔天會來。
+Q | « Je suis fatiguée. » → Elle a dit qu'elle ___ fatiguée. | serait | était | sera | soit | B | 引述動詞 a dit 是過去時，原句的現在式要改成 imparfait：était。
+Q | « Nous partirons demain. » → Ils ont annoncé qu'ils ___ le lendemain. | partent | partiront | partiraient | partir | C | 引述動詞是過去時，原句的未來式要改成條件式現在時：partiraient。
+G | 強調句（mise en relief）：c'est … qui / que | 要強調句子裡的某個成分時，用 c'est … qui（強調主詞）或 c'est … que（強調受詞、時間、地點等）。強調主詞時，動詞跟被強調的主詞一致：C'est moi qui ai raison。另一種結構是 ce qui / ce que …, c'est …：Ce qui m'inquiète, c'est le prix。 | C'est Marie qui a organisé la réunion. | 會議是瑪麗籌辦的。
+Q | C'est moi qui ___ préparé ce rapport. | ai | a | as | est | A | qui 代替 moi，動詞要用第一人稱單數：ai。寫成 a 是常見的錯誤。
+Q | ___ me plaît dans cette ville, c'est son ambiance. | Ce que | Ce dont | Ce qui | C'est | C | 空格是動詞 plaît 的主詞，用 ce qui。ce que 當直接受詞；ce dont 用在接 de 的動詞。
+G | 未來完成式（futur antérieur） | 做法：avoir 或 être 的簡單未來式加過去分詞（j'aurai fini、je serai parti）。表示在未來某個時間點或另一個未來動作之前就會完成的事，常和 quand、dès que、une fois que 一起用。 | Je t'appellerai quand j'aurai fini. | 我做完以後會打電話給你。
+Q | Dès que tu ___ tes devoirs, tu pourras sortir. | aurais terminé | avais terminé | aies terminé | auras terminé | D | 主句是未來式 pourras，而「做完功課」要先完成，用未來完成式 auras terminé。
+Q | Dans un an, elle ___ ses études. | avait fini | aura fini | finissait | ayant fini | B | dans un an（一年後）指未來的時間點，到那時已經完成的事用未來完成式 aura fini。
+
+# READING
+R | Le télétravail : progrès ou piège ? | Depuis quelques années, le télétravail s'est imposé dans de nombreuses entreprises. Pour beaucoup de salariés, c'est un véritable progrès : ils évitent les transports, organisent leur journée plus librement et passent davantage de temps avec leur famille. Certaines études montrent même qu'ils seraient plus productifs à la maison qu'au bureau. Cependant, cette nouvelle organisation présente aussi des inconvénients. Bien que la technologie permette de rester en contact, de nombreux travailleurs souffrent de solitude et ont du mal à séparer vie professionnelle et vie privée. Les jeunes employés, en particulier, regrettent de ne pas pouvoir apprendre en observant leurs collègues plus expérimentés. C'est la raison pour laquelle la plupart des entreprises proposent aujourd'hui une solution mixte : deux ou trois jours à distance, le reste de la semaine au bureau. Selon les spécialistes, ce compromis permettrait de conserver les avantages du télétravail tout en préservant l'esprit d'équipe. | 近幾年來，遠距工作在許多企業裡已經成為常態。對很多上班族來說，這是真正的進步：他們不必通勤，可以更自由地安排一天的時間，也能花更多時間陪伴家人。有些研究甚至顯示，他們在家工作的效率可能比在辦公室更高。然而，這種新的工作方式也有缺點。雖然科技讓人可以保持聯繫，許多工作者仍然感到孤單，而且很難把工作和私人生活分開。尤其是年輕員工，他們很遺憾無法透過觀察較有經驗的同事來學習。正因為如此，現在大部分的企業都採取混合的做法：兩三天遠距工作，其餘的時間進辦公室。專家認為，這樣的折衷辦法既能保留遠距工作的優點，又能維持團隊精神。
+Q | Quel avantage du télétravail est mentionné dans le texte ? | Un meilleur salaire | Moins de temps passé dans les transports | Des bureaux plus confortables | Des vacances plus longues | B | 短文說 ils évitent les transports（不必通勤）。薪水、辦公室和假期都沒有提到。
+Q | Pourquoi les jeunes employés sont-ils désavantagés ? | Ils ne maîtrisent pas la technologie. | Ils sont moins productifs que les autres. | Ils ne peuvent pas apprendre en observant leurs collègues. | Ils n'ont pas de logement adapté. | C | Les jeunes employés regrettent de ne pas pouvoir apprendre en observant leurs collègues plus expérimentés：無法透過觀察資深同事來學習。
+Q | Quelle solution la plupart des entreprises ont-elles adoptée ? | Un mélange de travail à distance et de travail au bureau | Le retour complet au bureau | Le télétravail à cent pour cent | La réduction du temps de travail | A | une solution mixte : deux ou trois jours à distance, le reste de la semaine au bureau：遠距和進辦公室混合。
+R | Les jeunes et l'information | Comment les jeunes s'informent-ils aujourd'hui ? D'après une enquête récente, la plupart des moins de vingt-cinq ans ne lisent presque plus de journaux en papier et regardent rarement le journal télévisé. Ils suivent l'actualité sur les réseaux sociaux, où les nouvelles arrivent en quelques secondes, souvent sous forme de courtes vidéos. Cette évolution a des aspects positifs : l'information n'a jamais été aussi accessible, et chacun peut comparer plusieurs sources gratuitement. En revanche, elle comporte des risques. Les algorithmes proposent surtout des contenus qui confirment ce que l'on pense déjà, si bien que l'on est rarement confronté à des opinions différentes. De plus, les fausses informations circulent plus vite que les vraies, car elles provoquent davantage d'émotions. Face à ce phénomène, de nombreux enseignants estiment qu'il est indispensable que l'école apprenne aux élèves à vérifier leurs sources. Certains établissements ont d'ailleurs créé des ateliers où les élèves analysent des articles et réalisent leurs propres reportages. | 現在的年輕人是怎麼獲取資訊的呢？根據最近的一項調查，二十五歲以下的人大多幾乎不再看紙本報紙，也很少看電視新聞。他們在社群網站上追蹤時事，新聞在幾秒鐘之內就會出現，而且常常是短影片的形式。這樣的轉變有正面的地方：資訊從來沒有這麼容易取得，每個人都可以免費比較好幾個來源。但是它也有風險。演算法主要推薦那些印證我們既有想法的內容，結果我們很少接觸到不同的意見。此外，假消息傳播得比真消息還快，因為它們更能挑動情緒。面對這個現象，許多教師認為學校一定要教學生查證消息來源。有些學校還開設了工作坊，讓學生分析文章並製作自己的報導。
+Q | Où les jeunes s'informent-ils principalement ? | Dans les journaux en papier | À la télévision | Sur les réseaux sociaux | À la radio | C | Ils suivent l'actualité sur les réseaux sociaux：他們在社群網站上追蹤時事。
+Q | Selon le texte, pourquoi les fausses informations circulent-elles si vite ? | Parce qu'elles provoquent plus d'émotions | Parce qu'elles sont gratuites | Parce que les enseignants les partagent | Parce qu'elles sont plus courtes | A | les fausses informations circulent plus vite que les vraies, car elles provoquent davantage d'émotions：因為更能挑動情緒。
+Q | Que souhaitent de nombreux enseignants ? | Que les réseaux sociaux soient interdits à l'école | Que les élèves apprennent à vérifier leurs sources | Que les journaux télévisés disparaissent | Que les journaux en papier soient gratuits | B | 教師認為 il est indispensable que l'école apprenne aux élèves à vérifier leurs sources：學校要教學生查證來源。
+R | Faut-il limiter le tourisme ? | Chaque été, des millions de visiteurs se pressent dans les mêmes villes et sur les mêmes plages. Si le tourisme fait vivre de nombreuses régions, ses effets négatifs sont de plus en plus critiqués. Dans certains centres historiques, les loyers ont tellement augmenté que les habitants ont été obligés de partir, et les commerces de quartier ont été remplacés par des boutiques de souvenirs. La nature souffre également : les sentiers s'abîment, les déchets s'accumulent et la consommation d'eau explose en pleine sécheresse. Pour faire face à cette situation, plusieurs villes ont pris des mesures : elles limitent le nombre de visiteurs par jour ou font payer l'entrée de certains sites. Ces décisions ne font pas l'unanimité. Les commerçants craignent de perdre des clients, tandis que les habitants espèrent retrouver une vie plus calme. Pour les spécialistes, la solution serait plutôt d'encourager les voyageurs à découvrir des lieux moins connus et à partir en dehors de la haute saison. Autrement dit, il ne s'agirait pas de voyager moins, mais de voyager autrement. | 每年夏天，數以百萬計的遊客湧入同樣的城市和同樣的海灘。觀光業雖然養活了許多地區，它的負面影響卻越來越受到批評。在某些歷史城區，房租漲得太多，居民不得不搬走，社區的小店也被紀念品店取代。大自然同樣受害：步道受損、垃圾堆積，用水量在乾旱期間暴增。為了因應這種情況，好幾個城市採取了措施：限制每天的遊客人數，或是對某些景點收取門票。這些決定並沒有得到所有人的認同。店家擔心失去客人，居民則希望找回比較平靜的生活。專家認為，比較好的辦法是鼓勵旅客去探索比較不知名的地方，並且避開旺季出遊。換句話說，重點不是少旅行，而是換一種方式旅行。
+Q | Quelle conséquence du tourisme sur le logement est évoquée ? | Les loyers ont baissé. | Des habitants ont dû quitter leur quartier. | De nouveaux immeubles ont été construits. | Les hôtels ont fermé. | B | les loyers ont tellement augmenté que les habitants ont été obligés de partir：房租大漲，居民被迫搬走。
+Q | Quelle mesure certaines villes ont-elles prise ? | Elles interdisent les boutiques de souvenirs. | Elles ferment les plages en été. | Elles baissent le prix des transports. | Elles limitent le nombre de visiteurs par jour. | D | plusieurs villes ont pris des mesures : elles limitent le nombre de visiteurs par jour：限制每天的遊客人數。
+Q | Que recommandent les spécialistes ? | D'arrêter complètement de voyager | D'augmenter le prix des hôtels | De visiter des lieux moins connus, hors saison | De construire plus d'aéroports | C | 專家建議 découvrir des lieux moins connus 並且 partir en dehors de la haute saison：去比較不知名的地方、避開旺季。
+
+# DIALOG
+D | 會議上討論改組計畫
+- | Mme Lambert | Je vous propose de commencer par le projet de réorganisation. Monsieur Petit, qu'en pensez-vous ? | 我提議先從改組計畫談起。貝蒂先生，您的看法如何？
+- | M. Petit | Dans l'ensemble, j'y suis favorable. Toutefois, je crains que le calendrier ne soit trop serré. | 整體來說我是贊成的。不過，我擔心時程太緊了。
+- | Mme Lambert | C'est-à-dire ? | 您的意思是？
+- | M. Petit | Si nous lançons tout en septembre, les équipes n'auront pas eu le temps de se former. | 如果我們九月就全面啟動，各團隊會來不及完成培訓。
+- | Mme Lambert | Je comprends votre inquiétude. Néanmoins, un report nous coûterait cher. | 我了解您的顧慮。然而，延期會讓我們付出很高的代價。
+- | M. Petit | Dans ce cas, pourquoi ne pas procéder par étapes ? On pourrait commencer par un seul service. | 既然這樣，何不分階段進行？我們可以先從一個部門開始。
+- | Mme Lambert | L'idée me semble raisonnable, à condition que les résultats soient évalués au bout de trois mois. | 我覺得這個想法很合理，只要三個月後評估成果。
+- | M. Petit | Tout à fait. Je peux vous préparer une proposition détaillée d'ici vendredi. | 沒錯。我可以在星期五之前為您準備一份詳細的提案。
+- | Mme Lambert | Parfait. Nous en reparlerons donc à la prochaine réunion. | 太好了。那我們下次會議再討論這件事。
+D | 討論市中心禁行汽車
+- | Clara | Tu as vu ? La mairie veut interdire les voitures dans tout le centre-ville. | 你看到了嗎？市政府想禁止汽車進入整個市中心。
+- | Mathieu | Oui, et franchement, je trouve que c'est une excellente nouvelle. | 看到了。老實說，我覺得這是個非常好的消息。
+- | Clara | Je suis plus partagée. Je doute que les commerçants soient du même avis. | 我的看法比較保留。我懷疑店家會有同樣的想法。
+- | Mathieu | Pourtant, dans les villes qui l'ont fait, les rues piétonnes ont attiré plus de clients. | 可是在已經這樣做的城市裡，行人徒步區反而吸引了更多客人。
+- | Clara | Peut-être, mais comment feront les personnes âgées ou celles qui habitent loin ? | 也許吧，可是年長者或住得遠的人要怎麼辦？
+- | Mathieu | C'est vrai qu'il faudrait développer les transports en commun en même temps. | 的確，應該同時發展大眾運輸才對。
+- | Clara | Exactement. Sans cela, la mesure risque d'être injuste. | 沒錯。不然這項措施可能會不公平。
+- | Mathieu | Sur ce point, je te rejoins. Mais si on ne fait rien, la pollution continuera d'augmenter. | 這一點我同意你。但是如果什麼都不做，污染會繼續增加。
+- | Clara | Disons que l'idée est bonne, à condition qu'elle soit bien préparée. | 這麼說吧，想法是好的，前提是要準備周全。
+D | 打電話向客服申訴
+- | Conseiller | Service clientèle, bonjour. En quoi puis-je vous aider ? | 客服中心您好，有什麼可以為您服務的嗎？
+- | Mme Morel | Bonjour. J'ai commandé un ordinateur il y a trois semaines et je ne l'ai toujours pas reçu. | 您好。我三個星期前訂了一台電腦，到現在還沒收到。
+- | Conseiller | Je suis désolé, madame. Pourriez-vous me donner votre numéro de commande ? | 女士，非常抱歉。可以請您給我訂單編號嗎？
+- | Mme Morel | Bien sûr, c'est le 48 215. On m'avait pourtant promis une livraison en cinq jours. | 當然，編號是 48215。當初明明答應我五天內送達的。
+- | Conseiller | Je vois que le colis a été bloqué à l'entrepôt à la suite d'une erreur d'adresse. | 我看到包裹因為地址錯誤而卡在倉庫裡。
+- | Mme Morel | C'est inadmissible ! Si j'avais été prévenue, j'aurais pu corriger l'adresse tout de suite. | 這太離譜了！如果有人通知我，我當時就可以馬上更正地址。
+- | Conseiller | Vous avez tout à fait raison. Je vous propose une livraison express dès demain, sans frais. | 您說得完全正確。我為您安排明天就以快遞送達，不另外收費。
+- | Mme Morel | Très bien. Et serait-il possible d'obtenir un geste commercial ? | 好的。另外，可以給我一點補償嗎？
+- | Conseiller | Bien entendu. Nous vous offrons une réduction de dix pour cent sur cette commande. | 當然可以。這筆訂單我們給您打九折。
+- | Mme Morel | Je vous remercie. J'espère que cette fois tout se passera bien. | 謝謝您。希望這次一切順利。

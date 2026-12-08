@@ -391,3 +391,40 @@
 .g-bub .xs-orig:lang(ja) { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
 .g-bub .xs-sub { display: block; font-size: .9em; line-height: 1.55; letter-spacing: .01em; opacity: .8; font-weight: 400; }
 .g-bub .xs-sub::before { content: ""; display: block; height: 1px; margin: 6px 0 5px; background: currentColor; opacity: .16; }
+
+/* 群紅包卡片與封面（含動態封面；動態都很慢、減少動態效果時靜止） */
+.g-bub:has(> .g-gp) { padding: 0; background: none; box-shadow: none; border-radius: 16px; overflow: visible; }
+.g-gp { position: relative; display: block; width: 232px; max-width: 100%; border-radius: 16px; overflow: hidden; text-align: left; color: #FFF2DA; background: var(--gpbg, linear-gradient(160deg, #F35D4C, #D9402F)); box-shadow: 0 12px 26px -14px rgba(0, 0, 0, .7); isolation: isolate; }
+.g-gp.done { filter: saturate(.55) brightness(.92); }
+.g-gp::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.g-gp-top { display: flex; gap: 10px; align-items: center; padding: 14px 14px 12px; }
+.g-gp-ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: rgba(255, 240, 210, .22); flex: none; }
+.g-gp-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.g-gp-tx b { display: block; font-size: 15px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.g-gp-tx small { display: block; font-size: 11.5px; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.g-gp-foot { display: flex; justify-content: space-between; gap: 8px; padding: 7px 14px; font-size: 11px; background: rgba(0, 0, 0, .18); }
+.cv-red { --gpbg: linear-gradient(160deg, #F35D4C, #D9402F); }
+.cv-gold { --gpbg: linear-gradient(160deg, #F6D58A, #C99A3E 60%, #E9C677); color: #5A3A0C; }
+.cv-night { --gpbg: linear-gradient(160deg, #26305E, #101533); color: #E8EEFF; }
+.cv-koi { --gpbg: linear-gradient(160deg, #FF8A5C, #E8453C); }
+.cv-lantern { --gpbg: linear-gradient(160deg, #FFB347, #C73A22 70%, #8E2316); }
+.cv-star { --gpbg: linear-gradient(160deg, #3A2A7A, #141B4A 60%, #0E1230); color: #F2EEFF; }
+.cv-sakura { --gpbg: linear-gradient(160deg, #FFD6E0, #F29BB5); color: #6E2842; }
+.g-gp.cv-koi::after { background: radial-gradient(40px 18px at 20% 30%, rgba(255, 245, 230, .75), transparent 70%), radial-gradient(34px 15px at 70% 70%, rgba(255, 200, 150, .7), transparent 70%); animation: gpKoi 9s ease-in-out infinite alternate; }
+@keyframes gpKoi { from { transform: translate(-14px, 4px); } to { transform: translate(18px, -6px); } }
+.g-gp.cv-lantern::after { background: radial-gradient(70px 56px at 50% 0%, rgba(255, 221, 140, .8), transparent 72%); animation: gpGlow 4.5s ease-in-out infinite alternate; }
+@keyframes gpGlow { from { opacity: .35; } to { opacity: 1; } }
+.g-gp.cv-star::after { background-image: radial-gradient(1.6px 1.6px at 12px 8px, #fff, transparent), radial-gradient(1.2px 1.2px at 40px 30px, #cfd8ff, transparent), radial-gradient(1.8px 1.8px at 70px 16px, #fff, transparent); background-size: 90px 48px; animation: gpStar 7s linear infinite; }
+@keyframes gpStar { to { background-position: -90px 48px; } }
+.g-gp.cv-sakura::after { background-image: radial-gradient(5px 3px at 10px 6px, rgba(255, 255, 255, .9), transparent), radial-gradient(4px 2.5px at 44px 26px, rgba(255, 240, 245, .85), transparent), radial-gradient(5px 3px at 74px 12px, rgba(255, 255, 255, .8), transparent); background-size: 90px 40px; animation: gpPetal 8s linear infinite; }
+@keyframes gpPetal { to { background-position: -30px 40px; } }
+@media (prefers-reduced-motion: reduce) { .g-gp::after { animation: none !important; } }
+.g-gpcov { display: flex; gap: 8px; flex-wrap: wrap; }
+.g-gpcov button { position: relative; width: 64px; height: 84px; border-radius: 10px; overflow: hidden; background: var(--gpbg); color: #FFF2DA; font-size: 10.5px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 5px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
+.g-gpcov button i { position: absolute; left: 50%; top: 56%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #EBCD9A; }
+.g-gpcov button b { position: relative; font-weight: 600; }
+.g-gpcov button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ga, #9DBBFF); }
+.g-gplist { list-style: none; margin: 4px 0; padding: 0; }
+.g-gplist li { display: flex; justify-content: space-between; padding: 10px 4px; border-bottom: 1px solid rgba(200, 215, 245, .1); color: var(--dim); }
+.g-gplist li.on { color: inherit; }
+.g-gplist li.on span { color: #F5B76A; font-weight: 700; }

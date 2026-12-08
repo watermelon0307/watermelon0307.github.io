@@ -1,0 +1,52 @@
+// 義大利文入門：字母與發音
+# ALPHA
+a | a | 像注音「ㄚ」，嘴巴張大。不管在哪個位置都唸同一個音，不會像英文那樣變來變去。 | casa | 家
+e（閉口） | e | 閉口的 e：嘴角往兩邊拉、嘴巴開得小，像注音「ㄟ」的開頭，但不要滑到「ㄧ」。有重音符號時寫成 é。 | sera | 晚上
+e（開口） | ɛ | 開口的 e：嘴巴開得比較大，像注音「ㄝ」。有重音符號時寫成 è。 | bello | 漂亮的
+i | i | 像注音「ㄧ」，嘴角往兩邊拉。 | vino | 葡萄酒
+o（閉口） | o | 閉口的 o：嘴唇圓而小，像注音「ㄛ」但嘴唇更圓、更緊，不要滑成「ㄡ」。 | sole | 太陽
+o（開口） | ɔ | 開口的 o：嘴巴張得比較大，像英文 law 的母音。在字尾有重音時寫成 ò。 | notte | 夜晚
+u | u | 像注音「ㄨ」，嘴唇圓起來往前突出。 | luna | 月亮
+c ＋ a、o、u | k | 唸不送氣的 [k]，接近注音「ㄍ」，不要唸成送氣很強的「ㄎ」。 | cane | 狗
+c ＋ e、i | tʃ | 唸 [tʃ]，像英文 church 的 ch，接近注音「ㄑ」。 | cena | 晚餐
+ch | k | 只出現在 e、i 前面：加了 h，c 就保持 [k] 的音。che 唸「ㄍㄝ」，不是英文的 ch。 | chiave | 鑰匙
+ci ＋ a、o、u | tʃ | 這裡的 i 只是記號，表示 c 要唸 [tʃ]，本身通常不發音：cia、cio、ciu 各唸成一個音節。 | ciao | 嗨、再見
+g ＋ a、o、u | ɡ | 唸有聲的 [ɡ]，聲帶要振動，像英文 go 的 g。 | gatto | 貓
+g ＋ e、i | dʒ | 唸 [dʒ]，像英文 jeans 的 j。gia、gio、giu 的 i 也只是記號，通常不發音。 | gelato | 冰淇淋
+gh | ɡ | 只出現在 e、i 前面：加了 h，g 就保持 [ɡ] 的音。 | spaghetti | 義大利直麵
+gli | ʎ | 舌面貼住上顎發出來的音，像把「ㄌ」和「ㄧ」黏在一起；g 不發音，不要唸成「ㄍㄌㄧ」。 | famiglia | 家庭
+gn | ɲ | 像把「ㄋ」和「ㄧ」黏成一個音，和西班牙文的 ñ 一樣；g 不發音。 | bagno | 浴室
+sc ＋ e、i | ʃ | 唸 [ʃ]，像英文 she 的 sh。 | pesce | 魚
+sc ＋ a、o、u，sch | sk | 唸 [sk]。在 e、i 前面想唸 [sk]，要寫成 sch。 | scuola | 學校
+h | 不發音 | h 永遠不發音。它只用來改變 c、g 的讀法（ch、gh），或出現在 ho、hai、ha、hanno 這幾個字裡。 | hotel | 飯店
+r | r | 舌尖彈舌音：舌尖放鬆，靠在上排牙齦後方，用氣流讓它顫動。不是英文的捲舌 r，也不是中文的「ㄖ」。 | Roma | 羅馬
+s | s、z | 字首接母音、雙寫的 ss 都唸無聲的 [s]；夾在兩個母音中間，或在 b、d、g、m、n、v 等有聲子音前面，常唸有聲的 [z]。 | rosa | 玫瑰
+z | ts、dz | 唸 [ts]（像注音「ㄗ」）或有聲的 [dz]，要看單字；zz 要唸得長一點。 | pizza | 披薩
+qu | kw | q 後面一定接 u，唸 [kw]，u 要唸出來，像「ㄍㄨ」加後面的母音。 | quando | 什麼時候
+v | v | 上排牙齒輕碰下唇，聲帶振動。中文沒有這個音，不要唸成「ㄨ」或「ㄈ」。 | verde | 綠色的
+p、t 與 b、d | p t、b d | p、t 不送氣，聽起來接近注音「ㄅ」「ㄉ」；b、d 是聲帶振動的有聲音，中文沒有，要多練習分辨。 | pane、bene | 麵包、好
+雙子音 | 子音拉長 | 兩個相同的子音連寫時，子音要拉長（像停頓一小拍），前面的母音變短。長短不同，意思就不同：pala 是鏟子，palla 是球。 | palla | 球
+重音 | - | 大多數的字重音在倒數第二個音節（a-MI-co）。重音在最後一個音節時，一定要寫重音符號（cit-TÀ）；重音在倒數第三個音節的字（TA-vo-lo）不寫符號，要一個一個記。 | città | 城市
+è、é、à、ì、ò、ù | - | 重音符號寫在字尾的重音母音上。è 是開口音，é 是閉口音（perché）；其他母音一般寫成 à、ì、ò、ù。 | caffè | 咖啡
+j、k、w、x、y | - | 這五個字母只出現在外來語裡，傳統的義大利文字母只有 21 個。 | yogurt | 優格
+
+# GRAMMAR
+G | c 的兩種讀法 | c 在 a、o、u 和子音前面唸 [k]，在 e、i 前面唸 [tʃ]。想在 e、i 前面保留 [k] 的音，要加 h 寫成 che、chi。 | La cena è in cucina. | 晚餐在廚房裡。
+Q | 下列哪個字的 c 唸 [tʃ]（像英文 ch）？ | cane | cuore | chiesa | cinema | D | cinema 的 c 在 i 前面，唸 [tʃ]。cane、cuore 的 c 在 a、u 前面唸 [k]；chiesa 有 h，也唸 [k]。
+Q | 「che」的讀音最接近哪一個？ | [tʃe] | [ke] | [ʃe] | [kwe] | B | ch 在 e、i 前面唸 [k]，所以 che 唸 [ke]。義大利文的 ch 不是英文的 ch。
+G | g 的兩種讀法 | g 在 a、o、u 和子音前面唸 [ɡ]，在 e、i 前面唸 [dʒ]。想在 e、i 前面保留 [ɡ] 的音，要加 h 寫成 ghe、ghi。gia、gio、giu 的 i 通常不發音。 | Il gatto guarda il gelato. | 貓看著冰淇淋。
+Q | 下列哪個字的 g 唸 [ɡ]（像英文 go 的 g）？ | gelato | giorno | spaghetti | gente | C | spaghetti 的 gh 唸 [ɡ]。gelato、gente 的 g 在 e 前面，giorno 的 g 在 i 前面，都唸 [dʒ]。
+Q | 「giallo」（黃色的）開頭的子音是？ | [dʒ] | [ɡ] | [ʎ] | [ɲ] | A | g 在 i 前面唸 [dʒ]，而且這個 i 只是記號，gia 唸成一個音節 [dʒa]。
+G | gli、gn、sc 的讀法 | gli 唸 [ʎ]，gn 唸 [ɲ]，兩個組合裡的 g 都不發音。sc 在 e、i 前面唸 [ʃ]，在 a、o、u 前面唸 [sk]；sch 一定唸 [sk]。 | Mio figlio fa il bagno. | 我兒子在洗澡。
+Q | 「gnocchi」開頭的 gn 怎麼唸？ | [ɡn]，g 和 n 都唸 | [dʒ]，像英文的 j | [ɲ]，像「ㄋ」和「ㄧ」黏在一起 | [n]，和一般的 n 完全一樣 | C | gn 唸 [ɲ]，是一個音，g 不單獨發音，也和一般的 [n] 不同。
+Q | 下列哪個字的 sc 唸 [ʃ]（像英文 sh）？ | scuola | pesce | scarpa | schema | B | pesce 的 sc 在 e 前面，唸 [ʃ]。scuola、scarpa 的 sc 在 u、a 前面唸 [sk]；schema 有 h，也唸 [sk]。
+Q | 「famiglia」裡的 gli 怎麼唸？ | [ɡli]，g 要唸出來 | [dʒi] | [li]，和 l 完全一樣 | [ʎ]，舌面貼住上顎 | D | gli 唸 [ʎ]，g 不發音，舌面要貼住上顎，和單純的 [l] 不一樣。
+G | 雙子音（doppie） | 兩個相同的子音連寫時要拉長，前面的母音變短。雙子音可以區分意思：nono（第九）和 nonno（爺爺）、sete（口渴）和 sette（七）。 | Il nonno ha sette gatti. | 爺爺有七隻貓。
+Q | 「nonno」（爺爺）和「nono」（第九）的發音差在哪裡？ | 重音位置不同 | nonno 中間的 n 要拉長 | nono 的第二個 o 不發音 | 兩個字發音完全一樣 | B | 兩個字的重音都在第一個音節，差別只在 nonno 的雙子音 nn 要拉長。
+Q | 下列哪個字有雙子音，子音要拉長？ | notte | sera | luna | casa | A | notte 有雙子音 tt，要拉長。其他三個字的子音都是單寫。
+G | 重音位置與重音符號 | 大多數的字重音在倒數第二個音節。重音在最後一個音節時必須寫重音符號：città、caffè、università。重音在倒數第三個音節的字不寫符號（tavolo、telefono、macchina），要靠多聽來記。 | Il caffè è sul tavolo. | 咖啡在桌上。
+Q | 下列哪個字的重音在最後一個音節？ | amico | città | tavolo | casa | B | città 字尾有重音符號，重音在最後一個音節。amico、casa 的重音在倒數第二個音節，tavolo 在倒數第三個音節。
+Q | 「tavolo」（桌子）的重音在哪個音節？ | ta | vo | lo | 三個音節一樣重 | A | tavolo 唸 TA-vo-lo，重音在倒數第三個音節。這類字不寫重音符號，要一個一個記。
+G | h 不發音 | h 在義大利文裡永遠不發音。ho、hai、ha、hanno（avere 的變化）寫 h 只是為了和 o（或者）、ai、a、anno（年）區分，發音完全一樣。 | Ho un anno di tempo. | 我有一年的時間。
+Q | 「ho」（我有）怎麼唸？ | [hɔ]，h 要送氣 | [kɔ] | [ɔ]，h 不發音 | [tʃɔ] | C | h 永遠不發音，ho 只唸 [ɔ]。
+Q | 「hanno」（他們有）和「anno」（年）的發音有什麼關係？ | 完全一樣 | hanno 開頭多一個氣音 | anno 的 n 比較短 | 重音位置不同 | A | h 不發音，所以兩個字發音完全相同，都是 [ˈanno]，只能從拼字和上下文分辨。

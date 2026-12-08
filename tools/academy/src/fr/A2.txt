@@ -1,0 +1,221 @@
+// A2・生活
+# VOCAB
+// 購物
+le prix | pʁi | 名 | 價格 | Quel est le [prix] de cette robe ? | 這件洋裝的價格是多少？ | 購物
+cher | ʃɛʁ | 形 | 貴的 | Ce manteau est trop [cher] pour moi. | 這件大衣對我來說太貴了。 | 購物
+payer | peje | 動 | 付錢 | Je peux [payer] par carte ? | 我可以刷卡付錢嗎？ | 購物
+un argent | aʁʒɑ̃ | 名 | 錢 | Je n'ai pas assez d'[argent] pour ce voyage. | 我的錢不夠去這趟旅行。 | 購物
+le marché | maʁʃe | 名 | 市場 | Le samedi, nous allons au [marché]. | 每個星期六我們都去市場。 | 購物
+le supermarché | sypɛʁmaʁʃe | 名 | 超市 | Il y a un [supermarché] près de chez moi. | 我家附近有一家超市。 | 購物
+vendre | vɑ̃dʁ | 動 | 賣 | Ce magasin [vend] des vêtements pour enfants. | 這家店賣童裝。 | 購物
+coûter | kute | 動 | 價錢是、花費 | Combien [coûte] ce sac ? | 這個包包多少錢？ | 購物
+essayer | eseje | 動 | 試、試穿 | Je peux [essayer] cette chemise ? | 我可以試穿這件襯衫嗎？ | 購物
+la taille | taj | 名 | 尺寸 | Vous faites quelle [taille] ? | 您穿什麼尺寸？ | 購物
+gratuit | ɡʁatɥi | 形 | 免費的 | L'entrée du musée est [gratuite] le dimanche. | 博物館星期日免費入場。 | 購物
+la boulangerie | bulɑ̃ʒʁi | 名 | 麵包店 | J'achète mes croissants à la [boulangerie]. | 我在麵包店買可頌。 | 購物
+// 交通
+le train | tʁɛ̃ | 名 | 火車 | Le [train] pour Lyon part à dix heures. | 往里昂的火車十點開。 | 交通
+le métro | metʁo | 名 | 地鐵、捷運 | À Paris, je prends le [métro] tous les jours. | 在巴黎，我每天搭地鐵。 | 交通
+le billet | bijɛ | 名 | 票 | J'ai acheté deux [billets] de train. | 我買了兩張火車票。 | 交通
+un avion | avjɔ̃ | 名 | 飛機 | L'[avion] arrive à midi. | 飛機中午抵達。 | 交通
+un aéroport | aeʁɔpɔʁ | 名 | 機場 | Nous allons à l'[aéroport] en taxi. | 我們搭計程車去機場。 | 交通
+le vélo | velo | 名 | 腳踏車 | Je vais au travail à [vélo]. | 我騎腳踏車去上班。 | 交通
+conduire | kɔ̃dɥiʁ | 動 | 開車、駕駛 | Mon père [conduit] très bien. | 我爸爸很會開車。 | 交通
+prendre | pʁɑ̃dʁ | 動 | 搭乘、拿 | Nous [prenons] le bus à huit heures. | 我們八點搭公車。 | 交通
+arriver | aʁive | 動 | 到達 | Le train [arrive] dans cinq minutes. | 火車再五分鐘就到。 | 交通
+partir | paʁtiʁ | 動 | 出發、離開 | Nous [partons] demain matin. | 我們明天早上出發。 | 交通
+le retard | ʁətaʁ | 名 | 遲到、誤點 | Le train a dix minutes de [retard]. | 火車誤點十分鐘。 | 交通
+loin | lwɛ̃ | 副 | 遠 | La plage est [loin] d'ici ? | 海灘離這裡遠嗎？ | 交通
+tourner | tuʁne | 動 | 轉彎 | [Tournez] à gauche après la banque. | 過了銀行以後請左轉。 | 交通
+// 旅行
+le voyage | vwajaʒ | 名 | 旅行 | Notre [voyage] en France a duré deux semaines. | 我們的法國之旅一共兩個星期。 | 旅行
+les vacances | vakɑ̃s | 名 | 假期 | Cet été, je passe mes [vacances] au bord de la mer. | 今年夏天我在海邊度假。 | 旅行
+la valise | valiz | 名 | 行李箱 | Ma [valise] est trop lourde. | 我的行李箱太重了。 | 旅行
+le passeport | paspɔʁ | 名 | 護照 | Montrez votre [passeport], s'il vous plaît. | 請出示您的護照。 | 旅行
+la plage | plaʒ | 名 | 海灘 | Les enfants jouent sur la [plage]. | 孩子們在海灘上玩。 | 旅行
+la mer | mɛʁ | 名 | 海 | Notre chambre a une belle vue sur la [mer]. | 我們的房間可以看到美麗的海景。 | 旅行
+la montagne | mɔ̃taɲ | 名 | 山 | En hiver, nous allons à la [montagne]. | 冬天我們去山上。 | 旅行
+visiter | vizite | 動 | 參觀 | Nous avons [visité] trois villes en une semaine. | 我們一個星期參觀了三個城市。 | 旅行
+le musée | myze | 名 | 博物館、美術館 | Ce [musée] est fermé le mardi. | 這間博物館星期二休館。 | 旅行
+réserver | ʁezɛʁve | 動 | 預訂 | J'ai [réservé] une chambre pour deux nuits. | 我訂了一個房間，住兩晚。 | 旅行
+la photo | fɔto | 名 | 照片 | Elle prend beaucoup de [photos] en voyage. | 她旅行的時候拍很多照片。 | 旅行
+// 日常作息
+se lever | sə ləve | 動 | 起床 | Je [me lève] à sept heures. | 我七點起床。 | 日常作息
+se coucher | sə kuʃe | 動 | 上床睡覺 | Les enfants [se couchent] à neuf heures. | 孩子們九點上床睡覺。 | 日常作息
+se laver | sə lave | 動 | 洗（自己的身體） | Il [se lave] les mains avant de manger. | 他吃飯前洗手。 | 日常作息
+la douche | duʃ | 名 | 淋浴 | Je prends une [douche] le matin. | 我早上淋浴。 | 日常作息
+le déjeuner | deʒœne | 名 | 午餐 | Le [déjeuner] est à midi et demi. | 午餐是十二點半。 | 日常作息
+le dîner | dine | 名 | 晚餐 | Qu'est-ce qu'on mange pour le [dîner] ? | 晚餐吃什麼？ | 日常作息
+préparer | pʁepaʁe | 動 | 準備 | Mon père [prépare] le petit déjeuner. | 我爸爸準備早餐。 | 日常作息
+commencer | kɔmɑ̃se | 動 | 開始 | Le film [commence] à huit heures. | 電影八點開始。 | 日常作息
+finir | finiʁ | 動 | 結束、完成 | Je [finis] le travail à six heures. | 我六點下班。 | 日常作息
+rentrer | ʁɑ̃tʁe | 動 | 回家、回去 | Elle [rentre] à la maison vers sept heures. | 她七點左右回家。 | 日常作息
+oublier | ublije | 動 | 忘記 | N'[oublie] pas d'acheter du lait ! | 別忘了買牛奶！ | 日常作息
+tôt | to | 副 | 早 | Demain, je dois partir [tôt]. | 明天我必須早點出發。 | 日常作息
+tard | taʁ | 副 | 晚 | Il rentre [tard] le vendredi soir. | 他星期五晚上很晚回家。 | 日常作息
+souvent | suvɑ̃ | 副 | 常常 | Nous allons [souvent] au cinéma. | 我們常去看電影。 | 日常作息
+toujours | tuʒuʁ | 副 | 總是 | Elle arrive [toujours] à l'heure. | 她總是準時到。 | 日常作息
+hier | jɛʁ | 副 | 昨天 | [Hier], j'ai travaillé jusqu'à minuit. | 昨天我工作到半夜十二點。 | 日常作息
+// 天氣
+le temps | tɑ̃ | 名 | 天氣、時間 | Quel [temps] fait-il aujourd'hui ? | 今天天氣怎麼樣？ | 天氣
+le soleil | sɔlɛj | 名 | 太陽 | Il y a du [soleil] ce matin. | 今天早上有太陽。 | 天氣
+la pluie | plɥi | 名 | 雨 | Je n'aime pas marcher sous la [pluie]. | 我不喜歡在雨中走路。 | 天氣
+pleuvoir | pløvwaʁ | 動 | 下雨 | Prends ton parapluie, il [pleut] ! | 帶著你的雨傘，下雨了！ | 天氣
+la neige | nɛʒ | 名 | 雪 | Il y a beaucoup de [neige] à la montagne. | 山上有很多雪。 | 天氣
+le vent | vɑ̃ | 名 | 風 | Il y a trop de [vent] pour faire du vélo. | 風太大了，沒辦法騎腳踏車。 | 天氣
+la saison | sɛzɔ̃ | 名 | 季節 | Le printemps est ma [saison] préférée. | 春天是我最喜歡的季節。 | 天氣
+un été | ete | 名 | 夏天 | En [été], il fait très chaud à Taïwan. | 夏天台灣很熱。 | 天氣
+un hiver | ivɛʁ | 名 | 冬天 | En [hiver], les jours sont courts. | 冬天白天很短。 | 天氣
+// 身體健康
+la tête | tɛt | 名 | 頭 | J'ai mal à la [tête] depuis ce matin. | 我從今天早上開始頭痛。 | 身體健康
+la main | mɛ̃ | 名 | 手 | Elle écrit de la [main] gauche. | 她用左手寫字。 | 身體健康
+le pied | pje | 名 | 腳 | J'ai mal au [pied] droit. | 我的右腳痛。 | 身體健康
+un œil | œj | 名 | 眼睛 | J'ai quelque chose dans l'[œil]. | 我的眼睛裡有東西。 | 身體健康
+le dos | do | 名 | 背 | Il a mal au [dos] parce qu'il travaille trop. | 他因為工作太多而背痛。 | 身體健康
+le ventre | vɑ̃tʁ | 名 | 肚子 | J'ai trop mangé, j'ai mal au [ventre]. | 我吃太多了，肚子痛。 | 身體健康
+malade | malad | 形 | 生病的 | Ma fille est [malade], elle reste à la maison. | 我女兒生病了，她待在家裡。 | 身體健康
+le médecin | medsɛ̃ | 名 | 醫生 | Tu dois aller chez le [médecin]. | 你應該去看醫生。 | 身體健康
+la pharmacie | faʁmasi | 名 | 藥局 | La [pharmacie] est ouverte jusqu'à vingt heures. | 藥局開到晚上八點。 | 身體健康
+le médicament | medikamɑ̃ | 名 | 藥 | Prenez ce [médicament] trois fois par jour. | 這個藥請一天吃三次。 | 身體健康
+// 服裝
+le vêtement | vɛtmɑ̃ | 名 | 衣服 | Elle achète souvent des [vêtements] sur Internet. | 她常在網路上買衣服。 | 服裝
+la robe | ʁɔb | 名 | 洋裝 | Cette [robe] rouge te va très bien. | 這件紅色洋裝很適合你。 | 服裝
+le pantalon | pɑ̃talɔ̃ | 名 | 長褲 | Ce [pantalon] est trop grand pour moi. | 這條長褲對我來說太大了。 | 服裝
+la chemise | ʃəmiz | 名 | 襯衫 | Il met une [chemise] blanche pour aller au travail. | 他穿白襯衫去上班。 | 服裝
+la chaussure | ʃosyʁ | 名 | 鞋子 | J'ai besoin de nouvelles [chaussures]. | 我需要新鞋子。 | 服裝
+le manteau | mɑ̃to | 名 | 大衣 | Mets ton [manteau], il fait froid ! | 穿上你的大衣，天氣很冷！ | 服裝
+porter | pɔʁte | 動 | 穿戴、提 | Aujourd'hui, elle [porte] une jupe noire. | 她今天穿一條黑裙子。 | 服裝
+le sac | sak | 名 | 包包、袋子 | J'ai oublié mon [sac] dans le bus. | 我把包包忘在公車上了。 | 服裝
+// 休閒
+le film | film | 名 | 電影、影片 | Ce [film] français est très drôle. | 這部法國電影很好笑。 | 休閒
+le cinéma | sinema | 名 | 電影院 | On va au [cinéma] samedi soir ? | 我們星期六晚上去看電影好嗎？ | 休閒
+la musique | myzik | 名 | 音樂 | J'écoute de la [musique] dans le train. | 我在火車上聽音樂。 | 休閒
+le sport | spɔʁ | 名 | 運動 | Je fais du [sport] trois fois par semaine. | 我一個星期運動三次。 | 休閒
+jouer | ʒwe | 動 | 玩、打（球） | Mes amis [jouent] au football le dimanche. | 我的朋友星期日踢足球。 | 休閒
+chanter | ʃɑ̃te | 動 | 唱歌 | Elle [chante] très bien. | 她歌唱得很好。 | 休閒
+nager | naʒe | 動 | 游泳 | Je [nage] à la piscine deux fois par semaine. | 我一個星期去游泳池游兩次泳。 | 休閒
+la fête | fɛt | 名 | 派對、節日 | Samedi, il y a une [fête] chez Julie. | 星期六茱莉家有派對。 | 休閒
+inviter | ɛ̃vite | 動 | 邀請 | Je voudrais [inviter] tes parents à dîner. | 我想邀請你的父母來吃晚餐。 | 休閒
+le cadeau | kado | 名 | 禮物 | J'ai acheté un [cadeau] pour ma mère. | 我買了一個禮物給媽媽。 | 休閒
+se promener | sə pʁɔmne | 動 | 散步 | Nous [nous promenons] dans le parc le dimanche. | 我們星期日在公園散步。 | 休閒
+le week-end | wikɛnd | 名 | 週末 | Qu'est-ce que tu fais ce [week-end] ? | 你這個週末要做什麼？ | 休閒
+// 餐飲
+la viande | vjɑ̃d | 名 | 肉 | Je ne mange pas de [viande]. | 我不吃肉。 | 餐飲
+le poulet | pulɛ | 名 | 雞肉 | Ce soir, on mange du [poulet] avec du riz. | 今天晚上我們吃雞肉配飯。 | 餐飲
+un œuf | œf | 名 | 蛋 | Il faut trois [œufs] pour faire ce gâteau. | 做這個蛋糕需要三顆蛋。 | 餐飲
+le sel | sɛl | 名 | 鹽 | Tu peux me passer le [sel], s'il te plaît ? | 可以請你把鹽遞給我嗎？ | 餐飲
+le sucre | sykʁ | 名 | 糖 | Je bois mon café sans [sucre]. | 我喝咖啡不加糖。 | 餐飲
+la soupe | sup | 名 | 湯 | En hiver, j'aime manger de la [soupe]. | 冬天我喜歡喝湯。 | 餐飲
+le dessert | desɛʁ | 名 | 甜點 | Comme [dessert], je prends une glace. | 甜點我要一份冰淇淋。 | 餐飲
+le verre | vɛʁ | 名 | 玻璃杯、一杯 | Je voudrais un [verre] d'eau. | 我想要一杯水。 | 餐飲
+commander | kɔmɑ̃de | 動 | 點餐、訂購 | Nous avons [commandé] deux pizzas. | 我們點了兩個披薩。 | 餐飲
+une addition | adisjɔ̃ | 名 | 帳單 | L'[addition], s'il vous plaît ! | 麻煩結帳！ | 餐飲
+avoir faim | avwaʁ fɛ̃ | 片語 | 肚子餓 | J'[ai faim], on mange bientôt ? | 我餓了，快要吃飯了嗎？ | 餐飲
+// 通訊
+le téléphone | telefɔn | 名 | 電話、手機 | Mon [téléphone] ne marche plus. | 我的手機壞了。 | 通訊
+un ordinateur | ɔʁdinatœʁ | 名 | 電腦 | Je travaille sur mon [ordinateur] toute la journée. | 我一整天都用電腦工作。 | 通訊
+le message | mesaʒ | 名 | 訊息 | Je t'ai envoyé un [message] ce matin. | 我今天早上傳了一則訊息給你。 | 通訊
+envoyer | ɑ̃vwaje | 動 | 寄、傳送 | Je vais [envoyer] une carte postale à mes parents. | 我要寄一張明信片給我父母。 | 通訊
+téléphoner | telefɔne | 動 | 打電話 | Je [téléphone] à ma mère tous les dimanches. | 我每個星期日都打電話給媽媽。 | 通訊
+répondre | ʁepɔ̃dʁ | 動 | 回答、回覆 | Il ne [répond] pas à mes messages. | 他不回我的訊息。 | 通訊
+la lettre | lɛtʁ | 名 | 信 | J'ai reçu une [lettre] de mon amie française. | 我收到法國朋友寄來的一封信。 | 通訊
+
+# GRAMMAR
+G | 複合過去式（passé composé）：avoir + 過去分詞 | 表示過去已經完成的動作。大部分動詞用 avoir 的現在式加過去分詞：-er 動詞的過去分詞是 -é（parlé），-ir 動詞多半是 -i（fini）。常見不規則：faire → fait、prendre → pris、voir → vu、avoir → eu、être → été。否定時 ne ... pas 夾住助動詞：Je n'ai pas mangé。 | Hier, j'ai mangé au restaurant. | 昨天我在餐廳吃飯。
+Q | Hier soir, nous ___ un film. | avons regardé | avons regarder | sommes regardé | regardons | A | regarder 用 avoir 當助動詞，過去分詞是 regardé。regarder 是原形；regardons 是現在式，和 hier soir 不合。
+Q | Elle n'a pas ___ ses devoirs. | faire | fais | faite | fait | D | faire 的過去分詞是 fait。用 avoir 當助動詞而且受詞在動詞後面時，過去分詞不加 -e。
+G | 複合過去式：être + 過去分詞 | 表示移動或狀態改變的動詞（aller、venir、arriver、partir、entrer、sortir、monter、descendre、rester、tomber、naître、mourir 等）和所有的反身動詞，用 être 當助動詞。這時過去分詞要跟主詞的性數一致：陰性加 -e，複數加 -s。 | Elle est arrivée à midi. | 她中午到了。
+Q | Marie ___ au cinéma hier. | a allé | est allé | est allée | a allée | C | aller 用 être 當助動詞；主詞 Marie 是陰性，過去分詞要加 -e。
+Q | Mes amis ___ à huit heures. | ont parti | sont parti | est partis | sont partis | D | partir 用 être；主詞 mes amis 是陽性複數，助動詞用 sont，過去分詞加 -s。
+G | 未完成過去式（imparfait）入門 | 用來描述過去的狀態、背景和習慣（「以前常常…」「那時候…」）。做法：把現在式 nous 的變化去掉 -ons，加上 -ais、-ais、-ait、-ions、-iez、-aient（nous parlons → je parlais）。être 是唯一的例外：j'étais。 | Quand j'étais petit, j'habitais à Tainan. | 我小時候住在台南。
+Q | Quand j'étais enfant, je ___ au football tous les jours. | joue | jouais | jouerai | jouer | B | 描述過去的習慣用 imparfait；主詞 je 的字尾是 -ais。
+Q | À cette époque, nous ___ dans une petite maison. | habitons | habitiez | habitions | habitaient | C | à cette époque（那個時候）描述過去的狀態，用 imparfait；主詞 nous 的字尾是 -ions。habitons 是現在式。
+G | 反身動詞（verbes pronominaux） | 反身動詞前面要加跟主詞一致的代名詞：je me、tu te、il/elle se、nous nous、vous vous、ils/elles se（遇到母音縮寫成 m'、t'、s'）。常用來說日常作息：se lever、se laver、se coucher。否定時 ne 放在代名詞前面：Je ne me lève pas tôt。 | Je me couche à onze heures. | 我十一點上床睡覺。
+Q | Nous ___ à sept heures. | se levons | nous levons | nous lever | levons nous | B | 主詞 nous 的反身代名詞也是 nous，動詞變成 levons，所以是 nous nous levons。
+Q | Le dimanche, elle ne ___ pas tôt. | se lève | me lève | lève se | te lèves | A | 主詞 elle 的反身代名詞是 se，放在動詞前面；ne ... pas 夾住「代名詞 + 動詞」。
+G | 部分冠詞：du、de la、de l' | 談不可數、數量不確定的東西（食物、飲料、抽象事物）時用部分冠詞：du（陽性）、de la（陰性）、de l'（母音開頭）。否定句裡一律變成 de（d'）。談喜好時仍然用定冠詞：J'aime le café。 | Je bois du thé, mais je ne bois pas de café. | 我喝茶，但是我不喝咖啡。
+Q | Tu veux ___ eau ? | du | de la | de l' | des | C | eau 以母音開頭，部分冠詞用 de l'。
+Q | Il ne boit jamais ___ lait. | du | de | de la | des | B | 否定句（ne ... jamais）裡部分冠詞 du 要改成 de。
+G | 直接受詞代名詞：le、la、l'、les | 用來代替前面提過的直接受詞（動詞後面不加介系詞的人或物）：le（陽性）、la（陰性）、l'（母音前）、les（複數），還有 me、te、nous、vous。代名詞放在動詞前面；有助動詞時放在助動詞前面，有原形動詞時放在原形動詞前面。 | Ce film ? Je le regarde ce soir. | 這部電影嗎？我今天晚上要看。
+Q | Tu connais Marie ? — Oui, je ___ connais bien. | le | la | lui | les | B | connaître 直接接受詞；Marie 是陰性單數，用 la。lui 是間接受詞代名詞。
+Q | Où sont mes clés ? Je ne ___ trouve pas. | la | leur | le | les | D | mes clés 是複數的直接受詞，用 les。
+G | 間接受詞代名詞：lui、leur | 用來代替「à + 人」：lui（他或她，不分性別）、leur（他們）。常搭配 parler à、téléphoner à、donner à、écrire à、répondre à 等動詞，位置和直接受詞代名詞一樣，放在動詞前面。leur 當代名詞時不加 s。 | Je téléphone à ma mère. → Je lui téléphone. | 我打電話給媽媽。→ 我打電話給她。
+Q | Tu parles à tes parents ? — Oui, je ___ parle souvent. | les | lui | leur | leurs | C | parler à + 人，用間接受詞代名詞；tes parents 是複數，用 leur，而且不加 s。
+Q | C'est l'anniversaire de Paul. Je ___ offre un livre. | lui | le | la | leur | A | offrir quelque chose à quelqu'un：Paul 是間接受詞，單數用 lui。
+G | 比較級與最高級 | 比較級：plus（更）、moins（比較不）、aussi（一樣）+ 形容詞或副詞 + que。bon 的比較級是 meilleur，bien 的比較級是 mieux，不說 plus bon、plus bien。最高級在前面加定冠詞：le plus grand、la moins chère。 | Le train est plus rapide que le bus. | 火車比公車快。
+Q | Paris est ___ grand que Lyon. | plus | très | beaucoup | le plus | A | 比較級是 plus + 形容詞 + que。très 和 beaucoup 不能和 que 搭配；le plus 是最高級，後面不接 que。
+Q | Elle chante ___ que moi. | plus bien | meilleure | mieux | plus bon | C | chanter 是動詞，要用副詞 bien 的比較級 mieux。meilleur(e) 是形容詞 bon 的比較級；plus bien、plus bon 都不能說。
+G | 簡單未來式（futur simple） | 表示未來會發生的事或計畫。規則動詞用原形當字幹（-re 動詞去掉 e），加上 -ai、-as、-a、-ons、-ez、-ont：je parlerai、je finirai、je prendrai。常見的不規則字幹：être → ser-、avoir → aur-、aller → ir-、faire → fer-、venir → viendr-、pouvoir → pourr-、voir → verr-。 | L'année prochaine, j'irai en France. | 明年我會去法國。
+Q | Demain, il ___ beau. | fait | fera | faisait | a fait | B | demain（明天）是未來，用 futur simple；faire 的未來式字幹是 fer-。
+Q | Dans dix ans, nous ___ une grande maison. | avons | avions | serons | aurons | D | dans dix ans（十年後）用未來式；avoir 的未來式是 nous aurons。serons 是 être 的未來式，意思不對。
+G | 指示形容詞：ce、cet、cette、ces | 表示「這個、那個」：ce + 陽性單數（ce livre）、cet + 母音或啞音 h 開頭的陽性單數（cet hôtel、cet ami）、cette + 陰性單數（cette ville）、ces + 複數（ces enfants）。 | Cet hôtel est près de cette gare. | 這家旅館離這個火車站很近。
+Q | ___ ordinateur ne marche pas. | Ce | Cet | Cette | Ces | B | ordinateur 是母音開頭的陽性單數名詞，用 cet。
+Q | J'aime beaucoup ___ chaussures. | ce | cet | cette | ces | D | chaussures 是複數，用 ces。
+G | 命令式（impératif） | 用來下指令、給建議。只有 tu、nous、vous 三種形式，而且不寫主詞：Parle !、Parlons !、Parlez !。-er 動詞和 aller 的 tu 形式要去掉字尾的 s（Tu parles → Parle !）。否定：Ne parle pas !。反身動詞的肯定命令式把代名詞放在後面：Lève-toi !。 | Prenez la première rue à droite. | 請走右邊第一條街。
+Q | ___ la fenêtre, s'il te plaît ! | Ferme | Fermes | Fermer | Fermez | A | s'il te plaît 表示對象是 tu；-er 動詞的 tu 命令式要去掉 s，所以是 Ferme。Fermez 要搭配 s'il vous plaît。
+Q | 對朋友說「不要忘記你的護照！」，哪一句正確？ | N'oublies pas ton passeport ! | Ne pas oublie ton passeport ! | N'oublie pas ton passeport ! | Tu n'oublie ton passeport ! | C | 否定命令式是 ne + 動詞 + pas，不寫主詞；-er 動詞的 tu 形式不加 s。
+G | 數量的說法：beaucoup de、un peu de、trop de、assez de | 數量詞後面一律接 de（d'）加名詞，不加冠詞：beaucoup de livres、un peu d'eau、trop de sucre、assez d'argent、un kilo de pommes、une bouteille d'eau。不能說 beaucoup des、beaucoup du。 | Il y a beaucoup de touristes en été. | 夏天有很多觀光客。
+Q | Je voudrais un kilo ___ tomates. | des | de | du | les | B | 數量詞（un kilo）後面只用 de，不加冠詞。
+Q | Il y a trop ___ sel dans cette soupe. | de | du | de la | des | A | trop 是數量詞，後面只用 de，所以是 trop de sel。
+G | devoir、pouvoir、vouloir 與 il faut + 原形動詞 | 這些動詞後面直接接原形動詞：devoir（必須：je dois、nous devons）、pouvoir（能夠：je peux、nous pouvons）、vouloir（想要：je veux、nous voulons）。il faut + 原形動詞表示「必須、應該」，主詞永遠是 il，不指特定的人。 | Il faut réserver une table. | 必須訂位。
+Q | Nous ___ partir maintenant, le train est à huit heures. | doit | devez | devons | doivent | C | 主詞 nous 配 devons。doit 配 il/elle，devez 配 vous，doivent 配 ils/elles。
+Q | 下列哪一句正確？ | Il faut de réserver. | Il faut réservez. | Il faut réservé. | Il faut réserver. | D | il faut 後面直接接原形動詞，中間不加 de；réservez 和 réservé 都不是原形。
+
+# READING
+R | Un week-end à Nice | Le week-end dernier, je suis allée à Nice avec mon amie Chloé. Nous avons pris le train samedi matin et nous sommes arrivées à midi. Il faisait très beau. L'après-midi, nous avons nagé dans la mer et nous nous sommes promenées sur la plage. Le soir, nous avons mangé du poisson dans un petit restaurant. Dimanche, nous avons visité un musée et j'ai acheté des cartes postales pour ma famille. C'était un week-end magnifique ! | 上個週末，我和朋友克蘿伊去了尼斯。我們星期六早上搭火車，中午抵達。天氣非常好。下午我們在海裡游泳，在海灘上散步。晚上我們在一家小餐廳吃魚。星期日我們參觀了一間博物館，我還買了明信片給家人。真是一個美好的週末！
+Q | Comment sont-elles allées à Nice ? | En avion | En voiture | En train | En bus | C | 短文說 Nous avons pris le train samedi matin：她們搭火車。
+Q | Qu'est-ce qu'elles ont fait samedi après-midi ? | Elles ont visité un musée. | Elles ont nagé dans la mer. | Elles ont acheté des vêtements. | Elles ont dormi à l'hôtel. | B | L'après-midi, nous avons nagé dans la mer：下午在海裡游泳。參觀博物館是星期日的事。
+Q | Quel temps faisait-il ? | Il pleuvait. | Il faisait froid. | Il neigeait. | Il faisait très beau. | D | 短文說 Il faisait très beau：天氣非常好。
+R | La journée de Thomas | Je m'appelle Thomas et je travaille dans une boulangerie. Je me lève très tôt, à quatre heures du matin. Je prends une douche, je bois un café et je pars au travail à vélo. Je commence à cinq heures et je finis à une heure de l'après-midi. Après le déjeuner, je dors un peu. Le soir, je prépare le dîner pour ma famille et je me couche à neuf heures. C'est fatigant, mais j'aime mon travail. | 我叫托馬，在一家麵包店工作。我很早起床，早上四點就起來。我沖個澡、喝杯咖啡，然後騎腳踏車去上班。我五點開始工作，下午一點結束。吃完午餐後我會睡一下。晚上我為家人準備晚餐，九點上床睡覺。雖然很累，但是我喜歡我的工作。
+Q | Où travaille Thomas ? | Dans un restaurant | Dans une boulangerie | Dans une pharmacie | Dans un supermarché | B | je travaille dans une boulangerie：他在麵包店工作。
+Q | À quelle heure finit-il son travail ? | À une heure de l'après-midi | À cinq heures | À neuf heures | À quatre heures du matin | A | je finis à une heure de l'après-midi：下午一點結束。五點是開始工作的時間，四點是起床的時間，九點是睡覺的時間。
+Q | Comment va-t-il au travail ? | En métro | À pied | À vélo | En voiture | C | je pars au travail à vélo：騎腳踏車去上班。
+R | Une invitation | Salut Julie ! Samedi prochain, c'est mon anniversaire et je vais faire une fête chez moi. Est-ce que tu peux venir ? La fête commencera à sept heures du soir. J'habite maintenant au 12, rue des Fleurs, près de la station de métro République. Il y aura de la musique et un grand gâteau au chocolat. Tu n'as pas besoin d'apporter de cadeau, mais tu peux apporter une boisson si tu veux. Réponds-moi vite ! Bises, Camille | 嗨，茱莉！下星期六是我的生日，我要在家裡辦派對。你可以來嗎？派對晚上七點開始。我現在住在花街 12 號，靠近地鐵共和站。會有音樂和一個大巧克力蛋糕。你不需要帶禮物，不過如果你願意，可以帶一瓶飲料來。快點回覆我喔！親一個，卡蜜兒
+Q | Pourquoi Camille écrit-elle à Julie ? | Pour l'inviter à une fête | Pour lui demander de l'argent | Pour annuler un rendez-vous | Pour lui vendre un gâteau | A | 卡蜜兒說她要辦生日派對，問茱莉能不能來，所以是邀請她。
+Q | Quand la fête aura-t-elle lieu ? | Ce soir | Dimanche matin | Le mois prochain | Samedi prochain, à sept heures du soir | D | Samedi prochain … La fête commencera à sept heures du soir：下星期六晚上七點。
+Q | Qu'est-ce que Julie peut apporter ? | Un cadeau cher | Une boisson | De la musique | Un gâteau | B | 短文說不需要帶禮物，但是 tu peux apporter une boisson（可以帶飲料）。蛋糕和音樂卡蜜兒已經準備了。
+
+# DIALOG
+D | 在服飾店買大衣
+- | Vendeuse | Bonjour, madame. Je peux vous aider ? | 女士您好，需要幫忙嗎？
+- | Cliente | Oui, je cherche un manteau pour l'hiver. | 是的，我在找一件冬天穿的大衣。
+- | Vendeuse | Quelle est votre taille ? | 您穿什麼尺寸？
+- | Cliente | Je fais du 38. | 我穿 38 號。
+- | Vendeuse | Nous avons ce modèle en noir et en bleu. | 這一款我們有黑色和藍色。
+- | Cliente | Je préfère le bleu. Je peux l'essayer ? | 我比較喜歡藍色的。我可以試穿嗎？
+- | Vendeuse | Bien sûr. Les cabines sont au fond du magasin. | 當然可以。試衣間在店的最裡面。
+- | Cliente | Il me va bien. Il coûte combien ? | 很合身。多少錢？
+- | Vendeuse | Quatre-vingt-dix euros. Il est en solde cette semaine. | 九十歐元。這個星期在打折。
+- | Cliente | Parfait, je le prends ! | 太好了，我買這件！
+D | 在火車站買票
+- | Kevin | Bonjour, je voudrais un billet pour Bordeaux, s'il vous plaît. | 您好，我想買一張到波爾多的票，麻煩您。
+- | Employée | Un aller simple ou un aller-retour ? | 單程票還是來回票？
+- | Kevin | Un aller-retour. Je pars demain matin et je reviens dimanche soir. | 來回票。我明天早上出發，星期日晚上回來。
+- | Employée | Demain matin, il y a un train à 8 h 15 et un autre à 10 h 30. | 明天早上有一班 8 點 15 分的火車，還有一班 10 點 30 分的。
+- | Kevin | Je vais prendre le train de 8 h 15. Combien coûte le billet ? | 我搭 8 點 15 分那一班。票價多少？
+- | Employée | Soixante-douze euros en deuxième classe. | 二等車廂七十二歐元。
+- | Kevin | D'accord. Le train part de quelle voie ? | 好的。火車從第幾月台出發？
+- | Employée | De la voie 5. Voici vos billets. Bon voyage ! | 第 5 月台。這是您的車票，祝您旅途愉快！
+- | Kevin | Merci beaucoup. Bonne journée ! | 非常謝謝，祝您有美好的一天！
+D | 看醫生
+- | Médecin | Bonjour. Qu'est-ce qui ne va pas ? | 您好，哪裡不舒服？
+- | Lucas | Bonjour, docteur. J'ai mal à la tête et à la gorge depuis deux jours. | 醫生您好。我頭痛、喉嚨痛已經兩天了。
+- | Médecin | Vous avez de la fièvre ? | 您有發燒嗎？
+- | Lucas | Oui, un peu. Hier soir, j'avais 38. | 有一點。昨天晚上燒到 38 度。
+- | Médecin | Est-ce que vous toussez ? | 您會咳嗽嗎？
+- | Lucas | Oui, surtout la nuit. Je ne dors pas bien. | 會，尤其是晚上。我睡得不好。
+- | Médecin | C'est une petite grippe. Je vais vous donner des médicaments. | 是輕微的流感。我開藥給您。
+- | Lucas | Est-ce que je peux aller travailler ? | 我可以去上班嗎？
+- | Médecin | Non, restez à la maison deux ou trois jours et buvez beaucoup d'eau. | 不行，請在家休息兩三天，多喝水。
+- | Lucas | D'accord. Merci, docteur. | 好的。謝謝醫生。
+D | 打電話訂旅館
+- | Réceptionniste | Hôtel du Parc, bonjour ! | 公園旅館，您好！
+- | Sophie | Bonjour, je voudrais réserver une chambre pour deux personnes. | 您好，我想訂一間雙人房。
+- | Réceptionniste | Pour quelles dates, madame ? | 女士，請問是哪幾天？
+- | Sophie | Du 3 au 6 mai, trois nuits. | 五月 3 日到 6 日，三個晚上。
+- | Réceptionniste | Nous avons une chambre avec vue sur la mer à 95 euros la nuit. | 我們有一間海景房，一晚 95 歐元。
+- | Sophie | Est-ce que le petit déjeuner est compris ? | 有含早餐嗎？
+- | Réceptionniste | Oui, il est servi de sept heures à dix heures. | 有的，早餐供應時間是七點到十點。
+- | Sophie | Très bien, je prends cette chambre. | 很好，我訂這一間。
+- | Réceptionniste | C'est à quel nom ? | 請問訂房大名是？
+- | Sophie | Au nom de Sophie Lin. Merci beaucoup ! | 訂房人是 Sophie Lin。非常謝謝！

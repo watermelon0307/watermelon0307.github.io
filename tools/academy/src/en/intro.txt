@@ -1,0 +1,79 @@
+// 英文入門：發音與拼讀（美式發音，音標用 IPA）
+
+# ALPHA
+// 短母音
+a（短音） | æ | 嘴巴張大、嘴角往兩邊拉，介於注音「ㄝ」和「ㄚ」之間。常出現在「子音＋a＋子音」的字裡。 | cat | 貓
+e（短音） | ɛ | 接近注音「ㄝ」，嘴巴半開、短促。嘴巴比 æ 小：bed（床）和 bad（壞的）聽起來不一樣。 | bed | 床
+i（短音） | ɪ | 短而放鬆，介於「ㄧ」和「ㄝ」之間。中文沒有這個音，不要唸成拉長的「ㄧ」。 | sit | 坐
+o（短音） | ɑ | 美式英文裡嘴巴張大，接近注音「ㄚ」，不是「ㄛ」。 | hot | 熱的
+u（短音） | ʌ | 嘴巴自然微開，短促有力，介於「ㄚ」和「ㄜ」之間。 | cup | 杯子
+// 長母音與雙母音
+a_e、ai、ay | eɪ | 長音 a，和字母 A 的名字一樣，像注音「ㄟ」，從「ㄝ」滑到「ㄧ」。 | cake | 蛋糕
+ee、ea | i | 長音 e，和字母 E 的名字一樣。嘴角往兩邊拉，像拉長的「ㄧ」。 | see | 看見
+i_e、igh、y | aɪ | 長音 i，和字母 I 的名字一樣，像注音「ㄞ」。 | bike | 腳踏車
+o_e、oa、ow | oʊ | 長音 o，和字母 O 的名字一樣，像注音「ㄡ」，嘴唇慢慢收圓。 | home | 家
+u_e、ew | ju | 長音 u，和字母 U 的名字一樣，像「ㄧ」加「ㄨ」很快連著唸。 | cute | 可愛的
+oo（長音） | u | 嘴唇收圓往前嘟，像拉長的「ㄨ」。 | food | 食物
+oo（短音） | ʊ | 短而放鬆的「ㄨ」，嘴唇不用太圓。book、good、look 都是這個音。 | book | 書
+ou、ow | aʊ | 像注音「ㄠ」，從「ㄚ」滑到「ㄨ」。 | house | 房子
+oi、oy | ɔɪ | 從圓唇的「ㄛ」滑到「ㄧ」，兩個音連著唸。 | boy | 男孩
+aw、au | ɔ | 下巴放低、嘴唇略圓，像嘴巴比較開的「ㄛ」。 | draw | 畫畫
+// 弱母音與捲舌母音
+ə（弱母音） | ə | 英文最常見的母音，出現在非重音節，又輕又短，像很含糊的「ㄜ」。about 的 a、banana 的第一個和第三個 a 都唸這個音。 | about | 關於
+er、ir、ur | ɝ | 捲舌母音，像注音「ㄦ」，舌頭往後捲、不碰上顎。 | bird | 鳥
+ar | ɑr | 先張大嘴唸「ㄚ」，再把舌頭往後捲。 | car | 車子
+or | ɔr | 先圓唇唸「ㄛ」，再把舌頭往後捲。 | horse | 馬
+// 對中文母語者比較難的子音
+th（無聲） | θ | 舌尖輕輕放在上下牙齒之間，把氣吹出去，聲帶不振動。不要唸成 s。 | think | 想
+th（有聲） | ð | 舌頭位置和 θ 一樣，但聲帶要振動。不要唸成 d 或 z。 | this | 這個
+r | r | 舌頭往後捲，舌尖不碰任何地方，嘴唇稍微圓起來。 | red | 紅色
+l | l | 舌尖頂住上排牙齒後面的牙齦。字尾的 l（ball、school）也要把舌尖頂上去，不要唸成「ㄛ」。 | light | 燈、光線
+v | v | 上排牙齒輕輕碰下嘴唇，聲帶振動。不要唸成 w 或 b。 | very | 非常
+w | w | 嘴唇圓起來像要唸「ㄨ」，牙齒不碰嘴唇，然後很快滑到後面的母音。 | west | 西邊
+z | z | 舌頭位置和 s 一樣，但聲帶振動，像蜜蜂的嗡嗡聲。不要唸成注音「ㄗ」。 | zoo | 動物園
+// 常見的字母組合
+sh | ʃ | 嘴唇往前圓，舌頭不捲，像叫人安靜的「噓」。 | ship | 船
+ch | tʃ | 嘴唇往前圓，短促有力，像圓唇的「ㄑ」。 | chair | 椅子
+j、dge | dʒ | 嘴形和 ch 一樣，但聲帶振動。 | juice | 果汁
+ph | f | 兩個字母合起來唸 f：上排牙齒輕碰下嘴唇，把氣吹出去。 | phone | 電話
+ck | k | 兩個字母只唸一個 k，通常出現在短母音後面的字尾。 | duck | 鴨子
+ng | ŋ | 舌根頂住後面的軟顎，氣從鼻子出來，像注音「ㄥ」的結尾。後面不用另外唸出 g。 | sing | 唱歌
+qu | kw | q 後面幾乎都跟著 u，合起來唸 k 加 w。 | queen | 女王
+kn | n | 字首的 kn，k 不發音，只唸 n。 | know | 知道
+// 拼讀與節奏
+字尾不發音的 e | - | 字尾的 e 自己不發音，但會讓前面的母音唸長音（字母的名字）：cap → cape、kit → kite。 | name | 名字
+重音符號 ˈ | - | 兩個音節以上的字，有一個音節要唸得比較重、比較長、音調比較高。音標裡的 ˈ 標在重音節的前面。 | banana | 香蕉（bəˈnænə，重音在第二音節）
+連音 | - | 前一個字用子音結尾、後一個字用母音開頭時，兩個音會連在一起唸，中間不停頓。 | an apple | 一顆蘋果
+
+# GRAMMAR
+G | 字尾不發音的 e（silent e） | 「子音＋母音＋子音」的短音字，在字尾加上 e 之後，e 自己不發音，前面的母音改唸長音（也就是字母的名字）。例如 cap /kæp/ → cape /keɪp/、hop /hɑp/ → hope /hoʊp/。 | I hope you like the cake. | 我希望你喜歡這個蛋糕。
+Q | 下列哪一個字的 a 唸長音 /eɪ/？ | cat | map | cake | hand | C | cake 字尾有不發音的 e，所以 a 唸長音 /eɪ/；cat、map、hand 的 a 都是短音 /æ/。
+Q | 「kit」加上字尾 e 變成「kite」之後，i 的發音變成哪一個？ | /ɪ/ | /aɪ/ | /i/ | /ɛ/ | B | 字尾的 e 讓 i 唸長音，也就是字母 I 的名字 /aɪ/。kit 是 /kɪt/，kite 是 /kaɪt/。
+
+G | 短音 /ɪ/ 和長音 /i/ | 字母 i 夾在兩個子音中間時常唸短音 /ɪ/（sit、ship），放鬆而短；ee、ea 常唸長音 /i/（seat、sheep），嘴角要往兩邊拉。這兩個音會改變字的意思，要分清楚。 | The sheep is on the ship. | 那隻羊在船上。
+Q | 下列哪一個字的母音是長音 /i/？ | ship | sit | big | sheep | D | sheep 的 ee 唸長音 /i/；ship、sit、big 的 i 都是短音 /ɪ/。
+Q | 「live」（居住）的母音和下列哪一個字相同？ | leave | give | five | seat | B | live（居住）唸 /lɪv/，和 give /gɪv/ 一樣是短音 /ɪ/；leave、seat 是長音 /i/，five 是 /aɪ/。
+
+G | th 的兩種發音：/θ/ 和 /ð/ | th 有無聲的 /θ/（think、three、thank）和有聲的 /ð/（this、that、mother）兩種唸法，舌尖都要放在上下牙齒之間。常見的功能字（the、this、they、there）和 -ther 結尾的字多半是有聲的 /ð/。 | They think this is their mother. | 他們認為這位是他們的母親。
+Q | 下列哪一個字的 th 唸有聲的 /ð/？ | think | three | mother | thank | C | mother 的 th 是有聲的 /ð/；think、three、thank 的 th 都是無聲的 /θ/。
+Q | 下列哪一個字的 th 唸無聲的 /θ/？ | thin | this | they | that | A | thin 唸 /θɪn/，th 無聲；this、they、that 都是有聲的 /ð/。
+
+G | 字尾 -s、-es 的三種發音 | 名詞複數和動詞第三人稱單數的字尾有三種唸法：無聲子音（p、t、k、f）後面唸 /s/；有聲子音和母音後面唸 /z/；s、z、sh、ch、x 這類音後面加 -es，唸 /ɪz/，會多一個音節。 | She washes the dishes and feeds the cats. | 她洗碗盤，也餵貓。
+Q | 下列哪一個字的字尾唸 /ɪz/？ | cats | dogs | buses | books | C | bus 以 s 的音結尾，加 -es 唸 /ɪz/；cats、books 唸 /s/，dogs 唸 /z/。
+Q | 「dogs」字尾的 s 怎麼唸？ | /z/ | /s/ | /ɪz/ | 不發音 | A | g 是有聲子音，後面的 s 唸 /z/。
+
+G | 過去式字尾 -ed 的三種發音 | 動詞原形以 t 或 d 的音結尾時，-ed 唸 /ɪd/，會多一個音節（wanted、needed）；以其他無聲子音結尾時唸 /t/（walked、watched）；其餘情況唸 /d/（played、cleaned）。 | We walked to the park and played soccer. | 我們走路去公園踢足球。
+Q | 下列哪一個字的 -ed 唸 /ɪd/？ | played | watched | cleaned | wanted | D | want 以 t 結尾，-ed 唸 /ɪd/；played、cleaned 唸 /d/，watched 唸 /t/。
+Q | 「watched」的 -ed 怎麼唸？ | /d/ | /t/ | /ɪd/ | 不發音 | B | watch 的字尾 /tʃ/ 是無聲子音，所以 -ed 唸 /t/。
+
+G | 單字重音 | 兩個音節以上的字，有一個音節要唸得比較重、比較長。兩個音節的名詞和形容詞，重音大多在第一音節（HAPpy、TAble）；很多兩個音節的動詞重音在第二音節（beGIN、forGET）。非重音節的母音常常弱化成 /ə/。 | The banana is on the table. | 香蕉在桌上。
+Q | 「banana」的重音在第幾個音節？ | 第一個音節 | 第二個音節 | 第三個音節 | 每個音節一樣重 | B | banana 唸 /bəˈnænə/，重音在第二音節，第一和第三音節弱化成 /ə/。
+Q | 下列哪一個字的重音在第一個音節？ | about | hotel | happy | begin | C | happy 唸 /ˈhæpi/，重音在第一音節；about、hotel、begin 的重音都在第二音節。
+
+G | c 和 g 的兩種發音 | c 後面接 e、i、y 時通常唸 /s/（city、nice），其他情況唸 /k/（cat、cup）。g 後面接 e、i、y 時常唸 /dʒ/（giraffe、orange），其他情況唸 /g/（go、game）；不過有例外，像 get、give 的 g 還是唸 /g/。 | The city has a nice garden. | 這座城市有一座漂亮的花園。
+Q | 下列哪一個字的 c 唸 /s/？ | cat | city | cup | cold | B | c 後面接 i，唸 /s/；cat、cup、cold 的 c 後面是 a、u、o，唸 /k/。
+Q | 下列哪一個字的 g 唸 /dʒ/？ | giraffe | go | game | good | A | giraffe 的 g 後面接 i，唸 /dʒ/；go、game、good 的 g 都唸 /g/。
+
+G | 連音：子音＋母音 | 說話時，前一個字的字尾子音會和下一個字開頭的母音連在一起唸，中間不停頓。例如 an apple 聽起來像「a-napple」，turn it off 聽起來像「tur-ni-toff」。 | Can I have an egg? | 我可以要一顆蛋嗎？
+Q | 「an apple」自然的唸法是哪一種？ | an 和 apple 中間停一下 | n 不發音 | n 和 apple 的 a 連在一起唸 | apple 的 a 不發音 | C | 子音 n 後面接母音開頭的 apple，兩個音連起來唸，聽起來像「a-napple」。
+Q | 下列哪一組字最容易發生「子音＋母音」的連音？ | big dog | my book | red car | turn it off | D | turn it off 裡，n 接 i、t 接 o，都是子音後面接母音；其他三組的第二個字都是子音開頭。

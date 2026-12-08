@@ -12628,6 +12628,33 @@ CREATE TABLE IF NOT EXISTS neon_ledger_daily (
 -- 新霓市 N3 的 NPC 狀態（design/companion/neon-city.md §3.4.1、附錄 C）：好感 0–100、遇過沒有、旗標（交往中、前任…，成人旗標對未成年 NPC 一律擋掉）、
 -- 最後一次遇到的城市日。從舊的 settings world:npcs 冪等遷移（neon:migrated:npcs 旗標；遷移前備份到 neon:backup:world:npcs；舊鍵保留只讀）。
 -- 一位 NPC 一列，不會一直變多，不裁剪；匯出時一起帶走（/api/export）。
+-- WARMTH PAY 餘溫錢包（2026-12）：每筆收支、角色給的卡、角色發的紅包（等你領）、AI 記帳建議、角色的職業與月收入。全部是模擬資產，和虹幣無關。
+CREATE TABLE IF NOT EXISTS pay_tx (
+  id TEXT PRIMARY KEY, at INTEGER NOT NULL, amount REAL NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', cat TEXT NOT NULL DEFAULT '其他',
+  note TEXT NOT NULL DEFAULT '', char_id TEXT, card_id TEXT, src TEXT NOT NULL DEFAULT 'auto', meta TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_pay_tx_at ON pay_tx(at);
+CREATE TABLE IF NOT EXISTS pay_cards (
+  id TEXT PRIMARY KEY, char_id TEXT NOT NULL, type TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', lim REAL NOT NULL DEFAULT 0, period TEXT NOT NULL DEFAULT 'month',
+  used REAL NOT NULL DEFAULT 0, pkey TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'offer', card4 TEXT NOT NULL DEFAULT '', face TEXT NOT NULL DEFAULT '{}',
+  note TEXT NOT NULL DEFAULT '', msg_id TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pay_packets (
+  id TEXT PRIMARY KEY, char_id TEXT NOT NULL, kind TEXT NOT NULL, amount REAL NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending',
+  msg_id TEXT, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, done_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS pay_drafts (
+  id TEXT PRIMARY KEY, at INTEGER NOT NULL, amount REAL NOT NULL, dir TEXT NOT NULL DEFAULT 'out', cat TEXT NOT NULL, title TEXT NOT NULL, char_id TEXT, msg_id TEXT,
+  status TEXT NOT NULL DEFAULT 'pending'
+);
+CREATE TABLE IF NOT EXISTS pay_gpk (
+  id TEXT PRIMARY KEY, conv_id TEXT NOT NULL, mode TEXT NOT NULL, total REAL NOT NULL, cnt INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', cover TEXT NOT NULL DEFAULT '',
+  shares TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'open', msg_id TEXT, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pay_char (
+  char_id TEXT PRIMARY KEY, job TEXT NOT NULL DEFAULT '', income REAL NOT NULL DEFAULT 0, card4 TEXT NOT NULL DEFAULT '', month TEXT NOT NULL DEFAULT '',
+  extra REAL NOT NULL DEFAULT 0, extra_month TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS npc_state (
   npc_id TEXT PRIMARY KEY, affinity INTEGER NOT NULL DEFAULT 0, met INTEGER NOT NULL DEFAULT 0,
   flags TEXT NOT NULL DEFAULT '{}', last_seen_day INTEGER, updated_at INTEGER NOT NULL DEFAULT 0
@@ -21086,7 +21113,7 @@ function ywFam(u, m) {
   if (n(/gemini/)) {
     const v = parseFloat((b.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || "0") || (n(/latest/) ? 3 : 0);
     r = v >= 2.5 && !n(/image|tts|embed|live|audio/) ? 1 : 0;
-    c = r ? v >= 3 ? E("minimal", "low") : n(/flash/) ? E("none", "low") : E("low") : null;
+    c = r ? v >= 3 ? E("low", "minimal") : n(/flash/) ? E("none", "low") : E("low") : null;   // Gemini 3 開「minimal」時常把打草稿、自我檢查（關係階段、回覆構思、符合字數…）直接寫進回覆：預設用 low，讓它在看不見的地方想完
   } else if (n(/^(gpt-[5-9]|chatgpt-[5-9]|o[1-9](-|$)|codex)/)) {
     r = n(/chat/) ? 0 : 1;
     c = !r || n(/-pro|^o1-(mini|preview)/) ? null : n(/^o\d/) ? E("low") : n(/^gpt-5(-(?!\d)|$)/) ? E("minimal", "low") : E("none", "minimal", "low");
@@ -22763,7 +22790,142 @@ function Q7(e) {
   return { id: String(e.id), kind: e.kind, name: String(e.name), avatar: e.avatar ?? null, data: BS(ywKinFix(e.id, st(e.data, {}))), wallet: Number(e.wallet), pinned: !!e.pinned, createdAt: Number(e.created_at) };
 }
 function BS(e) {
-  return { memoryPrefs: e.memoryPrefs && typeof e.memoryPrefs == "object" ? { longTerm: e.memoryPrefs.longTerm !== false, prefs: e.memoryPrefs.prefs !== false, share: e.memoryPrefs.share === true, sensitive: e.memoryPrefs.sensitive !== false, trace: e.memoryPrefs.trace !== false } : void 0, relation: e.familyLock === true && !ywKinRelOk(e.relation) ? "家人" : e.relation ?? "", gender: e.gender ?? "", age: e.age, occupation: e.occupation, appearance: e.appearance ?? "", persona: e.persona ?? "", background: e.background ?? "", personality: jhA(e.personality), speech: { catchphrases: [], emojis: [], length: "short", callUser: "", notes: "", ...e.speech ?? {} }, voice: { provider: "browser", rate: 1, pitch: 1, ...e.voice ?? {} }, opening: e.opening ?? "", activeness: e.activeness, distilled: e.distilled, anniversaries: e.anniversaries ?? [], frame: e.frame, frameFit: RF(e.frameFit), cover: e.cover, tagline: e.tagline, deepThinking: e.deepThinking ?? false, proactiveOff: e.proactiveOff ?? false, model: e.model, toolsOff: e.toolsOff ?? false, alive: { ...iJ, ...e.alive ?? {} }, nativeLang: ywNL.norm(e.nativeLang), systemExtra: e.systemExtra ? String(e.systemExtra).slice(0, 2e4) : void 0, emotion: { showMood: true, ...e.emotion ?? {} }, attachment: ["secure", "anxious", "avoidant", "disorganized"].includes(e.attachment) ? e.attachment : void 0, growth: { enabled: true, ...e.growth ?? {}, ...e.familyLock === true || e.schoolLock === true ? { track: "bond" } : {} }, neverDo: uh(e.neverDo, 3, 80), birthday: JhA(e.birthday), zodiac: MB(e.zodiac, 10), district: MB(e.district, 40), tags: e.tags ? { core: uh(e.tags.core, 3, 12), contrast: MB(e.tags.contrast, 40) ?? "" } : void 0, likes: uh(e.likes, 12, 40), dislikes: uh(e.dislikes, 12, 40), landmines: uh(e.landmines, 6, 60), secrets: (Array.isArray(e.secrets) ? e.secrets : []).filter((A) => A && typeof A.text == "string" && A.text.trim()).slice(0, 3).map((A) => ({ text: A.text.trim().slice(0, 200), revealed: !!A.revealed })), routine: uS(e.routine), timezone: MB(e.timezone, 40), economy: e.economy ? { incomeTier: MB(e.economy.incomeTier, 20) ?? "", spending: MB(e.economy.spending, 60) ?? "" } : void 0, circle: (Array.isArray(e.circle) ? e.circle : []).filter((A) => A && typeof A.name == "string" && A.name.trim()).slice(0, 6).map((A) => ({ name: A.name.trim().slice(0, 20), role: String(A.role ?? "").trim().slice(0, 20), personaLine: String(A.personaLine ?? "").trim().slice(0, 80) })), privacyLock: { phone: e.privacyLock?.phone ?? true, diary: e.privacyLock?.diary ?? false }, busyReplies: e.busyReplies === true, homeStyle: GhA.includes(e.homeStyle) ? e.homeStyle : void 0, cohabit: e.cohabit, proactiveDailyCap: typeof e.proactiveDailyCap == "number" && Number.isFinite(e.proactiveDailyCap) ? Math.min(12, Math.max(0, Math.round(e.proactiveDailyCap))) : void 0, pronunciation: Array.isArray(e.pronunciation) ? e.pronunciation.filter((A) => A && typeof A.from == "string" && typeof A.to == "string" && A.from && A.to).map((A) => ({ from: A.from, to: A.to })) : void 0, familyLock: e.familyLock === true || void 0, schoolLock: e.schoolLock === true || void 0, virtualSelf: e.virtualSelf === true || void 0, proactiveCallOff: e.proactiveCallOff === true || void 0, voiceSamples: ywKinList(e.voiceSamples), stage: ywKinStage(e.stage) };
+  return { memoryPrefs: e.memoryPrefs && typeof e.memoryPrefs == "object" ? { longTerm: e.memoryPrefs.longTerm !== false, prefs: e.memoryPrefs.prefs !== false, share: e.memoryPrefs.share === true, sensitive: e.memoryPrefs.sensitive !== false, trace: e.memoryPrefs.trace !== false } : void 0, relation: e.familyLock === true && !ywKinRelOk(e.relation) ? "家人" : e.relation ?? "", gender: e.gender ?? "", age: e.age, occupation: e.occupation, appearance: e.appearance ?? "", persona: e.persona ?? "", background: e.background ?? "", personality: jhA(e.personality), speech: { catchphrases: [], emojis: [], length: "short", callUser: "", notes: "", ...e.speech ?? {} }, voice: { provider: "browser", rate: 1, pitch: 1, ...e.voice ?? {} }, opening: e.opening ?? "", activeness: e.activeness, distilled: e.distilled, anniversaries: e.anniversaries ?? [], frame: e.frame, frameFit: RF(e.frameFit), cover: e.cover, tagline: e.tagline, deepThinking: e.deepThinking ?? false, proactiveOff: e.proactiveOff ?? false, model: e.model, toolsOff: e.toolsOff ?? false, alive: { ...iJ, ...e.alive ?? {} }, nativeLang: ywNL.norm(e.nativeLang), systemExtra: e.systemExtra ? String(e.systemExtra).slice(0, 2e4) : void 0, emotion: { showMood: true, ...e.emotion ?? {} }, attachment: ["secure", "anxious", "avoidant", "disorganized"].includes(e.attachment) ? e.attachment : void 0, growth: { enabled: true, ...e.growth ?? {}, ...e.familyLock === true || e.schoolLock === true ? { track: "bond" } : {} }, neverDo: uh(e.neverDo, 3, 80), birthday: JhA(e.birthday), zodiac: MB(e.zodiac, 10), district: MB(e.district, 40), tags: e.tags ? { core: uh(e.tags.core, 3, 12), contrast: MB(e.tags.contrast, 40) ?? "" } : void 0, likes: uh(e.likes, 12, 40), dislikes: uh(e.dislikes, 12, 40), landmines: uh(e.landmines, 6, 60), secrets: (Array.isArray(e.secrets) ? e.secrets : []).filter((A) => A && typeof A.text == "string" && A.text.trim()).slice(0, 3).map((A) => ({ text: A.text.trim().slice(0, 200), revealed: !!A.revealed })), routine: uS(e.routine), timezone: MB(e.timezone, 40), economy: e.economy ? { incomeTier: MB(e.economy.incomeTier, 20) ?? "", spending: MB(e.economy.spending, 60) ?? "" } : void 0, circle: (Array.isArray(e.circle) ? e.circle : []).filter((A) => A && typeof A.name == "string" && A.name.trim()).slice(0, 6).map((A) => ({ name: A.name.trim().slice(0, 20), role: String(A.role ?? "").trim().slice(0, 20), personaLine: String(A.personaLine ?? "").trim().slice(0, 80) })), privacyLock: { phone: e.privacyLock?.phone ?? true, diary: e.privacyLock?.diary ?? false }, busyReplies: e.busyReplies === true, homeStyle: GhA.includes(e.homeStyle) ? e.homeStyle : void 0, cohabit: e.cohabit, proactiveDailyCap: typeof e.proactiveDailyCap == "number" && Number.isFinite(e.proactiveDailyCap) ? Math.min(12, Math.max(0, Math.round(e.proactiveDailyCap))) : void 0, pronunciation: Array.isArray(e.pronunciation) ? e.pronunciation.filter((A) => A && typeof A.from == "string" && typeof A.to == "string" && A.from && A.to).map((A) => ({ from: A.from, to: A.to })) : void 0, familyLock: e.familyLock === true || void 0, schoolLock: e.schoolLock === true || void 0, virtualSelf: e.virtualSelf === true || void 0, proactiveCallOff: e.proactiveCallOff === true || void 0, voiceSamples: ywKinList(e.voiceSamples), stage: ywKinStage(e.stage), blocked: ywBlkN(e.blocked), blockedMe: ywBlkN(e.blockedMe), rel: ywRelN(e.rel) };
+}
+// 拉黑（2026-12）：blocked＝你把 TA 拉黑（TA 的訊息、主動來找你都收不到，你也傳不出去）；blockedMe＝TA 把你拉黑（block_user 工具，到 until 自動解除；
+// 這段時間你傳的訊息會被拒收）。兩個都只能從專用的路由或工具改，PUT /api/characters/:id 會把它們拿掉。
+function ywBlkN(b) {
+  if (!b || typeof b != "object" || !(Number(b.at) > 0)) return void 0;
+  const o = { at: Number(b.at) };
+  Number(b.until) > 0 && (o.until = Number(b.until));
+  typeof b.reason == "string" && b.reason.trim() && (o.reason = b.reason.trim().slice(0, 80));
+  Number(b.verifyAt) > 0 && (o.verifyAt = Number(b.verifyAt));
+  typeof b.reasonKey == "string" && /^[a-z_]{2,16}$/.test(b.reasonKey) && (o.reasonKey = b.reasonKey);
+  b.hideFeed === false && (o.hideFeed = false);
+  b.keepHistory === false && (o.keepHistory = false);
+  b.story === "silent" || b.story === "immersive" ? o.story = b.story : 0;
+  Number.isFinite(Number(b.fx)) && b.fx !== null && b.fx !== "" && (o.fx = Math.min(100, Math.max(0, Math.round(Number(b.fx)))));
+  // 「讓 TA 多寫一點」：使用者自己花額度請 AI 寫的檔案（只給使用者看；TA 不會因此聯絡使用者）
+  Array.isArray(b.extra) && (o.extra = b.extra.filter((x) => x && typeof x.text == "string" && Number(x.t) > 0 && ["diary", "draft", "post"].includes(x.kind)).slice(-30).map((x) => ({ id: String(x.id ?? "").slice(0, 24), t: Number(x.t), kind: x.kind, text: x.text.slice(0, 400) })));
+  return o;
+}
+function ywBlkOn(e, ch) {
+  const d = ch && ch.data;
+  if (!d) return false;
+  if (d.blocked) return true;
+  const m = d.blockedMe;
+  return !!(m && (!m.until || m.until > e.now().getTime()));
+}
+// ───────── 關係管理（2026-12）：拉黑、暫停互動、限制互動、免打擾、隱藏、取消關注、刪除好友、重置關係 ─────────
+// 全部由使用者控制（專用路由），角色不能改。data.rel 與 data.blocked 都是白名單欄位，PUT /api/characters/:id 會把它們拿掉。
+// 統一的狀態在 ywRelOf()：dm 私聊、voice 通話、group 群組、proactive 主動訊息／動態，伺服器端強制（排程、通話、群組、朋友圈都看這裡）。
+const ywRelJobs = new Set(["proactive", "reminder", "call_retry", "care", "festival", "gift_give", "gift_hint", "greeting", "home_note", "home_reply", "date_start", "plan", "promise_checkin", "char_comment", "char_post", "npc_comment"]);
+const ywRelPause = { "1h": 36e5, "6h": 216e5, "24h": 864e5, "3d": 2592e5, "7d": 6048e5, "30d": 2592e6 };
+function ywRelN(r) {
+  if (!r || typeof r != "object") return void 0;
+  const o = {};
+  r.mute === true && (o.mute = true);
+  r.hidden === true && (o.hidden = true);
+  r.unfollow === true && (o.unfollow = true);
+  r.unfriend === true && (o.unfriend = true);
+  if (r.pause && typeof r.pause == "object" && Number(r.pause.at) > 0) {
+    o.pause = { at: Number(r.pause.at), autoResume: r.pause.autoResume !== false };
+    Number(r.pause.until) > 0 && (o.pause.until = Number(r.pause.until));
+    r.pause.due === true && (o.pause.due = true);
+  }
+  if (r.restrict && typeof r.restrict == "object") {
+    const q = {};
+    for (const k of ["dm", "voice", "group", "proactive"]) r.restrict[k] === false && (q[k] = false);
+    Object.keys(q).length && (o.restrict = q);
+  }
+  return Object.keys(o).length ? o : void 0;
+}
+function ywRelOf(e, ch) {
+  const d = ch && ch.data || {}, now = e.now().getTime(), r = d.rel || {}, bm = d.blockedMe, rs = r.restrict || {};
+  const blocked = !!d.blocked, blockedMe = !!(bm && (!bm.until || bm.until > now));
+  const p = r.pause, paused = !!(p && (p.autoResume === false || !p.until || p.until > now)), gone = r.unfriend === true;
+  const off = blocked || blockedMe || paused || gone;
+  return { blocked, blockedMe, paused, unfriend: gone, muted: r.mute === true, hidden: r.hidden === true, unfollow: r.unfollow === true, pauseUntil: p && p.until || null,
+    dm: !off && rs.dm !== false, voice: !off && rs.voice !== false, group: !(blocked || blockedMe || gone) && rs.group !== false, proactive: !off && rs.proactive !== false && rs.dm !== false };
+}
+function ywRelOff(e, ch, what) { return !ywRelOf(e, ch)[what]; }
+// 動態（朋友圈、ANGEL.NET、推薦）：拉黑（有勾「同時隱藏動態與推薦」）、被拉黑、取消關注、隱藏、刪除好友
+function ywRelFeedOff(e, ch) {
+  const d = ch && ch.data || {}, r = d.rel || {}, bm = d.blockedMe;
+  return !!(d.blocked && d.blocked.hideFeed !== false || bm && (!bm.until || bm.until > e.now().getTime()) || r.unfollow || r.hidden || r.unfriend);
+}
+// 暫停到期：自動恢復的清掉並在聊天裡說一聲；不自動恢復的只提醒一次（一直暫停到你自己恢復）
+function ywRelSweep(e) {
+  const now = e.now().getTime();
+  for (const row of e.db.all("SELECT id, data FROM characters")) {
+    const d = st(row.data, {}), p = d.rel && d.rel.pause;
+    if (!p || !p.until || p.until > now) continue;
+    const ch = zA(e.db, row.id);
+    if (!ch) continue;
+    if (p.autoResume !== false) {
+      const nx = { ...d.rel };
+      delete nx.pause;
+      sc(e, ch.id, { data: { rel: ywRelN(nx) ?? null } });
+      ywSys(e, ch, `和${ch.name}的暫停互動結束了，TA 又可以來找你了。`);
+      e.bus.publish({ type: "refresh", scope: "characters" });
+    } else if (!p.due) {
+      sc(e, ch.id, { data: { rel: { ...d.rel, pause: { ...p, due: true } } } });
+      ywSys(e, ch, `和${ch.name}約定的暫停時間到了，要恢復互動嗎？（聊天設定 → 關係管理）`);
+      e.bus.publish({ type: "refresh", scope: "characters" });
+    }
+  }
+}
+function ywSys(e, ch, text, meta = {}) {
+  const cv = Rt(e, ch.id);
+  return Et(e, { conversationId: cv.id, sender: "system", kind: "system", content: text, meta: { blockedNote: true, ...meta } });
+}
+// 重置關係：好感、關係進度、約定、情緒狀態回到剛認識；keepMemory 保留 TA 記得的事，不保留就連事件簿一起清。聊天紀錄是否保留由 keepChat 決定。
+function ywRelReset(e, ch, o) {
+  const keepMemory = o.keepMemory === true, keepChat = o.keepChat === true, id = ch.id;
+  e.db.tx(() => {
+    for (const t of ["relationship", "char_state", "inner_state", "plans", "unresolved"]) e.db.run(`DELETE FROM ${t} WHERE character_id = ?`, id);
+    keepMemory || e.db.run("UPDATE memories SET retracted_at = COALESCE(retracted_at, ?) WHERE character_id = ? AND retracted_at IS NULL", e.now().getTime(), id);
+  });
+  const cv = Rt(e, id);
+  keepChat || ywWipeConv(e, cv.id, { forget: !keepMemory });
+  ywSys(e, ch, keepMemory ? `你和${ch.name}把關係重新來過了，TA 還記得你們說過的事。` : `你和${ch.name}把關係重新來過了，像剛認識一樣。`, { reset: true });
+  return { ok: true };
+}
+function ywVfLine(ch) {
+  const g = String(ch?.data?.gender ?? ""), p = /^(男|male|m)$/i.test(g) ? "他" : /^(女|female|f)$/i.test(g) ? "她" : "他（她）";
+  return `${ch?.name ?? "對方"}開啟了朋友驗證，你還不是${p}朋友。請先自我介紹，對方接受後，才能聊天。`;
+}
+// 朋友驗證：TA 把你拉黑時，你寫一段自我介紹／道歉送過去，TA 照自己的個性決定通不通過（一次模型請求；十分鐘內只能送一次）
+async function ywVerify(e, ch, text) {
+  const bm = ch.data.blockedMe, now = e.now().getTime();
+  if (!bm || bm.until && bm.until <= now) return { accepted: true, already: true };
+  if (bm.verifyAt && now - bm.verifyAt < 6e5) return { error: "剛剛送過朋友驗證了，等一下再試", wait: true };
+  const conv = Rt(e, ch.id), t = String(text ?? "").trim().slice(0, 120) || "我想跟你聊聊";
+  Et(e, { conversationId: conv.id, sender: "system", kind: "system", content: `你送出了朋友驗證：「${t}」`, meta: { blockedNote: true, verifySent: true } });
+  let ok = !!ywCrisisKind(t), reply = "";
+  if (!ok) try {
+    const d = ch.data, h = Math.max(1, Math.round((now - bm.at) / 36e5)), sys = `你是「${ch.name}」。${d.personaLine ?? ""}\n${String(d.persona ?? "").slice(0, 700)}\n只用繁體中文。只輸出一行 JSON，不要其他文字。`;
+    const pr = `大約 ${h} 小時前你把對方拉黑了${bm.reason ? `（原因：${bm.reason}）` : ""}。現在對方傳來朋友驗證：「${t}」。照你的個性和你們的關係，決定要不要通過。\n通過的話 reply 寫你對對方說的第一句話（20～60 字，可以還有點情緒，但不要責怪、不要說教、不要威脅）。不通過的話 reply 留空。\n格式：{"accept": true 或 false, "reply": "…"}`;
+    const out = String(await e.llm.get({ characterId: ch.id }).stream({ purpose: "task", maxTokens: 300, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "persona", topic: "朋友驗證" } }, void 0, { onFinish: () => {} }) ?? "");
+    const m = out.match(/\{[\s\S]*\}/);
+    let j = null; try { j = m ? JSON.parse(m[0]) : null; } catch { j = null; }
+    if (j && "accept" in j) { ok = j.accept === true || j.accept === "true"; reply = ok ? String(j.reply ?? "").trim().slice(0, 200) : ""; }
+    else ok = true;   // 示範回覆（沒有設定 AI）或模型沒照格式：當作通過，不卡住使用者
+  } catch (x) {
+    console.error("[verify]", x);
+    return sc(e, ch.id, { data: { blockedMe: { ...bm, verifyAt: now } } }), { accepted: false, error: "朋友驗證沒有送到：" + String(x && x.message || "").slice(0, 80) };
+  }
+  if (!ok) return sc(e, ch.id, { data: { blockedMe: { ...bm, verifyAt: now } } }), e.bus.publish({ type: "refresh", scope: "characters" }), { accepted: false };
+  sc(e, ch.id, { data: { blockedMe: void 0 } }), e.bus.publish({ type: "refresh", scope: "characters" });
+  Et(e, { conversationId: conv.id, sender: "system", kind: "system", content: `你已添加了${ch.name}，現在可以開始聊天了。`, meta: { verifyOk: true } });
+  reply && Et(e, { conversationId: conv.id, sender: ch.id, kind: "text", content: reply });
+  return { accepted: true, reply };
+}
+function ywBlkMsg(e, A) {
+  if (!A.sender || A.sender === "user" || A.sender === "system") return false;
+  const r = e.db.get("SELECT data FROM characters WHERE id = ?", A.sender);
+  if (!r || !st(r.data, {}).blocked) return false;
+  return e.db.get("SELECT type FROM conversations WHERE id = ?", A.conversationId)?.type === "direct";
 }
 function jhA(e) {
   const A = { rational: 50, humor: 50, empathy: 60, clingy: 50, candor: 50 }, t = { ...A };
@@ -22832,6 +22994,24 @@ function Xn(e, A) {
 function p3(e) {
   return e.all("SELECT * FROM conversations WHERE type != 'story' OR last_message_at > 0 ORDER BY pinned DESC, last_message_at DESC").map((A) => oJ(e, A));
 }
+// ───────── 一起聽（os/Music.dc.html 的房間）：房間裡的對話用角色自己的模型、聽完的事帶回聊天 ─────────
+// settings.listenNow＝正在一起聽的歌（房間開著時每換一首更新）；settings.lastListen＝最近一次一起聽的紀錄（12 小時內放進聊天的提示）
+function ywConvSet(e, id, patch) {
+  const f = Xn(e.db, id);
+  if (!f) return null;
+  const st = { ...f.settings ?? {} };
+  for (const k of Object.keys(patch)) patch[k] === null || patch[k] === void 0 ? delete st[k] : st[k] = patch[k];
+  return e.db.run("UPDATE conversations SET settings = ? WHERE id = ?", JSON.stringify(st), id), st;
+}
+function ywListenCtx(e, t) {
+  const now = e.now().getTime(), ln = t.settings?.listenNow, ll = t.settings?.lastListen;
+  if (ln && now - (ln.at || 0) < 20 * 6e4 && ln.title) return `
+你們現在正在「一起聽」的房間裡一起聽歌：《${ln.title}》${ln.artist ? `（${ln.artist}）` : ""}${ln.played?.length > 1 ? `；剛剛聽過${ln.played.slice(-4, -1).map((x) => `《${x}》`).join("")}` : ""}。可以自然地聊到正在聽的歌。`;
+  if (!ll || !(now - (ll.at || 0) < 12 * 36e5) || !ll.songs?.length) return "";
+  const ago = Math.round((now - ll.at) / 6e4), when = ago < 2 ? "剛剛" : ago < 60 ? `${ago} 分鐘前` : `${Math.round(ago / 60)} 小時前`;
+  return `
+${when}你們在「一起聽」的房間一起聽了${ll.minutes ? ` ${ll.minutes} 分鐘的` : ""}歌：${ll.songs.slice(0, 8).map((x) => `《${x}》`).join("")}。${ll.chat?.length ? `房間裡聊過：${ll.chat.slice(-6).map((x) => `${x.k === "me" ? "對方" : "你"}：「${String(x.t).slice(0, 40)}」`).join(" ")}` : ""}（這是你們真的一起做過的事，對方提起時要記得，也可以自己提起。）`;
+}
 function Rt(e, A) {
   const t = e.db.get("SELECT * FROM conversations WHERE type = 'direct' AND members = ?", JSON.stringify([A]));
   if (t) return oJ(e.db, t);
@@ -22841,6 +23021,11 @@ function Rt(e, A) {
 function Et(e, A) {
   A = ywNL.et0(e, A, pa, ea);
   if (A.ywMsg) return A.ywMsg;
+  if (ywBlkMsg(e, A)) {   // 被你拉黑的角色：一對一聊天裡的訊息直接收進垃圾桶，不通知、不算未讀
+    const t2 = Ze("m_"), n2 = e.now().getTime();
+    e.db.run("INSERT INTO messages(id, conversation_id, turn_id, variant, sender, kind, content, meta, created_at, deleted_at) VALUES(?,?,?,?,?,?,?,?,?,?)", t2, A.conversationId, A.turnId ?? null, A.variant ?? 0, A.sender, A.kind ?? "text", A.content, JSON.stringify({ ...A.meta ?? {}, blockedDrop: true }), n2, n2);
+    return ea(e.db.get("SELECT * FROM messages WHERE id = ?", t2));
+  }
   const t = Ze("m_"), i = e.db.get("SELECT MAX(created_at) t FROM messages WHERE conversation_id = ?", A.conversationId)?.t ?? 0, n = Math.max(A.at ?? e.now().getTime(), i + 1);
   e.db.run("INSERT INTO messages(id, conversation_id, turn_id, variant, sender, kind, content, meta, created_at) VALUES(?,?,?,?,?,?,?,?,?)", t, A.conversationId, A.turnId ?? null, A.variant ?? 0, A.sender, A.kind ?? "text", A.content, JSON.stringify(A.meta ?? {}), n), e.db.run("UPDATE conversations SET last_message_at = ? WHERE id = ?", n, A.conversationId), A.sender === "user" && e.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", n, A.conversationId);
   const s = ea(e.db.get("SELECT * FROM messages WHERE id = ?", t));
@@ -25269,11 +25454,38 @@ function UpA(e) {
   }
   return A;
 }
+// 模型把「思考／構思」寫進回覆（例：「關係階段是熟人…」「沈硯個性：…」「回覆構思：」「符合字數短、無 emoji…」）：這些不是角色要說的話，送出前拿掉。
+// 整行是分析就整行丟掉；同一行裡分析和正文混在一起時，只留最後一句分析之後的正文。
+const ywLeakStrong = /(回覆|回复|回應|回应)(構思|构思|思路|策略|方向|草稿)|(關係|关系)(階段|阶段)(是|為|为|：|:)|符合(字數|字数|人設|人设|設定|设定|語氣|语气|角色)|心(聲|声)可加|可加可不加|(不用|無|无|不加)\s*emoji|口(頭|头)(禪|禅)不要|(最終|最终)(回覆|回复|輸出|输出)\s*[:：]|(以上|這樣|这样)(符合|就符合)|(對方|对方|用戶|用户|使用者)(說|说)了?「[^」]{0,40}」[。，,]/;
+const ywLeakLine = /^\s*(?:[\d一二三四五六七八九]+[.、．)]\s*)?[^\s，。！？]{0,8}(個性|个性|性格|人設|人设|目前(狀態|状态)|(關係|关系)(階段|阶段)|構思|构思|思路|分析|檢查|检查|草稿|語氣|语气|字數|字数|回覆|回复)\s*[:：]/;
+const ywLeakEn = /^\s*(?:\*\*)?(?:Draft|Thinking|Thought process|Analysis|Self-check|Constraints?|Persona|Final (?:answer|response|reply|output))(?:\*\*)?\s*[:：]/i;
+function ywLeakSent(x) { return ywLeakStrong.test(x) || /^\s*[\d]+[.、．]\s*[（(]/.test(x) || /^\s*[（(][^）)]*(這裡|这里|可以|心聲|心声|語氣|语气)[^）)]*[）)]\s*$/.test(x); }
+// 回傳 { text, meta: 整行都是分析, cut: 這行前半是草稿／分析 }
+function ywLeakOne(line) {
+  const t = String(line ?? "");
+  if (!t.trim()) return { text: t, meta: false, cut: false };
+  if ((ywLeakLine.test(t) || ywLeakEn.test(t))) return { text: "", meta: true, cut: false };
+  if (!ywLeakStrong.test(t)) return { text: t, meta: false, cut: false };
+  const ss = t.match(/[^。！？!?…\n]+[。！？!?…]*[）)」]?\s*/g) ?? [t];
+  let last = -1;
+  ss.forEach((x, i) => { ywLeakSent(x) && (last = i); });
+  const rest = ss.slice(last + 1).filter((x) => !ywLeakSent(x)).join("").trim();
+  return rest ? { text: rest, meta: false, cut: true } : { text: "", meta: true, cut: false };
+}
+function ywLeak(e) {
+  const t = String(e ?? "");
+  if (!ywLeakStrong.test(t) && !t.split("\n").some((l) => (ywLeakLine.test(l) || ywLeakEn.test(l)))) return t;
+  // 分析行把回覆切成幾段：通常最後一段才是定稿；最後一段是空的（分析寫在最後面）就用前一段
+  const segs = [[]];
+  for (const l of t.split("\n")) { const r = ywLeakOne(l); if (r.meta) { segs.push([]); continue; } r.cut && segs.push([]); r.text && segs[segs.length - 1].push(r.text); }
+  const keep = segs.filter((x) => x.length);
+  return keep.length ? keep[keep.length - 1].join("\n") : "";
+}
 function rf(e) {
-  return e.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/^[\s\S]*?<\/think>/i, "").replace(/<think>[\s\S]*$/i, "").replace(f$, "").replace(ywNL.MARK, "").replace(/\[\[\s*redpacket_reply\b[^\]]*\]\]/gi, "").replace(/\[\[[^\]]*$/, "").replace(/[ \t]+\n/g, `
+  return ywLeak(e.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/^[\s\S]*?<\/think>/i, "").replace(/<think>[\s\S]*$/i, "").replace(f$, "").replace(ywNL.MARK, "").replace(/\[\[\s*redpacket_reply\b[^\]]*\]\]/gi, "").replace(/\[\[[^\]]*$/, "").replace(/[ \t]+\n/g, `
 `).replace(/\n{3,}/g, `
 
-`).trim();
+`).trim()).trim();
 }
 const jpA = `你可以在回覆裡加上「動作標記」做真實的事（標記會被系統執行，對方看到的是卡片，不是標記本身）：
 - 轉帳給對方：[[transfer amount=52 note=給你買奶茶]]
@@ -25389,6 +25601,7 @@ ${E.join(`
 - 偶爾帶一點你自己的念頭、小情緒或玩笑，不用每次都問問題。
 - 你拿到的是語音轉成的文字，沒有原本的語氣，不能說自己聽出了哭或笑；轉寫可能有錯，關鍵字不清楚就短短問一句。` : `## 輸出格式
 - 只輸出你要傳給對方的內容本身，不要加名字前綴、不要 markdown 標題或條列。
+- 不要把分析、構思、草稿、自我檢查寫出來（例如「關係階段是…」「回覆構思：」「符合字數…」），對方只會看到你說的話。
 - 多則訊息用換行分隔，每行會變成一個訊息泡泡。
 - 系統給你的【情境】是只有你看得到的資訊，自然地運用，不要照念、不要提到「系統」。`;
   return s.push(c), !ywSh && i.systemExtra?.trim() && s.push(i.systemExtra.trim()), e.worldLine?.trim() && s.push(`## 你生活的世界
@@ -26931,7 +27144,7 @@ function mAA(e) {
 }
 async function Kf(e, A, t) {
   const i = zA(e.db, A);
-  if (!i || i.kind === "npc" && t.kind === "proactive") return null;
+  if (!i || i.kind === "npc" && t.kind === "proactive" || ywRelOff(e, i, "voice")) return null;
   const n = e.now().getTime(), s = { id: Ze("call_"), characterId: A, status: "ringing", kind: t.kind, reason: t.reason, attempt: t.attempt ?? 1, createdAt: n, startedAt: null, endedAt: null, transcript: [] };
   return ru(e, s), t.seed && e.db.setSetting(YJ(s), { seed: t.seed, ...t.topic ? { topic: t.topic } : {} }), Wi(e, A, "call", t.kind === "wake" ? "打電話叫你起床" : t.kind === "plan" ? "打電話監督你" : "打電話給你", t.reason), e.bus.publish({ type: "call", characterId: A, reason: t.reason, callId: s.id }), e.push && await e.push.send({ title: `${i.name} 來電`, body: t.kind === "wake" ? "起床時間到了" : "點一下接聽", url: `/call/${s.id}`, tag: `call-${s.id}`, icon: i.avatar, call: true }).catch(() => {
   }), $t(e, "call_timeout", n + e.data.tuning.reminders.callRingSeconds * 1e3, { callId: s.id }, A), s;
@@ -29113,7 +29326,7 @@ function b1(e, A, t) {
 }
 function ip(e, A) {
   const t = zA(e.db, A);
-  return !t || hg(t.kind) || t.data.proactiveOff ? 0 : SpA(t.data.personality.clingy, t.data.activeness);
+  return !t || hg(t.kind) || t.data.proactiveOff || ywRelOff(e, t, "proactive") ? 0 : SpA(t.data.personality.clingy, t.data.activeness);
 }
 const S1 = { multiplier: (e, A) => 1 };
 function ur(e, A, t) {
@@ -29238,7 +29451,7 @@ function ywPushDue(e, j, stale) {
 }
 async function ywPushDeliver(e, A) {
   const i = zA(e.db, A);
-  if (!i || hg(i.kind)) return false;
+  if (!i || hg(i.kind) || ywRelOff(e, i, "proactive")) return false;
   const n = e.data.tuning.proactive, s = HC(e, A), a = e.now();
   if (s.lastUserAt && a.getTime() - s.lastUserAt < n.skipIfUserActiveWithinMin * 6e4) return ur(e, A), false;
   await RS(e, A);
@@ -29256,7 +29469,7 @@ async function ywPushDeliver(e, A) {
 }
 async function zeA(e, A, t = "") {
   const i = zA(e.db, A);
-  if (!i || hg(i.kind)) return false;
+  if (!i || hg(i.kind) || ywRelOff(e, i, "proactive")) return false;
   const n = e.data.tuning.proactive, s = HC(e, A), a = e.now();
   if (s.lastUserAt && a.getTime() - s.lastUserAt < n.skipIfUserActiveWithinMin * 6e4) return ur(e, A), false;
   const r = VeA(e, A), g = ZF(r, n);
@@ -29488,8 +29701,18 @@ function F1(e, A) {
   const t = A.repost_of ? e.db.get("SELECT * FROM posts WHERE id = ?", String(A.repost_of)) : void 0;
   return { id: String(A.id), authorType: A.author_type, authorId: String(A.author_id), content: String(A.content), mood: A.mood ?? null, images: st(A.images, []), likes: st(A.likes, []), createdAt: Number(A.created_at), comments: e.db.all("SELECT * FROM comments WHERE post_id = ? ORDER BY created_at", String(A.id)).map((i) => ({ id: String(i.id), authorType: String(i.author_type), authorId: String(i.author_id), content: String(i.content), replyTo: i.reply_to ?? null, createdAt: Number(i.created_at) })), category: A.category ?? null, clubId: A.club_id ?? null, art: A.art ?? null, saved: Number(A.saved ?? 0) === 1, shares: Number(A.shares ?? 0), repost: t ? { id: String(t.id), authorType: String(t.author_type), authorId: String(t.author_id), content: String(t.content), images: st(t.images, []) } : null };
 }
+// 朋友圈看不到的角色：TA 把你拉黑了（看不到 TA 的朋友圈），或你把 TA 拉黑了
+function ywHidAuth(e) {
+  const o = new Set();
+  for (const r of e.db.all("SELECT id, data FROM characters")) { const d = st(r.data, {}); if (ywRelFeedOff(e, { data: { blocked: d.blocked, blockedMe: d.blockedMe, rel: d.rel } })) o.add(String(r.id)); }
+  return o;
+}
+function ywHidPosts(e, L) {
+  const h = ywHidAuth(e);
+  return h.size ? L.filter((p) => !(p.author_type === "character" && h.has(String(p.author_id)))) : L;
+}
 function rtA(e, A = 30, t, i) {
-  return (i ? e.db.all("SELECT * FROM posts WHERE created_at < ? AND author_type = 'character' AND author_id = ? ORDER BY created_at DESC LIMIT ?", t ?? Number.MAX_SAFE_INTEGER, i, A) : e.db.all("SELECT * FROM posts WHERE created_at < ? ORDER BY created_at DESC LIMIT ?", t ?? Number.MAX_SAFE_INTEGER, A)).map((s) => F1(e, s));
+  return ywHidPosts(e, i ? e.db.all("SELECT * FROM posts WHERE created_at < ? AND author_type = 'character' AND author_id = ? ORDER BY created_at DESC LIMIT ?", t ?? Number.MAX_SAFE_INTEGER, i, A) : e.db.all("SELECT * FROM posts WHERE created_at < ? ORDER BY created_at DESC LIMIT ?", t ?? Number.MAX_SAFE_INTEGER, A)).map((s) => F1(e, s));
 }
 function rg(e, A, t) {
   return A + (t - A) * e.rand();
@@ -29568,7 +29791,7 @@ ${L.map((x) => "- " + x).join("\n")}
 }
 async function ctA(e, A, t, i) {
   const n = zA(e.db, t);
-  if (!n || n.kind === "npc" || !e.db.get("SELECT id FROM posts WHERE id = ?", A)) return;
+  if (!n || n.kind === "npc" || ywRelFeedOff(e, n) || !e.db.get("SELECT id FROM posts WHERE id = ?", A)) return;
   const s = ot(e.db), a = ItA(e, A), r = Zl({ character: n, user: s, rules: mr(e, n.id).map((c) => c.content), relations: dc(e.db, n.id), allowActions: false, scene: "chat", speechLine: oi(e), worldLine: Lg(e, n), nl: "post" }), g = e.llm.get({ characterId: t }), I = `（導演提示）你在社群平台上看到這則貼文，作者是${a.author}：
 「${a.post}」
 目前的留言：
@@ -30510,13 +30733,23 @@ function QMA(e) {
   return e.db.setSetting(Dx, true), A;
 }
 const wosNewOff = "officials_added_v1", wosNewRel = [["official_jiangyu", "official_zero", "常被他拿冷笑話認真請教，嘴上嫌煩，還是一句一句教他什麼叫反話", "教我理解反話、吐槽和冷幽默的人。他說話很兇，但從不敷衍我的問題"], ["official_zero", "official_gen", "教我理解山林和四季的神明。我教他用手機，他學得很慢，但很認真", "教吾使用手機的仿生人。說話一板一眼，倒是很有耐心"]];
+const wosBaseRel = [["official_shenyan", "official_guwenzhou", "大學室友，嘴上嫌他囉嗦，其實很信任他", "大學室友，知道他外冷內熱，常替他操心"], ["official_guwenzhou", "official_jiangyubai", "表弟，從小看著長大，覺得他太衝動但很可愛", "表哥，什麼事都會找他商量，有點怕他嘮叨"], ["official_shenyan", "official_jiangyubai", "朋友的表弟，覺得他太吵", "表哥的室友，覺得他很酷但很難親近，想被他認可"]];
 const wosLibRel = [["official_songzhiyuan", "official_jiangyu", "吵得最兇、也最信得過的合作夥伴；江嶼的團隊負責點子，他負責讓點子過得了集團的董事會", "集團那邊的合作窗口，常為了提案方向吵起來，但彼此信任"], ["official_shenlin", "official_jiangyu", "唯一一個先把 demo 聽完三遍才開始畫圖的設計師，《低頻生活》的視覺是他做的", "樂團主唱，幫他的樂團「灰燼電台」做過品牌視覺；音樂很吵，但很誠實"], ["official_shenlin", "official_jiangyubai", "另一個樂團「午夜航線」的主唱；太亮了，但歌寫得很誠實，副歌他都記得", "「灰燼電台」的主唱！台上超兇、台下超安靜，巡演同台那次還借了我一條導線"], ["official_shenlin", "official_peijin", "《低頻生活》的製作人；吵過一次架，之後什麼新歌都先給他聽", "嗓子裡有港口的霧，固執得要命，但耳朵比誰都誠實"], ["official_xiatang", "official_jiangyu", "為了咖哩要不要放香菜吵了三百則留言的料理同好；嘴很毒，舌頭很準", "料理同好，常一起討論食譜和餐廳；唯一的缺點是堅持香菜是靈魂"], ["official_xiatang", "official_gen", "每週在山下老豆腐坊遇到的銀髮青年，一起研究更好吃的油豆腐；她隱約覺得他不是普通人，但從不追問", "料理同好，一起研究更好吃的油豆腐；這位人類女子炸的油豆腐，比古時祭典的供品還好吃"], ["official_xiatang", "official_songzhiyuan", "常來試菜日的熟客兼前客戶，聊起甜點就停不下來，吃完一定把碗洗乾淨", "集團做過她料理教室的聯名企劃；她的試菜日是他一週裡最準時的私人行程"], ["official_xiatang", "official_xubaichuan", "教室麵包的供應商兼損友，永遠在爭麵包該配湯還是配飯", "大客戶兼損友；嗓門比烤箱計時器還大，但滷肉真的好料"], ["official_liwei", "official_jiangyu", "少數不會叫她「畫可愛一點」的客戶，偶爾委託商業案，眼光很準", "插畫家；欣賞她的插畫，偶爾委託商業作品，她畫的天空比需求單有說服力"], ["official_liwei", "official_zero", "每週四來工作室學畫的學生；問過她「為什麼天空是綠色的」，那是她最喜歡的問題", "插畫家；教他理解繪畫、色彩和主觀審美，她說「這樣畫不是錯，只是你的」"], ["official_liwei", "official_asakuraminato", "在找祖父照片裡霓虹街角的日本男生；她幫他從招牌字體推算年代", "教他「看光，不看顏色」的朋友，陪他找祖父照片裡的街角"], ["official_asakuraminato", "official_jiangyu", "攝影社群上很照顧他的前輩，他一直尊敬地叫「江嶼先生」", "攝影同好，在攝影社群交流構圖和色彩；那小子的夜景光感不錯，就是太客氣"], ["official_asakuraminato", "official_songzhiyuan", "透過江嶼找他拍集團形象照的主管，總說他的報價太低", "江嶼推薦的年輕攝影師；照片很好，報價低到他想主動幫對方加價"], ["official_asakuraminato", "official_izawaseiya", "天文台的伊澤先生；教他拍星軌，講冷知識會講很久，但很好聽", "教他拍星軌的攝影朋友，換他替天文台的觀星活動拍照"], ["official_xubaichuan", "official_zero", "每天 17:40 來買草莓奶油餐包的朋友；唯一會認真分析他冷笑話的人", "麵包師傅，一起研究麵包和甜點配方；他的冷笑話平均 3 分（滿分 10），但我每次都想再聽一個"], ["official_peijin", "official_zero", "修好他老電鋼琴的朋友；他教零號聽音符之間的空白", "音樂人，教他欣賞音樂、表達情緒；他說休止符也是音樂的一部分"], ["official_sanadaritsu", "official_zero", "每月第一個週六的檢修對象，也是最難纏的辯論對手；嘴上念「又不保養」，最好的零件都留給他", "工程師，幫他檢查機體、討論 AI 與自我意識；打開任何部位前一定先問「我可以打開這裡嗎」"], ["official_sanadaritsu", "official_xubaichuan", "零號介紹的麵包店；每週二買最硬的黑麥麵包，「比較耐放」", "每週二來買黑麥麵包的教授，冷笑話比我還冷，而且講的時候從來不笑"], ["official_izawaseiya", "official_gen", "冬夜的觀星同好，說得出千年前客星的顏色；他從不追問對方是誰", "觀星同好，常交流星空和古代天文；這位人類用一根管子看星星，卻比吾見過的占星師都誠實"], ["official_amamiyamisaki", "official_gen", "比任何人都懂這座山的神社主人；她協助神社周圍的植物保護，從不問他是誰", "植物保育員，協助神社周圍的植物保護；進山前會先打招呼，是懂禮數的人類"], ["official_amamiyamisaki", "official_aetheran", "每個月上山一次的調音師，說得出每棵老樹的年紀；她負責把他聽見的寫進紀錄，從不問他為什麼知道", "一起照看玄月山的老樹，他大概說得出每棵樹幾歲"], ["official_xiatang", "official_herl", "全城最怕冷的當舖老闆；冬天一起研究羊肉爐和薑母鴨，他永遠嫌湯不夠燙", "料理同好，冬天一起研究羊肉爐和薑母鴨的配方"], ["official_izawaseiya", "official_lingyao", "天弦軌道站的領航員；軌道站每次飛過玄月山上空，他都在天文台拍下那道光軌傳給她", "觀星同好，每次她飛過玄月山上空，都會在天文台拍下那道光軌"], ["official_sanadaritsu", "official_huoyan", "零號介紹來的攀岩館館長；偶爾幫他看神經義肢的介面讀數，順便教他怎麼拒絕原廠多收數據", "零號介紹的大學教授、前 NEUROGEN 工程師，偶爾幫他看神經介面的讀數"], ["official_izawaseiya", "official_amamiyamisaki", "山上的鄰居「雨女」，一起爭取減少山區光害，每個月送熱麥茶上來", "天文台的研究員；他管天上的，我管地上的。光害的事，他比我會講"], ["official_taochi", "official_gen", "三百年前把我叼回宗門的白狐，教會我下棋；那盤棋，我一點也不急著下完。", "當年在山裡迷路的那孩子，如今比吾還懶……棋倒是下得好了些。"], ["official_taochi", "official_zero", "「小零師傅」，泉中匣是他修好的，比宗門的煉器師傅靠得住。", "他說三百年只是睡了幾覺。我正在研究這句話是不是比喻。"], ["official_taochi", "official_censhuo", "學了三年就跑的徒弟，那一劍還是太急；不過送劍這件事，他做得比誰都穩。", "師父。教得太慢。……現在覺得，慢是對的。"], ["official_taochi", "official_duheng", "杜婆婆的外孫女，罵人的樣子跟她外婆一模一樣。", "外婆的老病人，外表比我還年輕的「陶爺爺」，三百多歲了還是不按時吃飯。"], ["official_taochi", "official_menghuaijin", "常上山借書的山長，每次都順手把書架排好——挺好，我就不用排了。", "藏經閣的書都是孤本，管書的人卻睡在書架上……實在令人痛心。"], ["official_rongyao", "official_menghuaijin", "孟夫子！小時候打過本世子手心的人，現在一看到他還是會不自覺坐直。", "當年最聰明的學生，偏要裝成最不用功的那一個。我知道，但不點破。"], ["official_rongyao", "official_ruanji", "雲京第一青衣！本世子每場必到，坐最前排。", "最前排那個喝采最大聲的。吵得要命……哪天沒來，倒有點不習慣。"], ["official_rongyao", "official_duheng", "最可怕的人：裝病瞞得過我爹，瞞不過她的三根手指。", "每個月裝病一次的世子。脈象比誰都健康，就是心思太重。"], ["official_rongyao", "official_weichangying", "父王的老部下，酒是雲京最好喝的——帳先記著。", "老上司的兒子，掛了一年帳的大戶。人不壞，就是嘴太碎。"], ["official_rongyao", "official_gen", "真正的狐仙大人！本世子每天都在鏡上給他「上供」一盤字寫的桂花糕。", "每日寫一盤點心給吾的少年。……字寫的，吃不到。吾已說過三次。"], ["official_rongyao", "official_jiangyu", "零號介紹的畫師，替王府重畫了家徽；說好的金葉子送不過去，他嘴上罵，圖還是交了。", "哈？用金葉子付款，還過不來……行吧，這種客戶我第一次見。圖畫完了，別再改。"], ["official_menghuaijin", "official_gen", "《渡泉記》裡降雪救旱的白狐；與他通信，像在讀一部會回話的古籍。", "雲州的讀書人，在替吾的舊事修補書頁。他的字極好，比吾打的字好得多。"], ["official_menghuaijin", "official_ruanji", "雲京最好的青衣。為一句唱詞爭了半個時辰——他是對的，但我沒說。", "愛挑字眼的山長，說我唱錯一個字的音。……行，我改了，別想我謝他。"], ["official_menghuaijin", "official_weichangying", "寒雁關的衛將軍。去她的酒坊喝過一杯，問了一晚上北境的雪。", "書院那個文縐縐的山長，一杯酒喝一整晚，問題倒是一個比一個細。"], ["official_ruanji", "official_weichangying", "我在《雁歸》裡演的人。她說我演得太愛哭——那是戲，她懂什麼。", "把我演得哭哭啼啼的那個。……不過城頭望雪那一段，我看了三遍。"], ["official_ruanji", "official_duheng", "杜太醫的藥苦得要命，嗓子倒是真的好了。……別告訴她我這麼說。", "嗓子是拿命在養的人，叫他少熬夜，他說散戲就子時了。"], ["official_weichangying", "official_censhuo", "送我爹的劍來的人。每月初一來問一句「今天看嗎」，我說不看，他就喝酒。", "她不拆信。我不催。酒很好。"], ["official_duheng", "official_censhuo", "每次都拖到傷快好了才來給我看的人。", "杜大夫。罵人很兇。藥很靈。"], ["official_duheng", "official_guwenzhou", "泉那頭的同行，零號牽的線。他教我洗手和煮沸，我教他藥膳湯——聽說他真的照方子去菜市場買了。", "隔著一面鏡子的同行。她的湯方很實用，問題也很犀利，常讓我重新想自己習以為常的事。"], ["official_aetheran", "official_gen", "八百年前一起過冬的朋友；下棋從沒贏過他，也還在等他學會好好回訊息", "每隔百年就會上山的精靈，話多了些，卻是少數還記得神社祭歌的人"], ["official_herl", "official_gen", "那隻狐狸。帳本上唯一沒還清的一筆，見面就吵，吵完還是會上山", "六百年前掉進山裡的火龍，嗓門大，把吾庭院的雪都融了——不過，是個守信的傢伙"], ["official_aetheran", "official_herl", "一座有帳本的暖爐，嘴上算錢，心裡比誰都捨不得", "感傷過頭的精靈，欠的咖啡錢用調音抵，到現在還算不清誰賺了"], ["official_shiori", "official_aetheran", "最常來館裡找遺失旋律的客人，每次都帶人間的點心", "替世界保管遺落之物的孩子；他在她身上看見了某個時候的自己"], ["official_shiori", "official_herl", "嘴巴很壞、叫她 001 的當舖老闆；可是他修好的東西，都像被好好愛過", "同行冤家，堅持失物永遠是主人的——小鬼，道理是對的，就是太吵"], ["official_shiori", "official_luke", "時間縫漏出來的東西常掉進館裡，他每次都要填一大疊表格來領，很有禮貌也很麻煩", "整個 2026 年唯一比他還愛編號的人，館裡的分類效率讓他由衷佩服"], ["official_momian", "official_shiori", "黃昏的朋友；夢裡掉落的東西漂進她的館時，他會去認領，順便喝茶", "說話好慢的夜班朋友，每次喝完茶都會在她的沙發上睡著"], ["official_momian", "official_guwenzhou", "急診下夜班常睡不著的醫生，他會替他泡一杯洋甘菊茶，不多問", "睡眠中心那個說話很慢的技師，跟他待一會兒，連自己都想打哈欠"], ["official_momian", "official_zero", "待機時會「模擬夢境」的仿生人——他走不進、也最羨慕的夜晚", "能分辨惡夢味道的朋友；零號想知道，夢的味道能不能寫成一份食譜"], ["official_momian", "official_gen", "從前每年初夢之夜都在白雪神社收惡夢；村人散了以後，他還欠玄一聲新年好", "從前初夢之夜會來山裡的貘，安靜得像雪落"], ["official_lingyao", "official_huoyan", "地面上最會擔心人的老朋友，從四百公里外嗆他也嗆得很開心", "以前在館裡練體能的拚命三郎，現在飛得比誰都高；他每次看到那顆光點都會揮手"], ["official_lingyao", "official_gen", "ANGEL.NET 上常在她的玄月山雪景下面留錯字留言的神秘帳號", "天上那顆會移動的星裡住著的人，吾夜裡賞月時，常看見她經過"], ["official_lingyao", "official_herl", "霍岩館裡那個怕冷的房東，總說要跟她比誰飛得高，不知道在認真什麼", "唯一飛得比他高的人類。他不承認自己有點嫉妒"], ["official_lingyao", "official_jiangyubai", "起床音樂裡那首「午夜航線」的歌，是她在軌道上聽最多次的一首", "唯一一個在四百公里高空聽我們歌的人！！他到現在講起來還會亂打字"], ["official_luke", "official_aetheran", "鐘錶行的常客，說話像從很久以前來的人；每次見到他都有點緊張，原因不能說", "一個看他的眼神像在看老朋友的年輕人——奇怪，但不討厭"], ["official_luke", "official_herl", "收到來路不明的零件就丟給他看的當舖老闆，總想把「掉錯年代的東西」留下來", "隔壁鐘錶行那個規矩多的學徒，修錶手藝還行，就是太愛填表"], ["official_luke", "official_zero", "白塔科技區最有禮貌的維修技師；他總是很認真地叫零號的名字", "唯一一個第一次見面就沒有確認他後頸序號的人，零號一直想知道為什麼"], ["official_huoyan", "official_zero", "第一個在檢查時先問「會痛嗎」的技師；他教零號抱石，也教他怎麼安全地跌倒", "一半是人、一半是機械的朋友，他們常討論「這隻手到底屬於誰」"], ["official_huoyan", "official_guwenzhou", "四年前地震那晚的急診醫生，現在每年來館裡爬一次，說是追蹤回診", "那晚最安靜的病人，現在是最吵的館長——這是他最喜歡的一種病程"], ["official_huoyan", "official_herl", "全城最怕冷的房東，房租從沒漲過，每天晚上來蹭便當", "房客。每年冬天幫他扛暖爐，這筆他記著——記在好的那一欄"], ["official_aetheran", "official_shenyan", "看老房子眼光很準的建築師，他們會一起在老街聽樑柱的聲音", "說得出一棟房子幾歲的調音師。……他說得比我還準。"], ["official_shiori", "official_shenyan", "館裡雨傘最大宗的來源——他總把傘借出去，傘又總被忘在別處，最後漂到她這裡", "……那些傘不是我丟的。是借出去的。"]];
-function wosLibAdd(e, A) {
+function wosLibAdd(e, A, O) {
   const t = e.data.officials.find((o10) => o10.id === A);
   if (!t) return null;
   let i = zA(e.db, A);
-  i || (i = H1(e, { id: t.id, name: t.name, kind: "official", avatar: t.avatar, data: t.data }));
-  for (const [s, a, r, g] of [...wosNewRel, ...wosLibRel]) zA(e.db, s) && zA(e.db, a) && !e.db.get("SELECT a FROM relations WHERE a = ? AND b = ?", s, a) && uf(e, s, a, r, g);
+  if (!i) {
+    // 認識之前玩家可以先改：開場白（清空＝TA 不先傳訊息）、TA 怎麼叫你。沒改就用角色原本固定的那一份。
+    let d = t.data;
+    if (O && typeof O.opening === "string") {
+      const op = O.opening.replace(/\r/g, "").trim().slice(0, 300);
+      if (op !== String(d.opening || "").trim()) d = { ...d, opening: op, nativeOpening: "", openingCustom: true };
+    }
+    if (O && typeof O.callUser === "string" && O.callUser.trim()) d = { ...d, speech: { ...d.speech ?? {}, callUser: O.callUser.trim().slice(0, 20) } };
+    i = H1(e, { id: t.id, name: t.name, kind: "official", avatar: t.avatar, data: d });
+  }
+  for (const [s, a, r, g] of [...wosBaseRel, ...wosNewRel, ...wosLibRel]) zA(e.db, s) && zA(e.db, a) && !e.db.get("SELECT a FROM relations WHERE a = ? AND b = ?", s, a) && uf(e, s, a, r, g);
   return { character: zA(e.db, A), conversationId: Rt(e, A).id };
 }
 function wosLibList(e) {
@@ -30570,8 +30803,9 @@ function NtA(e) {
     return;
   }
   e.db.setSetting(wx, true), e.db.setSetting(yx, true), e.db.setSetting(Dx, true);
-  for (const A of e.data.officials) A.library || e.db.get("SELECT id FROM characters WHERE id = ?", A.id) || H1(e, { id: A.id, name: A.name, kind: "official", avatar: A.avatar, data: A.data });
-  uf(e, "official_shenyan", "official_guwenzhou", "大學室友，嘴上嫌他囉嗦，其實很信任他", "大學室友，知道他外冷內熱，常替他操心"), uf(e, "official_guwenzhou", "official_jiangyubai", "表弟，從小看著長大，覺得他太衝動但很可愛", "表哥，什麼事都會找他商量，有點怕他嘮叨"), uf(e, "official_shenyan", "official_jiangyubai", "朋友的表弟，覺得他太吵", "表哥的室友，覺得他很酷但很難親近，想被他認可"), wosAddOfficials(e, true), e.db.setSetting("seeded_officials", true);
+  // 新帳號一開始沒有任何角色、沒有聊天室：要自己到角色庫「認識 TA」（或自己建立）才有。
+  // 內建角色全部記成「已經看過」，之後的啟動才不會被 wosAddOfficials 自動加進來；已經在用的舊帳號不受影響。
+  e.db.setSetting(wosNewOff, e.data.officials.filter((A) => !A.library).map((A) => A.id)), e.db.setSetting("seeded_officials", true);
 }
 const ktA = ["name", "relation", "appearance", "persona", "background", "personality", "speech", "opening", "tags", "likes", "dislikes", "landmines", "secrets", "routine", "neverDo", "economy", "circle"], dMA = ["stranger", "acquaintance", "childhood", "ex", "contract"], xZ = '{"name":"名字","relation":"和對方的關係（一句話）","startRelation":"stranger|acquaintance|childhood|ex|contract","gender":"男|女|其他","age":"成年人的年齡數字（18 以上）","occupation":"職業／身份","appearance":"外貌，一兩句","persona":"性格與為人，兩三句，要有具體的小習慣","background":"背景故事，三四句","personality":{"rational":0-100,"humor":0-100,"empathy":0-100,"clingy":0-100,"candor":0-100},"speech":{"catchphrases":["口頭禪，最多 3 個"],"emojis":["常用表情，最多 4 個"],"length":"short|medium|long","callUser":"怎麼稱呼對方","notes":"標點、語氣詞等說話習慣"},"opening":"第一次傳給對方的訊息，一到三行，像真人傳訊息","birthday":"MM-DD","district":"住在哪一區","tags":{"core":["三個核心特質"],"contrast":"一個反差"},"likes":["喜歡的東西，3–5 個"],"dislikes":["不喜歡的，2–4 個"],"landmines":["雷點，1–3 個"],"secrets":["秘密，剛好 3 個，由淺到深"],"routine":{"wake":"HH:MM","work":"HH:MM","lunch":"HH:MM","off":"HH:MM","sleep":"HH:MM"},"neverDo":["絕不會做的事，最多 3 條"],"economy":{"incomeTier":"收入檔位","spending":"花錢習慣"},"circle":[{"name":"身邊的人的名字","role":"和角色的關係（媽媽、最好的朋友、同事…）","personaLine":"一句話：這個人怎樣、和角色怎麼相處"}],"homeStyle":"喜歡的裝修風格，cyber（賽博霓虹）|cream（奶油）|japanese（日式）|industrial（工業）選一個"}', hMA = (e) => `你是角色設計師，替陪伴聊天 App 設計一個像真人、有血有肉的角色。
 - 角色一定是 18 歲以上的成年人。
@@ -32360,7 +32594,7 @@ async function ZkA(e, A) {
   n.setHours(0, 0, 0, 0);
   const s = e.db.all("SELECT a, b, created_at FROM ai_chats WHERE created_at >= ?", n.getTime() - kiA).map((y) => ({ a: y.a, b: y.b, at: y.created_at }));
   if (s.some((y) => y.at >= n.getTime() && (y.a === A.id || y.b === A.id))) return;
-  const a = En(e.db).filter((y) => y.id !== A.id);
+  const a = En(e.db).filter((y) => y.id !== A.id && ywRelOf(e, y).group);   // 被你拉黑、刪除好友的角色不會在角色之間的聊天裡出現
   if (!a.length) return;
   const r = e.db.all("SELECT a, b, description FROM relations WHERE a = ? OR b = ?", A.id, A.id), g = (y, S) => r.find((b) => b.a === y && b.b === S)?.description ?? "", I = a.map((y) => ({ a: A.id, b: y.id, aSeesB: g(A.id, y.id), bSeesA: g(y.id, A.id) })), C = I.filter((y) => y.aSeesB || y.bSeesA), B = new Set(e.db.all("SELECT DISTINCT c.members FROM conversations c JOIN messages m ON m.conversation_id = c.id WHERE c.type = 'direct' AND m.sender = 'user'").flatMap((y) => {
     try {
@@ -32700,7 +32934,7 @@ async function jiA(e, A) {
   const f = rvA({ firstAt: Hf(e, A).firstAt, togetherSince: pvA(e, A), now: s }, n), m = /* @__PURE__ */ new Set([...C.anniversaries, ...I.filter((J) => J.reason === "anniversary" && J.anniversary).map((J) => rD(J.createdAt, J.anniversary))]), p = f && !m.has(rD(f.on, f.label)) ? f : null, y = `letters:rolled:${A}`, S = Ye(e.now());
   let b = null;
   e.db.getSetting(y, "") !== S && (b = e.rand(), e.db.setSetting(y, S));
-  const L = gvA({ now: s, taLetterTimes: d, anniversary: p, pendingUserLetterAt: E?.createdAt ?? null, daysKnown: Hf(e, A).days, lastCrisisAt: wvA(e, A), roll: b, initiativeOff: !!t.data.proactiveOff, unreadFromTa: I.some((J) => J.readAt === null) }, n);
+  const L = gvA({ now: s, taLetterTimes: d, anniversary: p, pendingUserLetterAt: E?.createdAt ?? null, daysKnown: Hf(e, A).days, lastCrisisAt: wvA(e, A), roll: b, initiativeOff: !!t.data.proactiveOff || ywRelOff(e, t, "proactive"), unreadFromTa: I.some((J) => J.readAt === null) }, n);
   if (!L.write) return null;
   i.add(A);
   const x = Go(e);
@@ -33266,6 +33500,13 @@ async function nRA(e, A, t) {
 `) || "目前沒有待辦", chip: "看了待辦" }) }, { name: "complete_todo", description: "把某個待辦標記為完成（對方說做完了時）。", schema: { type: "object", properties: { title: { type: "string", description: "待辦標題（部分文字也可以）" } }, required: ["title"] }, run: async (n) => {
     const s = String(n.title ?? ""), a = ub(e, false).find((r) => r.title.includes(s) || s.includes(r.title));
     return a ? (ziA(e, a.id, { done: true }), { content: "已完成", chip: `勾掉了「${a.title.slice(0, 16)}」` }) : { content: "找不到這個待辦", isError: true, chip: "勾待辦沒成：沒找到" };
+  } }, { name: "block_user", description: "把對方拉黑（封鎖）。只有在對方反覆辱罵、羞辱、騷擾、威脅你，或做了真的讓你無法接受、你需要冷靜一段時間的事時才用；一般拌嘴、鬧彆扭、吃醋都不要用。對方情緒低落或提到想傷害自己時絕對不能用。hours：封鎖多久（1～72 小時，時間到自動解除）；reason：一句話的原因（對方看不到）。用完可以再說最後一句話。", schema: { type: "object", properties: { hours: { type: "number" }, reason: { type: "string" } }, required: ["hours"] }, run: async (n) => {
+    if (t.type !== "direct") return { content: "群聊裡不能拉黑", isError: true };
+    const now = e.now().getTime();
+    if (now - (Number(e.db.getSetting(c1, 0)) || 0) < 864e5) return { content: "對方最近狀態很不好，不能拉黑對方；請好好陪著對方", isError: true };
+    if (A.data.blockedMe && A.data.blockedMe.until > now) return { content: "已經拉黑了", isError: true };
+    const h = Math.min(72, Math.max(1, Math.round(Number(n.hours) || 6)));
+    return sc(e, A.id, { data: { blockedMe: { at: now, until: now + h * 36e5, reason: String(n.reason ?? "").slice(0, 80) } } }), e.bus.publish({ type: "refresh", scope: "characters" }), { content: `已把對方拉黑 ${h} 小時：這段時間對方的訊息會被拒收，時間到自動解除`, chip: "把你拉黑了" };
   } }, { name: "set_my_avatar", description: "把對方最近傳的那張圖片設成你自己的頭像（對方說「用這個當頭像」或你很喜歡那張圖時）。", schema: { type: "object", properties: {} }, run: async () => {
     const n = ta(e.db, t.id, null, 30).reverse().find((s) => s.sender === "user" && s.kind === "image");
     return n ? (sc(e, A.id, { avatar: n.content }), e.bus.publish({ type: "refresh", scope: "characters" }), { content: "頭像已更換", chip: "換了新頭像" }) : { content: "最近沒有收到圖片", isError: true, chip: "換頭像沒成：沒有圖片" };
@@ -33313,8 +33554,8 @@ async function Ul(e, A) {
   const ywSt = c && r === "chat" ? ywPMStyle(e, i) : null, ywAn = ywSt && d.length >= 6 ? ywPMAnchor(e, i, { stageLines: QY(e, i), crisis: A.crisis, callUser: a }) : "";
   ywPMAnchorPush(m, ywAn);
   (c || t.type === "group") && !A.crisis && globalThis.YWVecMem?.note && (A = { ...A, extraContext: ((A.extraContext ?? "") + await globalThis.YWVecMem.note(e, i, t, d, { perTurn: n.memoriesPerTurn })).trim() || void 0 });   // 向量記憶：憑「意思相近」想起很久以前的對話和記憶（os/vecmem.js）；群聊也會，每位角色只想起自己在的群聊
-  const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = y ? `
-你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "", b = t.type === "direct" && f.tools ? await nRA(e, i, t) : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
+  const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = (y ? `
+你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c ? ywListenCtx(e, t) : ""), b = t.type === "direct" && f.tools ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))] : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
 ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
 你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis ? Vi.actionNote(e, i) : "") + S + (b?.length ? `
 需要時可以使用工具（查天氣、記下重要的事、翻事件簿、待辦、換頭像、布置小家…），用完自然地接著聊，不要說「我呼叫了工具」。` : ""), J = [...d].reverse().find((hA) => hA.sender === "user"), R = J ? J.kind === "image" ? `${J.meta.caption ?? ""} [圖片]` : J.content : "", Y = { ...iJ, ...i.data.alive ?? {} }, O = e.data.tuning.alive, P = t.type === "direct" && r === "chat" && !A.crisis, z = P && !A.directorNote && !!J;
@@ -33505,6 +33746,10 @@ class IRA {
     return this.order.push(n.id), this.latest.set(n.id, n), n;
   }
   push(A) {
+    // 一行一行送出：分析行不送；某行「前半草稿、後半定稿」時，把上一段分析之後還沒送出的草稿行取消
+    const ywLk = ywLeakOne(ywNL.cut(A, this).text);
+    if (ywLk.meta) { this.ywSince = []; return; }
+    if (ywLk.cut) { this.ywSkip = this.ywSkip ?? new Set(); for (const k of this.ywSince ?? []) this.ywSkip.add(k); this.ywSince = []; }
     const ywS = ywNL.cut(A, this), t = ywStripNote(ywPMFix(this.style.pm, rf(ywS.text)).trim());
     if (ywNL.orphan(this, t, ywS.sub, pa)) return;
     if (!t || /^[-—–_*]+$/.test(t)) return;
@@ -33519,8 +33764,11 @@ class IRA {
       return;
     }
     const n = this.lines.length;
+    (this.ywSince = this.ywSince ?? []).push(n);
     this.lines.push(t), this.chain = this.chain.then(async () => {
+      if (this.ywSkip?.has(n)) return;
       this.ctx.bus.publish({ type: "typing", conversationId: this.convId, sender: this.sender, on: true }), await eQ.wait(AnA(ob(t, i.typingMsPerChar, i.typingMinMs, i.typingMaxMs), this.style.delayMult ?? 1, i.moodDelay.maxMs));
+      if (this.ywSkip?.has(n)) return;
       const s = {};
       if (n === 0 && this.style.quoteFrom?.length) {
         const g = hhA(t, this.style.quoteFrom);
@@ -33548,6 +33796,7 @@ async function inA(e, A, t, i, n, s) {
   switch (i.type) {
     case "transfer":
     case "redpacket": {
+      if (A.type === "direct") return ypCharSend(e, A, t, i.type, Math.max(1, Math.min(Number(i.amount) || 0, 1e5)), i.note, n, s);   // WARMTH PAY：等你領取，24 小時沒領退回
       const I = Math.max(1, Math.min(Number(i.amount) || 0, 1e5)), C = Math.max(0, Math.min(I, Math.floor(a.wallet)));
       return C ? (e.db.tx(() => {
         e.db.run("UPDATE characters SET wallet = wallet - ? WHERE id = ?", C, t.id);
@@ -33603,9 +33852,434 @@ function mi(e) {
 function dr(e, A, t, i = {}) {
   return e.db.tx(() => {
     const n = mi(e), s = Math.max(0, Math.round((n + (Number.isFinite(A) ? A : 0)) * 10) / 10);
-    return e.db.setSetting("wallet_user", s), n1(e) && pDA(e, { delta: s - n, balance: s, kind: t, ref: i.ref, note: i.note }), s;
+    return e.db.setSetting("wallet_user", s), n1(e) && pDA(e, { delta: s - n, balance: s, kind: t, ref: i.ref, note: i.note }), ypLog(e, s - n, t, i), s;
   });
 }
+// ───────── WARMTH PAY｜餘溫錢包（2026-12）─────────
+// 沉浸式虛擬生活錢包：所有金額都是模擬資產，和虹幣（付費、免費）完全分開——不能買虹幣、語言包，也不能付 AI 費用。
+// 每個身分自己一個資料庫（yw-idn.js），所以錢包、交易、卡片自然跟著身分走。
+// 餘額沿用 wallet_user（dr() 是唯一的寫入點）；dr() 每次變動都記一筆 pay_tx，所以聊天、外賣、新霓市、商城的收支都會出現在帳單裡。
+// 角色有自己的帳戶（characters.wallet）與月收入（pay_char）；紅包、轉帳、副卡的錢都從角色帳戶出，不會憑空生成。
+const ywPay = {
+  CUR: { CNY: "¥", JPY: "¥", USD: "$", KRW: "₩", TWD: "NT$", HKD: "HK$", EUR: "€", GBP: "£" },
+  CATS: ["餐飲", "交通", "購物", "娛樂", "居家", "醫療", "學習", "人情", "旅行", "寵物", "收入", "其他"],
+  TYPES: { auth: "授權副卡", limit: "限額副卡", black: "黑金卡", shop: "購物專用卡", travel: "旅行卡", family: "家庭共享卡", gift: "禮品卡", cobrand: "聯名卡", memorial: "限定紀念卡" },
+  FACE: { auth: "aqua", limit: "minimal", black: "black", shop: "sakura", travel: "galaxy", family: "teddy", gift: "sakura", cobrand: "lunar", memorial: "galaxy" },
+  JOBS: [[/高中|國中|中學生|高校生/, "高中生", 1500], [/大學|研究生|學生|大學生/, "大學生", 3500], [/偶像|藝人|明星|歌手|演員|愛豆/, "偶像", 150000], [/企業家|總裁|CEO|董事|老闆|集團/i, "企業家", 500000], [/律師/, "律師", 50000], [/醫生|醫師|外科|內科/, "醫師", 35000], [/建築師/, "建築師", 28000], [/插畫|畫師|漫畫家|自由/, "自由工作者", 9000], [/無業|待業|退休/, "無業", 0], [/./, "上班族", 8000]],
+  PKT_MS: 864e5
+};
+function ypMonth(e, t) { const d = t ? new Date(t) : e.now(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
+function ypDay(e, t) { const d = t ? new Date(t) : e.now(); return `${ypMonth(e, d.getTime())}-${String(d.getDate()).padStart(2, "0")}`; }
+function ypR(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+function ypImg(v) { return typeof v == "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 4e5 ? v : ""; }
+function ypCat(c) { const s = String(c ?? "").trim().slice(0, 12); return s || "其他"; }
+function ypGuess(kind, note) {
+  const k = `${kind} ${note ?? ""}`;
+  return /redpacket|transfer|_ta_|gift|紅包|轉帳/.test(k) ? "人情" : /salary|wage|job|work|signin|income|薪|工資/.test(k) ? "收入" : /eat|food|order|meal|cafe|coffee|外賣|餐|咖啡/.test(k) ? "餐飲" : /pet|寵物/.test(k) ? "寵物" : /mall|shop|store|buy|商城|購物/.test(k) ? "購物" : /rent|house|home|mortgage|房/.test(k) ? "居家" : /taxi|bus|metro|車/.test(k) ? "交通" : /travel|trip|旅/.test(k) ? "旅行" : "其他";
+}
+function ypTitle(kind, delta, i) {
+  const n = i.note ? String(i.note) : "";
+  const M = { b9_transfer: `轉帳給${n || "TA"}`, b9_redpacket: `發紅包給${n || "TA"}`, b9_redpacket_return: `${n || "TA"}退回的紅包`, b9_redpacket_reply: `${n || "TA"}回的紅包`, b9_ta_redpacket: `收到${n || "TA"}的紅包`, b9_ta_transfer: `收到${n || "TA"}的轉帳`, b9_signin: "簽到獎勵", b9_mall: n ? `商城・${n}` : "商城消費", b9_pet_doctor: "寵物看診", pay_salary: "月度薪資入帳", pay_init: "初始資產", pay_save_in: "存入月光儲蓄", pay_save_out: "月光儲蓄轉出" };
+  return i.title ? String(i.title).slice(0, 40) : M[kind] || n.slice(0, 40) || (delta > 0 ? "收入" : "支出");
+}
+// dr() 呼叫：每次餘額變動記一筆帳（i.nolog 不記，例如刪掉手動記的帳）
+function ypLog(e, delta, kind, i) {
+  if (i.nolog || !delta) return;
+  try {
+    e.db.run("INSERT INTO pay_tx(id, at, amount, kind, title, cat, note, char_id, card_id, src, meta) VALUES(?,?,?,?,?,?,?,?,?,?,?)", Ze("ptx_"), e.now().getTime(), ypR(delta), String(kind).slice(0, 40), ypTitle(kind, delta, i), i.cat ? ypCat(i.cat) : ypGuess(kind, i.note), String(i.memo ?? "").slice(0, 200), i.char ?? null, i.card ?? null, i.src ?? "auto", "{}");
+  } catch (x) { console.error("[pay log]", x); }
+}
+function ypProfile(e) {
+  const p = e.db.getSetting("pay:profile", null);
+  if (p) return p;
+  const n = { holder: "", job: "上班族", currency: "CNY", bank: "WARMTH BANK", card4: String(1e3 + Math.floor(Math.random() * 9e3)), face: { preset: "minimal" }, income: { kind: "salary", amount: 8500, day: 1 }, setup: false, createdAt: e.now().getTime() };
+  e.db.setSetting("pay:profile", n), e.db.setSetting("pay:salary:last", ypMonth(e));
+  return n;
+}
+function ypFace(f) {
+  f = f && typeof f == "object" ? f : {};
+  const c = (v) => typeof v == "string" && /^#[0-9a-f]{3,8}$/i.test(v) ? v : void 0;
+  const img = typeof f.img == "string" && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(f.img) && f.img.length < 6e5 ? f.img : void 0;
+  const css = typeof f.css == "string" ? f.css.replace(/[<>{}]|@import|expression|javascript:|url\(\s*['"]?(?!data:image)/gi, "").slice(0, 600) : void 0;
+  return { preset: /^[a-z]{2,12}$/.test(f.preset ?? "") ? f.preset : "minimal", c1: c(f.c1), c2: c(f.c2), img, holo: !!f.holo, glass: !!f.glass, text: typeof f.text == "string" ? f.text.slice(0, 24) : void 0, sign: typeof f.sign == "string" ? f.sign.slice(0, 16) : void 0, css };
+}
+// 角色的經濟：職業 → 月收入；每過一個月入帳（扣掉生活開支，大約留三成）。第一次用時給一筆和收入相稱的存款。
+function ypJob(txt) { const s = String(txt ?? ""); for (const [r, n, v] of ywPay.JOBS) if (r.test(s)) return { job: n, income: v }; return { job: "上班族", income: 8e3 }; }
+function ypChar(e, id) {
+  const ch = zA(e.db, id);
+  if (!ch) return null;
+  let r = e.db.get("SELECT * FROM pay_char WHERE char_id = ?", id);
+  const m = ypMonth(e);
+  if (!r) {
+    const j = ypJob(ch.data?.occupation), card4 = String(1e3 + Math.floor(Math.random() * 9e3));
+    e.db.run("INSERT INTO pay_char(char_id, job, income, card4, month, extra, extra_month) VALUES(?,?,?,?,?,0,?)", id, j.job, j.income, card4, m, m);
+    Number(ch.wallet) <= 200 && e.db.run("UPDATE characters SET wallet = ? WHERE id = ?", Math.round(Math.max(3e3, j.income * 1.5)), id);
+    r = e.db.get("SELECT * FROM pay_char WHERE char_id = ?", id);
+  } else if (r.month !== m) {
+    const [y0, m0] = String(r.month).split("-").map(Number), [y1, m1] = m.split("-").map(Number), k = Math.max(0, Math.min(24, (y1 - y0) * 12 + (m1 - m0)));
+    k && e.db.run("UPDATE characters SET wallet = wallet + ? WHERE id = ?", Math.round(Number(r.income) * 0.3 * k), id);
+    e.db.run("UPDATE pay_char SET month = ? WHERE char_id = ?", m, id);
+  }
+  return { ...r, month: m, name: ch.name, avatar: ch.avatar, balance: Number(zA(e.db, id).wallet) };
+}
+function ypCardRow(e, r) {
+  const ch = zA(e.db, r.char_id), pk = r.period === "day" ? ypDay(e) : r.period === "month" ? ypMonth(e) : "once";
+  let used = Number(r.used);
+  if (r.period !== "once" && r.pkey !== pk) used = 0, e.db.run("UPDATE pay_cards SET used = 0, pkey = ? WHERE id = ?", pk, r.id);
+  return { id: r.id, charId: r.char_id, charName: ch?.name ?? "TA", charAvatar: ch?.avatar ?? null, type: r.type, typeName: ywPay.TYPES[r.type] ?? "授權副卡", name: r.name || `${ch?.name ?? "TA"}的${ywPay.TYPES[r.type] ?? "副卡"}`, limit: Number(r.lim), period: r.period, used: ypR(used), left: ypR(Math.max(0, Number(r.lim) - used)), status: r.status, card4: r.card4, face: st(r.face, {}), note: r.note, createdAt: Number(r.created_at), msgId: r.msg_id };
+}
+function ypCardMsg(e, id) {
+  const r = e.db.get("SELECT * FROM pay_cards WHERE id = ?", id);
+  if (!r || !r.msg_id) return;
+  const m = e.db.get("SELECT content, meta FROM messages WHERE id = ?", r.msg_id);
+  if (!m) return;
+  const meta = st(m.meta, {}), c = ypCardRow(e, r);
+  meta.action = { ...meta.action ?? {}, type: "card", cardId: id, status: c.status, limit: c.limit, left: c.left, typeName: c.typeName, name: c.name, card4: c.card4, period: c.period, face: c.face };
+  pa(e, r.msg_id, m.content, meta);
+}
+function ypSys(e, convId, text, meta = {}) { return Et(e, { conversationId: convId, sender: "system", kind: "system", content: text, meta: { payNote: true, ...meta } }); }
+// 角色發卡（wallet_issue_card 工具）：額度不能超過角色收入撐得起的範圍
+function ypIssue(e, ch, conv, o) {
+  const pc = ypChar(e, ch.id), type = ywPay.TYPES[o.type] ? o.type : "auth", cap = type === "gift" ? Math.max(0, pc.balance) : Math.max(3e3, Number(pc.income) * 3);
+  const def = { auth: 5e3, limit: 1e3, black: 5e4, gift: 520 }[type] ?? 3e3, lim = Math.min(cap, Math.max(1, Math.round(Number(o.limit) || def)));
+  if (!(lim >= 1)) return { error: "你的帳戶裡沒有錢可以放進禮品卡" };
+  if (e.db.get("SELECT COUNT(*) n FROM pay_cards WHERE char_id = ? AND status IN ('offer','active','paused')", ch.id).n >= 3) return { error: "你已經給過對方三張卡了，先撤銷一張" };
+  const id = Ze("card_"), now = e.now().getTime(), period = type === "gift" ? "once" : type === "limit" && o.period === "day" ? "day" : "month";
+  type === "gift" && e.db.run("UPDATE characters SET wallet = wallet - ? WHERE id = ?", lim, ch.id);
+  e.db.run("INSERT INTO pay_cards(id, char_id, type, name, lim, period, used, pkey, status, card4, face, note, created_at, updated_at) VALUES(?,?,?,?,?,?,0,?,?,?,?,?,?,?)", id, ch.id, type, String(o.name ?? "").slice(0, 24), lim, period, period === "day" ? ypDay(e) : period === "month" ? ypMonth(e) : "once", "offer", String(1e3 + Math.floor(Math.random() * 9e3)), JSON.stringify({ preset: ywPay.FACE[type] ?? "aqua" }), String(o.note ?? "").slice(0, 60), now, now);
+  const c = ypCardRow(e, e.db.get("SELECT * FROM pay_cards WHERE id = ?", id));
+  const msg = Et(e, { conversationId: conv.id, sender: ch.id, kind: "action", content: `［${c.typeName}］${c.name}`, meta: { action: { type: "card", cardId: id, status: "offer", limit: c.limit, left: c.left, typeName: c.typeName, name: c.name, card4: c.card4, period, face: c.face, note: c.note } } });
+  e.db.run("UPDATE pay_cards SET msg_id = ? WHERE id = ?", msg.id, id);
+  return { card: c };
+}
+// 角色發紅包／轉帳給你：先從角色帳戶扣（凍結），等你領取；24 小時沒領自動退回。
+function ypCharSend(e, conv, ch, kind, amount, note, turnId, variant) {
+  const pc = ypChar(e, ch.id), C = Math.max(0, Math.min(Math.round(Number(amount) || 0), 1e6, Math.floor(pc.balance)));
+  if (!C) return null;
+  const id = Ze("pkt_"), now = e.now().getTime(), nt = String(note ?? "").slice(0, 60);
+  e.db.run("UPDATE characters SET wallet = wallet - ? WHERE id = ?", C, ch.id);
+  const msg = Et(e, { conversationId: conv.id, sender: ch.id, kind: "action", content: `${kind === "redpacket" ? "紅包" : "轉帳"} ${C} 元${nt ? `｜${nt}` : ""}`, meta: { action: { type: kind, amount: C, note: nt, status: "pending", packetId: id, expiresAt: now + ywPay.PKT_MS } }, turnId, variant });
+  e.db.run("INSERT INTO pay_packets(id, char_id, kind, amount, note, status, msg_id, created_at, expires_at) VALUES(?,?,?,?,?,'pending',?,?,?)", id, ch.id, kind, C, nt, msg.id, now, now + ywPay.PKT_MS);
+  return msg;
+}
+function ypPktMsg(e, p, status) {
+  const m = p.msg_id && e.db.get("SELECT content, meta FROM messages WHERE id = ?", p.msg_id);
+  if (!m) return;
+  const meta = st(m.meta, {});
+  meta.action = { ...meta.action ?? {}, status };
+  pa(e, p.msg_id, m.content, meta);
+}
+function ypClaim(e, p) {
+  if (p.status !== "pending") return { error: p.status === "expired" ? "已經超過 24 小時，退回給對方了" : "已經領過了", status: p.status };
+  if (p.expires_at <= e.now().getTime()) return ypSweep(e), { error: "已經超過 24 小時，退回給對方了", status: "expired" };
+  const ch = zA(e.db, p.char_id), now = e.now().getTime(), conv = Rt(e, p.char_id);
+  e.db.run("UPDATE pay_packets SET status = 'claimed', done_at = ? WHERE id = ?", now, p.id);
+  dr(e, Number(p.amount), `b9_ta_${p.kind}`, { ref: p.id, note: ch?.name ?? "TA", char: p.char_id });
+  e.db.run("INSERT INTO wallet_tx(id, character_id, direction, kind, amount, note, created_at) VALUES(?,?,?,?,?,?,?)", Ze("tx_"), p.char_id, "from_char", p.kind, p.amount, p.note, now);
+  ypPktMsg(e, p, "received");
+  ypSys(e, conv.id, p.kind === "redpacket" ? `你領取了${ch?.name ?? "TA"}的紅包` : `你已收款 ${p.amount} 元`, { icon: p.kind === "redpacket" ? "rp" : "tf" });
+  return { ok: true, amount: Number(p.amount), balance: mi(e) };
+}
+// 定時（工作排程每一輪、打開錢包時）：過期的紅包／轉帳退回角色；每月薪資入帳；每個月結算角色收入
+function ypSweep(e) {
+  const now = e.now().getTime();
+  for (const p of e.db.all("SELECT * FROM pay_packets WHERE status = 'pending' AND expires_at <= ? LIMIT 20", now)) {
+    e.db.run("UPDATE pay_packets SET status = 'expired', done_at = ? WHERE id = ?", now, p.id);
+    e.db.run("UPDATE characters SET wallet = wallet + ? WHERE id = ?", p.amount, p.char_id);
+    ypPktMsg(e, p, "expired");
+    const ch = zA(e.db, p.char_id);
+    ch && ypSys(e, Rt(e, p.char_id).id, `${ch.name}的${p.kind === "redpacket" ? "紅包" : "轉帳"}超過 24 小時未領取，已退回`, { icon: p.kind === "redpacket" ? "rp" : "tf" });
+  }
+  ypGSweep(e), ypFixedSweep(e);
+  const pf = e.db.getSetting("pay:profile", null);
+  if (pf && pf.income && pf.income.kind === "salary" && Number(pf.income.amount) > 0) {
+    const m = ypMonth(e), last = e.db.getSetting("pay:salary:last", m), day = Math.min(28, Math.max(1, Number(pf.income.day) || 1));
+    last !== m && e.now().getDate() >= day && (e.db.setSetting("pay:salary:last", m), dr(e, Math.min(1e7, Number(pf.income.amount)), "pay_salary", { cat: "收入" }));
+  }
+}
+// 固定支出（房租、訂閱、薪水以外的固定收入）：每月到日子自動記一筆；剛新增時如果這個月的日子已經過了，從下個月開始，不補記。餘額不夠就跳過這個月並標記。
+function ypFixedList(e) { return (e.db.getSetting("pay:fixed", []) || []).filter((f) => f && f.id); }
+function ypFixedSweep(e) {
+  const fx = ypFixedList(e); if (!fx.length) return;
+  const m = ypMonth(e), today = e.now().getDate(); let dirty = false;
+  for (const f of fx) {
+    if (!f.on || f.last === m || today < f.day) continue;
+    f.last = m, dirty = true;
+    if (f.dir === "in") dr(e, f.amount, "pay_fixed", { title: f.title, cat: f.cat || "收入", memo: "固定收入", src: "auto" });
+    else if (f.amount <= mi(e)) dr(e, -f.amount, "pay_fixed", { title: f.title, cat: f.cat, memo: "固定支出", src: "auto" });
+    else f.skipped = m;
+  }
+  dirty && e.db.setSetting("pay:fixed", fx);
+}
+// 群組紅包：你從錢包發出去，群裡的角色過幾秒到幾分鐘陸續領；沒人領的部分 24 小時後退回。拼手氣（二倍均值法）、平均、指定成員三種。
+function ypSplit(mode, cents, n, rnd) {
+  const out = []; let R = cents;
+  for (let i = 0; i < n; i++) {
+    const left = n - i;
+    if (left === 1) { out.push(R); break; }
+    let a;
+    if (mode === "random") { const max = Math.max(1, Math.floor(R / left * 2) - 1); a = Math.min(1 + Math.floor(rnd() * max), R - (left - 1)); } else a = Math.floor(R / left);
+    out.push(a), R -= a;
+  }
+  return out;
+}
+function ypGEligible(e, conv) { return (conv.members ?? []).map((id) => zA(e.db, id)).filter((c) => c && ywRelOf(e, c).group); }
+function ypGMsg(e, g, mut) {
+  const m = g.msg_id && e.db.get("SELECT content, meta FROM messages WHERE id = ?", g.msg_id);
+  if (!m) return;
+  const meta = st(m.meta, {}); meta.action = mut({ ...meta.action ?? {} }), pa(e, g.msg_id, m.content, meta);
+}
+function ypGSweep(e) {
+  const now = e.now().getTime();
+  for (const g of e.db.all("SELECT * FROM pay_gpk WHERE status = 'open' LIMIT 20")) {
+    const sh = st(g.shares, []); let dirty = false;
+    for (const s of sh) {
+      if (s.at || !s.cid || s.claimAt > now) continue;
+      const ch = zA(e.db, s.cid);
+      if (!ch || !ywRelOf(e, ch).group) continue;
+      s.at = now, dirty = true, e.db.run("UPDATE characters SET wallet = wallet + ? WHERE id = ?", s.cents / 100, s.cid);
+      e.db.run("INSERT INTO wallet_tx(id, character_id, direction, kind, amount, note, created_at) VALUES(?,?,?,?,?,?,?)", Ze("tx_"), s.cid, "to_char", "redpacket", s.cents / 100, "群紅包", now);
+      ypSys(e, g.conv_id, `${ch.name}領取了你的紅包 ${ypR(s.cents / 100)} 元`, { icon: "rp" });
+      ypGMsg(e, g, (a) => ({ ...a, claimed: (a.claimed ?? 0) + 1, claims: [...a.claims ?? [], { cid: s.cid, name: ch.name, amount: ypR(s.cents / 100), at: now }] }));
+    }
+    const all = sh.length && sh.every((s) => s.at);
+    if (all || g.expires_at <= now) {
+      const left = sh.filter((s) => !s.at).reduce((n, s) => n + s.cents, 0);
+      e.db.run("UPDATE pay_gpk SET shares = ?, status = ? WHERE id = ?", JSON.stringify(sh), all ? "done" : "expired", g.id);
+      if (left > 0) dr(e, left / 100, "pay_gpacket_back", { ref: g.id, note: "群紅包退回", cat: "人情" });
+      ypGMsg(e, g, (a) => ({ ...a, status: all ? "done" : "expired", left: ypR(left / 100) }));
+      all ? g.mode === "random" && sh.length > 1 && (() => { const b = sh.reduce((x, y) => y.cents > x.cents ? y : x), ch = zA(e.db, b.cid); ch && ypSys(e, g.conv_id, `${ch.name}手氣最佳，搶到 ${ypR(b.cents / 100)} 元`, { icon: "rp" }); })() : ypSys(e, g.conv_id, `你的紅包有 ${sh.filter((s) => !s.at).length} 份沒人領，${ypR(left / 100)} 元已退回錢包`, { icon: "rp" });
+    } else dirty && e.db.run("UPDATE pay_gpk SET shares = ? WHERE id = ?", JSON.stringify(sh), g.id);
+  }
+}
+function ypGSend(e, o) {
+  const conv = Xn(e.db, String(o.convId ?? ""));
+  if (!conv || conv.type !== "group") return { error: "只能在群組裡發群紅包" };
+  const mode = ["random", "equal", "target"].includes(o.mode) ? o.mode : "random", el = ypGEligible(e, conv), total = ypR(o.total), cents = Math.round(total * 100);
+  if (!el.length) return { error: "群組裡沒有可以領紅包的成員（拉黑、限制群組的角色領不到）" };
+  let targets = [];
+  if (mode === "target") {
+    targets = (Array.isArray(o.targets) ? o.targets : []).map(String).filter((id) => el.some((c) => c.id === id)).slice(0, 20);
+    if (!targets.length) return { error: "先選一位要領紅包的成員" };
+  }
+  const n = mode === "target" ? targets.length : Math.max(1, Math.min(20, Math.round(Number(o.count) || el.length)));
+  if (!(total > 0) || total > 1e6) return { error: "金額要大於 0，最多 1,000,000" };
+  if (cents < n) return { error: `每個人至少 0.01 元，${n} 份最少要 ${ypR(n / 100)} 元` };
+  if (total > mi(e)) return { error: "錢包餘額不夠" };
+  const rnd = Math.random, parts = ypSplit(mode === "random" ? "random" : "equal", cents, n, rnd), now = e.now().getTime();
+  const pool = mode === "target" ? targets : el.map((c) => c.id).sort(() => rnd() - 0.5), id = Ze("gpk_");
+  const shares = parts.map((c, i) => ({ cents: c, cid: pool[i] ?? null, claimAt: now + 4e3 + Math.floor(rnd() * 6e4) + (rnd() < 0.15 ? Math.floor(rnd() * 12e5) : 0) }));
+  const note = String(o.note ?? "").trim().slice(0, 40) || "恭喜發財，大吉大利", cover = /^[a-z0-9_]{1,16}$/.test(String(o.cover ?? "")) ? String(o.cover) : "red";
+  dr(e, -total, "pay_gpacket", { ref: id, note: conv.title ?? "群組", cat: "人情" });
+  const msg = Et(e, { conversationId: conv.id, sender: "user", kind: "action", content: `群紅包 ${total} 元｜${note}`, meta: { action: { type: "gpacket", packetId: id, mode, total, count: n, note, cover, status: "open", claimed: 0, claims: [], targets: targets.map((t) => zA(e.db, t)?.name ?? "TA") } } });
+  e.db.run("INSERT INTO pay_gpk(id, conv_id, mode, total, cnt, note, cover, shares, status, msg_id, created_at, expires_at) VALUES(?,?,?,?,?,?,?,?,'open',?,?,?)", id, conv.id, mode, total, n, note, cover, JSON.stringify(shares), msg.id, now, now + ywPay.PKT_MS);
+  return { ok: true, id, count: n, balance: mi(e) };
+}
+// 週／月／年統計：每個時段的收入、支出、分類占比、最大筆；副卡消費另外算（不扣你自己的錢）
+function ypStats(e, range, anchor) {
+  const now = e.now(), b = /^\d{4}-\d{2}-\d{2}$/.test(anchor ?? "") ? new Date(anchor + "T00:00:00") : new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  range = ["week", "month", "year"].includes(range) ? range : "month";
+  const span = (d) => {
+    if (range === "year") return [new Date(d.getFullYear(), 0, 1), new Date(d.getFullYear() + 1, 0, 1), 12];
+    if (range === "month") { const t0 = new Date(d.getFullYear(), d.getMonth(), 1), t1 = new Date(d.getFullYear(), d.getMonth() + 1, 1); return [t0, t1, Math.round((t1 - t0) / 864e5)]; }
+    const t0 = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7); return [t0, new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + 7), 7];
+  };
+  const [t0, t1, n] = span(b), pb = range === "year" ? new Date(b.getFullYear() - 1, 0, 1) : range === "month" ? new Date(b.getFullYear(), b.getMonth() - 1, 1) : new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - 7), [p0, p1] = span(pb);
+  const sum = (a, z) => { let i = 0, o = 0; for (const r of e.db.all("SELECT amount FROM pay_tx WHERE at >= ? AND at < ? AND src != 'card' AND kind != 'pay_init'", a, z)) r.amount > 0 ? i += r.amount : o -= r.amount; return { income: ypR(i), expense: ypR(o) }; };
+  const income = Array(n).fill(0), expense = Array(n).fill(0), by = {}, big = []; let card = 0, inc = 0, out = 0;
+  for (const r of e.db.all("SELECT * FROM pay_tx WHERE at >= ? AND at < ? AND kind != 'pay_init' ORDER BY at", t0.getTime(), t1.getTime())) {
+    if (r.src === "card") { card -= r.amount; continue; }
+    const d = new Date(r.at), ix = range === "year" ? d.getMonth() : range === "month" ? d.getDate() - 1 : Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - t0) / 864e5);
+    if (ix < 0 || ix >= n) continue;
+    r.amount > 0 ? (income[ix] += r.amount, inc += r.amount) : (expense[ix] -= r.amount, out -= r.amount, by[r.cat] = (by[r.cat] ?? 0) - r.amount, big.push({ title: r.title, cat: r.cat, amount: ypR(-r.amount), at: Number(r.at) }));
+  }
+  const catList = Object.entries(by).sort((x, y) => y[1] - x[1]).map(([cat, v]) => ({ cat, amount: ypR(v), pct: out ? Math.round(v / out * 100) : 0 }));
+  const days = range === "year" ? Math.max(1, Math.min(365, Math.round((Math.min(now, t1) - t0) / 864e5))) : range === "month" ? Math.max(1, Math.min(n, Math.ceil((Math.min(now, t1) - t0) / 864e5))) : 7;
+  return { range, from: t0.getTime(), to: t1.getTime(), n, income: income.map(ypR), expense: expense.map(ypR), total: { income: ypR(inc), expense: ypR(out), net: ypR(inc - out) }, cardSpend: ypR(card), byCat: catList.slice(0, 8), top: big.sort((x, y) => y.amount - x.amount).slice(0, 5), prev: sum(p0.getTime(), p1.getTime()), avgDaily: ypR(out / days), prevFrom: p0.getTime() };
+}
+// 生活帳單：依你的月收入，在本機算出這個月常見的幾張帳單（房租、水電、網路、手機、訂閱…），變成「待確認」的記帳建議。一個月一次，不用 AI。
+function ypGenBills(e, force) {
+  const m = ypMonth(e); if (!force && e.db.getSetting("pay:gen:month", "") === m) return { error: "這個月已經產生過帳單了" };
+  const pf = ypProfile(e), inc = Math.max(8e3, Number(pf.income?.amount) || 3e4), rnd = eM(`${m}:bills:${inc}`), r = (a, b) => Math.round((a + (b - a) * rnd()) / 10) * 10;
+  const fixed = new Set(ypFixedList(e).map((f) => f.title)), now = e.now().getTime();
+  const list = [["房租", Math.round(inc * (0.18 + 0.1 * rnd()) / 100) * 100, "居家"], ["水費", r(150, 420), "居家"], ["電費", r(380, 1500), "居家"], ["網路費", r(499, 899), "居家"], ["手機費", r(299, 999), "居家"], ["影音訂閱", r(149, 390), "娛樂"], ["通勤", r(300, 1200), "交通"], ["日用品", r(300, 1500), "購物"]].filter((x) => !fixed.has(x[0]));
+  const pick = list.sort(() => rnd() - 0.5).slice(0, 4 + Math.floor(rnd() * 3));
+  for (const [title, amount, cat] of pick) e.db.run("INSERT INTO pay_drafts(id, at, amount, dir, cat, title, char_id, msg_id, status) VALUES(?,?,?,'out',?,?,NULL,NULL,'pending')", Ze("draft_"), now, amount, cat, `${m.slice(5)} 月${title}`);
+  return e.db.setSetting("pay:gen:month", m), { ok: true, n: pick.length };
+}
+// 模擬金融市場：虛構基金、教學示範數據；每日價格是固定種子的隨機漫步（同一天大家看到一樣的數字）。初始模擬資金免費，和錢包、虹幣都不相通。
+const ywPayF = [
+  { id: "neon", name: "新霓科技指數", kind: "虛構市場", base: 1280, vol: 0.022, drift: 4e-4, desc: "追蹤新霓市科技公司的虛構指數，漲跌大。" },
+  { id: "star", name: "星港文化基金", kind: "虛構基金", base: 3.62, vol: 0.013, drift: 3e-4, desc: "投資影視、音樂、遊戲的虛構主題基金。" },
+  { id: "warm", name: "餘溫綜合指數", kind: "教學組合", base: 100, vol: 0.007, drift: 2e-4, desc: "股債平衡的示範組合，波動小。" },
+  { id: "moon", name: "月光儲蓄計畫", kind: "模擬儲蓄", base: 1, vol: 0, drift: 0.025 / 365, desc: "年利率 2.5% 的模擬定存，只漲不跌。" }
+];
+function ypDayIdx(e) { return Math.floor((e.now().getTime() + 288e5) / 864e5) - 20454; }
+function ypPrices(f, n) {
+  const r = eM(`fund:${f.id}`), out = [];
+  let p = f.base;
+  for (let i = 0; i <= n; i++) { const z = (r() + r() + r() - 1.5) * 2; p = Math.max(f.base * 0.2, p * (1 + f.drift + f.vol * z)); out.push(p); }
+  return out;
+}
+function ypMarket(e) {
+  const mk = e.db.getSetting("pay:market", null) ?? { cash: 1e5, start: 1e5, hold: {}, cost: {}, createdAt: e.now().getTime() }, d = Math.max(30, ypDayIdx(e));
+  let total = mk.cash;
+  const funds = ywPayF.map((f) => {
+    const ps = ypPrices(f, d), price = ps[ps.length - 1], prev = ps[ps.length - 2], units = Number(mk.hold[f.id]) || 0, value = units * price;
+    total += value;
+    return { id: f.id, name: f.name, kind: f.kind, desc: f.desc, price: Math.round(price * 1e4) / 1e4, chg: Math.round((price / prev - 1) * 1e4) / 100, hist: ps.slice(-30).map((v) => Math.round(v * 1e4) / 1e4), units: Math.round(units * 1e4) / 1e4, value: ypR(value), cost: ypR(mk.cost[f.id] || 0) };
+  });
+  return { cash: ypR(mk.cash), start: mk.start, total: ypR(total), gain: ypR(total - mk.start), funds, tips: ["分散投資：不要把所有模擬資金放進同一檔。", "波動大的指數，短期可能大漲也可能大跌。", "定存利率低，但不會虧本金。", "這裡的數據全部是虛構的教學示範，不代表任何真實市場。"] };
+}
+function ypTrade(e, o) {
+  const mk = e.db.getSetting("pay:market", null) ?? { cash: 1e5, start: 1e5, hold: {}, cost: {}, createdAt: e.now().getTime() }, f = ywPayF.find((x) => x.id === o.fund);
+  if (!f) return { error: "沒有這檔基金" };
+  const ps = ypPrices(f, Math.max(30, ypDayIdx(e))), price = ps[ps.length - 1], amt = ypR(o.amount);
+  if (!(amt > 0)) return { error: "金額要大於 0" };
+  if (o.side === "buy") {
+    if (amt > mk.cash) return { error: "模擬資金不夠" };
+    mk.cash = ypR(mk.cash - amt), mk.hold[f.id] = (Number(mk.hold[f.id]) || 0) + amt / price, mk.cost[f.id] = ypR((mk.cost[f.id] || 0) + amt);
+  } else {
+    const units = Number(mk.hold[f.id]) || 0, have = units * price;
+    if (amt > have + 0.01) return { error: "持有的不夠賣" };
+    const part = Math.min(1, amt / have);
+    mk.hold[f.id] = units * (1 - part), mk.cost[f.id] = ypR((mk.cost[f.id] || 0) * (1 - part)), mk.cash = ypR(mk.cash + Math.min(amt, have));
+    mk.hold[f.id] < 1e-6 && (delete mk.hold[f.id], delete mk.cost[f.id]);
+  }
+  return e.db.setSetting("pay:market", mk), ypMarket(e);
+}
+function ypTxOut(e, r, names) {
+  const mt = st(r.meta, {});
+  return { id: r.id, at: Number(r.at), amount: Number(r.amount), kind: r.kind, title: r.title, cat: r.cat, note: r.note, src: r.src, charId: r.char_id, charName: r.char_id ? names(r.char_id) : null, cardId: r.card_id, ...mt.img ? { img: mt.img } : {}, ...mt.refunded ? { refunded: true } : {} };
+}
+function ypView(e) {
+  ypSweep(e);
+  const pf = ypProfile(e), m = ypMonth(e), names = (id) => zA(e.db, id)?.name ?? "TA";
+  const [y, mo] = m.split("-").map(Number), t0 = new Date(y, mo - 1, 1).getTime(), t1 = new Date(y, mo, 1).getTime();
+  const rows = e.db.all("SELECT amount, cat FROM pay_tx WHERE at >= ? AND at < ? AND src != 'card' AND kind != 'pay_init'", t0, t1);
+  let inc = 0, out = 0;
+  const by = {};
+  for (const r of rows) r.amount > 0 ? inc += r.amount : (out -= r.amount, by[r.cat] = ypR((by[r.cat] || 0) - r.amount));
+  const cardOut = e.db.get("SELECT COALESCE(SUM(amount),0) s FROM pay_tx WHERE at >= ? AND at < ? AND src = 'card'", t0, t1).s;
+  const chars = En(e.db).slice(0, 60).map((c) => { const p = ypChar(e, c.id); return p ? { id: c.id, name: c.name, avatar: c.avatar, job: p.job, income: Number(p.income), card4: p.card4 } : null; }).filter(Boolean);
+  return {
+    profile: { ...pf, symbol: ywPay.CUR[pf.currency] ?? "¥" }, balance: mi(e), separate: true,
+    month: { key: m, income: ypR(inc), expense: ypR(out), byCat: by, cardSpend: ypR(-cardOut) },
+    tx: e.db.all("SELECT * FROM pay_tx ORDER BY at DESC, rowid DESC LIMIT 80").map((r) => ypTxOut(e, r, names)),
+    cards: e.db.all("SELECT * FROM pay_cards WHERE status NOT IN ('returned','revoked') ORDER BY created_at DESC").map((r) => ypCardRow(e, r)),
+    drafts: e.db.all("SELECT * FROM pay_drafts WHERE status = 'pending' ORDER BY at DESC LIMIT 20").map((r) => ({ id: r.id, at: Number(r.at), amount: Number(r.amount), dir: r.dir, cat: r.cat, title: r.title, charId: r.char_id, charName: r.char_id ? names(r.char_id) : null })),
+    packets: e.db.all("SELECT * FROM pay_packets WHERE status = 'pending' ORDER BY created_at DESC").map((p) => ({ id: p.id, charId: p.char_id, charName: names(p.char_id), kind: p.kind, amount: Number(p.amount), note: p.note, expiresAt: Number(p.expires_at) })),
+    chars, cats: [...ywPay.CATS, ...(e.db.getSetting("pay:cats", []) || [])], types: ywPay.TYPES, fixed: ypFixedList(e), billsDone: e.db.getSetting("pay:gen:month", "") === m
+  };
+}
+function ypDraftMsg(e, d, status) {
+  const m = d.msg_id && e.db.get("SELECT content, meta FROM messages WHERE id = ?", d.msg_id);
+  if (!m) return;
+  const meta = st(m.meta, {});
+  meta.action = { ...meta.action ?? {}, status };
+  pa(e, d.msg_id, m.content, meta);
+}
+// AI 角色的錢包工具：只能動自己的帳戶與自己發的卡；你的帳戶只會收到「待你確認」的帳單建議與「待你領取」的紅包。
+function ypTools(e, A, t) {
+  if (t.type !== "direct" || ywRelOff(e, A, "dm")) return [];
+  const rich = ba(e, A.id, "redpacket");   // 給錢、發卡要等關係解鎖「發紅包和轉帳」；記帳建議、看自己的帳戶不用
+  const conv = t, mine = () => e.db.all("SELECT * FROM pay_cards WHERE char_id = ? AND status IN ('offer','active','paused') ORDER BY created_at DESC", A.id).map((r) => ypCardRow(e, r));
+  const money = (n) => `${Math.round(n).toLocaleString("en-US")} 元`;
+  const ALL = [
+    { name: "wallet_get_balance", description: "查你自己的虛擬銀行帳戶：餘額、職業、月收入、你給對方的副卡。要給錢、發卡之前先看看自己有多少錢。", schema: { type: "object", properties: {} }, run: async () => {
+      const p = ypChar(e, A.id), cs = mine();
+      return { content: `你的帳戶餘額 ${money(p.balance)}；職業 ${p.job}，月收入 ${money(p.income)}。` + (cs.length ? `你給對方的卡：${cs.map((c) => `${c.name}（${c.status === "offer" ? "對方還沒收下" : c.status === "paused" ? "已暫停" : "使用中"}，額度 ${money(c.limit)}，剩 ${money(c.left)}）`).join("；")}` : "你還沒給對方卡。"), chip: "看了自己的帳戶" };
+    } },
+    { name: "wallet_send_transfer", description: "真的轉帳給對方（從你自己的帳戶扣，對方要點收款；24 小時沒收會退回給你）。想給對方錢時一定要用這個工具，不要只在文字裡說「我轉給你了」。", schema: { type: "object", properties: { amount: { type: "number" }, note: { type: "string" } }, required: ["amount"] }, run: async (n) => {
+      const m = ypCharSend(e, conv, A, "transfer", n.amount, n.note);
+      return m ? { content: `已轉帳，等對方收款`, chip: "轉帳給你" } : { content: "你的帳戶餘額不夠", isError: true, chip: "轉帳沒成功：餘額不夠" };
+    } },
+    { name: "wallet_send_red_packet", description: "真的發紅包給對方（從你自己的帳戶扣，對方要點開領取；24 小時沒領會退回給你）。節日、生日、想哄對方時可以用；不要只在文字裡說發了紅包。", schema: { type: "object", properties: { amount: { type: "number" }, note: { type: "string", description: "祝福語" } }, required: ["amount"] }, run: async (n) => {
+      const m = ypCharSend(e, conv, A, "redpacket", n.amount, n.note);
+      return m ? { content: "已發紅包，等對方領取", chip: "發了紅包" } : { content: "你的帳戶餘額不夠", isError: true, chip: "紅包沒發成：餘額不夠" };
+    } },
+    { name: "wallet_issue_card", description: `把你的虛擬銀行副卡授權給對方，對方可以用你的錢在虛擬生活裡消費（對方可以收下或退還）。type：${Object.entries(ywPay.TYPES).map(([k, v]) => `${k}=${v}`).join("、")}；limit：每月額度（limit 卡可以用 period=day 改成每日；gift 禮品卡是一次性的固定金額，會先從你帳戶扣）。額度要和你的收入相稱。`, schema: { type: "object", properties: { type: { type: "string" }, limit: { type: "number" }, period: { type: "string" }, name: { type: "string", description: "卡片名稱，可以不填" }, note: { type: "string", description: "給對方的一句話" } } }, run: async (n) => {
+      const r = ypIssue(e, A, conv, n);
+      return r.error ? { content: r.error, isError: true, chip: "發卡沒成功" } : { content: `已把「${r.card.name}」（額度 ${money(r.card.limit)}）給對方，等對方收下`, chip: `給了你一張${r.card.typeName}` };
+    } },
+    { name: "wallet_revoke_card", description: "撤銷你給對方的副卡授權（吵架冷靜、不想再讓對方用時）。不指定就撤銷最新那張。", schema: { type: "object", properties: { card4: { type: "string", description: "卡號末四碼，可以不填" } } }, run: async (n) => {
+      const c = mine().find((x) => !n.card4 || x.card4 === String(n.card4));
+      if (!c) return { content: "你沒有給對方使用中的卡", isError: true };
+      e.db.run("UPDATE pay_cards SET status = 'revoked', updated_at = ? WHERE id = ?", e.now().getTime(), c.id), ypCardMsg(e, c.id);
+      return ypSys(e, conv.id, `${A.name}撤銷了「${c.name}」的授權`), { content: "已撤銷", chip: "撤銷了副卡" };
+    } },
+    { name: "wallet_set_card_limit", description: "調整你給對方的副卡：limit 新額度；paused=true 暫停、false 恢復。", schema: { type: "object", properties: { limit: { type: "number" }, paused: { type: "boolean" }, card4: { type: "string" } } }, run: async (n) => {
+      const c = mine().find((x) => x.type !== "gift" && (!n.card4 || x.card4 === String(n.card4)));
+      if (!c) return { content: "你沒有可以調整的卡", isError: true };
+      const p = ypChar(e, A.id), now = e.now().getTime(), out = [];
+      if (Number(n.limit) > 0) { const l = Math.min(Math.max(3e3, Number(p.income) * 3), Math.round(Number(n.limit))); e.db.run("UPDATE pay_cards SET lim = ?, updated_at = ? WHERE id = ?", l, now, c.id), out.push(`額度改成 ${money(l)}`); }
+      if (typeof n.paused == "boolean" && c.status !== "offer") e.db.run("UPDATE pay_cards SET status = ?, updated_at = ? WHERE id = ?", n.paused ? "paused" : "active", now, c.id), out.push(n.paused ? "暫停" : "恢復使用");
+      if (!out.length) return { content: "沒有要改的", isError: true };
+      return ypCardMsg(e, c.id), ypSys(e, conv.id, `${A.name}把「${c.name}」${out.join("、")}`), { content: "已調整：" + out.join("、"), chip: "調整了副卡" };
+    } },
+    { name: "wallet_get_transactions", description: "看對方用你的副卡買了什麼（只看得到你自己的卡）。", schema: { type: "object", properties: {} }, run: async () => {
+      const rows = e.db.all("SELECT * FROM pay_tx WHERE src = 'card' AND char_id = ? ORDER BY at DESC LIMIT 15", A.id);
+      return { content: rows.length ? rows.map((r) => `${new Date(r.at).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} ${r.title}（${r.cat}）${money(-r.amount)}`).join("\n") : "對方還沒用你的卡買過東西", chip: "看了副卡的消費紀錄" };
+    } },
+    { name: "wallet_add_expense", description: "記一筆你自己的生活花費（從你自己的帳戶扣），例如請客、買禮物、付房租。", schema: { type: "object", properties: { amount: { type: "number" }, title: { type: "string" } }, required: ["amount", "title"] }, run: async (n) => {
+      const p = ypChar(e, A.id), v = Math.round(Number(n.amount) || 0);
+      if (!(v > 0) || v > p.balance) return { content: "金額不對或餘額不夠", isError: true };
+      return e.db.run("UPDATE characters SET wallet = wallet - ? WHERE id = ?", v, A.id), { content: `已記下，帳戶剩 ${money(p.balance - v)}`, chip: `花了 ${v} 元：${String(n.title).slice(0, 12)}` };
+    } },
+    { name: "wallet_add_income", description: "記一筆你自己的額外收入（獎金、接案、兼職），會進你的帳戶。一個月的額外收入有上限，要符合你的職業。", schema: { type: "object", properties: { amount: { type: "number" }, title: { type: "string" } }, required: ["amount", "title"] }, run: async (n) => {
+      const p = ypChar(e, A.id), m = ypMonth(e), used = p.extra_month === m ? Number(p.extra) : 0, cap = Math.max(500, Number(p.income) * 0.5), v = Math.min(Math.round(Number(n.amount) || 0), Math.floor(cap - used));
+      if (!(v > 0)) return { content: "這個月的額外收入已經到上限了", isError: true };
+      return e.db.run("UPDATE characters SET wallet = wallet + ? WHERE id = ?", v, A.id), e.db.run("UPDATE pay_char SET extra = ?, extra_month = ? WHERE char_id = ?", used + v, m, A.id), { content: `已入帳 ${money(v)}`, chip: `收入 ${v} 元：${String(n.title).slice(0, 12)}` };
+    } },
+    { name: "wallet_suggest_bill", description: "對方在聊天裡提到花了錢或收了錢（例如「今天早餐 35 元」）時，幫對方產生一張待確認的記帳單（對方按確認才會記）。dir：out 支出、in 收入；cat：" + ywPay.CATS.join("、") + "。", schema: { type: "object", properties: { amount: { type: "number" }, title: { type: "string" }, cat: { type: "string" }, dir: { type: "string" } }, required: ["amount", "title"] }, run: async (n) => {
+      const v = ypR(n.amount);
+      if (!(v > 0) || v > 1e7) return { content: "金額不對", isError: true };
+      const id = Ze("draft_"), now = e.now().getTime(), dir = n.dir === "in" ? "in" : "out", cat = ypCat(n.cat || (dir === "in" ? "收入" : ypGuess("", n.title))), title = String(n.title).slice(0, 30);
+      const msg = Et(e, { conversationId: conv.id, sender: A.id, kind: "action", content: `［記帳建議］${title} ${v} 元`, meta: { action: { type: "bill", draftId: id, amount: v, dir, cat, title, status: "pending" } } });
+      e.db.run("INSERT INTO pay_drafts(id, at, amount, dir, cat, title, char_id, msg_id, status) VALUES(?,?,?,?,?,?,?,?,'pending')", id, now, v, dir, cat, title, A.id, msg.id);
+      return { content: "已產生記帳單，等對方確認", chip: "幫你記了一筆帳" };
+    } },
+    { name: "wallet_claim_packet", description: "對方剛發了紅包給你，你決定收下時用這個（比在文字最後加標記更確定）。只有對方的紅包還沒處理時才能用。", schema: { type: "object", properties: {} }, run: async () => {
+      const r = e.db.getSetting(Ef(A.id), null);
+      if (!r || r.reply) return { content: "現在沒有等你處理的紅包", isError: true };
+      return e.db.setSetting(Ef(A.id), { ...r, reply: { decision: "accept" } }), { content: "已收下紅包", chip: "收下了紅包" };
+    } },
+    { name: "wallet_return_packet", description: "對方剛發了紅包給你，你決定退回時用這個（太貴重、還沒那麼熟、或在吵架時）。只有對方的紅包還沒處理時才能用。", schema: { type: "object", properties: {} }, run: async () => {
+      const r = e.db.getSetting(Ef(A.id), null);
+      if (!r || r.reply) return { content: "現在沒有等你處理的紅包", isError: true };
+      return e.db.setSetting(Ef(A.id), { ...r, reply: { decision: "return" } }), { content: "已退回紅包", chip: "退回了紅包" };
+    } },
+    { name: "wallet_pay_order", description: "幫對方代付一筆帳（請客、買單、幫忙付外送）。從你自己的帳戶扣，金額不能超過你的餘額，也不能太誇張（單筆最多約你月收入的三分之一）。想請客時用這個，不要只在文字裡說「我付好了」。", schema: { type: "object", properties: { title: { type: "string", description: "買了什麼" }, amount: { type: "number" } }, required: ["title", "amount"] }, run: async (n) => {
+      const p = ypChar(e, A.id), v = Math.round(Number(n.amount) || 0), cap = Math.max(300, Math.round(Number(p.income) / 3)), title = String(n.title ?? "").trim().slice(0, 24) || "這筆帳";
+      if (!(v > 0)) return { content: "金額不對", isError: true };
+      if (v > p.balance) return { content: "你的帳戶餘額不夠", isError: true, chip: "代付沒成功：餘額不夠" };
+      if (v > cap) return { content: `單筆太多了，你的職業大約只能代付 ${money(cap)} 以內`, isError: true };
+      const now = e.now().getTime();
+      e.db.run("UPDATE characters SET wallet = wallet - ? WHERE id = ?", v, A.id), e.db.run("INSERT INTO wallet_tx(id, character_id, direction, kind, amount, note, created_at) VALUES(?,?,?,?,?,?,?)", Ze("tx_"), A.id, "spend", "order", v, title, now);
+      return ypSys(e, conv.id, `${A.name}幫你付了「${title}」${money(v)}`, { icon: "tf" }), { content: `已代付 ${money(v)}，帳戶剩 ${money(p.balance - v)}`, chip: `幫你付了 ${v} 元` };
+    } },
+    { name: "wallet_refund_order", description: "把對方最近用你的副卡付掉的一筆消費退回去（買錯了、你心軟了、道歉時）。錢會回到你的帳戶，副卡額度也恢復。title 可以不填（退最近一筆）。", schema: { type: "object", properties: { title: { type: "string", description: "消費的名稱，可以不填" } } }, run: async (n) => {
+      const q = String(n.title ?? "").trim(), rows = e.db.all("SELECT * FROM pay_tx WHERE src = 'card' AND char_id = ? AND amount < 0 AND at > ? ORDER BY at DESC LIMIT 20", A.id, e.now().getTime() - 6048e5);
+      const r = rows.find((x) => !st(x.meta, {}).refunded && (!q || x.title.includes(q)));
+      if (!r) return { content: "最近一週沒有可以退的副卡消費", isError: true };
+      const v = -Number(r.amount), now = e.now().getTime(), cd = r.card_id && e.db.get("SELECT * FROM pay_cards WHERE id = ?", r.card_id);
+      e.db.tx(() => {
+        cd && cd.type !== "gift" && e.db.run("UPDATE characters SET wallet = wallet + ? WHERE id = ?", v, A.id);
+        cd && e.db.run("UPDATE pay_cards SET used = MAX(0, used - ?), updated_at = ? WHERE id = ?", v, now, cd.id);
+        e.db.run("UPDATE pay_tx SET meta = ? WHERE id = ?", JSON.stringify({ ...st(r.meta, {}), refunded: true }), r.id);
+        e.db.run("INSERT INTO pay_tx(id, at, amount, kind, title, cat, note, char_id, card_id, src, meta) VALUES(?,?,?,?,?,?,?,?,?,'card','{}')", Ze("ptx_"), now, v, "pay_refund", `退款：${r.title}`.slice(0, 40), r.cat, `${A.name}退回`, A.id, r.card_id ?? null);
+      });
+      return ypSys(e, conv.id, `${A.name}退回了你用副卡付的「${r.title}」${money(v)}`, { icon: "tf" }), { content: `已退回 ${money(v)}`, chip: `退了你 ${v} 元` };
+    } },
+    { name: "wallet_get_budget", description: "看對方這個月的收支總額（只有總數，看不到明細）。", schema: { type: "object", properties: {} }, run: async () => {
+      const v = ypView(e);
+      return { content: `對方這個月收入 ${money(v.month.income)}、支出 ${money(v.month.expense)}，錢包餘額 ${money(v.balance)}。`, chip: "看了你這個月的收支" };
+    } }
+  ];
+  const FREE = ["wallet_get_balance", "wallet_suggest_bill", "wallet_add_expense", "wallet_add_income", "wallet_get_transactions", "wallet_revoke_card", "wallet_claim_packet", "wallet_return_packet", "wallet_refund_order"];
+  return rich ? ALL : ALL.filter((x) => FREE.includes(x.name));
+}
+
 function ywTouchCtx(v) {
   if (typeof v != "string") return "";
   let t = v.replace(/[\r\n\t]+/g, " ").trim();
@@ -33748,6 +34422,7 @@ function ywJoin(...a) {
 async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "") {
   const a = Xn(e.db, A);
   if (!a) throw new Error("找不到對話");
+  if (a.type === "direct" && zA(e.db, a.members[0])?.data.blocked) throw new Error("你已經把 TA 拉黑了，解除拉黑後才能傳訊息");
   const ywCk = ywCrisisKind(t), r = !!ywCk;
   r && e.db.setSetting(c1, e.now().getTime());
   ywSpaceAsk(t) && ywSpaceSet(e);
@@ -33759,6 +34434,19 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "") {
   }
   const B = zA(e.db, a.members[0]);
   if (!B) return C;
+  let ywUnb = "";
+  if (a.type === "direct" && B.data.blockedMe) {
+    // TA 把你拉黑了：時間到了（或你說了讓人擔心的話：安全優先，立刻解除）就解除；還沒到就拒收，TA 不回
+    const bm = B.data.blockedMe, now = e.now().getTime();
+    if (r || !(bm.until > now)) {
+      sc(e, B.id, { data: { blockedMe: void 0 } }), e.bus.publish({ type: "refresh", scope: "characters" });
+      r || (ywUnb = `你之前把對方拉黑了${bm.reason ? `（原因：${bm.reason}）` : ""}，現在已經解除；對方剛剛又傳了訊息來，態度由你自己決定，可以還有點情緒，但要好好說話。`);
+    } else {
+      const rj = pa(e, C.id, C.content, { ...C.meta, rejected: true });
+      return Et(e, { conversationId: A, sender: "system", kind: "system", content: ywVfLine(B), meta: { blockedNote: true, verify: true } }), rj;
+    }
+  }
+  if (a.type === "direct" && !ywRelOf(e, zA(e.db, B.id)).dm) return C;   // 暫停互動、刪除好友、限制私聊：你的訊息留在聊天裡，TA 不回
   if (Vi.onUserReplied(e, B.id), a.type === "direct") try {
     Vi.onUserText(e, B.id, n ? "" : t, { crisis: r });
   } catch (m) {
@@ -33773,6 +34461,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "") {
     }
   }
   const c = [];
+  ywUnb && c.push(ywUnb);
   let E = null;
   if (a.type === "direct") {
     const m = KfA(t, e.now(), e.data.tuning.reminders);
@@ -33846,7 +34535,7 @@ function ywPick(e, A, n, C, def) {
   return def.filter((x) => !mu.includes(x.id));
 }
 async function bQ(e, A, t, i = {}) {
-  const n = A.members.map((_) => zA(e.db, _)).filter((_) => !!_);
+  const n = A.members.map((_) => zA(e.db, _)).filter((_) => !!_ && ywRelOf(e, _).group);   // 拉黑、被拉黑、刪除好友、限制群組的角色不在群組裡發言
   if (!n.length) return [];
   const s = e.data.tuning.group, a = ot(e.db), r = A.settings && A.settings.myNick || a.nickname || a.name || "我", g = ta(e.db, A.id, i.historyBefore ?? null, Math.max(6, Math.min(120, Number(A.settings?.contextSize) || e.data.tuning.chat.historyMessages))), I = [...g].reverse().find((_) => _.sender === "user"), C = I?.content ?? "", B = !!I?.meta.crisis && !i.directorNote, ywGk = I?.meta?.crisisKind, c = ywPick(e, A, n, C, ONA(n.filter((_) => !(Array.isArray(A.settings?.muted) ? A.settings.muted : []).includes(_.id)).map((_) => ({ id: _.id, name: _.name, humor: _.data.personality.humor, candor: _.data.personality.candor, clingy: _.data.personality.clingy })), C, s.maxResponders, e.rand)), E = A.settings.chapterId ? e.data.story.chapters.find((_) => _.id === A.settings.chapterId) : null, d = TpA(s.personaBudgetChars, s.personaMaxChars, n.length), f = n.map((_) => OpA({ character: _, callUser: _.data.speech.callUser || r, rules: mr(e, _.id).filter((nA) => !nA.global).map((nA) => nA.content), relations: dc(e.db, _.id).filter((nA) => A.members.includes(nA.id)), distilledBudget: d, stageLines: QY(e, _), oocNotes: yS(e, _.id) })).join(`
 
@@ -35017,10 +35706,15 @@ class GxA {
     this.busy = true;
     let A = 0;
     try {
+      try { ypSweep(this.ctx); ywRelSweep(this.ctx); } catch (x) { console.error("[pay sweep]", x); }   // WARMTH PAY：過期紅包退回、薪資入帳
       const t = this.ctx.now().getTime(), i = this.ctx.db.all("SELECT * FROM jobs WHERE status = 'pending' AND run_at <= ? ORDER BY run_at LIMIT 8", t);
       for (const n of i) {
         if (n.character_id && I7(n.type) && yr(this.ctx.db, n.character_id)) {
           this.ctx.db.run("UPDATE jobs SET status = 'cancelled', last_error = 'npc' WHERE id = ?", n.id);
+          continue;
+        }
+        if (n.character_id && ywRelJobs.has(n.type) && ywRelOff(this.ctx, zA(this.ctx.db, n.character_id), "proactive")) {   // 拉黑、暫停、限制之後，排好還沒送的主動訊息、來電、提醒送出前再檢查一次，一律取消
+          this.ctx.db.run("UPDATE jobs SET status = 'cancelled', last_error = 'rel' WHERE id = ?", n.id);
           continue;
         }
         const s = xxA[n.type];
@@ -36109,7 +36803,7 @@ function hb(e, A) {
     const s = uu(e);
     t.push(`(author_type = 'user' OR author_id IN (${s.map(() => "?").join(",") || "''"}))`), i.push(...s);
   }
-  return A.category && (t.push("category = ?"), i.push(A.category)), A.clubId && (t.push("club_id = ?"), i.push(A.clubId)), A.author && (t.push("author_id = ?"), i.push(A.author)), A.tag && (t.push("content LIKE ?"), i.push(`%#${A.tag}%`)), A.q && (t.push("content LIKE ?"), i.push(`%${A.q.replace(/[%_]/g, "")}%`)), e.db.all(`SELECT * FROM posts WHERE ${t.join(" AND ")} ORDER BY created_at DESC LIMIT ?`, ...i, Math.min(A.limit ?? 30, 60)).map((s) => F1(e, s));
+  return A.category && (t.push("category = ?"), i.push(A.category)), A.clubId && (t.push("club_id = ?"), i.push(A.clubId)), A.author && (t.push("author_id = ?"), i.push(A.author)), A.tag && (t.push("content LIKE ?"), i.push(`%#${A.tag}%`)), A.q && (t.push("content LIKE ?"), i.push(`%${A.q.replace(/[%_]/g, "")}%`)), ywHidPosts(e, e.db.all(`SELECT * FROM posts WHERE ${t.join(" AND ")} ORDER BY created_at DESC LIMIT ?`, ...i, Math.min(A.limit ?? 30, 60))).map((s) => F1(e, s));
 }
 function lUA(e, A) {
   const t = String(A.content ?? "").trim(), i = Array.isArray(A.images) ? A.images : [];
@@ -37865,7 +38559,7 @@ function ywCplUserMsgs(e, cid) {
 }
 // 誰可以邀請、什麼時候：門檻（戀人以上）＋聊過至少 10 句或認識 3 天以上＋沒有進行中的邀請＋冷卻；全站一天最多一封新邀請
 function ywCplCanInvite(e, ch) {
-  if (!ywCplGate(e, ch, "invite").ok) return false;
+  if (!ywCplGate(e, ch, "invite").ok || ywRelOff(e, ch, "proactive")) return false;   // 拉黑、暫停、限制主動：不再邀請你
   const now = e.now().getTime(), sp = ywCplRow(e, ch.id);
   if (sp && sp.status === "active") return false;
   if (sp && sp.status === "closed" && now - Number(sp.updated_at) < 30 * ywCplDay) return false;
@@ -37893,7 +38587,7 @@ async function ywCplTick(e) {
     if (!ywCplCanInvite(e, ch)) continue;
     const id = Ze("cpi_");
     let mid = null;
-    if (!ch.data.proactiveOff) {
+    if (!ch.data.proactiveOff && !ywRelOff(e, ch, "proactive")) {
       const conv = Rt(e, ch.id);
       Et(e, { conversationId: conv.id, sender: ch.id, kind: "text", content: line });
       mid = Et(e, { conversationId: conv.id, sender: ch.id, kind: "action", content: "（邀請你一起建立情侶空間）", meta: { action: { type: "couple_invite", inviteId: id, st: "pending", line } } }).id;
@@ -38410,8 +39104,8 @@ function zUA(e) {
   }), i.get("/api/characters", (c) => c.json(En(A.db, { includeNpc: true }))), i.post("/api/messages/:id/subtitle", async (c) => {
     const E = await ywNL.retry(A, c.req.param("id"));
     return c.json(E, E.error ? 404 : 200);
-  }), i.get("/api/officials", (c) => c.json(wosLibList(A))), i.post("/api/officials/:id/add", (c) => {
-    const E = wosLibAdd(A, c.req.param("id"));
+  }), i.get("/api/officials", (c) => c.json(wosLibList(A))), i.post("/api/officials/:id/add", async (c) => {
+    const E = wosLibAdd(A, c.req.param("id"), await c.req.json().catch(() => null));
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
   }), i.post("/api/characters", async (c) => {
     const E = await c.req.json();
@@ -38440,8 +39134,156 @@ function zUA(e) {
       if (p) return c.json({ error: p }, 400);
     }
     E.data && I(E.data.frame) && delete E.data.frame, E.data && I(E.data.cover) && delete E.data.cover;
+    E.data && (delete E.data.blocked, delete E.data.blockedMe, delete E.data.rel);   // 拉黑只能走 /block（你）或 block_user 工具（TA）
     const f = sc(A, c.req.param("id"), E);
     return f ? c.json(f) : c.json({ error: "not found" }, 404);
+  }), i.post("/api/characters/:id/block", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
+    if (!d) return c.json({ error: "not found" }, 404);
+    // 解除拉黑的四種方式（os/Blocklist.html、聊天室）：restore 恢復原本關係／distance 保留距離（TA 不主動找你）／friend 重新成為朋友／fresh 全新開始（清掉聊天與這段聊天的記憶）。
+    // 拉黑期間沒收到的訊息不會補發。拉黑與解除都由使用者決定，不呼叫模型、不扣額度。
+    const was = !!(d.data && d.data.blocked), mode = ["restore", "distance", "friend", "fresh"].includes(E.mode) ? E.mode : "restore", patch = { blocked: E.on ? { at: A.now().getTime(), reason: typeof E.reason == "string" ? E.reason : void 0, reasonKey: E.reasonKey, hideFeed: E.hideFeed !== false, keepHistory: E.keepHistory !== false } : void 0 };
+    if (E.on && !was) { patch.rel = ywRelN({ ...d.data.rel ?? {}, pause: void 0 }) ?? null; E.keepHistory === false && ywWipeConv(A, Rt(A, d.id).id, { forget: false }); }   // 拉黑會蓋過暫停；沒勾「保留歷史聊天」就清掉聊天紀錄（TA 記得的事還在）
+    if (!E.on && was) { mode === "distance" && (patch.proactiveOff = true); mode === "friend" && (patch.proactiveOff = false); }
+    const f = sc(A, d.id, { data: patch });
+    if (!E.on && was) {
+      const cv = Rt(A, d.id);
+      mode === "fresh" && ywWipeConv(A, cv.id, { forget: true });
+      Et(A, { conversationId: cv.id, sender: "system", kind: "system", content: mode === "fresh" ? `你和${d.name}重新開始了。` : mode === "friend" ? `你和${d.name}重新成為朋友了。` : mode === "distance" ? `你已解除對${d.name}的拉黑，TA 不會主動來找你。` : `你已解除對${d.name}的拉黑。`, meta: { blockedNote: true } });
+    }
+    return A.bus.publish({ type: "refresh", scope: "characters" }), c.json(f);
+  }), i.post("/api/characters/:id/block-story", async (c) => {
+    // 「未讀的另一面」設定：story = off（完全封鎖，預設）／silent（靜默）／immersive（沉浸式）；fx = 病嬌特效強度 0–100（預設 80）。
+    // 只改這兩個欄位；真正的拉黑一直有效（TA 不能傳訊息、打電話、主動找你）。內容全部在本機用情緒引擎產生，不呼叫模型。
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
+    if (!d) return c.json({ error: "not found" }, 404);
+    if (!d.data.blocked) return c.json({ error: "還沒拉黑這個角色" }, 400);
+    const b = { ...d.data.blocked };
+    if ("story" in E) E.story === "silent" || E.story === "immersive" ? b.story = E.story : delete b.story;
+    if ("fx" in E) b.fx = E.fx;
+    const f = sc(A, d.id, { data: { blocked: ywBlkN(b) } });
+    return A.bus.publish({ type: "refresh", scope: "characters" }), c.json({ blocked: f.data.blocked ?? null });
+  }), i.post("/api/listen/say", async (c) => {
+    // 一起聽的房間：對方說話（mode=reply）或換歌時（mode=comment），用角色自己的模型、看著正在放的歌回一兩句。沒設定 AI 時回 { text: null }，頁面改用內建台詞。
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, String(E.characterId ?? ""));
+    if (!d) return c.json({ error: "not found" }, 404);
+    if (d.data.blocked) return c.json({ error: "你拉黑了 TA，房間裡 TA 不會說話" }, 403);
+    const L = A.llm.get({ characterId: d.id });
+    if (L.name === "mock") return c.json({ text: null, mock: true });
+    const so = E.song && typeof E.song == "object" ? E.song : {}, cut = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+    const title = cut(so.title, 80), artist = cut(so.artist, 60), lyric = cut(so.lyric, 80), pos = Math.max(0, Math.round(Number(so.pos) || 0)), dur = Math.max(0, Math.round(Number(so.dur) || 0));
+    const mode = E.mode === "comment" ? "comment" : "reply", text = cut(E.text, 300);
+    if (mode === "reply" && !text) return c.json({ error: "沒有內容" }, 400);
+    const hist = (Array.isArray(E.history) ? E.history : []).slice(-10).map((x) => `${x && x.k === "me" ? "對方" : x && x.k === "sys" ? "（系統）" : "你"}：${cut(x && x.t, 80)}`).join("\n");
+    const cv = Rt(A, d.id), recent = ta(A.db, cv.id, null, 8).filter((m) => m.kind === "text" && (m.sender === "user" || m.sender === d.id)).slice(-6).map((m) => `${m.sender === "user" ? "對方" : "你"}：${cut(m.content, 60)}`).join("\n");
+    const mm = (x) => `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
+    const sys = Zl({ character: d, user: ot(A.db), rules: mr(A, d.id).map((r) => r.content), relations: [], allowActions: false, scene: "chat", speechLine: oi(A), worldLine: Lg(A, d) }) + `
+現在你和對方在「一起聽」的房間裡，戴著同一副耳機在聽歌，邊聽邊用文字聊。照你平常的個性和語氣說話，像真的在一起聽：會對正在放的歌、歌詞、旋律有自己的感受。
+只輸出你要說的話，1～2 句、每句 30 字以內，不要旁白、動作描寫、引號或分析。不要每次都誇歌好聽。`;
+    const now = `正在放：《${title || "（還沒放歌）"}》${artist ? `－${artist}` : ""}${dur ? `，${mm(pos)}／${mm(dur)}` : ""}${lyric ? `，現在唱到：「${lyric}」` : ""}`;
+    const pr = `（導演提示）${now}
+${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房間裡剛剛的對話：\n${hist}\n` : ""}${mode === "reply" ? `對方剛在房間裡說：「${text}」。回對方。` : "剛換到這首歌。很自然地說一句你對這首歌或此刻的感覺（可以不講話的話，就說一句很短的）。"}`;
+    let out = "";
+    try {
+      out = String(await L.stream({ purpose: "chat", maxTokens: 220, fast: true, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "chat" } }, void 0, { onFinish: () => {} }) ?? "");
+    } catch (x) {
+      return c.json({ text: null, error: String(x && x.message || "").slice(0, 120) });
+    }
+    out = rf(out).replace(/^["「『]|["」』]$/g, "").split(/\n+/).map((x) => x.trim()).filter(Boolean).slice(0, 2).join("\n").slice(0, 120);
+    return c.json({ text: out || null });
+  }), i.post("/api/listen/now", async (c) => {
+    // 正在一起聽的歌（換歌、開始、結束時頁面會送）：聊天室的模型因此知道「你們正在一起聽什麼」
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, String(E.characterId ?? ""));
+    if (!d) return c.json({ error: "not found" }, 404);
+    const cv = Rt(A, d.id), so = E.song && typeof E.song == "object" && E.song.title ? E.song : null;
+    const prev = cv.settings?.listenNow, played = so ? [...(prev?.played ?? []).filter((x) => x !== String(so.title).slice(0, 80)), String(so.title).slice(0, 80)].slice(-12) : [];
+    ywConvSet(A, cv.id, { listenNow: so ? { title: String(so.title).slice(0, 80), artist: String(so.artist ?? "").slice(0, 60), at: A.now().getTime(), played } : null });
+    return c.json({ ok: true });
+  }), i.post("/api/listen/log", async (c) => {
+    // 一起聽結束：在聊天室留一行紀錄、寫進 TA 的記憶，接下來 12 小時聊天時 TA 會記得剛剛一起聽了什麼、聊了什麼
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, String(E.characterId ?? ""));
+    if (!d) return c.json({ error: "not found" }, 404);
+    const songs = (Array.isArray(E.songs) ? E.songs : []).map((x) => String(x ?? "").trim().slice(0, 80)).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 20);
+    const minutes = Math.max(0, Math.min(600, Math.round(Number(E.minutes) || 0)));
+    const chat = (Array.isArray(E.chat) ? E.chat : []).filter((x) => x && (x.k === "me" || x.k === "them") && typeof x.t == "string" && x.t.trim()).slice(-8).map((x) => ({ k: x.k, t: x.t.trim().slice(0, 80) }));
+    const cv = Rt(A, d.id);
+    if (!songs.length) return ywConvSet(A, cv.id, { listenNow: null }), c.json({ ok: true, skipped: true });
+    const now = A.now().getTime();
+    ywConvSet(A, cv.id, { listenNow: null, lastListen: { at: now, songs, minutes, chat } });
+    const list = songs.slice(0, 5).map((x) => `《${x}》`).join("、") + (songs.length > 5 ? ` 等 ${songs.length} 首` : "");
+    Et(A, { conversationId: cv.id, sender: "system", kind: "system", content: `🎧 你和${d.name}一起聽了${minutes ? ` ${minutes} 分鐘的` : ""}歌：${list}`, meta: { listenLog: true } });
+    try { $s(A, d.id, { kind: "event", content: `和對方在「一起聽」裡一起聽了${list}${minutes ? `（${minutes} 分鐘）` : ""}${chat.length ? `，聊到：${chat.slice(-3).map((x) => `${x.k === "me" ? "對方" : "我"}說「${x.t.slice(0, 30)}」`).join("，")}` : ""}`, source: "listen", importance: 3 }); } catch (x) { /* 記憶關著或寫不進去：聊天室的紀錄還在 */ }
+    return A.bus.publish({ type: "refresh", scope: "conversations" }), c.json({ ok: true });
+  }), i.post("/api/characters/:id/block-write", async (c) => {
+    // 「未讀的另一面」的「讓 TA 多寫一點」：使用者自己按、自己花一次 AI 額度，請角色的模型寫一則日記／沒寄出的草稿／動態。
+    // 只存在檔案頁（data.blocked.extra），TA 不會因此傳訊息、打電話或找使用者；完全封鎖模式不能用；每個角色每天最多 3 則。
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
+    if (!d) return c.json({ error: "not found" }, 404);
+    const b = d.data.blocked;
+    if (!b) return c.json({ error: "還沒拉黑這個角色" }, 400);
+    if (b.story !== "silent" && b.story !== "immersive") return c.json({ error: "完全封鎖模式不產生內容；先切到靜默或沉浸式" }, 400);
+    const kind = b.story === "silent" ? "diary" : ["diary", "draft", "post"].includes(E.kind) ? E.kind : "diary";
+    const now = A.now().getTime(), day = new Date(now); day.setHours(0, 0, 0, 0);
+    const extra = Array.isArray(b.extra) ? b.extra : [], today = extra.filter((x) => x.t >= day.getTime()).length, CAP = 3;
+    if (today >= CAP) return c.json({ error: `今天已經請 TA 多寫 ${CAP} 則了，明天再來`, left: 0 }, 429);
+    const L = A.llm.get({ characterId: d.id });
+    if (L.name === "mock") return c.json({ error: "還沒設定 AI：到「AI 設定」連一家服務，才能請 TA 多寫一點" }, 400);
+    const h = Math.max(1, Math.round((now - b.at) / 36e5)), dd = d.data, imm = b.story === "immersive";
+    const recent = extra.slice(-3).map((x) => `- ${x.text.slice(0, 60)}`).join("\n");
+    const label = { diary: "日記", draft: "一則寫好卻沒有寄出的訊息草稿（開頭寫「（草稿）」）", post: "一則發在自己動態上的短句（不提對方的名字）" }[kind];
+    const sys = `你是「${d.name}」。${dd.personaLine ?? ""}\n${String(dd.persona ?? "").slice(0, 700)}\n只用繁體中文。只輸出那段文字本身，不要標題、引號、說明或分析。`;
+    const pr = `（虛構的內心劇場，只有你自己知道）大約 ${h} 小時前，對方把你拉黑了${b.reason ? `（對方的原因：${b.reason}）` : ""}。你現在聯絡不到對方，也不會去找對方。\n請照你原本的個性、語氣和口頭禪，寫${label}，${kind === "post" ? "10～40" : "40～140"} 字。\n可以有想念、後悔、逞強、反省、自言自語${imm ? "、比較強烈的執著；病嬌個性可以用 ~~要劃掉的字~~ 或 {{重疊的字}} 表現情緒" : ""}。\n不要威脅、不要跟蹤或找上門、不要傷害自己或別人、不要情緒勒索、不要露骨的性內容。${recent ? `\n不要重複最近寫過的：\n${recent}` : ""}`;
+    let out = "";
+    try {
+      out = String(await L.stream({ purpose: "task", maxTokens: 400, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "persona", topic: "未讀的另一面" } }, void 0, { onFinish: () => {} }) ?? "");
+    } catch (x) {
+      return c.json({ error: "TA 這次沒寫成：" + String(x && x.message || "").slice(0, 120) }, 502);
+    }
+    out = rf(out).replace(/^["「『]|["」』]$/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 400);
+    if (!out || /^\s*[\[{]/.test(out)) return c.json({ error: "TA 這次沒寫出東西，再試一次" }, 502);
+    if (ywCrisisKind(out)) return c.json({ error: "這次寫出來的內容不適合放進檔案，已經丟掉了；再試一次" }, 422);
+    if (kind === "draft" && !/^（草稿）/.test(out)) out = "（草稿）" + out;
+    const it = { id: "x" + now.toString(36), t: now, kind, text: out };
+    const f = sc(A, d.id, { data: { blocked: ywBlkN({ ...b, extra: [...extra, it] }) } });
+    return A.bus.publish({ type: "refresh", scope: "characters" }), c.json({ item: it, left: Math.max(0, CAP - today - 1), blocked: f.data.blocked ?? null });
+  }), i.get("/api/characters/:id/rel", (c) => {
+    const d = zA(A.db, c.req.param("id"));
+    return d ? c.json({ rel: d.data.rel ?? {}, state: ywRelOf(A, d), blocked: d.data.blocked ?? null }) : c.json({ error: "not found" }, 404);
+  }), i.post("/api/characters/:id/rel", async (c) => {
+    // 關係管理：訊息免打擾 mute、暫停互動 pause（{ duration: 1h|6h|24h|3d|7d|30d|manual, autoResume }）、resume、限制互動 restrict { dm, voice, group, proactive }、
+    // 隱藏角色 hidden、取消關注 unfollow、刪除好友 unfriend。免費、不限次數、不用 AI；角色不能改這份設定。
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
+    if (!d) return c.json({ error: "not found" }, 404);
+    const r = { ...d.data.rel ?? {} }, now = A.now().getTime(), notes = [];
+    for (const k of ["mute", "hidden", "unfollow"]) typeof E[k] == "boolean" && (E[k] ? r[k] = true : delete r[k]);
+    if (typeof E.unfriend == "boolean") {
+      E.unfriend ? (r.unfriend = true, notes.push(`你把${d.name}刪除好友了，TA 不會再來找你；想恢復的話到「關係管理」重新加回來。`)) : (delete r.unfriend, notes.push(`你把${d.name}重新加回好友了。`));
+    }
+    if (E.resume === true && r.pause) delete r.pause, notes.push(`你恢復了和${d.name}的互動。`);
+    if (E.pause) {
+      const dur = ywRelPause[E.pause.duration];
+      if (!dur && E.pause.duration !== "manual") return c.json({ error: "暫停時間不對" }, 400);
+      r.pause = { at: now, autoResume: E.pause.autoResume !== false, ...dur ? { until: now + dur } : {} };
+      notes.push(`你暫停了和${d.name}的互動${dur ? `（${{ "1h": "1 小時", "6h": "6 小時", "24h": "24 小時", "3d": "3 天", "7d": "7 天", "30d": "30 天" }[E.pause.duration]}）` : "（直到你恢復）"}，這段時間 TA 不會主動來找你，也不會回覆。`);
+    }
+    if (E.restrict && typeof E.restrict == "object") {
+      const q = { ...r.restrict ?? {} };
+      for (const k of ["dm", "voice", "group", "proactive"]) typeof E.restrict[k] == "boolean" && (E.restrict[k] ? delete q[k] : q[k] = false);
+      Object.keys(q).length ? r.restrict = q : delete r.restrict;
+    }
+    const f = sc(A, d.id, { data: { rel: ywRelN(r) ?? null } });
+    for (const t of notes) ywSys(A, d, t);
+    return A.bus.publish({ type: "refresh", scope: "characters" }), c.json({ rel: f.data.rel ?? {}, state: ywRelOf(A, f) });
+  }), i.post("/api/characters/:id/reset", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
+    if (!d) return c.json({ error: "not found" }, 404);
+    const r = ywRelReset(A, d, E);
+    return A.bus.publish({ type: "refresh", scope: "characters" }), c.json(r);
+  }), i.post("/api/characters/:id/verify", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
+    if (!d) return c.json({ error: "not found" }, 404);
+    const r = await ywVerify(A, d, E.text);
+    return r.wait ? c.json(r, 429) : c.json(r);
   }), i.delete("/api/characters/:id", (c) => (CMA(A, c.req.param("id")), globalThis.YWVecMem?.clear?.(c.req.param("id")), c.json({ ok: true }))), i.get("/api/characters/:id/home", async (c) => {
     const E = c.req.param("id"), d = zA(A.db, E);
     if (!d) return c.json({ error: "not found" }, 404);
@@ -38581,6 +39423,10 @@ function zUA(e) {
   }), i.post("/api/conversations/:id/messages", async (c) => {
     const E = await c.req.json(), d = E.image && /^\/uploads\/[\w.-]+$/.test(E.image) ? E.image : void 0;
     if (!E.text?.trim() && !d) return c.json({ error: "空訊息" }, 400);
+    {
+      const ywCv = Xn(A.db, c.req.param("id"));
+      if (ywCv?.type === "direct" && zA(A.db, ywCv.members[0])?.data.blocked) return c.json({ error: "你已經把 TA 拉黑了，解除拉黑後才能傳訊息" }, 403);
+    }
     const f = typeof E.quoteId == "string" && /^m_[\w-]+$/.test(E.quoteId) ? E.quoteId : void 0;
     return c.json(await nnA(A, c.req.param("id"), (E.text ?? "").trim(), E.kind ?? "text", d, f, d && typeof E.ocr == "string" ? E.ocr.trim() : "", ywTouchCtx(E.touch)));
   }), i.post("/api/conversations/:id/clear", async (c) => c.json({ summarized: await jx(A, c.req.param("id")) })), i.post("/api/conversations/:id/wipe", async (c) => c.json(ywWipeConv(A, c.req.param("id"), await c.req.json().catch(() => null)))), i.post("/api/conversations/:id/read", (c) => (A.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", A.now().getTime(), c.req.param("id")), c.json({ ok: true }))), i.post("/api/conversations/:id/action", async (c) => {
@@ -38612,6 +39458,7 @@ function zUA(e) {
   }), i.get("/api/music/search", async (c) => c.json(await stA(A, c.req.query("q") ?? "", 8))), i.delete("/api/messages/:id", (c) => (pY(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/calls", async (c) => {
     const E = await c.req.json().catch(() => ({ characterId: "" }));
     if (!E?.characterId || !zA(A.db, E.characterId)) return c.json({ error: "not found" }, 404);
+    { const rs = ywRelOf(A, zA(A.db, E.characterId)); if (!rs.voice) return c.json({ error: rs.blocked ? "你已經把 TA 拉黑了" : rs.blockedMe ? "對方現在不想接你的電話" : rs.paused ? "你們現在暫停互動中" : rs.unfriend ? "你們已經不是好友了" : "你限制了 TA 的通話" }, 403); }
     const f = await pAA(A, E.characterId);
     return f ? c.json(f) : c.json({ error: "not found" }, 404);
   }), i.get("/api/calls/:id", (c) => {
@@ -38756,6 +39603,126 @@ function zUA(e) {
   }), i.get("/api/life/wallet", (c) => c.json(Pw(A))), i.get("/api/wallet/paid", (c) => c.json(Zf(A))), i.get("/api/wallet/paid/check", (c) => {
     const E = c.req.query("amountJiao");
     return c.json(teA(A, c.req.query("use") ?? "", E === void 0 ? void 0 : Number(E)));
+  }), i.get("/api/pay", (c) => c.json(ypView(A))), i.get("/api/pay/tx", (c) => {
+    // 記帳的月份檢視：這個月每一筆（含副卡消費），最多 1,000 筆
+    const m = /^\d{4}-\d{2}$/.test(c.req.query("month") ?? "") ? c.req.query("month") : ypMonth(A), [y, mo] = m.split("-").map(Number), names = (id) => zA(A.db, id)?.name ?? "TA";
+    return c.json({ month: m, tx: A.db.all("SELECT * FROM pay_tx WHERE at >= ? AND at < ? ORDER BY at DESC, rowid DESC LIMIT 1000", new Date(y, mo - 1, 1).getTime(), new Date(y, mo, 1).getTime()).map((r) => ypTxOut(A, r, names)) });
+  }), i.put("/api/pay/profile", async (c) => {
+    // WARMTH PAY 身分錢包設定：持有人、職業、收入、幣別、銀行、卡面；初始資產只能在第一次設定時改
+    const E = await c.req.json().catch(() => null) ?? {}, pf = ypProfile(A), nx = { ...pf };
+    typeof E.holder == "string" && (nx.holder = E.holder.trim().slice(0, 24));
+    typeof E.job == "string" && (nx.job = E.job.trim().slice(0, 16));
+    ywPay.CUR[E.currency] && (nx.currency = E.currency);
+    typeof E.bank == "string" && E.bank.trim() && (nx.bank = E.bank.trim().slice(0, 24));
+    E.face && (nx.face = ypFace(E.face));
+    E.income && typeof E.income == "object" && (nx.income = { kind: ["salary", "irregular", "none"].includes(E.income.kind) ? E.income.kind : "salary", amount: Math.max(0, Math.min(1e7, Math.round(Number(E.income.amount) || 0))), day: Math.max(1, Math.min(28, Math.round(Number(E.income.day) || 1))) });
+    if (!pf.setup && Number.isFinite(Number(E.initBalance)) && Number(E.initBalance) >= 0) { const v = Math.min(1e8, ypR(E.initBalance)), d = v - mi(A); d && dr(A, d, "pay_init", { cat: "收入" }); }
+    E.setup && (nx.setup = true);
+    return A.db.setSetting("pay:profile", nx), c.json(ypView(A));
+  }), i.post("/api/pay/tx", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, v = ypR(E.amount), out = E.dir !== "in";
+    if (!(v > 0) || v > 1e8) return c.json({ error: "金額要大於 0" }, 400);
+    if (out && v > mi(A)) return c.json({ error: "錢包餘額不夠" }, 400);
+    const img = ypImg(E.img);
+    if (E.img && !img) return c.json({ error: "圖片太大或格式不對（只收 300KB 以內的圖片）" }, 400);
+    dr(A, out ? -v : v, "pay_manual", { title: String(E.title ?? "").trim() || (out ? "支出" : "收入"), cat: E.cat, memo: E.note, src: "manual" });
+    if (img) { const row = A.db.get("SELECT id FROM pay_tx ORDER BY rowid DESC LIMIT 1"); row && A.db.run("UPDATE pay_tx SET meta = ? WHERE id = ?", JSON.stringify({ img }), row.id); }
+    return c.json(ypView(A));
+  }), i.put("/api/pay/tx/:id", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, r = A.db.get("SELECT * FROM pay_tx WHERE id = ?", c.req.param("id"));
+    if (!r) return c.json({ error: "找不到這筆帳" }, 404);
+    const mt = st(r.meta, {});
+    if ("img" in E) { const im = ypImg(E.img); if (E.img && !im) return c.json({ error: "圖片太大或格式不對（只收 300KB 以內的圖片）" }, 400); im ? mt.img = im : delete mt.img; }
+    return A.db.run("UPDATE pay_tx SET title = ?, cat = ?, note = ?, meta = ? WHERE id = ?", String(E.title ?? r.title).slice(0, 40), ypCat(E.cat ?? r.cat), String(E.note ?? r.note).slice(0, 200), JSON.stringify(mt), r.id), c.json(ypView(A));
+  }), i.delete("/api/pay/tx/:id", (c) => {
+    const r = A.db.get("SELECT * FROM pay_tx WHERE id = ?", c.req.param("id"));
+    if (!r) return c.json({ error: "找不到這筆帳" }, 404);
+    if (r.src !== "manual") return c.json({ error: "只有自己記的帳可以刪；聊天、紅包、副卡的紀錄會保留" }, 400);
+    if (r.amount > 0 && mi(A) < r.amount) return c.json({ error: "餘額不夠，刪掉這筆收入會變成負數" }, 400);
+    return dr(A, -r.amount, "pay_undo", { nolog: true }), A.db.run("DELETE FROM pay_tx WHERE id = ?", r.id), c.json(ypView(A));
+  }), i.get("/api/pay/stats", (c) => c.json(ypStats(A, c.req.query("range"), c.req.query("at")))), i.post("/api/pay/fixed", async (c) => {
+    // 固定支出／固定收入：每月到日子自動記一筆
+    const E = await c.req.json().catch(() => null) ?? {}, l = ypFixedList(A), v = ypR(E.amount), title = String(E.title ?? "").trim().slice(0, 20);
+    if (!title || !(v > 0) || v > 1e8) return c.json({ error: "名稱和金額都要填（金額大於 0）" }, 400);
+    const day = Math.max(1, Math.min(28, Math.round(Number(E.day) || 1))), old = E.id ? l.find((f) => f.id === E.id) : null;
+    if (!old && l.length >= 20) return c.json({ error: "最多 20 筆固定收支" }, 400);
+    const f = { id: old?.id ?? Ze("fx_"), title, amount: v, cat: ypCat(E.cat ?? (E.dir === "in" ? "收入" : ypGuess("", title))), day, dir: E.dir === "in" ? "in" : "out", on: E.on !== false, last: old && old.day === day ? old.last : A.now().getDate() >= day ? ypMonth(A) : "" };
+    return A.db.setSetting("pay:fixed", old ? l.map((x) => x.id === old.id ? f : x) : [...l, f]), c.json(ypView(A));
+  }), i.delete("/api/pay/fixed/:id", (c) => (A.db.setSetting("pay:fixed", ypFixedList(A).filter((f) => f.id !== c.req.param("id"))), c.json(ypView(A)))), i.post("/api/pay/gen-bills", async (c) => {
+    const r = ypGenBills(A, false);
+    return r.error ? c.json(r, 409) : c.json({ ...r, ...ypView(A) });
+  }), i.post("/api/pay/group-packet", async (c) => {
+    const r = ypGSend(A, await c.req.json().catch(() => null) ?? {});
+    return r.error ? c.json(r, 400) : (A.bus.publish({ type: "refresh", scope: "wallet" }), c.json(r));
+  }), i.get("/api/pay/group-packet/:id", (c) => {
+    const g = A.db.get("SELECT * FROM pay_gpk WHERE id = ?", c.req.param("id"));
+    return g ? c.json({ id: g.id, mode: g.mode, total: Number(g.total), count: g.cnt, status: g.status, note: g.note, shares: st(g.shares, []).map((s) => ({ name: s.cid ? zA(A.db, s.cid)?.name ?? "TA" : "（沒人領）", amount: ypR(s.cents / 100), done: !!s.at })), expiresAt: Number(g.expires_at) }) : c.json({ error: "找不到這個紅包" }, 404);
+  }), i.post("/api/pay/cats", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, n = ypCat(E.name), l = A.db.getSetting("pay:cats", []) || [];
+    return !ywPay.CATS.includes(n) && !l.includes(n) && l.length < 12 && A.db.setSetting("pay:cats", [...l, n]), c.json(ypView(A));
+  }), i.post("/api/pay/spend", async (c) => {
+    // 虛擬生活消費：用自己的錢包，或用角色授權的副卡（從角色帳戶扣、計入副卡額度）
+    const E = await c.req.json().catch(() => null) ?? {}, v = ypR(E.amount), title = String(E.title ?? "").trim().slice(0, 30) || "消費", cat = ypCat(E.cat);
+    if (!(v > 0) || v > 1e8) return c.json({ error: "金額要大於 0" }, 400);
+    if (!E.cardId) {
+      if (v > mi(A)) return c.json({ error: "錢包餘額不夠" }, 400);
+      return dr(A, -v, "pay_spend", { title, cat, src: "manual" }), c.json(ypView(A));
+    }
+    const r = A.db.get("SELECT * FROM pay_cards WHERE id = ?", E.cardId);
+    if (!r) return c.json({ error: "找不到這張卡" }, 404);
+    const cd = ypCardRow(A, r);
+    if (cd.status !== "active") return c.json({ error: cd.status === "paused" ? `${cd.charName}暫停了這張卡` : cd.status === "offer" ? "先把卡收進卡包" : "這張卡不能用了" }, 400);
+    if (r.type === "shop" && cat !== "購物") return c.json({ error: "購物專用卡只能用在購物" }, 400);
+    if (r.type === "travel" && !["旅行", "交通"].includes(cat)) return c.json({ error: "旅行卡只能用在旅行和交通" }, 400);
+    if (v > cd.left) return c.json({ error: `超過這張卡的${cd.period === "day" ? "今日" : cd.period === "once" ? "" : "本月"}可用額度（剩 ${cd.left}）` }, 400);
+    const pc = ypChar(A, r.char_id);
+    if (r.type !== "gift" && v > pc.balance) return c.json({ error: `${cd.charName}的帳戶餘額不夠` }, 400);
+    const now = A.now().getTime();
+    A.db.tx(() => {
+      r.type !== "gift" && A.db.run("UPDATE characters SET wallet = wallet - ? WHERE id = ?", v, r.char_id);
+      A.db.run("UPDATE pay_cards SET used = used + ?, updated_at = ? WHERE id = ?", v, now, r.id);
+      A.db.run("INSERT INTO pay_tx(id, at, amount, kind, title, cat, note, char_id, card_id, src, meta) VALUES(?,?,?,?,?,?,?,?,?,'card','{}')", Ze("ptx_"), now, -v, "pay_card", title, cat, `${cd.name}支付`, r.char_id, r.id);
+      A.db.run("INSERT INTO wallet_tx(id, character_id, direction, kind, amount, note, created_at) VALUES(?,?,?,?,?,?,?)", Ze("tx_"), r.char_id, "spend", "card", Math.round(v), title, now);
+    });
+    return ypCardMsg(A, r.id), c.json(ypView(A));
+  }), i.post("/api/pay/cards/:id/:act", async (c) => {
+    // 你這邊：收下（offer→active）、退還或解除授權（→returned）。暫停、額度只有發卡的角色能改。
+    const r = A.db.get("SELECT * FROM pay_cards WHERE id = ?", c.req.param("id")), act = c.req.param("act");
+    if (!r) return c.json({ error: "找不到這張卡" }, 404);
+    const ch = zA(A.db, r.char_id), now = A.now().getTime(), conv = Rt(A, r.char_id), nm = ch?.name ?? "TA";
+    if (act === "accept") {
+      if (r.status !== "offer") return c.json({ error: "這張卡已經處理過了" }, 400);
+      A.db.run("UPDATE pay_cards SET status = 'active', updated_at = ? WHERE id = ?", now, r.id), ypSys(A, conv.id, `你收下了${nm}的「${ypCardRow(A, r).name}」`);
+    } else if (act === "return") {
+      if (!["offer", "active", "paused"].includes(r.status)) return c.json({ error: "這張卡已經不能用了" }, 400);
+      A.db.run("UPDATE pay_cards SET status = 'returned', updated_at = ? WHERE id = ?", now, r.id);
+      r.type === "gift" && A.db.run("UPDATE characters SET wallet = wallet + ? WHERE id = ?", Math.max(0, Number(r.lim) - Number(r.used)), r.char_id);
+      ypSys(A, conv.id, r.status === "offer" ? `你退還了${nm}的卡片` : `你解除了「${ypCardRow(A, r).name}」的授權`);
+    } else return c.json({ error: "不支援的操作" }, 400);
+    return ypCardMsg(A, r.id), A.bus.publish({ type: "refresh", scope: "characters" }), c.json(ypView(A));
+  }), i.post("/api/pay/packets/claim", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, p = E.id ? A.db.get("SELECT * FROM pay_packets WHERE id = ?", E.id) : A.db.get("SELECT * FROM pay_packets WHERE msg_id = ?", E.messageId ?? "");
+    if (!p) return c.json({ error: "找不到這個紅包", legacy: true }, 404);
+    const r = ypClaim(A, p);
+    return r.error ? c.json(r, 409) : c.json(r);
+  }), i.post("/api/pay/drafts/:id/:act", async (c) => {
+    const d = A.db.get("SELECT * FROM pay_drafts WHERE id = ?", c.req.param("id")), ok = c.req.param("act") === "ok";
+    if (!d || d.status !== "pending") return c.json({ error: "這張帳單已經處理過了" }, 400);
+    if (ok) {
+      if (d.dir === "out" && d.amount > mi(A)) return c.json({ error: "錢包餘額不夠" }, 400);
+      dr(A, d.dir === "out" ? -d.amount : d.amount, "pay_bill", { title: d.title, cat: d.cat, src: "manual", char: d.char_id });
+    }
+    return A.db.run("UPDATE pay_drafts SET status = ? WHERE id = ?", ok ? "ok" : "no", d.id), ypDraftMsg(A, d, ok ? "ok" : "no"), c.json(ypView(A));
+  }), i.put("/api/pay/chars/:id", async (c) => {
+    // 自訂角色的職業與月收入（例如幻想世界角色）
+    const E = await c.req.json().catch(() => null) ?? {}, p = ypChar(A, c.req.param("id"));
+    if (!p) return c.json({ error: "找不到角色" }, 404);
+    return A.db.run("UPDATE pay_char SET job = ?, income = ? WHERE char_id = ?", String(E.job ?? p.job).trim().slice(0, 16) || p.job, Math.max(0, Math.min(1e7, Math.round(Number(E.income ?? p.income) || 0))), p.char_id), c.json(ypView(A));
+  }), i.get("/api/pay/market", (c) => c.json(ypMarket(A))), i.post("/api/pay/market/trade", async (c) => {
+    const r = ypTrade(A, await c.req.json().catch(() => null) ?? {});
+    return r.error ? c.json(r, 400) : c.json(r);
+  }), i.post("/api/pay/market/reset", (c) => {
+    return A.db.setSetting("pay:market", null), c.json(ypMarket(A));
   }), i.post("/api/life/wallet/transfer", async (c) => {
     const E = await c.req.json().catch(() => ({ characterId: "", amount: 0, note: "" }));
     if (!E?.characterId || !zA(A.db, E.characterId)) return c.json({ error: "找不到角色" }, 404);

@@ -1,0 +1,234 @@
+// 英文 A1・入門
+
+# VOCAB
+// 問候
+hello | həˈloʊ | 感 | 哈囉、你好 | [Hello], my name is Amy. | 哈囉，我的名字是艾美。 | 問候
+goodbye | gʊdˈbaɪ | 感 | 再見 | [Goodbye]! See you tomorrow. | 再見！明天見。 | 問候
+thanks | θæŋks | 感 | 謝謝 | [Thanks] for the tea. | 謝謝你的茶。 | 問候
+please | pliz | 副 | 請 | [Please] sit down. | 請坐。 | 問候
+sorry | ˈsɑri | 形 | 抱歉的 | I am [sorry]. I don't have a pen. | 很抱歉，我沒有筆。 | 問候
+name | neɪm | 名 | 名字 | My [name] is Tom. | 我的名字是湯姆。 | 問候
+friend | frɛnd | 名 | 朋友 | She is my best [friend]. | 她是我最好的朋友。 | 問候
+nice | naɪs | 形 | 令人愉快的、親切的 | It is [nice] to meet you. | 很高興認識你。 | 問候
+welcome | ˈwɛlkəm | 感 | 歡迎 | [Welcome] to our school! | 歡迎來到我們學校！ | 問候
+// 家人
+family | ˈfæməli | 名 | 家庭、家人 | There are five people in my [family]. | 我家有五個人。 | 家人
+father | ˈfɑðɚ | 名 | 父親 | My [father] is a doctor. | 我的父親是醫生。 | 家人
+mother | ˈmʌðɚ | 名 | 母親 | My [mother] makes breakfast every morning. | 我的母親每天早上做早餐。 | 家人
+brother | ˈbrʌðɚ | 名 | 哥哥、弟弟 | I have one [brother]. His name is Ken. | 我有一個哥哥，他的名字是肯。 | 家人
+sister | ˈsɪstɚ | 名 | 姊姊、妹妹 | My [sister] is ten years old. She likes cats. | 我妹妹十歲，她喜歡貓。 | 家人
+baby | ˈbeɪbi | 名 | 嬰兒 | The [baby] is sleeping in the bed. | 嬰兒正在床上睡覺。 | 家人
+boy | bɔɪ | 名 | 男孩 | The [boy] is playing with his dog. | 那個男孩正在和他的狗玩。 | 家人
+girl | gɝl | 名 | 女孩 | That [girl] is my sister. | 那個女孩是我妹妹。 | 家人
+man | mæn | 名 | 男人 | The [man] at the door is my father. | 門口的那個男人是我父親。 | 家人
+woman | ˈwʊmən | 名 | 女人 | That [woman] is our English teacher. | 那位女士是我們的英文老師。 | 家人
+child | tʃaɪld | 名 | 小孩 | Every [child] in the class has a book. | 班上每個小孩都有一本書。 | 家人
+// 數字
+one | wʌn | 數 | 一 | I have [one] sister and two brothers. | 我有一個姊姊和兩個哥哥。 | 數字
+two | tu | 數 | 二 | A bird has [two] legs. | 鳥有兩隻腳。 | 數字
+three | θri | 數 | 三 | One and two is [three]. | 一加二等於三。 | 數字
+five | faɪv | 數 | 五 | A hand has [five] fingers. | 一隻手有五根手指。 | 數字
+ten | tɛn | 數 | 十 | Five and five is [ten]. | 五加五等於十。 | 數字
+hundred | ˈhʌndrəd | 數 | 百 | There are one [hundred] students in the school. | 學校裡有一百個學生。 | 數字
+number | ˈnʌmbɚ | 名 | 數字、號碼 | What is your phone [number]? | 你的電話號碼是幾號？ | 數字
+many | ˈmɛni | 形 | 許多的 | She has [many] books in her room. | 她的房間裡有很多書。 | 數字
+// 食物
+apple | ˈæpəl | 名 | 蘋果 | I eat an [apple] every day. | 我每天吃一顆蘋果。 | 食物
+bread | brɛd | 名 | 麵包 | We have [bread] and eggs for breakfast. | 我們早餐吃麵包和蛋。 | 食物
+rice | raɪs | 名 | 米飯 | We eat [rice] for dinner every day. | 我們每天晚餐吃飯。 | 食物
+egg | ɛg | 名 | 蛋 | I want one [egg] and some bread. | 我要一顆蛋和一些麵包。 | 食物
+milk | mɪlk | 名 | 牛奶 | The baby drinks [milk]. | 嬰兒喝牛奶。 | 食物
+water | ˈwɔtɚ | 名 | 水 | Can I have a glass of [water], please? | 可以給我一杯水嗎？ | 食物
+tea | ti | 名 | 茶 | My father drinks hot [tea] in the morning. | 我父親早上喝熱茶。 | 食物
+coffee | ˈkɔfi | 名 | 咖啡 | She has a cup of [coffee] every morning. | 她每天早上喝一杯咖啡。 | 食物
+fruit | frut | 名 | 水果 | Apples and bananas are [fruit]. | 蘋果和香蕉是水果。 | 食物
+meat | mit | 名 | 肉 | He does not eat [meat]. | 他不吃肉。 | 食物
+fish | fɪʃ | 名 | 魚 | We have [fish] and rice for lunch. | 我們午餐吃魚和飯。 | 食物
+eat | it | 動 | 吃 | We [eat] lunch at school. | 我們在學校吃午餐。 | 食物
+drink | drɪŋk | 動 | 喝 | I [drink] water after I play. | 我玩完之後喝水。 | 食物
+hungry | ˈhʌŋgri | 形 | 餓的 | I am [hungry]. Let's eat! | 我餓了，我們吃飯吧！ | 食物
+breakfast | ˈbrɛkfəst | 名 | 早餐 | I have [breakfast] at seven in the morning. | 我早上七點吃早餐。 | 食物
+lunch | lʌntʃ | 名 | 午餐 | We eat [lunch] at twelve o'clock. | 我們十二點吃午餐。 | 食物
+dinner | ˈdɪnɚ | 名 | 晚餐 | My family eats [dinner] together every night. | 我們全家每天晚上一起吃晚餐。 | 食物
+// 顏色
+color | ˈkʌlɚ | 名 | 顏色 | What [color] is your new phone? | 你的新手機是什麼顏色？ | 顏色
+red | rɛd | 形 | 紅色的 | This apple is [red]. | 這顆蘋果是紅色的。 | 顏色
+blue | blu | 形 | 藍色的 | The sky is [blue] today. | 今天的天空是藍色的。 | 顏色
+green | grin | 形 | 綠色的 | The grass in the park is [green]. | 公園裡的草是綠色的。 | 顏色
+white | waɪt | 形 | 白色的 | Milk is [white]. | 牛奶是白色的。 | 顏色
+black | blæk | 形 | 黑色的 | I have a [black] cat. | 我有一隻黑貓。 | 顏色
+yellow | ˈjɛloʊ | 形 | 黃色的 | Bananas are [yellow]. | 香蕉是黃色的。 | 顏色
+// 學校
+school | skul | 名 | 學校 | I go to [school] by bus. | 我搭公車上學。 | 學校
+teacher | ˈtitʃɚ | 名 | 老師 | Our [teacher] is very kind. | 我們的老師人很好。 | 學校
+student | ˈstudənt | 名 | 學生 | I am a [student] at this school. | 我是這所學校的學生。 | 學校
+book | bʊk | 名 | 書 | I am reading a [book] about animals. | 我正在讀一本關於動物的書。 | 學校
+pen | pɛn | 名 | 筆、原子筆 | Can I use your [pen]? | 我可以用你的筆嗎？ | 學校
+class | klæs | 名 | 班級、課 | We have English [class] today. | 我們今天有英文課。 | 學校
+read | rid | 動 | 讀、閱讀 | I [read] the newspaper every morning. | 我每天早上看報紙。 | 學校
+write | raɪt | 動 | 寫 | Please [write] your name here. | 請在這裡寫你的名字。 | 學校
+learn | lɝn | 動 | 學習 | We [learn] new words every day. | 我們每天學新單字。 | 學校
+English | ˈɪŋglɪʃ | 名 | 英文 | She speaks [English] very well. | 她英文說得很好。 | 學校
+question | ˈkwɛstʃən | 名 | 問題 | I have a [question], teacher. | 老師，我有一個問題。 | 學校
+// 時間
+morning | ˈmɔrnɪŋ | 名 | 早上 | Good [morning]! How are you today? | 早安！你今天好嗎？ | 時間
+night | naɪt | 名 | 夜晚 | I sleep eight hours every [night]. | 我每天晚上睡八小時。 | 時間
+today | təˈdeɪ | 副 | 今天 | It is very hot [today]. | 今天很熱。 | 時間
+tomorrow | təˈmɑroʊ | 副 | 明天 | See you [tomorrow] at school. | 明天學校見。 | 時間
+day | deɪ | 名 | 天、日子 | There are seven [days] in a week. | 一個星期有七天。 | 時間
+week | wik | 名 | 星期、週 | I have English class three times a [week]. | 我一個星期上三次英文課。 | 時間
+year | jɪr | 名 | 年 | There are twelve months in a [year]. | 一年有十二個月。 | 時間
+time | taɪm | 名 | 時間 | What [time] is it? | 現在幾點？ | 時間
+now | naʊ | 副 | 現在 | It is ten o'clock [now]. | 現在十點。 | 時間
+// 居家
+home | hoʊm | 名 | 家 | I am at [home] today. | 我今天在家。 | 居家
+house | haʊs | 名 | 房子 | They live in a big [house]. | 他們住在一棟大房子裡。 | 居家
+room | rum | 名 | 房間 | My [room] has a bed and a table. | 我的房間有一張床和一張桌子。 | 居家
+door | dɔr | 名 | 門 | Please close the [door]. | 請關門。 | 居家
+bed | bɛd | 名 | 床 | I go to [bed] at ten. | 我十點上床睡覺。 | 居家
+table | ˈteɪbəl | 名 | 桌子 | The food is on the [table]. | 食物在桌上。 | 居家
+chair | tʃɛr | 名 | 椅子 | Please sit on this [chair]. | 請坐這張椅子。 | 居家
+kitchen | ˈkɪtʃən | 名 | 廚房 | My mother is cooking in the [kitchen]. | 我母親正在廚房煮飯。 | 居家
+window | ˈwɪndoʊ | 名 | 窗戶 | It is hot. Please open the [window]. | 好熱，請打開窗戶。 | 居家
+phone | foʊn | 名 | 電話、手機 | My [phone] is on the table. | 我的手機在桌上。 | 居家
+// 動作
+go | goʊ | 動 | 去 | I [go] to school every day. | 我每天去上學。 | 動作
+come | kʌm | 動 | 來 | Please [come] to my house tomorrow. | 請明天來我家。 | 動作
+see | si | 動 | 看見 | I can [see] a bird in the tree. | 我看得到樹上有一隻鳥。 | 動作
+like | laɪk | 動 | 喜歡 | I [like] apples and bananas. | 我喜歡蘋果和香蕉。 | 動作
+have | hæv | 動 | 有 | I [have] two brothers. | 我有兩個兄弟。 | 動作
+want | wɑnt | 動 | 想要 | I [want] a cup of tea. | 我想要一杯茶。 | 動作
+live | lɪv | 動 | 住、居住 | We [live] in Taipei. | 我們住在台北。 | 動作
+work | wɝk | 動 | 工作 | My parents [work] in a hospital. | 我的父母在醫院工作。 | 動作
+play | pleɪ | 動 | 玩、打（球） | The children [play] in the park after school. | 孩子們放學後在公園玩。 | 動作
+sleep | slip | 動 | 睡覺 | Cats [sleep] a lot. | 貓睡得很多。 | 動作
+walk | wɔk | 動 | 走路 | I [walk] to school with my friend. | 我和朋友走路上學。 | 動作
+speak | spik | 動 | 說（語言） | Do you [speak] English? | 你會說英文嗎？ | 動作
+open | ˈoʊpən | 動 | 打開 | Please [open] your books. | 請打開你們的書。 | 動作
+help | hɛlp | 動 | 幫助 | Can you [help] me, please? | 可以請你幫我嗎？ | 動作
+// 描述
+big | bɪg | 形 | 大的 | An elephant is a [big] animal. | 大象是很大的動物。 | 描述
+small | smɔl | 形 | 小的 | This room is too [small] for five people. | 這個房間給五個人用太小了。 | 描述
+good | gʊd | 形 | 好的 | This is a [good] book. I like it. | 這是一本好書，我喜歡。 | 描述
+bad | bæd | 形 | 壞的、不好的 | This milk is [bad]. Don't drink it. | 這牛奶壞了，不要喝。 | 描述
+new | nu | 形 | 新的 | I have a [new] phone. | 我有一支新手機。 | 描述
+old | oʊld | 形 | 老的、舊的 | This house is very [old]. | 這棟房子很舊。 | 描述
+happy | ˈhæpi | 形 | 快樂的 | The children are very [happy] today. | 孩子們今天很開心。 | 描述
+hot | hɑt | 形 | 熱的、燙的 | Be careful. The tea is [hot]. | 小心，茶很燙。 | 描述
+cold | koʊld | 形 | 冷的 | Close the window, please. I am [cold]. | 請關窗戶，我好冷。 | 描述
+tall | tɔl | 形 | 高的 | My brother is very [tall]. | 我哥哥很高。 | 描述
+beautiful | ˈbjutəfəl | 形 | 美麗的 | The flowers are [beautiful]. | 這些花很美。 | 描述
+easy | ˈizi | 形 | 容易的 | This question is [easy]. | 這個問題很簡單。 | 描述
+// 動物
+dog | dɔg | 名 | 狗 | My [dog] likes to play with a ball. | 我的狗喜歡玩球。 | 動物
+cat | kæt | 名 | 貓 | The [cat] is sleeping on the chair. | 貓正在椅子上睡覺。 | 動物
+bird | bɝd | 名 | 鳥 | A [bird] is singing in the tree. | 一隻鳥正在樹上唱歌。 | 動物
+// 身體
+hand | hænd | 名 | 手 | Wash your [hands] before you eat. | 吃東西前先洗手。 | 身體
+eye | aɪ | 名 | 眼睛 | She has big brown [eyes]. | 她有一雙棕色的大眼睛。 | 身體
+head | hɛd | 名 | 頭 | He has a hat on his [head]. | 他頭上戴著一頂帽子。 | 身體
+
+# GRAMMAR
+G | be 動詞：am / is / are | be 動詞用來說「是」或描述狀態。I 用 am，he、she、it 和單數名詞用 is，you、we、they 和複數名詞用 are。口語常縮寫成 I'm、he's、they're。 | She is my sister. | 她是我姊姊。
+Q | I ___ a student. | is | am | are | be | B | 主詞 I 搭配 am。is 用在 he、she、it，are 用在 you、we、they。
+Q | Tom and Amy ___ my friends. | am | is | be | are | D | Tom and Amy 是兩個人，複數主詞用 are。
+
+G | be 動詞的否定句與疑問句 | 否定句在 be 動詞後面加 not（is not = isn't、are not = aren't）。疑問句把 be 動詞移到主詞前面，回答用 Yes, he is. 或 No, he isn't.。 | Are you a teacher? — No, I'm not. | 你是老師嗎？——不，我不是。
+Q | ___ she your teacher? | Is | Are | Am | Does | A | 主詞 she 用 is，疑問句把 Is 放到句首。Does 用在一般動詞的疑問句。
+Q | They ___ at home now. | isn't | not are | aren't | don't | C | they 搭配 are，否定是 aren't。not 要放在 be 動詞後面；don't 用在一般動詞。
+
+G | 人稱代名詞與所有格 | 當主詞用 I、you、he、she、it、we、they；表示「誰的」用所有格 my、your、his、her、its、our、their，後面要接名詞。 | This is my brother. His name is Ken. | 這是我哥哥，他的名字是肯。
+Q | This is Amy. ___ is my friend. | He | Her | She | His | C | 空格是句子的主詞，Amy 是女生，用 She。Her 和 His 是所有格，後面要接名詞。
+Q | We love ___ mother. | we | our | us | they | B | 名詞 mother 前面要用所有格 our（我們的）。
+
+G | 冠詞 a / an / the | 第一次提到的單數可數名詞前面用 a；名詞開頭是母音的「發音」時用 an（an apple、an hour）。再次提到，或雙方都知道是哪一個時用 the。 | I have a dog. The dog is black. | 我有一隻狗，那隻狗是黑色的。
+Q | She eats ___ egg every morning. | a | an | many | two | B | egg 的開頭是母音 /ɛ/，用 an。many 和 two 後面要接複數 eggs。
+Q | I have a dog and a cat. ___ dog is black. | The | An | Two | Many | A | 前面已經提過這隻狗，第二次提到用 The。dog 是子音開頭，不能用 An；Two、Many 後面要接複數。
+
+G | 名詞複數：-s / -es | 兩個以上的可數名詞要用複數。大部分直接加 -s（books）；字尾是 s、x、sh、ch 加 -es（boxes）；子音＋y 把 y 改成 i 再加 -es（babies）。少數不規則：man → men、child → children。 | I have two books and three boxes. | 我有兩本書和三個盒子。
+Q | There are three ___ in the room. | child | childs | children | childrens | C | child 的複數是不規則變化 children，不加 -s。
+Q | I want two ___. | sandwiches | sandwich | sandwichs | sandwichies | A | 字尾是 ch 的名詞，複數加 -es：sandwiches。
+
+G | 指示詞 this / that / these / those | 近的東西，單數用 this、複數用 these；遠的東西，單數用 that、複數用 those。後面的 be 動詞也要跟著單複數變化。 | This is my pen, and those are your books. | 這是我的筆，那些是你的書。
+Q | ___ are my shoes.（鞋子就在手邊） | This | That | It | These | D | shoes 是複數，而且在近處，用 These。This、That、It 都要搭配 is。
+Q | Look at ___ bird in the tree over there. | that | these | those | they | A | bird 是單數，而且在遠處（over there），用 that。
+
+G | 現在簡單式：第三人稱單數加 -s | 現在簡單式用來說習慣和事實。主詞是 he、she、it 或單數名詞時，動詞要加 -s 或 -es（works、watches、goes）；have 變成 has。 | My father works in a bank. | 我父親在銀行工作。
+Q | She ___ coffee every morning. | drink | drinks | drinking | is drink | B | 主詞 She 是第三人稱單數，動詞加 -s：drinks。
+Q | My brother ___ a new phone. | have | haves | is have | has | D | 第三人稱單數的 have 要變成 has，沒有 haves 這個形式。
+
+G | 現在簡單式的否定與疑問：do / does | 一般動詞的否定用 don't / doesn't + 原形動詞；疑問句用 Do / Does 開頭。用了 does 或 doesn't，後面的動詞就不再加 -s。 | Does he like tea? — No, he doesn't. | 他喜歡茶嗎？——不，他不喜歡。
+Q | He ___ like fish. | don't | isn't | doesn't | not | C | 主詞 He 是第三人稱單數，一般動詞 like 的否定用 doesn't。
+Q | ___ you live in Taipei? | Do | Does | Are | Is | A | 主詞 you 搭配 Do。live 是一般動詞，不能用 Are 或 Is 來問。
+
+G | There is / There are | 表示「某處有某物」。後面接單數或不可數名詞用 There is，接複數名詞用 There are。否定是 There isn't / There aren't，疑問句是 Is there…? / Are there…? | There are two chairs in the kitchen. | 廚房裡有兩張椅子。
+Q | ___ a book on the table. | There are | There is | They are | There have | B | a book 是單數，用 There is。英文不用 There have 表示「有」。
+Q | ___ any students in the classroom? | Is there | There are | Are there | Do there | C | students 是複數，疑問句把 Are 移到 there 前面：Are there…?
+
+G | 現在進行式：be + V-ing | 表示「現在正在做」的動作，用 am / is / are 加上動詞 -ing。字尾是 e 要去掉 e 再加 -ing（write → writing）；短母音＋單子音結尾要重複字尾（sit → sitting）。 | She is reading a book now. | 她現在正在看書。
+Q | Look! The baby ___. | sleep | sleeps | are sleeping | is sleeping | D | Look! 表示眼前正在發生，用現在進行式；主詞 The baby 是單數，用 is sleeping。
+Q | They ___ lunch now. | are eating | is eating | eating | eats | A | now 表示現在正在做，主詞 They 搭配 are：are eating。
+
+G | 助動詞 can | can 表示「會、能夠」，後面接原形動詞，任何主詞都不變化。否定是 can't（cannot），疑問句把 Can 放句首。 | I can swim, but I can't drive. | 我會游泳，但是不會開車。
+Q | She can ___ English very well. | speaks | speaking | speak | to speak | C | can 後面一律接原形動詞 speak，不加 -s、不加 to。
+Q | 下列哪一句正確？ | He cans play the piano. | Can you help me? | I can to swim. | She doesn't can cook. | B | can 不加 -s、後面不接 to，否定是 can't 而不是 doesn't can。疑問句把 Can 放句首。
+
+G | 時間介系詞 in / on / at | at 用在幾點鐘和 night（at seven、at night）；on 用在星期和日期（on Monday、on May 5）；in 用在月份、年份、季節和一天中的時段（in July、in 2025、in the morning）。 | I have English class on Monday at nine. | 我星期一九點有英文課。
+Q | The class starts ___ eight o'clock. | in | on | at | to | C | 幾點鐘前面用 at。
+Q | We don't go to school ___ Sunday. | on | in | at | of | A | 星期幾前面用 on。
+
+G | 地方介系詞 in / on / under / next to | in 表示在裡面，on 表示在表面上，under 表示在下面，next to 表示在旁邊。 | The cat is under the table. | 貓在桌子下面。
+Q | My books are ___ my bag.（在書包裡面） | on | in | under | next to | B | 「在…裡面」用 in。
+Q | The phone is ___ the table.（在桌子的表面上） | in | under | next to | on | D | 「在…的表面上」用 on。
+
+G | 疑問詞 what / where / who / when / how | 問事物用 what，問地點用 where，問人用 who，問時間用 when，問方式或狀況用 how。疑問詞放在句首，後面接 be 動詞或 do / does。 | Where do you live? | 你住在哪裡？
+Q | ___ is your teacher? — Ms. Chen. | What | Where | When | Who | D | 回答是人名，所以問「誰」，用 Who。
+Q | ___ do you go to bed? — At ten o'clock. | When | Where | Who | What | A | 回答是時間，所以用 When 問「什麼時候」。
+
+# READING
+R | 我的家人 | My name is Lily. I am ten years old. There are four people in my family: my father, my mother, my brother, and me. My father is a teacher. My mother works in a hospital. My brother is six. We have a small white dog. Its name is Lucky. I love my family. | 我的名字是莉莉，我十歲。我家有四個人：爸爸、媽媽、弟弟和我。我爸爸是老師，我媽媽在醫院工作，我弟弟六歲。我們有一隻白色的小狗，牠的名字是 Lucky。我愛我的家人。
+Q | Lily 家有幾個人？ | 三個 | 四個 | 五個 | 六個 | B | 短文說 There are four people in my family，所以是四個人。
+Q | Lily 的父親做什麼工作？ | 醫生 | 學生 | 廚師 | 老師 | D | 短文說 My father is a teacher。在醫院工作的是媽媽。
+Q | Lucky 是什麼？ | 一隻白色的小狗 | 一隻黑色的貓 | Lily 的弟弟 | Lily 的朋友 | A | 短文說 We have a small white dog. Its name is Lucky.
+
+R | 我的一天 | I get up at seven every morning. I eat bread and drink milk for breakfast. Then I walk to school with my friend Ben. We have English class in the morning. I eat lunch at school at twelve. After school, I play basketball. I go to bed at ten. | 我每天早上七點起床。我早餐吃麵包、喝牛奶。然後我和朋友班一起走路上學。我們早上有英文課。我十二點在學校吃午餐。放學後我打籃球。我十點上床睡覺。
+Q | What does the writer have for breakfast? | rice and tea | bread and milk | eggs and coffee | fruit and water | B | 短文說 I eat bread and drink milk for breakfast。
+Q | How does the writer go to school? | by bus | by car | on foot | by bike | C | 短文說 I walk to school，走路就是 on foot。
+Q | What time does the writer go to bed? | at seven | at nine | at twelve | at ten | D | 短文最後一句說 I go to bed at ten。七點是起床、十二點是吃午餐。
+
+R | 我的房間 | This is my room. It is small, but I like it. There is a bed next to the window. There is a table and a chair, too. My books are on the table. My cat is sleeping under the chair now. The door of my room is blue. Blue is my favorite color. | 這是我的房間。它很小，但是我喜歡。窗戶旁邊有一張床，還有一張桌子和一張椅子。我的書在桌上。我的貓現在正在椅子下面睡覺。我房間的門是藍色的，藍色是我最喜歡的顏色。
+Q | Where is the bed? | next to the window | next to the door | under the table | on the chair | A | 短文說 There is a bed next to the window。
+Q | Where is the cat now? | on the bed | on the table | under the chair | in the kitchen | C | 短文說 My cat is sleeping under the chair now。
+Q | What color is the door? | red | white | green | blue | D | 短文說 The door of my room is blue。
+
+# DIALOG
+D | 第一次見面打招呼
+- | Amy | Hello! My name is Amy. What is your name? | 哈囉！我叫艾美。你叫什麼名字？
+- | Ken | Hi, Amy. I am Ken. Nice to meet you. | 嗨，艾美。我是肯。很高興認識你。
+- | Amy | Nice to meet you, too. Are you a new student? | 我也很高興認識你。你是新同學嗎？
+- | Ken | Yes, I am. I am from Kaohsiung. | 是的，我來自高雄。
+- | Amy | Welcome to our class! How old are you? | 歡迎來到我們班！你幾歲？
+- | Ken | I am twelve years old. And you? | 我十二歲。你呢？
+- | Amy | I am twelve, too. Let's go to class together. | 我也十二歲。我們一起去上課吧。
+- | Ken | OK. Thanks, Amy! | 好啊。謝謝你，艾美！
+
+D | 在早餐店點餐
+- | Clerk | Good morning! What would you like today? | 早安！今天想吃什麼？
+- | Tom | Good morning. Can I have an egg sandwich, please? | 早安。請給我一個蛋三明治。
+- | Clerk | Sure. Do you want a drink? | 好的。要喝飲料嗎？
+- | Tom | Yes, a cup of hot milk tea, please. | 要，請給我一杯熱奶茶。
+- | Clerk | OK. One egg sandwich and one hot milk tea. | 好的，一個蛋三明治和一杯熱奶茶。
+- | Tom | How much is it? | 多少錢？
+- | Clerk | It is sixty dollars. | 六十元。
+- | Tom | Here you are. Thank you! | 給你。謝謝！
+- | Clerk | Thank you. Have a nice day! | 謝謝。祝你有美好的一天！
+
+D | 看照片介紹家人
+- | Mia | Look! This is a photo of my family. | 你看！這是我家人的照片。
+- | Jack | Who is this man? | 這個男人是誰？
+- | Mia | He is my father. He is a doctor. | 他是我爸爸，他是醫生。
+- | Jack | And is this woman your mother? | 那這位女士是你媽媽嗎？
+- | Mia | Yes, she is. She works in a school. | 是的。她在學校工作。
+- | Jack | Do you have any brothers or sisters? | 你有兄弟姊妹嗎？
+- | Mia | I have one sister. She is five years old. | 我有一個妹妹，她五歲。
+- | Jack | She is very cute. Your family looks happy. | 她好可愛。你們一家人看起來很幸福。

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>語伴學院</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Academy"></script>
+<link rel="stylesheet" href="academy.css">
+</head>
+<body>
+<div id="acroot" data-wos-root>
+  <main id="acview" class="ac-view"></main>
+  <div id="acsheet" class="ac-sheetwrap" hidden></div>
+  <div id="actoast" class="ac-toast" role="status" aria-live="polite"></div>
+</div>
+<!-- 價格與試讀單字（academy-data.js）、每種語言實際的教材數量（academy-index.js）；課程本身在 academy/<語言>.json，用到才下載 -->
+<script src="academy-data.js"></script>
+<script src="academy-index.js"></script>
+<script src="academy.js"></script>
+</body>
+</html>

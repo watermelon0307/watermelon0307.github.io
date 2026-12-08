@@ -73,6 +73,7 @@ html body .wos-pane.wx-pane.wx-themed, .wx-floor.wx-themed { background-size: co
 .wx-row .tx > small.ty { color: #fff; }
 .wx-badge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--wx-pill-ink); background: var(--wx-pill); }
 .wx-empty { padding: 18px 16px; font-size: 13px; color: var(--wx-sub); text-align: center; }
+.wx-empty-go { margin-top: 12px; min-height: 44px; padding: 0 20px; border-radius: 22px; font: inherit; font-size: 14px; font-weight: 600; color: var(--wx-ink, inherit); background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1px rgba(160, 180, 220, .35); cursor: pointer; }
 
 /* 分組 */
 .wx-sec { display: flex; align-items: center; gap: 6px; margin: 20px 6px 8px; font-size: 12.5px; letter-spacing: .14em; color: var(--wx-sub); }

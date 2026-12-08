@@ -1,0 +1,249 @@
+// 越南文 A1・入門：打招呼、自我介紹、數字、家人、食物
+
+# VOCAB
+// 問候
+xin chào | - | 片語 | 你好 | [Xin chào], tôi là Minh. | 你好，我是明。 | 問候
+cảm ơn | 漢越：感恩 | 動 | 謝謝 | [Cảm ơn] anh rất nhiều. | 非常謝謝你。 | 問候
+xin lỗi | - | 片語 | 對不起、不好意思 | [Xin lỗi], tôi không hiểu. | 對不起，我不懂。 | 問候
+tạm biệt | 漢越：暫別 | 片語 | 再見 | [Tạm biệt] các bạn! | 各位再見！ | 問候
+vâng | - | 感 | 是的、好的（南方說 dạ） | [Vâng], tôi là sinh viên. | 是的，我是大學生。 | 問候
+không | 漢越：空 | 副 | 不、沒有 | Tôi [không] uống cà phê. | 我不喝咖啡。 | 問候
+tên | - | 名 | 名字 | [Tên] tôi là Lan. | 我的名字是蘭。 | 問候
+gặp | - | 動 | 見面、遇到 | Rất vui được [gặp] anh. | 很高興見到你。 | 問候
+khỏe | - | 形 | 健康、身體好 | Bố mẹ tôi rất [khỏe]. | 我爸媽身體很好。 | 問候
+// 人稱
+tôi | - | 代 | 我 | [Tôi] là người Đài Loan. | 我是台灣人。 | 人稱
+bạn | 漢越：伴 | 代 | 你（平輩）、朋友 | [Bạn] tên là gì? | 你叫什麼名字？ | 人稱
+anh | - | 代 | 哥哥、你（稱年紀稍長的男性） | [Anh] có khỏe không? | 你好嗎？ | 人稱
+chị | - | 代 | 姊姊、妳（稱年紀稍長的女性） | [Chị] là người nước nào? | 妳是哪一國人？ | 人稱
+em | - | 代 | 弟弟妹妹、你（稱年紀較小的人） | [Em] bao nhiêu tuổi? | 你幾歲？ | 人稱
+ông | 漢越：翁 | 代 | 爺爺、您（稱年長男性） | [Ông] tôi tám mươi tuổi. | 我爺爺八十歲。 | 人稱
+bà | 漢越：婆 | 代 | 奶奶、您（稱年長女性） | [Bà] tôi thích uống trà. | 我奶奶喜歡喝茶。 | 人稱
+cô | 漢越：姑 | 代 | 姑姑、女老師、小姐 | [Cô] Lan dạy tiếng Việt. | 蘭老師教越南語。 | 人稱
+họ | - | 代 | 他們 | [Họ] là bạn của tôi. | 他們是我的朋友。 | 人稱
+chúng tôi | - | 代 | 我們（不包括聽話的人） | [Chúng tôi] học tiếng Việt. | 我們學越南語。 | 人稱
+chúng ta | - | 代 | 我們、咱們（包括聽話的人） | [Chúng ta] đi ăn phở nhé! | 我們去吃河粉吧！ | 人稱
+người | - | 名 | 人 | Anh ấy là [người] Việt Nam. | 他是越南人。 | 人稱
+// 家人
+gia đình | 漢越：家庭 | 名 | 家庭、家人 | [Gia đình] tôi có bốn người. | 我家有四個人。 | 家人
+bố | - | 名 | 爸爸（南方說 ba） | [Bố] tôi là bác sĩ. | 我爸爸是醫生。 | 家人
+mẹ | - | 名 | 媽媽（南方說 má） | [Mẹ] tôi là giáo viên. | 我媽媽是老師。 | 家人
+anh trai | - | 名 | 哥哥 | [Anh trai] tôi làm việc ở Hà Nội. | 我哥哥在河內工作。 | 家人
+chị gái | - | 名 | 姊姊 | [Chị gái] tôi có hai con. | 我姊姊有兩個孩子。 | 家人
+em trai | - | 名 | 弟弟 | [Em trai] tôi là học sinh. | 我弟弟是學生。 | 家人
+em gái | - | 名 | 妹妹 | [Em gái] tôi rất thích mèo. | 我妹妹很喜歡貓。 | 家人
+con | - | 名 | 孩子、子女 | Anh chị có mấy [con]? | 你們有幾個孩子？ | 家人
+vợ | - | 名 | 妻子、太太 | [Vợ] anh ấy là người Đài Loan. | 他太太是台灣人。 | 家人
+chồng | - | 名 | 丈夫、先生 | [Chồng] chị ấy là người Việt Nam. | 她先生是越南人。 | 家人
+// 數字
+một | - | 數 | 一 | Tôi có [một] em gái. | 我有一個妹妹。 | 數字
+hai | - | 數 | 二 | Nhà tôi có [hai] con mèo. | 我家有兩隻貓。 | 數字
+ba | - | 數 | 三 | Tôi học tiếng Việt [ba] tháng rồi. | 我學越南語三個月了。 | 數字
+bốn | - | 數 | 四 | Lớp tôi có [bốn] sinh viên Đài Loan. | 我們班有四個台灣大學生。 | 數字
+năm | - | 數 | 五（另一個意思是「年」） | Bàn này có [năm] cái ghế. | 這張桌子有五張椅子。 | 數字
+sáu | - | 數 | 六 | Bây giờ là [sáu] giờ. | 現在是六點。 | 數字
+bảy | - | 數 | 七 | Một tuần có [bảy] ngày. | 一個星期有七天。 | 數字
+tám | - | 數 | 八 | Tôi đi làm lúc [tám] giờ sáng. | 我早上八點去上班。 | 數字
+chín | - | 數 | 九 | Con gái tôi [chín] tuổi. | 我女兒九歲。 | 數字
+mười | - | 數 | 十 | Tôi có [mười] quyển sách tiếng Việt. | 我有十本越南語書。 | 數字
+trăm | - | 數 | 百 | Trường tôi có ba [trăm] học sinh. | 我們學校有三百個學生。 | 數字
+nghìn | - | 數 | 千（南方說 ngàn） | Cốc cà phê này giá ba mươi [nghìn] đồng. | 這杯咖啡三萬盾。 | 數字
+tuổi | - | 名 | 歲、年紀 | Năm nay tôi hai mươi [tuổi]. | 我今年二十歲。 | 數字
+bao nhiêu | - | 代 | 多少 | Cái này [bao nhiêu] tiền? | 這個多少錢？ | 數字
+mấy | - | 代 | 幾 | Bây giờ là [mấy] giờ? | 現在幾點？ | 數字
+// 食物
+cơm | - | 名 | 飯 | Tôi ăn [cơm] với cá. | 我吃飯配魚。 | 食物
+phở | - | 名 | 河粉 | Buổi sáng tôi thích ăn [phở] bò. | 早上我喜歡吃牛肉河粉。 | 食物
+bánh mì | - | 名 | 麵包、越式法國麵包 | Em muốn một cái [bánh mì] trứng. | 我要一個雞蛋麵包。 | 食物
+nước | - | 名 | 水 | Cho tôi một cốc [nước]. | 給我一杯水。 | 食物
+cà phê | - | 名 | 咖啡 | Bố tôi uống [cà phê] mỗi buổi sáng. | 我爸爸每天早上喝咖啡。 | 食物
+trà | 漢越：茶 | 名 | 茶 | Chị muốn uống [trà] nóng không? | 妳想喝熱茶嗎？ | 食物
+cá | - | 名 | 魚 | Hôm nay nhà tôi ăn [cá]. | 今天我們家吃魚。 | 食物
+thịt | - | 名 | 肉 | Em không ăn [thịt] bò. | 我不吃牛肉。 | 食物
+rau | - | 名 | 蔬菜 | Tôi thích ăn [rau]. | 我喜歡吃蔬菜。 | 食物
+trứng | - | 名 | 蛋 | Buổi sáng tôi ăn hai quả [trứng]. | 早上我吃兩顆蛋。 | 食物
+hoa quả | 漢越：花果 | 名 | 水果（南方說 trái cây） | Việt Nam có nhiều [hoa quả] ngon. | 越南有很多好吃的水果。 | 食物
+sữa | - | 名 | 牛奶、奶 | Con tôi uống [sữa] mỗi ngày. | 我的孩子每天喝牛奶。 | 食物
+ăn | - | 動 | 吃 | Chúng tôi [ăn] cơm ở nhà. | 我們在家吃飯。 | 食物
+uống | - | 動 | 喝 | Anh muốn [uống] gì? | 你想喝什麼？ | 食物
+ngon | - | 形 | 好吃、好喝 | Phở ở đây rất [ngon]. | 這裡的河粉很好吃。 | 食物
+đói | - | 形 | 餓 | Tôi [đói] rồi, chúng ta đi ăn nhé. | 我餓了，我們去吃飯吧。 | 食物
+khát | 漢越：渴 | 形 | 渴 | Em [khát] quá, em muốn uống nước. | 我好渴，我想喝水。 | 食物
+// 時間
+hôm nay | - | 名 | 今天 | [Hôm nay] là thứ hai. | 今天是星期一。 | 時間
+ngày mai | - | 名 | 明天 | [Ngày mai] tôi đi Hà Nội. | 明天我去河內。 | 時間
+hôm qua | - | 名 | 昨天 | [Hôm qua] tôi ở nhà. | 昨天我在家。 | 時間
+bây giờ | - | 名 | 現在 | [Bây giờ] tôi sống ở Đài Bắc. | 我現在住在台北。 | 時間
+giờ | - | 名 | 點鐘、小時 | Tôi ăn tối lúc bảy [giờ]. | 我七點吃晚餐。 | 時間
+phút | - | 名 | 分鐘 | Bây giờ là tám giờ mười [phút]. | 現在是八點十分。 | 時間
+ngày | - | 名 | 天、日 | Tôi học tiếng Việt mỗi [ngày]. | 我每天學越南語。 | 時間
+tuần | 漢越：旬 | 名 | 星期、週 | Một [tuần] tôi học ba buổi. | 我一個星期上三次課。 | 時間
+tháng | - | 名 | 月 | Một năm có mười hai [tháng]. | 一年有十二個月。 | 時間
+buổi sáng | - | 名 | 早上 | [Buổi sáng] tôi uống cà phê. | 早上我喝咖啡。 | 時間
+buổi tối | - | 名 | 晚上 | [Buổi tối] tôi đọc sách. | 晚上我看書。 | 時間
+thứ hai | - | 名 | 星期一 | [Thứ hai] tôi đi học. | 星期一我去上學。 | 時間
+chủ nhật | 漢越：主日 | 名 | 星期日 | [Chủ nhật] tôi không đi làm. | 星期日我不上班。 | 時間
+// 地點
+nhà | - | 名 | 家、房子 | [Nhà] tôi ở Đài Trung. | 我家在台中。 | 地點
+trường | 漢越：場 | 名 | 學校 | [Trường] của em rất lớn. | 我的學校很大。 | 地點
+Việt Nam | 漢越：越南 | 名 | 越南 | Tôi muốn đi [Việt Nam]. | 我想去越南。 | 地點
+Đài Loan | 漢越：臺灣 | 名 | 台灣 | [Đài Loan] có nhiều món ăn ngon. | 台灣有很多好吃的料理。 | 地點
+ở | - | 動 | 在 | Mẹ tôi [ở] nhà. | 我媽媽在家。 | 地點
+đâu | - | 代 | 哪裡 | Anh sống ở [đâu]? | 你住在哪裡？ | 地點
+đây | - | 代 | 這裡、這 | [Đây] là mẹ tôi. | 這是我媽媽。 | 地點
+này | - | 代 | 這個（放在名詞後面） | Quyển sách [này] rất hay. | 這本書很好看。 | 地點
+// 物品
+sách | 漢越：冊 | 名 | 書 | Tôi có hai quyển [sách] tiếng Việt. | 我有兩本越南語書。 | 物品
+bút | 漢越：筆 | 名 | 筆 | Cái [bút] này của ai? | 這枝筆是誰的？ | 物品
+điện thoại | 漢越：電話 | 名 | 電話、手機 | [Điện thoại] của tôi rất cũ. | 我的手機很舊。 | 物品
+tiền | 漢越：錢 | 名 | 錢 | Tôi không có [tiền]. | 我沒有錢。 | 物品
+bàn | - | 名 | 桌子 | Quyển sách ở trên [bàn]. | 書在桌子上。 | 物品
+ghế | - | 名 | 椅子 | Nhà tôi có sáu cái [ghế]. | 我家有六張椅子。 | 物品
+chó | - | 名 | 狗 | Nhà tôi có một con [chó]. | 我家有一隻狗。 | 物品
+mèo | - | 名 | 貓 | Con [mèo] này rất đẹp. | 這隻貓很漂亮。 | 物品
+cái | - | 名 | 個（物品的量詞） | [Cái] bàn này rất mới. | 這張桌子很新。 | 物品
+// 動作
+là | - | 動 | 是 | Tôi [là] sinh viên. | 我是大學生。 | 動作
+có | - | 動 | 有 | Tôi [có] một anh trai. | 我有一個哥哥。 | 動作
+đi | - | 動 | 去、走 | Ngày mai tôi [đi] Huế. | 明天我去順化。 | 動作
+học | 漢越：學 | 動 | 學習、讀書 | Tôi [học] tiếng Việt ở Đài Bắc. | 我在台北學越南語。 | 動作
+làm | - | 動 | 做 | Chị [làm] nghề gì? | 妳做什麼工作？ | 動作
+nói | - | 動 | 說 | Anh ấy [nói] tiếng Trung rất tốt. | 他中文說得很好。 | 動作
+thích | - | 動 | 喜歡 | Tôi [thích] món ăn Việt Nam. | 我喜歡越南菜。 | 動作
+muốn | - | 動 | 想要 | Em [muốn] học tiếng Việt. | 我想學越南語。 | 動作
+biết | - | 動 | 知道、會 | Tôi [biết] nói một ít tiếng Việt. | 我會說一點越南語。 | 動作
+hiểu | 漢越：曉 | 動 | 懂、了解 | Tôi không [hiểu] câu này. | 我不懂這個句子。 | 動作
+sống | - | 動 | 住、生活 | Gia đình tôi [sống] ở Cao Hùng. | 我的家人住在高雄。 | 動作
+xem | - | 動 | 看（南方說 coi） | Buổi tối bố tôi [xem] ti vi. | 晚上我爸爸看電視。 | 動作
+nghe | - | 動 | 聽 | Em thích [nghe] nhạc Việt. | 我喜歡聽越南音樂。 | 動作
+đọc | - | 動 | 讀、唸 | Chị tôi [đọc] sách mỗi ngày. | 我姊姊每天看書。 | 動作
+viết | - | 動 | 寫 | Cô giáo [viết] tên tôi lên bảng. | 老師把我的名字寫在黑板上。 | 動作
+dạy | - | 動 | 教 | Mẹ tôi [dạy] tiếng Trung. | 我媽媽教中文。 | 動作
+// 形容
+đẹp | - | 形 | 漂亮、美 | Hà Nội rất [đẹp]. | 河內很美。 | 形容
+lớn | - | 形 | 大 | Nhà của ông tôi rất [lớn]. | 我爺爺的房子很大。 | 形容
+nhỏ | - | 形 | 小 | Con chó này rất [nhỏ]. | 這隻狗很小。 | 形容
+tốt | - | 形 | 好 | Cô ấy là một giáo viên [tốt]. | 她是一位好老師。 | 形容
+mới | - | 形 | 新 | Tôi có một cái điện thoại [mới]. | 我有一支新手機。 | 形容
+cũ | - | 形 | 舊 | Quyển sách này rất [cũ]. | 這本書很舊。 | 形容
+nhiều | - | 形 | 多 | Tôi có [nhiều] bạn ở Việt Nam. | 我在越南有很多朋友。 | 形容
+ít | - | 形 | 少 | Hôm nay lớp tôi rất [ít] người. | 今天我們班人很少。 | 形容
+vui | - | 形 | 高興、開心 | Hôm nay tôi rất [vui]. | 今天我很開心。 | 形容
+cao | 漢越：高 | 形 | 高 | Anh trai tôi rất [cao]. | 我哥哥很高。 | 形容
+// 常用詞
+rất | - | 副 | 很 | Món này [rất] ngon. | 這道菜很好吃。 | 常用詞
+cũng | - | 副 | 也 | Tôi [cũng] là người Đài Loan. | 我也是台灣人。 | 常用詞
+và | - | 連 | 和 | Tôi có một con chó [và] hai con mèo. | 我有一隻狗和兩隻貓。 | 常用詞
+gì | - | 代 | 什麼 | Đây là cái [gì]? | 這是什麼？ | 常用詞
+ai | - | 代 | 誰 | [Ai] là giáo viên của bạn? | 誰是你的老師？ | 常用詞
+của | - | 介 | 的（表示所有） | Đây là sách [của] tôi. | 這是我的書。 | 常用詞
+với | - | 介 | 和、跟 | Tôi sống [với] bố mẹ. | 我跟爸媽住。 | 常用詞
+// 學校與職業
+giáo viên | 漢越：教員 | 名 | 老師、教師 | Chị ấy là [giáo viên] tiếng Anh. | 她是英文老師。 | 學校
+học sinh | 漢越：學生 | 名 | 學生（中小學） | Em gái tôi là [học sinh] lớp năm. | 我妹妹是五年級的學生。 | 學校
+sinh viên | 漢越：生員 | 名 | 大學生 | Anh ấy là [sinh viên] năm thứ hai. | 他是大二的學生。 | 學校
+bác sĩ | 漢越：博士 | 名 | 醫生 | Chị gái tôi là [bác sĩ]. | 我姊姊是醫生。 | 學校
+tiếng Việt | - | 名 | 越南語 | [Tiếng Việt] có sáu thanh điệu. | 越南語有六個聲調。 | 學校
+tiếng Trung | - | 名 | 中文 | Bạn tôi học [tiếng Trung] ở Đài Loan. | 我朋友在台灣學中文。 | 學校
+lớp | - | 名 | 班級、年級 | [Lớp] tôi có mười người. | 我們班有十個人。 | 學校
+
+# GRAMMAR
+G | 基本語序：主詞＋動詞＋受詞 | 越南語和中文一樣是「主詞＋動詞＋受詞」。動詞不會因為人稱、時態、單複數而變化，所以最重要的是把詞放在對的位置。 | Tôi ăn phở. | 我吃河粉。
+Q | 下列哪一句的語序正確？ | Tôi phở ăn. | Ăn tôi phở. | Tôi ăn phở. | Phở tôi ăn là. | C | 語序是主詞（Tôi）＋動詞（ăn）＋受詞（phở）。
+Q | 「我哥哥學中文。」哪一句正確？ | Anh trai tôi học tiếng Trung. | Anh trai tôi tiếng Trung học. | Học anh trai tôi tiếng Trung. | Tiếng Trung học anh trai tôi. | A | 主詞 Anh trai tôi 在前，動詞 học 居中，受詞 tiếng Trung 在後。
+G | là：「是」 | 「A là B」表示「A 是 B」，B 是名詞（身分、職業、國籍）。形容詞當述語時不加 là：說 Phở rất ngon，不說 Phở là ngon。 | Tôi là sinh viên. | 我是大學生。
+Q | Đây ___ mẹ tôi. | rất | là | của | không | B | 後面是名詞「mẹ tôi」，用 là 表示「這是我媽媽」。
+Q | 下列哪一句正確？ | Phở này là ngon. | Phở này ngon là. | Phở là này ngon. | Phở này rất ngon. | D | ngon 是形容詞，直接當述語，前面可以加 rất，不加 là。
+G | 人稱：用親屬稱謂代替「你、我」 | 越南語依對方的年齡、性別選稱呼：年紀稍長的男性稱 anh、女性稱 chị，年紀比自己小的稱 em，年長者稱 ông、bà，平輩朋友可以稱 bạn。同一個詞可以是「你」也可以是「我」：對哥哥姊姊輩的人自稱 em，對弟妹輩的人自稱 anh 或 chị。tôi 是中性的「我」，用在正式或不熟的場合。 | Anh có khỏe không? – Anh khỏe, cảm ơn em. | 你好嗎？—我很好，謝謝你。
+Q | 你要問一位比你大幾歲的女同事「妳好嗎？」，應該說哪一句？ | Em có khỏe không? | Chị có khỏe không? | Ông có khỏe không? | Anh có khỏe không? | B | 對年紀稍長的女性稱 chị。em 是稱比自己小的人，ông 稱年長男性，anh 稱年紀稍長的男性。
+Q | 學生跟女老師說話時，通常怎麼稱呼老師和自己？ | 稱老師 em，自稱 cô | 稱老師 chị，自稱 anh | 稱老師 cô，自稱 em | 稱老師 bạn，自稱 tôi | C | 女老師稱 cô，學生自稱 em。
+G | 第三人稱與複數：ấy、các、chúng tôi、chúng ta | 在稱謂後面加 ấy 就是第三人稱：anh ấy（他）、chị ấy、cô ấy（她）。在稱謂前面加 các 表示複數的「你們」：các bạn、các anh chị。chúng tôi 是不包括聽話者的「我們」，chúng ta 包括聽話者。họ 是「他們」。 | Chị ấy là bạn của chúng tôi. | 她是我們的朋友。
+Q | 「他是越南人。」哪一句正確？ | Anh là người Việt Nam. | Các anh là người Việt Nam. | Chúng ta là người Việt Nam. | Anh ấy là người Việt Nam. | D | anh ấy 是「他」。anh 是「你」，các anh 是「你們」，chúng ta 是「我們」。
+Q | 你邀請面前的朋友：「我們（你和我）去吃河粉吧！」 ___ đi ăn phở nhé! | Chúng ta | Chúng tôi | Họ | Cô ấy | A | 包括聽話者的「我們」用 chúng ta。chúng tôi 不包括對方。
+G | 否定：không | 在動詞或形容詞前面加 không 表示否定。「是」字句的否定要用 không phải là。 | Tôi không uống cà phê. | 我不喝咖啡。
+Q | 「我不喜歡魚。」Tôi ___ thích cá. | là không | không | không là | phải | B | 動詞 thích 的否定直接在前面加 không。
+Q | 「我不是老師。」哪一句正確？ | Tôi không giáo viên. | Tôi là không giáo viên. | Tôi không phải là giáo viên. | Tôi phải không là giáo viên. | C | là 的否定是 không phải là。
+G | 是非問句：có … không？／… phải không？ | 動詞或形容詞的問句是「主詞＋(có)＋動詞／形容詞＋không？」，肯定回答 Có，否定回答 Không。「是」字句用「…, phải không？」確認，回答 Vâng 或 Không phải。 | Anh có thích phở không? – Có, tôi rất thích. | 你喜歡河粉嗎？—喜歡，我很喜歡。
+Q | Chị có uống trà ___? – Có, cảm ơn em. | gì | ai | là | không | D | 「có＋動詞＋không？」是是非問句的固定句型。
+Q | 「你是大學生，對嗎？」哪一句正確？ | Bạn là sinh viên, phải không? | Bạn có sinh viên không? | Bạn không là sinh viên? | Bạn sinh viên là không? | A | 「是」字句用「…, phải không？」來確認。Bạn có sinh viên không? 的意思是「你有大學生嗎？」。
+G | 疑問詞：gì、ai、đâu、nào | 疑問詞放在答案原本的位置，語序不用調整：Anh ăn gì?（你吃什麼？）、Chị sống ở đâu?（妳住哪裡？）、Ai là giáo viên?（誰是老師？）。nào 是「哪一個」，放在名詞後面：người nước nào（哪一國人）。 | Bạn tên là gì? | 你叫什麼名字？
+Q | Anh sống ở ___? – Tôi sống ở Đài Bắc. | gì | ai | đâu | mấy | C | 回答是地點，問「哪裡」用 ở đâu。
+Q | ___ là giáo viên của bạn? – Cô Lan là giáo viên của tôi. | Gì | Ai | Đâu | Bao nhiêu | B | 問「誰」用 ai。
+G | 數字的說法與 mấy、bao nhiêu | 11～19 是 mười＋個位數，20 以上是「個位數＋mươi」：hai mươi、ba mươi。要注意：15 說 mười lăm，25、35… 的「五」也說 lăm；21、31… 的「一」說 mốt（hai mươi mốt）。問十以下的小數量用 mấy，問比較大的數量或價錢用 bao nhiêu。 | Năm nay tôi hai mươi lăm tuổi. | 我今年二十五歲。
+Q | 「15」的越南文是哪一個？ | mười năm | mười lăm | năm mười | năm mươi | B | 15 的個位數「五」要說 lăm。mười năm 是「十年」，năm mươi 是 50。
+Q | 「21」的越南文是哪一個？ | hai mười một | mười hai mốt | hai một mươi | hai mươi mốt | D | 20 以上用 mươi，而且個位數的「一」要說 mốt。
+G | 類別詞（量詞）：cái、con、quyển | 數東西時用「數字＋類別詞＋名詞」，和中文「一張桌子、兩隻貓」的順序一樣。沒有生命的物品多半用 cái（một cái bàn），動物用 con（hai con mèo），書本用 quyển（南方說 cuốn）。 | Nhà tôi có hai con chó và một con mèo. | 我家有兩隻狗和一隻貓。
+Q | Tôi có ba ___ mèo. | con | cái | quyển | người | A | 動物用類別詞 con。
+Q | Nhà tôi có bốn ___ ghế. | con | người | cái | quyển | C | 椅子是沒有生命的物品，用 cái。
+G | 形容詞和指示詞放在名詞後面 | 修飾語放在名詞的後面，和中文相反：sách mới（新書）、phở bò（牛肉河粉）。指示詞 này（這）、kia（那）放在最後面：cái bàn mới này（這張新桌子）。 | Con mèo nhỏ này rất đẹp. | 這隻小貓很漂亮。
+Q | 「新手機」的越南文是哪一個？ | mới điện thoại | điện mới thoại | mới của điện thoại | điện thoại mới | D | 形容詞 mới 放在名詞 điện thoại 的後面。
+Q | 「這本舊書」的越南文是哪一個？ | này quyển sách cũ | quyển sách cũ này | quyển cũ sách này | cũ quyển sách này | B | 順序是「類別詞＋名詞＋形容詞＋指示詞」。
+G | 所有：của | 「所有物＋của＋所有者」：sách của tôi（我的書），順序和中文相反。親屬或關係密切的名詞常常省略 của：mẹ tôi（我媽媽）、nhà tôi（我家）。 | Đây là điện thoại của anh ấy. | 這是他的手機。
+Q | 「我朋友的書」的越南文是哪一個？ | sách của bạn tôi | của bạn tôi sách | bạn tôi của sách | tôi của bạn sách | A | 所有物 sách 在前，接 của，再接所有者 bạn tôi。
+Q | Cái bút này ___ ai? – Của tôi. | là | có | của | ở | C | 問「是誰的」用 của ai。
+G | có：有 | có 表示擁有，也表示某個地方有某物：Tôi có hai em gái.／Ở đây có nhiều người. 否定是 không có（沒有）。 | Gia đình tôi có năm người. | 我家有五個人。
+Q | 「我沒有哥哥。」Tôi ___ có anh trai. | là | rất | của | không | D | 「沒有」是 không có。
+Q | 「這裡有很多學生。」哪一句正確？ | Ở đây là nhiều học sinh. | Ở đây có nhiều học sinh. | Ở đây nhiều có học sinh. | Có ở đây học sinh nhiều. | B | 表示某處有某物用「地點＋có＋名詞」，數量詞 nhiều 放在名詞前面。
+G | muốn、thích＋動詞 | muốn（想要）和 thích（喜歡）後面直接接動詞或名詞，中間不用加任何字。否定在前面加 không。 | Tôi muốn uống trà, tôi không thích cà phê. | 我想喝茶，我不喜歡咖啡。
+Q | 「我想去越南。」Em ___ đi Việt Nam. | muốn | là | của | ở | A | muốn 後面直接接動詞 đi。
+Q | 下列哪一句正確？ | Tôi thích là nghe nhạc. | Tôi nghe thích nhạc. | Tôi thích nghe nhạc. | Tôi thích của nghe nhạc. | C | thích 後面直接接動詞 nghe，不需要 là 或 của。
+G | 地點與鐘點：ở、lúc | 地點用「ở＋地方」，通常放在動詞和受詞的後面：Tôi học tiếng Việt ở trường. 鐘點用「lúc＋時間」。hôm nay、buổi sáng 這類時間詞可以放在句首或句尾。 | Tôi ăn sáng ở nhà lúc bảy giờ. | 我七點在家吃早餐。
+Q | 「我在台北學越南語。」哪一句正確？ | Tôi ở Đài Bắc tiếng Việt học. | Tôi học ở tiếng Việt Đài Bắc. | Ở tôi học Đài Bắc tiếng Việt. | Tôi học tiếng Việt ở Đài Bắc. | D | 「ở＋地點」放在動詞和受詞的後面。
+Q | Tôi đi làm ___ tám giờ. | ở | lúc | của | là | B | 鐘點前面用 lúc。ở 用在地點前面。
+
+# READING
+R | Gia đình tôi | Tôi tên là Minh. Năm nay tôi hai mươi tuổi. Tôi là sinh viên. Gia đình tôi có bốn người: bố, mẹ, chị gái và tôi. Bố tôi là bác sĩ. Mẹ tôi là giáo viên. Chị gái tôi sống ở Hà Nội. Nhà tôi có một con chó nhỏ. Tôi rất yêu gia đình tôi. | 我叫明。今年我二十歲。我是大學生。我家有四個人：爸爸、媽媽、姊姊和我。我爸爸是醫生。我媽媽是老師。我姊姊住在河內。我家有一隻小狗。我很愛我的家人。
+Q | Minh bao nhiêu tuổi? | Mười hai tuổi | Hai mươi tuổi | Hai mươi hai tuổi | Bốn mươi tuổi | B | 短文說「Năm nay tôi hai mươi tuổi」，是二十歲。
+Q | Mẹ của Minh làm nghề gì? | Bác sĩ | Sinh viên | Giáo viên | Học sinh | C | 短文說「Mẹ tôi là giáo viên」。當醫生的是爸爸。
+Q | Nhà Minh có con gì? | Một con mèo | Hai con chó | Một con cá | Một con chó | D | 短文說「Nhà tôi có một con chó nhỏ」，有一隻小狗。
+R | Một ngày của Lan | Tôi là Lan. Buổi sáng tôi ăn bánh mì và uống cà phê sữa. Tám giờ tôi đi học. Tôi học tiếng Trung ở trường. Lớp tôi có mười người. Cô giáo của tôi là người Đài Loan. Cô ấy rất tốt. Buổi tối tôi ở nhà, đọc sách và nghe nhạc. | 我是蘭。早上我吃麵包、喝牛奶咖啡。八點我去上學。我在學校學中文。我們班有十個人。我的老師是台灣人。她人很好。晚上我在家看書、聽音樂。
+Q | Buổi sáng Lan uống gì? | Cà phê sữa | Trà nóng | Nước | Không uống gì | A | 短文說早上「uống cà phê sữa」。
+Q | Lan học gì ở trường? | Tiếng Việt | Tiếng Anh | Tiếng Trung | Âm nhạc | C | 短文說「Tôi học tiếng Trung ở trường」。
+Q | Cô giáo của Lan là người nước nào? | Người Việt Nam | Người Đài Loan | Người Nhật Bản | Người Hàn Quốc | B | 短文說「Cô giáo của tôi là người Đài Loan」。
+R | Quán phở gần nhà | Gần nhà tôi có một quán phở nhỏ. Phở ở đây rất ngon. Một bát phở bò giá bốn mươi nghìn đồng. Tôi thích phở bò, em trai tôi thích phở gà. Chủ nhật, gia đình tôi thường ăn sáng ở đây. Bà chủ quán rất vui vẻ. Bà ấy biết tên tôi. | 我家附近有一家小河粉店。這裡的河粉很好吃。一碗牛肉河粉四萬盾。我喜歡牛肉河粉，我弟弟喜歡雞肉河粉。星期日，我們家常在這裡吃早餐。老闆娘很開朗。她知道我的名字。
+Q | Một bát phở bò giá bao nhiêu? | Bốn nghìn đồng | Mười bốn nghìn đồng | Bốn trăm nghìn đồng | Bốn mươi nghìn đồng | D | 短文說「giá bốn mươi nghìn đồng」，是四萬盾。
+Q | Em trai thích ăn gì? | Phở gà | Phở bò | Bánh mì | Cơm gà | A | 短文說「em trai tôi thích phở gà」。喜歡牛肉河粉的是「我」。
+Q | Gia đình thường ăn sáng ở quán phở vào ngày nào? | Thứ hai | Thứ bảy | Chủ nhật | Mỗi ngày | C | 短文說「Chủ nhật, gia đình tôi thường ăn sáng ở đây」。
+R | Anh Nam, bạn tôi | Đây là anh Nam, bạn của tôi. Anh ấy là người Việt Nam. Anh ấy sống ở Đài Bắc với vợ và hai con. Anh Nam nói tiếng Trung rất tốt. Tôi học tiếng Việt với anh ấy mỗi thứ bảy. Anh ấy thích trà sữa Đài Loan, còn tôi thích cà phê Việt Nam. | 這是南哥，我的朋友。他是越南人。他和太太、兩個孩子住在台北。南哥中文說得很好。我每個星期六跟他學越南語。他喜歡台灣的奶茶，而我喜歡越南咖啡。
+Q | Anh Nam sống ở đâu? | Hà Nội | Đài Bắc | Đài Trung | Huế | B | 短文說「Anh ấy sống ở Đài Bắc」。
+Q | Anh Nam có mấy con? | Hai | Một | Ba | Bốn | A | 短文說他和太太、「hai con」（兩個孩子）一起住。
+Q | Người viết học tiếng Việt vào ngày nào? | Thứ hai | Chủ nhật | Mỗi ngày | Thứ bảy | D | 短文說「mỗi thứ bảy」，每個星期六。
+
+# DIALOG
+D | 第一次見面
+- | Mai | Chào anh. Em tên là Mai. Anh tên là gì? | 你好。我叫梅。你叫什麼名字？
+- | Hùng | Chào em. Anh tên là Hùng. Rất vui được gặp em. | 妳好。我叫雄。很高興認識妳。
+- | Mai | Anh là người nước nào? | 你是哪一國人？
+- | Hùng | Anh là người Việt Nam. Còn em? | 我是越南人。妳呢？
+- | Mai | Em là người Đài Loan. Em là sinh viên. | 我是台灣人。我是大學生。
+- | Hùng | Em học tiếng Việt ở đâu? | 妳在哪裡學越南語？
+- | Mai | Em học ở Đài Bắc. Tiếng Việt rất hay! | 我在台北學。越南語很有意思！
+- | Hùng | Em nói tiếng Việt tốt lắm. | 妳越南語說得很好。
+D | 在河粉店點餐
+- | Nhân viên | Chào chị. Chị muốn ăn gì ạ? | 您好。您想吃什麼？
+- | Lan | Cho tôi một bát phở bò. | 給我一碗牛肉河粉。
+- | Nhân viên | Vâng. Chị uống gì ạ? | 好的。您要喝什麼？
+- | Lan | Ở đây có trà đá không? | 這裡有冰茶嗎？
+- | Nhân viên | Có ạ. Một bát phở bò và một cốc trà đá, phải không ạ? | 有的。一碗牛肉河粉和一杯冰茶，對嗎？
+- | Lan | Vâng. Bao nhiêu tiền? | 對。多少錢？
+- | Nhân viên | Bốn mươi lăm nghìn đồng ạ. | 四萬五千盾。
+- | Lan | Tôi gửi tiền. Cảm ơn em. | 錢給你。謝謝你。
+D | 看照片介紹家人
+- | Nam | Đây là ảnh gia đình em, phải không? | 這是妳家人的照片，對嗎？
+- | Hoa | Vâng. Đây là bố mẹ em, còn đây là anh trai em. | 對。這是我爸媽，這是我哥哥。
+- | Nam | Anh trai em làm nghề gì? | 妳哥哥做什麼工作？
+- | Hoa | Anh ấy là bác sĩ. Anh ấy sống ở Đà Nẵng. | 他是醫生。他住在峴港。
+- | Nam | Em có em gái không? | 妳有妹妹嗎？
+- | Hoa | Không, em không có em gái. Anh có mấy anh chị em? | 沒有，我沒有妹妹。你有幾個兄弟姊妹？
+- | Nam | Anh có một chị gái và một em trai. | 我有一個姊姊和一個弟弟。
+- | Hoa | Gia đình anh sống ở đâu? | 你的家人住在哪裡？
+- | Nam | Gia đình anh sống ở Hà Nội. | 我的家人住在河內。
+D | 問時間、約吃晚餐
+- | Linh | Anh Tuấn ơi, bây giờ là mấy giờ? | 俊哥，現在幾點？
+- | Tuấn | Bây giờ là sáu giờ ba mươi phút. | 現在六點三十分。
+- | Linh | Em đói quá. Anh có muốn đi ăn tối không? | 我好餓。你想去吃晚餐嗎？
+- | Tuấn | Có. Em thích ăn gì? | 好啊。妳喜歡吃什麼？
+- | Linh | Em thích cơm gà. Gần đây có một nhà hàng rất ngon. | 我喜歡雞肉飯。這附近有一家很好吃的餐廳。
+- | Tuấn | Tốt quá! Chúng ta đi lúc bảy giờ nhé. | 太好了！我們七點去吧。
+- | Linh | Vâng. Ngày mai anh có đi làm không? | 好。你明天要上班嗎？
+- | Tuấn | Không, ngày mai là chủ nhật. | 不用，明天是星期日。

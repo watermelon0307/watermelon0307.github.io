@@ -1,0 +1,205 @@
+// B1・獨立
+# VOCAB
+// 工作
+un'azienda | adˈdzjɛnda | 名 | 公司、企業 | Lavoro in un'[azienda] che produce scarpe. | 我在一家製鞋公司上班。 | 工作
+il collega | kolˈlɛɡa | 名 | 同事 | Vado a pranzo con un [collega]. | 我跟一位同事去吃午餐。 | 工作
+il colloquio | kolˈlɔkwjo | 名 | 面試、面談 | Domani ho un [colloquio] di lavoro. | 明天我有工作面試。 | 工作
+lo stipendio | stiˈpɛndjo | 名 | 薪水 | Con questo [stipendio] non riesco a risparmiare. | 靠這份薪水我存不了錢。 | 工作
+il contratto | - | 名 | 合約 | Ho firmato un [contratto] di un anno. | 我簽了一年的合約。 | 工作
+il capo | - | 名 | 主管、老闆 | Il mio [capo] è molto esigente. | 我的主管要求很高。 | 工作
+la riunione | - | 名 | 會議 | La [riunione] è durata tre ore. | 會議開了三個小時。 | 工作
+assumere | as-SÙ-me-re | 動 | 僱用、承擔 | L'azienda vuole [assumere] dieci persone. | 公司想僱用十個人。 | 工作
+la carriera | karˈrjɛra | 名 | 職業生涯、事業 | Ha lasciato la città per fare [carriera] all'estero. | 他離開這座城市，到國外發展事業。 | 工作
+un'esperienza | espeˈrjɛntsa | 名 | 經驗、經歷 | Ho tre anni di [esperienza] in questo settore. | 我在這個領域有三年經驗。 | 工作
+guadagnare | ɡwadaɲˈɲare | 動 | 賺（錢） | Quanto [guadagna] un insegnante in Italia? | 在義大利老師賺多少錢？ | 工作
+disoccupato | - | 形 | 失業的 | Mio cugino è [disoccupato] da sei mesi. | 我表哥失業六個月了。 | 工作
+// 健康
+la salute | - | 名 | 健康 | Lo sport fa bene alla [salute]. | 運動有益健康。 | 健康
+il medico | MÈ-di-co | 名 | 醫生 | Se non stai meglio, chiama il [medico]. | 如果你沒有好一點，就打電話給醫生。 | 健康
+un ospedale | - | 名 | 醫院 | Mia nonna è in [ospedale] da lunedì. | 我奶奶從星期一就住院了。 | 健康
+la febbre | ˈfɛbbre | 名 | 發燒 | Ho la [febbre] a trentanove. | 我發燒到三十九度。 | 健康
+il dolore | - | 名 | 疼痛、痛苦 | Sento un forte [dolore] alla schiena. | 我的背很痛。 | 健康
+la medicina | mediˈtʃina | 名 | 藥、醫學 | Devo prendere questa [medicina] tre volte al giorno. | 這個藥我一天要吃三次。 | 健康
+la ricetta | riˈtʃɛtta | 名 | 處方箋、食譜 | Per questo farmaco serve la [ricetta]. | 這種藥需要處方箋。 | 健康
+il raffreddore | - | 名 | 感冒 | Ho preso un brutto [raffreddore]. | 我得了重感冒。 | 健康
+la tosse | - | 名 | 咳嗽 | Questo sciroppo è per la [tosse]. | 這個糖漿是治咳嗽的。 | 健康
+guarire | ɡwaˈrire | 動 | 痊癒、治好 | Sono [guarito] in pochi giorni. | 我幾天就好了。 | 健康
+ammalarsi | - | 動 | 生病 | In inverno [mi ammalo] spesso. | 冬天我常生病。 | 健康
+lo stomaco | STÒ-ma-co | 名 | 胃 | Mi fa male lo [stomaco]. | 我胃痛。 | 健康
+// 表達意見
+pensare | - | 動 | 想、認為 | [Penso] che tu abbia ragione. | 我認為你說得對。 | 表達意見
+credere | CRÉ-de-re | 動 | 相信、認為 | Non [credo] che sia una buona idea. | 我不認為這是個好主意。 | 表達意見
+secondo me | - | 片語 | 依我看 | [Secondo me], dovresti accettare. | 依我看，你應該接受。 | 表達意見
+un'opinione | - | 名 | 意見、看法 | Vorrei sapere la tua [opinione]. | 我想知道你的看法。 | 表達意見
+d'accordo | dakˈkɔrdo | 片語 | 同意、好的 | Non sono [d'accordo] con te. | 我不同意你的看法。 | 表達意見
+il motivo | - | 名 | 原因、理由 | Qual è il [motivo] del ritardo? | 誤點的原因是什麼？ | 表達意見
+il vantaggio | vanˈtaddʒo | 名 | 優點、好處 | Abitare in centro ha molti [vantaggi]. | 住在市中心有很多好處。 | 表達意見
+lo svantaggio | zvanˈtaddʒo | 名 | 缺點、壞處 | Lo [svantaggio] è che l'affitto è alto. | 缺點是房租很高。 | 表達意見
+discutere | di-SCÙ-te-re | 動 | 討論、爭論 | Abbiamo [discusso] del progetto per ore. | 這個計畫我們討論了好幾個小時。 | 表達意見
+convincere | con-VÌN-ce-re | 動 | 說服 | Mi hai [convinto]: vengo anch'io. | 你說服我了：我也去。 | 表達意見
+sembrare | - | 動 | 似乎、看起來 | Mi [sembra] una soluzione ragionevole. | 我覺得這是個合理的解決辦法。 | 表達意見
+consigliare | konsiʎˈʎare | 動 | 建議、推薦 | Che cosa mi [consigli] di fare? | 你建議我怎麼做？ | 表達意見
+// 情感
+la paura | - | 名 | 害怕、恐懼 | Ho [paura] di sbagliare. | 我怕犯錯。 | 情感
+sperare | - | 動 | 希望 | [Spero] di rivederti presto. | 我希望很快再見到你。 | 情感
+preoccupato | - | 形 | 擔心的 | Sono [preoccupato] per l'esame di domani. | 我很擔心明天的考試。 | 情感
+arrabbiato | - | 形 | 生氣的 | Perché sei [arrabbiata] con me? | 妳為什麼生我的氣？ | 情感
+orgoglioso | orɡoʎˈʎoso | 形 | 驕傲的、自豪的 | I genitori sono [orgogliosi] di lei. | 父母以她為榮。 | 情感
+deluso | - | 形 | 失望的 | Sono rimasto [deluso] dal film. | 這部電影讓我很失望。 | 情感
+annoiarsi | - | 動 | 覺得無聊 | Durante la riunione [mi sono annoiato]. | 開會的時候我覺得很無聊。 | 情感
+innamorarsi | - | 動 | 愛上 | [Si è innamorato] di una collega. | 他愛上了一位女同事。 | 情感
+piangere | PIÀN-ge-re | 動 | 哭 | Il bambino [piange] perché ha fame. | 小孩因為肚子餓在哭。 | 情感
+ridere | RÌ-de-re | 動 | 笑 | Con lui [rido] sempre tanto. | 跟他在一起我總是笑個不停。 | 情感
+// 教育
+un esame | - | 名 | 考試 | L'[esame] di matematica era difficile. | 數學考試很難。 | 教育
+il voto | - | 名 | 分數、成績 | Ha preso un bel [voto] in storia. | 他歷史考了好成績。 | 教育
+la laurea | LÀU-re-a | 名 | 大學學位 | Dopo la [laurea] vorrei lavorare all'estero. | 拿到大學學位後，我想去國外工作。 | 教育
+iscriversi | i-SCRÌ-ver-si | 動 | 報名、註冊 | [Mi sono iscritto] a un corso di cucina. | 我報名了一門烹飪課。 | 教育
+il corso | - | 名 | 課程 | Il [corso] dura sei mesi. | 這門課程為期六個月。 | 教育
+la materia | - | 名 | 科目 | Qual era la tua [materia] preferita a scuola? | 你在學校最喜歡的科目是什麼？ | 教育
+superare | - | 動 | 通過、克服 | Per [superare] l'esame devi studiare di più. | 想通過考試，你得多念一點書。 | 教育
+frequentare | - | 動 | 上（課）、就讀 | [Frequento] l'università di Bologna. | 我就讀波隆那大學。 | 教育
+// 媒體科技
+il sito | - | 名 | 網站 | Trovi tutte le informazioni sul [sito]. | 所有資訊你都可以在網站上找到。 | 媒體科技
+la rete | - | 名 | 網路 | Passo troppo tempo in [rete]. | 我花太多時間上網。 | 媒體科技
+scaricare | - | 動 | 下載 | Ho [scaricato] un'applicazione per imparare l'italiano. | 我下載了一個學義大利文的應用程式。 | 媒體科技
+il messaggio | mesˈsaddʒo | 名 | 訊息 | Ti ho mandato un [messaggio] stamattina. | 我今天早上傳了一則訊息給你。 | 媒體科技
+lo schermo | ˈskermo | 名 | 螢幕 | Lo [schermo] del mio telefono è rotto. | 我手機的螢幕破了。 | 媒體科技
+la notizia | noˈtittsja | 名 | 消息、新聞 | Hai sentito la [notizia]? | 你聽到那個消息了嗎？ | 媒體科技
+il giornale | dʒorˈnale | 名 | 報紙 | Mio padre legge il [giornale] ogni mattina. | 我父親每天早上看報紙。 | 媒體科技
+la pubblicità | pub-bli-ci-TÀ | 名 | 廣告 | In TV c'è troppa [pubblicità]. | 電視上的廣告太多了。 | 媒體科技
+// 居住生活
+un affitto | - | 名 | 房租 | L'[affitto] è di seicento euro al mese. | 房租每個月六百歐元。 | 居住生活
+il trasloco | trazˈlɔko | 名 | 搬家 | Gli amici mi hanno aiutato con il [trasloco]. | 朋友們幫我搬家。 | 居住生活
+la bolletta | - | 名 | 帳單（水電瓦斯） | La [bolletta] della luce è arrivata ieri. | 電費帳單昨天寄來了。 | 居住生活
+il quartiere | kwarˈtjɛre | 名 | 街區、社區 | Vivo in un [quartiere] tranquillo. | 我住在一個安靜的社區。 | 居住生活
+il rumore | - | 名 | 噪音、聲響 | Non riesco a dormire con questo [rumore]. | 這麼吵我睡不著。 | 居住生活
+il coinquilino | - | 名 | 室友 | Il mio [coinquilino] cucina benissimo. | 我的室友很會做菜。 | 居住生活
+la spesa | - | 名 | 採買、開銷 | Faccio la [spesa] una volta alla settimana. | 我一個星期買一次菜。 | 居住生活
+risparmiare | - | 動 | 節省、存錢 | Sto [risparmiando] per comprare una macchina. | 我正在存錢買車。 | 居住生活
+// 敘述經驗
+il ricordo | riˈkɔrdo | 名 | 回憶、紀念品 | Ho un bel [ricordo] di quella vacanza. | 那次假期給我留下美好的回憶。 | 敘述經驗
+ricordare | - | 動 | 記得、提醒 | Non [ricordo] il suo nome. | 我不記得他的名字。 | 敘述經驗
+dimenticare | - | 動 | 忘記 | Ho [dimenticato] le chiavi in ufficio. | 我把鑰匙忘在辦公室了。 | 敘述經驗
+succedere | suc-CÈ-de-re | 動 | 發生 | Che cosa è [successo] ieri sera? | 昨天晚上發生了什麼事？ | 敘述經驗
+accorgersi | ac-CÒR-ger-si | 動 | 察覺、發現 | Non [mi sono accorto] dell'errore. | 我沒有發現那個錯誤。 | 敘述經驗
+riuscire | rjuʃˈʃire | 動 | 成功、做得到 | Non [riesco] a trovare gli occhiali. | 我找不到眼鏡。 | 敘述經驗
+decidere | de-CÌ-de-re | 動 | 決定 | Abbiamo [deciso] di partire subito. | 我們決定馬上出發。 | 敘述經驗
+scegliere | SCÉ-glie-re | 動 | 選擇 | Non so quale [scegliere]. | 我不知道要選哪一個。 | 敘述經驗
+migliorare | miʎʎoˈrare | 動 | 改善、進步 | Il mio italiano è [migliorato] molto. | 我的義大利文進步很多。 | 敘述經驗
+purtroppo | purˈtrɔppo | 副 | 可惜、很遺憾 | [Purtroppo] non posso venire alla festa. | 很可惜我不能去派對。 | 敘述經驗
+comunque | - | 副 | 無論如何、還是 | Piove, ma esco [comunque]. | 雖然下雨，我還是要出門。 | 敘述經驗
+all'improvviso | - | 片語 | 突然 | [All'improvviso] ha cominciato a piovere. | 突然開始下雨了。 | 敘述經驗
+// 自然
+la natura | - | 名 | 大自然 | Mi piace camminare nella [natura]. | 我喜歡在大自然裡散步。 | 自然
+il bosco | ˈbɔsko | 名 | 樹林 | Abbiamo fatto una passeggiata nel [bosco]. | 我們在樹林裡散步。 | 自然
+il fiume | - | 名 | 河 | Il [fiume] attraversa la città. | 這條河流經城市。 | 自然
+il lago | - | 名 | 湖 | D'estate nuotiamo nel [lago]. | 夏天我們在湖裡游泳。 | 自然
+il paesaggio | paeˈzaddʒo | 名 | 風景 | Dalla finestra si vede un [paesaggio] bellissimo. | 從窗戶可以看到很美的風景。 | 自然
+un animale | - | 名 | 動物 | Qual è il tuo [animale] preferito? | 你最喜歡的動物是什麼？ | 自然
+
+# GRAMMAR
+G | passato prossimo 與 imperfetto 的分別 | passato prossimo 講一次完成的事件；imperfetto 講過去的習慣、持續中的動作、背景和狀態。「正在…的時候，發生了…」：背景用 imperfetto（常搭配 mentre），突然發生的事用 passato prossimo。 | Mentre cucinavo, è suonato il telefono. | 我正在做菜的時候，電話響了。
+Q | Mentre ___ la TV, è arrivato Marco. | guardavo | ho guardato | guarderò | guardo | A | mentre 後面是正在進行的背景動作，用 imperfetto：guardavo。
+Q | Ieri sera ___ al cinema e ho visto un bel film. | andavo | vado | sono andato | andrò | C | 昨天晚上去看電影是一次完成的事件，和後面的 ho visto 並列，用 passato prossimo：sono andato。
+G | 過去完成式（trapassato prossimo） | 表示在另一個過去動作之前就已經完成的事：avere 或 essere 的 imperfetto 加過去分詞（avevo mangiato、ero andato）。常和 già、non…ancora、appena 一起用。 | Quando sono arrivato, la lezione era già cominciata. | 我到的時候，課已經開始了。
+Q | Quando sono arrivato alla stazione, il treno ___ già partito. | sarà | era | aveva | è | B | 火車在我到達之前就開走了，用 trapassato prossimo；partire 的助動詞是 essere，所以是 era partito。
+Q | Non avevo fame perché ___ già mangiato. | ero | avrò | avrei | avevo | D | 「不餓」之前已經吃過了，用 trapassato prossimo；mangiare 的助動詞是 avere：avevo mangiato。
+G | 過去分詞與直接受詞代名詞的一致 | passato prossimo 用 avere 時，如果前面有直接受詞代名詞 lo、la、li、le，過去分詞要跟代名詞的性別、數一致。lo 和 la 在 avere 前面寫成 l'。 | — Hai comprato le mele? — Sì, le ho comprate. | 「你買蘋果了嗎？」「買了。」
+Q | — Hai visto Maria? — Sì, l'ho ___ ieri. | vista | visto | visti | viste | A | l' 代替 Maria（la），過去分詞要用陰性單數：vista。
+Q | — Dove sono le chiavi? — Le ho ___ sul tavolo. | messo | messa | messi | messe | D | le 代替 le chiavi（陰性複數），過去分詞用 messe。
+G | 組合代名詞（pronomi combinati） | 間接代名詞和直接代名詞一起用時，間接在前，而且 mi、ti、ci、vi 要變成 me、te、ce、ve：me lo、te la、ce li。第三人稱的 gli 和 le 都變成 glie-，和後面的代名詞連寫：glielo、gliela、glieli、gliele。 | Te lo spiego domani. | 我明天解釋給你聽。
+Q | — Mi presti il libro? — Sì, ___ presto domani. | te lo | ti lo | lo ti | te la | A | 間接代名詞在前，ti 遇到 lo 變成 te；il libro 是陽性單數，所以是 te lo。
+Q | Do il regalo a Paolo. → ___ do. | Gli lo | Lo gli | Glielo | Le lo | C | gli＋lo 要合寫成 glielo。
+G | 現在條件式（condizionale presente） | 用來客氣地請求、表達願望、給建議，或說假設的結果。字尾：-erei、-eresti、-erebbe、-eremmo、-ereste、-erebbero（-ire 動詞是 -irei…）。不規則字根和未來式相同：vorrei、potrei、dovrei、sarei、avrei、andrei、farei。 | Vorrei un bicchiere d'acqua. | 我想要一杯水。
+Q | Al tuo posto, io ___ con il medico. | parleresti | parlerei | parlerebbe | parleremmo | B | 主詞 io 的條件式字尾是 -erei：parlerei（如果我是你，我會去跟醫生談）。
+Q | Scusi, ___ dirmi dov'è la farmacia? | potresti | potrei | potrebbero | potrebbe | D | Scusi 表示對方是 Lei（您），動詞用第三人稱單數：potrebbe。potresti 是對 tu 說的。
+G | 命令式（tu、noi、voi） | tu 的命令式：-are 動詞用 -a（parla!），-ere、-ire 動詞用 -i（prendi! dormi!）；noi 和 voi 跟現在式一樣。否定的 tu 用「non＋原形」：non parlare! 常見不規則：va'、fa'、di'、sii、abbi。 | Non mangiare troppo! | 別吃太多！
+Q | Marco, ___ la finestra, per favore! | apri | apra | aprire | apre | A | 對 tu 的命令式，-ire 動詞用 -i：apri。apra 是對 Lei 的說法。
+Q | Luca, non ___ tardi stasera! | torna | torni | tornare | tornate | C | 對 tu 的否定命令式是「non＋原形」：non tornare。
+G | 敬語命令式（Lei） | 對 Lei 的命令式：-are 動詞用 -i（parli!），-ere、-ire 動詞用 -a（prenda! senta!）。不規則：vada、faccia、dica、venga、stia。代名詞放在動詞前面：si accomodi、mi dica。 | Prego, si accomodi! | 請坐！
+Q | Signora, ___ pure!（請進） | entra | entri | entrare | entrate | B | 對 Lei 的命令式，-are 動詞用 -i：entri。entra 是對 tu 說的。
+Q | Dottore, ___ che cosa devo fare.（請告訴我） | dimmi | dicami | mi dica | mi dire | C | 對 Lei 的命令式，dire 變成 dica，代名詞放在動詞前面：mi dica。dimmi 是對 tu 說的。
+G | 關係代名詞 che 與 cui | che 可以當主詞或直接受詞，不能放在介系詞後面。前面有介系詞時要用 cui：di cui、a cui、in cui、con cui。 | L'amico con cui lavoro è di Torino. | 跟我一起工作的朋友是杜林人。
+Q | Il libro ___ sto leggendo è molto interessante. | chi | cui | che | quale | C | 關係代名詞當直接受詞、前面沒有介系詞，用 che。
+Q | Questa è la città in ___ sono nato. | che | cui | chi | quale | B | 介系詞 in 後面要用 cui：in cui。
+G | 現在虛擬式（congiuntivo presente）：變化 | -are 動詞：-i、-i、-i、-iamo、-iate、-ino；-ere、-ire 動詞：-a、-a、-a、-iamo、-iate、-ano。三個單數人稱的形式相同，所以常把主詞說出來。不規則：essere → sia、avere → abbia、andare → vada、fare → faccia、potere → possa。 | Penso che lui parli bene. | 我認為他說得很好。
+Q | Penso che Maria ___ ragione. | abbia | ha | avere | abbiano | A | penso che 後面用虛擬式；主詞 Maria 是第三人稱單數，avere 的虛擬式是 abbia。
+Q | È importante che voi ___ in orario. | siete | essere | siano | siate | D | è importante che 後面用虛擬式；voi 配 siate。siete 是直述式，siano 是 loro。
+G | 虛擬式的用法 | 在表示意見、懷疑、願望、情緒的動詞或說法後面，che 子句用虛擬式：penso che、credo che、spero che、voglio che、ho paura che、è importante che。如果兩個子句的主詞相同，就改用「di＋原形」，不用 che。 | Spero che tu stia bene. | 我希望你一切都好。
+Q | Spero ___ presto.（我希望自己早點到） | che io arrivo | di arrivare | arrivare | che arrivare | B | 兩個動作的主詞都是「我」，用「di＋原形」：spero di arrivare。
+Q | Voglio che tu ___ la verità. | dici | dirai | dica | dire | C | voglio che 後面用虛擬式，dire 的虛擬式是 dica。
+G | 真實條件句（se＋直述式） | 可能實現的條件：se 子句用現在式或未來式，主句用現在式、未來式或命令式。se 後面不能用條件式。 | Se hai tempo, vieni a trovarmi. | 如果你有時間，來找我吧。
+Q | Se domani ___, restiamo a casa. | pioverebbe | piovuto | piovere | piove | D | 可能實現的條件用「se＋直述式」：se piove。se 後面不能接條件式 pioverebbe。
+Q | Se avrò tempo, ti ___. | chiamavo | chiamassi | chiamerò | chiamare | C | se 子句用未來式，主句也用未來式：ti chiamerò。
+G | ci 與 ne 搭配動詞 | ci 代替「a＋事物」：pensare a → ci penso、credere a → ci credo。ne 代替「di＋事物」：parlare di → ne parlo、avere bisogno di → ne ho bisogno。 | Non ci credo! | 我不相信！
+Q | — Pensi spesso al futuro? — Sì, ___ penso spesso. | ne | ci | lo | gli | B | pensare a 的「a＋事物」用 ci 代替：ci penso。
+Q | — Avete parlato del problema? — Sì, ___ abbiamo parlato ieri. | ne | ci | lo | li | A | parlare di 的「di＋事物」用 ne 代替：ne abbiamo parlato。
+G | 常用連接詞 | perché 和 siccome 表示原因，siccome 的子句放在句首；quindi、perciò 表示結果；anche se（雖然）後面用直述式；ma、però 表示轉折；mentre 表示同時或對比。 | Siccome era tardi, ho preso un taxi. | 因為時間很晚了，我搭了計程車。
+Q | ___ pioveva, siamo rimasti a casa. | Quindi | Però | Siccome | Perciò | C | 句首表示原因用 siccome（因為下雨，我們待在家）。quindi、perciò 表示結果，però 表示轉折。
+Q | Sono uscito ___ ero molto stanco.（雖然） | quindi | siccome | perciò | anche se | D | 「雖然」是 anche se，後面接直述式。
+G | 不規則的比較級 | buono → migliore、cattivo → peggiore、grande → maggiore、piccolo → minore 是形容詞，修飾名詞；bene → meglio、male → peggio 是副詞，修飾動詞。不能說 più meglio、più migliore。 | Questo ristorante è migliore dell'altro. | 這家餐廳比另一家好。
+Q | Oggi sto ___ di ieri. | migliore | meglio | più bene | buono | B | 修飾動詞 stare 要用副詞，bene 的比較級是 meglio。
+Q | Questo vino è ___ di quello. | migliore | più meglio | bene | più migliore | A | 修飾名詞 vino 用形容詞 buono 的比較級 migliore；前面不能再加 più。
+
+# READING
+R | 我的第一次面試 | La settimana scorsa ho fatto il mio primo colloquio di lavoro in un'azienda che vende mobili in tutta Europa. Ero molto nervosa, perché non avevo mai parlato con un direttore. Mi ero preparata per giorni: avevo letto tutte le informazioni sul sito e avevo ripetuto le risposte davanti allo specchio. Il colloquio è durato mezz'ora. Mi hanno chiesto perché volevo quel lavoro e quali lingue conoscevo. Ho risposto che parlo inglese e un po' di cinese. Alla fine il direttore mi ha sorriso e ha detto: «La chiameremo presto». Ieri è arrivata la telefonata: comincio lunedì prossimo! | 上星期我在一家把家具賣到全歐洲的公司，參加了我人生第一次工作面試。我非常緊張，因為我從來沒有跟主管級的人談過話。我準備了好幾天：把網站上所有的資訊都讀過，還對著鏡子反覆練習回答。面試進行了半個小時。他們問我為什麼想要那份工作、會哪些語言。我回答說我會說英文和一點中文。最後主管對我微笑，說：「我們很快會打電話給您。」昨天電話來了：我下星期一開始上班！
+Q | Perché la ragazza era nervosa? | Perché era in ritardo | Perché non aveva mai parlato con un direttore | Perché non conosceva l'azienda | Perché non parlava inglese | B | 文中說 Ero molto nervosa, perché non avevo mai parlato con un direttore。
+Q | Come si era preparata? | Aveva letto le informazioni sul sito e ripetuto le risposte | Aveva telefonato al direttore | Aveva studiato il cinese per giorni | Aveva comprato dei mobili | A | 文中說她讀了網站上的資訊，並對著鏡子練習回答。
+Q | Quando comincia a lavorare? | Ieri | Tra un mese | Lunedì prossimo | Non ha ottenuto il lavoro | C | 最後一句說 comincio lunedì prossimo（我下星期一開始）。
+R | 不需要吃藥 | Da qualche mese Roberto si sentiva sempre stanco e aveva spesso mal di testa. Secondo lui era colpa del lavoro, ma sua moglie gli ha consigliato di andare dal medico. Dopo la visita, la dottoressa gli ha spiegato che non era malato: semplicemente dormiva poco, mangiava male e non faceva sport. Gli ha detto: «Non Le serve una medicina, Le serve una vita più sana». Così Roberto ha cambiato abitudini. Adesso va a letto prima di mezzanotte, mangia più verdura e va in ufficio in bicicletta. All'inizio è stato difficile, però dopo due mesi si sente molto meglio e ha perso anche tre chili. Dice che è stata la decisione migliore dell'anno. | 這幾個月來，Roberto 總是覺得很累，還常常頭痛。他認為是工作的關係，但他太太建議他去看醫生。檢查之後，女醫師向他說明他並沒有生病：他只是睡得太少、吃得不好，又不運動。她對他說：「您需要的不是藥，而是更健康的生活。」於是 Roberto 改變了習慣。現在他午夜前上床睡覺，多吃蔬菜，騎腳踏車去辦公室。剛開始很難，不過兩個月後他覺得好多了，還瘦了三公斤。他說這是他今年做過最好的決定。
+Q | Chi ha consigliato a Roberto di andare dal medico? | Un collega | La dottoressa | Sua moglie | Un amico | C | 文中說 sua moglie gli ha consigliato di andare dal medico。
+Q | Secondo la dottoressa, qual era il problema? | Roberto aveva una malattia grave | Roberto lavorava troppo poco | Roberto prendeva troppe medicine | Roberto aveva abitudini poco sane | D | 醫師說他沒有生病，只是睡得少、吃得不好、不運動，也就是生活習慣不健康。
+Q | Come va in ufficio adesso? | In bicicletta | In macchina | A piedi | In autobus | A | 文中說 va in ufficio in bicicletta（騎腳踏車去辦公室）。
+R | 城市還是小鎮 | Molti giovani italiani lasciano i piccoli paesi per trasferirsi in città, dove ci sono più università e più possibilità di lavoro. Mia cugina Marta, invece, ha fatto il contrario. Dopo dieci anni a Milano ha deciso di tornare nel paese dei nonni, in montagna. Lavora da casa con il computer e nel tempo libero cura un piccolo orto. Dice che in città guadagnava di più, ma spendeva quasi tutto per l'affitto e non aveva mai tempo per sé. Io credo che abbia ragione, anche se la vita in paese non è sempre facile: i negozi sono pochi, la connessione a volte è lenta e l'ospedale più vicino è a quaranta chilometri. Secondo me, però, la tranquillità vale più dello stipendio. | 許多義大利年輕人離開小鎮搬到城市，因為那裡有更多大學和工作機會。我的表姊 Marta 卻反其道而行。在米蘭待了十年之後，她決定回到祖父母在山上的小鎮。她用電腦在家工作，空閒時照顧一小塊菜園。她說在城市賺得比較多，但幾乎全都花在房租上，而且從來沒有屬於自己的時間。我認為她說得對，雖然小鎮的生活不一定輕鬆：商店很少，網路連線有時候很慢，最近的醫院在四十公里外。不過依我看，寧靜比薪水更有價值。
+Q | Perché molti giovani vanno in città? | Per studiare e trovare lavoro | Per vivere vicino ai nonni | Per pagare meno affitto | Per avere un orto | A | 文中說城市裡 ci sono più università e più possibilità di lavoro。
+Q | Che cosa faceva Marta con i soldi a Milano? | Li risparmiava | Li spendeva quasi tutti per l'affitto | Li mandava ai nonni | Comprava computer | B | 文中說 spendeva quasi tutto per l'affitto（幾乎都花在房租上）。
+Q | Quale problema del paese è citato nel testo? | C'è troppo rumore | Gli affitti sono alti | L'ospedale è lontano | Non si può lavorare da casa | C | 文中提到 l'ospedale più vicino è a quaranta chilometri（最近的醫院在四十公里外）。
+R | 忘在火車上的行李箱 | Due anni fa sono andato in Sicilia con il mio migliore amico. Avevamo organizzato tutto con cura, ma il primo giorno è successo un piccolo disastro: appena arrivati a Palermo, mi sono accorto che avevo dimenticato la valigia sul treno per l'aeroporto! Dentro c'erano i vestiti, il caricabatterie e perfino il costume da bagno. All'inizio ero arrabbiato con me stesso, poi il mio amico ha cominciato a ridere e ho riso anch'io. Abbiamo comprato due magliette e un costume al mercato e siamo partiti lo stesso per il mare. Tre giorni dopo mi hanno telefonato dall'ufficio oggetti smarriti: avevano trovato la valigia. Oggi quel viaggio è uno dei miei ricordi più belli. | 兩年前我和我最好的朋友去了西西里。我們本來把一切都安排得很仔細，可是第一天就出了個小狀況：一到巴勒摩，我才發現我把行李箱忘在開往機場的火車上了！裡面有衣服、充電器，連泳褲都在裡面。一開始我很氣自己，後來我朋友笑了起來，我也跟著笑了。我們在市場買了兩件 T 恤和一件泳褲，還是照樣出發去海邊。三天後，失物招領處打電話給我：他們找到行李箱了。如今那趟旅行是我最美好的回憶之一。
+Q | Dove aveva dimenticato la valigia? | In albergo | Sul treno | In aereo | Al mercato | B | 文中說 avevo dimenticato la valigia sul treno per l'aeroporto。
+Q | Come ha reagito l'amico? | Si è arrabbiato | È tornato a casa | Ha cominciato a ridere | Ha chiamato la polizia | C | 文中說 il mio amico ha cominciato a ridere（我朋友笑了起來）。
+Q | Che cosa è successo tre giorni dopo? | Hanno trovato la valigia | Sono tornati a casa | Ha perso anche il telefono | Hanno comprato una valigia nuova | A | 文中說失物招領處打電話來：avevano trovato la valigia。
+
+# DIALOG
+D | 看醫生
+- | Dottoressa | Buongiorno, si accomodi. Mi dica, che cosa si sente? | 您好，請坐。請說，您哪裡不舒服？
+- | Paziente | Buongiorno, dottoressa. Da tre giorni ho la tosse e mal di gola. | 醫師您好。我咳嗽、喉嚨痛已經三天了。
+- | Dottoressa | Ha anche la febbre? | 也有發燒嗎？
+- | Paziente | Ieri sera avevo trentotto e mezzo. | 昨天晚上燒到三十八度半。
+- | Dottoressa | Apra la bocca, per favore… Sì, la gola è molto rossa. È un'influenza. | 請張開嘴巴……對，喉嚨很紅。是流行性感冒。
+- | Paziente | Devo prendere degli antibiotici? | 我需要吃抗生素嗎？
+- | Dottoressa | No, non servono. Le scrivo una ricetta per uno sciroppo. Beva molta acqua e si riposi. | 不用，不需要。我開一張糖漿的處方箋給您。請多喝水、多休息。
+- | Paziente | Posso andare a lavorare domani? | 我明天可以去上班嗎？
+- | Dottoressa | Meglio di no. Resti a casa almeno due giorni. | 最好不要。請至少在家休息兩天。
+- | Paziente | Va bene, grazie mille, dottoressa. | 好的，非常謝謝您，醫師。
+D | 工作面試
+- | Direttrice | Buongiorno, signor Conti. Mi parli un po' di Lei. | 您好，Conti 先生。請稍微介紹一下您自己。
+- | Conti | Buongiorno. Mi sono laureato in economia due anni fa e ho lavorato in una piccola azienda di Bologna. | 您好。我兩年前從經濟系畢業，之後在波隆那的一家小公司工作。
+- | Direttrice | Perché vorrebbe cambiare lavoro? | 您為什麼想換工作？
+- | Conti | Vorrei fare un'esperienza in un'azienda internazionale e migliorare il mio inglese. | 我想在國際企業累積經驗，並且加強我的英文。
+- | Direttrice | Qual è, secondo Lei, il Suo punto di forza? | 您認為自己的強項是什麼？
+- | Conti | Credo di essere preciso e di lavorare bene in gruppo. | 我認為我做事仔細，而且善於團隊合作。
+- | Direttrice | Sarebbe disponibile a viaggiare spesso? | 您願意經常出差嗎？
+- | Conti | Sì, non sarebbe un problema. | 願意，這不成問題。
+- | Direttrice | Bene. Le faremo sapere entro la fine della settimana. | 好的。我們會在這個週末前通知您。
+- | Conti | La ringrazio. Arrivederci! | 謝謝您。再見！
+D | 打電話問租屋
+- | Giulia | Buongiorno, chiamo per la stanza in affitto. È ancora libera? | 您好，我打來問出租的房間。還空著嗎？
+- | Proprietario | Sì, è ancora libera. È una stanza singola in un appartamento con altri due studenti. | 是的，還空著。是一間單人房，公寓裡還住了另外兩個學生。
+- | Giulia | Quanto costa al mese? | 一個月多少錢？
+- | Proprietario | Quattrocento euro, spese escluse. | 四百歐元，不含其他費用。
+- | Giulia | Le bollette quanto sono, più o meno? | 水電瓦斯大概多少錢？
+- | Proprietario | Circa cinquanta euro a testa. Internet è già incluso. | 每個人大約五十歐元。網路已經包含在內了。
+- | Giulia | Potrei vederla domani pomeriggio? | 我明天下午可以去看房間嗎？
+- | Proprietario | Certo. Le va bene alle cinque? | 當然可以。五點您方便嗎？
+- | Giulia | Perfetto. Mi manda l'indirizzo con un messaggio? | 太好了。您可以傳訊息把地址給我嗎？
+- | Proprietario | Glielo mando subito. A domani! | 我馬上傳給您。明天見！
+D | 討論在家工作
+- | Sara | Hai sentito? Da settembre possiamo lavorare da casa tre giorni alla settimana. | 你聽說了嗎？從九月開始，我們每星期可以在家工作三天。
+- | Paolo | Sì, e sinceramente non so se sia una buona idea. | 聽說了，老實說我不確定這是不是個好主意。
+- | Sara | Perché? Secondo me è un grande vantaggio: niente traffico e più tempo libero. | 為什麼？我覺得這是很大的好處：不用塞車，空閒時間也變多。
+- | Paolo | È vero, ma a casa mi distraggo facilmente. E poi mi mancherebbero i colleghi. | 是沒錯，可是我在家很容易分心。而且我會想念同事。
+- | Sara | Capisco, però puoi sempre venire in ufficio quando vuoi. | 我懂，不過你想來辦公室的時候還是可以來。
+- | Paolo | Hai ragione. Forse dovrei provare prima di giudicare. | 你說得對。也許我應該先試試看再下結論。
+- | Sara | Esatto! Proviamo per un mese e poi ne riparliamo. | 沒錯！我們先試一個月，之後再來討論。
+- | Paolo | D'accordo. Ma il caffè della macchinetta mi mancherà! | 好。不過我會想念販賣機的咖啡！
