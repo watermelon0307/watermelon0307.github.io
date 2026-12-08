@@ -87,6 +87,7 @@
   var DIMS = [['ext', '外向程度', '內向', '外向'], ['emo', '情感表達', '含蓄', '直接'], ['rat', '理性程度', '感性', '理性'], ['stab', '情緒穩定', '敏感', '平穩'], ['soc', '社交主動', '被動', '主動'], ['hum', '幽默程度', '嚴肅', '幽默'], ['ord', '生活秩序', '隨性', '規律'], ['cur', '好奇程度', '保守', '好奇']];
   var MOODS = [['joy', '愉悅', '#8FD9B6'], ['calm', '平靜', '#8FB8FF'], ['curious', '好奇', '#C2B0FF'], ['tired', '疲倦', '#A9B3CC'], ['stress', '壓力', '#E6C29A'], ['sad', '難過', '#8C9FD6'], ['angry', '生氣', '#E8A0A8']];
   var AUTO = [['share', '主動分享生活', '拍照、日常的小事'], ['music', '推薦音樂', '照興趣分享歌'], ['moments', '發布朋友圈', '有自己的動態'], ['diary', '寫日記', '記錄自己的一天'], ['calls', '主動打電話', '偶爾直接打給你'], ['world', '參與世界事件', '跟著城市裡發生的事'], ['shopping', '模擬購物與外出', '逛街、吃東西、旅行']];
+  var CP_MAX = 20; // 口頭禪最多幾個（表單、存檔、匯入共用）
   var SECS = [['basic', '基本資料', 'IDENTITY'], ['look', '外貌形象', 'APPEARANCE'], ['persona', '人格特質', 'PERSONALITY'], ['life', '人生背景', 'BACKGROUND'], ['speech', '說話風格', 'SPEECH'], ['voice', '語音設定', 'VOICE'], ['rel', '人際關係', 'RELATIONSHIPS'], ['habit', '生活習慣', 'LIFESTYLE'], ['emo', '情緒系統', 'EMOTION'], ['mem', '長期記憶', 'MEMORY'], ['auto', '自主行為', 'AUTONOMY'], ['social', '社交帳號', 'ANGEL.NET'], ['world', '世界觀', 'WORLD'], ['ooc', '防 OOC', 'CORE RULES']];
   var STEPS = [['認識角色', 'STEP 01 · MEET', '頭像、名字、性格，還有你們的關係'], ['角色表現', 'STEP 02 · EXPRESSION', 'TA 是怎樣的人、怎麼說話、什麼聲音'], ['網路身份', 'STEP 03 · SOCIAL', 'TA 在 ANGEL.NET 的帳號與朋友圈'], ['最終預覽', 'STEP 04 · PREVIEW', '看看 TA，確認之後就住進你的手機']];
   var ACC_TYPES = ['日常主帳', '私人小帳', '匿名帳', '創作帳', '攝影帳', '音樂帳', '遊戲帳', '寵物帳', '工作帳', '自訂'];
@@ -549,7 +550,7 @@
       h += '<div class="cr-card">' + F('角色簡介', area('intro', 'TA 是怎樣的人？寫一兩句也可以，按「AI 幫我寫」會幫你補完…', { rows: 4, max: 800 })) +
         F('興趣', tagIn('interests', '輸入後按加入，例如：雨天', 12, shuffle(R.likes)), { div: true }) +
         F('說話風格', sel('style', STYLES)) +
-        F('口頭禪', tagIn('catchphrases', '例如：真拿你沒辦法', 3, R.phrases), { div: true, em: '最多 3 個' }) +
+        F('口頭禪', tagIn('catchphrases', '例如：真拿你沒辦法', CP_MAX, R.phrases), { div: true, em: '最多 ' + CP_MAX + ' 個' }) +
         F('TA 怎麼叫你', inp('callUser', '例如：你、小笨蛋、學妹、你的名字', { max: 20 })) + '</div>' +
         '<div class="cr-card">' + attachBlock() + '</div>' +
         '<div class="cr-card">' + F('角色的聲音', '<div data-vsum>' + voiceSummary(d) + '</div>', { div: true }) + '</div>';
@@ -674,7 +675,7 @@
     } else if (k === 'speech') {
       h += '<div class="cr-card">' + F('說話風格', sel('style', STYLES)) +
         '<div class="cr-2">' + F('第一人稱', inp('firstPerson', '我、僕、私、俺', { max: 8 })) + F('怎麼叫你', inp('callUser', '你、學妹…', { max: 20 })) + '</div>' +
-        F('口頭禪', tagIn('catchphrases', '例如：嗯……', 3, R.phrases), { div: true, em: '最多 3 個' }) +
+        F('口頭禪', tagIn('catchphrases', '例如：嗯……', CP_MAX, R.phrases), { div: true, em: '最多 ' + CP_MAX + ' 個' }) +
         F('語氣', chipsOne('tone', [['', '不指定'], ['冷淡', '冷淡'], ['柔和', '柔和'], ['俏皮', '俏皮'], ['正式', '正式']]), { div: true }) +
         F('句子長度', chipsOne('length', [['short', '短句'], ['medium', '一般'], ['long', '長篇']]), { div: true }) +
         F('訊息形式', chipsOne('msgForm', ['單則', '連續多則', '自動判斷']), { div: true }) +
@@ -883,7 +884,7 @@
     if (dt.likes && dt.likes.length) x.interests = dt.likes.slice(0, 12);
     if (dt.dislikes && dt.dislikes.length) x.dislikes = dt.dislikes.slice(0, 12);
     if (dt.landmines && dt.landmines.length) x.landmines = dt.landmines.slice(0, 6);
-    if (dt.speech) { if (dt.speech.catchphrases && dt.speech.catchphrases.length) x.catchphrases = dt.speech.catchphrases.slice(0, 3); if (dt.speech.callUser) x.callUser = dt.speech.callUser; }
+    if (dt.speech) { if (dt.speech.catchphrases && dt.speech.catchphrases.length) x.catchphrases = dt.speech.catchphrases.slice(0, CP_MAX); if (dt.speech.callUser) x.callUser = dt.speech.callUser; }
     if (dt.appearance) x.appearance = dt.appearance;
     if (dt.background) x.background = dt.background;
     if (dt.secrets && dt.secrets.length) x.secrets = dt.secrets.map(function (s) { return typeof s === 'string' ? s : s.text; }).filter(Boolean).slice(0, 3);
@@ -1080,7 +1081,7 @@
       occupation: d.occupation.trim() || undefined,
       appearance: appearance, persona: persona, background: background,
       personality: { rational: dm.rat, humor: dm.hum, candor: dm.emo, clingy: clamp(Math.round(dm.soc * 0.75 + (hasTag('黏人') ? 25 : 0) + (d.attach === 'anxious' ? 20 : d.attach === 'avoidant' ? -20 : 0)), 0, 100), empathy: clamp(Math.round(55 + (hasTag('溫柔') ? 15 : 0) - (hasTag('毒舌') ? 10 : 0) + (dm.stab - 50) * 0.3), 5, 95) },
-      speech: { catchphrases: d.catchphrases.slice(0, 3), emojis: [], length: d.length, callUser: d.callUser.trim(), notes: clip(notes, 200), post: typeof d.post === 'string' && d.post.trim() ? clip(d.post.trim(), 300) : undefined },
+      speech: { catchphrases: d.catchphrases.slice(0, CP_MAX), emojis: [], length: d.length, callUser: d.callUser.trim(), notes: clip(notes, 200), post: typeof d.post === 'string' && d.post.trim() ? clip(d.post.trim(), 300) : undefined },
       voice: draftVoice(d),
       opening: d.opening.trim(),
       proactiveOff: d.proactive === 'off', proactiveDailyCap: cap,
@@ -1261,7 +1262,7 @@
       else if (/性格|個性|人格/.test(k)) { d.intro = clip((d.intro ? d.intro + '\n' : '') + v, 800); TAGS.forEach(function (tg) { if (v.indexOf(tg) >= 0 && d.tags.length < 5 && d.tags.indexOf(tg) < 0) d.tags.push(tg); }); }
       else if (/外貌|長相|外表/.test(k)) d.appearance = clip(v, 400);
       else if (/背景|經歷|過去/.test(k)) d.background = clip((d.background ? d.background + '\n' : '') + v, 1200);
-      else if (/口頭禪/.test(k)) d.catchphrases = v.split(/[、，,／/]/).map(function (x) { return clip(x.trim(), 20); }).filter(Boolean).slice(0, 3);
+      else if (/口頭禪/.test(k)) d.catchphrases = v.split(/[、，,／/]/).map(function (x) { return clip(x.trim(), 20); }).filter(Boolean).slice(0, CP_MAX);
       else if (/喜歡|興趣|愛好/.test(k)) d.interests = v.split(/[、，,／/]/).map(function (x) { return clip(x.trim(), 20); }).filter(Boolean).slice(0, 12);
       else if (/討厭|不喜歡/.test(k)) d.dislikes = v.split(/[、，,／/]/).map(function (x) { return clip(x.trim(), 20); }).filter(Boolean).slice(0, 12);
       else if (/MBTI/i.test(k)) d.mbti = (v.toUpperCase().match(/[EI][NS][TF][JP]/) || [''])[0];

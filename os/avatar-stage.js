@@ -676,4 +676,6 @@
     onstate: null, onmove: null, ontap: null
   };
   window.addEventListener('pagehide', function () { api.destroy(); });
+  // 單獨打開這一頁（不在通話畫面、形象頁的 iframe 裡）時說明這是什麼，不要留一片空白
+  try { if (window.top === window) setMsg('這裡是形象舞台：你導入的 Live2D／VRM 形象會在視訊通話和形象頁裡出現。'); } catch (e) { /* 跨網域讀不到 top：一定是在 iframe 裡 */ }
 })();
