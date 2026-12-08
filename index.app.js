@@ -25551,6 +25551,8 @@ ${g.map((E) => `- ${E}`).join(`
 ${i.distilled.slice(0, 3e4)}`);
   const ywEx = ywPMExamples(ywSh, e.pmKeep, A.name);
   ywSh?.rest && s.push(ywSh.rest), ywEx && s.push(ywEx);
+  /*ywPersonaP*/ (() => { try { const x = globalThis.YWPersona && globalThis.YWPersona.prompt(A.id); x && s.push(x); } catch (e0) { /* 略過 */ } })();
+  /*ywShadowP*/ (() => { try { const x = globalThis.YWShadow && globalThis.YWShadow.prompt(A.id, { blocked: !!i.blocked }); x && s.push(x); } catch (e0) { /* 略過 */ } })();
   const I = [`- 名字：${t.name || "（未填）"}${t.nickname ? `，你叫TA「${t.nickname}」` : ""}`, t.gender && `- 性別：${t.gender}`, t.birthday && `- 生日：${t.birthday}`, t.occupation && `- 職業：${t.occupation}`, t.personality && `- 個性：${t.personality}`, t.about && `- 關於TA：${t.about}`, t.meetStory && `- 你們怎麼認識的：${t.meetStory}`].filter(Boolean);
   s.push(`## 關於對方
 ${I.join(`
@@ -25637,9 +25639,12 @@ function OpA(e) {
 
 #### ${A.name}的完整人設（與上面衝突時以這裡為準）
 ${t.distilled.slice(0, e.distilledBudget)}` : "";
+  const ywPz = (() => { try { const x = globalThis.YWPersona && globalThis.YWPersona.prompt(A.id, { short: true }); return x ? `
+
+#### ${x.replace(/^## /, "")}` : ""; } catch (e0) { return ""; } })();   /*ywPersonaG*/
   return `### ${A.name}
 ${i.join(`
-`)}${n}`;
+`)}${n}${ywPz}`;
 }
 function HpA(e) {
   const A = e.map((t) => {

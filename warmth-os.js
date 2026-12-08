@@ -60,6 +60,8 @@
   NAMES.Alts = "TA 的小號"; PLAIN.add("Alts");   // TA 的小號（os/Alts.html）：角色的分身帳號（朋友圈、論壇出沒、「我知道是你」）；資料 os/char-alts.js（localStorage warmth.charalts）
   NAMES.AppLab = "APP 工坊"; PLAIN.add("AppLab"); NAMES.MyApp = "我的 App"; PLAIN.add("MyApp");   // APP 工坊（os/AppLab.html）：請 AI 做單檔小 App；做好的 App 用 os/MyApp.html#<id> 在沙盒裡跑
   NAMES.Dream = "夢境"; PLAIN.add("Dream");   // 夢境（os/Dream.html）：和角色進入 IF 線／AU 的互動劇情；存在 localStorage 的 warmth.dream.v1（os/dream-store.js），後端 /api/theater/gate＋/api/ai/design
+  NAMES.Shadow = "病嬌模式"; PLAIN.add("Shadow");   // 病嬌模式 V2 WARMTH SHADOW（os/Shadow.html）：自己選擇進入的虛構心理驚悚劇情；資料與提示詞 yw-shadow.js（localStorage warmth.shadow.v1）
+  NAMES.Persona = "人格調配"; PLAIN.add("Persona");   // PERSONA STUDIO（os/Persona.html）：性格包混合、人格存檔；資料與提示詞 yw-persona.js（localStorage warmth.persona.v1）
   NAMES.Avatar = "形象"; PLAIN.add("Avatar");   // 形象（os/Avatar.html）：視訊通話時角色用內建、我自己導入的 Live2D 或 VRM；資料 os/avatar-store.js（IndexedDB），通話套用 yw-call-avatar.js
   NAMES.PetMaker = "桌寵捏人"; PLAIN.add("PetMaker");   // 桌寵捏人（os/PetMaker.html）：把精靈捏成 Q 版小人（臉、髮、服裝、上傳圖片、AI 照角色捏）；造型存在 localStorage 的 warmth.pet2.looks，畫法 os/pet-look.js
   NAMES.Market = "應用市場"; PLAIN.add("Market");   // 應用市場（os/Market.html）：App、主題、狀態欄、桌布、圖示、聊天氣泡的倉庫（官方精選離線可裝＋玩家分享連 llm 的 /market/*）

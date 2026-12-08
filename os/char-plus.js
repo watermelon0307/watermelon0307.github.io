@@ -84,6 +84,12 @@
           // 形象（os/Avatar.html）：視訊通話時用內建、我的 Live2D 或我的 VRM（os/avatar.js 讀 sessionStorage「warmth.avatar.char」）
           avatar: function () { if (!ch) return; try { sessionStorage.setItem('warmth.avatar.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Avatar.html'); },
           avatarSub: avatarSub(ch),
+          // 人格調配（os/Persona.html）：PERSONA STUDIO（os/persona.js 讀 sessionStorage「warmth.persona.char」；配方在 yw-persona.js）
+          persona: function () { if (!ch) return; try { sessionStorage.setItem('warmth.persona.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Persona.html'); },
+          // 病嬌模式 V2（os/Shadow.html）：自己選擇進入的虛構心理驚悚劇情（os/shadow.js 讀 sessionStorage「warmth.shadow.char」；存檔在 yw-shadow.js）
+          shadow: function () { if (!ch) return; try { sessionStorage.setItem('warmth.shadow.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Shadow.html'); },
+          shadowSub: (function () { try { var Y = (window.top && window.top.YWShadow) || window.YWShadow, sv = ch && Y && Y.store.get(ch.id); return sv && sv.started ? (sv.on ? '劇情進行中：' : '已退出：') + '第 ' + Y.stageOf(sv.prog).i + ' 階段「' + Y.stageOf(sv.prog).n + '」' : '虛構心理驚悚劇情：秘密日記、表裏人格、多結局'; } catch (er) { return '虛構心理驚悚劇情'; } })(),
+          personaSub: (function () { try { var P = (window.top && window.top.YWPersona) || window.YWPersona, a = ch && P && P.store.active(ch.id); return a ? '使用中：「' + a.name + '」' : '混合傲嬌、腹黑、貓系…不用重新創角色'; } catch (er) { return '混合性格包，存好幾個人格版本'; } })(),
           // 進入夢境（os/Dream.html）：帶這位角色過去開一場 IF 線／AU（os/dream.js 讀 sessionStorage「warmth.dream.char」）
           dream: function () { if (!ch) return; try { sessionStorage.setItem('warmth.dream.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Dream.html'); },
           dreamSub: '和 TA 進入平行世界，一句一句演一場夢',
