@@ -246,7 +246,8 @@
     });
   }
   function setup(ch, home) {
-    var rec = recOf(ch.id), d, locked = !isMine(ch);
+    // 內建角色也能改：每位玩家的資料都在自己的裝置上，改的是自己那一份（劇情角色仍然鎖住）
+    var rec = recOf(ch.id), d, locked = !(isMine(ch) || ch.kind === 'official');
     if (rec && rec.d && !locked) d = syncLive(C.normalize(clone(rec.d)), ch);
     else d = rebuild(ch);
     d.mode = 'adv';
@@ -262,6 +263,7 @@
   function libState(cs) {
     var E = S.edit, L = window.WarmthCharLib;
     if (!E || E.locked) return;
+    if (E.ch.kind === 'official') { cs.lib = 'official'; if (S.view === 'cset' && S.cs === cs) C.render(); return; }
     var met = C.lsGet(MET, {}), from = !!(E.ch.data && E.ch.data.communitySource);
     Object.keys(isObj(met) ? met : {}).forEach(function (k) { if (met[k] && met[k].ch === E.id) from = true; });
     cs.lib = from ? 'from' : 'unknown';
@@ -315,7 +317,8 @@
   }
   function libCard(cs, E) {
     var h = '<div class="cr-card ce-lib"><h3 class="ce-h">和角色庫的關係</h3>';
-    if (cs.lib === 'from') h += '<p>TA 是你從角色庫認識的。這裡改的只是你這台裝置上的這一份，原作者放在角色庫的那一份不會變，別人認識到的也還是原本的樣子。</p>';
+    if (cs.lib === 'official') h += '<p>TA 是內建角色，這裡改的是<b>只屬於你的這一份</b>：名字、人設、背景、說話方式都可以照你喜歡的改，別的玩家手機裡的 TA 不會跟著變，版本更新也不會蓋掉你改過的地方。</p><p>家人關係的角色不會變成戀愛對象；想談戀愛，要先把年齡填成 18 歲以上。</p><p>想留著原本的 TA，可以先複製一份再改。</p><button type="button" class="cr-btn ce-b" data-act="cs-copy">' + svg(IC_COPY) + '複製一份再改</button>';
+    else if (cs.lib === 'from') h += '<p>TA 是你從角色庫認識的。這裡改的只是你這台裝置上的這一份，原作者放在角色庫的那一份不會變，別人認識到的也還是原本的樣子。</p>';
     else if (cs.lib === 'up') {
       // 建立時預設公開（create.js publishLib）：這裡看得到現在的狀態，也可以下架／重新公開（WarmthCharLib.setVisibility）
       var r = cs.libRow || {}, off = r.visibility === 'private';
@@ -335,13 +338,13 @@
     if (cs.st === 'loading' || (cs.st === 'ready' && !E)) { C.main.innerHTML = '<div><p class="cr-empty" role="status">正在讀 TA 的資料…</p></div>'; return; }
     if (cs.st === 'gone') { C.main.innerHTML = '<div><p class="cr-empty">找不到這位角色，可能已經刪掉了。</p><div class="ce-acts"><button type="button" class="cr-btn ce-b" data-act="cslist">看我的角色</button></div></div>'; return; }
     if (cs.st === 'error') { C.main.innerHTML = '<div><p class="cr-empty">讀不到這位角色的資料' + (cs.msg && !/^HTTP|offline/.test(cs.msg) ? '：' + esc(cs.msg) : '') + '。</p><div class="ce-acts"><button type="button" class="cr-btn ce-b" data-act="cset" data-id="' + esc(cs.id) + '">再試一次</button></div></div>'; return; }
-    var ch = E.ch, d = E.d, kind = E.locked ? (ch.kind === 'official' ? '內建角色' : '劇情角色') : cs.lib === 'from' ? '從角色庫認識的角色' : ch.kind === 'memorial' ? '你建立的紀念角色' : '你建立的角色';
+    var ch = E.ch, d = E.d, kind = E.locked ? '劇情角色' : ch.kind === 'official' ? '內建角色・你的這一份' : cs.lib === 'from' ? '從角色庫認識的角色' : ch.kind === 'memorial' ? '你建立的紀念角色' : '你建立的角色';
     var h = '<div class="ce-set">';
     h += '<div class="ce-head">' + face({ avatar: d.avatar, name: d.name || ch.name }, 'av') + '<div class="tx"><b>' + esc(d.name || ch.name) + '</b><small>' + esc(kind) + '</small></div>' +
       '<button type="button" class="cr-btn ce-b ce-chat" data-act="cs-chat">' + svg(IC.chat) + '去聊天</button></div>';
     if (cs.flash) h += '<p class="ce-ok" role="status">' + svg(IC_SAVE) + '<span>' + esc(cs.flash) + '</span></p>';
     if (E.locked) {
-      h += '<div class="cr-card ce-why"><h3 class="ce-h">為什麼這位不能改</h3><p>' + esc(ch.name) + ' 是' + (ch.kind === 'official' ? '內建' : '劇情裡的') + '角色。TA 的名字、人設和背景，跟主線劇情、其他角色之間的關係是連在一起的，版本更新時也會照原本的設定補上新內容；改了之後劇情和 TA 說的話會對不起來，所以這幾項不開放修改。</p>' +
+      h += '<div class="cr-card ce-why"><h3 class="ce-h">為什麼這位不能改</h3><p>' + esc(ch.name) + ' 是劇情裡的角色。TA 的名字、人設和背景，跟主線劇情、其他角色之間的關係是連在一起的，版本更新時也會照原本的設定補上新內容；改了之後劇情和 TA 說的話會對不起來，所以這幾項不開放修改。</p>' +
         '<p>想要一位可以隨便改的：把 TA 複製成你自己的角色，再改那一份。</p><button type="button" class="cr-btn p ce-b" data-act="cs-copy">' + svg(IC_COPY) + '複製成我的角色再改</button></div>';
       h += '<h3 class="cr-sec">可以調整的</h3>' +
         '<div class="cr-card"><label class="cr-f"><span>TA 怎麼叫你</span><input class="cr-in" data-x="cs-call" value="' + esc((ch.data.speech && ch.data.speech.callUser) || '') + '" placeholder="例如：你、你的名字、小名" maxlength="20" autocomplete="off"></label>' +
@@ -397,7 +400,7 @@
     var mine = st.list.filter(isMine), off = st.list.filter(function (c) { return c.kind === 'official'; });
     var li = function (c) { return '<button type="button" class="ce-row ce-who" data-act="cset" data-id="' + esc(c.id) + '" data-from="list">' + face(c, 'av') + '<span class="tx"><b>' + esc(c.name) + '</b><small>' + esc(clip(String((c.data && (c.data.occupation || c.data.persona)) || '').replace(/\s+/g, ' '), 24) || '角色設定') + '</small></span><em>角色設定</em><span class="chev" aria-hidden="true">' + svg(IC.next) + '</span></button>'; };
     var h = '<div class="ce-set"><h3 class="cr-sec">你建立的角色</h3>' + (mine.length ? '<div class="ce-list">' + mine.map(li).join('') + '</div>' : '<p class="cr-note ce-left">還沒有自己建立的角色。回到上一頁，用「快速創建」或「詳細創建」做一位。</p>');
-    if (off.length) h += '<h3 class="cr-sec">內建角色</h3><p class="cr-note ce-left">內建角色的人設不能改，但可以複製成自己的角色再改。</p><div class="ce-list">' + off.map(li).join('') + '</div>';
+    if (off.length) h += '<h3 class="cr-sec">內建角色</h3><p class="cr-note ce-left">內建角色也可以改，改的是只屬於你的這一份，別的玩家不會跟著變。</p><div class="ce-list">' + off.map(li).join('') + '</div>';
     C.main.innerHTML = h + '</div>';
   }
   EXT.views.cslist = renderList;
@@ -539,7 +542,7 @@
     var n = esc(E.ch.name);
     C.openSheet('<h3 id="sh-title">要刪除「' + n + '」嗎？</h3><p class="sub">刪掉就救不回來。</p>' +
       '<div class="ce-sh"><b>會一起刪掉</b><ul><li>你和 ' + n + ' 一對一的聊天記錄（全部訊息）</li><li>' + n + ' 的記憶、好感度和關係進度</li><li>' + n + ' 寫給你的信、傳過的照片、收進摘句本的話</li><li>還沒傳出來的主動訊息、你們的約定</li></ul>' +
-      '<b>會留下來</b><ul><li>群聊：' + n + ' 會被移出群組，群裡以前的訊息都還在</li>' + (E.locked ? '<li>之後可以到角色庫再認識 ' + n + ' 一次，不過是從頭開始</li>' : '<li>如果上傳到角色庫過，角色庫上的那一份不會被刪（要刪請到角色庫的「我的上傳」）</li>') + '</ul></div>' +
+      '<b>會留下來</b><ul><li>群聊：' + n + ' 會被移出群組，群裡以前的訊息都還在</li>' + (E.locked || E.ch.kind === 'official' ? '<li>之後可以到角色庫再認識 ' + n + ' 一次，不過是從頭開始</li>' : '<li>如果上傳到角色庫過，角色庫上的那一份不會被刪（要刪請到角色庫的「我的上傳」）</li>') + '</ul></div>' +
       '<div class="ce-two" style="margin-top:14px"><button type="button" class="cr-btn ce-b" data-act="cs-close">先不要</button><button type="button" class="cr-btn ce-b ce-red solid" data-act="cs-del-yes">刪除</button></div>', '[data-act="cs-close"]');
   }
   function doDelete(b) {
@@ -562,7 +565,7 @@
     var E = S.edit; if (!E) return;
     var n = esc(E.ch.name);
     C.openSheet('<h3 id="sh-title">把「' + n + '」複製成我的角色？</h3><p class="sub">會多一位新的角色，人設跟 ' + n + ' 一樣，但每一項都可以改。</p>' +
-      '<div class="ce-sh"><ul><li>新的那一位會有自己的聊天室，從第一句話重新開始</li><li>你和原本的 ' + n + ' 的聊天記錄、記憶、好感度不會帶過去</li><li>原本的 ' + n + ' 不受影響，還是照官方的設定</li><li>新的那一位不會跟著主線劇情走</li></ul></div>' +
+      '<div class="ce-sh"><ul><li>新的那一位會有自己的聊天室，從第一句話重新開始</li><li>你和原本的 ' + n + ' 的聊天記錄、記憶、好感度不會帶過去</li><li>原本的 ' + n + ' 不受影響，兩位之後各改各的</li><li>新的那一位不會跟著主線劇情走</li></ul></div>' +
       '<div class="ce-two" style="margin-top:14px"><button type="button" class="cr-btn ce-b" data-act="cs-close">先不要</button><button type="button" class="cr-btn p ce-b" data-act="cs-copy-yes">複製</button></div>', '[data-act="cs-close"]');
   }
   function doCopy(b) {
