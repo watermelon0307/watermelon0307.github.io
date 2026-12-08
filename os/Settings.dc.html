@@ -258,25 +258,6 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
         </div>
       </sc-if>
 
-      <sc-if value="{{pg.mcp}}" hint-placeholder-val="{{false}}">
-        <div class="in">
-          <div style="padding: 4px 4px 12px; font-size: 13px; line-height: 20px; color: var(--wk-ink-2)">接上 MCP 服務，TA 們聊天時就能用它的工具（例如查天氣、查資料）。所有 TA 共用，每個都可以隨時關掉。</div>
-          <sc-if value="{{mcpEmpty}}" hint-placeholder-val="{{false}}"><div class="gc" style="padding: 18px 16px; border-radius: 14px; font-size: 13px; line-height: 20px; color: var(--wk-ink-2); text-align: center">還沒有接任何服務。<br>按下面「新增服務」，貼上 MCP 服務的網址（https://…/mcp）。</div></sc-if>
-          <div class="gc" style="padding: 0; border-radius: 14px; overflow: hidden">
-            <sc-for list="{{mcps}}" as="m" hint-placeholder-count="0">
-              <div class="row" style="box-shadow: inset 0 -1px 0 var(--wk-line)">
-                <span class="tile" style="background: {{m.bg}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{m.icon}}"></path></svg></span>
-                <button sc-camel-on-click="{{m.test}}" aria-label="重新測試 {{m.n}}" style="flex: 1; min-width: 0; text-align: left; padding: 0; background: none; border: 0; color: inherit"><span class="rt">{{m.n}}</span><span class="rs" style="color: {{m.stC}}">{{m.st}}</span></button>
-                <sc-if value="{{m.custom}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{m.del}}" aria-label="移除 {{m.n}}" style="width: 32px; height: 32px; flex: none; border-radius: 16px; display: flex; align-items: center; justify-content: center; color: #8C9BC2; background: rgba(255,255,255,.05)"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if>
-                <button role="switch" aria-checked="{{m.on}}" aria-label="{{m.n}}" sc-camel-on-click="{{m.tog}}" style="width: 52px; height: 32px; flex: none; border-radius: 16px; padding: 3px; box-sizing: border-box; background: {{m.swBg}}"><span style="display: block; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; transform: translateX({{m.kx}}px); transition: transform .38s cubic-bezier(.3,1.5,.5,1)"></span></button>
-              </div>
-            </sc-for>
-          </div>
-          <button sc-camel-on-click="{{addMcp}}" class="gbtn" style="width: 100%; height: 50px; margin-top: 12px; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 800; color: #9FCAFF"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>新增服務</button>
-          <div style="padding: 10px 6px 0; font-size: 11.5px; line-height: 18px; color: var(--wk-ink-3)">點服務名稱可以重新測試。只支援 Streamable HTTP，而且服務要允許網頁直接連線（CORS）。本機或自架的模型不會用這些工具。</div>
-        </div>
-      </sc-if>
-
       <sc-if value="{{pg.diag}}" hint-placeholder-val="{{false}}">
         <div class="in">
           <div class="gc" style="padding: 18px; border-radius: 26px; display: flex; align-items: center; gap: 16px">
@@ -592,18 +573,6 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
       </div>
       <button sc-camel-on-click="{{closeSheet}}" class="pbtn" style="width: 100%; height: 50px; margin-top: 12px; border-radius: 18px; font-size: 15px; font-weight: 600">知道了</button>
     </sc-if>
-    <sc-if value="{{sh.mcpadd}}" hint-placeholder-val="{{false}}"><div>
-      <div style="margin-top: 4px; font-size: 12.5px; line-height: 19px; color: var(--wk-ink-2)">填上 MCP 服務的網址，會先真的連一次、列出它有哪些工具，連得上才加入。目前支援 Streamable HTTP。</div>
-      <label class="flab" for="stmfn">名稱</label>
-      <input id="stmfn" class="fld" value="{{mf.n}}" sc-camel-on-change="{{mf.onN}}" maxlength="20" placeholder="例：地圖查詢" style="box-shadow: {{mf.nRing}}">
-      <label class="flab" for="stmfu">網址（Streamable HTTP）</label>
-      <input id="stmfu" class="fld" value="{{mf.u}}" sc-camel-on-change="{{mf.onU}}" placeholder="https://…/mcp" inputmode="url" autocomplete="off" spellcheck="false" style="font-family: ui-monospace, Menlo, monospace; font-size: 14px; box-shadow: {{mf.uRing}}">
-      <sc-if value="{{mf.uErr}}" hint-placeholder-val="{{false}}"><div class="in" style="margin: 6px 4px 0; font-size: 12px; color: var(--wk-bad)">{{mf.uErrT}}</div></sc-if>
-      <label class="flab" for="stmft">Token <span style="font-weight: 600; color: var(--wk-ink-2)">選填</span></label>
-      <input id="stmft" class="fld" type="password" value="{{mf.t}}" sc-camel-on-change="{{mf.onT}}" autocomplete="off" style="font-family: ui-monospace, Menlo, monospace">
-      <sc-if value="{{mf.res}}" hint-placeholder-val="{{false}}"><div class="in" style="display: flex; gap: 8px; margin-top: 12px; padding: 11px 13px; border-radius: 14px; background: {{mf.resBg}}; color: {{mf.resC}}; font-size: 12.5px; line-height: 19px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-top: 1.5px"><path d="{{mf.resIc}}"></path></svg><span>{{mf.resT}}</span></div></sc-if>
-      <button sc-camel-on-click="{{mf.go}}" class="pbtn" style="width: 100%; height: 52px; margin-top: 16px; border-radius: 18px; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; opacity: {{mf.op}}"><sc-if value="{{mf.busy}}" hint-placeholder-val="{{false}}"><svg class="spin" aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"></path></svg></sc-if>{{mf.btn}}</button>
-    </div></sc-if>
     <sc-if value="{{sh.dnd}}" hint-placeholder-val="{{false}}"><div>
       <div style="margin-top: 4px; font-size: 12.5px; line-height: 19px; color: var(--wk-ink-2)">這段時間 TA 們不會主動傳訊息或打電話來，短信也不跳通知。你設的叫醒電話照響。</div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px">
@@ -689,14 +658,12 @@ class Component extends DCLogic {
     playing: false, connecting: {}, dg: { run: false, step: -1, done: false }, bk: { pct: 0, done: false }, rs: { step: 0, name: '', pct: 0 },
     hold: false, savedAt: 0, toast: { text: '', on: false },
     aw: { step: 0, view: 1, p: '', url: '', key: '', model: '', show: false, how: false, test: null, touched: false },
-    srv: [], srvTest: {}, srvDel: '',
-    mf: { n: '', u: '', t: '', phase: 'idle', msg: '', tools: 0, touched: false }, budAmt: '', budCur: 'USD', dndDraft: { from: '23:00', to: '08:00' }
+    budAmt: '', budCur: 'USD', dndDraft: { from: '23:00', to: '08:00' }
   });
   later(ms, fn) { const t = setTimeout(fn, ms); this.timers.push(t); return t; }
   flash(text) { this.setState({ toast: { text, on: true } }); clearTimeout(this.toastT); this.toastT = this.later(2200, () => this.setState({ toast: { text: this.state.toast.text, on: false } })); }
   ls(k, v) { try { if (v === undefined) return window.localStorage.getItem(k); if (v === null) window.localStorage.removeItem(k); else window.localStorage.setItem(k, v); } catch (x) { return null; } return null; }
   componentDidMount() {
-    this.later(400, () => this.mcpLoad(false));
     let saved = null;
     try { saved = JSON.parse(this.ls('warmth.settings') || 'null'); } catch (x) { saved = null; }
     const o = {};
@@ -726,7 +693,11 @@ class Component extends DCLogic {
     try { window.localStorage.setItem('warmth.settings', JSON.stringify(out)); } catch (x) {}
     this.setState(Object.assign({}, patch, { savedAt: Date.now() }));
   }
-  push(page) { this.setState({ page, pdx: 0, pdrag: false, menu: false }); this.later(20, () => { const el = document.getElementById('stpage'); if (el) el.scrollTop = 0; }); if (page === 'diag' && !this.state.dg.done && !this.state.dg.run) this.later(500, () => this.runDiag()); if (page === 'mcp') this.mcpLoad(true); }
+  mcpCount() {   // 萬物互聯（os/mcp.js，外殼也載入一份）裡開著、已連上的 MCP Server
+    try { const M = window.parent.WMCP || window.WMCP; if (M && M.servers) return M.servers().filter((x) => x.on && (x.tools || []).length).length; } catch (x) {}
+    return 0;
+  }
+  push(page) { this.setState({ page, pdx: 0, pdrag: false, menu: false }); this.later(20, () => { const el = document.getElementById('stpage'); if (el) el.scrollTop = 0; }); if (page === 'diag' && !this.state.dg.done && !this.state.dg.run) this.later(500, () => this.runDiag()); }
   runDiag() {
     if (this.state.dg.run) return;
     clearInterval(this.dgI);
@@ -824,80 +795,7 @@ class Component extends DCLogic {
     this.save({ prov: P.k, provModel: String(a.model).trim(), provUrl: P.needUrl ? String(a.url).trim() : '', keyTail: String(a.key).trim().slice(-4), aw: Object.assign({}, a, { step: 0, key: '' }) });
     this.flash('已改用 ' + P.short);
   }
-  mfCheck(m) {
-    const u = String(m.u || '').trim();
-    let uErr = '';
-    if (!u) uErr = '填一下服務網址';
-    else if (/\s/.test(u)) uErr = '網址裡不能有空白';
-    else if (/^http:\/\//i.test(u)) uErr = '只接受 https 開頭的網址';
-    else if (!/^https:\/\/[^\s/]+\.[^\s/]+/i.test(u)) uErr = '網址要以 https:// 開頭，例如 https://example.com/mcp';
-    const nErr = !String(m.n || '').trim();
-    return { nErr, uErr, ok: !nErr && !uErr };
-  }
-  mcpApi(path, init) {   // 外殼裡的資料服務（/api/mcp）：存清單、測連線；真正呼叫工具是在 TA 回話時
-    let h = null; try { h = window.parent && window.parent.WarmthOS; } catch (x) { h = null; }
-    const opt = init && init.body !== undefined ? { method: init.method || 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(init.body) } : (init || {});
-    const f = h && typeof h.fetch === 'function' ? h.fetch(path, opt) : fetch(path, opt);
-    return f.then((r) => r.text().then((t) => { let d = null; try { d = t ? JSON.parse(t) : null; } catch (x) { d = null; } if (!r.ok) throw new Error((d && d.error) || ('HTTP ' + r.status)); return d; }));
-  }
-  mcpLoad(test) {
-    this.mcpApi('/api/mcp').then((list) => {
-      const srv = Array.isArray(list) ? list : [];
-      this.setState({ srv });
-      if (test) srv.filter((x) => x.enabled).forEach((x) => this.mcpTest(x.id));
-    }).catch(() => { /* 資料服務還沒準備好：清單先空著 */ });
-  }
-  mcpErr(e) {
-    const m = String(e || '');
-    if (/failed to fetch|networkerror|load failed|cors/i.test(m)) return '網址不對，或這個服務不允許網頁直接連（CORS）';
-    if (/timeout|aborted/i.test(m)) return '等太久沒有回應';
-    if (/HTTP 401|HTTP 403/.test(m)) return 'Token 不對或沒有權限';
-    if (/HTTP 404/.test(m)) return '找不到，確認網址最後是不是 /mcp';
-    return m.replace(/^MCP\s*/, '').slice(0, 70) || '不明原因';
-  }
-  mcpTest(id) {
-    this.setState({ srvTest: Object.assign({}, this.state.srvTest, { [id]: 'busy' }) });
-    return this.mcpApi('/api/mcp/' + encodeURIComponent(id) + '/test', { body: {} })
-      .catch((e) => ({ ok: false, tools: [], error: e.message }))
-      .then((t) => { this.setState({ srvTest: Object.assign({}, this.state.srvTest, { [id]: t || { ok: false, tools: [], error: '' } }) }); return t; });
-  }
-  mcpToggle(x) {
-    const on = !x.enabled;
-    this.setState({ srv: this.state.srv.map((y) => (y.id === x.id ? Object.assign({}, y, { enabled: on }) : y)) });
-    this.mcpApi('/api/mcp', { body: { id: x.id, name: x.name, url: x.url, token: x.token ? '••••' : '', enabled: on } })
-      .then((r) => { if (r && r.servers) this.setState({ srv: r.servers }); this.flash(x.name + (on ? ' 已開啟' : ' 已關閉，TA 不會再用它')); if (on) this.mcpTest(x.id); })
-      .catch((e) => { this.flash('沒有存成功：' + e.message); this.mcpLoad(false); });
-  }
-  mcpDel(x) {
-    if (this.state.srvDel !== x.id) { this.setState({ srvDel: x.id }); clearTimeout(this.delT); this.delT = this.later(3000, () => this.setState({ srvDel: '' })); return; }
-    this.setState({ srvDel: '' });
-    this.mcpApi('/api/mcp/' + encodeURIComponent(x.id), { method: 'DELETE' })
-      .then((list) => { this.setState({ srv: Array.isArray(list) ? list : this.state.srv.filter((y) => y.id !== x.id) }); this.flash('已移除 ' + x.name); })
-      .catch((e) => this.flash('沒有移除成功：' + e.message));
-  }
-  mfGo() {
-    const m = this.state.mf;
-    if (m.phase === 'busy' || m.phase === 'ok') return;
-    const c = this.mfCheck(m);
-    if (!c.ok) { this.setState({ mf: Object.assign({}, m, { touched: true }) }); return; }
-    this.setState({ mf: Object.assign({}, m, { phase: 'busy', touched: true, msg: '' }) });
-    const name = m.n.trim().slice(0, 20), url = m.u.trim();
-    let id = '';
-    this.mcpApi('/api/mcp', { body: { name, url, token: String(m.t || '').trim(), enabled: true } })
-      .then((r) => { id = r && r.id; if (!id) throw new Error('存不進去'); return this.mcpApi('/api/mcp/' + encodeURIComponent(id) + '/test', { body: {} }); })
-      .then((t) => {
-        const cur = this.state.mf;
-        if (!t || !t.ok) {   // 連不上就不留著，改好再按一次
-          this.mcpApi('/api/mcp/' + encodeURIComponent(id), { method: 'DELETE' }).catch(() => {});
-          this.setState({ mf: Object.assign({}, cur, { phase: 'err', msg: '連不上：' + this.mcpErr(t && t.error) }) });
-          return;
-        }
-        const names = t.tools.slice(0, 4).join('、') + (t.tools.length > 4 ? '⋯' : '');
-        this.setState({ mf: Object.assign({}, cur, { phase: 'ok', tools: t.tools.length, msg: '連上了 · ' + t.tools.length + ' 個工具' + (names ? '：' + names : '') }), srvTest: Object.assign({}, this.state.srvTest, { [id]: t }) });
-        this.later(1200, () => { this.setState({ sheet: '' }); this.mcpLoad(false); this.flash(name + ' 已加入 · TA 聊天時就能用'); });
-      })
-      .catch((e) => { if (id) this.mcpApi('/api/mcp/' + encodeURIComponent(id), { method: 'DELETE' }).catch(() => {}); this.setState({ mf: Object.assign({}, this.state.mf, { phase: 'err', msg: '沒有加成功：' + this.mcpErr(e.message) }) }); });
-  }
+
   hostOf(u) { const m = String(u || '').match(/^https?:\/\/([^/?#]+)/i); return m ? m[1] : String(u || ''); }
   // iPhone 的瀏覽器分頁收不到通知，要先加入主畫面（已經是全螢幕 App 就不用提醒）
   needInstall() {
@@ -945,7 +843,7 @@ class Component extends DCLogic {
     ev.sort((x, y) => x.d - y.d);
     const pad = (n) => String(n).padStart(2, '0');
     const dayOf = (d) => { const a = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), k = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - a) / 86400000); return k === 0 ? '今天' : k === 1 ? '明天' : (d.getMonth() + 1) + '/' + d.getDate(); };
-    const mcpN = (s.srv || []).filter((x) => x.enabled).length;
+    const mcpN = this.mcpCount();
     return {
       prov: P ? '目前：' + P.n + ' · ' + s.provModel : '目前預設：離線示範模式',
       noUse: !P, use: !!P,
@@ -1000,7 +898,7 @@ class Component extends DCLogic {
       priv: t('set.priv', '角色之間會私下聊天'), privSub: t('set.priv.sub', '會出現在 TA 手機的聊天記錄裡；關掉可以省 AI 用量'), privOn: t('set.priv.t.on', '他們又會私下聊天了'), privOff: t('set.priv.t.off', '已關閉 · 可以省一點 AI 用量'),
       speech: t('set.speech', '用語風格'), speechSub: t('set.speech.sub', 'TA 們用哪種說法'),
       ai: t('set.ai', 'AI 服務'), aiCur: t('set.ai.cur', '目前：{n}'), aiDemo: t('set.ai.demo', '目前：離線示範'),
-      mcp: t('set.mcp', '外部服務（MCP）'), mcpSub: t('set.mcp.sub', '接上 MCP 服務，TA 就能用它的工具；已連線 {n} 個'), diag: t('set.diag', '連線診斷'), diagSub: t('set.diag.sub', '測試連線、錯誤代碼、排程'),
+      mcp: t('set.mcp', '萬物互聯（MCP）'), mcpSub: t('set.mcp.sub', '在萬物互聯管理；已接上 {n} 個服務'), mcpSub0: t('set.mcp.sub0', '在萬物互聯接上 MCP 服務，TA 就能用它的工具'), diag: t('set.diag', '連線診斷'), diagSub: t('set.diag.sub', '測試連線、錯誤代碼、排程'),
       backup: t('set.backup', '備份到檔案'), bkSub: t('set.backup.sub', '資料只存在這個瀏覽器，記得定期備份'), bkDone: t('set.backup.done', '剛剛備份過；資料只存在這個瀏覽器，記得定期備份'),
       restore: t('set.restore', '從備份還原'), restoreSub: t('set.restore.sub', '換手機、換瀏覽器時用'), about: t('set.about', '關於與安全'), aboutSub: t('set.about.sub', '版本、隱私、開源授權'),
       wipe: t('set.wipe', '清除全部資料'), wipeA: t('set.wipe.a', '所有角色、聊天記錄、回憶、日記、設定都會刪掉，回到剛安裝的樣子，'), wipeB: t('set.wipe.b', '無法復原'), wipeC: t('set.wipe.c', '。建議先用上面的「備份到檔案」留一份。'),
@@ -1022,7 +920,7 @@ class Component extends DCLogic {
       return { n: c.n, v: st === 'good' || st === 'bad' ? c.v : (st === 'busy' ? '檢查中⋯' : '—'), vC: st === 'bad' ? 'var(--wk-warn)' : (st === 'good' ? 'var(--wk-ink-2)' : 'var(--wk-ink-3)'), wait: st === 'wait', busy: st === 'busy', good: st === 'good', bad: st === 'bad' };
     });
     const dpct = dg.done ? 100 : (dg.run ? Math.round(dg.step / nDiag * 100) : 0);
-    const mcpOn = (s.srv || []).filter((x) => x.enabled).length;
+    const mcpOn = this.mcpCount();
     const toneCur = this.TONES.find((t) => t.k === s.tone) || this.TONES[0];
     const bkPct = s.bk.pct;
     const rsFiles = [{ n: 'warmth-備份-2026-11-20.json', d: '2.1 MB · 一週前 · 這台裝置' }, { n: 'warmth-備份-2026-10-31.json', d: '1.8 MB · 雲端硬碟' }];
@@ -1038,7 +936,6 @@ class Component extends DCLogic {
       const vals = ['連上 · 86 ms', '金鑰有效', '回覆 412 ms'];
       return { n, wait: st === 'wait', busy: st === 'busy', good: st === 'good', bad: st === 'bad', v: st === 'good' ? vals[i] : st === 'busy' ? '測試中⋯' : st === 'bad' ? '失敗' : '—', vC: st === 'bad' ? 'var(--wk-bad)' : st === 'good' ? 'var(--wk-ink-2)' : 'var(--wk-ink-3)' };
     });
-    const M = s.mf, MC = this.mfCheck(M);
     const dx = this.dxVals();
     const ddA = this.mins(s.dndDraft.from), ddB = this.mins(s.dndDraft.to), ddL = (ddB - ddA + 1440) % 1440;
     return {
@@ -1068,16 +965,7 @@ class Component extends DCLogic {
         checks: awChecks, ms: '剛剛 · 412 ms', code: AT ? AT.code : '', hint: AT ? AT.hint : '',
         finish: () => this.awFinish(), edit: () => { this.awSet({ step: 2, test: null, touched: true }); this.awTop(); }, retry: () => this.awRun()
       },
-      mf: {
-        n: M.n, u: M.u, t: M.t,
-        onN: (e) => this.setState({ mf: Object.assign({}, this.state.mf, { n: e.target.value, phase: this.state.mf.phase === 'busy' ? 'busy' : 'idle' }) }),
-        onU: (e) => this.setState({ mf: Object.assign({}, this.state.mf, { u: e.target.value, phase: this.state.mf.phase === 'busy' ? 'busy' : 'idle' }) }),
-        onT: (e) => this.setState({ mf: Object.assign({}, this.state.mf, { t: e.target.value }) }),
-        nRing: MC.nErr && M.touched ? this.ERRING : '', uRing: MC.uErr && M.touched ? this.ERRING : '', uErr: !!MC.uErr && (M.touched || String(M.u).trim().length > 10), uErrT: MC.uErr,
-        res: M.phase === 'ok' || M.phase === 'err', resBg: M.phase === 'ok' ? 'color-mix(in srgb, var(--wk-ok) 10%, transparent)' : 'var(--wk-bad-soft)', resC: M.phase === 'ok' ? 'var(--wk-ok)' : 'var(--wk-bad)',
-        resIc: M.phase === 'ok' ? 'M5 12.5l4.5 4.5L19 7.5' : 'M12 4l9 16H3zM12 10v4M12 17h.01', resT: M.msg,
-        busy: M.phase === 'busy', btn: M.phase === 'busy' ? '連線中⋯' : M.phase === 'ok' ? '已連線' : M.phase === 'err' ? '再試一次' : '測試並新增', op: M.phase === 'busy' ? 0.75 : 1, go: () => this.mfGo()
-      },
+
       dx,
       openDnd: () => this.setState({ sheet: 'dnd', dndDraft: { from: s.dndFrom, to: s.dndTo } }),
       dd: {
@@ -1109,7 +997,7 @@ class Component extends DCLogic {
       openWidgets: () => this.setState({ sheet: 'widgets' }),
       td: { sub: L.tdSub.replace('{a}', s.todos.length - doneN).replace('{b}', Object.keys(this.EVENTS).length) },
       goVoice: () => { if (window.WOS && window.WOS.go) window.WOS.go('Voice.html'); },
-      goTodo: () => this.push('todo'), goAI: () => this.push('ai'), goMCP: () => this.push('mcp'), goDiag: () => this.push('diag'), goAbout: () => this.push('about'),
+      goTodo: () => this.push('todo'), goAI: () => this.push('ai'), goMCP: () => { try { window.WOS.go('Connect.html#mcp'); } catch (x) {} }, goDiag: () => this.push('diag'), goAbout: () => this.push('about'),
       pv: this.sw(s.priv, () => { const v = !s.priv; this.save({ priv: v }); this.flash(v ? L.privOn : L.privOff); }),
       tn: { cur: toneCur.n, exp: s.menu ? 'true' : 'false', op: s.menu ? 1 : 0, vis: s.menu ? 'visible' : 'hidden', y: s.menuY, t: s.menu ? 'none' : 'scale(.86)', origin: s.menuUp ? '90% 100%' : '90% 0' },
       tones: this.TONES.map((t) => ({ n: t.n, d: t.d, ex: t.ex, on: s.tone === t.k ? 'true' : 'false', ck: s.tone === t.k ? 1 : 0, bg: s.tone === t.k ? 'var(--wk-acc-soft)' : 'transparent', pick: () => { this.ls('warmth.tone', t.k); this.save({ tone: t.k, menu: false }); this.flash('用語風格：' + t.n); } })),
@@ -1127,15 +1015,7 @@ class Component extends DCLogic {
       vo: this.sw(s.voiceOn, () => this.save({ voiceOn: !s.voiceOn })),
       voices: this.VOICES.map((v) => Object.assign({ n: v.n, pick: () => this.save({ voice: v.k }) }, this.chip(s.voice === v.k))),
       play: () => { if (s.playing) { clearTimeout(this.playT); this.setState({ playing: false }); return; } this.setState({ playing: true }); clearTimeout(this.playT); this.playT = this.later(2400, () => this.setState({ playing: false })); },
-      mc: { n: mcpOn, sub: L.mcpSub.replace('{n}', mcpOn) },
-      mcps: (s.srv || []).map((x) => {
-        const t = s.srvTest[x.id], busy = t === 'busy', arm = s.srvDel === x.id, sw = this.sw(!!x.enabled, () => this.mcpToggle(x));
-        const st = arm ? '再按一次 × 就移除' : busy ? '測試連線中⋯' : t && t.ok ? (x.enabled ? '可以用' : '已關閉') + ' · ' + t.tools.length + ' 個工具' : t && !t.ok ? '連不上：' + this.mcpErr(t.error) : (x.enabled ? '已開啟 · ' : '已關閉 · ') + this.hostOf(x.url);
-        return { n: x.name, icon: 'M9 3.5v4M15 3.5v4M7 7.5h10v3a5 5 0 0 1-10 0zM12 15.5v5', bg: x.enabled ? '#3FB37A' : '#6C789E',
-          st, stC: arm ? 'var(--wk-warn)' : busy ? 'var(--wk-acc)' : t && !t.ok ? 'var(--wk-bad)' : x.enabled ? 'var(--wk-ok)' : 'var(--wk-ink-2)', on: sw.on, swBg: sw.bg, kx: sw.kx, tog: sw.tog, custom: true, del: () => this.mcpDel(x), test: () => this.mcpTest(x.id) };
-      }),
-      mcpEmpty: !(s.srv || []).length,
-      addMcp: () => this.setState({ sheet: 'mcpadd', mf: { n: '', u: '', t: '', phase: 'idle', msg: '', tools: 0, touched: false } }),
+      mc: { n: mcpOn, sub: mcpOn ? L.mcpSub.replace('{n}', mcpOn) : L.mcpSub0 },
       dg: { pct: dpct + '%', off: (176 * (1 - dpct / 100)).toFixed(1), ringC: dg.done ? 'var(--wk-ok)' : 'var(--wk-acc)', title: dg.done ? '5 項正常 · 1 項要處理' : (dg.run ? '正在檢查⋯' : '準備診斷'), sub: dg.done ? '大部分都沒問題，推播需要先加入主畫面。' : (dg.run ? '逐項測試網路、AI、語音、推播和排程' : '會測試網路、AI 服務、語音、推播和排程'), items: diagItems, hasFix: dg.done, btn: dg.run ? '檢查中⋯' : (dg.done ? '再測一次' : '開始診斷'), runOp: dg.run ? 0.5 : 1 },
       runDiag: () => { if (!this.state.dg.run) { this.setState({ dg: { run: false, step: -1, done: false } }); this.later(60, () => this.runDiag()); } },
       copyDiag: () => { try { if (navigator.clipboard) navigator.clipboard.writeText('WARMTH 診斷報告 · ' + this.DIAG.map((c) => c.n + '：' + c.v).join('；')); } catch (x) {} this.flash('報告已複製'); },

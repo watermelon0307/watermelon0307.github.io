@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 from PIL import Image as PILImage
 from mcp.server.fastmcp import FastMCP, Image
+from mcp.types import ToolAnnotations
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
@@ -227,7 +228,12 @@ async def get_phone_command(request: Request):
     return JSONResponse(data if isinstance(data, dict) else {"command": "none"})
 
 
-@mcp.tool()
+# 讓用戶端分得出哪些只是讀、哪些會動到手機：餘溫的萬物互聯看 destructiveHint，鎖定／解鎖每一次都先問使用者
+READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+CHANGES_PHONE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+
+
+@mcp.tool(annotations=READ_ONLY)
 def get_latest_screen() -> Image:
     """Return the latest screenshot uploaded by the phone."""
     if not LATEST.exists():
@@ -235,13 +241,13 @@ def get_latest_screen() -> Image:
     return Image(path=str(LATEST))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_phone_status() -> dict:
     """Return the current app, last app event and latest screenshot time."""
     return read_state()
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_recent_app_events(limit: int = 20) -> list[dict]:
     """Return recent app open/close events."""
     if not LOG.exists():
@@ -258,7 +264,7 @@ def get_recent_app_events(limit: int = 20) -> list[dict]:
     return result
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_today_screen_time() -> dict:
     """Return the phone's most recently uploaded screen-time report."""
     value = read_json(SCREEN_TIME, None)
@@ -267,19 +273,19 @@ def get_today_screen_time() -> dict:
     return {"available": True, **value}
 
 
-@mcp.tool()
+@mcp.tool(annotations=CHANGES_PHONE)
 def lock_phone_apps() -> dict:
     """Ask the phone Shortcut to start the configured whole-app Jomo session."""
     return set_phone_command("lock")
 
 
-@mcp.tool()
+@mcp.tool(annotations=CHANGES_PHONE)
 def unlock_phone_apps() -> dict:
     """Ask the phone Shortcut to stop the configured whole-app Jomo session."""
     return set_phone_command("unlock")
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 def get_phone_control_status() -> dict:
     """Return the command waiting for the phone, if any."""
     value = read_json(COMMAND, None)

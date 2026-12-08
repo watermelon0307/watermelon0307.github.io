@@ -77,7 +77,8 @@ tailscale funnel --bg --https=8443 18770
 (
 echo 餘溫手機 MCP —— 這兩行等一下要貼到兩個地方：
 echo.
-echo   1. 餘溫 App → 設定 → 外部服務（MCP）→ 新增服務
+echo   1. 餘溫 App → 萬物互聯 → 工具市集 →「我的手機（Phone MCP）」→ 一鍵新增
+echo      （連線方式保持「瀏覽器直連」，把網址換成下面這行，貼上 Token，按「測連線」）
 echo      網址：https://%PHONE_MCP_PUBLIC_HOSTS%:8443/mcp
 echo      Token：%PHONE_UPLOAD_TOKEN%
 echo.

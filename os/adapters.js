@@ -1422,7 +1422,9 @@
       if (id === 'backup' || (!id && /^備份到檔案/.test(t))) { e.preventDefault(); e.stopPropagation(); backup(); return; }
       if (id === 'restore' || (!id && /^從備份還原/.test(t))) { e.preventDefault(); e.stopPropagation(); restore(); return; }
       if (id === 'ai' || (!id && /^AI (服務|與語音)/.test(t))) { e.preventDefault(); e.stopPropagation(); W.go('AI.html', b); return; }
-      var map = [['mcp', /^外部服務/, '#/me/mcp'], ['diag', /^連線診斷/, '#/me/diagnostics']];
+      // MCP 一律在萬物互聯（Connect.html）：服務、工具權限、角色權限都在那裡；舊的 #/me/mcp 不再用
+      if (id === 'mcp' || (!id && /^(外部服務|萬物互聯)/.test(t))) { e.preventDefault(); e.stopPropagation(); W.go('Connect.html#mcp', b); return; }
+      var map = [['diag', /^連線診斷/, '#/me/diagnostics']];
       for (var i = 0; i < map.length; i++) {
         if (id === map[i][0] || (!id && map[i][1].test(t))) { e.preventDefault(); e.stopPropagation(); W.openApp(map[i][2]); return; }
       }
