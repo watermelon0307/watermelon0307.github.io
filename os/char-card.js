@@ -24,7 +24,7 @@
     { k: 'urban', zh: '現代都市', c: '#9FC4FF' },
     { k: 'ancient', zh: '古風', c: '#E3C69A' },
     { k: 'fantasy', zh: '幻想', c: '#C7B3F5' },
-    { k: 'scifi', zh: '仿生人與科幻', c: '#7FE3E0' }
+    { k: 'scifi', zh: '科幻', c: '#7FE3E0' }
   ];
   var REPORTS = [
     ['minor', '涉及未成年人'], ['sexual', '色情或露骨'], ['real_person', '冒充真實存在的人'],

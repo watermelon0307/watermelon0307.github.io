@@ -41,7 +41,7 @@
   function ic(k, cls) { return '<svg class="i' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + P[k] + '</svg>'; }
 
   // ---------- 分類 ----------
-  function cats() { return (K() && K().CATS) || [{ k: 'urban', zh: '現代都市', c: '#9FC4FF' }, { k: 'ancient', zh: '古風', c: '#E3C69A' }, { k: 'fantasy', zh: '幻想', c: '#C7B3F5' }, { k: 'scifi', zh: '仿生人與科幻', c: '#7FE3E0' }]; }
+  function cats() { return (K() && K().CATS) || [{ k: 'urban', zh: '現代都市', c: '#9FC4FF' }, { k: 'ancient', zh: '古風', c: '#E3C69A' }, { k: 'fantasy', zh: '幻想', c: '#C7B3F5' }, { k: 'scifi', zh: '科幻', c: '#7FE3E0' }]; }
   function catOf(k) { var cs = cats(); for (var i = 0; i < cs.length; i++) if (cs[i].k === k) return cs[i]; return cs[0]; }
   var SORTS = [['new', '最新'], ['adds', '最多人認識'], ['likes', '最多喜歡']];
 

@@ -1,5 +1,6 @@
 /* 角色庫
- * 內建角色依「現代都市／古風／幻想／仿生人與科幻」分類，可以搜尋、收藏、看完整檔案，挑喜歡的「認識 TA」（加進聊天）。
+ * 內建角色先分「官方角色」與「二創角色」（fan）：官方再分現代都市／古風／幻想／科幻；二創依出處（source.type：遊戲、動漫…）再依作品名（source.work）分。
+ * 可以搜尋、收藏、看完整檔案，挑喜歡的「認識 TA」（加進聊天）。網址 #official／#fan 直接打開那一類。
  * 資料：GET /api/officials（含 added；fan＝民間二創、note＝來源說明、family＝親情線），POST /api/officials/:id/add → { character, conversationId }。
  * 收藏存在 localStorage「warmth.library.fav」。
  * 「社群」分頁（玩家上傳、審核通過的角色）在 library-community.js：這裡只留掛勾（WarmthLibrary），
@@ -17,17 +18,37 @@
 
   var CATS = [
     { k: 'all', zh: '全部', c: '#DCE6FF' },
+    { k: 'official', zh: '官方角色', c: '#9FC4FF' },
+    { k: 'fan', zh: '二創角色', c: '#F6B8D0' },
     { k: 'mine', zh: '我的角色', c: '#B9D7FF' },
-    { k: 'urban', zh: '現代都市', en: 'URBAN', c: '#9FC4FF' },
-    { k: 'ancient', zh: '古風', en: 'ANCIENT', c: '#E3C69A' },
-    { k: 'fantasy', zh: '幻想', en: 'FANTASY', c: '#C7B3F5' },
-    { k: 'scifi', zh: '仿生人與科幻', en: 'SCI-FI', c: '#7FE3E0' },
     { k: 'community', zh: '社群', c: '#F2B8C6' },
     { k: 'met', zh: '已認識', c: '#B8E6C9' },
     { k: 'fav', zh: '收藏', c: '#F4D58D' }
   ];
+  // 官方角色的世界分類（舊資料的 cat）
+  var WORLDS = [
+    { k: 'urban', zh: '現代都市', en: 'URBAN', c: '#9FC4FF' },
+    { k: 'ancient', zh: '古風', en: 'ANCIENT', c: '#E3C69A' },
+    { k: 'fantasy', zh: '幻想', en: 'FANTASY', c: '#C7B3F5' },
+    { k: 'scifi', zh: '科幻', en: 'SCI-FI', c: '#7FE3E0' }
+  ];
+  // 二創角色的出處類型（source.type）；沒寫或不認得的歸「其他」
+  var FANT = [
+    { k: 'game', zh: '遊戲', c: '#F6B8D0' },
+    { k: 'anime', zh: '動漫', c: '#FFC4A8' },
+    { k: 'novel', zh: '小說', c: '#E9D3A6' },
+    { k: 'film', zh: '影劇', c: '#C9C2F2' },
+    { k: 'vtuber', zh: 'VTuber', c: '#B5E3F2' },
+    { k: 'net', zh: '網路擬人', c: '#A9E6D3' },
+    { k: 'other', zh: '其他', c: '#E2E2EA' }
+  ];
   var CBY = {}; CATS.forEach(function (c) { CBY[c.k] = c; });
-  var S = { list: [], cat: 'all', q: '', loading: true, mine: null };
+  var WBY = {}; WORLDS.forEach(function (c) { WBY[c.k] = c; });
+  var FBY = {}; FANT.forEach(function (c) { FBY[c.k] = c; });
+  var S = { list: [], cat: 'all', sub: '', work: '', q: '', loading: true, mine: null };
+  function isFan(c) { return !!c.fan; }
+  function ftype(c) { var t = c.source && c.source.type; return FBY[t] ? t : 'other'; }
+  function fwork(c) { return (c.source && c.source.work) || '未註明出處'; }
   function CM() { var L = window.WarmthLibrary; return L && L.community ? L.community : null; }
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -36,7 +57,39 @@
   function favs() { try { return JSON.parse(localStorage.getItem('warmth.library.fav') || '[]') || []; } catch (e) { return []; } }
   function setFav(id, on) { var f = favs().filter(function (x) { return x !== id; }); if (on) f.unshift(id); try { localStorage.setItem('warmth.library.fav', JSON.stringify(f)); } catch (e) { /* 略過 */ } }
   function av(c) { var a = c.avatar || ''; return a.charAt(0) === '/' ? '..' + a : a; }
-  function catOf(c) { return CBY[c.cat] || CBY.urban; }
+  // 卡片上的標籤和顏色：官方看世界分類，二創看作品名
+  function catOf(c) { return isFan(c) ? { zh: fwork(c), c: FBY[ftype(c)].c } : (WBY[c.cat] || WBY.urban); }
+  function inCat(c, k) { return k === 'official' ? !isFan(c) : k === 'fan' ? isFan(c) : true; }
+  function inSub(c) {
+    if (S.cat === 'official' && S.sub) return (WBY[c.cat] ? c.cat : 'urban') === S.sub;
+    if (S.cat === 'fan' && S.sub) return ftype(c) === S.sub && (!S.work || fwork(c) === S.work);
+    return true;
+  }
+  // 第二排（官方：世界；二創：出處類型）與第三排（二創：作品名）
+  function subRows() {
+    if (S.cat !== 'official' && S.cat !== 'fan') return '';
+    var base = S.list.filter(function (c) { return inCat(c, S.cat); });
+    var opts = S.cat === 'official' ? WORLDS : FANT;
+    var key = S.cat === 'official' ? function (c) { return WBY[c.cat] ? c.cat : 'urban'; } : ftype;
+    var h = '<nav class="lb-cats lb-sub" aria-label="' + (S.cat === 'official' ? '世界' : '出處') + '">' +
+      '<button class="lb-chip' + (!S.sub ? ' on' : '') + '" style="--c:' + CBY[S.cat].c + '" data-a="sub" data-v="">全部<b>' + base.length + '</b></button>' +
+      opts.map(function (o) { var n = base.filter(function (c) { return key(c) === o.k; }).length; return n ? '<button class="lb-chip' + (S.sub === o.k ? ' on' : '') + '" style="--c:' + o.c + '" data-a="sub" data-v="' + o.k + '">' + o.zh + '<b>' + n + '</b></button>' : ''; }).join('') + '</nav>';
+    if (S.cat === 'fan' && S.sub) {
+      var works = [], cnt = {};
+      base.forEach(function (c) { if (ftype(c) !== S.sub) return; var w = fwork(c); if (!cnt[w]) { cnt[w] = 0; works.push(w); } cnt[w]++; });
+      h += '<nav class="lb-cats lb-sub lb-works" aria-label="作品">' +
+        '<button class="lb-chip' + (!S.work ? ' on' : '') + '" style="--c:' + FBY[S.sub].c + '" data-a="work" data-v="">全部作品</button>' +
+        works.map(function (w) { return '<button class="lb-chip' + (S.work === w ? ' on' : '') + '" style="--c:' + FBY[S.sub].c + '" data-a="work" data-v="' + esc(w) + '">' + esc(w) + '<b>' + cnt[w] + '</b></button>'; }).join('') + '</nav>';
+    }
+    return h;
+  }
+  function secTitle() {
+    if (S.cat === 'all') return '全部角色';
+    if (S.cat === 'official' && S.sub) return '官方角色・' + WBY[S.sub].zh;
+    if (S.cat === 'fan' && S.work) return '二創角色・' + S.work;
+    if (S.cat === 'fan' && S.sub) return '二創角色・' + FBY[S.sub].zh;
+    return CBY[S.cat].zh;
+  }
   var ICON = {
     back: '<path d="M15 5l-7 7 7 7"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
     plus: '<path d="M12 5v14M5 12h14"/>', chat: '<path d="M4 12a8 8 0 1 1 14 5.3L19 21l-4.2-1A8 8 0 0 1 4 12z"/>'
@@ -48,9 +101,9 @@
     return S.list.filter(function (c) {
       if (S.cat === 'met' && !c.added) return false;
       if (S.cat === 'fav' && fv.indexOf(c.id) < 0) return false;
-      if (S.cat !== 'all' && S.cat !== 'met' && S.cat !== 'fav' && c.cat !== S.cat) return false;
+      if (!inCat(c, S.cat) || !inSub(c)) return false;
       if (q) {
-        var hay = [c.name, (c.aliases || []).join(' '), c.occupation, c.tagline, c.district, c.nation, c.persona, c.background, (c.tags && c.tags.core || []).join(' '), (c.likes || []).join(' ')].join(' ').toLowerCase();
+        var hay = [c.name, c.source && c.source.work, c.source && c.source.en, (c.aliases || []).join(' '), c.occupation, c.tagline, c.district, c.nation, c.persona, c.background, (c.tags && c.tags.core || []).join(' '), (c.likes || []).join(' ')].join(' ').toLowerCase();
         if (hay.indexOf(q) < 0) return false;
       }
       return true;
@@ -60,7 +113,7 @@
     if (k === 'community') return CM() ? CM().count() : null;
     if (k === 'mine') return S.mine ? S.mine.length : null;
     var fv = favs();
-    return S.list.filter(function (c) { return k === 'all' ? true : k === 'met' ? c.added : k === 'fav' ? fv.indexOf(c.id) >= 0 : c.cat === k; }).length;
+    return S.list.filter(function (c) { return k === 'met' ? c.added : k === 'fav' ? fv.indexOf(c.id) >= 0 : inCat(c, k); }).length;
   }
   function spotlight() {
     if (!S.list.length) return null;
@@ -76,13 +129,15 @@
     h += cm ? cm.hero() : '<section class="lb-hero"><h1>遇見一個新的人。</h1><p>' + S.list.length + ' 位角色，來自不同的城市、年代與世界。每一位都有自己的生活、朋友和說話方式——挑一位，去認識 TA。</p></section>';
     h += '<label class="lb-search">' + ic('search') + '<input id="lbq" type="search" placeholder="' + (cm ? '搜尋社群角色的名字、職業、簡介、作者' : '搜尋名字、職業、喜歡的東西') + '" value="' + esc(S.q) + '" aria-label="搜尋角色"></label>';
     h += '<nav class="lb-cats wk-cap-soft" aria-label="分類" data-wk-capsule="lb-cats">' + CATS.map(function (c) { var n = count(c.k); return '<button class="lb-chip' + (S.cat === c.k ? ' on' : '') + '" style="--c:' + c.c + '" data-a="cat" data-v="' + c.k + '">' + c.zh + (n == null ? '' : '<b>' + n + '</b>') + '</button>'; }).join('') + '</nav>';
+    h += subRows();
     if (cm) { view.innerHTML = h + cm.html(); chipInView(); return; }
     if (S.cat === 'mine') { view.innerHTML = h + mineHtml(); paintMine(); return; }
     if (S.loading) return view.innerHTML = h + '<p class="lb-empty">讀取中…</p>';
     var sp = S.cat === 'all' && !S.q ? spotlight() : null;
     if (sp) h += '<button class="lb-spot" style="--c:' + catOf(sp).c + '" data-a="open" data-id="' + esc(sp.id) + '"><img src="' + esc(av(sp)) + '" alt=""><span><span class="k">今日推薦<i>' + esc(catOf(sp).zh) + '</i></span><b>' + esc(sp.name) + '</b><q>' + esc(sp.tagline || sp.relation) + '</q></span></button>';
     var list = filtered();
-    h += '<div class="lb-sec"><h2>' + (S.cat === 'all' ? '全部角色' : esc(CBY[S.cat].zh)) + '</h2><small>' + list.length + ' 位</small></div>';
+    if (S.cat === 'fan' && !S.q) h += '<p class="lb-fannote">二創角色是根據既有作品或形象做的同人角色，不是原作官方內容；每位的檔案裡都有出處說明。</p>';
+    h += '<div class="lb-sec"><h2>' + esc(secTitle()) + '</h2><small>' + list.length + ' 位</small></div>';
     if (!list.length) h += '<p class="lb-empty">' + (S.cat === 'fav' ? '還沒有收藏。打開角色檔案按 ☆ 收藏。' : S.cat === 'met' ? '還沒有認識任何角色。' : '沒有符合的角色。') + '</p>';
     else h += '<div class="lb-grid">' + list.map(cardHtml).join('') + '</div>';
     h += '<button class="lb-make" data-a="create"><span class="o">' + ic('plus') + '</span><span><b>做一位自己的角色</b><small>快速建立、詳細設定，或讓 AI 幫你寫</small></span></button>';
@@ -192,6 +247,7 @@
       }).join('') + '</div>');
     }
     if (c.background) h += blk('STORY', '背景', '<p>' + esc(c.background) + '</p>');
+    if (isFan(c)) h += blk('SOURCE', '出處', '<p class="lb-src"><span>二創角色</span><span>' + esc(FBY[ftype(c)].zh) + '</span><b>' + esc(fwork(c)) + (c.source && c.source.en && c.source.en !== fwork(c) ? '<small>' + esc(c.source.en) + '</small>' : '') + '</b></p>' + (c.note ? '<p class="lb-srcnote">' + esc(c.note) + '</p>' : ''));
     var foot = '<div class="lb-foot" style="--c:' + k.c + '"><button class="lb-btn star" data-a="fav" aria-pressed="' + fv + '" aria-label="收藏">' + (fv ? '★' : '☆') + '</button>' +
       (c.added ? '<button class="lb-btn lb-cset" data-a="cset" data-id="' + esc(c.id) + '">角色設定</button>' : '') +
       '<button class="lb-btn pri" data-a="' + (c.added ? 'chat' : 'add') + '">' + ic('chat') + (c.added ? '去聊天' : '認識 ' + esc(c.name)) + '</button></div>';
@@ -249,7 +305,9 @@
     var a = b.getAttribute('data-a');
     if (a === 'back') { if (!sheetWrap.hidden) close(); else if (S.cat === 'community' && CM() && CM().back()) render(); else W.back(); }
     else if (a === 'close') close();
-    else if (a === 'cat') { var was = S.cat; S.cat = b.getAttribute('data-v'); if (S.cat === 'community' && CM()) CM().enter(was !== 'community'); render(); }
+    else if (a === 'sub') { S.sub = b.getAttribute('data-v'); S.work = ''; render(); }
+    else if (a === 'work') { S.work = b.getAttribute('data-v'); render(); }
+    else if (a === 'cat') { var was = S.cat; S.cat = b.getAttribute('data-v'); S.sub = ''; S.work = ''; if (S.cat === 'community' && CM()) CM().enter(was !== 'community'); render(); }
     else if (a === 'open') open(b.getAttribute('data-id'));
     else if (a === 'open-mine') openMine(b.getAttribute('data-id'));
     else if (a === 'cset') openCharSet(b.getAttribute('data-id'));
@@ -294,7 +352,8 @@
   // 給 library-community.js（社群分頁）用的掛勾
   window.WarmthLibrary = Object.assign(window.WarmthLibrary || {}, { S: S, render: render, toast: toast, esc: esc, ic: ic, blk: blk, sheet: sheet, close: close, goChat: goChat, sheetWrap: sheetWrap, view: view, openCharSet: openCharSet, preAdd: preAdd });
   var want = location.hash ? decodeURIComponent(location.hash.slice(1)) : null;
-  if (want === 'my') { S.cat = 'mine'; want = null; }   // #my：直接看「我的角色」
+  if (want === 'my') { S.cat = 'mine'; want = null; }
+  if (want === 'official' || want === 'fan') { S.cat = want; want = null; }   // #my：直接看「我的角色」
   if (/^(community|mine|upload)$/.test(want || '')) { S.cat = 'community'; if (CM()) CM().enter(true, want); want = null; }
   render();
   if (!W || !W.live) { S.loading = false; view.insertAdjacentHTML('beforeend', '<p class="lb-empty">角色庫要在 WARMTH OS 裡打開。</p>'); return; }
