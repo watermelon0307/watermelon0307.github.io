@@ -1,0 +1,48 @@
+/* 餘溫 · 文風設定（os/write-style.js）：沿用聊天選單（chat-menu.css）的 .xm-sheet 抽屜、按鈕、膠囊 */
+.ws-sheet .ws-card { max-height: 88%; }
+.ws-sheet .xm-fld span { display: flex; justify-content: space-between; align-items: baseline; }
+.ws-sheet .xm-fld span em { font-style: normal; font-weight: 600; font-size: 11px; color: var(--c-ink-3, #7F8EB6); }
+.ws-ta { min-height: 96px; resize: vertical; line-height: 1.6; }
+.ws-mini { margin: 6px 4px 0; font-size: 12px; line-height: 1.6; color: var(--c-ink-3, #8A99C2); }
+.ws-err { margin: 10px 4px 0; font-size: 12.5px; line-height: 1.5; color: var(--c-bad, #FFC2CF); }
+.ws-note { margin: 0 0 4px; padding: 12px; border-radius: 18px; background: var(--c-acc-soft, rgba(176, 122, 217, .12)); box-shadow: inset 0 0 0 1px var(--c-line-2, rgba(196, 160, 255, .28)); }
+.ws-note p { margin: 0 2px 10px; font-size: 13px; line-height: 1.6; color: var(--c-ink, #E3E9F7); }
+
+/* 清單 */
+.ws-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 6px 4px 4px; border-radius: 18px; background: var(--c-fill, rgba(255, 255, 255, .05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .12)); }
+.ws-row.on { background: var(--c-acc-soft, rgba(143, 184, 255, .14)); box-shadow: inset 0 0 0 1.5px var(--c-acc, rgba(143, 184, 255, .6)); }
+.ws-sheet .ws-tx { flex: 1; min-width: 0; min-height: 52px; padding: 8px 10px; text-align: left; border-radius: 14px; }
+.ws-tx b { display: flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 750; color: var(--c-ink, #EEF2FB); }
+.ws-tx b i { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 9px; color: var(--c-acc-ink, #CFC0FF); background: var(--c-acc-soft, rgba(176, 122, 217, .2)); }
+.ws-tx small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.45; color: var(--c-ink-2, #9CA9CC); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.ws-tags em { font-style: normal; font-size: 10.5px; font-weight: 750; padding: 2px 8px; border-radius: 9px; color: var(--c-btn-ink, #0B0A24); background: var(--c-btn, #9FC2FF); }
+.ws-tags em.d { color: var(--c-ink, #EEF2FB); background: var(--c-fill-2, rgba(255, 255, 255, .14)); }
+.ws-sheet .ws-star { flex: none; width: 44px; height: 44px; border-radius: 22px; font-size: 19px; line-height: 44px; text-align: center; color: var(--c-ink-3, #8A99C2); }
+.ws-sheet .ws-star[aria-pressed="true"] { color: #E8A93A; }
+.ws-sheet .ws-use { flex: none; min-width: 64px; height: 38px; padding: 0 12px; border-radius: 19px; font-size: 13px; font-weight: 750; color: var(--c-ink, #EEF2FB); background: var(--c-fill-2, rgba(255, 255, 255, .08)); box-shadow: inset 0 0 0 1px var(--c-line-2, rgba(190, 215, 255, .2)); }
+.ws-sheet .ws-use[aria-pressed="true"] { color: var(--c-btn-ink, #0B0A24); background: var(--c-btn, linear-gradient(110deg, #8FB8FF, #B49CFF)); box-shadow: none; }
+.ws-def { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding: 0 6px 0 14px; border-radius: 16px; background: var(--c-fill, rgba(0, 0, 0, .22)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .14)); color: var(--c-ink, #EEF2FB); font-size: 14px; font-weight: 700; }
+.ws-sheet .ws-def button { min-height: 36px; padding: 0 12px; border-radius: 18px; font-size: 12.5px; font-weight: 700; color: var(--c-ink-2, #C9D6F5); background: var(--c-fill-2, rgba(255, 255, 255, .07)); }
+
+/* 編輯 */
+.ws-top { position: sticky; top: -14px; z-index: 2; display: flex; align-items: center; gap: 8px; margin: -14px -14px 6px; padding: 12px 14px 10px; background: var(--c-sheet, rgba(20, 22, 44, .92)); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.ws-sheet .ws-top button { min-height: 40px; padding: 0 12px; border-radius: 20px; font-size: 13.5px; font-weight: 750; color: var(--c-ink, #EEF2FB); background: var(--c-fill-2, rgba(255, 255, 255, .08)); }
+.ws-top b { flex: 1; min-width: 0; color: var(--c-ink, #EEF2FB); font-size: 15px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-box { margin-top: 10px; padding: 12px 14px; border-radius: 16px; color: var(--c-ink, #EEF2FB); background: var(--c-fill, rgba(0, 0, 0, .22)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .14)); }
+.ws-box b { display: block; font-size: 14.5px; }
+.ws-box small { display: block; margin-top: 2px; font-size: 12px; color: var(--c-ink-2, #9CA9CC); }
+.ws-box p { margin: 8px 0 0; font-size: 13.5px; line-height: 1.65; color: var(--c-ink, #E3E9F7); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ws-sl { margin: 4px 4px 12px; }
+.ws-sl label { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 750; color: var(--c-ink, #DDE5F7); }
+.ws-sl output { min-width: 2.5em; text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 800; color: var(--c-acc, #9FC2FF); }
+.ws-sl small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--c-ink-3, #8A99C2); }
+.ws-sl input[type="range"] { width: 100%; height: 32px; margin: 2px 0 0; background: none; accent-color: var(--c-acc, #A7B4FF); -webkit-appearance: none; appearance: none; }
+.ws-sl input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--c-line-2, rgba(143, 184, 255, .4)); }
+.ws-sl input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: var(--c-sheet, #EEF2FB); box-shadow: 0 1px 6px rgba(0, 0, 0, .3), inset 0 0 0 2.5px var(--c-acc, #A7B4FF); }
+.ws-sl input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--c-line-2, rgba(143, 184, 255, .4)); }
+.ws-sl input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--c-sheet, #EEF2FB); box-shadow: 0 1px 6px rgba(0, 0, 0, .3), inset 0 0 0 2.5px var(--c-acc, #A7B4FF); }
+.ws-op { margin: 4px 4px 12px; }
+.ws-op > span { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 750; color: var(--c-ink, #DDE5F7); }
+.ws-pre { margin: 10px 0 0; padding: 12px; max-height: 52vh; overflow: auto; border-radius: 14px; background: var(--c-fill, rgba(0, 0, 0, .3)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .14)); font: 12.5px/1.65 ui-monospace, "SF Mono", Menlo, "PingFang TC", monospace; color: var(--c-ink, #DDE5F7); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ws-sheet .xm-row .xm-btn { min-width: 0; padding: 0 10px !important; }

@@ -569,6 +569,11 @@
       var nl = nlOf(ch);
       return mode + ' · ' + modelName(ch) + ' · 記得最近 ' + (Number(st.contextSize) || 40) + ' 則' + (nl ? ' · 只說' + nl.name : '');
     };
+    function styleLine(who, mode) {
+      var st = null; try { st = window.YWWriteStyle.current(who); } catch (e) { st = null; }
+      var nm = st ? String(st.name || '').replace(/\{name\}|\{\{char\}\}/gi, (chOf(who) || {}).name || '角色') : '不指定';
+      return mode === 'chat' ? nm + '（閒聊時不套用）' : nm;
+    }
     inst.__chatSettings = function (who) {
       var ch = chOf(who), conv = convOf(who);
       if (!ch || !conv) { flash('這段聊天還沒有接上'); return; }
@@ -581,6 +586,8 @@
         var paint = function () {
           return '<div class="xm-peek"><b>聊天設定</b><p>' + esc(ch.name) + ' 跟你聊天時的方式。只影響這段聊天。</p></div>' +
             '<div class="xm-sec">回覆風格</div>' + chips('mode', MODES, draft.mode) +
+            // 文風（write-style.js）：寫成文章的回覆風格（面對面、小說、長篇）才會套用
+            (window.YWWriteStyle ? '<div class="xm-sec">文風<em>' + esc(styleLine(who, draft.mode)) + '</em></div><div class="xm-row"><button type="button" class="xm-btn" data-xm="style">文風設定…</button></div>' : '') +
             '<div class="xm-sec">TA 用哪個模型</div>' +
             (list.length ? '<label class="xm-fld"><select data-in="prov">' + [['', '跟著預設（' + ((list.filter(function (x) { return x.id === pr.defaultId; })[0] || {}).name || '預設') + '）']].concat(list.map(function (x) { return [x.id, (x.name || 'AI') + ' · ' + (x.model || '')]; })).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === draft.prov ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'
               : '<p class="xm-wait">還沒有設定任何 AI。到「設定 → AI 服務」新增後就能讓 TA 用指定的模型。</p>') +
@@ -598,6 +605,7 @@
         };
         var el = openSheet(paint(), '聊天設定', function (k, b) {
           if (k === 'set') { var key = b.getAttribute('data-k'), val = b.getAttribute('data-v'); draft[key] = key === 'ctx' ? +val : val; var sel = sheet.querySelector('[data-in="prov"]'); if (sel) draft.prov = sel.value; sheet.querySelector('.xm-card').innerHTML = paint(); return; }
+          if (k === 'style') { closeSheet(); window.YWWriteStyle.open(who); return; }
           if (k === 'rel') { closeSheet(); inst.__relSheet(who); return; }
           if (k === 'unf') { closeSheet(); inst.__unfriendChar(who); return; }
           if (k === 'blk') { closeSheet(); inst.__blockChar(who, !d.blocked); return; }
