@@ -142,7 +142,7 @@ input{font:inherit;color:inherit}input::placeholder{color:#7889B0}
 .rsig{position:absolute;display:block;pointer-events:none}
 .rsig::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;margin-top:-.5px;background:linear-gradient(90deg,rgba(255,255,255,0),var(--sigl,var(--ra)) 14%,var(--ra) 86%,rgba(255,255,255,0));opacity:var(--sigop,1);transition:opacity .5s}
 .rsig[data-k="idle"]::before{background:repeating-linear-gradient(90deg,var(--rs) 0 3px,rgba(0,0,0,0) 3px 8px);-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 14%,#000 86%,rgba(0,0,0,0));mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 14%,#000 86%,rgba(0,0,0,0))}
-.rsig-run{position:absolute;left:0;top:0;width:100%;height:100%;animation:rsigGo 3.4s cubic-bezier(.45,0,.55,1) infinite alternate}
+.rsig-run{position:absolute;left:0;top:0;width:100%;height:100%;will-change:transform;animation:rsigGo 3.4s cubic-bezier(.45,0,.55,1) infinite alternate}
 .rsig-run i{position:absolute;left:50%;top:50%;width:30px;height:6px;margin:-3px 0 0 -15px;border-radius:3px;background:radial-gradient(closest-side,#FFFFFF,var(--ra) 50%,rgba(255,255,255,0));transition:opacity .4s}
 .rsig[data-k="idle"] .rsig-run i{opacity:0}
 .rsig[data-k="pause"] .rsig-run{animation:none}.rsig[data-k="pause"] .rsig-run i{opacity:.45}
@@ -330,13 +330,13 @@ html.wk-lite .rsig .rsig-run{animation:none!important}
       <span style="flex: 1; min-width: 0; text-align: center"><span class="kick" style="display: block; color: {{fp.s}}">{{fp.label}}</span><span style="display: block; margin-top: 2px; font-size: 13px; font-weight: 700; color: rgba(244,241,250,.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{fp.al}}</span></span>
       <button sc-camel-on-click="{{openSkin}}" aria-label="播放器外觀" class="gls" style="width: 42px; height: 42px; flex: none; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9-8.5-9zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01"></path></svg></button>
     </div>
-    <div id="mmodes" class="gls ns" style="position: absolute; left: 50%; top: 66px; width: 318px; margin-left: -159px; height: 32px; padding: 3px; box-sizing: border-box; border-radius: 16px; overflow-x: auto; background: rgba(0,0,0,.28)"><div data-wk-capsule="mmodes" style="position: relative; display: flex; width: 1116px; height: 26px; --mcap: {{fp.mBg}}">
+    <div id="mmodes" class="gls ns" style="position: absolute; z-index: 3; touch-action: pan-x; -webkit-overflow-scrolling: touch; left: 50%; top: 66px; width: 318px; margin-left: -159px; height: 32px; padding: 3px; box-sizing: border-box; border-radius: 16px; overflow-x: auto; background: rgba(0,0,0,.28)"><div data-wk-capsule="mmodes" style="position: relative; display: flex; width: 1116px; height: 26px; --mcap: {{fp.mBg}}">
       <sc-for list="{{fp.modes}}" as="m" hint-placeholder-count="4"><button sc-camel-on-click="{{m.go}}" aria-pressed="{{m.on}}" style="position: relative; flex: none; width: 62px; font-size: 12px; font-weight: 800; color: {{m.c}}">{{m.n}}</button></sc-for>
     </div></div>
 
     <sc-if value="{{fp.disc}}" hint-placeholder-val="{{true}}"><div>
-      <sc-if value="{{fx.glowOn}}" hint-placeholder-val="{{true}}"><div aria-hidden="true" style="position: absolute; left: 50%; top: {{fp.cy}}px; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%; color: {{fp.glowC}}; background: radial-gradient(closest-side, currentColor, rgba(0,0,0,0) 64%), radial-gradient(closest-side, currentColor, rgba(0,0,0,0)); animation: pulse 2.4s ease-in-out infinite; animation-play-state: {{fp.ps}}; transition: color 1s"></div></sc-if>
-      <sc-if value="{{fx.rippleOn}}" hint-placeholder-val="{{false}}"><div aria-hidden="true"><sc-for list="{{fp.rings}}" as="r" hint-placeholder-count="3"><span style="position: absolute; left: 50%; top: {{fp.cy}}px; width: 290px; height: 290px; margin: -145px 0 0 -145px; border-radius: 50%; border: 1.5px solid {{fp.p}}; box-sizing: border-box; opacity: 0; animation: ripple 3.2s ease-out {{r.dl}}s infinite; animation-play-state: {{fp.ps}}"></span></sc-for></div></sc-if>
+      <sc-if value="{{fx.glowOn}}" hint-placeholder-val="{{true}}"><div aria-hidden="true" style="pointer-events: none; position: absolute; left: 50%; top: {{fp.cy}}px; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%; color: {{fp.glowC}}; background: radial-gradient(closest-side, currentColor, rgba(0,0,0,0) 64%), radial-gradient(closest-side, currentColor, rgba(0,0,0,0)); animation: pulse 2.4s ease-in-out infinite; animation-play-state: {{fp.ps}}; transition: color 1s"></div></sc-if>
+      <sc-if value="{{fx.rippleOn}}" hint-placeholder-val="{{false}}"><div aria-hidden="true" style="pointer-events: none"><sc-for list="{{fp.rings}}" as="r" hint-placeholder-count="3"><span style="position: absolute; left: 50%; top: {{fp.cy}}px; width: 290px; height: 290px; margin: -145px 0 0 -145px; border-radius: 50%; border: 1.5px solid {{fp.p}}; box-sizing: border-box; opacity: 0; animation: ripple 3.2s ease-out {{r.dl}}s infinite; animation-play-state: {{fp.ps}}"></span></sc-for></div></sc-if>
 
       <sc-if value="{{fp.a3d}}" hint-placeholder-val="{{false}}"><div id="m3d" class="in" style="position: absolute; left: 0; right: 0; top: 104px; height: 340px"></div></sc-if>
       <sc-if value="{{fp.xs}}" hint-placeholder-val="{{false}}"><div id="mxs" class="in" style="position: absolute; left: 0; right: 0; top: 104px; height: 340px"></div></sc-if>
@@ -1781,6 +1781,7 @@ class Component extends DCLogic {
     if (s.together) {
       this.ltCount(s.together, s.cur, pos, now);
       this.acc += 0.25; this.acc2 += 0.25;
+      if (this.acc >= 22 && this.sayHook && this.sayHook()) this.acc = 0;   // 有接上角色自己的 AI（os/adapters.js）：由它決定什麼時候說話，不放固定台詞
       if (this.acc >= 22) {
         this.acc = 0;
         const W = this.WHO[s.together], line = W.say[Math.floor(pos) % W.say.length];
@@ -1909,7 +1910,16 @@ class Component extends DCLogic {
     const n = this._ncm, au = n && n.au;
     if (!so || !so.ncm || !au || !this.state.playing) return false;
     if (!n.src || n.src() !== so.ncm) return true;
-    return !au.ended && (au.readyState < 3 || au.seeking);   // 直接看 <audio> 現在的狀態；state.auBuf 只是讓畫面在事件發生時重畫
+    // 直接看 <audio> 現在的狀態（state.auBuf 只是讓畫面在事件發生時重畫），但要穩住：
+    // iPhone 串流時 readyState 常在 2、3 之間來回跳，聲音其實一直在出。以前每 0.25 秒照抄一次，
+    // 「同步中／緩衝中」的光點動畫、緩衝字樣跟著一直換，整個房間一閃一閃。
+    // 現在：進度確實在往前走就不算緩衝；真的卡住超過 0.6 秒才顯示「緩衝中」。
+    const now = Date.now(), t = au.currentTime || 0, m = this._bz || (this._bz = { t, at: now, adv: false, since: 0 });
+    if (now - m.at >= 400) { m.adv = !au.paused && t > m.t + 0.1; m.t = t; m.at = now; }
+    const raw = !au.ended && (au.readyState < 3 || au.seeking);
+    if (!raw || (m.adv && !au.seeking)) { m.since = 0; return false; }
+    if (!m.since) m.since = now;
+    return now - m.since > 600;
   }
   // ---------- listen together ----------
   startSession(k, open) {

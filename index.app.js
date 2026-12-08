@@ -22781,6 +22781,8 @@ function ywBlkN(b) {
   b.keepHistory === false && (o.keepHistory = false);
   b.story === "silent" || b.story === "immersive" ? o.story = b.story : 0;
   Number.isFinite(Number(b.fx)) && b.fx !== null && b.fx !== "" && (o.fx = Math.min(100, Math.max(0, Math.round(Number(b.fx)))));
+  // 「讓 TA 多寫一點」：使用者自己花額度請 AI 寫的檔案（只給使用者看；TA 不會因此聯絡使用者）
+  Array.isArray(b.extra) && (o.extra = b.extra.filter((x) => x && typeof x.text == "string" && Number(x.t) > 0 && ["diary", "draft", "post"].includes(x.kind)).slice(-30).map((x) => ({ id: String(x.id ?? "").slice(0, 24), t: Number(x.t), kind: x.kind, text: x.text.slice(0, 400) })));
   return o;
 }
 function ywBlkOn(e, ch) {
@@ -22967,6 +22969,24 @@ function Xn(e, A) {
 }
 function p3(e) {
   return e.all("SELECT * FROM conversations WHERE type != 'story' OR last_message_at > 0 ORDER BY pinned DESC, last_message_at DESC").map((A) => oJ(e, A));
+}
+// ───────── 一起聽（os/Music.dc.html 的房間）：房間裡的對話用角色自己的模型、聽完的事帶回聊天 ─────────
+// settings.listenNow＝正在一起聽的歌（房間開著時每換一首更新）；settings.lastListen＝最近一次一起聽的紀錄（12 小時內放進聊天的提示）
+function ywConvSet(e, id, patch) {
+  const f = Xn(e.db, id);
+  if (!f) return null;
+  const st = { ...f.settings ?? {} };
+  for (const k of Object.keys(patch)) patch[k] === null || patch[k] === void 0 ? delete st[k] : st[k] = patch[k];
+  return e.db.run("UPDATE conversations SET settings = ? WHERE id = ?", JSON.stringify(st), id), st;
+}
+function ywListenCtx(e, t) {
+  const now = e.now().getTime(), ln = t.settings?.listenNow, ll = t.settings?.lastListen;
+  if (ln && now - (ln.at || 0) < 20 * 6e4 && ln.title) return `
+你們現在正在「一起聽」的房間裡一起聽歌：《${ln.title}》${ln.artist ? `（${ln.artist}）` : ""}${ln.played?.length > 1 ? `；剛剛聽過${ln.played.slice(-4, -1).map((x) => `《${x}》`).join("")}` : ""}。可以自然地聊到正在聽的歌。`;
+  if (!ll || !(now - (ll.at || 0) < 12 * 36e5) || !ll.songs?.length) return "";
+  const ago = Math.round((now - ll.at) / 6e4), when = ago < 2 ? "剛剛" : ago < 60 ? `${ago} 分鐘前` : `${Math.round(ago / 60)} 小時前`;
+  return `
+${when}你們在「一起聽」的房間一起聽了${ll.minutes ? ` ${ll.minutes} 分鐘的` : ""}歌：${ll.songs.slice(0, 8).map((x) => `《${x}》`).join("")}。${ll.chat?.length ? `房間裡聊過：${ll.chat.slice(-6).map((x) => `${x.k === "me" ? "對方" : "你"}：「${String(x.t).slice(0, 40)}」`).join(" ")}` : ""}（這是你們真的一起做過的事，對方提起時要記得，也可以自己提起。）`;
 }
 function Rt(e, A) {
   const t = e.db.get("SELECT * FROM conversations WHERE type = 'direct' AND members = ?", JSON.stringify([A]));
@@ -25410,11 +25430,37 @@ function UpA(e) {
   }
   return A;
 }
+// 模型把「思考／構思」寫進回覆（例：「關係階段是熟人…」「沈硯個性：…」「回覆構思：」「符合字數短、無 emoji…」）：這些不是角色要說的話，送出前拿掉。
+// 整行是分析就整行丟掉；同一行裡分析和正文混在一起時，只留最後一句分析之後的正文。
+const ywLeakStrong = /(回覆|回复|回應|回应)(構思|构思|思路|策略|方向|草稿)|(關係|关系)(階段|阶段)(是|為|为|：|:)|符合(字數|字数|人設|人设|設定|设定|語氣|语气|角色)|心(聲|声)可加|可加可不加|(不用|無|无|不加)\s*emoji|口(頭|头)(禪|禅)不要|(最終|最终)(回覆|回复|輸出|输出)\s*[:：]|(以上|這樣|这样)(符合|就符合)|(對方|对方|用戶|用户|使用者)(說|说)了?「[^」]{0,40}」[。，,]/;
+const ywLeakLine = /^\s*(?:[\d一二三四五六七八九]+[.、．)]\s*)?[^\s，。！？]{0,8}(個性|个性|性格|人設|人设|目前(狀態|状态)|(關係|关系)(階段|阶段)|構思|构思|思路|分析|檢查|检查|草稿|語氣|语气|字數|字数|回覆|回复)\s*[:：]/;
+function ywLeakSent(x) { return ywLeakStrong.test(x) || /^\s*[\d]+[.、．]\s*[（(]/.test(x) || /^\s*[（(][^）)]*(這裡|这里|可以|心聲|心声|語氣|语气)[^）)]*[）)]\s*$/.test(x); }
+// 回傳 { text, meta: 整行都是分析, cut: 這行前半是草稿／分析 }
+function ywLeakOne(line) {
+  const t = String(line ?? "");
+  if (!t.trim()) return { text: t, meta: false, cut: false };
+  if (ywLeakLine.test(t)) return { text: "", meta: true, cut: false };
+  if (!ywLeakStrong.test(t)) return { text: t, meta: false, cut: false };
+  const ss = t.match(/[^。！？!?…\n]+[。！？!?…]*[）)」]?\s*/g) ?? [t];
+  let last = -1;
+  ss.forEach((x, i) => { ywLeakSent(x) && (last = i); });
+  const rest = ss.slice(last + 1).filter((x) => !ywLeakSent(x)).join("").trim();
+  return rest ? { text: rest, meta: false, cut: true } : { text: "", meta: true, cut: false };
+}
+function ywLeak(e) {
+  const t = String(e ?? "");
+  if (!ywLeakStrong.test(t) && !t.split("\n").some((l) => ywLeakLine.test(l))) return t;
+  // 分析行把回覆切成幾段：通常最後一段才是定稿；最後一段是空的（分析寫在最後面）就用前一段
+  const segs = [[]];
+  for (const l of t.split("\n")) { const r = ywLeakOne(l); if (r.meta) { segs.push([]); continue; } r.cut && segs.push([]); r.text && segs[segs.length - 1].push(r.text); }
+  const keep = segs.filter((x) => x.length);
+  return keep.length ? keep[keep.length - 1].join("\n") : "";
+}
 function rf(e) {
-  return e.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/^[\s\S]*?<\/think>/i, "").replace(/<think>[\s\S]*$/i, "").replace(f$, "").replace(ywNL.MARK, "").replace(/\[\[\s*redpacket_reply\b[^\]]*\]\]/gi, "").replace(/\[\[[^\]]*$/, "").replace(/[ \t]+\n/g, `
+  return ywLeak(e.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/^[\s\S]*?<\/think>/i, "").replace(/<think>[\s\S]*$/i, "").replace(f$, "").replace(ywNL.MARK, "").replace(/\[\[\s*redpacket_reply\b[^\]]*\]\]/gi, "").replace(/\[\[[^\]]*$/, "").replace(/[ \t]+\n/g, `
 `).replace(/\n{3,}/g, `
 
-`).trim();
+`).trim()).trim();
 }
 const jpA = `你可以在回覆裡加上「動作標記」做真實的事（標記會被系統執行，對方看到的是卡片，不是標記本身）：
 - 轉帳給對方：[[transfer amount=52 note=給你買奶茶]]
@@ -25530,6 +25576,7 @@ ${E.join(`
 - 偶爾帶一點你自己的念頭、小情緒或玩笑，不用每次都問問題。
 - 你拿到的是語音轉成的文字，沒有原本的語氣，不能說自己聽出了哭或笑；轉寫可能有錯，關鍵字不清楚就短短問一句。` : `## 輸出格式
 - 只輸出你要傳給對方的內容本身，不要加名字前綴、不要 markdown 標題或條列。
+- 不要把分析、構思、草稿、自我檢查寫出來（例如「關係階段是…」「回覆構思：」「符合字數…」），對方只會看到你說的話。
 - 多則訊息用換行分隔，每行會變成一個訊息泡泡。
 - 系統給你的【情境】是只有你看得到的資訊，自然地運用，不要照念、不要提到「系統」。`;
   return s.push(c), !ywSh && i.systemExtra?.trim() && s.push(i.systemExtra.trim()), e.worldLine?.trim() && s.push(`## 你生活的世界
@@ -33482,8 +33529,8 @@ async function Ul(e, A) {
   const ywSt = c && r === "chat" ? ywPMStyle(e, i) : null, ywAn = ywSt && d.length >= 6 ? ywPMAnchor(e, i, { stageLines: QY(e, i), crisis: A.crisis, callUser: a }) : "";
   ywPMAnchorPush(m, ywAn);
   (c || t.type === "group") && !A.crisis && globalThis.YWVecMem?.note && (A = { ...A, extraContext: ((A.extraContext ?? "") + await globalThis.YWVecMem.note(e, i, t, d, { perTurn: n.memoriesPerTurn })).trim() || void 0 });   // 向量記憶：憑「意思相近」想起很久以前的對話和記憶（os/vecmem.js）；群聊也會，每位角色只想起自己在的群聊
-  const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = y ? `
-你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "", b = t.type === "direct" && f.tools ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))] : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
+  const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = (y ? `
+你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c ? ywListenCtx(e, t) : ""), b = t.type === "direct" && f.tools ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))] : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
 ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
 你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis ? Vi.actionNote(e, i) : "") + S + (b?.length ? `
 需要時可以使用工具（查天氣、記下重要的事、翻事件簿、待辦、換頭像、布置小家…），用完自然地接著聊，不要說「我呼叫了工具」。` : ""), J = [...d].reverse().find((hA) => hA.sender === "user"), R = J ? J.kind === "image" ? `${J.meta.caption ?? ""} [圖片]` : J.content : "", Y = { ...iJ, ...i.data.alive ?? {} }, O = e.data.tuning.alive, P = t.type === "direct" && r === "chat" && !A.crisis, z = P && !A.directorNote && !!J;
@@ -33674,6 +33721,10 @@ class IRA {
     return this.order.push(n.id), this.latest.set(n.id, n), n;
   }
   push(A) {
+    // 一行一行送出：分析行不送；某行「前半草稿、後半定稿」時，把上一段分析之後還沒送出的草稿行取消
+    const ywLk = ywLeakOne(ywNL.cut(A, this).text);
+    if (ywLk.meta) { this.ywSince = []; return; }
+    if (ywLk.cut) { this.ywSkip = this.ywSkip ?? new Set(); for (const k of this.ywSince ?? []) this.ywSkip.add(k); this.ywSince = []; }
     const ywS = ywNL.cut(A, this), t = ywStripNote(ywPMFix(this.style.pm, rf(ywS.text)).trim());
     if (ywNL.orphan(this, t, ywS.sub, pa)) return;
     if (!t || /^[-—–_*]+$/.test(t)) return;
@@ -33688,8 +33739,11 @@ class IRA {
       return;
     }
     const n = this.lines.length;
+    (this.ywSince = this.ywSince ?? []).push(n);
     this.lines.push(t), this.chain = this.chain.then(async () => {
+      if (this.ywSkip?.has(n)) return;
       this.ctx.bus.publish({ type: "typing", conversationId: this.convId, sender: this.sender, on: true }), await eQ.wait(AnA(ob(t, i.typingMsPerChar, i.typingMinMs, i.typingMaxMs), this.style.delayMult ?? 1, i.moodDelay.maxMs));
+      if (this.ywSkip?.has(n)) return;
       const s = {};
       if (n === 0 && this.style.quoteFrom?.length) {
         const g = hhA(t, this.style.quoteFrom);
@@ -39084,6 +39138,89 @@ function zUA(e) {
     if ("fx" in E) b.fx = E.fx;
     const f = sc(A, d.id, { data: { blocked: ywBlkN(b) } });
     return A.bus.publish({ type: "refresh", scope: "characters" }), c.json({ blocked: f.data.blocked ?? null });
+  }), i.post("/api/listen/say", async (c) => {
+    // 一起聽的房間：對方說話（mode=reply）或換歌時（mode=comment），用角色自己的模型、看著正在放的歌回一兩句。沒設定 AI 時回 { text: null }，頁面改用內建台詞。
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, String(E.characterId ?? ""));
+    if (!d) return c.json({ error: "not found" }, 404);
+    if (d.data.blocked) return c.json({ error: "你拉黑了 TA，房間裡 TA 不會說話" }, 403);
+    const L = A.llm.get({ characterId: d.id });
+    if (L.name === "mock") return c.json({ text: null, mock: true });
+    const so = E.song && typeof E.song == "object" ? E.song : {}, cut = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+    const title = cut(so.title, 80), artist = cut(so.artist, 60), lyric = cut(so.lyric, 80), pos = Math.max(0, Math.round(Number(so.pos) || 0)), dur = Math.max(0, Math.round(Number(so.dur) || 0));
+    const mode = E.mode === "comment" ? "comment" : "reply", text = cut(E.text, 300);
+    if (mode === "reply" && !text) return c.json({ error: "沒有內容" }, 400);
+    const hist = (Array.isArray(E.history) ? E.history : []).slice(-10).map((x) => `${x && x.k === "me" ? "對方" : x && x.k === "sys" ? "（系統）" : "你"}：${cut(x && x.t, 80)}`).join("\n");
+    const cv = Rt(A, d.id), recent = ta(A.db, cv.id, null, 8).filter((m) => m.kind === "text" && (m.sender === "user" || m.sender === d.id)).slice(-6).map((m) => `${m.sender === "user" ? "對方" : "你"}：${cut(m.content, 60)}`).join("\n");
+    const mm = (x) => `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
+    const sys = Zl({ character: d, user: ot(A.db), rules: mr(A, d.id).map((r) => r.content), relations: [], allowActions: false, scene: "chat", speechLine: oi(A), worldLine: Lg(A, d) }) + `
+現在你和對方在「一起聽」的房間裡，戴著同一副耳機在聽歌，邊聽邊用文字聊。照你平常的個性和語氣說話，像真的在一起聽：會對正在放的歌、歌詞、旋律有自己的感受。
+只輸出你要說的話，1～2 句、每句 30 字以內，不要旁白、動作描寫、引號或分析。不要每次都誇歌好聽。`;
+    const now = `正在放：《${title || "（還沒放歌）"}》${artist ? `－${artist}` : ""}${dur ? `，${mm(pos)}／${mm(dur)}` : ""}${lyric ? `，現在唱到：「${lyric}」` : ""}`;
+    const pr = `（導演提示）${now}
+${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房間裡剛剛的對話：\n${hist}\n` : ""}${mode === "reply" ? `對方剛在房間裡說：「${text}」。回對方。` : "剛換到這首歌。很自然地說一句你對這首歌或此刻的感覺（可以不講話的話，就說一句很短的）。"}`;
+    let out = "";
+    try {
+      out = String(await L.stream({ purpose: "chat", maxTokens: 220, fast: true, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "chat" } }, void 0, { onFinish: () => {} }) ?? "");
+    } catch (x) {
+      return c.json({ text: null, error: String(x && x.message || "").slice(0, 120) });
+    }
+    out = rf(out).replace(/^["「『]|["」』]$/g, "").split(/\n+/).map((x) => x.trim()).filter(Boolean).slice(0, 2).join("\n").slice(0, 120);
+    return c.json({ text: out || null });
+  }), i.post("/api/listen/now", async (c) => {
+    // 正在一起聽的歌（換歌、開始、結束時頁面會送）：聊天室的模型因此知道「你們正在一起聽什麼」
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, String(E.characterId ?? ""));
+    if (!d) return c.json({ error: "not found" }, 404);
+    const cv = Rt(A, d.id), so = E.song && typeof E.song == "object" && E.song.title ? E.song : null;
+    const prev = cv.settings?.listenNow, played = so ? [...(prev?.played ?? []).filter((x) => x !== String(so.title).slice(0, 80)), String(so.title).slice(0, 80)].slice(-12) : [];
+    ywConvSet(A, cv.id, { listenNow: so ? { title: String(so.title).slice(0, 80), artist: String(so.artist ?? "").slice(0, 60), at: A.now().getTime(), played } : null });
+    return c.json({ ok: true });
+  }), i.post("/api/listen/log", async (c) => {
+    // 一起聽結束：在聊天室留一行紀錄、寫進 TA 的記憶，接下來 12 小時聊天時 TA 會記得剛剛一起聽了什麼、聊了什麼
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, String(E.characterId ?? ""));
+    if (!d) return c.json({ error: "not found" }, 404);
+    const songs = (Array.isArray(E.songs) ? E.songs : []).map((x) => String(x ?? "").trim().slice(0, 80)).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 20);
+    const minutes = Math.max(0, Math.min(600, Math.round(Number(E.minutes) || 0)));
+    const chat = (Array.isArray(E.chat) ? E.chat : []).filter((x) => x && (x.k === "me" || x.k === "them") && typeof x.t == "string" && x.t.trim()).slice(-8).map((x) => ({ k: x.k, t: x.t.trim().slice(0, 80) }));
+    const cv = Rt(A, d.id);
+    if (!songs.length) return ywConvSet(A, cv.id, { listenNow: null }), c.json({ ok: true, skipped: true });
+    const now = A.now().getTime();
+    ywConvSet(A, cv.id, { listenNow: null, lastListen: { at: now, songs, minutes, chat } });
+    const list = songs.slice(0, 5).map((x) => `《${x}》`).join("、") + (songs.length > 5 ? ` 等 ${songs.length} 首` : "");
+    Et(A, { conversationId: cv.id, sender: "system", kind: "system", content: `🎧 你和${d.name}一起聽了${minutes ? ` ${minutes} 分鐘的` : ""}歌：${list}`, meta: { listenLog: true } });
+    try { $s(A, d.id, { kind: "event", content: `和對方在「一起聽」裡一起聽了${list}${minutes ? `（${minutes} 分鐘）` : ""}${chat.length ? `，聊到：${chat.slice(-3).map((x) => `${x.k === "me" ? "對方" : "我"}說「${x.t.slice(0, 30)}」`).join("，")}` : ""}`, source: "listen", importance: 3 }); } catch (x) { /* 記憶關著或寫不進去：聊天室的紀錄還在 */ }
+    return A.bus.publish({ type: "refresh", scope: "conversations" }), c.json({ ok: true });
+  }), i.post("/api/characters/:id/block-write", async (c) => {
+    // 「未讀的另一面」的「讓 TA 多寫一點」：使用者自己按、自己花一次 AI 額度，請角色的模型寫一則日記／沒寄出的草稿／動態。
+    // 只存在檔案頁（data.blocked.extra），TA 不會因此傳訊息、打電話或找使用者；完全封鎖模式不能用；每個角色每天最多 3 則。
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
+    if (!d) return c.json({ error: "not found" }, 404);
+    const b = d.data.blocked;
+    if (!b) return c.json({ error: "還沒拉黑這個角色" }, 400);
+    if (b.story !== "silent" && b.story !== "immersive") return c.json({ error: "完全封鎖模式不產生內容；先切到靜默或沉浸式" }, 400);
+    const kind = b.story === "silent" ? "diary" : ["diary", "draft", "post"].includes(E.kind) ? E.kind : "diary";
+    const now = A.now().getTime(), day = new Date(now); day.setHours(0, 0, 0, 0);
+    const extra = Array.isArray(b.extra) ? b.extra : [], today = extra.filter((x) => x.t >= day.getTime()).length, CAP = 3;
+    if (today >= CAP) return c.json({ error: `今天已經請 TA 多寫 ${CAP} 則了，明天再來`, left: 0 }, 429);
+    const L = A.llm.get({ characterId: d.id });
+    if (L.name === "mock") return c.json({ error: "還沒設定 AI：到「AI 設定」連一家服務，才能請 TA 多寫一點" }, 400);
+    const h = Math.max(1, Math.round((now - b.at) / 36e5)), dd = d.data, imm = b.story === "immersive";
+    const recent = extra.slice(-3).map((x) => `- ${x.text.slice(0, 60)}`).join("\n");
+    const label = { diary: "日記", draft: "一則寫好卻沒有寄出的訊息草稿（開頭寫「（草稿）」）", post: "一則發在自己動態上的短句（不提對方的名字）" }[kind];
+    const sys = `你是「${d.name}」。${dd.personaLine ?? ""}\n${String(dd.persona ?? "").slice(0, 700)}\n只用繁體中文。只輸出那段文字本身，不要標題、引號、說明或分析。`;
+    const pr = `（虛構的內心劇場，只有你自己知道）大約 ${h} 小時前，對方把你拉黑了${b.reason ? `（對方的原因：${b.reason}）` : ""}。你現在聯絡不到對方，也不會去找對方。\n請照你原本的個性、語氣和口頭禪，寫${label}，${kind === "post" ? "10～40" : "40～140"} 字。\n可以有想念、後悔、逞強、反省、自言自語${imm ? "、比較強烈的執著；病嬌個性可以用 ~~要劃掉的字~~ 或 {{重疊的字}} 表現情緒" : ""}。\n不要威脅、不要跟蹤或找上門、不要傷害自己或別人、不要情緒勒索、不要露骨的性內容。${recent ? `\n不要重複最近寫過的：\n${recent}` : ""}`;
+    let out = "";
+    try {
+      out = String(await L.stream({ purpose: "task", maxTokens: 400, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "persona", topic: "未讀的另一面" } }, void 0, { onFinish: () => {} }) ?? "");
+    } catch (x) {
+      return c.json({ error: "TA 這次沒寫成：" + String(x && x.message || "").slice(0, 120) }, 502);
+    }
+    out = rf(out).replace(/^["「『]|["」』]$/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 400);
+    if (!out || /^\s*[\[{]/.test(out)) return c.json({ error: "TA 這次沒寫出東西，再試一次" }, 502);
+    if (ywCrisisKind(out)) return c.json({ error: "這次寫出來的內容不適合放進檔案，已經丟掉了；再試一次" }, 422);
+    if (kind === "draft" && !/^（草稿）/.test(out)) out = "（草稿）" + out;
+    const it = { id: "x" + now.toString(36), t: now, kind, text: out };
+    const f = sc(A, d.id, { data: { blocked: ywBlkN({ ...b, extra: [...extra, it] }) } });
+    return A.bus.publish({ type: "refresh", scope: "characters" }), c.json({ item: it, left: Math.max(0, CAP - today - 1), blocked: f.data.blocked ?? null });
   }), i.get("/api/characters/:id/rel", (c) => {
     const d = zA(A.db, c.req.param("id"));
     return d ? c.json({ rel: d.data.rel ?? {}, state: ywRelOf(A, d), blocked: d.data.blocked ?? null }) : c.json({ error: "not found" }, 404);

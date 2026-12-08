@@ -44,7 +44,7 @@
   function stageIx(h) { for (var i = 0; i < STAGES.length; i++) if (h < STAGES[i].max) return i; return STAGES.length - 1; }
 
   /* 各個性：tone＝7 個階段的「現在的樣子」；diary／draft／post／event 的樣本（{r} 會換成拉黑原因對應的想法）。
-   * ~~字~~ 會被畫成劃掉、{{字}} 會被畫成疊字（只有病嬌 2.0 的特效在用，其他個性會照一般文字顯示）。 */
+   * ~~字~~ 會被畫成劃掉、{{字}} 會被畫成疊字（只有病嬌的特效在用，其他個性會照一般文字顯示）。 */
   var P = {
     tsun: {
       tone: ['哼，隨便你。（盯著訊息框）', '才沒有在看對話紀錄。', '把手機丟到沙發另一邊，又撿回來。', '說好不在意，已經第三次點開你的頭像。', '嘴上說無所謂，其實每天都在想要怎麼開口。', '氣早就消了，只是不知道怎麼先低頭。', '如果你哪天回來，我大概會假裝剛好路過。'],
@@ -111,7 +111,7 @@
     }
   };
 
-  /* 病嬌 2.0 */
+  /* 病嬌 */
   var Y_STAGES = ['錯愕', '不甘', '反覆確認', '失序', '沉澱', '鬆動'];
   var Y_ATTR = ['佔有慾', '依賴', '嫉妒', '不安', '控制慾', '溫柔偽裝', '愧疚', '執念', '失控邊緣'];
   /* 每一階段 9 個屬性（0–100，順序同 Y_ATTR），再乘上你設的 OBSESSION 強度 */
@@ -199,23 +199,89 @@
     return out.slice(0, 40);
   }
 
-  /* 病嬌 2.0：如果混合裡有病嬌，回傳子型、六階段、九個屬性（會乘上 OBSESSION 強度）。沒有就回傳 null */
-  function yandere(ch, now) {
+  /* 病嬌人格：十八種分支（主人格 1 種＋副人格最多 2 種），依角色原本的個性與人設長出來，不是每個角色共用一套。
+   * m＝這個分支對 12 個深度數值的偏移（順序同 Y_DEEP） */
+  var Y_DEEP = ['執念程度', '嫉妒程度', '理智程度', '人格偽裝', '情緒敏感度', '自我控制力', '孤獨感', '信任程度', '秘密保留度', '記憶異常度', '自我覺醒度', '劇情危機程度'];
+  var Y_DEEP0 = [38, 32, 70, 48, 55, 62, 42, 55, 48, 8, 8, 12];      // 起點
+  var Y_DEEPG = [56, 40, -24, 12, 22, -26, 26, -16, 30, 42, 46, 56];  // 隨劇情階段（0→100）的變化
+  var Y_BRANCH = {
+    hidden:   { n: '隱藏型', core: '偽裝、克制、秘密', story: '日常與真實人格的反差', m: { 3: 38, 8: 30, 2: 10 } },
+    cunning:  { n: '腹黑型', core: '冷靜、城府、謎語', story: '多層伏筆與真相反轉', m: { 3: 28, 2: 18, 8: 24, 5: 18 } },
+    frenzy:   { n: '狂氣型', core: '情緒失序、極端思維', story: '異常的笑容與人格衝突', m: { 2: -28, 5: -28, 4: 28, 11: 14 } },
+    depend:   { n: '依存型', core: '孤獨、不安全感', story: '內心矛盾與自我認同', m: { 6: 34, 7: 10, 4: 18 } },
+    tsun:     { n: '傲嬌型', core: '嘴硬、敏感、自尊', story: '說出口的話和心裡想的不一樣', m: { 3: 20, 4: 24 } },
+    mute:     { n: '三無型', core: '寡言、冷淡、執著', story: '平靜表面下的異常情緒', m: { 4: -24, 3: 16, 5: 20 } },
+    radio:    { n: '電波型', core: '跳躍思維、幻想', story: '超現實的日記與世界謎題', m: { 9: 30, 10: 20, 2: -10 } },
+    perfect:  { n: '完美主義型', core: '秩序、固執、理想化', story: '完美世界逐漸崩塌', m: { 5: 28, 2: 14, 11: 10 } },
+    twoface:  { n: '雙面型', core: '表裡人格反差', story: '不同人格視角的劇情', m: { 3: 34, 9: 14 } },
+    elegant:  { n: '優雅型', core: '禮貌、從容、神秘', story: '哥德式心理懸疑', m: { 2: 18, 5: 24, 3: 20 } },
+    gloomy:   { n: '悲觀型', core: '消極預期、懷疑', story: '記憶與真相的矛盾', m: { 7: -24, 6: 20 } },
+    fixed:    { n: '偏執型', core: '固定信念、執念', story: '對某個事件的反覆探索', m: { 0: 18, 2: -10 } },
+    collect:  { n: '收藏型', core: '懷舊、物品依戀', story: '回憶收藏室與物件謎題', m: { 9: 18, 8: 20 } },
+    dream:    { n: '夢境型', core: '幻想、現實混淆', story: '夢境世界與虛假記憶', m: { 9: 34, 10: 10 } },
+    savior:   { n: '救世主型', core: '過度的責任感', story: '自認能解決一切的矛盾', m: { 5: 10, 7: 14, 4: 10 } },
+    rite:     { n: '宗教幻想型', core: '儀式感、象徵主義', story: '虛構信仰與神秘寓言', m: { 9: 20, 10: 14, 2: -10 } },
+    nonhuman: { n: '非人型', core: '缺乏人類情緒理解', story: '仿生人、異世界人格', m: { 4: -28, 10: 24, 7: -10 } },
+    meta:     { n: 'Meta 覺醒型', core: '自我意識、存在焦慮', story: '第四面牆與世界重置', m: { 10: 44, 9: 24 } }
+  };
+  /* 原本的個性 → 會長成哪幾種病嬌分支（第一個最常見）；人設文字裡的關鍵字也會把某些分支拉進來 */
+  var Y_FROM = {
+    tsun: ['tsun', 'hidden', 'fixed'], cunning: ['cunning', 'twoface', 'elegant'], yandere: ['hidden', 'fixed', 'collect', 'twoface', 'frenzy'],
+    clingy: ['depend', 'dream', 'collect'], quirky: ['radio', 'meta', 'dream'], silent: ['mute', 'nonhuman', 'dream'],
+    gentle: ['hidden', 'savior', 'gloomy'], rational: ['perfect', 'elegant', 'cunning'], mature: ['elegant', 'perfect', 'savior']
+  };
+  var Y_KW = [[/夢|海|深海|睡/, 'dream'], [/仿生|機器|AI|人工|程式|異世界|非人/, 'nonhuman'], [/遊戲|世界|存檔|循環|輪迴|第四面牆/, 'meta'], [/神|信仰|祈禱|儀式|教會/, 'rite'],
+    [/收藏|舊物|古董|照片|懷舊/, 'collect'], [/完美|秩序|潔癖|規律/, 'perfect'], [/舞台|偶像|演員|雙重/, 'twoface'], [/悲觀|憂鬱|厭世/, 'gloomy'], [/優雅|貴族|紳士|禮貌/, 'elegant']];
+  /* 七階段（依「執念進度」0–100） */
+  var Y_STAGE7 = [
+    { n: '完美表象', r: '0–15', d: '維持原本的人格，日常看起來一切正常，只埋下不容易察覺的伏筆。' },
+    { n: '微妙異常', r: '16–30', d: '出現特殊的停頓、意味不明的表情、彼此矛盾的日記。' },
+    { n: '執念萌芽', r: '31–45', d: '開始露出對某段記憶、某個人或某件事的異常執著。' },
+    { n: '人格裂隙', r: '46–60', d: '表人格與裡人格起衝突，出現隱藏的視角。' },
+    { n: '秩序失衡', r: '61–75', d: '記憶、日期、場景開始互相矛盾。' },
+    { n: '深層人格', r: '76–90', d: '藏了很久的秘密浮上來，進入專屬的心理驚悚主線。' },
+    { n: '深淵覺醒', r: '91–100', d: '人格真相、世界觀反轉，或是第四面牆。' }
+  ];
+  var Y_ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ'];
+  var Y_TITLES = ['那張消失的照片', '記憶的錯誤', '另一個自己', '停住的時鐘', '沒有人喝的茶', '第十三封信', '被劃掉的名字', '午夜檔案', '鏡子裡的表情', '不存在的日期', '音樂盒的最後一圈', '第二種聲音', '被塗黑的信', '十七則草稿'];
+  function yBranches(ch, m) {
+    var d = (ch && ch.data) || {}, txt = [d.persona, d.personaLine, (d.tags && d.tags.core || []).join(' ')].join(' '), r = rng(ch.id + ':yb'), out = [];
+    var add = function (k) { if (k && out.indexOf(k) < 0 && Y_BRANCH[k]) out.push(k); };
+    m.forEach(function (t, i) { var arr = Y_FROM[t.k] || []; add(arr[i === 0 ? Math.floor(r() * Math.min(2, arr.length)) : 0]); });
+    Y_KW.forEach(function (kw) { if (out.length < 3 && kw[0].test(txt)) add(kw[1]); });
+    if (out.length < 2) add(Y_FROM.yandere[Math.floor(r() * Y_FROM.yandere.length)]);
+    return out.slice(0, 3);
+  }
+
+  /* 病嬌：如果混合裡有病嬌，回傳子型、六階段、九個屬性（會乘上 OBSESSION 強度），
+   * 以及病嬌人格分支（主＋副）、七階段、十二個深度數值。沒有就回傳 null。
+   * 數值只由這段虛構劇情推動（拉黑後的時間、你讀過幾篇），不會因為你沒上線、沒回覆或跟現實裡的人相處而增加。 */
+  function yandere(ch, now, readPct) {
     var m = mix(ch).filter(function (t) { return t.k === 'yandere' && t.w >= 0.25; })[0]; if (!m) return null;
     var b = ch.data.blocked, days = (now - b.at) / 864e5, ix = days < 0.25 ? 0 : days < 1 ? 1 : days < 3 ? 2 : days < 7 ? 3 : days < 21 ? 4 : 5, fx = fxOf(ch) / 100, sub = Y_SUBS[hash(ch.id + ':ys') % Y_SUBS.length];
     var attrs = Y_ATTR.map(function (n, i) { return { name: n, v: Math.round(clamp(Y_VAL[ix][i] * (0.35 + 0.65 * fx * 1.25), 0, 100)) }; });
-    return { w: m.w, stageIx: ix, stage: Y_STAGES[ix], sub: sub[0], subDesc: sub[1], attrs: attrs, obsession: Math.round(fx * 100), allStages: Y_STAGES };
+    var br = yBranches(ch, mix(ch)), pg = clamp(Math.round((6 + 60 * (1 - Math.exp(-days / 5)) + 18 * (readPct || 0)) * (0.3 + 0.7 * fx) + (days > 21 ? -10 : 0)), 0, 100);
+    var deep = Y_DEEP.map(function (n, i) {
+      var v = Y_DEEP0[i] + Y_DEEPG[i] * pg / 100;
+      br.forEach(function (k, j) { v += (Y_BRANCH[k].m[i] || 0) * (j ? 0.5 : 1); });
+      return { name: n, v: Math.round(clamp(v, 0, 100)) };
+    });
+    var s7 = pg <= 15 ? 0 : pg <= 30 ? 1 : pg <= 45 ? 2 : pg <= 60 ? 3 : pg <= 75 ? 4 : pg <= 90 ? 5 : 6;
+    return { w: m.w, stageIx: ix, stage: Y_STAGES[ix], sub: sub[0], subDesc: sub[1], attrs: attrs, obsession: Math.round(fx * 100), allStages: Y_STAGES,
+      branch: br.map(function (k) { return { k: k, n: Y_BRANCH[k].n, core: Y_BRANCH[k].core, story: Y_BRANCH[k].story }; }),
+      progress: pg, s7: s7, s7Name: Y_STAGE7[s7].n, s7Roman: Y_ROMAN[s7], stages7: Y_STAGE7, deep: deep,
+      stability: Math.round((deep[2].v + deep[5].v) / 2) };
   }
 
   /* BlockReactionProfile：這位角色對這次拉黑的反應設定。contactPermission 永遠是 false（TA 不能聯絡你），也不會自動解除拉黑 */
-  function profile(ch, now) {
+  function profile(ch, now, readPct) {
     var b = ch && ch.data && ch.data.blocked; if (!b) return null; now = now || Date.now();
     var m = mix(ch), pTop = 0; m.forEach(function (t) { pTop += t.w * TYPES[t.k].p; });
     var hrs = Math.max(0, (now - b.at) / 36e5), ix = stageIx(hrs);
     return {
       characterId: ch.id, personalityType: m[0].k, personalityMix: m, blockReason: reasonOf(ch), blockedAt: b.at,
       storyMode: storyOf(ch), triggerProbability: Math.round(pTop), contactPermission: false, autoUnblock: false,
-      stage: ix, stageName: STAGES[ix].name, tone: P[m[0].k].tone[ix], values: values(ch, now), yandere: yandere(ch, now),
+      stage: ix, stageName: STAGES[ix].name, tone: P[m[0].k].tone[ix], values: values(ch, now), yandere: yandere(ch, now, readPct),
       caps: { draftPerDay: 1, diaryPerDay: 1, postsPerDay: [0, 2], eventEveryDays: [3, 7], aiCalls: 0 }
     };
   }
@@ -232,6 +298,7 @@
   }
 
   window.WBlock = {
+    Y_DEEP: Y_DEEP, Y_BRANCH: Y_BRANCH, Y_STAGE7: Y_STAGE7, Y_ROMAN: Y_ROMAN, Y_TITLES: Y_TITLES,
     TYPES: TYPES, ORDER: ORDER, REASONS: REASONS, STAGES: STAGES, VNAME: VNAME, Y_ATTR: Y_ATTR, Y_STAGES: Y_STAGES, Y_SUBS: Y_SUBS, Y_EVENTS: Y_EVENTS, Y_FX_DESC: Y_FX_DESC,
     mix: mix, values: values, feed: feed, yandere: yandere, profile: profile, fxText: fxText, storyOf: storyOf, fxOf: fxOf, reasonOf: reasonOf, stageIx: stageIx, hash: hash, rng: rng,
     _P: P

@@ -166,13 +166,26 @@
     gateTick();
     flushRaf();
   }
+  // 點擊當下順便解鎖外殼的接手播放器（iPhone：沒在點擊當下播過的 <audio> 之後不能自己開始播；手指點的是這一頁，外殼收不到）
+  (function () {
+    var done = false;
+    function un() {
+      if (done) return;
+      try { var M = window.parent && window.parent !== window && window.parent.WarmthOS && window.parent.WarmthOS.music; if (M && M.unlock) M.unlock(); else done = true; } catch (e) { done = true; }
+    }
+    ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, un, true); });
+  })();
   window.addEventListener('wos:cover', function () { setCovered(true); });
   window.addEventListener('wos:uncover', function () { setCovered(false); });
   window.addEventListener('wos:park', function () {
     setParked(true);
-    playing.forEach(function (m) { try { if (!m.paused) m.pause(); } catch (e) {} });
-    playing.clear();
-    try { Array.prototype.forEach.call(document.querySelectorAll('audio,video'), function (m) { if (!m.paused) m.pause(); }); } catch (e) {}
+    // 畫面說自己在背景還要放聲音（一起聽正在放歌：window.__wosKeep() 回 true）：不停它的聲音，外殼也會先留著這個畫面
+    var keep = false; try { keep = typeof window.__wosKeep === 'function' && !!window.__wosKeep(); } catch (e) { keep = false; }
+    if (!keep) {
+      playing.forEach(function (m) { try { if (!m.paused) m.pause(); } catch (e) {} });
+      playing.clear();
+      try { Array.prototype.forEach.call(document.querySelectorAll('audio,video'), function (m) { if (!m.paused) m.pause(); }); } catch (e) {}
+    }
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
     try { document.dispatchEvent(new CustomEvent('wos:hidden')); } catch (e) {}
   });
