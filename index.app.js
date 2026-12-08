@@ -21113,7 +21113,7 @@ function ywFam(u, m) {
   if (n(/gemini/)) {
     const v = parseFloat((b.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || "0") || (n(/latest/) ? 3 : 0);
     r = v >= 2.5 && !n(/image|tts|embed|live|audio/) ? 1 : 0;
-    c = r ? v >= 3 ? E("minimal", "low") : n(/flash/) ? E("none", "low") : E("low") : null;
+    c = r ? v >= 3 ? E("low", "minimal") : n(/flash/) ? E("none", "low") : E("low") : null;   // Gemini 3 開「minimal」時常把打草稿、自我檢查（關係階段、回覆構思、符合字數…）直接寫進回覆：預設用 low，讓它在看不見的地方想完
   } else if (n(/^(gpt-[5-9]|chatgpt-[5-9]|o[1-9](-|$)|codex)/)) {
     r = n(/chat/) ? 0 : 1;
     c = !r || n(/-pro|^o1-(mini|preview)/) ? null : n(/^o\d/) ? E("low") : n(/^gpt-5(-(?!\d)|$)/) ? E("minimal", "low") : E("none", "minimal", "low");
@@ -25434,12 +25434,13 @@ function UpA(e) {
 // 整行是分析就整行丟掉；同一行裡分析和正文混在一起時，只留最後一句分析之後的正文。
 const ywLeakStrong = /(回覆|回复|回應|回应)(構思|构思|思路|策略|方向|草稿)|(關係|关系)(階段|阶段)(是|為|为|：|:)|符合(字數|字数|人設|人设|設定|设定|語氣|语气|角色)|心(聲|声)可加|可加可不加|(不用|無|无|不加)\s*emoji|口(頭|头)(禪|禅)不要|(最終|最终)(回覆|回复|輸出|输出)\s*[:：]|(以上|這樣|这样)(符合|就符合)|(對方|对方|用戶|用户|使用者)(說|说)了?「[^」]{0,40}」[。，,]/;
 const ywLeakLine = /^\s*(?:[\d一二三四五六七八九]+[.、．)]\s*)?[^\s，。！？]{0,8}(個性|个性|性格|人設|人设|目前(狀態|状态)|(關係|关系)(階段|阶段)|構思|构思|思路|分析|檢查|检查|草稿|語氣|语气|字數|字数|回覆|回复)\s*[:：]/;
+const ywLeakEn = /^\s*(?:\*\*)?(?:Draft|Thinking|Thought process|Analysis|Self-check|Constraints?|Persona|Final (?:answer|response|reply|output))(?:\*\*)?\s*[:：]/i;
 function ywLeakSent(x) { return ywLeakStrong.test(x) || /^\s*[\d]+[.、．]\s*[（(]/.test(x) || /^\s*[（(][^）)]*(這裡|这里|可以|心聲|心声|語氣|语气)[^）)]*[）)]\s*$/.test(x); }
 // 回傳 { text, meta: 整行都是分析, cut: 這行前半是草稿／分析 }
 function ywLeakOne(line) {
   const t = String(line ?? "");
   if (!t.trim()) return { text: t, meta: false, cut: false };
-  if (ywLeakLine.test(t)) return { text: "", meta: true, cut: false };
+  if ((ywLeakLine.test(t) || ywLeakEn.test(t))) return { text: "", meta: true, cut: false };
   if (!ywLeakStrong.test(t)) return { text: t, meta: false, cut: false };
   const ss = t.match(/[^。！？!?…\n]+[。！？!?…]*[）)」]?\s*/g) ?? [t];
   let last = -1;
@@ -25449,7 +25450,7 @@ function ywLeakOne(line) {
 }
 function ywLeak(e) {
   const t = String(e ?? "");
-  if (!ywLeakStrong.test(t) && !t.split("\n").some((l) => ywLeakLine.test(l))) return t;
+  if (!ywLeakStrong.test(t) && !t.split("\n").some((l) => (ywLeakLine.test(l) || ywLeakEn.test(l)))) return t;
   // 分析行把回覆切成幾段：通常最後一段才是定稿；最後一段是空的（分析寫在最後面）就用前一段
   const segs = [[]];
   for (const l of t.split("\n")) { const r = ywLeakOne(l); if (r.meta) { segs.push([]); continue; } r.cut && segs.push([]); r.text && segs[segs.length - 1].push(r.text); }
