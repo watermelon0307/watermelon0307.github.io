@@ -183,11 +183,14 @@
       return { key: g[0], label: g[1], id: ids.join(','), ids: ids, def: g[3] };
     }).filter(Boolean);
   }
+  // 表情設定、顏色、點 TA 的反應：可以收起來（預設收著），開關記在 localStorage「warmth.avatar.fold」
+  var FOLD = (function () { try { return JSON.parse(localStorage.getItem('warmth.avatar.fold') || '{}') || {}; } catch (e) { return {}; } })();
+  function fopen(k) { return FOLD[k] ? ' open' : ''; }
   function l2dHtml(b, m) {
     var inf = S.info, ex = inf ? inf.expressions : ((m.info && m.info.expressions) || []), h = '';
     var wait = !inf ? '<p class="av-note" style="margin:0">預覽載好之後，這裡會列出這個模型的部件和參數。</p>' : '';
     // 表情
-    h += '<section class="av-sec"><div class="av-h"><b>表情</b><span>' + (ex.length ? '偵測到 ' + ex.length + ' 個表情檔' : '這個模型沒有表情檔') + '</span></div><div class="av-panel">';
+    h += '<section class="av-sec"><details class="av-adv" data-fold="exp"' + fopen('exp') + '><summary><b>表情設定</b><span>' + (ex.length ? '偵測到 ' + ex.length + ' 個表情檔' : '這個模型沒有表情檔') + '</span></summary><div class="av-panel">';
     if (!ex.length) h += '<p class="av-note" style="margin:0">沒有表情檔（.exp3.json）：會改用眉毛、嘴角、臉紅這些常見參數做出情緒（有的模型參數名不同就不會動）。</p>';
     else {
       h += '<div class="av-chips av-exps">' + ex.map(function (n) { return '<button type="button" class="av-chip" data-t="expTry" data-k="' + esc(n) + '" aria-pressed="' + (S.curExp === n) + '">' + esc(expLabel(b, n)) + '</button>'; }).join('') + '</div>' +
@@ -201,11 +204,11 @@
         }).join('') +
         '<button type="button" class="av-ghost" data-t="labels" style="margin-top:10px;height:40px">幫表情取名字</button>';
     }
-    h += '</div></section>';
+    h += '</div></details></section>';
     // 顏色
     var t = b.tone || {}, parts = b.parts || {}, hide = b.hide || {}, pids = Object.keys(parts), hids = Object.keys(hide).filter(function (k) { return hide[k]; });
     var pById = {}; if (inf) inf.parts.forEach(function (p) { pById[p.id] = p; });
-    h += '<section class="av-sec"><div class="av-h"><b>顏色</b><span>只改這位角色的，模型本身不動</span></div><div class="av-panel">' +
+    h += '<section class="av-sec"><details class="av-adv" data-fold="col"' + fopen('col') + '><summary><b>顏色</b><span>' + (pids.length || hids.length || t.hue ? '改過了・' : '') + '只改這位角色的</span></summary><div class="av-panel">' +
       '<div class="av-chips">' + TONES.map(function (x) { var on = Math.abs((+t.hue || 0) - x[2].hue) < 1 && Math.abs((t.sat == null ? 1 : +t.sat) - x[2].sat) < 0.02 && Math.abs((t.bri == null ? 1 : +t.bri) - x[2].bri) < 0.02; return '<button type="button" class="av-chip" data-t="tonePre" data-k="' + x[0] + '" aria-pressed="' + on + '"><i style="background:' + x[3] + '"></i>' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div style="margin-top:8px">' + rngT('hue', '色相', +t.hue || 0, -180, 180, 1) + rngT('sat', '飽和', t.sat == null ? 1 : +t.sat, 0, 2, 0.01) + rngT('bri', '亮度', t.bri == null ? 1 : +t.bri, 0.5, 1.5, 0.01) + '</div>' +
       '<div class="av-sub">部位顏色<em>例如只換髮色、眼睛、衣服</em></div>';
@@ -224,12 +227,12 @@
       if (hids.length) h += '<div class="av-sub">藏起來的部件</div><div class="av-chips">' + hids.map(function (id) { var p = pById[id]; return '<button type="button" class="av-chip" data-t="unhide" data-id="' + esc(id) + '">' + esc(p ? partName(p) : id) + ' ・顯示</button>'; }).join('') + '</div>';
     }
     if (pids.length || hids.length || t.hue || (t.sat != null && t.sat != 1) || (t.bri != null && t.bri != 1)) h += '<button type="button" class="av-ghost" data-t="colReset" style="margin-top:8px;height:40px">顏色全部還原</button>';
-    h += '</div></section>';
+    h += '</div></details></section>';
     // 點她的反應
     var tc = b.touch || {}, areas = [['head', '摸頭'], ['body', '戳身體']];
     if (inf && inf.hitAreas.length) inf.hitAreas.forEach(function (a) { if (!/^(head|body)$/i.test(a.name)) areas.push([a.name, '點「' + a.name + '」']); });
     var mg = inf ? Object.keys(inf.motions || {}).filter(function (g) { return !/idle/i.test(g); }) : [];
-    h += '<section class="av-sec"><div class="av-h"><b>點 TA 的反應</b><span>預覽、視訊通話裡都能點</span></div><div class="av-panel">' +
+    h += '<section class="av-sec"><details class="av-adv" data-fold="touch"' + fopen('touch') + '><summary><b>點 TA 的反應</b><span>預覽、視訊通話裡都能點</span></summary><div class="av-panel">' +
       areas.map(function (a) {
         var cur = tc[a[0]] || '';
         var opts = '<option value="">自動</option><option value="none"' + (cur === 'none' ? ' selected' : '') + '>不反應</option>' +
@@ -241,7 +244,7 @@
       '<p class="av-note" style="margin:2px 0 0">「自動」：模型有對應的動作（例如 TapBody）就播，沒有就' + '摸頭害羞、戳身體開心。</p>' +
       tog('follow', '視線跟著你', '手指按著、滑鼠移過去，TA 會看過來', b.follow !== false) +
       tog('lock', '固定位置', '拖曳不會移動 TA，改成讓 TA 看著你的手指', !!b.lock) +
-      '</div></section>';
+      '</div></details></section>';
     // 參數（進階）
     if (inf && inf.params.length) {
       var fixed = b.params || {}, nf = Object.keys(fixed).length, q = S.pq.trim().toLowerCase();
@@ -592,7 +595,13 @@
     if (S.stage) { S.emo = el.dataset.k; markEmo(); S.stage.emotion(el.dataset.k, { hold: 0 }); }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheetWrap.hidden) closeSheet(); });
-  root.addEventListener('toggle', function (e) { if (e.target && e.target.classList && e.target.classList.contains('av-adv')) S.advOpen = e.target.open; }, true);
+  root.addEventListener('toggle', function (e) {
+    var d = e.target; if (!d || !d.classList || !d.classList.contains('av-adv')) return;
+    var k = d.getAttribute('data-fold');
+    if (!k) { S.advOpen = d.open; return; }
+    if (!!FOLD[k] === d.open) return;
+    FOLD[k] = d.open; try { localStorage.setItem('warmth.avatar.fold', JSON.stringify(FOLD)); } catch (er) { /* 略過 */ }
+  }, true);
   // 別的地方改了（例如在通話裡拖曳過）：重新讀
   window.addEventListener('storage', function (e) { if (e.key === 'warmth.avatar.rev' && !S.busy) loadModels().then(function () { if (S.cid) renderBody(); else render(); }); });
   window.addEventListener('pagehide', function () { flush(); teardownPreview(); });
