@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#140f12"/><stop offset=".55" stop-color="#4a1418"/><stop offset="1" stop-color="#b8322f"/></linearGradient>
+    <radialGradient id="l" cx="30%" cy="25%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity="0.22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="240" height="240" fill="url(#g)"/>
+  <rect width="240" height="240" fill="url(#l)"/>
+  <g opacity="0.55" fill="none" stroke="#f6d9d4">
+    <path d="M190 160c14 0 24 8 24 20 0 16-14 32-24 40-10-8-24-24-24-40 0-12 10-20 24-20z" stroke-width="2.6"/>
+    <path d="M190 160v-14" stroke-width="2" stroke-linecap="round"/>
+    <path d="M24 44h60M24 54h60M24 64h60M24 74h60" stroke-width="1.2"/>
+    <circle cx="44" cy="70" r="5" fill="#f6d9d4" stroke="none"/><path d="M49 70V48" stroke-width="2"/>
+    <circle cx="70" cy="60" r="5" fill="#f6d9d4" stroke="none"/><path d="M75 60V40" stroke-width="2"/>
+  </g>
+  <text x="120" y="152" text-anchor="middle" font-family="Noto Serif TC, Songti TC, PMingLiU, serif" font-size="104" font-weight="600" fill="#f8e6e2">見</text>
+</svg>
