@@ -839,18 +839,50 @@
     var again = !!m && signed() && !S.wallet && !off() && !!S.walletErr;      // 讀失敗（不是還沒開放）才給「再試一次」
     return m ? '<p class="wl-why" id="stwhy">' + esc(m) + (again ? '<button type="button" class="wl-retry in" data-s="walletretry">再試一次</button>' : '') + '</p>' : '';
   }
+  // 新人見面禮「HELLO WARMTH · 新人見面禮」：玻璃卡片。上面是虹幣數字和紀念徽章，中間三項小禮物，
+  // 下面「轉發給 QQ／微信好友」只有一顆轉發鈕（TOP.YWShare 偵測；對方不用註冊），轉發夠了「領取」才會亮起來。
+  var SHI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3.8M7.6 8 12 3.6 16.4 8"/><path d="M5 12.6v5A2.4 2.4 0 0 0 7.4 20h9.2a2.4 2.4 0 0 0 2.4-2.4v-5"/></svg>';
   function giftHtml() {
     var w = S.wallet, wg = w && w.welcome && w.welcome.amount && !w.welcome.claimed ? w.welcome : null;
     if (!wg) return '';
     var g = gift(), pick = function (k) { return wg[k] != null ? wg[k] : g[k]; };
     var amt = wg.amount, cny = amt / (DATA.rate || 500), chats = pick('chats'), vo = pick('voiceSec'), vi = pick('videoSec'), badge = pick('badge');
-    // 新人見面禮「HELLO WARMTH · 新人見面禮」：只列五項（使用者要求不放對話次數表與規則說明）
-    var WB = window.WarmthBadge;
-    return '<section class="st-gift st-gift4" id="stgift"><span class="gl" aria-hidden="true"></span>' + coin3d('free', 50) + '<div><small>' + esc(wg.title || g.title) + '</small>' +
-      '<ul class="st-gl"><li><b>' + nf(amt) + '</b> 新人贈送虹幣 · 等值 ¥' + (Math.round(cny * 100) / 100) + ' 站內消費額度</li>' + (chats ? '<li><b>' + nf(chats) + '</b> 次額外對話額度</li>' : '') + (vo ? '<li><b>' + vo + '</b> 秒免費語音通話</li>' : '') + (vi ? '<li><b>' + vi + '</b> 秒免費視訊通話</li>' : '') +
-        (badge ? '<li>' + (WB ? WB.svg(badge, 18) + ' ' : '') + '新人紀念徽章 <b>1</b> 枚（可顯示在個人頁）</li>' : '') + '</ul>' +
-      '</div><button type="button" data-s="welcome">領取</button></section>';
+    var WB = window.WarmthBadge, bd = badge && WB && WB.get(badge);
+    var ic = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; };
+    var perks = (chats ? '<li>' + ic('<path d="M5 7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v5.5a3 3 0 0 1-3 3h-4.2L8 19v-3.5a3 3 0 0 1-3-3z"/>') + '<b>' + nf(chats) + '</b> 次額外對話</li>' : '') +
+      (vo ? '<li>' + ic('<path d="M7.2 4.5h2.6l1.4 4-1.9 1.3a10 10 0 0 0 4.9 4.9l1.3-1.9 4 1.4v2.6a2 2 0 0 1-2.2 2A15 15 0 0 1 5.2 6.7a2 2 0 0 1 2-2.2z"/>') + '<b>' + vo + '</b> 秒語音通話</li>' : '') +
+      (vi ? '<li>' + ic('<rect x="3.5" y="6.5" width="12" height="11" rx="2.6"/><path d="M15.5 10.5l5-3v9l-5-3z"/>') + '<b>' + vi + '</b> 秒視訊通話</li>' : '') +
+      (bd ? '<li>' + WB.svg(badge, 18) + bd.name + '</li>' : '');
+    return '<section class="st-hello' + (shareDone() ? ' ready' : '') + '" id="stgift"><i class="sh-aura a1"></i><i class="sh-aura a2"></i><i class="sh-aura a3"></i>' +
+      '<div class="sh-glass"><div class="sh-top"><div class="sh-txt"><small>' + esc(wg.title || g.title) + '</small>' +
+        '<p class="sh-amt"><b>' + nf(amt) + '</b><span>贈送虹幣</span></p><em>等值 ¥' + (Math.round(cny * 100) / 100) + ' 站內消費額度</em></div>' +
+        (bd ? '<div class="sh-badge" title="' + esc(bd.name) + '">' + WB.svg(badge, 84) + '</div>' : '') + '</div>' +
+      (perks ? '<ul class="sh-perks">' + perks + '</ul>' : '') + shareRow() +
+      '<button type="button" class="sh-claim" data-s="welcome">領取新人見面禮</button></div></section>';
   }
+  function SHR() { return TOP.YWShare || null; }
+  function shareDone() { var SH = SHR(); return !SH || !SH.need() || SH.done(); }
+  function beads(n, need) { var h = ''; for (var i = 0; i < need; i++) h += '<i' + (i < n ? ' class="on"' : '') + '></i>'; return h; }
+  function shareRow() {
+    var SH = SHR(); if (!SH || !SH.need()) return '';
+    var need = SH.need(), n = Math.min(SH.count(), need), many = need > 10;
+    return '<div class="sh-share" id="stgsh"><div class="sh-sh-h"><b>轉發給 QQ／微信好友</b><em id="stgshn">' + n + '/' + need + '</em></div>' +
+      (many ? '<i class="sh-bar"><i id="stgshbar" style="width:' + Math.round(n / need * 100) + '%"></i></i>' : '<div class="sh-beads" id="stgshb">' + beads(n, need) + '</div>') +
+      '<small id="stgshm">' + (n >= need ? '轉發好了，可以領取了' : '對方不用註冊，轉發完回到這裡就算一次') + '</small>' +
+      '<button type="button" class="sh-fwd" data-s="wshare">' + SHI + '<span>' + (n >= need ? '再轉發一次' : '轉發') + '</span></button></div>';
+  }
+  function paintShareRow(r) {
+    var SH = SHR(), nEl = document.getElementById('stgshn'); if (!SH || !nEl || (r && r.why === 'replaced')) return;
+    var need = SH.need() || 1, n = Math.min(SH.count(), need), bar = document.getElementById('stgshbar'), bs = document.getElementById('stgshb'), m = document.getElementById('stgshm');
+    nEl.textContent = n + '/' + need; if (bar) bar.style.width = Math.round(n / need * 100) + '%';
+    if (bs) Array.prototype.forEach.call(bs.children, function (el, i) { el.classList.toggle('on', i < n); });
+    var done = n >= need, card = document.getElementById('stgift'), fw = document.querySelector('#stgsh .sh-fwd span');
+    if (card) card.classList.toggle('ready', done); if (fw) fw.textContent = done ? '再轉發一次' : '轉發';
+    var msg = r ? (r.ok ? (done ? '轉發好了，可以領取了' : '偵測到轉發，還差 ' + (need - n) + ' 次') : r.why === 'cancel' ? '這次沒有轉發出去' : r.copied ? '連結已複製，貼給 QQ／微信好友後回到這裡' : '沒有偵測到轉發，轉發完記得回到這裡')
+      : done ? '轉發好了，可以領取了' : '';
+    if (m && msg) m.textContent = msg;
+  }
+  try { TOP.addEventListener('ywshare', function () { paintShareRow(null); }); } catch (e) {}
   // 只放今天真的有的四件事（虹幣不能轉給別的帳號，所以沒有轉贈、收款）
   function actsHtml() {
     var a = function (attr, d, n) { return '<button type="button" ' + attr + '><i>' + svg(d) + '</i><span>' + n + '</span></button>'; };
@@ -858,7 +890,54 @@
       a('data-s="jump" data-k="stcenter"', '<rect x="3.5" y="6" width="17" height="13" rx="3"/><path d="M3.5 9.5h17M16 14h1.5"/>', '充值中心') +
       a('data-s="txlist"', '<path d="M7 3.5h10v17l-2.5-1.6L12 20.5l-2.5-1.6L7 20.5z"/><path d="M9.5 8h5M9.5 11.5h5"/>', '消費明細') +
       a('data-s="local"', '<path d="M5 9h14v10H5z"/><path d="M9 9V7a3 3 0 0 1 6 0v2M12 13v2"/>', '零錢包') +
-      a('data-s="exchange"', '<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M4 13h16M12 9c-1.5-3-5-3.5-5-1s3 1 5 1c2 0 5 1.5 5-1s-3.5-2-5 1"/>', '兌換中心') + '</div>';
+      a('data-s="exchange"', '<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5v2.2a2.3 2.3 0 0 0 0 4.6v2.2a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5v-2.2a2.3 2.3 0 0 0 0-4.6z"/><path d="M14.5 6.5v11" stroke-dasharray="1.6 1.8"/>', '兌換碼') + '</div>';
+  }
+  // ---------- 兌換碼：輸入一組碼，領紅利（贈送虹幣）。規則與防亂猜都在後端（POST /llm/code，20270101_warmth_redeem_codes.sql） ----------
+  var TICKET = '<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="sctk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD9A0"/><stop offset=".5" stop-color="#F59AB0"/><stop offset="1" stop-color="#A88BF0"/></linearGradient></defs>' +
+    '<path d="M7 14a3 3 0 0 1 3-3h28a3 3 0 0 1 3 3v5a5 5 0 0 0 0 10v5a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3v-5a5 5 0 0 0 0-10z" fill="url(#sctk)"/>' +
+    '<path d="M30 12v24" stroke="#fff" stroke-opacity=".75" stroke-width="1.6" stroke-dasharray="2.2 2.4"/>' +
+    '<path d="M19 18.5l1.6 3.4 3.7.5-2.7 2.6.7 3.7-3.3-1.8-3.3 1.8.7-3.7-2.7-2.6 3.7-.5z" fill="#fff"/>' +
+    '<path d="M10 13.5h26" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-linecap="round"/></svg>';
+  function codeSheet(pre) {
+    var can = signed(), why = !OF || !OF.base ? '這個網站沒有設定官方後端，暫時不能兌換。' : !OF.signedIn ? '登入餘溫之後才能兌換。' : '';
+    openSheet('<div class="st-grab"></div><div class="st-code" id="stcodebox"><i class="sc-aura a1"></i><i class="sc-aura a2"></i><i class="sc-aura a3"></i>' +
+      '<div class="sc-ic">' + TICKET + '</div><h2>兌換碼</h2><p class="sub">輸入兌換碼，領取紅利（贈送虹幣）</p>' +
+      '<label class="sc-field"><span class="sr">兌換碼</span><input id="stcode" maxlength="28" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="輸入兌換碼" value="' + esc(pre || '') + '"' + (can ? '' : ' disabled') + '>' +
+        (can && navigator.clipboard && navigator.clipboard.readText ? '<button type="button" class="sc-paste" data-s="codepaste">貼上</button>' : '') + '</label>' +
+      '<p class="sc-msg" id="stcodemsg" role="status">' + esc(why) + '</p>' +
+      '<button type="button" class="sc-go" data-s="coderedeem"' + (can && codeNorm(pre).length >= 4 ? '' : ' disabled') + '>兌換</button>' +
+      '<ul class="sc-rule"><li>不分大小寫，空白和「-」打不打都可以</li><li>每個兌換碼，每個帳號只能用一次</li><li>紅利會進「贈送虹幣」，不能提現、不能換成現金</li></ul></div>', '兌換碼');
+    var inp = document.getElementById('stcode');
+    if (inp && can) { inp.addEventListener('input', codeInput); inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); redeemCode(); } }); setTimeout(function () { try { inp.focus(); } catch (er) {} }, 380); }
+  }
+  function codeNorm(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function codeInput() {
+    var inp = document.getElementById('stcode'), go = document.querySelector('[data-s="coderedeem"]'), m = document.getElementById('stcodemsg'); if (!inp) return;
+    var up = inp.value.toUpperCase(); if (up !== inp.value) { var at = inp.selectionStart; inp.value = up; try { inp.setSelectionRange(at, at); } catch (e) {} }
+    if (go) go.disabled = codeNorm(up).length < 4;
+    var box = document.getElementById('stcodebox'); if (box) box.classList.remove('bad');
+    if (m) { m.textContent = ''; m.className = 'sc-msg'; }
+  }
+  function redeemCode() {
+    var inp = document.getElementById('stcode'), go = document.querySelector('[data-s="coderedeem"]'), m = document.getElementById('stcodemsg');
+    if (!inp || !go || go.disabled || !OF || !OF.redeemCode) return;
+    var c = codeNorm(inp.value); if (c.length < 4) return;
+    go.disabled = true; go.textContent = '兌換中…'; inp.disabled = true;
+    var was = { coins: S.coins, bonus: S.wallet ? S.wallet.bonus : null };
+    OF.redeemCode(c).then(function (r) {
+      if (r.coins != null && r.paid != null) { S.coins = r.coins; if (S.wallet) { S.wallet.coins = r.coins; S.wallet.paid = r.paid; S.wallet.bonus = r.bonus; } }
+      var got = Number(r.got) || (r.coins != null && was.coins != null ? r.coins - was.coins : 0);
+      var box = document.getElementById('stcodebox');
+      if (box) box.innerHTML = '<i class="sc-aura a1"></i><i class="sc-aura a2"></i><i class="sc-aura a3"></i><div class="sc-done"><div class="sc-burst">' + TICKET + '</div>' +
+        '<small>兌換成功</small><b class="sc-amt">+' + nf(got) + '</b><span>紅利（贈送虹幣）已經加進錢包</span>' + (r.note ? '<p class="sc-note">「' + esc(r.note) + '」</p>' : '') +
+        '<button type="button" class="sc-go" data-s="close">好</button><button type="button" class="sc-again" data-s="exchange">再兌換一組</button></div>';
+      setTimeout(function () { if (S.tab !== 'topup') return; var y = view.scrollTop; renderTopupSoft(); view.scrollTop = y; coinPop(got, was); loadWallet(true); }, 400);
+    }, function (e) {
+      inp.disabled = false; go.disabled = false; go.textContent = '兌換';
+      var box = document.getElementById('stcodebox'); if (box) { box.classList.remove('bad'); void box.offsetWidth; box.classList.add('bad'); }
+      if (m) { m.className = 'sc-msg err'; m.textContent = e && e.status === 401 ? '要先登入才能兌換' : e && e.message ? e.message : '沒有兌換成功'; }
+      try { inp.focus(); inp.select(); } catch (er) {}
+    });
   }
   // 每日任務：清單、進度、能不能領都是後端算的（GET /llm/tasks）。讀不到就只說一句話，不畫任務列、不放能按的領取鈕。
   var TASKI = {
@@ -1051,7 +1130,7 @@
     var pay = document.querySelector('.st-pay span'); if (pay) pay.textContent = payNote();
   }
   // 消費明細：充值、扣款、退款、贈送，每一筆都看得到（贈送虹幣的部分另外標）
-  var TXK = { topup: '充值', spend: '購買', chat: '聊天', refund: '退回', grant: '營運方贈送', welcome: '新人禮', task: '每日任務', expire: '簽到虹幣過期', qpack: '額外對話包' };
+  var TXK = { topup: '充值', spend: '購買', chat: '聊天', refund: '退回', grant: '營運方贈送', gift: '營運方禮物', code: '兌換碼', welcome: '新人禮', task: '每日任務', expire: '簽到虹幣過期', qpack: '額外對話包' };
   function txSheet(filter) {
     filter = filter || 'all';
     var F = [['all', '全部'], ['in', '充值'], ['out', '消費'], ['refund', '退回'], ['bonus', '贈送']];
@@ -1232,7 +1311,9 @@
     else if (a === 'taskretry') { S.taskSt = 'load'; renderTopupSoft('sttasks'); loadTasks(); }
     else if (a === 'walletretry') { b.disabled = true; b.textContent = '讀取中…'; loadWallet(); }
     else if (a === 'txf') txSheet(b.getAttribute('data-k'));
-    else if (a === 'exchange') { closeSheet(); setTab('shop'); toast('兌換中心：主題、素材、會員都可以直接用虹幣開通'); }
+    else if (a === 'exchange') codeSheet('');
+    else if (a === 'coderedeem') redeemCode();
+    else if (a === 'codepaste') { navigator.clipboard.readText().then(function (t) { var inp = document.getElementById('stcode'); if (inp) { inp.value = String(t || '').trim().slice(0, 28); codeInput(); inp.focus(); } }, function () { toast('沒辦法讀剪貼簿，長按輸入框貼上'); }); }
     else if (a === 'limits') limitsSheet();
     else if (a === 'qpack') qpackSheet(b.getAttribute('data-sku'));
     else if (a === 'qpackbuy') qpackBuy(b);
@@ -1246,6 +1327,13 @@
     }
     else if (a === 'length') { try { TOP.YWLen.sheet(); } catch (er) { toast('聊天長度暫時打不開'); } }
     else if (a === 'local') W.go('Wallet.dc.html#local');
+    else if (a === 'wshare') {
+      var SH0 = SHR(); if (!SH0) return;
+      var sys = SH0.canSystem(), mm = document.getElementById('stgshm');
+      if (sys) b.disabled = true; else { if (mm) mm.textContent = '連結已複製，貼給 QQ／微信好友後回到這裡'; toast('連結已複製，打開 QQ 或微信貼給好友'); }   // 沒有分享面板時要等玩家切回來，按鈕不鎖
+      SH0.share().then(function (r) { b.disabled = false; paintShareRow(r); }, function () { b.disabled = false; });
+    }
+    else if (a === 'welcome' && SHR() && !SHR().done()) { var SH1 = SHR(); toast('還要轉發 ' + (SH1.need() - SH1.count()) + ' 次到 QQ／微信才能領'); var gs = document.getElementById('stgsh'); if (gs) { gs.classList.remove('nudge'); void gs.offsetWidth; gs.classList.add('nudge'); } }
     else if (a === 'welcome') {
       b.disabled = true; b.textContent = '領取中…';
       OF.welcome().then(function (r) {
@@ -1306,6 +1394,9 @@
   var itemHash = /item=([\w-]+)/.exec(location.hash || '');
   // 商城和虹幣錢包合成一個「錢包」App（會員、素材、錢包、我的四個分頁），標題不再跟著分頁換
   setTab(itemHash ? 'shop' : /topup|wallet/.test(location.hash) || ret ? 'topup' : /usage/.test(location.hash) ? 'me' : 'member');
+  // 錢包「兌換碼」的直接連結：Store.html#code 或 #code=XXXXX-XXXXX（活動貼文用）
+  var codeHash = /(?:^|[#&])code(?:=([A-Za-z0-9-]{0,28}))?/.exec(location.hash || '');
+  if (codeHash) { if (S.tab !== 'topup') setTab('topup'); setTimeout(function () { codeSheet(codeHash[1] || ''); }, 260); }
   if (/qpack/.test(location.hash)) setTimeout(function () { var t = document.getElementById('qpack'); if (t) view.scrollTo({ top: t.offsetTop - 10 }); }, 120);
   // 從聊天「我」的「充值中心」進來（os/wx.js、os/adapters.js 先在 sessionStorage 留 warmth.store.center）：直接捲到虹幣充值中心；
   // 這一頁在聊天裡疊開過、還沒收掉時，再按一次也會收到 storage 事件

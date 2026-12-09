@@ -1,0 +1,132 @@
+/* 新手教學（yw-tutorial.js）：聚光燈、毛玻璃提示卡、手勢動畫、繼續教學膠囊、第一次來的小提示
+   整層不擋點擊（pointer-events: none），只有提示卡、膠囊、小提示可以按：玩家照常操作畫面，點錯也不會被卡住。 */
+.ywt-layer { position: fixed; inset: 0; z-index: 2147482000; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; -webkit-font-smoothing: antialiased; }
+.ywt-layer.on { opacity: 1; visibility: visible; transition: opacity .25s; }
+
+/* 挖亮的洞：外面一圈超大的陰影當遮罩 */
+.ywt-hole { position: fixed; border-radius: 18px; box-shadow: 0 0 0 200vmax rgba(8, 12, 30, .58), 0 0 0 2px rgba(255, 255, 255, .85), 0 0 26px 4px rgba(160, 196, 255, .55);
+  transition: left .28s cubic-bezier(.22, 1, .36, 1), top .28s cubic-bezier(.22, 1, .36, 1), width .28s cubic-bezier(.22, 1, .36, 1), height .28s cubic-bezier(.22, 1, .36, 1), box-shadow .25s; }
+.ywt-layer.free .ywt-hole { box-shadow: 0 0 0 200vmax rgba(8, 12, 30, .34); }
+.ywt-layer.done .ywt-hole { box-shadow: 0 0 0 200vmax rgba(8, 12, 30, .45); }
+
+/* 手勢動畫：放在目標正中間 */
+.ywt-ring { position: fixed; width: 0; height: 0; }
+.ywt-ring .ywt-g { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%; background: rgba(255, 255, 255, .35); box-shadow: 0 0 0 2px rgba(255, 255, 255, .9), 0 4px 14px rgba(0, 0, 0, .25);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); animation: ywtTap 1.4s ease-in-out infinite; }
+.ywt-ring.g-longpress .ywt-g { animation: ywtHold 1.8s ease-in-out infinite; }
+.ywt-ring.g-longpress .ywt-g::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .9); border-right-color: transparent; border-bottom-color: transparent; animation: ywtSpin 1.8s linear infinite; }
+.ywt-ring.g-swipe .ywt-g, .ywt-ring.g-drag .ywt-g { animation: ywtSwipe 1.6s cubic-bezier(.4, 0, .2, 1) infinite; }
+.ywt-ring.g-doubletap .ywt-g { animation: ywtDouble 1.4s ease-in-out infinite; }
+.ywt-ring.g-pinch .ywt-g { animation: ywtPinch 1.6s ease-in-out infinite; }
+.ywt-ring.g-pinch .ywt-g::after { content: ""; position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: inherit; box-shadow: inherit; animation: ywtPinch2 1.6s ease-in-out infinite; }
+.ywt-ring.g-type .ywt-g { animation: ywtTap 1.6s ease-in-out infinite; }
+@keyframes ywtTap { 0%, 100% { transform: scale(1); opacity: .95; } 45% { transform: scale(.72); opacity: 1; } 60% { transform: scale(1.25); opacity: .6; } }
+@keyframes ywtHold { 0% { transform: scale(1); } 20%, 80% { transform: scale(.78); } 100% { transform: scale(1); } }
+@keyframes ywtSpin { to { transform: rotate(360deg); } }
+@keyframes ywtSwipe { 0% { transform: translateX(28px); opacity: 0; } 20% { opacity: 1; } 80% { transform: translateX(-34px); opacity: 1; } 100% { transform: translateX(-40px); opacity: 0; } }
+@keyframes ywtDouble { 0%, 100% { transform: scale(1); } 15% { transform: scale(.7); } 30% { transform: scale(1); } 45% { transform: scale(.7); } 60% { transform: scale(1); } }
+@keyframes ywtPinch { 0%, 100% { transform: translate(-14px, 14px); } 50% { transform: translate(-30px, 30px); } }
+@keyframes ywtPinch2 { 0%, 100% { transform: translate(28px, -28px); } 50% { transform: translate(60px, -60px); } }
+
+/* 提示卡：毛玻璃（只有這一張浮著，不捲動，iPhone 上也不會拖慢） */
+.ywt-tip { position: fixed; left: 12px; right: 12px; max-width: 420px; margin: 0 auto; box-sizing: border-box; padding: 14px 16px 12px; border-radius: 24px; pointer-events: auto;
+  color: #1E2A3A; background: rgba(250, 252, 255, .74); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: 0 22px 50px -18px rgba(10, 20, 50, .5), inset 0 0 0 1px rgba(255, 255, 255, .7), inset 0 1px 0 rgba(255, 255, 255, .9);
+  transition: top .3s cubic-bezier(.22, 1, .36, 1); }
+html.wk-night .ywt-tip, html.wos-dark .ywt-tip { color: #EEF2FB; background: rgba(22, 28, 52, .74); box-shadow: 0 22px 50px -18px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(255, 255, 255, .14); }
+@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) { .ywt-tip { background: rgba(250, 252, 255, .97); } html.wk-night .ywt-tip { background: rgba(22, 28, 52, .97); } }
+.ywt-tip.nudge { animation: ywtNudge .5s; }
+@keyframes ywtNudge { 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
+.ywt-hd { display: flex; align-items: center; gap: 8px; }
+.ywt-step { font: 800 11px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .12em; padding: 5px 8px; border-radius: 8px; background: linear-gradient(135deg, #7FA8E0, #A48EE8); color: #fff; }
+.ywt-ch { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; opacity: .62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ywt-x { width: 44px; height: 44px; margin: -10px -10px -10px 0; border: 0; background: none; color: inherit; opacity: .55; display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
+.ywt-x svg, .ywt-px svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.ywt-bar { height: 3px; margin: 10px 0 2px; border-radius: 2px; background: rgba(90, 110, 150, .16); overflow: hidden; }
+.ywt-bar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #7FA8E0, #A48EE8); transition: width .5s cubic-bezier(.22, 1, .36, 1); }
+.ywt-tip h3 { margin: 10px 0 4px; font-size: 17px; line-height: 1.35; font-weight: 750; letter-spacing: .01em; }
+.ywt-tip p { margin: 0; font-size: 14px; line-height: 1.6; text-wrap: pretty; }
+.ywt-tip p + p { margin-top: 6px; }
+.ywt-g2 { display: flex; align-items: center; gap: 6px; font-size: 12.5px !important; font-weight: 650; opacity: .72; }
+.ywt-gi { width: 14px; height: 14px; border-radius: 50%; background: linear-gradient(135deg, #7FA8E0, #A48EE8); flex: 0 0 auto; animation: ywtTap 1.4s ease-in-out infinite; }
+.ywt-away { font-size: 13px !important; }
+.ywt-lnk { border: 0; background: none; padding: 0; color: #4F78B8; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; min-height: 32px; }
+html.wk-night .ywt-lnk { color: #9DC0FF; }
+.ywt-wrong { font-size: 12.5px !important; color: #B5674F; font-weight: 650; }
+.ywt-acts { display: flex; gap: 8px; margin-top: 12px; }
+.ywt-b { flex: 1; min-height: 44px; border: 0; border-radius: 15px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; color: inherit; background: rgba(90, 110, 150, .12); }
+.ywt-b.p { color: #fff; background: linear-gradient(135deg, #6F98D6, #9480DE); box-shadow: 0 8px 18px -10px rgba(80, 90, 180, .8); }
+.ywt-b:disabled { opacity: .55; cursor: default; }
+.ywt-quit { display: block; margin: 6px auto 0; min-height: 36px; padding: 0 12px; border: 0; background: none; color: inherit; opacity: .5; font: inherit; font-size: 12px; cursor: pointer; }
+.ywt-ok { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; gap: 8px; border-radius: inherit; font-size: 18px !important; font-weight: 800; color: #2F7A5A;
+  background: rgba(240, 252, 246, .88); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.ywt-ok svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ywt-tip.ok .ywt-ok { display: flex; animation: ywtPop .35s cubic-bezier(.22, 1.4, .36, 1); }
+html.wk-night .ywt-ok { background: rgba(20, 44, 36, .9); color: #8FE0B8; }
+@keyframes ywtPop { from { opacity: 0; transform: scale(.94); } }
+.ywt-badge { margin-top: 8px !important; font-weight: 700; color: #8A6A2E; }
+
+/* 認識虹幣：4,400 怎麼來 */
+.ywt-coins { margin-top: 10px; padding: 12px; border-radius: 18px; background: rgba(255, 255, 255, .5); box-shadow: inset 0 0 0 1px rgba(120, 140, 180, .18); }
+html.wk-night .ywt-coins { background: rgba(255, 255, 255, .06); }
+.ywt-ctot { display: flex; align-items: baseline; gap: 6px; }
+.ywt-ctot small { font-size: 12px; opacity: .65; }
+.ywt-ctot b { font: 800 28px/1 -apple-system, "SF Pro Rounded", sans-serif; background: linear-gradient(135deg, #D79A3C, #C46FA8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ywt-ctot span { font-size: 13px; font-weight: 700; }
+.ywt-coins ul { list-style: none; margin: 8px 0 10px; padding: 0; display: grid; gap: 4px; }
+.ywt-coins li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: baseline; font-size: 13px; }
+.ywt-coins li b { font-variant-numeric: tabular-nums; }
+.ywt-coins li em { font-style: normal; font-size: 11.5px; color: #3F8A64; min-width: 3em; text-align: right; }
+.ywt-coins .ywt-b { width: 100%; }
+/* 新人見面禮：轉發給 QQ／微信好友（玻璃面板＋進度珠＋一顆轉發） */
+.ywt-coins { position: relative; overflow: hidden; isolation: isolate;
+  background: radial-gradient(70% 80% at 0% 0%, rgba(255, 211, 156, .55), transparent 70%), radial-gradient(60% 70% at 100% 10%, rgba(201, 180, 250, .5), transparent 70%), radial-gradient(70% 60% at 50% 110%, rgba(248, 178, 200, .45), transparent 70%), rgba(255, 255, 255, .45) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .75), inset 0 1px 0 #fff !important; }
+html.wk-night .ywt-coins, html.wos-dark .ywt-coins { background: radial-gradient(70% 80% at 0% 0%, rgba(182, 106, 46, .35), transparent 70%), radial-gradient(60% 70% at 100% 10%, rgba(106, 79, 201, .35), transparent 70%), radial-gradient(70% 60% at 50% 110%, rgba(180, 65, 110, .3), transparent 70%), rgba(255, 255, 255, .05) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14) !important; }
+.ywt-coins li span { display: inline-flex; align-items: center; gap: 5px; }
+.ywt-coins li .wb-svg { flex: none; }
+.ywt-share { margin: 0 0 10px; padding: 12px; border-radius: 18px; background: rgba(255, 255, 255, .5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .85), 0 6px 16px -12px rgba(90, 70, 150, .6); }
+html.wk-night .ywt-share, html.wos-dark .ywt-share { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.ywt-share p { margin: 0 !important; display: flex; align-items: baseline; gap: 6px; font-size: 13.5px !important; }
+.ywt-share p span { flex: 1; font-weight: 800; }
+.ywt-share p b { font: 800 15px -apple-system, "SF Pro Rounded", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.ywt-beads { display: flex; gap: 6px; margin: 10px 0 7px; }
+.ywt-beads i { flex: 1; height: 8px; border-radius: 5px; background: rgba(120, 110, 170, .16); box-shadow: inset 0 1px 2px rgba(60, 50, 110, .16); transition: background .4s, box-shadow .4s; }
+html.wk-night .ywt-beads i, html.wos-dark .ywt-beads i { background: rgba(255, 255, 255, .1); }
+.ywt-beads i.on { background: linear-gradient(90deg, #FFC27A, #F27D9C) !important; box-shadow: 0 0 10px rgba(245, 140, 120, .6), inset 0 1px 0 rgba(255, 255, 255, .7); animation: ywtBead .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes ywtBead { from { transform: scaleY(.3); } }
+.ywt-share small { display: block; font-size: 11.5px; line-height: 1.45; opacity: .72; }
+.ywt-fwd { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 46px; margin-top: 10px; border: 0; border-radius: 16px; font: inherit; font-size: 15px; font-weight: 800; letter-spacing: .12em; color: #fff; cursor: pointer;
+  background: linear-gradient(120deg, #F3A35C, #EA6F96 55%, #A07FEA); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 0 0 1px rgba(255, 255, 255, .25), 0 10px 22px -12px rgba(220, 100, 140, .85); transition: transform .15s; }
+.ywt-fwd svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.ywt-fwd:active { transform: scale(.97); }
+.ywt-fwd:disabled { filter: saturate(.6); }
+.ywt-share.ready .ywt-fwd { min-height: 40px; font-size: 13.5px; letter-spacing: .04em; color: inherit; background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .85); }
+html.wk-night .ywt-share.ready .ywt-fwd, html.wos-dark .ywt-share.ready .ywt-fwd { background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.ywt-coins:has(.ywt-share:not(.ready)) .ywt-b.p[data-t="claim"] { color: inherit; background: rgba(255, 255, 255, .5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .8); }
+html.wk-night .ywt-coins:has(.ywt-share:not(.ready)) .ywt-b.p[data-t="claim"] { background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.ywt-coins:has(.ywt-share.ready) .ywt-b.p[data-t="claim"], .ywt-coins:not(:has(.ywt-share)) .ywt-b.p[data-t="claim"] { background: linear-gradient(120deg, #F3A35C, #EA6F96 55%, #A07FEA); }
+.ywt-cmsg { margin-top: 8px !important; font-size: 12.5px !important; opacity: .8; }
+
+/* 繼續教學膠囊（上方）與第一次來的小提示（下方）：也是毛玻璃 */
+.ywt-pill, .ywt-hint { position: fixed; z-index: 2147481990; left: 50%; transform: translate(-50%, -12px); opacity: 0; transition: opacity .3s, transform .3s cubic-bezier(.22, 1, .36, 1);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; color: #1E2A3A; background: rgba(250, 252, 255, .72);
+  -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: 0 14px 34px -14px rgba(10, 20, 50, .45), inset 0 0 0 1px rgba(255, 255, 255, .7); }
+html.wk-night .ywt-pill, html.wk-night .ywt-hint { color: #EEF2FB; background: rgba(22, 28, 52, .72); box-shadow: 0 14px 34px -14px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.ywt-pill.on, .ywt-hint.on { opacity: 1; transform: translate(-50%, 0); }
+.ywt-pill { top: calc(env(safe-area-inset-top, 0px) + 10px); display: flex; align-items: center; border-radius: 26px; padding: 3px 3px 3px 6px; }
+.ywt-pill button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; min-height: 44px; }
+.ywt-pill [data-p="go"] { display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; font-size: 13px; white-space: nowrap; }
+.ywt-pill [data-p="go"] b { font-weight: 750; }
+.ywt-pill [data-p="go"] span { opacity: .65; }
+.ywt-px { width: 44px; display: grid; place-items: center; opacity: .55; border-radius: 50%; }
+.ywt-hint { bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); transform: translate(-50%, 12px); width: min(88vw, 380px); box-sizing: border-box; padding: 12px 14px 10px; border-radius: 20px; pointer-events: auto; }
+.ywt-hint p { margin: 0; font-size: 14px; line-height: 1.55; }
+.ywt-hint div { display: flex; justify-content: flex-end; gap: 4px; margin-top: 6px; }
+.ywt-hint button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: rgba(90, 110, 150, .12); color: inherit; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.ywt-toast { position: fixed; z-index: 2147482100; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 14px); transform: translateX(-50%); max-width: 86vw; padding: 10px 16px; border-radius: 16px; font: 600 13.5px/1.4 -apple-system, "PingFang TC", sans-serif;
+  color: #fff; background: rgba(20, 26, 48, .86); opacity: 0; pointer-events: none; transition: opacity .2s; }
+.ywt-toast.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .ywt-ring .ywt-g, .ywt-ring .ywt-g::after, .ywt-gi { animation: none !important; } .ywt-hole, .ywt-tip { transition: none; } }
+.ywt-coins li { align-items: center; }
