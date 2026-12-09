@@ -282,9 +282,10 @@
     redeemCode: function (code) { return api('/code', { body: { code: String(code || '') } }).then(function (r) { state.quotaAt = 0; return r; }); },   // 兌換碼 → 紅利（贈送虹幣）：{ ok, got（這次領到的）, note, coins, paid, bonus（領完的餘額） }
     redeem: function (sku) { return api('/redeem', { body: { sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
     orders: function () { return api('/orders'); },
+    content: function (sku) { return api('/content?sku=' + encodeURIComponent(sku)); },          // 付費劇本的內容（買了才給）：{ sku, version, pack }；沒買 → 錯誤的 status 是 403
     addProvider: addProvider,
     ownApi: function () { try { return localStorage.getItem('warmth.ownapi') === '1'; } catch (e) { return false; } },
-    // 最近一次問到的會員等級（free／lite／plus／premium／pro／infinity；沒問過是空字串）：引擎同步要用（主動訊息高頻率限會員）
+    // 最近一次問到的會員等級（free／lite／plus／twilight／premium／pro／infinity；沒問過是空字串）：引擎同步要用（主動訊息高頻率限會員）
     tierCached: function () { if (state.quota && state.quota.tier) return String(state.quota.tier); try { return localStorage.getItem('warmth.tier') || ''; } catch (e) { return ''; } },   // 星語（含）以上的會員才能自接 API；數字來自上一次問到的額度
     get usage() { return state.usage; },
     consent: { has: consented, ask: askConsent, reset: function () { try { localStorage.removeItem(CK); } catch (e) { /* 略過 */ } } },

@@ -91,7 +91,7 @@
   // 欄位上限（表單、存檔、匯入、角色設定共用；後端 index.app.js 的 BS 也照這些數字收）
   var TAG_MAX = 10, DEEP_LEN = 2000, BG_LEN = 3000, TL_LEN = 1000, WORLD_LEN = 3000, SECRET_MAX = 10, SECRET_LEN = 600;
   // 主動訊息：每天超過 4 次（高頻率）是會員功能。等級從官方後端問（YWOfficial.quota）；沒接官方後端、還沒登入或問不到就不擋
-  var FREE_PRO_MAX = 4, HIGH_CAP = 8, TIER_RANK = { free: 0, lite: 1, plus: 2, premium: 3, pro: 4, infinity: 5 };
+  var FREE_PRO_MAX = 4, HIGH_CAP = 8, TIER_RANK = { free: 0, lite: 1, plus: 2, twilight: 3, premium: 4, pro: 5, infinity: 6 };
   var SECS = [['basic', '基本資料', 'IDENTITY'], ['look', '外貌形象', 'APPEARANCE'], ['persona', '人格特質', 'PERSONALITY'], ['life', '人生背景', 'BACKGROUND'], ['speech', '說話風格', 'SPEECH'], ['voice', '語音設定', 'VOICE'], ['rel', '人際關係', 'RELATIONSHIPS'], ['habit', '生活習慣', 'LIFESTYLE'], ['emo', '情緒系統', 'EMOTION'], ['mem', '長期記憶', 'MEMORY'], ['auto', '自主行為', 'AUTONOMY'], ['social', '社交帳號', 'ANGEL.NET'], ['world', '世界觀', 'WORLD'], ['ooc', '防 OOC', 'CORE RULES']];
   var STEPS = [['認識角色', 'STEP 01 · MEET', '頭像、名字、性格，還有你們的關係'], ['角色表現', 'STEP 02 · EXPRESSION', 'TA 是怎樣的人、怎麼說話、什麼聲音'], ['網路身份', 'STEP 03 · SOCIAL', 'TA 在 ANGEL.NET 的帳號與朋友圈'], ['最終預覽', 'STEP 04 · PREVIEW', '看看 TA，確認之後就住進你的手機']];
   var ACC_TYPES = ['日常主帳', '私人小帳', '匿名帳', '創作帳', '攝影帳', '音樂帳', '遊戲帳', '寵物帳', '工作帳', '自訂'];

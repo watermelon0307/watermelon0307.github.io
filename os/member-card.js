@@ -8,7 +8,7 @@
   'use strict';
   if (window.WarmthCard) return;
   var TIERS = {
-    free: { zh: '初見', en: 'FREE' }, lite: { zh: '晨曦', en: 'LITE' }, plus: { zh: '微光', en: 'PLUS' },
+    free: { zh: '初見', en: 'FREE' }, lite: { zh: '晨曦', en: 'LITE' }, plus: { zh: '微光', en: 'PLUS' }, twilight: { zh: '暮光', en: 'TWILIGHT' },
     premium: { zh: '星語', en: 'PREMIUM' }, pro: { zh: '星環', en: 'PRO' }, infinity: { zh: '無垠', en: 'INFINITY' }
   };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -25,6 +25,15 @@
     } else if (tier === 'plus') {    // 微光：從右上灑下的光線與小星芒
       for (var j = 0; j < 16; j++) { var ang = Math.PI * (0.55 + j * 0.028); s += '<line x1="300" y1="-10" x2="' + (300 + Math.cos(ang) * 420).toFixed(1) + '" y2="' + (-10 + Math.sin(ang) * 420).toFixed(1) + '" stroke="rgba(255,255,255,' + (0.1 + r() * 0.22).toFixed(2) + ')" stroke-width="' + (0.5 + r() * 1.4).toFixed(1) + '"/>'; }
       [[58, 42, 6], [120, 128, 4], [212, 150, 5], [262, 96, 3.5], [30, 150, 3]].forEach(function (p) { s += '<path d="M' + p[0] + ' ' + (p[1] - p[2]) + 'L' + (p[0] + p[2] * .25) + ' ' + (p[1] - p[2] * .25) + 'L' + (p[0] + p[2]) + ' ' + p[1] + 'L' + (p[0] + p[2] * .25) + ' ' + (p[1] + p[2] * .25) + 'L' + p[0] + ' ' + (p[1] + p[2]) + 'L' + (p[0] - p[2] * .25) + ' ' + (p[1] + p[2] * .25) + 'L' + (p[0] - p[2]) + ' ' + p[1] + 'L' + (p[0] - p[2] * .25) + ' ' + (p[1] - p[2] * .25) + 'Z" fill="rgba(255,255,255,.85)"/>'; });
+    } else if (tier === 'twilight') { // 暮光：沉到海平線的夕陽、水面的倒影、晚霞的雲線、最早亮起的長庚星（夕陽放在右邊字和字之間的空檔，不擋等級名稱）
+      for (var t2 = 0; t2 < 14; t2++) s += '<circle cx="' + (120 + r() * 125).toFixed(1) + '" cy="' + (6 + r() * 60).toFixed(1) + '" r="' + (0.3 + r() * 0.7).toFixed(2) + '" fill="rgba(255,240,236,' + (0.22 + r() * 0.45).toFixed(2) + ')"/>';
+      s += '<path d="M196 22L197.4 32.6L208 34L197.4 35.4L196 46L194.6 35.4L184 34L194.6 32.6Z" fill="#FFF6EE" opacity=".92"/><circle cx="196" cy="34" r="5" fill="rgba(255,246,238,.16)"/>';
+      for (var c2 = 0; c2 < 4; c2++) s += '<path d="M' + (150 + c2 * 12) + ' ' + (84 + c2 * 9) + 'q38 -6 76 0t76 -2" fill="none" stroke="rgba(255,206,192,' + (0.3 - c2 * 0.05).toFixed(2) + ')" stroke-width=".7"/>';
+      s += '<defs><radialGradient id="mcdusk" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFEBD6" stop-opacity=".95"/><stop offset=".45" stop-color="#FFB892" stop-opacity=".6"/><stop offset="1" stop-color="#FF9E86" stop-opacity="0"/></radialGradient>' +
+        '<clipPath id="mcdsky"><rect x="0" y="0" width="300" height="141"/></clipPath></defs>';
+      s += '<circle cx="236" cy="141" r="44" fill="url(#mcdusk)" clip-path="url(#mcdsky)"/><circle cx="236" cy="141" r="12" fill="rgba(255,231,210,.92)" clip-path="url(#mcdsky)"/>';
+      s += '<line x1="-10" y1="141" x2="310" y2="141" stroke="rgba(255,236,222,.4)" stroke-width=".6"/>';
+      [[144.2, 15, 0.34], [146.6, 9, 0.22]].forEach(function (w2) { s += '<line x1="' + (236 - w2[1]) + '" y1="' + w2[0] + '" x2="' + (236 + w2[1]) + '" y2="' + w2[0] + '" stroke="rgba(255,226,200,' + w2[2] + ')" stroke-width="1" stroke-linecap="round"/>'; });
     } else if (tier === 'premium') { // 星語：星座連線、新月、星塵
       for (var k = 0; k < 70; k++) s += '<circle cx="' + (r() * 300).toFixed(1) + '" cy="' + (r() * 189).toFixed(1) + '" r="' + (0.3 + r() * 0.8).toFixed(2) + '" fill="rgba(220,230,255,' + (0.25 + r() * 0.5).toFixed(2) + ')"/>';
       var st = [[150, 40], [178, 58], [206, 50], [226, 76], [214, 104], [246, 118], [268, 98]];

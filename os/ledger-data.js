@@ -655,22 +655,51 @@
     S.goals.forEach(function (g) { syncGoal(g.id, true); });
     return Promise.all([putMany('tx', recs), putMany('accounts', newAcc), putMany('goals', S.goals), saveSettings()]).then(function () { emit('import'); return res; });
   }
+  // 匯入的備份可能是別人傳來的：畫面有不少地方把編號、類型、數字直接接進 HTML（data-id="…"、class、N°…），
+  // 所以先整理成程式自己會產生的樣子：編號只能是英數、類型只收認得的、數字轉成數字、照片只收整段 base64 的圖。其他欄位原樣保留
+  var IMP_ID = /^[A-Za-z0-9_.:-]{1,64}$/, IMP_PHOTO = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+\/=]+$/;
+  function impId(v) { return typeof v === 'string' && IMP_ID.test(v); }
+  function impRecs(arr, fix) {
+    return (Array.isArray(arr) ? arr : []).filter(function (r) { return r && typeof r === 'object' && impId(r.id); }).map(function (r) {
+      ['account', 'toAccount', 'goal', 'tx', 'photo'].forEach(function (k) { if (r[k] != null && !impId(r[k])) delete r[k]; });
+      ['name', 'note', 'item'].forEach(function (k) { if (r[k] != null) r[k] = String(r[k]); });
+      if (r.no != null) r.no = Math.max(0, Math.floor(+r.no) || 0);
+      if (r.created != null) r.created = +r.created || Date.now();
+      if (r.at != null) r.at = +r.at || Date.now();
+      fix(r); return r;
+    });
+  }
+  function impClean(o) {
+    return {
+      accounts: impRecs(o.accounts, function (r) { if (!ACCTBY[r.type]) r.type = 'cash'; r.initial = round2(r.initial); r.archived = !!r.archived; r.name = (r.name || '').slice(0, 20) || '帳戶'; if (r.note != null) r.note = r.note.slice(0, 80); }),
+      goals: impRecs(o.goals, function (r) { if (!FLBY[r.flower]) r.flower = 'lily'; r.target = Math.max(1, round2(r.target)); r.done = round2(r.done); r.collected = !!r.collected; r.name = (r.name || '').slice(0, 24) || '願望'; if (r.note != null) r.note = r.note.slice(0, 80); }),
+      specimens: impRecs(o.specimens, function (r) { if (!CATBY[r.cat]) r.cat = 'other'; r.price = Math.max(0, round2(r.price)); r.name = (r.name || '').slice(0, 40) || '收藏'; if (r.note != null) r.note = r.note.slice(0, 600); }),
+      tx: impRecs(o.tx, function (r) {
+        if (!TYPE_ZH[r.type]) r.type = 'expense';
+        if (r.type === 'expense' || r.type === 'income') { if (!CATBY[r.cat] || CATBY[r.cat].type !== r.type) r.cat = r.type === 'income' ? 'income' : 'other'; } else r.cat = '';
+        if (r.note != null) r.note = r.note.slice(0, 200); if (r.item != null) r.item = r.item.slice(0, 60);
+      }),
+      photos: (Array.isArray(o.photos) ? o.photos : []).filter(function (p) { return p && impId(p.id) && typeof p.data === 'string' && IMP_PHOTO.test(p.data); }),
+      budget: o.budget && typeof o.budget === 'object' ? (function (b) { var cats = {}; if (b.cats && typeof b.cats === 'object') Object.keys(b.cats).forEach(function (k) { var v = round2(b.cats[k]); if (CATBY[k] && CATBY[k].type === 'expense' && v > 0) cats[k] = v; }); return { total: Math.max(0, round2(b.total)), cats: cats }; })(o.budget) : null
+    };
+  }
   /** 匯入 JSON（歲序簿自己匯出的檔案）。mode：'merge' 只加入沒有的紀錄；'replace' 先清空再放入 */
   function importJSON(text, mode) {
     var o; try { o = JSON.parse(text); } catch (e) { return Promise.reject(new Error('這不是有效的 JSON 檔。')); }
     if (!o || o.app !== 'warmth-ledger' || !Array.isArray(o.tx) || !Array.isArray(o.accounts)) return Promise.reject(new Error('這個檔案不是歲序簿匯出的備份。'));
+    var C = impClean(o);
     var pre = mode === 'replace' ? wipe() : Promise.resolve();
     return pre.then(function () {
       var res = { added: 0, skipped: 0 };
       function merge(key, arr) { var have = {}; S[key].forEach(function (r) { have[r.id] = 1; }); var add = (arr || []).filter(function (r) { if (!okRec(r)) return false; if (have[r.id]) { res.skipped++; return false; } return true; }); S[key] = S[key].concat(add); res.added += add.length; return add; }
-      var a = merge('accounts', o.accounts), g = merge('goals', o.goals), s = merge('specimens', o.specimens);
-      var seq = +S.settings.seq || 0, t = merge('tx', o.tx).map(function (r) { r.amount = Math.abs(round2(r.amount)); r.at = +r.at || Date.now(); if (mode !== 'replace' || !r.no) r.no = ++seq; else seq = Math.max(seq, r.no); return r; });
+      var a = merge('accounts', C.accounts), g = merge('goals', C.goals), s = merge('specimens', C.specimens);
+      var seq = +S.settings.seq || 0, t = merge('tx', C.tx).map(function (r) { r.amount = Math.abs(round2(r.amount)); r.at = +r.at || Date.now(); if (mode !== 'replace' || !r.no) r.no = ++seq; else seq = Math.max(seq, r.no); return r; });
       S.settings.seq = seq; S.tx.sort(byAt);
       S.settings.specSeq = Math.max(+S.settings.specSeq || 0, S.specimens.reduce(function (m, x) { return Math.max(m, x.no || 0); }, 0));
-      if (mode === 'replace' && o.budget) S.budget = { total: +o.budget.total || 0, cats: o.budget.cats || {} };
-      else if (!S.budget.total && o.budget && o.budget.total) S.budget = { total: +o.budget.total || 0, cats: o.budget.cats || {} };
+      if (mode === 'replace' && C.budget) S.budget = C.budget;
+      else if (!S.budget.total && C.budget && C.budget.total) S.budget = C.budget;
       if (o.settings && CURBY[o.settings.currency] && mode === 'replace') S.settings.currency = o.settings.currency;
-      var ph = (o.photos || []).filter(function (p) { return p && p.id && typeof p.data === 'string' && /^data:image\//.test(p.data); });
+      var ph = C.photos;
       ph.forEach(function (p) { photoMem[p.id] = p.data; });
       return Promise.all([putMany('accounts', a), putMany('goals', g), putMany('specimens', s), putMany('tx', t), putMany('photos', ph), saveMeta('budget', S.budget), saveSettings()]).then(function () { emit('import'); return res; });
     });

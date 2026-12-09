@@ -19,7 +19,7 @@
   var REP = { malware: '偷資料、惡意程式', sexual: '色情或露骨', minor: '涉及未成年', hate: '仇恨或歧視', harass: '騷擾、霸凌', spam: '廣告、洗版', privacy: '洩露個人資料', copyright: '抄襲、侵權', other: '其他' };   // 跟 os/market.js 的 REPORTS 一樣
   // App 試跑的沙盒：沒有 allow-same-origin（碰不到後台的登入資料），CSP 不准連網、不准載外部東西
   var CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
-  function esc(s) { return H ? H.esc(s) : String(s); }
+  function esc(s) { return H ? H.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function UI() { return window.WarmthOpsUI; }
   function say(e) { if (H.oops) H.oops(e); else H.toast(e.message); }
   function okImg(a) { return /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(String(a || '')) ? a : ''; }
@@ -74,7 +74,7 @@
     h += '<div class="op-meta"><span>作者：' + esc(x.author_name || '玩家') + '</span><span>帳號：' + esc(x.email || '（找不到）') + '</span><span>' + kb(x.size) + '</span><span>↓' + (x.downloads || 0) + '・♥' + (x.likes || 0) + '</span><span>檢舉 ' + (x.reports || 0) + '</span></div>';
     if (x.status !== 'approved' && x.review_note) h += '<div class="op-reply">' + esc((BY[x.hidden_by] ? BY[x.hidden_by] + '：' : '') + x.review_note) + '</div>';
     if (rp.length) h += '<div class="ol-reports"><b>待處理的檢舉（' + rp.length + '）</b>' + rp.map(function (r) { return '<div><span class="op-tag bug">' + esc(REP[r.kind] || r.kind) + '</span> ' + esc(r.reason || '（沒有補充）') + ' <small>' + esc(H.when(r.at)) + '</small></div>'; }).join('') + '</div>';
-    h += '<div class="op-body" style="white-space:pre-wrap">' + esc(x.descr || '（作者沒有寫說明）') + (x.tags && x.tags.length ? '\n' + x.tags.map(function (t) { return '#' + t; }).join(' ') : '') + '</div>';
+    h += '<div class="op-body" style="white-space:pre-wrap">' + esc(x.descr || '（作者沒有寫說明）') + (x.tags && x.tags.length ? '\n' + x.tags.map(function (t) { return esc('#' + t); }).join(' ') : '') + '</div>';
     h += '<div id="mkc' + esc(id) + '">' + (S.full[id] ? content(id) : '<button type="button" class="op-btn" data-o="mk-see" data-id="' + esc(id) + '">' + (x.kind === 'app' ? '看原始碼、試跑' : '看完整內容') + '</button>') + '</div>';
     var acts = [];
     if (x.status !== 'approved' || rp.length) acts.push('<button type="button" class="op-btn ok" data-o="mk-ok" data-id="' + esc(id) + '">' + (rp.length ? '沒問題，駁回檢舉並上架' : '沒問題，上架') + '</button>');

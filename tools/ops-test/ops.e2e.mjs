@@ -13,7 +13,7 @@
          畫面不會比螢幕寬、能按的東西至少 44px 高、鍵盤可以操作、畫面上沒有程式用語、金鑰不會出現在畫面上。
    需要 Playwright（Chromium）：本機沒有的話 npm i --no-save playwright && npx playwright install chromium。 */
 import { createServer } from 'node:http';
-import { createReadStream, mkdirSync, statSync } from 'node:fs';
+import { createReadStream, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -108,10 +108,11 @@ function visits(u, zero) {
     platforms: zero ? [] : [{ k: 'web', n: 201 }, { k: 'pwa', n: 64 }, { k: 'android', n: 38 }, { k: 'ios', n: 8 }], refs: zero ? [] : [{ k: 'threads.net', n: 41 }, { k: 'google.com', n: 12 }],
     pages: zero ? [] : [{ k: 'app', n: 812 }, { k: 'Main', n: 640 }, { k: 'Messages', n: 233 }, { k: 'NeonCity', n: 120 }, { k: 'Library', n: 77 }, { k: 'intro', n: 60 }] };
 }
-const TIERS = [['free', '初見', 'FREE', 50, 0, 0, 0, 0], ['lite', '晨曦', 'LITE', 100, 3.9, 20, 58, 218], ['plus', '微光', 'PLUS', 250, 8.9, 48, 138, 518], ['premium', '星語', 'PREMIUM', 500, 15.9, 98, 278, 1058], ['pro', '星環', 'PRO', 1000, 25.9, 168, 478, 1818], ['infinity', '無垠', 'INFINITY', 2000, 39.9, 298, 848, 3218]];
+// 2026-12-09 的 6 級付費會員（加暮光）與價格，跟 supabase/functions/llm/quota.ts 一樣
+const TIERS = [['free', '初見', 'FREE', 50, 0, 0, 0, 0], ['lite', '晨曦', 'LITE', 100, 3.9, 28, 78, 308], ['plus', '微光', 'PLUS', 250, 6.9, 48, 138, 528], ['twilight', '暮光', 'TWILIGHT', 350, 8.9, 68, 198, 738], ['premium', '星語', 'PREMIUM', 500, 12.9, 98, 288, 1068], ['pro', '星環', 'PRO', 1000, 21.9, 168, 488, 1828], ['infinity', '無垠', 'INFINITY', 2000, 38.9, 298, 868, 3248]];
 const PLANS = {
   rate: 500,
-  plans: TIERS.map(([id, name, en, chat, day, month, quarter, year], i) => ({ id, name, en, rank: i, day, month, quarter, year, coins: 0, limits: { chat, adv: [0, 2, 5, 15, 30, 60][i], multi: 3, memory: 2, proactive: [1, 1, 3, 5, 10, 20][i], social: 3, other: Math.max(40, chat * 2), voice: 0, image: 0, ownApi: i >= 4, noAds: i >= 1 } })),
+  plans: TIERS.map(([id, name, en, chat, day, month, quarter, year], i) => ({ id, name, en, rank: i, day, month, quarter, year, coins: 0, limits: { chat, adv: [0, 2, 5, 10, 15, 30, 60][i], multi: 3, memory: 2, proactive: [1, 1, 3, 4, 5, 10, 20][i], social: 3, other: Math.max(40, chat * 2), voice: 0, image: 0, ownApi: i >= 4, noAds: i >= 1 } })),
   packs: [[6, 0, false], [30, 0, true], [68, 5, true], [98, 6, true]].map(([cny, pct, first]) => ({ sku: 'c' + cny, cny, coins: cny * 500, pct, bonus: Math.round(cny * 500 * pct / 100), first })),
   lenCost: [[300, 1], [600, 2], [1000, 3]], coinPerReply: { minimal: 30, short: 50 },
   lens: [{ id: 'minimal', name: '極簡模式', min: 1, max: 50, rc: 30 }, { id: 'short', name: '簡短模式', min: 51, max: 150, rc: 50 }],
@@ -122,9 +123,27 @@ const PLANS = {
 };
 // ANGEL TALK 論壇：一篇被檢舉的角色發文
 const FORUM = [{ type: 'post', id: 7, post_id: 7, title: '排練到很晚', body: '團練結束已經快十二點。', thumb: null, has_image: false, board: 'daily', kind: 'character', char_name: '江逾白', author_name: '星野', anon: false, author_tag: 'abc', email: 'a@example.com', status: 'visible', hidden_by: '', hide_reason: '', reports: 1, likes: 3, comments: 1, created_at: iso(NOW - 3600000), updated_at: iso(NOW - 3600000), open_reports: [{ id: 1, kind: 'spam', reason: '一直貼', at: iso(NOW - 600000) }] }];
+// 使用者列表與詳情（GET /admin/users、/admin/user）：跟後端 usersAdmin 回的格式一樣；信箱已經遮掉一部分
+const ULA = { id: 'a1b2c3d4-1111-4222-8333-444455556666', email: 'ho****@example.com', phone: '', name: '星野', providers: ['email'], created: iso(NOW - 40 * DAY), lastSignIn: iso(NOW - DAY), confirmed: true, banned: null, tier: 'twilight', until: iso(NOW + 20 * DAY), expired: false, pass: null, passUntil: null, tierName: '暮光', coins: 6500, today: { chat: 12, adv: 1 }, chatLimit: 350 };
+const ULB = { id: 'b2c3d4e5-2222-4333-8444-555566667777', email: 'mi*@example.com', phone: '', name: '', providers: ['google'], created: iso(NOW - 3 * DAY), lastSignIn: iso(NOW - 2 * 36e5), confirmed: true, banned: null, tier: 'free', until: null, expired: false, pass: null, passUntil: null, tierName: '初見', coins: 1800, today: {}, chatLimit: 50 };
+const ULD = {
+  user: ULA,
+  plan: { id: 'twilight', name: '暮光', via: 'tier', bucket: 'd:' + dayKey(NOW), reset: iso(NOW + DAY / 2), tierUntil: ULA.until, passUntil: null, base: 'twilight', limits: { chat: 350, adv: 10, multi: 15, memory: 7, proactive: 4, social: 15, other: 700, voice: 2, image: 0 }, monthChat: 10500 },
+  usage: { today: { chat: 12, adv: 1 }, month: 210 },
+  wallet: { coins: 6500, bonus: 500, paid: 6000, daily: 0, dailyDay: null }, qpack: 0, caps: null,
+  coinTx: [{ amount: 500, balance: 6500, kind: 'grant', ref: 'grant:x', note: '官方贈送：補償', created_at: iso(NOW - 2 * DAY) }], qpackTx: [], charges: [],
+  orders: [{ code: 'WM-7Q2K', kind: 'member', sku: 'twilight-m', title: '暮光 月卡', amount_cny: 68, status: 'paid', method: 'alipay', created_at: iso(NOW - 10 * DAY), paid_at: iso(NOW - 10 * DAY) }],
+  entitlements: [{ sku: 'script-whiterabbit', source: 'order', created_at: iso(NOW - 9 * DAY) }], saves: [], fails: [],
+};
+// 官方角色的數量（tools/ops-data/officials.mjs 從 App 產生）
+const OFFICIALS = JSON.parse(readFileSync(new URL('../../ops/data/officials.json', import.meta.url), 'utf8')).list.length;
 const DATA = {
   '': () => ({ ok: true, ready: true, adv: false, v: 6 }),
   '/plans': () => PLANS,
+  '/admin/llm': () => ({ conf: { basic: 'warmth-basic', adv: null, fallback: [], src: { basic: 'ops', adv: 'secret', fallback: 'secret' } }, base: 'https://up.example.com/v1', baseSrc: 'secret', key: true, timeoutMs: 60000, stats: { ok: 41, fail: 1, ms: 41 * 820, lastOk: NOW - 60e3, lastFail: NOW - 3 * 36e5, lastCode: 'upstream_rate', since: NOW - DAY, recent: [], fallbackOk: 0, avgMs: 820, rate: 97.6 }, bad: [], log: { lastOk: NOW - 60e3, lastFail: NOW - 3 * 36e5, list: [{ t: NOW - 3 * 36e5, model: 'warmth-basic', status: 429, code: 'upstream_rate', ms: 300, said: 'rate limited', adv: false }] }, v: 9 }),
+  '/admin/llm/charges': () => ({ charges: [{ user: 'a1b2c3d4', cat: 'chat', cost: 1, src: 'day', at: iso(NOW - 6e4) }], coins: [], packBack: [] }),
+  '/admin/users': (u) => { const tier = u.searchParams.get('tier') || '', q = u.searchParams.get('q') || ''; const l = q ? [ULA, ULB].filter((x) => x.id === q || /星野/.test(q)) : tier ? [ULA, ULB].filter((x) => x.tier === tier) : [ULA, ULB]; return { list: l, total: q || tier ? null : 2, page: 1, per: 30, mode: q ? 'id' : tier ? 'tier' : 'list' }; },
+  '/admin/user': (u) => (u.searchParams.get('id') === ULA.id ? ULD : { ...ULD, user: ULB }),
   '/admin/ping': () => ({ ok: true, v: 6, pay: { alipay: false, wechat: false, stripe: false, tipAlipay: true, tipWechat: true } }),
   '/admin/stats': () => ({ users: 214, members: { lite: 6, plus: 3, premium: 1 }, passes: 2, revenue_today: 68, revenue_30d: 1240, review: 2, pending: 1, feedback_new: 3, coins: 182400 }),
   '/admin/visits': (u) => visits(u, false),
@@ -167,7 +186,7 @@ async function open(o) {
   if (o.nobase) await p.addInitScript(() => { Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); });
   if (o.clock) await p.clock.install();
   await p.route((u) => u.hostname !== '127.0.0.1', async (route) => {
-    const req = route.request(), u = new URL(req.url()), path = u.pathname.replace(/^.*\/llm/, '');
+    const req = route.request(), u = new URL(req.url()), path = u.pathname.replace(/^.*?\/llm(?=\/|$)/, '');
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' } });
     calls.push(req.method() + ' ' + path); reqs.push({ method: req.method(), path, search: u.search, headers: req.headers(), body: req.postData() || '' });
     const m = state.mode;
@@ -184,7 +203,7 @@ async function open(o) {
     if (path === '/admin/chat' && state.audit !== false && !req.headers()['x-admin-name'] && !['500', '404'].includes(m)) return J(route, 400, { error: '要先填你的名字：每次查看對話都會記下是誰', code: 'CHAT_WHO' });
     if (m === 'lib-missing' && path.startsWith('/admin/lib')) return J(route, 503, { error: '社群角色庫還沒開通：要先套用 20261215_warmth_community_library.sql（後端部署 → apply）', code: 'not_ready' });
     if (req.method() === 'POST') {
-      if (path === '/admin/grant') return J(route, 404, { error: '找不到這個帳號' });
+      if (path === '/admin/grant') return state.grant ? J(route, 200, state.grant) : J(route, 404, { error: '找不到這個帳號' });
       if (path === '/admin/notices') return J(route, 200, { ok: true, list: JSON.parse(req.postData() || '{}').list || [] });
       if (path === '/admin/market/rates') return J(route, 404, { error: '沒有這個管理功能' });
       if (path === '/admin/codes') { const b = JSON.parse(req.postData() || '{}'); return b.custom === 'WARMTH2027' ? J(route, 409, { error: '這個碼已經有了，換一個', code: 'CODE_TAKEN' }) : J(route, 200, { ok: true, batch_id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', made: b.custom ? 1 : b.count }); }
@@ -238,7 +257,7 @@ const tab = async (o, t) => { await navTo(o, t); await settle(o.p); };
 const curName = (o) => o.p.locator('#opnav [aria-current="page"] span').textContent();
 // 全部的頁面（跟 ops/ops-pages.js 的 GROUPS 一樣的順序）
 const ALL = ['home', 'visits', 'chat', 'report', 'tools', 'ulist', 'people', 'perm', 'ban', 'models', 'channels', 'prompts', 'billing', 'officials', 'ugc', 'lib', 'scr', 'voices', 'memory', 'sched', 'proactive', 'queue', 'coins', 'plans', 'money', 'refund', 'creator', 'forum', 'market', 'angel', 'posts', 'comments', 'reports', 'trends', 'wos', 'games', 'neon', 'store', 'themes', 'outfits', 'furniture', 'sfx', 'brushes', 'eventart', 'codes', 'welcome', 'checkin', 'events', 'gift', 'notice', 'tickets', 'feedback', 'ideas', 'mcp', 'skills', 'webhook', 'sandbox', 'versions', 'admins', 'audit', 'backup', 'privacy'];
-const PLANNED = ['ulist', 'ban', 'prompts', 'memory', 'sched', 'proactive', 'queue', 'angel', 'posts', 'comments', 'trends', 'wos', 'games', 'neon', 'store', 'outfits', 'sfx', 'eventart', 'checkin', 'events', 'tickets', 'ideas', 'skills', 'sandbox', 'backup'];
+const PLANNED = ['ban', 'prompts', 'memory', 'sched', 'proactive', 'queue', 'angel', 'posts', 'comments', 'trends', 'wos', 'games', 'neon', 'store', 'outfits', 'sfx', 'eventart', 'checkin', 'events', 'tickets', 'ideas', 'skills', 'sandbox', 'backup'];
 
 /* ====================== 每個寬度各跑一次 ====================== */
 async function suite(w) {
@@ -375,7 +394,7 @@ async function suite(w) {
   ok((await o.p.locator('#opnav [data-o="tab"]').count()) === ALL.length, '每一頁都在左邊欄', await o.p.locator('#opnav [data-o="tab"]').count());
   ok(await o.p.locator('#opnav [data-t="money"] i').textContent() === '2' && await o.p.locator('#opnav [data-t="feedback"] i').textContent() === '3' && await o.p.locator('#opnav [data-t="lib"] i').textContent() === '3', '頁面上有待處理的數量');
   ok(await o.p.locator('#opnav .op-gh[data-g="fin"] i').textContent() === '2' && await o.p.locator('#opnav .op-gh[data-g="fin"] i').isVisible(), '收起來的中心也看得到待處理的數量');
-  ok(await o.p.locator('#opnav [data-t="ulist"] small').textContent() === '規劃中', '還沒接上後端的頁面在左邊欄標「規劃中」');
+  ok(await o.p.locator('#opnav [data-t="ban"] small').textContent() === '規劃中' && !(await o.p.locator('#opnav [data-t="ulist"] small').count()), '還沒接上後端的頁面在左邊欄標「規劃中」，接上了的（使用者列表）不標');
   await layout(o, '有資料（左邊欄）');
   if (w < 1024) { await shot(o, '29b-抽屜'); await o.p.keyboard.press('Escape'); ok(!(await o.p.locator('#opnav').isVisible()) && await o.p.evaluate(() => document.activeElement && document.activeElement.id === 'opmenu'), '按 Esc 關掉抽屜，焦點回到「選單」'); }
   // v2 數據總覽
@@ -421,6 +440,7 @@ async function suite(w) {
   await tab(o, 'people'); t = await text(o.p); has(t, '晨曦 6 位、微光 3 位、星語 1 位', '會員各等級'); has(t, '虹幣＝站內的點數', '看不懂的詞有解釋'); await layout(o, '有資料（帳號與會員）'); await shot(o, '38-有資料-帳號與會員');
   await o.p.fill('#gmail', 'nobody@example.com'); await o.p.click('[data-o="grant"]'); await o.p.waitForFunction(() => document.getElementById('optoast').classList.contains('on')); has(await o.p.locator('#optoast').innerText(), '找不到這個帳號', '送禮：後端拒絕的原因照實顯示');
   ok(await o.p.inputValue('#gmail') === 'nobody@example.com', '數字更新時不會清掉填到一半的表單');
+  const pgb = JSON.parse(o.reqs.filter((r) => r.method === 'POST' && r.path === '/admin/grant').at(-1).body); ok(typeof pgb.ref === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(pgb.ref), '送禮：帶操作編號（同一次操作重送，後端只會送一次）', pgb);
   await tab(o, 'feedback'); t = await text(o.p); has(t, '聊天送出後一直轉圈', '回報'); has(t, '新的（還沒看）', '回報的分類是白話'); await layout(o, '有資料（使用者回報）'); await shot(o, '39-有資料-使用者回報');
   await tab(o, 'lib'); await o.p.click('#libtabs [data-k="pending"]'); await settle(o.p); t = await text(o.p); has(t, '沈硯', '角色審核'); has(t, '像未成年', '角色審核的標記'); await layout(o, '有資料（角色審核）'); await shot(o, '40-有資料-角色審核');
   // 聊天監控
@@ -466,6 +486,37 @@ async function suite(w) {
   ok(gb.target === 'filter' && gb.tier === 'plus' && gb.days === 30 && gb.filter.tier === 'paid' && gb.filter.active_days === 14 && gb.message === '感謝支持' && gb.valid_days === 7, '送出的內容正確', gb);
   await o.p.waitForSelector('[data-o="gift-revoke"]');
   await o.p.click('[data-o="gift-revoke"]'); await o.p.waitForFunction(() => /收回了/.test(document.getElementById('optoast').innerText)); ok(o.calls.includes('POST /admin/gifts/revoke'), '可以收回還有效的禮物');
+  // ===== 使用者列表與詳情（已經接上後端）=====
+  await tab(o, 'ulist'); await o.p.waitForSelector('#pgul table'); t = await text(o.p);
+  ok(!t.includes('這裡還沒接上後端'), '使用者列表：接上後端了，不是規劃中');
+  has(t, '星野', '使用者列表：列出帳號'); has(t, 'ho****@example.com', '使用者列表：信箱只顯示一部分'); has(t, '暮光', '使用者列表：顯示等級（暮光）'); has(t, '12 / 350', '使用者列表：今天對話／每天上限'); has(t, '6,500', '使用者列表：虹幣');
+  const ulChips = await o.p.locator('[data-o="pg-ul-tier"]').allInnerTexts();
+  ok(ulChips.length === 7 && ulChips[0] === '全部' && ulChips[3] === '暮光', '使用者列表：等級篩選是「全部」＋6 級付費會員（含暮光）', ulChips);
+  await layout(o, '有資料（使用者列表）'); await shot(o, '50-使用者列表');
+  await o.p.click('[data-o="pg-ul-tier"][data-k="twilight"]'); await o.p.waitForFunction(() => document.querySelector('#pgul table') && !/初見/.test(document.getElementById('pgul').innerText));
+  ok(o.reqs.some((r) => r.path === '/admin/users' && /tier=twilight/.test(r.search)), '使用者列表：選「暮光」＝只列暮光會員');
+  await o.p.click('[data-o="pg-ul-open"][data-k="' + ULA.id + '"]'); await o.p.waitForSelector('[data-o="pg-ul-gift"]'); t = await text(o.p);
+  ok(o.reqs.some((r) => r.path === '/admin/user' && r.search.includes(ULA.id)), '使用者詳情：去後端讀這個人');
+  has(t, '暮光，到 ', '詳情：現在的等級與到期日'); has(t, '210 / 10,500 次', '詳情：本月基礎聊天'); has(t, '官方贈送：補償', '詳情：虹幣進出'); has(t, 'WM-7Q2K', '詳情：訂單'); has(t, 'script-whiterabbit', '詳情：擁有的素材');
+  await layout(o, '有資料（使用者詳情）'); await shot(o, '50b-使用者詳情');
+  // 送虹幣：第一次失敗、再按一次＝同一個操作編號（後端只會送一次）；改了數量才換新的；送成功之後下一次也是新的
+  const ulGrants = () => o.reqs.filter((r) => r.method === 'POST' && r.path === '/admin/grant').map((r) => JSON.parse(r.body)).filter((b) => b.user === ULA.id);
+  const ulWait = async (n) => { for (let i = 0; i < 60 && ulGrants().length < n; i++) await sleep(100); };
+  await o.p.fill('#ulgc', '300'); await o.p.fill('#ulgn', '測試補償');
+  await o.p.click('[data-o="pg-ul-gift"]'); await o.p.waitForFunction(() => /找不到這個帳號/.test(document.getElementById('optoast').innerText));
+  ok(await o.p.locator('[data-o="pg-ul-gift"]').isEnabled(), '送失敗：原因照實顯示，按鈕可以再按');
+  await o.p.click('[data-o="pg-ul-gift"]'); await ulWait(2);
+  let ulg = ulGrants();
+  ok(ulg.length === 2 && ulg[0].coins === 300 && ulg[0].note === '測試補償' && /^[A-Za-z0-9_-]{8,64}$/.test(ulg[0].ref || '') && ulg[0].ref === ulg[1].ref, '重送同一次操作：操作編號一樣', ulg);
+  o.state.grant = { ok: true }; await o.p.fill('#ulgc', '400');
+  await o.p.click('[data-o="pg-ul-gift"]'); await o.p.waitForFunction(() => /送出了/.test(document.getElementById('optoast').innerText));
+  ulg = ulGrants(); ok(ulg.length === 3 && ulg[2].coins === 400 && ulg[2].ref !== ulg[1].ref, '改了數量：換新的操作編號', ulg);
+  await o.p.waitForSelector('[data-o="pg-ul-gift"]:not([disabled])'); o.state.grant = { ok: true, dup: true };
+  await o.p.click('[data-o="pg-ul-gift"]'); await o.p.waitForFunction(() => /沒有重複送/.test(document.getElementById('optoast').innerText));
+  ulg = ulGrants(); ok(ulg.length === 4 && ulg[3].ref !== ulg[2].ref, '送成功之後，下一次是新的操作；後端說已經送過就照實講', ulg);
+  o.state.grant = null;
+  await o.p.click('[data-o="pg-ul-gk"][data-k="member"]'); ok((await o.p.locator('#ulgt option').allInnerTexts()).includes('暮光'), '送會員：可以選暮光');
+  await o.p.click('[data-o="pg-ul-back"]'); await o.p.waitForSelector('#pgul table'); ok(await o.p.locator('#pgulf').isVisible(), '回列表：搜尋欄回來了');
   // 兌換碼
   await tab(o, 'codes'); t = await text(o.p);
   has(t, '不能換成現金', '兌換碼：講清楚紅利不能換現金'); has(t, '12 月內測感謝', '兌換碼：列出批次'); has(t, '已用 7 次', '兌換碼：已用次數'); has(t, '已過期', '兌換碼：過期的批次標出來'); has(t, 'WARMTH2027', '兌換碼：自訂碼直接顯示');
@@ -491,12 +542,12 @@ async function suite(w) {
   await layout(o, '有資料（虹幣）'); await shot(o, '60-虹幣');
   await tab(o, 'plans'); t = await text(o.p);
   has(t, 'PREMIUM 星語', '會員方案：後端的等級'); has(t, '¥98', '會員方案：後端的月費'); has(t, '500 次', '會員方案：後端的每天次數'); ok(!/營運規劃|150 次／天 · ¥68/.test(t), '會員方案：只列正式價格');
-  ok((await o.p.locator('#pgplans tbody tr').nth(3).innerText()).includes('1 位'), '會員方案：有效會員人數是真的資料');
+  ok((await o.p.locator('#pgplans tbody tr').nth(4).innerText()).includes('1 位'), '會員方案：有效會員人數是真的資料（第 5 列是星語）');
   await o.p.fill('[data-pd="lite:chat"]', '50'); await o.p.click('[data-o="pg-draftcopy"]'); ok(await o.p.evaluate(() => JSON.parse(localStorage.getItem('warmth.ops.plandraft')).lite.chat === 50), '會員方案：草稿只存在這台裝置');
   await layout(o, '有資料（會員方案）'); await shot(o, '61-會員方案');
   await tab(o, 'perm'); t = await text(o.p); has(t, '基礎聊天（次／天）', '會員權限：額度表'); has(t, '2,000', '會員權限：無垠每天 2,000 次'); await layout(o, '有資料（會員權限）');
   await tab(o, 'officials'); await o.p.waitForSelector('.op-char');
-  ok(await o.p.locator('.op-char').count() === 33, '官方角色：33 位', await o.p.locator('.op-char').count());
+  ok(await o.p.locator('.op-char').count() === OFFICIALS, '官方角色：' + OFFICIALS + ' 位（跟 App 產生的清單一樣）', await o.p.locator('.op-char').count());
   t = await text(o.p); has(t, '沈硯', '官方角色：名字'); has(t, '嘴上說隨你', '官方角色：一句話'); has(t, 'ElevenLabs · NDSwuySs7EP2fmK0xU9A', '官方角色：聲音'); has(t, '改官方角色要改程式', '官方角色：唯讀的說明');
   await o.p.click('[data-o="pg-ocat"][data-k="ancient"]'); ok(await o.p.locator('.op-char').count() === 7, '官方角色：篩出古風 7 位');
   ok(await o.p.waitForFunction(() => { const i = document.querySelector('.op-char img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 5000 }).then(() => true, () => false), '官方角色：頭像載得出來');
@@ -506,7 +557,7 @@ async function suite(w) {
   ok(langs.length > 0 && langs.every((x) => x === '韓語'), '聲音庫：篩出韓語', langs.slice(0, 3));
   await o.p.click('[data-o="pg-vf"][data-k="zh-HK"]'); langs = await o.p.locator('#pgvo tbody tr td:nth-child(2)').allInnerTexts(); ok(langs.length > 0 && langs.every((x) => x === '粵語'), '聲音庫：篩出粵語');
   await layout(o, '有資料（聲音庫）'); await shot(o, '63-聲音庫');
-  await tab(o, 'models'); t = await text(o.p); has(t, '設定好了', '模型管理：讀後端的狀態'); has(t, '沒有設定，商城不提供進階聊天', '模型管理：進階模型'); ok(!/sk-|deepseek/i.test(t), '模型管理：不顯示金鑰或模型名稱');
+  await tab(o, 'models'); t = await text(o.p); await o.p.waitForSelector('#pgmod .op-checks'); t = await text(o.p); has(t, '正常', '模型管理：讀後端的狀態'); has(t, '金鑰有設定（不顯示）', '模型管理：金鑰只說有沒有設定'); has(t, 'warmth-basic', '模型管理：現在用的模型'); has(t, '請求太多（429）', '模型管理：失敗紀錄'); has(t, '沒有設定，商城不提供進階聊天', '模型管理：進階模型'); ok(!/sk-/i.test(t), '模型管理：不顯示金鑰');
   await layout(o, '有資料（模型管理）'); await shot(o, '64-模型管理');
   await tab(o, 'channels'); t = await text(o.p); has(t, '支付寶收款碼', 'API 渠道：收款管道'); has(t, '未檢查', 'API 渠道：語音寫未檢查');
   await tab(o, 'billing'); has(await text(o.p), '回覆長度 → 扣幾次額度', 'Token 計費：扣點規則');
@@ -523,7 +574,7 @@ async function suite(w) {
     await tab(o, k); t = await text(o.p);
     ok(t.includes('這裡還沒接上後端') && t.includes('需要：') && await o.p.locator('#optab .op-plan').count() > 0, '規劃中・' + k + '：寫清楚還沒接上、需要什麼');
   }
-  await shot(o, '67-規劃中-使用者列表');
+  await shot(o, '67-規劃中-資料備份');
   // 每一頁都開得起來、版面正常
   for (const k of ALL) { await tab(o, k); await layout(o, '每一頁・' + k); }
   await tab(o, 'memory'); await shot(o, '68-規劃中-記憶系統');
@@ -533,10 +584,14 @@ async function suite(w) {
   has(t, '聊天查看存取紀錄', '操作日誌：開關'); has(t, '正式上線或送商店審核前要打開', '操作日誌：提醒'); has(t, '打開 U-1A2B3C4D 和 沈硯 的對話', '操作日誌：存取紀錄的清單');
   ok(await o.p.getAttribute('[data-o="pg-audit"]', 'aria-checked') === 'true', '操作日誌：現在開著');
   await layout(o, '有資料（操作日誌）'); await shot(o, '69-操作日誌-開著');
+  // 存取紀錄開著＋App 的告知開著（2026-12-09 起）：隱私合規頁全部打勾、不用警告框
+  await tab(o, 'privacy'); t = await text(o.p); has(t, '✓ 上線前的隱私設定都打開了', '隱私合規：存取紀錄和告知都開著就打勾'); has(t, '✓ 存取紀錄開著', '隱私合規：存取紀錄開著');
+  ok(!(await o.p.locator('#optab .op-warnbox').count()), '隱私合規：都開了就不用警告框');
+  await tab(o, 'audit'); await o.p.waitForSelector('[data-o="pg-audit"]');
   await o.p.click('[data-o="pg-audit"]'); await o.p.waitForFunction(() => document.querySelector('[data-o="pg-audit"]') && document.querySelector('[data-o="pg-audit"]').getAttribute('aria-checked') === 'false', null, { timeout: 5000 }).catch(() => {});
   const ab = o.reqs.filter((r) => r.method === 'POST' && r.path === '/admin/chat/audit').at(-1); ok(ab && JSON.parse(ab.body).on === false, '關掉：送 POST /admin/chat/audit { on: false }', { body: ab && ab.body, last: o.reqs.slice(-4).map((r) => r.method + ' ' + r.path), errs: o.errs });
   has(await text(o.p), '關著（內測）', '操作日誌：現在關著'); await shot(o, '70-操作日誌-關著');
-  await tab(o, 'privacy'); t = await text(o.p); has(t, '內測：關閉存取紀錄', '隱私合規：照實寫現在的模式'); has(t, '正式上線或送商店審核前', '隱私合規：提醒'); has(t, '關著（網站設定 chatMonitorNotice＝false）', '隱私合規：App 的告知開關'); await layout(o, '有資料（隱私合規）'); await shot(o, '71-隱私合規');
+  await tab(o, 'privacy'); t = await text(o.p); has(t, '內測：關閉存取紀錄', '隱私合規：照實寫現在的模式'); has(t, '正式上線或送商店審核前', '隱私合規：提醒'); has(t, '說明現在打開', '隱私合規：App 的告知開關（2026-12-09 起打開）'); has(t, '✓ App 裡的告知開著', '隱私合規：告知打開了就打勾'); ok(!t.includes('✓ 存取紀錄開著') && t.includes('打開存取紀錄'), '隱私合規：存取紀錄關著時照實寫要打開'); ok(!t.includes('上線前的隱私設定都打開了'), '隱私合規：還有沒開的就留著警告框'); await layout(o, '有資料（隱私合規）'); await shot(o, '71-隱私合規');
   await o.p.evaluate(() => sessionStorage.removeItem('warmth.ops.name'));
   await tab(o, 'chat'); t = await text(o.p); has(t, '內測中：查看不留紀錄', '聊天監控：關著時寫內測中'); ok(!t.includes('先填你的名字'), '聊天監控：關著時不用填名字');
   await o.p.click('[data-o="mon-f"][data-k="all"]'); await settle(o.p); await o.p.click('[data-o="mon-open"][data-id="7"]'); await settle(o.p); t = await text(o.p);
@@ -549,7 +604,7 @@ async function suite(w) {
   await o.p.goto(BASE + '/ops/#voices'); await o.p.waitForSelector('#opnav', { state: 'attached' }); await settle(o.p); ok(await curName(o) === '聲音庫', '網址 #voices 直接打開聲音庫');
   await o.p.evaluate(() => { location.hash = '#gift'; }); await settle(o.p); ok(await curName(o) === '贈送', '換網址的 #頁面也會切過去');
   await tab(o, 'notice'); t = await text(o.p); has(t, '12/10 凌晨維護', '公告'); has(t, '使用者看得到', '公告寫了現在看不看得到'); await layout(o, '有資料（公告）'); await shot(o, '41-有資料-公告');
-  await tab(o, 'tools'); t = await text(o.p); has(t, '會員方案划不划算', '試算工具'); has(t, '不是站上真實的數字', '試算標明不是真實數字'); await layout(o, '有資料（試算・會員）'); await shot(o, '42-有資料-試算-會員方案');
+  await tab(o, 'tools'); t = await text(o.p); has(t, '會員方案划不划算', '試算工具'); has(t, '最高等級「無垠」如果每天都用到上限，想留 60% 的賺頭，每次對話的成本要低於 ¥0.00199', '試算：最高等級用無垠算（¥298、每天 2,000 次）'); has(t, '不是站上真實的數字', '試算標明不是真實數字'); await layout(o, '有資料（試算・會員）'); await shot(o, '42-有資料-試算-會員方案');
   await o.p.click('[data-o="tsub"][data-k="creator"]'); t = await text(o.p); has(t, '一個月大概剩多少', '分潤試算'); has(t, '全部是假設的數字', '分潤試算標明是假設'); await layout(o, '有資料（試算・分潤）'); await shot(o, '43-有資料-試算-創作者分潤');
   // 重新整理後留在同一區；網址帶著頁面
   await o.p.reload(); await o.p.waitForSelector('#opnav', { state: 'attached' }); await settle(o.p); ok(await curName(o) === '成本分析', '重新載入後留在原本那一頁');

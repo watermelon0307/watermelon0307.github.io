@@ -51,7 +51,7 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 
 社群角色庫（`20261215_warmth_community_library.sql`）套用後，`llm` 也要重新部署一次（`functions` 填 `llm`），營運後台的「角色庫審核」才讀得到；說明見 [`docs/community-library.md`](../community-library.md)。
 
-社群劇本庫（`20261231_warmth_script_library.sql`）也一樣：套用後重新部署 `llm`，營運後台的「劇本審核」才讀得到；說明見 [`docs/script-library.md`](../script-library.md)。沒套用之前，App 裡的劇本庫照樣能玩精選和自己寫的劇本，「社群」分頁會說還沒開通。
+社群劇本庫（`20261232_warmth_script_library.sql`）也一樣：套用後重新部署 `llm`，營運後台的「劇本審核」才讀得到；說明見 [`docs/script-library.md`](../script-library.md)。沒套用之前，App 裡的劇本庫照樣能玩精選和自己寫的劇本，「社群」分頁會說還沒開通。
 
 兌換碼（`20270101_warmth_redeem_codes.sql`）套用後，`llm` 也要重新部署一次（`functions` 填 `llm`）：營運後台「營銷中心 → 兌換碼」才能產生碼，App 錢包的「兌換碼」才兌換得到紅利。沒套用之前，錢包輸入兌換碼會說還沒開放。
 
@@ -180,7 +180,7 @@ Supabase → Edge Functions → Secrets：
 需要先部署 `llm`。
 
 ## 每日簽到虹幣當天有效（20261228）
-- 簽到領的每日虹幣（依會員等級：初見 1,800、晨曦 2,500、微光 5,000、星語 8,000、星環 13,000、無垠 25,000；已含簽到福利）只在簽到那天（台北時間）有用，午夜沒用完的作廢；新手註冊禮 3,500、充值、其他贈送都不會過期。
+- 簽到領的每日虹幣（依會員等級：初見 1,800、晨曦 2,500、微光 5,000、暮光 6,500、星語 8,000、星環 13,000、無垠 25,000；已含簽到福利）只在簽到那天（台北時間）有用，午夜沒用完的作廢；新手註冊禮 3,500、充值、其他贈送都不會過期。
 - 花的順序：今天簽到的 → 其他贈送 → 充值。退回時簽到虹幣只在同一天還得回去。
 - 要執行 `supabase/migrations/20261228_warmth_daily_coins.sql`（先 dry-run 再 apply），並重新部署 `llm`。
 - 沒執行這個 migration 時：簽到的虹幣不會過期（跟以前一樣），其他功能不受影響。

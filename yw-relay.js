@@ -11,6 +11,8 @@
  * 不改變行為的地方：狀態碼、內容、串流（SSE）都原樣回來，打字機效果照舊；
  * 中途取消（AbortController）照樣取消；金鑰只是換一個標頭帶過去，函式不會記錄它。
  * relay 函式沒部署的話，會回一句看得懂的話，而不是「Load failed」。
+ * relay 只給登入的帳號用（2026-12-09 審計 H2）：沒登入或登入過期時，relay 回 401 並帶 X-Warmth-Relay-Error: login，
+ * 這裡把它講清楚（要重新登入），不讓人以為是中轉站的金鑰錯了。
  */
 (function () {
   'use strict';
@@ -99,6 +101,12 @@
           e.ywRelay = 'missing';
         }
         throw e;
+      }
+      // relay 自己擋下的（不是中轉站回的）：沒登入要講清楚
+      if (r.headers.get('x-warmth-relay-error') === 'login') {
+        var e5 = new Error('這個中轉站要經過餘溫的 relay 轉一手，relay 只給登入的帳號用。請先登入（或重新登入）餘溫帳號再試一次；中轉站的金鑰不用改。');
+        e5.ywRelay = 'auth';
+        throw e5;
       }
       return r;
     });

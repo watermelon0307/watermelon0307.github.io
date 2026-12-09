@@ -1,5 +1,5 @@
 /* 餘溫商城 WARMTH STORE
- * 會員（六級：月費、季費、年費）、素材（永久解鎖）、我的（額度、訂單、已擁有）。
+ * 會員（免費＋6 級付費：日卡、月費、季費、年費）、素材（永久解鎖）、我的（額度、訂單、已擁有）。
  * 等級、價格、商品以後端（Supabase Edge Function「llm」的 /plans）為準；後端還沒部署時用這裡的備份顯示（內容一樣）。
  * 下單：建立「待付款」訂單（有代碼）。線上付款管道還沒接上，付款後由營運方在後台把訂單標成已付款，就會開通。
  * 筆刷試用：廣告還沒接上，先直接給 24 小時試用（存在這台裝置 warmth.store.trials）。
@@ -37,11 +37,13 @@
     callRc: 350, welcome: 3500, firstMode: 'tier', freeThemes: ['dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor', 'candy', 'crystal', 'backstage', 'cherry'], minor: { single: 50, month: 200 },
     plans: [
       { id: 'free', dailyCoins: 1800, name: '初見', en: 'FREE', rank: 0, day: 0, month: 0, quarter: 0, year: 0, limits: L(50, 0, 3, 2, 1, 3, 0, 0, false, false) },
-      { id: 'lite', dailyCoins: 2500, name: '晨曦', en: 'LITE', rank: 1, day: 3.9, month: 20, quarter: 58, year: 218, limits: L(100, 2, 5, 2, 1, 5, 1, 0, false, true) },
-      { id: 'plus', dailyCoins: 5000, name: '微光', en: 'PLUS', rank: 2, day: 5.9, month: 42, quarter: 120, year: 458, limits: L(250, 5, 10, 5, 3, 10, 2, 0, false, true) },
-      { id: 'premium', dailyCoins: 8000, name: '星語', en: 'PREMIUM', rank: 3, day: 9.9, month: 68, quarter: 198, year: 738, limits: L(500, 15, 20, 10, 5, 20, 3, 1, true, true) },
-      { id: 'pro', dailyCoins: 13000, name: '星環', en: 'PRO', rank: 4, day: 15.9, month: 108, quarter: 308, year: 1178, limits: L(1000, 30, 50, 20, 10, 40, 5, 2, true, true) },
-      { id: 'infinity', dailyCoins: 25000, name: '無垠', en: 'INFINITY', rank: 5, day: 25.9, month: 198, quarter: 568, year: 2158, limits: L(2000, 60, 100, 40, 20, 80, 8, 3, true, true) }
+      // 2026-12-09：6 級付費會員（加暮光）、新價格；和 supabase/functions/llm/quota.ts、index.ts 的 PLANS 一樣（後端回來的表優先）
+      { id: 'lite', dailyCoins: 2500, name: '晨曦', en: 'LITE', rank: 1, day: 3.9, month: 28, quarter: 78, year: 308, limits: L(100, 2, 5, 2, 1, 5, 1, 0, false, true) },
+      { id: 'plus', dailyCoins: 5000, name: '微光', en: 'PLUS', rank: 2, day: 6.9, month: 48, quarter: 138, year: 528, limits: L(250, 5, 10, 5, 3, 10, 2, 0, false, true) },
+      { id: 'twilight', dailyCoins: 6500, name: '暮光', en: 'TWILIGHT', rank: 3, day: 8.9, month: 68, quarter: 198, year: 738, limits: L(350, 10, 15, 7, 4, 15, 2, 0, false, true) },
+      { id: 'premium', dailyCoins: 8000, name: '星語', en: 'PREMIUM', rank: 4, day: 12.9, month: 98, quarter: 288, year: 1068, limits: L(500, 15, 20, 10, 5, 20, 3, 1, true, true) },
+      { id: 'pro', dailyCoins: 13000, name: '星環', en: 'PRO', rank: 5, day: 21.9, month: 168, quarter: 488, year: 1828, limits: L(1000, 30, 50, 20, 10, 40, 5, 2, true, true) },
+      { id: 'infinity', dailyCoins: 25000, name: '無垠', en: 'INFINITY', rank: 6, day: 38.9, month: 298, quarter: 868, year: 3248, limits: L(2000, 60, 100, 40, 20, 80, 8, 3, true, true) }
     ],
     shop: [
       { id: 'desk', name: '桌面主題', en: 'WARMTH OS', preview: '免費預覽', tiers: [[6, '基礎桌面主題'], [12, '圖標與 Widget 套裝'], [18, '動態桌面及 Dock 動畫'], [28, '全系統沉浸式主題']] },
@@ -85,7 +87,7 @@
   }
   var EXTRA = { 'badge-hello': ['新人紀念徽章', 'HELLO WARMTH · 新人見面禮 · 可以顯示在個人頁'], 'bundle-starter': ['餘溫新手禮包', '已購買'], 'frame-halo': ['月暈流光', '動態頭像框'], 'frame-stardust': ['星塵環', '動態頭像框'], 'widget-aurora': ['極光玻璃', 'Widget 套裝'] };
   var DATA = FALLBACK, LIVE = false;
-  var TIERC = { free: '#9AAAC3', lite: '#F4C7A6', plus: '#9FE0CF', premium: '#AEC8F5', pro: '#C9B6FF', infinity: '#E9D7AE' };
+  var TIERC = { free: '#9AAAC3', lite: '#F4C7A6', plus: '#9FE0CF', twilight: '#EDB3C4', premium: '#AEC8F5', pro: '#C9B6FF', infinity: '#E9D7AE' };
   var ROWS = [['chat', '基礎聊天'], ['adv', '進階聊天'], ['multi', '多角色回覆'], ['memory', '記憶整理'], ['proactive', '主動訊息'], ['social', 'AI 社交生成'], ['voice', '語音分鐘'], ['image', 'AI 生圖'], ['ownApi', '自訂 API'], ['noAds', '去除廣告']];
   var TERMS = [['day', '日卡'], ['month', '月費'], ['quarter', '季費'], ['year', '年費']];
   // 多語：新加的對話額度、用量、額外對話包文字從 os/i18n.js 拿（沒載到就用這裡的中文）。
@@ -159,7 +161,7 @@
     var cur = S.q ? S.q.tier : 'free', base = S.q ? S.q.base : 'free';
     var plans = DATA.plans.filter(function (p) { return p.rank > 0; });
     var html = cardSection() +
-      '<div class="st-h" id="plans"><b>會員等級</b><small>共六級</small></div>' +
+      '<div class="st-h" id="plans"><b>會員等級</b><small>免費＋付費 ' + plans.length + ' 級</small></div>' +
       '<div class="st-plans" id="stplans">' + plans.map(function (p) {
         var term = S.term[p.id] || 'month'; if (term === 'day' && !(p.day > 0)) term = 'month';
         var price = p[term], tc = TIERC[p.id];

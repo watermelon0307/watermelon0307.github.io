@@ -17,7 +17,7 @@
   var BY = { review: '自動審核', reports: '玩家檢舉（3 人）', ops: '營運' };
   var BOARD = { daily: '日常', chars: '角色分享', help: '求助', create: '創作' };
   var KINDS = { sexual: '色情或露骨', minor: '涉及未成年', hate: '仇恨或歧視', harass: '騷擾、霸凌', spam: '廣告、洗版', privacy: '洩露個人資料', other: '其他' };   // 跟 os/Forum.dc.html 的 REPORTS 一樣
-  function esc(s) { return H ? H.esc(s) : String(s); }
+  function esc(s) { return H ? H.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function UI() { return window.WarmthOpsUI; }
   function say(e) { if (H.oops) H.oops(e); else H.toast(e.message); }
   function okImg(a) { return /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(String(a || '')) ? a : ''; }

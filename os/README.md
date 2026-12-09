@@ -243,8 +243,10 @@
   分類測試：`node tools/mcp-bridge/classify.test.mjs`（微信、QQ 的工具抄在 `tools/mcp-bridge/fixtures/`）。任務六態 `wait_auth/running/confirm/done/failed/cancelled`，每一次呼叫（含被擋下來的）都進紀錄。
   localStorage `warmth.connect.servers|perms|tasks|log`；金鑰只存在這台裝置，呼叫時才交給轉送函式。
   **轉送函式**：`supabase/functions/mcp/index.ts`（靜態站連不了別人的 MCP Server——沒有 CORS，金鑰也不該放瀏覽器裡）。
-  擋內網與保留位址（含 `169.254.169.254`）、只放行 MCP 真的會用到的方法、每個登入者每分鐘有上限；**部署時「Verify JWT」要開著**。
-  Secrets：`MCP_ORIGINS`／`MCP_PER_MIN`／`MCP_HOSTS`／`MCP_MAX_KB`。測試 `node scratchpad/mcpt/t.mjs`（20 項）。
+  擋內網與保留位址（含 `169.254.169.254`、IPv6 包 IPv4 的寫法，也會解析 DNS 再擋一次）、只放行 MCP 真的會用到的方法；
+  函式自己驗證登入（閘道擋不住網站的公開金鑰），每個帳號每分鐘、每天有上限（每天的次數記在資料庫 `warmth_fn_hits`）；部署時「Verify JWT」照舊開著。
+  Secrets：`MCP_ORIGINS`／`MCP_PER_MIN`／`MCP_PER_DAY`（預設 1000）／`MCP_HOSTS`／`MCP_MAX_KB`。測試 `node supabase/functions/mcp/mcp_test.ts`。
+  自訂中轉站的轉送 `supabase/functions/relay/index.ts` 同一套規則（只給登入的人用、`RELAY_PER_DAY` 預設 3000），測試 `node supabase/functions/relay/relay_test.ts`。
   **服務清單是誠實的**：每一項標現在真正的狀態（已連接／可自己接／只能跳轉／需要官方授權／服務不可用），不做只能看的假功能，也不繞過平台的登入或年齡限制。
 - **適配電腦與平板**：`bridge.js` 的 `data-fit="flex"`——這一頁自己排版，不把 390×844 的設計稿等比放大；
   `html[data-wos-size]` 會是 `phone`／`tab`／`desk`（<600／600–1023／≥1024），頁面用自己的 media query 決定版面。

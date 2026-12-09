@@ -6,10 +6,16 @@
 <meta name="robots" content="noindex">
 <title>找不到這一頁 · 餘溫</title>
 <script>
-  /* 舊的 /preview/ 網址（以前的第二份副本）：帶到正式網址的同一頁 */
+  /* 舊的 /preview/ 網址（以前的第二份副本）：帶到正式網址的同一頁。
+     只轉到本站：剩下的路徑要剛好以一個 / 開頭（/preview//別的網站、/preview/\別的網站 會被瀏覽器當成別的網域，2026-12-09 審計 M10），
+     而且組出來的網址還在同一個網域才轉。 */
   (function () {
     var p = location.pathname;
-    if (p.indexOf("/preview/") === 0) location.replace(p.slice("/preview".length) + location.search + location.hash);
+    if (p.indexOf("/preview/") !== 0) return;
+    var rest = p.slice("/preview".length), u = null;
+    if (!/^\/(?![\/\\])/.test(rest)) return;
+    try { u = new URL(rest + location.search + location.hash, location.origin); } catch (e) { u = null; }
+    if (u && u.origin === location.origin) location.replace(u.pathname + u.search + u.hash);
   })();
 </script>
 <style>

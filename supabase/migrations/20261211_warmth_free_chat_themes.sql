@@ -1,6 +1,8 @@
 -- 餘溫 WARMTH · 聊天主題全部免費：買過付費聊天主題的人，把錢以「贈送虹幣」退回（接在 20261202、20261210 後面）
 --
--- ⚠ 還沒套用。要等營運方確認後，在 Supabase 後台 → SQL Editor 整份貼上執行。
+-- 已套用：這個檔案放在 migrations 資料夾，後端部署（.github/workflows/backend-deploy.yml 的 supabase db push）會自動執行，
+-- 不是原本寫的「等營運方在 SQL Editor 手動執行」（審計 M6）。線上的 migration 紀錄已經有 20261211，所以也不要再移出這個資料夾：
+-- 線上有紀錄、本機少了這個檔案，supabase db push 會停下來要求修紀錄。
 -- 可以重複執行：每一筆訂單只退一次（warmth_coin_tx 的 ref＝'themes-free:<訂單代碼>'，有唯一索引擋著）。
 -- 建議在新版 Edge Function「llm」部署之後再執行（新版不再賣聊天主題），之後還有晚到的付款（Stripe／支付寶通知、
 -- 收款碼「確認中」的訂單被確認）也可以再執行一次，補退新變成「已付款」的那幾筆。

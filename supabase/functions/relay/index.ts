@@ -16,17 +16,28 @@
 //   body         原樣轉送
 //   回應：上游的狀態碼、content-type 與內容（串流照串流）
 //
-// GET（不帶 X-Relay-To）回 { ok: true, v }，前端用來看有沒有部署好。
+// GET（不帶 X-Relay-To）回 { ok: true, v, login: true, dns }，前端與部署後確認用來看有沒有部署好。
+//   dns：on＝會解析 DNS 擋內網；off／error／timeout＝這個執行環境查不到 DNS，只擋網址本身。
+//
+// 只給登入的人用（審計 H2）：
+//   Authorization 要帶使用者登入後的 JWT，函式自己向 Supabase Auth 驗證（不靠閘道的 Verify JWT；CI 用 --no-verify-jwt 部署）。
+//   網站的公開金鑰、偽造或過期的 JWT 一律回 401（code: login）。次數上限用驗過的使用者 id 算。
+//   函式自己擋下的請求都帶 X-Warmth-Relay-Error 標頭（值＝code），前端用它分辨「relay 擋的」還是「中轉站回的」。
 //
 // Secrets（都是選填）
-//   RELAY_ORIGINS  允許哪些網站呼叫（逗號分隔），預設 https://watermelon0307.github.io
+//   RELAY_ORIGINS  允許哪些網站呼叫（逗號分隔），預設 https://watermelon0307.github.io；App 與 localhost 一律允許（_shared/origins.ts）
 //   RELAY_PER_MIN  每個使用者每分鐘最多幾次（預設 120）
-//   RELAY_HOSTS    只允許轉送到這些網域（逗號分隔）。沒設＝任何公開網域都可以
+//   RELAY_PER_DAY  每個使用者每天最多幾次（預設 3000；0＝不限）。記在資料庫（20261237_warmth_fn_quota.sql）
+//   RELAY_HOSTS    只允許轉送到這些網域（逗號分隔）。沒設＝任何公開網域都可以（內網、本機一律擋，也會解析 DNS 再擋一次）
 //
-// 部署：supabase functions deploy relay
-//       **「Verify JWT」要開著**——這是一支會替人連外的函式，不能讓沒登入的人拿去用。
+// 部署：GitHub → Actions →「後端部署（Supabase）」
 
-const VERSION = 1;
+import { originOk, siteList } from "../_shared/origins.ts";
+import { denoResolver, makeDnsGuard, makeDnsProbe, privateHost, type Resolver } from "../_shared/net.ts";
+import { makeDailyCap, makeUserOf, numConf, type Who } from "../_shared/user.ts";
+export { privateHost };
+
+const VERSION = 2;
 
 // 只放行模型 API 會用到的路徑，免得這支變成什麼都能打的通用代理
 const PATHS = [/\/chat\/completions$/, /\/completions$/, /\/messages$/, /\/models$/, /\/models\/[^/]+$/, /\/embeddings$/, /\/images\/generations$/, /\/audio\/(speech|transcriptions)$/, /\/responses$/];
@@ -35,35 +46,18 @@ const SAFE = new Set(["anthropic-version", "anthropic-beta", "x-api-key", "x-goo
 
 type Env = { get(k: string): string | undefined };
 
-const BAD_HOST = /^(localhost|.*\.local|.*\.internal|.*\.lan|.*\.home|.*\.localhost)$/i;
-export function privateHost(host: string): boolean {
-  const h = String(host || "").toLowerCase().replace(/^\[|\]$/g, "");
-  if (!h || BAD_HOST.test(h)) return true;
-  if (h === "::1" || h === "::" || /^fe80:/i.test(h) || /^f[cd][0-9a-f]{2}:/i.test(h)) return true;
-  const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (m) {
-    const a = +m[1], b = +m[2];
-    if ([a, b, +m[3], +m[4]].some((x) => x > 255)) return true;
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;                 // 雲端的 metadata 就在這裡
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;       // CGNAT
-    if (a >= 224) return true;                               // multicast／保留
-  }
-  return false;
-}
-
 export function pathOk(pathname: string): boolean {
   const p = String(pathname || "").replace(/\/+$/, "");
   return PATHS.some((re) => re.test(p));
 }
 
-export function makeHandler(env: Env, fx: typeof fetch = fetch) {
+export function makeHandler(env: Env, fx: typeof fetch = fetch, deps: { resolve?: Resolver | null } = {}) {
   const get = (k: string) => String(env.get(k) ?? "").trim();
   const hits = new Map<string, number[]>();
-  const origins = () => (get("RELAY_ORIGINS") || get("WARMTH_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
-  const allowed = (o: string) => !!o && (origins().includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
+  const allowed = (o: string) => originOk(o, siteList(get("RELAY_ORIGINS"), get("WARMTH_ORIGINS")));
+  const userOf = makeUserOf(get, fx);
+  const daily = makeDailyCap(get, fx, "relay");
+  const dnsBad = makeDnsGuard(deps.resolve ?? null), dnsProbe = makeDnsProbe(deps.resolve ?? null);
   const hostOk = (h: string) => {
     const list = get("RELAY_HOSTS").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
     return !list.length || list.includes(h.toLowerCase());
@@ -75,20 +69,15 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-relay-to, x-relay-key, x-relay-h, x-relay-method",
       "Access-Control-Max-Age": "86400",
-      "Access-Control-Expose-Headers": "x-warmth-relay",
+      "Access-Control-Expose-Headers": "x-warmth-relay, x-warmth-relay-error",
       "X-Warmth-Relay": String(VERSION),          // 前端用這個分辨「函式回的」還是「函式根本沒部署」
     };
     if (allowed(o)) h["Access-Control-Allow-Origin"] = o;
     return h;
   }
+  // relay 自己擋下的：OpenAI 格式的錯誤（App 會顯示 message）＋ X-Warmth-Relay-Error 標頭
   const fail = (req: Request, status: number, code: string, error: string) =>
-    new Response(JSON.stringify({ error: { message: error, code }, v: VERSION }), { status, headers: { ...cors(req), "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
-  function who(req: Request) {
-    const t = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-    const seg = t.split(".")[1];
-    if (seg) try { const p = JSON.parse(atob(seg.replace(/-/g, "+").replace(/_/g, "/"))); if (p && p.sub) return "u:" + String(p.sub); } catch { /* 解不開就用 IP */ }
-    return "ip:" + ((req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "?");
-  }
+    new Response(JSON.stringify({ error: { message: error, code }, v: VERSION }), { status, headers: { ...cors(req), "X-Warmth-Relay-Error": code, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
   function limited(key: string) {
     const per = Number(get("RELAY_PER_MIN")) || 120, now = Date.now();
     const a = (hits.get(key) || []).filter((t) => now - t < 60_000);
@@ -103,19 +92,30 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
 
     const to = (req.headers.get("x-relay-to") || "").trim();
     if (!to) {
-      if (req.method === "GET") return new Response(JSON.stringify({ ok: true, v: VERSION }), { status: 200, headers: { ...cors(req), "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+      if (req.method === "GET") return new Response(JSON.stringify({ ok: true, v: VERSION, login: true, dns: await dnsProbe() }), { status: 200, headers: { ...cors(req), "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
       return fail(req, 400, "no_target", "少了 X-Relay-To");
     }
+    // 先確認是登入的使用者：沒登入一律不轉送
+    let who: Who | null;
+    try { who = await userOf(req); } catch (e) {
+      console.error("[relay] 登入驗證連不上：", e && (e as Error).message);
+      return fail(req, 503, "auth_down", "暫時沒辦法確認登入，等一下再試");
+    }
+    if (!who) return fail(req, 401, "login", "要先登入餘溫帳號才能用中轉站的轉送（登入過期的話重新登入；中轉站的金鑰不用改）");
+
     let url: URL;
     try { url = new URL(to); } catch { return fail(req, 400, "bad_url", "看不懂這個網址"); }
     if (url.protocol !== "https:") return fail(req, 400, "https", "中轉站的網址要用 https");
+    if (url.username || url.password) return fail(req, 400, "bad_url", "網址裡不能放帳號密碼");
     if (privateHost(url.hostname)) return fail(req, 403, "private", "不能連內網或本機位址");
     if (!hostOk(url.hostname)) return fail(req, 403, "host", "這個網域不在允許清單裡");
     if (!pathOk(url.pathname)) return fail(req, 403, "path", "只轉送模型 API 的路徑");
-    if (limited(who(req))) return fail(req, 429, "busy", "呼叫得太頻繁了，等一分鐘再試");
-
     const method = (req.headers.get("x-relay-method") || req.method).toUpperCase();
     if (method !== "GET" && method !== "POST") return fail(req, 405, "method", "只轉送 GET 和 POST");
+    if (limited("u:" + who.uid)) return fail(req, 429, "busy", "呼叫得太頻繁了，等一分鐘再試");
+    if (await dnsBad(url.hostname)) return fail(req, 403, "private", "這個網址解析出來是內網或本機位址，不能轉送");
+    const perDay = numConf(get, "RELAY_PER_DAY", 3000);
+    if ((await daily(who.uid, perDay)).over) return fail(req, 429, "daily", "今天的轉送次數用完了（每天 " + perDay + " 次），明天再試；或換一個允許瀏覽器直接呼叫的中轉站");
 
     const h = new Headers();
     const key = (req.headers.get("x-relay-key") || "").trim();
@@ -153,5 +153,5 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
 // Supabase Edge Functions（Deno）的進入點；在 Node 裡測試時不會執行
 const D = (globalThis as any).Deno;
 if (D && typeof D.serve === "function") {
-  D.serve(makeHandler({ get: (k: string) => D.env.get(k) }));
+  D.serve(makeHandler({ get: (k: string) => D.env.get(k) }, fetch, { resolve: denoResolver(D) }));
 }

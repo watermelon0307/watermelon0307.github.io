@@ -21,6 +21,8 @@
 //   POST /account/delete              { confirm: "DELETE" } → { ok, keptOrders }     刪除帳號（要登入＋剛驗證過）
 //   POST /account/phone/remove        移除手機號（要登入；帳號要還有驗證過的郵箱）
 
+import { originOk, siteList } from "../_shared/origins.ts";
+
 export type Env = { get(k: string): string | undefined };
 const V = 1;
 const FRESH_METHODS = new Set(["otp", "magiclink", "recovery", "email_change", "email/signup", "signup", "invite"]);
@@ -53,8 +55,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, clock: () => num
   const get = (k: string) => String(env.get(k) ?? "").trim();
   const hits = new Map<string, number[]>();
 
-  const origins = () => (get("WARMTH_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
-  const allowed = (o: string) => !!o && (origins().includes(o) || /^(https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?|capacitor:\/\/localhost|ionic:\/\/localhost)$/.test(o));
+  const allowed = (o: string) => originOk(o, siteList(get("WARMTH_ORIGINS")));   // 網站＋App（capacitor://localhost、https://localhost）＋本機測試：_shared/origins.ts
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";
     const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Max-Age": "86400" };

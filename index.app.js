@@ -49454,7 +49454,7 @@ async function hKA() {
   else ZoA("這裡<b>不能保存資料</b>（可能是 App 內預覽或無痕模式），關掉就會消失。<br>想留下聊天，請用 Chrome、Edge 或 Safari 直接打開這個檔案。");
 }
 hKA().catch((e) => {
-  console.error(e), wG(`啟動失敗：${String(e?.message ?? e)}<br>請用 Chrome、Edge 或 Safari 直接打開這個檔案。`);
+  console.error(e), wG(`啟動失敗：${String(e?.message ?? e).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])}<br>請用 Chrome、Edge 或 Safari 直接打開這個檔案。`);
 });
 function Pi(e) {
   throw new Ue(`${e} requires Node.js or a Node-compatible runtime`);

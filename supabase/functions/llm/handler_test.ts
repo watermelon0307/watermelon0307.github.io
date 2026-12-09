@@ -190,12 +190,19 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
 }
 
 // 新人見面禮：送 3,500 贈送虹幣、語音／視訊各 60 秒、紀念徽章
+// 7fa7a06 起要先轉發到 QQ／微信（預設 5 次，WARMTH_WELCOME_SHARES）：前端回報 [{ at, via }]，30 天內、彼此隔 3 秒以上才算
+const shares = (n: number) => Array.from({ length: n }, (_, i) => ({ at: Date.now() - 60_000 + i * 5_000, via: i % 2 ? "wechat" : "qq" }));
 {
   const { calls, call } = setup({
     rpc: { warmth_welcome2: () => ({ ok: true, coins: 3500, pack: 0, badge: "badge-hello" }), warmth_claim_guard: () => ({ ok: true }) },
     tables: { warmth_wallets: [{ coins: 3500, bonus: 3500 }] },
   });
-  const r = await call("POST", "/welcome", {});
+  const r0 = await call("POST", "/welcome", { shares: shares(4) });
+  assert.equal(r0.status, 400);
+  const j0: any = await r0.json();
+  assert.equal(j0.code, "need_share"); assert.equal(j0.need - j0.have, 1);
+  assert.ok(!calls.some((x) => x.fn === "warmth_welcome2"), "還沒轉發夠不能送");
+  const r = await call("POST", "/welcome", { shares: shares(5) });
   assert.equal(r.status, 200);
   const a = calls.find((x) => x.fn === "warmth_welcome2")!.args;
   assert.deepEqual([a.p_amount, a.p_chats, a.p_voice_sec, a.p_video_sec, a.p_badge], [3500, 0, 60, 60, "badge-hello"]);
@@ -205,7 +212,7 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
 // 新人禮：還沒執行遷移 → 503，不會只送一半
 {
   const { call } = setup({ rpc: { warmth_claim_guard: () => ({ ok: true }) } });
-  const r = await call("POST", "/welcome", {});
+  const r = await call("POST", "/welcome", { shares: shares(5) });
   assert.equal(r.status, 503);
 }
 
@@ -510,7 +517,7 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
 }
 
 // ---------- 官方模型 P0（12/9）：上游 404、備援模型、錯誤分類、後台設定 ----------
-function upSetup(o: { up: Record<string, { status: number; body: string }>; env?: Record<string, string>; cfg?: any; consume?: any; member?: any; spend?: any }) {
+function upSetup(o: { up: Record<string, { status: number; body: string }>; env?: Record<string, string>; cfg?: any; consume?: any; member?: any; spend?: any; reuse?: any }) {
   const calls: Call[] = [], ups: { url: string; model: string; auth: string }[] = [], writes: any[] = [];
   const env: Record<string, string> = { SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon", WARMTH_LLM_KEY: "sk-test-secret-1234567890", WARMTH_ADMIN_TOKEN: "a".repeat(30), ...(o.env || {}) };
   const fx = (async (url: string, init: any = {}) => {
@@ -519,10 +526,11 @@ function upSetup(o: { up: Record<string, { status: number; body: string }>; env?
     if (u.pathname.startsWith("/rest/v1/rpc/")) {
       const fn = u.pathname.slice("/rest/v1/rpc/".length), args = JSON.parse(init.body || "{}");
       calls.push({ fn, args });
-      if (fn === "warmth_consume2") return new Response(JSON.stringify(o.consume || { ok: true, src: "day", used: 1, month: 1, pack: 0 }));
+      if (fn === "warmth_consume2") return new Response(JSON.stringify(typeof o.consume === "function" ? o.consume(args) : o.consume || { ok: true, src: "day", used: 1, month: 1, pack: 0 }));
       if (fn === "warmth_settle") return new Response(JSON.stringify({ ok: true, back: 0, cost: args.p_cost }));
       if (fn === "warmth_refund") return new Response("null");
-      if (fn === "warmth_coins_spend") return new Response(JSON.stringify(o.spend || { ok: true, coins: 900 }));
+      if (fn === "warmth_coins_spend") return new Response(JSON.stringify(typeof o.spend === "function" ? o.spend(args) : o.spend || { ok: true, coins: 900 }));
+      if (fn === "warmth_charge_reuse") return o.reuse === undefined ? new Response("not found", { status: 404 }) : new Response(JSON.stringify(o.reuse));
       if (fn === "warmth_coins_refund") return new Response(JSON.stringify({ ok: true }));
       return new Response("null");
     }
@@ -721,5 +729,240 @@ console.log("handler_test ok");
   assert.equal(S2.calls.filter((x) => x.fn === "warmth_refund").length, 0, "成功不退");
   assert.equal(S2.ups.length, 1, "成功那次只叫上游一次");
 }
+{
+  // 2026-12-09 審計 H1：同一個請求編號重送——上限內照舊不扣（App 接著寫完、風格重寫用得到），不重新結算
+  const E = { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "b" };
+  const S = upSetup({ up: { "b": OK("好") }, env: E, consume: { ok: true, dup: true, src: "day", used: 3, pack: 0 }, reuse: { ok: true, n: 2 } });
+  const r = await S.call("POST", "/v1/chat/completions", chatBody("daily", "dup1"));
+  assert.equal(r.status, 200);
+  await r.text();
+  const ru = S.calls.filter((x) => x.fn === "warmth_charge_reuse");
+  assert.equal(ru.length, 1, "記一次重送");
+  assert.deepEqual([ru[0].args.p_max, ru[0].args.p_window_s], [4, 7200], "預設 4 次、120 分鐘");
+  assert.equal(ru[0].args.p_charge, S.calls.find((x) => x.fn === "warmth_consume2")!.args.p_charge);
+  assert.equal(S.calls.filter((x) => x.fn === "warmth_consume2").length, 1, "上限內不重新計費");
+  assert.equal(S.calls.filter((x) => x.fn === "warmth_settle").length, 0, "重送不結算");
+  assert.equal(S.ups.length, 1);
+}
+{
+  // 超過上限：換新的編號（原編號#第幾次）當成新的一句照常預扣、結算
+  const E = { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "b" };
+  const S = upSetup({ up: { "b": OK("好") }, env: E, reuse: { ok: false, n: 5 },
+    consume: (a: any) => String(a.p_charge).includes("#") ? { ok: true, src: "day", used: 4, month: 4, pack: 0 } : { ok: true, dup: true, src: "day", used: 3, pack: 0 } });
+  const r = await S.call("POST", "/v1/chat/completions", chatBody("daily", "dup2"));
+  assert.equal(r.status, 200);
+  await r.text();
+  const cs = S.calls.filter((x) => x.fn === "warmth_consume2");
+  assert.equal(cs.length, 2, "重新預扣一次");
+  assert.equal(cs[1].args.p_charge, cs[0].args.p_charge + "#5");
+  const st = S.calls.filter((x) => x.fn === "warmth_settle");
+  assert.equal(st.length, 1, "新的一句照常結算");
+  assert.equal(st[0].args.p_charge, cs[1].args.p_charge);
+  assert.equal(S.ups.length, 1);
+}
+{
+  // 次數查不到（還沒執行 20261233 遷移、資料庫出錯）：當成超過，照常計費，不放行免費重送
+  const E = { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "b" };
+  const S = upSetup({ up: { "b": OK("好") }, env: E,
+    consume: (a: any) => String(a.p_charge).includes("#") ? { ok: true, src: "day", used: 4, month: 4, pack: 0 } : { ok: true, dup: true, src: "day", used: 3, pack: 0 } });
+  const r = await S.call("POST", "/v1/chat/completions", chatBody("daily", "dup3"));
+  assert.equal(r.status, 200);
+  await r.text();
+  const cs = S.calls.filter((x) => x.fn === "warmth_consume2");
+  assert.equal(cs.length, 2);
+  assert.match(cs[1].args.p_charge, /#[0-9a-f-]{8}$/);
+}
+{
+  // 額度用完、同意用虹幣付的那句重送：超過上限一樣換新的扣款編號重扣虹幣
+  const E = { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "b" };
+  const S = upSetup({ up: { "b": OK("好") }, env: E, reuse: { ok: false, n: 6 }, consume: { ok: false, used: 50, month: 50, pack: 0 },
+    spend: (a: any) => String(a.p_ref).includes("#") ? { ok: true, coins: 800 } : { ok: true, dup: true, coins: 900 } });
+  const r = await S.call("POST", "/v1/chat/completions", { messages: [{ role: "user", content: "早安" }], warmth: { k: "chat", len: "daily", id: "dup4", pay: "once" } });
+  assert.equal(r.status, 200);
+  await r.text();
+  const sp = S.calls.filter((x) => x.fn === "warmth_coins_spend");
+  assert.equal(sp.length, 2);
+  assert.equal(sp[1].args.p_ref, sp[0].args.p_ref + "#6");
+}
 console.log("billing matrix ok");
 
+{
+  // 營運後台：使用者列表與詳情
+  const UID = "11111111-2222-3333-4444-555555555555", UID2 = "99999999-8888-7777-6666-555555555555";
+  const until = new Date(Date.now() + 86400000 * 10).toISOString();
+  const authUsers: any[] = [
+    { id: UID, email: "alice.wang@example.com", phone: "", created_at: "2026-12-01T00:00:00Z", last_sign_in_at: "2026-12-08T00:00:00Z", app_metadata: { providers: ["email"] }, user_metadata: { name: "小愛" }, email_confirmed_at: "2026-12-01T00:00:00Z", encrypted_password: "x" },
+    { id: UID2, email: "", phone: "8613800001234", created_at: "2026-12-02T00:00:00Z", last_sign_in_at: null, app_metadata: { provider: "phone" }, user_metadata: {} },
+  ];
+  const calls: string[] = [];
+  const env: Record<string, string> = { SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon", WARMTH_LLM_KEY: "k", WARMTH_ADMIN_TOKEN: "a".repeat(30) };
+  const fx = (async (url: string, init: any = {}) => {
+    const u = new URL(String(url)); calls.push(u.pathname + u.search);
+    if (u.pathname === "/auth/v1/admin/users") {
+      assert.equal((init.headers || {}).Authorization, "Bearer svc");
+      const f = u.searchParams.get("filter") || "", l = authUsers.filter((x) => !f || x.email.includes(f));
+      return new Response(JSON.stringify({ users: l, aud: "authenticated" }), { headers: { "x-total-count": String(l.length) } });
+    }
+    if (u.pathname.startsWith("/auth/v1/admin/users/")) { const x = authUsers.find((y) => y.id === u.pathname.split("/").pop()); return x ? new Response(JSON.stringify(x)) : new Response('{"msg":"User not found"}', { status: 404 }); }
+    if (u.pathname === "/rest/v1/rpc/warmth_user_by_email") { const b = JSON.parse(init.body); const x = authUsers.find((y) => y.email === b.p_email); return new Response(JSON.stringify(x ? x.id : null)); }
+    if (u.pathname === "/rest/v1/warmth_members") return new Response(JSON.stringify([{ user_id: UID, tier: "plus", tier_until: until, pass_tier: null, pass_until: null }]));
+    if (u.pathname === "/rest/v1/warmth_wallets") return new Response(JSON.stringify([{ user_id: UID, coins: 1200, bonus: 200, daily: 50, daily_day: "2026-12-09" }]));
+    if (u.pathname === "/rest/v1/warmth_usage") return new Response(JSON.stringify(u.search.includes("cat=eq.chat") ? [{ bucket: "d:2026-12-08", used: 30 }, { bucket: "d:2026-12-09", used: 12 }] : [{ user_id: UID, cat: "chat", used: 12 }]));
+    if (u.pathname === "/rest/v1/warmth_coin_tx") return new Response(JSON.stringify([{ amount: 30, balance: 1200, kind: "refund", ref: "chat:x", note: "沒有回覆，退回", created_at: "2026-12-09T01:00:00Z" }]));
+    if (u.pathname === "/rest/v1/warmth_orders") return new Response(JSON.stringify([{ code: "AB12", kind: "member", sku: "plus:month", title: "微光月費", amount_cny: 48, status: "paid", method: "alipay", created_at: "2026-12-01T00:00:00Z", paid_at: "2026-12-01T00:05:00Z" }]));
+    if (u.pathname === "/rest/v1/warmth_config") return new Response(JSON.stringify([{ value: { list: [{ t: 1, model: "m", status: 404, code: "upstream_not_found", ms: 9, u: UID.slice(0, 8), said: "x" }, { t: 2, model: "m", status: 404, code: "upstream_not_found", ms: 9, u: "zzzzzzzz", said: "y" }] } }]));
+    if (u.pathname.startsWith("/rest/v1/")) return new Response("[]");
+    return new Response("?", { status: 599 });
+  }) as unknown as typeof fetch;
+  const h = makeHandler({ get: (k: string) => env[k] }, fx);
+  const A = (p: string, tok = env.WARMTH_ADMIN_TOKEN) => h(new Request("https://x.test/functions/v1/llm" + p, { headers: { "x-admin-token": tok, origin: "https://watermelon0307.github.io" } }));
+  assert.equal((await A("/admin/users", "wrong-token-wrong-token-wrong")).status, 403, "沒有管理金鑰不能看");
+  let r = await A("/admin/users"); let j: any = await r.json();
+  assert.equal(r.status, 200); assert.equal(j.total, 2); assert.equal(j.list.length, 2);
+  const a0 = j.list.find((x: any) => x.id === UID), a1 = j.list.find((x: any) => x.id === UID2);
+  assert.equal(a0.email, "al******@example.com", "信箱遮掉一部分");
+  assert.equal(a1.phone, "*******1234", "手機只留末四碼");
+  assert.equal(a0.tier, "plus"); assert.equal(a0.tierName, "微光"); assert.equal(a0.coins, 1200); assert.equal(a0.today.chat, 12);
+  assert.equal(a1.tier, "free"); assert.equal(a1.coins, 0);
+  assert.ok(!JSON.stringify(j).includes("alice.wang") && !JSON.stringify(j).includes("encrypted") && !JSON.stringify(j).includes("13800001234"), "不回完整信箱、手機、密碼欄位");
+  j = await (await A("/admin/users?q=alice")).json();
+  assert.ok(calls.some((c) => c.includes("filter=alice")), "關鍵字交給 Auth 的 filter"); assert.equal(j.list.length, 1);
+  j = await (await A("/admin/users?q=alice.wang%40example.com")).json(); assert.equal(j.mode, "email"); assert.equal(j.list[0].id, UID);
+  j = await (await A("/admin/users?q=" + UID2)).json(); assert.equal(j.mode, "id"); assert.equal(j.list[0].id, UID2);
+  j = await (await A("/admin/users?q=nobody%40example.com")).json(); assert.equal(j.list.length, 0);
+  j = await (await A("/admin/users?tier=plus")).json(); assert.equal(j.mode, "tier"); assert.equal(j.list.length, 1); assert.equal(j.list[0].id, UID);
+  assert.equal((await A("/admin/user?id=bad")).status, 400);
+  assert.equal((await A("/admin/user?id=00000000-0000-0000-0000-000000000000")).status, 404);
+  r = await A("/admin/user?id=" + UID); j = await r.json();
+  assert.equal(r.status, 200);
+  assert.equal(j.plan.id, "plus"); assert.equal(j.usage.today.chat, 12); assert.equal(j.usage.month, 42);
+  assert.deepEqual([j.wallet.coins, j.wallet.bonus, j.wallet.paid], [1200, 200, 1000]);
+  assert.equal(j.coinTx[0].kind, "refund"); assert.equal(j.orders[0].code, "AB12");
+  assert.equal(j.fails.length, 1, "只列這個人的官方模型失敗"); assert.equal(j.fails[0].said, "x");
+  assert.ok(!JSON.stringify(j).includes("alice.wang"));
+}
+console.log("users admin ok");
+
+{
+  // 付費劇本的內容（審計 H3）、營運送東西的操作編號（M5）、管理代碼比對（L1）
+  const UID = "11111111-2222-3333-4444-555555555555";
+  const reqs: { m: string; p: string; q: string; body: any }[] = [];
+  const st: { owned: boolean; pack: any; table: boolean; grants: Set<string>; failGrant: boolean } = { owned: false, pack: null, table: true, grants: new Set(), failGrant: false };
+  const env: Record<string, string> = { SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon", WARMTH_LLM_KEY: "k", WARMTH_ADMIN_TOKEN: "t".repeat(30) };
+  const fx = (async (url: string, init: any = {}) => {
+    const u = new URL(String(url)), m = init.method || "GET", body = init.body ? JSON.parse(init.body) : null;
+    reqs.push({ m, p: u.pathname, q: decodeURIComponent(u.search), body });
+    if (u.pathname === "/auth/v1/user") return (init.headers || {}).Authorization === "Bearer tok" ? new Response(JSON.stringify({ id: UID, email: "a@b.c" })) : new Response("{}", { status: 401 });
+    if (u.pathname === "/rest/v1/warmth_entitlements") return new Response(JSON.stringify(st.owned ? [{ sku: "script-whiterabbit" }] : []));
+    if (u.pathname === "/rest/v1/warmth_paid_content") return st.table ? new Response(JSON.stringify(st.pack ? [{ sku: "script-whiterabbit", pack: st.pack, version: 3, updated_at: "2026-12-09T00:00:00Z" }] : [])) : new Response('{"code":"PGRST205"}', { status: 404 });
+    if (u.pathname === "/rest/v1/rpc/warmth_paid_content_put") return new Response(JSON.stringify({ sku: body.p_sku, version: 4, changed: true }));
+    if (u.pathname === "/rest/v1/warmth_admin_grants") {
+      if (m === "DELETE") { st.grants.delete(u.searchParams.get("ref")!.replace(/^eq\./, "")); return new Response("[]"); }
+      if (st.grants.has(body.ref)) return new Response("[]");
+      st.grants.add(body.ref); return new Response(JSON.stringify([body]));
+    }
+    if (u.pathname === "/rest/v1/rpc/warmth_coins_add") return st.failGrant ? new Response("boom", { status: 500 }) : new Response("1500");
+    if (u.pathname === "/rest/v1/warmth_wallets") return new Response(JSON.stringify([{ user_id: UID, coins: 1500, bonus: 500 }]));
+    if (u.pathname.startsWith("/rest/v1/")) return new Response("[]");
+    return new Response("?", { status: 599 });
+  }) as unknown as typeof fetch;
+  const h = makeHandler({ get: (k: string) => env[k] }, fx);
+  const U = (p: string, tok = "tok") => h(new Request("https://x.test/functions/v1/llm" + p, { headers: { authorization: "Bearer " + tok, origin: "https://watermelon0307.github.io" } }));
+  const A = (method: string, p: string, body?: unknown, tok = env.WARMTH_ADMIN_TOKEN) => h(new Request("https://x.test/functions/v1/llm" + p, { method, headers: { "x-admin-token": tok, "content-type": "application/json", origin: "https://watermelon0307.github.io" }, body: body === undefined ? undefined : JSON.stringify(body) }));
+
+  // 沒登入 → 401；不是商城裡的劇本 → 404（不去查資料庫）
+  assert.equal((await U("/content?sku=script-whiterabbit", "bad")).status, 401);
+  assert.equal((await U("/content?sku=nope")).status, 404);
+  assert.equal((await U("/content?sku=desk-dawn")).status, 404, "不是劇本的商品不回內容");
+  assert.equal((await U("/content?sku=__proto__")).status, 404);
+  // 沒買 → 403，不讀內容表
+  reqs.length = 0;
+  let r = await U("/content?sku=script-whiterabbit"); let j: any = await r.json();
+  assert.equal(r.status, 403); assert.equal(j.code, "CONTENT_NOT_OWNED");
+  const ent = reqs.find((x) => x.p === "/rest/v1/warmth_entitlements")!;
+  assert.ok(ent.q.includes("user_id=eq." + UID) && ent.q.includes("sku=eq.script-whiterabbit"), "照登入的人和這個商品查");
+  assert.ok(!reqs.some((x) => x.p === "/rest/v1/warmth_paid_content"), "沒買就不讀內容");
+  // 買了、內容還沒上架 → 503 CONTENT_MISSING；表還沒建 → 503 CONTENT_NOT_READY
+  st.owned = true;
+  r = await U("/content?sku=script-whiterabbit"); j = await r.json(); assert.equal(r.status, 503); assert.equal(j.code, "CONTENT_MISSING");
+  st.table = false;
+  r = await U("/content?sku=script-whiterabbit"); j = await r.json(); assert.equal(r.status, 503); assert.equal(j.code, "CONTENT_NOT_READY");
+  st.table = true;
+  // 買了、有內容 → 200，帶版本，不能被快取
+  st.pack = { secret: "幕後", rules: "規則", opening: "開場", first: ["a"], endings: [{ name: "E1", cond: "條件" }] };
+  r = await U("/content?sku=script-whiterabbit"); j = await r.json();
+  assert.equal(r.status, 200); assert.equal(j.version, 3); assert.deepEqual(j.pack, st.pack);
+  assert.equal(r.headers.get("cache-control"), "no-store");
+
+  // 營運上傳內容：sku 要是劇本、欄位有上限、太長就拒絕（不默默截斷）
+  assert.equal((await A("POST", "/admin/content", { sku: "script-whiterabbit", pack: { rules: "x" } }, "t".repeat(29) + "u")).status, 403, "代碼差一個字也不行");
+  assert.equal((await A("POST", "/admin/content", { sku: "desk-dawn", pack: { rules: "x" } })).status, 400);
+  r = await A("POST", "/admin/content", { sku: "script-whiterabbit", pack: { rules: "好".repeat(1501) } }); j = await r.json();
+  assert.equal(r.status, 400); assert.match(j.error, /rules 太長/);
+  assert.equal((await A("POST", "/admin/content", { sku: "script-whiterabbit", pack: { endings: [{ name: "", cond: "x" }] } })).status, 400);
+  assert.equal((await A("POST", "/admin/content", { sku: "script-whiterabbit", pack: {} })).status, 400);
+  reqs.length = 0;
+  r = await A("POST", "/admin/content", { sku: "script-whiterabbit", pack: { secret: "S", rules: "R", extra: "丟掉", first: ["a", ""], endings: [{ name: "E1" }] } }); j = await r.json();
+  assert.equal(r.status, 200); assert.equal(j.version, 4);
+  const put = reqs.find((x) => x.p === "/rest/v1/rpc/warmth_paid_content_put")!;
+  assert.deepEqual(put.body, { p_sku: "script-whiterabbit", p_pack: { secret: "S", rules: "R", first: ["a"], endings: [{ name: "E1", cond: "" }] } }, "只存認得的欄位");
+  j = await (await A("GET", "/admin/content")).json();
+  assert.deepEqual(j.missing, [], "每本付費劇本都有內容");
+  st.pack = null; j = await (await A("GET", "/admin/content")).json();
+  assert.deepEqual(j.missing, ["script-whiterabbit"], "列出還沒上架內容的劇本");
+
+  // 送虹幣：要有操作編號；同一個編號只送一次；送失敗會把編號放掉，可以再試
+  r = await A("POST", "/admin/grant", { user: UID, coins: 500 }); j = await r.json();
+  assert.equal(r.status, 400); assert.equal(j.code, "GRANT_REF");
+  reqs.length = 0;
+  r = await A("POST", "/admin/grant", { user: UID, coins: 500, ref: "op-aaaaaaaa", note: "補償" }); j = await r.json();
+  assert.equal(r.status, 200); assert.equal(j.dup, undefined);
+  const add = reqs.find((x) => x.p === "/rest/v1/rpc/warmth_coins_add")!;
+  assert.equal(add.body.p_ref, "grant:op-aaaaaaaa"); assert.equal(add.body.p_bonus, 500);
+  assert.equal(reqs.find((x) => x.p === "/rest/v1/warmth_admin_grants")!.body.what, "coins:500");
+  reqs.length = 0;
+  r = await A("POST", "/admin/grant", { user: UID, coins: 500, ref: "op-aaaaaaaa", note: "補償" }); j = await r.json();
+  assert.equal(r.status, 200); assert.equal(j.dup, true);
+  assert.ok(!reqs.some((x) => x.p === "/rest/v1/rpc/warmth_coins_add"), "重送不會再進帳");
+  st.failGrant = true;
+  r = await A("POST", "/admin/grant", { user: UID, coins: 300, ref: "op-bbbbbbbb" });
+  assert.equal(r.status, 500);
+  assert.ok(!st.grants.has("op-bbbbbbbb"), "沒送成功：編號放掉");
+  st.failGrant = false;
+  r = await A("POST", "/admin/grant", { user: UID, coins: 300, ref: "op-bbbbbbbb" }); j = await r.json();
+  assert.equal(r.status, 200); assert.equal(j.dup, undefined, "同一個編號可以再試");
+}
+console.log("paid content & grant ok");
+
+{
+  // 6 級付費會員（2026-12-09）：暮光排在微光與星語之間；下單照新價格；自接 API 還是星語以上
+  const { call } = setup({ tables: { warmth_orders: [{ code: "TW1234", created_at: "2026-12-09T00:00:00Z" }] } });
+  const j: any = await (await call("GET", "/plans")).json();
+  assert.deepEqual(j.plans.map((p: any) => p.id), ["free", "lite", "plus", "twilight", "premium", "pro", "infinity"]);
+  assert.deepEqual(j.plans.map((p: any) => p.rank), [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(j.plans.map((p: any) => p.month), [0, 28, 48, 68, 98, 168, 298]);
+  const tw = j.plans.find((p: any) => p.id === "twilight"), pl = j.plans.find((p: any) => p.id === "plus"), pr = j.plans.find((p: any) => p.id === "premium");
+  assert.deepEqual([tw.name, tw.en, tw.day, tw.quarter, tw.year, tw.dailyCoins], ["暮光", "TWILIGHT", 8.9, 198, 738, 6500]);
+  assert.equal(tw.limits.chat, 350); assert.equal(tw.limits.ownApi, false, "暮光不能自接 API"); assert.equal(pr.limits.ownApi, true);
+  for (const k of ["adv", "multi", "memory", "proactive", "social", "voice", "image"]) assert.ok(tw.limits[k] >= pl.limits[k] && tw.limits[k] <= pr.limits[k], "暮光的 " + k + " 在微光與星語之間");
+  let r = await call("POST", "/order", { kind: "member", sku: "twilight:month", channel: "manual" }); let o: any = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(o)); assert.equal(o.order.amount, 68); assert.match(o.order.title, /暮光 TWILIGHT · 月費/);
+  o = await (await call("POST", "/order", { kind: "pass", sku: "twilight", channel: "manual" })).json(); assert.equal(o.order.amount, 8.9);
+  o = await (await call("POST", "/order", { kind: "member", sku: "infinity:year", channel: "manual" })).json(); assert.equal(o.order.amount, 3248);
+  o = await (await call("POST", "/order", { kind: "member", sku: "lite:quarter", channel: "manual" })).json(); assert.equal(o.order.amount, 78);
+}
+console.log("tiers ok");
+
+{
+  // App 的來源（審計 H4）：iOS 的 capacitor://localhost、Android 的 https://localhost 都拿得到 CORS 標頭；別的網站拿不到
+  const { raw } = setup();
+  for (const o of ["capacitor://localhost", "https://localhost", "ionic://localhost", "http://localhost:5173", "https://watermelon0307.github.io"]) {
+    const r = await raw("OPTIONS", "/chat", { origin: o, "access-control-request-method": "POST" });
+    assert.equal(r.headers.get("access-control-allow-origin"), o, "允許 " + o);
+  }
+  for (const o of ["https://evil.example", "capacitor://evil", "https://localhost.evil.example"]) {
+    const r = await raw("OPTIONS", "/chat", { origin: o, "access-control-request-method": "POST" });
+    assert.equal(r.headers.get("access-control-allow-origin"), null, "不允許 " + o);
+  }
+}
+console.log("origins ok");

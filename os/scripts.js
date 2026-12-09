@@ -6,6 +6,8 @@
  * 付費的官方劇本（SAMPLES 帶 sku＋price，例如 C008 白兔遊樂園 ¥28）：詳情頁免費看；開始玩之前看有沒有買（跟語伴學院一樣：
  *   商城留在這台裝置的擁有清單 warmth.store.owned，登入後再問一次訂單 YWOfficial.orders）；沒買就帶去錢包的商城（Store.html#item=sku）。
  *   Scripts.html#open=<範例 id> 直接打開那本的詳情頁（商城的商品頁用）。
+ *   帶 pack: true 的（C008）：幕後設定、說書規則、開場、結局條件不在公開的 JS 裡，開始玩之前用 YWOfficial.content(sku) 跟後端下載
+ *   （後端查過真的買了才給；loadPack），存在這台裝置的「warmth.scripts.pack.<sku>」。沒登入、沒網路時用這台裝置存過的；後端說沒買就刪掉。
  * 遊玩：AI 當說書人（POST /api/ai/design，使用者自己的 AI 設定：餘溫官方或自己接的模型），每回合回傳劇情＋<<STATE {…}>>（狀態變化、建議行動、結局）。
  *   進度、三格存檔、解鎖的結局存在這台裝置（「warmth.scripts.play.v1」），不會上傳。
  *   戀愛向、成人向的劇本要在 App 裡確認滿 18 才能玩（GET /api/theater/gate：adult 而且沒開未成年模式）；社群列表裡的成人向劇本也只顯示給確認滿 18 的人。
@@ -74,6 +76,32 @@
       return ch;
     }, function (e) { console.warn('[劇本庫] 查不到已購買的劇本，先照這台裝置的紀錄', e && e.message); return false; });
   }
+  // 付費劇本的內容（幕後設定、說書規則、開場、結局條件）放在後端，買了才下載（公開網站只放詳情頁看得到的部分；審計 H3）。
+  // 下載到的存在這台裝置（warmth.scripts.pack.<sku>），沒網路時照樣能玩；後端說沒買（403）就刪掉。
+  var PACK_LS = 'warmth.scripts.pack.', PACKS = {};
+  function applyPack(src, pack) {
+    var c = src.card, n = K.norm(Object.assign({}, c, { rules: pack.rules, opening: pack.opening, first: pack.first, endings: Array.isArray(pack.endings) && pack.endings.length ? pack.endings : c.endings }));
+    c.rules = n.rules; c.opening = n.opening; c.first = n.first; c.endings = n.endings;
+    src.secret = typeof pack.secret === 'string' ? pack.secret : '';
+    PACKS[src.sku] = pack;
+  }
+  function loadPack(src) {
+    if (!paid(src) || !src.pack) return Promise.resolve();
+    if (PACKS[src.sku]) { applyPack(src, PACKS[src.sku]); return Promise.resolve(); }
+    var O = null; try { O = TOP.YWOfficial || null; } catch (e) { O = null; }
+    var cached = lsJson(PACK_LS + src.sku, null);
+    function fromCache(err) { if (cached && cached.pack && typeof cached.pack === 'object') { applyPack(src, cached.pack); return; } throw err; }
+    if (!O || !O.signedIn || !O.content) return Promise.resolve().then(function () { fromCache(new Error('要先登入餘溫帳號，才能下載付費劇本的內容（設定 → 帳號與身分）')); });
+    return O.content(src.sku).then(function (r) {
+      if (!r || !r.pack || typeof r.pack !== 'object') throw new Error('劇本內容是空的');
+      try { localStorage.setItem(PACK_LS + src.sku, JSON.stringify({ v: r.version || 1, at: Date.now(), pack: r.pack })); } catch (e) { console.warn('[劇本庫] 劇本內容沒存到這台裝置（空間不夠？）', e && e.message); }
+      applyPack(src, r.pack);
+    }, function (e) {
+      if (e && e.status === 403) { try { localStorage.removeItem(PACK_LS + src.sku); } catch (x) { /* 略過 */ } delete OWNED[src.sku]; throw Object.assign(new Error((e && e.message) || '還沒買這本劇本'), { notOwned: true }); }
+      console.warn('[劇本庫] 下載付費劇本的內容失敗', e && e.status, e && e.message);
+      fromCache(e);
+    });
+  }
   function coinsOf(cny) { return (Number(cny) * 500).toLocaleString('en-US'); }
   function buySheet(src, why) {
     var c = src.card;
@@ -98,7 +126,7 @@
       (paid(src) ? (owns(src) ? '<em class="sc-own">已解鎖</em>' : '<em class="sc-price">¥' + src.price + '</em>') : '') + '</span></span></button>';
   }
   var SRC = {};   // key → { key, kind, id, card, author, plays, likes, row }
-  function srcSample(s) { var k = 'o:' + s.id; return (SRC[k] = { key: k, kind: 'o', id: s.id, card: s.card, author: s.author, code: s.code || '', sku: s.sku || '', price: s.price || 0, secret: s.secret || '' }); }
+  function srcSample(s) { var k = 'o:' + s.id; return (SRC[k] = { key: k, kind: 'o', id: s.id, card: s.card, author: s.author, code: s.code || '', sku: s.sku || '', price: s.price || 0, secret: s.secret || '', pack: !!s.pack }); }
   function sampleById(id) { return K.SAMPLES.filter(function (x) { return x.id === id; })[0] || null; }
   function srcRow(r) {
     var k = 'c:' + r.id, card = K.norm(Object.assign({}, r.card || {}, { cover: r.cover || '', title: r.title, tagline: r.tagline, intro: r.intro, genre: r.genre, tags: r.tags, romance: r.romance, adult: !!((r.card && r.card.adult) || (r.rating && r.rating.adult)) }));
@@ -235,14 +263,18 @@
   }
   function blk(t, body) { return '<section class="sc-blk"><h3>' + esc(t) + '</h3>' + body + '</section>'; }
   function sheet(body, foot, label) {
+    clearTimeout(closeT);
     sheetWrap.hidden = false; sheetWrap.classList.remove('out');
     sheetWrap.innerHTML = '<div class="sc-dim" data-a="close"></div><div class="sc-sheet" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '"><div class="sc-sbody">' + body + '</div>' + (foot || '') + '</div>';
     var f = sheetWrap.querySelector('.sc-sheet button, .sc-sheet input'); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
   }
+  // 關閉有 260ms 動畫；動畫中又開新的面板（例如按開始後馬上跳出「購買」）要取消這次關閉，不然新面板會被一起收掉
+  var closeT = 0;
   function closeSheet() {
     if (sheetWrap.hidden) return;
     sheetWrap.classList.add('out');
-    setTimeout(function () { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; sheetWrap.classList.remove('out'); }, REDUCE ? 10 : 260);
+    clearTimeout(closeT);
+    closeT = setTimeout(function () { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; sheetWrap.classList.remove('out'); }, REDUCE ? 10 : 260);
   }
 
   function likeCur(b) {
@@ -464,6 +496,17 @@
       refreshOwned().then(function () { if (owns(src)) startPlay(src, fresh); else buySheet(src, '「' + c.title + '」是付費劇本，買了之後才能開始玩。'); });
       return;
     }
+    if (paid(src) && src.pack && !PACKS[src.sku]) {
+      if (src.loading) return;
+      src.loading = true; toast('正在下載劇本內容…');
+      loadPack(src).then(function () { src.loading = false; startPlay(src, fresh); }, function (e) {
+        src.loading = false;
+        if (e && e.notOwned) buySheet(src, '「' + c.title + '」是付費劇本，買了之後才能開始玩。');
+        else toast('劇本內容沒有下載到：' + ((e && e.message) || '請稍後再試'));
+      });
+      return;
+    }
+    if (paid(src) && src.pack) applyPack(src, PACKS[src.sku]);
     gate(c).then(function (ok) {
       if (!ok) return;
       var P = plays(), rec = P[src.key];

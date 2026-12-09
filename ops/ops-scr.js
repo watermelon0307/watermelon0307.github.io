@@ -13,7 +13,7 @@
   var ST = { pending: '待審核', approved: '已上架', rejected: '未通過', hidden: '已下架' };
   var KINDS = { minor: '涉及未成年人的不當內容', sexual: '色情、露骨', real_person: '冒用或影射真人', copyright: '抄襲、侵權', hate: '仇恨、歧視、霸凌', spam: '廣告、洗版', other: '其他' };   // 跟 os/script-card.js 的 REPORTS 一樣
   var GEN = { daily: '日常', romance: '戀愛', mystery: '懸疑', fantasy: '奇幻', scifi: '科幻', ancient: '古風', horror: '驚悚', comedy: '喜劇' };
-  function esc(s) { return H ? H.esc(s) : String(s); }
+  function esc(s) { return H ? H.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function UI() { return window.WarmthOpsUI; }
   function say(e) { if (H.oops) H.oops(e); else H.toast(e.message); }
   function okCv(a) { return /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(String(a || '')) ? a : ''; }

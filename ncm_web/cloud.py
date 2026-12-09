@@ -27,6 +27,8 @@ ncm_web 雲端唯讀版（給餘溫網站的「雲端音樂」公開播放器用
   NCM_ALLOW_ORIGINS    允許呼叫的網站，逗號分隔。預設 https://watermelon0307.github.io
   NCM_RATE_IP          每個 IP 每分鐘幾次（預設 240）
   NCM_RATE_ALL         整台每分鐘幾次（預設 3000）
+  NCM_TRUST_HOPS       前面有幾層會在 X-Forwarded-For「加上」來源位址的代理（預設 1：Tailscale Funnel、Render 都是一層；
+                       0＝完全不看這個標頭）。只有連線來自本機或內網（自己的反向代理）時才看，而且只信代理加上的那一個
   NCM_TOKEN_KEY        加密通行證用的密鑰（隨機長字串；Render 會自動產生）。沒設的話每次重啟都換一把，大家要重新掃碼
   MUSIC_U              （可不填）網易雲登入 Cookie。填了之後，任何打開網站的人都是用「你的帳號」取播放地址，
                        帳號有被風控的風險；只填在平台的環境變數／Secret，不要寫進檔案或貼到任何地方。
@@ -35,6 +37,7 @@ ncm_web 雲端唯讀版（給餘溫網站的「雲端音樂」公開播放器用
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import re
@@ -56,6 +59,7 @@ ORIGINS = set(
 )
 RATE_IP = max(1, int(os.environ.get("NCM_RATE_IP", "240") or 240))
 RATE_ALL = max(1, int(os.environ.get("NCM_RATE_ALL", "3000") or 3000))
+TRUST_HOPS = max(0, int(os.environ.get("NCM_TRUST_HOPS", "1") or 0))
 
 # 雲端不寫 Cookie 檔（容器檔案系統是暫時的，也不該把登入態落地）；有給 MUSIC_U 才帶登入態
 S.JAR.save = lambda: None
@@ -165,6 +169,41 @@ def _uid():
 _rate_lock = threading.Lock()
 _hits = {}        # ip -> [時間戳…]
 _all_hits = []
+
+
+def _near(addr):
+    """連線是不是來自本機或內網（自己的反向代理：Tailscale Funnel 的 tailscaled、平台的負載平衡）。"""
+    try:
+        a = ipaddress.ip_address((addr or "").split("%")[0])
+    except ValueError:
+        return addr == "localhost"
+    if getattr(a, "ipv4_mapped", None):
+        a = a.ipv4_mapped
+    return a.is_loopback or a.is_private or a.is_link_local
+
+
+def _client_ip(peer, fwd):
+    """算每個 IP 上限用的來源位址。
+    X-Forwarded-For 最前面的幾個是使用者自己可以亂填的（以前取第一個：每次帶不同的假位址就能繞過每個 IP 的上限）。
+    現在只有連線來自本機或內網時才看這個標頭，而且只取最後 TRUST_HOPS 個裡最前面那個——那是我們自己的代理加上的。
+    前面有代理卻沒帶來源位址時，看到的都是本機：這時所有人會被算成同一個 IP，一百多人共用一個「每 IP」額度一下就被擋，
+    所以回空字串＝不分 IP，只看整台的上限（RATE_ALL）。"""
+    ip = peer or ""
+    if TRUST_HOPS and _near(ip):
+        hops = [h.strip() for h in (fwd or "").split(",") if h.strip()]
+        if hops:
+            ip = hops[max(0, len(hops) - TRUST_HOPS)]
+    return "" if ip == "localhost" or _loop(ip) else ip
+
+
+def _loop(addr):
+    try:
+        a = ipaddress.ip_address((addr or "").split("%")[0])
+    except ValueError:
+        return False
+    if getattr(a, "ipv4_mapped", None):
+        a = a.ipv4_mapped
+    return a.is_loopback
 
 
 def _rate_ok(ip):
@@ -520,11 +559,7 @@ class Handler(BaseHTTPRequestHandler):
         sys.stdout.flush()
 
     def _ip(self):
-        fwd = self.headers.get("X-Forwarded-For", "")
-        ip = (fwd.split(",")[0].strip() if fwd else "") or self.client_address[0]
-        # 前面有代理（例如 Tailscale funnel）卻沒帶來源位址時，看到的都是本機：這時所有人會被算成同一個 IP，
-        # 一百多人共用一個「每 IP」額度一下就被擋。這種情況不分 IP，只看整台的上限（RATE_ALL）
-        return "" if ip in ("127.0.0.1", "::1", "localhost") else ip
+        return _client_ip(self.client_address[0], self.headers.get("X-Forwarded-For", ""))
 
     def _origin(self):
         o = (self.headers.get("Origin") or "").rstrip("/")

@@ -27,6 +27,8 @@
 //   每台最多排 30 則；tick 一輪最多送 100 則（其餘下一分鐘再送）；推播服務回 401／403、或連續失敗 5 次的訂閱刪掉。
 //   推播的 Topic 標頭不加密，所以只送雜湊（推播服務看不出是哪位角色、哪個 App）。
 
+import { originOk, siteList } from "../_shared/origins.ts";
+
 const VERSION = 1;
 const MAX_ITEMS = 30;
 const MAX_AHEAD = 48 * 3600_000;          // 只收 48 小時內
@@ -183,12 +185,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
   const usage = new Map<string, number[]>();
   const st: { vapid: Vapid | null; vapidErr: string; cronOk: { s: string; exp: number } | null } = { vapid: null, vapidErr: "", cronOk: null };
 
-  const origins = () => (get("PUSH_ORIGINS") || get("WARMTH_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
-  function allowed(origin: string) {
-    if (!origin) return false;
-    if (origins().includes(origin)) return true;
-    return /^(http:\/\/(localhost|127\.0\.0\.1)(:\d+)?|capacitor:\/\/localhost|https:\/\/localhost)$/.test(origin);
-  }
+  const allowed = (o: string) => originOk(o, siteList(get("PUSH_ORIGINS"), get("WARMTH_ORIGINS")));   // 網站＋App（capacitor://localhost、https://localhost）＋本機測試：_shared/origins.ts
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";
     const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Max-Age": "86400" };

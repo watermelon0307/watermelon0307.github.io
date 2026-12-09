@@ -3,7 +3,7 @@
    - 等級來自 YWOfficial.quota()：星語（premium）、星環、無垠可以用。 */
 (function () {
   'use strict';
-  var RANK = { free: 0, lite: 1, plus: 2, premium: 3, pro: 4, infinity: 5 };
+  var RANK = { free: 0, lite: 1, plus: 2, twilight: 3, premium: 4, pro: 5, infinity: 6 };
   var OF = null; try { OF = window.top.YWOfficial; } catch (e) { OF = null; }
   if (!OF || !OF.base || !OF.quota) return;
   function lock(q) {
