@@ -45,7 +45,7 @@ def get(path, token, params=None):
 
 
 def query(ref, token, sql, start, end):
-    r = get(ref + "/analytics/endpoints/logs.all", token, {"sql": sql, "iso_timestamp_start": start, "iso_timestamp_end": end})
+    r = get(ref + "/analytics/endpoints/logs", token, {"sql": sql, "iso_timestamp_start": start, "iso_timestamp_end": end})
     if isinstance(r, dict) and r.get("error"):
         raise RuntimeError(clean(json.dumps(r["error"], ensure_ascii=False), 300))
     return (r or {}).get("result") or []
