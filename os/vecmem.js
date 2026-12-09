@@ -255,7 +255,7 @@
   function msgText(m) {
     if (!m) return null;
     var meta = jp(m.meta, {}) || {};
-    if (meta.recalled || meta.error) return null;
+    if (meta.recalled || meta.error || meta.noMem) return null;   // 「不納入記憶」的訊息不建索引
     var k = m.kind || 'text';
     if (k !== 'text' && k !== 'voice' && k !== 'action') return null;
     var t = str(m.content).replace(/\[\[[^\]]*\]\]/g, '').replace(/\s+/g, ' ').trim();
@@ -630,7 +630,7 @@
     var gone = [];
     var ok3 = hits.filter(function (h) {
       var r = h.r;
-      var row = r.type === 'msg' ? q1('SELECT id FROM messages WHERE id = ? AND deleted_at IS NULL', r.id) : q1('SELECT id FROM memories WHERE id = ? AND retracted_at IS NULL AND superseded_by IS NULL', r.id);
+      var row = r.type === 'msg' ? q1('SELECT id FROM messages WHERE id = ? AND deleted_at IS NULL AND instr(COALESCE(meta, \'\'), \'"noMem"\') = 0', r.id) : q1('SELECT id FROM memories WHERE id = ? AND retracted_at IS NULL AND superseded_by IS NULL', r.id);
       if (!row) gone.push(r.k);
       return !!row;
     });

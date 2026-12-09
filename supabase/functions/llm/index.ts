@@ -21,6 +21,8 @@
 //   WARMTH_VISION_ADV    選填：1＝進階模型看得懂圖
 //   WARMTH_MAX_TOKENS    選填：每次回覆最多幾個 token（預設 1200，防止被拿去寫長文）；選了「聊天長度」的聊天照長度另外算（最多 WARMTH_MAX_TOKENS_LONG，預設 8000）
 //   WARMTH_WELCOME       選填：新人見面禮「HELLO WARMTH · 新人見面禮」的贈送虹幣（預設 3500；語音／視訊各 60 秒、新人紀念徽章，見 quota.ts 的 WELCOME；0＝整份不送）
+//   WARMTH_WELCOME_SHARES 選填：領新人禮前要轉發到 QQ／微信幾次（預設 5；0＝不用轉發）。對方不用註冊，前端偵測到轉發就算（見 yw-share.js）；
+//                        次數是前端回報的，伺服器只檢查格式與時間，擋不住改過的用戶端
 //   WARMTH_FIRST_DOUBLE  選填：首充雙倍——tier（預設：每個充值檔位第一次）｜once（帳號第一次充值）｜off
 //   WARMTH_TIP_CODES     選填：off＝不用程式裡的微信個人收款碼（TIP_WECHAT_CODE，付款人自己輸入金額、人工確認）
 //   WARMTH_TIP_WECHAT_CODE 選填：換一個微信收款碼內容（掃收款碼得到的網址）；營運後台上傳的收款碼圖片優先
@@ -99,6 +101,9 @@
 //   GET  /llm/admin/chats?filter=all|flagged|reported&q=&limit=   最近活躍的對話（只有代號，不含內容；q＝關鍵字，會留存取紀錄）
 //   GET  /llm/admin/chats/counts｜admin/chat?id=&after=｜admin/chat/log?limit=   打開一段對話（每次都留存取紀錄）、存取紀錄
 //   GET  /llm/admin/gifts；POST /llm/admin/gifts { target: user|all|filter, code, filter, coins, tier, days, pass, message, valid_days }；POST /llm/admin/gifts/revoke { id }
+//   ── 兌換碼（要先執行 20270101_warmth_redeem_codes.sql）
+//   POST /llm/code                    { code } 玩家在錢包「兌換碼」輸入，領紅利（贈送虹幣）→ { ok, got, note, coins, paid, bonus }；同一帳號同一碼一次、用滿／過期／作廢不能用、1 小時錯 10 次先停
+//   GET  /llm/admin/codes｜admin/codes/batch?id=；POST /llm/admin/codes { batch, coins, max_uses, count, valid_days, note, custom }；POST /llm/admin/codes/revoke { id }
 //        看對話的端點要帶 x-admin-name（營運的名字，encodeURIComponent 過），寫進存取紀錄
 //   ── ANGEL TALK 玩家論壇（要先執行 20261229_warmth_forum.sql）
 //   GET  /llm/forum/list?board=daily|chars|help|create&kind=player|character&sort=new|hot&q=&offset=&limit=&mine=1   貼文清單（不用登入；有登入會標 mine、liked）
@@ -612,9 +617,17 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   // 新人見面禮「HELLO WARMTH · 新人見面禮」：在錢包裡按「領取」（每個新帳號一次）
   // 贈送虹幣（不能買額外對話包、不能提現、不能用在正式通話）＋額外對話額度＋免費語音／視訊通話秒數＋新人紀念徽章
   const welcomeAmount = () => { const raw = get("WARMTH_WELCOME"); return raw === "" ? WELCOME.coins : Math.max(0, Math.floor(Number(raw) || 0)); };
+  const welcomeShares = () => { const raw = get("WARMTH_WELCOME_SHARES"); return raw === "" ? 5 : Math.max(0, Math.min(20, Math.floor(Number(raw) || 0))); };
+  // 前端回報的轉發紀錄 [{ at, via }]：只算 30 天內、via 是 qq／wechat／system／link、彼此隔 3 秒以上的
+  const sharesOf = (b: any) => {
+    const now = Date.now(), list = Array.isArray(b && b.shares) ? b.shares.slice(0, 50) : [];
+    const ats = list.filter((x: any) => x && ["qq", "wechat", "system", "link"].includes(String(x.via)) && Number.isFinite(Number(x.at)) && Number(x.at) <= now + 60000 && now - Number(x.at) < 30 * 86400000).map((x: any) => Number(x.at)).sort((a: number, c: number) => a - c);
+    let n = 0, last = -Infinity; for (const t of ats) if (t - last >= 3000) { n++; last = t; }
+    return n;
+  };
   const welcomeGift = () => {
     const n = welcomeAmount();
-    return n ? { title: WELCOME.title, amount: n, cny: n / RATE, chats: WELCOME.chats, voiceSec: WELCOME.voiceSec, videoSec: WELCOME.videoSec, badge: WELCOME.badge, coinPerReply: COIN_PER_REPLY, firstDay: firstDayDaily(n, WELCOME.chats) } : null;
+    return n ? { title: WELCOME.title, amount: n, shares: welcomeShares(), cny: n / RATE, chats: WELCOME.chats, voiceSec: WELCOME.voiceSec, videoSec: WELCOME.videoSec, badge: WELCOME.badge, coinPerReply: COIN_PER_REPLY, firstDay: firstDayDaily(n, WELCOME.chats) } : null;
   };
   async function welcomeState(uid: string) {
     const g = welcomeGift();
@@ -632,6 +645,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (!n) return json(req, 404, { error: "現在沒有新人禮" });
     const had = await db("warmth_coin_tx?user_id=eq." + who.uid + "&kind=eq.welcome&select=id&limit=1");
     if (had && had.length) return json(req, 409, { error: "新人禮已經領過了" });
+    const need = welcomeShares();
+    if (need) { const b = await req.json().catch(() => ({})), have = sharesOf(b); if (have < need) return json(req, 400, { error: "還要轉發 " + (need - have) + " 次到 QQ／微信才能領", code: "need_share", need, have }); }
     const why = await claimGuard("welcome", who.uid, req, "welcome");
     if (why) return json(req, 429, { error: why === "device" ? "這台裝置已經有別的帳號領過新人禮了" : "這個網路今天已經有好幾個帳號領過新人禮了，明天再試試", code: "claim_limit", why });
     let r: any;
@@ -1783,6 +1798,28 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       throw e;
     }
   }
+  // 兌換碼的資料庫呼叫：CODE_XXX: 訊息 → 400；還沒套用遷移 → 503
+  async function codesDb(req: Request, run: () => Promise<unknown>) {
+    try { return json(req, 200, await run()); } catch (e) {
+      const m = String((e as Error).message || ""), hit = /CODE_([A-Z]+):\s*([^"\\]+)/.exec(m);
+      if (hit) return json(req, hit[1] === "TAKEN" ? 409 : 400, { error: hit[2].trim(), code: "CODE_" + hit[1] });
+      if ((e as any).http === 404 || /PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "兌換碼還沒開通：要先套用 20270101_warmth_redeem_codes.sql（後端部署 → apply）", code: "not_ready" });
+      throw e;
+    }
+  }
+  const CODE_WHY: Record<string, [number, string]> = {
+    bad: [400, "兌換碼的格式不對，再看一下"], none: [404, "找不到這個兌換碼，看看有沒有打錯"], revoked: [410, "這個兌換碼已經停用了"],
+    expired: [410, "這個兌換碼已經過期了"], used_up: [410, "這個兌換碼已經被領完了"], already: [409, "這個兌換碼你已經用過了"], too_many: [429, "輸入錯太多次了，1 小時後再試"],
+  };
+  async function redeemCode(req: Request, who: { uid: string }) {
+    const b = await req.json().catch(() => ({})), code = String((b && b.code) || "").slice(0, 40);
+    if (!code.trim()) return json(req, 400, { error: "請輸入兌換碼", code: "bad" });
+    let r: any;
+    try { r = await rpc("warmth_code_redeem", { p_user: who.uid, p_code: code }); }
+    catch (e: any) { const m = String(e && e.message || ""); if (e && e.http === 404 || /PGRST202|42883|Could not find the function/.test(m)) return json(req, 503, { error: "兌換碼還沒開放，晚一點再來", code: "not_ready" }); throw e; }
+    if (!r || !r.ok) { const w = CODE_WHY[r && r.why] || [400, "沒有兌換成功"]; return json(req, w[0], { error: w[1] + (r && r.why === "none" && r.left != null && r.left <= 3 ? "（再錯 " + r.left + " 次要等 1 小時）" : ""), code: (r && r.why) || "fail" }); }
+    return json(req, 200, { ok: true, got: Number(r.coins) || 0, note: r.note || "", ...(await balanceOf(who.uid)) });   // got＝這次領到的紅利；coins／paid／bonus＝領完的餘額
+  }
   // 營運的名字（寫進存取紀錄）：瀏覽器的標頭只能放英文字，所以前端先 encodeURIComponent
   function opsName(req: Request) { let n = ""; try { n = decodeURIComponent(req.headers.get("x-admin-name") || ""); } catch { n = ""; } return n.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 30); }
   const intOf = (x: unknown) => { const n = Math.floor(Number(x)); return Number.isFinite(n) ? n : 0; };
@@ -1875,6 +1912,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (path === "/admin/chat") { return await opsDb(req, () => rpc("warmth_admin_chat_view", { p_id: intOf(u.searchParams.get("id")), p_who: opsName(req), p_after: intOf(u.searchParams.get("after")) })); }
       if (path === "/admin/chat/log") return await opsDb(req, () => rpc("warmth_admin_access_log", { p_limit: intOf(u.searchParams.get("limit")) || 100 }).then((list) => ({ list })));
       if (path === "/admin/gifts") return await opsDb(req, () => rpc("warmth_admin_gift_list", { p_limit: intOf(u.searchParams.get("limit")) || 50 }).then((list) => ({ list })));
+      if (path === "/admin/codes") return await codesDb(req, () => rpc("warmth_admin_code_list", { p_limit: intOf(u.searchParams.get("limit")) || 50 }).then((list) => ({ list })));
+      if (path === "/admin/codes/batch") { const id = String(u.searchParams.get("id") || ""); if (!/^[0-9a-f-]{36}$/.test(id)) return json(req, 400, { error: "批次代號不對" }); return await codesDb(req, () => rpc("warmth_admin_code_batch", { p_batch: id })); }
       if (path === "/admin/ping") return json(req, 200, { ok: true, v: VERSION, pay: await payInfo().catch(() => null) });
       if (path === "/admin/stats") return json(req, 200, await rpc("warmth_admin_stats", {}));
       if (path === "/admin/orders") return json(req, 200, { list: await rpc("warmth_admin_orders", { p_status: u.searchParams.get("status") || "", p_limit: Number(u.searchParams.get("limit")) || 60 }) });
@@ -1931,6 +1970,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     }
     if (path === "/admin/chat/audit") return await opsDb(req, () => rpc("warmth_admin_chat_audit", { p_on: !!b.on }));
     if (path === "/admin/gifts/revoke") return await opsDb(req, () => rpc("warmth_admin_gift_revoke", { p_id: intOf(b.id) }));
+    if (path === "/admin/codes") {
+      return await codesDb(req, () => rpc("warmth_admin_code_create", { p_by: opsName(req), p_batch: String(b.batch || "").trim().slice(0, 40), p_coins: intOf(b.coins), p_max_uses: intOf(b.max_uses) || 1,
+        p_count: Math.min(500, Math.max(1, intOf(b.count) || 1)), p_valid_days: Math.max(0, intOf(b.valid_days)), p_note: String(b.note || "").trim().slice(0, 60), p_custom: String(b.custom || "").trim().slice(0, 40) || null }));
+    }
+    if (path === "/admin/codes/revoke") { const id = String(b.id || ""); if (!/^[0-9a-f-]{36}$/.test(id)) return json(req, 400, { error: "批次代號不對" }); return await codesDb(req, () => rpc("warmth_admin_code_revoke", { p_batch: id })); }
     if (path === "/admin/grant") {
       const uid = await resolveUser(b); if (!uid) return json(req, 404, { error: "找不到這個帳號" });
       if (b.coins) { const n = Math.floor(Number(b.coins)); if (!(n > 0)) return json(req, 400, { error: "虹幣數量不對" }); await rpc("warmth_coins_add", { p_user: uid, p_amount: 0, p_bonus: n, p_kind: "grant", p_ref: null, p_note: b.note ? String(b.note).slice(0, 100) : "營運方贈送" }); return json(req, 200, { ok: true, user: uid, coins: await walletOf(uid) }); }
@@ -2130,6 +2174,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "GET" && path === "/limits") return json(req, 200, await limitsView(who.uid));
       if (req.method === "POST" && path === "/redeem") return await redeem(req, who);
       if (req.method === "POST" && path === "/welcome") return await claimWelcome(req, who);
+      if (req.method === "POST" && path === "/code") return await redeemCode(req, who);
       if (req.method === "GET" && path === "/tasks") return await taskState(who.uid).then((s) => json(req, 200, s), (e) => tasksOff(req, e));
       if (req.method === "POST" && path === "/tasks/claim") return await claimTask(req, who).catch((e) => tasksOff(req, e));
       if (req.method === "POST" && path === "/limits") return await setLimits(req, who);

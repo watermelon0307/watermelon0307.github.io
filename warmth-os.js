@@ -49,6 +49,7 @@
   NAMES.Wander = "平行漫遊"; PLAIN.add("Wander");   // 平行漫遊 WANDER（os/Wander.html）：3D 微縮城市＋角色自主旅行
   NAMES.Identity = "身分中心"; PLAIN.add("Identity");   // 身分中心（os/Identity.html）：小號的切換、建立、管理；外殼另有快速切換的底板（identitySheet）
   NAMES.Creator = "創作者收益"; PLAIN.add("Creator");   // 創作者收益（os/Creator.html）：創作者商城的分潤明細、結算、提現；規則見 os/market-settle.js
+  NAMES.Help = "使用指南與幫助"; PLAIN.add("Help");   // 使用指南與幫助（os/Help.html）：新手教學（yw-tutorial.js）的章節、清單、搜尋、小幫手、獎勵紀錄
   NAMES.Guide = "新手引導"; PLAIN.add("Guide");   // 新手引導（os/Guide.html）：一步一步介紹功能、虹幣與儲值；第一次登入的歡迎卡與設定 › 幫助與關於會連過去
   NAMES.Beta = "內測說明"; PLAIN.add("Beta");   // 內測說明（os/Beta.html）：這次內測要試什麼、怎麼回報、已知問題；設定最上面與第一次登入的歡迎卡會連過去
   NAMES.World = "世界頻道"; PLAIN.add("World");   // 世界頻道（os/World.html）：角色們聊天、組隊探索、交朋友；後端 /api/social/*
@@ -348,7 +349,7 @@
       if (!betaDue() || ++tries > 480) return;   // 最多看 20 分鐘；下次打開再說
       let busyNow = !visible || !booted || html.classList.contains("wos-legacy") || html.classList.contains("wos-boot") || dreamFront || html.classList.contains("wos-dreaming") ||
         wins.length !== 1 || !(wins[0] && wins[0].ready) || busy > 0 || instSheet || instCard || CALL_RE.test(location.hash) || document.hidden ||
-        !!document.querySelector("#ywn, #wos-stuck, #ywlock, .yid-gate, .wos-opening.front");
+        !!document.querySelector("#ywn, #wos-stuck, #ywlock, .yid-gate, .wos-opening.front") || !!(window.YWTutorial && window.YWTutorial.running);   // 新手教學正在跑：歡迎卡會蓋住提示卡，等教學停了再說
       if (!busyNow) { try { const id = window.YowenID, se = id && id.session ? id.session() : null; if (id && !(se && se.id)) busyNow = true; } catch { busyNow = true; } }   // 還沒登入
       if (busyNow) { betaClear = 0; betaT = setTimeout(tryBeta, 2500); return; }
       if (!betaClear) betaClear = Date.now();
@@ -396,7 +397,7 @@
       close();
       if (k === "report") nav(urlOf("Feedback") + "#bug", {});
       else if (k === "guide") nav(urlOf("Beta"), {});
-      else if (k === "tour") nav(urlOf("Guide"), {});
+      else if (k === "tour") { const T = window.YWTutorial; if (T) T.start("ch01"); else nav(urlOf("Guide"), {}); }   // 新手教學（yw-tutorial.js）：第一章「初次見面」；舊的圖文引導在「使用指南與幫助」裡還看得到
       else if (k === "chat") nav(urlOf("Main"), {});
     });
     el.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
