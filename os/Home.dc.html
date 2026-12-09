@@ -3517,7 +3517,7 @@ class Component extends DCLogic {
   }
   csTlEv(ev) {
     ev.forEach((e) => {
-      if (e.k === 'done' && !e.late && !e.stop) { this.csBeep(); this.csToast(e.ph === 'focus' ? '專注完成！休息一下吧' : '休息結束，準備下一輪'); }
+      if (e.k === 'done' && !e.late && !e.stop) { this.csTlChime(); this.csToast(e.ph === 'focus' ? '專注完成！休息一下吧' : '休息結束，準備下一輪'); }
       else if (e.k === 'lv') this.csToast('時光番茄鐘升級了：Lv.' + e.lv);
     });
   }
@@ -4049,6 +4049,11 @@ class Component extends DCLogic {
   csNzTimer(id, min) {
     if ((this.state.csAu || {}).nz !== id) this.csNzPlay(id);
     setTimeout(() => this.setState((s) => ({ csAu: Object.assign({}, s.csAu, { nzEnd: min ? Date.now() + min * 60000 : 0, nzMin: min }) })), 0);
+  }
+  // 時光番茄鐘小組件的完成音：像八音盒的三個音（正弦＋泛音、長尾），不用嗶聲
+  csTlChime() {
+    const ac = this.csAC(); if (!ac) return;
+    try { if (ac.state === 'suspended' && ac.resume) ac.resume(); [[1318.5, 0], [987.8, 0.16], [1568, 0.32]].forEach(([f, dl]) => { const t = ac.currentTime + dl, g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3); g.connect(ac.destination); [[1, 1], [2.76, 0.18], [5.4, 0.05]].forEach(([r, a]) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = 'sine'; o.frequency.value = f * r; og.gain.value = a; o.connect(og); og.connect(g); o.start(t); o.stop(t + 1.35); }); }); } catch (e) {}
   }
   csBeep() {
     const ac = this.csAC(); if (!ac) return;

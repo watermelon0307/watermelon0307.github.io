@@ -10,7 +10,7 @@
     { id: 'roundtable', n: '圓桌會議', href: 'RoundTable.html', s: '把好幾個角色請到同一張圓桌，丟一個題目，大家一起討論。', tags: ['多角色', '討論'] },
     { id: 'paint', n: '流光畫室', href: 'Paint.html', img: 'lumina/lumina-icon-256.webp', s: '筆刷、圖層與繪畫回放；畫好的作品收在自己的作品庫。', tags: ['繪畫', '圖層'] },
     { id: 'boardclub', n: '桌遊俱樂部', href: 'BoardClub.html', s: '跟角色一起玩牌、下棋和各種桌遊。', tags: ['桌遊', '牌', '棋類'] },
-    { id: 'timelab', n: '時光番茄鐘', href: 'TimeLab.html', s: '番茄鐘、今日任務、習慣打卡、12 種環境音混音、像素冒險和角色陪讀：完成現實裡的任務，慢慢養大自己的小世界。取得後主畫面還能加「時光番茄鐘」小組件。', tags: ['番茄鐘', '專注', '習慣', '環境音'] }
+    { id: 'timelab', n: '時光番茄鐘', href: 'TimeLab.html', s: '日系手繪、治癒系的番茄鐘：13 種會跟著進度動起來的插畫計時器、六種介面風格、今日任務與習慣打卡、12 種環境音混音、角色陪讀。專注換來時光露珠，在時光花園種花、收集寵物和家具。取得後主畫面還能加「時光番茄鐘」小組件。', tags: ['番茄鐘', '專注', '習慣', '環境音', '花園'] }
   ];
   function read() { try { var a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function write(a) { try { localStorage.setItem(KEY, JSON.stringify(a)); return true; } catch (e) { return false; } }
