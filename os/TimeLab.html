@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>時光番茄鐘</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="TimeLab"></script>
+<link rel="stylesheet" href="timelab.css?v=20261209a">
+</head>
+<body>
+<div id="tlroot" class="st-hand" data-wos-root>
+  <header class="tl-top">
+    <button type="button" class="tl-ic" data-a="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="tl-tt"><b>時光番茄鐘</b><small>TIME LAB · 餘溫時光研究所</small></div>
+    <button type="button" class="tl-ic" data-a="style" id="tlstyle" aria-label="切換風格"></button>
+    <button type="button" class="tl-ic" data-a="settings" aria-label="設定"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7 7 0 0 1-2 1.2L14.8 21h-4l-.3-2.4a7 7 0 0 1-2-1.2l-1.9.7-2-3.4 1.6-1.2a7 7 0 0 1 0-2.4L4.6 9.3l2-3.4 1.9.7a7 7 0 0 1 2-1.2L10.8 3h4l.3 2.4a7 7 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7 7 0 0 1 0 2.4z"/></svg></button>
+  </header>
+  <main id="tlview" class="tl-view"></main>
+  <nav id="tlnav" class="tl-nav" role="tablist" aria-label="分頁"></nav>
+  <div id="tlimm" class="tl-imm" hidden></div>
+  <div id="tlsheet" class="tl-sheetwrap" hidden></div>
+  <div id="tltoast" class="tl-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="../yw-timelab.js?v=20261209a"></script>
+<script src="timelab-sound.js?v=20261209a"></script>
+<script src="timelab-art.js?v=20261209a"></script>
+<script src="timelab.js?v=20261209a"></script>
+</body>
+</html>
