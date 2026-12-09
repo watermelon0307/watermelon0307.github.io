@@ -11,7 +11,7 @@
 
   var TABS = [['focus', '專注'], ['tasks', '任務'], ['sound', '音景'], ['quest', '冒險'], ['stats', '統計']];
   var GUARDS = [['free', '自由模式', '不限制，想離開就離開'], ['light', '輕度模式', '離開這一頁再回來時提醒你'], ['deep', '深度模式', '開始專注自動進沉浸畫面，減少提示'], ['exam', '考試模式', '沉浸畫面裡只剩計時；長按才能緊急退出']];
-  var CMODES = [['quiet', '安靜自習', '角色只陪著，不說話'], ['sync', '同步學習', 'TA 也有自己的學習進度，跟你一起累積'], ['chat', '休息時間聊天', '專注時安靜，休息時可以跟 TA 聊兩句（會用到 AI 額度）']];
+  var CMODES = [['quiet', '安靜自習', '角色只陪著做自己的事，不說話'], ['cheer', '完成時打氣', '每一段結束時說一句鼓勵（本機準備好的話，不用 AI）'], ['chat', '休息時間聊天', '一樣會打氣；休息時還可以跟 TA 聊兩句（會用到 AI 額度）']];
   var CSTATE = { read: '看書中', write: '寫字中', pc: '用電腦', tea: '喝茶', tidy: '整理桌面', music: '聽音樂', plant: '照顧植物', doze: '打瞌睡', wait: '等你開始' };
   var PRESETS = [['雨夜書房', { cat: 45, rain: 62, fire: 34 }], ['下雨的深夜圖書館', { rain: 55, library: 45, page: 30, clock: 20 }], ['貓咪午睡時間', { cat: 60, clock: 25, wind: 15 }],
     ['魔女的秘密書房', { fire: 45, page: 35, thunder: 25, rain: 30 }], ['海邊咖啡廳', { waves: 50, cafe: 45 }], ['森林小屋', { wind: 45, birds: 50, fire: 20 }], ['深夜趕工', { keys: 45, rain: 35, clock: 20 }]];
@@ -301,7 +301,7 @@
       S.chars.map(function (x) { return '<button type="button" role="radio" data-a="setComp" data-k="' + esc(x.id) + '" aria-checked="' + (c.comp === x.id) + '">' + avatar(x) + '<span>' + esc(x.name) + '</span></button>'; }).join('') + '</div>' +
       (S.chars.length ? '' : '<p class="tl-note">還沒有角色，或沒有連上伺服器。先到聊天加一位角色。</p>') +
       '<div class="tl-opts" style="margin-top:12px">' + CMODES.map(function (m) { return '<button type="button" class="tl-opt" role="radio" data-a="setCMode" data-k="' + m[0] + '" aria-checked="' + (c.cmode === m[0]) + '"><span><b>' + m[1] + '</b><small>' + m[2] + '</small></span></button>'; }).join('') + '</div>' +
-      (comp() ? '<div class="tl-row" style="margin-top:12px;flex-wrap:wrap"><button type="button" class="tl-btn ghost" data-a="chatNow"' + (S.chatBusy ? ' disabled' : '') + '>' + svg('chat') + '跟 TA 聊兩句</button>' + (W && W.openApp ? '<button type="button" class="tl-btn ghost" data-a="openChat">問問題、練口說：去聊天</button>' : '') + '</div>' : ''));
+      (comp() && c.cmode === 'chat' ? '<div class="tl-row" style="margin-top:12px;flex-wrap:wrap"><button type="button" class="tl-btn ghost" data-a="chatNow"' + (S.chatBusy ? ' disabled' : '') + '>' + svg('chat') + '跟 TA 聊兩句</button>' + (W && W.openApp ? '<button type="button" class="tl-btn ghost" data-a="openChat">問問題、練口說：去聊天</button>' : '') + '</div>' : ''));
   }
   function bindSheet() {
     var t = st.t, L = TL.todayTasks(st, Date.now()).filter(function (x) { return !TL.taskDone(x, Date.now()); }), cur = t ? t.task : '';
@@ -355,7 +355,7 @@
       if (st.cfg.chime && SND) SND.chime(doneF ? 'focus' : 'break');
       buzz(doneF ? [60, 80, 60, 80, 120] : [40, 60, 40]);
       notify(doneF ? '專注完成 🍅' : '休息結束', doneF ? '休息一下，喝口水。' : '準備開始下一輪。');
-      if (comp()) { var L = doneF ? LINES.focus : LINES.brk; S.bub = L[Math.floor(Math.random() * L.length)]; S.bubT = Date.now() + 7000; }
+      if (comp() && st.cfg.cmode !== 'quiet') { var L = doneF ? LINES.focus : LINES.brk; S.bub = L[Math.floor(Math.random() * L.length)]; S.bubT = Date.now() + 7000; }
     }
     msgs.forEach(say);
   }
