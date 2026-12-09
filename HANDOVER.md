@@ -207,6 +207,13 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試：`node tools/moments-test/moments.e2e.mjs`（27 項）。
 - 介面工作室的預覽對話＝最近聊過天的角色（`os/demo-chars.js` 的 Studio；聊得夠多就用你們真的最近幾句）。還沒換的：Main 隱藏對話框的讀屏文字。
 
+## 7d. 視覺小說模式：介面與背景包、匯入立繪包的服裝（12/10）
+
+- `os/vn-skin.js`（`window.YWVNSkin`）：使用者在設置 › 介面風格匯入 zip（`manifest.json` 的 `type: "vnskin"`），存在這台裝置的 IndexedDB `warmth-vnskin`，不上傳。換對話框、手寫選單字樣、背景圖；`style: "ebox"` 是空盒子版面（`vn.css` 的 `[data-skin="ebox"]`：人站正中間半身、底部霧面字幕帶、紫色小名字、台詞加引號、History／Save／Load／Skip／Auto／Preferences 圖片選單）。
+- 背景：設置 › 背景 可固定這段聊天用哪張，不固定就照 manifest 的 `auto`（清晨／白天／黃昏／夜）換。偏好存在 `warmth.vn.v1` 的 `skin`、`bg[聊天室]`。
+- `os/vn-pack.js`：匯入的立繪包 zip 可以帶 `manifest.json`（和內建包同格式，子資料夾＝服裝），`suggestFor.names` 對得上角色名字（中文可部分包含）就自動綁。上限改成 400 張／160MB。
+- 空盒子的立繪、介面、背景是**使用者自己遊戲解包的官方美術，不能放進這個公開倉庫**。轉檔後的 zip 只在她電腦的 `C:\Users\User\warmth\vn-assets\`（.gitignore 也擋了 `vn-assets/`）。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）

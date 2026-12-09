@@ -522,3 +522,86 @@ html.vn-on .wos-fit, html.vn-on .wos-fit * { animation-play-state: paused !impor
 .vn-pk-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--vn-line2); color: var(--vn-sub); font-size: 11px; line-height: 1.3; }
 .vn-pk-cell img { width: 100%; height: 110px; object-fit: cover; object-position: 50% 0; }
 .vn-pk-cell[aria-pressed="true"] { color: var(--vn-ink); box-shadow: inset 0 0 0 2px var(--vn-glow); }
+
+/* ---------- 介面與背景包（vn-skin.js） ---------- */
+.vn-bgi { background-size: cover; background-position: 50% 50%; background-repeat: no-repeat; }
+.vn-bg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.vn-bg-cell { display: flex; flex-direction: column; gap: 5px; padding: 0; text-align: left; color: var(--vn-sub); font-size: 11.5px; letter-spacing: .06em; }
+.vn-bg-cell img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--vn-line2); background: color-mix(in srgb, var(--vn-deep) 70%, #000); }
+.vn-bg-cell span { min-height: 1.3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vn-bg-cell[aria-pressed="true"] { color: var(--vn-ink); }
+.vn-bg-cell[aria-pressed="true"] img { outline: 2px solid var(--vn-glow); outline-offset: 2px; }
+.vn-bgnow { display: flex; align-items: center; gap: 12px; padding: 0 16px 0 6px; text-align: left; }
+.vn-bgnow .th { flex: none; width: 64px; height: 36px; border-radius: 16px 6px 6px 16px; background-size: cover; background-position: center; }
+
+/* ---------- 空盒子（data-skin="ebox"）：背景鋪滿、人站正中間、底部一條霧面字幕帶、手寫字的選單 ---------- */
+.vn[data-skin="ebox"][data-orient] {
+  --vn-font: 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', 'Heiti TC', 'Source Han Sans TC', sans-serif;
+  --vn-fs: clamp(15.5px, 1.72vw, 22px);
+  --vn-lh: 1.72;
+  --sk-tl: 25vw; --sk-tw: 54vw;
+  --vn-pl: var(--sk-tl); --vn-pr: calc(100vw - var(--sk-tl) - var(--sk-tw)); --vn-pt: calc(var(--vn-fs) * 1.5 + 14px);
+  --vn-ink: #F3F1F8; --vn-sub: rgba(226, 222, 238, .62); --sk-name: #9C8BFF;
+  background: #0D0C12;
+}
+.vn[data-skin="ebox"][data-orient="port"] { --sk-tl: 7vw; --sk-tw: 86vw; }
+@media (max-height: 520px) { .vn[data-skin="ebox"][data-orient] { --vn-fs: 15px; --vn-lh: 1.62; } }
+/* 不要餘溫自己的佈景裝飾：粒子、顆粒、斜寫的大字、直排簽名、表情小符號 */
+.vn[data-skin="ebox"] .vn-fx, .vn[data-skin="ebox"] .vn-grain, .vn[data-skin="ebox"] .vn-deco, .vn[data-skin="ebox"] .vn-emote { display: none; }
+.vn[data-skin="ebox"] .vn-shade { background: radial-gradient(120% 90% at 50% 40%, transparent 58%, rgba(6, 5, 10, .42) 125%); }
+.vn[data-skin="ebox"] .vn-floor { height: calc(var(--vn-boxh, 200px) + 40px); background: linear-gradient(180deg, transparent, rgba(10, 9, 14, .32) 70%); }
+/* 字幕帶：遊戲原本的對話框圖（霧面＋淡淡的 Empty Box 字樣），貼著畫面底部、左右滿版 */
+.vn[data-skin="ebox"] .vn-box, .vn[data-skin="ebox"][data-orient] .vn-box { left: 0; right: 0; width: auto; transform: none; bottom: var(--vn-kb, 0px); border-radius: 0; padding-bottom: max(2px, env(safe-area-inset-bottom)); background: var(--sk-textbox, none) 50% 100% / 100% 100% no-repeat, linear-gradient(180deg, rgba(12, 11, 16, 0), rgba(12, 11, 16, .42) 34%, rgba(12, 11, 16, .6)); box-shadow: none; }
+.vn[data-skin="ebox"] .vn-box::before, .vn[data-skin="ebox"] .vn-box::after { display: none; }
+/* 名字：小小的、紫色，在台詞左上；不要【】和細線 */
+.vn[data-skin="ebox"] .vn-name { left: var(--sk-tl); right: calc(100vw - var(--sk-tl) - var(--sk-tw) - 40px); top: calc(var(--vn-pt) - var(--vn-fs) * 1.5 - 8px); bottom: auto; min-height: 0; height: calc(var(--vn-fs) * 1.5); gap: 8px; font-size: calc(var(--vn-fs) * .92); line-height: 1; font-weight: 600; letter-spacing: .04em; color: var(--sk-name); text-shadow: 0 0 10px rgba(110, 90, 255, .35), 0 1px 2px rgba(0, 0, 0, .6); z-index: 2; }
+.vn[data-skin="ebox"] .vn-name .br, .vn[data-skin="ebox"] .vn-name .ln { display: none; }
+.vn[data-skin="ebox"] .vn-name.me { color: #C9C3DA; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.vn[data-skin="ebox"] .vn-rc { height: auto; font-size: 12px; color: var(--vn-sub); }
+.vn[data-skin="ebox"] .vn-rc b { color: var(--sk-name); }
+.vn[data-skin="ebox"] .vn-more { top: 0; bottom: auto; right: max(4px, 2vw); opacity: .55; }
+.vn[data-skin="ebox"] .vn-main { min-height: calc(var(--vn-fs) * var(--vn-lh) * 2 + var(--vn-pt) + 6px); padding-bottom: 2px; }
+.vn[data-skin="ebox"] .vn-say { letter-spacing: .03em; text-shadow: 0 1px 3px rgba(0, 0, 0, .7), 0 0 14px rgba(0, 0, 0, .35); }
+/* 台詞加上引號（“……” 也是 TA 正在想） */
+.vn[data-skin="ebox"] .vn-say:not(.act):not(.narr)::before { content: '“'; }
+.vn[data-skin="ebox"] .vn-say:not(.act):not(.narr)::after { content: '”'; }
+.vn[data-skin="ebox"] .vn-say.act { color: #D7D2E6; }
+.vn[data-skin="ebox"] .vn-say.narr { color: #D7D2E6; }
+.vn[data-skin="ebox"] .vn-wait { gap: .22em; vertical-align: middle; }
+.vn[data-skin="ebox"] .vn-wait i { width: .2em; height: .2em; }
+.vn[data-skin="ebox"] .vn-cue { right: calc(100vw - var(--sk-tl) - var(--sk-tw)); color: rgba(226, 222, 238, .7); }
+/* 輪到你：上面一行小字「對 TA 說」，字直接打在帶子上，沒有框 */
+.vn[data-skin="ebox"] .vn-in::before { content: attr(data-hint); display: block; margin: -4px 0 6px; font-size: 12px; letter-spacing: .1em; color: rgba(226, 222, 238, .55); }
+.vn[data-skin="ebox"] .vn-in textarea { min-height: calc(var(--vn-fs) * var(--vn-lh) + 6px); color: #fff; caret-color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); border-bottom: 1px solid rgba(255, 255, 255, .16); padding-bottom: 4px; }
+.vn[data-skin="ebox"] .vn-inbar { margin-right: 0; }
+.vn[data-skin="ebox"] .vn-tbtn { color: rgba(226, 222, 238, .7); }
+.vn[data-skin="ebox"] .vn-send > span { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
+.vn[data-skin="ebox"] .vn-send:not(:disabled) > span { background: rgba(255, 255, 255, .9); color: #17151F; }
+/* 選單：History Save Load Skip Auto Preferences，平常是灰的手寫字，指到／開著時發白光 */
+.vn-menu.sk { gap: 0; }
+.vn[data-skin="ebox"] .vn-menu.sk { justify-content: space-between; height: clamp(26px, 3.3vw, 40px); padding: 0 16vw 6px 17vw; }
+.vn[data-skin="ebox"][data-orient="port"] .vn-menu.sk { padding: 0 5vw 2px; }
+.vn-menu .sk { position: relative; height: 100%; aspect-ratio: var(--ar, 3); min-width: 44px; padding: 0; }
+.vn-menu .sk img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: opacity .25s ease; -webkit-user-drag: none; }
+.vn-menu .sk .i { opacity: .5; }
+.vn-menu .sk .h { opacity: 0; }
+.vn-menu .sk[aria-pressed="true"] .i { opacity: 0; }
+.vn-menu .sk[aria-pressed="true"] .h { opacity: 1; }
+.vn-menu .sk[aria-pressed="true"]::after { display: none; }
+@media (hover: hover) { .vn-menu .sk:hover .i { opacity: 0; } .vn-menu .sk:hover .h { opacity: 1; } }
+.vn-menu .sk:active .h { opacity: 1; }
+/* 上方：只留淡淡的返回與兩顆小鈕，不搶畫面 */
+.vn[data-skin="ebox"] .vn-back { background: rgba(12, 11, 16, .34); box-shadow: none; color: rgba(243, 241, 248, .86); }
+.vn[data-skin="ebox"] .vn-top .vn-ib { color: rgba(243, 241, 248, .78); }
+/* 選項：遊戲的選項條（暗網格，指到變紫） */
+.vn[data-skin="ebox"] .vn-ch { border-radius: 0; background: var(--sk-choice, rgba(10, 10, 14, .85)) 50% 50% / 100% 100% no-repeat; box-shadow: none; color: #ECE9F5; font-family: var(--vn-font); letter-spacing: .08em; }
+@media (hover: hover) { .vn[data-skin="ebox"] .vn-ch:not(.ghost):hover { background-image: var(--sk-choice-h, none); } }
+.vn[data-skin="ebox"] .vn-ch:not(.ghost):active { background-image: var(--sk-choice-h, none); }
+.vn[data-skin="ebox"] .vn-ch.ghost { background: rgba(12, 11, 16, .5); }
+/* 面板（回想、存讀檔、設置）：遊戲選單的深紫葉影底 */
+.vn[data-skin="ebox"] .vn-panel { background: linear-gradient(180deg, rgba(14, 12, 20, .78), rgba(14, 12, 20, .9)), var(--sk-panel, none) 50% 50% / cover no-repeat, #121019; }
+.vn[data-skin="ebox"] .vn-toast { font-family: var(--vn-font); }
+.vn[data-skin="ebox"].enter .vn-box { animation-name: vn-boxin; }
+.vn[data-skin="ebox"].bare .vn-box { transform: translateY(16px); }
+.vn[data-skin="ebox"].leave .vn-box { transform: translateY(14px); }
+.vn[data-skin="ebox"][data-orient] .vn-name { left: var(--sk-tl); font-size: calc(var(--vn-fs) * .92); }

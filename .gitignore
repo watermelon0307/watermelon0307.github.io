@@ -4,3 +4,7 @@ node_modules/
 __pycache__/
 *.pyc
 tools/ime/.cache/
+
+# 從自己買的遊戲解包出來的立繪、介面、背景：只放在本機，不推上公開網站
+vn-assets/
+*.vnpack.zip

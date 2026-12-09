@@ -53,7 +53,9 @@
       box: ['light', 'mid', 'dense'].indexOf(o.box) >= 0 ? o.box : 'mid',
       scene: ['auto', 'night', 'dusk', 'day', 'dawn'].indexOf(o.scene) >= 0 ? o.scene : 'auto',
       amb: ['off', 'low', 'mid'].indexOf(o.amb) >= 0 ? o.amb : 'off',
-      voice: o.voice !== false, l2d: o.l2d !== false, wide: o.wide !== false, hint: o.hint === true, split: o.split !== false, raw: o.raw === true
+      voice: o.voice !== false, l2d: o.l2d !== false, wide: o.wide !== false, hint: o.hint === true, split: o.split !== false, raw: o.raw === true,
+      // 介面與背景包（vn-skin.js，只存在這台裝置）：skin＝用哪一包；bg[聊天室]＝這段聊天固定用哪張背景（沒有＝依時段）
+      skin: typeof o.skin === 'string' && /^u:\w+$/.test(o.skin) ? o.skin : '', bg: obj(o.bg)
     };
   }
   function setPrefs(fn) { var p = prefs(); fn(p); try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { /* 空間不夠就算了 */ } return p; }
@@ -160,12 +162,65 @@
     return pkP;
   }
   function packOf(id) { var p = artOf(id).pack; return p && PK[p] ? PK[p] : null; }
+
+  // ---------- 介面與背景包（例如空盒子）：對話框、選單字樣、背景圖都換成包裡的 ----------
+  var SK = null, skP = null, SK_LIST = [];
+  function loadSkinJs() {
+    if (window.YWVNSkin) return Promise.resolve(window.YWVNSkin);
+    if (skP) return skP;
+    skP = new Promise(function (res) {
+      var sc = document.createElement('script'); sc.src = 'vn-skin.js';
+      sc.onload = function () { res(window.YWVNSkin || null); }; sc.onerror = function () { skP = null; res(null); };
+      document.head.appendChild(sc);
+    });
+    return skP;
+  }
+  function skinPrep() {
+    var id = prefs().skin;
+    return loadSkinJs().then(function (S) {
+      if (!S) return null;
+      return S.list().then(function (l) { SK_LIST = l || []; return id ? S.load(id) : null; });
+    }).then(function (k) { SK = k || null; return SK; }).catch(function () { SK = null; return null; });
+  }
+  function ebox() { return !!(SK && SK.style === 'ebox'); }
+  function skinScene(v) {
+    if (!SK || !SK.scenes.length || !window.YWVNSkin) return null;
+    var fixed = prefs().bg[v.conv], hit = fixed && SK.scenes.filter(function (x) { return x.id === fixed; })[0];
+    return hit || window.YWVNSkin.sceneAt(SK, v.pick ? v.pick.kind : 'day', v.conv);
+  }
+  // 故事選單：介面包有手寫字樣就用圖（History／Save／Load／Skip／Auto／Preferences），沒有就是原本的中文字
+  var MENU_ZH = { log: '回想', auto: '自動', skip: '快進', save: '存檔', load: '讀檔', set: '設置' };
+  function menuHtml() {
+    var m = SK && SK.menu, order = [['log', 'history'], ['save', 'save'], ['load', 'load'], ['skip', 'skip'], ['auto', 'auto'], ['set', 'preferences']];
+    if (m && order.every(function (o) { return m[o[1]]; })) {
+      return order.map(function (o) {
+        var e = m[o[1]], pr = o[0] === 'auto' || o[0] === 'skip' ? ' aria-pressed="false"' : '';
+        return '<button type="button" class="sk" data-a="' + o[0] + '"' + pr + ' aria-label="' + MENU_ZH[o[0]] + '" style="--ar:' + e.ar + '"><img class="i" alt="" src="' + esc(e.idle) + '"><img class="h" alt="" src="' + esc(e.hover) + '"></button>';
+      }).join('');
+    }
+    return '<button type="button" data-a="log">回想</button><i></i><button type="button" data-a="auto" aria-pressed="false">自動</button><i></i><button type="button" data-a="skip" aria-pressed="false">快進</button><i></i>' +
+      '<button type="button" data-a="save">存檔</button><i></i><button type="button" data-a="load">讀檔</button><i></i><button type="button" data-a="set">設置</button>';
+  }
+  // 把目前的介面包套到舞台上（開舞台時、在設置裡換包時）
+  function applySkin(v) {
+    var el = v.el, u = (SK && SK.ui) || {};
+    if (SK) el.setAttribute('data-skin', SK.style || 'img'); else el.removeAttribute('data-skin');
+    [['--sk-textbox', 'textbox'], ['--sk-panel', 'panel'], ['--sk-choice', 'choice'], ['--sk-choice-h', 'choice_hover'], ['--sk-slot', 'slot'], ['--sk-notify', 'notify']].forEach(function (x) {
+      if (u[x[1]]) el.style.setProperty(x[0], 'url("' + u[x[1]] + '")'); else el.style.removeProperty(x[0]);
+    });
+    var nav = v.q('.vn-menu'); nav.innerHTML = menuHtml(); nav.classList.toggle('sk', !!nav.querySelector('.sk'));
+    var who = v.src.group ? '大家' : v.src.title();
+    v.q('.vn-in').setAttribute('data-hint', '對' + who + '說' + (FINE ? '　Enter 送出' : ''));
+    if (v.ta) v.ta.rows = ebox() ? 1 : 2;
+    if (v.ta) v.ta.placeholder = ebox() ? '' : (v.src.group ? '想對大家說的話……' : '想對' + v.src.title() + '說的話……');
+  }
   function packLoad(pid) {
     return loadPackJs().then(function (P) { return P && pid ? P.load(pid) : null; }).then(function (pk) { if (pk) PK[pid] = pk; return pk; });
   }
   // 打開劇情模式前：還沒設定過劇情立繪、名字或人設對得上內建包的角色（例如 Load・學生會長）自動套用；再把要用的包讀好
   function packPrep(cs) {
-    return loadPackJs().then(function (P) {
+    // 先讀這台裝置匯入過的包（它們的 manifest 可能寫了「名字是左見的角色用這包」）
+    return loadPackJs().then(function (P) { return P ? P.listLocal().then(function (l) { PK_LOCAL = l || []; return P; }, function () { return P; }) : null; }).then(function (P) {
       if (!P) return null;
       return Promise.all(cs.map(function (ch) {
         if (!ch || !ch.id) return null;
@@ -494,7 +549,8 @@
       if (prefs().l2d && src.chars().some(l2dStageOf)) return loadL2D();
     }), new Promise(function (res) { setTimeout(res, 2500); })]);
     var packs = loadArtMap().then(function () { return Promise.race([packPrep(src.chars()), new Promise(function (res) { setTimeout(res, 2500); })]); });
-    Promise.all([loadArt(), packs, badges, stages]).then(function (r) { var ok = r[0];
+    var skins = Promise.race([skinPrep(), new Promise(function (res) { setTimeout(res, 2500); })]);
+    Promise.all([loadArt(), packs, badges, stages, skins]).then(function (r) { var ok = r[0];
       if (!ok) { W.toast('視覺小說模式載入失敗，先用一般聊天'); return; }
       if (!src.active() || src.convId() !== conv || (V && V.conv === conv)) return;
       build(src, opts);
@@ -534,10 +590,7 @@
             '<button type="button" class="vn-send" data-a="send" aria-label="送出" disabled><span>' + icon(IC.send) + '</span></button></div></div>' +
           '<div class="vn-cue" aria-hidden="true"></div>' +
         '</div>' +
-        '<nav class="vn-menu" aria-label="故事選單">' +
-          '<button type="button" data-a="log">回想</button><i></i><button type="button" data-a="auto" aria-pressed="false">自動</button><i></i><button type="button" data-a="skip" aria-pressed="false">快進</button><i></i>' +
-          '<button type="button" data-a="save">存檔</button><i></i><button type="button" data-a="load">讀檔</button><i></i><button type="button" data-a="set">設置</button>' +
-        '</nav>' +
+        '<nav class="vn-menu" aria-label="故事選單"></nav>' +
       '</section>' +
       '<div class="vn-live sr" aria-live="polite"></div>' +
       '<div class="vn-toast" role="status" aria-live="polite"></div>' +
@@ -556,6 +609,7 @@
     v.ta.value = src.getDraft();
     v.ta.placeholder = src.group ? '想對大家說的話……' : '想對' + src.title() + '說的話……';
     el.style.setProperty('--vn-arch', A.archMask());
+    applySkin(v);
     document.body.appendChild(el);
     v.lookRefs = src.lookRefs ? src.lookRefs() : null;
     layout(); look(); updateSend();
@@ -654,11 +708,12 @@
     v.el.style.setProperty('--vn-cgb', Math.round(h - v.boxTop + 40) + 'px');
   }
   // 人物站的位置（給場景決定道具放哪一側）：一對一靠右三分之一；群聊大家分散
-  function figX() { var v = V; return v.src.group ? 0.62 : v.land ? 0.7 : 0.64; }
+  function figX() { var v = V; if (ebox() && !v.src.group) return 0.5; return v.src.group ? 0.62 : v.land ? 0.7 : 0.64; }
   function look() {
     var v = V; if (!v) return;
     var A = v.A, L = v.src.look(), C = A.color, el = v.el;
-    var pal = v.pal = A.palette({ dark: L.dark, accent: L.accent });
+    // 空盒子：不跟聊天主題走，固定是灰紫的夜色（對話框、選單字都是白字）
+    var pal = v.pal = ebox() ? A.palette({ dark: true, accent: '#8E86C8' }) : A.palette({ dark: L.dark, accent: L.accent });
     var p = prefs(), a = BOXA[p.box];
     el.setAttribute('data-tone', pal.tone);
     var set = function (k, val) { el.style.setProperty(k, val); };
@@ -676,8 +731,8 @@
       set('--vn-floorc', C.rgba(C.mix(pal.light, '#FFFFFF', 0.3), 0.58));
       set('--vn-scrim', C.mix(pal.light, '#FFFFFF', 0.62)); set('--vn-ac', C.mix(pal.deep, pal.ink, 0.25)); set('--vn-chbg', 'linear-gradient(180deg, rgba(255,255,255,.95), ' + C.rgba(C.mix(pal.light, '#FFFFFF', 0.4), 0.92) + ')');
     }
-    if (L.font) set('--vn-font', L.font); else el.style.removeProperty('--vn-font');
-    v.photo = L.img || '';
+    if (L.font && !ebox()) set('--vn-font', L.font); else el.style.removeProperty('--vn-font');
+    v.photo = SK && SK.scenes.length ? '' : (L.img || '');
     paintScene(false);
   }
   // 場景：依這一句說出的時間（或現在）畫；換時段時交叉淡化
@@ -685,8 +740,23 @@
     var v = V; if (!v) return;
     var A = v.A, pal = v.pal, p = prefs(), el = v.el;
     var pick = v.pick = A.pick(v.sceneTs || Date.now(), p.scene === 'auto' ? '' : p.scene);
-    var bg = v.q('.vn-bg'), ph = v.q('.vn-photo'), tint = v.q('.vn-tint');
-    if (v.photo) {
+    var bg = v.q('.vn-bg'), ph = v.q('.vn-photo'), tint = v.q('.vn-tint'), sk = skinScene(v);
+    if (sk) {
+      // 介面包的背景圖：鋪滿，換圖時交叉淡化
+      ph.hidden = true; tint.hidden = true;
+      var cur = bg.lastElementChild;
+      if (!cur || cur.getAttribute('data-sk') !== sk.id) {
+        var im = document.createElement('div'); im.className = 'vn-bgl vn-bgi'; im.setAttribute('data-sk', sk.id);
+        im.style.backgroundImage = 'url("' + sk.url + '")';
+        var olds0 = Array.prototype.slice.call(bg.children);
+        if (fade && !REDUCE && olds0.length) {
+          im.style.opacity = '0'; bg.appendChild(im);
+          requestAnimationFrame(function () { requestAnimationFrame(function () { im.style.opacity = '1'; }); });
+          setTimeout(function () { olds0.forEach(function (o) { if (o.parentNode && o !== im) o.parentNode.removeChild(o); }); }, 900);
+        } else { bg.innerHTML = ''; bg.appendChild(im); }
+      }
+      v.skScene = sk.id;
+    } else if (v.photo) {
       bg.innerHTML = ''; ph.hidden = false; tint.hidden = false;
       ph.style.backgroundImage = 'url("' + v.photo.replace(/"/g, '%22') + '")';
       el.style.setProperty('--vn-pb', pal.dark ? '.74' : '1.05');
@@ -703,7 +773,8 @@
     }
     v.sceneKind = pick.kind;
     var fx = v.q('.vn-fx');
-    if (!REDUCE) { if (fx.getAttribute('data-k') !== pick.fx || !fx.firstChild) { fx.setAttribute('data-k', pick.fx); fx.innerHTML = A.fx(pick.fx, v.tab ? 46 : 30, v.conv); } } else fx.innerHTML = '';
+    if (sk) { fx.innerHTML = ''; fx.removeAttribute('data-k'); }
+    else if (!REDUCE) { if (fx.getAttribute('data-k') !== pick.fx || !fx.firstChild) { fx.setAttribute('data-k', pick.fx); fx.innerHTML = A.fx(pick.fx, v.tab ? 46 : 30, v.conv); } } else fx.innerHTML = '';
     v.q('.vn-word').textContent = pick.word;
     var right = figX() > 0.5;
     el.style.setProperty('--wx', right ? (v.land ? '7%' : '5%') : 'auto'); el.style.setProperty('--wxr', right ? 'auto' : '5%');
@@ -713,7 +784,7 @@
   // 地面線：名牌上方留一段空（名牌、對話框那一帶不放直立的道具）
   function groundAt() { var v = V, plate = v.boxTop - 50; return clamp((plate - (v.land ? 70 : 64)) / v.h, 0.5, 0.8); }
   function sceneFor(ts) {
-    var v = V; if (!v || v.photo || prefs().scene !== 'auto') return;
+    var v = V; if (!v || v.photo || (SK && SK.scenes.length ? !!prefs().bg[v.conv] : prefs().scene !== 'auto')) return;
     var k = v.A.pick(ts || Date.now()).kind;
     v.sceneTs = ts || 0;
     if (k !== v.sceneKind) paintScene(true);
@@ -1212,7 +1283,7 @@
     var ps = artPos(id), s = V && V.sprites[id], pv = s && s.prof && s.prof.view;
     if (k === 'bust') return ps.v === 'head' ? 'head' : 'half';
     if (k === 'l2d' || k === 'wl2d') return ps.v || (VIEW_OK[pv] ? pv : 'half');
-    return ps.v || 'full';
+    return ps.v || (ebox() && k === 'art' ? 'half' : 'full');
   }
   function wlDrop(s) {
     if (!s) return;
@@ -1418,7 +1489,13 @@
         if (!tagDone) { tagDone = true; placeTag(s, 0, 0, H0); }
         return;
       }
-      if (s.kind === 'art') {
+      if (s.kind === 'art' && ebox()) {
+        // 空盒子的鏡頭：人站在正中間，頭頂貼近畫面上緣，下半身沉到對話框後面（全身／半身／特寫＝露出的比例）
+        var vis = { full: 0.98, half: v.land ? 0.5 : 0.8, head: v.land ? 0.3 : 0.46 }[viewOf(id, 'art')] || 0.5, topm = (v.land ? 0.012 : 0.085) + ps.y / 100;
+        h = H0 * (1 - topm) / vis * ps.s * (n > 1 ? 0.9 : 1); w = h * s.ar;
+        bottom = H0 * (1 - topm) - h;
+        framed = true;
+      } else if (s.kind === 'art') {
         h = H0 * (v.land ? 0.94 : v.tab ? 0.86 : 0.84) * (n > 1 ? 0.92 : 1) * ps.s;
         // 鏡頭：半身、特寫就是把立繪放大、頭頂留在原來的高度，下面那截藏到畫面外
         var cut = { full: 1, half: 0.62, head: 0.34 }[viewOf(id, 'art')] || 1;
@@ -2151,10 +2228,16 @@
   function openSettings() {
     var v = V; if (!v) return;
     var p = prefs(), wideOK = !!winEl() && !!(winEl().parentElement && winEl().parentElement.classList.contains('wos-tab'));
-    var html = '<div class="vn-sec">文字速度</div>' + seg('speed', [['slow', '慢'], ['mid', '適中'], ['fast', '快'], ['now', '立即']], p.speed) +
+    var skOpts = [['', '餘溫']].concat(SK_LIST.map(function (k) { return [k.id, k.name]; }));
+    if (p.skin && !skOpts.some(function (o) { return o[0] === p.skin; })) skOpts.push([p.skin, '這台裝置沒有的介面包']);
+    var curBg = SK && SK.scenes.length ? (skinScene(v) || {}) : null;
+    var html = '<div class="vn-sec">介面風格<em>介面包（對話框、選單字樣、背景圖）只存在這台裝置，不會上傳</em></div>' + seg('skin', skOpts, p.skin) +
+      '<div class="vn-pk-act"><button type="button" class="vn-btn q" data-p="skimp">匯入介面／背景包（zip）</button>' + (SK ? '<button type="button" class="vn-btn q" data-p="skdel">刪除這個介面包</button>' : '') + '</div>' +
+      (curBg ? '<div class="vn-sec">背景<em>' + (p.bg[v.conv] ? '這段聊天固定用這張' : '依每一句說出的時段換') + '</em></div><button type="button" class="vn-btn wide vn-bgnow" data-p="bgpick"><span class="th" style="background-image:url(&quot;' + esc(curBg.url || '') + '&quot;)"></span><span>' + esc(curBg.name || '') + '・換背景</span></button>' : '') +
+      '<div class="vn-sec">文字速度</div>' + seg('speed', [['slow', '慢'], ['mid', '適中'], ['fast', '快'], ['now', '立即']], p.speed) +
       '<div class="vn-sec">自動播放時停留<em>依每句的字數停留，這是整體的快慢</em></div>' + seg('dwell', [['short', '短'], ['mid', '適中'], ['long', '長']], p.dwell) +
       '<div class="vn-sec">對話框濃淡</div>' + seg('box', [['light', '淡'], ['mid', '適中'], ['dense', '濃']], p.box) +
-      '<div class="vn-sec">場景<em>聊天背景是照片時用那張照片；不是的話用這裡的場景。「依時段」會照每一句說出的時間換</em></div>' + seg('scene', [['auto', '依時段'], ['night', '夜'], ['dusk', '黃昏'], ['day', '窗邊'], ['dawn', '清晨']], p.scene) +
+      (curBg ? '' : '<div class="vn-sec">場景<em>聊天背景是照片時用那張照片；不是的話用這裡的場景。「依時段」會照每一句說出的時間換</em></div>' + seg('scene', [['auto', '依時段'], ['night', '夜'], ['dusk', '黃昏'], ['day', '窗邊'], ['dawn', '清晨']], p.scene)) +
       '<div class="vn-sec">環境音<em>風雪、雨、海浪、室內的聲音，跟著場景換；角色說話時會自動放低</em></div>' + seg('amb', [['off', '關'], ['low', '小聲'], ['mid', '適中']], p.amb) +
       '<div class="vn-sec">敘事</div>' +
       sw('split', '動作顯示為旁白', 'TA 訊息開頭或結尾的（動作）另外成一頁，不掛名牌', p.split) +
@@ -2168,6 +2251,10 @@
       '<div class="vn-sec">角色形象</div><button type="button" class="vn-btn wide" data-p="cast">形象、鏡頭與立繪</button>' +
       '<button type="button" class="vn-btn q wide" data-p="exit">回到一般聊天</button>';
     openPanel('設置', 'Settings', html, function (k, b) {
+      if (k === 'seg' && b.getAttribute('data-k') === 'skin') { useSkin(b.getAttribute('data-v')); return; }
+      if (k === 'skimp') { skinImport(); return; }
+      if (k === 'skdel') { skinDelete(); return; }
+      if (k === 'bgpick') { openBgs(); return; }
       if (k === 'seg') {
         var key = b.getAttribute('data-k'), val = b.getAttribute('data-v');
         setPrefs(function (x) { x[key] = val; });
@@ -2187,6 +2274,55 @@
         else if (key2 === 'wide') { setPrefs(function (x) { x.wide = on; }); var veil = v.el.querySelector('.vn-veil'); veil.classList.add('on'); setTimeout(function () { setWide(on && canWide(), function () { layout(); look(); rebuildCast(); showCurrent(true); veil.classList.remove('on'); }); }, 300); }
       } else if (k === 'cast') openCast();
       else if (k === 'exit') { closePanel(true); exitMode(); }
+    });
+  }
+  // ---------- 介面包：切換、匯入、刪除、選背景 ----------
+  function useSkin(id, then) {
+    var v = V; if (!v) return;
+    setPrefs(function (x) { x.skin = id || ''; });
+    var veil = v.el.querySelector('.vn-veil'); veil.classList.add('on');
+    skinPrep().then(function () {
+      setTimeout(function () {
+        if (V !== v) return;
+        applySkin(v); layout(); look(); rebuildCast(); showCurrent(true); paintMenu();
+        veil.classList.remove('on');
+        if (then) then(); else openSettings();
+      }, 260);
+    });
+  }
+  function skinImport() {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.zip,application/zip'; inp.style.display = 'none';
+    document.body.appendChild(inp);
+    inp.addEventListener('change', function () {
+      var f = inp.files && inp.files[0]; inp.remove(); if (!f) return;
+      toast('匯入中……圖比較多，要等一下');
+      loadSkinJs().then(function (S) { if (!S) throw new Error('載不到介面包工具'); return S.importZip(f); })
+        .then(function (sid) { useSkin(sid, function () { toast('匯入好了，只存在這台裝置'); openSettings(); }); })
+        .catch(function (er) { toast('沒有匯入成功：' + ((er && er.message) || '')); });
+    });
+    inp.click();
+  }
+  function skinDelete() {
+    var v = V, id = prefs().skin; if (!v || !id) return;
+    confirmDlg('刪除「' + (SK ? SK.name : '這個介面包') + '」？', '只刪這台裝置裡的。刪了要重新匯入 zip 才會回來。', '刪除', function () {
+      loadSkinJs().then(function (S) { return S && S.remove(id); }).then(function () { useSkin('', function () { toast('刪掉了'); openSettings(); }); });
+    });
+  }
+  function openBgs() {
+    var v = V; if (!v || !SK) return;
+    var fixed = prefs().bg[v.conv] || '', groups = (SK.groups || []).concat([{ id: '', name: '其他' }]);
+    var cell = function (x) { return '<button type="button" class="vn-bg-cell" data-p="bg" data-v="' + esc(x.id) + '" aria-pressed="' + (x.id === fixed) + '"><img alt="" loading="lazy" decoding="async" src="' + esc(x.url) + '"><span>' + esc(x.name) + '</span></button>'; };
+    var html = '<button type="button" class="vn-btn ' + (fixed ? 'q ' : '') + 'wide" data-p="bg" data-v="">依時段自動換' + (fixed ? '' : '（目前）') + '</button>' + groups.map(function (g) {
+      var xs = SK.scenes.filter(function (x) { return (x.group || '') === g.id; }); if (!xs.length) return '';
+      return '<h3 class="vn-pk-h">' + esc(g.name) + '</h3><div class="vn-bg-grid">' + xs.map(cell).join('') + '</div>';
+    }).join('');
+    openPanel('背景', SK.name, html, function (k, b) {
+      if (k !== 'bg') return;
+      var val = b.getAttribute('data-v');
+      setPrefs(function (x) { if (val) x.bg[v.conv] = val; else delete x.bg[v.conv]; });
+      v.sceneTs = 0; paintScene(true);
+      closePanel();
+      toast(val ? '這段聊天就用這張背景' : '改回依時段換');
     });
   }
   // 台詞的切法換了：重新換算，停在同一則訊息
