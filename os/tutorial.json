@@ -1,0 +1,198 @@
+{
+  "_說明": "新手教學的內容（yw-tutorial.js 讀這個檔）。營運改這裡就能換教學：改了某一步的內容，把那一步的 rev 加 1，玩家會在「使用指南與幫助 › 新功能導覽」看到；整份大改就把 version 加 1。step 的欄位照規格：tutorial_id、step_id、target、trigger、action、completion_event、skippable、reward、reward_once、sandbox。target 是一串候選，從前面開始找、找到第一個看得到的就亮它；sel 後面加 @last 是最後一個；when 是「畫面上要有這個才用這一條」。completion_event 是事件名稱（可以多個），page:頁名＝打開那一頁，next＝玩家按「下一步」。",
+  "version": 1,
+  "updated": "2026-12-09",
+  "sandbox": {
+    "name": "小溫",
+    "intro": "餘溫的新手教學夥伴。說話溫柔、有耐心，會一步一步陪你把聊天的基本操作練一遍。只在教學裡出現，不會花你的虹幣。",
+    "opening": "嗨，我是小溫，這裡是練習用的聊天室。\n我說的話都是預先寫好的，不會花你任何虹幣，弄錯了也沒關係。\n先跟我打聲招呼吧～",
+    "fallback": ["我在這裡陪你練習。想試什麼都可以，弄錯了也沒關係～", "嗯嗯，我聽著。照著提示一步一步來就好。", "做得很好，慢慢來不用急。"],
+    "replies": [
+      { "k": ["你好", "嗨", "哈囉", "hi", "hello", "安安"], "r": "你好呀！很高興認識你。" },
+      { "k": ["謝謝", "感謝"], "r": "不客氣，能陪你練習我也很開心。" },
+      { "k": ["貼圖", "表情"], "r": "收到你的表情了，好可愛～" },
+      { "k": ["晚安"], "r": "晚安，明天見。教學隨時可以回來繼續。" }
+    ]
+  },
+  "chapters": [
+    {
+      "id": "ch01", "n": 1, "title": "初次見面", "en": "FIRST STEPS", "icon": "hi",
+      "sum": "註冊、暱稱頭像、介面偏好、認識虹幣、找到第一位角色、第一次聊天、逛逛桌面。",
+      "steps": [
+        { "step_id": "account", "title": "註冊與登入", "text": "登入之後，聊天紀錄、角色和虹幣都會跟著帳號走，換手機也找得回來。已經登入的話直接按「下一步」。", "action": { "go": "Account.dc.html" }, "page": "Account", "trigger": "tap", "completion_event": "next", "skippable": true },
+        { "step_id": "profile", "title": "暱稱與頭像", "text": "在「我的」設定你的暱稱和頭像，角色會用這個名字叫你。", "action": { "go": "Me.dc.html" }, "page": "Me", "trigger": "tap", "completion_event": "next", "skippable": true },
+        { "step_id": "prefs", "title": "介面偏好", "text": "在「設定」可以換色調（霧、夜、深夜…）、字體大小和繁簡中文。之後隨時都能改。", "action": { "go": "Settings.dc.html" }, "page": "Settings", "trigger": "tap", "completion_event": "next", "skippable": true },
+        { "step_id": "coins", "title": "認識虹幣", "kind": "coins", "text": "聊天、語音這些需要 AI 的功能會用到虹幣。新人可以先拿到 4,400 虹幣：新人見面禮 3,500，加上第一次每日簽到 900。每個帳號只能領一次，伺服器會擋重複領取。", "trigger": "tap", "completion_event": "next", "skippable": true, "reward": [{ "kind": "welcome", "label": "新人見面禮", "amount": 3500 }, { "kind": "checkin", "label": "第一次每日簽到", "amount": 900 }], "reward_once": true },
+        { "step_id": "pick", "title": "選擇或創建角色", "text": "在「角色庫」收藏喜歡的角色，或到「角色創建」自己做一位。先看看就好，教學會先用練習角色陪你。", "action": { "go": "Library.html" }, "page": "Library", "trigger": "tap", "completion_event": ["next", "page:Create"], "skippable": true },
+        { "step_id": "chat", "title": "第一次聊天", "text": "在下面輸入一句話，按傳送。練習角色小溫的回覆是預先寫好的，不會花虹幣。", "action": { "sandbox": "chat" }, "page": "Main", "target": [{ "sel": "#draft" }], "trigger": "tap", "completion_event": "message_sent", "skippable": true, "sandbox": true },
+        { "step_id": "home", "title": "探索桌面", "text": "回到主畫面：最下面一排是常用的 App，往左右滑可以看到更多。長按圖示可以整理桌面。", "action": { "home": true }, "page": "Home", "trigger": "swipe", "completion_event": "next", "skippable": true },
+        { "step_id": "done", "title": "完成！", "text": "第一章完成了。其他章節都在「設定 › 使用指南與幫助」，想學哪個再點哪個，不用一次看完。", "trigger": "tap", "completion_event": "next", "skippable": false, "reward": { "kind": "badge", "id": "tut-first-steps", "label": "新手徽章：初次見面" }, "reward_once": true }
+      ]
+    },
+    {
+      "id": "ch02", "n": 2, "title": "認識角色", "en": "CHARACTERS", "icon": "people",
+      "sum": "角色庫在哪裡、怎麼收藏、角色資料卡上有什麼。",
+      "steps": [
+        { "step_id": "library", "title": "角色庫", "text": "這裡是大家公開的角色。點進去可以看介紹、試聊、收藏。", "action": { "go": "Library.html" }, "page": "Library", "trigger": "tap", "completion_event": ["next"], "skippable": true },
+        { "step_id": "profile", "title": "角色資料卡", "text": "在聊天室點頂端的頭像，會打開資料卡：關係、記憶館、聊天設定都在這裡。", "action": { "sandbox": "chat" }, "page": "Main", "target": [{ "sel": "button[aria-label$=\"的資料卡\"]" }], "trigger": "tap", "completion_event": ["profile_opened", "next"], "skippable": true, "sandbox": true }
+      ]
+    },
+    {
+      "id": "ch03", "n": 3, "title": "創造角色", "en": "CREATE", "icon": "brush",
+      "sum": "快速、詳細、AI 創作助手三種做法，也能匯入角色卡。",
+      "steps": [
+        { "step_id": "create", "title": "三種建立方式", "text": "「快速」填名字和一句介紹就好；「詳細」可以寫外貌、個性、說話方式；「AI 創作助手」用聊的幫你做。也可以匯入角色卡（含 PDF、Word）。", "action": { "go": "Create.html" }, "page": "Create", "trigger": "tap", "completion_event": "next", "skippable": true }
+      ]
+    },
+    {
+      "id": "ch04", "n": 4, "title": "聊天入門", "en": "CHAT BASICS", "icon": "chat", "checklist": true, "sandbox": true,
+      "sum": "八個基本操作，每一個都要真的做一次（可以跳過）：傳訊息、引用、重新生成、編輯、表情包、收藏、朗讀、聊天設定。",
+      "steps": [
+        { "step_id": "send", "title": "發送第一則訊息", "text": "點輸入框，打一句話，按傳送。", "action": { "sandbox": "chat" }, "page": "Main", "target": [{ "sel": "#draft" }], "trigger": "tap", "completion_event": "message_sent", "skippable": true, "sandbox": true,
+          "sandbox_reply": ["收到你的第一則訊息了！\n接下來試試引用：長按我這句話（或在這句上往左拖），選「引用」，再回我一句。"] },
+        { "step_id": "quote", "title": "引用對方訊息", "text": "長按小溫的訊息（或在泡泡上往左拖），選「引用」，再打一句話送出。", "action": { "sandbox": "chat" }, "page": "Main", "target": [{ "sel": ".xm-sheet .xm-act[data-xm=\"quote\"]" }, { "sel": "#draft", "when": ".cr-reply" }, { "sel": ".cr-their .xp-bub@last" }], "trigger": "longpress", "completion_event": "quoted_message_sent", "skippable": true, "sandbox": true,
+          "sandbox_reply": ["你引用了我說的話，我看得到你回的是哪一句喔。\n下一個：長按我這句，選「重新生成」，我會換個說法。"] },
+        { "step_id": "regen", "title": "重新生成回覆", "text": "長按小溫最新的回覆，選「重新生成」，TA 會換一個說法。之前的版本還在，可以左右切換。", "action": { "sandbox": "chat" }, "page": "Main", "target": [{ "sel": ".xm-sheet .xm-act[data-xm=\"redo\"]" }, { "sel": ".cr-their .xp-bub@last" }], "trigger": "longpress", "completion_event": "reply_regenerated", "skippable": true, "sandbox": true,
+          "sandbox_reply": ["這是重新生成的版本！長按訊息上方可以切換回原本那句。\n接著試試編輯：長按你自己傳的訊息，選「編輯」，改幾個字再儲存。", "換個說法：這句是新的版本～\n下一步：長按你自己的訊息，選「編輯」。"] },
+        { "step_id": "edit", "title": "編輯自己的訊息", "text": "長按你自己傳的訊息，選「編輯」，改好後儲存。", "action": { "sandbox": "chat" }, "page": "Main", "target": [{ "sel": ".xm-sheet .xm-act[data-xm=\"edit\"]" }, { "sel": ".cr-mine .xp-bub@last" }], "trigger": "longpress", "completion_event": "message_edited", "skippable": true, "sandbox": true,
+          "sandbox_reply": ["看到你改好的句子了。\n來傳個表情包吧：點輸入框旁邊的表情包按鈕，挑一個送出。"] },
+        { "step_id": "sticker", "title": "發送表情包", "text": "點輸入框旁邊的表情包按鈕，挑一張送出。", "action": { "sandbox": "chat" }, "page": "Main", "target": [{ "sel": ".stkp" }, { "sel": ".stkbtn:not(.emobtn)" }], "trigger": "tap", "completion_event": "sticker_sent", "skippable": true, "sandbox": true,
+          "sandbox_reply": ["好可愛的表情包！\n把重要的話收起來：長按我這句，選「收藏」。"] },
+        { "step_id": "fav", "title": "收藏重要訊息", "text": "長按小溫的訊息，選「收藏」。收藏的訊息在「收藏夾」都找得到。", "action": { "sandbox": "chat" }, "page": "Main", "target": [{ "sel": ".xm-sheet .xm-act[data-xm=\"fav\"]" }, { "sel": ".cr-their .xp-bub@last" }], "trigger": "longpress", "completion_event": "message_favorited", "skippable": true, "sandbox": true,
+          "sandbox_reply": ["收藏好了。\n再來聽聽看：長按我這句，選「朗讀」。練習時用的是手機自己的聲音，不花虹幣。"] },
+        { "step_id": "speak", "title": "使用語音朗讀", "text": "長按小溫的訊息，選「朗讀」。教學裡用手機內建的聲音念，不花虹幣。", "action": { "sandbox": "chat" }, "page": "Main", "target": [{ "sel": ".xm-sheet .xm-act[data-xm=\"speak\"]" }, { "sel": ".cr-their .xp-bub@last" }], "trigger": "longpress", "completion_event": "voice_read", "skippable": true, "sandbox": true,
+          "sandbox_reply": ["聽到了嗎？\n最後一個：點上面我的頭像，打開資料卡，再按「聊天設定」。"] },
+        { "step_id": "settings", "title": "調整聊天設定", "text": "點聊天室頂端的頭像打開資料卡，再按「聊天設定」：回覆長度、模型、記得多少對話都在這裡。", "action": { "sandbox": "chat" }, "page": "Main", "target": [{ "sel": "button[aria-label^=\"聊天設定：\"]" }, { "sel": "button[aria-label$=\"的資料卡\"]" }], "trigger": "tap", "completion_event": "chat_settings_opened", "skippable": true, "sandbox": true,
+          "sandbox_reply": ["八個基本操作都練完了，你好厲害！\n之後跟真正的角色聊天也是一樣的操作。"] }
+      ],
+      "reward": { "kind": "badge", "id": "tut-chat-basics", "label": "徽章：聊天入門" }, "reward_once": true
+    },
+    {
+      "id": "ch05", "n": 5, "title": "進階聊天", "en": "MORE CHAT", "icon": "chat", "sandbox": true,
+      "sum": "多選、合併轉發、點引用框跳回原文、局部引用、聊天截圖。",
+      "steps": [
+        { "step_id": "multi", "title": "多選訊息", "text": "長按任一則訊息，選「多選」，就能一次引用、轉發、收藏或刪除好幾則。", "action": { "sandbox": "chat" }, "page": "Main", "target": [{ "sel": ".xm-sheet .xm-act[data-xm=\"multi\"]" }, { "sel": ".cr-their .xp-bub@last" }], "trigger": "longpress", "completion_event": "multi_select", "skippable": true, "sandbox": true },
+        { "step_id": "jump", "title": "跳回被引用的原文", "text": "點泡泡上的引用框，會捲到原本那則並亮一下；很久以前的訊息也找得到。", "action": { "sandbox": "chat" }, "page": "Main", "target": [{ "sel": ".xq-out@last" }, { "sel": ".xq-in@last" }], "trigger": "tap", "completion_event": "jumped_to_quote", "skippable": true, "sandbox": true },
+        { "step_id": "shot", "title": "聊天截圖", "text": "長按訊息選「聊天截圖」，可以挑配色、要不要顯示時間和名字，存成一張長圖。", "action": { "sandbox": "chat" }, "page": "Main", "target": [{ "sel": ".xm-sheet .xm-act[data-xm=\"shot\"]" }, { "sel": ".cr-their .xp-bub@last" }], "trigger": "longpress", "completion_event": "chat_screenshot", "skippable": true, "sandbox": true }
+      ]
+    },
+    {
+      "id": "ch06", "n": 6, "title": "長期記憶", "en": "MEMORY", "icon": "brain",
+      "sum": "TA 會記得你：記憶館、記住這句、不納入記憶。",
+      "steps": [
+        { "step_id": "mark", "title": "記住這句", "text": "長按訊息選「記住這句」，這句會直接寫進角色的長期記憶。不想被記住的就選「不納入記憶」。", "action": { "sandbox": "chat" }, "page": "Main", "target": [{ "sel": ".xm-sheet .xm-act[data-xm=\"mem\"]" }, { "sel": ".cr-their .xp-bub@last" }], "trigger": "longpress", "completion_event": ["memory_marked", "memory_excluded"], "skippable": true, "sandbox": true },
+        { "step_id": "hall", "title": "記憶館", "text": "在聊天室往右滑，或在資料卡按「記憶館」，可以看、改、刪角色記得的事。", "action": { "go": "Memory.html" }, "page": "Memory", "trigger": "swipe", "completion_event": "next", "skippable": true }
+      ]
+    },
+    {
+      "id": "ch07", "n": 7, "title": "角色自主行為", "en": "ALIVE", "icon": "life",
+      "sum": "角色會主動找你、過自己的一天；頻率可以調，也能關掉。",
+      "steps": [
+        { "step_id": "day", "title": "TA 的一天", "text": "角色有自己的作息，會在適合的時候主動傳訊息給你。主動找你的頻率在「聊天設定」調。教學角色不會主動打擾你。", "action": { "go": "Schedule.html" }, "page": "Schedule", "trigger": "tap", "completion_event": "next", "skippable": true, "sandbox": true }
+      ]
+    },
+    {
+      "id": "ch08", "n": 8, "title": "語音中心", "en": "VOICE", "icon": "mic",
+      "sum": "角色的聲音、朗讀、通話；官方語音怎麼計費。",
+      "steps": [
+        { "step_id": "voice", "title": "語音設定", "text": "可以替角色挑聲音、試聽。試聽和教學用的是手機內建聲音，不花虹幣；官方語音每句另計。", "action": { "go": "Voice.html" }, "page": "Voice", "trigger": "tap", "completion_event": "next", "skippable": true, "sandbox": true }
+      ]
+    },
+    {
+      "id": "ch09", "n": 9, "title": "ANGEL.NET", "en": "SOCIAL", "icon": "people",
+      "sum": "論壇 ANGEL TALK 與朋友圈：發文、留言、看角色的動態。",
+      "steps": [
+        { "step_id": "forum", "title": "ANGEL TALK", "text": "玩家和角色都會在這裡發文。可以按讚、留言，也可以分享你的角色。", "action": { "go": "Forum.dc.html" }, "page": "Forum", "trigger": "tap", "completion_event": "next", "skippable": true },
+        { "step_id": "moments", "title": "朋友圈", "text": "角色會發自己的生活動態，你也可以發。", "action": { "go": "Moments.dc.html" }, "page": "Moments", "trigger": "tap", "completion_event": "next", "skippable": true }
+      ]
+    },
+    {
+      "id": "ch10", "n": 10, "title": "WARMTH OS", "en": "DESKTOP", "icon": "phone",
+      "sum": "主畫面、Dock、小組件、多工切換。",
+      "steps": [
+        { "step_id": "home", "title": "主畫面", "text": "左右滑換頁，長按圖示可以拖動、整理；小組件也能自己加。", "action": { "home": true }, "page": "Home", "trigger": "drag", "completion_event": "next", "skippable": true },
+        { "step_id": "widgets", "title": "小組件", "text": "在「組件」挑時鐘、天氣、好感度等小組件放到桌面。", "action": { "go": "Components.dc.html" }, "page": "Components", "trigger": "tap", "completion_event": "next", "skippable": true }
+      ]
+    },
+    {
+      "id": "ch11", "n": 11, "title": "主題工作室", "en": "THEME STUDIO", "icon": "brush",
+      "sum": "換聊天排版（仿各家聊天 App 的十種）、配色、桌布、字體。",
+      "steps": [
+        { "step_id": "studio", "title": "介面工作室", "text": "在這裡換整支手機的風格。聊天的十種排版在聊天室「聊天設定」或這裡都能換。", "action": { "go": "Studio.dc.html" }, "page": "Studio", "trigger": "tap", "completion_event": "next", "skippable": true }
+      ]
+    },
+    {
+      "id": "ch12", "n": 12, "title": "虛擬錢包", "en": "WALLET", "icon": "coin",
+      "sum": "虹幣餘額、每日額度、儲值與會員、消費紀錄。",
+      "steps": [
+        { "step_id": "wallet", "title": "錢包", "text": "看虹幣餘額、每天的免費額度和每一筆花費。角色之間的轉帳、紅包也在這裡記帳。", "action": { "go": "Wallet.dc.html" }, "page": "Wallet", "trigger": "tap", "completion_event": "next", "skippable": true, "sandbox": true }
+      ]
+    },
+    {
+      "id": "ch13", "n": 13, "title": "應用商店", "en": "MARKET", "icon": "phone",
+      "sum": "安裝別人做的小 App，或自己做一個。",
+      "steps": [
+        { "step_id": "market", "title": "應用市場", "text": "逛逛別人做的小工具和小遊戲，點「取得」就會放到桌面。教學裡只看不買。", "action": { "go": "Market.html" }, "page": "Market", "trigger": "tap", "completion_event": "next", "skippable": true, "sandbox": true }
+      ]
+    },
+    {
+      "id": "ch14", "n": 14, "title": "劇本中心", "en": "SCRIPTS", "icon": "play",
+      "sum": "官方與玩家的劇本，和角色一起演一段故事。",
+      "steps": [
+        { "step_id": "scripts", "title": "劇本庫", "text": "挑一個劇本、選角色，就能開一段劇情。有些劇本要另外解鎖，價格會先寫清楚。", "action": { "go": "Scripts.html" }, "page": "Scripts", "trigger": "tap", "completion_event": "next", "skippable": true }
+      ]
+    },
+    {
+      "id": "ch15", "n": 15, "title": "多角色活動", "en": "GROUPS", "icon": "people",
+      "sum": "群聊、圓桌會議：好幾位角色一起聊。",
+      "steps": [
+        { "step_id": "group", "title": "群聊", "text": "把好幾位角色拉進同一個群，TA 們會互相接話。", "action": { "go": "Group.html" }, "page": "Group", "trigger": "tap", "completion_event": "next", "skippable": true },
+        { "step_id": "round", "title": "圓桌會議", "text": "丟一個題目，讓角色們輪流發表意見。", "action": { "go": "RoundTable.html" }, "page": "RoundTable", "trigger": "tap", "completion_event": "next", "skippable": true }
+      ]
+    },
+    {
+      "id": "ch16", "n": 16, "title": "語言學習", "en": "LANGUAGES", "icon": "note",
+      "sum": "語伴學院：跟角色用外語聊天、附中文字幕。",
+      "steps": [
+        { "step_id": "academy", "title": "語伴學院", "text": "挑想學的語言，角色會用那個語言跟你聊，畫面附中文字幕。聊天設定裡的「說話語言」也能隨時換。", "action": { "go": "Academy.html" }, "page": "Academy", "trigger": "tap", "completion_event": "next", "skippable": true }
+      ]
+    },
+    {
+      "id": "ch17", "n": 17, "title": "安全與隱私", "en": "SAFETY", "icon": "lock",
+      "sum": "帳號安全、封鎖與解除、通知、資料怎麼存。",
+      "steps": [
+        { "step_id": "account", "title": "帳號與安全", "text": "改密碼、看登入裝置、刪除帳號都在這裡。", "action": { "go": "Account.dc.html" }, "page": "Account", "trigger": "tap", "completion_event": "next", "skippable": true },
+        { "step_id": "block", "title": "封鎖與解除", "text": "不想再看到的人可以封鎖，名單在這裡，隨時可以解除。", "action": { "go": "Blocklist.html" }, "page": "Blocklist", "trigger": "tap", "completion_event": "next", "skippable": true, "sandbox": true }
+      ]
+    }
+  ],
+  "hints": {
+    "Memory": { "text": "第一次來記憶館？這裡是角色記得的事，可以改、可以刪。", "ch": "ch06" },
+    "Create": { "text": "建立角色有三種方式：快速、詳細、AI 創作助手。", "ch": "ch03" },
+    "Voice": { "text": "試聽用手機內建聲音，不花虹幣。", "ch": "ch08" },
+    "Wallet": { "text": "虹幣的每一筆進出都記在這裡。", "ch": "ch12" },
+    "Studio": { "text": "整支手機的風格、聊天排版都在這裡換。", "ch": "ch11" },
+    "Scripts": { "text": "選一個劇本，就能和角色演一段故事。", "ch": "ch14" },
+    "Group": { "text": "把幾位角色拉進同一個群，TA 們會互相接話。", "ch": "ch15" },
+    "Academy": { "text": "角色會用你想學的語言聊天，附中文字幕。", "ch": "ch16" }
+  },
+  "news": [
+    { "version": 1, "date": "2026-12-09", "title": "聊天基本操作大更新", "items": [
+      { "text": "引用可以選一段、一次引用好幾則，點引用框會跳回原文。", "ch": "ch05" },
+      { "text": "多選：一次引用、合併轉發、收藏、截圖、刪除。", "ch": "ch05" },
+      { "text": "記住這句／不納入記憶：自己決定 TA 要記得什麼。", "ch": "ch06" },
+      { "text": "新手教學：十七個章節，隨時可以回來看。", "ch": "ch01" }
+    ] }
+  ],
+  "faq": [
+    { "q": "虹幣怎麼拿？", "a": "新人有 4,400：註冊見面禮 3,500＋第一次簽到 900。之後每天簽到也有，會員每天更多。", "k": ["虹幣", "coin", "免費", "簽到", "見面禮"], "ch": "ch12" },
+    { "q": "教學會花虹幣嗎？", "a": "不會。教學用的練習角色小溫照劇本回覆，不叫 AI、不扣虹幣；朗讀用手機內建聲音。", "k": ["教學", "花錢", "扣", "沙盒", "練習"], "ch": "ch04" },
+    { "q": "怎麼引用訊息？", "a": "長按訊息選「引用」，或在泡泡上往左拖；選「選取引用」可以只引用一段。", "k": ["引用", "回覆", "quote"], "ch": "ch04" },
+    { "q": "角色說錯了怎麼辦？", "a": "長按 TA 的訊息選「重新生成」，舊版本還在，可以左右切換；覺得不像 TA 可以選「不像 TA」。", "k": ["重新", "說錯", "不像", "重來"], "ch": "ch04" },
+    { "q": "怎麼讓角色記住／不要記住某件事？", "a": "長按訊息選「記住這句」或「不納入記憶」；記憶館可以看和刪。", "k": ["記憶", "記住", "忘記", "記得"], "ch": "ch06" },
+    { "q": "可以換聊天的樣子嗎？", "a": "可以，有十種排版（仿常見的聊天 App），在聊天設定或介面工作室換。", "k": ["排版", "樣子", "風格", "微信", "QQ", "主題"], "ch": "ch11" },
+    { "q": "換手機資料還在嗎？", "a": "登入帳號並打開雲端存檔，資料（含教學進度）會跟著帳號走。", "k": ["換手機", "同步", "雲端", "備份", "裝置"], "ch": "ch17" },
+    { "q": "怎麼封鎖或解除封鎖？", "a": "設定裡的封鎖名單可以解除；聊天設定的「關係管理」可以封鎖。", "k": ["封鎖", "拉黑", "解除", "黑名單"], "ch": "ch17" },
+    { "q": "教學可以跳過嗎？", "a": "可以，每一步都能跳過，也可以整個跳過；不完成教學也能正常使用所有功能，之後在這裡隨時重看。", "k": ["跳過", "略過", "重看", "重新開始"], "ch": "ch01" }
+  ]
+}

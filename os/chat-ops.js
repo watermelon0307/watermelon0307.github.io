@@ -81,6 +81,8 @@
         return v;
       };
 
+      // 新手教學：打開角色資料卡（聊天室頂端的頭像）
+      root.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[aria-label$="的資料卡"]'); if (b && root.contains(b)) tut('profile_opened'); }, true);
       // ================= 原文定位：點引用框跳回原訊息 =================
       root.addEventListener('click', function (e) {
         var b = e.target.closest && e.target.closest('.xq');

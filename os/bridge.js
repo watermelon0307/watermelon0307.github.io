@@ -363,6 +363,7 @@
   SKINS.Avatar = 1;   // 形象（os/Avatar.html）：視訊通話用的 Live2D／VRM
   SKINS.PetMaker = 1;   // 桌寵捏人（os/PetMaker.html）
   SKINS.Market = 1;   // 應用市場（os/Market.html）
+  /* Help（使用指南與幫助）直接用 kit.css 的變數，不另外登記 skin 檔 */
   (function () {
     if (!document.head || document.getElementById('wk-kit')) return;
     var base;
