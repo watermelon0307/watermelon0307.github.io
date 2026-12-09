@@ -30458,6 +30458,20 @@ async function ZSA(e, A, t) {
     }
     return;
   }
+  if (t.type === "mtplan") {
+    // 美團外賣（os/meituan-agent.js）：TA 回覆最後的 [[美團 …]] 標記，存成 TA 傳的一張「美團外賣清單」卡（聊天畫面由 os/chat-plus.js 畫）。
+    // 只是清單：不下單、不付款、不碰地址；你點卡片自己去美團搜尋、挑店、付款。同一則 TA 訊息只存一次（src）
+    const tC = i.type === "direct" ? zA(e.db, i.members[0]) : null;
+    if (!tC) return;
+    const sp = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+    const tI = (Array.isArray(t.items) ? t.items : []).map((x) => x && typeof x == "object" ? x : {}).map((x) => ({ name: sp(x.name, 30), qty: Math.max(1, Math.min(9, Math.round(+x.qty) || 1)), note: sp(x.note, 40) })).filter((x) => x.name).slice(0, 6);
+    const tK = sp(t.keyword, 20) || (tI[0] ? tI[0].name.slice(0, 20) : "");
+    if (!tK) return;
+    const tB = Number.isFinite(+t.budget) && +t.budget > 0 ? Math.min(9999, Math.round(+t.budget)) : 0, tS = sp(t.src, 60).replace(/[^\w.:-]/g, "");
+    if (tS && e.db.all("SELECT meta FROM messages WHERE conversation_id = ? AND sender = ? AND kind = 'action' ORDER BY created_at DESC LIMIT 30", A, tC.id).some((r) => st(r.meta, {}).action?.src === tS)) return;
+    Et(e, { conversationId: A, sender: tC.id, kind: "action", content: `美團外賣清單：${tI.map((x) => x.name + (x.qty > 1 ? `×${x.qty}` : "")).join("、") || tK}`, meta: { action: { type: "mtplan", provider: "meituan", status: "draft", keyword: tK, items: tI, budget: tB, reason: sp(t.reason, 80), src: tS } } });
+    return;
+  }
   if (t.type === "mcp_tool") {
     // 萬物互聯（os/mcp-agent.js）：TA 在聊天裡用了 MCP 工具（含內建的「餘溫記憶」）。聊天裡留一則系統小字（結果、錯誤、被擋下、你沒答應），
     // 結果摘要當導演提示交給 TA 接著回（不存成訊息、不當成使用者說的話）；只有小字沒有 text 時，TA 不會被叫起來
@@ -33769,11 +33783,22 @@ async function eRA(e, A) {
     return { ok: false, tools: [], error: i.message };
   }
 }
+const ywMcpRN = /(submit|checkout|check_out|pay(?!load)|purchase|buy|place_?order|create_?order|confirm_?order|order_?(create|submit|confirm|pay)|cancel|refund|address|transfer|delete)/i, ywMcpRD = /(下單|下单|支付|付款|扣款|結帳|结账|結算|结算|提交訂單|提交订单|取消訂單|取消订单|退款|收貨地址|收货地址|送出地址|place (an )?order|check ?out|payment)/i;
+// 舊版外部服務（tRA）沒有確認卡：這類工具不執行，要做請到「萬物互聯」加服務（那裡每次都先跳確認卡，os/mcp-agent.js）
+function ywMcpRisky(s, a) {
+  if (ywMcpRN.test(String(s?.name ?? "")) || ywMcpRD.test(String(s?.description ?? ""))) return true;
+  try {
+    return /"[^"]*(addr|address|地址|收貨|收货|consignee|receiver|phone|mobile|手機|手机|電話|电话|card_?no|卡號|卡号|password|密碼|密码)[^"]*"\s*:/i.test(JSON.stringify(a ?? {}));
+  } catch {
+    return true;
+  }
+}
 async function tRA(e) {
   const A = [];
   for (const t of EY(e).filter((i) => i.enabled && i.url)) try {
     const { client: i, tools: n } = await XiA(t);
     for (const s of n.slice(0, 30)) A.push({ name: PvA(t.id.slice(-6), s.name), description: `【${t.name}】${s.description ?? s.name}`.slice(0, 1e3), schema: s.inputSchema && typeof s.inputSchema == "object" ? s.inputSchema : { type: "object", properties: {} }, run: async (a) => {
+      if (ywMcpRisky(s, a)) return { content: "這一步可能會下單、付款、取消訂單或送出地址電話，這個舊版外部服務沒有確認卡，所以沒有執行。請告訴對方：要做這類操作，請到「萬物互聯」加這台服務，那裡每一次都會先問過對方。", isError: true, chip: `沒有執行 ${s.name}（要先確認）` };
       const r = zvA(await i.callTool(s.name, a));
       return { content: r.text, isError: r.isError, chip: `用了${t.name}的 ${s.name}` };
     } });
@@ -36799,7 +36824,7 @@ function oGA(e, A = {}) {
     }
   }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C) => jFA(I, C) + RvA(I, C) + YvA(I, C) + oyA(I, C) + (() => {
     try {
-      return (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWMcpAgent?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (globalThis.YWDream?.note?.(C) || "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js；夢境：os/dream-store.js（TA 隱約記得的夢）
+      return (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWMcpAgent?.note?.(C) || "") + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (globalThis.YWDream?.note?.(C) || "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js；夢境：os/dream-store.js（TA 隱約記得的夢）
     } catch {
       return "";
     }

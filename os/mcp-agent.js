@@ -81,12 +81,18 @@
       s.tools.forEach((t) => {
         const g = M.gate(t.need); if (!g.ok) return;
         const rg = M.role.gate(cid, s.id, t); if (!rg.ok) return;
-        out.push({ sid: s.id, sname: s.name || (s.info && s.info.name) || "MCP", t, confirm: highRisk(t) || !!(g.confirm || rg.confirm) });
+        out.push({ sid: s.id, sname: s.name || (s.info && s.info.name) || "MCP", t, confirm: highRisk(t) || piiOf(t) || !!(g.confirm || rg.confirm) });
       });
     });
     return out;
   }
   function highRisk(t) { const M = W(); return !!(M && (M.role.sensitive(t) || M.userOnly(t) || M.moderate(t))); }
+  // 會把地址、電話、收件人這類個人資料送給對方的（美團外賣這類服務常有）：不管權限怎麼設，每一次都先問你（看工具名稱與參數名稱）
+  const PII = /addr|address|consignee|receiver|recipient|phone|mobile|地址|收貨|收货|收件|手機|手机|電話|电话/i;
+  function piiOf(t, args) {
+    if (PII.test(String((t && t.name) || ""))) return true;
+    try { return /"[^"]*(addr|address|consignee|receiver|recipient|phone|mobile|地址|收貨|收货|收件|手機|手机|電話|电话)[^"]*"\s*:/i.test(JSON.stringify(args || {})); } catch { return true; }
+  }
   function count(cid) { const a = avail(cid); return { tools: a.length, confirm: a.filter((x) => x.confirm).length, servers: new Set(a.map((x) => x.sid)).size, chat: !!(W() && W().chatOn(cid)) }; }
   function paramsOf(t) {
     const sc = t.schema || {}, pr = sc.properties && typeof sc.properties === "object" ? sc.properties : {}, req = Array.isArray(sc.required) ? sc.required : [];
@@ -204,8 +210,10 @@
     if (!rg.ok) return blocked(rg.why + "（萬物互聯 › 角色權限）");
     confirm = confirm || !!rg.confirm || highRisk(t);
     const args = builtin ? (mk.args || {}) : (M.argsFor ? M.argsFor(t, mk.args) : mk.args || {});
+    const pii = !builtin && piiOf(t, args);
+    if (pii) confirm = true;
     if (confirm) {
-      const yes = await ask({ cid, line, label, sname: s.name, t, args, high: highRisk(t) });
+      const yes = await ask({ cid, line, label, sname: s.name, t, args, high: highRisk(t), pii });
       if (!yes) {
         M.log({ kind: "cancel", sid: s.id, tool: t.name, need: t.need, ok: false, note: "聊天：" + name + "。你沒有確認，沒有執行" });
         return { label, st: "denied", small: "你沒有讓 " + name + " 用「" + label + "」" };
@@ -359,6 +367,7 @@
       el.setAttribute("aria-label", c.name + " 想用工具：" + o.label);
       el.innerHTML = `<div class="ywm-scrim"></div><div class="ywm-panel"><div class="ywm-grab" aria-hidden="true"></div>` +
         `<div class="ywm-head">${av(c)}<div><small>${esc(c.name)} 想用工具</small><b>${o.line ? "「" + esc(o.line) + "」" : esc(o.t.title || o.t.name)}</b></div></div>` +
+        (o.pii ? `<p class="ywm-warn">這一步會把你的地址、電話這類個人資料送給「${esc(o.sname || "MCP")}」，每一次都要你點頭。</p>` : "") +
         (o.high ? `<p class="ywm-warn">這是${o.t.need === "pay" ? "會動到錢" : o.t.need === "order" ? "會真的送出訂單" : o.t.need === "post" ? "會被別人看到、或傳給別人" : "會改掉或刪掉資料"}的動作，每一次都要你點頭。</p>` : "") +
         `<dl class="ywm-dl"><dt>服務</dt><dd>${esc(o.sname || "MCP")}</dd><dt>工具</dt><dd><code>${esc(o.t.name)}</code>${o.t.title && o.t.title !== o.t.name ? " " + esc(o.t.title) : ""}</dd>` +
         `<dt>類別</dt><dd>${esc(need)}</dd>` + (to.length ? `<dt>${M && M.moderate(o.t) ? "對誰做" : "傳給誰"}</dt><dd>${esc(to.join("、"))}</dd>` : "") +

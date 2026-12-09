@@ -175,7 +175,8 @@
       pin: 'M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 1 1 13 0c0 4.9-6.5 11-6.5 11zM12 12.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z',
       bag: 'M5 8h14l-1.2 12H6.2zM9 8V6.5a3 3 0 0 1 6 0V8',
       alarm: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2M5 3.5 2.5 6M19 3.5 21.5 6',
-      play: 'M8 5.5v13l10.5-6.5z', pause: 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z'
+      play: 'M8 5.5v13l10.5-6.5z', pause: 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z',
+      mt: 'M4.5 9.5h15l-1.3 10.2a1.5 1.5 0 0 1-1.5 1.3H7.3a1.5 1.5 0 0 1-1.5-1.3zM8.5 9.5V7.2a3.5 3.5 0 0 1 7 0v2.3M9.5 13.5c.7 1.2 1.5 1.8 2.5 1.8s1.8-.6 2.5-1.8'
     };
     function cardVM(cd, m, who) {
       var k = cd.kind, nm = nameOf(who);
@@ -198,6 +199,11 @@
       if (k === 'order') {   // 以前的外賣訊息：沒送到的也不會再送了（過了預計時間就當作送到）
         var done = cd.status === 'delivered' || (+cd.deliverAt > 0 && +cd.deliverAt <= Date.now());
         return { xCardCls: 'xp-order', xCardIc: IC.bag, xCardArt: '', xCardT: done ? '外賣已送達' : cd.by === 'user' ? '你幫 TA 點了外賣' : nm + ' 幫你點了外賣', xCardS: (cd.items || []).join('、') || cd.content || '', xCardF: done ? '趁熱吃' : cd.deliverAt ? '預計 ' + hm(cd.deliverAt) + ' 送達' : '配送中', xCardAria: '外賣：' + (cd.items || []).join('、') };
+      }
+      if (k === 'mtplan') {   // 美團外賣清單（os/meituan-agent.js）：只是清單，你自己到美團挑店付款
+        var its = (cd.items || []).map(function (x) { return x.name + (x.qty > 1 ? '×' + x.qty : ''); }), bd = +cd.budget || 0;
+        return { xCardCls: 'xp-mt', xCardIc: IC.mt, xCardArt: '', xCardT: '美團外賣清單', xCardS: its.join('、') || cd.keyword || cd.content || '', xCardF: bd ? bd + ' 元內' : '美團',
+          xCardAria: nm + ' 幫你配的美團外賣清單：' + (its.join('、') || cd.keyword || '') + (bd ? '，預算 ' + bd + ' 元內' : '') + '，點開看清單' };
       }
       if (k === 'remind') {
         var at = +cd.at || 0;
@@ -361,8 +367,51 @@
       if (cd.kind === 'music') { if (cd.song && cd.song.previewUrl) playSong(m); else if (host && host.music) { if (host.music.configured) host.music.open(); else host.music.setup(); } else flash('打開音樂一起聽'); }
       else if (cd.kind === 'bond') { var cb = chOf(who); if (cb && window.WarmthBond) window.WarmthBond.open(cb); }
       else if (cd.kind === 'couple_invite') { if (cd.st === 'pending' || cd.st === 'accepted') W.go('Couple.html' + (cd.st === 'pending' && cd.inviteId ? '#invite=' + encodeURIComponent(cd.inviteId) : '')); else flash(cd.st === 'declined' ? '你說想再想想；之後 TA 可能會再問一次' : '這封邀請過期了'); }
+      else if (cd.kind === 'mtplan') mtSheet(m, who);
       else if (cd.kind === 'location') flash(nameOf(who) + ' 在「' + (cd.place || '') + '」' + (cd.note ? '：' + cd.note : ''));
       else if (cd.kind === 'remind') flash((cd.kind === 'call' ? '到時候會打電話給你' : '到時候會提醒你') + (cd.note ? '：' + cd.note : ''));
+    }
+
+    // ---------- 美團外賣清單（TA 配的；你自己到美團挑店、填地址、付款）----------
+    var MT_URL = 'https://h5.waimai.meituan.com/';
+    function copyText(t) {
+      var old = function () {
+        var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+        document.body.appendChild(ta); ta.select(); try { ta.setSelectionRange(0, t.length); document.execCommand('copy'); } catch (e) { /* 略過 */ } ta.remove();
+      };
+      try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).catch(old); return; } } catch (e) { /* 略過 */ }
+      old();
+    }
+    function mtText(cd, who) {
+      var lines = ['美團外賣清單（' + nameOf(who) + ' 幫你配的）'];
+      (cd.items || []).forEach(function (x) { lines.push('・' + x.name + ' ×' + (x.qty || 1) + (x.note ? '（' + x.note + '）' : '')); });
+      lines.push('搜尋：' + (cd.keyword || '') + (+cd.budget ? '｜預算 ' + (+cd.budget) + ' 元內' : ''));
+      return lines.join('\n');
+    }
+    function mtSheet(m, who) {
+      var cd = m.card || {}, its = cd.items || [], bd = +cd.budget || 0;
+      var list = its.map(function (x, i) {
+        return '<li style="--i:' + i + '"><span class="xp-mt-q">×' + Math.max(1, +x.qty || 1) + '</span><span class="xp-mt-n"><b>' + esc(x.name) + '</b>' + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span></li>';
+      }).join('') || '<li style="--i:0"><span class="xp-mt-n"><b>' + esc(cd.keyword || '') + '</b></span></li>';
+      var el = overlay('xp-sheet xp-mtv', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div>' +
+        '<div class="xp-mt-hd"><span class="xp-mt-logo">' + svgI(IC.mt, 24) + '</span><div><h3>美團外賣清單</h3><p>' + esc(nameOf(who)) + ' 幫你配的' + (cd.reason ? '・' + esc(cd.reason) : '') + '</p></div></div>' +
+        '<ul class="xp-mt-list">' + list + '</ul>' +
+        '<div class="xp-mt-meta"><span>' + svgI('M10.5 17.5a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM15.6 15.6l4.4 4.4', 14) + '搜尋「' + esc(cd.keyword || '') + '」</span>' + (bd ? '<span>預算 ' + bd + ' 元內</span>' : '') + '</div>' +
+        '<div class="xp-row"><button type="button" class="xp-b2" data-x="copy">' + svgI('M8.5 8.5h10v11h-10zM5.5 15.5v-11h10', 17) + '複製清單</button><button type="button" class="xp-go xp-mt-go" data-x="open" data-focus>去美團搜尋</button></div>' +
+        '<p class="xp-note">餘溫不會幫你下單或付款。店家、價格、配送費和優惠以美團為準，收件地址只在美團裡填。美團外賣目前只配送中國大陸地區。</p></div>', '美團外賣清單');
+      el.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-x]'); if (!b) return;
+        var x = b.getAttribute('data-x');
+        if (x === 'close') closeOv(el);
+        else if (x === 'copy') { copyText(mtText(cd, who)); flash('清單已複製'); }
+        else if (x === 'open') {
+          // 先複製關鍵字（要在點擊當下做，iPhone 才允許），再開美團外賣網頁版；有裝 App 的話網頁上可以再跳過去
+          copyText(cd.keyword || (its[0] && its[0].name) || '');
+          try { window.open(MT_URL, '_blank', 'noopener'); } catch (er) { /* 略過 */ }
+          flash('已複製「' + (cd.keyword || '') + '」，到美團的搜尋框貼上');
+          closeOv(el);
+        }
+      });
     }
 
     // ---------- 大圖 ----------

@@ -37,6 +37,8 @@
 .xp-card.xp-music.xp-on .xp-cart::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .7); animation: xpblink 1.2s ease-in-out infinite; }
 .xp-card.xp-loc .xp-cart { background: radial-gradient(circle at 70% 30%, rgba(255, 255, 255, .25) 0 2px, transparent 3px) 0 0/12px 12px, linear-gradient(135deg, #6FB4FF, #4A7BD9); }
 .xp-card.xp-order .xp-cart { background: linear-gradient(135deg, #FFB36B, #FF7A5C); }
+.xp-card.xp-mt .xp-cart { color: #3D2A00; background: radial-gradient(120% 90% at 30% 15%, rgba(255, 255, 255, .55), transparent 55%), linear-gradient(150deg, #FFE680, #FFC21A); box-shadow: inset 0 -2px 6px rgba(160, 100, 0, .2); }
+.xp-card.xp-mt .xp-cic { filter: none; }
 .xp-card.xp-remind .xp-cart { background: linear-gradient(135deg, #9D8CFF, #6F7BFF); }
 .xp-ctx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .xp-ctx b { font-size: 14.5px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -301,3 +303,23 @@
 .xp-rp-hi.an_sakura::after, .xp-cv.an_sakura .xp-cv-art::after { background-image: radial-gradient(5px 3px at 10px 6px, rgba(255, 255, 255, .9), transparent), radial-gradient(4px 2.5px at 44px 26px, rgba(255, 240, 245, .85), transparent), radial-gradient(5px 3px at 74px 12px, rgba(255, 255, 255, .8), transparent); background-size: 90px 40px; animation: xpPetal 8s linear infinite; }
 @keyframes xpPetal { to { background-position: -30px 40px; } }
 @media (prefers-reduced-motion: reduce) { .xp-rp-hi.xp-an::after, .xp-cv.xp-an .xp-cv-art::after { animation: none !important; } }
+
+/* 美團外賣清單（os/meituan-agent.js 的 [[美團 …]] 變成的卡片；點開是這張清單） */
+.xp-mt-hd { display: flex; align-items: center; gap: 13px; margin: 2px 2px 14px; }
+.xp-mt-hd h3 { margin: 0; text-align: left; font-size: 17px; }
+.xp-mt-hd p { margin: 3px 0 0; font-size: 12.5px; line-height: 18px; color: #A9B6D6; }
+.xp-mt-logo { width: 48px; height: 48px; flex: none; border-radius: 15px; display: grid; place-items: center; color: #3D2A00; background: linear-gradient(150deg, #FFE680, #FFC21A); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .65), inset 0 -2px 6px rgba(160, 100, 0, .2), 0 12px 24px -12px rgba(255, 190, 30, .85); }
+.xp-mt-logo svg { stroke-width: 1.9; }
+.xp-mt-list { list-style: none; margin: 0; padding: 2px 12px; border-radius: 20px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .12); }
+.xp-mt-list li { display: flex; align-items: flex-start; gap: 11px; padding: 12px 0; animation: xpMtIn .44s cubic-bezier(.2, .9, .2, 1) both; animation-delay: calc(var(--i, 0) * 55ms + 140ms); }
+.xp-mt-list li + li { box-shadow: inset 0 1px 0 rgba(190, 215, 255, .09); }
+.xp-mt-q { flex: none; min-width: 32px; height: 24px; padding: 0 7px; margin-top: 1px; box-sizing: border-box; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; color: #FFD45C; background: rgba(255, 212, 92, .13); }
+.xp-mt-n { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.xp-mt-n b { font-size: 15px; line-height: 22px; font-weight: 750; overflow-wrap: anywhere; }
+.xp-mt-n small { font-size: 12.5px; line-height: 18px; color: #A9B6D6; }
+.xp-mt-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.xp-mt-meta span { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px; border-radius: 14px; font-size: 12.5px; font-weight: 700; color: #DDE6FA; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .1); }
+.xp-go.xp-mt-go { color: #3D2A00; background: linear-gradient(135deg, #FFE680, #FFC21A); box-shadow: 0 10px 22px -12px rgba(255, 194, 26, .9), inset 0 1px 0 rgba(255, 255, 255, .5); }
+.xp-mtv .xp-b2:active, .xp-mtv .xp-go:active { transform: scale(.98); }
+@keyframes xpMtIn { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .xp-mt-list li { animation: none; } }
