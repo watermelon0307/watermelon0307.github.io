@@ -1,6 +1,7 @@
 /* 應用市場的「官方精選」：跟著 App 一起下載，沒網路也能裝。window.YWMarketPicks
  * 每一件的格式跟雲端的作品一樣：{ id, kind, title, desc, tags, version, author, content }；content 照 os/market-kit.js 的白名單。
- * App 範本：APP 工坊的離線範本（os/applab-tpl.js）＋這裡的兩個；全部是單檔 HTML，只用 localStorage，不連網、不用外部檔案。 */
+ * App 範本：APP 工坊的離線範本（os/applab-tpl.js）＋這裡的呼吸練習；全部是單檔 HTML，只用 localStorage，不連網、不用外部檔案。
+ * 2026-12 起「官方推薦的番茄鐘」換成內建的時光研究所（os/market-builtin.js 的 feat，畫在 market.js 的 drawFeat），這裡不再放單檔番茄鐘。 */
 (function () {
   'use strict';
   if (window.YWMarketPicks) return;
@@ -11,20 +12,6 @@
     'button{font:inherit;border:0;border-radius:14px;min-height:44px;padding:0 16px;cursor:pointer;background:{C};color:#fff;font-weight:700}button.g{background:rgba(36,48,63,.08);color:#24303F}' +
     '.row{display:flex;gap:8px;align-items:center}.mut{color:#5E6B7C;font-size:13px}</style></head><body>';
   function page(t, a, b, c, body) { return BASE.replace('{T}', t).replace('{A}', a).replace('{B}', b).replace('{C}', c) + body + '</body></html>'; }
-
-  var POMO = page('番茄鐘', '#FFF1EC', '#FFFAF7', '#E8674A',
-    '<h1>🍅 番茄鐘</h1><div class="card" style="text-align:center"><div class="mut" id="ph">專心時間</div><div id="tm" style="font-size:64px;font-weight:800;color:#C94F35;font-variant-numeric:tabular-nums">25:00</div>' +
-    '<div class="row" style="justify-content:center;margin-top:6px"><button id="go" style="flex:1">開始</button><button class="g" id="rs">重來</button></div></div>' +
-    '<div class="card"><div class="row"><span style="flex:1">專心幾分鐘</span><button class="g" id="m1">－</button><b id="mv" style="min-width:2em;text-align:center">25</b><button class="g" id="p1">＋</button></div>' +
-    '<div class="row" style="margin-top:8px"><span style="flex:1">休息幾分鐘</span><button class="g" id="m2">－</button><b id="bv" style="min-width:2em;text-align:center">5</b><button class="g" id="p2">＋</button></div></div>' +
-    '<div class="card"><b>今天完成</b> <span id="dn" style="font-size:22px;font-weight:800;color:#C94F35">0</span> 個番茄 <span id="dots"></span></div>' +
-    '<script>var K="pomo",d=JSON.parse(localStorage.getItem(K)||"{}");d.w=d.w||25;d.b=d.b||5;d.log=d.log||{};var left=d.w*60,run=0,rest=false,t=0;' +
-    'function day(){var n=new Date();return n.getFullYear()+"-"+(n.getMonth()+1)+"-"+n.getDate()}function save(){localStorage.setItem(K,JSON.stringify(d))}' +
-    'function p(n){return(n<10?"0":"")+n}function draw(){tm.textContent=p(Math.floor(left/60))+":"+p(left%60);mv.textContent=d.w;bv.textContent=d.b;ph.textContent=rest?"休息一下":"專心時間";go.textContent=run?"暫停":"開始";var n=d.log[day()]||0;dn.textContent=n;dots.textContent="🍅".repeat(Math.min(n,8))}' +
-    'function tick(){left--;if(left<=0){if(!rest){d.log[day()]=(d.log[day()]||0)+1;save();rest=true;left=d.b*60;alert("完成一個番茄，休息一下")}else{rest=false;left=d.w*60;alert("休息結束，繼續加油")}}draw()}' +
-    'go.onclick=function(){run=!run;clearInterval(t);if(run)t=setInterval(tick,1000);draw()};rs.onclick=function(){run=0;clearInterval(t);rest=false;left=d.w*60;draw()};' +
-    'm1.onclick=function(){d.w=Math.max(5,d.w-5);if(!run&&!rest)left=d.w*60;save();draw()};p1.onclick=function(){d.w=Math.min(90,d.w+5);if(!run&&!rest)left=d.w*60;save();draw()};' +
-    'm2.onclick=function(){d.b=Math.max(1,d.b-1);save();draw()};p2.onclick=function(){d.b=Math.min(30,d.b+1);save();draw()};left=d.w*60;draw()</script>');
 
   var BREATH = page('呼吸練習', '#E9F6F2', '#F7FCFA', '#3E9C86',
     '<h1>🌿 呼吸練習</h1><div class="card" style="text-align:center"><div style="height:220px;display:grid;place-items:center"><div id="ball" style="width:90px;height:90px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#BFEBDD,#3E9C86);transition:transform 4s ease-in-out;box-shadow:0 18px 40px -16px rgba(30,110,90,.6)"></div></div>' +
@@ -55,7 +42,6 @@
   var SB_MINT = { layout: 'split', bg: 'none', color: '#28443C', font: 'round', size: 1, weight: '600', time: '24', date: 'md', battery: 'bar', signal: 'dots', wifi: true, text: '', emoji: '🌿' };
 
   var list = [
-    app('p-pomo', '番茄鐘', '🍅', '#E8674A', POMO, '專心 25 分鐘、休息 5 分鐘，記下今天完成幾個番茄', ['工具', '專注']),
     app('p-breath', '呼吸練習', '🌿', '#3E9C86', BREATH, '跟著圓圈吸氣、停住、吐氣，四四四四的方塊呼吸', ['放鬆', '健康']),
 
     theme('p-th-night', '夜藍玻璃', '深夜的玻璃藍：夜色系統配色、星空漸層桌布、液態玻璃圖示、月光湖聊天', ['夜', '玻璃', '藍'], {
@@ -98,7 +84,7 @@
   // APP 工坊的離線範本也放進來（喝水、倒數日、抽籤、計數器）
   try {
     (window.YWAppTpl && window.YWAppTpl.list || []).forEach(function (t, i) {
-      list.splice(2 + i, 0, app('p-tpl-' + i, t.n, t.e, t.c, t.h, t.d, ['範本']));
+      list.splice(1 + i, 0, app('p-tpl-' + i, t.n, t.e, t.c, t.h, t.d, ['範本']));
     });
   } catch (e) { /* 範本沒載入就算了 */ }
   window.YWMarketPicks = { list: list, get: function (id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; } };

@@ -126,22 +126,34 @@
   }
   function drawBuiltin() {
     var el = $('mk-bi'); if (!el || !BI) return;
-    var q = S.q.trim().toLowerCase(), a = BI.LIST.filter(function (x) { return (!S.kind || S.kind === 'app') && (!q || [x.n, x.s, x.tags.join(' ')].join(' ').toLowerCase().indexOf(q) >= 0); });
+    var q = S.q.trim().toLowerCase(), a = BI.LIST.filter(function (x) { return !x.feat && (!S.kind || S.kind === 'app') && (!q || [x.n, x.s, x.tags.join(' ')].join(' ').toLowerCase().indexOf(q) >= 0); });
     el.innerHTML = a.length ? '<h2 class="mk-h2"><span>WARMTH 內建 App</span><small>免費・取得後放到主畫面</small></h2><div class="mk-list mk-bil">' + a.map(function (x) { return biRow(x, false); }).join('') + '</div>' : '';
+  }
+  // 官方推薦：「官方精選」最上面那張大卡。2026-12 起是內建的時光研究所（market-builtin.js 標 feat 的那一個），取代原本的單檔番茄鐘
+  function drawFeat() {
+    var el = $('mk-feat'); if (!el) return;
+    var x = BI && BI.LIST.filter(function (y) { return y.feat; })[0], q = S.q.trim().toLowerCase();
+    if (!x || (S.kind && S.kind !== 'app') || (q && [x.n, x.en || '', x.s, x.tags.join(' ')].join(' ').toLowerCase().indexOf(q) < 0)) { el.innerHTML = ''; return; }
+    var on = BI.has(x.id);
+    el.innerHTML = '<div class="mk-feat"><span class="mk-feat-k">官方推薦</span>' +
+      '<div class="mk-feat-h">' + biIcon(x) + '<div class="mk-rb">' + (x.en ? '<small class="mk-feat-en" data-no-hans>' + esc(x.en) + '</small>' : '') + '<b>' + esc(x.n) + '</b><span class="mk-note">' + x.tags.map(function (t) { return '#' + esc(t); }).join(' ') + '</span></div></div>' +
+      '<p class="mk-feat-s">' + esc(x.s) + '</p>' +
+      '<div class="mk-feat-a">' + (on ? '<button type="button" class="mk-mini p" data-bi="open" data-id="' + x.id + '">打開</button><button type="button" class="mk-mini bad" data-bi="del" data-id="' + x.id + '" aria-label="從主畫面移除' + esc(x.n) + '">移除</button><span class="mk-note">已經放在主畫面上</span>'
+        : '<button type="button" class="mk-mini p" data-bi="get" data-id="' + x.id + '" aria-label="取得' + esc(x.n) + '">免費取得</button><span class="mk-note">取得後放到主畫面，還能加小組件</span>') + '</div></div>';
   }
   function biAct(act, id) {
     var x = BI && BI.get(id); if (!x) return;
     if (act === 'open') { go(x.href); return; }
     if (act === 'get') { if (BI.add(id)) toast('已取得「' + x.n + '」，放在主畫面最後一頁；可以拖到別的 App 上合成資料夾'); else toast('存不下來，可能是空間滿了'); }
     if (act === 'del') { BI.remove(id); toast('已從主畫面移除「' + x.n + '」；裡面的存檔還在，之後再取得就回來了'); }
-    drawBuiltin(); if (S.tab === 'installed') drawInstalled();
+    drawBuiltin(); drawFeat(); if (S.tab === 'installed') drawInstalled();
   }
 
   // ---------- 探索 ----------
   function drawKinds() { $('mk-kinds').innerHTML = KINDS.map(function (k) { return '<button type="button" data-kind="' + k[0] + '" aria-pressed="' + (S.kind === k[0]) + '">' + k[1] + '</button>'; }).join(''); }
   function drawSort() { Array.prototype.forEach.call($('mk-sort').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-s') === S.sort)); }); }
   function drawPicks() {
-    drawBuiltin();
+    drawBuiltin(); drawFeat();
     var a = P.list.map(pickItem).filter(match);
     $('mk-picks').innerHTML = a.length ? a.map(card).join('') : '<p class="mk-state mk-empty">官方精選裡沒有符合的作品，換個關鍵字試試。</p>';
   }
