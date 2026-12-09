@@ -27,7 +27,7 @@ on:
         options: [skip, seed]
         default: skip
       logs:
-        description: 讀函式記錄（只讀，不改任何東西）：llm 列出 llm 最近 24 小時的 5xx（例如 546 資源不足）與執行環境的關機原因；skip 不讀
+        description: 讀函式記錄（只讀，不改任何東西）：llm 看 llm 的版本，並不登入直接打幾次（看是不是一開機就回 546 資源不足）；skip 不讀
         type: choice
         options: [skip, llm]
         default: skip

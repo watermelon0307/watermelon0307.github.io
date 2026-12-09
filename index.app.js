@@ -22169,6 +22169,7 @@ function ywErrOf(e, o = {}) {
   else if (off && code === "upstream_timeout") k = "official_busy", title = "官方模型太久沒有回應", hint = "這句沒有扣點，再試一次。";
   else if (off && /^upstream_(server|bad_gateway|unavailable)$/.test(code)) k = "official_busy", title = "官方模型的上游服務異常（" + (code === "upstream_server" ? "500" : code === "upstream_bad_gateway" ? "502" : "503") + "）";
   else if (off && code === "upstream_request") k = "official_down", title = "官方模型不接受這次的請求", hint = "這句沒有扣點；換一個聊天模式或縮短內容再試，一直這樣請用「錯誤回報」告訴我們。";
+  else if (st === 546 || /WORKER_RESOURCE_LIMIT|not having enough compute resources/i.test(body)) k = off ? "official_busy" : "server", title = "餘溫的伺服器一時忙不過來（546）", hint = "不是服務商、也不是你的金鑰：後端這一次用完了運算資源。這句沒有扣點，等十幾秒再按重試。";
   else if (off && (code === "upstream" || code === "upstream_network" || code === "server" || st >= 500)) k = "official_down";
   else if (why === "timeout" || st === 408 || nm === "TimeoutError" || has(/timed? ?out|timeout|ETIMEDOUT|逾時|超時/i)) k = "timeout";
   else if (rel === "missing") k = "cors";
@@ -22318,6 +22319,8 @@ class LdA {
 }
 const NdA = { key: "金鑰不對、已失效，或沒有使用這個服務的權限。重新複製一次金鑰，注意前後不要多貼空白。", url: "網址不對：確認填的是 API 網址（通常以 /v1 結尾），不是網站首頁；中轉站請試試切換「OpenAI 格式／Claude 格式」。", model: "模型名稱不對，或這把金鑰不能用這個模型。名稱要和服務商清單上的一模一樣（大小寫、連字號都要對），可以先留空只查模型清單。" };
 function kdA(e, A = {}) {
+  // 546（WORKER_RESOURCE_LIMIT）：是餘溫後端（Supabase Edge Function）這一次用完了運算資源，不是服務商、也不是金鑰
+  if ((e?.status ?? 0) === 546 || /WORKER_RESOURCE_LIMIT|not having enough compute resources/i.test(String(e?.message ?? e))) return { code: "HTTP 546・伺服器資源", message: String(e?.message ?? e).slice(0, 300), hint: "問題在「餘溫的伺服器」，不是服務商、也不是你的金鑰：處理這次請求的後端一時用完了運算資源（常見於剛更新後端、或同時很多人用的時候）。等十幾秒再按一次；一直這樣請用「錯誤回報」告訴我們。", cause: "server", causeLabel: "餘溫的伺服器" };
   // 餘溫官方回「要先登入」：是登入過期或沒登入，不是金鑰的問題（官方不用填金鑰）
   if (/要先登入餘溫|要先登入余温/.test(String(e?.message ?? e))) return { code: "HTTP 401・登入", message: String(e?.message ?? e).slice(0, 300), hint: "問題在「登入」。這台裝置的登入過期了（或還沒登入），跟虹幣、金鑰都沒關係：到「設定 → 帳號與身分」登出再登入一次就好。", cause: "login", causeLabel: "登入" };
   const t = vdA(e), i = e, n = i.status ?? (e instanceof GC ? e.status : void 0), s = MdA({ status: n, net: i.cause?.code ?? i.code, raw: String(i.message ?? e), modelGiven: A.modelGiven }), a = DdA[s], r = NdA[s], g = r ? `問題在「${a}」。${t.code.includes("網頁") ? t.hint : r}` : t.hint;
