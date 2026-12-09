@@ -79,6 +79,21 @@ def main():
     say("### 函式記錄：%s（最近 24 小時）" % fn)
     say("- 目前的版本：%s，狀態 %s，更新於 %s" % (info.get("version"), info.get("status"), ts(info.get("updated_at") or 0) if isinstance(info.get("updated_at"), (int, float)) else clean(info.get("updated_at"), 30)))
 
+    # 欄位名稱（只印名稱與型別，不印資料）：記錄 API 換過底層（BigQuery → ClickHouse），欄位不一定一樣
+    def keys(v, pre=""):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                yield from keys(x, pre + "." + k if pre else k)
+        elif isinstance(v, list) and v and isinstance(v[0], dict):
+            yield from keys(v[0], pre + "[]")
+        else:
+            yield pre + ":" + type(v).__name__
+    for tb in ("function_edge_logs", "function_logs"):
+        try:
+            one = query(ref, token, "select * from %s limit 1" % tb, start, end)
+            say("- %s 欄位：%s" % (tb, " ".join(sorted(set(keys(one[0])))) if one else "（沒有資料）"))
+        except RuntimeError as e:
+            say("- %s 欄位讀不到：%s" % (tb, e))
     try:
         rows = query(ref, token, (
             "select timestamp, response.status_code as status, m.execution_time_ms as ms, request.method as method "
