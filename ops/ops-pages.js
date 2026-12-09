@@ -149,7 +149,7 @@
     PL.p = X.api('/plans').then(function (r) { PL.v = r; PL.err = null; PL.p = null; return r; }, function (e) { PL.err = e; PL.p = null; throw e; });
     return PL.p;
   }
-  var TIERN = { free: '初見', lite: '晨曦', plus: '微光', premium: '星語', pro: '星環', infinity: '無垠' };
+  var TIERN = { free: '初見', lite: '晨曦', plus: '微光', twilight: '暮光', premium: '星語', pro: '星環', infinity: '無垠' };
   var LIMITS = [['chat', '基礎聊天（次／天）'], ['adv', '進階聊天'], ['multi', '多角色回覆'], ['memory', '記憶整理'], ['proactive', '主動訊息'], ['social', 'AI 社交生成'], ['voice', '語音（分鐘）'], ['image', 'AI 生圖'], ['ownApi', '可接自己的金鑰'], ['noAds', '免廣告']];
   function lim(v) { return v === true ? '✓ 有' : v === false ? '— 沒有' : v == null ? '—' : nf(v); }
   function limitTable(r, only) {
@@ -457,7 +457,7 @@
     var sum = function (o) { return o && typeof o === 'object' ? Object.keys(o).filter(function (k) { return typeof o[k] !== 'object'; }).slice(0, 12).map(function (k) { return esc(k) + ' ' + esc(o[k]); }).join('，') : ''; };
     return '<p class="op-row"><button type="button" class="op-btn" data-o="pg-ul-back">← 回列表</button></p>' +
       '<section class="op-card"><h2>' + esc(u.name || u.email || u.phone || '使用者') + '</h2>' + kv([
-        ['使用者代號', '<code>' + esc(u.id) + '</code> <button type="button" class="op-btn" style="min-height:32px;padding:0 10px" data-o="pg-ul-copy" data-k="' + esc(u.id) + '">複製</button>'],
+        ['使用者代號', '<code>' + esc(u.id) + '</code> <button type="button" class="op-btn" style="padding:0 14px" data-o="pg-ul-copy" data-k="' + esc(u.id) + '">複製</button>'],
         u.email && ['信箱', esc(u.email)], u.phone && ['手機', esc(u.phone)],
         ['登入方式', esc((u.providers || []).join('、') || '—') + (u.confirmed ? '' : '（還沒驗證）')],
         ['註冊', d10(u.created)], ['最後登入', d10(u.lastSignIn)], u.banned && ['停用到', d10(u.banned)]

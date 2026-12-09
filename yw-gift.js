@@ -11,7 +11,7 @@
   if (W.YWGift) return;
   try { if (W.top !== W) return; } catch (e) { return; }
 
-  var TIER = { lite: '晨曦', plus: '微光', premium: '星語', pro: '星環', infinity: '無垠' };
+  var TIER = { lite: '晨曦', plus: '微光', twilight: '暮光', premium: '星語', pro: '星環', infinity: '無垠' };
   function cfg() { return W.YOWEN_AUTH_CONFIG || {}; }
   function base() { var u = String(cfg().supabaseUrl || '').replace(/\/+$/, ''); return u ? u + '/functions/v1/llm' : ''; }
   function storedToken() {

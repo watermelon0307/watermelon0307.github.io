@@ -926,3 +926,22 @@ console.log("users admin ok");
   assert.equal(r.status, 200); assert.equal(j.dup, undefined, "同一個編號可以再試");
 }
 console.log("paid content & grant ok");
+
+{
+  // 6 級付費會員（2026-12-09）：暮光排在微光與星語之間；下單照新價格；自接 API 還是星語以上
+  const { call } = setup({ tables: { warmth_orders: [{ code: "TW1234", created_at: "2026-12-09T00:00:00Z" }] } });
+  const j: any = await (await call("GET", "/plans")).json();
+  assert.deepEqual(j.plans.map((p: any) => p.id), ["free", "lite", "plus", "twilight", "premium", "pro", "infinity"]);
+  assert.deepEqual(j.plans.map((p: any) => p.rank), [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(j.plans.map((p: any) => p.month), [0, 28, 48, 68, 98, 168, 298]);
+  const tw = j.plans.find((p: any) => p.id === "twilight"), pl = j.plans.find((p: any) => p.id === "plus"), pr = j.plans.find((p: any) => p.id === "premium");
+  assert.deepEqual([tw.name, tw.en, tw.day, tw.quarter, tw.year, tw.dailyCoins], ["暮光", "TWILIGHT", 8.9, 198, 738, 6500]);
+  assert.equal(tw.limits.chat, 350); assert.equal(tw.limits.ownApi, false, "暮光不能自接 API"); assert.equal(pr.limits.ownApi, true);
+  for (const k of ["adv", "multi", "memory", "proactive", "social", "voice", "image"]) assert.ok(tw.limits[k] >= pl.limits[k] && tw.limits[k] <= pr.limits[k], "暮光的 " + k + " 在微光與星語之間");
+  let r = await call("POST", "/order", { kind: "member", sku: "twilight:month", channel: "manual" }); let o: any = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(o)); assert.equal(o.order.amount, 68); assert.match(o.order.title, /暮光 TWILIGHT · 月費/);
+  o = await (await call("POST", "/order", { kind: "pass", sku: "twilight", channel: "manual" })).json(); assert.equal(o.order.amount, 8.9);
+  o = await (await call("POST", "/order", { kind: "member", sku: "infinity:year", channel: "manual" })).json(); assert.equal(o.order.amount, 3248);
+  o = await (await call("POST", "/order", { kind: "member", sku: "lite:quarter", channel: "manual" })).json(); assert.equal(o.order.amount, 78);
+}
+console.log("tiers ok");

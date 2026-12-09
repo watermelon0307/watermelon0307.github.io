@@ -9,7 +9,7 @@
   'use strict';
   var H = null, box = null;
   var G = { target: 'user', kind: 'coins', list: null, err: null, sending: false };
-  var TIER = [['lite', '晨曦'], ['plus', '微光'], ['premium', '星語'], ['pro', '星環'], ['infinity', '無垠']];
+  var TIER = [['lite', '晨曦'], ['plus', '微光'], ['twilight', '暮光'], ['premium', '星語'], ['pro', '星環'], ['infinity', '無垠']];
   function tn(k) { var t = TIER.filter(function (x) { return x[0] === k; })[0]; return t ? t[1] : k; }
   function esc(s) { return H ? H.esc(s) : String(s); }
   function UI() { return window.WarmthOpsUI; }

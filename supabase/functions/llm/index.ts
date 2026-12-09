@@ -120,11 +120,12 @@
 
 import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily, CHECKIN_COINS, dailyCoinsOf } from "./quota.ts";
 
-const VERSION = 8;
+const VERSION = 9;
 
 // ---------- 等級與額度 ----------
 // 每天的額度（次），台北時間 0 點重置；基礎聊天另外有每月上限（每天 × 30，見 quota.ts）。
 // 2026-12-05 起：每日基礎對話 50／100／250／500／1,000／2,000，收費照 quota.ts 的 PRICES；日卡（24 小時）重新開賣。
+// 2026-12-09 起：付費會員 6 級（加暮光 350 次），排名（rank）只在程式裡用、資料庫存的是等級代碼，所以已經買的會員不受影響。
 // voice（語音分鐘）、image（AI 生圖）先列出來給商城顯示，這個函式還沒有計量（語音與生圖走別的服務）。
 export const CATS = {
   chat: "基礎聊天", adv: "進階聊天", multi: "多角色回覆", memory: "記憶整理", proactive: "主動訊息", social: "AI 社交生成", other: "其他背景工作",
@@ -138,9 +139,11 @@ export const PLANS: Plan[] = [
   { id: "free", name: "初見", en: "FREE", rank: 0, coins: 0, dailyCoins: dailyCoinsOf("free"), ...PRICES.free, limits: L(DAILY.free, 0, 3, 2, 1, 3, 0, 0, false, false) },
   { id: "lite", name: "晨曦", en: "LITE", rank: 1, coins: 0, dailyCoins: dailyCoinsOf("lite"), ...PRICES.lite, limits: L(DAILY.lite, 2, 5, 2, 1, 5, 1, 0, false, true) },
   { id: "plus", name: "微光", en: "PLUS", rank: 2, coins: 0, dailyCoins: dailyCoinsOf("plus"), ...PRICES.plus, limits: L(DAILY.plus, 5, 10, 5, 3, 10, 2, 0, false, true) },
-  { id: "premium", name: "星語", en: "PREMIUM", rank: 3, coins: 0, dailyCoins: dailyCoinsOf("premium"), ...PRICES.premium, limits: L(DAILY.premium, 15, 20, 10, 5, 20, 3, 1, true, true) },
-  { id: "pro", name: "星環", en: "PRO", rank: 4, coins: 0, dailyCoins: dailyCoinsOf("pro"), ...PRICES.pro, limits: L(DAILY.pro, 30, 50, 20, 10, 40, 5, 2, true, true) },
-  { id: "infinity", name: "無垠", en: "INFINITY", rank: 5, coins: 0, dailyCoins: dailyCoinsOf("infinity"), ...PRICES.infinity, limits: L(DAILY.infinity, 60, 100, 40, 20, 80, 8, 3, true, true) },
+  // 暮光（2026-12-09 新增）：每天 350 次、每日虹幣 6,500；其他額度取微光與星語的中間（有小數的往下取整，星語仍然比較多）；不能自接 API
+  { id: "twilight", name: "暮光", en: "TWILIGHT", rank: 3, coins: 0, dailyCoins: dailyCoinsOf("twilight"), ...PRICES.twilight, limits: L(DAILY.twilight, 10, 15, 7, 4, 15, 2, 0, false, true) },
+  { id: "premium", name: "星語", en: "PREMIUM", rank: 4, coins: 0, dailyCoins: dailyCoinsOf("premium"), ...PRICES.premium, limits: L(DAILY.premium, 15, 20, 10, 5, 20, 3, 1, true, true) },
+  { id: "pro", name: "星環", en: "PRO", rank: 5, coins: 0, dailyCoins: dailyCoinsOf("pro"), ...PRICES.pro, limits: L(DAILY.pro, 30, 50, 20, 10, 40, 5, 2, true, true) },
+  { id: "infinity", name: "無垠", en: "INFINITY", rank: 6, coins: 0, dailyCoins: dailyCoinsOf("infinity"), ...PRICES.infinity, limits: L(DAILY.infinity, 60, 100, 40, 20, 80, 8, 3, true, true) },
 ];
 const PLAN = Object.fromEntries(PLANS.map((p) => [p.id, p]));
 const TERMS: Record<string, number> = { month: 30, quarter: 90, year: 365 };

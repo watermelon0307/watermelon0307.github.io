@@ -1,21 +1,24 @@
-// 餘溫 WARMTH · 對話額度規則（2026-12-05 版）
+// 餘溫 WARMTH · 對話額度規則（2026-12-09 版：6 級付費會員）
 // 只放「表」和純函式：index.ts（後端）、測試（quota_test.ts）都用這一份；前端 os/store.js、yw-len.js 的備份表要跟這裡一樣。
 // 要調整額度、換算或價格，只改這個檔案。
 
-// 六級會員每天的基礎對話額度（次）。每月最高＝每天 × MONTH_DAYS。
-export const DAILY: Record<string, number> = { free: 50, lite: 100, plus: 250, premium: 500, pro: 1000, infinity: 2000 };
+// 會員每天的基礎對話額度（次）。每月最高＝每天 × MONTH_DAYS。
+// 2026-12-09：付費會員從 5 級變 6 級，在微光與星語之間加「暮光 TWILIGHT」（每天 350 次）
+export const DAILY: Record<string, number> = { free: 50, lite: 100, plus: 250, twilight: 350, premium: 500, pro: 1000, infinity: 2000 };
 export const MONTH_DAYS = 30;
 export const monthlyOf = (tier: string) => (DAILY[tier] ?? DAILY.free) * MONTH_DAYS;
 
 // 收費表（人民幣）：日費（24 小時日卡）、月費、季費、年費
-// 2026-12-07 新方案：月費 20／42／68／108／198；日卡、季費、年費沿用原本跟月費的比例（日 ≈ 月 ÷ 7.7、季 ≈ 月 × 2.9、年 ≈ 月 × 10.9），取整數
+// 2026-12-09 新方案（營運方定的表）：月費 28／48／68／98／168／298；日卡、季費、年費照原本跟月費的比例換算後取整。
+// 已經買的會員照原本買的等級和天數用到到期，只有之後的新訂單用新價格（訂單的金額在下單當下就記好了）。
 export const PRICES: Record<string, { day: number; month: number; quarter: number; year: number }> = {
   free: { day: 0, month: 0, quarter: 0, year: 0 },
-  lite: { day: 3.9, month: 20, quarter: 58, year: 218 },
-  plus: { day: 5.9, month: 42, quarter: 120, year: 458 },
-  premium: { day: 9.9, month: 68, quarter: 198, year: 738 },
-  pro: { day: 15.9, month: 108, quarter: 308, year: 1178 },
-  infinity: { day: 25.9, month: 198, quarter: 568, year: 2158 },
+  lite: { day: 3.9, month: 28, quarter: 78, year: 308 },
+  plus: { day: 6.9, month: 48, quarter: 138, year: 528 },
+  twilight: { day: 8.9, month: 68, quarter: 198, year: 738 },
+  premium: { day: 12.9, month: 98, quarter: 288, year: 1068 },
+  pro: { day: 21.9, month: 168, quarter: 488, year: 1828 },
+  infinity: { day: 38.9, month: 298, quarter: 868, year: 3248 },
 };
 
 
@@ -73,10 +76,10 @@ export const WELCOME = { title: "HELLO WARMTH · 新人見面禮", coins: 3500, 
 export const welcomeChats = (coins: number, mode: string) => Math.floor(coins / (COIN_PER_REPLY[mode] || COIN_PER_REPLY.daily));
 // 新人第一天能聊幾次日常對話：虹幣兌換＋額外對話＋每日免費
 // 每日虹幣（每天簽到領；當天有效、不累積）：各級會員不同，已經包含簽到福利（不重複發）。免費 1,800 ≈ 40 次極簡。
-export const DAILY_COINS: Record<string, number> = { free: 1800, lite: 2500, plus: 5000, premium: 8000, pro: 13000, infinity: 25000 };
+export const DAILY_COINS: Record<string, number> = { free: 1800, lite: 2500, plus: 5000, twilight: 6500, premium: 8000, pro: 13000, infinity: 25000 };
 export const dailyCoinsOf = (tier: string) => DAILY_COINS[tier] ?? DAILY_COINS.free;
 export const CHECKIN_COINS = DAILY_COINS.free;
-// 自接 API（自己填金鑰）：星語（premium）以上才開放
+// 自接 API（自己填金鑰）：星語（premium）以上才開放（暮光沒有）
 export const OWN_API_TIERS = ["premium", "pro", "infinity"] as const;
 // 新人第一天能聊幾次（照模式價格）：註冊禮＋當天簽到的虹幣合併來扣
 export const firstDayDaily = (coins = WELCOME.coins as number, chats = WELCOME.chats as number, mode = "daily") => Math.floor((coins + CHECKIN_COINS) / (COIN_PER_REPLY[mode] || COIN_PER_REPLY.daily)) + chats;
