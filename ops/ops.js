@@ -11,6 +11,7 @@
  *   訪客        ops/visits.js
  *   收款與訂單  等你核對的付款、全部訂單、收款碼、創作者商城（ops/finance.js 的營業總覽與手續費率）
  *   帳號與會員  帳號數、各等級會員、日卡、虹幣；送會員／虹幣／素材
+ *   兌換碼      ops/ops-codes.js（OpsCodes）：產生一批兌換碼（紅利＝贈送虹幣），看使用紀錄、整批作廢
  *   贈送        ops/ops-gift.js（OpsGift）：送虹幣、會員、日卡給一位／全部／符合條件的使用者，看發放與領取
  *   使用者回報  錯誤回報與建議（看截圖與診斷資訊、回覆）
  *   聊天監控    ops/ops-monitor.js（OpsMonitor）：最近活躍的對話、安全提醒、被檢舉、存取紀錄（每次查看都留紀錄）
@@ -44,6 +45,7 @@
     money: '使用者付的錢：等你核對的付款、所有訂單、你的收款碼。金額都是人民幣。',
     people: '註冊了多少帳號、有多少付費會員；也可以從這裡送會員、虹幣或素材給某個帳號。',
     feedback: '使用者從 App 的「錯誤回報與建議」送來的訊息。回覆之後，對方在「我的回報」看得到。',
+    codes: '產生兌換碼：玩家在錢包「兌換碼」輸入就能領紅利（贈送虹幣）。可以一次產生一批一人一個的隨機碼，或自訂一個好記的活動碼。紅利不能提現、不能換成現金。',
     gift: '送虹幣、會員或日卡給使用者。對方下次打開餘溫會看到禮物卡，按「收下」才入帳，每份只能領一次。都是 App 裡的權益，不能換成現金。',
     chat: '使用者跟角色的聊天。為了安全與客服才看；只顯示使用者代號，不顯示信箱或手機。查看要不要留存取紀錄，在「安全與權限 → 操作日誌」切換。',
     lib: '玩家上傳到角色庫的角色。大部分會自動上架；戀愛向、像未成年、二創的要你看過才上架。',
@@ -216,6 +218,7 @@
     else if (t === 'forum') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsForum) window.OpsForum.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('論壇審核這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'scr') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsScr) window.OpsScr.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('劇本審核這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'market') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsMarket) window.OpsMarket.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('市場審核這一頁沒有載入', '重新整理網頁試試。'); }
+    else if (t === 'codes') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsCodes) window.OpsCodes.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('兌換碼這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'gift') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsGift) window.OpsGift.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('贈送這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'chat') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsMonitor) window.OpsMonitor.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('聊天監控這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'notice') notices();
@@ -609,6 +612,7 @@
     else if (window.OpsScr && window.OpsScr.click(a, b)) { /* 劇本審核（ops-scr.js） */ }
     else if (window.OpsMonitor && window.OpsMonitor.click(a, b)) { /* 聊天監控（ops-monitor.js） */ }
     else if (window.OpsGift && window.OpsGift.click(a, b)) { /* 贈送（ops-gift.js） */ }
+    else if (window.OpsCodes && window.OpsCodes.click(a, b)) { /* 兌換碼（ops-codes.js） */ }
     else if (a === 'nadd') {
       var nt = document.getElementById('ntitle').value.trim(); if (!nt) { toast('要有標題'); document.getElementById('ntitle').focus(); return; }
       NT.unshift({ kind: document.getElementById('nkind').value, title: nt, body: document.getElementById('nbody').value, pin: document.getElementById('npin').checked, at: new Date().toISOString() });

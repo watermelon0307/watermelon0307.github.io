@@ -93,6 +93,11 @@ const LOG = [
   { id: 3, at: iso(NOW - 600e3), last_at: iso(NOW - 300e3), times: 4, who: '小美', action: 'view', conv: 7, user_code: 'U-1A2B3C4D', char_name: '沈硯' },
   { id: 2, at: iso(NOW - DAY), last_at: iso(NOW - DAY), times: 1, who: '客服 A', action: 'search', detail: '不想活' },
 ];
+const CODES = [
+  { batch_id: '11111111-2222-3333-4444-555555555555', batch: '12 月內測感謝', note: '謝謝你陪餘溫一起長大', created_by: '小編', created_at: iso(NOW - 2 * DAY), expires_at: iso(NOW + 28 * DAY), revoked_at: null, coins: 300, max_uses: 1, codes: 20, used: 7, capacity: 20, code: null },
+  { batch_id: '66666666-7777-8888-9999-000000000000', batch: '跨年活動', note: '跨年快樂', created_by: '小編', created_at: iso(NOW - 5 * DAY), expires_at: iso(NOW - DAY), revoked_at: null, coins: 888, max_uses: 1000, codes: 1, used: 412, capacity: 1000, code: 'WARMTH2027' },
+];
+const CODE_BATCH = { codes: [{ code: 'HUZHKUW2H9', used: 1, max_uses: 1 }, { code: 'VZFFR5UW66', used: 0, max_uses: 1 }], uses: [{ code: 'HUZHKUW2H9', user: 'U-1A2B3C4D', coins: 300, at: iso(NOW - DAY) }] };
 const GIFTS = [
   { id: 2, created_at: iso(NOW - 3600e3), created_by: '小美', target: 'all', filter: {}, coins: 500, message: '謝謝大家幫忙內測！', expires_at: iso(NOW + 6 * DAY), revoked_at: null, eligible: 214, claimed: 37, last_claim: iso(NOW - 60e3) },
   { id: 1, created_at: iso(NOW - 9 * DAY), created_by: '小美', target: 'user', user_code: 'U-1A2B3C4D', filter: {}, coins: 0, member_tier: 'plus', member_days: 7, message: '補償前天的當機', expires_at: iso(NOW - 2 * DAY), revoked_at: null, eligible: 1, claimed: 0 },
@@ -153,6 +158,7 @@ const DATA = {
   '/admin/chat': (u, st) => ({ audit: st.audit, logged: st.audit ? 9 : null, conv: CHATS.find((c) => String(c.id) === u.searchParams.get('id')) || CHATS[0], messages: Number(u.searchParams.get('after')) > 0 ? (Number(u.searchParams.get('after')) < 104 ? [NEWMSG] : []) : MSGS }),
   '/admin/chat/log': () => ({ list: LOG }),
   '/admin/gifts': () => ({ list: GIFTS }),
+  '/admin/codes': () => ({ list: CODES }), '/admin/codes/batch': () => CODE_BATCH,
   '/admin/forum/counts': () => ({ reported: 1, pending: 1, hidden: 0, posts: 12, comments: 30, today: 2 }),
   '/admin/forum': (u) => ({ list: u.searchParams.get('status') === 'reported' ? FORUM : [] }),
   '/admin/forum/image': () => ({ image: null }),
@@ -162,7 +168,7 @@ const EMPTY = {
   '/admin/stats': () => ({ users: 0, members: {}, passes: 0, revenue_today: 0, revenue_30d: 0, review: 0, pending: 0, feedback_new: 0, coins: 0 }),
   '/admin/visits': (u) => visits(u, true),
   '/admin/orders': () => ({ list: [] }), '/admin/feedback': () => ({ list: [] }), '/admin/lib/counts': () => ({ pending: 0, approved: 0, rejected: 0, hidden: 0, reported: 0 }), '/admin/lib': () => ({ list: [] }), '/admin/notices': () => ({ list: [] }), '/admin/tip': () => ({ tip: null }),
-  '/admin/chats': () => ({ list: [] }), '/admin/chats/counts': () => ({ all: 0, active: 0, flagged: 0, reported: 0 }), '/admin/chat/log': () => ({ list: [] }), '/admin/gifts': () => ({ list: [] }),
+  '/admin/chats': () => ({ list: [] }), '/admin/chats/counts': () => ({ all: 0, active: 0, flagged: 0, reported: 0 }), '/admin/chat/log': () => ({ list: [] }), '/admin/gifts': () => ({ list: [] }), '/admin/codes': () => ({ list: [] }),
   '/admin/forum/counts': () => ({ reported: 0, pending: 0, hidden: 0, posts: 0, comments: 0, today: 0 }), '/admin/forum': () => ({ list: [] }),
   '': () => ({ ok: true, ready: false, adv: false, v: 6 }), '/plans': () => PLANS,
   // 沒有 /admin/chat/audit：當作後端還沒部署這個開關（要照舊填名字）
@@ -200,6 +206,8 @@ async function open(o) {
       if (path === '/admin/grant') return state.grant ? J(route, 200, state.grant) : J(route, 404, { error: '找不到這個帳號' });
       if (path === '/admin/notices') return J(route, 200, { ok: true, list: JSON.parse(req.postData() || '{}').list || [] });
       if (path === '/admin/market/rates') return J(route, 404, { error: '沒有這個管理功能' });
+      if (path === '/admin/codes') { const b = JSON.parse(req.postData() || '{}'); return b.custom === 'WARMTH2027' ? J(route, 409, { error: '這個碼已經有了，換一個', code: 'CODE_TAKEN' }) : J(route, 200, { ok: true, batch_id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', made: b.custom ? 1 : b.count }); }
+      if (path === '/admin/codes/revoke') return J(route, 200, { ok: true, revoked: 20 });
       if (path === '/admin/gifts') { const b = JSON.parse(req.postData() || '{}'); return b.code === 'U-00000000' ? J(route, 404, { error: '找不到這個使用者代號', code: 'GIFT_NOUSER' }) : J(route, 200, { ok: true, id: 3 }); }
       return J(route, 200, { ok: true });
     }
@@ -249,7 +257,7 @@ const tab = async (o, t) => { await navTo(o, t); await settle(o.p); };
 const curName = (o) => o.p.locator('#opnav [aria-current="page"] span').textContent();
 // 全部的頁面（跟 ops/ops-pages.js 的 GROUPS 一樣的順序）
 const ALL = ['home', 'visits', 'chat', 'report', 'tools', 'ulist', 'people', 'perm', 'ban', 'models', 'channels', 'prompts', 'billing', 'officials', 'ugc', 'lib', 'scr', 'voices', 'memory', 'sched', 'proactive', 'queue', 'coins', 'plans', 'money', 'refund', 'creator', 'forum', 'market', 'angel', 'posts', 'comments', 'reports', 'trends', 'wos', 'games', 'neon', 'store', 'themes', 'outfits', 'furniture', 'sfx', 'brushes', 'eventart', 'codes', 'welcome', 'checkin', 'events', 'gift', 'notice', 'tickets', 'feedback', 'ideas', 'mcp', 'skills', 'webhook', 'sandbox', 'versions', 'admins', 'audit', 'backup', 'privacy'];
-const PLANNED = ['ban', 'prompts', 'memory', 'sched', 'proactive', 'queue', 'angel', 'posts', 'comments', 'trends', 'wos', 'games', 'neon', 'store', 'outfits', 'sfx', 'eventart', 'codes', 'checkin', 'events', 'tickets', 'ideas', 'skills', 'sandbox', 'backup'];
+const PLANNED = ['ban', 'prompts', 'memory', 'sched', 'proactive', 'queue', 'angel', 'posts', 'comments', 'trends', 'wos', 'games', 'neon', 'store', 'outfits', 'sfx', 'eventart', 'checkin', 'events', 'tickets', 'ideas', 'skills', 'sandbox', 'backup'];
 
 /* ====================== 每個寬度各跑一次 ====================== */
 async function suite(w) {
@@ -509,6 +517,23 @@ async function suite(w) {
   o.state.grant = null;
   await o.p.click('[data-o="pg-ul-gk"][data-k="member"]'); ok((await o.p.locator('#ulgt option').allInnerTexts()).includes('暮光'), '送會員：可以選暮光');
   await o.p.click('[data-o="pg-ul-back"]'); await o.p.waitForSelector('#pgul table'); ok(await o.p.locator('#pgulf').isVisible(), '回列表：搜尋欄回來了');
+  // 兌換碼
+  await tab(o, 'codes'); t = await text(o.p);
+  has(t, '不能換成現金', '兌換碼：講清楚紅利不能換現金'); has(t, '12 月內測感謝', '兌換碼：列出批次'); has(t, '已用 7 次', '兌換碼：已用次數'); has(t, '已過期', '兌換碼：過期的批次標出來'); has(t, 'WARMTH2027', '兌換碼：自訂碼直接顯示');
+  await layout(o, '有資料（兌換碼）'); await shot(o, '48b-兌換碼');
+  await o.p.click('[data-o="code-send"]'); await o.p.waitForFunction(() => /取個名字/.test(document.getElementById('optoast').innerText)); ok(true, '兌換碼：沒填批次名稱會講');
+  await o.p.fill('#ocbatch', '測試批'); await o.p.fill('#occoins', '500'); await o.p.fill('#occount', '10'); await o.p.fill('#ocvalid', '14');
+  has(await o.p.locator('#ocsum').innerText(), '10 個隨機碼，每個能用 1 次；每次送 500 贈送虹幣（最多送出 5,000 枚）；14 天後過期', '兌換碼：產生前有摘要');
+  await o.p.click('[data-o="code-send"]'); await o.p.waitForFunction(() => /產生了 10 個/.test(document.getElementById('optoast').innerText));
+  const cb = JSON.parse(o.reqs.filter((r) => r.method === 'POST' && r.path === '/admin/codes').at(-1).body);
+  ok(cb.batch === '測試批' && cb.coins === 500 && cb.count === 10 && cb.max_uses === 1 && cb.valid_days === 14 && !cb.custom, '兌換碼：送出的內容正確', cb);
+  await o.p.waitForSelector('#ocmade textarea'); ok(/HUZHK-UW2H9/.test(await o.p.inputValue('#ocmade textarea')), '兌換碼：產生完直接列出碼（顯示成 XXXXX-XXXXX）');
+  await o.p.click('[data-o="code-m"][data-k="custom"]'); await o.p.fill('#ocbatch', '活動'); await o.p.fill('#occustom', 'warmth-2027');
+  await o.p.click('[data-o="code-send"]'); await o.p.waitForFunction(() => /這個碼已經有了/.test(document.getElementById('optoast').innerText)); ok(true, '兌換碼：自訂碼重複會照實說');
+  const cb2 = JSON.parse(o.reqs.filter((r) => r.method === 'POST' && r.path === '/admin/codes').at(-1).body); ok(cb2.custom === 'WARMTH2027', '兌換碼：自訂碼去掉「-」並轉大寫', cb2);
+  await o.p.click('[data-o="code-open"]'); await o.p.waitForSelector('.oc-uses'); has(await text(o.p), 'U-1A2B3C4D', '兌換碼：看得到使用紀錄（只有使用者代號）');
+  await shot(o, '48c-兌換碼-打開');
+  await o.p.click('[data-o="code-revoke"]'); await o.p.waitForFunction(() => /作廢了 20 個碼/.test(document.getElementById('optoast').innerText)); ok(o.calls.includes('POST /admin/codes/revoke'), '兌換碼：可以整批作廢');
   // ===== v2 新頁面（真的資料）=====
   await tab(o, 'coins'); await o.p.fill('#pgamt', '100'); await o.p.click('[data-o="pg-pct"][data-k="10"]');
   t = await o.p.locator('#pgcoin').innerText(); ok(t.includes('50,000') && t.includes('5,000') && t.includes('55,000'), '虹幣試算：¥100 基本 50,000＋加贈 10% 5,000＝55,000', t);

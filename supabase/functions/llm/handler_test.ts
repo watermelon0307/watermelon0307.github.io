@@ -190,12 +190,19 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
 }
 
 // 新人見面禮：送 3,500 贈送虹幣、語音／視訊各 60 秒、紀念徽章
+// 7fa7a06 起要先轉發到 QQ／微信（預設 5 次，WARMTH_WELCOME_SHARES）：前端回報 [{ at, via }]，30 天內、彼此隔 3 秒以上才算
+const shares = (n: number) => Array.from({ length: n }, (_, i) => ({ at: Date.now() - 60_000 + i * 5_000, via: i % 2 ? "wechat" : "qq" }));
 {
   const { calls, call } = setup({
     rpc: { warmth_welcome2: () => ({ ok: true, coins: 3500, pack: 0, badge: "badge-hello" }), warmth_claim_guard: () => ({ ok: true }) },
     tables: { warmth_wallets: [{ coins: 3500, bonus: 3500 }] },
   });
-  const r = await call("POST", "/welcome", {});
+  const r0 = await call("POST", "/welcome", { shares: shares(4) });
+  assert.equal(r0.status, 400);
+  const j0: any = await r0.json();
+  assert.equal(j0.code, "need_share"); assert.equal(j0.need - j0.have, 1);
+  assert.ok(!calls.some((x) => x.fn === "warmth_welcome2"), "還沒轉發夠不能送");
+  const r = await call("POST", "/welcome", { shares: shares(5) });
   assert.equal(r.status, 200);
   const a = calls.find((x) => x.fn === "warmth_welcome2")!.args;
   assert.deepEqual([a.p_amount, a.p_chats, a.p_voice_sec, a.p_video_sec, a.p_badge], [3500, 0, 60, 60, "badge-hello"]);
@@ -205,7 +212,7 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
 // 新人禮：還沒執行遷移 → 503，不會只送一半
 {
   const { call } = setup({ rpc: { warmth_claim_guard: () => ({ ok: true }) } });
-  const r = await call("POST", "/welcome", {});
+  const r = await call("POST", "/welcome", { shares: shares(5) });
   assert.equal(r.status, 503);
 }
 

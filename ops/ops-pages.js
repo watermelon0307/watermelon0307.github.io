@@ -28,9 +28,9 @@
   var PAGE = {};
   GROUPS.forEach(function (g) { g.p.forEach(function (p) { PAGE[p[0]] = { id: p[0], n: p[1], g: g }; }); });
   // 整頁都還沒接上後端的（左邊欄標「規劃中」）
-  var PLANNED = ['ban', 'prompts', 'memory', 'sched', 'proactive', 'queue', 'angel', 'posts', 'comments', 'trends', 'wos', 'games', 'neon', 'store', 'outfits', 'sfx', 'eventart', 'codes', 'checkin', 'events', 'tickets', 'ideas', 'skills', 'sandbox', 'backup'];
+  var PLANNED = ['ban', 'prompts', 'memory', 'sched', 'proactive', 'queue', 'angel', 'posts', 'comments', 'trends', 'wos', 'games', 'neon', 'store', 'outfits', 'sfx', 'eventart', 'checkin', 'events', 'tickets', 'ideas', 'skills', 'sandbox', 'backup'];
   // 原本的分區換了位置：頁面標題（左邊欄用短的名字）
-  var TITLE = { home: '數據總覽', visits: '訪客分析', chat: '即時監控 · 聊天', tools: '成本分析 · 試算工具', people: '帳號管理', money: '訂單 · 收款', gift: '贈送', notice: '公告', feedback: '問題回報', lib: '角色審核', forum: '論壇審核 · ANGEL TALK', market: '市場審核 · 應用市場' };
+  var TITLE = { home: '數據總覽', visits: '訪客分析', chat: '即時監控 · 聊天', tools: '成本分析 · 試算工具', people: '帳號管理', money: '訂單 · 收款', gift: '贈送', codes: '兌換碼', notice: '公告', feedback: '問題回報', lib: '角色審核', forum: '論壇審核 · ANGEL TALK', market: '市場審核 · 應用市場' };
   var INTRO = {
     report: '把訪客與已確認的收入排成每天一列，可以下載成表格檔。數字都是後台讀得到的真實資料；讀不到的那一格會寫出來，不會補 0。',
     ulist: '所有登入過餘溫的帳號：搜尋、看等級、今天用了多少、虹幣。點進去看一個人的會員、額度、虹幣進出、訂單、扣點與退點、官方模型失敗紀錄，也可以直接送會員或虹幣。信箱與手機只顯示一部分。',
@@ -103,7 +103,6 @@
     outfits: { need: '服裝目錄寫在 App 的內建資料（換裝）裡，後端沒有清單', list: [['上架／下架', ''], ['定價', ''], ['限時活動', ''], ['預覽圖', '']] },
     sfx: { need: '音效寫在 App 的內建資料裡，後端沒有清單', list: [['上架／下架', ''], ['試聽', ''], ['分類', '']] },
     eventart: { need: '活動素材現在跟著程式一起部署，沒有素材庫', list: [['活動橫幅', ''], ['禮物卡圖', ''], ['公告插圖', ''], ['上下架時間', '']] },
-    codes: { need: '要有兌換碼表與產生／作廢的管理路由；以前的兌換券已經停用（後端回「已停用」）', list: [['產生一批碼', '數量、每個碼能用幾次'], ['內容', '虹幣、會員天數或素材'], ['期限', '過期就不能兌換'], ['使用紀錄', '誰用了哪一個'], ['作廢', '外流時整批作廢']], now: '現在要送東西，用「營銷中心 → 贈送」。' },
     checkin: { need: '每日任務（簽到、聊天、連續簽到）後端已經有了，使用者在 App 裡領；但後台還沒有讀設定或統計的路由', list: [['獎勵設定', '每天簽到送多少'], ['連續天數', '連續簽到的獎勵'], ['領取統計', '每天幾個人簽到']] },
     events: { need: '要有活動表（期間、獎勵、參與條件）與統計路由', list: [['活動頁', ''], ['期間', ''], ['獎勵', ''], ['參與統計', '']], now: '現在辦活動：用「公告」告訴大家、用「贈送」發獎勵。' },
     tickets: { need: '要有工單表（指派給誰、狀態、內部備註、多久要回）', list: [['指派', ''], ['內部備註', ''], ['時限提醒', ''], ['合併重複的問題', '']], now: '現在能做的：「問題回報」可以回覆使用者、改狀態。' },

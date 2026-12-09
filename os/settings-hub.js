@@ -135,10 +135,10 @@
       if (!guideRow) {
         guideRow = document.createElement('button');
         guideRow.type = 'button'; guideRow.className = 'row'; guideRow.setAttribute('data-wos', 'guide');
-        guideRow.setAttribute('data-sh-keys', '新手 引導 教學 教程 說明 怎麼用 入門 guide tutorial 虹幣 儲值 會員');
+        guideRow.setAttribute('data-sh-keys', '新手 引導 教學 教程 說明 怎麼用 入門 幫助 使用指南 小幫手 搜尋功能 獎勵 guide tutorial help 虹幣 儲值 會員');
         guideRow.innerHTML = '<span class="tile">' + icon('M12 21s-7-4.4-7-10a4.2 4.2 0 0 1 7-3 4.2 4.2 0 0 1 7 3c0 5.6-7 10-7 10z') + '</span>' +
-          '<span style="flex:1;min-width:0"><span class="rt">' + esc(T('guide.title', '新手引導')) + '</span><span class="rs">' + esc(T('guide.sub', '功能介紹、虹幣與儲值、怎麼求助')) + '</span></span>' + CHEV;
-        guideRow.addEventListener('click', function () { W.go('Guide.html', guideRow); });
+          '<span style="flex:1;min-width:0"><span class="rt">' + esc(T('help.title', '使用指南與幫助')) + '</span><span class="rs">' + esc(T('help.sub', '新手教學、功能搜尋、小幫手、獎勵紀錄')) + '</span></span>' + CHEV;
+        guideRow.addEventListener('click', function () { W.go('Help.html', guideRow); });   // 使用指南與幫助（os/Help.html）；圖文版新手引導（Guide.html）在裡面
       }
       if (!guideDv) { guideDv = document.createElement('div'); guideDv.className = 'dv'; }
       var anchor = beta && betaRow && betaRow.parentNode === fb.parentNode ? betaRow : fb;   // 內測版：排在「內測說明」前面，兩個列才不會互相擠來擠去

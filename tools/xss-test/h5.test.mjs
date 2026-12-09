@@ -39,7 +39,7 @@ const guards = [
   ['os/ledger-data.js', "/^data:image\\//.test(p.data)", '記帳照片不能只檢查開頭']
 ];
 for (const [p, bad, m] of guards) ok(!src(p).includes(bad), m + '（' + p + '）');
-for (const p of ['ops/ops-forum.js', 'ops/ops-gift.js', 'ops/ops-lib.js', 'ops/ops-market.js', 'ops/ops-monitor.js', 'ops/ops-scr.js', 'ops/ops-pages.js'])
+for (const p of ['ops/ops-forum.js', 'ops/ops-gift.js', 'ops/ops-lib.js', 'ops/ops-market.js', 'ops/ops-monitor.js', 'ops/ops-scr.js', 'ops/ops-pages.js', 'ops/ops-codes.js'])
   ok(!/function esc\(s\) \{ return [A-Z] \? [A-Z]\.esc\(s\) : String\(s\); \}/.test(src(p)), '後台的 esc 備用版也要跳脫（' + p + '）');
 
 // 3. 真的瀏覽器：封面畫得出來
