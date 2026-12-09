@@ -259,3 +259,59 @@
 .ps-fin { flex: 1; height: 34px; border-radius: 17px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; color: var(--sub); background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px var(--line); }
 .ps-fin i { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, .9), 0 1px 3px rgba(90, 50, 60, .35); }
 .ps-fin[aria-checked="true"] { color: var(--btn-ink); font-weight: 600; background: var(--btn); box-shadow: inset 0 0 0 1.2px var(--gold); }
+
+/* 3D 香水瓶的畫布 */
+.ps-3d { display: block; touch-action: pan-y; cursor: grab; }
+.ps-3d:active { cursor: grabbing; }
+.ps-bwrap.is3d { overflow: hidden; }
+
+/* 調配完成 · 去裝瓶 */
+.ps-btn.ps-go { min-height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.ps-btn.ps-go small { font: 400 11.5px/1.3 var(--sans); letter-spacing: 0; color: rgba(91, 42, 58, .75); }
+
+/* 性格包的香材和香調 */
+.ps-nrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.ps-sc { font-size: 12px; color: var(--dim); white-space: nowrap; }
+.ps-sc b { margin-left: 2px; font: 600 13px var(--serif); color: var(--btn-ink); }
+.ps-nseg { display: flex; gap: 2px; padding: 2px; border-radius: 11px; background: rgba(255, 255, 255, .6); box-shadow: inset 0 0 0 1px var(--line); }
+.ps-nseg button { min-width: 42px; height: 26px; padding: 0 8px; border-radius: 9px; text-align: center; font-size: 12px; color: var(--sub); }
+.ps-nseg button[aria-pressed="true"] { color: var(--btn-ink); font-weight: 600; background: var(--btn); box-shadow: inset 0 0 0 1px rgba(188, 144, 71, .5); }
+
+/* 香調金字塔 */
+.ps-pyr { position: relative; display: grid; gap: 6px; padding: 4px 0 2px; }
+.ps-pyr::before { content: ""; position: absolute; left: 50%; top: -6px; bottom: -2px; width: 100%; transform: translateX(-50%); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 1L99 99H1z' fill='%23FBE6EA' fill-opacity='.55' stroke='%23BC9047' stroke-opacity='.45' stroke-width='.6' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat; pointer-events: none; }
+.ps-tier { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 10px; border-radius: 14px; background: rgba(255, 252, 248, .82); box-shadow: inset 0 0 0 1px var(--line); }
+.ps-tier.t0 { margin: 18px 22% 0; }
+.ps-tier.t1 { margin: 0 11%; }
+.ps-tl { flex: none; width: 40px; text-align: center; }
+.ps-tl b { display: block; font: 600 14px/1.2 var(--serif); color: var(--btn-ink); }
+.ps-tl small { display: block; font: italic 9px/1.4 var(--serif); letter-spacing: .12em; color: var(--gold); }
+.ps-tc { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.ps-nc { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px 0 5px; border-radius: 13px; font: 600 12.5px var(--serif); color: var(--btn-ink); background: color-mix(in srgb, var(--c) 30%, #FFFDFB); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent); }
+.ps-nc i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: inset 0 -2px 3px rgba(0, 0, 0, .12), 0 0 0 1.5px #fff; }
+.ps-nc small { font: 400 10.5px var(--sans); color: var(--sub); }
+.ps-te { font-size: 12px; color: var(--dim); }
+.ps-nd { display: grid; grid-template-columns: 40px 1fr; gap: 3px 10px; margin: 12px 0 0; font-size: 12px; }
+.ps-nd dt { font: 600 12px var(--serif); color: var(--acc); }
+.ps-nd dd { margin: 0; color: var(--sub); }
+
+/* 裝瓶台 */
+.ps-stage { position: absolute; inset: 0; z-index: 15; background: var(--bg); opacity: 0; transform: translateY(24px); transition: opacity .28s var(--ease), transform .32s var(--ease); }
+.ps-stage.on { opacity: 1; transform: none; }
+.ps-stage .ps-top i { width: 40px; }
+.ps-stage-in { position: absolute; inset: calc(env(safe-area-inset-top, 0px) + 58px) 0 0; overflow-y: auto; padding: 4px 16px 60px; scrollbar-width: none; overscroll-behavior: contain; }
+.ps-stage-in::-webkit-scrollbar { display: none; }
+.ps-vitrine { position: relative; margin: 6px auto 0; width: 300px; padding: 14px 0 10px; border-radius: 150px 150px 26px 26px; text-align: center; background: radial-gradient(60% 46% at 50% 44%, #fff, rgba(250, 222, 230, .7) 70%, rgba(246, 214, 196, .6)); box-shadow: inset 0 0 0 1.5px rgba(188, 144, 71, .7), inset 0 0 0 6px rgba(255, 250, 244, .9), inset 0 0 0 7px rgba(188, 144, 71, .3), 0 18px 34px -20px rgba(140, 70, 100, .6); }
+.ps-vitrine::before { content: ""; position: absolute; left: 50%; top: -12px; width: 56px; height: 26px; transform: translateX(-50%); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 18'%3E%3Cpath d='M19 17C12 17 4 12 3 6c3 2 6 1 7-3 2 3 4 3 5 0 1 3 2 4 4 4s3-1 4-4c1 3 3 3 5 0 1 4 4 5 7 3-1 6-9 11-16 11z' fill='%23D6AC5C' stroke='%23A57A2E' stroke-width='.7'/%3E%3C/svg%3E") center / contain no-repeat; }
+.ps-v3d { width: 270px; height: 330px; margin: 0 auto; display: grid; place-items: center; }
+.ps-v3d svg.ps-bottle.big { width: 200px; height: 286px; }
+.ps-v3d.pop svg { animation: psPop .55s var(--ease); }
+.ps-hint { font-size: 11px; letter-spacing: .1em; color: var(--dim); }
+.ps-label { position: relative; margin: 16px auto 0; width: 260px; padding: 16px 18px 14px; text-align: center; border-radius: 6px 6px 40px 40px / 6px 6px 18px 18px; background: linear-gradient(180deg, #FFFDF8, #FBF1E6); box-shadow: inset 0 0 0 1px rgba(188, 144, 71, .7), inset 0 0 0 4px #FFFDF8, inset 0 0 0 4.8px rgba(188, 144, 71, .35), 0 10px 22px -14px rgba(120, 60, 90, .5); }
+.ps-lb-k { display: block; font: italic 10px var(--serif); letter-spacing: .3em; color: var(--gold); }
+.ps-lb-n { display: block; margin-top: 2px; font: italic 700 22px/1.25 var(--serif); color: var(--btn-ink); }
+.ps-lb-for { display: block; font: italic 12px var(--serif); color: var(--acc); }
+.ps-lb-dl { display: grid; grid-template-columns: 40px 1fr; gap: 2px 8px; margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line); text-align: left; font-size: 12px; }
+.ps-lb-dl dt { font: 600 12px var(--serif); color: var(--gold); }
+.ps-lb-dl dd { margin: 0; color: var(--sub); }
+@media (prefers-reduced-motion: reduce) { .ps-stage { transition: none; } .ps-v3d.pop svg { animation: none; } }

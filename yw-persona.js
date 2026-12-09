@@ -224,6 +224,37 @@
   }
   function worstKey(a, b) { var A = PACK[a], B = PACK[b], w = 0, wk = ''; if (!A || !B) return ''; CONFLICT_KEYS.forEach(function (k) { var d = Math.abs(val(A, k) - val(B, k)); if (d > w) { w = d; wk = k; } }); return wk; }
 
+
+  // ---------- 香調：每個性格包是一種香材，天生落在前調（t）、中調（h）或基調（b）；玩家可以把它挪到別層 ----------
+  // 前調＝剛見面、換新話題、第一反應時最明顯；中調＝日常相處的主調；基調＝聊久了、深夜、動情時才慢慢透出來
+  var SCENT = {
+    A01: ['血橙', 't'], A02: ['白茶', 'h'], A03: ['冷杉', 'b'], A04: ['蜜桃', 't'], A05: ['檸檬', 't'], A06: ['棉花糖', 'b'], A07: ['黑胡椒', 'h'], A08: ['覆盆子', 't'],
+    A09: ['粉紅胡椒', 't'], A10: ['醛香', 't'], A11: ['乳香', 'b'], A12: ['苦杏仁', 'h'], A13: ['葡萄柚', 't'], A14: ['鹽焦糖', 'b'], A15: ['青蘋果', 't'],
+    B01: ['鳶尾', 'h'], B02: ['曬過的棉麻', 'h'], B03: ['桂花', 'h'], B04: ['皮革', 'b'], B05: ['鈴蘭', 'h'], B06: ['蜂蜜', 'b'], B07: ['廣藿香', 'b'], B08: ['森林苔蘚', 'b'],
+    B09: ['海鹽', 't'], B10: ['烤榛果', 'b'], B11: ['煙燻木', 'b'], B12: ['柚子', 't'], B13: ['椰子', 'h'], B14: ['冰川水', 't'], B15: ['茉莉', 'h'],
+    C01: ['黑玫瑰', 'h'], C02: ['苦艾', 't'], C03: ['梔子', 'h'], C04: ['黑巧克力', 'b'], C05: ['肉桂', 'h'], C06: ['菸草', 'b'], C07: ['晚香玉', 'h'], C08: ['沒藥', 'b'],
+    C09: ['白松香', 't'], C10: ['番紅花', 'h'], C11: ['黑醋栗', 't'], C12: ['焚香灰燼', 'b'], C13: ['紫羅蘭', 'h'], C14: ['龍涎', 'b'], C15: ['苦橙', 't'],
+    D01: ['白麝香', 'b'], D02: ['雪松', 'b'], D03: ['佛手柑', 't'], D04: ['紙莎草', 'b'], D05: ['小蒼蘭', 'h'], D06: ['香草', 'b'], D07: ['檀香', 'b'], D08: ['甜橘', 't'],
+    D09: ['薰衣草', 'h'], D10: ['百香果', 't'], D11: ['鼠尾草', 'h'], D12: ['綠茶', 'h'], D13: ['大馬士革玫瑰', 'h'], D14: ['香根草', 'b'], D15: ['牡丹', 'h'],
+    E01: ['臭氧', 't'], E02: ['礦石', 'h'], E03: ['橙花', 'h'], E04: ['紫羅蘭葉', 't'], E05: ['零陵香豆', 'b'], E06: ['嫩芽綠葉', 't'], E07: ['白睡蓮', 'h'], E08: ['薄荷', 't'],
+    E09: ['雨後泥土', 'b'], E10: ['櫻花', 'h'], E11: ['琥珀', 'b'], E12: ['星茴香', 'h']
+  };
+  var NOTES = [
+    { id: 't', n: '前調', fr: 'TÊTE', d: '剛見面、換新話題、第一反應時最明顯' },
+    { id: 'h', n: '中調', fr: 'CŒUR', d: '日常相處的主調，聊天時大多是這個味道' },
+    { id: 'b', n: '基調', fr: 'FOND', d: '聊久了、深夜、動情時才慢慢透出來，和角色原本的人格融在一起' }
+  ];
+  var BASE_SCENT = '肌膚麝香';   // 角色原始人格＝永遠在基調裡的「本香」
+  function scentOf(id) { var x = SCENT[id]; return x ? x[0] : (PACK[id] ? PACK[id].n : id); }
+  function noteOf(t) { return t && t.n && /^[thb]$/.test(t.n) ? t.n : (SCENT[t && t.id] || [0, 'h'])[1]; }
+  // 三層香調：{ t: [{id, scent, n, pct}], h: [...], b: [...] }，基調最前面是角色本香
+  function notes(rc) {
+    rc = norm(rc); var comp = composition(rc), o = { t: [], h: [], b: [] };
+    o.b.push({ id: '', scent: BASE_SCENT, n: '原始人格', pct: comp[0].pct });
+    rc.traits.forEach(function (t, i) { o[noteOf(t)].push({ id: t.id, scent: scentOf(t.id), n: PACK[t.id].n, pct: comp[i + 1].pct }); });
+    return o;
+  }
+
   // ---------- 配方 ----------
   function blank() {
     return { v: 1, name: '', mode: 'simple', retain: 60, traits: [], params: {}, speech: { cpf: '2', cp: [], words: [], ban: [] }, emo: { show: 55, swing: 35, r: {} }, ctx: {}, layers: { mask: [], core: [], shadow: [] }, color: '', bottle: 'shell', finish: 'gold' };
@@ -253,7 +284,7 @@
   }
   function cleanTraits(a, max) {
     var seen = {}; return (Array.isArray(a) ? a : []).filter(function (t) { if (!t || !PACK[t.id] || seen[t.id]) return false; seen[t.id] = 1; return true; }).slice(0, max)
-      .map(function (t) { return { id: t.id, w: clamp(t.w == null ? 20 : +t.w, 0, 100), k: clamp(t.k == null ? 70 : +t.k, 0, 100) }; });
+      .map(function (t) { var o = { id: t.id, w: clamp(t.w == null ? 20 : +t.w, 0, 100), k: clamp(t.k == null ? 70 : +t.k, 0, 100) }; if (/^[thb]$/.test(t.n)) o.n = t.n; return o; });
   }
   function clamp(n, a, b) { n = Number(n); if (!isFinite(n)) n = a; return Math.max(a, Math.min(b, Math.round(n))); }
   // 比例加總固定 100：改其中一項，其他照原本比例分剩下的
@@ -395,6 +426,14 @@
     var w = weights(rc.traits), L = [], now = opt.now || new Date(), h = now.getHours();
     L.push('- 你還是原本的你：身份、身世、外貌、記憶、核心價值觀和說話習慣都不變；下面只是「表現方式的調味」（原始人格保留 ' + rc.retain + '%）。和上面的人設衝突時，以上面為準。');
     if (rc.traits.length) L.push('- 性格調味：' + rc.traits.map(function (t, i) { return traitLine(t, w[i]); }).join('；'));
+    if (rc.traits.length) {
+      var nt = notes(rc), nl = function (k) { return nt[k].filter(function (x) { return x.id; }).map(function (x) { return x.n; }).join('、'); };
+      var parts = [];
+      if (nl('t')) parts.push('前調（剛開始聊、換新話題、第一反應時比較明顯）是' + nl('t'));
+      if (nl('h')) parts.push('中調（日常相處的主調）是' + nl('h'));
+      if (nl('b')) parts.push('基調（聊得久了、深夜或情緒深的時候才慢慢透出來，和你原本的人格融在一起）是' + nl('b'));
+      if (parts.length > 1 || (parts.length === 1 && !nl('h'))) L.push('- 香調層次：' + parts.join('；') + '。');
+    }
     var td = tendencies(rc, opt.short ? 5 : 9); if (td.length) L.push('- 細部傾向：' + td.join('、'));
     if (rc.layers.mask.length || rc.layers.core.length) {
       var nm = function (a) { return a.map(function (t) { return PACK[t.id].n; }).join('、'); };
@@ -421,7 +460,7 @@
 
   window.YWPersona = {
     PARAMS: PARAMS, PARAM: PARAM, PARAM_GROUPS: PARAM_GROUPS, SERIES: SERIES, PACKS: PACKS, PACK: PACK, OFFICIAL: OFFICIAL, CONTEXTS: CONTEXTS,
-    BOTTLES: BOTTLES, FINISHES: FINISHES, EMOS: EMOS, REACTS: REACTS, EMO_DEF: EMO_DEF, SPEECH: SPEECH, RULES: RULES, COMPAT: COMPAT,
+    BOTTLES: BOTTLES, FINISHES: FINISHES, SCENT: SCENT, NOTES: NOTES, BASE_SCENT: BASE_SCENT, scentOf: scentOf, noteOf: noteOf, notes: notes, EMOS: EMOS, REACTS: REACTS, EMO_DEF: EMO_DEF, SPEECH: SPEECH, RULES: RULES, COMPAT: COMPAT,
     blank: blank, norm: norm, rebalance: rebalance, weights: weights, compute: compute, composition: composition, level: level, compat: compat,
     colorOf: colorOf, packColor: packColor, store: store, shareCode: shareCode, parse: parse, exportJSON: exportJSON,
     promptOf: promptOf, prompt: prompt, shadow: shadow, val: val

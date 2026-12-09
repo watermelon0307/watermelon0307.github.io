@@ -1,6 +1,7 @@
 /* 人格調香室的洛可可香水瓶（os/Persona.html 用）
  * window.PSBottles.svg(配方, 尺寸) → 一只裝著這份配方的香水瓶（SVG 字串）
- * - 瓶身裡的液體一層一層疊：最下面是角色原始人格（灰紫），上面是各性格包的顏色，比例照 YWPersona.composition
+ * - 瓶身裡的液體照香調一層一層疊：最下面是基調（角色原始人格的灰紫＋放在基調的性格包），中間中調，最上面前調；厚度照 YWPersona.composition
+ * - 3D 版在 persona-3d.js，用的是同一組瓶身輪廓（PSBottles.SHAPES）和同一份分層（PSBottles.layers）
  * - 瓶型 rc.bottle：shell 貝殼／heart 心形／atomizer 噴霧球／crystal 八角水晶／urn 雙耳花瓶／medal 鏡框徽章
  * - 金飾 rc.finish：gold 古金／rose 玫瑰金／pearl 珍珠銀
  * - 尺寸：big（調配台大瓶，有氣泡和液面波紋）、mid、sm、xs（存檔列表的小圖示）
@@ -164,14 +165,21 @@
     }
   };
 
+  // 液體分層（由下往上）：[{ c: 顏色, pct, note }]
+  function layers(P, rc) {
+    var nt = P.notes(rc), out = [];
+    ['b', 'h', 't'].forEach(function (k) { nt[k].forEach(function (x) { if (x.pct > 0) out.push({ c: x.id ? P.packColor(x.id) : BASE_TINT, pct: x.pct, note: k }); }); });
+    return out;
+  }
+
   function svg(P, rc, size, over) {
     rc = P.norm(rc); size = size || 'mid'; over = over || {};
     var shape = SHAPES[over.bottle || rc.bottle] || SHAPES.shell, fin = find(FIN, over.finish || rc.finish), g = fin.c;
     var id = 'psb' + (++uid), big = size === 'big', col = P.colorOf(rc);
-    var comp = P.composition(rc), H = shape.bot - shape.top, y = shape.bot, layers = '', bub = '';
-    comp.slice().reverse().forEach(function (c) {
-      var h = H * c.pct / 100; if (h <= 0) return; y -= h;
-      layers += '<rect x="0" y="' + f1(y) + '" width="140" height="' + f1(h + 0.6) + '" fill="' + (c.id ? P.packColor(c.id) : BASE_TINT) + '"/>';
+    var H = shape.bot - shape.top, y = shape.bot, lay = '', bub = '';
+    layers(P, rc).forEach(function (c) {
+      var h = H * c.pct / 100; y -= h;
+      lay += '<rect x="0" y="' + f1(y) + '" width="140" height="' + f1(h + 0.6) + '" fill="' + c.c + '"/>';
     });
     if (big) for (var i = 0; i < 7; i++) bub += '<circle class="ps-bub" cx="' + f1(shape.bx[0] + (i * 17) % (shape.bx[1] - shape.bx[0])) + '" cy="' + (shape.bot - 8) + '" r="' + (1.6 + (i % 3)) + '" style="animation-delay:' + (i * 0.55) + 's"/>';
     var wave = big ? '<path class="ps-wave" d="M-40 ' + shape.top + ' q15 -5 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 v8 h-210z" fill="rgba(255,255,255,.32)"/>' : '';
@@ -187,12 +195,12 @@
     var out = '<svg class="ps-bottle ' + size + '" viewBox="0 0 140 200" aria-hidden="true">' + defs +
       (shape.back ? shape.back(col) : '') +
       (shape.neck ? '<path d="' + shape.neck + '" fill="rgba(255,255,255,.55)" stroke="' + edge + '" stroke-width="1.1"/><path d="' + shape.neck + '" fill="url(#' + id + 'w)"/>' : '') +
-      '<g clip-path="url(#' + id + 'c)"><rect width="140" height="200" fill="rgba(255,255,255,.5)"/>' + layers + wave + bub + '<rect width="140" height="200" fill="url(#' + id + 'v)"/><rect width="140" height="200" fill="url(#' + id + 'w)"/></g>' +
+      '<g clip-path="url(#' + id + 'c)"><rect width="140" height="200" fill="rgba(255,255,255,.5)"/>' + lay + wave + bub + '<rect width="140" height="200" fill="url(#' + id + 'v)"/><rect width="140" height="200" fill="url(#' + id + 'w)"/></g>' +
       '<path d="' + shape.body + '" fill="none" stroke="' + edge + '" stroke-width="1.3"/>' +
       '<path d="' + shape.hl + '" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" opacity=".75"/>' +
       shape.front(col) + shape.stopper(col) + '</svg>';
     return out.replace(/url\(#GLD\)/g, 'url(#' + id + 'g)').replace(/url\(#PRL\)/g, 'url(#' + id + 'p)').replace(/url\(#SLK\)/g, 'url(#' + id + 's)');
   }
 
-  window.PSBottles = { LIST: LIST, FIN: FIN, svg: svg, find: find };
+  window.PSBottles = { LIST: LIST, FIN: FIN, SHAPES: SHAPES, SHELL_VALLEYS: SHELL.valleys, BASE_TINT: BASE_TINT, layers: layers, svg: svg, find: find };
 })();
