@@ -15,6 +15,8 @@
 //       取名 b23、貼上這個檔案、把「Verify JWT」關掉。
 // 請求：GET ?u=<短網址>   回應：{ url, bvid?, aid?, kind }；GET（不帶 u）回 { ok: true, v }（看有沒有部署好）
 
+import { originOk, siteList } from "../_shared/origins.ts";
+
 const VERSION = 1;
 const SHORT = /^(?:[\w-]+\.)?(?:b23\.tv|bili2233\.cn)$/i;
 const BILI = /^(?:[\w-]+\.)*(?:bilibili\.com|b23\.tv|bili2233\.cn|bilibili\.tv)$/i;
@@ -60,8 +62,7 @@ function fromHtml(html: string): string {
 export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const get = (k: string) => String(env.get(k) ?? "").trim();
   const hits = new Map<string, number[]>();
-  const origins = () => (get("B23_ORIGINS") || get("WARMTH_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
-  const allowed = (o: string) => !!o && (origins().includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
+  const allowed = (o: string) => originOk(o, siteList(get("B23_ORIGINS"), get("WARMTH_ORIGINS")));   // 網站＋App（capacitor://localhost、https://localhost）＋本機測試：_shared/origins.ts
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";
     const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Max-Age": "86400" };

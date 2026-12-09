@@ -119,6 +119,7 @@
 //   POST /llm/admin/market/review      { id, action: approve|reject|hide|delete, reason }
 
 import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily, CHECKIN_COINS, dailyCoinsOf } from "./quota.ts";
+import { originOk, siteList } from "../_shared/origins.ts";
 
 const VERSION = 9;
 
@@ -509,8 +510,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const tokens = new Map<string, { uid: string; email: string; exp: number }>();
   const burst = new Map<string, number[]>();                         // 每個帳號每分鐘最多 20 次（防止迴圈打爆）
 
-  const origins = () => (get("WARMTH_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
-  const allowed = (o: string) => !!o && (origins().includes(o) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
+  const allowed = (o: string) => originOk(o, siteList(get("WARMTH_ORIGINS")));   // 網站＋App（capacitor://localhost、https://localhost）＋本機測試：_shared/origins.ts
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";
     const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token, x-admin-name, x-warmth-device", "Access-Control-Expose-Headers": "x-warmth-voice-coins, x-warmth-voice-rc, x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost, x-warmth-len, x-warmth-rc, x-warmth-coins, x-warmth-src, x-warmth-pack, x-warmth-settle", "Access-Control-Max-Age": "86400" };
@@ -1581,7 +1581,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const hits = new Map<string, number[]>();
   async function hit(req: Request) {
     const o = req.headers.get("origin") || "";
-    if (!allowed(o) && o !== "capacitor://localhost") return new Response(null, { status: 204, headers: cors(req) });
+    if (!allowed(o)) return new Response(null, { status: 204, headers: cors(req) });
     let b: any = null;
     try { b = JSON.parse((await req.text()).slice(0, 2000)); } catch { b = null; }
     const vid = b && typeof b.v === "string" ? b.v : "";

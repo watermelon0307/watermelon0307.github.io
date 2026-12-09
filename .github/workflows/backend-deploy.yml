@@ -177,7 +177,9 @@ jobs:
         if: inputs.functions != 'none'
         run: |
           # 每支函式要不要讓 Supabase 閘道先檢查登入（JWT）：
-          #   mcp 要（只有登入的人能用轉送）；其他的函式自己檢查登入或公開金鑰（瀏覽器的 WebSocket、公開金鑰帶不了 JWT）
+          #   mcp 要（只有登入的人能用轉送；函式裡也會再驗一次）；其他的函式自己檢查登入或公開金鑰（瀏覽器的 WebSocket、公開金鑰帶不了 JWT）
+          #   relay 在函式裡驗證登入（第 2 版起），閘道不檢查：這樣登入過期時才回得出看得懂的錯誤
+          # 共用的程式在 supabase/functions/_shared/（不是函式），部署時會一起打包進用到它的函式
           #   sms-hook 由 Supabase Auth 呼叫，帶的是 Standard Webhooks 簽名（不是使用者的 JWT），所以也不讓閘道檢查
           ALL="llm relay mcp bili b23 moss-live ocr push inbox studio account sms-hook"
           VERIFY=" mcp "
@@ -205,6 +207,18 @@ jobs:
             if [ "$code" = "404" ] || [ "$code" = "000" ]; then echo "::error::$f 沒有回應（$code）"; bad=1; fi
             echo "- $f：HTTP $code　$body" >> "$GITHUB_STEP_SUMMARY"
           done
+          # relay（第 2 版起）只給登入的人用：沒登入要回 401；dns 是 on 才會解析 DNS 擋內網（審計 H2）
+          if printf '%s' "$list" | grep -qw relay; then
+            rb=$(curl -s -m 20 "$base/relay" || true)
+            if printf '%s' "$rb" | grep -q '"login":true'; then echo "- ✓ relay：只給登入的人用" >> "$GITHUB_STEP_SUMMARY"; else echo "::warning::relay 還是舊版（沒有 login:true）"; fi
+            if printf '%s' "$rb" | grep -q '"dns":"on"'; then echo "- ✓ relay：會解析 DNS 擋內網" >> "$GITHUB_STEP_SUMMARY"; else echo "::warning::relay 在這個執行環境查不到 DNS，只擋網址本身：$(printf '%s' "$rb" | head -c 120)"; fi
+            code=$(curl -s -m 20 -o /dev/null -w '%{http_code}' -X POST -H 'x-relay-to: https://api.openai.com/v1/models' -H 'content-type: application/json' -d '{}' "$base/relay" || echo 000)
+            if [ "$code" = "401" ]; then echo "- ✓ relay：沒登入回 401" >> "$GITHUB_STEP_SUMMARY"; else echo "::error::relay 沒登入卻沒有擋（HTTP $code）"; bad=1; fi
+          fi
+          if printf '%s' "$list" | grep -qw mcp; then
+            code=$(curl -s -m 20 -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{"url":"https://example.com/mcp","rpc":{"jsonrpc":"2.0","id":1,"method":"ping"}}' "$base/mcp" || echo 000)
+            if [ "$code" = "401" ]; then echo "- ✓ mcp：沒登入回 401" >> "$GITHUB_STEP_SUMMARY"; else echo "::error::mcp 沒登入卻沒有擋（HTTP $code）"; bad=1; fi
+          fi
           # llm 的 ready 要是 true，官方對話才會開
           if printf '%s' "$list" | grep -qw llm; then
             if curl -s -m 20 "$base/llm" | grep -q '"ready":true'; then echo "✓ 官方對話服務：ready" >> "$GITHUB_STEP_SUMMARY";

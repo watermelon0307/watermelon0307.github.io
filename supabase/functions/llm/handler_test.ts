@@ -945,3 +945,17 @@ console.log("paid content & grant ok");
   o = await (await call("POST", "/order", { kind: "member", sku: "lite:quarter", channel: "manual" })).json(); assert.equal(o.order.amount, 78);
 }
 console.log("tiers ok");
+
+{
+  // App 的來源（審計 H4）：iOS 的 capacitor://localhost、Android 的 https://localhost 都拿得到 CORS 標頭；別的網站拿不到
+  const { raw } = setup();
+  for (const o of ["capacitor://localhost", "https://localhost", "ionic://localhost", "http://localhost:5173", "https://watermelon0307.github.io"]) {
+    const r = await raw("OPTIONS", "/chat", { origin: o, "access-control-request-method": "POST" });
+    assert.equal(r.headers.get("access-control-allow-origin"), o, "允許 " + o);
+  }
+  for (const o of ["https://evil.example", "capacitor://evil", "https://localhost.evil.example"]) {
+    const r = await raw("OPTIONS", "/chat", { origin: o, "access-control-request-method": "POST" });
+    assert.equal(r.headers.get("access-control-allow-origin"), null, "不允許 " + o);
+  }
+}
+console.log("origins ok");
