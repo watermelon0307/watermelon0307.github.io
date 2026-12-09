@@ -46,6 +46,8 @@
   var DESIGN_W = 390, DESIGN_H = 844, MIN_H = 640;
   // data-fit="flex"：這一頁自己會排版（手機／平板／電腦各有版面），不要把 390 的設計稿等比放大
   var FLEX = !!(script && script.getAttribute('data-fit') === 'flex');
+  // data-fit="tall"：重要的按鈕擺在 844 高附近（例如信件的「封緘寄出」）：手機畫面比 844 矮時（安卓瀏覽器的網址列＋導覽列），照高度縮小，不要把底部切掉
+  var TALL = !!(script && script.getAttribute('data-fit') === 'tall');
   // 手機上太小、不好按的連結：用看不見的延伸範圍把可按區域放大（外觀不變）
   try {
     var hit = document.createElement('style');
@@ -205,7 +207,7 @@
       // 手機鍵盤跳出來時（寬度不變、高度突然少一大截）：照寬度縮放、畫面變矮就好，不要整頁縮小、右邊空一塊
       if (h0 < MIN_H && !kb) { s0 = H / MIN_H; h0 = MIN_H; x0 = (W - DESIGN_W * s0) / 2; }
       // 主畫面的 Dock 和頁點擺在 844 高的位置：瀏覽器網址列／導覽列把畫面變矮時，整頁照高度縮小，Dock 才不會被切掉
-      if (PAGED && h0 < DESIGN_H && !kb) { s0 = H / DESIGN_H; h0 = DESIGN_H; x0 = (W - DESIGN_W * s0) / 2; }
+      if ((PAGED || TALL) && h0 < DESIGN_H && !kb) { s0 = H / DESIGN_H; h0 = DESIGN_H; x0 = (W - DESIGN_W * s0) / 2; }
       return { s: s0, h: h0, x: x0, dw: DESIGN_W };
     }
     var sMin = Math.min(1, H / MIN_H);
