@@ -145,9 +145,10 @@ const L = (chat: number, adv: number, multi: number, memory: number, proactive: 
 export const PLANS: Plan[] = [
   { id: "free", name: "初見", en: "FREE", rank: 0, coins: 0, dailyCoins: dailyCoinsOf("free"), ...PRICES.free, limits: L(DAILY.free, 0, 3, 2, 1, 3, 0, 0, false, false) },
   { id: "lite", name: "晨曦", en: "LITE", rank: 1, coins: 0, dailyCoins: dailyCoinsOf("lite"), ...PRICES.lite, limits: L(DAILY.lite, 2, 5, 2, 1, 5, 1, 0, false, true) },
-  { id: "plus", name: "微光", en: "PLUS", rank: 2, coins: 0, dailyCoins: dailyCoinsOf("plus"), ...PRICES.plus, limits: L(DAILY.plus, 5, 10, 5, 3, 10, 2, 0, false, true) },
-  // 暮光（2026-12-09 新增）：每天 350 次、每日虹幣 6,500；其他額度取微光與星語的中間（有小數的往下取整，星語仍然比較多）；不能自接 API
-  { id: "twilight", name: "暮光", en: "TWILIGHT", rank: 3, coins: 0, dailyCoins: dailyCoinsOf("twilight"), ...PRICES.twilight, limits: L(DAILY.twilight, 10, 15, 7, 4, 15, 2, 0, false, true) },
+  { id: "plus", name: "微光", en: "PLUS", rank: 2, coins: 0, dailyCoins: dailyCoinsOf("plus"), ...PRICES.plus, limits: L(DAILY.plus, 5, 10, 5, 3, 10, 2, 0, true, true) },
+  // 暮光（2026-12-09 新增）：每天 350 次、每日虹幣 6,500；其他額度取微光與星語的中間（有小數的往下取整，星語仍然比較多）
+  // 自接 API：2026-12-09 晚起微光（¥48）以上都可以（營運方決定：其他人一律用官方）
+  { id: "twilight", name: "暮光", en: "TWILIGHT", rank: 3, coins: 0, dailyCoins: dailyCoinsOf("twilight"), ...PRICES.twilight, limits: L(DAILY.twilight, 10, 15, 7, 4, 15, 2, 0, true, true) },
   { id: "premium", name: "星語", en: "PREMIUM", rank: 4, coins: 0, dailyCoins: dailyCoinsOf("premium"), ...PRICES.premium, limits: L(DAILY.premium, 15, 20, 10, 5, 20, 3, 1, true, true) },
   { id: "pro", name: "星環", en: "PRO", rank: 5, coins: 0, dailyCoins: dailyCoinsOf("pro"), ...PRICES.pro, limits: L(DAILY.pro, 30, 50, 20, 10, 40, 5, 2, true, true) },
   { id: "infinity", name: "無垠", en: "INFINITY", rank: 6, coins: 0, dailyCoins: dailyCoinsOf("infinity"), ...PRICES.infinity, limits: L(DAILY.infinity, 60, 100, 40, 20, 80, 8, 3, true, true) },
@@ -473,20 +474,26 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       later(notifyOps(`【餘溫】官方模型設定錯誤：${code}（HTTP ${status}），模型 ${model}。使用者聊不了官方對話（沒有扣點）。到營運後台 → AI 控制中心 → 模型管理按「測試」看哪個模型可用。上游說：${row.said.slice(0, 120)}`));
     }
   }
-  // 送一次給上游：主要模型 → （進階時）一般模型 → 備援模型；只有「模型不存在」才換下一個
+  // 等第一個位元組：還有下一次可以試的時候先只等這麼久（預設 30 秒；12/9 上游偶爾整整 90 秒沒回應，使用者乾等到失敗）
+  const UP_FIRST = () => Math.min(UP_TIMEOUT(), Math.max(8_000, Number(get("WARMTH_UP_FIRST_MS")) || 30_000));
+  // 這次沒回應／上游暫時出錯：可以換下一個（或同一個模型再試一次）
+  const TRANSIENT = new Set([500, 502, 503, 504, 520, 522, 524]);
+  // 送一次給上游：主要模型 → （進階時）一般模型 → 備援模型；「模型不存在」換下一個；上游太久沒回、連不上、暫時出錯也換下一個（只有一個模型時同一個再試一次）
   async function callUp(up: any, adv: boolean, conf: LlmConf, signal: AbortSignal | null, u = ""): Promise<{ ok: true; res: Response; model: string; fallback: boolean; tried: any[] } | { ok: false; code: string; status: number; text: string; model: string; tried: any[] }> {
     const url = llmBase() + "/chat/completions", prim = adv ? conf.adv : conf.basic;
     let cands = [...new Set([prim, ...(adv ? [conf.basic] : []), ...conf.fallback].filter(Boolean))];
     const now = Date.now(), fresh = cands.filter((m) => !((badModel.get(m) || 0) > now));
     if (fresh.length) cands = fresh;
     cands = cands.slice(0, 3);
+    if (cands.length === 1) cands.push(cands[0]);   // 只有一個模型：卡住時同一個再試一次
     const tried: any[] = [];
-    let last = { code: "upstream_request", status: 0, text: "", model: prim };
-    for (const model of cands) {
+    let last = { code: "upstream_request", status: 0, text: "", model: prim }, trans = false;   // trans：前一次是上游暫時出錯（之後的模型不存在就不蓋掉這個原因）
+    for (let ci = 0; ci < cands.length; ci++) {
+      const model = cands[ci], more = ci < cands.length - 1;
       const ac = new AbortController(), onAbort = () => ac.abort();
       if (signal) { if (signal.aborted) ac.abort(); else signal.addEventListener("abort", onAbort, { once: true }); }
       let timed = false;
-      const tm = setTimeout(() => { timed = true; ac.abort(); }, UP_TIMEOUT());
+      const tm = setTimeout(() => { timed = true; ac.abort(); }, more ? UP_FIRST() : UP_TIMEOUT());
       const t0 = Date.now();
       let res: Response;
       try {
@@ -497,7 +504,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
         const why = redact(String((e as any)?.name || "") + ": " + String((e as any)?.message || e));
         upNote(false, model, 0, Date.now() - t0, code, why, adv, false, u);
         tried.push({ model, status: 0, code });
-        return { ok: false, code, status: timed ? 504 : 0, text: why, model, tried };
+        last = { code, status: timed ? 504 : 0, text: why, model };
+        if (more && !(signal && signal.aborted)) { trans = true; continue; }   // 使用者自己關掉的不再試
+        return { ok: false, ...last, tried };
       }
       clearTimeout(tm);   // 拿到回應就不再計時（串流可以慢慢寫）；使用者關掉連線時仍然會停掉上游
       if (res.ok) { upNote(true, model, res.status, Date.now() - t0, "", "", adv, model !== prim, u); return { ok: true, res, model, fallback: model !== prim, tried }; }
@@ -506,8 +515,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const code = upCode(res.status);
       upNote(false, model, res.status, Date.now() - t0, code, text, adv, false, u);
       tried.push({ model, status: res.status, code });
-      last = { code, status: res.status, text, model };
-      if (modelMissing(res.status, text)) { badModel.set(model, Date.now() + 600_000); continue; }
+      const missing = modelMissing(res.status, text);
+      if (!(missing && trans)) last = { code, status: res.status, text, model };
+      if (missing) { badModel.set(model, Date.now() + 600_000); if (cands[ci + 1] === model) break; continue; }
+      if (more && TRANSIENT.has(res.status) && !(signal && signal.aborted)) { trans = true; continue; }
       break;
     }
     return { ok: false, ...last, tried };

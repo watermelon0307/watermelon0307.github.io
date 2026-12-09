@@ -103,14 +103,14 @@
     var p = plans(), m = FALLBACK.modes;
     return '<div class="gd-card"><h2>怎麼拿到虹幣</h2><p>新手禮 <b>' + nf(FALLBACK.welcome) + '</b> 虹幣（註冊一次）。之後每天到「任務」按簽到，領當天的虹幣：免費會員 <b>' + nf(p[0][2]) + '</b>，會員更多。簽到領的虹幣只有當天有效，午夜（台北時間）沒用完就清掉；新手禮和儲值的虹幣不會過期。</p></div>' +
       '<div class="gd-card"><h2>聊一句要多少</h2><p>用官方 AI 聊天，依你選的長度扣：</p><table class="gd-tbl"><tr>' + m.map(function (x) { return '<th>' + x[0] + '</th>'; }).join('') + '</tr><tr>' + m.map(function (x) { return '<td>' + nf(x[1]) + '</td>'; }).join('') + '</tr></table>' +
-      '<p class="gd-tip">官方語音每句 250 虹幣。自己填 API 金鑰的聊天不扣虹幣（星語以上會員才能用）。</p></div>' +
+      '<p class="gd-tip">官方語音每句 250 虹幣。自己填 API 金鑰的聊天不扣虹幣（微光以上會員才能用）。</p></div>' +
       '<div class="gd-card"><h2>看餘額</h2><p>聊天室上方會顯示你的虹幣；「錢包」可以看進出明細。</p><button type="button" class="gd-open" data-go="Wallet.dc.html">打開錢包' + svg(IC.next) + '</button></div>';
   }
   function payHtml() {
     var p = plans();
     var rows = p.map(function (x) { return '<tr><td>' + esc(x[0]) + '</td><td>' + (x[1] ? '¥' + x[1] + '／月' : '免費') + '</td><td>' + nf(x[2]) + '</td></tr>'; }).join('');
     var tbl = '<div class="gd-card"><h2>會員與每日虹幣</h2><p>會員越高，每天簽到領的虹幣越多（已包含簽到福利）。</p><table class="gd-tbl"><tr><th>等級</th><th>月費</th><th>每日虹幣</th></tr>' + rows + '</table>' +
-      '<p class="gd-tip">星語（含）以上可以使用自己的 AI 金鑰。</p></div>';
+      '<p class="gd-tip">微光（含）以上可以使用自己的 AI 金鑰；其他人一律用餘溫官方。</p></div>';
     if (STORE) return tbl.replace(/<th>月費<\/th>/, '<th></th>').replace(/<td>(¥\d+／月|免費)<\/td>/g, '<td></td>') +
       '<div class="gd-card"><h2>商城</h2><p>用你已有的虹幣兌換各種素材與道具。</p><button type="button" class="gd-open" data-go="Store.html">打開商城' + svg(IC.next) + '</button></div>';
     return '<div class="gd-card"><h2>儲值虹幣</h2><p>1 元 ＝ 500 虹幣，最低 ¥6；每個檔位第一次儲值有加贈。儲值的虹幣永久有效。</p><button type="button" class="gd-open" data-go="Store.html#topup">去儲值' + svg(IC.next) + '</button></div>' + tbl +

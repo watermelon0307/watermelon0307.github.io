@@ -39,8 +39,8 @@
       { id: 'free', dailyCoins: 1800, name: '初見', en: 'FREE', rank: 0, day: 0, month: 0, quarter: 0, year: 0, limits: L(50, 0, 3, 2, 1, 3, 0, 0, false, false) },
       // 2026-12-09：6 級付費會員（加暮光）、新價格；和 supabase/functions/llm/quota.ts、index.ts 的 PLANS 一樣（後端回來的表優先）
       { id: 'lite', dailyCoins: 2500, name: '晨曦', en: 'LITE', rank: 1, day: 3.9, month: 28, quarter: 78, year: 308, limits: L(100, 2, 5, 2, 1, 5, 1, 0, false, true) },
-      { id: 'plus', dailyCoins: 5000, name: '微光', en: 'PLUS', rank: 2, day: 6.9, month: 48, quarter: 138, year: 528, limits: L(250, 5, 10, 5, 3, 10, 2, 0, false, true) },
-      { id: 'twilight', dailyCoins: 6500, name: '暮光', en: 'TWILIGHT', rank: 3, day: 8.9, month: 68, quarter: 198, year: 738, limits: L(350, 10, 15, 7, 4, 15, 2, 0, false, true) },
+      { id: 'plus', dailyCoins: 5000, name: '微光', en: 'PLUS', rank: 2, day: 6.9, month: 48, quarter: 138, year: 528, limits: L(250, 5, 10, 5, 3, 10, 2, 0, true, true) },
+      { id: 'twilight', dailyCoins: 6500, name: '暮光', en: 'TWILIGHT', rank: 3, day: 8.9, month: 68, quarter: 198, year: 738, limits: L(350, 10, 15, 7, 4, 15, 2, 0, true, true) },
       { id: 'premium', dailyCoins: 8000, name: '星語', en: 'PREMIUM', rank: 4, day: 12.9, month: 98, quarter: 288, year: 1068, limits: L(500, 15, 20, 10, 5, 20, 3, 1, true, true) },
       { id: 'pro', dailyCoins: 13000, name: '星環', en: 'PRO', rank: 5, day: 21.9, month: 168, quarter: 488, year: 1828, limits: L(1000, 30, 50, 20, 10, 40, 5, 2, true, true) },
       { id: 'infinity', dailyCoins: 25000, name: '無垠', en: 'INFINITY', rank: 6, day: 38.9, month: 298, quarter: 868, year: 3248, limits: L(2000, 60, 100, 40, 20, 80, 8, 3, true, true) }

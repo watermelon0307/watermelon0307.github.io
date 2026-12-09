@@ -21326,6 +21326,8 @@ const ywNap = (ms2, sig) => new Promise((res, rej) => {
       let t = A.llm.defaultId(), m = "";
       const r = A.db.get("SELECT data FROM characters WHERE id = ?", id), a = r ? st(r.data, {}).model : void 0, L = A.llm.configs();
       a?.providerId && L.some((x) => x.id === a.providerId) && (t = a.providerId), a?.model && (m = a.model);
+      const ywO = ywOfficialPick(L, t);
+      ywO && (t = ywO, m = "");
       const n = L.find((x) => x.id === t);
       if (!n || !n.apiKey) return { vision: true, mock: true };
       const P = A.llm.create(n, m || n.model || (n.kind === "anthropic" ? A.cfg.llm.anthropicModel : A.cfg.llm.openaiModel));
@@ -22258,6 +22260,8 @@ class LdA {
       const s = this.db.get("SELECT data FROM characters WHERE id = ?", A.characterId), a = s ? st(s.data, {}).model : void 0;
       a?.providerId && this.configs().some((r) => r.id === a.providerId) && (t = a.providerId), a?.model && (i = a.model);
     }
+    const ywO = ywOfficialPick(this.configs(), t);   // 微光以下的會員：一律用餘溫官方（自接 API 要微光以上）
+    ywO && (t = ywO, i = "");
     const n = this.configs().find((s) => s.id === t);
     return !n || !n.apiKey ? this.mock() : this.build(n, i);
   }
@@ -22688,6 +22692,17 @@ function ywKinBlock(e) {
 }
 function ywKinCtx(e) {
   return `（${ywKinTag}提醒：${e}和對方只有家人之間的親情；上面的情境若帶到戀愛、曖昧、吃醋或親密的方向，一律改成家人之間的版本。）`;
+}
+// 自接 API 只給微光（含）以上的會員：沒資格又登入了官方時，不管預設或角色指定哪個服務商，都改用「餘溫官方」（yw-official.js 的 locked()）
+function ywOfficialPick(L, t) {
+  try {
+    const O = globalThis.YWOfficial;
+    if (!O || typeof O.locked !== "function" || !O.locked()) return "";
+    const o = (L || []).find((x) => x && x.baseUrl === O.v1);
+    return o && o.id !== t ? o.id : "";
+  } catch {
+    return "";
+  }
 }
 function ywKinName(e, A) {
   if (!A) return "";

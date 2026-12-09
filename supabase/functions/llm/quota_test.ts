@@ -5,7 +5,7 @@ import { DAILY, DAILY_COINS, OWN_API_TIERS, PRICES, monthlyOf, pointsFor, modePo
 // 每日額度與每月上限
 assert.deepEqual(DAILY, { free: 50, lite: 100, plus: 250, twilight: 350, premium: 500, pro: 1000, infinity: 2000 });
 assert.deepEqual(DAILY_COINS, { free: 1800, lite: 2500, plus: 5000, twilight: 6500, premium: 8000, pro: 13000, infinity: 25000 });
-assert.deepEqual([...OWN_API_TIERS], ["premium", "pro", "infinity"], "自接 API 還是星語以上（暮光沒有）");
+assert.deepEqual([...OWN_API_TIERS], ["plus", "twilight", "premium", "pro", "infinity"], "自接 API 微光以上");
 assert.equal(monthlyOf("lite"), 3000);
 assert.equal(monthlyOf("infinity"), 60000);
 assert.equal(monthlyOf("nope"), 1500);
