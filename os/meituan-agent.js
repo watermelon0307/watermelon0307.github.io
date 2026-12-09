@@ -6,10 +6,13 @@
    後端（index.app.js 的 ZSA）存成 TA 傳的一張「美團外賣清單」卡；聊天畫面由 os/chat-plus.js 畫，標記本身由 adapters.js／vn.js 拿掉。
    你點卡片看清單 →「複製清單」或「去美團搜尋」（複製關鍵字、打開美團外賣網頁版），在美團裡自己挑店、填地址、付款。
 
-   餘溫不會下單、不會付款，也不碰你的地址。真實下單要等美團官方開放授權的 MCP 服務：加在「萬物互聯」裡，
-   付款、下單這類工具每一次都先跳確認卡（os/mcp.js、os/mcp-agent.js；送出地址、電話的也一樣）。
+   餘溫不會下單、不會付款，也不碰你的地址。真的動到美團要靠「萬物互聯」裡接的服務（os/mcp.js、os/mcp-agent.js）：
+   付款、下單這類工具每一次都先跳確認卡，送出地址、電話的也一樣。
+   社群的 Meituan-Mcp-Server（LewisChen1219/Meituan-Mcp-Server-WIP，非官方）經 tools/mcp-bridge 接上之後，
+   TA 能看你電腦上那個美團 H5 視窗、點店、加購物車（算「建立購物車」，要你自己打開那項權限）；它沒有搜尋和結帳，
+   結帳付款你在那個視窗自己按。note() 照這位角色真的能用的工具（mcp-agent 的 avail）寫步驟。
 
-   給 AI 的說明（index.app.js 的 Vi.actionNote 會呼叫 note(角色)）：只有在「設定 › 美團外賣」打開才加，
+   給 AI 的說明（index.app.js 的 Vi.actionNote 會呼叫 note(角色)）：「設定 › 美團外賣」打開、或這位角色用得到美團那台服務時才加，
    寫明 TA 看不到美團的菜單與價格：不能編店名、價格、評分、優惠、配送費、送達時間，也不能說已經下單或付款。
    設定只存在這台裝置（localStorage「yw_meituan_v1」：{ on, budget, avoid }）；設定頁的「美團外賣」一列呼叫 sheet()。 */
 (() => {
@@ -47,19 +50,41 @@
     return (Array.isArray(list) ? list : []).filter((s) => s && /meituan|美團|美团|waimai/i.test(String(s.name || "") + " " + String(s.url || "") + " " + String((s.info && s.info.name) || ""))).map((s) => ({ name: String(s.name || (s.info && s.info.name) || "美團"), on: !!s.on, err: !!s.err }));
   }
 
+  /** 這位角色現在真的能用、而且是美團那台服務的工具（萬物互聯的總開關、權限、角色等級都過了才算；os/mcp-agent.js 的 avail） */
+  function mtTools(character) {
+    const id = character && (character.id || character);
+    let list = [];
+    try { const A = window.YWMcpAgent; list = A && A.avail && id ? A.avail(id) : []; } catch { list = []; }
+    return (Array.isArray(list) ? list : []).filter((x) => x && !x.builtin && x.t && /meituan|美團|美团|waimai|外賣|外卖/i.test(String(x.sname || "") + " " + String(x.t.name || "")));
+  }
+
   /* ---------- 給 AI 的說明 ---------- */
   function note(character) {
-    const c = cfg();
-    if (!c.on || !character) return "";
-    let t = " 【美團外賣】對方可以在美團外賣上真的點餐（花的是真的錢，由他自己在美團付款）。他說想點外賣、餓了、想喝奶茶、幾塊錢以內的午餐這類的時候，你可以幫他配一份清單：" +
+    if (!character) return "";
+    const c = cfg(), tools = mtTools(character), names = tools.map((x) => x.t.name), sn = tools.length ? tools[0].sname : "";
+    // 沒開清單、也沒接美團那台服務（或這位角色沒權限用）：什麼都不說
+    if (!c.on && !tools.length) return "";
+    let t = " 【美團外賣】對方可以在美團外賣上真的點餐（花的是真的錢，由他自己在美團付款）。";
+    if (c.on) t += "他說想點外賣、餓了、想喝奶茶、幾塊錢以內的午餐這類的時候，你可以幫他配一份清單：" +
       "在回覆最後加一個標記 [[美團 搜尋=牛肉麵 品項=紅燒牛肉麵×1(不要香菜)、冰豆漿×1(少冰) 預算=30 理由=今天降溫，吃點熱的]]。" +
-      "系統會把它變成一張清單卡，他自己到美團搜尋、挑店、填地址、付款。你看不到美團的菜單和價格：只寫品項和口味建議，" +
+      "系統會把它變成一張清單卡，他自己到美團搜尋、挑店、填地址、付款。" +
+      (tools.length ? "" : "你看不到美團的菜單和價格：只寫品項和口味建議，") +
       "不要編店名、價格、評分、優惠、配送費或送達時間，也不要說已經幫他下單、已經付款或外賣在路上。" +
       "「搜尋」是到美團搜尋框用的短關鍵字；品項 1～" + ITEMS_MAX + " 樣，用「、」分開，口味寫在括號裡；「預算」是他提過的上限（元），沒提就不寫。" +
       "一則回覆最多一個標記，不要解釋標記本身；他只是聊到吃的、沒有要點餐時不用加。";
-    const live = servers().filter((s) => s.on && !s.err);
-    if (live.length) t += "他在「萬物互聯」接了美團的服務（" + live.map((s) => s.name).slice(0, 2).join("、") + "）：要查店、查菜單、加購物車時，優先用那台服務的 [[工具 …]] 真的去查，查到的店名和價格才可以說；" +
-      "下單、付款、送出地址或電話，系統每一次都會先跳確認卡給他，他按了才算數——沒看到成功的結果前，不要說已經訂好。";
+    if (tools.length && names.indexOf("add_food_to_cart") >= 0) {
+      // 社群的 Meituan-Mcp-Server（LewisChen1219/Meituan-Mcp-Server-WIP，經 tools/mcp-bridge）：他電腦上開著的美團 H5，只能看、滑、點、加購物車，沒有搜尋和結帳
+      t += "他在「萬物互聯」接了「" + sn + "」：那是他電腦上開著的美團網頁，他說要點餐時，你可以真的幫他把餐點加進購物車。步驟：" +
+        (names.indexOf("fetch_meituan_content") >= 0 ? "先用 fetch_meituan_content 看畫面上有哪些店或菜；" : "") +
+        (names.indexOf("click_target") >= 0 ? "用 click_target 點店名進店（名字照結果裡的一字不差）；進店後再 fetch_meituan_content 看菜單；" : "") +
+        "用 add_food_to_cart 把菜一樣一樣加進去（一則回覆最多兩樣）" +
+        (names.indexOf("smart_scroll") >= 0 ? "；畫面上找不到就用 smart_scroll 往下滑（distance 約 800）再看，滑兩次還沒有就換一家或問他" : "") + "。" +
+        "店名、菜名、價格只能說結果裡真的出現的，不要編。它沒有搜尋、也沒有結帳：加好之後告訴他加了哪些，請他到電腦上那個美團視窗自己確認地址、結帳付款；不要說已經下單或付款。" +
+        (c.on ? "用這台服務時就不用再加 [[美團 …]] 清單標記；工具連不上或被擋下時，才改用清單標記。" : "");
+    } else if (tools.length) {
+      t += "他在「萬物互聯」接了美團的服務（" + sn + "）：要查店、查菜單、加購物車時，優先用那台服務的 [[工具 …]] 真的去查，查到的店名和價格才可以說，不要編；" +
+        "下單、付款、送出地址或電話，系統每一次都會先跳確認卡給他，他按了才算數——沒看到成功的結果前，不要說已經訂好。";
+    }
     if (c.budget) t += "他平常的外賣預算大約 " + c.budget + " 元。";
     if (c.avoid) t += "他的忌口與口味：" + c.avoid + "。";
     return t;
@@ -214,7 +239,8 @@
       `<li><span>${svg(I.lock, 18)}</span><div><b>你自己挑店、付款</b><small>地址和付款都在美團裡填，餘溫碰不到你的錢和地址</small></div></li>` +
       `</ol>` +
       `<div class="ywmt-real"><div class="ywmt-real-h">${svg(I.plug, 18)}<b>真的幫你下單</b><em class="${live.length ? "ok" : ""}">${live.length ? "已連上 " + esc(live.map((s) => s.name).join("、")) : sv.length ? "已加入，還沒連上" : "還沒連上"}</em></div>` +
-      `<p>美團官方開放授權之後，把美團的 MCP 服務加到「萬物互聯」，TA 就能幫你查菜單、加購物車。下單、付款、送出地址或電話，每一次都會先跳確認卡給你，你按了才會送出。</p>` +
+      `<p>在「萬物互聯」接上美團的服務，TA 就能真的幫你看菜單、加購物車。下單、付款、送出地址或電話，每一次都會先跳確認卡給你，你按了才會送出。</p>` +
+      `<p>美團還沒開放官方服務。現在能接的是社群做的「美團外賣（H5 自動化）」：跑在你電腦上、用你自己登入的美團，TA 能點店、加購物車，結帳在電腦上的美團視窗自己按。它不是官方的，帳號有被美團限制的風險。</p>` +
       `<button type="button" class="ywmt-link" data-a="connect">打開萬物互聯</button></div>` +
       `<p class="ywmt-foot">美團外賣目前只配送中國大陸地區。這些設定只存在這台裝置。</p>` +
       `<div class="ywmt-act"><button type="button" class="ywmt-b ghost" data-a="close">取消</button><button type="button" class="ywmt-b p" data-a="save">儲存</button></div></div>`;
