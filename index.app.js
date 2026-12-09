@@ -49085,7 +49085,12 @@ async function ywBackupBoot() {
     const cur = m || ywSnapCount([...zs].find(([k]) => k.startsWith("sqlite:"))?.[1]);
     if (!cur || (cur.chars || 0) > 0 || (cur.convs || 0) > 0) return;
     const full = (await ywBackupList()).find((x) => (x.chars || 0) > 0 || (x.convs || 0) > 0);
-    full && ywBanner(`這台現在沒有角色，但 ${ywEsc(new Date(full.at).toLocaleString())} 的自動備份裡有 ${full.chars || 0} 位角色、${full.convs || 0} 段對話。`, [["看看備份", () => ywBackupsUI()]]);
+    // 有登入：雲端保留的舊版本也是一條路（這台的自動備份可能也已經是空的）
+    const C = window.YWCloud, cloudOk = !!(C && C.history && C.signedIn && C.signedIn());
+    const hist = ["找回以前的存檔", () => C.history()];
+    if (full) return ywBanner(`這台現在沒有角色，但 ${ywEsc(new Date(full.at).toLocaleString())} 的自動備份裡有 ${full.chars || 0} 位角色、${full.convs || 0} 段對話。`, [["看看備份", () => ywBackupsUI()], ...(cloudOk ? [hist] : [])]);
+    const old = C && C.goodHistory ? await C.goodHistory() : null;
+    old && ywBanner(`這台現在沒有角色，但雲端 ${ywEsc(new Date(old.created_at).toLocaleString())} 的存檔裡有 ${old.summary.chars || 0} 位角色、${old.summary.convs || 0} 段對話。`, [hist]);
   } catch (x) {
     console.warn("[備份] 自動備份沒有完成", x);
   }
@@ -49128,7 +49133,8 @@ ${err ? `<p>讀不到備份：${ywEsc(err)}</p>` : list.length ? list.map((m) =>
 <button type="button" data-a="now" style="${btn}"${ywLoadOk ? "" : " disabled"}>立刻備份一份</button>
 <button type="button" data-a="exp" style="${btn}">匯出成檔案</button>
 <button type="button" data-a="file" style="${btn}">從備份檔還原</button>
-<button type="button" data-a="cloud" style="${btn}"${window.YWCloud ? "" : " disabled"}>雲端存檔</button></div>
+<button type="button" data-a="cloud" style="${btn}"${window.YWCloud ? "" : " disabled"}>雲端存檔</button>
+${window.YWCloud && window.YWCloud.history ? `<button type="button" data-a="hist" style="${btn};grid-column:1/-1">找回以前的存檔（雲端）</button>` : ""}</div>
 <p style="margin:12px 0 0;color:#7A8796;font-size:12.5px">還原前會先把這台現在的資料另外備份一份，還原後覺得不對可以再換回來。備份只存在這台裝置；清除網站資料會一起清掉，換手機請用「匯出成檔案」或雲端存檔。</p></div>`;
   };
   el.addEventListener("click", async (ev) => {
@@ -49140,6 +49146,8 @@ ${err ? `<p>讀不到備份：${ywEsc(err)}</p>` : list.length ? list.map((m) =>
     if (a === "exp") return IKA();
     if (a === "file") return cKA();
     if (a === "cloud") return el.remove(), window.YWCloud && window.YWCloud.open();
+    // 雲端保留的舊版本（角色被空的存檔蓋掉時，從這裡換回來）；沒登入會在面板裡說要先登入
+    if (a === "hist") return el.remove(), window.YWCloud && window.YWCloud.history();
     if (a === "now") {
       b.disabled = true;
       try {
