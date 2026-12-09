@@ -21,13 +21,19 @@
   var LAYERS = [['mask', '表人格 MASK', '公開場合、社群、初次見面時的樣子'], ['core', '內在人格 CORE', '私下的思考、興趣、日記風格'], ['shadow', '隱藏劇情人格 SHADOW', '只在病嬌模式等指定劇情裡出現']];
   var STEPS = [['s-bottle', '空瓶'], ['s-ess', '香精'], ['s-drop', '滴管'], ['s-mix', '搖勻'], ['s-test', '試香'], ['s-seal', '封瓶'], ['s-apply', '套用']];
   var THEMES = [['cream', '奶油白'], ['goth', '黑粉哥德'], ['aqua', '水色界隈'], ['forest', '森林魔女'], ['star', '星空魔法']];
+  // 介面風格：[id, 名字, 說明, 頁面外框底色, 是不是暗色]；id 跟場景同名，換介面時場景一起換
+  var SKINS = [['goth', '黑粉哥德', '暗色 · 黑絲絨配玫瑰粉、玫瑰金框', '#120A0F', 1], ['star', '星空魔法', '暗色 · 午夜藍、金色星塵', '#0A0C24', 1], ['forest', '森林魔女', '暗色 · 苔綠、黃銅、珊瑚紅', '#0E1611', 1],
+    ['cream', '奶油白', '亮色 · 象牙白洛可可、描金框', '#FBEFEA', 0], ['aqua', '水色界隈', '亮色 · 天空藍、薰衣草、銀框', '#E8F3FA', 0]];
   var CTABS = [['bottle', '瓶身'], ['glass', '材質'], ['cap', '瓶蓋'], ['deco', '裝飾'], ['liq', '液體'], ['fx', '特效'], ['tag', '標籤'], ['finish', '金屬']];
   var THUMB_TR = { 1: ['B05', 'A05', 'B01'], 2: ['C14', 'B10', 'A02'], 3: ['E07', 'D06', 'D05'], 4: ['E12', 'C01', 'E06'], 5: ['A07', 'B10', 'B05'], 6: ['D01', 'D13', 'D05'] };
   function ls(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 略過 */ } }
+  function skinOf(k) { return SKINS.filter(function (x) { return x[0] === k; })[0]; }
+  var UI0 = ls('warmth.persona.ui', 'goth'); if (!skinOf(UI0)) UI0 = 'goth';
   var S = { chars: [], cid: '', tab: 'mix', rc: P.blank(), slotId: '', slotName: '', dirty: false, dex: 'A', q: '', open: {}, pv: null, pvBusy: false, pvLine: '今天下雨了，你在做什麼？',
-    mixed: false, sfx: ls('warmth.persona.sfx', '1') !== '0', theme: ls('warmth.persona.theme', 'cream'), stab: 'bottle', bser: 0, fam: '', famView: false, cab: null, thumbs: {} };
-  if (!THEMES.some(function (t) { return t[0] === S.theme; })) S.theme = 'cream';
+    mixed: false, sfx: ls('warmth.persona.sfx', '1') !== '0', ui: UI0, theme: ls('warmth.persona.theme', UI0), stab: 'bottle', bser: 0, fam: '', famView: false, cab: null, thumbs: {} };
+  if (!THEMES.some(function (t) { return t[0] === S.theme; })) S.theme = UI0;
+  applySkin(UI0);
 
   // ---------- 小工具 ----------
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -763,6 +769,29 @@
     stageEl.querySelectorAll('[data-a="thm"]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-k') === k)); });
     var tb = view.querySelector('[data-a="theme"]'); if (tb) tb.setAttribute('aria-label', '換場景：' + THEMES.filter(function (t) { return t[0] === k; })[0][1]);
   }
+  function applySkin(k) {
+    var sk = skinOf(k) || SKINS[0]; S.ui = sk[0];
+    SKINS.forEach(function (x) { root.classList.remove('ui-' + x[0]); });
+    root.classList.add('ui-' + sk[0]); root.classList.toggle('dark', !!sk[4]);
+    var de = document.documentElement; de.style.setProperty('--wos-bg', sk[3]); de.style.colorScheme = sk[4] ? 'dark' : 'light';
+    var b = document.getElementById('psui'); if (b) b.setAttribute('aria-label', '介面風格：' + sk[1]);
+  }
+  function skinRows() {
+    return SKINS.map(function (x) {
+      return '<button type="button" class="ps-skin" role="radio" data-a="skin" data-k="' + x[0] + '" aria-checked="' + (S.ui === x[0]) + '"><span class="ps-skpv sk-' + x[0] + '" aria-hidden="true"><span></span><em></em></span>' +
+        '<span><b>' + x[1] + '</b><small>' + x[2] + '</small></span><i aria-hidden="true">' + svg('M5 12.5l4.2 4.2L19 7') + '</i></button>';
+    }).join('');
+  }
+  function skinSheet() {
+    openSheet('<b class="ps-st">介面風格</b><p class="ps-mini">換整個調香沙龍的配色；香水瓶場景會跟著換，之後也能在調香台另外換。</p><div class="ps-skins" role="radiogroup" aria-label="介面風格">' + skinRows() + '</div>' +
+      '<p class="ps-skhint">只換這一頁的外觀，不會動到角色、配方和任何設定。</p>');
+  }
+  function setSkin(k) {
+    var sk = skinOf(k); if (!sk) return;
+    lsSet('warmth.persona.ui', k); applySkin(k); setTheme(k);
+    sheetWrap.querySelectorAll('[data-a="skin"]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-k') === k)); });
+    SFX.play('clink'); buzz(8); toast('介面：' + sk[1]);
+  }
   function look(g, k) {
     var rc = S.rc;
     if (g === 'tag.font' || g === 'tag.pat') { var f = g.slice(4); if (rc.tag[f] === k) return; rc.tag[f] = k; }
@@ -778,6 +807,8 @@
     if (a === 'close') { closeSheet(); return; }
     if (a === 'tab') { S.tab = k; render(); return; }
     if (a === 'who') { whoSheet(); return; }
+    if (a === 'ui') { skinSheet(); return; }
+    if (a === 'skin') { setSkin(k); return; }
     if (a === 'setWho') { closeSheet(); if (S.dirty && !confirm('目前這瓶還沒封瓶，換角色會清掉，確定嗎？')) return; pickChar(k); render(); return; }
     if (a === 'mode') { rc.mode = k; if (k === 'simple' && rc.traits.length > 3) { rc.traits = rc.traits.slice(0, 3); reweigh(); toast('簡易模式最多三種，多的先拿掉了'); } touch(); render(true); return; }
     if (a === 'pick') { pickSheet(k); return; }
