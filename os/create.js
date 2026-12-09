@@ -1204,7 +1204,7 @@
   function str(x) { return typeof x === 'string' ? x.trim() : ''; }
   function fromCard(j, img) {
     var d = blank(); d.mode = 'adv'; d.imported = true;
-    if (j && j.app === 'warmth' && j.draft) { d = normalize(Object.assign({}, j.draft, { id: blank().id })); d.imported = true; return d; }
+    if (j && j.app === 'warmth' && j.draft) { d = normalize(Object.assign({}, j.draft, { id: blank().id })); d.imported = true; if (img) d.avatar = img; return d; }   // 角色卡 PNG：圖片當頭像
     var c = j && j.data && (j.spec || j.spec_version) ? j.data : j || {};
     var nm = str(c.name || c.char_name || c.characterName);
     var swap = function (t) { return String(t || '').replace(/\{\{\s*user\s*\}\}|<USER>/gi, '你').replace(/\{\{\s*char\s*\}\}|<BOT>/gi, nm || 'TA'); };
