@@ -723,3 +723,59 @@ console.log("handler_test ok");
 }
 console.log("billing matrix ok");
 
+{
+  // 營運後台：使用者列表與詳情
+  const UID = "11111111-2222-3333-4444-555555555555", UID2 = "99999999-8888-7777-6666-555555555555";
+  const until = new Date(Date.now() + 86400000 * 10).toISOString();
+  const authUsers: any[] = [
+    { id: UID, email: "alice.wang@example.com", phone: "", created_at: "2026-12-01T00:00:00Z", last_sign_in_at: "2026-12-08T00:00:00Z", app_metadata: { providers: ["email"] }, user_metadata: { name: "小愛" }, email_confirmed_at: "2026-12-01T00:00:00Z", encrypted_password: "x" },
+    { id: UID2, email: "", phone: "8613800001234", created_at: "2026-12-02T00:00:00Z", last_sign_in_at: null, app_metadata: { provider: "phone" }, user_metadata: {} },
+  ];
+  const calls: string[] = [];
+  const env: Record<string, string> = { SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon", WARMTH_LLM_KEY: "k", WARMTH_ADMIN_TOKEN: "a".repeat(30) };
+  const fx = (async (url: string, init: any = {}) => {
+    const u = new URL(String(url)); calls.push(u.pathname + u.search);
+    if (u.pathname === "/auth/v1/admin/users") {
+      assert.equal((init.headers || {}).Authorization, "Bearer svc");
+      const f = u.searchParams.get("filter") || "", l = authUsers.filter((x) => !f || x.email.includes(f));
+      return new Response(JSON.stringify({ users: l, aud: "authenticated" }), { headers: { "x-total-count": String(l.length) } });
+    }
+    if (u.pathname.startsWith("/auth/v1/admin/users/")) { const x = authUsers.find((y) => y.id === u.pathname.split("/").pop()); return x ? new Response(JSON.stringify(x)) : new Response('{"msg":"User not found"}', { status: 404 }); }
+    if (u.pathname === "/rest/v1/rpc/warmth_user_by_email") { const b = JSON.parse(init.body); const x = authUsers.find((y) => y.email === b.p_email); return new Response(JSON.stringify(x ? x.id : null)); }
+    if (u.pathname === "/rest/v1/warmth_members") return new Response(JSON.stringify([{ user_id: UID, tier: "plus", tier_until: until, pass_tier: null, pass_until: null }]));
+    if (u.pathname === "/rest/v1/warmth_wallets") return new Response(JSON.stringify([{ user_id: UID, coins: 1200, bonus: 200, daily: 50, daily_day: "2026-12-09" }]));
+    if (u.pathname === "/rest/v1/warmth_usage") return new Response(JSON.stringify(u.search.includes("cat=eq.chat") ? [{ bucket: "d:2026-12-08", used: 30 }, { bucket: "d:2026-12-09", used: 12 }] : [{ user_id: UID, cat: "chat", used: 12 }]));
+    if (u.pathname === "/rest/v1/warmth_coin_tx") return new Response(JSON.stringify([{ amount: 30, balance: 1200, kind: "refund", ref: "chat:x", note: "沒有回覆，退回", created_at: "2026-12-09T01:00:00Z" }]));
+    if (u.pathname === "/rest/v1/warmth_orders") return new Response(JSON.stringify([{ code: "AB12", kind: "member", sku: "plus:month", title: "微光月費", amount_cny: 48, status: "paid", method: "alipay", created_at: "2026-12-01T00:00:00Z", paid_at: "2026-12-01T00:05:00Z" }]));
+    if (u.pathname === "/rest/v1/warmth_config") return new Response(JSON.stringify([{ value: { list: [{ t: 1, model: "m", status: 404, code: "upstream_not_found", ms: 9, u: UID.slice(0, 8), said: "x" }, { t: 2, model: "m", status: 404, code: "upstream_not_found", ms: 9, u: "zzzzzzzz", said: "y" }] } }]));
+    if (u.pathname.startsWith("/rest/v1/")) return new Response("[]");
+    return new Response("?", { status: 599 });
+  }) as unknown as typeof fetch;
+  const h = makeHandler({ get: (k: string) => env[k] }, fx);
+  const A = (p: string, tok = env.WARMTH_ADMIN_TOKEN) => h(new Request("https://x.test/functions/v1/llm" + p, { headers: { "x-admin-token": tok, origin: "https://watermelon0307.github.io" } }));
+  assert.equal((await A("/admin/users", "wrong-token-wrong-token-wrong")).status, 403, "沒有管理金鑰不能看");
+  let r = await A("/admin/users"); let j: any = await r.json();
+  assert.equal(r.status, 200); assert.equal(j.total, 2); assert.equal(j.list.length, 2);
+  const a0 = j.list.find((x: any) => x.id === UID), a1 = j.list.find((x: any) => x.id === UID2);
+  assert.equal(a0.email, "al******@example.com", "信箱遮掉一部分");
+  assert.equal(a1.phone, "*******1234", "手機只留末四碼");
+  assert.equal(a0.tier, "plus"); assert.equal(a0.tierName, "微光"); assert.equal(a0.coins, 1200); assert.equal(a0.today.chat, 12);
+  assert.equal(a1.tier, "free"); assert.equal(a1.coins, 0);
+  assert.ok(!JSON.stringify(j).includes("alice.wang") && !JSON.stringify(j).includes("encrypted") && !JSON.stringify(j).includes("13800001234"), "不回完整信箱、手機、密碼欄位");
+  j = await (await A("/admin/users?q=alice")).json();
+  assert.ok(calls.some((c) => c.includes("filter=alice")), "關鍵字交給 Auth 的 filter"); assert.equal(j.list.length, 1);
+  j = await (await A("/admin/users?q=alice.wang%40example.com")).json(); assert.equal(j.mode, "email"); assert.equal(j.list[0].id, UID);
+  j = await (await A("/admin/users?q=" + UID2)).json(); assert.equal(j.mode, "id"); assert.equal(j.list[0].id, UID2);
+  j = await (await A("/admin/users?q=nobody%40example.com")).json(); assert.equal(j.list.length, 0);
+  j = await (await A("/admin/users?tier=plus")).json(); assert.equal(j.mode, "tier"); assert.equal(j.list.length, 1); assert.equal(j.list[0].id, UID);
+  assert.equal((await A("/admin/user?id=bad")).status, 400);
+  assert.equal((await A("/admin/user?id=00000000-0000-0000-0000-000000000000")).status, 404);
+  r = await A("/admin/user?id=" + UID); j = await r.json();
+  assert.equal(r.status, 200);
+  assert.equal(j.plan.id, "plus"); assert.equal(j.usage.today.chat, 12); assert.equal(j.usage.month, 42);
+  assert.deepEqual([j.wallet.coins, j.wallet.bonus, j.wallet.paid], [1200, 200, 1000]);
+  assert.equal(j.coinTx[0].kind, "refund"); assert.equal(j.orders[0].code, "AB12");
+  assert.equal(j.fails.length, 1, "只列這個人的官方模型失敗"); assert.equal(j.fails[0].said, "x");
+  assert.ok(!JSON.stringify(j).includes("alice.wang"));
+}
+console.log("users admin ok");

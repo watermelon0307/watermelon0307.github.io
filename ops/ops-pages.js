@@ -28,11 +28,12 @@
   var PAGE = {};
   GROUPS.forEach(function (g) { g.p.forEach(function (p) { PAGE[p[0]] = { id: p[0], n: p[1], g: g }; }); });
   // 整頁都還沒接上後端的（左邊欄標「規劃中」）
-  var PLANNED = ['ulist', 'ban', 'prompts', 'memory', 'sched', 'proactive', 'queue', 'angel', 'posts', 'comments', 'trends', 'wos', 'games', 'neon', 'store', 'outfits', 'sfx', 'eventart', 'codes', 'checkin', 'events', 'tickets', 'ideas', 'skills', 'sandbox', 'backup'];
+  var PLANNED = ['ban', 'prompts', 'memory', 'sched', 'proactive', 'queue', 'angel', 'posts', 'comments', 'trends', 'wos', 'games', 'neon', 'store', 'outfits', 'sfx', 'eventart', 'codes', 'checkin', 'events', 'tickets', 'ideas', 'skills', 'sandbox', 'backup'];
   // 原本的分區換了位置：頁面標題（左邊欄用短的名字）
   var TITLE = { home: '數據總覽', visits: '訪客分析', chat: '即時監控 · 聊天', tools: '成本分析 · 試算工具', people: '帳號管理', money: '訂單 · 收款', gift: '贈送', notice: '公告', feedback: '問題回報', lib: '角色審核', forum: '論壇審核 · ANGEL TALK', market: '市場審核 · 應用市場' };
   var INTRO = {
     report: '把訪客與已確認的收入排成每天一列，可以下載成表格檔。數字都是後台讀得到的真實資料；讀不到的那一格會寫出來，不會補 0。',
+    ulist: '所有登入過餘溫的帳號：搜尋、看等級、今天用了多少、虹幣。點進去看一個人的會員、額度、虹幣進出、訂單、扣點與退點、官方模型失敗紀錄，也可以直接送會員或虹幣。信箱與手機只顯示一部分。',
     perm: '各會員等級每天能用多少：直接讀後端正在用的等級表（跟使用者在商城看到的同一份）。',
     models: '官方對話用的模型：現在用哪個、通不通、成功率與延遲、失敗紀錄，以及上游失敗時有沒有退點。可以在這裡測試、換模型、設定備援模型（不用重新部署）。金鑰不會出現在這裡。',
     channels: '後台能確認的對外服務：官方模型、各收款管道。只顯示有沒有開，不顯示任何金鑰。',
@@ -85,10 +86,6 @@
     ['外觀', '封面、相框、家的風格']
   ] };
   var PLAN = {
-    ulist: { need: '後端要有「列出／搜尋使用者」的管理路由（只回使用者代號、等級、註冊與最後登入時間；不回密碼）', table: { head: ['使用者詳情可以做的事', '說明', '現在可以嗎'], rows: [
-      ['看基本資料', '使用者代號、註冊時間、最後登入、會員等級與到期日', '規劃中'], ['看虹幣', '餘額（充值／贈送分開）、最近的進出', '規劃中'],
-      ['看訂單', '這個人所有的訂單', '可以：在「訂單」看全部（用信箱）'], ['送會員／虹幣／素材', '補償、活動獎品', '可以：「帳號管理」（用信箱）或「贈送」（用使用者代號）'],
-      ['調整額度', '當天多給幾次對話', '規劃中'], ['暫停帳號', '違規時先停用', '規劃中（看「封禁申訴」）'], ['匯出／刪除資料', '使用者要求時（個資請求）', '規劃中']] } },
     ban: { need: '後端要有封禁表（誰、為什麼、到什麼時候）與封禁／解封／申訴的路由；App 登入時要檢查', list: [['封禁', '選期限與原因，使用者登入時看得到原因'], ['解封', '提前解除'], ['申訴', '使用者在 App 裡申訴，這裡集中處理'], ['處理紀錄', '每一次封禁、解封是誰做的']], now: '現在能做的：被檢舉的角色可以在「角色審核」下架。' },
     prompts: { need: '提示詞現在寫在程式裡（App 的聊天提示與後端），要改得改程式再部署；要在後台改，需要提示詞表（含版本）與管理路由', list: [['系統提示詞', '每個版本留存，可以比較、退回'], ['角色扮演規則', '說話方式、不要出戲'], ['安全規則', '自傷、未成年、暴力的處理'], ['社交生成', 'ANGEL.NET 貼文、留言的提示'], ['分組測試', '一部分使用者先用新版本']] },
     memory: { need: '記憶現在存在使用者的裝置上，後台讀不到', table: MEMTABLE, limit: 'memory' },
@@ -423,6 +420,84 @@
         var keep = { llmb: b, llma: a, llmf: f }; Object.keys(keep).forEach(function (k) { var el = document.getElementById(k); if (el) el.value = keep[k]; });
       });
   }
+
+  // ---------- 使用者列表與詳情（GET …/admin/users、…/admin/user） ----------
+  var UL = { q: '', tier: '', page: 1, per: 30, id: '', last: null, gift: 'coins' };
+  var CATN = { chat: '基礎聊天', adv: '進階聊天', multi: '多角色回覆', memory: '記憶整理', proactive: '主動訊息', social: 'AI 社交生成', other: '其他背景工作', voice: '語音', image: '生圖' };
+  var TXN = { topup: '充值', spend: '花費', chat: '聊天', refund: '退回', grant: '贈送', voice: '語音', daily: '每日虹幣', checkin: '簽到', task: '任務', expire: '作廢', pack: '對話包', back: '退回' };
+  var OSTN = { pending: '還沒付', review: '等核對', paid: '已開通', cancelled: '已取消' };
+  function d10(t) { return t ? esc(X.when(t)) : '—'; }
+  function ulName(u) { return '<b>' + esc(u.name || u.email || u.phone || '（沒有名字）') + '</b>' + (u.name && (u.email || u.phone) ? '<br><small>' + esc(u.email || u.phone) + '</small>' : u.email && u.phone ? '<br><small>' + esc(u.phone) + '</small>' : '') + '<br><code>' + esc(u.id.slice(0, 8)) + '…</code>' + (u.banned ? ' <span class="op-tag bug">停用中</span>' : ''); }
+  function tierCell(u) { return '<span class="op-tag ' + (u.tier === 'free' ? 'pending' : 'paid') + '">' + esc(u.tierName || u.tier) + '</span>' + (u.until ? '<br><small>到 ' + d10(u.until) + '</small>' : '') + (u.pass ? '<br><small>日卡 ' + esc(u.pass) + '</small>' : '') + (u.expired ? '<br><small>會員已到期</small>' : ''); }
+  function ulForm() {
+    return '<section class="op-card"><form id="ulf" class="om-sr" role="search"><label class="op-sr-only" for="ulq" style="position:absolute;left:-9999px">搜尋使用者</label><input class="op-in" id="ulq" type="search" value="' + esc(UL.q) + '" placeholder="完整信箱、使用者代號，或信箱的一部分" autocomplete="off" spellcheck="false"><button type="submit" class="op-btn pri">搜尋</button></form>' +
+      '<div class="op-chips" role="group" aria-label="會員等級">' + [['', '全部']].concat(X.uiHooks().tiers).map(function (t) { return '<button type="button" data-o="pg-ul-tier" data-k="' + t[0] + '" aria-pressed="' + (UL.tier === t[0]) + '">' + esc(t[1]) + '</button>'; }).join('') + '</div>' +
+      '<p class="op-fine">輸入完整信箱或代號找特定的人；輸入一部分會用信箱比對。選等級＝只列現在是那個等級的會員（含日卡）。</p></section>';
+  }
+  function ulList(r) {
+    var l = r.list || [];
+    if (!l.length) return UI().empty(UL.q ? '找不到符合的帳號' : '沒有帳號', UL.q ? '完整信箱要一字不差；也可以只打信箱的一部分試試。' : '');
+    var more = r.total != null ? r.page * r.per < r.total : l.length >= r.per;
+    return (r.total != null ? '<p class="op-fine">共 ' + nf(r.total) + ' 個帳號，第 ' + r.page + ' 頁</p>' : '') +
+      tbl(['使用者', '等級', '今天對話', '虹幣', '註冊', '最後登入', ''], l.map(function (u) {
+        var used = u.today ? (u.today.chat || 0) : null;
+        return [ulName(u), tierCell(u), used == null ? '—' : nf(used) + ' / ' + nf(u.chatLimit), u.coins == null ? '—' : nf(u.coins), d10(u.created), d10(u.lastSignIn), '<button type="button" class="op-btn" data-o="pg-ul-open" data-k="' + esc(u.id) + '">詳情 →</button>'];
+      }), '使用者列表') +
+      (r.mode === 'list' || r.mode === 'tier' ? '<div class="op-row" style="display:flex;gap:8px"><button type="button" class="op-btn" data-o="pg-ul-page" data-k="-1"' + (UL.page > 1 ? '' : ' disabled') + '>← 上一頁</button><button type="button" class="op-btn" data-o="pg-ul-page" data-k="1"' + (more ? '' : ' disabled') + '>下一頁 →</button></div>' : '');
+  }
+  function ulLoad() {
+    fill('pgul', UI().loading('帳號讀取中'));
+    var qs = '/admin/users?page=' + UL.page + '&per=' + UL.per + (UL.q ? '&q=' + encodeURIComponent(UL.q) : '') + (UL.tier ? '&tier=' + UL.tier : '');
+    X.api(qs).then(function (r) { UL.last = r; if (alive('ulist') && !UL.id) fill('pgul', ulList(r)); }, function (e) { if (alive('ulist')) fill('pgul', UI().state(e, 'data-o="reload"', '帳號清單讀不到') + (e && e.kind === 'missing' ? '<p class="op-fine">使用者列表要後端第 8 版以上。</p>' : '')); });
+  }
+  function kv(rows) { return '<dl class="op-kv" style="display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:8px 0 0">' + rows.filter(Boolean).map(function (r) { return '<dt style="color:var(--sub)">' + esc(r[0]) + '</dt><dd style="margin:0;min-width:0;overflow-wrap:anywhere">' + r[1] + '</dd>'; }).join('') + '</dl>'; }
+  function ulDetail(d) {
+    var u = d.user, P = d.plan, lim = P.limits || {}, ut = (d.usage && d.usage.today) || {}, w = d.wallet;
+    var cats = ['chat', 'adv', 'multi', 'memory', 'proactive', 'social', 'other'];
+    var sum = function (o) { return o && typeof o === 'object' ? Object.keys(o).filter(function (k) { return typeof o[k] !== 'object'; }).slice(0, 12).map(function (k) { return esc(k) + ' ' + esc(o[k]); }).join('，') : ''; };
+    return '<p class="op-row"><button type="button" class="op-btn" data-o="pg-ul-back">← 回列表</button></p>' +
+      '<section class="op-card"><h2>' + esc(u.name || u.email || u.phone || '使用者') + '</h2>' + kv([
+        ['使用者代號', '<code>' + esc(u.id) + '</code> <button type="button" class="op-btn" style="min-height:32px;padding:0 10px" data-o="pg-ul-copy" data-k="' + esc(u.id) + '">複製</button>'],
+        u.email && ['信箱', esc(u.email)], u.phone && ['手機', esc(u.phone)],
+        ['登入方式', esc((u.providers || []).join('、') || '—') + (u.confirmed ? '' : '（還沒驗證）')],
+        ['註冊', d10(u.created)], ['最後登入', d10(u.lastSignIn)], u.banned && ['停用到', d10(u.banned)]
+      ]) + '</section>' +
+      '<section class="op-card"><h2>會員與額度</h2>' + kv([
+        ['現在的等級', esc(P.name) + (P.via === 'pass' ? '（日卡；原本是 ' + esc(P.base) + '）' : '') + (P.tierUntil ? '，到 ' + d10(P.tierUntil) : P.via === 'free' ? '（免費）' : '')],
+        P.passUntil && ['日卡到', d10(P.passUntil)],
+        ['額度重置', d10(P.reset)],
+        P.monthChat != null && ['本月基礎聊天', (d.usage.month == null ? '—' : nf(d.usage.month)) + ' / ' + nf(P.monthChat) + ' 次']
+      ]) + tbl(['類別', '今天用了', '每天上限'], cats.map(function (c) { return [esc(CATN[c] || c), d.usage.today == null ? '—' : nf(ut[c] || 0), nf(lim[c] || 0)]; }), '今天各類別的額度') + '</section>' +
+      '<section class="op-card"><h2>虹幣與對話包</h2>' + (w ? kv([['餘額', '<b>' + nf(w.coins) + '</b> 枚'], ['充值的', nf(w.paid)], ['贈送的', nf(w.bonus) + (w.daily ? '（其中今天簽到的 ' + nf(w.daily) + '，' + esc(w.dailyDay || '') + '）' : '')], ['額外對話包', d.qpack == null ? '—' : nf(d.qpack) + ' 次'], d.caps && d.caps.caps && ['消費上限', esc(sum(d.caps.caps) || '沒有設定')]]) : UI().empty('讀不到錢包', '')) +
+      '<h3 class="op-h3">送虹幣或會員給這個人</h3><div class="op-chips" role="group" aria-label="送什麼"><button type="button" data-o="pg-ul-gk" data-k="coins" aria-pressed="' + (UL.gift === 'coins') + '">虹幣</button><button type="button" data-o="pg-ul-gk" data-k="member" aria-pressed="' + (UL.gift === 'member') + '">會員</button></div>' +
+      (UL.gift === 'coins' ? '<label class="op-lab" for="ulgc">幾枚虹幣</label><input class="op-in" id="ulgc" type="number" min="1" value="500">' : '<label class="op-lab" for="ulgt">等級</label><select class="op-sel" id="ulgt">' + X.uiHooks().tiers.map(function (t) { return '<option value="' + t[0] + '">' + esc(t[1]) + '</option>'; }).join('') + '</select><label class="op-lab" for="ulgd">幾天</label><input class="op-in" id="ulgd" type="number" min="1" max="3650" value="7">') +
+      '<label class="op-lab" for="ulgn">備註（記在紀錄裡，例如「官方模型故障補償」）</label><input class="op-in" id="ulgn" maxlength="100"><p><button type="button" class="op-btn pri" data-o="pg-ul-gift">送出</button></p><p class="op-fine">送出就生效，沒辦法收回。</p></section>' +
+      '<h2 class="op-h2">官方模型失敗紀錄<small>這個人最近遇到的；都有退點</small></h2>' + (d.fails && d.fails.length ? tbl(['時間', '模型', 'HTTP', '類型', '上游說'], d.fails.map(function (x) { return [d10(x.t), '<code>' + esc(x.model) + '</code>', esc(x.status || '—'), esc(UPN[x.code] || x.code), '<code>' + esc(x.said || '') + '</code>']; }), '這個人的官方模型失敗') : UI().empty('沒有失敗紀錄', '只記得最近 60 筆全站失敗；更早的不在這裡。')) +
+      '<h2 class="op-h2">虹幣進出<small>最近 40 筆</small></h2>' + (d.coinTx == null ? UI().empty('讀不到', '') : d.coinTx.length ? tbl(['時間', '金額', '之後餘額', '類型', '說明'], d.coinTx.map(function (x) { return [d10(x.created_at), (x.amount > 0 ? '+' : '') + nf(x.amount), nf(x.balance), x.kind === 'refund' ? '<span class="op-tag paid">退回</span>' : esc(TXN[x.kind] || x.kind), esc(x.note || '')]; }), '虹幣進出') : UI().empty('沒有虹幣紀錄', '')) +
+      (d.qpackTx && d.qpackTx.length ? '<h2 class="op-h2">對話包進出</h2>' + tbl(['時間', '次數', '之後剩', '類型', '說明'], d.qpackTx.map(function (x) { return [d10(x.created_at), (x.amount > 0 ? '+' : '') + nf(x.amount), nf(x.balance), esc(TXN[x.kind] || x.kind), esc(x.note || '')]; }), '對話包進出') : '') +
+      '<h2 class="op-h2">還在結算中的扣點<small>回覆寫完就結算；失敗會整筆退掉</small></h2>' + (d.charges == null ? UI().empty('讀不到', '') : d.charges.length ? tbl(['時間', '類別', '扣幾次'], d.charges.map(function (x) { return [d10(x.at), esc(CATN[x.cat] || x.cat), nf(x.cost)]; }), '未結算扣點') : UI().empty('沒有', '')) +
+      '<h2 class="op-h2">訂單</h2>' + (d.orders == null ? UI().empty('讀不到', '') : d.orders.length ? tbl(['代碼', '內容', '金額', '狀態', '方式', '建立', '開通'], d.orders.map(function (o) { return ['<code>' + esc(o.code) + '</code>', esc(o.title), '¥' + nf(o.amount_cny), '<span class="op-tag ' + esc(o.status) + '">' + esc(OSTN[o.status] || o.status) + '</span>', esc(o.method || ''), d10(o.created_at), d10(o.paid_at)]; }), '這個人的訂單') : UI().empty('沒有訂單', '')) +
+      (d.entitlements && d.entitlements.length ? '<h2 class="op-h2">擁有的素材</h2><p>' + d.entitlements.map(function (e) { return '<code>' + esc(e.sku) + '</code>'; }).join(' ') + '</p>' : '') +
+      '<h2 class="op-h2">雲端存檔<small>只有摘要，不含內容</small></h2>' + (d.saves && d.saves.length ? tbl(['身分', '版本', '摘要', '更新'], d.saves.map(function (x) { return [esc(x.scope === 'origin' ? '主身分' : '小號 ' + String(x.scope).slice(0, 8)), nf(x.rev), esc(sum(x.summary)), d10(x.updated_at)]; }), '雲端存檔') : UI().empty('沒有雲端存檔', '角色和對話存在使用者自己的裝置上，沒上傳就看不到。'));
+  }
+  function ulOpen(id) {
+    UL.id = id; fill('pgul', UI().loading('讀取這個人的資料')); var f = document.getElementById('pgulf'); if (f) f.hidden = true;
+    X.api('/admin/user?id=' + encodeURIComponent(id)).then(function (d) { if (alive('ulist') && UL.id === id) { UL.d = d; fill('pgul', ulDetail(d)); box.scrollIntoView && window.scrollTo(0, 0); } }, function (e) { if (alive('ulist')) fill('pgul', '<p class="op-row"><button type="button" class="op-btn" data-o="pg-ul-back">← 回列表</button></p>' + UI().state(e, 'data-o="pg-ul-open" data-k="' + esc(id) + '"', '這個人的資料讀不到')); });
+  }
+  function ulGift(btn) {
+    var id = UL.id, note = (document.getElementById('ulgn') || {}).value || '', b = { user: id, note: note.trim() };
+    if (UL.gift === 'coins') { b.coins = Number((document.getElementById('ulgc') || {}).value) || 0; if (!(b.coins > 0)) { X.toast('虹幣數量要大於 0'); return; } }
+    else { b.tier = document.getElementById('ulgt').value; b.days = Number(document.getElementById('ulgd').value) || 7; }
+    if (!window.confirm(UL.gift === 'coins' ? '送 ' + b.coins + ' 枚虹幣給這個人？送出就沒辦法收回。' : '送 ' + b.days + ' 天會員給這個人？送出就沒辦法收回。')) return;
+    btn.disabled = true;
+    X.api('/admin/grant', b).then(function () { X.toast('送出了'); ulOpen(id); }, function (e) { btn.disabled = false; X.oops(e); });
+  }
+  R.ulist = function () {
+    UL.id = '';
+    box.innerHTML = head('ulist') + '<div id="pgulf">' + ulForm() + '</div><div id="pgul"></div>';
+    document.getElementById('ulf').addEventListener('submit', function (e) { e.preventDefault(); UL.q = document.getElementById('ulq').value.trim(); UL.page = 1; ulLoad(); });
+    ulLoad();
+  };
   R.channels = function () {
     var pay = X.D.ping && X.D.ping.pay;
     var P = [['alipay', '支付寶官方'], ['wechat', '微信支付官方'], ['stripe', '信用卡（Stripe）'], ['tipAlipay', '支付寶收款碼'], ['tipWechat', '微信收款碼']];
@@ -617,6 +692,7 @@
       '<section class="op-card"><h2>後台看得到、看不到什麼</h2><ul class="op-plan-list">' +
       '<li><b>聊天</b><span>登入的使用者，聊天訊息會另外存一份到後端，保留 180 天；只有管理金鑰讀得到。</span></li>' +
       '<li><b>使用者代號</b><span>聊天監控只顯示代號（U- 加 8 碼），不顯示信箱或手機號碼。</span></li>' +
+      '<li><b>使用者列表</b><span>信箱只顯示前兩個字和網域、手機只顯示末四碼；可以用完整信箱搜尋，但畫面不會顯示完整信箱。看得到等級、額度、虹幣、訂單、存檔摘要（不含聊天或角色內容）。</span></li>' +
       '<li><b>金鑰</b><span>畫面上不會出現任何金鑰。</span></li>' +
       '<li><b>App 裡的告知</b><span>「營運人員可能查看對話」的說明現在' + (notice === true ? '<b>打開</b>' : notice === false ? '<b>關著</b>（網站設定 chatMonitorNotice＝false）' : '讀不到') + '。</span></li></ul></section>' +
       '<section class="op-card op-warnbox"><h2>⚠ 正式上線或送商店審核前</h2><ul class="op-plan-list">' +
@@ -644,6 +720,13 @@
     if (a === 'pg-pct') { CO.pct = Number(b.getAttribute('data-k')); Array.prototype.forEach.call(box.querySelectorAll('[data-o="pg-pct"]'), function (x) { x.setAttribute('aria-pressed', String(x === b)); }); fill('pgcoin', coinCalc(PL.v && PL.v.rate ? Number(PL.v.rate) : 500)); return true; }
     if (a === 'pg-csv') { csv(); return true; }
     if (a === 'pg-llm-test') { llmTest(); return true; }
+    if (a === 'pg-ul-tier') { UL.tier = b.getAttribute('data-k'); UL.page = 1; Array.prototype.forEach.call(box.querySelectorAll('[data-o="pg-ul-tier"]'), function (x) { x.setAttribute('aria-pressed', String(x === b)); }); ulLoad(); return true; }
+    if (a === 'pg-ul-page') { UL.page = Math.max(1, UL.page + Number(b.getAttribute('data-k'))); ulLoad(); return true; }
+    if (a === 'pg-ul-open') { ulOpen(b.getAttribute('data-k')); return true; }
+    if (a === 'pg-ul-back') { UL.id = ''; var f = document.getElementById('pgulf'); if (f) f.hidden = false; if (UL.last) fill('pgul', ulList(UL.last)); else ulLoad(); return true; }
+    if (a === 'pg-ul-gk') { UL.gift = b.getAttribute('data-k'); if (UL.d) fill('pgul', ulDetail(UL.d)); return true; }
+    if (a === 'pg-ul-gift') { ulGift(b); return true; }
+    if (a === 'pg-ul-copy') { var id = b.getAttribute('data-k'); (navigator.clipboard ? navigator.clipboard.writeText(id) : Promise.reject()).then(function () { X.toast('複製好了'); }, function () { window.prompt('複製下面這段', id); }); return true; }
     if (a === 'pg-llm-save') { llmSave(false); return true; }
     if (a === 'pg-llm-reset') { llmSave(true); return true; }
     if (a === 'pg-llm-pick') { var ib = document.getElementById('llmb'); if (ib) { ib.value = b.getAttribute('data-k'); ib.focus(); ib.scrollIntoView({ block: 'center' }); } return true; }

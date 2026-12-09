@@ -84,6 +84,8 @@
 //   GET  /llm/admin/llm               官方模型：目前用的模型（與來源）、上游網址、這台機器的成功率／平均回應時間、暫時跳過的模型、失敗紀錄（warmth_config 的 llm_log）
 //   GET  /llm/admin/llm/charges       最近的扣點（結算後）、虹幣扣款與退回、額外對話包退回
 //   POST /llm/admin/llm/test          { models? } 對上游送一句測試（一般、進階、備援模型＋另外填的），也讀上游的模型清單
+//   GET  /llm/admin/users             ?q=信箱／代號／關鍵字&tier=&page= 使用者列表（信箱、手機遮掉一部分）
+//   GET  /llm/admin/user              ?id= 一個人的會員、額度、虹幣、扣點、訂單、存檔摘要、官方模型失敗紀錄
 //   POST /llm/admin/llm/config        { basic?, adv?, fallback?, force? } 改模型（null＝回到 Secrets）；存之前先測試，404／401／403 不存
 //   POST /llm/hit   訪問人數（yw-visit.js 送來，不用登入；只收隨機訪客代號、頁名、平台、來源網域、語言）
 //   POST /llm/admin/reject｜feedback/reply｜tip
@@ -118,7 +120,7 @@
 
 import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily, CHECKIN_COINS, dailyCoinsOf } from "./quota.ts";
 
-const VERSION = 7;
+const VERSION = 8;
 
 // ---------- 等級與額度 ----------
 // 每天的額度（次），台北時間 0 點重置；基礎聊天另外有每月上限（每天 × 30，見 quota.ts）。
@@ -439,7 +441,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       await db("warmth_config", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ key: "llm_log", value: v, updated_at: new Date().toISOString() }) });
     } catch (e) { console.error("[llm] 失敗紀錄沒存進去：", String((e as Error).message || e).slice(0, 120)); }
   }
-  function upNote(ok: boolean, model: string, status: number, ms: number, code = "", said = "", adv = false, fb = false) {
+  function upNote(ok: boolean, model: string, status: number, ms: number, code = "", said = "", adv = false, fb = false, u = "") {
     const m = UPS.byModel[model] ||= { ok: 0, fail: 0, ms: 0, lastStatus: 0, lastAt: 0 };
     m.lastStatus = status; m.lastAt = Date.now();
     if (ok) {
@@ -448,7 +450,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       return;
     }
     UPS.fail++; UPS.lastFail = Date.now(); UPS.lastCode = code; m.fail++;
-    const row = { t: Date.now(), model, status, code, ms, adv, said: redact(said).slice(0, 200) };
+    const row = { t: Date.now(), model, status, code, ms, adv, u, said: redact(said).slice(0, 200) };   // u：使用者代號前 8 碼（營運後台的使用者詳情用）
     UPS.recent.push(row); if (UPS.recent.length > 30) UPS.recent.shift();
     logQ.push(row);
     console.error("[llm] upstream", status || "-", code, model, row.said);
@@ -459,7 +461,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     }
   }
   // 送一次給上游：主要模型 → （進階時）一般模型 → 備援模型；只有「模型不存在」才換下一個
-  async function callUp(up: any, adv: boolean, conf: LlmConf, signal: AbortSignal | null): Promise<{ ok: true; res: Response; model: string; fallback: boolean; tried: any[] } | { ok: false; code: string; status: number; text: string; model: string; tried: any[] }> {
+  async function callUp(up: any, adv: boolean, conf: LlmConf, signal: AbortSignal | null, u = ""): Promise<{ ok: true; res: Response; model: string; fallback: boolean; tried: any[] } | { ok: false; code: string; status: number; text: string; model: string; tried: any[] }> {
     const url = llmBase() + "/chat/completions", prim = adv ? conf.adv : conf.basic;
     let cands = [...new Set([prim, ...(adv ? [conf.basic] : []), ...conf.fallback].filter(Boolean))];
     const now = Date.now(), fresh = cands.filter((m) => !((badModel.get(m) || 0) > now));
@@ -480,16 +482,16 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
         clearTimeout(tm); if (signal) signal.removeEventListener("abort", onAbort);
         const code = timed ? "upstream_timeout" : "upstream_network";
         const why = redact(String((e as any)?.name || "") + ": " + String((e as any)?.message || e));
-        upNote(false, model, 0, Date.now() - t0, code, why, adv);
+        upNote(false, model, 0, Date.now() - t0, code, why, adv, false, u);
         tried.push({ model, status: 0, code });
         return { ok: false, code, status: timed ? 504 : 0, text: why, model, tried };
       }
       clearTimeout(tm);   // 拿到回應就不再計時（串流可以慢慢寫）；使用者關掉連線時仍然會停掉上游
-      if (res.ok) { upNote(true, model, res.status, Date.now() - t0, "", "", adv, model !== prim); return { ok: true, res, model, fallback: model !== prim, tried }; }
+      if (res.ok) { upNote(true, model, res.status, Date.now() - t0, "", "", adv, model !== prim, u); return { ok: true, res, model, fallback: model !== prim, tried }; }
       if (signal) signal.removeEventListener("abort", onAbort);
       const text = await res.text().catch(() => "");
       const code = upCode(res.status);
-      upNote(false, model, res.status, Date.now() - t0, code, text, adv);
+      upNote(false, model, res.status, Date.now() - t0, code, text, adv, false, u);
       tried.push({ model, status: res.status, code });
       last = { code, status: res.status, text, model };
       if (modelMissing(res.status, text)) { badModel.set(model, Date.now() + 600_000); continue; }
@@ -912,7 +914,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (up.max_tokens === undefined && up.max_completion_tokens === undefined) up.max_tokens = maxTok;
     }
     delete up.user; delete up.warmth;
-    const U = await callUp(up, adv, LC, req.signal);
+    const U = await callUp(up, adv, LC, req.signal, who.uid.slice(0, 8));
     if (!U.ok) {
       // 沒有回覆：一律退回這句預扣的額度／虹幣；設定類錯誤（401／403／404）叫 App 不要自動重試
       await refundAll();
@@ -1861,12 +1863,115 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     }
     return null;
   }
+
+  // ---------- 營運後台：使用者列表與詳情（GET /admin/users、GET /admin/user） ----------
+  // 帳號資料讀 Supabase Auth 的管理介面（service role），會員、虹幣、額度讀資料庫；不用新的資料表或遷移。
+  // 信箱、手機只回遮掉一部分的樣子；完整信箱只拿來搜尋（輸入完整信箱才找得到那一個人）。不回密碼、權杖或任何金鑰。
+  const maskMail = (e: string) => { const m = String(e || "").match(/^([^@]*)@(.*)$/); if (!m) return ""; const n = m[1]; return (n.length <= 2 ? n.slice(0, 1) + "*" : n.slice(0, 2) + "*".repeat(Math.min(6, n.length - 2))) + "@" + m[2]; };
+  const maskPhone = (p: string) => { const d = String(p || "").replace(/\D/g, ""); return d ? (d.length > 4 ? "*".repeat(Math.min(7, d.length - 4)) + d.slice(-4) : "****") : ""; };
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  async function authAdmin(path: string): Promise<{ status: number; j: any; total: number | null }> {
+    const r = await fx(sbUrl() + "/auth/v1/admin/" + path, { headers: { apikey: service(), Authorization: "Bearer " + service() }, signal: AbortSignal.timeout(15_000) });
+    const t = await r.text(); let j: any = null; try { j = t ? JSON.parse(t) : null; } catch { /* 不是 JSON */ }
+    const tc = r.headers.get("x-total-count");
+    return { status: r.status, j, total: tc != null && tc !== "" ? Number(tc) : null };
+  }
+  function userBase(a: any) {
+    const prov = Array.isArray(a?.app_metadata?.providers) ? a.app_metadata.providers : a?.app_metadata?.provider ? [a.app_metadata.provider] : [];
+    const md = a?.user_metadata || {};
+    return { id: String(a.id), email: maskMail(a.email), phone: maskPhone(a.phone), name: String(md.name || md.full_name || md.nickname || "").slice(0, 40), providers: prov.map(String), created: a.created_at || null, lastSignIn: a.last_sign_in_at || null, confirmed: !!(a.email_confirmed_at || a.phone_confirmed_at || a.confirmed_at), banned: a.banned_until && Date.parse(a.banned_until) > Date.now() ? a.banned_until : null };
+  }
+  const inList = (ids: string[]) => "in.(" + ids.join(",") + ")";
+  function tierOfRow(m: any, now = Date.now()) {
+    let tier = m && m.tier && PLAN[m.tier] ? m.tier : "free";
+    const until = m && m.tier_until ? Date.parse(m.tier_until) : 0;
+    if (tier !== "free" && until && until < now) tier = "free";
+    const pass = m && m.pass_tier && PLAN[m.pass_tier] && m.pass_until && Date.parse(m.pass_until) > now ? m.pass_tier : null;
+    return { tier, until: tier === "free" ? null : (m.tier_until || null), expired: !!(m && m.tier && m.tier !== "free" && until && until < now), pass, passUntil: pass ? m.pass_until : null };
+  }
+  async function enrich(base: any[]) {
+    const ids = base.map((x) => x.id).filter((x) => UUID_RE.test(x));
+    if (!ids.length) return base;
+    const day = "d:" + today().key;
+    const [mem, wal, use] = await Promise.all([
+      db("warmth_members?user_id=" + inList(ids) + "&select=*").catch(() => null),
+      db("warmth_wallets?user_id=" + inList(ids) + "&select=user_id,coins,bonus").catch(() => null),
+      db("warmth_usage?user_id=" + inList(ids) + "&bucket=eq." + encodeURIComponent(day) + "&select=user_id,cat,used").catch(() => null),
+    ]);
+    return base.map((x) => {
+      const m = (mem || []).find((r: any) => r.user_id === x.id), w = (wal || []).find((r: any) => r.user_id === x.id), t = tierOfRow(m);
+      const u: Record<string, number> = {}; for (const r of use || []) if (r.user_id === x.id) u[r.cat] = r.used;
+      return { ...x, ...t, tierName: PLAN[t.tier].name, coins: w ? Number(w.coins) : wal ? 0 : null, today: use ? u : null, chatLimit: PLAN[t.pass || t.tier].limits.chat };
+    });
+  }
+  async function usersAdmin(req: Request, path: string) {
+    const u = new URL(req.url);
+    if (path === "/admin/users") {
+      const q = (u.searchParams.get("q") || "").trim().slice(0, 80), tier = u.searchParams.get("tier") || "", page = Math.max(1, intOf(u.searchParams.get("page")) || 1), per = Math.min(100, Math.max(10, intOf(u.searchParams.get("per")) || 30));
+      let base: any[] = [], total: number | null = null, mode = "list";
+      if (q && UUID_RE.test(q)) {
+        mode = "id"; const a = await authAdmin("users/" + q); if (a.status === 200 && a.j && a.j.id) base = [userBase(a.j)]; total = base.length;
+      } else if (q && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(q)) {
+        mode = "email"; const id = await rpc("warmth_user_by_email", { p_email: q }).catch(() => null);
+        if (id) { const a = await authAdmin("users/" + String(id)); if (a.status === 200 && a.j && a.j.id) base = [userBase(a.j)]; }
+        total = base.length;
+      } else if (tier && PLAN[tier] && tier !== "free") {
+        mode = "tier";
+        const rows = await db("warmth_members?or=(tier.eq." + tier + ",pass_tier.eq." + tier + ")&select=user_id,tier,tier_until,pass_tier,pass_until&order=tier_until.desc.nullslast&limit=" + per + "&offset=" + (page - 1) * per).catch(() => []);
+        const live = (rows || []).filter((m: any) => { const t = tierOfRow(m); return t.tier === tier || t.pass === tier; });
+        const got = await Promise.all(live.map((m: any) => authAdmin("users/" + m.user_id).catch(() => null)));
+        base = got.filter((a) => a && a.status === 200 && a.j && a.j.id).map((a) => userBase(a!.j));
+      } else {
+        const a = await authAdmin("users?page=" + page + "&per_page=" + per + (q ? "&filter=" + encodeURIComponent(q) : ""));
+        if (a.status !== 200) return json(req, 502, { error: "讀不到帳號清單（Supabase Auth 回 " + a.status + "）" });
+        base = (Array.isArray(a.j?.users) ? a.j.users : []).map(userBase); total = a.total;
+      }
+      return json(req, 200, { list: await enrich(base), total, page, per, mode });
+    }
+    if (path === "/admin/user") {
+      const id = String(u.searchParams.get("id") || "");
+      if (!UUID_RE.test(id)) return json(req, 400, { error: "使用者代號格式不對" });
+      const a = await authAdmin("users/" + id);
+      if (a.status === 404 || !(a.j && a.j.id)) return json(req, 404, { error: "找不到這個帳號（可能已經刪除）" });
+      const [one] = await enrich([userBase(a.j)]), P = await planOf(id), day = "d:" + today().key, mon = day.slice(0, 9);
+      const safe = (p: Promise<any>) => p.catch(() => null);
+      const [wal, useToday, useMonth, qp, coinTx, qpTx, charges, orders, ents, saves, caps, logRows] = await Promise.all([
+        safe(db("warmth_wallets?user_id=eq." + id + "&select=*")),
+        safe(db("warmth_usage?user_id=eq." + id + "&bucket=eq." + encodeURIComponent(P.bucket) + "&select=cat,used")),
+        safe(db("warmth_usage?user_id=eq." + id + "&cat=eq.chat&bucket=like." + encodeURIComponent(mon + "*") + "&select=bucket,used")),
+        safe(db("warmth_qpacks?user_id=eq." + id + "&select=balance")),
+        safe(db("warmth_coin_tx?user_id=eq." + id + "&select=amount,balance,kind,ref,note,created_at&order=created_at.desc&limit=40")),
+        safe(db("warmth_qpack_tx?user_id=eq." + id + "&select=amount,balance,kind,note,created_at&order=created_at.desc&limit=20")),
+        safe(db("warmth_charges?user_id=eq." + id + "&select=id,cat,cost,bucket,at&order=at.desc&limit=20")),
+        safe(db("warmth_orders?user_id=eq." + id + "&select=code,kind,sku,title,amount_cny,status,method,created_at,paid_at&order=created_at.desc&limit=30")),
+        safe(db("warmth_entitlements?user_id=eq." + id + "&select=sku,source,created_at&order=created_at.desc&limit=100")),
+        safe(db("warmth_saves?account_id=eq." + id + "&select=scope,rev,summary,updated_at&order=updated_at.desc&limit=10")),
+        safe(db("warmth_caps?user_id=eq." + id + "&select=caps,pending,pending_at")),
+        safe(db("warmth_config?key=eq.llm_log&select=value")),
+      ]);
+      const w = wal && wal[0] || null, u8 = id.slice(0, 8);
+      const usedToday: Record<string, number> = {}; for (const r of useToday || []) usedToday[r.cat] = r.used;
+      const fails = [...((logRows && logRows[0] && logRows[0].value && logRows[0].value.list) || []), ...UPS.recent].filter((x: any) => x && x.u === u8)
+        .filter((x: any, i: number, arr: any[]) => arr.findIndex((y) => y.t === x.t && y.model === x.model) === i).sort((x: any, y: any) => y.t - x.t).slice(0, 20);
+      return json(req, 200, {
+        user: one,
+        plan: { id: P.plan.id, name: P.plan.name, via: P.via, bucket: P.bucket, reset: P.reset, tierUntil: P.tierUntil, passUntil: P.passUntil, base: P.base.id, limits: P.plan.limits, monthChat: P.bucket.startsWith("d:") ? P.plan.limits.chat * MONTH_DAYS : null },
+        usage: { today: useToday ? usedToday : null, month: useMonth ? useMonth.reduce((n: number, r: any) => n + Number(r.used || 0), 0) : null },
+        wallet: w ? { coins: Number(w.coins), bonus: Math.min(Number(w.coins), Number(w.bonus || 0)), paid: Number(w.coins) - Math.min(Number(w.coins), Number(w.bonus || 0)), daily: Number(w.daily || 0), dailyDay: w.daily_day || null } : wal ? { coins: 0, bonus: 0, paid: 0, daily: 0, dailyDay: null } : null,
+        qpack: qp ? (qp[0] ? Number(qp[0].balance) : 0) : null,
+        coinTx, qpackTx: qpTx, charges: charges ? charges.map((c: any) => ({ cat: c.cat, cost: c.cost, at: c.at, bucket: c.bucket })) : null,
+        orders, entitlements: ents, saves, caps: caps && caps[0] || null, fails,
+      });
+    }
+    return null;
+  }
   async function adminRoute(req: Request, path: string) {
     const u = new URL(req.url);
     if (path === "/admin/llm" || path.startsWith("/admin/llm/")) {
       const r0 = await llmAdmin(req, path, req.method === "POST" ? await req.json().catch(() => ({})) : {});
       if (r0) return r0;
     }
+    if (req.method === "GET" && (path === "/admin/users" || path === "/admin/user")) { const r1 = await usersAdmin(req, path); if (r1) return r1; }
     if (req.method === "GET") {
       if (path === "/admin/chats") return await opsDb(req, () => rpc("warmth_admin_chat_list", { p_filter: u.searchParams.get("filter") || "", p_q: (u.searchParams.get("q") || "").slice(0, 40), p_limit: intOf(u.searchParams.get("limit")) || 60, p_who: opsName(req) }).then((list) => ({ list })));
       if (path === "/admin/chats/counts") return await opsDb(req, () => rpc("warmth_admin_chat_counts", {}));
