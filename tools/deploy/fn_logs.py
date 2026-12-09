@@ -79,22 +79,22 @@ def main():
     say("### 函式記錄：%s（最近 24 小時）" % fn)
     say("- 目前的版本：%s，狀態 %s，更新於 %s" % (info.get("version"), info.get("status"), ts(info.get("updated_at") or 0) if isinstance(info.get("updated_at"), (int, float)) else clean(info.get("updated_at"), 30)))
 
-    # 試幾種查法（只印筆數、欄位名稱或錯誤，不印資料）：記錄 API 換過底層，語法不一定一樣
-    probes = [
-        "select timestamp, event_message from function_edge_logs limit 2",
-        "select timestamp, event_message from function_logs limit 2",
-        "select timestamp, metadata from function_edge_logs limit 1",
-        "select timestamp, metadata from function_logs limit 1",
-        "select timestamp, metadata.function_id as f from function_logs limit 1",
-        "select timestamp, metadata.response.status_code as s from function_edge_logs limit 1",
-        "select timestamp, event_message from function_edge_logs where event_message like '%%/llm%%' limit 2",
-    ]
-    for q in probes:
+    # 直接打函式（不用登入、不帶任何金鑰）：看是不是連開機就回 546（資源不足），還是只有登入後的聊天才會
+    import time
+    base = "https://%s.supabase.co/functions/v1/%s" % (ref, fn)
+    tests = [("GET", "/", None)] * 4 + [("GET", "/plans", None)] * 2 + [("GET", "/v1/models", None)] * 2 + [("POST", "/v1/chat/completions", b'{"model":"warmth-basic","messages":[{"role":"user","content":"hi"}]}')] * 4
+    for m, pth, body in tests:
+        t0 = time.time()
+        rq = urllib.request.Request(base + pth, data=body, method=m, headers={"Content-Type": "application/json", "Origin": "https://watermelon0307.github.io"})
         try:
-            r = query(ref, token, q, start, end)
-            say("- 可以：`%s` → %d 筆，欄位 %s，型別 %s" % (q, len(r), sorted(r[0].keys()) if r else [], {k: type(v).__name__ for k, v in (r[0].items() if r else [])}))
-        except RuntimeError as e:
-            say("- 不行：`%s` → %s" % (q, e))
+            with urllib.request.urlopen(rq, timeout=60) as r:
+                code, txt = r.status, r.read(400).decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            code, txt = e.code, e.read(400).decode("utf-8", "replace")
+        except Exception as e:
+            code, txt = 0, type(e).__name__
+        say("- 打 `%s %s` → HTTP %s，%d 毫秒：%s" % (m, pth, code, (time.time() - t0) * 1000, clean(txt, 160)))
+        time.sleep(1)
     try:
         rows = query(ref, token, (
             "select timestamp, response.status_code as status, m.execution_time_ms as ms, request.method as method "
