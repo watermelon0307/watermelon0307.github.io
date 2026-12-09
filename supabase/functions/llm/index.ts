@@ -438,7 +438,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   // 這個模型在上游不存在（換下一個備援模型）：404，或 400／422／503 而且原話說模型找不到、沒有可用渠道
   const MISSING_RE = /model[^"]{0,40}(not.?found|does not exist|not exist|unknown|invalid|not supported|unsupported)|no (available )?channel|無可用渠道|无可用渠道|模型不存在|model_not_found/i;
   const modelMissing = (status: number, t: string) => status === 404 || ((status === 400 || status === 422 || status === 503) && MISSING_RE.test(t));
-  const redact = (t: string) => String(t || "").replace(get("WARMTH_LLM_KEY") || "\u0000", "***").replace(/(sk|pk|rk)[-_][A-Za-z0-9_-]{8,}/g, "$1-…").replace(/\b(Bearer)\s+[A-Za-z0-9._~+/=-]{12,}/gi, "$1 …").replace(/\s+/g, " ").slice(0, 300);
+  const redact = (t: string) => String(t || "").replace(get("WARMTH_LLM_KEY") || "\u0000", "***").replace(get("WARMTH_LLM_KEY2") || "\u0000", "***").replace(/(sk|pk|rk)[-_][A-Za-z0-9_-]{8,}/g, "$1-…").replace(/\b(Bearer)\s+[A-Za-z0-9._~+/=-]{12,}/gi, "$1 …").replace(/\s+/g, " ").slice(0, 300);
   const badModel = new Map<string, number>();                         // 上游說不存在的模型：到期之前先跳過
   // 健康狀態：這台後端機器自己記的（Edge Function 可能同時有好幾台，數字是這一台的）；失敗紀錄另外存進 warmth_config 的 llm_log（所有機器共用）
   const UPS = { since: Date.now(), ok: 0, fail: 0, ms: 0, lastOk: 0, lastFail: 0, lastCode: "", fallbackOk: 0, byModel: {} as Record<string, { ok: number; fail: number; ms: number; lastStatus: number; lastAt: number }>, recent: [] as any[] };
@@ -477,19 +477,33 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   // 等第一個位元組：還有下一次可以試的時候先只等這麼久（預設 30 秒；12/9 上游偶爾整整 90 秒沒回應，使用者乾等到失敗）
   const UP_FIRST = () => Math.min(UP_TIMEOUT(), Math.max(8_000, Number(get("WARMTH_UP_FIRST_MS")) || 30_000));
   // 這次沒回應／上游暫時出錯：可以換下一個（或同一個模型再試一次）
+  function backupCand(): { model: string; url: string; key: string; tag: string } | null {
+    const key = get("WARMTH_LLM_KEY2").trim();
+    if (!key) return null;
+    const model = (get("WARMTH_MODEL_BACKUP") || "gpt-6.1-sol").trim();
+    const b = get("WARMTH_LLM_BASE2").replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
+    let base = llmBase();
+    try { if (b && /^https?:$/.test(new URL(b).protocol)) base = b; } catch { /* 用主要的網址 */ }
+    return modelOk(model) ? { model, url: base + "/chat/completions", key, tag: "2:" + model } : null;
+  }
   const TRANSIENT = new Set([500, 502, 503, 504, 520, 522, 524]);
   // 送一次給上游：主要模型 → （進階時）一般模型 → 備援模型；「模型不存在」換下一個；上游太久沒回、連不上、暫時出錯也換下一個（只有一個模型時同一個再試一次）
   async function callUp(up: any, adv: boolean, conf: LlmConf, signal: AbortSignal | null, u = ""): Promise<{ ok: true; res: Response; model: string; fallback: boolean; tried: any[] } | { ok: false; code: string; status: number; text: string; model: string; tried: any[] }> {
-    const url = llmBase() + "/chat/completions", prim = adv ? conf.adv : conf.basic;
-    let cands = [...new Set([prim, ...(adv ? [conf.basic] : []), ...conf.fallback].filter(Boolean))];
-    const now = Date.now(), fresh = cands.filter((m) => !((badModel.get(m) || 0) > now));
+    const prim = adv ? conf.adv : conf.basic, key1 = get("WARMTH_LLM_KEY");
+    type Cand = { model: string; url: string; key: string; tag: string };
+    const one = (model: string): Cand => ({ model, url: llmBase() + "/chat/completions", key: key1, tag: model });
+    let cands: Cand[] = [...new Set([prim, ...(adv ? [conf.basic] : []), ...conf.fallback].filter(Boolean))].map(one);
+    const now = Date.now(), fresh = cands.filter((c) => !((badModel.get(c.tag) || 0) > now));
     if (fresh.length) cands = fresh;
     cands = cands.slice(0, 3);
-    if (cands.length === 1) cands.push(cands[0]);   // 只有一個模型：卡住時同一個再試一次
+    // 第二把金鑰（例如另一個分組的 GPT）：主要的模型都卡住／出錯時最後試它（WARMTH_LLM_KEY2＋WARMTH_MODEL_BACKUP，網址預設同一個中轉站）
+    const bk = backupCand();
+    if (bk && !((badModel.get(bk.tag) || 0) > now)) { cands = cands.slice(0, 2); cands.push(bk); }
+    else if (cands.length === 1) cands.push(cands[0]);   // 只有一個模型：卡住時同一個再試一次
     const tried: any[] = [];
     let last = { code: "upstream_request", status: 0, text: "", model: prim }, trans = false;   // trans：前一次是上游暫時出錯（之後的模型不存在就不蓋掉這個原因）
     for (let ci = 0; ci < cands.length; ci++) {
-      const model = cands[ci], more = ci < cands.length - 1;
+      const cand = cands[ci], model = cand.model, url = cand.url, more = ci < cands.length - 1;
       const ac = new AbortController(), onAbort = () => ac.abort();
       if (signal) { if (signal.aborted) ac.abort(); else signal.addEventListener("abort", onAbort, { once: true }); }
       let timed = false;
@@ -497,7 +511,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const t0 = Date.now();
       let res: Response;
       try {
-        res = await fx(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + get("WARMTH_LLM_KEY") }, body: JSON.stringify({ ...up, model }), signal: ac.signal });
+        res = await fx(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + cand.key }, body: JSON.stringify({ ...up, model }), signal: ac.signal });
       } catch (e) {
         clearTimeout(tm); if (signal) signal.removeEventListener("abort", onAbort);
         const code = timed ? "upstream_timeout" : "upstream_network";
@@ -517,7 +531,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       tried.push({ model, status: res.status, code });
       const missing = modelMissing(res.status, text);
       if (!(missing && trans)) last = { code, status: res.status, text, model };
-      if (missing) { badModel.set(model, Date.now() + 600_000); if (cands[ci + 1] === model) break; continue; }
+      if (missing) { badModel.set(cand.tag, Date.now() + 600_000); if (cands[ci + 1] === cand) break; continue; }
       if (more && TRANSIENT.has(res.status) && !(signal && signal.aborted)) { trans = true; continue; }
       break;
     }
@@ -1938,7 +1952,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (path === "/admin/llm" && req.method === "GET") {
       const conf = await llmConf(), rows = await db("warmth_config?key=eq.llm_log&select=value,updated_at").catch(() => null), log = rows && rows[0] ? rows[0].value : null;
       const now = Date.now(), bad = [...badModel.entries()].filter((x) => x[1] > now).map((x) => ({ model: x[0], until: x[1] }));
-      return json(req, 200, { conf, base: llmBase(), baseSrc: get("WARMTH_LLM_BASE") ? "secret" : "default", key: llmReady(), timeoutMs: UP_TIMEOUT(), stats: { ...UPS, avgMs: UPS.ok ? Math.round(UPS.ms / UPS.ok) : null, rate: UPS.ok + UPS.fail ? Math.round(UPS.ok * 1000 / (UPS.ok + UPS.fail)) / 10 : null }, bad, log, v: VERSION });
+      const bk = backupCand(); return json(req, 200, { conf, backup: bk ? { model: bk.model, base: bk.url.replace(/\/chat\/completions$/, "") } : null, base: llmBase(), baseSrc: get("WARMTH_LLM_BASE") ? "secret" : "default", key: llmReady(), timeoutMs: UP_TIMEOUT(), stats: { ...UPS, avgMs: UPS.ok ? Math.round(UPS.ms / UPS.ok) : null, rate: UPS.ok + UPS.fail ? Math.round(UPS.ok * 1000 / (UPS.ok + UPS.fail)) / 10 : null }, bad, log, v: VERSION });
     }
     if (path === "/admin/llm/charges" && req.method === "GET") {
       const lim = Math.min(100, Math.max(5, intOf(new URL(req.url).searchParams.get("limit")) || 40)), uid = (x: any) => String(x || "").slice(0, 8);
