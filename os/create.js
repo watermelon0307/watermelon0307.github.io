@@ -1164,8 +1164,8 @@
     }).then(function (x) {
       // 角色卡帶了玩家原本的介面設定（救回遺失資料用）：問過再套用，只收介面類的鍵；聊天室外觀裡舊角色的那一格換成新角色
       var P = d.prefs && typeof d.prefs === 'object' ? d.prefs : null;
-      var OK_PREF = /^warmth\.(wallpaper|chat\.wallimg\.all|chat\.look|wxtheme|roomstyle|scene|home\.layout|home\.widgets|home\.duo|home\.duo\.cfg|widgets|icons|ncm\.theme|dream\.skin|kb|wx\.star|wx\.tone)$/;
-      if (P && P.keys && typeof window.confirm === 'function' && window.confirm('這張角色卡也帶了原本的介面設定（聊天介面、主題、主畫面排版）。要一起還原嗎？\n會換掉這台現在的這些設定。')) {
+      var OK_PREF = /^warmth\.(profile|player|closet2|wallpaper|chat\.wallimg\.all|chat\.look|wxtheme|roomstyle|scene|home\.layout|home\.widgets|home\.duo|home\.duo\.cfg|widgets|icons|ncm\.theme|dream\.skin|kb|wx\.star|wx\.tone)$/;
+      if (P && P.keys && typeof window.confirm === 'function' && window.confirm('這張角色卡也帶了原本的設定（自己的頭像和名字、桌布、聊天介面、主題、主畫面排版）。要一起還原嗎？\n會換掉這台現在的這些設定。')) {
         var nsc = 'c' + String(x.ch.id).replace(/[^\w]/g, '').slice(-12), osc = String(P.scope || '');
         Object.keys(P.keys).forEach(function (k) {
           var v = P.keys[k]; if (!OK_PREF.test(k) || typeof v !== 'string') return;
