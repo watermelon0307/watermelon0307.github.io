@@ -79,21 +79,22 @@ def main():
     say("### 函式記錄：%s（最近 24 小時）" % fn)
     say("- 目前的版本：%s，狀態 %s，更新於 %s" % (info.get("version"), info.get("status"), ts(info.get("updated_at") or 0) if isinstance(info.get("updated_at"), (int, float)) else clean(info.get("updated_at"), 30)))
 
-    # 欄位名稱（只印名稱與型別，不印資料）：記錄 API 換過底層（BigQuery → ClickHouse），欄位不一定一樣
-    def keys(v, pre=""):
-        if isinstance(v, dict):
-            for k, x in v.items():
-                yield from keys(x, pre + "." + k if pre else k)
-        elif isinstance(v, list) and v and isinstance(v[0], dict):
-            yield from keys(v[0], pre + "[]")
-        else:
-            yield pre + ":" + type(v).__name__
-    for tb in ("function_edge_logs", "function_logs"):
+    # 試幾種查法（只印筆數、欄位名稱或錯誤，不印資料）：記錄 API 換過底層，語法不一定一樣
+    probes = [
+        "select timestamp, event_message from function_edge_logs limit 2",
+        "select timestamp, event_message from function_logs limit 2",
+        "select timestamp, metadata from function_edge_logs limit 1",
+        "select timestamp, metadata from function_logs limit 1",
+        "select timestamp, metadata.function_id as f from function_logs limit 1",
+        "select timestamp, metadata.response.status_code as s from function_edge_logs limit 1",
+        "select timestamp, event_message from function_edge_logs where event_message like '%%/llm%%' limit 2",
+    ]
+    for q in probes:
         try:
-            one = query(ref, token, "select * from %s limit 1" % tb, start, end)
-            say("- %s 欄位：%s" % (tb, " ".join(sorted(set(keys(one[0])))) if one else "（沒有資料）"))
+            r = query(ref, token, q, start, end)
+            say("- 可以：`%s` → %d 筆，欄位 %s，型別 %s" % (q, len(r), sorted(r[0].keys()) if r else [], {k: type(v).__name__ for k, v in (r[0].items() if r else [])}))
         except RuntimeError as e:
-            say("- %s 欄位讀不到：%s" % (tb, e))
+            say("- 不行：`%s` → %s" % (q, e))
     try:
         rows = query(ref, token, (
             "select timestamp, response.status_code as status, m.execution_time_ms as ms, request.method as method "
