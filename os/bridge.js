@@ -288,6 +288,14 @@
   // 看不見的時候（蓋住／收到背景）不用檢查：計時器停掉，露出來再開（gateTick）
   var fitTick = function () { if (root && root.isConnected && !root.classList.contains('wos-fit')) root.classList.add('wos-fit'); else if (root && !root.isConnected) { root = null; findRoot(); } };
   var fitIv = setInterval(fitTick, 400);
+  // 根元素是 overflow:hidden 的固定畫布，本來不會捲；但 focus()／scrollIntoView（鍵盤彈出、點到靠邊的按鈕）
+  // 會把它偷偷捲走，整個畫面就歪到一邊、拉不回來。捲到了就馬上歸零（畫布自己會捲的頁面不動）
+  document.addEventListener('scroll', function (ev) {
+    var t = ev.target;
+    if (!root || t !== root || (!t.scrollTop && !t.scrollLeft)) return;
+    var ov = getComputedStyle(t); if (!/hidden|clip/.test(ov.overflowX + ov.overflowY)) return;
+    t.scrollTop = 0; t.scrollLeft = 0;
+  }, true);
   gateTick = function () {
     if (gated()) { if (fitIv) { clearInterval(fitIv); fitIv = 0; } }
     else if (!fitIv) { fitTick(); fitIv = setInterval(fitTick, 400); }

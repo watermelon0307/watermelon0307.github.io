@@ -1,0 +1,565 @@
+/* WARMTH OS 聊天：基本操作補完（os/chat-ops.js，接在 chat-menu.js 後面載入）
+   - 引用：點泡泡、往左拖泡泡（從氣泡上開始拖才算；空白處左滑仍是心情面板、右滑仍是記憶館）、長按「引用」；
+     「選取引用」只引用其中一段（點句子選範圍，或直接用手指選字）；多選後一次引用好幾則（最多 5 則）。
+   - 引用框：顯示是誰說的；點一下跳回原文並短暫高亮（原文太舊沒載入就往前載；撤回／刪除的顯示「原訊息已撤回／已刪除」）。
+   - 多選：引用、逐則轉發、合併轉發、收藏、聊天截圖、刪除。
+   - 訊息詳情：時間、發送者、類型、字數、模型、虹幣（照扣款紀錄推算）、版本、記憶狀態。
+   - 記憶標記（記住這句、取消記住）、不納入記憶、繼續生成。
+   - 聊天截圖：選幾則生成長圖，可換配色、顯示時間、顯示名字；下載或分享。
+   所有基本操作都免費，不分會員等級。後端路由在 index.app.js：GET /api/messages/:id、POST /flag、/remember、/turns/:id/continue。
+   教學系統（yw-tutorial.js）從這裡收到事件：window 'yw-tut' { ev: 'quoted_message_sent' … }。 */
+(function () {
+  'use strict';
+  var W = window.WOS;
+  if (!W || !W.adapt) return;
+
+  W.adapt('Main', function (inst) {
+    if (!inst || inst.__xo) return;
+    var n0 = 0;
+    (function wait() {
+      if (inst.__xo) return;
+      if (inst.__xmApi && W.root()) { setup(); return; }
+      if (n0++ < 60) setTimeout(wait, 100);
+    })();
+
+    function setup() {
+      inst.__xo = true;
+      var X = inst.__xmApi, root = W.root(), esc = X.esc, flash = X.flash, api = W.api;
+      var REDUCE = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+      function tut(ev, d) {
+        try { window.dispatchEvent(new CustomEvent('yw-tut', { detail: Object.assign({ ev: ev }, d || {}) })); } catch (e) { /* 略過 */ }
+        try { if (window.top !== window && window.top.YWTutorial) window.top.YWTutorial.emit(ev, d); } catch (e) { /* 跨來源就算了 */ }
+      }
+      function scale() { try { return inst.scale ? inst.scale() || 1 : 1; } catch (e) { return 1; } }
+      function cssId(s) { return String(s).replace(/["\\]/g, '\\$&'); }
+      function nameOf(sender, ch) { return sender === 'user' || sender === 'me' ? '你' : (ch && ch.name) || 'TA'; }
+      function full(ts) { var d = new Date(ts || Date.now()); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0'); }
+      function hm(ts) { var d = new Date(ts || Date.now()); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+      function labelOf(m) {
+        var t = X.textOf(m);
+        if (m.pic) return '［照片］' + (t ? ' ' + t : '');
+        if (m.voice) return '［語音］' + (t || '');
+        if (m.type === 'stk') return '［表情］' + (m.stkName || '');
+        if (m.type === 'rp') return '［紅包］' + (m.note || '');
+        if (m.type === 'tf') return '［轉帳 ' + (m.amt || 0) + ' 元］';
+        if (m.card) return '［卡片］' + (m.card.content || '');
+        return t;
+      }
+      function focusDraft() { setTimeout(function () { var el = document.getElementById('draft'); if (el) try { el.focus(); } catch (e) { /* 略過 */ } }, 60); }
+
+      // ================= 畫面資料：引用框（誰說的、選取的一段、多重、撤回） =================
+      var prev = inst.renderVals;
+      inst.renderVals = function () {
+        var v = prev.apply(this, arguments);
+        try {
+          var s = inst.state, list = X.thread(s.who), ch = X.chOf(s.who);
+          if (v && Array.isArray(v.msgs)) v.msgs.forEach(function (vm, i) {
+            var m = list[i];
+            if (!vm || !m) return;
+            if (m.q) {
+              var q = m.q;
+              vm.hasQuote = true;
+              vm.xqId = q.id || '';
+              vm.xqWho = q.gone ? '' : q.n > 1 ? q.n + ' 則訊息' : nameOf(q.sender === 'npc' ? 'char' : q.sender || (m.from === 'me' ? 'char' : 'user'), ch);
+              vm.quote = q.gone ? (q.gone === 'recalled' ? '原訊息已撤回' : '原訊息已刪除') : String(q.part ? '「' + q.part + '」' : q.text || m.quote || '［訊息］');
+              vm.xqCls = [q.gone ? 'xq-gone' : '', q.part ? 'xq-part' : '', q.n > 1 ? 'xq-multi' : '', q.by === 'ai' ? 'xq-ai' : ''].join(' ').replace(/\s+/g, ' ').trim();
+              vm.xqAria = '引用' + (vm.xqWho ? vm.xqWho + '：' : '') + vm.quote + (q.gone ? '' : '（點一下跳到原訊息）');
+            }
+            if (typeof vm.pick === 'function' && !vm.__xoPick) {
+              var o = vm.pick;
+              vm.pick = function () {
+                if (multiOn()) { toggle(String(m.id)); return; }
+                o();
+                var r = inst.state.replyTo;
+                if (r) inst.setState({ replyTo: Object.assign({}, r, { sender: m.from === 'me' ? 'user' : 'npc', full: r.text, part: '', sids: null }) });
+              };
+              vm.__xoPick = true;
+            }
+          });
+        } catch (e) { console.warn('[chat-ops]', e); }
+        if (multi) requestAnimationFrame(paintSel);
+        return v;
+      };
+
+      // ================= 原文定位：點引用框跳回原訊息 =================
+      root.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('.xq');
+        if (!b || !root.contains(b) || multiOn()) return;
+        e.stopPropagation(); e.preventDefault();
+        var sid = b.getAttribute('data-xq'), m = X.msgById(inst.state.who, b.getAttribute('data-xqk'));
+        if (m && m.q && m.q.gone) { flash(m.q.gone === 'recalled' ? '原訊息已撤回' : '原訊息已刪除'); return; }
+        if (m && m.q && m.q.n > 1) { multiPeek(m); return; }
+        if (sid) jump(sid);
+      }, true);
+      function findSid(key, sid) { var l = X.thread(key); for (var i = 0; i < l.length; i++) if (String(l[i].sid) === String(sid)) return l[i]; return null; }
+      function scrollToEl(el) {
+        var list = document.getElementById('msglist'); if (!list) { el.scrollIntoView({ block: 'center' }); return; }
+        var k = scale(), r = el.getBoundingClientRect(), lr = list.getBoundingClientRect();
+        var to = list.scrollTop + ((r.top - lr.top) - (lr.height / 2 - r.height / 2)) / k;
+        list.scrollTop = Math.max(0, to);
+      }
+      function hilite(el) {
+        el.classList.remove('xo-flash'); void el.offsetWidth; el.classList.add('xo-flash');
+        setTimeout(function () { el.classList.remove('xo-flash'); }, 1900);
+      }
+      function jump(sid, o) {
+        o = o || {};
+        var key = o.who || inst.state.who, hit = findSid(key, sid);
+        var go = function (m, tries) {
+          setTimeout(function () {
+            var el = root.querySelector('[data-xmid="' + cssId(m.id) + '"]');
+            if (!el) { if ((tries || 0) < 4) { go(m, (tries || 0) + 1); return; } if (m.from === 'sys' && m.recalled) flash('原訊息已撤回'); else peek(sid); return; }
+            var row = el.closest('.cr-row') || el;
+            scrollToEl(row); hilite(row);
+            tut('jumped_to_quote');
+          }, tries ? 160 : 90);
+        };
+        if (hit) { if (hit.from === 'sys' && hit.recalled) { flash('原訊息已撤回'); return; } go(hit); return; }
+        if (!inst.__loadUntil) { peek(sid); return; }
+        flash('往前找原訊息…');
+        inst.__loadUntil(key, sid, 40).then(function (ok) { var m = findSid(key, sid); if (ok && m) go(m); else peek(sid); }, function () { peek(sid); });
+      }
+      // 聊天室裡找不到（很久以前、或在別的版本裡）：直接讀那一則給你看
+      function peek(sid) {
+        api('/api/messages/' + encodeURIComponent(sid)).then(function (r) {
+          if (!r || r.gone) { flash(r && r.gone === 'recalled' ? '原訊息已撤回' : '原訊息已刪除'); return; }
+          var ch = X.chOf(inst.state.who);
+          X.openSheet('<div class="xm-peek"><b>' + esc(nameOf(r.sender, ch)) + ' · ' + esc(full(r.createdAt)) + '</b><p class="xo-long">' + esc(r.text || r.content || '') + '</p></div>' +
+            '<p class="xm-note">這則不在目前的聊天畫面裡（可能是另一個回覆版本，或比較久以前）。</p>' +
+            '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button><button type="button" class="xm-btn" data-xm="cp">複製</button><button type="button" class="xm-btn p" data-xm="q">引用</button></div>', '原訊息', function (k) {
+              if (k === 'cp') { X.closeSheet(); X.copyText(r.text || r.content || ''); }
+              if (k === 'q') { X.closeSheet(); inst.setState({ replyTo: { text: String(r.text || '').slice(0, 120), who: nameOf(r.sender, ch) === '你' ? '自己' : nameOf(r.sender, ch), sid: r.id, sender: r.sender === 'user' ? 'user' : 'npc', full: r.text } }); focusDraft(); }
+            });
+        }, function (e) { flash('找不到原訊息：' + (e && e.message || '')); });
+      }
+      function multiPeek(m) {
+        var ch = X.chOf(inst.state.who), all = (m.q && m.q.all) || [];
+        X.openSheet('<div class="xm-peek"><b>一次引用了 ' + all.length + ' 則</b><p>點一則跳回原文</p></div><div class="xm-results">' + all.map(function (q) {
+          return '<button type="button" class="xm-hit" data-xm="j" data-id="' + esc(q.id) + '"' + (q.gone ? ' disabled' : '') + '><span><b>' + esc(nameOf(q.sender, ch)) + '</b><em>' + (q.at ? esc(full(q.at)) : '') + '</em></span><p>' + esc(q.gone ? (q.gone === 'recalled' ? '原訊息已撤回' : '原訊息已刪除') : q.part || q.text) + '</p></button>';
+        }).join('') + '</div>', '引用的訊息', function (k, b) { if (k === 'j') { X.closeSheet(); jump(b.getAttribute('data-id')); } });
+      }
+
+      // ================= 往左拖泡泡＝引用 =================
+      var sq = null, sqIcon = null;
+      function icon() {
+        if (sqIcon) return sqIcon;
+        sqIcon = document.createElement('div'); sqIcon.className = 'xo-swq'; sqIcon.setAttribute('aria-hidden', 'true');
+        sqIcon.innerHTML = X.ico(X.IC.quote);
+        root.appendChild(sqIcon); return sqIcon;
+      }
+      root.addEventListener('pointerdown', function (e) {
+        if (multiOn() || inst.state.view !== 'chat' || (e.button && e.button !== 0) || e.isPrimary === false) return;
+        var t = e.target.closest && e.target.closest('[data-xmid]');
+        if (!t || !root.contains(t) || t.closest('.xm-sheet') || t.closest('.xp-ov') || t.closest('.xo-bar') || t.classList.contains('xp-meta')) return;
+        sq = { x0: e.clientX, y0: e.clientY, id: e.pointerId, el: t, row: t.closest('.cr-row') || t, on: false, dx: 0 };
+      }, true);
+      root.addEventListener('pointermove', function (e) {
+        if (!sq || e.pointerId !== sq.id) return;
+        var k = scale(), dx = (e.clientX - sq.x0) / k, dy = (e.clientY - sq.y0) / k;
+        if (!sq.on) {
+          if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { sq = null; return; }
+          if (dx < -9 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+            sq.on = true; X.suppress(700);
+            try { var sel = window.getSelection(); if (sel) sel.removeAllRanges(); } catch (er) { /* 略過 */ }
+            var r = sq.row.getBoundingClientRect(), rr = root.getBoundingClientRect(), ic = icon();
+            ic.style.top = ((r.top - rr.top) / k + r.height / k / 2 - 17) + 'px';
+            ic.classList.add('on');
+          } else return;
+        }
+        inst.sg = null;   // 讓聊天室自己的「左滑看心情」這一次不動
+        var d = Math.max(-88, Math.min(0, dx)); sq.dx = d;
+        sq.row.style.transition = 'none'; sq.row.style.transform = 'translateX(' + d + 'px)';
+        var ic2 = icon(); ic2.style.setProperty('--k', String(Math.min(1, -d / 58)));
+        var ready = d <= -58;
+        if (ready && !sq.buzz) { sq.buzz = true; try { if (navigator.vibrate) navigator.vibrate(8); } catch (er) { /* 略過 */ } }
+        if (!ready) sq.buzz = false;
+        ic2.classList.toggle('ready', ready);
+      }, true);
+      function sqEnd(e) {
+        if (!sq || e.pointerId !== sq.id) return;
+        var s = sq; sq = null;
+        if (!s.on) return;
+        X.suppress(450);
+        s.row.style.transition = REDUCE ? 'none' : 'transform .26s cubic-bezier(.2,.9,.2,1)'; s.row.style.transform = '';
+        setTimeout(function () { s.row.style.transition = ''; }, 300);
+        if (sqIcon) sqIcon.classList.remove('on', 'ready');
+        if (e.type === 'pointerup' && s.dx <= -58) quoteLocal(s.el.getAttribute('data-xmid'));
+      }
+      root.addEventListener('pointerup', sqEnd, true);
+      root.addEventListener('pointercancel', sqEnd, true);
+      function quoteLocal(id, part) {
+        var who = inst.state.who, m = X.msgById(who, id), ch = X.chOf(who);
+        if (!m) return;
+        if (!m.sid || !/^m_/.test(String(m.sid))) { flash('這則還在送出中，等一下再引用'); return; }
+        var txt = labelOf(m), zh = m.from === 'npc' && m.sub ? String(m.sub) : '';
+        inst.setState({ replyTo: { text: part ? '「' + part + '」' : (zh || txt || '［訊息］'), who: m.from === 'me' ? '自己' : (ch && ch.name) || 'TA', sid: m.sid, sender: m.from === 'me' ? 'user' : 'npc', full: zh || txt, part: part || '' } });
+        focusDraft();
+      }
+
+      // ================= 選取引用（局部引用） =================
+      function sentences(t) {
+        var out = [], re = /[^。！？!?…，、；,;\n]+[。！？!?…，、；,;]*[」』）)]*\s*|\n+/g, mm;
+        while ((mm = re.exec(t))) { if (mm[0].trim()) out.push({ s: mm.index, e: mm.index + mm[0].length, t: mm[0] }); if (mm[0] === '') re.lastIndex++; }
+        return out.length ? out : [{ s: 0, e: t.length, t: t }];
+      }
+      function part(c) {
+        var t = String(c.txt || ''), ss = sentences(t), a = null, b = null;
+        var el = X.openSheet('<div class="xm-peek"><b>選取要引用的部分</b><p>點句子選範圍（點頭尾可以縮短），或在下面直接用手指選字。</p></div>' +
+          '<div class="xo-sens">' + ss.map(function (x, i) { return '<button type="button" class="xo-sen" data-xm="sen" data-i="' + i + '" aria-pressed="false">' + esc(x.t.trim()) + '</button>'; }).join('') + '</div>' +
+          '<details class="xo-free"><summary>手動選字</summary><div class="xo-freet" tabindex="0">' + esc(t) + '</div></details>' +
+          '<div class="xo-prev" aria-live="polite"><span>還沒選，會引用整則</span></div>' +
+          '<div class="xm-row"><button type="button" class="xm-btn" data-xm="cp">複製這段</button><button type="button" class="xm-btn" data-xm="mem">記住這段</button><button type="button" class="xm-btn p" data-xm="q">引用這段</button></div>', '選取引用', function (k, btn) {
+            if (k === 'sen') {
+              var i = +btn.getAttribute('data-i');
+              if (a == null) { a = b = i; }
+              else if (i < a) a = i; else if (i > b) b = i;
+              else if (i === a && i === b) { a = b = null; }
+              else if (i === a) a++; else if (i === b) b--;
+              else { a = b = i; }
+              try { var sl = window.getSelection(); if (sl) sl.removeAllRanges(); } catch (er) { /* 略過 */ }
+              paint(); return;
+            }
+            var p = cur();
+            if (k === 'cp') { X.closeSheet(); X.copyText(p || t); return; }
+            if (k === 'q') { X.closeSheet(); quoteLocal(String(c.m.id), p && p !== t.trim() ? p : ''); return; }
+            if (k === 'mem') { remember(c, p && p !== t.trim() ? p : ''); }
+          });
+        function manual() {
+          try {
+            var sl = window.getSelection(), box = el.querySelector('.xo-freet');
+            if (!sl || sl.isCollapsed || !box || !box.contains(sl.anchorNode) || !box.contains(sl.focusNode)) return '';
+            var x = String(sl.toString()).replace(/\s+/g, ' ').trim();
+            return x && t.replace(/\s+/g, ' ').indexOf(x) >= 0 ? x : '';
+          } catch (e) { return ''; }
+        }
+        function cur() { var m = manual(); if (m) return m; if (a == null) return ''; return t.slice(ss[a].s, ss[b].e).replace(/\s+/g, ' ').trim(); }
+        function paint() {
+          if (!el || !el.isConnected) return;
+          el.querySelectorAll('.xo-sen').forEach(function (x) { var i = +x.getAttribute('data-i'); x.setAttribute('aria-pressed', String(a != null && i >= a && i <= b)); });
+          var p = cur(); el.querySelector('.xo-prev').innerHTML = p ? '<b>引用：</b>「' + esc(p.slice(0, 140)) + (p.length > 140 ? '…' : '') + '」' : '<span>還沒選，會引用整則</span>';
+        }
+        var onSel = function () { if (!el.isConnected) { document.removeEventListener('selectionchange', onSel); return; } if (manual()) { a = b = null; } paint(); };
+        document.addEventListener('selectionchange', onSel);
+      }
+
+      // ================= 多選 =================
+      var multi = null, bar = null, mo = null;
+      function multiOn() { if (multi && (inst.state.view !== 'chat' || inst.state.who !== multi.who)) endMulti(); return !!multi; }
+      function startMulti(c) {
+        X.closeSheet();
+        multi = { who: c.who, sel: [] };
+        root.classList.add('xo-multi');
+        if (c.m) toggle(String(c.m.id));
+        showBar(c.shot);
+        var list = document.getElementById('msglist');
+        if (list && window.MutationObserver) { mo = new MutationObserver(function () { requestAnimationFrame(paintSel); }); mo.observe(list, { childList: true, subtree: true }); }
+        tut('multi_select');
+      }
+      function endMulti() {
+        multi = null; root.classList.remove('xo-multi');
+        root.querySelectorAll('.xo-sel').forEach(function (x) { x.classList.remove('xo-sel'); });
+        if (mo) { mo.disconnect(); mo = null; }
+        if (bar) { bar.remove(); bar = null; }
+      }
+      function toggle(id) {
+        if (!multi) return;
+        var i = multi.sel.indexOf(id);
+        if (i >= 0) multi.sel.splice(i, 1); else multi.sel.push(id);
+        paintSel(); paintBar();
+      }
+      function paintSel() {
+        if (!multi) return;
+        root.querySelectorAll('.xo-sel').forEach(function (x) { if (multi.sel.indexOf(x.getAttribute('data-xmid')) < 0) x.classList.remove('xo-sel'); });
+        multi.sel.forEach(function (id) { root.querySelectorAll('[data-xmid="' + cssId(id) + '"]').forEach(function (x) { if (!x.classList.contains('xp-meta')) x.classList.add('xo-sel'); }); });
+      }
+      function picked() {
+        if (!multi) return [];
+        var l = X.thread(multi.who);
+        return l.filter(function (m) { return multi.sel.indexOf(String(m.id)) >= 0; });
+      }
+      var BAR = [['q', '引用', 'quote'], ['fwd', '逐則轉發', 'fwd'], ['merge', '合併轉發', 'merge'], ['fav', '收藏', 'fav'], ['shot', '截圖', 'shot'], ['del', '刪除', 'del']];
+      function showBar(shotFirst) {
+        bar = document.createElement('div'); bar.className = 'xo-bar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', '多選操作');
+        var IC = Object.assign({ merge: 'M5 5h10v4H5zM5 11h10v4H5zM17 9l3 3-3 3M13 12h7M5 17h10v2H5z' }, X.IC);
+        bar.innerHTML = '<div class="xo-bhd"><b>已選 <i>0</i> 則</b><span>' + (shotFirst ? '勾選要放進截圖的訊息' : '點訊息勾選或取消') + '</span><button type="button" data-xo="x" aria-label="結束多選">完成</button></div>' +
+          '<div class="xo-bacts">' + BAR.map(function (b) { return '<button type="button" data-xo="' + b[0] + '" class="' + (b[0] === 'del' ? 'bad' : '') + (shotFirst && b[0] === 'shot' ? ' hl' : '') + '">' + X.ico(IC[b[2]]) + '<span>' + b[1] + '</span></button>'; }).join('') + '</div>';
+        root.appendChild(bar);
+        bar.addEventListener('click', function (e) { var b = e.target.closest('[data-xo]'); if (b && !b.disabled) barAct(b.getAttribute('data-xo')); });
+        paintBar();
+      }
+      function paintBar() {
+        if (!bar) return;
+        var ms = picked(), n = ms.length, withSid = ms.filter(function (m) { return m.sid && /^m_/.test(String(m.sid)); }).length;
+        bar.querySelector('.xo-bhd i').textContent = n;
+        bar.querySelectorAll('[data-xo]').forEach(function (b) {
+          var k = b.getAttribute('data-xo');
+          if (k === 'x') return;
+          b.disabled = !n || (k === 'q' && (withSid < 1 || withSid > 5)) || (k === 'del' && !withSid);
+        });
+        var qb = bar.querySelector('[data-xo="q"] span'); if (qb) qb.textContent = withSid > 5 ? '最多 5 則' : '引用';
+      }
+      function barAct(k) {
+        var who = multi && multi.who, ch = X.chOf(who), ms = picked(), nm = (ch && ch.name) || 'TA';
+        if (k === 'x') { endMulti(); return; }
+        if (!ms.length) return;
+        var lines = ms.map(function (m) { return (m.from === 'me' ? '我' : nm) + '：' + (m.sub ? labelOf(m) + '（' + m.sub + '）' : labelOf(m)); });
+        if (k === 'q') {
+          var qs = ms.filter(function (m) { return m.sid && /^m_/.test(String(m.sid)); }).slice(0, 5);
+          endMulti();
+          if (qs.length === 1) { quoteLocal(String(qs[0].id)); return; }
+          inst.setState({ replyTo: { who: qs.length + ' 則訊息', text: qs.map(function (m) { return (m.from === 'me' ? '你' : nm) + '：' + labelOf(m); }).join(' ／ ').slice(0, 160), sid: qs[0].sid, sids: qs.map(function (m) { return m.sid; }), sender: '', full: '' } });
+          focusDraft(); return;
+        }
+        if (k === 'fav') {
+          var F = window.WarmthFavorites, ok = 0;
+          ms.forEach(function (m) { var t = labelOf(m); if (F && t && F.add({ text: m.sub ? t + '\n（' + m.sub + '）' : t, from: m.from === 'me' ? 'me' : 'char', charId: ch && ch.id, charName: nm, at: m.ts })) ok++; if (m.sid && m.from !== 'me') api('/api/messages/' + encodeURIComponent(m.sid) + '/keep', { body: {} }).catch(function () {}); });
+          endMulti(); flash(F ? '收藏了 ' + ok + ' 則' + (ok < ms.length ? '（' + (ms.length - ok) + ' 則之前就收藏過）' : '') : '收藏夾還沒載入，再試一次');
+          if (ok) tut('message_favorited');
+          return;
+        }
+        if (k === 'fwd' || k === 'merge') {
+          pickTarget(k === 'merge' ? '合併轉發 ' + ms.length + ' 則' : '逐則轉發 ' + ms.length + ' 則', function (cid) {
+            var send = function (text) { return api('/api/conversations/' + encodeURIComponent(cid) + '/messages', { body: { text: text } }); };
+            var job = k === 'merge'
+              ? send(('［聊天記錄・和' + nm + '］\n' + lines.join('\n')).slice(0, 3800))
+              : lines.reduce(function (p, l) { return p.then(function () { return send('［轉發自和' + nm + '的聊天］' + l); }); }, Promise.resolve());
+            job.then(function () { flash(k === 'merge' ? '已合併轉發' : '已轉發 ' + ms.length + ' 則'); }, function (e) { flash('轉發失敗：' + e.message); });
+            endMulti();
+          });
+          return;
+        }
+        if (k === 'shot') { var sel = ms.slice(); endMulti(); shot(sel, who); return; }
+        if (k === 'del') {
+          var ids = ms.filter(function (m) { return m.sid && /^m_/.test(String(m.sid)); }).map(function (m) { return m.sid; });
+          X.confirmSheet('刪除 ' + ids.length + ' 則訊息？', '只從你的聊天畫面刪掉，刪了就找不回來；TA 之後也不會再看到這幾則。', '刪除', true, function () {
+            endMulti();
+            ids.reduce(function (p, id) { return p.then(function () { return api('/api/messages/' + encodeURIComponent(id), { method: 'DELETE' }); }); }, Promise.resolve())
+              .then(function () { flash('已刪除 ' + ids.length + ' 則'); }, function (e) { flash('有幾則沒刪掉：' + e.message); });
+          });
+        }
+      }
+      // 多選中點訊息＝勾選（不引用、不播放）
+      root.addEventListener('click', function (e) {
+        if (!multiOn()) return;
+        var t = e.target.closest && e.target.closest('[data-xmid]');
+        if (t && root.contains(t) && !t.closest('.xm-sheet') && !t.closest('.xo-bar')) { e.stopPropagation(); e.preventDefault(); toggle(t.getAttribute('data-xmid')); }
+      }, true);
+      function pickTarget(title, then) {
+        api('/api/conversations').then(function (convs) {
+          var L = inst.__live, list = (Array.isArray(convs) ? convs : []).filter(function (c) { return c.type === 'direct' || c.type === 'group'; });
+          var nm = function (c) { if (c.type === 'group') return c.title || '群組'; var k = null; if (L && L.convOf) Object.keys(L.convOf).forEach(function (x) { if (L.convOf[x] && L.convOf[x].id === c.id) k = x; }); var cc = k ? X.chOf(k) : null; return (cc && cc.name) || c.title || '聊天'; };
+          X.openSheet('<div class="xm-peek"><b>' + esc(title) + '</b><p>轉發給誰？</p></div><div class="xm-results">' + (list.length ? list.map(function (c) { return '<button type="button" class="xm-hit" data-xm="to" data-id="' + esc(c.id) + '"><span><b>' + esc(nm(c)) + '</b><em>' + (c.type === 'group' ? '群組' : '私聊') + '</em></span></button>'; }).join('') : '<p class="xm-wait">沒有其他聊天可以轉發</p>') + '</div>', '轉發', function (k, b) {
+            if (k !== 'to') return; X.closeSheet(); then(b.getAttribute('data-id'));
+          });
+        }, function (e) { flash('讀不到聊天列表：' + e.message); });
+      }
+
+      // ================= 訊息詳情 =================
+      function rcOf(who, m) {
+        var l = X.thread(who), i = l.indexOf(m), start = 0, end = Date.now() + 1;
+        for (var j = i; j >= 0; j--) if (l[j].from === 'me') { start = l[j].ts; break; }
+        for (var k = i + 1; k < l.length; k++) if (l[k].from === 'me') { end = l[k].ts; break; }
+        var log = []; try { log = JSON.parse(localStorage.getItem('warmth.rc.log') || '[]') || []; } catch (e) { log = []; }
+        var sum = 0; log.forEach(function (x) { if (x && x[0] >= start && x[0] <= end + 60000) sum += +x[1] || 0; });
+        return sum;
+      }
+      function kindName(m) { return m.pic ? '照片' : m.voice ? '語音' : m.type === 'stk' ? '表情' : m.type === 'rp' ? '紅包' : m.type === 'tf' ? '轉帳' : m.card ? '卡片' : '文字'; }
+      function info(c) {
+        var m = c.m, mine = m.from === 'me', nm = nameOf(mine ? 'user' : 'char', c.ch), txt = X.textOf(m);
+        var rows = [['發送者', nm], ['時間', full(m.ts)], ['類型', kindName(m)], ['字數', Array.from(String(txt).replace(/\s+/g, '')).length + ' 字']];
+        if (!mine) {
+          rows.push(['模型', m.gen ? (m.gen.p === 'mock' ? '示範回覆（還沒接 AI）' : (m.gen.m || '服務預設模型') + (m.gen.p ? '・' + m.gen.p : '')) : '沒有紀錄（這項紀錄上線前的訊息）']);
+          var rc = rcOf(c.who, m);
+          rows.push(['虹幣', rc > 0 ? '這一輪約 ' + rc + ' 虹幣（照扣款紀錄推算，按實際字數結算）' : '沒有虹幣扣款紀錄（每日額度內、或用自己的金鑰時不扣虹幣）']);
+        } else rows.push(['虹幣', '自己傳的訊息不扣虹幣']);
+        if (m.edited) rows.push(['編輯', m.orig ? '已編輯・原文：「' + m.orig + '」' : '已編輯']);
+        if (m.q) rows.push(['引用', m.q.gone ? (m.q.gone === 'recalled' ? '原訊息已撤回' : '原訊息已刪除') : (m.q.n > 1 ? m.q.n + ' 則訊息' : nameOf(m.q.sender, c.ch) + '：「' + (m.q.part || m.q.text) + '」') + (m.q.by === 'ai' ? '（TA 主動引用）' : '')]);
+        if (m.reacts) { var rs = Object.keys(m.reacts).map(function (k) { return m.reacts[k]; }).filter(Boolean).join(' '); if (rs) rows.push(['表情回應', rs]); }
+        rows.push(['記憶', m.memId ? '已加進長期記憶' : m.noMem ? '不納入記憶（整理記憶時跳過）' : '一般（照記憶設定整理）']);
+        rows.push(['狀態', m.failed ? '沒送出' : !m.sid ? '傳送中' : mine ? '已送達' : '已收到']);
+        if (m.sid) rows.push(['訊息編號', m.sid]);
+        var el = X.openSheet('<div class="xm-peek"><b>訊息詳情</b><p>' + esc(String(labelOf(m) || '').slice(0, 120)) + '</p></div><dl class="xo-kv">' + rows.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '<div class="xo-ver" hidden><dt>回覆版本</dt><dd></dd></div></dl>' +
+          '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button>' + (m.sid ? '<button type="button" class="xm-btn" data-xm="cid">複製編號</button>' : '') + '</div>', '訊息詳情', function (k) { if (k === 'cid') X.copyText(m.sid); });
+        if (m.sid && !mine) api('/api/messages/' + encodeURIComponent(m.sid)).then(function (r) {
+          if (!r || !r.variants || !el.isConnected) return;
+          var v = el.querySelector('.xo-ver'); v.hidden = false; v.querySelector('dd').textContent = '第 ' + (r.variants.active + 1) + ' / ' + r.variants.count + ' 個版本（長按訊息上方可以左右切換）';
+        }).catch(function () {});
+      }
+
+      // ================= 記憶標記、不納入記憶 =================
+      function remember(c, p) {
+        var m = c.m;
+        if (m.memId) {
+          X.confirmSheet('取消記住？', 'TA 的長期記憶會刪掉這一條（記憶館裡也看不到）。', '取消記住', true, function () {
+            api('/api/memories/' + encodeURIComponent(m.memId), { method: 'DELETE' }).catch(function () {})
+              .then(function () { return api('/api/messages/' + encodeURIComponent(c.sid) + '/flag', { body: { memId: null } }); })
+              .then(function () { flash('已取消記住'); }, function (e) { flash(e.message); });
+          });
+          return;
+        }
+        X.closeSheet();
+        api('/api/messages/' + encodeURIComponent(c.sid) + '/remember', { body: p ? { part: p } : {} }).then(function (r) {
+          flash('已加進' + ((r && r.character) || 'TA') + '的長期記憶，記憶館裡看得到'); tut('memory_marked');
+        }, function (e) { flash('沒記住：' + e.message); });
+      }
+      function nomem(c) {
+        var on = !c.m.noMem;
+        X.closeSheet();
+        api('/api/messages/' + encodeURIComponent(c.sid) + '/flag', { body: { noMem: on } }).then(function () {
+          flash(on ? '這則之後不會整理進記憶' : '這則恢復成一般訊息'); if (on) tut('memory_excluded');
+        }, function (e) { flash(e.message); });
+      }
+
+      // ================= 繼續生成 =================
+      function canCont(who, m) {
+        if (!m || !m.turn || m.from !== 'npc') return false;
+        var l = X.thread(who), i = l.indexOf(m);
+        for (var k = i + 1; k < l.length; k++) if (l[k].from === 'me') return false;
+        return true;
+      }
+      function cont(c) {
+        X.closeSheet(); flash('TA 接著說…');
+        api('/api/turns/' + encodeURIComponent(c.m.turn) + '/continue', { body: {} }).catch(function (e) { flash(e.message); });
+      }
+
+      // ================= 聊天截圖 =================
+      var SHOT = { theme: 'room', time: true, names: true };
+      try { Object.assign(SHOT, JSON.parse(localStorage.getItem('warmth.chat.shot') || '{}')); } catch (e) { /* 略過 */ }
+      function solid(cs) {
+        var bg = cs.backgroundColor;
+        if (bg && !/rgba?\(0, 0, 0, 0\)|transparent/.test(bg)) return bg;
+        var m = /(rgba?\([^)]+\)|#[0-9a-f]{3,8})/i.exec(cs.backgroundImage || '');
+        return m ? m[1] : '';
+      }
+      function palette(theme) {
+        if (theme === 'light') return { bg: '#F3F5F9', their: '#FFFFFF', theirInk: '#1F2533', mine: '#D6E6FF', mineInk: '#132544', sub: '#7A8499', q: 'rgba(31,37,51,.07)' };
+        if (theme === 'dark') return { bg: '#0D1324', their: '#1D2640', theirInk: '#E8EDF6', mine: '#3A5AA8', mineInk: '#FFFFFF', sub: '#8E9BB8', q: 'rgba(255,255,255,.09)' };
+        var p = palette('light');
+        try {
+          var a = root.querySelector('.cr-their .xp-bub'), b = root.querySelector('.cr-mine .xp-bub'), list = document.getElementById('msglist');
+          if (a) { var ca = getComputedStyle(a); p.their = solid(ca) || p.their; p.theirInk = ca.color || p.theirInk; }
+          if (b) { var cb = getComputedStyle(b); p.mine = solid(cb) || p.mine; p.mineInk = cb.color || p.mineInk; }
+          var bgv = getComputedStyle(document.documentElement).getPropertyValue('--cr-bg').trim();
+          p.bg = (list && solid(getComputedStyle(list))) || (/^#|^rgb/.test(bgv) ? bgv : '') || p.bg;
+          var lum = function (c) { var m = /(\d+)\D+(\d+)\D+(\d+)/.exec(c) || [0, 240, 240, 240]; return (+m[1] * 0.3 + +m[2] * 0.59 + +m[3] * 0.11); };
+          if (p.bg.charAt(0) === '#' || lum(p.bg) < 110) { p.sub = '#9AA7C4'; p.q = 'rgba(255,255,255,.12)'; }
+        } catch (e) { /* 用淺色 */ }
+        return p;
+      }
+      function wrap(ctx, text, maxW) {
+        var out = [];
+        String(text).split('\n').forEach(function (para) {
+          var line = '';
+          Array.from(para).forEach(function (ch) { var t = line + ch; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = ch; } else line = t; });
+          out.push(line);
+        });
+        return out;
+      }
+      function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+      function render(ms, who) {
+        var ch = X.chOf(who), nm = (ch && ch.name) || 'TA', P = palette(SHOT.theme), S = 2, Wd = 375 * S, pad = 18 * S, av = 30 * S, maxW = 236 * S;
+        var FONT = '-apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+        var c = document.createElement('canvas'), ctx = c.getContext('2d');
+        ctx.font = 15 * S + 'px ' + FONT;
+        var items = ms.slice(0, 80).map(function (m) {
+          var mine = m.from === 'me', t = labelOf(m) + (m.sub ? '\n' + m.sub : ''), q = m.q ? (m.q.gone ? (m.q.gone === 'recalled' ? '原訊息已撤回' : '原訊息已刪除') : (m.q.n > 1 ? m.q.n + ' 則訊息' : nameOf(m.q.sender, ch) + '：' + (m.q.part || m.q.text))) : '';
+          ctx.font = 15 * S + 'px ' + FONT; var lines = wrap(ctx, t || ' ', maxW - 28 * S);
+          ctx.font = 12 * S + 'px ' + FONT; var ql = q ? wrap(ctx, q, maxW - 40 * S).slice(0, 2) : [];
+          ctx.font = 15 * S + 'px ' + FONT;
+          var tw = 0; lines.forEach(function (l) { tw = Math.max(tw, ctx.measureText(l).width); });
+          ctx.font = 12 * S + 'px ' + FONT; ql.forEach(function (l) { tw = Math.max(tw, ctx.measureText(l).width + 12 * S); });
+          var bw = Math.min(maxW, tw + 28 * S), bh = lines.length * 22 * S + 18 * S + (ql.length ? ql.length * 17 * S + 12 * S : 0);
+          var h = bh + (SHOT.names ? 18 * S : 0) + (SHOT.time ? 16 * S : 0) + 12 * S;
+          return { m: m, mine: mine, lines: lines, ql: ql, bw: bw, bh: bh, h: h };
+        });
+        var head = 64 * S, foot = 40 * S, H = head + foot + items.reduce(function (a, b) { return a + b.h; }, 0);
+        c.width = Wd; c.height = Math.min(H, 30000);
+        ctx = c.getContext('2d'); ctx.textBaseline = 'top';
+        ctx.fillStyle = P.bg; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = P.sub; ctx.textAlign = 'center';
+        ctx.font = '700 ' + 15 * S + 'px ' + FONT; ctx.fillText('和 ' + nm + ' 的聊天', Wd / 2, 18 * S);
+        var d0 = ms[0] && ms[0].ts, d1 = ms[ms.length - 1] && ms[ms.length - 1].ts, ds = function (t) { var d = new Date(t || Date.now()); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(); };
+        ctx.font = 11 * S + 'px ' + FONT; ctx.fillText(ds(d0) + (ds(d0) !== ds(d1) ? ' – ' + ds(d1) : ''), Wd / 2, 40 * S);
+        var y = head;
+        items.forEach(function (it) {
+          var m = it.m, x0 = it.mine ? Wd - pad - av - 8 * S - it.bw : pad + av + 8 * S, yy = y;
+          // 頭像：首字
+          ctx.fillStyle = it.mine ? P.mine : P.their; ctx.beginPath(); ctx.arc(it.mine ? Wd - pad - av / 2 : pad + av / 2, yy + (SHOT.names ? 18 * S : 0) + av / 2, av / 2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = it.mine ? P.mineInk : P.theirInk; ctx.textAlign = 'center'; ctx.font = '700 ' + 13 * S + 'px ' + FONT;
+          ctx.fillText(Array.from(it.mine ? '我' : nm)[0], it.mine ? Wd - pad - av / 2 : pad + av / 2, yy + (SHOT.names ? 18 * S : 0) + av / 2 - 8 * S);
+          if (SHOT.names) { ctx.textAlign = it.mine ? 'right' : 'left'; ctx.fillStyle = P.sub; ctx.font = 11 * S + 'px ' + FONT; ctx.fillText(it.mine ? '我' : nm, it.mine ? x0 + it.bw : x0, yy); yy += 18 * S; }
+          ctx.fillStyle = it.mine ? P.mine : P.their; rr(ctx, x0, yy, it.bw, it.bh, 16 * S); ctx.fill();
+          var ty = yy + 9 * S, ink = it.mine ? P.mineInk : P.theirInk;
+          if (it.ql.length) {
+            ctx.fillStyle = P.q; rr(ctx, x0 + 8 * S, ty, it.bw - 16 * S, it.ql.length * 17 * S + 8 * S, 9 * S); ctx.fill();
+            ctx.fillStyle = ink; ctx.globalAlpha = 0.72; ctx.textAlign = 'left'; ctx.font = 12 * S + 'px ' + FONT;
+            it.ql.forEach(function (l, i) { ctx.fillText(l, x0 + 14 * S, ty + 4 * S + i * 17 * S); });
+            ctx.globalAlpha = 1; ty += it.ql.length * 17 * S + 12 * S;
+          }
+          ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.font = 15 * S + 'px ' + FONT;
+          it.lines.forEach(function (l, i) { ctx.fillText(l, x0 + 14 * S, ty + i * 22 * S); });
+          if (SHOT.time) { ctx.fillStyle = P.sub; ctx.font = 10 * S + 'px ' + FONT; ctx.textAlign = it.mine ? 'right' : 'left'; ctx.fillText(hm(m.ts), it.mine ? x0 + it.bw : x0, yy + it.bh + 3 * S); }
+          y += it.h;
+        });
+        ctx.textAlign = 'center'; ctx.fillStyle = P.sub; ctx.globalAlpha = 0.7; ctx.font = '600 ' + 10 * S + 'px ' + FONT;
+        ctx.fillText('WARMTH · 餘溫', Wd / 2, c.height - 26 * S); ctx.globalAlpha = 1;
+        return c;
+      }
+      function shot(ms, who) {
+        if (!ms.length) return;
+        var el = null, url = '', blob = null;
+        var paint = function () {
+          var c = render(ms, who);
+          url = c.toDataURL('image/png');
+          c.toBlob(function (b) { blob = b; });
+          if (!el || !el.isConnected) return;
+          el.querySelector('.xo-shot img').src = url;
+          el.querySelectorAll('[data-xm="th"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === SHOT.theme)); });
+          el.querySelectorAll('[data-xm="tg"]').forEach(function (b) { b.setAttribute('aria-pressed', String(!!SHOT[b.getAttribute('data-v')])); });
+        };
+        el = X.openSheet('<div class="xm-peek"><b>聊天截圖 · ' + ms.length + ' 則</b><p>可以換配色、顯示時間和名字；手機上長按圖片也能存。</p></div>' +
+          '<div class="xm-chips"><button type="button" class="xm-chip" data-xm="th" data-v="room">跟聊天室</button><button type="button" class="xm-chip" data-xm="th" data-v="light">淺色</button><button type="button" class="xm-chip" data-xm="th" data-v="dark">夜色</button>' +
+          '<button type="button" class="xm-chip" data-xm="tg" data-v="time">時間</button><button type="button" class="xm-chip" data-xm="tg" data-v="names">名字</button></div>' +
+          '<div class="xo-shot"><img alt="聊天截圖預覽"></div>' +
+          '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button><button type="button" class="xm-btn" data-xm="share">分享</button><button type="button" class="xm-btn p" data-xm="dl">存成圖片</button></div>', '聊天截圖', function (k, b) {
+            if (k === 'th') { SHOT.theme = b.getAttribute('data-v'); save(); paint(); }
+            else if (k === 'tg') { var v = b.getAttribute('data-v'); SHOT[v] = !SHOT[v]; save(); paint(); }
+            else if (k === 'dl') { var a = document.createElement('a'); a.href = url; a.download = 'warmth-chat-' + Date.now() + '.png'; document.body.appendChild(a); a.click(); a.remove(); flash('存好了（沒有反應的話，長按圖片儲存）'); tut('chat_screenshot'); }
+            else if (k === 'share') {
+              try {
+                var f = blob && new File([blob], 'warmth-chat.png', { type: 'image/png' });
+                if (f && navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], title: '餘溫聊天截圖' }).catch(function () {}); return; }
+              } catch (e) { /* 改用下載 */ }
+              flash('這個瀏覽器不能直接分享，先存成圖片再傳');
+            }
+          });
+        function save() { try { localStorage.setItem('warmth.chat.shot', JSON.stringify(SHOT)); } catch (e) { /* 略過 */ } }
+        paint();
+      }
+
+      // ================= 給長按選單（chat-menu.js）用 =================
+      inst.__xops = {
+        multiOn: multiOn, toggle: toggle, jump: jump, canCont: canCont,
+        part: part, info: info, cont: cont, nomem: nomem,
+        mem: function (c) { remember(c, ''); },
+        multi: function (c) { startMulti(c); },
+        shot: function (c) { startMulti({ who: c.who, m: c.m, shot: true }); }
+      };
+
+      // ================= 教學事件：送出、引用、編輯、表情 =================
+      var origSend = inst.send;
+      inst.send = function (override, cmd) {
+        var r = inst.state.replyTo, had = typeof override === 'string' ? override : String(inst.state.draft || '').trim();
+        var out = origSend.apply(this, arguments);
+        if (!cmd && had) { tut('message_sent'); if (r) tut('quoted_message_sent', { multi: !!(r.sids && r.sids.length > 1), part: !!r.part }); }
+        return out;
+      };
+      if (typeof inst.stkSend === 'function') { var os = inst.stkSend; inst.stkSend = function () { var o = os.apply(this, arguments); tut('sticker_sent'); return o; }; }
+      W.on && W.on(function (ev) {
+        if (!ev || ev.type !== 'message_update' || !ev.message) return;
+        var mt = ev.message.meta || {};
+        if (ev.message.sender === 'user' && mt.edited && Date.now() - mt.edited < 5000) tut('message_edited');
+      });
+    }
+  });
+})();
