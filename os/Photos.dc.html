@@ -8,7 +8,7 @@
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Photos"></script>
-<script src="adapters.js"></script>
+<script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
 <script src="lib/dc-runtime.js"></script>
 </head>
 <body>
@@ -267,7 +267,8 @@ class Component extends DCLogic {
     const wd = '日一二三四五六';
     const gTitle = (k) => { const dd = Math.round((k - today.getTime()) / D), d = new Date(k); return dd === 0 ? '今天' : (dd === -1 ? '昨天' : (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'); };
     const tileSz = s.cols === 3 ? 60 : 36;
-    const ALB = { fav: '收藏', yan: '和沈硯', bai: '和江逾白', zhou: '和顧聞舟', rain: '雨天', shot: '截圖' };
+    // 「和誰」的相簿跟著角色名單（連上 App 時是 App 裡的角色，os/demo-chars.js）
+    const ALB = Object.assign({ fav: '收藏' }, Object.keys(this.WHO).reduce((o, k) => { o[k] = '和' + this.WHO[k].n; return o; }, {}), { rain: '雨天', shot: '截圖' });
     const v = s.vw;
     const cur = v ? s.photos.find((p) => p.id === v.ids[v.i]) : null;
     const ca = cur ? this.art(cur) : null;
@@ -276,11 +277,11 @@ class Component extends DCLogic {
     const z = s.z || 1;
     const nPick = Object.keys(s.picked).filter((k) => s.picked[k]).length;
     const memDefs = [
-      { k: '101 DAYS', t: '和沈硯的第 101 天', who: 'yan', pal: 0, m: 'umbrella', h: 260 },
+      { k: '101 DAYS', t: '和' + (this.WHO.yan ? this.WHO.yan.n : '') + '的第 101 天', who: 'yan', pal: 0, m: 'umbrella', h: 260 },
       { k: 'SUMMER', t: '冰室的那些下午', who: 'bai', pal: 1, m: 'cone', h: 200 },
       { k: 'NIGHT SHIFT', t: '值班夜裡的天空', who: 'zhou', pal: 5, m: 'moon', h: 200 },
       { k: 'RAINY', t: '雨季', who: 'rain', pal: 7, m: 'letter', h: 180 }
-    ];
+    ].filter((m) => m.who === 'rain' || this.WHO[m.who]);
     const albumKeys = Object.keys(ALB);
     const albPhotos = (k) => s.photos.filter((p) => (k === 'fav' ? p.fav : (k === 'shot' ? p.shot : (k === 'rain' ? p.m === 'umbrella' || p.place.indexOf('雨') >= 0 : p.who === k))));
     const fmt = (at) => { const d = new Date(at); return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 ' + (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); };
@@ -322,7 +323,7 @@ class Component extends DCLogic {
           heart: s.heart > 0 && s.heart === cur.id, ui: open && s.ui && !dragging ? 1 : 0, uiPe: open && s.ui ? 'auto' : 'none',
           show: !!v.show, bars: v.show ? v.ids.map((x, j) => ({ s: j < v.i ? 1 : 0, anim: j === v.i ? 'bar 2.8s linear both' : 'none' })) : [],
           date: v.show ? v.show : ((d0.getMonth() + 1) + ' 月 ' + d0.getDate() + ' 日 星期' + wd[d0.getDay()]), place: cur.place, idx: (v.i + 1) + '/' + v.ids.length,
-          infoH: s.info ? 180 : 0, full: fmt(cur.at), who: cur.who ? this.WHO[cur.who].n : '只有你', file: 'IMG_' + (2000 + cur.id) + '.HEIC · 2.' + (cur.id % 9) + ' MB',
+          infoH: s.info ? 180 : 0, full: fmt(cur.at), who: cur.who && this.WHO[cur.who] ? this.WHO[cur.who].n : '只有你', file: 'IMG_' + (2000 + cur.id) + '.HEIC · 2.' + (cur.id % 9) + ' MB',
           favLabel: cur.fav ? '取消收藏' : '收藏', favOn: cur.fav ? 'true' : 'false', favC: cur.fav ? '#FF9FBA' : '#FFFFFF', favFill: cur.fav ? '#FF9FBA' : 'none', favS: cur.fav ? 1.12 : 1,
           infoOn: s.info ? 'true' : 'false', infoC: s.info ? '#8FC0FF' : '#FFFFFF', aria: '照片 · ' + cur.place
         };

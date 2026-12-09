@@ -11,6 +11,7 @@
  *   訪客        ops/visits.js
  *   收款與訂單  等你核對的付款、全部訂單、收款碼、創作者商城（ops/finance.js 的營業總覽與手續費率）
  *   帳號與會員  帳號數、各等級會員、日卡、虹幣；送會員／虹幣／素材
+ *   兌換碼      ops/ops-codes.js（OpsCodes）：產生一批兌換碼（紅利＝贈送虹幣），看使用紀錄、整批作廢
  *   贈送        ops/ops-gift.js（OpsGift）：送虹幣、會員、日卡給一位／全部／符合條件的使用者，看發放與領取
  *   使用者回報  錯誤回報與建議（看截圖與診斷資訊、回覆）
  *   聊天監控    ops/ops-monitor.js（OpsMonitor）：最近活躍的對話、安全提醒、被檢舉、存取紀錄（每次查看都留紀錄）
@@ -44,6 +45,7 @@
     money: '使用者付的錢：等你核對的付款、所有訂單、你的收款碼。金額都是人民幣。',
     people: '註冊了多少帳號、有多少付費會員；也可以從這裡送會員、虹幣或素材給某個帳號。',
     feedback: '使用者從 App 的「錯誤回報與建議」送來的訊息。回覆之後，對方在「我的回報」看得到。',
+    codes: '產生兌換碼：玩家在錢包「兌換碼」輸入就能領紅利（贈送虹幣）。可以一次產生一批一人一個的隨機碼，或自訂一個好記的活動碼。紅利不能提現、不能換成現金。',
     gift: '送虹幣、會員或日卡給使用者。對方下次打開餘溫會看到禮物卡，按「收下」才入帳，每份只能領一次。都是 App 裡的權益，不能換成現金。',
     chat: '使用者跟角色的聊天。為了安全與客服才看；只顯示使用者代號，不顯示信箱或手機。查看要不要留存取紀錄，在「安全與權限 → 操作日誌」切換。',
     lib: '玩家上傳到角色庫的角色。大部分會自動上架；戀愛向、像未成年、二創的要你看過才上架。',
@@ -63,7 +65,7 @@
   var ST = { pending: '還沒付', review: '等你核對', paid: '已開通', cancelled: '已取消' };
   var FK = { bug: '錯誤', idea: '建議', pay: '付款', other: '其他' };
   var FS = { new: '新的', seen: '已讀', doing: '處理中', done: '已解決', wontfix: '不處理' };
-  var TIERS = [['lite', '晨曦'], ['plus', '微光'], ['premium', '星語'], ['pro', '星環'], ['infinity', '無垠']];
+  var TIERS = [['lite', '晨曦'], ['plus', '微光'], ['twilight', '暮光'], ['premium', '星語'], ['pro', '星環'], ['infinity', '無垠']];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function nf(n) { return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
   var tT = 0;
@@ -88,7 +90,7 @@
           if (!r.ok) {
             var er = j && j.error, msg = (er && (er.message || (typeof er === 'string' ? er : ''))) || '', code = (j && j.code) || (er && er.code) || '';
             var kind = r.status === 403 ? 'auth' : (r.status === 404 && /沒有這個/.test(msg)) || code === 'not_ready' || code === 'no_tables' || /PGRST20[25]|Could not find the function/.test(msg) ? 'missing' : r.status === 404 && !msg ? 'missing' : r.status >= 500 ? 'server' : 'refused';
-            throw fail(kind, msg, r.status);
+            var fe = fail(kind, msg, r.status); fe.body = j; throw fe;
           }
           if (j == null) throw fail('bad', '', r.status);
           return j;
@@ -216,6 +218,7 @@
     else if (t === 'forum') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsForum) window.OpsForum.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('論壇審核這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'scr') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsScr) window.OpsScr.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('劇本審核這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'market') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsMarket) window.OpsMarket.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('市場審核這一頁沒有載入', '重新整理網頁試試。'); }
+    else if (t === 'codes') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsCodes) window.OpsCodes.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('兌換碼這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'gift') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsGift) window.OpsGift.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('贈送這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'chat') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsMonitor) window.OpsMonitor.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('聊天監控這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'notice') notices();
@@ -410,7 +413,11 @@
       '<div id="gmore"></div><label class="op-lab" for="gnote">備註（會記在紀錄裡）</label><input class="op-in" id="gnote" maxlength="100">' +
       '<div class="op-row"><button type="button" class="op-btn pri" data-o="grant">送出</button></div></section>';
     var k = document.getElementById('gkind'); k.addEventListener('change', more); more();
+    GREF = '';
   }
+  // 操作編號：同一次操作重送（按兩下、網路斷掉再按）後端只會送一次；送成功或換了要送的東西才換新的
+  var GREF = '', GREF_FOR = '';
+  function opRef() { try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) { /* 舊瀏覽器 */ } return 'op-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12); }
   function more() {
     var k = document.getElementById('gkind').value, el = document.getElementById('gmore');
     var tierSel = '<label class="op-lab" for="gtier">會員等級</label><select class="op-sel" id="gtier">' + TIERS.map(function (t) { return '<option value="' + t[0] + '">' + t[1] + '</option>'; }).join('') + '</select>';
@@ -425,13 +432,16 @@
     else if (k === 'pass') b.pass = document.getElementById('gtier').value;
     else if (k === 'coins') b.coins = Number(document.getElementById('gcoins').value) || 0;
     else b.item = document.getElementById('gitem').value.trim();
+    var key = JSON.stringify(b);
+    if (!GREF || GREF_FOR !== key) { GREF = opRef(); GREF_FOR = key; }
+    b.ref = GREF;
     btn.disabled = true;
-    api('/admin/grant', b).then(function () { toast('送出了，對方重新打開餘溫就會看到'); btn.disabled = false; pull('stats', '/admin/stats'); }, function (e) { oops(e); btn.disabled = false; });
+    api('/admin/grant', b).then(function (r) { GREF = ''; toast(r && r.dup ? '這次操作之前已經送到了，沒有重複送' : '送出了，對方重新打開餘溫就會看到'); btn.disabled = false; pull('stats', '/admin/stats'); }, function (e) { oops(e); btn.disabled = false; });
   }
 
   // ---------- 試算工具 ----------
   // 會員成本的表跟 supabase/functions/llm/quota.ts 一樣（DAILY、PRICES.month、MONTH_DAYS）；只是試算，不讀資料庫、不改任何設定。
-  var CT = [['free', '初見', 50, 0], ['lite', '晨曦', 100, 20], ['plus', '微光', 250, 48], ['premium', '星語', 500, 98], ['pro', '星環', 1000, 168], ['infinity', '無垠', 2000, 298]];
+  var CT = [['free', '初見', 50, 0], ['lite', '晨曦', 100, 28], ['plus', '微光', 250, 48], ['twilight', '暮光', 350, 68], ['premium', '星語', 500, 98], ['pro', '星環', 1000, 168], ['infinity', '無垠', 2000, 298]];
   var CALC = { cost: 0.005, use: 30, fee: 0, target: 60 };
   function money2(n) { return (n < 0 ? '−¥' : '¥') + Math.abs(n).toFixed(2); }
   function calcRows() {
@@ -444,7 +454,7 @@
         '<td class="' + (fullRate != null && fullRate < tg ? 'bad' : '') + '">' + (fullRate == null ? '不適用' : (fullRate * 100).toFixed(1) + '%' + (fullRate < tg ? ' ⚠' : '')) + '</td><td>' + (cap == null ? '不適用' : '¥' + cap.toFixed(5)) + '</td></tr>';
     }).join('');
   }
-  function capLine() { var inf = CT[5], cap = inf[3] * (1 - CALC.fee / 100) * (1 - CALC.target / 100) / (inf[2] * 30); return '最高等級「無垠」如果每天都用到上限，想留 ' + CALC.target + '% 的賺頭，每次對話的成本要低於 <b>¥' + cap.toFixed(5) + '</b>。'; }
+  function capLine() { var inf = CT[CT.length - 1], cap = inf[3] * (1 - CALC.fee / 100) * (1 - CALC.target / 100) / (inf[2] * 30); return '最高等級「無垠」如果每天都用到上限，想留 ' + CALC.target + '% 的賺頭，每次對話的成本要低於 <b>¥' + cap.toFixed(5) + '</b>。'; }
   function tools(logged) {
     var box = tabBox();
     box.innerHTML = (logged ? '' : '<p class="op-row"><button type="button" class="op-btn" data-o="relogin">← 回登入畫面</button></p>') + head('tools') +
@@ -602,6 +612,7 @@
     else if (window.OpsScr && window.OpsScr.click(a, b)) { /* 劇本審核（ops-scr.js） */ }
     else if (window.OpsMonitor && window.OpsMonitor.click(a, b)) { /* 聊天監控（ops-monitor.js） */ }
     else if (window.OpsGift && window.OpsGift.click(a, b)) { /* 贈送（ops-gift.js） */ }
+    else if (window.OpsCodes && window.OpsCodes.click(a, b)) { /* 兌換碼（ops-codes.js） */ }
     else if (a === 'nadd') {
       var nt = document.getElementById('ntitle').value.trim(); if (!nt) { toast('要有標題'); document.getElementById('ntitle').focus(); return; }
       NT.unshift({ kind: document.getElementById('nkind').value, title: nt, body: document.getElementById('nbody').value, pin: document.getElementById('npin').checked, at: new Date().toISOString() });

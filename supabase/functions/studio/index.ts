@@ -32,6 +32,8 @@
 //   POST   /studio/pc/jobs/:id/done      電腦：結果傳好了（同時刪掉歌檔和參考音）
 //   POST   /studio/pc/jobs/:id/fail      電腦：做不出來（同時刪掉歌檔和參考音）
 
+import { originOk, siteList } from "../_shared/origins.ts";
+
 const VERSION = 1;
 const BUCKET = "studio";
 const MB = 1024 * 1024;
@@ -61,12 +63,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
   const state = { setupAt: 0, setup: "" as string, sweptAt: 0 };
 
   // ---------------------------------------------------------------- 回應、CORS
-  const origins = () => (get("STUDIO_ORIGINS") || get("WARMTH_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s: string) => s.trim().replace(/\/$/, "")).filter(Boolean);
-  function allowed(origin: string) {
-    if (!origin) return false;
-    if (origins().includes(origin)) return true;
-    return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);   // 電腦上的錄音室、自己電腦上測試
-  }
+  const allowed = (o: string) => originOk(o, siteList(get("STUDIO_ORIGINS"), get("WARMTH_ORIGINS")));   // 網站＋App（capacitor://localhost、https://localhost）＋本機測試：_shared/origins.ts
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";
     const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Max-Age": "86400" };

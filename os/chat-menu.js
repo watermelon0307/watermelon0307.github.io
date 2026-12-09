@@ -97,6 +97,8 @@
           var bits = [];
           if (m.reacts) Object.keys(m.reacts).forEach(function (k) { if (m.reacts[k]) bits.push(m.reacts[k]); });
           if (m.edited) bits.push('已編輯');
+          if (m.memId) bits.push('已記住');
+          if (m.noMem) bits.push('不納入記憶');
           if (m.failed && m.from === 'me') bits.push('沒送出 · 長按重送');
           vm.xMetaOn = bits.length > 0;
           vm.xMeta = bits.join(' · ');
@@ -226,36 +228,49 @@
       book: 'M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10', redo: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7', ooc: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 9.5h.01M15 9.5h.01M8.5 15.5c2-1.6 5-1.6 7 0',
       edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', recall: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', back: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5', del: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13',
       send: 'M4 12 20 4l-6 16-3-7z', subs: 'M3.5 5.5h17v13h-17zM7 14.5h5M14 14.5h3M7 11h3M12 11h5', fwd: 'M15 5l5 5-5 5M20 10H9a5 5 0 0 0-5 5v4', pin: 'M9 4h6l-1 5 3 3H7l3-3zM12 12v8', set: 'M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1M15 4.5v4M9 10v4M17 15.5v4', search:'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM20 20l-4.6-4.6',
-      flag: 'M5 21V4M5 4h11l-2 4 2 4H5'
+      flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
+      part: 'M5 6h14M5 12h9M5 18h6M15 15l2 2 4-4', multi: 'M4 6.5l1.8 1.8L9 5M4 12.5l1.8 1.8L9 11M4 18.5l1.8 1.8L9 17M12 7h8M12 13h8M12 19h8', info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5h.01',
+      cont: 'M4 12h11M11 7l5 5-5 5M19 6v12', mem: 'M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z', nomem: 'M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8zM4 4l16 16',
+      shot: 'M4 7h3l2-2.5h6L17 7h3v12H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z'
     };
+    // 新手教學（yw-tutorial.js）：完成某個操作時通知外殼
+    function tutE(ev) { try { var T = window.top && window.top.YWTutorial; if (T) T.emit(ev); } catch (e) { /* 略過 */ } try { window.dispatchEvent(new CustomEvent('yw-tut', { detail: { ev: ev } })); } catch (e) { /* 略過 */ } }
     function act(k, label, icon, cls) { return '<button type="button" class="xm-act ' + (cls || '') + '" data-xm="' + k + '">' + ico(icon) + '<span>' + esc(label) + '</span></button>'; }
 
     function openMenu(id, el) {
       var who = inst.state.who, m = msgById(who, id);
+      if (inst.__xops && inst.__xops.multiOn()) { inst.__xops.toggle(id); return; }   // 多選中：長按也只是勾選
       if (m && m.from === 'sys' && m.err) { errMenu(who, m); return; }
       if (!m || m.from === 'sys') return;
       var sid = m.sid && /^m_/.test(String(m.sid)) ? m.sid : null, mine = m.from === 'me', txt = textOf(m), ch = chOf(who);
       var name = mine ? '你' : (ch && ch.name) || 'TA';
-      var acts = [];
+      var acts = [], X = inst.__xops || null;
+      // 順序照「聊天基本操作」：引用、複製、轉發、（回應在上方一排）、收藏、置頂、翻譯、多選、訊息詳情……刪除放最後
       if (sid) acts.push(act('quote', '引用', IC.quote));
+      if (sid && X && txt && Array.from(txt).length > 6) acts.push(act('part', '選取引用', IC.part));
       if (txt) acts.push(act('copy', '複製', IC.copy));
-      if (txt && !mine) acts.push(act('speak', '朗讀', IC.speak));
-      if (txt) acts.push(act('tr', '翻譯', IC.tr));
-      if (!mine && (m.sub || nlOf(ch))) acts.push(act('subs', subsHidden(ch) ? '顯示中文字幕' : '只看原文', IC.subs));
       if (txt) acts.push(act('fwd', '轉發', IC.fwd));
       if (txt) acts.push(act('fav', '收藏', IC.fav));
       if (sid && txt) acts.push(act('pin', isPinned(who, sid) ? '取消置頂' : '置頂', IC.pin));
-      if (txt) acts.push(act('rel', '搜尋相關', IC.search));
-      if (sid && txt) acts.push(act('book', '摘句本', IC.book));
-      if (!mine && sid && m.turn) { acts.push(act('redo', '重說', IC.redo)); acts.push(act('ooc', '不像 TA', IC.ooc)); }
-      // 檢舉 AI 生成的內容（商店政策：AI 生成內容要能在 App 內直接檢舉）：TA 說的每一則都有，不限有沒有 turn
-      if (!mine && txt) acts.push(act('report', '檢舉這則', IC.flag, 'bad'));
+      if (txt) acts.push(act('tr', '翻譯', IC.tr));
+      if (X) acts.push(act('multi', '多選', IC.multi));
+      if (X) acts.push(act('info', '訊息詳情', IC.info));
+      if (txt && !mine) acts.push(act('speak', '朗讀', IC.speak));
+      if (!mine && (m.sub || nlOf(ch))) acts.push(act('subs', subsHidden(ch) ? '顯示中文字幕' : '只看原文', IC.subs));
+      if (!mine && sid && m.turn) { acts.push(act('redo', '重新生成', IC.redo)); if (X && X.canCont(who, m)) acts.push(act('cont', '繼續生成', IC.cont)); acts.push(act('ooc', '不像 TA', IC.ooc)); }
       var plainText = (m.srvKind ? m.srvKind === 'text' : true) && !m.voice && !m.pic && !m.type && !m.card && !!String(m.text || '').trim();
       if (mine && sid && plainText && !m.recalled) acts.push(act('edit', '編輯', IC.edit));
       if (mine && sid && Date.now() - (m.ts || 0) < 120000) acts.push(act('recall', '撤回', IC.recall));
       if (mine && m.failed && m.failBody) acts.push(act('resend', '重送', IC.send, 'hl'));
+      if (sid && txt && X) acts.push(act('mem', m.memId ? '取消記住' : '記住這句', IC.mem));
+      if (sid && X) acts.push(act('nomem', m.noMem ? '恢復記憶使用' : '不納入記憶', IC.nomem));
+      if (X) acts.push(act('shot', '聊天截圖', IC.shot));
+      if (txt) acts.push(act('rel', '搜尋相關', IC.search));
+      if (sid && txt) acts.push(act('book', '摘句本', IC.book));
       if (sid) acts.push(act('back', '回溯到這裡', IC.back));
-      if (sid) acts.push(act('del', '刪除', IC.del, 'bad'));
+      // 檢舉 AI 生成的內容（商店政策：AI 生成內容要能在 App 內直接檢舉）：TA 說的每一則都有，不限有沒有 turn
+      if (!mine && txt) acts.push(act('report', '檢舉這則', IC.flag, 'bad'));
+      if (sid) acts.push(act('del', '刪除訊息', IC.del, 'bad'));
       var mineReact = m.reacts && m.reacts.user;
       var pk = !mine && nlOf(ch) ? ' lang="' + NLTAG[nlOf(ch).code] + '"' : '';
       var html = '<div class="xm-peek"><b>' + esc(name) + '</b><p' + pk + '>' + esc(String(txt || (m.pic ? '［照片］' : m.type === 'stk' ? '［表情］' : '［訊息］')).slice(0, 160)) + '</p>' + (m.sub && !mine ? '<p class="xm-sub" lang="zh-Hant-TW">' + esc(String(m.sub).slice(0, 160)) + '</p>' : '') + '</div>' +
@@ -346,9 +361,10 @@
         api('/api/turns/' + encodeURIComponent(m.turn) + '/variant', { body: { variant: vv } }).then(function () { if (box && box.__paint) box.__paint(vv); return reload(who); }).catch(function (e) { flash('換不了：' + e.message); });
         return;
       }
+      if (inst.__xops && typeof inst.__xops[k] === 'function' && /^(part|multi|info|cont|mem|nomem|shot)$/.test(k)) { inst.__xops[k]({ who: who, m: m, sid: sid, txt: txt, ch: ch }); return; }
       if (k === 'quote') {
         closeSheet();
-        inst.setState({ replyTo: { text: txt || '［訊息］', who: m.from === 'me' ? '自己' : (ch && ch.name) || 'TA', sid: sid } });
+        inst.setState({ replyTo: { text: txt || '［訊息］', who: m.from === 'me' ? '自己' : (ch && ch.name) || 'TA', sid: sid, sender: m.from === 'me' ? 'user' : 'npc', full: txt } });
         setTimeout(function () { var el = document.getElementById('draft'); if (el) el.focus(); }, 60);
         return;
       }
@@ -356,7 +372,7 @@
       if (k === 'fwd') { forward(who, m, m.sub ? txt + '（' + m.sub + '）' : txt, ch); return; }
       if (k === 'pin') { togglePin(who, m, sid, txt); return; }
       if (k === 'rel') { closeSheet(); openSearch(keyPhrase(m.sub || txt)); return; }
-      if (k === 'speak') { closeSheet(); speak(ch, txt); return; }
+      if (k === 'speak') { closeSheet(); speak(ch, txt); tutE('voice_read'); return; }
       if (k === 'tr') { translate(txt, m.sub); return; }
       if (k === 'subs') {
         closeSheet(); var off = !subsHidden(ch); setSubsHidden(ch, off);
@@ -369,11 +385,12 @@
         var F = window.WarmthFavorites, ok = F && F.add({ text: m.sub ? txt + '\n（' + m.sub + '）' : txt, from: m.from === 'me' ? 'me' : 'char', charId: ch && ch.id, charName: ch && ch.name, at: m.ts });
         if (sid && m.from !== 'me') api('/api/messages/' + mid + '/keep', { body: {} }).catch(function () {});
         flash(ok ? '已收藏，在「收藏夾」可以看到' : F ? '這則已經收藏過了' : '收藏夾還沒載入，再試一次');
+        if (ok) tutE('message_favorited');
         return;
       }
       if (k === 'book') { closeSheet(); api('/api/messages/' + mid + '/quote', { body: {} }).then(function () { flash('已收進摘句本'); }, function (e) { flash(e.message); }); return; }
       if (k === 'redo') {
-        closeSheet(); flash('TA 重新想一下…');
+        closeSheet(); flash('TA 重新想一下…'); tutE('reply_regenerated');
         api('/api/turns/' + encodeURIComponent(m.turn) + '/regenerate', { body: {} }).catch(function (e) { flash('沒辦法重說：' + e.message); });
         return;
       }
@@ -556,6 +573,15 @@
     var provCache = null;
     function providers() { return api('/api/providers').then(function (r) { provCache = r; return r; }, function () { return provCache; }); }
     providers();
+    // 主動訊息「常常」（每天 6 次，超過 4 次＝高頻率）是會員功能：等級問官方後端（YWOfficial.quota），沒接、沒登入、問不到就不擋
+    var proTier = null;
+    function loadTier() {
+      var OF = null; try { OF = window.top.YWOfficial; } catch (e) { OF = null; }
+      if (!OF || !OF.base || !OF.quota || !OF.signedIn) return Promise.resolve(null);
+      return OF.quota().then(function (q) { if (q && q.tier) proTier = q; return proTier; }, function (e) { console.warn('[聊天設定] 查不到會員等級，主動訊息先不擋', e && e.message); return null; });
+    }
+    function proLocked() { return !!(proTier && proTier.tier === 'free'); }
+    function proItems() { return PRO.map(function (x) { return x[0] === 'more' && proLocked() ? [x[0], x[1] + '（會員）'] : x; }); }
     function proLevel(d) { d = d || {}; if (d.proactiveOff) return 'off'; var c = +d.proactiveDailyCap || 0; return c && c <= 2 ? 'low' : c >= 6 ? 'more' : 'normal'; }
     function modelName(ch) {
       var mm = ch && ch.data && ch.data.model;
@@ -569,10 +595,16 @@
       var nl = nlOf(ch);
       return mode + ' · ' + modelName(ch) + ' · 記得最近 ' + (Number(st.contextSize) || 40) + ' 則' + (nl ? ' · 只說' + nl.name : '');
     };
+    function styleLine(who, mode) {
+      var st = null; try { st = window.YWWriteStyle.current(who); } catch (e) { st = null; }
+      var nm = st ? String(st.name || '').replace(/\{name\}|\{\{char\}\}/gi, (chOf(who) || {}).name || '角色') : '不指定';
+      return mode === 'chat' ? nm + '（閒聊時不套用）' : nm;
+    }
     inst.__chatSettings = function (who) {
       var ch = chOf(who), conv = convOf(who);
       if (!ch || !conv) { flash('這段聊天還沒有接上'); return; }
-      providers().then(function (pr) {
+      Promise.all([providers(), loadTier()]).then(function (rr) {
+        var pr = rr[0];
         var st = conv.settings || {}, d = ch.data || {}, mm = d.model || {};
         var nl0 = nlOf(ch), draft = { mode: st.mode || 'chat', ctx: Number(st.contextSize) || 40, prov: mm.providerId || '', model: mm.model || '', pro: proLevel(d), nl: nl0 ? nl0.code : 'zh', subs: subsHidden(ch) ? 'off' : 'on', fit: d.speech && d.speech.fit === 'strict' ? 'strict' : 'std' };
         var NLS = [['zh', '中文']].concat(NLO.map(function (c) { return [c, NLN[c][0]]; }));
@@ -581,11 +613,14 @@
         var paint = function () {
           return '<div class="xm-peek"><b>聊天設定</b><p>' + esc(ch.name) + ' 跟你聊天時的方式。只影響這段聊天。</p></div>' +
             '<div class="xm-sec">回覆風格</div>' + chips('mode', MODES, draft.mode) +
+            // 文風（write-style.js）：寫成文章的回覆風格（面對面、小說、長篇）才會套用
+            (window.YWWriteStyle ? '<div class="xm-sec">文風<em>' + esc(styleLine(who, draft.mode)) + '</em></div><div class="xm-row"><button type="button" class="xm-btn" data-xm="style">文風設定…</button></div>' : '') +
             '<div class="xm-sec">TA 用哪個模型</div>' +
             (list.length ? '<label class="xm-fld"><select data-in="prov">' + [['', '跟著預設（' + ((list.filter(function (x) { return x.id === pr.defaultId; })[0] || {}).name || '預設') + '）']].concat(list.map(function (x) { return [x.id, (x.name || 'AI') + ' · ' + (x.model || '')]; })).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === draft.prov ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'
               : '<p class="xm-wait">還沒有設定任何 AI。到「設定 → AI 服務」新增後就能讓 TA 用指定的模型。</p>') +
             '<div class="xm-sec">記得多少對話<em>越多越懂上下文，也越花用量</em></div>' + chips('ctx', CTX, draft.ctx) +
-            '<div class="xm-sec">主動找你<em>可隨時改；深夜與你說晚安後不會打擾</em></div>' + chips('pro', PRO, draft.pro) +
+            '<div class="xm-sec">主動找你<em>可隨時改；深夜與你說晚安後不會打擾</em></div>' + chips('pro', proItems(), draft.pro) +
+            (proLocked() && draft.pro === 'more' ? '<p class="xm-nlnote">「常常」是會員功能：你現在是' + esc(proTier.name || '初見') + '，TA 實際每天最多主動找你 4 次；開通會員就照這個設定。</p>' : '') +
             // 人設貼合：標準＝回覆的小毛病（禁用詞、markdown、不該有的 emoji…）就地修；嚴格＝突然講英文、像客服、太長時再重寫一次（多用一次額度）
             '<div class="xm-sec">人設貼合<em>' + (draft.fit === 'strict' ? '重寫那次會多用一次額度' : '回覆不像 TA 時怎麼處理') + '</em></div>' + chips('fit', [['std', '標準', '小毛病直接修好'], ['strict', '嚴格', '不像本人就重寫一次']], draft.fit) +
             '<div class="xm-sec">說話語言<em>' + (draft.nl === 'zh' ? '用中文跟你聊' : '只說' + NLN[draft.nl][0] + '，畫面附中文字幕') + '</em></div>' + chips('nl', NLS, draft.nl) +
@@ -596,8 +631,11 @@
             '<div class="xm-row"><button type="button" class="xm-btn" data-xm="rel">關係管理（免打擾、暫停、限制、拉黑…）</button></div>' +
             '<div class="xm-row xm-danger"><button type="button" class="xm-btn" data-xm="unf">' + (relOf(ch).unfriend ? '加回好友' : '刪除好友') + '</button><button type="button" class="xm-btn bad" data-xm="delch">刪除角色</button></div>';
         };
+        tutE('chat_settings_opened');
         var el = openSheet(paint(), '聊天設定', function (k, b) {
+          if (k === 'set' && b.getAttribute('data-k') === 'pro' && b.getAttribute('data-v') === 'more' && proLocked() && draft.pro !== 'more') { flash('「常常」（每天超過 4 次）是會員功能，開通會員（晨曦以上）就能用'); return; }
           if (k === 'set') { var key = b.getAttribute('data-k'), val = b.getAttribute('data-v'); draft[key] = key === 'ctx' ? +val : val; var sel = sheet.querySelector('[data-in="prov"]'); if (sel) draft.prov = sel.value; sheet.querySelector('.xm-card').innerHTML = paint(); return; }
+          if (k === 'style') { closeSheet(); window.YWWriteStyle.open(who); return; }
           if (k === 'rel') { closeSheet(); inst.__relSheet(who); return; }
           if (k === 'unf') { closeSheet(); inst.__unfriendChar(who); return; }
           if (k === 'blk') { closeSheet(); inst.__blockChar(who, !d.blocked); return; }
@@ -842,22 +880,37 @@
       var el = openSheet('<div class="xm-peek"><b>搜尋聊天紀錄</b><p>用關鍵字找全部聊天，或選一天看那天聊了什麼。</p></div>' +
         '<label class="xm-fld"><span>關鍵字</span><input type="search" data-in="q" placeholder="例如：生日、那家咖啡店" enterkeyhint="search" value="' + esc(typeof q0 === 'string' ? q0 : '') + '"></label>' +
         '<label class="xm-fld"><span>或選日期</span><input type="date" data-in="d" max="' + iso + '"></label>' +
+        '<div class="xm-chips xm-kinds" role="group" aria-label="訊息類型">' + KINDS.map(function (x, i) { return '<button type="button" class="xm-chip" data-xm="kind" data-v="' + x[0] + '" aria-pressed="' + (i === 0) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
         '<div class="xm-row"><button type="button" class="xm-btn p" data-xm="go">搜尋</button></div><div class="xm-results" aria-live="polite"></div>', '搜尋聊天紀錄', function (k, b) {
           if (k === 'go') doSearch();
+          else if (k === 'kind') { sheet.querySelectorAll('[data-xm="kind"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); doSearch(); }
           else if (k === 'hit') {
-            var who = b.getAttribute('data-who'); closeSheet();
-            if (typeof inst.openChat === 'function') inst.openChat(who);
-            flash(b.getAttribute('data-when') || '');
+            var who = b.getAttribute('data-who'), hsid = b.getAttribute('data-sid'); closeSheet();
+            if (typeof inst.openChat === 'function' && (inst.state.view !== 'chat' || inst.state.who !== who)) inst.openChat(who);
+            if (hsid && inst.__xops) setTimeout(function () { inst.__xops.jump(hsid, { who: who }); }, 260);   // 原文定位：跳到那一則並短暫高亮
+            else flash(b.getAttribute('data-when') || '');
           }
         });
       el.querySelector('[data-in="q"]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
       setTimeout(function () { var q = el.querySelector('[data-in="q"]'); if (q) q.focus(); if (typeof q0 === 'string' && q0) doSearch(); }, 120);
     }
+    var KINDS = [['', '全部'], ['text', '文字'], ['image', '圖片'], ['voice', '語音'], ['sticker', '表情'], ['money', '紅包轉帳'], ['quote', '引用過的'], ['link', '連結']];
     function nameOfKey(k) { var c = chOf(k); return (c && c.name) || 'TA'; }
+    // 日期搜尋時用類型過濾（後端資料的 kind／action）
+    function kindOk(m, kind) {
+      var a = (m.meta && m.meta.action) || {};
+      if (!kind) return m.kind === 'text' || m.kind === 'voice' || m.kind === 'image';
+      if (kind === 'image') return m.kind === 'image' || (m.kind === 'action' && a.type === 'photo');
+      if (kind === 'money') return m.kind === 'action' && (a.type === 'redpacket' || a.type === 'transfer');
+      if (kind === 'quote') return !!(m.meta && m.meta.quote);
+      if (kind === 'link') return /https?:\/\//.test(String(m.content || ''));
+      return m.kind === kind;
+    }
     function doSearch() {
       if (!sheet) return;
       var q = String(sheet.querySelector('[data-in="q"]').value || '').trim(), d = sheet.querySelector('[data-in="d"]').value, box = sheet.querySelector('.xm-results');
-      if (!q && !d) { box.innerHTML = '<p class="xm-wait">輸入關鍵字或選一個日期</p>'; return; }
+      var kb = sheet.querySelector('[data-xm="kind"][aria-pressed="true"]'), kind = kb ? kb.getAttribute('data-v') : '';
+      if (!q && !d && !kind) { box.innerHTML = '<p class="xm-wait">輸入關鍵字、選一個日期，或選一種訊息類型</p>'; return; }
       box.innerHTML = '<p class="xm-wait">搜尋中…</p>';
       var me = sheet, ks = keys();
       var jobs = ks.map(function (k) {
@@ -865,10 +918,10 @@
         if (d) {
           var start = new Date(d + 'T00:00:00').getTime(), end = start + 864e5;
           return api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=100&before=' + end).then(function (rows) {
-            return (Array.isArray(rows) ? rows : []).filter(function (m) { return m.createdAt >= start && m.createdAt < end && (m.kind === 'text' || m.kind === 'voice') && (!q || String(m.content).indexOf(q) >= 0); }).map(function (m) { return { k: k, m: m }; });
+            return (Array.isArray(rows) ? rows : []).filter(function (m) { return m.createdAt >= start && m.createdAt < end && kindOk(m, kind) && (!q || String(m.content).indexOf(q) >= 0); }).map(function (m) { return { k: k, m: m.kind === 'image' ? Object.assign({}, m, { content: '［圖片］' + ((m.meta && m.meta.caption) || '') }) : m }; });
           }, function () { return []; });
         }
-        return api('/api/conversations/' + encodeURIComponent(conv.id) + '/search?q=' + encodeURIComponent(q)).then(function (r) {
+        return api('/api/conversations/' + encodeURIComponent(conv.id) + '/search?q=' + encodeURIComponent(q) + (kind ? '&kind=' + encodeURIComponent(kind) : '')).then(function (r) {
           var arr = Array.isArray(r) ? r : (r && (r.results || r.messages || r.hits)) || [];
           // 後端搜尋回 { id, sender, text, createdAt }，統一成 content
           return arr.map(function (m) { var x = m.message || m; return { k: k, m: { id: x.id, sender: x.sender, content: x.content != null ? x.content : x.text, createdAt: x.createdAt } }; });
@@ -881,7 +934,7 @@
         box.innerHTML = '<p class="xm-count">找到 ' + hits.length + ' 則</p>' + hits.map(function (h) {
           var t = String(h.m.content), when = new Date(h.m.createdAt || Date.now()), ws = (when.getMonth() + 1) + '/' + when.getDate() + ' ' + when.getHours() + ':' + String(when.getMinutes()).padStart(2, '0');
           var hl = q ? esc(t).split(esc(q)).join('<mark>' + esc(q) + '</mark>') : esc(t);
-          return '<button type="button" class="xm-hit" data-xm="hit" data-who="' + esc(h.k) + '" data-when="' + esc(nameOfKey(h.k) + ' · ' + ws) + '"><span><b>' + esc(h.m.sender === 'user' ? '你' : nameOfKey(h.k)) + '</b><em>' + esc(nameOfKey(h.k)) + ' · ' + esc(ws) + '</em></span><p>' + hl + '</p></button>';
+          return '<button type="button" class="xm-hit" data-xm="hit" data-sid="' + esc(h.m.id || '') + '" data-who="' + esc(h.k) + '" data-when="' + esc(nameOfKey(h.k) + ' · ' + ws) + '"><span><b>' + esc(h.m.sender === 'user' ? '你' : nameOfKey(h.k)) + '</b><em>' + esc(nameOfKey(h.k)) + ' · ' + esc(ws) + '</em></span><p>' + hl + '</p></button>';
         }).join('');
       });
     }
@@ -894,6 +947,9 @@
       W.go('Memory.html');
     }
     inst.__openMemory = openMemory;
+    // 給 chat-ops.js（多選、選取引用、訊息詳情、記憶標記、截圖）共用同一套抽屜與工具
+    inst.__xmApi = { openSheet: openSheet, closeSheet: closeSheet, confirmSheet: confirmSheet, copyText: copyText, flash: flash, esc: esc, IC: IC, act: act, ico: ico,
+      chOf: chOf, convOf: convOf, thread: thread, msgById: msgById, textOf: textOf, keys: keys, nlOf: nlOf, sheet: function () { return sheet; }, suppress: function (ms) { suppressUntil = Date.now() + (ms || 500); } };
     var sw = null, tab = null;
     function tabEl() {
       if (tab) return tab;

@@ -1,9 +1,11 @@
 // node supabase/functions/llm/quota_test.ts （Node 22+ 會直接剝掉型別執行）
 import assert from "node:assert/strict";
-import { DAILY, PRICES, monthlyOf, pointsFor, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, repliesFor, margin, costCap, COIN_PER_REPLY, WELCOME, welcomeChats, firstDayDaily, RC_PER_CNY } from "./quota.ts";
+import { DAILY, DAILY_COINS, OWN_API_TIERS, PRICES, monthlyOf, pointsFor, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, repliesFor, margin, costCap, COIN_PER_REPLY, WELCOME, welcomeChats, firstDayDaily, RC_PER_CNY } from "./quota.ts";
 
 // 每日額度與每月上限
-assert.deepEqual(DAILY, { free: 50, lite: 100, plus: 250, premium: 500, pro: 1000, infinity: 2000 });
+assert.deepEqual(DAILY, { free: 50, lite: 100, plus: 250, twilight: 350, premium: 500, pro: 1000, infinity: 2000 });
+assert.deepEqual(DAILY_COINS, { free: 1800, lite: 2500, plus: 5000, twilight: 6500, premium: 8000, pro: 13000, infinity: 25000 });
+assert.deepEqual([...OWN_API_TIERS], ["premium", "pro", "infinity"], "自接 API 還是星語以上（暮光沒有）");
 assert.equal(monthlyOf("lite"), 3000);
 assert.equal(monthlyOf("infinity"), 60000);
 assert.equal(monthlyOf("nope"), 1500);
@@ -25,17 +27,25 @@ assert.equal(qpackOf("q300")!.rc, 7500);
 assert.equal(qpackOf("x"), null);
 assert.deepEqual({ ...CALL_RC }, { voice: 350, video: 550 });
 
-// 收費表
-assert.deepEqual(PRICES.infinity, { day: 25.9, month: 198, quarter: 568, year: 2158 });
+// 收費表（2026-12-09 營運方定的 6 級價格：日卡／月／季／年）
+const T = (day: number, month: number, quarter: number, year: number) => ({ day, month, quarter, year });
+assert.deepEqual(PRICES, {
+  free: T(0, 0, 0, 0), lite: T(3.9, 28, 78, 308), plus: T(6.9, 48, 138, 528), twilight: T(8.9, 68, 198, 738),
+  premium: T(12.9, 98, 288, 1068), pro: T(21.9, 168, 488, 1828), infinity: T(38.9, 298, 868, 3248),
+});
+// 越高級越貴（每一種期限都是）
+const order = ["lite", "plus", "twilight", "premium", "pro", "infinity"];
+for (const k of ["day", "month", "quarter", "year"] as const) for (let i = 1; i < order.length; i++) assert.ok(PRICES[order[i]][k] > PRICES[order[i - 1]][k], k + " " + order[i]);
 assert.equal(repliesFor("premium", 600), 250);
+assert.equal(repliesFor("twilight", 600), 175);
 
-// 成本試算：晨曦 ¥0.005、使用率 30% → 成本 ¥4.50
+// 成本試算：晨曦 ¥0.005、使用率 30% → 成本 ¥4.50（月費 ¥28 → 剩 ¥23.50）
 const m = margin("lite", 0.005, 0.3, 0);
 assert.ok(Math.abs(m.spend - 4.5) < 1e-9);
-assert.ok(Math.abs(m.left - 15.5) < 1e-9);
-// 無垠滿額 60% 毛利的每次成本上限 ≈ ¥0.00132
+assert.ok(Math.abs(m.left - 23.5) < 1e-9);
+// 無垠滿額 60% 毛利的每次成本上限 ≈ ¥0.00199（298 × 0.4 ÷ 60,000）
 const cap = costCap("infinity", 0.6);
-assert.ok(Math.abs(cap - 0.00132) < 1e-6, String(cap));
+assert.ok(Math.abs(cap - 0.0019867) < 1e-6, String(cap));
 assert.ok(margin("infinity", cap, 1, 0).rate > 0.5999);
 
 // 虹幣兌換對話與新人見面禮

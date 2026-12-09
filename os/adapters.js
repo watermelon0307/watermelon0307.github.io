@@ -105,6 +105,12 @@
   /** 設計稿內建的三位角色，用名字對到 App 裡的角色 */
   var SLOT = { '沈硯': 'yan', '江逾白': 'bai', '顧聞舟': 'zhou' };
   function slotKey(ch) { return SLOT[ch.name] || ('c' + String(ch.id).replace(/[^\w]/g, '').slice(-12)); }
+  /** 設計稿的角色名單（WHO 之類）換成 App 裡真的角色之後：Object.keys 只列真的；找不到的代號回一個「已刪除」的樣子，畫面不會因為某個舊欄位還指著示範角色而出錯 */
+  function demoSafe(base, ghost) {
+    if (typeof Proxy !== 'function') return base;
+    return new Proxy(base, { get: function (t, k) { return (k in t || typeof k !== 'string' || k === 'then' || k === 'toJSON') ? t[k] : ghost; } });
+  }
+  W.demoSafe = demoSafe;
 
   /** 把後端訊息轉成設計稿聊天室用的格式；不該顯示的回傳 null。
       圖片、語音、貼圖、紅包、轉帳、照片、分享歌曲、位置、外賣、提醒、戳一戳都保留成自己的類型（chat-plus.js 畫成卡片），
@@ -187,7 +193,17 @@
     }
     if (!out) return null;
     if (!String(out.text || '').trim() && !out.pic && !out.picGrad && !out.picCap && !out.voice && !out.type && !out.card) return null;
-    if (meta.quote && meta.quote.text) out.quote = String(meta.quote.text);
+    // 引用：發言者、選取的一段、多重引用、原訊息撤回／刪除（後端 meta.quote／meta.quotes；畫法在 chat-ops.js）
+    var qs = Array.isArray(meta.quotes) && meta.quotes.length > 1 ? meta.quotes : meta.quote ? [meta.quote] : [];
+    if (qs.length && qs[0]) {
+      var q0 = qs[0], qn = function (x) { return { id: String((x && x.id) || ''), sender: String((x && x.sender) || ''), text: String((x && x.text) || ''), part: String((x && x.part) || ''), kind: String((x && x.kind) || 'text'), gone: String((x && x.gone) || ''), at: Number(x && x.at) || 0 }; };
+      out.q = Object.assign(qn(q0), { n: qs.length, by: String(q0.by || ''), all: qs.map(qn) });
+      out.quote = q0.gone ? (q0.gone === 'recalled' ? '原訊息已撤回' : '原訊息已刪除') : (q0.part || String(q0.text || '')) || '［訊息］';
+    }
+    if (meta.gen) out.gen = meta.gen;            // 訊息詳情：哪個模型寫的
+    if (meta.noMem) out.noMem = true;            // 不納入記憶
+    if (meta.memId) out.memId = String(meta.memId);   // 已加進長期記憶
+    if (meta.original && meta.edited) out.orig = String(meta.original);
     // 只說原文的角色：中文字幕跟著訊息存（meta.sub）；補翻譯失敗時 meta.subErr，畫面上可以點一下重試
     out.sub = from === 'npc' && typeof meta.sub === 'string' ? meta.sub : '';
     out.subErr = from === 'npc' && !!meta.subErr;
@@ -277,10 +293,11 @@
       if (ev.type === 'message' || ev.type === 'messages_removed' || ev.type === 'refresh') refresh();
     });
 
-    // 電話 App：打給沈硯／江逾白／顧聞舟時改用 App 本體的真通話（AI 語音）；其他號碼維持原型
+    // 電話 App：打給 App 裡的角色時改用 App 本體的真通話（AI 語音）；其他號碼維持原型
     var realChar = {};
     W.api('/api/characters').then(function (list) {
-      (Array.isArray(list) ? list : []).forEach(function (c) { var k = SLOT[c.name]; if (k) realChar[k] = c; });
+      // 電話聯絡人換成 App 裡真的角色（os/demo-chars.js 用同一套代號）：每一位都打真通話
+      (Array.isArray(list) ? list : []).forEach(function (c) { if (c && c.id && c.name && c.kind !== 'npc') realChar[slotKey(c)] = c; });
     }).catch(function () {});
     var origDial = inst.dialOut, dialRing = null;
     if (typeof origDial === 'function') {
@@ -480,11 +497,15 @@
   W.adapt('Letters', function (inst) {
     if (!LIVE) return;
     var keyOf = {}, charOf = {}, sidOf = {}, seq = 5000, firstLoad = true, known = {};
+    // 設計稿的三位收件人只當樣板：名單只放 App 裡真的角色（刪掉的角色、帳號裡沒有的示範角色都不出現在「寄給」）
+    var TPLS = {}, whoBase = inst.WHO;
+    ['yan', 'bai', 'zhou'].forEach(function (k) { if (whoBase[k]) TPLS[k] = Object.assign({}, whoBase[k]); });
+    inst.WHO = demoSafe(whoBase, { name: '已刪除的角色', mark: '?', color: '#8A92B0', ink: '#ffffff', set: 0, place: '' });
     function md(ts) { var d = new Date(ts); return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; }
     function ensureWho(key, ch, i) {
-      if (inst.WHO[key]) { inst.WHO[key].name = ch.name; return; }
-      var tpl = inst.WHO[['yan', 'bai', 'zhou'][i % 3]], h = hashHue(ch.name);
-      inst.WHO[key] = Object.assign({}, tpl, { name: ch.name, mark: lastChar(ch.name), color: hsl(h, 32, 58), ink: hsl(h, 40, 14), set: i % (inst.SETS ? inst.SETS.length : 4), place: '新霓市' });
+      if (whoBase[key]) { whoBase[key].name = ch.name; return; }
+      var tpl = TPLS[['yan', 'bai', 'zhou'][i % 3]] || {}, h = hashHue(ch.name);
+      whoBase[key] = Object.assign({}, tpl, { name: ch.name, mark: lastChar(ch.name), color: hsl(h, 32, 58), ink: hsl(h, 40, 14), set: i % (inst.SETS ? inst.SETS.length : 4), place: '新霓市' });
       if (inst.REPLY && !inst.REPLY[key]) inst.REPLY[key] = inst.REPLY.yan;
     }
     function toLetter(l, key) {
@@ -498,7 +519,10 @@
     function load() {
       return W.api('/api/characters').then(function (list) {
         var chars = (Array.isArray(list) ? list : []).filter(function (c) { return c.kind !== 'npc'; });
+        keyOf = {}; charOf = {};
         chars.forEach(function (c, i) { var k = slotKey(c); keyOf[c.id] = k; charOf[k] = c; ensureWho(k, c, i); });
+        Object.keys(whoBase).forEach(function (k) { if (!charOf[k]) delete whoBase[k]; });
+        if (!charOf[inst.state.to] && chars.length) inst.setState({ to: keyOf[chars[0].id] });
         return Promise.all(chars.map(function (c) {
           return W.api('/api/characters/' + encodeURIComponent(c.id) + '/letters?peek=1').then(function (v) { return (v && v.letters || []).map(function (l) { return toLetter(l, keyOf[c.id]); }); }, function () { return []; });
         }));
@@ -1678,6 +1702,8 @@
     }
     function restore() {
       var L = local();
+      // 先打開「存檔備份與還原」：自動備份、從檔案還原、雲端存檔都在裡面
+      if (L && L.openBackups) { try { L.openBackups(); } catch (er) { W.toast('打不開備份：' + (er && er.message || '請再試一次')); } return; }
       if (L && L.restore) { try { L.restore(); } catch (er) { W.toast('還原沒有成功：' + (er && er.message || '請再試一次')); } return; }
       W.toast('伺服器版的資料存在伺服器上，不需要從檔案還原');
     }
@@ -2271,6 +2297,28 @@
       });
     }
     inst.__loadThread = loadThread;   // 長按選單（chat-menu.js）切換版本、回溯之後重新載入
+    // 點引用框跳回原文（chat-ops.js）：原文不在已載入的 60 則裡，就一頁一頁往前載，最多 max 頁（每頁 100 則）
+    inst.__loadUntil = function (key, sid, max) {
+      var conv = convOf[key], pages = 0;
+      if (!conv) return Promise.resolve(false);
+      var cur = function () { return (inst.state.threads && inst.state.threads[key]) || []; };
+      var has = function (id) { return cur().some(function (m) { return m.sid === id; }); };
+      function step() {
+        if (has(sid)) return Promise.resolve(true);
+        var oldest = null;
+        cur().forEach(function (m) { if (m.srv && m.ts && (oldest == null || m.ts < oldest)) oldest = m.ts; });
+        if (oldest == null || pages++ >= (max || 30)) return Promise.resolve(false);
+        return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=100&before=' + oldest).then(function (rows) {
+          rows = (Array.isArray(rows) ? rows : []).filter(function (m) { return m && !has(m.id); });
+          if (!rows.length) return false;
+          var add = withIds(rows.map(mapMsg).filter(Boolean));
+          var th = Object.assign({}, inst.state.threads); th[key] = add.concat(cur());
+          inst.setState({ threads: th });
+          return step();
+        });
+      }
+      return step();
+    };
 
     function load() {
       return Promise.all([W.api('/api/characters'), W.api('/api/conversations')]).then(function (r) {
@@ -2332,11 +2380,15 @@
       var r = s0.replyTo;
       var today = Object.assign({}, s0.today); today[who] = (today[who] || 0) + 1;
       inst.setState({ draft: '', replyTo: null, stkOn: false, today: today });
-      var added = inst.push(who, [{ from: 'me', text: text, quote: r ? r.text : '' }]);
+      var rq = r && (r.sids || r.sid) ? { id: String(r.sid || (r.sids && r.sids[0]) || ''), sender: r.sender || '', text: String(r.full || r.text || ''), part: String(r.part || ''), kind: 'text', gone: '', n: r.sids ? r.sids.length : 1, all: [] } : null;
+      var added = inst.push(who, [{ from: 'me', text: text, quote: r ? r.text : '', q: rq }]);
       var local = added && added[0];
       // 引用：把被引用那則的伺服器 id 一起送出，TA 才知道你回的是哪一句（重新整理後引用也還在）
+      // 多重引用帶 quoteIds（最多 5 則）；只引用選取的一段帶 quoteText（後端會核對是不是原文的一部分）
       var body = { text: text };
-      if (r && r.sid && /^m_[\w-]+$/.test(String(r.sid))) body.quoteId = String(r.sid);
+      var okId = function (x) { return /^m_[\w-]+$/.test(String(x || '')); };
+      if (r && Array.isArray(r.sids) && r.sids.filter(okId).length > 1) body.quoteIds = r.sids.filter(okId).slice(0, 5);
+      else if (r && okId(r.sid)) { body.quoteId = String(r.sid); if (r.part) body.quoteText = String(r.part).slice(0, 300); }
       // 觸碰：三分鐘內在 TA 會動的形象上摸過、拍過，這則一起帶過去，TA 回話會提到（重送也帶著）
       var touch = takeTouch(charOf[who] && charOf[who].id);
       if (touch) body.touch = touch;
@@ -2458,7 +2510,7 @@
         // 內容或類型改了（例如文字變成語音、照片生好了、紅包被領取或退回）：整則換成新的樣子；自己點開過的紅包維持已領取
         if (mm2) patchMsg(key2, function (x) { return x.sid === ev.message.id; }, function (old) {
           var p = Object.assign({}, mm2); delete p.ts;
-          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
+          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
           if (old.from === 'npc' && old.st === 'got' && p.st === 'new') p.st = 'got';
           return p;
         });
@@ -2715,6 +2767,8 @@
     return sc.__p;
   }
   W.loadScript = loadScript;
+  // 聊天自動捲動（chat-scroll.js）：送出跳到最新、停在最新就跟著回覆、看舊訊息時顯示「↓ N 則新訊息」；示範模式也要
+  W.adapt('Main', function () { loadScript('chat-scroll.js'); });
   // 角色庫（玩家開放的角色）：入口在聊天列表「＋新角色」旁邊；資料在 Supabase（char-lib.js），沒登入／沒連上時會說清楚
   W.adapt('Main', function () {
     if (window.__ywLibUI) return;
@@ -2731,9 +2785,11 @@
     var l = document.createElement('link'); l.id = 'xp-css'; l.rel = 'stylesheet'; l.href = 'chat-plus.css'; document.head.appendChild(l);
     var l2 = document.createElement('link'); l2.rel = 'stylesheet'; l2.href = 'chat-menu.css'; document.head.appendChild(l2);
     var l3 = document.createElement('link'); l3.rel = 'stylesheet'; l3.href = 'chat-err.css'; document.head.appendChild(l3);
+    var l4 = document.createElement('link'); l4.rel = 'stylesheet'; l4.href = 'write-style.css'; document.head.appendChild(l4);   // 文風設定（write-style.js）
+    var l5 = document.createElement('link'); l5.rel = 'stylesheet'; l5.href = 'chat-ops.css'; document.head.appendChild(l5);   // 聊天基本操作（chat-ops.js）
     // AI 回覆沒送出的錯誤卡（chat-err.js）：不等後面那一長串，先載入
     loadScript('chat-err.js');
-    loadScript('wx-themes.js').then(function () { if (window.WXT && window.WXT.guard) window.WXT.guard(W); return loadScript('bond.js'); }).then(function () { return loadScript('emoji-art.js'); }).then(function () { return loadScript('emoji.js'); }).then(function () { return loadScript('ocr.js'); }).then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); }).then(function () { return loadScript('char-plus.js'); }).then(function () { return loadScript('favorites.js'); }).then(function () { return loadScript('chat-menu.js'); }).then(function () { return loadScript('chat-voice.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); });
+    loadScript('wx-themes.js').then(function () { if (window.WXT && window.WXT.guard) window.WXT.guard(W); return loadScript('bond.js'); }).then(function () { return loadScript('emoji-art.js'); }).then(function () { return loadScript('emoji.js'); }).then(function () { return loadScript('ocr.js'); }).then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); }).then(function () { return loadScript('char-plus.js'); }).then(function () { return loadScript('favorites.js'); }).then(function () { return loadScript('chat-menu.js'); }).then(function () { return loadScript('chat-ops.js'); }).then(function () { return loadScript('write-style.js'); }).then(function () { return loadScript('chat-voice.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); });
   });
 
   // 螢幕感知（screen-chat.js）：加號面板「給 TA 看畫面」；畫面與傳送在外殼的 yw-screen.js（docs/app/screen-sense.md）

@@ -17,7 +17,8 @@
      warmth.mcp.mem           內建「餘溫記憶」本機 MCP 服務的開關（WMCP.MEM，預設開）
    Server 上的 memSrc／memWrite：使用者標成「記憶來源」的外部記憶服務（聊天時一起查／同步寫一份）。
    這個檔也在外殼（index.html）載入一份，給聊天裡的 os/mcp-agent.js 用。
-   金鑰（auth）也存在這台裝置上，不會上傳到餘溫自己的伺服器；換一台裝置要重新填。
+   Server 清單、權限、紀錄會跟著雲端存檔同步；金鑰（auth）只存在這台裝置，雲端存檔上傳前會拿掉、取回時保留這台的
+   （yw-cloud-save.js 的 SECRET），不會上傳到餘溫自己的伺服器；換一台裝置要重新填。
    呼叫的時候才交給轉送函式帶給那個 MCP Server，轉送函式不記錄它。 */
 (function () {
   'use strict';

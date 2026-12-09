@@ -6,6 +6,7 @@
  *   WarmthCard.eligible(ch)                  → { ok, code, msg }        這個角色能不能上傳（官方、紀念、虛擬自我、從社群認識的都不行）
  *   WarmthCard.rate(ch, relTrack)            → { ok, code, msg, track, band, age, minorLike, family, adult: [...] }   分級：能不能放進全年齡的公開角色庫
  *   WarmthCard.publicCard(ch, opt)           → { card, kept: [...], removed: [...], scrubbed }   用白名單做公開版（不在白名單的一律不帶）
+ *     公開版的長度比角色本身短（資料庫一張卡最多 60KB）：人設 2000、背景 4000、補充設定 6000 字；標籤 10、口頭禪 100、秘密 10 個（每個 200 字）
  *   WarmthCard.checkText(card, meta)         → [{ field, label, why }]   公開文字的過濾：露骨／成人、網址、電話與聯絡帳號
  *   WarmthCard.importBody(row)               → { name, kind: 'custom', avatar, data }   「認識 TA」：用公開版建立一個新的、屬於自己的角色
  *   WarmthCard.shrinkAvatar(src, fetcher)    → Promise<dataURL>         頭像壓成 256px 的 webp（不支援就 jpeg），200KB 以內
@@ -154,17 +155,17 @@
       homeStyle: clip(d.homeStyle, 20)
     };
     var speech = drop({
-      catchphrases: arr(sp.catchphrases, 20, 30).map(f), emojis: arr(sp.emojis, 10, 8),
+      catchphrases: arr(sp.catchphrases, 100, 20).map(f), emojis: arr(sp.emojis, 10, 8),
       length: /^(short|medium|long)$/.test(String(sp.length || '')) ? sp.length : undefined, notes: f(clip(sp.notes, 200)),
       callUser: opt.includeCallUser && callUser ? clip(callUser, 20) : undefined
     });
     if (Object.keys(speech).length) x.speech = speech;
-    if (d.tags && typeof d.tags === 'object') { var tg = drop({ core: arr(d.tags.core, 3, 12).map(f), contrast: f(clip(d.tags.contrast, 40)) }); if (Object.keys(tg).length) x.tags = tg; }
+    if (d.tags && typeof d.tags === 'object') { var tg = drop({ core: arr(d.tags.core, 10, 12).map(f), contrast: f(clip(d.tags.contrast, 40)) }); if (Object.keys(tg).length) x.tags = tg; }
     x.likes = arr(d.likes, 12, 20).map(f); x.dislikes = arr(d.dislikes, 12, 20).map(f); x.landmines = arr(d.landmines, 6, 30).map(f);
     x.neverDo = arr(d.neverDo, 3, 80).map(f);
     x.circle = (Array.isArray(d.circle) ? d.circle : []).filter(function (c) { return c && String(c.name || '').trim(); }).slice(0, 6)
       .map(function (c) { return drop({ name: f(clip(c.name, 20)), role: f(clip(c.role, 20)), personaLine: f(clip(c.personaLine || c.line, 80)) }); });
-    x.secrets = (Array.isArray(d.secrets) ? d.secrets : []).map(function (s) { return f(clip(typeof s === 'string' ? s : s && s.text, 200)); }).filter(Boolean).slice(0, 3)
+    x.secrets = (Array.isArray(d.secrets) ? d.secrets : []).map(function (s) { return f(clip(typeof s === 'string' ? s : s && s.text, 200)); }).filter(Boolean).slice(0, 10)
       .map(function (t) { return { text: t, revealed: false }; });
     if (d.personality && typeof d.personality === 'object') {
       var P = d.personality, pp = drop({ rational: num(P.rational, 0, 100), humor: num(P.humor, 0, 100), empathy: num(P.empathy, 0, 100), clingy: num(P.clingy, 0, 100), candor: num(P.candor, 0, 100) });

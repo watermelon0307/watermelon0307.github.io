@@ -76,6 +76,7 @@
     var cap = +dt.proactiveDailyCap;
     if (cap === 2) return { proactive: 'low' };
     if (!cap || cap === 4) return { proactive: 'normal' };
+    if (cap === C.HIGH_CAP) return { proactive: 'high' };
     return { proactive: 'custom', cap: Math.max(1, Math.min(12, Math.round(cap))) };
   }
   function relOf(dt) {
@@ -153,11 +154,11 @@
     var per = String(dt.persona || '').split('\n'), tags = (dt.tags && dt.tags.core) || [], con = (dt.tags && dt.tags.contrast) || '';
     per = per.filter(function (ln) {
       var m = ln.match(/^性格：(.+)。$/);
-      if (m && tags.length && m[1].split('、').slice(0, tags.length).join('|') === tags.join('|')) { tags = m[1].split('、').slice(0, 5); return false; }
+      if (m && tags.length && m[1].split('、').slice(0, tags.length).join('|') === tags.join('|')) { tags = m[1].split('、').slice(0, C.TAG_MAX); return false; }
       if (con && ln === '反差：' + con + '。') return false;
       return true;
     });
-    d.intro = per.join('\n'); d.tags = tags.slice(0, 5); d.contrast = con;
+    d.intro = per.join('\n'); d.tags = tags.slice(0, C.TAG_MAX); d.contrast = con;
     var r = relOf(dt); d.rel = r.rel; d.relText = r.relText;
     d.growth = !(dt.growth && dt.growth.enabled === false);
     var pr = proOf(dt); d.proactive = pr.proactive; if (pr.cap) d.cap = pr.cap;
@@ -194,7 +195,7 @@
     var dt = ch.data || {}, pr = proOf(dt);
     d.name = ch.name || d.name; d.avatar = ch.avatar || '';
     d.growth = !(dt.growth && dt.growth.enabled === false);
-    var was = d.proactive === 'off' ? 0 : d.proactive === 'low' ? 2 : d.proactive === 'custom' ? +d.cap : 4, now = dt.proactiveOff ? 0 : +dt.proactiveDailyCap || 4;
+    var was = d.proactive === 'off' ? 0 : d.proactive === 'low' ? 2 : d.proactive === 'high' ? C.HIGH_CAP : d.proactive === 'custom' ? +d.cap : 4, now = dt.proactiveOff ? 0 : +dt.proactiveDailyCap || 4;
     if (was !== now) { d.proactive = pr.proactive; if (pr.cap) d.cap = pr.cap; }
     if (dt.speech && typeof dt.speech.callUser === 'string') d.callUser = dt.speech.callUser;
     return d;
@@ -297,7 +298,7 @@
       case 'rel': return [r.k === 'custom' ? one(d.relText, 16) || '自訂關係' : r.family ? '家人' + (d.relText ? '：' + one(d.relText, 12) : '') : r.n, '養成模式' + (d.growth ? '開' : '關'), d.circle.length && '身邊的人 ' + d.circle.length + ' 位'].filter(Boolean).join('・');
       case 'habit': return d.interests.slice(0, 3).join('、') || '作息、喜歡與不喜歡、雷點';
       case 'emo': return d.showMood ? '聊天室會顯示 TA 的心情' : '聊天室不顯示 TA 的心情';
-      case 'auto': return '主動傳訊息：' + (d.proactive === 'off' ? '關閉' : d.proactive === 'low' ? '偶爾' : d.proactive === 'custom' ? '每天最多 ' + d.cap + ' 次' : '一般');
+      case 'auto': return '主動傳訊息：' + (d.proactive === 'off' ? '關閉' : d.proactive === 'low' ? '偶爾' : d.proactive === 'high' ? '高頻率（會員）' : d.proactive === 'custom' ? '每天最多 ' + d.cap + ' 次' : '一般');
       case 'social': return [d.social.nick, d.social.id && '@' + d.social.id].filter(Boolean).join(' ') || '朋友圈的名字、帳號、簽名';
       case 'world': return (C.WORLDS.filter(function (w) { return w[0] === d.world; })[0] || C.WORLDS[0])[1];
       case 'ooc': L = d.rules.filter(function (x) { return String(x || '').trim(); }).length; return [d.opening.trim() ? '第一句話：' + one(d.opening, 12) : '沒有寫第一句話', L && '核心規則 ' + L + ' 條'].filter(Boolean).join('・');
@@ -354,7 +355,8 @@
         '<div class="ce-two"><button type="button" class="cr-btn ce-b" data-act="erevert">還原成上一次儲存的內容</button><button type="button" class="cr-btn p ce-b" data-act="esave"' + (S.busy === 'esave' ? ' disabled' : '') + '>' + (S.busy === 'esave' ? '<span class="spin"></span>儲存中…' : '儲存修改') + '</button></div></div>';
       if (d.xMode === 'delta' && String(d.xKeep || '').trim()) h += '<p class="cr-note ce-left">TA 原本有一段補充設定，沒辦法拆回下面的欄位（MBTI、說話細節、對話範例這些會先顯示空白）。原文都還在、TA 照樣照著演；要改它，到「開場白與規則」最下面。</p>';
     }
-    h += '<h3 class="cr-sec">' + (E.locked ? 'TA 的設定（只能看）' : 'TA 的設定') + '</h3><div class="ce-list">';
+    if (!E.locked) h += verCard(E);
+    h += '<h3 class="cr-sec">' + (E.locked ? 'TA 的設定（只能看）' : 'TA 的設定') + (E.locked ? '' : verNow(E)) + '</h3><div class="ce-list">';
     C.SECS.forEach(function (x) {
       if (x[0] === 'voice' || x[0] === 'mem') return;
       h += E.locked ? fixed(secTitle(x), sumOf(x[0], d)) : row('csec', secTitle(x), sumOf(x[0], d), { v: x[0] });
@@ -536,6 +538,90 @@
     });
   }
 
+  // ---------- 性格版本（同一位 TA 存幾套人設，切換時聊天記錄、記憶、關係都共用；後端 /api/characters/:id/versions） ----------
+  var VER_MAX = 4, A_VER;
+  function verOf(ch) {
+    var dt = (ch && ch.data) || {}, v = Array.isArray(dt.versions) && dt.versions.length ? dt.versions : [{ id: 'v1', name: '原本的樣子' }];
+    return { v: v, act: v.some(function (x) { return x.id === dt.activeVersion; }) ? dt.activeVersion : v[0].id };
+  }
+  function verName(ch, id) { var o = verOf(ch), x = o.v.filter(function (y) { return y.id === (id || o.act); })[0]; return x ? x.name : ''; }
+  function verNow(E) { var o = verOf(E.ch); return o.v.length > 1 ? '<small class="ce-vnow">・正在用「' + esc(verName(E.ch)) + '」</small>' : ''; }
+  function verCard(E) {
+    var o = verOf(E.ch), busy = S.busy === 'ver';
+    var h = '<div class="cr-card ce-ver"><h3 class="ce-h">性格版本</h3><p>同一位 TA 可以存好幾套性格，隨時切換（最多 ' + VER_MAX + ' 套）。換的是人設、背景、說話方式、開場白和補充設定；名字、頭像、聲音、關係、聊天記錄和記憶都共用。下面「TA 的設定」改的是正在用的那一套。</p><div class="ce-list">';
+    o.v.forEach(function (x) {
+      var on = x.id === o.act;
+      h += '<div class="ce-row ce-vrow' + (on ? ' on' : '') + '"><span class="tx"><b>' + esc(x.name) + '</b><small>' + (on ? '正在用' : '沒在用') + (x.builtin ? '・內建' : '') + '</small></span>' +
+        (on ? '<em>使用中</em>' : '<button type="button" class="cr-btn ce-vb" data-act="ver-go" data-id="' + esc(x.id) + '"' + (busy ? ' disabled' : '') + '>切換</button>') +
+        '<button type="button" class="ce-vmore" data-act="ver-more" data-id="' + esc(x.id) + '" aria-label="' + esc(x.name) + '：改名或刪除"><span aria-hidden="true">⋯</span></button></div>';
+    });
+    h += '</div>';
+    h += o.v.length < VER_MAX ? '<button type="button" class="cr-btn ce-b ce-vnew" data-act="ver-new"' + (busy ? ' disabled' : '') + '>' + svg(IC_COPY) + '新增一個版本（照正在用的複製）</button>' : '<p class="ce-vfull">已經有 ' + VER_MAX + ' 個版本了，要新增先刪掉一個。</p>';
+    return h + '</div>';
+  }
+  /** 這台留的表單內容也照版本分開放：換過去時拿那一版自己的，沒有就照角色資料重新讀 */
+  function verStash(id, was, now, op) {
+    var rec = recOf(id); if (!rec) return;
+    var vs = isObj(rec.vers) ? rec.vers : {}, out = { at: rec.at || Date.now() };
+    if (op === 'delete') { delete vs[was]; if (rec.d) out.d = rec.d; if (rec.undo) out.undo = rec.undo; }
+    else {
+      if (rec.d) vs[was] = rec.d;
+      var nd = op === 'create' ? rec.d : vs[now];
+      delete vs[now];
+      if (nd) out.d = nd;
+    }
+    if (Object.keys(vs).length) out.vers = vs;
+    putRec(id, out.d || out.vers ? out : null);
+  }
+  function verOp(body, b) {
+    var E = S.edit; if (!E || E.locked || S.busy) return;
+    if ((body.op === 'switch' || body.op === 'create') && E.dirty) { C.toast('先儲存或還原目前的修改，再' + (body.op === 'switch' ? '切換' : '新增') + '版本'); return; }
+    var was = verOf(E.ch).act;
+    S.busy = 'ver'; if (b) { b.disabled = true; }
+    api('/api/characters/' + cid(E.id) + '/versions', { method: 'POST', body: body }).then(function (ch) {
+      if (!ch || !ch.id) throw new Error('沒有成功');
+      S.busy = ''; C.closeSheet();
+      if (S.edit !== E) return;
+      var now = verOf(ch).act;
+      if (body.op === 'delete') verStash(E.id, body.id, now, 'delete');
+      else if (now !== was) verStash(E.id, was, now, body.op);
+      signal(E.id);
+      var home = E.home, conv = E.conv; setup(ch, home); S.edit.conv = conv;
+      var msg = body.op === 'switch' ? '換成「' + verName(ch) + '」了。聊天記錄和記憶都還在，TA 下一句話就會照這一版說。' : body.op === 'create' ? '新增了「' + verName(ch) + '」，現在用的就是它：照之前那一版複製的，到下面「TA 的設定」改成你要的樣子。' : body.op === 'rename' ? '改好名字了。' : '刪掉了。';
+      if (S.cs) S.cs.flash = msg;
+      C.render(); try { C.main.scrollTop = 0; } catch (e) { /* 略過 */ }
+      C.toast(body.op === 'switch' ? '已切換版本' : body.op === 'create' ? '已新增版本' : body.op === 'rename' ? '已改名' : '已刪除版本');
+    }).catch(function (e) {
+      S.busy = ''; if (b && b.isConnected) b.disabled = false;
+      if (S.view === 'cset') C.render();
+      console.warn('[性格版本]', body.op, e && e.message);
+      C.toast(e && e.message && !/^HTTP|offline/.test(e.message) ? e.message : '沒有改成功，等一下再試');
+    });
+  }
+  function verInput(v) { return '<label class="cr-f" style="margin-top:12px"><span>版本名字</span><input class="cr-in" data-x="ver-name" value="' + esc(v || '') + '" maxlength="16" placeholder="例如：學生會長・一般版、毒舌版" autocomplete="off"></label>'; }
+  function verVal() { var el = document.querySelector('[data-x="ver-name"]'); return el ? String(el.value || '').replace(/\s+/g, ' ').trim().slice(0, 16) : ''; }
+  A_VER = {
+    'ver-go': function (b) { verOp({ op: 'switch', id: b.getAttribute('data-id') }, b); },
+    'ver-new': function () {
+      var E = S.edit; if (!E) return;
+      if (E.dirty) { C.toast('先儲存或還原目前的修改，再新增版本'); return; }
+      C.openSheet('<h3 id="sh-title">新增一個性格版本</h3><p class="sub">會照正在用的「' + esc(verName(E.ch)) + '」複製一份，然後換到新的這一份；原本那一版會留著，隨時可以換回來。</p>' + verInput('') +
+        '<div class="ce-two" style="margin-top:14px"><button type="button" class="cr-btn ce-b" data-act="cs-close">先不要</button><button type="button" class="cr-btn p ce-b" data-act="ver-new-yes">新增</button></div>', '[data-x="ver-name"]');
+    },
+    'ver-new-yes': function (b) { var n = verVal(); if (!n) { C.toast('幫這個版本取個名字'); return; } verOp({ op: 'create', name: n }, b); },
+    'ver-more': function (b) {
+      var E = S.edit; if (!E) return;
+      var id = b.getAttribute('data-id'), o = verOf(E.ch), x = o.v.filter(function (y) { return y.id === id; })[0]; if (!x) return;
+      var on = id === o.act, canDel = !on && !x.builtin;
+      C.openSheet('<h3 id="sh-title">「' + esc(x.name) + '」</h3><p class="sub">' + (on ? '這是正在用的版本。' : '這個版本現在沒在用。') + (x.builtin ? '內建的版本可以改名，不能刪。' : '') + '</p>' + verInput(x.name) +
+        '<button type="button" class="cr-btn p ce-b" style="width:100%;margin-top:10px" data-act="ver-ren-yes" data-id="' + esc(id) + '">儲存名字</button>' +
+        (canDel ? '<button type="button" class="cr-btn ce-b ce-red" style="width:100%;margin-top:8px" data-act="ver-del-yes" data-id="' + esc(id) + '">刪掉這個版本（救不回來）</button>' : on && !x.builtin && o.v.length > 1 ? '<p class="ce-sh">要刪掉這一版，先切換到別的版本。</p>' : '') +
+        '<button type="button" class="cr-btn ce-b" style="width:100%;margin-top:8px" data-act="cs-close">關閉</button>', '[data-x="ver-name"]');
+    },
+    'ver-ren-yes': function (b) { var n = verVal(); if (!n) { C.toast('名字不能空白'); return; } verOp({ op: 'rename', id: b.getAttribute('data-id'), name: n }, b); },
+    'ver-del-yes': function (b) { verOp({ op: 'delete', id: b.getAttribute('data-id') }, b); }
+  };
+
   // ---------- 刪除、複製 ----------
   function askDelete() {
     var E = S.edit; if (!E) return;
@@ -624,6 +710,7 @@
   };
   A['cs-undo-yes'] = undoLast;
   A['cs-close'] = function () { C.closeSheet(); };
+  Object.keys(A_VER).forEach(function (k) { A[k] = A_VER[k]; });
   A['cs-del'] = askDelete;
   A['cs-del-yes'] = doDelete;
   A['cs-copy'] = askCopy;

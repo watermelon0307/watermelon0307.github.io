@@ -17,6 +17,8 @@
 // 回應：{ title, owner, tname, desc, dur, part, pages, cid, sub: { lan, cues:[{s,e,t}] } | null, subWhy?, dm: [[秒, 文字], …], dmTotal, dmWhy? }
 //       GET（不帶參數）回 { ok: true, v }（看有沒有部署好）
 
+import { originOk, siteList } from "../_shared/origins.ts";
+
 const VERSION = 1;
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 const MAX_DM = 3000, MAX_CUES = 3000, MAX_DESC = 600;
@@ -124,8 +126,7 @@ export function makeHandler(env: Env, fx: Fx = fetch) {
   const get = (k: string) => String(env.get(k) ?? "").trim();
   const hits = new Map<string, number[]>();
   let wbi: { img: string; sub: string; at: number } | null = null;
-  const origins = () => (get("BILI_ORIGINS") || get("WARMTH_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
-  const allowed = (o: string) => !!o && (origins().includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
+  const allowed = (o: string) => originOk(o, siteList(get("BILI_ORIGINS"), get("WARMTH_ORIGINS")));   // 網站＋App（capacitor://localhost、https://localhost）＋本機測試：_shared/origins.ts
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";
     const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Max-Age": "86400" };

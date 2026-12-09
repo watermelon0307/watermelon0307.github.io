@@ -9,7 +9,8 @@
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Home"></script>
 <script src="icons.js"></script>
-<script src="adapters.js"></script>
+<script src="../yw-timelab.js"></script><!-- 時光番茄鐘的計時與任務（主畫面的時光番茄鐘小組件和 TimeLab.html 共用） -->
+<script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
 <script src="home-chat.js"></script><!-- 聊天入口：名字膠囊、第一次進主畫面的「聊天在這裡」提示 -->
 <script src="home-library.js"></script>
 <script src="home-sticky.js"></script>
@@ -1478,6 +1479,7 @@ class Component extends DCLogic {
     market: { n: '應用市場', k: '商店 下載 主題 美化 狀態欄 桌布 圖示 氣泡 分享 App', href: 'Market.html', g: 'gMood', glow: 'rgba(255,190,150,.32)', d: 'M4 9.5 5.5 4.5h13L20 9.5M4 9.5c0 1.4 1.1 2.5 2.5 2.5S9 10.9 9 9.5c0 1.4 1.1 2.5 2.5 2.5h1c1.4 0 2.5-1.1 2.5-2.5 0 1.4 1.1 2.5 2.5 2.5S20 10.9 20 9.5M5.5 12v7.5h13V12M10 19.5v-4.5h4v4.5' },   // 應用市場（os/Market.html）：官方精選（離線）＋玩家分享
     space: { n: '3D 房間', href: 'Space.html', g: 'gChat', glow: 'rgba(127,227,255,.32)', d: 'M3.5 10.2 12 4l8.5 6.2V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM9 20v-5.5h6V20M7.2 10.5h.01M16.8 10.5h.01' },
     ledger: { n: '歲序簿', href: 'Ledger.html', g: 'gChat', glow: 'rgba(108,134,230,.3)', d: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM11.3 7.2l5.3 8-9.3-.9zM12 1.8V4M12 20v2.2M1.8 12H4M20 12h2.2M12 11.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z' },
+    timelab: { n: '時光番茄鐘', k: '番茄鐘 專注 計時 任務 待辦 習慣 打卡 環境音 白噪音 TIME LAB 讀書 自習', href: 'TimeLab.html', g: 'gCycle', glow: 'rgba(170,200,160,.32)', d: 'M12 7.5c-4.4 0-7.5 2.9-7.5 6.4S7.6 20.5 12 20.5s7.5-3.1 7.5-6.6S16.4 7.5 12 7.5zM12 7.5V4.5M9 6.5c1-.9 2-1.2 3-1M15 6.5c-1-.9-2-1.2-3-1M12 11v3.2l2 1.3' },
     boardclub: { n: '桌遊俱樂部', href: 'BoardClub.html', g: 'gMood', glow: 'rgba(217,199,156,.3)', d: 'M12 3.6a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM10.2 9.4h3.6M10.7 9.4l-1.2 6.1h5l-1.2-6.1M3.6 17.4 12 13.9l8.4 3.5L12 20.9z' },
     paint: { n: '流光畫室', href: 'Paint.html', img: 'lumina/lumina-icon-256.webp', g: 'gCycle', glow: 'rgba(255,190,170,.3)', d: 'M19.5 4.5c-2.6.4-6.3 3.4-9 7.2l2.3 2.3c3.8-2.7 6.8-6.4 6.7-9.5zM10.2 12.3c-1.8 0-3.3 1.4-3.4 3.2-.1 1.6-1 2.6-2.3 3 2.4 1.4 5.7 1 6.9-1.3.6-1.2.4-2.6-.3-3.6z' },
     store: { n: '餘溫商城', href: 'Store.html', g: 'gMood', glow: 'rgba(205,181,138,.34)', d: 'M5.5 8.5h13l-1 11.5h-11zM9 8.5V7a3 3 0 0 1 6 0v1.5M12 12.2l.8 1.7 1.8.3-1.3 1.2.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.2 1.8-.3z' },
@@ -1843,7 +1845,7 @@ class Component extends DCLogic {
   }
   // ---------- 資料 ----------
   zhNum(n) { const d = '零一二三四五六七八九'; if (n < 10) return d[n]; if (n < 20) return '十' + (n % 10 ? d[n % 10] : ''); return d[Math.floor(n / 10)] + '十' + (n % 10 ? d[n % 10] : ''); }
-  sched(k, h, day) { const L = k === 'zhou' ? (day % 2 ? this.SCHED.zhouN : this.SCHED.zhouD) : this.SCHED[k]; let a = L[0][1]; L.forEach((x) => { if (h >= x[0]) a = x[1]; }); return a; }
+  sched(k, h, day) { const L = k === 'zhou' ? (day % 2 ? this.SCHED.zhouN : this.SCHED.zhouD) : (this.SCHED[k] || [[0, '睡著了'], [8, '起床了'], [9, '在忙'], [12, '午休中'], [13, '在忙'], [19, '有空'], [23, '準備睡了']]); let a = L[0][1]; L.forEach((x) => { if (h >= x[0]) a = x[1]; }); return a; }
   moodOf(k, d) { const seed = (d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate()) * 7 + ({ yan: 1, bai: 2, zhou: 3 }[k] || 0) * 13 + Math.floor(d.getHours() / 6); return this.NMOOD[seed % this.NMOOD.length]; }
   relT(ts, now) { const m = Math.floor((now - ts) / 60000); if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前'; if (m < 1440) return Math.floor(m / 60) + ' 小時前'; return Math.floor(m / 1440) + ' 天前'; }
   smsRows(n) {
@@ -1944,12 +1946,12 @@ class Component extends DCLogic {
       Object.assign(base.nc, { has: !!(ns && typeof ns.min === 'number'), day: ns ? 'DAY ' + String(ns.day || 1).padStart(3, '0') : '尚未入城', time: ns && typeof ns.min === 'number' ? this.p2(Math.floor(ns.min / 60) % 24) + ':' + this.p2(Math.floor(ns.min % 60)) : '--:--', wx: ns ? this.NWX[ns.wx] || '' : '', who: cz && cz.name ? String(cz.name) : '新市民', coin: ns && typeof ns.coin === 'number' ? ns.coin.toLocaleString('en-US') + ' NC' : '', href: ns ? 'NeonCity.dc.html' : 'Arrival.dc.html' });
       base.href = base.nc.href;
     } else if (x.k === 'status') {
-      const ks = x.c.who && x.c.who !== 'all' && this.WHO[x.c.who] ? [x.c.who] : ['yan', 'bai', 'zhou'], h = d.getHours(), day = d.getDate();
+      const ks = x.c.who && x.c.who !== 'all' && this.WHO[x.c.who] ? [x.c.who] : Object.keys(this.WHO).slice(0, 3), h = d.getHours(), day = d.getDate();
       const rows = ks.map((k) => { const W = this.WHO[k], a = this.sched(k, h, day); return { who: W.who, mark: W.mark, color: W.color, ink: W.ink, act: a, dot: /睡/.test(a) ? '#7889B0' : '#5FE0B0' }; });
       base.st.rows = rows; base.st.one = rows[Math.floor(now / 6000) % rows.length] || base.st.one;
     } else if (x.k === 'mood') {
-      const k = this.WHO[x.c.who] ? x.c.who : 'yan', W = this.WHO[k], M = this.moodOf(k, d);
-      Object.assign(base.md, { who: W.who, mark: W.mark, color: W.color, ink: W.ink, mood: M[0], mc: M[1], e: M[2], m: M[3], note: '今天的心情' });
+      const k = this.WHO[x.c.who] ? x.c.who : Object.keys(this.WHO)[0], W = k ? this.WHO[k] : { who: '還沒有角色', mark: '?', color: '#8A92B0', ink: '#ffffff' }, M = this.moodOf(k || '', d);
+      Object.assign(base.md, { who: W.who, mark: W.mark, color: W.color, ink: W.ink, mood: M[0], mc: M[1], e: M[2], m: M[3], note: k ? '今天的心情' : '建立角色之後會出現在這裡' });
     } else if (x.k === 'cycle') {
       // 月汐：外觀和文字都由 cycle-core.js 的 MoonCore.widget 決定（跟著月汐選的小組件主題；設定「不在主畫面顯示」時只剩「點一下打開月汐」）
       const C = s.cy && s.cy[x.sz === 'm' ? 'm' : 's'];
@@ -2061,7 +2063,7 @@ class Component extends DCLogic {
       isDuo: !!w && w.k === 'duo' && typeof this.openDuo === 'function', duoGo: () => { this.setState({ wed: null }); this.openDuo(); },
       isQuote: !!w && w.k === 'quote', qtext: c.text || '', onQtext: (e) => this.wCfg(id, { text: String((e && e.target && e.target.value) || '').slice(0, 40) }),
       isSms: !!w && w.k === 'sms', modes: this.SMMODE.map((m) => ({ n: m[1], on: chip(c.mode === m[0]), go: () => this.wCfg(id, { mode: m[0] }) })),
-      isWho: !!w && (w.k === 'status' || w.k === 'mood'), whos: (w && w.k === 'status' ? [['all', '三個人']] : []).concat([['yan', '沈硯'], ['bai', '江逾白'], ['zhou', '顧聞舟']]).map((q) => ({ n: q[1], on: chip(c.who === q[0]), go: () => this.wCfg(id, { who: q[0] }) })),
+      isWho: !!w && (w.k === 'status' || w.k === 'mood'), whos: (w && w.k === 'status' ? [['all', Object.keys(this.WHO).length === 3 ? '三個人' : '大家']] : []).concat(Object.keys(this.WHO).map((k) => [k, this.whoOf(k).who])).map((q) => ({ n: q[1], on: chip(c.who === q[0]), go: () => this.wCfg(id, { who: q[0] }) })),
       isTodo: !!w && w.k === 'todo', todos: (c.items || []).map((it, j) => ({ t: it.t, done: chip(it.d), tog: () => this.wCfg(id, { items: c.items.map((y, q) => (q === j ? { t: y.t, d: !y.d } : y)) }), rm: () => this.wCfg(id, { items: c.items.filter((y, q) => q !== j) }) })),
       tnew: s.tnew, onTnew: (e) => this.setState({ tnew: String((e && e.target && e.target.value) || '').slice(0, 24) }), tadd: () => { const t = String(this.state.tnew || '').trim(); if (!t) return; if ((c.items || []).length >= 8) { this.flash('最多 8 件'); return; } this.wCfg(id, { items: (c.items || []).concat([{ t, d: false }]) }); this.setState({ tnew: '' }); }, tkey: (e) => { if (e && e.key === 'Enter' && !(e.nativeEvent && e.nativeEvent.isComposing)) { e.preventDefault(); const t = String(this.state.tnew || '').trim(); if (t && (c.items || []).length < 8) { this.wCfg(id, { items: (c.items || []).concat([{ t, d: false }]) }); this.setState({ tnew: '' }); } } },
       noUp: i <= 0, noDn: i < 0 || i >= same.length - 1, up: () => this.wMove(id, -1), dn: () => this.wMove(id, 1), noPrev: !w || w.p <= 0, noNext: !w || w.p >= 4, prev: () => this.wPage(id, -1), next: () => this.wPage(id, 1),
@@ -2187,8 +2189,12 @@ class Component extends DCLogic {
       });
     });
   }
+  // 聯絡人名單（WHO）登入後會換成 App 裡真的角色（os/demo-chars.js），示範的三位不一定還在：
+  // 舊的通話紀錄、正在看的聯絡人、撥號比對到的號碼都可能指著已經不在的代號，一律經過這裡拿，找不到就是「已刪除的角色」，畫面不會整頁壞掉
+  whoOf(k) { const w = k ? this.WHO[k] : null; return w || { who: k ? '已刪除的角色' : '未知號碼', mark: '?', color: '#8A92B0', ink: '#FFFFFF', tint: 'rgba(138,146,176,.35)', status: '', dot: '#8A92B0', gone: true }; }
   incoming(k) {
     if (this.state.call) return;
+    if (k && !this.WHO[k]) return;
     this.setState({ call: { k, dir: 'in', phase: 'ring' }, secs: 0, mute: false, spk: false, vid: false, qm: false, pipD: null, contact: null });
     const t0 = Date.now();
     this.ringT = t0;
@@ -2199,7 +2205,7 @@ class Component extends DCLogic {
       this.setState({ call: null, missed: this.state.phone ? this.state.missed : this.state.missed + 1 });
     });
   }
-  waitCall = () => { if (this.state.call) return; this.flash('好，等他打來…'); this.later(1600, () => this.incoming(['yan', 'bai', 'zhou'][this.state.outN % 3])); };
+  waitCall = () => { if (this.state.call) return; this.flash('好，等他打來…'); const ks = Object.keys(this.WHO); if (!ks.length) { this.flash('還沒有可以打給你的角色'); return; } this.later(1600, () => this.incoming(ks[this.state.outN % ks.length])); };
   accept = () => { const x = this.state.call; if (x && x.phase === 'ring') this.setState({ call: Object.assign({}, x, { phase: 'live' }), secs: 0 }); };
   decline = () => {
     const x = this.state.call;
@@ -2207,7 +2213,7 @@ class Component extends DCLogic {
     this.addRec({ k: x.k, dir: 'missed', dur: 0, note: '已拒絕' });
     this.setState({ call: null, missed: this.state.phone ? this.state.missed : this.state.missed + 1 });
   };
-  quickMsg = () => { const x = this.state.call; if (!x) return; this.addRec({ k: x.k, dir: 'missed', dur: 0, note: '已傳訊息' }); this.setState({ call: null }); this.flash('已傳給 ' + this.WHO[x.k].who + '：「晚點打給你。」'); };
+  quickMsg = () => { const x = this.state.call; if (!x) return; this.addRec({ k: x.k, dir: 'missed', dur: 0, note: '已傳訊息' }); this.setState({ call: null }); this.flash('已傳給 ' + (x.k ? this.whoOf(x.k).who : x.num || '對方') + '：「晚點打給你。」'); };
   hangup = () => {
     const x = this.state.call;
     if (!x || x.phase === 'ended') return;
@@ -2429,7 +2435,7 @@ class Component extends DCLogic {
   }
   // 不放在主畫面的 App（2026-12）：錢包搬進聊天的「我」分頁；遊戲搭子、圓桌會議、流光畫室、桌遊俱樂部搬到應用市場，
   // 在市場按「取得」才會出現在主畫面（清單在 warmth.market.builtin，見 os/market-builtin.js）
-  mktIds() { return ['buddy', 'roundtable', 'paint', 'boardclub']; }
+  mktIds() { return ['buddy', 'roundtable', 'paint', 'boardclub', 'timelab']; }   // timelab：時光番茄鐘（2026-12 新 App，一開始就只在市場）
   mktGot() {
     let a = [];
     try { a = JSON.parse(window.localStorage.getItem('warmth.market.builtin') || '[]'); } catch (e) { a = []; }
@@ -2621,22 +2627,22 @@ class Component extends DCLogic {
   renderVals() { const o = this.renderVals0(); o.np = this.npVals(); return o; }
   renderVals0() {
     const s = this.state, d = new Date(s.now), W = this.WHO, IC = this.ICO, c = s.call, A = this.A;
-    const nameOf = (r) => (r.k ? W[r.k].who : r.num || '未知號碼');
+    const nameOf = (r) => (r.k ? this.whoOf(r.k).who : r.num || '未知號碼');
     const recRows = s.rec.filter((r) => s.rf === 'all' || r.dir === 'missed').map((r) => {
-      const w = r.k ? W[r.k] : null, miss = r.dir === 'missed';
+      const w = r.k ? W[r.k] || null : null, miss = r.dir === 'missed';
       const sub = (miss ? (r.note || '未接來電') : (r.dir === 'in' ? '來電' : '撥出') + (r.dur ? ' · ' + this.dur(r.dur) : r.note ? ' · ' + r.note : '')) + (r.note && !miss && r.dur ? ' · ' + r.note : '');
       return {
         name: nameOf(r), mark: w ? w.mark : '#', color: w ? w.color : 'var(--wk-surface-2)', ink: w ? w.ink : 'var(--wk-ink-2)',
         nameInk: miss ? 'var(--wk-bad)' : 'var(--wk-ink)', icon: IC[r.dir], sub, when: this.when(r.at),
         aria: '回撥 ' + nameOf(r), infoAria: nameOf(r) + ' 的聯絡資訊',
-        call: () => this.dialOut(r.k, r.num), info: () => { if (r.k) this.setState({ contact: r.k }); }
+        call: () => this.dialOut(r.k, r.num), info: () => { if (r.k && this.WHO[r.k]) this.setState({ contact: r.k }); else if (r.k) this.flash('這位角色已經不在聯絡人裡了'); }
       };
     });
     const tabs = [['recent', '最近通話'], ['contacts', '聯絡人'], ['keypad', '撥號']];
     const pane = (k) => s.tab === k;
-    const ck = s.contact, cw = ck ? W[ck] : W.yan;
+    const ck = s.contact && W[s.contact] ? s.contact : null, cw = this.whoOf(ck || Object.keys(W)[0]);
     const live = !!c && c.phase === 'live', ringing = !!c && c.phase === 'ring';
-    const cvw = c && c.k ? W[c.k] : null;
+    const cvw = c && c.k ? W[c.k] || null : null;
     let status = '';
     if (c) {
       if (c.phase === 'ring') status = c.dir === 'in' ? (s.vid ? '視訊來電' : '來電') : '正在撥號';
@@ -2649,7 +2655,7 @@ class Component extends DCLogic {
     const vidOn = s.vid && live;
     const pc = s.pipD || { x: this.PIPC[s.pip][0], y: this.PIPC[s.pip][1] };
     const digits = s.dial;
-    const match = Object.keys(this.NUM).find((k) => digits.length >= 4 && this.NUM[k].indexOf(digits) === 0);
+    const match = Object.keys(this.NUM).find((k) => W[k] && digits.length >= 4 && this.NUM[k].indexOf(digits) === 0);
     const fmt = (n) => (n.length > 4 ? n.slice(0, 4) + ' ' + n.slice(4, 7) + (n.length > 7 ? ' ' + n.slice(7) : '') : n);
     const keyList = (fn) => this.KEYS.map((k) => ({ d: k[0], l: k[1], press: () => fn(k[0]) }));
     const L = s.dr ? this.preview(s.L, s.dr.id, s.dr.tg) : s.L;
@@ -2755,7 +2761,7 @@ class Component extends DCLogic {
         who: cw.who, mark: cw.mark, color: cw.color, ink: cw.ink, status: cw.status,
         call: () => { if (ck) this.dialOut(ck); },
         video: () => { if (ck) this.dialOut(ck, null, true); },
-        ring: () => { const k = ck; if (!k) return; this.setState({ contact: null }); this.flash('已請 ' + W[k].who + ' 打給你'); this.later(1800, () => this.incoming(k)); },
+        ring: () => { const k = ck; if (!k) return; this.setState({ contact: null }); this.flash('已請 ' + this.whoOf(k).who + ' 打給你'); this.later(1800, () => this.incoming(k)); },
         recent: s.rec.filter((r) => r.k === ck).slice(0, 3).map((r) => ({ sub: r.dir === 'missed' ? (r.note || '未接來電') : (r.dir === 'in' ? '來電' : '撥出') + (r.dur ? ' · ' + this.dur(r.dur) : ''), ink: r.dir === 'missed' ? 'var(--wk-bad)' : 'var(--wk-ink)', when: this.when(r.at) })),
         none: !s.rec.some((r) => r.k === ck)
       },
@@ -2835,6 +2841,7 @@ class Component extends DCLogic {
     moodrec: ['心情記錄', 'life', 'grd', 'mood', 'L', '選一個顏色記下今天的心情', [], { log: {} }],
     water: ['喝水提醒', 'life', 'gen', 'water', 'S', '記錄今天喝了幾杯水', [], { goal: 8, log: {} }],
     focus: ['專注計時器', 'life', 'gen', 'focus', 'S', '自訂專注與休息時間，結束時提醒', [], { f: 25, r: 5, done: {} }],
+    timelab: ['時光番茄鐘', 'life', 'gen', 'timelab', 'M', '和時光番茄鐘 App 同一個計時：開始、暫停、跳過、今日任務與等級（要先在應用市場取得）', [], {}],
     words: ['單字卡', 'life', 'card', 'words', 'M', '日文、英文與自訂詞庫，輕觸翻面', [], { deck: 'ja', i: 0, known: {}, mine: [] }],
     polaroid: ['拍立得', 'life', 'img', 'polaroid', 'T', '放一張照片，寫下手寫文字', [], { img: '', cap: '那天的雲' }],
     habit: ['習慣日曆', 'life', 'grd', 'habit', 'M', '最多三個習慣，輕觸今天打卡', [], { habits: [{ n: '喝水', m: {} }, { n: '散步', m: {} }] }],
@@ -3226,6 +3233,7 @@ class Component extends DCLogic {
     assets: 'M4 7.5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5h11M15.5 13.5h2', attrs: 'M4 20V10M10 20V4M16 20v-7M22 20H2', talent: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.3 6L12 16.4 6.6 19.4l1.3-6L3.4 9.3l6-.7z',
     transit: 'M7 3h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM4 11h16M8 21l2-3M16 21l-2-3M8 15h.01M16 15h.01',
     play: 'M8 5v14l11-7z', pause: 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z', next: 'M6 5l9 7-9 7zM17 5h2v14h-2z', prev: 'M18 5l-9 7 9 7zM5 5h2v14H5z', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
+    timelab: 'M12 7.5c-4.4 0-7.5 2.9-7.5 6.4S7.6 20.5 12 20.5s7.5-3.1 7.5-6.6S16.4 7.5 12 7.5zM12 7.5V4.5M9 6.5c1-.9 2-1.2 3-1M15 6.5c-1-.9-2-1.2-3-1M12 11v3.2l2 1.3',
     reset: 'M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4', sort: 'M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3', stop: 'M6 6h12v12H6z'
   };
   csSz(w, h) { if (w < 140 || h < 120) return 'xs'; if (w >= 300 && h >= 300) return 'l'; if (w >= 300) return 'm'; if (h >= 300) return 't'; return 's'; }
@@ -3494,6 +3502,52 @@ class Component extends DCLogic {
     if (o.sz === 's' || o.sz === 'xs' || o.sz === 't') G.lay += ' gl-c';
     G.btns = [{ cls: 'ic', t: '少一杯', ico: this.CSICO.minus, go: () => this.csWater(it.id, -1) }, { cls: 'pri', t: '喝了一杯', ico: this.CSICO.plus, go: () => this.csWater(it.id, 1) }];
     if (o.sz === 'xs') G.btns = G.btns.slice(1);
+  }
+  // 時光番茄鐘（2026-12）：和 os/TimeLab.html 共用 ../yw-timelab.js 的同一個計時、任務與等級；要先在應用市場取得（warmth.market.builtin 裡有 timelab）
+  csTl() {
+    const T = window.YWTimeLab; if (!T) return null;
+    if (!this._tlOn) this._tlOn = T.on((s, ev) => { this._tlS = s; if (ev && ev.length) this.csTlEv(ev); this.setState({ csTl: Date.now() }); });
+    return T;
+  }
+  csTlS(T) { if (!this._tlS) this._tlS = T.load(); return this._tlS; }
+  csTlAct(name, arg) {
+    const T = this.csTl(); if (!T) return;
+    if (!T.installed()) { this.csToast('先到應用市場取得時光番茄鐘'); return; }
+    T.act(name, arg);
+  }
+  csTlEv(ev) {
+    ev.forEach((e) => {
+      if (e.k === 'done' && !e.late && !e.stop) { this.csBeep(); this.csToast(e.ph === 'focus' ? '專注完成！休息一下吧' : '休息結束，準備下一輪'); }
+      else if (e.k === 'lv') this.csToast('時光番茄鐘升級了：Lv.' + e.lv);
+    });
+  }
+  // 到點後多等 1.5 秒再結算：時光番茄鐘本身開著的話，讓它自己結算（它那邊會響鈴、跳獎勵）
+  csTlTick(now) {
+    const T = this.csTl(); if (!T || !T.installed()) return;
+    const t = this.csTlS(T).t;
+    if (t && T.running(t) && !t.up && T.elapsed(t, now) >= t.dur + 1500) T.get();
+  }
+  csG_timelab(it, v, o, G) {
+    const T = this.csTl(); G.t = '時光番茄鐘';
+    if (!T) { this.csEmp(G, '時光番茄鐘還沒載入'); return; }
+    if (!o.demo && !T.installed()) { this.csEmp(G, '到應用市場取得時光番茄鐘，就能在這裡開始專注', '去應用市場', this.csGoBtn('Market.html')); return; }
+    const s = this.csTlS(T), t = s.t, now = o.now, run = T.running(t), paused = !!t && !run && t.acc > 0, ph = t ? t.ph : 'focus', up = !!(t && t.up);
+    const ms = !t ? T.phaseMin(s, 'focus') * 60000 : up ? T.elapsed(t, now) : T.remain(t, now);
+    const frac = !t ? 0 : up ? (T.elapsed(t, now) % 3600000) / 3600000 : t.dur ? T.elapsed(t, now) / t.dur : 0;
+    const sec = Math.max(0, Math.round(ms / 1000)), d = s.days[T.dayKey(now)] || { m: 0, n: 0 }, L = T.level(s.me.exp);
+    const task = t && t.task ? s.tasks.find((x) => x.id === t.task) : null;
+    G.tr = 'Lv.' + L.lv + ' · 今天 ' + d.n + ' 顆';
+    G.ring = this.csRing(frac, this.csP2(Math.floor(sec / 60)) + ':' + this.csP2(sec % 60), ph === 'focus' ? (paused ? '暫停中' : up ? '正計時' : '專注') : '休息', o.sz === 'xs' ? 52 : o.sz === 's' ? 74 : 92);
+    if (o.sz !== 'm' && o.sz !== 'l') G.lay += ' gl-c';
+    const tog = { cls: 'pri', t: run ? '暫停' : paused ? '繼續' : '開始', ico: run ? this.CSICO.pause : this.CSICO.play, go: () => this.csTlAct('toggle') };
+    const busy = run || paused || ph !== 'focus';
+    G.btns = o.sz === 'xs' ? [tog] : [tog, busy ? { cls: 'ic', t: '跳過這一段', ico: this.CSICO.next, go: () => this.csTlAct('skip') } : { cls: 'ic', t: '打開時光番茄鐘', ico: this.CSICO.timelab, go: this.csGoBtn('TimeLab.html') }];
+    if (o.sz === 'm' || o.sz === 'l' || o.sz === 't') { G.lOn = true; G.l = task ? '正在做：' + task.t : run && ph !== 'focus' ? '休息一下，喝口水' : '今天 ' + Math.round(d.m) + ' / ' + s.cfg.goal + ' 分鐘'; }
+    if (o.sz === 'l' || o.sz === 't') {
+      const td = T.todayTasks(s, now).filter((x) => !T.taskDone(x, now));
+      G.rows = td.slice(0, o.sz === 'l' ? 4 : 3).map((x) => { const c = T.find(T.CATS, x.cat) || T.CATS[0]; return { cls: 'chk csb', c: c[2], m: '', a: x.t, b: c[1], go: () => this.csTlAct('task', x.id) }; });
+      if (!td.length) G.rows = [{ cls: 'dot', c: v.c, m: '', a: '今天的任務都完成了', b: '', go: this._csN }];
+    }
   }
   csG_focus(it, v, o, G) {
     const c = it.cfg, rt = o.rt, fm = rt.fm || 'f', total = (fm === 'f' ? c.f : c.r) * 60000, run = !!rt.end, left = run ? Math.max(0, rt.end - o.now) : (rt.left != null ? rt.left : total);
@@ -3825,6 +3879,7 @@ class Component extends DCLogic {
     else if (t === 'talent') this.csRtSet(it.id, { ti: Math.max(0, (rt.ti || 0) + nx) });
     else if (t === 'calendar' && kind !== 'tap') this.csRtSet(it.id, { mo: (rt.mo || 0) + nx });
     else if (t === 'focus' && kind === 'tap') this.csFocus(it.id, rt.end ? 'pause' : 'start');
+    else if (t === 'timelab' && kind === 'tap') { const T = this.csTl(); if (T && !T.installed()) this.csGo('Market.html'); else this.csTlAct('toggle'); }
   }
   csDo(act, arg, it, b) {
     if (act === 'app') this.csGo(arg);
@@ -3885,6 +3940,7 @@ class Component extends DCLogic {
         else this.csToast('休息結束，準備下一輪');
       }
     });
+    if (board && board.items.some((x) => x.type === 'timelab')) this.csTlTick(now);
     if (rch) up.csRt = R;
     this.setState(up);
     if (live && board) this.csRuleTick(board);
@@ -4015,7 +4071,7 @@ class Component extends DCLogic {
   csUnmount() { clearInterval(this._csT); this.csAudioOff(); }
   csHostToast(t) { if (this.flash) this.flash(t); }
   csHostGo(href) {
-    const ok = this.CSAPP.some((a) => a[0] === href) || href === 'Arrival.dc.html' || href === 'Components.dc.html'; if (!ok) return;
+    const ok = this.CSAPP.some((a) => a[0] === href) || href === 'Arrival.dc.html' || href === 'Components.dc.html' || href === 'Market.html' || href === 'TimeLab.html'; if (!ok) return;   // 應用市場、時光番茄鐘：時光番茄鐘小組件會用到
     this.setState({ csGoHref: href }); setTimeout(() => { const a = document.getElementById('csgo'); if (a && a.click) a.click(); }, 60);
   }
   csOpenStudio(bid, msg) { if (bid) this.csPut('warmth.cs.open', bid); if (msg) this.csHostToast(msg); this.csHostGo('Components.dc.html'); }

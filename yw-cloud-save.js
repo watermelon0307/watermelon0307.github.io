@@ -9,6 +9,8 @@
    - 雲端比較新、這台沒動過 → 自動換成雲端的（先在這台留一份，可以復原）
    - 兩邊都變了，或這台第一次遇到這個帳號的存檔 → 讓使用者選，不自動決定
    不同步的：相簿、畫板、記帳等 App 自己另外開的 IndexedDB，以及語音快取（/tts/）。沒有端對端加密。
+   只留在這台的金鑰：MCP Server 的 auth、讀字的金鑰、網易雲雲端播放器的鑰匙與登入通行證不上傳（設定本身照樣同步），
+   取回別台的存檔時保留這台原本的；換一台裝置要重新填（見 SECRET）。
    要使用者自己開啟（warmth.cloud.on＝帳號 id）。只在最上層頁面執行。
    window.YWCloud：open()、status()、enable()、disable()、syncNow()；狀態改變時 window 會收到 yw-cloud-change。 */
 (function () {
@@ -23,8 +25,15 @@
   const BUCKET = 'warmth-saves';
   const K_ON = 'warmth.cloud.on', K_ASK = 'warmth.cloud.asked', K_DEV = 'warmth.cloud.dev', K_OPT = 'warmth.cloud.optout';            // 帳號／裝置層級（所有身分共用）
   const K_REC = 'warmth.cloud.sync', K_ACT = 'warmth.cloud.act', K_NOTE = 'warmth.cloud.note';          // 每個身分自己的
-  // 不上傳的 localStorage：同步自己的紀錄、診斷、推播訂閱、這台裝置的一次性旗標、只屬於這台裝置的開關（warmth.local.*，例如「鎖機時也鎖住真的手機螢幕」）
-  const EXCL = /^(warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  // 不上傳的 localStorage：同步自己的紀錄、診斷、推播訂閱、這台裝置的一次性旗標、只屬於這台裝置的開關（warmth.local.*，例如「鎖機時也鎖住真的手機螢幕」）、
+  // 網易雲的登入通行證（warmth.ncm.auth，整個值就是憑證）
+  const EXCL = /^(warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
+  const SECRET = {
+    'warmth.connect.servers': { list: true, fields: ['auth'] },   // MCP Server 的金鑰（os/mcp.js）；清單照 id 對回這台的
+    'warmth.ocr': { fields: ['key'] },                             // 讀字用的 Google Vision／Gemini 金鑰（os/ocr.js）
+    'warmth.ncm.cloud': { fields: ['token'] },                     // 網易雲雲端播放器的鑰匙 MUSIC_SECRET（warmth-os.js）
+  };
   const SHARED_FALLBACK = /^(yowen_|yw\.idn|yw_ui$|yw_fx$|yw_asr_lang$|yw_call_|yw-home-hint$|warmth\.lang$|warmth\.coins$|warmth\.coinlog$|warmth\.owned$|warmth\.ui\.tone$|warmth\.lowpower$|warmth\.3d\.quality$|warmth\.install\.hint$|warmth\.intro\.|warmth\.acct\.|yuwen\.onboarding|wos_mode$|sb-)/;
   const NO_GZ = /\.(png|jpe?g|webp|gif|avif|heic|mp3|m4a|aac|ogg|opus|wav|mp4|webm|mov|zip|gz|woff2?)$/i;
   const CAN_GZ = typeof W.CompressionStream === 'function' && typeof W.DecompressionStream === 'function';
@@ -48,7 +57,8 @@
     c_none: ['雲端還沒有存檔', '云端还没有存档', 'クラウドにセーブはまだありません', '클라우드에 저장된 데이터가 없습니다', 'No cloud save yet'],
     c_info: ['雲端的存檔', '云端的存档', 'クラウドのセーブ', '클라우드 저장본', 'Cloud save'],
     l_info: ['這台裝置', '这台设备', 'この端末', '이 기기', 'This device'],
-    counts: ['{c} 個自創角色 · {v} 段對話', '{c} 个自创角色 · {v} 段对话', '自作キャラ {c} · 会話 {v}', '직접 만든 캐릭터 {c} · 대화 {v}', '{c} custom characters · {v} chats'],
+    counts: ['{c} 位角色 · {v} 段對話', '{c} 位角色 · {v} 段对话', 'キャラ {c} · 会話 {v}', '캐릭터 {c} · 대화 {v}', '{c} characters · {v} chats'],
+    cf_empty: ['注意：這台現在沒有任何角色和對話，雲端那一份有。蓋掉之後雲端的角色和聊天也會不見。', '注意：这台现在没有任何角色和对话，云端那一份有。盖掉之后云端的角色和聊天也会不见。', '注意：この端末にはキャラも会話もありませんが、クラウドにはあります。上書きするとクラウドのキャラと会話も消えます。', '주의: 이 기기에는 캐릭터와 대화가 없지만 클라우드에는 있습니다. 덮어쓰면 클라우드의 캐릭터와 대화도 사라집니다.', 'Careful: this device has no characters or chats, but the cloud save does. Overwriting it removes them from the cloud too.'],
     b_sync: ['立即同步', '立即同步', '今すぐ同期', '지금 동기화', 'Sync now'],
     b_pull: ['用雲端的存檔取代這台', '用云端的存档取代这台', 'クラウドのセーブでこの端末を置き換える', '클라우드 저장본으로 이 기기 교체', 'Replace this device with the cloud save'],
     b_undo: ['復原被換掉的資料', '恢复被换掉的数据', '置き換え前のデータに戻す', '교체 전 데이터로 되돌리기', 'Restore the replaced data'],
@@ -69,7 +79,7 @@
     cf_del: ['雲端的存檔會刪掉並停止同步；這台的資料不會動。', '云端的存档会删掉并停止同步；这台的数据不会动。', 'クラウドのセーブを削除して同期を止めます。この端末のデータはそのままです。', '클라우드 저장본을 삭제하고 동기화를 중지합니다. 이 기기의 데이터는 그대로입니다.', 'The cloud save is deleted and syncing stops. Data on this device stays.'],
     cf_undo: ['會換回被取代之前的那一份。', '会换回被取代之前的那一份。', '置き換え前のデータに戻します。', '교체 전 데이터로 되돌립니다.', 'This brings back the copy from before the replacement.'],
     n_scope: ['會同步：角色、聊天、記憶、個人設定與各 App 的偏好。不會同步：相簿、畫板、記帳等 App 另外存的檔案，以及語音快取。', '会同步：角色、聊天、记忆、个人设置与各 App 的偏好。不会同步：相册、画板、记账等 App 另外存的文件，以及语音缓存。', '同期されるもの：キャラクター、会話、記憶、個人設定、各アプリの設定。同期されないもの：アルバム・お絵かき・家計簿などアプリが別に保存するファイル、音声キャッシュ。', '동기화됨: 캐릭터, 대화, 기억, 개인 설정, 각 앱의 환경설정. 동기화 안 됨: 앨범·그림판·가계부 등 앱이 따로 저장하는 파일, 음성 캐시.', 'Synced: characters, chats, memories, your settings and app preferences. Not synced: files that apps such as the album, paint and ledger store separately, and the voice cache.'],
-    n_priv: ['存檔放在你帳號專屬的私人空間，內容包含你在這裡填過的金鑰與連線資料；沒有端對端加密。', '存档放在你账号专属的私人空间，内容包含你在这里填过的密钥与连接数据；没有端对端加密。', 'セーブはあなたのアカウント専用の非公開領域に保存されます。入力した API キーや接続情報も含まれます。エンドツーエンド暗号化ではありません。', '저장본은 계정 전용 비공개 공간에 보관되며, 입력한 API 키와 연결 정보가 포함됩니다. 종단 간 암호화는 아닙니다.', 'The save lives in a private space for your account and includes API keys and connection details you entered here. It is not end-to-end encrypted.'],
+    n_priv: ['存檔放在你帳號專屬的私人空間，內容包含你填過的 AI 服務金鑰；MCP Server、讀字和網易雲的金鑰只留在這台裝置，換裝置要重新填。沒有端對端加密。', '存档放在你账号专属的私人空间，内容包含你填过的 AI 服务密钥；MCP Server、读字和网易云的密钥只留在这台设备，换设备要重新填。没有端对端加密。', 'セーブはあなたのアカウント専用の非公開領域に保存され、入力した AI サービスの API キーも含まれます。MCP サーバー・文字読み取り・NetEase のキーはこの端末にだけ残り、機種変更時は入力し直しです。エンドツーエンド暗号化ではありません。', '저장본은 계정 전용 비공개 공간에 보관되며, 입력한 AI 서비스 API 키가 포함됩니다. MCP 서버·문자 인식·NetEase 키는 이 기기에만 남아 기기를 바꾸면 다시 입력해야 합니다. 종단 간 암호화는 아닙니다.', 'The save lives in a private space for your account and includes AI service keys you entered. Keys for MCP servers, text reading and NetEase stay on this device only, so you re-enter them on a new device. It is not end-to-end encrypted.'],
     tp_pull: ['已換成雲端較新的資料（{d}）', '已换成云端较新的数据（{d}）', 'クラウドの新しいデータに切り替えました（{d}）', '클라우드의 최신 데이터로 교체했습니다 ({d})', 'Switched to the newer cloud data ({d})'],
     tp_undo: ['復原', '恢复', '元に戻す', '되돌리기', 'Undo'],
     tp_stop: ['雲端存檔已在另一台裝置刪除，這台已停止同步', '云端存档已在另一台设备删除，这台已停止同步', 'クラウドのセーブは別の端末で削除されました。この端末の同期を止めました', '다른 기기에서 클라우드 저장본이 삭제되어 이 기기의 동기화를 중지했습니다', 'The cloud save was deleted on another device; syncing stopped here'],
@@ -84,6 +94,15 @@
     e_old: ['這個瀏覽器太舊，解不開存檔', '这个浏览器太旧，解不开存档', 'このブラウザは古く、セーブを展開できません', '브라우저가 오래되어 저장본을 풀 수 없습니다', 'This browser is too old to unpack the save'],
     e_bad: ['雲端存檔不完整，這台的資料沒有被更動', '云端存档不完整，这台的数据没有被更动', 'クラウドのセーブが不完全です。この端末のデータは変更していません', '클라우드 저장본이 불완전합니다. 이 기기의 데이터는 변경되지 않았습니다', 'The cloud save is incomplete; nothing on this device was changed'],
     e_gen: ['請稍後再試', '请稍后再试', 'しばらくしてからお試しください', '잠시 후 다시 시도해 주세요', 'Please try again later'],
+    b_hist: ['找回以前的存檔', '找回以前的存档', '以前のセーブを取り戻す', '이전 저장본 되찾기', 'Recover an earlier save'],
+    h_lead: ['雲端會保留以前的存檔版本。挑一份換回這台；有角色的版本會標出來。', '云端会保留以前的存档版本。挑一份换回这台；有角色的版本会标出来。', 'クラウドには以前のセーブが残っています。この端末に戻したいものを選んでください。キャラがいる版は目立たせています。', '클라우드에 이전 저장본이 보관되어 있습니다. 이 기기로 되돌릴 것을 고르세요. 캐릭터가 있는 버전은 강조됩니다.', 'The cloud keeps earlier versions of your save. Pick one to bring back to this device; versions with characters are highlighted.'],
+    h_load: ['正在讀取以前的存檔…', '正在读取以前的存档…', '以前のセーブを読み込み中…', '이전 저장본을 불러오는 중…', 'Loading earlier saves…'],
+    h_none: ['還沒有以前的版本。之後每次雲端存檔被換掉或刪掉，都會先留一份在這裡。', '还没有以前的版本。之后每次云端存档被换掉或删掉，都会先留一份在这里。', '以前の版はまだありません。今後クラウドのセーブが置き換えられたり削除されたりするたびに、ここに残ります。', '아직 이전 버전이 없습니다. 앞으로 클라우드 저장본이 교체되거나 삭제될 때마다 여기에 남습니다.', 'No earlier versions yet. From now on, each time the cloud save is replaced or deleted, a copy is kept here.'],
+    h_old: ['伺服器還沒更新，暫時還不能找回以前的存檔。這台的資料沒有被更動。', '服务器还没更新，暂时还不能找回以前的存档。这台的数据没有被更动。', 'サーバーがまだ更新されていないため、以前のセーブはまだ取り戻せません。この端末のデータは変更していません。', '서버가 아직 업데이트되지 않아 이전 저장본을 아직 되찾을 수 없습니다. 이 기기의 데이터는 변경되지 않았습니다.', 'The server has not been updated yet, so earlier saves cannot be recovered for now. Nothing on this device was changed.'],
+    h_login: ['要先登入帳號，才能找回雲端上以前的存檔。', '要先登录账号，才能找回云端上以前的存档。', 'クラウドの以前のセーブを取り戻すには、先にログインしてください。', '클라우드의 이전 저장본을 되찾으려면 먼저 로그인하세요.', 'Sign in first to recover earlier saves from the cloud.'],
+    h_good: ['有角色', '有角色', 'キャラあり', '캐릭터 있음', 'Has characters'],
+    cf_hist: ['這台現在的資料會換成 {t} 的那一份，接著同步到雲端。', '这台现在的数据会换成 {t} 的那一份，接着同步到云端。', 'この端末のデータを {t} の版に置き換え、そのあとクラウドに同期します。', '이 기기의 데이터를 {t} 버전으로 교체한 뒤 클라우드에 동기화합니다.', 'This device will be replaced with the version from {t}, then synced to the cloud.'],
+    tp_hist: ['已找回 {t} 的存檔', '已找回 {t} 的存档', '{t} のセーブを取り戻しました', '{t} 저장본을 되찾았습니다', 'Recovered the save from {t}'],
     unknown: ['另一台裝置', '另一台设备', '別の端末', '다른 기기', 'another device']
   };
   function lang() { let l = ''; try { l = localStorage.getItem('warmth.lang') || ''; } catch (e) { l = ''; } return LANGS.indexOf(l) >= 0 ? l : 'zh-Hant'; }
@@ -101,7 +120,8 @@
   function fmtSize(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
   function fmtTime(ts) { const d = new Date(ts); if (isNaN(d)) return ''; try { return d.toLocaleString(lang(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return d.toLocaleString(); } }
   function scope() { const I = W.YWIdn; return (I && I.scope) || 'origin'; }
-  function local() { const L = W.__yuwenLocal; return L && L.files && L.flush && L.put ? L : null; }
+  // 這次啟動沒有完整讀到這台的存檔（index.app.js 存檔保護，L.ok＝false）：不上傳、也不下載，免得拿空的資料庫去比對或覆蓋
+  function local() { const L = W.__yuwenLocal; return L && L.files && L.flush && L.put && L.ok !== false ? L : null; }
   function token() { const Y = W.YowenID; if (!Y || typeof Y.accessToken !== 'function') return Promise.resolve(''); return Promise.resolve().then(function () { return Y.accessToken(); }).then(function (x) { return x || ''; }, function () { return ''; }); }
   function uidOf(tok) { try { let p = String(tok).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); while (p.length % 4) p += '='; return String(JSON.parse(atob(p)).sub || ''); } catch (e) { return ''; } }
   function device() {
@@ -184,6 +204,17 @@
     }
     return out;
   }
+  // 清 Storage 時「不能刪」的名單：現在這份＋伺服器上每個保留的舊版本用到的檔案（只認 sha256，不管有沒有 .gz）。
+  // 讀不到名單（伺服器還沒更新、連線失敗）→ 一個都不刪：留著多佔一點空間，總比刪掉以後找不回來好。
+  function pickDrop(names, keepHashes) {
+    if (!Array.isArray(keepHashes)) return [];
+    const keep = new Set(keepHashes), out = [];
+    names.forEach(function (n) { if (!keep.has(String(n).replace(/\.gz$/, ''))) out.push(n); });
+    return out;
+  }
+  async function keptHashes(sc) {
+    try { const a = await rpc('warmth_save_history_blobs', { p_scope: sc }); return Array.isArray(a) ? a : null; } catch (e) { return null; }
+  }
   async function gcOrphans(force) {
     if (!S.uid) return 0;
     const last = Number(lsGet(K_GC + ':' + S.uid)) || 0;
@@ -194,11 +225,13 @@
     const old = Date.now() - 864e5, drop = [];
     const dirs = (await stListRaw(S.uid + '/')).filter(function (o) { return o.id === null && !keep.has(o.name); });
     for (const d of dirs) {
-      const base = S.uid + '/' + d.name + '/b';
+      const base = S.uid + '/' + d.name + '/b', kept = await keptHashes(d.name), cand = [];   // 存檔刪了，舊版本可能還在：那些檔案要留著
+      if (!kept) continue;
       (await stListRaw(base)).forEach(function (o) {
         const at = Date.parse(o.updated_at || o.created_at || '') || 0;
-        if (o.id !== null && at && at < old) drop.push(base + '/' + o.name);
+        if (o.id !== null && at && at < old) cand.push(o.name);
       });
+      pickDrop(cand, kept).forEach(function (n) { drop.push(base + '/' + n); });
     }
     if (drop.length) await stDel(drop);
     return drop.length;
@@ -217,10 +250,30 @@
   function pipe(bytes, Stream) { return new Response(new Blob([bytes]).stream().pipeThrough(new Stream('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
   function isShared(k) { const I = W.YWIdn; return I && typeof I.shared === 'function' ? !!I.shared(k) : SHARED_FALLBACK.test(k); }
   function lsKeys() { const a = []; let n = 0; try { n = localStorage.length; } catch (e) { n = 0; } for (let i = 0; i < n; i++) { const k = localStorage.key(i); if (k != null && !isShared(k) && !EXCL.test(k)) a.push(k); } return a.sort(); }
-  function lsExport() { const o = {}; lsKeys().forEach(function (k) { const v = lsGet(k); if (v != null) o[k] = v; }); return o; }
+  // 拿掉 SECRET 列的欄位（mine＝這台的值：有就補回這台的，沒有就留空）；解不開的值回 null＝不上傳／不寫入
+  function secretFix(k, v, mine) {
+    const d = SECRET[k]; if (!d || v == null) return v;
+    let o; try { o = JSON.parse(v); } catch (e) { return null; }
+    const isObj = function (x) { return !!x && typeof x === 'object' && !Array.isArray(x); };
+    const put = function (x, m) {
+      if (!isObj(x)) return x;
+      const y = Object.assign({}, x);
+      d.fields.forEach(function (f) { if (isObj(m) && m[f] != null && m[f] !== '') y[f] = m[f]; else delete y[f]; });
+      return y;
+    };
+    if (!d.list) return JSON.stringify(put(o, mine));
+    if (!Array.isArray(o)) return null;
+    const byId = new Map(); (Array.isArray(mine) ? mine : []).forEach(function (m) { if (isObj(m) && m.id != null) byId.set(String(m.id), m); });
+    return JSON.stringify(o.map(function (x) { return put(x, isObj(x) && x.id != null ? byId.get(String(x.id)) : null); }));
+  }
+  function secretMine(k) { if (!SECRET[k]) return null; try { return JSON.parse(lsGet(k) || 'null'); } catch (e) { return null; } }
+  function lsExport() { const o = {}; lsKeys().forEach(function (k) { const v = secretFix(k, lsGet(k), null); if (v != null) o[k] = v; }); return o; }
   function lsApply(o) {
     lsKeys().forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(o, k)) lsDel(k); });
-    Object.keys(o).forEach(function (k) { if (!isShared(k) && !EXCL.test(k) && typeof o[k] === 'string') lsSet(k, o[k]); });
+    Object.keys(o).forEach(function (k) {
+      if (isShared(k) || EXCL.test(k) || typeof o[k] !== 'string') return;
+      const v = secretFix(k, o[k], secretMine(k)); if (v != null) lsSet(k, v);
+    });
   }
   async function snapshot() {
     const L = local(); if (!L) throw mkErr('SAVE_LOCAL');
@@ -238,10 +291,20 @@
   async function summary() {
     const o = {};
     const a = await Promise.all([api('/api/characters'), api('/api/conversations'), api('/api/bootstrap')]);
-    if (Array.isArray(a[0])) o.chars = a[0].filter(function (x) { return x && x.kind !== 'official'; }).length;
+    if (Array.isArray(a[0])) o.chars = a[0].filter(function (x) { return x && x.kind !== 'npc'; }).length;
     if (Array.isArray(a[1])) { o.convs = a[1].length; o.last = a[1].reduce(function (m, x) { return Math.max(m, Number(x && x.lastMessageAt) || 0); }, 0); }
     const b = a[2]; o.fresh = !o.chars && !!b && !b.providersConfigured && !(b.user && (b.user.name || b.user.nickname));
     return o;
+  }
+
+  // 空白保護：一邊什麼都沒有（0 位角色、0 段對話）、另一邊有的時候，不自動上傳或下載，改成讓使用者選
+  function localEmpty(sum) { return !!sum && sum.chars === 0 && sum.convs === 0; }
+  function cloudHas(c) { const m = c && c.summary; return !!m && ((Number(m.chars) || 0) > 0 || (Number(m.convs) || 0) > 0); }
+  function cloudEmpty(c) { const m = c && c.summary; return !!m && !(Number(m.chars) || 0) && !(Number(m.convs) || 0); }
+  async function safeAutoPull(meta, reason) {
+    const sum = await summary();
+    if (cloudEmpty(meta) && sum.chars != null && !localEmpty(sum)) { console.warn('[雲端存檔] 雲端那一份是空的、這台有資料：不自動換，讓使用者選'); return choose('conflict', meta, null, reason); }
+    return autoPull();
   }
 
   // 被取代之前的那一份（留在這台，一格；IndexedDB 會照身分自動分開）
@@ -353,14 +416,15 @@
       if (!userActive(r) && !opt.force) { set('idle'); return; }
       const snap = await snapshot();
       if (snap.sig === r.sig) { dirty = false; set('idle'); return; }
+      if (localEmpty(await summary()) && cloudHas(meta)) { console.warn('[雲端存檔] 這台是空的、雲端有資料：不自動上傳蓋掉，讓使用者選'); return choose('conflict', meta, snap, reason); }
       return push(Number(r.rev), snap, opt);
     }
     if (!meta) {   // 雲端的存檔在別台被刪了：這台跟著停，資料不動
       lsDel(K_ON); lsDel(K_REC); set('off'); toast(t('tp_stop')); return;
     }
-    if (!userActive(r)) return autoPull();
+    if (!userActive(r)) return safeAutoPull(meta, reason);
     const snap = await snapshot();
-    if (snap.sig === r.sig) return autoPull();
+    if (snap.sig === r.sig) return safeAutoPull(meta, reason);
     return choose('conflict', meta, snap, reason);
   }
 
@@ -397,22 +461,28 @@
       throw e;
     }
     setRec(res.rev, snap.sig); S.cloud = res; S.pending = null; dirty = false; set('idle');
-    const keep = new Set(items.map(function (f) { return f.h + (f.z ? '.gz' : ''); })), drop = [];
-    have.forEach(function (n) { if (!keep.has(n)) drop.push(base + '/' + n); });
-    if (drop.length) stDel(drop).catch(function () { /* 下次再清 */ });
+    // 換下來的檔案：舊版本可能還用得到（找回以前的存檔），只刪「現在和所有保留版本都沒用到」的
+    keptHashes(scope()).then(function (kept) {
+      const drop = pickDrop(Array.from(have), kept && kept.concat(items.map(function (f) { return f.h; }))).map(function (n) { return base + '/' + n; });
+      if (drop.length) return stDel(drop);
+    }).catch(function () { /* 下次再清 */ });
     gcOrphans(false).catch(function () { /* 一週後再清 */ });
   }
 
   function autoPull() { if (noAutoPull) { set('idle'); return; } return pull('auto'); }
   function endPull() { clearTimeout(slowT); slowT = 0; pullCtl = null; if (ov) { ov.classList.remove('slow'); const b = ov.querySelector('button'); if (b) b.hidden = true; } }
-  async function pull(mode) {
+  // hid：要換回的舊版本（找回以前的存檔）；沒有就是雲端現在那一份
+  async function pull(mode, hid) {
     set('syncing', 0); overlay(true, 0);
     // 等超過 10 秒還沒下載完：說明連線慢，並給「先不取回，直接進去」（下載完、開始換資料之後就不能中途停了）
     pullCtl = typeof AbortController === 'function' ? new AbortController() : null;
     clearTimeout(slowT); slowT = setTimeout(function () { if (!pullCtl || !ov) return; ov.classList.add('slow'); ov.querySelector('small').textContent = t('ov_slow'); const b = ov.querySelector('button'); b.textContent = t('ov_skip'); b.hidden = false; }, 10000);
     const sc = scope(), base = S.uid + '/' + sc + '/b';
-    const full = await rpc('warmth_save_get', { p_scope: sc });
-    if (!full || !full.manifest || !Array.isArray(full.manifest.files)) throw mkErr('SAVE_GONE');
+    const full = await rpc(hid ? 'warmth_save_history_get' : 'warmth_save_get', hid ? { p_id: hid } : { p_scope: sc });
+    if (!full || !full.manifest || !Array.isArray(full.manifest.files) || (hid && full.scope !== sc)) throw mkErr('SAVE_GONE');
+    // 換回舊版本：要記成「雲端現在的版本」，換回來之後再當成這台的新內容傳上去（不然下次同步會被當成衝突，或又被雲端那份換掉）
+    let curRev = 0;
+    if (hid) { const ls = await rpc('warmth_save_list', {}); const c = (Array.isArray(ls) ? ls : []).filter(function (x) { return x && x.scope === sc; })[0]; curRev = c ? Number(c.rev) || 0 : 0; }
     const m = full.manifest, items = m.files.concat(m.ls ? [Object.assign({ p: '#ls' }, m.ls)] : []);
     const total = items.reduce(function (n, f) { return n + (Number(f.n) || 0); }, 0) || 1, out = new Map(); let done = 0;
     // 全部下載、驗證完才動這台的資料：中途失敗＝這台原封不動
@@ -434,8 +504,10 @@
     L.halt(); await L.wipe();
     for (const f of m.files) await L.put(f.p, out.get(f.p));
     if (lsObj) lsApply(lsObj);
-    lsSet(K_ON, S.uid); setRec(full.rev, m.sig || ''); actAt = actSaved = 0; lsSet(K_ACT, '0');
-    lsSet(K_NOTE, JSON.stringify({ t: 'pulled', dev: full.device_name || '', at: Date.now(), auto: mode === 'auto' }));
+    lsSet(K_ON, S.uid);
+    if (hid) { if (curRev) setRec(curRev, ''); else lsDel(K_REC); actAt = actSaved = Date.now() + 1000; lsSet(K_ACT, String(actAt)); }
+    else { setRec(full.rev, m.sig || ''); actAt = actSaved = 0; lsSet(K_ACT, '0'); }
+    lsSet(K_NOTE, JSON.stringify({ t: 'pulled', dev: full.device_name || '', at: Date.now(), auto: mode === 'auto', h: hid ? fmtTime(full.created_at) : '' }));
     location.reload(); await new Promise(function () { /* 等重新載入 */ });
   }
 
@@ -456,7 +528,8 @@
     const sc = scope(), base = S.uid + '/' + sc + '/b';
     set('syncing', 0);
     await rpc('warmth_save_delete', { p_scope: sc });
-    try { const have = await stList(base); const all = []; have.forEach(function (n) { all.push(base + '/' + n); }); if (all.length) await stDel(all); } catch (e) { /* 清單已經刪了，剩下的檔案沒有人指向 */ }
+    // 刪掉的這一份會留在歷史版本裡（還能找回），所以只刪沒有任何版本用到的檔案
+    try { const all = pickDrop(Array.from(await stList(base)), await keptHashes(sc)).map(function (n) { return base + '/' + n; }); if (all.length) await stDel(all); } catch (e) { /* 剩下的檔案下次再清 */ }
     if (S.uid) lsSet(K_OPT, S.uid); lsDel(K_ON); lsDel(K_REC); S.cloud = null; set('off');
   }
 
@@ -483,6 +556,9 @@
     '#ywcl .b.pri{background:var(--wk-btn,#AFC6DD);color:var(--wk-btn-ink,#1F3650);box-shadow:var(--wk-btn-shadow,none);border-radius:var(--wk-btn-r,16px)}' +
     '#ywcl .b.dan{color:var(--wk-bad,#C2564B)}#ywcl .b.txt{background:none;min-height:42px;color:var(--wk-ink-2,#5A6878);font-weight:500}' +
     '#ywcl .b:focus-visible,#ywcl .sw:focus-visible,#ywclt button:focus-visible{outline:2px solid var(--wk-acc,#557DA6);outline-offset:2px}' +
+    '#ywcl .hv{display:block;width:100%;margin-top:8px;padding:11px 16px;border:0;border-radius:16px;text-align:left;font:inherit;color:inherit;background:var(--wk-surface-2,rgba(30,42,56,.05));cursor:pointer;-webkit-tap-highlight-color:transparent}#ywcl .hv:active{transform:scale(.98)}' +
+    '#ywcl .hv b{display:block;font-size:14.5px;font-weight:600;font-variant-numeric:tabular-nums}#ywcl .hv small{display:block;margin-top:2px;font-size:12.5px;color:var(--wk-ink-2,#5A6878);font-variant-numeric:tabular-nums}' +
+    '#ywcl .hv.g{box-shadow:inset 0 0 0 2px var(--wk-acc-fill,#7FA3C9)}#ywcl .hv em{float:right;font-style:normal;font-size:12px;font-weight:600;color:var(--wk-acc,#557DA6)}#ywcl .hv:focus-visible{outline:2px solid var(--wk-acc,#557DA6);outline-offset:2px}' +
     '#ywcl .nt{margin-top:14px;font-size:12.5px;line-height:1.6;color:var(--wk-ink-3,#7C8896)}' +
     '#ywclo{position:fixed;inset:0;z-index:10095;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:24px;text-align:center;background:var(--wk-bg0,var(--wk-surface-solid,#F4F7FA))}#ywclo.on{display:flex}' +
     '#ywclo b{font:700 17px/1.4 var(--wk-serif,ui-serif,serif);font-variant-numeric:tabular-nums}#ywclo small{font-size:13px;line-height:1.6;max-width:30em;color:var(--wk-ink-2,#5A6878)}' +
@@ -532,7 +608,15 @@
         '<div class="cd"><b>' + esc(t('c_info')) + '</b><span>' + cloudLine(V.cloud) + '</span></div>' +
         '<div class="cd"><b>' + esc(t('l_info')) + '</b><span>' + esc(device().name) + (countsLine(V.local) ? '<br>' + esc(countsLine(V.local)) : '') + '</span></div>' +
         (V.kind !== 'conflict' && V.local && V.local.fresh ? '<p>' + esc(t('ch_fresh')) + '</p>' : '') +
-        '<div class="bs">' + btn('use-cloud', t('b_cloud'), 'pri') + btn('use-local', t('b_local')) + btn('later', t('b_later'), 'txt') + '</div><div class="nt">' + esc(t('ch_safe')) + '</div>';
+        '<div class="bs">' + btn('use-cloud', t('b_cloud'), 'pri') + btn('use-local', t('b_local')) + (localEmpty(V.local) ? btn('hist', t('b_hist')) : '') + btn('later', t('b_later'), 'txt') + '</div><div class="nt">' + esc(t('ch_safe')) + '</div>';
+    } else if (V.mode === 'hist') {
+      h += '<h2>' + esc(t('b_hist')) + '</h2><p>' + esc(V.err || (V.items ? (V.items.length ? t('h_lead') : t('h_none')) : t('h_load'))) + '</p>';
+      (V.items || []).forEach(function (x, i) {
+        const good = (Number(x.summary && x.summary.chars) || 0) > 0;
+        h += '<button type="button" class="hv' + (good ? ' g' : '') + '" data-a="hist-pick" data-i="' + i + '">' + (good ? '<em>' + esc(t('h_good')) + '</em>' : '') +
+          '<b>' + esc(fmtTime(x.created_at)) + '</b><small>' + esc(x.device_name || t('unknown')) + ' · ' + esc(t('counts', { c: (x.summary && x.summary.chars) || 0, v: (x.summary && x.summary.convs) || 0 })) + ' · ' + fmtSize(x.size) + '</small></button>';
+      });
+      h += '<div class="bs">' + btn(V.prev ? 'back' : 'close', t(V.prev ? 'b_cancel' : 'b_close'), 'txt') + '</div>';
     } else if (V.mode === 'enable') {
       h += '<h2>' + esc(t('title')) + '</h2><p>' + esc(t('lead')) + '</p><div class="bs">' + btn('enable', t('b_enable'), 'pri') + btn('later', t('b_later'), 'txt') + '</div><div class="nt">' + esc(t('n_scope')) + '<br>' + esc(t('n_priv')) + '</div>';
     } else {
@@ -542,7 +626,7 @@
         h += '<div class="row"><b>' + esc(t('auto')) + '<small>' + esc(label()) + '</small></b><button type="button" class="sw" role="switch" aria-checked="' + on + '" aria-label="' + esc(t('auto')) + '" data-a="toggle"' + (out ? ' disabled' : '') + '><i></i></button></div>' +
           (out ? '' : '<div class="cd"><b>' + esc(t('c_info')) + '</b><span>' + cloudLine(S.cloud) + '</span></div>') +
           '<div class="bs">' + (S.state === 'wait' && S.pending ? btn('resolve', t('st_wait'), 'pri') : on ? btn('sync', t('b_sync'), 'pri', working) : '') +
-          (S.cloud && !out ? btn('pull', t('b_pull'), '', working) : '') + (S.hasUndo ? btn('undo', t('b_undo'), '', working) : '') + (S.cloud && !out ? btn('del', t('b_del'), 'dan', working) : '') + btn('close', t('b_close'), 'txt') + '</div>' +
+          (S.cloud && !out ? btn('pull', t('b_pull'), '', working) : '') + (!out ? btn('hist', t('b_hist'), '', working) : '') + (S.hasUndo ? btn('undo', t('b_undo'), '', working) : '') + (S.cloud && !out ? btn('del', t('b_del'), 'dan', working) : '') + btn('close', t('b_close'), 'txt') + '</div>' +
           '<div class="nt">' + esc(t('n_scope')) + '<br>' + esc(t('n_priv')) + '</div>';
       } else h += '<div class="bs">' + btn('close', t('b_close'), 'pri') + '</div>';
     }
@@ -552,7 +636,7 @@
   function onClick(e) {
     const el = e.target.closest ? e.target.closest('[data-a]') : null; if (!el) return;
     const a = el.getAttribute('data-a');
-    if (a === 'scrim') { if (V && V.mode === 'main') close(); return; }
+    if (a === 'scrim') { if (V && (V.mode === 'main' || V.mode === 'hist')) close(); return; }
     if (a === 'close') return close();
     if (a === 'back') { V = (V && V.prev) || { mode: 'main' }; return paint(); }
     if (a === 'yes') { const f = V && V.run; close(); if (f) f(); return; }
@@ -562,7 +646,12 @@
     if (a === 'resolve') { if (S.pending) show(S.pending); return; }
     if (a === 'later') { lsSet(K_ASK, S.uid); S.snooze = true; if (V && V.mode === 'choose') { S.pending = V; set(isOn() ? 'wait' : 'off'); } close(); return; }
     if (a === 'use-cloud' || a === 'pull') return confirmStep({ title: t('b_cloud'), body: t('cf_pull'), safe: true, yes: t('b_cloud'), run: function () { S.pending = null; lsSet(K_ON, S.uid); guard(function () { return pull('user'); }); } });
-    if (a === 'use-local') { const v = V; return confirmStep({ title: t('b_local'), body: t('cf_local'), yes: t('b_local'), run: function () { S.pending = null; lsSet(K_ON, S.uid); guard(function () { return push(Number((v.cloud && v.cloud.rev) || 0), null); }); } }); }
+    if (a === 'use-local') { const v = V; return confirmStep({ title: t('b_local'), body: t('cf_local') + (v && localEmpty(v.local) && cloudHas(v.cloud) ? ' ' + t('cf_empty') : ''), yes: t('b_local'), run: function () { S.pending = null; lsSet(K_ON, S.uid); guard(function () { return push(Number((v.cloud && v.cloud.rev) || 0), null); }); } }); }
+    if (a === 'hist') return histView(true);
+    if (a === 'hist-pick') {
+      const x = V && V.items && V.items[Number(el.getAttribute('data-i'))]; if (!x) return;
+      return confirmStep({ title: t('b_hist'), body: t('cf_hist', { t: fmtTime(x.created_at) }), safe: true, yes: t('b_hist'), run: function () { S.pending = null; lsSet(K_ON, S.uid); guard(function () { return pull('user', x.id); }); } });
+    }
     if (a === 'del') return confirmStep({ title: t('b_del'), body: t('cf_del'), danger: true, yes: t('b_del'), run: function () { guard(removeCloud); } });
     if (a === 'undo' || a === 't-undo') { hideToast(); if (a === 't-undo' && !V) show({ mode: 'main' }); return confirmStep({ title: t('b_undo'), body: t('cf_undo'), yes: t('b_undo'), run: function () { guard(undoRestore); } }); }
     if (a === 't-res') { hideToast(); if (S.pending) show(S.pending); return; }
@@ -602,6 +691,23 @@
     S.snooze = true;
     setTimeout(function () { if (!V && !isOn() && S.uid) toast(t('lead'), { a: 't-on', n: t('b_enable'), pri: true, stay: true, b: { a: 't-no', n: t('b_later') } }); }, 9000);
   }
+  // 找回以前的存檔：列出伺服器保留的舊版本（back＝從雲端存檔面板點進來，可以按「取消」回去）
+  async function histView(back) {
+    const v = { mode: 'hist', prev: back && V ? V : null };
+    if (V) { V = v; paint(); } else show(v);
+    const done = function (o) { Object.assign(v, o); if (V === v) paint(); };
+    if (!SB) return done({ err: t('na_body') });
+    const uid = uidOf(await token());
+    if (!uid) return done({ err: t('h_login') });
+    S.uid = uid;
+    try { const a = await rpc('warmth_save_history_list', { p_scope: scope() }); done({ items: Array.isArray(a) ? a : [] }); }
+    catch (e) { done({ err: e && e.code === 'SAVE_UNAVAILABLE' ? t('h_old') : e && e.code === 'SAVE_NET' ? t('e_net') : e && e.code === 'SAVE_AUTH' ? t('h_login') : t('e_gen') }); }
+  }
+  // 最近一份有角色的舊版本（沒登入、伺服器還沒更新、沒有 → null）：給「這台沒有角色」的提示用
+  async function goodHistory() {
+    if (!SB || !uidOf(await token())) return null;
+    try { const a = await rpc('warmth_save_history_list', { p_scope: scope() }); return (Array.isArray(a) ? a : []).filter(function (x) { return (Number(x && x.summary && x.summary.chars) || 0) > 0; })[0] || null; } catch (e) { return null; }
+  }
   function enable() { if (!S.uid) return; lsDel(K_OPT); lsSet(K_ON, S.uid); S.snooze = false; set('idle'); return run('manual', { force: true }); }
   function disable() { if (S.uid) lsSet(K_OPT, S.uid); lsDel(K_ON); clearTimeout(timer); set('off'); }
   function open() {
@@ -621,7 +727,7 @@
       if (local()) {
         clearInterval(wait);
         const note = jget(K_NOTE);
-        if (note && note.t === 'pulled') { lsDel(K_NOTE); undoHas().then(function (h) { S.hasUndo = h; toast(t('tp_pull', { d: note.dev || t('unknown') }), h ? { a: 't-undo', n: t('tp_undo') } : null); }); }
+        if (note && note.t === 'pulled') { lsDel(K_NOTE); undoHas().then(function (h) { S.hasUndo = h; toast(note.h ? t('tp_hist', { t: note.h }) : t('tp_pull', { d: note.dev || t('unknown') }), h ? { a: 't-undo', n: t('tp_undo') } : null); }); }
         run('boot');
       } else if (++n > 240) clearInterval(wait);
     }, 500);
@@ -644,5 +750,5 @@
   }, 30000);
   setInterval(function () { if (isOn() && !busy && document.visibilityState === 'visible') run('tick'); }, 300000);
 
-  W.YWCloud = { open: open, status: status, enable: enable, disable: disable, syncNow: function () { return run('manual', { force: true }); } };
+  W.YWCloud = { open: open, history: function () { mount(); return histView(false); }, goodHistory: goodHistory, signedIn: function () { return !!SB && !!S.uid; }, status: status, enable: enable, disable: disable, syncNow: function () { return run('manual', { force: true }); } };
 })();

@@ -1,0 +1,126 @@
+// 雲端存檔：金鑰只留在這台（yw-cloud-save.js 的 EXCL／SECRET、lsExport、lsApply）
+// 從 yw-cloud-save.js 原樣切出那幾個函式，放進 vm 用假的 localStorage 跑，不是另外寫一份。
+// 用法：node tools/cloud-save-test/cloud-save.test.mjs [要測的檔案，預設 yw-cloud-save.js]
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const file = process.argv[2] ? path.resolve(process.argv[2]) : path.join(ROOT, 'yw-cloud-save.js');
+const src = fs.readFileSync(file, 'utf8');
+
+function cut(re, name) { const m = src.match(re); if (!m) throw new Error('在 ' + file + ' 找不到 ' + name); return m[0]; }
+const parts = [
+  cut(/^ {2}const EXCL = .*$/m, 'EXCL'),
+  cut(/^ {2}const SHARED_FALLBACK = .*$/m, 'SHARED_FALLBACK'),
+  (src.match(/^ {2}const SECRET = \{[\s\S]*?^ {2}\};$/m) || ['const SECRET = {};'])[0],
+  cut(/^ {2}function isShared\(k\)[\s\S]*?^ {2}function lsApply\(o\) \{[\s\S]*?^ {2}\}$/m, 'isShared … lsApply'),
+];
+
+function make(init) {
+  const store = new Map(Object.entries(init || {}));
+  const localStorage = {
+    get length() { return store.size; },
+    key(i) { return [...store.keys()][i] ?? null; },
+    getItem(k) { return store.has(k) ? store.get(k) : null; },
+    setItem(k, v) { store.set(k, String(v)); },
+    removeItem(k) { store.delete(k); },
+  };
+  const ctx = vm.createContext({ localStorage, W: {}, JSON, Object, Map, Array, String });
+  vm.runInContext(parts.join('\n') + `
+    function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+    function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+    this.api = { lsExport: lsExport, lsApply: lsApply };`, ctx);
+  return { store, ...ctx.api };
+}
+const J = JSON.stringify;
+const P = (s) => JSON.parse(s);
+
+// 這台：填過金鑰的設定＋一般設定＋共用的登入狀態
+const SECRETS = ['sk-mcp-AAA', 'AIzaFAKEocrKEY', 'music-secret-0123456789', 'ncm-pass-XYZ', 'sk-mcp-BBB'];
+const mine = {
+  'warmth.connect.servers': J([{ id: 'a', name: 'A', url: 'https://a.example/mcp', auth: 'sk-mcp-AAA', on: true }, { id: 'b', name: 'B', url: 'https://b.example/mcp', on: false }, null]),
+  'warmth.ocr': J({ v: 2, when: 'tap', mode: 'key', key: 'AIzaFAKEocrKEY', engine: 'vision', model: '', local: true, server: '' }),
+  'warmth.ncm.cloud': J({ base: 'https://music.example', token: 'music-secret-0123456789' }),
+  'warmth.ncm.auth': 'ncm-pass-XYZ',
+  'warmth.theme': 'star-glass',
+  'yowen_supabase_auth_v1': '{"access_token":"jwt"}',
+};
+
+// 1. 上傳的內容不含任何金鑰；設定本身還在
+{
+  const d = make(mine), out = d.lsExport(), text = J(out);
+  for (const s of SECRETS) assert.ok(!text.includes(s), '上傳的存檔不該有金鑰：' + s);
+  assert.equal(out['warmth.theme'], 'star-glass', '一般設定照樣上傳');
+  assert.ok(!('warmth.ncm.auth' in out), '網易雲登入通行證整個不上傳');
+  assert.ok(!('yowen_supabase_auth_v1' in out), '登入狀態本來就不上傳（共用的 key）');
+  assert.deepEqual(P(out['warmth.connect.servers']), [{ id: 'a', name: 'A', url: 'https://a.example/mcp', on: true }, { id: 'b', name: 'B', url: 'https://b.example/mcp', on: false }, null], 'MCP Server 清單照樣同步，只拿掉 auth');
+  assert.deepEqual(P(out['warmth.ocr']), { v: 2, when: 'tap', mode: 'key', engine: 'vision', model: '', local: true, server: '' }, '讀字設定照樣同步，只拿掉 key');
+  assert.deepEqual(P(out['warmth.ncm.cloud']), { base: 'https://music.example' }, '雲端播放器網址照樣同步，只拿掉 token');
+  assert.equal(d.store.get('warmth.ocr'), mine['warmth.ocr'], '上傳不會改到這台的值');
+}
+
+// 2. 取回別台（新版）的存檔：設定換成雲端的，金鑰保留這台的
+{
+  const d = make(mine);
+  d.lsApply({
+    'warmth.connect.servers': J([{ id: 'a', name: 'A2', url: 'https://a.example/mcp', on: false }, { id: 'c', name: 'C', url: 'https://c.example/mcp', on: true }]),
+    'warmth.ocr': J({ v: 2, when: 'need', mode: 'auto', engine: 'vision', model: '', local: true, server: '' }),
+    'warmth.ncm.cloud': J({ base: 'https://music2.example' }),
+    'warmth.theme': 'paper',
+  });
+  assert.deepEqual(P(d.store.get('warmth.connect.servers')), [{ id: 'a', name: 'A2', url: 'https://a.example/mcp', on: false, auth: 'sk-mcp-AAA' }, { id: 'c', name: 'C', url: 'https://c.example/mcp', on: true }], 'MCP：照 id 補回這台的 auth；別台刪掉的 b 跟著刪，新的 c 沒有金鑰（要重新填）');
+  assert.equal(P(d.store.get('warmth.ocr')).key, 'AIzaFAKEocrKEY', '讀字金鑰保留這台的');
+  assert.equal(P(d.store.get('warmth.ocr')).when, 'need', '讀字設定換成雲端的');
+  assert.deepEqual(P(d.store.get('warmth.ncm.cloud')), { base: 'https://music2.example', token: 'music-secret-0123456789' }, '播放器鑰匙保留這台的');
+  assert.equal(d.store.get('warmth.ncm.auth'), 'ncm-pass-XYZ', '網易雲通行證不受取回影響');
+  assert.equal(d.store.get('warmth.theme'), 'paper');
+  // 取回之後馬上再算一次上傳內容：要跟雲端那份一樣（不會因為補回金鑰就以為這台又改了）
+  const again = d.lsExport();
+  assert.deepEqual(P(again['warmth.connect.servers']), [{ id: 'a', name: 'A2', url: 'https://a.example/mcp', on: false }, { id: 'c', name: 'C', url: 'https://c.example/mcp', on: true }]);
+  assert.deepEqual(P(again['warmth.ncm.cloud']), { base: 'https://music2.example' });
+}
+
+// 3. 取回舊版上傳、還帶著金鑰的存檔：雲端的金鑰一律不用；這台沒有就留空
+{
+  const d = make({ 'warmth.theme': 'x' });
+  d.lsApply({
+    'warmth.connect.servers': J([{ id: 'a', url: 'https://a.example/mcp', auth: 'sk-mcp-BBB' }]),
+    'warmth.ocr': J({ mode: 'key', key: 'AIzaFAKEocrKEY' }),
+    'warmth.ncm.cloud': J({ base: 'https://music.example', token: 'music-secret-0123456789' }),
+    'warmth.ncm.auth': 'ncm-pass-XYZ',
+  });
+  const text = J(Object.fromEntries(d.store));
+  for (const s of SECRETS) assert.ok(!text.includes(s), '雲端的金鑰不寫進這台：' + s);
+  assert.deepEqual(P(d.store.get('warmth.connect.servers')), [{ id: 'a', url: 'https://a.example/mcp' }]);
+  assert.ok(!d.store.has('warmth.ncm.auth'));
+  // 這台自己有金鑰時，用這台的，不用雲端舊的那把
+  const e = make(mine);
+  e.lsApply({ 'warmth.connect.servers': J([{ id: 'a', url: 'https://a.example/mcp', auth: 'sk-mcp-BBB' }]) });
+  assert.equal(P(e.store.get('warmth.connect.servers'))[0].auth, 'sk-mcp-AAA');
+}
+
+// 4. 雲端那份沒有這個設定＝別台刪了：這台跟著刪（原本的規則）；網易雲通行證不動
+{
+  const d = make(mine);
+  d.lsApply({ 'warmth.theme': 'star-glass' });
+  assert.ok(!d.store.has('warmth.connect.servers'));
+  assert.ok(!d.store.has('warmth.ocr'));
+  assert.equal(d.store.get('warmth.ncm.auth'), 'ncm-pass-XYZ');
+  assert.equal(d.store.get('yowen_supabase_auth_v1'), mine['yowen_supabase_auth_v1'], '共用的登入狀態不受影響');
+}
+
+// 5. 壞掉的值：不上傳、也不拿來蓋掉這台的
+{
+  const d = make({ 'warmth.ocr': '{broken', 'warmth.connect.servers': J({ not: 'a list' }) });
+  const out = d.lsExport();
+  assert.ok(!('warmth.ocr' in out) && !('warmth.connect.servers' in out), '解不開、格式不對的設定不上傳');
+  const e = make(mine);
+  e.lsApply({ 'warmth.ocr': '{broken', 'warmth.connect.servers': J(mine['warmth.connect.servers']), 'warmth.ncm.cloud': J({ base: 'https://music.example' }) });
+  assert.equal(e.store.get('warmth.ocr'), mine['warmth.ocr'], '雲端那份壞了：保留這台的');
+}
+
+console.log('cloud-save ok');

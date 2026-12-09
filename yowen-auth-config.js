@@ -12,8 +12,8 @@ window.YOWEN_AUTH_CONFIG = Object.freeze(window.YOWEN_AUTH_CONFIG ?? {
   phoneRegions: ["+886", "+852", "+853", "+86", "+81", "+82", "+1", "+65", "+60"],
   // 真人確認（Supabase → Authentication → Attack Protection 開了 CAPTCHA 才填）：provider 填 "turnstile" 或 "hcaptcha"，siteKey 是公開的 site key
   captcha: { provider: "", siteKey: "" },
-  // 聊天監控的告知（yw-chat-sync.js）：true＝第一次聊天時跳一次「營運人員可能查看對話」的說明，「關於與安全」也會出現那一段。
-  // 內測期間測試者都已經知道，所以先關著（false）。**正式公開、送商店審核之前一定要改成 true**（商店會檢查隱私說明有沒有寫清楚資料的用途）。
-  // 關著的時候聊天紀錄照樣會存到後端、營運照樣看得到（只限管理金鑰、每次查看都有存取紀錄）；說明見 docs/ops-monitor.md。
-  chatMonitorNotice: false,
+  // 聊天監控的告知（yw-chat-sync.js）：true＝第一次聊天時跳一次「營運人員可能查看對話」的說明，按「我知道了」之前聊天不送到後端；
+  // 「關於與安全」也會出現那一段。2026-12-09 起打開（審計 M9）：聊天副本會存到後端、營運看得到，一定要先告知。
+  // 查看紀錄（warmth_config 的 chat_audit）同一次一起打開；不要只關掉這裡，隱私權政策（legal/privacy.html）也照這個寫。說明見 docs/ops-monitor.md。
+  chatMonitorNotice: true,
 });

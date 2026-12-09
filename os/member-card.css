@@ -1,4 +1,4 @@
-/* 餘溫會員卡：立體的卡（有厚度、會翻面）、全息箔、跟著角度走的反光。五個等級各有自己的材質與紋樣（原創）。 */
+/* 餘溫會員卡：立體的卡（有厚度、會翻面）、全息箔、跟著角度走的反光。每個等級各有自己的材質與紋樣（原創）。 */
 .mc-scene { --w: 300px; position: relative; width: var(--w); height: calc(var(--w) / 1.586); perspective: 1100px; margin: 0 auto; -webkit-user-select: none; user-select: none; }
 .mc { position: absolute; inset: 0; transform-style: preserve-3d; cursor: grab; outline: none; touch-action: pan-y; }
 .mc.static { cursor: default; }
@@ -57,6 +57,9 @@
 .mc[data-tier="lite"] .mc-mat { background: radial-gradient(90% 120% at 15% 110%, #FFE7C9 0%, rgba(255, 231, 201, 0) 60%), linear-gradient(135deg, #F8D6BE 0%, #EFC0C8 50%, #C8B3E0 100%); }
 .mc[data-tier="plus"] { --foilg: linear-gradient(115deg, transparent 20%, rgba(170, 255, 230, .55) 34%, rgba(240, 255, 250, .7) 48%, rgba(150, 210, 240, .5) 62%, transparent 78%); --edge: #7FBFB0; --foil: .3; --ink2: #0F3A33; --hi: rgba(255, 255, 255, .55); --lo: rgba(0, 40, 30, .25); --emb: rgba(255, 255, 255, .42); --band: rgba(15, 58, 51, .72); }
 .mc[data-tier="plus"] .mc-mat { background: radial-gradient(80% 90% at 90% 0%, rgba(255, 255, 255, .55), transparent 60%), linear-gradient(140deg, #D6F4EC 0%, #A8E3D3 45%, #79C2C9 100%); }
+.mc[data-tier="twilight"] { --foilg: linear-gradient(115deg, transparent 20%, rgba(255, 180, 160, .5) 34%, rgba(255, 238, 228, .7) 48%, rgba(196, 160, 240, .48) 62%, transparent 78%); --edge: #7A4E78; --foil: .3; --ink2: #FFF3EE; --hi: rgba(255, 255, 255, .24); --lo: rgba(40, 12, 40, .5); --emb: linear-gradient(145deg, #FFE9E1, #D9A9C4); --band: rgba(30, 14, 40, .6); }
+.mc[data-tier="twilight"] .mc-mat { background: radial-gradient(55% 45% at 79% 76%, rgba(255, 186, 146, .55) 0%, rgba(255, 186, 146, 0) 70%), linear-gradient(180deg, #221C4C 0%, #4A3474 34%, #8B4E80 62%, #C9777C 86%, #DB8E80 100%); }
+.mc[data-tier="twilight"] .mc-emblem { color: #4A2346; }
 .mc[data-tier="premium"] { --foilg: linear-gradient(115deg, transparent 22%, rgba(170, 200, 255, .5) 36%, rgba(235, 242, 255, .7) 48%, rgba(150, 170, 230, .45) 60%, transparent 76%); --edge: #2C3E6E; --foil: .32; --ink2: #E4ECFA; --hi: rgba(255, 255, 255, .22); --lo: rgba(0, 0, 0, .5); --emb: linear-gradient(145deg, #E9EEF8, #9FB0D2); --band: rgba(0, 0, 0, .55); }
 .mc[data-tier="premium"] .mc-mat { background: radial-gradient(70% 90% at 80% 10%, #2E4A8C 0%, rgba(46, 74, 140, 0) 70%), linear-gradient(160deg, #15224A 0%, #0D1631 55%, #080E20 100%); }
 .mc[data-tier="premium"] .mc-emblem { color: #1B2A52; }

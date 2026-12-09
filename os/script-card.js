@@ -4,9 +4,13 @@
  *   { v, title, tagline, intro, cover, hue, genre, tags[], modes[status|endings|free], romance,
  *     world, you（玩家扮演誰）, youAsk（開始前讓玩家寫自己的名字與設定）, cast[{ name, age, role, desc }],
  *     opening（開場，原文照放）, first[]（開場後的建議行動）, rules（給說書人的規則與文風）, len（short|mid|long）,
- *     stats[{ name, init, min, max, desc }], endings[{ name, cond }], tips[] }
+ *     stats[{ name, init, min, max, desc }], endings[{ name, cond }], tips[], hans（劇本用簡體字寫：說書人也用簡體） }
  *
  * WarmthScript.blank() / norm(card) / rate(card) / check(card, meta) / LIMITS / GENRES / REPORTS / SAMPLES / cover(card)
+ * 官方範例（SAMPLES）可以多帶：code（劇本編號，例如 C008）、sku＋price（付費劇本：商城商品編號與人民幣價格，永久解鎖；價格以後端 llm 的 ITEMS 為準）、
+ *   secret（只給說書人看的幕後設定：真相、角色的隱藏身分。劇本詳情頁不顯示；norm 不處理，只有官方劇本有）。
+ *   pack: true（付費劇本）：secret、rules、opening、first、結局條件不放在這裡（公開網站會放出整個倉庫，沒買的人也讀得到），
+ *   放在後端的 warmth_paid_content，買了才由 llm 的 GET /content 下載（os/scripts.js 的 loadPack）。這裡只留詳情頁要顯示的封面、簡介、世界觀、角色、狀態欄、結局名稱。
  * 分級規則（docs/script-library.md）：劇本庫的公開文字是全年齡的（露骨字詞不能上傳）；戀愛向和成人向（adult）的劇本，登場角色都要填 18 歲以上、沒有看起來像未成年的。
  * 成人向只改變說書人能寫什麼（給確認滿 18 的玩家）；強迫、下藥這類非自願的情慾情境，任何劇本都不能寫。
  */
@@ -26,14 +30,17 @@
   function blank() {
     return { v: 1, title: '', tagline: '', intro: '', cover: '', hue: Math.floor(Math.random() * 360), genre: 'daily', tags: [], modes: ['free'], romance: false, adult: false,
       world: '', you: '', youAsk: true, cast: [{ name: '', age: '', role: '', desc: '' }], opening: '', first: [], rules: '', len: 'mid',
-      stats: [], endings: [], tips: [] };
+      stats: [], endings: [], tips: [], hans: false };
   }
+  // 封面只收整段都是 base64 的圖片（跟資料庫的檢查一樣）：只檢查開頭的話，匯入的檔案可以在後面接引號、跑出 style 屬性
+  var COVER_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+$/;
+  function okCover(v) { v = String(v || ''); return v.length <= LIMITS.coverChars && COVER_RE.test(v); }
   // 從表單、匯入的檔案、資料庫來的都過一次：只留認得的欄位、截長度、補預設值
   function norm(c) {
     c = c && typeof c === 'object' ? c : {};
     var o = blank();
     o.title = clip(c.title, LIMITS.title); o.tagline = clip(c.tagline, LIMITS.tagline); o.intro = clip(c.intro, LIMITS.intro);
-    o.cover = /^data:image\/(webp|jpeg|png);base64,/.test(String(c.cover || '')) && String(c.cover).length <= LIMITS.coverChars ? String(c.cover) : '';
+    o.cover = okCover(c.cover) ? String(c.cover) : '';
     o.hue = num(c.hue, o.hue) % 360;
     o.genre = GENRES.some(function (g) { return g[0] === c.genre; }) ? c.genre : 'daily';
     o.tags = (Array.isArray(c.tags) ? c.tags : []).map(function (t) { return clip(t, LIMITS.tag); }).filter(Boolean).slice(0, LIMITS.tagN);
@@ -52,6 +59,7 @@
     o.tips = (Array.isArray(c.tips) ? c.tips : []).map(function (t) { return clip(t, LIMITS.tip); }).filter(Boolean).slice(0, LIMITS.tipN);
     // 成人向（18+）一定也是戀愛向：一樣要所有登場角色都填 18 歲以上，玩家一樣要確認滿 18
     o.adult = !!c.adult;
+    o.hans = c.hans === true;
     o.romance = !!c.romance || o.genre === 'romance' || o.adult;
     o.modes = ['free'].concat(o.stats.length ? ['status'] : [], o.endings.length ? ['endings'] : []);
     return o;
@@ -97,7 +105,8 @@
   // 沒有封面圖時畫的封面：依 hue 與類型
   function cover(c) {
     var h = num(c && c.hue, 220), g = GENRES.filter(function (x) { return x[0] === (c && c.genre); })[0] || GENRES[0];
-    if (c && c.cover) return { bg: 'url("' + c.cover + '") center / cover no-repeat', glyph: '' };
+    // 用單引號：這個值會放進 style="…"（雙引號）裡，以前的 url("…") 會把屬性提早關掉，封面圖從來沒顯示出來
+    if (c && okCover(c.cover)) return { bg: "url('" + c.cover + "') center / cover no-repeat", glyph: '' };
     return { bg: 'radial-gradient(120% 90% at 18% 8%, hsl(' + h + ' 70% 62% / .75), transparent 62%), radial-gradient(90% 80% at 92% 100%, hsl(' + ((h + 50) % 360) + ' 60% 40% / .8), transparent 70%), linear-gradient(160deg, hsl(' + h + ' 38% 16%), hsl(' + ((h + 30) % 360) + ' 42% 9%))', glyph: g[2] };
   }
 
@@ -183,7 +192,12 @@
         { name: '布魯的徒弟', cond: '你跟布魯的關係好到它願意教你掃把的祕密' }
       ],
       tips: ['道具可以拿來解決客人的麻煩，也可能製造更多麻煩。', '狀態欄的「混亂」漲太快就收斂一點。']
-    }) }
+    }) },
+    // C008 白兔遊樂園（2026-12-08）：大型付費劇本，¥28／14,000 虹幣永久解鎖（商城 sku script-whiterabbit）。內容照使用者要求用簡體字。
+    // 2026-12-09（審計 H3）：幕後設定、說書規則、開場、結局條件搬到後端（warmth_paid_content），這裡只剩詳情頁看得到的部分。
+    // 後端的內容由「後端部署 → paid_content: seed」從 commit aa61f93 讀出來寫入；要改內容用營運的 POST /admin/content。
+    // 原企劃有 14 種結局、10 位 NPC：劇本格式最多 8 個結局、6 位角色，所以這裡收 8 個結局；另外 4 位 NPC 寫在世界觀與 secret 裡，其餘 6 種結局之後開放。
+    { id: 'whiterabbit', code: 'C008', author: '餘溫官方', sku: 'script-whiterabbit', price: 28, plays: 0, pack: true, card: norm({"title": "白兔游乐园", "tagline": "请在闭园以前，确认自己仍然是自己。", "genre": "horror", "hue": 345, "len": "long", "youAsk": true, "tags": ["暗黑童话", "心理悬疑", "规则怪谈", "梦核", "异常副本", "多重结局", "Meta叙事", "大型剧本"], "intro": "一座停业十八年的游乐园，在某个没有月亮的夜晚突然重新开放。没有宣传、没有开幕仪式，也没有人知道是谁重新启动了园内的设施。所有游乐设施免费乘坐，糖果屋无限供应甜点，工作人员都戴着一模一样的白兔面具。\n\n售票员递给你一张泛黄的门票，背面印着一段只有你自己知道的童年记忆——而那段记忆，正一点一点从你的脑海里消失。旋转木马上坐着没有影子的人偶，摩天轮最高处看得见十八年前的天空，镜子迷宫里的倒影总是比你慢上一秒。\n\n每位游客都收到一本《白兔游乐园欢乐指南》，最后一页只有一句话：「请在闭园以前，确认自己仍然是自己。」\n\n大型剧本：32 章主线、8 大异常区域、8 个可收集的结局。AI 说书人陪你自由探索、解谜，识破游园守则里的谎言，找出那条从未出现在地图上的出口。", "world": "白兔游乐园以「保存童年回忆」为主题，十八年前突然停业，如今在深夜 23:47 毫无预兆地重新亮灯。园区不是线性的：从中央广场可以自由选择已开放的设施，完成一个区域就得到一枚纪念印章；前六座设施都开放之后，地下控制室与白兔花园才会逐步解锁。部分道路会随剧情与记忆状态改变。\n\n八大区域：永不停歇的旋转木马／停在十八年前的摩天轮／镜子里的另一个我／不需要观众的人偶剧场／吃掉回忆的糖果屋／只卖回程票的售票处／不存在的地下控制室／白兔花园与最后一班列车。\n\n游园手册的十二条守则（有些是早期工作人员留下的提示，有些是谎言，要靠证据判断）：\n1. 本园所有游乐设施皆免费，请妥善保管您的入场门票。\n2. 工作人员均佩戴白兔面具。佩戴黑兔面具者不属于本园。\n3. 旋转木马共有十二匹木马。如果看见第十三匹，请记录牠的名字。\n4. 摩天轮内所看见的景象不一定属于现在。\n5. 镜子迷宫中的倒影没有义务模仿您。\n6. 人偶剧场不接受临时更换演员，除非原本的演员并不存在。\n7. 糖果屋提供的甜点均附有记忆标签，请确认标签上的姓名。\n8. 售票处只贩售已经使用过的门票。\n9. 如果广播突然念出您的全名，请检查自己的门票。\n10. 本园没有地下控制室。\n11. 白兔花园的花朵只会在有人想起它们时盛开。\n12. 本园保证每一位游客都能顺利离开。\n\n园里还有人偶师维克多、糖果师梅洛、零号售票员、花园管理员芙洛拉。", "you": "编号 000048 的游客。你循着一封神秘邀请函来到白兔游乐园，门票背面印着一段你早已遗忘的童年记忆。名字、年纪、为什么会收到邀请函，由你决定。", "cast": [{"name": "洛比", "age": "", "role": "白兔园长・秩序管理者", "desc": "白色短发、红色眼眸，黑白条纹西装，戴着永远保持微笑的白兔面具，手持金色指挥杖。表面热情、彬彬有礼，常用欢迎词和游园广播里的句子说话；无法理解悲伤与快乐可以同时存在，也无法接受游乐园并不是所有人的归宿。「您不开心吗？奇怪……明明我已经把所有悲伤的记忆移除了。」"}, {"name": "尼克斯", "age": "", "role": "黑兔・违规工作人员", "desc": "黑色兔耳面具、深灰色制服、银色眼睛，随身带着一本写满错误编号的笔记本。冷淡、警觉，对游乐园的守则抱持怀疑；知道部分副本的异常原理，但不会直接替你解谜。「白兔说的话不一定是假的。真正可怕的是，他根本不知道什么叫作真话。」"}, {"name": "米米", "age": "", "role": "走失的孩子", "desc": "穿着黄色雨衣，抱着一只少了一颗钮扣的兔子玩偶。喜欢收集游乐园印章，记得每个游客第一次来到园区时的愿望，好像认识你。「你不记得我了吗？可是，我记得你以前最喜欢什么。」"}, {"name": "奥斯卡", "age": "", "role": "木马管理员", "desc": "穿着红色马戏团制服，随身带着一串没有标签的钥匙。每隔一段时间便重复相同的问候；记得所有木马的名字，唯独不记得自己的名字。「请问您是第一次乘坐吗？啊……这句话，我是不是已经问过了？」"}, {"name": "露娜", "age": "", "role": "观星员・摩天轮", "desc": "银蓝色长发、星星耳饰，制服上绣着十八个不同年份的日期。温和、理性，负责观察被封存的时间，能辨认真实记忆与系统生成的虚假记忆。「从最高的地方往下看，你就会明白，这里的天空从来没有改变过。」"}, {"name": "艾莉丝", "age": "", "role": "镜面少女・镜子迷宫", "desc": "左右不对称的发色，身上的衣服会随镜面变化。拥有许多不同版本的记忆，每个版本都认为自己才是真正的艾莉丝。「你怎么证明镜子外面的那个人，才是真正的你？」"}], "stats": [{"name": "记忆完整度", "init": 10, "min": 0, "max": 100, "desc": "寻回记忆碎片、修复童年回忆时增加；受到梦境干扰时降低"}, {"name": "真相探索度", "init": 0, "min": 0, "max": 100, "desc": "发现重要证据、破解谜题、揭露园区谎言时增加"}, {"name": "自我认知", "init": 100, "min": 0, "max": 100, "desc": "主角对自身身分的确认程度，受到错误记忆影响时降低"}, {"name": "异常侵蚀度", "init": 0, "min": 0, "max": 100, "desc": "遭遇异常事件或触发错误规则时增加，修复副本后降低"}, {"name": "世界稳定度", "init": 60, "min": 0, "max": 100, "desc": "修复设施、恢复原始规则时增加，梦境发生矛盾时降低"}, {"name": "纪念印章", "init": 0, "min": 0, "max": 8, "desc": "每完成一个主要异常副本获得一枚，不可重复取得"}], "endings": [{"name": "TE01｜白兔终于学会了告别"}, {"name": "HE01｜闭园之后"}, {"name": "HE02｜明天也会开园"}, {"name": "HE03｜一朵名叫童年的花"}, {"name": "NE01｜少了一张照片"}, {"name": "BE01｜完美的快乐"}, {"name": "BE02｜欢迎再次入园"}, {"name": "SE01｜不存在的第九区"}], "tips": ["白兔说的话不一定是真的，请仔细核对每一条规则。", "留意重复的对话、缺失的物品、时钟与背景音乐，它们可能是重要线索。", "不要忽略NPC的个人故事，部分隐藏结局需要完成跨章节支线。", "妥善保管门票、照片、纪念品与记忆碎片，某些道具会在后续副本派上用场。", "可以自由输入行动，不必局限于建议选项；重要抉择前记得存档。"], "hans": true}) }
   ];
 
   root.WarmthScript = { LIMITS: LIMITS, GENRES: GENRES, REPORTS: REPORTS, LEN: LEN, blank: blank, norm: norm, rate: rate, check: check, cover: cover, ageNum: ageNum, SAMPLES: SAMPLES };

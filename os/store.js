@@ -1,5 +1,5 @@
 /* 餘溫商城 WARMTH STORE
- * 會員（六級：月費、季費、年費）、素材（永久解鎖）、我的（額度、訂單、已擁有）。
+ * 會員（免費＋6 級付費：日卡、月費、季費、年費）、素材（永久解鎖）、我的（額度、訂單、已擁有）。
  * 等級、價格、商品以後端（Supabase Edge Function「llm」的 /plans）為準；後端還沒部署時用這裡的備份顯示（內容一樣）。
  * 下單：建立「待付款」訂單（有代碼）。線上付款管道還沒接上，付款後由營運方在後台把訂單標成已付款，就會開通。
  * 筆刷試用：廣告還沒接上，先直接給 24 小時試用（存在這台裝置 warmth.store.trials）。
@@ -37,11 +37,13 @@
     callRc: 350, welcome: 3500, firstMode: 'tier', freeThemes: ['dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor', 'candy', 'crystal', 'backstage', 'cherry'], minor: { single: 50, month: 200 },
     plans: [
       { id: 'free', dailyCoins: 1800, name: '初見', en: 'FREE', rank: 0, day: 0, month: 0, quarter: 0, year: 0, limits: L(50, 0, 3, 2, 1, 3, 0, 0, false, false) },
-      { id: 'lite', dailyCoins: 2500, name: '晨曦', en: 'LITE', rank: 1, day: 3.9, month: 20, quarter: 58, year: 218, limits: L(100, 2, 5, 2, 1, 5, 1, 0, false, true) },
-      { id: 'plus', dailyCoins: 5000, name: '微光', en: 'PLUS', rank: 2, day: 5.9, month: 42, quarter: 120, year: 458, limits: L(250, 5, 10, 5, 3, 10, 2, 0, false, true) },
-      { id: 'premium', dailyCoins: 8000, name: '星語', en: 'PREMIUM', rank: 3, day: 9.9, month: 68, quarter: 198, year: 738, limits: L(500, 15, 20, 10, 5, 20, 3, 1, true, true) },
-      { id: 'pro', dailyCoins: 13000, name: '星環', en: 'PRO', rank: 4, day: 15.9, month: 108, quarter: 308, year: 1178, limits: L(1000, 30, 50, 20, 10, 40, 5, 2, true, true) },
-      { id: 'infinity', dailyCoins: 25000, name: '無垠', en: 'INFINITY', rank: 5, day: 25.9, month: 198, quarter: 568, year: 2158, limits: L(2000, 60, 100, 40, 20, 80, 8, 3, true, true) }
+      // 2026-12-09：6 級付費會員（加暮光）、新價格；和 supabase/functions/llm/quota.ts、index.ts 的 PLANS 一樣（後端回來的表優先）
+      { id: 'lite', dailyCoins: 2500, name: '晨曦', en: 'LITE', rank: 1, day: 3.9, month: 28, quarter: 78, year: 308, limits: L(100, 2, 5, 2, 1, 5, 1, 0, false, true) },
+      { id: 'plus', dailyCoins: 5000, name: '微光', en: 'PLUS', rank: 2, day: 6.9, month: 48, quarter: 138, year: 528, limits: L(250, 5, 10, 5, 3, 10, 2, 0, false, true) },
+      { id: 'twilight', dailyCoins: 6500, name: '暮光', en: 'TWILIGHT', rank: 3, day: 8.9, month: 68, quarter: 198, year: 738, limits: L(350, 10, 15, 7, 4, 15, 2, 0, false, true) },
+      { id: 'premium', dailyCoins: 8000, name: '星語', en: 'PREMIUM', rank: 4, day: 12.9, month: 98, quarter: 288, year: 1068, limits: L(500, 15, 20, 10, 5, 20, 3, 1, true, true) },
+      { id: 'pro', dailyCoins: 13000, name: '星環', en: 'PRO', rank: 5, day: 21.9, month: 168, quarter: 488, year: 1828, limits: L(1000, 30, 50, 20, 10, 40, 5, 2, true, true) },
+      { id: 'infinity', dailyCoins: 25000, name: '無垠', en: 'INFINITY', rank: 6, day: 38.9, month: 298, quarter: 868, year: 3248, limits: L(2000, 60, 100, 40, 20, 80, 8, 3, true, true) }
     ],
     shop: [
       { id: 'desk', name: '桌面主題', en: 'WARMTH OS', preview: '免費預覽', tiers: [[6, '基礎桌面主題'], [12, '圖標與 Widget 套裝'], [18, '動態桌面及 Dock 動畫'], [28, '全系統沉浸式主題']] },
@@ -49,7 +51,8 @@
       { id: 'board', name: '大型桌遊地圖', en: 'BOARD WORLD', preview: '地圖預覽', tiers: [[12, '標準主題地圖'], [18, '特殊事件地圖'], [22, '大型互動地圖'], [28, '完整世界地圖及專屬玩法']] },
       { id: 'brush', name: '繪畫筆刷', en: 'BRUSH STUDIO', preview: '試用 24 小時', tiers: [[6, '基礎材質筆刷'], [8, '進階仿真筆刷'], [10, '特殊效果筆刷'], [12, '高精度複合材質筆刷']] },
       { id: 'motion', name: '動畫素材包', en: 'MOTION STUDIO', preview: '素材展示', tiers: [[30, '粒子特效、動作模板、骨骼預設、轉場動畫、攝影機運鏡、物理參數預設']] },
-      { id: 'app', name: 'App 買斷', en: 'APPS', preview: '免費試讀', tiers: [[58, '語伴學院（內測價；首發 ¥68、正式 ¥88）']] }
+      { id: 'app', name: 'App 買斷', en: 'APPS', preview: '免費試讀', tiers: [[58, '語伴學院（內測價；首發 ¥68、正式 ¥88）']] },
+      { id: 'script', name: '官方劇本', en: 'STORIES', preview: '免費看簡介', tiers: [[28, '大型劇本（多副本、多結局）']] }
     ],
     items: [
       { sku: 'desk-dawn', cat: 'desk', name: '晨霧桌面', en: 'Dawn Mist', price: 6, desc: '基礎桌面主題' },
@@ -69,7 +72,9 @@
       { sku: 'brush-glow', cat: 'brush', name: '星塵光筆', en: 'Stardust', price: 10, desc: '特殊效果筆刷' },
       { sku: 'brush-oil', cat: 'brush', name: '厚塗油彩', en: 'Impasto', price: 12, desc: '高精度複合材質筆刷' },
       { sku: 'motion-basic', cat: 'motion', name: '動畫工作室素材包', en: 'Motion Kit', price: 30, desc: '粒子、動作模板、骨骼預設、轉場、運鏡、物理參數' },
-      { sku: 'academy-full', cat: 'app', name: '語伴學院', en: 'Language Academy', price: 58, desc: '多種語言課程・永久買斷（內測價）' }
+      { sku: 'academy-full', cat: 'app', name: '語伴學院', en: 'Language Academy', price: 58, desc: '多種語言課程・永久買斷（內測價）' },
+      // C008 白兔遊樂園：劇本本身用簡體字（使用者要求），所以商品名稱和說明也用簡體；內容在 os/script-card.js 的 SAMPLES
+      { sku: 'script-whiterabbit', cat: 'script', name: '白兔游乐园', en: 'White Rabbit Park', price: 28, desc: 'C008・暗黑童话・规则怪谈・32 章' }
     ]
   };
   // 聊天主題（os/wx-themes.js 的 24 套）與聊天背景：2026-12 起全部免費，不在商城賣，「主題」分類只放一個免費主題的展示＋去套用的按鈕。
@@ -82,7 +87,7 @@
   }
   var EXTRA = { 'badge-hello': ['新人紀念徽章', 'HELLO WARMTH · 新人見面禮 · 可以顯示在個人頁'], 'bundle-starter': ['餘溫新手禮包', '已購買'], 'frame-halo': ['月暈流光', '動態頭像框'], 'frame-stardust': ['星塵環', '動態頭像框'], 'widget-aurora': ['極光玻璃', 'Widget 套裝'] };
   var DATA = FALLBACK, LIVE = false;
-  var TIERC = { free: '#9AAAC3', lite: '#F4C7A6', plus: '#9FE0CF', premium: '#AEC8F5', pro: '#C9B6FF', infinity: '#E9D7AE' };
+  var TIERC = { free: '#9AAAC3', lite: '#F4C7A6', plus: '#9FE0CF', twilight: '#EDB3C4', premium: '#AEC8F5', pro: '#C9B6FF', infinity: '#E9D7AE' };
   var ROWS = [['chat', '基礎聊天'], ['adv', '進階聊天'], ['multi', '多角色回覆'], ['memory', '記憶整理'], ['proactive', '主動訊息'], ['social', 'AI 社交生成'], ['voice', '語音分鐘'], ['image', 'AI 生圖'], ['ownApi', '自訂 API'], ['noAds', '去除廣告']];
   var TERMS = [['day', '日卡'], ['month', '月費'], ['quarter', '季費'], ['year', '年費']];
   // 多語：新加的對話額度、用量、額外對話包文字從 os/i18n.js 拿（沒載到就用這裡的中文）。
@@ -156,7 +161,7 @@
     var cur = S.q ? S.q.tier : 'free', base = S.q ? S.q.base : 'free';
     var plans = DATA.plans.filter(function (p) { return p.rank > 0; });
     var html = cardSection() +
-      '<div class="st-h" id="plans"><b>會員等級</b><small>共六級</small></div>' +
+      '<div class="st-h" id="plans"><b>會員等級</b><small>免費＋付費 ' + plans.length + ' 級</small></div>' +
       '<div class="st-plans" id="stplans">' + plans.map(function (p) {
         var term = S.term[p.id] || 'month'; if (term === 'day' && !(p.day > 0)) term = 'month';
         var price = p[term], tc = TIERC[p.id];
@@ -248,7 +253,7 @@
   }
 
   // ---------- 素材 ----------
-  var CATS = [['all', '全部'], ['theme', '主題'], ['furniture', '家具'], ['board', '桌遊'], ['brush', '筆刷'], ['motion', '動畫'], ['app', 'App']];
+  var CATS = [['all', '全部'], ['theme', '主題'], ['furniture', '家具'], ['board', '桌遊'], ['brush', '筆刷'], ['motion', '動畫'], ['app', 'App'], ['script', '劇本']];
   function inCat(it) { return S.cat === 'all' || it.cat === S.cat || (S.cat === 'theme' && it.cat === 'desk'); }
   function renderShop() {
     var list = DATA.items.filter(inCat);
@@ -295,7 +300,8 @@
     'board-harbor': ['#0E2233', '#2C6E8C', '#F2E2C4', '#6FB4FF'], 'board-festival': ['#1C0A16', '#6B1F3A', '#FFD98A', '#FF8F6B'], 'board-sky': ['#14203C', '#6F8FD8', '#FFFFFF', '#A8E0FF'], 'board-world': ['#050914', '#1B2550', '#7CF5FF', '#FF6FD8'],
     'brush-pastel': ['#F3ECE4', '#E3D3E8', '#9FB8E0', '#F0A9B8'], 'brush-butter': ['#F6EFE2', '#EBD9B8', '#F2A7A0', '#9FC7E8'], 'brush-glow': ['#0A0F24', '#1E2A5A', '#FFE9A8', '#B9A5FF'], 'brush-oil': ['#2A1A12', '#6B3A1E', '#E8B04B', '#C2462C'],
     'motion-basic': ['#080B18', '#1E2350', '#AEC8F5', '#FF9FC4'],
-    'academy-full': ['#2B1820', '#8C4A5E', '#FFF1E6', '#F6B8C8']
+    'academy-full': ['#2B1820', '#8C4A5E', '#FFF1E6', '#F6B8C8'],
+    'script-whiterabbit': ['#242029', '#873E4C', '#F0E6D5', '#AC839A']
   };
   function themeOf(it) { var X = window.WXT; return it && it.cat === 'chat' && X ? X.get(String(it.sku).replace(/^chat-/, '')) : null; }
   function art(it, big) {
@@ -307,6 +313,17 @@
     else if (it.cat === 'desk') { s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice"><rect x="66" y="8" width="68" height="120" rx="14" fill="' + p[0] + '" stroke="' + p[2] + '" stroke-opacity=".4"/>'; for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) s += '<rect x="' + (75 + c * 18) + '" y="' + (40 + r * 18) + '" width="13" height="13" rx="4" fill="' + ((r + c) % 2 ? p[3] : p[2]) + '" opacity=".9"/>'; s += '<rect x="75" y="18" width="49" height="16" rx="5" fill="' + p[3] + '" opacity=".6"/><rect x="72" y="106" width="56" height="14" rx="6" fill="' + p[2] + '" opacity=".25"/></svg>';}
     else if (it.cat === 'furniture') s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice"><path d="M30 100 100 70 170 100 100 128z" fill="' + p[2] + '" opacity=".12"/><path d="M60 88l40-18 40 18v14l-40 18-40-18z" fill="' + p[3] + '"/><path d="M60 88l40 18 40-18" fill="none" stroke="' + p[2] + '" stroke-opacity=".5"/><path d="M60 72l40-18 40 18v16l-40-18-40 18z" fill="' + p[3] + '" opacity=".7"/><rect x="146" y="40" width="4" height="58" fill="' + p[2] + '" opacity=".7"/><path d="M136 40h24l-6-16h-12z" fill="' + p[2] + '"/><circle cx="148" cy="40" r="14" fill="' + p[2] + '" opacity=".18"/></svg>';
     else if (it.cat === 'board') { s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice">'; for (var y = 0; y < 5; y++) for (var x = 0; x < 6; x++) { var cx = 100 + (x - y) * 15, cy = 30 + (x + y) * 8.5; s += '<path d="M' + cx + ' ' + cy + 'l14 7.5-14 7.5-14-7.5z" fill="' + ((x * 3 + y * 5) % 4 === 0 ? p[3] : p[2]) + '" opacity="' + ((x + y) % 3 === 0 ? .95 : .35) + '"/>'; } s += '<circle cx="118" cy="52" r="5" fill="' + p[3] + '"/></svg>'; }
+    else if (it.cat === 'script') {
+      s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice"><rect width="200" height="128" fill="' + p[0] + '"/>';
+      for (var k = 0; k < 12; k++) s += '<circle cx="' + (12 + k * 16.5) % 200 + '" cy="' + (8 + (k * 37) % 40) + '" r="' + (k % 3 ? 0.8 : 1.3) + '" fill="' + p[2] + '" opacity=".55"/>';
+      s += '<g transform="translate(146 56)" stroke="' + p[3] + '" stroke-width="1.4" fill="none" opacity=".85"><circle r="38"/><circle r="5"/>';
+      for (var a = 0; a < 8; a++) { var ang = a * Math.PI / 4, x = (Math.cos(ang) * 38).toFixed(1), y = (Math.sin(ang) * 38).toFixed(1); s += '<path d="M0 0L' + x + ' ' + y + '"/><rect x="' + (x - 4) + '" y="' + (y - 3) + '" width="8" height="7" rx="2" fill="' + p[1] + '"/>'; }
+      s += '<path d="M-14 72L0 0 14 72"/></g>';
+      s += '<path d="M18 116L48 70 78 116z" fill="' + p[1] + '"/><path d="M48 70L33 116M48 70L63 116" stroke="' + p[2] + '" stroke-width="5" opacity=".55"/><path d="M48 62v8" stroke="' + p[2] + '" stroke-width="1.4"/>';
+      s += '<g transform="translate(96 82)" fill="' + p[2] + '"><ellipse cx="-9" cy="-26" rx="5.5" ry="17" transform="rotate(-8 -9 -26)"/><ellipse cx="9" cy="-26" rx="5.5" ry="17" transform="rotate(8 9 -26)"/><ellipse cx="0" cy="0" rx="17" ry="15"/>' +
+        '<circle cx="-6" cy="-2" r="2.4" fill="' + p[1] + '"/><circle cx="6" cy="-2" r="2.4" fill="' + p[1] + '"/><path d="M-6 6q6 5 12 0" stroke="' + p[1] + '" stroke-width="1.6" fill="none"/></g>';
+      s += '<rect y="116" width="200" height="12" fill="' + p[1] + '" opacity=".5"/></svg>';
+    }
     else if (it.cat === 'brush') s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice"><rect width="200" height="128" fill="' + p[0] + '"/><path d="M14 92C50 40 90 110 130 56s50-10 60-20" fill="none" stroke="' + p[2] + '" stroke-width="16" stroke-linecap="round" opacity=".75"/><path d="M20 104C60 70 110 120 186 70" fill="none" stroke="' + p[3] + '" stroke-width="9" stroke-linecap="round" opacity=".7"/></svg>';
     else s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice"><circle cx="100" cy="64" r="40" fill="none" stroke="' + p[2] + '" stroke-opacity=".5"/><circle cx="100" cy="64" r="22" fill="none" stroke="' + p[3] + '" stroke-opacity=".8"/><circle cx="140" cy="64" r="5" fill="' + p[3] + '"/><circle cx="74" cy="38" r="3" fill="' + p[2] + '"/><circle cx="60" cy="80" r="2" fill="' + p[2] + '"/><path d="M30 110h140" stroke="' + p[2] + '" stroke-opacity=".3" stroke-dasharray="4 6"/></svg>';
     return '<div class="fx" style="' + bg + '">' + s + '</div>' + (big ? '<div class="fx" style="background:linear-gradient(180deg,transparent 35%,rgba(5,8,15,.85))"></div>' : '');
@@ -317,6 +334,7 @@
   function openItem(sku) {
     var it = item(sku); if (!it) return;
     if (it.cat === 'app') { openApp(it); return; }
+    if (it.cat === 'script') { openScript(it); return; }
     var c = catOf(it.cat), trying = window.WarmthTrial ? window.WarmthTrial.until(sku) : 0, owned = !!S.owned[sku], bid = sku.replace('brush-', '');
     var bar = { chat: themeOf(it) ? [['chat', '聊天室'], ['head', '頭圖'], ['replay', '播放訊息動畫']] : [['day', '白天'], ['night', '夜晚'], ['replay', '播放訊息動畫']], desk: [['tap', '點圖示'], ['dock', 'Dock 動畫']], furniture: [['m0', '原色'], ['m1', '胡桃木'], ['m2', '霧白']], board: [['spin', '環繞'], ['event', '事件格']], brush: [['clear', '清空畫布'], ['paper', '換紙']], motion: [['p', '粒子'], ['t', '轉場'], ['c', '運鏡']] }[it.cat] || [];
     openSheet('<div class="st-grab"></div><h2>' + esc(it.name) + '</h2><p class="sub">' + esc(c ? c.name + ' · ' : '') + esc(it.desc) + '</p>' +
@@ -346,6 +364,19 @@
       '<p class="st-note">教材是餘溫自編的練習教材（AI 輔助編寫），結構檢查過，還沒有經過母語教師逐題審校；不是官方檢定題庫。發音用裝置語音，不是真人錄音。AI 老師與寫作批改每次用你的 AI 額度（跟聊天一樣算）。其他語言之後陸續開放、包含在買斷內，還在製作中，不保證時程。</p>' +
       '<div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="st-btn" style="margin:0" data-s="academy">免費試讀</button>' +
         (owned ? '<button type="button" class="st-btn pri" style="margin:0" data-s="academy">已擁有 · 打開</button>' : '<button type="button" class="st-btn pri" style="margin:0" data-s="buy" data-kind="item" data-sku="' + it.sku + '">購買 ¥' + it.price + '</button>') + '</div>', it.name);
+  }
+  // 官方劇本（C008 白兔遊樂園起）：商品頁只說明內容；簡介、角色、結局在劇本庫看（Scripts.html#open=<id>）
+  function openScript(it) {
+    var owned = !!S.owned[it.sku], id = String(it.sku).replace(/^script-/, '');
+    openSheet('<div class="st-grab"></div><h2>' + esc(it.name) + '</h2><p class="sub">' + esc(it.en || '') + ' · 官方劇本 · 永久買斷</p>' +
+      '<div class="st-pv art" style="height:180px">' + art(it, true) + '</div>' +
+      '<div class="st-kv app"><span>價格</span><b>¥' + it.price + ' · ' + coins(it.price) + ' 虹幣</b></div>' +
+      '<div class="st-kv app"><span>內容</span><b>' + esc(it.desc) + '：8 大异常区域、6 位主要角色、6 项状态栏、8 个可收集的结局（原企划共 14 种，其余之后开放）</b></div>' +
+      '<div class="st-kv app"><span>玩法</span><b>AI 說書人主持，自由輸入行動、調查、推理；三格存檔，隨時可以暫停或離開</b></div>' +
+      '<div class="st-kv app"><span>試看</span><b>劇本簡介、世界觀與登場角色免費看</b></div>' +
+      '<p class="st-note">買了之後每回合一樣用你的 AI 額度（跟聊天一樣算）。劇本內容用簡體字，說書人也會用簡體字寫。遊玩時間與數值門檻還沒經過大量試玩調整，之後會再平衡。</p>' +
+      '<div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="st-btn" style="margin:0" data-s="script" data-v="' + esc(id) + '">看劇本簡介</button>' +
+        (owned ? '<button type="button" class="st-btn pri" style="margin:0" data-s="script" data-v="' + esc(id) + '">已擁有 · 去玩</button>' : '<button type="button" class="st-btn pri" style="margin:0" data-s="buy" data-kind="item" data-sku="' + it.sku + '">購買 ¥' + it.price + '</button>') + '</div>', it.name);
   }
   function mountPreview(it) {
     if (stopPv) { stopPv(); stopPv = null; }
@@ -810,18 +841,50 @@
     var again = !!m && signed() && !S.wallet && !off() && !!S.walletErr;      // 讀失敗（不是還沒開放）才給「再試一次」
     return m ? '<p class="wl-why" id="stwhy">' + esc(m) + (again ? '<button type="button" class="wl-retry in" data-s="walletretry">再試一次</button>' : '') + '</p>' : '';
   }
+  // 新人見面禮「HELLO WARMTH · 新人見面禮」：玻璃卡片。上面是虹幣數字和紀念徽章，中間三項小禮物，
+  // 下面「轉發給 QQ／微信好友」只有一顆轉發鈕（TOP.YWShare 偵測；對方不用註冊），轉發夠了「領取」才會亮起來。
+  var SHI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3.8M7.6 8 12 3.6 16.4 8"/><path d="M5 12.6v5A2.4 2.4 0 0 0 7.4 20h9.2a2.4 2.4 0 0 0 2.4-2.4v-5"/></svg>';
   function giftHtml() {
     var w = S.wallet, wg = w && w.welcome && w.welcome.amount && !w.welcome.claimed ? w.welcome : null;
     if (!wg) return '';
     var g = gift(), pick = function (k) { return wg[k] != null ? wg[k] : g[k]; };
     var amt = wg.amount, cny = amt / (DATA.rate || 500), chats = pick('chats'), vo = pick('voiceSec'), vi = pick('videoSec'), badge = pick('badge');
-    // 新人見面禮「HELLO WARMTH · 新人見面禮」：只列五項（使用者要求不放對話次數表與規則說明）
-    var WB = window.WarmthBadge;
-    return '<section class="st-gift st-gift4" id="stgift"><span class="gl" aria-hidden="true"></span>' + coin3d('free', 50) + '<div><small>' + esc(wg.title || g.title) + '</small>' +
-      '<ul class="st-gl"><li><b>' + nf(amt) + '</b> 新人贈送虹幣 · 等值 ¥' + (Math.round(cny * 100) / 100) + ' 站內消費額度</li>' + (chats ? '<li><b>' + nf(chats) + '</b> 次額外對話額度</li>' : '') + (vo ? '<li><b>' + vo + '</b> 秒免費語音通話</li>' : '') + (vi ? '<li><b>' + vi + '</b> 秒免費視訊通話</li>' : '') +
-        (badge ? '<li>' + (WB ? WB.svg(badge, 18) + ' ' : '') + '新人紀念徽章 <b>1</b> 枚（可顯示在個人頁）</li>' : '') + '</ul>' +
-      '</div><button type="button" data-s="welcome">領取</button></section>';
+    var WB = window.WarmthBadge, bd = badge && WB && WB.get(badge);
+    var ic = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; };
+    var perks = (chats ? '<li>' + ic('<path d="M5 7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v5.5a3 3 0 0 1-3 3h-4.2L8 19v-3.5a3 3 0 0 1-3-3z"/>') + '<b>' + nf(chats) + '</b> 次額外對話</li>' : '') +
+      (vo ? '<li>' + ic('<path d="M7.2 4.5h2.6l1.4 4-1.9 1.3a10 10 0 0 0 4.9 4.9l1.3-1.9 4 1.4v2.6a2 2 0 0 1-2.2 2A15 15 0 0 1 5.2 6.7a2 2 0 0 1 2-2.2z"/>') + '<b>' + vo + '</b> 秒語音通話</li>' : '') +
+      (vi ? '<li>' + ic('<rect x="3.5" y="6.5" width="12" height="11" rx="2.6"/><path d="M15.5 10.5l5-3v9l-5-3z"/>') + '<b>' + vi + '</b> 秒視訊通話</li>' : '') +
+      (bd ? '<li>' + WB.svg(badge, 18) + bd.name + '</li>' : '');
+    return '<section class="st-hello' + (shareDone() ? ' ready' : '') + '" id="stgift"><i class="sh-aura a1"></i><i class="sh-aura a2"></i><i class="sh-aura a3"></i>' +
+      '<div class="sh-glass"><div class="sh-top"><div class="sh-txt"><small>' + esc(wg.title || g.title) + '</small>' +
+        '<p class="sh-amt"><b>' + nf(amt) + '</b><span>贈送虹幣</span></p><em>等值 ¥' + (Math.round(cny * 100) / 100) + ' 站內消費額度</em></div>' +
+        (bd ? '<div class="sh-badge" title="' + esc(bd.name) + '">' + WB.svg(badge, 84) + '</div>' : '') + '</div>' +
+      (perks ? '<ul class="sh-perks">' + perks + '</ul>' : '') + shareRow() +
+      '<button type="button" class="sh-claim" data-s="welcome">領取新人見面禮</button></div></section>';
   }
+  function SHR() { return TOP.YWShare || null; }
+  function shareDone() { var SH = SHR(); return !SH || !SH.need() || SH.done(); }
+  function beads(n, need) { var h = ''; for (var i = 0; i < need; i++) h += '<i' + (i < n ? ' class="on"' : '') + '></i>'; return h; }
+  function shareRow() {
+    var SH = SHR(); if (!SH || !SH.need()) return '';
+    var need = SH.need(), n = Math.min(SH.count(), need), many = need > 10;
+    return '<div class="sh-share" id="stgsh"><div class="sh-sh-h"><b>轉發給 QQ／微信好友</b><em id="stgshn">' + n + '/' + need + '</em></div>' +
+      (many ? '<i class="sh-bar"><i id="stgshbar" style="width:' + Math.round(n / need * 100) + '%"></i></i>' : '<div class="sh-beads" id="stgshb">' + beads(n, need) + '</div>') +
+      '<small id="stgshm">' + (n >= need ? '轉發好了，可以領取了' : '對方不用註冊，轉發完回到這裡就算一次') + '</small>' +
+      '<button type="button" class="sh-fwd" data-s="wshare">' + SHI + '<span>' + (n >= need ? '再轉發一次' : '轉發') + '</span></button></div>';
+  }
+  function paintShareRow(r) {
+    var SH = SHR(), nEl = document.getElementById('stgshn'); if (!SH || !nEl || (r && r.why === 'replaced')) return;
+    var need = SH.need() || 1, n = Math.min(SH.count(), need), bar = document.getElementById('stgshbar'), bs = document.getElementById('stgshb'), m = document.getElementById('stgshm');
+    nEl.textContent = n + '/' + need; if (bar) bar.style.width = Math.round(n / need * 100) + '%';
+    if (bs) Array.prototype.forEach.call(bs.children, function (el, i) { el.classList.toggle('on', i < n); });
+    var done = n >= need, card = document.getElementById('stgift'), fw = document.querySelector('#stgsh .sh-fwd span');
+    if (card) card.classList.toggle('ready', done); if (fw) fw.textContent = done ? '再轉發一次' : '轉發';
+    var msg = r ? (r.ok ? (done ? '轉發好了，可以領取了' : '偵測到轉發，還差 ' + (need - n) + ' 次') : r.why === 'cancel' ? '這次沒有轉發出去' : r.copied ? '連結已複製，貼給 QQ／微信好友後回到這裡' : '沒有偵測到轉發，轉發完記得回到這裡')
+      : done ? '轉發好了，可以領取了' : '';
+    if (m && msg) m.textContent = msg;
+  }
+  try { TOP.addEventListener('ywshare', function () { paintShareRow(null); }); } catch (e) {}
   // 只放今天真的有的四件事（虹幣不能轉給別的帳號，所以沒有轉贈、收款）
   function actsHtml() {
     var a = function (attr, d, n) { return '<button type="button" ' + attr + '><i>' + svg(d) + '</i><span>' + n + '</span></button>'; };
@@ -829,7 +892,54 @@
       a('data-s="jump" data-k="stcenter"', '<rect x="3.5" y="6" width="17" height="13" rx="3"/><path d="M3.5 9.5h17M16 14h1.5"/>', '充值中心') +
       a('data-s="txlist"', '<path d="M7 3.5h10v17l-2.5-1.6L12 20.5l-2.5-1.6L7 20.5z"/><path d="M9.5 8h5M9.5 11.5h5"/>', '消費明細') +
       a('data-s="local"', '<path d="M5 9h14v10H5z"/><path d="M9 9V7a3 3 0 0 1 6 0v2M12 13v2"/>', '零錢包') +
-      a('data-s="exchange"', '<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M4 13h16M12 9c-1.5-3-5-3.5-5-1s3 1 5 1c2 0 5 1.5 5-1s-3.5-2-5 1"/>', '兌換中心') + '</div>';
+      a('data-s="exchange"', '<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5v2.2a2.3 2.3 0 0 0 0 4.6v2.2a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5v-2.2a2.3 2.3 0 0 0 0-4.6z"/><path d="M14.5 6.5v11" stroke-dasharray="1.6 1.8"/>', '兌換碼') + '</div>';
+  }
+  // ---------- 兌換碼：輸入一組碼，領紅利（贈送虹幣）。規則與防亂猜都在後端（POST /llm/code，20270101_warmth_redeem_codes.sql） ----------
+  var TICKET = '<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="sctk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD9A0"/><stop offset=".5" stop-color="#F59AB0"/><stop offset="1" stop-color="#A88BF0"/></linearGradient></defs>' +
+    '<path d="M7 14a3 3 0 0 1 3-3h28a3 3 0 0 1 3 3v5a5 5 0 0 0 0 10v5a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3v-5a5 5 0 0 0 0-10z" fill="url(#sctk)"/>' +
+    '<path d="M30 12v24" stroke="#fff" stroke-opacity=".75" stroke-width="1.6" stroke-dasharray="2.2 2.4"/>' +
+    '<path d="M19 18.5l1.6 3.4 3.7.5-2.7 2.6.7 3.7-3.3-1.8-3.3 1.8.7-3.7-2.7-2.6 3.7-.5z" fill="#fff"/>' +
+    '<path d="M10 13.5h26" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-linecap="round"/></svg>';
+  function codeSheet(pre) {
+    var can = signed(), why = !OF || !OF.base ? '這個網站沒有設定官方後端，暫時不能兌換。' : !OF.signedIn ? '登入餘溫之後才能兌換。' : '';
+    openSheet('<div class="st-grab"></div><div class="st-code" id="stcodebox"><i class="sc-aura a1"></i><i class="sc-aura a2"></i><i class="sc-aura a3"></i>' +
+      '<div class="sc-ic">' + TICKET + '</div><h2>兌換碼</h2><p class="sub">輸入兌換碼，領取紅利（贈送虹幣）</p>' +
+      '<label class="sc-field"><span class="sr">兌換碼</span><input id="stcode" maxlength="28" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="輸入兌換碼" value="' + esc(pre || '') + '"' + (can ? '' : ' disabled') + '>' +
+        (can && navigator.clipboard && navigator.clipboard.readText ? '<button type="button" class="sc-paste" data-s="codepaste">貼上</button>' : '') + '</label>' +
+      '<p class="sc-msg" id="stcodemsg" role="status">' + esc(why) + '</p>' +
+      '<button type="button" class="sc-go" data-s="coderedeem"' + (can && codeNorm(pre).length >= 4 ? '' : ' disabled') + '>兌換</button>' +
+      '<ul class="sc-rule"><li>不分大小寫，空白和「-」打不打都可以</li><li>每個兌換碼，每個帳號只能用一次</li><li>紅利會進「贈送虹幣」，不能提現、不能換成現金</li></ul></div>', '兌換碼');
+    var inp = document.getElementById('stcode');
+    if (inp && can) { inp.addEventListener('input', codeInput); inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); redeemCode(); } }); setTimeout(function () { try { inp.focus(); } catch (er) {} }, 380); }
+  }
+  function codeNorm(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function codeInput() {
+    var inp = document.getElementById('stcode'), go = document.querySelector('[data-s="coderedeem"]'), m = document.getElementById('stcodemsg'); if (!inp) return;
+    var up = inp.value.toUpperCase(); if (up !== inp.value) { var at = inp.selectionStart; inp.value = up; try { inp.setSelectionRange(at, at); } catch (e) {} }
+    if (go) go.disabled = codeNorm(up).length < 4;
+    var box = document.getElementById('stcodebox'); if (box) box.classList.remove('bad');
+    if (m) { m.textContent = ''; m.className = 'sc-msg'; }
+  }
+  function redeemCode() {
+    var inp = document.getElementById('stcode'), go = document.querySelector('[data-s="coderedeem"]'), m = document.getElementById('stcodemsg');
+    if (!inp || !go || go.disabled || !OF || !OF.redeemCode) return;
+    var c = codeNorm(inp.value); if (c.length < 4) return;
+    go.disabled = true; go.textContent = '兌換中…'; inp.disabled = true;
+    var was = { coins: S.coins, bonus: S.wallet ? S.wallet.bonus : null };
+    OF.redeemCode(c).then(function (r) {
+      if (r.coins != null && r.paid != null) { S.coins = r.coins; if (S.wallet) { S.wallet.coins = r.coins; S.wallet.paid = r.paid; S.wallet.bonus = r.bonus; } }
+      var got = Number(r.got) || (r.coins != null && was.coins != null ? r.coins - was.coins : 0);
+      var box = document.getElementById('stcodebox');
+      if (box) box.innerHTML = '<i class="sc-aura a1"></i><i class="sc-aura a2"></i><i class="sc-aura a3"></i><div class="sc-done"><div class="sc-burst">' + TICKET + '</div>' +
+        '<small>兌換成功</small><b class="sc-amt">+' + nf(got) + '</b><span>紅利（贈送虹幣）已經加進錢包</span>' + (r.note ? '<p class="sc-note">「' + esc(r.note) + '」</p>' : '') +
+        '<button type="button" class="sc-go" data-s="close">好</button><button type="button" class="sc-again" data-s="exchange">再兌換一組</button></div>';
+      setTimeout(function () { if (S.tab !== 'topup') return; var y = view.scrollTop; renderTopupSoft(); view.scrollTop = y; coinPop(got, was); loadWallet(true); }, 400);
+    }, function (e) {
+      inp.disabled = false; go.disabled = false; go.textContent = '兌換';
+      var box = document.getElementById('stcodebox'); if (box) { box.classList.remove('bad'); void box.offsetWidth; box.classList.add('bad'); }
+      if (m) { m.className = 'sc-msg err'; m.textContent = e && e.status === 401 ? '要先登入才能兌換' : e && e.message ? e.message : '沒有兌換成功'; }
+      try { inp.focus(); inp.select(); } catch (er) {}
+    });
   }
   // 每日任務：清單、進度、能不能領都是後端算的（GET /llm/tasks）。讀不到就只說一句話，不畫任務列、不放能按的領取鈕。
   var TASKI = {
@@ -1022,7 +1132,7 @@
     var pay = document.querySelector('.st-pay span'); if (pay) pay.textContent = payNote();
   }
   // 消費明細：充值、扣款、退款、贈送，每一筆都看得到（贈送虹幣的部分另外標）
-  var TXK = { topup: '充值', spend: '購買', chat: '聊天', refund: '退回', grant: '營運方贈送', welcome: '新人禮', task: '每日任務', expire: '簽到虹幣過期', qpack: '額外對話包' };
+  var TXK = { topup: '充值', spend: '購買', chat: '聊天', refund: '退回', grant: '營運方贈送', gift: '營運方禮物', code: '兌換碼', welcome: '新人禮', task: '每日任務', expire: '簽到虹幣過期', qpack: '額外對話包' };
   function txSheet(filter) {
     filter = filter || 'all';
     var F = [['all', '全部'], ['in', '充值'], ['out', '消費'], ['refund', '退回'], ['bonus', '贈送']];
@@ -1194,6 +1304,7 @@
     else if (a === 'claim') claim(b.getAttribute('data-v'), b);
     else if (a === 'paint') { closeSheet(); W.go('Paint.html#brush=' + b.getAttribute('data-b')); }
     else if (a === 'academy') { closeSheet(); W.go('Academy.html'); }
+    else if (a === 'script') { closeSheet(); W.go('Scripts.html#open=' + (b.getAttribute('data-v') || '')); }
     else if (a === 'feedback') W.go('Feedback.html#pay');
     else if (a === 'creator') W.go('Creator.html#rules');
     else if (a === 'pack') { S.pack = b.getAttribute('data-sku'); Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); var bb = view.querySelector('[data-s="buy"][data-kind="coins"]'); if (bb) { bb.setAttribute('data-sku', S.pack); bb.textContent = buyLabel(); } }
@@ -1202,7 +1313,9 @@
     else if (a === 'taskretry') { S.taskSt = 'load'; renderTopupSoft('sttasks'); loadTasks(); }
     else if (a === 'walletretry') { b.disabled = true; b.textContent = '讀取中…'; loadWallet(); }
     else if (a === 'txf') txSheet(b.getAttribute('data-k'));
-    else if (a === 'exchange') { closeSheet(); setTab('shop'); toast('兌換中心：主題、素材、會員都可以直接用虹幣開通'); }
+    else if (a === 'exchange') codeSheet('');
+    else if (a === 'coderedeem') redeemCode();
+    else if (a === 'codepaste') { navigator.clipboard.readText().then(function (t) { var inp = document.getElementById('stcode'); if (inp) { inp.value = String(t || '').trim().slice(0, 28); codeInput(); inp.focus(); } }, function () { toast('沒辦法讀剪貼簿，長按輸入框貼上'); }); }
     else if (a === 'limits') limitsSheet();
     else if (a === 'qpack') qpackSheet(b.getAttribute('data-sku'));
     else if (a === 'qpackbuy') qpackBuy(b);
@@ -1216,6 +1329,13 @@
     }
     else if (a === 'length') { try { TOP.YWLen.sheet(); } catch (er) { toast('聊天長度暫時打不開'); } }
     else if (a === 'local') W.go('Wallet.dc.html#local');
+    else if (a === 'wshare') {
+      var SH0 = SHR(); if (!SH0) return;
+      var sys = SH0.canSystem(), mm = document.getElementById('stgshm');
+      if (sys) b.disabled = true; else { if (mm) mm.textContent = '連結已複製，貼給 QQ／微信好友後回到這裡'; toast('連結已複製，打開 QQ 或微信貼給好友'); }   // 沒有分享面板時要等玩家切回來，按鈕不鎖
+      SH0.share().then(function (r) { b.disabled = false; paintShareRow(r); }, function () { b.disabled = false; });
+    }
+    else if (a === 'welcome' && SHR() && !SHR().done()) { var SH1 = SHR(); toast('還要轉發 ' + (SH1.need() - SH1.count()) + ' 次到 QQ／微信才能領'); var gs = document.getElementById('stgsh'); if (gs) { gs.classList.remove('nudge'); void gs.offsetWidth; gs.classList.add('nudge'); } }
     else if (a === 'welcome') {
       b.disabled = true; b.textContent = '領取中…';
       OF.welcome().then(function (r) {
@@ -1276,6 +1396,9 @@
   var itemHash = /item=([\w-]+)/.exec(location.hash || '');
   // 商城和虹幣錢包合成一個「錢包」App（會員、素材、錢包、我的四個分頁），標題不再跟著分頁換
   setTab(itemHash ? 'shop' : /topup|wallet/.test(location.hash) || ret ? 'topup' : /usage/.test(location.hash) ? 'me' : 'member');
+  // 錢包「兌換碼」的直接連結：Store.html#code 或 #code=XXXXX-XXXXX（活動貼文用）
+  var codeHash = /(?:^|[#&])code(?:=([A-Za-z0-9-]{0,28}))?/.exec(location.hash || '');
+  if (codeHash) { if (S.tab !== 'topup') setTab('topup'); setTimeout(function () { codeSheet(codeHash[1] || ''); }, 260); }
   if (/qpack/.test(location.hash)) setTimeout(function () { var t = document.getElementById('qpack'); if (t) view.scrollTo({ top: t.offsetTop - 10 }); }, 120);
   // 從聊天「我」的「充值中心」進來（os/wx.js、os/adapters.js 先在 sessionStorage 留 warmth.store.center）：直接捲到虹幣充值中心；
   // 這一頁在聊天裡疊開過、還沒收掉時，再按一次也會收到 storage 事件

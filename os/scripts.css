@@ -232,3 +232,11 @@
 .sc-row.up { flex-wrap: wrap; }
 .sc-row.up .tx { flex-basis: 100%; }
 .sc-row.up .acts { margin-left: auto; }
+
+/* 付費的官方劇本（C008 起）：卡片上的價格／已解鎖、詳情頁與購買單的價格 */
+.sc-card .mt em { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 8px; font-style: normal; font-size: 10.5px; font-weight: 700; line-height: 17px; vertical-align: 1px; }
+.sc-card .mt .sc-price { color: #1A120C; background: var(--amber); }
+.sc-card .mt .sc-own { color: var(--ok); background: rgba(154, 215, 168, .13); }
+.sc-buy { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0 8px; }
+.sc-buy b { font-size: 26px; font-weight: 700; color: var(--amber); font-variant-numeric: tabular-nums; }
+.sc-buy span { font-size: 12.5px; color: var(--sub); }

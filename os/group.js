@@ -122,7 +122,7 @@
     var v = $('#gview');
     if (S.view === 'list') v.innerHTML = listHtml();
     else if (S.view === 'create') v.innerHTML = createHtml();
-    else if (S.view === 'room') { v.innerHTML = roomHtml(); scrollEnd(true); }
+    else if (S.view === 'room') { var again = v.getAttribute('data-view') === 'room'; v.innerHTML = roomHtml(); if (again && STK) STK.follow(); else scrollEnd(); }   // 聊天室裡重畫（公告列變了）：正在看舊訊息就不拉走
     else if (S.view === 'info' && window.GR && GR.infoHtml) { v.innerHTML = GR.infoHtml(); }
     v.setAttribute('data-view', S.view);
     applyTheme();
@@ -425,12 +425,15 @@
     for (var i = 0; i < S.msgs.length; i++) h += msgHtml(S.msgs[i], S.msgs[i - 1]);
     return h + '<div id="gtyping">' + typingLine() + '</div>';
   }
-  function scrollEnd(instant) { var box = $('#gmsgs'); if (!box) return; if (instant || REDUCE) box.scrollTop = box.scrollHeight; else box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' }); }
+  // 自動捲動交給 chat-scroll.js（送出跳到最新、停在最新就跟著、看舊訊息時「↓ N 則新訊息」、鍵盤與圖片載入後重新對齊）。
+  // 以前用平滑捲動：串流時每來一則就重畫，還沒捲完就被當成「沒在底部」，之後都不跟了（12/8 內測）
+  var STK = window.YWChatStick ? window.YWChatStick({ name: '群聊捲動', find: function () { return $('#gmsgs'); }, host: function () { return $('#gview'); }, active: function () { return S.view === 'room'; } }) : null;
+  function scrollEnd() { if (STK) { STK.force(); return; } var box = $('#gmsgs'); if (box) box.scrollTop = box.scrollHeight; }
   function repaintMsgs() {
     var box = $('#gmsgs'); if (!box) return;
     var near = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
     box.innerHTML = msgsInner();
-    if (near) scrollEnd(false);
+    if (STK) STK.follow(); else if (near) scrollEnd();
     var stop = $('.g-stop'); if (stop) stop.hidden = !Object.keys(S.typing).some(function (k) { return S.typing[k]; });
   }
   function refreshStrip() { if (S.view !== 'room') return; var d = $('#gdraft'); S.draft = d ? d.value : S.draft; render(); }
@@ -438,7 +441,7 @@
     var g = S.groups.filter(function (x) { return x.id === id; })[0];
     if (!g) return;
     S.conv = g; S.msgs = []; S.typing = {}; S.draft = ''; S.reply = null; S.view = 'room'; render();
-    loadMsgs().then(function () { repaintMsgs(); scrollEnd(true); scheduledActivity(); });
+    loadMsgs().then(function () { repaintMsgs(); scrollEnd(); scheduledActivity(); });
   }
   function send(textOverride) {
     var ta = $('#gdraft'); if (!S.conv) return;
@@ -449,7 +452,7 @@
     if (S.reply && S.reply.id && /^m_/.test(S.reply.id)) body.quoteId = S.reply.id;
     var local = { id: 'local_' + Date.now(), sender: 'user', kind: 'text', content: t, meta: S.reply ? { quote: { text: S.reply.text } } : {}, createdAt: Date.now(), local: true };
     S.reply = null; var rp = $('#greply'); if (rp) rp.hidden = true;
-    S.msgs.push(local); repaintMsgs(); scrollEnd(false);
+    S.msgs.push(local); repaintMsgs(); scrollEnd();
     try { var T = window.top; if (T && T.YWAudioUnlock) T.YWAudioUnlock(); } catch (e) { /* 略過 */ }
     return api('/api/conversations/' + encodeURIComponent(S.conv.id) + '/messages', { body: body }).then(function (msg) {
       // 即時事件可能比回應先到，已經換成正式訊息：indexOf 是 -1 時不能 splice（會刪到最後一則）
@@ -618,7 +621,7 @@
     var g = S.conv;
     sheet(sheetHead('搜尋聊天紀錄', g ? '「' + (g.title || '群組') + '」' : '') + '<div class="g-sbody"><label class="g-search in">' + ico(I.search) + '<input type="search" data-in="sq" value="' + esc(q0 || '') + '" placeholder="關鍵字" enterkeyhint="search" data-first></label><label class="g-fld"><span>或選日期</span><input type="date" data-in="sd"></label><button type="button" class="g-btn p g-wide" data-sx="go">搜尋</button><div class="g-results"></div></div>', '搜尋', function (k, b) {
       if (k === 'go') doSearch();
-      else if (k === 'hit') { closeSheet(); var id = b.getAttribute('data-id'), el = document.querySelector('.g-msg[data-mid="' + id + '"]'); if (el) { el.scrollIntoView({ block: 'center', behavior: REDUCE ? 'auto' : 'smooth' }); el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1600); } else toast('這則在比較早的紀錄裡'); }
+      else if (k === 'hit') { closeSheet(); var id = b.getAttribute('data-id'), el = document.querySelector('.g-msg[data-mid="' + id + '"]'); if (el) { if (STK) STK.release(); el.scrollIntoView({ block: 'center', behavior: REDUCE ? 'auto' : 'smooth' }); el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1600); } else toast('這則在比較早的紀錄裡'); }
     });
     var inp = $('[data-in="sq"]'); if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
     if (q0) doSearch();
@@ -800,7 +803,7 @@
       if (S.msgs.some(function (x) { return x.id === m.id; })) return;
       if (m.sender === 'user') { var li = -1; S.msgs.forEach(function (x, i) { if (x.local && x.content === m.content) li = i; }); if (li >= 0) { S.msgs[li] = m; if (S.view === 'room') repaintMsgs(); return; } }
       if (m.sender !== 'user') { S.typing[m.sender] = false; if (m.sender !== 'system' && !st(S.conv).dnd) tone(st(S.conv).tone || ''); captureChain(m); }
-      S.msgs.push(m); if (S.view === 'room') repaintMsgs();
+      S.msgs.push(m); if (S.view === 'room') { if (STK && m.sender !== 'user') STK.added(1); repaintMsgs(); }
     } else if (ev.type === 'message_update' && ev.message) {
       S.msgs = S.msgs.map(function (x) { return x.id === ev.message.id ? ev.message : x; }); if (S.view === 'room') repaintMsgs();
     } else if (ev.type === 'typing') {

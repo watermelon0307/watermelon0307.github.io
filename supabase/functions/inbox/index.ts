@@ -38,6 +38,8 @@
 // 防灌爆（任何人都能註冊帳號）：一張圖 1.5 MB 內、而且要是完整的圖（檔頭檔尾都對）；每個帳號還沒拉的圖合計 16 MB、
 //   全部帳號合計 INBOX_TOTAL_MB；送的次數同時用記憶體與資料庫算（換一台執行個體也算得到）。
 
+import { originOk, siteList } from "../_shared/origins.ts";
+
 const VERSION = 1;
 const MAX_IMAGE = 1536 * 1024;              // 一張圖最多 1.5 MB（捷徑先「調整影像大小」到寬 1080～1280 就遠小於這個）
 const MAX_BODY = MAX_IMAGE + 256 * 1024;    // 表單本身的上限
@@ -165,12 +167,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
   const usage = new Map<string, { min: number[]; day: number; dayKey: string }>();
   const userRate = new Map<string, number[]>();
 
-  const origins = () => (get("INBOX_ORIGINS") || get("WARMTH_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
-  function allowed(origin: string) {
-    if (!origin) return false;
-    if (origins().includes(origin)) return true;
-    return /^(http:\/\/(localhost|127\.0\.0\.1)(:\d+)?|capacitor:\/\/localhost|https:\/\/localhost)$/.test(origin);
-  }
+  const allowed = (o: string) => originOk(o, siteList(get("INBOX_ORIGINS"), get("WARMTH_ORIGINS")));   // 網站＋App（capacitor://localhost、https://localhost）＋本機測試：_shared/origins.ts
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";
     const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Max-Age": "86400" };

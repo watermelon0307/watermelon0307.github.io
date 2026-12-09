@@ -8,7 +8,7 @@
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Mood"></script>
-<script src="adapters.js"></script>
+<script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
 <script src="lib/dc-runtime.js"></script>
 </head>
 <body>
@@ -75,7 +75,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
 
     <div style="flex: none; display: flex; align-items: center; justify-content: center; gap: 18px; font-size: 13px; color: var(--wk-ink-2)">
       <span style="display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" sc-camel-view-box="0 0 48 48" width="22" height="22"><g><path d="M24.5 7.2c10.3.2 18 8.3 17.7 18.6-.3 10.2-8.4 17.6-18.5 17.4C13.6 43 6 35.1 6.2 25.1 6.4 14.9 14.3 7 24.5 7.2z" fill="#F7D35C" stroke="#C99A1E" stroke-width="2"></path><path d="M15 24.6h5M28 24.6h5" stroke="#1B2140" stroke-width="2.8" stroke-linecap="round"></path></g></svg>我是圓的</span>
-      <span style="display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" sc-camel-view-box="0 0 48 48" width="22" height="22"><g><path d="M11.2 8.6c8.5-.9 17.3-.8 25.9 0 2.5.2 4 1.8 4.1 4.3.4 8.7.4 17.6-.1 26.3-.1 2.4-1.7 3.8-4.1 4-8.7.6-17.6.5-26.3-.1-2.3-.2-3.8-1.7-3.9-4.1-.4-8.6-.4-17.4.1-26 .1-2.4 1.6-4.1 4.3-4.4z" fill="#C3B3EE" stroke="#8D78CC" stroke-width="2"></path><path d="M15 24.6h5M28 24.6h5" stroke="#1B2140" stroke-width="2.8" stroke-linecap="round"></path></g></svg>沈硯是方的</span>
+      <span style="display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" sc-camel-view-box="0 0 48 48" width="22" height="22"><g><path d="M11.2 8.6c8.5-.9 17.3-.8 25.9 0 2.5.2 4 1.8 4.1 4.3.4 8.7.4 17.6-.1 26.3-.1 2.4-1.7 3.8-4.1 4-8.7.6-17.6.5-26.3-.1-2.3-.2-3.8-1.7-3.9-4.1-.4-8.6-.4-17.4.1-26 .1-2.4 1.6-4.1 4.3-4.4z" fill="#C3B3EE" stroke="#8D78CC" stroke-width="2"></path><path d="M15 24.6h5M28 24.6h5" stroke="#1B2140" stroke-width="2.8" stroke-linecap="round"></path></g></svg>{{hn}}是方的</span>
     </div>
 
     <div style="flex: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 12px 10px 2px; text-align: center; font-size: 12.5px; font-weight: 700; color: var(--wk-ink-3)"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
@@ -153,7 +153,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
             <span style="display: block; width: 78px; height: 78px">
               <svg aria-hidden="true" sc-camel-view-box="0 0 48 48" width="78" height="78" style="display: block; overflow: visible"><g><path d="{{dy.his.body}}" fill="{{dy.his.c}}" stroke="{{dy.his.e}}" stroke-width="1.8" stroke-dasharray="{{dy.his.dash}}"></path><ellipse cx="14.5" cy="31" rx="3.3" ry="2" fill="#F27C86" opacity="{{dy.his.blush}}"></ellipse><ellipse cx="33.5" cy="31" rx="3.3" ry="2" fill="#F27C86" opacity="{{dy.his.blush}}"></ellipse><path d="{{dy.his.eyes}}" fill="{{dy.his.ef}}" stroke="#1B2140" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{dy.his.hl}}" fill="#FFFFFF"></path><path d="{{dy.his.mouth}}" fill="{{dy.his.mf}}" stroke="#1B2140" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{dy.his.acc}}" fill="{{dy.his.af}}" stroke="{{dy.his.as}}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></g></svg>
             </span>
-            <span>沈硯 · {{dy.hisName}}</span>
+            <span>{{hn}} · {{dy.hisName}}</span>
           </div>
         </div>
         <div class="gc" style="padding: 12px 16px; box-sizing: border-box; border-radius: 20px">
@@ -162,7 +162,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
         </div>
         <div style="position: relative; margin-top: 6px; padding: 18px 16px 14px; background: linear-gradient(160deg, rgba(255,201,138,.2), rgba(255,201,138,.06)), var(--wk-surface-solid); border-radius: 14px; transform: rotate(-1.2deg); box-shadow: inset 0 0 0 1px rgba(255,201,138,.3), 0 12px 24px -12px rgba(0,0,0,.5); opacity: {{dy.cmOp}}">
           <span aria-hidden="true" style="position: absolute; left: 50%; top: -10px; width: 72px; height: 20px; margin-left: -36px; background: rgba(255,201,138,.35); border-radius: 3px; transform: rotate(3deg)"></span>
-          <div style="font-size: 12px; font-weight: 700; color: #FFC98A">沈硯 的批註</div>
+          <div style="font-size: 12px; font-weight: 700; color: #FFC98A">{{hn}} 的批註</div>
           <div class="hw" style="margin-top: 4px; font-size: 18px; line-height: 27px; color: #FFF3DE">{{dy.comment}}</div>
         </div>
         <button sc-camel-on-click="{{dy.edit}}" class="gbtn" style="height: 52px; border-radius: 18px; font-size: 15px; font-weight: 800">修改我的心情</button>
@@ -174,7 +174,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
         <div style="font-size: 22px; line-height: 30px; font-weight: 800">{{st.title}}</div>
         <div style="display: flex; gap: 16px; font-size: 12.5px; color: var(--wk-ink-2); margin-bottom: 4px">
           <span style="display: flex; align-items: center; gap: 6px"><span style="width: 18px; height: 10px; box-sizing: border-box; border-radius: 5px; background: var(--wk-acc)"></span>我</span>
-          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 18px; height: 10px; box-sizing: border-box; border-radius: 3px; background: #8A9BC4"></span>沈硯</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 18px; height: 10px; box-sizing: border-box; border-radius: 3px; background: #8A9BC4"></span>{{hn}}</span>
         </div>
         <sc-for list="{{st.rows}}" as="r" hint-placeholder-count="8">
           <div style="display: flex; align-items: center; gap: 10px; height: 42px">
@@ -264,7 +264,7 @@ class Component extends DCLogic {
     if (!isToday) return;
     const needHim = s.his[k] === undefined;
     this.later(needHim ? 1400 : 700, () => {
-      const upd = { bub: { text: '沈硯：' + this.CMT[pick], on: true } };
+      const upd = { bub: { text: (this.HN || '沈硯') + '：' + this.CMT[pick], on: true } };
       if (needHim) { const his = Object.assign({}, this.state.his); his[k] = this.HIS[pick]; upd.his = his; upd.pop = { k, who: 'him', n: n + 1 }; }
       this.setState(upd);
       this.later(4200, () => this.setState({ bub: Object.assign({}, this.state.bub, { on: false }) }));
@@ -301,7 +301,7 @@ class Component extends DCLogic {
         me: this.bean(mi ? mi.mood : null, false, isT ? 'today' : ''), meOp: fut ? 0 : 1,
         meCls: P && P.who === 'me' ? 'pop' + (P.n % 2) : (isT && !mi ? 'brt' : ''),
         his: this.bean(hi, true, ''), hisOp: hi === null || fut ? 0 : 1, hisCls: P && P.who === 'him' ? 'pop' + (P.n % 2) : '',
-        aria: (mm + 1) + ' 月 ' + d + ' 日' + (mi ? '，我：' + this.MOODS[mi.mood].name : '，還沒記錄') + (hi !== null ? '，沈硯：' + this.MOODS[hi].name : ''),
+        aria: (mm + 1) + ' 月 ' + d + ' 日' + (mi ? '，我：' + this.MOODS[mi.mood].name : '，還沒記錄') + (hi !== null ? '，' + (this.HN || '沈硯') + '：' + this.MOODS[hi].name : ''),
         tap: () => (mi ? this.openDay(yy, mm, d) : this.openPick(yy, mm, d))
       });
     }
@@ -325,10 +325,11 @@ class Component extends DCLogic {
     const st = {
       title: this.MONTHS[mm] + '的心情',
       rows: rows.map((r, i) => Object.assign(this.bean(i, false, ''), { name: this.MOODS[i].name, mn: r.mn, hn: r.hn, mw: Math.round(r.mn / maxN * 80) + '%', hw: Math.round(r.hn / maxN * 80) + '%' })),
-      summary: '這個月你最常「' + top('mn') + '」，沈硯最常「' + top('hn') + '」。'
+      summary: '這個月你最常「' + top('mn') + '」，' + (this.HN || '沈硯') + '最常「' + top('hn') + '」。'
     };
     const A = s.anim;
     return {
+      hn: this.HN || '沈硯',
       stars: this.STARS, monthName: this.MONTHS[mm], yearLabel: yy + ' 年',
       prev: () => this.shift(-1), next: () => this.shift(1),
       gridT: A === 'outL' || A === 'inL' ? 'translateX(-40px)' : (A === 'outR' || A === 'inR' ? 'translateX(40px)' : 'none'),

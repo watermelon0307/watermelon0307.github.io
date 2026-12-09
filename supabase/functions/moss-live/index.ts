@@ -31,6 +31,8 @@
 // 部署：supabase functions deploy moss-live --no-verify-jwt
 //       （瀏覽器的 WebSocket 帶不了 Authorization 標頭，閘道的 JWT 檢查一定會擋；登入改在函式裡自己驗）
 
+import { originOk, siteList } from "../_shared/origins.ts";
+
 const VERSION = 1;
 const UPSTREAM = "wss://api.mosi.cn/v1/realtime";
 const VOICES = "https://api.mosi.cn/v1/audio/voices";
@@ -60,8 +62,7 @@ export function makeHandler(env: Env, deps: Deps) {
   const get = (k: string) => String(env.get(k) ?? "").trim();
   const live = new Map<string, number>();                 // uid → 目前幾條
   const tokens = new Map<string, { uid: string; exp: number }>();
-  const origins = () => (get("MOSS_ORIGINS") || get("WARMTH_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
-  const allowed = (o: string) => !!o && (origins().includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
+  const allowed = (o: string) => originOk(o, siteList(get("MOSS_ORIGINS"), get("WARMTH_ORIGINS")));   // 網站＋App（capacitor://localhost、https://localhost）＋本機測試：_shared/origins.ts
   const sbUrl = () => get("SUPABASE_URL").replace(/\/+$/, "");
   function publishable(): string {
     try { const m = JSON.parse(get("SUPABASE_PUBLISHABLE_KEYS") || "{}"); const k = m && (m.default || Object.values(m)[0]); return typeof k === "string" ? k : ""; } catch { return ""; }

@@ -62,3 +62,15 @@ html.wk #crroot .ce-row.fix { background: var(--wk-surface-2); box-shadow: none;
 .ce-lib .ce-libst[data-libst="approved"] { color: #CFF5DE; background: rgba(52, 199, 89, .12); }
 .ce-lib .cr-btn.ce-b { width: 100%; }
 .ce-lib .cr-btn.ce-b + .cr-btn.ce-b { margin-top: 8px; }
+/* 性格版本：一列一個版本，右邊「切換」和「⋯」都至少 44px */
+.ce-ver .ce-list { margin-top: 2px; }
+.ce-vrow { min-height: 56px; padding-right: 6px; }
+.ce-vrow.on { box-shadow: var(--glass-sh), inset 0 0 0 1px rgba(127, 227, 189, .35); }
+.cr-btn.ce-vb { flex: none; height: 40px; min-height: 40px; min-width: 64px; padding: 0 14px; font-size: 13px; }
+.ce-vmore { flex: none; width: 44px; height: 44px; border-radius: 14px; font-size: 20px; line-height: 1; color: var(--sub); background: transparent; }
+.ce-vmore:active { background: rgba(255, 255, 255, .06); }
+.ce-ver .cr-btn.ce-vnew { width: 100%; margin-top: 10px; }
+.ce-ver .cr-btn.ce-vnew svg { width: 17px; height: 17px; margin-right: 6px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+.ce-vfull { margin-top: 10px !important; }
+.cr-sec .ce-vnow { font-size: 12px; font-weight: 700; color: var(--sub); }
+html.wk #crroot .ce-vrow.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-ok) 40%, transparent); }

@@ -241,7 +241,8 @@
         var cand = Array.prototype.filter.call(box.querySelectorAll('button, span'), function (el) { return el.children.length < 4 && (el.textContent || '').replace(/\s+/g, ' ').indexOf(t) >= 0; });
         var el = cand[cand.length - 1];
         if (!el) { W.toast('這則訊息比較早，聊天室只載入了最近的對話'); return; }
-        // 只捲聊天列表本身（scrollIntoView 會連外面的頁面一起捲）
+        // 只捲聊天列表本身（scrollIntoView 會連外面的頁面一起捲）；先告訴自動捲動（chat-scroll.js）別把畫面拉回最新
+        if (W.chatScroll) W.chatScroll.release();
         var br = box.getBoundingClientRect(), er = el.getBoundingClientRect(), to = box.scrollTop + (er.top - br.top) - (box.clientHeight - er.height) / 2;
         try { box.scrollTo({ top: Math.max(0, to), behavior: 'smooth' }); } catch (e) { box.scrollTop = Math.max(0, to); }
         el.classList.add('wx-hitflash'); setTimeout(function () { el.classList.remove('wx-hitflash'); }, 2200);
