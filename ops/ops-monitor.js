@@ -18,7 +18,7 @@
   var M = { view: 'list', filter: 'all', q: '', list: null, err: null, counts: null, conv: null, msgs: [], lastId: 0, cerr: null, log: null, lerr: null, auto: true, at: 0, busy: false, audit: null, auditP: null };
   var FLAG = { selfharm: '提到自傷或輕生', minor_sexual: '未成年和性有關', violence: '暴力或威脅' };
   var TYPE = { direct: '一對一', group: '群組', story: '劇情' };
-  function esc(s) { return H ? H.esc(s) : String(s); }
+  function esc(s) { return H ? H.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function UI() { return window.WarmthOpsUI; }
   function name() { return sessionStorage.getItem('warmth.ops.name') || ''; }
   // 存取紀錄開著（或還不確定、後端沒有這個開關）就要先填名字；只有後端明說關著才不用

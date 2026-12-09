@@ -18,6 +18,8 @@
 // 回應：{ text, engine: "vision"|"gemini", ms }；GET 回 { ok, ready, engine }（看後端有沒有設定好）
 // 用途：只讀圖上的字（v3 只升級讀字品質，用途沒有變）。v3 之後要重新部署一次才會生效。
 
+import { originOk, siteList } from "../_shared/origins.ts";
+
 const VERSION = 3;
 // 先用會跟著新版走的別名，再退到明確的 3.x 型號；2.0、2.5 已停用不再列。遇到 404，或 400 且訊息提到 model，就換下一個
 const GEMINI_MODELS = ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.8-flash"];
@@ -56,12 +58,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const usage = new Map<string, Use>();                              // 使用者 → 這分鐘、今天讀了幾張
   const state = { visionOff: 0, model: "", billing: false, think: {} as Record<string, string>, media: {} as Record<string, boolean> };   // Vision 不能用（沒開、沒帳單）就先跳過十分鐘
 
-  const origins = () => (get("OCR_ORIGINS") || get("WARMTH_ORIGINS") || "https://watermelon0307.github.io").split(",").map((s: string) => s.trim().replace(/\/$/, "")).filter(Boolean);
-  function allowed(origin: string) {
-    if (!origin) return false;
-    if (origins().includes(origin)) return true;
-    return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);   // 自己電腦上測試
-  }
+  const allowed = (o: string) => originOk(o, siteList(get("OCR_ORIGINS"), get("WARMTH_ORIGINS")));   // 網站＋App（capacitor://localhost、https://localhost）＋本機測試：_shared/origins.ts
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";
     const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Max-Age": "86400" };

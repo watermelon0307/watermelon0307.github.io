@@ -65,7 +65,7 @@
   var ST = { pending: '還沒付', review: '等你核對', paid: '已開通', cancelled: '已取消' };
   var FK = { bug: '錯誤', idea: '建議', pay: '付款', other: '其他' };
   var FS = { new: '新的', seen: '已讀', doing: '處理中', done: '已解決', wontfix: '不處理' };
-  var TIERS = [['lite', '晨曦'], ['plus', '微光'], ['premium', '星語'], ['pro', '星環'], ['infinity', '無垠']];
+  var TIERS = [['lite', '晨曦'], ['plus', '微光'], ['twilight', '暮光'], ['premium', '星語'], ['pro', '星環'], ['infinity', '無垠']];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function nf(n) { return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
   var tT = 0;
@@ -413,7 +413,11 @@
       '<div id="gmore"></div><label class="op-lab" for="gnote">備註（會記在紀錄裡）</label><input class="op-in" id="gnote" maxlength="100">' +
       '<div class="op-row"><button type="button" class="op-btn pri" data-o="grant">送出</button></div></section>';
     var k = document.getElementById('gkind'); k.addEventListener('change', more); more();
+    GREF = '';
   }
+  // 操作編號：同一次操作重送（按兩下、網路斷掉再按）後端只會送一次；送成功或換了要送的東西才換新的
+  var GREF = '', GREF_FOR = '';
+  function opRef() { try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) { /* 舊瀏覽器 */ } return 'op-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12); }
   function more() {
     var k = document.getElementById('gkind').value, el = document.getElementById('gmore');
     var tierSel = '<label class="op-lab" for="gtier">會員等級</label><select class="op-sel" id="gtier">' + TIERS.map(function (t) { return '<option value="' + t[0] + '">' + t[1] + '</option>'; }).join('') + '</select>';
@@ -428,13 +432,16 @@
     else if (k === 'pass') b.pass = document.getElementById('gtier').value;
     else if (k === 'coins') b.coins = Number(document.getElementById('gcoins').value) || 0;
     else b.item = document.getElementById('gitem').value.trim();
+    var key = JSON.stringify(b);
+    if (!GREF || GREF_FOR !== key) { GREF = opRef(); GREF_FOR = key; }
+    b.ref = GREF;
     btn.disabled = true;
-    api('/admin/grant', b).then(function () { toast('送出了，對方重新打開餘溫就會看到'); btn.disabled = false; pull('stats', '/admin/stats'); }, function (e) { oops(e); btn.disabled = false; });
+    api('/admin/grant', b).then(function (r) { GREF = ''; toast(r && r.dup ? '這次操作之前已經送到了，沒有重複送' : '送出了，對方重新打開餘溫就會看到'); btn.disabled = false; pull('stats', '/admin/stats'); }, function (e) { oops(e); btn.disabled = false; });
   }
 
   // ---------- 試算工具 ----------
   // 會員成本的表跟 supabase/functions/llm/quota.ts 一樣（DAILY、PRICES.month、MONTH_DAYS）；只是試算，不讀資料庫、不改任何設定。
-  var CT = [['free', '初見', 50, 0], ['lite', '晨曦', 100, 20], ['plus', '微光', 250, 48], ['premium', '星語', 500, 98], ['pro', '星環', 1000, 168], ['infinity', '無垠', 2000, 298]];
+  var CT = [['free', '初見', 50, 0], ['lite', '晨曦', 100, 28], ['plus', '微光', 250, 48], ['twilight', '暮光', 350, 68], ['premium', '星語', 500, 98], ['pro', '星環', 1000, 168], ['infinity', '無垠', 2000, 298]];
   var CALC = { cost: 0.005, use: 30, fee: 0, target: 60 };
   function money2(n) { return (n < 0 ? '−¥' : '¥') + Math.abs(n).toFixed(2); }
   function calcRows() {
@@ -447,7 +454,7 @@
         '<td class="' + (fullRate != null && fullRate < tg ? 'bad' : '') + '">' + (fullRate == null ? '不適用' : (fullRate * 100).toFixed(1) + '%' + (fullRate < tg ? ' ⚠' : '')) + '</td><td>' + (cap == null ? '不適用' : '¥' + cap.toFixed(5)) + '</td></tr>';
     }).join('');
   }
-  function capLine() { var inf = CT[5], cap = inf[3] * (1 - CALC.fee / 100) * (1 - CALC.target / 100) / (inf[2] * 30); return '最高等級「無垠」如果每天都用到上限，想留 ' + CALC.target + '% 的賺頭，每次對話的成本要低於 <b>¥' + cap.toFixed(5) + '</b>。'; }
+  function capLine() { var inf = CT[CT.length - 1], cap = inf[3] * (1 - CALC.fee / 100) * (1 - CALC.target / 100) / (inf[2] * 30); return '最高等級「無垠」如果每天都用到上限，想留 ' + CALC.target + '% 的賺頭，每次對話的成本要低於 <b>¥' + cap.toFixed(5) + '</b>。'; }
   function tools(logged) {
     var box = tabBox();
     box.innerHTML = (logged ? '' : '<p class="op-row"><button type="button" class="op-btn" data-o="relogin">← 回登入畫面</button></p>') + head('tools') +

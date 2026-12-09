@@ -8,7 +8,7 @@
   'use strict';
   var H = null, box = null;
   var C = { mode: 'random', list: null, err: null, sending: false, open: {}, made: null };
-  function esc(s) { return H ? H.esc(s) : String(s); }
+  function esc(s) { return H ? H.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function UI() { return window.WarmthOpsUI; }
   function val(id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }
   function num(id) { var n = Math.floor(Number(val(id))); return Number.isFinite(n) ? n : 0; }

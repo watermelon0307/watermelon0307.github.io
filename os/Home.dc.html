@@ -10,7 +10,7 @@
 <script src="bridge.js" data-page="Home"></script>
 <script src="icons.js"></script>
 <script src="../yw-timelab.js"></script><!-- 時光番茄鐘的計時與任務（主畫面的時光番茄鐘小組件和 TimeLab.html 共用） -->
-<script src="adapters.js"></script>
+<script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
 <script src="home-chat.js"></script><!-- 聊天入口：名字膠囊、第一次進主畫面的「聊天在這裡」提示 -->
 <script src="home-library.js"></script>
 <script src="home-sticky.js"></script>
@@ -1845,7 +1845,7 @@ class Component extends DCLogic {
   }
   // ---------- 資料 ----------
   zhNum(n) { const d = '零一二三四五六七八九'; if (n < 10) return d[n]; if (n < 20) return '十' + (n % 10 ? d[n % 10] : ''); return d[Math.floor(n / 10)] + '十' + (n % 10 ? d[n % 10] : ''); }
-  sched(k, h, day) { const L = k === 'zhou' ? (day % 2 ? this.SCHED.zhouN : this.SCHED.zhouD) : this.SCHED[k]; let a = L[0][1]; L.forEach((x) => { if (h >= x[0]) a = x[1]; }); return a; }
+  sched(k, h, day) { const L = k === 'zhou' ? (day % 2 ? this.SCHED.zhouN : this.SCHED.zhouD) : (this.SCHED[k] || [[0, '睡著了'], [8, '起床了'], [9, '在忙'], [12, '午休中'], [13, '在忙'], [19, '有空'], [23, '準備睡了']]); let a = L[0][1]; L.forEach((x) => { if (h >= x[0]) a = x[1]; }); return a; }
   moodOf(k, d) { const seed = (d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate()) * 7 + ({ yan: 1, bai: 2, zhou: 3 }[k] || 0) * 13 + Math.floor(d.getHours() / 6); return this.NMOOD[seed % this.NMOOD.length]; }
   relT(ts, now) { const m = Math.floor((now - ts) / 60000); if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前'; if (m < 1440) return Math.floor(m / 60) + ' 小時前'; return Math.floor(m / 1440) + ' 天前'; }
   smsRows(n) {
@@ -1946,12 +1946,12 @@ class Component extends DCLogic {
       Object.assign(base.nc, { has: !!(ns && typeof ns.min === 'number'), day: ns ? 'DAY ' + String(ns.day || 1).padStart(3, '0') : '尚未入城', time: ns && typeof ns.min === 'number' ? this.p2(Math.floor(ns.min / 60) % 24) + ':' + this.p2(Math.floor(ns.min % 60)) : '--:--', wx: ns ? this.NWX[ns.wx] || '' : '', who: cz && cz.name ? String(cz.name) : '新市民', coin: ns && typeof ns.coin === 'number' ? ns.coin.toLocaleString('en-US') + ' NC' : '', href: ns ? 'NeonCity.dc.html' : 'Arrival.dc.html' });
       base.href = base.nc.href;
     } else if (x.k === 'status') {
-      const ks = x.c.who && x.c.who !== 'all' && this.WHO[x.c.who] ? [x.c.who] : ['yan', 'bai', 'zhou'], h = d.getHours(), day = d.getDate();
+      const ks = x.c.who && x.c.who !== 'all' && this.WHO[x.c.who] ? [x.c.who] : Object.keys(this.WHO).slice(0, 3), h = d.getHours(), day = d.getDate();
       const rows = ks.map((k) => { const W = this.WHO[k], a = this.sched(k, h, day); return { who: W.who, mark: W.mark, color: W.color, ink: W.ink, act: a, dot: /睡/.test(a) ? '#7889B0' : '#5FE0B0' }; });
       base.st.rows = rows; base.st.one = rows[Math.floor(now / 6000) % rows.length] || base.st.one;
     } else if (x.k === 'mood') {
-      const k = this.WHO[x.c.who] ? x.c.who : 'yan', W = this.WHO[k], M = this.moodOf(k, d);
-      Object.assign(base.md, { who: W.who, mark: W.mark, color: W.color, ink: W.ink, mood: M[0], mc: M[1], e: M[2], m: M[3], note: '今天的心情' });
+      const k = this.WHO[x.c.who] ? x.c.who : Object.keys(this.WHO)[0], W = k ? this.WHO[k] : { who: '還沒有角色', mark: '?', color: '#8A92B0', ink: '#ffffff' }, M = this.moodOf(k || '', d);
+      Object.assign(base.md, { who: W.who, mark: W.mark, color: W.color, ink: W.ink, mood: M[0], mc: M[1], e: M[2], m: M[3], note: k ? '今天的心情' : '建立角色之後會出現在這裡' });
     } else if (x.k === 'cycle') {
       // 月汐：外觀和文字都由 cycle-core.js 的 MoonCore.widget 決定（跟著月汐選的小組件主題；設定「不在主畫面顯示」時只剩「點一下打開月汐」）
       const C = s.cy && s.cy[x.sz === 'm' ? 'm' : 's'];
@@ -2063,7 +2063,7 @@ class Component extends DCLogic {
       isDuo: !!w && w.k === 'duo' && typeof this.openDuo === 'function', duoGo: () => { this.setState({ wed: null }); this.openDuo(); },
       isQuote: !!w && w.k === 'quote', qtext: c.text || '', onQtext: (e) => this.wCfg(id, { text: String((e && e.target && e.target.value) || '').slice(0, 40) }),
       isSms: !!w && w.k === 'sms', modes: this.SMMODE.map((m) => ({ n: m[1], on: chip(c.mode === m[0]), go: () => this.wCfg(id, { mode: m[0] }) })),
-      isWho: !!w && (w.k === 'status' || w.k === 'mood'), whos: (w && w.k === 'status' ? [['all', '三個人']] : []).concat([['yan', '沈硯'], ['bai', '江逾白'], ['zhou', '顧聞舟']]).map((q) => ({ n: q[1], on: chip(c.who === q[0]), go: () => this.wCfg(id, { who: q[0] }) })),
+      isWho: !!w && (w.k === 'status' || w.k === 'mood'), whos: (w && w.k === 'status' ? [['all', Object.keys(this.WHO).length === 3 ? '三個人' : '大家']] : []).concat(Object.keys(this.WHO).map((k) => [k, this.whoOf(k).who])).map((q) => ({ n: q[1], on: chip(c.who === q[0]), go: () => this.wCfg(id, { who: q[0] }) })),
       isTodo: !!w && w.k === 'todo', todos: (c.items || []).map((it, j) => ({ t: it.t, done: chip(it.d), tog: () => this.wCfg(id, { items: c.items.map((y, q) => (q === j ? { t: y.t, d: !y.d } : y)) }), rm: () => this.wCfg(id, { items: c.items.filter((y, q) => q !== j) }) })),
       tnew: s.tnew, onTnew: (e) => this.setState({ tnew: String((e && e.target && e.target.value) || '').slice(0, 24) }), tadd: () => { const t = String(this.state.tnew || '').trim(); if (!t) return; if ((c.items || []).length >= 8) { this.flash('最多 8 件'); return; } this.wCfg(id, { items: (c.items || []).concat([{ t, d: false }]) }); this.setState({ tnew: '' }); }, tkey: (e) => { if (e && e.key === 'Enter' && !(e.nativeEvent && e.nativeEvent.isComposing)) { e.preventDefault(); const t = String(this.state.tnew || '').trim(); if (t && (c.items || []).length < 8) { this.wCfg(id, { items: (c.items || []).concat([{ t, d: false }]) }); this.setState({ tnew: '' }); } } },
       noUp: i <= 0, noDn: i < 0 || i >= same.length - 1, up: () => this.wMove(id, -1), dn: () => this.wMove(id, 1), noPrev: !w || w.p <= 0, noNext: !w || w.p >= 4, prev: () => this.wPage(id, -1), next: () => this.wPage(id, 1),
@@ -2189,8 +2189,12 @@ class Component extends DCLogic {
       });
     });
   }
+  // 聯絡人名單（WHO）登入後會換成 App 裡真的角色（os/demo-chars.js），示範的三位不一定還在：
+  // 舊的通話紀錄、正在看的聯絡人、撥號比對到的號碼都可能指著已經不在的代號，一律經過這裡拿，找不到就是「已刪除的角色」，畫面不會整頁壞掉
+  whoOf(k) { const w = k ? this.WHO[k] : null; return w || { who: k ? '已刪除的角色' : '未知號碼', mark: '?', color: '#8A92B0', ink: '#FFFFFF', tint: 'rgba(138,146,176,.35)', status: '', dot: '#8A92B0', gone: true }; }
   incoming(k) {
     if (this.state.call) return;
+    if (k && !this.WHO[k]) return;
     this.setState({ call: { k, dir: 'in', phase: 'ring' }, secs: 0, mute: false, spk: false, vid: false, qm: false, pipD: null, contact: null });
     const t0 = Date.now();
     this.ringT = t0;
@@ -2201,7 +2205,7 @@ class Component extends DCLogic {
       this.setState({ call: null, missed: this.state.phone ? this.state.missed : this.state.missed + 1 });
     });
   }
-  waitCall = () => { if (this.state.call) return; this.flash('好，等他打來…'); this.later(1600, () => this.incoming(['yan', 'bai', 'zhou'][this.state.outN % 3])); };
+  waitCall = () => { if (this.state.call) return; this.flash('好，等他打來…'); const ks = Object.keys(this.WHO); if (!ks.length) { this.flash('還沒有可以打給你的角色'); return; } this.later(1600, () => this.incoming(ks[this.state.outN % ks.length])); };
   accept = () => { const x = this.state.call; if (x && x.phase === 'ring') this.setState({ call: Object.assign({}, x, { phase: 'live' }), secs: 0 }); };
   decline = () => {
     const x = this.state.call;
@@ -2209,7 +2213,7 @@ class Component extends DCLogic {
     this.addRec({ k: x.k, dir: 'missed', dur: 0, note: '已拒絕' });
     this.setState({ call: null, missed: this.state.phone ? this.state.missed : this.state.missed + 1 });
   };
-  quickMsg = () => { const x = this.state.call; if (!x) return; this.addRec({ k: x.k, dir: 'missed', dur: 0, note: '已傳訊息' }); this.setState({ call: null }); this.flash('已傳給 ' + this.WHO[x.k].who + '：「晚點打給你。」'); };
+  quickMsg = () => { const x = this.state.call; if (!x) return; this.addRec({ k: x.k, dir: 'missed', dur: 0, note: '已傳訊息' }); this.setState({ call: null }); this.flash('已傳給 ' + (x.k ? this.whoOf(x.k).who : x.num || '對方') + '：「晚點打給你。」'); };
   hangup = () => {
     const x = this.state.call;
     if (!x || x.phase === 'ended') return;
@@ -2623,22 +2627,22 @@ class Component extends DCLogic {
   renderVals() { const o = this.renderVals0(); o.np = this.npVals(); return o; }
   renderVals0() {
     const s = this.state, d = new Date(s.now), W = this.WHO, IC = this.ICO, c = s.call, A = this.A;
-    const nameOf = (r) => (r.k ? W[r.k].who : r.num || '未知號碼');
+    const nameOf = (r) => (r.k ? this.whoOf(r.k).who : r.num || '未知號碼');
     const recRows = s.rec.filter((r) => s.rf === 'all' || r.dir === 'missed').map((r) => {
-      const w = r.k ? W[r.k] : null, miss = r.dir === 'missed';
+      const w = r.k ? W[r.k] || null : null, miss = r.dir === 'missed';
       const sub = (miss ? (r.note || '未接來電') : (r.dir === 'in' ? '來電' : '撥出') + (r.dur ? ' · ' + this.dur(r.dur) : r.note ? ' · ' + r.note : '')) + (r.note && !miss && r.dur ? ' · ' + r.note : '');
       return {
         name: nameOf(r), mark: w ? w.mark : '#', color: w ? w.color : 'var(--wk-surface-2)', ink: w ? w.ink : 'var(--wk-ink-2)',
         nameInk: miss ? 'var(--wk-bad)' : 'var(--wk-ink)', icon: IC[r.dir], sub, when: this.when(r.at),
         aria: '回撥 ' + nameOf(r), infoAria: nameOf(r) + ' 的聯絡資訊',
-        call: () => this.dialOut(r.k, r.num), info: () => { if (r.k) this.setState({ contact: r.k }); }
+        call: () => this.dialOut(r.k, r.num), info: () => { if (r.k && this.WHO[r.k]) this.setState({ contact: r.k }); else if (r.k) this.flash('這位角色已經不在聯絡人裡了'); }
       };
     });
     const tabs = [['recent', '最近通話'], ['contacts', '聯絡人'], ['keypad', '撥號']];
     const pane = (k) => s.tab === k;
-    const ck = s.contact, cw = ck ? W[ck] : W.yan;
+    const ck = s.contact && W[s.contact] ? s.contact : null, cw = this.whoOf(ck || Object.keys(W)[0]);
     const live = !!c && c.phase === 'live', ringing = !!c && c.phase === 'ring';
-    const cvw = c && c.k ? W[c.k] : null;
+    const cvw = c && c.k ? W[c.k] || null : null;
     let status = '';
     if (c) {
       if (c.phase === 'ring') status = c.dir === 'in' ? (s.vid ? '視訊來電' : '來電') : '正在撥號';
@@ -2651,7 +2655,7 @@ class Component extends DCLogic {
     const vidOn = s.vid && live;
     const pc = s.pipD || { x: this.PIPC[s.pip][0], y: this.PIPC[s.pip][1] };
     const digits = s.dial;
-    const match = Object.keys(this.NUM).find((k) => digits.length >= 4 && this.NUM[k].indexOf(digits) === 0);
+    const match = Object.keys(this.NUM).find((k) => W[k] && digits.length >= 4 && this.NUM[k].indexOf(digits) === 0);
     const fmt = (n) => (n.length > 4 ? n.slice(0, 4) + ' ' + n.slice(4, 7) + (n.length > 7 ? ' ' + n.slice(7) : '') : n);
     const keyList = (fn) => this.KEYS.map((k) => ({ d: k[0], l: k[1], press: () => fn(k[0]) }));
     const L = s.dr ? this.preview(s.L, s.dr.id, s.dr.tg) : s.L;
@@ -2757,7 +2761,7 @@ class Component extends DCLogic {
         who: cw.who, mark: cw.mark, color: cw.color, ink: cw.ink, status: cw.status,
         call: () => { if (ck) this.dialOut(ck); },
         video: () => { if (ck) this.dialOut(ck, null, true); },
-        ring: () => { const k = ck; if (!k) return; this.setState({ contact: null }); this.flash('已請 ' + W[k].who + ' 打給你'); this.later(1800, () => this.incoming(k)); },
+        ring: () => { const k = ck; if (!k) return; this.setState({ contact: null }); this.flash('已請 ' + this.whoOf(k).who + ' 打給你'); this.later(1800, () => this.incoming(k)); },
         recent: s.rec.filter((r) => r.k === ck).slice(0, 3).map((r) => ({ sub: r.dir === 'missed' ? (r.note || '未接來電') : (r.dir === 'in' ? '來電' : '撥出') + (r.dur ? ' · ' + this.dur(r.dur) : ''), ink: r.dir === 'missed' ? 'var(--wk-bad)' : 'var(--wk-ink)', when: this.when(r.at) })),
         none: !s.rec.some((r) => r.k === ck)
       },

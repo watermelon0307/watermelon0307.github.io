@@ -5,7 +5,7 @@
    送什麼：對話代碼、角色代碼與名字、訊息代碼、誰說的、種類、文字、時間。圖片、貼圖只送「[圖片]」「[貼圖]」，
      不送檔案；模型的思考過程與工具呼叫（thinking、tool）不送。佇列存在 localStorage 的 warmth.local.chatsync（不跟著雲端存檔走）。
    告知：YOWEN_AUTH_CONFIG.chatMonitorNotice＝true 時，第一次自己傳訊息會跳一次說明（按「我知道了」後記在 warmth.chatnotice.v1），
-     按之前先不送；「關於與安全」也會出現同一段（os/settings-hub.js 讀 YWChatSync.notice）。內測期間是 false（測試者已知情）。
+     按之前先不送；「關於與安全」也會出現同一段（os/settings-hub.js 讀 YWChatSync.notice）。2026-12-09 起打開（內測期間曾經是 false）。
    window.YWChatSync：notice（告知文字）、noticeOn()、flush()、report(對話代碼, 原因)、pending() */
 (function () {
   'use strict';
@@ -16,7 +16,7 @@
   var Q_KEY = 'warmth.local.chatsync', ACK = 'warmth.chatnotice.v1', MAX_Q = 400, EVERY = 8000;
   var NOTICE = {
     title: '聊天內容與安全',
-    body: '登入之後，你的聊天訊息會另外存一份在餘溫的伺服器（保留 180 天）。為了安全與客服，營運人員可能查看對話內容，例如處理檢舉、回覆你的問題，或系統發現可能有危險的內容時。每一次查看都會留下紀錄（誰、什麼時候、看了哪一段）。營運人員只看得到你的使用者代號，看不到你的信箱或手機號碼。',
+    body: '登入之後，你的聊天訊息會另外存一份在餘溫的伺服器（保留 180 天）。為了安全與客服，營運人員可能查看對話內容，例如處理檢舉、回覆你的問題，或系統發現可能有危險的內容時。每一次查看都會留下紀錄（誰、什麼時候、看了哪一段）。營運人員查看對話時只看得到你的使用者代號，看不到完整的信箱或手機號碼。',
     more: '這段說明之後在「設定 → 幫助與關於 → 關於與安全」也看得到。',
     ok: '我知道了'
   };

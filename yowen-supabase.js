@@ -459,9 +459,13 @@
       const data = unwrap(await (await client()).auth.getSession());
       return clean(data.session?.access_token);
     }
+    // 強制換新憑證（官方後端回 401 時用）：refresh token 失效就回空字串，畫面會請使用者重新登入
+    async function refresh() {
+      try { const r = await (await client()).auth.refreshSession(); return clean(r?.data?.session?.access_token); } catch { return ""; }
+    }
 
     return Object.freeze({
-      requestCode, register, loginPassword, loginCode, loginGoogle, restore, subscribe, logout, accessToken,
+      requestCode, register, loginPassword, loginCode, loginGoogle, restore, subscribe, logout, accessToken, refresh,
       sendEmailCode, verifyEmailCode, passwordLogin, sendRecovery, verifyRecovery, setPassword, reauthenticate,
       changeEmail, verifyEmailChange, updateProfile, user, linkGoogle, logoutAll, storedSession,
       sendPhoneCode, verifyPhoneCode, changePhone, verifyPhoneChange,

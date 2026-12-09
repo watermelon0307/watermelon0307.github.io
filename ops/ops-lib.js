@@ -15,7 +15,7 @@
   var KINDS = { minor: '涉及未成年人', sexual: '色情或露骨', real_person: '冒充真實存在的人', copyright: '盜用別人的角色或圖片', hate: '仇恨、騷擾或暴力', spam: '廣告或垃圾內容', other: '其他' };   // 跟 os/char-card.js 的 REPORTS 一樣
   var CAT = { urban: '現代都市', ancient: '古風', fantasy: '幻想', scifi: '科幻' };
   var LABEL = { gender: '性別', age: '年齡', occupation: '職業', birthday: '生日', zodiac: '星座', district: '住在哪', tagline: '一句話', persona: '個性', appearance: '外貌', background: '背景', relation: '關係', opening: '開場白', systemExtra: '詳細設定（世界觀、對話範例）', speech: '說話方式', tags: '標籤', likes: '喜歡', dislikes: '不喜歡', landmines: '雷點', neverDo: '絕不會做的事', circle: '身邊的人', secrets: '秘密', routine: '作息', economy: '收入', homeStyle: '家', personality: '性格數值', attachment: '依戀類型', voice: '聲音', growth: '養成', familyLock: '親情線' };
-  function esc(s) { return H ? H.esc(s) : String(s); }
+  function esc(s) { return H ? H.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function UI() { return window.WarmthOpsUI; }   // 讀取中／失敗／沒資料的說法跟 ops.js 用同一套
   function say(e) { if (H.oops) H.oops(e); else H.toast(e.message); }
   function okAv(a) { return /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(String(a || '')) ? a : ''; }

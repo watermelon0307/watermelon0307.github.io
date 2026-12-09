@@ -22,6 +22,19 @@
     try { var Y = window.YowenID; if (Y && typeof Y.accessToken === 'function') return Promise.resolve(Y.accessToken()).then(function (t) { return t || storedToken(); }, storedToken); } catch (e) { /* 略過 */ }
     return Promise.resolve(storedToken());
   }
+  // 換不到新憑證：提醒重新登入（兩分鐘最多一次；虹幣存在帳號裡，重新登入就回來）
+  var authWarnAt = 0;
+  window.addEventListener('yw-official-auth', function () {
+    if (Date.now() - authWarnAt < 120000) return; authWarnAt = Date.now();
+    try { if (window.WarmthOS && window.WarmthOS.toast) window.WarmthOS.toast('這台裝置的登入過期了：到「設定 → 帳號與身分」重新登入一次就好，虹幣都還在'); } catch (e) { /* 略過 */ }
+  });
+  // 強制跟登入服務換一張新的憑證（refresh token 還有效才換得到）；換不到回空字串
+  function refreshToken() {
+    try {
+      var Y = window.YowenID; if (!Y || typeof Y.provider !== 'function') return Promise.resolve('');
+      return Promise.resolve(Y.provider()).then(function (p) { return p && typeof p.refresh === 'function' ? p.refresh() : ''; }).then(function (t) { return t ? String(t) : ''; }, function () { return ''; });
+    } catch (e) { return Promise.resolve(''); }
+  }
   function emit(name, detail) { try { window.dispatchEvent(new CustomEvent(name, { detail: detail })); } catch (e) { /* 略過 */ } }
 
   // 打到官方端點的請求：換上登入憑證
@@ -122,6 +135,15 @@
       if (APIKEY) h.set('apikey', APIKEY);
       function send(ini) { return typeof input === 'string' ? nativeFetch(input, Object.assign({}, ini, { headers: h })) : nativeFetch(new Request(input, Object.assign({}, ini, { headers: h }))); }
       function handle(r, again) {
+        // 官方回 401（登入憑證過期，常見於手機放著好幾天、背景沒能自動換新）：先強制換一次新憑證、同一個請求重送一次；
+        // 換不到就通知畫面「登入過期了，請重新登入」（yw-official-auth），不要讓人以為是虹幣或金鑰的問題
+        if (r.status === 401 && !again && !r.__ywAuth) {
+          return refreshToken().then(function (t2) {
+            if (!t2 || t2 === t) { emit('yw-official-auth', { path: url }); return r; }
+            h.set('authorization', 'Bearer ' + t2); t = t2;
+            return send(tune(init)).then(function (r2) { r2.__ywAuth = 1; if (r2.status === 401) emit('yw-official-auth', { path: url }); return handle(r2, false); });
+          }, function () { emit('yw-official-auth', { path: url }); return r; });
+        }
         var vc = r.headers.get('x-warmth-voice-coins');
         if (vc != null && vc !== '') { try { window.YWLen && window.YWLen.paid(+(r.headers.get('x-warmth-voice-rc') || 250), +vc); } catch (e) { /* 略過 */ } }   // 官方語音：這句扣了虹幣，更新餘額
         var used = r.headers.get('x-warmth-used');
@@ -260,9 +282,10 @@
     redeemCode: function (code) { return api('/code', { body: { code: String(code || '') } }).then(function (r) { state.quotaAt = 0; return r; }); },   // 兌換碼 → 紅利（贈送虹幣）：{ ok, got（這次領到的）, note, coins, paid, bonus（領完的餘額） }
     redeem: function (sku) { return api('/redeem', { body: { sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
     orders: function () { return api('/orders'); },
+    content: function (sku) { return api('/content?sku=' + encodeURIComponent(sku)); },          // 付費劇本的內容（買了才給）：{ sku, version, pack }；沒買 → 錯誤的 status 是 403
     addProvider: addProvider,
     ownApi: function () { try { return localStorage.getItem('warmth.ownapi') === '1'; } catch (e) { return false; } },
-    // 最近一次問到的會員等級（free／lite／plus／premium／pro／infinity；沒問過是空字串）：引擎同步要用（主動訊息高頻率限會員）
+    // 最近一次問到的會員等級（free／lite／plus／twilight／premium／pro／infinity；沒問過是空字串）：引擎同步要用（主動訊息高頻率限會員）
     tierCached: function () { if (state.quota && state.quota.tier) return String(state.quota.tier); try { return localStorage.getItem('warmth.tier') || ''; } catch (e) { return ''; } },   // 星語（含）以上的會員才能自接 API；數字來自上一次問到的額度
     get usage() { return state.usage; },
     consent: { has: consented, ask: askConsent, reset: function () { try { localStorage.removeItem(CK); } catch (e) { /* 略過 */ } } },

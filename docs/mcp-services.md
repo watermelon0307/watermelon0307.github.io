@@ -30,7 +30,7 @@ MCP 工作台就是主畫面的「萬物互聯」（`os/Connect.html`）。原�
 `https://mcp.didichuxing.com/mcp-servers?key=<你的 MCP KEY>`（只服務中國大陸城市）。
 
 1. 拿 KEY：用滴滴出行 App 掃倉庫 README 裡的 QR code，或到 `https://mcp.didichuxing.com/claw`。
-2. 部署轉送函式（滴滴沒有開 CORS，瀏覽器不能直連）：`supabase functions deploy mcp`，「Verify JWT」保持開著。
+2. 部署轉送函式（滴滴沒有開 CORS，瀏覽器不能直連）：GitHub → Actions →「後端部署（Supabase）」（mcp 的「Verify JWT」保持開著；函式自己也會驗證登入，只有登入的帳號能用）。
 3. 萬物互聯 → 工具市集 →「滴滴出行」→ **一鍵新增**。網址已經填好，把 KEY 填進「網址裡的金鑰」欄（只存在這台裝置，畫面上會遮起來）。
 4. 按「測連線」。成功會列出對方回傳的工具（README 寫的是 13 個：`maps_textsearch`、`taxi_estimate`、`taxi_create_order`、
    `taxi_query_order`、`taxi_get_driver_location`、`maps_regeocode`、`taxi_cancel_order`、`taxi_generate_ride_app_link`、

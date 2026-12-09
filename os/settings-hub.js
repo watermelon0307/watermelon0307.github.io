@@ -187,7 +187,7 @@
       return true;
     }
     // 關於與安全：「營運人員可能查看對話」那段說明（文字在最上層 yw-chat-sync.js）。
-    // 只有 yowen-auth-config.js 的 chatMonitorNotice 是 true 才顯示（內測期間關著；正式上線、送商店審核前一定要打開，見 docs/ops-monitor.md）
+    // 只有 yowen-auth-config.js 的 chatMonitorNotice 是 true 才顯示（2026-12-09 起打開；內測期間曾經關著，見 docs/ops-monitor.md）
     function monPut(hit) {
       var cs = null; try { cs = window.top.YWChatSync; } catch (e) { cs = null; }
       var gc = hit.parentNode && hit.parentNode.nextElementSibling;

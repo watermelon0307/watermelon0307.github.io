@@ -22169,6 +22169,7 @@ function ywErrOf(e, o = {}) {
   else if (off && code === "upstream_timeout") k = "official_busy", title = "官方模型太久沒有回應", hint = "這句沒有扣點，再試一次。";
   else if (off && /^upstream_(server|bad_gateway|unavailable)$/.test(code)) k = "official_busy", title = "官方模型的上游服務異常（" + (code === "upstream_server" ? "500" : code === "upstream_bad_gateway" ? "502" : "503") + "）";
   else if (off && code === "upstream_request") k = "official_down", title = "官方模型不接受這次的請求", hint = "這句沒有扣點；換一個聊天模式或縮短內容再試，一直這樣請用「錯誤回報」告訴我們。";
+  else if (st === 546 || /WORKER_RESOURCE_LIMIT|not having enough compute resources/i.test(body)) k = off ? "official_busy" : "server", title = "餘溫的伺服器一時忙不過來（546）", hint = "不是服務商、也不是你的金鑰：後端這一次用完了運算資源。這句沒有扣點，等十幾秒再按重試。";
   else if (off && (code === "upstream" || code === "upstream_network" || code === "server" || st >= 500)) k = "official_down";
   else if (why === "timeout" || st === 408 || nm === "TimeoutError" || has(/timed? ?out|timeout|ETIMEDOUT|逾時|超時/i)) k = "timeout";
   else if (rel === "missing") k = "cors";
@@ -22318,6 +22319,10 @@ class LdA {
 }
 const NdA = { key: "金鑰不對、已失效，或沒有使用這個服務的權限。重新複製一次金鑰，注意前後不要多貼空白。", url: "網址不對：確認填的是 API 網址（通常以 /v1 結尾），不是網站首頁；中轉站請試試切換「OpenAI 格式／Claude 格式」。", model: "模型名稱不對，或這把金鑰不能用這個模型。名稱要和服務商清單上的一模一樣（大小寫、連字號都要對），可以先留空只查模型清單。" };
 function kdA(e, A = {}) {
+  // 546（WORKER_RESOURCE_LIMIT）：是餘溫後端（Supabase Edge Function）這一次用完了運算資源，不是服務商、也不是金鑰
+  if ((e?.status ?? 0) === 546 || /WORKER_RESOURCE_LIMIT|not having enough compute resources/i.test(String(e?.message ?? e))) return { code: "HTTP 546・伺服器資源", message: String(e?.message ?? e).slice(0, 300), hint: "問題在「餘溫的伺服器」，不是服務商、也不是你的金鑰：處理這次請求的後端一時用完了運算資源（常見於剛更新後端、或同時很多人用的時候）。等十幾秒再按一次；一直這樣請用「錯誤回報」告訴我們。", cause: "server", causeLabel: "餘溫的伺服器" };
+  // 餘溫官方回「要先登入」：是登入過期或沒登入，不是金鑰的問題（官方不用填金鑰）
+  if (/要先登入餘溫|要先登入余温/.test(String(e?.message ?? e))) return { code: "HTTP 401・登入", message: String(e?.message ?? e).slice(0, 300), hint: "問題在「登入」。這台裝置的登入過期了（或還沒登入），跟虹幣、金鑰都沒關係：到「設定 → 帳號與身分」登出再登入一次就好。", cause: "login", causeLabel: "登入" };
   const t = vdA(e), i = e, n = i.status ?? (e instanceof GC ? e.status : void 0), s = MdA({ status: n, net: i.cause?.code ?? i.code, raw: String(i.message ?? e), modelGiven: A.modelGiven }), a = DdA[s], r = NdA[s], g = r ? `問題在「${a}」。${t.code.includes("網頁") ? t.hint : r}` : t.hint;
   return { ...t, hint: g, cause: s, causeLabel: a };
 }
@@ -30040,6 +30045,11 @@ function gtA(e, A, t, i) {
     const s = e.db.get("SELECT author_type, author_id FROM posts WHERE id = ?", A);
     s?.author_type === "netizen" && $t(e, "netizen_comment", e.now().getTime() + rg(e, 12, 90) * 1e3, { postId: A, netizenId: s.author_id, replyTo: n });
   }
+  if (!i) {
+    // 直接在角色自己的動態底下留言：TA 會回你（以前只有回覆 TA 的留言才會）
+    const s = e.db.get("SELECT author_type, author_id FROM posts WHERE id = ?", A);
+    s?.author_type === "character" && $t(e, "char_comment", e.now().getTime() + rg(e, 15, 180) * 1e3, { postId: A, replyTo: n }, s.author_id);
+  }
   if (i) {
     const s = e.db.get("SELECT author_type, author_id FROM comments WHERE id = ?", i);
     s?.author_type === "netizen" && $t(e, "netizen_comment", e.now().getTime() + rg(e, 20, 240) * 1e3, { postId: A, netizenId: s.author_id, replyTo: n }), s?.author_type === "character" && $t(e, "char_comment", e.now().getTime() + rg(e, 15, 180) * 1e3, { postId: A, replyTo: n }, s.author_id);
@@ -30927,7 +30937,10 @@ function CMA(e, A) {
     }
     for (const i of ["memories", "unresolved", "rules", "plans", "char_state", "relationship", "inner_state"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
     for (const i of ["stickers_ai", "ai_photos", "letters", "footprints"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
-    e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A), e.db.run("DELETE FROM settings WHERE instr(key, ?) > 0", A);
+    e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A), e.db.run("DELETE FROM settings WHERE instr(key, ?) > 0", A),
+      // 刪角色連朋友圈一起清：TA 發的動態（底下的留言一起）、TA 在別人動態底下的留言
+      e.db.run("DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_type = 'character' AND author_id = ?)", A), e.db.run("DELETE FROM posts WHERE author_type = 'character' AND author_id = ?", A), e.db.run("DELETE FROM comments WHERE author_type = 'character' AND author_id = ?", A),
+      e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND (type = 'char_post' OR type = 'char_comment') AND character_id = ?", A);
   });
 }
 function uf(e, A, t, i, n) {
@@ -39989,7 +40002,14 @@ ${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房�
     if (!d) return c.json({ error: "not found" }, 404);
     const r = await ywVerify(A, d, E.text);
     return r.wait ? c.json(r, 429) : c.json(r);
-  }), i.delete("/api/characters/:id", (c) => (CMA(A, c.req.param("id")), globalThis.YWVecMem?.clear?.(c.req.param("id")), c.json({ ok: true }))), i.get("/api/characters/:id/home", async (c) => {
+  }), i.delete("/api/characters/:id", (c) => {
+    const id = c.req.param("id"), nm = A.db.get("SELECT name FROM characters WHERE id = ?", id)?.name ?? "";
+    CMA(A, id), globalThis.YWVecMem?.clear?.(id);
+    // 論壇裡用 TA 名字發的貼文、留言，和各畫面存在這台裝置的 TA 的資料（os/char-gone.js）
+    // dup：還有另一位同名的角色（論壇只認名字，就不刪）
+    try { globalThis.YWCharGone?.(id, String(nm), { dup: !!(nm && A.db.get("SELECT id FROM characters WHERE name = ?", nm)) }); } catch (E) { console.warn("[char-gone]", E); }
+    return A.bus.publish({ type: "refresh", scope: "all" }), c.json({ ok: true });
+  }), i.get("/api/characters/:id/home", async (c) => {
     const E = c.req.param("id"), d = zA(A.db, E);
     if (!d) return c.json({ error: "not found" }, 404);
     const f = Mg(A, E), m = r(E, "schedule"), p = m ? [] : await Wo(A, E, f), y = Rt(A, E), S = A.db.get("SELECT COUNT(*) n FROM memories WHERE character_id = ? AND retracted_at IS NULL", E)?.n ?? 0, b = A.db.get("SELECT run_at FROM jobs WHERE type = 'proactive' AND status = 'pending' AND character_id = ? ORDER BY run_at LIMIT 1", E)?.run_at ?? null, L = d.kind === "official" ? Ox(A).chapters.filter((x) => x.cast.includes(E)) : [];
@@ -49452,7 +49472,7 @@ async function hKA() {
   else ZoA("這裡<b>不能保存資料</b>（可能是 App 內預覽或無痕模式），關掉就會消失。<br>想留下聊天，請用 Chrome、Edge 或 Safari 直接打開這個檔案。");
 }
 hKA().catch((e) => {
-  console.error(e), wG(`啟動失敗：${String(e?.message ?? e)}<br>請用 Chrome、Edge 或 Safari 直接打開這個檔案。`);
+  console.error(e), wG(`啟動失敗：${String(e?.message ?? e).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])}<br>請用 Chrome、Edge 或 Safari 直接打開這個檔案。`);
 });
 function Pi(e) {
   throw new Ue(`${e} requires Node.js or a Node-compatible runtime`);

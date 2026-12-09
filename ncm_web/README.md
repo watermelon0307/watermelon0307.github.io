@@ -52,6 +52,27 @@ location / {
 
 新增服務 → 選這個 repo → Root Directory 填 `ncm_web`（用裡面的 `Dockerfile`）。平台給的 `PORT` 會自動對上。
 
+### D. 家裡的 Windows 電腦（Tailscale Funnel）
+
+雙擊 `windows/start-warmth-music.bat`：沒有 Python 會先裝、下載伺服器程式、用 Tailscale Funnel 開公開網址、啟動 `cloud.py`。
+它設了 `NCM_HOST=127.0.0.1`，只讓本機的 tailscaled 連進來。
+
+**固定版本（2026-12-09 起）**：啟動檔只下載 `REV` 那一個 commit 的 `server.py`、`cloud.py`，並比對 `SHA_SERVER`、`SHA_CLOUD`，對不上就不用。
+以前每次啟動都抓 `main` 的最新版直接執行：任何能推上 `main` 的人都能在這台電腦上跑程式。
+
+更新伺服器程式的步驟：
+
+1. 把改好的 `server.py`／`cloud.py` 提交、推上 GitHub，記下那個 commit 的完整編號。
+2. 算兩個檔案在那個 commit 的 SHA-256：
+
+   ```bash
+   git show <commit>:ncm_web/server.py | sha256sum
+   git show <commit>:ncm_web/cloud.py | sha256sum
+   ```
+
+3. 把啟動檔裡的 `REV`、`SHA_SERVER`、`SHA_CLOUD` 換掉，提交。檔案要維持 CRLF 換行（Windows 的批次檔）。
+4. 把新的啟動檔下載到家裡那台電腦，取代舊的，再雙擊一次。
+
 ## 環境變數
 
 | 變數 | 說明 |
@@ -59,6 +80,7 @@ location / {
 | `PORT` | 監聽埠，平台通常會給；預設 10000 |
 | `NCM_ALLOW_ORIGINS` | 允許呼叫的網站，逗號分隔。預設 `https://watermelon0307.github.io` |
 | `NCM_RATE_IP`／`NCM_RATE_ALL` | 每個 IP／整台每分鐘幾次，預設 240／3000 |
+| `NCM_TRUST_HOPS` | 前面有幾層會在 `X-Forwarded-For` 加上來源位址的代理，預設 1（Tailscale Funnel、Render 都是一層；前面再多一層 Cloudflare 就填 2；0＝完全不看）。只有連線來自本機或內網時才看，而且只信代理加上的那一個：使用者自己帶的假位址繞不過每個 IP 的上限 |
 | `NCM_TOKEN_KEY` | 加密通行證的密鑰。`render.yaml` 讓 Render 自動產生；沒設的話每次重啟換一把，大家要重新掃碼。換掉它＝所有人的登入作廢 |
 | `MUSIC_U` | 可不填。網易雲登入 Cookie：填了之後**所有訪客都是用這個帳號**取播放地址，帳號有被風控、停權的風險。只填在平台的環境變數裡，不要寫進檔案、不要貼到聊天或截圖 |
 
@@ -74,5 +96,5 @@ location / {
   之後請求帶 `X-NCM-Auth`，伺服器當場解開、這次請求用完就丟；不寫檔、紀錄裡也遮掉登入流程的參數。瀏覽器拿不到原始 Cookie。
 - 沒帶通行證時 `/api/status` 一律回「沒登入」，不會透露 `MUSIC_U` 環境變數的帳號。快取按帳號分開。
 - 沒有遙控、目前播放接口（只在本機版）。
-- 只回應白名單網站的跨來源請求；有每 IP 與整台的頻率上限；相同查詢短暫快取，少打上游。
+- 只回應白名單網站的跨來源請求；有每 IP 與整台的頻率上限（IP 只信自己的代理加上的那一個，見 `NCM_TRUST_HOPS`）；相同查詢短暫快取，少打上游。
 - 不寫任何檔案；`MUSIC_U` 只在記憶體裡。
