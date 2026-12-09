@@ -450,7 +450,7 @@
     h += d.msgs.map(function (m, i) {
       var mine = m.r === 'u';
       return '<div class="dr-msg ' + (mine ? 'me' : 'ta') + '">' + (mine ? '' : avatar(c, 'dr-av xs')) +
-        '<button type="button" class="dr-bub" data-t="msg" data-i="' + i + '" aria-label="' + (mine ? '你說的' : c.name + '說的') + '（點一下：分支、重來、複製）">' + para(m.t) + '</button></div>';
+        '<button type="button" class="dr-bub" data-t="msg" data-i="' + i + '" aria-label="' + (mine ? '你說的' : esc(c.name) + '說的') + '（點一下：分支、重來、複製）">' + para(m.t) + '</button></div>';
     }).join('');
     var last = d.msgs[d.msgs.length - 1];
     if (!d.woke && last && last.r === 'u') h += '<div class="dr-retry"><button type="button" class="dr-link" data-t="reply">' + svg(IC.redo) + '讓' + esc(c.name) + '回這一句</button></div>';

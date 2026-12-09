@@ -559,10 +559,14 @@ async function suite(w) {
   has(t, '聊天查看存取紀錄', '操作日誌：開關'); has(t, '正式上線或送商店審核前要打開', '操作日誌：提醒'); has(t, '打開 U-1A2B3C4D 和 沈硯 的對話', '操作日誌：存取紀錄的清單');
   ok(await o.p.getAttribute('[data-o="pg-audit"]', 'aria-checked') === 'true', '操作日誌：現在開著');
   await layout(o, '有資料（操作日誌）'); await shot(o, '69-操作日誌-開著');
+  // 存取紀錄開著＋App 的告知開著（2026-12-09 起）：隱私合規頁全部打勾、不用警告框
+  await tab(o, 'privacy'); t = await text(o.p); has(t, '✓ 上線前的隱私設定都打開了', '隱私合規：存取紀錄和告知都開著就打勾'); has(t, '✓ 存取紀錄開著', '隱私合規：存取紀錄開著');
+  ok(!(await o.p.locator('#optab .op-warnbox').count()), '隱私合規：都開了就不用警告框');
+  await tab(o, 'audit'); await o.p.waitForSelector('[data-o="pg-audit"]');
   await o.p.click('[data-o="pg-audit"]'); await o.p.waitForFunction(() => document.querySelector('[data-o="pg-audit"]') && document.querySelector('[data-o="pg-audit"]').getAttribute('aria-checked') === 'false', null, { timeout: 5000 }).catch(() => {});
   const ab = o.reqs.filter((r) => r.method === 'POST' && r.path === '/admin/chat/audit').at(-1); ok(ab && JSON.parse(ab.body).on === false, '關掉：送 POST /admin/chat/audit { on: false }', { body: ab && ab.body, last: o.reqs.slice(-4).map((r) => r.method + ' ' + r.path), errs: o.errs });
   has(await text(o.p), '關著（內測）', '操作日誌：現在關著'); await shot(o, '70-操作日誌-關著');
-  await tab(o, 'privacy'); t = await text(o.p); has(t, '內測：關閉存取紀錄', '隱私合規：照實寫現在的模式'); has(t, '正式上線或送商店審核前', '隱私合規：提醒'); has(t, '關著（網站設定 chatMonitorNotice＝false）', '隱私合規：App 的告知開關'); await layout(o, '有資料（隱私合規）'); await shot(o, '71-隱私合規');
+  await tab(o, 'privacy'); t = await text(o.p); has(t, '內測：關閉存取紀錄', '隱私合規：照實寫現在的模式'); has(t, '正式上線或送商店審核前', '隱私合規：提醒'); has(t, '說明現在打開', '隱私合規：App 的告知開關（2026-12-09 起打開）'); has(t, '✓ App 裡的告知開著', '隱私合規：告知打開了就打勾'); ok(!t.includes('✓ 存取紀錄開著') && t.includes('打開存取紀錄'), '隱私合規：存取紀錄關著時照實寫要打開'); ok(!t.includes('上線前的隱私設定都打開了'), '隱私合規：還有沒開的就留著警告框'); await layout(o, '有資料（隱私合規）'); await shot(o, '71-隱私合規');
   await o.p.evaluate(() => sessionStorage.removeItem('warmth.ops.name'));
   await tab(o, 'chat'); t = await text(o.p); has(t, '內測中：查看不留紀錄', '聊天監控：關著時寫內測中'); ok(!t.includes('先填你的名字'), '聊天監控：關著時不用填名字');
   await o.p.click('[data-o="mon-f"][data-k="all"]'); await settle(o.p); await o.p.click('[data-o="mon-open"][data-id="7"]'); await settle(o.p); t = await text(o.p);

@@ -138,7 +138,8 @@ module.exports = async function (t) {
   {
     const src = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
     t.ok(src.includes('走戀愛路線的角色需要填寫年齡'), '戀愛路線要填年齡的閘門還在');
-    t.ok(/function ywToneOk\(e, A\) \{\n  try \{\n    const d = A && A\.data;\n    if \(!d \|\| ywKinOn\(A\) \|\| d\.virtualSelf \|\| A\.kind === "memorial" \|\| ywMinorOn\(e\)\) return false;/.test(src), '曖昧語氣的閘門（家人、未成年）沒變');
+    // 2026-12-08（c3ba751）起多擋校園鎖（原作是高中生的角色只走友情線）：閘門只能變嚴，不能少掉任何一個條件
+    t.ok(/function ywToneOk\(e, A\) \{\n  try \{\n    const d = A && A\.data;\n    if \(!d \|\| ywKinOn\(A\) \|\| d\.schoolLock \|\| d\.virtualSelf \|\| A\.kind === "memorial" \|\| ywMinorOn\(e\)\) return false;/.test(src), '曖昧語氣的閘門（家人、校園鎖、未成年）沒變');
     t.ok(src.includes('是家人，只有親情：不寫戀愛、曖昧、吃醋、親密接觸或任何性暗示'), '家人鎖的規則還在');
     t.ok(!/ywPM[A-Za-z]*\([^)]*\)[^;\n]*ywKin(On|Short|Block|Wrap|Scan)\s*=/.test(src), 'ywPM 沒有改家人鎖');
   }

@@ -115,7 +115,7 @@
 
   // ---------- 工具 ----------
   var X = null, box = null, cur = '';
-  function esc(s) { return X ? X.esc(s) : String(s); }
+  function esc(s) { return X ? X.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function nf(n) { return X ? X.nf(n) : String(n); }
   function UI() { return window.WarmthOpsUI; }
   function alive(id) { return box && document.body.contains(box) && cur === id; }
@@ -700,10 +700,11 @@
       '<li><b>使用者列表</b><span>信箱只顯示前兩個字和網域、手機只顯示末四碼；可以用完整信箱搜尋，但畫面不會顯示完整信箱。看得到等級、額度、虹幣、訂單、存檔摘要（不含聊天或角色內容）。</span></li>' +
       '<li><b>金鑰</b><span>畫面上不會出現任何金鑰。</span></li>' +
       '<li><b>App 裡的告知</b><span>「營運人員可能查看對話」的說明現在' + (notice === true ? '<b>打開</b>' : notice === false ? '<b>關著</b>（網站設定 chatMonitorNotice＝false）' : '讀不到') + '。</span></li></ul></section>' +
-      '<section class="op-card op-warnbox"><h2>⚠ 正式上線或送商店審核前</h2><ul class="op-plan-list">' +
-      '<li><b>打開存取紀錄</b><span>「安全與權限 → 操作日誌」。</span></li>' +
-      '<li><b>打開 App 裡的告知</b><span>把網站設定 chatMonitorNotice 改成 true（說明見 docs/ops-monitor.md）。</span></li>' +
-      '<li><b>更新隱私說明</b><span>寫清楚聊天會存在伺服器、營運人員可能查看、保留多久。商店審核會檢查。</span></li></ul></section>';
+      // 上線前要開的：開了就打勾，兩個都開了就不再用警告框（2026-12-09 起告知與存取紀錄都打開，見 docs/ops-monitor.md）
+      (on && notice === true ? '<section class="op-card"><h2>✓ 上線前的隱私設定都打開了</h2>' : '<section class="op-card op-warnbox"><h2>⚠ 正式上線或送商店審核前</h2>') + '<ul class="op-plan-list">' +
+      '<li><b>' + (on ? '✓ 存取紀錄開著' : '打開存取紀錄') + '</b><span>「安全與權限 → 操作日誌」。' + (on ? '要關掉之前，先改 App 裡的告知與隱私權政策（它們都寫「每一次查看都會留下紀錄」）。' : '') + '</span></li>' +
+      '<li><b>' + (notice === true ? '✓ App 裡的告知開著' : '打開 App 裡的告知') + '</b><span>' + (notice === true ? '使用者第一次聊天前會先看到說明，按「我知道了」之前聊天不送到後端。' : '把網站設定 chatMonitorNotice 改成 true（說明見 docs/ops-monitor.md）。') + '</span></li>' +
+      '<li><b>隱私權政策</b><span>legal/privacy.html 第二節「聊天訊息副本」要跟這裡一致：聊天會存在伺服器、營運人員可能查看、每次查看留紀錄、保留 180 天。商店審核會檢查。</span></li></ul></section>';
   }
   R.privacy = function () {
     box.innerHTML = head('privacy') + '<div id="pgpriv">' + privacyBody() + '</div>';

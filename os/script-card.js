@@ -32,12 +32,15 @@
       world: '', you: '', youAsk: true, cast: [{ name: '', age: '', role: '', desc: '' }], opening: '', first: [], rules: '', len: 'mid',
       stats: [], endings: [], tips: [], hans: false };
   }
+  // 封面只收整段都是 base64 的圖片（跟資料庫的檢查一樣）：只檢查開頭的話，匯入的檔案可以在後面接引號、跑出 style 屬性
+  var COVER_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+$/;
+  function okCover(v) { v = String(v || ''); return v.length <= LIMITS.coverChars && COVER_RE.test(v); }
   // 從表單、匯入的檔案、資料庫來的都過一次：只留認得的欄位、截長度、補預設值
   function norm(c) {
     c = c && typeof c === 'object' ? c : {};
     var o = blank();
     o.title = clip(c.title, LIMITS.title); o.tagline = clip(c.tagline, LIMITS.tagline); o.intro = clip(c.intro, LIMITS.intro);
-    o.cover = /^data:image\/(webp|jpeg|png);base64,/.test(String(c.cover || '')) && String(c.cover).length <= LIMITS.coverChars ? String(c.cover) : '';
+    o.cover = okCover(c.cover) ? String(c.cover) : '';
     o.hue = num(c.hue, o.hue) % 360;
     o.genre = GENRES.some(function (g) { return g[0] === c.genre; }) ? c.genre : 'daily';
     o.tags = (Array.isArray(c.tags) ? c.tags : []).map(function (t) { return clip(t, LIMITS.tag); }).filter(Boolean).slice(0, LIMITS.tagN);
@@ -102,7 +105,8 @@
   // 沒有封面圖時畫的封面：依 hue 與類型
   function cover(c) {
     var h = num(c && c.hue, 220), g = GENRES.filter(function (x) { return x[0] === (c && c.genre); })[0] || GENRES[0];
-    if (c && c.cover) return { bg: 'url("' + c.cover + '") center / cover no-repeat', glyph: '' };
+    // 用單引號：這個值會放進 style="…"（雙引號）裡，以前的 url("…") 會把屬性提早關掉，封面圖從來沒顯示出來
+    if (c && okCover(c.cover)) return { bg: "url('" + c.cover + "') center / cover no-repeat", glyph: '' };
     return { bg: 'radial-gradient(120% 90% at 18% 8%, hsl(' + h + ' 70% 62% / .75), transparent 62%), radial-gradient(90% 80% at 92% 100%, hsl(' + ((h + 50) % 360) + ' 60% 40% / .8), transparent 70%), linear-gradient(160deg, hsl(' + h + ' 38% 16%), hsl(' + ((h + 30) % 360) + ' 42% 9%))', glyph: g[2] };
   }
 
