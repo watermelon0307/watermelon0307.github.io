@@ -607,6 +607,26 @@ const NF = { status: 404, body: '{"error":{"message":"Resource not found","type"
   assert.ok(!calls.some((x) => x.fn === "warmth_refund"), "成功就不退");
 }
 {
+  // 第二把金鑰：主要模型卡住 → 改用 WARMTH_LLM_KEY2 的備用模型（預設 gpt-6.1-sol），帶的是第二把金鑰；只扣一次
+  const { calls, ups, call } = upSetup({ up: { m1: { hang: true }, "gpt-6.1-sol": OK("換一條路回你") }, env: { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "m1", WARMTH_UP_FIRST_MS: "1", WARMTH_LLM_KEY2: "sk-second-key-0987654321" } });
+  const r = await call("POST", "/v1/chat/completions", chatBody("daily", "bk1"));
+  const j: any = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(j).slice(0, 200));
+  assert.equal(j.choices[0].message.content, "換一條路回你");
+  assert.deepEqual(ups.map((x) => x.model), ["m1", "gpt-6.1-sol"]);
+  assert.equal(ups[0].auth, "Bearer sk-test-secret-1234567890");
+  assert.equal(ups[1].auth, "Bearer sk-second-key-0987654321");
+  assert.equal(ups[1].url, "https://up.test/v1/chat/completions");
+  assert.equal(calls.filter((x) => x.fn === "warmth_consume2").length, 1, "只扣一次");
+}
+{
+  // 主要模型正常就不會用到第二把金鑰
+  const { ups, call } = upSetup({ up: { m1: OK("嗨") }, env: { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "m1", WARMTH_LLM_KEY2: "sk-second-key-0987654321" } });
+  const r = await call("POST", "/v1/chat/completions", chatBody("daily", "bk2"));
+  assert.equal(r.status, 200);
+  assert.deepEqual(ups.map((x) => x.model), ["m1"]);
+}
+{
   // 錯誤分類：401／403／429／500／502／503／504 各自的代碼；可以重試的不帶 x-should-retry
   const cases: [number, string, number, boolean][] = [[401, "upstream_auth", 502, false], [403, "upstream_forbidden", 502, false], [429, "upstream_rate", 503, true], [500, "upstream_server", 503, true], [502, "upstream_bad_gateway", 503, true], [503, "upstream_unavailable", 503, true], [504, "upstream_timeout", 504, true]];
   for (const [st, code, http, retry] of cases) {
