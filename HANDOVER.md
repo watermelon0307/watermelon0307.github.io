@@ -189,9 +189,16 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 
 ---
 
+## 7b. 新手教學與聊天操作（12/09）
+
+- 新手教學是全域模組 `yw-tutorial.js`（`window.YWTutorial`），**內容只在 `os/tutorial.json`**：改教學改那個檔；某一步改了就把那步的 `rev` 加 1（玩家會在「新功能導覽」看到）。各頁回報「做完了」用 `window.top.YWTutorial.emit('事件名')`（聊天的事件在 `os/chat-menu.js` 的 `tutE`、`os/chat-ops.js` 的 `tut`）。
+- 沙盒練習角色：角色 `data.sandbox: true`（`index.app.js` 的 `BS()` 有放行這個欄位），`ywSandboxFor` 讓它照 `YWTutorial.sandboxReply` 的劇本回覆，不經過計費。
+- 聊天操作的測試：`node tools/chat-ops-test/chat-ops.e2e.mjs`；教學的測試：`node tools/tutorial-test/tutorial.e2e.mjs`。兩個都會存截圖，交之前要看過。
+- 踩過的坑：Main 頁面有全域 `.in{animation:pop}`，任何外層 class 叫 `in` 的元素都會跟著淡入，淡入時毛玻璃糊不到後面（祖先 opacity<1）；根畫布 `.wos-fit` 會被 focus／scrollIntoView 偷捲走，`os/bridge.js` 現在會歸零。
+
 ## 8. localStorage 一覽
 
-`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`
+`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）
 
 ## 9. 提交紀錄（本輪，新→舊）
 
