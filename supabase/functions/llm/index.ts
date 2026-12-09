@@ -185,6 +185,7 @@ export const SHOP = [
   { id: "brush", name: "繪畫筆刷", en: "BRUSH STUDIO", preview: "試用 24 小時", tiers: [[6, "基礎材質筆刷"], [8, "進階仿真筆刷"], [10, "特殊效果筆刷"], [12, "高精度複合材質筆刷"]] },
   { id: "motion", name: "動畫素材包", en: "MOTION STUDIO", preview: "素材展示", tiers: [[30, "粒子特效、動作模板、骨骼預設、轉場動畫、攝影機運鏡、物理參數預設"]] },
   { id: "app", name: "App 買斷", en: "APPS", preview: "免費試讀", tiers: [[58, "語伴學院（內測價；首發 ¥68、正式 ¥88）"]] },
+  { id: "script", name: "官方劇本", en: "STORIES", preview: "免費看簡介", tiers: [[28, "大型劇本（多副本、多結局）"]] },
 ] as const;
 // 聊天主題（os/wx-themes.js 的 24 套）與聊天背景：2026-12 起全部免費，不在商城賣，也不用兌換券。
 // 以前賣過的 4 套（chat-candy、chat-crystal、chat-backstage、chat-cherry）：不能再買（下單、用虹幣買都回 410），
@@ -214,6 +215,8 @@ export const ITEMS: { sku: string; cat: string; name: string; en?: string; price
   { sku: "motion-basic", cat: "motion", name: "動畫工作室素材包", en: "Motion Kit", price: 30, desc: "粒子、動作模板、骨骼預設、轉場、運鏡、物理參數" },
   // 語伴學院（os/Academy.html）：內測價 ¥58；換到首發 ¥68、正式 ¥88 時，這裡和 os/academy-data.js 的 PRICE.stage、os/store.js 的 FALLBACK 一起改
   { sku: "academy-full", cat: "app", name: "語伴學院", en: "Language Academy", price: 58, desc: "多種語言課程・永久買斷（內測價）" },
+  // 官方劇本：買斷後在劇本庫（os/Scripts.html）可以開始玩；內容在 os/script-card.js 的 SAMPLES（C008 劇本用簡體字，名稱也用簡體）
+  { sku: "script-whiterabbit", cat: "script", name: "白兔游乐园", en: "White Rabbit Park", price: 28, desc: "C008・暗黑童话・规则怪谈・32 章" },
 ];
 const ITEM = Object.fromEntries(ITEMS.map((i) => [i.sku, i]));
 

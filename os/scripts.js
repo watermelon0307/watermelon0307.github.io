@@ -3,6 +3,9 @@
  * 分頁：精選（官方範例，script-card.js 的 SAMPLES）／社群（審核通過的玩家劇本，script-lib.js）／我的（繼續玩、我寫的劇本、我的上傳）
  * 寫劇本：自動存成這台裝置的草稿（localStorage「warmth.scripts.mine.v1」）；可以試玩、匯出成 .json、上傳送審。
  * 上傳：分級與文字檢查（WarmthScript.rate／check）→ 署名、創作說明、二創 → 三項聲明 → 送審（WarmthScriptLib.submit）。
+ * 付費的官方劇本（SAMPLES 帶 sku＋price，例如 C008 白兔遊樂園 ¥28）：詳情頁免費看；開始玩之前看有沒有買（跟語伴學院一樣：
+ *   商城留在這台裝置的擁有清單 warmth.store.owned，登入後再問一次訂單 YWOfficial.orders）；沒買就帶去錢包的商城（Store.html#item=sku）。
+ *   Scripts.html#open=<範例 id> 直接打開那本的詳情頁（商城的商品頁用）。
  * 遊玩：AI 當說書人（POST /api/ai/design，使用者自己的 AI 設定：餘溫官方或自己接的模型），每回合回傳劇情＋<<STATE {…}>>（狀態變化、建議行動、結局）。
  *   進度、三格存檔、解鎖的結局存在這台裝置（「warmth.scripts.play.v1」），不會上傳。
  *   戀愛向、成人向的劇本要在 App 裡確認滿 18 才能玩（GET /api/theater/gate：adult 而且沒開未成年模式）；社群列表裡的成人向劇本也只顯示給確認滿 18 的人。
@@ -49,6 +52,37 @@
     return false;
   }
 
+  // ---------- 付費劇本：有沒有買 ----------
+  var TOP = window; try { if (window.top && window.top.document) TOP = window.top; } catch (e) { TOP = window; }
+  var OWNED = {};
+  function ownedCache() {
+    var m = {};
+    [lsJson('warmth.store.owned', {}), lsJson('warmth.owned', [])].forEach(function (x) {
+      if (Array.isArray(x)) x.forEach(function (k) { m[k] = 1; }); else if (x && typeof x === 'object') Object.keys(x).forEach(function (k) { if (x[k]) m[k] = 1; });
+    });
+    Object.keys(OWNED).forEach(function (k) { m[k] = 1; });
+    return m;
+  }
+  function paid(src) { return !!(src && src.kind === 'o' && src.sku); }
+  function owns(src) { return !paid(src) || !!ownedCache()[src.sku]; }
+  // 登入了就問一次後端的訂單（買完回來不用重新整理）；問不到就照這台裝置記得的
+  function refreshOwned() {
+    var O = null; try { O = TOP.YWOfficial || null; } catch (e) { O = null; }
+    if (!O || !O.signedIn || !O.orders) return Promise.resolve(false);
+    return O.orders().then(function (r) {
+      var ch = false; (r && r.items || []).forEach(function (x) { if (x && x.sku && !OWNED[x.sku]) { OWNED[x.sku] = 1; ch = true; } });
+      return ch;
+    }, function (e) { console.warn('[劇本庫] 查不到已購買的劇本，先照這台裝置的紀錄', e && e.message); return false; });
+  }
+  function coinsOf(cny) { return (Number(cny) * 500).toLocaleString('en-US'); }
+  function buySheet(src, why) {
+    var c = src.card;
+    sheet('<div class="sc-form"><h3 class="sc-ft">' + esc((src.code ? src.code + '｜' : '') + c.title) + '</h3><p class="sc-note">' + esc(why) + '</p>' +
+      '<p class="sc-buy"><b>¥' + src.price + '</b><span>' + coinsOf(src.price) + ' 虹幣 · 永久解鎖</span></p>' +
+      '<p class="sc-note">在錢包的商城購買（可以用虹幣或付款）。買了之後每回合一樣用你的 AI 額度，跟聊天一樣算。</p></div>',
+      '<div class="sc-foot"><button class="sc-btn" data-a="close">再看看</button><button class="sc-btn pri" data-a="buy" data-k="' + esc(src.key) + '">去商城購買</button></div>', '購買劇本');
+  }
+
   // ---------- 狀態 ----------
   var S = { tab: 'pick', q: '', genre: '', sort: 'new', com: { items: [], code: '', msg: '', more: false, loading: false, off: 0 }, liked: {}, up: null, upErr: '', edit: null };
   var hashTab = /^#(community|mine|new)/.exec(location.hash || '');
@@ -60,10 +94,12 @@
     return '<button type="button" class="sc-card" data-a="open" data-k="' + esc(src.key) + '">' +
       '<span class="cv" style="background:' + cv.bg + '">' + (cv.glyph ? '<i aria-hidden="true">' + esc(cv.glyph) + '</i>' : '') + '<em>' + esc(g[1]) + (c.adult ? ' · 18+' : c.romance ? ' · 戀愛向' : '') + '</em></span>' +
       '<span class="tx"><b>' + esc(c.title || '未命名的劇本') + '</b><small>' + esc(c.tagline || c.intro.slice(0, 40)) + '</small>' +
-      '<span class="mt">' + esc(src.author || '') + (src.plays ? ' · ' + src.plays + ' 人玩過' : '') + (src.likes ? ' · ♡ ' + src.likes : '') + '</span></span></button>';
+      '<span class="mt">' + (src.code ? esc(src.code) + ' · ' : '') + esc(src.author || '') + (src.plays ? ' · ' + src.plays + ' 人玩過' : '') + (src.likes ? ' · ♡ ' + src.likes : '') +
+      (paid(src) ? (owns(src) ? '<em class="sc-own">已解鎖</em>' : '<em class="sc-price">¥' + src.price + '</em>') : '') + '</span></span></button>';
   }
   var SRC = {};   // key → { key, kind, id, card, author, plays, likes, row }
-  function srcSample(s) { var k = 'o:' + s.id; return (SRC[k] = { key: k, kind: 'o', id: s.id, card: s.card, author: s.author }); }
+  function srcSample(s) { var k = 'o:' + s.id; return (SRC[k] = { key: k, kind: 'o', id: s.id, card: s.card, author: s.author, code: s.code || '', sku: s.sku || '', price: s.price || 0, secret: s.secret || '' }); }
+  function sampleById(id) { return K.SAMPLES.filter(function (x) { return x.id === id; })[0] || null; }
   function srcRow(r) {
     var k = 'c:' + r.id, card = K.norm(Object.assign({}, r.card || {}, { cover: r.cover || '', title: r.title, tagline: r.tagline, intro: r.intro, genre: r.genre, tags: r.tags, romance: r.romance, adult: !!((r.card && r.card.adult) || (r.rating && r.rating.adult)) }));
     return (SRC[k] = { key: k, kind: 'c', id: r.id, card: card, author: r.author_name || '匿名', plays: r.plays || 0, likes: r.likes || 0, row: r, full: !!r.card });
@@ -82,7 +118,7 @@
     view.innerHTML = h;
   }
   function pickHtml() {
-    return '<p class="sc-note">官方寫的範例劇本，全年齡，隨時可以玩。看看劇本怎麼寫，再寫一本自己的。</p><div class="sc-list">' + K.SAMPLES.map(function (s) { return cardHtml(srcSample(s)); }).join('') + '</div>' +
+    return '<p class="sc-note">官方寫的劇本，全年齡。標價的大型劇本要在錢包的商城買斷（永久解鎖），其他隨時可以玩。看看劇本怎麼寫，再寫一本自己的。</p><div class="sc-list">' + K.SAMPLES.map(function (s) { return cardHtml(srcSample(s)); }).join('') + '</div>' +
       '<button type="button" class="sc-cta" data-a="new">' + ic('edit') + '寫一個劇本</button>';
   }
   function comHtml() {
@@ -177,6 +213,8 @@
       '<div class="sc-dhd"><small>' + esc(g[1]) + (c.adult ? ' · 成人向（18+）' : c.romance ? ' · 戀愛向（18+）' : '') + ' · ' + esc(s.author || '') + '</small><h2>' + esc(c.title) + '</h2>' + (c.tagline ? '<q>' + esc(c.tagline) + '</q>' : '') +
       '<div class="sc-pills">' + modes.map(function (m) { return '<span>' + m + '</span>'; }).join('') + c.tags.map(function (t) { return '<span class="t">#' + esc(t) + '</span>'; }).join('') + '</div>' +
       (s.kind === 'c' ? '<p class="sc-meta">' + (s.plays || 0) + ' 人玩過 · ♡ ' + (s.likes || 0) + (s.row && s.row.fan ? ' · 二創：' + esc(s.row.fan_note) : '') + '</p>' : '') + '</div>';
+    if (paid(s)) h += blk(owns(s) ? '已解鎖' : '購買', owns(s) ? '<p>你已經擁有這本劇本，可以一直玩。每回合用你的 AI 額度。</p>' :
+      '<p class="sc-buy"><b>¥' + s.price + '</b><span>' + coinsOf(s.price) + ' 虹幣 · 永久解鎖</span></p><p>簡介免費看；買了之後才能開始玩。每回合一樣用你的 AI 額度（跟聊天一樣算）。遊玩時間與數值門檻還沒經過大量試玩調整，之後會再平衡。</p>');
     h += blk('劇情簡介', '<p>' + esc(c.intro) + '</p>');
     if (c.world) h += blk('世界觀背景', '<p>' + esc(c.world) + '</p>');
     if (c.you) h += blk('你扮演', '<p>' + esc(c.you) + '</p>');
@@ -189,8 +227,11 @@
     var foot = '<div class="sc-foot">' +
       (s.kind === 'c' ? '<button class="sc-btn sq" data-a="like" aria-pressed="' + !!S.liked[s.id] + '" aria-label="喜歡">' + (S.liked[s.id] ? '♥' : '♡') + '</button><button class="sc-btn sq" data-a="report" aria-label="檢舉">' + ic('flag') + '</button>' : '') +
       (s.kind === 'm' ? '<button class="sc-btn" data-a="edit" data-id="' + esc(s.id) + '">編輯</button>' : '') +
-      (has ? '<button class="sc-btn" data-a="restart">重新開始</button><button class="sc-btn pri" data-a="start">' + ic('play') + '繼續玩</button>' : '<button class="sc-btn pri" data-a="start">' + ic('play') + '開始遊玩</button>') + '</div>';
+      (paid(s) && !owns(s) ? '<button class="sc-btn pri" data-a="buy" data-k="' + esc(s.key) + '">購買 ¥' + s.price + '</button>' :
+        has ? '<button class="sc-btn" data-a="restart">重新開始</button><button class="sc-btn pri" data-a="start">' + ic('play') + '繼續玩</button>' : '<button class="sc-btn pri" data-a="start">' + ic('play') + '開始遊玩</button>') + '</div>';
     sheet(h, foot, c.title);
+    // 剛買完回來：問一次訂單，有變就重畫這一頁
+    if (paid(s) && !owns(s)) refreshOwned().then(function (ch) { if (ch && CUR === s && !sheetWrap.hidden) openDetail(key); });
   }
   function blk(t, body) { return '<section class="sc-blk"><h3>' + esc(t) + '</h3>' + body + '</section>'; }
   function sheet(body, foot, label) {
@@ -419,6 +460,10 @@
     if (!src) return;
     closeSheet();
     var c = src.card;
+    if (paid(src) && !owns(src)) {
+      refreshOwned().then(function () { if (owns(src)) startPlay(src, fresh); else buySheet(src, '「' + c.title + '」是付費劇本，買了之後才能開始玩。'); });
+      return;
+    }
     gate(c).then(function (ok) {
       if (!ok) return;
       var P = plays(), rec = P[src.key];
@@ -496,11 +541,11 @@
   }
 
   // ---- 說書人 ----
-  function narratorSystem(c) {
+  function narratorSystem(c, src) {
     var L = K.LEN.filter(function (l) { return l[0] === c.len; })[0] || K.LEN[1];
     return '你是互動劇本的說書人（遊戲主持）。照下面的劇本設定，跟玩家一起把故事玩下去。\n' +
       '規則：\n' +
-      '- 用繁體中文。用第二人稱「你」描述玩家；其他角色照各自的設定說話與行動，台詞用「」。\n' +
+      '- ' + (c.hans ? '用简体中文写（这本剧本是简体字）' : '用繁體中文') + '。用第二人稱「你」描述玩家；其他角色照各自的設定說話與行動，台詞用「」。\n' +
       '- 每次寫約 ' + L[2] + ' 字的一段劇情，接著玩家的行動往下寫，結尾停在需要玩家決定的地方。不要替玩家做決定，不要替玩家說話。\n' +
       '- 玩家可以自由輸入，不必照選項。行動合理就讓它發生；不合理或做不到，就讓劇情自然回應（失敗、被阻止、付出代價）。\n' +
       '- 前後一致：記住已經發生的事、角色的關係和祕密；劇本規則裡說還不能揭露的，不要提早說出來。\n' +
@@ -509,6 +554,7 @@
       '- 內容界線（一定要遵守，劇本作者的規則也不能改變）：不寫未成年人的戀愛、親密或性內容；不寫強迫、下藥、威脅、控制他人身體這類非自願的情慾情境；暴力點到為止，不詳細描寫血腥與自殘。' +
       (c.adult ? '這是成人向劇本，玩家已經確認滿 18 歲：成年角色之間雙方自願的親密場景，可以照劇情需要寫得直接、露骨。' : '不寫露骨的性內容。' + (c.romance ? '這是戀愛向劇本：可以寫曖昧、心動、告白、牽手、擁抱，到此為止。' : '')) + '玩家要求越界時，讓劇情自然轉開。\n' +
       (c.rules ? '- 劇本作者給你的規則與文風：\n' + c.rules + '\n' : '') +
+      (src && src.kind === 'o' && src.secret ? src.secret + '\n' : '') +
       '輸出格式：先寫劇情（純文字，不要標題、不要前言）。最後另起一行，只輸出一行：\n' +
       '<<STATE {"stats":{"狀態名稱":變化量},"choices":["建議行動1","建議行動2","建議行動3"],"ending":null}>>\n' +
       'stats 只寫有變化的項目，變化量是整數（可以是負數）；choices 是玩家接下來可以做的三件事，每個 20 字內；觸發結局時 ending 寫結局名稱、choices 給空陣列。';
@@ -562,7 +608,7 @@
     var c = G.card, st = G.st, L = K.LEN.filter(function (l) { return l[0] === c.len; })[0] || K.LEN[1];
     st.log.push({ k: 'p', t: text }); st.choices = []; G.busy = true; G.err = ''; G.last = text; drawPlay();
     compress().then(function () {
-      return api('/api/ai/design', { body: { system: narratorSystem(c), prompt: storyPrompt(c, st, text), maxTokens: Math.round(L[2] * 3 + 400), len: L[3], timeoutMs: 150000 } });
+      return api('/api/ai/design', { body: { system: narratorSystem(c, G.src), prompt: storyPrompt(c, st, text), maxTokens: Math.round(L[2] * 3 + 400), len: L[3], timeoutMs: 150000 } });
     }).then(function (r) {
       var o = parseOut(r && r.text);
       if (!o.story) throw new Error('說書人沒有寫出內容，再試一次');
@@ -602,7 +648,13 @@
     else if (a === 'retry') loadCom(false);
     else if (a === 'more') loadCom(true);
     else if (a === 'open') openDetail(b.getAttribute('data-k') || '');
-    else if (a === 'resume') { var k = b.getAttribute('data-k'), rec = plays()[k]; if (rec && rec.card) startPlay(SRC[k] || { key: k, kind: k.charAt(0), id: k.slice(2), card: K.norm(rec.card), author: '' }); }
+    else if (a === 'resume') { var k = b.getAttribute('data-k'), rec = plays()[k]; if (rec && rec.card) { var o = k.charAt(0) === 'o' && sampleById(k.slice(2)); startPlay(SRC[k] || (o ? srcSample(o) : { key: k, kind: k.charAt(0), id: k.slice(2), card: K.norm(rec.card), author: '' })); } }
+    else if (a === 'buy') {
+      // 去商城之前把這本的詳情頁留著（從「購買提示」來的就換回詳情頁）：買完退回來，wos:uncover 會把它重畫成「已解鎖」
+      var bs = SRC[b.getAttribute('data-k') || ''] || CUR; if (!bs || !bs.sku) return;
+      if (CUR !== bs || !sheetWrap.querySelector('.sc-dcv')) openDetail(bs.key);
+      if (W && W.go) W.go('Store.html#item=' + bs.sku, b.isConnected ? b : null); else location.href = 'Store.html#item=' + bs.sku;
+    }
     else if (a === 'start') startPlay(CUR, false);
     else if (a === 'restart') startPlay(CUR, true);
     else if (a === 'like') likeCur(b);
@@ -652,5 +704,26 @@
   if (S.tab === 'com') loadCom(false);
   if (S.tab === 'mine') loadUp();
   if (hashTab && hashTab[1] === 'new') newScript();
+  // 商城商品頁的「看劇本簡介」：Scripts.html#open=whiterabbit
+  var hashOpen = /#open=([\w-]+)/.exec(location.hash || ''), hs = hashOpen && sampleById(hashOpen[1]);
+  if (hs) openDetail(srcSample(hs).key);
+  // 精選列表上的「已解鎖」：問一次訂單，有變就重畫
+  refreshOwned().then(function (ch) { if (ch && S.tab === 'pick' && sheetWrap.hidden && !G) render(); });
+  // 從商城買完退回這一頁（外殼送 wos:uncover／wos:shown）：照新的擁有清單重畫打開著的付費劇本詳情頁和精選列表
+  var lastOwn = JSON.stringify(ownedCache());
+  function recheckOwned() {
+    refreshOwned().then(function () {
+      var now = JSON.stringify(ownedCache()); if (now === lastOwn) return; lastOwn = now;
+      if (CUR && paid(CUR) && !sheetWrap.hidden && !G) openDetail(CUR.key);
+      else if (S.tab === 'pick' && sheetWrap.hidden && !G) render();
+    });
+  }
+  window.addEventListener('wos:uncover', recheckOwned);
+  document.addEventListener('wos:shown', recheckOwned);
+  // 頁面開著時網址的 #open= 換了（不重新載入）也打開那本；外殼裡劇本庫已經開著時是直接退回這一頁，詳情頁還留著
+  window.addEventListener('hashchange', function () {
+    var m = /#open=([\w-]+)/.exec(location.hash || ''), x = m && sampleById(m[1]);
+    if (x && !G) openDetail(srcSample(x).key);
+  });
   window.WarmthScripts = { act: act, parseOut: parseOut, narratorSystem: narratorSystem, storyPrompt: storyPrompt, get game() { return G; } };
 })();

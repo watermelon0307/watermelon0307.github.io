@@ -49,7 +49,8 @@
       { id: 'board', name: '大型桌遊地圖', en: 'BOARD WORLD', preview: '地圖預覽', tiers: [[12, '標準主題地圖'], [18, '特殊事件地圖'], [22, '大型互動地圖'], [28, '完整世界地圖及專屬玩法']] },
       { id: 'brush', name: '繪畫筆刷', en: 'BRUSH STUDIO', preview: '試用 24 小時', tiers: [[6, '基礎材質筆刷'], [8, '進階仿真筆刷'], [10, '特殊效果筆刷'], [12, '高精度複合材質筆刷']] },
       { id: 'motion', name: '動畫素材包', en: 'MOTION STUDIO', preview: '素材展示', tiers: [[30, '粒子特效、動作模板、骨骼預設、轉場動畫、攝影機運鏡、物理參數預設']] },
-      { id: 'app', name: 'App 買斷', en: 'APPS', preview: '免費試讀', tiers: [[58, '語伴學院（內測價；首發 ¥68、正式 ¥88）']] }
+      { id: 'app', name: 'App 買斷', en: 'APPS', preview: '免費試讀', tiers: [[58, '語伴學院（內測價；首發 ¥68、正式 ¥88）']] },
+      { id: 'script', name: '官方劇本', en: 'STORIES', preview: '免費看簡介', tiers: [[28, '大型劇本（多副本、多結局）']] }
     ],
     items: [
       { sku: 'desk-dawn', cat: 'desk', name: '晨霧桌面', en: 'Dawn Mist', price: 6, desc: '基礎桌面主題' },
@@ -69,7 +70,9 @@
       { sku: 'brush-glow', cat: 'brush', name: '星塵光筆', en: 'Stardust', price: 10, desc: '特殊效果筆刷' },
       { sku: 'brush-oil', cat: 'brush', name: '厚塗油彩', en: 'Impasto', price: 12, desc: '高精度複合材質筆刷' },
       { sku: 'motion-basic', cat: 'motion', name: '動畫工作室素材包', en: 'Motion Kit', price: 30, desc: '粒子、動作模板、骨骼預設、轉場、運鏡、物理參數' },
-      { sku: 'academy-full', cat: 'app', name: '語伴學院', en: 'Language Academy', price: 58, desc: '多種語言課程・永久買斷（內測價）' }
+      { sku: 'academy-full', cat: 'app', name: '語伴學院', en: 'Language Academy', price: 58, desc: '多種語言課程・永久買斷（內測價）' },
+      // C008 白兔遊樂園：劇本本身用簡體字（使用者要求），所以商品名稱和說明也用簡體；內容在 os/script-card.js 的 SAMPLES
+      { sku: 'script-whiterabbit', cat: 'script', name: '白兔游乐园', en: 'White Rabbit Park', price: 28, desc: 'C008・暗黑童话・规则怪谈・32 章' }
     ]
   };
   // 聊天主題（os/wx-themes.js 的 24 套）與聊天背景：2026-12 起全部免費，不在商城賣，「主題」分類只放一個免費主題的展示＋去套用的按鈕。
@@ -248,7 +251,7 @@
   }
 
   // ---------- 素材 ----------
-  var CATS = [['all', '全部'], ['theme', '主題'], ['furniture', '家具'], ['board', '桌遊'], ['brush', '筆刷'], ['motion', '動畫'], ['app', 'App']];
+  var CATS = [['all', '全部'], ['theme', '主題'], ['furniture', '家具'], ['board', '桌遊'], ['brush', '筆刷'], ['motion', '動畫'], ['app', 'App'], ['script', '劇本']];
   function inCat(it) { return S.cat === 'all' || it.cat === S.cat || (S.cat === 'theme' && it.cat === 'desk'); }
   function renderShop() {
     var list = DATA.items.filter(inCat);
@@ -295,7 +298,8 @@
     'board-harbor': ['#0E2233', '#2C6E8C', '#F2E2C4', '#6FB4FF'], 'board-festival': ['#1C0A16', '#6B1F3A', '#FFD98A', '#FF8F6B'], 'board-sky': ['#14203C', '#6F8FD8', '#FFFFFF', '#A8E0FF'], 'board-world': ['#050914', '#1B2550', '#7CF5FF', '#FF6FD8'],
     'brush-pastel': ['#F3ECE4', '#E3D3E8', '#9FB8E0', '#F0A9B8'], 'brush-butter': ['#F6EFE2', '#EBD9B8', '#F2A7A0', '#9FC7E8'], 'brush-glow': ['#0A0F24', '#1E2A5A', '#FFE9A8', '#B9A5FF'], 'brush-oil': ['#2A1A12', '#6B3A1E', '#E8B04B', '#C2462C'],
     'motion-basic': ['#080B18', '#1E2350', '#AEC8F5', '#FF9FC4'],
-    'academy-full': ['#2B1820', '#8C4A5E', '#FFF1E6', '#F6B8C8']
+    'academy-full': ['#2B1820', '#8C4A5E', '#FFF1E6', '#F6B8C8'],
+    'script-whiterabbit': ['#242029', '#873E4C', '#F0E6D5', '#AC839A']
   };
   function themeOf(it) { var X = window.WXT; return it && it.cat === 'chat' && X ? X.get(String(it.sku).replace(/^chat-/, '')) : null; }
   function art(it, big) {
@@ -307,6 +311,17 @@
     else if (it.cat === 'desk') { s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice"><rect x="66" y="8" width="68" height="120" rx="14" fill="' + p[0] + '" stroke="' + p[2] + '" stroke-opacity=".4"/>'; for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) s += '<rect x="' + (75 + c * 18) + '" y="' + (40 + r * 18) + '" width="13" height="13" rx="4" fill="' + ((r + c) % 2 ? p[3] : p[2]) + '" opacity=".9"/>'; s += '<rect x="75" y="18" width="49" height="16" rx="5" fill="' + p[3] + '" opacity=".6"/><rect x="72" y="106" width="56" height="14" rx="6" fill="' + p[2] + '" opacity=".25"/></svg>';}
     else if (it.cat === 'furniture') s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice"><path d="M30 100 100 70 170 100 100 128z" fill="' + p[2] + '" opacity=".12"/><path d="M60 88l40-18 40 18v14l-40 18-40-18z" fill="' + p[3] + '"/><path d="M60 88l40 18 40-18" fill="none" stroke="' + p[2] + '" stroke-opacity=".5"/><path d="M60 72l40-18 40 18v16l-40-18-40 18z" fill="' + p[3] + '" opacity=".7"/><rect x="146" y="40" width="4" height="58" fill="' + p[2] + '" opacity=".7"/><path d="M136 40h24l-6-16h-12z" fill="' + p[2] + '"/><circle cx="148" cy="40" r="14" fill="' + p[2] + '" opacity=".18"/></svg>';
     else if (it.cat === 'board') { s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice">'; for (var y = 0; y < 5; y++) for (var x = 0; x < 6; x++) { var cx = 100 + (x - y) * 15, cy = 30 + (x + y) * 8.5; s += '<path d="M' + cx + ' ' + cy + 'l14 7.5-14 7.5-14-7.5z" fill="' + ((x * 3 + y * 5) % 4 === 0 ? p[3] : p[2]) + '" opacity="' + ((x + y) % 3 === 0 ? .95 : .35) + '"/>'; } s += '<circle cx="118" cy="52" r="5" fill="' + p[3] + '"/></svg>'; }
+    else if (it.cat === 'script') {
+      s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice"><rect width="200" height="128" fill="' + p[0] + '"/>';
+      for (var k = 0; k < 12; k++) s += '<circle cx="' + (12 + k * 16.5) % 200 + '" cy="' + (8 + (k * 37) % 40) + '" r="' + (k % 3 ? 0.8 : 1.3) + '" fill="' + p[2] + '" opacity=".55"/>';
+      s += '<g transform="translate(146 56)" stroke="' + p[3] + '" stroke-width="1.4" fill="none" opacity=".85"><circle r="38"/><circle r="5"/>';
+      for (var a = 0; a < 8; a++) { var ang = a * Math.PI / 4, x = (Math.cos(ang) * 38).toFixed(1), y = (Math.sin(ang) * 38).toFixed(1); s += '<path d="M0 0L' + x + ' ' + y + '"/><rect x="' + (x - 4) + '" y="' + (y - 3) + '" width="8" height="7" rx="2" fill="' + p[1] + '"/>'; }
+      s += '<path d="M-14 72L0 0 14 72"/></g>';
+      s += '<path d="M18 116L48 70 78 116z" fill="' + p[1] + '"/><path d="M48 70L33 116M48 70L63 116" stroke="' + p[2] + '" stroke-width="5" opacity=".55"/><path d="M48 62v8" stroke="' + p[2] + '" stroke-width="1.4"/>';
+      s += '<g transform="translate(96 82)" fill="' + p[2] + '"><ellipse cx="-9" cy="-26" rx="5.5" ry="17" transform="rotate(-8 -9 -26)"/><ellipse cx="9" cy="-26" rx="5.5" ry="17" transform="rotate(8 9 -26)"/><ellipse cx="0" cy="0" rx="17" ry="15"/>' +
+        '<circle cx="-6" cy="-2" r="2.4" fill="' + p[1] + '"/><circle cx="6" cy="-2" r="2.4" fill="' + p[1] + '"/><path d="M-6 6q6 5 12 0" stroke="' + p[1] + '" stroke-width="1.6" fill="none"/></g>';
+      s += '<rect y="116" width="200" height="12" fill="' + p[1] + '" opacity=".5"/></svg>';
+    }
     else if (it.cat === 'brush') s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice"><rect width="200" height="128" fill="' + p[0] + '"/><path d="M14 92C50 40 90 110 130 56s50-10 60-20" fill="none" stroke="' + p[2] + '" stroke-width="16" stroke-linecap="round" opacity=".75"/><path d="M20 104C60 70 110 120 186 70" fill="none" stroke="' + p[3] + '" stroke-width="9" stroke-linecap="round" opacity=".7"/></svg>';
     else s = '<svg viewBox="0 0 200 128" preserveAspectRatio="xMidYMid slice"><circle cx="100" cy="64" r="40" fill="none" stroke="' + p[2] + '" stroke-opacity=".5"/><circle cx="100" cy="64" r="22" fill="none" stroke="' + p[3] + '" stroke-opacity=".8"/><circle cx="140" cy="64" r="5" fill="' + p[3] + '"/><circle cx="74" cy="38" r="3" fill="' + p[2] + '"/><circle cx="60" cy="80" r="2" fill="' + p[2] + '"/><path d="M30 110h140" stroke="' + p[2] + '" stroke-opacity=".3" stroke-dasharray="4 6"/></svg>';
     return '<div class="fx" style="' + bg + '">' + s + '</div>' + (big ? '<div class="fx" style="background:linear-gradient(180deg,transparent 35%,rgba(5,8,15,.85))"></div>' : '');
@@ -317,6 +332,7 @@
   function openItem(sku) {
     var it = item(sku); if (!it) return;
     if (it.cat === 'app') { openApp(it); return; }
+    if (it.cat === 'script') { openScript(it); return; }
     var c = catOf(it.cat), trying = window.WarmthTrial ? window.WarmthTrial.until(sku) : 0, owned = !!S.owned[sku], bid = sku.replace('brush-', '');
     var bar = { chat: themeOf(it) ? [['chat', '聊天室'], ['head', '頭圖'], ['replay', '播放訊息動畫']] : [['day', '白天'], ['night', '夜晚'], ['replay', '播放訊息動畫']], desk: [['tap', '點圖示'], ['dock', 'Dock 動畫']], furniture: [['m0', '原色'], ['m1', '胡桃木'], ['m2', '霧白']], board: [['spin', '環繞'], ['event', '事件格']], brush: [['clear', '清空畫布'], ['paper', '換紙']], motion: [['p', '粒子'], ['t', '轉場'], ['c', '運鏡']] }[it.cat] || [];
     openSheet('<div class="st-grab"></div><h2>' + esc(it.name) + '</h2><p class="sub">' + esc(c ? c.name + ' · ' : '') + esc(it.desc) + '</p>' +
@@ -346,6 +362,19 @@
       '<p class="st-note">教材是餘溫自編的練習教材（AI 輔助編寫），結構檢查過，還沒有經過母語教師逐題審校；不是官方檢定題庫。發音用裝置語音，不是真人錄音。AI 老師與寫作批改每次用你的 AI 額度（跟聊天一樣算）。其他語言之後陸續開放、包含在買斷內，還在製作中，不保證時程。</p>' +
       '<div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="st-btn" style="margin:0" data-s="academy">免費試讀</button>' +
         (owned ? '<button type="button" class="st-btn pri" style="margin:0" data-s="academy">已擁有 · 打開</button>' : '<button type="button" class="st-btn pri" style="margin:0" data-s="buy" data-kind="item" data-sku="' + it.sku + '">購買 ¥' + it.price + '</button>') + '</div>', it.name);
+  }
+  // 官方劇本（C008 白兔遊樂園起）：商品頁只說明內容；簡介、角色、結局在劇本庫看（Scripts.html#open=<id>）
+  function openScript(it) {
+    var owned = !!S.owned[it.sku], id = String(it.sku).replace(/^script-/, '');
+    openSheet('<div class="st-grab"></div><h2>' + esc(it.name) + '</h2><p class="sub">' + esc(it.en || '') + ' · 官方劇本 · 永久買斷</p>' +
+      '<div class="st-pv art" style="height:180px">' + art(it, true) + '</div>' +
+      '<div class="st-kv app"><span>價格</span><b>¥' + it.price + ' · ' + coins(it.price) + ' 虹幣</b></div>' +
+      '<div class="st-kv app"><span>內容</span><b>' + esc(it.desc) + '：8 大异常区域、6 位主要角色、6 项状态栏、8 个可收集的结局（原企划共 14 种，其余之后开放）</b></div>' +
+      '<div class="st-kv app"><span>玩法</span><b>AI 說書人主持，自由輸入行動、調查、推理；三格存檔，隨時可以暫停或離開</b></div>' +
+      '<div class="st-kv app"><span>試看</span><b>劇本簡介、世界觀與登場角色免費看</b></div>' +
+      '<p class="st-note">買了之後每回合一樣用你的 AI 額度（跟聊天一樣算）。劇本內容用簡體字，說書人也會用簡體字寫。遊玩時間與數值門檻還沒經過大量試玩調整，之後會再平衡。</p>' +
+      '<div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="st-btn" style="margin:0" data-s="script" data-v="' + esc(id) + '">看劇本簡介</button>' +
+        (owned ? '<button type="button" class="st-btn pri" style="margin:0" data-s="script" data-v="' + esc(id) + '">已擁有 · 去玩</button>' : '<button type="button" class="st-btn pri" style="margin:0" data-s="buy" data-kind="item" data-sku="' + it.sku + '">購買 ¥' + it.price + '</button>') + '</div>', it.name);
   }
   function mountPreview(it) {
     if (stopPv) { stopPv(); stopPv = null; }
@@ -1194,6 +1223,7 @@
     else if (a === 'claim') claim(b.getAttribute('data-v'), b);
     else if (a === 'paint') { closeSheet(); W.go('Paint.html#brush=' + b.getAttribute('data-b')); }
     else if (a === 'academy') { closeSheet(); W.go('Academy.html'); }
+    else if (a === 'script') { closeSheet(); W.go('Scripts.html#open=' + (b.getAttribute('data-v') || '')); }
     else if (a === 'feedback') W.go('Feedback.html#pay');
     else if (a === 'creator') W.go('Creator.html#rules');
     else if (a === 'pack') { S.pack = b.getAttribute('data-sku'); Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); var bb = view.querySelector('[data-s="buy"][data-kind="coins"]'); if (bb) { bb.setAttribute('data-sku', S.pack); bb.textContent = buyLabel(); } }
