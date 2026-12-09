@@ -517,7 +517,7 @@ const shares = (n: number) => Array.from({ length: n }, (_, i) => ({ at: Date.no
 }
 
 // ---------- 官方模型 P0（12/9）：上游 404、備援模型、錯誤分類、後台設定 ----------
-function upSetup(o: { up: Record<string, { status: number; body: string }>; env?: Record<string, string>; cfg?: any; consume?: any; member?: any; spend?: any; reuse?: any }) {
+function upSetup(o: { up: Record<string, any>; env?: Record<string, string>; cfg?: any; consume?: any; member?: any; spend?: any; reuse?: any }) {
   const calls: Call[] = [], ups: { url: string; model: string; auth: string }[] = [], writes: any[] = [];
   const env: Record<string, string> = { SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon", WARMTH_LLM_KEY: "sk-test-secret-1234567890", WARMTH_ADMIN_TOKEN: "a".repeat(30), ...(o.env || {}) };
   const fx = (async (url: string, init: any = {}) => {
@@ -545,7 +545,9 @@ function upSetup(o: { up: Record<string, { status: number; body: string }>; env?
       if (u.pathname.endsWith("/models")) return new Response(JSON.stringify({ data: Object.keys(o.up).filter((m) => o.up[m].status === 200).map((id) => ({ id })) }));
       const body = JSON.parse(init.body || "{}");
       ups.push({ url: String(url), model: body.model, auth: (init.headers || {}).Authorization });
-      const r = o.up[body.model] || { status: 404, body: '{"error":{"message":"Resource not found","type":"not_found_error"}}' };
+      let r: any = o.up[body.model] || { status: 404, body: '{"error":{"message":"Resource not found","type":"not_found_error"}}' };
+      if (Array.isArray(r)) r = r.length > 1 ? r.shift() : r[0];   // 依序回：第一次、第二次…
+      if (r.hang) return new Promise<Response>((_, no) => { const sg = init.signal; if (sg) sg.addEventListener("abort", () => no(Object.assign(new Error("The signal has been aborted"), { name: "AbortError" }))); });
       return new Response(r.body, { status: r.status, headers: { "content-type": "application/json" } });
     }
     return new Response("?", { status: 599 });
@@ -593,6 +595,18 @@ const NF = { status: 404, body: '{"error":{"message":"Resource not found","type"
   assert.deepEqual(ups.slice(2).map((x) => x.model), ["good-1"]);
 }
 {
+  // 12/9：上游偶爾整整 90 秒沒回應 → 先等 WARMTH_UP_FIRST_MS（最少 8 秒），沒回就同一個模型再試一次；只扣一次
+  const { calls, ups, call } = upSetup({ up: { m1: [{ hang: true }, OK("剛剛有點卡，現在好了")] }, env: { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "m1", WARMTH_UP_FIRST_MS: "1" } });
+  const t0 = Date.now(), r = await call("POST", "/v1/chat/completions", chatBody("daily", "hang1"));
+  const j: any = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(j).slice(0, 200));
+  assert.equal(j.choices[0].message.content, "剛剛有點卡，現在好了");
+  assert.deepEqual(ups.map((x) => x.model), ["m1", "m1"]);
+  assert.ok(Date.now() - t0 < 20_000, "沒有等滿 90 秒");
+  assert.equal(calls.filter((x) => x.fn === "warmth_consume2").length, 1, "只扣一次");
+  assert.ok(!calls.some((x) => x.fn === "warmth_refund"), "成功就不退");
+}
+{
   // 錯誤分類：401／403／429／500／502／503／504 各自的代碼；可以重試的不帶 x-should-retry
   const cases: [number, string, number, boolean][] = [[401, "upstream_auth", 502, false], [403, "upstream_forbidden", 502, false], [429, "upstream_rate", 503, true], [500, "upstream_server", 503, true], [502, "upstream_bad_gateway", 503, true], [503, "upstream_unavailable", 503, true], [504, "upstream_timeout", 504, true]];
   for (const [st, code, http, retry] of cases) {
@@ -603,7 +617,8 @@ const NF = { status: 404, body: '{"error":{"message":"Resource not found","type"
     assert.equal(r.status, http, "HTTP " + st);
     assert.equal(j.warmth.err.retry, retry);
     assert.equal(r.headers.get("x-should-retry"), retry ? null : "false");
-    assert.equal(ups.length, 1, "HTTP " + st + " 不換模型、不重試");
+    // 上游暫時出錯（500／502／503／504）換備援模型再試一次（備援不存在時仍回原本的原因）；設定錯誤、頻率限制不重試
+    assert.equal(ups.length, [500, 502, 503, 504].includes(st) ? 2 : 1, "HTTP " + st + " 換模型次數");
     assert.ok(calls.some((x) => x.fn === "warmth_refund"), "HTTP " + st + " 整句退回");
   }
   // 額度用完仍然是 quota（不會被當成連線錯誤），也不會打上游
@@ -935,7 +950,7 @@ console.log("users admin ok");
 console.log("paid content & grant ok");
 
 {
-  // 6 級付費會員（2026-12-09）：暮光排在微光與星語之間；下單照新價格；自接 API 還是星語以上
+  // 6 級付費會員（2026-12-09）：暮光排在微光與星語之間；下單照新價格；自接 API 微光以上
   const { call } = setup({ tables: { warmth_orders: [{ code: "TW1234", created_at: "2026-12-09T00:00:00Z" }] } });
   const j: any = await (await call("GET", "/plans")).json();
   assert.deepEqual(j.plans.map((p: any) => p.id), ["free", "lite", "plus", "twilight", "premium", "pro", "infinity"]);
@@ -943,7 +958,7 @@ console.log("paid content & grant ok");
   assert.deepEqual(j.plans.map((p: any) => p.month), [0, 28, 48, 68, 98, 168, 298]);
   const tw = j.plans.find((p: any) => p.id === "twilight"), pl = j.plans.find((p: any) => p.id === "plus"), pr = j.plans.find((p: any) => p.id === "premium");
   assert.deepEqual([tw.name, tw.en, tw.day, tw.quarter, tw.year, tw.dailyCoins], ["暮光", "TWILIGHT", 8.9, 198, 738, 6500]);
-  assert.equal(tw.limits.chat, 350); assert.equal(tw.limits.ownApi, false, "暮光不能自接 API"); assert.equal(pr.limits.ownApi, true);
+  assert.equal(tw.limits.chat, 350); assert.equal(tw.limits.ownApi, true, "暮光可以自接 API"); assert.equal(pl.limits.ownApi, true, "微光可以自接 API"); assert.equal(j.plans.find((p: any) => p.id === "lite").limits.ownApi, false, "晨曦不能自接 API"); assert.equal(pr.limits.ownApi, true);
   for (const k of ["adv", "multi", "memory", "proactive", "social", "voice", "image"]) assert.ok(tw.limits[k] >= pl.limits[k] && tw.limits[k] <= pr.limits[k], "暮光的 " + k + " 在微光與星語之間");
   let r = await call("POST", "/order", { kind: "member", sku: "twilight:month", channel: "manual" }); let o: any = await r.json();
   assert.equal(r.status, 200, JSON.stringify(o)); assert.equal(o.order.amount, 68); assert.match(o.order.title, /暮光 TWILIGHT · 月費/);

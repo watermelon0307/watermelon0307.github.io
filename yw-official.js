@@ -243,10 +243,29 @@
       return window.WarmthOS.fetch('/api/providers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ makeDefault: !!makeDefault }, PROV)) }).then(function (r) { return r.json(); }).then(function (x) { return x && x.id; });
     }).then(function (id) { try { localStorage.setItem('warmth.ai.rev', String(Date.now())); } catch (e) { /* 略過 */ } return id; });
   }
+  // 自接 API 只給微光（含）以上：登入了、會員等級不夠（或還不知道）就鎖在官方；App 後端選模型時問 locked()（index.app.js 的 ywOfficialPick）
+  function locked() { if (!BASE || !storedToken()) return false; try { return localStorage.getItem('warmth.ownapi') !== '1'; } catch (e) { return false; } }
+  var enforceBusy = false;
+  function enforce() {
+    if (!BASE || !window.WarmthOS || !window.WarmthOS.fetch || enforceBusy || !locked()) return;
+    enforceBusy = true;
+    status().then(function (s) {
+      if (!s || !s.ready) return null;
+      return window.WarmthOS.fetch('/api/providers').then(function (r) { return r.json(); }).then(function (j) {
+        var list = (j && j.providers) || [], hit = list.filter(function (p) { return p.baseUrl === PROV.baseUrl; })[0];
+        if (hit && j.defaultId === hit.id) return null;
+        return addProvider(true).then(function () { emit('yw-official-locked', null); });
+      });
+    }).catch(function () { /* 下次再試 */ }).then(function () { enforceBusy = false; });
+  }
+  function refreshTier() { if (BASE && storedToken()) quota(true).then(enforce, function () { /* 離線：照上次的等級 */ }); }
+  setTimeout(refreshTier, 3000);
+  setInterval(refreshTier, 600000);
+  setInterval(enforce, 20000);
   setTimeout(autoProvide, 5000);
   setTimeout(function () { status(); }, 1500);
   setInterval(autoProvide, 20000);
-  window.addEventListener('storage', function (e) { if (e && e.key === 'yowen_supabase_auth_v1') setTimeout(autoProvide, 500); });
+  window.addEventListener('storage', function (e) { if (e && e.key === 'yowen_supabase_auth_v1') { setTimeout(autoProvide, 500); setTimeout(refreshTier, 800); } });
 
   // 從 Stripe 付款頁回來（網址帶 ?paid=訂單代碼）：記下來，外殼開好之後打開商城等開通
   (function back() {
@@ -285,8 +304,9 @@
     content: function (sku) { return api('/content?sku=' + encodeURIComponent(sku)); },          // 付費劇本的內容（買了才給）：{ sku, version, pack }；沒買 → 錯誤的 status 是 403
     addProvider: addProvider,
     ownApi: function () { try { return localStorage.getItem('warmth.ownapi') === '1'; } catch (e) { return false; } },
+    locked: locked,
     // 最近一次問到的會員等級（free／lite／plus／twilight／premium／pro／infinity；沒問過是空字串）：引擎同步要用（主動訊息高頻率限會員）
-    tierCached: function () { if (state.quota && state.quota.tier) return String(state.quota.tier); try { return localStorage.getItem('warmth.tier') || ''; } catch (e) { return ''; } },   // 星語（含）以上的會員才能自接 API；數字來自上一次問到的額度
+    tierCached: function () { if (state.quota && state.quota.tier) return String(state.quota.tier); try { return localStorage.getItem('warmth.tier') || ''; } catch (e) { return ''; } },   // 微光（含）以上的會員才能自接 API；數字來自上一次問到的額度
     get usage() { return state.usage; },
     consent: { has: consented, ask: askConsent, reset: function () { try { localStorage.removeItem(CK); } catch (e) { /* 略過 */ } } },
     get signedIn() { return !!storedToken(); }

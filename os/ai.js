@@ -37,7 +37,7 @@
   var OFFICIAL = (function () { try { return window.top.YWOfficial || null; } catch (e) { return null; } })();
   var CAT = [
     // 餘溫官方：模型金鑰在營運方的後端，不用填金鑰；每天的額度看會員等級（主畫面「餘溫商城」）
-    { id: 'warmth', name: '餘溫官方', sub: '免金鑰 · 每天虹幣看會員；自接 API 需星語以上', preset: 'warmth', keyless: true, hidden: !(OFFICIAL && OFFICIAL.v1), c: ['#DDE8FF', '#8F7BFF'], g: 'moon', key: '免填', base: OFFICIAL ? OFFICIAL.v1 : '',
+    { id: 'warmth', name: '餘溫官方', sub: '免金鑰 · 每天虹幣看會員；自接 API 需微光以上', preset: 'warmth', keyless: true, hidden: !(OFFICIAL && OFFICIAL.v1), c: ['#DDE8FF', '#8F7BFF'], g: 'moon', key: '免填', base: OFFICIAL ? OFFICIAL.v1 : '',
       groups: [{ name: '餘溫官方', models: [
         { label: '一般對話', short: '一般', id: 'warmth-basic', tag: '每天額度', vision: true, note: '免費每天 30 點：一句 1 點，長訊息、附圖多扣一點' },
         { label: '進階對話', short: '進階', id: 'warmth-advanced', tag: '會員', vision: true, note: '更好的模型，用會員的「進階聊天」額度；用完自動改回一般' }] }] },
@@ -256,6 +256,8 @@
     }
     // 已設定的服務
     h += sec('已設定的 AI 服務');
+    var ywLock = false; try { ywLock = !!(window.top.YWOfficial && window.top.YWOfficial.locked && window.top.YWOfficial.locked()); } catch (e) { /* 略過 */ }
+    if (ywLock) h += '<p class="note" style="margin:0 0 10px">目前一律用「餘溫官方」回覆：自己接的 AI 服務要<b>微光（含）以上</b>會員才能用（開通後自動恢復）。</p>';
     if (data.list.length) {
       h += '<div class="gc list">';
       data.list.forEach(function (sv) {

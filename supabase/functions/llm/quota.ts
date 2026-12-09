@@ -79,7 +79,7 @@ export const welcomeChats = (coins: number, mode: string) => Math.floor(coins / 
 export const DAILY_COINS: Record<string, number> = { free: 1800, lite: 2500, plus: 5000, twilight: 6500, premium: 8000, pro: 13000, infinity: 25000 };
 export const dailyCoinsOf = (tier: string) => DAILY_COINS[tier] ?? DAILY_COINS.free;
 export const CHECKIN_COINS = DAILY_COINS.free;
-// 自接 API（自己填金鑰）：星語（premium）以上才開放（暮光沒有）
-export const OWN_API_TIERS = ["premium", "pro", "infinity"] as const;
+// 自接 API（自己填金鑰）：微光（plus，¥48）以上才開放；初見、晨曦一律用官方（2026-12-09 營運方決定）
+export const OWN_API_TIERS = ["plus", "twilight", "premium", "pro", "infinity"] as const;
 // 新人第一天能聊幾次（照模式價格）：註冊禮＋當天簽到的虹幣合併來扣
 export const firstDayDaily = (coins = WELCOME.coins as number, chats = WELCOME.chats as number, mode = "daily") => Math.floor((coins + CHECKIN_COINS) / (COIN_PER_REPLY[mode] || COIN_PER_REPLY.daily)) + chats;

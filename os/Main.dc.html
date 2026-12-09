@@ -1667,8 +1667,10 @@ class Component extends DCLogic {
       icArr: !got && !back ? 1 : 0, icCk: got ? 0 : 26, icBack: back ? 1 : 0, icFlapC: got ? 0 : 1, icFlapO: got ? 1 : 0, icCoin: got ? 0.4 : 1,
       mOpen: () => this.openMoney(who, m.id), mAria: (rp ? '紅包：' + m.note : '轉帳 ' + m.amt + ' 元') + '，' + sub };
   }
+  // 紅包／轉帳面板還沒打開時也在畫面裡（隱藏），讀屏會讀到：用目前聊天的角色，不寫死示範角色
+  idleWho() { const w = this.state.who; return this.CH[w] ? w : (this.ORDER.find((k) => this.CH[k]) || w); }
   rpVals() {
-    const r = this.state.rpv, L = r || this._rpLast || { who: 'yan', ph: 'idle', amt: 0, note: '' };
+    const r = this.state.rpv, L = r || this._rpLast || { who: this.idleWho(), ph: 'idle', amt: 0, note: '' };
     if (r) this._rpLast = r;
     const C = this.CH[L.who], ph = r ? r.ph : 'gone', sk = this.skinOf(L.skin && (L.skin !== 'custom' || this.mimgGet(L.mimg)) ? L.skin : 'red', L.mimg, false);
     const cracked = ph === 'crack' || ph === 'flap' || ph === 'rise' || ph === 'done', flapped = ph === 'flap' || ph === 'rise' || ph === 'done', risen = ph === 'rise' || ph === 'done';
@@ -1679,7 +1681,7 @@ class Component extends DCLogic {
       sealL: '拆開' + C.name + '的紅包', sealDis: ph !== 'idle', doneT: L.old ? '這個紅包已經領過了' : '已存入虹幣錢包', open: () => this.rpOpen(), close: () => this.rpClose() };
   }
   tfVals() {
-    const t = this.state.tfv, L = t || this._tfLast || { who: 'yan', ph: 'idle', amt: 0, note: '', ts: Date.now() };
+    const t = this.state.tfv, L = t || this._tfLast || { who: this.idleWho(), ph: 'idle', amt: 0, note: '', ts: Date.now() };
     if (t) this._tfLast = t;
     const C = this.CH[L.who], ph = t ? t.ph : 'gone', fly = ph === 'done' && !L.old;
     return { on: !!t, vis: t ? 'visible' : 'hidden', y: t ? 0 : 520, scrim: t ? 1 : 0, pe: t ? 'auto' : 'none',
