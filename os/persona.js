@@ -164,36 +164,64 @@
 
   // ---------- 調香台 ----------
   function labNo() { var st = P.store.of(S.cid), i = -1; st.slots.forEach(function (s, k) { if (s.id === S.slotId) i = k; }); return ('00' + ((i < 0 ? st.slots.length : i) + 1)).slice(-3); }
+  var vid = 0;
   function vialSvg(c) {
-    return '<svg class="ps-vsvg" viewBox="0 0 40 64" aria-hidden="true"><path d="M15 6h10v3h-1v9c8 3 12 9 12 17v19c0 4-3 6-6 6H10c-3 0-6-2-6-6V35c0-8 4-14 12-17V9h-1z" fill="rgba(255,255,255,.72)" stroke="rgba(120,80,90,.45)" stroke-width="1"/>' +
-      '<path d="M5.5 34c5 2 10-2 14.5 0s10 2 14.5 0v20c0 3-2 5-5 5H10.5c-3 0-5-2-5-5z" fill="' + c + '" stroke="none"/><rect x="13" y="1" width="14" height="6" rx="2" fill="#D6AC5C" stroke="#A57A2E" stroke-width=".6"/><path d="M9.5 39v13" stroke="#fff" stroke-opacity=".75" stroke-width="2.4"/></svg>';
+    var k = 'pv' + (++vid);
+    return '<svg class="ps-vsvg" viewBox="0 0 40 64" aria-hidden="true"><defs><linearGradient id="' + k + 'l" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".32" stop-color="' + c + '"/><stop offset="1" stop-color="' + c + '" stop-opacity=".82"/></linearGradient>' +
+      '<linearGradient id="' + k + 'g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3CC"/><stop offset=".5" stop-color="#D6AC5C"/><stop offset="1" stop-color="#94681F"/></linearGradient></defs>' +
+      '<path d="M15.5 9h9v8.5c7.5 2.6 11.5 8.6 11.5 16.5v19.5c0 4.2-3 6.5-6.5 6.5h-19C7 60 4 57.7 4 53.5V34c0-7.9 4-13.9 11.5-16.5z" fill="rgba(255,255,255,.66)" stroke="rgba(150,105,115,.5)" stroke-width="1"/>' +
+      '<path d="M5.4 33.5c4.6-1.6 9.6 1.6 14.6 0s10-1.6 14.6 0v20c0 3.2-2.3 5.1-5.1 5.1H10.5c-2.8 0-5.1-1.9-5.1-5.1z" fill="url(#' + k + 'l)"/>' +
+      '<path d="M5.6 33.6c4.6-1.6 9.6 1.6 14.4 0s9.8-1.6 14.4 0" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width=".9"/>' +
+      '<rect x="12.5" y="43" width="15" height="8.5" rx="1.6" fill="#FFFBF2" fill-opacity=".92" stroke="#C9A15A" stroke-width=".7"/><path d="M15.5 47.2h9" stroke="#C9A15A" stroke-width=".6"/>' +
+      '<path d="M8.6 36.5v14" stroke="#fff" stroke-opacity=".85" stroke-width="2" stroke-linecap="round"/><path d="M17.2 11.5v5" stroke="#fff" stroke-opacity=".7" stroke-width="1.1" stroke-linecap="round"/>' +
+      '<rect x="14" y="7" width="12" height="3.2" rx="1" fill="url(#' + k + 'g)"/><path d="M15 1.5h10c.8 0 1.4.6 1.4 1.4V7H13.6V2.9c0-.8.6-1.4 1.4-1.4z" fill="url(#' + k + 'g)" stroke="#94681F" stroke-width=".5"/></svg>';
   }
-  function capBadge() { var rc = S.rc, n = sum(P.dropsOf(rc)); return '<small>香精容量</small><b>' + n + '</b><span>/ ' + rc.vol + ' 滴</span>'; }
+  // 容量圓環：每種香精佔幾滴就畫多長
+  function ringBg() {
+    var rc = S.rc, d = P.dropsOf(rc), a = 0, seg = [];
+    rc.traits.forEach(function (t, i) { if (!d[i]) return; var b = a + d[i] / rc.vol * 100; seg.push(P.packColor(t.id) + ' ' + a.toFixed(2) + '% ' + b.toFixed(2) + '%'); a = b; });
+    seg.push('rgba(188,144,71,.16) ' + a.toFixed(2) + '% 100%');
+    return 'conic-gradient(' + seg.join(',') + ')';
+  }
+  function capBadge() { var rc = S.rc, n = sum(P.dropsOf(rc)); return '<i class="ps-ring" style="background:' + ringBg() + '"></i><span class="ps-capn"><small>香精</small><b>' + n + '</b><em>/ ' + rc.vol + ' 滴</em></span>'; }
+  // 一排小水滴：滴了幾滴就有幾顆有顏色；新滴進去的那幾顆會掉下來
+  var lastN = -1;
   function meterHtml() {
-    var rc = S.rc, d = P.dropsOf(rc), n = sum(d), left = Math.max(0, rc.vol - n);
-    return '<div class="ps-mbar" role="img" aria-label="香精容量 ' + n + ' / ' + rc.vol + ' 滴">' + rc.traits.map(function (t, i) { return d[i] ? '<i style="flex:' + d[i] + ';background:' + P.packColor(t.id) + '"></i>' : ''; }).join('') + (left ? '<i class="e" style="flex:' + left + '"></i>' : '') + '</div>';
+    var rc = S.rc, d = P.dropsOf(rc), n = sum(d), cols = [], h = '';
+    rc.traits.forEach(function (t, i) { for (var k = 0; k < d[i]; k++) cols.push(P.packColor(t.id)); });
+    for (var j = 0; j < rc.vol; j++) {
+      var on = j < cols.length, nw = on && lastN >= 0 && j >= lastN;
+      h += '<i' + (on ? ' class="f' + (nw ? ' new' : '') + '" style="--c:' + cols[j] + (nw ? ';animation-delay:' + ((j - lastN) * 0.17).toFixed(2) + 's' : '') + '"' : '') + '></i>';
+    }
+    lastN = n;
+    return '<div class="ps-drops" role="img" aria-label="香精容量 ' + n + ' / ' + rc.vol + ' 滴">' + h + '</div><p class="ps-dcap"><span>CAPACITÉ · 香精容量</span><b>' + n + ' / ' + rc.vol + ' 滴</b><span>' + (n >= rc.vol ? '瓶子滿了' : '還能滴 ' + (rc.vol - n) + ' 滴') + '</span></p>';
   }
   function rackHtml() {
     var rc = S.rc, d = P.dropsOf(rc);
     return rc.traits.map(function (t, i) {
       var c = P.packColor(t.id);
       return '<div class="ps-vialw" style="--c:' + c + '"><button type="button" class="ps-vial" data-vial="' + i + '" aria-label="' + esc(P.scentOf(t.id)) + '：輕點滴一滴，長按吸取後拖到瓶口">' + vialSvg(c) + '</button><b>' + esc(P.scentOf(t.id)) + '</b><small data-live="dv' + i + '">' + d[i] + ' 滴 · ' + t.w + '%</small></div>';
-    }).join('') + (rc.traits.length < limit() ? '<button type="button" class="ps-vialw add" data-a="pick" data-k="traits"><span class="ps-vial">' + svg('M12 5v14M5 12h14') + '</span><b>加香精</b><small>香精櫃</small></button>' : '');
+    }).join('') + (rc.traits.length < limit() ? '<button type="button" class="ps-vialw add" data-a="pick" data-k="traits"><span class="ps-vial"><i>' + svg('M12 5v14M5 12h14') + '</i></span><b>加香精</b><small>香精櫃</small></button>' : '');
   }
+  var IC = {
+    cork: 'M9 3h6v5H9zM8 8h8l-1 4H9zM12 12v3', shake: 'M7 4l-3 3 3 3M17 14l3 3-3 3M4 7h11a5 5 0 0 1 0 10H9',
+    sfxOn: 'M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11', sfxOff: 'M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6',
+    theme: 'M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2', empty: 'M5 7h14M10 7V4h4v3M7 7l1 12a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-12'
+  };
   function benchHtml() {
-    var rc = S.rc, c = cur();
+    var rc = S.rc;
     return '<section class="ps-bench" id="s-drop"><div class="ps-bh"><small>PERSONALITY LAB · No.' + labNo() + '</small><b>人格調香台</b></div>' +
       '<div class="ps-vit th-' + S.theme + '" data-pdrop><div class="ps-v3d2" data-3d="hero" data-live="bottle">' + (has3d() ? '' : bottle(rc, 'big')) + '</div>' +
       '<div class="ps-capb" data-live="capb">' + capBadge() + '</div>' +
-      '<div class="ps-vtools">' + (has3d() ? '<button type="button" data-a="cork" aria-pressed="false" aria-label="拔開或蓋上瓶塞">' + svg('M9 3h6v5H9zM8 8h8l-1 4H9zM12 12v3') + '</button>' : '') + '<button type="button" data-a="shake" aria-label="搖一搖">' + svg('M7 4l-3 3 3 3M17 14l3 3-3 3M4 7h11a5 5 0 0 1 0 10H9') + '</button><button type="button" data-a="sfx" aria-pressed="' + S.sfx + '" aria-label="音效">' + svg(S.sfx ? 'M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11' : 'M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6') + '</button><button type="button" data-a="theme" aria-label="換場景：' + esc(THEMES.filter(function (t) { return t[0] === S.theme; })[0][1]) + '">' + svg('M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2') + '</button></div>' +
+      '<div class="ps-vtools">' + (has3d() ? '<button type="button" data-a="cork" aria-pressed="false" aria-label="拔開或蓋上瓶塞">' + svg(IC.cork) + '</button>' : '') + '<button type="button" data-a="shake" aria-label="搖一搖">' + svg(IC.shake) + '</button><button type="button" data-a="sfx" aria-pressed="' + S.sfx + '" aria-label="音效">' + svg(S.sfx ? IC.sfxOn : IC.sfxOff) + '</button><button type="button" data-a="theme" aria-label="換場景：' + esc(THEMES.filter(function (t) { return t[0] === S.theme; })[0][1]) + '">' + svg(IC.theme) + '</button></div>' +
       '</div>' +
       '<div class="ps-meter" data-live="meter">' + meterHtml() + '</div>' +
       '<div class="ps-rack" data-live="rack">' + rackHtml() + '</div>' +
       '<p class="ps-mini ps-rh">長按香精吸進滴管，拖到瓶口放開就會滴進去；輕點一下是一滴。' + (has3d() ? '<br>左右拖動可以轉瓶，點瓶蓋拔開瓶塞。' : '') + '</p>' +
-      '<div class="ps-btns"><button type="button" class="ps-btn2" data-a="clearDrops">清空瓶子</button><button type="button" class="ps-btn2" data-a="shake" id="s-mix">搖一搖混合</button></div>' +
-      '<label class="ps-lab">香水名稱<input class="ps-in1" data-i="name" maxlength="24" placeholder="例如：午夜玫瑰" value="' + esc(rc.name) + '"></label>' +
+      '<div class="ps-btns"><button type="button" class="ps-btn2 ico" data-a="clearDrops">' + svg(IC.empty) + '清空瓶子</button><button type="button" class="ps-btn2 ico" data-a="shake" id="s-mix">' + svg(IC.shake) + '搖一搖混合</button></div>' +
+      '<label class="ps-namel"><small>NOM DU PARFUM · 香水名稱</small><input class="ps-namei" data-i="name" maxlength="24" placeholder="為這瓶香水命名" value="' + esc(rc.name) + '"></label>' +
       '<div class="ps-seg" role="group" aria-label="調香模式">' + MODES.map(function (m) { return '<button type="button" data-a="mode" data-k="' + m[0] + '" aria-pressed="' + (rc.mode === m[0]) + '">' + m[1] + '</button>'; }).join('') + '</div>' +
-      '<p class="ps-mini">' + (rc.mode === 'simple' ? '最多三種香精，照滴數自動混合' : rc.mode === 'adv' ? '最多五種，還能調表現濃度、口癖和情緒' : '再分開設定表人格、內在人格、情境人格') + '　·　' + (S.slotId ? '正在編輯「' + esc(S.slotName) + '」' + (S.dirty ? '（有改動未封瓶）' : '') : '新的一瓶（還沒封瓶）') + '</p></section>';
+      '<p class="ps-mini ps-mst">' + (rc.mode === 'simple' ? '最多三種香精，照滴數自動混合' : rc.mode === 'adv' ? '最多五種，還能調表現濃度、口癖和情緒' : '再分開設定表人格、內在人格、情境人格') + '<br>' + (S.slotId ? '正在編輯「' + esc(S.slotName) + '」' + (S.dirty ? '（有改動未封瓶）' : '') : '新的一瓶（還沒封瓶）') + '</p></section>';
   }
   function glassChips() {
     return B.GLASS.map(function (g) { return '<button type="button" class="ps-gl" role="radio" data-a="look" data-g="glass" data-k="' + g.id + '" aria-checked="' + (S.rc.glass === g.id) + '"><i style="background:linear-gradient(135deg,' + g.c[0] + ',' + g.c[1] + ')"></i>' + esc(g.n) + '</button>'; }).join('');
@@ -425,18 +453,43 @@
       '<dl class="ps-lb-dl"><dt>前調</dt><dd>' + line('t') + '</dd><dt>中調</dt><dd>' + line('h') + '</dd><dt>後調</dt><dd>' + line('b') + '</dd></dl>' +
       '<p class="ps-lb-f">定香 ' + rc.fix + '% · 稀釋 ' + rc.dil + '% · ' + esc(b.n) + '・' + esc(b.k) + '</p>';
   }
-  function optChips(list, g, v) { return '<div class="ps-opts" role="radiogroup">' + list.map(function (o) { return '<button type="button" class="ps-opt" role="radio" data-a="look" data-g="' + g + '" data-k="' + o.id + '" aria-checked="' + (v === o.id) + '">' + esc(o.n) + '</button>'; }).join('') + '</div>'; }
+  var GLYPH = {
+    cap: { auto: 'M10 3h4v3h-4zM12 6v2M8 8h8l1 3v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8zM18.5 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z', crown: 'M4 19h16M5 19L4 8l5 4 3-6 3 6 5-4-1 11', rose: 'M12 21v-6M12 15c-3 0-5-2-5-5 0-2.5 2-5 5-5s5 2.5 5 5c0 3-2 5-5 5zM10 10c0-1.2.9-2 2-2s2 .8 2 2-.9 2-2 2M12 18c-2 0-4-1-5-2.5', gem: 'M7 4h10l4 5-9 11L3 9zM3 9h18M10 4l-2 5 4 11 4-11-2-5', bow: 'M12 12c-3-4-8-5-8-1s5 3 8 1zm0 0c3-4 8-5 8-1s-5 3-8 1zM12 12l-3 8M12 12l3 8', metal: 'M8 3h8v4H8zM7 7h10v11a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3zM7 11h10M7 15h10' },
+    deco: { none: 'M6 6l12 12M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', ribbon: 'M12 10c-3-4-7-4-7-1s4 3 7 1zm0 0c3-4 7-4 7-1s-4 3-7 1zM10.5 11L7 20l2.5-1L11 21M13.5 11L17 20l-2.5-1L13 21', lace: 'M3 7h18M3 7a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M6 14v.01M12 14v.01M18 14v.01M9 18v.01M15 18v.01', chain: 'M10 14a3.5 3.5 0 0 1 0-5l2-2a3.5 3.5 0 0 1 5 5l-1 1M14 10a3.5 3.5 0 0 1 0 5l-2 2a3.5 3.5 0 0 1-5-5l1-1', pendant: 'M5 3l7 9 7-9M12 12c-2 0-3.5 1.5-3.5 3.2C8.5 17.5 12 21 12 21s3.5-3.5 3.5-5.8c0-1.7-1.5-3.2-3.5-3.2z', flower: 'M12 21V11M12 11c-2.2-1-3.3-3.2-2.2-5.6 2.4.3 3.3 2.6 2.2 5.6zM12 11c2.2-1 3.3-3.2 2.2-5.6-2.4.3-3.3 2.6-2.2 5.6zM12 16c-2.3 0-4.3-1.2-5.2-3.4 2.4-.8 4.4.4 5.2 3.4zM12 16c2.3 0 4.3-1.2 5.2-3.4-2.4-.8-4.4.4-5.2 3.4z' },
+    fx: { none: 'M6 6l12 12M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', petals: 'M12 21c-5-3-7.5-8-4.5-13 1.2 2 2.8 3 4.5 3s3.3-1 4.5-3c3 5 .5 10-4.5 13zM12 11v6', stars: 'M12 3l1.9 5.6L19.5 10l-5.6 1.6L12 19l-1.9-7.4L4.5 10l5.6-1.4zM19 16l.5 1.5L21 18l-1.5.5L19 20l-.5-1.5L17 18l1.5-.5z', butterfly: 'M12 7v12M12 9c-2-4-8-6-8-2 0 3 3 5 8 4zm0 0c2-4 8-6 8-2 0 3-3 5-8 4zM12 13c-2 2-6 3.5-6 6 0 1.5 3 1 6-3zm0 0c2 2 6 3.5 6 6 0 1.5-3 1-6-3z', bubbles: 'M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM16 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM17 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', magic: 'M5 19L15 9M14 3v3M12.5 4.5h3M19 8v2M18 9h2M18 14v3M16.5 15.5h3' }
+  };
+  // 液體樣式的色票：用這瓶配方的顏色畫
+  function liqSwatch(id) {
+    var L = B.layers(P, S.rc), mix = P.colorOf(S.rc) || '#C9B6E8', tot = 0, a = 0, st = [];
+    L.forEach(function (x) { tot += x.pct; });
+    L.forEach(function (x) { var b = a + x.pct / (tot || 1) * 100; st.push(id === 'layer' ? x.c + ' ' + a.toFixed(1) + '% ' + b.toFixed(1) + '%' : x.c + ' ' + ((a + b) / 2).toFixed(1) + '%'); a = b; });
+    if (id === 'grad' || id === 'layer') return 'linear-gradient(0deg,' + (st.length > 1 ? st.join(',') : mix + ',' + mix) + ')';
+    if (id === 'pearl') return 'radial-gradient(circle at 32% 28%,rgba(255,255,255,.95),transparent 38%),linear-gradient(135deg,#FDE7F1,' + mix + ' 40%,#E3F2FB 72%,' + mix + ')';
+    if (id === 'glitter') return 'radial-gradient(circle,#fff 0 1px,transparent 1.5px) 0 0/7px 7px,radial-gradient(circle,rgba(255,240,200,.9) 0 .8px,transparent 1.2px) 3px 4px/7px 7px,' + mix;
+    if (id === 'stars') return 'radial-gradient(circle,#FFF6C8 0 1.1px,transparent 1.6px) 0 0/9px 9px,radial-gradient(circle,#fff 0 .7px,transparent 1.1px) 4px 5px/9px 9px,linear-gradient(160deg,#25265E,' + mix + ')';
+    return mix;
+  }
+  function swCards(list, g, v, bg) {
+    return '<div class="ps-opts g' + (list.length === 4 ? ' c4' : '') + '" role="radiogroup">' + list.map(function (o) { return '<button type="button" class="ps-opt" role="radio" data-a="look" data-g="' + g + '" data-k="' + o.id + '" aria-checked="' + (v === o.id) + '"><i class="ps-og sw" style="background:' + bg(o) + '"></i><span>' + esc(o.n) + '</span></button>'; }).join('') + '</div>';
+  }
+  function optChips(list, g, v) {
+    var gl = GLYPH[g];
+    return '<div class="ps-opts g' + (list.length === 4 ? ' c4' : '') + '" role="radiogroup">' + list.map(function (o) {
+      var ic = gl && gl[o.id] ? '<i class="ps-og">' + svg(gl[o.id]) + '</i>' : g === 'liq' ? '<i class="ps-og sw" style="background:' + liqSwatch(o.id) + '"></i>' : g === 'tag.font' ? '<i class="ps-og ps-fs lf-' + o.id + '">Aa 香</i>' : g === 'tag.pat' ? '<i class="ps-og pt-' + o.id + '"></i>' : '';
+      return '<button type="button" class="ps-opt" role="radio" data-a="look" data-g="' + g + '" data-k="' + o.id + '" aria-checked="' + (v === o.id) + '">' + ic + '<span>' + esc(o.n) + '</span></button>';
+    }).join('') + '</div>';
+  }
   function cpanelHtml() {
     var rc = S.rc, k = S.stab;
     if (k === 'bottle') return seriesChips() + '<div class="ps-bgrid" data-live="bgrid">' + bottleGrid() + '</div>';
-    if (k === 'glass') return '<div class="ps-glasses" role="radiogroup" aria-label="玻璃材質">' + glassChips() + '</div><p class="ps-mini">換瓶身時會先換上那款的原廠材質，之後可以再改。</p>';
+    if (k === 'glass') return swCards(B.GLASS, 'glass', rc.glass, function (g) { return 'radial-gradient(circle at 32% 28%,rgba(255,255,255,.95),transparent 42%),linear-gradient(135deg,' + g.c[0] + ',' + g.c[1] + ')'; }) + '<p class="ps-mini">換瓶身時會先換上那款的原廠材質，之後可以再改。</p>';
     if (k === 'cap') return optChips(B.CAPS, 'cap', rc.cap) + '<p class="ps-mini">原廠瓶蓋會跟著瓶身換（愛心瓶是愛心、蘑菇瓶是蘑菇傘）。點 3D 瓶蓋可以拔開。</p>';
     if (k === 'deco') return optChips(B.DECOS, 'deco', rc.deco);
     if (k === 'liq') return optChips(B.LIQS, 'liq', rc.liq) + '<p class="ps-mini">漸層和分層照香調由下往上排；自動混色是全部搖勻後的顏色。</p>';
     if (k === 'fx') return optChips(B.FXS, 'fx', rc.fx);
     if (k === 'tag') return '<h4 class="ps-gh">字體</h4>' + optChips(B.FONTS, 'tag.font', rc.tag.font) + '<h4 class="ps-gh">花紋</h4>' + optChips(B.PATS, 'tag.pat', rc.tag.pat) +
       '<div class="ps-trow ps-signr"><b>吊牌署名角色名字</b><button type="button" class="ps-tog" data-a="tagSign" role="switch" aria-checked="' + !!rc.tag.sign + '" aria-label="吊牌署名"><i></i></button></div><p class="ps-mini">吊牌寫的是香水名稱；名稱在調香台改。</p>';
-    return '<div class="ps-fins" role="radiogroup" aria-label="金屬色">' + B.FIN.map(function (f) { return '<button type="button" class="ps-fin" role="radio" data-a="look" data-g="finish" data-k="' + f.id + '" aria-checked="' + (rc.finish === f.id) + '"><i style="background:linear-gradient(135deg,' + f.c[0] + ',' + f.c[1] + ' 45%,' + f.c[2] + ' 70%,' + f.c[0] + ')"></i>' + esc(f.n) + '</button>'; }).join('') + '</div>';
+    return swCards(B.FIN, 'finish', rc.finish, function (f) { return 'linear-gradient(135deg,' + f.c[0] + ',' + f.c[1] + ' 45%,' + f.c[2] + ' 70%,' + f.c[0] + ')'; });
   }
   function ctabsHtml() { return CTABS.map(function (t) { return '<button type="button" role="tab" data-a="stab" data-k="' + t[0] + '" aria-selected="' + (S.stab === t[0]) + '">' + t[1] + '</button>'; }).join(''); }
   function paintStage() {
@@ -472,7 +525,7 @@
   }
   function essRow(p, have) {
     var on = have.indexOf(p.id) >= 0, c = P.packColor(p.id);
-    return '<button type="button" class="ps-ess1" data-a="pickOne" data-k="' + p.id + '" style="--c:' + c + '"' + (on ? ' disabled' : '') + '><span class="ps-ev">' + vialSvg(c) + '</span><span class="ps-et"><b>' + esc(P.scentOf(p.id)) + '<em>' + noteName(P.SCENT[p.id] ? P.SCENT[p.id][1] : 'h') + '</em></b><small>' + esc(P.accordOf(p.id).join('・')) + '</small><i>' + esc(p.n) + ' · ' + p.id + (on ? ' · 已在架上' : '') + '</i></span></button>';
+    return '<button type="button" class="ps-ess1" data-a="pickOne" data-k="' + p.id + '" style="--c:' + c + '"' + (on ? ' disabled' : '') + '><em>' + noteName(P.SCENT[p.id] ? P.SCENT[p.id][1] : 'h') + '</em><span class="ps-ev">' + vialSvg(c) + '</span><b>' + esc(P.scentOf(p.id)) + '</b><small>' + esc(P.accordOf(p.id).join('・')) + '</small><i>' + (on ? '已在架上' : esc(p.n) + ' · ' + p.id) + '</i></button>';
   }
   function essList(q) {
     var have = S.rc.traits.map(function (t) { return t.id; }), h = '';
@@ -481,7 +534,7 @@
       if (S.fam && f.id !== S.fam) return;
       var list = P.PACKS.filter(function (p) { return P.familyOf(p.id) === f.id && (!q || (p.n + p.en + p.d + P.accordOf(p.id).join('')).toLowerCase().indexOf(q) >= 0); });
       if (!list.length) return;
-      h += '<h4 class="ps-gh">' + esc(f.n) + ' <small>' + f.en + '</small></h4><p class="ps-mini ps-famd">' + esc(f.d) + '</p>' + list.map(function (p) { return essRow(p, have); }).join('');
+      h += '<h4 class="ps-famh"><span>' + esc(f.n) + '</span><small>' + f.en + '</small></h4><p class="ps-mini ps-famd">' + esc(f.d) + '</p><div class="ps-egrid">' + list.map(function (p) { return essRow(p, have); }).join('') + '</div>';
     });
     return h || '<p class="ps-mini">找不到。</p>';
   }
@@ -562,19 +615,22 @@
   function slotOf(cid, id) { return P.store.of(cid).slots.filter(function (s) { return s.id === id; })[0] || null; }
   function cabCell(ch, s, on) {
     var key = s ? 'slot:' + ch.id + ':' + s.id + ':' + s.at : 'orig:' + ch.id, rc = s ? s.recipe : P.norm({ bottle: 'P026', glass: 'clear', retain: 100 });
-    return '<button type="button" class="ps-cbot' + (on ? ' on' : '') + '" data-a="cabItem" data-c="' + esc(ch.id) + '" data-k="' + (s ? s.id : '') + '">' + thumbBox(key, rc, 150, 200, {}) + '<b>' + esc(s ? s.name : '原始人格') + '</b><small>' + (on ? '使用中' : s ? fmt(s.at) : '永遠保留') + '</small></button>';
+    return '<button type="button" class="ps-cbot' + (on ? ' on' : '') + (s ? '' : ' orig') + '" data-a="cabItem" data-c="' + esc(ch.id) + '" data-k="' + (s ? s.id : '') + '">' + (on ? '<em class="ps-onrib">使用中</em>' : '') + thumbBox(key, rc, 150, 200, {}) + '<b>' + esc(s ? s.name : '原始人格') + '</b><small>' + (s ? fmt(s.at) : '永遠保留') + '</small></button>';
+  }
+  function ghostCell() {
+    return '<button type="button" class="ps-cbot ghost" data-a="tab" data-k="mix"><span class="ps-bimg"><svg viewBox="0 0 40 64" aria-hidden="true"><path d="M15.5 9h9v8.5c7.5 2.6 11.5 8.6 11.5 16.5v19.5c0 4.2-3 6.5-6.5 6.5h-19C7 60 4 57.7 4 53.5V34c0-7.9 4-13.9 11.5-16.5zM14 3h12v4H14z" stroke-dasharray="2.4 2.4" stroke-width="1"/><path d="M20 32v14M13 39h14" stroke-width="1.4"/></svg></span><b>調一瓶新的</b><small>去調香台</small></button>';
   }
   function vCab() {
-    var c = cur(), order = c ? [c].concat(S.chars.filter(function (x) { return x.id !== c.id; })) : S.chars.slice(), h = '';
-    h += '<section class="ps-cabh"><small>PERSONA CABINET</small><b>人格香水收藏櫃</b><p>封好的每一瓶都是獨立的人格預設，永久保存。點一瓶可以套用、複製配方、做分享卡、套到別的角色、看版本紀錄，或恢復原始人格。</p></section>';
-    var shown = 0;
+    var c = cur(), order = c ? [c].concat(S.chars.filter(function (x) { return x.id !== c.id; })) : S.chars.slice(), h = '', sh = '', shown = 0;
+    h += '<section class="ps-cabh"><small>PERSONA CABINET</small><b>人格香水收藏櫃</b><p>封好的每一瓶都是獨立的人格預設，永久保存。<br>點一瓶就能套用、分享或恢復原始人格。</p></section>';
     order.forEach(function (ch, i) {
       var st = P.store.of(ch.id); if (i > 0 && !st.slots.length) return; shown++;
       var act = st.slots.filter(function (s) { return s.id === st.active; })[0];
-      h += '<section class="ps-shelf"><div class="ps-shh">' + avatarHtml(ch, 'ps-av sm') + '<b>' + esc(ch.name) + '</b><span>' + (act ? '正在用「' + esc(act.name) + '」' : '原始人格') + ' · ' + st.slots.length + ' / 30 瓶</span></div>' +
-        '<div class="ps-shrow">' + cabCell(ch, null, !st.active) + st.slots.slice().sort(function (a, b) { return b.at - a.at; }).map(function (s) { return cabCell(ch, s, st.active === s.id); }).join('') + '</div><i class="ps-plank"></i></section>';
+      sh += '<section class="ps-shelf"><div class="ps-plaque">' + avatarHtml(ch, 'ps-av sm') + '<span><b>' + esc(ch.name) + '</b><small>' + (act ? '正在用「' + esc(act.name) + '」' : '原始人格') + ' · ' + st.slots.length + ' / 30 瓶</small></span></div>' +
+        '<div class="ps-shrow">' + cabCell(ch, null, !st.active) + st.slots.slice().sort(function (a, b) { return b.at - a.at; }).map(function (s) { return cabCell(ch, s, st.active === s.id); }).join('') + (i === 0 && c ? ghostCell() : '') + '</div></section>';
     });
-    if (!shown) h += '<section class="ps-empty"><b>收藏櫃還是空的</b><p>先選一位角色，在調香台調一瓶、封瓶，就會擺上來。</p><button type="button" class="ps-btn" data-a="who">選角色</button></section>';
+    if (shown) h += '<div class="ps-cab">' + sh + '</div>';
+    else h += '<section class="ps-empty"><b>收藏櫃還是空的</b><p>先選一位角色，在調香台調一瓶、封瓶，就會擺上來。</p><button type="button" class="ps-btn" data-a="who">選角色</button></section>';
     return h;
   }
   function cabSheet(cid, id) {
