@@ -1,10 +1,11 @@
-/* 時光番茄鐘的圖（os/timelab-art.js，window.TLArt）：全部是手繪感的向量插畫，沒有任何點陣／像素圖。
- * - 13 種番茄鐘造型 A.face()：圖會跟著專注進度變（花瓣一片片開、蛋糕裝飾越來越多、沙子往下流……）
+/* 時光研究所的圖（os/timelab-art.js，window.TLArt）：全部是手繪感的向量插畫，沒有任何點陣／像素圖。
+ * - 17 種計時器造型 A.face()（14 種一般＋3 種月份限定）：圖會跟著專注進度變（花瓣一片片開、蛋糕裝飾越來越多、沙子往下流、愛心鐘裡的玫瑰色慢慢升高……）
  *   動態部分用 A.faceSet(元素, 進度) 只改屬性，不整個重畫，所以 CSS 動畫不會一直重來；
  *   外框加 .run（計時中）／.brk（休息中）時，CSS 才播「跟著計時走」的動畫（.an），氣氛動畫（.al）一直播。
- * - 80 種花 A.plant()／A.bloom()：20 種花形 × 4 種顏色，五個生長階段
- * - 40 隻 Q 版寵物 A.pet()：8 種動物 × 5 種毛色
- * - 20 件手繪家具 A.decor()、12 位月份生物 A.boss()、8 個專注場景 A.scene()、線條圖示 A.svg() */
+ * - 80 種花 A.plant()／A.bloom()：20 種花形 × 4 種顏色，六個生長階段（種子、發芽、幼苗、花苞、綻放、成熟）
+ * - 55 隻 Q 版寵物 A.pet(id, cls, 配件)：11 種動物 × 5 種毛色，20 種配件 A.acc()
+ * - 22 件手繪家具 A.decor()、12 位月份生物 A.boss()、22 個專注場景 A.scene()、監督員 A.sup()、陪讀小夥伴 A.buddy()、線條圖示 A.svg()
+ * - 24 款手帳貼紙 A.sticker()（白邊由 CSS 畫）、8 種心情小臉 A.mood()（清單在 A.MOODS） */
 (function () {
   'use strict';
   var INK = '#6B5646', SW = ' stroke="' + INK + '" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
@@ -282,11 +283,6 @@
   };
   var A = {};
   A.FACE = FACE;
-  // 回傳造型的 HTML（還沒套進度：放進頁面後呼叫 A.hydrate 或 A.faceSet）
-  A.face = function (id, p, cls) {
-    var F = FACE[id] || FACE.flower; uid++;
-    return '<div class="tl-face fc-' + (FACE[id] ? id : 'flower') + (cls ? ' ' + cls : '') + '" data-face="' + (FACE[id] ? id : 'flower') + '" data-p="' + (p || 0) + '"><svg viewBox="0 0 176 176" aria-hidden="true">' + F.d('f' + uid) + '</svg></div>';
-  };
   A.faceSet = function (el, p, o) {
     if (!el) return; var F = FACE[el.getAttribute('data-face')]; if (!F) return;
     p = clamp(+p || 0, 0, 1); var run = !!(o && o.run);
@@ -325,17 +321,6 @@
   };
   function fparts(fid) { var a = String(fid || '').split('-'); return { t: HEAD[a[0]] ? a[0] : 'daisy', c: FC[a[1]] ? a[1] : 'pink' }; }
   A.bloom = function (fid, cls) { var f = fparts(fid); return '<svg viewBox="-20 -20 40 40" class="tl-bloom ' + (cls || '') + '" aria-hidden="true">' + HEAD[f.t](FC[f.c], f.c) + '</svg>'; };
-  // 地塊上的植物：stage 0 種子、1 發芽、2 長葉、3 花苞、4 開花（-1 空地）
-  A.plant = function (fid, stage, cls) {
-    var f = fparts(fid), c = FC[f.c], s = '<ellipse cx="30" cy="68" rx="24" ry="7" fill="#C49A73"' + SW + '/><path d="M12 66q6-3 12 0M34 67q6-3 12 0" fill="none" stroke="#A97D58" stroke-width="1.4" stroke-linecap="round"/>';
-    if (stage === 0) s += '<ellipse cx="30" cy="64" rx="3.6" ry="2.6" fill="#8A6244"' + SW + '/>' + star4(38, 56, 3, '#FFE9A0', 'al tw');
-    if (stage >= 1) s += '<path d="M30 66C30 ' + [0, 58, 44, 34, 30][stage] + ' 30 ' + [0, 56, 40, 30, 28][stage] + ' 30 ' + [0, 54, 38, 28, 24][stage] + '" fill="none" stroke="' + STEM + '" stroke-width="2.6" stroke-linecap="round"/>';
-    if (stage === 1) s += '<path d="M30 56C24 56 21 52 21 48C26 48 30 52 30 56ZM30 56C36 56 39 52 39 48C34 48 30 52 30 56Z" fill="' + LEAF + '"' + SW + '/>';
-    if (stage >= 2) s += '<path d="M30 58C21 58 16 52 15 46C23 46 29 51 30 58Z" fill="' + LEAF + '"' + SW + '/><path d="M30 50C39 50 44 44 45 38C37 38 31 43 30 50Z" fill="' + LEAF + '"' + SW + '/>';
-    if (stage === 3) s += '<path d="M30 30C24 26 24 16 30 10C36 16 36 26 30 30Z" fill="' + c[0] + '" stroke="' + c[1] + '" stroke-width="1.3"/><path d="M30 31C26 30 24 27 24 24L30 27L36 24C36 27 34 30 30 31Z" fill="' + LEAF + '"' + SW + '/>';
-    if (stage === 4) s += '<g class="al sway2"><g transform="translate(30 20)">' + HEAD[f.t](c, f.c) + '</g></g>' + star4(48, 14, 3.4, '#FFF3B8', 'al tw') + star4(12, 24, 2.6, '#FFF3B8', 'al tw');
-    return '<svg viewBox="0 0 60 76" class="tl-plant ' + (cls || '') + '" aria-hidden="true">' + s + '</svg>';
-  };
   A.seed = function (fid) { var f = fparts(fid), c = FC[f.c]; return '<svg viewBox="0 0 40 40" class="tl-seedpk" aria-hidden="true"><path d="M8 6H32V34H8Z" fill="#FFF7EC"' + SW + '/><path d="M8 6H32V12H8Z" fill="' + c[0] + '" stroke="' + INK + '" stroke-width="1.4"/><g transform="translate(20 24) scale(.48)">' + HEAD[f.t](c, f.c) + '</g></svg>'; };
 
   // ===================== 寵物 =====================
@@ -428,10 +413,6 @@
       if (k === 'berry') s += '<g fill="#E2435E"' + PW + '><circle cx="18" cy="12" r="2.6"/><circle cx="46" cy="13" r="2.6"/></g><path d="M18 9.4v-2M46 10.4v-2" stroke="#7FB46E" stroke-width="1.4"/>';
       return s + '<ellipse cx="32" cy="31.4" rx="2.2" ry="1.6" fill="#3B2E28"/>' + face(27.4, 5.4, false, false) + '<path d="M30.4 33.6q1.6 1.4 3.2 0" fill="none" stroke="' + O + '" stroke-width="1.2" stroke-linecap="round"/>';
     }
-  };
-  A.pet = function (id, cls) {
-    var a = String(id || '').split('-'), sp = PET[a[0]] ? a[0] : 'cat', P = PAL[sp], k = P[a[1]] ? a[1] : Object.keys(P)[0];
-    return '<svg viewBox="0 0 64 56" class="tl-petsvg ' + (cls || '') + '" aria-hidden="true">' + PET[sp](P[k], k) + '</svg>';
   };
 
   // ===================== 家具 =====================
@@ -526,20 +507,6 @@
         '<g transform="rotate(10 78 76)"><rect x="64" y="66" width="30" height="20" rx="3" fill="#88D7EC"/><path d="M79 66v20" stroke="#3B3C80" stroke-width="2"/></g>' + star4(20, 84, 5, '#FFE9A8') + star4(104, 68, 3.4, '#FFE9A8') + star4(60, 16, 3.4, '#FFE9A8')) }
   };
   A.SC = SC;
-  // deco：{wall, d1, d2} 擺在場景裡的家具；pet：寵物 id（不給就不畫）
-  A.scene = function (id, night, deco) {
-    var c = SC[id] || SC.rain, fx = '', dh = '';
-    if (c.fx === 'bubble') for (var i = 0; i < 7; i++) fx += '<i style="left:' + (8 + i * 13) + '%;animation-delay:' + (-i * 1.1).toFixed(1) + 's;width:' + (5 + (i % 3) * 3) + 'px;height:' + (5 + (i % 3) * 3) + 'px"></i>';
-    if (c.fx === 'star') for (var j = 0; j < 9; j++) fx += '<i style="left:' + (6 + j * 10.5) + '%;top:' + (8 + (j * 37) % 60) + '%;animation-delay:' + (-j * 0.4).toFixed(1) + 's"></i>';
-    if (c.fx === 'leaf') for (var k = 0; k < 5; k++) fx += '<i style="left:' + (20 + k * 18) + '%;animation-delay:' + (-k * 1.8).toFixed(1) + 's"></i>';
-    if (deco) {
-      if (deco.wall) dh += '<span class="tl-sc-item ' + (deco.wall === 'garland' ? 'garland' : 'wall') + '">' + A.decor(deco.wall) + '</span>';
-      if (deco.d1) dh += '<span class="tl-sc-item d1">' + A.decor(deco.d1) + '</span>';
-      if (deco.d2) dh += '<span class="tl-sc-item d2">' + A.decor(deco.d2) + '</span>';
-    }
-    var style = '--wall:' + c.wall + ';--desk:' + c.desk + ';--frame:' + c.frame + ';--sky:' + (night ? c.night : c.day);
-    return { cls: 'fx-' + (c.fx || 'none') + (night ? ' night' : ''), style: style, html: '<div class="tl-sc-wall"></div><div class="tl-sc-sky">' + (c.fx === 'rain' ? '<i></i>' : '') + '</div><div class="tl-sc-deco">' + c.deco + '</div><div class="tl-sc-lamp"></div><div class="tl-sc-desk"></div>' + dh + '<div class="tl-sc-fx">' + fx + '</div>' };
-  };
 
   // ===================== 線條圖示 =====================
   A.IC = {
@@ -584,6 +551,482 @@
   ['garden', 'paw', 'sofa', 'face', 'sparkle', 'leaf', 'heart', 'gift', 'flag', 'book', 'dew', 'seed'].forEach(function (k) { A.IC['b_' + k] = A.IC[k]; });
   A.BADGE_IC = { first: 'b_first', s10: 'b_first', s100: 'b_crown', deep: 'b_wave', early: 'b_sun', night: 'b_moon', streak7: 'b_fire', streak30: 'b_fire', goal10: 'b_target', task50: 'b_star', h10: 'b_clock', h100: 'b_crown', mixer: 'b_note',
     f1: 'b_seed', f10: 'b_garden', f40: 'b_leaf', f80: 'b_sparkle', p5: 'b_paw', p20: 'b_paw', p40: 'b_heart', d5: 'b_sofa', d20: 'b_gift', face6: 'b_face', face13: 'b_face', sc8: 'b_flag', boss: 'b_ribbon', m3: 'b_ribbon', m12: 'b_crown', lv10: 'b_star', lv30: 'b_book', lv50: 'b_sparkle' };
-  A.svg = function (k, cls) { var d = A.IC[k] || k; return '<svg viewBox="0 0 24 24"' + (cls ? ' class="' + cls + '"' : '') + ' aria-hidden="true"><path d="' + d + '"/></svg>'; };
+
+  // ===================== 時光研究所新增的圖 =====================
+  // 改名或換了 id 的造型（舊 id 保留給以前存的檔）；月份限定造型是原造型重新上色再加裝飾
+  var BASE = { jellyglobe: 'jelly', shortcake: 'cake', starmoon: 'moon', ice: 'hourglass', sakurawatch: 'bunny', jellybell: 'jelly' };
+  FACE.jellyglobe = FACE.jelly; FACE.shortcake = FACE.cake; FACE.starmoon = FACE.moon;
+  function tint(base, map, extra) {
+    var F = FACE[base];
+    return { d: function (u) { var s = F.d(u); Object.keys(map).forEach(function (c) { s = s.split(c).join(map[c]); }); return s + (extra ? extra(u) : ''); }, s: F.s };
+  }
+  function flake(x, y, r, c) {
+    return '<g class="al tw" stroke="' + (c || '#FFFFFF') + '" stroke-width="1.4" stroke-linecap="round" fill="none"><path d="M' + x + ' ' + f1(y - r) + 'V' + f1(y + r) + 'M' + f1(x - r * 0.87) + ' ' + f1(y - r / 2) + 'L' + f1(x + r * 0.87) + ' ' + f1(y + r / 2) + 'M' + f1(x - r * 0.87) + ' ' + f1(y + r / 2) + 'L' + f1(x + r * 0.87) + ' ' + f1(y - r / 2) + '"/></g>';
+  }
+  function heartPath(x, y, s, fill, stroke) { return '<path transform="translate(' + x + ' ' + y + ') scale(' + s + ')" d="M0 -3C-2.4-5.4-5-4.2-5-2C-5 0-2.4 1.6 0 3.4C2.4 1.6 5 0 5-2C5-4.2 2.4-5.4 0-3Z" fill="' + fill + '"' + (stroke ? ' stroke="' + stroke + '" stroke-width="1"' : '') + '/>'; }
+  FACE.ice = tint('hourglass', { '#C99A6E': '#BFD8EC', '#B98760': '#9FC0DE', '#F2C98B': '#DDF0FB', '#E7B46E': '#A9D4F0', '#E6F4F8': '#F4FBFF', '#FFF3D6': '#FFFFFF' },
+    function () { return flake(24, 42, 7, '#9FC0DE') + flake(152, 62, 5.4, '#9FC0DE') + flake(26, 130, 4.6, '#BFD8EC') + flake(150, 136, 6.4, '#9FC0DE') + flake(88, 8, 4, '#BFD8EC'); });
+  FACE.sakurawatch = tint('bunny', { '#F2D48A': '#F9CADA', '#D9B45E': '#E79AB2', '#FFFDF6': '#FFF7F9' },
+    function () {
+      var fl = [[34, 92, 0.52, 'pink'], [142, 92, 0.52, 'white'], [52, 154, 0.4, 'white'], [124, 154, 0.44, 'pink'], [26, 54, 0.34, 'pink']];
+      return fl.map(function (f, i) { return '<g class="al float" style="animation-delay:' + f1(-i * 0.9) + 's"><g transform="translate(' + f[0] + ' ' + f[1] + ') scale(' + f[2] + ')">' + HEAD.sakura(FC[f[3]]) + '</g></g>'; }).join('') +
+        '<g class="al tw"><path d="M150 40c3-2 6 0 5 3-3 1-5 0-5-3z" fill="#F7B6C8"/><path d="M18 120c3-2 6 0 5 3-3 1-5 0-5-3z" fill="#F7B6C8"/></g>';
+    });
+  FACE.jellybell = tint('jelly', { '#D9B48A': '#EAE0F8', '#B8875E': '#C9B6E8', '#E7A6B8': '#9FD6E8', '#5FAED6': '#7C86DE', '#BFE9F6': '#DDF4FB', '#F3DDB4': '#E9E2F6' },
+    function () {
+      var pearls = ''; for (var i = 0; i < 7; i++) pearls += '<circle cx="' + (64 + i * 8) + '" cy="26" r="2.6" fill="#FFFFFF" stroke="#C9B6E8" stroke-width="1"/>';
+      return '<circle cx="88" cy="18" r="5.4" fill="none" stroke="#D9B45E" stroke-width="2.6"/>' + pearls + star4(30, 60, 4.4, '#FFF3B8', 'al tw') + star4(148, 100, 3.6, '#FFF3B8', 'al tw') + star4(140, 40, 2.8, '#FFF3B8', 'al tw');
+    });
+  // 哥德愛心鐘：黑色蕾絲包住的心形鐘，心裡的玫瑰色液體隨進度上升，下面掛一顆會擺的小愛心
+  function heartPt(t, s, cx, cy) { var x = 16 * Math.pow(Math.sin(t), 3), y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t); return [cx + x * s, cy - y * s]; }
+  function heartD(s, cx, cy) { var d = ''; for (var i = 0; i < 80; i++) { var p = heartPt(i / 80 * Math.PI * 2, s, cx, cy); d += (i ? 'L' : 'M') + f1(p[0]) + ' ' + f1(p[1]); } return d + 'Z'; }
+  FACE.heart = {
+    d: function (u) {
+      var H = heartD(3.7, 88, 84), lace = '', roman = [['XII', 88, 83], ['III', 121, 102], ['VI', 88, 130], ['IX', 55, 102]];
+      for (var i = 0; i < 34; i++) { var p = heartPt(i / 34 * Math.PI * 2, 4.08, 88, 84.6); lace += '<circle cx="' + f1(p[0]) + '" cy="' + f1(p[1]) + '" r="5.2" fill="#2A2228"/><circle cx="' + f1(p[0]) + '" cy="' + f1(p[1]) + '" r="1.5" fill="#F7D6E0"/>'; }
+      return '<defs><clipPath id="hc' + u + '"><path d="' + H + '"/></clipPath><linearGradient id="hg' + u + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E06A92"/><stop offset="1" stop-color="#8E2E52"/></linearGradient></defs>' +
+        '<g class="an swing"><path d="M88 146V163" stroke="#2A2228" stroke-width="1.6"/>' + heartPath(88, 166, 1.3, '#E86A8E', '#2A2228') + '</g>' +
+        lace + '<path d="' + H + '" fill="#FCEAF0" stroke="#2A2228" stroke-width="2.2"/>' +
+        '<g clip-path="url(#hc' + u + ')"><g data-k="hl"><g class="al wave"><path d="M0 0Q12-6 24 0T48 0T72 0T96 0T120 0T144 0T168 0T192 0V140H0Z" fill="url(#hg' + u + ')" opacity=".88"/></g></g>' +
+        '<path d="M42 66C46 54 56 48 66 50" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".75"/></g>' +
+        '<path d="' + heartD(3.25, 88, 84) + '" fill="none" stroke="#E7A6B8" stroke-width="1.1" stroke-dasharray="1 4"/>' +
+        roman.map(function (r) { return '<text x="' + r[1] + '" y="' + r[2] + '" text-anchor="middle" font-size="9.5" font-family="\'Cormorant Garamond\',\'Noto Serif TC\',serif" font-weight="600" fill="#2A2228" opacity=".8">' + r[0] + '</text>'; }).join('') +
+        '<g data-k="hh"><path d="M88 102L78 92" stroke="#2A2228" stroke-width="3.2" stroke-linecap="round"/></g>' +
+        '<g data-k="hand"><path d="M88 102V78" stroke="#2A2228" stroke-width="2.4" stroke-linecap="round"/>' + heartPath(88, 74, 1.1, '#E86A8E', '#2A2228') + '</g>' +
+        '<circle cx="88" cy="102" r="5" fill="#2A2228"/><circle cx="88" cy="102" r="2" fill="#F7D6E0"/>' +
+        '<g transform="translate(88 58)"><path d="M0 0C-8-9-20-9-19-1C-18 6-6 5 0 1Z" fill="#2A2228"/><path d="M0 0C8-9 20-9 19-1C18 6 6 5 0 1Z" fill="#2A2228"/><path d="M-2 2L-6 9L-3 8L-1 11Z M2 2L6 9L3 8L1 11Z" fill="#2A2228"/><rect x="-4" y="-4" width="8" height="8" rx="3" fill="#3A3038"/><circle r="1.7" fill="#E86A8E"/></g>' +
+        '<g transform="translate(34 46) scale(.62)">' + HEAD.rose(['#3E2A36', '#1C1218']) + '</g><g transform="translate(144 50) scale(.56)">' + HEAD.rose(FC.wine) + '</g>' +
+        '<path d="M26 54C22 62 26 70 30 74M150 58C154 66 150 74 146 78" fill="none" stroke="#2A2228" stroke-width="1.4" stroke-linecap="round"/>' +
+        star4(22, 24, 4.4, '#F7D6E0', 'al tw') + star4(156, 28, 3.6, '#F7D6E0', 'al tw') + star4(154, 132, 3, '#F7D6E0', 'al tw') + star4(20, 128, 3.4, '#F7D6E0', 'al tw');
+    },
+    s: function (el, p) {
+      q(el, 'hl').forEach(function (e) { e.setAttribute('transform', 'translate(0 ' + f1(150 - 116 * p) + ')'); });
+      q(el, 'hand').forEach(function (e) { e.setAttribute('transform', 'rotate(' + f1(p * 360) + ' 88 102)'); });
+      q(el, 'hh').forEach(function (e) { e.setAttribute('transform', 'rotate(' + f1(p * 30) + ' 88 102)'); });
+    }
+  };
+  A.face = function (id, p, cls) {
+    var k = FACE[id] ? id : 'flower', b = BASE[k]; uid++;
+    return '<div class="tl-face fc-' + (b || k) + (b ? ' fc-' + k : '') + (cls ? ' ' + cls : '') + '" data-face="' + k + '" data-p="' + (p || 0) + '"><svg viewBox="0 0 176 176" aria-hidden="true">' + FACE[k].d('f' + uid) + '</svg></div>';
+  };
+
+  // ---- 新花形：百合、薄荷 ----
+  HEAD.lilium = function (c) {
+    return ring(6, 0, function (i) {
+      var sc = i % 2 ? ' transform="scale(.88)"' : '';
+      return '<g' + sc + '><path d="M0 0C-5.4-4-6.4-10.4-3.2-15.4L0-17.6L3.2-15.4C6.4-10.4 5.4-4 0 0Z" fill="' + c[0] + '" stroke="' + c[1] + '" stroke-width="1.1" stroke-linejoin="round"/><path d="M0-3V-13.4" stroke="' + c[1] + '" stroke-width=".9" opacity=".55"/><circle cx="-1.3" cy="-7.4" r=".65" fill="' + c[1] + '"/><circle cx="1.4" cy="-9.6" r=".65" fill="' + c[1] + '"/></g>';
+    }) + ring(6, 0, function () { return '<path d="M0 0L1.6-9.4" stroke="#9BBF6A" stroke-width=".8"/><ellipse cx="1.8" cy="-10" rx="1.5" ry=".8" fill="#E8964C" transform="rotate(30 1.8 -10)"/>'; }) + '<circle r="2.3" fill="#D8E9A8" stroke="#9BBF6A" stroke-width=".8"/>';
+  };
+  HEAD.mint = function (c) {
+    var lf = function (x, y, r, s) { var t = ' transform="translate(' + x + ' ' + y + ') rotate(' + r + ') scale(' + s + ')"'; return '<path' + t + ' d="M0 0C-5.4-2-7.4-8-5.2-13.4C-3.4-11.6-1.4-12.6 0-15.4C1.4-12.6 3.4-11.6 5.2-13.4C7.4-8 5.4-2 0 0Z" fill="#A6DDB0" stroke="#5FA86F" stroke-width="1.1" stroke-linejoin="round"/><path' + t + ' d="M0-1V-12.4M0-5l-3-3M0-8l3-3" stroke="#5FA86F" stroke-width=".8" fill="none"/>'; };
+    var spike = function (x, y) { var s = ''; for (var i = 0; i < 5; i++) s += '<circle cx="' + f1(x + (i % 2 ? 1.3 : -1.3)) + '" cy="' + f1(y - i * 2.3) + '" r="1.7" fill="' + c[0] + '" stroke="' + c[1] + '" stroke-width=".7"/>'; return s; };
+    return lf(-6, 9, -42, 1) + lf(6, 9, 42, 1) + lf(0, 7, 0, 1.1) + lf(-4, -1, -22, 0.68) + lf(5, -1, 26, 0.68) + spike(0, -7) + spike(-6.4, -3) + spike(6.4, -3);
+  };
+  // ---- 植物六個階段：0 種子、1 發芽、2 幼苗、3 花苞、4 綻放、5 成熟（可以收成） ----
+  A.plant = function (fid, stage, cls) {
+    var f = fparts(fid), c = FC[f.c], st = Math.max(0, Math.min(5, stage | 0)), s = '<ellipse cx="30" cy="68" rx="24" ry="7" fill="#C49A73"' + SW + '/><path d="M12 66q6-3 12 0M34 67q6-3 12 0" fill="none" stroke="#A97D58" stroke-width="1.4" stroke-linecap="round"/>';
+    var Y1 = [0, 58, 44, 34, 30, 28], Y2 = [0, 56, 40, 30, 28, 26], Y3 = [0, 54, 38, 28, 24, 22];
+    if (st === 0) s += '<ellipse cx="30" cy="64" rx="3.6" ry="2.6" fill="#8A6244"' + SW + '/>' + star4(38, 56, 3, '#FFE9A0', 'al tw');
+    if (st >= 1) s += '<path d="M30 66C30 ' + Y1[st] + ' 30 ' + Y2[st] + ' 30 ' + Y3[st] + '" fill="none" stroke="' + STEM + '" stroke-width="2.6" stroke-linecap="round"/>';
+    if (st === 1) s += '<path d="M30 56C24 56 21 52 21 48C26 48 30 52 30 56ZM30 56C36 56 39 52 39 48C34 48 30 52 30 56Z" fill="' + LEAF + '"' + SW + '/>';
+    if (st >= 2) s += '<path d="M30 58C21 58 16 52 15 46C23 46 29 51 30 58Z" fill="' + LEAF + '"' + SW + '/><path d="M30 50C39 50 44 44 45 38C37 38 31 43 30 50Z" fill="' + LEAF + '"' + SW + '/>';
+    if (st === 3) s += '<path d="M30 30C24 26 24 16 30 10C36 16 36 26 30 30Z" fill="' + c[0] + '" stroke="' + c[1] + '" stroke-width="1.3"/><path d="M30 31C26 30 24 27 24 24L30 27L36 24C36 27 34 30 30 31Z" fill="' + LEAF + '"' + SW + '/>';
+    if (st === 4) s += '<g class="al sway2"><g transform="translate(30 20) scale(.86)">' + HEAD[f.t](c, f.c) + '</g></g>' + star4(48, 14, 3, '#FFF3B8', 'al tw');
+    if (st === 5) s += '<circle cx="30" cy="20" r="21" fill="#FFF3B8" opacity=".4" class="al tw"/><path d="M30 46C24 42 18 40 13 33M30 42C36 38 42 36 47 29" fill="none" stroke="' + STEM + '" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<g transform="translate(12 31) scale(.5)">' + HEAD[f.t](c, f.c) + '</g><g transform="translate(48 27) scale(.46)">' + HEAD[f.t](c, f.c) + '</g>' +
+      '<g class="al sway2"><g transform="translate(30 18) scale(1.06)">' + HEAD[f.t](c, f.c) + '</g></g>' + star4(50, 10, 3.6, '#FFF3B8', 'al tw') + star4(10, 18, 3, '#FFF3B8', 'al tw') + star4(54, 46, 2.4, '#FFF3B8', 'al tw');
+    return '<svg viewBox="0 0 60 76" class="tl-plant st' + st + ' ' + (cls || '') + '" aria-hidden="true">' + s + '</svg>';
+  };
+
+  // ---- 新寵物：水母、小熊、小龍 ----
+  PAL.jelly = { berry: ['#FBB8CF', '#FFE3EC', '#F27A9E', '#FFFFFF'], soda: ['#BDEFFF', '#E9FBFF', '#7FCFEA', '#FFFFFF'], moon: ['#FFF1B8', '#FFFBE6', '#E9CF7A', '#FFFFFF'], lilac: ['#D9C6F2', '#F2EBFC', '#AF92DA', '#FFFFFF'], star: ['#6A7FD0', '#AFC0F2', '#3F4F9A', '#FFE08A'] };
+  PAL.bear = { mint: ['#BDEBD6', '#F0FBF5', '#F7B8C4', '#86CFB0'], honey: ['#F2C27A', '#FFF1DA', '#F7B8C4', '#D99A4A'], choco: ['#9A6A4E', '#E3C4A8', '#F7B8C4', '#7A4E36'], milk: ['#FFFDF6', '#FFFFFF', '#F7B8C4', '#E9DCCB'], sakura: ['#FBD3DF', '#FFF2F6', '#F49AB4', '#F49AB4'] };
+  PAL.dragon = { star: ['#6A7FD0', '#C9D2F6', '#FFE08A', '#FFE08A'], mint: ['#9FDCC0', '#E6FAF0', '#FFF3B8', '#5FB894'], peach: ['#FFC2A8', '#FFF0E6', '#FFE08A', '#F09C78'], snow: ['#F4F6FB', '#FFFFFF', '#BFD8EC', '#A9C2DA'], ember: ['#E8806A', '#FFE0C2', '#FFD27A', '#C2503E'] };
+  PET.jelly = function (C, k) {
+    var t = '';
+    [22, 28, 34, 40].forEach(function (x, i) { t += '<path class="al tent" style="animation-delay:' + f1(-i * 0.5) + 's" d="M' + x + ' 37C' + (x - 2.4) + ' 43 ' + (x + 2.4) + ' 47 ' + x + ' 53" fill="none" stroke="' + C[2] + '" stroke-width="2.2" stroke-linecap="round"/>'; });
+    return '<g class="al float">' + t + '<path d="M14 38C12 22 22 12 32 12C42 12 52 22 50 38C46 36 42 39 38 37C34 39 30 39 26 37C22 39 18 36 14 38Z" fill="' + C[0] + '" fill-opacity=".94"' + PW + '/>' +
+      '<path d="M20 23C22 18 26 16 30 15.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>' +
+      (k === 'star' ? star4(23, 21, 2.4, C[3]) + star4(43, 25, 2, C[3]) + star4(37, 17, 1.6, C[3]) : '<circle cx="42" cy="20" r="2" fill="' + C[1] + '"/><circle cx="45" cy="25" r="1.3" fill="' + C[1] + '"/>') +
+      (k === 'moon' ? '<path d="M39 15a4 4 0 1 0 3.4 6 3.2 3.2 0 1 1-3.4-6z" fill="#E9CF7A"/>' : '') + (k === 'berry' ? strawberry(44, 18, 0.32) : '') +
+      face(28, 6, k === 'star') + '</g>';
+  };
+  PET.bear = function (C, k) {
+    return body(C) + '<circle cx="19" cy="14" r="5.4" fill="' + C[0] + '"' + PW + '/><circle cx="45" cy="14" r="5.4" fill="' + C[0] + '"' + PW + '/><circle cx="19" cy="14" r="2.6" fill="' + C[2] + '"/><circle cx="45" cy="14" r="2.6" fill="' + C[2] + '"/>' +
+      '<ellipse cx="32" cy="25" rx="15" ry="12.6" fill="' + C[0] + '"' + PW + '/>' +
+      '<ellipse cx="32" cy="29.6" rx="6" ry="4.2" fill="' + C[1] + '"' + PW + '/><ellipse cx="32" cy="28" rx="2.2" ry="1.5" fill="#3B2E28"/>' +
+      (k === 'mint' ? '<path d="M38 13.4c1-4 5-5 7-3-2 .4-4 1.4-7 3z" fill="#7FC4A0"' + PW + '/>' : '') +
+      (k === 'honey' ? '<path d="M41 41c0-3 2-5 5-5s5 2 5 5z" fill="#FFD27A"' + PW + '/><path d="M42 38h8" stroke="' + O + '" stroke-width="1"/>' : '') +
+      (k === 'sakura' ? '<g transform="translate(42 13) scale(.3)">' + HEAD.sakura(FC.pink) + '</g>' : '') +
+      (k === 'milk' ? '<path d="M26 40q6 4 12 0" fill="none" stroke="#F49AB4" stroke-width="2" stroke-linecap="round"/>' : '') +
+      face(23.6, 6.2, false, false) + '<path d="M30 31.2q2 1.6 4 0" fill="none" stroke="' + O + '" stroke-width="1.2" stroke-linecap="round"/>';
+  };
+  PET.dragon = function (C, k) {
+    return '<path d="M44 44C54 46 58 40 56 34C60 33 61 30 59 27C57 30 55 31 53 32C54 38 50 41 44 40Z" fill="' + C[0] + '"' + PW + '/>' +
+      '<g class="al earw"><path d="M19 34C9 31 7 21 12 16C14 22 18 25 23 28Z" fill="' + C[1] + '"' + PW + '/></g><path d="M45 34C55 31 57 21 52 16C50 22 46 25 41 28Z" fill="' + C[1] + '"' + PW + '/>' +
+      body(C) +
+      '<path d="M23 14L20 4L27 11Z" fill="' + C[2] + '"' + PW + '/><path d="M41 14L44 4L37 11Z" fill="' + C[2] + '"' + PW + '/>' +
+      '<ellipse cx="32" cy="25" rx="15" ry="12.4" fill="' + C[0] + '"' + PW + '/>' +
+      '<path d="M28 13.6l2-3.4 2 3.4 2-3.4 2 3.4" fill="' + C[3] + '"' + PW + '/>' +
+      (k === 'star' ? star4(23, 19, 1.8, C[3]) + star4(41, 19, 1.4, C[3]) : '<circle cx="23" cy="19" r="1.3" fill="' + C[3] + '"/><circle cx="41" cy="20" r="1" fill="' + C[3] + '"/>') +
+      '<ellipse cx="32" cy="29.6" rx="6.4" ry="4" fill="' + C[1] + '"/><circle cx="30" cy="28.6" r=".7" fill="#3B2E28"/><circle cx="34" cy="28.6" r=".7" fill="#3B2E28"/>' +
+      face(24.2, 6.2, false, false) + '<path d="M30 31.6q2 1.6 4 0" fill="none" stroke="' + O + '" stroke-width="1.2" stroke-linecap="round"/>' +
+      (k === 'ember' ? '<path class="al flick" d="M57 25c-2-3 0-5 1-7 1 2 3 4 1 7z" fill="#FFC85E"/>' : '') + (k === 'snow' ? flake(48, 10, 3, '#A9C2DA') : '');
+  };
+  // ---- 寵物配件：依動物決定戴的位置（頭頂、側邊、眼睛、脖子、手上） ----
+  var ANC = { cat: [12, 24.5, 35, 42, 14], bunny: [15, 26, 37, 41, 16], puppy: [13, 24.6, 36, 42, 15], hamster: [18, 30.5, 41, 43, 20], chick: [17, 30, 40, 42, 20], fox: [13, 24.4, 36, 42, 15],
+    owl: [13, 27, 38, 43, 16], hedgehog: [14, 27.4, 38, 42, 18], jelly: [12, 28, 37, 42, 15], bear: [12.5, 23.6, 36, 41, 13], dragon: [12, 24.2, 36, 42, 15] };
+  function bowP(c1, c2) { return '<path d="M0 0C-6-5-9-1-7 2C-5 4-2 2 0 0C2 2 5 4 7 2C9-1 6-5 0 0Z" fill="' + c1 + '"' + PW + '/><circle r="1.7" fill="' + c2 + '"/>'; }
+  function star5(r, fill) { var d = ''; for (var i = 0; i < 10; i++) { var a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; d += (i ? 'L' : 'M') + f1(rr * Math.cos(a)) + ' ' + f1(rr * Math.sin(a)); } return '<path d="' + d + 'Z" fill="' + fill + '"' + PW + '/>'; }
+  function scarf(c, c2, extra) { return '<path d="M-13-2C-6 2 6 2 13-2L13 3C6 7-6 7-13 3Z" fill="' + c + '"' + PW + '/><path d="M6 3l1.6 9 4.4-1-1.8-8" fill="' + c + '"' + PW + '/><path d="M-8 1v4M-3 2v4M2 2v4M7 1v4" stroke="' + c2 + '" stroke-width=".9"/>' + (extra || ''); }
+  function crownOf(list) { return list.map(function (f, i) { var x = (i - (list.length - 1) / 2) * 5; return '<g transform="translate(' + f1(x) + ' ' + f1(Math.abs(x) * 0.22 - 1) + ') scale(.2)">' + HEAD[f[0]](FC[f[1]]) + '</g>'; }).join(''); }
+  var ACC = {
+    'a-bow': ['side', bowP('#F5AFC4', '#E58BA6')],
+    'a-flower': ['side', '<g transform="scale(.34)">' + HEAD.daisy(FC.white) + '</g>'],
+    'a-scarf': ['neck', scarf('#F2838B', '#CF5560')],
+    'a-glasses': ['eye', '<g fill="none" stroke="#6B5646" stroke-width="1.3"><circle cx="-6.2" r="4.2"/><circle cx="6.2" r="4.2"/><path d="M-2 0h4M-10.4-1l-3-1.4M10.4-1l3-1.4"/></g><circle cx="-7.6" cy="-1.6" r="1" fill="#fff" opacity=".85"/><circle cx="4.8" cy="-1.6" r="1" fill="#fff" opacity=".85"/>'],
+    'a-beret': ['top', '<path d="M-12 1C-12-6-4-9 2-9C9-9 13-5 12 1C6-1-6-1-12 1Z" fill="#B4566E"' + PW + '/><path d="M1-9l1-3" stroke="#6B5646" stroke-width="1.6" stroke-linecap="round"/>'],
+    'a-straw': ['top', '<ellipse cy="1" rx="15" ry="3.6" fill="#F2D48A"' + PW + '/><path d="M-8 1C-8-7 8-7 8 1Z" fill="#F2D48A"' + PW + '/><path d="M-8-1C-3 1 3 1 8-1" stroke="#F2838B" stroke-width="2"/>'],
+    'a-crown': ['top', crownOf([['daisy', 'pink'], ['cosmos', 'white'], ['daisy', 'yellow'], ['cosmos', 'pink'], ['daisy', 'white']])],
+    'a-star': ['side', star5(4.6, '#FFE08A')],
+    'acc-1': ['side', flake(0, 0, 4.6, '#8FBEE0') + '<circle r="1.4" fill="#fff"/>'],
+    'acc-2': ['side', bowP('#8A5A44', '#F5AFC4') + '<circle cx="-4.4" cy="-.6" r=".7" fill="#F5AFC4"/><circle cx="4.4" cy="-.6" r=".7" fill="#F5AFC4"/>'],
+    'acc-3': ['top', crownOf([['rose', 'pink'], ['rose', 'red'], ['rose', 'white'], ['rose', 'red'], ['rose', 'pink']])],
+    'acc-4': ['side', '<g transform="scale(.32)">' + HEAD.sakura(FC.pink) + '</g><g transform="translate(5 4) scale(.2)">' + HEAD.sakura(FC.white) + '</g>'],
+    'acc-5': ['top', '<path d="M-6 0C-8-6-11-8-13-13M-10-6l-5-.4M-8-3l-4 2M6 0C8-6 11-8 13-13M10-6l5-.4M8-3l4 2" fill="none" stroke="#C49A68" stroke-width="2" stroke-linecap="round"/>'],
+    'acc-6': ['top', '<path d="M-10 1C-8-6-4-12 4-14C2-10 6-4 10 1Z" fill="#6A7FD0"' + PW + '/>' + star4(0, -5, 2, '#FFE08A') + star4(5, -1, 1.4, '#FFE08A') + '<circle cx="4" cy="-14" r="2" fill="#FFE08A"' + PW + '/>'],
+    'acc-7': ['side', '<path d="M-4 0C-4-4-2-5 0-5C2-5 4-4 4 0C2-1-2-1-4 0Z" fill="#F9B8D6"' + PW + '/><path d="M-2 0v3M0 0v4M2 0v3" stroke="#F9B8D6" stroke-width="1" stroke-linecap="round"/>'],
+    'acc-8': ['hand', '<path d="M0 0L-4 10" stroke="#C49A68" stroke-width="2" stroke-linecap="round"/><circle cy="-4" r="7" fill="#FFF7EC"' + PW + '/><path d="M-4-6c2 2 6 2 7-2" stroke="#EE957A" stroke-width="2" fill="none"/><circle cx="2" cy="-1" r="1.6" fill="#76C2D4"/>'],
+    'acc-9': ['top', '<ellipse cy="1" rx="14" ry="3.4" fill="#5A4C80"' + PW + '/><path d="M-8 1C-6-6-2-12 6-17C3-10 6-4 8 1Z" fill="#5A4C80"' + PW + '/><path d="M-7-2C-2 0 3 0 7-2" stroke="#FFE08A" stroke-width="1.8"/>' + star4(1, -7, 1.8, '#FFE08A')],
+    'acc-10': ['top', '<path d="M-13 3C-10-4 10-4 13 3" fill="none" stroke="#2A2228" stroke-width="2"/><path d="M-11-1L-12-10L-5-4Z" fill="#2A2228"/><path d="M11-1L12-10L5-4Z" fill="#2A2228"/><path d="M-10-3l-.6-4.4 3 2.4z" fill="#F5AFC4"/><path d="M10-3l.6-4.4-3 2.4z" fill="#F5AFC4"/>'],
+    'acc-11': ['neck', scarf('#D4845A', '#A85A34', '<path d="M-3 4l1.4-2 1.6 1.4 1.4-2 .4 2.6 2-.4-1.6 2.2 1 1.6-3-.6v2h-1v-2l-3 .6 1-1.6Z" fill="#E2435E"/>')],
+    'acc-12': ['top', '<path d="M-10 0C-8-8-1-12 6-11C9-10 11-6 12-1L9 0C8-4 6-6 3-6C1-3 2-1 3 0Z" fill="#E2435E"' + PW + '/><rect x="-11" y="-1" width="16" height="4" rx="2" fill="#fff"' + PW + '/><circle cx="11" cy="0" r="2.4" fill="#fff"' + PW + '/>']
+  };
+  A.ACC = ACC;
+  function accFor(sp, id) {
+    var a = ACC[id]; if (!a) return '';
+    var n = ANC[sp] || ANC.cat, x = 32, y = n[0];
+    if (a[0] === 'eye') y = n[1]; else if (a[0] === 'neck') y = n[2]; else if (a[0] === 'side') { x = n[3]; y = n[4]; } else if (a[0] === 'hand') { x = 51; y = 42; }
+    return '<g class="tl-acc" transform="translate(' + x + ' ' + y + ')">' + a[1] + '</g>';
+  }
+  A.pet = function (id, cls, acc) {
+    var a = String(id || '').split('-'), sp = PET[a[0]] ? a[0] : 'cat', P = PAL[sp], k = P[a[1]] ? a[1] : Object.keys(P)[0];
+    return '<svg viewBox="0 0 64 56" class="tl-petsvg sp-' + sp + ' ' + (cls || '') + '" aria-hidden="true">' + PET[sp](P[k], k) + (acc ? accFor(sp, acc) : '') + '</svg>';
+  };
+  A.acc = function (id, cls) { var a = ACC[id]; return '<svg viewBox="-16 -18 32 32" class="tl-accsvg ' + (cls || '') + '" aria-hidden="true">' + (a ? a[1] : '') + '</svg>'; };
+
+  // ---- 限定家具：星辰書架（六月）、楓葉茶具（十一月） ----
+  DEC.starshelf = '<path d="M5 6H35V36H5Z" fill="#3B3C80"' + SW + '/><path d="M5 16H35M5 26H35" stroke="' + INK + '" stroke-width="1.4"/>' + book(8, 8, 4, 8, '#B6A9FF') + book(13, 9, 3, 7, '#FFE08A') + book(17, 8, 4, 8, '#88D7EC') +
+    '<circle cx="28" cy="12" r="3.4" fill="#FFF0B8"/><path d="M29.6 9.2a3.4 3.4 0 1 0 1.6 4.6 2.6 2.6 0 1 1-1.6-4.6z" fill="#E9CF7A"/>' + book(8, 18, 3, 8, '#F7B6C8') + book(12, 19, 4, 7, '#B6A9FF', -8) +
+    '<circle cx="27" cy="22" r="3.4" fill="#C9D2F6" stroke="' + INK + '" stroke-width="1"/><path d="M24 22h6" stroke="' + INK + '" stroke-width=".6"/>' + book(8, 28, 6, 7, '#88D7EC') + book(15, 28, 4, 7, '#FFE08A') + star4(29, 31, 3, '#FFE9A8', 'al tw') + star4(36, 4, 2.4, '#FFE9A8', 'al tw');
+  DEC.mapletea = '<path class="al steam" d="M13 14c-2-3 2-5 0-8" fill="none" stroke="#C9B8B0" stroke-width="1.4" stroke-linecap="round"/><path d="M4 18H22V28Q22 34 16 34H10Q4 34 4 28Z" fill="#FFF7EC"' + SW + '/><path d="M22 21h2.6a3.6 3.6 0 0 1 0 7.2H22" fill="none"' + SW + '/><path d="M2 35H24" stroke="' + INK + '" stroke-width="1.6" stroke-linecap="round"/>' +
+    '<path d="M13 24l1.4-2.6 1.4 2 1.6-1-.4 2.6 2 .4-2 1.4.8 1.6-2.4-.4-.6 2-1.4-1.6-1.6 1.6-.4-2-2.4.4 1-1.6-2-1.4 2-.4-.4-2.6 1.6 1z" fill="#D4845A"/>' +
+    '<path d="M28 26c-2-6 4-10 8-6-1 4-4 6-8 6z" fill="#E2735A"' + SW + '/><path d="M30 34l2-8" stroke="#A85A34" stroke-width="1.2"/><path d="M26 34c0-3 2-4 4-4" fill="none" stroke="#E8A04C" stroke-width="1.6"/>';
+
+  // ---- 場景：新增 14 個（和風茶室、雪夜木屋、玻璃別墅、便利商店、香水工坊、櫻花庭院、自訂房間與 7 個月份限定） ----
+  function lantern(x, y, c) { return '<g class="al tw" style="animation-duration:3.4s"><ellipse cx="' + x + '" cy="' + (y + 8) + '" rx="7" ry="9" fill="' + c + '" stroke="#8A3040" stroke-width="1"/><path d="M' + (x - 7) + ' ' + (y + 8) + 'h14M' + (x - 6) + ' ' + (y + 4) + 'h12M' + (x - 6) + ' ' + (y + 12) + 'h12" stroke="#8A3040" stroke-width=".6"/><rect x="' + (x - 3) + '" y="' + (y - 2) + '" width="6" height="2.4" fill="#3B302A"/><rect x="' + (x - 3) + '" y="' + (y + 16.6) + '" width="6" height="2.4" fill="#3B302A"/></g>'; }
+  function bottle(x, y, kind, c) {
+    if (kind === 0) return '<path d="M' + x + ' ' + y + 'h12v-10q0-4-4-5v-3h-4v3q-4 1-4 5z" fill="' + c + '" stroke="#3B302A" stroke-width="1"/><circle cx="' + (x + 6) + '" cy="' + (y - 20) + '" r="2.4" fill="#D8B07A"/>';
+    if (kind === 1) return '<circle cx="' + (x + 6) + '" cy="' + (y - 6) + '" r="6.6" fill="' + c + '" stroke="#3B302A" stroke-width="1"/><rect x="' + (x + 4) + '" y="' + (y - 17) + '" width="4" height="5" fill="#D8B07A" stroke="#3B302A" stroke-width=".8"/>';
+    return heartPath(x + 6, y - 6, 1.8, c, '#3B302A') + '<rect x="' + (x + 4.4) + '" y="' + (y - 16) + '" width="3.2" height="4" fill="#D8B07A"/>';
+  }
+  function flowers(list, t) { return list.map(function (f) { return '<g transform="translate(' + f[0] + ' ' + f[1] + ') scale(' + f[2] + ')">' + HEAD[t || f[4] || 'sakura'](FC[f[3]]) + '</g>'; }).join(''); }
+  function shelfLine(y, c) { return '<path d="M8 ' + y + 'H112" stroke="' + c + '" stroke-width="3" stroke-linecap="round"/>'; }
+  SC.washitsu = { wall: 'linear-gradient(180deg,#F1E6CF,#E6D5B4)', desk: 'repeating-linear-gradient(90deg,#C9CF94 0 30px,#BCC386 30px 32px)', frame: '#6E5238', day: 'linear-gradient(180deg,#DCE8D2,#F3EFE0)', night: 'linear-gradient(180deg,#26344A,#3E4A62)', fx: 'leaf',
+    deco: sv('<rect x="14" y="8" width="34" height="68" rx="2" fill="#F8F1E2" stroke="#6E5238" stroke-width="1.4"/><rect x="12" y="5" width="38" height="5" rx="2" fill="#6E5238"/><rect x="12" y="74" width="38" height="5" rx="2" fill="#6E5238"/><path d="M18 54L26 40L31 47L36 37L44 54Z" fill="#9AA6A0" opacity=".8"/><circle cx="38" cy="24" r="5" fill="#E8806A" opacity=".85"/><path d="M20 62h22M20 66h14" stroke="#6E5238" stroke-width="1" opacity=".45"/>' +
+      '<path d="M66 96Q62 84 68 78H86Q92 84 88 96Z" fill="#4E5E78" stroke="#3B302A" stroke-width="1"/><path d="M77 78C75 64 70 54 64 48M77 78C79 62 86 52 94 46M77 78V56" stroke="#6E8F64" stroke-width="1.6" fill="none"/>' +
+      flowers([[64, 47, 0.32, 'red', 'camellia'], [94, 45, 0.28, 'white'], [77, 54, 0.26, 'violet', 'bell']]) + '<path d="M58 100H110" stroke="#6E5238" stroke-width="3" stroke-linecap="round"/><path d="M98 98Q98 92 104 92Q110 92 110 98Z" fill="#7FA37A" stroke="#3B302A" stroke-width="1"/>') };
+  SC.snowcabin = { wall: 'repeating-linear-gradient(180deg,#B98A62 0 14px,#A87A54 14px 16px)', desk: 'linear-gradient(180deg,#8A6243,#6E4C33)', frame: '#F4F6FB', day: 'linear-gradient(180deg,#C9D8EA,#EEF3FA)', night: 'linear-gradient(180deg,#1E2A48,#3A4A70)', fx: 'snow',
+    deco: sv('<path d="M10 110V42H80V110" fill="#C9C2BA" stroke="#5E4434" stroke-width="1.4"/><path d="M6 42H84V34H6Z" fill="#8A6243" stroke="#5E4434" stroke-width="1.2"/><path d="M24 110V68Q24 58 36 58H54Q66 58 66 68V110Z" fill="#3A2A22"/>' +
+      '<path d="M10 54h14M66 54h14M10 66h14M66 66h14M10 78h14M66 78h14M10 90h14M66 90h14M17 42v12M73 42v12M17 66v12M73 66v12M17 90v12M73 90v12" stroke="#A89F96" stroke-width="1"/>' +
+      '<g class="al flick"><path d="M34 106C28 98 34 90 38 82C40 90 46 92 44 82C52 90 56 100 50 106Z" fill="#FFB050"/><path d="M38 106C36 100 40 96 42 92C44 96 47 100 45 106Z" fill="#FFE08A"/></g><path d="M28 106H62" stroke="#6E4C33" stroke-width="4" stroke-linecap="round"/>' +
+      '<rect x="15" y="24" width="5" height="10" fill="#FFF7EC"/><path class="al flick" d="M17.5 24c-1.5-2 0-4 0-5 1 1 2 3 0 5z" fill="#FFC85E"/><rect x="66" y="22" width="5" height="12" fill="#FFF7EC"/><path class="al flick" d="M68.5 22c-1.5-2 0-4 0-5 1 1 2 3 0 5z" fill="#FFC85E"/><path d="M30 34c4-6 10-6 14-2 4-4 10-4 14 2" fill="#6E8F64"/>' +
+      '<path d="M94 6v10" stroke="#5E4434" stroke-width="1"/><path d="M89 16h10v18l6 4c3 2 1 7-3 6l-13-4Z" fill="#E2435E" stroke="#5E4434" stroke-width="1"/><path d="M89 16h10v5H89z" fill="#fff"/>' + flake(106, 60, 5, '#FFFFFF') + flake(98, 84, 4, '#FFFFFF')) };
+  SC.seaglass = { wall: 'linear-gradient(180deg,#EAF4F6,#D6E8EC)', desk: 'linear-gradient(180deg,#F3EDE2,#E2D6C2)', frame: '#FFFFFF', day: 'linear-gradient(180deg,#BFE6F6 0 52%,#7FC4DE 52%,#5FAED6)', night: 'linear-gradient(180deg,#1C2A52 0 52%,#2A4A78 52%,#1E3A62)', fx: 'none',
+    deco: sv(shelfLine(40, '#C9B79A') + shelfLine(80, '#C9B79A') + '<path d="M20 38H52L46 30H26Z" fill="#7FA3D6" stroke="#3B4A6A" stroke-width="1"/><path d="M36 30V6" stroke="#5E4434" stroke-width="1.4"/><path d="M37 8L50 26H37Z" fill="#FFFFFF" stroke="#7FA3D6" stroke-width="1"/><path d="M35 10L24 26H35Z" fill="#F7B6C8" stroke="#E58BA6" stroke-width="1"/>' +
+      '<path d="M70 38V22Q70 18 74 16V10H80V16Q84 18 84 22V38Z" fill="#CDEBF6" fill-opacity=".7" stroke="#7FA3B8" stroke-width="1"/><path d="M70 38V30Q77 27 84 30V38Z" fill="#F3DDB4"/><rect x="74" y="7" width="6" height="4" fill="#C49A73"/>' +
+      '<path d="M98 38l2-6 2 6 6 0-5 3 2 6-5-4-5 4 2-6-5-3z" fill="#FFAE9A" stroke="#EB7D69" stroke-width=".8"/>' +
+      '<path d="M16 78Q22 66 28 78Z" fill="#FFE6D6" stroke="#E0B8A0" stroke-width="1"/><path d="M19 77l3-9M22 77v-9M25 77l-3-9" stroke="#E0B8A0" stroke-width=".8"/><path d="M40 78c0-6 10-6 10 0z" fill="#F9C4D2" stroke="#E58BA6" stroke-width="1"/><circle cx="62" cy="73" r="5" fill="#FFF7EC" stroke="#C9B79A" stroke-width="1"/><path d="M62 73a2.5 2.5 0 1 1 2 2" fill="none" stroke="#C9B79A" stroke-width=".8"/>' +
+      '<path d="M96 48v8" stroke="#8C7A5A" stroke-width="1"/><circle cx="96" cy="64" r="9" fill="#9FD6E8" fill-opacity=".7" stroke="#5FAED6" stroke-width="1.2"/><path d="M87 64h18M96 55v18" stroke="#C49A73" stroke-width=".8"/>') };
+  SC.konbini = { wall: 'linear-gradient(180deg,#F4F7FA,#E2E8EE)', desk: 'linear-gradient(180deg,#DCE3EA,#C2CCD6)', frame: '#9AA8B8', day: 'linear-gradient(180deg,#B9C9D6,#D9E2E6)', night: 'linear-gradient(180deg,#141A30,#2A2E50)', fx: 'rain',
+    deco: sv('<rect x="6" y="8" width="56" height="96" rx="3" fill="#E6F6FA" stroke="#7F98AE" stroke-width="1.4"/><rect x="9" y="11" width="50" height="90" fill="#D6F0F8" opacity=".6"/><path d="M6 38H62M6 70H62" stroke="#7F98AE" stroke-width="1.4"/>' +
+      [[12, '#7FC4A0'], [20, '#F2838B'], [28, '#FFE08A'], [36, '#7FA3D6'], [44, '#F7B6C8'], [52, '#BDEBD6']].map(function (b) { return '<rect x="' + b[0] + '" y="18" width="6" height="18" rx="2" fill="' + b[1] + '"/><rect x="' + (b[0] + 1.5) + '" y="14" width="3" height="5" fill="#fff"/>'; }).join('') +
+      [12, 20, 28, 36, 44, 52].map(function (x, i) { return '<rect x="' + x + '" y="54" width="6" height="14" rx="1.4" fill="' + ['#E8806A', '#76C2D4', '#94BE86', '#F2D48A', '#A487CE', '#F7B6C8'][i] + '"/>'; }).join('') +
+      [12, 26, 40].map(function (x, i) { return '<path d="M' + x + ' 100V84l6-4 6 4v16Z" fill="#FFFFFF" stroke="#7F98AE" stroke-width=".8"/><rect x="' + (x + 2) + '" y="90" width="8" height="5" fill="' + ['#7FA3D6', '#F2838B', '#94BE86'][i] + '"/>'; }).join('') +
+      '<path d="M70 42H114M70 72H114M70 102H114" stroke="#9AA8B8" stroke-width="2"/><rect x="72" y="4" width="40" height="12" rx="3" fill="#2A2E50"/><text x="92" y="13" text-anchor="middle" font-size="8" fill="#7FF6C8" font-family="Jost,sans-serif" letter-spacing="1">24H</text>' +
+      '<rect x="74" y="24" width="12" height="18" rx="3" fill="#FFB050"/><rect x="88" y="26" width="12" height="16" rx="3" fill="#76C2D4"/><rect x="101" y="28" width="11" height="14" rx="3" fill="#F7B6C8"/>' +
+      [74, 88, 102].map(function (x) { return '<path d="M' + x + ' 72L' + (x + 5.5) + ' 61L' + (x + 11) + ' 72Z" fill="#fff" stroke="#9AA8B8" stroke-width=".8"/><rect x="' + (x + 2.5) + '" y="67" width="6" height="5" fill="#3B4A3A"/>'; }).join('') +
+      [74, 88, 102].map(function (x, i) { return '<path d="M' + x + ' 88h10l-1 14h-8z" fill="' + ['#F2838B', '#FFE08A', '#7FC4A0'][i] + '" stroke="#9AA8B8" stroke-width=".8"/><path d="M' + x + ' 91h10" stroke="#fff" stroke-width="1.4"/>'; }).join('')) };
+  SC.perfumery = { wall: 'linear-gradient(180deg,#3E2E4A,#2C2036)', desk: 'linear-gradient(180deg,#6E4C5E,#523848)', frame: '#D8B07A', day: 'linear-gradient(180deg,#C9A8E0,#F2D6E8)', night: 'linear-gradient(180deg,#1E1430,#3E2650)', fx: 'star',
+    deco: sv(shelfLine(44, '#D8B07A') + shelfLine(84, '#D8B07A') + '<path d="M14 2v10M30 2v14M104 2v12" stroke="#8C7A5A" stroke-width="1"/><path d="M10 12C12 20 18 20 18 12Z" fill="#9BC38A"/><path d="M26 16C28 24 34 24 34 16Z" fill="#B79BE0"/><path d="M100 14C102 22 108 22 108 14Z" fill="#F7B6C8"/>' +
+      bottle(40, 42, 0, '#F7B6C8') + bottle(56, 42, 1, '#B79BE0') + bottle(72, 42, 2, '#9FD6E8') + bottle(86, 42, 0, '#FFE08A') +
+      bottle(12, 82, 1, '#9FDCC0') + bottle(28, 82, 2, '#E86A8E') + bottle(44, 82, 0, '#C9B6F0') + '<path d="M70 82Q70 70 82 70H96Q108 70 108 82Z" fill="#2A2228"/><ellipse cx="89" cy="71" rx="13" ry="3" fill="#9FDCC0"/><circle class="al tw" cx="85" cy="66" r="2.2" fill="#C9F2E2"/><circle class="al tw" cx="93" cy="62" r="1.6" fill="#C9F2E2"/>' +
+      star4(62, 10, 3, '#FFE9A8', 'al tw') + star4(84, 20, 2.4, '#FFE9A8', 'al tw')) };
+  SC.sakuragarden = { wall: 'linear-gradient(180deg,#FFF1F4,#FBE0E8)', desk: 'linear-gradient(180deg,#C9A27A,#A9805A)', frame: '#B48A6A', day: 'linear-gradient(180deg,#CDEAF8,#FDE8EF)', night: 'linear-gradient(180deg,#2A2A52,#5A4A7A)', fx: 'petal',
+    deco: sv('<path d="M120 8C100 14 86 22 70 40M92 18C90 28 92 36 98 44M78 32C70 34 62 32 56 26" stroke="#6E4C3E" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+      flowers([[70, 40, 0.36, 'pink'], [56, 26, 0.32, 'white'], [98, 44, 0.34, 'pink'], [84, 24, 0.3, 'peach'], [106, 14, 0.3, 'pink'], [64, 34, 0.24, 'white'], [92, 34, 0.26, 'pink'], [114, 8, 0.24, 'white']]) +
+      '<path d="M30 4V22" stroke="#8C7A5A" stroke-width="1"/><path d="M22 34C22 24 26 20 30 20C34 20 38 24 38 34Z" fill="#CDEBF6" fill-opacity=".85" stroke="#7FA3B8" stroke-width="1.2"/><path d="M24 30q6 3 12 0" stroke="#F2838B" stroke-width="1.6" fill="none"/><path d="M30 34v6" stroke="#8C7A5A" stroke-width=".8"/><g class="al sway2"><rect x="27" y="40" width="6" height="16" fill="#FFF7EC" stroke="#E39AAC" stroke-width=".8"/></g>' +
+      '<path d="M10 92H70" stroke="#B48A6A" stroke-width="3" stroke-linecap="round"/><path d="M22 90l18-16" stroke="#C49A68" stroke-width="1.2"/><circle cx="26" cy="86" r="4" fill="#BDEBD6"/><circle cx="31" cy="82" r="4" fill="#FFF7EC"/><circle cx="36" cy="78" r="4" fill="#F7B6C8"/><ellipse cx="54" cy="89" rx="10" ry="2.6" fill="#FFF7EC" stroke="#B48A6A" stroke-width="1"/><path d="M50 88q4-6 8 0" fill="#7FA37A"/>') };
+  SC.custom = { wall: 'linear-gradient(180deg,#EADFCB,#DCCBB0)', desk: 'linear-gradient(180deg,#A47A55,#8A6243)', frame: '#7A5A40', day: 'linear-gradient(180deg,#B9C9D6,#D9E2E6)', night: 'linear-gradient(180deg,#2A3550,#41506E)', fx: 'rain',
+    deco: sv('<rect x="22" y="10" width="76" height="60" rx="4" fill="#D9A576" stroke="#5E4434" stroke-width="1.4"/><rect x="28" y="16" width="64" height="48" fill="#FFF7EC"/><path d="M28 56L46 38L58 50L68 42L92 60V64H28Z" fill="#BFD8C2"/><circle cx="76" cy="28" r="6" fill="#FFE08A"/><path d="M40 92H80" stroke="#5E4434" stroke-width="3" stroke-linecap="round"/><path d="M50 90L52 80H68L70 90Z" fill="#E7A27E"/><path d="M60 80C56 72 52 70 48 70M60 80C64 72 68 70 72 70M60 80V68" stroke="#7FA86F" stroke-width="1.6" fill="none"/>') };
+  SC.choco = { wall: 'linear-gradient(180deg,#F6E6DA,#EBD2BF)', desk: 'linear-gradient(180deg,#7A4E36,#5E3A28)', frame: '#8A5A44', day: 'linear-gradient(180deg,#F9DCC8,#FBEFE6)', night: 'linear-gradient(180deg,#3A2A36,#5E4250)', fx: 'none',
+    deco: sv(shelfLine(52, '#8A5A44') + shelfLine(94, '#8A5A44') + '<path d="M30 10V50M18 50H42" stroke="#D9B45E" stroke-width="1.6"/><ellipse cx="30" cy="22" rx="10" ry="2.4" fill="#FFF7EC" stroke="#D9B45E"/><ellipse cx="30" cy="36" rx="14" ry="3" fill="#FFF7EC" stroke="#D9B45E"/>' +
+      '<circle cx="26" cy="18" r="3" fill="#F7B6C8"/><circle cx="33" cy="18" r="3" fill="#8A5A44"/><circle cx="22" cy="32" r="3.4" fill="#BDEBD6"/><circle cx="30" cy="31" r="3.4" fill="#F7B6C8"/><circle cx="38" cy="32" r="3.4" fill="#8A5A44"/>' +
+      '<g transform="translate(58 20)"><ellipse cx="10" cy="24" rx="9" ry="8" fill="#7A4E36"/><circle cx="10" cy="13" r="6" fill="#7A4E36"/><ellipse cx="7" cy="4" rx="2" ry="6" fill="#7A4E36"/><ellipse cx="13" cy="4" rx="2" ry="6" fill="#7A4E36"/><circle cx="8" cy="12" r=".9" fill="#FFF7EC"/><circle cx="12" cy="12" r=".9" fill="#FFF7EC"/><path d="M4 20h12" stroke="#F5AFC4" stroke-width="2"/></g>' +
+      heartPath(97, 40, 2.4, '#E2435E', '#8A3040') + '<path d="M90 30l14 0" stroke="#FFE08A" stroke-width="1.4"/>' +
+      '<path d="M18 80H34V86Q34 92 26 92Q18 92 18 86Z" fill="#FFF7EC" stroke="#8A5A44" stroke-width="1.2"/><path d="M34 82h3a3 3 0 0 1 0 6h-3" fill="none" stroke="#8A5A44"/>' +
+      '<path d="M46 80H62V86Q62 92 54 92Q46 92 46 86Z" fill="#FFF7EC" stroke="#8A5A44" stroke-width="1.2"/><path d="M62 82h3a3 3 0 0 1 0 6h-3" fill="none" stroke="#8A5A44"/>' +
+      '<path d="M78 92C76 82 82 76 92 76C102 76 108 82 106 92Z" fill="#F5AFC4" stroke="#8A5A44" stroke-width="1.2"/><path d="M106 84l8-6" stroke="#8A5A44" stroke-width="2.4" stroke-linecap="round"/><path d="M84 76Q92 70 100 76Z" fill="#FFF7EC" stroke="#8A5A44"/>') };
+  SC.rosehouse = { wall: 'linear-gradient(180deg,#E8F2E2,#D2E4C8)', desk: 'linear-gradient(180deg,#B8A48A,#9C8870)', frame: '#F2F2EC', day: 'linear-gradient(180deg,#D8EEF2,#F2F8EE)', night: 'linear-gradient(180deg,#22304A,#3A4A62)', fx: 'rain',
+    deco: sv('<path d="M10 110V40Q10 6 60 6Q110 6 110 40V110" fill="#E6F4F8" fill-opacity=".5" stroke="#F2F2EC" stroke-width="3"/><path d="M60 6V110M10 52H110M35 10V110M85 10V110" stroke="#F2F2EC" stroke-width="2"/>' +
+      '<path d="M14 110C20 92 12 78 22 62C30 50 26 36 40 28M106 110C98 94 108 80 96 64C88 52 94 40 80 32" fill="none" stroke="#6E8F64" stroke-width="2" stroke-linecap="round"/>' +
+      '<g fill="#A9D08F" stroke="#6E8F64" stroke-width=".8"><ellipse cx="18" cy="88" rx="4" ry="2.4" transform="rotate(-30 18 88)"/><ellipse cx="26" cy="58" rx="4" ry="2.4" transform="rotate(30 26 58)"/><ellipse cx="102" cy="88" rx="4" ry="2.4" transform="rotate(30 102 88)"/><ellipse cx="92" cy="56" rx="4" ry="2.4" transform="rotate(-30 92 56)"/></g>' +
+      flowers([[22, 74, 0.42, 'pink'], [32, 44, 0.38, 'red'], [40, 28, 0.32, 'white'], [100, 76, 0.42, 'red'], [90, 46, 0.38, 'pink'], [80, 32, 0.32, 'white'], [16, 100, 0.36, 'white'], [104, 102, 0.36, 'pink']], 'rose') +
+      '<path d="M52 18v10" stroke="#8C7A5A" stroke-width="1"/><path d="M44 28h16l-2 10h-12z" fill="#E7A27E" stroke="#8C7A5A" stroke-width="1"/><path d="M52 28c-4-6-2-10 2-10" fill="none" stroke="#6E8F64" stroke-width="1.4"/>') };
+  SC.forestg = { wall: 'linear-gradient(180deg,#E6F0DA,#D2E2C0)', desk: 'linear-gradient(180deg,#9C8060,#7E6448)', frame: '#7A6044', day: 'linear-gradient(180deg,#CDE8C4,#F0F6DE)', night: 'linear-gradient(180deg,#1C3028,#344A3C)', fx: 'leaf',
+    deco: sv(shelfLine(56, '#7A6044') + shelfLine(98, '#7A6044') + '<path d="M16 54V30Q16 22 26 22H34Q44 22 44 30V54Z" fill="#E6F4F8" fill-opacity=".6" stroke="#7A9A8A" stroke-width="1.2"/><path d="M16 54V44Q30 38 44 44V54Z" fill="#8FBF7A"/><path d="M24 44c0-4 4-6 6-4M34 44c0-6-4-8-6-4" stroke="#6E8F64" fill="none"/><path d="M26 40a3 3 0 0 1 6 0z" fill="#F2838B"/><path d="M22 22h16v-3H22z" fill="#C49A68"/>' +
+      '<g transform="translate(60 26)"><path d="M6 28V20M18 28V20" stroke="#C49A68" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="12" cy="18" rx="10" ry="5" fill="#C49A68"/><path d="M20 16C22 10 24 8 26 8" stroke="#C49A68" stroke-width="3" stroke-linecap="round"/><circle cx="27" cy="7" r="3.6" fill="#C49A68"/><path d="M26 4l-1-5M26-1l-2-1M28 4l2-5M30-1l2-1" stroke="#8C6A48" stroke-width="1" stroke-linecap="round"/><g fill="#FFF7EC"><circle cx="9" cy="16" r="1"/><circle cx="14" cy="15" r="1"/><circle cx="12" cy="19" r="1"/></g></g>' +
+      '<path d="M18 96v-6M28 96v-8" stroke="#FFF7EC" stroke-width="3"/><path d="M12 90a6 5 0 0 1 12 0z" fill="#F2838B"/><path d="M21 88a7 6 0 0 1 14 0z" fill="#E8806A"/><g fill="#fff"><circle cx="16" cy="87" r="1"/><circle cx="20" cy="86" r=".8"/><circle cx="27" cy="84" r="1"/><circle cx="31" cy="86" r=".8"/></g>' +
+      '<path d="M80 96L82 84H98L100 96Z" fill="#E7A27E"/><path d="M90 84C86 74 80 70 74 70M90 84C94 74 100 70 106 70M90 84V66" stroke="#6E8F64" stroke-width="1.6" fill="none"/><g fill="#A9D08F"><circle cx="78" cy="72" r="2"/><circle cx="84" cy="76" r="2"/><circle cx="102" cy="72" r="2"/><circle cx="96" cy="76" r="2"/><circle cx="90" cy="70" r="2"/></g>' +
+      flowers([[52, 92, 0.24, 'white', 'daisy'], [60, 94, 0.2, 'yellow', 'daisy']])) };
+  SC.matsuri = { wall: 'linear-gradient(180deg,#2A2448,#1E1A36)', desk: 'linear-gradient(180deg,#8A5A44,#6E4433)', frame: '#E8806A', day: 'linear-gradient(180deg,#F6B48A,#FBD9B0)', night: 'linear-gradient(180deg,#141030,#3A2458)', fx: 'star',
+    deco: sv('<path d="M2 10Q60 32 118 8" fill="none" stroke="#C9B8B0" stroke-width="1"/>' + lantern(14, 14, '#F2838B') + lantern(38, 21, '#FFF7EC') + lantern(62, 23, '#F2838B') + lantern(86, 19, '#FFF7EC') + lantern(108, 12, '#F2838B') +
+      '<g transform="rotate(-15 30 72)"><path d="M30 84V98" stroke="#C49A68" stroke-width="2.4" stroke-linecap="round"/><circle cx="30" cy="72" r="14" fill="#FFF7EC" stroke="#3B302A" stroke-width="1"/><path d="M20 74c4-4 10-4 14 2" stroke="#76C2D4" stroke-width="3" fill="none"/><circle cx="34" cy="66" r="3" fill="#F2838B"/></g>' +
+      '<path d="M76 58l4-6h8l4 6" fill="none" stroke="#F2838B" stroke-width="1.4"/><path d="M74 60Q70 82 84 86Q98 82 94 60Z" fill="#CDEBF6" fill-opacity=".75" stroke="#7FA3B8" stroke-width="1"/><path d="M74 68Q84 64 94 68" stroke="#9FD6E8" fill="none"/><g class="al tw" style="animation-duration:4s"><path d="M80 74c3-3 7-3 8 0-1 3-5 3-8 0zM80 74l-4-2v4z" fill="#F2606E"/></g>' +
+      '<g class="al tw"><path d="M104 54v-6M104 66v6M98 60h-6M110 60h6M100 56l-3-3M108 56l3-3M100 64l-3 3M108 64l3 3" stroke="#FFE08A" stroke-width="1.4" stroke-linecap="round"/></g>') };
+  SC.magic = { wall: 'linear-gradient(180deg,#2E2650,#211C3E)', desk: 'linear-gradient(180deg,#5A4470,#44345A)', frame: '#C9A86A', day: 'linear-gradient(180deg,#8A7AD0,#C9B6F0)', night: 'linear-gradient(180deg,#120E2A,#2E2458)', fx: 'star',
+    deco: sv('<g transform="translate(60 48)"><g class="al swirl"><circle r="34" fill="none" stroke="#C9A86A" stroke-width="1.2" stroke-dasharray="3 3"/><circle r="26" fill="none" stroke="#C9A86A" stroke-width=".8"/><path d="M0-26L22.5 13L-22.5 13Z M0 26L-22.5-13L22.5-13Z" fill="none" stroke="#C9A86A" stroke-width=".8"/></g></g>' +
+      '<g class="al tw" style="animation-duration:5s"><g transform="rotate(-14 30 30)"><rect x="18" y="22" width="26" height="18" rx="2" fill="#B6A9FF" stroke="#3B3C80" stroke-width="1"/><path d="M31 22v18" stroke="#3B3C80" stroke-width="1.2"/></g></g>' +
+      '<g transform="rotate(12 88 26)"><rect x="76" y="18" width="24" height="16" rx="2" fill="#F7B6C8" stroke="#3B3C80" stroke-width="1"/><path d="M88 18v16" stroke="#3B3C80" stroke-width="1.2"/></g>' +
+      '<g transform="rotate(-6 92 66)"><rect x="80" y="58" width="22" height="15" rx="2" fill="#88D7EC" stroke="#3B3C80" stroke-width="1"/><path d="M91 58v15" stroke="#3B3C80" stroke-width="1.2"/></g>' +
+      shelfLine(100, '#C9A86A') + '<circle cx="28" cy="90" r="9" fill="#C9D2F6" fill-opacity=".8" stroke="#3B3C80" stroke-width="1"/><path d="M20 99h16l-2-3h-12z" fill="#C9A86A"/><path d="M24 86a5 5 0 0 1 4-3" stroke="#fff" stroke-width="1.6" fill="none"/>' +
+      bottle(50, 98, 1, '#9FDCC0') + bottle(66, 98, 0, '#E86A8E') + '<path d="M86 98l18-14" stroke="#8A5A44" stroke-width="2.4" stroke-linecap="round"/>' + star4(105, 83, 3.4, '#FFE08A', 'al tw')) };
+  SC.gothroom = { wall: 'linear-gradient(180deg,#2A1A2E,#1C1020)', desk: 'linear-gradient(180deg,#3A2232,#2A1724)', frame: '#B4566E', day: 'linear-gradient(180deg,#9A7AA8,#D8B8CC)', night: 'linear-gradient(180deg,#140A1E,#2E1838)', fx: 'rain',
+    deco: sv('<path d="M30 100V42Q30 10 60 6Q90 10 90 42V100Z" fill="#3A2A44" stroke="#C9A86A" stroke-width="2"/><path d="M36 96V44Q36 16 60 12Q84 16 84 44V96Z" fill="#B8A0C8" opacity=".32"/><path d="M42 40Q44 28 52 24" stroke="#fff" stroke-width="2" fill="none" opacity=".4"/>' +
+      '<path d="M30 100Q35 106 40 100Q45 106 50 100Q55 106 60 100Q65 106 70 100Q75 106 80 100Q85 106 90 100" fill="none" stroke="#F7D6E0" stroke-width="1.4"/>' +
+      '<path d="M14 100V64M8 100h12M14 64c-6 0-8-6-8-10M14 64c6 0 8-6 8-10M14 64V50" stroke="#C9A86A" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="4" y="46" width="4" height="8" fill="#FFF4E8"/><rect x="12" y="42" width="4" height="8" fill="#FFF4E8"/><rect x="20" y="46" width="4" height="8" fill="#FFF4E8"/>' +
+      '<g fill="#FFD27A"><path class="al flick" d="M6 46c-1.4-2 0-4 0-5 1 1 2 3 0 5z"/><path class="al flick" d="M14 42c-1.4-2 0-4 0-5 1 1 2 3 0 5z"/><path class="al flick" d="M22 46c-1.4-2 0-4 0-5 1 1 2 3 0 5z"/></g>' +
+      '<g transform="translate(92 58)"><path d="M6 42C2 32 4 22 10 18L8 8L14 14L18 14L24 8L22 18C28 22 30 32 26 42Z" fill="#1A1218"/><g class="al tw" style="animation-duration:5.2s"><circle cx="13" cy="22" r="1.5" fill="#FFE08A"/><circle cx="19" cy="22" r="1.5" fill="#FFE08A"/></g><path d="M26 40C34 40 34 30 30 26" stroke="#1A1218" stroke-width="3" fill="none" stroke-linecap="round"/></g>' +
+      flowers([[48, 100, 0.4, 'wine'], [70, 101, 0.34, 'red']], 'rose')) };
+  SC.xmas = { wall: 'linear-gradient(180deg,#F2F6F8,#E2EAEE)', desk: 'linear-gradient(180deg,#B48A6A,#96704E)', frame: '#E2435E', day: 'linear-gradient(180deg,#D6E4EE,#F4F8FA)', night: 'linear-gradient(180deg,#1A2240,#34406A)', fx: 'snow',
+    deco: sv(shelfLine(104, '#B48A6A') + '<path d="M60 10L42 40H51L36 64H47L30 94H90L73 64H84L69 40H78Z" fill="#5E9A6A" stroke="#3E6A4A" stroke-width="1.2"/><rect x="55" y="94" width="10" height="9" fill="#8A5A44"/>' +
+      '<path transform="translate(60 10)" d="M0-7l2 4.4 4.8.6-3.5 3.3.9 4.7L0 3.6-4.2 5.9l.9-4.7-3.5-3.3 4.8-.6z" fill="#FFE08A" stroke="#C99A3E" stroke-width=".8"/>' +
+      [[54, 32, '#E2435E'], [66, 46, '#FFE08A'], [50, 56, '#76C2D4'], [70, 64, '#E2435E'], [44, 82, '#FFE08A'], [60, 76, '#F7B6C8'], [76, 86, '#76C2D4']].map(function (o) { return '<circle cx="' + o[0] + '" cy="' + o[1] + '" r="3" fill="' + o[2] + '" stroke="#3E6A4A" stroke-width=".6"/>'; }).join('') +
+      '<path d="M46 50Q60 58 74 48M40 74Q60 84 80 72" fill="none" stroke="#FFF3B8" stroke-width="1" stroke-dasharray="1 3" class="al tw"/>' +
+      '<rect x="10" y="84" width="16" height="20" fill="#E2435E"/><path d="M18 84v20M10 94h16" stroke="#FFE08A" stroke-width="2"/><rect x="94" y="88" width="18" height="16" fill="#7FC4A0"/><path d="M103 88v16M94 96h18" stroke="#E2435E" stroke-width="2"/>' + flake(16, 30, 4, '#BFD8EC') + flake(104, 40, 5, '#BFD8EC')) };
+  // fx 新增 snow（雪）、petal（櫻花瓣）；opt：{win 窗外天氣, lamp 檯燈開關, curtain 窗簾 0～1, room 自訂房間顏色, img 自訂相框圖片網址}
+  A.scene = function (id, night, deco, opt) {
+    opt = opt || {};
+    var c = SC[id] || SC.rain, room = opt.room, fx = '', dh = '';
+    if (id === 'custom' && room) c = Object.assign({}, c, { wall: room.wall || c.wall, desk: room.desk || c.desk, frame: room.frame || c.frame });
+    var kind = opt.win || (id === 'custom' && room && room.win) || c.fx;
+    if (kind === 'clear' || kind === 'none') kind = '';
+    var i;
+    if (kind === 'bubble') for (i = 0; i < 7; i++) fx += '<i style="left:' + (8 + i * 13) + '%;animation-delay:' + (-i * 1.1).toFixed(1) + 's;width:' + (5 + (i % 3) * 3) + 'px;height:' + (5 + (i % 3) * 3) + 'px"></i>';
+    if (kind === 'star') for (i = 0; i < 9; i++) fx += '<i style="left:' + (6 + i * 10.5) + '%;top:' + (8 + (i * 37) % 60) + '%;animation-delay:' + (-i * 0.4).toFixed(1) + 's"></i>';
+    if (kind === 'leaf') for (i = 0; i < 5; i++) fx += '<i style="left:' + (20 + i * 18) + '%;animation-delay:' + (-i * 1.8).toFixed(1) + 's"></i>';
+    if (kind === 'snow') for (i = 0; i < 14; i++) fx += '<i style="left:' + (3 + i * 7) + '%;animation-delay:' + (-i * 0.9).toFixed(1) + 's;animation-duration:' + (6 + (i % 4) * 1.6).toFixed(1) + 's;width:' + (3 + (i % 3)) + 'px;height:' + (3 + (i % 3)) + 'px"></i>';
+    if (kind === 'petal') for (i = 0; i < 8; i++) fx += '<i style="left:' + (6 + i * 12) + '%;animation-delay:' + (-i * 1.3).toFixed(1) + 's;animation-duration:' + (7 + (i % 3) * 1.5).toFixed(1) + 's"></i>';
+    if (deco) {
+      if (deco.wall) dh += '<span class="tl-sc-item ' + (deco.wall === 'garland' ? 'garland' : 'wall') + '">' + A.decor(deco.wall) + '</span>';
+      if (deco.d1) dh += '<span class="tl-sc-item d1">' + A.decor(deco.d1) + '</span>';
+      if (deco.d2) dh += '<span class="tl-sc-item d2">' + A.decor(deco.d2) + '</span>';
+    }
+    var art = c.deco;
+    if (id === 'custom' && opt.img) art = sv('<defs><clipPath id="cimg' + (++uid) + '"><rect x="28" y="16" width="64" height="48"/></clipPath></defs><rect x="22" y="10" width="76" height="60" rx="4" fill="#D9A576" stroke="#5E4434" stroke-width="1.4"/><image href="' + String(opt.img).replace(/"/g, '') + '" x="28" y="16" width="64" height="48" preserveAspectRatio="xMidYMid slice" clip-path="url(#cimg' + uid + ')"/><path d="M40 92H80" stroke="#5E4434" stroke-width="3" stroke-linecap="round"/><path d="M50 90L52 80H68L70 90Z" fill="#E7A27E"/><path d="M60 80C56 72 52 70 48 70M60 80C64 72 68 70 72 70M60 80V68" stroke="#7FA86F" stroke-width="1.6" fill="none"/>');
+    var lamp = opt.lamp == null ? '' : opt.lamp ? ' lamp-on' : ' lamp-off';
+    var style = '--wall:' + c.wall + ';--desk:' + c.desk + ';--frame:' + c.frame + ';--sky:' + (night ? c.night : c.day) + (opt.curtain != null ? ';--curtain:' + Math.max(0, Math.min(1, +opt.curtain || 0)) : '') + (opt.lampB != null ? ';--lampb:' + opt.lampB : '') + (opt.lampK ? ';--lampc:' + opt.lampK : '');
+    return { cls: 'fx-' + (kind || 'none') + (night ? ' night' : '') + lamp + (opt.curtain != null ? ' has-curtain' : ''), style: style,
+      html: '<div class="tl-sc-wall"></div><div class="tl-sc-sky">' + (kind === 'rain' ? '<i></i>' : '') + '</div>' + (opt.curtain != null ? '<div class="tl-sc-curtain"><i></i><i></i></div>' : '') + '<div class="tl-sc-deco">' + art + '</div><div class="tl-sc-lamp"></div><div class="tl-sc-desk"></div>' + dh + '<div class="tl-sc-fx">' + fx + '</div>' };
+  };
+
+  // ---- 監督員：黑貓監督員、白兔時間管理員 ----
+  var SUP = {
+    cat: function () {
+      return '<ellipse cx="60" cy="113" rx="34" ry="5" fill="#000" opacity=".12"/>' +
+        '<g class="al tail"><path d="M84 102C104 102 106 78 94 72" fill="none" stroke="#2A2228" stroke-width="10" stroke-linecap="round"/><path d="M84 102C104 102 106 78 94 72" fill="none" stroke="#3A3240" stroke-width="7" stroke-linecap="round"/></g>' +
+        '<path d="M34 110C30 86 40 68 60 68C80 68 90 86 86 110Z" fill="#3A3240" stroke="#2A2228" stroke-width="1.8"/><path d="M52 74Q60 86 68 74Q64 82 60 84Q56 82 52 74Z" fill="#5A5068"/>' +
+        '<path d="M32 32L30 8L48 21Z" fill="#3A3240" stroke="#2A2228" stroke-width="1.8" stroke-linejoin="round"/><path d="M88 32L90 8L72 21Z" fill="#3A3240" stroke="#2A2228" stroke-width="1.8" stroke-linejoin="round"/><path d="M35 27L34 15L43 21Z" fill="#C98CA8"/><path d="M85 27L86 15L77 21Z" fill="#C98CA8"/>' +
+        '<ellipse cx="60" cy="44" rx="30" ry="25" fill="#3A3240" stroke="#2A2228" stroke-width="1.8"/>' +
+        '<path d="M40 24Q60 10 80 24L78 30H42Z" fill="#4E5A8E" stroke="#2A2228" stroke-width="1.6"/><path d="M38 30H82Q85 34 80 34H40Q35 34 38 30Z" fill="#2A2228"/><path d="M55 18l5-4 5 4-5 4z" fill="#FFE08A" stroke="#C99A3E" stroke-width=".8"/>' +
+        '<g class="al blink"><ellipse cx="48" cy="46" rx="5" ry="6" fill="#FFE08A"/><ellipse cx="72" cy="46" rx="5" ry="6" fill="#FFE08A"/><ellipse cx="48" cy="47" rx="2" ry="4" fill="#2A2228"/><ellipse cx="72" cy="47" rx="2" ry="4" fill="#2A2228"/><circle cx="49.6" cy="44" r="1.4" fill="#fff"/><circle cx="73.6" cy="44" r="1.4" fill="#fff"/></g>' +
+        '<path d="M58 54h4l-2 2.4z" fill="#F08AA2"/><path d="M56 58q2 2 4 0q2 2 4 0" fill="none" stroke="#9A8FA8" stroke-width="1.4" stroke-linecap="round"/>' + blush(42, 78, 55, '#C98CA8') +
+        '<path d="M38 52H26M38 56l-11 3M82 52h12M82 56l11 3" stroke="#9A8FA8" stroke-width="1.1" stroke-linecap="round"/>' +
+        '<path d="M44 70Q60 78 76 70" stroke="#E86A8E" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="60" cy="77" r="4" fill="#FFE08A" stroke="#C99A3E" stroke-width="1.2"/>' +
+        '<g transform="rotate(-8 60 98)"><rect x="46" y="86" width="28" height="22" rx="3" fill="#C99A6E" stroke="#2A2228" stroke-width="1.4"/><rect x="50" y="90" width="20" height="15" fill="#FFF7EC"/><path d="M53 94h12M53 98h9M53 102h11" stroke="#9A8FA8" stroke-width="1.2"/><rect x="55" y="84" width="10" height="4" rx="1.5" fill="#9A8FA8"/></g>' +
+        '<ellipse cx="45" cy="98" rx="6" ry="5" fill="#3A3240" stroke="#2A2228" stroke-width="1.4"/><ellipse cx="75" cy="99" rx="6" ry="5" fill="#3A3240" stroke="#2A2228" stroke-width="1.4"/>';
+    },
+    rabbit: function () {
+      return '<ellipse cx="60" cy="113" rx="34" ry="5" fill="#000" opacity=".1"/>' +
+        '<g class="al earL"><ellipse cx="46" cy="22" rx="8" ry="21" transform="rotate(-10 46 22)" fill="#FFFFFF" stroke="#6B5646" stroke-width="1.6"/><ellipse cx="46" cy="24" rx="3.8" ry="14" transform="rotate(-10 46 24)" fill="#F9C4D2"/></g>' +
+        '<g class="al earR"><ellipse cx="74" cy="22" rx="8" ry="21" transform="rotate(10 74 22)" fill="#FFFFFF" stroke="#6B5646" stroke-width="1.6"/><ellipse cx="74" cy="24" rx="3.8" ry="14" transform="rotate(10 74 24)" fill="#F9C4D2"/></g>' +
+        '<path d="M34 110C30 86 40 70 60 70C80 70 90 86 86 110Z" fill="#FFFFFF" stroke="#6B5646" stroke-width="1.6"/><path d="M46 74L60 96L74 74L74 110H46Z" fill="#E2435E" stroke="#6B5646" stroke-width="1.4"/><path d="M60 96V110" stroke="#6B5646" stroke-width="1"/><circle cx="56" cy="102" r="1.4" fill="#FFE08A"/><circle cx="64" cy="102" r="1.4" fill="#FFE08A"/>' +
+        '<path d="M52 72l8 4 8-4-2 7-6-3-6 3z" fill="#5A4C80" stroke="#6B5646" stroke-width="1"/>' +
+        '<ellipse cx="60" cy="50" rx="25" ry="22" fill="#FFFFFF" stroke="#6B5646" stroke-width="1.6"/>' + dots(51, 69, 50, 2.6) + blush(45, 75, 57) +
+        '<path d="M58 56h4l-2 2.2z" fill="#F08AA2"/><path d="M56 60q2 2 4 0q2 2 4 0" fill="none" stroke="#6B5646" stroke-width="1.3" stroke-linecap="round"/>' +
+        '<circle cx="70" cy="49" r="6.4" fill="none" stroke="#D9B45E" stroke-width="1.6"/><path d="M76 50Q84 60 80 70" fill="none" stroke="#D9B45E" stroke-width="1" stroke-dasharray="2 2"/>' +
+        '<path d="M86 82Q96 86 94 96" fill="none" stroke="#D9B45E" stroke-width="1.6" stroke-dasharray="3 2"/><circle cx="92" cy="100" r="11" fill="#F2D48A" stroke="#6B5646" stroke-width="1.6"/><circle cx="92" cy="100" r="8" fill="#FFFDF6"/><path d="M92 95v5l3 2" stroke="#6B5646" stroke-width="1.4" fill="none" stroke-linecap="round"/><rect x="89" y="86" width="6" height="4" rx="1.4" fill="#D9B45E"/>' +
+        '<ellipse cx="82" cy="100" rx="6" ry="5" fill="#FFFFFF" stroke="#6B5646" stroke-width="1.4"/><ellipse cx="40" cy="98" rx="6" ry="5" fill="#FFFFFF" stroke="#6B5646" stroke-width="1.4"/>';
+    }
+  };
+  A.sup = function (kind, cls) { return '<svg viewBox="0 0 120 120" class="tl-supsvg ' + (cls || '') + '" aria-hidden="true">' + (SUP[kind] || SUP.cat)() + '</svg>'; };
+
+  // ---- 陪讀小夥伴（官方角色）：黑貓、白兔，依動作換道具和表情 ----
+  var ACT = { tidy: ['o', 'stack'], prep: ['o', 'stack'], read: ['o', 'book'], write: ['o', 'pencil'], type: ['o', 'laptop'], flip: ['o', 'flip'], think: ['o', 'think'], blink: ['o', ''], drink: ['h', 'cup'], hair: ['h', 'paw'],
+    putdown: ['o', 'closed'], wait: ['o', 'clock'], tea: ['h', 'cup'], stretch: ['h', 'stretch'], chat: ['h', 'chat'], close: ['h', 'closed'], cheer: ['h', 'spark'], lamp: ['o', 'lamp'], night: ['o', 'booklamp'], sleep: ['s', 'zz'] };
+  var PROP = {
+    stack: '<path d="M44 66h26v5H44zM46 61h22v5H46zM45 56h24v5H45z" fill="#F5AFC4" stroke="#6B5646" stroke-width="1.1"/><path d="M46 61h22v5H46z" fill="#A9CFF2"/><path d="M45 56h24v5H45z" fill="#FFE08A"/>',
+    book: '<path d="M22 60Q32 56 40 60Q48 56 58 60V70Q48 66 40 70Q32 66 22 70Z" fill="#FFF7EC" stroke="#6B5646" stroke-width="1.2"/><path d="M40 60V70" stroke="#6B5646" stroke-width="1"/><path d="M26 63h10M44 63h10M26 66h8" stroke="#C9B8B0" stroke-width=".9"/>',
+    closed: '<rect x="28" y="60" width="24" height="10" rx="2" fill="#B4566E" stroke="#6B5646" stroke-width="1.2"/><path d="M30 63h20" stroke="#F7D6E0" stroke-width="1"/>',
+    flip: '<path d="M22 60Q32 56 40 60Q48 56 58 60V70Q48 66 40 70Q32 66 22 70Z" fill="#FFF7EC" stroke="#6B5646" stroke-width="1.2"/><g class="al flipp"><path d="M40 60Q46 52 54 54V64Q46 62 40 70Z" fill="#FFFDF6" stroke="#6B5646" stroke-width="1"/></g>',
+    pencil: '<rect x="24" y="62" width="30" height="9" rx="1.6" fill="#FFF7EC" stroke="#6B5646" stroke-width="1.1"/><path d="M28 66h14" stroke="#C9B8B0" stroke-width=".9"/><g class="al scrib"><path d="M48 54L56 64" stroke="#FFC85E" stroke-width="3" stroke-linecap="round"/><path d="M56 64l1.4 2" stroke="#6B5646" stroke-width="1.6" stroke-linecap="round"/></g>',
+    laptop: '<path d="M24 54h32v14H24z" fill="#C9D2F6" stroke="#6B5646" stroke-width="1.2"/><path d="M20 70h40l-3-2H23z" fill="#E9E4EC" stroke="#6B5646" stroke-width="1.2"/><g class="al tw" style="animation-duration:1.2s"><path d="M28 58h12M28 62h18" stroke="#6A7FD0" stroke-width="1.4" stroke-linecap="round"/></g>',
+    think: '<circle cx="62" cy="14" r="9" fill="#FFF7EC" stroke="#6B5646" stroke-width="1.1"/><circle cx="54" cy="25" r="2.4" fill="#FFF7EC" stroke="#6B5646" stroke-width="1"/><g fill="#6B5646"><circle cx="58" cy="14" r="1.2"/><circle cx="62" cy="14" r="1.2"/><circle cx="66" cy="14" r="1.2"/></g>',
+    cup: '<path class="al steam" d="M56 46c-2-3 2-5 0-8M61 46c-2-3 2-5 0-8" fill="none" stroke="#C9B8B0" stroke-width="1.4" stroke-linecap="round"/><path d="M52 50h14v9q0 5-5 5h-4q-5 0-5-5z" fill="#FFF7EC" stroke="#6B5646" stroke-width="1.2"/><path d="M66 52h2a3 3 0 0 1 0 6h-2" fill="none" stroke="#6B5646" stroke-width="1.2"/>',
+    paw: '<ellipse cx="52" cy="40" rx="5" ry="4" fill="currentColor" stroke="#6B5646" stroke-width="1.2" class="al bob"/>',
+    clock: '<circle cx="64" cy="16" r="8" fill="#FFF7EC" stroke="#6B5646" stroke-width="1.2"/><path d="M64 11v5l3 2" stroke="#6B5646" stroke-width="1.2" fill="none" stroke-linecap="round"/>',
+    stretch: '<path d="M14 26l-6-10M66 26l6-10" stroke="#6B5646" stroke-width="1.4" stroke-linecap="round" opacity=".5"/>' + star4(8, 12, 3, '#FFE08A', 'al tw') + star4(72, 12, 3, '#FFE08A', 'al tw'),
+    chat: '<path d="M52 6h22v14H60l-5 4v-4h-3z" fill="#FFF7EC" stroke="#6B5646" stroke-width="1.1"/>' + heartPath(63, 13, 0.9, '#F5AFC4'),
+    spark: star4(12, 18, 4, '#FFE08A', 'al tw') + star4(68, 14, 3.4, '#FFE08A', 'al tw') + star4(70, 44, 2.6, '#F5AFC4', 'al tw') + star4(8, 46, 2.6, '#F5AFC4', 'al tw'),
+    lamp: '<circle cx="66" cy="34" r="16" fill="#FFE9A0" opacity=".35"/><path d="M60 70H72M66 70V44" stroke="#6B5646" stroke-width="1.6" stroke-linecap="round"/><path d="M58 44h16l-4-8h-8z" fill="#FFE08A" stroke="#6B5646" stroke-width="1.2"/>',
+    zz: '<g class="zz" fill="#6B5646" font-family="Jost, sans-serif" font-weight="600"><text x="58" y="18" font-size="10">z</text><text x="66" y="10" font-size="7">z</text></g>'
+  };
+  PROP.booklamp = PROP.lamp + PROP.book;
+  function buddyBody(kind, eyes) {
+    var cat = kind !== 'rabbit', fur = cat ? '#3A3240' : '#FFFFFF', ln = cat ? '#2A2228' : '#6B5646';
+    var e = eyes === 'h' ? happy(32, 48, 36, 3) : eyes === 's' ? sleepy(32, 48, 36, 3) : (cat ? '<g class="al blink"><ellipse cx="32" cy="36" rx="3.2" ry="3.8" fill="#FFE08A"/><ellipse cx="48" cy="36" rx="3.2" ry="3.8" fill="#FFE08A"/><ellipse cx="32" cy="36.6" rx="1.3" ry="2.6" fill="#2A2228"/><ellipse cx="48" cy="36.6" rx="1.3" ry="2.6" fill="#2A2228"/></g>' : dots(32, 48, 36, 2.4));
+    if (eyes === 'h' || eyes === 's') e = e.split(INK).join(cat ? '#FFE08A' : INK);
+    var ears = cat ? '<path d="M22 26L20 10L32 18Z" fill="' + fur + '" stroke="' + ln + '" stroke-width="1.5" stroke-linejoin="round"/><path d="M58 26L60 10L48 18Z" fill="' + fur + '" stroke="' + ln + '" stroke-width="1.5" stroke-linejoin="round"/><path d="M24 22L23 14L29 18Z" fill="#C98CA8"/><path d="M56 22L57 14L51 18Z" fill="#C98CA8"/>'
+      : '<g class="al earL"><ellipse cx="32" cy="12" rx="5" ry="13" transform="rotate(-10 32 12)" fill="#fff" stroke="' + ln + '" stroke-width="1.5"/><ellipse cx="32" cy="13" rx="2.4" ry="9" transform="rotate(-10 32 13)" fill="#F9C4D2"/></g><g class="al earR"><ellipse cx="48" cy="12" rx="5" ry="13" transform="rotate(10 48 12)" fill="#fff" stroke="' + ln + '" stroke-width="1.5"/><ellipse cx="48" cy="13" rx="2.4" ry="9" transform="rotate(10 48 13)" fill="#F9C4D2"/></g>';
+    return '<ellipse cx="40" cy="76" rx="24" ry="3.4" fill="#000" opacity=".1"/>' + (cat ? '<path class="al tail" d="M58 70C72 70 74 54 66 50" fill="none" stroke="' + ln + '" stroke-width="6" stroke-linecap="round"/><path class="al tail" d="M58 70C72 70 74 54 66 50" fill="none" stroke="' + fur + '" stroke-width="3.6" stroke-linecap="round"/>' : '<circle cx="60" cy="68" r="5" fill="#fff" stroke="' + ln + '" stroke-width="1.4"/>') +
+      '<path d="M20 74C18 58 26 48 40 48C54 48 62 58 60 74Z" fill="' + fur + '" stroke="' + ln + '" stroke-width="1.5"/>' + ears +
+      '<ellipse cx="40" cy="34" rx="20" ry="17" fill="' + fur + '" stroke="' + ln + '" stroke-width="1.5"/>' + e + blush(27, 53, 41, cat ? '#C98CA8' : null) +
+      '<path d="M38.6 40.4h2.8l-1.4 1.6z" fill="#F08AA2"/><path d="M37.4 43q1.3 1.4 2.6 0q1.3 1.4 2.6 0" fill="none" stroke="' + (cat ? '#9A8FA8' : INK) + '" stroke-width="1.1" stroke-linecap="round"/>' +
+      (cat ? '<path d="M30 49Q40 54 50 49" stroke="#E86A8E" stroke-width="2.6" fill="none" stroke-linecap="round"/>' : '<path d="M34 49l6 3 6-3-1.4 5-4.6-2.4-4.6 2.4z" fill="#E2435E" stroke="' + ln + '" stroke-width=".8"/>');
+  }
+  A.buddy = function (kind, act, cls) {
+    var a = ACT[act] || ACT.blink, cat = kind !== 'rabbit';
+    return '<svg viewBox="0 0 80 80" class="tl-buddy b-' + (cat ? 'cat' : 'rabbit') + ' act-' + (ACT[act] ? act : 'blink') + ' ' + (cls || '') + '" style="color:' + (cat ? '#3A3240' : '#FFFFFF') + '" aria-hidden="true">' + buddyBody(kind, a[0]) + (PROP[a[1]] || '') + '</svg>';
+  };
+  A.ACTS = Object.keys(ACT);
+
+  // ---- 圖示補充：音庫分類、六個分頁、手帳與工作室用的線條圖示 ----
+  Object.assign(A.IC, {
+    c_rain: A.IC.t_rain, c_forest: 'M12 3l6 9h-3.5l4 6h-13l4-6H6zM12 18v3', c_water: A.IC.t_waves, c_animal: A.IC.paw, c_home: 'M3.5 11L12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5h4v5', c_study: A.IC.book,
+    c_city: 'M3 20.5h18M5 20.5V9h5v11.5M10 20.5V4h7v16.5M17 20.5V12h3v8.5M12.5 8h2M12.5 11h2M12.5 14h2M7 12h1M7 15h1', c_asmr: 'M7 10a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-6 0M10 10a2 2 0 0 1 4 0', c_noise: 'M3 12h2l2-6 3 12 3-9 2 5 2-2h4', c_fantasy: 'M5 19L15 9M14 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM19 12l.6 1.4L21 14l-1.4.6L19 16l-.6-1.4L17 14l1.4-.6z',
+    quest: A.IC.flag, trophy: 'M7 4h10v4a5 5 0 0 1-10 0zM7 6H4.5a2.5 2.5 0 0 0 3 3.5M17 6h2.5a2.5 2.5 0 0 1-3 3.5M12 13v4M8.5 20.5h7M9.5 17h5v3.5h-5z', calendar: 'M4.5 6h15v14h-15zM4.5 10h15M8.5 3.5v4M15.5 3.5v4M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01',
+    info: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 11v5.5M12 7.6h.01', sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M4.6 4.6L6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4',
+    stamp: 'M9.5 4.5h5l-.8 6.5h-3.4zM5.5 13.5c0-1.4 1.1-2.5 2.5-2.5h8c1.4 0 2.5 1.1 2.5 2.5V16h-13zM5 19.5h14',
+    mood: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2M9 10h.01M15 10h.01', sticker: 'M5 4.5h14v9l-5.5 6H5zM13.5 19.5v-6h5.5', brush: 'M19.5 4.5c-2.6.4-6.3 3.4-9 7.2l2.3 2.3c3.8-2.7 6.8-6.4 6.7-9.5zM10 13c-2.5 0-4 1.5-4 4 0 1.2-.8 2-2 2.5 3 1.5 8 .5 8-4z',
+    exam: 'M6 3.5h9l3.5 3.5v13.5H6zM15 3.5V7h3.5M9 11.5l2 2 3.5-3.5M9 17h6', plan: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', home: 'M3.5 11L12 4l8.5 7M6 9.5V20h12V9.5', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+    eye: 'M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', eyeoff: 'M3 3l18 18M10.5 5.7c.5-.1 1-.2 1.5-.2 6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.6 3.4M6.6 6.6C4 8.3 2.5 12 2.5 12s3.5 6.5 9.5 6.5c1.6 0 3-.4 4.3-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2',
+    img: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01', share: 'M7 12v7.5h10V12M12 4v11M8 7.5L12 3.5l4 4', copy: 'M8.5 8.5h11v11h-11zM5 15.5H4.5v-11h11V5', link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+    lamp: 'M8 3.5h8l3 7H5zM12 10.5V19M8 20.5h8', window: 'M5 4h14v16H5zM12 4v16M5 12h14', camera: 'M4 8h3l1.5-2.5h7L17 8h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', mic: 'M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3',
+    pip: 'M3.5 5h17v14h-17zM12 12h6.5v5H12z', battery: 'M3.5 8h15v8h-15zM18.5 10.5h2v3h-2M6 10.5v3M8.5 10.5v3', cloud: 'M7 18.5a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.6a4.4 4.4 0 0 1-1 8.9z', loop: 'M17 2.5l3 3-3 3M4 11.5v-1a5 5 0 0 1 5-5h11M7 21.5l-3-3 3-3M20 12.5v1a5 5 0 0 1-5 5H4',
+    seg: 'M12 3.5a8.5 8.5 0 0 1 8.5 8.5H12zM20.5 13.5A8.5 8.5 0 0 1 13.5 20.5V13.5zM12 20.5a8.5 8.5 0 0 1-8.5-8.5', up: 'M12 20V5M6 11l6-6 6 6', inf: 'M12 12c-2-3-3.6-4.5-5.5-4.5a4.5 4.5 0 0 0 0 9c1.9 0 3.5-1.5 5.5-4.5s3.6-4.5 5.5-4.5a4.5 4.5 0 0 1 0 9c-1.9 0-3.5-1.5-5.5-4.5z',
+    bolt: 'M13 3L5 13h6l-1 8 8-10h-6z', feather: 'M19.5 4.5C14 4.5 7.5 9 7 17l-2.5 3M7 17h6.5c3-1.5 5-4.5 6-8.5M9.5 13.5h6', gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.5-1.9-.8a7 7 0 0 1-2.1 1.2l-.3 2h-4l-.3-2a7 7 0 0 1-2.1-1.2l-1.9.8-2-3.5 1.6-1.2a7 7 0 0 1 0-2.4L3 9.9l2-3.5 1.9.8A7 7 0 0 1 9 6l.3-2h4l.3 2a7 7 0 0 1 2.1 1.2l1.9-.8 2 3.5-1.6 1.2a7 7 0 0 1 0 2.4z',
+    chev: 'M9 5l7 7-7 7', back: 'M15 5l-7 7 7 7', more: 'M5 12h.01M12 12h.01M19 12h.01', star: A.IC.b_star, hourglass: 'M7 3.5h10M7 20.5h10M8 3.5c0 5 8 5 8 8.5s-8 3.5-8 8.5M16 3.5c0 5-8 5-8 8.5s8 3.5 8 8.5', volume: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11',
+    mute: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5', shuffle: 'M4 7h3c4 0 6 10 10 10h3M17 14l3 3-3 3M4 17h3c1.6 0 2.8-1.6 4-3.6M17 4l3 3-3 3M13 9.6C14.2 8 15.4 7 17 7h3', repeat: A.IC.reset, once: 'M5 12h14M13 6l6 6-6 6', map: 'M12 21s-6.5-5.5-6.5-11a6.5 6.5 0 0 1 13 0c0 5.5-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+    crown: A.IC.b_crown, clock: A.IC.t_clock, tree: 'M12 3l6 9h-3.5l4 6h-13l4-6H6zM12 18v3', wand: 'M5 19L15 9M14 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1z', mail: 'M4 6h16v12H4zM4 7l8 6 8-6', dot: 'M12 12h.01', ear: 'M7 10a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-6 0',
+    b_exam: 'M6 3.5h9l3.5 3.5v13.5H6zM15 3.5V7h3.5M9 11.5l2 2 3.5-3.5M9 17h6', b_seg: 'M12 3.5a8.5 8.5 0 0 1 8.5 8.5H12zM20.5 13.5A8.5 8.5 0 0 1 13.5 20.5V13.5zM12 20.5a8.5 8.5 0 0 1-8.5-8.5', b_write: 'M4 20h4l10-10-4-4L4 16zM13.5 6.5l4 4', b_rest: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5zM14 4h4l-4 4h4'
+  });
+  Object.assign(A.BADGE_IC, { exam1: 'b_exam', seg1: 'b_seg', note10: 'b_write', pet3: 'b_heart', rest1: 'b_rest' });
+  // ── 手帳貼紙 A.sticker()：24 款（12 款一般＋12 款每月限定），白邊和陰影交給 CSS 的 drop-shadow，像真的割好的貼紙 ──
+  function eyes(x1, x2, y, r) { r = r || 1.8; return '<circle cx="' + x1 + '" cy="' + y + '" r="' + r + '" fill="#3B2E28"/><circle cx="' + x2 + '" cy="' + y + '" r="' + r + '" fill="#3B2E28"/><circle cx="' + f1(x1 + r * .35) + '" cy="' + f1(y - r * .4) + '" r="' + f1(r * .36) + '" fill="#fff"/><circle cx="' + f1(x2 + r * .35) + '" cy="' + f1(y - r * .4) + '" r="' + f1(r * .36) + '" fill="#fff"/>'; }
+  function smile(x, y, w) { w = w || 1.8; return '<path d="M' + f1(x - w) + ' ' + y + 'q' + w + ' ' + f1(w * .9) + ' ' + f1(2 * w) + ' 0" fill="none"' + SW + '/>'; }
+  function starD(r, ir) { var d = ''; for (var i = 0; i < 10; i++) { var a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? ir : r; d += (i ? 'L' : 'M') + f1(rr * Math.cos(a)) + ' ' + f1(rr * Math.sin(a)); } return d + 'Z'; }
+  function thick(d, c, w) { return '<path d="' + d + '" fill="none" stroke="' + INK + '" stroke-width="' + (w + 2) + '" stroke-linecap="round"/><path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round"/>'; }
+  var STK = {
+    heart: function () { return '<path d="M0 15C-9 9-17 3-17-6C-17-12-12.5-15.5-8-15.5C-4.4-15.5-1.6-13.3 0-10.4C1.6-13.3 4.4-15.5 8-15.5C12.5-15.5 17-12 17-6C17 3 9 9 0 15Z" fill="#F7A3B8"' + SW + '/><path d="M-11.5-6.5C-11.5-9.5-9.5-11.5-7-11.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".85"/><circle cx="-11.6" cy="-2.6" r="1.1" fill="#fff" opacity=".85"/>' + star4(14, -15, 3.2, '#FFE08A'); },
+    star: function () { return '<path d="' + starD(19, 8.6) + '" fill="#FFE08A"' + SW + '/>' + eyes(-4.2, 4.2, 1, 1.7) + smile(0, 4.6, 1.8) + blush(-8, 8, 5); },
+    flower: function () { return '<path d="M2 12C8 8 15 10 17 15C11 18 5 17 2 12Z" fill="' + LEAF + '"' + SW + '/><path d="M-2 13C-7 10-13 12-15 16C-10 19-5 18-2 13Z" fill="' + LEAF + '"' + SW + '/><g transform="translate(0 -2) scale(1.08)">' + HEAD.cosmos(FC.pink) + '</g>'; },
+    cat: function () {
+      return '<path d="M-14-4L-13-17.5L-4-11Z" fill="#F6E7D3"' + SW + '/><path d="M14-4L13-17.5L4-11Z" fill="#F6E7D3"' + SW + '/><path d="M-12-7L-11.6-13.8L-7-10.8Z" fill="#F5AFC4"/><path d="M12-7L11.6-13.8L7-10.8Z" fill="#F5AFC4"/>' +
+        '<ellipse cx="0" cy="2" rx="17" ry="14" fill="#F6E7D3"' + SW + '/><path d="M-3-11v4M0-12v5M3-11v4" stroke="#E2B48A" stroke-width="1.6" stroke-linecap="round"/>' + eyes(-6.5, 6.5, 2, 2) +
+        '<path d="M-1.4 5.2h2.8L0 6.8Z" fill="#E58BA6"/><path d="M0 6.8q-1.6 2.2-3.4 1M0 6.8q1.6 2.2 3.4 1" fill="none"' + SW + '/><path d="M-9 6l-7-1M-9 8.4l-7 1.4M9 6l7-1M9 8.4l7 1.4" stroke="' + INK + '" stroke-width="1" stroke-linecap="round"/>' + blush(-10.5, 10.5, 7.5);
+    },
+    cup: function () {
+      return thick('M9 .5C14.5 0 16.5 3 16.5 6S14 11.6 9 10.6', '#F7B6C8', 2) + '<path d="M-13-4H9V9C9 14 5 17 0 17H-4C-9 17-13 14-13 9Z" fill="#F7B6C8"' + SW + '/><ellipse cx="-2" cy="-4" rx="11" ry="3.2" fill="#9A6A50"' + SW + '/>' +
+        '<rect x="-7.5" y="-8.4" width="5.4" height="4.6" rx="1.3" fill="#fff"' + SW + '/><rect x="0" y="-7.6" width="5.4" height="4.6" rx="1.3" fill="#FFE3EC"' + SW + '/>' + heartPath(-2, 7.5, 1.1, '#fff') +
+        '<path d="M-6-12c-2-2 2-4 0-6M1-12.6c-2-2 2-4 0-6" fill="none" stroke="#C9B8A6" stroke-width="1.6" stroke-linecap="round"/>';
+    },
+    book: function () {
+      return '<path d="M-19-8V14C-12 12-5 12 0 16C5 12 12 12 19 14V-8" fill="#94BE86"' + SW + '/><path d="M0-8C-5-12-12-12-17-10V12C-12 10-5 10 0 14Z" fill="#FFFBF2"' + SW + '/><path d="M0-8C5-12 12-12 17-10V12C12 10 5 10 0 14Z" fill="#FFFBF2"' + SW + '/>' +
+        '<path d="M-13-5c3-1 6-1 9 .5M-13-1c3-1 6-1 9 .5M-13 3c3-1 6-1 9 .5M-13 7c3-1 6-1 9 .5M4-2.5c3-1.5 6-1.5 9-.5M4 1.5c3-1.5 6-1.5 9-.5M4 5.5c3-1.5 6-1.5 9-.5" fill="none" stroke="#C9B8A6" stroke-width="1.2" stroke-linecap="round"/>' +
+        '<path d="M9-10.6V-3l2.4-2.2 2.4 2.2V-11" fill="#F2838B"' + SW + '/>';
+    },
+    moon: function () { return '<path d="' + moonD(-3, 0, 17, 0.42) + '" fill="#FFE08A"' + SW + '/><path d="M4.8-4q2.2 2 4.4 0M6 1.6q1.1 1 2.2 0" fill="none"' + SW + '/><ellipse cx="10" cy="-.4" rx="2" ry="1.3" fill="#F59AAE" opacity=".6"/>' + star4(-12, -9, 3.4, '#FFE08A') + star4(-13, 8, 2.4, '#FFF3D1') + '<circle cx="-7" cy="15" r="1.3" fill="#FFE08A"/>'; },
+    cloud: function () { return '<path d="M-14 11C-20 11-21 2-15.5 0C-17-7-9-11.5-4-7.5C-2-14.5 9-14.5 10.5-6.5C16.5-7.5 20.5-1 17.5 4C20.5 7.5 18 11.5 13.5 11Z" fill="#EEF6FD"' + SW + '/>' + eyes(-4, 4, 1.5, 1.6) + smile(0, 4.6, 1.6) + blush(-8, 8, 4.6, '#F5AFC4'); },
+    leaf: function () {
+      return '<path d="M-14 14l-4 4" stroke="' + STEM + '" stroke-width="2.4" stroke-linecap="round"/><path d="M-14 14C-16-2-6-14 15-16C15 4 4 14-14 14Z" fill="' + LEAF + '"' + SW + '/>' +
+        '<path d="M-14 14L9-9.5M-7.1 6.8L-8.6.6M-7.1 6.8L-.9 7.6M-2.5 2L-3.6-4.2M-2.5 2L3.6 2.8M2.1-2.8L1.2-8.2M2.1-2.8L7.6-2.2" fill="none" stroke="' + STEM + '" stroke-width="1.3" stroke-linecap="round"/>' +
+        '<path d="M10 7c0 2-1.4 3.2-2.8 3.2S4.4 9 4.4 7s2.8-4.6 2.8-4.6S10 5 10 7Z" fill="#DDF0FB"' + SW + '/><circle cx="6.4" cy="6.8" r=".8" fill="#fff"/>';
+    },
+    ribbon: function () {
+      return '<path d="M-2 2L-8 17L-4.4 15.2L-2.2 18.4L1.6 4Z" fill="#F2838B"' + SW + '/><path d="M2 2L8 17L4.4 15.2L2.2 18.4L-1.6 4Z" fill="#F2838B"' + SW + '/>' +
+        '<path d="M0 0C-8-10-18-8-17 0C-16 7-7 6 0 0Z" fill="#F7A3B8"' + SW + '/><path d="M0 0C8-10 18-8 17 0C16 7 7 6 0 0Z" fill="#F7A3B8"' + SW + '/>' +
+        '<path d="M-4-1C-8-3.4-11-3.4-13.4-1M4-1C8-3.4 11-3.4 13.4-1" fill="none" stroke="#E58BA6" stroke-width="1.3" stroke-linecap="round"/><rect x="-3.6" y="-4" width="7.2" height="7.6" rx="2.6" fill="#F2838B"' + SW + '/>';
+    },
+    note: function () {
+      return '<path d="M-3.2 8.6V-9.6L13.8-13.6V4.6" fill="none" stroke="' + INK + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M-3.2-9.6L13.8-13.6V-9L-3.2-5Z" fill="' + INK + '" stroke="' + INK + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+        '<ellipse cx="-8" cy="10" rx="5.4" ry="4.2" transform="rotate(-20 -8 10)" fill="#B79BE0"' + SW + '/><ellipse cx="9" cy="6" rx="5.4" ry="4.2" transform="rotate(-20 9 6)" fill="#B79BE0"' + SW + '/>' +
+        '<ellipse cx="-9.6" cy="8.6" rx="1.8" ry="1.1" transform="rotate(-20 -9.6 8.6)" fill="#fff" opacity=".8"/><ellipse cx="7.4" cy="4.6" rx="1.8" ry="1.1" transform="rotate(-20 7.4 4.6)" fill="#fff" opacity=".8"/>' + star4(-13, -9, 3, '#FFE08A');
+    },
+    sun: function () { return rot(8, 45, 0, 0, function () { return '<path d="M0-19.5L3-13.4H-3Z" fill="#FFB65E"' + SW + '/>'; }) + '<circle r="12" fill="#FFD45E"' + SW + '/>' + eyes(-4.2, 4.2, -1, 1.7) + smile(0, 3, 2.4) + blush(-7.6, 7.6, 3.4); },
+    'stk-1': function () { return '<circle r="18" fill="#EAF4FB"' + SW + '/>' + rot(6, 60, 0, 0, function () { return '<path d="M0-1.6V-13.5M0-9l-3.4-3M0-9l3.4-3M0-5l-2.4-2.2M0-5l2.4-2.2" fill="none" stroke="#6FA4D8" stroke-width="1.8" stroke-linecap="round"/>'; }) + '<circle r="2.2" fill="#fff" stroke="#6FA4D8" stroke-width="1.4"/>'; },
+    'stk-2': function () {
+      var sq = ''; for (var r = 0; r < 2; r++) for (var c = 0; c < 2; c++) sq += '<rect x="' + (-9.5 + c * 10) + '" y="' + (-13.5 + r * 8) + '" width="9" height="7" rx="1.4" fill="#A06A50" stroke="#6E4434" stroke-width="1"/>';
+      return '<g transform="rotate(-12)"><rect x="-12" y="-16" width="24" height="31" rx="2.4" fill="#8A5A44"' + SW + '/>' + sq + '<path d="M-13 2H13V15C13 16.2 12.2 17 11 17H-11C-12.2 17-13 16.2-13 15Z" fill="#F7B6C8"' + SW + '/>' +
+        '<path d="M-13 2L-10 4.4L-7 2L-4 4.4L-1 2L2 4.4L5 2L8 4.4L11 2L13 3.6" fill="none" stroke="#E3D9CF" stroke-width="1.6" stroke-linejoin="round"/>' + heartPath(0, 10, 1.15, '#fff') + '</g>';
+    },
+    'stk-3': function () { return '<path d="M3 10C10 6 16 9 18 14C12 17 6 16 3 10Z" fill="' + LEAF + '"' + SW + '/><path d="M-3 11C-9 8-15 11-16 16C-10 18-5 17-3 11Z" fill="' + LEAF + '"' + SW + '/><g transform="translate(0 -2) scale(1.18)">' + HEAD.rose(FC.red) + '</g>'; },
+    'stk-4': function () { return '<g transform="scale(1.15)">' + HEAD.sakura(FC.pink) + '</g><path d="M14.5 11c2.4-1 4 .6 3.4 2.6-.6 1.8-2.6 2.4-4 1.6l.4-1.4-1.4.4c-.6-1.4.2-2.6 1.6-3.2Z" fill="#F7B6C8" stroke="#E58BA6" stroke-width="1"/>'; },
+    'stk-5': function () {
+      return thick('M-6-10C-8-14-9-17-12-19.5M-8.6-14.4L-13-14M6-10C8-14 9-17 12-19.5M8.6-14.4L13-14', '#9A6A50', 2.2) +
+        '<path d="M-9-6C-15-8-19.5-6-19.5-3C-16-1-12-2-9-3Z" fill="#C49A68"' + SW + '/><path d="M9-6C15-8 19.5-6 19.5-3C16-1 12-2 9-3Z" fill="#C49A68"' + SW + '/>' +
+        '<path d="M0-12C9-12 12-6 11 2C10 9 6 15.5 0 15.5C-6 15.5-10 9-11 2C-12-6-9-12 0-12Z" fill="#C49A68"' + SW + '/><ellipse cx="0" cy="8.6" rx="6.4" ry="5.4" fill="#F6E7D3"/>' +
+        '<ellipse cx="0" cy="5.8" rx="2.1" ry="1.5" fill="#3B2E28"/><path d="M0 7.2v1.4M-2.2 9.6q2.2 1.4 4.4 0" fill="none" stroke="' + INK + '" stroke-width="1.2" stroke-linecap="round"/>' + eyes(-5, 5, 0, 1.8) +
+        '<g fill="#F6E7D3"><circle cx="-4" cy="-7" r="1.1"/><circle cx="0" cy="-8.6" r="1"/><circle cx="4" cy="-7" r="1.1"/></g>' + blush(-7.6, 7.6, 4.2);
+    },
+    'stk-6': function () { return '<path d="M-18 9L-3-2M-13 17L1 5M-19.5 14.5L-2 1.5" stroke="#B79BE0" stroke-width="2.6" stroke-linecap="round" opacity=".9"/><g transform="translate(5 -4) rotate(14)"><path d="' + starD(13, 6) + '" fill="#FFE08A"' + SW + '/>' + happy(-3, 3, 0.6, 1.6) + smile(0, 3.4, 1.4) + '</g>' + star4(-12, -13, 2.8, '#FFE08A') + star4(15, 13, 2.4, '#D9C6F2'); },
+    'stk-7': function () {
+      return '<path d="M-8 4C-10 9-6 11-8 17M-3 5C-4 10-1 12-3 18.5M3 5C4 10 1 12 3 18.5M8 4C10 9 6 11 8 17" fill="none" stroke="#F59AAE" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<path d="M-14 5C-15-8-7-15.5 0-15.5C7-15.5 15-8 14 5C10 7 6 4 3 6C1 7-1 7-3 6C-6 4-10 7-14 5Z" fill="#F9C3D8"' + SW + '/><path d="M-8.4-6C-7.4-10-4.4-12-1.4-12.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".85"/>' +
+        eyes(-4.4, 4.4, -2, 1.7) + smile(0, 1.4, 1.6) + blush(-8.4, 8.4, 1.2) + '<circle cx="7.4" cy="-9" r="1.2" fill="#fff" opacity=".8"/>';
+    },
+    'stk-8': function () { var C = ['#F2838B', '#FFD45E', '#76C2D4', '#B79BE0']; return '<circle r="19" fill="#4E4A72"' + SW + '/>' + rot(12, 30, 0, 0, function (i) { var c = C[i % 4]; return '<path d="M0-6.5V-13.5" stroke="' + c + '" stroke-width="2.4" stroke-linecap="round"/><circle cy="-16" r="1.6" fill="' + c + '"/>'; }) + '<circle r="3.4" fill="#FFE08A"/>' + star4(-11, 11, 2.2, '#FFF3D1') + star4(12, -11, 1.8, '#FFF3D1'); },
+    'stk-9': function () { return thick('M-15 17L3-3', '#7A68A8', 3) + thick('M-15 17L-11 12.6', '#FFE08A', 3) + '<g transform="translate(7 -7) rotate(-12)"><path d="' + starD(10, 4.6) + '" fill="#FFE08A"' + SW + '/></g>' + star4(15, 7, 2.8, '#FFE08A') + star4(-6, -12, 2.4, '#D9C6F2') + '<circle cx="16" cy="-16" r="1.5" fill="#F7A3B8"/><circle cx="-1" cy="4" r="1.1" fill="#D9C6F2"/>'; },
+    'stk-10': function () {
+      return thick('M9 15C17 15 19.5 8 16 3.5', '#3A3340', 3.2) + '<path d="M-10 16.5C-12 8-10 2-6-1H6C10 2 12 8 10 16.5Z" fill="#3A3340"' + SW + '/>' +
+        '<path d="M-11-6L-10-18.5L-3-12Z" fill="#3A3340"' + SW + '/><path d="M11-6L10-18.5L3-12Z" fill="#3A3340"' + SW + '/><ellipse cx="0" cy="-6" rx="11" ry="9" fill="#3A3340"' + SW + '/>' +
+        '<path d="M-9.4-9.6L-9-15.4L-5.6-12.2Z" fill="#B4566E"/><path d="M9.4-9.6L9-15.4L5.6-12.2Z" fill="#B4566E"/>' +
+        '<ellipse cx="-4.4" cy="-6" rx="2.6" ry="3" fill="#FFD45E"/><ellipse cx="4.4" cy="-6" rx="2.6" ry="3" fill="#FFD45E"/><ellipse cx="-4.4" cy="-6" rx=".9" ry="2.2" fill="#2A2228"/><ellipse cx="4.4" cy="-6" rx=".9" ry="2.2" fill="#2A2228"/>' +
+        '<path d="M-1.1-2h2.2L0-.9Z" fill="#F5AFC4"/><path d="M-6.4 1.6C-2 3.6 2 3.6 6.4 1.6" stroke="#E2435E" stroke-width="2" fill="none" stroke-linecap="round"/><circle cy="4.4" r="1.9" fill="#FFD45E" stroke="' + INK + '" stroke-width="1"/>';
+    },
+    'stk-11': function () { return '<path d="M0 10L0 18.5" stroke="#A85A34" stroke-width="2.2" stroke-linecap="round"/><path d="M0-17.5L3-9L8-12L7-5L15.5-7L11 0L16.5 3L8 5L9 11.5L2 7.5L0 10.5L-2 7.5L-9 11.5L-8 5L-16.5 3L-11 0L-15.5-7L-7-5L-8-12L-3-9Z" fill="#E8794E"' + SW + '/><path d="M0 10V-12M0 4L10-2M0 4L-10-2M0 7.6L6 9.4M0 7.6L-6 9.4" fill="none" stroke="#C25A34" stroke-width="1.2" stroke-linecap="round"/>'; },
+    'stk-12': function () {
+      return '<path d="M-3-3.6C-8-10-8.6-17-4.4-19.5C-.4-15.6-.4-9-1.2-3.6Z" fill="' + LEAF + '"' + SW + '/><path d="M3-3.4C3-10 6.4-16.4 11.6-17.4C12.6-12 9.6-7 5.4-2.6Z" fill="' + LEAF + '"' + SW + '/><path d="M-3.6-6C-4.6-10-4.6-14-4.2-17M4.2-5.6C5.6-9 7.6-12.6 10-15" fill="none" stroke="' + STEM + '" stroke-width="1" stroke-linecap="round"/>' +
+        '<path d="M-15.5 10C-15.5 0-8-5 1-5C10-5 16.5 1 16.5 9C16.5 14 12.6 16.5 6.6 16.5H-9.4C-13.4 16.5-15.5 14-15.5 10Z" fill="#FFFFFF"' + SW + '/>' +
+        '<circle cx="-4" cy="4" r="2.1" fill="#E2435E" stroke="' + INK + '" stroke-width="1"/><circle cx="6" cy="4" r="2.1" fill="#E2435E" stroke="' + INK + '" stroke-width="1"/><circle cx="-3.3" cy="3.3" r=".7" fill="#fff"/><circle cx="6.7" cy="3.3" r=".7" fill="#fff"/>' +
+        '<ellipse cx="-8.6" cy="8" rx="2.6" ry="1.5" fill="#F59AAE" opacity=".55"/><ellipse cx="10.6" cy="8" rx="2.6" ry="1.5" fill="#F59AAE" opacity=".55"/><circle cx="-15" cy="-9" r="1.5" fill="#BFD8EC"/><circle cx="15" cy="-6" r="1.1" fill="#BFD8EC"/>';
+    }
+  };
+  A.sticker = function (id, cls) { var f = STK[id] || STK.heart; return '<svg viewBox="-24 -24 48 48" class="tl-stksvg' + (cls ? ' ' + cls : '') + '" aria-hidden="true">' + f() + '</svg>'; };
+  // ── 心情 A.mood()：8 種圓圓的小臉，手帳的心情記錄用 ──
+  A.MOODS = [['joy', '開心', '#FFD45E'], ['love', '幸福', '#F7A3B8'], ['calm', '平靜', '#A9D08F'], ['fire', '有幹勁', '#FFB65E'], ['tired', '好累', '#D9C9B6'], ['sad', '難過', '#A9CFF2'], ['anx', '焦慮', '#C9B4EA'], ['angry', '煩躁', '#F2938F']];
+  var MOODF = {
+    joy: function () { return happy(-5.4, 5.4, -1.6, 2.6) + '<path d="M-4.4 3.4Q0 9 4.4 3.4Z" fill="#B4566E"' + SW + '/>' + blush(-9, 9, 3); },
+    love: function () { return heartPath(-5.4, -2, 0.62, '#E2435E') + heartPath(5.4, -2, 0.62, '#E2435E') + smile(0, 4.4, 2.6) + blush(-9.4, 9.4, 3.4); },
+    calm: function () { return sleepy(-5.4, 5.4, -2.6, 2.6) + smile(0, 4, 1.8) + blush(-9, 9, 2.6); },
+    fire: function () { return '<path d="M-8.6-6.6L-3-5M8.6-6.6L3-5" fill="none"' + SW + '/>' + eyes(-5, 5, -1.6, 1.9) + '<path d="M-4 3.4Q0 7.6 4 3.4" fill="#fff"' + SW + '/><path d="M2-15c3.4 2.6 3.6 6 1.4 7.6C5-10 2.6-11.4 1-12.4c.4 1.6-1 2.6-2.2 3C-2.4-11.4-1-14 2-15Z" fill="#F2838B" stroke="' + INK + '" stroke-width="1.1" stroke-linejoin="round"/>'; },
+    tired: function () { return '<path d="M-8.4-1.6h5.4M3-1.6h5.4" fill="none"' + SW + '/><path d="M-3.6 5c1.2-1.2 2.4 1.2 3.6 0s2.4 1.2 3.6 0" fill="none"' + SW + '/><path d="M10.4-8c0 1.8-1.2 2.8-2.4 2.8S5.6-6.2 5.6-8 8-12 8-12s2.4 2.2 2.4 4Z" fill="#DDF0FB" stroke="' + INK + '" stroke-width="1.1"/>'; },
+    sad: function () { return '<path d="M-8.6-5.4L-3.4-6.6M8.6-5.4L3.4-6.6" fill="none"' + SW + '/>' + eyes(-5, 5, -1.4, 1.9) + '<path d="M-3.4 6Q0 2.8 3.4 6" fill="none"' + SW + '/><path d="M-6.4 1.6c0 1.6-.8 2.6-1.8 2.6s-1.8-1-1.8-2.6 1.8-3.4 1.8-3.4 1.8 1.8 1.8 3.4Z" fill="#A9CFF2" stroke="' + INK + '" stroke-width="1"/>'; },
+    anx: function () { return '<circle cx="-5" cy="-1.6" r="3" fill="#fff"' + SW + '/><circle cx="5" cy="-1.6" r="3" fill="#fff"' + SW + '/><circle cx="-5" cy="-1.4" r="1.1" fill="#3B2E28"/><circle cx="5" cy="-1.4" r="1.1" fill="#3B2E28"/><path d="M-4 5.4l2-1.4 2 1.4 2-1.4 2 1.4" fill="none"' + SW + '/><path d="M11-7.6c0 1.6-1 2.6-2.1 2.6S6.8-6 6.8-7.6 8.9-11 8.9-11s2.1 1.8 2.1 3.4Z" fill="#DDF0FB" stroke="' + INK + '" stroke-width="1"/>'; },
+    angry: function () { return '<path d="M-8.6-6.4L-3-4.4M8.6-6.4L3-4.4" fill="none"' + SW + '/>' + eyes(-5, 5, -1, 1.8) + '<path d="M-3.6 5.6Q0 3 3.6 5.6" fill="none"' + SW + '/><path d="M8.4-12.4l1.6 1.6M12-12.4l-1.6 1.6M8.4-8.4l1.6-1.6M12-8.4l-1.6-1.6" stroke="#CF5560" stroke-width="1.6" stroke-linecap="round"/>'; }
+  };
+  A.mood = function (k, cls) { var m = A.MOODS.filter(function (x) { return x[0] === k; })[0] || A.MOODS[0]; return '<svg viewBox="-16 -16 32 32" class="tl-moodsvg' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><circle r="13.6" fill="' + m[2] + '"' + SW + '/><path d="M-8-7.6C-6.6-9.8-4.6-11-2.4-11.4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>' + (MOODF[m[0]] || MOODF.joy)() + '</svg>'; };
+  A.trackIc = function (id, cat) { return A.IC['t_' + id] ? 't_' + id : A.IC['c_' + cat] ? 'c_' + cat : 'note'; };
+  // 不認得的圖示名稱一律畫成小點（以前會把名稱當成路徑資料）
+  A.svg = function (k, cls) { var d = A.IC[k]; if (d == null) d = /^[Mm]\s*[\d.\-]/.test(String(k)) ? k : A.IC.dot; return '<svg viewBox="0 0 24 24"' + (cls ? ' class="' + cls + '"' : '') + ' aria-hidden="true"><path d="' + d + '"/></svg>'; };
   window.TLArt = A;
 })();
