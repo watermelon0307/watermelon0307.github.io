@@ -26,6 +26,11 @@ on:
         type: choice
         options: [skip, seed]
         default: skip
+      logs:
+        description: 讀函式記錄（只讀，不改任何東西）：llm 列出 llm 最近 24 小時的 5xx（例如 546 資源不足）與執行環境的關機原因；skip 不讀
+        type: choice
+        options: [skip, llm]
+        default: skip
 
 permissions:
   contents: read
@@ -45,6 +50,7 @@ jobs:
       FNS: ${{ inputs.functions }}
       MIG: ${{ inputs.migrations }}
       PAID: ${{ inputs.paid_content || 'skip' }}
+      LOGS: ${{ inputs.logs || 'skip' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -225,3 +231,9 @@ jobs:
             else echo "::warning::llm 回 ready:false：模型的三個 secret 還沒設好"; fi
           fi
           exit $bad
+
+      # 只讀：Supabase 的記錄 API（Management API analytics）。倉庫是公開的，所以只印時間、狀態碼、事件類型，
+      # 訊息截短並把 email、UUID、長字串（可能是權杖）遮掉；不印請求內容、標頭、使用者資料
+      - name: 函式記錄（${{ inputs.logs || 'skip' }}）
+        if: always() && inputs.logs == 'llm'
+        run: python3 tools/deploy/fn_logs.py llm
