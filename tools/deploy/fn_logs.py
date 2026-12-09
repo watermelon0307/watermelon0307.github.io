@@ -69,7 +69,8 @@ def main():
     out = []
     say = lambda s="": (print(s), out.append(s))
     now = datetime.now(timezone.utc)
-    start, end = (now - timedelta(hours=24)).isoformat(), now.isoformat()
+    iso = lambda d: d.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    start, end = iso(now - timedelta(hours=24)), iso(now)
 
     info = get(ref + "/functions/" + fn, token)
     fid = str(info.get("id", ""))
