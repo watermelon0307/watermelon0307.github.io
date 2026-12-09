@@ -1162,6 +1162,16 @@
           .then(function (r) { return { ch: ch, conv: conv, hist: (r && r.count) || 0 }; }, function (e) { return { ch: ch, conv: conv, histErr: (e && e.message) || '聊天記錄沒有帶進去' }; });
       });
     }).then(function (x) {
+      // 角色卡帶了聊天背景（餘溫完整角色卡）：設成這個角色聊天室的背景（和聊天室「自己的背景」同一種存法）
+      if (typeof d.chatWall === 'string' && /^data:image\//.test(d.chatWall)) {
+        try {
+          var sc = 'c' + String(x.ch.id).replace(/[^\w]/g, '').slice(-12);
+          localStorage.setItem('warmth.chat.wallimg.' + sc, d.chatWall);
+          var L = lsGet('warmth.chat.look', {}); if (!L || typeof L !== 'object') L = {};
+          L.wall = L.wall && typeof L.wall === 'object' ? L.wall : {}; L.wall[sc] = { k: 'custom', blur: 0, dim: 20 };
+          lsSet('warmth.chat.look', L);
+        } catch (e) { /* 空間不夠：略過背景，角色照樣建好 */ }
+      }
       var H = lsGet(HKEY, []);
       H.unshift({ id: x.ch.id, name: d.name.trim(), avatar: d.avatar || '', conv: x.conv || '', at: Date.now(), how: d.mode === 'adv' ? '詳細創建' : d.imported ? '匯入' : '快速創建', sid: d.social.id || '' });
       lsSet(HKEY, H.slice(0, 50));
@@ -1229,7 +1239,7 @@
   function str(x) { return typeof x === 'string' ? x.trim() : ''; }
   function fromCard(j, img) {
     var d = blank(); d.mode = 'adv'; d.imported = true;
-    if (j && j.app === 'warmth' && j.draft) { d = normalize(Object.assign({}, j.draft, { id: blank().id })); d.imported = true; return d; }
+    if (j && j.app === 'warmth' && j.draft) { d = normalize(Object.assign({}, j.draft, { id: blank().id })); d.imported = true; if (img) d.avatar = img; return d; }   // 角色卡 PNG：圖片當頭像
     var c = j && j.data && (j.spec || j.spec_version) ? j.data : j || {};
     var nm = str(c.name || c.char_name || c.characterName);
     var swap = function (t) { return String(t || '').replace(/\{\{\s*user\s*\}\}|<USER>/gi, '你').replace(/\{\{\s*char\s*\}\}|<BOT>/gi, nm || 'TA'); };
