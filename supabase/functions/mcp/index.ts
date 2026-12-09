@@ -25,7 +25,7 @@
 // Secrets（Supabase → Edge Functions → Secrets，都是選填）
 //   MCP_ORIGINS   允許哪些網站呼叫（逗號分隔），預設 https://watermelon0307.github.io；App 與 localhost 一律允許（_shared/origins.ts）
 //   MCP_PER_MIN   每個使用者每分鐘最多幾次（預設 60）
-//   MCP_PER_DAY   每個使用者每天最多幾次（預設 1000；0＝不限）。記在資料庫（20270105_warmth_fn_quota.sql）
+//   MCP_PER_DAY   每個使用者每天最多幾次（預設 1000；0＝不限）。記在資料庫（20261237_warmth_fn_quota.sql）
 //   MCP_HOSTS     只允許連這些 MCP Server 網域（逗號分隔）。沒設＝任何公開網域都可以（內網、本機一律擋，也會解析 DNS 再擋一次）
 //   MCP_MAX_KB    回應最大幾 KB（預設 512）
 //

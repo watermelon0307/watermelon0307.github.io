@@ -22,7 +22,7 @@ on:
         options: [dry-run, apply, skip]
         default: dry-run
       paid_content:
-        description: 付費劇本的內容：seed 把 C008 白兔游乐园「買了才看得到」的部分從 git 歷史寫進資料庫（要先套用 20270102 遷移；紀錄裡不會印出內容）；skip 不動
+        description: 付費劇本的內容：seed 把 C008 白兔游乐园「買了才看得到」的部分從 git 歷史寫進資料庫（要先套用 20261234 遷移；紀錄裡不會印出內容）；skip 不動
         type: choice
         options: [skip, seed]
         default: skip
@@ -166,7 +166,7 @@ jobs:
           SQL
           ); then
             rm -f "$RUNNER_TEMP/pack.json"
-            echo "::error::寫入失敗：$(grep -Eo '(ERROR|FATAL):.*' "$RUNNER_TEMP/psql.err" | head -1 | cut -c1-200)（有沒有先套用 20270102_warmth_paid_content.sql？）"
+            echo "::error::寫入失敗：$(grep -Eo '(ERROR|FATAL):.*' "$RUNNER_TEMP/psql.err" | head -1 | cut -c1-200)（有沒有先套用 20261234_warmth_paid_content.sql？）"
             exit 1
           fi
           rm -f "$RUNNER_TEMP/pack.json"

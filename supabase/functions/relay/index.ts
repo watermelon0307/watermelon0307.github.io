@@ -27,7 +27,7 @@
 // Secrets（都是選填）
 //   RELAY_ORIGINS  允許哪些網站呼叫（逗號分隔），預設 https://watermelon0307.github.io；App 與 localhost 一律允許（_shared/origins.ts）
 //   RELAY_PER_MIN  每個使用者每分鐘最多幾次（預設 120）
-//   RELAY_PER_DAY  每個使用者每天最多幾次（預設 3000；0＝不限）。記在資料庫（20270105_warmth_fn_quota.sql）
+//   RELAY_PER_DAY  每個使用者每天最多幾次（預設 3000；0＝不限）。記在資料庫（20261237_warmth_fn_quota.sql）
 //   RELAY_HOSTS    只允許轉送到這些網域（逗號分隔）。沒設＝任何公開網域都可以（內網、本機一律擋，也會解析 DNS 再擋一次）
 //
 // 部署：GitHub → Actions →「後端部署（Supabase）」

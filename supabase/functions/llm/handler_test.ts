@@ -754,7 +754,7 @@ console.log("handler_test ok");
   assert.equal(S.ups.length, 1);
 }
 {
-  // 次數查不到（還沒執行 20270101 遷移、資料庫出錯）：當成超過，照常計費，不放行免費重送
+  // 次數查不到（還沒執行 20261233 遷移、資料庫出錯）：當成超過，照常計費，不放行免費重送
   const E = { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "b" };
   const S = upSetup({ up: { "b": OK("好") }, env: E,
     consume: (a: any) => String(a.p_charge).includes("#") ? { ok: true, src: "day", used: 4, month: 4, pack: 0 } : { ok: true, dup: true, src: "day", used: 3, pack: 0 } });

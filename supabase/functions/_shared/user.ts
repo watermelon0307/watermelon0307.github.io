@@ -3,7 +3,7 @@
 // 登入：在函式裡用 Supabase Auth 的 /auth/v1/user 驗證 JWT（簽章、過期、帳號被刪都會被擋），不靠閘道的設定。
 //   網站的公開金鑰（publishable／anon）不是登入憑證；匿名登入的帳號也不算（真的要用轉送就要有帳號）。
 //   驗過的結果記 5 分鐘，而且不超過權杖本身的期限。
-// 每天幾次：資料庫的 warmth_fn_hit（20270105_warmth_fn_quota.sql）。資料庫讀不到時先放行並記一筆，不讓轉送整個停掉。
+// 每天幾次：資料庫的 warmth_fn_hit（20261237_warmth_fn_quota.sql）。資料庫讀不到時先放行並記一筆，不讓轉送整個停掉。
 
 type Get = (k: string) => string;
 export type Who = { uid: string; exp: number };

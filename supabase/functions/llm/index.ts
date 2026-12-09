@@ -1787,12 +1787,12 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       throw e;
     }
   }
-  // 社群劇本庫（20261231_warmth_script_library.sql）：資料庫丟出「SCR_XXX: 說明」
+  // 社群劇本庫（20261232_warmth_script_library.sql）：資料庫丟出「SCR_XXX: 說明」
   async function scrAdmin(req: Request, run: () => Promise<unknown>) {
     try { return json(req, 200, await run()); } catch (e) {
       const m = String((e as Error).message || ""), hit = /SCR_([A-Z]+):\s*([^"\\]+)/.exec(m);
       if (hit) return json(req, hit[1] === "STALE" ? 409 : hit[1] === "NONE" ? 404 : 400, { error: hit[2].trim(), code: "SCR_" + hit[1] });
-      if (/PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "社群劇本庫還沒開通：要先套用 20261231_warmth_script_library.sql", code: "SCR_NOT_READY" });
+      if (/PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "社群劇本庫還沒開通：要先套用 20261232_warmth_script_library.sql", code: "SCR_NOT_READY" });
       throw e;
     }
   }
@@ -1805,7 +1805,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       throw e;
     }
   }
-  // ---------- 付費劇本的內容（20270102_warmth_paid_content.sql）：買了才給；公開網站上只有封面與簡介 ----------
+  // ---------- 付費劇本的內容（20261234_warmth_paid_content.sql）：買了才給；公開網站上只有封面與簡介 ----------
   // pack：secret（只給說書人看的幕後設定）、rules、opening、first、endings（含條件）。上限跟 os/script-card.js 的 LIMITS 一樣（secret 另外放寬）
   function scriptPackOf(x: any): { pack?: Record<string, unknown>; error?: string } {
     if (!x || typeof x !== "object" || Array.isArray(x)) return { error: "pack 要是物件" };
@@ -1832,7 +1832,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     try { return json(req, 200, await run()); } catch (e) {
       const m = String((e as Error).message || ""), hit = /CONTENT_([A-Z]+):\s*([^"\\]+)/.exec(m);
       if (hit) return json(req, 400, { error: hit[2].trim(), code: "CONTENT_" + hit[1] });
-      if ((e as any).http === 404 || /PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "付費內容還沒開通：要先套用 20270102_warmth_paid_content.sql（後端部署 → apply）", code: "CONTENT_NOT_READY" });
+      if ((e as any).http === 404 || /PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "付費內容還沒開通：要先套用 20261234_warmth_paid_content.sql（後端部署 → apply）", code: "CONTENT_NOT_READY" });
       throw e;
     }
   }
@@ -1844,7 +1844,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (!Array.isArray(own) || !own.length) return json(req, 403, { error: "「" + ITEM[sku].name + "」是付費劇本，要先在商城買斷才能玩", code: "CONTENT_NOT_OWNED" });
     let row: any = null;
     try { const rows = await db("warmth_paid_content?sku=eq." + encodeURIComponent(sku) + "&select=pack,version"); row = Array.isArray(rows) ? rows[0] : null; } catch (e: any) {
-      if (e && (e.http === 404 || /PGRST205|42P01/.test(String(e.message)))) { console.error("[llm] 付費內容的資料表還沒建立（20270102_warmth_paid_content.sql）"); return json(req, 503, { error: "付費劇本的內容還沒開通，請稍後再試", code: "CONTENT_NOT_READY" }); }
+      if (e && (e.http === 404 || /PGRST205|42P01/.test(String(e.message)))) { console.error("[llm] 付費內容的資料表還沒建立（20261234_warmth_paid_content.sql）"); return json(req, 503, { error: "付費劇本的內容還沒開通，請稍後再試", code: "CONTENT_NOT_READY" }); }
       throw e;
     }
     if (!row || !row.pack) { console.error("[llm] 付費劇本的內容還沒上架：" + sku); return json(req, 503, { error: "這本劇本的內容還沒上架，請稍後再試", code: "CONTENT_MISSING" }); }
@@ -2113,7 +2113,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (path === "/admin/chat/audit") return await opsDb(req, () => rpc("warmth_admin_chat_audit", { p_on: !!b.on }));
     if (path === "/admin/gifts/revoke") return await opsDb(req, () => rpc("warmth_admin_gift_revoke", { p_id: intOf(b.id) }));
     if (path === "/admin/grant") {
-      // 操作編號（20270103_warmth_admin_grants.sql）：營運後台每打開一次表單產生一個；同一個編號只送一次（按兩下、斷線重送都不會送兩次）
+      // 操作編號（20261235_warmth_admin_grants.sql）：營運後台每打開一次表單產生一個；同一個編號只送一次（按兩下、斷線重送都不會送兩次）
       const ref = String(b.ref || "");
       if (!/^[A-Za-z0-9_-]{8,64}$/.test(ref)) return json(req, 400, { error: "缺少操作編號：請重新整理營運後台再送一次", code: "GRANT_REF" });
       const uid = await resolveUser(b); if (!uid) return json(req, 404, { error: "找不到這個帳號" });
@@ -2124,7 +2124,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       try {
         mark = await db("warmth_admin_grants", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ ref, user_id: uid, what: what.slice(0, 120), note: b.note ? String(b.note).slice(0, 200) : null, by_name: opsName(req) || null }) });
       } catch (e: any) {
-        if (e && (e.http === 404 || /PGRST205|42P01/.test(String(e.message)))) return json(req, 503, { error: "這個功能要先套用 20270103_warmth_admin_grants.sql（後端部署 → apply）", code: "not_ready" });
+        if (e && (e.http === 404 || /PGRST205|42P01/.test(String(e.message)))) return json(req, 503, { error: "這個功能要先套用 20261235_warmth_admin_grants.sql（後端部署 → apply）", code: "not_ready" });
         throw e;
       }
       if (Array.isArray(mark) && !mark.length) { console.log("[llm] /admin/grant 同一個操作編號又送了一次，沒有重複送：" + ref.slice(0, 12)); return json(req, 200, { ok: true, dup: true, user: uid }); }
