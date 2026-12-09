@@ -93,7 +93,7 @@
         var box = document.getElementById('mv-res'); box.innerHTML = '<p class="mv-empty">找找看…</p>';
         V.search(cid, q, { limit: 6 }).then(function (r) {
           ui.res = r.length ? r.map(function (h) {
-            return '<div class="mv-hit"><span class="mv-k">' + (h.type === 'mem' ? '記憶' : (h.sender === 'user' ? '你說' : S.ch.name + '說')) + '</span><span class="tx">' + esc(h.text) + '<small>' + fmtD(h.at) + '・相似度 ' + h.score.toFixed(2) + '・' + (h.via === 'api' ? '你的 AI' : '本機') + '</small></span></div>';
+            return '<div class="mv-hit"><span class="mv-k">' + (h.type === 'mem' ? '記憶' : (h.sender === 'user' ? '你說' : esc(S.ch.name) + '說')) + '</span><span class="tx">' + esc(h.text) + '<small>' + fmtD(h.at) + '・相似度 ' + h.score.toFixed(2) + '・' + (h.via === 'api' ? '你的 AI' : '本機') + '</small></span></div>';
           }).join('') : '<p class="mv-empty">沒有找到意思相近的舊事' + (V.allowed(cid) ? '' : '（向量記憶或長期記憶關著）') + '</p>';
           if (S.cid === cid && document.getElementById('mv-res')) document.getElementById('mv-res').innerHTML = ui.res;
         }, function (e) { box.innerHTML = '<p class="mv-empty">' + esc(e && e.message ? e.message : '搜尋失敗') + '</p>'; });

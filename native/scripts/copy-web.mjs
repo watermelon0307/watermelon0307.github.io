@@ -13,6 +13,8 @@
  *   tools/          Blender 建模腳本、測試腳本、本機伺服器原始碼——只在開發時用
  *   supabase/       雲端函式的原始碼，部署在 Supabase，不在手機上跑
  *   music-server/   網易雲雲端播放器的伺服器（Docker），不在手機上跑
+ *   ops/            營運後台（管理員用的網頁），App 用不到；放進 App 只會多一個不必要的管理介面
+ *   deploy/         自架伺服器的部署腳本與設定（Docker Compose、Caddy、信件範本），不在手機上跑
  *   .github/ .git/ .claude/ .preview/ node_modules/   版本控制、CI、開發工具的資料
  *   根目錄的 HANDOVER.md、ROADMAP.md、README.md、render.yaml   開發文件與部署設定
  *   任何位置的 *.py、*.sh、Dockerfile、Caddyfile、README.md、report.json（Blender 建模報告）、.gitignore
@@ -41,7 +43,7 @@ const DRY = process.argv.includes('--dry');
 
 const SKIP_TOP_DIRS = new Set([
   '.git', '.github', '.claude', '.preview', 'node_modules',
-  'native', 'preview', 'docs', 'tools', 'supabase', 'music-server',
+  'native', 'preview', 'docs', 'tools', 'supabase', 'music-server', 'ops', 'deploy',
 ]);
 const SKIP_TOP_FILES = new Set([
   'HANDOVER.md', 'ROADMAP.md', 'README.md', 'CLAUDE.md', 'render.yaml', '.gitignore', '.nojekyll',

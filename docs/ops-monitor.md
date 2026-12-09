@@ -44,10 +44,13 @@
 `yowen-auth-config.js` 有一個開關：
 
 ```js
-chatMonitorNotice: false,
+chatMonitorNotice: true,
 ```
 
-**內測期間是 `false`（關著）**：
+> **2026-12-09 起是 `true`（審計 M9）**：告知打開，查看紀錄（`chat_audit`）也由 `supabase/migrations/20270107_warmth_chat_audit_on.sql` 打開，
+> 隱私權政策（`legal/privacy.html`）第二節加了「聊天訊息副本」那一列。三個要一起維持一致：關掉其中一個之前，先改另外兩個的文字。
+
+以下是內測期間（`false`）的行為，留著做紀錄：
 - 不會跳出「第一次聊天的告知」；
 - 「設定 → 幫助與關於 → 關於與安全」**不會**出現「營運人員可能查看對話」那一段；
 - 隱私說明的第一條改成照實說「登入之後，聊天訊息也會另外存一份在餘溫的伺服器（保留 180 天），不會公開給其他玩家」（以前寫「不會上傳到我們的伺服器」，現在已經不是真的）。
@@ -95,6 +98,7 @@ chatMonitorNotice: false,
 照 [docs/deploy/README.md](deploy/README.md) 第 4 步：「後端部署」先 dry-run、再 apply，`functions` 填 `llm`。
 
 ## 存取紀錄開關（2026-12-27 起）
-- 內測期間預設**關**：營運查看、搜尋對話不留紀錄，也不用先填名字（`warmth_config.chat_audit = false`）。
+- **2026-12-09 起打開**（`20270107_warmth_chat_audit_on.sql`）：營運查看、搜尋對話都留紀錄，打開對話前要先填名字。
+- 內測期間曾經預設**關**：營運查看、搜尋對話不留紀錄，也不用先填名字（`warmth_config.chat_audit = false`）。
 - 開關在後台「安全與權限」，或後端路由 `POST /admin/chat/audit {"on": true}`。
 - **正式上線或送商店審核前一定要打開**，同時把 `yowen-auth-config.js` 的 `chatMonitorNotice` 改成 `true`。

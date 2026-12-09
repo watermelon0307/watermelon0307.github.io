@@ -9,6 +9,8 @@
    - 雲端比較新、這台沒動過 → 自動換成雲端的（先在這台留一份，可以復原）
    - 兩邊都變了，或這台第一次遇到這個帳號的存檔 → 讓使用者選，不自動決定
    不同步的：相簿、畫板、記帳等 App 自己另外開的 IndexedDB，以及語音快取（/tts/）。沒有端對端加密。
+   只留在這台的金鑰：MCP Server 的 auth、讀字的金鑰、網易雲雲端播放器的鑰匙與登入通行證不上傳（設定本身照樣同步），
+   取回別台的存檔時保留這台原本的；換一台裝置要重新填（見 SECRET）。
    要使用者自己開啟（warmth.cloud.on＝帳號 id）。只在最上層頁面執行。
    window.YWCloud：open()、status()、enable()、disable()、syncNow()；狀態改變時 window 會收到 yw-cloud-change。 */
 (function () {
@@ -23,8 +25,15 @@
   const BUCKET = 'warmth-saves';
   const K_ON = 'warmth.cloud.on', K_ASK = 'warmth.cloud.asked', K_DEV = 'warmth.cloud.dev', K_OPT = 'warmth.cloud.optout';            // 帳號／裝置層級（所有身分共用）
   const K_REC = 'warmth.cloud.sync', K_ACT = 'warmth.cloud.act', K_NOTE = 'warmth.cloud.note';          // 每個身分自己的
-  // 不上傳的 localStorage：同步自己的紀錄、診斷、推播訂閱、這台裝置的一次性旗標、只屬於這台裝置的開關（warmth.local.*，例如「鎖機時也鎖住真的手機螢幕」）
-  const EXCL = /^(warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  // 不上傳的 localStorage：同步自己的紀錄、診斷、推播訂閱、這台裝置的一次性旗標、只屬於這台裝置的開關（warmth.local.*，例如「鎖機時也鎖住真的手機螢幕」）、
+  // 網易雲的登入通行證（warmth.ncm.auth，整個值就是憑證）
+  const EXCL = /^(warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
+  const SECRET = {
+    'warmth.connect.servers': { list: true, fields: ['auth'] },   // MCP Server 的金鑰（os/mcp.js）；清單照 id 對回這台的
+    'warmth.ocr': { fields: ['key'] },                             // 讀字用的 Google Vision／Gemini 金鑰（os/ocr.js）
+    'warmth.ncm.cloud': { fields: ['token'] },                     // 網易雲雲端播放器的鑰匙 MUSIC_SECRET（warmth-os.js）
+  };
   const SHARED_FALLBACK = /^(yowen_|yw\.idn|yw_ui$|yw_fx$|yw_asr_lang$|yw_call_|yw-home-hint$|warmth\.lang$|warmth\.coins$|warmth\.coinlog$|warmth\.owned$|warmth\.ui\.tone$|warmth\.lowpower$|warmth\.3d\.quality$|warmth\.install\.hint$|warmth\.intro\.|warmth\.acct\.|yuwen\.onboarding|wos_mode$|sb-)/;
   const NO_GZ = /\.(png|jpe?g|webp|gif|avif|heic|mp3|m4a|aac|ogg|opus|wav|mp4|webm|mov|zip|gz|woff2?)$/i;
   const CAN_GZ = typeof W.CompressionStream === 'function' && typeof W.DecompressionStream === 'function';
@@ -70,7 +79,7 @@
     cf_del: ['雲端的存檔會刪掉並停止同步；這台的資料不會動。', '云端的存档会删掉并停止同步；这台的数据不会动。', 'クラウドのセーブを削除して同期を止めます。この端末のデータはそのままです。', '클라우드 저장본을 삭제하고 동기화를 중지합니다. 이 기기의 데이터는 그대로입니다.', 'The cloud save is deleted and syncing stops. Data on this device stays.'],
     cf_undo: ['會換回被取代之前的那一份。', '会换回被取代之前的那一份。', '置き換え前のデータに戻します。', '교체 전 데이터로 되돌립니다.', 'This brings back the copy from before the replacement.'],
     n_scope: ['會同步：角色、聊天、記憶、個人設定與各 App 的偏好。不會同步：相簿、畫板、記帳等 App 另外存的檔案，以及語音快取。', '会同步：角色、聊天、记忆、个人设置与各 App 的偏好。不会同步：相册、画板、记账等 App 另外存的文件，以及语音缓存。', '同期されるもの：キャラクター、会話、記憶、個人設定、各アプリの設定。同期されないもの：アルバム・お絵かき・家計簿などアプリが別に保存するファイル、音声キャッシュ。', '동기화됨: 캐릭터, 대화, 기억, 개인 설정, 각 앱의 환경설정. 동기화 안 됨: 앨범·그림판·가계부 등 앱이 따로 저장하는 파일, 음성 캐시.', 'Synced: characters, chats, memories, your settings and app preferences. Not synced: files that apps such as the album, paint and ledger store separately, and the voice cache.'],
-    n_priv: ['存檔放在你帳號專屬的私人空間，內容包含你在這裡填過的金鑰與連線資料；沒有端對端加密。', '存档放在你账号专属的私人空间，内容包含你在这里填过的密钥与连接数据；没有端对端加密。', 'セーブはあなたのアカウント専用の非公開領域に保存されます。入力した API キーや接続情報も含まれます。エンドツーエンド暗号化ではありません。', '저장본은 계정 전용 비공개 공간에 보관되며, 입력한 API 키와 연결 정보가 포함됩니다. 종단 간 암호화는 아닙니다.', 'The save lives in a private space for your account and includes API keys and connection details you entered here. It is not end-to-end encrypted.'],
+    n_priv: ['存檔放在你帳號專屬的私人空間，內容包含你填過的 AI 服務金鑰；MCP Server、讀字和網易雲的金鑰只留在這台裝置，換裝置要重新填。沒有端對端加密。', '存档放在你账号专属的私人空间，内容包含你填过的 AI 服务密钥；MCP Server、读字和网易云的密钥只留在这台设备，换设备要重新填。没有端对端加密。', 'セーブはあなたのアカウント専用の非公開領域に保存され、入力した AI サービスの API キーも含まれます。MCP サーバー・文字読み取り・NetEase のキーはこの端末にだけ残り、機種変更時は入力し直しです。エンドツーエンド暗号化ではありません。', '저장본은 계정 전용 비공개 공간에 보관되며, 입력한 AI 서비스 API 키가 포함됩니다. MCP 서버·문자 인식·NetEase 키는 이 기기에만 남아 기기를 바꾸면 다시 입력해야 합니다. 종단 간 암호화는 아닙니다.', 'The save lives in a private space for your account and includes AI service keys you entered. Keys for MCP servers, text reading and NetEase stay on this device only, so you re-enter them on a new device. It is not end-to-end encrypted.'],
     tp_pull: ['已換成雲端較新的資料（{d}）', '已换成云端较新的数据（{d}）', 'クラウドの新しいデータに切り替えました（{d}）', '클라우드의 최신 데이터로 교체했습니다 ({d})', 'Switched to the newer cloud data ({d})'],
     tp_undo: ['復原', '恢复', '元に戻す', '되돌리기', 'Undo'],
     tp_stop: ['雲端存檔已在另一台裝置刪除，這台已停止同步', '云端存档已在另一台设备删除，这台已停止同步', 'クラウドのセーブは別の端末で削除されました。この端末の同期を止めました', '다른 기기에서 클라우드 저장본이 삭제되어 이 기기의 동기화를 중지했습니다', 'The cloud save was deleted on another device; syncing stopped here'],
@@ -219,10 +228,30 @@
   function pipe(bytes, Stream) { return new Response(new Blob([bytes]).stream().pipeThrough(new Stream('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
   function isShared(k) { const I = W.YWIdn; return I && typeof I.shared === 'function' ? !!I.shared(k) : SHARED_FALLBACK.test(k); }
   function lsKeys() { const a = []; let n = 0; try { n = localStorage.length; } catch (e) { n = 0; } for (let i = 0; i < n; i++) { const k = localStorage.key(i); if (k != null && !isShared(k) && !EXCL.test(k)) a.push(k); } return a.sort(); }
-  function lsExport() { const o = {}; lsKeys().forEach(function (k) { const v = lsGet(k); if (v != null) o[k] = v; }); return o; }
+  // 拿掉 SECRET 列的欄位（mine＝這台的值：有就補回這台的，沒有就留空）；解不開的值回 null＝不上傳／不寫入
+  function secretFix(k, v, mine) {
+    const d = SECRET[k]; if (!d || v == null) return v;
+    let o; try { o = JSON.parse(v); } catch (e) { return null; }
+    const isObj = function (x) { return !!x && typeof x === 'object' && !Array.isArray(x); };
+    const put = function (x, m) {
+      if (!isObj(x)) return x;
+      const y = Object.assign({}, x);
+      d.fields.forEach(function (f) { if (isObj(m) && m[f] != null && m[f] !== '') y[f] = m[f]; else delete y[f]; });
+      return y;
+    };
+    if (!d.list) return JSON.stringify(put(o, mine));
+    if (!Array.isArray(o)) return null;
+    const byId = new Map(); (Array.isArray(mine) ? mine : []).forEach(function (m) { if (isObj(m) && m.id != null) byId.set(String(m.id), m); });
+    return JSON.stringify(o.map(function (x) { return put(x, isObj(x) && x.id != null ? byId.get(String(x.id)) : null); }));
+  }
+  function secretMine(k) { if (!SECRET[k]) return null; try { return JSON.parse(lsGet(k) || 'null'); } catch (e) { return null; } }
+  function lsExport() { const o = {}; lsKeys().forEach(function (k) { const v = secretFix(k, lsGet(k), null); if (v != null) o[k] = v; }); return o; }
   function lsApply(o) {
     lsKeys().forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(o, k)) lsDel(k); });
-    Object.keys(o).forEach(function (k) { if (!isShared(k) && !EXCL.test(k) && typeof o[k] === 'string') lsSet(k, o[k]); });
+    Object.keys(o).forEach(function (k) {
+      if (isShared(k) || EXCL.test(k) || typeof o[k] !== 'string') return;
+      const v = secretFix(k, o[k], secretMine(k)); if (v != null) lsSet(k, v);
+    });
   }
   async function snapshot() {
     const L = local(); if (!L) throw mkErr('SAVE_LOCAL');
