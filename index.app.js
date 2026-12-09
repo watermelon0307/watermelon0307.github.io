@@ -22318,6 +22318,8 @@ class LdA {
 }
 const NdA = { key: "金鑰不對、已失效，或沒有使用這個服務的權限。重新複製一次金鑰，注意前後不要多貼空白。", url: "網址不對：確認填的是 API 網址（通常以 /v1 結尾），不是網站首頁；中轉站請試試切換「OpenAI 格式／Claude 格式」。", model: "模型名稱不對，或這把金鑰不能用這個模型。名稱要和服務商清單上的一模一樣（大小寫、連字號都要對），可以先留空只查模型清單。" };
 function kdA(e, A = {}) {
+  // 餘溫官方回「要先登入」：是登入過期或沒登入，不是金鑰的問題（官方不用填金鑰）
+  if (/要先登入餘溫|要先登入余温/.test(String(e?.message ?? e))) return { code: "HTTP 401・登入", message: String(e?.message ?? e).slice(0, 300), hint: "問題在「登入」。這台裝置的登入過期了（或還沒登入），跟虹幣、金鑰都沒關係：到「設定 → 帳號與身分」登出再登入一次就好。", cause: "login", causeLabel: "登入" };
   const t = vdA(e), i = e, n = i.status ?? (e instanceof GC ? e.status : void 0), s = MdA({ status: n, net: i.cause?.code ?? i.code, raw: String(i.message ?? e), modelGiven: A.modelGiven }), a = DdA[s], r = NdA[s], g = r ? `問題在「${a}」。${t.code.includes("網頁") ? t.hint : r}` : t.hint;
   return { ...t, hint: g, cause: s, causeLabel: a };
 }
