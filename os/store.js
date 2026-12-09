@@ -849,8 +849,22 @@
     return '<section class="st-gift st-gift4" id="stgift"><span class="gl" aria-hidden="true"></span>' + coin3d('free', 50) + '<div><small>' + esc(wg.title || g.title) + '</small>' +
       '<ul class="st-gl"><li><b>' + nf(amt) + '</b> 新人贈送虹幣 · 等值 ¥' + (Math.round(cny * 100) / 100) + ' 站內消費額度</li>' + (chats ? '<li><b>' + nf(chats) + '</b> 次額外對話額度</li>' : '') + (vo ? '<li><b>' + vo + '</b> 秒免費語音通話</li>' : '') + (vi ? '<li><b>' + vi + '</b> 秒免費視訊通話</li>' : '') +
         (badge ? '<li>' + (WB ? WB.svg(badge, 18) + ' ' : '') + '新人紀念徽章 <b>1</b> 枚（可顯示在個人頁）</li>' : '') + '</ul>' +
-      '</div><button type="button" data-s="welcome">領取</button></section>';
+      '</div>' + shareRow() + '<button type="button" data-s="welcome">領取</button></section>';
   }
+  // 新人禮要先轉發到 QQ／微信幾次（TOP.YWShare 偵測；對方不用註冊）
+  function SHR() { return TOP.YWShare || null; }
+  function shareRow() {
+    var SH = SHR(); if (!SH || !SH.need()) return '';
+    var need = SH.need(), n = Math.min(SH.count(), need);
+    return '<div class="st-gsh" id="stgsh"><p><span>轉發到 QQ／微信就能領，對方不用註冊</span><b id="stgshn">' + n + '/' + need + '</b></p><i class="st-gshbar"><i id="stgshbar" style="width:' + Math.round(n / need * 100) + '%"></i></i>' +
+      '<div class="st-gshb"><button type="button" class="wx" data-s="wshare" data-v="wechat">微信</button><button type="button" class="qq" data-s="wshare" data-v="qq">QQ</button>' + (SH.canSystem() ? '<button type="button" data-s="wshare" data-v="system">其他</button>' : '') + '</div></div>';
+  }
+  function paintShareRow(r) {
+    var SH = SHR(), nEl = document.getElementById('stgshn'), bar = document.getElementById('stgshbar'); if (!SH || !nEl) return;
+    var need = SH.need() || 1, n = Math.min(SH.count(), need); nEl.textContent = n + '/' + need; if (bar) bar.style.width = Math.round(n / need * 100) + '%';
+    if (r) toast(r.ok ? (SH.done() ? '轉發夠了，可以領新人見面禮了' : '偵測到轉發，還差 ' + (need - n) + ' 次') : r.why === 'cancel' ? '這次沒有轉發出去' : r.copied ? '連結已經複製了，貼給微信好友後回到這裡' : '沒有偵測到轉發，轉發完記得回到這裡');
+  }
+  try { TOP.addEventListener('ywshare', function () { paintShareRow(null); }); } catch (e) {}
   // 只放今天真的有的四件事（虹幣不能轉給別的帳號，所以沒有轉贈、收款）
   function actsHtml() {
     var a = function (attr, d, n) { return '<button type="button" ' + attr + '><i>' + svg(d) + '</i><span>' + n + '</span></button>'; };
@@ -1246,6 +1260,8 @@
     }
     else if (a === 'length') { try { TOP.YWLen.sheet(); } catch (er) { toast('聊天長度暫時打不開'); } }
     else if (a === 'local') W.go('Wallet.dc.html#local');
+    else if (a === 'wshare') { var SH0 = SHR(); if (SH0) { b.disabled = true; SH0.share(b.getAttribute('data-v')).then(function (r) { b.disabled = false; paintShareRow(r); }, function () { b.disabled = false; }); } }
+    else if (a === 'welcome' && SHR() && !SHR().done()) { var SH1 = SHR(); toast('還要轉發 ' + (SH1.need() - SH1.count()) + ' 次到 QQ／微信才能領'); var gs = document.getElementById('stgsh'); if (gs) { gs.classList.remove('nudge'); void gs.offsetWidth; gs.classList.add('nudge'); } }
     else if (a === 'welcome') {
       b.disabled = true; b.textContent = '領取中…';
       OF.welcome().then(function (r) {

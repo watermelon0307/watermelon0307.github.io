@@ -161,10 +161,11 @@
     if (!BASE) return Promise.reject(new Error('沒有設定後端'));
     opt = opt || {};
     return window.fetch(BASE + path, { method: opt.body ? 'POST' : 'GET', headers: Object.assign({ 'content-type': 'application/json' }, opt.headers || {}), body: opt.body ? JSON.stringify(opt.body) : undefined })
-      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok) { var e = new Error((j && (j.error && j.error.message || j.error)) || ('後端回應錯誤（' + r.status + '）')); e.status = r.status; throw e; } return j; }); });
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok) { var e = new Error((j && (j.error && j.error.message || j.error)) || ('後端回應錯誤（' + r.status + '）')); e.status = r.status; if (j && j.code) e.code = j.code; if (j) e.data = j; throw e; } return j; }); });
   }
   // 這台裝置的代碼（和雲端存檔共用 warmth.cloud.dev，所有身分、所有帳號共用）：新人禮、每日任務領取時帶上，
   // 後端用它（只存雜湊）限制同一台裝置開小帳號一直領。隨機產生，不含任何個人資料。
+  function shareNeed(g) { try { if (g && g.shares != null && window.YWShare) window.YWShare.setNeed(g.shares); } catch (e) {} }
   function devHeader() {
     try {
       var d = null; try { d = JSON.parse(localStorage.getItem('warmth.cloud.dev') || 'null'); } catch (e) {}
@@ -193,7 +194,7 @@
   }
   function plans() {
     if (state.plans) return Promise.resolve(state.plans);
-    return nativeFetch(BASE + '/plans', { headers: APIKEY ? { apikey: APIKEY } : {} }).then(function (r) { if (!r.ok) throw new Error('讀不到方案'); return r.json(); }).then(function (j) { state.plans = j; return j; });
+    return nativeFetch(BASE + '/plans', { headers: APIKEY ? { apikey: APIKEY } : {} }).then(function (r) { if (!r.ok) throw new Error('讀不到方案'); return r.json(); }).then(function (j) { state.plans = j; shareNeed(j && j.welcomeGift); return j; });
   }
 
   // 每個人都用「餘溫模型」：登入後自動接上並設成預設（每台裝置只做一次；之後使用者自己改回別的就尊重）。
@@ -248,9 +249,10 @@
     myFeedback: function () { return api('/feedback'); },
     cancel: function (code) { return api('/order/cancel', { body: { code: code } }); },
     spend: function (kind, sku) { return api('/spend', { body: { kind: kind, sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
-    wallet: function (n) { return api('/wallet' + (n ? '?limit=' + n : '')); },
+    wallet: function (n) { return api('/wallet' + (n ? '?limit=' + n : '')).then(function (w) { shareNeed(w && w.welcome); return w; }); },
     limits: function (b) { return b ? api('/limits', { body: b }) : api('/limits'); },
-    welcome: function () { return api('/welcome', { body: {}, headers: devHeader() }); },
+    // 新人禮：連同本機偵測到的「轉發到 QQ／微信」紀錄一起送（yw-share.js；伺服器要求 welcome.shares 次）
+    welcome: function () { var S = window.YWShare; return api('/welcome', { body: { shares: S ? S.list() : [] }, headers: devHeader() }).catch(function (e) { if (e && e.code === 'need_share' && e.data) shareNeed({ shares: e.data.need }); throw e; }); },
     usageInfo: function () { return api('/usage'); },                                          // 用量查詢：{ today, month, pack, recent, packTx, callFree, dayRcCap, rcToday, ready }
     buyQpack: function (sku, ref) { return api('/qpack/buy', { body: { sku: sku, ref: ref } }).then(function (r) { state.quotaAt = 0; return r; }); },   // 用充值虹幣買額外對話包（ref：按一次產生一個，重送不會重買）
     tasks: function () { return api('/tasks'); },                                              // 每日任務：{ day, left, tasks: [{ id, title, reward, progress, goal, state }] }

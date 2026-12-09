@@ -231,7 +231,9 @@
       var k = rKey(x), had = st.rewards[k];
       if (had && had.ok && (once !== false)) return Promise.resolve({ key: k, ok: true, already: true });
       if (x.kind === 'badge') { st.rewards[k] = { ok: true, at: Date.now(), label: x.label || x.id, src: 'local' }; logIt('reward', k); save(); fire({ type: 'reward', key: k }); return Promise.resolve({ key: k, ok: true }); }
-      var OF = window.YWOfficial;
+      var OF = window.YWOfficial, SH = window.YWShare;
+      // 新人見面禮要先轉發到 QQ／微信（yw-share.js 偵測；對方不用註冊）
+      if (x.share && SH && !SH.done()) return Promise.resolve({ key: k, ok: false, share: true, msg: '還要轉發 ' + (SH.need() - SH.count()) + ' 次到 QQ／微信才能領新人見面禮' });
       if (!OF || !OF.base) return Promise.resolve({ key: k, ok: false, msg: '這個版本沒有連上官方後端，登入後再領' });
       var p = x.kind === 'welcome' ? OF.welcome() : x.kind === 'checkin' ? OF.claimTask('checkin') : Promise.reject(new Error('不認得的獎勵'));
       return p.then(function (j) {
@@ -241,7 +243,7 @@
         var msg = String(e && e.message || e);
         // 伺服器說已經領過：記成領過（不會重複發）
         if (e && e.status === 409 || /領過/.test(msg)) { st.rewards[k] = { ok: true, at: Date.now(), label: x.label || k, amount: 0, src: 'server', already: true }; save(); return { key: k, ok: true, already: true, msg: msg }; }
-        return { key: k, ok: false, msg: e && e.status === 401 ? '要先登入才能領' : msg };
+        return { key: k, ok: false, share: !!(e && e.code === 'need_share'), msg: e && e.status === 401 ? '要先登入才能領' : msg };
       });
     }));
   }
@@ -295,8 +297,10 @@
         var b = e.target.closest('[data-t]'); if (!b) return;
         var k = b.getAttribute('data-t');
         if (k === 'skip') skipStep(); else if (k === 'pause') pause(); else if (k === 'next') next(); else if (k === 'quit') skipChapter(); else if (k === 'go') { var s = curStep(); if (s) doAction(s); }
+        else if (k === 'share') { var SH = window.YWShare, s3 = curStep(); if (!SH) return; b.disabled = true; SH.share(b.getAttribute('data-v')).then(function (r) { b.disabled = false; paintShare(r); }, function () { b.disabled = false; }); }
         else if (k === 'claim') { var s2 = curStep(); if (s2 && s2.reward) { b.disabled = true; claim(s2.reward, s2.reward_once !== false).then(function (rs) { paintCoins(s2, rs); }); } }
       });
+      window.addEventListener('ywshare', function () { paintShare(null); });
     }
     function frameOf(page) {
       if (page && curPage() !== page) return null;
@@ -361,8 +365,26 @@
     function coinsHtml(s) {
       var rs = arr(s.reward), tot = 0;
       var rows = rs.map(function (r) { tot += +r.amount || 0; var had = st.rewards[rKey(r)]; return '<li><span>' + esc(r.label) + '</span><b>' + Number(r.amount || 0).toLocaleString('en-US') + '</b><em data-k="' + esc(rKey(r)) + '">' + (had && had.ok ? (had.already ? '之前領過' : '已領') : '') + '</em></li>'; }).join('');
-      return '<div class="ywt-coins"><div class="ywt-ctot"><small>新手可取得</small><b>' + tot.toLocaleString('en-US') + '</b><span>虹幣</span></div><ul>' + rows + '</ul>' +
+      return '<div class="ywt-coins"><div class="ywt-ctot"><small>新手可取得</small><b>' + tot.toLocaleString('en-US') + '</b><span>虹幣</span></div><ul>' + rows + '</ul>' + shareHtml(rs) +
         '<button type="button" class="ywt-b p" data-t="claim">' + (rs.every(function (r) { var h = st.rewards[rKey(r)]; return h && h.ok; }) ? '都領好了' : '領取') + '</button><p class="ywt-cmsg" hidden></p></div>';
+    }
+    // 轉發到 QQ／微信的進度與按鈕（只有見面禮還沒領、而且要轉發時才出現）
+    function shareHtml(rs) {
+      var SH = window.YWShare, w = rs.filter(function (r) { return r.share; })[0], had = w && st.rewards[rKey(w)];
+      if (!SH || !w || (had && had.ok) || !SH.need()) return '';
+      var n = Math.min(SH.count(), SH.need()), need = SH.need();
+      return '<div class="ywt-share"><p><span>轉發到 QQ／微信</span><b data-sh="n">' + n + '/' + need + '</b><i class="ywt-shbar"><i data-sh="bar" style="width:' + Math.round(n / need * 100) + '%"></i></i></p>' +
+        '<div class="ywt-shb"><button type="button" class="ywt-b wx" data-t="share" data-v="wechat">微信</button><button type="button" class="ywt-b qq" data-t="share" data-v="qq">QQ</button>' +
+        (SH.canSystem() ? '<button type="button" class="ywt-b" data-t="share" data-v="system">其他</button>' : '') + '</div>' +
+        '<small data-sh="msg">對方不用註冊，轉發出去再回來這裡就算一次</small></div>';
+    }
+    function paintShare(r) {
+      var SH = window.YWShare; if (!tip || !SH) return;
+      var n = Math.min(SH.count(), SH.need()), need = SH.need() || 1, q = function (k) { return tip.querySelector('[data-sh="' + k + '"]'); };
+      if (q('n')) q('n').textContent = n + '/' + SH.need(); if (q('bar')) q('bar').style.width = Math.round(n / need * 100) + '%';
+      var m = q('msg'); if (m && !r && SH.done()) m.textContent = '轉發夠了，可以按「領取」了';
+      if (m && r) m.textContent = r.ok ? (SH.done() ? '轉發夠了，可以按「領取」了' : '偵測到轉發，還差 ' + (need - n) + ' 次') : r.why === 'cancel' ? '這次沒有轉發出去' : r.copied ? '連結已經複製了，貼給微信好友後回到這裡' : '沒有偵測到轉發，轉發完記得回到這裡';
+      var b = tip.querySelector('[data-t="claim"]'); if (b && SH.done() && b.textContent === '再試一次') b.disabled = false;
     }
     function paintCoins(s, rs) {
       if (!tip) return;

@@ -21,6 +21,8 @@
 //   WARMTH_VISION_ADV    選填：1＝進階模型看得懂圖
 //   WARMTH_MAX_TOKENS    選填：每次回覆最多幾個 token（預設 1200，防止被拿去寫長文）；選了「聊天長度」的聊天照長度另外算（最多 WARMTH_MAX_TOKENS_LONG，預設 8000）
 //   WARMTH_WELCOME       選填：新人見面禮「HELLO WARMTH · 新人見面禮」的贈送虹幣（預設 3500；語音／視訊各 60 秒、新人紀念徽章，見 quota.ts 的 WELCOME；0＝整份不送）
+//   WARMTH_WELCOME_SHARES 選填：領新人禮前要轉發到 QQ／微信幾次（預設 5；0＝不用轉發）。對方不用註冊，前端偵測到轉發就算（見 yw-share.js）；
+//                        次數是前端回報的，伺服器只檢查格式與時間，擋不住改過的用戶端
 //   WARMTH_FIRST_DOUBLE  選填：首充雙倍——tier（預設：每個充值檔位第一次）｜once（帳號第一次充值）｜off
 //   WARMTH_TIP_CODES     選填：off＝不用程式裡的微信個人收款碼（TIP_WECHAT_CODE，付款人自己輸入金額、人工確認）
 //   WARMTH_TIP_WECHAT_CODE 選填：換一個微信收款碼內容（掃收款碼得到的網址）；營運後台上傳的收款碼圖片優先
@@ -612,9 +614,17 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   // 新人見面禮「HELLO WARMTH · 新人見面禮」：在錢包裡按「領取」（每個新帳號一次）
   // 贈送虹幣（不能買額外對話包、不能提現、不能用在正式通話）＋額外對話額度＋免費語音／視訊通話秒數＋新人紀念徽章
   const welcomeAmount = () => { const raw = get("WARMTH_WELCOME"); return raw === "" ? WELCOME.coins : Math.max(0, Math.floor(Number(raw) || 0)); };
+  const welcomeShares = () => { const raw = get("WARMTH_WELCOME_SHARES"); return raw === "" ? 5 : Math.max(0, Math.min(20, Math.floor(Number(raw) || 0))); };
+  // 前端回報的轉發紀錄 [{ at, via }]：只算 30 天內、via 是 qq／wechat／system、彼此隔 3 秒以上的
+  const sharesOf = (b: any) => {
+    const now = Date.now(), list = Array.isArray(b && b.shares) ? b.shares.slice(0, 50) : [];
+    const ats = list.filter((x: any) => x && ["qq", "wechat", "system"].includes(String(x.via)) && Number.isFinite(Number(x.at)) && Number(x.at) <= now + 60000 && now - Number(x.at) < 30 * 86400000).map((x: any) => Number(x.at)).sort((a: number, c: number) => a - c);
+    let n = 0, last = -Infinity; for (const t of ats) if (t - last >= 3000) { n++; last = t; }
+    return n;
+  };
   const welcomeGift = () => {
     const n = welcomeAmount();
-    return n ? { title: WELCOME.title, amount: n, cny: n / RATE, chats: WELCOME.chats, voiceSec: WELCOME.voiceSec, videoSec: WELCOME.videoSec, badge: WELCOME.badge, coinPerReply: COIN_PER_REPLY, firstDay: firstDayDaily(n, WELCOME.chats) } : null;
+    return n ? { title: WELCOME.title, amount: n, shares: welcomeShares(), cny: n / RATE, chats: WELCOME.chats, voiceSec: WELCOME.voiceSec, videoSec: WELCOME.videoSec, badge: WELCOME.badge, coinPerReply: COIN_PER_REPLY, firstDay: firstDayDaily(n, WELCOME.chats) } : null;
   };
   async function welcomeState(uid: string) {
     const g = welcomeGift();
@@ -632,6 +642,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (!n) return json(req, 404, { error: "現在沒有新人禮" });
     const had = await db("warmth_coin_tx?user_id=eq." + who.uid + "&kind=eq.welcome&select=id&limit=1");
     if (had && had.length) return json(req, 409, { error: "新人禮已經領過了" });
+    const need = welcomeShares();
+    if (need) { const b = await req.json().catch(() => ({})), have = sharesOf(b); if (have < need) return json(req, 400, { error: "還要轉發 " + (need - have) + " 次到 QQ／微信才能領", code: "need_share", need, have }); }
     const why = await claimGuard("welcome", who.uid, req, "welcome");
     if (why) return json(req, 429, { error: why === "device" ? "這台裝置已經有別的帳號領過新人禮了" : "這個網路今天已經有好幾個帳號領過新人禮了，明天再試試", code: "claim_limit", why });
     let r: any;
