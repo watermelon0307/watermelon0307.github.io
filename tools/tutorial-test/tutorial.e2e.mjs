@@ -295,28 +295,33 @@ async function run() {
   // ---- 10b 轉發偵測：系統分享成功才算、取消不算、5 秒內重複只算一次；QQ／微信要切走 ≥3 秒再回來 ----
   await p.evaluate(() => { window.__shareMode = 'ok'; navigator.share = () => window.__shareMode === 'ok' ? Promise.resolve() : Promise.reject(Object.assign(new Error('x'), { name: 'AbortError' })); window.open = () => null; });
   await T(p, (T) => T.start('ch01', { at: 3 })); await sleep(500);
-  ok(await p.$('.ywt-tip [data-t="share"][data-v="system"]'), '有系統分享面板：多一顆「其他」');
-  await p.click('.ywt-tip [data-t="share"][data-v="system"]'); await sleep(300);
+  eq(await p.$$eval('.ywt-tip [data-t="share"]', (a) => a.length), 1, '只有一顆「轉發」按鈕');
+  ok(await p.evaluate(() => { const w = document.querySelector('.ywt-coins .wb-svg'); return !!w && w.getAttribute('aria-label') === '新人紀念徽章'; }), '見面禮那一列畫出新人紀念徽章');
+  await p.click('.ywt-tip [data-t="share"]'); await sleep(300);
   eq(await p.evaluate(() => YWShare.count()), 1, '系統分享成功：算一次');
-  await p.click('.ywt-tip [data-t="share"][data-v="system"]'); await sleep(300);
+  await p.click('.ywt-tip [data-t="share"]'); await sleep(300);
   eq(await p.evaluate(() => YWShare.count()), 1, '5 秒內又按一次：不重複算');
   ok(/1<\/b>\/5|1\/5/.test(await p.evaluate(() => document.querySelector('.ywt-share p').textContent.replace(/\s/g, ''))), '卡片上的進度變成 1/5', await p.evaluate(() => document.querySelector('.ywt-share p').textContent));
   await p.evaluate(() => { window.__shareMode = 'cancel'; YWShare.list().forEach(() => 0); const a = YWShare.list(); a[0].at -= 10000; localStorage.setItem('warmth.welcome.shares', JSON.stringify(a)); });
-  await p.click('.ywt-tip [data-t="share"][data-v="system"]'); await sleep(300);
+  await p.click('.ywt-tip [data-t="share"]'); await sleep(300);
   eq(await p.evaluate(() => YWShare.count()), 1, '分享面板按取消：不算');
-  // QQ：切走（頁面藏起來）3.2 秒再回來才算；切走一下下不算
+  // 沒有系統分享面板（電腦、微信內建瀏覽器）：同一顆鈕改成複製連結，切走（頁面藏起來）3.2 秒再回來才算；切走一下下不算
+  await p.evaluate(() => { delete navigator.share; navigator.share = undefined; });
   const vis = (v) => p.evaluate((v) => { Object.defineProperty(document, 'visibilityState', { get: () => v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, v);
-  await p.click('.ywt-tip [data-t="share"][data-v="qq"]'); await sleep(200);
+  await p.click('.ywt-tip [data-t="share"]'); await sleep(200);
+  ok(/已複製/.test(await p.evaluate(() => document.querySelector('[data-sh="msg"]').textContent)), '沒有分享面板：告訴玩家連結已複製，去 QQ／微信貼');
   await vis('hidden'); await sleep(500); await vis('visible'); await sleep(200);
-  eq(await p.evaluate(() => YWShare.count()), 1, '打開 QQ 分享頁、0.5 秒就回來：不算');
+  eq(await p.evaluate(() => YWShare.count()), 1, '複製連結後 0.5 秒就回來：不算');
   await vis('hidden'); await sleep(3200); await vis('visible'); await sleep(300);
-  eq(await p.evaluate(() => YWShare.count()), 2, '打開 QQ 分享頁、切走 3 秒以上再回來：算一次');
+  eq(await p.evaluate(() => YWShare.count()), 2, '複製連結、切到別的 App 3 秒以上再回來：算一次');
   const okMsg = await p.evaluate(() => document.querySelector('[data-sh="msg"]').textContent);
   ok(/還差 3 次/.test(okMsg), '告訴玩家還差幾次', okMsg);
   // 補滿 5 次：「領取」改成去問後端（這裡沒後端，所以說要登入）
   await p.evaluate(() => { const t = Date.now() - 60000; localStorage.setItem('warmth.welcome.shares', JSON.stringify([0, 1, 2, 3, 4].map((i) => ({ at: t + i * 6000, via: i % 2 ? 'qq' : 'wechat' })))); window.dispatchEvent(new CustomEvent('ywshare')); });
   await sleep(200);
   ok(/5\/5/.test(await p.evaluate(() => document.querySelector('.ywt-share p').textContent.replace(/\s/g, ''))), '轉發 5 次：進度 5/5');
+  eq(await p.$$eval('.ywt-beads i.on', (a) => a.length), 5, '進度珠全亮');
+  ok(await p.evaluate(() => document.querySelector('.ywt-share').classList.contains('ready')), '轉發夠了：轉發鈕退成玻璃，領取鈕亮起來');
   await shot(p, 'coins-shared');
   await p.click('.ywt-tip [data-t="claim"]'); await sleep(600);
   ok(/登入|後端/.test(await cmsg()) && !/轉發/.test(await cmsg()), '轉發夠了：不再擋，改成要登入／連上後端才能領', await cmsg());

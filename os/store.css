@@ -603,19 +603,70 @@ a.st-btn { color: inherit; text-decoration: none; }
 .st-gift4 { align-items: flex-start; flex-wrap: wrap; }
 .st-gift4 > div { flex: 1 1 calc(100% - 64px); }
 .st-gift4 > button { flex: 1 0 100%; margin-top: 4px; }
-/* 2026-12-09 新人禮：轉發到 QQ／微信的進度 */
-.st-gsh { flex: 1 0 100%; margin-top: 6px; padding: 10px; border-radius: 16px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
-.st-gsh p { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 12px; color: #E3E0FF; }
-.st-gsh p span { flex: 1; }
-.st-gift .st-gsh p b { display: inline; margin: 0; font: 700 14px var(--latin); color: #fff; font-variant-numeric: tabular-nums; }
-.st-gshbar { display: block; height: 5px; margin: 7px 0 8px; border-radius: 3px; background: rgba(255, 255, 255, .14); overflow: hidden; }
-.st-gshbar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #4FBF73, #3E9BE0); transition: width .4s; }
-.st-gshb { display: flex; gap: 6px; }
-.st-gift .st-gshb button { flex: 1; height: 40px; padding: 0 10px; font-size: 13.5px; color: #fff; background: rgba(255, 255, 255, .14); box-shadow: none; }
-.st-gift .st-gshb button.wx { background: #1AAD5A; }
-.st-gift .st-gshb button.qq { background: #1F8FE5; }
-.st-gsh.nudge { animation: stGshNudge .5s; }
+/* 2026-12-09 新人見面禮：玻璃卡片（彩色光暈在後面，前面一層毛玻璃）＋一顆轉發鈕 */
+.st-hello { position: relative; margin-top: 12px; border-radius: 28px; overflow: hidden; isolation: isolate; color: var(--wk-ink, #1E2A3A); }
+.st-hello .sh-aura { position: absolute; z-index: -1; border-radius: 50%; filter: blur(26px); opacity: .85; pointer-events: none; }
+.st-hello .a1 { width: 62%; height: 70%; left: -14%; top: -18%; background: #FFD39C; animation: shDrift 11s ease-in-out infinite alternate; }
+.st-hello .a2 { width: 58%; height: 64%; right: -16%; top: -6%; background: #C9B4FA; animation: shDrift 13s ease-in-out -4s infinite alternate-reverse; }
+.st-hello .a3 { width: 70%; height: 56%; left: 18%; bottom: -24%; background: #F8B2C8; animation: shDrift 12s ease-in-out -7s infinite alternate; }
+@keyframes shDrift { to { transform: translate(8%, 6%) scale(1.08); } }
+.st-hello .sh-glass { position: relative; padding: 18px 16px 16px; border-radius: inherit; background: linear-gradient(150deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .28)); -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), inset 0 1px 0 rgba(255, 255, 255, .95), 0 18px 40px -22px rgba(90, 70, 150, .45); }
+.st-hello .sh-glass::before { content: ""; position: absolute; inset: 0 0 auto; height: 46%; border-radius: inherit; background: linear-gradient(180deg, rgba(255, 255, 255, .5), transparent); pointer-events: none; }
+.st-hello .sh-top { position: relative; display: flex; align-items: center; gap: 10px; }
+.st-hello .sh-txt { flex: 1; min-width: 0; }
+.st-hello small { display: block; font: 600 10.5px/1.3 var(--mono, ui-monospace, monospace); letter-spacing: .16em; color: #9B6A3A; }
+.st-hello .sh-amt { display: flex; align-items: baseline; gap: 6px; margin: 4px 0 2px; }
+.st-hello .sh-amt b { font: 800 40px/1 -apple-system, "SF Pro Rounded", "Helvetica Neue", system-ui, sans-serif; letter-spacing: -.01em; font-variant-numeric: lining-nums tabular-nums;
+  background: linear-gradient(120deg, #E39B3D 10%, #E3698E 55%, #9A7BE6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.st-hello .sh-amt span { font-size: 14px; font-weight: 700; }
+.st-hello em { display: block; font-size: 12px; font-style: normal; opacity: .7; }
+.st-hello .sh-badge { flex: none; width: 84px; height: 84px; line-height: 0; filter: drop-shadow(0 10px 14px rgba(120, 70, 140, .35)); animation: shFloat 4.5s ease-in-out infinite; }
+@keyframes shFloat { 50% { transform: translateY(-4px) rotate(-3deg); } }
+.st-hello .sh-perks { position: relative; display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
+.st-hello .sh-perks li { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 11px 0 8px; border-radius: 999px; font-size: 12.5px; white-space: nowrap;
+  background: rgba(255, 255, 255, .5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .8), 0 4px 10px -8px rgba(80, 60, 140, .5); }
+.st-hello .sh-perks li b { font-weight: 800; font-variant-numeric: tabular-nums; }
+#stroot .st-hello .sh-perks svg:not(.wb-svg) { width: 16px; height: 16px; fill: none; stroke: #C0739A; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.st-hello .sh-share { position: relative; margin-top: 14px; padding: 14px; border-radius: 20px; background: rgba(255, 255, 255, .42); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .75), inset 0 -10px 20px -14px rgba(160, 120, 200, .35); }
+.st-hello .sh-sh-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.st-hello .sh-sh-h b { font-size: 14.5px; font-weight: 800; }
+.st-hello .sh-sh-h em { font: 800 15px -apple-system, "SF Pro Rounded", system-ui, sans-serif; opacity: 1; font-variant-numeric: tabular-nums lining-nums; }
+.st-hello .sh-beads { display: flex; gap: 8px; margin: 12px 0 8px; }
+.st-hello .sh-beads i { flex: 1; height: 10px; border-radius: 6px; background: rgba(120, 110, 170, .16); box-shadow: inset 0 1px 2px rgba(60, 50, 110, .18); transition: background .4s, box-shadow .4s; }
+.st-hello .sh-beads i.on { background: linear-gradient(90deg, #FFC27A, #F27D9C); box-shadow: 0 0 12px rgba(245, 140, 120, .65), inset 0 1px 0 rgba(255, 255, 255, .7); animation: shBead .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes shBead { from { transform: scaleY(.3); } }
+.st-hello .sh-bar { display: block; height: 10px; margin: 12px 0 8px; border-radius: 6px; background: rgba(120, 110, 170, .16); overflow: hidden; }
+.st-hello .sh-bar i { display: block; height: 100%; background: linear-gradient(90deg, #FFC27A, #F27D9C); transition: width .4s; }
+.st-hello .sh-share small { font: 500 12px/1.45 inherit; font-family: inherit; letter-spacing: 0; color: inherit; opacity: .72; }
+.st-hello button { font: inherit; cursor: pointer; border: 0; }
+.st-hello .sh-fwd { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 50px; margin-top: 12px; border-radius: 18px; font-size: 16px; font-weight: 800; letter-spacing: .12em; color: #fff;
+  background: linear-gradient(120deg, #F3A35C, #EA6F96 55%, #A07FEA); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 0 0 1px rgba(255, 255, 255, .25), 0 12px 24px -12px rgba(220, 100, 140, .85); transition: transform .15s, filter .2s; }
+#stroot .st-hello .sh-fwd svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.st-hello .sh-fwd:active { transform: scale(.97); }
+.st-hello .sh-fwd:disabled { filter: saturate(.6) brightness(1.05); }
+.st-hello .sh-claim { position: relative; display: block; width: 100%; height: 50px; margin-top: 10px; border-radius: 18px; font-size: 15.5px; font-weight: 800; letter-spacing: .06em; color: var(--wk-ink-2, #5A6478);
+  background: rgba(255, 255, 255, .45); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .8); transition: transform .15s; }
+.st-hello .sh-claim:active { transform: scale(.98); }
+/* 轉發夠了：轉發鈕退成玻璃，「領取」換成亮的 */
+.st-hello.ready .sh-fwd { height: 42px; font-size: 14px; letter-spacing: .04em; color: var(--wk-ink, #1E2A3A); background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .85); }
+.st-hello.ready .sh-claim { color: #fff; background: linear-gradient(120deg, #F3A35C, #EA6F96 55%, #A07FEA); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 12px 26px -12px rgba(220, 100, 140, .9); animation: shGlow 2.4s ease-in-out infinite; }
+@keyframes shGlow { 50% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 12px 30px -8px rgba(240, 120, 150, 1); } }
+.st-hello .sh-share.nudge { animation: stGshNudge .5s; }
 @keyframes stGshNudge { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+.st-hello.got { animation: stGiftOut .9s var(--ease, ease) forwards; }
+/* 夜色主題：深色玻璃 */
+html.wk-night .st-hello { color: var(--wk-ink, #EEF0FA); }
+html.wk-night .st-hello .sh-aura { opacity: .5; }
+html.wk-night .st-hello .a1 { background: #B66A2E; } html.wk-night .st-hello .a2 { background: #6A4FC9; } html.wk-night .st-hello .a3 { background: #B4416E; }
+html.wk-night .st-hello .sh-glass { background: linear-gradient(150deg, rgba(40, 42, 80, .62), rgba(24, 24, 56, .42)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 1px 0 rgba(255, 255, 255, .22), 0 18px 40px -22px rgba(0, 0, 0, .7); }
+html.wk-night .st-hello .sh-glass::before { background: linear-gradient(180deg, rgba(255, 255, 255, .1), transparent); }
+html.wk-night .st-hello small { color: #F2C08A; }
+html.wk-night .st-hello .sh-perks li, html.wk-night .st-hello .sh-share, html.wk-night .st-hello .sh-claim, html.wk-night .st-hello.ready .sh-fwd { background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+html.wk-night .st-hello .sh-claim, html.wk-night .st-hello.ready .sh-fwd { color: var(--wk-ink, #EEF0FA); }
+html.wk-night .st-hello.ready .sh-claim { color: #fff; background: linear-gradient(120deg, #F3A35C, #EA6F96 55%, #A07FEA); }
+html.wk-night .st-hello .sh-beads i, html.wk-night .st-hello .sh-bar { background: rgba(255, 255, 255, .1); }
+html.wk-night .st-hello .sh-beads i.on { background: linear-gradient(90deg, #FFC27A, #F27D9C); }
 .st-gtab { margin: 8px 0 6px; border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line2); font-size: 12px; color: var(--ink); }
 .st-gtab > div { display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 6px 10px; border-bottom: 1px solid rgba(127, 127, 127, .12); font-variant-numeric: tabular-nums; }
 .st-gtab > div:last-child { border-bottom: 0; }
@@ -630,3 +681,5 @@ a.st-btn { color: inherit; text-decoration: none; }
 .st-gift4 em { line-height: 1.6; }
 .st-gift4 em b { display: inline; margin: 0; font: inherit; font-weight: 700; color: inherit; }
 .st-qpacks .st-li .x { color: var(--gold2); box-shadow: inset 0 0 0 1px rgba(205, 181, 138, .45); }
+#stroot svg.wb-svg { width: auto; height: auto; stroke: none; }   /* 徽章自己有顏色：不要吃到 #stroot svg 的線條樣式 */
+html.wk-night .st-hello .sh-share small, .st-hello .sh-share small { color: inherit; }

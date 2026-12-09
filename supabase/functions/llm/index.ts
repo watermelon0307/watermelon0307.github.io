@@ -615,10 +615,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   // 贈送虹幣（不能買額外對話包、不能提現、不能用在正式通話）＋額外對話額度＋免費語音／視訊通話秒數＋新人紀念徽章
   const welcomeAmount = () => { const raw = get("WARMTH_WELCOME"); return raw === "" ? WELCOME.coins : Math.max(0, Math.floor(Number(raw) || 0)); };
   const welcomeShares = () => { const raw = get("WARMTH_WELCOME_SHARES"); return raw === "" ? 5 : Math.max(0, Math.min(20, Math.floor(Number(raw) || 0))); };
-  // 前端回報的轉發紀錄 [{ at, via }]：只算 30 天內、via 是 qq／wechat／system、彼此隔 3 秒以上的
+  // 前端回報的轉發紀錄 [{ at, via }]：只算 30 天內、via 是 qq／wechat／system／link、彼此隔 3 秒以上的
   const sharesOf = (b: any) => {
     const now = Date.now(), list = Array.isArray(b && b.shares) ? b.shares.slice(0, 50) : [];
-    const ats = list.filter((x: any) => x && ["qq", "wechat", "system"].includes(String(x.via)) && Number.isFinite(Number(x.at)) && Number(x.at) <= now + 60000 && now - Number(x.at) < 30 * 86400000).map((x: any) => Number(x.at)).sort((a: number, c: number) => a - c);
+    const ats = list.filter((x: any) => x && ["qq", "wechat", "system", "link"].includes(String(x.via)) && Number.isFinite(Number(x.at)) && Number(x.at) <= now + 60000 && now - Number(x.at) < 30 * 86400000).map((x: any) => Number(x.at)).sort((a: number, c: number) => a - c);
     let n = 0, last = -Infinity; for (const t of ats) if (t - last >= 3000) { n++; last = t; }
     return n;
   };

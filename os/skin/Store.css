@@ -142,11 +142,3 @@ html[data-wos-tone="sakura"]{--shc:rgba(200,70,120,.3)}html[data-wos-tone="mint"
 /* 軟膠囊（主色淡底）上選中的字：主色往墨色靠一點，四種配色對淡底都 ≥ 4.5:1 */
 html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
 
-/* 2026-12-09 新人禮的「轉發到 QQ／微信」：跟著主題配色；微信綠、QQ 藍保留品牌色 */
-html.wk #stroot .st-gsh { background: var(--wk-surface-2, rgba(127, 127, 127, .06)); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
-html.wk #stroot .st-gsh p { color: var(--wk-ink-2); }
-html.wk #stroot .st-gift .st-gsh p b { color: var(--wk-ink); }
-html.wk #stroot .st-gshbar { background: var(--wk-line-2); }
-html.wk #stroot .st-gift .st-gshb button { color: var(--wk-ink); background: var(--wk-surface); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
-html.wk #stroot .st-gift .st-gshb button.wx { color: #fff; background: #1AAD5A; box-shadow: none; }
-html.wk #stroot .st-gift .st-gshb button.qq { color: #fff; background: #1F8FE5; box-shadow: none; }

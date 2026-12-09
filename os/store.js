@@ -839,30 +839,48 @@
     var again = !!m && signed() && !S.wallet && !off() && !!S.walletErr;      // 讀失敗（不是還沒開放）才給「再試一次」
     return m ? '<p class="wl-why" id="stwhy">' + esc(m) + (again ? '<button type="button" class="wl-retry in" data-s="walletretry">再試一次</button>' : '') + '</p>' : '';
   }
+  // 新人見面禮「HELLO WARMTH · 新人見面禮」：玻璃卡片。上面是虹幣數字和紀念徽章，中間三項小禮物，
+  // 下面「轉發給 QQ／微信好友」只有一顆轉發鈕（TOP.YWShare 偵測；對方不用註冊），轉發夠了「領取」才會亮起來。
+  var SHI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3.8M7.6 8 12 3.6 16.4 8"/><path d="M5 12.6v5A2.4 2.4 0 0 0 7.4 20h9.2a2.4 2.4 0 0 0 2.4-2.4v-5"/></svg>';
   function giftHtml() {
     var w = S.wallet, wg = w && w.welcome && w.welcome.amount && !w.welcome.claimed ? w.welcome : null;
     if (!wg) return '';
     var g = gift(), pick = function (k) { return wg[k] != null ? wg[k] : g[k]; };
     var amt = wg.amount, cny = amt / (DATA.rate || 500), chats = pick('chats'), vo = pick('voiceSec'), vi = pick('videoSec'), badge = pick('badge');
-    // 新人見面禮「HELLO WARMTH · 新人見面禮」：只列五項（使用者要求不放對話次數表與規則說明）
-    var WB = window.WarmthBadge;
-    return '<section class="st-gift st-gift4" id="stgift"><span class="gl" aria-hidden="true"></span>' + coin3d('free', 50) + '<div><small>' + esc(wg.title || g.title) + '</small>' +
-      '<ul class="st-gl"><li><b>' + nf(amt) + '</b> 新人贈送虹幣 · 等值 ¥' + (Math.round(cny * 100) / 100) + ' 站內消費額度</li>' + (chats ? '<li><b>' + nf(chats) + '</b> 次額外對話額度</li>' : '') + (vo ? '<li><b>' + vo + '</b> 秒免費語音通話</li>' : '') + (vi ? '<li><b>' + vi + '</b> 秒免費視訊通話</li>' : '') +
-        (badge ? '<li>' + (WB ? WB.svg(badge, 18) + ' ' : '') + '新人紀念徽章 <b>1</b> 枚（可顯示在個人頁）</li>' : '') + '</ul>' +
-      '</div>' + shareRow() + '<button type="button" data-s="welcome">領取</button></section>';
+    var WB = window.WarmthBadge, bd = badge && WB && WB.get(badge);
+    var ic = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; };
+    var perks = (chats ? '<li>' + ic('<path d="M5 7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v5.5a3 3 0 0 1-3 3h-4.2L8 19v-3.5a3 3 0 0 1-3-3z"/>') + '<b>' + nf(chats) + '</b> 次額外對話</li>' : '') +
+      (vo ? '<li>' + ic('<path d="M7.2 4.5h2.6l1.4 4-1.9 1.3a10 10 0 0 0 4.9 4.9l1.3-1.9 4 1.4v2.6a2 2 0 0 1-2.2 2A15 15 0 0 1 5.2 6.7a2 2 0 0 1 2-2.2z"/>') + '<b>' + vo + '</b> 秒語音通話</li>' : '') +
+      (vi ? '<li>' + ic('<rect x="3.5" y="6.5" width="12" height="11" rx="2.6"/><path d="M15.5 10.5l5-3v9l-5-3z"/>') + '<b>' + vi + '</b> 秒視訊通話</li>' : '') +
+      (bd ? '<li>' + WB.svg(badge, 18) + bd.name + '</li>' : '');
+    return '<section class="st-hello' + (shareDone() ? ' ready' : '') + '" id="stgift"><i class="sh-aura a1"></i><i class="sh-aura a2"></i><i class="sh-aura a3"></i>' +
+      '<div class="sh-glass"><div class="sh-top"><div class="sh-txt"><small>' + esc(wg.title || g.title) + '</small>' +
+        '<p class="sh-amt"><b>' + nf(amt) + '</b><span>贈送虹幣</span></p><em>等值 ¥' + (Math.round(cny * 100) / 100) + ' 站內消費額度</em></div>' +
+        (bd ? '<div class="sh-badge" title="' + esc(bd.name) + '">' + WB.svg(badge, 84) + '</div>' : '') + '</div>' +
+      (perks ? '<ul class="sh-perks">' + perks + '</ul>' : '') + shareRow() +
+      '<button type="button" class="sh-claim" data-s="welcome">領取新人見面禮</button></div></section>';
   }
-  // 新人禮要先轉發到 QQ／微信幾次（TOP.YWShare 偵測；對方不用註冊）
   function SHR() { return TOP.YWShare || null; }
+  function shareDone() { var SH = SHR(); return !SH || !SH.need() || SH.done(); }
+  function beads(n, need) { var h = ''; for (var i = 0; i < need; i++) h += '<i' + (i < n ? ' class="on"' : '') + '></i>'; return h; }
   function shareRow() {
     var SH = SHR(); if (!SH || !SH.need()) return '';
-    var need = SH.need(), n = Math.min(SH.count(), need);
-    return '<div class="st-gsh" id="stgsh"><p><span>轉發到 QQ／微信就能領，對方不用註冊</span><b id="stgshn">' + n + '/' + need + '</b></p><i class="st-gshbar"><i id="stgshbar" style="width:' + Math.round(n / need * 100) + '%"></i></i>' +
-      '<div class="st-gshb"><button type="button" class="wx" data-s="wshare" data-v="wechat">微信</button><button type="button" class="qq" data-s="wshare" data-v="qq">QQ</button>' + (SH.canSystem() ? '<button type="button" data-s="wshare" data-v="system">其他</button>' : '') + '</div></div>';
+    var need = SH.need(), n = Math.min(SH.count(), need), many = need > 10;
+    return '<div class="sh-share" id="stgsh"><div class="sh-sh-h"><b>轉發給 QQ／微信好友</b><em id="stgshn">' + n + '/' + need + '</em></div>' +
+      (many ? '<i class="sh-bar"><i id="stgshbar" style="width:' + Math.round(n / need * 100) + '%"></i></i>' : '<div class="sh-beads" id="stgshb">' + beads(n, need) + '</div>') +
+      '<small id="stgshm">' + (n >= need ? '轉發好了，可以領取了' : '對方不用註冊，轉發完回到這裡就算一次') + '</small>' +
+      '<button type="button" class="sh-fwd" data-s="wshare">' + SHI + '<span>' + (n >= need ? '再轉發一次' : '轉發') + '</span></button></div>';
   }
   function paintShareRow(r) {
-    var SH = SHR(), nEl = document.getElementById('stgshn'), bar = document.getElementById('stgshbar'); if (!SH || !nEl) return;
-    var need = SH.need() || 1, n = Math.min(SH.count(), need); nEl.textContent = n + '/' + need; if (bar) bar.style.width = Math.round(n / need * 100) + '%';
-    if (r) toast(r.ok ? (SH.done() ? '轉發夠了，可以領新人見面禮了' : '偵測到轉發，還差 ' + (need - n) + ' 次') : r.why === 'cancel' ? '這次沒有轉發出去' : r.copied ? '連結已經複製了，貼給微信好友後回到這裡' : '沒有偵測到轉發，轉發完記得回到這裡');
+    var SH = SHR(), nEl = document.getElementById('stgshn'); if (!SH || !nEl || (r && r.why === 'replaced')) return;
+    var need = SH.need() || 1, n = Math.min(SH.count(), need), bar = document.getElementById('stgshbar'), bs = document.getElementById('stgshb'), m = document.getElementById('stgshm');
+    nEl.textContent = n + '/' + need; if (bar) bar.style.width = Math.round(n / need * 100) + '%';
+    if (bs) Array.prototype.forEach.call(bs.children, function (el, i) { el.classList.toggle('on', i < n); });
+    var done = n >= need, card = document.getElementById('stgift'), fw = document.querySelector('#stgsh .sh-fwd span');
+    if (card) card.classList.toggle('ready', done); if (fw) fw.textContent = done ? '再轉發一次' : '轉發';
+    var msg = r ? (r.ok ? (done ? '轉發好了，可以領取了' : '偵測到轉發，還差 ' + (need - n) + ' 次') : r.why === 'cancel' ? '這次沒有轉發出去' : r.copied ? '連結已複製，貼給 QQ／微信好友後回到這裡' : '沒有偵測到轉發，轉發完記得回到這裡')
+      : done ? '轉發好了，可以領取了' : '';
+    if (m && msg) m.textContent = msg;
   }
   try { TOP.addEventListener('ywshare', function () { paintShareRow(null); }); } catch (e) {}
   // 只放今天真的有的四件事（虹幣不能轉給別的帳號，所以沒有轉贈、收款）
@@ -1260,7 +1278,12 @@
     }
     else if (a === 'length') { try { TOP.YWLen.sheet(); } catch (er) { toast('聊天長度暫時打不開'); } }
     else if (a === 'local') W.go('Wallet.dc.html#local');
-    else if (a === 'wshare') { var SH0 = SHR(); if (SH0) { b.disabled = true; SH0.share(b.getAttribute('data-v')).then(function (r) { b.disabled = false; paintShareRow(r); }, function () { b.disabled = false; }); } }
+    else if (a === 'wshare') {
+      var SH0 = SHR(); if (!SH0) return;
+      var sys = SH0.canSystem(), mm = document.getElementById('stgshm');
+      if (sys) b.disabled = true; else { if (mm) mm.textContent = '連結已複製，貼給 QQ／微信好友後回到這裡'; toast('連結已複製，打開 QQ 或微信貼給好友'); }   // 沒有分享面板時要等玩家切回來，按鈕不鎖
+      SH0.share().then(function (r) { b.disabled = false; paintShareRow(r); }, function () { b.disabled = false; });
+    }
     else if (a === 'welcome' && SHR() && !SHR().done()) { var SH1 = SHR(); toast('還要轉發 ' + (SH1.need() - SH1.count()) + ' 次到 QQ／微信才能領'); var gs = document.getElementById('stgsh'); if (gs) { gs.classList.remove('nudge'); void gs.offsetWidth; gs.classList.add('nudge'); } }
     else if (a === 'welcome') {
       b.disabled = true; b.textContent = '領取中…';

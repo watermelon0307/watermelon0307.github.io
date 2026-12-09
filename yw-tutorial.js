@@ -297,7 +297,12 @@
         var b = e.target.closest('[data-t]'); if (!b) return;
         var k = b.getAttribute('data-t');
         if (k === 'skip') skipStep(); else if (k === 'pause') pause(); else if (k === 'next') next(); else if (k === 'quit') skipChapter(); else if (k === 'go') { var s = curStep(); if (s) doAction(s); }
-        else if (k === 'share') { var SH = window.YWShare, s3 = curStep(); if (!SH) return; b.disabled = true; SH.share(b.getAttribute('data-v')).then(function (r) { b.disabled = false; paintShare(r); }, function () { b.disabled = false; }); }
+        else if (k === 'share') {
+          var SH = window.YWShare; if (!SH) return;
+          var sys = SH.canSystem(), mg = tip.querySelector('[data-sh="msg"]');
+          if (sys) b.disabled = true; else if (mg) mg.textContent = '連結已複製，打開 QQ 或微信貼給好友，再回到這裡';   // 沒有分享面板時要等玩家切回來，按鈕不鎖
+          SH.share().then(function (r) { b.disabled = false; paintShare(r); }, function () { b.disabled = false; });
+        }
         else if (k === 'claim') { var s2 = curStep(); if (s2 && s2.reward) { b.disabled = true; claim(s2.reward, s2.reward_once !== false).then(function (rs) { paintCoins(s2, rs); }); } }
       });
       window.addEventListener('ywshare', function () { paintShare(null); });
@@ -364,27 +369,34 @@
     }
     function coinsHtml(s) {
       var rs = arr(s.reward), tot = 0;
-      var rows = rs.map(function (r) { tot += +r.amount || 0; var had = st.rewards[rKey(r)]; return '<li><span>' + esc(r.label) + '</span><b>' + Number(r.amount || 0).toLocaleString('en-US') + '</b><em data-k="' + esc(rKey(r)) + '">' + (had && had.ok ? (had.already ? '之前領過' : '已領') : '') + '</em></li>'; }).join('');
+      var WB = window.WarmthBadge;
+      var rows = rs.map(function (r) { tot += +r.amount || 0; var had = st.rewards[rKey(r)]; return '<li><span>' + (r.kind === 'welcome' && WB ? WB.svg('badge-hello', 20) : '') + esc(r.label) + '</span><b>' + Number(r.amount || 0).toLocaleString('en-US') + '</b><em data-k="' + esc(rKey(r)) + '">' + (had && had.ok ? (had.already ? '之前領過' : '已領') : '') + '</em></li>'; }).join('');
       return '<div class="ywt-coins"><div class="ywt-ctot"><small>新手可取得</small><b>' + tot.toLocaleString('en-US') + '</b><span>虹幣</span></div><ul>' + rows + '</ul>' + shareHtml(rs) +
         '<button type="button" class="ywt-b p" data-t="claim">' + (rs.every(function (r) { var h = st.rewards[rKey(r)]; return h && h.ok; }) ? '都領好了' : '領取') + '</button><p class="ywt-cmsg" hidden></p></div>';
     }
-    // 轉發到 QQ／微信的進度與按鈕（只有見面禮還沒領、而且要轉發時才出現）
+    // 轉發給 QQ／微信好友：進度珠＋一顆「轉發」（只有見面禮還沒領、而且要轉發時才出現）
+    var SHI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3.8M7.6 8 12 3.6 16.4 8"/><path d="M5 12.6v5A2.4 2.4 0 0 0 7.4 20h9.2a2.4 2.4 0 0 0 2.4-2.4v-5"/></svg>';
     function shareHtml(rs) {
       var SH = window.YWShare, w = rs.filter(function (r) { return r.share; })[0], had = w && st.rewards[rKey(w)];
       if (!SH || !w || (had && had.ok) || !SH.need()) return '';
-      var n = Math.min(SH.count(), SH.need()), need = SH.need();
-      return '<div class="ywt-share"><p><span>轉發到 QQ／微信</span><b data-sh="n">' + n + '/' + need + '</b><i class="ywt-shbar"><i data-sh="bar" style="width:' + Math.round(n / need * 100) + '%"></i></i></p>' +
-        '<div class="ywt-shb"><button type="button" class="ywt-b wx" data-t="share" data-v="wechat">微信</button><button type="button" class="ywt-b qq" data-t="share" data-v="qq">QQ</button>' +
-        (SH.canSystem() ? '<button type="button" class="ywt-b" data-t="share" data-v="system">其他</button>' : '') + '</div>' +
-        '<small data-sh="msg">對方不用註冊，轉發出去再回來這裡就算一次</small></div>';
+      var need = SH.need(), n = Math.min(SH.count(), need), bs = '';
+      for (var i = 0; i < Math.min(need, 10); i++) bs += '<i' + (i < Math.round(n / need * Math.min(need, 10)) ? ' class="on"' : '') + '></i>';
+      return '<div class="ywt-share' + (n >= need ? ' ready' : '') + '"><p><span>轉發給 QQ／微信好友</span><b data-sh="n">' + n + '/' + need + '</b></p>' +
+        '<div class="ywt-beads" data-sh="beads">' + bs + '</div>' +
+        '<small data-sh="msg">' + (n >= need ? '轉發好了，可以按「領取」了' : '對方不用註冊，轉發完回到這裡就算一次') + '</small>' +
+        '<button type="button" class="ywt-fwd" data-t="share">' + SHI + '<span>' + (n >= need ? '再轉發一次' : '轉發') + '</span></button></div>';
     }
     function paintShare(r) {
-      var SH = window.YWShare; if (!tip || !SH) return;
-      var n = Math.min(SH.count(), SH.need()), need = SH.need() || 1, q = function (k) { return tip.querySelector('[data-sh="' + k + '"]'); };
-      if (q('n')) q('n').textContent = n + '/' + SH.need(); if (q('bar')) q('bar').style.width = Math.round(n / need * 100) + '%';
-      var m = q('msg'); if (m && !r && SH.done()) m.textContent = '轉發夠了，可以按「領取」了';
-      if (m && r) m.textContent = r.ok ? (SH.done() ? '轉發夠了，可以按「領取」了' : '偵測到轉發，還差 ' + (need - n) + ' 次') : r.why === 'cancel' ? '這次沒有轉發出去' : r.copied ? '連結已經複製了，貼給微信好友後回到這裡' : '沒有偵測到轉發，轉發完記得回到這裡';
-      var b = tip.querySelector('[data-t="claim"]'); if (b && SH.done() && b.textContent === '再試一次') b.disabled = false;
+      var SH = window.YWShare; if (!tip || !SH || (r && r.why === 'replaced')) return;
+      var need = SH.need() || 1, n = Math.min(SH.count(), need), q = function (k) { return tip.querySelector('[data-sh="' + k + '"]'); }, box = tip.querySelector('.ywt-share');
+      if (!box) return;
+      if (q('n')) q('n').textContent = n + '/' + need;
+      var bs = q('beads'); if (bs) Array.prototype.forEach.call(bs.children, function (el, i) { el.classList.toggle('on', i < Math.round(n / need * bs.children.length)); });
+      var done = n >= need; box.classList.toggle('ready', done);
+      var fw = box.querySelector('.ywt-fwd span'); if (fw) fw.textContent = done ? '再轉發一次' : '轉發';
+      var m = q('msg'), msg = r ? (r.ok ? (done ? '轉發好了，可以按「領取」了' : '偵測到轉發，還差 ' + (need - n) + ' 次') : r.why === 'cancel' ? '這次沒有轉發出去' : r.copied ? '連結已複製，貼給 QQ／微信好友後回到這裡' : '沒有偵測到轉發，轉發完記得回到這裡') : done ? '轉發好了，可以按「領取」了' : '';
+      if (m && msg) m.textContent = msg;
+      var b = tip.querySelector('[data-t="claim"]'); if (b && done && b.textContent === '再試一次') b.disabled = false;
     }
     function paintCoins(s, rs) {
       if (!tip) return;

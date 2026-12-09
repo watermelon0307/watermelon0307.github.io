@@ -5,14 +5,16 @@
  *   需要的次數由伺服器決定（/wallet、/plans 的 welcome.shares，環境變數 WARMTH_WELCOME_SHARES，預設 5；0＝不用轉發）。
  *
  * 怎麼「偵測」：瀏覽器拿不到 QQ／微信有沒有真的送出，所以用這幾個訊號：
+ *   畫面上只有一顆「轉發」：有系統分享面板就用 system，沒有就用 link。
  *   system ─ navigator.share()（手機系統分享面板，可以挑微信、QQ）：成功回來就算；按取消（AbortError）不算
+ *   link   ─ 複製「文字＋連結」，玩家自己切到 QQ／微信貼給朋友；切走 ≥3 秒再回來才算
  *   wechat ─ 先把連結複製起來，再打開微信（weixin://）；頁面切走 ≥3 秒再回來才算
  *   qq     ─ 打開 QQ 的分享頁（connect.qq.com/widget/shareqq）；同樣切走 ≥3 秒再回來才算
  *   每按一次最多算一次；5 秒內的重複紀錄只算一次。
  * 紀錄：localStorage「warmth.welcome.shares」= [{ at, via }]（最多留 30 筆）；領新人禮時 YWOfficial.welcome() 會一起送上去。
  *
  * API：
- *   YWShare.share(via)   → Promise<{ ok, via, count, need }>（via：'system' | 'wechat' | 'qq'；沒給就挑最合適的）
+ *   YWShare.share(via)   → Promise<{ ok, via, count, need, copied? }>（via：'system' | 'link' | 'wechat' | 'qq'；沒給就挑最合適的）
  *   YWShare.count() / need() / setNeed(n) / list() / done()
  *   YWShare.link() / text()   分享出去的連結與文字
  *   YWShare.canSystem()       這台裝置有沒有系統分享面板
@@ -82,12 +84,16 @@
 
   function share(via) {
     var u = link(), t = text();
-    via = via || (canSystem() ? 'system' : 'wechat');
+    via = via || (canSystem() ? 'system' : 'link');
     if (via === 'system') {
-      if (!canSystem()) return share('wechat');
+      if (!canSystem()) return share('link');
       return navigator.share({ title: '餘溫', text: t, url: u }).then(function () {
         record('system'); return { ok: true, via: 'system', count: count(), need: need() };
-      }, function (e) { return { ok: false, via: 'system', count: count(), need: need(), why: e && e.name === 'AbortError' ? 'cancel' : 'fail' }; });
+      }, function (e) { return e && e.name === 'AbortError' ? { ok: false, via: 'system', count: count(), need: need(), why: 'cancel' } : share('link'); });
+    }
+    // 沒有系統分享面板（電腦、微信／QQ 內建瀏覽器）：複製「文字＋連結」，玩家自己切到 QQ／微信貼給朋友，回來就算
+    if (via === 'link') {
+      return copy(t + ' ' + u).then(function (ok) { return waitAway('link').then(function (r) { r.copied = ok; return r; }); });
     }
     if (via === 'qq') {
       var q = 'https://connect.qq.com/widget/shareqq/index.html?url=' + encodeURIComponent(u) + '&title=' + encodeURIComponent('餘溫') + '&desc=' + encodeURIComponent(t) + '&summary=' + encodeURIComponent(t) + '&site=' + encodeURIComponent('餘溫');
