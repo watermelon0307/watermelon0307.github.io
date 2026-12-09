@@ -2769,6 +2769,8 @@
   W.loadScript = loadScript;
   // 聊天自動捲動（chat-scroll.js）：送出跳到最新、停在最新就跟著回覆、看舊訊息時顯示「↓ N 則新訊息」；示範模式也要
   W.adapt('Main', function () { loadScript('chat-scroll.js'); });
+  // 話題中心（chat-topics.js）：輸入框旁的「話題」鍵；題庫 topics-data.js 第一次打開面板才載入。示範模式也要
+  W.adapt('Main', function () { loadScript('chat-topics.js'); });
   // 角色庫（玩家開放的角色）：入口在聊天列表「＋新角色」旁邊；資料在 Supabase（char-lib.js），沒登入／沒連上時會說清楚
   W.adapt('Main', function () {
     if (window.__ywLibUI) return;

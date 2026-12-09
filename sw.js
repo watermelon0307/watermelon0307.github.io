@@ -9,7 +9,7 @@
    4. 推播服務換了訂閱：在這裡先重新訂閱，開著的頁面再把新的存到伺服器
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    只管同一個網站的 GET；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-09u";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-09v";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -46,7 +46,7 @@ const SHELL_LIST = [
   // 聊天
   "os/Main.dc.html", "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles.js", "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
   "os/chat-menu.css", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js", "os/ocr.js",
-  "os/chat-scroll.js", "os/chat-plus.js", "os/stk-plus.js", "os/char-plus.js", "os/favorites.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/Help.html", "os/help.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js", "os/char-lib-ui.js", "os/chat-voice.js", "os/chat-voice.css", "os/vn.js", "os/vn.css", "os/state-engine.js",
+  "os/chat-scroll.js", "os/chat-topics.js", "os/chat-plus.js", "os/stk-plus.js", "os/char-plus.js", "os/favorites.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/Help.html", "os/help.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js", "os/char-lib-ui.js", "os/chat-voice.js", "os/chat-voice.css", "os/vn.js", "os/vn.css", "os/state-engine.js",
   "os/Moments.dc.html", "os/skin/Moments.css",
   // 內建輸入法的程式（很小）；詞庫與筆畫資料不在這裡——第一次選到那個輸入法才下載，由 os/ime/ime.js 自己存在 yw-ime-data
   "os/ime/ime.js", "os/ime/zh.js", "os/ime/ja.js", "os/ime/ko.js", "os/ime/hw.js",
