@@ -339,4 +339,51 @@
     }
     apply(); refreshOn(apply);
   });
+
+  // ============================================================
+  // 介面工作室：預覽對話＝最近聊過天的角色（用你們真的最近幾句）；「指定聊天室」的角色照最近聊天排前三位
+  // ============================================================
+  W.adapt('Studio', function (inst) {
+    if (!W.live || !inst || !inst.CHARS || !inst.state || inst.__demoChars) return;
+    inst.__demoChars = true;
+    var base = inst.CHARS, T = {};
+    TPL3.forEach(function (k) { if (base[k]) T[k] = Object.assign({}, base[k], { m: base[k].m.slice() }); });
+    var FILL = ['在嗎？', '剛剛想到你。', '我在呀', '那等一下聊？', '好'];
+    inst.CHARS = demoSafe(base, { n: 'TA', i: 'T', av: 'linear-gradient(140deg, #8FB8FF, #C7A8FF)', st: '在線', m: FILL.slice() });
+    function textOf(m) {
+      var k = m.kind || 'text';
+      if (k !== 'text' || m.sender === 'system') return '';
+      return clip(String(m.content || '').replace(/\[\[[^\]]*\]\]/g, '').split(/\n+/)[0], 26);
+    }
+    function apply() {
+      Promise.all([chars(), W.api('/api/conversations').catch(function () { return []; })]).then(function (r) {
+        var list = r[0], convs = Array.isArray(r[1]) ? r[1] : [];
+        if (!list) return;
+        var at = {}, cid = {};
+        convs.forEach(function (c) { if (c && c.type === 'direct' && c.members && c.members.length === 1) { var id = c.members[0]; if (!(at[id] >= (c.lastMessageAt || 0))) { at[id] = c.lastMessageAt || 0; cid[id] = c.id; } } });
+        var sorted = list.slice().sort(function (a, b) { return (at[b.id] || 0) - (at[a.id] || 0); });
+        Object.keys(base).forEach(function (k) { delete base[k]; });
+        sorted.forEach(function (ch) {
+          var k = keyOf(ch), c = colorsOf(ch), t = T[k];
+          base[k] = { n: ch.name, i: lastChar(ch.name), av: t ? t.av : 'linear-gradient(140deg, ' + c.bg + ', ' + c.ink + ')', st: t ? t.st : '在線', m: t ? t.m.slice() : FILL.slice() };
+        });
+        if (inst.state.bindWho && inst.state.bindWho !== 'all' && !base[inst.state.bindWho]) inst.setState({ bindWho: 'all' });
+        else inst.setState({});
+        // 最近聊過天的那位：預覽換成你們真的最近幾句（TA、TA、你、TA、你）
+        var top = sorted[0];
+        if (!top || !cid[top.id]) return;
+        W.api('/api/conversations/' + encodeURIComponent(cid[top.id]) + '/messages?limit=40').then(function (ms) {
+          ms = Array.isArray(ms) ? ms : (ms && ms.messages) || [];
+          var npc = [], me = [];
+          ms.forEach(function (m) { var t = textOf(m); if (!t) return; (m.sender === 'user' ? me : npc).push(t); });
+          var w = base[keyOf(top)]; if (!w) return;
+          var n3 = npc.slice(-3), m2 = me.slice(-2);
+          if (n3.length < 3 || m2.length < 2) return;   // 聊得還不夠多：用不帶人設的句子
+          w.m = [n3[0], n3[1], m2[0], n3[2], m2[1]];
+          inst.setState({});
+        }).catch(function () {});
+      });
+    }
+    apply(); refreshOn(apply);
+  });
 })();

@@ -205,7 +205,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 其他頁：`os/demo-chars.js`（主畫面電話與小組件、短信〔自己建立的角色用 `/api/ai/design` 照人設回簡訊〕、我的好友／黑名單〔按鈕是真的 `/api/characters/:id/block`〕、時鐘、相簿、備忘錄、心情日曆、衣櫥）；信箱在 `os/adapters.js` 的 Letters。`WOS.demoSafe(base, ghost)`：Object.keys 只列真的、找不到的代號回「已刪除」的樣子。
 - 刪角色：`index.app.js` 的 `CMA` 連朋友圈貼文、留言一起刪；刪除路由呼叫 `globalThis.YWCharGone(id, name, { dup })`（`os/char-gone.js`）→ 清本機朋友圈、鍵名帶編號的本機資料、論壇 `POST /llm/forum/purge-char`（遷移 `20270102_warmth_forum_purge_char.sql`）；沒登入先排佇列 `warmth.chargone.forum`。
 - 測試：`node tools/moments-test/moments.e2e.mjs`（27 項）。
-- 還沒換的：Main 隱藏對話框的讀屏文字、介面工作室的預覽對話（示意用）。
+- 介面工作室的預覽對話＝最近聊過天的角色（`os/demo-chars.js` 的 Studio；聊得夠多就用你們真的最近幾句）。還沒換的：Main 隱藏對話框的讀屏文字。
 
 ## 8. localStorage 一覽
 
