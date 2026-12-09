@@ -2,7 +2,7 @@
  * 12 種聲音都是 WebAudio 即時合成的（雜訊加濾波、隨機排程的短音），沒有錄音檔，所以不佔下載空間、可以無限循環不重複。
  * 每一軌：音量（0～100）、左右聲道、開關時淡入淡出；音量拉到 0 一段時間後會把那一軌整個拆掉，不在背景空轉。
  * 只在這一頁開著時播放：離開時光番茄鐘就停（瀏覽器的限制，網頁不能在背景常駐放音樂）。
- * 計時結束的鈴聲也在這裡（chime）。 */
+ * 介面音效也在這裡（cue）：開始是玻璃風鈴＋鋼琴、暫停是水滴、完成是八音盒＋豎琴……都是模擬真實樂器的合成音，不是錄音檔，也不用 8-bit 音色。 */
 (function () {
   'use strict';
   // [id, 名稱, 分類]
@@ -182,19 +182,96 @@
   function master(v) { masterV = vol2g(v); if (out) out.gain.setTargetAtTime(masterV, ctx.currentTime, 0.2); }
   function stopAll() { Object.keys(T).forEach(function (k) { set(k, 0); }); }
   function playing() { return Object.keys(T).filter(function (k) { return T[k].v > 0; }); }
-  // 計時結束的鈴聲：專注結束是三個音往上，休息結束是兩個音往下
-  function chime(kind) {
-    if (!ready()) return;
-    var t = ctx.currentTime + 0.05, F = kind === 'break' ? [1320, 990] : [880, 1108, 1320], g = gain(0.5); g.connect(comp);
-    F.forEach(function (f, i) {
-      [1, 2.01, 3.02].forEach(function (h, j) {
-        var o = ctx.createOscillator(), e = ctx.createGain(); o.frequency.value = f * h; o.connect(e); e.connect(g);
-        var at = t + i * 0.22; e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(0.22 / (j + 1), at + 0.01); e.gain.exponentialRampToValueAtTime(0.0001, at + 1.8 - j * 0.4);
-        o.start(at); o.stop(at + 2);
-      });
-    });
+  // ===================== 介面音效 cue() =====================
+  // 用「真實樂器的發聲方式」合成：玻璃風鈴（不諧和泛音）、鋼琴（擊弦＋濾波衰減）、水滴（快速升頻）、木琴、八音盒、
+  // 豎琴（Karplus-Strong 撥弦）、茶杯輕碰、鳥鳴（頻率調變）、蓋章、翻紙、水晶共鳴（拍頻）、禮物盒、絲帶……
+  // 全部再經過一個短的房間殘響，聽起來比較像在桌邊發生，不是電子嗶嗶聲。沒有方波、沒有 8-bit 音色。
+  var fx = null, KS = {};
+  function fxBus() {
+    if (fx) return fx;
+    var dry = gain(0.62), wet = gain(0.26), cv = ctx.createConvolver(), n = Math.floor(ctx.sampleRate * 1.6), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (var ch = 0; ch < 2; ch++) { var d = ir.getChannelData(ch); for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2) * (i < 200 ? i / 200 : 1); }
+    cv.buffer = ir; dry.connect(comp); wet.connect(cv); cv.connect(comp);
+    fx = { connect: function (node) { node.connect(dry); node.connect(wet); } };
+    return fx;
   }
-  function tick() { if (!ready()) return; var tr = { bus: comp }; burst(tr, 'white', ctx.currentTime + 0.01, 0.02, 'bandpass', 2600, 3, 0.25, 0); }
+  function voice(at, pan) {
+    var g = gain(0), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if (p) { p.pan.value = pan || 0; g.connect(p); fxBus().connect(p); } else fxBus().connect(g);
+    return g;
+  }
+  function env(g, at, a, peak, dec) { g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(peak, at + a); g.gain.exponentialRampToValueAtTime(0.0001, at + a + dec); }
+  function osc(type, f, at, end, g) { var o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, at); o.connect(g); o.start(at); o.stop(end); return o; }
+  // 泛音組：[倍率, 音量, 衰減秒數]
+  function partials(at, f, P, peak, pan) { P.forEach(function (x) { if (f * x[0] > ctx.sampleRate * 0.42) return; var g = voice(at, pan); env(g, at, 0.004, peak * x[1], x[2]); osc('sine', f * x[0], at, at + x[2] + 0.1, g); }); }
+  function chimeBar(at, f, peak, pan) { partials(at, f, [[1, 1, 2.6], [2.76, 0.42, 1.4], [5.4, 0.2, 0.7], [8.93, 0.08, 0.35]], peak, pan); }
+  function piano(at, f, peak, pan, dur) {
+    dur = dur || 2.2; var g = voice(at, pan), lp = filt('lowpass', f * 6, 0.7); lp.connect(g);
+    lp.frequency.setValueAtTime(f * 7, at); lp.frequency.exponentialRampToValueAtTime(f * 1.6, at + dur * 0.7);
+    env(g, at, 0.006, peak, dur);
+    osc('triangle', f, at, at + dur + 0.1, lp); osc('triangle', f * 1.003, at, at + dur + 0.1, lp); osc('sine', f * 2, at, at + dur * 0.5, lp);
+    var h = voice(at, pan); env(h, at, 0.002, peak * 0.18, 0.04); var s = src('white', false), bp = filt('bandpass', f * 4, 1.2); s.connect(bp); bp.connect(h); s.start(at, Math.random() * 4, 0.06);
+  }
+  function drop(at, f, peak, pan) { var g = voice(at, pan), o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 2.3, at + 0.045); o.connect(g); env(g, at, 0.003, peak, 0.12); o.start(at); o.stop(at + 0.2); }
+  function bubble(at, f, peak, pan) { var g = voice(at, pan), o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 1.7, at + 0.07); o.connect(g); env(g, at, 0.006, peak, 0.09); o.start(at); o.stop(at + 0.15); }
+  function xylo(at, f, peak, pan) { partials(at, f, [[1, 1, 0.42], [3.93, 0.3, 0.08], [10.7, 0.08, 0.03]], peak, pan); var h = voice(at, pan); env(h, at, 0.001, peak * 0.2, 0.02); var s = src('white', false), bp = filt('bandpass', 3000, 1); s.connect(bp); bp.connect(h); s.start(at, Math.random() * 4, 0.03); }
+  function handbell(at, f, peak, pan) { partials(at, f, [[1, 1, 1.6], [2.32, 0.5, 1.0], [4.25, 0.25, 0.5], [6.1, 0.1, 0.25]], peak, pan); }
+  function musicbox(at, f, peak, pan) { partials(at, f, [[1, 1, 1.3], [3.01, 0.16, 0.5], [5.4, 0.06, 0.2]], peak, pan); var h = voice(at, pan); env(h, at, 0.001, peak * 0.12, 0.012); var s = src('white', false), hp = filt('highpass', 5000, 0.7); s.connect(hp); hp.connect(h); s.start(at, Math.random() * 4, 0.02); }
+  function ksBuf(f) {
+    var k = Math.round(f); if (KS[k]) return KS[k];
+    var sr = ctx.sampleRate, n = Math.floor(sr * 2.2), N = Math.max(2, Math.round(sr / f)), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0), last = 0;
+    for (var i = 0; i < N; i++) { last = last * 0.55 + (Math.random() * 2 - 1) * 0.45; d[i] = last; }
+    for (var j = N; j < n; j++) d[j] = 0.497 * (d[j - N] + d[j - N - 1 < 0 ? 0 : j - N - 1]);
+    return (KS[k] = b);
+  }
+  function harp(at, f, peak, pan) { var g = voice(at, pan), s = ctx.createBufferSource(), lp = filt('lowpass', 4200, 0.5); s.buffer = ksBuf(f); s.connect(lp); lp.connect(g); g.gain.setValueAtTime(peak, at); g.gain.setTargetAtTime(0.0001, at + 1.4, 0.3); s.start(at); }
+  function clink(at, peak, pan) { partials(at, 2380, [[1, 1, 0.34], [1.63, 0.6, 0.22], [2.57, 0.3, 0.12], [3.9, 0.12, 0.06]], peak, pan); }
+  function bird(at, peak, pan) {
+    var g = voice(at, pan), o = ctx.createOscillator(), b = rnd(2900, 3600); o.type = 'sine'; o.connect(g); o.frequency.setValueAtTime(b, at);
+    g.gain.setValueAtTime(0.0001, at);
+    for (var i = 0; i < 3; i++) { var t = at + i * 0.11; o.frequency.setValueAtTime(b, t); o.frequency.exponentialRampToValueAtTime(b * 1.45, t + 0.035); o.frequency.exponentialRampToValueAtTime(b * 1.05, t + 0.07); g.gain.linearRampToValueAtTime(peak, t + 0.01); g.gain.exponentialRampToValueAtTime(peak * 0.05, t + 0.08); }
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.42); o.start(at); o.stop(at + 0.45);
+  }
+  function noiseHit(at, type, f, q, peak, dec, pan, f2) { var g = voice(at, pan), s = src('white', false), x = filt(type, f, q); if (f2) x.frequency.exponentialRampToValueAtTime(f2, at + dec); s.connect(x); x.connect(g); env(g, at, 0.003, peak, dec); s.start(at, Math.random() * 4, dec + 0.05); }
+  function thump(at, f, peak, pan) { var g = voice(at, pan), o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 0.45, at + 0.12); o.connect(g); env(g, at, 0.003, peak, 0.16); o.start(at); o.stop(at + 0.22); }
+  function paper(at, dur, peak, pan) {
+    var g = voice(at, pan), s = src('pink', false), bp = filt('bandpass', 1800, 0.9), am = gain(0); s.connect(bp); bp.connect(am); am.connect(g);
+    bp.frequency.setValueAtTime(1400, at); bp.frequency.exponentialRampToValueAtTime(4200, at + dur);
+    am.gain.setValueAtTime(0, at); for (var i = 0; i < 6; i++) am.gain.linearRampToValueAtTime(rnd(0.3, 1), at + dur * (i + 1) / 7);
+    env(g, at, dur * 0.25, peak, dur * 0.8); s.start(at, Math.random() * 4, dur + 0.1);
+  }
+  function crystal(at, f, peak, pan) {
+    [[1, 1], [1.0035, 0.8], [2.01, 0.3], [2.99, 0.14]].forEach(function (x) { var g = voice(at, pan); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(peak * x[1], at + 0.09); g.gain.exponentialRampToValueAtTime(0.0001, at + 3.2); osc('sine', f * x[0], at, at + 3.3, g); });
+  }
+  function jelly(at, peak, pan) { var g = voice(at, pan), o = ctx.createOscillator(), v = ctx.createOscillator(), vg = gain(30); o.type = 'sine'; o.frequency.setValueAtTime(320, at); o.frequency.exponentialRampToValueAtTime(520, at + 0.09); v.frequency.value = 22; v.connect(vg); vg.connect(o.frequency); o.connect(g); env(g, at, 0.006, peak, 0.13); o.start(at); v.start(at); o.stop(at + 0.18); v.stop(at + 0.18); }
+  function cream(at, peak, pan) { noiseHit(at, 'lowpass', 900, 0.6, peak * 0.7, 0.09, pan); var g = voice(at, pan); env(g, at, 0.01, peak * 0.5, 0.1); osc('sine', 240, at, at + 0.14, g); }
 
-  window.TLSound = { TRACKS: TRACKS, ready: ready, set: set, pan: pan, master: master, stopAll: stopAll, playing: playing, chime: chime, tick: tick, ok: function () { return !!(window.AudioContext || window.webkitAudioContext); } };
+  var PENT = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093];
+  function pick() { return PENT[3 + Math.floor(Math.random() * 7)]; }
+  var CUE = {
+    start: function (t) { for (var i = 0; i < 4; i++) chimeBar(t + i * 0.13 + rnd(0, 0.05), pick() * 1.5, 0.09, rnd(-0.7, 0.7)); [261.63, 392, 523.25, 587.33].forEach(function (f, i) { piano(t + 0.18 + i * 0.07, f, 0.12, (i - 1.5) * 0.2, 2.6); }); },
+    pause: function (t) { drop(t, 820, 0.6, -0.2); bubble(t + 0.12, 520, 0.3, 0.2); bubble(t + 0.2, 640, 0.22, 0.3); },
+    resume: function (t) { xylo(t, 783.99, 0.3, -0.2); xylo(t + 0.1, 1046.5, 0.3, 0.2); handbell(t + 0.2, 1568, 0.07, 0); },
+    done: function (t) { [1046.5, 1318.51, 1567.98, 1318.51, 1760, 2093].forEach(function (f, i) { musicbox(t + i * 0.2, f, 0.16, rnd(-0.3, 0.3)); }); [261.63, 329.63, 392, 523.25, 659.25].forEach(function (f, i) { harp(t + 0.05 + i * 0.09, f, 0.32, (i - 2) * 0.2); }); },
+    brk: function (t) { clink(t, 0.3, -0.25); clink(t + 0.16, 0.2, -0.2); bird(t + 0.42, 0.09, 0.5); bird(t + 0.95, 0.07, 0.6); },
+    task: function (t) { thump(t, 150, 0.8, 0); noiseHit(t, 'lowpass', 1200, 0.7, 0.35, 0.06, 0); paper(t + 0.12, 0.22, 0.5, 0.2); },
+    level: function (t) { crystal(t, 1046.5, 0.08, -0.2); crystal(t + 0.05, 1567.98, 0.06, 0.2); [2093, 2349.3, 2637, 3136, 3520].forEach(function (f, i) { chimeBar(t + 0.3 + i * 0.09, f, 0.05, (i - 2) * 0.3); }); },
+    unlock: function (t) { thump(t, 190, 0.3, 0); paper(t + 0.04, 0.3, 0.14, -0.2); noiseHit(t + 0.32, 'bandpass', 2000, 1.4, 0.12, 0.26, 0.3, 7000); [1318.51, 1567.98, 2093].forEach(function (f, i) { chimeBar(t + 0.42 + i * 0.07, f, 0.07, 0.2); }); },
+    page: function (t) { paper(t, 0.18, 0.6, rnd(-0.3, 0.3)); },
+    plant: function (t) { thump(t, 120, 0.6, 0); noiseHit(t, 'lowpass', 700, 0.6, 0.3, 0.1, 0); chimeBar(t + 0.12, 2093, 0.08, 0.3); },
+    harvest: function (t) { [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach(function (f, i) { harp(t + i * 0.06, f, 0.26, (i - 2) * 0.2); }); chimeBar(t + 0.36, 2637, 0.06, 0); },
+    bloom: function (t) { [1567.98, 2093, 2637].forEach(function (f, i) { musicbox(t + i * 0.14, f, 0.1, 0.2); }); },
+    tap: function (t, v) { (v === 'drop' ? function () { drop(t, 1100, 0.4, 0); } : v === 'cream' ? function () { cream(t, 0.45, 0); } : function () { jelly(t, 0.35, 0); })(); }
+  };
+  var lastCue = {};
+  function cue(name, v) {
+    if (!CUE[name] || !ready()) return;
+    var now = ctx.currentTime; if (lastCue[name] && now - lastCue[name] < 0.06) return; lastCue[name] = now;
+    try { CUE[name](now + 0.02, v); } catch (e) { /* 音效失敗不影響操作 */ }
+  }
+  // 舊介面相容：chime('focus'／'break')、tick()
+  function chime(kind) { cue(kind === 'break' ? 'brk' : 'done'); }
+  function tick() { cue('tap'); }
+
+  window.TLSound = { TRACKS: TRACKS, ready: ready, set: set, pan: pan, master: master, stopAll: stopAll, playing: playing, chime: chime, tick: tick, cue: cue, CUES: Object.keys(CUE), ok: function () { return !!(window.AudioContext || window.webkitAudioContext); } };
 })();
