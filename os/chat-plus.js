@@ -1014,7 +1014,7 @@
         '<div class="xp-tf-body"><div class="xp-tf-ic" aria-hidden="true"><svg class="w" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/><path d="M24 13v12l7 5"/></svg><svg class="k" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/><path d="M14.5 24.5l6.5 6.5 13-14"/></svg></div>' +
         '<div class="xp-tf-st">' + esc(title(kind)) + '</div><div class="xp-tf-amt"><b>' + esc(shown(m.amt)) + '</b><small>' + esc(cur.name) + '</small></div>' +
         (m.note ? '<div class="xp-tf-note">' + esc(m.note) + '</div>' : '') +
-        '<div class="xp-tf-card" style="background:' + esc(bg) + '"><span>' + (mine ? '轉帳給 ' + esc(nm) : esc(nm) + ' 的轉帳') + '</span><b>' + esc(shown(m.amt)) + '<small>' + esc(cur.name) + '</small></b><i>餘溫 · 轉帳</i></div>' +
+        '<div class="xp-tf-card" style="background:' + esc(bg) + '"><span>' + (mine ? '轉帳給 ' + esc(nm) : esc(nm) + ' 的轉帳') + '</span><b>' + esc(shown(m.amt)) + '<small>' + esc(cur.name) + '</small></b><i>轉帳</i></div>' +
         (!mine && kind === 'wait' ? '<button type="button" class="xp-tf-go" data-x="accept" data-focus>收款</button><p class="xp-tf-tip">收款後存進你的錢包</p>' : '<p class="xp-tf-tip">' + (mine ? (kind === 'back' ? '錢已經回到你的錢包' : '已存入 ' + esc(nm) + ' 的錢包') : kind === 'ok' ? '已存入你的錢包' : '') + '</p>') +
         (!mine && kind === 'ok' ? '<button type="button" class="xp-tf-link" data-x="wallet">查看錢包 ›</button>' : '') +
         '</div></div>', mine ? '我的轉帳' : nm + ' 的轉帳');
