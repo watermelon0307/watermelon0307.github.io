@@ -195,6 +195,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 沙盒練習角色：角色 `data.sandbox: true`（`index.app.js` 的 `BS()` 有放行這個欄位），`ywSandboxFor` 讓它照 `YWTutorial.sandboxReply` 的劇本回覆，不經過計費。
 - 聊天操作的測試：`node tools/chat-ops-test/chat-ops.e2e.mjs`；教學的測試：`node tools/tutorial-test/tutorial.e2e.mjs`。兩個都會存截圖，交之前要看過。
 - 新人見面禮要先轉發到 QQ／微信：`yw-share.js`（`window.YWShare`，偵測規則寫在檔頭）；`YWOfficial.welcome()` 會把 `warmth.welcome.shares` 一起送；伺服器次數＝`WARMTH_WELCOME_SHARES`（預設 5，0＝關掉）。改了 `supabase/functions/llm/index.ts` 要重新部署函式。偵測只看「有沒有切出去再回來」，次數是前端回報的。
+- 兌換碼：資料表與函式在 `supabase/migrations/20270101_warmth_redeem_codes.sql`（碼存大寫英數，比對忽略大小寫、空白、-）；App 端 `os/store.js` 的 `codeSheet`／`redeemCode`，後台 `ops/ops-codes.js`。紅利走 `warmth_coins_add(..., 'code', ..., p_bonus)`，消費明細顯示「兌換碼」。
 - 踩過的坑：Main 頁面有全域 `.in{animation:pop}`，任何外層 class 叫 `in` 的元素都會跟著淡入，淡入時毛玻璃糊不到後面（祖先 opacity<1）；根畫布 `.wos-fit` 會被 focus／scrollIntoView 偷捲走，`os/bridge.js` 現在會歸零。
 
 ## 8. localStorage 一覽

@@ -101,6 +101,9 @@
 //   GET  /llm/admin/chats?filter=all|flagged|reported&q=&limit=   最近活躍的對話（只有代號，不含內容；q＝關鍵字，會留存取紀錄）
 //   GET  /llm/admin/chats/counts｜admin/chat?id=&after=｜admin/chat/log?limit=   打開一段對話（每次都留存取紀錄）、存取紀錄
 //   GET  /llm/admin/gifts；POST /llm/admin/gifts { target: user|all|filter, code, filter, coins, tier, days, pass, message, valid_days }；POST /llm/admin/gifts/revoke { id }
+//   ── 兌換碼（要先執行 20270101_warmth_redeem_codes.sql）
+//   POST /llm/code                    { code } 玩家在錢包「兌換碼」輸入，領紅利（贈送虹幣）→ { ok, got, note, coins, paid, bonus }；同一帳號同一碼一次、用滿／過期／作廢不能用、1 小時錯 10 次先停
+//   GET  /llm/admin/codes｜admin/codes/batch?id=；POST /llm/admin/codes { batch, coins, max_uses, count, valid_days, note, custom }；POST /llm/admin/codes/revoke { id }
 //        看對話的端點要帶 x-admin-name（營運的名字，encodeURIComponent 過），寫進存取紀錄
 //   ── ANGEL TALK 玩家論壇（要先執行 20261229_warmth_forum.sql）
 //   GET  /llm/forum/list?board=daily|chars|help|create&kind=player|character&sort=new|hot&q=&offset=&limit=&mine=1   貼文清單（不用登入；有登入會標 mine、liked）
@@ -1795,6 +1798,28 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       throw e;
     }
   }
+  // 兌換碼的資料庫呼叫：CODE_XXX: 訊息 → 400；還沒套用遷移 → 503
+  async function codesDb(req: Request, run: () => Promise<unknown>) {
+    try { return json(req, 200, await run()); } catch (e) {
+      const m = String((e as Error).message || ""), hit = /CODE_([A-Z]+):\s*([^"\\]+)/.exec(m);
+      if (hit) return json(req, hit[1] === "TAKEN" ? 409 : 400, { error: hit[2].trim(), code: "CODE_" + hit[1] });
+      if ((e as any).http === 404 || /PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "兌換碼還沒開通：要先套用 20270101_warmth_redeem_codes.sql（後端部署 → apply）", code: "not_ready" });
+      throw e;
+    }
+  }
+  const CODE_WHY: Record<string, [number, string]> = {
+    bad: [400, "兌換碼的格式不對，再看一下"], none: [404, "找不到這個兌換碼，看看有沒有打錯"], revoked: [410, "這個兌換碼已經停用了"],
+    expired: [410, "這個兌換碼已經過期了"], used_up: [410, "這個兌換碼已經被領完了"], already: [409, "這個兌換碼你已經用過了"], too_many: [429, "輸入錯太多次了，1 小時後再試"],
+  };
+  async function redeemCode(req: Request, who: { uid: string }) {
+    const b = await req.json().catch(() => ({})), code = String((b && b.code) || "").slice(0, 40);
+    if (!code.trim()) return json(req, 400, { error: "請輸入兌換碼", code: "bad" });
+    let r: any;
+    try { r = await rpc("warmth_code_redeem", { p_user: who.uid, p_code: code }); }
+    catch (e: any) { const m = String(e && e.message || ""); if (e && e.http === 404 || /PGRST202|42883|Could not find the function/.test(m)) return json(req, 503, { error: "兌換碼還沒開放，晚一點再來", code: "not_ready" }); throw e; }
+    if (!r || !r.ok) { const w = CODE_WHY[r && r.why] || [400, "沒有兌換成功"]; return json(req, w[0], { error: w[1] + (r && r.why === "none" && r.left != null && r.left <= 3 ? "（再錯 " + r.left + " 次要等 1 小時）" : ""), code: (r && r.why) || "fail" }); }
+    return json(req, 200, { ok: true, got: Number(r.coins) || 0, note: r.note || "", ...(await balanceOf(who.uid)) });   // got＝這次領到的紅利；coins／paid／bonus＝領完的餘額
+  }
   // 營運的名字（寫進存取紀錄）：瀏覽器的標頭只能放英文字，所以前端先 encodeURIComponent
   function opsName(req: Request) { let n = ""; try { n = decodeURIComponent(req.headers.get("x-admin-name") || ""); } catch { n = ""; } return n.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 30); }
   const intOf = (x: unknown) => { const n = Math.floor(Number(x)); return Number.isFinite(n) ? n : 0; };
@@ -1887,6 +1912,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (path === "/admin/chat") { return await opsDb(req, () => rpc("warmth_admin_chat_view", { p_id: intOf(u.searchParams.get("id")), p_who: opsName(req), p_after: intOf(u.searchParams.get("after")) })); }
       if (path === "/admin/chat/log") return await opsDb(req, () => rpc("warmth_admin_access_log", { p_limit: intOf(u.searchParams.get("limit")) || 100 }).then((list) => ({ list })));
       if (path === "/admin/gifts") return await opsDb(req, () => rpc("warmth_admin_gift_list", { p_limit: intOf(u.searchParams.get("limit")) || 50 }).then((list) => ({ list })));
+      if (path === "/admin/codes") return await codesDb(req, () => rpc("warmth_admin_code_list", { p_limit: intOf(u.searchParams.get("limit")) || 50 }).then((list) => ({ list })));
+      if (path === "/admin/codes/batch") { const id = String(u.searchParams.get("id") || ""); if (!/^[0-9a-f-]{36}$/.test(id)) return json(req, 400, { error: "批次代號不對" }); return await codesDb(req, () => rpc("warmth_admin_code_batch", { p_batch: id })); }
       if (path === "/admin/ping") return json(req, 200, { ok: true, v: VERSION, pay: await payInfo().catch(() => null) });
       if (path === "/admin/stats") return json(req, 200, await rpc("warmth_admin_stats", {}));
       if (path === "/admin/orders") return json(req, 200, { list: await rpc("warmth_admin_orders", { p_status: u.searchParams.get("status") || "", p_limit: Number(u.searchParams.get("limit")) || 60 }) });
@@ -1943,6 +1970,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     }
     if (path === "/admin/chat/audit") return await opsDb(req, () => rpc("warmth_admin_chat_audit", { p_on: !!b.on }));
     if (path === "/admin/gifts/revoke") return await opsDb(req, () => rpc("warmth_admin_gift_revoke", { p_id: intOf(b.id) }));
+    if (path === "/admin/codes") {
+      return await codesDb(req, () => rpc("warmth_admin_code_create", { p_by: opsName(req), p_batch: String(b.batch || "").trim().slice(0, 40), p_coins: intOf(b.coins), p_max_uses: intOf(b.max_uses) || 1,
+        p_count: Math.min(500, Math.max(1, intOf(b.count) || 1)), p_valid_days: Math.max(0, intOf(b.valid_days)), p_note: String(b.note || "").trim().slice(0, 60), p_custom: String(b.custom || "").trim().slice(0, 40) || null }));
+    }
+    if (path === "/admin/codes/revoke") { const id = String(b.id || ""); if (!/^[0-9a-f-]{36}$/.test(id)) return json(req, 400, { error: "批次代號不對" }); return await codesDb(req, () => rpc("warmth_admin_code_revoke", { p_batch: id })); }
     if (path === "/admin/grant") {
       const uid = await resolveUser(b); if (!uid) return json(req, 404, { error: "找不到這個帳號" });
       if (b.coins) { const n = Math.floor(Number(b.coins)); if (!(n > 0)) return json(req, 400, { error: "虹幣數量不對" }); await rpc("warmth_coins_add", { p_user: uid, p_amount: 0, p_bonus: n, p_kind: "grant", p_ref: null, p_note: b.note ? String(b.note).slice(0, 100) : "營運方贈送" }); return json(req, 200, { ok: true, user: uid, coins: await walletOf(uid) }); }
@@ -2142,6 +2174,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "GET" && path === "/limits") return json(req, 200, await limitsView(who.uid));
       if (req.method === "POST" && path === "/redeem") return await redeem(req, who);
       if (req.method === "POST" && path === "/welcome") return await claimWelcome(req, who);
+      if (req.method === "POST" && path === "/code") return await redeemCode(req, who);
       if (req.method === "GET" && path === "/tasks") return await taskState(who.uid).then((s) => json(req, 200, s), (e) => tasksOff(req, e));
       if (req.method === "POST" && path === "/tasks/claim") return await claimTask(req, who).catch((e) => tasksOff(req, e));
       if (req.method === "POST" && path === "/limits") return await setLimits(req, who);

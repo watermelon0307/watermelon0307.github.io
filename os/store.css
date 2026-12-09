@@ -683,3 +683,46 @@ html.wk-night .st-hello .sh-beads i.on { background: linear-gradient(90deg, #FFC
 .st-qpacks .st-li .x { color: var(--gold2); box-shadow: inset 0 0 0 1px rgba(205, 181, 138, .45); }
 #stroot svg.wb-svg { width: auto; height: auto; stroke: none; }   /* 徽章自己有顏色：不要吃到 #stroot svg 的線條樣式 */
 html.wk-night .st-hello .sh-share small, .st-hello .sh-share small { color: inherit; }
+
+/* 2026-12-09 兌換碼：玻璃面板（彩色光暈＋毛玻璃）、票券圖示、輸入框、兌換鈕；成功時換成「+紅利」 */
+.st-code { position: relative; margin: 4px -4px 0; padding: 20px 16px 8px; border-radius: 26px; overflow: hidden; isolation: isolate; text-align: center; color: var(--wk-ink, #EEF0FA); }
+.st-code .sc-aura { position: absolute; z-index: -2; border-radius: 50%; filter: blur(28px); opacity: .7; pointer-events: none; }
+.st-code .a1 { width: 60%; height: 55%; left: -12%; top: -14%; background: #FFD39C; animation: shDrift 11s ease-in-out infinite alternate; }
+.st-code .a2 { width: 56%; height: 52%; right: -14%; top: 4%; background: #C9B4FA; animation: shDrift 13s ease-in-out -4s infinite alternate-reverse; }
+.st-code .a3 { width: 70%; height: 45%; left: 16%; bottom: -18%; background: #F8B2C8; animation: shDrift 12s ease-in-out -7s infinite alternate; }
+.st-code::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(150deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .22)); -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), inset 0 1px 0 #fff; }
+.st-code .sc-ic { width: 64px; height: 64px; margin: 0 auto 6px; padding: 8px; border-radius: 22px; background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .9), 0 10px 22px -12px rgba(200, 110, 150, .7); animation: shFloat 4.5s ease-in-out infinite; }
+#stroot .st-code .sc-ic svg, #stroot .st-code .sc-burst svg { width: 100%; height: 100%; stroke: none; fill: none; }
+.st-code h2 { margin: 4px 0 0; }
+.st-code .sub { margin-top: 4px !important; }
+.st-code .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.st-code .sc-field { display: flex; align-items: center; gap: 6px; margin: 16px 0 0; padding: 6px 6px 6px 16px; border-radius: 18px; background: rgba(255, 255, 255, .62); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .95), inset 0 2px 6px rgba(60, 50, 110, .08), 0 8px 18px -14px rgba(90, 70, 150, .6); transition: box-shadow .2s; }
+.st-code .sc-field:focus-within { box-shadow: inset 0 0 0 1.5px rgba(234, 111, 150, .7), inset 0 2px 6px rgba(60, 50, 110, .08), 0 0 0 4px rgba(234, 111, 150, .14); }
+.st-code .sc-field input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: transparent; color: inherit; text-align: center; font: 700 19px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .16em; text-transform: uppercase; }
+.st-code .sc-field input::placeholder { font: 500 15px -apple-system, "PingFang TC", sans-serif; letter-spacing: .04em; color: currentColor; opacity: .4; text-transform: none; }
+.st-code .sc-paste { flex: none; height: 38px; padding: 0 14px; border-radius: 13px; font-size: 13px; font-weight: 700; color: inherit; background: rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .95); }
+.st-code .sc-msg { min-height: 18px; margin: 8px 2px 0; font-size: 12.5px; opacity: .8; }
+.st-code .sc-msg.err { color: #D2486E; opacity: 1; font-weight: 650; }
+.st-code.bad .sc-field { animation: stGshNudge .45s; box-shadow: inset 0 0 0 1.5px rgba(210, 72, 110, .6), 0 0 0 4px rgba(210, 72, 110, .12); }
+.st-code .sc-go { display: block; width: 100%; height: 52px; margin-top: 6px; border: 0; border-radius: 18px; font-size: 16px; font-weight: 800; letter-spacing: .3em; color: #fff; cursor: pointer;
+  background: linear-gradient(120deg, #F3A35C, #EA6F96 55%, #A07FEA); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 12px 26px -12px rgba(220, 100, 140, .9); transition: transform .15s, opacity .2s, filter .2s; }
+.st-code .sc-go:active { transform: scale(.97); }
+.st-code .sc-go:disabled { filter: grayscale(.5); opacity: .5; box-shadow: none; }
+.st-code .sc-rule { margin: 14px 0 4px; padding: 0; list-style: none; text-align: left; font-size: 11.5px; line-height: 1.7; opacity: .65; }
+.st-code .sc-rule li::before { content: "·"; margin-right: 6px; font-weight: 800; }
+.st-code .sc-done { padding: 6px 0 4px; }
+.st-code .sc-burst { width: 92px; height: 92px; margin: 2px auto 4px; animation: scBurst .7s cubic-bezier(.3, 1.5, .5, 1) both, shFloat 4.5s ease-in-out .7s infinite; filter: drop-shadow(0 12px 18px rgba(220, 110, 150, .45)); }
+@keyframes scBurst { from { transform: scale(.3) rotate(-18deg); opacity: 0; } }
+.st-code .sc-done small { display: block; font-size: 13px; font-weight: 700; letter-spacing: .2em; opacity: .7; }
+.st-code .sc-amt { display: block; margin: 2px 0; font: 800 46px/1.05 -apple-system, "SF Pro Rounded", system-ui, sans-serif; letter-spacing: -.01em; font-variant-numeric: tabular-nums;
+  background: linear-gradient(120deg, #E39B3D 10%, #E3698E 55%, #9A7BE6); -webkit-background-clip: text; background-clip: text; color: transparent; animation: scBurst .6s .15s cubic-bezier(.3, 1.5, .5, 1) both; }
+.st-code .sc-done > span { display: block; font-size: 13px; opacity: .75; }
+.st-code .sc-note { margin: 10px auto 2px; max-width: 26em; font-size: 13.5px; font-weight: 600; }
+.st-code .sc-done .sc-go { margin-top: 16px; letter-spacing: .1em; }
+.st-code .sc-again { display: block; width: 100%; height: 44px; margin-top: 8px; border: 0; border-radius: 16px; font-size: 14px; font-weight: 700; color: inherit; cursor: pointer; background: rgba(255, 255, 255, .45); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .8); }
+/* 夜色主題 */
+html.wk-night .st-code .sc-aura { opacity: .4; }
+html.wk-night .st-code .a1 { background: #B66A2E; } html.wk-night .st-code .a2 { background: #6A4FC9; } html.wk-night .st-code .a3 { background: #B4416E; }
+html.wk-night .st-code::before { background: linear-gradient(150deg, rgba(40, 42, 80, .55), rgba(24, 24, 56, .3)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 1px 0 rgba(255, 255, 255, .2); }
+html.wk-night .st-code :is(.sc-ic, .sc-field, .sc-paste, .sc-again) { background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+html.wk-night .st-code .sc-msg.err { color: #FF8DAA; }
