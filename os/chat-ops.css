@@ -1,0 +1,165 @@
+/* 聊天基本操作（os/chat-ops.js）：引用框、原文高亮、往左拖引用、多選、選取引用、訊息詳情、聊天截圖
+   毛玻璃：引用框、長按選單、多選工具列、引用預覽、置頂列都是半透明霧面（backdrop-filter）；
+   不支援的瀏覽器退回較不透明的底色。各排版的引用框長相在最後面（html[data-chat-style="…"]）。 */
+
+/* ---------- 引用框 ---------- */
+.xq { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.xq .xq-who { font-weight: 750; }
+.xq .xq-who:empty { display: none; }
+.xq .xq-who::after { content: "："; font-weight: 500; }
+.xq-gone .xq-tx { font-style: italic; opacity: .72; }
+/* 預設：引用框在泡泡下方、獨立一塊毛玻璃（像截圖那樣），泡泡裡那一塊收起來 */
+.xq-in { display: none !important; }
+.xq-out {
+  display: block; max-width: min(250px, 100%); margin: 1px 2px 0; padding: 7px 12px; border: 0; border-radius: 14px; text-align: left;
+  font: 500 12.5px/1.5 -apple-system, "PingFang TC", "Noto Sans TC", system-ui, sans-serif; color: var(--cr-ink, #2C3242);
+  max-height: calc(1.5em * 2 + 14px); overflow: hidden; overflow-wrap: anywhere;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, .2));
+  -webkit-backdrop-filter: blur(14px) saturate(165%); backdrop-filter: blur(14px) saturate(165%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55), inset 0 1px 0 rgba(255, 255, 255, .75), 0 8px 18px -12px rgba(30, 44, 80, .45);
+  transition: transform .15s, box-shadow .2s;
+}
+.xq-out .xq-tx { opacity: .86; }
+.xq-out:active { transform: scale(.98); }
+.xq-out:focus-visible { outline: 2px solid #8FB8FF; outline-offset: 2px; }
+html.wk-night .xq-out { color: rgba(236, 241, 251, .92); background: linear-gradient(135deg, rgba(120, 146, 210, .26), rgba(40, 54, 96, .22)); box-shadow: inset 0 0 0 1px rgba(196, 216, 255, .22), inset 0 1px 0 rgba(255, 255, 255, .14), 0 8px 18px -12px rgba(0, 0, 0, .7); }
+@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+  .xq-out { background: rgba(244, 247, 252, .9); }
+  html.wk-night .xq-out { background: rgba(34, 44, 76, .92); }
+}
+
+/* ---------- 跳回原文：短暫高亮 ---------- */
+.xo-flash { border-radius: 18px; animation: xoFlash 1.8s ease; }
+@keyframes xoFlash { 0%, 100% { background: transparent; box-shadow: none; } 12%, 62% { background: rgba(143, 184, 255, .26); box-shadow: 0 0 0 6px rgba(143, 184, 255, .26); } }
+@media (prefers-reduced-motion: reduce) { .xo-flash { animation: none; background: rgba(143, 184, 255, .22); } }
+
+/* ---------- 往左拖泡泡：右邊浮出引用圖示 ---------- */
+.xo-swq { --k: 0; position: absolute; z-index: 40; right: 14px; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  color: #EAF1FF; background: rgba(24, 34, 70, .45); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: inset 0 0 0 1px rgba(200, 220, 255, .35); opacity: 0; transform: scale(calc(.55 + var(--k) * .45)); }
+.xo-swq.on { opacity: calc(var(--k)); }
+.xo-swq.ready { background: linear-gradient(135deg, rgba(143, 184, 255, .85), rgba(180, 156, 255, .85)); color: #0B0A24; }
+.xo-swq svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- 多選 ---------- */
+.xo-multi .cr-row [data-xmid]:not(.xp-meta):not(.xp-vtt) { position: relative; }
+.xo-multi .cr-row [data-xmid]:not(.xp-meta):not(.xp-vtt)::after { content: ""; position: absolute; z-index: 2; top: -7px; width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box;
+  background: rgba(255, 255, 255, .5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: inset 0 0 0 1.5px rgba(120, 140, 190, .7); pointer-events: none; }
+.xo-multi .cr-their [data-xmid]::after { right: -9px; }
+.xo-multi .cr-mine [data-xmid]::after { left: -9px; }
+.xo-multi .cr-row .xo-sel { outline: 2px solid rgba(143, 184, 255, .95); outline-offset: 3px; }
+.xo-multi .cr-row .xo-sel::after { content: "✓" !important; background: linear-gradient(135deg, #8FB8FF, #B49CFF) !important; color: #0B1530; font: 800 12px/20px -apple-system, sans-serif; text-align: center; box-shadow: 0 2px 8px rgba(80, 100, 200, .45) !important; }
+.xo-multi .cr-foot { visibility: hidden; }
+.xo-bar { position: absolute; z-index: 60; left: 10px; right: 10px; bottom: 14px; padding: 10px 10px 12px; border-radius: 26px; color: #EEF2FB;
+  font-family: -apple-system, "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
+  background: linear-gradient(180deg, rgba(34, 46, 94, .74), rgba(14, 20, 50, .82)); -webkit-backdrop-filter: blur(36px) saturate(180%); backdrop-filter: blur(36px) saturate(180%);
+  box-shadow: 0 20px 44px -18px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(205, 222, 255, .24), inset 0 1px 0 rgba(255, 255, 255, .16);
+  animation: xoUp .28s cubic-bezier(.22, 1, .36, 1); }
+@keyframes xoUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.xo-bar button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
+.xo-bhd { display: flex; align-items: center; gap: 8px; margin: 0 4px 8px; }
+.xo-bhd b { font-size: 13.5px; font-weight: 750; }
+.xo-bhd b i { font-style: normal; color: #A9C8FF; }
+.xo-bhd span { flex: 1; min-width: 0; font-size: 11.5px; color: #A7B5D6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xo-bhd [data-xo="x"] { min-height: 32px; padding: 0 14px; border-radius: 16px; font-size: 12.5px; font-weight: 750; background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1px rgba(210, 225, 255, .25); }
+.xo-bacts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.xo-bacts button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 54px; justify-content: center; border-radius: 16px; transition: background .2s, opacity .2s; }
+.xo-bacts button:active { background: rgba(143, 184, 255, .18); }
+.xo-bacts button[disabled] { opacity: .35; cursor: default; }
+.xo-bacts button.bad { color: #FFB8C6; }
+.xo-bacts button.hl { background: rgba(143, 184, 255, .2); box-shadow: inset 0 0 0 1px rgba(143, 184, 255, .55); }
+.xo-bacts svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.xo-bacts span { font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+
+/* ---------- 選取引用 ---------- */
+.xo-sens { display: flex; flex-wrap: wrap; gap: 6px; max-height: 38vh; overflow-y: auto; }
+.xm-sheet .xo-sen { max-width: 100%; text-align: left; padding: 7px 11px; border-radius: 12px; font-size: 13.5px; line-height: 1.5; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .14); overflow-wrap: anywhere; transition: background .15s, box-shadow .15s; }
+.xm-sheet .xo-sen[aria-pressed="true"] { background: rgba(143, 184, 255, .26); box-shadow: inset 0 0 0 1.5px rgba(143, 184, 255, .85); }
+.xo-free { margin-top: 10px; }
+.xo-free summary { cursor: pointer; font-size: 12px; font-weight: 750; color: #9CB0DC; padding: 4px; }
+.xo-freet { margin-top: 6px; padding: 10px 12px; border-radius: 14px; background: rgba(0, 0, 0, .22); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow-y: auto;
+  -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.xo-prev { margin-top: 10px; padding: 9px 12px; border-radius: 14px; font-size: 13px; line-height: 1.5; color: #E3E9F7; background: rgba(143, 184, 255, .1); box-shadow: inset 0 0 0 1px rgba(143, 184, 255, .22); }
+.xo-prev span { color: #8E9CC0; }
+.xo-long { max-height: 40vh !important; overflow-y: auto !important; white-space: pre-wrap; }
+
+/* ---------- 訊息詳情 ---------- */
+.xo-kv { margin: 0; display: grid; gap: 1px; border-radius: 16px; overflow: hidden; background: rgba(190, 215, 255, .08); }
+.xo-kv > div { display: grid; grid-template-columns: 84px 1fr; gap: 10px; padding: 9px 12px; background: rgba(10, 16, 40, .35); }
+.xo-kv > div[hidden] { display: none; }
+.xo-kv dt { font-size: 12px; font-weight: 750; color: #9CB0DC; }
+.xo-kv dd { margin: 0; font-size: 13px; line-height: 1.5; color: #E8EDF7; overflow-wrap: anywhere; }
+
+/* ---------- 聊天截圖 ---------- */
+.xo-shot { margin-top: 10px; max-height: 44vh; overflow-y: auto; border-radius: 16px; background: rgba(0, 0, 0, .25); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .14); }
+.xo-shot img { display: block; width: 100%; height: auto; -webkit-touch-callout: default; }
+/* 有聊天排版時：面板裡的東西用排版自己的顏色（淺色版面不會出現深底淺字的格子） */
+html[data-chat-style] .xo-kv { background: var(--c-line); }
+html[data-chat-style] .xo-kv > div { background: color-mix(in srgb, var(--c-sheet, #FBFCFD) 55%, transparent); }
+html[data-chat-style] .xo-kv dt, html[data-chat-style] .xo-free summary, html[data-chat-style] .xo-prev span { color: var(--c-ink-3); }
+html[data-chat-style] .xo-kv dd, html[data-chat-style] .xo-prev { color: var(--c-ink); }
+html[data-chat-style] .xo-prev { background: var(--c-acc-soft); box-shadow: inset 0 0 0 1px var(--c-line-2); }
+html[data-chat-style] .xm-sheet .xo-sen { background: var(--c-fill); box-shadow: inset 0 0 0 1px var(--c-line); color: var(--c-ink); }
+html[data-chat-style] .xm-sheet .xo-sen[aria-pressed="true"] { background: var(--c-acc-soft); box-shadow: inset 0 0 0 1.5px var(--c-acc); color: var(--c-acc-ink); }
+html[data-chat-style] .xo-freet { background: var(--c-fill-2); color: var(--c-ink); }
+html[data-chat-style] .xo-shot { background: var(--c-fill-2); box-shadow: inset 0 0 0 1px var(--c-line); }
+
+/* ---------- 毛玻璃：長按選單與其他面板 ---------- */
+/* Main 頁面有全域 .in{animation:pop}（淡入），選單外層也叫 .in：整層跟著淡入時，祖先 opacity<1 會讓裡面的毛玻璃糊不到後面的聊天（只糊到遮罩），
+   看起來像透明的。卡片和遮罩本來就有自己的進場動畫，外層不用再動 */
+.xm-sheet.in { animation: none !important; }
+.xm-dim { background: rgba(4, 7, 20, .38) !important; }
+.xm-card {
+  /* 毛玻璃跟著聊天排版走：淺色版面是霧白、夜間是霧黑，字色照各排版自己的（不會深字配深底） */
+  background: rgba(16, 22, 54, .8) !important;
+  -webkit-backdrop-filter: blur(38px) saturate(180%); backdrop-filter: blur(38px) saturate(180%);
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .28), inset 0 1px 0 rgba(255, 255, 255, .35) !important;
+}
+html[data-chat-style] .xm-card { background: color-mix(in srgb, var(--c-sheet, #18214A) 76%, transparent) !important; }
+html.wk-night[data-chat-style] .xm-card { background: color-mix(in srgb, var(--c-sheet, #18214A) 80%, transparent) !important; box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .75), inset 0 0 0 1px rgba(255, 255, 255, .12) !important; }
+@supports not (color: color-mix(in srgb, red 50%, transparent)) { html[data-chat-style] .xm-card { background: var(--c-sheet, #18214A) !important; } }
+html:not([data-chat-style]) .xm-act { background: rgba(255, 255, 255, .08) !important; box-shadow: inset 0 0 0 1px rgba(210, 226, 255, .14); }
+.xm-pinbar, .xm-banner { -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%); }
+.cr-reply { -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%); }
+@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+  .xm-card, html[data-chat-style] .xm-card { background: var(--c-sheet, #18214A) !important; }
+  .xo-bar { background: rgba(18, 24, 56, .96); }
+}
+
+/* =================================================================
+   各排版的引用框（參考各家的習慣自己畫，不用任何品牌素材）
+   泡泡裡：晴藍（QQ）、奶油黃（Kakao）、藍天（Telegram）、青檸（LINE）、薄荷（WhatsApp）
+   泡泡下方：餘溫（預設）、綠泡泡（微信）
+   泡泡上方：墨線（X）、晚霞（Instagram）、夜談（Discord）
+   ================================================================= */
+html:is([data-chat-style="sky"], [data-chat-style="butter"], [data-chat-style="plane"], [data-chat-style="lime"], [data-chat-style="mint"]) .xq-in { display: block !important; opacity: 1 !important; }
+html:is([data-chat-style="sky"], [data-chat-style="butter"], [data-chat-style="plane"], [data-chat-style="lime"], [data-chat-style="mint"]) .xq-out { display: none !important; }
+
+/* 藍天、薄荷：左邊一條主色線，名字用主色 */
+html:is([data-chat-style="plane"], [data-chat-style="mint"]) .xq-in { background: rgba(0, 0, 0, .055) !important; border-left: 3px solid var(--cr-send, #4AA3F0); border-radius: 6px !important; padding: 4px 9px !important; }
+html:is([data-chat-style="plane"], [data-chat-style="mint"]) .xq-in .xq-who { display: block; color: var(--cr-send, #3A8EDB); }
+html:is([data-chat-style="plane"], [data-chat-style="mint"]) .xq-in .xq-who::after { content: none; }
+html.wk-night:is([data-chat-style="plane"], [data-chat-style="mint"]) .xq-in { background: rgba(255, 255, 255, .08) !important; }
+/* 晴藍：淡色圓角塊 */
+html[data-chat-style="sky"] .xq-in { background: rgba(0, 0, 0, .06) !important; border-radius: 8px !important; }
+html.wk-night[data-chat-style="sky"] .xq-in { background: rgba(255, 255, 255, .09) !important; }
+/* 奶油黃、青檸：名字一行、下面細線隔開 */
+html:is([data-chat-style="butter"], [data-chat-style="lime"]) .xq-in { background: none !important; border-radius: 0 !important; padding: 0 0 6px !important; margin-bottom: 6px !important; box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .12); }
+html:is([data-chat-style="butter"], [data-chat-style="lime"]) .xq-in .xq-who { display: block; }
+html:is([data-chat-style="butter"], [data-chat-style="lime"]) .xq-in .xq-who::after { content: " 的訊息"; font-weight: 400; opacity: .7; }
+html.wk-night:is([data-chat-style="butter"], [data-chat-style="lime"]) .xq-in { box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .16); }
+/* 綠泡泡：泡泡下方淡灰色塊（照樣是霧面） */
+html[data-chat-style="green"] .xq-out { border-radius: 6px; background: rgba(0, 0, 0, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); color: var(--cr-ink-3, #6B6F78); }
+html.wk-night[data-chat-style="green"] .xq-out { background: rgba(255, 255, 255, .08); color: rgba(230, 232, 238, .7); }
+/* 墨線、晚霞、夜談：引用在泡泡上方 */
+html:is([data-chat-style="ink"], [data-chat-style="dusk"], [data-chat-style="night"]) .xq-out { order: -1; margin: 0 2px 1px; }
+html[data-chat-style="ink"] .xq-out { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--cr-line, rgba(0, 0, 0, .14)); color: var(--cr-ink-3, #536471); }
+html[data-chat-style="dusk"] .xq-out { border-radius: 18px; background: rgba(0, 0, 0, .05); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; color: var(--cr-ink-3, #737373); font-size: 12px; }
+html[data-chat-style="dusk"] .xq-out .xq-who::before { content: "回覆 "; font-weight: 500; }
+html.wk-night[data-chat-style="dusk"] .xq-out { background: rgba(255, 255, 255, .08); }
+html[data-chat-style="night"] .xq-out { position: relative; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; padding: 0 0 0 22px; max-width: 100%; white-space: nowrap; text-overflow: ellipsis; color: var(--cr-ink-3, #8B8F98); font-size: 12px; }
+html[data-chat-style="night"] .xq-out::before { content: ""; position: absolute; left: 4px; top: 50%; width: 14px; height: 9px; border: 2px solid currentColor; border-right: 0; border-bottom: 0; border-top-left-radius: 7px; opacity: .55; }
+html[data-chat-style="night"] .xq-out .xq-who { color: var(--cr-name, inherit); }
+
+/* 原訊息已撤回／已刪除：沒有發言者名字，名字後面的「：」「的訊息」也不顯示 */
+.xq .xq-who:empty, .xq.xq-gone .xq-who { display: none !important; }

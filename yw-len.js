@@ -162,7 +162,9 @@
   function modeFor() { try { if (sessionStorage.getItem('warmth.len.auto') === '1') return 'auto'; } catch (e) { /* 略過 */ } return confirmOn() ? '' : 'auto'; }
   // 這句用虹幣聊完了：實際收了多少
   // 0 虹幣（同一句接著寫完、重送，伺服器不重複扣）：不跳提示，只更新餘額
-  function paid(rc, coins) { if (showOn() && +rc > 0) toast('這句用了 ' + num(rc) + ' 虹幣' + (coins != null && coins !== '' ? '，剩 ' + num(coins) : '')); emit('yw-len-paid', { rc: rc, coins: coins }); }
+  // 扣款紀錄（最近 300 筆，只存時間和虹幣數）：聊天的「訊息詳情」用來推算那一輪用了多少虹幣
+  function logRc(rc) { if (!(+rc > 0)) return; try { var L = JSON.parse(localStorage.getItem('warmth.rc.log') || '[]'); if (!Array.isArray(L)) L = []; L.push([Date.now(), +rc]); localStorage.setItem('warmth.rc.log', JSON.stringify(L.slice(-300))); } catch (e) { /* 存不了就算了 */ } }
+  function paid(rc, coins) { logRc(rc); if (showOn() && +rc > 0) toast('這句用了 ' + num(rc) + ' 虹幣' + (coins != null && coins !== '' ? '，剩 ' + num(coins) : '')); emit('yw-len-paid', { rc: rc, coins: coins }); }
   // 發送前預估：選的長度最多扣幾次（實際照字數結算）
   function estimate(id) { var l = by(id || get()); return { id: l.id, name: l.name, pts: pts(l), max: l.max, rc: l.rc }; }
   window.YWLen = { lens: LENS, pts: pts, ptsFor: ptsFor, estimate: estimate, get: get, set: function (id) { lset(LK, by(id).id); emit('yw-len-change', { id: by(id).id }); }, by: by, sheet: sheet, ask: ask, modeFor: modeFor, paid: paid, confirmOn: confirmOn, showOn: showOn };
