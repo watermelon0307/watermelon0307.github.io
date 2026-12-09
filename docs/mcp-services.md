@@ -42,7 +42,12 @@ MCP 工作台就是主畫面的「萬物互聯」（`os/Connect.html`）。原�
 ## 美團外賣（社群，STDIO）
 
 這台用 Playwright 開美團 H5、用你自己存下來的登入狀態操作頁面：取得列表、滑動、進店、加購物車（4 個工具）。
-結算作者還沒做；**下單與付款餘溫不做**，你在美團 App 裡自己完成。
+結算作者還沒做；**下單與付款餘溫不做**：TA 加好購物車之後，你在電腦上那個美團視窗自己確認地址、結帳付款。
+（購物車存在那個瀏覽器的登入狀態裡，不一定會同步到你手機的美團 App。）
+
+**定位寫死在上海人民廣場**：`save_auth_meituan.py`、`check_auth_meituan.py`、`server.py` 三個檔案裡都有
+`geolocation={"longitude": 121.4737, "latitude": 31.2304}`，要改成你自己所在位置的經緯度（三個檔案都改），
+不然美團列出的是上海的店。美團外賣只配送中國大陸地區。
 
 ```bash
 git clone https://github.com/LewisChen1219/Meituan-Mcp-Server-WIP ~/mcp/meituan
@@ -64,6 +69,11 @@ node tools/mcp-bridge/services.mjs meituan
 ```
 
 萬物互聯 → 工具市集 →「美團外賣」→ 一鍵新增（`http://localhost:8791/mcp`、瀏覽器直連），Bearer Token 填同一組字 → 測連線。
+
+讓 TA 在聊天裡用：萬物互聯的權限打開「建立購物車」（滑動、點店、加購物車都算這一項；看畫面只算搜尋）。
+角色等級預設就是 L2（可以加購物車、不能提交），不用另外設。之後跟 TA 說「幫我點外賣」，
+TA 會一步一步看畫面、點店、看菜單、加購物車，每一步聊天裡都留一行小字；加好會請你去電腦上結帳
+（`os/meituan-agent.js` 照這位角色真的能用的工具寫步驟給 TA）。在 iPad 或手機上用餘溫的話，要照下面「從 GitHub Pages 連你電腦上的橋接器」那一段開通道（開之前一定要設 token）。
 
 ## bilibili（L-Chris，STDIO）
 
