@@ -7,10 +7,10 @@
  * - 商店：內測期間全部開放、不扣虹幣，價格只是標示 */
 (function () {
   'use strict';
-  var W = window.WOS, P = window.YWPersona;
+  var W = window.WOS, P = window.YWPersona, B = window.PSBottles;
   var root = document.getElementById('psroot'), view = document.getElementById('psview'), tabsEl = document.getElementById('pstabs');
   var sheetWrap = document.getElementById('pssheet'), toastEl = document.getElementById('pstoast'), whoEl = document.getElementById('pswho');
-  if (!root || !W || !P) return;
+  if (!root || !W || !P || !B) return;
 
   var TABS = [['mix', '調配'], ['dex', '圖鑑'], ['recipes', '配方'], ['saves', '存檔'], ['shop', '商店']];
   var ROLES = ['主人格', '副人格', '輔助人格', '附加人格', '微量人格'];
@@ -61,18 +61,18 @@
     if (keep) view.scrollTop = y; else view.scrollTop = 0;
   }
 
-  // ---------- 香水瓶 ----------
-  function bottle(rc, big) {
-    var comp = P.composition(rc), H = 118, y = 160, parts = '', bub = '';
-    comp.slice().reverse().forEach(function (c) { var h = H * c.pct / 100; if (h <= 0) return; y -= h; parts += '<rect x="0" y="' + y.toFixed(1) + '" width="120" height="' + (h + 0.6).toFixed(1) + '" fill="' + (c.id ? P.packColor(c.id) : 'rgba(210,205,225,.55)') + '"/>'; });
-    for (var i = 0; i < 7; i++) bub += '<circle class="ps-bub" cx="' + (34 + (i * 13) % 52) + '" cy="150" r="' + (1.6 + (i % 3)) + '" style="animation-delay:' + (i * 0.55) + 's"/>';
-    var col = P.colorOf(rc);
-    return '<svg class="ps-bottle' + (big ? ' big' : '') + '" viewBox="0 0 120 172" aria-hidden="true"><defs><clipPath id="psclip"><path d="M44 4h32v22c0 4 3 7 8 10 18 10 28 26 28 48v58c0 16-12 26-28 26H36C20 168 8 158 8 142V84c0-22 10-38 28-48 5-3 8-6 8-10z"/></clipPath>' +
-      '<linearGradient id="psgl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".25" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity=".18"/></linearGradient></defs>' +
-      '<g clip-path="url(#psclip)"><rect width="120" height="172" fill="rgba(255,255,255,.07)"/><g class="ps-liq">' + parts + '<path class="ps-wave" d="M-20 ' + (160 - H) + ' q15 -5 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 v8 h-180z" fill="rgba(255,255,255,.28)"/></g>' + bub + '</g>' +
-      '<path d="M44 4h32v22c0 4 3 7 8 10 18 10 28 26 28 48v58c0 16-12 26-28 26H36C20 168 8 158 8 142V84c0-22 10-38 28-48 5-3 8-6 8-10z" fill="url(#psgl)" stroke="rgba(255,255,255,.55)" stroke-width="1.6"/>' +
-      '<rect x="40" y="0" width="40" height="10" rx="4" fill="' + col + '" stroke="rgba(255,255,255,.6)"/>' +
-      '<path d="M60 96c-5-7-17-3-13 6 2 5 13 11 13 11s11-6 13-11c4-9-8-13-13-6z" fill="rgba(255,255,255,.55)"/></svg>';
+  // ---------- 香水瓶（畫法在 persona-bottles.js） ----------
+  function bottle(rc, size) { return B.svg(P, rc, size === true ? 'big' : size || 'mid'); }
+  function flaconHtml() {
+    var rc = S.rc, cb = B.find(B.LIST, rc.bottle), cf = B.find(B.FIN, rc.finish);
+    return '<div class="ps-h"><b>挑一只香水瓶</b><span>' + esc(cb.n) + ' · ' + esc(cf.n) + '</span></div>' +
+      '<div class="ps-bots" role="radiogroup" aria-label="瓶型">' + B.LIST.map(function (b) {
+        return '<button type="button" class="ps-bot" role="radio" data-a="bottle" data-k="' + b.id + '" aria-checked="' + (rc.bottle === b.id) + '">' + B.svg(P, rc, 'sm', { bottle: b.id }) + '<b>' + esc(b.n) + '</b><small>' + esc(b.en) + '</small></button>';
+      }).join('') + '</div>' +
+      '<div class="ps-fins" role="radiogroup" aria-label="金飾"><span>金飾</span>' + B.FIN.map(function (f) {
+        return '<button type="button" class="ps-fin" role="radio" data-a="finish" data-k="' + f.id + '" aria-checked="' + (rc.finish === f.id) + '"><i style="background:linear-gradient(135deg,' + f.c[0] + ',' + f.c[1] + ' 45%,' + f.c[2] + ' 70%,' + f.c[0] + ')"></i>' + esc(f.n) + '</button>';
+      }).join('') + '</div>' +
+      '<p class="ps-mini">瓶子只是外觀，跟著配方一起存、一起分享，不會改變 TA 的性格。</p>';
   }
 
   // ---------- 調配 ----------
@@ -85,6 +85,7 @@
       '<div class="ps-seg" role="group" aria-label="調配模式">' + MODES.map(function (m) { return '<button type="button" data-a="mode" data-k="' + m[0] + '" aria-pressed="' + (rc.mode === m[0]) + '">' + m[1] + '</button>'; }).join('') + '</div>' +
       '<p class="ps-mini">' + (rc.mode === 'simple' ? '最多三種性格包，自動混合' : rc.mode === 'adv' ? '最多五種，手動調比例、濃度和細部參數' : '分開設定表人格、內在人格、情境人格、口癖和情緒') + '</p>' +
       '<p class="ps-mini">' + (S.slotId ? '正在編輯存檔「' + esc(S.slotName) + '」' + (S.dirty ? '（有改動未儲存）' : '') : '新的配方（還沒存）') + '</p></div></section>';
+    h += '<section class="ps-sec ps-flacon" data-live="flacon">' + flaconHtml() + '</section>';
     // 性格包
     h += '<section class="ps-sec"><div class="ps-h"><b>性格配方</b><span>' + rc.traits.length + ' / ' + L + '</span></div><div class="ps-traits" data-live="traits">' + traitRows() + '</div>';
     if (rc.traits.length < L) h += '<button type="button" class="ps-add" data-a="pick" data-k="traits">' + svg('M12 5v14M5 12h14') + '加入性格包</button>';
@@ -228,16 +229,18 @@
   }
 
   // ---------- 配方 ----------
+  function offBottle(n) { return P.BOTTLES[n % P.BOTTLES.length]; }
+  function offFinish(n) { return P.FINISHES[Math.floor(n / P.BOTTLES.length) % P.FINISHES.length]; }
   function vRecipes() {
     var h = '<section class="ps-sec"><div class="ps-h"><b>官方調配配方</b><span>20 款</span></div><div class="ps-recs">';
-    P.OFFICIAL.forEach(function (o) {
-      var rc = P.norm({ name: o.n, traits: o.traits, color: o.c, retain: 60 });
+    P.OFFICIAL.forEach(function (o, n) {
+      var rc = P.norm({ name: o.n, traits: o.traits, color: o.c, retain: 60, bottle: offBottle(n), finish: offFinish(n) });
       h += '<div class="ps-rec" style="--c:' + o.c + '">' + bottle(rc) + '<div><b>' + esc(o.n) + '</b><small>' + esc(o.en) + '</small><p>' + o.traits.map(function (t) { return esc(P.PACK[t.id].n) + ' ' + t.w + '%'; }).join(' · ') + '</p><p class="ps-mini">' + esc(o.d) + '</p><button type="button" class="ps-btn2" data-a="useOff" data-k="' + o.id + '">複製配方</button></div></div>';
     });
     h += '</div></section>';
     var favs = P.store.favs();
     h += '<section class="ps-sec"><div class="ps-h"><b>我收藏的配方</b><span>' + favs.length + '</span></div>' + (favs.length ? '<div class="ps-list">' + favs.map(function (f) {
-      return '<div class="ps-item"><i class="ps-sw" style="background:' + P.colorOf(f.recipe) + '"></i><div><b>' + esc(f.recipe.name || '未命名') + '</b><small>' + f.recipe.traits.map(function (t) { return P.PACK[t.id].n; }).join('、') + '</small></div><button type="button" class="ps-btn2" data-a="useFav" data-k="' + f.id + '">使用</button><button type="button" class="ps-x" data-a="unfav" data-k="' + f.id + '" aria-label="刪除">' + svg('M6 6l12 12M18 6L6 18') + '</button></div>';
+      return '<div class="ps-item"><i class="ps-sw">' + bottle(f.recipe, 'xs') + '</i><div><b>' + esc(f.recipe.name || '未命名') + '</b><small>' + f.recipe.traits.map(function (t) { return P.PACK[t.id].n; }).join('、') + '</small></div><button type="button" class="ps-btn2" data-a="useFav" data-k="' + f.id + '">使用</button><button type="button" class="ps-x" data-a="unfav" data-k="' + f.id + '" aria-label="刪除">' + svg('M6 6l12 12M18 6L6 18') + '</button></div>';
     }).join('') + '</div>' : '<p class="ps-mini">在調配頁按「收藏配方」就會出現在這裡，可以套到不同角色。</p>') + '</section>';
     h += '<section class="ps-sec"><div class="ps-h"><b>匯入配方</b></div><textarea class="ps-ta" data-i="imp" rows="3" placeholder="貼上分享碼（WP1:…）或配方 JSON"></textarea><button type="button" class="ps-btn2 wide" data-a="import">匯入到調配台</button><p class="ps-mini">分享的配方只有性格設定，不包含任何聊天或記憶。</p></section>';
     return h;
@@ -247,10 +250,10 @@
   function vSaves() {
     var c = cur(); if (!c) return empty();
     var st = P.store.of(c.id), h = '<section class="ps-sec"><div class="ps-h"><b>' + esc(c.name) + ' 的人格存檔</b><span>' + st.slots.length + ' / 30</span></div><div class="ps-list">';
-    h += '<div class="ps-item' + (!st.active ? ' on' : '') + '"><i class="ps-sw base"></i><div><b>原始人格</b><small>角色原本的樣子（官方或你寫的人設）</small></div>' + (!st.active ? '<em class="ps-on">使用中</em>' : '<button type="button" class="ps-btn2" data-a="useSlot" data-k="">切回</button>') + '</div>';
+    h += '<div class="ps-item' + (!st.active ? ' on' : '') + '"><i class="ps-sw">' + bottle(P.blank(), 'xs') + '</i><div><b>原始人格</b><small>角色原本的樣子（官方或你寫的人設）</small></div>' + (!st.active ? '<em class="ps-on">使用中</em>' : '<button type="button" class="ps-btn2" data-a="useSlot" data-k="">切回</button>') + '</div>';
     st.slots.slice().sort(function (a, b) { return b.at - a.at; }).forEach(function (s) {
       var on = st.active === s.id;
-      h += '<div class="ps-item' + (on ? ' on' : '') + '"><i class="ps-sw" style="background:' + P.colorOf(s.recipe) + '"></i><div><b>' + esc(s.name) + '</b><small>' + (s.recipe.traits.map(function (t) { return P.PACK[t.id].n; }).join('、') || '只調了說話方式') + ' · ' + fmt(s.at) + '</small></div>' +
+      h += '<div class="ps-item' + (on ? ' on' : '') + '"><i class="ps-sw">' + bottle(s.recipe, 'xs') + '</i><div><b>' + esc(s.name) + '</b><small>' + (s.recipe.traits.map(function (t) { return P.PACK[t.id].n; }).join('、') || '只調了說話方式') + ' · ' + fmt(s.at) + '</small></div>' +
         (on ? '<em class="ps-on">使用中</em>' : '<button type="button" class="ps-btn2" data-a="useSlot" data-k="' + s.id + '">套用</button>') + '<button type="button" class="ps-x" data-a="slotMenu" data-k="' + s.id + '" aria-label="更多">⋯</button></div>';
     });
     h += '</div><p class="ps-mini">不用重新創角色：外貌、身世、記憶、身份都保留，只換人格。每次修改都會留版本歷史，可以恢復。</p></section>';
@@ -314,7 +317,7 @@
       var kl = view.querySelector('[data-live="kl' + i + '"]'); if (kl) kl.textContent = P.level(t.k);
     });
     var set = function (sel, html) { var e = view.querySelector('[data-live="' + sel + '"]'); if (e) e.innerHTML = html; };
-    set('retain', rc.retain + '%'); set('comp', compHtml()); set('compat', compatHtml()); set('bottle', bottle(rc, true)); set('show', rc.emo.show + '%'); set('swing', rc.emo.swing + '%');
+    set('retain', rc.retain + '%'); set('comp', compHtml()); set('compat', compatHtml()); set('bottle', bottle(rc, true)); set('flacon', flaconHtml()); set('show', rc.emo.show + '%'); set('swing', rc.emo.swing + '%');
     if (S.open.params) { var V = P.compute(rc); P.PARAMS.forEach(function (p) { set('p_' + p.k, String(V[p.k])); var r = view.querySelector('input[data-r="prm"][data-k="' + p.k + '"]'); if (r && document.activeElement !== r) r.value = V[p.k]; }); }
   }
 
@@ -346,6 +349,12 @@
     if (a === 'setWho') { closeSheet(); if (S.dirty && !confirm('目前的配方還沒存，換角色會清掉，確定嗎？')) return; pickChar(k); render(); return; }
     if (a === 'mode') { rc.mode = k; if (k === 'simple' && rc.traits.length > 3) { rc.traits = rc.traits.slice(0, 3); rc.traits = P.rebalance(rc.traits, 0, rc.traits[0].w); toast('簡易模式最多三種，多的先拿掉了'); } touch(); render(true); return; }
     if (a === 'pick') { pickSheet(k); return; }
+    if (a === 'bottle' || a === 'finish') {
+      if (rc[a] === k) return; rc[a] = k; touch(); live();
+      var bw = view.querySelector('[data-live="bottle"]'); if (bw) { bw.classList.remove('pop'); void bw.offsetWidth; bw.classList.add('pop'); }
+      var fb = view.querySelector('[data-a="' + a + '"][data-k="' + k + '"]'); if (fb) fb.focus();
+      return;
+    }
     if (a === 'pickOne' || a === 'addPack') {
       var tgt = a === 'addPack' ? 'traits' : S.pickFor;
       if (tgt === 'traits') { if (rc.traits.length >= limit()) { toast('這個模式最多 ' + limit() + ' 種'); return; } rc.traits.push({ id: k, w: 0, k: 70 }); rc.traits = P.rebalance(rc.traits, rc.traits.length - 1, rc.traits.length === 1 ? 100 : Math.round(100 / rc.traits.length)); }
@@ -368,7 +377,7 @@
     if (a === 'json') { copy(JSON.stringify(P.exportJSON(rc), null, 2), '配方 JSON 已複製'); return; }
     if (a === 'reset') { if (!confirm('把調配台清空？（已存的存檔不受影響）')) return; var m = rc.mode; S.rc = P.blank(); S.rc.mode = m; S.slotId = ''; S.slotName = ''; touch(); render(true); return; }
     if (a === 'series') { S.dex = k; S.q = ''; render(); return; }
-    if (a === 'useOff') { var o = P.OFFICIAL.filter(function (x) { return x.id === k; })[0]; if (!o) return; if (!cur()) { toast('先選一位角色'); whoSheet(); return; } loadRecipe({ name: o.n, traits: o.traits, retain: 60, color: o.c, from: o.id }); toast('已放到調配台：「' + o.n + '」'); return; }
+    if (a === 'useOff') { var o = P.OFFICIAL.filter(function (x) { return x.id === k; })[0]; if (!o) return; if (!cur()) { toast('先選一位角色'); whoSheet(); return; } var on = P.OFFICIAL.indexOf(o); loadRecipe({ name: o.n, traits: o.traits, retain: 60, color: o.c, from: o.id, bottle: offBottle(on), finish: offFinish(on) }); toast('已放到調配台：「' + o.n + '」'); return; }
     if (a === 'useFav') { var f = P.store.favs().filter(function (x) { return x.id === k; })[0]; if (f) { if (!cur()) { whoSheet(); return; } loadRecipe(f.recipe); } return; }
     if (a === 'unfav') { P.store.unfav(k); render(true); return; }
     if (a === 'import') { var ta = view.querySelector('[data-i="imp"]'), r = P.parse(ta && ta.value); if (!r) { toast('看不懂這段，確認是分享碼或配方 JSON'); return; } if (!cur()) { whoSheet(); return; } loadRecipe(r); toast('匯入好了'); return; }

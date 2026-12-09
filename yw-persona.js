@@ -226,8 +226,10 @@
 
   // ---------- 配方 ----------
   function blank() {
-    return { v: 1, name: '', mode: 'simple', retain: 60, traits: [], params: {}, speech: { cpf: '2', cp: [], words: [], ban: [] }, emo: { show: 55, swing: 35, r: {} }, ctx: {}, layers: { mask: [], core: [], shadow: [] }, color: '' };
+    return { v: 1, name: '', mode: 'simple', retain: 60, traits: [], params: {}, speech: { cpf: '2', cp: [], words: [], ban: [] }, emo: { show: 55, swing: 35, r: {} }, ctx: {}, layers: { mask: [], core: [], shadow: [] }, color: '', bottle: 'shell', finish: 'gold' };
   }
+  // 香水瓶（外觀，只影響畫面；畫法在 os/persona-bottles.js）
+  var BOTTLES = ['shell', 'heart', 'atomizer', 'crystal', 'urn', 'medal'], FINISHES = ['gold', 'rose', 'pearl'];
   function norm(rc) {
     var r = blank(); if (!rc || typeof rc !== 'object') return r;
     r.name = String(rc.name || '').slice(0, 24); r.mode = ['simple', 'adv', 'expert'].indexOf(rc.mode) >= 0 ? rc.mode : 'simple';
@@ -245,6 +247,8 @@
     var L = rc.layers || {}; r.layers = { mask: cleanTraits(L.mask, 3), core: cleanTraits(L.core, 3), shadow: cleanTraits(L.shadow, 3) };
     if (rc.color && /^#[0-9a-f]{6}$/i.test(rc.color)) r.color = rc.color;
     if (rc.from) r.from = String(rc.from).slice(0, 20);
+    if (BOTTLES.indexOf(rc.bottle) >= 0) r.bottle = rc.bottle;
+    if (FINISHES.indexOf(rc.finish) >= 0) r.finish = rc.finish;
     return r;
   }
   function cleanTraits(a, max) {
@@ -334,7 +338,7 @@
       if (/^WP1:/.test(t)) return norm(JSON.parse(decodeURIComponent(escape(atob(t.slice(4).replace(/\s+/g, ''))))));
       var j = JSON.parse(t);
       if (j && Array.isArray(j.traits) && j.traits.length && j.traits[0].weight != null) {   // 設計稿的 JSON 格式（weight / intensity 是 0–1）
-        return norm({ name: j.name, retain: (j.base_personality_retention != null ? j.base_personality_retention : 0.6) * 100, mode: 'adv', traits: j.traits.map(function (x) { return { id: x.id, w: x.weight * 100, k: (x.intensity != null ? x.intensity : 0.7) * 100 }; }), speech: j.speech ? { len: j.speech.sentence_length === 'short' ? 'short' : '', cp: j.speech.catchphrases || [] } : {} });
+        return norm({ name: j.name, retain: (j.base_personality_retention != null ? j.base_personality_retention : 0.6) * 100, mode: 'adv', traits: j.traits.map(function (x) { return { id: x.id, w: x.weight * 100, k: (x.intensity != null ? x.intensity : 0.7) * 100 }; }), speech: j.speech ? { len: j.speech.sentence_length === 'short' ? 'short' : '', cp: j.speech.catchphrases || [] } : {}, bottle: j.flacon && j.flacon.bottle, finish: j.flacon && j.flacon.finish });
       }
       return norm(j);
     } catch (e) { return null; }
@@ -343,6 +347,7 @@
     rc = norm(rc); var P = compute(rc);
     return { recipe_id: 'persona_' + Date.now().toString(36), name: rc.name, version: '1.0', base_personality_retention: rc.retain / 100,
       traits: rc.traits.map(function (t, i) { return { id: t.id, name: PACK[t.id].n, weight: Math.round(weights(rc.traits)[i] * 100) / 100, intensity: t.k / 100 }; }),
+      flacon: { bottle: rc.bottle, finish: rc.finish },
       personality_parameters: P, speech: rc.speech, emotion: rc.emo, context_states: rc.ctx, layers: rc.layers,
       story_personality: { enabled: rc.layers.shadow.length > 0, separate_save: true },
       preserve: { identity: true, appearance: true, background: true, memories: true, core_values: true },
@@ -416,7 +421,7 @@
 
   window.YWPersona = {
     PARAMS: PARAMS, PARAM: PARAM, PARAM_GROUPS: PARAM_GROUPS, SERIES: SERIES, PACKS: PACKS, PACK: PACK, OFFICIAL: OFFICIAL, CONTEXTS: CONTEXTS,
-    EMOS: EMOS, REACTS: REACTS, EMO_DEF: EMO_DEF, SPEECH: SPEECH, RULES: RULES, COMPAT: COMPAT,
+    BOTTLES: BOTTLES, FINISHES: FINISHES, EMOS: EMOS, REACTS: REACTS, EMO_DEF: EMO_DEF, SPEECH: SPEECH, RULES: RULES, COMPAT: COMPAT,
     blank: blank, norm: norm, rebalance: rebalance, weights: weights, compute: compute, composition: composition, level: level, compat: compat,
     colorOf: colorOf, packColor: packColor, store: store, shareCode: shareCode, parse: parse, exportJSON: exportJSON,
     promptOf: promptOf, prompt: prompt, shadow: shadow, val: val
