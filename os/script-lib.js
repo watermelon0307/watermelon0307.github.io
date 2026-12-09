@@ -1,6 +1,6 @@
 /* 餘溫 WARMTH OS · 社群劇本庫的資料層（Supabase）
  *
- * 後端：supabase/migrations/20270101_warmth_script_library.sql（要審核的社群劇本庫）。規則和社群角色庫（os/char-lib.js）一樣：
+ * 後端：supabase/migrations/20270102_warmth_script_library.sql（要審核的社群劇本庫）。規則和社群角色庫（os/char-lib.js）一樣：
  *   沒登入：用 publishable key（anon）瀏覽「通過而且上架中」的劇本；登入之後才能上傳、喜歡、檢舉、看「我的上傳」。
  *   資料表還沒建好（正式環境還沒跑新的遷移）→ code 'not_ready'，畫面照實說「社群劇本庫還沒開通」，絕不放假資料。
  *

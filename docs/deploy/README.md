@@ -51,7 +51,7 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 
 社群角色庫（`20261215_warmth_community_library.sql`）套用後，`llm` 也要重新部署一次（`functions` 填 `llm`），營運後台的「角色庫審核」才讀得到；說明見 [`docs/community-library.md`](../community-library.md)。
 
-社群劇本庫（`20270101_warmth_script_library.sql`）也一樣：套用後重新部署 `llm`，營運後台的「劇本審核」才讀得到；說明見 [`docs/script-library.md`](../script-library.md)。沒套用之前，App 裡的劇本庫照樣能玩精選和自己寫的劇本，「社群」分頁會說還沒開通。
+社群劇本庫（`20270102_warmth_script_library.sql`）也一樣：套用後重新部署 `llm`，營運後台的「劇本審核」才讀得到；說明見 [`docs/script-library.md`](../script-library.md)。沒套用之前，App 裡的劇本庫照樣能玩精選和自己寫的劇本，「社群」分頁會說還沒開通。
 
 兌換碼（`20270101_warmth_redeem_codes.sql`）套用後，`llm` 也要重新部署一次（`functions` 填 `llm`）：營運後台「營銷中心 → 兌換碼」才能產生碼，App 錢包的「兌換碼」才兌換得到紅利。沒套用之前，錢包輸入兌換碼會說還沒開放。
 
