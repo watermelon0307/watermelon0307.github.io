@@ -556,6 +556,15 @@
     var provCache = null;
     function providers() { return api('/api/providers').then(function (r) { provCache = r; return r; }, function () { return provCache; }); }
     providers();
+    // 主動訊息「常常」（每天 6 次，超過 4 次＝高頻率）是會員功能：等級問官方後端（YWOfficial.quota），沒接、沒登入、問不到就不擋
+    var proTier = null;
+    function loadTier() {
+      var OF = null; try { OF = window.top.YWOfficial; } catch (e) { OF = null; }
+      if (!OF || !OF.base || !OF.quota || !OF.signedIn) return Promise.resolve(null);
+      return OF.quota().then(function (q) { if (q && q.tier) proTier = q; return proTier; }, function (e) { console.warn('[聊天設定] 查不到會員等級，主動訊息先不擋', e && e.message); return null; });
+    }
+    function proLocked() { return !!(proTier && proTier.tier === 'free'); }
+    function proItems() { return PRO.map(function (x) { return x[0] === 'more' && proLocked() ? [x[0], x[1] + '（會員）'] : x; }); }
     function proLevel(d) { d = d || {}; if (d.proactiveOff) return 'off'; var c = +d.proactiveDailyCap || 0; return c && c <= 2 ? 'low' : c >= 6 ? 'more' : 'normal'; }
     function modelName(ch) {
       var mm = ch && ch.data && ch.data.model;
@@ -577,7 +586,8 @@
     inst.__chatSettings = function (who) {
       var ch = chOf(who), conv = convOf(who);
       if (!ch || !conv) { flash('這段聊天還沒有接上'); return; }
-      providers().then(function (pr) {
+      Promise.all([providers(), loadTier()]).then(function (rr) {
+        var pr = rr[0];
         var st = conv.settings || {}, d = ch.data || {}, mm = d.model || {};
         var nl0 = nlOf(ch), draft = { mode: st.mode || 'chat', ctx: Number(st.contextSize) || 40, prov: mm.providerId || '', model: mm.model || '', pro: proLevel(d), nl: nl0 ? nl0.code : 'zh', subs: subsHidden(ch) ? 'off' : 'on', fit: d.speech && d.speech.fit === 'strict' ? 'strict' : 'std' };
         var NLS = [['zh', '中文']].concat(NLO.map(function (c) { return [c, NLN[c][0]]; }));
@@ -592,7 +602,8 @@
             (list.length ? '<label class="xm-fld"><select data-in="prov">' + [['', '跟著預設（' + ((list.filter(function (x) { return x.id === pr.defaultId; })[0] || {}).name || '預設') + '）']].concat(list.map(function (x) { return [x.id, (x.name || 'AI') + ' · ' + (x.model || '')]; })).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === draft.prov ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'
               : '<p class="xm-wait">還沒有設定任何 AI。到「設定 → AI 服務」新增後就能讓 TA 用指定的模型。</p>') +
             '<div class="xm-sec">記得多少對話<em>越多越懂上下文，也越花用量</em></div>' + chips('ctx', CTX, draft.ctx) +
-            '<div class="xm-sec">主動找你<em>可隨時改；深夜與你說晚安後不會打擾</em></div>' + chips('pro', PRO, draft.pro) +
+            '<div class="xm-sec">主動找你<em>可隨時改；深夜與你說晚安後不會打擾</em></div>' + chips('pro', proItems(), draft.pro) +
+            (proLocked() && draft.pro === 'more' ? '<p class="xm-nlnote">「常常」是會員功能：你現在是' + esc(proTier.name || '初見') + '，TA 實際每天最多主動找你 4 次；開通會員就照這個設定。</p>' : '') +
             // 人設貼合：標準＝回覆的小毛病（禁用詞、markdown、不該有的 emoji…）就地修；嚴格＝突然講英文、像客服、太長時再重寫一次（多用一次額度）
             '<div class="xm-sec">人設貼合<em>' + (draft.fit === 'strict' ? '重寫那次會多用一次額度' : '回覆不像 TA 時怎麼處理') + '</em></div>' + chips('fit', [['std', '標準', '小毛病直接修好'], ['strict', '嚴格', '不像本人就重寫一次']], draft.fit) +
             '<div class="xm-sec">說話語言<em>' + (draft.nl === 'zh' ? '用中文跟你聊' : '只說' + NLN[draft.nl][0] + '，畫面附中文字幕') + '</em></div>' + chips('nl', NLS, draft.nl) +
@@ -604,6 +615,7 @@
             '<div class="xm-row xm-danger"><button type="button" class="xm-btn" data-xm="unf">' + (relOf(ch).unfriend ? '加回好友' : '刪除好友') + '</button><button type="button" class="xm-btn bad" data-xm="delch">刪除角色</button></div>';
         };
         var el = openSheet(paint(), '聊天設定', function (k, b) {
+          if (k === 'set' && b.getAttribute('data-k') === 'pro' && b.getAttribute('data-v') === 'more' && proLocked() && draft.pro !== 'more') { flash('「常常」（每天超過 4 次）是會員功能，開通會員（晨曦以上）就能用'); return; }
           if (k === 'set') { var key = b.getAttribute('data-k'), val = b.getAttribute('data-v'); draft[key] = key === 'ctx' ? +val : val; var sel = sheet.querySelector('[data-in="prov"]'); if (sel) draft.prov = sel.value; sheet.querySelector('.xm-card').innerHTML = paint(); return; }
           if (k === 'style') { closeSheet(); window.YWWriteStyle.open(who); return; }
           if (k === 'rel') { closeSheet(); inst.__relSheet(who); return; }

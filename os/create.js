@@ -87,7 +87,11 @@
   var DIMS = [['ext', '外向程度', '內向', '外向'], ['emo', '情感表達', '含蓄', '直接'], ['rat', '理性程度', '感性', '理性'], ['stab', '情緒穩定', '敏感', '平穩'], ['soc', '社交主動', '被動', '主動'], ['hum', '幽默程度', '嚴肅', '幽默'], ['ord', '生活秩序', '隨性', '規律'], ['cur', '好奇程度', '保守', '好奇']];
   var MOODS = [['joy', '愉悅', '#8FD9B6'], ['calm', '平靜', '#8FB8FF'], ['curious', '好奇', '#C2B0FF'], ['tired', '疲倦', '#A9B3CC'], ['stress', '壓力', '#E6C29A'], ['sad', '難過', '#8C9FD6'], ['angry', '生氣', '#E8A0A8']];
   var AUTO = [['share', '主動分享生活', '拍照、日常的小事'], ['music', '推薦音樂', '照興趣分享歌'], ['moments', '發布朋友圈', '有自己的動態'], ['diary', '寫日記', '記錄自己的一天'], ['calls', '主動打電話', '偶爾直接打給你'], ['world', '參與世界事件', '跟著城市裡發生的事'], ['shopping', '模擬購物與外出', '逛街、吃東西、旅行']];
-  var CP_MAX = 20; // 口頭禪最多幾個（表單、存檔、匯入共用）
+  var CP_MAX = 100; // 口頭禪最多幾個（表單、存檔、匯入共用）
+  // 欄位上限（表單、存檔、匯入、角色設定共用；後端 index.app.js 的 BS 也照這些數字收）
+  var TAG_MAX = 10, DEEP_LEN = 2000, BG_LEN = 3000, TL_LEN = 1000, WORLD_LEN = 3000, SECRET_MAX = 10, SECRET_LEN = 600;
+  // 主動訊息：每天超過 4 次（高頻率）是會員功能。等級從官方後端問（YWOfficial.quota）；沒接官方後端、還沒登入或問不到就不擋
+  var FREE_PRO_MAX = 4, HIGH_CAP = 8, TIER_RANK = { free: 0, lite: 1, plus: 2, premium: 3, pro: 4, infinity: 5 };
   var SECS = [['basic', '基本資料', 'IDENTITY'], ['look', '外貌形象', 'APPEARANCE'], ['persona', '人格特質', 'PERSONALITY'], ['life', '人生背景', 'BACKGROUND'], ['speech', '說話風格', 'SPEECH'], ['voice', '語音設定', 'VOICE'], ['rel', '人際關係', 'RELATIONSHIPS'], ['habit', '生活習慣', 'LIFESTYLE'], ['emo', '情緒系統', 'EMOTION'], ['mem', '長期記憶', 'MEMORY'], ['auto', '自主行為', 'AUTONOMY'], ['social', '社交帳號', 'ANGEL.NET'], ['world', '世界觀', 'WORLD'], ['ooc', '防 OOC', 'CORE RULES']];
   var STEPS = [['認識角色', 'STEP 01 · MEET', '頭像、名字、性格，還有你們的關係'], ['角色表現', 'STEP 02 · EXPRESSION', 'TA 是怎樣的人、怎麼說話、什麼聲音'], ['網路身份', 'STEP 03 · SOCIAL', 'TA 在 ANGEL.NET 的帳號與朋友圈'], ['最終預覽', 'STEP 04 · PREVIEW', '看看 TA，確認之後就住進你的手機']];
   var ACC_TYPES = ['日常主帳', '私人小帳', '匿名帳', '創作帳', '攝影帳', '音樂帳', '遊戲帳', '寵物帳', '工作帳', '自訂'];
@@ -338,6 +342,7 @@
   }
   function chipsMulti(path, list, max) {
     var cur = get(path) || [];
+    list = cur.filter(function (t) { return list.indexOf(t) < 0; }).concat(list);
     return '<div class="cr-chips" role="group">' + list.map(function (t) { return '<button type="button" class="cr-chip" data-act="multi" data-f="' + path + '" data-v="' + esc(t) + '" data-max="' + (max || 99) + '" aria-pressed="' + (cur.indexOf(t) >= 0) + '">' + esc(t) + '</button>'; }).join('') + '</div>';
   }
   function chipsOne(path, list) {
@@ -542,7 +547,7 @@
         F('角色姓名', inp('name', '輸入角色姓名或暱稱', { max: 40 }), { req: true }) +
         '<div class="cr-2"><div class="cr-f"><span>性別</span>' + sel('gender', GENDERS) + '</div>' + F('年齡', inp('age', '角色年齡', { max: 10, mode: 'numeric' })) + '</div>' +
         F('身份／職業', inp('occupation', '例如：學生、畫家、仿生人', { max: 60 })) +
-        F('人格標籤・可複選', chipsMulti('tags', TAGS, 5), { div: true, em: '最多 5 個' }) + '</div>' +
+        F('人格標籤・可複選', chipsMulti('tags', TAGS, TAG_MAX), { div: true, em: '最多 ' + TAG_MAX + ' 個' }) + '</div>' +
         '<div class="cr-card">' + F('初始關係', radios('rel', RELS, 'rel', 'two'), { div: true }) +
         relTextField(d) + '<div data-relwarn>' + relWarn() + '</div>' +
         sw('growth', '養成模式', d.growth ? '開著：親密度慢慢累積，關係一階一階往前走，通話、紅包等功能跟著解鎖' : '關了：通話、視訊、紅包、看手機都直接全開，不計親密度') + '</div>';
@@ -633,13 +638,26 @@
       var inner = fields.map(function (f) {
         var p = path + '.' + i + (f[0] ? '.' + f[0] : '');
         var v = f[0] ? (row || {})[f[0]] : row;
-        if (f[2] === 'area') return '<textarea class="cr-in" data-f="' + p + '" rows="2" placeholder="' + esc(f[1]) + '">' + esc(v || '') + '</textarea>';
-        return '<input class="cr-in" data-f="' + p + '" value="' + esc(v || '') + '" placeholder="' + esc(f[1]) + '" autocomplete="off">';
+        var ml = f[3] ? ' maxlength="' + f[3] + '"' : '';
+        if (f[2] === 'area') return '<textarea class="cr-in" data-f="' + p + '" rows="' + (f[3] > 300 ? 4 : 2) + '" placeholder="' + esc(f[1]) + '"' + ml + '>' + esc(v || '') + '</textarea>';
+        return '<input class="cr-in" data-f="' + p + '" value="' + esc(v || '') + '" placeholder="' + esc(f[1]) + '"' + ml + ' autocomplete="off">';
       }).join('');
       return '<div class="cr-li">' + (numbered ? '<div class="tl"><i>' + (i + 1) + '</i>' + esc(typeof numbered === 'function' ? numbered(row, i) : '') + '</div>' : '') + inner +
         '<button type="button" class="del" data-act="ldel" data-f="' + path + '" data-i="' + i + '" aria-label="刪掉這一條">' + svg(IC.close) + '</button></div>';
     }).join('') + '</div>';
     if (!max || L.length < max) h += '<button type="button" class="cr-add" data-act="ladd" data-f="' + path + '">＋ ' + addLabel + '</button>';
+    return h;
+  }
+  // 秘密：前三個由淺到深（關係越好越願意說）；之後是自己加的，最多 SECRET_MAX 個、每個 SECRET_LEN 字。TA 會照順序一個一個找機會說出來
+  function secretsEd(d) {
+    var L = d.secrets, PH = ['淺：例如偷偷收藏你的照片', '中：例如以前放棄過一個夢想', '深：例如一個從沒告訴別人的過去'], NM = ['淺', '中', '深'];
+    var h = '<p class="cr-hint" style="margin-top:-4px">由淺到深三個，也可以自己再加（最多 ' + SECRET_MAX + ' 個、每個 ' + SECRET_LEN + ' 字）：關係越好，TA 越願意照順序說出來。</p><div class="cr-list">';
+    h += L.map(function (t, i) {
+      return '<div class="cr-li"><div class="tl"><i>' + (i + 1) + '</i>' + (i < 3 ? NM[i] : '自訂秘密') + '</div>' +
+        '<textarea class="cr-in" data-f="secrets.' + i + '" rows="2" maxlength="' + SECRET_LEN + '" placeholder="' + esc(i < 3 ? PH[i] : '例如：其實一直在偷偷學你喜歡的樂器') + '">' + esc(t || '') + '</textarea>' +
+        (i >= 3 ? '<button type="button" class="del" data-act="ldel" data-f="secrets" data-i="' + i + '" aria-label="刪掉這個秘密">' + svg(IC.close) + '</button>' : '') + '</div>';
+    }).join('') + '</div>';
+    if (L.length < SECRET_MAX) h += '<button type="button" class="cr-add" data-act="ladd" data-f="secrets">＋ 新增自訂秘密</button>';
     return h;
   }
   function advSection(k) {
@@ -660,18 +678,17 @@
         F('慣性動作', inp('habit', '撥弄頭髮、托腮、轉筆…', { max: 60 })) + '</div>';
     } else if (k === 'persona') {
       h += '<div class="cr-card">' + F('角色簡介', area('intro', 'TA 是怎樣的人？個性、習慣、在意的事…（這一段就是 TA 的人設）', { rows: 4, max: 800 })) + '</div>' +
-        '<div class="cr-card">' + F('人格標籤', chipsMulti('tags', TAGS, 5), { div: true, em: '最多 5 個' }) +
+        '<div class="cr-card">' + F('人格標籤', chipsMulti('tags', TAGS, TAG_MAX), { div: true, em: '最多 ' + TAG_MAX + ' 個' }) +
         '<div class="cr-2">' + '<div class="cr-f"><span>MBTI</span>' + sel('mbti', MBTI) + '</div>' + F('反差', inp('contrast', '例：看起來冷，其實很怕寂寞', { max: 40 })) + '</div></div>' +
         '<div class="cr-card">' + sec('多維人格') + radar(d.dims) + DIMS.map(function (x) { return slider('dims.' + x[0], x[1], x[2], x[3], 0, 100, 1); }).join('') + '</div>' +
-        '<div class="cr-card">' + sec('深層人格') + F('優點', inp('strengths', '擅長的事、正面特質', { max: 80 })) + F('缺點', inp('flaws', '固執、健忘、容易緊張…', { max: 80 })) +
-        F('恐懼', inp('fears', '孤獨、失敗、失去重要的人…', { max: 80 })) + F('願望', inp('wishes', '短期目標和長期夢想', { max: 80 })) + '</div>' +
+        '<div class="cr-card">' + sec('深層人格') + F('優點', area('strengths', '擅長的事、正面特質', { rows: 3, max: DEEP_LEN }), { em: '最多 ' + DEEP_LEN + ' 字' }) + F('缺點', area('flaws', '固執、健忘、容易緊張…', { rows: 3, max: DEEP_LEN }), { em: '最多 ' + DEEP_LEN + ' 字' }) +
+        F('恐懼', area('fears', '孤獨、失敗、失去重要的人…', { rows: 3, max: DEEP_LEN }), { em: '最多 ' + DEEP_LEN + ' 字' }) + F('願望', area('wishes', '短期目標和長期夢想', { rows: 3, max: DEEP_LEN }), { em: '最多 ' + DEEP_LEN + ' 字' }) + '</div>' +
         '<div class="cr-card">' + attachBlock() +
         '<p class="cr-hint">這些人格分類只是虛構角色的創作參數，不是心理診斷。</p></div>';
     } else if (k === 'life') {
-      h += '<div class="cr-card">' + F('背景故事', area('background', '在哪裡長大、做過什麼、現在的處境…', { rows: 4, max: 1200 })) + '</div>' +
-        '<div class="cr-card">' + sec('人生時間軸') + listEd('timeline', [['p', '時期（例如：大學・19–22 歲）'], ['t', '這段時間發生的事、對 TA 的影響', 'area']], '新增人生事件節點', 10, true) + '</div>' +
-        '<div class="cr-card">' + sec('秘密') + '<p class="cr-hint" style="margin-top:-4px">由淺到深三個：關係越好，TA 越願意說出來。</p>' +
-        [0, 1, 2].map(function (i) { return '<input class="cr-in" style="margin-top:8px" data-f="secrets.' + i + '" value="' + esc(d.secrets[i] || '') + '" placeholder="' + ['淺：例如偷偷收藏你的照片', '中：例如以前放棄過一個夢想', '深：例如一個從沒告訴別人的過去'][i] + '" autocomplete="off">'; }).join('') + '</div>';
+      h += '<div class="cr-card">' + F('背景故事', area('background', '在哪裡長大、做過什麼、現在的處境…', { rows: 6, max: BG_LEN }), { em: '最多 ' + BG_LEN + ' 字' }) + '</div>' +
+        '<div class="cr-card">' + sec('人生時間軸') + '<p class="cr-hint" style="margin-top:-4px">每個節點最多 ' + TL_LEN + ' 字。</p>' + listEd('timeline', [['p', '時期（例如：大學・19–22 歲）', '', 40], ['t', '這段時間發生的事、對 TA 的影響', 'area', TL_LEN]], '新增人生事件節點', 10, true) + '</div>' +
+        '<div class="cr-card">' + sec('秘密') + secretsEd(d) + '</div>';
     } else if (k === 'speech') {
       h += '<div class="cr-card">' + F('說話風格', sel('style', STYLES)) +
         '<div class="cr-2">' + F('第一人稱', inp('firstPerson', '我、僕、私、俺', { max: 8 })) + F('怎麼叫你', inp('callUser', '你、學妹…', { max: 20 })) + '</div>' +
@@ -709,8 +726,10 @@
       h += '<div class="cr-card">' + sec('核心記憶') + '<p class="cr-hint" style="margin-top:-4px">TA 一開始就記得的事：你們的過去、重要的約定、TA 自己的經歷。建立後會寫進 TA 的長期記憶，聊再久都不會忘。</p>' +
         listEd('memories', [['', '例如：去年冬天我們在車站一起等過末班車', 'area']], '新增一條記憶', 12) + '</div>';
     } else if (k === 'auto') {
-      h += '<div class="cr-card">' + F('主動傳訊息', radios('proactive', [{ k: 'off', n: '關閉主動訊息' }, { k: 'low', n: '低頻率 · 偶爾分享' }, { k: 'normal', n: '一般 · 每天少量訊息' }, { k: 'custom', n: '自訂每天上限' }]), { div: true }) +
-        (d.proactive === 'custom' ? '<div style="margin-top:12px">' + slider('cap', '每天最多主動找你幾次', '', '', 1, 12, 1, function (v) { return v + ' 次'; }) + '</div>' : '') + '</div>' +
+      var lockHi = !isMember();
+      h += '<div class="cr-card">' + F('主動傳訊息', radios('proactive', [{ k: 'off', n: '關閉主動訊息' }, { k: 'low', n: '低頻率 · 偶爾分享' }, { k: 'normal', n: '一般 · 每天少量訊息' }, { k: 'high', n: '高頻率 · 每天常常找你', s: '每天最多 ' + HIGH_CAP + ' 次 · 會員' + (lockHi ? '才能用' : '') }, { k: 'custom', n: '自訂每天上限', s: lockHi ? '超過 ' + FREE_PRO_MAX + ' 次是會員功能' : '' }]), { div: true }) +
+        (d.proactive === 'custom' ? '<div style="margin-top:12px">' + slider('cap', '每天最多主動找你幾次', '', '', 1, lockHi ? FREE_PRO_MAX : 12, 1, function (v) { return v + ' 次'; }) + '</div>' : '') +
+        (lockHi && proCap(d) > FREE_PRO_MAX ? '<p class="cr-hint">高頻率（每天超過 ' + FREE_PRO_MAX + ' 次）是會員功能：你現在是' + esc(S.tierName || '初見') + '，TA 實際每天最多主動找你 ' + FREE_PRO_MAX + ' 次；開通會員就照這裡的設定。</p>' : '') + '</div>' +
         '<div class="cr-card">' + sec('TA 自己會做的事') + AUTO.map(function (x) { return sw('auto.' + x[0], x[1], x[2]); }).join('') + '</div>' +
         '<div class="cr-card">' + sw('dnd', '開啟免打擾時段', '22:00 到隔天 08:00 不主動傳訊息（會跟著你的作息調整）') + '</div>';
     } else if (k === 'social') {
@@ -721,7 +740,7 @@
         '<div style="margin-top:14px">' + slider('social.alpha', '卡片透明度參數', '', '', 40, 100, 1, function (v) { return v + '%'; }) + '</div>' + sw('social.private', '設為私人帳號', '只有好友看得到') + '</div>' +
         '<div class="cr-card">' + sec('其他帳號') + '<p class="cr-hint" style="margin-top:-4px">小帳、創作帳、音樂帳…名稱不必跟本名一樣，TA 在不同帳號會有不同的樣子。</p>' + accEd() + '</div>';
     } else if (k === 'world') {
-      h += '<div class="cr-card">' + F('世界觀', sel('world', WORLDS)) + F('世界設定', area('worldNote', d.world === 'neon' ? '例如：住在新霓市白塔科技區，在維修工作室打工' : '時代、地點、規則、重要的組織或事件…', { rows: 5, max: 1500 })) +
+      h += '<div class="cr-card">' + F('世界觀', sel('world', WORLDS)) + F('世界設定', area('worldNote', d.world === 'neon' ? '例如：住在新霓市白塔科技區，在維修工作室打工' : '時代、地點、規則、重要的組織或事件…', { rows: 6, max: WORLD_LEN }), { em: '最多 ' + WORLD_LEN + ' 字' }) +
         '<p class="cr-hint">也可以把角色放進餘溫的大型世界，例如新霓市。</p></div>';
     } else if (k === 'ooc') {
       h += '<div class="cr-card">' + sec('絕不會做的事') + listEd('neverDo', [['', '例如：絕不會對你說謊']], '新增一條', 3) + '</div>' +
@@ -878,7 +897,7 @@
     if (dt.gender) x.gender = /女/.test(dt.gender) ? '女' : /男/.test(dt.gender) ? '男' : '其他';
     if (dt.age) x.age = String(dt.age);
     if (dt.occupation) x.occupation = dt.occupation;
-    if (dt.tags && dt.tags.core && dt.tags.core.length) x.tags = dt.tags.core.slice(0, 5);
+    if (dt.tags && dt.tags.core && dt.tags.core.length) x.tags = dt.tags.core.slice(0, TAG_MAX);
     if (dt.tags && dt.tags.contrast) x.contrast = dt.tags.contrast;
     if (dt.persona) x.intro = dt.persona;
     if (dt.likes && dt.likes.length) x.interests = dt.likes.slice(0, 12);
@@ -887,7 +906,7 @@
     if (dt.speech) { if (dt.speech.catchphrases && dt.speech.catchphrases.length) x.catchphrases = dt.speech.catchphrases.slice(0, CP_MAX); if (dt.speech.callUser) x.callUser = dt.speech.callUser; }
     if (dt.appearance) x.appearance = dt.appearance;
     if (dt.background) x.background = dt.background;
-    if (dt.secrets && dt.secrets.length) x.secrets = dt.secrets.map(function (s) { return typeof s === 'string' ? s : s.text; }).filter(Boolean).slice(0, 3);
+    if (dt.secrets && dt.secrets.length) x.secrets = dt.secrets.map(function (s) { return clip(typeof s === 'string' ? s : s.text, SECRET_LEN); }).filter(Boolean).slice(0, SECRET_MAX);
     if (dt.routine && dt.routine.wake) x.routine = dt.routine;
     if (dt.circle && dt.circle.length) x.circle = dt.circle.map(function (c) { return { name: c.name || '', role: c.role || '', line: c.personaLine || '' }; });
     if (dt.opening) x.opening = dt.opening;
@@ -1065,14 +1084,20 @@
     add(ru.length && '核心規則（最高優先，不能違背）：\n' + ru.map(function (r, i) { return (i + 1) + '. ' + r; }).join('\n'));
     return L;
   }
+  function memberSheet() {
+    openSheet('<h3 id="sh-title">高頻率主動訊息是會員功能</h3><p class="sub">每天主動找你超過 ' + FREE_PRO_MAX + ' 次，要開通會員（晨曦以上）才能用' + (S.tierName ? '；你現在是「' + esc(S.tierName) + '」' : '') + '。沒開通的話，可以選「一般」或自訂每天 1–' + FREE_PRO_MAX + ' 次。</p>' +
+      '<div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="cr-btn" style="flex:1" data-act="shclose">先不要</button><button type="button" class="cr-btn p" style="flex:1" data-act="tomember">看會員方案</button></div>', '#sh-title');
+  }
+  function proCap(d) { return d.proactive === 'off' ? 0 : d.proactive === 'low' ? 2 : d.proactive === 'high' ? HIGH_CAP : d.proactive === 'custom' ? clamp(Math.round(+d.cap || 3), 1, 12) : 4; }
+  function isMember() { return S.tier == null || (TIER_RANK[S.tier] || 0) >= 1; }
   function toPayload(d) {
-    var rel = REL[d.rel] || REL.friend, tags = d.tags.slice(0, 5), dm = d.dims;
+    var rel = REL[d.rel] || REL.friend, tags = d.tags.slice(0, TAG_MAX), dm = d.dims;
     var persona = [d.intro.trim(), tags.length ? '性格：' + tags.join('、') + '。' : '', d.contrast ? '反差：' + d.contrast + '。' : ''].filter(Boolean).join('\n');
     var appearance = [d.appearance.trim(), d.outfit && '穿搭：' + d.outfit, d.aura && '氣質：' + d.aura, d.habit && '小動作：' + d.habit].filter(Boolean).join('；');
     var tl = d.timeline.filter(function (x) { return (x.t || '').trim(); }).map(function (x) { return (x.p || '') + '：' + x.t.trim(); }).join('\n');
     var background = [d.background.trim(), tl && '人生時間軸：\n' + tl].filter(Boolean).join('\n');
     var notes = [d.style !== '自然日常' && d.style, d.tone && '語氣' + d.tone, d.emoji === '禁用' ? '不用 emoji' : d.emoji === '大量' ? '很常用 emoji' : '', d.msgForm === '連續多則' ? '習慣一次連發好幾則' : d.msgForm === '單則' ? '一次只傳一則' : '', d.kaomoji && '常用 ' + d.kaomoji, d.action === '關閉' ? '不寫括號動作' : ''].filter(Boolean).join('，');
-    var cap = d.proactive === 'off' ? 0 : d.proactive === 'low' ? 2 : d.proactive === 'custom' ? clamp(Math.round(+d.cap || 3), 1, 12) : 4;
+    var cap = proCap(d);
     var data = {
       relation: rel.k === 'custom' ? (d.relText.trim() || '一段自己的故事關係') : rel.family && d.relText.trim() ? '家人：' + d.relText.trim() : rel.text,
       familyLock: rel.family ? true : undefined,
@@ -1085,14 +1110,14 @@
       voice: draftVoice(d),
       opening: d.opening.trim(),
       proactiveOff: d.proactive === 'off', proactiveDailyCap: cap,
-      activeness: d.proactive === 'off' ? 0 : d.proactive === 'low' ? 30 : d.proactive === 'custom' ? 65 : 55,
+      activeness: d.proactive === 'off' ? 0 : d.proactive === 'low' ? 30 : d.proactive === 'custom' || d.proactive === 'high' ? 65 : 55,
       growth: { enabled: !!d.growth, startRelation: rel.start || undefined, track: rel.family ? 'bond' : RT.resolveTrack({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age }) },
       rating: RT.stamp({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age }),
       neverDo: d.neverDo.map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 3),
       birthday: mmdd(d.birthday), district: d.city.trim() || undefined,
-      tags: tags.length ? { core: tags.slice(0, 3), contrast: clip(d.contrast.trim(), 40) } : undefined,
+      tags: tags.length ? { core: tags, contrast: clip(d.contrast.trim(), 40) } : undefined,
       likes: d.interests.slice(0, 12), dislikes: d.dislikes.slice(0, 12), landmines: d.landmines.slice(0, 6),
-      secrets: d.secrets.map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 3).map(function (t) { return { text: t, revealed: false }; }),
+      secrets: d.secrets.map(function (x) { return clip(String(x || '').trim(), SECRET_LEN); }).filter(Boolean).slice(0, SECRET_MAX).map(function (t) { return { text: t, revealed: false }; }),
       routine: d.routine && d.routine.wake && d.routine.work && d.routine.lunch && d.routine.off && d.routine.sleep ? d.routine : undefined,
       economy: d.income || d.spending ? { incomeTier: d.income, spending: d.spending } : undefined,
       circle: d.circle.filter(function (c) { return c && (c.name || '').trim(); }).slice(0, 6).map(function (c) { return { name: c.name.trim(), role: (c.role || '').trim(), personaLine: (c.line || '').trim() }; }),
@@ -1237,7 +1262,7 @@
     // 標籤：中文的當性格標籤；英文分類標籤（fantasy、elf、female…）不是性格，放進世界設定當參考
     var tg = Array.isArray(c.tags) ? c.tags.map(function (t) { return String(t || '').trim(); }).filter(Boolean) : [];
     if (tg.length) {
-      d.tags = tg.filter(function (t) { return /[\u3400-\u9fff]/.test(t); }).map(function (t) { return clip(t, 8); }).slice(0, 5);
+      d.tags = tg.filter(function (t) { return /[\u3400-\u9fff]/.test(t); }).map(function (t) { return clip(t, 8); }).slice(0, TAG_MAX);
       var en = tg.filter(function (t) { return !/[\u3400-\u9fff]/.test(t); }).slice(0, 8);
       if (en.length) d.cardTags = en.join(', ');
     }
@@ -1259,7 +1284,7 @@
       else if (/性別/.test(k)) d.gender = /女/.test(v) ? '女' : /男/.test(v) ? '男' : '其他';
       else if (/職業|身份|身分|工作/.test(k)) d.occupation = clip(v, 60);
       else if (/生日/.test(k)) d.birthday = clip(v, 10);
-      else if (/性格|個性|人格/.test(k)) { d.intro = clip((d.intro ? d.intro + '\n' : '') + v, 800); TAGS.forEach(function (tg) { if (v.indexOf(tg) >= 0 && d.tags.length < 5 && d.tags.indexOf(tg) < 0) d.tags.push(tg); }); }
+      else if (/性格|個性|人格/.test(k)) { d.intro = clip((d.intro ? d.intro + '\n' : '') + v, 800); TAGS.forEach(function (tg) { if (v.indexOf(tg) >= 0 && d.tags.length < TAG_MAX && d.tags.indexOf(tg) < 0) d.tags.push(tg); }); }
       else if (/外貌|長相|外表/.test(k)) d.appearance = clip(v, 400);
       else if (/背景|經歷|過去/.test(k)) d.background = clip((d.background ? d.background + '\n' : '') + v, 1200);
       else if (/口頭禪/.test(k)) d.catchphrases = v.split(/[、，,／/]/).map(function (x) { return clip(x.trim(), 20); }).filter(Boolean).slice(0, CP_MAX);
@@ -1432,7 +1457,11 @@
       case 'toQuick': d.mode = 'quick'; S.view = 'quick'; saveDraft(); render(); break;
       case 'sec': d.sec = v; saveDraft(); render(); break;
       case 'multi': { var L = (get(f) || []).slice(), i = L.indexOf(v), mx = +b.getAttribute('data-max') || 99; if (i >= 0) L.splice(i, 1); else if (L.length < mx) L.push(v); else { toast('最多選 ' + mx + ' 個'); break; } set(f, L); saveDraft(); render(); break; }
-      case 'one': set(f, v); saveDraft(); render(); break;
+      case 'one':
+        if (f === 'proactive' && v === 'high' && !isMember()) { memberSheet(); break; }
+        set(f, v); saveDraft(); render(); break;
+      case 'shclose': closeSheet(); break;
+      case 'tomember': closeSheet(); if (W && W.go) W.go('Store.html'); break;
       case 'rel': if ((v === 'family') !== (d.rel === 'family')) d.relText = ''; d.rel = v; saveDraft(); render(); break;   // 「家人」那一欄跟「自訂」的整句不是同一種東西，切換時清掉
       case 'vplay': playVoice(); break;
       case 'vpick': openVoicePicker(); break;
@@ -1458,7 +1487,7 @@
       case 'nuse': { var r = S.sheet.rows[+b.getAttribute('data-i')]; if (r) { d.social.nick = r[0]; d.social.id = r[1]; if (r[2] && !d.social.sig) d.social.sig = r[2]; saveDraft(); closeSheet(); render(); toast('用了「' + r[0] + '」'); } break; }
       case 'sug': { var row = S.sheet.rows[+b.getAttribute('data-i')]; row.on = !row.on; b.setAttribute('aria-checked', String(row.on)); break; }
       case 'sugagain': { var scope = S.sheet.scope; closeSheet(); setTimeout(function () { aiFill(scope); }, 260); break; }
-      case 'sugapply': { var n = 0; S.sheet.rows.forEach(function (rw) { if (!rw.on) return; n++; if (rw.k === 'secrets') { var s3 = rw.v.slice(0, 3); while (s3.length < 3) s3.push(''); d.secrets = s3; } else d[rw.k] = JSON.parse(JSON.stringify(rw.v)); }); saveDraft(); closeSheet(); render(); toast(n ? '填好了 ' + n + ' 項，還是可以自己改' : '沒有勾選任何一項'); break; }
+      case 'sugapply': { var n = 0; S.sheet.rows.forEach(function (rw) { if (!rw.on) return; n++; if (rw.k === 'secrets') { var s3 = rw.v.slice(0, 3); while (s3.length < 3) s3.push(''); d.secrets = s3.concat(d.secrets.slice(3)); } else d[rw.k] = JSON.parse(JSON.stringify(rw.v)); }); saveDraft(); closeSheet(); render(); toast(n ? '填好了 ' + n + ' 項，還是可以自己改' : '沒有勾選任何一項'); break; }
       case 'preview': openSheet('<h3 id="sh-title">角色預覽</h3><p class="sub">建立前看看 TA 的樣子。</p><div class="cr-card">' + charCard() + '</div><div class="cr-card">' + chatPreview() + '</div><div style="margin-top:12px">' + socialCard() + '</div><div style="margin-top:12px">' + shareCard() + '</div><button type="button" class="cr-btn p" style="width:100%;margin-top:14px" data-act="create">' + svg(IC.spark) + '建立角色</button>'); break;
       case 'create': if (!sheet.hidden) closeSheet(); create(); break;
       case 'impfile': pickImport(); break;
@@ -1527,7 +1556,8 @@
     main: main, foot: foot, RT: RT, REL: REL, RELS: RELS, TAGS: TAGS, WORLDS: WORLDS, lsGet: lsGet, lsSet: lsSet, paintImgs: paintImgs, imgURL: imgURL, HKEY: HKEY,
     // 角色設定（create-edit.js）用
     toPayload: toPayload, validate: validate, extraList: extraList, EXTRA_HEAD: EXTRA_HEAD, SECS: SECS, DIMS: DIMS, MOODS: MOODS, AUTO: AUTO, GENDERS: GENDERS, STYLES: STYLES,
-    publishLib: publishLib, goBack: goBack, leave: leave, chars: chars, ageNum: ageNum, voicePick: VP, hostFetch: hostFetch
+    publishLib: publishLib, goBack: goBack, leave: leave, chars: chars, ageNum: ageNum, voicePick: VP, hostFetch: hostFetch,
+    TAG_MAX: TAG_MAX, SECRET_MAX: SECRET_MAX, SECRET_LEN: SECRET_LEN, HIGH_CAP: HIGH_CAP, FREE_PRO_MAX: FREE_PRO_MAX, isMember: isMember
   };
 
   // ---------- 開始 ----------
@@ -1535,6 +1565,16 @@
   window.addEventListener('pagehide', function () { saveDraft(true); });
   if (S.first) { try { sessionStorage.setItem('warmth.create.session', '1'); } catch (e) { /* 略過 */ } }
   if (W) { var origBack = W.handleBack; try { W.handleBack = function () { var P = VP(); if (P && P.isOpen()) { P.close(); return true; } return origBack ? origBack.apply(this, arguments) : false; }; } catch (e) { /* 略過 */ } }
+  // 會員等級（主動訊息的高頻率要會員）：登入了官方帳號才問；問不到就不擋
+  (function () {
+    var OF = null; try { OF = window.top.YWOfficial; } catch (e) { OF = null; }
+    if (!OF || !OF.base || !OF.quota || !OF.signedIn) return;
+    OF.quota().then(function (q) {
+      if (!q || !q.tier) return;
+      S.tier = q.tier; S.tierName = q.name || '';
+      if (S.view === 'adv' && S.d && S.d.sec === 'auto') render();
+    }, function (e) { console.warn('[角色創建] 查不到會員等級，主動訊息先不擋', e && e.message); });
+  })();
   if (VP() && W && W.api) VP().caps(api).then(function (c) { S.vcaps = (c && c.keys) || {}; if (S.d && ((S.view === 'quick' && S.d.step === 1) || (S.view === 'adv' && S.d.sec === 'voice'))) refreshVoiceSum(); });
   render();
 })();

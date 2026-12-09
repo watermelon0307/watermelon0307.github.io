@@ -177,7 +177,7 @@
     d.appearance = str(j.appearance, 400);
     d.background = [str(j.background, 900), j.now && '故事進行到：' + str(j.now, 300)].filter(Boolean).join('\n');
     d.worldNote = str(j.world, 600); if (d.worldNote) d.world = 'custom';
-    d.tags = arr(j.tags, 5, 8);
+    d.tags = arr(j.tags, C.TAG_MAX || 10, 8);
     d.interests = arr(j.likes, 12, 20); d.dislikes = arr(j.dislikes, 12, 20);
     d.catchphrases = arr(j.catchphrases, 3, 20);
     d.callUser = str(j.callUser, 20);

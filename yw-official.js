@@ -189,7 +189,7 @@
   }
   function quota(force) {
     if (!force && state.quota && Date.now() - state.quotaAt < 30000) return Promise.resolve(state.quota);
-    return api('/quota').then(function (q) { state.quota = q; state.quotaAt = Date.now(); try { localStorage.setItem('warmth.ownapi', q && q.limits && q.limits.ownApi ? '1' : '0'); } catch (e) { /* 略過 */ } return q; });
+    return api('/quota').then(function (q) { state.quota = q; state.quotaAt = Date.now(); try { localStorage.setItem('warmth.ownapi', q && q.limits && q.limits.ownApi ? '1' : '0'); if (q && q.tier) localStorage.setItem('warmth.tier', String(q.tier)); } catch (e) { /* 略過 */ } return q; });
   }
   function plans() {
     if (state.plans) return Promise.resolve(state.plans);
@@ -258,7 +258,9 @@
     redeem: function (sku) { return api('/redeem', { body: { sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
     orders: function () { return api('/orders'); },
     addProvider: addProvider,
-    ownApi: function () { try { return localStorage.getItem('warmth.ownapi') === '1'; } catch (e) { return false; } },   // 星語（含）以上的會員才能自接 API；數字來自上一次問到的額度
+    ownApi: function () { try { return localStorage.getItem('warmth.ownapi') === '1'; } catch (e) { return false; } },
+    // 最近一次問到的會員等級（free／lite／plus／premium／pro／infinity；沒問過是空字串）：引擎同步要用（主動訊息高頻率限會員）
+    tierCached: function () { if (state.quota && state.quota.tier) return String(state.quota.tier); try { return localStorage.getItem('warmth.tier') || ''; } catch (e) { return ''; } },   // 星語（含）以上的會員才能自接 API；數字來自上一次問到的額度
     get usage() { return state.usage; },
     consent: { has: consented, ask: askConsent, reset: function () { try { localStorage.removeItem(CK); } catch (e) { /* 略過 */ } } },
     get signedIn() { return !!storedToken(); }

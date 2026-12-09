@@ -76,6 +76,7 @@
     var cap = +dt.proactiveDailyCap;
     if (cap === 2) return { proactive: 'low' };
     if (!cap || cap === 4) return { proactive: 'normal' };
+    if (cap === C.HIGH_CAP) return { proactive: 'high' };
     return { proactive: 'custom', cap: Math.max(1, Math.min(12, Math.round(cap))) };
   }
   function relOf(dt) {
@@ -153,11 +154,11 @@
     var per = String(dt.persona || '').split('\n'), tags = (dt.tags && dt.tags.core) || [], con = (dt.tags && dt.tags.contrast) || '';
     per = per.filter(function (ln) {
       var m = ln.match(/^性格：(.+)。$/);
-      if (m && tags.length && m[1].split('、').slice(0, tags.length).join('|') === tags.join('|')) { tags = m[1].split('、').slice(0, 5); return false; }
+      if (m && tags.length && m[1].split('、').slice(0, tags.length).join('|') === tags.join('|')) { tags = m[1].split('、').slice(0, C.TAG_MAX); return false; }
       if (con && ln === '反差：' + con + '。') return false;
       return true;
     });
-    d.intro = per.join('\n'); d.tags = tags.slice(0, 5); d.contrast = con;
+    d.intro = per.join('\n'); d.tags = tags.slice(0, C.TAG_MAX); d.contrast = con;
     var r = relOf(dt); d.rel = r.rel; d.relText = r.relText;
     d.growth = !(dt.growth && dt.growth.enabled === false);
     var pr = proOf(dt); d.proactive = pr.proactive; if (pr.cap) d.cap = pr.cap;
@@ -194,7 +195,7 @@
     var dt = ch.data || {}, pr = proOf(dt);
     d.name = ch.name || d.name; d.avatar = ch.avatar || '';
     d.growth = !(dt.growth && dt.growth.enabled === false);
-    var was = d.proactive === 'off' ? 0 : d.proactive === 'low' ? 2 : d.proactive === 'custom' ? +d.cap : 4, now = dt.proactiveOff ? 0 : +dt.proactiveDailyCap || 4;
+    var was = d.proactive === 'off' ? 0 : d.proactive === 'low' ? 2 : d.proactive === 'high' ? C.HIGH_CAP : d.proactive === 'custom' ? +d.cap : 4, now = dt.proactiveOff ? 0 : +dt.proactiveDailyCap || 4;
     if (was !== now) { d.proactive = pr.proactive; if (pr.cap) d.cap = pr.cap; }
     if (dt.speech && typeof dt.speech.callUser === 'string') d.callUser = dt.speech.callUser;
     return d;
@@ -297,7 +298,7 @@
       case 'rel': return [r.k === 'custom' ? one(d.relText, 16) || '自訂關係' : r.family ? '家人' + (d.relText ? '：' + one(d.relText, 12) : '') : r.n, '養成模式' + (d.growth ? '開' : '關'), d.circle.length && '身邊的人 ' + d.circle.length + ' 位'].filter(Boolean).join('・');
       case 'habit': return d.interests.slice(0, 3).join('、') || '作息、喜歡與不喜歡、雷點';
       case 'emo': return d.showMood ? '聊天室會顯示 TA 的心情' : '聊天室不顯示 TA 的心情';
-      case 'auto': return '主動傳訊息：' + (d.proactive === 'off' ? '關閉' : d.proactive === 'low' ? '偶爾' : d.proactive === 'custom' ? '每天最多 ' + d.cap + ' 次' : '一般');
+      case 'auto': return '主動傳訊息：' + (d.proactive === 'off' ? '關閉' : d.proactive === 'low' ? '偶爾' : d.proactive === 'high' ? '高頻率（會員）' : d.proactive === 'custom' ? '每天最多 ' + d.cap + ' 次' : '一般');
       case 'social': return [d.social.nick, d.social.id && '@' + d.social.id].filter(Boolean).join(' ') || '朋友圈的名字、帳號、簽名';
       case 'world': return (C.WORLDS.filter(function (w) { return w[0] === d.world; })[0] || C.WORLDS[0])[1];
       case 'ooc': L = d.rules.filter(function (x) { return String(x || '').trim(); }).length; return [d.opening.trim() ? '第一句話：' + one(d.opening, 12) : '沒有寫第一句話', L && '核心規則 ' + L + ' 條'].filter(Boolean).join('・');
