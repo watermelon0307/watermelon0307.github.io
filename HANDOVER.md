@@ -198,6 +198,15 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 兌換碼：資料表與函式在 `supabase/migrations/20270101_warmth_redeem_codes.sql`（碼存大寫英數，比對忽略大小寫、空白、-）；App 端 `os/store.js` 的 `codeSheet`／`redeemCode`，後台 `ops/ops-codes.js`。紅利走 `warmth_coins_add(..., 'code', ..., p_bonus)`，消費明細顯示「兌換碼」。
 - 踩過的坑：Main 頁面有全域 `.in{animation:pop}`，任何外層 class 叫 `in` 的元素都會跟著淡入，淡入時毛玻璃糊不到後面（祖先 opacity<1）；根畫布 `.wos-fit` 會被 focus／scrollIntoView 偷捲走，`os/bridge.js` 現在會歸零。
 
+## 7c. 角色名單：示範角色 → App 裡真的角色（12/09）
+
+- 設計稿各頁寫死的沈硯、江逾白、顧聞舟（朋友圈還有玄、喬安、媽媽、林主任）在連上 App 時一律換成 `/api/characters` 的角色（不含 NPC）。代號：沈硯 yan、江逾白 bai、顧聞舟 zhou，其他 `c`＋角色編號末 12 碼（`os/adapters.js` 的 `slotKey`）；朋友圈多認玄 xuan、喬安 qiao。
+- 朋友圈：`os/moments-live.js`（好友名單、清掉不在的人的動態／留言／通知／分組、拉後端 `/api/feed` 角色寫的動態、你的公開動態與留言同步到 `/api/posts`）。設計稿 seed 的示範動態（編號 ≤ 50）連上 App 就拿掉。
+- 其他頁：`os/demo-chars.js`（主畫面電話與小組件、短信〔自己建立的角色用 `/api/ai/design` 照人設回簡訊〕、我的好友／黑名單〔按鈕是真的 `/api/characters/:id/block`〕、時鐘、相簿、備忘錄、心情日曆、衣櫥）；信箱在 `os/adapters.js` 的 Letters。`WOS.demoSafe(base, ghost)`：Object.keys 只列真的、找不到的代號回「已刪除」的樣子。
+- 刪角色：`index.app.js` 的 `CMA` 連朋友圈貼文、留言一起刪；刪除路由呼叫 `globalThis.YWCharGone(id, name, { dup })`（`os/char-gone.js`）→ 清本機朋友圈、鍵名帶編號的本機資料、論壇 `POST /llm/forum/purge-char`（遷移 `20270102_warmth_forum_purge_char.sql`）；沒登入先排佇列 `warmth.chargone.forum`。
+- 測試：`node tools/moments-test/moments.e2e.mjs`（27 項）。
+- 還沒換的：Main 隱藏對話框的讀屏文字、介面工作室的預覽對話（示意用）。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）

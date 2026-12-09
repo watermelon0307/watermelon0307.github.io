@@ -30042,6 +30042,11 @@ function gtA(e, A, t, i) {
     const s = e.db.get("SELECT author_type, author_id FROM posts WHERE id = ?", A);
     s?.author_type === "netizen" && $t(e, "netizen_comment", e.now().getTime() + rg(e, 12, 90) * 1e3, { postId: A, netizenId: s.author_id, replyTo: n });
   }
+  if (!i) {
+    // 直接在角色自己的動態底下留言：TA 會回你（以前只有回覆 TA 的留言才會）
+    const s = e.db.get("SELECT author_type, author_id FROM posts WHERE id = ?", A);
+    s?.author_type === "character" && $t(e, "char_comment", e.now().getTime() + rg(e, 15, 180) * 1e3, { postId: A, replyTo: n }, s.author_id);
+  }
   if (i) {
     const s = e.db.get("SELECT author_type, author_id FROM comments WHERE id = ?", i);
     s?.author_type === "netizen" && $t(e, "netizen_comment", e.now().getTime() + rg(e, 20, 240) * 1e3, { postId: A, netizenId: s.author_id, replyTo: n }), s?.author_type === "character" && $t(e, "char_comment", e.now().getTime() + rg(e, 15, 180) * 1e3, { postId: A, replyTo: n }, s.author_id);
@@ -30929,7 +30934,10 @@ function CMA(e, A) {
     }
     for (const i of ["memories", "unresolved", "rules", "plans", "char_state", "relationship", "inner_state"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
     for (const i of ["stickers_ai", "ai_photos", "letters", "footprints"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
-    e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A), e.db.run("DELETE FROM settings WHERE instr(key, ?) > 0", A);
+    e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A), e.db.run("DELETE FROM settings WHERE instr(key, ?) > 0", A),
+      // 刪角色連朋友圈一起清：TA 發的動態（底下的留言一起）、TA 在別人動態底下的留言
+      e.db.run("DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_type = 'character' AND author_id = ?)", A), e.db.run("DELETE FROM posts WHERE author_type = 'character' AND author_id = ?", A), e.db.run("DELETE FROM comments WHERE author_type = 'character' AND author_id = ?", A),
+      e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND (type = 'char_post' OR type = 'char_comment') AND character_id = ?", A);
   });
 }
 function uf(e, A, t, i, n) {
@@ -39991,7 +39999,14 @@ ${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房�
     if (!d) return c.json({ error: "not found" }, 404);
     const r = await ywVerify(A, d, E.text);
     return r.wait ? c.json(r, 429) : c.json(r);
-  }), i.delete("/api/characters/:id", (c) => (CMA(A, c.req.param("id")), globalThis.YWVecMem?.clear?.(c.req.param("id")), c.json({ ok: true }))), i.get("/api/characters/:id/home", async (c) => {
+  }), i.delete("/api/characters/:id", (c) => {
+    const id = c.req.param("id"), nm = A.db.get("SELECT name FROM characters WHERE id = ?", id)?.name ?? "";
+    CMA(A, id), globalThis.YWVecMem?.clear?.(id);
+    // 論壇裡用 TA 名字發的貼文、留言，和各畫面存在這台裝置的 TA 的資料（os/char-gone.js）
+    // dup：還有另一位同名的角色（論壇只認名字，就不刪）
+    try { globalThis.YWCharGone?.(id, String(nm), { dup: !!(nm && A.db.get("SELECT id FROM characters WHERE name = ?", nm)) }); } catch (E) { console.warn("[char-gone]", E); }
+    return A.bus.publish({ type: "refresh", scope: "all" }), c.json({ ok: true });
+  }), i.get("/api/characters/:id/home", async (c) => {
     const E = c.req.param("id"), d = zA(A.db, E);
     if (!d) return c.json({ error: "not found" }, 404);
     const f = Mg(A, E), m = r(E, "schedule"), p = m ? [] : await Wo(A, E, f), y = Rt(A, E), S = A.db.get("SELECT COUNT(*) n FROM memories WHERE character_id = ? AND retracted_at IS NULL", E)?.n ?? 0, b = A.db.get("SELECT run_at FROM jobs WHERE type = 'proactive' AND status = 'pending' AND character_id = ? ORDER BY run_at LIMIT 1", E)?.run_at ?? null, L = d.kind === "official" ? Ox(A).chapters.filter((x) => x.cast.includes(E)) : [];

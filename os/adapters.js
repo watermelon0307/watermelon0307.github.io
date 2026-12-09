@@ -105,6 +105,12 @@
   /** 設計稿內建的三位角色，用名字對到 App 裡的角色 */
   var SLOT = { '沈硯': 'yan', '江逾白': 'bai', '顧聞舟': 'zhou' };
   function slotKey(ch) { return SLOT[ch.name] || ('c' + String(ch.id).replace(/[^\w]/g, '').slice(-12)); }
+  /** 設計稿的角色名單（WHO 之類）換成 App 裡真的角色之後：Object.keys 只列真的；找不到的代號回一個「已刪除」的樣子，畫面不會因為某個舊欄位還指著示範角色而出錯 */
+  function demoSafe(base, ghost) {
+    if (typeof Proxy !== 'function') return base;
+    return new Proxy(base, { get: function (t, k) { return (k in t || typeof k !== 'string' || k === 'then' || k === 'toJSON') ? t[k] : ghost; } });
+  }
+  W.demoSafe = demoSafe;
 
   /** 把後端訊息轉成設計稿聊天室用的格式；不該顯示的回傳 null。
       圖片、語音、貼圖、紅包、轉帳、照片、分享歌曲、位置、外賣、提醒、戳一戳都保留成自己的類型（chat-plus.js 畫成卡片），
@@ -287,10 +293,11 @@
       if (ev.type === 'message' || ev.type === 'messages_removed' || ev.type === 'refresh') refresh();
     });
 
-    // 電話 App：打給沈硯／江逾白／顧聞舟時改用 App 本體的真通話（AI 語音）；其他號碼維持原型
+    // 電話 App：打給 App 裡的角色時改用 App 本體的真通話（AI 語音）；其他號碼維持原型
     var realChar = {};
     W.api('/api/characters').then(function (list) {
-      (Array.isArray(list) ? list : []).forEach(function (c) { var k = SLOT[c.name]; if (k) realChar[k] = c; });
+      // 電話聯絡人換成 App 裡真的角色（os/demo-chars.js 用同一套代號）：每一位都打真通話
+      (Array.isArray(list) ? list : []).forEach(function (c) { if (c && c.id && c.name && c.kind !== 'npc') realChar[slotKey(c)] = c; });
     }).catch(function () {});
     var origDial = inst.dialOut, dialRing = null;
     if (typeof origDial === 'function') {
@@ -490,11 +497,15 @@
   W.adapt('Letters', function (inst) {
     if (!LIVE) return;
     var keyOf = {}, charOf = {}, sidOf = {}, seq = 5000, firstLoad = true, known = {};
+    // 設計稿的三位收件人只當樣板：名單只放 App 裡真的角色（刪掉的角色、帳號裡沒有的示範角色都不出現在「寄給」）
+    var TPLS = {}, whoBase = inst.WHO;
+    ['yan', 'bai', 'zhou'].forEach(function (k) { if (whoBase[k]) TPLS[k] = Object.assign({}, whoBase[k]); });
+    inst.WHO = demoSafe(whoBase, { name: '已刪除的角色', mark: '?', color: '#8A92B0', ink: '#ffffff', set: 0, place: '' });
     function md(ts) { var d = new Date(ts); return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; }
     function ensureWho(key, ch, i) {
-      if (inst.WHO[key]) { inst.WHO[key].name = ch.name; return; }
-      var tpl = inst.WHO[['yan', 'bai', 'zhou'][i % 3]], h = hashHue(ch.name);
-      inst.WHO[key] = Object.assign({}, tpl, { name: ch.name, mark: lastChar(ch.name), color: hsl(h, 32, 58), ink: hsl(h, 40, 14), set: i % (inst.SETS ? inst.SETS.length : 4), place: '新霓市' });
+      if (whoBase[key]) { whoBase[key].name = ch.name; return; }
+      var tpl = TPLS[['yan', 'bai', 'zhou'][i % 3]] || {}, h = hashHue(ch.name);
+      whoBase[key] = Object.assign({}, tpl, { name: ch.name, mark: lastChar(ch.name), color: hsl(h, 32, 58), ink: hsl(h, 40, 14), set: i % (inst.SETS ? inst.SETS.length : 4), place: '新霓市' });
       if (inst.REPLY && !inst.REPLY[key]) inst.REPLY[key] = inst.REPLY.yan;
     }
     function toLetter(l, key) {
@@ -508,7 +519,10 @@
     function load() {
       return W.api('/api/characters').then(function (list) {
         var chars = (Array.isArray(list) ? list : []).filter(function (c) { return c.kind !== 'npc'; });
+        keyOf = {}; charOf = {};
         chars.forEach(function (c, i) { var k = slotKey(c); keyOf[c.id] = k; charOf[k] = c; ensureWho(k, c, i); });
+        Object.keys(whoBase).forEach(function (k) { if (!charOf[k]) delete whoBase[k]; });
+        if (!charOf[inst.state.to] && chars.length) inst.setState({ to: keyOf[chars[0].id] });
         return Promise.all(chars.map(function (c) {
           return W.api('/api/characters/' + encodeURIComponent(c.id) + '/letters?peek=1').then(function (v) { return (v && v.letters || []).map(function (l) { return toLetter(l, keyOf[c.id]); }); }, function () { return []; });
         }));

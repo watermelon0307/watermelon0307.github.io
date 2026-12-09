@@ -55,6 +55,8 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 
 兌換碼（`20270101_warmth_redeem_codes.sql`）套用後，`llm` 也要重新部署一次（`functions` 填 `llm`）：營運後台「營銷中心 → 兌換碼」才能產生碼，App 錢包的「兌換碼」才兌換得到紅利。沒套用之前，錢包輸入兌換碼會說還沒開放。
 
+刪角色時一起刪論壇內容（`20270102_warmth_forum_purge_char.sql`）也要套用並重新部署 `llm`：App 裡刪掉角色時，你用 TA 名字在玩家論壇發的貼文、留言會一起刪掉。沒套用之前會先記在裝置上，之後再補刪（最多留 30 天）。
+
 聊天監控、贈送（`20261226_warmth_ops_monitor_gifts.sql`）套用後，`llm` 也要重新部署一次（`functions` 填 `llm`），營運後台的「聊天監控」「贈送」才會動；說明見 [`docs/ops-monitor.md`](../ops-monitor.md)。
 **正式上線、送商店審核之前**：把 `yowen-auth-config.js` 的 `chatMonitorNotice` 改成 `true`（內測期間是 `false`）。打開後使用者第一次聊天會看到「營運人員可能查看對話」的告知，隱私說明也會多那一段；商店審核會檢查隱私政策有沒有說清楚資料怎麼用。
 

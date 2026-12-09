@@ -1,0 +1,342 @@
+/* 各畫面的「設計稿示範角色」換成 App 裡真的角色（連上 App＝WOS.live 才做；原型模式照舊）
+ *
+ * 設計稿把沈硯、江逾白、顧聞舟（有些頁還有媽媽、林主任）寫死在各頁的名單裡。刪掉這些角色、或帳號裡本來就沒有，
+ * 他們還是會出現在電話、短信、好友名單、鬧鐘、相簿、備忘錄、心情日曆、衣櫥……；自己建立的角色反而不在。
+ * 這支檔案在每一頁載入後：
+ *   - 名單換成 App 裡的角色（官方＋自己建立的，不含路人 NPC）；名字對上設計稿內建的三位就沿用設計稿的樣子與台詞，
+ *     其他角色借設計稿的外觀樣板、換上自己的名字與顏色，台詞用不帶人設的句子（有 AI 的地方用你的 AI 照人設寫）。
+ *   - 指向已經不在的角色的舊資料（示範的通話紀錄、短信、範例筆記、相簿分類……）拿掉或改成「只有你」。
+ *   - 一位角色都沒有：名單就是空的，不放示範角色。
+ * 代號（key）跟 os/adapters.js 的 slotKey 一樣：沈硯 yan、江逾白 bai、顧聞舟 zhou，其他 c＋角色編號末 12 碼。
+ * 朋友圈另外在 os/moments-live.js；信箱在 os/adapters.js（Letters）。
+ */
+(function () {
+  'use strict';
+  var W = window.WOS;
+  if (!W || window.__demoChars) return;
+  window.__demoChars = true;
+
+  var SLOT = { '沈硯': 'yan', '江逾白': 'bai', '顧聞舟': 'zhou' };
+  var TPL3 = ['yan', 'bai', 'zhou'];
+  function keyOf(ch) { return SLOT[ch.name] || ('c' + String(ch.id).replace(/[^\w]/g, '').slice(-12)); }
+  function lastChar(name) { var a = Array.from(String(name || '？')); return a[a.length - 1] || '？'; }
+  function hashHue(str) { var h = 0; str = String(str || ''); for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return h % 360; }
+  /** 角色的顏色（hex，有些頁拿顏色去混色，要 #RRGGBB） */
+  function hex(h, s, l) {
+    s /= 100; l /= 100;
+    var a = s * Math.min(l, 1 - l), f = function (n) { var k = (n + h / 30) % 12, c = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(c * 255).toString(16).padStart(2, '0'); };
+    return '#' + f(0) + f(8) + f(4);
+  }
+  function colorsOf(ch) { var h = hashHue(ch.name + ch.id); return { bg: hex(h, 34, 62), ink: hex(h, 40, 14), tint: 'hsla(' + h + ',40%,62%,.45)' }; }
+  var cache = null;
+  function chars() {
+    if (!cache) cache = W.api('/api/characters').then(function (l) {
+      var seen = {};
+      return (Array.isArray(l) ? l : []).filter(function (c) {
+        if (!c || !c.id || !c.name || c.kind === 'npc') return false;
+        var k = keyOf(c); if (seen[k]) return false; seen[k] = 1; return true;
+      });
+    }).catch(function () { cache = null; return null; });   // 拿不到就不動（不要誤刪）
+    return cache;
+  }
+  function refreshOn(fn) {
+    W.on(function (ev) { if (ev && ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'characters')) { cache = null; setTimeout(fn, 300); } });
+  }
+  function demoSafe(base, ghost) { return W.demoSafe ? W.demoSafe(base, ghost) : base; }
+  function clip(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s; }
+  /** 簡短的人設（給 AI 用） */
+  function profile(ch) {
+    var d = ch.data || {}, sp = d.speech || {}, out = ['名字：' + ch.name];
+    [['occupation', '職業'], ['age', '年齡'], ['relation', '和對方的關係'], ['persona', '人設'], ['personality', '個性'], ['background', '背景']].forEach(function (p) {
+      var v = d[p[0]]; if (Array.isArray(v)) v = v.join('、'); if (v != null && typeof v !== 'object' && String(v).trim()) out.push(p[1] + '：' + clip(v, 240));
+    });
+    if (sp.notes) out.push('說話的方式：' + clip(sp.notes, 160));
+    if (Array.isArray(sp.catchphrases) && sp.catchphrases.length) out.push('口頭禪：' + sp.catchphrases.slice(0, 4).join('、'));
+    return out.join('\n');
+  }
+  function ask(system, prompt, max) {
+    return W.api('/api/ai/design', { body: { system: String(system).slice(0, 7000), prompt: String(prompt).slice(0, 3000), maxTokens: max || 300 } }).then(function (r) {
+      var t = String((r && r.text) || '').replace(/\[\[[^\]]*\]\]/g, '').trim().replace(/^["「『]+|["」』]+$/g, '').trim();
+      if (!t) throw new Error('AI 沒有回話');
+      return t;
+    });
+  }
+
+  // ============================================================
+  // 主畫面：電話（聯絡人、通話紀錄）、「大家在做什麼」「TA 的心情」小組件、桌面朋友圈小組件的名字
+  // ============================================================
+  W.adapt('Home', function (inst) {
+    if (!W.live || !inst || !inst.WHO || inst.__demoChars) return;
+    inst.__demoChars = true;
+    var base = inst.WHO, T = {};
+    TPL3.forEach(function (k) { if (base[k]) T[k] = Object.assign({}, base[k]); });
+    var first = true;
+    function apply() {
+      chars().then(function (list) {
+        if (!list) return;
+        var keys = {};
+        list.forEach(function (ch, i) {
+          var k = keyOf(ch), c = colorsOf(ch); keys[k] = 1;
+          base[k] = T[k] ? Object.assign({}, T[k], { who: ch.name }) : { who: ch.name, mark: lastChar(ch.name), color: c.bg, ink: c.ink, tint: c.tint, status: '在線', dot: 'var(--wk-ok)' };
+          if (inst.CTN) inst.CTN[k] = [ch.name, base[k].mark, base[k].color, base[k].ink];
+          if (inst.CSCTN) inst.CSCTN[k] = [ch.name, base[k].mark, base[k].color];
+        });
+        Object.keys(base).forEach(function (k) { if (!keys[k]) delete base[k]; });
+        // 桌面朋友圈小組件讀的是朋友圈存的動態：朋友圈那邊的代號（玄 xuan、喬安 qiao）也對上名字
+        if (inst.CSCTN) list.forEach(function (ch) { var mk = ch.name === '玄' ? 'xuan' : ch.name === '喬安' ? 'qiao' : ''; if (mk) inst.CSCTN[mk] = [ch.name, lastChar(ch.name), base[keyOf(ch)].color]; });
+        // 示範的通話紀錄（設計稿寫的五通）第一次就拿掉；之後只留還在的人
+        var rec = (inst.state.rec || []).filter(function (r) { return !(first && r.id <= 5) && (!r.k || keys[r.k]); });
+        first = false;
+        var st = { rec: rec };
+        if (inst.state.contact && !keys[inst.state.contact]) st.contact = null;
+        inst.setState(st);
+      });
+    }
+    apply(); refreshOn(apply);
+  });
+
+  // ============================================================
+  // 短信：聯絡人裡的角色換成 App 裡的角色；示範的對話拿掉；自己建立的角色用你的 AI 照人設回簡訊
+  // ============================================================
+  W.adapt('Messages', function (inst) {
+    if (!W.live || !inst || !inst.CT || inst.__demoChars) return;
+    inst.__demoChars = true;
+    var T = {}, custom = {}, byKey = {};
+    TPL3.forEach(function (k) { if (inst.CT[k]) T[k] = inst.CT[k].slice(); });
+    function isDemo(k) { var c = inst.CT[k]; return c && c[7] === 'npc'; }
+    function apply() {
+      chars().then(function (list) {
+        if (!list) return;
+        var keys = {};
+        custom = {}; byKey = {};
+        list.forEach(function (ch) {
+          var k = keyOf(ch), c = colorsOf(ch), d = ch.data || {}; keys[k] = 1; byKey[k] = ch;
+          if (T[k]) inst.CT[k] = [ch.name].concat(T[k].slice(1));
+          else { custom[k] = 1; inst.CT[k] = [ch.name, lastChar(ch.name), c.bg, c.ink, '', clip(d.occupation || d.relation || '好友', 18), 'friend', 'npc']; }
+        });
+        Object.keys(inst.CT).forEach(function (k) { if (isDemo(k) && !keys[k]) delete inst.CT[k]; });
+        var data = inst.state.data;
+        if (!data || !data.convs) return;
+        var convs = Object.assign({}, data.convs), dirty = false;
+        Object.keys(convs).forEach(function (k) { if (!inst.CT[k]) { delete convs[k]; dirty = true; } });
+        Object.keys(keys).forEach(function (k) { if (!convs[k]) { convs[k] = inst.newConv(); dirty = true; } });
+        var st = {};
+        if (dirty) { inst.setState({ data: Object.assign({}, data, { convs: convs }) }); if (typeof inst.persist === 'function') inst.persist(); }
+        if (inst.state.cur && !inst.CT[inst.state.cur]) st.cur = null;
+        inst.setState(st);
+      });
+    }
+    // 自己建立的角色沒有設計稿寫好的回覆：用你的 AI 照 TA 的人設回一則簡訊
+    var origReply = inst.replyTo;
+    inst.replyTo = function (id, mid, extra) {
+      if (!custom[id]) return origReply.apply(inst, arguments);
+      var ch = byKey[id], d = inst.state.data, cv = d && d.convs && d.convs[id];
+      if (!ch || !cv) return;
+      var hist = cv.msgs.slice(-10).map(function (m) { var t = m.text || (m.card ? '[' + (m.card.n || m.card.k || '卡片') + ']' : (m.t === 'voice' ? '[語音]' : '')); return t ? (m.from === 'me' ? '對方：' : ch.name + '：') + clip(t, 80) : ''; }).filter(Boolean).join('\n');
+      var sys = ['你是「' + ch.name + '」，玩家在「餘溫」App 裡的虛構角色。現在你們用手機簡訊（SMS）聯絡。', '', profile(ch), '',
+        '規則：繁體中文；像真的在傳簡訊，一到兩句、不超過 40 字；照你的個性和說話方式；不寫旁白和動作；不提到你是 AI；不寫露骨或性的內容。'].join('\n');
+      setTimeout(function () { if (d.cfg && d.cfg.receipts) inst.patchMsg(id, mid, { st: 'read' }); if (inst.state.data.cfg.typing) inst.setState({ typing: id }); }, 900);
+      ask(sys, '最近的簡訊：\n' + hist + '\n\n用「' + ch.name + '」的身分回下一則簡訊（只寫內容）。', 160).then(function (t) {
+        inst.setState(function (s) { return { typing: s.typing === id ? '' : s.typing }; });
+        inst.npcMsg(id, clip(t.replace(new RegExp('^' + ch.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[：:]\\s*'), ''), 120), true);
+      }, function (e) {
+        inst.setState(function (s) { return { typing: s.typing === id ? '' : s.typing }; });
+        inst.toastMsg(/設定|provider|模型/.test(String(e && e.message)) ? '要先到「設定 → AI 設定」選好模型，' + ch.name + ' 才會回簡訊' : ch.name + ' 現在沒辦法回簡訊：' + (e && e.message || '連線失敗'));
+      });
+    };
+    apply(); refreshOn(apply);
+  });
+
+  // ============================================================
+  // 我：好友／黑名單＝App 裡的角色；加入、移出黑名單是真的拉黑（保留聊天紀錄）
+  // ============================================================
+  W.adapt('Me', function (inst) {
+    if (!W.live || !inst || !inst.state || !Array.isArray(inst.state.people) || inst.__demoChars) return;
+    inst.__demoChars = true;
+    var idOf = {};
+    function apply() {
+      chars().then(function (list) {
+        if (!list) return;
+        idOf = {};
+        inst.setState({ people: list.map(function (ch, i) {
+          var c = colorsOf(ch), T = { yan: ['#6E6A8A', '#F4F1FA'], bai: ['#F0A868', '#3A2410'], zhou: ['#7FA59B', '#0E2420'] }[keyOf(ch)];
+          idOf[i + 1] = ch.id;
+          return { id: i + 1, cid: ch.id, name: ch.name, mark: lastChar(ch.name), color: T ? T[0] : c.bg, ink: T ? T[1] : c.ink, blocked: !!(ch.data && ch.data.blocked) };
+        }) });
+      });
+    }
+    // 名單上的按鈕：原本只改畫面，這裡同時真的拉黑／解除
+    var origSet = inst.setState.bind(inst);
+    inst.setState = function (u, cb) {
+      if (u && typeof u === 'object' && Array.isArray(u.people) && Array.isArray(inst.state.people) && u.people.length === inst.state.people.length) {
+        u.people.forEach(function (p, i) {
+          var was = inst.state.people[i];
+          if (was && p.id === was.id && p.blocked !== was.blocked && p.cid) {
+            W.api('/api/characters/' + encodeURIComponent(p.cid) + '/block', { body: { on: !!p.blocked, keepHistory: true, mode: 'restore' } })
+              .then(function () { W.toast && W.toast(p.blocked ? '已把 ' + p.name + ' 加入黑名單' : '已把 ' + p.name + ' 移出黑名單'); }, function (e) { W.toast && W.toast('沒有改成：' + (e && e.message || '連線失敗')); cache = null; apply(); });
+          }
+        });
+      }
+      return origSet(u, cb);
+    };
+    apply(); refreshOn(apply);
+  });
+
+  // ============================================================
+  // 時鐘：叫你起床的人＝App 裡的角色；指向已經不在的角色的鬧鐘改成一般鈴聲
+  // ============================================================
+  W.adapt('Clock', function (inst) {
+    if (!W.live || !inst || !inst.WHO || !inst.state || inst.__demoChars) return;
+    inst.__demoChars = true;
+    var base = inst.WHO, T = {};
+    TPL3.forEach(function (k) { if (base[k]) T[k] = Object.assign({}, base[k]); });
+    function apply() {
+      chars().then(function (list) {
+        if (!list) return;
+        var keys = { sys: 1 };
+        list.forEach(function (ch) {
+          var k = keyOf(ch), c = colorsOf(ch); keys[k] = 1;
+          base[k] = T[k] ? Object.assign({}, T[k], { n: ch.name }) : { n: ch.name, mark: lastChar(ch.name), bg: c.bg, ink: c.ink, tint: c.tint, line: '時間到了，該起床了。', tline: '時間到了，休息一下。' };
+        });
+        Object.keys(base).forEach(function (k) { if (!keys[k]) delete base[k]; });
+        var fix = function (a) { return a && a.who && !keys[a.who] ? Object.assign({}, a, { who: 'sys' }) : a; };
+        var st = { alarms: (inst.state.alarms || []).map(fix) };
+        if (inst.state.ed) st.ed = fix(inst.state.ed);
+        if (inst.state.ring) st.ring = fix(inst.state.ring);
+        inst.setState(st);
+      });
+    }
+    apply(); refreshOn(apply);
+  });
+
+  // ============================================================
+  // 相簿：「和誰」的分類、分享對象＝App 裡的角色；照片上標著已經不在的角色就改成「只有你」
+  // ============================================================
+  W.adapt('Photos', function (inst) {
+    if (!W.live || !inst || !inst.WHO || !inst.state || inst.__demoChars) return;
+    inst.__demoChars = true;
+    var base = inst.WHO, T = {};
+    TPL3.forEach(function (k) { if (base[k]) T[k] = Object.assign({}, base[k]); });
+    function apply() {
+      chars().then(function (list) {
+        if (!list) return;
+        var keys = {};
+        list.forEach(function (ch) {
+          var k = keyOf(ch), c = colorsOf(ch); keys[k] = 1;
+          base[k] = T[k] ? Object.assign({}, T[k], { n: ch.name }) : { n: ch.name, mark: lastChar(ch.name), bg: c.bg, ink: c.ink, reply: '看到了，拍得很好。' };
+        });
+        Object.keys(base).forEach(function (k) { if (!keys[k]) delete base[k]; });
+        var ph = inst.state.photos;
+        if (Array.isArray(ph) && ph.some(function (p) { return p.who && !keys[p.who]; })) inst.setState({ photos: ph.map(function (p) { return p.who && !keys[p.who] ? Object.assign({}, p, { who: '' }) : p; }) });
+        else inst.setState({});
+        if (inst.state.album && !keys[inst.state.album] && ['fav', 'rain', 'shot'].indexOf(inst.state.album) < 0) inst.setState({ album: null });
+      });
+    }
+    apply(); refreshOn(apply);
+  });
+
+  // ============================================================
+  // 備忘錄：「分享給 TA」的對象＝App 裡的角色；範例筆記裡寫著已經不在的角色、而且你沒改過的，拿掉；
+  // 已經不在的角色留的留言、建議、共用設定一起拿掉
+  // ============================================================
+  W.adapt('Notes', function (inst) {
+    if (!W.live || !inst || !inst.TAS || inst.__demoChars) return;
+    inst.__demoChars = true;
+    var base = inst.TAS, T = {};
+    TPL3.forEach(function (k) { if (base[k]) T[k] = Object.assign({}, base[k]); });
+    inst.TAS = demoSafe(base, { n: '已刪除的角色', mark: '?', c: '#8A92B0', ink: '#ffffff' });
+    var NAMES = ['沈硯', '江逾白', '顧聞舟', '小白', '顧醫師'];
+    function apply() {
+      chars().then(function (list) {
+        if (!list) return;
+        var keys = {}, names = {};
+        list.forEach(function (ch) {
+          var k = keyOf(ch), c = colorsOf(ch); keys[k] = 1; names[ch.name] = 1;
+          base[k] = T[k] ? Object.assign({}, T[k], { n: ch.name }) : { n: ch.name, mark: lastChar(ch.name), c: c.bg, ink: c.ink };
+        });
+        Object.keys(base).forEach(function (k) { if (!keys[k]) delete base[k]; });
+        var db = inst.state.db;
+        if (!db || !Array.isArray(db.notes)) return;
+        // 設計稿的範例筆記：內容跟原本一模一樣（沒改過）而且提到已經不在的示範角色 → 拿掉
+        var seed = null; try { seed = inst.seed(); } catch (e) { seed = null; }
+        var orig = {}; ((seed && seed.notes) || []).forEach(function (n) { orig[n.id] = JSON.stringify([n.title, n.blocks.map(function (b) { return [b.t, typeof b.v === 'string' ? b.v : '', b.body || '']; })]); });
+        var gone = function (n) {
+          if (!orig[n.id] || orig[n.id] !== JSON.stringify([n.title, n.blocks.map(function (b) { return [b.t, typeof b.v === 'string' ? b.v : '', b.body || '']; })])) return false;
+          var txt = n.title + ' ' + n.blocks.map(function (b) { return (typeof b.v === 'string' ? b.v : '') + ' ' + (b.body || ''); }).join(' ');
+          var who = Object.keys(n.share || {}).concat((n.cmts || []).map(function (c) { return c.who; }), (n.sugs || []).map(function (x) { return x.who; }));
+          return NAMES.some(function (x) { return txt.indexOf(x) >= 0 && !names[x]; }) || who.some(function (k) { return k && !keys[k]; });
+        };
+        var dirty = false;
+        var notes = db.notes.filter(function (n) { if (gone(n)) { dirty = true; return false; } return true; }).map(function (n) {
+          var sh = n.share || {}, cm = n.cmts || [], sg = n.sugs || [];
+          var bad = Object.keys(sh).some(function (k) { return !keys[k]; }) || cm.some(function (c) { return c.who && !keys[c.who]; }) || sg.some(function (x) { return x.who && !keys[x.who]; });
+          if (!bad) return n;
+          dirty = true;
+          var sh2 = {}; Object.keys(sh).forEach(function (k) { if (keys[k]) sh2[k] = sh[k]; });
+          return Object.assign({}, n, { share: sh2, cmts: cm.filter(function (c) { return !c.who || keys[c.who]; }), sugs: sg.filter(function (x) { return !x.who || keys[x.who]; }) });
+        });
+        if (dirty) { inst.setState({ db: Object.assign({}, db, { notes: notes }) }); if (typeof inst.persist === 'function') setTimeout(function () { inst.persist(); }, 0); }
+        var pr = inst.state.presence;
+        if (pr && Object.keys(pr).some(function (k) { return !keys[k]; })) { var p2 = {}; Object.keys(pr).forEach(function (k) { if (keys[k]) p2[k] = pr[k]; }); inst.setState({ presence: p2 }); }
+        if (inst.state.cur && !db.notes.some(function (n) { return n.id === inst.state.cur; })) inst.setState({ cur: null });
+      });
+    }
+    apply(); refreshOn(apply);
+  });
+
+  // ============================================================
+  // 心情日曆：一起記心情的那位＝主卡固定的角色（沒固定就第一位）；一位都沒有就寫「TA」
+  // ============================================================
+  W.adapt('Mood', function (inst) {
+    if (!W.live || !inst || inst.__demoChars) return;
+    inst.__demoChars = true;
+    function apply() {
+      chars().then(function (list) {
+        if (!list) return;
+        var pin = ''; try { var cfg = JSON.parse(localStorage.getItem('warmth.home.duo.cfg') || 'null'); pin = cfg && (cfg.cid || cfg.id || cfg.charId) || ''; } catch (e) { pin = ''; }
+        var ch = list.filter(function (c) { return c.id === pin; })[0] || list[0];
+        inst.HN = ch ? ch.name : 'TA';
+        inst.setState({});
+      });
+    }
+    apply(); refreshOn(apply);
+  });
+
+  // ============================================================
+  // 衣櫥：幫誰換裝＝App 裡的角色（借設計稿三位的紙娃娃樣板，換上自己的名字和顏色）；送禮紀錄裡已經不在的角色拿掉
+  // ============================================================
+  W.adapt('Closet', function (inst) {
+    if (!W.live || !inst || !inst.CHARS || !inst.state || inst.__demoChars) return;
+    inst.__demoChars = true;
+    var base = inst.CHARS, T = {};
+    TPL3.forEach(function (k) { if (base[k]) T[k] = Object.assign({}, base[k]); });
+    var ghost = Object.assign({}, T.yan || {}, { n: '還沒有角色' });
+    inst.CHARS = demoSafe(base, ghost);
+    function apply() {
+      chars().then(function (list) {
+        if (!list) return;
+        var keys = {};
+        list.forEach(function (ch, i) {
+          var k = keyOf(ch), c = colorsOf(ch); keys[k] = 1;
+          if (T[k]) base[k] = Object.assign({}, T[k], { n: ch.name });
+          else base[k] = Object.assign({}, T[TPL3[i % 3]] || ghost, { n: ch.name, c: c.bg, ink: c.ink,
+            wear: ['這樣穿好看嗎？', '你挑的，我就穿。', '嗯，這套不錯。'], gift: ['給我的？謝謝。', '我會好好穿的。', '你怎麼知道我喜歡這個。'] });
+        });
+        Object.keys(base).forEach(function (k) { if (!keys[k]) delete base[k]; });
+        var s = inst.state, db = s.db, st = {}, first = Object.keys(keys)[0];
+        if (db) {
+          var chs = Object.assign({}, db.chars || {}), dirty = false;
+          Object.keys(keys).forEach(function (k) { if (!chs[k] && base[k].def) { chs[k] = Object.assign({}, base[k].def); dirty = true; } });
+          Object.keys(chs).forEach(function (k) { if (!keys[k]) { delete chs[k]; dirty = true; } });
+          if (dirty) st.db = Object.assign({}, db, { chars: chs });
+        }
+        if (s.ch && !keys[s.ch.who] && first) st.ch = Object.assign({}, s.ch, { who: first, say: null });
+        if (s.rm && s.rm.who !== 'me' && !keys[s.rm.who]) st.rm = Object.assign({}, s.rm, { who: 'me', cmp: null });
+        if (s.tr && s.tr.who && s.tr.who !== 'me' && !keys[s.tr.who]) st.tr = Object.assign({}, s.tr, { who: 'me' });
+        inst.setState(st);
+        if (st.db && typeof inst.persist === 'function') setTimeout(function () { inst.persist(); }, 0);
+      });
+    }
+    apply(); refreshOn(apply);
+  });
+})();

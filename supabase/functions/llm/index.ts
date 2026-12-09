@@ -113,6 +113,7 @@
 //   POST /llm/forum/post               { board, title, body, image, thumb, anon, kind: player|character, char_name, author_name } 發文（要登入）
 //   POST /llm/forum/comment            { post, body, anon, kind, char_name, author_name } 留言；POST /llm/forum/like { post, on }；POST /llm/forum/report { post, comment, kind, reason }
 //   POST /llm/forum/delete             { post } 或 { comment } 刪自己的（或自己貼文底下的留言）；GET /llm/forum/inbox 別人在我貼文底下的留言、我的數字
+//   POST /llm/forum/purge-char         { char_name } 刪掉角色時用：自己用這個角色名字發的貼文和留言全部刪除（遷移 20270102）
 //   GET  /llm/admin/forum?status=reported|hidden|pending&limit=   營運：論壇審核清單（貼文＋留言、作者 email、待處理的檢舉）
 //   GET  /llm/admin/forum/counts｜admin/forum/image?id=；POST /llm/admin/forum/review { type: post|comment, id, action: restore|hide|delete, reason }
 //   ── 應用市場（要先執行 20261230_warmth_market.sql；前端 os/Market.html、os/market-api.js、os/market-kit.js）
@@ -1702,6 +1703,12 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (bad) return json(req, 400, { error: FORUM_MSG[bad], code: "FORUM_TEXT", why: bad });
       if (forumNeedsReview(body)) return json(req, 400, { error: "留言不能放連結或聯絡方式", code: "FORUM_LINK" });
       return await forumDb(req, () => rpc("warmth_forum_comment", { p_user: who.uid, p_post: post, p_author_name: w.name, p_anon: w.anon, p_kind: w.kind, p_char_name: w.char, p_body: body }));
+    }
+    if (path === "/forum/purge-char") {
+      // App 裡刪掉角色：這位玩家用這個角色名字發的貼文、留言一起刪（只動自己的）
+      const nm = str(b.char_name, 24);
+      if (!nm) return json(req, 400, { error: "缺少角色的名字", code: "FORUM_CHAR" });
+      return await forumDb(req, () => rpc("warmth_forum_purge_char", { p_user: who.uid, p_char_name: nm }));
     }
     if (path === "/forum/delete") {
       const post = idOf(b.post), comment = idOf(b.comment);

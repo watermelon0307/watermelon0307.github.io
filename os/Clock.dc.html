@@ -11,7 +11,7 @@
 <script src="i18n.js"></script>
 <script src="slash.js"></script>
 <script src="clock3d.js"></script>
-<script src="adapters.js"></script>
+<script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
 <script src="lib/dc-runtime.js"></script>
 </head>
 <body>
@@ -346,13 +346,13 @@ class Component extends DCLogic {
   inTxt(ms) { const m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60), mm = m % 60; return (h ? h + ' 小時 ' : '') + (mm || !h ? mm + ' 分鐘' : '') + '後響'; }
   addOneShot(mins, label) {
     const t = new Date(Date.now() + mins * 60000);
-    const a = { id: this.state.aseq, h: t.getHours(), m: t.getMinutes(), label, rep: [], who: 'yan', snd: 'rain', snz: true, on: true };
+    const a = { id: this.state.aseq, h: t.getHours(), m: t.getMinutes(), label, rep: [], who: Object.keys(this.WHO).find((k) => k !== 'sys') || 'sys', snd: 'rain', snz: true, on: true };
     this.setState({ alarms: [a].concat(this.state.alarms), aseq: this.state.aseq + 1 });
     this.flash(label + ' · ' + this.p2(a.h) + ':' + this.p2(a.m) + ' 響');
   }
   openEd(a) {
     const n = new Date(Date.now() + 60000);
-    const ed = a ? Object.assign({}, a, { rep: a.rep.slice() }) : { id: null, h: n.getHours(), m: n.getMinutes(), label: '', rep: [1, 2, 3, 4, 5], who: 'yan', snd: 'rain', snz: true, on: true };
+    const ed = a ? Object.assign({}, a, { rep: a.rep.slice() }) : { id: null, h: n.getHours(), m: n.getMinutes(), label: '', rep: [1, 2, 3, 4, 5], who: Object.keys(this.WHO).find((k) => k !== 'sys') || 'sys', snd: 'rain', snz: true, on: true };
     this.setState({ ed, swipe: null, sx: 0 });
     this.later(40, () => { this.setWheel('whAH', ed.h); this.setWheel('whAM', ed.m); });
   }
@@ -444,8 +444,8 @@ class Component extends DCLogic {
           inTxt: edNext ? this.inTxt(edNext - now) + ' · ' + this.repTxt(e.rep) : '',
           presets: [['每天', [0, 1, 2, 3, 4, 5, 6]], ['平日', [1, 2, 3, 4, 5]], ['週末', [0, 6]]].map((p) => { const onp = e.rep.slice().sort().join() === p[1].join(); return Object.assign({ n: p[0], go: () => this.setState({ ed: Object.assign({}, this.state.ed, { rep: p[1].slice() }) }) }, chipC(onp)); }),
           days: this.WD.map((n, i) => { const onp = e.rep.indexOf(i) >= 0; return { n, on: onp ? 'true' : 'false', bg: onp ? 'var(--wk-acc, #6FB4FF)' : 'var(--wk-surface-2, rgba(255,255,255,.05))', ink: onp ? 'var(--wk-acc-ink, #06102A)' : 'var(--wk-ink-2, #AEBCDC)', ring: onp ? 'rgba(0,0,0,0)' : 'var(--wk-line, rgba(190,215,255,.14))', tog: () => { const r = this.state.ed.rep; this.setState({ ed: Object.assign({}, this.state.ed, { rep: r.indexOf(i) >= 0 ? r.filter((x) => x !== i) : r.concat([i]) }) }); } }; }),
-          whos: ['yan', 'bai', 'zhou', 'sys'].map((k) => { const w = this.WHO[k], onp = e.who === k; return { n: w.n, mark: w.mark, bg: w.bg, mk: w.ink, on: onp ? 'true' : 'false', ink: onp ? 'var(--wk-ink, #FFFFFF)' : 'var(--wk-ink-3, #8C9BC2)', ring: onp ? '0 0 0 2.5px #0F1A3E, 0 0 0 4.5px #8FC0FF' : 'none', pick: () => this.setState({ ed: Object.assign({}, this.state.ed, { who: k }) }) }; }),
-          line: (e.who === 'sys' ? '' : this.WHO[e.who].n + '：') + '「' + this.WHO[e.who].line + '」',
+          whos: Object.keys(this.WHO).filter((k) => k !== 'sys').concat(['sys']).map((k) => { const w = this.WHO[k], onp = e.who === k; return { n: w.n, mark: w.mark, bg: w.bg, mk: w.ink, on: onp ? 'true' : 'false', ink: onp ? 'var(--wk-ink, #FFFFFF)' : 'var(--wk-ink-3, #8C9BC2)', ring: onp ? '0 0 0 2.5px #0F1A3E, 0 0 0 4.5px #8FC0FF' : 'none', pick: () => this.setState({ ed: Object.assign({}, this.state.ed, { who: k }) }) }; }),
+          line: (e.who === 'sys' || !this.WHO[e.who] ? '' : this.WHO[e.who].n + '：') + '「' + (this.WHO[e.who] || this.WHO.sys).line + '」',
           label: e.label, snds: this.SNDS.map((o) => Object.assign({ n: o.n, on: e.snd === o.k ? 'true' : 'false', pick: () => this.setState({ ed: Object.assign({}, this.state.ed, { snd: o.k }) }) }, chipC(e.snd === o.k))),
           snzOn: e.snz ? 'true' : 'false', snzBg: e.snz ? 'var(--wk-acc, #6FB4FF)' : 'var(--wk-line-2, rgba(255,255,255,.1))', snzX: e.snz ? 20 : 0
         });

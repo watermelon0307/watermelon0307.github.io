@@ -9,7 +9,7 @@
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Home"></script>
 <script src="icons.js"></script>
-<script src="adapters.js"></script>
+<script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
 <script src="home-chat.js"></script><!-- 聊天入口：名字膠囊、第一次進主畫面的「聊天在這裡」提示 -->
 <script src="home-library.js"></script>
 <script src="home-sticky.js"></script>
@@ -1843,7 +1843,7 @@ class Component extends DCLogic {
   }
   // ---------- 資料 ----------
   zhNum(n) { const d = '零一二三四五六七八九'; if (n < 10) return d[n]; if (n < 20) return '十' + (n % 10 ? d[n % 10] : ''); return d[Math.floor(n / 10)] + '十' + (n % 10 ? d[n % 10] : ''); }
-  sched(k, h, day) { const L = k === 'zhou' ? (day % 2 ? this.SCHED.zhouN : this.SCHED.zhouD) : this.SCHED[k]; let a = L[0][1]; L.forEach((x) => { if (h >= x[0]) a = x[1]; }); return a; }
+  sched(k, h, day) { const L = k === 'zhou' ? (day % 2 ? this.SCHED.zhouN : this.SCHED.zhouD) : (this.SCHED[k] || [[0, '睡著了'], [8, '起床了'], [9, '在忙'], [12, '午休中'], [13, '在忙'], [19, '有空'], [23, '準備睡了']]); let a = L[0][1]; L.forEach((x) => { if (h >= x[0]) a = x[1]; }); return a; }
   moodOf(k, d) { const seed = (d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate()) * 7 + ({ yan: 1, bai: 2, zhou: 3 }[k] || 0) * 13 + Math.floor(d.getHours() / 6); return this.NMOOD[seed % this.NMOOD.length]; }
   relT(ts, now) { const m = Math.floor((now - ts) / 60000); if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前'; if (m < 1440) return Math.floor(m / 60) + ' 小時前'; return Math.floor(m / 1440) + ' 天前'; }
   smsRows(n) {
@@ -1944,12 +1944,12 @@ class Component extends DCLogic {
       Object.assign(base.nc, { has: !!(ns && typeof ns.min === 'number'), day: ns ? 'DAY ' + String(ns.day || 1).padStart(3, '0') : '尚未入城', time: ns && typeof ns.min === 'number' ? this.p2(Math.floor(ns.min / 60) % 24) + ':' + this.p2(Math.floor(ns.min % 60)) : '--:--', wx: ns ? this.NWX[ns.wx] || '' : '', who: cz && cz.name ? String(cz.name) : '新市民', coin: ns && typeof ns.coin === 'number' ? ns.coin.toLocaleString('en-US') + ' NC' : '', href: ns ? 'NeonCity.dc.html' : 'Arrival.dc.html' });
       base.href = base.nc.href;
     } else if (x.k === 'status') {
-      const ks = x.c.who && x.c.who !== 'all' && this.WHO[x.c.who] ? [x.c.who] : ['yan', 'bai', 'zhou'], h = d.getHours(), day = d.getDate();
+      const ks = x.c.who && x.c.who !== 'all' && this.WHO[x.c.who] ? [x.c.who] : Object.keys(this.WHO).slice(0, 3), h = d.getHours(), day = d.getDate();
       const rows = ks.map((k) => { const W = this.WHO[k], a = this.sched(k, h, day); return { who: W.who, mark: W.mark, color: W.color, ink: W.ink, act: a, dot: /睡/.test(a) ? '#7889B0' : '#5FE0B0' }; });
       base.st.rows = rows; base.st.one = rows[Math.floor(now / 6000) % rows.length] || base.st.one;
     } else if (x.k === 'mood') {
-      const k = this.WHO[x.c.who] ? x.c.who : 'yan', W = this.WHO[k], M = this.moodOf(k, d);
-      Object.assign(base.md, { who: W.who, mark: W.mark, color: W.color, ink: W.ink, mood: M[0], mc: M[1], e: M[2], m: M[3], note: '今天的心情' });
+      const k = this.WHO[x.c.who] ? x.c.who : Object.keys(this.WHO)[0], W = k ? this.WHO[k] : { who: '還沒有角色', mark: '?', color: '#8A92B0', ink: '#ffffff' }, M = this.moodOf(k || '', d);
+      Object.assign(base.md, { who: W.who, mark: W.mark, color: W.color, ink: W.ink, mood: M[0], mc: M[1], e: M[2], m: M[3], note: k ? '今天的心情' : '建立角色之後會出現在這裡' });
     } else if (x.k === 'cycle') {
       // 月汐：外觀和文字都由 cycle-core.js 的 MoonCore.widget 決定（跟著月汐選的小組件主題；設定「不在主畫面顯示」時只剩「點一下打開月汐」）
       const C = s.cy && s.cy[x.sz === 'm' ? 'm' : 's'];
