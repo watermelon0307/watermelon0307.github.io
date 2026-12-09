@@ -86,6 +86,7 @@
 .ps-row > span { flex: none; width: 92px; font-size: 12.5px; color: var(--sub); }
 .ps-row.ps-k > span { width: 64px; }
 .ps-prm > span { width: 104px; }
+.ps-ret > span { width: 112px; }
 .ps-ret { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .ps-add { width: 100%; height: 44px; margin-top: 4px; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--acc); background: rgba(255, 255, 255, .5); border: 1px dashed rgba(196, 111, 136, .5); }
 
@@ -281,13 +282,13 @@
 .ps-pyr { position: relative; display: grid; gap: 6px; padding: 4px 0 2px; }
 .ps-pyr::before { content: ""; position: absolute; left: 50%; top: -6px; bottom: -2px; width: 100%; transform: translateX(-50%); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 1L99 99H1z' fill='%23FBE6EA' fill-opacity='.55' stroke='%23BC9047' stroke-opacity='.45' stroke-width='.6' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat; pointer-events: none; }
 .ps-tier { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 10px; border-radius: 14px; background: rgba(255, 252, 248, .82); box-shadow: inset 0 0 0 1px var(--line); }
-.ps-tier.t0 { margin: 18px 22% 0; }
+.ps-tier.t0 { margin: 18px 17% 0; }
 .ps-tier.t1 { margin: 0 11%; }
 .ps-tl { flex: none; width: 40px; text-align: center; }
 .ps-tl b { display: block; font: 600 14px/1.2 var(--serif); color: var(--btn-ink); }
 .ps-tl small { display: block; font: italic 9px/1.4 var(--serif); letter-spacing: .12em; color: var(--gold); }
 .ps-tc { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; }
-.ps-nc { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px 0 5px; border-radius: 13px; font: 600 12.5px var(--serif); color: var(--btn-ink); background: color-mix(in srgb, var(--c) 30%, #FFFDFB); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent); }
+.ps-nc { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px 0 5px; border-radius: 13px; font: 600 12.5px var(--serif); color: var(--btn-ink); background: color-mix(in srgb, var(--c) 30%, #FFFDFB); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent); }
 .ps-nc i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: inset 0 -2px 3px rgba(0, 0, 0, .12), 0 0 0 1.5px #fff; }
 .ps-nc small { font: 400 10.5px var(--sans); color: var(--sub); }
 .ps-te { font-size: 12px; color: var(--dim); }
@@ -315,3 +316,197 @@
 .ps-lb-dl dt { font: 600 12px var(--serif); color: var(--gold); }
 .ps-lb-dl dd { margin: 0; color: var(--sub); }
 @media (prefers-reduced-motion: reduce) { .ps-stage { transition: none; } .ps-v3d.pop svg { animation: none; } }
+
+/* ================= 人格香水工坊：調香台、滴管、香精櫃、封瓶台、收藏櫃 ================= */
+/* 調香步驟 */
+.ps-steps { display: flex; gap: 2px; margin-top: 8px; padding: 6px 4px; border-radius: 16px; background: rgba(255, 252, 248, .7); box-shadow: inset 0 0 0 1px var(--line); }
+.ps-steps button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px 0; font-size: 10.5px; color: var(--dim); text-align: center; position: relative; }
+.ps-steps button::after { content: ""; position: absolute; top: 12px; left: calc(50% + 13px); right: calc(-50% + 13px); height: 1px; background: var(--line); }
+.ps-steps button:last-child::after { display: none; }
+.ps-steps i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: italic 600 12px var(--serif); background: rgba(255, 255, 255, .8); box-shadow: inset 0 0 0 1px var(--line); }
+.ps-steps .done { color: var(--sub); }
+.ps-steps .done i { color: #fff; font-style: normal; background: linear-gradient(135deg, #E9B8C6, #C46F88); box-shadow: none; }
+.ps-steps .done::after { background: rgba(196, 111, 136, .5); }
+.ps-steps .now { color: var(--btn-ink); font-weight: 600; }
+.ps-steps .now i { color: var(--btn-ink); background: var(--btn); box-shadow: inset 0 0 0 1.4px var(--gold), 0 0 0 3px rgba(214, 172, 92, .2); animation: psNow 1.8s ease-in-out infinite; }
+@keyframes psNow { 50% { box-shadow: inset 0 0 0 1.4px var(--gold), 0 0 0 6px rgba(214, 172, 92, .12); } }
+
+/* 調香台 */
+.ps-bench { margin-top: 12px; padding: 14px 14px 16px; border-radius: 24px; background: var(--cTL) left 5px top 5px / 22px no-repeat, var(--cTR) right 5px top 5px / 22px no-repeat, var(--cBL) left 5px bottom 5px / 22px no-repeat, var(--cBR) right 5px bottom 5px / 22px no-repeat, linear-gradient(180deg, rgba(255, 252, 248, .92), rgba(252, 240, 236, .92)); box-shadow: inset 0 0 0 1.5px rgba(188, 144, 71, .55), inset 0 0 0 5px rgba(255, 252, 248, .9), inset 0 0 0 6px rgba(188, 144, 71, .25), 0 14px 30px -20px rgba(120, 60, 90, .55); }
+.ps-bh { text-align: center; margin-bottom: 8px; }
+.ps-bh small { display: block; font: italic 10.5px var(--serif); letter-spacing: .24em; color: var(--gold); }
+.ps-bh b { display: block; font: 700 18px/1.3 var(--serif); color: var(--btn-ink); letter-spacing: .12em; }
+.ps-vit { position: relative; height: 300px; border-radius: 130px 130px 22px 22px; overflow: hidden; box-shadow: inset 0 0 0 1.5px rgba(188, 144, 71, .65), inset 0 0 0 5px rgba(255, 250, 244, .55), inset 0 0 0 6px rgba(188, 144, 71, .28); transition: box-shadow .2s; }
+.ps-v3d2 { position: absolute; inset: 0; display: grid; place-items: center; }
+.ps-v3d2 svg.ps-bottle.big { width: 170px; height: 243px; }
+.ps-capb { position: absolute; left: 12px; bottom: 12px; padding: 6px 10px 5px; border-radius: 12px; line-height: 1.1; background: rgba(255, 252, 248, .86); box-shadow: inset 0 0 0 1px var(--line), 0 4px 10px -6px rgba(120, 70, 90, .5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); pointer-events: none; }
+.ps-capb small { display: block; font-size: 9.5px; letter-spacing: .1em; color: var(--dim); }
+.ps-capb b { font: 700 22px var(--serif); color: var(--btn-ink); font-variant-numeric: tabular-nums; }
+.ps-capb span { font-size: 11.5px; color: var(--sub); margin-left: 2px; }
+.ps-capb.pulse { animation: psPulse .35s var(--ease); }
+@keyframes psPulse { 40% { transform: scale(1.08); } }
+.ps-vtools { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: grid; gap: 8px; z-index: 2; }
+.ps-vtools button { width: 38px; height: 38px; border-radius: 19px; display: grid; place-items: center; color: var(--btn-ink); background: rgba(255, 252, 248, .86); box-shadow: inset 0 0 0 1px var(--line), 0 4px 10px -6px rgba(120, 70, 90, .5); }
+.ps-vtools button svg { width: 18px; height: 18px; }
+.ps-vtools button[aria-pressed="true"] { background: var(--btn); box-shadow: inset 0 0 0 1.2px var(--gold); }
+.ps-vtools.v { right: 8px; top: 52%; }
+.ps-vit.drop-on { box-shadow: inset 0 0 0 2px var(--acc), inset 0 0 0 5px rgba(255, 250, 244, .55), 0 0 0 4px rgba(196, 111, 136, .18); }
+.ps-meter { margin: 10px 2px 0; }
+.ps-mbar { display: flex; gap: 2px; height: 10px; padding: 2px; border-radius: 6px; background: rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 1px var(--line); }
+.ps-mbar i { border-radius: 3px; transition: flex .3s var(--ease); box-shadow: inset 0 -2px 3px rgba(0, 0, 0, .1); }
+.ps-mbar i.e { background: repeating-linear-gradient(90deg, rgba(188, 144, 71, .14) 0 6px, transparent 6px 8px); box-shadow: none; }
+
+/* 香精架（小藥瓶） */
+.ps-rack { display: flex; gap: 6px; margin: 10px -14px 0; padding: 4px 14px 8px; overflow-x: auto; scrollbar-width: none; background: linear-gradient(180deg, transparent 72%, rgba(188, 144, 71, .1) 72%, rgba(188, 144, 71, .1) 74%, transparent 74%); }
+.ps-rack::-webkit-scrollbar { display: none; }
+.ps-vialw { flex: none; width: 74px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.ps-vial { width: 54px; height: 76px; display: grid; place-items: center; border-radius: 16px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .2s var(--ease); }
+.ps-vial:active { transform: translateY(-3px) scale(1.04); }
+#psroot .ps-vsvg { width: 40px; height: 64px; stroke: none; filter: drop-shadow(0 4px 5px rgba(120, 70, 90, .22)); }
+.ps-vialw b { max-width: 100%; margin-top: 2px; font: 600 12.5px/1.25 var(--serif); color: var(--btn-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-vialw small { font-size: 10.5px; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ps-vialw.add .ps-vial { width: 48px; height: 66px; margin: 5px 0; color: var(--acc); border: 1.4px dashed rgba(196, 111, 136, .55); background: rgba(255, 255, 255, .5); }
+.ps-vialw.add b { color: var(--acc); }
+.ps-rh { text-align: center; margin-top: 2px; }
+
+/* 拖動中的滴管 */
+.ps-pip { position: absolute; left: 0; top: 0; z-index: 25; width: 30px; height: 110px; pointer-events: none; opacity: 0; transition: opacity .15s; filter: drop-shadow(0 8px 10px rgba(90, 40, 60, .35)); }
+#psroot .ps-pip svg { width: 30px; height: 110px; stroke: none; }
+.ps-pip b { position: absolute; left: 50%; top: -24px; transform: translateX(-50%); padding: 2px 8px; border-radius: 10px; white-space: nowrap; font: 600 11.5px var(--sans); color: #FFF4EC; background: #5B2A3A; box-shadow: inset 0 0 0 1px rgba(214, 172, 92, .7); }
+.ps-pip.on { opacity: 1; }
+.ps-pip.over svg { animation: psTilt .5s ease-in-out infinite alternate; transform-origin: 50% 20%; }
+.ps-pip.over b { background: var(--acc); }
+.ps-pip.over.in3d svg { opacity: 0; transition: opacity .15s; }   /* 移到瓶口上：換成 3D 滴管 */
+.ps-pip.over.in3d b { top: 92px; }
+.ps-pip.gone { animation: psGone .4s ease-out forwards; }
+@keyframes psTilt { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+@keyframes psGone { from { opacity: 1; } to { opacity: 0; transform: translateY(-20px); } }
+
+/* 空瓶 */
+.ps-flask { display: flex; gap: 12px; align-items: center; padding: 6px 4px 4px; }
+.ps-flask > div { flex: 1; min-width: 0; }
+.ps-flask small { display: block; font: italic 10.5px var(--serif); letter-spacing: .08em; color: var(--c); filter: saturate(1.3) brightness(.8); }
+.ps-flask b { display: block; font: 700 18px/1.3 var(--serif); color: var(--btn-ink); }
+.ps-flask span { display: block; font-size: 12px; color: var(--sub); }
+.ps-flask .ps-btn2 { margin-top: 8px; padding: 0 16px; flex: none; }
+.ps-row2 { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.ps-row2 > span { flex: none; width: 36px; font-size: 12.5px; color: var(--sub); }
+.ps-row2 .ps-seg { flex: 1; margin-top: 0; }
+.ps-glasses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ps-gl { height: 34px; padding: 0 8px; border-radius: 12px; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); white-space: nowrap; background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px var(--line); }
+.ps-gl i { flex: none; width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, .9), 0 1px 3px rgba(90, 50, 60, .35); }
+.ps-gl[aria-checked="true"] { color: var(--btn-ink); font-weight: 600; background: var(--btn); box-shadow: inset 0 0 0 1.2px var(--gold); }
+
+/* 3D 拍的小瓶子 */
+.ps-bimg { display: grid; place-items: center; width: 78px; height: 102px; flex: none; }
+.ps-bimg img { width: 100%; height: 100%; object-fit: contain; display: block; animation: psFade .3s ease both; }
+@keyframes psFade { from { opacity: 0; } }
+.ps-bimg.lg { width: 104px; height: 135px; border-radius: 52px 52px 14px 14px; background: radial-gradient(60% 45% at 50% 45%, #fff, rgba(250, 222, 230, .55) 75%, transparent); box-shadow: inset 0 0 0 1px var(--line); }
+.ps-bimg.rec { width: 74px; height: 98px; }
+.ps-bimg.xl { width: 200px; height: 256px; }
+.ps-bimg.xl svg.ps-bottle.sm { width: 128px; height: 183px; }
+.ps-bgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ps-bcell { display: flex; flex-direction: column; align-items: center; padding: 6px 2px 8px; border-radius: 16px 16px 12px 12px; text-align: center; background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px var(--line); transition: transform .2s var(--ease); min-width: 0; }
+.ps-bcell b { font: 600 12.5px/1.25 var(--serif); color: var(--btn-ink); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-bcell small { font-size: 10.5px; color: var(--dim); }
+.ps-bcell[aria-checked="true"] { background: radial-gradient(80% 60% at 50% 30%, #fff, rgba(250, 220, 228, .8)); box-shadow: inset 0 0 0 1.5px var(--gold), inset 0 0 0 4px rgba(255, 250, 244, .9), inset 0 0 0 4.8px rgba(188, 144, 71, .35); }
+.ps-bcell:active { transform: scale(.96); }
+.ps-serh { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 6px; color: var(--btn-ink); font: 600 14px var(--serif); margin: 10px 0 0; }
+.ps-serh::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px #fff, 0 0 0 2.6px rgba(188, 144, 71, .4); align-self: center; }
+.ps-serh small { font: italic 10px var(--serif); letter-spacing: .14em; color: var(--dim); }
+.ps-sers button { display: inline-flex; align-items: center; gap: 5px; height: 30px; font-size: 12px; }
+.ps-sers button i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+
+/* 香精配方：滴數 */
+.ps-drow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.ps-acc { flex: 1; min-width: 0; font: 400 12px var(--serif); color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-step { flex: none; display: flex; align-items: center; border-radius: 13px; background: rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 1px var(--line); }
+.ps-step button { width: 34px; height: 30px; text-align: center; font-size: 17px; line-height: 30px; color: var(--btn-ink); }
+.ps-step output { min-width: 44px; text-align: center; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--btn-ink); }
+.ps-fixw { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ps-fixw .ps-row > span small { display: block; font: italic 9px/1.3 var(--serif); letter-spacing: .06em; color: var(--gold); }
+.ps-layer2 { flex-basis: 100%; font: normal 10.5px var(--sans); color: var(--dim); }
+
+/* 香精櫃 */
+.ps-fams button { height: 30px; font-size: 12px; }
+.ps-ess1 { width: 100%; display: flex; gap: 10px; align-items: center; padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+.ps-ess1[disabled] { opacity: .45; }
+.ps-ev { flex: none; width: 30px; height: 46px; display: grid; place-items: center; }
+#psroot .ps-ev .ps-vsvg { width: 28px; height: 44px; }
+.ps-et { flex: 1; min-width: 0; }
+.ps-et b { display: flex; align-items: baseline; gap: 6px; font: 600 14.5px var(--serif); color: var(--btn-ink); }
+.ps-et b em { font: normal 10px var(--sans); padding: 0 6px; border-radius: 7px; color: var(--btn-ink); background: color-mix(in srgb, var(--c) 35%, #fff); }
+.ps-et small { display: block; font-size: 11.5px; color: var(--sub); }
+.ps-et i { display: block; font-style: normal; font-size: 11px; color: var(--dim); }
+.ps-famd { margin: 0 0 4px; }
+.ps-scent { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; padding: 10px 12px; border-radius: 16px; background: color-mix(in srgb, var(--c) 18%, rgba(255, 255, 255, .7)); }
+.ps-scent b { display: block; font: 700 17px var(--serif); color: var(--btn-ink); }
+.ps-scent small { display: block; font-size: 12px; color: var(--sub); }
+.ps-scent em { font-style: normal; font-size: 11px; color: var(--dim); }
+.ps-card .ps-cs2 { margin-top: 4px; font: 400 11px var(--serif); color: var(--acc); }
+
+/* 封瓶台 */
+.ps-themes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 12px 0 0; }
+.ps-themes button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; border-radius: 14px; font-size: 11.5px; color: var(--sub); text-align: center; white-space: nowrap; }
+.ps-themes button i { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08), 0 0 0 2px #fff, 0 2px 6px -2px rgba(90, 50, 60, .4); transition: box-shadow .2s; }
+.ps-themes button[aria-checked="true"] { color: var(--btn-ink); font-weight: 600; }
+.ps-themes button[aria-checked="true"] i { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08), 0 0 0 2px #fff, 0 0 0 3.6px var(--gold), 0 4px 10px -3px rgba(150, 80, 110, .5); }
+.ps-themes .th-cream i { background: linear-gradient(135deg, #FFF8EE, #F4DCCB); }
+.ps-themes .th-goth i { background: linear-gradient(135deg, #2B1A26, #E58DB0); }
+.ps-themes .th-aqua i { background: linear-gradient(135deg, #DDF4FB, #8CCFE6); }
+.ps-themes .th-forest i { background: linear-gradient(135deg, #E6F0DA, #5E8B5B); }
+.ps-themes .th-star i { background: linear-gradient(135deg, #1A1E4A, #8E8BE8); }
+.ps-custom { padding: 12px 12px 14px; }
+.ps-ctabs { display: flex; gap: 2px; margin: 0 -4px 10px; padding: 3px; border-radius: 14px; overflow-x: auto; scrollbar-width: none; background: rgba(255, 255, 255, .62); }
+.ps-ctabs::-webkit-scrollbar { display: none; }
+.ps-ctabs button { flex: 1 0 auto; height: 32px; padding: 0 10px; border-radius: 11px; text-align: center; font-size: 12.5px; color: var(--sub); white-space: nowrap; }
+.ps-ctabs button[aria-selected="true"] { color: var(--btn-ink); font-weight: 600; background: var(--btn); box-shadow: inset 0 0 0 1px rgba(188, 144, 71, .5); }
+.ps-cpanel .ps-bgrid { max-height: 380px; overflow-y: auto; scrollbar-width: none; padding: 2px; }
+.ps-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.ps-opt { height: 34px; padding: 0 14px; border-radius: 17px; font-size: 12.5px; color: var(--sub); background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px var(--line); }
+.ps-opt[aria-checked="true"] { color: var(--btn-ink); font-weight: 600; background: var(--btn); box-shadow: inset 0 0 0 1.2px var(--gold); }
+.ps-signr { margin-top: 12px; }
+.ps-signr b { flex: 1; font-size: 13px; font-weight: 500; }
+.ps-cpanel .ps-fins { margin-top: 0; }
+.lf-script { font-family: "Snell Roundhand", "Apple Chancery", "Zapfino", "Kaiti TC", "STKaiti", cursive !important; }
+.lf-round { font-family: "Arial Rounded MT Bold", "Yuanti TC", "Hiragino Maru Gothic ProN", var(--sans) !important; font-style: normal !important; }
+.ps-label.sm { width: auto; margin: 0; padding: 12px 12px 10px; }
+.ps-label.sm .ps-lb-n { font-size: 18px; }
+.ps-label.sm .ps-lb-k { letter-spacing: .1em; }
+.ps-lb-f { margin-top: 6px; font-size: 10.5px; color: var(--dim); }
+
+/* 展示場景 */
+.ps-vit.th-cream, .ps-vitrine.th-cream { background: radial-gradient(60% 46% at 50% 44%, #fff, rgba(250, 222, 230, .7) 70%, rgba(246, 214, 196, .6)); }
+.ps-vit.th-goth, .ps-vitrine.th-goth { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 8c3 5 3 9 0 12-3-3-3-7 0-12zM8 20c5 3 9 3 12 0-3-3-7-3-12 0zM32 20c-5 3-9 3-12 0 3-3 7-3 12 0z' fill='%23E58DB0' fill-opacity='.12'/%3E%3C/svg%3E") 0 0 / 40px 40px, radial-gradient(55% 45% at 50% 42%, #5A3150, #2B1A26 75%, #170D14); }
+.ps-vit.th-aqua, .ps-vitrine.th-aqua { background: radial-gradient(40% 20% at 30% 82%, rgba(255, 255, 255, .7), transparent 70%), radial-gradient(60% 46% at 50% 40%, #fff, #DDF4FB 60%, #A9DDEE); }
+.ps-vit.th-forest, .ps-vitrine.th-forest { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M10 40c0-10 6-16 14-18-6 5-8 11-8 18zM38 40c0-8-4-13-10-15 4 4 5 9 5 15z' fill='%235E8B5B' fill-opacity='.14'/%3E%3C/svg%3E") 0 100% / 48px 48px repeat-x, radial-gradient(60% 46% at 50% 42%, #FBFDF5, #E6F0DA 62%, #BFD6AE); }
+.ps-vit.th-star, .ps-vitrine.th-star { background: radial-gradient(1px 1px at 20% 30%, #fff, transparent), radial-gradient(1.4px 1.4px at 70% 18%, #fff, transparent), radial-gradient(1px 1px at 82% 60%, #fff, transparent), radial-gradient(1.2px 1.2px at 30% 72%, #fff, transparent), radial-gradient(1px 1px at 55% 50%, #E8E4FF, transparent), radial-gradient(1.6px 1.6px at 12% 55%, #FFF4C8, transparent), radial-gradient(60% 46% at 50% 42%, #3C3A86, #1A1E4A 72%, #0E1030); }
+.ps-vitrine.th-goth .ps-hint, .ps-vitrine.th-star .ps-hint { color: rgba(255, 240, 248, .7); }
+.ps-vitrine.th-goth, .ps-vitrine.th-star { box-shadow: inset 0 0 0 1.5px rgba(214, 172, 92, .8), inset 0 0 0 6px rgba(40, 20, 34, .4), inset 0 0 0 7px rgba(214, 172, 92, .35), 0 18px 34px -20px rgba(40, 20, 60, .8); }
+
+/* 收藏櫃 */
+.ps-cabh { margin-top: 12px; padding: 18px 18px 14px; text-align: center; border-radius: 24px; background: var(--cTL) left 6px top 6px / 24px no-repeat, var(--cTR) right 6px top 6px / 24px no-repeat, radial-gradient(90% 70% at 50% 0%, rgba(247, 190, 210, .5), transparent 70%), linear-gradient(160deg, #FFF7EF, #FBE6E6); box-shadow: inset 0 0 0 1.5px rgba(188, 144, 71, .6), inset 0 0 0 5px rgba(255, 250, 244, .9), inset 0 0 0 6px rgba(188, 144, 71, .3); }
+.ps-cabh small { display: block; font: italic 10.5px var(--serif); letter-spacing: .28em; color: var(--gold); }
+.ps-cabh b { display: block; font: 700 20px/1.3 var(--serif); color: var(--btn-ink); }
+.ps-cabh p { margin-top: 6px; font-size: 12px; color: var(--sub); }
+.ps-shelf { position: relative; margin-top: 14px; padding: 12px 0 0; border-radius: 20px 20px 8px 8px; background: linear-gradient(180deg, rgba(255, 252, 248, .82), rgba(250, 236, 230, .82)); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.ps-shh { display: flex; align-items: center; gap: 8px; padding: 0 14px; }
+.ps-shh b { font: 600 15px var(--serif); color: var(--btn-ink); }
+.ps-shh > span:last-child { flex: 1; text-align: right; font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-shrow { display: flex; gap: 4px; padding: 8px 12px 0; overflow-x: auto; scrollbar-width: none; }
+.ps-shrow::-webkit-scrollbar { display: none; }
+.ps-cbot { flex: none; width: 84px; display: flex; flex-direction: column; align-items: center; padding: 4px 2px 8px; border-radius: 14px 14px 0 0; text-align: center; transition: transform .2s var(--ease); }
+.ps-cbot .ps-bimg { width: 72px; height: 96px; }
+.ps-cbot b { max-width: 100%; font: 600 12px/1.25 var(--serif); color: var(--btn-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-cbot small { font-size: 10px; color: var(--dim); }
+.ps-cbot.on { background: radial-gradient(70% 55% at 50% 40%, rgba(255, 255, 255, .95), rgba(250, 220, 228, .4) 80%, transparent); }
+.ps-cbot.on small { color: var(--acc); font-weight: 600; }
+.ps-cbot:active { transform: translateY(-3px); }
+.ps-plank { display: block; height: 12px; background: linear-gradient(180deg, #F3DDA4, #D6AC5C 40%, #A57A2E 80%, #7E5A1F); box-shadow: 0 -1px 0 rgba(255, 255, 255, .7) inset, 0 6px 10px -4px rgba(120, 80, 30, .5); }
+.ps-cabbig { display: grid; grid-template-columns: auto 1fr; gap: 6px; align-items: center; margin-bottom: 12px; }
+.ps-cabbig .ps-bimg.xl { width: 150px; height: 192px; border-radius: 75px 75px 16px 16px; background: radial-gradient(60% 46% at 50% 44%, #fff, rgba(250, 222, 230, .7) 70%, rgba(246, 214, 196, .55)); box-shadow: inset 0 0 0 1.4px rgba(188, 144, 71, .65); }
+.ps-menu button.hi { color: var(--btn-ink); font-weight: 600; background: var(--btn); box-shadow: inset 0 0 0 1px rgba(188, 144, 71, .55); }
+.ps-menu button[disabled] { color: var(--dim); }
+.ps-card-img { display: block; width: 100%; max-width: 300px; margin: 0 auto; border-radius: 10px; box-shadow: 0 10px 26px -12px rgba(90, 40, 60, .45); }
+.ps-alink { display: grid; place-items: center; text-decoration: none; }
+@media (prefers-reduced-motion: reduce) { .ps-steps .now i, .ps-pip.over svg, .ps-capb.pulse { animation: none; } }

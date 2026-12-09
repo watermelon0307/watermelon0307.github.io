@@ -225,42 +225,106 @@
   function worstKey(a, b) { var A = PACK[a], B = PACK[b], w = 0, wk = ''; if (!A || !B) return ''; CONFLICT_KEYS.forEach(function (k) { var d = Math.abs(val(A, k) - val(B, k)); if (d > w) { w = d; wk = k; } }); return wk; }
 
 
-  // ---------- 香調：每個性格包是一種香材，天生落在前調（t）、中調（h）或基調（b）；玩家可以把它挪到別層 ----------
-  // 前調＝剛見面、換新話題、第一反應時最明顯；中調＝日常相處的主調；基調＝聊久了、深夜、動情時才慢慢透出來
-  var SCENT = {
-    A01: ['血橙', 't'], A02: ['白茶', 'h'], A03: ['冷杉', 'b'], A04: ['蜜桃', 't'], A05: ['檸檬', 't'], A06: ['棉花糖', 'b'], A07: ['黑胡椒', 'h'], A08: ['覆盆子', 't'],
-    A09: ['粉紅胡椒', 't'], A10: ['醛香', 't'], A11: ['乳香', 'b'], A12: ['苦杏仁', 'h'], A13: ['葡萄柚', 't'], A14: ['鹽焦糖', 'b'], A15: ['青蘋果', 't'],
-    B01: ['鳶尾', 'h'], B02: ['曬過的棉麻', 'h'], B03: ['桂花', 'h'], B04: ['皮革', 'b'], B05: ['鈴蘭', 'h'], B06: ['蜂蜜', 'b'], B07: ['廣藿香', 'b'], B08: ['森林苔蘚', 'b'],
-    B09: ['海鹽', 't'], B10: ['烤榛果', 'b'], B11: ['煙燻木', 'b'], B12: ['柚子', 't'], B13: ['椰子', 'h'], B14: ['冰川水', 't'], B15: ['茉莉', 'h'],
-    C01: ['黑玫瑰', 'h'], C02: ['苦艾', 't'], C03: ['梔子', 'h'], C04: ['黑巧克力', 'b'], C05: ['肉桂', 'h'], C06: ['菸草', 'b'], C07: ['晚香玉', 'h'], C08: ['沒藥', 'b'],
-    C09: ['白松香', 't'], C10: ['番紅花', 'h'], C11: ['黑醋栗', 't'], C12: ['焚香灰燼', 'b'], C13: ['紫羅蘭', 'h'], C14: ['龍涎', 'b'], C15: ['苦橙', 't'],
-    D01: ['白麝香', 'b'], D02: ['雪松', 'b'], D03: ['佛手柑', 't'], D04: ['紙莎草', 'b'], D05: ['小蒼蘭', 'h'], D06: ['香草', 'b'], D07: ['檀香', 'b'], D08: ['甜橘', 't'],
-    D09: ['薰衣草', 'h'], D10: ['百香果', 't'], D11: ['鼠尾草', 'h'], D12: ['綠茶', 'h'], D13: ['大馬士革玫瑰', 'h'], D14: ['香根草', 'b'], D15: ['牡丹', 'h'],
-    E01: ['臭氧', 't'], E02: ['礦石', 'h'], E03: ['橙花', 'h'], E04: ['紫羅蘭葉', 't'], E05: ['零陵香豆', 'b'], E06: ['嫩芽綠葉', 't'], E07: ['白睡蓮', 'h'], E08: ['薄荷', 't'],
-    E09: ['雨後泥土', 'b'], E10: ['櫻花', 'h'], E11: ['琥珀', 'b'], E12: ['星茴香', 'h']
+  // ---------- 香精：每個性格包是一瓶香精＝三種香材（第一個是主香材），天生落在前調（t）、中調（h）或後調（b），屬於一個香系 ----------
+  // 前調＝表層人格（第一印象、口癖、說話方式）；中調＝核心人格（日常行為、價值觀、情緒反應）；後調（基調）＝深層人格（內在動機、在意與害怕的事、心理矛盾）
+  // 玩家可以在調香台把任何香精挪到別層
+  var ESS = {
+    A01: '玫瑰,草莓,粉紅胡椒,t,fl', A02: '雪松,冷泉,白茶,h,co', A03: '冷杉,冰川水,白麝香,b,co', A04: '蜜桃,櫻花,牛奶,t,fl', A05: '檸檬,柳橙,氣泡水,t,fr',
+    A06: '棉花糖,香蕉,牛奶,b,fr', A07: '黑莓,紫羅蘭,檀香,h,dk', A08: '覆盆子,黑醋栗,可可,t,dk', A09: '粉紅胡椒,苦橙,黑咖啡,t,dk', A10: '薄荷,雨水,青檸,t,fa',
+    A11: '乳香,龍血樹脂,雷雨,b,fa', A12: '苦杏仁,白桃,黑胡椒,h,dk', A13: '葡萄柚,生薑,海鹽,t,fr', A14: '鹽焦糖,皮革,香草,b,sp', A15: '青蘋果,汽水,薄荷葉,t,fr',
+    B01: '鳶尾,白胡椒,羊絨,h,co', B02: '曬過的棉麻,甜橙,向日葵,h,fr', B03: '桂花,杏桃,琥珀,h,fl', B04: '皮革,樺木,杜松,b,wd', B05: '鈴蘭,梨子,白麝香,h,fl',
+    B06: '蜂蜜,烤麵包,檀香,b,wd', B07: '廣藿香,苦艾,黑胡椒,b,dk', B08: '森林苔蘚,紫羅蘭葉,晨露,b,wd', B09: '海鹽,睡蓮,臭氧,t,co', B10: '烤榛果,葵花籽,牛奶,b,fr',
+    B11: '煙燻木,墨水,黑醋栗,b,co', B12: '柚子,溫泉,綠茶,t,wd', B13: '椰子,海鹽,香草,h,fr', B14: '冰川水,薄荷,白茶,t,co', B15: '茉莉,花蜜,粉紅胡椒,h,fl',
+    C01: '黑玫瑰,石榴,荊棘,h,dk', C02: '苦艾,辣椒,焦糖,t,dk', C03: '梔子,白麝香,黑胡椒,h,dk', C04: '黑巧克力,牛奶,香草,b,dk', C05: '肉桂,櫻桃,火藥,h,dk',
+    C06: '菸草,雨天柏油,威士忌,b,co', C07: '晚香玉,蜂蜜,沒藥,h,dk', C08: '沒藥,黑莓,皮革,b,dk', C09: '白松香,鳶尾根,雪松,t,wd', C10: '番紅花,跳跳糖,苦艾,h,fa',
+    C11: '黑醋栗,乳香,天鵝絨,t,dk', C12: '焚香灰燼,雪松,微塵,b,co', C13: '紫羅蘭,粉餅,舊蕾絲,h,co', C14: '龍涎,深海,沒藥,b,fa', C15: '苦橙,墨水,薄霧,t,fa',
+    D01: '香草,洋甘菊,蜂蜜,b,fl', D02: '雪松,威士忌,皮革,b,wd', D03: '佛手柑,伯爵茶,紙張,t,wd', D04: '紙莎草,舊書,紫羅蘭,b,fa', D05: '小蒼蘭,曬乾的床單,蘋果,h,fl',
+    D06: '羊絨木,香草,午後陽光,b,wd', D07: '檀香,綠茶,竹,b,wd', D08: '甜橘,可樂,跳跳糖,t,fr', D09: '薰衣草,棉被,雨聲,h,fl', D10: '百香果,鳳梨,薑汁汽水,t,fr',
+    D11: '鼠尾草,石墨,冷泉,h,wd', D12: '綠茶,迷迭香,鉛筆木,h,wd', D13: '大馬士革玫瑰,香檳,白麝香,h,fl', D14: '香根草,舊書,煙,b,fa', D15: '牡丹,香檳,玫瑰,h,fl',
+    E01: '臭氧,墨水,靜電,t,sp', E02: '礦石,冷金屬,白麝香,h,sp', E03: '橙花,黑胡椒,白麝香,h,sp', E04: '紫羅蘭葉,鏡面,薄荷,t,sp', E05: '零陵香豆,薰衣草,棉花糖,b,fa',
+    E06: '嫩芽綠葉,晨露,青草,t,sp', E07: '白睡蓮,月光,礦石,h,fa', E08: '薄荷,像素糖,臭氧,t,sp', E09: '雨後泥土,舊照片,香草,b,sp', E10: '櫻花,楓糖,雪,h,sp',
+    E11: '琥珀,夜來香,晨光,b,sp', E12: '星茴香,星塵,黑醋栗,h,fa'
   };
-  var NOTES = [
-    { id: 't', n: '前調', fr: 'TÊTE', d: '剛見面、換新話題、第一反應時最明顯' },
-    { id: 'h', n: '中調', fr: 'CŒUR', d: '日常相處的主調，聊天時大多是這個味道' },
-    { id: 'b', n: '基調', fr: 'FOND', d: '聊久了、深夜、動情時才慢慢透出來，和角色原本的人格融在一起' }
+  var SCENT = {}; Object.keys(ESS).forEach(function (k) { var x = ESS[k].split(','); SCENT[k] = [x[0], x[3], x.slice(0, 3), x[4]]; });
+  var FAMILIES = [
+    { id: 'fl', n: '花香系列', en: 'FLORAL', d: '溫柔、害羞、浪漫、優雅、細膩' },
+    { id: 'fr', n: '果香系列', en: 'FRUITY', d: '元氣、天然呆、活潑、幽默、犬系' },
+    { id: 'wd', n: '木質系列', en: 'WOODY', d: '成熟、理性、沉穩、可靠' },
+    { id: 'co', n: '冷香系列', en: 'COOL', d: '三無、冰山、寡言、疏離、神秘' },
+    { id: 'dk', n: '暗黑系列', en: 'DARK', d: '腹黑、病嬌、毒舌、小惡魔、偏執（虛構劇情的氛圍與張力，不能蓋過你的拉黑、退出、隱私與通知設定）' },
+    { id: 'fa', n: '幻想系列', en: 'FANTASY', d: '電波、中二、夢幻、藝術家、哲學家' },
+    { id: 'sp', n: '特殊系列', en: 'SPECIAL', d: '反差、覺醒、記憶、季節、晝夜這類特殊機制' }
   ];
-  var BASE_SCENT = '肌膚麝香';   // 角色原始人格＝永遠在基調裡的「本香」
+  var NOTES = [
+    { id: 't', n: '前調', en: 'TOP', fr: 'TÊTE', layer: '表層人格', d: '第一印象、口癖、說話方式；剛見面、換新話題時最明顯' },
+    { id: 'h', n: '中調', en: 'HEART', fr: 'CŒUR', layer: '核心人格', d: '日常行為、價值觀、情緒反應；平常相處大多是這個味道' },
+    { id: 'b', n: '後調', en: 'BASE', fr: 'FOND', layer: '深層人格', d: '內在動機、在意與害怕的事、心理矛盾；聊久了、深夜、動情時才慢慢透出來（也叫基調）' }
+  ];
+  var BASE_SCENT = '肌膚麝香';   // 角色原始人格＝永遠在後調裡的「本香」
   function scentOf(id) { var x = SCENT[id]; return x ? x[0] : (PACK[id] ? PACK[id].n : id); }
+  function accordOf(id) { var x = SCENT[id]; return x ? x[2] : []; }
+  function familyOf(id) { var x = SCENT[id]; return x ? x[3] : 'sp'; }
   function noteOf(t) { return t && t.n && /^[thb]$/.test(t.n) ? t.n : (SCENT[t && t.id] || [0, 'h'])[1]; }
-  // 三層香調：{ t: [{id, scent, n, pct}], h: [...], b: [...] }，基調最前面是角色本香
+  // 三層香調：{ t: [{id, scent, n, pct, inTier}], h: [...], b: [...] }，後調最前面是角色本香；inTier＝在那一層裡的比例
   function notes(rc) {
     rc = norm(rc); var comp = composition(rc), o = { t: [], h: [], b: [] };
     o.b.push({ id: '', scent: BASE_SCENT, n: '原始人格', pct: comp[0].pct });
-    rc.traits.forEach(function (t, i) { o[noteOf(t)].push({ id: t.id, scent: scentOf(t.id), n: PACK[t.id].n, pct: comp[i + 1].pct }); });
+    rc.traits.forEach(function (t, i) { if (comp[i + 1].pct > 0 || !dropsTotal(rc)) o[noteOf(t)].push({ id: t.id, scent: scentOf(t.id), n: PACK[t.id].n, pct: comp[i + 1].pct }); });
+    ['t', 'h', 'b'].forEach(function (k) { var tot = o[k].reduce(function (s, x) { return s + (x.id ? x.pct : 0); }, 0); o[k].forEach(function (x) { x.inTier = x.id && tot ? Math.round(x.pct / tot * 100) : 0; }); });
     return o;
+  }
+
+  // ---------- 滴管：每個性格包滴了幾滴（d），比例照滴數算；容量 vol 滴 ----------
+  var VOLS = [12, 20, 30];
+  function dropsTotal(rc) { return (rc.traits || []).reduce(function (s, t) { return s + (t.d || 0); }, 0); }
+  function hasDrops(rc) { return (rc.traits || []).length > 0 && rc.traits.every(function (t) { return t.d != null; }); }
+  // 沒滴數的舊配方：照比例換算成滿瓶的滴數（最大餘數法，加總剛好等於 T）
+  function spread(ws, T) {
+    var sum = ws.reduce(function (a, b) { return a + b; }, 0) || 1, raw = ws.map(function (w) { return w / sum * T; }), out = raw.map(Math.floor), left = T - out.reduce(function (a, b) { return a + b; }, 0);
+    raw.map(function (r, i) { return [r - Math.floor(r), i]; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, left).forEach(function (x) { out[x[1]]++; });
+    return out;
+  }
+  function dropsOf(rc) { rc = norm(rc); if (!rc.traits.length) return []; return hasDrops(rc) ? rc.traits.map(function (t) { return t.d; }) : spread(rc.traits.map(function (t) { return t.w; }), rc.vol); }
+  // 比例跟著滴數走
+  function wFromDrops(traits) {
+    var d = traits.map(function (t) { return t.d || 0; }), T = d.reduce(function (a, b) { return a + b; }, 0);
+    var w = T ? spread(d, 100) : traits.map(function () { return 0; });
+    return traits.map(function (t, i) { return Object.assign({}, t, { w: w[i] }); });
+  }
+  // 滴一滴（delta 可以是負的）；回傳新的 traits
+  function addDrop(rc, i, delta) {
+    var d = dropsOf(rc), T = d.reduce(function (a, b) { return a + b; }, 0);
+    if (delta > 0 && T + delta > rc.vol) delta = rc.vol - T;
+    var t = rc.traits.map(function (x, k) { return Object.assign({}, x, { d: d[k] }); });
+    if (t[i]) t[i].d = Math.max(0, t[i].d + (delta || 0));
+    return wFromDrops(t);
+  }
+  // 拖了比例滑桿：滴數照新比例重分，總滴數不變
+  function dropsFromW(rc) {
+    var d = dropsOf(rc), T = d.reduce(function (a, b) { return a + b; }, 0), n = spread(rc.traits.map(function (t) { return t.w; }), T);
+    return rc.traits.map(function (t, i) { return Object.assign({}, t, { d: n[i] }); });
+  }
+  // 瓶子裡裝了多滿（0～1）：原始人格先墊底，滴進去的香精把剩下的空間填滿
+  function fillOf(rc) {
+    rc = norm(rc); var r = rc.retain / 100;
+    if (!rc.traits.length) return r;
+    if (!hasDrops(rc)) return 1;
+    return r + (1 - r) * Math.min(1, dropsTotal(rc) / rc.vol);
   }
 
   // ---------- 配方 ----------
   function blank() {
-    return { v: 1, name: '', mode: 'simple', retain: 60, traits: [], params: {}, speech: { cpf: '2', cp: [], words: [], ban: [] }, emo: { show: 55, swing: 35, r: {} }, ctx: {}, layers: { mask: [], core: [], shadow: [] }, color: '', bottle: 'shell', finish: 'gold' };
+    return { v: 1, name: '', mode: 'simple', retain: 60, traits: [], params: {}, speech: { cpf: '2', cp: [], words: [], ban: [] }, emo: { show: 55, swing: 35, r: {} }, ctx: {}, layers: { mask: [], core: [], shadow: [] }, color: '',
+      vol: 20, fix: 60, dil: 20, bottle: 'P001', glass: 'clear', cap: 'auto', deco: 'none', liq: 'grad', fx: 'none', finish: 'gold', tag: { font: 'serif', pat: 'lace', sign: true } };
   }
-  // 香水瓶（外觀，只影響畫面；畫法在 os/persona-bottles.js）
-  var BOTTLES = ['shell', 'heart', 'atomizer', 'crystal', 'urn', 'medal'], FINISHES = ['gold', 'rose', 'pearl'];
+  // 香水瓶的外觀（只影響畫面，不影響性格；畫法在 os/persona-bottles.js 和 os/persona-3d.js）
+  var BOTTLES = []; for (var bi = 1; bi <= 36; bi++) BOTTLES.push('P' + ('00' + bi).slice(-3));
+  var BOTTLE_OLD = { heart: 'P001', shell: 'P015', atomizer: 'P028', crystal: 'P025', urn: 'P027', medal: 'P030' };   // 第一版的六只
+  var GLASSES = ['clear', 'frost', 'pearl', 'obsidian', 'rosemetal', 'emerald', 'crackle', 'galaxy', 'sakura'];
+  var CAPS = ['auto', 'crown', 'rose', 'gem', 'bow', 'metal'], DECOS = ['none', 'ribbon', 'lace', 'chain', 'pendant', 'flower'];
+  var LIQS = ['grad', 'layer', 'mix', 'pearl', 'glitter', 'stars'], FXS = ['none', 'petals', 'stars', 'butterfly', 'bubbles', 'magic'];
+  var FINISHES = ['gold', 'rose', 'pearl', 'black'], FONTS = ['serif', 'script', 'round'], PATS = ['none', 'lace', 'floral', 'stars'];
+  function pick(v, list, d) { return list.indexOf(v) >= 0 ? v : d; }
   function norm(rc) {
     var r = blank(); if (!rc || typeof rc !== 'object') return r;
     r.name = String(rc.name || '').slice(0, 24); r.mode = ['simple', 'adv', 'expert'].indexOf(rc.mode) >= 0 ? rc.mode : 'simple';
@@ -278,13 +342,18 @@
     var L = rc.layers || {}; r.layers = { mask: cleanTraits(L.mask, 3), core: cleanTraits(L.core, 3), shadow: cleanTraits(L.shadow, 3) };
     if (rc.color && /^#[0-9a-f]{6}$/i.test(rc.color)) r.color = rc.color;
     if (rc.from) r.from = String(rc.from).slice(0, 20);
-    if (BOTTLES.indexOf(rc.bottle) >= 0) r.bottle = rc.bottle;
-    if (FINISHES.indexOf(rc.finish) >= 0) r.finish = rc.finish;
+    r.bottle = pick(BOTTLE_OLD[rc.bottle] || rc.bottle, BOTTLES, r.bottle);
+    r.finish = pick(rc.finish, FINISHES, r.finish); r.glass = pick(rc.glass, GLASSES, r.glass); r.cap = pick(rc.cap, CAPS, r.cap); r.deco = pick(rc.deco, DECOS, r.deco);
+    r.liq = pick(rc.liq, LIQS, r.liq); r.fx = pick(rc.fx, FXS, r.fx); r.vol = VOLS.indexOf(+rc.vol) >= 0 ? +rc.vol : r.vol;
+    r.fix = clamp(rc.fix == null ? 60 : +rc.fix, 0, 100); r.dil = clamp(rc.dil == null ? 0 : +rc.dil, 0, 100);   // 舊配方沒有稀釋液＝原液，表現跟以前一樣
+    var tg = rc.tag && typeof rc.tag === 'object' ? rc.tag : {};
+    r.tag = { font: pick(tg.font, FONTS, 'serif'), pat: pick(tg.pat, PATS, 'lace'), sign: tg.sign !== false };
+    if (hasDrops(r)) { var dt = dropsTotal(r); if (dt > r.vol) r.vol = VOLS.filter(function (v) { return v >= dt; })[0] || 30; }
     return r;
   }
   function cleanTraits(a, max) {
     var seen = {}; return (Array.isArray(a) ? a : []).filter(function (t) { if (!t || !PACK[t.id] || seen[t.id]) return false; seen[t.id] = 1; return true; }).slice(0, max)
-      .map(function (t) { var o = { id: t.id, w: clamp(t.w == null ? 20 : +t.w, 0, 100), k: clamp(t.k == null ? 70 : +t.k, 0, 100) }; if (/^[thb]$/.test(t.n)) o.n = t.n; return o; });
+      .map(function (t) { var o = { id: t.id, w: clamp(t.w == null ? 20 : +t.w, 0, 100), k: clamp(t.k == null ? 70 : +t.k, 0, 100) }; if (/^[thb]$/.test(t.n)) o.n = t.n; if (t.d != null && isFinite(t.d)) o.d = clamp(t.d, 0, 30); return o; });
   }
   function clamp(n, a, b) { n = Number(n); if (!isFinite(n)) n = a; return Math.max(a, Math.min(b, Math.round(n))); }
   // 比例加總固定 100：改其中一項，其他照原本比例分剩下的
@@ -298,16 +367,17 @@
     var drift = rest - tot; for (var i = 0; i < t.length && drift; i++) if (i !== idx) { var d = drift > 0 ? 1 : -1; if (t[i].w + d >= 0) { t[i].w += d; drift -= d; i = -1; } }
     return t;
   }
-  function weights(traits) { var s = traits.reduce(function (a, t) { return a + t.w; }, 0); return traits.map(function (t) { return s > 0 ? t.w / s : 1 / traits.length; }); }
-  // 新增性格包的實際混合（還沒乘保留度）
-  function mixOf(traits) {
-    var w = weights(traits), o = {};
-    PARAMS.forEach(function (p) { var v = 0; traits.forEach(function (t, i) { v += w[i] * (50 + (val(PACK[t.id], p.k) - 50) * t.k / 100); }); o[p.k] = traits.length ? v : 50; });
+  // 比例；全部都是 0（例如香精放上檯子還沒滴）就全部當 0，不平均分
+  function weights(traits) { var s = traits.reduce(function (a, t) { return a + t.w; }, 0); return traits.map(function (t) { return s > 0 ? t.w / s : (traits.some(function (x) { return x.d != null; }) ? 0 : 1 / traits.length); }); }
+  // 新增性格包的實際混合（還沒乘保留度）；稀釋液越多，每一種的表現濃度越淡
+  function mixOf(traits, dil) {
+    var w = weights(traits), o = {}, on = w.some(function (x) { return x > 0; }), f = 1 - (dil || 0) / 100 * 0.55;
+    PARAMS.forEach(function (p) { var v = 0; traits.forEach(function (t, i) { v += w[i] * (50 + (val(PACK[t.id], p.k) - 50) * t.k / 100 * f); }); o[p.k] = on ? v : 50; });
     return o;
   }
   // 最終 40 項：P = r·B + (1−r)·mix，手動調過的直接用手動值
   function compute(rc, base) {
-    rc = norm(rc); var m = mixOf(rc.traits), r = rc.retain / 100, o = {};
+    rc = norm(rc); var m = mixOf(rc.traits, rc.dil), r = rc.retain / 100, o = {};
     PARAMS.forEach(function (p) { var b = base && base[p.k] != null ? base[p.k] : 50; o[p.k] = rc.params[p.k] != null ? rc.params[p.k] : Math.round(r * b + (1 - r) * m[p.k]); });
     return o;
   }
@@ -320,6 +390,7 @@
   function colorOf(rc) {
     rc = norm(rc); if (rc.color) return rc.color; if (!rc.traits.length) return '#C9B6E8';
     var w = weights(rc.traits), r = 0, g = 0, b = 0;
+    if (!w.some(function (x) { return x > 0; })) return '#C9B6E8';
     rc.traits.forEach(function (t, i) { var c = hex(packColor(t.id)); r += c[0] * w[i]; g += c[1] * w[i]; b += c[2] * w[i]; });
     return '#' + [r, g, b].map(function (x) { return ('0' + Math.round(x).toString(16)).slice(-2); }).join('');
   }
@@ -369,7 +440,7 @@
       if (/^WP1:/.test(t)) return norm(JSON.parse(decodeURIComponent(escape(atob(t.slice(4).replace(/\s+/g, ''))))));
       var j = JSON.parse(t);
       if (j && Array.isArray(j.traits) && j.traits.length && j.traits[0].weight != null) {   // 設計稿的 JSON 格式（weight / intensity 是 0–1）
-        return norm({ name: j.name, retain: (j.base_personality_retention != null ? j.base_personality_retention : 0.6) * 100, mode: 'adv', traits: j.traits.map(function (x) { return { id: x.id, w: x.weight * 100, k: (x.intensity != null ? x.intensity : 0.7) * 100 }; }), speech: j.speech ? { len: j.speech.sentence_length === 'short' ? 'short' : '', cp: j.speech.catchphrases || [] } : {}, bottle: j.flacon && j.flacon.bottle, finish: j.flacon && j.flacon.finish });
+        return norm({ name: j.name, retain: (j.base_personality_retention != null ? j.base_personality_retention : 0.6) * 100, mode: 'adv', traits: j.traits.map(function (x) { return { id: x.id, w: x.weight * 100, k: (x.intensity != null ? x.intensity : 0.7) * 100 }; }), speech: j.speech ? { len: j.speech.sentence_length === 'short' ? 'short' : '', cp: j.speech.catchphrases || [] } : {}, bottle: j.flacon && j.flacon.bottle, finish: j.flacon && j.flacon.finish, glass: j.flacon && j.flacon.glass, cap: j.flacon && j.flacon.cap, deco: j.flacon && j.flacon.deco, liq: j.flacon && j.flacon.liquid, fx: j.flacon && j.flacon.fx, tag: j.flacon && j.flacon.tag, vol: j.capacity, fix: j.fixative != null ? j.fixative * 100 : null, dil: j.solvent != null ? j.solvent * 100 : null });
       }
       return norm(j);
     } catch (e) { return null; }
@@ -378,7 +449,9 @@
     rc = norm(rc); var P = compute(rc);
     return { recipe_id: 'persona_' + Date.now().toString(36), name: rc.name, version: '1.0', base_personality_retention: rc.retain / 100,
       traits: rc.traits.map(function (t, i) { return { id: t.id, name: PACK[t.id].n, weight: Math.round(weights(rc.traits)[i] * 100) / 100, intensity: t.k / 100 }; }),
-      flacon: { bottle: rc.bottle, finish: rc.finish },
+      drops: dropsOf(rc), capacity: rc.vol, fixative: rc.fix / 100, solvent: rc.dil / 100,
+      notes: (function () { var n = notes(rc), m = function (k) { return n[k].filter(function (x) { return x.id; }).map(function (x) { return { id: x.id, scent: x.scent, ratio: x.inTier / 100 }; }); }; return { top: m('t'), heart: m('h'), base: m('b') }; })(),
+      flacon: { bottle: rc.bottle, glass: rc.glass, cap: rc.cap, deco: rc.deco, liquid: rc.liq, fx: rc.fx, finish: rc.finish, tag: rc.tag },
       personality_parameters: P, speech: rc.speech, emotion: rc.emo, context_states: rc.ctx, layers: rc.layers,
       story_personality: { enabled: rc.layers.shadow.length > 0, separate_save: true },
       preserve: { identity: true, appearance: true, background: true, memories: true, core_values: true },
@@ -392,7 +465,7 @@
     return p.n + '（' + role + '，濃度 ' + t.k + '%：' + p.d + (p.speech ? '；說話：' + p.speech : '') + '；口吻像「' + p.say + '」）';
   }
   function tendencies(rc, max) {
-    var m = mixOf(rc.traits), out = [];
+    var m = mixOf(rc.traits, rc.dil), out = [];
     PARAMS.forEach(function (p) {
       var man = rc.params[p.k] != null, dev = man ? (rc.params[p.k] - 50) : (m[p.k] - 50) * (1 - rc.retain / 100 * 0.5);
       var a = Math.abs(dev); if (a < (man ? 15 : 9)) return;
@@ -425,15 +498,18 @@
     if (!rc.traits.length && !Object.keys(rc.params).length && !speechLines(rc.speech).length && !rc.layers.mask.length && !rc.layers.core.length) return '';
     var w = weights(rc.traits), L = [], now = opt.now || new Date(), h = now.getHours();
     L.push('- 你還是原本的你：身份、身世、外貌、記憶、核心價值觀和說話習慣都不變；下面只是「表現方式的調味」（原始人格保留 ' + rc.retain + '%）。和上面的人設衝突時，以上面為準。');
-    if (rc.traits.length) L.push('- 性格調味：' + rc.traits.map(function (t, i) { return traitLine(t, w[i]); }).join('；'));
-    if (rc.traits.length) {
-      var nt = notes(rc), nl = function (k) { return nt[k].filter(function (x) { return x.id; }).map(function (x) { return x.n; }).join('、'); };
+    var live = rc.traits.filter(function (t, i) { return w[i] > 0; }), lw = w.filter(function (x) { return x > 0; });
+    if (live.length) L.push('- 性格調味：' + live.map(function (t, i) { return traitLine(t, lw[i]); }).join('；'));
+    if (live.length) {
+      var nt = notes(rc), nl = function (k) { return nt[k].filter(function (x) { return x.id && x.pct > 0; }).map(function (x) { return x.n + (x.inTier && x.inTier < 100 ? ' ' + x.inTier + '%' : ''); }).join('＋'); };
       var parts = [];
-      if (nl('t')) parts.push('前調（剛開始聊、換新話題、第一反應時比較明顯）是' + nl('t'));
-      if (nl('h')) parts.push('中調（日常相處的主調）是' + nl('h'));
-      if (nl('b')) parts.push('基調（聊得久了、深夜或情緒深的時候才慢慢透出來，和你原本的人格融在一起）是' + nl('b'));
-      if (parts.length > 1 || (parts.length === 1 && !nl('h'))) L.push('- 香調層次：' + parts.join('；') + '。');
+      if (nl('t')) parts.push('前調＝表層（第一印象、口癖、說話方式，剛開始聊或換新話題時最明顯）：' + nl('t'));
+      if (nl('h')) parts.push('中調＝核心（日常行為、價值觀、情緒反應，平常大多是這個）：' + nl('h'));
+      if (nl('b')) parts.push('後調＝深層（內在動機、在意與害怕的事、心理矛盾；不會一直掛在嘴上，聊久了、深夜或動情時才慢慢透出來，和你原本的人格融在一起）：' + nl('b'));
+      if (parts.length > 1 || (parts.length === 1 && !nl('h'))) L.push('- 香調層次（不要每一句都表現全部特質，照層次自然出現）：' + parts.join('；') + '。');
     }
+    L.push('- 定香（人格穩定度 ' + rc.fix + '%）：' + (rc.fix >= 70 ? '很穩定——不管對方怎麼引導，都維持這份性格和說話方式，不要被一句話帶成別的角色。' : rc.fix >= 40 ? '大致穩定，可以隨情境自然起伏，但核心不變。' : '比較隨性，可以被氣氛帶著走、偶爾露出意外的一面；身份和記憶仍然不變。'));
+    if (live.length && rc.dil) L.push('- 濃淡（稀釋 ' + rc.dil + '%）：' + (rc.dil <= 20 ? '特質表現鮮明、辨識度高。' : rc.dil <= 45 ? '特質清楚但不誇張。' : rc.dil <= 70 ? '特質含蓄，點到為止。' : '特質很淡，只在細節裡透一點。'));
     var td = tendencies(rc, opt.short ? 5 : 9); if (td.length) L.push('- 細部傾向：' + td.join('、'));
     if (rc.layers.mask.length || rc.layers.core.length) {
       var nm = function (a) { return a.map(function (t) { return PACK[t.id].n; }).join('、'); };
@@ -460,7 +536,7 @@
 
   window.YWPersona = {
     PARAMS: PARAMS, PARAM: PARAM, PARAM_GROUPS: PARAM_GROUPS, SERIES: SERIES, PACKS: PACKS, PACK: PACK, OFFICIAL: OFFICIAL, CONTEXTS: CONTEXTS,
-    BOTTLES: BOTTLES, FINISHES: FINISHES, SCENT: SCENT, NOTES: NOTES, BASE_SCENT: BASE_SCENT, scentOf: scentOf, noteOf: noteOf, notes: notes, EMOS: EMOS, REACTS: REACTS, EMO_DEF: EMO_DEF, SPEECH: SPEECH, RULES: RULES, COMPAT: COMPAT,
+    BOTTLES: BOTTLES, FINISHES: FINISHES, GLASSES: GLASSES, CAPS: CAPS, DECOS: DECOS, LIQS: LIQS, FXS: FXS, FONTS: FONTS, PATS: PATS, VOLS: VOLS, SCENT: SCENT, FAMILIES: FAMILIES, NOTES: NOTES, BASE_SCENT: BASE_SCENT, scentOf: scentOf, accordOf: accordOf, familyOf: familyOf, noteOf: noteOf, notes: notes, dropsOf: dropsOf, dropsTotal: dropsTotal, hasDrops: hasDrops, addDrop: addDrop, dropsFromW: dropsFromW, fillOf: fillOf, EMOS: EMOS, REACTS: REACTS, EMO_DEF: EMO_DEF, SPEECH: SPEECH, RULES: RULES, COMPAT: COMPAT,
     blank: blank, norm: norm, rebalance: rebalance, weights: weights, compute: compute, composition: composition, level: level, compat: compat,
     colorOf: colorOf, packColor: packColor, store: store, shareCode: shareCode, parse: parse, exportJSON: exportJSON,
     promptOf: promptOf, prompt: prompt, shadow: shadow, val: val

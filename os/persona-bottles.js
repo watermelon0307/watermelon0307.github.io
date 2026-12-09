@@ -1,206 +1,154 @@
-/* 人格調香室的洛可可香水瓶（os/Persona.html 用）
- * window.PSBottles.svg(配方, 尺寸) → 一只裝著這份配方的香水瓶（SVG 字串）
- * - 瓶身裡的液體照香調一層一層疊：最下面是基調（角色原始人格的灰紫＋放在基調的性格包），中間中調，最上面前調；厚度照 YWPersona.composition
- * - 3D 版在 persona-3d.js，用的是同一組瓶身輪廓（PSBottles.SHAPES）和同一份分層（PSBottles.layers）
- * - 瓶型 rc.bottle：shell 貝殼／heart 心形／atomizer 噴霧球／crystal 八角水晶／urn 雙耳花瓶／medal 鏡框徽章
- * - 金飾 rc.finish：gold 古金／rose 玫瑰金／pearl 珍珠銀
- * - 尺寸：big（調配台大瓶，有氣泡和液面波紋）、mid、sm、xs（存檔列表的小圖示）
- * 全部畫在 140×200 的畫布上；每只瓶子的 id 都不一樣，同一頁放很多只也不會互相蓋掉。 */
+/* 人格香水瓶收藏系列（os/Persona.html 用）：六大系列 36 款瓶身，加上材質、瓶蓋、裝飾、液體、特效、標籤
+ * window.PSBottles
+ *   .SERIES / .LIST           系列與 36 款瓶身（id P001～P036、名稱、造型）
+ *   .DEF[id]                  瓶身的形狀資料（140×200 的畫布座標）；3D（persona-3d.js）和這裡的 2D 備用圖都讀它
+ *     body: { t:'ext', d:SVG 路徑, depth, bt, bs, seg } 擠出成有厚度、圓角的瓶身
+ *           { t:'lathe', p:[[半徑, y]…], seg, flat }   旋轉成形（seg 少＋flat＝多角柱、鑽石切面）
+ *           { t:'sphere', c:[x, y], r, s:[x, y, z 縮放] }
+ *           { t:'disc', c:[x, y], r, depth, bt }       圓餅（懷錶）
+ *     neck: [半徑, 頂 y, 底 y, x]   fill: 液面最高到哪   g: 原廠材質（挑這款瓶子時先換上，之後可以改）
+ *   .GLASS / .CAPS / .DECOS / .LIQS / .FXS / .FIN / .FONTS / .PATS   可以換的外觀
+ *   .layers(P, rc)            液體分層（由下往上：後調→中調→前調）
+ *   .svg(P, rc, size)         2D 備用圖（3D 開不了，或 3D 縮圖還沒拍好時用）
+ * 瓶身造型不限制人格配方：黑色哥德瓶也可以裝完全溫柔的人格。 */
 (function () {
   'use strict';
   if (window.PSBottles) return;
 
-  var LIST = [
-    { id: 'shell', n: '貝殼', en: 'ROCAILLE' },
-    { id: 'heart', n: '心形', en: 'CŒUR' },
-    { id: 'atomizer', n: '噴霧球', en: 'ATOMISEUR' },
-    { id: 'crystal', n: '八角水晶', en: 'CRISTAL' },
-    { id: 'urn', n: '雙耳花瓶', en: 'AMPHORE' },
-    { id: 'medal', n: '鏡框徽章', en: 'MÉDAILLON' }
+  var SERIES = [
+    { id: 1, n: '甜心童話', en: 'SWEET FAIRY', c: '#F6A9C0' },
+    { id: 2, n: '黑粉哥德', en: 'GOTHIC DOLL', c: '#5B3550' },
+    { id: 3, n: '水色夢境', en: 'AQUA DREAM', c: '#8CCFE6' },
+    { id: 4, n: '星空魔法', en: 'CELESTIAL MAGIC', c: '#8E8BE8' },
+    { id: 5, n: '復古奢華', en: 'ROYAL VINTAGE', c: '#C9A15A' },
+    { id: 6, n: '森林花園', en: 'BOTANICAL GARDEN', c: '#8DBF8A' }
   ];
-  var FIN = [
-    { id: 'gold', n: '古金', c: ['#FFF3CC', '#E0B55A', '#94681F'] },
-    { id: 'rose', n: '玫瑰金', c: ['#FFE8E0', '#DDA08F', '#97584C'] },
-    { id: 'pearl', n: '珍珠銀', c: ['#FFFFFF', '#D3CFE0', '#7E7993'] }
+  var RAW = [
+    ['P001', 1, '草莓心事', '愛心瓶'], ['P002', 1, '白兔夢境', '兔耳瓶'], ['P003', 1, '奶油小熊', '熊形瓶'], ['P004', 1, '草莓糖霜', '草莓瓶'], ['P005', 1, '甜蜜午茶', '蛋糕瓶'], ['P006', 1, '旋轉童話', '木馬瓶'],
+    ['P007', 2, '午夜玫瑰', '黑粉愛心瓶'], ['P008', 2, '失落聖堂', '十字架瓶'], ['P009', 2, '永夜薔薇', '黑玫瑰瓶'], ['P010', 2, '沉睡人偶', '棺形瓶'], ['P011', 2, '秘密花園', '鎖形瓶'], ['P012', 2, '暗夜蝶影', '蝴蝶瓶'],
+    ['P013', 3, '水母夢遊', '水母瓶'], ['P014', 3, '雨後透明', '水滴瓶'], ['P015', 3, '深海來信', '貝殼瓶'], ['P016', 3, '雲端失眠', '雲朵瓶'], ['P017', 3, '透明幻覺', '泡泡瓶'], ['P018', 3, '天使之淚', '羽翼瓶'],
+    ['P019', 4, '月亮晚安', '新月瓶'], ['P020', 4, '星星墜落', '五芒星瓶'], ['P021', 4, '銀河預言', '水晶球瓶'], ['P022', 4, '時間魔法', '沙漏瓶'], ['P023', 4, '土星來信', '行星瓶'], ['P024', 4, '夢境入口', '鑰匙瓶'],
+    ['P025', 5, '水晶宮殿', '鑽石瓶'], ['P026', 5, '舊日貴族', '復古方瓶'], ['P027', 5, '薔薇王冠', '皇冠瓶'], ['P028', 5, '昔日情書', '橢圓噴霧瓶'], ['P029', 5, '翡翠秘境', '寶石瓶'], ['P030', 5, '遺忘時刻', '懷錶瓶'],
+    ['P031', 6, '白百合之詩', '百合瓶'], ['P032', 6, '春日絮語', '鬱金香瓶'], ['P033', 6, '森林精靈', '蘑菇瓶'], ['P034', 6, '薄荷晨露', '葉片瓶'], ['P035', 6, '微縮花園', '生態瓶'], ['P036', 6, '蜂蜜日記', '蜂巢瓶']
   ];
-  var BASE_TINT = '#D2C2E0';   // 原始人格那一層
-  var uid = 0;
+  var LIST = RAW.map(function (r) { return { id: r[0], s: r[1], n: r[2], k: r[3] }; });
 
-  function find(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return list[0]; }
   function f1(n) { return Math.round(n * 10) / 10; }
   function pt(cx, cy, r, deg) { var a = deg * Math.PI / 180; return [f1(cx + r * Math.cos(a)), f1(cy + r * Math.sin(a))]; }
-
-  // 貝殼的扇形外緣：一段一段向外鼓的波浪
+  // 貝殼的扇形外緣
   var SHELL = (function () {
-    var cx = 70, cy = 134, R = 46, a0 = 150, a1 = 390, N = 9, step = (a1 - a0) / N, p = pt(cx, cy, R, a0), d = 'M' + p, valleys = [p];
-    for (var i = 0; i < N; i++) {
-      var m = pt(cx, cy, R * 1.17, a0 + step * (i + 0.5)), e = pt(cx, cy, R, a0 + step * (i + 1));
-      d += ' Q' + m + ' ' + e; valleys.push(e);
-    }
-    d += ' Q96 180 70 189 Q44 180 30.2 157 Z';
-    return { d: d, valleys: valleys };
+    var cx = 70, cy = 134, R = 46, a0 = 150, a1 = 390, N = 9, step = (a1 - a0) / N, p = pt(cx, cy, R, a0), d = 'M' + p.join(' '), valleys = [p];
+    for (var i = 0; i < N; i++) { var m = pt(cx, cy, R * 1.17, a0 + step * (i + 0.5)), e = pt(cx, cy, R, a0 + step * (i + 1)); d += ' Q' + m.join(' ') + ' ' + e.join(' '); valleys.push(e); }
+    return { d: d + ' Q96 180 70 189 Q44 180 30.2 157 Z', valleys: valleys };
+  })();
+  // 五芒星
+  var STAR = (function () {
+    var d = ''; for (var i = 0; i < 10; i++) { var r = i % 2 ? 25 : 56, p = pt(70, 134, r, -90 + i * 36); d += (i ? 'L' : 'M') + p.join(' ') + ' '; } return d + 'Z';
   })();
 
-  // 一排珍珠（沿著二次曲線）
-  function pearls(x0, y0, cx, cy, x1, y1, n, r) {
-    var h = '';
-    for (var i = 0; i <= n; i++) {
-      var t = i / n, u = 1 - t, x = u * u * x0 + 2 * u * t * cx + t * t * x1, y = u * u * y0 + 2 * u * t * cy + t * t * y1;
-      h += '<circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="' + r + '" fill="url(#PRL)" stroke="rgba(120,96,110,.35)" stroke-width=".4"/>';
-    }
-    return h;
-  }
-  // 小玫瑰
-  function rose(x, y, r) {
-    return '<g transform="translate(' + x + ' ' + y + ')"><circle r="' + r + '" fill="#F2AFC0"/><path d="M0 0m-' + f1(r * .5) + ' 0a' + f1(r * .5) + ' ' + f1(r * .5) + ' 0 1 1 ' + f1(r * .6) + ' ' + f1(r * .4) + 'M0 0m-' + f1(r * .2) + ' -' + f1(r * .55) + 'a' + f1(r * .7) + ' ' + f1(r * .7) + ' 0 0 1 ' + f1(r * .75) + ' ' + f1(r * .7) + '" fill="none" stroke="#C9667F" stroke-width="' + f1(r * .22) + '" stroke-linecap="round"/>' +
-      '<path d="M' + f1(r * .7) + ' ' + f1(r * .5) + 'q' + f1(r * 1.1) + ' ' + f1(r * .2) + ' ' + f1(r * 1.3) + ' ' + f1(r * 1.1) + 'q-' + f1(r * .9) + ' 0 -' + f1(r * 1.3) + ' -' + f1(r * 1.1) + 'z" fill="#A9C9A4"/></g>';
-  }
-  // C 形渦卷（洛可可的招牌曲線）
-  function scroll(d, w) { return '<path d="' + d + '" fill="none" stroke="url(#GLD)" stroke-width="' + (w || 2) + '" stroke-linecap="round"/>'; }
-
-  // 每只瓶子：body 是會裝液體的玻璃（剪裁範圍），top／bot 是液面和瓶底，bx 是氣泡能出現的左右範圍
-  var SHAPES = {
-    shell: {
-      body: SHELL.d, top: 100, bot: 189, bx: [44, 96],
-      neck: 'M62 62h16v30h-16z',
-      hl: 'M38 132c0-18 8-30 18-38',
-      front: function () {
-        var h = '';
-        SHELL.valleys.forEach(function (v, i) { if (i && i < SHELL.valleys.length - 1) h += '<path d="M70 186L' + v + '" stroke="url(#GLD)" stroke-width=".9" opacity=".75"/>'; });
-        h += '<path d="M48 190q22-9 44 0l-5 8q-17 4-34 0z" fill="url(#GLD)"/>' + scroll('M50 191c-8 0-10-8-4-9', 1.6) + scroll('M90 191c8 0 10-8 4-9', 1.6);
-        h += '<rect x="57" y="84" width="26" height="10" rx="4" fill="url(#GLD)"/>' + pearls(58, 89, 70, 92, 82, 89, 6, 1.2);
-        return h;
-      },
-      stopper: function () {
-        return '<path d="M58 66q12 6 24 0l-3-6H61z" fill="url(#GLD)"/><circle cx="70" cy="44" r="16" fill="url(#PRL)" stroke="rgba(120,96,110,.3)" stroke-width=".6"/>' +
-          '<ellipse cx="64" cy="38" rx="5" ry="3.4" fill="#fff" opacity=".85" transform="rotate(-30 64 38)"/><path d="M70 28q-3-8 0-12q3 4 0 12z" fill="url(#GLD)"/>' + scroll('M64 26q6-6 12 0', 1.4);
-      }
-    },
-    heart: {
-      body: 'M70 96C58 74 18 76 18 112c0 30 34 50 52 72 18-22 52-42 52-72 0-36-40-38-52-16z', top: 104, bot: 184, bx: [40, 100],
-      neck: 'M63 64h14v34h-14z',
-      hl: 'M30 106c2-12 10-18 20-18',
-      front: function () {
-        return pearls(28, 120, 70, 156, 112, 120, 12, 1.5) +
-          '<rect x="58" y="86" width="24" height="10" rx="4" fill="url(#GLD)"/>' +
-          '<path d="M70 95C60 82 42 86 49 99c4 7 14 3 21-4zM70 95c10-13 28-9 21 4-4 7-14 3-21-4z" fill="#F4B9C8" stroke="url(#GLD)" stroke-width="1.2"/>' +
-          '<path d="M67 97l-10 21 5-2 3 5 4-23zM73 97l10 21-5-2-3 5-4-23z" fill="#EBA2B6" stroke="url(#GLD)" stroke-width=".9"/><circle cx="70" cy="96" r="4" fill="#F7C6D3" stroke="url(#GLD)" stroke-width="1.2"/>' +
-          scroll('M60 178c4 8 16 8 20 0', 1.6) + '<circle cx="70" cy="186" r="2.4" fill="url(#GLD)"/>';
-      },
-      stopper: function (col) {
-        return '<path d="M60 66h20l-2-6H62z" fill="url(#GLD)"/><path d="M70 58C64 50 50 46 50 36c0-10 13-13 20-4 7-9 20-6 20 4 0 10-14 14-20 22z" fill="' + col + '" fill-opacity=".8" stroke="url(#GLD)" stroke-width="1.4"/>' +
-          '<path d="M56 36c0-4 4-6 7-5" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none" opacity=".85"/>';
-      }
-    },
-    atomizer: {
-      body: 'M58 100c22 0 40 18 40 40s-18 40-40 40-40-18-40-40 18-40 40-40z', top: 112, bot: 180, bx: [34, 82],
-      neck: 'M52 86h12v18H52z',
-      hl: 'M28 132c2-12 10-20 20-24',
-      back: function () {
-        return '<path d="M69 96c18 0 22-10 34-12" fill="none" stroke="url(#GLD)" stroke-width="2.4" stroke-linecap="round"/>' +
-          '<path d="M116 108v20" stroke="url(#GLD)" stroke-width="1.2"/><circle cx="116" cy="130" r="3.6" fill="url(#GLD)"/>' +
-          '<path d="M111 132l-2 22M114 133l-1 23M116 133v24M118 133l1 23M121 132l2 22" stroke="url(#GLD)" stroke-width="1.3" stroke-linecap="round"/>' +
-          '<path d="M108 154h16" stroke="url(#GLD)" stroke-width="2.2" stroke-linecap="round"/>';
-      },
-      front: function () {
-        return '<path d="M20 134q38 18 76 0" fill="none" stroke="url(#GLD)" stroke-width="2.4"/>' + pearls(24, 138, 58, 156, 92, 138, 9, 1.3) +
-          '<path d="M36 178q22 9 44 0l4 10q-26 7-52 0z" fill="url(#GLD)"/>' +
-          '<rect x="46" y="92" width="24" height="12" rx="4" fill="url(#GLD)"/>';
-      },
-      stopper: function () {
-        return '<path d="M49 92q9-24 18 0z" fill="url(#GLD)"/><rect x="38" y="80" width="12" height="4" rx="2" fill="url(#GLD)"/><circle cx="58" cy="70" r="2.6" fill="url(#GLD)"/>' +
-          '<ellipse cx="114" cy="92" rx="13" ry="17" transform="rotate(-18 114 92)" fill="url(#SLK)"/>' +
-          '<path d="M104 82l18 22M100 92l16 18M108 76l18 20M120 76l-14 30M126 84l-12 24M114 74l-14 26" stroke="url(#GLD)" stroke-width=".7" opacity=".9"/>' +
-          '<ellipse cx="114" cy="92" rx="13" ry="17" transform="rotate(-18 114 92)" fill="none" stroke="url(#GLD)" stroke-width="1"/>' +
-          '<ellipse cx="110" cy="85" rx="3.4" ry="5" transform="rotate(-18 110 85)" fill="#fff" opacity=".55"/>';
-      }
-    },
-    crystal: {
-      body: 'M40 92h60l16 20v48l-16 22H40l-16-22v-48z', top: 104, bot: 182, bx: [36, 104],
-      neck: 'M62 76h16v18h-16z',
-      hl: 'M30 116v40',
-      front: function () {
-        return '<path d="M40 92l12 14h36l12-14M24 112l28-6M116 112l-28-6M24 160l28 6M116 160l-28 6M40 182l12-16h36l12 16M52 106v60M88 106v60" fill="none" stroke="#fff" stroke-width=".8" opacity=".55"/>' +
-          scroll('M27 106c2-8 8-12 14-12', 2) + scroll('M113 106c-2-8-8-12-14-12', 2) + scroll('M27 166c2 8 8 12 14 12', 2) + scroll('M113 166c-2 8-8 12-14 12', 2) +
-          '<rect x="58" y="86" width="24" height="9" rx="3" fill="url(#GLD)"/>' + '<path d="M44 182h52l-4 8H48z" fill="url(#GLD)"/>';
-      },
-      stopper: function (col) {
-        return '<rect x="60" y="68" width="20" height="9" rx="3" fill="url(#GLD)"/><path d="M70 10l15 28-6 30H61l-6-30z" fill="' + col + '" fill-opacity=".5" stroke="url(#GLD)" stroke-width="1.2"/>' +
-          '<path d="M70 10l-6 28 6 30M70 10l6 28-6 30M55 38h30" fill="none" stroke="#fff" stroke-width=".9" opacity=".75"/>';
-      }
-    },
-    urn: {
-      body: 'M60 84h20c0 8 2 12 8 16 20 10 26 28 22 48-4 18-20 26-30 28H60c-10-2-26-10-30-28-4-20 2-38 22-48 6-4 8-8 8-16z', top: 110, bot: 176, bx: [40, 100],
-      neck: '',
-      hl: 'M36 140c-2-14 4-26 14-32',
-      front: function () {
-        return scroll('M53 102c-17-4-35 4-31 20 2 10 12 12 12 4 0-6-6-6-6-2', 3) + scroll('M87 102c17-4 35 4 31 20-2 10-12 12-12 4 0-6 6-6 6-2', 3) +
-          '<path d="M38 116q32 22 64 0" fill="none" stroke="url(#GLD)" stroke-width="1.4"/>' + pearls(42, 120, 70, 134, 98, 120, 8, 1.2) +
-          rose(40, 116, 4.2) + rose(100, 116, 4.2) + rose(70, 127, 4.6) +
-          '<rect x="55" y="79" width="30" height="7" rx="3" fill="url(#GLD)"/>' +
-          '<path d="M60 176h20l-2 6q10 4 12 10H50q2-6 12-10z" fill="url(#GLD)"/>';
-      },
-      stopper: function (col) {
-        return '<circle cx="70" cy="64" r="13" fill="' + col + '" fill-opacity=".55" stroke="url(#GLD)" stroke-width="1.3"/><ellipse cx="65" cy="59" rx="4" ry="2.6" fill="#fff" opacity=".8" transform="rotate(-30 65 59)"/>' +
-          '<path d="M62 79h16l-3-4h-10z" fill="url(#GLD)"/><path d="M64 52q6-24 12 0z" fill="url(#GLD)"/><circle cx="70" cy="30" r="2.4" fill="url(#GLD)"/>';
-      }
-    },
-    medal: {
-      body: 'M70 84c21 0 38 21 38 46s-17 46-38 46-38-21-38-46 17-46 38-46z', top: 96, bot: 176, bx: [44, 96],
-      neck: 'M63 64h14v24h-14z',
-      hl: 'M42 120c2-14 8-24 16-28',
-      front: function () {
-        var h = '<ellipse cx="70" cy="130" rx="41" ry="49" fill="none" stroke="url(#GLD)" stroke-width="4.5"/><ellipse cx="70" cy="130" rx="35.5" ry="43.5" fill="none" stroke="url(#GLD)" stroke-width=".8"/>';
-        for (var i = 0; i < 20; i++) { var a = i / 20 * Math.PI * 2; h += '<circle cx="' + f1(70 + 41 * Math.cos(a)) + '" cy="' + f1(130 + 49 * Math.sin(a)) + '" r="1.1" fill="#fff" opacity=".8"/>'; }
-        h += '<path d="M70 92c-10 0-18-6-18-12 4 2 6 0 8-4 2 3 4 3 5 0 1 3 3 3 5 0 2 3 4 3 5 0 1 3 3 3 5 0 2 4 4 6 8 4 0 6-8 12-18 12z" fill="url(#GLD)"/>' +
-          scroll('M29 130c-8-4-8-16 0-18', 2.4) + scroll('M111 130c8-4 8-16 0-18', 2.4) + scroll('M29 130c-8 4-8 16 0 18', 2.4) + scroll('M111 130c8 4 8 16 0 18', 2.4) +
-          '<path d="M56 176q14 12 28 0M62 180l-8 12M78 180l8 12" fill="none" stroke="url(#GLD)" stroke-width="2.4" stroke-linecap="round"/>' +
-          '<path d="M70 120c-4-6-13-3-10 4 2 4 10 9 10 9s8-5 10-9c3-7-6-10-10-4z" fill="none" stroke="url(#GLD)" stroke-width="1.4"/>';
-        return h;
-      },
-      stopper: function () {
-        return '<rect x="58" y="56" width="24" height="9" rx="3" fill="url(#GLD)"/><path d="M57 56l3-18 6 10 4-16 4 16 6-10 3 18z" fill="url(#GLD)"/>' +
-          '<circle cx="60" cy="37" r="2.2" fill="url(#PRL)"/><circle cx="70" cy="31" r="2.6" fill="url(#PRL)"/><circle cx="80" cy="37" r="2.2" fill="url(#PRL)"/><circle cx="70" cy="51" r="2.4" fill="#E58AA3"/>';
-      }
-    }
+  var HEART = 'M70 96C58 74 18 76 18 112C18 142 52 162 70 184C88 162 122 142 122 112C122 76 82 74 70 96Z';
+  var DEF = {
+    P001: { body: { t: 'ext', d: HEART, depth: 22, bt: 9, bs: 6, seg: 7 }, neck: [7, 64, 98], fill: 104, g: 'clear' },
+    P002: { body: { t: 'lathe', p: [[0, 186], [20, 185], [34, 176], [42, 160], [44, 142], [40, 124], [30, 110], [16, 101], [9, 97], [9, 90]] }, neck: [8, 78, 94], fill: 112, g: 'frost' },
+    P003: { body: { t: 'lathe', p: [[0, 186], [18, 184], [30, 176], [36, 162], [37, 150], [35, 138], [28, 128], [21, 124], [22, 118], [25, 108], [24, 96], [19, 86], [10, 80], [7, 78]] }, neck: [6, 68, 80], fill: 100, g: 'frost' },
+    P004: { body: { t: 'lathe', p: [[0, 190], [8, 186], [18, 176], [28, 160], [36, 140], [39, 124], [36, 110], [26, 100], [14, 95], [8, 94]] }, neck: [7, 82, 96], fill: 104, g: 'clear' },
+    P005: { body: { t: 'lathe', p: [[0, 188], [40, 188], [42, 185], [42, 151], [40, 148], [30, 148], [30, 117], [28, 114], [10, 114], [8, 111]] }, neck: [8, 98, 114], fill: 120, g: 'frost' },
+    P006: { body: { t: 'lathe', p: [[0, 184], [33, 184], [35, 181], [35, 112], [33, 108], [12, 104], [9, 100]] }, neck: [8, 88, 104], fill: 116, g: 'clear' },
+    P007: { body: { t: 'ext', d: 'M70 100C60 78 22 72 20 108C19 134 50 154 70 188C90 154 121 134 120 108C118 72 80 78 70 100Z', depth: 20, bt: 8, bs: 5, seg: 6 }, neck: [7, 66, 100], fill: 106, g: 'obsidian' },
+    P008: { body: { t: 'ext', d: 'M60 74H80V100H104L112 94V130L104 124H80V180L86 188H54L60 180V124H36L28 130V94L36 100H60Z', depth: 22, bt: 4, bs: 3, seg: 2, curve: 4 }, neck: [7, 60, 76], fill: 90, g: 'clear' },
+    P009: { body: { t: 'lathe', p: [[0, 186], [22, 185], [36, 176], [44, 160], [46, 142], [42, 124], [32, 110], [18, 102], [10, 98], [9, 92]] }, neck: [8, 80, 96], fill: 108, g: 'obsidian' },
+    P010: { body: { t: 'ext', d: 'M56 76H84L104 106L92 188H48L36 106Z', depth: 26, bt: 4, bs: 4, seg: 1, curve: 1 }, neck: [7, 62, 78], fill: 92, g: 'obsidian' },
+    P011: { body: { t: 'ext', d: 'M36 112Q36 104 44 104H96Q104 104 104 112V178Q104 186 96 186H44Q36 186 36 178Z', depth: 24, bt: 6, bs: 4, seg: 4 }, neck: [7, 90, 106], fill: 116, g: 'sakura' },
+    P012: { body: { t: 'ext', d: 'M70 100C64 84 46 70 30 74C14 78 18 102 34 114C22 120 20 142 36 150C50 156 64 142 70 128C76 142 90 156 104 150C120 142 118 120 106 114C122 102 126 78 110 74C94 70 76 84 70 100Z', depth: 14, bt: 6, bs: 3, seg: 5 }, neck: [6, 84, 102], fill: 84, g: 'pearl' },
+    P013: { body: { t: 'lathe', p: [[0, 150], [30, 150], [40, 146], [46, 134], [46, 118], [40, 102], [28, 92], [14, 88], [8, 87], [7, 82]] }, neck: [6, 70, 86], fill: 100, g: 'pearl' },
+    P014: { body: { t: 'lathe', p: [[0, 188], [22, 186], [36, 176], [44, 160], [44, 142], [38, 124], [28, 106], [18, 90], [10, 78], [7, 72]] }, neck: [6, 62, 76], fill: 100, g: 'clear' },
+    P015: { body: { t: 'ext', d: SHELL.d, depth: 26, bt: 6, bs: 4, seg: 5 }, neck: [8, 62, 92], fill: 100, g: 'pearl' },
+    P016: { body: { t: 'ext', d: 'M38 178C24 178 16 168 18 156C20 145 30 139 40 141C40 126 53 114 68 115C73 102 88 96 101 102C113 108 117 120 115 132C126 133 134 142 133 154C132 167 123 178 109 178Z', depth: 30, bt: 10, bs: 6, seg: 6 }, neck: [7, 82, 108, 86], fill: 116, g: 'frost' },
+    P017: { body: { t: 'sphere', c: [70, 136], r: 46 }, neck: [7, 78, 94], fill: 104, g: 'pearl' },
+    P018: { body: { t: 'lathe', p: [[0, 184], [18, 183], [28, 174], [32, 158], [32, 138], [28, 118], [18, 104], [9, 98], [8, 92]] }, neck: [7, 76, 96], fill: 108, g: 'clear' },
+    P019: { body: { t: 'ext', d: 'M88 82C56 78 30 102 30 136C30 168 56 194 88 190C66 180 54 160 54 136C54 112 66 92 88 82Z', depth: 24, bt: 8, bs: 4, seg: 6 }, neck: [6, 66, 88, 84], fill: 100, g: 'galaxy' },
+    P020: { body: { t: 'ext', d: STAR, depth: 22, bt: 8, bs: 5, seg: 3, curve: 1 }, neck: [6, 62, 84], fill: 96, g: 'clear' },
+    P021: { body: { t: 'sphere', c: [70, 126], r: 44 }, neck: [7, 72, 86], fill: 96, g: 'clear' },
+    P022: { body: { t: 'lathe', p: [[0, 176], [30, 176], [34, 172], [34, 160], [28, 146], [14, 136], [6, 130], [14, 124], [28, 114], [34, 100], [34, 88], [30, 84], [8, 84]] }, neck: [7, 64, 84], fill: 112, g: 'clear' },
+    P023: { body: { t: 'sphere', c: [70, 132], r: 40 }, neck: [7, 80, 96], fill: 104, g: 'galaxy' },
+    P024: { body: { t: 'ext', d: 'M70 76C82 76 90 86 88 96C98 94 108 102 108 114C108 126 98 134 88 132C90 142 82 152 70 152C58 152 50 142 52 132C42 134 32 126 32 114C32 102 42 94 52 96C50 86 58 76 70 76Z', depth: 20, bt: 7, bs: 4, seg: 5 }, neck: [6, 62, 80], fill: 92, g: 'clear' },
+    P025: { body: { t: 'lathe', p: [[0, 176], [46, 110], [46, 106], [24, 92], [8, 92]], seg: 8, flat: true }, neck: [8, 78, 94], fill: 104, g: 'clear' },
+    P026: { body: { t: 'ext', d: 'M38 98H102Q108 98 108 104V180Q108 186 102 186H38Q32 186 32 180V104Q32 98 38 98Z', depth: 56, bt: 3, bs: 3, seg: 2 }, neck: [9, 82, 100], fill: 108, g: 'clear' },
+    P027: { body: { t: 'lathe', p: [[0, 186], [20, 186], [30, 182], [38, 170], [42, 150], [42, 120], [38, 104], [24, 98], [10, 96], [9, 90]] }, neck: [8, 78, 98], fill: 110, g: 'clear' },
+    P028: { body: { t: 'sphere', c: [58, 140], r: 40, s: [1, 1.12, 0.72] }, neck: [6, 86, 104, 58], fill: 112, g: 'clear' },
+    P029: { body: { t: 'ext', d: 'M50 96H90L104 110V172L90 186H50L36 172V110Z', depth: 34, bt: 6, bs: 6, seg: 1, curve: 1 }, neck: [8, 80, 98], fill: 108, g: 'emerald' },
+    P030: { body: { t: 'disc', c: [70, 136], r: 46, depth: 18, bt: 8 }, neck: [7, 76, 92], fill: 104, g: 'clear' },
+    P031: { body: { t: 'lathe', p: [[0, 188], [22, 187], [32, 178], [36, 160], [34, 138], [26, 118], [18, 104], [12, 96], [9, 90]] }, neck: [8, 76, 94], fill: 110, g: 'frost' },
+    P032: { body: { t: 'lathe', p: [[0, 150], [16, 149], [30, 142], [38, 128], [40, 112], [38, 96], [30, 86], [14, 82], [8, 82]] }, neck: [7, 68, 84], fill: 96, g: 'sakura' },
+    P033: { body: { t: 'lathe', p: [[0, 188], [28, 188], [30, 184], [26, 160], [22, 130], [22, 112], [18, 106], [9, 104]] }, neck: [8, 92, 108], fill: 118, g: 'frost' },
+    P034: { body: { t: 'ext', d: 'M70 70C96 92 104 124 96 152C90 170 80 178 70 180C60 178 50 170 44 152C36 124 44 92 70 70Z', depth: 18, bt: 7, bs: 4, seg: 5 }, neck: [6, 56, 76], fill: 90, g: 'emerald' },
+    P035: { body: { t: 'lathe', p: [[0, 186], [30, 186], [38, 180], [42, 164], [42, 124], [38, 112], [26, 104], [22, 100], [22, 94]] }, neck: [22, 86, 98], fill: 148, g: 'clear' },
+    P036: { body: { t: 'lathe', p: [[0, 186], [40, 186], [42, 182], [42, 108], [40, 104], [14, 100], [9, 96]], seg: 6, flat: true }, neck: [8, 80, 98], fill: 112, g: 'clear' }
   };
 
-  // 液體分層（由下往上）：[{ c: 顏色, pct, note }]
+  var GLASS = [
+    { id: 'clear', n: '透明琉璃', c: ['#FFFFFF', '#E8F3FF'] }, { id: 'frost', n: '奶油磨砂', c: ['#FFF9F1', '#F1E4D6'] }, { id: 'pearl', n: '珍珠幻彩', c: ['#FFF4FA', '#C9E7FF'] },
+    { id: 'obsidian', n: '黑曜水晶', c: ['#5B4458', '#1E1420'] }, { id: 'rosemetal', n: '玫瑰金屬', c: ['#F6C6B8', '#B9776A'] }, { id: 'emerald', n: '翡翠玻璃', c: ['#BDEFD4', '#3E9E72'] },
+    { id: 'crackle', n: '冰裂水晶', c: ['#F5FCFF', '#BFDDF0'] }, { id: 'galaxy', n: '星河流沙', c: ['#7C88E8', '#251E66'] }, { id: 'sakura', n: '櫻花珠光', c: ['#FFE3EC', '#F5A9C2'] }
+  ];
+  var CAPS = [{ id: 'auto', n: '原廠瓶蓋' }, { id: 'crown', n: '皇冠' }, { id: 'rose', n: '玫瑰' }, { id: 'gem', n: '寶石' }, { id: 'bow', n: '蝴蝶結' }, { id: 'metal', n: '金屬' }];
+  var DECOS = [{ id: 'none', n: '不加' }, { id: 'ribbon', n: '絲帶' }, { id: 'lace', n: '蕾絲' }, { id: 'chain', n: '鎖鏈' }, { id: 'pendant', n: '吊墜' }, { id: 'flower', n: '乾燥花' }];
+  var LIQS = [{ id: 'grad', n: '漸層' }, { id: 'layer', n: '分層' }, { id: 'mix', n: '自動混色' }, { id: 'pearl', n: '珠光' }, { id: 'glitter', n: '細閃' }, { id: 'stars', n: '星砂' }];
+  var FXS = [{ id: 'none', n: '無' }, { id: 'petals', n: '花瓣飄落' }, { id: 'stars', n: '星光' }, { id: 'butterfly', n: '蝴蝶' }, { id: 'bubbles', n: '氣泡' }, { id: 'magic', n: '魔法粒子' }];
+  var FIN = [
+    { id: 'gold', n: '古金', c: ['#FFF3CC', '#E0B55A', '#94681F'] }, { id: 'rose', n: '玫瑰金', c: ['#FFE8E0', '#DDA08F', '#97584C'] },
+    { id: 'pearl', n: '珍珠銀', c: ['#FFFFFF', '#D3CFE0', '#7E7993'] }, { id: 'black', n: '黑鐵', c: ['#8A7E86', '#3A3236', '#151013'] }
+  ];
+  var FONTS = [{ id: 'serif', n: '古典襯線' }, { id: 'script', n: '花體手寫' }, { id: 'round', n: '圓體' }];
+  var PATS = [{ id: 'none', n: '素面' }, { id: 'lace', n: '蕾絲' }, { id: 'floral', n: '花草' }, { id: 'stars', n: '星星' }];
+  var BASE_TINT = '#D2C2E0';   // 原始人格那一層
+
+  function find(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return list[0]; }
+  function info(id) { var b = find(LIST, id), s = find(SERIES, b.s); return { id: b.id, n: b.n, k: b.k, s: s }; }
+
+  // 液體分層（由下往上）：[{ c, pct, note }]
   function layers(P, rc) {
     var nt = P.notes(rc), out = [];
     ['b', 'h', 't'].forEach(function (k) { nt[k].forEach(function (x) { if (x.pct > 0) out.push({ c: x.id ? P.packColor(x.id) : BASE_TINT, pct: x.pct, note: k }); }); });
     return out;
   }
 
+  // ---------- 2D 備用圖：照形狀資料畫剪影＋液體 ----------
+  var uid = 0;
+  function outline(b) {
+    if (b.t === 'ext') return b.d;
+    if (b.t === 'sphere' || b.t === 'disc') { var s = b.s || [1, 1], rx = b.r * s[0], ry = b.r * (s[1] || 1), cx = b.c[0], cy = b.c[1]; return 'M' + (cx - rx) + ' ' + cy + 'A' + rx + ' ' + ry + ' 0 1 1 ' + (cx + rx) + ' ' + cy + 'A' + rx + ' ' + ry + ' 0 1 1 ' + (cx - rx) + ' ' + cy + 'Z'; }
+    var p = b.p, d = 'M' + (70 - p[0][0]) + ' ' + p[0][1];
+    for (var i = 1; i < p.length; i++) d += 'L' + (70 - p[i][0]) + ' ' + p[i][1];
+    for (var j = p.length - 1; j >= 0; j--) d += 'L' + (70 + p[j][0]) + ' ' + p[j][1];
+    return d + 'Z';
+  }
+  function bounds(b) {
+    if (b.t === 'sphere' || b.t === 'disc') { var s = b.s || [1, 1]; return [b.c[1] - b.r * (s[1] || 1), b.c[1] + b.r * (s[1] || 1)]; }
+    if (b.t === 'lathe') { var ys = b.p.map(function (q) { return q[1]; }); return [Math.min.apply(0, ys), Math.max.apply(0, ys)]; }
+    var nums = b.d.match(/-?\d+\.?\d*/g).map(Number), yy = nums.filter(function (n, i) { return i % 2 === 1; });
+    return [Math.min.apply(0, yy), Math.max.apply(0, yy)];
+  }
   function svg(P, rc, size, over) {
-    rc = P.norm(rc); size = size || 'mid'; over = over || {};
-    var shape = SHAPES[over.bottle || rc.bottle] || SHAPES.shell, fin = find(FIN, over.finish || rc.finish), g = fin.c;
-    var id = 'psb' + (++uid), big = size === 'big', col = P.colorOf(rc);
-    var H = shape.bot - shape.top, y = shape.bot, lay = '', bub = '';
-    layers(P, rc).forEach(function (c) {
-      var h = H * c.pct / 100; y -= h;
-      lay += '<rect x="0" y="' + f1(y) + '" width="140" height="' + f1(h + 0.6) + '" fill="' + c.c + '"/>';
-    });
-    if (big) for (var i = 0; i < 7; i++) bub += '<circle class="ps-bub" cx="' + f1(shape.bx[0] + (i * 17) % (shape.bx[1] - shape.bx[0])) + '" cy="' + (shape.bot - 8) + '" r="' + (1.6 + (i % 3)) + '" style="animation-delay:' + (i * 0.55) + 's"/>';
-    var wave = big ? '<path class="ps-wave" d="M-40 ' + shape.top + ' q15 -5 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 v8 h-210z" fill="rgba(255,255,255,.32)"/>' : '';
-    var defs = '<defs>' +
-      '<clipPath id="' + id + 'c"><path d="' + shape.body + '"/></clipPath>' +
-      '<linearGradient id="' + id + 'g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + g[0] + '"/><stop offset=".35" stop-color="' + g[1] + '"/><stop offset=".55" stop-color="' + g[2] + '"/><stop offset=".75" stop-color="' + g[0] + '"/><stop offset="1" stop-color="' + g[1] + '"/></linearGradient>' +
-      '<radialGradient id="' + id + 'p" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#F6EDF1"/><stop offset="1" stop-color="#D9C7D3"/></radialGradient>' +
-      '<radialGradient id="' + id + 's" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FCE1E8"/><stop offset=".6" stop-color="#EFA9BC"/><stop offset="1" stop-color="#C77790"/></radialGradient>' +
-      '<radialGradient id="' + id + 'v" cx=".38" cy=".42" r=".7"><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#4A2C3C" stop-opacity=".22"/></radialGradient>' +
-      '<linearGradient id="' + id + 'w" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".3" stop-color="#fff" stop-opacity=".05"/><stop offset=".85" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity=".35"/></linearGradient>' +
-      '</defs>';
-    var edge = 'rgba(96,66,84,.38)';
-    var out = '<svg class="ps-bottle ' + size + '" viewBox="0 0 140 200" aria-hidden="true">' + defs +
-      (shape.back ? shape.back(col) : '') +
-      (shape.neck ? '<path d="' + shape.neck + '" fill="rgba(255,255,255,.55)" stroke="' + edge + '" stroke-width="1.1"/><path d="' + shape.neck + '" fill="url(#' + id + 'w)"/>' : '') +
-      '<g clip-path="url(#' + id + 'c)"><rect width="140" height="200" fill="rgba(255,255,255,.5)"/>' + lay + wave + bub + '<rect width="140" height="200" fill="url(#' + id + 'v)"/><rect width="140" height="200" fill="url(#' + id + 'w)"/></g>' +
-      '<path d="' + shape.body + '" fill="none" stroke="' + edge + '" stroke-width="1.3"/>' +
-      '<path d="' + shape.hl + '" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" opacity=".75"/>' +
-      shape.front(col) + shape.stopper(col) + '</svg>';
-    return out.replace(/url\(#GLD\)/g, 'url(#' + id + 'g)').replace(/url\(#PRL\)/g, 'url(#' + id + 'p)').replace(/url\(#SLK\)/g, 'url(#' + id + 's)');
+    rc = P.norm(rc); over = over || {};
+    var id = over.bottle || rc.bottle, def = DEF[id] || DEF.P001, b = def.body, fin = find(FIN, over.finish || rc.finish).c, gl = find(GLASS, over.glass || rc.glass).c;
+    var k = 'pb' + (++uid), d = outline(b), bb = bounds(b), top = Math.max(def.fill, bb[0]), bot = bb[1], level = P.fillOf(rc);
+    var surf = bot - (bot - top) * level, H = bot - surf, y = bot, lay = '', tot = 0, L = layers(P, rc);
+    L.forEach(function (x) { tot += x.pct; });
+    L.forEach(function (x) { var h = H * x.pct / (tot || 1); y -= h; lay += '<rect x="0" y="' + f1(y) + '" width="140" height="' + f1(h + 0.6) + '" fill="' + x.c + '"/>'; });
+    var nk = def.neck, nx = nk[3] || (b.t === 'sphere' ? b.c[0] : 70);
+    return '<svg class="ps-bottle ' + (size || 'mid') + '" viewBox="0 0 140 200" aria-hidden="true"><defs><clipPath id="' + k + 'c"><path d="' + d + '"/></clipPath>' +
+      '<linearGradient id="' + k + 'g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + fin[0] + '"/><stop offset=".45" stop-color="' + fin[1] + '"/><stop offset=".7" stop-color="' + fin[2] + '"/><stop offset="1" stop-color="' + fin[0] + '"/></linearGradient>' +
+      '<linearGradient id="' + k + 'w" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".3" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></linearGradient></defs>' +
+      '<rect x="' + (nx - nk[0]) + '" y="' + nk[1] + '" width="' + nk[0] * 2 + '" height="' + (nk[2] - nk[1]) + '" fill="' + gl[0] + '" fill-opacity=".7" stroke="rgba(96,66,84,.35)"/>' +
+      '<g clip-path="url(#' + k + 'c)"><rect width="140" height="200" fill="' + gl[0] + '" fill-opacity=".55"/>' + lay + '<rect width="140" height="200" fill="' + gl[1] + '" fill-opacity=".18"/><rect width="140" height="200" fill="url(#' + k + 'w)"/></g>' +
+      '<path d="' + d + '" fill="none" stroke="rgba(96,66,84,.4)" stroke-width="1.4"/>' +
+      '<rect x="' + (nx - nk[0] - 3) + '" y="' + (nk[1] - 9) + '" width="' + (nk[0] * 2 + 6) + '" height="10" rx="3" fill="url(#' + k + 'g)"/>' +
+      '<circle cx="' + nx + '" cy="' + (nk[1] - 16) + '" r="9" fill="url(#' + k + 'g)"/></svg>';
   }
 
-  window.PSBottles = { LIST: LIST, FIN: FIN, SHAPES: SHAPES, SHELL_VALLEYS: SHELL.valleys, BASE_TINT: BASE_TINT, layers: layers, svg: svg, find: find };
+  window.PSBottles = {
+    SERIES: SERIES, LIST: LIST, DEF: DEF, SHELL_VALLEYS: SHELL.valleys, GLASS: GLASS, CAPS: CAPS, DECOS: DECOS, LIQS: LIQS, FXS: FXS, FIN: FIN, FONTS: FONTS, PATS: PATS,
+    BASE_TINT: BASE_TINT, find: find, info: info, layers: layers, svg: svg
+  };
 })();
