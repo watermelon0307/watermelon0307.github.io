@@ -257,6 +257,7 @@
     claimTask: function (id) { return api('/tasks/claim', { body: { id: id }, headers: devHeader() }); },            // 領任務獎勵（贈送虹幣）：{ ok, reward, coins, paid, bonus, day, left, tasks }
     redeem: function (sku) { return api('/redeem', { body: { sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
     orders: function () { return api('/orders'); },
+    content: function (sku) { return api('/content?sku=' + encodeURIComponent(sku)); },          // 付費劇本的內容（買了才給）：{ sku, version, pack }；沒買 → 錯誤的 status 是 403
     addProvider: addProvider,
     ownApi: function () { try { return localStorage.getItem('warmth.ownapi') === '1'; } catch (e) { return false; } },
     // 最近一次問到的會員等級（free／lite／plus／premium／pro／infinity；沒問過是空字串）：引擎同步要用（主動訊息高頻率限會員）

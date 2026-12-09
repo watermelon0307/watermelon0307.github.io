@@ -410,7 +410,11 @@
       '<div id="gmore"></div><label class="op-lab" for="gnote">備註（會記在紀錄裡）</label><input class="op-in" id="gnote" maxlength="100">' +
       '<div class="op-row"><button type="button" class="op-btn pri" data-o="grant">送出</button></div></section>';
     var k = document.getElementById('gkind'); k.addEventListener('change', more); more();
+    GREF = '';
   }
+  // 操作編號：同一次操作重送（按兩下、網路斷掉再按）後端只會送一次；送成功或換了要送的東西才換新的
+  var GREF = '', GREF_FOR = '';
+  function opRef() { try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) { /* 舊瀏覽器 */ } return 'op-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12); }
   function more() {
     var k = document.getElementById('gkind').value, el = document.getElementById('gmore');
     var tierSel = '<label class="op-lab" for="gtier">會員等級</label><select class="op-sel" id="gtier">' + TIERS.map(function (t) { return '<option value="' + t[0] + '">' + t[1] + '</option>'; }).join('') + '</select>';
@@ -425,8 +429,11 @@
     else if (k === 'pass') b.pass = document.getElementById('gtier').value;
     else if (k === 'coins') b.coins = Number(document.getElementById('gcoins').value) || 0;
     else b.item = document.getElementById('gitem').value.trim();
+    var key = JSON.stringify(b);
+    if (!GREF || GREF_FOR !== key) { GREF = opRef(); GREF_FOR = key; }
+    b.ref = GREF;
     btn.disabled = true;
-    api('/admin/grant', b).then(function () { toast('送出了，對方重新打開餘溫就會看到'); btn.disabled = false; pull('stats', '/admin/stats'); }, function (e) { oops(e); btn.disabled = false; });
+    api('/admin/grant', b).then(function (r) { GREF = ''; toast(r && r.dup ? '這次操作之前已經送到了，沒有重複送' : '送出了，對方重新打開餘溫就會看到'); btn.disabled = false; pull('stats', '/admin/stats'); }, function (e) { oops(e); btn.disabled = false; });
   }
 
   // ---------- 試算工具 ----------

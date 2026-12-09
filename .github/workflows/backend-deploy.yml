@@ -21,6 +21,11 @@ on:
         type: choice
         options: [dry-run, apply, skip]
         default: dry-run
+      paid_content:
+        description: 付費劇本的內容：seed 把 C008 白兔游乐园「買了才看得到」的部分從 git 歷史寫進資料庫（要先套用 20270102 遷移；紀錄裡不會印出內容）；skip 不動
+        type: choice
+        options: [skip, seed]
+        default: skip
 
 permissions:
   contents: read
@@ -39,6 +44,7 @@ jobs:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'lsgxrixqabdtlabjqyuz' }}
       FNS: ${{ inputs.functions }}
       MIG: ${{ inputs.migrations }}
+      PAID: ${{ inputs.paid_content || 'skip' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -46,6 +52,10 @@ jobs:
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
             echo "::error::還沒設定 GitHub secret SUPABASE_ACCESS_TOKEN。步驟見 docs/deploy/README.md 第 1 步。"
+            exit 1
+          fi
+          if [ "$PAID" = "seed" ] && [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            echo "::error::寫入付費劇本的內容需要 GitHub secret SUPABASE_DB_PASSWORD（docs/deploy/README.md 第 2 步）。"
             exit 1
           fi
           if [ "$MIG" != "skip" ] && [ -z "$SUPABASE_DB_PASSWORD" ]; then
@@ -116,6 +126,52 @@ jobs:
           { echo "### $title"; echo '```'; sed -E 's#(postgres(ql)?://[^:/ ]+:)[^@ ]+@#\1***@#g' "$out" | fold -w 80; echo '```';
             if [ $ok = 1 ] && [ "$MIG" = "apply" ]; then echo "✓ 遷移已套用"; elif [ $ok = 1 ]; then echo "確認沒問題後，再跑一次並選 apply。"; else echo "❌ 遷移沒有成功（上面是錯誤訊息）"; fi; } >> "$GITHUB_STEP_SUMMARY"
           [ $ok = 1 ]
+
+      # 付費劇本的內容不能放在倉庫現在的檔案裡（公開網站會放出整個倉庫）：從加入當時的 commit 讀出來，直接寫進資料庫。
+      # 這一步不會把內容印到紀錄裡（GitHub Actions 的紀錄是公開的）：只印字數、版本，出錯也只印錯誤的第一行。
+      - name: 付費劇本內容（${{ inputs.paid_content || 'skip' }}）
+        if: inputs.paid_content == 'seed'
+        shell: bash
+        env:
+          C008_COMMIT: aa61f93ff73c098659a6fe075315348236115710   # C008 白兔游乐园加入的 commit
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$C008_COMMIT"
+          git show "$C008_COMMIT:os/script-card.js" > "$RUNNER_TEMP/card.js"
+          node .github/scripts/paid-content.mjs "$RUNNER_TEMP/card.js" whiterabbit > "$RUNNER_TEMP/pack.json"
+          rm -f "$RUNNER_TEMP/card.js"
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$PROJECT_REF/config/database/pooler" > "$RUNNER_TEMP/pool.json"
+          url=$(python3 - "$RUNNER_TEMP/pool.json" <<'PY'
+          import json, os, sys, urllib.parse
+          try:
+              d = json.load(open(sys.argv[1]))
+          except Exception:
+              sys.exit(0)
+          d = d if isinstance(d, list) else [d]
+          d = [x for x in d if x.get("db_host")]
+          if not d:
+              sys.exit(0)
+          x = next((x for x in d if x.get("pool_mode") == "session"), d[0])
+          pw = urllib.parse.quote(os.environ["SUPABASE_DB_PASSWORD"], safe="")
+          print("::add-mask::" + pw, file=sys.stderr)
+          print("postgresql://%s:%s@%s:5432/%s" % (x["db_user"], pw, x["db_host"], x.get("db_name") or "postgres"))
+          PY
+          )
+          if [ -z "$url" ]; then echo "::error::讀不到資料庫連線池的設定"; exit 1; fi
+          if ! res=$(psql "$url" -X -q -t -A -v ON_ERROR_STOP=1 -v pack="$(cat "$RUNNER_TEMP/pack.json")" 2>"$RUNNER_TEMP/psql.err" <<'SQL'
+          select public.warmth_paid_content_put('script-whiterabbit', :'pack'::jsonb);
+          select 'secret ' || length(pack->>'secret') || ' 字、rules ' || length(pack->>'rules') || ' 字、結局 ' || jsonb_array_length(pack->'endings') || ' 個、版本 ' || version
+            from public.warmth_paid_content where sku = 'script-whiterabbit';
+          SQL
+          ); then
+            rm -f "$RUNNER_TEMP/pack.json"
+            echo "::error::寫入失敗：$(grep -Eo '(ERROR|FATAL):.*' "$RUNNER_TEMP/psql.err" | head -1 | cut -c1-200)（有沒有先套用 20270102_warmth_paid_content.sql？）"
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/pack.json"
+          echo "$res"
+          { echo "### 付費劇本內容"; echo '```'; echo "$res"; echo '```'; echo "✓ C008 白兔游乐园的內容已寫進資料庫（買了才能下載）"; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: 部署函式
         if: inputs.functions != 'none'

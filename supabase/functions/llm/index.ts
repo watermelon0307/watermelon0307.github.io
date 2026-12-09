@@ -374,6 +374,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const LLM_BASE_DEF = "https://api.sublyx.org/v1", MODEL_BASIC_DEF = "gemini-3.8-flash";
   const llmBase = () => { const b = get("WARMTH_LLM_BASE").replace(/\/+$/, "").replace(/\/chat\/completions$/, ""); try { const u = new URL(b); if (/^https?:$/.test(u.protocol)) return b; } catch { /* 用預設 */ } return LLM_BASE_DEF; };
   const llmReady = () => !!get("WARMTH_LLM_KEY");
+  // 同一個請求編號最多免費重送幾次、在第一次重送後幾分鐘內（App 一輪最多：接著寫完 2 次＋風格重寫 1 次＋手動「繼續生成」1 次）
+  const reuseMax = () => { const n = Math.floor(Number(get("WARMTH_REUSE_MAX"))); return n >= 0 && get("WARMTH_REUSE_MAX") !== "" ? Math.min(n, 20) : 4; };
+  const reuseMin = () => { const n = Math.floor(Number(get("WARMTH_REUSE_MIN"))); return n > 0 ? Math.min(n, 1440) : 120; };
   // ---------- 官方模型：設定、備援模型、錯誤分類、健康狀態（2026-12-09，P0：有額度卻回 404） ----------
   // 12/9 的事故：Secrets 沒設 WARMTH_LLM_BASE／WARMTH_MODEL_BASIC，一直用程式裡的預設（sublyx＋gemini-3.8-flash）；
   // 上游不再提供這個模型後每一句都回 404「Resource not found」，畫面只寫「官方模型暫時連不上」。現在：
@@ -829,7 +832,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     let cost = talk ? base : 1;                                         // 背景工作一次算 1 次
     if (lm) cost = lenPoints(lm) + (image ? 1 : 0);                     // 選了聊天長度：先預扣這個長度上限的次數，寫完照實際字數結算
     let limit = P.plan.limits[cat];
-    const charge = w.id ? who.uid.slice(0, 8) + ":" + String(w.id).slice(0, 40) : crypto.randomUUID();
+    let charge = w.id ? who.uid.slice(0, 8) + ":" + String(w.id).slice(0, 40) : crypto.randomUUID();
     // 每日額度用完：可以扣額外對話包（通話不行）；基礎聊天另有每月上限（日卡那組額度不算進每月）
     const packOK = k !== "call";
     const monthArgs = (c: string) => P.bucket.startsWith("d:") && c === "chat" ? { p_month_prefix: P.bucket.slice(0, 10), p_month_limit: P.plan.limits.chat * MONTH_DAYS } : { p_month_prefix: "", p_month_limit: 0 };
@@ -843,53 +846,67 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     // 虹幣不夠時退回用每日額度／額外對話包；沒填＝原本的規則（先用額度，用完才問要不要用虹幣）
     const coinsFirst = get("WARMTH_CHAT_BILLING") === "coins" && !!lm && cat === "chat";
     let r: any = null;
-    if (coinsFirst && lm) {
-      const C0 = await capsOf(who.uid);
-      holdRef = "chat:" + charge;
-      const sp0 = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: lm.rc, p_kind: "chat", p_ref: holdRef, p_note: lm.name, p_cap: C0.caps.day_rc || null, p_since: dayStartIso() }).catch((e: any) => { console.error("[llm] coins-first", e && e.message); return null; });
-      if (sp0 && sp0.ok) {
-        const u0 = await usageOf(who.uid, P.bucket).catch(() => ({} as Record<string, number>));
-        hold = sp0.dup ? 0 : lm.rc; left = Number(sp0.coins);
-        r = { ok: true, used: Number((u0 as any).chat || 0), month: 0, pack: 0, dup: !!sp0.dup, coinFirst: true };
-      } else if (sp0 && sp0.cap) {
-        return oaiErr(req, 402, "cap", `今天用虹幣的花費到你設定的上限了（${Number(C0.caps.day_rc).toLocaleString("en-US")} 虹幣），明天再聊，或到「餘溫商城 → 充值 → 消費上限」調整。`, { warmth: { cat, pay: { rc: lm.rc, len: lm.id, name: lm.name, coins: Number(sp0.coins || 0), cap: C0.caps.day_rc } } });
-      }
-      else if (sp0 && !sp0.ok) {
-        // 新制：額度就是每日虹幣（簽到領、當天有效）＋儲值，不再有另外的免費次數；虹幣不夠就直接告訴他
-        const pay0 = { rc: lm.rc, len: lm.id, name: lm.name, coins: Number(sp0.coins || 0), short: true };
-        return oaiErr(req, 402, "coins", `虹幣不夠：${lm.name}這句要 ${lm.rc} 虹幣，你有 ${Number(sp0.coins || 0).toLocaleString("en-US")}。每天到「任務」簽到領今天的虹幣，或到「餘溫商城 → 充值」補一點，也可以換短一點的聊天長度。`, { warmth: { cat, tier: P.plan.id, pay: pay0 } });
-      }
-      holdRef = hold || (sp0 && sp0.ok) ? holdRef : "";
-    }
-    if (!r) r = await consume(cat, limit, packOK && cat === "chat");
-    if (!r.ok && cat === "adv") {                                       // 進階用完：改用一般模型、扣基礎聊天（再用完才扣額外對話包）
-      adv = false; cat = "chat"; limit = P.plan.limits.chat;
-      r = await consume(cat, limit, packOK);
-    }
-    if (!r.ok) {
-      const when = P.via === "pass" ? "日卡額度用完了（日卡到期後回到原本的等級）" : "明天 0 點（台北時間）重置";
-      const info: Record<string, unknown> = { cat, used: r.used, limit, tier: P.plan.id, reset: P.reset };
-      const pay = String(w.pay || "");
-      if (lm && cat === "chat" && (pay === "once" || pay === "auto")) {
-        // 額度用完：使用者同意用虹幣——先扣這個模式的上限（今天的花費上限在資料庫裡一起檢查）
-        const C = await capsOf(who.uid);
+    // 同一個請求編號重送（App 接著寫完、風格重寫、手動「繼續生成」、網路斷掉重送）不重扣，但有上限：
+    // 同一個編號最多免費 REUSE_MAX 次、第一次重送後 REUSE_MIN 分鐘內；超過就換一個編號，當成新的一句照常計費。
+    // （2026-12-09 審計 H1：以前同一個編號可以無限次重送，每次都拿到免費的回覆）
+    const cat0 = cat, adv0 = adv, limit0 = limit;
+    for (let pass = 0; pass < 2; pass++) {
+      hold = 0; holdRef = ""; left = null; r = null; cat = cat0; adv = adv0; limit = limit0;
+      let dup = false;
+      if (coinsFirst && lm) {
+        const C0 = await capsOf(who.uid);
         holdRef = "chat:" + charge;
-        const sp = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: lm.rc, p_kind: "chat", p_ref: holdRef, p_note: lm.name, p_cap: C.caps.day_rc || null, p_since: dayStartIso() });
-        if (!sp || !sp.ok) {
-          info.pay = { rc: lm.rc, len: lm.id, name: lm.name, coins: Number(sp && sp.coins || 0), short: !(sp && sp.cap), cap: sp && sp.cap ? C.caps.day_rc : undefined };
-          if (sp && sp.cap) return oaiErr(req, 402, "cap", `今天用虹幣的花費到你設定的上限了（${Number(C.caps.day_rc).toLocaleString("en-US")} 虹幣），明天再聊，或到「餘溫商城 → 充值 → 消費上限」調整。`, { warmth: info });
-          return oaiErr(req, 402, "coins", `虹幣不夠：${lm.name}這句要 ${lm.rc} 虹幣，你有 ${Number(sp && sp.coins || 0).toLocaleString("en-US")}。到「餘溫商城 → 充值」補一點，或換短一點的聊天長度。`, { warmth: info });
+        const sp0 = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: lm.rc, p_kind: "chat", p_ref: holdRef, p_note: lm.name, p_cap: C0.caps.day_rc || null, p_since: dayStartIso() }).catch((e: any) => { console.error("[llm] coins-first", e && e.message); return null; });
+        if (sp0 && sp0.ok) {
+          const u0 = await usageOf(who.uid, P.bucket).catch(() => ({} as Record<string, number>));
+          hold = sp0.dup ? 0 : lm.rc; left = Number(sp0.coins); dup = !!sp0.dup;
+          r = { ok: true, used: Number((u0 as any).chat || 0), month: 0, pack: 0, dup: !!sp0.dup, coinFirst: true };
+        } else if (sp0 && sp0.cap) {
+          return oaiErr(req, 402, "cap", `今天用虹幣的花費到你設定的上限了（${Number(C0.caps.day_rc).toLocaleString("en-US")} 虹幣），明天再聊，或到「餘溫商城 → 充值 → 消費上限」調整。`, { warmth: { cat, pay: { rc: lm.rc, len: lm.id, name: lm.name, coins: Number(sp0.coins || 0), cap: C0.caps.day_rc } } });
         }
-        hold = sp.dup ? 0 : lm.rc; left = Number(sp.coins);              // dup：同一個請求重送，不重扣
-      } else {
-        if (lm && cat === "chat") info.pay = { rc: lm.rc, len: lm.id, name: lm.name, coins: await walletOf(who.uid).catch(() => 0) };
-        const monthFull = cat === "chat" && P.bucket.startsWith("d:") && Number(r.month || 0) >= P.plan.limits.chat * MONTH_DAYS;
-        const msg = cat === "chat"
-          ? (monthFull ? `這個月的 ${(P.plan.limits.chat * MONTH_DAYS).toLocaleString("en-US")} 次對話額度用完了。` : `今天的 ${limit} 次對話額度用完了，${when}。`) + (packOK ? "可以到「餘溫商城 → 額外對話包」用充值虹幣補充，" : "") + (lm ? `也可以用虹幣繼續聊（${lm.name}每句最多 ${lm.rc} 虹幣），或到「餘溫商城」開通會員。` : "或到主畫面「餘溫商城」開通會員。")
-          : `今天的「${CATS[cat]}」額度（${limit} 次）用完了，${when}。`;
-        if (cat === "chat") info.pack = Number(r.pack || 0);
-        return oaiErr(req, 402, "quota", msg, { warmth: info });
+        else if (sp0 && !sp0.ok) {
+          // 新制：額度就是每日虹幣（簽到領、當天有效）＋儲值，不再有另外的免費次數；虹幣不夠就直接告訴他
+          const pay0 = { rc: lm.rc, len: lm.id, name: lm.name, coins: Number(sp0.coins || 0), short: true };
+          return oaiErr(req, 402, "coins", `虹幣不夠：${lm.name}這句要 ${lm.rc} 虹幣，你有 ${Number(sp0.coins || 0).toLocaleString("en-US")}。每天到「任務」簽到領今天的虹幣，或到「餘溫商城 → 充值」補一點，也可以換短一點的聊天長度。`, { warmth: { cat, tier: P.plan.id, pay: pay0 } });
+        }
+        holdRef = hold || (sp0 && sp0.ok) ? holdRef : "";
       }
+      if (!r) r = await consume(cat, limit, packOK && cat === "chat");
+      if (!r.ok && cat === "adv") {                                       // 進階用完：改用一般模型、扣基礎聊天（再用完才扣額外對話包）
+        adv = false; cat = "chat"; limit = P.plan.limits.chat;
+        r = await consume(cat, limit, packOK);
+      }
+      if (!r.ok) {
+        const when = P.via === "pass" ? "日卡額度用完了（日卡到期後回到原本的等級）" : "明天 0 點（台北時間）重置";
+        const info: Record<string, unknown> = { cat, used: r.used, limit, tier: P.plan.id, reset: P.reset };
+        const pay = String(w.pay || "");
+        if (lm && cat === "chat" && (pay === "once" || pay === "auto")) {
+          // 額度用完：使用者同意用虹幣——先扣這個模式的上限（今天的花費上限在資料庫裡一起檢查）
+          const C = await capsOf(who.uid);
+          holdRef = "chat:" + charge;
+          const sp = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: lm.rc, p_kind: "chat", p_ref: holdRef, p_note: lm.name, p_cap: C.caps.day_rc || null, p_since: dayStartIso() });
+          if (!sp || !sp.ok) {
+            info.pay = { rc: lm.rc, len: lm.id, name: lm.name, coins: Number(sp && sp.coins || 0), short: !(sp && sp.cap), cap: sp && sp.cap ? C.caps.day_rc : undefined };
+            if (sp && sp.cap) return oaiErr(req, 402, "cap", `今天用虹幣的花費到你設定的上限了（${Number(C.caps.day_rc).toLocaleString("en-US")} 虹幣），明天再聊，或到「餘溫商城 → 充值 → 消費上限」調整。`, { warmth: info });
+            return oaiErr(req, 402, "coins", `虹幣不夠：${lm.name}這句要 ${lm.rc} 虹幣，你有 ${Number(sp && sp.coins || 0).toLocaleString("en-US")}。到「餘溫商城 → 充值」補一點，或換短一點的聊天長度。`, { warmth: info });
+          }
+          hold = sp.dup ? 0 : lm.rc; left = Number(sp.coins); dup = !!sp.dup;   // dup：同一個請求重送，不重扣（次數上限見下面）
+        } else {
+          if (lm && cat === "chat") info.pay = { rc: lm.rc, len: lm.id, name: lm.name, coins: await walletOf(who.uid).catch(() => 0) };
+          const monthFull = cat === "chat" && P.bucket.startsWith("d:") && Number(r.month || 0) >= P.plan.limits.chat * MONTH_DAYS;
+          const msg = cat === "chat"
+            ? (monthFull ? `這個月的 ${(P.plan.limits.chat * MONTH_DAYS).toLocaleString("en-US")} 次對話額度用完了。` : `今天的 ${limit} 次對話額度用完了，${when}。`) + (packOK ? "可以到「餘溫商城 → 額外對話包」用充值虹幣補充，" : "") + (lm ? `也可以用虹幣繼續聊（${lm.name}每句最多 ${lm.rc} 虹幣），或到「餘溫商城」開通會員。` : "或到主畫面「餘溫商城」開通會員。")
+            : `今天的「${CATS[cat]}」額度（${limit} 次）用完了，${when}。`;
+          if (cat === "chat") info.pack = Number(r.pack || 0);
+          return oaiErr(req, 402, "quota", msg, { warmth: info });
+        }
+      }
+      if (r && r.ok && r.dup) dup = true;
+      if (!dup || pass > 0) break;
+      const ru = await rpc("warmth_charge_reuse", { p_charge: charge, p_max: reuseMax(), p_window_s: reuseMin() * 60 })
+        .catch((e: any) => { console.error("[llm] 重送次數沒查到（當成超過，照常計費）：", e && e.message); return null; });
+      if (ru && ru.ok) break;                                           // 還在免費重送的範圍內
+      charge = charge.slice(0, 56) + "#" + String(ru && ru.n ? ru.n : crypto.randomUUID().slice(0, 8));
     }
     const refundAll = async () => {
       if (hold) await rpc("warmth_coins_refund", { p_user: who.uid, p_ref: holdRef, p_amount: hold, p_note: "沒有回覆，退回" }).catch(() => null);
@@ -1785,6 +1802,51 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       throw e;
     }
   }
+  // ---------- 付費劇本的內容（20270102_warmth_paid_content.sql）：買了才給；公開網站上只有封面與簡介 ----------
+  // pack：secret（只給說書人看的幕後設定）、rules、opening、first、endings（含條件）。上限跟 os/script-card.js 的 LIMITS 一樣（secret 另外放寬）
+  function scriptPackOf(x: any): { pack?: Record<string, unknown>; error?: string } {
+    if (!x || typeof x !== "object" || Array.isArray(x)) return { error: "pack 要是物件" };
+    const len = (v: string) => Array.from(v).length;
+    const out: Record<string, unknown> = {};
+    for (const [k, max] of [["secret", 8000], ["rules", 1500], ["opening", 1200]] as const) {
+      if (x[k] == null || x[k] === "") continue;
+      if (typeof x[k] !== "string") return { error: k + " 要是文字" };
+      if (len(x[k]) > max) return { error: k + " 太長（最多 " + max + " 字）" };
+      out[k] = x[k];
+    }
+    if (x.first != null) {
+      if (!Array.isArray(x.first) || x.first.length > 3 || x.first.some((t: unknown) => typeof t !== "string" || len(t) > 30)) return { error: "first 最多 3 個、每個 30 字內" };
+      out.first = x.first.filter((t: string) => t.trim());
+    }
+    if (x.endings != null) {
+      if (!Array.isArray(x.endings) || x.endings.length > 8 || x.endings.some((e: any) => !e || typeof e.name !== "string" || !e.name.trim() || len(e.name) > 20 || (e.cond != null && (typeof e.cond !== "string" || len(e.cond) > 200)))) return { error: "endings 最多 8 個；每個要有 name（20 字內），cond 200 字內" };
+      out.endings = x.endings.map((e: any) => ({ name: e.name, cond: e.cond || "" }));
+    }
+    return Object.keys(out).length ? { pack: out } : { error: "pack 至少要有 secret、rules、opening、first、endings 其中一項" };
+  }
+  const isScript = (sku: string) => !!(ITEM[sku] && ITEM[sku].cat === "script");
+  async function contentDb(req: Request, run: () => Promise<unknown>) {
+    try { return json(req, 200, await run()); } catch (e) {
+      const m = String((e as Error).message || ""), hit = /CONTENT_([A-Z]+):\s*([^"\\]+)/.exec(m);
+      if (hit) return json(req, 400, { error: hit[2].trim(), code: "CONTENT_" + hit[1] });
+      if ((e as any).http === 404 || /PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "付費內容還沒開通：要先套用 20270102_warmth_paid_content.sql（後端部署 → apply）", code: "CONTENT_NOT_READY" });
+      throw e;
+    }
+  }
+  // GET /content?sku=：登入＋買過（warmth_entitlements；套組買的也會逐項記在這裡）才回 pack
+  async function paidContent(req: Request, who: { uid: string }) {
+    const sku = String(new URL(req.url).searchParams.get("sku") || "").slice(0, 60);
+    if (!isScript(sku)) return json(req, 404, { error: "沒有這個付費劇本", code: "CONTENT_NONE" });
+    const own = await db("warmth_entitlements?user_id=eq." + who.uid + "&sku=eq." + encodeURIComponent(sku) + "&select=sku&limit=1");
+    if (!Array.isArray(own) || !own.length) return json(req, 403, { error: "「" + ITEM[sku].name + "」是付費劇本，要先在商城買斷才能玩", code: "CONTENT_NOT_OWNED" });
+    let row: any = null;
+    try { const rows = await db("warmth_paid_content?sku=eq." + encodeURIComponent(sku) + "&select=pack,version"); row = Array.isArray(rows) ? rows[0] : null; } catch (e: any) {
+      if (e && (e.http === 404 || /PGRST205|42P01/.test(String(e.message)))) { console.error("[llm] 付費內容的資料表還沒建立（20270102_warmth_paid_content.sql）"); return json(req, 503, { error: "付費劇本的內容還沒開通，請稍後再試", code: "CONTENT_NOT_READY" }); }
+      throw e;
+    }
+    if (!row || !row.pack) { console.error("[llm] 付費劇本的內容還沒上架：" + sku); return json(req, 503, { error: "這本劇本的內容還沒上架，請稍後再試", code: "CONTENT_MISSING" }); }
+    return json(req, 200, { sku, version: row.version || 1, pack: row.pack });
+  }
   // 營運的名字（寫進存取紀錄）：瀏覽器的標頭只能放英文字，所以前端先 encodeURIComponent
   function opsName(req: Request) { let n = ""; try { n = decodeURIComponent(req.headers.get("x-admin-name") || ""); } catch { n = ""; } return n.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 30); }
   const intOf = (x: unknown) => { const n = Math.floor(Number(x)); return Number.isFinite(n) ? n : 0; };
@@ -1997,6 +2059,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (path === "/admin/forum/image") return await forumDb(req, () => rpc("warmth_admin_forum_image", { p_id: intOf(u.searchParams.get("id")) }));
       if (path === "/admin/market") { const st = u.searchParams.get("status") || ""; return await marketDb(req, () => rpc("warmth_admin_market_list", { p_status: ["pending", "reported", "approved", "rejected", "hidden"].includes(st) ? st : "", p_limit: Math.max(1, Math.min(intOf(u.searchParams.get("limit")) || 60, 200)) }).then((list) => ({ list }))); }
       if (path === "/admin/market/counts") return await marketDb(req, () => rpc("warmth_admin_market_counts", {}));
+      if (path === "/admin/content") {
+        const sku = u.searchParams.get("sku") || "";
+        if (sku) return await contentDb(req, () => db("warmth_paid_content?sku=eq." + encodeURIComponent(sku.slice(0, 60)) + "&select=sku,pack,version,updated_at").then((r) => (Array.isArray(r) && r[0]) || { sku, missing: true }));
+        return await contentDb(req, () => db("warmth_paid_content?select=sku,version,updated_at&order=sku").then((list) => ({ list, missing: ITEMS.filter((i) => i.cat === "script" && !(list || []).some((x: any) => x.sku === i.sku)).map((i) => i.sku) })));
+      }
       if (path === "/admin/market/item") return await marketDb(req, () => rpc("warmth_admin_market_get", { p_id: intOf(u.searchParams.get("id")) }).then((r) => r || Promise.reject(new Error("MARKET_NONE: 找不到這件作品"))));
       return json(req, 404, { error: "沒有這個管理功能" });
     }
@@ -2034,14 +2101,40 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       return await opsDb(req, () => rpc("warmth_admin_gift_create", { p_by: opsName(req), p_target: target, p_code: String(b.code || "").slice(0, 20), p_filter: filter, p_coins: Math.max(0, intOf(b.coins)),
         p_tier: tier || null, p_days: tier ? intOf(b.days) : null, p_pass: pass || null, p_message: String(b.message || "").trim().slice(0, 120), p_valid_days: intOf(b.valid_days) || 7 }));
     }
+    if (path === "/admin/content") {
+      const sku = String(b.sku || "");
+      if (!isScript(sku)) return json(req, 400, { error: "sku 要是商城裡的劇本（cat=script）", code: "CONTENT_BAD" });
+      const p = scriptPackOf(b.pack); if (!p.pack) return json(req, 400, { error: p.error, code: "CONTENT_BAD" });
+      return await contentDb(req, () => rpc("warmth_paid_content_put", { p_sku: sku, p_pack: p.pack }));
+    }
     if (path === "/admin/chat/audit") return await opsDb(req, () => rpc("warmth_admin_chat_audit", { p_on: !!b.on }));
     if (path === "/admin/gifts/revoke") return await opsDb(req, () => rpc("warmth_admin_gift_revoke", { p_id: intOf(b.id) }));
     if (path === "/admin/grant") {
+      // 操作編號（20270103_warmth_admin_grants.sql）：營運後台每打開一次表單產生一個；同一個編號只送一次（按兩下、斷線重送都不會送兩次）
+      const ref = String(b.ref || "");
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(ref)) return json(req, 400, { error: "缺少操作編號：請重新整理營運後台再送一次", code: "GRANT_REF" });
       const uid = await resolveUser(b); if (!uid) return json(req, 404, { error: "找不到這個帳號" });
-      if (b.coins) { const n = Math.floor(Number(b.coins)); if (!(n > 0)) return json(req, 400, { error: "虹幣數量不對" }); await rpc("warmth_coins_add", { p_user: uid, p_amount: 0, p_bonus: n, p_kind: "grant", p_ref: null, p_note: b.note ? String(b.note).slice(0, 100) : "營運方贈送" }); return json(req, 200, { ok: true, user: uid, coins: await walletOf(uid) }); }
-      if (b.pass) await grant(uid, "pass", String(b.pass));
-      else if (b.item) await grant(uid, "item", String(b.item));
-      else await grant(uid, "member", String(b.tier || "") + ":" + String(b.term || "month"), Number(b.days) || undefined);
+      const n = b.coins ? Math.floor(Number(b.coins)) : 0;
+      if (b.coins && !(n > 0)) return json(req, 400, { error: "虹幣數量不對" });
+      const what = n ? "coins:" + n : b.pass ? "pass:" + String(b.pass) : b.item ? "item:" + String(b.item) : "member:" + String(b.tier || "") + ":" + String(b.term || "month") + (b.days ? ":" + intOf(b.days) : "");
+      let mark: any;
+      try {
+        mark = await db("warmth_admin_grants", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ ref, user_id: uid, what: what.slice(0, 120), note: b.note ? String(b.note).slice(0, 200) : null, by_name: opsName(req) || null }) });
+      } catch (e: any) {
+        if (e && (e.http === 404 || /PGRST205|42P01/.test(String(e.message)))) return json(req, 503, { error: "這個功能要先套用 20270103_warmth_admin_grants.sql（後端部署 → apply）", code: "not_ready" });
+        throw e;
+      }
+      if (Array.isArray(mark) && !mark.length) { console.log("[llm] /admin/grant 同一個操作編號又送了一次，沒有重複送：" + ref.slice(0, 12)); return json(req, 200, { ok: true, dup: true, user: uid }); }
+      try {
+        if (n) { await rpc("warmth_coins_add", { p_user: uid, p_amount: 0, p_bonus: n, p_kind: "grant", p_ref: "grant:" + ref, p_note: b.note ? String(b.note).slice(0, 100) : "營運方贈送" }); return json(req, 200, { ok: true, user: uid, coins: await walletOf(uid) }); }
+        if (b.pass) await grant(uid, "pass", String(b.pass));
+        else if (b.item) await grant(uid, "item", String(b.item));
+        else await grant(uid, "member", String(b.tier || "") + ":" + String(b.term || "month"), Number(b.days) || undefined);
+      } catch (e) {
+        // 沒送成功：把操作編號的紀錄拿掉，同一個編號可以再試
+        await db("warmth_admin_grants?ref=eq." + encodeURIComponent(ref), { method: "DELETE" }).catch((x: any) => console.error("[llm] 操作編號的紀錄沒刪掉：", x && x.message));
+        throw e;
+      }
       return json(req, 200, { ok: true, user: uid });
     }
     if (path === "/admin/fulfill") {
@@ -2110,7 +2203,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     return String(j.url);
   }
   const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-  function sameStr(a: string, b: string) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+  // 比對密鑰／簽章：花的時間跟哪一個字不一樣無關（不能用 ===，會從回應時間一個字一個字猜出來）
+  function sameStr(a: string, b: string) { const n = Math.max(a.length, b.length); let d = a.length ^ b.length; for (let i = 0; i < n; i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return d === 0; }
   async function stripeHook(req: Request) {
     const secret = get("STRIPE_WEBHOOK_SECRET");
     if (!secret) return json(req, 503, { error: "沒有設定 STRIPE_WEBHOOK_SECRET" });
@@ -2141,7 +2235,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   // ---------- 管理員 ----------
   function admin(req: Request) {
     const t = get("WARMTH_ADMIN_TOKEN");
-    return t.length >= 24 && req.headers.get("x-admin-token") === t;
+    return t.length >= 24 && sameStr(req.headers.get("x-admin-token") || "", t);
   }
   async function resolveUser(b: any): Promise<string | null> {
     if (b.user && /^[0-9a-f-]{36}$/i.test(String(b.user))) return String(b.user);
@@ -2246,6 +2340,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "GET" && path === "/gifts") return await opsDb(req, () => rpc("warmth_gifts_for", { p_user: who.uid }).then((list) => ({ list })));
       if (req.method === "POST" && path === "/gifts/claim") { const b = await req.json().catch(() => ({})); return await opsDb(req, () => rpc("warmth_gift_claim", { p_user: who.uid, p_gift: intOf(b.id) })); }
       if (req.method === "GET" && path === "/feedback") return await myFeedback(req, who);
+      if (req.method === "GET" && path === "/content") return await paidContent(req, who);
       if (path.startsWith("/forum/")) return await forumWrite(req, path, who);
       if (path.startsWith("/market/")) return await marketWrite(req, path, who);
       return json(req, 404, { error: "沒有這個路徑" });

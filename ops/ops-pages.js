@@ -484,13 +484,18 @@
     UL.id = id; fill('pgul', UI().loading('讀取這個人的資料')); var f = document.getElementById('pgulf'); if (f) f.hidden = true;
     X.api('/admin/user?id=' + encodeURIComponent(id)).then(function (d) { if (alive('ulist') && UL.id === id) { UL.d = d; fill('pgul', ulDetail(d)); box.scrollIntoView && window.scrollTo(0, 0); } }, function (e) { if (alive('ulist')) fill('pgul', '<p class="op-row"><button type="button" class="op-btn" data-o="pg-ul-back">← 回列表</button></p>' + UI().state(e, 'data-o="pg-ul-open" data-k="' + esc(id) + '"', '這個人的資料讀不到')); });
   }
+  function opRef() { try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) { /* 舊瀏覽器 */ } return 'op-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12); }
   function ulGift(btn) {
     var id = UL.id, note = (document.getElementById('ulgn') || {}).value || '', b = { user: id, note: note.trim() };
     if (UL.gift === 'coins') { b.coins = Number((document.getElementById('ulgc') || {}).value) || 0; if (!(b.coins > 0)) { X.toast('虹幣數量要大於 0'); return; } }
     else { b.tier = document.getElementById('ulgt').value; b.days = Number(document.getElementById('ulgd').value) || 7; }
     if (!window.confirm(UL.gift === 'coins' ? '送 ' + b.coins + ' 枚虹幣給這個人？送出就沒辦法收回。' : '送 ' + b.days + ' 天會員給這個人？送出就沒辦法收回。')) return;
+    // 操作編號：同一次操作重送（按兩下、網路斷掉再按）後端只會送一次；送成功或改了要送的東西才換新的
+    var key = JSON.stringify(b);
+    if (!UL.gref || UL.grefFor !== key) { UL.gref = opRef(); UL.grefFor = key; }
+    b.ref = UL.gref;
     btn.disabled = true;
-    X.api('/admin/grant', b).then(function () { X.toast('送出了'); ulOpen(id); }, function (e) { btn.disabled = false; X.oops(e); });
+    X.api('/admin/grant', b).then(function (r) { UL.gref = ''; X.toast(r && r.dup ? '這次操作之前已經送到了，沒有重複送' : '送出了'); ulOpen(id); }, function (e) { btn.disabled = false; X.oops(e); });
   }
   R.ulist = function () {
     UL.id = '';
