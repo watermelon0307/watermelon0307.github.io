@@ -21863,7 +21863,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
       else this.streamUsage = true;
     };
     for (let I = 0; I < 8 && !n.ok; I++) {
-      const ywQ = n.status === 400 || n.status === 422, C = !!t.stream && this.streamUsage && fdA.has(n.status), ywR = !ywT && (n.status === 408 || n.status === 429 || n.status >= 502 && n.status <= 504 || n.status >= 520 && n.status <= 529);
+      const ywNoR = n.headers?.get?.("x-should-retry") === "false", ywQ = n.status === 400 || n.status === 422, C = !ywNoR && !!t.stream && this.streamUsage && fdA.has(n.status), ywR = !ywNoR && !ywT && (n.status === 408 || n.status === 429 || n.status >= 502 && n.status <= 504 || n.status >= 520 && n.status <= 529);
       if (!ywQ && !C && !ywR) break;
       const c = await n.text(), ywH = (k) => new RegExp(k + "(?![A-Za-z_])").test(c), ywX = ywCtxRe.test(c), ywU = ywX || ywKnownRe.test(c);
       let ywK;
@@ -22117,6 +22117,9 @@ const ywErrK = {
   region: ["這家服務商在你的地區不能用", "換一家服務商，或改用連得上的中轉站。", ["settings"]],
   official_off: ["官方對話服務還沒開通", "可以先到 AI 設定接上自己的金鑰，馬上就能聊。", ["settings", "retry"]],
   official_down: ["官方模型暫時連不上", "這句沒有扣點，等一下再試。", ["retry"]],
+  // 官方模型的上游錯誤（後端 12/9 起分開回）：設定類（401／403／404）是營運端的問題，不是你的額度，重試也沒用，等營運修好
+  official_cfg: ["官方模型設定有問題", "是營運端的設定問題，不是你的額度；這句沒有扣點，已經通知營運。修好之前重試也一樣，可以晚點再按重試。", ["retry", "settings"]],
+  official_busy: ["官方模型現在太忙", "上游服務暫時異常，這句沒有扣點，過一會兒再按重試。", ["retry"]],
   login: ["要先登入餘溫", "登入之後才能用餘溫官方的對話服務。", ["login", "settings"]],
   relogin: ["登入過期了", "重新登入之後再試一次，中轉站的金鑰不用改。", ["login", "retry"]],
   quota: ["今天的對話額度用完了", "明天 0 點（台北時間）重置；也可以補額外對話包或開通會員。", ["quota", "settings"]],
@@ -22131,7 +22134,7 @@ function ywErrScrub(s) {
 function ywErrOf(e, o = {}) {
   let raw = typeof e == "string" ? e : String(e?.message ?? e ?? "");
   typeof e == "string" && (raw = raw.trim().replace(/^（/, "").replace(/）$/, "").replace(/^[^：]{0,48}?訊息沒送出：/, ""));
-  const lead = /^API 錯誤 (\d{3}):\s*/.exec(raw), st = +(e && typeof e == "object" ? e.status ?? e.statusCode : 0) || (lead ? +lead[1] : 0), body = lead ? raw.slice(lead[0].length) : raw, tail = /（([a-z_]{2,32})）\s*$/.exec(body), code = String(e && typeof e == "object" && e.ywCode || tail?.[1] || "").toLowerCase(), why = String(e && typeof e == "object" && e.ywWhy || ""), rel = String(e && typeof e == "object" && e.ywRelay || ""), nm = String(e && typeof e == "object" && e.name || ""), off = !!o.official || /餘溫官方|餘溫商城|虹幣/.test(body) || /^(auth|not_ready|no_tables|quota|coins|cap|too_fast|upstream)$/.test(code) && /[一-鿿]/.test(body), bc = `${body} ${code}`, has = (re) => re.test(bc), down = () => globalThis.navigator?.onLine === false;
+  const lead = /^API 錯誤 (\d{3}):\s*/.exec(raw), st = +(e && typeof e == "object" ? e.status ?? e.statusCode : 0) || (lead ? +lead[1] : 0), body = lead ? raw.slice(lead[0].length) : raw, tail = /（([a-z_]{2,32})）\s*$/.exec(body), code = String(e && typeof e == "object" && e.ywCode || tail?.[1] || "").toLowerCase(), why = String(e && typeof e == "object" && e.ywWhy || ""), rel = String(e && typeof e == "object" && e.ywRelay || ""), nm = String(e && typeof e == "object" && e.name || ""), off = !!o.official || /餘溫官方|餘溫商城|虹幣/.test(body) || /^(auth|not_ready|no_tables|quota|coins|cap|too_fast|upstream|upstream_[a-z_]+)$/.test(code) && /[一-鿿]/.test(body), bc = `${body} ${code}`, has = (re) => re.test(bc), down = () => globalThis.navigator?.onLine === false;
   let k = "unknown", title = "", hint = null;
   if (/未成年|未滿 ?18|滿 ?18 ?歲|18 ?歲以上/.test(body)) k = "adult", hint = body.replace(/（[a-z_]+）\s*$/, "").slice(0, 200);
   else if (rel === "auth") k = "relogin";
@@ -22140,7 +22143,12 @@ function ywErrOf(e, o = {}) {
   else if (off && (code === "quota" || code !== "coins" && code !== "cap" && /額度|额度/.test(body) && (st === 402 || /用完/.test(body)))) k = "quota", /這個月|这个月/.test(body) ? (title = "這個月的對話額度用完了", hint = "下個月重置；也可以補額外對話包或開通會員。") : /日卡/.test(body) ? (title = "日卡的額度用完了", hint = "也可以補額外對話包，或開通會員。") : !/對話額度|对话额度/.test(body) && (title = "今天這項功能的額度用完了", hint = "明天 0 點（台北時間）重置。");
   else if (off && (code === "coins" || code === "cap")) k = "coins", code === "cap" && (title = "今天的虹幣花費到上限了", hint = "明天再聊，或到商城的「消費上限」調整。");
   else if (off && code === "too_fast") k = "rate", hint = "說得太快了，休息幾秒再按重試。";
-  else if (off && (code === "upstream" || code === "server" || st >= 500)) k = "official_down";
+  else if (off && /^upstream_(auth|forbidden|not_found)$/.test(code)) k = "official_cfg", title = code === "upstream_auth" ? "官方模型驗證失敗（401）" : code === "upstream_forbidden" ? "官方模型沒有存取權限（403）" : "官方模型或 API 路徑不存在（404）";
+  else if (off && code === "upstream_rate") k = "official_busy", title = "官方模型請求太多（429）", hint = "上游限制了頻率或額度，這句沒有扣點，過十幾秒再按重試。";
+  else if (off && code === "upstream_timeout") k = "official_busy", title = "官方模型太久沒有回應", hint = "這句沒有扣點，再試一次。";
+  else if (off && /^upstream_(server|bad_gateway|unavailable)$/.test(code)) k = "official_busy", title = "官方模型的上游服務異常（" + (code === "upstream_server" ? "500" : code === "upstream_bad_gateway" ? "502" : "503") + "）";
+  else if (off && code === "upstream_request") k = "official_down", title = "官方模型不接受這次的請求", hint = "這句沒有扣點；換一個聊天模式或縮短內容再試，一直這樣請用「錯誤回報」告訴我們。";
+  else if (off && (code === "upstream" || code === "upstream_network" || code === "server" || st >= 500)) k = "official_down";
   else if (why === "timeout" || st === 408 || nm === "TimeoutError" || has(/timed? ?out|timeout|ETIMEDOUT|逾時|超時/i)) k = "timeout";
   else if (rel === "missing") k = "cors";
   else if (rel === "noconf" || rel === "unreachable") k = down() ? "offline" : "network";

@@ -509,4 +509,217 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
   assert.match(((await r.json()) as any).error, /20261230_warmth_market/);
 }
 
+// ---------- 官方模型 P0（12/9）：上游 404、備援模型、錯誤分類、後台設定 ----------
+function upSetup(o: { up: Record<string, { status: number; body: string }>; env?: Record<string, string>; cfg?: any; consume?: any; member?: any; spend?: any }) {
+  const calls: Call[] = [], ups: { url: string; model: string; auth: string }[] = [], writes: any[] = [];
+  const env: Record<string, string> = { SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon", WARMTH_LLM_KEY: "sk-test-secret-1234567890", WARMTH_ADMIN_TOKEN: "a".repeat(30), ...(o.env || {}) };
+  const fx = (async (url: string, init: any = {}) => {
+    const u = new URL(String(url));
+    if (u.pathname === "/auth/v1/user") return new Response(JSON.stringify({ id: "11111111-2222-3333-4444-555555555555", email: "a@b.c" }));
+    if (u.pathname.startsWith("/rest/v1/rpc/")) {
+      const fn = u.pathname.slice("/rest/v1/rpc/".length), args = JSON.parse(init.body || "{}");
+      calls.push({ fn, args });
+      if (fn === "warmth_consume2") return new Response(JSON.stringify(o.consume || { ok: true, src: "day", used: 1, month: 1, pack: 0 }));
+      if (fn === "warmth_settle") return new Response(JSON.stringify({ ok: true, back: 0, cost: args.p_cost }));
+      if (fn === "warmth_refund") return new Response("null");
+      if (fn === "warmth_coins_spend") return new Response(JSON.stringify(o.spend || { ok: true, coins: 900 }));
+      if (fn === "warmth_coins_refund") return new Response(JSON.stringify({ ok: true }));
+      return new Response("null");
+    }
+    if (u.pathname === "/rest/v1/warmth_config") {
+      if ((init.method || "GET") === "POST") { const b = JSON.parse(init.body); writes.push(b); if (b.key === "llm") o.cfg = b.value; return new Response(""); }
+      if (u.search.includes("key=eq.llm&") || u.search.endsWith("key=eq.llm")) return new Response(JSON.stringify(o.cfg ? [{ value: o.cfg }] : []));
+      return new Response("[]");
+    }
+    if (u.pathname === "/rest/v1/warmth_members") return new Response(JSON.stringify(o.member ? [o.member] : []));
+    if (u.pathname.startsWith("/rest/v1/")) return new Response("[]");
+    if (u.host === "up.test" || u.host === "api.sublyx.org") {
+      if (u.pathname.endsWith("/models")) return new Response(JSON.stringify({ data: Object.keys(o.up).filter((m) => o.up[m].status === 200).map((id) => ({ id })) }));
+      const body = JSON.parse(init.body || "{}");
+      ups.push({ url: String(url), model: body.model, auth: (init.headers || {}).Authorization });
+      const r = o.up[body.model] || { status: 404, body: '{"error":{"message":"Resource not found","type":"not_found_error"}}' };
+      return new Response(r.body, { status: r.status, headers: { "content-type": "application/json" } });
+    }
+    return new Response("?", { status: 599 });
+  }) as unknown as typeof fetch;
+  const h = makeHandler({ get: (k: string) => env[k] }, fx);
+  const call = (method: string, path: string, body?: unknown, hdr: Record<string, string> = {}) => h(new Request("https://x.test/functions/v1/llm" + path, {
+    method, headers: { authorization: "Bearer tok", "content-type": "application/json", origin: "https://watermelon0307.github.io", ...hdr }, body: body === undefined ? undefined : JSON.stringify(body),
+  }));
+  return { calls, ups, writes, call, admin: (m: string, path: string, body?: unknown) => call(m, path, body, { "x-admin-token": env.WARMTH_ADMIN_TOKEN }) };
+}
+const OK = (t: string) => ({ status: 200, body: JSON.stringify({ choices: [{ message: { role: "assistant", content: t } }] }) });
+const NF = { status: 404, body: '{"error":{"message":"Resource not found","type":"not_found_error"}}' };
+{
+  // 重現：沒設 Secrets 時用預設網址＋預設模型；上游 404 → 回 upstream_not_found、整句退回、不叫 App 重試
+  const { calls, ups, call } = upSetup({ up: {} });
+  const r = await call("POST", "/v1/chat/completions", chatBody("daily", "p0a"));
+  const j: any = await r.json();
+  assert.equal(r.status, 502);
+  assert.equal(j.error.type, "upstream_not_found");
+  assert.match(j.error.message, /404/);
+  assert.match(j.error.message, /不是你的額度/);
+  assert.match(j.error.message, /沒有扣點/);
+  assert.equal(j.warmth.err.retry, false);
+  assert.equal(r.headers.get("x-should-retry"), "false");
+  assert.equal(ups[0].url, "https://api.sublyx.org/v1/chat/completions");
+  assert.equal(ups[0].model, "gemini-3.8-flash");
+  assert.ok(calls.some((x) => x.fn === "warmth_consume2"), "有先預扣");
+  const c0 = calls.find((x) => x.fn === "warmth_consume2")!, rf = calls.find((x) => x.fn === "warmth_refund");
+  assert.ok(rf && rf.args.p_charge === c0.args.p_charge, "沒有回覆就整句退回（同一筆扣點）");
+  assert.ok(!JSON.stringify(j).includes("sk-test-secret"), "回給 App 的內容沒有金鑰");
+  assert.ok(!/gemini|sublyx/i.test(j.error.message), "不外露上游模型名稱");
+}
+{
+  // 主要模型 404 → 自動改用 Secrets 的備援模型；只扣一次、照常結算
+  const { calls, ups, call } = upSetup({ up: { "good-1": OK("中午想吃拉麵") }, env: { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "gone-1", WARMTH_MODEL_FALLBACK: "good-1, also-2" } });
+  const r = await call("POST", "/v1/chat/completions", chatBody("daily", "p0b"));
+  assert.equal(r.status, 200);
+  const j: any = await r.json();
+  assert.equal(j.choices[0].message.content, "中午想吃拉麵");
+  assert.deepEqual(ups.map((x) => x.model), ["gone-1", "good-1"]);
+  assert.equal(calls.filter((x) => x.fn === "warmth_consume2").length, 1);
+  assert.equal(ups[0].auth, "Bearer sk-test-secret-1234567890");
+  // 再聊一次：剛才 404 的模型 10 分鐘內先跳過，直接用備援
+  await call("POST", "/v1/chat/completions", chatBody("daily", "p0b2"));
+  assert.deepEqual(ups.slice(2).map((x) => x.model), ["good-1"]);
+}
+{
+  // 錯誤分類：401／403／429／500／502／503／504 各自的代碼；可以重試的不帶 x-should-retry
+  const cases: [number, string, number, boolean][] = [[401, "upstream_auth", 502, false], [403, "upstream_forbidden", 502, false], [429, "upstream_rate", 503, true], [500, "upstream_server", 503, true], [502, "upstream_bad_gateway", 503, true], [503, "upstream_unavailable", 503, true], [504, "upstream_timeout", 504, true]];
+  for (const [st, code, http, retry] of cases) {
+    const { calls, ups, call } = upSetup({ up: { m1: { status: st, body: '{"error":{"message":"x"}}' } }, env: { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "m1", WARMTH_MODEL_FALLBACK: "m2" } });
+    const r = await call("POST", "/v1/chat/completions", chatBody("daily", "e" + st));
+    const j: any = await r.json();
+    assert.equal(j.error.type, code, "HTTP " + st);
+    assert.equal(r.status, http, "HTTP " + st);
+    assert.equal(j.warmth.err.retry, retry);
+    assert.equal(r.headers.get("x-should-retry"), retry ? null : "false");
+    assert.equal(ups.length, 1, "HTTP " + st + " 不換模型、不重試");
+    assert.ok(calls.some((x) => x.fn === "warmth_refund"), "HTTP " + st + " 整句退回");
+  }
+  // 額度用完仍然是 quota（不會被當成連線錯誤），也不會打上游
+  const q = upSetup({ up: {}, consume: { ok: false, used: 50, month: 50, pack: 0 } });
+  const rq = await q.call("POST", "/v1/chat/completions", chatBody("daily", "q1"));
+  assert.equal(rq.status, 402);
+  assert.equal(((await rq.json()) as any).error.type, "quota");
+  assert.equal(q.ups.length, 0);
+}
+{
+  // 備援全部不存在：最多試 3 個就停（不會無限重試）
+  const { ups, call } = upSetup({ up: {}, env: { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "a", WARMTH_MODEL_FALLBACK: "b,c,d,e" } });
+  const r = await call("POST", "/v1/chat/completions", chatBody("daily", "p0c"));
+  assert.equal(((await r.json()) as any).error.type, "upstream_not_found");
+  assert.deepEqual(ups.map((x) => x.model), ["a", "b", "c"]);
+}
+{
+  // 營運後台：看狀態、測試、改模型（優先於 Secrets）；存之前先測試，404 的不存
+  const S = upSetup({ up: { "new-ok": OK("好") }, env: { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "gone-1" } });
+  assert.equal((await S.call("GET", "/admin/llm")).status, 403);
+  let r = await S.admin("GET", "/admin/llm");
+  let j: any = await r.json();
+  assert.equal(j.conf.basic, "gone-1");
+  assert.equal(j.conf.src.basic, "secret");
+  assert.equal(j.base, "https://up.test/v1");
+  assert.ok(!JSON.stringify(j).includes("sk-test-secret"));
+  r = await S.admin("POST", "/admin/llm/test", { models: ["new-ok"] });
+  j = await r.json();
+  const t1 = j.models.find((x: any) => x.model === "gone-1"), t2 = j.models.find((x: any) => x.model === "new-ok");
+  assert.equal(t1.status, 404); assert.equal(t1.code, "upstream_not_found"); assert.equal(t1.listed, false);
+  assert.equal(t2.ok, true); assert.equal(t2.listed, true); assert.equal(t2.reply, "好");
+  assert.deepEqual(j.list.ids, ["new-ok"]);
+  r = await S.admin("POST", "/admin/llm/config", { basic: "also-gone" });
+  assert.equal(r.status, 409);
+  assert.ok(!S.writes.some((w) => w.key === "llm"), "測試沒過不存");
+  assert.equal((await S.admin("POST", "/admin/llm/config", { basic: "bad name!" })).status, 400);
+  r = await S.admin("POST", "/admin/llm/config", { basic: "new-ok" });
+  j = await r.json();
+  assert.equal(r.status, 200);
+  assert.equal(j.conf.basic, "new-ok"); assert.equal(j.conf.src.basic, "ops");
+  // 改完之後的對話就用新模型
+  const n0 = S.ups.length;
+  const rc = await S.call("POST", "/v1/chat/completions", chatBody("daily", "p0d"));
+  assert.equal(rc.status, 200);
+  assert.deepEqual(S.ups.slice(n0).filter((x) => !x.url.endsWith("/models")).map((x) => x.model), ["new-ok"]);
+  // null＝回到 Secrets
+  r = await S.admin("POST", "/admin/llm/config", { basic: null });
+  assert.equal(((await r.json()) as any).conf.src.basic, "secret");
+  r = await S.admin("GET", "/admin/llm/charges");
+  assert.equal(r.status, 200);
+}
+
 console.log("handler_test ok");
+{
+  // 免費／會員帳號 × 不同對話模式（一般聊天、進階模型、通話、群聊、記憶整理、主動訊息、社交生成）：上游 404 一律整句退回、不叫 App 重試
+  const until = new Date(Date.now() + 86400000 * 20).toISOString();
+  const modes: [string, any][] = [
+    ["一般聊天", { messages: [{ role: "user", content: "早安" }], warmth: { k: "chat", len: "daily", id: "m1" } }],
+    ["進階模型", { model: "warmth-advanced", messages: [{ role: "user", content: "早安" }], warmth: { k: "chat", len: "daily", id: "m2" } }],
+    ["語音通話", { messages: [{ role: "user", content: "喂" }], warmth: { k: "call", id: "m3" } }],
+    ["群聊多角色", { messages: [{ role: "user", content: "大家好" }], warmth: { k: "multi", p: "multi", id: "m4" } }],
+    ["記憶整理", { messages: [{ role: "user", content: "整理" }], warmth: { k: "memory", p: "memory", id: "m5" } }],
+    ["主動訊息", { messages: [{ role: "user", content: "想你" }], warmth: { k: "proactive", p: "proactive", id: "m6" } }],
+    ["社交生成", { messages: [{ role: "user", content: "發動態" }], warmth: { k: "moment", p: "social", id: "m7" } }],
+  ];
+  for (const [who, member] of [["免費", null], ["會員微光", { user_id: "11111111-2222-3333-4444-555555555555", tier: "plus", tier_until: until }], ["會員無垠", { user_id: "11111111-2222-3333-4444-555555555555", tier: "infinity", tier_until: until }]] as [string, any][]) {
+    for (const [mode, body] of modes) {
+      const { calls, ups, call } = upSetup({ up: {}, member, env: { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "gone-b", WARMTH_MODEL_ADV: "gone-a" } });
+      const r = await call("POST", "/v1/chat/completions", body);
+      const j: any = await r.json();
+      assert.equal(r.status, 502, who + mode);
+      assert.equal(j.error.type, "upstream_not_found", who + mode);
+      assert.equal(r.headers.get("x-should-retry"), "false", who + mode);
+      const cs = calls.filter((x) => x.fn === "warmth_consume2"), rf = calls.filter((x) => x.fn === "warmth_refund");
+      assert.ok(cs.length >= 1, who + mode + " 有預扣");
+      assert.equal(rf.length, 1, who + mode + " 退一次");
+      assert.equal(rf[0].args.p_charge, cs.at(-1)!.args.p_charge, who + mode + " 退的是同一筆");
+      assert.ok(ups.length >= 1 && ups.length <= 3, who + mode + " 最多試 3 個模型");
+      if (mode === "進階模型") assert.equal(ups[0].model, member ? "gone-a" : "gone-b", who + " 進階：會員用進階模型，免費用一般模型");
+      assert.ok(!JSON.stringify(j).includes("sk-test-secret") && !/gone-|up\.test/.test(JSON.stringify(j)), who + mode + " 沒外露金鑰／模型／網址");
+    }
+  }
+}
+{
+  // 用虹幣付（WARMTH_CHAT_BILLING=coins）：上游失敗 → 虹幣原數退回；不動每日額度
+  const { calls, call } = upSetup({ up: {}, env: { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "gone-b", WARMTH_CHAT_BILLING: "coins" } });
+  const r = await call("POST", "/v1/chat/completions", chatBody("daily", "cf1"));
+  const j: any = await r.json();
+  assert.equal(r.status, 502);
+  assert.match(j.error.message, /虹幣已退回/);
+  const sp = calls.find((x) => x.fn === "warmth_coins_spend")!, rf = calls.find((x) => x.fn === "warmth_coins_refund")!;
+  assert.ok(sp && rf, "有扣也有退");
+  assert.equal(rf.args.p_ref, sp.args.p_ref);
+  assert.equal(rf.args.p_amount, sp.args.p_amount, "退回的虹幣＝預扣的虹幣");
+  assert.ok(!calls.some((x) => x.fn === "warmth_consume2"), "沒動每日額度");
+}
+{
+  // 額度用完、使用者同意用虹幣（pay=auto）：上游失敗 → 虹幣退回
+  const { calls, call } = upSetup({ up: {}, consume: { ok: false, used: 50, month: 1, pack: 0 }, env: { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "gone-b" } });
+  const r = await call("POST", "/v1/chat/completions", { ...chatBody("daily", "pa1"), warmth: { k: "chat", len: "daily", id: "pa1", pay: "auto" } });
+  assert.equal(r.status, 502);
+  const sp = calls.find((x) => x.fn === "warmth_coins_spend")!, rf = calls.find((x) => x.fn === "warmth_coins_refund")!;
+  assert.ok(sp && rf && rf.args.p_amount === sp.args.p_amount, "虹幣原數退回");
+}
+{
+  // 重試：同一句（同一個 id）先失敗、再成功 → 兩次都用同一筆扣款編號；失敗那次退掉，成功那次只結算一次
+  const S = upSetup({ up: { "b": { status: 503, body: '{"error":{"message":"busy"}}' } }, env: { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "b" } });
+  const r1 = await S.call("POST", "/v1/chat/completions", chatBody("daily", "rt1"));
+  assert.equal(r1.status, 503);
+  assert.notEqual(r1.headers.get("x-should-retry"), "false", "503 可以重試");
+  const first = S.calls.find((x) => x.fn === "warmth_consume2")!.args.p_charge;
+  assert.equal(S.calls.filter((x) => x.fn === "warmth_refund").length, 1);
+  S.ups.length = 0;
+  (S as any).calls.length = 0;
+  // 上游恢復
+  const S2 = upSetup({ up: { "b": OK("好") }, env: { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "b" } });
+  const r2 = await S2.call("POST", "/v1/chat/completions", chatBody("daily", "rt1"));
+  assert.equal(r2.status, 200);
+  await r2.text();
+  const c2 = S2.calls.filter((x) => x.fn === "warmth_consume2");
+  assert.equal(c2.length, 1, "重試成功只預扣一次");
+  assert.equal(c2[0].args.p_charge, first, "重試用同一筆扣款編號（資料庫以它去重）");
+  assert.equal(S2.calls.filter((x) => x.fn === "warmth_refund").length, 0, "成功不退");
+  assert.equal(S2.ups.length, 1, "成功那次只叫上游一次");
+}
+console.log("billing matrix ok");
+

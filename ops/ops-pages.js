@@ -34,7 +34,7 @@
   var INTRO = {
     report: '把訪客與已確認的收入排成每天一列，可以下載成表格檔。數字都是後台讀得到的真實資料；讀不到的那一格會寫出來，不會補 0。',
     perm: '各會員等級每天能用多少：直接讀後端正在用的等級表（跟使用者在商城看到的同一份）。',
-    models: '官方對話用的模型有沒有設定好。只看「有沒有設定」，金鑰和模型名稱不會出現在這裡。',
+    models: '官方對話用的模型：現在用哪個、通不通、成功率與延遲、失敗紀錄，以及上游失敗時有沒有退點。可以在這裡測試、換模型、設定備援模型（不用重新部署）。金鑰不會出現在這裡。',
     channels: '後台能確認的對外服務：官方模型、各收款管道。只顯示有沒有開，不顯示任何金鑰。',
     billing: '使用者聊天怎麼扣額度、額度用完怎麼用虹幣換：讀後端正在用的規則。',
     officials: '內建在 App 裡的官方角色（唯讀）。',
@@ -75,15 +75,6 @@
     ['小遊戲', '上架／下架、每天獎勵上限、排行榜重置', '改程式後重新部署網站'],
     ['新霓市', '物價、股票、工作收入、NPC 與事件', '改內建資料檔（data/ 底下）後重新打包'],
     ['應用商店', '上架審核、精選、分類排序', '改程式後重新部署網站']
-  ] };
-  var AITABLE = { head: ['設定', '說明', '現在怎麼改'], rows: [
-    ['一般對話模型', '大部分聊天用的模型', '後端設定 WARMTH_MODEL_BASIC'],
-    ['進階模型', '「進階聊天」用的模型', '後端設定 WARMTH_MODEL_ADV（沒設就不提供進階）'],
-    ['上游服務商', '模型由哪一家提供（相容的網址）', '後端設定 WARMTH_LLM_BASE 與它的金鑰'],
-    ['看圖', '模型看不看得懂使用者傳的圖', '後端設定 WARMTH_VISION／WARMTH_VISION_ADV'],
-    ['回覆長度上限', '每次回覆最多寫多長', '後端設定 WARMTH_MAX_TOKENS'],
-    ['備援模型', '主要模型掛掉時自動換', '規劃中'],
-    ['每個模型的成本', '每次對話實際花多少錢', '規劃中：需要用量與成本紀錄']
   ] };
   var CHARCATS = { head: ['角色編輯器的分類', '包含'], rows: [
     ['基本資料', '名字、頭像、性別、年齡、職業、國家、分類（現代都市／古風／幻想／科幻）'],
@@ -341,18 +332,97 @@
 
   R.creator = function () { box.innerHTML = head('creator') + '<div id="pgfin"></div>'; X.finance(document.getElementById('pgfin'), ['overview', 'rates', 'calc']); };
 
-  R.models = function () {
-    box.innerHTML = head('models') + pending('pgmod', '正在問後端') + '<h2 class="op-h2">AI 模型控制中心<small>之後會在這裡設定的項目</small></h2>' + plainTbl(AITABLE, 'AI 模型的設定項目') +
-      '<p class="op-fine">現在要換模型：到 Supabase → Edge Functions → Secrets 改，改完不用重新部署。後台不會顯示模型名稱或金鑰。</p>';
-    X.api('').then(function (r) {
+  // ---------- 模型管理：官方模型的狀態、測試、設定、失敗紀錄、退點紀錄（GET/POST …/llm/admin/llm*） ----------
+  var LLM = { st: null, test: null, busy: '' };
+  var UPN = { upstream_auth: '金鑰驗證失敗（401）', upstream_forbidden: '沒有存取權限（403）', upstream_not_found: '模型或路徑不存在（404）', upstream_rate: '請求太多（429）', upstream_server: '上游內部錯誤（500）', upstream_bad_gateway: '上游閘道錯誤（502）', upstream_unavailable: '上游暫停服務（503）', upstream_timeout: '上游逾時（504）', upstream_network: '連不上上游', upstream_request: '請求被拒（其他 4xx）' };
+  var SRCN = { ops: '後台設定', secret: 'Secrets', default: '程式預設值' };
+  function ago(t) { if (!t) return '—'; var s = Math.round((Date.now() - t) / 1000); return s < 60 ? s + ' 秒前' : s < 3600 ? Math.round(s / 60) + ' 分鐘前' : s < 86400 ? Math.round(s / 3600) + ' 小時前' : Math.round(s / 86400) + ' 天前'; }
+  function llmStatus(r) {
+    var c = r.conf || {}, src = c.src || {}, st = r.stats || {}, lg = r.log || {}, now = Date.now();
+    var lastOk = Math.max(st.lastOk || 0, lg.lastOk || 0), lastFail = Math.max(st.lastFail || 0, lg.lastFail || 0);
+    var down = lastFail && lastFail > lastOk, recentBad = (lg.list || []).concat(st.recent || []).filter(function (x) { return x && now - x.t < 3600000; });
+    var cfgBad = recentBad.filter(function (x) { return /auth|forbidden|not_found/.test(x.code); }).length;
+    var verdict = !r.key ? ['bad', '還沒設定好', '上游網址或金鑰缺一項，使用者聊不了官方對話。'] : down && cfgBad ? ['bad', '現在不通（設定問題）', '最近一次是失敗，而且是 401／403／404 這類設定錯誤：重試沒有用，要換模型或改設定。下面按「測試」看哪個模型能用。'] : down ? ['wait', '最近有失敗', '最近一次呼叫失敗（上游忙或暫時異常）。失敗的那句都有退點。'] : lastOk ? ['ok', '正常', '最近一次呼叫成功。'] : ['wait', '還沒有紀錄', '這個後端啟動之後還沒有人聊過官方對話；按「測試」真的去打一次。'];
+    var fb = (c.fallback || []);
+    var log = (lg.list || []).concat((st.recent || []).filter(function (x) { return !(lg.list || []).some(function (y) { return y.t === x.t && y.model === x.model; }); })).sort(function (a, b) { return b.t - a.t; }).slice(0, 40);
+    return '<section class="op-card"><h2>現在的狀態</h2><ul class="op-checks"><li class="' + verdict[0] + '"><i aria-hidden="true">' + (verdict[0] === 'ok' ? '✓' : verdict[0] === 'bad' ? '✕' : '!') + '</i><div><b>' + verdict[1] + '</b><p>' + verdict[2] + '</p></div></li>' +
+      '<li class="' + (r.key ? 'ok' : 'bad') + '"><i aria-hidden="true">' + (r.key ? '✓' : '✕') + '</i><div><b>上游網址與金鑰</b><p><code>' + esc(r.base || '') + '</code>（' + esc(r.baseSrc === 'secret' ? 'Secrets：WARMTH_LLM_BASE' : '程式預設值，Secrets 沒有設 WARMTH_LLM_BASE') + '）；金鑰' + (r.key ? '有設定（不顯示）' : '沒有設定') + '；每次最多等 ' + Math.round((r.timeoutMs || 0) / 1000) + ' 秒</p></div></li>' +
+      '<li class="ok"><i aria-hidden="true">·</i><div><b>一般模型</b><p><code>' + esc(c.basic || '—') + '</code>（來源：' + esc(SRCN[src.basic] || src.basic || '—') + '）</p></div></li>' +
+      '<li class="' + (c.adv ? 'ok' : 'skip') + '"><i aria-hidden="true">' + (c.adv ? '·' : '–') + '</i><div><b>進階模型</b><p>' + (c.adv ? '<code>' + esc(c.adv) + '</code>（來源：' + esc(SRCN[src.adv] || src.adv) + '）' : '沒有設定，商城不提供進階聊天') + '</p></div></li>' +
+      '<li class="' + (fb.length ? 'ok' : 'skip') + '"><i aria-hidden="true">' + (fb.length ? '·' : '–') + '</i><div><b>備援模型</b><p>' + (fb.length ? fb.map(function (m) { return '<code>' + esc(m) + '</code>'; }).join('、') + '（來源：' + esc(SRCN[src.fallback] || src.fallback) + '）。主要模型回「不存在」時自動改用，使用者不多扣點' : '沒有設定：主要模型不能用時不會自動切換') + '</p></div></li>' +
+      ((r.bad || []).length ? '<li class="bad"><i aria-hidden="true">✕</i><div><b>暫時跳過的模型</b><p>' + r.bad.map(function (x) { return '<code>' + esc(x.model) + '</code>（' + Math.max(1, Math.ceil((x.until - now) / 60000)) + ' 分鐘後再試）'; }).join('、') + '：上游說不存在，10 分鐘內直接用下一個</p></div></li>' : '') +
+      '</ul></section>' +
+      '<div class="op-stats">' + [['成功率', st.rate != null ? st.rate + '%' : '—', (st.ok || 0) + ' 成功／' + (st.fail || 0) + ' 失敗'], ['平均延遲', st.avgMs != null ? nf(st.avgMs) + ' ms' : '—', '到上游回第一個字'], ['最後成功', ago(lastOk), lastOk ? X.when(lastOk) : ''], ['最後失敗', ago(lastFail), lastFail ? X.when(lastFail) + (st.lastCode ? ' · ' + (UPN[st.lastCode] || st.lastCode) : '') : '']].map(function (k) { return '<div class="op-stat"><small>' + k[0] + '</small><b>' + esc(k[1]) + '</b><span class="op-fine" style="margin:0!important">' + esc(k[2]) + '</span></div>'; }).join('') + '</div>' +
+      '<p class="op-fine">成功率、延遲是這個後端執行個體從 ' + esc(X.when(st.since)) + ' 起的數字（後端重啟會歸零）；最後成功／失敗與下面的失敗紀錄存在資料庫（失敗紀錄最多 15 秒寫一次，保留最近 60 筆）。備援模型救回 ' + nf(st.fallbackOk || 0) + ' 次。後端第 ' + esc(r.v) + ' 版。</p>' +
+      '<h2 class="op-h2">失敗紀錄<small>上游的原始狀態碼；金鑰已遮掉</small></h2>' +
+      (log.length ? tbl(['時間', '模型', 'HTTP', '類型', '耗時', '上游說'], log.map(function (x) { return [esc(X.when(x.t)), '<code>' + esc(x.model) + '</code>' + (x.adv ? ' 進階' : ''), esc(x.status || '—'), esc(UPN[x.code] || x.code), nf(x.ms) + ' ms', '<code>' + esc(x.said || '') + '</code>']; }), '官方模型失敗紀錄') : UI().empty('沒有失敗紀錄', ''));
+  }
+  function llmTestHtml(r) {
+    if (!r) return '';
+    var l = r.list || {}, ids = l.ids || [];
+    return '<h3 class="op-h3">測試結果（' + esc(X.when(r.at)) + '）</h3>' +
+      tbl(['模型', '結果', 'HTTP', '耗時', '上游清單裡', '回覆／上游說'], (r.models || []).map(function (m) { return ['<code>' + esc(m.model) + '</code>', m.ok ? '<span class="op-tag paid">可用</span>' : '<span class="op-tag bug">' + esc(UPN[m.code] || m.code || '失敗') + '</span>' + (m.missing ? ' 模型不存在' : ''), esc(m.status || '—'), nf(m.ms) + ' ms', m.listed == null ? '—' : m.listed ? '有' : '沒有', esc(m.ok ? '「' + m.reply + '」' : m.said || '')]; }), '模型測試結果') +
+      '<p class="op-fine">上游的模型清單（GET /models）：' + (l.status ? 'HTTP ' + esc(l.status) + '，' + nf(l.ms) + ' ms' : '連不上') + (l.said ? '；上游說：<code>' + esc(l.said) + '</code>' : '') + '</p>' +
+      (ids.length ? '<details class="op-adv"' + (ids.length < 40 ? ' open' : '') + '><summary>上游有的模型（' + ids.length + ' 個；點一下填進「一般模型」）</summary><div class="op-chips" role="group" aria-label="上游的模型">' + ids.slice(0, 200).map(function (id) { return '<button type="button" data-o="pg-llm-pick" data-k="' + esc(id) + '">' + esc(id) + '</button>'; }).join('') + '</div></details>' : '');
+  }
+  function llmForm(r) {
+    var c = (r && r.conf) || {}, src = c.src || {};
+    return '<section class="op-card"><h2>測試</h2><p>真的用後端的金鑰打一次上游：問模型清單，再請每個模型回一個字。測試不算任何使用者的額度。</p>' +
+      '<label class="op-lab" for="llmx">另外想試的模型（選填，逗號分開，最多 3 個）</label><input class="op-in" id="llmx" autocomplete="off" spellcheck="false" placeholder="例如 gemini-2.5-flash">' +
+      '<p><button type="button" class="op-btn pri" data-o="pg-llm-test"' + (LLM.busy ? ' disabled' : '') + '>' + (LLM.busy === 'test' ? '測試中…' : '測試現在的設定') + '</button></p><div id="llmtest">' + llmTestHtml(LLM.test) + '</div></section>' +
+      '<section class="op-card"><h2>換模型</h2><p>存了馬上生效（1 分鐘內），不用重新部署。存之前會先測試新的模型，401／403／404 不會存。留空＝不改；按「全部回到 Secrets」＝清掉後台的設定。</p>' +
+      '<label class="op-lab" for="llmb">一般模型（現在：' + esc(c.basic || '—') + '，' + esc(SRCN[src.basic] || '') + '）</label><input class="op-in" id="llmb" autocomplete="off" spellcheck="false">' +
+      '<label class="op-lab" for="llma">進階模型（現在：' + esc(c.adv || '沒有') + '）</label><input class="op-in" id="llma" autocomplete="off" spellcheck="false">' +
+      '<label class="op-lab" for="llmf">備援模型（逗號分開，依序試；現在：' + esc((c.fallback || []).join(', ') || '沒有') + '）</label><input class="op-in" id="llmf" autocomplete="off" spellcheck="false" placeholder="主要模型不存在時改用，同樣的價錢">' +
+      '<label class="op-lab" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="llmforce"> 不測試直接存（上游暫時連不上、但確定名稱正確時才用）</label>' +
+      '<p style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="op-btn ok" data-o="pg-llm-save"' + (LLM.busy ? ' disabled' : '') + '>' + (LLM.busy === 'save' ? '測試並儲存中…' : '儲存') + '</button><button type="button" class="op-btn no" data-o="pg-llm-reset"' + (LLM.busy ? ' disabled' : '') + '>全部回到 Secrets</button></p><div id="llmsaid" role="status"></div></section>';
+  }
+  function chargesHtml(r) {
+    var cn = { day: '每日額度', pack: '額外對話包', month: '每月', coins: '虹幣' };
+    var out = '';
+    out += '<h3 class="op-h3">還在結算中的扣點<small>（失敗會整筆退掉，所以不會留在這裡）</small></h3>' + (r.charges == null ? UI().empty('讀不到扣點表', '後端資料庫沒有 warmth_charges 或還沒遷移') : r.charges.length ? tbl(['時間', '使用者', '類別', '扣幾次', '來源'], r.charges.map(function (x) { return [esc(X.when(x.at)), '<code>' + esc(x.user) + '…</code>', esc(x.cat), nf(x.cost), esc(cn[x.src] || x.src || '')]; }), '扣點紀錄') : UI().empty('沒有未結算的扣點', ''));
+    out += '<h3 class="op-h3">虹幣：聊天扣款與退回</h3>' + (r.coins == null ? UI().empty('讀不到虹幣紀錄', '') : r.coins.length ? tbl(['時間', '使用者', '金額', '類型', '說明'], r.coins.map(function (x) { return [esc(X.when(x.at)), '<code>' + esc(x.user) + '…</code>', (x.amount > 0 ? '+' : '') + nf(x.amount), x.kind === 'refund' ? '<span class="op-tag paid">退回</span>' : '扣款', esc(x.note || '')]; }), '虹幣聊天紀錄') : UI().empty('沒有紀錄', ''));
+    if (r.packBack && r.packBack.length) out += '<h3 class="op-h3">額外對話包：退回</h3>' + tbl(['時間', '使用者', '次數', '說明'], r.packBack.map(function (x) { return [esc(X.when(x.at)), '<code>' + esc(x.user) + '…</code>', nf(x.amount), esc(x.note || '')]; }), '對話包退回');
+    return out + '<p class="op-fine">使用者編號只顯示前 8 碼。</p>';
+  }
+  function llmLoad() {
+    X.api('/admin/llm').then(function (r) {
+      LLM.st = r; if (!alive('models')) return;
+      fill('pgmod', llmStatus(r)); fill('pgmodf', llmForm(r));
+    }, function (e) {
       if (!alive('models')) return;
-      fill('pgmod', '<ul class="op-checks">' + [
-        [r.ready, '一般對話模型', r.ready ? '設定好了（上游網址、金鑰、一般模型三項都有）' : '還沒設定好：上游網址、金鑰、一般模型三項至少缺一項，使用者聊不了官方對話'],
-        [r.adv, '進階模型', r.adv ? '有設定，使用者可以用「進階聊天」' : '沒有設定，商城不提供進階聊天']
-      ].map(function (c) { return '<li class="' + (c[0] ? 'ok' : 'bad') + '"><i aria-hidden="true">' + (c[0] ? '✓' : '✕') + '</i><div><b>' + c[1] + '</b><p>' + c[2] + '</p></div></li>'; }).join('') + '</ul>' +
-        '<p class="op-fine">後端第 ' + esc(r.v != null ? r.v : '？') + ' 版。每個模型用了多少、花了多少：規劃中（需要用量與成本紀錄）。</p>');
-    }, function (e) { fill('pgmod', UI().state(e, 'data-o="reload"', '模型狀態讀不到')); });
+      fill('pgmod', UI().state(e, 'data-o="reload"', '模型狀態讀不到') + (e && e.kind === 'missing' ? '<p class="op-fine">模型管理要後端第 7 版以上。</p>' : ''));
+      fill('pgmodf', '');
+      X.api('').then(function (r) { if (alive('models')) fill('pgmodf', '<ul class="op-checks"><li class="' + (r.ready ? 'ok' : 'bad') + '"><i aria-hidden="true">' + (r.ready ? '✓' : '✕') + '</i><div><b>舊版後端的狀態</b><p>' + (r.ready ? '有設定上游網址、金鑰、一般模型（沒辦法知道模型在上游還在不在）' : '還沒設定好') + '；後端第 ' + esc(r.v != null ? r.v : '？') + ' 版</p></div></li></ul>'); }, function () { /* 上面已經寫了 */ });
+    });
+    X.api('/admin/llm/charges?limit=30').then(function (r) { if (alive('models')) fill('pgmodc', chargesHtml(r)); }, function (e) { fill('pgmodc', UI().state(e, 'data-o="reload"', '扣點紀錄讀不到')); });
+  }
+  R.models = function () {
+    box.innerHTML = head('models') + pending('pgmod', '正在問後端') + '<div id="pgmodf"></div>' + '<h2 class="op-h2">扣點與退點<small>真實資料</small></h2>' + pending('pgmodc', '讀取中');
+    llmLoad();
   };
+  function llmVal(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+  function llmTest() {
+    if (LLM.busy) return; LLM.busy = 'test'; fill('pgmodf', llmForm(LLM.st));
+    var ex = llmVal('llmx');
+    X.api('/admin/llm/test', { models: ex }).then(function (r) { LLM.test = r; LLM.busy = ''; if (alive('models')) { fill('pgmodf', llmForm(LLM.st)); X.toast((r.models || []).filter(function (m) { return m.ok; }).length + '／' + (r.models || []).length + ' 個模型可用'); } },
+      function (e) { LLM.busy = ''; if (alive('models')) { fill('pgmodf', llmForm(LLM.st)); fill('llmtest', UI().state(e, 'data-o="pg-llm-test"', '測試沒跑完')); } });
+  }
+  function llmSave(reset) {
+    if (LLM.busy) return;
+    var body = reset ? { basic: null, adv: null, fallback: null } : {}, b = llmVal('llmb'), a = llmVal('llma'), f = llmVal('llmf'), force = !!(document.getElementById('llmforce') || {}).checked;
+    if (!reset) { if (b) body.basic = b; if (a) body.adv = a; if (f) body.fallback = f; if (!b && !a && !f) { X.toast('三格都是空的：沒有要改的'); return; } if (force) body.force = true; }
+    if (reset && !window.confirm('清掉後台的模型設定，回到 Secrets（或程式預設值）？')) return;
+    LLM.busy = 'save'; fill('pgmodf', llmForm(LLM.st));
+    X.api('/admin/llm/config', body).then(function () { LLM.busy = ''; X.toast(reset ? '回到 Secrets 了' : '存好了，1 分鐘內生效'); llmLoad(); },
+      function (e) {
+        LLM.busy = ''; if (!alive('models')) return;
+        fill('pgmodf', llmForm(LLM.st));
+        if (e && e.body && e.body.probe) { LLM.test = e.body.probe; fill('llmtest', llmTestHtml(LLM.test)); }
+        fill('llmsaid', '<p class="op-said" role="alert">' + esc(e && e.message || '沒有存') + '</p>');
+        var keep = { llmb: b, llma: a, llmf: f }; Object.keys(keep).forEach(function (k) { var el = document.getElementById(k); if (el) el.value = keep[k]; });
+      });
+  }
   R.channels = function () {
     var pay = X.D.ping && X.D.ping.pay;
     var P = [['alipay', '支付寶官方'], ['wechat', '微信支付官方'], ['stripe', '信用卡（Stripe）'], ['tipAlipay', '支付寶收款碼'], ['tipWechat', '微信收款碼']];
@@ -573,6 +643,10 @@
   function click(a, b) {
     if (a === 'pg-pct') { CO.pct = Number(b.getAttribute('data-k')); Array.prototype.forEach.call(box.querySelectorAll('[data-o="pg-pct"]'), function (x) { x.setAttribute('aria-pressed', String(x === b)); }); fill('pgcoin', coinCalc(PL.v && PL.v.rate ? Number(PL.v.rate) : 500)); return true; }
     if (a === 'pg-csv') { csv(); return true; }
+    if (a === 'pg-llm-test') { llmTest(); return true; }
+    if (a === 'pg-llm-save') { llmSave(false); return true; }
+    if (a === 'pg-llm-reset') { llmSave(true); return true; }
+    if (a === 'pg-llm-pick') { var ib = document.getElementById('llmb'); if (ib) { ib.value = b.getAttribute('data-k'); ib.focus(); ib.scrollIntoView({ block: 'center' }); } return true; }
     if (a === 'pg-ocat') { OFF.cat = b.getAttribute('data-k'); drawOff(); var f = box.querySelector('[data-o="pg-ocat"][data-k="' + OFF.cat + '"]'); if (f) f.focus(); return true; }
     if (a === 'pg-vf') { VO.f = b.getAttribute('data-k'); drawVo(); var g = box.querySelector('[data-o="pg-vf"][data-k="' + VO.f + '"]'); if (g) g.focus(); return true; }
     if (a === 'pg-play') { var v = (window.YWVoiceLib.list || [])[Number(b.getAttribute('data-i'))]; if (VO.audio) VO.audio.pause(); if (v && v.pv) { VO.audio = new Audio(v.pv); VO.audio.play().catch(function () { X.toast('試聽檔播不出來'); }); } return true; }
@@ -581,7 +655,7 @@
     if (a === 'pg-draftclear') { try { localStorage.removeItem('warmth.ops.plandraft'); } catch (e) { /* 沒關係 */ } R.plans(); X.toast('草稿清掉了'); return true; }
     return false;
   }
-  function reset() { PL.v = null; PL.err = null; AU.on = null; AU.err = null; SVC.ai = { st: 'idle' }; if (VO.audio) VO.audio.pause(); }
+  function reset() { LLM.st = null; LLM.test = null; LLM.busy = ''; PL.v = null; PL.err = null; AU.on = null; AU.err = null; SVC.ai = { st: 'idle' }; if (VO.audio) VO.audio.pause(); }
   function stop() { if (VO.audio) { VO.audio.pause(); VO.audio = null; } }
   window.OpsPages = { groups: GROUPS, page: PAGE, planned: PLANNED, title: TITLE, render: render, click: click, homeTop: homeTop, checkServices: checkServices, reset: reset, stop: stop, has: function (id) { return !!PAGE[id]; } };
 })();

@@ -88,7 +88,7 @@
           if (!r.ok) {
             var er = j && j.error, msg = (er && (er.message || (typeof er === 'string' ? er : ''))) || '', code = (j && j.code) || (er && er.code) || '';
             var kind = r.status === 403 ? 'auth' : (r.status === 404 && /沒有這個/.test(msg)) || code === 'not_ready' || code === 'no_tables' || /PGRST20[25]|Could not find the function/.test(msg) ? 'missing' : r.status === 404 && !msg ? 'missing' : r.status >= 500 ? 'server' : 'refused';
-            throw fail(kind, msg, r.status);
+            var fe = fail(kind, msg, r.status); fe.body = j; throw fe;
           }
           if (j == null) throw fail('bad', '', r.status);
           return j;
