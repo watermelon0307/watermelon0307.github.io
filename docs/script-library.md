@@ -9,7 +9,7 @@
 | `os/Scripts.html`、`os/scripts.js`、`os/scripts.css` | 畫面：精選／社群／我的、劇本介紹、寫劇本、上傳、遊玩 |
 | `os/script-card.js` | 劇本格式（`WarmthScript`）：欄位上限、`norm`、分級 `rate`、文字檢查 `check`（用 `char-card.js` 同一套字典）、官方範例 `SAMPLES` |
 | `os/script-lib.js` | 社群劇本庫的資料層（`WarmthScriptLib`）：直接打 Supabase PostgREST（publishable key＋登入的 access token） |
-| `supabase/migrations/20261231_warmth_script_library.sql` | 資料表、RLS、觸發器檢查、喜歡、遊玩次數、檢舉、營運函式 |
+| `supabase/migrations/20270101_warmth_script_library.sql` | 資料表、RLS、觸發器檢查、喜歡、遊玩次數、檢舉、營運函式 |
 | `supabase/functions/llm/index.ts` | 營運用：`GET /admin/scr`、`/admin/scr/counts`，`POST /admin/scr/review` |
 | `ops/ops-scr.js` | 營運後台「角色管理中心 → 劇本審核」 |
 

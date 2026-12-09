@@ -1765,12 +1765,12 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       throw e;
     }
   }
-  // 社群劇本庫（20261231_warmth_script_library.sql）：資料庫丟出「SCR_XXX: 說明」
+  // 社群劇本庫（20270101_warmth_script_library.sql）：資料庫丟出「SCR_XXX: 說明」
   async function scrAdmin(req: Request, run: () => Promise<unknown>) {
     try { return json(req, 200, await run()); } catch (e) {
       const m = String((e as Error).message || ""), hit = /SCR_([A-Z]+):\s*([^"\\]+)/.exec(m);
       if (hit) return json(req, hit[1] === "STALE" ? 409 : hit[1] === "NONE" ? 404 : 400, { error: hit[2].trim(), code: "SCR_" + hit[1] });
-      if (/PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "社群劇本庫還沒開通：要先套用 20261231_warmth_script_library.sql", code: "SCR_NOT_READY" });
+      if (/PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "社群劇本庫還沒開通：要先套用 20270101_warmth_script_library.sql", code: "SCR_NOT_READY" });
       throw e;
     }
   }
