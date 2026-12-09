@@ -1162,13 +1162,24 @@
           .then(function (r) { return { ch: ch, conv: conv, hist: (r && r.count) || 0 }; }, function (e) { return { ch: ch, conv: conv, histErr: (e && e.message) || '聊天記錄沒有帶進去' }; });
       });
     }).then(function (x) {
+      // 角色卡帶了玩家原本的介面設定（救回遺失資料用）：問過再套用，只收介面類的鍵；聊天室外觀裡舊角色的那一格換成新角色
+      var P = d.prefs && typeof d.prefs === 'object' ? d.prefs : null;
+      var OK_PREF = /^warmth\.(chat\.look|wxtheme|roomstyle|scene|home\.layout|home\.widgets|home\.duo|home\.duo\.cfg|widgets|icons|ncm\.theme|dream\.skin|kb|wx\.star|wx\.tone)$/;
+      if (P && P.keys && typeof window.confirm === 'function' && window.confirm('這張角色卡也帶了原本的介面設定（聊天介面、主題、主畫面排版）。要一起還原嗎？\n會換掉這台現在的這些設定。')) {
+        var nsc = 'c' + String(x.ch.id).replace(/[^\w]/g, '').slice(-12), osc = String(P.scope || '');
+        Object.keys(P.keys).forEach(function (k) {
+          var v = P.keys[k]; if (!OK_PREF.test(k) || typeof v !== 'string') return;
+          if (osc && k === 'warmth.chat.look') v = v.split('"' + osc + '"').join('"' + nsc + '"');
+          try { localStorage.setItem(k, v); } catch (e) { /* 空間不夠：略過這一項 */ }
+        });
+      }
       // 角色卡帶了聊天背景（餘溫完整角色卡）：設成這個角色聊天室的背景（和聊天室「自己的背景」同一種存法）
       if (typeof d.chatWall === 'string' && /^data:image\//.test(d.chatWall)) {
         try {
           var sc = 'c' + String(x.ch.id).replace(/[^\w]/g, '').slice(-12);
           localStorage.setItem('warmth.chat.wallimg.' + sc, d.chatWall);
           var L = lsGet('warmth.chat.look', {}); if (!L || typeof L !== 'object') L = {};
-          L.wall = L.wall && typeof L.wall === 'object' ? L.wall : {}; L.wall[sc] = { k: 'custom', blur: 0, dim: 20 };
+          L.wall = L.wall && typeof L.wall === 'object' ? L.wall : {}; if (!L.wall[sc] || L.wall[sc].k !== 'custom') L.wall[sc] = { k: 'custom', blur: 0, dim: 20 };
           lsSet('warmth.chat.look', L);
         } catch (e) { /* 空間不夠：略過背景，角色照樣建好 */ }
       }
