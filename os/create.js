@@ -1162,6 +1162,27 @@
           .then(function (r) { return { ch: ch, conv: conv, hist: (r && r.count) || 0 }; }, function (e) { return { ch: ch, conv: conv, histErr: (e && e.message) || '聊天記錄沒有帶進去' }; });
       });
     }).then(function (x) {
+      // 角色卡帶了玩家原本的介面設定（救回遺失資料用）：問過再套用，只收介面類的鍵；聊天室外觀裡舊角色的那一格換成新角色
+      var P = d.prefs && typeof d.prefs === 'object' ? d.prefs : null;
+      var OK_PREF = /^warmth\.(profile|player|closet2|wallpaper|chat\.wallimg\.all|chat\.look|wxtheme|roomstyle|scene|home\.layout|home\.widgets|home\.duo|home\.duo\.cfg|widgets|icons|ncm\.theme|dream\.skin|kb|wx\.star|wx\.tone)$/;
+      if (P && P.keys && typeof window.confirm === 'function' && window.confirm('這張角色卡也帶了原本的設定（自己的頭像和名字、桌布、聊天介面、主題、主畫面排版）。要一起還原嗎？\n會換掉這台現在的這些設定。')) {
+        var nsc = 'c' + String(x.ch.id).replace(/[^\w]/g, '').slice(-12), osc = String(P.scope || '');
+        Object.keys(P.keys).forEach(function (k) {
+          var v = P.keys[k]; if (!OK_PREF.test(k) || typeof v !== 'string') return;
+          if (osc && k === 'warmth.chat.look') v = v.split('"' + osc + '"').join('"' + nsc + '"');
+          try { localStorage.setItem(k, v); } catch (e) { /* 空間不夠：略過這一項 */ }
+        });
+      }
+      // 角色卡帶了聊天背景（餘溫完整角色卡）：設成這個角色聊天室的背景（和聊天室「自己的背景」同一種存法）
+      if (typeof d.chatWall === 'string' && /^data:image\//.test(d.chatWall)) {
+        try {
+          var sc = 'c' + String(x.ch.id).replace(/[^\w]/g, '').slice(-12);
+          localStorage.setItem('warmth.chat.wallimg.' + sc, d.chatWall);
+          var L = lsGet('warmth.chat.look', {}); if (!L || typeof L !== 'object') L = {};
+          L.wall = L.wall && typeof L.wall === 'object' ? L.wall : {}; if (!L.wall[sc] || L.wall[sc].k !== 'custom') L.wall[sc] = { k: 'custom', blur: 0, dim: 20 };
+          lsSet('warmth.chat.look', L);
+        } catch (e) { /* 空間不夠：略過背景，角色照樣建好 */ }
+      }
       var H = lsGet(HKEY, []);
       H.unshift({ id: x.ch.id, name: d.name.trim(), avatar: d.avatar || '', conv: x.conv || '', at: Date.now(), how: d.mode === 'adv' ? '詳細創建' : d.imported ? '匯入' : '快速創建', sid: d.social.id || '' });
       lsSet(HKEY, H.slice(0, 50));
@@ -1229,7 +1250,7 @@
   function str(x) { return typeof x === 'string' ? x.trim() : ''; }
   function fromCard(j, img) {
     var d = blank(); d.mode = 'adv'; d.imported = true;
-    if (j && j.app === 'warmth' && j.draft) { d = normalize(Object.assign({}, j.draft, { id: blank().id })); d.imported = true; return d; }
+    if (j && j.app === 'warmth' && j.draft) { d = normalize(Object.assign({}, j.draft, { id: blank().id })); d.imported = true; if (img) d.avatar = img; return d; }   // 角色卡 PNG：圖片當頭像
     var c = j && j.data && (j.spec || j.spec_version) ? j.data : j || {};
     var nm = str(c.name || c.char_name || c.characterName);
     var swap = function (t) { return String(t || '').replace(/\{\{\s*user\s*\}\}|<USER>/gi, '你').replace(/\{\{\s*char\s*\}\}|<BOT>/gi, nm || 'TA'); };
@@ -1330,6 +1351,19 @@
   function importFile(f) {
     var I = S.imp || (S.imp = { text: '', parsed: null, note: '' });
     var name = String(f.name || '').toLowerCase();
+    // 還原包（zip）：裡面的餘溫角色卡 PNG 就是全部資料，拿出來照角色卡 PNG 匯入
+    if (/\.zip$/.test(name) || /zip/.test(f.type || '')) {
+      var Z = window.YWDocRead;
+      if (!Z || !Z.unzip) { toast('這個版本讀不了 zip，請改選裡面的角色卡圖片'); return; }
+      Z.unzip(f, function (n) { return /\.png$/i.test(n) && !/(^|\/)__MACOSX\//.test(n); }).then(function (z) {
+        var ks = Object.keys(z || {}).sort(function (a, b) { return (/角色卡/.test(b) ? 1 : 0) - (/角色卡/.test(a) ? 1 : 0); });
+        var hit = null;
+        ks.some(function (k) { var t = pngText(z[k].buffer.slice(z[k].byteOffset, z[k].byteOffset + z[k].byteLength)); if (t.chara || t.ccv3) { hit = k; return true; } return false; });
+        if (!hit) { toast('這個 zip 裡沒有角色卡'); return; }
+        importFile(new File([z[hit]], hit.split('/').pop(), { type: 'image/png' }));
+      }).catch(function (e) { toast(e && e.message ? e.message : '讀不出這個 zip'); });
+      return;
+    }
     if (/\.png$/.test(name) || f.type === 'image/png') {
       f.arrayBuffer().then(function (buf) {
         var tx = pngText(buf), j = b64json(tx.ccv3 || tx.chara || '');
@@ -1546,7 +1580,7 @@
       }).catch(function (e) { if (S.d === d) d.avatar = ''; toast(e && e.message ? e.message : '頭像沒有上傳成功'); }).then(function () { S.busy = ''; render(); });
     });
   }
-  function pickImport() { filePick('.png,.json,.txt,.md,.pdf,.docx,image/png,application/json,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document', importFile); }
+  function pickImport() { filePick('.png,.zip,.json,.txt,.md,.pdf,.docx,image/png,application/zip,application/json,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document', importFile); }
 
   // ---------- 給 create-more.js 用 ----------
   window.YWCreate = {
