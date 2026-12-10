@@ -22,7 +22,7 @@
 
   const LS = "yw_mcp_agent_v1";
   const MAX_MARKS = 2;                 // 一則回覆最多處理幾個工具標記
-  const LOOP_N = 4, LOOP_MS = 180e3;   // 同一段對話三分鐘內最多連續用幾輪工具（防止 TA 一直叫工具叫不停）
+  const LOOP_N = 6, LOOP_MS = 180e3;   // 你沒再說話的三分鐘內，TA 最多自己連續用幾輪工具（防止叫不停）；你一傳訊息就重新算（美團那台點一次餐要 4～6 輪）
   const EXT_MS = 10 * 60e3, EXT_TURNS = 2;   // 外部記憶的命中在系統提示裡留多久
   const RES_MAX = 1500;                // 每個工具結果交給 TA 的字數上限
   const MARK = /\[\[\s*工具\s+([\s\S]*?)\]\](?!\])/g;
@@ -261,7 +261,7 @@
   let chain = Promise.resolve();
   function handleMessage(m) {
     if (!m || !m.sender || m.sender === "system") return false;
-    if (m.sender === "user") { prefetch(m); return false; }
+    if (m.sender === "user") { if (m.conversationId) { rounds.delete(m.conversationId); loopNoted.delete(m.conversationId); } prefetch(m); return false; }
     if (!/^(text|voice)$/.test(String(m.kind || "text"))) return false;
     const txt = String(m.content || "") + " " + String((m.meta && m.meta.transcript) || "");
     if (txt.indexOf("工具") < 0) return false;

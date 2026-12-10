@@ -47,7 +47,11 @@
   function servers() {
     let list = [];
     try { const M = window.WMCP; list = M && M.servers ? M.servers() : []; } catch { list = []; }
-    return (Array.isArray(list) ? list : []).filter((s) => s && /meituan|美團|美团|waimai/i.test(String(s.name || "") + " " + String(s.url || "") + " " + String((s.info && s.info.name) || ""))).map((s) => ({ name: String(s.name || (s.info && s.info.name) || "美團"), on: !!s.on, err: !!s.err }));
+    // ok：開著、連得上、有工具、不是 STDIO／舊版 SSE（這兩種瀏覽器呼叫不到，要先經橋接器）——跟 os/mcp-agent.js 判斷「能用」的條件一樣
+    return (Array.isArray(list) ? list : []).filter((s) => s && /meituan|美團|美团|waimai/i.test(String(s.name || "") + " " + String(s.url || "") + " " + String((s.info && s.info.name) || ""))).map((s) => ({
+      name: String(s.name || (s.info && s.info.name) || "美團"), on: !!s.on, err: !!s.err,
+      ok: !!(s.on && !s.err && Array.isArray(s.tools) && s.tools.length && s.transport !== "stdio" && s.transport !== "sse")
+    }));
   }
 
   /** 這位角色現在真的能用、而且是美團那台服務的工具（萬物互聯的總開關、權限、角色等級都過了才算；os/mcp-agent.js 的 avail） */
@@ -145,9 +149,10 @@
     const txt = String(m.content || "") + " " + String((m.meta && m.meta.transcript) || "");
     if (!/美團|美团/.test(txt)) return false;
     if (!cfg().on) return false;
-    if (m.id) { if (seen.has(m.id)) return false; if (seen.size > 400) seen.clear(); seen.add(m.id); }
+    if (m.id && seen.has(m.id)) return false;
     const plan = parseMarks(txt)[0];   // 一則回覆最多一個
-    if (!plan || !m.conversationId) return false;
+    if (!plan || !m.conversationId) return false;   // 標記還沒寫完（或沒有）：先不記成看過，等完整的那一版再來
+    if (m.id) { if (seen.size > 400) seen.clear(); seen.add(m.id); }
     window.fetch("/api/conversations/" + encodeURIComponent(m.conversationId) + "/action", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "mtplan", keyword: plan.keyword, items: plan.items, budget: plan.budget, reason: plan.reason, src: String(m.id || "") })
@@ -219,7 +224,7 @@
     if (!root) return;
     if (cur) close(cur);
     root.toggleAttribute("data-dark", dark());
-    const c = cfg(), sv = servers(), live = sv.filter((s) => s.on && !s.err);
+    const c = cfg(), sv = servers(), live = sv.filter((s) => s.ok);
     const el = document.createElement("div");
     el.className = "ywmt-sheet";
     el.setAttribute("role", "dialog");

@@ -394,7 +394,7 @@
     else if (m.kind === 'action') {
       if (act.type === 'photo') { o.pic = String(act.url || ''); o.picCap = String(act.caption || ''); o.picGrad = Array.isArray(act.gradient) ? act.gradient.slice(0, 3) : null; o.text = ''; }
       else if (act.type === 'redpacket' || act.type === 'transfer') o.money = { type: act.type === 'redpacket' ? 'rp' : 'tf', amt: +act.amount || 0, note: String(act.note || ''), st: String(act.status || '') };
-      else if (act.type === 'music' || act.type === 'location' || act.type === 'order' || act.type === 'remind') o.card = Object.assign({}, act, { kind: act.type, content: text, song: meta.song || null });
+      else if (act.type === 'music' || act.type === 'location' || act.type === 'order' || act.type === 'remind' || act.type === 'mtplan') o.card = Object.assign({}, act, { kind: act.type, content: text, song: meta.song || null });
       else o.from = 'sys';
     }
     if (!String(o.text || '').trim() && !o.pic && !o.picGrad && !o.picCap && !o.voice && !o.stk && !o.money && !o.card) return null;
@@ -408,6 +408,7 @@
     if (c.kind === 'location') return '傳來一個位置：' + (c.place || c.name || c.content || '');
     if (c.kind === 'order') return '幫你點了外賣：' + ((c.items || []).join('、') || c.content || '');
     if (c.kind === 'remind') return '提醒：' + (c.note || c.content || '');
+    if (c.kind === 'mtplan') return '幫你配了一份美團外賣清單：' + ((c.items || []).map(function (x) { return x && x.name ? x.name + (x.qty > 1 ? '×' + x.qty : '') : ''; }).filter(Boolean).join('、') || c.keyword || '') + (+c.budget ? '（' + (+c.budget) + ' 元內）' : '');
     return String(c.content || '');
   }
   // kind：say 台詞（掛名牌）｜act 動作旁白（不掛名牌，靠左）｜narr 系統旁白（置中）｜pic、stk、money 事件旁白（置中）｜voice 語音（掛名牌）
