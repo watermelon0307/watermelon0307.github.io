@@ -539,7 +539,7 @@
   }
 
   // ---------- 性格版本（同一位 TA 存幾套人設，切換時聊天記錄、記憶、關係都共用；後端 /api/characters/:id/versions） ----------
-  var VER_MAX = 4, A_VER;
+  var VER_MAX = 5, A_VER;
   function verOf(ch) {
     var dt = (ch && ch.data) || {}, v = Array.isArray(dt.versions) && dt.versions.length ? dt.versions : [{ id: 'v1', name: '原本的樣子' }];
     return { v: v, act: v.some(function (x) { return x.id === dt.activeVersion; }) ? dt.activeVersion : v[0].id };
