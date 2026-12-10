@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="AI"></script>
 <link rel="stylesheet" href="ai.css">
+<link rel="stylesheet" href="core-studio.css">
 </head>
 <body>
 <div id="airoot" data-wos-root>
@@ -21,10 +22,12 @@
     <p class="loading" role="status">讀取設定中…</p>
   </main>
   <section id="editor" class="editor" hidden aria-modal="true" role="dialog" aria-labelledby="ed-title"></section>
+  <section id="studio" class="editor" hidden aria-modal="true" role="dialog" aria-labelledby="cs-title"></section>
   <section id="sheet" class="sheet" hidden aria-modal="true" role="dialog" aria-labelledby="sh-title"></section>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </div>
 <script src="ocr.js"></script>
+<script src="core-studio.js"></script>
 <script src="ai.js"></script>
 </body>
 </html>

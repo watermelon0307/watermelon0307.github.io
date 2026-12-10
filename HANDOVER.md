@@ -207,6 +207,31 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試：`node tools/moments-test/moments.e2e.mjs`（27 項）。
 - 介面工作室的預覽對話＝最近聊過天的角色（`os/demo-chars.js` 的 Studio；聊得夠多就用你們真的最近幾句）。還沒換的：Main 隱藏對話框的讀屏文字。
 
+## 7d. 視覺小說模式：介面與背景包、匯入立繪包的服裝（12/10）
+
+- `os/vn-skin.js`（`window.YWVNSkin`）：使用者在設置 › 介面風格匯入 zip（`manifest.json` 的 `type: "vnskin"`），存在這台裝置的 IndexedDB `warmth-vnskin`，不上傳。換對話框、手寫選單字樣、背景圖；`style: "ebox"` 是空盒子版面（`vn.css` 的 `[data-skin="ebox"]`：人站正中間半身、底部霧面字幕帶、紫色小名字、台詞加引號、History／Save／Load／Skip／Auto／Preferences 圖片選單）。
+- 背景：設置 › 背景 可固定這段聊天用哪張，不固定就照 manifest 的 `auto`（清晨／白天／黃昏／夜）換。偏好存在 `warmth.vn.v1` 的 `skin`、`bg[聊天室]`。
+- `os/vn-pack.js`：匯入的立繪包 zip 可以帶 `manifest.json`（和內建包同格式，子資料夾＝服裝），`suggestFor.names` 對得上角色名字（中文可部分包含）就自動綁。上限改成 400 張／160MB。
+- 名牌顏色（12/10）：每個說話的人名字顏色不同，空盒子版面是「自己的顏色＋一圈白邊」。順序：介面包 manifest 的 `names`（`{"林創": "#3F64A6"}`，名字可部分包含）→ 內建林創藍 #3F64A6、左見紅 #E2342D、Load 紫 #7B4FE0 → 其他角色照編號從 8 色裡固定分一個（`os/vn.js` 的 `nameColor`／`paintName`，CSS 變數 `--vn-nc`）。回想、輪到你時的上一句也跟著上色。
+- App 配樂可以匯入自己的音樂（12/10）：設定 › App 配樂 › 曲庫最下面「匯入自己的音樂」。音檔存在這台裝置的 IndexedDB `warmth-ost-local`，代號 `u-…`，跟內建的歌一樣能指定給任何 App；刪掉時用到它的 App 換回預設（`os/ost.js` 的 `addLocal`／`removeLocal`）。新增「視覺小說模式」這一格（頁面代號 `VN`），舞台開著時 `vn.js` 呼叫 `WarmthOST.sub('VN')`。她的空盒子歌（〈她堅强又不服輸〉〈慢性毒藥〉，YuKIluv7）目前由她自己在裝置上匯入。
+- 空盒子素材（12/10 起內建）：她表示已取得使用同意，素材放進倉庫：立繪包 `assets/sprites/zuojian`、`linchuang`（內建包 `b:zuojian`、`b:linchuang`，名字是左見／林創的角色自動套上），介面與背景 `assets/vnskin/emptybox`（`b:emptybox`）。視覺小說模式**預設就用空盒子**（`warmth.vn.v1` 的 `skin` 空白＝空盒子、`none`＝餘溫原本的樣子）。角色綁的是別台裝置匯入的 `u:` 包而這台沒有時，這台先用對得上的內建包（不改存檔）。原本的 zip 仍在她電腦 `C:\Users\User\warmth\vn-assets\`。版權註記見 THIRD_PARTY_NOTICES.md。
+
+- AI 服務常說「連不上這家服務商」（12/10）：`yw-relay.js` 的 `ywFx` 以前直接打一失敗（TypeError）就改走 relay，而且整段使用期間記住要轉送；iPad 切到背景、網路晃一下也算。現在先等畫面回到前面、隔 0.8 秒再直接打一次，第二次也失敗才當 CORS 走 relay；relay 本身連不上也再試一次。串流開始之後中途斷掉的沒有自動重試（怕重複扣費），還是錯誤卡＋重試。
+- 同一天：上游「overloaded」（502／503）、餘溫後端 546（WORKER_RESOURCE_LIMIT）在 `index.app.js` 的 `complete()` 裡最多自動再試兩次（等 1.5 秒、5 秒；429 依次數拉長），以前只試一次、等 0.7 秒，而且 546 不重試。後端回 `x-should-retry: false` 的照樣不重試。
+
+## 7e. 智能核心：模型調配台、狀態動畫、提示音（12/10）
+- 三個核心（`warmth-afterglow` 拾光／`warmth-binary` 雙星／`warmth-chaos` 失序）的後端在 `supabase/functions/llm`（v11，`CORES`）。
+- 外殼 `yw-cores.js`（排在 `yw-official.js` 後面，包在它的 fetch 外面）：只處理打到官方、model 是三個核心之一、而且是聊天／群聊（warmth.p=chat 或 k=chat|pet|poke|group|persona）的請求。
+  - 把調配台的設定寫成一段系統提示，插在 App 自己的系統提示後面（不改 temperature：推理模型會 400）。
+  - 畫面最上方的狀態膠囊：連線 → 生成（串流裡有 tool_calls 換成「調用工具」）→ 收束；503 顯示維護文案、5xx 顯示失敗文案；402／401 不顯示（各自有提示）。
+  - 回覆完成的提示音用 Web Audio 合成，沒有音檔。
+  - 設定在 localStorage `warmth.cores.v1`（`cores.{afterglow|binary|chaos}`、`prefs.{on,fx,sound,vol,reduce}`）。
+- 調配台畫面：`os/core-studio.js`＋`os/core-studio.css`，開在 AI 服務頁（`os/AI.html` 的 `#studio`）。首頁「餘溫智能核心」三張小卡點了打開；預設服務是餘溫官方時可以直接「改用 X 回覆」。
+- 「自動選擇 WARMTH AUTO」（model `warmth-auto`）：後端不認得這個名字，`yw-cores.js` 送出前照對話換成真的核心——有圖片、長篇（>600 字）、群聊 → 雙星；玩梗即興關鍵字 → 失序；其他 → 拾光。
+- 狀態文案（品牌文件第 09 節）：連線 → 思考（1.4 秒還沒有字、或串流裡有 reasoning）→ 調用工具 → 生成（三個核心各自的文案）；失敗後下一次有字時先顯示「恢復連線」。「讀取記憶」沒做：記憶是在請求之前組進提示詞的，前端分不出來。
+- AI 服務頁上方的「選擇智能模型」：換的是「餘溫官方」服務的模型，不是預設時會一起設為預設；齒輪打開調配台。
+- 品牌文件裡的「自主模式」「工具模式」沒做成運行模式：要真的接排程和工具，提示詞做不到。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）

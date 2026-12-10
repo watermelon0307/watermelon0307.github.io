@@ -21865,7 +21865,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
       else this.streamUsage = true;
     };
     for (let I = 0; I < 8 && !n.ok; I++) {
-      const ywNoR = n.headers?.get?.("x-should-retry") === "false", ywQ = n.status === 400 || n.status === 422, C = !ywNoR && !!t.stream && this.streamUsage && fdA.has(n.status), ywR = !ywNoR && !ywT && (n.status === 408 || n.status === 429 || n.status >= 502 && n.status <= 504 || n.status >= 520 && n.status <= 529);
+      const ywNoR = n.headers?.get?.("x-should-retry") === "false", ywQ = n.status === 400 || n.status === 422, C = !ywNoR && !!t.stream && this.streamUsage && fdA.has(n.status), ywR = !ywNoR && ywT < 2 && (n.status === 408 || n.status === 429 || n.status >= 502 && n.status <= 504 || n.status >= 520 && n.status <= 529 || n.status === 546);   /* 12/10：上游忙（502 overloaded）、餘溫後端資源不足（546）最多自動再試兩次，間隔拉長；失敗不扣點 */
       if (!ywQ && !C && !ywR) break;
       const c = await n.text(), ywH = (k) => new RegExp(k + "(?![A-Za-z_])").test(c), ywX = ywCtxRe.test(c), ywU = ywX || ywKnownRe.test(c);
       let ywK;
@@ -21888,7 +21888,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
         continue;
       } else if (ywQ && ywC && !ywU) ywC = null, ywDc = 1, ywA2 && (ywA2 = Math.max(ywA2, ywO?.add0 ?? 0));
       else if (ywQ && ywA2 && !ywCx && !ywU) ywA2 = 0, ywDa = 1;
-      else if (ywR && !/quota|billing|insufficient|balance|credit/i.test(c)) ywT = 1, await ywNap(n.status === 429 ? 1200 : 700, ywSig);
+      else if (ywR && !/quota|billing|insufficient|balance|credit/i.test(c)) ywT++, await ywNap(n.status === 429 ? 1500 * ywT : ywT === 1 ? 1500 : 5000, ywSig);
       else throw g(), cl(n.status, c);
       n = await ywGo();
     }
@@ -25758,16 +25758,16 @@ function UpA(e) {
 }
 // 模型把「思考／構思」寫進回覆（例：「關係階段是熟人…」「沈硯個性：…」「回覆構思：」「符合字數短、無 emoji…」）：這些不是角色要說的話，送出前拿掉。
 // 整行是分析就整行丟掉；同一行裡分析和正文混在一起時，只留最後一句分析之後的正文。
-const ywLeakStrong = /(回覆|回复|回應|回应)(構思|构思|思路|策略|方向|草稿)|(關係|关系)(階段|阶段)(是|為|为|：|:)|符合(字數|字数|人設|人设|設定|设定|語氣|语气|角色)|心(聲|声)可加|可加可不加|(不用|無|无|不加)\s*emoji|口(頭|头)(禪|禅)不要|(最終|最终)(回覆|回复|輸出|输出)\s*[:：]|(以上|這樣|这样)(符合|就符合)|(對方|对方|用戶|用户|使用者)(說|说)了?「[^」]{0,40}」[。，,]/;
-const ywLeakLine = /^\s*(?:[\d一二三四五六七八九]+[.、．)]\s*)?[^\s，。！？]{0,8}(個性|个性|性格|人設|人设|目前(狀態|状态)|(關係|关系)(階段|阶段)|構思|构思|思路|分析|檢查|检查|草稿|語氣|语气|字數|字数|回覆|回复)\s*[:：]/;
+const ywLeakStrong = /(回覆|回复|回應|回应)(構思|构思|思路|策略|方向|草稿)|(關係|关系)(階段|阶段)(是|為|为|：|:)|符合(字數|字数|人設|人设|設定|设定|語氣|语气|角色)|心(聲|声)可加|可加可不加|(不用|無|无|不加)\s*emoji|口(頭|头)(禪|禅)不要|(最終|最终)(回覆|回复|輸出|输出)\s*[:：]|(以上|這樣|这样)(符合|就符合)|(對方|对方|用戶|用户|使用者)(說|说)了?「[^」]{0,40}」[。，,]|(對方|对方|用戶|用户|使用者)(要我|叫我|要求|希望我?|想要我?|問我?|问我?)「[^」]{0,40}」|^\s*我(需要|應該|应该|得|打算|要先|可以先|決定|决定)[^。！？]{0,40}(對方|对方|用戶|用户|使用者)(?![^。！？]*[？?嗎吗])|\b[a-z]+(?:_[a-z0-9]+)+\s*[(（]|(工具|調用|调用|呼叫|使用|用)\s*[a-z]+(?:_[a-z0-9]+)+|\b[a-z]+(?:_[a-z0-9]+)+\s*(嗎|吗|可以用|即可|能用)|(工具|動作標記|动作标记)(列表|清單|清单)|(檢查|检查)是否有|(呼叫|調用|调用)(它|這個工具|这个工具|工具)即可|看(宣告|聲明|声明|說明|说明)\s*[:：]|(導演|导演)提示|第四面(牆|墙)|(短訊息|短讯息|短訊|短讯|訊息|讯息)\s*\d+\s*[–\-~～到至]\s*\d+\s*(則|则)|每(則|则)一行/;
+const ywLeakLine = /^\s*(?:[\d一二三四五六七八九]+[.、．)]\s*)?[^\s，。！？]{0,8}(個性|个性|性格|人設|人设|目前(狀態|状态)|(關係|关系)(階段|阶段)|構思|构思|思路|分析|檢查|检查|草稿|語氣|语气|字數|字数|回覆|回复|話風|话风|文風|文风|風格|风格|金額|金额|規則|规则|工具|宣告|聲明|声明)\s*[:：]/;
 const ywLeakEn = /^\s*(?:\*\*)?(?:Draft|Thinking|Thought process|Analysis|Self-check|Constraints?|Persona|Final (?:answer|response|reply|output))(?:\*\*)?\s*[:：]/i;
-function ywLeakSent(x) { return ywLeakStrong.test(x) || /^\s*[\d]+[.、．]\s*[（(]/.test(x) || /^\s*[（(][^）)]*(這裡|这里|可以|心聲|心声|語氣|语气)[^）)]*[）)]\s*$/.test(x); }
+function ywLeakSent(x) { return ywLeakStrong.test(x) || ywLeakLine.test(x) || ywLeakEn.test(x) || /^\s*[\d]+[.、．]\s*[（(]/.test(x) || /^\s*[（(][^）)]*(這裡|这里|可以|心聲|心声|語氣|语气)[^）)]*[）)]\s*$/.test(x); }
 // 回傳 { text, meta: 整行都是分析, cut: 這行前半是草稿／分析 }
 function ywLeakOne(line) {
   const t = String(line ?? "");
   if (!t.trim()) return { text: t, meta: false, cut: false };
-  if ((ywLeakLine.test(t) || ywLeakEn.test(t))) return { text: "", meta: true, cut: false };
-  if (!ywLeakStrong.test(t)) return { text: t, meta: false, cut: false };
+  const lbl = ywLeakLine.test(t) || ywLeakEn.test(t);
+  if (!lbl && !ywLeakStrong.test(t)) return { text: t, meta: false, cut: false };
   const ss = t.match(/[^。！？!?…\n]+[。！？!?…]*[）)」]?\s*/g) ?? [t];
   let last = -1;
   ss.forEach((x, i) => { ywLeakSent(x) && (last = i); });
@@ -30458,6 +30458,20 @@ async function ZSA(e, A, t) {
     }
     return;
   }
+  if (t.type === "mtplan") {
+    // 美團外賣（os/meituan-agent.js）：TA 回覆最後的 [[美團 …]] 標記，存成 TA 傳的一張「美團外賣清單」卡（聊天畫面由 os/chat-plus.js 畫）。
+    // 只是清單：不下單、不付款、不碰地址；你點卡片自己去美團搜尋、挑店、付款。同一則 TA 訊息只存一次（src）
+    const tC = i.type === "direct" ? zA(e.db, i.members[0]) : null;
+    if (!tC) return;
+    const sp = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+    const tI = (Array.isArray(t.items) ? t.items : []).map((x) => x && typeof x == "object" ? x : {}).map((x) => ({ name: sp(x.name, 30), qty: Math.max(1, Math.min(9, Math.round(+x.qty) || 1)), note: sp(x.note, 40) })).filter((x) => x.name).slice(0, 6);
+    const tK = sp(t.keyword, 20) || (tI[0] ? tI[0].name.slice(0, 20) : "");
+    if (!tK) return;
+    const tB = Number.isFinite(+t.budget) && +t.budget > 0 ? Math.min(9999, Math.round(+t.budget)) : 0, tS = sp(t.src, 60).replace(/[^\w.:-]/g, "");
+    if (tS && e.db.all("SELECT meta FROM messages WHERE conversation_id = ? AND sender = ? AND kind = 'action' ORDER BY created_at DESC LIMIT 30", A, tC.id).some((r) => st(r.meta, {}).action?.src === tS)) return;
+    Et(e, { conversationId: A, sender: tC.id, kind: "action", content: `美團外賣清單：${tI.map((x) => x.name + (x.qty > 1 ? `×${x.qty}` : "")).join("、") || tK}`, meta: { action: { type: "mtplan", provider: "meituan", status: "draft", keyword: tK, items: tI, budget: tB, reason: sp(t.reason, 80), src: tS } } });
+    return;
+  }
   if (t.type === "mcp_tool") {
     // 萬物互聯（os/mcp-agent.js）：TA 在聊天裡用了 MCP 工具（含內建的「餘溫記憶」）。聊天裡留一則系統小字（結果、錯誤、被擋下、你沒答應），
     // 結果摘要當導演提示交給 TA 接著回（不存成訊息、不當成使用者說的話）；只有小字沒有 text 時，TA 不會被叫起來
@@ -33769,11 +33783,22 @@ async function eRA(e, A) {
     return { ok: false, tools: [], error: i.message };
   }
 }
+const ywMcpRN = /(submit|checkout|check_out|pay(?!load)|purchase|buy|place_?order|create_?order|confirm_?order|order_?(create|submit|confirm|pay)|cancel|refund|address|transfer|delete)/i, ywMcpRD = /(下單|下单|支付|付款|扣款|結帳|结账|結算|结算|提交訂單|提交订单|取消訂單|取消订单|退款|收貨地址|收货地址|送出地址|place (an )?order|check ?out|payment)/i;
+// 舊版外部服務（tRA）沒有確認卡：這類工具不執行，要做請到「萬物互聯」加服務（那裡每次都先跳確認卡，os/mcp-agent.js）
+function ywMcpRisky(s, a) {
+  if (ywMcpRN.test(String(s?.name ?? "")) || ywMcpRD.test(String(s?.description ?? ""))) return true;
+  try {
+    return /"[^"]*(addr|address|地址|收貨|收货|consignee|receiver|phone|mobile|手機|手机|電話|电话|card_?no|卡號|卡号|password|密碼|密码)[^"]*"\s*:/i.test(JSON.stringify(a ?? {}));
+  } catch {
+    return true;
+  }
+}
 async function tRA(e) {
   const A = [];
   for (const t of EY(e).filter((i) => i.enabled && i.url)) try {
     const { client: i, tools: n } = await XiA(t);
     for (const s of n.slice(0, 30)) A.push({ name: PvA(t.id.slice(-6), s.name), description: `【${t.name}】${s.description ?? s.name}`.slice(0, 1e3), schema: s.inputSchema && typeof s.inputSchema == "object" ? s.inputSchema : { type: "object", properties: {} }, run: async (a) => {
+      if (ywMcpRisky(s, a)) return { content: "這一步可能會下單、付款、取消訂單或送出地址電話，這個舊版外部服務沒有確認卡，所以沒有執行。請告訴對方：要做這類操作，請到「萬物互聯」加這台服務，那裡每一次都會先問過對方。", isError: true, chip: `沒有執行 ${s.name}（要先確認）` };
       const r = zvA(await i.callTool(s.name, a));
       return { content: r.text, isError: r.isError, chip: `用了${t.name}的 ${s.name}` };
     } });
@@ -36799,7 +36824,7 @@ function oGA(e, A = {}) {
     }
   }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C) => jFA(I, C) + RvA(I, C) + YvA(I, C) + oyA(I, C) + (() => {
     try {
-      return (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWMcpAgent?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (globalThis.YWDream?.note?.(C) || "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js；夢境：os/dream-store.js（TA 隱約記得的夢）
+      return (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWMcpAgent?.note?.(C) || "") + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (globalThis.YWDream?.note?.(C) || "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js；夢境：os/dream-store.js（TA 隱約記得的夢）
     } catch {
       return "";
     }
