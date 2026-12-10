@@ -216,6 +216,8 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - App 配樂可以匯入自己的音樂（12/10）：設定 › App 配樂 › 曲庫最下面「匯入自己的音樂」。音檔存在這台裝置的 IndexedDB `warmth-ost-local`，代號 `u-…`，跟內建的歌一樣能指定給任何 App；刪掉時用到它的 App 換回預設（`os/ost.js` 的 `addLocal`／`removeLocal`）。新增「視覺小說模式」這一格（頁面代號 `VN`），舞台開著時 `vn.js` 呼叫 `WarmthOST.sub('VN')`。她的空盒子歌（〈她堅强又不服輸〉〈慢性毒藥〉，YuKIluv7）目前由她自己在裝置上匯入。
 - 空盒子素材（12/10 起內建）：她表示已取得使用同意，素材放進倉庫：立繪包 `assets/sprites/zuojian`、`linchuang`（內建包 `b:zuojian`、`b:linchuang`，名字是左見／林創的角色自動套上），介面與背景 `assets/vnskin/emptybox`（`b:emptybox`）。視覺小說模式**預設就用空盒子**（`warmth.vn.v1` 的 `skin` 空白＝空盒子、`none`＝餘溫原本的樣子）。角色綁的是別台裝置匯入的 `u:` 包而這台沒有時，這台先用對得上的內建包（不改存檔）。原本的 zip 仍在她電腦 `C:\Users\User\warmth\vn-assets\`。版權註記見 THIRD_PARTY_NOTICES.md。
 
+- AI 服務常說「連不上這家服務商」（12/10）：`yw-relay.js` 的 `ywFx` 以前直接打一失敗（TypeError）就改走 relay，而且整段使用期間記住要轉送；iPad 切到背景、網路晃一下也算。現在先等畫面回到前面、隔 0.8 秒再直接打一次，第二次也失敗才當 CORS 走 relay；relay 本身連不上也再試一次。串流開始之後中途斷掉的沒有自動重試（怕重複扣費），還是錯誤卡＋重試。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）

@@ -11,6 +11,9 @@
  * 不改變行為的地方：狀態碼、內容、串流（SSE）都原樣回來，打字機效果照舊；
  * 中途取消（AbortController）照樣取消；金鑰只是換一個標頭帶過去，函式不會記錄它。
  * relay 函式沒部署的話，會回一句看得懂的話，而不是「Load failed」。
+ * 偶爾斷一下（12/10）：iPad 切到背景、螢幕鎖起來、網路晃一下，fetch 也會丟同一種 TypeError。
+ * 以前這一下就直接改走 relay，而且整段使用期間都記住「這個網域要轉送」；relay 也晃到的話，畫面就說「連不上這家服務商」。
+ * 現在：先等畫面回到前面，再直接重打一次；第二次也失敗才當作 CORS 改走 relay，relay 本身也多給一次機會。
  * relay 只給登入的帳號用（2026-12-09 審計 H2）：沒登入或登入過期時，relay 回 401 並帶 X-Warmth-Relay-Error: login，
  * 這裡把它講清楚（要重新登入），不讓人以為是中轉站的金鑰錯了。
  */
@@ -50,6 +53,25 @@
       new Promise(function (r) { setTimeout(function () { r(stored()); }, 4000); })
     ]);
   }
+  // 畫面在背景時（iPad 切走、鎖螢幕）先等回到前面再重試；最多等 10 分鐘，使用者按停止就不等
+  function visible(sig) {
+    if (!document.hidden) return Promise.resolve();
+    return new Promise(function (res, rej) {
+      var done = function (ok) { document.removeEventListener('visibilitychange', on); clearTimeout(t); if (sig) sig.removeEventListener('abort', ab); ok ? res() : rej(new DOMException('Aborted', 'AbortError')); };
+      var on = function () { if (!document.hidden) done(true); };
+      var ab = function () { done(false); };
+      var t = setTimeout(function () { done(true); }, 600000);
+      document.addEventListener('visibilitychange', on);
+      if (sig) sig.addEventListener('abort', ab, { once: true });
+    });
+  }
+  function pause(ms, sig) {
+    return new Promise(function (res, rej) {
+      var t = setTimeout(function () { if (sig) sig.removeEventListener('abort', ab); res(); }, ms);
+      var ab = function () { clearTimeout(t); rej(new DOMException('Aborted', 'AbortError')); };
+      if (sig) { if (sig.aborted) { ab(); return; } sig.addEventListener('abort', ab, { once: true }); }
+    });
+  }
   function hostOf(u) { try { return new URL(u, location.href).host; } catch (e) { return ''; } }
 
   var SKIP = { authorization: 1, 'content-type': 1, accept: 1, 'content-length': 1 };
@@ -78,8 +100,14 @@
         signal: init.signal
       });
     };
+    var sendRetry = function (tok) {
+      return send(tok).catch(function (e) {
+        if (init.signal && init.signal.aborted) throw e;
+        return pause(1200, init.signal).then(function () { return visible(init.signal); }).then(function () { return send(tok); });
+      });
+    };
     return token().then(function (tok) {
-      return send(tok).then(function (r) {
+      return sendRetry(tok).then(function (r) {
         // Supabase 擋下的是登入憑證（沒有 x-warmth-relay，代表沒進到 relay）：改用網站的公開金鑰再試一次
         if (tok && f.key && (r.status === 401 || r.status === 403) && !r.headers.get('x-warmth-relay')) return send('');
         return r;
@@ -118,9 +146,18 @@
       var pre = viaRelay(url, init);
       if (pre) return pre;
     }
+    var sig = init && init.signal;
     return fetch(url, init).catch(function (e) {
-      if (init && init.signal && init.signal.aborted) throw e;
+      if (sig && sig.aborted) throw e;
       if (!(e instanceof TypeError)) throw e;          // 有狀態碼的錯誤是真的 API 錯誤，不要蓋掉
+      // 可能只是斷一下（切到背景、網路晃）：等畫面回來、隔一秒，直接再打一次；成功就不用改走 relay
+      return pause(800, sig).then(function () { return visible(sig); }).then(function () { return fetch(url, init); }).catch(function (e2) {
+        if (sig && sig.aborted) throw e2;
+        if (!(e2 instanceof TypeError)) throw e2;
+        return null;
+      });
+    }).then(function (r) {
+      if (r) return r;
       var p = viaRelay(url, init);
       if (!p) {
         var e3 = new Error('這個中轉站不讓瀏覽器直接呼叫（CORS），要經過餘溫的 relay 轉一手，但這一頁讀不到登入設定。重新整理、確認已登入後再試一次。');
