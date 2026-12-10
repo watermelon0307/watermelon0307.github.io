@@ -18,6 +18,8 @@
     chev: '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
     lo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/></svg>',
     hi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>',
     mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5"/></svg>',
   };
   var EQ = '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>';
@@ -60,9 +62,13 @@
       '<div class="gc lib" id="lib">' + O.tracks.map(function (t) {
         var n = usedBy(t.id).length, on = st.id === t.id && st.playing, pv = st.preview === t.id;
         return '<div class="trow" data-act="pv" data-id="' + t.id + '">' + art(t, on) +
-          '<span class="t"><b>' + (on ? EQ : '') + esc(t.name) + '</b><span>' + esc(t.sub) + '<i class="du">' + mmss(t.dur) + '</i><i>' + (n ? '用在 ' + n + ' 個 App' : '還沒用到') + '</i></span></span>' +
+          '<span class="t"><b>' + (on ? EQ : '') + esc(t.name) + (t.local ? '<span class="tag">本機</span>' : '') + '</b><span>' + esc(t.sub) + '<i class="du">' + mmss(t.dur) + '</i><i>' + (n ? '用在 ' + n + ' 個 App' : '還沒用到') + '</i></span></span>' +
+          (t.local ? '<button type="button" class="pv del" data-act="del" data-id="' + t.id + '" aria-label="刪掉 ' + esc(t.name) + '">' + SVG.trash + '</button>' : '') +
           '<button type="button" class="pv' + (pv ? ' on' : '') + '" data-act="pv" data-id="' + t.id + '" aria-label="' + (pv ? '停止試聽 ' : '試聽 ') + esc(t.name) + '">' + (pv ? SVG.pause : SVG.play) + '</button></div>';
-      }).join('') + '</div>';
+      }).join('') +
+      (O.addLocal ? '<label class="trow imp"><span class="art imp" aria-hidden="true">' + SVG.plus + '</span><span class="t"><b>匯入自己的音樂</b><span>mp3、m4a 都可以，一次可選好幾首。只存在這台裝置，不會上傳</span></span>' +
+        '<input type="file" id="impF" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav,.flac" multiple hidden></label>' : '') +
+      '</div>';
   }
   function appsHtml() {
     var h = '<div class="sec"><i></i>每個 App 的配樂<b></b></div>';
@@ -172,7 +178,7 @@
     box.innerHTML = O.tracks.map(function (t) {
       var on = st.id === t.id && st.playing;
       return '<button type="button" class="opt" role="radio" aria-checked="' + (cur === t.id) + '" data-act="choose" data-id="' + t.id + '">' + art(t, on) +
-        '<span class="t"><b>' + (on ? EQ : '') + esc(t.name) + (a.def === t.id ? '<span class="tag def">預設</span>' : '') + '</b><span>' + esc(t.sub) + '</span></span><span class="du">' + mmss(t.dur) + '</span><span class="radio" aria-hidden="true"></span></button>';
+        '<span class="t"><b>' + (on ? EQ : '') + esc(t.name) + (a.def === t.id ? '<span class="tag def">預設</span>' : '') + (t.local ? '<span class="tag">本機</span>' : '') + '</b><span>' + esc(t.sub) + '</span></span><span class="du">' + mmss(t.dur) + '</span><span class="radio" aria-hidden="true"></span></button>';
     }).join('') +
       '<button type="button" class="opt" role="radio" aria-checked="' + (cur === 'none') + '" data-act="choose" data-id="none"><span class="mute" aria-hidden="true">' + SVG.mute + '</span>' +
       '<span class="t"><b>無音樂' + (a.def === 'none' ? '<span class="tag def">預設</span>' : '') + '</b><span>打開這個 App 時安靜</span></span><span class="radio" aria-hidden="true"></span></button>';
@@ -199,6 +205,14 @@
     if (!b) return;
     var act = b.getAttribute('data-act');
     if (act === 'toggle') { O.toggle(); return; }
+    if (act === 'del') {
+      e.stopPropagation();
+      var did = b.getAttribute('data-id'), dt = O.track(did);
+      if (!dt) return;
+      if (b.getAttribute('data-arm') !== '1') { b.setAttribute('data-arm', '1'); b.classList.add('arm'); toast('再按一次就刪掉「' + dt.name + '」'); setTimeout(function () { b.removeAttribute('data-arm'); b.classList.remove('arm'); }, 2600); return; }
+      O.removeLocal(did).then(function () { render(); toast('刪掉了「' + dt.name + '」，用到它的 App 換回預設'); });
+      return;
+    }
     if (act === 'pv') { O.preview(b.getAttribute('data-id')); return; }
     if (act === 'mode') { O.setConfig({ mode: b.getAttribute('data-v') }); render(); return; }
     if (act === 'resume') { O.setConfig({ resume: b.getAttribute('data-v') === '1' }); render(); return; }
@@ -218,6 +232,19 @@
     }
   });
   main.addEventListener('change', function (e) {
+    if (e.target.id === 'impF') {
+      var fs = Array.prototype.slice.call(e.target.files || []);
+      e.target.value = '';
+      if (!fs.length) return;
+      toast('匯入中…');
+      O.addLocal(fs).then(function (r) {
+        render();
+        var msg = r.added.length ? '加進曲庫了：' + r.added.map(function (t) { return t.name; }).join('、') : '';
+        if (r.skipped.length) msg += (msg ? '；' : '') + r.skipped.map(function (x) { return x.name + '（' + x.why + '）'; }).join('、') + ' 沒有匯入';
+        toast(msg || '沒有匯入任何歌');
+      }, function (err) { toast('匯入失敗：' + ((err && err.message) || '再試一次')); });
+      return;
+    }
     if (e.target.id === 'cOn') { O.setConfig({ on: e.target.checked }); toast(e.target.checked ? 'App 配樂開了' : 'App 配樂關了'); }
   });
   main.addEventListener('input', function (e) {

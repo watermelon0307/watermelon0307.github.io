@@ -213,6 +213,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 背景：設置 › 背景 可固定這段聊天用哪張，不固定就照 manifest 的 `auto`（清晨／白天／黃昏／夜）換。偏好存在 `warmth.vn.v1` 的 `skin`、`bg[聊天室]`。
 - `os/vn-pack.js`：匯入的立繪包 zip 可以帶 `manifest.json`（和內建包同格式，子資料夾＝服裝），`suggestFor.names` 對得上角色名字（中文可部分包含）就自動綁。上限改成 400 張／160MB。
 - 名牌顏色（12/10）：每個說話的人名字顏色不同，空盒子版面是「自己的顏色＋一圈白邊」。順序：介面包 manifest 的 `names`（`{"林創": "#3F64A6"}`，名字可部分包含）→ 內建林創藍 #3F64A6、左見紅 #E2342D、Load 紫 #7B4FE0 → 其他角色照編號從 8 色裡固定分一個（`os/vn.js` 的 `nameColor`／`paintName`，CSS 變數 `--vn-nc`）。回想、輪到你時的上一句也跟著上色。
+- App 配樂可以匯入自己的音樂（12/10）：設定 › App 配樂 › 曲庫最下面「匯入自己的音樂」。音檔存在這台裝置的 IndexedDB `warmth-ost-local`，代號 `u-…`，跟內建的歌一樣能指定給任何 App；刪掉時用到它的 App 換回預設（`os/ost.js` 的 `addLocal`／`removeLocal`）。新增「視覺小說模式」這一格（頁面代號 `VN`），舞台開著時 `vn.js` 呼叫 `WarmthOST.sub('VN')`。她的空盒子歌（〈她堅强又不服輸〉〈慢性毒藥〉，YuKIluv7）是有版權的商業音樂，**不放進公開倉庫**，由她自己在裝置上匯入。
 - 空盒子的立繪、介面、背景是**使用者自己遊戲解包的官方美術，不能放進這個公開倉庫**。轉檔後的 zip 只在她電腦的 `C:\Users\User\warmth\vn-assets\`（.gitignore 也擋了 `vn-assets/`）。
 
 ## 8. localStorage 一覽

@@ -559,6 +559,8 @@
   // 舞台
   // ============================================================
   var V = null;   // 目前開著的舞台
+  // App 配樂：舞台開著時換成「視覺小說模式」那一首（設定 › App 配樂可以指定，也可以用自己匯入的歌）
+  function ostSub(on) { try { var O = window.top.WarmthOST; if (O && O.sub && O.app && O.app('VN')) O.sub(on ? 'VN' : null); } catch (e) { /* 略過 */ } }
 
   function open(src, opts) {
     opts = opts || {};
@@ -649,6 +651,7 @@
       requestAnimationFrame(function () { el.style.opacity = ''; });
       later(1800, function () { el.classList.remove('enter'); });
       document.documentElement.classList.add('vn-on');
+      ostSub(true);
       if (!p.hint) { setPrefs(function (x) { x.hint = true; }); later(2400, function () { toast('點一下看下一句，輪到你時直接在框裡打字'); }); }
       later(3400, tipCast);
     };
@@ -680,6 +683,7 @@
     // 打到一半的字放回一般聊天
     try { if (v.ta && v.src.active()) v.src.setDraft(v.ta.value); } catch (e) { /* 略過 */ }
     document.documentElement.classList.remove('vn-on');
+    ostSub(false);
     var done = function () {
       Object.keys(v.sprites).forEach(function (id) { wlDrop(v.sprites[id]); });
       if (v.el.parentNode) v.el.parentNode.removeChild(v.el);
