@@ -1,457 +1,406 @@
-/* 時光番茄鐘（os/TimeLab.html）主程式
- * 分頁：專注（場景、陪讀角色、寵物、插畫番茄鐘）／任務（今日任務、每週習慣打卡）／音景（12 軌環境音混音）／花園（時光花園、花卉圖鑑、收藏、每月挑戰）／統計。
- * 風格：日系手繪插畫 × 治癒系，六種介面風格（cfg.theme）、13 種番茄鐘造型（cfg.face），沒有任何像素圖、像素字或 8-bit 音效。
- * 資料和計時規則都在 ../yw-timelab.js（桌面組件共用同一份）；聲音在 timelab-sound.js；圖在 timelab-art.js。
- * 專注限制只做網頁做得到的：離開頁面時提醒、沉浸畫面、考試模式要長按才能退出。封鎖別的 App 要等手機 App 版（見最下面的說明）。 */
+/* 時光研究所（os/TimeLab.html）主程式：外框、六個分頁、共用面板、「專注」分頁
+ * 分頁：專注（番茄鐘、場景、陪讀）／任務（待辦、習慣、日程）／音境（環境音混合）／花園（植物、寵物、房間、收藏）／挑戰（每日、每週、每月）／手帳（統計、日記、計畫、成就、回顧）。
+ *   其他分頁在各自的檔案：timelab-tasks.js、timelab-studio.js、timelab-garden.js、timelab-quest.js、timelab-book.js；陪讀角色與監督員在 timelab-comp.js。
+ *   它們透過 window.TLApp 註冊畫面（view）、按鈕（on）、輸入（input／change／enter）、每 250ms 的更新（tick）和事件（hook）。
+ *   這支檔案在它們之前載入，DOMContentLoaded 之後才開始畫，所以後面載入的分頁都來得及註冊。
+ * 資料和計時規則在 ../yw-timelab.js（主畫面組件共用同一份）；聲音在 timelab-sound.js；圖在 timelab-art.js。
+ * 風格：日系手繪 × 治癒系，十三種主題（cfg.theme）、十七種番茄鐘造型（cfg.face）。全站不用像素圖、像素字、8-bit 音效、馬賽克、復古街機按鈕。
+ * 網頁做得到的專注限制：離開這一頁再回來時監督員提醒、沉浸畫面（可設定長按才能退出）、在 WARMTH OS 裡擋黑名單／白名單的 App（os/timelab-guard.js）。
+ *   擋手機上其他 App、鎖定畫面即時動態，要原生 App 的系統權限，網頁版做不到（設定裡有說明）。 */
 (function () {
   'use strict';
   var W = window.WOS, TL = window.YWTimeLab, SND = window.TLSound, A = window.TLArt;
-  var root = document.getElementById('tlroot'), view = document.getElementById('tlview'), nav = document.getElementById('tlnav');
-  var sheetWrap = document.getElementById('tlsheet'), toastEl = document.getElementById('tltoast'), imm = document.getElementById('tlimm');
+  var root = document.getElementById('tlroot');
   if (!root || !TL || !A) return;
+  var view = byId('tlview'), nav = byId('tlnav'), sheetWrap = byId('tlsheet'), toastEl = byId('tltoast'), imm = byId('tlimm');
+  function byId(id) { return document.getElementById(id); }
 
-  var TABS = [['focus', '專注'], ['tasks', '任務'], ['sound', '音景'], ['garden', '花園'], ['stats', '統計']];
-  var GSUB = [['plot', '花園', 'garden'], ['dex', '圖鑑', 'book'], ['col', '收藏', 'gift'], ['quest', '挑戰', 'flag']];
-  // [id, 名稱, 說明, 預覽背景, 卡片色, 狀態列底色, 深色?, 點按音效]
-  var THEMES = [['forest', '森系手繪', '鼠尾草綠、奶油白、蠟筆線條和紙張', 'linear-gradient(160deg,#FBF6EC,#E6EEDB)', '#FFFDF7', '#FBF6EC', 0, 'jelly'],
-    ['berry', '草莓奶油', '淡粉色、蝴蝶結、甜點、軟軟的圓角', 'linear-gradient(160deg,#FFF0F4,#FFE1EA)', '#FFFFFF', '#FFF0F4', 0, 'cream'],
-    ['aqua', '水色夢境', '水藍、玻璃、水母和流動的光', 'linear-gradient(160deg,#CFF1FA,#DDE4FF 60%,#F0E4FF)', 'rgba(255,255,255,.7)', '#CFF1FA', 0, 'drop'],
-    ['goth', '黑粉地雷系', '黑與粉、蕾絲、玫瑰、緞帶', 'linear-gradient(160deg,#2A1A26,#17111A)', '#F08DB5', '#17111A', 1, 'jelly'],
-    ['rainy', '雨夜書房', '暖暖的檯燈、窗外下著雨', 'linear-gradient(160deg,#3A3240,#1E1C26)', '#E3B76A', '#2A2733', 1, 'drop'],
-    ['glass', '液態玻璃', '半透明視窗、漸層、光的折射', 'radial-gradient(60% 60% at 20% 20%,#FF9FC8,transparent),radial-gradient(60% 60% at 90% 70%,#8FB0FF,transparent),#E8DEFF', 'rgba(255,255,255,.55)', '#F0E6FF', 0, 'drop']];
-  var COLK = [['pet', '寵物', 'paw'], ['decor', '家具', 'sofa'], ['face', '番茄鐘造型', 'face'], ['scene', '專注場景', 'flag']];
-  var GUARDS = [['free', '自由模式', '不限制，想離開就離開'], ['light', '輕度模式', '離開這一頁再回來時提醒你'], ['deep', '深度模式', '開始專注自動進沉浸畫面，減少提示'], ['exam', '考試模式', '沉浸畫面裡只剩計時；長按才能緊急退出']];
-  var CMODES = [['quiet', '安靜自習', '角色只陪著做自己的事，不說話'], ['cheer', '完成時打氣', '每一段結束時說一句鼓勵（本機準備好的話，不用 AI）'], ['chat', '休息時間聊天', '一樣會打氣；休息時還可以跟 TA 聊兩句（會用到 AI 額度）']];
-  var CSTATE = { read: '看書中', write: '寫字中', pc: '用電腦', tea: '喝茶', tidy: '整理桌面', music: '聽音樂', plant: '照顧植物', doze: '打瞌睡', wait: '等你開始' };
-  var PRESETS = [['雨夜書房', { cat: 45, rain: 62, fire: 34 }], ['下雨的深夜圖書館', { rain: 55, library: 45, page: 30, clock: 20 }], ['貓咪午睡時間', { cat: 60, clock: 25, wind: 15 }],
-    ['魔女的秘密書房', { fire: 45, page: 35, thunder: 25, rain: 30 }], ['海邊咖啡廳', { waves: 50, cafe: 45 }], ['森林小屋', { wind: 45, birds: 50, fire: 20 }], ['深夜趕工', { keys: 45, rain: 35, clock: 20 }]];
-  var LINES = { focus: ['辛苦了，喝口水吧。', '這一輪好專注，我都看到了。', '休息一下，等等再一起努力。', '做得很好，眼睛也要休息喔。', '又前進了一點點，很棒。'], brk: ['休息結束囉，準備好了嗎？', '回來了！下一輪也一起。', '伸個懶腰，我們繼續。'] };
+  var TABS = [['focus', '專注', 'focus'], ['tasks', '任務', 'tasks'], ['sound', '音境', 'sound'], ['garden', '花園', 'garden'], ['quest', '挑戰', 'trophy'], ['book', '手帳', 'book']];
+  // [id, 名稱, 說明, 預覽背景, 主色, 狀態列底色, 深色?]（點按音效的主題名稱和 id 一樣，見 timelab-sound.js 的 TH）
+  var THEMES = [['forest', '森林來信', '鼠尾草綠、奶油白、手寫信紙', 'linear-gradient(160deg,#FBF6EC,#E6EEDB)', '#8FA98B', '#FBF6EC', 0],
+    ['berry', '草莓日記', '淡粉色、蝴蝶結、草莓甜點', 'linear-gradient(160deg,#FFF0F4,#FFE1EA)', '#F09AB5', '#FFF0F4', 0],
+    ['mint', '薄荷午後', '薄荷綠、白瓷杯、午後的光', 'linear-gradient(160deg,#F3FBF7,#D3EFE4)', '#5DBB9C', '#F3FBF7', 0],
+    ['goth', '午夜薔薇', '黑與玫瑰粉、蕾絲、緞帶', 'linear-gradient(160deg,#2A1A26,#17111A)', '#F08DB5', '#17111A', 1],
+    ['aqua', '水色夢境', '水藍、玻璃、水母和流動的光', 'linear-gradient(160deg,#CFF1FA,#DDE4FF 60%,#F0E4FF)', '#5FB8D6', '#CFF1FA', 0],
+    ['tea', '白兔茶會', '奶茶色、格紋桌巾、茶杯', 'linear-gradient(160deg,#FFF8EF,#F0DFCB)', '#C8936A', '#FFF8EF', 0],
+    ['star', '星空來信', '深藍夜空、金色的星星與信封', 'linear-gradient(160deg,#25306A,#121636)', '#F2D48A', '#151A3C', 1],
+    ['sakura', '櫻花物語', '櫻花粉、和紙、飄落的花瓣', 'linear-gradient(160deg,#FFF6F8,#FADBE4)', '#E68AA6', '#FFF6F8', 0],
+    ['snow', '雪夜小屋', '霧藍、白雪、暖爐的光', 'linear-gradient(160deg,#F1F5FA,#D5E1EE)', '#7C9CBF', '#F1F5FA', 0],
+    ['witch', '魔女工坊', '薰衣草紫、藥水瓶、星光', 'linear-gradient(160deg,#33284A,#1B1528)', '#B99CE6', '#1E1830', 1],
+    ['neon', '新霓市夜景', '雨夜城市、柔和的霓虹', 'linear-gradient(160deg,#211A3C,#0E0B1C)', '#FF7AB8', '#110D20', 1],
+    ['glass', '液態玻璃', '半透明視窗、漸層、光的折射', 'radial-gradient(60% 60% at 20% 20%,#FF9FC8,transparent),radial-gradient(60% 60% at 90% 70%,#8FB0FF,transparent),#E8DEFF', '#7A6FF0', '#F0E6FF', 0],
+    ['rainy', '雨夜書房', '暖暖的檯燈、窗外下著雨', 'linear-gradient(160deg,#3A3240,#1E1C26)', '#E3B76A', '#2A2733', 1]];
+  // 專注限制：[id, 名稱, 說明, {leave 離開提醒, imm 自動沉浸, hold 長按才能退出, list 名單}]（自訂模式用 cfg.gopt）
+  var GUARDS = [['free', '寬鬆模式', '不限制，想離開就離開', { leave: false, imm: false, hold: false, list: 'none' }],
+    ['light', '輕度模式', '離開這一頁再回來時，監督員會提醒你', { leave: true, imm: false, hold: false, list: 'none' }],
+    ['black', '黑名單模式', '專注時，打開名單裡的 App 會先被監督員攔下來', { leave: true, imm: false, hold: false, list: 'black' }],
+    ['white', '白名單模式', '專注時，只有名單裡的 App 可以直接打開', { leave: true, imm: false, hold: false, list: 'white' }],
+    ['deep', '沉浸模式', '開始就進全螢幕沉浸畫面，要長按才能離開', { leave: true, imm: true, hold: true, list: 'none' }],
+    ['custom', '自訂模式', '自己搭配下面的規則', null]];
+  // 可以放進名單的 App（WARMTH OS 的頁面代號）。短信、語音、設定、說明永遠可以打開，不放進來
+  var APPS = [['Main', '聊天'], ['Moments', '朋友圈'], ['Forum', 'ANGEL TALK'], ['World', '世界頻道'], ['Music', '音樂'], ['Photos', '相簿'], ['NeonCity', '新霓市'], ['Watch', '一起看'],
+    ['Gashapon', '扭蛋機'], ['Eats', '外賣'], ['Tycoon', '餘溫大富翁'], ['Werewolf', '狼人殺'], ['BoardClub', '桌遊俱樂部'], ['Theater', '小劇場'], ['Dream', '夢境'], ['Couple', '情侶空間'],
+    ['Pet', '桌寵小屋'], ['Space', '3D 房間'], ['Market', '應用市場'], ['Store', '錢包'], ['Library', '角色庫'], ['Scripts', '劇本庫'], ['Academy', '語伴學院'], ['Notes', '備忘錄'],
+    ['Diary', '手帳'], ['Read', '一起看書'], ['Clock', '時鐘'], ['Ledger', '歲序簿'], ['Mood', '心情日曆'], ['Paint', '流光畫室']];
+  // 內建的環境音配方：[名稱, {音軌: 音量}, 說明]
+  var RECIPES = [['雨夜書房', { cat: 45, rainglass: 62, fire: 34, page: 15 }, '貓咪呼嚕、雨打玻璃、壁爐、翻書'], ['深夜圖書館', { rain: 50, library: 45, page: 25, clock: 18 }, '下雨的閱覽室'],
+    ['貓咪午睡', { cat: 55, clock: 22, wind: 15 }, '呼嚕呼嚕的下午'], ['魔女的書房', { fire: 40, page: 30, thunder: 20, cauldron: 25 }, '坩堝咕嘟、遠處的雷'],
+    ['海邊咖啡廳', { waves: 45, cafe: 40, gulls: 12 }, '浪聲和杯盤'], ['森林小屋', { wind: 40, birds: 45, fire: 22, stream: 20 }, '鳥鳴、溪水、柴火'],
+    ['雪夜木屋', { snowwind: 40, fire: 45, clock: 15 }, '窗外風雪，屋裡暖爐'], ['深夜趕工', { keys: 40, rain: 30, clock: 18 }, '鍵盤和雨'],
+    ['京都茶室', { bamboo: 40, teapour: 25, windchime: 20 }, '竹林、倒茶、風鈴'], ['星空圖書館', { magiclib: 45, page: 30, stars: 20 }, '魔法書頁和星光'],
+    ['夏夜祭典', { cicada: 28, festival: 35, crickets: 20 }, '蟬聲、太鼓、蟲鳴'], ['專注白噪音', { pinknoise: 45, rain: 20 }, '粉紅噪音加一點雨']];
+  // 首頁可以排列的區塊
+  var FMODS = { scene: ['場景與陪讀', 'flag'], timer: ['番茄鐘', 'focus'], quick: ['快速開始', 'bolt'], today: ['今日進度', 'stats'], tasks: ['今日待辦', 'tasks'], mix: ['正在播放的音境', 'sound'] };
+  // 外觀工坊（cfg.fopt）的選項
+  var FOPT = {
+    bg: [['soft', '柔光'], ['none', '透明'], ['card', '卡片'], ['glass', '玻璃']],
+    font: [['theme', '跟主題'], ['round', '圓體'], ['serif', '明體'], ['hand', '手寫'], ['thin', '細黑']],
+    size: [['s', '小'], ['m', '中'], ['l', '大']],
+    mat: [['none', '無'], ['glass', '玻璃'], ['paper', '紙張'], ['metal', '金屬'], ['pearl', '珍珠']],
+    start: [['ripple', '漣漪'], ['bloom', '綻放'], ['spark', '閃光'], ['none', '無']],
+    anim: [['petal', '花瓣'], ['star', '星星'], ['bubble', '泡泡'], ['heart', '愛心'], ['paper', '紙花'], ['none', '無']]
+  };
+  var ACCENTS = ['#8FA98B', '#E39AAC', '#F09AB5', '#5DBB9C', '#5FB8D6', '#7C9CBF', '#7A6FF0', '#B99CE6', '#C8936A', '#E3B76A', '#E3735F', '#4A3F35'];
+  var LAMPK = { warm: '#FFD39A', soft: '#FFE9C6', cool: '#D9E8FF', pink: '#FFC7DA' };
+  var QUICK = [[15, 'light'], [25, 'classic'], [45, 'deep'], [60, 'custom']];
+  var FSTATE = { idle: '待機', start: '開始', run: '計時中', pause: '暫停', done: '完成', brk: '休息' };
 
+  // ---------- 小工具 ----------
   function ls(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
-  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 略過 */ } }
+  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var svg = A.svg;
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   function mmss(ms) { var s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return (h ? h + ':' + p2(m) : p2(m)) + ':' + p2(s % 60); }
-  function hm(min) { min = Math.round(min); var h = Math.floor(min / 60), m = min % 60; return h ? h + ' 小時' + (m ? ' ' + m + ' 分' : '') : m + ' 分鐘'; }
+  function hm(min) { min = Math.round(min || 0); var h = Math.floor(min / 60), m = min % 60; return h ? h + ' 小時' + (m ? ' ' + m + ' 分' : '') : m + ' 分鐘'; }
+  function clock(ts) { var d = new Date(ts); return p2(d.getHours()) + ':' + p2(d.getMinutes()); }
   function cat(id) { return TL.find(TL.CATS, id) || TL.CATS[0]; }
-  function mode(id) { return TL.find(TL.MODES, id) || TL.MODES[2]; }
+  function mode(id) { return TL.modeOf(id); }
+  function dew(n) { return '<i class="tl-dew"></i>' + n; }
+  function sel(v, cur) { return ' aria-pressed="' + (v === cur) + '"'; }
+  function chk(on) { return ' aria-checked="' + !!on + '"'; }
+  function night() { var h = new Date().getHours(); return h >= 18 || h < 6; }
+  function taskOf(id) { return id ? st.tasks.filter(function (x) { return x.id === id; })[0] || null : null; }
 
   var st = TL.get();
-  var S = { tab: ls('warmth.timelab.tab', 'focus'), gsub: ls('warmth.timelab.gsub', 'plot'), colk: 'pet', chars: [], bub: '', bubT: 0, mixName: '', habEdit: false, saveMix: false, awayAt: 0, immOn: false, chatBusy: false, hurt: 0 };
-  if (S.tab === 'quest') S.tab = 'garden';
+  var S = { tab: ls('warmth.timelab.tab', 'focus'), immOn: false, awayAt: 0, startAt: 0, doneAt: 0, pauseAt: 0, ap: 'theme', noteFor: '', noteFl: null, remindN: 0, pip: null, pipV: null, pipFace: '', mixAt: 0, fxSeed: 0, label: '', fprev: 'run', gsub: '' };
   if (!TL.find(TABS, S.tab)) S.tab = 'focus';
-  if (!TL.find(GSUB, S.gsub)) S.gsub = 'plot';
+
+  // ---------- 給其他分頁用的介面 ----------
+  var App = window.TLApp = {
+    TL: TL, SND: SND, A: A, W: W, S: S, TABS: TABS, THEMES: THEMES, GUARDS: GUARDS, APPS: APPS, RECIPES: RECIPES, LAMPK: LAMPK,
+    views: {}, acts: {}, inputs: {}, changes: {}, enters: {}, ticks: [], afters: [], hooks: {},
+    get st() { return st; },
+    view: function (name, fn) { App.views[name] = fn; },
+    on: function (map) { Object.assign(App.acts, map); },
+    input: function (map) { Object.assign(App.inputs, map); },
+    change: function (map) { Object.assign(App.changes, map); },
+    enter: function (map) { Object.assign(App.enters, map); },
+    tick: function (fn) { App.ticks.push(fn); },
+    after: function (fn) { App.afters.push(fn); },
+    hook: function (name, fn) { (App.hooks[name] = App.hooks[name] || []).push(fn); },
+    fire: function (name, a, b) { var r; (App.hooks[name] || []).forEach(function (f) { try { var x = f(a, b); if (x !== undefined) r = x; } catch (e) { console.warn('[timelab]', name, e); } }); return r; },
+    esc: esc, svg: svg, dew: dew, p2: p2, mmss: mmss, hm: hm, clock: clock, cat: cat, mode: mode, sel: sel, chk: chk, ls: ls, lsSet: lsSet, night: night, taskOf: taskOf,
+    toast: toast, say: say, sfx: sfx, buzz: buzz, render: render, go: go, openSheet: openSheet, closeSheet: closeSheet, paintSheet: paintSheet, sheetOpen: function () { return !!sheetFn; },
+    stepper: stepper, tog: tog, seg: segBtns, startFocus: startFocus, applyMix: applyMix, syncMix: syncMix, optFor: optFor, download: download, theme: theme, sceneOpt: sceneOpt,
+    pickImage: pickImage, paintRange: paintRange, faceState: faceState, timeNow: timeNow, phLabel: phLabel, ringPct: ringPct, imgKey: imgKey, guardEff: guardEff, isIdle: isIdle
+  };
 
   // ---------- 外觀 ----------
   function theme() { return TL.find(THEMES, st.cfg.theme) || THEMES[0]; }
+  var lastBg = null;
   function applyTheme() {
-    var th = theme();
+    var th = theme(), c = st.cfg, fo = c.fopt || {};
     THEMES.forEach(function (x) { root.classList.toggle('th-' + x[0], x === th); });
+    root.classList.toggle('lowpow', !!c.lowpow);
+    ['round', 'serif', 'hand', 'thin'].forEach(function (k) { root.classList.toggle('tf-' + k, fo.font === k); });
+    ['s', 'l'].forEach(function (k) { root.classList.toggle('tz-' + k, fo.size === k); });
+    if (c.accent) { root.style.setProperty('--acc', c.accent); root.style.setProperty('--acc-d', 'color-mix(in srgb, ' + c.accent + ' 80%, #000)'); }
+    else { root.style.removeProperty('--acc'); root.style.removeProperty('--acc-d'); }
+    var img = c.bg === 'img' ? ls(imgKey('bg'), '') : '', bg = c.bg === 'color' ? c.bgc : img ? 'url("' + img + '") center / cover no-repeat, ' + c.bgc : '';
+    if (bg !== lastBg) { if (bg) root.style.setProperty('--bg', bg); else root.style.removeProperty('--bg'); lastBg = bg; }
     var de = document.documentElement; de.style.setProperty('--wos-bg', th[5]); de.style.colorScheme = th[6] ? 'dark' : 'light';
   }
-  // 介面音效（設定裡可以關）：點按的聲音跟著風格換（果凍／水珠／奶油）
-  function sfx(name) { if (SND && st.cfg.sfx) SND.cue(name, name === 'tap' ? theme()[7] : undefined); }
-  function dew(n) { return '<i class="tl-dew"></i>' + n; }
+  // 自己上傳的圖（背景、自訂房間、陪讀 PNG）放在另外的 key，不塞進主存檔（雲端存檔不帶，換裝置要重新上傳）
+  function imgKey(k) { return 'warmth.timelab.img.' + k; }
+  // 介面音效（設定裡可以關）：跟著主題換音色
+  function sfx(name) { if (SND && st.cfg.sfx) SND.cue(name, st.cfg.theme); }
   function toast(m) {
     toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(toast.t);
     toast.t = setTimeout(function () { toastEl.classList.remove('on'); }, 2600);
   }
   var queue = [];
-  function say(m) { queue.push(m); if (queue.length === 1) next(); }
+  function say(m) { if (!m) return; queue.push(m); if (queue.length === 1) next(); }
   function next() { if (!queue.length) return; toast(queue[0]); setTimeout(function () { queue.shift(); next(); }, 2300); }
   function buzz(p) { try { if (st.cfg.vib && navigator.vibrate) navigator.vibrate(p); } catch (e) { /* 略過 */ } }
+  function go(tab) { if (!TL.find(TABS, tab)) return; S.tab = tab; lsSet('warmth.timelab.tab', tab); view.scrollTop = 0; closeSheet(); render(); }
 
-  // ---------- 角色 ----------
-  function loadChars() {
-    if (!W || !W.api) return Promise.resolve();
-    return W.api('/api/characters').then(function (r) {
-      var list = (r && (r.characters || r)) || [];
-      S.chars = (Array.isArray(list) ? list : []).filter(function (c) { return c && c.id && c.kind !== 'npc'; });
-    }, function () { S.chars = []; });
+  // ---------- 面板（從下面滑上來） ----------
+  var sheetFn = null, sheetCls = '';
+  function openSheet(fn, cls) {
+    sheetFn = fn; sheetCls = cls || ''; sheetWrap.hidden = false; paintSheet(true);
+    requestAnimationFrame(function () { requestAnimationFrame(function () { sheetWrap.classList.add('on'); }); });
   }
-  function comp() { var id = st.cfg.comp; return id ? S.chars.filter(function (c) { return c.id === id; })[0] || null : null; }
-  function avatar(c, cls) { var src = c && (c.avatar || (c.data && c.data.avatar)); return '<span class="' + (cls || 'tl-av') + '">' + (src ? '<img src="' + esc(src) + '" alt="">' : esc((c && c.name || '？').slice(0, 1))) + '</span>'; }
-  function hash(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
-  function compState() {
-    var t = st.t, run = TL.running(t);
-    if (!t || (!run && !(t.acc > 0))) return 'wait';
-    var L = t.ph === 'focus' ? ['read', 'write', 'pc', 'tea', 'tidy', 'music', 'plant'] : ['tea', 'music', 'doze', 'plant'];
-    return L[(Math.floor(Date.now() / 45000) + hash(st.cfg.comp)) % L.length];
+  function paintSheet(first) {
+    if (!sheetFn) return;
+    var box = sheetWrap.querySelector('.tl-sheet'), y = box && first !== true ? box.scrollTop : 0, a = document.activeElement;
+    var keep = a && sheetWrap.contains(a) && a.getAttribute('data-i') ? { i: a.getAttribute('data-i'), v: a.value, s: a.selectionStart } : null, html;
+    try { html = sheetFn(); } catch (e) { console.error('[timelab]', e); html = '<p class="tl-sub">這個面板出了問題：' + esc(e && e.message || e) + '</p>'; }
+    sheetWrap.innerHTML = '<div class="tl-scrim" data-a="close"></div><div class="tl-sheet ' + sheetCls + '" role="dialog" aria-modal="true"><i class="tl-grab"></i>' + html + '</div>';
+    sheetWrap.querySelector('.tl-sheet').scrollTop = y;
+    A.hydrate(sheetWrap); sheetWrap.querySelectorAll('input[type="range"]').forEach(paintRange);
+    if (keep) { var el = sheetWrap.querySelector('[data-i="' + keep.i + '"]'); if (el && 'value' in el) { el.value = keep.v; el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch (e) { /* 略過 */ } } }
   }
+  function closeSheet() {
+    if (!sheetFn) return; sheetFn = null; sheetWrap.classList.remove('on'); App.fire('sheetClose');
+    setTimeout(function () { if (!sheetFn) { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; } }, 300);
+  }
+  function stepper(act, k, val) { return '<span class="tl-stepper"><button type="button" data-a="' + act + '" data-k="' + k + '" data-d="-1" aria-label="減少">−</button><output>' + val + '</output><button type="button" data-a="' + act + '" data-k="' + k + '" data-d="1" aria-label="增加">＋</button></span>'; }
+  function tog(act, k, on, label) { return '<button type="button" class="tl-tog" role="switch" data-a="' + act + '" data-k="' + k + '"' + chk(on) + ' aria-label="' + esc(label || '') + '"><i></i></button>'; }
+  // 一排小按鈕（單選）：opts [[值, 名稱]]
+  function segBtns(act, k, opts, cur) { return '<div class="tl-segs">' + opts.map(function (o) { return '<button type="button" class="tl-mini" data-a="' + act + '" data-k="' + k + '" data-v="' + o[0] + '"' + sel(String(o[0]), String(cur)) + '>' + o[1] + '</button>'; }).join('') + '</div>'; }
+  function paintRange(r) { var lo = +r.min || 0, hi = +r.max || 100; r.style.setProperty('--p', ((r.value - lo) / (hi - lo) * 100) + '%'); }
 
   // ---------- 外框 ----------
+  function tabs() { return TABS.filter(function (t) { return t[0] === 'focus' || !st.cfg.tabsOff[t[0]]; }); }
   function paintNav() {
-    nav.innerHTML = TABS.map(function (t) { return '<button type="button" role="tab" data-a="tab" data-k="' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + svg(t[0]) + '<span>' + t[1] + '</span></button>'; }).join('');
+    var T = tabs(); nav.style.setProperty('--n', T.length);
+    nav.innerHTML = T.map(function (t) { return '<button type="button" role="tab" data-a="tab" data-k="' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + svg(t[2]) + '<span>' + t[1] + '</span></button>'; }).join('');
   }
   function render() {
+    st = TL.get();
+    if (S.tab !== 'focus' && st.cfg.tabsOff[S.tab]) S.tab = 'focus';
     applyTheme(); paintNav();
     var a = document.activeElement, keep = a && view.contains(a) && a.getAttribute('data-i') ? { i: a.getAttribute('data-i'), v: a.value, s: a.selectionStart } : null;
-    view.innerHTML = ({ focus: vFocus, tasks: vTasks, sound: vSound, garden: vGarden, stats: vStats })[S.tab]();
+    var fn = S.tab === 'focus' ? vFocus : App.views[S.tab], y = view.getAttribute('data-tab') === S.tab ? view.scrollTop : 0;
+    view.innerHTML = fn ? safe(fn) : '<div class="tl-card"><p class="tl-sub">這一頁還在準備中。</p></div>';
+    view.setAttribute('data-tab', S.tab); view.scrollTop = y;
     A.hydrate(view);
     if (keep) { var el = view.querySelector('[data-i="' + keep.i + '"]'); if (el && 'value' in el) { el.value = keep.v; el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch (e) { /* 略過 */ } } }
     view.querySelectorAll('input[type="range"]').forEach(paintRange);
-    live(); paintImm();
+    App.afters.forEach(function (f) { try { f(S.tab); } catch (e) { console.warn('[timelab]', e); } });
+    if (sheetFn) paintSheet();
+    live(); paintImm(); wake();
   }
-  function paintRange(r) { var lo = +r.min || 0, hi = +r.max || 100; r.style.setProperty('--p', ((r.value - lo) / (hi - lo) * 100) + '%'); }
+  function safe(fn) { try { return fn(); } catch (e) { console.error('[timelab]', e); return '<div class="tl-card"><p class="tl-sub">這一頁畫的時候出了問題：' + esc(e && e.message || e) + '</p></div>'; } }
 
-  // ---------- 專注 ----------
-  function sceneHtml(big) {
-    var night = (function (h) { return h >= 18 || h < 6; })(new Date().getHours()), sc = A.scene(st.me.scene, night, st.me.decor), c = comp(), cs = compState();
-    var info = TL.find(TL.SCENES, st.me.scene) || TL.SCENES[0];
-    var cm = c ? '<div class="tl-comp' + (cs === 'doze' ? ' doze' : '') + '" data-live="comp">' + avatar(c) + '<span class="tl-cstate">' + svg(cs) + CSTATE[cs] + '</span></div>' : '';
-    var bub = S.bub && Date.now() < S.bubT ? '<div class="tl-cbub" data-live="bub">' + esc(S.bub) + '</div>' : '';
-    return '<div class="tl-scene ' + sc.cls + (big ? ' tl-imm-sc' : '') + '" style="' + sc.style + '">' + sc.html + cm + bub +
-      '<button type="button" class="tl-pet" data-a="pet" aria-label="摸摸' + esc((TL.find(TL.PETS, st.me.pet) || [0, '寵物'])[1]) + '">' + A.pet(st.me.pet) + '</button>' +
-      (big ? '' : '<span class="tl-sc-tag">' + esc(info[1]) + (night ? ' · 夜' : ' · 晝') + '</span>' +
-        '<div class="tl-sc-btns"><button type="button" data-a="comp" aria-label="陪讀角色">' + svg('user') + '</button><button type="button" data-a="sceneSnd" aria-label="播放這個場景的環境音">' + svg('note') + '</button><button type="button" data-a="imm" aria-label="沉浸專注">' + svg('full') + '</button></div>') + '</div>';
+  // ---------- 計時的狀態 ----------
+  function ringPct() { var t = st.t; if (!t) return 0; if (t.up) return (TL.elapsed(t) % 3600000) / 3600000; return t.dur ? Math.min(1, TL.elapsed(t) / t.dur) : 0; }
+  function isIdle(t) { return !t || (!TL.running(t) && !(t.acc > 0)); }
+  // 六種狀態：待機、開始、計時中、暫停、完成、休息
+  function faceState() {
+    var t = st.t, now = Date.now();
+    if (now - S.doneAt < 5000) return 'done';
+    if (!t) return 'idle';
+    if (t.ph !== 'focus') return 'brk';
+    if (TL.running(t)) return now - S.startAt < 1600 ? 'start' : 'run';
+    return t.acc > 0 ? 'pause' : 'idle';
   }
-  function ringPct() { var t = st.t; if (!t) return 0; if (t.up) return (TL.elapsed(t) % 3600000) / 3600000; return t.dur ? TL.elapsed(t) / t.dur : 0; }
   function faceCls() { var t = st.t; return (t && TL.running(t) ? ' run' : '') + (t && t.ph !== 'focus' ? ' brk' : ''); }
-  function phLabel() { var t = st.t; if (!t) return '準備開始'; var run = TL.running(t), p = t.acc > 0 && !run; return (t.ph === 'focus' ? (t.up ? '正計時' : '專注') : t.ph === 'long' ? '長休息' : '短休息') + (p ? ' · 暫停中' : run ? '' : ' · 待機'); }
-  function timeNow() { var t = st.t; if (!t) return mmss(TL.phaseMin(st, 'focus') * 60000); return t.up ? mmss(TL.elapsed(t)) : mmss(TL.remain(t)); }
-  function vFocus() {
-    var t = st.t, run = TL.running(t), paused = t && !run && t.acc > 0, every = Math.max(1, st.cfg.every), cyc = t ? (t.cyc || 0) % every : 0;
-    var tdk = TL.dayKey(), d = st.days[tdk] || { m: 0, n: 0 }, goal = st.cfg.goal;
-    var task = t && t.task ? st.tasks.filter(function (x) { return x.id === t.task; })[0] : null, cc = cat(task ? task.cat : t ? t.cat : st.cfg.cat);
-    var curMode = t && t.ph === 'focus' ? t.mode : st.cfg.mode, F = TL.find(TL.FACES, st.cfg.face) || TL.FACES[0];
-    var chips = TL.MODES.map(function (m) { return '<button type="button" class="tl-mini" data-a="mode" data-k="' + m[0] + '" aria-pressed="' + (curMode === m[0]) + '">' + m[1] + (m[2] ? ' ' + m[2] : '') + '</button>'; }).join('');
-    var last = t && t.last && !t.last.seen && t.last.ph === 'focus' && Date.now() - t.last.at < 6 * 3600000 ? '<div class="tl-last">' + svg('check') + '<span>' + (Date.now() - t.last.at > 90000 ? '你離開時完成了一輪 ' : '完成一輪 ') + t.last.min + ' 分鐘專注 · <b>+' + t.last.exp + ' EXP</b> · +' + t.last.gem + ' 時光露珠</span><button type="button" class="tl-mini" data-a="seen" style="margin-left:auto">好</button></div>' : '';
-    var guard = TL.find(GUARDS, st.cfg.guard) || GUARDS[1], playing = SND && SND.playing().length;
-    var free = curMode === 'free' && (!t || t.ph === 'focus') && !run && !paused ? '<div class="tl-row" style="margin-top:8px;flex-wrap:wrap"><button type="button" class="tl-mini" data-a="freeUp" aria-pressed="' + st.cfg.freeUp + '">正計時</button><button type="button" class="tl-mini" data-a="freeDn" aria-pressed="' + !st.cfg.freeUp + '">倒數</button>' +
-      (st.cfg.freeUp ? '<span class="tl-sub">不設上限，按「結束」就記下來</span>' : '<span class="tl-stepper"><button type="button" data-a="freeMin" data-k="-5" aria-label="少 5 分鐘">−</button><output>' + st.cfg.free + ' 分</output><button type="button" data-a="freeMin" data-k="5" aria-label="多 5 分鐘">＋</button></span>') + '</div>' : '';
-    return sceneHtml(false) +
-      '<div class="tl-chips" style="margin-top:12px">' + chips + '</div>' + free +
-      '<div class="tl-timer"><button type="button" class="tl-faceb" data-a="faceSheet" aria-label="番茄鐘造型：' + F[1] + '（點一下換造型）">' + A.face(F[0], ringPct(), 'big' + faceCls()).replace('class="tl-face', 'data-live="face" class="tl-face') + '<span class="tl-fchg">' + svg('pal') + '</span></button>' +
-        '<div class="tl-side"><div class="tl-tm"><small data-live="ph">' + phLabel() + '</small><span class="tl-time" data-live="time">' + timeNow() + '</span><span class="tl-cyc" aria-label="這一循環第 ' + (cyc + 1) + ' 輪">' + Array.apply(null, Array(every)).map(function (_, i) { return '<i class="' + (i < cyc ? 'on' : '') + '"></i>'; }).join('') + '<em>' + (every - cyc) + ' 輪後長休息</em></span></div>' +
-          '<div class="tl-ctrl"><button type="button" class="rd" data-a="stop" aria-label="結束這一輪"' + (t && (run || paused) ? '' : ' disabled') + '>' + svg('stop') + '</button>' +
-          '<button type="button" class="tl-btn' + (run ? ' pink' : '') + '" data-a="toggle">' + svg(run ? 'pause' : 'play') + (run ? '暫停' : paused ? '繼續' : '開始') + '</button>' +
-          '<button type="button" class="rd" data-a="skip" aria-label="跳過這一段"' + (t ? '' : ' disabled') + '>' + svg('skip') + '</button></div>' +
-          '<button type="button" class="tl-bind" data-a="bindSheet"><i style="background:' + cc[2] + '"></i><span>' + (task ? '正在做：' + esc(task.t) : '分類：' + cc[1] + ' · 沒綁任務') + '</span>' + svg('edit') + '</button>' +
-        '</div></div>' +
-      '<div class="tl-todayw"><div class="tl-today"><span>今天 <b>' + d.n + '</b> 顆番茄 · 花園的花一起長大了 <b>' + Math.round(d.m) + '</b> 分鐘</span><span><b>' + Math.round(d.m) + '</b> / ' + goal + ' 分</span></div><div class="tl-bar"><i style="width:' + Math.min(100, d.m / goal * 100) + '%"></i></div></div>' + last +
-      '<div class="tl-qrow"><button type="button" class="tl-q" data-a="guard">' + svg('shield') + '<span><b>專注限制</b><small>' + guard[1] + '</small></span></button>' +
-        '<button type="button" class="tl-q" data-a="tab" data-k="sound">' + svg('sound') + '<span><b>音景</b><small>' + (playing ? '播放中 · ' + playing + ' 軌' : (S.mixName || '還沒播放')) + '</small></span></button></div>' +
-      '<p class="tl-note">計時用時間戳記錄：切到別的 App、關掉這一頁也照算；回來時會補上結算。休息、暫停、中斷都不會扣分。</p>';
+  function phLabel() {
+    var t = st.t, M = mode(t ? t.mode : st.cfg.mode);
+    if (!t) return '準備開始 · ' + M[1];
+    var run = TL.running(t), paused = !run && t.acc > 0, s;
+    if (t.segs) s = (t.ex ? t.ex + ' · ' : '') + '第 ' + ((t.si || 0) + 1) + '／' + t.segs.length + ' 段 · ' + t.sn;
+    else if (t.ph === 'focus') s = t.up ? (t.mode === 'study' ? '自由自習' : '正向計時') : t.mode === 'loop' ? '循環計時 · 第 ' + Math.min(st.cfg.cycles, (t.lp || 0) + 1) + '／' + st.cfg.cycles + ' 輪' : run || paused ? '專注中' : '準備開始 · ' + M[1];
+    else s = t.ph === 'long' ? '長休息' : '短休息';
+    return s + (paused ? ' · 暫停中' : !run && t.ph !== 'focus' ? ' · 等你開始' : '');
+  }
+  function timeNow() { var t = st.t; if (!t) { var m = TL.modeMin(st); return m ? mmss(m * 60000) : '00:00'; } return t.up ? mmss(TL.elapsed(t)) : mmss(TL.remain(t)); }
+  function dotsHtml() {
+    var t = st.t, M = mode(t ? t.mode : st.cfg.mode), i, out = '';
+    if (t && t.segs) { for (i = 0; i < t.segs.length; i++) out += '<i class="' + (i < (t.si || 0) ? 'on' : i === (t.si || 0) ? 'now' : '') + (t.segs[i][2] ? ' rest' : '') + '"></i>'; return out + '<em>' + esc(t.ex || '分段計時') + '</em>'; }
+    if (M[4] === 'loop') { var lp = t ? t.lp || 0 : 0; for (i = 0; i < st.cfg.cycles; i++) out += '<i class="' + (i < lp ? 'on' : i === lp ? 'now' : '') + '"></i>'; return out + '<em>' + st.cfg.cycles + ' 輪</em>'; }
+    if (M[4] === 'up') return '<em>' + (M[0] === 'study' ? (st.cfg.studyRemind ? '每 ' + st.cfg.studyRemind + ' 分鐘提醒你動一動' : '不設提醒') : '按「完成」就記下來') + '</em>';
+    var every = Math.max(1, st.cfg.every), cyc = t ? (t.cyc || 0) % every : 0;
+    for (i = 0; i < every; i++) out += '<i class="' + (i < cyc ? 'on' : i === cyc && t && t.ph === 'focus' ? 'now' : '') + '"></i>';
+    return out + '<em>' + (every - cyc) + ' 輪後長休息</em>';
   }
 
-  // 每 250ms：只改數字和插畫的進度，不整頁重畫
-  function live() {
-    var t = st.t, run = !!(t && TL.running(t)), brk = !!(t && t.ph !== 'focus'), p = ringPct();
-    view.querySelectorAll('[data-live="time"]').forEach(function (e) { e.textContent = timeNow(); });
-    imm.querySelectorAll('[data-live="time"]').forEach(function (e) { e.textContent = timeNow(); });
-    view.querySelectorAll('[data-live="ph"]').forEach(function (e) { e.textContent = phLabel(); });
-    [view, imm].forEach(function (box) { box.querySelectorAll('[data-live="face"]').forEach(function (e) { e.classList.toggle('run', run); e.classList.toggle('brk', brk); A.faceSet(e, p, { run: run }); }); });
-    if (t && run && !t.up && TL.remain(t) <= 0) { TL.get(); return; }   // 到點：結算（會觸發重畫）
-    var bub = view.querySelector('[data-live="bub"]'); if (bub && Date.now() > S.bubT) bub.remove();
-    document.title = t && run ? timeNow() + ' · 時光番茄鐘' : '時光番茄鐘';
+  // ---------- 專注：場景 ----------
+  function roomObj() { return st.me.room.obj || {}; }
+  function sceneOpt() {
+    var o = roomObj(), r = st.me.room;
+    return { win: o.win && o.win !== 'auto' ? o.win : null, lamp: o.lamp == null ? null : !!o.lamp, lampB: o.lampB == null ? null : o.lampB, lampK: LAMPK[o.lampK] || '',
+      curtain: o.curtain == null ? null : o.curtain, room: { wall: r.wall, desk: r.desk, win: r.win }, img: r.img ? ls(imgKey('room'), '') : '' };
+  }
+  function decName(id) { var d = TL.find(TL.DECOR, id); return d ? d[1] : ''; }
+  function sceneHtml(big) {
+    var nt = night(), sc = A.scene(st.me.scene, nt, st.me.decor, sceneOpt()), info = TL.find(TL.SCENES, st.me.scene) || TL.SCENES[0], D = st.me.decor;
+    var pet = TL.find(TL.PETS, st.me.pet) || TL.PETS[0], pp = st.me.pets[st.me.pet] || {}, compH = App.fire('compHtml', big) || '';
+    var hot = '<button type="button" class="tl-hot h-win" data-a="obj" data-k="window" aria-label="窗戶"></button><button type="button" class="tl-hot h-lamp" data-a="obj" data-k="lamp" aria-label="檯燈"></button>' +
+      (D.wall && D.wall !== 'garland' ? '<button type="button" class="tl-hot h-wall" data-a="obj" data-k="' + D.wall + '" aria-label="' + esc(decName(D.wall)) + '"></button>' : '') +
+      (D.d1 ? '<button type="button" class="tl-hot h-d1" data-a="obj" data-k="' + D.d1 + '" aria-label="' + esc(decName(D.d1)) + '"></button>' : '') +
+      (D.d2 ? '<button type="button" class="tl-hot h-d2" data-a="obj" data-k="' + D.d2 + '" aria-label="' + esc(decName(D.d2)) + '"></button>' : '');
+    return '<div class="tl-scene ' + sc.cls + (big ? ' tl-imm-sc' : '') + '" style="' + sc.style + '">' + sc.html + (big ? '' : hot) + compH +
+      '<button type="button" class="tl-pet" data-a="petTap" aria-label="摸摸' + esc(pp.n || pet[1]) + '">' + A.pet(st.me.pet, '', pp.acc) + '</button>' +
+      (big ? '' : '<span class="tl-sc-tag">' + esc(info[1]) + (nt ? ' · 夜' : ' · 晝') + '</span>' +
+        '<div class="tl-sc-btns"><button type="button" data-a="compSheet" aria-label="陪讀角色">' + svg('user') + '</button><button type="button" data-a="sceneSnd" aria-label="播放這個場景的環境音">' + svg('note') + '</button><button type="button" data-a="imm" aria-label="沉浸專注">' + svg('full') + '</button>' +
+        '<button type="button" data-a="pip" aria-label="浮動計時">' + svg('pip') + '</button></div>') + '</div>';
   }
 
-  // ---------- 任務 ----------
-  function taskRow(x) {
-    var dn = TL.taskDone(x, Date.now()), c = cat(x.cat), rep = x.rep === 'daily' ? '每日' : x.rep === 'weekly' ? '每週' : '單次';
-    var sub = x.sub && x.sub.length ? ' · ' + x.sub.filter(function (y) { return y.d; }).length + '/' + x.sub.length : '';
-    return '<div class="tl-task' + (dn ? ' done' : '') + '"><button type="button" class="tl-ck" role="checkbox" aria-checked="' + dn + '" data-a="task" data-k="' + x.id + '" aria-label="完成「' + esc(x.t) + '」">' + svg('check') + '</button>' +
-      '<button type="button" class="tl-tb" data-a="editTask" data-k="' + x.id + '"><b>' + (x.pri === 2 ? '★ ' : '') + esc(x.t) + '</b><small><i style="background:' + c[2] + '"></i>' + c[1] + (x.min ? ' · ' + x.min + ' 分鐘' : '') + sub + ' <span class="tl-tag">' + rep + '</span></small></button>' +
-      (dn ? '<span></span>' : '<button type="button" class="tl-play" data-a="playTask" data-k="' + x.id + '" aria-label="開始專注做「' + esc(x.t) + '」">' + svg('play') + '</button>') + '</div>';
+  // ---------- 專注：番茄鐘 ----------
+  function faceBox(cls) {
+    var fo = st.cfg.fopt || {}, fs = faceState(), F = TL.find(TL.FACES, st.cfg.face) || TL.FACES[0];
+    return '<div class="tl-faceb fb-' + (fo.bg || 'soft') + ' mat-' + (fo.mat || 'none') + ' fs-' + fs + ' fsa-' + (fo.start || 'ripple') + (fo.hands === false ? ' no-hands' : '') + (cls ? ' ' + cls : '') + '" data-live="fbox">' +
+      '<button type="button" class="tl-facebtn" data-a="facePick" aria-label="番茄鐘造型：' + esc(F[1]) + '（點一下打開外觀工坊）">' + A.face(F[0], ringPct(), faceCls()).replace('class="tl-face', 'data-live="face" class="tl-face') + '</button>' +
+      '<span class="tl-ring" aria-hidden="true"></span><span class="tl-fx fx-' + (fo.anim || 'petal') + '" data-live="fx" aria-hidden="true"></span>' +
+      '<span class="tl-fstate" data-live="fstate">' + FSTATE[fs] + '</span></div>';
   }
-  var STAMP = { stamp: '印章', star: '星星', flower: '花朵', heart: '愛心', sakura: '櫻花', check: '勾選' };
-  function stampIc(k) {
-    var d = { stamp: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><text x="12" y="16" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor" stroke="none">完</text>',
-      star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="currentColor" stroke="none"/>',
-      flower: '<g fill="currentColor" stroke="none"><circle cx="12" cy="7" r="3.6"/><circle cx="17" cy="11" r="3.6"/><circle cx="15" cy="17" r="3.6"/><circle cx="9" cy="17" r="3.6"/><circle cx="7" cy="11" r="3.6"/></g><circle cx="12" cy="12.5" r="2.6" fill="#FFE7A8" stroke="none"/>',
-      heart: '<path d="M12 20C5 15 3.5 11.8 3.5 9a4.3 4.3 0 0 1 8.5-1.6A4.3 4.3 0 0 1 20.5 9c0 2.8-1.5 6-8.5 11z" fill="currentColor" stroke="none"/>',
-      sakura: '<g fill="currentColor" stroke="none" opacity=".9"><path d="M12 12C8.6 10 7.8 5.6 10.4 4.2L12 5.6l1.6-1.4c2.6 1.4 1.8 5.8-1.6 7.8z"/><path d="M12 12c3.9-.6 7.2 2.3 6.2 5.1l-2.1-.1-.8 2c-2.9.3-4.6-3.9-3.3-7z"/><path d="M12 12c1.3 3.7-1 7.4-3.9 7l-.5-2.1-2.1-.4c-.8-2.9 3-5.4 6.5-4.5z"/><path d="M12 12c-3 2.4-7.4 1.4-7.8-1.5l1.8-1.1-.4-2.1c2.4-1.7 5.8 1.2 6.4 4.7z"/><path d="M12 12c-1.8-3.4.6-7.2 3.5-6.8l.3 2.1 2 .7c.4 2.9-3.3 4.9-5.8 4z"/></g><circle cx="12" cy="12" r="1.8" fill="#FFE7A8" stroke="none"/>',
-      check: '<path d="M5 12.5l4.2 4.2L19 7"/>' }[k] || '';
-    return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>';
+  function ctrlHtml() {
+    var t = st.t, run = TL.running(t), paused = t && !run && t.acc > 0, idle = isIdle(t), brk = t && t.ph !== 'focus';
+    var main = run ? '<button type="button" class="tl-btn pink" data-a="toggle">' + svg('pause') + '暫停</button>' : '<button type="button" class="tl-btn" data-a="toggle">' + svg('play') + (paused ? '繼續' : brk ? '開始休息' : '開始') + '</button>';
+    return '<div class="tl-ctrl"><button type="button" class="rd" data-a="stop" aria-label="結束這一輪"' + (t && (run || paused) ? '' : ' disabled') + '>' + svg('stop') + '</button>' + main +
+      '<button type="button" class="rd" data-a="skip" aria-label="' + (brk ? '跳過休息' : '跳過這一段') + '"' + (t && (!idle || brk) ? '' : ' disabled') + '>' + svg('skip') + '</button></div>';
   }
-  function vTasks() {
-    var L = TL.todayTasks(st, Date.now()), done = L.filter(function (x) { return TL.taskDone(x, Date.now()); }).length;
-    L = L.slice().sort(function (a, b) { var da = TL.taskDone(a, Date.now()), db = TL.taskDone(b, Date.now()); return da - db || (b.pri || 0) - (a.pri || 0); });
-    var wk = TL.weekKey(), td = TL.dayKey(), days = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return TL.addDays(wk, i); }), tot = 0;
-    var grid = '<span></span>' + ['一', '二', '三', '四', '五', '六', '日'].map(function (n, i) { return '<span class="' + (days[i] === td ? 'td' : '') + '">' + n + '</span>'; }).join('');
-    st.habits.forEach(function (h, hi) {
-      grid += S.habEdit ? '<input class="tl-in" style="height:32px;grid-column:span 1;padding:0 6px;font-size:12px" data-i="hab' + hi + '" data-h="' + hi + '" value="' + esc(h.n) + '" maxlength="10" aria-label="習慣名稱">' : '<b title="' + esc(h.n) + '">' + esc(h.n) + '</b>';
-      days.forEach(function (k) {
-        var on = !!h.m[k], rest = !!(h.rest && h.rest[k]); if (on) tot++;
-        grid += '<button type="button" class="tl-st' + (on ? ' on' : rest ? ' rest' : '') + '" data-a="stamp" data-h="' + hi + '" data-k="' + k + '"' + (k > td ? ' disabled' : '') + ' aria-label="' + esc(h.n) + ' ' + k + (on ? ' 已打卡' : rest ? ' 休息日' : '') + '">' + (on ? stampIc(st.cfg.stamp) : rest ? '休' : '·') + '</button>';
-      });
-    });
-    return '<div class="tl-card"><div class="tl-h"><b>今日任務</b><small>' + done + '/' + L.length + ' · 完成一個 +10 EXP</small></div>' +
-      '<div class="tl-add"><input class="tl-in" data-i="newTask" placeholder="新增任務，例如：背 30 個單字" maxlength="40" enterkeyhint="done"><button type="button" class="tl-btn" data-a="addTask" aria-label="新增任務">' + svg('plus') + '</button></div>' +
-      '<div style="margin-top:4px">' + (L.length ? L.map(taskRow).join('') : '<p class="tl-note">今天還沒有任務。加一個，按右邊的播放鍵就能直接開始專注。</p>') + '</div>' +
-      '<p class="tl-note">任務可以是單次、每日或每週循環；點任務名稱可以改分類、時間、優先級和子任務。綁定任務的專注會算進那個分類。</p></div>' +
-      '<div class="tl-card"><div class="tl-h"><b>本週習慣打卡</b><small><button type="button" class="tl-mini" data-a="habEdit" aria-pressed="' + S.habEdit + '">' + (S.habEdit ? '完成' : '編輯') + '</button></small></div>' +
-      '<p class="tl-sub" style="margin-bottom:8px">點圓圈打卡，再點一次標成休息日；不會因為中斷扣分。</p>' +
-      '<div class="tl-hab">' + grid + '</div>' +
-      (S.habEdit ? '<div class="tl-row" style="margin-top:10px;flex-wrap:wrap">' + st.habits.map(function (h, i) { return '<button type="button" class="tl-mini" data-a="habDel" data-h="' + i + '">' + svg('x') + esc(h.n) + '</button>'; }).join('') + (st.habits.length < 8 ? '<button type="button" class="tl-mini" data-a="habAdd">' + svg('plus') + '新增習慣</button>' : '') + '</div>' : '') +
-      '<div class="tl-hsum"><span>本週已完成 <b>' + tot + ' / ' + st.habits.length * 7 + '</b></span><button type="button" class="tl-mini" data-a="exportHab">' + svg('export') + '匯出打卡記錄</button></div>' +
-      '<div class="tl-chips" style="margin-top:10px">' + Object.keys(STAMP).map(function (k) { return '<button type="button" class="tl-mini" data-a="stampStyle" data-k="' + k + '" aria-pressed="' + (st.cfg.stamp === k) + '">' + STAMP[k] + '</button>'; }).join('') + '</div></div>';
+  function timerHtml() {
+    var t = st.t, task = taskOf(t && t.task), cc = cat(task ? task.cat : t ? t.cat : st.cfg.cat), lb = (t && t.tlabel) || S.label;
+    var bind = task ? '正在做：' + esc(task.t) : lb ? '正在做：' + esc(lb) : '分類：' + cc[1] + ' · 沒有綁任務';
+    return '<section class="tl-card tl-tcard"><div class="tl-tgrid">' + faceBox() +
+      '<div class="tl-side"><div class="tl-tm"><small data-live="ph">' + phLabel() + '</small><span class="tl-time" data-live="time">' + timeNow() + '</span><span class="tl-cyc" data-live="dots">' + dotsHtml() + '</span></div>' + ctrlHtml() +
+      '<button type="button" class="tl-bind" data-a="bindSheet"><i style="background:' + cc[2] + '"></i><span>' + bind + '</span>' + svg('edit') + '</button></div></div></section>';
   }
-
-  // ---------- 音景 ----------
-  function vSound() {
-    var tr = st.mix.tr, on = SND ? SND.playing() : [], saved = Object.keys(tr).filter(function (k) { return tr[k] > 0; });
-    var rows = (SND ? SND.TRACKS : []).map(function (x) {
-      var v = tr[x[0]] || 0, act = on.indexOf(x[0]) >= 0, pan = (st.mix.pan || {})[x[0]] || 0;
-      return '<div class="tl-trk' + (act ? ' on' : '') + '"><button type="button" class="ico" data-a="trk" data-k="' + x[0] + '" aria-label="' + (act ? '關掉' : '打開') + x[1] + '">' + svg('t_' + x[0]) + '</button>' +
-        '<b>' + x[1] + '</b><input type="range" min="0" max="100" step="1" value="' + v + '" data-r="vol" data-k="' + x[0] + '" aria-label="' + x[1] + '音量"><output data-o="' + x[0] + '">' + v + '%</output>' +
-        (S['pan_' + x[0]] ? '<div class="tl-pan"><span>左</span><input type="range" min="-100" max="100" step="5" value="' + Math.round(pan * 100) + '" data-r="pan" data-k="' + x[0] + '" aria-label="' + x[1] + '左右聲道"><span>右</span></div>' : '') + '</div>';
-    }).join('');
-    var all = PRESETS.map(function (p, i) { return '<button type="button" class="tl-mini" data-a="preset" data-k="b' + i + '" aria-pressed="' + (S.mixName === p[0]) + '">' + p[0] + '</button>'; })
-      .concat((st.mix.presets || []).map(function (p, i) { return '<button type="button" class="tl-mini" data-a="preset" data-k="u' + i + '" aria-pressed="' + (S.mixName === p.n) + '">♪ ' + esc(p.n) + '</button>'; })).join('');
-    return '<div class="tl-card"><div class="tl-mixh"><span><b>' + esc(S.mixName || '我的混音') + '</b><br><small class="tl-sub">' + on.length + '/12 音軌播放中' + (!on.length && saved.length ? ' · 上次的設定還在' : '') + '</small></span>' +
-        '<button type="button" class="tl-btn' + (on.length ? ' ghost' : '') + '" style="margin-left:auto;min-height:38px;padding:0 14px" data-a="' + (on.length ? 'mute' : 'playMix') + '">' + svg(on.length ? 'pause' : 'play') + (on.length ? '全部靜音' : '播放') + '</button></div>' +
-        '<div class="tl-row" style="margin-top:10px"><span class="tl-sub" style="width:58px">總音量</span><input type="range" min="0" max="100" value="' + st.mix.master + '" data-r="master" aria-label="總音量"></div>' +
-        '<div style="margin-top:6px">' + rows + '</div>' +
-        '<div class="tl-row" style="margin-top:6px;flex-wrap:wrap">' + (SND ? SND.TRACKS : []).filter(function (x) { return tr[x[0]] > 0; }).map(function (x) { return '<button type="button" class="tl-mini" data-a="panT" data-k="' + x[0] + '" aria-pressed="' + !!S['pan_' + x[0]] + '">' + x[1] + ' 聲道</button>'; }).join('') + '</div>' +
-        (SND && SND.ok() ? '' : '<p class="tl-note">這個瀏覽器不支援網頁音訊，環境音沒辦法播放。</p>') + '</div>' +
-      '<div class="tl-card"><div class="tl-h"><b>音效配方</b><small>' + (st.mix.presets || []).length + '/12 個自己的</small></div><div class="tl-row" style="flex-wrap:wrap;gap:6px">' + all + '</div>' +
-        (S.saveMix ? '<div class="tl-add" style="margin-top:10px"><input class="tl-in" data-i="mixName" placeholder="幫這組聲音取名，例如：貓咪午睡時間" maxlength="16"><button type="button" class="tl-btn" data-a="saveMixOk">存</button></div>'
-          : '<div class="tl-row" style="margin-top:10px"><button type="button" class="tl-mini" data-a="saveMix"' + (saved.length ? '' : ' disabled') + '>' + svg('plus') + '把現在的混音存成配方</button>' + ((st.mix.presets || []).length ? '<button type="button" class="tl-mini" data-a="delMix">刪掉一個自己的配方</button>' : '') + '</div>') +
-        '<p class="tl-note">12 種聲音都是即時合成的，可以無限循環、不佔下載空間。只在這一頁開著時播放；離開時光番茄鐘就會停。</p></div>';
-  }
-
-  // ---------- 花園 ----------
-  function minLeft(p) { var F = TL.find(TL.FLOWERS, p.f); return F ? Math.max(0, Math.ceil(F[5] - p.m)) : 0; }
-  function profile() {
-    var me = st.me, L = TL.level(me.exp), j = TL.find(TL.JOBS, me.job) || TL.JOBS[0], nb = Object.keys(me.badges).length;
-    return '<div class="tl-card"><div class="tl-prof"><button type="button" class="av" data-a="gsub" data-k="col" aria-label="換寵物">' + A.pet(me.pet) + '</button><div><input data-i="heroName" data-r="name" value="' + esc(me.name) + '" maxlength="12" aria-label="研究員名字"><div class="tl-ttl">Lv.' + L.lv + ' ' + L.tier + j[1] + '</div>' +
-      '<div class="tl-exp"><span>EXP</span><span>' + (L.max ? 'MAX' : L.cur + ' / ' + L.need) + '</span></div><div class="tl-bar"><i style="width:' + (L.max ? 100 : L.cur / L.need * 100) + '%"></i></div></div></div>' +
-      '<div class="tl-stats"><div><b style="display:flex;align-items:center;justify-content:center">' + dew(me.gem) + '</b><small>時光露珠</small></div><div><b>' + Object.keys(me.garden.col).length + '<small style="font-size:11px">/80</small></b><small>收集的花</small></div><div><b>' + nb + '</b><small>徽章</small></div></div></div>';
-  }
-  function vGarden() {
-    var sub = '<div class="tl-gsub" role="tablist">' + GSUB.map(function (g) { return '<button type="button" role="tab" data-a="gsub" data-k="' + g[0] + '" aria-selected="' + (S.gsub === g[0]) + '">' + svg(g[2]) + g[1] + '</button>'; }).join('') + '</div>';
-    return profile() + sub + ({ plot: gPlots, dex: gDex, col: gCol, quest: gQuest })[S.gsub]();
-  }
-  function gPlots() {
-    var me = st.me, lv = TL.level(me.exp).lv, n = TL.plotsFor(lv), P = me.garden.plots.slice(0, n), cells = '';
-    while (P.length < n) P.push({ f: '', at: 0, m: 0 });
-    P.forEach(function (p, i) {
-      var stg = TL.stage(p), F = p.f && TL.find(TL.FLOWERS, p.f);
-      if (stg < 0) { cells += '<button type="button" class="tl-plot empty" data-a="plotSeed" data-k="' + i + '">' + A.plant('', -1) + '<b>空地</b><small>＋ 種一顆種子</small></button>'; return; }
-      var r = Math.min(1, p.m / F[5]);
-      cells += '<button type="button" class="tl-plot' + (stg === 4 ? ' ripe' : '') + '" data-a="' + (stg === 4 ? 'harvest' : 'plotInfo') + '" data-k="' + i + '">' + A.plant(F[0], stg) + '<b>' + esc(F[1]) + '</b>' +
-        (stg === 4 ? '<small>開花囉，點我收成</small>' : '<small>還要專注 ' + minLeft(p) + ' 分鐘</small><span class="tl-bar"><i style="width:' + (r * 100).toFixed(1) + '%"></i></span>') + '</button>';
-    });
-    if (n < 12) { var nl = (Math.floor(lv / 5) + 1) * 5; cells += '<div class="tl-plot lock">' + A.plant('', -1) + '<b>還沒開墾</b><small>Lv.' + nl + ' 多一塊地</small></div>'; }
-    var ripe = P.filter(function (p) { return TL.stage(p) === 4; }).length;
-    return '<div class="tl-card"><div class="tl-h"><b>時光花園</b><small>' + n + ' 塊地' + (ripe ? ' · ' + ripe + ' 朵可以收成' : '') + '</small></div>' +
-      '<div class="tl-bed"><div class="tl-plots">' + cells + '</div></div>' +
-      (ripe > 1 ? '<button type="button" class="tl-btn wide" data-a="harvestAll" style="margin-top:10px">' + svg('sparkle') + '全部收成</button>' : '') +
-      '<p class="tl-gnote">用時光露珠買種子種下去；之後每一次專注的分鐘數，都會讓花園裡所有的花一起長大（像在幫它們澆水）。花不會枯萎，慢慢來也沒關係。收成的花會收進圖鑑。<br>每升 5 級多一塊地，最多 12 塊。</p></div>';
-  }
-  function seedSheet(i) {
-    var me = st.me, lv = TL.level(me.exp).lv, open = TL.FLOWERS.filter(function (f) { return f[7] <= lv; }), next = TL.FLOWERS.filter(function (f) { return f[7] > lv; }).sort(function (a, b) { return a[7] - b[7]; }).slice(0, 4);
-    open.sort(function (a, b) { return a[4] - b[4] || a[6] - b[6]; });
-    var row = function (f, lock) {
-      var have = me.garden.col[f[0]];
-      return '<button type="button" class="tl-seed" data-a="plant" data-k="' + i + '" data-f="' + f[0] + '"' + (lock || me.gem < f[6] ? ' disabled' : '') + '>' + A.seed(f[0]) +
-        '<span><b>' + esc(f[1]) + (have ? ' <small style="display:inline;color:var(--acc-d)">✓ 收過 ' + have + ' 次</small>' : '') + '</b><small>' + (lock ? 'Lv.' + f[7] + ' 解鎖' : dew(f[6]) + ' · 專注 ' + f[5] + ' 分鐘開花') + '</small></span><em class="r' + f[4] + '">' + TL.RARITY[f[4]] + '</em></button>';
-    };
-    openSheet('<b class="tl-st2">選一顆種子</b><p class="tl-sub" style="display:flex;align-items:center">現在有 ' + dew(me.gem) + ' 時光露珠。越稀有的花長得越久。</p><div class="tl-seeds">' + open.map(function (f) { return row(f, false); }).join('') + '</div>' +
-      (next.length ? '<b class="tl-st2" style="margin-top:14px;font-size:14px">之後會解鎖</b><div class="tl-seeds">' + next.map(function (f) { return row(f, true); }).join('') + '</div>' : ''));
-  }
-  function gDex() {
-    var col = st.me.garden.col, lv = TL.level(st.me.exp).lv, got = Object.keys(col).length;
-    return '<div class="tl-card"><div class="tl-h"><b>花卉圖鑑</b><small>' + got + ' / ' + TL.FLOWERS.length + '</small></div><div class="tl-bar"><i style="width:' + (got / TL.FLOWERS.length * 100) + '%"></i></div>' +
-      TL.FTYPES.map(function (t) {
-        var L = TL.FLOWERS.filter(function (f) { return f[2] === t[0]; }), n = L.filter(function (f) { return col[f[0]]; }).length;
-        return '<div class="tl-dexh">' + esc(t[1]) + '<small>' + n + '/4</small></div><div class="tl-dex">' + L.map(function (f) {
-          var c = col[f[0]];
-          return '<div class="tl-dexi' + (c ? '' : ' no') + '" title="' + esc(f[1]) + '">' + A.bloom(f[0]) + esc(f[1]) + '<i>' + (c ? '收成 ' + c + ' 次' : f[7] > lv ? 'Lv.' + f[7] : TL.RARITY[f[4]]) + '</i></div>';
-        }).join('') + '</div>';
-      }).join('') + '<p class="tl-gnote">20 種花，每種 4 個顏色。第三、四個顏色比較稀有，種子比較貴，也要專注比較久才會開花。</p></div>';
-  }
-  function gCol() {
-    var me = st.me, lv = TL.level(me.exp).lv, k = S.colk, L = { pet: TL.PETS, decor: TL.DECOR, face: TL.FACES, scene: TL.SCENES }[k];
-    var used = function (x) { return k === 'pet' ? me.pet === x[0] : k === 'scene' ? me.scene === x[0] : k === 'face' ? st.cfg.face === x[0] : me.decor.wall === x[0] || me.decor.d1 === x[0] || me.decor.d2 === x[0]; };
-    var pv = function (x) {
-      if (k === 'pet') return A.pet(x[0]);
-      if (k === 'decor') return A.decor(x[0]);
-      return A.face(x[0], 0.62);
-    };
-    var items = L.map(function (x) {
-      var own = TL.owns(st, x[0]), use = used(x), lock = !own && lv < x[3];
-      var useTxt = k === 'pet' ? '陪你中' : k === 'decor' ? (x[4] === 'wall' ? '掛在牆上' : '擺在桌上') : '使用中';
-      var ownTxt = k === 'pet' ? '點一下換牠陪你' : k === 'decor' ? '點一下擺出來' : '點一下使用';
-      var body = k === 'scene' ? (function () { var sc = A.scene(x[0], false); return '<span class="pv scpv"><span class="tl-scene ' + sc.cls + '" style="' + sc.style + '">' + sc.html + '</span></span>'; })() : '<span class="pv" style="background:var(--soft)">' + pv(x) + '</span>';
-      return '<button type="button" class="tl-item" data-a="buy" data-g="' + k + '" data-k="' + x[0] + '" aria-pressed="' + use + '">' + body + (lock ? '<span class="lock">Lv.' + x[3] + '</span>' : '') +
-        '<b>' + esc(x[1]) + '</b><small>' + (use ? useTxt : own ? ownTxt : dew(x[2]) + (x[3] > 1 ? ' · Lv.' + x[3] : '')) + '</small></button>';
-    }).join('');
-    var cnt = function (Lx) { return Lx.filter(function (x) { return TL.owns(st, x[0]); }).length + '/' + Lx.length; };
-    return '<div class="tl-card"><div class="tl-ctabs">' + COLK.map(function (c) { var Lx = { pet: TL.PETS, decor: TL.DECOR, face: TL.FACES, scene: TL.SCENES }[c[0]]; return '<button type="button" class="tl-mini" data-a="colk" data-k="' + c[0] + '" aria-pressed="' + (k === c[0]) + '">' + svg(c[2]) + c[1] + ' ' + cnt(Lx) + '</button>'; }).join('') + '</div>' +
-      '<div class="tl-shop' + (k === 'scene' ? '' : ' c3') + '">' + items + '</div>' +
-      '<p class="tl-gnote">' + ({ pet: '8 種動物 × 5 種毛色，都是手繪 Q 版。陪你的寵物會出現在專注場景裡，點牠會跳一下。', decor: '桌上可以擺兩件、牆上掛一件；再點一次就收起來。擺出來的家具會出現在專注場景裡。', face: '番茄鐘的插畫造型，會跟著專注的進度慢慢變化。', scene: '每個場景都有自己的環境音配方，在專注分頁按音符就會播放。' })[k] + '時光露珠只能在這裡用，不能跟虹幣互換。</p></div>';
-  }
-  function gQuest() {
-    var me = st.me, j = TL.find(TL.JOBS, me.job) || TL.JOBS[0], b = st.boss, mo = new Date().getMonth(), B = TL.BOSSES[mo], season = st.cfg.bossMode === 'season';
-    var bossOn = b && b.m === TL.monKey() && !b.ended, nb = Object.keys(me.badges).length;
-    var jobs = TL.JOBS.map(function (x) { return '<button type="button" class="tl-job" role="radio" data-a="job" data-k="' + x[0] + '" aria-checked="' + (me.job === x[0]) + '">' + svg(x[0]) + x[1] + '</button>'; }).join('');
-    var head = '<div class="tl-mode"><button type="button" class="tl-mini" data-a="bossMode" data-k="battle" aria-pressed="' + !season + '" style="justify-content:center">' + svg('sparkle') + '幻想生物挑戰</button><button type="button" class="tl-mini" data-a="bossMode" data-k="season" aria-pressed="' + season + '" style="justify-content:center">' + svg('leaf') + '季節養成（不戰鬥）</button></div>';
-    var boss, pct;
-    if (bossOn) {
-      var left = Math.max(0, b.len - TL.bossDay(st) + 1); pct = Math.round((1 - b.hp / b.max) * 100);
-      boss = '<div class="tl-boss' + (b.won ? ' won' : Date.now() - S.hurt < 900 ? ' hurt' : '') + '" style="--bc:' + B[2] + '"><div class="emb">' + A.boss(mo, B[2]) + '</div><div><b>' + esc(season ? B[3] : b.n) + '</b><div class="tl-sub">' + (season ? '和' + esc(b.n) + '一起 · ' : '') + B[1] + ' · ' + b.len + ' 天</div>' +
-        '<div class="tl-hp"><div class="tl-exp"><span>' + (season ? '季節進度' : '挑戰進度') + '</span><span>' + (season ? pct + '%' : (b.max - b.hp) + ' / ' + b.max) + '</span></div><div class="tl-bar"><i style="width:' + (100 - b.hp / b.max * 100) + '%"></i></div></div>' +
-        '<div class="tl-sub" style="margin-top:6px">' + (b.won ? (season ? '「' + esc(B[3]) + '」完成了！' : '挑戰完成！' + esc(b.n) + '成為你的朋友') + ' +500 EXP、+100 時光露珠' : '專注 1 分鐘＝1 點、完成任務＝10 點 · ' + (left ? '還有 ' + left + ' 天' : '天數過了，這個月內完成都算')) + '</div></div></div>';
-    } else {
-      boss = '<div class="tl-boss" style="--bc:' + B[2] + '"><div class="emb">' + A.boss(mo, B[2]) + '</div><div><b>' + esc(season ? B[3] : B[0]) + '</b><div class="tl-sub">' + (mo + 1) + ' 月 · ' + (season ? '和' + B[0] + '一起 · ' : '') + B[1] + '</div>' +
-        '<div class="tl-sub" style="margin:6px 0">' + (season ? '不用戰鬥：專注和完成任務會讓這個季節活動慢慢完成。' : '專注和完成任務會累積挑戰進度，完成後牠會成為你的朋友。') + '選一個長度，可以安排休息日，沒完成也沒有懲罰。</div><div class="tl-row">' + [7, 14, 21, 30].map(function (n) { return '<button type="button" class="tl-mini" data-a="boss" data-k="' + n + '">' + n + ' 天</button>'; }).join('') + '</div></div></div>';
+  function quickOn() { var min = TL.modeMin(st); return QUICK.filter(function (q) { return st.cfg.mode === q[1] && min === q[0]; })[0] || null; }
+  function quickHtml() {
+    var t = st.t, run = TL.running(t), paused = t && !run && t.acc > 0, idle = isIdle(t), brk = t && t.ph !== 'focus';
+    var sc = TL.find(TL.SCENES, st.me.scene) || TL.SCENES[0], G = TL.find(GUARDS, st.cfg.guard) || GUARDS[1];
+    var pills = '<div class="tl-pills"><button type="button" class="tl-pill" data-a="sceneSheet">' + svg('flag') + '<span>' + esc(sc[1]) + '</span>' + svg('chev') + '</button>' +
+      '<button type="button" class="tl-pill" data-a="guard">' + svg('shield') + '<span>' + G[1] + '</span>' + svg('chev') + '</button></div>';
+    if (idle && !brk) {
+      var M = mode(st.cfg.mode), qo = quickOn();
+      var chips = QUICK.map(function (q) { return '<button type="button" class="tl-qc" data-a="quick" data-k="' + q[0] + '"' + sel(qo === q, true) + '><b>' + q[0] + '</b><small>分</small></button>'; }).join('') +
+        '<button type="button" class="tl-qc more" data-a="modes"' + sel(!qo, true) + '>' + svg('more') + '<small>' + (qo ? '更多' : esc(M[1].replace(/專注|計時/g, '') || M[1])) + '</small></button>';
+      return '<section class="tl-card tl-qcard"><div class="tl-qchips">' + chips + '</div>' + pills +
+        '<button type="button" class="tl-go" data-a="go">' + svg('play') + '開始專注</button><p class="tl-qdesc">' + esc(M[1]) + ' · ' + esc(M[3]) + '</p></section>';
     }
-    var months = TL.BOSSES.map(function (x, i) { var k = new Date().getFullYear() + '-' + p2(i + 1); return '<span class="' + (i === mo ? 'now' : '') + (st.bossWon[k] ? ' won' : '') + '" title="' + x[0] + '／' + x[3] + '">' + (i + 1) + '月</span>'; }).join('');
-    var badges = TL.BADGES.map(function (x) { var on = !!me.badges[x[0]]; return '<div class="tl-bdg' + (on ? ' on' : '') + '" title="' + x[2] + '"><i>' + svg(A.BADGE_IC[x[0]] || 'b_star') + '</i>' + x[1] + '</div>'; }).join('');
-    return '<div class="tl-card"><div class="tl-h"><b>每月挑戰</b><small>' + Object.keys(st.bossWon).length + ' 個月完成</small></div>' + head + boss + '<div class="tl-months">' + months + '</div>' +
-        '<p class="tl-gnote">一月雪之精靈、二月巧克力兔兔、三月沉睡的花園魔女、四月櫻花守護者、五月森林小鹿、六月星空圖書館管理員、七月海洋水母精靈、八月夏日煙火祭、九月魔法學院、十月黑貓魔女、十一月紅茶與楓葉、十二月聖誕雪兔。</p></div>' +
-      '<div class="tl-card"><div class="tl-h"><b>研究方向</b><small>對應分類 EXP +20%</small></div><div class="tl-jobs">' + jobs + '</div><p class="tl-note">' + j[1] + '：' + j[2] + '。最高 Lv.100。</p></div>' +
-      '<div class="tl-card"><div class="tl-h"><b>徽章</b><small>' + nb + '/' + TL.BADGES.length + '</small></div><div class="tl-badges">' + badges + '</div></div>' +
-      '<div class="tl-card"><div class="tl-h"><b>獎勵規則</b></div><table class="tl-rules"><tr><td>專注 5 分鐘</td><td>5 EXP</td><td>1 露珠</td></tr><tr><td>專注 25 分鐘（經典番茄）</td><td>25 EXP</td><td>5 露珠</td></tr><tr><td>專注 45 分鐘</td><td>45 EXP</td><td>9 露珠</td></tr><tr><td>完成一個任務</td><td>10 EXP</td><td>2 露珠</td></tr>' +
-        '<tr><td>達成每日專注目標（' + st.cfg.goal + ' 分）</td><td>30 EXP</td><td>10 露珠</td></tr><tr><td>每週挑戰：一週專注滿 5 天</td><td>100 EXP</td><td>30 露珠</td></tr><tr><td>完成每月挑戰</td><td>500 EXP</td><td>100 露珠</td></tr></table>' +
-        '<p class="tl-note">休息、漏打卡、暫停都不會扣分；花不會枯萎、寵物不會離開，已經拿到的獎勵也不會消失。</p></div>';
+    var acts = brk ? '<button type="button" class="tl-mini" data-a="extend">' + svg('plus') + '多休息 5 分</button><button type="button" class="tl-mini" data-a="skip">' + svg('skip') + '跳過休息</button>' :
+      (t.up ? '<button type="button" class="tl-mini on" data-a="finish">' + svg('check') + '完成，記下來</button>' : '<button type="button" class="tl-mini" data-a="extend">' + svg('plus') + '延長 5 分</button><button type="button" class="tl-mini" data-a="finish">' + svg('check') + '提前完成</button>') +
+      '<button type="button" class="tl-mini" data-a="imm">' + svg('full') + '沉浸</button>';
+    return '<section class="tl-card tl-qcard run"><div class="tl-qact">' + acts + '</div>' + pills + (paused ? '<p class="tl-qdesc">暫停中，計時停在這裡；休息、暫停都不會扣分。</p>' : '') + '</section>';
+  }
+  function todayHtml() {
+    var tdk = TL.dayKey(), d = st.days[tdk] || { m: 0, n: 0 }, goal = st.cfg.goal, sk = TL.streak(st), left = TL.dewLeft(st), t = st.t;
+    var dq = st.dq[tdk] || {}, picks = TL.dailyPicks(tdk);
+    var last = t && t.last && !t.last.seen && t.last.ph === 'focus' && Date.now() - t.last.at < 6 * 3600000 ? t.last : null, lr = last && last.id ? st.log.filter(function (x) { return x.id === last.id; })[0] : null;
+    return '<section class="tl-card tl-tdcard"><div class="tl-h"><b>今天</b><small>' + (sk ? '連續 ' + sk + ' 天 · ' : '') + '露珠還能拿 ' + (left === Infinity ? '不限' : left) + '</small></div>' +
+      '<div class="tl-today"><span><b>' + d.n + '</b> 顆番茄 · <b>' + hm(d.m) + '</b></span><span><b>' + Math.round(d.m) + '</b> / ' + goal + ' 分</span></div><div class="tl-bar"><i style="width:' + Math.min(100, d.m / goal * 100) + '%"></i></div>' +
+      '<div class="tl-dq">' + picks.map(function (x) { var ok = !!dq[x[0]]; return '<button type="button" class="tl-dqi' + (ok ? ' ok' : '') + '" data-a="tab" data-k="quest">' + svg(ok ? 'check' : 'dot') + '<span>' + esc(x[1]) + '</span><em>' + dew(x[2]) + '</em></button>'; }).join('') + '</div>' +
+      (last ? '<div class="tl-last">' + svg('check') + '<span>' + (Date.now() - last.at > 90000 ? '你離開時完成了 ' : '完成 ') + last.min + ' 分鐘 · <b>+' + (last.exp || 0) + ' EXP</b> · ' + dew('+' + (last.gem || 0)) + (lr && lr.note ? '<br><small>「' + esc(lr.note) + '」</small>' : '') + '</span>' +
+        (lr && !lr.note ? '<button type="button" class="tl-mini" data-a="note" data-k="' + lr.id + '">寫紀錄</button>' : '') + '<button type="button" class="tl-mini" data-a="seen">好</button></div>' : '') + '</section>';
+  }
+  function tasksMini() {
+    var now = Date.now(), all = TL.todayTasks(st, now), L = all.filter(function (x) { return !TL.taskDone(x, now); }), done = all.length - L.length;
+    L = L.sort(function (a, b) { return (b.pri || 0) - (a.pri || 0); }).slice(0, 4);
+    return '<section class="tl-card tl-mt"><div class="tl-h"><b>今日待辦</b><small>完成 ' + done + '／' + all.length + '</small><button type="button" class="tl-link" data-a="tab" data-k="tasks">全部' + svg('chev') + '</button></div>' +
+      (L.length ? L.map(function (x) {
+        var c = cat(x.cat), bound = st.t && st.t.task === x.id;
+        return '<div class="tl-mti' + (bound ? ' bound' : '') + '"><button type="button" class="tl-ck" role="checkbox" aria-checked="false" data-a="task" data-k="' + x.id + '" aria-label="完成「' + esc(x.t) + '」">' + svg('check') + '</button>' +
+          '<span><b>' + (x.pri === 2 ? '<em class="pri">!</em>' : '') + esc(x.t) + '</b><small><i style="background:' + c[2] + '"></i>' + c[1] + (x.min ? ' · ' + x.min + ' 分' : '') + (x.due ? ' · ' + x.due.slice(5).replace('-', '/') + ' 截止' : '') + '</small></span>' +
+          '<button type="button" class="tl-play" data-a="playTask" data-k="' + x.id + '" aria-label="開始專注做「' + esc(x.t) + '」">' + svg(bound ? 'focus' : 'play') + '</button></div>';
+      }).join('') : '<p class="tl-sub">今天的待辦都完成了，好好休息吧。</p>') + '</section>';
+  }
+  function trackName(id) { var x = SND && SND.find(id); if (x) return x[1]; if (id.indexOf('u:') === 0) { var u = (st.mix.mine || []).filter(function (y) { return 'u:' + y.id === id; })[0]; return u ? u.n : '我的音檔'; } return id; }
+  App.trackName = trackName;
+  function mixMini() {
+    var on = SND ? SND.playing() : [], m = st.mix, sc = TL.find(TL.SCENES, st.me.scene) || TL.SCENES[0], saved = Object.keys(m.tr).filter(function (k) { return m.tr[k] > 0; });
+    var chips = (saved.length ? '<button type="button" class="tl-mini on" data-a="playMix">' + svg('play') + '繼續上次' + (m.cur ? '「' + esc(m.cur) + '」' : '') + '</button>' : '') +
+      '<button type="button" class="tl-mini' + (saved.length ? '' : ' on') + '" data-a="sceneSnd">' + svg('note') + esc(sc[1]) + '</button>' + RECIPES.map(function (r, i) { return [r, i]; }).filter(function (x) { return x[0][0] !== sc[1]; }).slice(0, 5).map(function (x) { return '<button type="button" class="tl-mini" data-a="recipe" data-k="' + x[1] + '">' + esc(x[0][0]) + '</button>'; }).join('');
+    return '<section class="tl-card tl-mm"><div class="tl-h"><b>音境</b><small>' + (on.length ? '播放中 · ' + on.length + ' 軌 · 總音量 ' + m.master + '%' : '還沒播放') + '</small><button type="button" class="tl-link" data-a="tab" data-k="sound">混音' + svg('chev') + '</button></div>' +
+      (on.length ? '<div class="tl-mmnow"><span class="tl-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>' + (m.cur ? '<b>' + esc(m.cur) + '</b> · ' : '') + esc(on.slice(0, 4).map(trackName).join('、')) + (on.length > 4 ? '…' : '') + '</span><button type="button" class="tl-mini" data-a="stopMix">' + svg('stop') + '停止</button></div>' :
+        '<div class="tl-chips">' + chips + '</div>') + '</section>';
+  }
+  function hello() {
+    var h = new Date().getHours(), g = h < 5 ? '夜深了' : h < 11 ? '早安' : h < 14 ? '午安' : h < 18 ? '午後好' : h < 23 ? '晚安' : '夜深了';
+    var ttl = st.me.title ? TL.MONTHS[(+String(st.me.title).split('-')[1] || 1) - 1] : null;
+    return '<div class="tl-hello"><div><b>' + g + '，' + esc(st.me.name) + '</b><small>' + (ttl ? '「' + esc(ttl[8]) + '」 · ' : '') + '給自己一段安靜的時間</small></div><button type="button" class="tl-ic sm" data-a="homeEdit" aria-label="排列首頁">' + svg('grip') + '</button></div>';
+  }
+  function vFocus() {
+    var parts = { scene: function () { return sceneHtml(false); }, timer: timerHtml, quick: quickHtml, today: todayHtml, tasks: tasksMini, mix: mixMini };
+    return hello() + st.cfg.fmods.filter(function (k) { return parts[k] && !st.cfg.fmodsOff[k]; }).map(function (k) { return '<div class="tl-mod m-' + k + '">' + parts[k]() + '</div>'; }).join('') +
+      '<p class="tl-note">計時只記開始和暫停的時間：切到別的 App、關掉這一頁也照算，回來時補上結算。休息、暫停、中斷都不會扣分，花不會枯萎。</p>';
   }
 
-  // ---------- 統計 ----------
-  function vStats() {
-    var td = TL.dayKey(), wk = TL.weekKey(), days = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return TL.addDays(wk, i); });
-    var wm = days.map(function (k) { return (st.days[k] || {}).m || 0; }), wsum = wm.reduce(function (a, b) { return a + b; }, 0), wmax = Math.max(30, Math.max.apply(null, wm));
-    var cats = {}; days.forEach(function (k) { var c = (st.days[k] || {}).c || {}; for (var x in c) cats[x] = (cats[x] || 0) + c[x]; });
-    var ck = Object.keys(cats).sort(function (a, b) { return cats[b] - cats[a]; }), ctot = ck.reduce(function (a, k) { return a + cats[k]; }, 0) || 1;
-    var heat = '', N = 26 * 7, start = TL.addDays(wk, -25 * 7);
-    for (var i = 0; i < N; i++) { var k = TL.addDays(start, i), m = (st.days[k] || {}).m || 0, l = m <= 0 ? '' : m < 25 ? 'l1' : m < 60 ? 'l2' : m < 120 ? 'l3' : 'l4'; heat += '<i class="' + l + (k === td ? ' td' : '') + '"' + (k > td ? ' style="opacity:.25"' : '') + ' title="' + k + ' · ' + Math.round(m) + ' 分"></i>'; }
-    var d0 = new Date(); d0.setHours(0, 0, 0, 0);
-    var today = st.log.filter(function (x) { return x.e >= d0.getTime(); });
-    var line = today.map(function (x) { var a = (x.s - d0.getTime()) / 864e5 * 100, w = (x.e - x.s) / 864e5 * 100; return '<i style="left:' + a.toFixed(2) + '%;width:' + Math.max(0.6, w).toFixed(2) + '%;background:' + cat(x.cat)[2] + '" title="' + x.m + ' 分"></i>'; }).join('');
-    var tasksAll = TL.todayTasks(st, Date.now()), tdone = tasksAll.filter(function (x) { return TL.taskDone(x, Date.now()); }).length;
-    var y = String(new Date().getFullYear()), ym = 0, best = ['', 0];
-    for (var dk in st.days) { var mm = st.days[dk].m || 0; if (dk.indexOf(y) === 0) ym += mm; if (mm > best[1]) best = [dk, mm]; }
-    var recent = st.log.slice(-8).reverse().map(function (x) { var d = new Date(x.e); return '<div class="tl-sess"><span>' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + '</span><b>' + esc(x.task || cat(x.cat)[1]) + (x.ok ? '' : '（提早結束）') + '</b><em>' + Math.round(x.m) + ' 分</em></div>'; }).join('');
-    return '<div class="tl-card"><div class="tl-h"><b>本週專注時間</b><small>' + days[0].slice(5).replace('-', '/') + '～' + days[6].slice(5).replace('-', '/') + '</small></div><div class="tl-big">' + (function (m) { var h = Math.floor(m / 60); return (h ? h + '<small>小時</small>' : '') + Math.round(m % 60) + '<small>分</small>'; })(wsum) + '</div>' +
-        '<div class="tl-week">' + days.map(function (k, i) { return '<div class="' + (k === td ? 'td' : '') + '"><em>' + (wm[i] ? Math.round(wm[i]) : '') + '</em><i style="height:' + (wm[i] / wmax * 86).toFixed(1) + 'px"></i>' + '一二三四五六日'[i] + '</div>'; }).join('') + '</div></div>' +
-      '<div class="tl-card"><div class="tl-h"><b>專注分類</b><small>本週</small></div>' + (ck.length ? '<div class="tl-cats">' + ck.map(function (k) { return '<i style="width:' + (cats[k] / ctot * 100).toFixed(1) + '%;background:' + cat(k)[2] + '"></i>'; }).join('') + '</div><div class="tl-catl">' + ck.map(function (k) { return '<div><i style="background:' + cat(k)[2] + '"></i>' + cat(k)[1] + '<span>' + Math.round(cats[k] / ctot * 100) + '%</span></div>'; }).join('') + '</div>' : '<p class="tl-note">這週還沒有專注紀錄。</p>') + '</div>' +
-      '<div class="tl-card"><div class="tl-h"><b>專注熱力圖</b><small>最近 26 週</small></div><div class="tl-heat">' + heat + '</div><div class="tl-heatk">少<i style="background:var(--soft)"></i><i class="l1" style="background:color-mix(in srgb,var(--acc) 35%,transparent)"></i><i style="background:color-mix(in srgb,var(--acc) 60%,transparent)"></i><i style="background:var(--acc)"></i><i style="background:var(--acc-d)"></i>多</div></div>' +
-      '<div class="tl-card"><div class="tl-h"><b>今天的時間軸</b><small>' + today.length + ' 段</small></div><div class="tl-line">' + line + '</div><div class="tl-linek"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div></div>' +
-      '<div class="tl-card"><div class="tl-nums"><div><b>' + hm(TL.totalMin(st)) + '</b><small>累計專注</small></div><div><b>' + TL.sessions(st) + ' 次</b><small>累計番茄</small></div>' +
-        '<div><b>' + TL.streak(st) + ' 天</b><small>目前連續專注</small></div><div><b>' + (tasksAll.length ? Math.round(tdone / tasksAll.length * 100) : 0) + '%</b><small>今日任務完成率</small></div>' +
-        '<div><b>' + hm(ym) + '</b><small>' + y + ' 年度專注</small></div><div><b>' + (best[0] ? best[0].slice(5).replace('-', '/') : '—') + '</b><small>最專注的一天' + (best[1] ? ' · ' + hm(best[1]) : '') + '</small></div></div></div>' +
-      '<div class="tl-card"><div class="tl-h"><b>最近的專注</b></div>' + (recent || '<p class="tl-note">完成第一顆番茄後，這裡會出現紀錄。</p>') + '</div>';
+  // ---------- 每 250ms：只改數字和插畫進度，不整頁重畫 ----------
+  var lastFs = '';
+  function live() {
+    var t = st.t, run = !!(t && TL.running(t)), brk = !!(t && t.ph !== 'focus'), p = ringPct(), now = Date.now(), tn = timeNow(), fs = faceState(), ph = phLabel();
+    [view, imm].forEach(function (box) {
+      box.querySelectorAll('[data-live="time"]').forEach(function (e) { if (e.textContent !== tn) e.textContent = tn; });
+      box.querySelectorAll('[data-live="ph"]').forEach(function (e) { if (e.textContent !== ph) e.textContent = ph; });
+      box.querySelectorAll('[data-live="face"]').forEach(function (e) { e.classList.toggle('run', run); e.classList.toggle('brk', brk); A.faceSet(e, p, { run: run }); });
+      box.querySelectorAll('[data-live="fbox"]').forEach(function (e) { if (!e.classList.contains('fs-' + fs)) { Object.keys(FSTATE).forEach(function (k) { e.classList.toggle('fs-' + k, k === fs); }); var l = e.querySelector('[data-live="fstate"]'); if (l) l.textContent = FSTATE[fs]; } });
+    });
+    if (fs !== lastFs) { if (fs === 'done') burst(); lastFs = fs; }
+    if (t && run && !t.up && TL.remain(t) <= 0) { st = TL.get(); return; }   // 到點：結算（會觸發重畫）
+    // 自由自習：每 studyRemind 分鐘提醒起來動一動
+    var rem = st.cfg.studyRemind;
+    if (t && t.mode === 'study' && rem > 0) { var n = Math.floor(TL.elapsed(t) / (rem * 60000)); if (run && n > S.remindN) { say('已經自習 ' + n * rem + ' 分鐘了，起來動一動、喝口水吧'); sfx('brk'); buzz([30, 60, 30]); } S.remindN = n; } else S.remindN = 0;
+    mixTimer(now);
+    App.ticks.forEach(function (f) { try { f(now); } catch (e) { console.warn('[timelab]', e); } });
+    pipPaint();
+    document.title = t && run ? tn + ' · 時光研究所' : '時光研究所';
   }
-
-  // ---------- 面板 ----------
-  function openSheet(html) {
-    sheetWrap.innerHTML = '<div class="tl-scrim" data-a="close"></div><div class="tl-sheet" role="dialog" aria-modal="true"><i class="tl-grab"></i>' + html + '</div>';
-    sheetWrap.hidden = false; requestAnimationFrame(function () { sheetWrap.classList.add('on'); });
-    sheetWrap.querySelectorAll('input[type="range"]').forEach(paintRange);
+  // 完成動畫：造型上飄出花瓣／星星／泡泡／愛心／紙花
+  function fxHtml(spread) { var h = ''; for (var i = 0; i < 14; i++) h += '<i style="--x:' + Math.round(Math.cos(i * 0.9 + S.fxSeed) * spread) + 'px;--y:' + Math.round(-40 - Math.abs(Math.sin(i * 1.7 + S.fxSeed)) * spread) + 'px;--r:' + (i * 47 % 360) + 'deg;--d:' + (i * 0.06).toFixed(2) + 's"></i>'; S.fxSeed += 1.3; return h; }
+  function burst() {
+    var kind = (st.cfg.fopt || {}).anim || 'petal'; if (kind === 'none' || st.cfg.lowpow) return;
+    [view, imm].forEach(function (box) { box.querySelectorAll('[data-live="fx"]').forEach(function (e) { e.innerHTML = fxHtml(90); setTimeout(function () { e.innerHTML = ''; }, 2600); }); });
   }
-  function closeSheet() { sheetWrap.classList.remove('on'); setTimeout(function () { if (!sheetWrap.classList.contains('on')) { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; } }, 260); }
-  function stepper(k, v, unit) { return '<span class="tl-stepper"><button type="button" data-a="cfgStep" data-k="' + k + '" data-d="-1" aria-label="減少">−</button><output>' + v + unit + '</output><button type="button" data-a="cfgStep" data-k="' + k + '" data-d="1" aria-label="增加">＋</button></span>'; }
-  function tog(k, on) { return '<button type="button" class="tl-tog" role="switch" data-a="cfgTog" data-k="' + k + '" aria-checked="' + !!on + '"><i></i></button>'; }
-  function settingsSheet() {
-    var c = st.cfg, nt = typeof Notification !== 'undefined';
-    openSheet('<b class="tl-st2">設定</b>' +
-      '<div class="tl-set"><span><b>自由計時倒數</b><small>1～120 分鐘</small></span>' + stepper('free', c.free, ' 分') + '</div>' +
-      '<div class="tl-set"><span><b>短休息</b><small>5～15 分鐘</small></span>' + stepper('sb', c.sb, ' 分') + '</div>' +
-      '<div class="tl-set"><span><b>長休息</b><small>15～30 分鐘</small></span>' + stepper('lb', c.lb, ' 分') + '</div>' +
-      '<div class="tl-set"><span><b>幾輪後長休息</b><small>2～8 輪</small></span>' + stepper('every', c.every, ' 輪') + '</div>' +
-      '<div class="tl-set"><span><b>每日專注目標</b><small>達成 +30 EXP、+10 時光露珠</small></span>' + stepper('goal', c.goal, ' 分') + '</div>' +
-      '<div class="tl-set"><span><b>自動接休息</b><small>專注結束時你在看，就直接開始休息</small></span>' + tog('auto', c.auto) + '</div>' +
-      '<div class="tl-set"><span><b>休息完自動開始下一輪</b><small>關掉的話，休息完會停下來等你</small></span>' + tog('autoFocus', c.autoFocus) + '</div>' +
-      '<div class="tl-set"><span><b>結束鈴聲</b><small>八音盒、豎琴、茶杯輕碰</small></span>' + tog('chime', c.chime) + '</div>' +
-      '<div class="tl-set"><span><b>介面音效</b><small>開始的風鈴、暫停的水滴、打卡的蓋章、翻頁的紙聲</small></span>' + tog('sfx', c.sfx) + '</div>' +
-      '<div class="tl-set"><span><b>震動</b><small>手機支援時</small></span>' + tog('vib', c.vib) + '</div>' +
-      '<div class="tl-set"><span><b>結束通知</b><small>' + (nt ? (Notification.permission === 'denied' ? '瀏覽器已封鎖通知，要到瀏覽器設定打開' : '頁面在背景時跳系統通知') : '這個瀏覽器不支援通知') + '</small></span>' + (nt && Notification.permission !== 'denied' ? tog('notify', c.notify && Notification.permission === 'granted') : '') + '</div>' +
-      '<div class="tl-set"><span><b>介面風格</b><small>' + theme()[1] + '</small></span><button type="button" class="tl-mini" data-a="theme">' + svg('pal') + '換風格</button></div>' +
-      '<div class="tl-set"><span><b>番茄鐘造型</b><small>' + (TL.find(TL.FACES, c.face) || TL.FACES[0])[1] + '</small></span><button type="button" class="tl-mini" data-a="faceSheet">' + svg('face') + '換造型</button></div>' +
-      '<b class="tl-st2" style="margin-top:16px;font-size:15px">資料</b>' +
-      '<div class="tl-row" style="flex-wrap:wrap;margin-top:6px"><button type="button" class="tl-mini" data-a="export">' + svg('export') + '匯出 JSON</button><label class="tl-mini" style="cursor:pointer">' + svg('import') + '匯入 JSON<input type="file" accept="application/json,.json" data-r="import" hidden></label><button type="button" class="tl-mini" data-a="reset">清除時光番茄鐘的資料</button></div>' +
-      '<p class="tl-note">資料存在這台裝置上；開了雲端存檔的話會跟著一起備份。匯出的檔案可以在別台裝置匯入。<br>網頁版不能封鎖手機上的其他 App（黑名單／白名單模式）：iOS 要用 Screen Time 的 FamilyControls 授權、Android 要使用狀態權限，要等手機 App 版。</p>' +
-      '<button type="button" class="tl-btn wide" data-a="close" style="margin-top:12px">好</button>');
-  }
-  function themeSheet() {
-    openSheet('<b class="tl-st2">介面風格</b><p class="tl-sub">整個時光番茄鐘的顏色、字型和小裝飾會跟著換。</p><div class="tl-themes">' + THEMES.map(function (x) { return '<button type="button" class="tl-theme" role="radio" data-a="setTheme" data-k="' + x[0] + '" aria-checked="' + (st.cfg.theme === x[0]) + '"><i style="background:' + x[3] + ';--c:' + x[4] + '"></i><b>' + x[1] + '</b><small>' + x[2] + '</small></button>'; }).join('') + '</div>' +
-      '<div class="tl-row" style="margin-top:12px"><button type="button" class="tl-btn ghost" data-a="faceSheet" style="flex:1">' + svg('face') + '番茄鐘造型</button><button type="button" class="tl-btn" data-a="close" style="flex:1">好</button></div>');
-  }
-  function faceSheet() {
-    var lv = TL.level(st.me.exp).lv;
-    openSheet('<b class="tl-st2">番茄鐘造型</b><p class="tl-sub" style="display:flex;align-items:center;flex-wrap:wrap">插畫會跟著專注進度變化。現在有 ' + dew(st.me.gem) + ' 時光露珠。</p><div class="tl-faces">' + TL.FACES.map(function (x) {
-      var own = TL.owns(st, x[0]), lock = !own && lv < x[3];
-      return '<button type="button" class="tl-fopt" role="radio" data-a="buy" data-g="face" data-k="' + x[0] + '" aria-checked="' + (st.cfg.face === x[0]) + '">' + A.face(x[0], 0.62, 'run') + (lock ? '<span class="lock">Lv.' + x[3] + '</span>' : '') + '<b>' + x[1] + '</b><small>' + (st.cfg.face === x[0] ? '使用中' : own ? '點一下使用' : dew(x[2])) + '</small></button>';
-    }).join('') + '</div>');
-    A.hydrate(sheetWrap);
-  }
-  function guardSheet() {
-    openSheet('<b class="tl-st2">專注限制</b><p class="tl-sub">所有模式都可以隨時休息、緊急退出，不會擋住通訊。</p><div class="tl-opts">' + GUARDS.map(function (g) { return '<button type="button" class="tl-opt" role="radio" data-a="setGuard" data-k="' + g[0] + '" aria-checked="' + (st.cfg.guard === g[0]) + '"><span><b>' + g[1] + '</b><small>' + g[2] + '</small></span></button>'; }).join('') + '</div>' +
-      '<p class="tl-note">封鎖其他 App 的黑名單／白名單模式要手機 App 版才做得到（iOS Screen Time、Android 使用狀態權限），網頁版先不放這兩個開關。</p>');
-  }
-  function compSheet() {
-    var c = st.cfg;
-    openSheet('<b class="tl-st2">陪讀角色</b><p class="tl-sub">從你的角色裡挑一位陪你。專注時的動作是在這台裝置上播的動畫，不會呼叫 AI。</p>' +
-      '<div class="tl-chars"><button type="button" role="radio" data-a="setComp" data-k="" aria-checked="' + !c.comp + '"><span class="tl-av" style="background:var(--soft);color:var(--sub)">—</span><span>不要陪讀</span></button>' +
-      S.chars.map(function (x) { return '<button type="button" role="radio" data-a="setComp" data-k="' + esc(x.id) + '" aria-checked="' + (c.comp === x.id) + '">' + avatar(x) + '<span>' + esc(x.name) + '</span></button>'; }).join('') + '</div>' +
-      (S.chars.length ? '' : '<p class="tl-note">還沒有角色，或沒有連上伺服器。先到聊天加一位角色。</p>') +
-      '<div class="tl-opts" style="margin-top:12px">' + CMODES.map(function (m) { return '<button type="button" class="tl-opt" role="radio" data-a="setCMode" data-k="' + m[0] + '" aria-checked="' + (c.cmode === m[0]) + '"><span><b>' + m[1] + '</b><small>' + m[2] + '</small></span></button>'; }).join('') + '</div>' +
-      (comp() && c.cmode === 'chat' ? '<div class="tl-row" style="margin-top:12px;flex-wrap:wrap"><button type="button" class="tl-btn ghost" data-a="chatNow"' + (S.chatBusy ? ' disabled' : '') + '>' + svg('chat') + '跟 TA 聊兩句</button>' + (W && W.openApp ? '<button type="button" class="tl-btn ghost" data-a="openChat">問問題、練口說：去聊天</button>' : '') + '</div>' : ''));
-  }
-  function bindSheet() {
-    var t = st.t, L = TL.todayTasks(st, Date.now()).filter(function (x) { return !TL.taskDone(x, Date.now()); }), cur = t ? t.task : '';
-    openSheet('<b class="tl-st2">這一輪要做什麼？</b><div class="tl-opts"><button type="button" class="tl-opt" role="radio" data-a="bind" data-k="" aria-checked="' + !cur + '"><span><b>不綁任務</b><small>用下面的分類記錄</small></span></button>' +
-      L.map(function (x) { var c = cat(x.cat); return '<button type="button" class="tl-opt" role="radio" data-a="bind" data-k="' + x.id + '" aria-checked="' + (cur === x.id) + '"><span><b>' + esc(x.t) + '</b><small>' + c[1] + (x.min ? ' · ' + x.min + ' 分鐘' : '') + '</small></span></button>'; }).join('') + '</div>' +
-      '<b class="tl-st2" style="margin-top:14px;font-size:14px">分類</b><div class="tl-row" style="flex-wrap:wrap;gap:6px">' + TL.CATS.map(function (c) { return '<button type="button" class="tl-mini" data-a="setCat" data-k="' + c[0] + '" aria-pressed="' + ((t ? t.cat : st.cfg.cat) === c[0]) + '"><i style="width:8px;height:8px;border-radius:50%;background:' + c[2] + '"></i>' + c[1] + '</button>'; }).join('') + '</div>');
-  }
-  function taskSheet(id) {
-    var x = st.tasks.filter(function (y) { return y.id === id; })[0]; if (!x) return;
-    S.edit = JSON.parse(JSON.stringify(x));
-    paintTaskSheet();
-  }
-  function paintTaskSheet() {
-    var x = S.edit; if (!x) return;
-    openSheet('<b class="tl-st2">編輯任務</b><label class="tl-f"><span>名稱</span><input class="tl-in" data-i="tname" data-r="tname" value="' + esc(x.t) + '" maxlength="40"></label>' +
-      '<div class="tl-f"><span>分類</span><div class="tl-row" style="flex-wrap:wrap;gap:6px">' + TL.CATS.map(function (c) { return '<button type="button" class="tl-mini" data-a="te" data-g="cat" data-k="' + c[0] + '" aria-pressed="' + (x.cat === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div></div>' +
-      '<div class="tl-f"><span>預計專注</span><div class="tl-row" style="flex-wrap:wrap;gap:6px">' + [0, 5, 15, 25, 45, 60].map(function (m) { return '<button type="button" class="tl-mini" data-a="te" data-g="min" data-k="' + m + '" aria-pressed="' + (x.min === m) + '">' + (m ? m + ' 分' : '不計時') + '</button>'; }).join('') + '</div></div>' +
-      '<div class="tl-f"><span>重複</span><div class="tl-row" style="gap:6px">' + [['once', '單次'], ['daily', '每日'], ['weekly', '每週']].map(function (r) { return '<button type="button" class="tl-mini" data-a="te" data-g="rep" data-k="' + r[0] + '" aria-pressed="' + (x.rep === r[0]) + '">' + r[1] + '</button>'; }).join('') + '</div></div>' +
-      '<div class="tl-f"><span>優先級</span><div class="tl-row" style="gap:6px">' + [[0, '低'], [1, '普通'], [2, '重要 ★']].map(function (r) { return '<button type="button" class="tl-mini" data-a="te" data-g="pri" data-k="' + r[0] + '" aria-pressed="' + ((x.pri || 0) === r[0]) + '">' + r[1] + '</button>'; }).join('') + '</div></div>' +
-      '<div class="tl-f"><span>子任務</span>' + (x.sub || []).map(function (s, i) { return '<div class="tl-task" style="grid-template-columns:30px 1fr 34px;padding:6px 0"><button type="button" class="tl-ck" role="checkbox" aria-checked="' + !!s.d + '" data-a="subT" data-k="' + i + '">' + svg('check') + '</button><span>' + esc(s.t) + '</span><button type="button" class="tl-play" data-a="subDel" data-k="' + i + '" aria-label="刪除子任務">' + svg('x') + '</button></div>'; }).join('') +
-        '<div class="tl-add" style="margin-top:6px"><input class="tl-in" data-i="subNew" placeholder="新增子任務" maxlength="30"><button type="button" class="tl-btn ghost" data-a="subAdd" aria-label="新增子任務">' + svg('plus') + '</button></div></div>' +
-      '<div class="tl-row" style="margin-top:16px"><button type="button" class="tl-btn ghost" data-a="taskDel">' + svg('trash') + '刪除</button><button type="button" class="tl-btn" style="flex:1" data-a="taskSave">儲存</button></div>');
-  }
+  function previewBurst() { setTimeout(function () { var e = sheetWrap.querySelector('[data-live="fprev"] [data-live="fx"]'); if (e) e.innerHTML = fxHtml(70); }, 60); }
 
   // ---------- 沉浸畫面 ----------
+  function guardEff() { var G = TL.find(GUARDS, st.cfg.guard) || GUARDS[1]; return Object.assign({ leave: true, imm: false, hold: false, list: 'none' }, G[3] || st.cfg.gopt); }
   function paintImm() {
-    var t = st.t, want = S.immOn && t && (TL.running(t) || t.acc > 0);
-    if (!want) { if (!imm.hidden) { imm.hidden = true; imm.innerHTML = ''; } S.immOn = S.immOn && !!t && (TL.running(t) || t.acc > 0); return; }
-    var run = TL.running(t), exam = st.cfg.guard === 'exam', task = t.task ? st.tasks.filter(function (x) { return x.id === t.task; })[0] : null;
+    var t = st.t, want = S.immOn && t && !(isIdle(t) && t.ph === 'focus');
+    if (!want) { if (S.immOn && (!t || (isIdle(t) && t.ph === 'focus'))) S.immOn = false; if (!imm.hidden) { imm.hidden = true; imm.innerHTML = ''; } return; }
+    var run = TL.running(t), hold = guardEff().hold, task = taskOf(t.task);
     imm.hidden = false;
-    imm.innerHTML = sceneHtml(true) + A.face(st.cfg.face, ringPct(), faceCls()).replace('class="tl-face', 'data-live="face" class="tl-face') + '<small>' + phLabel() + (task ? ' · ' + esc(task.t) : '') + '</small><span class="tl-time" data-live="time">' + timeNow() + '</span>' +
-      '<div class="tl-row"><button type="button" class="tl-btn" data-a="toggle">' + svg(run ? 'pause' : 'play') + (run ? '暫停' : '繼續') + '</button>' +
-      (exam ? '<button type="button" class="tl-btn ghost tl-exit" data-hold="exit"><i></i>長按緊急退出</button>' : '<button type="button" class="tl-btn ghost" data-a="immOff">離開沉浸</button>') + '</div>' +
-      '<p>' + (exam ? '考試模式：聊天和其他入口都先收起來了。計時還在跑，退出沉浸畫面不會中斷這一輪。' : '計時在背景照跑。需要的話隨時可以暫停或離開。') + '</p>';
+    imm.innerHTML = sceneHtml(true) + faceBox('big') + '<small data-live="ph">' + phLabel() + '</small><span class="tl-time" data-live="time">' + timeNow() + '</span>' + (task ? '<small class="tl-immtask">' + esc(task.t) + '</small>' : '') +
+      '<div class="tl-row"><button type="button" class="tl-btn" data-a="toggle">' + svg(run ? 'pause' : 'play') + (run ? '暫停' : t.ph !== 'focus' && !(t.acc > 0) ? '開始休息' : '繼續') + '</button>' +
+      (hold ? '<button type="button" class="tl-btn ghost tl-exit" data-hold="exit"><i></i>長按離開沉浸</button>' : '<button type="button" class="tl-btn ghost" data-a="immOff">離開沉浸</button>') + '</div>' +
+      '<p>' + (hold ? '計時還在跑。長按一秒才會離開這個畫面，避免不小心滑走；結束專注、緊急聯絡永遠可以。' : '計時在背景照跑，離開沉浸畫面不會中斷這一輪。') + '</p>';
     A.hydrate(imm);
   }
 
-  // ---------- 事件 ----------
+  // ---------- 核心傳來的事件 ----------
   function handle(ev) {
-    var msgs = [], doneF = false, doneB = false, autoB = false, cueQ = [];
+    var msgs = [], doneF = null, doneB = null, cueQ = [], exp = 0, gem = 0, capped = false, why = [];
     ev.forEach(function (e) {
-      if (e.k === 'done' && e.ph === 'focus') { doneF = true; autoB = !!e.auto; if (!e.late && !e.stop) msgs.unshift('專注完成！' + (e.auto ? '休息一下吧' : '')); }
-      if (e.k === 'done' && e.ph !== 'focus') { doneB = true; if (!e.late) msgs.push(e.auto ? '休息結束，下一輪開始' : '休息結束，準備好就按開始'); }
-      if (e.k === 'gain' && e.exp > 0) msgs.push('+' + e.exp + ' EXP' + (e.gem ? '　+' + e.gem + ' 時光露珠' : '') + (e.why ? '（' + e.why + '）' : ''));
-      if (e.k === 'lv') { msgs.push('升級！Lv.' + e.lv + (e.seeds ? '，解鎖 ' + e.seeds + ' 種新的種子' : '')); cueQ.push('level'); }
+      if (e.k === 'done' && e.ph === 'focus') doneF = e;
+      if (e.k === 'done' && e.ph !== 'focus') doneB = e;
+      if (e.k === 'gain') { exp += e.exp || 0; gem += e.gem || 0; if (e.cap) capped = true; if (e.why && (e.exp || e.gem)) why.push(e.why); }
+      if (e.k === 'lv') { msgs.push('升級！Lv.' + e.lv + (e.seeds ? '，解鎖 ' + e.seeds + ' 種新的花種' : '')); cueQ.push('level'); }
       if (e.k === 'badge') { msgs.push('獲得徽章「' + e.n + '」'); cueQ.push('bloom'); }
-      if (e.k === 'boss') { msgs.push(st.cfg.bossMode === 'season' ? '這個月的季節活動完成了！' : '挑戰完成！' + e.n + '成為你的朋友'); cueQ.push('level'); }
-      if (e.k === 'hit') S.hurt = Date.now();
-      if (e.k === 'bloom') { msgs.push('「' + e.n + '」開花了，到花園收成吧'); cueQ.push('bloom'); }
+      if (e.k === 'goal') { msgs.push('達成今天的專注目標！'); cueQ.push('level'); }
+      if (e.k === 'chal') msgs.push((e.w ? '每週挑戰完成：' : e.o ? '主題任務：' : '每日挑戰完成：') + e.t);
+      if (e.k === 'mile') { msgs.push((TL.monthOf()[11] || '每月活動進度') + ' ' + e.p + '：得到' + e.what); cueQ.push('unlock'); }
+      if (e.k === 'boss') { msgs.push('「' + e.n + '」的心願完成了！得到「' + e.r + '」'); cueQ.push('level'); }
+      if (e.k === 'bloom') { msgs.push('「' + e.n + '」長大了，到花園收成吧'); cueQ.push('bloom'); }
       if (e.k === 'plant') { msgs.push('種下「' + e.n + '」，專注的時候它會跟著長大'); cueQ.push('plant'); }
       if (e.k === 'harvest') { msgs.push('收成「' + e.n + '」' + (e.first ? '，新的花收進圖鑑了！' : '')); cueQ.push('harvest'); }
       if (e.k === 'unlock') { msgs.push('得到「' + e.n + '」！'); cueQ.push('unlock'); }
+      if (e.k === 'extend') msgs.push('這一段多了 ' + e.min + ' 分鐘');
+      if (e.k === 'love') cueQ.push('love');
       if (e.k === 'err') msgs.push(e.m);
     });
-    var late = ev.some(function (e) { return e.k === 'done' && e.late; });
-    if ((doneF || doneB) && !late) {
-      if (st.cfg.chime && SND) { if (doneF) { SND.cue('done'); if (autoB) setTimeout(function () { SND.cue('brk'); }, 1700); } else SND.cue('resume'); }
-      buzz(doneF ? [60, 80, 60, 80, 120] : [40, 60, 40]);
-      notify(doneF ? '專注完成 🍅' : '休息結束', doneF ? '休息一下，喝口水。' : '準備開始下一輪。');
-      if (comp() && st.cfg.cmode !== 'quiet') { var L = doneF ? LINES.focus : LINES.brk; S.bub = L[Math.floor(Math.random() * L.length)]; S.bubT = Date.now() + 7000; }
+    var late = !!((doneF && doneF.late) || (doneB && doneB.late)), fresh = doneF && !late && !doneF.stop;
+    if (fresh) {
+      S.doneAt = Date.now(); S.label = '';
+      msgs.unshift(doneF.all ? (doneF.ex ? doneF.ex + ' 模擬考跑完了，辛苦了！' : '分段計時全部完成！') : '專注完成 ' + doneF.min + ' 分鐘' + (doneF.auto && doneF.next !== 'focus' ? '，休息一下吧' : ''));
+      if (st.cfg.chime && SND) { SND.cue('done', st.cfg.theme); if (doneF.auto && doneF.next !== 'focus') setTimeout(function () { sfx('brk'); }, 1800); }
+      buzz([60, 80, 60, 80, 120]);
+      notify('專注完成', doneF.next === 'focus' ? '這一段記下來了。' : '休息一下，喝口水。');
+      if (doneF.id && st.cfg.noteAsk) setTimeout(function () { if (!sheetFn) noteSheet(doneF.id); }, 1500);
+      if (SND && st.mix.stop && st.mix.stop.k === 'focus' && SND.playing().length) setTimeout(function () { SND.fadeAll(8); TL.update(function (s) { s.mix.tr = {}; }); S.mixAt = 0; }, 0);
+    } else if (doneB && !late) {
+      msgs.push(doneB.loopEnd ? '循環計時跑完了，好好休息' : doneB.auto ? '休息結束，下一輪開始' : '休息結束，準備好就按開始');
+      if (st.cfg.chime && SND) SND.cue('resume', st.cfg.theme);
+      buzz([40, 60, 40]); notify('休息結束', '準備開始下一輪。');
+      if (doneB.auto) S.startAt = Date.now();
     }
-    cueQ.forEach(function (c, i) { setTimeout(function () { sfx(c); }, (doneF ? 2200 : 0) + i * 500); });
+    if (exp || gem) msgs.splice(fresh ? 1 : 0, 0, '+' + exp + ' EXP' + (gem ? '　' + (gem > 0 ? '+' : '') + gem + ' 時光露珠' : '') + (capped ? '（今天專注、待辦的露珠到上限了）' : why.length === 1 && !doneF ? '（' + why[0] + '）' : ''));
+    App.fire('events', ev, { doneF: doneF, doneB: doneB, late: late });
+    cueQ.forEach(function (c, i) { setTimeout(function () { sfx(c); }, (fresh ? 2200 : 0) + i * 500); });
     msgs.forEach(say);
   }
   function notify(title, body) {
@@ -461,205 +410,511 @@
       else new Notification(title, { body: body });
     } catch (e) { /* 通知失敗不影響計時 */ }
   }
-  var rT = 0;
-  TL.on(function (s, ev) { st = s; if (ev && ev.length) handle(ev); clearTimeout(rT); rT = setTimeout(render, 16); });
-  setInterval(live, 250);
-  setInterval(function () { if (S.tab === 'focus' && !sheetWrap.classList.contains('on')) { var cmp = view.querySelector('[data-live="comp"]'); if (cmp) { var cs = compState(); if (cmp.className.indexOf(cs === 'doze' ? 'doze' : '') < 0 || !cmp.textContent.match(CSTATE[cs])) render(); } } }, 15000);
 
-  // 離開頁面提醒（輕度以上）
-  document.addEventListener('visibilitychange', function () {
-    var t = st.t;
-    if (document.visibilityState === 'hidden') { if (t && TL.running(t) && t.ph === 'focus') S.awayAt = Date.now(); return; }
-    st = TL.get();
-    if (S.awayAt) {
-      var ms = Date.now() - S.awayAt; S.awayAt = 0;
-      if (st.cfg.guard !== 'free' && ms > 4000 && st.t && TL.running(st.t) && st.t.ph === 'focus') { TL.act('away', ms); say('剛剛離開了 ' + Math.round(ms / 1000) + ' 秒，回來繼續吧'); }
-    }
-    render();
-  });
-
+  // ---------- 開始、音境、螢幕常亮、浮動計時 ----------
   function startFocus(opt) {
     if (SND) SND.ready();
-    var wasPaused = st.t && !TL.running(st.t) && st.t.acc > 0, r = TL.act('start', opt || {});
-    if (TL.running(r.s.t)) sfx(wasPaused ? 'resume' : r.s.t.ph === 'focus' ? 'start' : 'brk');
-    if (TL.running(r.s.t) && r.s.t.ph === 'focus' && (st.cfg.guard === 'deep' || st.cfg.guard === 'exam')) { S.immOn = true; paintImm(); }
+    opt = opt || {};
+    var t0 = st.t, wasPaused = t0 && !TL.running(t0) && t0.acc > 0;
+    if (opt.label == null && !wasPaused) { var lb = (t0 && t0.tlabel) || S.label; if (lb) opt.label = lb; }
+    var r = TL.act('start', opt), t = r.s.t;
+    if (TL.running(t)) {
+      S.startAt = Date.now(); sfx(wasPaused ? 'resume' : t.ph === 'focus' ? 'start' : 'brk');
+      if (t.ph === 'focus' && guardEff().imm) { S.immOn = true; paintImm(); }
+      if (t.ph === 'focus' && SND && SND.playing().length) TL.act('snd');
+      App.fire('start', t, wasPaused);
+    }
     buzz(15);
   }
-  function closestMode(min) { if (!min) return null; var best = null, d = 1e9; TL.MODES.forEach(function (m) { if (m[2] && Math.abs(m[2] - min) < d) { d = Math.abs(m[2] - min); best = m[0]; } }); return best; }
-  function applyMix(tr, name) {
-    if (SND) SND.ready();
-    TL.update(function (s) { s.mix.tr = Object.assign({}, tr); });
-    (SND ? SND.TRACKS : []).forEach(function (x) { if (SND) SND.set(x[0], tr[x[0]] || 0); });
-    S.mixName = name || ''; if (SND) SND.master(st.mix.master);
+  // 一軌的設定：存檔裡的 opt（舊存檔的 pan 另外放），開 3D 聲場時沒拖過的音軌用預設位置（雨在前面、壁爐在左邊、動物在右後方）
+  function optFor(id) {
+    var o = Object.assign({}, st.mix.opt[id] || {}); if (st.mix.pan[id] != null && o.pan == null) o.pan = st.mix.pan[id];
+    if (o.x == null && App.defPos) { var p = App.defPos(id); o.x = p.x; o.y = p.y; }
+    return o;
   }
+  // 把存檔裡的混音（音量、每一軌的設定、殘響、總音量）套到聲音引擎
+  function syncMix() {
+    if (!SND) return; var m = st.mix;
+    SND.master(m.master); SND.reverb(m.rev, m.wet); SND.balance(m.bal !== false); SND.space(!!m.sp3d);
+    var ids = Object.keys(m.tr).concat(SND.playing()).filter(function (x, i, a) { return a.indexOf(x) === i; });
+    ids.forEach(function (id) { if (id.indexOf('u:') === 0 && !SND.hasUser(id)) { if ((m.tr[id] || 0) > 0) App.fire('needUser', id); return; } SND.set(id, m.tr[id] || 0, optFor(id)); });
+    if (SND.playing().length && !S.mixAt) S.mixAt = Date.now();
+    if (!SND.playing().length) S.mixAt = 0;
+  }
+  function applyMix(tr, name) {
+    if (!SND || !SND.ok()) { toast('這個瀏覽器不能播放網頁音效'); return; }
+    SND.ready();
+    TL.update(function (s) { s.mix.tr = Object.assign({}, tr); s.mix.cur = name || ''; });
+    S.mixAt = Date.now(); syncMix();
+    if (st.t && TL.running(st.t) && st.t.ph === 'focus' && !st.t.snd) TL.act('snd');
+  }
+  // 定時停止：mix.stop {k: off／min／focus, min}
+  function mixTimer(now) {
+    var s = st.mix.stop; if (!SND || !s || s.k !== 'min' || !S.mixAt) return;
+    if (now - S.mixAt >= s.min * 60000) { S.mixAt = 0; SND.fadeAll(10); TL.update(function (x) { x.mix.tr = {}; }); say('音境播了 ' + s.min + ' 分鐘，慢慢淡出了'); }
+  }
+  var wl = null, wlBusy = false;
+  function wake() {
+    var want = !!(st.cfg.wake && st.t && TL.running(st.t) && document.visibilityState === 'visible');
+    if (want && !wl && !wlBusy && navigator.wakeLock) { wlBusy = true; navigator.wakeLock.request('screen').then(function (l) { wl = l; wlBusy = false; l.addEventListener('release', function () { wl = null; }); }, function () { wlBusy = false; }); }
+    if (!want && wl) { try { wl.release(); } catch (e) { /* 略過 */ } wl = null; }
+  }
+  // 浮動計時：Document Picture-in-Picture（電腦版 Chrome、Edge）；不支援的話用影片畫中畫（畫在 canvas 上）
+  function pipOpen() {
+    if (S.pip || S.pipV) { pipClose(); return; }
+    var dpip = window.documentPictureInPicture;
+    if (dpip && dpip.requestWindow) {
+      dpip.requestWindow({ width: 260, height: 300 }).then(function (pw) {
+        S.pip = pw; var d = pw.document, css = d.createElement('link');
+        css.rel = 'stylesheet'; css.href = new URL('timelab.css', location.href).href; d.head.appendChild(css);
+        d.body.innerHTML = '<div id="tlroot" class="tl-pipw th-' + st.cfg.theme + '"><div class="tl-pipf" id="pf"></div><b class="tl-time" id="pt"></b><small id="pp"></small><div class="tl-row"><button type="button" class="tl-btn" id="pb"></button></div></div>';
+        d.getElementById('pb').addEventListener('click', function () { act('toggle'); });
+        pw.addEventListener('pagehide', function () { S.pip = null; });
+        S.pipFace = ''; pipPaint();
+      }, function () { toast('沒有打開浮動視窗'); });
+      return;
+    }
+    if (document.pictureInPictureEnabled && HTMLCanvasElement.prototype.captureStream) {
+      var cv = document.createElement('canvas'), v = document.createElement('video'); cv.width = 320; cv.height = 180;
+      v.muted = true; v.playsInline = true; v.srcObject = cv.captureStream(4); S.pipV = { cv: cv, v: v }; pipPaint();
+      v.play().then(function () { return v.requestPictureInPicture(); }).then(function () { v.addEventListener('leavepictureinpicture', function () { S.pipV = null; }); }, function () { S.pipV = null; toast('這個瀏覽器不讓計時浮出來'); });
+      return;
+    }
+    toast('這個瀏覽器還不支援浮動計時（電腦版 Chrome、Edge 可以）');
+  }
+  function pipClose() { try { if (S.pip) S.pip.close(); if (S.pipV && document.pictureInPictureElement) document.exitPictureInPicture(); } catch (e) { /* 略過 */ } S.pip = null; S.pipV = null; }
+  function pipPaint() {
+    var t = st.t, run = !!(t && TL.running(t));
+    if (S.pip) {
+      var d = S.pip.document, pf = d.getElementById('pf'); if (!pf) return;
+      if (S.pipFace !== st.cfg.face) { pf.innerHTML = A.face(st.cfg.face, ringPct(), faceCls()); S.pipFace = st.cfg.face; A.hydrate(pf); }
+      var fe = pf.querySelector('.tl-face'); if (fe) { fe.classList.toggle('run', run); A.faceSet(fe, ringPct(), { run: run }); }
+      d.getElementById('pt').textContent = timeNow(); d.getElementById('pp').textContent = phLabel(); d.getElementById('pb').textContent = run ? '暫停' : '繼續';
+    }
+    if (S.pipV) {
+      var c = S.pipV.cv.getContext('2d'), th = theme(), dark = th[6];
+      c.fillStyle = dark ? '#221E2A' : '#FFFDF7'; c.fillRect(0, 0, 320, 180);
+      c.strokeStyle = dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.08)'; c.lineWidth = 8; c.beginPath(); c.arc(70, 90, 46, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = th[4]; c.lineCap = 'round'; c.beginPath(); c.arc(70, 90, 46, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.001, ringPct())); c.stroke();
+      c.fillStyle = dark ? '#F6EEE2' : '#4A3F35'; c.font = '600 44px Jost, sans-serif'; c.fillText(timeNow(), 132, 100); c.font = '15px sans-serif'; c.fillText(phLabel().slice(0, 14), 134, 130);
+    }
+  }
+
+  // ---------- 面板：計時模式 ----------
+  function modesSheet() {
+    var cur = st.cfg.mode, busy = !isIdle(st.t), K = mode(cur)[4];
+    var list = TL.MODES.map(function (m) {
+      var mm = m[4] === 'cd' || m[4] === 'loop' ? TL.modeMin(st, m[0]) + ' 分' : m[4] === 'up' ? '不限' : m[4] === 'exam' ? TL.examOf(st).n : TL.segsFor(st, 'seg').length + ' 段';
+      return '<button type="button" class="tl-mode-o" data-a="setMode" data-k="' + m[0] + '"' + chk(cur === m[0]) + '>' + svg({ cd: 'focus', up: m[0] === 'study' ? 'inf' : 'up', loop: 'loop', seg: 'seg', exam: 'exam' }[m[4]] || 'focus') + '<span><b>' + m[1] + '</b><small>' + esc(m[3]) + '</small></span><em>' + esc(mm) + '</em></button>';
+    }).join('');
+    var M = mode(cur), extra = '';
+    if (K === 'cd' && M[5] !== M[6]) extra = '<div class="tl-set"><span><b>這個模式的長度</b><small>' + M[5] + '～' + M[6] + ' 分鐘</small></span>' + stepper('modeMin', cur, TL.modeMin(st) + ' 分') + '</div>';
+    if (K === 'loop') extra = '<div class="tl-set"><span><b>每一輪專注</b><small>' + M[5] + '～' + M[6] + ' 分鐘</small></span>' + stepper('modeMin', cur, TL.modeMin(st) + ' 分') + '</div><div class="tl-set"><span><b>總共幾輪</b><small>休息 ' + st.cfg.sb + ' 分，每 ' + st.cfg.every + ' 輪長休息 ' + st.cfg.lb + ' 分</small></span>' + stepper('cfgStep', 'cycles', st.cfg.cycles + ' 輪') + '</div>';
+    if (cur === 'study') extra = '<div class="tl-set"><span><b>提醒起來動一動</b><small>0 是不提醒</small></span>' + stepper('cfgStep', 'studyRemind', st.cfg.studyRemind ? st.cfg.studyRemind + ' 分' : '不提醒') + '</div>';
+    if (K === 'seg') extra = segEditor('segs', st.cfg.segs) + '<div class="tl-chips">' + TL.SEGS.map(function (p, i) { return '<button type="button" class="tl-mini" data-a="segPreset" data-k="' + i + '">' + esc(p[0]) + '</button>'; }).join('') + '</div>';
+    if (K === 'exam') extra = '<div class="tl-chips wrap">' + TL.EXAMS.map(function (e) { return '<button type="button" class="tl-mini" data-a="setExam" data-k="' + e[0] + '"' + sel(st.cfg.exam, e[0]) + '>' + esc(e[1]) + '</button>'; }).join('') + '</div>' +
+      (st.cfg.exam === 'custom' ? segEditor('examC', st.cfg.examC) : '<div class="tl-segl">' + TL.examOf(st).segs.map(function (x) { return '<div class="' + (x[2] ? 'rest' : '') + '"><span>' + esc(x[0]) + '</span><em>' + x[1] + ' 分</em></div>'; }).join('') + '</div>') +
+      '<p class="tl-note">時間是參考值，以當次考試的公告為準。考試模擬會照順序自己跑完每一節（休息也是）；建議搭配沉浸模式。</p>';
+    return '<b class="tl-st2">計時模式</b><p class="tl-sub">' + (busy ? '計時中不能換模式，先結束或跳過這一段。' : '選一種適合現在的節奏。') + '</p><div class="tl-modes">' + list + '</div>' + (extra ? '<div class="tl-mx">' + extra + '</div>' : '') +
+      '<button type="button" class="tl-btn wide" data-a="go" style="margin-top:14px"' + (busy ? ' disabled' : '') + '>' + svg('play') + '用「' + esc(M[1]) + '」開始</button>';
+  }
+  function segEditor(key, L) {
+    return '<div class="tl-sege">' + L.map(function (x, i) {
+      return '<div class="tl-segr' + (x[2] ? ' rest' : '') + '"><input class="tl-in" data-i="' + key + 'n' + i + '" data-r="segName" data-g="' + key + '" data-k="' + i + '" value="' + esc(x[0]) + '" maxlength="24" aria-label="第 ' + (i + 1) + ' 段做什麼">' +
+        stepper('segMin', key + ':' + i, x[1] + ' 分') + '<button type="button" class="tl-mini" data-a="segRest" data-k="' + key + ':' + i + '"' + sel(!!x[2], true) + (i === 0 ? ' disabled' : '') + '>休息</button><button type="button" class="rd sm" data-a="segDel" data-k="' + key + ':' + i + '" aria-label="刪掉這一段"' + (L.length < 2 ? ' disabled' : '') + '>' + svg('x') + '</button></div>';
+    }).join('') + '<button type="button" class="tl-mini" data-a="segAdd" data-k="' + key + '"' + (L.length >= 12 ? ' disabled' : '') + '>' + svg('plus') + '加一段</button></div>';
+  }
+
+  // ---------- 面板：綁定任務、場景 ----------
+  function bindSheet() {
+    var now = Date.now(), L = TL.todayTasks(st, now).filter(function (x) { return !TL.taskDone(x, now); }), cur = st.t ? st.t.task : '';
+    return '<b class="tl-st2">這一輪要做什麼</b><p class="tl-sub">綁定任務：專注紀錄會寫上它，也會算進它的分類。</p>' +
+      '<div class="tl-opts"><button type="button" class="tl-opt" data-a="bind" data-k=""' + chk(!cur) + '><span><b>不綁任務</b><small>只記分類</small></span></button>' +
+      L.map(function (x) { var c = cat(x.cat); return '<button type="button" class="tl-opt" data-a="bind" data-k="' + x.id + '"' + chk(cur === x.id) + '><span><b><i class="tl-cdot" style="background:' + c[2] + '"></i>' + esc(x.t) + '</b><small>' + c[1] + (x.min ? ' · 建議 ' + x.min + ' 分鐘' : '') + '</small></span></button>'; }).join('') + '</div>' +
+      '<label class="tl-f"><span>或者寫一句這輪要做的事（不建立待辦）</span><input class="tl-in" data-i="tlabel" data-r="tlabel" maxlength="40" placeholder="例如：讀完第三章" value="' + esc((st.t && st.t.tlabel) || S.label || '') + '"></label>' +
+      '<div class="tl-f"><span>分類</span><div class="tl-chips wrap">' + TL.CATS.map(function (c) { return '<button type="button" class="tl-mini" data-a="setCat" data-k="' + c[0] + '"' + sel(st.cfg.cat, c[0]) + '><i class="tl-cdot" style="background:' + c[2] + '"></i>' + c[1] + '</button>'; }).join('') + '</div></div>';
+  }
+  function sceneSheet() {
+    var nt = night();
+    return '<b class="tl-st2">專注場景</b><p class="tl-sub">換場景時，如果正在播音境，會一起換成這個場景的配方。新的場景在花園的「房間」用時光露珠換。</p><div class="tl-shop c2">' +
+      TL.SCENES.filter(function (x) { return TL.owns(st, x[0]); }).map(function (x) {
+        var sc = A.scene(x[0], nt, null, {});
+        return '<button type="button" class="tl-item" data-a="setScene" data-k="' + x[0] + '"' + sel(st.me.scene, x[0]) + '><span class="pv scpv"><span class="tl-scene ' + sc.cls + '" style="' + sc.style + '">' + sc.html + '</span></span><b>' + esc(x[1]) + '</b><small>' + Object.keys(x[4]).map(trackName).join('、') + '</small></button>';
+      }).join('') + '</div><button type="button" class="tl-btn ghost wide" data-a="goRoom" style="margin-top:12px">' + svg('garden') + '去花園換新的場景</button>';
+  }
+
+  // ---------- 面板：專注限制與監督員 ----------
+  function guardSheet() {
+    var g = st.cfg.guard, eff = guardEff(), o = st.cfg.gopt, lst = eff.list;
+    var opts = GUARDS.map(function (x) { return '<button type="button" class="tl-opt" data-a="setGuard" data-k="' + x[0] + '"' + chk(g === x[0]) + '><span><b>' + x[1] + '</b><small>' + x[2] + '</small></span></button>'; }).join('');
+    var custom = g === 'custom' ? '<div class="tl-mx"><div class="tl-set"><span><b>離開這一頁時提醒</b><small>回來時監督員會出來問一下</small></span>' + tog('gopt', 'leave', o.leave) + '</div>' +
+      '<div class="tl-set"><span><b>開始就進沉浸畫面</b></span>' + tog('gopt', 'imm', o.imm) + '</div><div class="tl-set"><span><b>沉浸畫面要長按才能離開</b></span>' + tog('gopt', 'hold', o.hold) + '</div>' +
+      '<div class="tl-set col"><span><b>App 名單</b><small>在 WARMTH OS 裡打開別的 App 時</small></span>' + segBtns('goptList', 'list', [['none', '不用'], ['black', '黑名單'], ['white', '白名單']], o.list) + '</div></div>' : '';
+    var apps = lst === 'black' || lst === 'white' ? '<div class="tl-f"><span>' + (lst === 'black' ? '黑名單：專注時打開這些 App 會被攔下來' : '白名單：專注時只有這些 App 可以直接打開') + '</span><div class="tl-chips wrap">' +
+      APPS.map(function (x) { var on = st.cfg.glist[lst].indexOf(x[0]) >= 0; return '<button type="button" class="tl-mini" data-a="glist" data-k="' + x[0] + '"' + sel(on, true) + '>' + esc(x[1]) + '</button>'; }).join('') + '</div><p class="tl-note">短信、語音、設定、說明永遠可以打開，緊急聯絡不會被擋。</p></div>' : '';
+    var dl = supDefault();
+    var sup = '<h4 class="tl-sh">監督員</h4><div class="tl-sups">' + [['cat', '黑貓監督員'], ['rabbit', '白兔時間管理員']].map(function (x) { return '<button type="button" class="tl-supo" data-a="setSup" data-k="' + x[0] + '"' + chk(st.cfg.sup === x[0]) + '>' + A.sup(x[0]) + '<b>' + x[1] + '</b></button>'; }).join('') + '</div>' +
+      '<label class="tl-f"><span>第一句（留白用預設）</span><input class="tl-in" data-i="sup0" data-r="supLine" data-k="0" maxlength="40" placeholder="' + esc(dl[0]) + '" value="' + esc(st.cfg.supLines[0] || '') + '"></label>' +
+      '<label class="tl-f"><span>第二句</span><input class="tl-in" data-i="sup1" data-r="supLine" data-k="1" maxlength="60" placeholder="' + esc(dl[1]) + '" value="' + esc(st.cfg.supLines[1] || '') + '"></label>' +
+      '<div class="tl-set"><span><b>用語音唸出來</b><small>這台裝置的語音合成</small></span>' + tog('supVoice', 'v', st.cfg.supVoice, '用語音唸出來') + '</div>' +
+      '<div class="tl-set col"><span><b>出場動畫</b></span>' + segBtns('supAnim', 'a', [['pop', '彈出'], ['slide', '滑入'], ['fade', '淡入']], st.cfg.supAnim) + '</div>' +
+      '<button type="button" class="tl-btn ghost wide" data-a="supPreview" style="margin-top:10px">' + svg('eye') + '預覽監督員</button>';
+    return '<b class="tl-st2">專注限制</b><p class="tl-sub">網頁版管得到 WARMTH OS 裡面：離開這一頁的提醒、沉浸畫面、擋 OS 裡的 App。手機上其他 App 要原生 App 的系統權限，網頁做不到。</p><div class="tl-opts">' + opts + '</div>' + custom + apps + sup;
+  }
+  function supDefault() { return st.cfg.sup === 'rabbit' ? ['時間正在慢慢流逝呢。', '先完成手上的事情，或者休息一下吧。'] : ['現在是專注時間喔。', '需要暫時離開嗎？記得儲存目前的進度。']; }
+  App.supDefault = supDefault;
+
+  // ---------- 面板：外觀工坊 ----------
+  function apSheet() {
+    var tabsH = '<div class="tl-gsub c4">' + [['theme', '主題', 'pal'], ['color', '顏色背景', 'brush'], ['face', '計時器', 'face'], ['home', '首頁', 'grip']].map(function (x) { return '<button type="button" data-a="ap" data-k="' + x[0] + '" aria-selected="' + (S.ap === x[0]) + '">' + svg(x[2]) + x[1] + '</button>'; }).join('') + '</div>';
+    var body = { theme: apTheme, color: apColor, face: apFace, home: apHome }[S.ap] || apTheme;
+    return '<b class="tl-st2">外觀工坊</b>' + tabsH + body();
+  }
+  function apTheme() {
+    return '<div class="tl-themes">' + THEMES.map(function (x) { return '<button type="button" class="tl-theme" data-a="setTheme" data-k="' + x[0] + '"' + chk(st.cfg.theme === x[0]) + ' style="--c:' + x[4] + '"><i style="background:' + x[3] + '"></i><b>' + x[1] + '</b><small>' + x[2] + '</small></button>'; }).join('') + '</div>';
+  }
+  function apColor() {
+    var c = st.cfg, has = !!ls(imgKey('bg'), '');
+    return '<div class="tl-f"><span>主色</span><div class="tl-swrow"><button type="button" class="tl-swc auto" data-a="accent" data-k=""' + chk(!c.accent) + ' aria-label="跟主題">' + svg('reset') + '</button>' +
+      ACCENTS.map(function (a) { return '<button type="button" class="tl-swc" data-a="accent" data-k="' + a + '"' + chk(c.accent === a) + ' style="background:' + a + '" aria-label="' + a + '"></button>'; }).join('') +
+      '<label class="tl-swc pick" aria-label="自己選顏色"><input type="color" data-r="accentPick" value="' + esc(c.accent || theme()[4]) + '">' + svg('plus') + '</label></div></div>' +
+      '<div class="tl-f"><span>背景</span>' + segBtns('bgMode', 'bg', [['theme', '主題預設'], ['color', '純色'], ['img', '自己的圖片']], c.bg) + '</div>' +
+      (c.bg === 'color' || c.bg === 'img' ? '<div class="tl-set"><span><b>' + (c.bg === 'img' ? '圖片外面的底色' : '背景顏色') + '</b></span><input type="color" class="tl-color" data-r="bgc" value="' + esc(c.bgc) + '"></div>' : '') +
+      (c.bg === 'img' ? '<div class="tl-row" style="margin-top:8px"><button type="button" class="tl-btn ghost" data-a="bgImg">' + svg('img') + (has ? '換一張' : '選一張圖片') + '</button>' + (has ? '<button type="button" class="tl-mini" data-a="bgClear">拿掉圖片</button>' : '') + '</div><p class="tl-note">圖片只存在這台裝置，雲端存檔不會帶走。</p>' : '');
+  }
+  function apFace() {
+    var fo = st.cfg.fopt, lv = TL.level(st.me.exp).lv, fs = S.fprev || 'run';
+    var grid = '<div class="tl-faces">' + TL.FACES.map(function (f) {
+      var own = TL.owns(st, f[0]), lim = f[2] < 0;
+      return '<button type="button" class="tl-fopt" data-a="setFace" data-k="' + f[0] + '"' + chk(st.cfg.face === f[0]) + '>' + A.face(f[0], 0.4, 'run') + '<b>' + esc(f[1]) + '</b><small>' + (own ? '已擁有' : lim ? TL.MONTHS[f[4] - 1][0].replace(/^沉睡的/, '') + '限定' : lv < f[3] ? 'Lv.' + f[3] : dew(f[2])) + '</small>' + (own ? '' : '<span class="lock">' + svg('lock') + '</span>') + '</button>';
+    }).join('') + '</div>';
+    var row = function (k, label) { return '<div class="tl-set col"><span><b>' + label + '</b></span>' + segBtns('fopt', k, FOPT[k], fo[k]) + '</div>'; };
+    var prev = '<div class="tl-fprev">' + faceBoxPreview(fs) + '<div class="tl-chips wrap">' + Object.keys(FSTATE).map(function (k) { return '<button type="button" class="tl-mini" data-a="fprev" data-k="' + k + '"' + sel(fs, k) + '>' + FSTATE[k] + '</button>'; }).join('') + '</div></div>';
+    return prev + grid + '<div class="tl-mx">' + row('bg', '背景') + row('font', '數字字型') + row('size', '大小') + row('mat', '材質') + row('start', '開始動畫') + row('anim', '完成動畫') +
+      '<div class="tl-set"><span><b>顯示指針</b><small>有指針的造型才看得到</small></span>' + tog('foptHands', 'hands', fo.hands !== false, '顯示指針') + '</div></div>';
+  }
+  function faceBoxPreview(fs) {
+    var fo = st.cfg.fopt, run = fs === 'run' || fs === 'start', p = fs === 'idle' ? 0 : fs === 'done' ? 1 : 0.42;
+    return '<div class="tl-faceb fb-' + (fo.bg || 'soft') + ' mat-' + (fo.mat || 'none') + ' fs-' + fs + ' fsa-' + (fo.start || 'ripple') + (fo.hands === false ? ' no-hands' : '') + '" data-live="fprev">' + A.face(st.cfg.face, p, (run ? 'run' : '') + (fs === 'brk' ? ' run brk' : '')) +
+      '<span class="tl-ring" aria-hidden="true"></span><span class="tl-fx fx-' + (fo.anim || 'petal') + '" data-live="fx" aria-hidden="true"></span><span class="tl-fstate">' + FSTATE[fs] + '</span></div>';
+  }
+  function apHome() {
+    var F = st.cfg.fmods, off = st.cfg.fmodsOff;
+    return '<div class="tl-f"><span>專注首頁的區塊（上下排列、隱藏）</span><div class="tl-fmods">' + F.map(function (k, i) {
+      var m = FMODS[k] || [k, 'dot'];
+      return '<div class="tl-fm' + (off[k] ? ' off' : '') + '">' + svg(m[1]) + '<b>' + m[0] + '</b><button type="button" class="rd sm" data-a="fmod" data-k="' + k + '" data-d="-1" aria-label="往上"' + (i ? '' : ' disabled') + '>' + svg('up') + '</button>' +
+        '<button type="button" class="rd sm flip" data-a="fmod" data-k="' + k + '" data-d="1" aria-label="往下"' + (i < F.length - 1 ? '' : ' disabled') + '>' + svg('up') + '</button>' +
+        '<button type="button" class="rd sm" data-a="fmodTog" data-k="' + k + '" aria-label="' + (off[k] ? '顯示' : '隱藏') + '">' + svg(off[k] ? 'eyeoff' : 'eye') + '</button></div>';
+    }).join('') + '</div></div>' +
+      '<div class="tl-f"><span>底下的分頁（不用的可以收起來）</span><div class="tl-fmods">' + TABS.slice(1).map(function (t) { var on = !st.cfg.tabsOff[t[0]]; return '<div class="tl-fm' + (on ? '' : ' off') + '">' + svg(t[2]) + '<b>' + t[1] + '</b>' + tog('tabTog', t[0], on, t[1]) + '</div>'; }).join('') + '</div></div>';
+  }
+
+  // ---------- 面板：設定 ----------
+  var STEP = { sb: [1, 30, 1], lb: [5, 60, 1], every: [2, 8, 1], goal: [10, 600, 10], cycles: [1, 12, 1], studyRemind: [0, 180, 10], dewCap: [0, 1000, 10] };
+  function settingsSheet() {
+    var c = st.cfg, row = function (k, label, sub, val) { return '<div class="tl-set"><span><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + stepper('cfgStep', k, val) + '</div>'; };
+    var tg = function (k, label, sub) { return '<div class="tl-set"><span><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + tog('cfgTog', k, c[k], label) + '</div>'; };
+    return '<b class="tl-st2">設定</b>' +
+      '<h4 class="tl-sh">計時</h4>' + row('sb', '短休息', '', c.sb + ' 分') + row('lb', '長休息', '', c.lb + ' 分') + row('every', '幾輪後長休息', '', c.every + ' 輪') +
+      tg('auto', '專注結束自動開始休息', '開著這一頁時才會自動接') + tg('autoFocus', '休息結束自動開始專注') + row('goal', '每日專注目標', '達成可以拿 15 滴露珠', c.goal + ' 分') +
+      '<h4 class="tl-sh">提醒</h4>' + tg('chime', '完成音效', '跟著主題換音色') + tg('sfx', '介面音效') + tg('vib', '震動', '手機支援才有') + tg('notify', '系統通知', '頁面不在前面時通知你') + tg('noteAsk', '完成後寫專注紀錄', '自動整理這一段的時間、任務、場景') +
+      '<h4 class="tl-sh">螢幕</h4>' + tg('wake', '專注時螢幕常亮', '瀏覽器支援才有（Screen Wake Lock）') + tg('lowpow', '低耗電模式', '關掉大部分動畫和模糊效果') +
+      '<div class="tl-set"><span><b>浮動計時</b><small>電腦版 Chrome、Edge 可以把計時器浮在其他視窗上</small></span><button type="button" class="tl-mini" data-a="pip">' + svg('pip') + '打開</button></div>' +
+      '<h4 class="tl-sh">獎勵</h4>' + row('dewCap', '每天專注和待辦的露珠上限', '目標、挑戰、每月活動不算在內；0 是不限', c.dewCap ? c.dewCap + ' 滴' : '不限') +
+      '<table class="tl-rules"><tr><td>專注 5 分鐘</td><td>' + dew(2) + '</td></tr><tr><td>專注 15 分鐘</td><td>' + dew(5) + '</td></tr><tr><td>專注 25 分鐘</td><td>' + dew(10) + '</td></tr><tr><td>完成一個待辦</td><td>' + dew(5) + '</td></tr><tr><td>每日目標</td><td>' + dew(15) + '</td></tr><tr><td>每週挑戰</td><td>' + dew(50) + '</td></tr><tr><td>每月活動</td><td>' + dew(150) + '</td></tr></table>' +
+      '<p class="tl-note">時光露珠只能在時光研究所裡用，不能換成現金或虹幣，也沒有販售。</p>' +
+      '<h4 class="tl-sh">資料與同步</h4><p class="tl-note">資料存在這台裝置；登入後雲端存檔會一起帶走，換裝置登入同一個帳號就能接著用（自己上傳的圖片和音檔除外）。</p>' +
+      '<div class="tl-row wrap"><button type="button" class="tl-mini" data-a="export">' + svg('export') + '匯出</button><label class="tl-mini">' + svg('import') + '匯入<input type="file" accept="application/json,.json" data-r="import" hidden></label><button type="button" class="tl-mini danger" data-a="reset">' + svg('trash') + '清除全部</button></div>' +
+      '<h4 class="tl-sh">網頁版做不到的事</h4><p class="tl-note">鎖定畫面的即時動態、擋手機上其他 App，都需要原生 App 的系統權限（例如 iOS 的螢幕使用時間、Android 的無障礙權限），網頁版做不到。網頁版能做的是：WARMTH OS 裡的 App 黑名單／白名單、離開頁面提醒、沉浸畫面、螢幕常亮、浮動計時。</p>';
+  }
+
+  // ---------- 面板：專注紀錄 ----------
+  function noteSheet(id) { S.noteFor = id; S.noteFl = null; openSheet(noteBody, 'note'); }
+  function noteBody() {
+    var e = st.log.filter(function (x) { return x.id === S.noteFor; })[0]; if (!e) return '<p class="tl-sub">找不到這一筆紀錄。</p>';
+    var M = mode(e.mode), c = cat(e.cat), fl = S.noteFl == null ? e.fl || '' : S.noteFl, own = TL.STICKERS.filter(function (x) { return !x[2] || TL.owns(st, x[0]); }).concat((st.stickers || []).map(function (x) { return ['u:' + x.id, x.n || '我的貼紙', 0]; }));
+    var sc = TL.find(TL.SCENES, st.me.scene);
+    return '<b class="tl-st2">專注紀錄</b><p class="tl-sub">' + new Date(e.e).toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'short' }) + ' ' + clock(e.s) + '–' + clock(e.e) + '</p>' +
+      '<div class="tl-rec"><div><b>' + Math.round(e.m) + '</b><small>分鐘</small></div><div><b>' + esc(M[1]) + '</b><small>' + (e.sn ? esc(e.sn) : '模式') + '</small></div><div><b><i class="tl-cdot" style="background:' + c[2] + '"></i>' + c[1] + '</b><small>分類</small></div></div>' +
+      '<ul class="tl-recl">' + (e.task ? '<li>' + svg('tasks') + '做的是「' + esc(e.task) + '」</li>' : '') + (sc ? '<li>' + svg('flag') + '在「' + esc(sc[1]) + '」</li>' : '') + (e.snd ? '<li>' + svg('sound') + '開著音境</li>' : '') +
+      '<li>' + svg('shield') + (e.away ? '中間離開了 ' + e.away + ' 次' : '一次都沒有離開') + '</li>' + (e.early ? '<li>' + svg('check') + '提前完成</li>' : '') + (e.ex ? '<li>' + svg('exam') + esc(e.ex) + ' 模擬</li>' : '') + '</ul>' +
+      '<label class="tl-f"><span>寫一句給這段時間</span><textarea class="tl-in ta" data-i="note" maxlength="200" rows="3" placeholder="例如：終於把第三章讀完了">' + esc(e.note || '') + '</textarea></label>' +
+      '<div class="tl-f"><span>貼一張貼紙</span><div class="tl-stks">' + own.map(function (x) { return '<button type="button" class="tl-stk" data-a="noteFl" data-k="' + x[0] + '"' + chk(fl === x[0]) + ' aria-label="' + esc(x[1]) + '">' + stkHtml(x[0]) + '</button>'; }).join('') + '</div></div>' +
+      '<div class="tl-row" style="margin-top:14px"><button type="button" class="tl-btn ghost" data-a="close">之後再說</button><button type="button" class="tl-btn" data-a="noteSave" style="flex:1">' + svg('check') + '存進手帳</button></div>';
+  }
+  App.noteSheet = noteSheet;
+  // 貼紙：內建的畫成向量圖；手帳「貼紙工坊」自己畫的（u:代號）是存在另外 key 的 PNG
+  function stkHtml(id) { id = String(id || ''); if (id.indexOf('u:') === 0) { var u = ls(imgKey('stk-' + id.slice(2)), ''); return u ? '<img class="tl-stkimg" src="' + esc(u) + '" alt="">' : svg('sticker'); } return A.sticker(id); }
+  App.stkHtml = stkHtml;
+
+  // ---------- 匯出、選圖片 ----------
   function download(name, obj) {
     try {
-      var b = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }), u = URL.createObjectURL(b), a = document.createElement('a');
+      var txt = typeof obj === 'string', b = new Blob([txt ? obj : JSON.stringify(obj, null, 2)], { type: txt ? 'text/plain' : 'application/json' }), u = URL.createObjectURL(b), a = document.createElement('a');
       a.href = u; a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 500);
       toast('已匯出 ' + name);
     } catch (e) { toast('匯出失敗：' + (e && e.message || e)); }
   }
-  function chatNow() {
-    var c = comp(); if (!c || S.chatBusy) return;
-    if (!W || !W.api) { toast('要從餘溫主畫面打開才能聊天'); return; }
-    if (st.t && TL.running(st.t) && st.t.ph === 'focus') { toast('專注中先不聊，休息時再說'); return; }
-    var d = c.data || {}, td = st.days[TL.dayKey()] || { m: 0, n: 0 }, last = st.log[st.log.length - 1];
-    var sys = '你是「' + c.name + '」。' + (d.personaLine || '') + '\n人設：' + String(d.persona || '').slice(0, 500) + '\n你正在用「時光番茄鐘」陪使用者自習，現在是休息時間。只用繁體中文，像傳訊息一樣說一到兩句，關心或鼓勵對方，不要說教、不要問太多問題。';
-    var ask = '使用者今天專注了 ' + Math.round(td.m) + ' 分鐘、' + td.n + ' 顆番茄' + (last ? '，剛剛做的是「' + (last.task || cat(last.cat)[1]) + '」' + Math.round(last.m) + ' 分鐘' : '') + '。跟 TA 說句話。';
-    S.chatBusy = true; closeSheet(); toast(c.name + ' 正在想要說什麼…');
-    W.api('/api/ai/design', { body: { system: sys, prompt: ask, maxTokens: 160 } }).then(function (r) {
-      var t = String((r && r.text) || '').trim(); if (!t) throw new Error('沒有回覆');
-      S.bub = t.slice(0, 120); S.bubT = Date.now() + 15000; S.tab = 'focus'; lsSet('warmth.timelab.tab', 'focus');
-    }, function (e) { toast((e && e.message) || '連不上，等一下再試'); }).then(function () { S.chatBusy = false; render(); });
+  // 選一張圖片，縮到最長邊 maxW 再存成 JPEG（png＝true 時存 PNG，保留透明）的 data URL：cb(dataUrl)
+  function pickImage(maxW, cb, png) {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0]; if (!f) return;
+      var fr = new FileReader();
+      fr.onload = function () {
+        var im = new Image();
+        im.onload = function () {
+          var k = Math.min(1, maxW / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k));
+          cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+          try { cb(png ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', 0.82)); } catch (e) { toast('這張圖片讀不了'); }
+        };
+        im.onerror = function () { toast('這張圖片讀不了'); };
+        im.src = fr.result;
+      };
+      fr.readAsDataURL(f);
+    };
+    inp.click();
   }
 
-  function act(a, el) {
-    var k = el.getAttribute('data-k');
-    if (a === 'back') { if (!sheetWrap.hidden) { closeSheet(); return; } if (W && W.back) W.back(); else history.back(); return; }
-    if (a === 'close') { closeSheet(); return; }
-    if (a === 'tab') { S.tab = k; lsSet('warmth.timelab.tab', k); view.scrollTop = 0; render(); return; }
-    if (a === 'theme') { themeSheet(); return; }
-    if (a === 'setTheme') { TL.update(function (s) { s.cfg.theme = k; }); themeSheet(); return; }
-    if (a === 'faceSheet') { faceSheet(); return; }
-    if (a === 'gsub') { S.gsub = k; lsSet('warmth.timelab.gsub', k); S.tab = 'garden'; lsSet('warmth.timelab.tab', 'garden'); view.scrollTop = 0; render(); return; }
-    if (a === 'colk') { S.colk = k; render(); return; }
-    // 花園
-    if (a === 'plotSeed') { seedSheet(+k); return; }
-    if (a === 'plant') { TL.act('plant', { i: +k, f: el.getAttribute('data-f') }); closeSheet(); return; }
-    if (a === 'plotInfo') { var pp = st.me.garden.plots[+k], FF = pp && TL.find(TL.FLOWERS, pp.f); if (FF) toast('「' + FF[1] + '」還要專注 ' + minLeft(pp) + ' 分鐘才會開花'); return; }
-    if (a === 'harvest') { TL.act('harvest', +k); return; }
-    if (a === 'harvestAll') { st.me.garden.plots.forEach(function (pp, i) { if (TL.stage(pp) === 4) TL.act('harvest', i); }); return; }
-    if (a === 'bossMode') { TL.update(function (s) { s.cfg.bossMode = k; }); return; }
-    if (a === 'settings') { settingsSheet(); return; }
-    // 計時
-    if (a === 'toggle') { if (TL.running(st.t)) { TL.act('pause'); sfx('pause'); buzz(10); } else startFocus(); return; }
-    if (a === 'stop') { TL.act('stop'); S.immOn = false; return; }
-    if (a === 'skip') { TL.act('skip'); return; }
-    if (a === 'mode') { if (TL.running(st.t) || (st.t && st.t.acc > 0)) { toast('先結束或跳過這一輪再換模式'); return; } TL.act('mode', k); return; }
-    if (a === 'freeUp' || a === 'freeDn') { TL.update(function (s) { s.cfg.freeUp = a === 'freeUp'; if (s.t && s.t.ph === 'focus' && !TL.running(s.t) && !s.t.acc) s.t = null; }); return; }
-    if (a === 'freeMin') { TL.update(function (s) { s.cfg.free = TL.clamp(s.cfg.free + +k, 1, 120); if (s.t && s.t.ph === 'focus' && !TL.running(s.t) && !s.t.acc) s.t = null; }); return; }
-    if (a === 'bindSheet') { bindSheet(); return; }
-    if (a === 'bind') { TL.act('bind', k); closeSheet(); return; }
-    if (a === 'setCat') { TL.act('cat', k); bindSheet(); return; }
-    if (a === 'seen') { TL.act('seen'); return; }
-    if (a === 'imm') { if (!st.t || (!TL.running(st.t) && !(st.t.acc > 0))) startFocus(); S.immOn = true; paintImm(); return; }
-    if (a === 'immOff') { S.immOn = false; paintImm(); return; }
-    if (a === 'guard') { guardSheet(); return; }
-    if (a === 'setGuard') { TL.update(function (s) { s.cfg.guard = k; }); guardSheet(); return; }
-    if (a === 'pet') { el.classList.remove('jump'); void el.offsetWidth; el.classList.add('jump'); buzz(8); return; }
-    if (a === 'sceneSnd') { var sc = TL.find(TL.SCENES, st.me.scene); if (sc) { applyMix(sc[4], sc[1]); toast('播放「' + sc[1] + '」的環境音'); } render(); return; }
-    // 陪讀
-    if (a === 'comp') { compSheet(); if (!S.chars.length) loadChars().then(function () { if (sheetWrap.querySelector('.tl-chars')) compSheet(); }); return; }
-    if (a === 'setComp') { TL.update(function (s) { s.cfg.comp = k; }); compSheet(); return; }
-    if (a === 'setCMode') { TL.update(function (s) { s.cfg.cmode = k; }); compSheet(); return; }
-    if (a === 'chatNow') { chatNow(); return; }
-    if (a === 'openChat') { var cc = comp(); if (cc && W && W.openApp) W.openApp('#/chat/' + encodeURIComponent(cc.id)); return; }
-    // 任務
-    if (a === 'task') { TL.act('task', k); return; }
-    if (a === 'addTask') { var inp = view.querySelector('[data-i="newTask"]'), tx = inp && inp.value.trim(); if (!tx) { if (inp) inp.focus(); return; } TL.update(function (s) { s.tasks.push({ id: TL.uid(), t: tx.slice(0, 40), cat: s.cfg.cat, min: 25, rep: 'once', pri: 1, sub: [], done: {}, doneAt: 0, at: Date.now(), arch: false }); }); inp.value = ''; return; }
-    if (a === 'playTask') { var tk = st.tasks.filter(function (x) { return x.id === k; })[0]; if (!tk) return; if (TL.running(st.t)) { TL.act('bind', k); toast('這一輪改成做「' + tk.t + '」'); return; } startFocus({ mode: closestMode(tk.min) || st.cfg.mode, task: k }); S.tab = 'focus'; lsSet('warmth.timelab.tab', 'focus'); render(); return; }
-    if (a === 'editTask') { taskSheet(k); return; }
-    if (a === 'te') { var g = el.getAttribute('data-g'); S.edit[g] = g === 'min' || g === 'pri' ? +k : k; paintTaskSheet(); return; }
-    if (a === 'subT') { S.edit.sub[+k].d = !S.edit.sub[+k].d; paintTaskSheet(); return; }
-    if (a === 'subDel') { S.edit.sub.splice(+k, 1); paintTaskSheet(); return; }
-    if (a === 'subAdd') { var si = sheetWrap.querySelector('[data-i="subNew"]'), sv = si && si.value.trim(); if (!sv) return; S.edit.sub = (S.edit.sub || []).concat([{ t: sv.slice(0, 30), d: false }]).slice(0, 12); paintTaskSheet(); var n2 = sheetWrap.querySelector('[data-i="subNew"]'); if (n2) n2.focus(); return; }
-    if (a === 'taskSave') { var e = S.edit, nm = sheetWrap.querySelector('[data-i="tname"]'); if (nm && nm.value.trim()) e.t = nm.value.trim().slice(0, 40); TL.update(function (s) { s.tasks = s.tasks.map(function (x) { return x.id === e.id ? Object.assign(x, { t: e.t, cat: e.cat, min: e.min, rep: e.rep, pri: e.pri, sub: e.sub }) : x; }); }); S.edit = null; closeSheet(); return; }
-    if (a === 'taskDel') { var de = S.edit; if (!de || !confirm('刪除「' + de.t + '」？')) return; TL.update(function (s) { s.tasks = s.tasks.filter(function (x) { return x.id !== de.id; }); if (s.t && s.t.task === de.id) s.t.task = ''; }); S.edit = null; closeSheet(); return; }
-    // 習慣
-    if (a === 'stamp') { var hi = +el.getAttribute('data-h'); TL.update(function (s) { var h = s.habits[hi]; if (!h) return; h.rest = h.rest || {}; if (h.m[k]) { delete h.m[k]; h.rest[k] = 1; } else if (h.rest[k]) delete h.rest[k]; else h.m[k] = 1; }); buzz(10); return; }
-    if (a === 'habEdit') { if (S.habEdit) saveHabNames(); S.habEdit = !S.habEdit; render(); return; }
-    if (a === 'habDel') { var di = +el.getAttribute('data-h'); if (!confirm('刪除習慣「' + st.habits[di].n + '」和它的打卡紀錄？')) return; saveHabNames(); TL.update(function (s) { s.habits.splice(di, 1); }); return; }
-    if (a === 'habAdd') { saveHabNames(); TL.update(function (s) { s.habits.push({ id: TL.uid(), n: '新習慣', m: {}, rest: {} }); }); return; }
-    if (a === 'stampStyle') { TL.update(function (s) { s.cfg.stamp = k; }); return; }
-    if (a === 'exportHab') { download('時光番茄鐘-習慣打卡-' + TL.dayKey() + '.json', { habits: st.habits, exported: new Date().toISOString() }); return; }
-    // 音景
-    if (a === 'trk') { if (SND) SND.ready(); var on = SND && SND.playing().indexOf(k) >= 0, cur = st.mix.tr[k] || 0, nv = on ? 0 : cur || 50; if (on) SND.set(k, 0); else if (SND) { SND.master(st.mix.master); SND.set(k, nv); } TL.update(function (s) { if (!on) s.mix.tr[k] = nv; else s.mix.tr[k] = 0; }); return; }
-    if (a === 'playMix') { var tr = st.mix.tr, any = Object.keys(tr).some(function (x) { return tr[x] > 0; }); applyMix(any ? tr : PRESETS[0][1], any ? S.mixName : PRESETS[0][0]); render(); return; }
-    if (a === 'mute') { if (SND) SND.stopAll(); setTimeout(render, 50); return; }
-    if (a === 'preset') { var p = k[0] === 'b' ? PRESETS[+k.slice(1)] : null, u = k[0] === 'u' ? st.mix.presets[+k.slice(1)] : null; if (p) applyMix(p[1], p[0]); else if (u) applyMix(u.tr, u.n); render(); return; }
-    if (a === 'panT') { S['pan_' + k] = !S['pan_' + k]; render(); return; }
-    if (a === 'saveMix') { S.saveMix = true; render(); var mi = view.querySelector('[data-i="mixName"]'); if (mi) mi.focus(); return; }
-    if (a === 'saveMixOk') { var mn = view.querySelector('[data-i="mixName"]'), name = mn && mn.value.trim(); if (!name) { toast('先取個名字'); return; } TL.update(function (s, ev) { s.mix.presets = (s.mix.presets || []).concat([{ n: name.slice(0, 16), tr: Object.assign({}, s.mix.tr) }]).slice(-12); if (!s.me.badges.mixer) { s.me.badges.mixer = Date.now(); ev.push({ k: 'badge', n: '調音師' }); } }); S.mixName = name; S.saveMix = false; return; }
-    if (a === 'delMix') { var Ls = st.mix.presets || []; if (!Ls.length) return; var nm2 = prompt('要刪掉哪一個？輸入名字：\n' + Ls.map(function (x) { return x.n; }).join('、')); if (!nm2) return; TL.update(function (s) { s.mix.presets = s.mix.presets.filter(function (x) { return x.n !== nm2.trim(); }); }); return; }
-    // 研究方向、每月挑戰
-    if (a === 'job') { TL.update(function (s) { s.me.job = k; }); return; }
-    if (a === 'boss') {
-      var season = st.cfg.bossMode === 'season', BB = TL.bossOf();
-      if (!confirm('開始 ' + k + ' 天的' + (season ? '季節養成「' + BB[3] + '」' : '每月挑戰「' + BB[0] + '」') + '？（這個月內完成就好，沒完成也不會怎樣）')) return;
-      TL.act('boss', +k); toast(season ? '「' + BB[3] + '」開始了' : BB[0] + '來了！一起加油'); return;
-    }
-    if (a === 'buy') {
-      var kind = el.getAttribute('data-g'), L0 = { pet: TL.PETS, decor: TL.DECOR, face: TL.FACES, scene: TL.SCENES }[kind], item = L0 && TL.find(L0, k), lv = TL.level(st.me.exp).lv; if (!item) return;
-      var inSheet = sheetWrap.contains(el);
-      if (TL.owns(st, k)) {
-        TL.act('buy', { k: kind, id: k });
-        if (kind === 'decor') { var D = st.me.decor, on = D.wall === k || D.d1 === k || D.d2 === k; toast(on ? '「' + item[1] + '」擺出來了' : '把「' + item[1] + '」收起來了'); }
-        else toast(kind === 'pet' ? item[1] + '來陪你了' : '換成「' + item[1] + '」');
-        if (inSheet) faceSheet(); return;
+  // ---------- 房間裡的物件（專注頁的場景、花園的房間都用） ----------
+  var DRINK = [['tea', '紅茶'], ['coffee', '咖啡'], ['cocoa', '熱可可'], ['matcha', '抹茶'], ['milk', '熱牛奶']];
+  App.DRINK = DRINK;
+  function objAct(k) {
+    var o = roomObj(), nt = night(), D = TL.find(TL.DECOR, k);
+    if (k === 'lamp') { var on = o.lamp == null ? !nt : !o.lamp; setObj({ lamp: on ? 1 : 0 }); sfx('page'); toast(on ? '檯燈打開了' : '檯燈關掉了'); return; }
+    if (k === 'window' || k === 'curtain') { openSheet(windowSheet); return; }
+    if (k === 'fishbowl' || k === 'aquarium') { trackToggle('aquarium', 40, '水族箱的聲音'); return; }
+    if (k === 'radio' || k === 'vinyl') { trackToggle('vinyl', 45, '唱片機'); return; }
+    if (k === 'candle') { trackToggle('candle', 40, '燭火'); return; }
+    if (k === 'clock' || k === 'wclock') { trackToggle(k, 30, '時鐘滴答'); return; }
+    if (k === 'perfume') { var sc = TL.find(TL.SCENES, st.me.scene); if (sc) { applyMix(sc[4], sc[1]); toast('香水瓶打開了：「' + sc[1] + '」的味道'); } return; }
+    if (k === 'calendar') { App.S.bsub = 'cal'; go('book'); return; }
+    if (k === 'pc') { go('tasks'); return; }
+    if (k === 'mug' || k === 'teapot' || k === 'mapletea' || k === 'cup') { var i = DRINK.map(function (x) { return x[0]; }).indexOf(o.drink || 'tea'), nx = DRINK[(i + 1) % DRINK.length]; setObj({ drink: nx[0] }); toast('換成一杯' + nx[1]); sfx('love'); return; }
+    if (k === 'books' || k === 'starshelf' || k === 'shelf') { App.S.bsub = 'diary'; go('book'); return; }
+    if (k === 'succulent' || k === 'vase' || k === 'ivy' || k === 'wreath' || k === 'pot') { App.S.gsub = 'plant'; go('garden'); return; }
+    if (k === 'frame') { pickImage(640, function (u) { if (lsSet(imgKey('room'), u)) { TL.update(function (s) { s.me.room = Object.assign({}, s.me.room, { img: 1 }); }); toast('相框換好了' + (st.me.scene === 'custom' ? '' : '（在「自訂專注房間」看得到）')); } else toast('這張圖太大了，換小一點的'); }); return; }
+    if (D) toast(D[1]);
+  }
+  function setObj(p) { TL.update(function (s) { s.me.room = Object.assign({}, s.me.room, { obj: Object.assign({}, s.me.room.obj || {}, p) }); }); }
+  App.setObj = setObj; App.objAct = objAct; App.roomObj = roomObj;
+  function trackToggle(id, v, name) {
+    if (!SND || !SND.find(id)) { toast(name); return; }
+    SND.ready(); var on = (st.mix.tr[id] || 0) > 0 && SND.playing().indexOf(id) >= 0;
+    TL.update(function (s) { s.mix.tr[id] = on ? 0 : v; }); syncMix(); toast(on ? '關掉' + name : '打開' + name);
+  }
+  function windowSheet() {
+    var o = roomObj(), w = o.win || 'auto', cu = Math.round((o.curtain || 0) * 100), lb = Math.round((o.lampB == null ? 1 : o.lampB) * 100);
+    return '<b class="tl-st2">窗戶與燈光</b><p class="tl-sub">窗外的天氣、窗簾、檯燈。只是畫面，不會改真的天氣。</p>' +
+      '<div class="tl-f"><span>窗外</span>' + segBtns('winSet', 'win', [['auto', '跟場景'], ['rain', '下雨'], ['snow', '下雪'], ['petal', '櫻花'], ['star', '星空'], ['leaf', '落葉'], ['bubble', '泡泡'], ['clear', '晴朗']], w) + '</div>' +
+      '<div class="tl-f"><span data-o="curtain">窗簾 ' + cu + '%</span><input type="range" min="0" max="100" step="5" value="' + cu + '" data-r="curtain" aria-label="窗簾"></div>' +
+      '<div class="tl-f"><span>檯燈</span>' + segBtns('lampSet', 'lamp', [['auto', '自動（晚上開）'], ['1', '開'], ['0', '關']], o.lamp == null ? 'auto' : String(o.lamp)) + '</div>' +
+      '<div class="tl-f"><span data-o="lampB">燈光亮度 ' + lb + '%</span><input type="range" min="20" max="100" step="5" value="' + lb + '" data-r="lampB" aria-label="燈光亮度"></div>' +
+      '<div class="tl-f"><span>色溫</span>' + segBtns('lampK', 'k', [['warm', '暖黃'], ['soft', '柔白'], ['cool', '冷白'], ['pink', '粉紅']], o.lampK || 'warm') + '</div>';
+  }
+
+  // ---------- 按鈕 ----------
+  function act(a, el, e) {
+    el = el || { getAttribute: function () { return null; } };
+    var k = el.getAttribute('data-k'), v = el.getAttribute('data-v'), d = +el.getAttribute('data-d') || 0, f = App.acts[a];
+    if (f) { f(el, k, v, d, e); return; }
+    switch (a) {
+      case 'back': if (sheetFn) { closeSheet(); return; } if (S.immOn) { if (!guardEff().hold) { S.immOn = false; paintImm(); } return; } if (W && W.back) W.back(); else history.back(); return;
+      case 'close': closeSheet(); return;
+      case 'tab': go(k); return;
+      // 外觀
+      case 'theme': openSheet(apSheet); return;
+      case 'facePick': S.ap = 'face'; openSheet(apSheet); return;
+      case 'homeEdit': S.ap = 'home'; openSheet(apSheet); return;
+      case 'ap': S.ap = k; paintSheet(true); return;
+      case 'setTheme': TL.update(function (s) { s.cfg.theme = k; }); sfx('tap'); return;
+      case 'accent': TL.update(function (s) { s.cfg.accent = k || ''; }); return;
+      case 'bgMode': TL.update(function (s) { s.cfg.bg = v; }); if (v === 'img' && !ls(imgKey('bg'), '')) act('bgImg'); return;
+      case 'bgImg': pickImage(1100, function (u) { if (lsSet(imgKey('bg'), u)) { lastBg = null; TL.update(function (s) { s.cfg.bg = 'img'; }); toast('背景換好了'); } else toast('這張圖太大了，換小一點的'); }); return;
+      case 'bgClear': lsSet(imgKey('bg'), null); lastBg = null; TL.update(function (s) { s.cfg.bg = 'theme'; }); return;
+      case 'setFace': {
+        var F = TL.find(TL.FACES, k); if (!F) return;
+        if (!TL.owns(st, k)) {
+          if (F[2] < 0) { toast('這是「' + TL.MONTHS[F[4] - 1][0] + '」的限定造型，完成那個月的活動就會得到'); return; }
+          if (TL.level(st.me.exp).lv < F[3]) { toast('要 Lv.' + F[3] + ' 才能換'); return; }
+          if (st.me.gem < F[2]) { toast('時光露珠還差 ' + (F[2] - st.me.gem) + ' 滴'); return; }
+          if (!confirm('用 ' + F[2] + ' 滴時光露珠換「' + F[1] + '」？')) return;
+        }
+        TL.act('buy', { k: 'face', id: k }); return;
       }
-      if (lv < item[3]) { toast('需要 Lv.' + item[3] + ' 才能解鎖'); return; }
-      if (st.me.gem < item[2]) { toast('時光露珠還差 ' + (item[2] - st.me.gem) + ' 滴，再專注一下吧'); return; }
-      if (!confirm('用 ' + item[2] + ' 滴時光露珠換「' + item[1] + '」？')) return;
-      TL.act('buy', { k: kind, id: k }); if (inSheet) faceSheet(); return;
+      case 'fopt': S.fprev = k === 'anim' ? 'done' : k === 'start' ? 'start' : S.fprev; TL.update(function (s) { s.cfg.fopt = Object.assign({}, s.cfg.fopt); s.cfg.fopt[k] = v; }); if (k === 'anim') previewBurst(); return;
+      case 'foptHands': TL.update(function (s) { s.cfg.fopt = Object.assign({}, s.cfg.fopt, { hands: s.cfg.fopt.hands === false }); }); return;
+      case 'fprev': S.fprev = k; paintSheet(); if (k === 'done') previewBurst(); return;
+      case 'fmod': TL.update(function (s) { var L = s.cfg.fmods, i = L.indexOf(k), j = i + d; if (i < 0 || j < 0 || j >= L.length) return; L.splice(i, 1); L.splice(j, 0, k); }); return;
+      case 'fmodTog': TL.update(function (s) { if (s.cfg.fmodsOff[k]) delete s.cfg.fmodsOff[k]; else s.cfg.fmodsOff[k] = 1; }); return;
+      case 'tabTog': TL.update(function (s) { if (s.cfg.tabsOff[k]) delete s.cfg.tabsOff[k]; else s.cfg.tabsOff[k] = 1; }); return;
+      // 計時
+      case 'toggle': if (st.t && TL.running(st.t)) { TL.act('pause'); S.pauseAt = Date.now(); sfx('pause'); buzz(10); App.fire('pause'); } else startFocus(); return;
+      case 'go': closeSheet(); startFocus({ mode: st.cfg.mode }); return;
+      case 'stop': {
+        var t = st.t; if (!t) return;
+        if (t.ph === 'focus' && TL.elapsed(t) > 60000 && !confirm('結束這一輪？跑過的 ' + Math.floor(TL.elapsed(t) / 60000) + ' 分鐘會照樣記下來。')) return;
+        TL.act('stop'); S.immOn = false; sfx('pause'); App.fire('stop'); return;
+      }
+      case 'skip': TL.act('skip'); S.startAt = Date.now(); sfx('page'); return;
+      case 'extend': TL.act('extend', 5); sfx('tap'); return;
+      case 'finish': { var r = TL.act('finish'); if (!r.ev.some(function (x) { return x.k === 'done'; })) toast('要專注滿 1 分鐘才會記下來'); return; }
+      case 'quick': { var q = QUICK.filter(function (x) { return String(x[0]) === k; })[0]; if (!q) return; if (!isIdle(st.t)) { toast('先結束目前這一段'); return; } TL.act('mode', q[1]); TL.act('setMin', { mode: q[1], min: q[0] }); sfx('tap'); return; }
+      case 'modes': openSheet(modesSheet); return;
+      case 'setMode': if (!isIdle(st.t)) { toast('先結束或跳過這一段再換模式'); return; } TL.act('mode', k); return;
+      case 'modeMin': { var M = mode(k); TL.act('setMin', { mode: k, min: TL.clamp(TL.modeMin(st, k) + d * (M[6] - M[5] > 40 ? 5 : 1), M[5], M[6]) }); return; }
+      case 'segPreset': TL.update(function (s) { s.cfg.segs = TL.SEGS[+k][1].map(function (x) { return x.slice(); }); }); TL.act('refresh'); return;
+      case 'segAdd': TL.update(function (s) { var L = s.cfg[k]; if (L.length < 12) L.push(L[L.length - 1][2] ? ['專注', 20, 0] : ['休息', 5, 1]); }); TL.act('refresh'); return;
+      case 'segDel': case 'segRest': case 'segMin': {
+        var sp = String(k).split(':'), key = sp[0], i2 = +sp[1];
+        TL.update(function (s) { var L = s.cfg[key], x = L[i2]; if (!x) return; if (a === 'segDel' && L.length > 1) L.splice(i2, 1); if (a === 'segRest' && i2 > 0) x[2] = x[2] ? 0 : 1; if (a === 'segMin') x[1] = TL.clamp(x[1] + d * 5, 1, 240); s.cfg[key] = TL.cleanSegs(L, L); });
+        TL.act('refresh'); return;
+      }
+      case 'setExam': TL.update(function (s) { s.cfg.exam = k; }); TL.act('refresh'); return;
+      case 'imm': if (isIdle(st.t) && (!st.t || st.t.ph === 'focus')) startFocus(); S.immOn = true; paintImm(); return;
+      case 'immOff': S.immOn = false; paintImm(); return;
+      case 'pip': pipOpen(); return;
+      case 'bindSheet': openSheet(bindSheet); return;
+      case 'bind': TL.act('bind', k); closeSheet(); return;
+      case 'setCat': TL.act('cat', k); return;
+      case 'sceneSheet': openSheet(sceneSheet); return;
+      case 'setScene': { var sc = TL.find(TL.SCENES, k); TL.act('buy', { k: 'scene', id: k }); if (sc && SND && SND.playing().length) applyMix(sc[4], sc[1]); closeSheet(); toast('換到「' + (sc ? sc[1] : '') + '」'); return; }
+      case 'goRoom': App.S.gsub = 'room'; go('garden'); return;
+      case 'sceneSnd': { var s2 = TL.find(TL.SCENES, st.me.scene); if (s2) { applyMix(s2[4], s2[1]); toast('播放「' + s2[1] + '」的環境音'); } return; }
+      case 'recipe': { var R = RECIPES[+k]; if (R) { applyMix(R[1], R[0]); toast('播放「' + R[0] + '」'); } return; }
+      case 'playMix': if (SND) { SND.ready(); S.mixAt = Date.now(); syncMix(); setTimeout(render, 60); } return;
+      case 'stopMix': if (SND) SND.stopAll(); TL.update(function (s) { s.mix.tr = {}; s.mix.cur = ''; }); S.mixAt = 0; return;
+      case 'seen': TL.act('seen'); return;
+      case 'note': noteSheet(k); return;
+      case 'noteFl': S.noteFl = S.noteFl === k ? '' : k; paintSheet(); return;
+      case 'noteSave': { var ta = sheetWrap.querySelector('[data-i="note"]'), ex = st.log.filter(function (x) { return x.id === S.noteFor; })[0]; TL.act('note', { id: S.noteFor, note: ta ? ta.value.trim() : '', fl: S.noteFl == null ? (ex && ex.fl) || '' : S.noteFl }); TL.act('seen'); closeSheet(); sfx('stamp'); toast('寫進手帳了'); return; }
+      case 'obj': objAct(k); return;
+      case 'winSet': setObj({ win: v }); return;
+      case 'lampSet': setObj({ lamp: v === 'auto' ? null : +v }); return;
+      case 'lampK': setObj({ lampK: v }); return;
+      case 'petTap': { if (el.classList) { el.classList.remove('jump'); void el.offsetWidth; el.classList.add('jump'); } TL.act('pet'); buzz(8); App.fire('pet'); return; }
+      // 任務（專注頁的小清單也用）
+      case 'task': { var tk = taskOf(k), was = tk && TL.taskDone(tk, Date.now()); TL.act('task', k); if (tk && !was) { sfx('task'); buzz(12); } return; }
+      case 'playTask': {
+        var tt = taskOf(k); if (!tt) return;
+        if (st.t && TL.running(st.t) && st.t.ph === 'focus') { TL.act('bind', k); toast('這一輪改成做「' + tt.t + '」'); return; }
+        if (!isIdle(st.t) && st.t.ph === 'focus') { TL.act('bind', k); startFocus(); go('focus'); return; }
+        var md = !tt.min ? st.cfg.mode : tt.min <= 10 ? 'quick' : tt.min <= 20 ? 'light' : tt.min === 25 ? 'classic' : tt.min >= 40 && tt.min <= 50 ? 'deep' : 'custom';
+        var mm = mode(md); if (mm[4] !== 'cd') md = 'classic';
+        startFocus({ mode: md, min: tt.min || undefined, task: k }); go('focus'); return;
+      }
+      // 專注限制、監督員
+      case 'guard': openSheet(guardSheet); return;
+      case 'setGuard': TL.update(function (s) { s.cfg.guard = k; }); return;
+      case 'gopt': TL.update(function (s) { s.cfg.gopt = Object.assign({}, s.cfg.gopt); s.cfg.gopt[k] = !s.cfg.gopt[k]; }); return;
+      case 'goptList': TL.update(function (s) { s.cfg.gopt = Object.assign({}, s.cfg.gopt, { list: v }); }); return;
+      case 'glist': { var lst = guardEff().list; if (lst !== 'black' && lst !== 'white') return; TL.update(function (s) { var L = s.cfg.glist[lst], i = L.indexOf(k); if (i >= 0) L.splice(i, 1); else L.push(k); }); return; }
+      case 'setSup': TL.update(function (s) { s.cfg.sup = k; }); return;
+      case 'supVoice': TL.update(function (s) { s.cfg.supVoice = !s.cfg.supVoice; }); return;
+      case 'supAnim': TL.update(function (s) { s.cfg.supAnim = v; }); return;
+      case 'supPreview': closeSheet(); setTimeout(function () { if (App.fire('supShow', { preview: true }) === undefined) toast(supDefault()[0]); }, 320); return;
+      // 設定
+      case 'settings': openSheet(settingsSheet); return;
+      case 'cfgStep': { var R2 = STEP[k]; if (!R2) return; TL.update(function (s) { s.cfg[k] = TL.clamp((+s.cfg[k] || 0) + d * R2[2], R2[0], R2[1]); }); TL.act('refresh'); return; }
+      case 'cfgTog':
+        if (k === 'notify' && !st.cfg.notify) { if (typeof Notification === 'undefined') { toast('這個瀏覽器不支援通知'); return; } Notification.requestPermission().then(function (p) { TL.update(function (s) { s.cfg.notify = p === 'granted'; }); if (p !== 'granted') toast('沒有拿到通知權限'); }); return; }
+        if (k === 'wake' && !st.cfg.wake && !navigator.wakeLock) toast('這個瀏覽器不支援螢幕常亮，可能沒有效果');
+        TL.update(function (s) { s.cfg[k] = !s.cfg[k]; }); return;
+      case 'export': download('時光研究所-' + TL.dayKey() + '.json', TL.load()); return;
+      case 'reset':
+        if (!confirm('清除時光研究所的所有資料（任務、紀錄、等級、花園、收藏）？這個動作不能復原，建議先匯出一份。')) return;
+        try { localStorage.removeItem(TL.KEY); localStorage.removeItem(TL.GKEY); } catch (x) { /* 略過 */ }
+        if (SND) SND.stopAll(); closeSheet(); render(); toast('已經清除'); return;
+      default: break;
     }
-    // 設定
-    if (a === 'cfgStep') {
-      var R = { free: [1, 120, 5], sb: [5, 15, 1], lb: [15, 30, 1], every: [2, 8, 1], goal: [10, 300, 10] }[k], dd = +el.getAttribute('data-d');
-      TL.update(function (s) { var v = s.cfg[k] + dd * R[2]; if (k === 'free' && s.cfg[k] < 5 && dd > 0) v = 5; s.cfg[k] = TL.clamp(v, R[0], R[1]); if (s.t && !TL.running(s.t) && !s.t.acc) s.t = null; }); settingsSheet(); return;
-    }
-    if (a === 'cfgTog') {
-      if (k === 'notify' && !st.cfg.notify) { Notification.requestPermission().then(function (p) { TL.update(function (s) { s.cfg.notify = p === 'granted'; }); if (p !== 'granted') toast('沒有拿到通知權限'); settingsSheet(); }); return; }
-      TL.update(function (s) { s.cfg[k] = !s.cfg[k]; }); settingsSheet(); return;
-    }
-    if (a === 'export') { download('時光番茄鐘-' + TL.dayKey() + '.json', TL.load()); return; }
-    if (a === 'reset') { if (!confirm('清除時光番茄鐘的所有資料（任務、紀錄、等級、花園、收藏）？這個動作不能復原。建議先匯出一份。')) return; try { localStorage.removeItem(TL.KEY); } catch (e) { /* 略過 */ } st = TL.get(); closeSheet(); render(); toast('已經清除'); return; }
   }
-  function saveHabNames() {
-    var ins = view.querySelectorAll('[data-h][data-i^="hab"]'); if (!ins.length) return;
-    var names = {}; ins.forEach(function (i) { names[i.getAttribute('data-h')] = i.value.trim().slice(0, 10); });
-    TL.update(function (s) { s.habits.forEach(function (h, i) { if (names[i]) h.n = names[i]; }); });
-  }
+  App.act = act;
 
-  var OWN_SFX = { toggle: 1, task: 1, stamp: 1, plant: 1, harvest: 1, harvestAll: 1, buy: 1, back: 1, tab: 1, gsub: 1, colk: 1 };
-  root.addEventListener('click', function (e) {
-    var el = e.target.closest('[data-a]'); if (!el || el.disabled || !root.contains(el)) return; var a = el.getAttribute('data-a');
-    if (a === 'tab' || a === 'gsub' || a === 'colk') sfx('page'); else if ((a === 'task' && el.getAttribute('aria-checked') !== 'true') || (a === 'stamp' && !el.classList.contains('on') && !el.classList.contains('rest'))) sfx('task'); else if (!OWN_SFX[a]) sfx('tap');
-    act(a, el);
-  });
-  root.addEventListener('keydown', function (e) {
-    if (e.key !== 'Enter') return; var i = e.target.getAttribute && e.target.getAttribute('data-i');
-    if (i === 'newTask') act('addTask', e.target); else if (i === 'subNew') act('subAdd', e.target); else if (i === 'mixName') act('saveMixOk', e.target); else if (i === 'heroName') e.target.blur();
-  });
-  root.addEventListener('input', function (e) {
-    var r = e.target.getAttribute('data-r'), k = e.target.getAttribute('data-k'); if (!r) return;
-    if (e.target.type === 'range') paintRange(e.target);
-    if (r === 'vol') { var o = view.querySelector('[data-o="' + k + '"]'); if (o) o.textContent = e.target.value + '%'; if (SND) { SND.ready(); SND.master(st.mix.master); SND.set(k, +e.target.value); } var row = e.target.closest('.tl-trk'); if (row) row.classList.toggle('on', +e.target.value > 0); }
-    if (r === 'pan' && SND) SND.pan(k, +e.target.value / 100);
-    if (r === 'master' && SND) SND.master(+e.target.value);
-  });
-  root.addEventListener('change', function (e) {
-    var r = e.target.getAttribute('data-r'), k = e.target.getAttribute('data-k'), v = e.target.value;
-    if (r === 'vol') { S.mixName = ''; TL.update(function (s) { s.mix.tr[k] = +v; }); }
-    if (r === 'pan') TL.update(function (s) { s.mix.pan = s.mix.pan || {}; s.mix.pan[k] = +v / 100; });
-    if (r === 'master') TL.update(function (s) { s.mix.master = +v; });
-    if (r === 'name') TL.update(function (s) { s.me.name = String(v).trim().slice(0, 12) || '研究員'; });
-    if (r === 'import') {
-      var f = e.target.files && e.target.files[0]; if (!f) return;
+  // ---------- 輸入：拖拉滑桿時只改畫面，放開才存（存檔會重畫面板，拖到一半重畫會斷掉） ----------
+  function liveVar(name, val, label, txt) {
+    [view, sheetWrap].forEach(function (box) { box.querySelectorAll('.tl-scene').forEach(function (s) { s.style.setProperty(name, val); }); });
+    var o = sheetWrap.querySelector('[data-o="' + label + '"]'); if (o) o.textContent = txt;
+  }
+  var INPUT = {
+    curtain: function (el) { liveVar('--curtain', el.value / 100, 'curtain', '窗簾 ' + el.value + '%'); },
+    lampB: function (el) { liveVar('--lampb', el.value / 100, 'lampB', '燈光亮度 ' + el.value + '%'); },
+    accentPick: function (el) { root.style.setProperty('--acc', el.value); }
+  };
+  var CHANGE = {
+    curtain: function (el) { setObj({ curtain: +el.value / 100 }); },
+    lampB: function (el) { setObj({ lampB: +el.value / 100 }); },
+    tlabel: function (el) { var v = el.value.trim().slice(0, 40); S.label = v; if (st.t) TL.update(function (s) { if (s.t) s.t.tlabel = v; }); else render(); },
+    segName: function (el) { var key = el.getAttribute('data-g'), i = +el.getAttribute('data-k'); TL.update(function (s) { var x = s.cfg[key][i]; if (x) x[0] = el.value.trim().slice(0, 24) || '這一段'; }); TL.act('refresh'); },
+    supLine: function (el) { var i = +el.getAttribute('data-k'); TL.update(function (s) { s.cfg.supLines[i] = el.value.trim(); }); },
+    accentPick: function (el) { TL.update(function (s) { s.cfg.accent = el.value; }); },
+    bgc: function (el) { lastBg = null; TL.update(function (s) { s.cfg.bgc = el.value; }); },
+    import: function (el) {
+      var fl = el.files && el.files[0]; if (!fl) return;
       var fr = new FileReader();
       fr.onload = function () {
         var obj = null; try { obj = JSON.parse(fr.result); } catch (x) { obj = null; }
-        if (!obj || obj.v !== 1 || !obj.me) { toast('看不懂這個檔案，要用時光番茄鐘匯出的 JSON'); return; }
-        if (!confirm('用這個檔案取代目前的時光番茄鐘資料？')) return;
-        TL.save(TL.norm(obj)); st = TL.get(); closeSheet(); render(); toast('匯入完成');
+        if (!obj || obj.v !== 1 || !obj.me) { toast('看不懂這個檔案，要用時光研究所匯出的 JSON'); return; }
+        if (!confirm('用這個檔案取代目前的時光研究所資料？')) return;
+        TL.save(TL.norm(obj)); closeSheet(); render(); toast('匯入完成');
       };
-      fr.readAsText(f);
+      fr.readAsText(fl);
     }
+  };
+
+  // ---------- 事件委派 ----------
+  var OWN_SFX = { toggle: 1, task: 1, back: 1, tab: 1, setTheme: 1, go: 1, stop: 1, skip: 1, quick: 1, extend: 1, petTap: 1, obj: 1, noteSave: 1, ap: 1 };
+  root.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-a]'); if (!el || el.disabled || !root.contains(el)) return;
+    var a = el.getAttribute('data-a'), f = App.acts[a];
+    if (a === 'tab' || a === 'ap') sfx('page'); else if (!OWN_SFX[a] && !(f && f.quiet)) sfx('tap');
+    act(a, el, e);
   });
-  // 考試模式：長按才退出沉浸畫面
+  root.addEventListener('keydown', function (e) {
+    var i = e.target.getAttribute && e.target.getAttribute('data-i');
+    if (e.key !== 'Enter' || !i || e.target.tagName === 'TEXTAREA' || e.isComposing) return;
+    var base = i.replace(/\d+$/, ''), f = App.enters[i] || App.enters[base];
+    e.preventDefault(); if (f) f(e.target); else e.target.blur();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { if (sheetFn) closeSheet(); else if (App.fire('escape') === undefined && S.immOn && !guardEff().hold) { S.immOn = false; paintImm(); } return; }
+    var tg = e.target, typing = tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable);
+    if (e.code === 'Space' && !typing && !sheetFn && S.tab === 'focus' && !e.repeat) { e.preventDefault(); act('toggle'); }
+  });
+  root.addEventListener('input', function (e) {
+    var r = e.target.getAttribute('data-r'); if (!r) return;
+    if (e.target.type === 'range') paintRange(e.target);
+    var f = App.inputs[r] || INPUT[r]; if (f) f(e.target, e.target.value, e.target.getAttribute('data-k'), e);
+  });
+  root.addEventListener('change', function (e) {
+    var r = e.target.getAttribute('data-r'); if (!r) return;
+    var f = App.changes[r] || CHANGE[r]; if (f) f(e.target, e.target.value, e.target.getAttribute('data-k'), e);
+  });
+  // 長按才離開沉浸畫面
   var holdT = 0;
-  root.addEventListener('pointerdown', function (e) { var h = e.target.closest('[data-hold="exit"]'); if (!h) return; h.classList.add('hold'); holdT = setTimeout(function () { S.immOn = false; paintImm(); toast('已退出沉浸畫面，計時還在跑'); }, 1200); });
+  root.addEventListener('pointerdown', function (e) { var h = e.target.closest('[data-hold="exit"]'); if (!h) return; h.classList.add('hold'); holdT = setTimeout(function () { S.immOn = false; paintImm(); toast('離開沉浸畫面了，計時還在跑'); }, 1200); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { root.addEventListener(n, function (e) { var h = e.target.closest && e.target.closest('[data-hold="exit"]'); if (h) h.classList.remove('hold'); clearTimeout(holdT); }, true); });
 
-  render();
-  loadChars().then(function () { if (comp() && S.tab === 'focus') render(); });
+  // 離開這一頁再回來：監督員提醒（輕度以上；暫時解鎖的幾分鐘內不提醒）
+  document.addEventListener('visibilitychange', function () {
+    var t = st.t;
+    if (document.visibilityState === 'hidden') { if (t && TL.running(t) && t.ph === 'focus') S.awayAt = Date.now(); wake(); return; }
+    st = TL.get();
+    if (S.awayAt) {
+      var ms = Date.now() - S.awayAt; S.awayAt = 0;
+      if (guardEff().leave && ms > 3000 && st.t && TL.running(st.t) && st.t.ph === 'focus' && Date.now() >= (st.grace || 0)) {
+        TL.act('away', ms);
+        if (App.fire('supShow', { away: ms }) === undefined) say('剛剛離開了 ' + Math.round(ms / 1000) + ' 秒，回來繼續吧');
+      }
+    }
+    render();
+  });
+
+  var rT = 0;
+  TL.on(function (s, ev) { st = s; if (ev && ev.length) handle(ev); clearTimeout(rT); rT = setTimeout(render, 16); });
+  var liveT = 0;
+  function loop() { live(); clearTimeout(liveT); liveT = setTimeout(loop, st.cfg.lowpow ? 1000 : 250); }
+  if (SND) SND.onend = function (id) { TL.update(function (s) { s.mix.tr[id] = 0; }); };
+
+  function boot() { render(); loop(); App.fire('boot'); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else setTimeout(boot, 0);
 })();

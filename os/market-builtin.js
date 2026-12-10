@@ -1,4 +1,4 @@
-/* 應用市場的「內建 App」（os/market-builtin.js）：本來在主畫面上的四個 App，2026-12 起改到應用市場取得；之後新做的時光番茄鐘（timelab）也從這裡取得。
+/* 應用市場的「內建 App」（os/market-builtin.js）：本來在主畫面上的四個 App，2026-12 起改到應用市場取得；之後新做的時光研究所（timelab）也從這裡取得，並放在「官方精選」最上面當官方推薦（feat）。
  * 按「取得」→ 記在 warmth.market.builtin（陣列），主畫面（os/Home.dc.html 的 offHome／mktDef）就會把圖示放回來；
  * 按「移除」→ 從清單拿掉，主畫面跟著收起。App 本身的資料（存檔、回憶）不會被刪。
  * 主畫面在別的畫面裡開著時，靠 storage 事件即時重排（Home 的 myAppsSync）。 */
@@ -10,7 +10,7 @@
     { id: 'roundtable', n: '圓桌會議', href: 'RoundTable.html', s: '把好幾個角色請到同一張圓桌，丟一個題目，大家一起討論。', tags: ['多角色', '討論'] },
     { id: 'paint', n: '流光畫室', href: 'Paint.html', img: 'lumina/lumina-icon-256.webp', s: '筆刷、圖層與繪畫回放；畫好的作品收在自己的作品庫。', tags: ['繪畫', '圖層'] },
     { id: 'boardclub', n: '桌遊俱樂部', href: 'BoardClub.html', s: '跟角色一起玩牌、下棋和各種桌遊。', tags: ['桌遊', '牌', '棋類'] },
-    { id: 'timelab', n: '時光番茄鐘', href: 'TimeLab.html', s: '日系手繪、治癒系的番茄鐘：13 種會跟著進度動起來的插畫計時器、六種介面風格、今日任務與習慣打卡、12 種環境音混音、角色陪讀。專注換來時光露珠，在時光花園種花、收集寵物和家具。取得後主畫面還能加「時光番茄鐘」小組件。', tags: ['番茄鐘', '專注', '習慣', '環境音', '花園'] }
+    { id: 'timelab', n: '時光研究所', en: 'TIME LAB', feat: 1, href: 'TimeLab.html', s: '手繪治癒系的專注研究室：十種計時模式、黑貓和白兔監督員、陪讀角色；音境工作室有 150 多種能自由混音的環境音和 3D 空間聲場；任務、時間區塊、習慣打卡。專注換時光露珠，在花園種花、養寵物、布置 3D 房間，每月還有限定生物，手帳幫你記下每一天。', tags: ['番茄鐘', '專注', '任務', '環境音', '花園', '手帳'] }
   ];
   function read() { try { var a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function write(a) { try { localStorage.setItem(KEY, JSON.stringify(a)); return true; } catch (e) { return false; } }
