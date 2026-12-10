@@ -21865,7 +21865,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
       else this.streamUsage = true;
     };
     for (let I = 0; I < 8 && !n.ok; I++) {
-      const ywNoR = n.headers?.get?.("x-should-retry") === "false", ywQ = n.status === 400 || n.status === 422, C = !ywNoR && !!t.stream && this.streamUsage && fdA.has(n.status), ywR = !ywNoR && !ywT && (n.status === 408 || n.status === 429 || n.status >= 502 && n.status <= 504 || n.status >= 520 && n.status <= 529);
+      const ywNoR = n.headers?.get?.("x-should-retry") === "false", ywQ = n.status === 400 || n.status === 422, C = !ywNoR && !!t.stream && this.streamUsage && fdA.has(n.status), ywR = !ywNoR && ywT < 2 && (n.status === 408 || n.status === 429 || n.status >= 502 && n.status <= 504 || n.status >= 520 && n.status <= 529 || n.status === 546);   /* 12/10：上游忙（502 overloaded）、餘溫後端資源不足（546）最多自動再試兩次，間隔拉長；失敗不扣點 */
       if (!ywQ && !C && !ywR) break;
       const c = await n.text(), ywH = (k) => new RegExp(k + "(?![A-Za-z_])").test(c), ywX = ywCtxRe.test(c), ywU = ywX || ywKnownRe.test(c);
       let ywK;
@@ -21888,7 +21888,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
         continue;
       } else if (ywQ && ywC && !ywU) ywC = null, ywDc = 1, ywA2 && (ywA2 = Math.max(ywA2, ywO?.add0 ?? 0));
       else if (ywQ && ywA2 && !ywCx && !ywU) ywA2 = 0, ywDa = 1;
-      else if (ywR && !/quota|billing|insufficient|balance|credit/i.test(c)) ywT = 1, await ywNap(n.status === 429 ? 1200 : 700, ywSig);
+      else if (ywR && !/quota|billing|insufficient|balance|credit/i.test(c)) ywT++, await ywNap(n.status === 429 ? 1500 * ywT : ywT === 1 ? 1500 : 5000, ywSig);
       else throw g(), cl(n.status, c);
       n = await ywGo();
     }

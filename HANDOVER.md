@@ -217,6 +217,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 空盒子素材（12/10 起內建）：她表示已取得使用同意，素材放進倉庫：立繪包 `assets/sprites/zuojian`、`linchuang`（內建包 `b:zuojian`、`b:linchuang`，名字是左見／林創的角色自動套上），介面與背景 `assets/vnskin/emptybox`（`b:emptybox`）。視覺小說模式**預設就用空盒子**（`warmth.vn.v1` 的 `skin` 空白＝空盒子、`none`＝餘溫原本的樣子）。角色綁的是別台裝置匯入的 `u:` 包而這台沒有時，這台先用對得上的內建包（不改存檔）。原本的 zip 仍在她電腦 `C:\Users\User\warmth\vn-assets\`。版權註記見 THIRD_PARTY_NOTICES.md。
 
 - AI 服務常說「連不上這家服務商」（12/10）：`yw-relay.js` 的 `ywFx` 以前直接打一失敗（TypeError）就改走 relay，而且整段使用期間記住要轉送；iPad 切到背景、網路晃一下也算。現在先等畫面回到前面、隔 0.8 秒再直接打一次，第二次也失敗才當 CORS 走 relay；relay 本身連不上也再試一次。串流開始之後中途斷掉的沒有自動重試（怕重複扣費），還是錯誤卡＋重試。
+- 同一天：上游「overloaded」（502／503）、餘溫後端 546（WORKER_RESOURCE_LIMIT）在 `index.app.js` 的 `complete()` 裡最多自動再試兩次（等 1.5 秒、5 秒；429 依次數拉長），以前只試一次、等 0.7 秒，而且 546 不重試。後端回 `x-should-retry: false` 的照樣不重試。
 
 ## 8. localStorage 一覽
 
