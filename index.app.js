@@ -22599,11 +22599,9 @@ function xhA(e, A) {
 function B7(e) {
   return e.track === "romance" || e.track === "bond" ? e.track : xhA(e.relation, e.kind);
 }
-function _E(e) {
-  const A = B7({ track: e.growth?.track, relation: e.relation, kind: e.kind }), t = e.growth?.enabled !== false;
-  if (!(u7(e.relation) || t && A === "romance")) return null;
-  const n = sJ(e.age);
-  return n === null ? `走戀愛路線的角色需要填寫年齡，而且必須年滿 ${Kh} 歲。` : n < Kh ? `走戀愛路線的角色必須年滿 ${Kh} 歲。請把年齡改成 ${Kh} 以上，或把關係路線改成「情誼」。` : null;
+function _E() {
+  // 戀愛路線不再要求角色填寫年齡，也不按角色年齡限制關係發展。
+  return null;
 }
 const GhA = ["cyber", "cream", "japanese", "industrial"], E7 = /* @__PURE__ */ new WeakMap();
 function Go(e) {
@@ -34353,8 +34351,6 @@ function ywToneOk(e, A) {
   try {
     const d = A && A.data;
     if (!d || ywKinOn(A) || d.schoolLock || d.virtualSelf || A.kind === "memorial" || ywMinorOn(e)) return false;
-    const a = sJ(d.age);
-    if (a === null || a < Kh) return false;
     if (!pi(A)) return u7(d.relation);
     return wi(e, A) === "romance";
   } catch {
@@ -39210,7 +39206,7 @@ function ywSocApp(e) {
 // ===== 情侶空間（Couple Space）：/api/couple… =====
 // 由 TA 發邀請、你在 os/Couple.html 接受。三件事：一起存回憶（相簿）、用抽到的貼紙布置你們的房間、換上一對情頭（空間頭像、論壇情頭分開設）。
 // 門檻只沿用 App 既有的戀愛判斷，不另開後門、不降低：
-//   ・ywToneOk(e, 角色)：角色填了年齡且年滿 18、走戀愛路線（成長關閉時看關係文字是不是戀愛向）、不是親情設定（familyLock／ywKinIds，跟 ywKinRelBad 同一個來源）、
+//   ・ywToneOk(e, 角色)：走戀愛路線（成長關閉時看關係文字是不是戀愛向，不檢查角色年齡）、不是親情設定（familyLock／ywKinIds，跟 ywKinRelBad 同一個來源）、
 //     不是虛擬自我、不是紀念角色、使用者沒有自稱未成年（ywMinorOn）
 //   ・關係階段：要「戀人」以上（_o(e, id).stage ≥ 4，track 是 romance）TA 才會邀請；已經有空間的話，掉到「曖昧」（3，bond.js 綁定「戀人」的下限）還保留，再低就暫停
 //   ・使用者自己的 18+ 確認（ot(db).adult，和舊版開場「我已滿 18 歲。這裡的角色可能發展出戀愛關係」同一個欄位）：接受邀請時要確認過，沒有就在接受那一步勾
@@ -45490,7 +45486,7 @@ function B5A() {
     return o.jsxs("div", { className: "card", children: [o.jsxs("div", { className: "row", children: [o.jsxs("div", { className: "grow", children: [o.jsx("b", { children: Y.speaker }), " ", o.jsxs("span", { className: "muted small", children: [Y.count, " 則・平均 ", Y.avgLength, " 字"] })] }), o.jsx("button", { className: `chip ${O ? "on" : ""}`, onClick: () => {
       a(O ? null : Y.speaker), g((z) => z.filter((q) => q !== Y.speaker));
     }, children: "這是我" }), !O && o.jsx("button", { className: `chip ${P ? "on" : ""}`, onClick: () => g((z) => P ? z.filter((q) => q !== Y.speaker) : [...z, Y.speaker]), children: "還原 TA" })] }), o.jsx("div", { className: "small muted", style: { marginTop: 6 }, children: [Y.topPhrases.slice(0, 4).join("、"), Y.topEmojis.join(" "), Y.laughStyle && `笑法「${Y.laughStyle}」`, Y.burstAvg >= 1.8 && `習慣連發 ${Y.burstAvg} 則`].filter(Boolean).join("｜") || "—" })] }, Y.speaker);
-  }), o.jsxs("div", { className: "card", children: [o.jsxs("div", { className: "row", style: { marginBottom: 14 }, children: [o.jsxs("div", { className: "grow", children: ["TA 已經離開了", o.jsx("div", { className: "small muted", children: "會標示「AI 重現」" })] }), o.jsx(Ci, { on: I, onChange: C })] }), o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["TA 的年齡", o.jsx("em", { children: "選填" })] }), o.jsx("input", { className: "input", inputMode: "numeric", value: E, onChange: (Y) => d(Y.target.value), placeholder: "例如 28", maxLength: 3 }), o.jsx("div", { className: "small muted", style: { marginTop: 4 }, children: "沒填或未滿 18 歲時，TA 會走「情誼」路線（親情、友情），不會有戀愛劇情。之後可以在編輯頁改。" })] }), r.length > 1 && o.jsxs(o.Fragment, { children: [o.jsxs("div", { className: "row", style: { marginBottom: 12 }, children: [o.jsxs("div", { className: "grow", children: ["直接重建成群組", o.jsx("div", { className: "small muted", children: "延續原本的群聊，大家會像以前一樣互相接話" })] }), o.jsx(Ci, { on: p, onChange: y })] }), p && o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "群組名稱" }), o.jsx("input", { className: "input", value: S, onChange: (Y) => b(Y.target.value), placeholder: "原本的群名" })] })] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "你們的關係" }), o.jsx("input", { className: "input", value: B, onChange: (Y) => c(Y.target.value), placeholder: "例：高中最好的朋友" })] }), o.jsxs("label", { className: "field", style: { marginBottom: 0 }, children: [o.jsx("span", { children: "補充（選填）" }), o.jsx("textarea", { className: "textarea", value: f, onChange: (Y) => m(Y.target.value), placeholder: "記錄裡看不出來、但你知道的事：TA 的個性、你們的回憶…" })] })] }), o.jsx("button", { className: "btn primary block", style: { marginTop: 16 }, disabled: !r.length || L, onClick: R, children: L ? "正在還原說話方式…" : `還原 ${r.length} 位` }), o.jsx("button", { className: "btn ghost block", style: { marginTop: 6 }, onClick: () => n(null), children: "重新上傳" })] })] })] });
+  }), o.jsxs("div", { className: "card", children: [o.jsxs("div", { className: "row", style: { marginBottom: 14 }, children: [o.jsxs("div", { className: "grow", children: ["TA 已經離開了", o.jsx("div", { className: "small muted", children: "會標示「AI 重現」" })] }), o.jsx(Ci, { on: I, onChange: C })] }), o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["TA 的年齡", o.jsx("em", { children: "選填" })] }), o.jsx("input", { className: "input", inputMode: "numeric", value: E, onChange: (Y) => d(Y.target.value), placeholder: "例如 28", maxLength: 3 }), o.jsx("div", { className: "small muted", style: { marginTop: 4 }, children: "年齡只作為角色設定，不影響關係路線；之後可以在編輯頁改。" })] }), r.length > 1 && o.jsxs(o.Fragment, { children: [o.jsxs("div", { className: "row", style: { marginBottom: 12 }, children: [o.jsxs("div", { className: "grow", children: ["直接重建成群組", o.jsx("div", { className: "small muted", children: "延續原本的群聊，大家會像以前一樣互相接話" })] }), o.jsx(Ci, { on: p, onChange: y })] }), p && o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "群組名稱" }), o.jsx("input", { className: "input", value: S, onChange: (Y) => b(Y.target.value), placeholder: "原本的群名" })] })] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "你們的關係" }), o.jsx("input", { className: "input", value: B, onChange: (Y) => c(Y.target.value), placeholder: "例：高中最好的朋友" })] }), o.jsxs("label", { className: "field", style: { marginBottom: 0 }, children: [o.jsx("span", { children: "補充（選填）" }), o.jsx("textarea", { className: "textarea", value: f, onChange: (Y) => m(Y.target.value), placeholder: "記錄裡看不出來、但你知道的事：TA 的個性、你們的回憶…" })] })] }), o.jsx("button", { className: "btn primary block", style: { marginTop: 16 }, disabled: !r.length || L, onClick: R, children: L ? "正在還原說話方式…" : `還原 ${r.length} 位` }), o.jsx("button", { className: "btn ghost block", style: { marginTop: 6 }, onClick: () => n(null), children: "重新上傳" })] })] })] });
 }
 const gQ = { life: { color: "#7ee0c3", glyph: "生" }, work: { color: "#7aa6f0", glyph: "工" }, date: { color: "#ff7ab6", glyph: "約" }, fun: { color: "#ffc24a", glyph: "玩" }, hidden: { color: "#b18cff", glyph: "？" } }, oy = 1e3, ph = 1100;
 function E5A(e) {
