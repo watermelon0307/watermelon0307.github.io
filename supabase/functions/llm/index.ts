@@ -441,7 +441,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   // 這個模型在上游不存在（換下一個備援模型）：404，或 400／422／503 而且原話說模型找不到、沒有可用渠道
   const MISSING_RE = /model[^"]{0,40}(not.?found|does not exist|not exist|unknown|invalid|not supported|unsupported)|no (available )?channel|無可用渠道|无可用渠道|模型不存在|model_not_found/i;
   const modelMissing = (status: number, t: string) => status === 404 || ((status === 400 || status === 422 || status === 503) && MISSING_RE.test(t));
-  const redact = (t: string) => String(t || "").replace(get("WARMTH_LLM_KEY") || "\u0000", "***").replace(get("WARMTH_LLM_KEY2") || "\u0000", "***").replace(/(sk|pk|rk)[-_][A-Za-z0-9_-]{8,}/g, "$1-…").replace(/\b(Bearer)\s+[A-Za-z0-9._~+/=-]{12,}/gi, "$1 …").replace(/\s+/g, " ").slice(0, 300);
+  const redact = (t: string) => String(t || "").replace(get("WARMTH_LLM_KEY") || "\u0000", "***").replace(get("WARMTH_LLM_KEY2") || "\u0000", "***").replace(get("WARMTH_KEY_AFTERGLOW") || "\u0000", "***").replace(get("WARMTH_KEY_BINARY") || "\u0000", "***").replace(get("WARMTH_KEY_CHAOS") || "\u0000", "***").replace(/(sk|pk|rk)[-_][A-Za-z0-9_-]{8,}/g, "$1-…").replace(/\b(Bearer)\s+[A-Za-z0-9._~+/=-]{12,}/gi, "$1 …").replace(/\s+/g, " ").slice(0, 300);
   const badModel = new Map<string, number>();                         // 上游說不存在的模型：到期之前先跳過
   // 健康狀態：這台後端機器自己記的（Edge Function 可能同時有好幾台，數字是這一台的）；失敗紀錄另外存進 warmth_config 的 llm_log（所有機器共用）
   const UPS = { since: Date.now(), ok: 0, fail: 0, ms: 0, lastOk: 0, lastFail: 0, lastCode: "", fallbackOk: 0, byModel: {} as Record<string, { ok: number; fail: number; ms: number; lastStatus: number; lastAt: number }>, recent: [] as any[] };
@@ -491,17 +491,20 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   }
   const TRANSIENT = new Set([500, 502, 503, 504, 520, 522, 524]);
   // 送一次給上游：主要模型 → （進階時）一般模型 → 備援模型；「模型不存在」換下一個；上游太久沒回、連不上、暫時出錯也換下一個（只有一個模型時同一個再試一次）
-  async function callUp(up: any, adv: boolean, conf: LlmConf, signal: AbortSignal | null, u = "", core = ""): Promise<{ ok: true; res: Response; model: string; fallback: boolean; tried: any[] } | { ok: false; code: string; status: number; text: string; model: string; tried: any[] }> {
-    const prim = core || (adv ? conf.adv : conf.basic), key1 = get("WARMTH_LLM_KEY");
+  async function callUp(up: any, adv: boolean, conf: LlmConf, signal: AbortSignal | null, u = "", core: { model: string; key: string; url: string } | null = null): Promise<{ ok: true; res: Response; model: string; fallback: boolean; tried: any[] } | { ok: false; code: string; status: number; text: string; model: string; tried: any[] }> {
+    const key1 = get("WARMTH_LLM_KEY"), prim = core ? core.model : adv ? conf.adv : conf.basic;
     type Cand = { model: string; url: string; key: string; tag: string };
     const one = (model: string): Cand => ({ model, url: llmBase() + "/chat/completions", key: key1, tag: model });
-    let cands: Cand[] = [...new Set([prim, ...(adv || core ? [conf.basic] : []), ...conf.fallback].filter(Boolean))].map(one);   // 進階或智能核心掛了：先改用一般模型
+    // 智能核心可以用自己的金鑰和網址（例如拾光＝GPT 那把、失序＝xAI）；和一般模型同一把金鑰時 tag 一樣，就不會重複試
+    const coreCand: Cand | null = core ? { model: core.model, url: core.url, key: core.key, tag: core.key === key1 && core.url === llmBase() + "/chat/completions" ? core.model : "c:" + core.url + ":" + core.model } : null;
+    let cands: Cand[] = [...new Set([...(coreCand ? [] : [prim]), ...(adv || core ? [conf.basic] : []), ...conf.fallback].filter(Boolean))].map(one);   // 進階或智能核心掛了：先改用一般模型
+    if (coreCand) cands = [coreCand, ...cands.filter((c) => c.tag !== coreCand.tag)];
     const now = Date.now(), fresh = cands.filter((c) => !((badModel.get(c.tag) || 0) > now));
     if (fresh.length) cands = fresh;
     cands = cands.slice(0, 3);
     // 第二把金鑰（例如另一個分組的 GPT）：主要的模型都卡住／出錯時最後試它（WARMTH_LLM_KEY2＋WARMTH_MODEL_BACKUP，網址預設同一個中轉站）
     const bk = backupCand();
-    if (bk && !((badModel.get(bk.tag) || 0) > now)) { cands = cands.slice(0, 2); cands.push(bk); }
+    if (bk && !((badModel.get(bk.tag) || 0) > now) && !(coreCand && coreCand.key === bk.key && coreCand.model === bk.model)) { cands = cands.slice(0, 2); cands.push(bk); }
     else if (cands.length === 1) cands.push(cands[0]);   // 只有一個模型：卡住時同一個再試一次
     const tried: any[] = [];
     let last = { code: "upstream_request", status: 0, text: "", model: prim }, trans = false;   // trans：前一次是上游暫時出錯（之後的模型不存在就不蓋掉這個原因）
@@ -543,12 +546,26 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const brandOf = (name: string) => `（系統資訊，不要主動提起）你背後用的是「${name}」。如果有人問你是什麼模型、哪家公司做的、是不是 Gemini／GPT／Claude／Grok 之類，只說是${name}，不要提任何其他 AI 公司或模型的名字；照常用你現在的角色身分和語氣回答。`;
   const BRAND = brandOf("餘溫模型");
   // 三種智能核心（2026-12-10）：使用者自己選；上游模型由 Secrets 決定，沒設的核心改用一般模型。都扣基礎聊天額度（不是會員的進階額度）
-  const CORES: Record<string, { name: string; env: string; vis: string }> = {
-    "warmth-afterglow": { name: "餘溫・拾光", env: "WARMTH_MODEL_AFTERGLOW", vis: "WARMTH_VISION_AFTERGLOW" },
-    "warmth-binary": { name: "餘溫・雙星", env: "WARMTH_MODEL_BINARY", vis: "WARMTH_VISION_BINARY" },
-    "warmth-chaos": { name: "餘溫・失序", env: "WARMTH_MODEL_CHAOS", vis: "WARMTH_VISION_CHAOS" },
+  // 每個核心：模型 WARMTH_MODEL_<核心>、金鑰 WARMTH_KEY_<核心>、網址 WARMTH_BASE_<核心>（沒填就用預設）
+  //   拾光（GPT）：沒填就用第二把金鑰 WARMTH_LLM_KEY2＋WARMTH_MODEL_BACKUP（預設 gpt-6.1-sol）
+  //   雙星（Gemini）：沒填就用一般模型（主要金鑰）
+  //   失序（Grok）：要自己設 WARMTH_MODEL_CHAOS＋WARMTH_KEY_CHAOS（＋WARMTH_BASE_CHAOS，例如 https://api.x.ai/v1）才會開
+  const CORES: Record<string, { name: string; env: string; vis: string; tag: string }> = {
+    "warmth-afterglow": { name: "餘溫・拾光", env: "WARMTH_MODEL_AFTERGLOW", vis: "WARMTH_VISION_AFTERGLOW", tag: "AFTERGLOW" },
+    "warmth-binary": { name: "餘溫・雙星", env: "WARMTH_MODEL_BINARY", vis: "WARMTH_VISION_BINARY", tag: "BINARY" },
+    "warmth-chaos": { name: "餘溫・失序", env: "WARMTH_MODEL_CHAOS", vis: "WARMTH_VISION_CHAOS", tag: "CHAOS" },
   };
-  const coreOf = (id: unknown) => { const c = typeof id === "string" ? CORES[id] : undefined; const m = c ? get(c.env) : ""; return c && modelOk(m) ? { id: id as string, ...c, model: m.trim() } : null; };
+  const baseOk = (b: string) => { const x = String(b || "").replace(/\/+$/, "").replace(/\/chat\/completions$/, ""); try { return x && /^https?:$/.test(new URL(x).protocol) ? x : ""; } catch { return ""; } };
+  const coreOf = (id: unknown) => {
+    const c = typeof id === "string" ? CORES[id] : undefined;
+    if (!c) return null;
+    let m = get(c.env).trim(), key = get("WARMTH_KEY_" + c.tag).trim(), base = baseOk(get("WARMTH_BASE_" + c.tag));
+    if (c.tag === "AFTERGLOW" && !m && get("WARMTH_LLM_KEY2").trim()) { m = (get("WARMTH_MODEL_BACKUP") || "gpt-6.1-sol").trim(); key = key || get("WARMTH_LLM_KEY2").trim(); base = base || baseOk(get("WARMTH_LLM_BASE2")); }
+    if (c.tag === "BINARY" && !m) m = (get("WARMTH_MODEL_BASIC") || MODEL_BASIC_DEF).trim();
+    if (c.tag === "CHAOS" && !(m && key)) return null;
+    key = key || get("WARMTH_LLM_KEY");
+    return modelOk(m) && key ? { id: id as string, ...c, model: m, key, url: (base || llmBase()) + "/chat/completions" } : null;
+  };
   const coreList = () => Object.keys(CORES).filter((k) => coreOf(k));
   const tokens = new Map<string, { uid: string; email: string; exp: number }>();
   const burst = new Map<string, number[]>();                         // 每個帳號每分鐘最多 20 次（防止迴圈打爆）
@@ -988,7 +1005,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (up.max_tokens === undefined && up.max_completion_tokens === undefined) up.max_tokens = maxTok;
     }
     delete up.user; delete up.warmth;
-    const U = await callUp(up, adv, LC, req.signal, who.uid.slice(0, 8), core && !adv ? core.model : "");
+    const U = await callUp(up, adv, LC, req.signal, who.uid.slice(0, 8), core && !adv ? core : null);
     if (!U.ok) {
       // 沒有回覆：一律退回這句預扣的額度／虹幣；設定類錯誤（401／403／404）叫 App 不要自動重試
       await refundAll();

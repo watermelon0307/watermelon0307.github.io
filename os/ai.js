@@ -265,9 +265,9 @@
       h += sec('智能模型');
       h += '<div class="gc pick"><div class="pick-h"><span><b id="pick-t">選擇智能模型</b><small>選擇適合當前對話的思考方式</small></span><button type="button" class="pick-gear" data-act="studio" aria-label="模型調配台：運行模式、風格、動畫與音效"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div>' +
         '<div class="pick-list" role="radiogroup" aria-labelledby="pick-t">' + opts.map(function (o) {
-          var on = o.id === curM;
-          return '<button type="button" role="radio" aria-checked="' + on + '" class="pick-o' + (on ? ' on' : '') + '" data-act="core-pick" data-id="' + o.id + '" style="--c1:' + o.c1 + ';--c2:' + o.c2 + '"' + (od ? '' : ' disabled') + '>' +
-            '<span class="pick-ic" aria-hidden="true"><svg viewBox="0 0 32 32">' + YC.glyph(o.key) + '</svg></span><span class="pick-tx"><b>' + esc(o.key === 'auto' ? o.name : o.name) + '</b><em>' + esc(o.en) + '</em><small>' + esc(o.tags) + '</small></span><i class="pick-r" aria-hidden="true"></i></button>';
+          var on = o.id === curM, off = !!(YC.avail && !YC.avail(o.id));
+          return '<button type="button" role="radio" aria-checked="' + on + '" class="pick-o' + (on ? ' on' : '') + (off ? ' soon' : '') + '" data-act="core-pick" data-id="' + o.id + '" style="--c1:' + o.c1 + ';--c2:' + o.c2 + '"' + (od && !off ? '' : ' disabled') + (off ? ' title="尚未開放"' : '') + '>' +
+            '<span class="pick-ic" aria-hidden="true"><svg viewBox="0 0 32 32">' + YC.glyph(o.key) + '</svg></span><span class="pick-tx"><b>' + esc(o.key === 'auto' ? o.name : o.name) + '</b><em>' + esc(o.en) + '</em><small>' + esc(off ? '尚未開放' : o.tags) + '</small></span><i class="pick-r" aria-hidden="true"></i></button>';
         }).join('') + '</div>' +
         '<div class="pick-f"><span>目前選擇</span><b style="--c1:' + (curO ? curO.c1 : '#8FB8FF') + '">' + esc(curO ? curO.en : (od ? '其他模型' : '尚未加入餘溫官方')) + '</b></div>' +
         (od ? '' : '<p class="note">先在下面加入「餘溫官方」服務，就能在這裡選智能模型。</p>') +
@@ -804,5 +804,7 @@
   $('#sheet').addEventListener('click', function (e) { if (e.target === this) closeSheet(); });
 
   if (!W || !W.live) { renderMain(); return; }
+  // 後端開了哪些智能核心讀到之後重畫一次（還沒開的核心標「尚未開放」）
+  try { var YC0 = window.top.YWCores; if (YC0 && YC0.refreshReady) YC0.refreshReady().then(function () { if (data.list.length || data.defaultId) renderMain(); }); } catch (e) { /* 略過 */ }
   load().catch(function (er) { $('#main').innerHTML = '<p class="note" style="margin-top:110px;text-align:center">讀不到 AI 設定：' + esc(er && er.message || '') + '</p>'; });
 })();

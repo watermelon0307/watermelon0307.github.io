@@ -45,7 +45,17 @@
   var AUTO = { key: 'auto', id: 'warmth-auto', name: '自動選擇', short: '自動', en: 'WARMTH AUTO', tags: '根據對話需求智能分配模型', c1: '#C9D3E8', c2: '#8FA3C8' };
   // 自動選擇：有圖片或長篇資料 → 雙星；在玩梗、整活、開放劇情 → 失序；其他 → 拾光
   var CHAOS_RE = /腦洞|整活|惡搞|玩梗|吐槽|搞笑|亂來|發瘋|抽象|海龜湯|劇本殺|如果.{0,6}會怎樣|meta|分支|即興|沙盒/i;
-  function route(j) {
+  // 後端開了哪些核心（GET /llm 的 cores）：還沒讀到就當作都可以；失序要另外設 xAI 金鑰才會開
+  var READY = null;
+  function refreshReady() {
+    var O = window.YWOfficial;
+    if (!O || !O.status) return Promise.resolve(READY);
+    return O.status().then(function (st) { if (st && Array.isArray(st.cores)) { READY = st.cores.slice(); emit('yw-cores-change', null); } return READY; }, function () { return READY; });
+  }
+  function avail(id) { return id === AUTO.id || !READY || READY.indexOf(id) >= 0; }
+  function pickOk(id) { return avail(id) ? id : avail('warmth-afterglow') ? 'warmth-afterglow' : 'warmth-binary'; }
+  function route(j) { return pickOk(route0(j)); }
+  function route0(j) {
     var msgs = Array.isArray(j.messages) ? j.messages : [], last = '';
     for (var i = msgs.length - 1; i >= 0; i--) if (msgs[i] && msgs[i].role === 'user') { last = msgs[i].content; break; }
     var txt = typeof last === 'string' ? last : Array.isArray(last) ? last.map(function (x) { return x && x.text || ''; }).join(' ') : '';
@@ -294,6 +304,7 @@
     if (!isOfficialChat(url, init)) return inner.apply(this, arguments);
     var j; try { j = JSON.parse(init.body); } catch (e) { return inner.apply(this, arguments); }
     if (j && j.model === AUTO.id) { j.model = route(j); init = Object.assign({}, init, { body: JSON.stringify(j) }); }
+    else if (j && core(j.model) && !avail(j.model)) { j.model = pickOk(j.model); init = Object.assign({}, init, { body: JSON.stringify(j) }); }   // 選的核心還沒開：改用開了的
     var c = j && core(j.model), w = (j && j.warmth) || {};
     if (!(String(w.p || '') === 'chat' || TALK_K.test(String(w.k || '')))) return inner.call(this, input, init);   // 記憶整理這類背景請求：不加風格、不顯示動畫
     if (!c) return inner.call(this, input, init);
@@ -334,11 +345,12 @@
 
   window.YWCores = {
     list: function () { return CORES.slice(); },
-    AUTO: AUTO, glyph: function (k) { return GLYPH[k] || ''; }, route: route,
+    AUTO: AUTO, glyph: function (k) { return GLYPH[k] || ''; }, route: route, avail: avail, refreshReady: refreshReady,
     byId: function (id) { return core(id); },
     get: get, set: set, reset: reset, prefs: prefs, setPrefs: setPrefs,
     promptFor: promptFor, exportConfig: exportConfig, importConfig: importConfig,
     preview: preview, play: function (k) { play(k, true); },
     SLIDERS: SLIDERS, MODES: MODES
   };
+  setTimeout(refreshReady, 1500);
 })();
