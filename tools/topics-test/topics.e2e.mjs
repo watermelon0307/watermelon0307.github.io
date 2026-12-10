@@ -229,12 +229,14 @@ async function run() {
     await search(mf, '');
   }
   // 門檻通過時才出現（直接設定這個角色的門檻結果）
+  await sleep(1500);   // 等第一次打開面板時問的門檻回來，才不會蓋掉下面設定的結果
   await mf.evaluate(() => { const I = WOS.instance(), L = I.__live, ch = L.charOf[I.state.who]; I.__topics.gate[ch.id] = { ok: true, at: Date.now() }; I.__topics.close(); });
   await sleep(500); await openPanel(mf);
   await mf.click('.tp-tabs [data-v="meme"]'); await sleep(300);
-  await mf.click('.tp-chips [data-v="abs"]'); await sleep(300);
+  await search(mf, '寶寶');
   const ids2 = (await cards(mf)).map((c) => c.id), rf3 = await idsAreRomance(mf, ids2);
   ok(rf3.some((x) => x), '門檻通過（成年＋角色允許）時，戀愛向的話題才出現', rf3.filter(Boolean).length);
+  await search(mf, '');
   await mf.evaluate(() => { const I = WOS.instance(), L = I.__live, ch = L.charOf[I.state.who]; I.__topics.gate[ch.id] = { ok: false, at: Date.now() }; I.__topics.close(); });
   await sleep(500);
 
@@ -332,7 +334,8 @@ async function run() {
   await mf.press('#draft', 'Enter');
   const fu = await waitFor(async () => mf.evaluate(() => { const b = document.querySelector('.tp-bar .tp-fu'); return b && b.offsetParent ? [...b.querySelectorAll('.q')].map((x) => x.textContent) : null; }), 'TA 回答後出現追問', 120);
   ok(fu && fu.length >= 2, 'TA 回答後出現 2～3 個追問，由你決定要不要問', fu);
-  ok(fu && fu.some((q) => /被記得|好好記住|白來一趟|最重要的是/.test(q)), '追問裡引用了 TA 剛剛說的話', fu);
+  const lastNpc = (await thread(mf)).filter((m) => m.from === 'npc').slice(-3).map((m) => m.text);
+  ok(fu && fu.some((q) => /被記得|好好記住|白來一趟|最重要的是/.test(q)), '追問裡引用了 TA 剛剛說的話', { fu, lastNpc, calls: LLM.calls.slice(-2).map((c) => c.sys.slice(0, 60)) });
   await shot(p, 'followup');
   if (fu) {
     await mf.click('.tp-bar .tp-fu .q'); await sleep(500);
