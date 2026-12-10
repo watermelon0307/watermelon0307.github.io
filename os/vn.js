@@ -183,6 +183,28 @@
     }).then(function (k) { SK = k || null; return SK; }).catch(function () { SK = null; return null; });
   }
   function ebox() { return !!(SK && SK.style === 'ebox'); }
+  // 名牌顏色：空盒子裡每個人的名字顏色都不一樣（林創藍、左見紅、Load 紫）。
+  // 介面包 manifest 的 names 優先；再來是空盒子這三位；其他角色照編號固定分一個顏色
+  var NAME_C = [[/林[創创]/, '#3F64A6'], [/左[見见]/, '#E2342D'], [/(^|[^a-z])load([^a-z]|$)/i, '#7B4FE0']];
+  var NAME_PAL = ['#7B4FE0', '#3F64A6', '#E2342D', '#2F9673', '#D27A22', '#C23F86', '#2F86A8', '#8C6B2C'];
+  function nameColor(id, name) {
+    name = String(name || '');
+    var own = SK && SK.names, hit = '';
+    if (own) Object.keys(own).some(function (k) { if (name === k || name.toLowerCase().indexOf(k.toLowerCase()) >= 0) { hit = own[k]; return true; } return false; });
+    if (hit) return hit;
+    for (var i = 0; i < NAME_C.length; i++) if (NAME_C[i][0].test(name)) return NAME_C[i][1];
+    var key = String(id || name), h = 0;
+    for (var j = 0; j < key.length; j++) h = (h * 31 + key.charCodeAt(j)) >>> 0;
+    return NAME_PAL[h % NAME_PAL.length];
+  }
+  // 把名牌（或 <b> 名字）塗成這個人的顏色；自己說話、沒有人時清掉
+  function paintName(el, id) {
+    if (!el) return el;
+    if (id == null || !V) { el.style.removeProperty('--vn-nc'); return el; }
+    el.style.setProperty('--vn-nc', nameColor(id, V.src.nameOf(id)));
+    return el;
+  }
+  function ncStyle(id) { return V ? ' style="--vn-nc:' + nameColor(id, V.src.nameOf(id)) + '"' : ''; }
   function skinScene(v) {
     if (!SK || !SK.scenes.length || !window.YWVNSkin) return null;
     var fixed = prefs().bg[v.conv], hit = fixed && SK.scenes.filter(function (x) { return x.id === fixed; })[0];
@@ -983,6 +1005,7 @@
     nm.classList.toggle('off', !plate);
     nm.classList.toggle('me', me);
     nm.querySelector('.nm').textContent = plate ? (me ? src.meName() : src.nameOf(line.speaker)) : '';
+    paintName(nm, plate && !me ? line.speaker : null);
     v.q('.vn-rc').hidden = true;
     v.sayEl.className = 'vn-say' + (sayClass(line) ? ' ' + sayClass(line) : '') + (me && plate ? ' me' : '');
     // 立繪：說話的人亮起來，其他人暗一點；自己說話時 TA 安靜地聽
@@ -1119,6 +1142,7 @@
     v.waitId = id || '';
     nm.classList.remove('off', 'me');
     nm.querySelector('.nm').textContent = id ? v.src.nameOf(id) : v.src.title();
+    paintName(nm, id || (v.src.group ? null : ''));
     v.q('.vn-rc').hidden = true;
     v.sayEl.className = 'vn-say';
     v.sayEl.style.setProperty('--vn-rows', 3);
@@ -1155,12 +1179,13 @@
     var v = V, nm = v.nameEl;
     nm.classList.remove('off'); nm.classList.add('me');
     nm.querySelector('.nm').textContent = v.src.meName();
+    paintName(nm, null);
     v.q('.vn-nmx').innerHTML = '';
     v.q('.vn-cg').classList.remove('on'); v.cgFor = null;
     var st = v.el.querySelector('.vn-stk'); if (st) st.remove();
     Object.keys(v.sprites).forEach(function (k) { var s = v.sprites[k]; s.el.classList.remove('talk'); var em = s.el.querySelector('.vn-emote'); if (em) em.classList.remove('on'); });
     var l = lastNpc(), rc = v.q('.vn-rc');
-    if (l) { rc.hidden = false; rc.innerHTML = (l.kind === 'act' ? '' : '<b>' + esc(v.src.nameOf(l.speaker)) + '</b>') + '<span>' + esc(plain(l.text)) + '</span>'; rc.setAttribute('aria-label', '剛剛' + v.src.nameOf(l.speaker) + '說：' + plain(l.text) + '（點一下看整句）'); }
+    if (l) { rc.hidden = false; rc.innerHTML = (l.kind === 'act' ? '' : '<b' + ncStyle(l.speaker) + '>' + esc(v.src.nameOf(l.speaker)) + '</b>') + '<span>' + esc(plain(l.text)) + '</span>'; rc.setAttribute('aria-label', '剛剛' + v.src.nameOf(l.speaker) + '說：' + plain(l.text) + '（點一下看整句）'); }
     else rc.hidden = true;
     v.typingAt = 0;
     autosize(); updateSend();
@@ -1170,7 +1195,7 @@
   function showRecap() {
     var v = V, l = lastNpc(); if (!v || !l) return;
     var ctx = v.q('.vn-ctx');
-    ctx.innerHTML = (l.kind === 'act' ? '' : '<b>' + esc(v.src.nameOf(l.speaker)) + '</b>') + '<p class="' + (l.kind === 'act' ? 'act' : '') + '">' + esc(plain(l.text)) + '</p>';
+    ctx.innerHTML = (l.kind === 'act' ? '' : '<b' + ncStyle(l.speaker) + '>' + esc(v.src.nameOf(l.speaker)) + '</b>') + '<p class="' + (l.kind === 'act' ? 'act' : '') + '">' + esc(plain(l.text)) + '</p>';
     v.el.classList.toggle('recap', !v.el.classList.contains('recap'));
   }
 
@@ -2015,7 +2040,7 @@
     // 選項出現時，框裡改回 TA 剛說的那一句（名牌也換回 TA）
     if (l) {
       ctx.innerHTML = '<p class="' + (l.kind === 'act' ? 'act' : '') + '">' + esc(plain(l.text)) + '</p>'; v.el.classList.add('choosing'); v.el.classList.remove('recap');
-      var nm = v.nameEl; nm.classList.remove('me'); nm.classList.toggle('off', l.kind === 'act'); nm.querySelector('.nm').textContent = v.src.nameOf(l.speaker); v.q('.vn-rc').hidden = true;
+      var nm = v.nameEl; nm.classList.remove('me'); nm.classList.toggle('off', l.kind === 'act'); nm.querySelector('.nm').textContent = v.src.nameOf(l.speaker); paintName(nm, l.kind === 'act' ? null : l.speaker); v.q('.vn-rc').hidden = true;
     }
     box.innerHTML = '<button type="button" class="vn-ch wait" aria-busy="true" disabled>想幾個說法……</button><button type="button" class="vn-ch ghost" data-a="optx">不用了，我自己說</button>';
     W.api('/api/providers').then(function (r) {
@@ -2150,7 +2175,7 @@
     var who = plate ? (me ? v.src.meName() : v.src.nameOf(l.speaker)) : '';
     var cls = sys || l.kind === 'narr' || l.kind === 'pic' || l.kind === 'stk' || l.kind === 'money' ? 'sys' : l.kind === 'act' ? 'act' : me ? 'me' : 'npc';
     return (l.tc ? '<li class="tc"><span>' + esc(l.tc) + '</span></li>' : '') + '<li class="' + cls + (cur ? ' cur' : '') + '" data-i="' + i + '">' +
-      (who ? '<span class="who">' + esc(who) + '<time>' + hm(l.ts) + '</time></span>' : '') +
+      (who ? '<span class="who"' + (me ? '' : ncStyle(l.speaker)) + '>' + esc(who) + '<time>' + hm(l.ts) + '</time></span>' : '') +
       '<p>' + fmt(l.text, false) + '</p>' +
       (i >= 0 && cls !== 'sys' ? '<span class="acts"><button type="button" class="vn-ib" data-p="li" data-i="' + i + '" aria-label="這一句的動作：重看、朗讀、回檔">' + icon(IC.dots) + '</button></span>' : '') + '</li>';
   }

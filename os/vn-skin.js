@@ -6,7 +6,8 @@
          "ui": { "textbox": "ui/textbox.webp", …, "menu": { "history": { "idle": "ui/…", "hover": "ui/…", "ar": 3.1 }, … } },
          "groups": [{ "id": "school", "name": "學校" }],
          "auto": { "dawn": "<場景 id>", "day": "…", "dusk": "…", "night": "…" },
-         "scenes": [{ "id": "school/oldclass", "name": "階梯教室", "group": "school", "time": "day", "file": "bg/school/oldclass.webp" }] }
+         "scenes": [{ "id": "school/oldclass", "name": "階梯教室", "group": "school", "time": "day", "file": "bg/school/oldclass.webp" }],
+         "names": { "林創": "#3F64A6", "左見": "#E2342D", "Load": "#7B4FE0" } }   ← 名牌顏色，可不寫
    ・只拿圖片和 manifest，其他檔案一律略過（不執行、不解析）
    style 決定舞台換哪一套版面（vn.css 的 [data-skin="…"]）；認不得的 style 就只換背景。 */
 (function (root) {
@@ -58,7 +59,10 @@
       return { id: x.id, name: str(x.name, 24), group: /^[\w-]{1,30}$/.test(x.group) ? x.group : '', time: TIMES[x.time] ? x.time : 'day', file: x.file };
     });
     var auto = {}; Object.keys(TIMES).forEach(function (t) { if (m.auto && typeof m.auto[t] === 'string' && ID_RE.test(m.auto[t])) auto[t] = m.auto[t]; });
-    return { name: str(m.name, 24) || '我的介面', style: STYLES[m.style] ? m.style : '', ui: ui, menu: menu, groups: groups, scenes: scenes, auto: auto };
+    // 名牌顏色：{ "林創": "#3F64A6", "左見": "#E2342D", "Load": "#7B4FE0" }（名字可部分包含；只收 #RRGGBB）
+    var names = {}, nm = m.names && typeof m.names === 'object' ? m.names : {};
+    Object.keys(nm).slice(0, 60).forEach(function (k) { var c = nm[k]; if (k.trim() && k.length <= 20 && typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) names[k.trim()] = c; });
+    return { name: str(m.name, 24) || '我的介面', style: STYLES[m.style] ? m.style : '', ui: ui, menu: menu, groups: groups, scenes: scenes, auto: auto, names: names };
   }
 
   // ---------- 匯入 ----------
@@ -114,7 +118,7 @@
       // 背景圖用到才做網址（上百張，一次全做沒必要）
       var gn = {}, cnt = {}; (m.groups || []).forEach(function (g) { gn[g.id] = g.name; });
       var scenes = m.scenes.map(function (x) { var k = x.group || '', no = cnt[k] = (cnt[k] || 0) + 1; var o = { id: x.id, name: x.name || (gn[k] ? gn[k] + ' ' + no : x.id.split('/').pop()), group: x.group, time: x.time }; Object.defineProperty(o, 'url', { get: function () { return url(x.file); }, enumerable: true }); return o; });
-      return { id: sid, name: rec.name, style: m.style, ui: ui, menu: menu, groups: m.groups, scenes: scenes, auto: m.auto, made: made };
+      return { id: sid, name: rec.name, style: m.style, ui: ui, menu: menu, groups: m.groups, scenes: scenes, auto: m.auto, names: m.names || {}, made: made };
     });
     cache[sid] = p = p.catch(function () { delete cache[sid]; return null; });
     return p;
