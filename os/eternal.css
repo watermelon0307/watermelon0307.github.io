@@ -699,6 +699,12 @@
 .en-ahint small { display: block; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 11.5px; line-height: 1.5; color: var(--en-mute); }
 .en-abar.wait .en-ahint b { color: var(--en-mute); font-weight: 600; font-family: var(--sans); font-size: 13px; }
 .en-abar .en-btn { flex: none; }
+/* 觀戰列：放不下時速度鈕換到第二行（不要把「全 AI 觀戰」擠成一字一行） */
+.en-abar.spec { flex-wrap: wrap; row-gap: 6px; }
+.en-abar.spec .en-ahint { flex: 1 1 150px; }
+.en-abar.spec .en-ahint b { white-space: nowrap; }
+.en-abar.spec .en-chips { flex: none; gap: 6px; }
+.en-abar.spec .en-chip { min-height: 34px; padding: 0 12px; }
 .en-sayw { display: grid; gap: 6px; }
 .en-sayw .en-abar { min-height: 0; }
 .en-quick { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin: 0 -12px; padding: 0 12px 2px; }

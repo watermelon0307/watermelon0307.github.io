@@ -1291,23 +1291,30 @@
     return '';
   }
   function waitText(v) {
-    var r = S.run, a = v.actor;
+    var r = S.run, a = v.actor, me = r.human >= 0 && !r.spectate;
     if (r.cardOpen) return '先看看你的身份牌';
-    if (r.playing) return '…';
     if ((v.phase === 'pick' || v.phase === 'pick2') && v.pick) return '等待 ' + who(v.pick.by) + ' 挑選 ' + v.pick.count + ' 位隊員';
     if (v.phase === 'speak' && v.pass) return who(v.pass.actor) + ' 正在發言';
-    if (v.phase === 'free') return r.freeSkip ? '等其他人補充發言' : '補充發言中';
-    if (v.phase === 'vote') return '你已投出契約牌，等其他人（' + (v.vote ? v.vote.done.length : 0) + '/' + v.n + '）';
-    if (v.phase === 'quest') return v.play && v.play.team.indexOf(r.human) >= 0 ? '任務牌已交出，等其他隊員' : '遠征隊正在執行秘密任務';
-    if (v.phase === 'mark' || v.phase === 'note') return '等其他人完成';
-    if (v.phase === 'judge') return r.hinted ? '已把建議交給裁決者，等待宣判' : who(v.judge) + ' 正在做最後裁決';
+    if (v.phase === 'free') return me && r.freeSkip ? '等其他人補充發言' : '補充發言中';
+    if (v.phase === 'vote') {
+      var vd = v.vote ? v.vote.done : [];
+      if (vd.length >= v.n) return '開票中';
+      return (me && vd.indexOf(r.human) >= 0 ? '你已投出契約牌，等其他人（' : '全員投票中（') + vd.length + '/' + v.n + '）';
+    }
+    if (v.phase === 'quest') {
+      if (v.play && v.play.done.length >= v.play.team.length) return '翻開任務牌';
+      return me && v.play && v.play.team.indexOf(r.human) >= 0 && v.play.done.indexOf(r.human) >= 0 ? '任務牌已交出，等其他隊員' : '遠征隊正在執行秘密任務';
+    }
+    if (v.phase === 'mark') return me ? '等其他人完成' : '大家正在標記信任與懷疑';
+    if (v.phase === 'note') return me ? '等其他人完成' : '月下獨白';
+    if (v.phase === 'judge') return me && r.hinted ? '已把建議交給裁決者，等待宣判' : who(v.judge) + ' 正在做最後裁決';
     return a >= 0 ? '等待 ' + who(a) : '圓桌進行中';
   }
   function actHtml(mode, v) {
     var r = S.run, A = ART(), h = '';
     var heraldBtn = v.me && v.me.legal.indexOf('check') >= 0 && mode !== 'check' ? '<button type="button" class="en-btn sm" data-a="check">' + ic('eye') + '查驗陣營</button>' : '';
     if (mode === 'spec') {
-      return '<div class="en-abar"><span class="en-ahint"><b>' + ic('eye') + '全 AI 觀戰</b><small>' + esc(waitText(v)) + '</small></span><div class="en-chips nowrap">' +
+      return '<div class="en-abar spec"><span class="en-ahint"><b>' + ic('eye') + '全 AI 觀戰</b><small>' + esc(waitText(v)) + '</small></span><div class="en-chips nowrap">' +
         [1, 2, 4].map(function (x) { return '<button type="button" class="en-chip" data-a="speed" data-v="' + x + '" aria-pressed="' + (r.speed === x) + '">' + x + '×</button>'; }).join('') +
         '<button type="button" class="en-chip" data-a="godv" aria-pressed="' + (!!SET.god) + '">' + ic('eye') + '上帝視角</button></div></div>';
     }
