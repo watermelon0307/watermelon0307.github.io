@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>卡牌俱樂部・失控貓咪</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="CatPanic" data-fit="flex"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 圓體（卡面、按鈕、標題）；沒有網路時退回系統字體 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="panic-cards.css">
+<link rel="stylesheet" href="catpanic.css">
+</head>
+<body>
+<div id="cp" data-wos-root data-screen="lobby">
+  <div class="cp-bg" aria-hidden="true"></div>
+  <main id="cpview" class="cp-view"></main>
+  <div id="cpsheet" class="cp-sheetwrap" hidden></div>
+  <div id="cptoast" class="cp-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="panic-engine.js"></script>
+<script src="panic-ai.js"></script>
+<script src="panic-cards.js"></script>
+<script src="panic-lines.js"></script>
+<script src="panic-sfx.js"></script>
+<script src="panic-fx.js"></script>
+<script src="catpanic.js"></script>
+</body>
+</html>
