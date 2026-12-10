@@ -17,9 +17,9 @@
   // seats／minutes 只有「已經有東西」的條目才寫（沒有引擎的不編人數與時長）
   var LIST = [
     // ── 卡牌 ──
-    { id: 'card-shedding', category: 'card', name: 'UNO 類玩法', en: 'Shedding', status: 'research',
-      blurb: '顏色或數字對得上就出牌，功能牌改變出牌方向與順序，先出完手牌的人贏。',
-      hint: '第一款用規則節點做的卡牌模板（手牌競技），排在第二階段。' },
+    { id: 'card-shedding', category: 'card', name: 'UNO 類玩法', en: 'Shedding', status: 'external', href: 'CardClub.html',
+      blurb: '虹色失序：顏色或數字對得上就出牌，功能牌改變方向與順序，剩一張要宣言，先出完的人贏。自訂房規、宣言動畫，和你的 AI 角色一起玩。',
+      hint: '在虹色失序自己的頁面裡玩（原本的卡牌俱樂部，已搬進桌遊俱樂部）。' },
     { id: 'card-hanafuda', category: 'card', name: '花札', en: 'Hanafuda', status: 'planned',
       blurb: '十二個月份的花牌，配對收牌、湊成役。',
       hint: '需要專門的「役」計分器，還沒開始做。' },
@@ -29,9 +29,9 @@
     { id: 'card-letter', category: 'card', name: '情書類推理', en: 'One-card deduction', status: 'research',
       blurb: '手上只有一張牌，用每張牌的能力推理別人手上是什麼。',
       hint: '要用到隱藏手牌與回應時機，排在第二階段。' },
-    { id: 'card-kitten', category: 'card', name: '爆炸貓類派對', en: 'Bomb-deck party', status: 'planned',
-      blurb: '一直抽牌直到有人抽到炸彈；拆除、跳過、偷看都是保命手段。',
-      hint: '需要「回應視窗」（別人可以在你出牌後插手），還沒開始做。' },
+    { id: 'card-kitten', category: 'card', name: '爆炸貓類派對', en: 'Bomb-deck party', status: 'external', href: 'CatPanic.html',
+      blurb: '失控貓咪：一直抽牌直到有人抽到失控貓咪；拆除、跳過、偷看、插手都是保命手段。和你的 AI 角色一起玩。',
+      hint: '在失控貓咪自己的頁面裡玩（原本在卡牌俱樂部，已搬進桌遊俱樂部）。' },
     // ── 身份推理 ──
     { id: 'werewolf', category: 'deduction', name: '狼人殺', en: 'Werewolf', status: 'external', href: 'Werewolf.html#lobby',
       seats: [6, 12], minutes: [15, 40],
