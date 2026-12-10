@@ -53,7 +53,7 @@
       box: ['light', 'mid', 'dense'].indexOf(o.box) >= 0 ? o.box : 'mid',
       scene: ['auto', 'night', 'dusk', 'day', 'dawn'].indexOf(o.scene) >= 0 ? o.scene : 'auto',
       amb: ['off', 'low', 'mid'].indexOf(o.amb) >= 0 ? o.amb : 'off',
-      voice: o.voice !== false, l2d: o.l2d !== false, wide: o.wide !== false, hint: o.hint === true, split: o.split !== false, raw: o.raw === true,
+      voice: o.voice !== false, lips: o.lips !== false, l2d: o.l2d !== false, wide: o.wide !== false, hint: o.hint === true, split: o.split !== false, raw: o.raw === true,
       // 介面與背景包（vn-skin.js，只存在這台裝置）：skin＝用哪一包；bg[聊天室]＝這段聊天固定用哪張背景（沒有＝依時段）
       // skin：''＝還沒選過（用內建的空盒子）、'none'＝餘溫原本的樣子、'b:…' 內建、'u:…' 這台裝置匯入的
       skin: typeof o.skin === 'string' && /^(u:\w+|b:[\w-]+|none)$/.test(o.skin) ? o.skin : '', bg: obj(o.bg)
@@ -150,7 +150,7 @@
   function artOf(id) { var a = ART[id]; return a && typeof a === 'object' ? a : {}; }
   function hasArt(id) { var a = artOf(id); return !!packOf(id) || EMO_ZH.some(function (e) { return !!a[e[0]]; }); }
 
-  // ---------- 劇情立繪包（os/vn-pack.js）：綁在 vnArt.pack；會依情緒換表情、說話時換張嘴版 ----------
+  // ---------- 劇情立繪包（os/vn-pack.js）：綁在 vnArt.pack；每一句依情緒換表情，有語音時嘴跟著聲音開合 ----------
   var PK = {}, pkP = null, PK_LOCAL = [];
   function loadPackJs() {
     if (window.YWVNPack) return Promise.resolve(window.YWVNPack);
@@ -686,7 +686,7 @@
     opts = opts || {};
     var v = V; if (!v) return;
     V = null;
-    clearTimeout(v.tw.t); clearTimeout(v.waitT); clearTimeout(v.autoT); clearTimeout(v.toastT); clearTimeout(v.idleT); clearTimeout(v.holdT); clearTimeout(v.chapT); clearInterval(v.pkT); v.pkT = null;
+    clearTimeout(v.tw.t); clearTimeout(v.waitT); clearTimeout(v.autoT); clearTimeout(v.toastT); clearTimeout(v.idleT); clearTimeout(v.holdT); clearTimeout(v.chapT);
     v.timers.forEach(clearTimeout);
     v.offs.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } });
     stopVoice(v); stopMic(v);
@@ -1644,11 +1644,12 @@
     var main = pick.idle[0] || '', nm0 = main.split('/').pop(), pair = pick.say.filter(function (k) { return k.split('/').pop().replace(/_say_*$/, '') === nm0; });
     pick = { idle: pick.idle, say: pair.length ? pair.slice(0, 1) : pick.say.slice(0, 1) };
     s.pkLine = lk; s.pkPick = pick;
-    s.pk = { idle: pick.idle, say: pick.say, fine: fine, t0: Date.now(), alt: 0, altAt: Date.now() + 6000 + Math.random() * 6000 };
-    var urls = pick.idle.concat(pick.say).slice(0, 6).map(function (k) { return pk.urls[k]; }).filter(Boolean);
+    lipOff(s);   // 換臉：上一張臉的嘴先收掉（新的一句有語音時再照新的臉張嘴）
+    s.pk = { idle: pick.idle, say: pick.say, fine: fine, t0: Date.now() };
+    // 只先載這一句用得到的兩張（主圖＋張嘴版）；同一組的變體不再拿來當待機小動作
+    var urls = pick.idle.slice(0, 1).concat(pick.say.slice(0, 1)).map(function (k) { return pk.urls[k]; }).filter(Boolean);
     urls.forEach(function (u) { artImg(s, null, u); });
     pkShow(s, pick.idle[0], false);
-    if (!v.pkT) v.pkT = setInterval(function () { if (V === v) pkTick(v); }, 120);
     fitChoices();   // 換了服裝（側身的臉比較低）：選項跟著下巴重排
   }
   function pkShow(s, key, snap) {
@@ -1658,35 +1659,191 @@
     s.el.classList.toggle('snap', !!snap);
     if (im.dataset.ready) showArt(s, im);
   }
-  // 說話（打字機在跑或語音在播）：張嘴的幾張和閉嘴輪流；不說話：主圖，偶爾換成變體一下（眨眼、小動作）
-  function pkTick(v) {
-    Object.keys(v.sprites).forEach(function (id) {
-      var s = v.sprites[id], k = s.pk; if (!k || s.kind !== 'art') return;
-      var talking = s.el.classList.contains('talk') || !!(v.voice && v.voice.playing && v.voice.line && v.voice.line.speaker === id);
-      var now = Date.now(), want = k.idle[0];
-      // 保險：單則最長 15 秒，超過就當說完了
-      if (talking) { if (!k.talkAt) k.talkAt = now; if (now - k.talkAt > 15000) talking = false; } else k.talkAt = 0;
-      if (talking && k.say.length) {
-        k.ph = (k.ph || 0) + 1;
-        var open = k.ph % 3 !== 0;   // 張、張、閉
-        want = open ? k.say[Math.floor(k.ph / 3) % k.say.length] : k.idle[0];
-      } else if (k.idle.length > 1) {
-        // 待機小變化（眨眼、同表情的 _ 變體）：6～12 秒一次，只在這組表情自己的幾張裡換
-        if (!k.altAt) k.altAt = now + 6000 + Math.random() * 6000;
-        if (now >= k.altAt) { k.alt = 1 + Math.floor(Math.random() * (k.idle.length - 1)); k.altEnd = now + 500 + Math.random() * 500; k.altAt = now + 6000 + Math.random() * 6000; }
-        if (k.alt && now < k.altEnd) want = k.idle[k.alt];
+  // ---------- 嘴型：照乙女遊戲的做法 ----------
+  // 沒有語音＝嘴不動，只照每一句的表情換圖；不會打一個字就換一次嘴型。
+  // 有語音（角色自己的雲端聲音或系統朗讀）＝張嘴版那張疊在主圖上，透明度跟著聲音大小：快開慢合，
+  // 一句話中間在微張和全開之間起伏，停頓超過 0.14 秒才閉上，換的時候是淡入淡出，不是一格一格切。
+  // 只疊嘴那一小塊（邊緣淡出）：整張疊上去的話，頭髮、輪廓這些半透明的邊會疊成兩層變深，臉上看起來像有一塊方框在閃。
+  function lipFor(id) { var v = V, s = v && v.sprites[id]; return !!(s && s.kind === 'art' && s.pk && s.pk.say.length && !REDUCE && prefs().lips && lipGeo(s) !== null); }
+  function lipImg(s) { var pk = packOf(s.id), k = s.pk, u = pk && k && k.say.length ? pk.urls[k.say[0]] : ''; return u ? artImg(s, null, u) : null; }
+  // 嘴在哪：先看 manifest 的 outfits[].mouth，沒寫就比對主圖和張嘴版自己找。嘴附近一圈兩張要一模一樣才動嘴
+  // （借別套衣服、別的表情的張嘴版時，臉對不上就不動）。結果記在 LIPG：一個位置、null＝這一對不動嘴
+  var LIPG = {}, lipCv = null, LIP_D = 28;
+  function lipBoxOk(b) { return Array.isArray(b) && b.length === 4 && b.every(function (x) { return x >= 0 && x <= 1; }) && b[2] > b[0] && b[3] > b[1] && b[2] - b[0] <= 0.4 && b[3] - b[1] <= 0.2; }
+  function lipOutfit(pk, key) { var id = String(key || '').split('/')[0]; return pk.outfits.filter(function (o) { return o.id === id; })[0] || null; }
+  // 原尺寸的一小塊像素（RGBA）
+  function lipPx(im, x, y, w, h) {
+    var c = lipCv || (lipCv = document.createElement('canvas'));
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    var g = c.getContext('2d', { willReadFrequently: true });
+    g.clearRect(0, 0, w, h); g.drawImage(im, x, y, w, h, 0, 0, w, h);
+    return g.getImageData(0, 0, w, h).data;
+  }
+  function lipDiff(A, B, p) { return Math.max(Math.abs(A[p] - B[p]), Math.abs(A[p + 1] - B[p + 1]), Math.abs(A[p + 2] - B[p + 2]), Math.abs(A[p + 3] - B[p + 3])); }
+  // 嘴框 → 遮罩橢圓（0～1）：框的四個角落在不透明的內圈（60%）裡，外圈慢慢淡掉
+  function lipShape(b) { return { cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2, ax: (b[2] - b[0]) * 1.1786 + 0.01, by: (b[3] - b[1]) * 1.1786 + 0.006, box: b }; }
+  // 沒寫嘴框：在下巴上面那一段比對兩張，不一樣的最大一塊就是嘴（上下唇分開時，旁邊 20px 內的小塊併進來）
+  function lipFind(a, b, W, H, chin) {
+    var y0 = Math.max(0, Math.round((chin - 0.095) * H)), y1 = Math.min(H, Math.round((chin - 0.01) * H)), h = y1 - y0, N = W * h;
+    if (h < 4) return null;
+    var A = lipPx(a, 0, y0, W, h), B = lipPx(b, 0, y0, W, h), mk = new Uint8Array(N), lab = new Int32Array(N), cs = [], q = [], i;
+    for (i = 0; i < N; i++) if (A[i * 4 + 3] > 200 && B[i * 4 + 3] > 200 && lipDiff(A, B, i * 4) > LIP_D) mk[i] = 1;
+    for (i = 0; i < N; i++) {
+      if (!mk[i] || lab[i]) continue;
+      var c = { n: 0, x0: W, y0: h, x1: 0, y1: 0 }; lab[i] = cs.length + 1; q.length = 0; q.push(i);
+      while (q.length) {
+        var cur = q.pop(), cx = cur % W, cy = (cur - cx) / W; c.n++;
+        c.x0 = Math.min(c.x0, cx); c.x1 = Math.max(c.x1, cx + 1); c.y0 = Math.min(c.y0, cy); c.y1 = Math.max(c.y1, cy + 1);
+        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+          var nx = cx + dx, ny = cy + dy, ni = ny * W + nx;
+          if (nx >= 0 && ny >= 0 && nx < W && ny < h && mk[ni] && !lab[ni]) { lab[ni] = lab[i]; q.push(ni); }
+        }
       }
-      if (want && want !== s.pkKey) pkShow(s, want, true);
+      cs.push(c);
+    }
+    cs.sort(function (p1, p2) { return p2.n - p1.n; });
+    var m = cs[0]; if (!m || m.n < 6) return null;
+    var x0 = m.x0, x1 = m.x1, t = m.y0, bt = m.y1;
+    cs.slice(1).forEach(function (c2) { if (c2.n >= 6 && c2.x0 < x1 + 20 && c2.x1 > x0 - 20 && c2.y0 < bt + 20 && c2.y1 > t - 20) { x0 = Math.min(x0, c2.x0); x1 = Math.max(x1, c2.x1); t = Math.min(t, c2.y0); bt = Math.max(bt, c2.y1); } });
+    var box = [x0 / W, (t + y0) / H, x1 / W, (bt + y0) / H];
+    return box[2] - box[0] <= 0.2 && box[3] - box[1] <= 0.05 ? box : null;
+  }
+  // 遮罩範圍裡、嘴框外面那一圈：兩張要幾乎一樣（容許 1% 的雜點），嘴框裡面要真的有不一樣（張了嘴）
+  function lipRing(a, b, W, H, g) {
+    var X0 = Math.max(0, Math.floor((g.cx - g.ax) * W)), X1 = Math.min(W, Math.ceil((g.cx + g.ax) * W)), Y0 = Math.max(0, Math.floor((g.cy - g.by) * H)), Y1 = Math.min(H, Math.ceil((g.cy + g.by) * H));
+    var w = X1 - X0, h = Y1 - Y0; if (w < 2 || h < 2) return false;
+    var A = lipPx(a, X0, Y0, w, h), B = lipPx(b, X0, Y0, w, h), bx = g.box, pad = 0.006, ring = 0, bad = 0, inside = 0;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var fx = (x + X0 + 0.5) / W, fy = (y + Y0 + 0.5) / H, ex = (fx - g.cx) / g.ax, ey = (fy - g.cy) / g.by;
+      if (ex * ex + ey * ey > 1) continue;
+      var p = (y * w + x) * 4, d = lipDiff(A, B, p);
+      if (fx >= bx[0] - pad && fx <= bx[2] + pad && fy >= bx[1] - pad && fy <= bx[3] + pad) { if (d > LIP_D) inside++; continue; }
+      ring++; if (d > LIP_D && A[p + 3] > 128) bad++;
+    }
+    return inside > 0 && bad <= Math.max(6, ring * 0.01);
+  }
+  // 這一句的主圖＋張嘴版能不能動嘴、嘴在哪；undefined＝圖還沒載好（等一下再看）
+  function lipGeo(s) {
+    var pk = packOf(s.id), k = s.pk; if (!pk || !k || !k.say.length || !k.idle.length) return null;
+    var iu = pk.urls[k.idle[0]], su = pk.urls[k.say[0]]; if (!iu || !su) return null;
+    var key = iu + '|' + su; if (key in LIPG) return LIPG[key];
+    var a = artImg(s, null, iu), b = artImg(s, null, su);
+    if (!a || !b || !a.dataset.ready || !b.dataset.ready) return undefined;
+    var g = null;
+    try {
+      var W = a.naturalWidth, H = a.naturalHeight, oi = lipOutfit(pk, k.idle[0]), os = lipOutfit(pk, k.say[0]);
+      var box = oi && lipBoxOk(oi.mouth) ? oi.mouth : null, bs = os && lipBoxOk(os.mouth) ? os.mouth : null;
+      // 同一張畫布大小（側身配正面就不行）；跨服裝借張嘴版時，兩套的嘴要在同一個位置
+      var same = oi === os || (box && bs && box.every(function (x, i) { return Math.abs(x - bs[i]) < 0.004; }));
+      if (W && H && b.naturalWidth === W && b.naturalHeight === H && same) {
+        if (!box) box = lipFind(a, b, W, H, (oi && +oi.chin) || 0.25);
+        if (box) { g = lipShape(box); if (!lipRing(a, b, W, H, g)) g = null; }
+      }
+    } catch (e) { g = null; }   // 讀不到像素（例如別的網站的圖）：不動嘴
+    return (LIPG[key] = g);
+  }
+  // 嘴那一小塊：一個小元素放在嘴上，背景是張嘴版、對齊整張圖（object-fit: contain、置中靠下），邊緣用橢圓淡出。
+  // 不用整張圖加遮罩：大圖會被瀏覽器切成一格一格畫，某幾格沒套到遮罩時臉上就會冒出一塊方框
+  function lipDiv(s) {
+    var d = s.lipDiv; if (d && d.isConnected) return d;
+    var tk = s.el.querySelector('.tk'); if (!tk) return null;
+    d = document.createElement('i'); d.className = 'vn-lip';
+    tk.insertBefore(d, tk.querySelector('.dim'));
+    return (s.lipDiv = d);
+  }
+  function lipPlace(d, im, g, url) {
+    var ew = im.clientWidth, eh = im.clientHeight, nw = im.naturalWidth, nh = im.naturalHeight; if (!ew || !eh || !nw || !nh) return false;
+    var mk = ew + 'x' + eh + '|' + url + '|' + g.cx + ',' + g.cy; if (d.__mk === mk) return true;
+    var z = Math.min(ew / nw, eh / nh), cw = nw * z, ch = nh * z, ox = (ew - cw) / 2, oy = eh - ch;
+    var w = 2 * g.ax * cw, h = 2 * g.by * ch, x = ox + g.cx * cw - w / 2, y = oy + g.cy * ch - h / 2, st = d.style, px = function (n) { return n.toFixed(2) + 'px'; };
+    st.left = px(x); st.top = px(y); st.width = px(w); st.height = px(h);
+    st.backgroundImage = 'url("' + String(url).replace(/["\\\n]/g, encodeURIComponent) + '")';
+    st.backgroundSize = px(cw) + ' ' + px(ch); st.backgroundPosition = px(ox - x) + ' ' + px(oy - y);
+    d.__mk = mk; return true;
+  }
+  function lipClear(d) { d.classList.remove('on'); d.style.transition = ''; d.style.opacity = ''; }
+  function lipSet(s, x) {
+    var g = lipGeo(s); if (!g) return;
+    var im = lipImg(s); if (!im || !im.dataset.ready) return;
+    var d = lipDiv(s); if (!d || !lipPlace(d, im, g, im.src)) return;
+    s.lipEl = d; d.classList.add('on'); d.style.transition = 'none'; d.style.opacity = x.toFixed(3);
+  }
+  function lipOff(s) {
+    var d = s && s.lipEl; if (!d) return;
+    s.lipEl = null;
+    d.style.transition = 'opacity .14s ease'; d.style.opacity = '0';
+    setTimeout(function () { if (s.lipEl !== d) lipClear(d); }, 180);
+  }
+  // 雲端聲音：把音檔解碼成每 0.04 秒一格的音量（第 95 百分位當 0.9，小聲的角色嘴也張得開）
+  function lipDecode(blob) {
+    var AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!AC || !blob || !blob.arrayBuffer) return Promise.reject(new Error('no decoder'));
+    return blob.arrayBuffer().then(function (buf) {
+      var ctx = new AC(1, 2, 22050);
+      return new Promise(function (res, rej) { var p = ctx.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); });
+    }).then(function (au) {
+      var ch = au.getChannelData(0), F = 0.04, hop = Math.max(1, Math.round(au.sampleRate * F)), n = Math.ceil(ch.length / hop), env = new Float32Array(n), srt = [];
+      for (var i = 0; i < n; i++) {
+        var sq = 0, a = i * hop, b = Math.min(ch.length, a + hop);
+        for (var j = a; j < b; j++) sq += ch[j] * ch[j];
+        env[i] = Math.sqrt(sq / Math.max(1, b - a)); srt.push(env[i]);
+      }
+      srt.sort(function (x, y) { return x - y; });
+      var ref = srt[Math.floor(srt.length * 0.95)] || 0, g = ref > 1e-4 ? 0.9 / ref : 0;
+      for (var k = 0; k < n; k++) env[k] = Math.min(1, env[k] * g);
+      return { env: env, frameSec: F };
     });
   }
-  // 說完了（打字完成且語音結束／被打斷、換下一則、退出）：嘴型輪替歸零，換回閉嘴的主圖，暫時不做待機小變化
+  // 系統朗讀拿不到聲音：照標點切成一段一段（每秒約 4.2 個字），段落裡慢慢起伏（不是一個字一下），標點的停頓才閉上
+  function lipPhrases(text, rate) {
+    var F = 0.04, env = [], cps = 4.2 * (rate || 1), PUN = /^[，、；：,;:。！？!?…～\n]+$/;
+    String(text || '').split(/([，、；：,;:。！？!?…～\n]+)/).forEach(function (seg, si) {
+      if (!seg) return;
+      if (PUN.test(seg)) { var ps = /[。！？!?…\n]/.test(seg) ? 0.45 : 0.25; for (var i = 0; i < ps / F; i++) env.push(0); return; }
+      var n = chars(seg.replace(/\s+/g, '')).length; if (!n) return;
+      var fr = Math.max(4, Math.round(n / cps / F));
+      for (var j = 0; j < fr; j++) env.push(0.55 + 0.35 * Math.abs(Math.sin(j * F * Math.PI * 1.6 + si)));
+    });
+    return { env: env, frameSec: F };
+  }
+  // 現在的音量：雲端聲音照 <audio> 的播放位置（currentTime 一格一格跳時用時鐘補）；系統朗讀照開始念的時間
+  function lipLevel(h, now) {
+    var e = h.lipEnv, t; if (!e) return 0;
+    if (h.lipAu) {
+      var a = h.lipAu, ct = a.currentTime || 0;
+      if (a.paused && !ct) return 0;   // 還沒開始播
+      if (ct !== h.lipCT) { h.lipCT = ct; h.lipAt = now; t = ct; }
+      else t = a.paused || a.ended ? ct : ct + Math.min(0.25, (now - h.lipAt) / 1000) * (a.playbackRate || 1);
+    } else if (h.lipT0 && now >= h.lipT0) t = (now - h.lipT0) / 1000;
+    else return 0;
+    var f = t / e.frameSec, i = Math.floor(f), env = e.env;
+    if (i < 0 || i >= env.length) return 0;
+    return i + 1 < env.length ? env[i] + (env[i + 1] - env[i]) * (f - i) : env[i];
+  }
+  function lipRun(v, h) {
+    var s = v.sprites[h.line.speaker]; if (!s || h.lipR) return;
+    var o = 0, gate = false, quiet = 0, last = 0;
+    var step = function (now) {
+      if (V !== v || v.voice !== h || !h.playing || !s.pk) { h.lipR = 0; lipOff(s); return; }
+      var lv = lipLevel(h, now), dt = last ? Math.min(100, now - last) : 16; last = now;
+      if (lv >= 0.12) { gate = true; quiet = 0; } else if (lv < 0.06 && gate) { quiet += dt; if (quiet > 140) gate = false; }
+      // 張開快（0.05 秒）；字和字之間慢慢合一點（0.1 秒）；真的停下來（安靜 0.14 秒）就收起來（0.06 秒）
+      var want = gate ? 0.3 + 0.7 * clamp((lv - 0.06) / 0.7, 0, 1) : 0;
+      o += (want - o) * (1 - Math.exp(-dt / (want > o ? 50 : gate ? 100 : 60)));
+      if (!gate && o < 0.02) o = 0;
+      lipSet(s, o);
+      h.lipR = requestAnimationFrame(step);
+    };
+    h.lipR = requestAnimationFrame(step);
+  }
+  // 說完了（語音結束／被打斷、換下一則、退出）：嘴收起來，回到這一句的主圖
   function pkHush(v, keepVoice) {
-    v = v || V; if (!v || v !== V) return;   // 已退出劇情模式：計時器已停，不再動畫面
+    v = v || V; if (!v || v !== V) return;   // 已退出劇情模式：不再動畫面
     Object.keys(v.sprites).forEach(function (id) {
       var s = v.sprites[id], k = s.pk; if (!k || s.kind !== 'art') return;
       if (keepVoice && v.voice && v.voice.playing && v.voice.line && v.voice.line.speaker === id) return;
-      k.ph = 0; k.talkAt = 0; k.alt = 0; k.altAt = Date.now() + 6000 + Math.random() * 6000;
-      if (k.idle[0] && s.pkKey !== k.idle[0]) pkShow(s, k.idle[0], true);
+      lipOff(s);
+      if (k.idle[0] && s.pkKey !== k.idle[0]) pkShow(s, k.idle[0], false);
     });
   }
   function setEmo(s, emo, quiet) {
@@ -1967,7 +2124,8 @@
   function stopVoice(v) {
     v = v || V; if (!v || !v.voice) return;
     var h = v.voice; v.voice = null; h.playing = false;
-    if (v.tw.done) pkHush(v);
+    if (h.lipR) { cancelAnimationFrame(h.lipR); h.lipR = 0; }
+    pkHush(v);
     try { if (h.h && h.h.stop) h.h.stop(); } catch (e) { /* 略過 */ }
     if (h.mouth) { try { h.mouth.stop(); } catch (e) { /* 略過 */ } }
     try { if (h.sys && window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* 略過 */ }
@@ -1994,7 +2152,7 @@
     var h = v.voice = { line: line, playing: true, h: null, sys: false };
     var b = v.q('.vn-media[data-a="voice"]'); if (b) b.setAttribute('aria-pressed', 'true');
     if (v.amb) v.amb.duck(true);
-    var end = function () { if (V !== v || v.voice !== h) return; h.playing = false; v.voice = null; if (v.tw.done) pkHush(v); var bb = v.q('.vn-media[data-a="voice"]'); if (bb) bb.setAttribute('aria-pressed', 'false'); if (v.amb) v.amb.duck(false); };
+    var end = function () { if (V !== v || v.voice !== h) return; h.playing = false; v.voice = null; if (h.lipR) { cancelAnimationFrame(h.lipR); h.lipR = 0; } pkHush(v); var bb = v.q('.vn-media[data-a="voice"]'); if (bb) bb.setAttribute('aria-pressed', 'false'); if (v.amb) v.amb.duck(false); };
     var T = topWin();
     var browser = function (vo) {
       var S = window.speechSynthesis;
@@ -2010,6 +2168,7 @@
       u.onend = u.onerror = function () { if (h.mouth) { try { h.mouth.stop(); } catch (e) { /* 略過 */ } } end(); };
       h.sys = true;
       h.mouth = l2dMouth(line.speaker, { text: text });
+      if (lipFor(line.speaker)) { h.lipEnv = lipPhrases(text, u.rate); h.lipT0 = performance.now() + 300; u.onstart = function () { h.lipT0 = performance.now(); }; lipRun(v, h); }
       try { S.cancel(); S.speak(u); } catch (e) { end(); }
     };
     // 跟一般聊天的朗讀同一套規則：只有明確設成「瀏覽器聲音」才用系統朗讀，其他都先用 TA 的雲端聲音（後端照角色現在的設定念）
@@ -2019,8 +2178,11 @@
       if (vo.provider !== 'browser' && T && T.YWVoiceOut && T.YWVoiceOut.speak) {
         h.h = T.YWVoiceOut.speak({ text: text, characterId: ch.id, owner: window, onaudio: function (blob, a) {
           if (V !== v || v.voice !== h) return;
-          var L = window.YWLive2D; if (!L || !l2dReady(line.speaker)) return;
-          L.decodeEnvelope(blob).then(function (env) { if (V === v && v.voice === h) h.mouth = l2dMouth(line.speaker, { text: text, el: a, env: env }); }, function () { if (V === v && v.voice === h) h.mouth = l2dMouth(line.speaker, { text: text }); });
+          var L = window.YWLive2D;
+          if (L && l2dReady(line.speaker)) { L.decodeEnvelope(blob).then(function (env) { if (V === v && v.voice === h) h.mouth = l2dMouth(line.speaker, { text: text, el: a, env: env }); }, function () { if (V === v && v.voice === h) h.mouth = l2dMouth(line.speaker, { text: text }); }); return; }
+          if (!lipFor(line.speaker)) return;
+          h.lipAu = a;
+          lipDecode(blob).then(function (env) { if (V === v && v.voice === h) { h.lipEnv = env; lipRun(v, h); } }, function () { if (V === v && v.voice === h) { h.lipEnv = lipPhrases(text, 1); lipRun(v, h); } });
         } });
         h.h.done.then(function (r) { if (V !== v || v.voice !== h) return; if (r === 'none') browser(vo); else end(); });
       } else browser(vo);
@@ -2346,6 +2508,7 @@
       (!v.src.group && v.src.chars().some(l2dStageOf) ? sw('l2d', '會動的形象', '有 Live2D 模型的角色會呼吸、說話時嘴巴跟著動、表情跟著台詞換；點她、摸她的頭有反應', p.l2d) : '') +
       '<div class="vn-sec">聲音與模式</div>' +
       sw('voice', '角色語音', 'TA 的台詞用 TA 自己的聲音念出來。右上角的喇叭也能開關', voiceOn()) +
+      (v.src.chars().some(function (c) { return !!packOf(c.id); }) ? sw('lips', '立繪跟著語音動嘴', '只在念出聲音時，嘴巴照聲音大小開合；沒有聲音時立繪只換表情，嘴不動', p.lips) : '') +
       sw('here', '這段聊天用視覺小說模式', '關掉就回到一般聊天，下次打開也是一般聊天', true) +
       sw('def', '其他聊天也預設用視覺小說模式', '沒有自己設定過的聊天室，打開就是這個模式', p.def) +
       (wideOK ? sw('wide', '平板上用滿整個畫面', '舞台超出手機外框，場景和人物鋪滿整個平板', p.wide) : '') +
@@ -2371,6 +2534,7 @@
         else if (key2 === 'def') setPrefs(function (x) { x.def = on; });
         else if (key2 === 'split') { setPrefs(function (x) { x.split = on; }); v.split = on; relines(); }
         else if (key2 === 'raw') { setPrefs(function (x) { x.raw = on; }); rebuildCast(); }
+        else if (key2 === 'lips') { setPrefs(function (x) { x.lips = on; }); if (!on) pkHush(v); }
         else if (key2 === 'l2d') { setPrefs(function (x) { x.l2d = on; }); (on ? loadL2D() : Promise.resolve()).then(function () { if (V === v) { rebuildCast(); showCurrent(true); } }); }
         else if (key2 === 'wide') { setPrefs(function (x) { x.wide = on; }); var veil = v.el.querySelector('.vn-veil'); veil.classList.add('on'); setTimeout(function () { setWide(on && canWide(), function () { layout(); look(); rebuildCast(); showCurrent(true); veil.classList.remove('on'); }); }, 300); }
       } else if (k === 'cast') openCast();

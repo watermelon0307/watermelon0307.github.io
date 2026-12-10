@@ -91,7 +91,7 @@ html.vn-on .wos-fit, html.vn-on .wos-fit * { animation-play-state: paused !impor
 .vn-sp .por { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 16%; opacity: 0; transition: opacity .5s ease; }
 .vn-sp .por.on { opacity: 1; }
 .vn-sp[data-k="arch"] .br, .vn-sp[data-k="art"] .br { animation: vn-breathe 5.8s ease-in-out infinite; }
-.vn-sp[data-k="art"].talk .tk { animation: vn-talk .5s ease-in-out infinite alternate; }
+/* 立繪說話時不再整個人上下晃（乙女遊戲的立繪只換表情、有語音才動嘴；嘴型在 vn.js 的 lipRun） */
 @keyframes vn-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.008) translateY(-1px); } }
 @keyframes vn-talk { from { transform: translateY(0); } to { transform: translateY(-1.6px); } }
 /* 情緒的光：開心是一層暖亮、害羞是下方一點粉、生氣是邊上一道紅 */
@@ -515,10 +515,16 @@ html.vn-on .wos-fit, html.vn-on .wos-fit * { animation-play-state: paused !impor
 .vn-l2dask:disabled { cursor: default; }
 .vn .vn-l2dc { position: absolute; inset: 0; z-index: 80; overflow: hidden; }
 
-/* 劇情立繪包（vn-pack.js）：說話的嘴型、待機的小變化要快速切換；換表情維持淡入淡出 */
+/* 劇情立繪包（vn-pack.js）：換表情是淡入淡出。
+   有語音時只有嘴那一小塊（.vn-lip，背景是張嘴版、對齊整張圖）疊在最上面，邊緣橢圓淡出，透明度由 vn.js 每一幀照聲音設定 */
 .vn-sp .vn-art.on { z-index: 1; }
 .vn-sp .vn-art.prev { opacity: 1; transition: none; z-index: 0; }
 .vn-sp.snap .vn-art { transition: none; }
+.vn-sp .vn-lip { position: absolute; z-index: 2; display: block; opacity: 0; pointer-events: none; background-repeat: no-repeat; -webkit-mask-image: radial-gradient(closest-side, #000 60%, transparent); mask-image: radial-gradient(closest-side, #000 60%, transparent); }
+.vn-sp .vn-lip.on { will-change: opacity; }
+/* 群聊裡沒在說話的人暗下來（暗幕要蓋在立繪上面）；正在說話的人不加暗（表情就是畫好的那張） */
+.vn-sp[data-k="art"] .dim { z-index: 3; }
+.vn-sp[data-k="art"]:not(.back) .dim { opacity: 0; }
 .vn-pk { margin-bottom: 10px; }
 .vn-pk-seg { flex-wrap: wrap; }
 .vn-pk-seg button { min-width: 30%; }

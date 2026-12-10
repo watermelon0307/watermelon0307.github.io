@@ -75,7 +75,13 @@
    "name": "制服・正面",
    "costume": "uniform",
    "pose": "front",
-   "chin": 0.241
+   "chin": 0.241,
+   "mouth": [
+    0.441,
+    0.202,
+    0.525,
+    0.211
+   ]
   },
   {
    "id": "front2",
@@ -83,7 +89,13 @@
    "costume": "uniform",
    "pose": "front",
    "fallback": "front1",
-   "chin": 0.241
+   "chin": 0.241,
+   "mouth": [
+    0.441,
+    0.202,
+    0.525,
+    0.211
+   ]
   },
   {
    "id": "side",
@@ -92,14 +104,26 @@
    "pose": "side",
    "strict": true,
    "fallback": "front1",
-   "chin": 0.353
+   "chin": 0.353,
+   "mouth": [
+    0.495,
+    0.319,
+    0.551,
+    0.324
+   ]
   },
   {
    "id": "casual",
    "name": "便服（黑色短袖）",
    "costume": "casual",
    "pose": "front",
-   "chin": 0.241
+   "chin": 0.241,
+   "mouth": [
+    0.442,
+    0.202,
+    0.525,
+    0.211
+   ]
   },
   {
    "id": "apron",
@@ -107,7 +131,13 @@
    "costume": "apron",
    "pose": "front",
    "fallback": "casual",
-   "chin": 0.241
+   "chin": 0.241,
+   "mouth": [
+    0.441,
+    0.202,
+    0.525,
+    0.211
+   ]
   },
   {
    "id": "holes",
