@@ -219,6 +219,16 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - AI 服務常說「連不上這家服務商」（12/10）：`yw-relay.js` 的 `ywFx` 以前直接打一失敗（TypeError）就改走 relay，而且整段使用期間記住要轉送；iPad 切到背景、網路晃一下也算。現在先等畫面回到前面、隔 0.8 秒再直接打一次，第二次也失敗才當 CORS 走 relay；relay 本身連不上也再試一次。串流開始之後中途斷掉的沒有自動重試（怕重複扣費），還是錯誤卡＋重試。
 - 同一天：上游「overloaded」（502／503）、餘溫後端 546（WORKER_RESOURCE_LIMIT）在 `index.app.js` 的 `complete()` 裡最多自動再試兩次（等 1.5 秒、5 秒；429 依次數拉長），以前只試一次、等 0.7 秒，而且 546 不重試。後端回 `x-should-retry: false` 的照樣不重試。
 
+## 7e. 智能核心：模型調配台、狀態動畫、提示音（12/10）
+- 三個核心（`warmth-afterglow` 拾光／`warmth-binary` 雙星／`warmth-chaos` 失序）的後端在 `supabase/functions/llm`（v11，`CORES`）。
+- 外殼 `yw-cores.js`（排在 `yw-official.js` 後面，包在它的 fetch 外面）：只處理打到官方、model 是三個核心之一、而且是聊天／群聊（warmth.p=chat 或 k=chat|pet|poke|group|persona）的請求。
+  - 把調配台的設定寫成一段系統提示，插在 App 自己的系統提示後面（不改 temperature：推理模型會 400）。
+  - 畫面最上方的狀態膠囊：連線 → 生成（串流裡有 tool_calls 換成「調用工具」）→ 收束；503 顯示維護文案、5xx 顯示失敗文案；402／401 不顯示（各自有提示）。
+  - 回覆完成的提示音用 Web Audio 合成，沒有音檔。
+  - 設定在 localStorage `warmth.cores.v1`（`cores.{afterglow|binary|chaos}`、`prefs.{on,fx,sound,vol,reduce}`）。
+- 調配台畫面：`os/core-studio.js`＋`os/core-studio.css`，開在 AI 服務頁（`os/AI.html` 的 `#studio`）。首頁「餘溫智能核心」三張小卡點了打開；預設服務是餘溫官方時可以直接「改用 X 回覆」。
+- 品牌文件裡的「自主模式」「工具模式」沒做成運行模式：要真的接排程和工具，提示詞做不到。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）

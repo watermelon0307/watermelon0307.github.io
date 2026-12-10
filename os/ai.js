@@ -257,6 +257,15 @@
       h += '<section class="hero"><small>還沒有設定 AI</small><div class="who"><span style="min-width:0"><b>角色現在用離線示範回覆</b><span>接上任何一家 AI，TA 們就會用真正的 AI 跟你聊天。</span></span></div>' +
         '<div class="acts"><button type="button" class="btn p" data-act="add">' + ico('plus') + '新增 AI 服務</button></div></section>';
     }
+    // 餘溫智能核心（拾光／雙星／失序）：點了打開模型調配台（core-studio.js）
+    var YC = null; try { YC = window.top.YWCores || null; } catch (e) { /* 略過 */ }
+    if (YC && window.YWStudio && OFFICIAL && OFFICIAL.v1) {
+      var cur = officialDef(), GL = { afterglow: '<circle cx="16" cy="16" r="6.5" fill="#FFF3D6"/><circle cx="16" cy="16" r="10.5" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.4"/>', binary: '<ellipse cx="16" cy="16" rx="12.5" ry="5" transform="rotate(-24 16 16)" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="1.5"/><circle cx="11.2" cy="18.2" r="4.4" fill="#fff"/><circle cx="21.4" cy="13.4" r="3" fill="rgba(255,255,255,.85)"/>', chaos: '<path d="M18 3.5 8 17.4h6.6l-2.2 11.1 11.6-15.1h-6.9z" fill="#fff"/>' };
+      h += sec('餘溫智能核心');
+      h += '<div class="gc cores"><div class="cores-row">' + YC.list().map(function (c) {
+        return '<button type="button" data-act="studio" data-k="' + c.key + '" style="--c1:' + c.c1 + ';--c2:' + c.c2 + '" aria-label="' + esc(c.name + ' ' + c.en + (cur && cur.model === c.id ? '（使用中）' : '') + '，打開模型調配台') + '"><span class="dot"><svg viewBox="0 0 32 32" aria-hidden="true">' + GL[c.key] + '</svg></span><b>' + esc(c.short) + '</b><small>' + esc(c.en) + '</small>' + (cur && cur.model === c.id ? '<i aria-hidden="true"></i>' : '') + '</button>';
+      }).join('') + '</div><button type="button" class="btn block" data-act="studio">模型調配台：運行模式、風格、動畫與音效</button></div>';
+    }
     // 已設定的服務
     h += sec('已設定的 AI 服務');
     var ywLock = false; try { ywLock = !!(window.top.YWOfficial && window.top.YWOfficial.locked && window.top.YWOfficial.locked()); } catch (e) { /* 略過 */ }
@@ -345,6 +354,18 @@
     }, function () { put('bad', '暫時連不到後端'); });
   }
   function sec(t) { return '<h2 class="sec">' + esc(t) + '</h2>'; }
+  // 預設的服務是「餘溫官方」時回傳它（調配台可以直接換核心）
+  function officialDef() {
+    if (!OFFICIAL || !OFFICIAL.v1) return null;
+    for (var i = 0; i < data.list.length; i++) { var sv = data.list[i]; if (sv.id === data.defaultId && String(sv.baseUrl || '').replace(/\/+$/, '') === String(OFFICIAL.v1).replace(/\/+$/, '')) return sv; }
+    return null;
+  }
+  function openStudio(k) {
+    var od = officialDef();
+    window.YWStudio.open({ key: k || (od && od.model) || 'binary', current: od ? od.model : '', use: od && !od.fromEnv ? function (model) {
+      return api('/api/providers', { body: { id: od.id, kind: od.kind, preset: od.preset, name: od.name, baseUrl: od.baseUrl, model: model, vision: model !== 'warmth-chaos', tools: typeof od.tools === 'boolean' ? od.tools : true } }).then(function () { bump(); return load(); });
+    } : null });
+  }
   function ico(n) {
     var d = { plus: 'M12 5v14M5 12h14', pulse: 'M3 12h4l2.5-6 4 12 2.5-6H21', trash: 'M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9 7V4h6v3', star: 'M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z', edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z' }[n] || '';
     return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>';
@@ -649,7 +670,8 @@
     var b = ev.target.closest && ev.target.closest('[data-act]');
     if (!b) return;
     var a = b.getAttribute('data-act'), id = b.getAttribute('data-id');
-    if (a === 'back') { if (!$('#editor').hidden) closeEditor(); else W.back(); }
+    if (a === 'back') { if (window.YWStudio && window.YWStudio.isOpen()) window.YWStudio.close(); else if (!$('#editor').hidden) closeEditor(); else W.back(); }
+    else if (a === 'studio') openStudio(b.getAttribute('data-k'));
     else if (a === 'add') openEditor(null);
     else if (a === 'row') { var sv = savedById(id); if (sv) openSheet(sv); }
     else if (a === 'sheet-close') closeSheet();
