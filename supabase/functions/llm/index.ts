@@ -15,6 +15,9 @@
 //   WARMTH_VOICE_DAILY   選填：每人每天官方語音的字數上限（預設 3000 字；同一台後端機器內計算）
 //   WARMTH_MODEL_ADV     選填：「進階聊天」用的模型（沒有設定就不提供進階）
 //   WARMTH_MODEL_FALLBACK 選填：備援模型，逗號分隔（主要模型在上游不存在時依序改用；扣的額度不變）
+//   WARMTH_MODEL_AFTERGLOW／BINARY／CHAOS 選填：三種智能核心「餘溫・拾光」（GPT）「餘溫・雙星」（Gemini）「餘溫・失序」（Grok）各用哪個上游模型；
+//                         使用者在 App 選 warmth-afterglow／warmth-binary／warmth-chaos；沒設的核心改用一般模型。都扣基礎聊天額度
+//   WARMTH_VISION_AFTERGLOW／BINARY／CHAOS 選填：1＝這個核心看得懂圖
 //   WARMTH_UP_TIMEOUT_MS 選填：等上游回應最多幾毫秒（預設 90000）
 //   模型名稱也可以在營運後台（AI 控制中心 → 模型管理）改，存在 warmth_config 的 llm，優先於 Secrets；上游網址只認 Secrets
 //   WARMTH_VISION        選填：1＝一般模型看得懂圖（預設 0：圖會換成一句「（對方傳了一張圖片）」）
@@ -127,7 +130,7 @@
 import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily, CHECKIN_COINS, dailyCoinsOf } from "./quota.ts";
 import { originOk, siteList } from "../_shared/origins.ts";
 
-const VERSION = 10;   // 10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
+const VERSION = 11;   // 11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
 
 // ---------- 等級與額度 ----------
 // 每天的額度（次），台北時間 0 點重置；基礎聊天另外有每月上限（每天 × 30，見 quota.ts）。
@@ -488,11 +491,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   }
   const TRANSIENT = new Set([500, 502, 503, 504, 520, 522, 524]);
   // 送一次給上游：主要模型 → （進階時）一般模型 → 備援模型；「模型不存在」換下一個；上游太久沒回、連不上、暫時出錯也換下一個（只有一個模型時同一個再試一次）
-  async function callUp(up: any, adv: boolean, conf: LlmConf, signal: AbortSignal | null, u = ""): Promise<{ ok: true; res: Response; model: string; fallback: boolean; tried: any[] } | { ok: false; code: string; status: number; text: string; model: string; tried: any[] }> {
-    const prim = adv ? conf.adv : conf.basic, key1 = get("WARMTH_LLM_KEY");
+  async function callUp(up: any, adv: boolean, conf: LlmConf, signal: AbortSignal | null, u = "", core = ""): Promise<{ ok: true; res: Response; model: string; fallback: boolean; tried: any[] } | { ok: false; code: string; status: number; text: string; model: string; tried: any[] }> {
+    const prim = core || (adv ? conf.adv : conf.basic), key1 = get("WARMTH_LLM_KEY");
     type Cand = { model: string; url: string; key: string; tag: string };
     const one = (model: string): Cand => ({ model, url: llmBase() + "/chat/completions", key: key1, tag: model });
-    let cands: Cand[] = [...new Set([prim, ...(adv ? [conf.basic] : []), ...conf.fallback].filter(Boolean))].map(one);
+    let cands: Cand[] = [...new Set([prim, ...(adv || core ? [conf.basic] : []), ...conf.fallback].filter(Boolean))].map(one);   // 進階或智能核心掛了：先改用一般模型
     const now = Date.now(), fresh = cands.filter((c) => !((badModel.get(c.tag) || 0) > now));
     if (fresh.length) cands = fresh;
     cands = cands.slice(0, 3);
@@ -537,7 +540,16 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     }
     return { ok: false, ...last, tried };
   }
-  const BRAND = "（系統資訊，不要主動提起）你背後用的是「餘溫模型」。如果有人問你是什麼模型、哪家公司做的、是不是 Gemini／GPT／Claude 之類，只說是餘溫模型，不要提任何其他 AI 公司或模型的名字；照常用你現在的角色身分和語氣回答。";
+  const brandOf = (name: string) => `（系統資訊，不要主動提起）你背後用的是「${name}」。如果有人問你是什麼模型、哪家公司做的、是不是 Gemini／GPT／Claude／Grok 之類，只說是${name}，不要提任何其他 AI 公司或模型的名字；照常用你現在的角色身分和語氣回答。`;
+  const BRAND = brandOf("餘溫模型");
+  // 三種智能核心（2026-12-10）：使用者自己選；上游模型由 Secrets 決定，沒設的核心改用一般模型。都扣基礎聊天額度（不是會員的進階額度）
+  const CORES: Record<string, { name: string; env: string; vis: string }> = {
+    "warmth-afterglow": { name: "餘溫・拾光", env: "WARMTH_MODEL_AFTERGLOW", vis: "WARMTH_VISION_AFTERGLOW" },
+    "warmth-binary": { name: "餘溫・雙星", env: "WARMTH_MODEL_BINARY", vis: "WARMTH_VISION_BINARY" },
+    "warmth-chaos": { name: "餘溫・失序", env: "WARMTH_MODEL_CHAOS", vis: "WARMTH_VISION_CHAOS" },
+  };
+  const coreOf = (id: unknown) => { const c = typeof id === "string" ? CORES[id] : undefined; const m = c ? get(c.env) : ""; return c && modelOk(m) ? { id: id as string, ...c, model: m.trim() } : null; };
+  const coreList = () => Object.keys(CORES).filter((k) => coreOf(k));
   const tokens = new Map<string, { uid: string; email: string; exp: number }>();
   const burst = new Map<string, number[]>();                         // 每個帳號每分鐘最多 20 次（防止迴圈打爆）
 
@@ -868,6 +880,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const wantAdv = body.model === "warmth-advanced" && !!LC.adv;
     const P = await planOf(who.uid);
     let adv = wantAdv && P.plan.limits.adv > 0;
+    const core = wantAdv ? null : coreOf(body.model);                   // 選了智能核心（拾光／雙星／失序）：扣基礎聊天額度
     let cat = catOf(w, adv);
     // 一對一聊天才用「聊天長度」（背景工作要照 App 原本的格式回，不能改長度）
     const k = String(w.k || ""), talk = cat === "chat" || cat === "adv";
@@ -956,7 +969,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (hold) await rpc("warmth_coins_refund", { p_user: who.uid, p_ref: holdRef, p_amount: hold, p_note: "沒有回覆，退回" }).catch(() => null);
       else await rpc("warmth_refund", { p_charge: charge }).catch(() => null);
     };
-    const vision = adv ? get("WARMTH_VISION_ADV") === "1" : get("WARMTH_VISION") === "1";
+    const vision = adv ? get("WARMTH_VISION_ADV") === "1" : core ? get(core.vis) === "1" : get("WARMTH_VISION") === "1";
     // 會思考的模型（例如 Gemini）預設只想一點點：回得快，額度也不會被思考吃掉（WARMTH_REASONING 可以改，填 off 就不送）
     const effort = get("WARMTH_REASONING") || "low";
     // max_tokens：思考用掉的 token 也算在裡面（Gemini 的 low 最多約 1,024）。以前極簡只給 200、日常 560，思考完就沒剩幾個字可以寫，
@@ -966,8 +979,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const maxTok = (lm ? Math.max(400, Math.min(lm.max * 2 + 200, Number(get("WARMTH_MAX_TOKENS_LONG")) || 8000)) : Math.max(200, Number(get("WARMTH_MAX_TOKENS")) || 1200)) + think;
     let msgs = vision ? body.messages : noImages(body.messages);
     if (talk || cat === "multi" || cat === "proactive") msgs = withRules(msgs, lm);
-    const up: any = { ...body, model: adv ? LC.adv : LC.basic, messages: [{ role: "system", content: BRAND }, ...msgs] };
-    const pubModel = adv ? "warmth-advanced" : "warmth-basic";
+    const up: any = { ...body, model: adv ? LC.adv : core && !adv ? core.model : LC.basic, messages: [{ role: "system", content: core && !adv ? brandOf(core.name) : BRAND }, ...msgs] };
+    const pubModel = adv ? "warmth-advanced" : core ? core.id : "warmth-basic";
     if (up.reasoning_effort === undefined && effort !== "off") up.reasoning_effort = effort;
     if (lm) { const key = typeof up.max_completion_tokens === "number" ? "max_completion_tokens" : "max_tokens"; delete up.max_tokens; delete up.max_completion_tokens; up[key] = maxTok; }   // 選了長度：照長度給
     else {
@@ -975,7 +988,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (up.max_tokens === undefined && up.max_completion_tokens === undefined) up.max_tokens = maxTok;
     }
     delete up.user; delete up.warmth;
-    const U = await callUp(up, adv, LC, req.signal, who.uid.slice(0, 8));
+    const U = await callUp(up, adv, LC, req.signal, who.uid.slice(0, 8), core && !adv ? core.model : "");
     if (!U.ok) {
       // 沒有回覆：一律退回這句預扣的額度／虹幣；設定類錯誤（401／403／404）叫 App 不要自動重試
       await refundAll();
@@ -2367,9 +2380,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const path = new URL(req.url).pathname.replace(/^.*?\/llm(?=\/|$)/, "").replace(/\/+$/, "") || "/";
     const ready = llmReady();
     try {
-      if (req.method === "GET" && path === "/") return json(req, 200, { ok: true, ready, voice: !!get("WARMTH_ELEVEN_KEY"), adv: !!(await llmConf()).adv, v: VERSION });
+      if (req.method === "GET" && path === "/") return json(req, 200, { ok: true, ready, voice: !!get("WARMTH_ELEVEN_KEY"), adv: !!(await llmConf()).adv, cores: coreList(), v: VERSION });
       if (req.method === "GET" && path === "/plans") { const pay = await payInfo().catch(() => ({ alipay: aliOn(), wechat: wxOn(), stripe: stripeOn() })); return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, lens: LENS, lenCost: LEN_COST, coinPerReply: COIN_PER_REPLY, callRc: CALL_RC_PER_MIN, callRates: CALL_RC, qpacks: QPACKS, monthDays: MONTH_DAYS, freeThemes: FREE_THEMES, bundles: BUNDLES, welcome: welcomeAmount(), welcomeGift: welcomeGift(), firstMode: firstMode(), minor: MINOR, online: stripeOn() || aliOn() || wxOn(), pay, adv: !!get("WARMTH_MODEL_ADV") }); }
-      if (req.method === "GET" && path === "/v1/models") return json(req, 200, { object: "list", data: [{ id: "warmth-basic", name: "餘溫模型", object: "model", owned_by: "warmth" }, ...((await llmConf()).adv ? [{ id: "warmth-advanced", name: "餘溫模型（進階）", object: "model", owned_by: "warmth" }] : [])] });
+      if (req.method === "GET" && path === "/v1/models") return json(req, 200, { object: "list", data: [{ id: "warmth-basic", name: "餘溫模型", object: "model", owned_by: "warmth" }, ...coreList().map((k) => ({ id: k, name: CORES[k].name, object: "model", owned_by: "warmth" })), ...((await llmConf()).adv ? [{ id: "warmth-advanced", name: "餘溫模型（進階）", object: "model", owned_by: "warmth" }] : [])] });
 
       if (req.method === "POST" && path === "/stripe-webhook") return await stripeHook(req);
       if (req.method === "POST" && path === "/pay/alipay/notify") return await alipayNotify(req);

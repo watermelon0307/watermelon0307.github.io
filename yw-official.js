@@ -221,7 +221,7 @@
 
   // 每個人都用「餘溫模型」：登入後自動接上並設成預設（每台裝置只做一次；之後使用者自己改回別的就尊重）。
   // 還沒登入就每 20 秒看一次，登入了馬上接上；後端還沒架好就下次再試。
-  var PROV = { kind: 'openai', preset: 'warmth', name: '餘溫模型', baseUrl: BASE + '/v1', apiKey: 'warmth-official', model: 'warmth-basic', vision: true };
+  var PROV = { kind: 'openai', preset: 'warmth', name: '餘溫模型', baseUrl: BASE + '/v1', apiKey: 'warmth-official', model: 'warmth-binary', vision: true };   // 新帳號預設「餘溫・雙星」（看得懂圖）；舊的 warmth-basic 照樣能用
   var AUTO_KEY = 'warmth.official.auto2', autoBusy = false;
   function autoProvide() {
     if (!BASE || !window.WarmthOS || !window.WarmthOS.fetch || autoBusy) return;
