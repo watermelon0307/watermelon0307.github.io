@@ -16,17 +16,43 @@
   var CORES = [
     { key: 'afterglow', id: 'warmth-afterglow', name: '餘溫・拾光', short: '拾光', en: 'AFTERGLOW', no: '001', kind: '綜合型智能核心',
       line: 'Every moment leaves a little light.', zh: '從日常交流到細膩敘事，拾起文字與時間中的每一束微光。', c1: '#FFC56B', c2: '#FF9E7A',
-      st: { connect: '正在點亮微光', tool: '正在連結生活服務', gen: '正在編織故事', fail: '微光暫時熄滅', maint: '拾光正在休整' },
+      tags: '自然交流・細膩表達・日常對話',
+      st: { connect: '正在點亮微光', think: '正在整理思緒', tool: '正在連結生活服務', gen: '正在編織故事', fail: '微光暫時熄滅', back: '微光重新亮起', maint: '拾光正在休整' },
       def: { mode: 'daily', creative: 60, natural: 90, delicate: 85, humor: 50, persona: 90, initiative: 60, detail: 65, logic: 70 } },
     { key: 'binary', id: 'warmth-binary', name: '餘溫・雙星', short: '雙星', en: 'BINARY', no: '002', kind: '多模態探索型智能核心',
       line: 'Two stars. Infinite perspectives.', zh: '跨越文字與圖像的界限，在知識與想像之間探索無限可能。', c1: '#8FC8FF', c2: '#B49CFF',
-      st: { connect: '正在建立星際連結', tool: '正在拓展資訊維度', gen: '正在編織故事', fail: '星際連結中斷', maint: '星圖正在更新' },
+      tags: '多模態・知識探索・長篇理解',
+      st: { connect: '正在建立星際連結', think: '正在演算多重可能', tool: '正在拓展資訊維度', gen: '正在推演世界線', fail: '星際連結中斷', back: '雙星重新同步', maint: '星圖正在更新' },
       def: { mode: 'daily', creative: 55, natural: 75, delicate: 70, humor: 40, persona: 85, initiative: 55, detail: 75, logic: 85 } },
     { key: 'chaos', id: 'warmth-chaos', name: '餘溫・失序', short: '失序', en: 'CHAOS', no: '003', kind: '創意發散型智能核心',
       line: 'Order is only one possibility.', zh: '打破循規蹈矩的創作框架，讓未知成為故事的另一種開始。', c1: '#FF5FD8', c2: '#4FE8FF',
-      st: { connect: '正在同步訊號', tool: '正在接入工具節點', gen: '正在編織故事', fail: '訊號同步失敗', maint: '核心正在重構' },
+      tags: '創意發散・幽默玩梗・自由劇情',
+      st: { connect: '正在同步訊號', think: '正在重組思維', tool: '正在接入工具節點', gen: '正在構建未知分支', fail: '訊號同步失敗', back: '訊號已恢復', maint: '核心正在重構' },
       def: { mode: 'daily', creative: 95, natural: 80, delicate: 80, humor: 95, persona: 85, initiative: 90, detail: 75, logic: 70 } }
   ];
+  // 品牌標誌（32×32）：拾光＝圓環裡的四芒星，雙星＝兩條交錯軌道與兩顆四芒星，失序＝虛線圓裡的閃電
+  var GLYPH = {
+    afterglow: '<circle cx="16" cy="16" r="12.6" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width=".9"/><circle cx="16" cy="16" r="9" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width=".8"/>' +
+      [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map(function (d) { return '<path d="M16 2.2v' + (d % 90 ? 1.6 : 2.4) + '" stroke="currentColor" stroke-opacity=".6" stroke-width=".9" stroke-linecap="round" transform="rotate(' + d + ' 16 16)"/>'; }).join('') +
+      '<path d="M16 7.2C16.6 13.4 18.6 15.4 24.8 16 18.6 16.6 16.6 18.6 16 24.8 15.4 18.6 13.4 16.6 7.2 16 13.4 15.4 15.4 13.4 16 7.2z" fill="currentColor"/>',
+    binary: '<ellipse cx="16" cy="16" rx="14" ry="6.2" transform="rotate(-28 16 16)" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width=".9"/><ellipse cx="16" cy="16" rx="14" ry="6.2" transform="rotate(28 16 16)" fill="none" stroke="currentColor" stroke-opacity=".4" stroke-width=".9"/>' +
+      '<path d="M12.6 7.6C13.1 12 14.4 13.4 18.8 13.9 14.4 14.4 13.1 15.7 12.6 20.2 12.1 15.7 10.8 14.4 6.4 13.9 10.8 13.4 12.1 12 12.6 7.6z" fill="currentColor"/>' +
+      '<path d="M20.4 15.6C20.7 18.4 21.5 19.2 24.3 19.5 21.5 19.8 20.7 20.6 20.4 23.4 20.1 20.6 19.3 19.8 16.5 19.5 19.3 19.2 20.1 18.4 20.4 15.6z" fill="currentColor" fill-opacity=".8"/><circle cx="3.6" cy="12" r=".9" fill="currentColor"/><circle cx="28.6" cy="21" r=".9" fill="currentColor"/>',
+    chaos: '<circle cx="16" cy="16" r="10.4" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width=".9" stroke-dasharray="2.4 1.8"/><path d="M1.5 11.5h4.5M26 9h4.5M2.5 21h4M25.5 23h4" stroke="currentColor" stroke-opacity=".6" stroke-width="1" stroke-linecap="round"/>' +
+      '<path d="M18.4 4 9.6 17.2h6.2l-2.6 10.8 9.6-14h-6.4z" fill="currentColor"/>',
+    auto: '<path d="M7 25 21.5 10.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M21.5 10.5l2.2-2.2" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M11 5.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7zM25 15.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6zM19 3l.4 1 1 .4-1 .4-.4 1-.4-1-1-.4 1-.4z" fill="currentColor"/>'
+  };
+  var AUTO = { key: 'auto', id: 'warmth-auto', name: '自動選擇', short: '自動', en: 'WARMTH AUTO', tags: '根據對話需求智能分配模型', c1: '#C9D3E8', c2: '#8FA3C8' };
+  // 自動選擇：有圖片或長篇資料 → 雙星；在玩梗、整活、開放劇情 → 失序；其他 → 拾光
+  var CHAOS_RE = /腦洞|整活|惡搞|玩梗|吐槽|搞笑|亂來|發瘋|抽象|海龜湯|劇本殺|如果.{0,6}會怎樣|meta|分支|即興|沙盒/i;
+  function route(j) {
+    var msgs = Array.isArray(j.messages) ? j.messages : [], last = '';
+    for (var i = msgs.length - 1; i >= 0; i--) if (msgs[i] && msgs[i].role === 'user') { last = msgs[i].content; break; }
+    var txt = typeof last === 'string' ? last : Array.isArray(last) ? last.map(function (x) { return x && x.text || ''; }).join(' ') : '';
+    if (/"image_url"/.test(JSON.stringify(last)) || txt.length > 600 || /^(group|persona)$/.test(String((j.warmth || {}).k || ''))) return 'warmth-binary';
+    if (CHAOS_RE.test(txt)) return 'warmth-chaos';
+    return 'warmth-afterglow';
+  }
   // 八個風格偏好：[鍵, 名稱, 偏低時怎麼寫, 偏高時怎麼寫]
   var SLIDERS = [
     ['creative', '創意發散', '穩定、照常理回應，少做天馬行空的延伸', '多給意想不到的點子、比喻和轉折'],
@@ -145,7 +171,7 @@
     '.ywc[data-core=afterglow] .ywc-t{color:#FFE2B0}' +
     '.ywc-orb{position:absolute;inset:4px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#FFF6DC,#FFC56B 45%,#FF9E7A 80%);box-shadow:0 0 10px 2px rgba(255,197,107,.55);animation:ywc-breathe 2.6s ease-in-out infinite}' +
     '.ywc-halo{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(255,214,140,.55),rgba(255,197,107,0) 70%);opacity:0;transform:scale(.6)}' +
-    '.ywc[data-ph=gen] .ywc-halo,.ywc[data-ph=tool] .ywc-halo{animation:ywc-halo 1.6s ease-out infinite}' +
+    '.ywc[data-ph=gen] .ywc-halo,.ywc[data-ph=tool] .ywc-halo,.ywc[data-ph=back] .ywc-halo{animation:ywc-halo 1.6s ease-out infinite}.ywc[data-ph=think] .ywc-orb{animation-duration:3.6s}' +
     '.ywc[data-ph=gen] .ywc-orb{animation-duration:1.6s}' +
     '.ywc[data-ph=done] .ywc-orb{animation:ywc-gather .6s ease-in forwards}' +
     '.ywc[data-core=afterglow][data-ph=fail] .ywc-orb,.ywc[data-core=afterglow][data-ph=maint] .ywc-orb{animation:none;filter:grayscale(.7) brightness(.6);box-shadow:none}' +
@@ -159,7 +185,7 @@
     '.ywc-ring b:first-child{left:-3px}.ywc-ring b:last-child{right:-3px;width:4px;height:4px;margin-top:-2px;right:-2px;background:#D8C9FF;box-shadow:0 0 6px #B49CFF}' +
     '.ywc-ring.r2,.ywc-ring.r3{opacity:0;transition:opacity .4s}.ywc-ring.r2{inset:0;transform:rotate(60deg);animation-duration:3.4s;animation-direction:reverse}.ywc-ring.r3{inset:7px;animation-duration:1.7s}' +
     '.ywc-ring.r2 b,.ywc-ring.r3 b{width:3px;height:3px;margin-top:-1.5px;background:#fff}' +
-    '.ywc[data-ph=connect] .ywc-ring.r2,.ywc[data-ph=connect] .ywc-ring.r3,.ywc[data-ph=tool] .ywc-ring.r2{opacity:1}' +
+    '.ywc[data-ph=connect] .ywc-ring.r2,.ywc[data-ph=think] .ywc-ring.r2,.ywc[data-ph=think] .ywc-ring.r3,.ywc[data-ph=tool] .ywc-ring.r2{opacity:1}.ywc[data-ph=think] .ywc-ring{animation-duration:1.6s}' +
     '.ywc-map{position:absolute;inset:-4px;opacity:0;transition:opacity .5s,transform .5s;transform:scale(.6)}' +
     '.ywc-map i{position:absolute;width:2px;height:2px;border-radius:50%;background:#EAF2FF;box-shadow:0 0 4px #8FC8FF;animation:ywc-twinkle 1.8s ease-in-out infinite}' +
     '.ywc.img .ywc-map{opacity:1;transform:scale(1)}' +
@@ -172,7 +198,7 @@
     '.ywc[data-core=chaos] .ywc-t{color:#F5E8FF;text-shadow:-1px 0 rgba(255,95,216,.7),1px 0 rgba(79,232,255,.7)}' +
     '.ywc-bolt{position:absolute;inset:0;width:24px;height:24px;filter:drop-shadow(-1px 0 #FF5FD8) drop-shadow(1px 0 #4FE8FF);animation:ywc-jit 1.3s steps(1) infinite}' +
     '.ywc-scan{position:absolute;left:-2px;right:-2px;height:2px;top:0;background:linear-gradient(90deg,transparent,#4FE8FF,#FF5FD8,transparent);opacity:0}' +
-    '.ywc[data-core=chaos][data-ph=gen] .ywc-scan,.ywc[data-core=chaos][data-ph=tool] .ywc-scan{animation:ywc-scan .9s steps(6) infinite}' +
+    '.ywc[data-core=chaos][data-ph=gen] .ywc-scan,.ywc[data-core=chaos][data-ph=tool] .ywc-scan,.ywc[data-core=chaos][data-ph=back] .ywc-scan{animation:ywc-scan .9s steps(6) infinite}.ywc[data-core=chaos][data-ph=think] .ywc-bolt{animation-duration:.7s}' +
     '.ywc[data-core=chaos][data-ph=gen] .ywc-t,.ywc[data-core=chaos][data-ph=tool] .ywc-t{animation:ywc-glt 2.2s steps(1) infinite}' +
     '.ywc[data-core=chaos][data-ph=done] .ywc-fx{animation:ywc-out .35s steps(3) forwards}' +
     '.ywc[data-core=chaos][data-ph=fail] .ywc-bolt,.ywc[data-core=chaos][data-ph=maint] .ywc-bolt{animation:none;opacity:.5;filter:none}' +
@@ -208,7 +234,7 @@
     b.classList.toggle('quiet', p.fx === 'quiet' && r.ph !== 'fail' && r.ph !== 'maint');
     b.classList.toggle('calm', !!p.reduce);
     b.classList.toggle('img', !!r.img && c.key === 'binary' && r.ph !== 'done');
-    b.querySelector('.ywc-t').textContent = c.st[r.ph === 'done' ? 'gen' : r.ph] || '';
+    b.querySelector('.ywc-t').textContent = c.st[r.ph === 'done' ? (r.lastPh || 'gen') : r.ph] || '';
     b.classList.add('on');
     if (r.ph === 'done') hideT = setTimeout(function () { b.classList.remove('on'); }, 650);
     else if (r.ph === 'fail' || r.ph === 'maint') hideT = setTimeout(function () { b.classList.remove('on'); }, 2800);
@@ -218,18 +244,30 @@
     var r = { n: ++seq, c: c, ph: 'connect', img: img, over: false, t0: Date.now() };
     runs.push(r); if (runs.length > 12) runs.shift();
     paint(r);
+    // 連上了但一直沒有字：在思考（推理模型、或上游比較慢）
+    r.thinkT = setTimeout(function () { if (!r.over && r.ph === 'connect') { r.ph = 'think'; if (top() === r) paint(r); } }, 1400);
+    function setPh(ph) { if (r.over || r.ph === ph) return; r.ph = ph; r.lastPh = ph; if (top() === r) paint(r); }
     // 保險：兩分鐘還沒收到結尾（例如 App 沒讀完回應）就收起來
     r.guard = setTimeout(function () { fin(r, 'end'); }, 120000);
     return {
-      gen: function () { if (!r.over && r.ph === 'connect') { r.ph = 'gen'; if (top() === r) paint(r); } },
-      tool: function () { if (!r.over && r.ph !== 'tool') { r.ph = 'tool'; if (top() === r) paint(r); } },
+      think: function () { if (r.ph === 'connect') setPh('think'); },
+      gen: function () {
+        if (r.over || r.ph === 'gen' || r.ph === 'tool' || r.ph === 'back') return;
+        clearTimeout(r.thinkT);
+        // 上一次這個核心失敗過：先說「重新亮起」，一下子再換成生成中
+        if (broken[c.key]) { broken[c.key] = 0; setPh('back'); setTimeout(function () { if (r.ph === 'back') setPh('gen'); }, 1300); }
+        else setPh('gen');
+      },
+      tool: function () { setPh('tool'); },
       done: function () { fin(r, 'done'); },
       fail: function (why) { fin(r, why || 'fail'); },
       end: function () { fin(r, 'end'); }
     };
   }
+  var broken = {};
   function fin(r, how) {
-    if (r.over) return; r.over = true; clearTimeout(r.guard);
+    if (r.over) return; r.over = true; clearTimeout(r.guard); clearTimeout(r.thinkT);
+    if (how === 'fail' || how === 'maint') broken[r.c.key] = 1;
     var next = top();
     if (how === 'done') { play(r.c.key); if (!next) { r.ph = 'done'; paint(r); } }
     else if (how === 'fail' || how === 'maint') { r.ph = how; paint(r); }
@@ -241,7 +279,7 @@
     var c = core(k); if (!c) return;
     ac();
     var h = start(c, c.key === 'binary');
-    setTimeout(h.gen, 1600); setTimeout(h.done, 3600);
+    setTimeout(h.gen, 2600); setTimeout(h.done, 4800);
   }
 
   // ---------- 接在官方的 fetch 外面 ----------
@@ -255,8 +293,10 @@
     var url = typeof input === 'string' ? input : (input && input.url) || '';
     if (!isOfficialChat(url, init)) return inner.apply(this, arguments);
     var j; try { j = JSON.parse(init.body); } catch (e) { return inner.apply(this, arguments); }
+    if (j && j.model === AUTO.id) { j.model = route(j); init = Object.assign({}, init, { body: JSON.stringify(j) }); }
     var c = j && core(j.model), w = (j && j.warmth) || {};
-    if (!c || !(String(w.p || '') === 'chat' || TALK_K.test(String(w.k || '')))) return inner.apply(this, arguments);
+    if (!(String(w.p || '') === 'chat' || TALK_K.test(String(w.k || '')))) return inner.call(this, input, init);   // 記憶整理這類背景請求：不加風格、不顯示動畫
+    if (!c) return inner.call(this, input, init);
     var p = prefs();
     if (p.on && Array.isArray(j.messages)) {
       var i = 0; while (i < j.messages.length && j.messages[i] && j.messages[i].role === 'system') i++;
@@ -275,8 +315,12 @@
       var dec = new TextDecoder(), tail = '';
       var ts = new TransformStream({
         transform: function (chunk, ctl) {
-          ctl.enqueue(chunk); h.gen();
-          try { var s = tail + dec.decode(chunk, { stream: true }); if (s.indexOf('"tool_calls"') >= 0) h.tool(); tail = s.slice(-24); } catch (e) { /* 略過 */ }
+          ctl.enqueue(chunk);
+          var s = '';
+          try { s = tail + dec.decode(chunk, { stream: true }); tail = s.slice(-24); } catch (e) { /* 略過 */ }
+          if (s.indexOf('"tool_calls"') >= 0) h.tool();
+          else if (/"content": ?"[^"]/.test(s) || s.indexOf('data:') < 0) h.gen();   // 有字了（或不是串流，一次回完整 JSON）
+          else if (/"reasoning(_content)?": ?"[^"]/.test(s)) h.think();
         },
         flush: function () { h.done(); }
       });
@@ -290,6 +334,7 @@
 
   window.YWCores = {
     list: function () { return CORES.slice(); },
+    AUTO: AUTO, glyph: function (k) { return GLYPH[k] || ''; }, route: route,
     byId: function (id) { return core(id); },
     get: get, set: set, reset: reset, prefs: prefs, setPrefs: setPrefs,
     promptFor: promptFor, exportConfig: exportConfig, importConfig: importConfig,

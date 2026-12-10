@@ -8,11 +8,6 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var el = null, st = null;
-  var GLYPH = {
-    afterglow: '<circle cx="16" cy="16" r="6.5" fill="#FFF3D6"/><circle cx="16" cy="16" r="10.5" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.2"/><path d="M16 2.8v3.4M16 25.8v3.4M2.8 16h3.4M25.8 16h3.4" stroke="rgba(255,255,255,.6)" stroke-width="1.4" stroke-linecap="round"/>',
-    binary: '<ellipse cx="16" cy="16" rx="12.5" ry="5" transform="rotate(-24 16 16)" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.3"/><circle cx="11.2" cy="18.2" r="4.4" fill="#fff"/><circle cx="21.4" cy="13.4" r="3" fill="rgba(255,255,255,.85)"/>',
-    chaos: '<path d="M18 3.5 8 17.4h6.6l-2.2 11.1 11.6-15.1h-6.9z" fill="#fff"/><path d="M5 9h4M23 23h4M24 6.5h3" stroke="rgba(255,255,255,.55)" stroke-width="1.4" stroke-linecap="round"/>'
-  };
 
   function toast(t) { var tt = $('#toast'); if (!tt) return; tt.textContent = t; tt.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { tt.classList.remove('on'); }, 2600); }
   function sw(id, label, sub, on) { return '<label class="switch"><span>' + label + (sub ? '<small>' + sub + '</small>' : '') + '</span><input class="sw" id="' + id + '" type="checkbox" role="switch"' + (on ? ' checked' : '') + '></label>'; }
@@ -30,7 +25,7 @@
       return '<button type="button" role="tab" data-cs="tab" data-k="' + x.key + '" aria-selected="' + on + '" style="--c1:' + x.c1 + ';--c2:' + x.c2 + '"><b>' + esc(x.short) + '</b><small>' + esc(x.en) + '</small>' + (st.current === x.id ? '<i aria-label="使用中"></i>' : '') + '</button>';
     }).join('') + '</div>';
     // 核心介紹
-    h += '<section class="cs-hero" aria-labelledby="cs-name"><div class="cs-em" aria-hidden="true"><svg viewBox="0 0 32 32">' + GLYPH[c.key] + '</svg></div>' +
+    h += '<section class="cs-hero" aria-labelledby="cs-name"><div class="cs-em" aria-hidden="true"><svg viewBox="0 0 32 32">' + C.glyph(c.key) + '</svg></div>' +
       '<div class="cs-id"><small>WARMTH INTELLIGENCE SYSTEM · ' + esc(c.no) + '</small><b id="cs-name">' + esc(c.name) + '</b><span class="cs-en">' + esc(c.en.split('').join(' ')) + '</span></div>' +
       '<p class="cs-line">' + esc(c.line) + '</p><p class="cs-zh">' + esc(c.kind) + '・' + esc(c.zh) + '</p>' +
       '<div class="cs-acts"><button type="button" class="btn" data-cs="preview">試看動畫與音效</button>' +

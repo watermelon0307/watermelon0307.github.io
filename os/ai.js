@@ -40,6 +40,7 @@
     { id: 'warmth', name: '餘溫官方', sub: '免金鑰 · 每天虹幣看會員；自接 API 需微光以上', preset: 'warmth', keyless: true, hidden: !(OFFICIAL && OFFICIAL.v1), c: ['#DDE8FF', '#8F7BFF'], g: 'moon', key: '免填', base: OFFICIAL ? OFFICIAL.v1 : '',
       groups: [{ name: '餘溫官方', models: [
         // 三種智能核心（拾光／雙星／失序）：都扣每天的基礎聊天額度；後端沒設好的核心會自動改用一般模型
+        { label: '自動選擇 WARMTH AUTO', short: '自動', id: 'warmth-auto', tag: '自動', vision: true, note: '根據對話需求分配：有圖片或長篇資料用雙星、玩梗即興用失序、其他用拾光；用每天的聊天額度' },
         { label: '餘溫・拾光 AFTERGLOW', short: '拾光', id: 'warmth-afterglow', tag: '綜合', vision: true, note: 'Every moment leaves a little light. 自然、細膩的日常聊天與敘事：角色演繹、日記、書信、長篇故事；用每天的聊天額度' },
         { label: '餘溫・雙星 BINARY', short: '雙星', id: 'warmth-binary', tag: '多模態', vision: true, note: 'Two stars. Infinite perspectives. 看得懂圖片與長篇資料：立繪分析、世界觀、群聊、學習與知識問答；用每天的聊天額度' },
         { label: '餘溫・失序 CHAOS', short: '失序', id: 'warmth-chaos', tag: '創意', vision: false, note: 'Order is only one possibility. 創意發散、玩梗與即興：心理懸疑、海龜湯、劇本殺、自由沙盒、辯論；用每天的聊天額度' },
@@ -257,14 +258,20 @@
       h += '<section class="hero"><small>還沒有設定 AI</small><div class="who"><span style="min-width:0"><b>角色現在用離線示範回覆</b><span>接上任何一家 AI，TA 們就會用真正的 AI 跟你聊天。</span></span></div>' +
         '<div class="acts"><button type="button" class="btn p" data-act="add">' + ico('plus') + '新增 AI 服務</button></div></section>';
     }
-    // 餘溫智能核心（拾光／雙星／失序）：點了打開模型調配台（core-studio.js）
+    // 選擇智能模型（自動／拾光／雙星／失序）：換的是「餘溫官方」那個服務的模型；齒輪打開模型調配台（core-studio.js）
     var YC = null; try { YC = window.top.YWCores || null; } catch (e) { /* 略過 */ }
-    if (YC && window.YWStudio && OFFICIAL && OFFICIAL.v1) {
-      var cur = officialDef(), GL = { afterglow: '<circle cx="16" cy="16" r="6.5" fill="#FFF3D6"/><circle cx="16" cy="16" r="10.5" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.4"/>', binary: '<ellipse cx="16" cy="16" rx="12.5" ry="5" transform="rotate(-24 16 16)" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="1.5"/><circle cx="11.2" cy="18.2" r="4.4" fill="#fff"/><circle cx="21.4" cy="13.4" r="3" fill="rgba(255,255,255,.85)"/>', chaos: '<path d="M18 3.5 8 17.4h6.6l-2.2 11.1 11.6-15.1h-6.9z" fill="#fff"/>' };
-      h += sec('餘溫智能核心');
-      h += '<div class="gc cores"><div class="cores-row">' + YC.list().map(function (c) {
-        return '<button type="button" data-act="studio" data-k="' + c.key + '" style="--c1:' + c.c1 + ';--c2:' + c.c2 + '" aria-label="' + esc(c.name + ' ' + c.en + (cur && cur.model === c.id ? '（使用中）' : '') + '，打開模型調配台') + '"><span class="dot"><svg viewBox="0 0 32 32" aria-hidden="true">' + GL[c.key] + '</svg></span><b>' + esc(c.short) + '</b><small>' + esc(c.en) + '</small>' + (cur && cur.model === c.id ? '<i aria-hidden="true"></i>' : '') + '</button>';
-      }).join('') + '</div><button type="button" class="btn block" data-act="studio">模型調配台：運行模式、風格、動畫與音效</button></div>';
+    if (YC && YC.glyph && window.YWStudio && OFFICIAL && OFFICIAL.v1) {
+      var od = officialSaved(), curM = od ? od.model : '', opts = [YC.AUTO].concat(YC.list()), curO = opts.filter(function (o) { return o.id === curM; })[0];
+      h += sec('智能模型');
+      h += '<div class="gc pick"><div class="pick-h"><span><b id="pick-t">選擇智能模型</b><small>選擇適合當前對話的思考方式</small></span><button type="button" class="pick-gear" data-act="studio" aria-label="模型調配台：運行模式、風格、動畫與音效"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div>' +
+        '<div class="pick-list" role="radiogroup" aria-labelledby="pick-t">' + opts.map(function (o) {
+          var on = o.id === curM;
+          return '<button type="button" role="radio" aria-checked="' + on + '" class="pick-o' + (on ? ' on' : '') + '" data-act="core-pick" data-id="' + o.id + '" style="--c1:' + o.c1 + ';--c2:' + o.c2 + '"' + (od ? '' : ' disabled') + '>' +
+            '<span class="pick-ic" aria-hidden="true"><svg viewBox="0 0 32 32">' + YC.glyph(o.key) + '</svg></span><span class="pick-tx"><b>' + esc(o.key === 'auto' ? o.name : o.name) + '</b><em>' + esc(o.en) + '</em><small>' + esc(o.tags) + '</small></span><i class="pick-r" aria-hidden="true"></i></button>';
+        }).join('') + '</div>' +
+        '<div class="pick-f"><span>目前選擇</span><b style="--c1:' + (curO ? curO.c1 : '#8FB8FF') + '">' + esc(curO ? curO.en : (od ? '其他模型' : '尚未加入餘溫官方')) + '</b></div>' +
+        (od ? '' : '<p class="note">先在下面加入「餘溫官方」服務，就能在這裡選智能模型。</p>') +
+        (od && data.defaultId !== od.id ? '<p class="note">角色現在用的是別的 AI 服務；選了這裡的模型會一起把「餘溫官方」設為預設。</p>' : '') + '</div>';
     }
     // 已設定的服務
     h += sec('已設定的 AI 服務');
@@ -354,17 +361,22 @@
     }, function () { put('bad', '暫時連不到後端'); });
   }
   function sec(t) { return '<h2 class="sec">' + esc(t) + '</h2>'; }
-  // 預設的服務是「餘溫官方」時回傳它（調配台可以直接換核心）
-  function officialDef() {
+  // 「餘溫官方」這個服務（有好幾個時優先拿預設的那個）
+  function officialSaved() {
     if (!OFFICIAL || !OFFICIAL.v1) return null;
-    for (var i = 0; i < data.list.length; i++) { var sv = data.list[i]; if (sv.id === data.defaultId && String(sv.baseUrl || '').replace(/\/+$/, '') === String(OFFICIAL.v1).replace(/\/+$/, '')) return sv; }
-    return null;
+    var want = String(OFFICIAL.v1).replace(/\/+$/, ''), hit = null;
+    data.list.forEach(function (sv) { if (String(sv.baseUrl || '').replace(/\/+$/, '') === want && (!hit || sv.id === data.defaultId)) hit = sv; });
+    return hit;
+  }
+  function pickCore(model) {
+    var od = officialSaved(); if (!od) return Promise.reject(new Error('還沒有加入餘溫官方'));
+    return api('/api/providers', { body: { id: od.id, kind: od.kind, preset: od.preset, name: od.name, baseUrl: od.baseUrl, model: model, vision: model !== 'warmth-chaos', tools: typeof od.tools === 'boolean' ? od.tools : true } })
+      .then(function () { if (data.defaultId !== od.id) return api('/api/providers/' + encodeURIComponent(od.id) + '/default', { body: {} }); })
+      .then(function () { bump(); return load(); });
   }
   function openStudio(k) {
-    var od = officialDef();
-    window.YWStudio.open({ key: k || (od && od.model) || 'binary', current: od ? od.model : '', use: od && !od.fromEnv ? function (model) {
-      return api('/api/providers', { body: { id: od.id, kind: od.kind, preset: od.preset, name: od.name, baseUrl: od.baseUrl, model: model, vision: model !== 'warmth-chaos', tools: typeof od.tools === 'boolean' ? od.tools : true } }).then(function () { bump(); return load(); });
-    } : null });
+    var cur = officialSaved(), ck = k || (cur && cur.model) || 'binary';
+    window.YWStudio.open({ key: ck === 'warmth-auto' ? 'afterglow' : ck, current: cur ? cur.model : '', use: cur ? pickCore : null });
   }
   function ico(n) {
     var d = { plus: 'M12 5v14M5 12h14', pulse: 'M3 12h4l2.5-6 4 12 2.5-6H21', trash: 'M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9 7V4h6v3', star: 'M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z', edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z' }[n] || '';
@@ -672,6 +684,12 @@
     var a = b.getAttribute('data-act'), id = b.getAttribute('data-id');
     if (a === 'back') { if (window.YWStudio && window.YWStudio.isOpen()) window.YWStudio.close(); else if (!$('#editor').hidden) closeEditor(); else W.back(); }
     else if (a === 'studio') openStudio(b.getAttribute('data-k'));
+    else if (a === 'core-pick') {
+      var mid = b.getAttribute('data-id'); if (b.getAttribute('aria-checked') === 'true') return;
+      Array.prototype.forEach.call(document.querySelectorAll('[data-act=core-pick]'), function (x) { x.disabled = true; });
+      pickCore(mid).then(function () { var YC2 = window.top.YWCores, o = mid === 'warmth-auto' ? YC2.AUTO : YC2.byId(mid); toast('之後由' + (o ? o.name : mid) + '回覆'); var nb = document.querySelector('[data-act=core-pick][data-id="' + mid + '"]'); if (nb) nb.focus(); })
+        .catch(function (er) { toast((er && er.message) || '沒有換成功'); Array.prototype.forEach.call(document.querySelectorAll('[data-act=core-pick]'), function (x) { x.disabled = false; }); });
+    }
     else if (a === 'add') openEditor(null);
     else if (a === 'row') { var sv = savedById(id); if (sv) openSheet(sv); }
     else if (a === 'sheet-close') closeSheet();

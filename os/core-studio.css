@@ -53,17 +53,32 @@
 .cs-pad { height: 20px; }
 .cs-sec-core { margin-top: 0; }
 
-/* AI 服務首頁：三個核心的小卡 */
-.cores { padding: 14px; }
-.cores-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.cores-row button { position: relative; min-height: 84px; padding: 10px 6px 8px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: linear-gradient(160deg, color-mix(in srgb, var(--c1) 22%, transparent), color-mix(in srgb, var(--c2) 10%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c1) 35%, transparent); transition: transform .15s; }
-.cores-row button:active { transform: scale(.97); }
-.cores-row .dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(150deg, var(--c1), var(--c2)); box-shadow: 0 6px 14px -6px var(--c1); }
-.cores-row .dot svg { width: 18px; height: 18px; }
-.cores-row b { font-size: 14px; font-weight: 800; }
-.cores-row small { font-size: 9px; font-weight: 800; letter-spacing: .18em; color: var(--sub); }
-.cores-row i { position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 8px var(--mint); }
-.cores .btn { margin-top: 12px; }
+/* AI 服務首頁：選擇智能模型 */
+.pick { padding: 16px 14px 12px; }
+.pick-h { display: flex; align-items: flex-start; gap: 10px; padding: 0 4px 12px; }
+.pick-h > span { flex: 1; }
+.pick-h b { display: block; font-size: 17px; font-weight: 850; }
+.pick-h small { display: block; margin-top: 3px; font-size: 12px; color: var(--dim); }
+.pick-gear { flex: none; width: 40px; height: 40px; margin: -6px -4px 0 0; border-radius: 50%; display: grid; place-items: center; color: var(--sub); }
+.pick-gear svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.pick-list { display: grid; gap: 8px; }
+.pick-o { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border-radius: 18px; text-align: left; background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .1); transition: box-shadow .25s, background .25s, transform .15s; }
+.pick-o:active { transform: scale(.985); }
+.pick-o:disabled { opacity: .55; }
+.pick-o.on { background: color-mix(in srgb, var(--c1) 8%, transparent); box-shadow: inset 0 0 0 1.6px color-mix(in srgb, var(--c1) 80%, transparent), 0 10px 26px -18px var(--c1); }
+.pick-ic { flex: none; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; color: var(--c1); background: color-mix(in srgb, var(--c1) 14%, rgba(255, 255, 255, .03)); }
+.pick-ic svg { width: 30px; height: 30px; }
+.pick-tx { flex: 1; min-width: 0; }
+.pick-tx b { display: block; font-size: 15px; font-weight: 800; }
+.pick-tx em { display: block; margin-top: 1px; font-size: 10.5px; font-style: normal; font-weight: 700; letter-spacing: .14em; color: var(--sub); }
+.pick-tx small { display: block; margin-top: 3px; font-size: 12px; color: var(--dim); }
+.pick-r { flex: none; width: 22px; height: 22px; border-radius: 50%; background: rgba(255, 255, 255, .14); position: relative; }
+.pick-o.on .pick-r { background: var(--c1); }
+.pick-o.on .pick-r::after { content: ""; position: absolute; left: 7.5px; top: 4.5px; width: 5px; height: 9px; border: solid #17121F; border-width: 0 2.2px 2.2px 0; transform: rotate(45deg); }
+.pick-f { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 4px 0; padding-top: 12px; box-shadow: inset 0 1px 0 var(--line); font-size: 12.5px; color: var(--dim); }
+.pick-f b { font-size: 13px; font-weight: 800; letter-spacing: .12em; color: var(--c1); }
+.pick .note { margin: 10px 4px 0; }
+.cs-em { color: #fff; }
 
 @media (prefers-reduced-motion: reduce) { .cs-em { animation: none; } }
 #cs-title:focus { outline: none; }
