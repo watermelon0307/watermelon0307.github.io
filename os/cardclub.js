@@ -217,6 +217,7 @@
     var live = ls('warmth.cardclub.live'), t = tier(ST.rank);
     var demo = [{ c: 'crimson', k: 'num', n: 7 }, { c: 'azure', k: 'rev', n: -1 }, { c: null, k: 'rift', n: -1 }, { c: 'verdant', k: 'num', n: 3 }, { c: 'amber', k: 'double', n: -1 }];
     return '<div class="cc-scroll">' + topbar('卡牌俱樂部', 'WARMTH CARD CLUB', '<button type="button" class="cc-ib" data-a="settings" aria-label="設定">' + ic('gear') + '</button>') +
+      '<nav class="cc-games" aria-label="選擇牌桌"><span class="cc-game on" aria-current="page"><b>C01</b>虹色失序</span><a class="cc-game" href="CatPanic.html"><b>C05</b>失控貓咪</a></nav>' +
       '<section class="cc-hero">' +
       '<div class="cc-fan" aria-hidden="true">' + demo.map(function (c, i) { return CARDS.html(c, { style: '--i:' + (i - 2) }); }).join('') + '</div>' +
       '<p class="cc-kicker">C01 ・ 色彩・策略・心理博弈</p><h1 class="cc-h1">虹色失序</h1><p class="cc-en">CHROMATIC CHAOS</p>' +
