@@ -265,3 +265,10 @@ SOFTWARE.
   - 沒有使用任何 CC BY-SA 的資料（例如維基百科的統計）。
 - 沒有使用任何 GPL 授權的程式或資料（SKK 辭書、libpinyin 資料、HanziLookup 等）。
 - KanjiVG（CC BY-SA 3.0）只在開發時用來量手寫辨識的正確率，沒有任何部分進入倉庫或資料檔。
+
+
+## 空盒子（Empty Box）美術素材
+
+- 位置：`assets/sprites/zuojian/`（左見立繪）、`assets/sprites/linchuang/`（林創立繪）、`assets/vnskin/emptybox/`（對話框、選單字樣、選項條、面板、117 張背景）
+- 來源：遊戲《空盒子》（Empty Box）的官方美術，從遊戲檔案轉成 webp
+- 使用：餘溫的視覺小說模式。專案擁有者表示已取得使用同意（2026-12-10）；著作權屬原權利人，不適用本專案的授權條款

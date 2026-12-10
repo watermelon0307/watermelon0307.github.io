@@ -55,7 +55,8 @@
       amb: ['off', 'low', 'mid'].indexOf(o.amb) >= 0 ? o.amb : 'off',
       voice: o.voice !== false, l2d: o.l2d !== false, wide: o.wide !== false, hint: o.hint === true, split: o.split !== false, raw: o.raw === true,
       // 介面與背景包（vn-skin.js，只存在這台裝置）：skin＝用哪一包；bg[聊天室]＝這段聊天固定用哪張背景（沒有＝依時段）
-      skin: typeof o.skin === 'string' && /^u:\w+$/.test(o.skin) ? o.skin : '', bg: obj(o.bg)
+      // skin：''＝還沒選過（用內建的空盒子）、'none'＝餘溫原本的樣子、'b:…' 內建、'u:…' 這台裝置匯入的
+      skin: typeof o.skin === 'string' && /^(u:\w+|b:[\w-]+|none)$/.test(o.skin) ? o.skin : '', bg: obj(o.bg)
     };
   }
   function setPrefs(fn) { var p = prefs(); fn(p); try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { /* 空間不夠就算了 */ } return p; }
@@ -175,8 +176,10 @@
     });
     return skP;
   }
+  var SKIN_DEF = 'b:emptybox';
+  function skinId() { var s = prefs().skin; return s === 'none' ? '' : (s || SKIN_DEF); }
   function skinPrep() {
-    var id = prefs().skin;
+    var id = skinId();
     return loadSkinJs().then(function (S) {
       if (!S) return null;
       return S.list().then(function (l) { SK_LIST = l || []; return id ? S.load(id) : null; });
@@ -252,6 +255,11 @@
           if (sug) { ART[ch.id] = Object.assign({}, art, { pack: sug, packAuto: 1 }); saveArt(ch, function (a) { a.pack = sug; a.packAuto = 1; }, null, true); }
         }
         var pid = artOf(ch.id).pack;
+        // 綁的是別台裝置匯入的包（這台沒有）：這台先用對得上的內建包，不改存檔
+        if (/^u:/.test(pid || '') && !PK_LOCAL.some(function (x) { return x.id === pid; })) {
+          var alt = P.suggest(ch);
+          if (/^b:/.test(alt || '')) { ART[ch.id] = Object.assign({}, artOf(ch.id), { pack: alt }); pid = alt; }
+        }
         return pid ? packLoad(pid) : null;
       }));
     }).catch(function () { return null; });
@@ -2257,11 +2265,11 @@
   function openSettings() {
     var v = V; if (!v) return;
     var p = prefs(), wideOK = !!winEl() && !!(winEl().parentElement && winEl().parentElement.classList.contains('wos-tab'));
-    var skOpts = [['', '餘溫']].concat(SK_LIST.map(function (k) { return [k.id, k.name]; }));
-    if (p.skin && !skOpts.some(function (o) { return o[0] === p.skin; })) skOpts.push([p.skin, '這台裝置沒有的介面包']);
+    var skCur = skinId() || 'none', skOpts = [['none', '餘溫']].concat(SK_LIST.map(function (k) { return [k.id, k.name]; }));
+    if (skCur !== 'none' && !skOpts.some(function (o) { return o[0] === skCur; })) skOpts.push([skCur, '這台裝置沒有的介面包']);
     var curBg = SK && SK.scenes.length ? (skinScene(v) || {}) : null;
-    var html = '<div class="vn-sec">介面風格<em>介面包（對話框、選單字樣、背景圖）只存在這台裝置，不會上傳</em></div>' + seg('skin', skOpts, p.skin) +
-      '<div class="vn-pk-act"><button type="button" class="vn-btn q" data-p="skimp">匯入介面／背景包（zip）</button>' + (SK ? '<button type="button" class="vn-btn q" data-p="skdel">刪除這個介面包</button>' : '') + '</div>' +
+    var html = '<div class="vn-sec">介面風格<em>空盒子是內建的；自己匯入的介面包只存在這台裝置，不會上傳</em></div>' + seg('skin', skOpts, skCur) +
+      '<div class="vn-pk-act"><button type="button" class="vn-btn q" data-p="skimp">匯入介面／背景包（zip）</button>' + (SK && /^u:/.test(SK.id) ? '<button type="button" class="vn-btn q" data-p="skdel">刪除這個介面包</button>' : '') + '</div>' +
       (curBg ? '<div class="vn-sec">背景<em>' + (p.bg[v.conv] ? '這段聊天固定用這張' : '依每一句說出的時段換') + '</em></div><button type="button" class="vn-btn wide vn-bgnow" data-p="bgpick"><span class="th" style="background-image:url(&quot;' + esc(curBg.url || '') + '&quot;)"></span><span>' + esc(curBg.name || '') + '・換背景</span></button>' : '') +
       '<div class="vn-sec">文字速度</div>' + seg('speed', [['slow', '慢'], ['mid', '適中'], ['fast', '快'], ['now', '立即']], p.speed) +
       '<div class="vn-sec">自動播放時停留<em>依每句的字數停留，這是整體的快慢</em></div>' + seg('dwell', [['short', '短'], ['mid', '適中'], ['long', '長']], p.dwell) +
@@ -2332,7 +2340,7 @@
     inp.click();
   }
   function skinDelete() {
-    var v = V, id = prefs().skin; if (!v || !id) return;
+    var v = V, id = prefs().skin; if (!v || !/^u:/.test(id || '')) return;
     confirmDlg('刪除「' + (SK ? SK.name : '這個介面包') + '」？', '只刪這台裝置裡的。刪了要重新匯入 zip 才會回來。', '刪除', function () {
       loadSkinJs().then(function (S) { return S && S.remove(id); }).then(function () { useSkin('', function () { toast('刪掉了'); openSettings(); }); });
     });

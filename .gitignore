@@ -5,6 +5,6 @@ __pycache__/
 *.pyc
 tools/ime/.cache/
 
-# 從自己買的遊戲解包出來的立繪、介面、背景：只放在本機，不推上公開網站
+# 本機的素材工作資料夾（解包、轉檔用）。已授權的空盒子素材另外放在 assets/sprites/zuojian、linchuang 和 assets/vnskin/emptybox
 vn-assets/
 *.vnpack.zip

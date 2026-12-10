@@ -14,6 +14,8 @@
   'use strict';
   if (root.YWVNSkin) return;
   var HERE = document.currentScript ? document.currentScript.src : location.href;
+  // 內建的介面包放在 assets/vnskin/<id>/（同一種 manifest），代號 b:<id>；空盒子經過授權，預設就用它
+  var BUILTIN = [{ id: 'emptybox', name: '空盒子' }], BASE = new URL('../assets/vnskin/', HERE).href;
   var STYLES = { ebox: 1 }, TIMES = { dawn: 1, day: 1, dusk: 1, night: 1 }, MENU = ['history', 'save', 'load', 'skip', 'auto', 'preferences', 'back'];
   var FILE_RE = /^[\w-]+(\/[\w.-]+)*\.(webp|png|jpe?g)$/i, ID_RE = /^[\w][\w ./-]{0,80}$/;
   var MAX_ZIP = 260 * 1024 * 1024, MAX_FILE = 16 * 1024 * 1024, MAX_N = 600;
@@ -41,7 +43,7 @@
   function list() {
     return tx('readonly', function (s) { return s.getAll(); }).then(function (all) {
       return (all || []).map(function (r) { return { id: 'u:' + r.id, name: r.name, style: r.manifest.style, scenes: r.manifest.scenes.length, size: r.size, at: r.at }; }).sort(function (a, b) { return b.at - a.at; });
-    }).catch(function () { return []; });
+    }).catch(function () { return []; }).then(function (l) { return BUILTIN.map(function (b) { return { id: 'b:' + b.id, name: b.name, builtin: true }; }).concat(l); });
   }
 
   // ---------- manifest：只留認得的欄位 ----------
@@ -107,8 +109,20 @@
   var cache = {};
   function load(sid) {
     sid = String(sid || '');
-    if (!/^u:/.test(sid)) return Promise.resolve(null);
     if (cache[sid]) return cache[sid];
+    if (/^b:[\w-]+$/.test(sid) && BUILTIN.some(function (b) { return 'b:' + b.id === sid; })) {
+      var dir = BASE + sid.slice(2) + '/';
+      return (cache[sid] = fetch(dir + 'manifest.json').then(function (r) { if (!r.ok) throw new Error('manifest'); return r.json(); }).then(function (raw) {
+        var m = clean(raw); if (!m) return null;
+        var url = function (f) { return dir + f; };
+        var ui = {}; Object.keys(m.ui).forEach(function (k) { ui[k] = url(m.ui[k]); });
+        var menu = {}; Object.keys(m.menu).forEach(function (k) { var e = m.menu[k]; menu[k] = { idle: url(e.idle), hover: url(e.hover), ar: e.ar }; });
+        var gn = {}, cnt = {}; m.groups.forEach(function (g) { gn[g.id] = g.name; });
+        var scenes = m.scenes.map(function (x) { var k = x.group || '', no = cnt[k] = (cnt[k] || 0) + 1; return { id: x.id, name: x.name || (gn[k] ? gn[k] + ' ' + no : x.id.split('/').pop()), group: x.group, time: x.time, url: url(x.file) }; });
+        return { id: sid, name: m.name, style: m.style, ui: ui, menu: menu, groups: m.groups, scenes: scenes, auto: m.auto, names: m.names || {}, builtin: true, made: {} };
+      }).catch(function () { delete cache[sid]; return null; }));
+    }
+    if (!/^u:/.test(sid)) return Promise.resolve(null);
     var p = tx('readonly', function (s) { return s.get(sid.slice(2)); }).then(function (rec) {
       if (!rec || !rec.manifest) return null;
       var m = rec.manifest, made = {};

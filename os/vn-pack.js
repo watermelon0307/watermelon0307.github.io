@@ -13,7 +13,7 @@
 (function (root) {
   'use strict';
   if (root.YWVNPack) return;
-  var BUILTIN = [{ id: 'load_president', name: 'Load・學生會長' }];
+  var BUILTIN = [{ id: 'load_president', name: 'Load・學生會長' }, { id: 'zuojian', name: '左見・空盒子' }, { id: 'linchuang', name: '林創・空盒子' }];
   var HERE = document.currentScript ? document.currentScript.src : location.href, BASE = new URL('../assets/sprites/', HERE).href;
 
   // ---------- 表情名稱 → 情緒 ----------
@@ -269,7 +269,11 @@
   }
   function builtins() { return BUILTIN.map(function (b) { return { id: 'b:' + b.id, name: b.name }; }); }
   // 角色的名字或人設對得上內建包的 suggestFor：回傳包 id（還沒設定劇情立繪時自動套用）
-  var SUGGEST = { 'b:load_president': { names: ['load'], keywords: ['學生會長'] } };
+  var SUGGEST = {
+    'b:load_president': { names: ['load'], keywords: ['學生會長'] },
+    'b:zuojian': { names: ['左見', '左见', '左見見', 'zuo jian', 'zuojian'], keywords: ['左見', '左见'] },
+    'b:linchuang': { names: ['林創', '林创', 'lin chuang', 'linchuang'], keywords: ['林創', '林创'] }
+  };
   function suggest(ch) {
     if (!ch) return '';
     var nm = String(ch.name || '').trim().toLowerCase(), all = '';
