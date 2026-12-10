@@ -3,7 +3,8 @@
    ・內建包放在 assets/sprites/<包名>/，manifest.json 列出每一張：服裝（outfit）、中文名稱、情緒、分類、是不是說話（張嘴）版、是不是變體
    ・使用者也可以匯入自己的包（zip，裡面放照同樣命名規則的 png／webp），存在這台裝置的 IndexedDB，可以刪
      zip 裡有 manifest.json（和內建包同一種格式：outfits、costumes、files[].file 指向子資料夾裡的圖）就照它分服裝、姿勢與表情；
-     manifest 的 suggestFor（名字、關鍵字）對得上的角色，第一次進劇情模式會自動綁上這包
+     manifest 的 suggestFor（名字、關鍵字）對得上的角色，第一次進劇情模式會自動綁上這包；
+     outfits[].chin ＝ 下巴在整張圖的哪個高度（0～1，例如 0.24）：出選項時排在下巴下面、不擋臉，沒寫就當 0.25
    ・角色綁哪一包存在聊天設定 vnArt.pack（"b:load_president" 內建；"u:xxxx" 本機匯入），穿哪套存在 vnArt.outfit，
      跟著雲端存檔走；換到沒有那個本機包的裝置上，就當作沒有綁
    命名規則：normal、smile、happy、angry、crazy、cry、cute_sad、worry、okfine、shy、shy_happy、shy_okfine、shy_worry……
@@ -174,7 +175,7 @@
       name: str(m.name, 24), suggestFor: sf,
       costumes: idl(m.costumes, function (o) { return { id: o.id, name: str(o.name, 20) || o.id }; }),
       poses: idl(m.poses, function (o) { return { id: o.id, name: str(o.name, 20) || o.id }; }),
-      outfits: idl(m.outfits, function (o) { return { id: o.id, name: str(o.name, 24) || o.id, costume: ID_RE.test(o.costume) ? o.costume : undefined, pose: o.pose === 'side' ? 'side' : 'front', fallback: ID_RE.test(o.fallback) ? o.fallback : undefined, strict: o.strict === true || undefined, special: o.special === true || undefined }; }),
+      outfits: idl(m.outfits, function (o) { return { id: o.id, name: str(o.name, 24) || o.id, costume: ID_RE.test(o.costume) ? o.costume : undefined, pose: o.pose === 'side' ? 'side' : 'front', fallback: ID_RE.test(o.fallback) ? o.fallback : undefined, strict: o.strict === true || undefined, special: o.special === true || undefined, chin: +o.chin > 0.02 && +o.chin < 0.95 ? +o.chin : undefined }; }),
       files: m.files.filter(function (f) { return f && FILE_RE.test(f.file); }).slice(0, MAX_N * 2).map(function (f) {
         var o = { file: f.file, key: str(f.key, 40), outfit: ID_RE.test(f.outfit) ? f.outfit : undefined, emotion: str(f.emotion, 20), name: str(f.name, 40), category: str(f.category, 20) };
         if (typeof f.say === 'boolean') o.say = f.say; if (typeof f.variant === 'boolean') o.variant = f.variant;

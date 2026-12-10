@@ -745,6 +745,7 @@
     v.boxTop = r.top > 0 && r.top < h ? Math.round(r.top) : Math.round(h * 0.76);
     v.el.style.setProperty('--vn-boxh', Math.round(h - v.boxTop) + 'px');
     v.el.style.setProperty('--vn-cgb', Math.round(h - v.boxTop + 40) + 'px');
+    fitChoices();
   }
   // 人物站的位置（給場景決定道具放哪一側）：一對一靠右三分之一；群聊大家分散
   function figX() { var v = V; if (ebox() && !v.src.group) return 0.5; return v.src.group ? 0.62 : v.land ? 0.7 : 0.64; }
@@ -1594,6 +1595,7 @@
       if (!v.src.group && !tagDone) { tagDone = true; placeTag(s, x - w / 2, H0 - bottom - h, h); }
     });
     if (v.src.group || !shown.length) placeTag(null);
+    fitChoices();
   }
   function placeTag(s, left, top, h) {
     var v = V, tag = v.q('.vn-tag'), ch = v.src.chars()[0], d = (ch && ch.data) || {};
@@ -1647,6 +1649,7 @@
     urls.forEach(function (u) { artImg(s, null, u); });
     pkShow(s, pick.idle[0], false);
     if (!v.pkT) v.pkT = setInterval(function () { if (V === v) pkTick(v); }, 120);
+    fitChoices();   // 換了服裝（側身的臉比較低）：選項跟著下巴重排
   }
   function pkShow(s, key, snap) {
     var pk = packOf(s.id), u = pk && pk.urls[key]; if (!u) return;
@@ -2044,6 +2047,59 @@
     });
   }
 
+  // ---------- 選項的位置：像乙女遊戲那樣排在臉下面、對話框上面，不擋臉 ----------
+  // 下巴在立繪的哪個高度：立繪包每套服裝量好的（manifest 的 outfits[].chin）；沒寫的包當 0.25，一般上傳的立繪當 0.3
+  function chinOf(s) {
+    var pk = packOf(s.id);
+    if (!pk) return 0.3;
+    var oid = String(s.pkKey || '').split('/')[0], o = pk.outfits.filter(function (x) { return x.id === oid; })[0];
+    return (o && +o.chin) || 0.25;
+  }
+  // 舞台上看得到的臉（相對舞台的座標）：t 額頭、b 下巴、l／r 左右；Live2D 自己取景，不算
+  function faceBox(vr) {
+    var v = V, out = null;
+    Object.keys(v.sprites).forEach(function (id) {
+      var s = v.sprites[id]; if (!s || s.el.classList.contains('gone')) return;
+      var r = s.el.getBoundingClientRect(); if (!r.height) return;
+      var y = function (k) { return r.top - vr.top + r.height * k; }, x = function (k) { return r.left - vr.left + r.width * k; }, f = null;
+      if (s.kind === 'art') { var c = chinOf(s); f = { t: y(Math.max(0, c - 0.2)), b: y(c), l: x(0.24), r: x(0.72) }; }
+      else if (s.kind === 'bust') f = { t: y(0.1), b: y(0.72), l: x(0.18), r: x(0.82) };
+      else if (s.kind === 'arch' || s.kind === 'card') f = { t: y(0.08), b: y(0.62), l: x(0.1), r: x(0.9) };
+      if (!f) return;
+      out = out ? { t: Math.min(out.t, f.t), b: Math.max(out.b, f.b), l: Math.min(out.l, f.l), r: Math.max(out.r, f.r) } : f;
+    });
+    return out;
+  }
+  // 依序試：臉下面（原本大小）→ 縮小一點 →（橫向）「我自己說」收回同一欄 → 臉上面（肖像窗在中間時）→ 橫向移到人物旁邊 → 實在不行才維持在對話框上面
+  function fitChoices() {
+    var v = V, c = v && v.q('.vn-choices'); if (!c || c.hidden || !c.firstChild) return;
+    var vr = v.el.getBoundingClientRect(), H = vr.height, W0 = vr.width; if (!H || !W0) return;
+    var bx = v.q('.vn-box').getBoundingClientRect(), tp = v.q('.vn-top').getBoundingClientRect(), nm = v.nameEl.getBoundingClientRect();
+    // 對話框的上緣：名牌掛在框外面（餘溫原本的樣子）時從名牌算
+    var bt = Math.min(bx.top, nm.height && nm.top < bx.top ? nm.top : bx.top) - vr.top, floor = (bt > 0 && bt < H ? bt : H * 0.76) - (v.land ? 16 : 14), top0 = Math.max(0, tp.bottom - vr.top) + 10;
+    var f = faceBox(vr), ceil = f ? Math.max(top0, f.b + 12) : top0, g = c.querySelector('.ghost');
+    var at = function (cls, bottom, side) {
+      c.className = 'vn-choices' + cls;
+      c.style.left = side ? side.left : ''; c.style.right = side ? side.right : ''; c.style.width = side ? side.width : '';
+      c.style.bottom = Math.round(H - bottom) + 'px';
+      var r = c.getBoundingClientRect(), gr = g ? g.getBoundingClientRect() : r;
+      return { top: Math.min(r.top, gr.top) - vr.top, fit: Math.max(r.right, gr.right) - vr.left <= W0 - 6 && Math.min(r.left, gr.left) - vr.left >= 6 };
+    };
+    var tries = v.land ? ['', ' tight', ' gin', ' tight gin'] : ['', ' tight'], i, m;
+    for (i = 0; i < tries.length; i++) { m = at(tries[i], floor); if (m.fit && m.top >= ceil) return; }
+    if (f && f.t - 12 - top0 > 80) for (i = 0; i < 2; i++) { m = at(i ? ' tight' : '', f.t - 12); if (m.fit && m.top >= top0) return; }
+    if (v.land && f) {
+      var pad = Math.max(16, W0 * 0.03), rw = W0 - pad - (f.r + 16), lw = f.l - 16 - pad, room = Math.max(rw, lw);
+      if (room >= 240) {
+        var side = { width: Math.round(Math.min(room, 460)) + 'px', left: rw >= lw ? 'auto' : Math.round(pad) + 'px', right: rw >= lw ? Math.round(pad) + 'px' : 'auto' };
+        // 旁邊這欄不會碰到臉：可以貼近對話框和上方的按鈕列一點
+        var sf = (bt > 0 && bt < H ? bt : H * 0.76) - 8, st = Math.max(0, tp.bottom - vr.top) + 4;
+        for (i = 0; i < 2; i++) { m = at(i ? ' side tight' : ' side', sf, side); if (m.top >= st) return; }
+      }
+    }
+    m = at(' tight', floor); if (!m.fit) at(' tight gin', floor);
+  }
+
   // ---------- 選項（按下才請 AI 想；示範模式會說明）。選項出現時，框裡改回 TA 剛說的那一句 ----------
   function hideChoices() {
     var v = V, c = v && v.q('.vn-choices'); if (c) { c.hidden = true; c.innerHTML = ''; }
@@ -2060,6 +2116,7 @@
       var nm = v.nameEl; nm.classList.remove('me'); nm.classList.toggle('off', l.kind === 'act'); nm.querySelector('.nm').textContent = v.src.nameOf(l.speaker); paintName(nm, l.kind === 'act' ? null : l.speaker); v.q('.vn-rc').hidden = true;
     }
     box.innerHTML = '<button type="button" class="vn-ch wait" aria-busy="true" disabled>想幾個說法……</button><button type="button" class="vn-ch ghost" data-a="optx">不用了，我自己說</button>';
+    fitChoices();
     W.api('/api/providers').then(function (r) {
       if (r && r.active && r.active.provider === 'mock') throw new Error('mock');
       var recent = v.lines.slice(-18).filter(function (x) { return x.kind !== 'narr'; }).map(function (x) { return (x.from === 'me' ? '我' : v.src.nameOf(x.speaker)) + '：' + plain(x.text); }).join('\n');
@@ -2074,13 +2131,15 @@
       try { var m = /\[[\s\S]*\]/.exec(t); arr = m ? JSON.parse(m[0]) : null; } catch (e) { arr = null; }
       if (!Array.isArray(arr)) arr = t.split(/\n+/).map(function (x) { return x.replace(/^[\s\d.、\-*「『"]+|[」』"]+$/g, '').trim(); }).filter(function (x) { return x && x.length <= 60; });
       arr = arr.map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 3);
-      if (!arr.length) { box.innerHTML = '<button type="button" class="vn-ch wait" disabled>這次沒有想出來，再按一次試試</button><button type="button" class="vn-ch ghost" data-a="optx">我自己說</button>'; return; }
+      if (!arr.length) { box.innerHTML = '<button type="button" class="vn-ch wait" disabled>這次沒有想出來，再按一次試試</button><button type="button" class="vn-ch ghost" data-a="optx">我自己說</button>'; fitChoices(); return; }
       box.innerHTML = arr.map(function (x, i) { return '<button type="button" class="vn-ch" data-a="pick" data-i="' + i + '">' + esc(x) + '</button>'; }).join('') + '<button type="button" class="vn-ch ghost" data-a="optx">我自己說</button>';
       box.__opts = arr;
+      fitChoices();
       var f = box.querySelector('.vn-ch'); if (f && FINE) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
     }).catch(function (e) {
       if (V !== v || v.optSeq !== seq) return;
       box.innerHTML = '<button type="button" class="vn-ch wait" disabled>' + (e && e.message === 'mock' ? '給選項要用 AI。現在是示範回覆，到「設定 → AI 與語音」設好就能用' : '沒有想出選項：' + esc((e && e.message) || '連線失敗')) + '</button><button type="button" class="vn-ch ghost" data-a="optx">知道了</button>';
+      fitChoices();
     });
   }
 

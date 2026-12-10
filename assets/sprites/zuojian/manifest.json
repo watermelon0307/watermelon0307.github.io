@@ -50,21 +50,24 @@
    "id": "front",
    "name": "制服・正面",
    "costume": "uniform",
-   "pose": "front"
+   "pose": "front",
+   "chin": 0.212
   },
   {
    "id": "front2",
    "name": "制服・正面（二）",
    "costume": "uniform",
    "pose": "front",
-   "fallback": "front"
+   "fallback": "front",
+   "chin": 0.212
   },
   {
    "id": "front3",
    "name": "制服・正面（三）",
    "costume": "uniform",
    "pose": "front",
-   "fallback": "front"
+   "fallback": "front",
+   "chin": 0.212
   },
   {
    "id": "side",
@@ -72,25 +75,29 @@
    "costume": "uniform",
    "pose": "side",
    "strict": true,
-   "fallback": "front"
+   "fallback": "front",
+   "chin": 0.214
   },
   {
    "id": "jacket",
    "name": "皮外套",
    "costume": "jacket",
-   "pose": "front"
+   "pose": "front",
+   "chin": 0.214
   },
   {
    "id": "zip",
    "name": "黑色外套",
    "costume": "zip",
-   "pose": "front"
+   "pose": "front",
+   "chin": 0.214
   },
   {
    "id": "pajama",
    "name": "狗狗睡衣",
    "costume": "pajama",
-   "pose": "front"
+   "pose": "front",
+   "chin": 0.221
   }
  ],
  "files": [

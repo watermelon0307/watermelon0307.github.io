@@ -45,7 +45,8 @@
    "id": "front",
    "name": "制服・正面",
    "costume": "uniform",
-   "pose": "front"
+   "pose": "front",
+   "chin": 0.219
   },
   {
    "id": "side",
@@ -53,19 +54,22 @@
    "costume": "uniform",
    "pose": "side",
    "strict": true,
-   "fallback": "front"
+   "fallback": "front",
+   "chin": 0.24
   },
   {
    "id": "coat",
    "name": "白外套",
    "costume": "coat",
-   "pose": "front"
+   "pose": "front",
+   "chin": 0.219
   },
   {
    "id": "casual",
    "name": "條紋襯衫",
    "costume": "casual",
-   "pose": "front"
+   "pose": "front",
+   "chin": 0.238
   }
  ],
  "files": [
