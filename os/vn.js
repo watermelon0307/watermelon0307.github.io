@@ -253,6 +253,10 @@
         if (!('pack' in art)) {
           var sug = P.suggest(ch);
           if (sug) { ART[ch.id] = Object.assign({}, art, { pack: sug, packAuto: 1 }); saveArt(ch, function (a) { a.pack = sug; a.packAuto = 1; }, null, true); }
+        } else if (art.packAuto && P.byName) {
+          // 之前自動套上的包跟名字對不上（例如左見被套成 Load）：名字有自己的包就換過去；自己手動選的不動
+          var own = P.byName(ch);
+          if (own && own !== art.pack) { var fresh = Object.assign({}, art, { pack: own, packAuto: 1 }); ['fix', 'costume', 'pose', 'front', 'outfit'].forEach(function (k) { delete fresh[k]; }); ART[ch.id] = fresh; saveArt(ch, function (a) { a.pack = own; a.packAuto = 1; delete a.fix; delete a.costume; delete a.pose; delete a.front; delete a.outfit; }, null, true); }
         }
         var pid = artOf(ch.id).pack;
         // 綁的是別台裝置匯入的包（這台沒有）：這台先用對得上的內建包，不改存檔

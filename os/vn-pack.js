@@ -274,21 +274,29 @@
     'b:zuojian': { names: ['左見', '左见', '左見見', 'zuo jian', 'zuojian'], keywords: ['左見', '左见'] },
     'b:linchuang': { names: ['林創', '林创', 'lin chuang', 'linchuang'], keywords: ['林創', '林创'] }
   };
+  // 先比名字（內建和這台匯入的都算），名字都對不上才看人設關鍵字。
+  // 不然人設裡提到「學生會長」的左見會被套上 Load 的包。
+  function nameHit(names, nm) {
+    return (names || []).some(function (n) { n = String(n).toLowerCase(); return n && (nm === n || (/[^\x00-\x7f]/.test(n) && n.length >= 2 && nm.indexOf(n) >= 0)); });
+  }
+  function byName(ch) {
+    if (!ch) return '';
+    var nm = String(ch.name || '').trim().toLowerCase();
+    if (!nm) return '';
+    for (var id in SUGGEST) if (nameHit(SUGGEST[id].names, nm)) return id;
+    for (var i = 0; i < LOCAL_SUG.length; i++) if (nameHit(LOCAL_SUG[i].names, nm)) return LOCAL_SUG[i].id;
+    return '';
+  }
   function suggest(ch) {
     if (!ch) return '';
-    var nm = String(ch.name || '').trim().toLowerCase(), all = '';
+    var hit = byName(ch); if (hit) return hit;
+    var all = '';
     try { all = JSON.stringify(ch.data || ch.persona || ch) || ''; } catch (e) { all = ''; }
-    for (var id in SUGGEST) {
-      var s = SUGGEST[id];
-      if (s.names.indexOf(nm) >= 0 || s.keywords.some(function (k) { return all.indexOf(k) >= 0 || String(ch.persona || ch.description || '').indexOf(k) >= 0; })) return id;
-    }
-    // 這台裝置匯入的包：名字對得上（中文名字允許「左見」包含在「左見同學」這種寫法裡），或人設裡有關鍵字
-    for (var i = 0; i < LOCAL_SUG.length; i++) {
-      var L = LOCAL_SUG[i], hit = (L.names || []).some(function (n) { n = String(n).toLowerCase(); return n && (nm === n || (/[^\x00-\x7f]/.test(n) && n.length >= 2 && nm.indexOf(n) >= 0)); });
-      if (hit || (L.keywords || []).some(function (k) { return k && k.length >= 2 && all.indexOf(k) >= 0; })) return L.id;
-    }
+    var desc = String(ch.persona || ch.description || '');
+    for (var id in SUGGEST) if (SUGGEST[id].keywords.some(function (k) { return all.indexOf(k) >= 0 || desc.indexOf(k) >= 0; })) return id;
+    for (var i = 0; i < LOCAL_SUG.length; i++) if ((LOCAL_SUG[i].keywords || []).some(function (k) { return k && k.length >= 2 && all.indexOf(k) >= 0; })) return LOCAL_SUG[i].id;
     return '';
   }
 
-  root.YWVNPack = { builtins: builtins, listLocal: listLocal, load: load, importZip: importZip, remove: remove, pick: pick, has: has, specials: specials, detect: detect, parseName: parseName, suggest: suggest, cats: CATS };
+  root.YWVNPack = { builtins: builtins, listLocal: listLocal, load: load, importZip: importZip, remove: remove, pick: pick, has: has, specials: specials, detect: detect, parseName: parseName, suggest: suggest, byName: byName, cats: CATS };
 })(window);
