@@ -39,7 +39,10 @@
     // 餘溫官方：模型金鑰在營運方的後端，不用填金鑰；每天的額度看會員等級（主畫面「餘溫商城」）
     { id: 'warmth', name: '餘溫官方', sub: '免金鑰 · 每天虹幣看會員；自接 API 需微光以上', preset: 'warmth', keyless: true, hidden: !(OFFICIAL && OFFICIAL.v1), c: ['#DDE8FF', '#8F7BFF'], g: 'moon', key: '免填', base: OFFICIAL ? OFFICIAL.v1 : '',
       groups: [{ name: '餘溫官方', models: [
-        { label: '一般對話', short: '一般', id: 'warmth-basic', tag: '每天額度', vision: true, note: '免費每天 30 點：一句 1 點，長訊息、附圖多扣一點' },
+        // 三種智能核心（拾光／雙星／失序）：都扣每天的基礎聊天額度；後端沒設好的核心會自動改用一般模型
+        { label: '餘溫・拾光 AFTERGLOW', short: '拾光', id: 'warmth-afterglow', tag: '綜合', vision: true, note: 'Every moment leaves a little light. 自然、細膩的日常聊天與敘事：角色演繹、日記、書信、長篇故事；用每天的聊天額度' },
+        { label: '餘溫・雙星 BINARY', short: '雙星', id: 'warmth-binary', tag: '多模態', vision: true, note: 'Two stars. Infinite perspectives. 看得懂圖片與長篇資料：立繪分析、世界觀、群聊、學習與知識問答；用每天的聊天額度' },
+        { label: '餘溫・失序 CHAOS', short: '失序', id: 'warmth-chaos', tag: '創意', vision: false, note: 'Order is only one possibility. 創意發散、玩梗與即興：心理懸疑、海龜湯、劇本殺、自由沙盒、辯論；用每天的聊天額度' },
         { label: '進階對話', short: '進階', id: 'warmth-advanced', tag: '會員', vision: true, note: '更好的模型，用會員的「進階聊天」額度；用完自動改回一般' }] }] },
     { id: 'anthropic', name: 'Claude', sub: 'Anthropic', kind: 'anthropic', preset: 'anthropic', c: ['#F3B99A', '#B8705A'], g: 'quill', key: 'sk-ant-…', base: '',
       groups: [{ name: 'Claude', models: [
