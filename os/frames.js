@@ -552,10 +552,11 @@
 
   // ---------------------------------------------------------------- 匯入
   function importFile() {
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json,image/png';
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = /Android/i.test(navigator.userAgent || '') ? '' : '.json,application/json,image/png'; // Android 有圖片類型就只給相冊（還會壓掉 PNG 裡的設定），改成不限類型
     inp.onchange = function () {
       var f = inp.files && inp.files[0]; if (!f) return;
       f.arrayBuffer().then(function (buf) {
+        if (!/\.(json|png)$/i.test(f.name || '') && !/^(application\/json|image\/png)$/.test(f.type || '')) { toast('請選頭像框的 JSON 或工坊匯出的 PNG'); return; }
         var o = /png$/i.test(f.type) || /\.png$/i.test(f.name) ? FK.readPngConfig(buf) : JSON.parse(new TextDecoder().decode(buf));
         if (!o || !o.cfg) { toast(/png/i.test(f.type) ? '這張 PNG 裡沒有頭像框設定（要用工坊匯出的 PNG）' : '看不懂這個檔案'); return; }
         var assets = o.assets || {}, ids = Object.keys(assets);
