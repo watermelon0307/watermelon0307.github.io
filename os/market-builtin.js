@@ -10,7 +10,6 @@
     { id: 'roundtable', n: '圓桌會議', href: 'RoundTable.html', s: '把好幾個角色請到同一張圓桌，丟一個題目，大家一起討論。', tags: ['多角色', '討論'] },
     { id: 'paint', n: '流光畫室', href: 'Paint.html', img: 'lumina/lumina-icon-256.webp', s: '筆刷、圖層與繪畫回放；畫好的作品收在自己的作品庫。', tags: ['繪畫', '圖層'] },
     { id: 'boardclub', n: '桌遊俱樂部', href: 'BoardClub.html', s: '跟角色一起玩牌、下棋和各種桌遊。', tags: ['桌遊', '牌', '棋類'] },
-    { id: 'cardclub', n: '卡牌俱樂部', en: 'WARMTH CARD CLUB', href: 'CardClub.html', s: 'C01 虹色失序：四色陣營、色彩共鳴、虹色宣言。2～10 人，和你的角色一起打牌，十種模式、排位、成就和八款宣言動畫。', tags: ['卡牌', '對戰', '角色聚會'] },
     { id: 'timelab', n: '時光研究所', en: 'TIME LAB', feat: 1, href: 'TimeLab.html', s: '手繪治癒系的專注研究室：十種計時模式、黑貓和白兔監督員、陪讀角色；音境工作室有 150 多種能自由混音的環境音和 3D 空間聲場；任務、時間區塊、習慣打卡。專注換時光露珠，在花園種花、養寵物、布置 3D 房間，每月還有限定生物，手帳幫你記下每一天。', tags: ['番茄鐘', '專注', '任務', '環境音', '花園', '手帳'] }
   ];
   function read() { try { var a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
