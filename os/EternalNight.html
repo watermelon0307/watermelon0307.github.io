@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0911">
+<title>桌遊俱樂部・永夜圓桌</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="EternalNight" data-fit="flex"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 明朝體（標題、台詞）＋ Cinzel（英文、數字）；沒有網路時退回系統字體 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Noto+Serif+TC:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="eternal.css">
+</head>
+<body>
+<div id="en" data-wos-root data-screen="lobby" data-theme="night">
+  <div class="en-bg" aria-hidden="true"></div>
+  <main id="enview" class="en-view"></main>
+  <div id="ensheet" class="en-sheetwrap" hidden></div>
+  <div id="entoast" class="en-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="eternal-engine.js"></script>
+<script src="eternal-lines.js"></script>
+<script src="eternal-ai.js"></script>
+<script src="eternal-art.js"></script>
+<script src="eternal-fx.js"></script>
+<script src="eternal-sfx.js"></script>
+<script src="eternal.js"></script>
+</body>
+</html>
