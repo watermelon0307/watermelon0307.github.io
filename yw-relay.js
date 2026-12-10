@@ -55,7 +55,7 @@
   }
   // 畫面在背景時（iPad 切走、鎖螢幕）先等回到前面再重試；最多等 10 分鐘，使用者按停止就不等
   function visible(sig) {
-    if (!document.hidden) return Promise.resolve();
+    if (typeof document === 'undefined' || !document.hidden) return Promise.resolve();   // 沒有畫面的地方（測試、Worker）：不用等
     return new Promise(function (res, rej) {
       var done = function (ok) { document.removeEventListener('visibilitychange', on); clearTimeout(t); if (sig) sig.removeEventListener('abort', ab); ok ? res() : rej(new DOMException('Aborted', 'AbortError')); };
       var on = function () { if (!document.hidden) done(true); };
