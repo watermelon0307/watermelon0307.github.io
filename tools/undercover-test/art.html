@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>誰是臥底・卡面與特效測試</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+  :root { --uc-bg: #15111F; --uc-bg2: #1E1830; --uc-card: #292136; --uc-text: #F1EAF8; --uc-mute: #ADA1C2; --uc-line: rgba(197,171,231,.22); --uc-brand: #C5ABE7; --uc-gold: #D6B77E; --uc-ink: #1A1426; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--uc-bg); color: var(--uc-text); font: 500 14px/1.5 "Zen Maru Gothic", "PingFang TC", "Noto Sans TC", sans-serif; -webkit-text-size-adjust: 100%; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 16px 16px 60px; }
+  h1 { font: 900 22px/1.3 "Noto Serif TC", "Songti TC", serif; letter-spacing: .08em; margin: 4px 0 2px; }
+  h2 { font: 700 16px/1.3 "Noto Serif TC", "Songti TC", serif; letter-spacing: .12em; color: var(--uc-gold); margin: 26px 0 10px; display: flex; align-items: center; gap: 8px; }
+  h3 { font: 700 14px/1.3 "Noto Serif TC", serif; margin: 0; }
+  p.note { color: var(--uc-mute); margin: 4px 0 10px; font-size: 13px; }
+  .bar { position: sticky; top: 0; z-index: 20; background: var(--uc-bg2); box-shadow: 0 1px 0 var(--uc-line); padding: 10px 16px; }
+  .bar .in { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  button, .chip { font: 700 13px/1 "Zen Maru Gothic", "PingFang TC", sans-serif; color: var(--uc-text); background: var(--uc-card); border: 0; border-radius: 999px; padding: 8px 12px; box-shadow: inset 0 0 0 1px var(--uc-line); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  button[aria-pressed="true"] { background: var(--uc-brand); color: var(--uc-ink); box-shadow: none; }
+  button.go { background: var(--uc-gold); color: var(--uc-ink); box-shadow: none; }
+  label.tg { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--uc-mute); }
+  .grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .grp > b { font-size: 12px; color: var(--uc-mute); font-weight: 700; margin-right: 2px; }
+  /* 自我檢查 */
+  .checks { background: var(--uc-bg2); border-radius: 14px; padding: 12px 14px; box-shadow: inset 0 0 0 1px var(--uc-line); }
+  .checks .sum { font-weight: 700; margin-bottom: 6px; }
+  .checks ol { margin: 0; padding-left: 0; list-style: none; columns: 2 360px; column-gap: 24px; }
+  .checks li { display: flex; gap: 6px; align-items: baseline; break-inside: avoid; font-size: 12.5px; padding: 2px 0; color: var(--uc-mute); }
+  .checks li .ok { color: #8FD3A8; } .checks li .bad { color: #FF8A9A; }
+  .checks li b { color: var(--uc-text); font-weight: 700; }
+  /* 卡片 */
+  .theme { border-radius: 16px; padding: 12px 12px 14px; margin: 12px 0; box-shadow: inset 0 0 0 1px rgba(127,127,127,.25); }
+  .theme header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+  .theme header small { letter-spacing: .14em; font-size: 11px; opacity: .85; }
+  .theme header em { font-style: normal; font-size: 12px; opacity: .8; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .cell span { font-size: 11px; opacity: .75; max-width: 120px; text-align: center; line-height: 1.3; }
+  .cd { width: var(--w, 120px); aspect-ratio: 3 / 4; flex: none; border-radius: 10.667% / 8%; box-shadow: 0 6px 16px rgba(0,0,0,.28); }
+  .tb { width: 240px; height: 240px; flex: none; }
+  .ladder { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+  /* 圖示 */
+  .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+  .icons div { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 8px; border-radius: 12px; background: var(--uc-bg2); box-shadow: inset 0 0 0 1px var(--uc-line); font-size: 11px; color: var(--uc-mute); }
+  .icons div .uca-ic { font-size: 26px; color: var(--uc-text); }
+  .isizes { display: flex; gap: 14px; align-items: center; margin-top: 10px; color: var(--uc-gold); flex-wrap: wrap; }
+  /* 特效舞台（模擬遊戲裡的 .uc-stage／.uc-fxhost） */
+  .stage { position: relative; height: 440px; border-radius: 16px; overflow: hidden; background: radial-gradient(120% 90% at 50% 40%, var(--uc-bg2), var(--uc-bg)); box-shadow: inset 0 0 0 1px var(--uc-line); }
+  .stage .tw { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px 0 0 -150px; transform: perspective(1500px) rotateX(56deg); }
+  .stage .seat { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: var(--uc-card); box-shadow: inset 0 0 0 2px var(--uc-gold); display: grid; place-items: center; font-weight: 700; font-size: 12px; }
+  .stage .seat small { position: absolute; top: 48px; white-space: nowrap; font-size: 11px; color: var(--uc-mute); }
+  .stage .fxhost { position: absolute; inset: 0; pointer-events: none; z-index: 8; }
+  .fxbtns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .log { font: 12px/1.5 ui-monospace, Menlo, monospace; color: var(--uc-mute); background: var(--uc-bg2); border-radius: 10px; padding: 8px 10px; max-height: 150px; overflow: auto; white-space: pre-wrap; }
+  #probe { position: absolute; left: -3000px; top: 0; width: 360px; height: 360px; overflow: hidden; }
+  @media (max-width: 520px) { .cd { --w: 96px; } .tb { width: 160px; height: 160px; } .stage { height: 400px; } .stage .tw { width: 250px; height: 250px; margin: -125px 0 0 -125px; } }
+</style>
+</head>
+<body>
+<div class="bar"><div class="in">
+  <div class="grp"><b>主題</b><div class="chips" id="themes"></div></div>
+  <div class="grp"><b>動畫</b><div class="chips" id="modes"></div></div>
+  <label class="tg"><input type="checkbox" id="reduce">只淡入淡出</label>
+  <label class="tg"><input type="checkbox" id="noflash">不要閃光</label>
+  <label class="tg"><input type="checkbox" id="fullscreen">全螢幕（host＝body）</label>
+</div></div>
+<div class="wrap">
+  <h1>誰是臥底・卡面與特效測試</h1>
+  <p class="note">載入 ../../os/undercover-art.js 與 ../../os/undercover-fx.js。上方切換主題、動畫模式；特效按鈕在「特效舞台」。</p>
+
+  <h2 id="h-checks">自我檢查</h2>
+  <div class="checks"><div class="sum" id="sum">檢查中…</div><ol id="checks"></ol></div>
+
+  <h2>特效舞台</h2>
+  <div class="stage" id="stage"><div class="tw" id="tw"></div><div id="seats"></div><div class="fxhost" id="fxhost"></div></div>
+  <div class="fxbtns" id="fxbtns"></div>
+  <div class="log" id="log"></div>
+
+  <h2>大小階梯（目前主題）</h2>
+  <div class="ladder" id="ladder"></div>
+
+  <h2>六套主題</h2>
+  <div id="gallery"></div>
+
+  <h2>圖示</h2>
+  <div class="icons" id="icons"></div>
+  <div class="isizes" id="isizes"></div>
+</div>
+<div id="probe"></div>
+
+<script src="../../os/undercover-art.js"></script>
+<script src="../../os/undercover-fx.js"></script>
+<script>
+(function () {
+  'use strict';
+  var A = window.UCArt, F = window.UCFx, $ = function (id) { return document.getElementById(id); };
+  var S = { theme: 'midnight', mode: 'full' };
+  var WORDS = ['海', '蘋果', '摩天輪', '珍珠奶茶', '北極熊寶寶', '巧克力冰淇淋', '放學後的秘密基地', 'Jazz Bar', 'ラーメン', '3D列印'];
+  var NAMES = ['小夜', '阿澄', '你', 'Luna', '小林同學', '白兔先生'];
+
+  function opts(o) { o = o || {}; o.theme = S.theme; o.mode = S.mode; o.reduce = $('reduce').checked; o.noFlash = $('noflash').checked; if (!o.host) o.host = $('fullscreen').checked ? null : $('fxhost'); return o; }
+  function log(s) { var l = $('log'); l.textContent = s + '\n' + l.textContent; }
+  function applyTheme() {
+    var t = A.theme(S.theme), r = document.documentElement;
+    Object.keys(t.vars).forEach(function (k) { r.style.setProperty(k, t.vars[k]); });
+    $('tw').innerHTML = A.table(S.theme);
+    renderLadder();
+  }
+
+  /* ───── 頂端切換 ───── */
+  function chips(box, list, cur, cb) {
+    box.innerHTML = list.map(function (x) { return '<button type="button" data-v="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + x[1] + '</button>'; }).join('');
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      [].forEach.call(box.children, function (c) { c.setAttribute('aria-pressed', String(c === b)); });
+      cb(b.getAttribute('data-v'));
+    });
+  }
+  chips($('themes'), A.THEMES.map(function (t) { return [t.id, t.name]; }), S.theme, function (v) { S.theme = v; applyTheme(); });
+  chips($('modes'), [['full', '完整'], ['short', '精簡'], ['off', '關閉']], S.mode, function (v) { S.mode = v; });
+
+  /* ───── 舞台：座位 ───── */
+  function renderSeats() {
+    var h = '', i, a, st = $('stage'), W = st.clientWidth, H = st.clientHeight, rx = Math.min(W * .4, 300), ry = Math.min(H * .36, 170);
+    for (i = 0; i < 6; i++) { a = i / 6 * 2 * Math.PI + Math.PI / 2; h += '<div class="seat" style="left:' + (W / 2 + Math.cos(a) * rx) + 'px;top:' + (H / 2 + Math.sin(a) * ry) + 'px">' + (i + 1) + '<small>' + NAMES[i] + '</small></div>'; }
+    $('seats').innerHTML = h;
+  }
+  function seat(i) { return $('seats').children[i].getBoundingClientRect(); }
+
+  /* ───── 特效按鈕 ───── */
+  var maxEls = 0;
+  function count() { var n = 0; [].forEach.call(document.querySelectorAll('.ucfx'), function (r) { n += r.getElementsByTagName('*').length + 1; }); return n; }
+  function play(label, fn) {
+    var t0 = performance.now(), p = fn(), c = count();
+    log(label + '：開始（元素 ' + c + '）');
+    return Promise.resolve(p).then(function (v) { log(label + '：結束 → ' + v + '（' + Math.round(performance.now() - t0) + ' ms）'); return v; });
+  }
+  var FX = [
+    ['熄燈', function () { return F.lightsOut(opts()); }],
+    ['投票開始', function () { return F.voteStart(opts()); }],
+    ['揭曉・臥底', function () { var i = Math.floor(Math.random() * 6); return F.reveal(opts({ role: 'spy', at: seat(i), name: NAMES[i] })); }],
+    ['揭曉・白板', function () { var i = Math.floor(Math.random() * 6); return F.reveal(opts({ role: 'blank', at: seat(i), name: NAMES[i] })); }],
+    ['揭曉・平民', function () { var i = Math.floor(Math.random() * 6); return F.reveal(opts({ role: 'civ', at: seat(i), name: NAMES[i], word: '蘋果' })); }],
+    ['平民勝利', function () { return F.win(opts({ side: 'civ', words: { civ: '蘋果', spy: '梨子' } })); }],
+    ['臥底勝利', function () { return F.win(opts({ side: 'spy', words: { civ: '蘋果', spy: '梨子' } })); }],
+    ['空白奇蹟', function () { return F.win(opts({ side: 'blank', words: { civ: '蘋果' } })); }],
+    ['默契滿分', function () { return F.win(opts({ side: 'team' })); }],
+    ['本局冠軍', function () { return F.win(opts({ side: 'solo', title: '小夜 奪冠' })); }],
+    ['平局', function () { return F.win(opts({ side: 'none' })); }],
+    ['身份失序', function () { return F.reshuffle(opts()); }],
+    ['印章・平票', function () { return F.stamp('平票！', opts({ tone: 'tie' })); }],
+    ['印章・無人出局', function () { return F.stamp('無人出局', opts({ tone: 'info' })); }],
+    ['印章・PK', function () { return F.stamp('PK', opts({ tone: 'bad' })); }],
+    ['印章・第 2 輪', function () { return F.stamp('第 2 輪', opts({ tone: 'good' })); }],
+    ['選票 ×1', function () { return F.ballot(opts({ from: seat(0), to: seat(3) })); }],
+    ['開票 ×8', function () { var i, last; for (i = 0; i < 8; i++) (function (k) { setTimeout(function () { F.ballot(opts({ from: seat(k % 6), to: seat(k % 2 ? 4 : 1) })); }, k * 140); })(i); return new Promise(function (r) { setTimeout(function () { r(true); }, 8 * 140 + 600); }); }],
+    ['取消全部', function () { F.cancel(); return true; }]
+  ];
+  $('fxbtns').innerHTML = FX.map(function (f, i) { return '<button type="button" data-i="' + i + '">' + f[0] + '</button>'; }).join('') + '<button type="button" class="go" data-i="all">全部播一次</button>';
+  $('fxbtns').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var v = b.getAttribute('data-i');
+    if (v === 'all') { var k = 0, next = function () { if (k >= FX.length - 1) return; var f = FX[k++]; play(f[0], f[1]).then(function () { setTimeout(next, 250); }); }; next(); return; }
+    play(FX[+v][0], FX[+v][1]);
+  });
+
+  /* ───── 大小階梯 ───── */
+  function renderLadder() {
+    var h = '';
+    [48, 64, 80, 110, 150, 200, 280].forEach(function (w) {
+      h += '<div class="cell"><div class="row" style="gap:8px"><div class="cd" style="--w:' + w + 'px">' + A.back(S.theme) + '</div><div class="cd" style="--w:' + w + 'px">' + A.front({ word: w > 100 ? '放學後的秘密基地' : '珍珠奶茶', themeId: S.theme }) + '</div><div class="cd" style="--w:' + w + 'px">' + A.role('spy', S.theme, { word: w > 100 ? '巧克力冰淇淋' : '' }) + '</div></div><span>' + w + 'px</span></div>';
+    });
+    $('ladder').innerHTML = h;
+  }
+
+  /* ───── 主題總覽 ───── */
+  function renderGallery() {
+    var h = '';
+    A.THEMES.forEach(function (t) {
+      var v = t.vars;
+      h += '<section class="theme" style="background:' + v['--uc-bg'] + ';color:' + v['--uc-text'] + '"><header><h3>' + t.name + '</h3><small style="color:' + v['--uc-gold'] + '">' + t.en + '</small><em>' + t.tag + '</em><em style="color:' + v['--uc-mute'] + '">' + (t.price ? t.price + ' 點' : '免費') + (t.dark ? '・深色' : '・淺色') + '</em></header><div class="row">';
+      h += '<div class="cell"><div class="cd">' + A.back(t.id) + '</div><span>卡背</span></div>';
+      WORDS.forEach(function (w) { h += '<div class="cell"><div class="cd">' + A.front({ word: w, themeId: t.id }) + '</div><span>' + w + '（' + Array.from(w).length + '）</span></div>'; });
+      h += '<div class="cell"><div class="cd">' + A.front({ word: '', themeId: t.id }) + '</div><span>白板卡</span></div>';
+      h += '<div class="cell"><div class="cd">' + A.front({ word: '月光', themeId: t.id, label: '第 2 輪的詞' }) + '</div><span>自訂 label</span></div>';
+      h += '<div class="cell"><div class="cd">' + A.role('civ', t.id, { word: '蘋果' }) + '</div><span>平民（附詞）</span></div>';
+      h += '<div class="cell"><div class="cd">' + A.role('spy', t.id, { word: '梨子' }) + '</div><span>臥底（附詞）</span></div>';
+      h += '<div class="cell"><div class="cd">' + A.role('blank', t.id) + '</div><span>白板</span></div>';
+      h += '<div class="cell"><div class="cd">' + A.role('spy', t.id) + '</div><span>臥底</span></div>';
+      h += '<div class="cell"><div class="tb">' + A.table(t.id) + '</div><span>圓桌</span></div>';
+      h += '</div></section>';
+    });
+    $('gallery').innerHTML = h;
+  }
+
+  /* ───── 圖示 ───── */
+  function renderIcons() {
+    $('icons').innerHTML = A.ICONS.map(function (n) { return '<div>' + A.icon(n) + '<span>' + n + '</span></div>'; }).join('');
+    $('isizes').innerHTML = [12, 16, 20, 24, 32, 48].map(function (s) { return '<span style="font-size:' + s + 'px">' + A.icon('mask') + A.icon('ballot') + A.icon('crown') + A.icon('ghost') + '</span>'; }).join('');
+  }
+
+  /* ───── 自我檢查 ───── */
+  var results = [];
+  function ck(ok, what, detail) { results.push([!!ok, what, detail || '']); }
+  function lum(h) { h = h.replace('#', ''); var c = [0, 2, 4].map(function (i) { var v = parseInt(h.substr(i, 2), 16) / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
+  function cr(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+  function artChecks() {
+    var NEED = ['--uc-bg', '--uc-bg2', '--uc-card', '--uc-card2', '--uc-brand', '--uc-gold', '--uc-text', '--uc-mute', '--uc-line', '--uc-civ', '--uc-spy', '--uc-blank', '--uc-table', '--uc-glow'];
+    ck(A.THEMES.length === 6, '六套主題', A.THEMES.map(function (t) { return t.id; }).join(', '));
+    ck(A.THEMES[0].id === 'midnight' && A.THEMES[0].price === 0, 'midnight 是第一套且免費');
+    A.THEMES.forEach(function (t) {
+      var miss = NEED.filter(function (k) { return !t.vars[k]; });
+      ck(!miss.length && t.name && t.en && t.tag, t.id + '：變數齊全', miss.join(','));
+      var worst = 99, w = '';
+      ['--uc-text', '--uc-mute', '--uc-brand', '--uc-gold', '--uc-civ', '--uc-spy', '--uc-blank'].forEach(function (f) { ['--uc-bg', '--uc-card'].forEach(function (b) { var c = cr(t.vars[f], t.vars[b]); if (c < worst) { worst = c; w = f + ' / ' + b; } }); });
+      ck(worst >= 4.5, t.id + '：文字對比 ≥ 4.5', '最低 ' + worst.toFixed(2) + '（' + w + '）');
+      ck(A.back(t.id) === A.back(t.id), t.id + '：卡背每次完全相同');
+    });
+    ck(A.theme('nope').id === 'midnight' && A.back('nope') === A.back('midnight'), '不認得的主題 → midnight');
+    ck(/你沒有詞語/.test(A.front({ word: '' })) && /你沒有詞語/.test(A.front({ word: null })), '空詞 → 白板卡');
+    ck(/你的詞語/.test(A.front({ word: '海' })), 'label 預設「你的詞語」');
+    ck(A.icon('nope') === '' && A.icon() === '', '不認得的圖示 → 空字串');
+    var bad = A.ICONS.filter(function (n) { var s = A.icon(n); return !s || s.indexOf('viewBox="0 0 24 24"') < 0 || s.indexOf('class="uca-ic"') < 0; });
+    ck(!bad.length && A.ICONS.length >= 51, '圖示 ' + A.ICONS.length + ' 個都有內容', bad.join(','));
+    ck(['ballot', 'clock', 'mask', 'mic', 'wave', 'check', 'dots', 'eye', 'eye-off', 'note', 'book', 'chat', 'smile', 'crown', 'star', 'trophy', 'replay', 'share', 'home', 'again', 'gear', 'sound', 'sound-off', 'lock', 'users', 'robot', 'search', 'shop', 'plus', 'minus', 'close', 'back', 'send', 'flag', 'spark', 'timer', 'ghost', 'heart', 'bolt', 'calendar', 'palette', 'edit', 'trash', 'info', 'play', 'pause', 'skip', 'door', 'mic-off', 'hand', 'cards'].every(function (n) { return A.icon(n); }), '規格裡的 51 個圖示名稱都有');
+    var tb = A.table('midnight');
+    ck(/viewBox="0 0 1000 1000"/.test(tb) && A.table('midnight') !== tb, '圓桌 viewBox 1000、每次 id 不同');
+    var noFilter = [A.back('neon'), A.front({ word: '海', themeId: 'neon' }), A.role('spy', 'midnight'), tb].every(function (s) { return !/<filter|feGaussian|feTurbulence|feDropShadow|filter:/.test(s); });
+    ck(noFilter, '卡面與桌面沒有 SVG filter');
+    ck(['civ', 'spy', 'blank'].every(function (r) { return A.role(r).indexOf('uca-r-' + r) > 0; }) && A.role('undercover').indexOf('uca-r-spy') > 0, '身分牌三種＋別名');
+  }
+  // 字有沒有超出卡框（等字型載完再量）
+  function textChecks() {
+    var over = [], n = 0;
+    [].forEach.call(document.querySelectorAll('#gallery .uca-front, #gallery .uca-role, #ladder .uca-face'), function (f) {
+      var svg = f.querySelector('svg'); if (!svg) return;
+      var R = svg.getBoundingClientRect(); if (!R.width) return;
+      [].forEach.call(svg.querySelectorAll('text'), function (t) {
+        var r = t.getBoundingClientRect(), x0 = (r.left - R.left) / R.width * 300, x1 = (r.right - R.left) / R.width * 300, y0 = (r.top - R.top) / R.height * 400, y1 = (r.bottom - R.top) / R.height * 400;
+        n++;
+        if (x0 < 10 || x1 > 290 || y0 < 8 || y1 > 392) over.push((t.textContent || '').slice(0, 10) + ' ' + Math.round(x0) + '–' + Math.round(x1));
+      });
+    });
+    ck(!over.length && n > 50, '卡面文字都在卡框內（量了 ' + n + ' 段）', over.slice(0, 6).join('；'));
+  }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function fxChecks() {
+    var probe = $('probe'), base = { host: probe, mode: 'short', theme: 'midnight' }, o = function (x) { var r = {}, k; for (k in base) r[k] = base[k]; for (k in x || {}) r[k] = x[k]; return r; };
+    var R = probe.getBoundingClientRect(), seatA = { left: R.left + 20, top: R.top + 280, width: 40, height: 40 }, seatB = { left: R.left + 290, top: R.top + 30, width: 40, height: 40 };
+    var calls = [
+      ['lightsOut', function () { return F.lightsOut(o()); }], ['voteStart', function () { return F.voteStart(o()); }],
+      ['reveal spy', function () { return F.reveal(o({ role: 'spy', at: seatA, name: '小夜', word: '梨子' })); }], ['reveal blank', function () { return F.reveal(o({ role: 'blank', at: seatB, name: '阿澄' })); }],
+      ['reveal civ', function () { return F.reveal(o({ role: 'civ', name: '你' })); }],
+      ['win civ', function () { return F.win(o({ side: 'civ', words: { civ: '蘋果', spy: '梨子' } })); }], ['win spy', function () { return F.win(o({ side: 'spy', words: { civ: '蘋果', spy: '梨子' } })); }],
+      ['win blank', function () { return F.win(o({ side: 'blank' })); }], ['win team', function () { return F.win(o({ side: 'team', words: { civ: '蘋果', spy: '梨子' } })); }],
+      ['win solo', function () { return F.win(o({ side: 'solo', title: '小夜 奪冠' })); }], ['win none', function () { return F.win(o({ side: 'none' })); }],
+      ['reshuffle', function () { return F.reshuffle(o()); }], ['stamp', function () { return F.stamp('平票！', o({ tone: 'tie' })); }],
+      ['ballot', function () { return F.ballot(o({ from: seatA, to: seatB })); }]
+    ];
+    var ALLOWED = { offset: 1, computedOffset: 1, easing: 1, composite: 1, transform: 1, opacity: 1 };
+    var worst = 0, worstName = '', props = {}, filt = [], nAnim = 0;
+    calls.forEach(function (c) {
+      var before = document.getAnimations ? document.getAnimations().length : 0;
+      c[1]();
+      var roots = probe.querySelectorAll('.ucfx'), n = 0;
+      [].forEach.call(roots, function (r) {
+        n += r.getElementsByTagName('*').length + 1;
+        [].forEach.call(r.getElementsByTagName('*'), function (e) { var cs = getComputedStyle(e); if ((cs.filter && cs.filter !== 'none') || (cs.backdropFilter && cs.backdropFilter !== 'none') || (cs.webkitBackdropFilter && cs.webkitBackdropFilter !== 'none')) filt.push(c[0]); });
+      });
+      if (n > worst) { worst = n; worstName = c[0]; }
+      ck(n <= 80, c[0] + '：元素數 ' + n + ' ≤ 80');
+      if (document.getAnimations) document.getAnimations().forEach(function (a) { var t = a.effect && a.effect.target; if (!t || !probe.contains(t)) return; nAnim++; a.effect.getKeyframes().forEach(function (k) { Object.keys(k).forEach(function (p) { if (!ALLOWED[p]) props[p] = c[0]; }); }); });
+      F.cancel();
+    });
+    ck((!document.getAnimations || nAnim > 0) && !Object.keys(props).length, '只動畫 transform / opacity', Object.keys(props).length ? JSON.stringify(props) : (document.getAnimations ? '檢查了 ' + nAnim + ' 段動畫' : '瀏覽器沒有 getAnimations，略過'));
+    ck(!filt.length, '特效元素沒有 filter／backdrop-filter', filt.join(','));
+    ck(!probe.querySelector('.ucfx'), 'cancel() 之後 DOM 清乾淨');
+    var t0 = performance.now();
+    return F.lightsOut(o({ mode: 'off' })).then(function (v) {
+      ck(v === true && performance.now() - t0 < 50 && !probe.querySelector('.ucfx'), "mode 'off' 立刻 resolve true、不產生 DOM");
+      var p1 = F.reveal(o({ role: 'spy' })), p2 = F.win(o({ side: 'team' })), p3 = F.stamp('PK', o({ tone: 'bad' }));
+      return Promise.all([p1, wait(60).then(function () { return 'x'; })]).then(function (r) {
+        ck(r[0] === false, '同頻道新特效取代舊的 → 舊的 resolve false');
+        var p4 = F.lightsOut(o()); F.cancel();
+        return Promise.all([p2, p3, p4]);
+      }).then(function (r) {
+        ck(r[0] === false && r[1] === false && r[2] === false, 'cancel() → 全部 resolve false');
+        var main = F.voteStart(o()), st = F.stamp('第 2 輪', o()), bl = F.ballot(o({ from: seatA, to: seatB }));
+        return Promise.all([main, st, bl]);
+      }).then(function (r) {
+        ck(r[0] === true && r[1] === true && r[2] === true, 'stamp、ballot 各走自己的頻道，不會打斷主特效');
+        var list = [], i;
+        for (i = 0; i < 20; i++) list.push(F.ballot(o({ from: seatA, to: seatB })));
+        var roots = probe.querySelectorAll('.ucfx').length;
+        return Promise.all(list).then(function (r) {
+          var cut = r.filter(function (x) { return x === false; }).length;
+          ck(roots <= 16 && cut === 4, '選票最多同時 16 張（20 張 → 4 張被擠掉）', 'DOM ' + roots + '、false ' + cut);
+        });
+      }).then(function () {
+        var threw = false, ps = [];
+        try { ps = [F.reveal(null), F.win({ side: '???', host: probe, mode: 'short' }), F.stamp(null, { host: probe }), F.ballot({ host: probe }), F.reveal({ host: 'nope', mode: 'short', role: 'spy', at: 123 }), F.win(), F.stamp({ text: '物件寫法', host: probe, mode: 'short' })]; } catch (e) { threw = true; }
+        return Promise.all(ps).then(function (r) { F.cancel(); ck(!threw && r.every(function (x) { return typeof x === 'boolean'; }), '亂給參數也不會 throw，一律 resolve boolean'); });
+      }).then(function () {
+        var p5 = F.reveal(o({ role: 'civ', reduce: true }));
+        var anim = document.getAnimations ? document.getAnimations().filter(function (a) { return a.effect && a.effect.target && probe.contains(a.effect.target); }) : [];
+        var onlyOpacity = anim.every(function (a) { return a.effect.getKeyframes().every(function (k) { return !('transform' in k); }); });
+        ck(onlyOpacity && anim.length > 0, 'reduce：只淡入淡出');
+        return p5;
+      }).then(function () { ck(!F.busy(), 'busy() 播完後是 false'); ck(true, '最大元素數 ' + worst + '（' + worstName + '）'); });
+    });
+  }
+  function report() {
+    var ok = results.filter(function (r) { return r[0]; }).length;
+    $('sum').innerHTML = (ok === results.length ? '<span style="color:#8FD3A8">全部通過</span>' : '<span style="color:#FF8A9A">有 ' + (results.length - ok) + ' 項失敗</span>') + '　' + ok + ' / ' + results.length;
+    $('checks').innerHTML = results.map(function (r) { return '<li><span class="' + (r[0] ? 'ok' : 'bad') + '">' + A.icon(r[0] ? 'check' : 'close') + '</span><span><b>' + r[1] + '</b>' + (r[2] ? '　' + r[2] : '') + '</span></li>'; }).join('');
+    window.__UC_CHECKS = { ok: ok, total: results.length, fails: results.filter(function (r) { return !r[0]; }) };
+  }
+
+  renderSeats(); applyTheme(); renderGallery(); renderIcons();
+  window.addEventListener('resize', renderSeats);
+  artChecks();
+  var fonts = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, wait(2500)]) : wait(800);
+  fonts.then(function () { textChecks(); return fxChecks(); }).then(report, function (e) { ck(false, '檢查流程出錯', String(e && e.message || e)); report(); });
+})();
+</script>
+</body>
+</html>
