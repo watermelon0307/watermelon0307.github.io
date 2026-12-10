@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>卡牌俱樂部・虹色失序</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="CardClub" data-fit="flex"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 中文襯線（標題、宣言）與拉丁襯線（數字、英文副標）；沒有網路時退回系統字體 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Noto+Serif+TC:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="cardclub.css">
+</head>
+<body>
+<div id="cc" data-wos-root data-screen="lobby">
+  <div class="cc-bg" aria-hidden="true"><i class="cc-glow a"></i><i class="cc-glow b"></i><i class="cc-glow c"></i></div>
+  <main id="ccview" class="cc-view"></main>
+  <div id="ccsheet" class="cc-sheetwrap" hidden></div>
+  <div id="cctoast" class="cc-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="chroma-engine.js"></script>
+<script src="chroma-ai.js"></script>
+<script src="chroma-cards.js"></script>
+<script src="chroma-lines.js"></script>
+<script src="chroma-sfx.js"></script>
+<script src="chroma-call.js"></script>
+<script src="cardclub.js"></script>
+</body>
+</html>
