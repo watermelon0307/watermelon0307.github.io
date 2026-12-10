@@ -163,6 +163,8 @@ async function gifts(w) {
   ok(B.getGifts > n0 && !(await o.p.$('#ywgift')), '重新打開 App：有去問，但領過的不會再跳', { n0, now: B.getGifts });
   // 後端也只給領一次（直接再送一次 claim）：回「已經領過」，前端不會重複入帳
   B.gifts.push({ id: 12, member_tier: 'plus', member_days: 7, message: '補償前天的當機', expires_at: new Date(Date.now() + 3 * 864e5).toISOString() });
+  // 重新打開之後會跳「歡迎來到餘溫」的新手引導邀請；禮物卡照設計等它關掉才出來（不疊兩層），所以先按「先逛逛」
+  await o.p.evaluate(() => { const b = document.querySelector('.wos-beta [data-b="close"]'); if (b) b.click(); });
   await o.p.evaluate(() => YWGift.check(true)); await o.p.waitForSelector('#ywgift', { timeout: 30000 });
   has(await o.p.locator('#ywgift').innerText(), '微光會員 7 天', '會員天數的禮物');
   await o.p.click('#ywgift [data-g="later"]'); ok(!(await o.p.$('#ywgift')) && B.claimPosts === 1, '「等一下再說」：關掉、沒有入帳');
@@ -183,7 +185,10 @@ async function convId(p) {
   const r = await topApi(p, '/api/conversations');
   const list = Array.isArray(r.body) ? r.body : [];
   const c = list.find((x) => x.type === 'direct') || list[0];
-  return c ? c.id : '';
+  if (c) return c.id;
+  // 新帳號一開始沒有角色、也沒有聊天室：到角色庫認識一位（沈硯）才有
+  const m = await topApi(p, '/api/officials/official_shenyan/add', {});
+  return (m.body && m.body.conversationId) || '';
 }
 async function say(p, conv, text) { return topApi(p, '/api/conversations/' + encodeURIComponent(conv) + '/messages', { text }); }
 async function aboutText(o) {
@@ -218,7 +223,7 @@ async function notice(w) {
   await say(o.p, conv, '正式版的第一句話');
   await o.p.waitForSelector('#ywcn', { timeout: 8000 });
   let t = await o.p.locator('#ywcn').innerText();
-  has(t, '營運人員可能查看對話內容', '第一次傳訊息：跳出告知'); has(t, '每一次查看都會留下紀錄', '告知寫明查看會留紀錄'); has(t, '看不到你的信箱或手機號碼', '告知寫明只看得到代號');
+  has(t, '營運人員可能查看對話內容', '第一次傳訊息：跳出告知'); has(t, '每一次查看都會留下紀錄', '告知寫明查看會留紀錄'); has(t, '看不到完整的信箱或手機號碼', '告知寫明只看得到代號');
   const f = await fits(o.p, '#ywcn .cd, #ywcn button');
   ok(!f.over.length && !f.small.length, '告知：不溢出、按鈕至少 44px', f);
   await shot(o, '聊天告知');

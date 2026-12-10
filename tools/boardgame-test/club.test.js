@@ -22,7 +22,7 @@ module.exports = function (t) {
     abstract: ['西洋棋', '象棋', '圍棋', '將棋', '五子棋', '黑白棋'],
     mystery: ['海龜湯', '劇本殺', '懸疑解謎'],
     rpg: ['TRPG', '原創世界冒險', '合作劇情'],
-    economy: ['大富翁類棋盤', '城市開發', '資源交易'],
+    economy: ['餘溫大富翁', '城市開發', '資源交易'],
     workshop: ['自訂規則、卡牌能力、棋盤地形與勝利條件']
   };
 
@@ -60,7 +60,7 @@ module.exports = function (t) {
   t.section('外部 App');
   const ww = BG.catalog.get('werewolf'), ty = BG.catalog.get('tycoon');
   t.eq([ww.status, ww.href, ww.category], ['external', 'Werewolf.html#lobby', 'deduction'], '狼人殺 → Werewolf.html#lobby（獨立頁面）');
-  t.eq([ty.status, ty.href, ty.category], ['prototype', 'Tycoon.html', 'economy'], '大富翁類棋盤 → Tycoon.html（原型）');
+  t.eq([ty.status, ty.href, ty.category], ['prototype', 'Tycoon.html', 'economy'], '餘溫大富翁 → Tycoon.html（原型）');
   t.eq(BG.catalog.get('workshop').href, 'BoardWorkshop.html', '原創工坊 → 桌遊工坊');
 
   t.section('可遊玩只看 BG.games');

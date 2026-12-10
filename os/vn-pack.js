@@ -2,6 +2,8 @@
    視覺小說模式（vn.js）用的「表情包」：同一個角色、同一個站姿、不同表情的全身立繪。
    ・內建包放在 assets/sprites/<包名>/，manifest.json 列出每一張：服裝（outfit）、中文名稱、情緒、分類、是不是說話（張嘴）版、是不是變體
    ・使用者也可以匯入自己的包（zip，裡面放照同樣命名規則的 png／webp），存在這台裝置的 IndexedDB，可以刪
+     zip 裡有 manifest.json（和內建包同一種格式：outfits、costumes、files[].file 指向子資料夾裡的圖）就照它分服裝、姿勢與表情；
+     manifest 的 suggestFor（名字、關鍵字）對得上的角色，第一次進劇情模式會自動綁上這包
    ・角色綁哪一包存在聊天設定 vnArt.pack（"b:load_president" 內建；"u:xxxx" 本機匯入），穿哪套存在 vnArt.outfit，
      跟著雲端存檔走；換到沒有那個本機包的裝置上，就當作沒有綁
    命名規則：normal、smile、happy、angry、crazy、cry、cute_sad、worry、okfine、shy、shy_happy、shy_okfine、shy_worry……
@@ -11,7 +13,7 @@
 (function (root) {
   'use strict';
   if (root.YWVNPack) return;
-  var BUILTIN = [{ id: 'load_president', name: 'Load・學生會長' }];
+  var BUILTIN = [{ id: 'load_president', name: 'Load・學生會長' }, { id: 'zuojian', name: '左見・空盒子' }, { id: 'linchuang', name: '林創・空盒子' }];
   var HERE = document.currentScript ? document.currentScript.src : location.href, BASE = new URL('../assets/sprites/', HERE).href;
 
   // ---------- 表情名稱 → 情緒 ----------
@@ -126,7 +128,7 @@
   }
 
   // ---------- 本機匯入的包：IndexedDB ----------
-  var DB = 'warmth-vnpack', ST = 'packs', dbP = null;
+  var DB = 'warmth-vnpack', ST = 'packs', dbP = null, LOCAL_SUG = [];
   function db() {
     if (dbP) return dbP;
     dbP = new Promise(function (res, rej) {
@@ -146,7 +148,9 @@
   }
   function listLocal() {
     return tx('readonly', function (s) { return s.getAll(); }).then(function (all) {
-      return (all || []).map(function (p) { return { id: 'u:' + p.id, name: p.name, size: p.size, count: Object.keys(p.blobs || {}).length, at: p.at }; }).sort(function (a, b) { return b.at - a.at; });
+      var l = (all || []).map(function (p) { return { id: 'u:' + p.id, name: p.name, size: p.size, count: Object.keys(p.blobs || {}).length, at: p.at, suggestFor: p.manifest && p.manifest.suggestFor || null }; }).sort(function (a, b) { return b.at - a.at; });
+      LOCAL_SUG = l.filter(function (p) { return p.suggestFor; }).map(function (p) { return { id: p.id, names: p.suggestFor.names, keywords: p.suggestFor.keywords }; });
+      return l;
     }).catch(function () { return []; });
   }
   function loadFflate() {
@@ -157,7 +161,27 @@
       document.head.appendChild(s);
     });
   }
-  var MAX_ZIP = 60 * 1024 * 1024, MAX_FILE = 12 * 1024 * 1024, MAX_N = 120;
+  var MAX_ZIP = 160 * 1024 * 1024, MAX_FILE = 12 * 1024 * 1024, MAX_N = 400;
+  var FILE_RE = /^([\w-]+\/)?[\w.-]+\.(webp|png)$/i, ID_RE = /^[\w-]+$/;
+  function str(x, n) { return typeof x === 'string' ? x.slice(0, n || 60) : ''; }
+  function strs(a) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string'; }).slice(0, 20).map(function (x) { return x.slice(0, 40); }) : []; }
+  // 匯入的 manifest 只留認得的欄位（全部是字串／布林），其他一律丟掉
+  function cleanManifest(m) {
+    if (!m || typeof m !== 'object' || !Array.isArray(m.files)) return null;
+    var idl = function (a, fn) { return Array.isArray(a) ? a.filter(function (o) { return o && ID_RE.test(o.id); }).slice(0, 40).map(fn) : []; };
+    var sf = m.suggestFor && typeof m.suggestFor === 'object' ? { names: strs(m.suggestFor.names), keywords: strs(m.suggestFor.keywords) } : null;
+    return {
+      name: str(m.name, 24), suggestFor: sf,
+      costumes: idl(m.costumes, function (o) { return { id: o.id, name: str(o.name, 20) || o.id }; }),
+      poses: idl(m.poses, function (o) { return { id: o.id, name: str(o.name, 20) || o.id }; }),
+      outfits: idl(m.outfits, function (o) { return { id: o.id, name: str(o.name, 24) || o.id, costume: ID_RE.test(o.costume) ? o.costume : undefined, pose: o.pose === 'side' ? 'side' : 'front', fallback: ID_RE.test(o.fallback) ? o.fallback : undefined, strict: o.strict === true || undefined, special: o.special === true || undefined }; }),
+      files: m.files.filter(function (f) { return f && FILE_RE.test(f.file); }).slice(0, MAX_N * 2).map(function (f) {
+        var o = { file: f.file, key: str(f.key, 40), outfit: ID_RE.test(f.outfit) ? f.outfit : undefined, emotion: str(f.emotion, 20), name: str(f.name, 40), category: str(f.category, 20) };
+        if (typeof f.say === 'boolean') o.say = f.say; if (typeof f.variant === 'boolean') o.variant = f.variant;
+        return o;
+      })
+    };
+  }
   // 匯入：只拿圖片，其他檔案一律略過（不執行、不解析）；回傳新包的 id（"u:xxxx"）
   function importZip(file) {
     if (!file) return Promise.reject(new Error('沒有選檔案'));
@@ -165,18 +189,29 @@
     return Promise.all([loadFflate(), file.arrayBuffer()]).then(function (r) {
       var ff = r[0];
       return new Promise(function (res, rej) {
-        ff.unzip(new Uint8Array(r[1]), { filter: function (f) { return /\.(png|webp)$/i.test(f.name) && !/(^|\/)(__MACOSX|\.)/.test(f.name) && f.originalSize <= MAX_FILE; } }, function (err, out) { if (err) rej(new Error('壓縮檔打不開')); else res(out); });
+        ff.unzip(new Uint8Array(r[1]), { filter: function (f) { return (/\.(png|webp)$/i.test(f.name) || /(^|\/)manifest\.json$/i.test(f.name)) && !/(^|\/)(__MACOSX|\.)/.test(f.name) && f.originalSize <= MAX_FILE; } }, function (err, out) { if (err) rej(new Error('壓縮檔打不開')); else res(out); });
       }).then(function (out) {
-        var names = Object.keys(out).slice(0, MAX_N), blobs = {}, size = 0;
-        names.forEach(function (n) {
+        var mk = Object.keys(out).filter(function (n) { return /(^|\/)manifest\.json$/i.test(n); }).sort(function (a, b) { return a.length - b.length; })[0], man = null, pre = '';
+        if (mk) { try { man = cleanManifest(JSON.parse(new TextDecoder().decode(out[mk]))); } catch (e) { man = null; } pre = mk.replace(/manifest\.json$/i, ''); }
+        var names = Object.keys(out).filter(function (n) { return /\.(png|webp)$/i.test(n); }).slice(0, MAX_N), blobs = {}, size = 0;
+        if (man) {
+          // 有 manifest：圖照 zip 裡的相對路徑存（"服裝/表情.webp"），讀的時候照 manifest 對
+          names.forEach(function (n) {
+            var rel = n.slice(pre.length); if (n.indexOf(pre) !== 0 || !FILE_RE.test(rel) || blobs[rel]) return;
+            var b = new Blob([out[n]], { type: /\.webp$/i.test(n) ? 'image/webp' : 'image/png' }); blobs[rel] = b; size += b.size;
+          });
+          man.files = man.files.filter(function (f) { return !!blobs[f.file]; });
+          if (!man.files.length) man = null, blobs = {}, size = 0;
+        }
+        if (!man) names.forEach(function (n) {
           var key = parseName(n).key; if (!key || blobs[key]) return;
           var b = new Blob([out[n]], { type: /\.webp$/i.test(n) ? 'image/webp' : 'image/png' });
           blobs[key] = b; size += b.size;
         });
         if (!Object.keys(blobs).length) throw new Error('裡面沒有 png 或 webp 圖片');
         var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-        var name = String(file.name || '我的立繪包').replace(/\.zip$/i, '').slice(0, 24) || '我的立繪包';
-        return tx('readwrite', function (s) { s.put({ id: id, name: name, blobs: blobs, size: size, at: Date.now() }); }).then(function () { return 'u:' + id; });
+        var name = (man && man.name) || String(file.name || '我的立繪包').replace(/\.zip$/i, '').slice(0, 24) || '我的立繪包';
+        return tx('readwrite', function (s) { s.put({ id: id, name: name, blobs: blobs, size: size, at: Date.now(), manifest: man || undefined }); }).then(function () { return 'u:' + id; });
       });
     });
   }
@@ -200,21 +235,15 @@
       var name = pid.slice(2); if (!/^[\w-]+$/.test(name)) return Promise.resolve(null);
       var dir = BASE + name + '/';
       p = fetch(dir + 'manifest.json').then(function (r) { if (!r.ok) throw new Error('manifest'); return r.json(); }).then(function (m) {
-        var files = [], urls = {}, outfits = (m.outfits || []).filter(function (o) { return o && /^[\w-]+$/.test(o.id); });
-        if (!outfits.length) outfits = [{ id: 'main', name: '預設' }];
-        (m.files || []).forEach(function (f) {
-          if (!f || !f.file || !/^([\w-]+\/)?[\w.-]+\.(webp|png)$/i.test(f.file)) return;
-          var meta = parseName(f.key || f.file);
-          ['emotion', 'name', 'category'].forEach(function (x) { if (f[x]) meta[x] = f[x]; });
-          if ('say' in f) meta.say = !!f.say; if ('variant' in f) meta.variant = !!f.variant;
-          meta.outfit = f.outfit || outfits[0].id;
-          files.push(meta); urls[meta.outfit + '/' + meta.key] = dir + f.file;
-        });
-        return finish(pid, m.name || name, outfits, files, urls, { suggestFor: m.suggestFor || null, costumes: m.costumes || [], poses: m.poses || [] });
+        return fromManifest(pid, m, name, function (f) { return dir + f; });
       });
     } else if (/^u:/.test(pid)) {
       p = tx('readonly', function (s) { return s.get(pid.slice(2)); }).then(function (rec) {
         if (!rec) return null;
+        if (rec.manifest) {
+          var made = {};
+          return fromManifest(pid, rec.manifest, rec.name, function (f) { var b = rec.blobs && rec.blobs[f]; if (!b) return ''; return made[f] || (made[f] = URL.createObjectURL(b)); }, { local: true });
+        }
         var files = [], urls = {};
         Object.keys(rec.blobs || {}).forEach(function (k) { var meta = parseName(k); meta.outfit = 'main'; files.push(meta); urls['main/' + k] = URL.createObjectURL(rec.blobs[k]); });
         return finish(pid, rec.name, [{ id: 'main', name: '預設' }], files, urls, { local: true });
@@ -223,19 +252,51 @@
     cache[pid] = p = p.catch(function () { delete cache[pid]; return null; });
     return p;
   }
+  // manifest（內建或匯入）→ 一包；urlOf(相對路徑) 給圖的網址，給不出來的那張就跳過
+  function fromManifest(pid, m, fallbackName, urlOf, extra) {
+    var files = [], urls = {}, outfits = (m.outfits || []).filter(function (o) { return o && ID_RE.test(o.id); });
+    if (!outfits.length) outfits = [{ id: 'main', name: '預設' }];
+    (m.files || []).forEach(function (f) {
+      if (!f || !f.file || !FILE_RE.test(f.file)) return;
+      var u = urlOf(f.file); if (!u) return;
+      var meta = parseName(f.key || f.file);
+      ['emotion', 'name', 'category'].forEach(function (x) { if (f[x]) meta[x] = f[x]; });
+      if ('say' in f) meta.say = !!f.say; if ('variant' in f) meta.variant = !!f.variant;
+      meta.outfit = f.outfit && outfits.some(function (o) { return o.id === f.outfit; }) ? f.outfit : outfits[0].id;
+      files.push(meta); urls[meta.outfit + '/' + meta.key] = u;
+    });
+    return finish(pid, m.name || fallbackName, outfits, files, urls, Object.assign({ suggestFor: m.suggestFor || null, costumes: m.costumes || [], poses: m.poses || [] }, extra || {}));
+  }
   function builtins() { return BUILTIN.map(function (b) { return { id: 'b:' + b.id, name: b.name }; }); }
   // 角色的名字或人設對得上內建包的 suggestFor：回傳包 id（還沒設定劇情立繪時自動套用）
-  var SUGGEST = { 'b:load_president': { names: ['load'], keywords: ['學生會長'] } };
+  var SUGGEST = {
+    'b:load_president': { names: ['load'], keywords: ['學生會長'] },
+    'b:zuojian': { names: ['左見', '左见', '左見見', 'zuo jian', 'zuojian'], keywords: ['左見', '左见'] },
+    'b:linchuang': { names: ['林創', '林创', 'lin chuang', 'linchuang'], keywords: ['林創', '林创'] }
+  };
+  // 先比名字（內建和這台匯入的都算），名字都對不上才看人設關鍵字。
+  // 不然人設裡提到「學生會長」的左見會被套上 Load 的包。
+  function nameHit(names, nm) {
+    return (names || []).some(function (n) { n = String(n).toLowerCase(); return n && (nm === n || (/[^\x00-\x7f]/.test(n) && n.length >= 2 && nm.indexOf(n) >= 0)); });
+  }
+  function byName(ch) {
+    if (!ch) return '';
+    var nm = String(ch.name || '').trim().toLowerCase();
+    if (!nm) return '';
+    for (var id in SUGGEST) if (nameHit(SUGGEST[id].names, nm)) return id;
+    for (var i = 0; i < LOCAL_SUG.length; i++) if (nameHit(LOCAL_SUG[i].names, nm)) return LOCAL_SUG[i].id;
+    return '';
+  }
   function suggest(ch) {
     if (!ch) return '';
-    var nm = String(ch.name || '').trim().toLowerCase(), all = '';
+    var hit = byName(ch); if (hit) return hit;
+    var all = '';
     try { all = JSON.stringify(ch.data || ch.persona || ch) || ''; } catch (e) { all = ''; }
-    for (var id in SUGGEST) {
-      var s = SUGGEST[id];
-      if (s.names.indexOf(nm) >= 0 || s.keywords.some(function (k) { return all.indexOf(k) >= 0 || String(ch.persona || ch.description || '').indexOf(k) >= 0; })) return id;
-    }
+    var desc = String(ch.persona || ch.description || '');
+    for (var id in SUGGEST) if (SUGGEST[id].keywords.some(function (k) { return all.indexOf(k) >= 0 || desc.indexOf(k) >= 0; })) return id;
+    for (var i = 0; i < LOCAL_SUG.length; i++) if ((LOCAL_SUG[i].keywords || []).some(function (k) { return k && k.length >= 2 && all.indexOf(k) >= 0; })) return LOCAL_SUG[i].id;
     return '';
   }
 
-  root.YWVNPack = { builtins: builtins, listLocal: listLocal, load: load, importZip: importZip, remove: remove, pick: pick, has: has, specials: specials, detect: detect, parseName: parseName, suggest: suggest, cats: CATS };
+  root.YWVNPack = { builtins: builtins, listLocal: listLocal, load: load, importZip: importZip, remove: remove, pick: pick, has: has, specials: specials, detect: detect, parseName: parseName, suggest: suggest, byName: byName, cats: CATS };
 })(window);

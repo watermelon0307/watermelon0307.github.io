@@ -1,0 +1,1528 @@
+{
+ "id": "zuojian",
+ "name": "左見・空盒子",
+ "version": 1,
+ "type": "vnpack",
+ "suggestFor": {
+  "names": [
+   "左見",
+   "左见",
+   "左見見",
+   "zuo jian",
+   "zuojian"
+  ],
+  "keywords": [
+   "左見",
+   "左见"
+  ]
+ },
+ "note": "空盒子（Empty Box）左見的立繪，從遊戲解包轉成 1600px 高的 webp。只放在使用者自己的裝置。",
+ "costumes": [
+  {
+   "id": "uniform",
+   "name": "制服"
+  },
+  {
+   "id": "jacket",
+   "name": "皮外套"
+  },
+  {
+   "id": "zip",
+   "name": "黑色外套"
+  },
+  {
+   "id": "pajama",
+   "name": "狗狗睡衣"
+  }
+ ],
+ "poses": [
+  {
+   "id": "front",
+   "name": "正面"
+  },
+  {
+   "id": "side",
+   "name": "側身"
+  }
+ ],
+ "outfits": [
+  {
+   "id": "front",
+   "name": "制服・正面",
+   "costume": "uniform",
+   "pose": "front"
+  },
+  {
+   "id": "front2",
+   "name": "制服・正面（二）",
+   "costume": "uniform",
+   "pose": "front",
+   "fallback": "front"
+  },
+  {
+   "id": "front3",
+   "name": "制服・正面（三）",
+   "costume": "uniform",
+   "pose": "front",
+   "fallback": "front"
+  },
+  {
+   "id": "side",
+   "name": "制服・側身",
+   "costume": "uniform",
+   "pose": "side",
+   "strict": true,
+   "fallback": "front"
+  },
+  {
+   "id": "jacket",
+   "name": "皮外套",
+   "costume": "jacket",
+   "pose": "front"
+  },
+  {
+   "id": "zip",
+   "name": "黑色外套",
+   "costume": "zip",
+   "pose": "front"
+  },
+  {
+   "id": "pajama",
+   "name": "狗狗睡衣",
+   "costume": "pajama",
+   "pose": "front"
+  }
+ ],
+ "files": [
+  {
+   "emotion": "angry",
+   "say": false,
+   "variant": false,
+   "category": "angry",
+   "name": "生氣",
+   "file": "front/angry.webp",
+   "key": "angry",
+   "outfit": "front"
+  },
+  {
+   "emotion": "angry",
+   "say": true,
+   "variant": false,
+   "category": "angry",
+   "name": "生氣（說話）",
+   "file": "front/angry_say.webp",
+   "key": "angry_say",
+   "outfit": "front"
+  },
+  {
+   "emotion": "surprised",
+   "say": false,
+   "variant": false,
+   "category": "eye",
+   "name": "看著你",
+   "file": "front/eye.webp",
+   "key": "eye",
+   "outfit": "front"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・調皮",
+   "file": "front/eye_fun.webp",
+   "key": "eye_fun",
+   "outfit": "front"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・調皮（說話）",
+   "file": "front/eye_fun_say.webp",
+   "key": "eye_fun_say",
+   "outfit": "front"
+  },
+  {
+   "emotion": "surprised",
+   "say": true,
+   "variant": false,
+   "category": "eye",
+   "name": "看著你（說話）",
+   "file": "front/eye_say.webp",
+   "key": "eye_say",
+   "outfit": "front"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・微笑",
+   "file": "front/eye_smile.webp",
+   "key": "eye_smile",
+   "outfit": "front"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・微笑（說話）",
+   "file": "front/eye_smile_say.webp",
+   "key": "eye_smile_say",
+   "outfit": "front"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・擔心（說話）",
+   "file": "front/eye_worry_say.webp",
+   "key": "eye_worry_say",
+   "outfit": "front"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": true,
+   "category": "happy",
+   "name": "調皮・平靜",
+   "file": "front/fun_normal.webp",
+   "key": "fun_normal",
+   "outfit": "front"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": false,
+   "category": "happy",
+   "name": "調皮（說話）",
+   "file": "front/fun_say.webp",
+   "key": "fun_say",
+   "outfit": "front"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": true,
+   "category": "happy",
+   "name": "調皮・微笑",
+   "file": "front/fun_smile.webp",
+   "key": "fun_smile",
+   "outfit": "front"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": true,
+   "category": "happy",
+   "name": "調皮・微笑（說話）",
+   "file": "front/fun_smile_say.webp",
+   "key": "fun_smile_say",
+   "outfit": "front"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": false,
+   "category": "happy",
+   "name": "開心",
+   "file": "front/happy.webp",
+   "key": "happy",
+   "outfit": "front"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": false,
+   "category": "happy",
+   "name": "開心（說話）",
+   "file": "front/happy_say.webp",
+   "key": "happy_say",
+   "outfit": "front"
+  },
+  {
+   "emotion": "normal",
+   "say": false,
+   "variant": false,
+   "category": "calm",
+   "name": "平靜",
+   "file": "front/normal.webp",
+   "key": "normal",
+   "outfit": "front"
+  },
+  {
+   "emotion": "normal",
+   "say": true,
+   "variant": false,
+   "category": "calm",
+   "name": "平靜（說話）",
+   "file": "front/normal_say.webp",
+   "key": "normal_say",
+   "outfit": "front"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": true,
+   "category": "worry",
+   "name": "害怕・擔心（說話）",
+   "file": "front/scary_worry_say.webp",
+   "key": "scary_worry_say",
+   "outfit": "front"
+  },
+  {
+   "emotion": "shy",
+   "say": false,
+   "variant": false,
+   "category": "shy",
+   "name": "害羞",
+   "file": "front/shy.webp",
+   "key": "shy",
+   "outfit": "front"
+  },
+  {
+   "emotion": "shy",
+   "say": false,
+   "variant": true,
+   "category": "eye",
+   "name": "害羞・看著你",
+   "file": "front/shy_eye.webp",
+   "key": "shy_eye",
+   "outfit": "front"
+  },
+  {
+   "emotion": "shy",
+   "say": true,
+   "variant": true,
+   "category": "eye",
+   "name": "害羞・看著你（說話）",
+   "file": "front/shy_eye_say.webp",
+   "key": "shy_eye_say",
+   "outfit": "front"
+  },
+  {
+   "emotion": "shy_worry",
+   "say": true,
+   "variant": true,
+   "category": "eye",
+   "name": "害羞・看著你・擔心（說話）",
+   "file": "front/shy_eye_worry_say.webp",
+   "key": "shy_eye_worry_say",
+   "outfit": "front"
+  },
+  {
+   "emotion": "shy",
+   "say": true,
+   "variant": false,
+   "category": "shy",
+   "name": "害羞（說話）",
+   "file": "front/shy_say.webp",
+   "key": "shy_say",
+   "outfit": "front"
+  },
+  {
+   "emotion": "shy_happy",
+   "say": false,
+   "variant": false,
+   "category": "shy",
+   "name": "害羞・微笑",
+   "file": "front/shy_smile.webp",
+   "key": "shy_smile",
+   "outfit": "front"
+  },
+  {
+   "emotion": "shy_worry",
+   "say": false,
+   "variant": false,
+   "category": "shy",
+   "name": "害羞・擔心",
+   "file": "front/shy_worry.webp",
+   "key": "shy_worry",
+   "outfit": "front"
+  },
+  {
+   "emotion": "shy_worry",
+   "say": true,
+   "variant": false,
+   "category": "shy",
+   "name": "害羞・擔心（說話）",
+   "file": "front/shy_worry_say.webp",
+   "key": "shy_worry_say",
+   "outfit": "front"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": false,
+   "category": "happy",
+   "name": "微笑",
+   "file": "front/smile.webp",
+   "key": "smile",
+   "outfit": "front"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": false,
+   "category": "happy",
+   "name": "微笑（說話）",
+   "file": "front/smile_say.webp",
+   "key": "smile_say",
+   "outfit": "front"
+  },
+  {
+   "emotion": "worry",
+   "say": false,
+   "variant": false,
+   "category": "worry",
+   "name": "擔心",
+   "file": "front/worry.webp",
+   "key": "worry",
+   "outfit": "front"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": false,
+   "category": "worry",
+   "name": "擔心（說話）",
+   "file": "front/worry_say.webp",
+   "key": "worry_say",
+   "outfit": "front"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": true,
+   "category": "worry",
+   "name": "擔心（說話）",
+   "file": "front/worry_say2.webp",
+   "key": "worry_say2",
+   "outfit": "front"
+  },
+  {
+   "emotion": "okfine",
+   "say": false,
+   "variant": false,
+   "category": "calm",
+   "name": "擔心・微笑",
+   "file": "front/worry_smile.webp",
+   "key": "worry_smile",
+   "outfit": "front"
+  },
+  {
+   "emotion": "cry",
+   "say": false,
+   "variant": false,
+   "category": "sad",
+   "name": "哭",
+   "file": "front2/cry.webp",
+   "key": "cry",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "cry",
+   "say": true,
+   "variant": true,
+   "category": "eye",
+   "name": "哭・看著你（說話）",
+   "file": "front2/cry_eye_say.webp",
+   "key": "cry_eye_say",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "cry",
+   "say": true,
+   "variant": false,
+   "category": "sad",
+   "name": "哭（說話）",
+   "file": "front2/cry_say.webp",
+   "key": "cry_say",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "cry",
+   "say": false,
+   "variant": true,
+   "category": "sad",
+   "name": "哭・害怕",
+   "file": "front2/cry_scary.webp",
+   "key": "cry_scary",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "cry",
+   "say": true,
+   "variant": true,
+   "category": "sad",
+   "name": "哭・害怕（說話）",
+   "file": "front2/cry_scary_say.webp",
+   "key": "cry_scary_say",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "cry",
+   "say": true,
+   "variant": true,
+   "category": "sad",
+   "name": "哭・害怕・微笑（說話）",
+   "file": "front2/cry_scary_smile_say.webp",
+   "key": "cry_scary_smile_say",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "surprised",
+   "say": false,
+   "variant": false,
+   "category": "eye",
+   "name": "看著你",
+   "file": "front2/eye.webp",
+   "key": "eye",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "angry",
+   "say": false,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・生氣",
+   "file": "front2/eye_angry.webp",
+   "key": "eye_angry",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "angry",
+   "say": true,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・生氣（說話）",
+   "file": "front2/eye_angry_say.webp",
+   "key": "eye_angry_say",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "surprised",
+   "say": true,
+   "variant": false,
+   "category": "eye",
+   "name": "看著你（說話）",
+   "file": "front2/eye_say.webp",
+   "key": "eye_say",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・害怕（說話）",
+   "file": "front2/eye_scary_say.webp",
+   "key": "eye_scary_say",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・害怕・微笑（說話）",
+   "file": "front2/eye_scary_smile_say.webp",
+   "key": "eye_scary_smile_say",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・微笑",
+   "file": "front2/eye_smile.webp",
+   "key": "eye_smile",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": false,
+   "category": "happy",
+   "name": "開心",
+   "file": "front2/happy.webp",
+   "key": "happy",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": false,
+   "category": "happy",
+   "name": "開心（說話）",
+   "file": "front2/happy_say.webp",
+   "key": "happy_say",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "normal",
+   "say": false,
+   "variant": false,
+   "category": "calm",
+   "name": "平靜",
+   "file": "front2/normal.webp",
+   "key": "normal",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "normal",
+   "say": true,
+   "variant": false,
+   "category": "calm",
+   "name": "平靜（說話）",
+   "file": "front2/normal_say.webp",
+   "key": "normal_say",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "normal",
+   "say": true,
+   "variant": true,
+   "category": "calm",
+   "name": "平靜（說話）・變體",
+   "file": "front2/normal_say_.webp",
+   "key": "normal_say_",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "worry",
+   "say": false,
+   "variant": false,
+   "category": "worry",
+   "name": "害怕",
+   "file": "front2/scary.webp",
+   "key": "scary",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": false,
+   "category": "worry",
+   "name": "害怕（說話）",
+   "file": "front2/scary_say.webp",
+   "key": "scary_say",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": true,
+   "category": "worry",
+   "name": "害怕・微笑（說話）",
+   "file": "front2/scary_smile_say.webp",
+   "key": "scary_smile_say",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": false,
+   "category": "happy",
+   "name": "微笑",
+   "file": "front2/smile.webp",
+   "key": "smile",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": false,
+   "category": "happy",
+   "name": "微笑（說話）",
+   "file": "front2/smile_say.webp",
+   "key": "smile_say",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "worry",
+   "say": false,
+   "variant": false,
+   "category": "worry",
+   "name": "擔心",
+   "file": "front2/worry.webp",
+   "key": "worry",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": false,
+   "category": "worry",
+   "name": "擔心（說話）",
+   "file": "front2/worry_say.webp",
+   "key": "worry_say",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "okfine",
+   "say": false,
+   "variant": false,
+   "category": "calm",
+   "name": "擔心・微笑",
+   "file": "front2/worry_smile.webp",
+   "key": "worry_smile",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "okfine",
+   "say": true,
+   "variant": false,
+   "category": "calm",
+   "name": "擔心・微笑（說話）",
+   "file": "front2/worry_smile_say.webp",
+   "key": "worry_smile_say",
+   "outfit": "front2"
+  },
+  {
+   "emotion": "angry",
+   "say": false,
+   "variant": false,
+   "category": "angry",
+   "name": "生氣",
+   "file": "front3/angry.webp",
+   "key": "angry",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "surprised",
+   "say": false,
+   "variant": false,
+   "category": "eye",
+   "name": "看著你",
+   "file": "front3/eye.webp",
+   "key": "eye",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "angry",
+   "say": false,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・生氣",
+   "file": "front3/eye_angry.webp",
+   "key": "eye_angry",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "surprised",
+   "say": true,
+   "variant": false,
+   "category": "eye",
+   "name": "看著你（說話）",
+   "file": "front3/eye_say.webp",
+   "key": "eye_say",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・微笑",
+   "file": "front3/eye_smile.webp",
+   "key": "eye_smile",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・微笑（說話）",
+   "file": "front3/eye_smile_say.webp",
+   "key": "eye_smile_say",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": false,
+   "category": "happy",
+   "name": "調皮",
+   "file": "front3/fun.webp",
+   "key": "fun",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": false,
+   "category": "happy",
+   "name": "調皮（說話）",
+   "file": "front3/fun_say.webp",
+   "key": "fun_say",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": false,
+   "category": "happy",
+   "name": "開心",
+   "file": "front3/happy.webp",
+   "key": "happy",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": false,
+   "category": "happy",
+   "name": "開心（說話）",
+   "file": "front3/happy_say.webp",
+   "key": "happy_say",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "normal",
+   "say": false,
+   "variant": false,
+   "category": "calm",
+   "name": "平靜",
+   "file": "front3/normal.webp",
+   "key": "normal",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "normal",
+   "say": true,
+   "variant": false,
+   "category": "calm",
+   "name": "平靜（說話）",
+   "file": "front3/normal_say.webp",
+   "key": "normal_say",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": false,
+   "category": "happy",
+   "name": "微笑",
+   "file": "front3/smile.webp",
+   "key": "smile",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": false,
+   "category": "happy",
+   "name": "微笑（說話）",
+   "file": "front3/smile_say.webp",
+   "key": "smile_say",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "worry",
+   "say": false,
+   "variant": false,
+   "category": "worry",
+   "name": "擔心",
+   "file": "front3/worry.webp",
+   "key": "worry",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": false,
+   "category": "worry",
+   "name": "擔心（說話）",
+   "file": "front3/worry_say.webp",
+   "key": "worry_say",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "okfine",
+   "say": true,
+   "variant": false,
+   "category": "calm",
+   "name": "擔心・微笑（說話）",
+   "file": "front3/worry_smile_say.webp",
+   "key": "worry_smile_say",
+   "outfit": "front3"
+  },
+  {
+   "emotion": "normal",
+   "say": false,
+   "variant": true,
+   "category": "calm",
+   "name": "平靜・變體",
+   "file": "side/normal_.webp",
+   "key": "normal_",
+   "outfit": "side"
+  },
+  {
+   "emotion": "special",
+   "say": false,
+   "variant": true,
+   "category": "special",
+   "name": "小動作",
+   "file": "side/s1.webp",
+   "key": "s1",
+   "outfit": "side"
+  },
+  {
+   "emotion": "special",
+   "say": false,
+   "variant": true,
+   "category": "special",
+   "name": "小動作",
+   "file": "side/s2.webp",
+   "key": "s2",
+   "outfit": "side"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": false,
+   "category": "happy",
+   "name": "調皮",
+   "file": "side/fun.webp",
+   "key": "fun",
+   "outfit": "side"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": true,
+   "category": "happy",
+   "name": "調皮・變體",
+   "file": "side/fun_.webp",
+   "key": "fun_",
+   "outfit": "side"
+  },
+  {
+   "emotion": "normal",
+   "say": false,
+   "variant": false,
+   "category": "calm",
+   "name": "平靜",
+   "file": "side/normal.webp",
+   "key": "normal",
+   "outfit": "side"
+  },
+  {
+   "emotion": "special",
+   "say": false,
+   "variant": true,
+   "category": "special",
+   "name": "小動作",
+   "file": "side/ot1.webp",
+   "key": "ot1",
+   "outfit": "side"
+  },
+  {
+   "emotion": "sad",
+   "say": false,
+   "variant": false,
+   "category": "sad",
+   "name": "難過",
+   "file": "side/sad.webp",
+   "key": "sad",
+   "outfit": "side"
+  },
+  {
+   "emotion": "sad",
+   "say": true,
+   "variant": false,
+   "category": "sad",
+   "name": "難過（說話）",
+   "file": "side/sad_say.webp",
+   "key": "sad_say",
+   "outfit": "side"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": false,
+   "category": "happy",
+   "name": "微笑",
+   "file": "side/smile.webp",
+   "key": "smile",
+   "outfit": "side"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": false,
+   "category": "happy",
+   "name": "微笑（說話）",
+   "file": "side/smile_say.webp",
+   "key": "smile_say",
+   "outfit": "side"
+  },
+  {
+   "emotion": "worry",
+   "say": false,
+   "variant": false,
+   "category": "worry",
+   "name": "擔心",
+   "file": "side/worry.webp",
+   "key": "worry",
+   "outfit": "side"
+  },
+  {
+   "emotion": "angry",
+   "say": false,
+   "variant": false,
+   "category": "angry",
+   "name": "生氣",
+   "file": "jacket/angry.webp",
+   "key": "angry",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "angry",
+   "say": true,
+   "variant": false,
+   "category": "angry",
+   "name": "生氣（說話）",
+   "file": "jacket/angry_say.webp",
+   "key": "angry_say",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "cry",
+   "say": false,
+   "variant": false,
+   "category": "sad",
+   "name": "哭",
+   "file": "jacket/cry.webp",
+   "key": "cry",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "cry",
+   "say": true,
+   "variant": false,
+   "category": "sad",
+   "name": "哭（說話）",
+   "file": "jacket/cry_say.webp",
+   "key": "cry_say",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "surprised",
+   "say": false,
+   "variant": false,
+   "category": "eye",
+   "name": "看著你",
+   "file": "jacket/eye.webp",
+   "key": "eye",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "angry",
+   "say": false,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・生氣",
+   "file": "jacket/eye_angry.webp",
+   "key": "eye_angry",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "angry",
+   "say": true,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・生氣（說話）",
+   "file": "jacket/eye_angry_say.webp",
+   "key": "eye_angry_say",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "sad",
+   "say": false,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・難過",
+   "file": "jacket/eye_sad.webp",
+   "key": "eye_sad",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "sad",
+   "say": true,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・難過（說話）",
+   "file": "jacket/eye_sad_say.webp",
+   "key": "eye_sad_say",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "surprised",
+   "say": true,
+   "variant": false,
+   "category": "eye",
+   "name": "看著你（說話）",
+   "file": "jacket/eye_say.webp",
+   "key": "eye_say",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・害怕・微笑（說話）",
+   "file": "jacket/eye_scary_smile_say.webp",
+   "key": "eye_scary_smile_say",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "shy",
+   "say": false,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・害羞",
+   "file": "jacket/eye_shy.webp",
+   "key": "eye_shy",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・微笑",
+   "file": "jacket/eye_smile.webp",
+   "key": "eye_smile",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・擔心（說話）",
+   "file": "jacket/eye_worry_say.webp",
+   "key": "eye_worry_say",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "okfine",
+   "say": false,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・擔心・微笑",
+   "file": "jacket/eye_worry_smile.webp",
+   "key": "eye_worry_smile",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": false,
+   "category": "happy",
+   "name": "調皮",
+   "file": "jacket/fun.webp",
+   "key": "fun",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": false,
+   "category": "happy",
+   "name": "調皮（說話）",
+   "file": "jacket/fun_say.webp",
+   "key": "fun_say",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": false,
+   "category": "happy",
+   "name": "開心",
+   "file": "jacket/happy.webp",
+   "key": "happy",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": false,
+   "category": "happy",
+   "name": "開心（說話）",
+   "file": "jacket/happy_say.webp",
+   "key": "happy_say",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "normal",
+   "say": false,
+   "variant": false,
+   "category": "calm",
+   "name": "平靜",
+   "file": "jacket/normal.webp",
+   "key": "normal",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "normal",
+   "say": true,
+   "variant": false,
+   "category": "calm",
+   "name": "平靜（說話）",
+   "file": "jacket/normal_say.webp",
+   "key": "normal_say",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "worry",
+   "say": false,
+   "variant": true,
+   "category": "worry",
+   "name": "糟了",
+   "file": "jacket/ohno.webp",
+   "key": "ohno",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "sad",
+   "say": false,
+   "variant": false,
+   "category": "sad",
+   "name": "難過",
+   "file": "jacket/sad.webp",
+   "key": "sad",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "worry",
+   "say": false,
+   "variant": false,
+   "category": "worry",
+   "name": "害怕",
+   "file": "jacket/scary.webp",
+   "key": "scary",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": false,
+   "category": "worry",
+   "name": "害怕（說話）",
+   "file": "jacket/scary_say.webp",
+   "key": "scary_say",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "worry",
+   "say": false,
+   "variant": true,
+   "category": "worry",
+   "name": "害怕・微笑",
+   "file": "jacket/scary_smile.webp",
+   "key": "scary_smile",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": true,
+   "category": "worry",
+   "name": "害怕・微笑（說話）",
+   "file": "jacket/scary_smile_say.webp",
+   "key": "scary_smile_say",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "shy",
+   "say": false,
+   "variant": false,
+   "category": "shy",
+   "name": "害羞",
+   "file": "jacket/shy.webp",
+   "key": "shy",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "shy",
+   "say": true,
+   "variant": false,
+   "category": "shy",
+   "name": "害羞（說話）",
+   "file": "jacket/shy_say.webp",
+   "key": "shy_say",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": false,
+   "category": "happy",
+   "name": "微笑",
+   "file": "jacket/smile.webp",
+   "key": "smile",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": false,
+   "category": "happy",
+   "name": "微笑（說話）",
+   "file": "jacket/smile_say.webp",
+   "key": "smile_say",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "worry",
+   "say": false,
+   "variant": false,
+   "category": "worry",
+   "name": "擔心",
+   "file": "jacket/worry.webp",
+   "key": "worry",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": false,
+   "category": "worry",
+   "name": "擔心（說話）",
+   "file": "jacket/worry_say.webp",
+   "key": "worry_say",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": true,
+   "category": "worry",
+   "name": "擔心（說話）・變體",
+   "file": "jacket/worry_say_.webp",
+   "key": "worry_say_",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "okfine",
+   "say": false,
+   "variant": false,
+   "category": "calm",
+   "name": "擔心・微笑",
+   "file": "jacket/worry_smile.webp",
+   "key": "worry_smile",
+   "outfit": "jacket"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": false,
+   "category": "happy",
+   "name": "開心",
+   "file": "zip/happy.webp",
+   "key": "happy",
+   "outfit": "zip"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": false,
+   "category": "happy",
+   "name": "開心（說話）",
+   "file": "zip/happy_say.webp",
+   "key": "happy_say",
+   "outfit": "zip"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": false,
+   "category": "happy",
+   "name": "微笑",
+   "file": "zip/smile.webp",
+   "key": "smile",
+   "outfit": "zip"
+  },
+  {
+   "emotion": "normal",
+   "say": false,
+   "variant": false,
+   "category": "calm",
+   "name": "微笑",
+   "file": "zip/smile.webp",
+   "key": "normal",
+   "outfit": "zip"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": false,
+   "category": "happy",
+   "name": "微笑（說話）",
+   "file": "zip/smile_say.webp",
+   "key": "smile_say",
+   "outfit": "zip"
+  },
+  {
+   "emotion": "normal",
+   "say": true,
+   "variant": false,
+   "category": "calm",
+   "name": "微笑（說話）",
+   "file": "zip/smile_say.webp",
+   "key": "normal_say",
+   "outfit": "zip"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": false,
+   "category": "worry",
+   "name": "擔心（說話）",
+   "file": "zip/worry_say.webp",
+   "key": "worry_say",
+   "outfit": "zip"
+  },
+  {
+   "emotion": "shy",
+   "say": false,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・害羞",
+   "file": "pajama/eye_shy.webp",
+   "key": "eye_shy",
+   "outfit": "pajama"
+  },
+  {
+   "emotion": "shy",
+   "say": true,
+   "variant": true,
+   "category": "eye",
+   "name": "看著你・害羞（說話）",
+   "file": "pajama/eye_shy_say.webp",
+   "key": "eye_shy_say",
+   "outfit": "pajama"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": false,
+   "category": "happy",
+   "name": "開心",
+   "file": "pajama/happy.webp",
+   "key": "happy",
+   "outfit": "pajama"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": false,
+   "category": "happy",
+   "name": "開心（說話）",
+   "file": "pajama/happy_say.webp",
+   "key": "happy_say",
+   "outfit": "pajama"
+  },
+  {
+   "emotion": "shy",
+   "say": false,
+   "variant": false,
+   "category": "shy",
+   "name": "害羞",
+   "file": "pajama/shy.webp",
+   "key": "shy",
+   "outfit": "pajama"
+  },
+  {
+   "emotion": "shy",
+   "say": true,
+   "variant": false,
+   "category": "shy",
+   "name": "害羞（說話）",
+   "file": "pajama/shy_say.webp",
+   "key": "shy_say",
+   "outfit": "pajama"
+  },
+  {
+   "emotion": "shy_worry",
+   "say": false,
+   "variant": true,
+   "category": "shy",
+   "name": "害羞・擔心・微笑",
+   "file": "pajama/shy_worry_smile.webp",
+   "key": "shy_worry_smile",
+   "outfit": "pajama"
+  },
+  {
+   "emotion": "happy",
+   "say": false,
+   "variant": false,
+   "category": "happy",
+   "name": "微笑",
+   "file": "pajama/smile.webp",
+   "key": "smile",
+   "outfit": "pajama"
+  },
+  {
+   "emotion": "normal",
+   "say": false,
+   "variant": false,
+   "category": "calm",
+   "name": "微笑",
+   "file": "pajama/smile.webp",
+   "key": "normal",
+   "outfit": "pajama"
+  },
+  {
+   "emotion": "happy",
+   "say": true,
+   "variant": false,
+   "category": "happy",
+   "name": "微笑（說話）",
+   "file": "pajama/smile_say.webp",
+   "key": "smile_say",
+   "outfit": "pajama"
+  },
+  {
+   "emotion": "normal",
+   "say": true,
+   "variant": false,
+   "category": "calm",
+   "name": "微笑（說話）",
+   "file": "pajama/smile_say.webp",
+   "key": "normal_say",
+   "outfit": "pajama"
+  },
+  {
+   "emotion": "worry",
+   "say": false,
+   "variant": false,
+   "category": "worry",
+   "name": "擔心",
+   "file": "pajama/worry.webp",
+   "key": "worry",
+   "outfit": "pajama"
+  },
+  {
+   "emotion": "worry",
+   "say": true,
+   "variant": false,
+   "category": "worry",
+   "name": "擔心（說話）",
+   "file": "pajama/worry_say.webp",
+   "key": "worry_say",
+   "outfit": "pajama"
+  }
+ ]
+}

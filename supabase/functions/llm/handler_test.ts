@@ -518,7 +518,7 @@ const shares = (n: number) => Array.from({ length: n }, (_, i) => ({ at: Date.no
 
 // ---------- 官方模型 P0（12/9）：上游 404、備援模型、錯誤分類、後台設定 ----------
 function upSetup(o: { up: Record<string, any>; env?: Record<string, string>; cfg?: any; consume?: any; member?: any; spend?: any; reuse?: any }) {
-  const calls: Call[] = [], ups: { url: string; model: string; auth: string }[] = [], writes: any[] = [];
+  const calls: Call[] = [], ups: { url: string; model: string; auth: string; sys?: string }[] = [], writes: any[] = [];
   const env: Record<string, string> = { SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon", WARMTH_LLM_KEY: "sk-test-secret-1234567890", WARMTH_ADMIN_TOKEN: "a".repeat(30), ...(o.env || {}) };
   const fx = (async (url: string, init: any = {}) => {
     const u = new URL(String(url));
@@ -544,7 +544,7 @@ function upSetup(o: { up: Record<string, any>; env?: Record<string, string>; cfg
     if (u.host === "up.test" || u.host === "api.sublyx.org") {
       if (u.pathname.endsWith("/models")) return new Response(JSON.stringify({ data: Object.keys(o.up).filter((m) => o.up[m].status === 200).map((id) => ({ id })) }));
       const body = JSON.parse(init.body || "{}");
-      ups.push({ url: String(url), model: body.model, auth: (init.headers || {}).Authorization });
+      ups.push({ url: String(url), model: body.model, auth: (init.headers || {}).Authorization, sys: body.messages && body.messages[0] && body.messages[0].content });
       let r: any = o.up[body.model] || { status: 404, body: '{"error":{"message":"Resource not found","type":"not_found_error"}}' };
       if (Array.isArray(r)) r = r.length > 1 ? r.shift() : r[0];   // 依序回：第一次、第二次…
       if (r.hang) return new Promise<Response>((_, no) => { const sg = init.signal; if (sg) sg.addEventListener("abort", () => no(Object.assign(new Error("The signal has been aborted"), { name: "AbortError" }))); });
@@ -625,6 +625,29 @@ const NF = { status: 404, body: '{"error":{"message":"Resource not found","type"
   const r = await call("POST", "/v1/chat/completions", chatBody("daily", "bk2"));
   assert.equal(r.status, 200);
   assert.deepEqual(ups.map((x) => x.model), ["m1"]);
+}
+{
+  // 三種智能核心：選 warmth-chaos 就用 WARMTH_MODEL_CHAOS，扣基礎聊天額度，對外叫「餘溫・失序」、不外露上游名稱
+  const env = { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "m1", WARMTH_MODEL_CHAOS: "grok-x", WARMTH_MODEL_AFTERGLOW: "gpt-x" };
+  const { calls, ups, call } = upSetup({ up: { m1: OK("一般"), "grok-x": OK("失序回你") }, env });
+  const r = await call("POST", "/v1/chat/completions", { ...chatBody("daily", "core1"), model: "warmth-chaos" });
+  const j: any = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(j).slice(0, 200));
+  assert.equal(j.choices[0].message.content, "失序回你");
+  assert.deepEqual(ups.map((x) => x.model), ["grok-x"]);
+  assert.ok(String(ups[0].sys).includes("餘溫・失序"), "身分提示換成核心名字");
+  assert.equal(r.headers.get("x-warmth-cat"), "chat", "扣基礎聊天額度");
+  assert.equal(calls.filter((x) => x.fn === "warmth_consume2").length, 1);
+  // 沒設的核心（雙星）→ 一般模型；核心掛了 → 先改用一般模型
+  const r2 = await call("POST", "/v1/chat/completions", { ...chatBody("daily", "core2"), model: "warmth-binary" });
+  assert.equal(r2.status, 200); assert.equal(ups[ups.length - 1].model, "m1");
+  const r3 = await call("POST", "/v1/chat/completions", { ...chatBody("daily", "core3"), model: "warmth-afterglow" });
+  assert.equal(r3.status, 200); assert.deepEqual(ups.slice(-2).map((x) => x.model), ["gpt-x", "m1"]);
+  // GET / 和 /v1/models 列出設好的核心
+  const g: any = await (await call("GET", "/")).json();
+  assert.deepEqual(g.cores, ["warmth-afterglow", "warmth-chaos"]);
+  const ml: any = await (await call("GET", "/v1/models")).json();
+  assert.ok(ml.data.some((x: any) => x.id === "warmth-chaos" && x.name === "餘溫・失序"));
 }
 {
   // 錯誤分類：401／403／429／500／502／503／504 各自的代碼；可以重試的不帶 x-should-retry

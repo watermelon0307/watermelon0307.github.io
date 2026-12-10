@@ -1,0 +1,934 @@
+{
+ "type": "vnskin",
+ "id": "emptybox",
+ "name": "空盒子",
+ "style": "ebox",
+ "version": 1,
+ "note": "空盒子（Empty Box）的對話框、選單字與背景，從遊戲解包轉成 webp。只放在使用者自己的裝置。",
+ "ui": {
+  "textbox": "ui/textbox.webp",
+  "textbox2": "ui/textbox2.webp",
+  "namebox": "ui/namebox.webp",
+  "choice": "ui/choice.webp",
+  "choice_hover": "ui/choice_hover.webp",
+  "panel": "ui/panel.webp",
+  "panel_frame": "ui/panel_frame.webp",
+  "confirm": "ui/confirm.webp",
+  "slot": "ui/slot.webp",
+  "slot_hover": "ui/slot_hover.webp",
+  "notify": "ui/notify.webp",
+  "skip": "ui/skip.webp",
+  "title": "ui/title.webp",
+  "nvl": "ui/nvl.webp",
+  "menu": {
+   "history": {
+    "idle": "ui/menu_history_idle.webp",
+    "hover": "ui/menu_history_hover.webp",
+    "ar": 3.03
+   },
+   "save": {
+    "idle": "ui/menu_save_idle.webp",
+    "hover": "ui/menu_save_hover.webp",
+    "ar": 2.082
+   },
+   "load": {
+    "idle": "ui/menu_load_idle.webp",
+    "hover": "ui/menu_load_hover.webp",
+    "ar": 2.4309
+   },
+   "skip": {
+    "idle": "ui/menu_skip_idle.webp",
+    "hover": "ui/menu_skip_hover.webp",
+    "ar": 1.832
+   },
+   "auto": {
+    "idle": "ui/menu_auto_idle.webp",
+    "hover": "ui/menu_auto_hover.webp",
+    "ar": 2.258
+   },
+   "preferences": {
+    "idle": "ui/menu_preferences_idle.webp",
+    "hover": "ui/menu_preferences_hover.webp",
+    "ar": 3.0155
+   },
+   "back": {
+    "idle": "ui/menu_back_idle.webp",
+    "hover": "ui/menu_back_hover.webp",
+    "ar": 2.33
+   }
+  }
+ },
+ "groups": [
+  {
+   "id": "school",
+   "name": "學校"
+  },
+  {
+   "id": "library",
+   "name": "圖書館"
+  },
+  {
+   "id": "home",
+   "name": "住家"
+  },
+  {
+   "id": "lhome",
+   "name": "公寓"
+  },
+  {
+   "id": "street",
+   "name": "街道"
+  },
+  {
+   "id": "bar",
+   "name": "夜晚・城市"
+  },
+  {
+   "id": "supermarket",
+   "name": "商場"
+  },
+  {
+   "id": "maze",
+   "name": "庭園"
+  },
+  {
+   "id": "sakura",
+   "name": "櫻花"
+  },
+  {
+   "id": "sky",
+   "name": "天空"
+  },
+  {
+   "id": "art",
+   "name": "畫室"
+  }
+ ],
+ "auto": {
+  "dawn": "sakura/sakura4",
+  "day": "school/oldclass",
+  "dusk": "school/school5-",
+  "night": "school/school5_"
+ },
+ "scenes": [
+  {
+   "id": "school/artclass",
+   "group": "school",
+   "file": "bg/school/artclass.webp",
+   "name": "走廊",
+   "time": "day"
+  },
+  {
+   "id": "school/artclass2",
+   "group": "school",
+   "file": "bg/school/artclass2.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "school/artclass_",
+   "group": "school",
+   "file": "bg/school/artclass_.webp",
+   "name": "美術教室",
+   "time": "day"
+  },
+  {
+   "id": "school/auditorium",
+   "group": "school",
+   "file": "bg/school/auditorium.webp",
+   "name": "禮堂",
+   "time": "night"
+  },
+  {
+   "id": "school/chair",
+   "group": "school",
+   "file": "bg/school/chair.webp",
+   "name": "林蔭長椅",
+   "time": "day"
+  },
+  {
+   "id": "school/chair2",
+   "group": "school",
+   "file": "bg/school/chair2.webp",
+   "name": "林蔭長椅（陰天）",
+   "time": "day"
+  },
+  {
+   "id": "school/class",
+   "group": "school",
+   "file": "bg/school/class.webp",
+   "name": "教室",
+   "time": "day"
+  },
+  {
+   "id": "school/class_",
+   "group": "school",
+   "file": "bg/school/class_.webp",
+   "name": "黃昏教室",
+   "time": "dusk"
+  },
+  {
+   "id": "school/coffee",
+   "group": "school",
+   "file": "bg/school/coffee.webp",
+   "name": "學校咖啡廳",
+   "time": "day"
+  },
+  {
+   "id": "school/coffee2",
+   "group": "school",
+   "file": "bg/school/coffee2.webp",
+   "name": "咖啡廳櫃台",
+   "time": "dusk"
+  },
+  {
+   "id": "school/corridor",
+   "group": "school",
+   "file": "bg/school/corridor.webp",
+   "name": "長廊",
+   "time": "day"
+  },
+  {
+   "id": "school/corridor2",
+   "group": "school",
+   "file": "bg/school/corridor2.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "school/gym",
+   "group": "school",
+   "file": "bg/school/gym.webp",
+   "name": "體育館",
+   "time": "day"
+  },
+  {
+   "id": "school/kclass",
+   "group": "school",
+   "file": "bg/school/kclass.webp",
+   "name": "空教室",
+   "time": "day"
+  },
+  {
+   "id": "school/kitchen",
+   "group": "school",
+   "file": "bg/school/kitchen.webp",
+   "name": "家政教室",
+   "time": "day"
+  },
+  {
+   "id": "school/oldclass",
+   "group": "school",
+   "file": "bg/school/oldclass.webp",
+   "name": "階梯教室",
+   "time": "day"
+  },
+  {
+   "id": "school/oldschool",
+   "group": "school",
+   "file": "bg/school/oldschool.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "school/outside",
+   "group": "school",
+   "file": "bg/school/outside.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "school/piano1",
+   "group": "school",
+   "file": "bg/school/piano1.webp",
+   "name": "琴房",
+   "time": "day"
+  },
+  {
+   "id": "school/piano2",
+   "group": "school",
+   "file": "bg/school/piano2.webp",
+   "name": "鋼琴",
+   "time": "day"
+  },
+  {
+   "id": "school/school",
+   "group": "school",
+   "file": "bg/school/school.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "school/school1",
+   "group": "school",
+   "file": "bg/school/school1.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "school/school2",
+   "group": "school",
+   "file": "bg/school/school2.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "school/school3",
+   "group": "school",
+   "file": "bg/school/school3.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "school/school4",
+   "group": "school",
+   "file": "bg/school/school4.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "school/school5-",
+   "group": "school",
+   "file": "bg/school/school5-.webp",
+   "name": "夕陽校道",
+   "time": "dusk"
+  },
+  {
+   "id": "school/school5",
+   "group": "school",
+   "file": "bg/school/school5.webp",
+   "name": "傍晚校道",
+   "time": "day"
+  },
+  {
+   "id": "school/school5_",
+   "group": "school",
+   "file": "bg/school/school5_.webp",
+   "name": "夜晚校道",
+   "time": "day"
+  },
+  {
+   "id": "school/schooldoor",
+   "group": "school",
+   "file": "bg/school/schooldoor.webp",
+   "name": "校門",
+   "time": "day"
+  },
+  {
+   "id": "school/schooldoor_",
+   "group": "school",
+   "file": "bg/school/schooldoor_.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "school/tt",
+   "group": "school",
+   "file": "bg/school/tt.webp",
+   "name": "天台",
+   "time": "day"
+  },
+  {
+   "id": "school/tt2",
+   "group": "school",
+   "file": "bg/school/tt2.webp",
+   "name": "夜晚天台",
+   "time": "night"
+  },
+  {
+   "id": "school/tt_",
+   "group": "school",
+   "file": "bg/school/tt_.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "school/tt_1",
+   "group": "school",
+   "file": "bg/school/tt_1.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "school/tt_2",
+   "group": "school",
+   "file": "bg/school/tt_2.webp",
+   "name": "",
+   "time": "night"
+  },
+  {
+   "id": "library/library",
+   "group": "library",
+   "file": "bg/library/library.webp",
+   "name": "閱覽室",
+   "time": "dusk"
+  },
+  {
+   "id": "library/library1",
+   "group": "library",
+   "file": "bg/library/library1.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "library/library2",
+   "group": "library",
+   "file": "bg/library/library2.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "library/library3",
+   "group": "library",
+   "file": "bg/library/library3.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "library/library4",
+   "group": "library",
+   "file": "bg/library/library4.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "library/library6",
+   "group": "library",
+   "file": "bg/library/library6.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "library/library_",
+   "group": "library",
+   "file": "bg/library/library_.webp",
+   "name": "",
+   "time": "dusk"
+  },
+  {
+   "id": "library/library_b",
+   "group": "library",
+   "file": "bg/library/library_b.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "library/library_h",
+   "group": "library",
+   "file": "bg/library/library_h.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "library/office",
+   "group": "library",
+   "file": "bg/library/office.webp",
+   "name": "辦公室",
+   "time": "day"
+  },
+  {
+   "id": "home/bedroom",
+   "group": "home",
+   "file": "bg/home/bedroom.webp",
+   "name": "臥室",
+   "time": "day"
+  },
+  {
+   "id": "home/bedroom_",
+   "group": "home",
+   "file": "bg/home/bedroom_.webp",
+   "name": "",
+   "time": "night"
+  },
+  {
+   "id": "home/door1",
+   "group": "home",
+   "file": "bg/home/door1.webp",
+   "name": "",
+   "time": "dusk"
+  },
+  {
+   "id": "home/door2",
+   "group": "home",
+   "file": "bg/home/door2.webp",
+   "name": "",
+   "time": "dusk"
+  },
+  {
+   "id": "home/hallway",
+   "group": "home",
+   "file": "bg/home/hallway.webp",
+   "name": "",
+   "time": "dusk"
+  },
+  {
+   "id": "home/home",
+   "group": "home",
+   "file": "bg/home/home.webp",
+   "name": "家門口",
+   "time": "day"
+  },
+  {
+   "id": "home/home_",
+   "group": "home",
+   "file": "bg/home/home_.webp",
+   "name": "",
+   "time": "night"
+  },
+  {
+   "id": "home/home_1",
+   "group": "home",
+   "file": "bg/home/home_1.webp",
+   "name": "",
+   "time": "dusk"
+  },
+  {
+   "id": "home/kithen",
+   "group": "home",
+   "file": "bg/home/kithen.webp",
+   "name": "廚房",
+   "time": "day"
+  },
+  {
+   "id": "home/livingroom",
+   "group": "home",
+   "file": "bg/home/livingroom.webp",
+   "name": "客廳",
+   "time": "day"
+  },
+  {
+   "id": "home/livingroom1",
+   "group": "home",
+   "file": "bg/home/livingroom1.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "home/livingroom_",
+   "group": "home",
+   "file": "bg/home/livingroom_.webp",
+   "name": "",
+   "time": "dusk"
+  },
+  {
+   "id": "home/window1",
+   "group": "home",
+   "file": "bg/home/window1.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "home/zj_room",
+   "group": "home",
+   "file": "bg/home/zj_room.webp",
+   "name": "左見的房間",
+   "time": "dusk"
+  },
+  {
+   "id": "lhome/bed1",
+   "group": "lhome",
+   "file": "bg/lhome/bed1.webp",
+   "name": "公寓臥室",
+   "time": "day"
+  },
+  {
+   "id": "lhome/bed2",
+   "group": "lhome",
+   "file": "bg/lhome/bed2.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "lhome/cf",
+   "group": "lhome",
+   "file": "bg/lhome/cf.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "lhome/cz1",
+   "group": "lhome",
+   "file": "bg/lhome/cz1.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "lhome/cz2",
+   "group": "lhome",
+   "file": "bg/lhome/cz2.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "lhome/cz4",
+   "group": "lhome",
+   "file": "bg/lhome/cz4.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "lhome/dn1",
+   "group": "lhome",
+   "file": "bg/lhome/dn1.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "lhome/dn2",
+   "group": "lhome",
+   "file": "bg/lhome/dn2.webp",
+   "name": "",
+   "time": "night"
+  },
+  {
+   "id": "lhome/kt1",
+   "group": "lhome",
+   "file": "bg/lhome/kt1.webp",
+   "name": "公寓客廳",
+   "time": "day"
+  },
+  {
+   "id": "lhome/kt2",
+   "group": "lhome",
+   "file": "bg/lhome/kt2.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "lhome/kt3",
+   "group": "lhome",
+   "file": "bg/lhome/kt3.webp",
+   "name": "夜晚客廳",
+   "time": "night"
+  },
+  {
+   "id": "street/street1",
+   "group": "street",
+   "file": "bg/street/street1.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "street/street1_",
+   "group": "street",
+   "file": "bg/street/street1_.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "street/street2",
+   "group": "street",
+   "file": "bg/street/street2.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "street/street2_",
+   "group": "street",
+   "file": "bg/street/street2_.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "bar/bar_1",
+   "group": "bar",
+   "file": "bg/bar/bar_1.webp",
+   "name": "酒吧門口",
+   "time": "night"
+  },
+  {
+   "id": "bar/bar_2",
+   "group": "bar",
+   "file": "bg/bar/bar_2.webp",
+   "name": "",
+   "time": "night"
+  },
+  {
+   "id": "bar/bar_3",
+   "group": "bar",
+   "file": "bg/bar/bar_3.webp",
+   "name": "",
+   "time": "night"
+  },
+  {
+   "id": "bar/bar_4",
+   "group": "bar",
+   "file": "bg/bar/bar_4.webp",
+   "name": "",
+   "time": "night"
+  },
+  {
+   "id": "bar/bus",
+   "group": "bar",
+   "file": "bg/bar/bus.webp",
+   "name": "列車",
+   "time": "day"
+  },
+  {
+   "id": "bar/bus1",
+   "group": "bar",
+   "file": "bg/bar/bus1.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "bar/hai",
+   "group": "bar",
+   "file": "bg/bar/hai.webp",
+   "name": "海邊夜景",
+   "time": "day"
+  },
+  {
+   "id": "bar/xz1",
+   "group": "bar",
+   "file": "bg/bar/xz1.webp",
+   "name": "夜晚街角",
+   "time": "night"
+  },
+  {
+   "id": "supermarket/car",
+   "group": "supermarket",
+   "file": "bg/supermarket/car.webp",
+   "name": "",
+   "time": "dusk"
+  },
+  {
+   "id": "supermarket/ct",
+   "group": "supermarket",
+   "file": "bg/supermarket/ct.webp",
+   "name": "",
+   "time": "dusk"
+  },
+  {
+   "id": "supermarket/ct1",
+   "group": "supermarket",
+   "file": "bg/supermarket/ct1.webp",
+   "name": "",
+   "time": "night"
+  },
+  {
+   "id": "supermarket/game",
+   "group": "supermarket",
+   "file": "bg/supermarket/game.webp",
+   "name": "電玩中心",
+   "time": "day"
+  },
+  {
+   "id": "supermarket/sm_1",
+   "group": "supermarket",
+   "file": "bg/supermarket/sm_1.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "supermarket/sm_2",
+   "group": "supermarket",
+   "file": "bg/supermarket/sm_2.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "supermarket/sm_3",
+   "group": "supermarket",
+   "file": "bg/supermarket/sm_3.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "supermarket/sm_4",
+   "group": "supermarket",
+   "file": "bg/supermarket/sm_4.webp",
+   "name": "",
+   "time": "dusk"
+  },
+  {
+   "id": "supermarket/sm_5",
+   "group": "supermarket",
+   "file": "bg/supermarket/sm_5.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "supermarket/tp1",
+   "group": "supermarket",
+   "file": "bg/supermarket/tp1.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "supermarket/tp2",
+   "group": "supermarket",
+   "file": "bg/supermarket/tp2.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "supermarket/tp3",
+   "group": "supermarket",
+   "file": "bg/supermarket/tp3.webp",
+   "name": "",
+   "time": "dusk"
+  },
+  {
+   "id": "supermarket/tp4",
+   "group": "supermarket",
+   "file": "bg/supermarket/tp4.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "supermarket/tp5",
+   "group": "supermarket",
+   "file": "bg/supermarket/tp5.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "supermarket/tp6",
+   "group": "supermarket",
+   "file": "bg/supermarket/tp6.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "supermarket/xueshan",
+   "group": "supermarket",
+   "file": "bg/supermarket/xueshan.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "maze/bg location1",
+   "group": "maze",
+   "file": "bg/maze/bg_location1.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "maze/bg location10",
+   "group": "maze",
+   "file": "bg/maze/bg_location10.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "maze/bg location11",
+   "group": "maze",
+   "file": "bg/maze/bg_location11.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "maze/bg location12",
+   "group": "maze",
+   "file": "bg/maze/bg_location12.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "maze/bg location2",
+   "group": "maze",
+   "file": "bg/maze/bg_location2.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "maze/bg location3",
+   "group": "maze",
+   "file": "bg/maze/bg_location3.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "maze/bg location4",
+   "group": "maze",
+   "file": "bg/maze/bg_location4.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "maze/bg location5",
+   "group": "maze",
+   "file": "bg/maze/bg_location5.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "maze/bg location6",
+   "group": "maze",
+   "file": "bg/maze/bg_location6.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "maze/bg location7",
+   "group": "maze",
+   "file": "bg/maze/bg_location7.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "maze/bg location8",
+   "group": "maze",
+   "file": "bg/maze/bg_location8.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "maze/bg location9",
+   "group": "maze",
+   "file": "bg/maze/bg_location9.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "sakura/sakura4",
+   "group": "sakura",
+   "file": "bg/sakura/sakura4.webp",
+   "name": "櫻花道",
+   "time": "day"
+  },
+  {
+   "id": "sakura/sakura5",
+   "group": "sakura",
+   "file": "bg/sakura/sakura5.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "sakura/sakura6",
+   "group": "sakura",
+   "file": "bg/sakura/sakura6.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "sky/cloudy",
+   "group": "sky",
+   "file": "bg/sky/cloudy.webp",
+   "name": "",
+   "time": "day"
+  },
+  {
+   "id": "sky/rain",
+   "group": "sky",
+   "file": "bg/sky/rain.webp",
+   "name": "雨雲",
+   "time": "day"
+  },
+  {
+   "id": "sky/sun",
+   "group": "sky",
+   "file": "bg/sky/sun.webp",
+   "name": "晴空",
+   "time": "day"
+  },
+  {
+   "id": "art/art",
+   "group": "art",
+   "file": "bg/art/art.webp",
+   "name": "畫室",
+   "time": "day"
+  }
+ ]
+}

@@ -8,7 +8,9 @@
      音訊類型是 playback 時系統不給開麥克風：任何畫面要開麥克風或語音辨識前，這裡會先還原成 auto，用完再設回 playback
      兩台播放器都要在「真的點擊」裡被啟動過，之後換 App 才能自己播：哪一台還沒成功，每次點畫面就再試一次
    - 有自己背景音樂的畫面（新霓市入境）收到 wos-ost 事件後，配樂接手時會把自己的音樂關掉
-   設定存在 localStorage「warmth.ost」，每首播到哪裡存在 sessionStorage「warmth.ost.pos」。 */
+   設定存在 localStorage「warmth.ost」，每首播到哪裡存在 sessionStorage「warmth.ost.pos」。
+   - 自己的音樂：設定 → App 配樂 → 曲庫最下面「匯入自己的音樂」（mp3、m4a、ogg、wav、flac）。音檔只存在這台裝置的
+     IndexedDB「warmth-ost-local」，不上傳、不放進公開網站，可以刪；匯入後跟內建的歌一樣可以指定給任何 App（代號 u-…）。 */
 (function () {
   'use strict';
   if (window.WarmthOST) return;
@@ -26,7 +28,7 @@
   const HARD = IOS && !USE_WA;   // 不能調音量：換歌直接切
 
   // ---------- 曲庫：id、名稱、副標、長度（秒）、封面兩個顏色 ----------
-  const TRACKS = [
+  const BUILTIN = [
     ['pastel-desktop', 'Pastel Desktop', '粉彩桌面', 182, '#FFC9E4', '#8FB8FF'],
     ['weightless-blue', 'Weightless Blue', '失重的藍', 217, '#8FD3FF', '#5468FF'],
     ['cool-blue', 'Cool Blue Reflections', '冷藍倒影', 223, '#7FE3FF', '#2B4C9B'],
@@ -40,7 +42,9 @@
     ['clockwork-waltz', 'The Clockwork Waltz', '發條圓舞曲', 189, '#FFD98A', '#9A6B3A'],
     ['ringmaster-waltz', "The Ringmaster's Waltz", '馬戲團長的圓舞曲', 143, '#FF8EA2', '#FFD36B'],
   ].map(([id, name, sub, dur, a, b]) => Object.freeze({ id, name, sub, dur, a, b, url: BASE + id + '.mp3' }));
+  let TRACKS = BUILTIN.slice();
   const TR = Object.fromEntries(TRACKS.map((t) => [t.id, t]));
+  const LOCAL_RE = /^u-[a-z0-9]{4,24}$/;
 
   // ---------- App：頁面、名稱、分組、圖示、顏色、預設配樂 ----------
   const GROUPS = [['sys', '系統'], ['chat', '聊天與社群'], ['life', '生活'], ['neon', '新霓市'], ['play', '玩樂'], ['make', '創作']];
@@ -127,10 +131,90 @@
     ['Paint', '流光畫室', 'make', 'M19.5 4.5c-2.6.4-6.3 3.4-9 7.2l2.3 2.3c3.8-2.7 6.8-6.4 6.7-9.5zM10.2 12.3c-1.8 0-3.3 1.4-3.4 3.2-.1 1.6-1 2.6-2.3 3 2.4 1.4 5.7 1 6.9-1.3.6-1.2.4-2.6-.3-3.6z', '#FFD9C2', '#3A2A55', 'none'],
     ['Store', '餘溫商城', 'life', 'M5.5 8.5h13l-1 11.5h-11zM9 8.5V7a3 3 0 0 1 6 0v1.5M12 12.2l.8 1.7 1.8.3-1.3 1.2.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.2 1.8-.3z', '#F3E5C3', '#2A2440', 'none'],
     ['Buddy', '遊戲搭子', 'play', 'M7 9.5h10a3.5 3.5 0 0 1 3.4 4.3l-.7 2.9a2 2 0 0 1-3.4.9L15 16H9l-1.3 1.6a2 2 0 0 1-3.4-.9l-.7-2.9A3.5 3.5 0 0 1 7 9.5zM8.5 11.8v2.4M7.3 13h2.4M15.5 12.6h.01M12 7.4c-.8-1.5-2.8-1-2.8 0 0 .8 1.3 1.4 2.8 2.1 1.5-.7 2.8-1.3 2.8-2.1 0-1-2-1.5-2.8 0z', '#C9BCFF', '#1B2550', 'none'],
+    ['VN', '視覺小說模式', 'chat', I.diary, '#C9C3DA', '#5B4C8E', 'weightless-blue'],
     ['BoardClub', '桌遊俱樂部', 'play', 'M12 3.6a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM10.2 9.4h3.6M10.7 9.4l-1.2 6.1h5l-1.2-6.1M3.6 17.4 12 13.9l8.4 3.5L12 20.9z', '#D9C79C', '#3F6152', 'none'],
   ].map(([page, name, group, d, a, b, def]) => Object.freeze({ page, name, group, d, a, b, def }));
   const APP = Object.fromEntries(APPS.map((a) => [a.page, a]));
   const QUIET = new Set(['Abyss']);   // 開場：用它自己的音樂
+
+  // ---------- 自己匯入的音樂（只在這台裝置） ----------
+  const LDB = 'warmth-ost-local', LST = 'tracks', MAX_LOCAL = 40, MAX_BYTES = 40 * 1024 * 1024;
+  const LPAL = [['#C9C3DA', '#5B4C8E'], ['#FF9AB0', '#7B3A6E'], ['#9FC4FF', '#2D3F7A'], ['#FFD0A0', '#A0523A'], ['#A8F0DC', '#2F6B73'], ['#E0B8FF', '#4A2E7A']];
+  let ldbP = null;
+  function ldb() {
+    if (ldbP) return ldbP;
+    ldbP = new Promise((res, rej) => {
+      let r; try { r = indexedDB.open(LDB, 1); } catch (e) { rej(e); return; }
+      r.onupgradeneeded = () => { r.result.createObjectStore(LST, { keyPath: 'id' }); };
+      r.onsuccess = () => res(r.result); r.onerror = () => { ldbP = null; rej(r.error); };
+    });
+    return ldbP;
+  }
+  function ltx(mode, fn) {
+    return ldb().then((d) => new Promise((res, rej) => {
+      const t = d.transaction(LST, mode), out = fn(t.objectStore(LST));
+      t.oncomplete = () => res(out && 'result' in out ? out.result : undefined);
+      t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('存不進去（空間不夠？）'));
+    }));
+  }
+  function mkLocal(r) {
+    return Object.freeze({ id: r.id, name: r.name, sub: r.sub || '我匯入的', dur: r.dur || 0, a: r.a, b: r.b, local: true, url: URL.createObjectURL(r.blob) });
+  }
+  function relist() { TRACKS = BUILTIN.concat(Object.values(TR).filter((t) => t.local).sort((x, y) => (x.at || 0) - (y.at || 0))); }
+  function durOf(blob) {
+    return new Promise((res) => {
+      const a = new Audio(), u = URL.createObjectURL(blob);
+      const done = (v) => { clearTimeout(t); try { URL.revokeObjectURL(u); } catch { /* 略過 */ } res(v); };
+      const t = setTimeout(() => done(0), 8000);
+      a.preload = 'metadata';
+      a.onloadedmetadata = () => done(Number.isFinite(a.duration) ? Math.round(a.duration) : 0);
+      a.onerror = () => done(-1);
+      a.src = u;
+    });
+  }
+  const localReady = ltx('readonly', (st) => st.getAll()).then((rows) => {
+    (rows || []).sort((x, y) => (x.at || 0) - (y.at || 0)).forEach((r) => { if (r && LOCAL_RE.test(r.id) && r.blob) { const t = mkLocal(r); TR[t.id] = Object.assign({ at: r.at, size: r.size }, t); } });
+    relist();
+  }).catch(() => { /* 這台不能用 IndexedDB：只有內建的歌 */ }).then(() => { lastSig = ''; sync(); });
+  /** 匯入音檔（File 陣列）：回傳 { added: [曲目], skipped: [{ name, why }] } */
+  async function addLocal(files) {
+    await localReady;
+    const added = [], skipped = [];
+    for (const f of [...(files || [])]) {
+      const nm = String((f && f.name) || '').replace(/\.[^.]+$/, '').trim().slice(0, 40) || '我的音樂';
+      if (!f || !(f.type ? /^audio\//.test(f.type) : /\.(mp3|m4a|aac|ogg|oga|wav|flac)$/i.test(f.name || ''))) { skipped.push({ name: nm, why: '不是音樂檔' }); continue; }
+      if (f.size > MAX_BYTES) { skipped.push({ name: nm, why: '超過 40MB' }); continue; }
+      if (TRACKS.length - BUILTIN.length >= MAX_LOCAL) { skipped.push({ name: nm, why: '最多 ' + MAX_LOCAL + ' 首' }); continue; }
+      if (Object.values(TR).some((t) => t.local && t.name === nm && t.size === f.size)) { skipped.push({ name: nm, why: '已經匯入過了' }); continue; }
+      const dur = await durOf(f);
+      if (dur < 0) { skipped.push({ name: nm, why: '這台裝置播不了這個格式' }); continue; }
+      const id = 'u-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const pal = LPAL[(Object.values(TR).filter((t) => t.local).length) % LPAL.length];
+      const blob = new Blob([await f.arrayBuffer()], { type: f.type || 'audio/mpeg' });
+      const rec = { id, name: nm, sub: '我匯入的', dur, a: pal[0], b: pal[1], blob, size: f.size, at: Date.now() };
+      try { await ltx('readwrite', (st) => st.put(rec)); } catch (e) { skipped.push({ name: nm, why: (e && e.message) || '存不進去' }); continue; }
+      const t = Object.assign({ at: rec.at, size: rec.size }, mkLocal(rec));
+      TR[id] = t; added.push(t);
+    }
+    relist(); lastSig = ''; sync(); emit();
+    return { added, skipped };
+  }
+  /** 刪掉匯入的歌：用到它的 App 換回預設 */
+  async function removeLocal(id) {
+    const t = TR[id];
+    if (!t || !t.local) return false;
+    await ltx('readwrite', (st) => st.delete(id));
+    if (override === id) override = null;
+    for (const d of decks) if (d.id === id) { try { d.el.pause(); d.el.removeAttribute('src'); d.el.load(); } catch { /* 略過 */ } d.id = null; d.lv = 0; d.to = 0; if (cur === d) cur = null; }
+    delete pos[id]; savePos();
+    let ch = false;
+    for (const k of Object.keys(C.map)) if (C.map[k] === id) { delete C.map[k]; ch = true; }
+    if (ch) writeCfg();
+    delete TR[id];
+    try { URL.revokeObjectURL(t.url); } catch { /* 略過 */ }
+    relist(); lastSig = ''; sync(); emit();
+    return true;
+  }
 
   // ---------- 設定 ----------
   const DEF = { on: true, vol: 0.6, mode: 'loop', resume: true };
@@ -139,7 +223,7 @@
     try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { o = null; }
     if (!o || typeof o !== 'object') o = {};
     const map = {};
-    if (o.map && typeof o.map === 'object') for (const k of Object.keys(o.map)) { const v = o.map[k]; if (APP[k] && (v === 'none' || TR[v])) map[k] = v; }
+    if (o.map && typeof o.map === 'object') for (const k of Object.keys(o.map)) { const v = o.map[k]; if (APP[k] && (v === 'none' || TR[v] || LOCAL_RE.test(v))) map[k] = v; }
     const vol = Number(o.vol);
     return { on: o.on !== false, vol: Number.isFinite(vol) ? clamp(vol, 0, 1) : DEF.vol, mode: o.mode === 'once' ? 'once' : 'loop', resume: o.resume !== false, map };
   }
@@ -602,7 +686,10 @@
 
   window.WarmthOST = Object.freeze({
     version: '1.0.0',
-    tracks: TRACKS,
+    get tracks() { return TRACKS; },
+    /** 匯入自己的音樂（只存在這台裝置）、刪掉、等本機的歌讀好 */
+    addLocal, removeLocal, localReady,
+    isLocal: (id) => !!(TR[id] && TR[id].local),
     apps: APPS,
     groups: GROUPS,
     track: (id) => TR[id] || null,

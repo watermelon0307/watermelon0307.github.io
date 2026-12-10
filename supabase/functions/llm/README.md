@@ -44,6 +44,8 @@ npx supabase functions deploy llm --project-ref lsgxrixqabdtlabjqyuz --no-verify
 | `WARMTH_MODEL_BASIC` | ✓ | 一般對話的模型，例如 `deepseek-flash` |
 | `WARMTH_MODEL_ADV` |  | 「進階聊天」的模型；不設就不提供進階 |
 | `WARMTH_VISION` / `WARMTH_VISION_ADV` |  | `1`＝這個模型看得懂圖（不設的話，圖會換成「對方傳了一張圖片」） |
+| `WARMTH_MODEL_AFTERGLOW`／`WARMTH_MODEL_BINARY`／`WARMTH_MODEL_CHAOS` |  | 三種智能核心「餘溫・拾光」（GPT）「餘溫・雙星」（Gemini）「餘溫・失序」（Grok）各用哪個上游模型；使用者在 AI 設定自己選，都扣基礎聊天額度；沒設的核心改用一般模型 |
+| `WARMTH_VISION_AFTERGLOW`／`_BINARY`／`_CHAOS` |  | `1`＝這個核心看得懂圖 |
 | `WARMTH_MAX_TOKENS` |  | 每次回覆上限，預設 1200 |
 | `WARMTH_PER_MIN` |  | 每個帳號每分鐘最多幾次請求，預設 20 |
 | `WARMTH_ADMIN_TOKEN` |  | 管理員代碼（24 字以上，自己亂打一串）。設了才能手動開通會員、完成訂單 |
