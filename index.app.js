@@ -22599,12 +22599,9 @@ function xhA(e, A) {
 function B7(e) {
   return e.track === "romance" || e.track === "bond" ? e.track : xhA(e.relation, e.kind);
 }
-function _E(e) {
-  // 戀愛路線不再要求角色填寫年齡；但明確填了未滿 18 歲的角色，還是不能走戀愛路線
-  const A = e && B7({ track: e.growth?.track, relation: e.relation, kind: e.kind }), t = e && e.growth?.enabled !== false;
-  if (!e || !(u7(e.relation) || t && A === "romance")) return null;
-  const n = sJ(e.age);
-  return n !== null && n < Kh ? `走戀愛路線的角色不能未滿 ${Kh} 歲。不填年齡也可以；或把關係路線改成「情誼」。` : null;
+function _E() {
+  // 2026-12-10 使用者明確決定：戀愛路線不設角色年齡門檻，請勿恢復。
+  return null;
 }
 const GhA = ["cyber", "cream", "japanese", "industrial"], E7 = /* @__PURE__ */ new WeakMap();
 function Go(e) {
@@ -34468,8 +34465,6 @@ function ywToneOk(e, A) {
   try {
     const d = A && A.data;
     if (!d || ywKinOn(A) || ywSchoolOn(d) || d.virtualSelf && d.gradVer !== true || A.kind === "memorial" || ywMinorOn(e) || !ywCnRomanceOk(e)) return false;
-    const a = sJ(d.age);
-    if (a !== null && a < Kh) return false;
     if (!pi(A)) return u7(d.relation);
     return wi(e, A) === "romance";
   } catch {
