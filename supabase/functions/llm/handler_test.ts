@@ -628,26 +628,42 @@ const NF = { status: 404, body: '{"error":{"message":"Resource not found","type"
 }
 {
   // 三種智能核心：選 warmth-chaos 就用 WARMTH_MODEL_CHAOS，扣基礎聊天額度，對外叫「餘溫・失序」、不外露上游名稱
-  const env = { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "m1", WARMTH_MODEL_CHAOS: "grok-x", WARMTH_MODEL_AFTERGLOW: "gpt-x" };
+  const env = { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "m1", WARMTH_MODEL_CHAOS: "grok-x", WARMTH_KEY_CHAOS: "sk-chaos-key-1234567890", WARMTH_MODEL_AFTERGLOW: "gpt-x" };
   const { calls, ups, call } = upSetup({ up: { m1: OK("一般"), "grok-x": OK("失序回你") }, env });
   const r = await call("POST", "/v1/chat/completions", { ...chatBody("daily", "core1"), model: "warmth-chaos" });
   const j: any = await r.json();
   assert.equal(r.status, 200, JSON.stringify(j).slice(0, 200));
   assert.equal(j.choices[0].message.content, "失序回你");
   assert.deepEqual(ups.map((x) => x.model), ["grok-x"]);
+  assert.equal(ups[0].auth, "Bearer sk-chaos-key-1234567890", "失序用自己的金鑰");
   assert.ok(String(ups[0].sys).includes("餘溫・失序"), "身分提示換成核心名字");
   assert.equal(r.headers.get("x-warmth-cat"), "chat", "扣基礎聊天額度");
   assert.equal(calls.filter((x) => x.fn === "warmth_consume2").length, 1);
-  // 沒設的核心（雙星）→ 一般模型；核心掛了 → 先改用一般模型
+  // 沒設模型的雙星 → 一般模型；核心掛了 → 先改用一般模型
   const r2 = await call("POST", "/v1/chat/completions", { ...chatBody("daily", "core2"), model: "warmth-binary" });
   assert.equal(r2.status, 200); assert.equal(ups[ups.length - 1].model, "m1");
   const r3 = await call("POST", "/v1/chat/completions", { ...chatBody("daily", "core3"), model: "warmth-afterglow" });
   assert.equal(r3.status, 200); assert.deepEqual(ups.slice(-2).map((x) => x.model), ["gpt-x", "m1"]);
   // GET / 和 /v1/models 列出設好的核心
   const g: any = await (await call("GET", "/")).json();
-  assert.deepEqual(g.cores, ["warmth-afterglow", "warmth-chaos"]);
+  assert.deepEqual(g.cores, ["warmth-afterglow", "warmth-binary", "warmth-chaos"]);
   const ml: any = await (await call("GET", "/v1/models")).json();
   assert.ok(ml.data.some((x: any) => x.id === "warmth-chaos" && x.name === "餘溫・失序"));
+}
+{
+  // 拾光沒設模型、但有第二把金鑰（GPT）→ 用第二把金鑰的 gpt-6.1-sol；卡住就改回一般模型（主要金鑰）。失序沒有自己的金鑰就不開
+  const { ups, call } = upSetup({ up: { m1: OK("一般"), "gpt-6.1-sol": OK("拾光回你") }, env: { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "m1", WARMTH_LLM_KEY2: "sk-gpt-key-0987654321", WARMTH_MODEL_CHAOS: "grok-x" } });
+  const r = await call("POST", "/v1/chat/completions", { ...chatBody("daily", "ag1"), model: "warmth-afterglow" });
+  const j: any = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(j).slice(0, 200));
+  assert.equal(j.choices[0].message.content, "拾光回你");
+  assert.deepEqual(ups.map((x) => [x.model, x.auth]), [["gpt-6.1-sol", "Bearer sk-gpt-key-0987654321"]]);
+  const g: any = await (await call("GET", "/")).json();
+  assert.deepEqual(g.cores, ["warmth-afterglow", "warmth-binary"]);
+  const { ups: u2, call: c2 } = upSetup({ up: { m1: OK("一般"), "gpt-6.1-sol": { hang: true } }, env: { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "m1", WARMTH_LLM_KEY2: "sk-gpt-key-0987654321", WARMTH_UP_FIRST_MS: "1" } });
+  const r2 = await c2("POST", "/v1/chat/completions", { ...chatBody("daily", "ag2"), model: "warmth-afterglow" });
+  assert.equal(r2.status, 200);
+  assert.deepEqual(u2.map((x) => [x.model, x.auth]), [["gpt-6.1-sol", "Bearer sk-gpt-key-0987654321"], ["m1", "Bearer sk-test-secret-1234567890"]]);
 }
 {
   // 錯誤分類：401／403／429／500／502／503／504 各自的代碼；可以重試的不帶 x-should-retry

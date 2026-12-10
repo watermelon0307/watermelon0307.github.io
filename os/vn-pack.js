@@ -3,11 +3,13 @@
    ・內建包放在 assets/sprites/<包名>/，manifest.json 列出每一張：服裝（outfit）、中文名稱、情緒、分類、是不是說話（張嘴）版、是不是變體
    ・使用者也可以匯入自己的包（zip，裡面放照同樣命名規則的 png／webp），存在這台裝置的 IndexedDB，可以刪
      zip 裡有 manifest.json（和內建包同一種格式：outfits、costumes、files[].file 指向子資料夾裡的圖）就照它分服裝、姿勢與表情；
-     manifest 的 suggestFor（名字、關鍵字）對得上的角色，第一次進劇情模式會自動綁上這包
+     manifest 的 suggestFor（名字、關鍵字）對得上的角色，第一次進劇情模式會自動綁上這包；
+     outfits[].chin ＝ 下巴在整張圖的哪個高度（0～1，例如 0.24）：出選項時排在下巴下面、不擋臉，沒寫就當 0.25
+     outfits[].mouth ＝ 嘴巴的框 [左, 上, 右, 下]（0～1）：念語音時只有這一小塊換成張嘴版；沒寫就自己比對主圖和張嘴版找嘴
    ・角色綁哪一包存在聊天設定 vnArt.pack（"b:load_president" 內建；"u:xxxx" 本機匯入），穿哪套存在 vnArt.outfit，
      跟著雲端存檔走；換到沒有那個本機包的裝置上，就當作沒有綁
    命名規則：normal、smile、happy、angry、crazy、cry、cute_sad、worry、okfine、shy、shy_happy、shy_okfine、shy_worry……
-     結尾 _say ＝ 說話時張嘴的版本；最後多一個 _ ＝ 同表情的小變化（待機時偶爾換一下、說話時輪流當嘴型）；
+     結尾 _say ＝ 說話時張嘴的版本；最後多一個 _ ＝ 同表情的小變化（不會自己跳出來，可以在設定裡固定成那張）；
      eye_ 開頭 ＝ 同表情但眼神看著你（眼神特寫，當作那個表情的變化）。對不到的檔名當作「平靜」的變化。
    「特殊」分類（例如穿孔 1～11）不會因為情緒自動出現，只能在設定裡手動固定。 */
 (function (root) {
@@ -165,6 +167,13 @@
   var FILE_RE = /^([\w-]+\/)?[\w.-]+\.(webp|png)$/i, ID_RE = /^[\w-]+$/;
   function str(x, n) { return typeof x === 'string' ? x.slice(0, n || 60) : ''; }
   function strs(a) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string'; }).slice(0, 20).map(function (x) { return x.slice(0, 40); }) : []; }
+  // 嘴框 [左, 上, 右, 下]：四個 0～1 的數字、左＜右、上＜下，而且只是一小塊（不然當作沒寫）
+  function mouthBox(a) {
+    if (!Array.isArray(a) || a.length !== 4) return undefined;
+    var b = a.map(Number);
+    if (b.some(function (x) { return !(x >= 0 && x <= 1); })) return undefined;
+    return b[2] > b[0] && b[3] > b[1] && b[2] - b[0] <= 0.4 && b[3] - b[1] <= 0.2 ? b : undefined;
+  }
   // 匯入的 manifest 只留認得的欄位（全部是字串／布林），其他一律丟掉
   function cleanManifest(m) {
     if (!m || typeof m !== 'object' || !Array.isArray(m.files)) return null;
@@ -174,7 +183,7 @@
       name: str(m.name, 24), suggestFor: sf,
       costumes: idl(m.costumes, function (o) { return { id: o.id, name: str(o.name, 20) || o.id }; }),
       poses: idl(m.poses, function (o) { return { id: o.id, name: str(o.name, 20) || o.id }; }),
-      outfits: idl(m.outfits, function (o) { return { id: o.id, name: str(o.name, 24) || o.id, costume: ID_RE.test(o.costume) ? o.costume : undefined, pose: o.pose === 'side' ? 'side' : 'front', fallback: ID_RE.test(o.fallback) ? o.fallback : undefined, strict: o.strict === true || undefined, special: o.special === true || undefined }; }),
+      outfits: idl(m.outfits, function (o) { return { id: o.id, name: str(o.name, 24) || o.id, costume: ID_RE.test(o.costume) ? o.costume : undefined, pose: o.pose === 'side' ? 'side' : 'front', fallback: ID_RE.test(o.fallback) ? o.fallback : undefined, strict: o.strict === true || undefined, special: o.special === true || undefined, chin: +o.chin > 0.02 && +o.chin < 0.95 ? +o.chin : undefined, mouth: mouthBox(o.mouth) }; }),
       files: m.files.filter(function (f) { return f && FILE_RE.test(f.file); }).slice(0, MAX_N * 2).map(function (f) {
         var o = { file: f.file, key: str(f.key, 40), outfit: ID_RE.test(f.outfit) ? f.outfit : undefined, emotion: str(f.emotion, 20), name: str(f.name, 40), category: str(f.category, 20) };
         if (typeof f.say === 'boolean') o.say = f.say; if (typeof f.variant === 'boolean') o.variant = f.variant;

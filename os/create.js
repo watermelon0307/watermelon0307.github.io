@@ -409,7 +409,7 @@
     function adult(a) { var n = ageNum(a); return n !== null && n >= 18; }
     function wants(o) { o = o || {}; return o.track === 'romance' || !!o.romance || RE.test(String(o.relText || '')); }
     function resolveTrack(o) { return wants(o) && adult((o || {}).age) ? 'romance' : 'bond'; }
-    function blockReason(o) { if (!wants(o)) return ''; var n = ageNum((o || {}).age); return n === null ? 'need_age' : n < 18 ? 'minor' : ''; }
+    function blockReason(o) { if (!wants(o)) return ''; var n = ageNum((o || {}).age); return n !== null && n < 18 ? 'minor' : ''; }
     function stamp(o) { return { v: 1, charBand: ageNum((o || {}).age) === null ? 'unknown' : adult(o.age) ? 'adult' : 'minor', track: resolveTrack(o), romance: adult((o || {}).age) }; }
     return { adult: adult, resolveTrack: resolveTrack, blockReason: blockReason, stamp: stamp };
   })();
