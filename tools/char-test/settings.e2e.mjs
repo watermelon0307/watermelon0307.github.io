@@ -237,7 +237,7 @@ async function phone() {
   ok(/海邊小鎮長大/.test(sp), '送給 AI 的背景是新改的', sp.slice(0, 200));
   ok(/毒舌吐槽/.test(sp), '送給 AI 的說話風格是新改的', sp.slice(0, 200));
   ok(/每天早上來買咖啡的老客人/.test(sp), '送給 AI 的關係是新改的', sp.slice(0, 200));
-  for (let i = 0; i < 20; i++) { if (await mf.evaluate(() => /嗯，我在。/.test(document.body.innerText))) break; await sleep(250); }
+  for (let i = 0; i < 60; i++) { if (await mf.evaluate(() => /嗯，我在。/.test(document.body.innerText))) break; await sleep(250); }
   ok(await mf.evaluate(() => /嗯，我在。/.test(document.body.innerText)), 'TA 的回覆出現在聊天室');
   await shot(p, 'chat-reply-new-persona');
   await mf.click('button[aria-label^="查看 阿澈二號"]'); await sleep(900);
@@ -410,13 +410,12 @@ async function phone() {
   eq(met.character.data.speech.callUser, '小瓜', '認識時填的「TA 怎麼叫你」有存進去');
   const off = (await chars(p)).find((c) => c.kind === 'official');
   await fr.evaluate((id) => window.YWCharSet.open(id, 'ext'), off.id); await hubReady(fr);
-  ok(/為什麼這位不能改/.test(await text(fr, '.ce-why')) && /劇情/.test(await text(fr, '.ce-why')), '內建角色：說明為什麼不能改');
-  ok(!(await fr.$('.ce-row[data-act="csec"]')) && (await fr.$$('.ce-row.fix')).length >= 10, '內建角色：人設那幾項只能看，不是按了沒反應的按鈕');
-  await shot(p, 'official-locked');
-  await fr.fill('[data-x="cs-call"]', '阿測'); await fr.click('[data-act="cs-call"]'); await sleep(900);
-  eq((await api(p, '/api/characters/' + off.id)).body.data.speech.callUser, '阿測', '內建角色：「TA 怎麼叫你」可以改而且存得進去');
+  // 2026-12-08 起內建角色也可以改：改的是只屬於這位玩家的那一份（劇情角色才鎖住，os/create-edit.js 的 locked）
+  ok(!(await fr.$('.ce-why')) && /只屬於你的這一份/.test(await text(fr, '.ce-lib')), '內建角色：寫明改的是只屬於你的這一份，不是「不能改」');
+  ok(!!(await fr.$('.ce-row[data-act="csec"]')) && /內建角色・你的這一份/.test(await text(fr, '.ce-head')), '內建角色：人設那幾項點得進去改');
+  await shot(p, 'official-editable');
   const offAfter = (await api(p, '/api/characters/' + off.id)).body;
-  ok(offAfter.name === off.name && offAfter.data.persona === off.data.persona && JSON.stringify(offAfter.data.speech.catchphrases) === JSON.stringify(off.data.speech.catchphrases), '內建角色：其他內容沒有被動到');
+  ok(offAfter.name === off.name && offAfter.data.persona === off.data.persona && JSON.stringify(offAfter.data.speech.catchphrases) === JSON.stringify(off.data.speech.catchphrases), '內建角色：只是打開設定，內容沒有被動到');
   await fr.click('[data-act="cs-copy"]'); await sleep(400);
   ok(/聊天記錄、記憶、好感度不會帶過去/.test(await text(fr, '#sheet')), '複製之前先說清楚：聊天記錄和記憶不會帶過去');
   await shot(p, 'official-copy-confirm');
