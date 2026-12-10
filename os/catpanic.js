@@ -484,15 +484,20 @@
       '<button type="button" class="cp-deck' + (hot ? ' hot' : '') + '" data-a="draw" aria-label="抽一張（牌堆 ' + v.drawCount + ' 張）">' + PC.box({ count: v.drawCount, hot: hot }) + '</button>' +
       '<div class="cp-pile">' + (top ? card(top, { size: 's' }) : '<span class="cp-slot">棄牌堆</span>') + (s.discard.length > 1 ? '<span class="cp-pilen">' + s.discard.length + '</span>' : '') + '</div>' +
       '</div>';
-    if (SET.danger) h += '<div class="cp-meter' + (hot ? ' hot' : '') + '" style="--d:' + Math.min(100, danger) + '%"><span>失控機率</span><b>' + danger + '%</b><i></i><small>' + v.panics + ' 隻在牌堆裡</small></div>';
+    // 你知道的牌堆頂（預言、命運肉球、自己埋的牌）：小圖示列，收在失控機率卡片裡
+    var knowH = '';
+    if (r.human >= 0 && v.know.length) {
+      knowH = '<span class="cp-know"><small>牌堆頂</small>' + v.know.slice(0, 5).map(function (x, i) {
+        var M = x && PC.META && PC.META[x.k] || {};
+        return '<span class="cp-kn' + (x && x.k === 'panic' ? ' bad' : x ? '' : ' unk') + '" title="' + (i + 1) + '．' + (x ? esc(ZH[x.k]) : '不知道') + '"' + (M.color ? ' style="--kc:' + M.color + '"' : '') + '><em>' + (i + 1) + '</em>' + (x ? (PC.icon(x.k) || esc(ZH[x.k].charAt(0))) : '？') + '</span>';
+      }).join('') + '</span>';
+    }
+    if (SET.danger) h += '<div class="cp-meter' + (hot ? ' hot' : '') + '" style="--d:' + Math.min(100, danger) + '%"><span>失控機率</span><b>' + danger + '%</b><i></i>' + (knowH || '<small>' + v.panics + ' 隻在牌堆裡</small>') + '</div>';
+    else if (knowH) h += '<div class="cp-meter solo">' + knowH + '</div>';
     var chipsH = '<span class="cp-chipi">' + (s.dir > 0 ? '順時針 ↻' : '逆時針 ↺') + '</span>';
     if (s.turns > 1 && s.winner < 0) chipsH += '<span class="cp-chipi warn">' + esc(whoName(s.turn)) + '要連續 ' + s.turns + ' 回合</span>';
     if (s.lastFn) chipsH += '<span class="cp-chipi">分身可複製：' + esc(ZH[s.lastFn]) + '</span>';
     h += '<div class="cp-cchips">' + chipsH + '</div>';
-    if (r.human >= 0 && v.know.length) {
-      var kn = v.know.slice(0, 5);
-      h += '<div class="cp-know"><small>你知道的牌堆頂</small><div>' + kn.map(function (x, i) { return '<span class="cp-kn' + (x && x.k === 'panic' ? ' bad' : '') + '"><em>' + (i + 1) + '</em>' + (x ? esc(ZH[x.k]) : '？') + '</span>'; }).join('') + '</div></div>';
-    }
     if (s.phase === 'react' && s.react) {
       var R = s.react, pk = R.combo ? comboWord(R) : ZH[R.kind] + (R.eff.copy ? '（複製' + ZH[R.eff.copy] + '）' : '');
       var tg = R.eff.target != null ? ' → ' + esc(whoName(R.eff.target)) : (R.kind === 'zoom' ? ' → ' + esc(whoName(E.nextAlive(s, R.by))) : '');

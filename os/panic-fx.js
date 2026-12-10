@@ -73,11 +73,11 @@
   function sparkSvg(c) { return svg('-7 -7 14 14', '<path d="' + SPARK + '" fill="' + (c || '#FFE58A') + '" stroke-width="1.1"/>'); }
   function heartSvg(c) { return svg('-8 -8 16 13', '<path d="' + HEART + '" fill="' + (c || '#F27B93') + '" stroke-width="1.3"/><ellipse cx="-2.6" cy="-2.4" rx="1.2" ry=".8" fill="#fff" stroke="none"/>'); }
   function fishSvg() { return svg('-13 -7 26 14', '<path d="M-10,0C-6,-6 3,-6.6 7,0C3,6.6 -6,6 -10,0Z" fill="#A9C7DA" stroke-width="1.4"/><path d="M6.4,0L12,-5V5Z" fill="#A9C7DA" stroke-width="1.4"/><circle cx="-5.6" cy="-1" r="1" fill="' + O + '" stroke="none"/>'); }
-  function burstSvg(fill, n) {
+  function burstSvg(fill, n, flat) {
     var d = '', i, a, r;
     n = n || 14;
     for (i = 0; i < n * 2; i++) { a = i / (n * 2) * 2 * PI - PI / 2; r = i % 2 ? 30 + (i % 3) * 2 : 48 - (i % 4) * 2.4; d += (i ? 'L' : 'M') + r1(r * Math.cos(a)) + ',' + r1(r * Math.sin(a)); }
-    return svg('-50 -50 100 100', '<path d="' + d + 'Z" fill="' + fill + '" stroke-width="2.6"/>');
+    return '<svg viewBox="-50 -50 100 100"' + (flat ? ' preserveAspectRatio="none"' : '') + ' xmlns="http://www.w3.org/2000/svg"><path d="' + d + 'Z" fill="' + fill + '" stroke="' + O + '" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
   }
   function raysSvg(c, n) {
     var d = '', i, a, w = PI / n * .5;
@@ -134,8 +134,15 @@
     '<circle cx="-14.4" cy="-11.4" r="1.8" fill="#FFF3C4" stroke-width="1.2"/><circle cx="0" cy="-15" r="1.9" fill="#FFF3C4" stroke-width="1.2"/><circle cx="14.4" cy="-11.4" r="1.8" fill="#FFF3C4" stroke-width="1.2"/>');
   var RIBBON = svg('0 0 200 54', '<path d="M24,16H2L10,30L2,44H24Z" fill="#C24F5B" stroke-width="2.6"/><path d="M176,16H198L190,30L198,44H176Z" fill="#C24F5B" stroke-width="2.6"/>' +
     '<path d="M16,8H184V40H16Z" fill="#E76D79" stroke-width="2.8"/><path d="M22,13H178" fill="none" stroke="#F7B7BE" stroke-width="1.6"/>');
-  var SOFA = svg('0 0 200 60', '<path d="M0,0H200V40Q190,44 180,40Q170,44 160,40Q150,44 140,40Q130,44 120,40Q110,44 100,40Q90,44 80,40Q70,44 60,40Q50,44 40,40Q30,44 20,40Q10,44 0,40Z" fill="#E9A99D" stroke-width="3"/>' +
-    '<path d="M0,22H200" fill="none" stroke="#C98377" stroke-width="1.6"/><rect x="18" y="40" width="10" height="16" rx="3" fill="#A77F6A" stroke-width="2.4"/><rect x="172" y="40" width="10" height="16" rx="3" fill="#A77F6A" stroke-width="2.4"/>');
+  var SOFA = svg('0 0 200 100', '<rect x="36" y="82" width="128" height="9" fill="#4E7E78" opacity=".55" stroke="none"/>' +
+    '<rect x="12" y="76" width="9" height="16" rx="2.4" fill="#A77F6A" stroke-width="2.4"/><rect x="179" y="76" width="9" height="16" rx="2.4" fill="#A77F6A" stroke-width="2.4"/>' +
+    '<path d="M24,46V10Q24,3 31,3H169Q176,3 176,10V46Z" fill="#E39C90" stroke-width="2.8"/><path d="M40,12Q70,8 98,12M102,12Q130,8 160,12" fill="none" stroke="#fff" stroke-width="2" opacity=".55"/>' +
+    '<circle cx="66" cy="25" r="1.8" fill="#C98377" stroke="none"/><circle cx="134" cy="25" r="1.8" fill="#C98377" stroke="none"/>' +
+    '<path d="M30,56H170V74H30Z" fill="#E39C90" stroke-width="2.8"/>' +
+    '<rect x="30" y="38" width="71" height="22" rx="7" fill="#F0B6AB" stroke-width="2.6"/><rect x="99" y="38" width="71" height="22" rx="7" fill="#F0B6AB" stroke-width="2.6"/>' +
+    '<rect x="2" y="26" width="34" height="56" rx="13" fill="#E39C90" stroke-width="2.8"/><rect x="164" y="26" width="34" height="56" rx="13" fill="#E39C90" stroke-width="2.8"/>' +
+    '<path d="M9,34Q19,30 29,34M171,34Q181,30 191,34" fill="none" stroke="#fff" stroke-width="2" opacity=".5"/>' +
+    '<path d="M34,72H166V80Q157,84 148,80Q139,84 130,80Q121,84 112,80Q103,84 94,80Q85,84 76,80Q67,84 58,80Q49,84 40,80Q37,82 34,80Z" fill="#F2C5BA" stroke-width="2.4"/>');
   function cardBack(cw) { var p = PC(); return p ? '<div style="--cw:' + r1(cw) + 'px;--ch:' + r1(cw * 1.4) + 'px">' + p.back('paw') + '</div>' : '<div style="width:' + r1(cw) + 'px;height:' + r1(cw * 1.4) + 'px;border-radius:8px;background:#4B2D60;box-shadow:0 0 0 2px #4A3328"></div>'; }
 
   /* ───────── 執行框架 ───────── */
@@ -183,11 +190,18 @@
     }
     return p;
   }
-  // WAAPI：時間全部乘上 run.k（short 模式）
+  // WAAPI：時間全部乘上 run.k（short 模式）。
+  // 多個關鍵影格時，緩動套在「每一段」上（整體用 linear），關鍵影格的 offset 才會準。
   function an(run, el, frames, dur, delay, easing, o) {
     if (!el || !HAS_WAAPI || run.done) return null;
     try {
-      var t = { duration: Math.max(16, dur * run.k), delay: (delay || 0) * run.k, easing: easing || 'ease-out', fill: (o && o.fill) || 'both', iterations: (o && o.it) || 1 };
+      var ez = easing || 'ease-out', i;
+      if (frames.length > 2) {
+        var se = ez === POP ? 'cubic-bezier(.25,1.25,.5,1)' : ez;
+        for (i = 0; i < frames.length - 1; i++) if (!frames[i].easing) frames[i].easing = se;
+        ez = 'linear';
+      }
+      var t = { duration: Math.max(16, dur * run.k), delay: (delay || 0) * run.k, easing: ez, fill: (o && o.fill) || 'both', iterations: (o && o.it) || 1 };
       if (o && o.dir) t.direction = o.dir;
       var a = el.animate(frames, t);
       run.anims.push(a);
@@ -231,6 +245,7 @@
       return { x: x, y: y, w: w, h: h };
     } catch (e) { return null; }
   }
+  function keep(run, p, mx, my) { return { x: clamp(p.x, mx, Math.max(mx, run.W - mx)), y: clamp(p.y, my, Math.max(my, run.H - my)) }; }
   function inside(run, p, m) { return p && p.x > -m && p.y > -m && p.x < run.W + m && p.y < run.H + m; }
   // 共用：小標籤、退場淡出
   function label(run, par, x, y, html, fs, delay) {
@@ -248,8 +263,8 @@
         { opacity: 0, transform: 'translate(' + r1(Math.cos(a) * rad) + 'px,' + r1(Math.sin(a) * rad) + 'px) scale(.5) rotate(90deg)' }], 520, delay + i * 12, OUT);
     }
   }
-  function popBurst(run, par, x, y, size, fill, delay) {
-    var b = node(par, x, y, size, size, burstSvg(fill || '#FFE58A'));
+  function popBurst(run, par, x, y, size, fill, delay, ratio) {
+    var b = node(par, x, y, size, size * (ratio || 1), burstSvg(fill || '#FFE58A', ratio ? 16 : 14, !!ratio));
     an(run, b, [{ opacity: 0, transform: 'scale(.2) rotate(-20deg)' }, { opacity: 1, transform: 'scale(1.08) rotate(0deg)', offset: .35 }, { opacity: 1, transform: 'scale(1) rotate(4deg)', offset: .7 }, { opacity: 0, transform: 'scale(1.15) rotate(8deg)' }], 520, delay, OUT);
     return b;
   }
@@ -298,7 +313,7 @@
       }
       // 印章
       var fs = clamp(u * (mine ? 12 : 10.5), 30, mine ? 74 : 64), sy = Math.min(cy + ch * .5 + fs * .62, H - fs * 2.2);
-      popBurst(run, stage, cx, sy, fs * 4.4, '#FFE58A', 980);
+      popBurst(run, stage, cx, sy, Math.min(fs * 7.6, W * .98), '#FFE58A', 980, .52);
       var st = node(stage, cx, sy, null, null, '失控警報！<small>PANIC!</small>', 'pfx-stamp', 'font-size:' + r1(fs) + 'px;color:#D2465A;background:#FFF1EC');
       an(run, st, [{ opacity: 0, transform: 'scale(2.7) rotate(-16deg)' }, { opacity: 1, transform: 'scale(.9) rotate(-6deg)', offset: .55 }, { opacity: 1, transform: 'scale(1.04) rotate(-7deg)', offset: .8 }, { opacity: 1, transform: 'scale(1) rotate(-7deg)' }], 340, 1000, 'cubic-bezier(.3,.6,.4,1)');
       label(run, stage, cx, Math.min(sy + fs * 1.45, H - fs * .6), msg, clamp(u * 4, 13, 20), 1150);
@@ -464,10 +479,10 @@
       switch (kind) {
         case 'nope': {
           var ps = clamp(u * 44, 130, 260);
+          popBurst(run, stage, cx, cy, ps * 1.15, '#FBD7E5', 230);
           var paw = node(stage, cx, cy, ps * .77, ps, pawSvg('calico'));
           an(run, paw, [{ opacity: 1, transform: 'translate(' + r1(W * .5 + ps) + 'px,' + r1(-ps * .2) + 'px) rotate(-40deg)' }, { opacity: 1, transform: 'translate(0,0) rotate(-8deg)', offset: .32 },
             { opacity: 1, transform: 'translate(0,0) rotate(-4deg) scale(1.04,.96)', offset: .52 }, { opacity: 0, transform: 'translate(' + r1(-W * .5 - ps) + 'px,' + r1(ps * .1) + 'px) rotate(-30deg)' }], 800, 0, 'cubic-bezier(.6,0,.3,1)');
-          popBurst(run, stage, cx, cy, ps * 1.25, '#FBD7E5', 230);
           var bam = node(stage, cx - ps * .32, cy - ps * .42, null, null, '啪！', 'pfx-big', 'font-size:' + r1(clamp(u * 10, 30, 60)) + 'px;color:#C2406E;text-shadow:' + outline('#FFF8EC', 3));
           an(run, bam, [{ opacity: 0, transform: 'scale(.3) rotate(-20deg)' }, { opacity: 1, transform: 'scale(1.15) rotate(-12deg)', offset: .4 }, { opacity: 1, transform: 'scale(1) rotate(-12deg)', offset: .75 }, { opacity: 0, transform: 'scale(1) rotate(-12deg)' }], 520, 250, POP);
           break;
@@ -539,9 +554,9 @@
           }
           an(run, cards[0].c, [{ transform: 'translate(0,0)' }, { transform: 'translate(0,0)', offset: .1 }, { transform: 'translate(' + r1(gap) + 'px,' + r1(-fw * .7) + 'px) rotate(8deg)', offset: .55 }, { transform: 'translate(' + r1(gap * 2) + 'px,0)' }], 520, 260, 'ease-in-out');
           an(run, cards[2].c, [{ transform: 'translate(0,0)' }, { transform: 'translate(0,0)', offset: .1 }, { transform: 'translate(' + r1(-gap) + 'px,' + r1(fw * .5) + 'px) rotate(-8deg)', offset: .55 }, { transform: 'translate(' + r1(-gap * 2) + 'px,0)' }], 520, 260, 'ease-in-out');
-          var fg = node(stage, cx, cy - fw * .9, fw * 2, fw * 2, '', null, 'border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.95) 0,rgba(201,181,242,.6) 35%,rgba(201,181,242,0) 70%)');
+          var fg = node(stage, cx, cy - fw * .75, fw * 2.6, fw * 2.6, '', null, 'border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.95) 0,rgba(201,181,242,.6) 35%,rgba(201,181,242,0) 70%)');
           an(run, fg, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)', offset: .4 }, { opacity: 0, transform: 'scale(1.3)' }], 800, 80, 'ease-out');
-          var fpaw = node(stage, cx, cy - fw * .9, fw * 1.1, fw * 1.43, pawSvg('snow'));
+          var fpaw = node(stage, cx, cy - fw * .95, fw * 1.25, fw * 1.62, pawSvg('snow'));
           an(run, fpaw, [{ opacity: 0, transform: 'translateY(-60%) rotate(180deg)' }, { opacity: 1, transform: 'translateY(0) rotate(180deg)', offset: .3 }, { opacity: 1, transform: 'translateY(6%) rotate(180deg)', offset: .7 }, { opacity: 0, transform: 'translateY(-40%) rotate(180deg)' }], 860, 0, OUT);
           sparks(run, stage, cx, cy + fw * .3, 9, gap * 1.6, 380, clamp(u * 4.4, 12, 26), ['#FFE58A', '#FFFFFF', '#C9B5F2']);
           break;
@@ -558,14 +573,16 @@
           break;
         }
         case 'bottom': {
-          var sw2 = clamp(u * 64, 220, 400), sh = sw2 * .3, sofaY = cy;
-          var fc = node(stage, cx - sw2 * .12, sofaY + sh * .5, sw2 * .13, sw2 * .182, cardBack(sw2 * .13));
-          var bp = node(stage, cx - sw2 * .12, sofaY + sh * .55, sw2 * .16, sw2 * .21, pawSvg('orange'));
+          var sw2 = clamp(u * 60, 220, 380), sh = sw2 * .5, sofaY = cy - sh * .15, kc = sw2 * .17, kh = kc * 1.4;
+          var kx = cx - sw2 * .06, ky0 = sofaY + sh * .08, dy = sh * .5 + kh * .62 - sh * .08, pwW = kc * 1.05, pwH = pwW * 1.3, py0 = ky0 - kh * .3 - pwH * .15;
+          var fc = node(stage, kx, ky0, kc, kh, cardBack(kc));
+          var bp = node(stage, kx, py0, pwW, pwH, pawSvg('orange'), null, 'transform:rotate(180deg)');
           var sofa = node(stage, cx, sofaY, sw2, sh, SOFA);
-          an(run, sofa, [{ opacity: 0, transform: 'translateY(-30%)' }, { opacity: 1, transform: 'none', offset: .25 }, { opacity: 1, transform: 'none', offset: .8 }, { opacity: 0, transform: 'translateY(-10%)' }], 850, 0, OUT);
-          an(run, bp, [{ opacity: 0, transform: 'translateY(-40%) rotate(180deg)' }, { opacity: 1, transform: 'translateY(-40%) rotate(180deg)', offset: .22 }, { opacity: 1, transform: 'translateY(30%) rotate(170deg)', offset: .5 }, { opacity: 1, transform: 'translateY(-10%) rotate(185deg)', offset: .75 }, { opacity: 0, transform: 'translateY(-30%) rotate(185deg)' }], 820, 0, 'ease-in-out');
-          an(run, fc, [{ opacity: 0, transform: 'translateY(-40%) rotate(-6deg)' }, { opacity: 0, transform: 'translateY(-40%) rotate(-6deg)', offset: .3 }, { opacity: 1, transform: 'translateY(70%) rotate(-12deg)', offset: .55 }, { opacity: 1, transform: 'translateY(110%) rotate(-4deg)', offset: .85 }, { opacity: 0, transform: 'translateY(120%) rotate(0deg)' }], 820, 0, 'ease-out');
-          sparks(run, stage, cx - sw2 * .12, sofaY + sh * 1.1, 6, sw2 * .2, 420, clamp(u * 4, 12, 24));
+          an(run, sofa, [{ opacity: 0, transform: 'translateY(-12%) scale(.96)' }, { opacity: 1, transform: 'none', offset: .2 }, { opacity: 1, transform: 'none', offset: .84 }, { opacity: 0, transform: 'none' }], 850, 0, OUT);
+          an(run, fc, [{ opacity: 1, transform: 'translateY(0) rotate(0deg)' }, { opacity: 1, transform: 'translateY(0) rotate(0deg)', offset: .25 }, { opacity: 1, transform: 'translateY(' + r1(dy) + 'px) rotate(-10deg)', offset: .58 },
+            { opacity: 1, transform: 'translateY(' + r1(dy) + 'px) rotate(-7deg)', offset: .84 }, { opacity: 0, transform: 'translateY(' + r1(dy) + 'px) rotate(-7deg)' }], 850, 0, 'ease-out');
+          an(run, bp, [{ transform: 'translateY(0)' }, { transform: 'translateY(0)', offset: .2 }, { transform: 'translateY(' + r1(dy * .82) + 'px)', offset: .55 }, { transform: 'translateY(' + r1(dy * .82) + 'px)', offset: .66 }, { transform: 'translateY(0)', offset: .9 }, { transform: 'translateY(0)' }], 850, 0, 'ease-in-out');
+          sparks(run, stage, kx, ky0 + dy, 6, kc * 1.3, 480, clamp(u * 4, 12, 24));
           break;
         }
         case 'reverse': {
@@ -578,16 +595,17 @@
           var ringT = node(stage, tp.x, tp.y, ts, ts, svg('-50 -50 100 100', '<circle r="36" fill="none" stroke="#E8546A" stroke-width="6"/><circle r="36" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 8"/><path d="M0,-48V-26M0,48V26M-48,0H-26M48,0H26" fill="none" stroke="#E8546A" stroke-width="6"/>'));
           an(run, ringT, [{ opacity: 0, transform: 'scale(2.6) rotate(90deg)' }, { opacity: 1, transform: 'scale(.92) rotate(0deg)', offset: .4 }, { opacity: 1, transform: 'scale(1.06)', offset: .55 }, { opacity: 1, transform: 'scale(1)', offset: .8 }, { opacity: 0, transform: 'scale(1.1)' }], 900, 0, OUT);
           var fp = from || { x: tp.x < W / 2 ? W + ts : -ts, y: tp.y + ts * .3 }, ang = Math.atan2(tp.y - fp.y, tp.x - fp.x) * 180 / PI + 90;
-          var pw = node(stage, tp.x, tp.y, ts * .55, ts * .72, pawSvg('orange'), null, 'transform:rotate(' + r1(ang) + 'deg)');
+          var pw = node(stage, tp.x, tp.y, ts * .7, ts * .91, pawSvg('orange'), null, 'transform:rotate(' + r1(ang) + 'deg)');
           var dd = Math.sqrt((tp.x - fp.x) * (tp.x - fp.x) + (tp.y - fp.y) * (tp.y - fp.y)) || 1, ux = (fp.x - tp.x) / dd, uy = (fp.y - tp.y) / dd;
           an(run, pw, [{ opacity: 0, transform: 'translate(' + r1(ux * ts * 2.2) + 'px,' + r1(uy * ts * 2.2) + 'px)' }, { opacity: 1, transform: 'translate(' + r1(ux * ts * .78) + 'px,' + r1(uy * ts * .78) + 'px)', offset: .45 }, { opacity: 1, transform: 'translate(' + r1(ux * ts * .9) + 'px,' + r1(uy * ts * .9) + 'px)', offset: .8 }, { opacity: 0, transform: 'translate(' + r1(ux * ts * 1.4) + 'px,' + r1(uy * ts * 1.4) + 'px)' }], 900, 60, OUT);
-          var tf = clamp(u * 7, 22, 40), ty2 = tp.y - ts * .78 < tf ? tp.y + ts * .8 : tp.y - ts * .78;
-          var jt = node(stage, tp.x, ty2, null, null, '就是你！', 'pfx-big', 'font-size:' + r1(tf) + 'px;color:#E8546A;text-shadow:' + outline('#FFF8EC', tf * .1));
+          var tf = clamp(u * 7, 22, 40), tx2 = tp.x, ty2 = tp.y - ts * .78;
+          if (ty2 < tf * 1.2) { tx2 = clamp(tp.x + (tp.x < W / 2 ? 1 : -1) * (ts * .45 + tf * 2.3), tf * 2.3, W - tf * 2.3); ty2 = tp.y + ts * .66; } // 上面沒位置 → 放旁邊，避開從下面伸來的爪子
+          var jt = node(stage, tx2, ty2, null, null, '就是你！', 'pfx-big', 'font-size:' + r1(tf) + 'px;color:#E8546A;text-shadow:' + outline('#FFF8EC', tf * .1));
           an(run, jt, [{ opacity: 0, transform: 'scale(.3) rotate(-10deg)' }, { opacity: 1, transform: 'scale(1.15) rotate(-6deg)', offset: .45 }, { opacity: 1, transform: 'scale(1) rotate(-6deg)', offset: .8 }, { opacity: 0, transform: 'scale(1) rotate(-6deg)' }], 560, 330, POP);
           break;
         }
         case 'xray': {
-          var xp = to || { x: cx, y: cy }, ls = clamp(u * 26, 80, 150);
+          var ls = clamp(u * 26, 80, 150), xp = keep(run, to || { x: cx, y: cy }, ls * 1.05, ls * .8);
           var lens = node(stage, xp.x, xp.y, ls, ls, LENS);
           an(run, lens, [{ opacity: 0, transform: 'translate(' + r1(-ls * .9) + 'px,' + r1(-ls * .2) + 'px) rotate(-20deg)' }, { opacity: 1, transform: 'translate(' + r1(-ls * .5) + 'px,' + r1(-ls * .4) + 'px) rotate(-10deg)', offset: .25 },
             { opacity: 1, transform: 'translate(' + r1(ls * .05) + 'px,' + r1(-ls * .25) + 'px) rotate(6deg)', offset: .6 }, { opacity: 1, transform: 'translate(' + r1(ls * .12) + 'px,' + r1(-ls * .2) + 'px) rotate(8deg)', offset: .8 }, { opacity: 0, transform: 'translate(' + r1(ls * .2) + 'px,' + r1(-ls * .1) + 'px) rotate(10deg)' }], 800, 0, 'ease-in-out');
@@ -595,7 +613,7 @@
           break;
         }
         case 'clone': {
-          var kw = clamp(u * 17, 56, 100), cp = to || { x: cx, y: cy };
+          var kw = clamp(u * 17, 56, 100), cp = keep(run, to || { x: cx, y: cy }, kw * 1.05, kw * .85);
           for (i = 0; i < 3; i++) {
             n = node(stage, cp.x, cp.y, kw * 1.6, kw * 1.6, '', null, 'border-radius:50%;box-shadow:0 0 0 3px #D3A6D8,inset 0 0 0 2px #fff');
             an(run, n, [{ opacity: .9, transform: 'scale(.3)' }, { opacity: 0, transform: 'scale(1.6)' }], 620, i * 110, 'ease-out');
@@ -608,7 +626,7 @@
           break;
         }
         default: { // 其他：柔和的小爆開＋圖示
-          var ds = clamp(u * 20, 64, 120), col = KCOL[kind] || (m && m.accent) || '#F1D581', pos2 = to || { x: cx, y: cy };
+          var ds = clamp(u * 20, 64, 120), col = KCOL[kind] || (m && m.accent) || '#F1D581', pos2 = keep(run, to || { x: cx, y: cy }, ds * .8, ds * .8);
           var rg = node(stage, pos2.x, pos2.y, ds * 1.6, ds * 1.6, '', null, 'border-radius:50%;box-shadow:0 0 0 ' + r1(ds * .06) + 'px ' + col);
           an(run, rg, [{ opacity: .9, transform: 'scale(.3)' }, { opacity: 0, transform: 'scale(1.3)' }], 560, 0, 'ease-out');
           var ic = node(stage, pos2.x, pos2.y, ds, ds, p ? p.icon(kind) : '', null, 'border-radius:50%;padding:' + r1(ds * .2) + 'px;background:' + col + ';color:#FFF9EE;box-shadow:0 0 0 2px #4A3328,0 0 0 ' + r1(ds * .06) + 'px #FFF8EC');
@@ -629,7 +647,9 @@
       if (reduce) return simple(run, catSvg(CAT_MOOD[coats[0]] || 'sly', coats[0]), five ? '五種不同！' : '組合技！', '', 900);
       var hs = clamp(u * 16, 48, 92), gap = Math.min(hs * 1.02, W * .9 / n), y = H * .45, x0 = W / 2 - (n - 1) * gap / 2;
       var tp = pt(run, o.to) || { x: W / 2, y: H * .12 }, stage = full(root), heads = [];
-      var lf = clamp(u * 6, 18, 34), lab = node(stage, W / 2, y - hs * .95, null, null, five ? '五種不同！' : (n >= 3 ? '三張相同！' : '兩張相同！'), 'pfx-big', 'font-size:' + r1(lf) + 'px;color:#E8875E;text-shadow:' + outline('#4A3328', lf * .08) + ',0 3px 0 rgba(74,51,40,.3)');
+      var bd = node(stage, W / 2, y - hs * .2, Math.min(W, (n - 1) * gap + hs * 2.6), hs * 2.6, '', null, 'border-radius:50%;background:radial-gradient(closest-side,rgba(255,248,236,.95) 0,rgba(255,248,236,.85) 55%,rgba(255,248,236,0) 100%)');
+      an(run, bd, [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .65 }, { opacity: 0 }], 900, 0, 'linear');
+      var lf = clamp(u * 7.4, 22, 42), lab = node(stage, W / 2, y - hs * 1.02, null, null, five ? '五種不同！' : (n >= 3 ? '三張相同！' : '兩張相同！'), 'pfx-big', 'font-size:' + r1(lf) + 'px;color:#FFB45E;text-shadow:' + outline('#4A3328', Math.max(1.6, lf * .075)) + ',0 ' + r1(lf * .1) + 'px 0 rgba(74,51,40,.3)');
       an(run, lab, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1.1)', offset: .5 }, { opacity: 1, transform: 'scale(1)', offset: .8 }, { opacity: 0, transform: 'scale(1) translateY(-6px)' }], 620, 60, POP);
       for (i = 0; i < n; i++) {
         var hx = x0 + i * gap, h = node(stage, hx, y, hs, hs * 72 / 92, catSvg(CAT_MOOD[coats[i]] || 'sly', coats[i], { head: true }));
@@ -656,16 +676,16 @@
         an(run, r, [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .8 }, { opacity: 0 }], 900, 0, 'linear');
         return 900;
       }
-      popBurst(run, run.root, x, y, Math.min(fs * (len * 1.02 + 1.4) * 1.25, W * 1.05), tone[2], 40);
-      var s = node(run.root, x, y, null, null, t, 'pfx-stamp', 'font-size:' + r1(fs) + 'px;color:' + tone[1] + ';background:' + tone[0]);
-      an(run, s, [{ opacity: 0, transform: 'scale(2.4) rotate(-14deg)' }, { opacity: 1, transform: 'scale(.92) rotate(-5deg)', offset: .3 }, { opacity: 1, transform: 'scale(1.04) rotate(-6deg)', offset: .42 },
-        { opacity: 1, transform: 'scale(1) rotate(-6deg)', offset: .78 }, { opacity: 0, transform: 'scale(1.1) rotate(-6deg)' }], 900, 0, 'ease-out');
+      popBurst(run, run.root, x, y, Math.min(fs * (len * 1.02 + 1.4) * 1.2, W * .96), tone[2], 40, .5);
       var i, a, ln;
       for (i = 0; i < 6; i++) {
         a = (i / 6) * 2 * PI + .3;
         ln = node(run.root, x + Math.cos(a) * fs * (len * .5 + 1), y + Math.sin(a) * fs * 1.2, fs * .5, Math.max(3, fs * .09), '', null, 'background:' + tone[1] + ';border-radius:4px;transform:rotate(' + r1(a * 57.3) + 'deg)');
         an(run, ln, [{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1)', offset: .4 }, { opacity: 0, transform: 'translate(' + r1(Math.cos(a) * fs * .5) + 'px,' + r1(Math.sin(a) * fs * .5) + 'px) scale(.6)' }], 420, 200, OUT);
       }
+      var s = node(run.root, x, y, null, null, t, 'pfx-stamp', 'font-size:' + r1(fs) + 'px;color:' + tone[1] + ';background:' + tone[0]);
+      an(run, s, [{ opacity: 0, transform: 'scale(2.4) rotate(-14deg)' }, { opacity: 1, transform: 'scale(.92) rotate(-5deg)', offset: .3 }, { opacity: 1, transform: 'scale(1.04) rotate(-6deg)', offset: .42 },
+        { opacity: 1, transform: 'scale(1) rotate(-6deg)', offset: .78 }, { opacity: 0, transform: 'scale(1.1) rotate(-6deg)' }], 900, 0, 'ease-out');
       return 900;
     });
   }
