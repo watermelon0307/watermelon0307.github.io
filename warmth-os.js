@@ -65,6 +65,7 @@
   NAMES.TimeLab = "時光研究所"; PLAIN.add("TimeLab");   // 時光研究所 TIME LAB（os/TimeLab.html）：專注計時、任務、音境工作室、花園、挑戰、手帳；資料 yw-timelab.js（localStorage warmth.timelab.v1），從應用市場取得
   NAMES.CardClub = "卡牌俱樂部"; PLAIN.add("CardClub");   // 卡牌俱樂部 WARMTH CARD CLUB（os/CardClub.html）：C01 虹色失序；規則 os/chroma-engine.js、AI os/chroma-ai.js，存檔 localStorage warmth.cardclub.*
   NAMES.CatPanic = "失控貓咪"; PLAIN.add("CatPanic");   // 卡牌俱樂部 C05 失控貓咪 CAT PANIC!（os/CatPanic.html）：規則 os/panic-engine.js、AI os/panic-ai.js，存檔 localStorage warmth.catpanic.*
+  NAMES.Undercover = "誰是臥底"; PLAIN.add("Undercover");   // 桌遊俱樂部・誰是臥底 UNDERCOVER（os/Undercover.html，從桌遊俱樂部的遊戲目錄進去，不是主畫面 App）：規則 os/undercover-engine.js、AI os/undercover-ai.js，存檔 localStorage warmth.undercover.*
   NAMES.Persona = "人格調配"; PLAIN.add("Persona");   // PERSONA STUDIO（os/Persona.html）：性格包混合、人格存檔；資料與提示詞 yw-persona.js（localStorage warmth.persona.v1）
   NAMES.Avatar = "形象"; PLAIN.add("Avatar");   // 形象（os/Avatar.html）：視訊通話時角色用內建、我自己導入的 Live2D 或 VRM；資料 os/avatar-store.js（IndexedDB），通話套用 yw-call-avatar.js
   NAMES.PetMaker = "桌寵捏人"; PLAIN.add("PetMaker");   // 桌寵捏人（os/PetMaker.html）：把精靈捏成 Q 版小人（臉、髮、服裝、上傳圖片、AI 照角色捏）；造型存在 localStorage 的 warmth.pet2.looks，畫法 os/pet-look.js
