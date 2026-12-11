@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>迷霧劇場 3D · 示範與自我測試</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="mystery-3d-demo" data-fit="flex"></script>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0507; }
+  #mys { position: fixed; left: 0; top: 0; right: 0; height: var(--wos-h, 100vh); display: flex; flex-direction: column; overflow: hidden; background: #0b0507; color: #f1e4d0; font: 400 13px/1.45 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  #mys * { box-sizing: border-box; }
+  #mys button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .m-top { flex: 0 0 auto; height: 56px; padding: 6px 10px 0 4px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid rgba(217, 178, 106, .14); }
+  .m-back { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; }
+  .m-back svg { width: 22px; height: 22px; fill: none; stroke: #f1e4d0; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .m-title { flex: 1; min-width: 0; }
+  .m-title small { display: block; font-size: 9.5px; letter-spacing: .26em; color: #b8954a; }
+  .m-title b { display: block; font-weight: 500; font-size: 15px; letter-spacing: .1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .m-hbtn { flex: 0 0 auto; height: 44px; padding: 0 2px; display: grid; place-items: center; }
+  .m-hbtn span { display: block; padding: 0 14px; height: 32px; line-height: 31px; border-radius: 16px; background: #d9b26a; color: #2a0710; font-weight: 600; font-size: 12.5px; letter-spacing: .1em; white-space: nowrap; }
+  .m-hbtn[disabled] span { opacity: .5; }
+  .m-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .m-stage { flex: 1 1 auto; min-height: 260px; position: relative; overflow: hidden; background: #050304; }
+  .m-stat { position: absolute; right: 10px; top: 8px; z-index: 2; font: 500 9.5px/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: rgba(240, 225, 200, .7); text-align: right; white-space: pre; pointer-events: none; text-shadow: 0 1px 4px rgba(0, 0, 0, .9); }
+  .m-cap { position: absolute; left: 12px; bottom: 10px; z-index: 2; pointer-events: none; font-size: 11px; color: rgba(241, 228, 208, .75); letter-spacing: .06em; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
+  .m-cap b { display: block; font-weight: 500; font-size: 14px; color: #fff; letter-spacing: .12em; }
+  .m-panel { flex: 0 0 auto; max-height: 46%; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid rgba(217, 178, 106, .14); }
+  .m-rows { flex: 0 1 auto; overflow-y: auto; min-height: 0; padding: 2px 0 4px; }
+  .m-row { display: flex; align-items: center; gap: 4px; padding: 0 10px; min-height: 46px; overflow-x: auto; scrollbar-width: none; }
+  .m-row::-webkit-scrollbar { display: none; }
+  .m-row > i { flex: 0 0 auto; width: 40px; font-style: normal; font-size: 10px; letter-spacing: .14em; color: #a08a6a; }
+  .m-pill { flex: 0 0 auto; min-width: 44px; height: 44px; padding: 0 1px; display: grid; place-items: center; }
+  .m-pill span { display: block; padding: 0 12px; height: 32px; line-height: 31px; border-radius: 16px; background: rgba(255, 240, 220, .06); box-shadow: inset 0 0 0 1px rgba(217, 178, 106, .16); font-size: 12.5px; letter-spacing: .05em; white-space: nowrap; transition: background .2s, color .2s; }
+  .m-pill[aria-pressed="true"] span { background: #f1e4d0; color: #2a0710; box-shadow: none; }
+  .m-log { flex: 1 1 auto; min-height: 64px; max-height: 150px; margin: 2px 10px 10px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 240, 220, .035); box-shadow: inset 0 0 0 1px rgba(217, 178, 106, .1); overflow-y: auto; font-size: 11.5px; line-height: 1.6; color: #cdbda4; }
+  .m-log p { margin: 0 0 2px; word-break: break-all; }
+  .m-log .ok { color: #9be3b4; } .m-log .bad { color: #ff9c9c; } .m-log .dim { color: #8a7a66; } .m-log .ev { color: #f3d79a; }
+  /* 電腦／平板橫放：舞台在左、控制在右 */
+  html[data-wos-size="desk"] .m-body, html[data-wos-size="tab"] .m-body { flex-direction: row; }
+  html[data-wos-size="desk"] .m-panel, html[data-wos-size="tab"] .m-panel { flex: 0 0 360px; max-height: none; border-top: 0; border-left: 1px solid rgba(217, 178, 106, .14); }
+  html[data-wos-size="desk"] .m-row, html[data-wos-size="tab"] .m-row { flex-wrap: wrap; overflow: visible; padding-top: 2px; padding-bottom: 2px; }
+  html[data-wos-size="desk"] .m-row > i, html[data-wos-size="tab"] .m-row > i { width: 100%; padding-top: 6px; }
+  html[data-wos-size="desk"] .m-log, html[data-wos-size="tab"] .m-log { max-height: none; }
+  @media (orientation: portrait) { html[data-wos-size="tab"] .m-body { flex-direction: column; } html[data-wos-size="tab"] .m-panel { flex: 0 0 auto; max-height: 42%; border-left: 0; border-top: 1px solid rgba(217, 178, 106, .14); } }
+</style>
+</head>
+<body>
+<div id="mys" data-wos-root>
+  <header class="m-top">
+    <button class="m-back" id="mback" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="m-title"><small>MYSTERY THEATER · 3D</small><b>迷霧劇場 3D 場景</b></div>
+    <button class="m-hbtn" id="mtest" type="button"><span>自我測試</span></button>
+  </header>
+  <div class="m-body">
+    <section class="m-stage" id="mstage" aria-label="3D 場景：點地板走動或點道具調查；拖曳轉視角、雙指或滾輪縮放">
+      <div class="m-stat" id="mstat" aria-hidden="true"></div>
+      <div class="m-cap" id="mcap"></div>
+    </section>
+    <div class="m-panel">
+      <div class="m-rows" id="mrows"></div>
+      <div class="m-log" id="mlog" role="log" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+<script type="module">
+/* 迷霧劇場 3D 場景模組（mystery-3d.js）的示範頁，也是活文件。
+   最短的用法：
+     import MYS3D from './mystery-3d.js';           // 或 <script type="module" src="mystery-3d.js"> 之後等 window 的 'mys3d:ready'
+     const hall = MYS3D.hall(el, { avatar: { name: '你', color: '#c9a46a' }, onZone: (id) => openZone(id) });
+     hall.go('booth');                               // 角色走過去
+     const room = MYS3D.booth(el, { theme: 'manor', areas, seats, props, horror: { level: 1, jump: false },
+                                    onProp: (id) => investigate(id), onArea: (id) => room.goArea(id) });
+     room.speak('p2', true); room.setPhase('vote'); room.fx('reveal', { seatId: 'p3', name: '真兇・白小姐' });
+   離開頁面時 dispose()。完整 API 說明在 mystery-3d.js 檔頭。
+   網址參數：?scene=hall|hospital|manor|rabbit|train|neon|school|snow  &view=third|first|top  &horror=0..3  &n=4|6|8  &test=1（自動跑自我測試） */
+import MYS3D from './mystery-3d.js';
+const $ = (id) => document.getElementById(id);
+const stageEl = $('mstage'), logEl = $('mlog'), rows = $('mrows'), cap = $('mcap');
+const Q = new URLSearchParams(location.search);
+const log = (html, cls) => { const p = document.createElement('p'); if (cls) p.className = cls; p.innerHTML = html; logEl.appendChild(p); while (logEl.childNodes.length > 160) logEl.removeChild(logEl.firstChild); logEl.scrollTop = logEl.scrollHeight; return p; };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+$('mback').addEventListener('click', () => { if (window.WOS && WOS.back) WOS.back(); else history.back(); });
+let readyFired = false; window.addEventListener('mys3d:ready', () => { readyFired = true; });
+if (window.MYS3D) readyFired = true;   // 事件在 import 完成前就發出了：window.MYS3D 已經在就算數
+
+/* ───────────── 示範資料 ───────────── */
+const AREAS = {
+  hospital: ['第十三病房', '藥品室', '病房 B'], manor: ['餐廳', '書房', '酒窖'], rabbit: ['售票廣場', '鏡之屋', '後台'], train: ['餐車', '臥鋪 A', '臥鋪 B'],
+  neon: ['偵探社', '機房', '監控室'], school: ['教室', '保健室', '置物櫃走廊'], snow: ['大廳', '倉庫', '閣樓']
+};
+const PEOPLE = [['p1', '你・偵探', '#c9a46a'], ['p2', '林管家', '#8c1c2e'], ['p3', '白小姐', '#d9b8e8'], ['p4', '陳醫生', '#2f6b56'], ['p5', '周少爺', '#3a4a8a'], ['p6', '沈夫人', '#b04a6a'], ['p7', '老陳', '#7a6a3a'], ['p8', '小雨', '#4a9ab0']];
+const seatsFor = (n) => PEOPLE.slice(0, n).map(([id, name, color], i) => ({ id, name, color, you: i === 0 }));
+const propsFor = (ids) => [
+  { id: 'script1', kind: 'script', label: '你的劇本', area: ids[0] },
+  { id: 'script2', kind: 'script', label: '林管家的劇本', area: ids[0] },
+  { id: 'photo', kind: 'photo', label: '泛黃的合照', area: ids[0] },
+  { id: 'phone', kind: 'phone', label: '死者的手機', area: ids[0] },
+  { id: 'rec', kind: 'recorder', label: '錄音機', area: ids[0] },
+  { id: 'ballot', kind: 'ballot', label: '投票箱', area: ids[0] },
+  { id: 'board', kind: 'whiteboard', label: '線索板', area: ids[0] },
+  { id: 'knife', kind: 'item', label: '證物：拆信刀', area: ids[0], found: true },
+  { id: 'drawer', kind: 'drawer', label: '書桌抽屜', area: ids[1] },
+  { id: 'pc', kind: 'computer', label: '電腦', area: ids[1], locked: true },
+  { id: 'key', kind: 'item', label: '銅鑰匙', area: ids[1] },
+  { id: 'door', kind: 'door', label: '上鎖的門', area: ids[2], locked: true },
+  { id: 'chair', kind: 'chair', label: '扶手椅', area: ids[2] },
+  { id: 'note', kind: 'photo', label: '撕碎的便條', area: ids[2] }
+];
+
+/* ───────────── 狀態 ───────────── */
+const S = { scene: Q.get('scene') || 'hall', view: Q.get('view') || 'third', horror: Math.max(0, Math.min(3, +(Q.get('horror') || 0))), jump: false, n: +(Q.get('n') || 6), props: [], speaker: -1, hlIdx: -1, mood: 'storm' };
+let ctl = null, events = [];
+const DEMO = window.DEMO = { MYS3D, get ctl() { return ctl; }, get state() { return S; }, events, load, selfTest, ready: null, results: null };
+const ev = (name, arg) => { events.push({ name, arg, t: performance.now() }); log(name + '(' + (arg == null ? '' : '<b>' + esc(arg) + '</b>') + ')', 'ev'); };
+
+function pill(text, on, pressed, data) { const b = document.createElement('button'); b.className = 'm-pill'; b.type = 'button'; b.innerHTML = '<span>' + text + '</span>'; if (pressed != null) b.setAttribute('aria-pressed', String(!!pressed)); if (data) Object.assign(b.dataset, data); b.addEventListener('click', () => on(b)); return b; }
+function row(label, id) { const r = document.createElement('div'); r.className = 'm-row'; if (id) r.id = id; r.innerHTML = '<i>' + label + '</i>'; rows.appendChild(r); return r; }
+const press = (r, key, val) => [...r.querySelectorAll('.m-pill')].forEach((b) => { if (b.dataset[key] != null) b.setAttribute('aria-pressed', String(b.dataset[key] === String(val))); });
+
+function buildRows() {
+  rows.innerHTML = '';
+  const sc = row('場景'); [['hall', '大廳']].concat(MYS3D.themes.map((t) => [t.id, t.name])).forEach(([id, name]) => sc.appendChild(pill(name, () => load(id), S.scene === id, { s: id })));
+  const vw = row('視角'); [['third', '第三人稱'], ['first', '第一人稱'], ['top', '俯視']].forEach(([v, t]) => vw.appendChild(pill(t, (b) => { S.view = v; if (ctl) ctl.setView(v); press(vw, 'v', v); }, S.view === v, { v })));
+  if (S.scene === 'hall') {
+    const zr = row('走到'); MYS3D.zones.forEach((z) => zr.appendChild(pill(z.name, () => { log('go(\'' + z.id + '\')', 'dim'); ctl.go(z.id).then((r) => log('go → ' + r + '，現在在 ' + (ctl.zone || '走道'), 'dim')); })));
+  } else {
+    const ar = row('區域'); (S.areas || []).forEach((a) => ar.appendChild(pill(a.name, () => ctl.goArea(a.id).then(() => press(ar, 'a', ctl.area)), a.i === 0, { a: a.id })));
+    const ph = row('階段'); ['intro', 'read', 'search', 'discuss', 'vote', 'reveal', 'ending', 'default'].forEach((p) => ph.appendChild(pill({ intro: '開場', read: '讀本', search: '搜證', discuss: '討論', vote: '投票', reveal: '揭曉', ending: '結局', default: '預設' }[p], () => { ctl.setPhase(p); press(ph, 'p', p); }, p === 'default', { p })));
+    const fr = row('特效');
+    [['memory', '回憶'], ['loop', '時間回溯'], ['reveal', '身分揭曉'], ['shift', '氣氛轉變'], ['meta', '打破第四面牆'], ['ending', '結局'], ['clear', '收掉']].forEach(([f, t]) => fr.appendChild(pill(t, () => {
+      const o = f === 'reveal' ? { seatId: 'p3', name: '真兇・白小姐' } : f === 'shift' ? { mood: S.mood } : {};
+      log('fx(\'' + f + '\'' + (Object.keys(o).length ? ', ' + esc(JSON.stringify(o)) : '') + ')', 'dim'); ctl.fx(f, o).then((r) => log('fx ' + f + ' → ' + r, 'dim'));
+    })));
+    const mr = row('氣氛'); MYS3D.moods.forEach((m) => mr.appendChild(pill({ calm: '平靜', tense: '緊張', storm: '暴風雨', alarm: '警報', blackout: '停電', dawn: '黎明', cold: '寒冷', broadcast: '廣播' }[m] || m, () => { S.mood = m; press(mr, 'm', m); ctl.fx('shift', { mood: m }); }, S.mood === m, { m })));
+    const hr = row('恐怖');
+    [0, 1, 2, 3].forEach((l) => hr.appendChild(pill('等級 ' + l, () => { S.horror = l; ctl.setHorror({ level: l, jump: S.jump }); press(hr, 'l', l); }, S.horror === l, { l: String(l) })));
+    hr.appendChild(pill('突然驚嚇', (b) => { S.jump = !S.jump; ctl.setHorror({ level: S.horror, jump: S.jump }); b.setAttribute('aria-pressed', String(S.jump)); }, S.jump));
+    const pr = row('道具');
+    pr.appendChild(pill('提示下一個', () => { S.hlIdx = (S.hlIdx + 1) % S.props.length; const p = S.props[S.hlIdx]; ctl.highlight(p.id); log('highlight(\'' + p.id + '\')', 'dim'); }));
+    pr.appendChild(pill('取消提示', () => { ctl.highlight(null); }));
+    pr.appendChild(pill('標記已調查', () => { const p = S.props[Math.max(0, S.hlIdx)]; p.found = !p.found; ctl.setProps(S.props); log(p.label + (p.found ? ' 已調查' : ' 取消已調查'), 'dim'); }));
+    pr.appendChild(pill('解鎖／上鎖', () => { const p = S.props.find((q) => q.id === 'pc'); p.locked = !p.locked; ctl.setProps(S.props); log('電腦 ' + (p.locked ? '上鎖' : '解鎖'), 'dim'); }));
+    pr.appendChild(pill('全部重設', () => { S.props = propsFor(S.areas.map((a) => a.id)); ctl.setProps(S.props); }));
+    const sr = row('發言');
+    sr.appendChild(pill('換下一位', () => { if (S.speaker >= 0) ctl.speak(PEOPLE[S.speaker][0], false); S.speaker = (S.speaker + 1) % S.n; ctl.speak(PEOPLE[S.speaker][0], true); log('speak(\'' + PEOPLE[S.speaker][0] + '\', true)', 'dim'); }));
+    sr.appendChild(pill('停止', () => { if (S.speaker >= 0) ctl.speak(PEOPLE[S.speaker][0], false); S.speaker = -1; }));
+    [4, 6, 8].forEach((k) => sr.appendChild(pill(k + ' 人', () => { S.n = k; load(S.scene); }, S.n === k, { n: String(k) })));
+  }
+  const qr = row('畫質'); [['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '低']].forEach(([v, t]) => qr.appendChild(pill(t, () => { MYS3D.W3D.quality = v; press(qr, 'q', v); }, MYS3D.W3D.quality === v, { q: v })));
+}
+
+/* ───────────── 切換場景 ───────────── */
+let loadSeq = 0;
+function load(scene) {
+  const my = ++loadSeq;
+  if (ctl) { ctl.dispose(); ctl = null; }
+  S.scene = scene === 'hall' || MYS3D.themes.some((t) => t.id === scene) ? scene : 'hall'; S.speaker = -1; S.hlIdx = -1;
+  const t0 = performance.now();
+  if (S.scene === 'hall') {
+    ctl = MYS3D.hall(stageEl, { avatar: { name: '你・偵探', color: '#c9a46a' }, onZone: (id) => ev('onZone', id), onReady: () => ev('onReady') });
+    cap.innerHTML = '<b>迷霧劇場・大廳</b>點地板走過去，點招牌進入區域';
+  } else {
+    const names = AREAS[S.scene]; S.areas = names.map((name, i) => ({ id: 'a' + i, name, i }));
+    S.props = propsFor(S.areas.map((a) => a.id));
+    ctl = MYS3D.booth(stageEl, {
+      theme: S.scene, areas: S.areas.map(({ id, name }) => ({ id, name })), seats: seatsFor(S.n), props: S.props, horror: { level: S.horror, jump: S.jump },
+      onProp: (id) => { ev('onProp', id); }, onSeat: (id) => ev('onSeat', id), onArea: (id) => { ev('onArea', id); ctl.goArea(id).then(() => press($('mrows').children[2], 'a', ctl.area)); }, onReady: () => ev('onReady')
+    });
+    cap.innerHTML = '<b>' + MYS3D.themes.find((t) => t.id === S.scene).name + '</b>點道具調查、點門到其他區域';
+  }
+  if (S.view !== 'third') ctl.setView(S.view);
+  buildRows();
+  const p = ctl.ready.then((ok) => { if (my === loadSeq) log((S.scene === 'hall' ? '大廳' : S.scene) + ' 準備好：' + Math.round(performance.now() - t0) + ' ms · ' + ctl.stage.stats.calls + ' draw · ' + (ctl.stage.stats.triangles / 1000).toFixed(0) + 'k 三角形', 'dim'); return ok; });
+  DEMO.ready = p;
+  const u = new URL(location.href); u.searchParams.set('scene', S.scene); history.replaceState(null, '', u);
+  return p;
+}
+
+/* ───────────── 自我測試 ───────────── */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const within = (p, ms) => Promise.race([p, sleep(ms).then(() => 'timeout')]);
+function canvasHasContent(stage) {
+  try {
+    const url = stage.capture(96, 96); return new Promise((res) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 48, 48); const d = x.getImageData(0, 0, 48, 48).data; let s = 0, s2 = 0; const n = d.length / 4; for (let i = 0; i < d.length; i += 4) { const v = (d[i] + d[i + 1] + d[i + 2]) / 3; s += v; s2 += v * v; } const m = s / n; res({ mean: m, sd: Math.sqrt(Math.max(0, s2 / n - m * m)) }); }; im.onerror = () => res({ mean: 0, sd: 0 }); im.src = url; });
+  } catch (e) { return Promise.resolve({ mean: 0, sd: 0, err: e.message }); }
+}
+function tapAt(stage, pt) {
+  const c = stage.canvas, o = { clientX: pt.x, clientY: pt.y, pointerId: 77, isPrimary: true, button: 0, buttons: 1, pointerType: 'mouse', bubbles: true };
+  c.dispatchEvent(new PointerEvent('pointerdown', o)); c.dispatchEvent(new PointerEvent('pointerup', Object.assign({}, o, { buttons: 0 })));
+}
+let testing = false;
+async function selfTest() {
+  if (testing) return DEMO.results; testing = true; $('mtest').disabled = true;
+  const out = [], ok = (name, pass, info) => { out.push({ name, pass: !!pass, info: info == null ? '' : String(info) }); log((pass ? '✓ ' : '✗ ') + esc(name) + (info != null ? '　<span class="dim">' + esc(info) + '</span>' : ''), pass ? 'ok' : 'bad'); };
+  const keep = { scene: S.scene, view: S.view };
+  log('— 自我測試開始 —');
+  try {
+    ok('window.MYS3D 與 mys3d:ready', window.MYS3D === MYS3D && readyFired, 'version ' + MYS3D.version);
+    ok('MYS3D.supported 是布林值', typeof MYS3D.supported === 'boolean', String(MYS3D.supported));
+    ok('十個區域、七個主題', MYS3D.zones.length === 10 && MYS3D.themes.length === 7, MYS3D.themes.map((t) => t.id).join(' '));
+    if (!MYS3D.supported) { ok('不支援 WebGL2 時回傳不做事的控制器', !!MYS3D.hall(document.createElement('div')).error); throw new Error('skip'); }
+    /* 大廳 */
+    events.length = 0; S.view = 'third'; await within(load('hall'), 30000);
+    const h = ctl;
+    ok('hall() 回傳控制器並呼叫 onReady', typeof h.go === 'function' && typeof h.setView === 'function' && typeof h.dispose === 'function' && events.some((e) => e.name === 'onReady'));
+    const c1 = await canvasHasContent(h.stage); ok('大廳畫面有內容', c1.sd > 6, '亮度 ' + c1.mean.toFixed(0) + '、變化 ' + c1.sd.toFixed(1));
+    for (const v of ['first', 'top', 'third']) { h.setView(v); ok('hall.setView(\'' + v + '\')', h.view === v); }
+    events.length = 0; const g1 = await within(h.go('shelf'), 20000);
+    ok('hall.go(\'shelf\') 走到劇本陳列室（不觸發 onZone）', g1 === true && h.where().zone === 'shelf' && !events.some((e) => e.name === 'onZone'), JSON.stringify(h.where(), (k, v) => (typeof v === 'number' ? +v.toFixed(2) : v)));
+    h.setView('top'); await sleep(1200);
+    const rc = h.stage.canvas.getBoundingClientRect(), inside = (p) => p && p.visible && p.x > rc.left + 20 && p.x < rc.right - 20 && p.y > rc.top + 20 && p.y < rc.bottom - 20;
+    const zt = MYS3D.zones.map((z) => z.id).filter((id) => id !== 'shelf').find((id) => inside(h._debug.signPoint(id)));
+    const sp = zt && h._debug.signPoint(zt); events.length = 0; if (sp) tapAt(h.stage, sp); await sleep(200);
+    ok('點畫面上看得到的招牌 → onZone', !!zt && events.some((e) => e.name === 'onZone' && e.arg === zt), zt ? zt + '：點 ' + sp.x.toFixed(0) + ',' + sp.y.toFixed(0) : '畫面上沒有招牌');
+    h.setView('third');
+    /* 包廂（公館：長桌＋三個區域） */
+    events.length = 0; await within(load('manor'), 30000);
+    const b = ctl;
+    const fns = ['setProps', 'highlight', 'goArea', 'speak', 'setPhase', 'fx', 'setView', 'setHorror', 'dispose'];
+    ok('booth() 回傳控制器（' + fns.length + ' 個方法）並呼叫 onReady', fns.every((f) => typeof b[f] === 'function') && events.some((e) => e.name === 'onReady'));
+    const c2 = await canvasHasContent(b.stage); ok('包廂畫面有內容', c2.sd > 6, '亮度 ' + c2.mean.toFixed(0) + '、變化 ' + c2.sd.toFixed(1));
+    ok('座位與名牌依人數排好', b._debug.seats.length === S.n && b._debug.seats.every((s) => s.card && s.fig), S.n + ' 個座位');
+    const kinds = new Set([...b._debug.props.values()].map((p) => p.kind));
+    ok('十一種道具都建出來', ['chair', 'script', 'photo', 'phone', 'drawer', 'computer', 'recorder', 'door', 'whiteboard', 'ballot', 'item'].every((k) => kinds.has(k)), [...kinds].join(' '));
+    const knife = b._debug.props.get('knife'), pc = b._debug.props.get('pc');
+    ok('found 的道具變淡並打勾、locked 的有鎖頭', knife.check && knife.check.visible && knife.mats.some((m) => m.opacity < 0.6) && pc.lock && pc.lock.visible);
+    b.highlight('photo'); ok('highlight(\'photo\')', b._debug.hl === 'photo'); b.highlight(null); ok('highlight(null)', b._debug.hl === null);
+    b.setView('top'); await sleep(1000);
+    events.length = 0; let pt = b._debug.propPoint('phone'); if (pt) tapAt(b.stage, pt); await sleep(200);
+    ok('點道具 → onProp(\'phone\')', events.some((e) => e.name === 'onProp' && e.arg === 'phone'), pt ? '點 ' + pt.x.toFixed(0) + ',' + pt.y.toFixed(0) : '');
+    const next = S.props.map((p) => (p.id === 'photo' ? Object.assign({}, p, { locked: true }) : p));
+    b.setProps(next); await sleep(60); events.length = 0; pt = b._debug.propPoint('photo'); if (pt) tapAt(b.stage, pt); await sleep(200);
+    ok('locked 的道具點了不會觸發 onProp', !events.some((e) => e.name === 'onProp'));
+    b.setProps(S.props.concat([{ id: 'extra', kind: 'item', label: '新線索' }])); ok('setProps 新增', b._debug.props.has('extra'));
+    b.setProps(S.props); ok('setProps 移除', !b._debug.props.has('extra') && b._debug.props.size === S.props.length);
+    b.speak('p2', true); ok('speak(\'p2\', true)', b._debug.seats.find((s) => s.id === 'p2').speaking); b.speak('p2', false); ok('speak(\'p2\', false)', !b._debug.seats.find((s) => s.id === 'p2').speaking);
+    for (const p of ['search', 'vote', 'ending', 'default']) { b.setPhase(p); ok('setPhase(\'' + p + '\')', b.phase === p); }
+    for (const v of ['first', 'top', 'third']) { b.setView(v); ok('booth.setView(\'' + v + '\')', b.view === v); }
+    const fxs = [['memory', { duration: 200 }], ['loop', {}], ['reveal', { seatId: 'p3', name: '真兇・白小姐', duration: 300 }], ['shift', { mood: 'storm' }], ['meta', { duration: 300 }], ['ending', {}], ['clear', {}]];
+    for (const [f, o] of fxs) { const t0 = performance.now(); const r = await within(b.fx(f, o), 30000); /* 軟體繪圖很慢時，動畫每格最多走 0.1 秒，會比標稱時間長 */ ok('fx(\'' + f + '\')', r === true, Math.round(performance.now() - t0) + ' ms'); }
+    ok('reveal 換了名牌', b._debug.seats.find((s) => s.id === 'p3').name === '真兇・白小姐');
+    b.setHorror({ level: 3, jump: false }); await sleep(1500); ok('setHorror({ level: 3, jump: false }) 不會突然驚嚇', b.horror.level === 3 && b._debug.HZ.scare === 0 && !b._debug.HZ.jump);
+    b.setHorror({ level: 0, jump: false });
+    const a1 = S.areas[1].id, g2 = await within(b.goArea(a1), 6000); ok('goArea(\'' + a1 + '\')', g2 === true && b.area === a1);
+    const c3 = await canvasHasContent(b.stage); ok('調查區域畫面有內容', c3.sd > 6, '變化 ' + c3.sd.toFixed(1));
+    await within(b.goArea(S.areas[0].id), 6000); ok('goArea 回主包廂', b.area === S.areas[0].id);
+    const lay = b.layout(); ok('layout() 給座位的畫面座標', lay.seats.length === S.n && lay.seats.every((s) => Number.isFinite(s.x) && Number.isFinite(s.y)));
+    const cv = b.stage.canvas; b.dispose(); ctl = null; ok('dispose() 放掉畫布', !cv.isConnected);
+  } catch (e) { if (e.message !== 'skip') ok('測試中斷', false, e.message); }
+  S.view = keep.view; await load(keep.scene);
+  const pass = out.filter((r) => r.pass).length;
+  log('— 自我測試結束：' + pass + ' / ' + out.length + ' 通過 —', pass === out.length ? 'ok' : 'bad');
+  DEMO.results = out; testing = false; $('mtest').disabled = false; return out;
+}
+$('mtest').addEventListener('click', () => selfTest());
+
+/* ───────────── 啟動 ───────────── */
+if (!MYS3D.supported) {
+  log('MYS3D.supported＝false：這個瀏覽器沒有 WebGL2，3D 場景無法顯示', 'bad');
+  ctl = MYS3D.hall(stageEl, {}); DEMO.ready = Promise.resolve(false);
+} else {
+  load(S.scene);
+  setInterval(() => {
+    if (!ctl || !ctl.stage) return; const s = ctl.stage.stats, W = MYS3D.W3D;
+    $('mstat').textContent = '畫質 ' + ({ high: '高', mid: '中', low: '低' })[W.Q.tier] + (W.quality === 'auto' ? '（自動）' : '') + ' · ' + s.fps + ' fps\n' + s.calls + ' draw · ' + (s.triangles / 1000).toFixed(0) + 'k tris';
+  }, 500);
+  if (Q.get('test') === '1') DEMO.ready.then(() => selfTest());
+}
+</script>
+</body>
+</html>
