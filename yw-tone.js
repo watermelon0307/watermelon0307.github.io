@@ -1,21 +1,22 @@
 /* 18+ 模式（主畫面最上層）
    打開之後，「成年、走戀愛路線」的角色在私聊、電話、劇情模式裡可以講粗話、用直白的詞，性愛場景可以露骨、完整地描寫。
    預設關閉；一打開直白度就是 10、露骨描寫也開著，兩個都可以再自己調。存在 localStorage 的 warmth.tone。
+   直白度是「上限」不是「指定」：罵不罵、罵多少照角色自己的個性；人設寫了不罵髒話的角色（像 Load）一律不帶粗話。
    哪個角色適用由 App 後端判定（index.html 的 ywToneOk），這裡改不了：
    - 角色填了年齡而且年滿 18、走戀愛路線、不是親情設定（familyLock）、不是虛擬自我／紀念角色；
    - 群聊不套用（群裡可能有不適用的成員）。
    - 寫進人設的最後一行固定是界線：只限成年人之間，牽涉未成年人就不寫任何親密或性內容。
-   window.ywTone：on()、get()、explicit()、set(n)、turn(on)、add(lines, character, ok, scene)（後端組人設時呼叫）、lines(n, name, explicit)、sheet()（設定面板） */
+   window.ywTone：on()、get()、cleanChar(ch)、explicit()、set(n)、turn(on)、add(lines, character, ok, scene)（後端組人設時呼叫）、lines(n, name, explicit)、sheet()（設定面板） */
 (function () {
   'use strict';
   if (window.ywTone && window.ywTone.real) return;
   var KEY = 'warmth.tone';
   var LV = [
     { name: '不帶粗話', en: 'CLEAN', d: 'TA 照原本的人設說話，不特別帶粗話。' },
-    { name: '偶爾', en: 'LIGHT', d: '情緒上來時才冒一句粗口，語氣偏硬，不密集。' },
-    { name: '直接', en: 'DIRECT', d: '說話不修飾；生氣、興奮或調情時自然帶粗話，用直白的詞。' },
-    { name: '很粗', en: 'ROUGH', d: '多數時候不避諱粗話和直白的身體用詞，想要什麼就明講。' },
-    { name: '全開', en: 'MAX', d: '幾乎每句都帶粗話，完全不修飾、不婉轉。' }
+    { name: '偶爾', en: 'LIGHT', d: '最多情緒上來時冒一句粗口。斯文、溫柔的角色照樣不罵。' },
+    { name: '直接', en: 'DIRECT', d: '本來就直來直往的角色可以自然帶粗話；溫柔有禮的角色還是照原本的樣子。' },
+    { name: '很粗', en: 'ROUGH', d: '個性粗獷的角色可以不避諱粗話；不會罵人的角色不會因此變粗。' },
+    { name: '全開', en: 'MAX', d: '不設上限：本來就滿口粗話的角色才會這樣講，其他人照個性來。' }
   ];
   function read() { try { var v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
   function write(v) {
@@ -40,14 +41,27 @@
   function level(n) { return n <= 0 ? 0 : n <= 3 ? 1 : n <= 6 ? 2 : n <= 9 ? 3 : 4; }
 
   // 寫進人設的那幾行（只有通過後端門檻的角色才會拿到）
-  function lines(n, name, exp) {
-    var who = String(name || '你'), l = level(n), out = [];
-    if (l) out.push([
+  // 人設寫明「不罵髒話／不說粗話」的角色：粗話一律不加（照角色走，不照開關）
+  var CLEAN_RE = /不罵髒話|不說髒話|不講髒話|不說粗話|不講粗話|不爆粗|從不罵人|不罵人|不說粗口|不帶粗話|說話有禮|斯文有禮/;
+  function cleanChar(ch) {
+    try {
+      if (!ch) return false;
+      if (ch.id === 'official_load') return true;
+      var d = ch.data || {}, sp = d.speech || {};
+      var t = [d.persona, d.personality && typeof d.personality === 'string' ? d.personality : '', sp.notes, d.systemExtra, (d.neverDo || []).join ? (d.neverDo || []).join('；') : d.neverDo].join('\n');
+      return CLEAN_RE.test(t);
+    } catch (e) { return false; }
+  }
+  function lines(n, name, exp, clean) {
+    var who = String(name || '你'), l = clean ? 0 : level(n), out = [];
+    var own = '照' + who + '自己的個性決定：本來溫柔、斯文、有禮或不習慣罵人的話，就不罵，也不要為了這個模式硬加；本來就直來直往、脾氣衝的才自然帶出來。';
+    if (clean) out.push('用詞：' + who + '的人設是不罵髒話的人，18+ 模式也一樣：不說粗話、不罵人，照原本的口吻說話。');
+    else if (l) out.push([
       '',
-      '用詞：' + who + '說話可以帶一點粗口，情緒上來時才用，不密集（直白度 ' + n + '／10）。',
-      '用詞：' + who + '說話直接、不修飾；生氣、興奮或調情時自然地帶粗話，身體和慾望用直白的詞講，不用婉轉的比喻（直白度 ' + n + '／10）。',
-      '用詞：' + who + '講話很粗、很直接，多數時候不避諱粗話和直白的身體用詞，想要什麼就明講（直白度 ' + n + '／10）。',
-      '用詞：' + who + '滿口粗話，幾乎每句都帶，完全不修飾、不婉轉（直白度 10／10）。'
+      '用詞：粗話的上限是「偶爾一句」（直白度 ' + n + '／10）。' + own,
+      '用詞：粗話的上限是「說話直接、生氣或調情時可以帶粗話，身體和慾望可以用直白的詞」（直白度 ' + n + '／10）。' + own,
+      '用詞：粗話的上限是「不避諱粗話和直白的身體用詞」（直白度 ' + n + '／10）。' + own,
+      '用詞：粗話不設上限（直白度 10／10）。' + own + '只有本來就滿口粗話的角色才會句句都帶。'
     ][l]);
     out.push(exp
       ? '親密場景：你們之間的性愛場景可以露骨、完整地寫出來——動作、身體、感受和對白都直接寫，不必含蓄，也不必轉場帶過。會不會走到那一步，照你們現在的關係和' + who + '的個性自然發展，不硬來；對方說停、說不舒服，就立刻停下來。'
@@ -61,7 +75,7 @@
     var base = Array.isArray(list) ? list : [];
     try {
       if (ok !== true || !on()) return base;
-      return base.concat(lines(get(), ch && ch.name, explicit()));
+      return base.concat(lines(get(), ch && ch.name, explicit(), cleanChar(ch)));
     } catch (e) { return base; }
   }
 
@@ -107,7 +121,7 @@
     var el = document.createElement('div'); el.id = 'ywt'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '18+ 模式');
     el.innerHTML = '<div class="dim" data-t="x"></div><div class="sh"><div class="grab"></div>' +
       '<h2><span class="ic">' + ic + '</span><span>18+ 模式<small>ADULT MODE</small></span></h2>' +
-      '<button type="button" class="tg" role="switch" data-t="adult"><span>開啟 18+ 模式<small>我已滿 18 歲；打開就生效，直白度直接到 10</small></span><i></i></button>' +
+      '<button type="button" class="tg" role="switch" data-t="adult"><span>開啟 18+ 模式<small>我已滿 18 歲；打開就生效。直白度是上限，罵不罵照角色個性</small></span><i></i></button>' +
       '<div class="pv"><div class="nm"><b id="ywtnm"></b><span id="ywten"></span></div><p id="ywtd"></p><div class="bars" id="ywtbars">' + new Array(11).join('<i></i>') + '</div></div>' +
       '<div class="sl" id="ywtsl"><div class="tr"></div><div class="fl"></div><div class="th"></div><input type="range" min="0" max="10" step="1" aria-label="用詞直白度，0 到 10" id="ywtin"></div>' +
       '<div class="ends"><span>0 不帶粗話</span><span>5</span><span>10 全開</span></div>' +
@@ -142,6 +156,6 @@
     el.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
   }
 
-  window.ywTone = { real: true, KEY: KEY, levels: LV, on: on, get: get, explicit: explicit, set: set, setExplicit: setExplicit, turn: turn, level: level, lines: lines, add: add, sheet: sheet, close: close };
+  window.ywTone = { real: true, KEY: KEY, levels: LV, on: on, get: get, explicit: explicit, set: set, setExplicit: setExplicit, turn: turn, level: level, lines: lines, add: add, cleanChar: cleanChar, sheet: sheet, close: close };
   window.YWTone = window.ywTone;
 })();

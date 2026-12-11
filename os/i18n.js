@@ -69,7 +69,7 @@
     'quota.daycap':       { 'zh-Hant': '每日虹幣花費上限', 'zh-Hans': '每日虹币花费上限', ja: '1日の虹コイン上限', ko: '하루 코인 사용 한도', en: 'Daily coin spending cap' },
     'quota.recent':       { 'zh-Hant': '最近的扣次', 'zh-Hans': '最近的扣次', ja: '最近の利用', ko: '최근 차감 내역', en: 'Recent usage' },
     'set.tone':           { 'zh-Hant': '18+ 模式', 'zh-Hans': '18+ 模式', ja: '18+ モード', ko: '18+ 모드', en: '18+ Mode' },
-    'set.tone.sub':       { 'zh-Hant': '成年戀愛向的角色可以講粗話、完整描寫親密場景（預設關閉）', 'zh-Hans': '成年恋爱向的角色可以讲粗话、完整描写亲密场景（默认关闭）', ja: '成人の恋愛ルートのキャラが荒い言葉を使い、親密な場面をそのまま描写します（初期設定はオフ）', ko: '성인 연애 루트 캐릭터가 거친 말을 쓰고 친밀한 장면을 그대로 묘사해요 (기본 꺼짐)', en: 'Adult romance-route characters may swear and write intimate scenes in full (off by default)' },
+    'set.tone.sub':       { 'zh-Hant': '成年戀愛向的角色照個性可以講粗話、完整描寫親密場景（預設關閉）', 'zh-Hans': '成年恋爱向的角色照个性可以讲粗话、完整描写亲密场景（默认关闭）', ja: '成人の恋愛ルートのキャラが荒い言葉を使い、親密な場面をそのまま描写します（初期設定はオフ）', ko: '성인 연애 루트 캐릭터가 거친 말을 쓰고 친밀한 장면을 그대로 묘사해요 (기본 꺼짐)', en: 'Adult romance-route characters may swear and write intimate scenes in full (off by default)' },
     'set.notice':         { 'zh-Hant': '公告與更新', 'zh-Hans': '公告与更新', ja: 'お知らせとアップデート', ko: '공지 및 업데이트', en: 'News & Updates' },
     'set.notice.sub':     { 'zh-Hant': '官方公告、活動與每一次的版本更新內容', 'zh-Hans': '官方公告、活动与每一次的版本更新内容', ja: '公式のお知らせ、イベント、各バージョンの更新内容', ko: '공식 공지, 이벤트, 버전별 업데이트 내용', en: 'Official announcements, events and release notes' },
     'set.feedback':       { 'zh-Hant': '錯誤回報與建議', 'zh-Hans': '错误反馈与建议', ja: '不具合の報告とご意見', ko: '오류 신고와 제안', en: 'Report a Problem & Suggestions' },
