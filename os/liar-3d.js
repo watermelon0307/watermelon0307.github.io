@@ -1,11 +1,12 @@
 /* 餘溫桌遊俱樂部 · 謊言公館 LIAR'S MANOR —— 3D 公館牌桌（os/liar-3d.js，ES module，建在 os/w3d.js 上）
  *
  * liar.js 用 import('./liar-3d.js') 延遲載入；不支援 WebGL2、載入失敗或跑不動時，liar.js 改用平面牌桌，規則與流程完全一樣。
- * 場景：午夜公館的圓桌（絲絨桌面、木頭桌緣、金色占星嵌線、中央的黃銅牌盤）、哥德式高背椅、戴著面具的半身像（角色頭像在胸前徽章上）、
+ * 場景：午夜公館的圓桌（絲絨桌面、木頭桌緣、金色占星嵌線、中央的黃銅牌盤）、哥德式高背椅、坐在椅子上的 3D 擬人動物角色（liar-avatars.js）、
  *       每個座位前桌緣上的信譽燭火、窗外的月光、兩座落地燭台。四個主題（午夜公館／白兔茶會／新霓市地下俱樂部／黑金假面宴）只換材質與光色。
  * 公平：這個檔案只收到公開的事：誰坐哪裡、手上剩幾張、誰打出幾張、揭曉後的牌面、信譽數。任何人還沒翻開的牌都不會進來。
  *
- * LM3D.mount(host, { theme, seats:[{ name, avatar, color }], badges, onPick(p), onSlow() }) → ctl
+ * LM3D.mount(host, { theme, seats:[{ name, avatar, color, look }], badges, onPick(p), onSlow() }) → ctl
+ *   look＝角色形象 { id, skin, fur, eye, acc }（只影響外觀與動作，不影響規則）；沒給就自動配一隻
  *   ctl.ready                         Promise（材質、場景、第一幀都好了；失敗會 reject，呼叫端改用平面牌桌）
  *   ctl.setTarget(k, intro) → Promise 本輪指定天體（sun｜moon｜star）；intro＝播放開場（金光／銀霧／星塵）
  *   ctl.deal(counts, from) → Promise  發牌：counts[p]＝每個人拿幾張；from＝從誰開始
@@ -20,6 +21,7 @@
  *   ctl.clear() → Promise             收走桌上所有的牌
  *   ctl.turn(p)                       輪到誰：桌緣的光弧、聚光燈、其他人看向他
  *   ctl.mood(p, m)                    'think'｜'speak'｜'listen'｜'idle'｜'nod'｜'away'；react(p, 'jolt'|'sink'|'rise')
+ *   ctl.gesture(p, kind) → Promise    角色的專屬動作：'play' 出牌｜'challenge' 質疑｜'win'｜'smile'｜'surprise'…
  *   ctl.focus(p) / ctl.home() → Promise   鏡頭
  *   ctl.win(p) → Promise              勝利：金色聚光燈與金粉
  *   ctl.layout() → { seats:[{ x, y, visible }], pile:{ x, y } }   畫布內的像素（擺 HTML 名牌、對話泡泡）
@@ -27,11 +29,12 @@
  *   ctl.pause(bool)  ctl.resize()  ctl.stats()  ctl.dispose()
  */
 import W3D from './w3d.js';
+import LMAv from './liar-avatars.js';
 
 const T = W3D.T, U = W3D.util, MAT = W3D.mat, GEO = W3D.geo, FX = W3D.fx, AN = W3D.anim;
 const TAU = Math.PI * 2, PI = Math.PI, D2R = PI / 180;
 const clamp = U.clamp, lerp = U.lerp;
-const TOP = 0.76, FELT_R = 1.0, RIM_R = 1.17, RIM_Y = TOP + 0.022, SEAT_R = 1.52, SEAT_Y = 0.565;
+const TOP = 0.76, FELT_R = 1.0, RIM_R = 1.17, RIM_Y = TOP + 0.022, SEAT_R = 1.52, SEAT_Y = 0.565, AV_S = 1.12, HEAD_H = 0.63 * AV_S;
 const CW = 0.12, CH = 0.168, CT = 0.0036;
 const ALTAR_Y = TOP + 0.009;
 const SERIF = '"Noto Serif TC","Songti TC","Source Han Serif TC","PMingLiU",serif';
@@ -271,39 +274,15 @@ function cardGeometry() {
   g.computeBoundingSphere();
   return g;
 }
-// 只認 M／C／L／Z（絕對座標）的小 SVG 路徑解析：給面具用
-function pathPts(d, k, ox, oy, into) {
-  const tok = d.match(/[MCLZ]|-?\d*\.?\d+/gi); let i = 0, cmd = '';
-  const P = () => { const x = +tok[i++], y = +tok[i++]; return [(x - ox) * k, -(y - oy) * k]; };
-  while (i < tok.length) {
-    if (/^[MCLZ]$/i.test(tok[i])) cmd = tok[i++].toUpperCase();
-    if (cmd === 'M') { const p = P(); into.moveTo(p[0], p[1]); cmd = 'L'; }
-    else if (cmd === 'C') { const a = P(), b = P(), c = P(); into.bezierCurveTo(a[0], a[1], b[0], b[1], c[0], c[1]); }
-    else if (cmd === 'L') { const p = P(); into.lineTo(p[0], p[1]); }
-    else if (cmd === 'Z') { into.closePath(); }
-    else i++;
-  }
-  return into;
-}
-function maskGeometry() {
-  const k = 0.0052, ox = 20, oy = 13.2;
-  const s = pathPts('M3 7C9 3.5 15 4 20 8C25 4 31 3.5 37 7C38 15 34 23 27 23C23 23 21.5 20 20 18C18.5 20 17 23 13 23C6 23 2 15 3 7Z', k, ox, oy, new T.Shape());
-  s.holes.push(pathPts('M9.5 12.5C11.5 10.5 14.5 10.5 16 12.6C14 14.6 11.2 14.6 9.5 12.5Z', k, ox, oy, new T.Path()));
-  s.holes.push(pathPts('M30.5 12.5C28.5 10.5 25.5 10.5 24 12.6C26 14.6 28.8 14.6 30.5 12.5Z', k, ox, oy, new T.Path()));
-  const g = GEO.bevel(s, 0.007, 0.0018, { segments: 2, curve: 12 });
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, p.getZ(i) - 5.4 * x * x - 1.6 * y * y); }
-  g.computeVertexNormals(); g.computeBoundingSphere();
-  return g;
-}
 // 把面具沿中線切成兩半（碎裂用）：依三角形的重心分邊
 function splitHalves(g) {
-  const src = g.index ? g.toNonIndexed() : g, P = src.attributes.position, N = src.attributes.normal, out = [[], []], nrm = [[], []];
+  const src = g.index ? g.toNonIndexed() : g, P = src.attributes.position, N = src.attributes.normal, UV = src.attributes.uv, out = [[], []], nrm = [[], []], uvs = [[], []];
   for (let t = 0; t < P.count; t += 3) {
     const cx = (P.getX(t) + P.getX(t + 1) + P.getX(t + 2)) / 3 + Math.sin((P.getY(t) + 0.02) * 90) * 0.006, side = cx < 0 ? 0 : 1;
-    for (let j = 0; j < 3; j++) { out[side].push(P.getX(t + j), P.getY(t + j), P.getZ(t + j)); nrm[side].push(N.getX(t + j), N.getY(t + j), N.getZ(t + j)); }
+    for (let j = 0; j < 3; j++) { out[side].push(P.getX(t + j), P.getY(t + j), P.getZ(t + j)); nrm[side].push(N.getX(t + j), N.getY(t + j), N.getZ(t + j)); if (UV) uvs[side].push(UV.getX(t + j), UV.getY(t + j)); }
   }
-  return out.map((arr, i) => { const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(arr, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(nrm[i], 3)); b.computeBoundingSphere(); return b; });
+  if (src !== g) src.dispose();
+  return out.map((arr, i) => { const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(arr, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(nrm[i], 3)); if (UV) b.setAttribute('uv', new T.Float32BufferAttribute(uvs[i], 2)); b.computeBoundingSphere(); return b; });
 }
 function chairGeometries() {
   const wood = [], soft = [];
@@ -389,7 +368,7 @@ function mount(host, opts) {
   seatAngles();
   const dirOf = (p) => new T.Vector3(Math.cos(ang[p]), 0, Math.sin(ang[p]));
   const tanOf = (p) => new T.Vector3(-Math.sin(ang[p]), 0, Math.cos(ang[p]));   // 從座位往桌子看時的「右手邊」相反（給排列用）
-  const headOf = (p) => (p === 0 ? new T.Vector3(0, TOP + 0.35, RIM_R + 0.25) : dirOf(p).multiplyScalar(SEAT_R).setY(SEAT_Y + 1.06));
+  const headOf = (p) => (p === 0 ? new T.Vector3(0, TOP + 0.35, RIM_R + 0.25) : dirOf(p).multiplyScalar(SEAT_R - 0.02).setY(SEAT_Y + HEAD_H));
 
   // ── 房間：地板、地毯、牆、窗、落地燭台 ──
   const floorMat = th.floor === 'checker'
@@ -485,14 +464,13 @@ function mount(host, opts) {
   chairWood.castShadow = chairSoft.castShadow = true; chairWood.receiveShadow = chairSoft.receiveShadow = true;
   world.add(chairWood, chairSoft);
 
-  // ── 半身像＋面具 ──
-  const maskG = keepG(maskGeometry()), halves = splitHalves(maskG).map(keepG), maskMat = th.mask();
-  const figs = new Array(N).fill(null), masks = new Array(N).fill(null);
+  // ── 角色：坐在椅子上的擬人動物（形象只換外觀與動作） ──
+  const figs = new Array(N).fill(null);
+  const autoL = LMAv.autoLooks(N, null, 11 + N);
   for (let p = 1; p < N; p++) {
     const s = seatsIn[p] || {};
-    const f = W3D.figure({ kind: 'bust', finish: th.bust, avatar: s.avatar || '', name: s.name || '', color: s.color || '#c8a070' });
-    f.userData.seat = p; world.add(f); figs[p] = f;
-    const m = new T.Mesh(maskG, maskMat); m.position.set(0, 0.158, 0.156); m.castShadow = true; f.head.add(m); masks[p] = m;
+    const f = LMAv.build(s.look || autoL[p], { lowQ: lowQ() });
+    f.scale.setScalar(AV_S); f.userData.seat = p; world.add(f); figs[p] = f;
   }
   // ── 信譽燭火：每個座位前的桌緣上一排 ──
   const waxG = keepG(GEO.lathe([[0, 0], [0.016, 0], [0.016, 0.092], [0.013, 0.098], [0.005, 0.094], [0, 0.093]], 14));
@@ -610,6 +588,7 @@ function mount(host, opts) {
   let lastCam = '', clk = 0, slowT = 0, slowAcc = 0, slowN = 0, slowStep = 0;
   stage.add((dt) => {
     clk += dt;
+    for (let p = 1; p < N; p++) if (figs[p]) figs[p].update(dt);
     if (dirty) { deckIM.instanceMatrix.needsUpdate = true; dirty = false; }
     if (glyph.visible) { glyph.quaternion.copy(cam.quaternion); glyphPl.rotation.z = Math.sin(clk * 0.6) * 0.08; rays.rotation.z -= dt * 0.25; glyph.position.y = glyphBase + Math.sin(clk * 1.3) * 0.012; }
     const e = cam.matrixWorld.elements, sig = (e[12] * 1000 | 0) + ',' + (e[13] * 1000 | 0) + ',' + (e[14] * 1000 | 0) + ',' + (e[8] * 1000 | 0) + ',' + (e[10] * 1000 | 0) + ',' + (host.clientWidth | 0) + 'x' + (host.clientHeight | 0);
@@ -833,9 +812,13 @@ function mount(host, opts) {
   function out(p, style) {
     const f = figs[p], jobs = [];
     const at = headOf(p);
-    if (style === 'mask' && masks[p] && f) {
-      const m = masks[p]; m.updateMatrixWorld(true);
-      const parts = halves.map((g, i) => { const h = new T.Mesh(g, maskMat); h.castShadow = true; m.matrixWorld.decompose(h.position, h.quaternion, h.scale); world.add(h); return { h, i }; });
+    if (style === 'mask' && f) {
+      // 沒戴面具的角色：面具先在臉上浮現，再裂成兩半
+      let m = f.maskMesh;
+      if (!m) { m = f.makeMask(); f.head.add(m); f.update(0); }
+      f.head.updateMatrixWorld(true); m.updateMatrixWorld(true);
+      const halves = splitHalves(f.maskGeo).map(keepG);
+      const parts = halves.map((g, i) => { const h = new T.Mesh(g, f.maskMat); h.castShadow = true; h.customDepthMaterial = f.maskDepth; m.matrixWorld.decompose(h.position, h.quaternion, h.scale); world.add(h); return { h, i }; });
       m.visible = false;
       parts.forEach((o) => {
         const d = dirOf(p), side = (o.i ? 1 : -1);
@@ -844,12 +827,7 @@ function mount(host, opts) {
         jobs.push(moveTo(o.h, { pos: o.h.position.clone().add(new T.Vector3(0, 0.04, 0)).addScaledVector(tanOf(p), side * 0.05) }, 160).then(() => moveTo(o.h, { pos: to, quat: q }, 640, { ease: 'in' })));
       });
     } else if (style === 'crystal' && f) {
-      f.traverse((o) => {
-        if (!o.isMesh || !o.material || o.material.blending === T.AdditiveBlending) return;
-        const mm = new T.MeshStandardMaterial({ color: '#bfe6ff', emissive: new T.Color('#5fb8ff'), emissiveIntensity: 0.0, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 1 });
-        ownMat.push(mm); o.material = mm;
-        AN.tween(mm, { emissiveIntensity: 0.6, opacity: 0.4 }, 1600, { ease: 'inOut' });
-      });
+      f.userData.crystal = true; f.crystal(1600);
       const d = FX.dust(70, 0.45, { color: '#bfe6ff', size: 0.025, opacity: 0, speed: 1.6, fixed: true }); d.position.copy(at).y -= 0.25; world.add(d);
       const u = d.material.uniforms.uK; AN.tween(u, { value: 0.9 }, 500).then(() => AN.tween(u, { value: 0 }, 1600, { delay: 600 })).then(() => { world.remove(d); d.geometry.dispose(); d.material.dispose(); });
       jobs.push(new Promise((r) => AN.tween({}, {}, 0, { delay: 1700, onDone: r })));
@@ -857,7 +835,7 @@ function mount(host, opts) {
       smoke(at.clone().setY(TOP + 0.4), true);
       jobs.push(new Promise((r) => AN.tween({}, {}, 0, { delay: 1300, onDone: r })));
     }
-    if (f) { f.setState('away'); }
+    if (f) f.act('out');
     (candles[p] || []).forEach((c) => c.setLit(false, 600));
     return Promise.all(jobs);
   }
@@ -878,11 +856,15 @@ function mount(host, opts) {
     if (p < 0) { AN.tween(arcMat, { opacity: 0 }, 400); AN.tween(spot, { intensity: 0 }, 500); return; }
     const want = -ang[p]; let cur = turnArc.rotation.y; while (want - cur > PI) cur += TAU; while (want - cur < -PI) cur -= TAU; turnArc.rotation.y = cur;
     AN.tween(turnArc.rotation, { y: want }, 650, { ease: 'inOut' }); AN.tween(arcMat, { opacity: 0.85 }, 400);
-    const at = headOf(p); at.y = p ? SEAT_Y + 0.6 : TOP;
+    const at = headOf(p); at.y = p ? SEAT_Y + 0.42 : TOP;
     AN.tween(spot.target.position, at.toArray(), 700, { ease: 'inOut', onUpdate: () => spot.target.updateMatrixWorld() });
     if (!lowQ()) AN.tween(spot, { intensity: p === 0 ? 18 : 30 }, 500);
     const look = headOf(p);
     figs.forEach((f, i) => { if (f && i !== p && f.state !== 'away') f.lookAt(look); });
+  }
+  function gesture(p, kind) {
+    const f = figs[p]; if (!f || f.state === 'away') return Promise.resolve();
+    return f.act(kind);
   }
   function mood(p, m) {
     const f = figs[p]; if (!f || f.state === 'away') return;
@@ -894,7 +876,7 @@ function mount(host, opts) {
     const y0 = SEAT_Y;
     if (kind === 'jolt') AN.tween(f.position, { y: y0 + 0.035 }, 110, { ease: 'outCubic' }).then(() => AN.tween(f.position, { y: y0 }, 380, { ease: 'outBack' }));
     else if (kind === 'sink') AN.tween(f.position, { y: y0 - 0.03 }, 500, { ease: 'inOut' }).then(() => AN.tween(f.position, { y: y0 }, 900, { ease: 'inOut', delay: 400 }));
-    else if (kind === 'rise') AN.tween(f.scale, 1.05, 260, { ease: 'outCubic' }).then(() => AN.tween(f.scale, 1, 600, { ease: 'inOut' }));
+    else if (kind === 'rise') AN.tween(f.scale, AV_S * 1.05, 260, { ease: 'outCubic' }).then(() => AN.tween(f.scale, AV_S, 600, { ease: 'inOut' }));
   }
   function home(ms) { userMoved = false; rig.lock(false); return shot(homePose(), ms == null ? 900 : ms); }
   function focus(p) { return shot(focusPose(p), 900); }
@@ -903,11 +885,11 @@ function mount(host, opts) {
     const gold = FX.dust(140, 0.7, { color: '#ffd77a', size: 0.03, opacity: 0, speed: 1.2, fixed: true }); gold.position.copy(at).y -= 0.1; if (p === 0) gold.position.set(0, TOP + 0.5, 0.5); world.add(gold);
     const u = gold.material.uniforms.uK; AN.tween(u, { value: 1 }, 700);
     spot.color.set('#ffd98a'); spot.angle = 0.26;
-    spot.target.position.copy(at).setY(p ? SEAT_Y + 0.5 : TOP); spot.target.updateMatrixWorld();
+    spot.target.position.copy(at).setY(p ? SEAT_Y + 0.4 : TOP); spot.target.updateMatrixWorld();
     AN.tween(spot, { intensity: 60 }, 800); AN.tween(arcMat, { opacity: 0 }, 400);
     AN.tween(fill, { intensity: th.fill[2] * 0.5 }, 900);
-    if (figs[p]) { figs[p].setState('speak'); figs.forEach((f, i) => { if (f && i !== p && f.state !== 'away') f.lookAt(at); }); }
-    const pose = p === 0 ? { pos: [0, TOP + 2.4, 1.7], look: [0, TOP, 0.1], fov: 44 } : (() => { const d = dirOf(p); const pos = d.clone().multiplyScalar(-0.2); pos.y = TOP + 0.95; const look = d.clone().multiplyScalar(SEAT_R); look.y = SEAT_Y + 0.82; return { pos: pos.toArray(), look: look.toArray(), fov: 40 }; })();
+    if (figs[p]) { figs[p].act('win'); figs.forEach((f, i) => { if (f && i !== p && f.state !== 'away') f.lookAt(at); }); }
+    const pose = p === 0 ? { pos: [0, TOP + 2.4, 1.7], look: [0, TOP, 0.1], fov: 44 } : (() => { const d = dirOf(p); const pos = d.clone().multiplyScalar(-0.1); pos.y = TOP + 0.7; const look = d.clone().multiplyScalar(SEAT_R); look.y = SEAT_Y + 0.55; return { pos: pos.toArray(), look: look.toArray(), fov: 40 }; })();
     return shot(pose, 1300);
   }
   function layout() {
@@ -915,7 +897,7 @@ function mount(host, opts) {
     for (let p = 0; p < N; p++) {
       if (p === 0) { const c = candles[0][0]; const pos = c ? c.position.clone() : new T.Vector3(0, TOP, RIM_R); pos.x = 0; seats.push(Object.assign({ me: true }, stage.toScreen(pos))); continue; }
       // 在鏡頭前方、左右沒有離太遠就顯示（超出上緣時由介面把名牌往下夾住，不要整個消失）
-      const w = headOf(p).add(new T.Vector3(0, 0.2, 0)), q = stage.toScreen(w), pv = w.project(stage.camera);
+      const w = headOf(p).add(new T.Vector3(0, figs[p] && figs[p].tagY ? figs[p].tagY * AV_S : 0.32, 0)), q = stage.toScreen(w), pv = w.project(stage.camera);
       q.visible = pv.z > -1 && pv.z < 1 && Math.abs(pv.x) < 1.25 && pv.y > -1.05 && pv.y < 2.2;
       seats.push(q);
     }
@@ -925,7 +907,7 @@ function mount(host, opts) {
   return {
     ready, stage,
     get userMoved() { return userMoved; },
-    setTarget, deal, hands: hands_, play, reveal, verdict, settle, badge, badges, out, clear, turn, mood, react, focus, home, win, layout,
+    setTarget, deal, hands: hands_, play, reveal, verdict, settle, badge, badges, out, clear, turn, mood, gesture, react, focus, home, win, layout,
     on(t, cb) { if (!listeners[t]) return () => {}; listeners[t].add(cb); return () => listeners[t].delete(cb); },
     pause(on) { stage.timeScale = on ? 0 : 1; },
     resize() { stage.resize(); },
@@ -933,6 +915,7 @@ function mount(host, opts) {
     dispose() {
       if (dead) return; dead = true;
       [...candles.flat(), ...candelabras].forEach((c) => c.traverse && c.traverse((o) => { if (o.userData && o.userData.dispose) try { o.userData.dispose(); } catch (e) { /* 略過 */ } }));
+      figs.forEach((f) => { if (f) try { f.dispose(); } catch (e) { /* 略過 */ } });
       try { stage.dispose(); } catch (e) { /* 略過 */ }
       own.forEach((t) => { try { t.dispose(); } catch (e) { /* 略過 */ } });
       ownGeo.forEach((g) => { try { g.dispose(); } catch (e) { /* 略過 */ } });

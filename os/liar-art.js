@@ -107,7 +107,34 @@
   ];
   function theme(id) { return THEMES.filter(function (t) { return t.id === id; })[0] || THEMES[0]; }
 
-  var API = { ZH: ZH, EN: EN, sym: sym, card: card, back: back, flip: flip, badge: badge, guestMask: guestMask, icon: icon, THEMES: THEMES, theme: theme, DEFS: DEFS };
+  // 角色形象（3D 擬人動物 × 哥德式服裝）：只影響外觀、聲音與動畫，不影響規則與勝率。3D 模型在 liar-avatars.js。
+  var LOOKS = [
+    { id: 'rabbit', no: '01', zh: '拉比', sp: '白兔', en: 'RABI', note: '白色兔耳、黑色燕尾服、金色懷錶，優雅而狡黠。', idle: '查看懷錶', play: '優雅推牌', ch: '兔耳豎起', tint: '#E9E4EA' },
+    { id: 'cat', no: '02', zh: '諾克斯', sp: '黑貓', en: 'NOX', note: '紫色眼睛、黑金禮服、銀色胸針，神秘慵懶。', idle: '搖晃尾巴', play: '單手滑牌', ch: '眯眼挑眉', tint: '#7B4FD0' },
+    { id: 'fox', no: '03', zh: '雷恩', sp: '赤狐', en: 'RAYNE', note: '赤紅毛髮、酒紅西裝、金絲眼鏡，精明從容。', idle: '整理領帶', play: '扇形展牌', ch: '狡黠微笑', tint: '#D8642A' },
+    { id: 'wolf', no: '04', zh: '沃爾夫', sp: '灰狼', en: 'WOLF', note: '灰色毛髮、深色大衣、皮革手套，沉默冷峻。', idle: '雙手抱胸', play: '俐落落牌', ch: '敲擊桌面', tint: '#7D838C' },
+    { id: 'crow', no: '05', zh: '科爾', sp: '烏鴉', en: 'CORR', note: '漆黑羽毛、高禮帽、魔術師披風，充滿戲劇感。', idle: '整理羽毛', play: '魔術式翻牌', ch: '張開翅膀', tint: '#3A8C95' },
+    { id: 'sheep', no: '06', zh: '米婭', sp: '綿羊', en: 'MIA', note: '奶白色捲毛、蕾絲洋裝、黑色蝴蝶結，甜美安靜。', idle: '撥弄蝴蝶結', play: '雙手推牌', ch: '歪頭疑惑', tint: '#F1E6D2' },
+    { id: 'deer', no: '07', zh: '艾爾', sp: '白鹿', en: 'AEL', note: '金色鹿角、墨綠禮服、星辰配飾，古典高貴。', idle: '整理袖口', play: '輕放卡牌', ch: '優雅抬手', tint: '#3D7A5C' },
+    { id: 'owl', no: '08', zh: '奧斯', sp: '夜梟', en: 'OSS', note: '圓框眼鏡、古董背心、深棕羽毛，睿智嚴肅。', idle: '推眼鏡', play: '仔細排列', ch: '睜大眼睛', tint: '#8A5A33' },
+    { id: 'bear', no: '09', zh: '泰迪', sp: '玩偶熊', en: 'TEDDY', note: '縫線玩偶外觀、拼接外套、鈕扣眼睛，詭異可愛。', idle: '搖晃身體', play: '笨拙推牌', ch: '驚訝歪頭', tint: '#5B4BB0' },
+    { id: 'raccoon', no: '10', zh: '洛奇', sp: '浣熊', en: 'ROCKY', note: '條紋尾巴、不對稱背心、俏皮表情，古靈精怪。', idle: '把玩卡牌', play: '快速滑牌', ch: '舉手抗議', tint: '#8E8A84' },
+    { id: 'moth', no: '11', zh: '露娜', sp: '月蛾', en: 'LUNA', note: '銀白觸角、月光披肩、半透明翅膀，夢幻幽靜。', idle: '輕拍翅膀', play: '漂浮式落牌', ch: '觸角抖動', tint: '#BFB6F0' },
+    { id: 'goat', no: '12', zh: '莫里斯', sp: '黑山羊', en: 'MORRIS', note: '彎曲羊角、黑紅禮服、金色飾品，威嚴神秘。', idle: '敲擊扶手', play: '沉穩落牌', ch: '緩慢抬頭', tint: '#A3242C' }
+  ];
+  var SKINS = [
+    { id: 'classic', zh: '經典造型', note: '每個角色自己的招牌服裝' },
+    { id: 'noble', zh: '黑金貴族', note: '黑色禮服、金色刺繡與肩章' },
+    { id: 'astro', zh: '午夜占星師', note: '深藍星紋長袍、金色星辰配飾' },
+    { id: 'jester', zh: '荒誕小丑', note: '紅黑菱格、白色縐領' },
+    { id: 'tea', zh: '白兔茶會', note: '藍白條紋、蕾絲領口、銀色飾品' },
+    { id: 'neon', zh: '霓虹幻夜', note: '黑色外套、紫青色發光滾邊' },
+    { id: 'masq', zh: '假面盛宴', note: '金色花紋禮服、華麗半臉面具' }
+  ];
+  var ACCS = [['hat', '禮帽'], ['glasses', '眼鏡'], ['mask', '面具'], ['watch', '懷錶'], ['bow', '領結'], ['gloves', '手套']];
+  function look(id) { return LOOKS.filter(function (x) { return x.id === id; })[0] || null; }
+
+  var API = { ZH: ZH, EN: EN, sym: sym, card: card, back: back, flip: flip, badge: badge, guestMask: guestMask, icon: icon, THEMES: THEMES, theme: theme, DEFS: DEFS, LOOKS: LOOKS, SKINS: SKINS, ACCS: ACCS, look: look };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else G.LMArt = API;
 })(typeof window !== 'undefined' ? window : this);

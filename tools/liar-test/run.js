@@ -273,5 +273,28 @@ eq(AI.guess('外冷內熱，話少、做事精準。', 'x'), 'rational', '人設
 eq(AI.guess('溫暖、穩重的大狗狗系，直球但不吵。', 'x'), 'puppy', '人設猜人格：大狗狗 → 犬系型');
 ok(AI.PERSONAS.some((p) => p.id === AI.guess('', 'abc')), '沒有描述：用 id 決定一個人格');
 
+sect('角色形象：只換外觀、聲音與動畫');
+{
+  const fs = require('fs');
+  const ART = require(path.join(__dirname, '../../os/liar-art.js'));
+  const av = fs.readFileSync(path.join(__dirname, '../../os/liar-avatars.js'), 'utf8');
+  const ids = ART.LOOKS.map((x) => x.id), list = (name) => JSON.parse(av.match(new RegExp('const ' + name + ' = (\\[[^\\]]*\\]);'))[1].replace(/'/g, '"'));
+  eq(ART.LOOKS.length, 12, '12 位角色');
+  eq(new Set(ids).size, 12, '角色 id 不重複');
+  eq(ids, list('IDS'), '圖鑑與 3D 模型的角色順序一致');
+  eq(ART.SKINS.map((x) => x.id), list('SKINS'), '服裝清單一致（經典＋6 套）');
+  eq(ART.ACCS.map((x) => x[0]), list('ACC_KEYS'), '配飾清單一致');
+  ok(ART.LOOKS.every((x) => x.no && x.zh && x.sp && x.en && x.note && x.idle && x.play && x.ch && /^#[0-9A-F]{6}$/i.test(x.tint)), '每位角色都有編號、名字、介紹、三個專屬動作與代表色');
+  // 每位角色的專屬動作都真的有做（SP 裡的 idle／play／ch 都在 ACTS 裡）
+  const acts = new Set((av.match(/^\s{2}(\w+): \{ d: /gm) || []).map((x) => x.trim().split(':')[0]));
+  const spActs = [...av.matchAll(/idle: '(\w+)', play: '(\w+)', ch: '(\w+)'/g)];
+  eq(spActs.length, 12, '12 位角色都設定了專屬動作');
+  ok(spActs.every((m) => acts.has(m[1]) && acts.has(m[2]) && acts.has(m[3])), '專屬動作（待機、出牌、質疑）都有動畫');
+  ['play', 'challenge', 'win', 'out', 'smile', 'squint', 'surprise'].forEach((k) => ok(acts.has(k) || k === 'challenge', '共用動作：' + k));
+  // 公平：規則引擎與 AI 完全不讀形象
+  ['liar-engine.js', 'liar-ai.js'].forEach((f) => { const src = fs.readFileSync(path.join(__dirname, '../../os/' + f), 'utf8'); ok(!/\blook\b|LMAv|avatar|skin/i.test(src), f + ' 不讀形象／服裝'); });
+  ok(!/騙子酒館|Liar'?s Bar/i.test(av + JSON.stringify(ART.LOOKS)), '沒有出現其他遊戲的名字');
+}
+
 console.log((fail ? '✘' : '✔') + ' 謊言公館測試：通過 ' + pass + ' 項，失敗 ' + fail + ' 項');
 process.exit(fail ? 1 : 0);

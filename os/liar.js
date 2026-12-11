@@ -7,7 +7,8 @@
  *       揭曉之前，任何人的牌都不會送進 3D 場景或畫面（畫面上自己的手牌除外）。
  * 計時：所有遊戲計時器走自己的時鐘（暫停時時鐘停住）；3D 動畫也一起停。
  * 後端：GET /api/characters（kind !== 'npc' 的角色可以入座）。不寫任何角色記憶。線上連線還沒開放。
- * localStorage（每個身分各一份）：warmth.liar.settings／room／stats／live
+ * localStorage（每個身分各一份）：warmth.liar.settings／room／stats／live／look（你的形象）／lookimg（你的頭像）／portraits.v1（12 位的頭像截圖）
+ * 形象：liar-avatars.js（3D 擬人動物，需要時才載入）。只換外觀、聲音與動畫，不影響規則、AI 與勝率。
  */
 (function () {
   'use strict';
@@ -157,7 +158,7 @@
       var seat = Object.assign({}, p); seat.lv = clamp(+c.lv || +room.ailv || 2, 1, 4);
       out.push(seat);
     }
-    return out.map(function (x, i) { x.hue = hueOf(x); x.seat = i; x.color = 'hsl(' + x.hue + ',45%,64%)'; x.pitch = x.kind === 'me' ? 1 : 0.8 + (hash(x.id) % 50) / 100; return x; });
+    return assignLooks(out.map(function (x, i) { x.hue = hueOf(x); x.seat = i; x.color = 'hsl(' + x.hue + ',45%,64%)'; x.pitch = x.kind === 'me' ? 1 : 0.8 + (hash(x.id) % 50) / 100; return x; }), room);
   }
 
   // ═════════════════════════ 暫停得住的時鐘 ═════════════════════════
@@ -195,6 +196,7 @@
   // ═════════════════════════ 畫面：大廳、模式、房間、規則、戰績、主題 ═════════════════════════
   var S = { screen: 'lobby', last: null };
   function show(screen, html) {
+    if (screen !== 'looks') disposePv();
     S.screen = screen; root.setAttribute('data-screen', screen);
     viewEl.innerHTML = html; viewEl.scrollTop = 0;
   }
@@ -212,6 +214,7 @@
     if (live) h += '<button class="lm-resume" data-a="resume">' + ic('play') + '<span><b>繼續上一局</b><small>' + esc(live.room.n + ' 人 · 第 ' + live.s.roundNo + ' 輪 · ' + (TABLE[live.s.round && live.s.round.target] || '')) + '</small></span></button>';
     h += '<div class="lm-main-acts"><button class="lm-big pri" data-a="quick">' + ic('eye') + '<span><b>快速開始</b><small>經典謊言 · 4 人 · 3 枚信譽</small></span></button>';
     h += '<button class="lm-big" data-a="room">' + ic('sliders') + '<span><b>建立公館房間</b><small>人數、信譽、回合時間、AI、淘汰演出</small></span></button>';
+    h += '<button class="lm-big lm-big-look" data-a="looks">' + (MYLOOK ? portrait(MYLOOK) : '<span class="lm-pt auto"><b>' + ic('mask') + '</b></span>') + '<span><b>角色形象</b><small>' + esc(MYLOOK ? lookName(MYLOOK) : '12 位擬人動物 · 7 套服裝 · 360° 預覽') + '</small></span></button>';
     h += '<button class="lm-big" data-a="modes">' + ic('book') + '<span><b>十二種模式</b><small>經典謊言可以玩，其他陸續開放</small></span></button>';
     h += '<button class="lm-big off" data-a="online" aria-disabled="true">' + ic('globe') + '<span><b>和朋友連線</b><small>真人連線還沒開放</small></span></button></div>';
     h += '<nav class="lm-sub-acts"><button data-a="rules">' + ic('help') + '<span>規則</span></button><button data-a="records">' + ic('trophy') + '<span>戰績與成就</span></button><button data-a="themes">' + ic('palette') + '<span>主題</span></button></nav>';
@@ -236,6 +239,7 @@
     var d = E.deckFor(ROOM.n);
     var h = '<div class="lm-room">' + topbar('建立公館房間', '經典謊言 Classic Liar', '<button class="lm-ib" data-a="copy" aria-label="複製房間配置">' + ic('copy') + '</button>');
     h += '<div class="lm-scroll">';
+    h += '<button class="lm-mylook" data-a="looks">' + portrait(MYLOOK || { id: 'rabbit' }) + '<span><small>你的形象</small><b>' + esc(MYLOOK ? lookName(MYLOOK) : '還沒選（預設：拉比 · 白兔）') + '</b></span><em>更換</em></button>';
     h += '<section class="lm-card"><h3>房間</h3>';
     h += '<div class="lm-row"><span>遊戲人數</span>' + seg('n', [[2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']], ROOM.n) + '</div>';
     h += '<div class="lm-sum"><div><b>' + d.total + '</b><small>張牌</small></div><div><b>' + d.sun + '／' + d.moon + '／' + d.star + '</b><small>太陽／月亮／星辰</small></div><div><b>' + d.ill + '</b><small>幻象（萬用）</small></div></div>';
@@ -265,7 +269,8 @@
       if (c.kind === 'char') p = DATA.chars.filter(function (x) { return x.id === c.id; })[0];
       else if (c.kind === 'guest') p = guest(+String(c.id).slice(1) || 0);
       var lv = clamp(+c.lv || ROOM.ailv, 1, 4);
-      h += '<button class="lm-chipseat" data-seat="' + k + '">' + (p ? avatar(p) : '<span class="lm-av auto"><b>?</b></span>') + '<span>' + esc(p ? p.name : '隨機') + '<small>' + (p ? persona(p.persona).zh + ' · ' : '') + AI.LEVELS[lv].zh + '</small></span></button>';
+      var lk = fixLook(c.look);
+      h += '<button class="lm-chipseat" data-seat="' + k + '">' + (p ? avatar(p) : '<span class="lm-av auto"><b>?</b></span>') + '<span>' + esc(p ? p.name : '隨機') + '<small>' + (p ? persona(p.persona).zh + ' · ' : '') + AI.LEVELS[lv].zh + ' · ' + esc(lk ? A.look(lk.id).sp : '形象自動') + '</small></span>' + (lk ? portrait(lk, 'mini') : '') + '</button>';
     }
     return h;
   }
@@ -273,6 +278,8 @@
     var c = ROOM.seats[k] || { kind: 'auto' }, lv = clamp(+c.lv || ROOM.ailv, 1, 4);
     var h = '<div class="lm-sheet"><header><b>第 ' + (k + 2) + ' 位客人</b><button class="lm-ib" data-a="close">' + ic('close') + '</button></header><div class="lm-sheet-body">';
     h += '<div class="lm-row col"><span>難度</span>' + seg('seatlv', AI.LEVELS.slice(1).map(function (L, i) { return [i + 1, L.zh]; }), lv) + '</div>';
+    var lk = fixLook(c.look);
+    h += '<div class="lm-row lm-seatlook">' + portrait(lk) + '<span><small>形象</small><b>' + esc(lk ? lookName(lk) : '自動（每位角色有固定的一隻）') + '</b></span><div class="lm-btns">' + (lk ? '<button class="lm-btn" data-a="seatlookauto">自動</button>' : '') + '<button class="lm-btn pri" data-a="seatlook">選擇形象</button></div></div>';
     h += '<div class="lm-pick"><button class="lm-pk' + (c.kind === 'auto' ? ' on' : '') + '" data-pick="auto"><span class="lm-av auto"><b>?</b></span><span>隨機</span></button>';
     DATA.chars.forEach(function (p) { h += '<button class="lm-pk' + (c.kind === 'char' && c.id === p.id ? ' on' : '') + '" data-pick="char:' + esc(p.id) + '">' + avatar(p) + '<span>' + esc(p.name) + '<small>' + persona(p.persona).zh + '</small></span></button>'; });
     GUESTS.forEach(function (g, i) { var p = guest(i); h += '<button class="lm-pk' + (c.kind === 'guest' && c.id === p.id ? ' on' : '') + '" data-pick="guest:' + p.id + '">' + avatar(p) + '<span>' + esc(p.name) + '<small>假面客 · ' + persona(p.persona).zh + '</small></span></button>'; });
@@ -335,6 +342,194 @@
     openSheet(h, { settings: true });
   }
 
+  // ═════════════════════════ 角色形象 CHARACTER SELECT ═════════════════════════
+  // 形象只換外觀、聲音與動畫：不改 AI 人設、不影響規則與勝率。3D 模型在 liar-avatars.js（需要時才載入）。
+  var LOOK_KEY = 'warmth.liar.look', PORT_KEY = 'warmth.liar.portraits.v1', MEIMG_KEY = 'warmth.liar.lookimg';
+  var KIND = { animal: '擬人動物', doll: '玩偶', fantasy: '幻想生物', human: '人類' };
+  var KIND_OF = { bear: 'doll', moth: 'fantasy' };
+  function lookKind(id) { return KIND_OF[id] || 'animal'; }
+  function skinOf(id) { return A.SKINS.filter(function (s) { return s.id === id; })[0] || A.SKINS[0]; }
+  function fixLook(l) {
+    if (!l || typeof l !== 'object' || !A.look(l.id)) return null;
+    var hx = function (v) { return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : ''; }, acc = {};
+    A.ACCS.forEach(function (a) { var v = l.acc && l.acc[a[0]]; if (v === true || v === false) acc[a[0]] = v; });
+    return { id: l.id, skin: skinOf(l.skin).id, fur: hx(l.fur), eye: hx(l.eye), acc: acc };
+  }
+  function lookSig(l) { return JSON.stringify(fixLook(l)); }
+  function lookName(l, skin) { var L = A.look(l && l.id); if (!L) return '自動'; return L.zh + ' · ' + L.sp + (skin === false ? '' : ' · ' + skinOf(l.skin).zh); }
+  var MYLOOK = fixLook(ls(LOOK_KEY));
+  var PORTS = ls(PORT_KEY) || {};
+  if (typeof PORTS !== 'object') PORTS = {};
+  // 頭像：經典造型的截圖（第一次打開形象畫面時在背景截好）；還沒有就用顏色＋首字
+  function portrait(l, cls) {
+    var L = A.look(l && l.id);
+    if (!L) return '<span class="lm-pt auto ' + (cls || '') + '"><b>?</b></span>';
+    var src = '', mi = ls(MEIMG_KEY);
+    if (mi && mi.sig === lookSig(l) && mi.url) src = mi.url; else if (PORTS[L.id]) src = PORTS[L.id];
+    return '<span class="lm-pt ' + (cls || '') + '" style="--t:' + L.tint + '" data-pt="' + L.id + '">' + (src ? '<img src="' + esc(src) + '" alt="" draggable="false">' : '<b>' + esc(L.zh.charAt(0)) + '</b>') + '</span>';
+  }
+  // 牌桌上每個座位的形象：房間裡指定的優先；其他照角色 id 配一隻固定的（彼此不重複、避開你的）
+  function assignLooks(seats, room) {
+    var used = {};
+    if (MYLOOK) used[MYLOOK.id] = 1;
+    seats.forEach(function (x, i) {
+      if (i === 0) { x.look = MYLOOK; return; }
+      var c = room.seats[i - 1], l = c && fixLook(c.look);
+      if (l) { x.look = l; used[l.id] = 1; }
+    });
+    seats.forEach(function (x, i) {
+      if (i === 0 || x.look) return;
+      var n = A.LOOKS.length, st = hash(x.id || x.name) % n;
+      for (var j = 0; j < n; j++) { var id = A.LOOKS[(st + j) % n].id; if (!used[id]) { x.look = { id: id, skin: 'classic', fur: '', eye: '', acc: {} }; used[id] = 1; return; } }
+      x.look = { id: A.LOOKS[st].id, skin: 'classic', fur: '', eye: '', acc: {} };
+    });
+    return seats;
+  }
+
+  var LK = { pv: null, mod: null, cur: null, target: 'me', back: 'lobby', filter: 'all', capQ: [], capT: 0, tok: 0 };
+  function loadAv() {
+    if (!LK.mod) LK.mod = import('./liar-avatars.js').then(function (m) { return (m && m.default) || window.LMAv || null; }, function () { LK.mod = null; return null; });
+    return LK.mod;
+  }
+  function disposePv() {
+    clearTimeout(LK.capT); LK.capQ = []; LK.tok++;
+    if (LK.pv) { try { LK.pv.dispose(); } catch (e) { /* 略過 */ } LK.pv = null; }
+  }
+  function accNow(l) {
+    var M = window.LMAv, o = {};
+    if (M && M.accOf) return M.accOf(l);
+    A.ACCS.forEach(function (a) { o[a[0]] = !!(l.acc && l.acc[a[0]]); });
+    return o;
+  }
+  function looksScreen(target) {
+    disposePv();
+    LK.target = target == null ? 'me' : target;
+    LK.back = S.screen === 'room' ? 'room' : 'lobby';
+    var base = LK.target === 'me' ? MYLOOK : (ROOM.seats[LK.target] && ROOM.seats[LK.target].look);
+    LK.cur = fixLook(base) || fixLook({ id: LK.target === 'me' ? 'rabbit' : A.LOOKS[(+LK.target + 1) % A.LOOKS.length].id });
+    var sub = LK.target === 'me' ? '你的形象' : '第 ' + (LK.target + 2) + ' 位客人的形象';
+    var h = '<div class="lm-looks">' + topbar('角色形象', sub, '<button class="lm-ib" data-a="lookcopy" aria-label="複製形象配置">' + ic('copy') + '</button>');
+    h += '<div class="lm-lk"><div class="lm-lk-stage"><div class="lm-lk-3d" id="lmlk3d"><div class="lm-lk-flat" id="lmlkflat"></div></div>';
+    h += '<div class="lm-lk-plate" id="lmlkplate"></div>';
+    h += '<div class="lm-lk-tools"><button class="lm-ib" data-a="lkface" aria-label="臉部特寫">' + ic('eye') + '</button><button class="lm-ib" data-a="lkhome" aria-label="全身">' + ic('refresh') + '</button></div>';
+    h += '<div class="lm-lk-acts" id="lmlkacts"></div><span class="lm-lk-hint">拖曳旋轉 360° · 雙指縮放</span></div>';
+    h += '<div class="lm-lk-panel" id="lmlkpanel"></div></div>';
+    h += '<footer class="lm-foot"><button class="lm-btn" data-a="lookcopy">' + ic('copy') + '複製形象配置</button><button class="lm-btn pri" data-a="lookok">' + ic('check') + '確認形象</button></footer></div>';
+    show('looks', h);
+    paintLook();
+    var tok = LK.tok, host = $('#lmlk3d');
+    host.classList.add('loading');
+    loadAv().then(function (M) {
+      if (tok !== LK.tok || S.screen !== 'looks') return;
+      if (!M || !M.supported || SET.view === '2d') { host.classList.remove('loading'); host.classList.add('flat'); return; }
+      var pv = null;
+      try { pv = M.preview(host, { look: LK.cur }); } catch (e) { pv = null; }
+      if (!pv) { host.classList.remove('loading'); host.classList.add('flat'); return; }
+      LK.pv = pv;
+      paintLook();
+      return pv.ready.then(function () {
+        if (tok !== LK.tok) return;
+        host.classList.remove('loading'); host.classList.add('on');
+        queuePortraits(tok);
+      });
+    }).catch(function () { if (tok === LK.tok) { host.classList.remove('loading'); host.classList.add('flat'); } });
+  }
+  // 背景裡一隻一隻截頭像（每隻之間留空檔，不卡畫面）
+  function queuePortraits(tok) {
+    LK.capQ = A.LOOKS.map(function (L) { return L.id; }).filter(function (id) { return !PORTS[id]; });
+    var step = function () {
+      if (tok !== LK.tok || !LK.pv) return;
+      var id = LK.capQ.shift();
+      if (!id) { ls(PORT_KEY, PORTS); return; }
+      LK.pv.capture({ id: id, skin: 'classic' }, 144, { bg: '#1B1017' }).then(function (url) {
+        if (tok !== LK.tok) return;
+        if (url && url.length > 200) { PORTS[id] = url; $$('[data-pt="' + id + '"]').forEach(function (el) { el.innerHTML = '<img src="' + url + '" alt="" draggable="false">'; }); }
+        LK.capT = setTimeout(step, 160);
+      });
+    };
+    LK.capT = setTimeout(step, 700);
+  }
+  function paintLook() {
+    var l = LK.cur, L = A.look(l.id), sk = skinOf(l.skin), acc = accNow(l);
+    var plate = $('#lmlkplate'), flat = $('#lmlkflat'), acts = $('#lmlkacts'), panel = $('#lmlkpanel');
+    if (!panel) return;
+    plate.innerHTML = '<small>LIAR’S MANOR · CHARACTER SELECT</small><b>' + esc(L.zh + ' · ' + L.sp) + '</b><span><em>' + L.no + ' ' + L.en + '</em>' + esc(sk.zh) + '</span>';
+    if (flat) flat.innerHTML = portrait(l, 'xl') + '<p>這個裝置無法顯示 3D 預覽<br>形象仍會套用在牌桌上</p>';
+    var A2 = [['idle2', '待機', L.idle], ['play', '出牌', L.play], ['challenge', '質疑', L.ch], ['win', '勝利', '舉手歡呼'], ['out', '淘汰', '垂頭退場']];
+    var EX = [['smile', '微笑'], ['squint', '瞇眼'], ['surprise', '驚訝']];
+    acts.innerHTML = A2.map(function (a) { return '<button data-lkact="' + a[0] + '"><b>' + a[1] + '</b><small>' + esc(a[2]) + '</small></button>'; }).join('') + '<i></i>' + EX.map(function (a) { return '<button class="ex" data-lkact="' + a[0] + '"><b>' + a[1] + '</b></button>'; }).join('');
+    var st = panel.scrollTop, h = '';
+    // 角色
+    h += '<section class="lm-card"><h3>角色<small>12 位公館客人</small></h3><div class="lm-lk-kinds">' + [['all', '全部']].concat(Object.keys(KIND).map(function (k) { return [k, KIND[k]]; })).map(function (k) {
+      var n = k[0] === 'all' ? A.LOOKS.length : A.LOOKS.filter(function (x) { return lookKind(x.id) === k[0]; }).length;
+      return '<button class="' + (LK.filter === k[0] ? 'on' : '') + (n ? '' : ' lock') + '" data-lkf="' + k[0] + '">' + esc(k[1]) + (n ? '' : '<small>準備中</small>') + '</button>';
+    }).join('') + '</div><div class="lm-lk-grid">';
+    A.LOOKS.forEach(function (x) {
+      if (LK.filter !== 'all' && lookKind(x.id) !== LK.filter) return;
+      h += '<button class="lm-lt' + (x.id === l.id ? ' on' : '') + '" data-look="' + x.id + '" aria-pressed="' + (x.id === l.id) + '">' + portrait({ id: x.id, skin: 'classic' }) + '<small>' + x.no + '</small><b>' + esc(x.zh) + '</b><i>' + esc(x.sp) + '</i></button>';
+    });
+    h += '</div></section>';
+    // 介紹與專屬動作
+    h += '<section class="lm-card lm-lk-info"><h3>' + esc(L.zh) + '<small>' + esc(L.sp + ' · ' + KIND[lookKind(L.id)]) + '</small></h3><p>' + esc(L.note) + '</p><div class="lm-lk-moves">';
+    [['idle2', '待機', L.idle], ['play', '出牌', L.play], ['challenge', '質疑', L.ch]].forEach(function (a) { h += '<button data-lkact="' + a[0] + '"><small>' + a[1] + '</small><b>' + esc(a[2]) + '</b>' + ic('play') + '</button>'; });
+    h += '</div></section>';
+    // 服裝
+    h += '<section class="lm-card"><h3>選擇服裝<small>' + esc(sk.zh) + '</small></h3><div class="lm-lk-skins">';
+    A.SKINS.forEach(function (s) { h += '<button class="' + (s.id === l.skin ? 'on' : '') + '" data-skin="' + s.id + '" aria-pressed="' + (s.id === l.skin) + '"><i class="sk-' + s.id + '"></i><b>' + esc(s.zh) + '</b></button>'; });
+    h += '</div><p class="lm-note">' + esc(sk.note) + '</p></section>';
+    // 外觀
+    var M = window.LMAv, FURS = (M && M.FURS) || [['', '原色']], EYES = (M && M.EYES) || [['', '原色']];
+    var sw = function (name, list, cur) { return '<div class="lm-lk-sw">' + list.map(function (c) { var on = (c[0] || '') === (cur || ''); return '<button class="' + (on ? 'on' : '') + (c[0] ? '' : ' def') + '" data-' + name + '="' + c[0] + '" style="--c:' + (c[0] || L.tint) + '" aria-label="' + esc(c[1]) + '" aria-pressed="' + on + '"><i></i><small>' + esc(c[1]) + '</small></button>'; }).join('') + '</div>'; };
+    h += '<section class="lm-card"><h3>外觀</h3><div class="lm-row col"><span>毛色</span>' + sw('fur', FURS, l.fur) + '</div><div class="lm-row col"><span>眼睛顏色</span>' + sw('eye', EYES, l.eye) + '</div>';
+    h += '<p class="lm-note">耳朵、尾巴、角與髮型跟著角色走；換毛色時花紋與縫線會一起換。</p></section>';
+    // 配飾
+    h += '<section class="lm-card"><h3>配飾</h3><div class="lm-lk-accs">';
+    A.ACCS.forEach(function (a) { var on = !!acc[a[0]]; h += '<button class="' + (on ? 'on' : '') + '" data-acc="' + a[0] + '" role="switch" aria-checked="' + on + '"><i></i>' + esc(a[1]) + '</button>'; });
+    h += '</div></section>';
+    // 聲音、模型導入
+    h += '<section class="lm-card"><h3>聲音</h3><div class="lm-lk-accs"><button class="on" aria-disabled="true"><i></i>跟著入座的角色</button><button class="lock" data-lklock="1"><i></i>專屬音色<small>準備中</small></button></div><p class="lm-note">台詞朗讀沿用入座角色自己的聲音設定；形象不會改變角色的人設與說話方式。</p></section>';
+    h += '<section class="lm-card"><h3>模型導入</h3><div class="lm-lk-accs">' + ['VRM', 'GLB', 'Live2D', '立繪'].map(function (x) { return '<button class="lock" data-lklock="1"><i></i>' + x + '<small>準備中</small></button>'; }).join('') + '</div><p class="lm-note">之後可以匯入自己的模型；匯入的形象同樣只換外觀。</p></section>';
+    h += '<p class="lm-fine">所有形象、服裝與配飾只影響視覺、聲音與動畫，不提供額外勝率或特殊能力。同一個 AI 角色可以在不同牌局用不同外觀，不需要修改原本的人設。</p>';
+    panel.innerHTML = h; panel.scrollTop = st;
+  }
+  function setLook(patch) {
+    var l = fixLook(Object.assign({}, LK.cur, patch)); if (!l) return;
+    LK.cur = l;
+    if (LK.pv) try { LK.pv.setLook(l); } catch (e) { /* 略過 */ }
+    paintLook();
+  }
+  function lookJSON(l) {
+    var L = A.look(l.id), acc = accNow(l);
+    return JSON.stringify({ game: '謊言公館', avatar: { id: l.id, no: L.no, name: L.zh, species: L.sp, kind: KIND[lookKind(l.id)], skin: l.skin, skinName: skinOf(l.skin).zh, fur: l.fur || '原色', eye: l.eye || '原色', accessories: A.ACCS.filter(function (a) { return acc[a[0]]; }).map(function (a) { return a[1]; }), idle: L.idle, play: L.play, challenge: L.ch }, note: '只影響外觀、聲音與動畫，不影響勝率' }, null, 2);
+  }
+  function lookOk() {
+    var l = LK.cur, done = function () { toast('已換上 ' + lookName(l)); if (LK.back === 'room') roomScreen(); else lobby(); };
+    if (LK.target === 'me') {
+      MYLOOK = l; ls(LOOK_KEY, l);
+      if (LK.pv) { LK.pv.capture(l, 144, { bg: '#1B1017' }).then(function (url) { if (url && url.length > 200) ls(MEIMG_KEY, { sig: lookSig(l), url: url }); done(); }, done); return; }
+    } else {
+      var k = LK.target; ROOM.seats[k] = Object.assign({ kind: 'auto' }, ROOM.seats[k] || {}, { look: l }); saveRoom();
+    }
+    done();
+  }
+  function lookClick(t) {
+    if (t.hasAttribute('data-look')) { sfx('tap'); var id = t.getAttribute('data-look'); if (id !== LK.cur.id) setLook({ id: id, fur: '', eye: '', acc: {} }); return true; }
+    if (t.hasAttribute('data-skin')) { sfx('tap'); setLook({ skin: t.getAttribute('data-skin'), acc: {} }); return true; }
+    if (t.hasAttribute('data-fur')) { sfx('tap'); setLook({ fur: t.getAttribute('data-fur') }); return true; }
+    if (t.hasAttribute('data-eye')) { sfx('tap'); setLook({ eye: t.getAttribute('data-eye') }); return true; }
+    if (t.hasAttribute('data-acc')) { sfx('tap'); var k = t.getAttribute('data-acc'), a = Object.assign({}, LK.cur.acc); a[k] = !accNow(LK.cur)[k]; setLook({ acc: a }); return true; }
+    if (t.hasAttribute('data-lkf')) { if (t.classList.contains('lock')) { toast('人類形象還在製作中'); return true; } sfx('tap'); LK.filter = t.getAttribute('data-lkf'); paintLook(); return true; }
+    if (t.hasAttribute('data-lklock')) { toast('這個功能還在製作中'); return true; }
+    if (t.hasAttribute('data-lkact')) {
+      var n = t.getAttribute('data-lkact'); sfx('tap');
+      if (!LK.pv) { toast('這個裝置看不到 3D 動作預覽'); return true; }
+      var tok = LK.tok;
+      Promise.resolve(LK.pv.act(n)).then(function () { if (n === 'out' && tok === LK.tok && LK.pv) setTimeout(function () { if (tok === LK.tok && LK.pv) LK.pv.state('idle'); }, 900); });
+      return true;
+    }
+    return false;
+  }
+
   // ═════════════════════════ 牌桌 ═════════════════════════
   var R = null, TOKEN = 0;
   function alive(tok) { return !!R && R.token === tok && !R.ended; }
@@ -371,7 +566,7 @@
   }
   // ── 3D 或平面牌桌 ──
   function mountTable() {
-    var host = $('#lmstage'), info = R.seats.map(function (x) { return { name: x.name, avatar: x.avatar, color: x.color }; });
+    var host = $('#lmstage'), info = R.seats.map(function (x) { return { name: x.name, avatar: x.avatar, color: x.color, look: x.look || null }; });
     var tok = R.token, veil = $('#lmveil');
     var use2D = function (why) {
       if (!alive(tok)) return;
@@ -602,6 +797,7 @@
     claim(p, pe.n, tgt);
     logPush({ t: 'play', p: p, n: pe.n, target: tgt });
     if (p !== 0) {
+      if (R.tbl.gesture) R.tbl.gesture(p, 'play');
       if (Math.random() < 0.6) say(p, 'play', { t: tgt, n: pe.n });
       else if (d && d.mood && MOOD[d.mood]) bubble(p, MOOD[d.mood], 'emo', 1800);
       if (d && d.tell) R.tbl.react(p, 'jolt');
@@ -625,7 +821,7 @@
     sfx('whoosh'); hush(true); buzz(20);
     banner(nameOf(p) + ' 揭穿 ' + nameOf(rv.p) + '！', 'ch');
     logPush({ t: 'challenge', by: p, p: rv.p });
-    if (p !== 0) say(p, 'challenge');
+    if (p !== 0) { say(p, 'challenge'); if (R.tbl.gesture) R.tbl.gesture(p, 'challenge'); }
     if (rv.p !== 0) { R.tbl.react(rv.p, 'jolt'); after(500, function () { if (alive(tok)) bubble(rv.p, pick(['挑眉', '皺眉', '微微一怔', '面不改色']), 'emo', 1600); }); }
     if (p === 0) renderHand(true);
     paintActs();
@@ -932,6 +1128,7 @@
   function goBack() {
     if (S.screen === 'lobby') { leaveTable(); amb(false); W.back(); return; }
     if (S.screen === 'table') { pause(true, true); return; }
+    if (S.screen === 'looks' && LK.back === 'room') { roomScreen(); return; }
     lobby();
   }
   function act(a, el) {
@@ -944,6 +1141,13 @@
       case 'rules': rulesScreen(); return;
       case 'records': recordsScreen(); return;
       case 'themes': themesScreen(); return;
+      case 'looks': looksScreen('me'); return;
+      case 'lookok': lookOk(); return;
+      case 'lookcopy': copyText(lookJSON(LK.cur), '已複製形象配置 JSON'); return;
+      case 'lkface': if (LK.pv) LK.pv.face(); return;
+      case 'lkhome': if (LK.pv) LK.pv.home(); return;
+      case 'seatlook': { var sk = SHEET && SHEET.seat; if (sk == null) return; closeSheet(); looksScreen(sk); return; }
+      case 'seatlookauto': { var sk2 = SHEET && SHEET.seat; if (sk2 == null) return; if (ROOM.seats[sk2]) delete ROOM.seats[sk2].look; saveRoom(); seatSheet(sk2); roomScreen(); return; }
       case 'settings': settingsSheet(); return;
       case 'close': if (R && R.paused && S.screen === 'table') pauseSheet(); else closeSheet(); return;
       case 'copy': copyText(roomJSON(ROOM), '已複製房間配置 JSON'); return;
@@ -974,6 +1178,7 @@
     if (t.disabled) return;
     var a = t.getAttribute('data-a');
     if (a) { if (a !== 'playsel' && a !== 'challenge') sfx('tap'); act(a, t); return; }
+    if (S.screen === 'looks' && lookClick(t)) return;
     if (t.hasAttribute('data-card')) { toggleCard(t.getAttribute('data-card')); return; }
     if (t.hasAttribute('data-info')) { seatInfo(+t.getAttribute('data-info')); return; }
     if (t.hasAttribute('data-pmode')) { var m = MODES.filter(function (x) { return x.id === t.getAttribute('data-pmode'); })[0]; if (m && m.st === 'play') loadChars().then(roomScreen); else toast(m ? m.zh + '：' + ST_ZH[m.st] + '，先玩經典謊言吧' : ''); return; }
@@ -982,8 +1187,8 @@
     if (t.hasAttribute('data-pick')) {
       var k = SHEET && SHEET.seat; if (k == null) return;
       var v = t.getAttribute('data-pick'), cur = ROOM.seats[k] || {};
-      if (v === 'auto') ROOM.seats[k] = { kind: 'auto', lv: cur.lv };
-      else { var p = v.split(':'); ROOM.seats[k] = { kind: p[0], id: p.slice(1).join(':'), lv: cur.lv }; }
+      if (v === 'auto') ROOM.seats[k] = { kind: 'auto', lv: cur.lv, look: cur.look };
+      else { var p = v.split(':'); ROOM.seats[k] = { kind: p[0], id: p.slice(1).join(':'), lv: cur.lv, look: cur.look }; }
       saveRoom(); closeSheet(); roomScreen(); return;
     }
     if (t.hasAttribute('data-set')) {
