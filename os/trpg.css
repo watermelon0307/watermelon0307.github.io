@@ -218,7 +218,31 @@
 .tr-gtop { display: flex; align-items: center; gap: 8px; padding: calc(6px + var(--safe-t)) 10px 6px; background: color-mix(in srgb, var(--bg2) 94%, #000); border-bottom: 1px solid var(--line); z-index: 4; }
 .tr-gtop .tr-gt { flex: 1; min-width: 0; line-height: 1.25; }
 .tr-gtop .tr-gt b { display: block; font: 700 14.5px/1.3 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tr-gtop .tr-gt small { display: block; font-size: 11px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-gtop .tr-gt small { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--mute); white-space: nowrap; min-width: 0; }
+.tr-gtop .tr-gt small > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* 主持人燈：AI 主持（綠＝已連上、琥珀＝正在寫、紅＝沒有回應）／書本模式（灰） */
+.tr-gmb { --c: var(--mute); flex: none; display: inline-flex; align-items: center; gap: 5px; height: 19px; padding: 0 8px 0 7px; border-radius: 99px; font: 600 10.5px/1 var(--sans); letter-spacing: .02em; color: var(--ink); background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+.tr-gmb i { position: relative; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+.tr-gmb i::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; background: var(--c); opacity: 0; }
+.tr-gmb.ok { --c: var(--ok); }
+.tr-gmb.busy { --c: #E3B45C; }
+.tr-gmb.busy i::after { animation: tr-gmping 1.3s ease-out infinite; }
+.tr-gmb.err { --c: var(--bad); }
+.tr-gmb.book { color: var(--mute); }
+@keyframes tr-gmping { 0% { transform: scale(.6); opacity: .55; } 100% { transform: scale(2.2); opacity: 0; } }
+/* AI 連線狀態（開團、創作工坊、主持人面板） */
+.tr-aist { --c: var(--mute); display: flex; align-items: center; gap: 10px; margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--c) 9%, var(--panel)); border: 1px solid color-mix(in srgb, var(--c) 32%, transparent); font-size: .9em; line-height: 1.45; }
+.tr-aist > i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 18%, transparent); }
+.tr-aist > span { flex: 1; min-width: 0; font-weight: 600; }
+.tr-aist em { font-style: normal; font-weight: 400; margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--c) 14%, transparent); font-size: .86em; overflow-wrap: anywhere; }
+.tr-aist small { display: block; margin-top: 2px; font-weight: 400; font-size: .86em; color: var(--mute); }
+.tr-aist .tr-btn { flex: none; }
+.tr-aist.ok { --c: var(--ok); }
+.tr-aist.warn { --c: var(--bad); }
+.tr-aist.wait { --c: #E3B45C; }
+.tr-aist.wait > i { animation: tr-dot 1.2s infinite; }
+.tr-seg button.lock { opacity: .62; }
+.tr-seg button.lock small { color: var(--bad); opacity: 1; }
 .tr-gtop .tr-ib { width: 36px; height: 36px; border-radius: 10px; position: relative; }
 .tr-gtop .tr-ib em { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--acc); color: #fff; font: 700 10px/17px var(--sans); font-style: normal; text-align: center; }
 .tr-xcard { width: 36px; height: 36px; border-radius: 10px; border: 1.5px solid var(--bad); color: var(--bad); font: 900 15px/1 var(--latin); display: grid; place-items: center; flex: none; }
@@ -401,6 +425,10 @@
 .tr-say .tr-caret { display: inline-block; width: 8px; height: 8px; margin-left: 4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-3px); animation: tr-blink 1s step-end infinite; opacity: .6; }
 @keyframes tr-blink { 50% { opacity: 0; } }
 .tr-think { display: flex; align-items: center; gap: 8px; font: 400 .9em/1.6 var(--serif); opacity: .75; }
+.tr-cur.tr-dim { opacity: .55; }
+.tr-errline { display: flex; align-items: flex-start; gap: 8px; color: color-mix(in srgb, var(--bad) 82%, var(--paper-ink)); font-size: .92em; font-weight: 600; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px dashed color-mix(in srgb, currentColor 30%, transparent); }
+#tr[data-theme="cyber"] .tr-errline { color: var(--bad); }
+.tr-errline .ic { flex: none; width: 17px; height: 17px; margin-top: 3px; }
 .tr-think i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: tr-dot 1.2s infinite; }
 .tr-think i:nth-child(2) { animation-delay: .2s; } .tr-think i:nth-child(3) { animation-delay: .4s; }
 @keyframes tr-dot { 0%, 80%, 100% { opacity: .2; transform: none; } 40% { opacity: 1; transform: translateY(-3px); } }

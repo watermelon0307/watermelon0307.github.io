@@ -95,7 +95,15 @@
 
   function parse(text, mod, sess) {
     var o = extractJSON(text), out = { narration: '', party: [], npc: [], check: null, clues: [], scene: null, effects: [], choices: [], ending: null, erosion: 0, lose: [], raw: !o };
-    if (!o) { out.narration = str(String(text || '').replace(/```[a-z]*|```/g, ''), 1500); return out; }
+    if (!o) {
+      var t = String(text || ''), cut = /"narration"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(t);
+      // 回覆被截斷（JSON 沒寫完）：救回已經寫好的旁白，不要把半截 JSON 秀給玩家
+      if (cut) { var nar = cut[1].replace(/\\$/, ''); try { nar = JSON.parse('"' + nar + '"'); } catch (e) { nar = nar.replace(/\\n/g, '\n').replace(/\\"/g, '"'); } out.narration = str(nar, 1500); if (out.narration && !/[。！？…」』）.!?]$/.test(out.narration)) out.narration += '……'; out.cut = true; }
+      else if (/^\s*(```[a-z]*\s*)?\{/.test(t)) { out.narration = ''; out.cut = true; }
+      else out.narration = str(t.replace(/```[a-z]*|```/g, ''), 1500);
+      if (!out.narration && out.cut) out.narration = '（主持人的回覆斷掉了，請再說一次你想做什麼。）';
+      return out;
+    }
     out.narration = str(o.narration || o.text || '', 1500);
     var names = (sess.party || []).map(function (c) { return c.name; }), aiNames = (sess.party || []).filter(function (c) { return c.kind === 'ai'; }).map(function (c) { return c.name; });
     (Array.isArray(o.party) ? o.party : []).slice(0, 6).forEach(function (p) { if (p && aiNames.indexOf(p.name) >= 0 && (p.say || p.act)) out.party.push({ name: p.name, say: str(p.say, 300), act: str(p.act, 200) }); });
@@ -144,7 +152,10 @@
   }
   function parseModule(text) { return extractJSON(text); }
 
-  var API = { STYLES: STYLES, SAFE: SAFE, GENRES: GENRES, system: system, prompt: prompt, parse: parse, extractJSON: extractJSON, improv: improv, parseModule: parseModule, sceneOf: sceneOf };
+  /** AI 主持的開場：朗讀完模組開頭之後，主持人接著開口（一開始就看得出是 AI 在主持） */
+  var OPENING = '【開場】冒險剛開始，玩家已經看完開場朗讀和這一幕的描寫。請主持人接著開場：用 150 字以內點出一兩個可以注意的細節（不要重複已經朗讀過的句子），' +
+    '讓每位 AI 隊友各用一句話打招呼或反應，在場的 NPC 可以先說一句話。最後給 3 個玩家可以做的選擇。不要替玩家角色做決定，不要給線索、不要換場景。';
+  var API = { OPENING: OPENING, STYLES: STYLES, SAFE: SAFE, GENRES: GENRES, system: system, prompt: prompt, parse: parse, extractJSON: extractJSON, improv: improv, parseModule: parseModule, sceneOf: sceneOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else G.TRPGGM = API;
 })(typeof window !== 'undefined' ? window : this);

@@ -32,6 +32,65 @@
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function fmtTime(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 
+  // ═════════════════════ AI 連線狀態 ═════════════════════
+  // AI 主持人要兩件事都成立才會真的用 AI 寫：從餘溫裡打開（W.live），而且「設定 → AI 設定」選了真的模型（不是示範模式）。
+  // 和桌遊俱樂部、論壇一樣先問 /api/providers；沒連上就明白說出來，不偷偷改成書本模式。
+  // state：unknown 確認中｜ai 已連上｜demo 還沒設定 AI｜offline 單獨打開的頁面｜err 確認不到
+  var AIE = { state: W.live ? 'unknown' : 'offline', model: '', job: null };
+  var AI_MSG = {
+    offline: '現在是單獨打開的頁面，連不上 AI。要從餘溫主畫面打開跑團大廳，AI 主持人才能用。',
+    demo: '還沒設定 AI（示範模式）。到「設定 → AI 設定」選一個模型，主持人才會用 AI 寫。',
+    err: '確認不到你的 AI 設定，等一下再試一次。',
+    unknown: '正在確認 AI 設定……'
+  };
+  function aiOk() { return AIE.state === 'ai'; }
+  function aiCheck(force) {
+    if (!W.live) { AIE.state = 'offline'; return Promise.resolve(AIE); }
+    if (AIE.job) return AIE.job;
+    if (!force && AIE.state !== 'unknown') return Promise.resolve(AIE);
+    AIE.job = Promise.resolve().then(function () { return W.api('/api/providers'); }).then(function (r) {
+      var a = r && r.active;
+      AIE.model = String((a && a.model) || '').slice(0, 48);
+      AIE.state = a && a.provider && a.provider !== 'mock' ? 'ai' : 'demo';
+    }, function () { AIE.state = 'err'; }).then(function () { AIE.job = null; aiPaint(); return AIE; });
+    return AIE.job;
+  }
+  function aiSetup() {
+    if (W.live && typeof W.go === 'function') { W.go('AI.html'); return; }
+    toast(AI_MSG.offline, 3600);
+  }
+  /** 後端或網路的錯誤 → 看得懂的一句話；set＝要到 AI 設定才修得好 */
+  function aiErr(e) {
+    var d = (e && e.data) || {}, raw = String((e && e.message) || '').trim(), st = +d.status || 0;
+    if (raw === 'offline' || !W.live) return { msg: AI_MSG.offline, set: false };
+    if (d.why === 'timeout' || /timeout|abort|逾時/i.test(raw)) return { msg: '主持人想太久了，這次沒有寫完。再試一次；一直這樣的話，到 AI 設定換一個快一點的模型。', set: false };
+    if (d.why === 'net') return { msg: '連不上模型供應商。請檢查網路，再試一次。', set: false };
+    if (st === 401 || st === 403) return { msg: '金鑰不對、過期，或沒有使用這個模型的權限。請到 AI 設定重新貼一次金鑰。', set: true };
+    if (st === 402 || /quota|balance|credit|billing|insufficient|額度|餘額|余额|欠費|欠费/i.test(raw)) return { msg: '模型供應商說額度用完了。請到供應商後台確認餘額，或換一把金鑰。', set: true };
+    if (st === 404) return { msg: '供應商找不到這個模型。請到 AI 設定確認模型名稱。', set: true };
+    if (st === 429) return { msg: '供應商說請求太頻繁，等幾秒再試一次。', set: false };
+    if (st >= 500) return { msg: '模型供應商現在不太穩定，等一下再試一次。', set: false };
+    return { msg: raw ? '主持人沒有回應：' + raw.slice(0, 80) : '主持人沒有回應', set: false };
+  }
+  /** 設定頁或主持人狀態用的一行說明 */
+  function aiLine() {
+    var st = AIE.state;
+    if (st === 'ai') return '<p class="tr-aist ok"><i></i><span>已連上 AI' + (AIE.model ? '<em>' + esc(AIE.model) + '</em>' : '') + '<small>主持人用你在「AI 設定」選的模型寫，會用到你自己的額度</small></span></p>';
+    if (st === 'unknown') return '<p class="tr-aist wait"><i></i><span>' + AI_MSG.unknown + '</span></p>';
+    var btn = st === 'demo' ? '<button class="tr-btn sm" data-a="aisetup">去 AI 設定</button>' : st === 'err' ? '<button class="tr-btn sm" data-a="airecheck">再確認一次</button>' : '';
+    return '<p class="tr-aist warn"><i></i><span>' + (st === 'demo' ? '還沒設定 AI' : st === 'err' ? '確認不到 AI 設定' : '沒有連上 AI') + '<small>' + AI_MSG[st] + '</small></span>' + btn + '</p>';
+  }
+  /** 狀態變了：開團畫面、創作工坊、遊戲上方的主持人燈跟著更新 */
+  function aiPaint() {
+    if (S.screen === 'setup' && SU) {
+      if (SU.gm === 'ai' && !aiOk() && AIE.state !== 'unknown' && !SU.gmPicked) SU.gm = 'book';
+      else if (SU.gm === 'book' && aiOk() && !SU.gmPicked && SU.mode !== 'watch') SU.gm = 'ai';
+      SCREENS.setup(); return;
+    }
+    $$('[data-ailine]').forEach(function (el) { el.innerHTML = aiLine(); });
+    if (G) paintGM();
+  }
+
   // ═════════════════════ 圖示（線條） ═════════════════════
   var IC = {
     hall: '<path d="M4 21V10l8-6 8 6v11"/><path d="M9 21v-6a3 3 0 0 1 6 0v6"/><path d="M2 21h20"/>',
@@ -55,6 +114,7 @@
     palette: '<path d="M12 3a9 9 0 1 0 0 18c1.3 0 1.8-1 1.4-2-.5-1.2.3-2.5 1.6-2.5H17a4 4 0 0 0 4-4C21 7 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10" cy="7" r="1.2" fill="currentColor"/><circle cx="15" cy="7.5" r="1.2" fill="currentColor"/>',
     map: '<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>', send: '<path d="M4 12 20 4l-6 16-3-7z"/>', star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
     door: '<path d="M5 21V4h11v17"/><path d="M16 6h3v15"/><circle cx="13" cy="13" r=".9" fill="currentColor"/><path d="M3 21h18"/>', mag: '<circle cx="10" cy="10" r="5.5"/><path d="m14 14 6 6"/>',
+    alert: '<path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
     chat: '<path d="M4 5h16v11H9l-5 4z"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>', refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
     sound: '<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6"/>', mute: '<path d="M4 10v4h4l5 4V6L8 10z"/><path d="m17 10 4 4M21 10l-4 4"/>', wand: '<path d="m4 20 11-11M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 11l.6 1.4L21 13l-1.4.6L19 15l-.6-1.4L17 13l1.4-.6z"/>'
   };
@@ -429,7 +489,7 @@
   function newSetup(modId, ai) {
     var m = modById(modId) || MO.LIST[0];
     var pc = CARDS.filter(function (c) { return c.kind === 'pc'; })[0] || PREGENS[0];
-    SU = { modId: m.id, mode: ai ? 'party' : 'kpc', gm: W.live ? 'ai' : 'book', pc: pc.id, ai: [], style: SET.style, lines: SET.lines.slice(), veils: SET.veils.slice() };
+    SU = { modId: m.id, mode: ai ? 'party' : 'kpc', gm: aiOk() || AIE.state === 'unknown' ? 'ai' : 'book', gmPicked: false, pc: pc.id, ai: [], style: SET.style, lines: SET.lines.slice(), veils: SET.veils.slice() };
     fillAI();
   }
   function fillAI() {
@@ -445,8 +505,9 @@
     var m = modById(SU.modId), h = top('開團', 'New session');
     h += '<div class="tr-card"><div class="tr-ev" style="background:none;border:0;padding:0">' + cover(m, 'sm', 'width:46px') + '<div><b>' + esc(m.title) + '</b><small>' + m.players[0] + '～' + m.players[1] + ' 人 · ' + m.minutes[0] + '～' + m.minutes[1] + ' 分鐘</small></div><button class="tr-btn sm" data-a="pickmod">換模組</button></div></div>';
     h += '<h3 class="tr-h3">玩法<small>Mode</small></h3><div class="tr-seg">' + MODES.map(function (x) { return '<button class="' + (SU.mode === x.id ? 'on' : '') + '" data-mode="' + x.id + '"' + (x.off ? ' disabled' : '') + '>' + x.zh + '<small>' + x.note + '</small></button>'; }).join('') + '</div>';
-    h += '<h3 class="tr-h3">主持<small>Game master</small></h3><div class="tr-seg"><button class="' + (SU.gm === 'ai' ? 'on' : '') + '" data-gm="ai">AI 主持人<small>自由行動、NPC 會回話</small></button><button class="' + (SU.gm === 'book' ? 'on' : '') + '" data-gm="book">書本模式<small>不用 AI，照劇本分支走</small></button></div>';
-    if (!W.live) h += '<p class="tr-note" style="margin-top:6px">現在是單獨打開的頁面，AI 主持需要在餘溫裡使用；書本模式隨時都能玩。</p>';
+    var aiLock = !aiOk() && AIE.state !== 'unknown';
+    h += '<h3 class="tr-h3">主持<small>Game master</small></h3><div class="tr-seg"><button class="' + (SU.gm === 'ai' ? 'on' : '') + (aiLock ? ' lock' : '') + '" data-gm="ai">AI 主持人<small>' + (aiLock ? '要先連上 AI' : '自由行動、NPC 會回話') + '</small></button><button class="' + (SU.gm === 'book' ? 'on' : '') + '" data-gm="book">書本模式<small>不用 AI，照劇本分支走</small></button></div>';
+    h += '<div data-ailine>' + aiLine() + '</div>';
     if (SU.gm === 'ai') h += '<div class="tr-field" style="margin-top:12px"><span>主持風格</span><div class="tr-seg">' + Object.keys(GM.STYLES).map(function (k) { return '<button class="' + (SU.style === k ? 'on' : '') + '" data-style="' + k + '">' + ({ gentle: '溫柔', strict: '嚴謹', drama: '戲劇', funny: '幽默' })[k] + '</button>'; }).join('') + '</div><small>' + esc(GM.STYLES[SU.style]) + '</small></div>';
     if (SU.mode !== 'watch') {
       var pcs = CARDS.filter(function (c) { return c.kind === 'pc'; }).concat(PREGENS.filter(function (c) { return c.kind === 'pc'; }));
@@ -577,7 +638,7 @@
     h += '<div class="tr-field"><span>氣氛</span><input id="trimptone" maxlength="40" value="' + esc(IMP.tone) + '" placeholder="例如：溫柔、有點寂寞、最後會哭"></div>';
     h += '<div class="tr-field"><span>你的點子（可以空白）</span><textarea id="trimpidea" maxlength="200" placeholder="例如：在一列只在雨天出現的電車上">' + esc(IMP.idea) + '</textarea></div>';
     h += '<button class="tr-btn pri" data-a="improv"' + (IMP.busy ? ' disabled' : '') + '>' + ic('wand') + (IMP.busy ? 'AI 正在寫……' : '請 AI 寫一份模組') + '</button>';
-    if (!W.live) h += '<p class="tr-note" style="margin-top:6px">需要在餘溫裡打開才能用 AI。</p>';
+    if (!aiOk()) h += '<div data-ailine>' + aiLine() + '</div>';
     h += '<p class="tr-note" style="margin-top:6px">AI 寫的模組只存在這台裝置上，會先經過格式檢查才放上書架。</p></div>';
     h += '<h3 class="tr-h3">匯入<small>Import</small></h3><div class="tr-card"><div class="tr-btns"><button class="tr-btn" data-a="importmod">' + ic('up') + '匯入模組 JSON</button><button class="tr-btn" disabled>' + ic('book') + '匯入 .docx 劇本（下一版）</button></div>';
     h += '<p class="tr-note" style="margin-top:8px">外部劇本只會存在你自己的裝置上，不會上傳；請只匯入你合法取得、而且作者允許這樣使用的劇本，並保留原作者與譯者的標示。</p></div>';
@@ -589,12 +650,12 @@
     var t = $('#trimptone'), d = $('#trimpidea'); IMP.tone = t ? t.value.trim() : ''; IMP.idea = d ? d.value.trim() : '';
     var q = GM.improv({ genre: IMP.genre, tone: IMP.tone, minutes: IMP.minutes, scenes: IMP.minutes <= 30 ? 3 : IMP.minutes <= 45 ? 4 : 5, idea: IMP.idea });
     IMP.busy = true; if (S.screen === 'workshop') SCREENS.workshop();
-    W.api('/api/ai/design', { body: { system: q.system, prompt: q.prompt, maxTokens: 4000, len: 'detailed', timeoutMs: 180000 } }).then(function (r) {
+    W.api('/api/ai/design', { body: { system: q.system, prompt: q.prompt, maxTokens: 5000, long: true, timeoutMs: 180000 } }).then(function (r) {
       var raw = GM.parseModule(r && r.text); if (!raw) throw new Error('AI 寫的格式看不懂，再試一次');
       raw.id = 'ai-' + Date.now().toString(36); raw.author = 'AI 即興（' + IMP.genre + '）'; raw.license = '由你的 AI 即興生成，只存在這台裝置上';
       var res = MO.clean(raw, 'ai'); if (!res.ok) throw new Error('模組不完整：' + res.issues.join('、'));
       MODS.unshift(res.mod); saveMods(); IMP.busy = false; toast('新的模組放上書架了'); go('module', res.mod.id, true);
-    }).catch(function (e) { IMP.busy = false; toast((e && e.message) || 'AI 沒有回應'); if (S.screen === 'workshop') SCREENS.workshop(); });
+    }).catch(function (e) { IMP.busy = false; toast(/格式|模組/.test((e && e.message) || '') ? e.message : aiErr(e).msg, 3600); if (S.screen === 'workshop') SCREENS.workshop(); });
   }
 
   // ═════════════════════ 匯入匯出（JSON） ═════════════════════
@@ -641,13 +702,23 @@
   function member(c, kind) {
     var x = RU.cleanCard(c); x.kind = kind || c.kind; x.hpNow = x.hp; x.mindNow = x.mind; x.warmth = 3; x.down = false; return x;
   }
-  function startSession() {
+  // fallback：快速開始時 AI 沒連上就直接用書本模式開（會說一聲）；從開團畫面按「開始」則停下來說明，不偷偷換模式
+  function startSession(fallback, checked) {
     var m = modById(SU.modId); if (!m) return;
+    if (SU.gm === 'ai' && !aiOk()) {
+      if (!checked && W.live && (AIE.state === 'unknown' || AIE.state === 'err')) {
+        toast(AI_MSG.unknown);
+        aiCheck(true).then(function () { if (SU && SU.modId === m.id && S.screen !== 'game') startSession(fallback, true); });
+        return;
+      }
+      if (!fallback || SU.mode === 'watch') { toast(AI_MSG[AIE.state], 4200); SU.gm = 'book'; SU.gmPicked = true; if (SU.mode === 'watch') { SU.mode = 'kpc'; fillAI(); } if (S.screen === 'setup') SCREENS.setup(); return; }
+      SU.gm = 'book'; toast('這一團先用書本模式：' + AI_MSG[AIE.state], 4200);
+    }
     var party = [];
     if (SU.mode !== 'watch') { var pc = cardById(SU.pc) || PREGENS[0]; party.push(member(pc, 'pc')); }
     SU.ai.forEach(function (id) { var c = cardById(id); if (c) party.push(member(c, 'ai')); });
     if (!party.length) { toast('隊伍裡至少要有一個人'); return; }
-    var gm = SU.gm === 'ai' && W.live ? 'ai' : 'book';
+    var gm = SU.gm === 'ai' ? 'ai' : 'book';
     if (SU.mode === 'watch' && gm !== 'ai') { toast('全 AI 演出需要 AI 主持人'); return; }
     var s = {
       v: 1, id: uid('s'), modId: m.id, mod: MO.get(m.id) ? null : m, title: m.title, mode: SU.mode, gm: gm,
@@ -662,7 +733,7 @@
   function quickStart() {
     newSetup(pick(MO.LIST).id, false);
     if (!SU.ai.length) { var a = PREGENS.filter(function (c) { return c.kind === 'ai'; }); SU.ai = [pick(a).id]; }
-    startSession();
+    startSession(true);
   }
   function openGame(s, fresh) {
     var m = modById(s.modId, s); if (!m) { toast('找不到這個模組（可能已經刪除）'); return; }
@@ -675,6 +746,8 @@
       push('sys', '', '冒險開始：《' + m.title + '》' + (s.gm === 'ai' ? '（AI 主持）' : '（書本模式）'));
       say('narr', '', m.hook);
       enterScene(s.scene, true);
+      // AI 主持：朗讀完，主持人馬上接著開場（隊友打招呼、給選擇），一開始就看得出是 AI 在主持
+      if (s.gm === 'ai' && !s.opts.watch) G.afterQ = function () { aiTurn(GM.OPENING || '【開場】請主持人接著開場。'); };
     } else {
       var last = s.log.filter(function (x) { return x.k !== 'sys' && x.k !== 'roll'; }).slice(-1)[0];
       setStage(s.scene);
@@ -802,7 +875,8 @@
       swapLayer($('#trback'), A.back, !!title); swapLayer($('#trfront'), A.front, !!title);
       var ero = $('#trero'); ero.style.left = (A.vp[0] / 10).toFixed(2) + '%'; ero.style.top = (A.vp[1] / 6).toFixed(2) + '%';
     }
-    $('#trscn').textContent = sc.name + (G.s.gm === 'ai' ? ' · AI 主持' : ' · 書本模式');
+    $('#trscn').innerHTML = '<span>' + esc(sc.name) + '</span><button class="tr-gmb" id="trgmb" data-a="gmstat"></button>';
+    paintGM();
     var fx = $('#trfx'), kind = fxKind(art, opts.mood), hh = '', n = 0;
     if (!SET.still && kind) n = /rain/.test(kind) ? 26 : /pass/.test(kind) ? 3 : /mist/.test(kind) ? 4 : 14;
     fx.className = 'tr-fx ' + kind;
@@ -907,20 +981,24 @@
       if (sc.finale) h += '<div class="tr-choices">' + finaleOpts(sc).map(function (f) { return '<button class="tr-ch fin' + (f.ok ? '' : ' lock') + '" data-fin="' + f.i + '">' + ic(f.ok ? 'star' : 'lock') + esc(f.label) + '</button>'; }).join('') + '</div>';
       else if (sc.exits && sc.exits.length) h += '<div class="tr-choices">' + sc.exits.map(function (x, i) { var gone = lostTo(x.to), ok = !gone && haveAll(x.need); return '<button class="tr-ch go' + (ok ? '' : ' lock') + (gone ? ' gone' : '') + '" data-exit="' + i + '">' + ic(ok ? 'door' : 'lock') + esc(x.label) + (gone ? '<small>（被黑暗吞沒了）</small>' : '') + '</button>'; }).join('') + '</div>';
     } else if (s.opts.watch) {
+      if (G.err) { G.auto = false; clearTimeout(G.autoT); h += errActs(); }
       h += '<div class="tr-choices"><button class="tr-ch go" data-a="watchnext">' + ic('play') + '下一輪</button><button class="tr-ch" data-a="watchauto">' + (G.auto ? '暫停自動播放' : '自動播放') + '</button></div>';
       if (G.auto && !G.busy) { clearTimeout(G.autoT); G.autoT = setTimeout(function () { if (G && G.auto && !G.busy && !G.check && S.screen === 'game') aiTurn('（隊伍繼續行動：請讓 AI 隊員自己決定下一步，推進故事）'); }, 2600); }
     } else {
+      if (G.err) h += errActs();
       if (s.choices && s.choices.length) h += '<div class="tr-choices">' + s.choices.map(function (c, i) { return '<button class="tr-ch go" data-choice="' + i + '">' + ic('chat') + esc(c) + '</button>'; }).join('') + '</div>';
       var chips = [];
       (sc.spots || []).forEach(function (p) { chips.push('<button class="tr-ch" data-aispot="' + esc(p.id) + '">' + ic('mag') + esc(p.label) + '</button>'); });
       if (sc.finale) finaleOpts(sc).forEach(function (f) { chips.push('<button class="tr-ch fin' + (f.ok ? '' : ' lock') + '" data-fin="' + f.i + '">' + ic(f.ok ? 'star' : 'lock') + esc(f.label) + '</button>'); });
       else (sc.exits || []).forEach(function (x, i) { if (!lostTo(x.to)) chips.push('<button class="tr-ch" data-aiexit="' + i + '">' + ic('door') + esc(x.label) + '</button>'); });
       if (chips.length) h += '<div class="tr-choices">' + chips.join('') + '</div>';
-      if (G.err) h += '<div class="tr-choices"><button class="tr-ch fin" data-a="retry">' + ic('refresh') + '主持人沒有回應，再試一次</button><button class="tr-ch" data-a="tobook">改用書本模式繼續</button></div>';
       h += '<div class="tr-input"><textarea id="trsay" rows="1" maxlength="400" placeholder="你想做什麼？說什麼？（例如：我翻開那本日誌）"></textarea><button class="tr-btn pri" data-a="send" aria-label="送出">' + ic('send') + '</button></div>';
     }
     el.innerHTML = h;
     paintHots(); hotsOn(true);
+  }
+  function errActs() {
+    return '<div class="tr-choices"><button class="tr-ch fin" data-a="retry">' + ic('refresh') + '再試一次</button>' + (G.errSet || AIE.state === 'demo' ? '<button class="tr-ch" data-a="aisetup">' + ic('gear') + '去 AI 設定</button>' : '') + (G.s.opts.watch ? '' : '<button class="tr-ch" data-a="tobook">' + ic('book') + '改用書本模式繼續</button>') + '</div>';
   }
   function haveAll(need) { return !need || !need.length || need.every(function (c) { return G.s.clues.indexOf(c) >= 0; }); }
   // 同一個結局只顯示一個選項：有條件符合的就用那個，都不符合就顯示第一個（鎖住）
@@ -1053,24 +1131,77 @@
   }
 
   // ───────── AI 主持 ─────────
+  /** 主持人寫字時：上一段留著看，底下是「正在寫」 */
+  // top：放在最上面（錯誤訊息一定要看得到；按鈕出現後文字框會變矮）
+  function boxNote(html, top) {
+    var box = $('#trbox'); if (!box) return;
+    var prev = (G.hist || []).slice(-2), last = prev.pop(), past = prev.map(function (x) { return '<div class="tr-old">' + x + '</div>'; }).join('') + (last ? '<div class="tr-cur tr-dim">' + last + '</div>' : '');
+    box.innerHTML = top ? html + (last ? '<div class="tr-cur tr-dim">' + last + '</div>' : '') : past + html;
+    box.scrollTop = top ? 0 : box.scrollHeight;
+  }
   function aiTurn(act, forceEnd) {
     if (!G || G.busy) return;
     var s = G.s, m = G.m;
-    G.busy = true; G.err = null; G.lastAct = act; G.forceEnd = forceEnd || null; hotsOn(false);
-    var box = $('#trbox'); if (box) box.innerHTML = '<div class="tr-think">' + ic('quill') + '主持人正在寫<i></i><i></i><i></i></div>';
-    renderActsBusy();
+    G.lastAct = act; G.forceEnd = forceEnd || null;
+    // 已經知道沒連上（單獨打開、示範模式）：不送出，直接說明
+    if (!aiOk() && (AIE.state === 'offline' || AIE.state === 'demo')) { aiFail({ message: AIE.state === 'offline' ? 'offline' : '' }, AI_MSG[AIE.state], AIE.state === 'demo'); return; }
+    G.busy = true; G.err = null; G.errSet = false; hotsOn(false);
+    boxNote('<div class="tr-think">' + ic('quill') + '主持人正在寫<i></i><i></i><i></i></div>');
+    renderActsBusy(); paintGM();
     var sys = GM.system(m, s), pr = GM.prompt(m, s, act);
     s.aiCalls++; ST.aiTurns++; saveSt();
-    W.api('/api/ai/design', { body: { system: sys, prompt: pr, maxTokens: 1400, fast: true, timeoutMs: 90000 } }).then(function (r) {
+    W.api('/api/ai/design', { body: { system: sys, prompt: pr, maxTokens: 1800, fast: true, timeoutMs: 90000 } }).then(function (r) {
       if (!G || G.s !== s) return;
-      G.busy = false;
-      applyGM(GM.parse(r && r.text, m, s));
+      var o = GM.parse(r && r.text, m, s);
+      if (!o.narration && !o.party.length && !o.npc.length) throw new Error('模型沒有寫出內容');
+      G.busy = false; if (AIE.state !== 'ai') { AIE.state = 'ai'; } paintGM();
+      applyGM(o);
     }).catch(function (e) {
       if (!G || G.s !== s) return;
-      G.busy = false; G.err = (e && e.message) || '主持人沒有回應';
-      var b = $('#trbox'); if (b) b.innerHTML = '<p class="tr-say">（' + esc(G.err) + '）</p>';
-      renderActs();
+      var x = aiErr(e); aiFail(e, x.msg, x.set);
     });
+  }
+  function aiFail(e, msg, set) {
+    G.busy = false; G.err = msg || '主持人沒有回應'; G.errSet = !!set;
+    if (e && e.message === 'offline') AIE.state = 'offline';
+    boxNote('<p class="tr-say tr-errline">' + ic('alert') + esc(G.err) + '</p>', true);
+    paintGM(); renderActs();
+  }
+  /** 遊戲上方的主持人燈：AI 主持（綠＝連上、琥珀＝正在寫、紅＝沒有回應）／書本模式 */
+  function paintGM() {
+    var b = G && $('#trgmb'); if (!b) return;
+    var ai = G.s.gm === 'ai', st = !ai ? 'book' : G.busy ? 'busy' : G.err ? 'err' : aiOk() ? 'ok' : AIE.state === 'unknown' ? 'busy' : 'err';
+    b.className = 'tr-gmb ' + st;
+    b.innerHTML = '<i></i>' + (ai ? 'AI 主持' : '書本模式');
+    b.setAttribute('aria-label', ai ? (st === 'ok' ? 'AI 主持人：已連上' : st === 'busy' ? 'AI 主持人：正在寫' : 'AI 主持人：沒有回應') : '書本模式');
+  }
+  function gmSheet() {
+    if (!G) return;
+    var s = G.s, ai = s.gm === 'ai';
+    var h = '<div class="tr-sheet"><header><b>主持人</b><button class="tr-ib" data-a="closesheet">' + ic('close') + '</button></header>';
+    if (ai) {
+      if (G.err) h += '<p class="tr-aist warn"><i></i><span>上一次沒有回應<small>' + esc(G.err) + '</small></span></p>';
+      else h += aiLine();
+      h += '<p class="tr-note" style="margin:10px 0 0">這一團已經請主持人寫了 ' + s.aiCalls + ' 次（用你自己的 AI 額度）。</p>';
+    } else {
+      h += '<p class="tr-aist book"><i></i><span>書本模式<small>照模組寫好的分支走，不會用到 AI。</small></span></p>';
+      h += '<div style="margin-top:10px">' + aiLine() + '</div>';
+    }
+    h += '<div class="tr-btns" style="margin-top:14px">';
+    if (ai) h += '<button class="tr-btn" data-a="tobook">' + ic('book') + '改用書本模式繼續</button>';
+    else if (aiOk()) h += '<button class="tr-btn pri" data-a="toai">' + ic('quill') + '改用 AI 主持人繼續</button>';
+    // 書本模式那一行（aiLine）已經帶了「去 AI 設定／再確認一次」，這裡只在 AI 主持出錯時補上
+    if (ai && (G.err || !aiOk()) && W.live) h += '<button class="tr-btn" data-a="aisetup">' + ic('gear') + '去 AI 設定</button><button class="tr-btn" data-a="airecheck">' + ic('refresh') + '再確認一次</button>';
+    h += '</div></div>';
+    openSheet(h);
+  }
+  function toAI() {
+    if (!aiOk()) { toast(AI_MSG[AIE.state], 3600); return; }
+    closeSheet();
+    var s = G.s; s.gm = 'ai'; G.err = null; s.choices = []; persist();
+    push('sys', '', '改成 AI 主持人。');
+    setStage(s.scene);
+    aiTurn('【換成 AI 主持】玩家剛從書本模式改成由你主持。請接著目前的場景，用 150 字以內描寫眼前的狀況，讓 AI 隊友（如果有）各說一句話，給 3 個選擇。不要重複前面說過的內容。');
   }
   function applyGM(o) {
     var s = G.s, m = G.m;
@@ -1132,6 +1263,7 @@
     h += '<button data-a="glog">' + ic('log') + '冒險紀錄<small>' + G.s.log.length + ' 則</small></button>';
     h += '<button data-a="gparty">' + ic('users') + '隊伍<small>' + G.s.party.length + ' 人</small></button>';
     h += '<button data-a="gdice">' + ic('dice') + '自由擲骰</button>';
+    h += '<button data-a="gmstat">' + ic('quill') + '主持人<small>' + (G.s.gm === 'ai' ? (G.err ? 'AI・沒有回應' : aiOk() ? 'AI・已連上' : 'AI・' + ({ offline: '沒有連上', demo: '還沒設定', err: '確認不到', unknown: '確認中' })[AIE.state]) : '書本模式') + '</small></button>';
     h += '<button data-a="settings">' + ic('gear') + '設定<small>文字速度、音效</small></button>';
     h += '<button data-a="savequit">' + ic('hall') + '存檔並離開<small>下次從「我的冒險」繼續</small></button>';
     h += '</div><p class="tr-note" style="margin-top:10px">' + (G.s.gm === 'ai' ? '這一團已經請主持人寫了 ' + G.s.aiCalls + ' 次（用你自己的 AI 額度）。' : '書本模式不會用到 AI。') + '</p></div>';
@@ -1193,7 +1325,11 @@
         var p = tm.split(':'), d = new Date(CALSEL); d.setHours(+p[0] || 20, +p[1] || 0, 0, 0);
         CAL.push({ id: uid('e'), at: d.getTime(), modId: mid, note: note }); saveCal(); toast('已加入預約'); SCREENS.calendar(); return;
       }
-      case 'improv': if (!W.live) { toast('需要在餘溫裡打開才能用 AI'); return; } runImprov(); return;
+      case 'improv': if (!aiOk()) { if (AIE.state === 'unknown' || AIE.state === 'err') aiCheck(true).then(function () { if (aiOk()) runImprov(); else toast(AI_MSG[AIE.state], 3600); }); else toast(AI_MSG[AIE.state], 3600); return; } runImprov(); return;
+      case 'aisetup': closeSheet(); aiSetup(); return;
+      case 'airecheck': AIE.state = W.live ? 'unknown' : 'offline'; aiPaint(); aiCheck(true).then(function () { if (G) renderActs(); toast(aiOk() ? '已連上 AI' : AI_MSG[AIE.state], 3000); }); return;
+      case 'gmstat': gmSheet(); return;
+      case 'toai': if (G) toAI(); return;
       // 遊戲
       case 'next': advance(); return;
       case 'skipall': skipAll(); return;
@@ -1208,10 +1344,10 @@
       case 'boost': boostRoll(); return;
       case 'acceptroll': acceptRoll(); return;
       case 'send': { var t = $('#trsay'); if (t && t.value.trim()) { var v = t.value; t.value = ''; sendText(v); } return; }
-      case 'retry': if (G && G.lastAct) aiTurn(G.lastAct, G.forceEnd); return;
-      case 'tobook': if (G) { G.s.gm = 'book'; G.err = null; persist(); setStage(G.s.scene); say('narr', '', GM.sceneOf(G.m, G.s.scene).read, true); flush(); } return;
+      case 'retry': if (G && G.lastAct) { if (!aiOk() && W.live) { var la = G.lastAct, fe = G.forceEnd; aiCheck(true).then(function () { if (G) aiTurn(la, fe); }); } else aiTurn(G.lastAct, G.forceEnd); } return;
+      case 'tobook': if (G) { closeSheet(); G.s.gm = 'book'; G.err = null; G.busy = false; push('sys', '', '改成書本模式。'); persist(); setStage(G.s.scene); say('narr', '', GM.sceneOf(G.m, G.s.scene).read, true); flush(); } return;
       case 'watchnext': if (G) { clearTimeout(G.autoT); aiTurn('（隊伍繼續行動：請讓 AI 隊員自己決定下一步，推進故事）'); } return;
-      case 'watchauto': if (G) { G.auto = !G.auto; clearTimeout(G.autoT); renderActs(); } return;
+      case 'watchauto': if (G) { G.auto = !G.auto; if (G.auto) G.err = null; clearTimeout(G.autoT); renderActs(); } return;
       case 'showend': if (G) { var id = G.s.id; leaveGame(); endScreen(id); } return;
       case 'endlog': { var s = SAVES.filter(function (x) { return x.id === S.endId; })[0]; if (s) logSheet(s); return; }
       case 'copylog': { var s2 = G ? G.s : SAVES.filter(function (x) { return x.id === (SHEET && SHEET.log); })[0]; if (s2) copyText(s2.log.map(function (x) { return (x.who ? x.who + '：' : '') + x.text; }).join('\n')); return; }
@@ -1246,8 +1382,14 @@
     if (d.shelf) { SHELF_F = d.shelf; SCREENS.shelf(); return; }
     if (d.theme) { SET.theme = d.theme; saveSet(); SCREENS.themes(); return; }
     if (d.roll) { rollAndLog(d.roll); return; }
-    if (d.mode && SU) { SU.mode = d.mode; if (d.mode === 'watch') SU.gm = 'ai'; fillAI(); SCREENS.setup(); return; }
-    if (d.gm && SU) { SU.gm = d.gm; if (d.gm === 'book' && SU.mode === 'watch') SU.mode = 'kpc', fillAI(); SCREENS.setup(); return; }
+    if (d.mode && SU) {
+      if (d.mode === 'watch' && !aiOk() && AIE.state !== 'unknown') { toast('全 AI 演出需要 AI 主持人。' + AI_MSG[AIE.state], 3600); return; }
+      SU.mode = d.mode; if (d.mode === 'watch') { SU.gm = 'ai'; SU.gmPicked = true; } fillAI(); SCREENS.setup(); return;
+    }
+    if (d.gm && SU) {
+      if (d.gm === 'ai' && !aiOk() && AIE.state !== 'unknown') { toast(AI_MSG[AIE.state], 3600); if (AIE.state === 'err') aiCheck(true); return; }
+      SU.gm = d.gm; SU.gmPicked = true; if (d.gm === 'book' && SU.mode === 'watch') SU.mode = 'kpc', fillAI(); SCREENS.setup(); return;
+    }
     if (d.style && SU) { SU.style = d.style; SCREENS.setup(); return; }
     if (d.safe && SU) { var kv = d.safe.split(':'), arr = SU[kv[0]], i = arr.indexOf(kv[1]); if (i >= 0) arr.splice(i, 1); else arr.push(kv[1]); t.classList.toggle('on'); return; }
     if (d.pcpick && SU) { SU.pc = d.pcpick; SU.ai = SU.ai.filter(function (x) { return x !== d.pcpick; }); SCREENS.setup(); return; }
@@ -1311,10 +1453,14 @@
 
   // ═════════════════════ 啟動 ═════════════════════
   applySet();
+  aiCheck();
+  // 在「AI 設定」改了模型（ai.js 會寫 warmth.ai.rev）、或從別的 App 回來：重新確認一次
+  window.addEventListener('storage', function (e) { if (e.key === 'warmth.ai.rev') aiCheck(true); });
+  document.addEventListener('wos:shown', function () { if (!aiOk() && W.live) aiCheck(true); });
   var hsh = (location.hash || '').slice(1);
   if (hsh === 'shelf' || hsh === 'runs' || hsh === 'explore' || hsh === 'me') go(hsh); else go('hall');
   // 一小時內有預約：提醒
   var soon = CAL.filter(function (e) { return e.at > Date.now() - 600000 && e.at < Date.now() + 3600000; })[0];
   if (soon) setTimeout(function () { var m = modById(soon.modId); toast('提醒：' + fmtTime(soon.at) + ' 預約了《' + (m ? m.title : '跑團') + '》', 4000); }, 900);
-  window.__tr = { get G() { return G; }, S: S, go: go, SAVES: function () { return SAVES; }, act: act, paint: function () { paintEro(); paintFlick(); paintMap(); layoutHots(); }, finish: function (id) { finish(id); } };
+  window.__tr = { get G() { return G; }, AIE: AIE, aiCheck: aiCheck, S: S, go: go, SAVES: function () { return SAVES; }, act: act, paint: function () { paintEro(); paintFlick(); paintMap(); layoutHots(); }, finish: function (id) { finish(id); } };
 })();
