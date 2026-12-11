@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120C08">
+<title>桌遊俱樂部・西洋棋</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="ChessClub" data-fit="flex"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 標題襯線（Cinzel＋思源宋體）＋黑體內文；沒有網路時退回系統字體 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@500;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="chess.css">
+</head>
+<body>
+<div id="cc" data-wos-root data-screen="lobby" data-skin="walnut">
+  <div class="cc-bg" aria-hidden="true"></div>
+  <main id="ccview" class="cc-view"></main>
+  <div id="ccsheet" class="cc-sheetwrap" hidden></div>
+  <div id="cctoast" class="cc-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="chess-engine.js"></script>
+<script src="chess-ai.js"></script>
+<script src="chess-art.js"></script>
+<script src="chess-sfx.js"></script>
+<script src="chess-lines.js"></script>
+<script src="chess-train.js"></script>
+<script src="chess.js"></script>
+</body>
+</html>
