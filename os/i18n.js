@@ -323,6 +323,8 @@
     'fav.remove':         { 'zh-Hant': '移除', 'zh-Hans': '移除', ja: '削除', ko: '삭제', en: 'Remove' },
     'fav.unavailable':    { 'zh-Hant': '收藏夾還沒載入', 'zh-Hans': '收藏夹还没载入', ja: 'お気に入りを読み込めません', ko: '즐겨찾기를 불러오지 못했어요', en: 'Favorites not loaded' },
     'fav.reopen':         { 'zh-Hant': '請從主畫面重新打開。', 'zh-Hans': '请从主画面重新打开。', ja: 'ホームから開き直してください。', ko: '홈에서 다시 열어 주세요.', en: 'Please reopen from the home screen.' },
+    'set.percept':        { 'zh-Hant': 'TA 能感知到什麼', 'zh-Hans': 'TA 能感知到什么', ja: 'TA が感じ取れること', ko: 'TA가 느낄 수 있는 것', en: 'What TA can sense' },
+    'set.percept.sub':    { 'zh-Hant': '到家、下雨、拍了照片……妳的生活有動靜，TA 才敲門', 'zh-Hans': '到家、下雨、拍了照片……你的生活有动静，TA 才敲门', ja: '帰宅、雨、写真……あなたの生活に動きがあったときだけ TA がノックする', ko: '집 도착, 비, 사진…… 생활에 변화가 있을 때만 TA가 노크해요', en: 'Got home, rain, new photos… TA knocks only when your life moves' },
     'set.device':         { 'zh-Hant': '這台手機', 'zh-Hans': '这台手机', ja: 'この端末', ko: '이 기기', en: 'This device' },
     'set.device.sub':     { 'zh-Hant': '這台能做什麼、關著也收得到 TA 的訊息、讓 TA 讀什麼都在這裡', 'zh-Hans': '这台能做什么、关着也收得到 TA 的消息、让 TA 读什么都在这里', ja: 'この端末でできること、閉じていても届く通知、相手に見せるものの設定', ko: '이 기기로 할 수 있는 일, 앱을 닫아도 받는 알림, 상대가 볼 수 있는 것', en: 'What this device can do, notifications while closed, and what TA may read' },
     'set.install':        { 'zh-Hant': '加入主畫面', 'zh-Hans': '添加到主屏幕', ja: 'ホーム画面に追加', ko: '홈 화면에 추가', en: 'Add to Home Screen' },

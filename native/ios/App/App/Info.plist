@@ -64,9 +64,33 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCalendarsUsageDescription</key>
-	<string>TA 幫妳把約好的事加進行事曆（每次都先問過妳）</string>
+	<string>TA 幫妳把約好的事加進行事曆（每次都先問過妳）；妳在「TA 能感知到什麼」打開「日程」後，TA 也會知道快開始的行程</string>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
 	<string>TA 幫妳把約好的事加進行事曆（每次都先問過妳；餘溫只寫入，不讀妳的行事曆）</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>妳在「TA 能感知到什麼」打開「日程」後，TA 會知道接下來一個半小時內要開始的行程（例如「半小時後要開會」）。只在這台手機上讀。</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>妳打開「提醒事項」後，TA 會知道有幾件事過期還沒做。只在這台手機上讀。</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>妳打開「提醒事項」後，TA 會知道有幾件事過期還沒做。只在這台手機上讀。</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>妳在「TA 能感知到什麼」打開的健康項目（睡眠、心率、步數、運動、生理期、心情），會變成 TA 知道的事，例如「昨晚只睡了五個小時」。只讀妳打開的項目，不寫入健康資料。</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>餘溫不寫入妳的健康資料。</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>打開「到了常去的地方」「換了城市」後，妳到家、到公司、換了城市時 TA 會知道。位置在手機上算完，只留「家」「上海」這種標籤，座標不出手機。</string>
+	<key>NSMotionUsageDescription</key>
+	<string>打開「在路上」後，TA 會知道妳正在開車或走路。</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>打開「新照片」後，TA 會知道相簿多了幾張照片、幾張自拍。只數張數，不看照片內容。</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>打開「在聽的歌」後，TA 會知道妳在「音樂」App 播的歌，例如同一首循環了好幾遍。</string>
+	<key>NSFocusStatusUsageDescription</key>
+	<string>打開「專注模式」後，TA 會知道妳開了專注模式，就不吵妳。</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>拍照傳給 TA、在新霓市拍照時要用相機。</string>
 	<key>NSLocalNetworkUsageDescription</key>

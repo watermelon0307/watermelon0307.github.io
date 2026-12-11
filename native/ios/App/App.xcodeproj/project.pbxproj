@@ -34,6 +34,7 @@
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		A01C8333A46FA10543BF0C0C /* WarmthDevicePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37A5C995B71042347B4FD669 /* WarmthDevicePlugin.swift */; };
+		5E1C0A7F2D3B4E6F8A9B0C1D /* PerceptPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1C0A7F2D3B4E6F8A9B0C1E /* PerceptPlugin.swift */; };
 		B50BC59C5A011A49B0CF0D5F /* WarmthWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 2A04F3ED1F4AE42023780782 /* WarmthWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		CA017BB99D2FA639CEB9886A /* WarmthShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 10A4E38851FAA9D57A9CCAC9 /* WarmthShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		CF85D1D2EEBF43A84588FB6A /* ScreenSensePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C34958819856E022F8CF9651 /* ScreenSensePlugin.swift */; };
@@ -89,6 +90,7 @@
 		2A04F3ED1F4AE42023780782 /* WarmthWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WarmthWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		37A5C995B71042347B4FD669 /* WarmthDevicePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WarmthDevicePlugin.swift; sourceTree = "<group>"; };
+		5E1C0A7F2D3B4E6F8A9B0C1E /* PerceptPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PerceptPlugin.swift; sourceTree = "<group>"; };
 		3B2243DBB132099E6256395E /* WarmthIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WarmthIntents.swift; sourceTree = "<group>"; };
 		500FF037C05A182C5BE33651 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
@@ -220,6 +222,7 @@
 				84347B1D6DAD1F7E209C7CE1 /* App.entitlements */,
 				B92523C204D0DF20006442E3 /* PrivacyInfo.xcprivacy */,
 				37A5C995B71042347B4FD669 /* WarmthDevicePlugin.swift */,
+				5E1C0A7F2D3B4E6F8A9B0C1E /* PerceptPlugin.swift */,
 				3B2243DBB132099E6256395E /* WarmthIntents.swift */,
 			);
 			path = App;
@@ -437,6 +440,7 @@
 				8E20B282C96969DD6C6FDF8D /* WarmthBridgeViewController.swift in Sources */,
 				1F7DEDE3E52B0289DADAC10C /* ScreenShare.swift in Sources */,
 				A01C8333A46FA10543BF0C0C /* WarmthDevicePlugin.swift in Sources */,
+				5E1C0A7F2D3B4E6F8A9B0C1D /* PerceptPlugin.swift in Sources */,
 				2110317B476F7D9A9F99A233 /* WarmthIntents.swift in Sources */,
 				3372C84C618DBEC0496758AF /* WarmthCore.swift in Sources */,
 				68DFCEE2015EF03AAD0AD0E5 /* WarmthKit.swift in Sources */,

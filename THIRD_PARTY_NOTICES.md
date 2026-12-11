@@ -272,3 +272,9 @@ SOFTWARE.
 - 位置：`assets/sprites/zuojian/`（左見立繪）、`assets/sprites/linchuang/`（林創立繪）、`assets/vnskin/emptybox/`（對話框、選單字樣、選項條、面板、117 張背景）
 - 來源：遊戲《空盒子》（Empty Box）的官方美術，從遊戲檔案轉成 webp
 - 使用：餘溫的視覺小說模式。專案擁有者表示已取得使用同意（2026-12-10）；著作權屬原權利人，不適用本專案的授權條款
+
+## teleport-computer/perceptkit（感知：yw-percept.js）
+
+- 查核日期：2026-12-11；讀過 `README.md`、`docs/DECISIONS.md`。
+- 授權：Apache-2.0。
+- 本次整合決策：只參考設計想法——持久化後才派送、叫醒與開口分開（「戳醒 ≠ 該開口了」）、紙條只寫「上次之後變了什麼」、快照只給布林不給數字、連續多天的異常只在第一天叫醒、重送不重複提醒、刪資料連帶清掉。`yw-percept.js` 是用 JavaScript 依這些想法獨立寫的，沒有複製 perceptkit 的程式碼（它是 Python 套件）。iOS 採集端 `PerceptPlugin.swift` 也是自己寫的。

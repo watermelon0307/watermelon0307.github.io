@@ -34,6 +34,10 @@ jobs:
           node-version: 22
       - name: 角色戀愛路線不設年齡限制（防止改回）
         run: node tools/char-test/romance-age.test.mjs
+      - name: 感知（她的生活有動靜才叫醒 TA）：判斷層與叫醒工作
+        run: |
+          node tools/percept-test/percept.test.mjs
+          node tools/percept-test/percept-wake.test.mjs
       - name: 安裝 Playwright（Chromium）
         run: |
           npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
