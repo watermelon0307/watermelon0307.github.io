@@ -665,4 +665,75 @@
     ].join('\n');
     document.head.appendChild(s);
   }
+  /* 播放樣式那一排：十八個樣式，畫面一次只放得下五個，第五個剛好貼齊右邊，看起來就像全部了。
+     - 每個縮成 56px，右邊會露出第六個的一截；有東西的那一邊淡出，一看就知道還能往旁邊滑（滑到底那邊就不淡）
+     - 打開播放器、換樣式時，把選中的那個捲到這一排中間（只捲這一排，不會把整個播放器推歪）
+     - 全螢幕播放器本身改成 overflow:clip：模板裡是 overflow:hidden，hidden 還是能被程式捲動，
+       鍵盤 Tab 到外面、或有東西被捲進畫面時，整個播放器會被往左推、右邊露一條黑 */
+  W.adapt('Music', function (inst) {
+    if (!inst || inst.__mxrow) return;
+    inst.__mxrow = true;
+    try { modeRow(); } catch (e) { console.warn('[music-styles] row', e); }
+  });
+
+  function modeRow() {
+    if (!document.getElementById('mx-row-css')) {
+      var fade = 'linear-gradient(90deg,transparent var(--mxa,0px),#000 calc(var(--mxa,0px) + var(--mxl,0px)),#000 calc(var(--mxb,100000px) - var(--mxr,0px)),transparent var(--mxb,100000px))';
+      var s = document.createElement('style');
+      s.id = 'mx-row-css';
+      s.textContent = [
+        '#mfp{overflow:clip!important}',
+        '#mmodes>[data-wk-capsule]{width:max-content!important;-webkit-mask-image:' + fade + ';mask-image:' + fade + '}',
+        '#mmodes>[data-wk-capsule]>button{width:56px!important}'
+      ].join('\n');
+      document.head.appendChild(s);
+    }
+    var row = null, fp = null, seen = '', open = false, q = 0;
+    function calm() { return !!(mq && mq.matches); }
+    function edge() {
+      if (!row) return;
+      var sl = row.scrollLeft, max = row.scrollWidth - row.clientWidth, pad = row.clientLeft + (parseFloat(getComputedStyle(row).paddingLeft) || 0);
+      // 遮罩畫在裡面那條（跟著內容一起捲），所以要換算成它自己的座標
+      row.style.setProperty('--mxa', (sl - pad) + 'px');
+      row.style.setProperty('--mxb', (sl - pad + row.clientWidth) + 'px');
+      row.style.setProperty('--mxl', sl > 2 ? '26px' : '0px');
+      row.style.setProperty('--mxr', sl < max - 2 ? '34px' : '0px');
+    }
+    function center(smooth) {
+      var on = row && row.querySelector('button[aria-pressed="true"]');
+      if (!on) return edge();
+      var max = row.scrollWidth - row.clientWidth;
+      var x = Math.max(0, Math.min(max, on.offsetLeft + on.offsetWidth / 2 - row.clientWidth / 2 + (on.offsetParent === row ? 0 : on.offsetParent.offsetLeft)));
+      if (Math.abs(x - row.scrollLeft) < 2) return edge();
+      try { row.scrollTo({ left: x, behavior: smooth && !calm() ? 'smooth' : 'auto' }); } catch (e) { row.scrollLeft = x; }
+      edge();
+    }
+    function check() {
+      q = 0;
+      var r = document.getElementById('mmodes');
+      if (r !== row) {
+        row = r;
+        if (row && !row.__mxrow) {
+          row.__mxrow = true;
+          row.addEventListener('scroll', edge, { passive: true });
+        }
+        seen = '';
+      }
+      if (!row) return;
+      var f = document.getElementById('mfp');
+      if (f !== fp) { fp = f; if (fp) mo.observe(fp, { attributes: true, attributeFilter: ['aria-hidden', 'aria-pressed'], childList: true, subtree: true }); }
+      var isOpen = !!fp && fp.getAttribute('aria-hidden') !== 'true';
+      var on = row.querySelector('button[aria-pressed="true"]'), key = on ? on.textContent : '';
+      if (isOpen && (!open || key !== seen)) center(open && !!seen);  // 剛打開：直接跳到；開著換樣式：滑過去
+      else if (key !== seen) edge();
+      open = isOpen; seen = key;
+    }
+    function soon() { if (!q) q = requestAnimationFrame(check); }
+    var mo = new MutationObserver(soon);
+    var host = document.getElementById('mroot') || document.body;
+    mo.observe(host, { childList: true });
+    window.addEventListener('resize', function () { if (row) center(false); }, { passive: true });
+    soon();
+    setTimeout(soon, 600);
+  }
 })();

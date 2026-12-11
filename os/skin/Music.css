@@ -191,3 +191,10 @@ html.wk #mroot .mtoast { background: var(--wk-surface-solid); color: var(--wk-in
 
 /* 鍵盤焦點 */
 html.wk #mroot .mk :is(button, a, input):focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 2px; }
+
+/* ── 不能左右滑（2026-12-11）──
+   封面牆的 3D 封面伸出畫面右邊，把音樂首頁撐寬：手機上斜斜一滑，整頁被往左拖 150px（平板 54px），右邊露出一條空白。
+   封面牆延伸到螢幕兩邊（抵掉首頁左右各 18px 的內距）再裁掉，首頁只上下捲。
+   （全螢幕播放器的同一個問題在 os/music-styles.js 修，這份皮不碰播放器） */
+html.wk #mroot #mmain { overflow-x: hidden; }
+html.wk #mroot #mmain .fx-cf { overflow-x: clip; margin-left: -18px; margin-right: -18px; padding-left: 18px; padding-right: 18px; }
