@@ -818,44 +818,39 @@
 @media (min-width: 640px) { .en-ract { grid-template-columns: repeat(4, minmax(0, 1fr)); } .en-rhead h1 { font-size: 52px; } }
 
 /* ═════════════════════ 版面：平板直放、橫放、桌機三欄 ═════════════════════ */
-@media (min-width: 700px) and (orientation: portrait) {
-  .en-game { grid-template-columns: 250px minmax(0, 1fr); grid-template-rows: auto minmax(0, 56%) minmax(0, 1fr) auto; grid-template-areas: "bar bar" "stage stage" "plist panel" "plist act"; }
-  .en-game > .en-plist { display: block; background: color-mix(in srgb, var(--en-bg2) 70%, transparent); box-shadow: 0 -1px 0 var(--en-line), 1px 0 0 var(--en-line); }
-  .en-act { padding-left: 16px; padding-right: 16px; }
-  .en-seat .en-nm { font-size: 12px; max-width: 110px; }
-  .en-bub span { font-size: 13px; }
-}
-@media (orientation: landscape) and (min-width: 700px) {
-  .en-game { grid-template-columns: minmax(0, 1fr) minmax(300px, 34%); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "bar panel" "stage panel" "stage act"; }
-  .en-panel, .en-act { box-shadow: -1px 0 0 var(--en-line); }
-  .en-act { background: color-mix(in srgb, var(--en-panel) 94%, transparent); box-shadow: -1px 0 0 var(--en-line), 0 -1px 0 var(--en-line); }
-}
-@media (orientation: landscape) and (max-height: 560px) {
-  .en-game { grid-template-columns: minmax(0, 1fr) minmax(250px, 40%); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "bar panel" "stage panel" "stage act"; }
-  .en-gbar { padding-top: calc(4px + var(--safe-t)); }
-  .en-panel, .en-act { box-shadow: -1px 0 0 var(--en-line); }
-  .en-cbtn { min-height: 58px; }
-  .en-cart { width: 32px; }
-  .en-over { place-items: start center; }
-  .en-mycard { grid-template-columns: auto minmax(0, 1fr); max-width: 620px; text-align: left; align-items: center; }
-  .en-mycard .en-mk { grid-column: 1 / -1; grid-row: 1; }
-  .en-big { grid-column: 1; grid-row: 2 / span 2; width: min(28vw, 170px, calc((var(--wos-h, 100vh) - 90px) * .6)); }
-  .en-myinfo, .en-mycard .en-tapnote { grid-column: 2; grid-row: 2; }
-  .en-mycard [data-a="gotit"] { grid-column: 2; grid-row: 3; justify-self: start; }
-  .en-myinfo { justify-items: start; }
-}
-@media (min-width: 980px) and (min-height: 600px) and (orientation: landscape) {
-  .en-game { grid-template-columns: 220px minmax(0, 1fr) 320px; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "bar bar bar" "plist stage panel" "plist stage act"; }
-  .en-game > .en-plist { display: block; background: color-mix(in srgb, var(--en-bg2) 55%, transparent); box-shadow: 1px 0 0 var(--en-line); }
-  .en-gbar { padding: calc(10px + var(--safe-t)) 18px 8px; }
-  .en-seat .en-nm { font-size: 12px; max-width: 120px; }
-  .en-bub span { font-size: 13px; }
-  .en-tabs button .ena-ic, .en-tabs button .en-gly { display: none; }
-}
-@media (min-width: 1300px) and (min-height: 700px) and (orientation: landscape) {
-  .en-game { grid-template-columns: 260px minmax(0, 1fr) 380px; }
-  .en-tabs button .ena-ic, .en-tabs button .en-gly { display: inline-grid; }
-}
+/* 版面（(min-width: 700px) and (orientation: portrait)）：由 eternal.js 的 layoutMode() 依「沒開鍵盤時」的大小決定，打字時鍵盤把高度縮小也不換版面；:where() 讓權重和原本的 @media 一樣 */
+:where(#en.lay-pw) .en-game { grid-template-columns: 250px minmax(0, 1fr); grid-template-rows: auto minmax(0, 56%) minmax(0, 1fr) auto; grid-template-areas: "bar bar" "stage stage" "plist panel" "plist act"; }
+:where(#en.lay-pw) .en-game > .en-plist { display: block; background: color-mix(in srgb, var(--en-bg2) 70%, transparent); box-shadow: 0 -1px 0 var(--en-line), 1px 0 0 var(--en-line); }
+:where(#en.lay-pw) .en-act { padding-left: 16px; padding-right: 16px; }
+:where(#en.lay-pw) .en-seat .en-nm { font-size: 12px; max-width: 110px; }
+:where(#en.lay-pw) .en-bub span { font-size: 13px; }
+/* 版面（(orientation: landscape) and (min-width: 700px)）：由 eternal.js 的 layoutMode() 依「沒開鍵盤時」的大小決定，打字時鍵盤把高度縮小也不換版面；:where() 讓權重和原本的 @media 一樣 */
+:where(#en.lay-l) .en-game { grid-template-columns: minmax(0, 1fr) minmax(300px, 34%); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "bar panel" "stage panel" "stage act"; }
+:where(#en.lay-l) .en-panel, :where(#en.lay-l) .en-act { box-shadow: -1px 0 0 var(--en-line); }
+:where(#en.lay-l) .en-act { background: color-mix(in srgb, var(--en-panel) 94%, transparent); box-shadow: -1px 0 0 var(--en-line), 0 -1px 0 var(--en-line); }
+/* 版面（(orientation: landscape) and (max-height: 560px)）：由 eternal.js 的 layoutMode() 依「沒開鍵盤時」的大小決定，打字時鍵盤把高度縮小也不換版面；:where() 讓權重和原本的 @media 一樣 */
+:where(#en.lay-ls) .en-game { grid-template-columns: minmax(0, 1fr) minmax(250px, 40%); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "bar panel" "stage panel" "stage act"; }
+:where(#en.lay-ls) .en-gbar { padding-top: calc(4px + var(--safe-t)); }
+:where(#en.lay-ls) .en-panel, :where(#en.lay-ls) .en-act { box-shadow: -1px 0 0 var(--en-line); }
+:where(#en.lay-ls) .en-cbtn { min-height: 58px; }
+:where(#en.lay-ls) .en-cart { width: 32px; }
+:where(#en.lay-ls) .en-over { place-items: start center; }
+:where(#en.lay-ls) .en-mycard { grid-template-columns: auto minmax(0, 1fr); max-width: 620px; text-align: left; align-items: center; }
+:where(#en.lay-ls) .en-mycard .en-mk { grid-column: 1 / -1; grid-row: 1; }
+:where(#en.lay-ls) .en-big { grid-column: 1; grid-row: 2 / span 2; width: min(28vw, 170px, calc((var(--wos-h, 100vh) - 90px) * .6)); }
+:where(#en.lay-ls) .en-myinfo, :where(#en.lay-ls) .en-mycard .en-tapnote { grid-column: 2; grid-row: 2; }
+:where(#en.lay-ls) .en-mycard [data-a="gotit"] { grid-column: 2; grid-row: 3; justify-self: start; }
+:where(#en.lay-ls) .en-myinfo { justify-items: start; }
+/* 版面（(min-width: 980px) and (min-height: 600px) and (orientation: landscape)）：由 eternal.js 的 layoutMode() 依「沒開鍵盤時」的大小決定，打字時鍵盤把高度縮小也不換版面；:where() 讓權重和原本的 @media 一樣 */
+:where(#en.lay-xl) .en-game { grid-template-columns: 220px minmax(0, 1fr) 320px; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "bar bar bar" "plist stage panel" "plist stage act"; }
+:where(#en.lay-xl) .en-game > .en-plist { display: block; background: color-mix(in srgb, var(--en-bg2) 55%, transparent); box-shadow: 1px 0 0 var(--en-line); }
+:where(#en.lay-xl) .en-gbar { padding: calc(10px + var(--safe-t)) 18px 8px; }
+:where(#en.lay-xl) .en-seat .en-nm { font-size: 12px; max-width: 120px; }
+:where(#en.lay-xl) .en-bub span { font-size: 13px; }
+:where(#en.lay-xl) .en-tabs button .ena-ic, :where(#en.lay-xl) .en-tabs button .en-gly { display: none; }
+/* 版面（(min-width: 1300px) and (min-height: 700px) and (orientation: landscape)）：由 eternal.js 的 layoutMode() 依「沒開鍵盤時」的大小決定，打字時鍵盤把高度縮小也不換版面；:where() 讓權重和原本的 @media 一樣 */
+:where(#en.lay-xxl) .en-game { grid-template-columns: 260px minmax(0, 1fr) 380px; }
+:where(#en.lay-xxl) .en-tabs button .ena-ic, :where(#en.lay-xxl) .en-tabs button .en-gly { display: inline-grid; }
 
 /* ═════════════════════ 減少動態、關閉閃爍 ═════════════════════ */
 #en.en-reduce *, #en.en-reduce *::before, #en.en-reduce *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
