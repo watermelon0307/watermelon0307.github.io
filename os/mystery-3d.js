@@ -10,12 +10,19 @@
    MYS3D.supported   能不能建立 WebGL2（＝W3D.supported）。false 時 hall()／booth() 仍回傳控制器，但所有方法都不做事、ctl.error＝'W3D_NO_WEBGL'
    MYS3D.zones       大廳的十個區域 [{ id, name, en }]      MYS3D.themes   七種主題 [{ id, name }]
 
-   ── 大廳 MYS3D.hall(el, { avatar:{ name, color, url? }, onZone(zoneId), onReady() }) → ctl ─────────────────────────
-     可以走動的館：點地板走過去（tap-to-walk）；走進某個區域的範圍、或點區域的招牌（點招牌會立刻觸發、並走過去）→ onZone(zoneId)。
+   ── 大廳 MYS3D.hall(el, { avatar:{ name, color, url? }, onZone(zoneId), onReady(), labels?, labelInset? }) → ctl ────────
+     可以走動的館：點地板走過去（tap-to-walk），點區域的招牌或區域名牌就進入那個區域。
+     onZone(zoneId) 什麼時候觸發：
+       · 點招牌、點名牌 → 立刻觸發一次，角色再走過去（走到了不會再觸發）
+       · 自己點地板走動 → 只看「停下來的位置」：停在某個區域裡才觸發一次；路過不算；停在同一個區域不重複，離開後再回來才會再觸發
+       · ctl.go() → 永遠不觸發（不管起點、路上、終點在哪個區域）
+     區域名牌：疊在 canvas 上的 HTML 按鈕（class mys3d-zl），畫面內的浮在區域上方，畫面外的貼在邊緣、箭頭指向那個區域；手機直式也全部看得到、可以點。
+       labels:false 不要名牌；labelInset:{ top, right, bottom, left }（px）讓出畫面邊緣給自己的 UI（例如上方標題列、下方說明文字）
      zoneId：'reception' 接待大廳｜'shelf' 劇本陳列室｜'cinema' 放映廳｜'dressing' 更衣室｜'booth' 推理包廂｜'whisper' 私密談話室｜
              'evidence' 證物收藏室｜'review' 復盤劇院｜'honor' 榮譽展覽館｜'studio' 創作者工作室
-     ctl.go(zoneId) → Promise<true|false>   讓角色走到那個區域（程式呼叫的移動不會再觸發 onZone；被點地板打斷回 false）
+     ctl.go(zoneId) → Promise<true|false>   讓角色走到那個區域（會繞過家具和隔間；不觸發 onZone；被點地板打斷回 false）
      ctl.setView('third'|'first'|'top')     第三人稱（預設，拖曳轉視角、雙指／滾輪縮放）｜第一人稱（拖曳轉頭）｜俯視
+                                            第三人稱和俯視時，鏡頭和角色之間的柱子、家具會用網點自動挖空，角色不會被擋住
      ctl.dispose()                          釋放所有資源
      另外：ctl.ready（Promise）、ctl.stage、ctl.zone（目前所在區域或 null）、ctl.view、ctl.where() → { x, z, zone }
    avatar.url：.vrm 網址（或 'vrm:<形象 id>'，要先載入 avatar-store.js）會試著用 vendor/three-vrm 載入 VRM 形象，失敗就用內建的二次元人物；
@@ -44,6 +51,7 @@
                                    'ending' 結局（鏡頭緩慢推遠、暗場；一直維持到 fx('clear') 或 setPhase）
                                    'clear' 把以上全部收掉
      ctl.setView('third'|'first'|'top')   ctl.setHorror({ level, jump })   ctl.dispose()
+     娃娃屋剖面：鏡頭轉到牆外或貼近牆面時，那面牆自動用網點挖空；俯視時天花板挖空（地板永遠不挖）
      另外：ctl.ready、ctl.stage、ctl.area（目前區域 id）、ctl.layout() → { seats:[{ id, x, y, visible }] }（畫布內像素，擺 HTML 用）
    恐怖：level 控制燈光閃爍、陰影（暗角、霧、遠處慢慢浮現又消失的黑影）、音效（低頻嗡鳴、木頭聲、心跳；Web Audio 現場合成，第一次點畫面後才會出聲）。
          jump＝false 時絕不做突然的驚嚇（只有緩慢的變化）；jump＝true 且 level≥1 才會偶爾突然熄燈＋閃現。
@@ -246,7 +254,7 @@ function batch() {
       _q.setFromEuler(_e.set(o.rx || 0, o.ry || 0, o.rz || 0, o.order || 'XYZ'));
       if (o.q) _q.copy(o.q);
       const s = o.s; if (Array.isArray(s)) _s.set(s[0], s[1], s[2]); else _s.setScalar(s == null ? 1 : s);
-      const p = o.p || [0, 0, 0]; _m4.compose(_p.set(p[0], p[1], p[2]), _q, _s); _m4.premultiply(stack[stack.length - 1]);
+      const p = o.p || [0, 0, 0]; _m4.compose(_p.set(p[0], p[1], p[2]), _q, _s); if (o.m) _m4.premultiply(o.m); _m4.premultiply(stack[stack.length - 1]);
       g.applyMatrix4(_m4);
       if (o.uv) { GEO.boxUV(g, o.uv); }
       if (o.c != null) paintGeo(g, o.c);
@@ -267,10 +275,18 @@ function batch() {
       return B.add(key, g, Object.assign({}, o, { p: a, q, rx: 0, ry: 0, rz: 0 }));
     },
     get size() { let n = 0; groups.forEach((l) => { n += l.length; }); return n; },
+    // 取出還沒合併的幾何（key → 幾何陣列），之後再搬去別的 batch 合併（道具的靜態部分用）
+    geos() { const out = new Map(groups); groups.clear(); return out; },
     keys() { return [...groups.keys()]; },
     // 合併：每個 key 一個 Mesh，材質由 pal.get(key) 決定
     build(parent, pal, o) {
       o = o || {}; const out = {};
+      // 沒貼圖、不透明的單色材質：把顏色寫進頂點色，併進同粗糙度的共用材質（少很多 draw call，畫面一樣）
+      if (pal.fold) [...groups.keys()].forEach((key) => {
+        const fk = pal.fold(key, o); if (!fk || fk === key) return;
+        const c = pal.get(key).color, list = groups.get(key); list.forEach((g) => paintGeo(g, c));
+        groups.delete(key); if (!groups.has(fk)) groups.set(fk, []); groups.get(fk).push(...list);
+      });
       groups.forEach((list, key) => {
         if (!list.length) return;
         const hasC = list.some((g) => g.attributes.color), wantC = pal.vc(key);
@@ -309,9 +325,25 @@ const BASE_MATS = {
   mirror: () => new T.MeshStandardMaterial({ color: '#c9ced6', roughness: 0.03, metalness: 1, envMapIntensity: 1.5 }),
   black: () => new T.MeshStandardMaterial({ color: '#08070a', roughness: 0.9 })
 };
+// 會在執行中被動畫改顏色／透明度的材質不能併
+const NOFOLD = new Set(['floor', 'ceil', 'wall', 'glass', 'mirror', 'fig', 'curtainS', 'fire', 'tubeBad', 'bulbA', 'bulbB', 'neonA', 'signs', 'signs2', 'staticT', 'rainfx', 'outside', 'snowfx']);
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 function palette(defs) {
   const cache = new Map(); defs = defs || {};
   const P = {
+    fold(k, o) {
+      if (NOFOLD.has(k) || k === 'vc' || k === 'vcm' || k === 'glow' || k.indexOf('fold:') === 0) return null;
+      if (o && (o.noFold || (o.noShadow && o.noShadow.indexOf(k) >= 0))) return null;
+      const m = P.get(k);
+      if (!m || m.type !== 'MeshStandardMaterial' || m.vertexColors || m.transparent || m.side !== T.FrontSide || (m.userData && (m.userData.w3d || m.userData.noFold)) || own(m, 'onBeforeCompile')) return null;
+      if (m.map || m.emissiveMap || m.normalMap || m.roughnessMap || m.metalnessMap || m.alphaMap || m.aoMap || m.bumpMap || m.lightMap || m.displacementMap || m.envMap) return null;
+      if (m.emissive.r + m.emissive.g + m.emissive.b > 0.001 || m.envMapIntensity !== 1 || m.opacity < 1 || m.alphaTest > 0 || m.flatShading || m.wireframe || !m.toneMapped || !m.fog || m.polygonOffset || !m.depthWrite || !m.depthTest || !m.visible) return null;
+      const r = Math.round(m.roughness * 4) / 4, me = m.metalness < 0.25 ? 0 : m.metalness < 0.75 ? 0.5 : 1;
+      if (me === 0 && r === 0.75) return 'vc';
+      const fk = 'fold:' + r + ':' + me;
+      if (!defs[fk]) defs[fk] = () => new T.MeshStandardMaterial({ vertexColors: true, roughness: r, metalness: me });
+      return fk;
+    },
     defs,
     get(k) { if (!cache.has(k)) cache.set(k, P.make(k)); return cache.get(k); },
     make(k) { const f = defs[k] || BASE_MATS[k]; if (!f) { warn('沒有這個材質：' + k); return new T.MeshStandardMaterial({ color: '#888888' }); } return f(); },
@@ -334,13 +366,174 @@ function basicTex(map, o) {
 // 用平面幾何的 UV 取圖集的一格
 function uvRect(g, u0, v0, u1, v1) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, lerp(u0, u1, uv.getX(i)), lerp(v0, v1, uv.getY(i))); return g; }
 
+/* ───────────────────────── 剖面：擋住視線的牆、柱子用網點慢慢挖空 ─────────────────────────
+   兩種模式可同時開：
+   圓形（大廳）：畫面上角色周圍一圈、比角色離鏡頭近的東西挖掉，角色永遠看得到。
+   帶狀（包廂）：鏡頭貼近或跑到某面牆外時，那面牆附近 band 公尺內的東西挖掉；俯視時把天花板附近的吊燈也挖掉。
+   地面（y<0.03）一律不挖。所有材質共用同一組 uniform，每幀改數字就好，不會重新編譯。 */
+const CUT_FRAG = `
+{
+  float cutK = 1.0;
+  if ( vCutW.y > 0.03 ) {
+    if ( uCutOn.x > 0.5 && vCutC.z < uCut.w ) {
+      vec2 cutD = ( vCutC.xy / vCutC.z - uCut.xy ) * vec2( uCutOn.z, 1.0 );
+      cutK = min( cutK, smoothstep( 0.62, 1.0, length( cutD ) / uCut.z ) );
+    }
+    if ( uCutOn.y > 0.5 ) {
+      float cutE = uBand.x, cutS = 0.12;
+      if ( uSide.x > 0.5 ) cutK = min( cutK, smoothstep( cutE - cutS, cutE, vCutW.x - uBox.x ) );
+      if ( uSide.y > 0.5 ) cutK = min( cutK, smoothstep( cutE - cutS, cutE, uBox.z - vCutW.x ) );
+      if ( uSide.z > 0.5 ) cutK = min( cutK, smoothstep( cutE - cutS, cutE, vCutW.z - uBox.y ) );
+      if ( uSide.w > 0.5 ) cutK = min( cutK, smoothstep( cutE - cutS, cutE, uBox.w - vCutW.z ) );
+      if ( uBand.z > 0.5 ) cutK = min( cutK, 1.0 - smoothstep( uBand.y - cutS, uBand.y, vCutW.y ) );
+    }
+  }
+  if ( cutK < 0.999 && cutK <= fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard;
+}`;
+function makeCut() {
+  const u = { uCut: { value: new T.Vector4(0, 0, 0.3, 0) }, uCutOn: { value: new T.Vector4(0, 0, 1, 0) }, uBox: { value: new T.Vector4(-5, -5, 5, 5) }, uSide: { value: new T.Vector4() }, uBand: { value: new T.Vector4(0.35, 99, 0, 0) } };
+  const patch = (m) => {
+    if (!m || !m.userData || m.userData.mysCut || m.userData.mysNoCut || m.isShaderMaterial) return;
+    if (!(m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return;
+    m.userData.mysCut = true;
+    const prev = own(m, 'onBeforeCompile') ? m.onBeforeCompile : null, prevKey = own(m, 'customProgramCacheKey') ? m.customProgramCacheKey : null;
+    m.onBeforeCompile = function (sh, r) {
+      if (prev) prev.call(this, sh, r);
+      Object.assign(sh.uniforms, u);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCutW; varying vec3 vCutC;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 cutP = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\ncutP = instanceMatrix * cutP;\n#endif\nvCutW = ( modelMatrix * cutP ).xyz; vCutC = gl_Position.xyw; }');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCutW; varying vec3 vCutC; uniform vec4 uCut; uniform vec4 uCutOn; uniform vec4 uBox; uniform vec4 uSide; uniform vec4 uBand;')
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + CUT_FRAG);
+    };
+    m.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : prev ? prev.toString() : '') + '|mys-cut'; };
+    m.needsUpdate = true;
+  };
+  const C = {
+    u,
+    patch,
+    patchTree(root) { root.traverse((o) => { if (o.isMesh && o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(patch); }); },
+    // 圓形：p＝角色中心（世界座標），h＝角色身高
+    circle(cam, p, h, on) {
+      u.uCutOn.value.x = on ? 1 : 0; if (!on) return;
+      const a = _cv.copy(p).project(cam), b = _cv2.copy(p).add(_cv3.set(0, h * 0.5, 0)).project(cam);
+      _cv3.copy(p).applyMatrix4(cam.matrixWorldInverse);
+      u.uCut.value.set(a.x, a.y, Math.max(0.08, Math.abs(b.y - a.y) * 1.25), -_cv3.z - 0.45);
+      u.uCutOn.value.z = cam.aspect || 1;
+    },
+    // 帶狀：box＝牆的內側 [x0,z0,x1,z1]；鏡頭離某面牆不到 near 公尺或在牆外就挖那面；ceilY＞0 時挖掉這個高度以上
+    band(camPos, box, band, ceilY, near) {
+      const v = u.uSide.value, nr = near == null ? 0.3 : near;
+      u.uBox.value.set(box[0], box[1], box[2], box[3]);
+      v.set(camPos.x < box[0] + nr ? 1 : 0, camPos.x > box[2] - nr ? 1 : 0, camPos.z < box[1] + nr ? 1 : 0, camPos.z > box[3] - nr ? 1 : 0);
+      u.uBand.value.set(band, ceilY > 0 ? ceilY : 99, ceilY > 0 ? 1 : 0, 0);
+      u.uCutOn.value.y = v.x + v.y + v.z + v.w + u.uBand.value.z > 0 ? 1 : 0;
+    }
+  };
+  return C;
+}
+const _cv = new T.Vector3(), _cv2 = new T.Vector3(), _cv3 = new T.Vector3();
+
+/* ───────────────────────── 光暈合併：所有柔光暈畫成一個 mesh（每幀面向鏡頭） ─────────────────────────
+   make(color, size, opacity) 回傳一個空的 Object3D：照常 add 到場景、改 .material.opacity、.visible 就好。 */
+function haloBatch(scene) {
+  const items = [], tmp = FX.halo('#ffffff', 1, 1), tex = tmp.material.map; tmp.material.dispose();
+  const mat = new T.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+  let cap = 0, geo = null;
+  const mesh = new T.Mesh(new T.BufferGeometry(), mat); mesh.frustumCulled = false; mesh.userData.noPick = true; mesh.name = 'mys:halos'; scene.add(mesh);
+  const grow = (n) => {
+    cap = Math.max(16, n * 2); if (geo) geo.dispose();
+    geo = new T.BufferGeometry(); const idx = new Uint16Array(cap * 6), uv = new Float32Array(cap * 8);
+    for (let i = 0; i < cap; i++) { idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6); uv.set([0, 0, 1, 0, 1, 1, 0, 1], i * 8); }
+    geo.setIndex(new T.BufferAttribute(idx, 1)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    geo.setAttribute('position', new T.BufferAttribute(new Float32Array(cap * 12), 3)); geo.setAttribute('color', new T.BufferAttribute(new Float32Array(cap * 16), 4));
+    mesh.geometry = geo;
+  };
+  const R = new T.Vector3(), U = new T.Vector3(), P = new T.Vector3();
+  const visUp = (o) => { for (; o; o = o.parent) { if (!o.visible) return false; if (o.isScene) return true; } return false; };
+  return {
+    mesh,
+    make(color, size, opacity) {
+      const o = new T.Object3D(); o.name = 'mys:halo'; o.userData.noPick = true;
+      o.userData.halo = { c: new T.Color(color || '#ffd9a0'), size: size || 0.5 };
+      o.material = { opacity: opacity == null ? 0.6 : opacity, color: o.userData.halo.c, userData: {}, dispose: noop };
+      items.push(o); return o;
+    },
+    remove(o) { const i = items.indexOf(o); if (i >= 0) items.splice(i, 1); },
+    update(cam) {
+      const list = items.filter((o) => o.material.opacity > 0.003 && o.parent && visUp(o));
+      if (list.length > cap) grow(list.length);
+      if (!list.length) { mesh.visible = false; return; }
+      mesh.visible = true;
+      const e = cam.matrixWorld.elements; R.set(e[0], e[1], e[2]).normalize(); U.set(e[4], e[5], e[6]).normalize();
+      const pa = geo.attributes.position.array, ca = geo.attributes.color.array;
+      list.forEach((o, i) => {
+        o.updateWorldMatrix(true, false); P.setFromMatrixPosition(o.matrixWorld);
+        const h = o.userData.halo, s = h.size * 0.5 * o.scale.x, c = o.material.color || h.c, a = o.material.opacity;
+        for (let k = 0; k < 4; k++) {
+          const sx = k === 0 || k === 3 ? -1 : 1, sy = k < 2 ? -1 : 1, j = (i * 4 + k) * 3, q = (i * 4 + k) * 4;
+          pa[j] = P.x + (R.x * sx + U.x * sy) * s; pa[j + 1] = P.y + (R.y * sx + U.y * sy) * s; pa[j + 2] = P.z + (R.z * sx + U.z * sy) * s;
+          ca[q] = c.r; ca[q + 1] = c.g; ca[q + 2] = c.b; ca[q + 3] = a;
+        }
+      });
+      geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true; geo.setDrawRange(0, list.length * 6);
+    },
+    dispose() { if (geo) geo.dispose(); mat.dispose(); }
+  };
+}
+
+/* 會動的一小組東西（布簾、火焰）合成一個 mesh：每幀照各自假物件的 position/rotation/scale 重算頂點 */
+function liveMerge(parent, mat, items) {
+  const geos = items.map((it) => normGeo(it.geo)), merged = T.mergeGeometries(geos, false);
+  geos.forEach((g) => g.dispose());
+  const pos = merged.attributes.position, nrm = merged.attributes.normal, P0 = pos.array.slice(), N0 = nrm.array.slice(), ranges = [];
+  let at = 0; geos.forEach((g) => { ranges.push([at, g.attributes.position.count]); at += g.attributes.position.count; });
+  const mesh = new T.Mesh(merged, mat); mesh.frustumCulled = false; mesh.userData.noPick = true; parent.add(mesh);
+  const v = new T.Vector3(), nm = new T.Matrix3();
+  const update = () => {
+    items.forEach((it, k) => {
+      it.o.updateMatrix(); const m = it.o.matrix, [a, n] = ranges[k]; nm.getNormalMatrix(m);
+      for (let i = a; i < a + n; i++) {
+        v.set(P0[i * 3], P0[i * 3 + 1], P0[i * 3 + 2]).applyMatrix4(m); pos.array[i * 3] = v.x; pos.array[i * 3 + 1] = v.y; pos.array[i * 3 + 2] = v.z;
+        v.set(N0[i * 3], N0[i * 3 + 1], N0[i * 3 + 2]).applyMatrix3(nm).normalize(); nrm.array[i * 3] = v.x; nrm.array[i * 3 + 1] = v.y; nrm.array[i * 3 + 2] = v.z;
+      }
+    });
+    pos.needsUpdate = true; nrm.needsUpdate = true;
+  };
+  update();
+  return { mesh, update };
+}
+
 /* ───────────────────────── 二次元人物（程式建的簡化模型） ───────────────────────── */
 const SKINS = ['#ffe6d6', '#fbdcc8', '#f1cdb2', '#e8bf9f'];
 const HAIRS = ['#2b2230', '#3d2a22', '#6e4029', '#d8d2e6', '#6b1d2f', '#22294a', '#e8c98a', '#3a3a40', '#8c5a8f', '#a9483a'];
+// 頭的骨頭：頂點屬性 hb＝1 的點跟著 uHeadM 轉（頭相對身體的矩陣）
+const ZERO_M = new T.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1);
+const boneVS = (vs) => vs.replace('#include <common>', '#include <common>\nattribute float hb;\nuniform mat4 uHeadM;')
+  .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif ( hb > 0.5 ) objectNormal = mat3( uHeadM ) * objectNormal;')
+  .replace('#include <begin_vertex>', '#include <begin_vertex>\nif ( hb > 0.5 ) transformed = ( uHeadM * vec4( transformed, 1.0 ) ).xyz;');
+function boneMerge(bm, hm, head, base) {
+  const bg = bm.geometry, hg = hm.geometry;
+  if (Object.keys(bg.attributes).sort().join() !== Object.keys(hg.attributes).sort().join()) return null;
+  bg.setAttribute('hb', new T.BufferAttribute(new Float32Array(bg.attributes.position.count), 1));
+  hg.setAttribute('hb', new T.BufferAttribute(new Float32Array(hg.attributes.position.count).fill(1), 1));
+  let g = null; try { g = T.mergeGeometries([bg, hg], false); } catch (e) { g = null; }
+  if (!g) return null;
+  bg.dispose(); hg.dispose(); g.computeBoundingSphere(); g.boundingSphere.radius += 0.05;
+  const U = { uHeadM: { value: head.matrix } };
+  const mat = base.clone(); mat.userData = { mysNoCut: true, boneU: U };
+  mat.onBeforeCompile = (sh) => { sh.uniforms.uHeadM = U.uHeadM; sh.vertexShader = boneVS(sh.vertexShader); };
+  mat.customProgramCacheKey = () => 'mys-bone';
+  const m = new T.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; m.name = 'mys:fig';
+  const dm = new T.MeshDepthMaterial({ depthPacking: 3201 });   // RGBADepthPacking
+  dm.onBeforeCompile = (sh) => { sh.uniforms.uHeadM = U.uHeadM; sh.vertexShader = boneVS(sh.vertexShader); }; dm.customProgramCacheKey = () => 'mys-bone-depth';
+  m.customDepthMaterial = dm;
+  m.userData.boneU = U;
+  return m;
+}
 function figureKit(pal) {
   return {
     body: pal.get('fig'),
-    face: (map) => new T.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+    face: (map) => { const m = new T.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.userData.mysNoCut = true; return m; }
   };
 }
 // 臉：四格（睜眼閉嘴／睜眼張嘴／閉眼閉嘴／閉眼張嘴），每格 192×144
@@ -432,7 +625,7 @@ function chibi(o, kit) {
       BB.rbox('fig', 0.065, 0.045, 0.11, 0.016, [sx * 0.058, -0.375, 0.02], { c: shoe });
     }
   }
-  const bodyMesh = mkMesh(BB); if (bodyMesh) body.add(bodyMesh);
+  const bodyMesh = mkMesh(BB);
   if (walk) {
     for (const sx of [-1, 1]) {
       const A = new T.Group(); A.position.set(sx * 0.112, 0.21, 0); body.add(A);
@@ -475,7 +668,10 @@ function chibi(o, kit) {
     HB.cyl('fig', R * 1.28, R * 1.32, 0.012, [0, HC + 0.055, 0.0], { rx: -0.25, c: '#5a3d29', seg: 24 });
     HB.add('fig', new T.TorusGeometry(R * 0.98, 0.012, 5, 24), { p: [0, HC + 0.075, -0.004], rx: PI / 2 - 0.25, c: acc });
   }
-  const headMesh = mkMesh(HB); if (headMesh) head.add(headMesh);
+  const headMesh = mkMesh(HB);
+  const merged = bodyMesh && headMesh && kit.bone !== false ? boneMerge(bodyMesh, headMesh, head, kit.body) : null;
+  const boneU = merged ? merged.userData.boneU : null;
+  if (merged) body.add(merged); else { if (bodyMesh) body.add(bodyMesh); if (headMesh) head.add(headMesh); }
   // 臉（四格貼圖，換 offset 切表情）
   const fc = cv(768, 144), fx = fc.getContext('2d');
   drawFace(fx, eye, { brow: shade(hair, 0.8) }, !!o.glasses || (h >>> 15) % 7 === 0);
@@ -492,12 +688,15 @@ function chibi(o, kit) {
     const rim = new T.Mesh(new T.TorusGeometry(0.035, 0.005, 5, 20), MAT.gold({})); rim.position.copy(bm.position); rim.rotation.x = -0.15; body.add(rim);
   }
   // 說話時的光暈
-  const halo = FX.halo(acc, 0.85, 0); halo.position.set(0, hipY + 0.42, -0.12); halo.userData.noPick = true; g.add(halo);
+  const halo = (kit.halo || FX.halo)(acc, 0.85, 0); halo.position.set(0, hipY + 0.42, -0.12); halo.userData.noPick = true; g.add(halo);
 
   // ── 動作 ──
   const st = { t: r() * 10, blinkAt: 1 + r() * 3, blinkT: 0, speak: false, mouth: 0, look: null, ly: 0, lp: 0, walk: 0, phase: 0, nod: 0, dim: 0, bob: 0 };
   const tmp = V3(), wq = new T.Quaternion();
   g.head = head; g.body = body; g.faceTex = faceTex; g.accent = accent; g.R = R; g.halo = halo;
+  g.faceMesh = face; g.faceGeo = fg; g.faceCanvas = fc; g.HC = HC; g.faceFrame = 0; g.headHidden = false;
+  // 第一人稱時把自己的頭藏起來（頭已經併進身體的 mesh，用矩陣把它縮成一點）
+  g.setHeadHidden = (b) => { g.headHidden = !!b; if (boneU) boneU.uHeadM.value = b ? ZERO_M : head.matrix; else if (headMesh) headMesh.visible = !b; face.visible = !b && !g.faceMerged; return g; };
   g.headWorld = (out) => head.localToWorld((out || V3()).set(0, HC, 0));
   g.setSpeak = (b) => { st.speak = !!b; return g; };
   g.setWalk = (v) => { st.walk = clamp(v || 0, 0, 1); return g; };
@@ -512,7 +711,7 @@ function chibi(o, kit) {
     // 嘴
     let mo = 0; if (st.speak) { const s = Math.sin(t * 13.5) + Math.sin(t * 7.7 + 1.3) * 0.6 + (n1(t * 5) - 0.5); mo = s > 0.1 ? 1 : 0; }
     const frame = (st.blinkT > 0 ? 2 : 0) + mo;
-    faceTex.offset.x = frame * 0.25;
+    faceTex.offset.x = frame * 0.25; g.faceFrame = frame;
     // 看向某處（只轉頭）
     let ty = 0, tp = 0;
     if (st.look) { tmp.copy(st.look); head.parent.worldToLocal(tmp); tmp.sub(head.position); tmp.y -= HC; ty = clamp(Math.atan2(tmp.x, tmp.z), -0.95, 0.95); tp = clamp(-Math.atan2(tmp.y, Math.hypot(tmp.x, tmp.z)), -0.35, 0.4); }
@@ -602,15 +801,30 @@ function screenLayer(stage) {
   const vig = ctex('vignette', 256, 256, (x, W, H) => { const g = x.createRadialGradient(W / 2, H / 2, W * 0.16, W / 2, H / 2, W * 0.72); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.3)'); g.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = g; x.fillRect(0, 0, W, H); }, { repeat: false });
   const grain = texOf(grainCanvas(128, 11), { repeat: true }); grain.repeat.set(5, 5);
   const stripes = texOf((() => { const c = cv(64, 64), x = c.getContext('2d'), r = rng(19); for (let j = 0; j < 64; j++) { const v = r(); x.fillStyle = v > 0.66 ? 'rgba(255,40,90,.9)' : v > 0.33 ? 'rgba(40,255,230,.9)' : 'rgba(255,255,255,.8)'; x.fillRect(0, j, 64, r() > 0.5 ? 1 : 2); } return c; })(), { repeat: true });
-  const L = {
-    tint: plane(mb({ color: '#c8b38c' })),
-    soft: plane(mb({ map: vig, color: '#f6ecd9' })),
-    red: plane(mb({ color: '#5a0610' })),
-    dark: plane(mb({ map: vig, color: '#000000' })),
-    grain: plane(mb({ map: grain })),
-    bands: [], text: null, clock: null, flash: null, fade: null
+  // 全螢幕的幾層（褪色、柔光、紅、暗角、雜訊／閃白、暗場）各合成一片：照原本的先後順序在 shader 裡一層一層疊，畫面一樣、只要 1～2 次繪製
+  // m：0 單色、1 暗角貼圖當遮罩、2 雜訊貼圖
+  const grainOff = new T.Vector2();
+  const comp = (layers) => {
+    const n = layers.length, body = layers.map((l, i) => {
+      const a = l.m === 1 ? 'uA[' + i + '] * vg' : l.m === 2 ? 'uA[' + i + '] * gr.a' : 'uA[' + i + ']', rgb = l.m === 2 ? 'uC[' + i + '] * gr.rgb' : 'uC[' + i + ']';
+      return '  { float a = ' + a + '; vec3 c = linearToOutputTexel( vec4( ' + rgb + ', 1.0 ) ).rgb; acc = vec4( c * a + acc.rgb * ( 1.0 - a ), a + acc.a * ( 1.0 - a ) ); }';
+    }).join('\n');
+    const mat = new T.ShaderMaterial({
+      uniforms: { tVig: { value: vig }, tGrain: { value: grain }, uOff: { value: grainOff }, uC: { value: layers.map((l) => new T.Color(l.c)) }, uA: { value: layers.map(() => 0) } },
+      vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+      fragmentShader: 'uniform sampler2D tVig; uniform sampler2D tGrain; uniform vec2 uOff; uniform vec3 uC[' + n + ']; uniform float uA[' + n + ']; varying vec2 vUv;\nvoid main() {\n  float vg = texture2D( tVig, vUv ).a; vec4 gr = texture2D( tGrain, vUv * 5.0 + uOff );\n  vec4 acc = vec4( 0.0 );\n' + body + '\n  gl_FragColor = acc;\n}',
+      transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false, premultipliedAlpha: true   // 一般混合＋預乘：ONE, ONE_MINUS_SRC_ALPHA，等於一層一層疊上去
+    });
+    const m = plane(mat); m.userData.mysNoCut = true; m.userData.idx = {}; layers.forEach((l, i) => { m.userData.idx[l.k] = i; }); return m;
   };
-  for (let i = 0; i < 5; i++) L.bands.push(plane(mb({ map: stripes, blending: T.AdditiveBlending })));
+  const under = comp([{ k: 'tint', c: '#c8b38c' }, { k: 'soft', c: '#f6ecd9', m: 1 }, { k: 'red', c: '#5a0610' }, { k: 'dark', c: '#000000', m: 1 }, { k: 'grain', c: '#ffffff', m: 2 }]);
+  const L = { comps: [under], bands: [], text: null, clock: null };
+  // 雜訊條（meta）：五條併成一個 mesh；L.bands 是五個代理物件（visible／position／scale／material.opacity），每格把看得到的寫進頂點
+  const bandGeo = new T.BufferGeometry(), bandPos = new Float32Array(60), bandUv = new Float32Array(40), bandIdx = [];
+  for (let i = 0; i < 5; i++) { bandUv.set([0, 1, 1, 1, 0, 0, 1, 0], i * 8); bandIdx.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 2, i * 4 + 3, i * 4 + 1); }
+  bandGeo.setAttribute('position', new T.BufferAttribute(bandPos, 3)); bandGeo.setAttribute('uv', new T.BufferAttribute(bandUv, 2)); bandGeo.setIndex(bandIdx);
+  const bandMesh = new T.Mesh(bandGeo, mb({ map: stripes, blending: T.AdditiveBlending })); bandMesh.renderOrder = 9000 + (order++); bandMesh.frustumCulled = false; bandMesh.userData.noPick = true; bandMesh.visible = false; root.add(bandMesh);
+  for (let i = 0; i < 5; i++) L.bands.push({ visible: false, position: new T.Vector3(), scale: new T.Vector3(1, 1, 1), material: { opacity: 0 } });
   // 異常文字（meta）：一張會換字的貼圖
   const tc = cv(1024, 192), tx = tc.getContext('2d'), tt = texOf(tc, { mip: false });
   L.text = plane(mb({ map: tt }));
@@ -636,22 +850,32 @@ function screenLayer(stage) {
   const hand = (len, w) => { const g = new T.PlaneGeometry(w, len); g.translate(0, len / 2 - 0.02, 0); const m = addM(new T.Mesh(g, mb({ color: '#ffd9a0', blending: T.AdditiveBlending, opacity: 1 }))); clk.add(m); return m; };
   const hH = hand(0.26, 0.022), hM = hand(0.38, 0.014);
   L.hands = [hH, hM]; L.clockMats = [cf.material, hH.material, hM.material];
-  L.flash = plane(mb({ color: '#ffffff' }));
-  L.fade = plane(mb({ color: '#000000' }));
+  L.comps.push(comp([{ k: 'flash', c: '#ffffff' }, { k: 'fade', c: '#000000' }]));
+  const slot = {}; L.comps.forEach((m) => { Object.keys(m.userData.idx).forEach((k) => { slot[k] = { m, i: m.userData.idx[k] }; }); });
   let lastA = 0, lastF = 0;
-  L.set = (name, v) => { const m = L[name]; if (!m) return; m.material.opacity = v; m.visible = v > 0.003; };
-  L.get = (name) => (L[name] ? L[name].material.opacity : 0);
+  L.set = (name, v) => {
+    const q = slot[name]; if (!q) return; const a = q.m.material.uniforms.uA.value; a[q.i] = v > 0.003 ? v : 0;
+    q.m.visible = a.some((x) => x > 0);
+  };
+  L.get = (name) => { const q = slot[name]; return q ? q.m.material.uniforms.uA.value[q.i] : 0; };
   L.update = (dt, t) => {
     if (cam.aspect !== lastA || cam.fov !== lastF) {
       lastA = cam.aspect; lastF = cam.fov;
       const h = 2 * D * Math.tan(cam.fov * PI / 360) * 1.04, w = h * cam.aspect;
-      ['tint', 'soft', 'red', 'dark', 'grain', 'flash', 'fade'].forEach((k) => L[k].scale.set(w, h, 1));
+      L.comps.forEach((m) => m.scale.set(w, h, 1));
       L.bands.forEach((b) => b.scale.set(w, h * 0.04, 1));
       L.text.scale.set(Math.min(w * 0.86, h * 0.2 * (L.text.userData.aspect || 5.3)), Math.min(w * 0.86, h * 0.2 * (L.text.userData.aspect || 5.3)) / (L.text.userData.aspect || 5.3), 1);
       clk.scale.setScalar(h * 0.62);
       L.w = w; L.h = h;
     }
-    if (L.grain.visible) grain.offset.set(Math.random(), Math.random());
+    if (L.get('grain') > 0) grainOff.set(Math.random(), Math.random());
+    let bo = 0;
+    L.bands.forEach((b, i) => {
+      if (!b.visible) { bandPos.fill(0, i * 12, i * 12 + 12); return; }
+      const hw = b.scale.x / 2, hh = b.scale.y / 2, x = b.position.x, y = b.position.y; bo = Math.max(bo, b.material.opacity);
+      bandPos.set([x - hw, y + hh, 0, x + hw, y + hh, 0, x - hw, y - hh, 0, x + hw, y - hh, 0], i * 12);
+    });
+    bandMesh.visible = bo > 0.003; if (bandMesh.visible) { bandMesh.material.opacity = bo; bandGeo.attributes.position.needsUpdate = true; }
   };
   return L;
 }
@@ -766,7 +990,7 @@ const ZONES = [
   { id: 'dressing', name: '更衣室', en: 'DRESSING ROOM', c: [-9.8, 5.2], r: 2.2, stand: [-9.0, 5.2], sign: [-11.93, 3.25, 5.2], sy: PI / 2 },
   { id: 'booth', name: '推理包廂', en: 'MYSTERY BOOTHS', c: [0, -8.3], r: 2.4, stand: [0, -7.7], sign: [0, 3.05, -9.93], sy: 0 },
   { id: 'whisper', name: '私密談話室', en: 'WHISPER ROOM', c: [-8.6, -7.6], r: 2.3, stand: [-7.4, -6.4], sign: [-8.6, 3.25, -9.93], sy: 0 },
-  { id: 'evidence', name: '證物收藏室', en: 'EVIDENCE VAULT', c: [8.6, -7.6], r: 2.3, stand: [7.4, -6.4], sign: [8.6, 3.25, -9.93], sy: 0 },
+  { id: 'evidence', name: '證物收藏室', en: 'EVIDENCE VAULT', c: [8.6, -7.6], r: 2.3, stand: [8.5, -5.9], sign: [8.6, 3.25, -9.93], sy: 0 },
   { id: 'review', name: '復盤劇院', en: 'REPLAY THEATER', c: [9.6, 5.4], r: 2.3, stand: [8.4, 5.4], sign: [11.93, 3.35, 5.4], sy: -PI / 2 },
   { id: 'honor', name: '榮譽展覽館', en: 'HALL OF HONOR', c: [-7.0, 9.0], r: 2.1, stand: [-7.0, 8.2], sign: [-7.0, 3.25, 10.93], sy: PI },
   { id: 'studio', name: '創作者工作室', en: 'CREATOR STUDIO', c: [7.0, 9.0], r: 2.1, stand: [7.0, 8.2], sign: [7.0, 3.25, 10.93], sy: PI }
@@ -1147,13 +1371,14 @@ function hall(el, opts) {
   /* ── 玩家 ── */
   const me = makeFigure({ name: av.name || '你', color: av.color || '#c9a46a', url: av.url, pose: 'stand', walk: true, hat: 'detective', seed: 'me' }, kit);
   me.scale.setScalar(1.45); me.position.set(0, 0, 6.6); me.rotation.y = PI; root.add(me);
-  const tag = GEO.text(av.name || '你', { size: 0.15, color: '#f6e6c4', bg: 'rgba(42,8,16,.78)', radius: 0.5, weight: 600, pad: 0.35 }); tag.renderOrder = 20; tag.material.depthTest = false; root.add(tag);
+  const tag = GEO.text(av.name || '你', { size: 0.15, color: '#f6e6c4', bg: 'rgba(42,8,16,.78)', radius: 0.5, weight: 600, pad: 0.35 }); tag.renderOrder = 20; tag.material.depthTest = false; tag.material.userData.mysNoCut = true; root.add(tag);
   const marker = new T.Mesh(new T.RingGeometry(0.22, 0.3, 32), new T.MeshBasicMaterial({ color: '#ffd98a', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: T.DoubleSide })); marker.rotation.x = -PI / 2; marker.position.y = 0.02; marker.userData.noPick = true; root.add(marker);
 
   /* ── 鏡頭 ── */
   const cam = camCtl(stage);
   const fitFov = () => { const a = (stage.width || 1) / Math.max(1, stage.height || 1); stage.camera.fov = a < 1 ? lerp(60, 48, clamp((a - 0.45) / 0.55, 0, 1)) : 46; stage.camera.updateProjectionMatrix(); };
-  stage.on('resize', fitFov); fitFov();
+  let wasPort = null;
+  stage.on('resize', () => { fitFov(); const port = (stage.width || 1) < (stage.height || 1); if (wasPort !== null && port !== wasPort && view === 'third') setView('third'); wasPort = port; }); fitFov();
   const inBounds = { min: [x0 + 0.35, 0.4, z0 + 0.35], max: [x1 - 0.35, H - 0.3, z1 - 0.35] };
   cam.bounds = inBounds;
   let view = 'third';
@@ -1161,7 +1386,7 @@ function hall(el, opts) {
     view = v === 'first' || v === 'top' ? v : 'third';
     me.visible = view !== 'first'; tag.visible = view !== 'first';
     cam.bounds = view === 'top' ? null : inBounds; if (coffer) coffer.visible = view !== 'top';   // 俯視要飛到天花板外面往下看（天花板單面朝下，從上面看是透明的）
-    if (view === 'third') { cam.mode = 'orbit'; cam.lim.pitch = [0.12, 1.2]; cam.lim.dist = [2.6, 11]; cam.pitch = 0.4; cam.dist = 6.4; cam.rate = 6; }
+    if (view === 'third') { const port = (stage.width || 1) < (stage.height || 1); cam.mode = 'orbit'; cam.lim.pitch = [0.12, 1.2]; cam.lim.dist = [2.6, 12]; cam.pitch = port ? 0.5 : 0.4; cam.dist = port ? 7.8 : 6.4; cam.rate = 6; }
     else if (view === 'top') {
       // 俯視當地圖用：距離抓到大致看得到兩側的區域（直式畫面要拉遠一點）
       const a = (stage.width || 1) / Math.max(1, stage.height || 1), tv = Math.tan(stage.camera.fov * PI / 360);
@@ -1170,11 +1395,12 @@ function hall(el, opts) {
     else { cam.mode = 'eye'; cam.lyaw = me.rotation.y + PI; cam.lpitch = -0.08; cam.rate = 10; }
     cam.clampAll();
   };
-  setView('third');
+  setView('third'); wasPort = (stage.width || 1) < (stage.height || 1);
   cam.target.set(me.position.x, 1.1, me.position.z); cam.snap();
 
   /* ── 走路 ── */
-  const mv = { path: [], speed: 2.6, res: null, stuck: 0, last: V3(), zone: null, silent: null };
+  // zone＝現在站在哪個區域（隨時更新、不觸發）；fired＝上次停下來時通知過（或 go 抵達）的區域；mode：user＝自己點地板／家具，go＝程式叫的，sign＝點招牌（已經先觸發過）
+  const mv = { path: [], speed: 2.6, res: null, stuck: 0, last: V3(), zone: null, fired: null, mode: 'user', moving: false };
   const free = (x, z, r) => {
     r = r || 0.32;
     x = clamp(x, x0 + 0.4, x1 - 0.4); z = clamp(z, z0 + 0.4, z1 - 0.4);
@@ -1184,30 +1410,58 @@ function hall(el, opts) {
     }
     return [clamp(x, x0 + 0.4, x1 - 0.4), clamp(z, z0 + 0.4, z1 - 0.4)];
   };
-  // 直線上擋著圓形障礙物時，先繞到它旁邊
-  const route = (fx, fz, tx, tz) => {
-    const pts = []; let ax = fx, az = fz;
-    for (let k = 0; k < 3; k++) {
-      let hit = null, best = 1e9;
-      for (const c of obst.circles) {
-        const dx = tx - ax, dz = tz - az, L2 = dx * dx + dz * dz; if (L2 < 1e-4) break;
-        const t = clamp(((c.x - ax) * dx + (c.z - az) * dz) / L2, 0, 1), px = ax + dx * t, pz = az + dz * t, d = Math.hypot(px - c.x, pz - c.z);
-        if (d < c.r + 0.3 && t > 0.02 && t < 0.98 && t * Math.sqrt(L2) < best) { best = t * Math.sqrt(L2); hit = { c, px, pz, dx, dz, L: Math.sqrt(L2) }; }
-      }
-      if (!hit) break;
-      const { c, dx, dz, L } = hit; let nx = -dz / L, nz = dx / L; if ((hit.px - c.x) * nx + (hit.pz - c.z) * nz < 0) { nx = -nx; nz = -nz; }
-      const m = c.r + 0.55, w = free(c.x + nx * m, c.z + nz * m); pts.push(w); ax = w[0]; az = w[1];
+  // 找路：圓形和方形障礙物周圍放一圈路點，路點之間直線不撞到東西就連起來，用最短路走（只建一次）；找不到才直接走直線
+  const CLR = 0.3;
+  const segOK = (ax, az, bx, bz) => {
+    const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz;
+    for (const c of obst.circles) { const t = L2 < 1e-6 ? 0 : clamp(((c.x - ax) * dx + (c.z - az) * dz) / L2, 0, 1); if (Math.hypot(ax + dx * t - c.x, az + dz * t - c.z) < c.r + CLR) return false; }
+    for (const q of obst.boxes) {   // 線段和放大的方框（Liang–Barsky）
+      let t0 = 0, t1 = 1; const bx0 = q.x0 - CLR, bx1 = q.x1 + CLR, bz0 = q.z0 - CLR, bz1 = q.z1 + CLR, P = [-dx, dx, -dz, dz], Q = [ax - bx0, bx1 - ax, az - bz0, bz1 - az]; let hit = true;
+      for (let i = 0; i < 4; i++) { if (Math.abs(P[i]) < 1e-9) { if (Q[i] < 0) { hit = false; break; } } else { const r = Q[i] / P[i]; if (P[i] < 0) { if (r > t1) { hit = false; break; } if (r > t0) t0 = r; } else { if (r < t0) { hit = false; break; } if (r < t1) t1 = r; } } }
+      if (hit && t0 <= t1) return false;
     }
-    pts.push([tx, tz]); return pts;
+    return true;
   };
-  const walkTo = (x, z, silentZone) => {
+  let NAV = null;
+  const navBuild = () => {
+    const pts = [], inside = (x, z) => x > x0 + 0.4 && x < x1 - 0.4 && z > z0 + 0.4 && z < z1 - 0.4;
+    const clear = (x, z) => obst.circles.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + CLR + 0.05) && obst.boxes.every((q) => !(x > q.x0 - CLR - 0.05 && x < q.x1 + CLR + 0.05 && z > q.z0 - CLR - 0.05 && z < q.z1 + CLR + 0.05));
+    const add = (x, z) => { if (inside(x, z) && clear(x, z)) pts.push([x, z]); };
+    obst.circles.forEach((c) => { for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, m = c.r + CLR + 0.22; add(c.x + Math.cos(a) * m, c.z + Math.sin(a) * m); } });
+    obst.boxes.forEach((q) => { const m = CLR + 0.2; add(q.x0 - m, q.z0 - m); add(q.x1 + m, q.z0 - m); add(q.x0 - m, q.z1 + m); add(q.x1 + m, q.z1 + m); });
+    const adj = pts.map(() => []);
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) if (segOK(pts[i][0], pts[i][1], pts[j][0], pts[j][1])) { const d = Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]); adj[i].push([j, d]); adj[j].push([i, d]); }
+    NAV = { pts, adj };
+  };
+  const route = (fx, fz, tx, tz) => {
+    if (segOK(fx, fz, tx, tz)) return [[tx, tz]];
+    if (!NAV) navBuild();
+    const { pts, adj } = NAV, n = pts.length, S = n, G = n + 1, P = pts.concat([[fx, fz], [tx, tz]]);
+    const ext = (k) => (k < n ? adj[k] : []).slice();
+    const link = (k) => { const out = []; for (let i = 0; i < n; i++) if (segOK(P[k][0], P[k][1], pts[i][0], pts[i][1])) out.push([i, Math.hypot(P[k][0] - pts[i][0], P[k][1] - pts[i][1])]); return out; };
+    const sL = link(S), gL = link(G), toG = new Map(gL.map(([i, d]) => [i, d]));
+    const dist = new Float64Array(n + 2).fill(1e9), prev = new Int32Array(n + 2).fill(-1), done = new Uint8Array(n + 2);
+    dist[S] = 0;
+    for (;;) {   // Dijkstra（點不多，直接掃）
+      let u = -1, bd = 1e9; for (let i = 0; i < n + 2; i++) if (!done[i] && dist[i] < bd) { bd = dist[i]; u = i; }
+      if (u < 0 || u === G) break; done[u] = 1;
+      const nb = u === S ? sL : ext(u); if (u < n && toG.has(u)) nb.push([G, toG.get(u)]);
+      for (const [v, d] of nb) if (dist[u] + d < dist[v]) { dist[v] = dist[u] + d; prev[v] = u; }
+    }
+    if (prev[G] < 0) return [[tx, tz]];
+    const out = []; for (let k = G; k !== S && k >= 0; k = prev[k]) out.unshift(P[k]);
+    return out;
+  };
+  const walkTo = (x, z, mode) => {
     const f = free(x, z);
     if (mv.res) { const r = mv.res; mv.res = null; r(false); }
-    mv.path = route(me.position.x, me.position.z, f[0], f[1]); mv.stuck = 0; mv.silent = silentZone || null;
+    mv.path = route(me.position.x, me.position.z, f[0], f[1]); mv.stuck = 0; mv.mode = mode || 'user'; mv.moving = true;
     marker.position.x = f[0]; marker.position.z = f[1]; marker.material.opacity = 0.9; marker.scale.setScalar(1);
     return new Promise((res) => { mv.res = res; });
   };
-  const fireZone = (id) => { mv.zone = id; try { onZone(id); } catch (e) { warn(e); } };
+  const fireZone = (id) => { mv.fired = id; try { onZone(id); } catch (e) { warn(e); } };
+  const zoneAt = (x, z) => { for (const q of ZONES) if (Math.hypot(x - q.c[0], z - q.c[1]) < q.r) return q.id; return null; };
+  const enterZone = (id) => { snd.wake(); const z = ZMAP[id]; if (!z) return; fireZone(z.id); walkTo(z.stand[0], z.stand[1], 'sign'); };
 
   /* ── 點擊 ── */
   const snd = audioKit(opts.sound !== false);
@@ -1216,7 +1470,7 @@ function hall(el, opts) {
     const hit = stage.pick(e.x, e.y, pickables);
     if (hit && hit.object.userData.zone) {
       const z = ZMAP[hit.object.userData.zone];
-      if (hit.object.userData.sign || view === 'top') { fireZone(z.id); walkTo(z.stand[0], z.stand[1], z.id); return; }
+      if (hit.object.userData.sign || view === 'top') { enterZone(z.id); return; }
       walkTo(z.stand[0], z.stand[1]); return;
     }
     const p = stage.pointOnPlane(e.x, e.y, 0);
@@ -1234,7 +1488,7 @@ function hall(el, opts) {
     let spd = 0;
     if (mv.path.length) {
       const [tx, tz] = mv.path[0], dx = tx - me.position.x, dz = tz - me.position.z, d = Math.hypot(dx, dz);
-      if (d < 0.08) { mv.path.shift(); if (!mv.path.length && mv.res) { const r = mv.res; mv.res = null; r(true); } }
+      if (d < 0.08) { mv.path.shift(); if (!mv.path.length) { me.position.x = tx; me.position.z = tz; if (mv.res) { const r = mv.res; mv.res = null; r(true); } } }   // 最後一點：直接站到目標上
       else {
         const step = Math.min(d, mv.speed * dt), nx = me.position.x + dx / d * step, nz = me.position.z + dz / d * step, f = free(nx, nz);
         const moved = Math.hypot(f[0] - me.position.x, f[1] - me.position.z);
@@ -1245,9 +1499,13 @@ function hall(el, opts) {
     }
     me.setWalk(spd);
     // 區域
-    let inZ = null; for (const z of ZONES) if (Math.hypot(me.position.x - z.c[0], me.position.z - z.c[1]) < z.r) { inZ = z.id; break; }
-    if (inZ !== mv.zone) { if (inZ && inZ !== mv.silent) fireZone(inZ); else mv.zone = inZ; }
-    if (mv.silent && !mv.path.length) mv.silent = null;
+    // 只在停下來時判定：自己走過去的才通知，而且同一區域不重複；路過不算
+    const inZ = zoneAt(me.position.x, me.position.z); mv.zone = inZ;
+    if (mv.moving && !mv.path.length) {
+      mv.moving = false;
+      if (mv.mode === 'user') { if (inZ && inZ !== mv.fired) fireZone(inZ); else if (!inZ) mv.fired = null; }
+      else mv.fired = inZ;
+    }
     // 接待員看著玩家
     me.headWorld(tmp); npc.look(Math.hypot(me.position.x - npc.position.x, me.position.z - npc.position.z) < 6 ? tmp : null);
     npc.update(dt); me.update(dt);
@@ -1263,15 +1521,109 @@ function hall(el, opts) {
     else if (view === 'top') cam.target.set(clamp(me.position.x, -3, 3), 0, clamp(me.position.z, -2, 1.5));   // 俯視：大致看整個大廳，人一直在畫面裡
     else cam.target.set(me.position.x, 1.15, me.position.z);
     cam.update(dt);
+    cutP.set(me.position.x, 0.95, me.position.z); stage.camera.updateMatrixWorld(); CUT.circle(stage.camera, cutP, 1.6, view !== 'first');
+    layoutLabels();
     // 滑鼠移到招牌、家具上：游標變手指
     if (hoverQ) { const h = stage.pick(hoverQ.x, hoverQ.y, pickables); stage.canvas.style.cursor = h ? 'pointer' : 'default'; hoverQ = null; }
   });
+
+  /* ── 區域名牌：疊在 canvas 上的 HTML 按鈕。畫面內的浮在區域上方；畫面外的貼在邊緣，箭頭指方向。點了就觸發 onZone 並走過去 ── */
+  const LI = opts.labelInset, LIn = (k) => Math.max(0, +(typeof LI === 'number' ? LI : (LI && LI[k])) || 0);
+  const LB = { on: opts.labels !== false, list: [], lay: null, inset: { t: LIn('top'), r: LIn('right'), b: LIn('bottom'), l: LIn('left') } };
+  if (LB.on) {
+    if (!document.getElementById('mys3d-css')) {
+      const css = document.createElement('style'); css.id = 'mys3d-css';
+      // 每一條都加 !important：外層頁面常會把 button 的樣式整個清掉（例如 #app button { background:none }）
+      const I = (r) => r.replace(/;/g, ' !important;');
+      css.textContent = '.mys3d-lay{' + I('position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;') + '}'
+        + '.mys3d-lay .mys3d-zl{' + I('position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:5px;margin:0;padding:5px 10px;border-radius:999px;border:1px solid rgba(217,178,106,.7);background:rgba(36,7,14,.84);color:#f6e6c4;font:600 12px/1.25 ' + SANS + ';letter-spacing:.04em;white-space:nowrap;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45);opacity:1;text-shadow:none;') + '-webkit-tap-highlight-color:transparent;will-change:transform;transition:background .2s,color .2s,opacity .2s}'
+        + '.mys3d-lay .mys3d-zl:hover,.mys3d-lay .mys3d-zl:focus-visible{' + I('background:rgba(120,24,40,.92);outline:none;') + '}'
+        + '.mys3d-lay .mys3d-zl.cur{' + I('background:rgba(217,178,106,.95);color:#2a0710;border-color:#f6e6c4;') + '}'
+        + '.mys3d-lay .mys3d-zl .ar{' + I('display:none;flex:none;box-sizing:content-box;width:9px;height:11px;padding:0;border:0;background:currentColor;-webkit-clip-path:polygon(50% 0,100% 50%,66% 50%,66% 100%,34% 100%,34% 50%,0 50%);clip-path:polygon(50% 0,100% 50%,66% 50%,66% 100%,34% 100%,34% 50%,0 50%);opacity:.9;') + '}'   // 有箭桿的箭頭：轉到哪個方向都看得出指哪裡
+        + '.mys3d-lay .mys3d-zl.edge{' + I('padding:4px 9px;font-size:11px;opacity:.92;') + '}.mys3d-lay .mys3d-zl.edge .ar{' + I('display:block;') + '}'
+        + '@media (prefers-reduced-motion: reduce){.mys3d-lay .mys3d-zl{transition:none}}';
+      document.head.appendChild(css);
+    }
+    LB.lay = document.createElement('div'); LB.lay.className = 'mys3d-lay'; el.appendChild(LB.lay);
+    ZONES.forEach((z) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'mys3d-zl'; b.dataset.zone = z.id; b.setAttribute('aria-label', '前往' + z.name);
+      const ar = document.createElement('span'); ar.className = 'ar'; const tx = document.createElement('span'); tx.textContent = z.name; b.append(ar, tx);
+      const stop = (e) => e.stopPropagation();
+      b.addEventListener('pointerdown', stop); b.addEventListener('pointerup', stop); b.addEventListener('wheel', stop, { passive: true });
+      b.addEventListener('click', (e) => { e.stopPropagation(); enterZone(z.id); });
+      LB.lay.appendChild(b);
+      LB.list.push({ z, b, ar, w: 0, h: 0, x: -999, y: -999, edge: null, cur: null, anchor: V3(z.c[0], z.id === 'reception' ? 2.05 : 1.9, z.c[1]) });
+    });
+    cleanup.push(() => { if (LB.lay && LB.lay.parentNode) LB.lay.parentNode.removeChild(LB.lay); });
+  }
+  const pv = V3(), cw = V3();
+  // 一維排開：pos 是中心點，sz 是長度，排在 [lo, hi] 之間不重疊
+  function pack1(arr, lo, hi, gap) {
+    arr.sort((a, b) => a.p - b.p);
+    for (let i = 0; i < arr.length; i++) { const a = arr[i]; a.p = Math.max(a.p, lo + a.s / 2); if (i) a.p = Math.max(a.p, arr[i - 1].p + (arr[i - 1].s + a.s) / 2 + gap); }
+    for (let i = arr.length - 1; i >= 0; i--) { const a = arr[i]; a.p = Math.min(a.p, hi - a.s / 2); if (i < arr.length - 1) a.p = Math.min(a.p, arr[i + 1].p - (arr[i + 1].s + a.s) / 2 - gap); }
+    for (let i = 0; i < arr.length; i++) { const a = arr[i]; a.p = Math.max(a.p, lo + a.s / 2); }
+  }
+  function layoutLabels() {
+    if (!LB.on) return;
+    const W = stage.width || el.clientWidth, H = stage.height || el.clientHeight, cam3 = stage.camera, M = 8, I = LB.inset;
+    const X0 = M + I.l, X1 = W - M - I.r, Y0 = M + I.t, Y1 = H - M - I.b, cx = (X0 + X1) / 2, cy = (Y0 + Y1) / 2;
+    cam3.updateMatrixWorld(); cam3.getWorldPosition(cw);
+    const items = LB.list.map((L) => {
+      if (!L.w) { L.w = L.b.offsetWidth || 80; L.h = L.b.offsetHeight || 24; }
+      pv.copy(L.anchor).applyMatrix4(cam3.matrixWorldInverse); const behind = pv.z > -0.1;
+      pv.copy(L.anchor).project(cam3);
+      let x = (pv.x * 0.5 + 0.5) * W, y = (-pv.y * 0.5 + 0.5) * H - L.h / 2;   // x, y＝名牌中心（名牌浮在錨點上方）
+      if (behind) { x = W - x; y = H - y; }
+      let edge = null, ang = 0;
+      const inside = !behind && x > 0 && x < W && y > -L.h / 2 && y < H + L.h / 2;   // 只差一點點出界的也算畫面內，貼邊放
+      if (inside) { x = clamp(x, X0 + L.w / 2, X1 - L.w / 2); y = clamp(y, Y0 + L.h / 2, Y1 - L.h / 2); }
+      else {
+        let dx = x - cx, dy = y - cy; if (behind && Math.abs(dy) < 1) dy = H;
+        if (Math.abs(dx) < 1e-3 && Math.abs(dy) < 1e-3) dy = 1;
+        const hw = Math.max(1, (X1 - X0) / 2 - L.w / 2), hh = Math.max(1, (Y1 - Y0) / 2 - L.h / 2), kx = hw / Math.max(1e-3, Math.abs(dx)), ky = hh / Math.max(1e-3, Math.abs(dy)), k = Math.min(kx, ky);
+        x = cx + dx * k; y = cy + dy * k; ang = Math.atan2(dx, -dy);
+        edge = kx <= ky ? (dx < 0 ? 'l' : 'r') : (dy < 0 ? 't' : 'b');
+      }
+      return { L, x, y, edge, ang, d: L.anchor.distanceTo(cw), cur: mv.zone === L.z.id };
+    });
+    // 邊緣的：同一邊的沿著邊排開；上下兩排有東西時，左右兩排讓出角落
+    const grp = { l: [], r: [], t: [], b: [] }; items.forEach((it) => { if (it.edge) grp[it.edge].push(it); });
+    const rowH = (g) => g.reduce((m, it) => Math.max(m, it.L.h), 0);
+    const yLo = Y0 + (grp.t.length ? rowH(grp.t) + 4 : 0), yHi = Y1 - (grp.b.length ? rowH(grp.b) + 4 : 0);
+    ['l', 'r'].forEach((k) => { const a = grp[k].map((it) => ({ it, p: it.y, s: it.L.h })); pack1(a, yLo, yHi, 4); a.forEach((q) => { q.it.y = q.p; }); });
+    ['t', 'b'].forEach((k) => { const a = grp[k].map((it) => ({ it, p: it.x, s: it.L.w })); pack1(a, X0, X1, 6); a.forEach((q) => { q.it.x = q.p; }); });
+    const placed = items.filter((it) => it.edge).map((it) => ({ x: it.x, y: it.y, w: it.L.w, h: it.L.h }));
+    // 畫面內的：目前所在區域優先，其次近的；疊到就往上推（頂到上緣改往下）
+    items.filter((it) => !it.edge).sort((a, b) => (b.cur - a.cur) || (a.d - b.d)).forEach((it) => {
+      const L = it.L; let x = it.x, y = it.y, dir = -1;
+      for (let k = 0; k < 8; k++) {
+        const hit = placed.find((r) => Math.abs(r.x - x) < (r.w + L.w) / 2 + 4 && Math.abs(r.y - y) < (r.h + L.h) / 2 + 3); if (!hit) break;
+        let ny = hit.y + dir * ((hit.h + L.h) / 2 + 4);
+        if (ny < Y0 + L.h / 2 || ny > Y1 - L.h / 2) { dir = -dir; ny = hit.y + dir * ((hit.h + L.h) / 2 + 4); }
+        y = clamp(ny, Y0 + L.h / 2, Y1 - L.h / 2);
+      }
+      it.y = y; placed.push({ x, y, w: L.w, h: L.h });
+    });
+    items.forEach((it) => {
+      const L = it.L, x = it.x, y = it.y + L.h / 2, e = !!it.edge;   // L.x/L.y 存的是左右中心、下緣
+      if (Math.abs(x - L.x) > 0.4 || Math.abs(y - L.y) > 0.4) { L.x = x; L.y = y; L.b.style.transform = 'translate(' + (x - L.w / 2).toFixed(1) + 'px,' + (y - L.h).toFixed(1) + 'px)'; }
+      if (L.edge !== e) { L.edge = e; L.b.classList.toggle('edge', e); L.w = 0; }
+      if (e) L.ar.style.transform = 'rotate(' + it.ang.toFixed(2) + 'rad)';
+      if (L.cur !== it.cur) { L.cur = it.cur; L.b.classList.toggle('cur', it.cur); }
+    });
+  }
+  // 剖面：鏡頭和自己之間的牆、柱子、家具用網點挖空
+  const CUT = makeCut(); CUT.patchTree(root);
+  stage.on('quality', () => CUT.patchTree(root));
+  const cutP = V3();
 
   /* ── 準備好 ── */
   let disposed = false;
   const ready = (async () => {
     await stage.warm();
     if (disposed) return false;
+    if (view === 'third') { const port = (stage.width || 1) < (stage.height || 1); if (port !== wasPort) { setView('third'); cam.snap(); } wasPort = port; }
     try { onReady(); } catch (e) { warn(e); }
     return true;
   })();
@@ -1279,9 +1631,16 @@ function hall(el, opts) {
     stage, ready, zones: ZONES.map((z) => ({ id: z.id, name: z.name, en: z.en })),
     get zone() { return mv.zone; }, get view() { return view; },
     where() { return { x: me.position.x, z: me.position.z, zone: mv.zone }; },
-    go(zoneId) { const z = ZMAP[zoneId]; if (!z) { warn('沒有這個區域：' + zoneId); return Promise.resolve(false); } return walkTo(z.stand[0], z.stand[1], z.id); },
+    go(zoneId) { const z = ZMAP[zoneId]; if (!z) { warn('沒有這個區域：' + zoneId); return Promise.resolve(false); } return walkTo(z.stand[0], z.stand[1], 'go'); },
     setView(v) { setView(v); return ctl; },
-    _debug: { me, npc, cam, mv, obst, pickables, signPoint(id) { const z = ZMAP[id]; if (!z) return null; const s = stage.toScreen(V3(z.sign[0], z.sign[1], z.sign[2])), rc = stage.canvas.getBoundingClientRect(); return { x: rc.left + s.x, y: rc.top + s.y, visible: !!s.visible }; } },
+    _debug: { me, npc, cam, mv, obst, pickables, CUT, get walking() { return mv.moving || mv.path.length > 0; },
+      // 區域名牌（HTML 按鈕）
+      label(id) { const L = LB.list.find((q) => q.z.id === id); return L ? L.b : null; },
+      labels() { return LB.list.map((L) => { const r = L.b.getBoundingClientRect(); return { id: L.z.id, x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, edge: !!L.edge }; }); },
+      // 地板上一點在頁面上的位置（clientX/Y）
+      floorPoint(x, z) { const s = stage.toScreen(V3(x, 0, z)), rc = stage.canvas.getBoundingClientRect(); return { x: rc.left + s.x, y: rc.top + s.y, visible: !!s.visible }; },
+      zoneAt, free, route, ZONES,
+      signPoint(id) { const z = ZMAP[id]; if (!z) return null; const s = stage.toScreen(V3(z.sign[0], z.sign[1], z.sign[2])), rc = stage.canvas.getBoundingClientRect(); return { x: rc.left + s.x, y: rc.top + s.y, visible: !!s.visible }; } },
     dispose() {
       if (disposed) return; disposed = true;
       if (mv.res) { const r = mv.res; mv.res = null; r(false); }
@@ -1337,6 +1696,27 @@ function scriptCover(label, color) {
   fitText(x, label || '', 200, 30, 600, SERIF); x.fillText(label || '', 128, 250);
   x.beginPath(); x.arc(128, 300, 10, 0, TAU); x.fill();
   return texOf(c);
+}
+// 兩張圖並排成一張（劇本封面＋內頁、照片正面＋背面），一個材質就畫得完
+function pairCanvas(a, b, w, h) { const c = cv(w * 2, h), x = c.getContext('2d'); x.drawImage(a.image, 0, 0, w, h); x.drawImage(b.image, w, 0, w, h); return texOf(c); }
+function coverPair(label, color) { const a = scriptCover(label, color), t = pairCanvas(a, pageTex(), 256, 352); a.dispose(); return t; }
+function photoPair(label) { const a = photoTex(label, 1, false), b = photoTex(label, 2, true), t = pairCanvas(a, b, 256, 312); a.dispose(); b.dispose(); return t; }
+// 劇本封面：上面＝封面（圖左半）、下面＝內頁（圖右半）、四個薄邊取封面邊框的顏色
+function coverGeo() {
+  const g = new T.BoxGeometry(0.21, 0.004, 0.29), uv = g.attributes.uv;
+  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) {
+    const i = f * 4 + k;
+    if (f === 2) uv.setX(i, uv.getX(i) * 0.5);
+    else if (f === 3) uv.setX(i, 0.5 + uv.getX(i) * 0.5);
+    else uv.setXY(i, 0.012, 0.985);
+  }
+  return g;
+}
+// 照片：正面（圖左半）＋背面（圖右半）合成一個幾何
+function photoGeo() {
+  const a = new T.PlaneGeometry(0.13, 0.158).translate(0, 0.079, 0.0015), b = new T.PlaneGeometry(0.13, 0.158).translate(0, 0.079, 0.0015).rotateY(PI);
+  uvRect(a, 0, 0, 0.5, 1); uvRect(b, 0.5, 0, 1, 1);
+  const g = T.mergeGeometries([a, b]); a.dispose(); b.dispose(); return g;
 }
 function pageTex() {
   return ctex('page', 256, 352, (x) => {
@@ -1794,13 +2174,13 @@ THEMES.manor = {
     DECO.rug(B, 0, 0, 3.0, L + 2.4, 'rug');
     // 吊燈兩盞（長桌上方）
     DECO.chandelier(B, 0, H - 0.9, -L / 4, 1.0, H, { n: 8 }); DECO.chandelier(B, 0, H - 0.9, L / 4, 1.0, H, { n: 8 });
-    for (const z of [-L / 4, L / 4]) { const h = FX.halo('#ffcf8a', 2.2, 0.28); h.position.set(0, H - 0.85, z); ctx.root.add(h); }
+    for (const z of [-L / 4, L / 4]) { const h = ctx.halo('#ffcf8a', 2.2, 0.28); h.position.set(0, H - 0.85, z); ctx.root.add(h); }
     // 桌上燭台
     for (const z of [-L / 2 + 0.5, L / 2 - 0.5]) {
       B.cyl('brass', 0.07, 0.09, 0.03, [0, B_TOP + 0.015, z], { seg: 14 }); B.cyl('brass', 0.012, 0.012, 0.32, [0, B_TOP + 0.18, z], { seg: 6 });
       B.add('brass', new T.TorusGeometry(0.12, 0.01, 5, 16, PI), { p: [0, B_TOP + 0.3, z], rz: PI });
       for (const sx of [-0.12, 0, 0.12]) { B.cyl('vc', 0.014, 0.014, 0.12, [sx, B_TOP + 0.37 + (sx ? 0 : 0.06), z], { seg: 8, c: '#efe4cc' }); B.sph('glow', 0.012, [sx, B_TOP + 0.445 + (sx ? 0 : 0.06), z], { c: '#ffcf7a', s: [1, 1.8, 1] }); }
-      const h = FX.halo('#ffb860', 0.5, 0.45); h.position.set(0, B_TOP + 0.47, z); ctx.root.add(h); ctx.anim((dt, t) => { h.material.opacity = 0.32 + 0.1 * n1(t * 7 + z); });
+      const h = ctx.halo('#ffb860', 0.5, 0.45); h.position.set(0, B_TOP + 0.47, z); ctx.root.add(h); ctx.anim((dt, t) => { h.material.opacity = 0.32 + 0.1 * n1(t * 7 + z); });
     }
     // 後牆：雨夜的大窗＋窗簾
     onWall(ctx, 'back', 0, (B) => { DECO.window(B, { w: 1.5, h: 2.1, y: 0.75, out: 'outside', fx: 'rainfx', fxUV: 0.7, frame: 'trim2', mull: [2, 3], curtain: 'curtain', rod: 'brass' }); });
@@ -1816,8 +2196,10 @@ THEMES.manor = {
     const pend = new T.Group(); pend.position.set(-3.15, 1.78, -D2 + 0.3); ctx.root.add(pend);
     { const BB = batch(); BB.box('brass', 0.012, 0.75, 0.008, [0, -0.37, 0]); BB.cyl('brass', 0.08, 0.08, 0.015, [0, -0.78, 0], { rx: PI / 2, seg: 20 }); BB.build(pend, pal); }
     const hands = new T.Group(); hands.position.set(-3.15, 2.05, -D2 + 0.43); ctx.root.add(hands);
-    const hm = new T.Mesh(new T.BoxGeometry(0.012, 0.15, 0.004).translate(0, 0.065, 0), pal.get('iron')), hh = new T.Mesh(new T.BoxGeometry(0.016, 0.1, 0.004).translate(0, 0.045, 0), pal.get('iron')); hands.add(hm, hh); hh.rotation.z = -0.4;
-    ctx.anim((dt, t, E) => { pend.rotation.z = E.red ? 0 : Math.sin(t * 2.6) * 0.16; hm.rotation.z = -t * 0.05 * (E.rewind ? -40 : 1); });
+    const hm = new T.Object3D(), hh = new T.Object3D(); hh.rotation.z = -0.4;   // 兩根指針併成一個 mesh
+    const handM = liveMerge(hands, pal.get('iron'), [{ geo: new T.BoxGeometry(0.012, 0.15, 0.004).translate(0, 0.065, 0), o: hm }, { geo: new T.BoxGeometry(0.016, 0.1, 0.004).translate(0, 0.045, 0), o: hh }]);
+    { const gg = handM.mesh.geometry; gg.computeBoundingSphere(); gg.boundingSphere.center.set(0, 0, 0); gg.boundingSphere.radius = 0.15; handM.mesh.frustumCulled = true; }   // 指針怎麼轉都在半徑 0.2 內，看不到時照樣略過不畫
+    ctx.anim((dt, t, E) => { pend.rotation.z = E.red ? 0 : Math.sin(t * 2.6) * 0.16; hm.rotation.z = -t * 0.05 * (E.rewind ? -40 : 1); handM.update(); });
     ctx.clock = hm;
     // 右後角：書架
     onWall(ctx, 'back', 3.2, (B) => DECO.shelf(B, 0.9, 2.3, 0.36, [0, 0, 0.0], 'walnut', rng(21), { n: 5 }));
@@ -1826,7 +2208,7 @@ THEMES.manor = {
       onWall(ctx, side, -1.3, (B) => { DECO.frame(B, 0.62, 0.8, [0, 2.3, 0], 'art', { u: side === 'left' ? 0 : 0.5, frame: 'gold' }); });
       onWall(ctx, side, 1.7, (B) => { B.box('brass', 0.08, 0.2, 0.06, [0, 1.9, 0.04]); B.rod('brass', [0, 1.9, 0.06], [0, 2.0, 0.22], 0.01); B.add('glow', GEO.lathe([[0.02, 0], [0.07, 0.04], [0.06, 0.14], [0.0, 0.15]], 12), { p: [0, 2.0, 0.22], c: '#ffd59a' }); DECO.frame(B, 0.5, 0.36, [0, 1.35, 0], 'art', { u: side === 'left' ? 0.5 : 0, frame: 'gold', t: 0.04 }); });
     }
-    for (const sx of [-1, 1]) { const h = FX.halo('#ffc070', 0.9, 0.3); h.position.set(sx * (W / 2 - 0.25), 2.06, 1.7); ctx.root.add(h); }
+    for (const sx of [-1, 1]) { const h = ctx.halo('#ffc070', 0.9, 0.3); h.position.set(sx * (W / 2 - 0.25), 2.06, 1.7); ctx.root.add(h); }
     DECO.plant(B, W / 2 - 0.5, D2 - 2.6, 1.2, { pot: 'brass' }); DECO.plant(B, -W / 2 + 0.5, D2 - 2.6, 1.2, { pot: 'brass' });
   },
   room(ctx, i) {
@@ -1931,7 +2313,7 @@ THEMES.train = {
     const out = pal.get('outside');
     ctx.anim((dt, t, E) => { out.map.offset.x += dt * (E.red ? 0.03 : 0.22); out.color.setScalar(1 + E.lightning * 2); });
     // 桌上的小檯燈
-    for (let k = 0; k < 2; k++) { const z = -L / 2 + 0.55 + k * (L - 1.1); B.cyl('trim', 0.05, 0.06, 0.02, [0, B_TOP + 0.01, z], { seg: 12 }); B.cyl('trim', 0.008, 0.008, 0.22, [0, B_TOP + 0.12, z], { seg: 6 }); B.add('lampS', GEO.lathe([[0.03, 0.1], [0.06, 0.08], [0.1, 0.0], [0.0, 0.0]], 14), { p: [0, B_TOP + 0.22, z] }); const h = FX.halo('#ffc070', 0.6, 0.4); h.position.set(0, B_TOP + 0.27, z); ctx.root.add(h); }
+    for (let k = 0; k < 2; k++) { const z = -L / 2 + 0.55 + k * (L - 1.1); B.cyl('trim', 0.05, 0.06, 0.02, [0, B_TOP + 0.01, z], { seg: 12 }); B.cyl('trim', 0.008, 0.008, 0.22, [0, B_TOP + 0.12, z], { seg: 6 }); B.add('lampS', GEO.lathe([[0.03, 0.1], [0.06, 0.08], [0.1, 0.0], [0.0, 0.0]], 14), { p: [0, B_TOP + 0.22, z] }); const h = ctx.halo('#ffc070', 0.6, 0.4); h.position.set(0, B_TOP + 0.27, z); ctx.root.add(h); }
     // 天花板吊燈一排
     for (let k = -2; k <= 2; k++) { B.cyl('trim', 0.06, 0.06, 0.04, [0, H - 0.2, k * 2.0], { seg: 12 }); B.sph('glow', 0.07, [0, H - 0.27, k * 2.0], { c: '#ffe0b0', s: [1, 0.6, 1] }); }
     // 盡頭的牆：車廂號碼、時刻表
@@ -2040,7 +2422,9 @@ THEMES.school = {
     const cur = new T.Group(); cur.position.set(W / 2 - 1.0, 0, -D2 + 1.0); root.add(cur);
     { const BB = batch(); BB.cyl('rim', 0.012, 0.012, 1.8, [-0.9, H - 0.4, 0], { rz: PI / 2, seg: 6 }); BB.build(cur, pal); }
     const panels = []; for (let k = 0; k < 6; k++) { const m = new T.Mesh(new T.PlaneGeometry(0.32, H - 0.65, 1, 4).translate(0, -(H - 0.65) / 2, 0), pal.get('curtainS')); m.position.set(-1.7 + k * 0.3, H - 0.42, (k % 2) * 0.05); m.rotation.y = (k % 2 ? 0.25 : -0.25); m.castShadow = true; cur.add(m); panels.push(m); }
-    ctx.anim((dt, t, E) => { if (E.red) return; panels.forEach((m, k) => { m.rotation.x = Math.sin(t * 0.9 + k) * 0.05 * (0.5 + E.weather * 0.5) + (E.level >= 2 ? Math.max(0, n1(t * 0.5 + k) - 0.7) * 0.6 : 0); }); });
+    // 六片布簾合成一個 mesh，每幀照各片的角度重算頂點
+    const curM = liveMerge(cur, pal.get('curtainS'), panels.map((m) => { cur.remove(m); return { geo: m.geometry, o: m }; })); curM.mesh.castShadow = true;
+    ctx.anim((dt, t, E) => { if (E.red) return; panels.forEach((m, k) => { m.rotation.x = Math.sin(t * 0.9 + k) * 0.05 * (0.5 + E.weather * 0.5) + (E.level >= 2 ? Math.max(0, n1(t * 0.5 + k) - 0.7) * 0.6 : 0); }); curM.update(); });
     // 日光燈
     for (const [x, z] of [[-1.5, -1.2], [1.5, -1.2], [-1.5, 1.4], [1.5, 1.4]]) DECO.fluoro(B, x, H - 0.06, z, 1.2, 0, { c: '#fff6e8' });
   },
@@ -2086,9 +2470,10 @@ THEMES.snow = {
     const fire = new T.Group(); fire.position.set(0, 0.2, -D2 + 0.45); root.add(fire);
     const flames = []; for (let k = 0; k < 5; k++) { const m = new T.Mesh(new T.ConeGeometry(0.08 + (k % 2) * 0.03, 0.4, 7, 1, true).translate(0, 0.2, 0), pal.get('fire')); const c = new T.Color(k % 2 ? '#ff8a20' : '#ffd060'); const n = m.geometry.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } m.geometry.setAttribute('color', new T.BufferAttribute(a, 3)); m.position.x = -0.24 + k * 0.12; m.userData.noPick = true; fire.add(m); flames.push(m); }
     pal.get('fire').transparent = true; pal.get('fire').opacity = 0.85; pal.get('fire').blending = T.AdditiveBlending; pal.get('fire').depthWrite = false; pal.get('fire').side = T.DoubleSide;
-    const fh = FX.halo('#ff9a40', 1.8, 0.55); fh.position.set(0, 0.45, -D2 + 0.6); root.add(fh);
+    const fireM = liveMerge(fire, pal.get('fire'), flames.map((m) => { fire.remove(m); return { geo: m.geometry, o: m }; }));   // 五道火焰一個 mesh
+    const fh = ctx.halo('#ff9a40', 1.8, 0.55); fh.position.set(0, 0.45, -D2 + 0.6); root.add(fh);
     let fl = null; if (Q().lights >= 5) { fl = W3D.light.point({ pos: [0, 0.6, -D2 + 0.9], color: '#ff9a40', intensity: 6, distance: 7 }); ctx.lights.push(fl); }
-    ctx.anim((dt, t, E) => { const k = E.red ? 0.9 : 0.75 + 0.35 * n1(t * 8); flames.forEach((m, i) => { m.scale.set(1, (E.red ? 1 : 0.7 + 0.5 * n1(t * 6 + i * 3)) * (1 - E.level * 0.12), 1); }); fh.material.opacity = 0.4 * k; if (fl) fl.intensity = 6 * k; });
+    ctx.anim((dt, t, E) => { const k = E.red ? 0.9 : 0.75 + 0.35 * n1(t * 8); flames.forEach((m, i) => { m.scale.set(1, (E.red ? 1 : 0.7 + 0.5 * n1(t * 6 + i * 3)) * (1 - E.level * 0.12), 1); }); fireM.update(); fh.material.opacity = 0.4 * k; if (fl) fl.intensity = 6 * k; });
     // 窗外的暴風雪（左牆兩扇）
     for (const z of [-1.6, 1.4]) onWall(ctx, 'left', z, (B) => DECO.window(B, { w: 1.0, h: 1.2, y: 1.0, out: 'outside', fx: 'snowfx', fxUV: 0.8, frame: 'trim2', mull: [2, 2] }));
     const sf = pal.get('snowfx'), out = pal.get('outside');
@@ -2097,7 +2482,7 @@ THEMES.snow = {
     onWall(ctx, 'right', 1.0, (B) => { for (const sx of [-1, 1]) { B.add('logs2', new T.TorusGeometry(0.16, 0.02, 6, 16), { p: [sx * 0.25, 1.7, 0.05], s: [0.7, 1.4, 1] }); for (let k = 0; k < 4; k++) B.box('vc', 0.004, 0.36, 0.004, [sx * 0.25 + (k - 1.5) * 0.04, 1.7, 0.06], { c: '#c8b090' }); } B.box('logs2', 1.2, 0.08, 0.12, [0, 1.25, 0.06]); DECO.sign(B, 0.8, 0.4, [0, 2.4, 0.03], 0); });
     onWall(ctx, 'back', -3.0, (B) => { for (let k = 0; k < 9; k++) B.cyl('logs2', 0.08, 0.08, 0.5, [-0.25 + (k % 3) * 0.17, 0.09 + Math.floor(k / 3) * 0.16, 0.3], { rx: PI / 2, seg: 8 }); });
     onWall(ctx, 'back', 3.0, (B) => { B.rod('iron', [0, 2.2, 0.02], [0, 2.2, 0.25], 0.01); B.cyl('iron', 0.08, 0.08, 0.04, [0, 2.0, 0.25], { seg: 10 }); B.cyl('glass', 0.07, 0.07, 0.2, [0, 1.88, 0.25], { seg: 10 }); B.sph('glow', 0.03, [0, 1.88, 0.25], { c: '#ffb860' }); B.cyl('iron', 0.08, 0.09, 0.03, [0, 1.77, 0.25], { seg: 10 }); });
-    { const h = FX.halo('#ffb860', 0.7, 0.35); h.position.set(3.0, 1.88, -D2 + 0.27); root.add(h); }
+    { const h = ctx.halo('#ffb860', 0.7, 0.35); h.position.set(3.0, 1.88, -D2 + 0.27); root.add(h); }
     void W;
   },
   room(ctx, i) {
@@ -2110,6 +2495,92 @@ THEMES.snow = {
   }
 };
 const THEME_LIST = Object.keys(THEMES).map((id) => ({ id, name: THEMES[id].name }));
+
+/* 桌上的名牌：所有座位的三角立牌合成一個 mesh（一張圖集），發言時各自變亮（頂點屬性 gk 調自發光） */
+function cardSet(parent, n) {
+  const CW = 256, CH = 112, cols = 2, rows = Math.max(1, Math.ceil(n / cols));
+  const atlas = cv(CW * cols, CH * rows), ax = atlas.getContext('2d'), tex = texOf(atlas);
+  const ga = new T.PlaneGeometry(0.22, 0.096).translate(0, 0.048, 0).rotateX(-0.3).translate(0, 0, 0.014), gb = ga.clone().rotateY(PI);
+  const base = T.mergeGeometries([ga, gb]); ga.dispose(); gb.dispose();
+  const bp = base.attributes.position.array, bn = base.attributes.normal.array, bu = base.attributes.uv.array, bi = base.index.array, nv = base.attributes.position.count, ni = bi.length;
+  const g = new T.BufferGeometry(), pos = new Float32Array(n * nv * 3), nrm = new Float32Array(n * nv * 3), uv = new Float32Array(n * nv * 2), gk = new Float32Array(n * nv), idx = new Uint16Array(n * ni);
+  for (let i = 0; i < n; i++) for (let k = 0; k < ni; k++) idx[i * ni + k] = bi[k] + i * nv;
+  g.setIndex(new T.BufferAttribute(idx, 1)); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nrm, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setAttribute('gk', new T.BufferAttribute(gk, 1));
+  base.dispose();
+  const mat = new T.MeshStandardMaterial({ map: tex, roughness: 0.7, emissive: new T.Color('#ffffff'), emissiveMap: tex, emissiveIntensity: 1 });
+  mat.userData.mysNoCut = true;
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float gk; varying float vGk;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGk = gk;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGk;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vGk;');
+  };
+  mat.customProgramCacheKey = () => 'mys-cards';
+  const mesh = new T.Mesh(g, mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData.noPick = true; mesh.name = 'mys:cards'; parent.add(mesh);
+  const cards = [], M = new T.Matrix4(), Qn = new T.Quaternion(), N3 = new T.Matrix3(), v = new T.Vector3(), Y = new T.Vector3(0, 1, 0);
+  const draw = (i, t) => { const c = i % cols, r = Math.floor(i / cols); ax.clearRect(c * CW, r * CH, CW, CH); if (t && t.image) ax.drawImage(t.image, c * CW, r * CH, CW, CH); tex.needsUpdate = true; if (t) t.dispose(); };
+  const S = {
+    mesh,
+    add(x, y, z, ry, t) {
+      const i = cards.length, c = i % cols, r = Math.floor(i / cols);
+      for (let k = 0; k < nv; k++) { uv[(i * nv + k) * 2] = (c + bu[k * 2]) / cols; uv[(i * nv + k) * 2 + 1] = (rows - r - 1 + bu[k * 2 + 1]) / rows; }
+      g.attributes.uv.needsUpdate = true; draw(i, t);
+      const cd = { i, p: V3(x, y, z), ry, scale: V3(1, 1, 1), mat: { emissiveIntensity: 0.12 }, setTex: (t2) => draw(i, t2) };
+      cards.push(cd); return cd;
+    },
+    update() {
+      cards.forEach((cd) => {
+        M.compose(cd.p, Qn.setFromAxisAngle(Y, cd.ry), cd.scale); N3.getNormalMatrix(M);
+        for (let k = 0; k < nv; k++) {
+          const j = (cd.i * nv + k) * 3;
+          v.set(bp[k * 3], bp[k * 3 + 1], bp[k * 3 + 2]).applyMatrix4(M); pos[j] = v.x; pos[j + 1] = v.y; pos[j + 2] = v.z;
+          v.set(bn[k * 3], bn[k * 3 + 1], bn[k * 3 + 2]).applyMatrix3(N3).normalize(); nrm[j] = v.x; nrm[j + 1] = v.y; nrm[j + 2] = v.z;
+          gk[cd.i * nv + k] = cd.mat.emissiveIntensity;
+        }
+      });
+      g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true; g.attributes.gk.needsUpdate = true;
+    }
+  };
+  return S;
+}
+/* 所有人的臉合成一個 mesh（一張圖集）：每幀照各自頭的位置重算頂點、照表情換 UV */
+function faceSet(parent, figs, kit) {
+  const list = figs.filter((f) => f && f.faceGeo && f.faceCanvas);
+  if (!list.length) return null;
+  const n = list.length, FW = 768, FH = 144, atlas = cv(FW, FH * n), ax = atlas.getContext('2d');
+  list.forEach((f, i) => ax.drawImage(f.faceCanvas, 0, i * FH));
+  const tex = texOf(atlas); tex.wrapS = tex.wrapT = T.ClampToEdgeWrapping;
+  const fg = list[0].faceGeo, nv = fg.attributes.position.count, bi = fg.index ? fg.index.array : null, ni = bi ? bi.length : 0;
+  const g = new T.BufferGeometry(), pos = new Float32Array(n * nv * 3), nrm = new Float32Array(n * nv * 3), uv = new Float32Array(n * nv * 2);
+  const base = list.map((f) => ({ p: f.faceGeo.attributes.position.array.slice(), n: f.faceGeo.attributes.normal.array.slice(), u: f.faceGeo.attributes.uv.array.slice(), frame: -1, hid: false }));
+  if (bi) { const idx = new Uint32Array(n * ni); for (let i = 0; i < n; i++) for (let k = 0; k < ni; k++) idx[i * ni + k] = bi[k] + i * nv; g.setIndex(new T.BufferAttribute(idx, 1)); }
+  g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nrm, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+  const mat = kit.face(tex), mesh = new T.Mesh(g, mat); mesh.renderOrder = 2; mesh.frustumCulled = false; mesh.userData.noPick = true; mesh.name = 'mys:faces'; parent.add(mesh);
+  list.forEach((f) => { f.faceMerged = true; f.faceMesh.visible = false; });
+  const M = new T.Matrix4(), Tm = new T.Matrix4(), N3 = new T.Matrix3(), v = new T.Vector3(), inv = new T.Matrix4();
+  const visUp = (o) => { for (; o; o = o.parent) { if (!o.visible) return false; if (o.isScene) return true; } return false; };
+  return {
+    mesh,
+    update() {
+      parent.updateWorldMatrix(true, false); inv.copy(parent.matrixWorld).invert();
+      list.forEach((f, i) => {
+        const b = base[i], hide = f.headHidden || !!f.vrm || !visUp(f.body);
+        if (hide) { if (!b.hid) { pos.fill(0, i * nv * 3, (i + 1) * nv * 3); b.hid = true; } return; }
+        b.hid = false;
+        f.head.updateWorldMatrix(true, false); M.multiplyMatrices(inv, f.head.matrixWorld).multiply(Tm.makeTranslation(0, f.HC, 0)); N3.getNormalMatrix(M);
+        for (let k = 0; k < nv; k++) {
+          const j = (i * nv + k) * 3;
+          v.set(b.p[k * 3], b.p[k * 3 + 1], b.p[k * 3 + 2]).applyMatrix4(M); pos[j] = v.x; pos[j + 1] = v.y; pos[j + 2] = v.z;
+          v.set(b.n[k * 3], b.n[k * 3 + 1], b.n[k * 3 + 2]).applyMatrix3(N3).normalize(); nrm[j] = v.x; nrm[j + 1] = v.y; nrm[j + 2] = v.z;
+        }
+        if (b.frame !== f.faceFrame) {
+          b.frame = f.faceFrame;
+          for (let k = 0; k < nv; k++) { const q = (i * nv + k) * 2; uv[q] = (b.u[k * 2] + f.faceFrame) * 0.25; uv[q + 1] = (n - i - 1 + b.u[k * 2 + 1]) / n; }
+          g.attributes.uv.needsUpdate = true;
+        }
+      });
+      g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true;
+    }
+  };
+}
 
 function trainWin(L) { const nW = Math.max(2, Math.round((L + 1.6) / 1.2)), span = (nW - 1) * 1.2; return { nW, span, end: span / 2 + 0.5 }; }
 
@@ -2129,6 +2600,9 @@ function booth(el, opts) {
   const snd = audioKit(opts.sound !== false), anims = [];
   const SL = screenLayer(stage);
   const ROOMS = {}, pickables = [];
+  const HB = haloBatch(scene);   // 所有柔光暈一個 draw call
+  kit.halo = (c, sz, o) => HB.make(c, sz, o);
+  const CUT = makeCut();         // 鏡頭貼近／跑出某面牆時把那面牆挖空（娃娃屋剖面）
   const TOP = B_TOP, SEAT_H = B_SEAT, FS = 1.42;
 
   /* ── 座位的位置（依人數） ── */
@@ -2151,7 +2625,7 @@ function booth(el, opts) {
   const DIM = TH.dims ? TH.dims(tb) : long ? { W: 7.6, D: Math.max(10.5, tb.L + 6.5), H: 3.4 } : (() => { const W = Math.max(8.4, 2 * tb.R + 5.6); return { W, D: W + 1.2, H: 3.2 }; })();
   if (thId === 'train') DIM.D = Math.max(DIM.D, 2 * (tb.win.end + 3.2));
 
-  /* ── 房間外殼（前牆＝鏡頭那一側：只留一片單面的牆，鏡頭退到牆外時會自動看穿，像娃娃屋） ── */
+  /* ── 房間外殼（四面完整的牆；前牆＝鏡頭那一側。鏡頭退到牆外時，牆本身是單面、從外面看不到，牆上的東西由剖面挖掉，像娃娃屋） ── */
   function shell(ctx) {
     const { B, W, D, H, ox } = ctx, wain = TH.wain || 0;
     B.plane('floor', W, D + 6, [ox, 0, 3], { rx: -PI / 2, uv: TH.floorUV || 1.6 });
@@ -2165,7 +2639,14 @@ function booth(el, opts) {
       B.box('base', len, 0.12, 0.08, [0, H - 0.06, 0.04]);
       B.pop();
     };
-    wall(W, ox, -D / 2, 0); wall(W, ox, D / 2, PI, true); wall(D, ox - W / 2, 0, PI / 2); wall(D, ox + W / 2, 0, -PI / 2);
+    wall(W, ox, -D / 2, 0); wall(W, ox, D / 2, PI); wall(D, ox - W / 2, 0, PI / 2); wall(D, ox + W / 2, 0, -PI / 2);
+  }
+  // 不會動的門（區域之間的門）：直接加進房間的 batch
+  function doorLeafGeo(B) {
+    const dk = TH.doorKey || 'door';
+    B.add(dk, GEO.roundedBox(0.92, 2.08, 0.05, 0.012, 2), { p: [0, 1.06, 0.12] });
+    for (const yy of [0.62, 1.5]) B.box(dk, 0.66, 0.66, 0.02, [0, yy, 0.152]);
+    B.sph('brass', 0.035, [0.38, 1.02, 0.18], {}); B.box('brass', 0.06, 0.16, 0.012, [0.38, 1.0, 0.148]);
   }
   function doorLeaf(P) {
     const g = new T.Group(), leaf = new T.Group(); leaf.position.x = -0.46; g.add(leaf);
@@ -2183,7 +2664,7 @@ function booth(el, opts) {
     const dims = main ? DIM : { W: 6.6, D: 6.6, H: Math.min(DIM.H, 3.2) };
     const root = new T.Group(); root.name = 'mys:room:' + area.id; scene.add(root);
     const B = batch();
-    const ctx = { B, root, pal, W: dims.W, D: dims.D, H: dims.H, ox, main, area, theme: thId, anim: (f) => anims.push({ f, room: area.id }), lights: [], stage };
+    const ctx = { B, root, pal, W: dims.W, D: dims.D, H: dims.H, ox, main, area, theme: thId, anim: (f) => anims.push({ f, room: area.id }), lights: [], stage, halo: (c, sz, o) => HB.make(c, sz, o) };
     shell(ctx);
     const slots = { table: [], front: [], wall: [], door: [], center: null };
     const wallSlot = (x, z, ry) => slots.wall.push({ p: V3(ox + x, 0, z), ry, wall: true, used: null });
@@ -2218,6 +2699,8 @@ function booth(el, opts) {
       });
       if (TH.slots) TH.slots(ctx, wallSlot, doorSlot, tb); else roundSlots(ctx, wallSlot, doorSlot);
       TH.decor(ctx, tb, seatPos);
+      // 椅子也併進房間的幾何
+      ordered.forEach((st, i) => { const sp = seatPos[i], yaw = sp.yaw, back = 0.06; B.push(sp.x - Math.sin(yaw) * back, 0, sp.z - Math.cos(yaw) * back, yaw); TH.chair(B, st, i); B.pop(); });
     } else {
       // 調查區域：中間一張小桌
       B.rbox('top', 1.2, 0.05, 0.75, 0.015, [ox, 0.62, 0.2], { uv: 1 }); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B.cyl('rim', 0.03, 0.025, 0.6, [ox + a * 0.52, 0.3, 0.2 + b * 0.3], { seg: 8 });
@@ -2229,8 +2712,8 @@ function booth(el, opts) {
     const doors = [];
     const mkDoor = (slot, to, label) => {
       slot.used = 'door:' + to;
-      const g = doorLeaf(); g.position.copy(slot.p); g.rotation.y = slot.ry; root.add(g);
-      B.push(slot.p.x, 0, slot.p.z, slot.ry); B.box('trim2', 1.12, 2.28, 0.1, [0, 1.14, 0.05]); B.box('glow', 0.5, 0.05, 0.02, [0, 2.36, 0.08], { c: TH.exitC || '#7dffb0' }); B.pop();
+      const g = new T.Group(); g.position.copy(slot.p); g.rotation.y = slot.ry; root.add(g);
+      B.push(slot.p.x, 0, slot.p.z, slot.ry); doorLeafGeo(B); B.box('trim2', 1.12, 2.28, 0.1, [0, 1.14, 0.05]); B.box('glow', 0.5, 0.05, 0.02, [0, 2.36, 0.08], { c: TH.exitC || '#7dffb0' }); B.pop();
       const sign = GEO.text(label, { size: 0.14, color: '#f6e2b6', bg: 'rgba(40,10,16,.9)', radius: 0.3, weight: 600, pad: 0.4 }); sign.position.set(0, 2.55, 0.12); sign.userData.noPick = true; g.add(sign);
       const hit = new T.Mesh(new T.BoxGeometry(1.1, 2.4, 0.5), new T.MeshBasicMaterial({ visible: false })); hit.position.set(0, 1.2, 0.25); hit.userData.pick = { type: 'area', id: to }; g.add(hit);
       doors.push({ to, g, hit }); pickables.push(hit);
@@ -2244,34 +2727,30 @@ function booth(el, opts) {
     return room;
   }
   areas.forEach((a) => buildRoom(a));
+  Object.values(ROOMS).forEach((r) => CUT.patchTree(r.root)); CUT.patch(HB.mesh.material);
+  // 雙面＋半透明的平面（招牌、雨、雪、火、窗簾）一次畫完：three 預設會正反面各畫一次，對平面來說畫面一樣、多一次繪製
+  const singlePass = () => Object.values(ROOMS).forEach((r) => r.root.traverse((o) => { const m = o.material; if (o.isMesh && m && !Array.isArray(m) && m.transparent && m.side === T.DoubleSide) m.forceSinglePass = true; }));
+  singlePass();
 
   /* ── 椅子＋人物＋名牌 ── */
   const seats = [];
   let youSeat = null;
   {
-    const room = ROOMS[mainId], B = batch(), root = room.root;
+    const room = ROOMS[mainId], root = room.root, CS = cardSet(root, ordered.length);
     ordered.forEach((s, i) => {
-      const sp = seatPos[i], yaw = sp.yaw, back = 0.06;
-      const cx = sp.x - Math.sin(yaw) * back, cz = sp.z - Math.cos(yaw) * back;
-      B.push(cx, 0, cz, yaw); TH.chair(B, s, i); B.pop();
+      const sp = seatPos[i], yaw = sp.yaw;
       const fig = makeFigure({ name: s.name, color: s.color, url: s.url, pose: 'sit', seed: thId, shin: (SEAT_H - 0.02) / FS }, kit);
       fig.scale.setScalar(FS); fig.position.set(sp.x, SEAT_H + 0.005, sp.z); fig.rotation.y = yaw; root.add(fig);
       // 名牌：桌上的三角立牌（兩面合成一個 mesh）
       let px, pz;
       if (long) { if (Math.abs(sp.x) < 0.01) { px = -0.14; pz = sp.z - Math.sign(sp.z) * 0.36; } else { px = sp.x - Math.sign(sp.x) * 0.42; pz = sp.z - 0.14; } }
       else { const a = Math.atan2(sp.z, sp.x), r = tb.R - 0.14, da = -0.16 / tb.R; px = Math.cos(a + da) * r; pz = Math.sin(a + da) * r; }
-      const tex = cardTex(s.name, { color: s.color, you: s.you });
-      const mat = new T.MeshStandardMaterial({ map: tex, roughness: 0.7, emissive: new T.Color('#ffffff'), emissiveMap: tex, emissiveIntensity: 0.12 });
-      const ga = new T.PlaneGeometry(0.22, 0.096).translate(0, 0.048, 0).rotateX(-0.3).translate(0, 0, 0.014);
-      const gb = ga.clone().rotateY(PI);
-      const card = new T.Mesh(T.mergeGeometries([ga, gb]), mat); ga.dispose(); gb.dispose();
-      card.position.set(px, TOP, pz); card.rotation.y = yaw + PI; card.castShadow = true; card.userData.noPick = true; root.add(card);
-      card.mat = mat; card.tex = tex;
+      const card = CS.add(px, TOP, pz, yaw + PI, cardTex(s.name, { color: s.color, you: s.you }));
       const hit = new T.Mesh(new T.BoxGeometry(0.7, 1.45, 0.7), new T.MeshBasicMaterial({ visible: false })); hit.position.set(sp.x, 0.72, sp.z); hit.rotation.y = yaw; hit.userData.pick = { type: 'seat', id: s.id }; root.add(hit); pickables.push(hit);
       const seat = { id: s.id, data: s, fig, card, hit, pos: V3(sp.x, 0, sp.z), yaw, speaking: false, name: s.name, glow: 0 };
       seats.push(seat); if (s.you) youSeat = seat;
     });
-    B.build(root, pal, {});
+    seats.cards = CS; seats.faces = faceSet(root, seats.map((q) => q.fig), kit);
   }
   const seatById = (id) => seats.find((s) => s.id === String(id));
 
@@ -2283,7 +2762,7 @@ function booth(el, opts) {
   const lamp = W3D.light.point({ pos: [0, TH.lampY || DIM.H - 0.7, 0], color: Lr.lamp[0], intensity: Lr.lamp[1], distance: 12 }); scene.add(lamp);
   const spot = W3D.light.spot({ pos: [0, DIM.H - 0.1, 0.6], target: [0, TOP, 0], color: '#fff1d6', intensity: 0, angle: 0.34, penumbra: 0.55, distance: 12, shadow: false }); scene.add(spot, spot.target);
   const lampBase = lamp.color.clone(), keyBase = key.color.clone();
-  const halo = FX.halo(Lr.lamp[0], 3.2, 0.12); halo.position.set(0, (TH.lampY || DIM.H - 0.7), 0); halo.userData.noPick = true; scene.add(halo);
+  const halo = HB.make(Lr.lamp[0], 3.2, 0.12); halo.position.set(0, (TH.lampY || DIM.H - 0.7), 0); scene.add(halo);
   const spotCone = FX.lightShaft({ length: DIM.H - TOP, radius: 0.55, top: 0.06, color: '#fff1d6', intensity: 0.0 }); spotCone.visible = false; spotCone.userData.noPick = true; scene.add(spotCone);
 
   /* ── 道具 ── */
@@ -2291,8 +2770,9 @@ function booth(el, opts) {
   let hl = null, hover = null;
   function buildProp(pd) {
     const kind = PROP_KINDS.indexOf(pd.kind) >= 0 ? pd.kind : 'item', g = new T.Group(); g.name = 'mys:prop:' + pd.id;
-    const pp = palette(pal.defs), PB = batch();   // 每個道具自己一份材質（才能單獨變淡），靜態的部分合併成少數幾個 mesh
-    const P = { id: pd.id, kind, g, parts: {}, top: 0.3, size: [0.3, 0.3, 0.3], act: null, open: false, pp };
+    // 靜態的部分（PB）之後和同房間其他道具按材質合併成一個 mesh（rebuildStatics）；會動的部分各自一份材質（才能單獨變淡）
+    const pp = palette(pal.defs), PB = batch();
+    const P = { id: pd.id, kind, g, parts: {}, top: 0.3, size: [0.3, 0.3, 0.3], act: null, open: false, pp, solo: kind === 'chair' };
     const sub = (parent, p, r) => { const s = new T.Group(); if (p) s.position.set(p[0], p[1], p[2]); if (r) s.rotation.set(r[0], r[1], r[2]); (parent || g).add(s); return s; };
     const mesh = (geo, k, parent, o) => { o = o || {}; const m = new T.Mesh(geo, typeof k === 'string' ? pp.get(k) : k); if (o.p) m.position.set(o.p[0], o.p[1], o.p[2]); if (o.r) m.rotation.set(o.r[0], o.r[1], o.r[2]); m.castShadow = o.cast !== false; m.receiveShadow = true; (parent || g).add(m); return m; };
     const rb = (w, h, d) => GEO.roundedBox(w, h, d, Math.min(w, h, d) * 0.15, 2);
@@ -2302,7 +2782,7 @@ function booth(el, opts) {
       case 'script': {
         PB.add('paper', rb(0.2, 0.02, 0.28), { p: [0, 0.012, 0] }); PB.box('leather', 0.21, 0.004, 0.29, [0, 0.002, 0]);
         const hinge = sub(g, [-0.104, 0.024, 0]);
-        const cover = mesh(new T.BoxGeometry(0.21, 0.004, 0.29), [pp.get('leather'), pp.get('leather'), new T.MeshStandardMaterial({ map: scriptCover(pd.label || '', TH.scriptC || '#5a1222'), roughness: 0.6 }), new T.MeshStandardMaterial({ map: pageTex(), roughness: 0.9 }), pp.get('leather'), pp.get('leather')], hinge, { p: [0.105, 0, 0] });
+        const cover = mesh(coverGeo(), new T.MeshStandardMaterial({ map: coverPair(pd.label || '', TH.scriptC || '#5a1222'), roughness: 0.65 }), hinge, { p: [0.105, 0, 0] });
         P.parts.hinge = hinge; P.parts.cover = cover; P.top = 0.06; P.size = [0.28, 0.08, 0.34];
         P.act = () => { P.open = !P.open; AN.tween(hinge.rotation, { z: P.open ? 2.7 : 0 }, 650, { ease: 'outCubic' }); };
         break;
@@ -2310,8 +2790,7 @@ function booth(el, opts) {
       case 'photo': {
         PB.cyl('brass', 0.035, 0.04, 0.012, [0, 0.006, 0], { seg: 14 }); PB.box('brass', 0.006, 0.05, 0.006, [0, 0.03, 0]);
         const card = sub(g, [0, 0.055, 0], [-0.18, 0, 0]);
-        mesh(new T.PlaneGeometry(0.13, 0.158).translate(0, 0.079, 0.0015), new T.MeshStandardMaterial({ map: photoTex(pd.label, 1, false), roughness: 0.55 }), card);
-        mesh(new T.PlaneGeometry(0.13, 0.158).translate(0, 0.079, 0.0015).rotateY(PI), new T.MeshStandardMaterial({ map: photoTex(pd.label, 2, true), roughness: 0.8 }), card);
+        mesh(photoGeo(), new T.MeshStandardMaterial({ map: photoPair(pd.label), roughness: 0.62 }), card);
         P.parts.card = card; P.top = 0.24; P.size = [0.22, 0.26, 0.14];
         P.act = () => { P.open = !P.open; AN.tween(card.rotation, { y: P.open ? PI : 0 }, 700, { ease: 'inOut' }); };
         break;
@@ -2320,7 +2799,7 @@ function booth(el, opts) {
         PB.add('lacquerK', rb(0.078, 0.009, 0.158), { p: [0, 0.005, 0] });
         const scr = glowPlane(0.07, 0.146, phoneTex(), g, { p: [0, 0.0102, 0], r: [-PI / 2, 0, 0], i: 0.55 });
         P.parts.scr = scr; P.top = 0.05; P.size = [0.16, 0.06, 0.22];
-        P.act = () => { const m = scr.material; AN.tween(m, { emissiveIntensity: 1.6 }, 200, { force: true }).then(() => AN.tween(m, { emissiveIntensity: 0.55 }, 1400)); if (!W3D.reduced) { const y0 = g.rotation.y; AN.timeline().to(g.rotation, { y: y0 + 0.06 }, 60).to(g.rotation, { y: y0 - 0.06 }, 60).to(g.rotation, { y: y0 }, 60).play(); } };
+        P.act = () => { const m = scr.material; AN.tween(m, { emissiveIntensity: 1.6 }, 200, { force: true }).then(() => AN.tween(m, { emissiveIntensity: 0.55 }, 1400)); };
         break;
       }
       case 'drawer': {
@@ -2341,8 +2820,8 @@ function booth(el, opts) {
         else { PB.add('lacquerW', rb(0.44, 0.36, 0.38), { p: [0, 0.94, -0.1] }); PB.box('lacquerW', 0.42, 0.02, 0.14, [0, 0.75, 0.12]); PB.box('lacquerW', 0.16, 0.08, 0.26, [0, 0.78, -0.1]); }
         const scr = glowPlane(flat ? 0.46 : 0.36, flat ? 0.28 : 0.27, screenTex(thId), g, { p: [0, flat ? 1.02 : 0.95, flat ? -0.103 : 0.093], i: 1.0 });
         PB.box('lacquerK', 0.06, 0.02, 0.09, [0.3, 0.75, 0.14]);
-        const sh = FX.halo(thId === 'neon' ? '#5ff3ff' : '#7dff9a', 0.7, 0.16); sh.position.set(0, 0.98, 0.16); sh.userData.noPick = true; g.add(sh);
-        P.parts.scr = scr; P.top = 1.25; P.size = [1.0, 1.3, 0.6];
+        const sh = HB.make(thId === 'neon' ? '#5ff3ff' : '#7dff9a', 0.7, 0.16); sh.position.set(0, 0.98, 0.16); g.add(sh);
+        P.parts.sh = sh; P.parts.scr = scr; P.top = 1.25; P.size = [1.0, 1.3, 0.6];
         P.act = () => { const m = scr.material; AN.timeline().to(m, { emissiveIntensity: 0.2 }, 80, { force: true }).to(m, { emissiveIntensity: 1.7 }, 120, { force: true }).to(m, { emissiveIntensity: 1.0 }, 600, { force: true }).play(); };
         break;
       }
@@ -2351,7 +2830,10 @@ function booth(el, opts) {
         PB.add('black', new T.PlaneGeometry(0.16, 0.05), { p: [-0.02, 0.0712, 0], rx: -PI / 2 });
         for (let k = 0; k < 4; k++) PB.box('vc', 0.022, 0.012, 0.03, [0.095, 0.075, -0.05 + k * 0.032], { c: k === 0 ? '#c0282a' : '#d8d2c6' });
         PB.add('vc', new T.CylinderGeometry(0.03, 0.03, 0.004, 16), { p: [0.03, 0.072, 0.055], c: '#5a5a60' });
-        const reels = [-1, 1].map((s) => mesh(new T.CylinderGeometry(0.018, 0.018, 0.006, 6), 'lacquerW', g, { p: [-0.02 + s * 0.045, 0.073, 0] }));
+        // 兩個捲盤：同一個 InstancedMesh（一個 draw call）
+        const reelIM = new T.InstancedMesh(new T.CylinderGeometry(0.018, 0.018, 0.006, 6), pp.get('lacquerW'), 2); reelIM.castShadow = true; g.add(reelIM);
+        const reels = [-1, 1].map((s, i) => { const o = new T.Object3D(); o.position.set(-0.02 + s * 0.045, 0.073, 0); o.updateMatrix(); reelIM.setMatrixAt(i, o.matrix); return o; });
+        reels.im = reelIM;
         const led = mesh(new T.SphereGeometry(0.006, 8, 6), new T.MeshBasicMaterial({ color: '#401010', toneMapped: false }), g, { p: [0.1, 0.073, 0.065], cast: false });
         P.parts.reels = reels; P.parts.led = led; P.top = 0.12; P.size = [0.32, 0.12, 0.22]; P.spin = 0;
         P.act = () => { P.spin = 3.2; };
@@ -2374,10 +2856,10 @@ function booth(el, opts) {
       case 'ballot': {
         PB.add(wood, rb(0.3, 0.26, 0.3), { p: [0, 0.13, 0], uv: 0.5 }); PB.box('brass', 0.32, 0.025, 0.32, [0, 0.27, 0]);
         PB.add('black', new T.BoxGeometry(0.16, 0.006, 0.025), { p: [0, 0.284, 0] });
-        mesh(new T.PlaneGeometry(0.2, 0.075), new T.MeshStandardMaterial({ map: tagTex(pd.label || '投票箱', '#d9b26a', '#2a0710'), roughness: 0.35, metalness: 0.3 }), g, { p: [0, 0.15, 0.152], cast: false });
+        const tag = mesh(new T.PlaneGeometry(0.2, 0.075), new T.MeshStandardMaterial({ map: tagTex(pd.label || '投票箱', '#d9b26a', '#2a0710'), roughness: 0.35, metalness: 0.3 }), g, { p: [0, 0.15, 0.152], cast: false });
         for (let k = 0; k < 3; k++) PB.box('paper', 0.06, 0.004, 0.09, [0.21 + k * 0.012, 0.003 + k * 0.004, 0.05 - k * 0.03], { ry: 0.3 * k });
         P.top = 0.36; P.size = [0.4, 0.35, 0.4];
-        P.act = () => { if (!W3D.reduced) { const y0 = g.position.y; AN.timeline().to(g.position, { y: y0 + 0.03 }, 120).to(g.position, { y: y0 }, 260, { ease: 'outBack' }).play(); } };
+        P.act = () => { if (!W3D.reduced) AN.timeline().to(tag.scale, { x: 1.18, y: 1.18 }, 120).to(tag.scale, { x: 1, y: 1 }, 260, { ease: 'outBack' }).play(); };
         break;
       }
       case 'chair': {
@@ -2398,12 +2880,12 @@ function booth(el, opts) {
         P.act = () => { if (!W3D.reduced) AN.timeline().to(inner.position, { y: 0.07 }, 220, { ease: 'outCubic' }).to(inner.rotation, { y: inner.rotation.y + PI }, 500, { with: true }).to(inner.position, { y: 0.018 }, 320, { ease: 'inOut' }).play(); };
       }
     }
-    PB.build(g, pp, {});
+    if (P.solo) PB.build(g, pp, {}); else P.statics = PB.geos();
     // 點擊範圍、標籤、勾、鎖頭、光圈
     const s = P.size, hit = new T.Mesh(new T.BoxGeometry(Math.max(0.24, s[0]), Math.max(0.18, s[1]), Math.max(0.24, s[2])), new T.MeshBasicMaterial({ visible: false }));
     hit.position.set(0, P.hitY || s[1] / 2, P.flush ? s[2] / 2 : 0); hit.userData.pick = { type: 'prop', id: pd.id }; g.add(hit); P.hit = hit;
     const big = Math.max(s[0], s[2]);
-    const glow = FX.halo(TH.hlC || '#ffd98a', Math.max(0.5, big * 1.8), 0); glow.position.set(0, Math.min(0.6, s[1] * 0.5), P.flush ? 0.2 : 0); glow.userData.noPick = true; glow.visible = false; g.add(glow); P.glow = glow;
+    const glow = HB.make(TH.hlC || '#ffd98a', Math.max(0.5, big * 1.8), 0); glow.position.set(0, Math.min(0.6, s[1] * 0.5), P.flush ? 0.2 : 0); glow.visible = false; g.add(glow); P.glow = glow;
     const ring = new T.Mesh(new T.RingGeometry(Math.max(0.13, big * 0.56), Math.max(0.13, big * 0.56) + 0.025, 40), new T.MeshBasicMaterial({ color: TH.hlC || '#ffd98a', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: T.DoubleSide }));
     ring.rotation.x = -PI / 2; ring.position.set(0, 0.004, P.flush ? s[2] / 2 + 0.1 : 0); ring.userData.noPick = true; ring.visible = false; g.add(ring); P.ring = ring;
     collectMats(P);
@@ -2454,24 +2936,47 @@ function booth(el, opts) {
     if (slot.wall && P.kind === 'chair') P.g.position.y = 0;
     room.root.add(P.g);
   }
+  // 變淡（已調查）的道具：靜態部分用半透明的複本材質
+  const foundPal = {
+    cache: new Map(),
+    get(k) { let m = this.cache.get(k); if (!m) { const b = pal.get(k); m = b.clone(); m.userData = Object.assign({}, b.userData, { w3dKeep: true }); delete m.userData.w3d; m.transparent = true; m.opacity = (b.opacity == null ? 1 : b.opacity) * 0.4; m.depthWrite = false; this.cache.set(k, m); } return m; },
+    vc(k) { return pal.vc(k); }, isGlow(k) { return pal.isGlow(k); }, clear() { this.cache.clear(); }
+  };
+  // 同一間房所有道具的靜態部分：一般的一組、已調查的一組，按材質合併
+  function rebuildStatics(room) {
+    (room.pstat || []).forEach((m) => { if (m.parent) m.parent.remove(m); m.geometry.dispose(); });
+    room.pstat = [];
+    const BN = batch(), BF = batch();
+    props.forEach((P) => {
+      if (P.room !== room || !P.statics) return;
+      P.g.updateMatrix(); const Bx = P.data && P.data.found ? BF : BN;
+      P.statics.forEach((list, key) => list.forEach((gg) => Bx.add(key, gg.clone(), { m: P.g.matrix })));
+    });
+    const tmp = new T.Group(); BN.build(tmp, pal, {}); BF.build(tmp, foundPal, {});
+    [...tmp.children].forEach((m) => { m.name = 'mys:pstat:' + m.name.replace('mys:', ''); m.userData.noPick = true; room.root.add(m); room.pstat.push(m); });
+  }
   function removeProp(P) {
     props.delete(P.id); if (P.slot) P.slot.used = null;
+    if (P.glow) HB.remove(P.glow); if (P.parts.sh) HB.remove(P.parts.sh);
+    if (P.statics) { P.statics.forEach((list) => list.forEach((gg) => gg.dispose())); P.statics = null; }
     const i = pickables.indexOf(P.hit); if (i >= 0) pickables.splice(i, 1);
     if (P.g.parent) P.g.parent.remove(P.g);
     W3D.disposeTree(P.g);
   }
   function setProps(list) {
-    const seen = new Set();
+    const seen = new Set(), dirty = new Set();
     (Array.isArray(list) ? list : []).forEach((pd) => {
       if (!pd || pd.id == null) return; const id = String(pd.id); if (seen.has(id)) return; seen.add(id);
       const d = Object.assign({}, pd, { id, kind: PROP_KINDS.indexOf(pd.kind) >= 0 ? pd.kind : 'item', area: pd.area == null ? mainId : String(pd.area) });
       if (!ROOMS[d.area]) { warn('道具 ' + id + ' 的區域不存在：' + d.area + '，放在主包廂'); d.area = mainId; }
       let P = props.get(id);
-      if (P && (P.data.kind !== d.kind || P.data.area !== d.area || P.data.label !== d.label)) { removeProp(P); P = null; }
-      if (!P) { P = buildProp(d); P.data = d; place(P); props.set(id, P); pickables.push(P.hit); }
+      if (P && (P.data.kind !== d.kind || P.data.area !== d.area || P.data.label !== d.label)) { dirty.add(P.room); removeProp(P); P = null; }
+      if (!P) { P = buildProp(d); P.data = d; place(P); props.set(id, P); pickables.push(P.hit); dirty.add(P.room); }
+      else if (!!P.data.found !== !!d.found) dirty.add(P.room);
       P.data = d; applyState(P);
     });
-    [...props.values()].forEach((P) => { if (!seen.has(P.id)) removeProp(P); });
+    [...props.values()].forEach((P) => { if (!seen.has(P.id)) { dirty.add(P.room); removeProp(P); } });
+    dirty.forEach((r) => { if (r) rebuildStatics(r); });
     if (hl && !props.has(hl)) hl = null;
   }
 
@@ -2511,7 +3016,7 @@ function booth(el, opts) {
     stage.camera.fov = fovFor(); stage.camera.updateProjectionMatrix();
     const room = ROOMS[curArea], b = room.dims, ox = room.ox;
     cam.bounds = view === 'top' ? null : { min: [ox - b.W / 2 + 0.25, 0.35, -b.D / 2 + 0.25], max: [ox + b.W / 2 - 0.25, b.H - 0.12, b.D / 2 + 8] };
-    if (youSeat) youSeat.fig.head.visible = !(view === 'first' && room.main);
+    if (youSeat) youSeat.fig.setHeadHidden(view === 'first' && room.main);
     const keep = keepAngles && cam.mode === (view === 'first' ? 'eye' : 'orbit');
     if (room.main) {
       const yp = youSeat ? youSeat.pos : V3(0, 0, 2), baseYaw = long ? 0 : Math.atan2(yp.x, yp.z);
@@ -2635,7 +3140,7 @@ function booth(el, opts) {
         const p = s.pos.clone(); p.y = 0.9; aimSpot(p, 1.4, 'reveal');
         tw(FXS, { reveal: 1 }, red ? 300 : 900, { force: true });
         if (o.name != null) {
-          const old = s.card.tex; s.card.tex = cardTex(String(o.name), { color: s.data.color, you: s.data.you, reveal: true }); s.card.mat.map = s.card.tex; s.card.mat.emissiveMap = s.card.tex; s.card.mat.needsUpdate = true; old.dispose(); s.name = String(o.name);
+          s.card.setTex(cardTex(String(o.name), { color: s.data.color, you: s.data.you, reveal: true })); s.name = String(o.name);
           if (!red) { s.card.scale.setScalar(1.35); tw(s.card.scale, 1, 700, { ease: 'outBack' }); }
         }
         s.revealed = true; s.fig.nod(); const hw = s.fig.headWorld(); seats.forEach((q) => { if (q !== s) q.fig.look(hw); });
@@ -2691,10 +3196,11 @@ function booth(el, opts) {
       const pulse = red ? 1 : 0.85 + 0.15 * Math.sin(t * 4), on = P.hk > 0.01;
       P.glow.visible = on; P.ring.visible = on; if (on) { P.glow.material.opacity = P.hk * 0.5 * pulse; P.ring.material.opacity = P.hk * 0.85 * pulse; }
       if (P.label) { P.label.visible = P.hk > 0.3; if (P.label.visible) { P.label.quaternion.copy(P.g.quaternion).invert().multiply(stage.camera.quaternion); } }
-      if (P.kind === 'recorder') { const go = P.spin > 0; if (go) P.spin -= dt; P.parts.reels.forEach((r) => { r.rotation.y += (go ? 9 : 0) * dt; }); P.parts.led.material.color.set(go && (t * 4 % 1) < 0.6 ? '#ff2020' : '#401010'); }
+      if (P.kind === 'recorder') { const go = P.spin > 0; if (go) { P.spin -= dt; const rl = P.parts.reels; rl.forEach((r, i) => { r.rotation.y += 9 * dt; r.updateMatrix(); rl.im.setMatrixAt(i, r.matrix); }); rl.im.instanceMatrix.needsUpdate = true; } P.parts.led.material.color.set(go && (t * 4 % 1) < 0.6 ? '#ff2020' : '#401010'); }
     });
     // 名牌：發言時亮、揭曉後金色
     seats.forEach((s) => { const want = s.speaking ? 0.85 : s.revealed ? 0.45 : 0.12; s.card.mat.emissiveIntensity += (want - s.card.mat.emissiveIntensity) * smoothK(5, dt); });
+    if (seats.cards) seats.cards.update(); if (seats.faces && room.main) seats.faces.update();
     // 恐怖：閃爍、暗角、黑影、驚嚇
     const lv = HZ.level, amp = ((TH.flicker || 0) + [0, 0.12, 0.24, 0.42][lv]) * (red ? 0.25 : 1), sp = red ? 0.8 : 7;
     let flick = 1 - amp * Math.pow(n1(t * sp + 3.7), 3) * 1.6; if (lv >= 2 && !red) flick *= 1 - 0.5 * sstep(0.8, 0.95, n1(t * 0.6 + 9));
@@ -2756,9 +3262,16 @@ function booth(el, opts) {
     cam.roll = TH.sway && !red ? Math.sin(t * 1.3) * 0.004 + Math.sin(t * 3.1) * 0.0015 : 0;
     if (view === 'first' && room.main && youSeat) youSeat.fig.headWorld(cam.eye);
     cam.update(dt); SL.update(dt, t);
+    // 剖面：鏡頭貼近或跑到牆外，就把那面牆附近挖掉；俯視從天花板上面看時，連吊燈一起挖掉
+    { stage.camera.updateMatrixWorld(); stage.camera.getWorldPosition(camW); const b = room.dims, hi = view === 'top' && camW.y > b.H - 0.05;
+      CUT.band(camW, [room.ox - b.W / 2, -b.D / 2, room.ox + b.W / 2, b.D / 2], 0.35, hi ? (TH.cutY ? TH.cutY(b) : b.H - 1.05) : 0, 0.3); }
+    HB.update(stage.camera);
     if (hoverQ) { const pk = busy ? null : pickAt(hoverQ.x, hoverQ.y); hover = pk && pk.type === 'prop' ? pk.id : null; const P = hover && props.get(hover); stage.canvas.style.cursor = pk ? (P && P.data.locked ? 'not-allowed' : 'pointer') : 'default'; hoverQ = null; }
   });
-  stage.on('quality', () => { pal.clear(); props.forEach((P) => { P.pp.clear(); collectMats(P); P.mats.forEach((mm) => { delete mm.userData.mysBase; }); applyState(P); }); });
+  stage.on('quality', () => {
+    pal.clear(); props.forEach((P) => { P.pp.clear(); collectMats(P); P.mats.forEach((mm) => { delete mm.userData.mysBase; }); applyState(P); });
+    Object.values(ROOMS).forEach((r) => CUT.patchTree(r.root)); singlePass();
+  });
 
   showArea(mainId); setView('third'); cam.snap();
   setProps(opts.props || []);
@@ -2788,7 +3301,7 @@ function booth(el, opts) {
       return { width: r.width, height: r.height, seats: seats.map((s) => { const p = s.fig.headWorld().add(V3(0, 0.35, 0)), q = stage.toScreen(p); return { id: s.id, x: q.x, y: q.y, visible: !!q.visible && curArea === mainId }; }) };
     },
     _debug: {
-      props, seats, ROOMS, HZ, FXS, cam, SL, pickables,
+      props, seats, ROOMS, HZ, FXS, cam, SL, pickables, CUT, HB,
       get hl() { return hl; },
       // 道具在頁面上的位置（clientX/Y），測試用
       propPoint(id) { const P = props.get(String(id)); if (!P) return null; P.g.updateMatrixWorld(true); const p = P.hit.getWorldPosition(V3()), s = stage.toScreen(p), rc = stage.canvas.getBoundingClientRect(); return { x: rc.left + s.x, y: rc.top + s.y, visible: !!s.visible }; },
@@ -2798,7 +3311,7 @@ function booth(el, opts) {
       if (disposed) return; disposed = true;
       seats.forEach((s) => { if (s.fig.cancelVRM) s.fig.cancelVRM(); });
       props.forEach((P) => removeProp(P));
-      snd.dispose(); stage.dispose();
+      HB.dispose(); snd.dispose(); stage.dispose();
     }
   };
   return ctl;

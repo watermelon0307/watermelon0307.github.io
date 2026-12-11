@@ -159,7 +159,7 @@ function load(scene) {
   S.scene = scene === 'hall' || MYS3D.themes.some((t) => t.id === scene) ? scene : 'hall'; S.speaker = -1; S.hlIdx = -1;
   const t0 = performance.now();
   if (S.scene === 'hall') {
-    ctl = MYS3D.hall(stageEl, { avatar: { name: '你・偵探', color: '#c9a46a' }, onZone: (id) => ev('onZone', id), onReady: () => ev('onReady') });
+    ctl = MYS3D.hall(stageEl, { avatar: { name: '你・偵探', color: '#c9a46a' }, labelInset: { top: 30, bottom: 42 }, onZone: (id) => ev('onZone', id), onReady: () => ev('onReady') });
     cap.innerHTML = '<b>迷霧劇場・大廳</b>點地板走過去，點招牌進入區域';
   } else {
     const names = AREAS[S.scene]; S.areas = names.map((name, i) => ({ id: 'a' + i, name, i }));
@@ -209,11 +209,37 @@ async function selfTest() {
     for (const v of ['first', 'top', 'third']) { h.setView(v); ok('hall.setView(\'' + v + '\')', h.view === v); }
     events.length = 0; const g1 = await within(h.go('shelf'), 20000);
     ok('hall.go(\'shelf\') 走到劇本陳列室（不觸發 onZone）', g1 === true && h.where().zone === 'shelf' && !events.some((e) => e.name === 'onZone'), JSON.stringify(h.where(), (k, v) => (typeof v === 'number' ? +v.toFixed(2) : v)));
+    // go() 一路穿過接待區也不能觸發 onZone（遊戲本體回報過會多跳一次 onZone('reception')）
+    const seen = new Set(), samp = setInterval(() => { const z = h.where().zone; if (z) seen.add(z); }, 40);
+    events.length = 0; const g1b = await within(h.go('studio'), 30000); clearInterval(samp);
+    ok('hall.go(\'studio\') 路過接待區、到了也不觸發 onZone', g1b === true && h.where().zone === 'studio' && seen.has('reception') && !events.some((e) => e.name === 'onZone'), '路上經過：' + [...seen].join('、') + (events.length ? '；事件 ' + events.map((e) => e.name + ':' + e.arg).join(' ') : ''));
+    // 自己點地板：路過區域不算，停在區域外不觸發；停在區域裡觸發一次，同一區域再走不重複
+    h.setView('top'); await sleep(1200);
+    const walkDone = async () => { const t = performance.now(); await sleep(80); while (h._debug.walking && performance.now() - t < 30000) await sleep(60); await sleep(120); };
+    seen.clear(); const samp2 = setInterval(() => { const z = h.where().zone; if (z) seen.add(z); }, 40);
+    events.length = 0; tapAt(h.stage, h._debug.floorPoint(-4, -1)); await walkDone(); clearInterval(samp2);
+    ok('點地板走過接待區、停在區域外 → 不觸發 onZone', seen.has('reception') && h.where().zone === null && !events.some((e) => e.name === 'onZone'), '路上經過：' + [...seen].join('、') + '；停在 ' + h.where().x.toFixed(1) + ',' + h.where().z.toFixed(1));
+    events.length = 0; tapAt(h.stage, h._debug.floorPoint(8.4, 5.4)); await walkDone();
+    const zr = events.filter((e) => e.name === 'onZone');
+    tapAt(h.stage, h._debug.floorPoint(9.0, 4.6)); await walkDone();
+    const zr2 = events.filter((e) => e.name === 'onZone');
+    ok('點地板停在復盤劇院 → onZone 只觸發一次，同區域再走不重複', zr.length === 1 && zr[0].arg === 'review' && zr2.length === 1 && h.where().zone === 'review', zr2.map((e) => e.arg).join(' ') || '沒有事件');
+    // 區域名牌：十個都在畫面內、不互相重疊；點名牌立刻 onZone 一次，走到後不再重複
+    h.setView('third'); await sleep(1500);
+    const sr = h.stage.canvas.getBoundingClientRect(), lbs = h._debug.labels();
+    const inStage = lbs.every((q) => q.x - q.w / 2 >= sr.left - 1 && q.x + q.w / 2 <= sr.right + 1 && q.y - q.h / 2 >= sr.top - 1 && q.y + q.h / 2 <= sr.bottom + 1);
+    const over = []; lbs.forEach((a, i) => lbs.slice(i + 1).forEach((b) => { if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 1 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 - 1) over.push(a.id + '/' + b.id); }));
+    ok('十個區域名牌都在畫面內、互不重疊', lbs.length === 10 && inStage && !over.length, lbs.filter((q) => q.edge).length + ' 個貼邊' + (over.length ? '；重疊 ' + over.join(' ') : ''));
+    events.length = 0; h._debug.label('evidence').click(); await sleep(60);
+    const zl1 = events.filter((e) => e.name === 'onZone').map((e) => e.arg).join(' '); await walkDone();
+    const zl2 = events.filter((e) => e.name === 'onZone').map((e) => e.arg).join(' ');
+    ok('點「證物收藏室」名牌 → 立刻 onZone 一次、走到後不重複', zl1 === 'evidence' && zl2 === 'evidence' && h.where().zone === 'evidence', zl2 || '沒有事件');
     h.setView('top'); await sleep(1200);
     const rc = h.stage.canvas.getBoundingClientRect(), inside = (p) => p && p.visible && p.x > rc.left + 20 && p.x < rc.right - 20 && p.y > rc.top + 20 && p.y < rc.bottom - 20;
     const zt = MYS3D.zones.map((z) => z.id).filter((id) => id !== 'shelf').find((id) => inside(h._debug.signPoint(id)));
     const sp = zt && h._debug.signPoint(zt); events.length = 0; if (sp) tapAt(h.stage, sp); await sleep(200);
     ok('點畫面上看得到的招牌 → onZone', !!zt && events.some((e) => e.name === 'onZone' && e.arg === zt), zt ? zt + '：點 ' + sp.x.toFixed(0) + ',' + sp.y.toFixed(0) : '畫面上沒有招牌');
+    const zid = h._debug.zoneAt(h.where().x, h.where().z), hasCut = !!h._debug.CUT; ok('大廳有遮擋剖面（鏡頭和自己之間的柱子、家具挖空）', hasCut && h._debug.CUT.u.uCutOn.value.x === 1, zid || '');
     h.setView('third');
     /* 包廂（公館：長桌＋三個區域） */
     events.length = 0; await within(load('manor'), 30000);
@@ -243,6 +269,14 @@ async function selfTest() {
     ok('reveal 換了名牌', b._debug.seats.find((s) => s.id === 'p3').name === '真兇・白小姐');
     b.setHorror({ level: 3, jump: false }); await sleep(1500); ok('setHorror({ level: 3, jump: false }) 不會突然驚嚇', b.horror.level === 3 && b._debug.HZ.scare === 0 && !b._debug.HZ.jump);
     b.setHorror({ level: 0, jump: false });
+    // 剖面：鏡頭退到前牆外時，前牆自動挖空；俯視時天花板挖空
+    b.setView('third'); b._debug.cam.dist = b._debug.cam.lim.dist[1]; b._debug.cam.pitch = 0.3; await sleep(800);
+    const cu = b._debug.CUT.u; ok('鏡頭退到前牆外 → 前牆自動挖空', cu.uCutOn.value.y === 1 && cu.uSide.value.w === 1, '鏡頭 z ' + b.stage.camera.position.z.toFixed(2));
+    b.setView('top'); await sleep(800); ok('俯視 → 天花板挖空', cu.uBand.value.z === 1); b.setView('third');
+    // 繪製次數：低畫質下 60 以內
+    const qKeep = MYS3D.W3D.quality; MYS3D.W3D.quality = 'low'; await sleep(1500);
+    const calls = b.stage.stats.calls; MYS3D.W3D.quality = qKeep; await sleep(300);
+    ok('包廂低畫質每格繪製次數 < 60', calls > 0 && calls < 60, calls + ' draw');
     const a1 = S.areas[1].id, g2 = await within(b.goArea(a1), 6000); ok('goArea(\'' + a1 + '\')', g2 === true && b.area === a1);
     const c3 = await canvasHasContent(b.stage); ok('調查區域畫面有內容', c3.sd > 6, '變化 ' + c3.sd.toFixed(1));
     await within(b.goArea(S.areas[0].id), 6000); ok('goArea 回主包廂', b.area === S.areas[0].id);
