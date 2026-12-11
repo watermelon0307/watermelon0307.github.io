@@ -49,9 +49,10 @@
       blurb: '間諜不知道答案，要從大家的問答裡猜出來，又不能被識破。',
       hint: '玩法細節還要再確認，暫時列在清單上。' },
     // ── 派對遊戲 ──
-    { id: 'party-heart', category: 'party', name: '大心臟', en: 'Steady nerve', status: 'research',
-      blurb: '比誰沉得住氣的派對反應遊戲。',
-      hint: '規則還沒定案，先放在研究中。' },
+    { id: 'party-heart', category: 'party', name: '大心臟', en: 'Steady nerve', status: 'external', href: 'HeartPanic.html',
+      seats: [2, 16], minutes: [5, 20],
+      blurb: '大心臟 HEART PANIC：傳統撲克牌輪流翻牌喊數，喊到的數字翻出來、或兔子小丑鬼牌跳出來就搶拍，最後一個拍的人收走中央牌堆。可以加多副牌、誤拍處罰、空手過關與加碼房規，和你的 AI 角色一起比反應。',
+      hint: '在大心臟自己的頁面裡玩；AI 只看得到桌上公開的牌。線上連線還沒開放。' },
     { id: 'party-draw', category: 'party', name: '傳情畫意', en: 'Draw relay', status: 'research',
       blurb: '畫 → 猜 → 再畫，一路傳下去，看最後變成什麼。',
       hint: '需要會畫畫、也看得懂畫的 AI，還在研究。' },

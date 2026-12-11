@@ -34,7 +34,8 @@
     decks: 1, joker: true, clear: 3, mis: 'first', pace: 'standard',
     double: false, suit: false, sandwich: false, jokerReset: true, reverse: false,
     call: 'both',          // both 喊數文字＋語音｜silent 無聲（只有文字）｜memory 記憶挑戰（只有語音）｜full 完全記憶（都沒有）
-    strict: false, special: false
+    strict: false, special: false,
+    share: false           // 多人分罰：好幾個人都沒拍時一起平分（預設只罰翻牌者之後第一位）
   };
   var PACE = { casual: { slap: 2600, flip: 1150 }, standard: { slap: 1900, flip: 780 }, fast: { slap: 1300, flip: 480 } };
 
@@ -47,7 +48,7 @@
     if (['first', 'last', 'split'].indexOf(o.mis) < 0) o.mis = 'first';
     if (!PACE[o.pace]) o.pace = 'standard';
     if (['both', 'silent', 'memory', 'full'].indexOf(o.call) < 0) o.call = 'both';
-    o.joker = !!o.joker; o.double = !!o.double; o.suit = !!o.suit; o.sandwich = !!o.sandwich; o.jokerReset = o.jokerReset !== false; o.reverse = !!o.reverse; o.strict = !!o.strict; o.special = !!o.special;
+    o.joker = !!o.joker; o.double = !!o.double; o.suit = !!o.suit; o.sandwich = !!o.sandwich; o.jokerReset = o.jokerReset !== false; o.reverse = !!o.reverse; o.strict = !!o.strict; o.special = !!o.special; o.share = !!o.share;
     return o;
   }
   function deckSize(r) { r = mergeRules(r); return r.decks * (52 + (r.joker ? 2 : 0)) + (r.special ? 12 : 0); }
@@ -85,7 +86,7 @@
     // 依座位順序一張一張發；除不盡的牌，前面的座位各多一張
     deck.forEach(function (c, k) { s.piles[k % n].push(c); });
     s.turn = o.first != null ? ((+o.first % n) + n) % n : Math.floor(rnd(s) * n);
-    trackMost(s);
+    trackMost(s, true);
     push(s, [{ t: 'deal', counts: s.piles.map(function (p) { return p.length; }), first: s.turn, total: s.total }]);
     return s;
   }
@@ -98,11 +99,13 @@
     return -1;
   }
   function isNormal(c) { return c && c.r >= 1; }
-  function trackMost(s) {
-    var mx = 0, i; for (i = 0; i < s.n; i++) if (!s.passed[i]) mx = Math.max(mx, s.piles[i].length);
+  // 記錄「曾經獨自握有最多牌」（逆風翻盤成就用；剛發完牌時不算）
+  function trackMost(s, deal) {
+    var mx = 0, cnt = 0, i; for (i = 0; i < s.n; i++) if (!s.passed[i]) mx = Math.max(mx, s.piles[i].length);
+    for (i = 0; i < s.n; i++) if (!s.passed[i] && s.piles[i].length === mx) cnt++;
     for (i = 0; i < s.n; i++) {
       var L = s.piles[i].length, st = s.stats[i]; if (L > st.maxCards) st.maxCards = L;
-      if (!s.passed[i] && L === mx && mx > 0) st.mostAt = 1;
+      if (!deal && !s.passed[i] && L === mx && mx > 0 && cnt === 1) st.mostAt = 1;
     }
   }
 
@@ -210,7 +213,7 @@
     var did = {}; slapped.forEach(function (x) { did[x.seat] = x; });
     var missing = W.need.filter(function (i) { return !did[i]; }), losers;
     if (!missing.length) losers = [slapped[slapped.length - 1].seat];
-    else if (missing.length === 1 || r.mis === 'split') losers = missing;
+    else if (missing.length === 1 || r.mis === 'split' || r.share) losers = missing;
     else {
       // 好幾個人都沒拍：從翻牌的人往後數，最先輪到的那位收牌
       var best = null, bd = 99; missing.forEach(function (i) { var d = (i - W.flipper + s.n) % s.n; if (d < bd) { bd = d; best = i; } }); losers = [best];

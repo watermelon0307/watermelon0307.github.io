@@ -87,7 +87,11 @@ sect('搶拍：最後拍的人收牌');
   eq(r.events.find((e) => e.t === 'result').losers, [1], '好幾人沒拍：從翻牌者往後第一位收牌');
   const s2 = rig(4, [[1, 9], [8], [8], [8]], { mis: 'split' });
   E.flip(s2, 0); E.slap(s2, 0, 300); const r2 = E.close(s2);
-  eq(r2.events.find((e) => e.t === 'result').losers, [1, 2, 3], '多人分罰：沒拍的人一起分');
+  eq(r2.events.find((e) => e.t === 'result').losers, [1, 2, 3], '誤拍平分時，沒拍的人也一起分：沒拍的人一起分');
+  const s3 = rig(4, [[1, 9], [8], [8], [8]], { share: true });
+  E.flip(s3, 0); E.slap(s3, 0, 300); const r3 = E.close(s3);
+  eq(r3.events.find((e) => e.t === 'result').losers, [1, 2, 3], '房規「多人分罰」：沒拍的人一起分');
+  eq(s3.piles.slice(1).map((p) => p.length), [2, 1, 1], '分到的牌依序一人一張');
 }
 
 sect('誤拍處罰');
