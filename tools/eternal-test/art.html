@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>永夜圓桌 · 美術與特效檢查</title>
+<!-- 美術模組 eternal-art.js、特效模組 eternal-fx.js 的展示與自我檢查頁（開發用，不連到正式遊戲） -->
+<script>window.__errs = []; window.addEventListener('error', function (e) { window.__errs.push(String(e.message || e)); });</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Noto+Serif+TC:wght@500;700;900&display=swap">
+<script src="../../os/eternal-art.js"></script>
+<script src="../../os/eternal-fx.js"></script>
+<style>
+:root{--en-bg:#0B0911;--en-bg2:#15101F;--en-panel:#1B1528;--en-panel2:#251D36;--en-gold:#D8B26A;--en-gold2:#F2DEAA;--en-text:#EFE7D6;--en-mute:#ADA3BD;--en-line:rgba(216,178,106,.26);--en-dawn:#EBC46F;--en-night:#A88DEE;--en-ok:#7FD3A9;--en-fail:#F07490;--en-table:#2A1A11;--en-glow:rgba(242,196,110,.42);--en-ink:#1C1206}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;background:var(--en-bg)}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 60% at 50% -10%,var(--en-bg2),var(--en-bg) 60%);color:var(--en-text);font:500 15px/1.6 "Noto Serif TC","Songti TC",serif;-webkit-font-smoothing:antialiased}
+.t-wrap{max-width:1180px;margin:0 auto;padding:0 16px 80px}
+.t-top{position:sticky;top:0;z-index:20;background:var(--en-bg);box-shadow:0 1px 0 var(--en-line),0 10px 24px rgba(0,0,0,.25);padding:12px 0 10px}
+.t-top-in{max-width:1180px;margin:0 auto;padding:0 16px}
+.t-h1{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 10px;font-weight:900;font-size:22px;letter-spacing:.12em;color:var(--en-gold2)}
+.t-h1 small{font:600 11px "Cinzel",serif;letter-spacing:.32em;color:var(--en-mute)}
+.t-chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.t-chips::-webkit-scrollbar{display:none}
+.t-chip{flex:none;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;border:1px solid var(--en-line);background:var(--en-panel);color:var(--en-text);font:700 13px "Noto Serif TC",serif;cursor:pointer;white-space:nowrap}
+.t-chip i{width:22px;height:22px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.t-chip em{font-style:normal;font-weight:500;font-size:11px;color:var(--en-mute)}
+.t-chip[aria-pressed="true"]{border-color:var(--en-gold);box-shadow:0 0 0 1px var(--en-gold) inset;background:var(--en-panel2)}
+.t-sec{margin:34px 0 0}
+.t-sec h2{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:18px;font-weight:900;letter-spacing:.16em;color:var(--en-gold2)}
+.t-sec h2 .ena-ic{color:var(--en-gold)}
+.t-sec h2 small{font:600 10px "Cinzel",serif;letter-spacing:.3em;color:var(--en-mute)}
+.t-note{margin:-6px 0 14px;color:var(--en-mute);font-size:13px}
+.t-g1{--cw:132px}.t-g2{--cw:150px}
+.t-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cw,150px),1fr));gap:16px 14px}
+.t-cell{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.t-cap{font-size:12px;color:var(--en-mute);text-align:center;line-height:1.35}
+.t-cap b{display:block;color:var(--en-text);font-weight:700;font-size:13px}
+.t-c35{width:100%;aspect-ratio:3/5;border-radius:4.7%/2.82%;box-shadow:0 10px 24px rgba(0,0,0,.45),0 2px 4px rgba(0,0,0,.4)}
+.t-c57{width:100%;aspect-ratio:5/7;border-radius:5.6%/4%;box-shadow:0 10px 24px rgba(0,0,0,.45),0 2px 4px rgba(0,0,0,.4)}
+.t-flip{position:relative;width:100%;aspect-ratio:3/5;perspective:900px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.t-flip-in{position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transition:transform .7s cubic-bezier(.4,0,.2,1)}
+.t-flip.is-on .t-flip-in{transform:rotateY(180deg)}
+.t-face{position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden;border-radius:4.7%/2.82%;box-shadow:0 10px 24px rgba(0,0,0,.45)}
+.t-face.is-front{transform:rotateY(180deg)}
+.t-sq{width:100%;aspect-ratio:1}
+.t-lamps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;max-width:560px}
+.t-lamps .t-cap{grid-column:1/-1;text-align:left;margin-top:4px}
+.t-table-wrap{display:flex;flex-wrap:wrap;gap:24px;align-items:center}
+.t-table{position:relative;width:min(100%,560px);aspect-ratio:1;transition:transform .6s cubic-bezier(.4,0,.2,1)}
+.t-table.is-tilt{transform:perspective(1400px) rotateX(55deg)}
+.t-table .t-sock{position:absolute;transform:translate(-50%,-50%)}
+.t-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;border:1px solid var(--en-line);background:var(--en-panel);color:var(--en-text);font:700 14px "Noto Serif TC",serif;cursor:pointer;white-space:nowrap}
+.t-btn:active{transform:translateY(1px)}
+.t-btn.is-gold{background:linear-gradient(180deg,var(--en-gold2),var(--en-gold));color:var(--en-ink);border-color:transparent}
+.t-btn[aria-pressed="true"]{border-color:var(--en-gold);background:var(--en-panel2)}
+.t-icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}
+.t-icon{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:10px;background:var(--en-panel);font-size:26px;color:var(--en-text)}
+.t-icon span{font-size:11px;color:var(--en-mute);font-family:ui-monospace,Menlo,monospace}
+.t-themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.t-theme{border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.08)}
+.t-theme-hd{padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.t-theme-hd b{font-weight:900;font-size:16px;letter-spacing:.08em}
+.t-theme-hd small{font:600 10px "Cinzel",serif;letter-spacing:.2em}
+.t-sw{display:grid;grid-template-columns:repeat(8,1fr);height:22px}
+.t-ct{padding:10px 14px 12px;font-size:12px;line-height:1.5}
+.t-ct div{display:flex;justify-content:space-between;gap:8px}
+.t-stage{position:relative;width:100%;height:clamp(540px,74vh,720px);border-radius:18px;overflow:hidden;background:radial-gradient(90% 70% at 50% 45%,var(--en-bg2),var(--en-bg));box-shadow:inset 0 0 0 1px var(--en-line)}
+.t-st-table{position:absolute;left:50%;top:45%;width:min(78%,62vh);aspect-ratio:1;transform:translate(-50%,-50%) perspective(1200px) rotateX(55deg)}
+.t-st-lamps{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;gap:8px}
+.t-st-lamp{width:46px;height:46px}
+.t-seat{position:absolute;width:64px;margin-left:-32px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--en-mute)}
+.t-av{position:relative;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--en-panel2);box-shadow:inset 0 0 0 1.5px var(--en-line);font:900 17px "Noto Serif TC",serif;color:var(--en-text)}
+.t-seat.is-lit .t-av{box-shadow:inset 0 0 0 1.5px var(--en-gold),0 0 18px var(--en-glow)}
+.t-seat .t-cand{position:absolute;right:-6px;bottom:-4px;font-size:16px;color:var(--en-mute)}
+.t-seat.is-lit .t-cand{color:var(--en-dawn)}
+.t-crown{position:absolute;width:30px;height:24px;margin:-12px 0 0 -15px;color:var(--en-gold);font-size:22px;transition:left .3s,top .3s;display:grid;place-items:center}
+.t-slot{position:absolute;right:16px;bottom:16px;width:78px;aspect-ratio:3/5;border-radius:6px;box-shadow:inset 0 0 0 1px var(--en-line);background:rgba(0,0,0,.18)}
+.t-slot .t-flip{width:100%}
+.t-slot-cap{position:absolute;right:16px;bottom:-2px;width:78px;text-align:center;font-size:11px;color:var(--en-mute);transform:translateY(100%)}
+.t-ctrl{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.t-opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 6px;font-size:13px;color:var(--en-mute)}
+.t-seg{display:inline-flex;border:1px solid var(--en-line);border-radius:10px;overflow:hidden}
+.t-seg button{border:0;background:var(--en-panel);color:var(--en-text);font:700 13px "Noto Serif TC",serif;padding:6px 10px;cursor:pointer}
+.t-seg button[aria-pressed="true"]{background:var(--en-panel2);color:var(--en-gold2);box-shadow:inset 0 -2px 0 var(--en-gold)}
+.t-log{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--en-panel);font:12px/1.55 ui-monospace,Menlo,monospace;color:var(--en-mute);max-height:180px;overflow:auto;white-space:pre-wrap}
+.t-checks{display:grid;gap:6px}
+.t-ck{display:flex;gap:10px;align-items:flex-start;padding:8px 12px;border-radius:10px;background:var(--en-panel);font-size:13px;line-height:1.45}
+.t-ck b{flex:none;min-width:2.6em;font:700 12px "Cinzel",serif;letter-spacing:.08em}
+.t-ck.ok b{color:var(--en-ok)}.t-ck.bad b{color:var(--en-fail)}
+.t-ck span{color:var(--en-text)}.t-ck small{display:block;color:var(--en-mute);font-size:12px}
+.t-sum{display:inline-flex;align-items:center;gap:6px;font:700 12px "Noto Serif TC",serif;color:var(--en-mute)}
+.t-sum.ok{color:var(--en-ok)}.t-sum.bad{color:var(--en-fail)}
+.t-thumbs{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.t-thumbs>div{width:48px}
+.t-slot,.t-slot-cap{width:78px}
+@media (max-width:520px){.t-g1{--cw:100px}.t-slot,.t-slot-cap{width:62px}.t-h1{font-size:19px}.t-sec h2{font-size:16px}.t-grid{gap:12px 10px}}
+</style>
+</head>
+<body>
+<header class="t-top"><div class="t-top-in">
+  <h1 class="t-h1">永夜圓桌 · 美術與特效 <small>ETERNAL NIGHT · ART &amp; FX</small> <span class="t-sum" id="sum">檢查中…</span></h1>
+  <div class="t-chips" id="chips" role="group" aria-label="主題"></div>
+</div></header>
+
+<div class="t-wrap">
+  <section class="t-sec" id="sec-theme"><h2><span id="ic-pal"></span>主題 <small>THEMES</small></h2>
+    <p class="t-note">每個主題的介面 CSS 變數；數字是 WCAG 對比（正文、次要文字對四種底色都要 ≥ 4.5）。</p>
+    <div class="t-themes" id="themes"></div>
+  </section>
+
+  <section class="t-sec" id="sec-id"><h2><span id="ic-mask"></span>身分牌 <small>IDENTITY 3 : 5</small></h2>
+    <p class="t-note">點一下牌可以翻面（示範 3D 翻牌的結構：外層給尺寸與 perspective，兩面各放一張）。</p>
+    <div class="t-grid t-g1" id="ids"></div>
+  </section>
+
+  <section class="t-sec" id="sec-back"><h2><span id="ic-lock"></span>牌背 <small>CARD BACKS</small></h2>
+    <p class="t-note">同一種牌的背面完全一樣，沒有任何陣營或結果的線索。</p>
+    <div class="t-grid t-g1" id="backs"></div>
+  </section>
+
+  <section class="t-sec" id="sec-front"><h2><span id="ic-check"></span>投票與任務 <small>VOTE · QUEST 5 : 7</small></h2>
+    <div class="t-grid t-g1" id="fronts"></div>
+    <p class="t-note" style="margin-top:14px">48px 縮圖</p>
+    <div class="t-thumbs" id="thumbs"></div>
+  </section>
+
+  <section class="t-sec" id="sec-ev"><h2><span id="ic-scroll"></span>事件牌 <small>EVENTS E01–E24</small></h2>
+    <div class="t-grid t-g2" id="events"></div>
+  </section>
+
+  <section class="t-sec" id="sec-lamp"><h2><span id="ic-lamp"></span>星燈 <small>LAMPS</small></h2>
+    <div class="t-lamps" id="lamps"></div>
+  </section>
+
+  <section class="t-sec" id="sec-table"><h2><span id="ic-compass"></span>圓桌 <small>TABLE</small></h2>
+    <div class="t-ctrl"><button class="t-btn" id="tilt" aria-pressed="false">傾斜 55°</button><button class="t-btn" id="sockLamps" aria-pressed="true">燈座放星燈</button></div>
+    <div class="t-table-wrap"><div class="t-table" id="table"></div></div>
+  </section>
+
+  <section class="t-sec" id="sec-icon"><h2><span id="ic-spark"></span>圖示 <small>ICONS 24 × 24</small></h2>
+    <div class="t-icons" id="icons"></div>
+  </section>
+
+  <section class="t-sec" id="sec-fx"><h2><span id="ic-play"></span>特效 <small>EFFECTS</small></h2>
+    <div class="t-opts">
+      <span>模式</span><span class="t-seg" id="optMode"><button data-v="full" aria-pressed="true">完整</button><button data-v="short" aria-pressed="false">精簡</button><button data-v="off" aria-pressed="false">關閉</button></span>
+      <button class="t-btn" id="optReduce" aria-pressed="false">減少動態</button>
+      <button class="t-btn" id="optFlash" aria-pressed="false">不要閃光</button>
+      <button class="t-btn" id="optBody" aria-pressed="false">蓋滿整頁</button>
+    </div>
+    <div class="t-ctrl" id="fxBtns"></div>
+    <div class="t-stage" id="stage">
+      <div class="t-st-table" id="stTable"></div>
+      <div class="t-st-lamps" id="stLamps"></div>
+      <div class="t-crown" id="stCrown"></div>
+      <div class="t-slot" id="stSlot"></div><div class="t-slot-cap">我的身分</div>
+    </div>
+    <div class="t-log" id="log">（按上面的按鈕播放特效）</div>
+  </section>
+
+  <section class="t-sec" id="sec-check"><h2><span id="ic-info"></span>自我檢查 <small>SELF CHECK</small></h2>
+    <div class="t-ctrl"><button class="t-btn is-gold" id="runFx">執行特效檢查</button></div>
+    <div class="t-checks" id="checks"></div>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var A = window.ENArt, F = window.ENFx, TH = 'night';
+  var SAMPLE = ['月蝕之下，本輪所有投票改為不記名，只公布贊成與反對的數量。', '隊長本輪不能發言，只能直接提名隊伍。', '王冠立刻順時針交給下一位玩家。', '取消上一張事件牌的效果。', '本輪任務結果的順序倒過來公布。', '本輪不能使用任何技能。', '晨曦陣營的一名玩家可以秘密查看一張任務牌。', '一名玩家宣告自己看見了神諭，大家必須相信他到下一輪。', '本輪同時有兩位隊長，各自提名一人。', '回到上一輪的投票，重新表決一次。', '兩名玩家結成契約：本輪必須投相同的票。', '若本輪任務成功，下一盞星燈也一起亮起。', '隨機一名玩家的發言順序移到最後。', '永夜陣營可以額外否決一次隊伍。', '隊長可以把任務順序和下一輪交換。', '一名騎士宣誓：若任務失敗，他本輪的票作廢。', '一名玩家可以單獨發言三十秒，其他人保持沉默。', '預言者得到一次額外的指引。', '本輪的提案次數重新計算。', '座位順序反轉，王冠逆時針傳遞。', '本輪所有人都不能閉眼。', '兩名玩家可以私下交談十秒。', '本輪投票結果完全公開，包括每個人投了什麼。', '若晨曦已完成兩個任務，最後一盞燈的人數減一。'];
+  var NAMES = ['我', '星', '燈', '劍', '風', '月', '影', '鐘'];
+  function $(id) { return document.getElementById(id); }
+  function cell(inner, cap, sub) { return '<div class="t-cell">' + inner + (cap ? '<div class="t-cap"><b>' + cap + '</b>' + (sub || '') + '</div>' : '') + '</div>'; }
+  function c35(html) { return '<div class="t-c35">' + html + '</div>'; }
+  function c57(html) { return '<div class="t-c57">' + html + '</div>'; }
+  function flipCard(back, front, on) { return '<div class="t-flip' + (on ? ' is-on' : '') + '"><div class="t-flip-in"><div class="t-face">' + back + '</div><div class="t-face is-front">' + front + '</div></div></div>'; }
+
+  /* ───── 對比計算 ───── */
+  function lum(h) { h = h.replace('#', ''); var c = [0, 2, 4].map(function (i) { var v = parseInt(h.substr(i, 2), 16) / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
+  function cr(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+
+  /* ───── 主題 ───── */
+  function renderChips() {
+    $('chips').innerHTML = A.THEMES.map(function (t) {
+      return '<button class="t-chip" data-t="' + t.id + '" aria-pressed="' + (t.id === TH) + '"><i style="background:linear-gradient(135deg,' + t.vars['--en-bg'] + ' 45%,' + t.vars['--en-gold'] + ' 55%)"></i>' + t.name + ' <em>' + t.price + '</em></button>';
+    }).join('');
+  }
+  function renderThemes() {
+    $('themes').innerHTML = A.THEMES.map(function (t) {
+      var v = t.vars, rows = [['正文／底', cr(v['--en-text'], v['--en-bg'])], ['正文／面板', cr(v['--en-text'], v['--en-panel2'])], ['次要／底', cr(v['--en-mute'], v['--en-bg'])], ['次要／面板', cr(v['--en-mute'], v['--en-panel2'])], ['金色／底', cr(v['--en-gold'], v['--en-bg'])]];
+      var sw = ['--en-bg', '--en-bg2', '--en-panel', '--en-panel2', '--en-gold', '--en-gold2', '--en-dawn', '--en-night'].map(function (k) { return '<i style="background:' + v[k] + '"></i>'; }).join('');
+      return '<div class="t-theme" style="background:' + v['--en-panel'] + ';color:' + v['--en-text'] + '"><div class="t-theme-hd" style="background:' + v['--en-bg'] + '"><b>' + t.name + '</b><small style="color:' + v['--en-mute'] + '">' + t.en.toUpperCase() + ' · ' + t.tag + ' · ' + t.price + '</small></div>' +
+        '<div class="t-sw">' + sw + '</div><div class="t-ct">' + rows.map(function (r) { return '<div><span style="color:' + v['--en-mute'] + '">' + r[0] + '</span><b style="color:' + (r[1] >= 4.5 ? v['--en-ok'] : v['--en-fail']) + '">' + r[1].toFixed(2) + '</b></div>'; }).join('') + '</div></div>';
+    }).join('');
+  }
+  function applyTheme(id) {
+    TH = A.theme(id).id;
+    var v = A.theme(TH).vars, k;
+    for (k in v) document.documentElement.style.setProperty(k, v[k]);
+    try { localStorage.setItem('en-art-theme', TH); } catch (e) { }
+    renderChips(); renderCards(); renderStage();
+  }
+
+  /* ───── 卡片 ───── */
+  function renderCards() {
+    var back = A.back('identity', TH);
+    $('ids').innerHTML = A.ROLE_IDS.map(function (r) { var m = A.ROLES[r]; return cell(flipCard(A.identity(r, TH), A.back('identity', TH), false), m.name, m.code + ' · ' + (m.faction === 'dawn' ? '晨曦' : '永夜')); }).join('');
+    $('backs').innerHTML = cell(c35(back), '身分牌背', 'identity') + ['vote', 'quest', 'event'].map(function (k) { return cell(c57(A.back(k, TH)), { vote: '投票牌背', quest: '任務牌背', event: '事件牌背' }[k], k); }).join('');
+    $('fronts').innerHTML = cell(c57(A.vote(true, TH)), '贊成', 'vote(true)') + cell(c57(A.vote(false, TH)), '反對', 'vote(false)') + cell(c57(A.quest(true, TH)), '成功', 'quest(true)') + cell(c57(A.quest(false, TH)), '失敗', 'quest(false)');
+    var th = ''; A.ROLE_IDS.forEach(function (r) { th += '<div class="t-c35">' + A.identity(r, TH) + '</div>'; });
+    ['vote', 'quest', 'event'].forEach(function (k) { th += '<div class="t-c57">' + A.back(k, TH) + '</div>'; });
+    th += '<div class="t-c57">' + A.vote(true, TH) + '</div><div class="t-c57">' + A.vote(false, TH) + '</div><div class="t-c57">' + A.quest(true, TH) + '</div><div class="t-c57">' + A.quest(false, TH) + '</div>';
+    $('thumbs').innerHTML = th;
+    $('events').innerHTML = Object.keys(A.EVENTS).map(function (k, i) { return cell(c57(A.event({ code: k, name: A.EVENTS[k], text: SAMPLE[i] }, TH)), A.EVENTS[k], k); }).join('');
+    var lp = ''; ['idle', 'current', 'lit', 'broken'].forEach(function (s) { for (var i = 0; i < 5; i++) lp += '<div class="t-sq">' + A.lamp(s, i, TH) + '</div>'; lp += '<div class="t-cap">' + { idle: 'idle 未輪到', current: 'current 本輪', lit: 'lit 已點亮', broken: 'broken 已碎裂' }[s] + ' · ' + A.QUESTS.join('、') + '</div>'; });
+    $('lamps').innerHTML = lp;
+    renderTable();
+    $('icons').innerHTML = A.ICONS.map(function (n) { return '<div class="t-icon" title="' + n + '">' + A.icon(n) + '<span>' + n + '</span></div>'; }).join('');
+    ['pal:palette', 'mask:mask', 'lock:lock', 'check:check', 'scroll:scroll', 'lamp:lamp', 'compass:compass', 'spark:spark', 'play:play', 'info:info'].forEach(function (s) { var p = s.split(':'); $('ic-' + p[0]).innerHTML = A.icon(p[1]); });
+  }
+  function renderTable() {
+    var t = A.table(TH), on = $('sockLamps').getAttribute('aria-pressed') === 'true', st = ['lit', 'lit', 'broken', 'current', 'idle'];
+    if (on) A.SOCKETS.forEach(function (s, i) { var w = s.r * 2 * 1.5 * 100; t += '<div class="t-sock" style="left:' + s.x * 100 + '%;top:' + s.y * 100 + '%;width:' + w + '%;height:' + w + '%">' + A.lamp(st[i], i, TH) + '</div>'; });
+    $('table').innerHTML = t;
+  }
+
+  /* ───── 特效舞台 ───── */
+  var stage = { leader: 1, lamp: 0, seats: [] };
+  function seatPos(i) { var a = Math.PI / 2 + i * Math.PI * 2 / 8; return { x: 50 + 41 * Math.cos(a), y: 45 + 35 * Math.sin(a) }; }
+  function renderStage() {
+    $('stTable').innerHTML = A.table(TH);
+    var sl = ''; for (var i = 0; i < 5; i++) sl += '<div class="t-st-lamp" data-i="' + i + '">' + A.lamp(i < stage.lamp ? 'lit' : i === stage.lamp ? 'current' : 'idle', i, TH) + '</div>';
+    $('stLamps').innerHTML = sl;
+    var old = document.querySelectorAll('#stage .t-seat'); Array.prototype.forEach.call(old, function (n) { n.parentNode.removeChild(n); });
+    stage.seats = [];
+    for (i = 0; i < 8; i++) {
+      var p = seatPos(i), d = document.createElement('div');
+      d.className = 't-seat'; d.style.left = p.x + '%'; d.style.top = p.y + '%'; d.style.marginTop = '-22px';
+      d.innerHTML = '<div class="t-av">' + NAMES[i] + '<span class="t-cand">' + A.icon('candle') + '</span></div><span>' + (i ? '座位 ' + (i + 1) : '我') + '</span>';
+      $('stage').appendChild(d); stage.seats.push(d);
+    }
+    $('stCrown').innerHTML = A.icon('crown');
+    placeCrown();
+    $('stSlot').innerHTML = '';
+  }
+  function placeCrown() { var p = seatPos(stage.leader); $('stCrown').style.left = 'calc(' + p.x + '% + 26px)'; $('stCrown').style.top = 'calc(' + p.y + '% - 30px)'; }
+  function opts(extra) {
+    var o = { host: $('optBody').getAttribute('aria-pressed') === 'true' ? null : $('stage'), theme: TH, mode: document.querySelector('#optMode [aria-pressed="true"]').getAttribute('data-v'), reduce: $('optReduce').getAttribute('aria-pressed') === 'true', noFlash: $('optFlash').getAttribute('aria-pressed') === 'true' }, k;
+    for (k in extra) o[k] = extra[k];
+    return o;
+  }
+  function log(s) { var l = $('log'); if (l.textContent.charAt(0) === '（') l.textContent = ''; l.textContent = s + '\n' + l.textContent; }
+  function play(name, fn) {
+    var t0 = performance.now();
+    var p = fn();
+    p.then(function (ok) { log(name + ' → ' + ok + '（' + Math.round(performance.now() - t0) + ' ms）'); });
+    return p;
+  }
+  function av(i) { return stage.seats[i].querySelector('.t-av'); }
+  var FX = [
+    ['door', '城門開啟', function () { return play('door', function () { return F.door(opts()); }); }],
+    ['candle', '座位點燭', function () { var i = Math.floor(Math.random() * 8); return play('seat', function () { return F.seat(opts({ at: av(i).getBoundingClientRect() })).then(function (ok) { stage.seats[i].classList.add('is-lit'); return ok; }); }); }],
+    ['users', '全部點燭', function () { stage.seats.forEach(function (s, i) { s.classList.remove('is-lit'); setTimeout(function () { F.seat(opts({ at: av(i).getBoundingClientRect() })).then(function () { s.classList.add('is-lit'); }); }, i * 110); }); log('seat ×8'); }],
+    ['scroll', '發身分牌', function () { $('stSlot').innerHTML = ''; return play('deal', function () { return F.deal(opts({ at: $('stSlot').getBoundingClientRect() })).then(function (ok) { var r = A.ROLE_IDS[Math.floor(Math.random() * 9)]; $('stSlot').innerHTML = flipCard(A.back('identity', TH), A.identity(r, TH), false); $('stSlot').firstChild.setAttribute('data-role', r); return ok; }); }); }],
+    ['sun', '揭曉・晨曦', function () { return play('identity dawn', function () { return F.identity(opts({ faction: 'dawn', at: $('stSlot').getBoundingClientRect() })); }); }],
+    ['moon', '揭曉・永夜', function () { return play('identity night', function () { return F.identity(opts({ faction: 'night', at: $('stSlot').getBoundingClientRect() })); }); }],
+    ['crown', '王冠移交', function () { var from = $('stCrown').getBoundingClientRect(), nx = (stage.leader + 1) % 8; $('stCrown').style.opacity = '0'; return play('crown', function () { return F.crown(opts({ from: from, to: { left: av(nx).getBoundingClientRect().left + 48, top: av(nx).getBoundingClientRect().top - 20, width: 30, height: 24 } })).then(function (ok) { stage.leader = nx; placeCrown(); $('stCrown').style.opacity = ''; return ok; }); }); }],
+    ['lamp', '點燈成功', function () { return lampFx(true); }],
+    ['fog', '燈碎裂', function () { return lampFx(false); }],
+    ['eye', '終幕裁決', function () { var i = 1 + Math.floor(Math.random() * 7); return play('judgment', function () { return F.judgment(opts({ at: av(i).getBoundingClientRect() })); }); }],
+    ['trophy', '晨曦勝利', function () { return play('win dawn', function () { return F.win(opts({ side: 'dawn' })); }); }],
+    ['moon', '永夜降臨', function () { return play('win night', function () { return F.win(opts({ side: 'night' })); }); }],
+    ['book', '事件牌', function () { var ks = Object.keys(A.EVENTS), i = Math.floor(Math.random() * ks.length); return play('event ' + ks[i], function () { return F.event(opts({ html: A.event({ code: ks[i], name: A.EVENTS[ks[i]], text: SAMPLE[i] }, TH) })); }); }],
+    ['bell', '印章・提案', function () { return play('stamp info', function () { return F.stamp('第五次提案', opts({ tone: 'info' })); }); }],
+    ['check', '印章・通過', function () { return play('stamp good', function () { return F.stamp('隊伍通過', opts({ tone: 'good' })); }); }],
+    ['cross', '印章・否決', function () { return play('stamp bad', function () { return F.stamp('隊伍否決', opts({ tone: 'bad' })); }); }],
+    ['close', '全部停止', function () { F.cancel(); log('cancel()'); }]
+  ];
+  function lampFx(ok) {
+    var i = stage.lamp % 5, el = document.querySelector('#stLamps [data-i="' + i + '"]');
+    if (stage.lamp >= 5) { stage.lamp = 0; renderStage(); el = document.querySelector('#stLamps [data-i="0"]'); i = 0; }
+    return play('lamp ' + (ok ? 'ok' : 'fail'), function () { return F.lamp(opts({ ok: ok, at: el.getBoundingClientRect() })).then(function (r) { el.innerHTML = A.lamp(ok ? 'lit' : 'broken', i, TH); stage.lamp++; var nx = document.querySelector('#stLamps [data-i="' + stage.lamp + '"]'); if (nx) nx.innerHTML = A.lamp('current', stage.lamp, TH); return r; }); });
+  }
+  function renderFxButtons() {
+    $('fxBtns').innerHTML = FX.map(function (f, i) { return '<button class="t-btn' + (f[0] === 'close' ? '' : '') + '" data-fx="' + i + '">' + A.icon(f[0]) + f[1] + '</button>'; }).join('');
+  }
+
+  /* ───── 自我檢查 ───── */
+  var checks = [];
+  function ck(ok, title, detail) { checks.push({ ok: !!ok, t: title, d: detail || '' }); }
+  function strip(s) { return String(s).replace(/ena[0-9a-z]+_/g, '#'); }
+  function staticChecks() {
+    checks = [];
+    var fns = ['theme', 'identity', 'back', 'vote', 'quest', 'event', 'lamp', 'table', 'icon'];
+    ck(A && fns.every(function (f) { return typeof A[f] === 'function'; }) && Array.isArray(A.THEMES) && A.ROLES && A.SOCKETS && A.ICONS, 'ENArt 的 API 齊全', fns.join(', ') + ' + THEMES, ROLES, SOCKETS, ICONS');
+    var VARS = ['--en-bg', '--en-bg2', '--en-panel', '--en-panel2', '--en-gold', '--en-gold2', '--en-text', '--en-mute', '--en-line', '--en-dawn', '--en-night', '--en-ok', '--en-fail', '--en-table', '--en-glow'];
+    var ids = A.THEMES.map(function (t) { return t.id; }).join(',');
+    ck(ids === 'night,silver,rose,rabbit,abyss,neon', '六個主題、順序正確', ids);
+    var miss = []; A.THEMES.forEach(function (t) { ['id', 'name', 'en', 'tag', 'price'].forEach(function (k) { if (!t[k]) miss.push(t.id + '.' + k); }); VARS.forEach(function (k) { if (!t.vars[k]) miss.push(t.id + ' ' + k); }); });
+    ck(!miss.length, '每個主題都有 id/name/en/tag/price 與 15 個 CSS 變數', miss.join('、') || '全部都有');
+    ck(A.theme('nope').id === 'night' && A.theme().id === 'night', '未知主題 → night');
+    var low = []; A.THEMES.forEach(function (t) { ['--en-bg', '--en-bg2', '--en-panel', '--en-panel2'].forEach(function (b) { ['--en-text', '--en-mute'].forEach(function (f) { var r = cr(t.vars[f], t.vars[b]); if (r < 4.5) low.push(t.id + ' ' + f + '/' + b + '=' + r.toFixed(2)); }); }); });
+    ck(!low.length, '正文與次要文字對比 ≥ 4.5:1（四種底色 × 六個主題）', low.join('、') || '最低值都通過');
+    var codes = A.ROLE_IDS.map(function (r) { return A.ROLES[r].code + A.ROLES[r].faction.charAt(0); }).join(' ');
+    ck(A.ROLE_IDS.length === 9 && codes === 'A01d A02d A03d A04d B01n B02n B03n B04n B05n', '九種身分、編號與陣營正確', codes);
+    var bad = []; A.THEMES.forEach(function (t) { A.ROLE_IDS.forEach(function (r) { var h = A.identity(r, t.id); if (h.indexOf('ena-card') < 0 || h.indexOf(A.ROLES[r].name) < 0) bad.push(t.id + '/' + r); }); });
+    ck(!bad.length, '9 × 6 張身分牌都畫得出來（含名字）', bad.join('、'));
+    var same = true, diffId = A.back('identity', 'night') !== A.back('identity', 'night');
+    A.THEMES.forEach(function (t) { ['identity', 'vote', 'quest', 'event'].forEach(function (k) { if (strip(A.back(k, t.id)) !== strip(A.back(k, t.id))) same = false; }); });
+    ck(same && diffId, '牌背：同主題同種類完全相同（只差內部 id 前綴），每次呼叫的 id 都不同');
+    ck(strip(A.identity('zzz', 'night')) === strip(A.back('identity', 'night')), '未知身分 → 身分牌背');
+    var gly = {}, dup = []; Object.keys(A.EVENTS).forEach(function (k) { var g = strip(A.event({ code: k, name: '測試', text: '' }, 'night')).split(k).join('EXX'); if (gly[g]) dup.push(k + '=' + gly[g]); gly[g] = k; });
+    ck(Object.keys(A.EVENTS).length === 24 && !dup.length, '24 張事件牌、圖騰各不相同', dup.join('、') || 'E01–E24');
+    var lmp = []; ['idle', 'current', 'lit', 'broken'].forEach(function (s) { for (var i = 0; i < 5; i++) if (A.lamp(s, i, 'night').indexOf('data-state="' + s + '"') < 0) lmp.push(s + i); });
+    ck(!lmp.length, '星燈 4 種狀態 × 5 個地點', lmp.join('、'));
+    ck(A.SOCKETS.length === 5 && A.SOCKETS.every(function (s) { return s.x > 0 && s.x < 1 && s.y > 0 && s.y < 1 && s.r > 0; }), '圓桌五個燈座座標（0–1）', JSON.stringify(A.SOCKETS));
+    var ic = A.ICONS.filter(function (n) { var h = A.icon(n); return !h || h.indexOf('class="ena-ic"') < 0 || h.indexOf('currentColor') < 0; });
+    ck(A.ICONS.length === 51 && !ic.length && A.icon('nope') === '', '51 個圖示都有、未知圖示 → 空字串', ic.join('、'));
+    ck(F && ['door', 'seat', 'deal', 'identity', 'crown', 'lamp', 'judgment', 'win', 'event', 'stamp', 'cancel', 'busy'].every(function (f) { return typeof F[f] === 'function'; }), 'ENFx 的 API 齊全');
+    ck(document.querySelectorAll('#ena-css').length === 1 && document.querySelectorAll('#enfx-css').length <= 1, '樣式各只注入一次（#ena-css、#enfx-css）', document.querySelectorAll('#ena-css').length + ' / ' + document.querySelectorAll('#enfx-css').length);
+    renderChecks();
+  }
+  function renderChecks() {
+    var errs = window.__errs.length;
+    var all = checks.concat([{ ok: !errs, t: '沒有 JavaScript 錯誤', d: errs ? window.__errs.join(' / ') : '0 個' }]);
+    $('checks').innerHTML = all.map(function (c) { return '<div class="t-ck ' + (c.ok ? 'ok' : 'bad') + '"><b>' + (c.ok ? 'PASS' : 'FAIL') + '</b><span>' + c.t + (c.d ? '<small>' + String(c.d).replace(/</g, '&lt;') + '</small>' : '') + '</span></div>'; }).join('');
+    var nbad = all.filter(function (c) { return !c.ok; }).length;
+    $('sum').className = 't-sum ' + (nbad ? 'bad' : 'ok');
+    $('sum').innerHTML = (nbad ? A.icon('cross') + nbad + ' 項未通過' : A.icon('check') + '全部 ' + all.length + ' 項通過');
+  }
+  // 特效檢查：每個特效播到約 40% 時數元素（卡面 SVG 內部不算）、再 cancel（應 resolve false）；最後確認 off / short / 多個 seat
+  function count(root) {
+    var n = root.getElementsByTagName('*').length;
+    Array.prototype.forEach.call(root.querySelectorAll('.ena-card'), function (c) { n -= c.getElementsByTagName('*').length; });
+    return n;
+  }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function fxChecks() {
+    var host = $('stage'), slot = $('stSlot').getBoundingClientRect(), seat = av(3).getBoundingClientRect();
+    var list = [
+      ['door', 1600, function (o) { return F.door(o); }],
+      ['seat', 600, function (o) { o.at = seat; return F.seat(o); }],
+      ['deal', 900, function (o) { o.at = slot; return F.deal(o); }],
+      ['identity dawn', 1400, function (o) { o.at = slot; o.faction = 'dawn'; return F.identity(o); }],
+      ['identity night', 1400, function (o) { o.at = slot; o.faction = 'night'; return F.identity(o); }],
+      ['crown', 800, function (o) { o.from = seat; o.to = slot; return F.crown(o); }],
+      ['lamp ok', 1600, function (o) { o.at = seat; o.ok = true; return F.lamp(o); }],
+      ['lamp fail', 1600, function (o) { o.at = seat; o.ok = false; return F.lamp(o); }],
+      ['judgment', 2400, function (o) { o.at = seat; return F.judgment(o); }],
+      ['win dawn', 3200, function (o) { o.side = 'dawn'; return F.win(o); }],
+      ['win night', 3200, function (o) { o.side = 'night'; return F.win(o); }],
+      ['event', 1400, function (o) { o.html = A.event({ code: 'E05', name: A.EVENTS.E05, text: SAMPLE[4] }, TH); return F.event(o); }],
+      ['stamp', 900, function (o) { return F.stamp('隊伍通過', o); }]
+    ];
+    var rows = [], chain = Promise.resolve();
+    list.forEach(function (it) {
+      chain = chain.then(function () {
+        var res = null, p = it[2]({ host: host, theme: TH });
+        p.then(function (v) { res = v; });
+        return wait(it[1] * .4).then(function () {
+          var roots = host.querySelectorAll('.enfx'), n = 0, bad = {};
+          Array.prototype.forEach.call(roots, function (r) { n += count(r); });
+          // 只能動 transform / opacity
+          if (document.getAnimations) document.getAnimations().forEach(function (an) { if (an.effect && an.effect.getKeyframes) an.effect.getKeyframes().forEach(function (k) { Object.keys(k).forEach(function (q) { if (!/^(offset|computedOffset|easing|composite|opacity|transform)$/.test(q)) bad[q] = 1; }); }); });
+          F.cancel();
+          return wait(30).then(function () { rows.push({ name: it[0], n: n, res: res, left: host.querySelectorAll('.enfx').length, bad: Object.keys(bad).join(',') }); });
+        });
+      });
+    });
+    return chain.then(function () {
+      rows.forEach(function (r) { ck(r.n > 5 && r.n <= 90 && r.res === false && !r.left && !r.bad, '特效 ' + r.name + '：元素 ' + r.n + ' 個（≤ 90）、只動 transform/opacity，cancel 後 resolve false、DOM 清空', 'resolve=' + r.res + '，殘留 ' + r.left + (r.bad ? '，不該動的屬性：' + r.bad : '')); });
+      var offs = [F.door({ mode: 'off' }), F.seat({ mode: 'off' }), F.deal({ mode: 'off' }), F.identity({ mode: 'off' }), F.crown({ mode: 'off' }), F.lamp({ mode: 'off' }), F.judgment({ mode: 'off' }), F.win({ mode: 'off' }), F.event({ mode: 'off' }), F.stamp('x', { mode: 'off' })];
+      return Promise.all(offs);
+    }).then(function (v) {
+      ck(v.every(function (x) { return x === true; }) && !document.querySelector('.enfx'), "mode:'off' 全部立刻 resolve true、不建立 DOM");
+      var t0 = performance.now();
+      return F.stamp('精簡模式', { host: host, mode: 'short' }).then(function (ok) { var ms = performance.now() - t0; ck(ok === true && ms < 600, "mode:'short' 約 40% 時間、正常播完 resolve true", Math.round(ms) + ' ms'); });
+    }).then(function () {
+      var ps = [0, 1, 2].map(function (i) { return F.seat({ host: host, at: av(i).getBoundingClientRect(), mode: 'short' }); });
+      var busy = F.busy();
+      return Promise.all(ps).then(function (v) { ck(busy && v.every(function (x) { return x === true; }) && !F.busy(), 'seat 自己的頻道：三個同時播放、都 resolve true'); });
+    }).then(function () {
+      var a = F.door({ host: host }), b = F.stamp('疊加', { host: host }), c = null;
+      return wait(80).then(function () { c = F.win({ host: host, side: 'night' }); return Promise.all([a, wait(100)]); }).then(function (v) {
+        ck(v[0] === false, '同頻道的新特效會取代舊的（舊的 resolve false）');
+        F.cancel(); return Promise.all([b, c]);
+      }).then(function (v) { ck(v[0] === false && v[1] === false && !document.querySelector('.enfx'), 'cancel() 結束所有頻道、移除 DOM'); });
+    }).then(function () {
+      var res = F.door({ host: { nope: 1 }, theme: 'zzz' });
+      return res.then(function (v) { F.cancel(); ck(typeof v === 'boolean', '奇怪的參數不會 throw（host 不是元素 → 改用 body）'); });
+    }).then(renderChecks, function (e) { ck(false, '特效檢查中斷', String(e)); renderChecks(); });
+  }
+
+  /* ───── 事件 ───── */
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('button,.t-flip') : null;
+    if (!t) return;
+    if (t.classList.contains('t-flip')) {
+      t.classList.toggle('is-on');
+      if (t.parentNode && t.parentNode.id === 'stSlot' && t.classList.contains('is-on')) { var r = t.getAttribute('data-role'), f = A.ROLES[r] ? A.ROLES[r].faction : 'dawn'; F.identity(opts({ faction: f, at: t.getBoundingClientRect() })); }
+      return;
+    }
+    if (t.getAttribute('data-t')) { applyTheme(t.getAttribute('data-t')); return; }
+    if (t.getAttribute('data-fx') != null) { FX[+t.getAttribute('data-fx')][2](); return; }
+    if (t.parentNode && t.parentNode.id === 'optMode') { Array.prototype.forEach.call(t.parentNode.children, function (b) { b.setAttribute('aria-pressed', String(b === t)); }); return; }
+    if (t.id === 'optReduce' || t.id === 'optFlash' || t.id === 'optBody' || t.id === 'sockLamps') { t.setAttribute('aria-pressed', String(t.getAttribute('aria-pressed') !== 'true')); if (t.id === 'sockLamps') renderTable(); return; }
+    if (t.id === 'tilt') { var on = t.getAttribute('aria-pressed') !== 'true'; t.setAttribute('aria-pressed', String(on)); $('table').classList.toggle('is-tilt', on); return; }
+    if (t.id === 'runFx') { t.disabled = true; t.textContent = '檢查中…'; staticChecks(); fxChecks().then(function () { t.disabled = false; t.textContent = '再檢查一次'; }); }
+  });
+
+  var saved = null; try { saved = localStorage.getItem('en-art-theme'); } catch (e) { }
+  var qt = /[?&]t=([a-z]+)/.exec(location.search);
+  renderThemes(); renderFxButtons();
+  applyTheme(qt ? qt[1] : saved || 'night');
+  staticChecks();
+  if (/[?&]fxcheck=1/.test(location.search)) { $('runFx').click(); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>音效測試台</title>
+<style>
+  :root {
+    --bg: #0d0b12; --panel: #16131d; --panel2: #1d1926; --line: #2c2638; --ink: #eee8f6; --dim: #9b92ad;
+    --uc: #b48cff; --uc2: #e6c88c; --en: #d6aa52; --en2: #8ea2c6; --ok: #7fd1a3; --bad: #ff8a8a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+  body { padding: 16px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left)); max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 4px 0 2px; letter-spacing: 0.04em; }
+  .sub { color: var(--dim); font-size: 13px; margin: 0 0 14px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; }
+  label.sl { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); }
+  label.sl output { min-width: 2.6em; color: var(--ink); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 130px; accent-color: var(--uc2); }
+  button { font: inherit; color: var(--ink); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; cursor: pointer; touch-action: manipulation; }
+  button:active { transform: translateY(1px); }
+  button.on { border-color: currentColor; }
+  .mod { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 14px; margin-bottom: 14px; }
+  .mod h2 { margin: 0; font-size: 17px; }
+  .mod .tag { color: var(--dim); font-size: 12px; margin-left: 6px; font-weight: normal; }
+  .mod[data-k=uc] { --acc: var(--uc); --acc2: var(--uc2); }
+  .mod[data-k=en] { --acc: var(--en); --acc2: var(--en2); }
+  .mod h2 { color: var(--acc); }
+  .mod .bar { background: var(--panel2); margin: 10px 0; }
+  .mod .bar button.on { color: var(--acc2); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .grid button { text-align: left; padding: 8px 10px; }
+  .grid button b { display: block; font-weight: 600; color: var(--acc2); font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  .grid button span { display: block; font-size: 12px; color: var(--dim); }
+  .grid button.hit { border-color: var(--acc); }
+  .extra { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+  #measure .bar { justify-content: space-between; }
+  #out { color: var(--dim); font-size: 13px; }
+  .tw { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th { color: var(--dim); font-weight: normal; position: sticky; top: 0; background: var(--panel); }
+  td.ok { color: var(--ok); } td.bad { color: var(--bad); }
+  .note { color: var(--dim); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h1>音效測試台</h1>
+<p class="sub">誰是臥底 <code>UCSfx</code>（os/undercover-sfx.js）／永夜圓桌 <code>ENSfx</code>（os/eternal-sfx.js）。第一次點畫面會解鎖音訊（iOS 需要）。</p>
+
+<div class="bar">
+  <label class="sl">主音量 <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"><output id="volO">0.80</output></label>
+  <label class="sl">音高 pitch <input id="pitch" type="range" min="0.5" max="2" step="0.01" value="1"><output id="pitchO">1.00</output></label>
+  <button id="stopAll">全部停止 stop()</button>
+</div>
+
+<div id="mods"></div>
+
+<section class="mod" id="measure">
+  <div class="bar">
+    <button id="run">量測全部（離線算出每個音效）</button>
+    <span id="out">尚未量測</span>
+  </div>
+  <div class="tw"><table id="tbl"></table></div>
+  <p class="note">長度＝最後一個超過 −60 dBFS 的取樣（含殘響尾巴）；峰值＝實際輸出（經過削峰保險）；削峰前＝關掉削峰保險時的峰值（看有沒有靠削峰）；最大 RMS＝50 ms 視窗；節點＝這個音效建立的 AudioNode 數。量測時主音量與分組都當作 1。</p>
+</section>
+
+<script src="../../os/undercover-sfx.js"></script>
+<script src="../../os/eternal-sfx.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ───────── 量測用：計算每次離線算圖建立了幾個 AudioNode（只在量測時計數，不改模組本身）─────────
+  var COUNT = { on: false, n: 0 };
+  (function () {
+    var OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    var proto = window.BaseAudioContext ? window.BaseAudioContext.prototype : OC && OC.prototype;
+    if (!proto) return;
+    ['createGain', 'createOscillator', 'createBufferSource', 'createBiquadFilter', 'createStereoPanner', 'createDelay',
+      'createChannelMerger', 'createDynamicsCompressor', 'createWaveShaper', 'createConvolver'].forEach(function (m) {
+      var f = proto[m];
+      if (typeof f !== 'function') return;
+      try { proto[m] = function () { if (COUNT.on) COUNT.n++; return f.apply(this, arguments); }; } catch (e) { /* 略過 */ }
+    });
+  })();
+
+  var MODS = [
+    { k: 'uc', api: window.UCSfx, title: '誰是臥底 UNDERCOVER', tag: 'UCSfx・午夜酒廊', desc: {
+      tap: '輕點', toggle: '開關', shuffle: '洗牌 0.8s', deal: '發一張牌', flip: '翻牌', glow: '看到詞的微光', turn: '輪到你發言',
+      tick: '倒數滴答', timeup: '時間到', send: '訊息送出', bubble: '別人的泡泡', emote: '表情', 'vote-start': '開始投票',
+      ballot: '投票入箱', tally: '開票記一票', tie: '平票', out: '淘汰', 'mask-shatter': '揭曉臥底 1.2s', blank: '揭曉白板',
+      'civ-reveal': '平民出局', 'civ-win': '平民勝利', 'spy-win': '臥底勝利', 'blank-win': '白板勝利', 'team-win': '團隊勝利',
+      reshuffle: '重新洗牌', 'lights-out': '熄燈 1.4s', join: '入座', leave: '離席', warn: '錯誤提示', page: '翻頁／分頁'
+    }, extra: [
+      ['deal ×8（音高微變）', function (api, P) { for (var i = 0; i < 8; i++) (function (i) { setTimeout(function () { api.play('deal', { pitch: P() * (0.96 + 0.012 * i) }); }, i * 110); })(i); }],
+      ['tally 連續 6 票（音高遞升）', function (api, P) { for (var i = 0; i < 6; i++) (function (i) { setTimeout(function () { api.play('tally', { pitch: P() * Math.pow(2, i * 2 / 12) }); }, i * 380); })(i); }]
+    ] },
+    { k: 'en', api: window.ENSfx, title: '永夜圓桌 ETERNAL NIGHT', tag: 'ENSfx・燭光石廳', desc: {
+      tap: '輕點', toggle: '開關', door: '城堡大門 1.6s', bell: '入座鐘聲', 'card-rub': '牌滑過絨布', deep: '身分揭曉',
+      crown: '王冠傳遞', cue: '輪到發言', 'card-drop': '投票牌蓋下', drum: '同時翻開 1.2s', approve: '隊伍通過', reject: '隊伍否決',
+      choir: '任務成功', 'low-bell': '任務失敗', fog: '霧氣 1.5s', pendulum: '最終審判 3s', dawn: '晨曦勝利 3.5s', night: '永夜勝利 3.5s',
+      event: '事件卡', candle: '燭火', page: '羊皮紙翻頁', tick: '倒數', hammer: '第五次提案警告', 'quest-card': '任務牌洗入',
+      reveal: '揭曉微光', warn: '錯誤提示'
+    }, extra: [
+      ['bell ×5（陸續入座）', function (api, P) { for (var i = 0; i < 5; i++) (function (i) { setTimeout(function () { api.play('bell', { pitch: P() * [1, 1.122, 0.891, 1.335, 1][i], gain: 0.8 }); }, i * 700); })(i); }],
+      ['card-drop ×5 → drum', function (api, P) { for (var i = 0; i < 5; i++) (function (i) { setTimeout(function () { api.play('card-drop', { pitch: P() }); }, i * 260); })(i); setTimeout(function () { api.play('drum', { pitch: P() }); }, 1600); }]
+    ] }
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var unlocked = false;
+  function unlock() { MODS.forEach(function (m) { if (m.api) m.api.unlock(); }); unlocked = true; }
+  document.addEventListener('pointerdown', unlock, true);
+  document.addEventListener('touchend', unlock, true);
+
+  function pitch() { return +$('pitch').value; }
+  function slider(label, val, on) {
+    var l = document.createElement('label'), i = document.createElement('input'), o = document.createElement('output');
+    l.className = 'sl'; l.appendChild(document.createTextNode(label + ' '));
+    i.type = 'range'; i.min = 0; i.max = 1; i.step = 0.01; i.value = val;
+    o.textContent = (+val).toFixed(2);
+    i.addEventListener('input', function () { o.textContent = (+i.value).toFixed(2); on(+i.value); });
+    l.appendChild(i); l.appendChild(o);
+    return l;
+  }
+
+  MODS.forEach(function (m) {
+    var sec = document.createElement('section'), api = m.api;
+    sec.className = 'mod'; sec.setAttribute('data-k', m.k);
+    var h = document.createElement('h2');
+    h.innerHTML = m.title + '<span class="tag">' + m.tag + (api ? '・' + api.NAMES.length + ' 個音效' : '・模組沒有載入') + '</span>';
+    sec.appendChild(h);
+    if (!api) { $('mods').appendChild(sec); return; }
+    var bar = document.createElement('div'); bar.className = 'bar';
+    var en = document.createElement('button'); en.className = 'on'; en.textContent = '啟用中';
+    en.onclick = function () { api.setEnabled(!api.enabled()); en.textContent = api.enabled() ? '啟用中' : '已關閉'; en.classList.toggle('on', api.enabled()); amb.classList.toggle('on', api.ambient()); };
+    var amb = document.createElement('button'); amb.textContent = '背景氛圍：關';
+    amb.onclick = function () { var v = !api.ambient(); api.ambient(v); amb.textContent = '背景氛圍：' + (v ? '開' : '關'); amb.classList.toggle('on', v); };
+    var st = document.createElement('button'); st.textContent = 'stop()';
+    st.onclick = function () { api.stop(); amb.textContent = '背景氛圍：關'; amb.classList.remove('on'); };
+    bar.appendChild(en); bar.appendChild(amb); bar.appendChild(st);
+    bar.appendChild(slider('音效 sfx', api.group('sfx'), function (v) { api.setGroup('sfx', v); }));
+    bar.appendChild(slider('氛圍 amb', api.group('amb'), function (v) { api.setGroup('amb', v); }));
+    var stat = document.createElement('span'); stat.style.cssText = 'color:var(--dim);font-size:12px';
+    bar.appendChild(stat);
+    setInterval(function () { stat.textContent = '聲部 ' + api._active() + '・氛圍實體 ' + api._loops(); }, 250);
+    sec.appendChild(bar);
+    var grid = document.createElement('div'); grid.className = 'grid';
+    api.NAMES.forEach(function (n) {
+      var b = document.createElement('button');
+      b.innerHTML = '<b>' + n + '</b><span>' + (m.desc[n] || '') + '</span>';
+      b.onclick = function () { api.play(n, { pitch: pitch() }); b.classList.add('hit'); setTimeout(function () { b.classList.remove('hit'); }, 200); };
+      grid.appendChild(b);
+    });
+    sec.appendChild(grid);
+    var ex = document.createElement('div'); ex.className = 'extra';
+    m.extra.forEach(function (x) { var b = document.createElement('button'); b.textContent = x[0]; b.onclick = function () { x[1](api, pitch); }; ex.appendChild(b); });
+    sec.appendChild(ex);
+    m.ambBtn = amb;
+    $('mods').appendChild(sec);
+  });
+
+  $('vol').addEventListener('input', function () { var v = +$('vol').value; $('volO').textContent = v.toFixed(2); MODS.forEach(function (m) { if (m.api) m.api.setVolume(v); }); });
+  $('pitch').addEventListener('input', function () { $('pitchO').textContent = (+$('pitch').value).toFixed(2); });
+  $('stopAll').onclick = function () { MODS.forEach(function (m) { if (m.api) { m.api.stop(); m.ambBtn.textContent = '背景氛圍：關'; m.ambBtn.classList.remove('on'); } }); };
+
+  // ───────── 量測 ─────────
+  function db(x) { return x > 0 ? 20 * Math.log10(x) : -Infinity; }
+  function stats(buf, at) {
+    var L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L, n = L.length, sr = buf.sampleRate;
+    var peak = 0, nan = 0, last = -1, win = Math.round(sr * 0.05), acc = 0, cnt = 0, maxRms = 0, sum = 0, dmax = 0, i, a, b, m, p2;
+    for (i = 0; i < n; i++) {
+      a = L[i]; b = R[i];
+      if (a !== a || b !== b || !isFinite(a) || !isFinite(b)) { nan++; continue; }
+      m = Math.max(Math.abs(a), Math.abs(b));
+      if (m > peak) peak = m;
+      if (m > 0.001) last = i;
+      if (i) { var d1 = Math.max(Math.abs(a - L[i - 1]), Math.abs(b - R[i - 1])); if (d1 > dmax) dmax = d1; }
+      p2 = (a * a + b * b) / 2; acc += p2; sum += p2; cnt++;
+      if (cnt === win) { if (acc / win > maxRms) maxRms = acc / win; acc = 0; cnt = 0; }
+    }
+    return { peak: peak, nan: nan, dur: last < 0 ? 0 : (last + 1) / sr - (at || 0), rms: Math.sqrt(maxRms), avg: Math.sqrt(sum / n), dmax: dmax, len: n / sr };
+  }
+  function renderCount(api, list, cfg) {
+    COUNT.n = 0; COUNT.on = true;
+    var p;
+    try { p = api._render(list, { pitch: 1 }, cfg); } finally { COUNT.on = false; }
+    var nodes = COUNT.n;
+    return p ? p.then(function (buf) { return { buf: buf, nodes: nodes }; }) : Promise.reject(new Error('_render 回傳 null'));
+  }
+  var LONG = { 'civ-win': 1, 'spy-win': 1, 'blank-win': 1, 'team-win': 1, door: 1, pendulum: 1, dawn: 1, night: 1, 'low-bell': 1, choir: 1, deep: 1, drum: 1 };
+  function measure(opt) {
+    opt = opt || {};
+    var rows = [], jobs = [];
+    MODS.forEach(function (m) {
+      if (!m.api) return;
+      var api = m.api, base;
+      jobs.push(function () { return renderCount(api, [], { seconds: 0.1 }).then(function (r) { base = r.nodes; }); });
+      api.NAMES.forEach(function (n) {
+        if (opt.only && opt.only.indexOf(n) < 0) return;
+        var secs = LONG[n] ? 8 : 5;
+        jobs.push(function () {
+          var row = { mod: m.k, name: n };
+          return renderCount(api, n, { seconds: secs }).then(function (r) {
+            var s = stats(r.buf, 0.01);
+            row.dur = s.dur; row.peak = s.peak; row.nan = s.nan; row.rms = s.rms; row.nodes = r.nodes - base; row.dmax = s.dmax;
+            return renderCount(api, n, { seconds: secs, noClip: true });
+          }).then(function (r) {
+            var s = stats(r.buf, 0.01);
+            row.pre = s.peak;
+            rows.push(row);
+          });
+        });
+      });
+      if (!opt.only) jobs.push(function () {
+        return renderCount(api, [], { ambient: true, seconds: 24 }).then(function (r) {
+          var s = stats(r.buf, 0.01), b = r.buf, sr = b.sampleRate, L = b.getChannelData(0), i0 = Math.round(sr * 3), sum = 0, pk = 0, i;
+          for (i = i0; i < L.length; i++) { sum += L[i] * L[i]; if (Math.abs(L[i]) > pk) pk = Math.abs(L[i]); }
+          rows.push({ mod: m.k, name: '(ambient 24s)', dur: s.dur, peak: s.peak, nan: s.nan, rms: Math.sqrt(sum / (L.length - i0)), nodes: r.nodes - base, dmax: s.dmax, pre: s.peak, amb: true });
+        });
+      });
+    });
+    var chainP = Promise.resolve();
+    jobs.forEach(function (j) { chainP = chainP.then(j); });
+    return chainP.then(function () { return rows; });
+  }
+  function f2(x, k) { return isFinite(x) ? x.toFixed(k == null ? 1 : k) : '−∞'; }
+  function table(rows) {
+    var h = '<tr><th>模組</th><th>音效</th><th>長度 s</th><th>峰值</th><th>峰值 dBFS</th><th>削峰前 dBFS</th><th>最大 RMS dBFS</th><th>節點</th><th>NaN</th><th>檢查</th></tr>';
+    rows.forEach(function (r) {
+      var ok = r.nan === 0 && r.peak > 0.0005 && r.peak < 0.9;
+      h += '<tr><td>' + r.mod + '</td><td>' + r.name + '</td><td>' + f2(r.dur, 2) + '</td><td>' + f2(r.peak, 3) + '</td><td>' + f2(db(r.peak)) +
+        '</td><td>' + f2(db(r.pre)) + '</td><td>' + f2(db(r.rms)) + '</td><td>' + r.nodes + '</td><td>' + r.nan + '</td><td class="' + (ok ? 'ok' : 'bad') + '">' + (ok ? '✓' : '✗') + '</td></tr>';
+    });
+    $('tbl').innerHTML = h;
+  }
+  $('run').onclick = function () {
+    $('out').textContent = '量測中…';
+    var t0 = Date.now();
+    measure().then(function (rows) {
+      table(rows);
+      var bad = rows.filter(function (r) { return !(r.nan === 0 && r.peak > 0.0005 && r.peak < 0.9); }).length;
+      $('out').textContent = rows.length + ' 項，' + (bad ? bad + ' 項有問題' : '全部通過') + '（' + ((Date.now() - t0) / 1000).toFixed(1) + ' 秒）';
+    }, function (e) { $('out').textContent = '量測失敗：' + e; });
+  };
+
+  window.SFXBENCH = { mods: MODS, measure: measure, stats: stats, unlocked: function () { return unlocked; } };
+})();
+</script>
+</body>
+</html>

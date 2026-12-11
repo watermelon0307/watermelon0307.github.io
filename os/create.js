@@ -1580,7 +1580,16 @@
       }).catch(function (e) { if (S.d === d) d.avatar = ''; toast(e && e.message ? e.message : '頭像沒有上傳成功'); }).then(function () { S.busy = ''; render(); });
     });
   }
-  function pickImport() { filePick('.png,.zip,.json,.txt,.md,.pdf,.docx,image/png,application/zip,application/json,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document', importFile); }
+  // Android（小米、華為這些）只要 accept 裡有圖片類型，就只給「相冊／拍照」，選不到檔案；從相冊挑的 PNG 還可能被壓縮掉角色卡資料。
+  // 所以 Android 不限類型、直接開檔案管理，選完再檢查副檔名
+  var IMP_EXT = /\.(png|zip|json|txt|md|markdown|pdf|docx)$/i;
+  function pickImport() {
+    var android = /Android/i.test(navigator.userAgent || '');
+    filePick(android ? '' : '.png,.zip,.json,.txt,.md,.pdf,.docx,image/png,application/zip,application/json,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document', function (f) {
+      if (!IMP_EXT.test(String(f.name || '')) && !/^(image\/png|application\/(json|zip|pdf)|text\/plain)$/.test(f.type || '')) { toast('這種檔案讀不了，請選角色卡 PNG、JSON、PDF、Word、TXT 或 zip'); return; }
+      importFile(f);
+    });
+  }
 
   // ---------- 給 create-more.js 用 ----------
   window.YWCreate = {

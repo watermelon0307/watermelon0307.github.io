@@ -45,7 +45,17 @@
   var AUTO = { key: 'auto', id: 'warmth-auto', name: '自動選擇', short: '自動', en: 'WARMTH AUTO', tags: '根據對話需求智能分配模型', c1: '#C9D3E8', c2: '#8FA3C8' };
   // 自動選擇：有圖片或長篇資料 → 雙星；在玩梗、整活、開放劇情 → 失序；其他 → 拾光
   var CHAOS_RE = /腦洞|整活|惡搞|玩梗|吐槽|搞笑|亂來|發瘋|抽象|海龜湯|劇本殺|如果.{0,6}會怎樣|meta|分支|即興|沙盒/i;
-  function route(j) {
+  // 後端開了哪些核心（GET /llm 的 cores）：還沒讀到就當作都可以；失序要另外設 xAI 金鑰才會開
+  var READY = null;
+  function refreshReady() {
+    var O = window.YWOfficial;
+    if (!O || !O.status) return Promise.resolve(READY);
+    return O.status().then(function (st) { if (st && Array.isArray(st.cores)) { READY = st.cores.slice(); emit('yw-cores-change', null); } return READY; }, function () { return READY; });
+  }
+  function avail(id) { return id === AUTO.id || !READY || READY.indexOf(id) >= 0; }
+  function pickOk(id) { return avail(id) ? id : avail('warmth-afterglow') ? 'warmth-afterglow' : 'warmth-binary'; }
+  function route(j) { return pickOk(route0(j)); }
+  function route0(j) {
     var msgs = Array.isArray(j.messages) ? j.messages : [], last = '';
     for (var i = msgs.length - 1; i >= 0; i--) if (msgs[i] && msgs[i].role === 'user') { last = msgs[i].content; break; }
     var txt = typeof last === 'string' ? last : Array.isArray(last) ? last.map(function (x) { return x && x.text || ''; }).join(' ') : '';
@@ -241,6 +251,8 @@
   }
   function top() { for (var i = runs.length - 1; i >= 0; i--) if (!runs[i].over) return runs[i]; return null; }
   function start(c, img) {
+    // 上一次失敗正在「等看看會不會自動重試」：重試來了就當沒事，不顯示斷線／重新連上
+    if (pend[c.key]) { clearTimeout(pend[c.key]); delete pend[c.key]; }
     var r = { n: ++seq, c: c, ph: 'connect', img: img, over: false, t0: Date.now() };
     runs.push(r); if (runs.length > 12) runs.shift();
     paint(r);
@@ -261,10 +273,22 @@
       tool: function () { setPh('tool'); },
       done: function () { fin(r, 'done'); },
       fail: function (why) { fin(r, why || 'fail'); },
+      // 可能會自動重試的失敗（伺服器忙、連線閃斷）：先不顯示斷線，幾秒內沒有重試才顯示
+      soft: function (why) { softFail(r, why || 'fail'); },
       end: function () { fin(r, 'end'); }
     };
   }
-  var broken = {};
+  var broken = {}, pend = {};
+  function softFail(r, how) {
+    if (r.over) return; r.over = true; clearTimeout(r.guard); clearTimeout(r.thinkT);
+    var k = r.c.key;
+    if (pend[k]) clearTimeout(pend[k]);
+    pend[k] = setTimeout(function () {
+      delete pend[k];
+      if (top()) return;
+      broken[k] = 1; r.ph = how; paint(r);
+    }, 7000);
+  }
   function fin(r, how) {
     if (r.over) return; r.over = true; clearTimeout(r.guard); clearTimeout(r.thinkT);
     if (how === 'fail' || how === 'maint') broken[r.c.key] = 1;
@@ -294,6 +318,7 @@
     if (!isOfficialChat(url, init)) return inner.apply(this, arguments);
     var j; try { j = JSON.parse(init.body); } catch (e) { return inner.apply(this, arguments); }
     if (j && j.model === AUTO.id) { j.model = route(j); init = Object.assign({}, init, { body: JSON.stringify(j) }); }
+    else if (j && core(j.model) && !avail(j.model)) { j.model = pickOk(j.model); init = Object.assign({}, init, { body: JSON.stringify(j) }); }   // 選的核心還沒開：改用開了的
     var c = j && core(j.model), w = (j && j.warmth) || {};
     if (!(String(w.p || '') === 'chat' || TALK_K.test(String(w.k || '')))) return inner.call(this, input, init);   // 記憶整理這類背景請求：不加風格、不顯示動畫
     if (!c) return inner.call(this, input, init);
@@ -308,7 +333,7 @@
     return inner.call(window, input, init).then(function (r) {
       if (!r || !r.ok) {
         // 額度、登入、同意這類問題，畫面上已經有自己的提示；這裡只處理服務本身的狀況
-        if (r && (r.status === 503)) h.fail('maint'); else if (r && r.status >= 500) h.fail('fail'); else h.end();
+        if (r && r.status >= 500) h.soft(r.status === 503 ? 'maint' : 'fail'); else h.end();
         return r;
       }
       if (!r.body || !window.TransformStream || !window.TextDecoder) { h.done(); return r; }
@@ -322,23 +347,25 @@
           else if (/"content": ?"[^"]/.test(s) || s.indexOf('data:') < 0) h.gen();   // 有字了（或不是串流，一次回完整 JSON）
           else if (/"reasoning(_content)?": ?"[^"]/.test(s)) h.think();
         },
-        flush: function () { h.done(); }
+        flush: function () { h.done(); },
+        cancel: function () { h.end(); }   // 讀到一半被停掉（使用者按停止、或卡住自動斷開）：收起動畫（新的瀏覽器才有）
       });
       var out = r.body.pipeThrough(ts);
       return new Response(out, { status: r.status, statusText: r.statusText, headers: r.headers });
     }, function (e) {
-      if (e && e.name === 'AbortError') h.end(); else h.fail('fail');
+      if (e && e.name === 'AbortError') h.end(); else h.soft('fail');
       throw e;
     });
   };
 
   window.YWCores = {
     list: function () { return CORES.slice(); },
-    AUTO: AUTO, glyph: function (k) { return GLYPH[k] || ''; }, route: route,
+    AUTO: AUTO, glyph: function (k) { return GLYPH[k] || ''; }, route: route, avail: avail, refreshReady: refreshReady,
     byId: function (id) { return core(id); },
     get: get, set: set, reset: reset, prefs: prefs, setPrefs: setPrefs,
     promptFor: promptFor, exportConfig: exportConfig, importConfig: importConfig,
     preview: preview, play: function (k) { play(k, true); },
     SLIDERS: SLIDERS, MODES: MODES
   };
+  setTimeout(refreshReady, 1500);
 })();

@@ -66,6 +66,10 @@
   }
 
   // 錯誤 → 一句看得懂的話；error.kind 給畫面分辨要怎麼接（例如 reauth 就改問驗證碼）
+  const EMAIL_TYPO = { "qq.co": "qq.com", "qq.con": "qq.com", "qq.cm": "qq.com", "qq.om": "qq.com", "qq.comm": "qq.com", "qq.cn": "qq.com", "qq.cpm": "qq.com", "qq.vom": "qq.com",
+    "163.co": "163.com", "163.con": "163.com", "163.cm": "163.com", "126.co": "126.com", "126.con": "126.com",
+    "gmail.co": "gmail.com", "gmail.con": "gmail.com", "gmial.com": "gmail.com", "gamil.com": "gmail.com", "gmai.com": "gmail.com", "gmal.com": "gmail.com", "gmail.cm": "gmail.com",
+    "hotmial.com": "hotmail.com", "hotmail.co": "hotmail.com", "outlook.co": "outlook.com", "outlok.com": "outlook.com", "icloud.co": "icloud.com", "iclould.com": "icloud.com", "yahoo.co": "yahoo.com" };
   function kindError(kind, message, extra = {}) { return Object.assign(new Error(message), { kind }, extra); }
   function isNetwork(error) {
     const name = clean(error?.name), original = clean(error?.message ?? error);
@@ -88,6 +92,7 @@
     if (code === "phone_provider_disabled" || /unsupported phone provider|phone (logins|signups) are disabled|sms.*(not configured|disabled)/i.test(original)) return kindError("off", "手機簡訊登入還沒開放，請先用郵箱登入。");
     if (/invalid phone|phone number.*(invalid|format)/i.test(original)) return kindError("phone", "手機號碼格式不太對，再檢查一次？");
     if (/region_not_allowed/i.test(original)) return kindError("region", "這個地區的手機號目前還不能收驗證碼，請改用郵箱登入。");
+    if (/error sending (confirmation|magic link|recovery|email change|invite|reauthentication)|smtp/i.test(original)) return kindError("mail", "驗證信沒有寄出去（寄信服務暫時出問題），請過幾分鐘再試。");
     if (code === "sms_send_failed" || /error sending (sms|confirmation sms|phone change)|sms_send_failed|sms_provider/i.test(original)) return kindError("sms", "簡訊沒有發出去，請稍後再試，或先用郵箱登入。");
     if (code === "phone_not_confirmed") return kindError("unconfirmed", "這個手機號還沒驗證。用簡訊驗證碼登入一次，就會完成驗證。");
     if (code === "invalid_credentials" || /invalid login credentials/i.test(original)) return kindError("credentials", "郵箱或密碼不對。忘記密碼的話，可以改用驗證碼登入或重設密碼。");
@@ -290,6 +295,9 @@
     function requireEmail(target) {
       const email = clean(target).toLowerCase();
       if (!EMAIL_PATTERN.test(email)) throw kindError("email", "請輸入有效的郵箱（目前只開放郵箱登入）");
+      // 常見的打錯（12/11：有人註冊成 @qq.co，驗證碼當然收不到）
+      const dom = email.split("@")[1], fix = EMAIL_TYPO[dom];
+      if (fix) throw kindError("email", `郵箱是不是打錯了？應該是 ${email.split("@")[0]}@${fix} 吧`, { suggest: email.split("@")[0] + "@" + fix });
       return email;
     }
 
@@ -301,6 +309,8 @@
           unwrap(await auth.resend({ type: "signup", email, options: await withCaptcha({ emailRedirectTo: redirectTo }) }));
         } else {
           const data = unwrap(await auth.signUp({ email, password, options: await withCaptcha({ emailRedirectTo: redirectTo, data: { pw_set: true } }) }));
+          // 這個郵箱已經註冊（而且驗證過）：Supabase 為了不洩漏帳號存在，會假裝成功但不寄信 → 直接告訴對方改用登入
+          if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw kindError("exists", "這個郵箱已經註冊過了，不會再寄註冊驗證碼。請改用「登入」，用驗證碼或密碼都可以。");
           if (data.session) {
             await auth.signOut({ scope: "local" }).catch(() => {});
             throw new Error("請先在 Supabase 啟用 Confirm email，再使用郵箱驗證碼註冊");
