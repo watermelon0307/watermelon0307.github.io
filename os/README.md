@@ -128,7 +128,7 @@
   傳 `voice` 會改開 `Voice.html`；`__ywAudio.openVoiceSettings(hash)` 從最上層帶到聲音設定的某個子畫面。
 - `yw-sing.js`／`yw-sing.css`（外殼層）：TA 為你唱。`top.YWSing.open({ characterId })`。AI 寫歌詞＋旋律 JSON → 驗證修正 →
   角色雲端聲音逐字 TD-PSOLA 變調（或哼唱版共振峰合成）→ 伴奏與殘響 → 卡拉 OK 播放。歌本存在 IndexedDB `warmth-sing`。
-- `chat-live.js`／`chat-live.css`（12/11）：連發（你說完 TA 才一起回；自動／手動「說完了」／關）、思路（回覆上方折起來的 TA 心裡話與想起的記憶）、聯網搜索卡片（搜了什麼、引用了哪條；搜尋在外殼 `../yw-websearch.js`）、新訊息升起與表情面板冒出的動效、選項卡（TA 出題，一張張擺開，選完發出）。細節見 HANDOVER.md 7f。
+- `chat-live.js`／`chat-live.css`（12/11）：連發（你說完 TA 才一起回；自動判斷要等多久／手動「說完了」／關）、思路（回覆上方折起來的 TA 心裡話與想起的記憶）、聯網搜索卡片（搜了什麼、引用了哪條；搜尋在外殼 `../yw-websearch.js`）、新訊息升起與表情面板冒出的動效、選項卡（TA 出題，一張張擺開，選完發出）。細節見 HANDOVER.md 7f。
 - `chat-menu.js`／`chat-menu.css`：聊天長按選單（表情回應、引用、複製、朗讀、翻譯、收藏、摘句本、重說、切換版本、不像 TA、編輯、撤回、重送、回溯、刪除）、
   泡泡下方的小字（回應、已編輯、沒送出）、訊息列表的搜尋（關鍵字＋日期）、沒有 AI 時的提示列、資料卡的「聊天設定」（回覆風格、TA 用哪個模型、記得多少對話、主動找你）。
 - `Group.html`＋`group.js`／`group.css`：群聊（訊息列表的「群聊」按鈕）。群組公告與圖示存在對話 `settings.announcement`／`settings.avatar`。

@@ -54,6 +54,9 @@
       };
     });
   }
+  function kw(q) {
+    return String(q || '').replace(/什麼時候|什么时候|是什麼|是什么|是誰|是谁|誰是|谁是|多少錢|多少钱|哪一年|哪年|幾號|几号|幾點|几点|有沒有|有没有|是不是|怎麼樣|怎么样|怎麼|怎么|為什麼|为什么|什麼|什么|哪裡|哪里|最近|現在|现在|嗎|吗|呢|啊|了/g, ' ').replace(/\s+/g, ' ').trim();
+  }
   function search(q, opt) {
     q = String(q || '').replace(/\s+/g, ' ').trim().slice(0, 120);
     var n = Math.max(1, Math.min(8, (opt && opt.limit) || 5));
@@ -62,7 +65,11 @@
     if (cache[k] && Date.now() - cache[k].at < 6e5) return Promise.resolve(cache[k].r);
     var latin = !/[㐀-鿿]/.test(q);
     var p = official(q, n).catch(function () {
-      return wiki(q, n, 'zh').then(function (r) { return r.items.length || !latin ? r : wiki(q, n, 'en'); });
+      // 維基百科是關鍵字搜尋：整句問句找不到時，拿掉「什麼時候、是誰、多少錢…」這些問法再找一次
+      return wiki(q, n, 'zh').then(function (r) {
+        var kq = kw(q);
+        return r.items.length || !kq || kq === q ? r : wiki(kq, n, 'zh');
+      }).then(function (r) { return r.items.length || !latin ? r : wiki(q, n, 'en'); });
     }).then(function (r) {
       r.items = (r.items || []).filter(function (x) { return x && x.t && /^https:\/\//.test(String(x.u || '')); }).slice(0, n).map(function (x) {
         return { t: String(x.t), u: String(x.u), s: String(x.s || ''), src: String(x.src || host(x.u)), d: String(x.d || '') };

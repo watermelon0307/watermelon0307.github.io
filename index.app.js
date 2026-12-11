@@ -34845,17 +34845,24 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r ==
       const hA = A.crisis || !c ? 1 : await $mA(e, i.id).catch(() => 1), mA = new IRA(e, t.id, i.id, I, C, n.maxBubbles, { quoteFrom: H, typo: W, delayMult: hA, pm: ywSt, join: A.ywJoin || null, gen: { m: String(f.model || "").slice(0, 60), p: String(f.name || "").slice(0, 30) } });
       let IA = "", ywHold = ywSt?.fit === "strict" && !A.crisis, ywTool = false;
       ywMA = mA, ywTailOf = () => IA;
+      // 自動偵測（12/11）：沒照格式寫的思路、選項也認得出來（IRA.push）
+      mA.ywTkOn = !A.crisis && ywOptOn(t, "think"), mA.ywChOn = !!c && !A.crisis && ywOptOn(t, "choices");
       // 思路（12/11）：這一輪想起的記憶先放進折疊卡片；模型的思考、[[think]] 那一行之後併進同一張
       const ywTkM = !A.crisis && ywOptOn(t, "think") ? ywTurnMems(i, R) : [];
       ywTkM.length && mA.ywThink({ mems: ywTkM });
-      // 聯網搜索：服務商不支援工具時，你明說要查才先查一次，結果放進這一輪
-      if (c && !A.crisis && !b?.length && ywOptOn(t, "web") && ywWantSearch(R)) try {
-        const ywQ = ywSearchQuery(R), ywSr = await ywWebSearch(ywQ);
-        mA.pushChip("tool", ywSr.chip, { tool: "web_search", ok: !ywSr.isError, search: ywSr.search });
-        ywSr.isError || m.push({ role: "user", content: `${Eq}${ywSr.content}` });
+      // 聯網搜索：你明說要查（ask），或這句在問要查證的事（auto：新聞、日期、價格、「誰是…」；問 TA 自己的事不查）
+      // 服務商不支援工具：先查一次把結果放進這一輪（auto 沒查到就當沒這回事）；支援工具：提醒模型先用 web_search
+      const ywNS = c && !A.crisis && ywOptOn(t, "web") ? ywNeedSearch(R) : null;
+      if (ywNS && !b?.length) try {
+        const ywQ = ywNS === "ask" ? ywSearchQuery(R) : ywAutoQuery(R), ywSr = await ywWebSearch(ywQ);
+        if (ywNS === "ask" || !ywSr.isError && ywSr.search && ywSr.search.items.length) {
+          mA.pushChip("tool", ywSr.chip, { tool: "web_search", ok: !ywSr.isError, search: { ...ywSr.search, auto: ywNS === "auto" } });
+          ywSr.isError || m.push({ role: "user", content: `${Eq}${ywSr.content}` });
+        }
       } catch (ywE) {
         console.warn("[search]", ywE && ywE.message);
       }
+      else if (ywNS === "auto" && b?.some((ywX) => ywX.name === "web_search")) m.push({ role: "user", content: `${Eq}對方這句在問需要查證的事（新聞、日期、價格、人物…），先用 web_search 查一下再回，不要憑印象回答；查不到就老實說。` });
       const V = { onTool: (vA, Ae, Fe) => {
         ywTool = true, IA.trim() && (IA.split(`
 `).forEach((ywL) => mA.push(ywL)), IA = ""), mA.pushChip("tool", Fe.chip ?? vA, { tool: vA, ok: !Fe.isError, ...Fe.search ? { search: Fe.search } : {} }), Fe.chip && Wi(e, i.id, "tool", Fe.chip);
@@ -34978,7 +34985,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r ==
     const IA = await inA(e, t, i, hA, I, C);
     IA && (nA.push(IA), BA = true);
   }
-  if (c && rA && !A.crisis && ywOptOn(t, "choices")) for (const hA of ywChoices(rA)) nA.push(Et(e, { conversationId: t.id, sender: i.id, kind: "action", content: `［選項卡］${hA.q}：${hA.opts.join("／")}`, meta: { action: { type: "choice", q: hA.q, opts: hA.opts, multi: hA.multi, st: "open" } }, turnId: I, variant: C })), BA = true;
+  if (c && rA && !A.crisis && ywOptOn(t, "choices")) for (const hA of ywChoicesAll(rA, ywMA)) nA.push(Et(e, { conversationId: t.id, sender: i.id, kind: "action", content: `［選項卡］${hA.q}：${hA.opts.join("／")}`, meta: { action: { type: "choice", q: hA.q, opts: hA.opts, multi: hA.multi, st: "open" } }, turnId: I, variant: C })), BA = true;
   if (c && rA && !A.turnId) try {
     const hA = await Vi.afterReply(e, t, i, rA, I, C, { crisis: !!A.crisis });
     hA.length && (nA.push(...hA), BA = true);
@@ -35182,6 +35189,28 @@ class IRA {
       A = ywS0.replace(/\[\[\s*(?:think|ref|choice)\b[^\]]*\]\]/gi, "");
       if (ywTk && !A.trim()) return;
     }
+    // 自動偵測（12/11）：沒照格式寫的「（心想：…）」放進思路；一行一個的「A. 火鍋」「1. 拉麵」先收著，湊成選項卡（不成就照原樣送出）
+    if (this.ywTkOn && !this.ywChRaw) {
+      const ywIn = [], ywA2 = String(A ?? "").replace(/[（(]\s*(?:心想|心裡想|心里想|心裡|心里|內心|内心|心聲|心声|暗想|默默想|內心\s*OS|内心\s*OS|OS)\s*[：:，,]?\s*([^（）()]{1,160})[）)]/gi, (m0, a1) => (ywIn.push(a1.trim()), " ")).replace(/^\s*[*＊]+\s*(?:心想|內心|内心|OS)\s*[：:]\s*([^*＊]{1,160}?)\s*[*＊]+\s*$/i, (m0, a1) => (ywIn.push(a1.trim()), ""));
+      if (ywIn.length) {
+        this.ywThink({ noteAdd: ywIn.filter(Boolean).join("\n").slice(0, 300) }), A = ywA2.replace(/\s{2,}/g, " ");
+        if (!A.trim()) return;
+      }
+    }
+    if (this.ywChOn && !this.ywChRaw) {
+      const ywO = ywOptLine(A), ob = this.ywOB;
+      if (ywO && ob && ywO.kind === ob.kind && ywO.k === ob.items.length) return void (ob.items.push(ywO.t), ob.raw.push(A));
+      ob && this.ywOptFlush();
+      if (ywO && ywO.k === 0) return void (this.ywOB = { kind: ywO.kind, q: this.ywPrevQ || "", items: [ywO.t], raw: [A] });
+      if (!ywO) {
+        const ywIL = ywOptInline(A);
+        if (ywIL) {
+          (this.ywAutoCh = this.ywAutoCh ?? []).push({ q: (ywIL.pre || this.ywPrevQ || "選一個").slice(0, 60), opts: ywIL.opts, multi: ywMultiQ(ywIL.pre || this.ywPrevQ) });
+          if (!ywIL.pre) return;
+          A = ywIL.pre;
+        }
+      }
+    }
     // 角色主動引用：行首的【引用：幾個字】拿掉，等一下到紀錄裡找真的那一則（找不到就不附）；其他位置的同樣標記也拿掉
     let ywAQ = null;
     {
@@ -35189,12 +35218,14 @@ class IRA {
       mq && (ywAQ = mq[1], A = String(A).slice(mq[0].length)), A = String(A ?? "").replace(/[【\[]引用[:：][^】\]\n]{0,80}[】\]]/g, "");
     }
     // 一行一行送出：分析行不送；某行「前半草稿、後半定稿」時，把上一段分析之後還沒送出的草稿行取消
-    const ywLk = ywLeakOne(ywNL.cut(A, this).text);
-    if (ywLk.meta) { this.ywSince = []; return; }
-    if (ywLk.cut) { this.ywSkip = this.ywSkip ?? new Set(); for (const k of this.ywSince ?? []) this.ywSkip.add(k); this.ywSince = []; }
+    const ywLk = ywLeakOne(ywNL.cut(A, this).text), ywRw = (x) => String(x || "").replace(/\[\[[^\]]*\]\]/g, "").trim().slice(0, 300);
+    // 漏出來的分析句（12/11）：不送出，但收進思路的折疊裡
+    if (ywLk.meta) { this.ywSince = []; this.ywTkOn && ywRw(ywNL.cut(A, this).text) && this.ywThink({ rawAdd: ywRw(ywNL.cut(A, this).text) }); return; }
+    if (ywLk.cut) { this.ywSkip = this.ywSkip ?? new Set(); for (const k of this.ywSince ?? []) this.ywSkip.add(k); this.ywSince = []; const ywFu = ywNL.cut(A, this).text, ywAn = ywRw(ywFu.split(ywLk.text)[0]); this.ywTkOn && ywAn && this.ywThink({ rawAdd: ywAn }); }
     const ywS = ywNL.cut(A, this), t = ywStripNote(ywPMFix(this.style.pm, rf(ywS.text)).trim());
     if (ywNL.orphan(this, t, ywS.sub, pa)) return;
     if (!t || /^[-—–_*]+$/.test(t)) return;
+    this.ywPrevQ = t;
     const i = this.ctx.data.tuning.chat;
     if (this.lines.length >= this.max) {
       this.chain = this.chain.then(() => {
@@ -35242,6 +35273,9 @@ class IRA {
     this.chain = this.chain.then(() => {
       const k = this.ywTk ? this.latest.get(this.ywTk.id) ?? this.ywTk : null, o = k ? k.meta || {} : {}, meta = { ...o, ...p };
       p.mems && o.mems && (meta.mems = [...new Set([...o.mems, ...p.mems])].slice(0, 5));
+      (p.note || p.noteAdd) && (meta.note = [...new Set([o.note, p.note, p.noteAdd].filter(Boolean))].join("\n").slice(0, 400));
+      p.rawAdd && (meta.thinking = [o.thinking, p.rawAdd].filter(Boolean).join("\n").slice(0, 4e3));
+      delete meta.noteAdd, delete meta.rawAdd;
       const label = meta.thinking ? meta.ms >= 1500 ? `想了 ${Math.round(meta.ms / 1e3)} 秒` : "想了一下" : meta.note ? "TA 的思路" : `想起了 ${(meta.mems || []).length} 段記憶`;
       if (!k) {
         this.ywTk = this.add(label, "thinking", meta);
@@ -35255,8 +35289,24 @@ class IRA {
     const j = this.style.join, cur = this.ctx.db.get("SELECT content FROM messages WHERE id = ? AND deleted_at IS NULL", j.id), n = pa(this.ctx, j.id, `${cur ? cur.content : j.content}${A}`);
     return this.order.push(n.id), this.latest.set(n.id, n), n;
   }
+  // 收著的「A. … / B. …」：像選項（2–6 個、每個不長、前一句在問）就變成選項卡，不像就照原樣送出
+  ywOptFlush() {
+    const ob = this.ywOB;
+    if (this.ywOB = null, !ob) return;
+    const u = [...new Set(ob.items)], qOk = ob.kind === "A" || /[？?]|哪|選|选|挑|猜|還是|还是|測驗|测验|題|题|投票/.test(ob.q);
+    if (u.length >= 2 && u.length <= 6 && u.length === ob.items.length && qOk && u.every((x) => Array.from(x).length <= 24)) {
+      (this.ywAutoCh = this.ywAutoCh ?? []).push({ q: (ob.q || "選一個").slice(0, 60), opts: u, multi: ywMultiQ(ob.q) });
+      return;
+    }
+    this.ywChRaw = true;
+    try {
+      for (const x of ob.raw) this.push(x);
+    } finally {
+      this.ywChRaw = false;
+    }
+  }
   async drain() {
-    return await this.chain, this.order.map((A) => this.latest.get(A)).filter((A) => A.kind !== "tool" && A.kind !== "thinking");
+    return this.ywOB && this.ywOptFlush(), await this.chain, this.order.map((A) => this.latest.get(A)).filter((A) => A.kind !== "tool" && A.kind !== "thinking");
   }
 }
 async function inA(e, A, t, i, n, s) {
@@ -35971,7 +36021,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "") {
     a.type === "direct" && await Vi.afterDateTurn(e, B.id).catch((y) => console.error("[dates]", y)), a.type === "direct" && Vi.onCharacterText(e, B.id, p.filter((y) => y.kind === "text").map((y) => y.content).join(`
 `)), ywB.rem.forEach((E) => Et(e, { conversationId: a.id, sender: B.id, kind: "action", content: `⏰ ${jF(E.at, e.now())} ${E.kind === "call" ? "打電話叫你" : "提醒你"}（${E.label}）`, meta: { action: { type: "remind", at: E.at.getTime(), kind: E.kind, note: E.label } } })), Vi.afterTurn(e, a.id, B.id);
   })().catch((m) => console.error("[chat]", m));
-  return ywBurstPush(e, a, B, { crisis: r, ck: ywCk, mn: ywMn, notes: c, d, tc: tc2, rem: E ? [E] : [] }, ywRun), C;
+  return ywBurstPush(e, a, B, { crisis: r, ck: ywCk, mn: ywMn, notes: c, d, tc: tc2, rem: E ? [E] : [], t, k: i }, ywRun), C;
 }
 // ---------- 連發的佇列（每段對話一份，只在這次開著的期間） ----------
 const ywBurstQ = /* @__PURE__ */ new Map();
@@ -35984,6 +36034,8 @@ function ywBurstPush(e, a, B, it, run) {
   let q = ywBurstQ.get(a.id);
   q || (q = { n: 0, crisis: false, ck: null, mn: false, notes: [], d: "", tc: "", rem: [], first: now, typing: 0, timer: null, conv: a.id, e }, ywBurstQ.set(a.id, q));
   q.n++, q.last = now, q.run = run, q.mode = mode, q.typing = 0;
+  const ywW = ywBurstWait(a.id, it.t, it.k, now);
+  q.wait = ywW.ms, q.why = ywW.why;
   it.crisis && (q.crisis = true, q.ck = q.ck || it.ck), it.mn && (q.mn = true);
   for (const x of it.notes) q.notes.includes(x) || q.notes.push(x);
   it.d && (q.d = it.d), it.tc && (q.tc = it.tc), q.rem.push(...it.rem);
@@ -35994,7 +36046,7 @@ function ywBurstPush(e, a, B, it, run) {
 function ywBurstArm(q) {
   clearTimeout(q.timer);
   const now = Date.now();
-  let at = q.mode === "manual" ? q.last + 6e5 : q.last + 2500;
+  let at = q.mode === "manual" ? q.last + 6e5 : q.last + (q.wait ?? 2500);
   q.mode === "auto" && q.typing > now && (at = Math.max(at, Math.min(q.typing, q.last + 2e4)));
   q.until = at, q.timer = setTimeout(() => {
     const n2 = Date.now();
@@ -36003,7 +36055,20 @@ function ywBurstArm(q) {
   }, Math.max(0, at - now));
 }
 function ywBurstPub(q) {
-  q.e.bus.publish({ type: "burst", conversationId: q.conv, n: q.n, mode: q.mode, until: q.until });
+  q.e.bus.publish({ type: "burst", conversationId: q.conv, n: q.n, mode: q.mode, until: q.until, why: q.why || "" });
+}
+// 自動模式要等多久（12/11）：像說完了（「就這樣」「你覺得呢」）→ 馬上；問號、句號 → 短；逗號、「然後」「我跟你說」→ 多等；
+// 其他照你自己連發的節奏（平常兩則隔多久 ×1.6，1.2–5 秒）
+const ywBurstRh = /* @__PURE__ */ new Map();
+function ywBurstWait(id, t, k, now) {
+  const r = ywBurstRh.get(id) || { last: 0, avg: 0 }, gap = r.last ? now - r.last : 0;
+  gap > 200 && gap < 15e3 && (r.avg = r.avg ? r.avg * 0.7 + gap * 0.3 : gap), r.last = now, ywBurstRh.set(id, r);
+  const rh = r.avg ? Math.round(Math.max(1200, Math.min(5e3, r.avg * 1.6 + 400))) : 2500, s = String(t || "").trim().replace(/[\s~～]+$/, "");
+  if (k === "image" || k === "video") return { ms: Math.max(rh, 3e3), why: "pic" };
+  if (/(就這樣|就这样|說完了|说完了|講完了|讲完了|就這些|就这些|你覺得呢|你觉得呢|你說呢|你说呢|怎麼辦|怎么办|好不好|可以嗎|可以吗|對吧|对吧|你呢|妳呢)[。！!？?…]*$/.test(s)) return { ms: 600, why: "done" };
+  if (/([，,、：:；;]|\.\.\.|…|——|然後|然后|還有|还有|而且|因為|因为|可是|但是|不過|不过|所以|就是|(我跟你|跟你)(說|说|講|讲)[哦喔啊欸]?|你知道嗎|你知道吗|對了|对了|結果|结果|首先|接著|接着|欸|誒|诶|那個|那个|話說|话说|比如|像是)$/.test(s)) return { ms: 7e3, why: "more" };
+  if (/[？?。！!]$/.test(s)) return { ms: Math.min(rh, 1400), why: "end" };
+  return { ms: rh, why: "" };
 }
 function ywBurstGo(id) {
   const q = ywBurstQ.get(id);
@@ -36056,7 +36121,7 @@ function ywTurnMems(i, R) {
     for (let k = 0; k + 2 <= a.length; k++) g.add(a.slice(k, k + 2).join(""));
     return g;
   }, gu = g2(R), rel = (x) => {
-    for (const g of g2(x)) if (gu.has(g) && !/^(今天|我們|你們|他們|她們|一個|什麼|這個|那個|就是|還是|可以|不是|沒有|因為|所以)$/.test(g)) return true;
+    for (const g of g2(x)) if (gu.has(g) && !/^(今天|我們|你們|他們|她們|一個|什麼|這個|那個|就是|還是|可以|不是|沒有|因為|所以|喜歡|喜欢|覺得|觉得|知道|時候|时候|一下|真的|好像|怎麼|怎么|現在|现在|測試|测试|說話|说话|對方|对方)$/.test(g)) return true;
     return false;
   }, cut = (x) => {
     const a = Array.from(String(x).replace(/\s+/g, " ").trim());
@@ -36100,6 +36165,66 @@ async function ywWebSearch(q) {
 ${items.map((x, k) => `[${k + 1}] ${x.t}${x.d ? `（${x.d}）` : ""}｜${x.src}
 ${x.s}`).join("\n")}
 用自己的話、照你的個性告訴對方，不要整段貼上；用到哪條就在那則訊息最後加 [[ref n=編號]]。結果裡沒有的不要編。`, chip: `搜了「${q.slice(0, 16)}」`, search };
+}
+// 一行一個選項：「A. 火鍋」「(B) 拉麵」「1、燒肉」「① 壽司」→ { kind, k: 第幾個（從 0 起）, t }
+function ywOptLine(A) {
+  const s = String(A ?? "").replace(/\*\*/g, "");
+  let m = /^\s*(?:[-•·]\s*)?[（(]?\s*([A-Fa-f]|[1-6])\s*[)）.．、:：](?!\d)\s*(\S.*?)\s*$/.exec(s), kind, k, t;
+  if (m) kind = /\d/.test(m[1]) ? "1" : "A", k = kind === "1" ? +m[1] - 1 : m[1].toUpperCase().charCodeAt(0) - 65, t = m[2];
+  else if (m = /^\s*([①-⑥])\s*(\S.*?)\s*$/.exec(s)) kind = "①", k = m[1].charCodeAt(0) - 9312, t = m[2];
+  else return null;
+  t = t.replace(/[，,。；;]+$/, "").trim();
+  return t ? { kind, k, t } : null;
+}
+// 同一行的「A. 火鍋 B. 拉麵 C. 燒肉」→ { pre: 前面那句, opts }
+function ywOptInline(A) {
+  const s = String(A ?? "").replace(/\*\*/g, ""), re = /(^|[\s／/，,；;：:？?。！!])[（(]?([A-Fa-f])\s*[)）.．、](?!\d)\s*/g, h = [];
+  let m;
+  for (; m = re.exec(s); ) h.push({ at: m.index + m[1].length, end: re.lastIndex, c: m[2].toUpperCase() });
+  if (h.length < 2 || h.length > 6 || h.some((x, k) => x.c !== String.fromCharCode(65 + k))) return null;
+  const opts = h.map((x, k) => s.slice(x.end, k + 1 < h.length ? h[k + 1].at : s.length).replace(/[\s／/，,；;。？?！!]+$/, "").trim());
+  if (opts.some((x) => !x || Array.from(x).length > 24) || new Set(opts).size !== opts.length) return null;
+  return { pre: s.slice(0, h[0].at).replace(/[\s：:]+$/, "").trim(), opts };
+}
+function ywMultiQ(q) {
+  return /多選|多选|複選|复选|可以選好幾|可以选好几|選幾個|选几个/.test(String(q || ""));
+}
+// 最後一句是「火鍋、燒肉還是拉麵？」：也擺成選項卡（那則訊息照樣留著）
+function ywOrChoice(line) {
+  const s = String(line || "").trim(), cl = (/([^，,。！!；;：:\n]*?)[？?]+[~～!！]*\s*$/.exec(s) || [])[1];
+  if (!cl || Array.from(cl).length > 40 || /是不是|會不會|会不会|好不好|對不對|对不对|還是不|还是不|還是說|还是说|還是算了|还是算了/.test(cl)) return null;
+  const P = cl.split(/還是|还是/);
+  if (P.length !== 2) return null;
+  const V1 = /^(?:吃|喝|去|看|玩|聽|听|穿|買|买|點|点|選|选|挑|用|當|当|做|住|搭|坐)/;
+  let L = P[0].replace(/^(?:那|所以|欸|誒|诶|嗯|好|那你|你|妳|我們|我们|咱們|今天|今晚|晚上|中午|早上|明天|週末|周末|等等|待會|待会|現在|现在|到底|究竟|比較|比较|你覺得|你觉得|你說|你说|你要|妳要)+/, "").replace(/^(?:是|想要|想|要|喜歡|喜欢|比較喜歡|比较喜欢|偏好|愛|爱)/, ""), R = P[1].replace(/(比較好|比较好|好了|好|呢|啊|呀|嗎|吗|啦|哦|喔|咧)+$/, "").replace(/^(?:是|想要|想|要)/, "");
+  const vL = V1.exec(L), vR = V1.exec(R);
+  vL && Array.from(L).length > 1 && (L = L.slice(vL[0].length)), vL && vR && vL[0] === vR[0] && Array.from(R).length > 1 && (R = R.slice(vR[0].length));
+  const opts = [...L.split(/[、，,]/), R].map((x) => x.trim()).filter(Boolean);
+  if (opts.length < 2 || opts.length > 4 || new Set(opts).size !== opts.length || opts.some((x) => Array.from(x).length > 10 || /^[\d\s]+$/.test(x) || /[你妳我]/.test(x))) return null;   // 「我陪你／你自己靜一靜」這種換你按下去語氣會反過來，不擺
+  return { q: s.slice(0, 60), opts, multi: false, or: true };
+}
+// 這一輪要擺哪些選項卡：照格式寫的 → 一般文字認出來的 → 都沒有才看最後一句「X 還是 Y？」
+function ywChoicesAll(rA, mA) {
+  const o = [...ywChoices(rA), ...mA && mA.ywAutoCh || []].slice(0, 2);
+  if (o.length) return o;
+  const ln = rf(String(rA || "")).split("\n").map((x) => x.trim()).filter(Boolean), x = ywOrChoice(ln[ln.length - 1]);
+  return x ? [x] : [];
+}
+// 要不要上網查（12/11 自動偵測）："ask"＝你明說要查；"auto"＝這句在問要查證的事；問 TA 自己、你們之間、天氣都不查
+function ywNeedSearch(t) {
+  t = String(t || "").replace(/\s+/g, " ").trim();
+  if (ywWantSearch(t)) return "ask";
+  if (t.length < 5 || t.length > 160) return null;
+  if (/天氣|天气|氣溫|气温|下雨|會不會冷|会不会冷/.test(t)) return null;
+  if (/(你|妳)(是誰|是谁|叫什麼|叫什么|喜歡|喜欢|喜不喜歡|覺得|觉得|認為|认为|想不想|想要|要|愛|爱|在幹嘛|在干嘛|在做什麼|在做什么|在哪|會不會|会不会|還記得|还记得|記得|记得|吃飯|吃饭|睡了|今天|昨天|明天|最近(好|過得|过得|在忙|怎樣|怎样|怎麼樣|怎么样)|心情|生日|幾歲|几岁)|我們|我们|(給|给)(你|妳|我)|(我|我的)(是不是|該不該|该不该|要不要|好看|生日)|想我|愛我|爱我/.test(t)) return null;
+  const q = /[？?]|嗎|吗|呢|誰|谁|什麼|什么|哪|多少|幾|几|怎麼|怎么|有沒有|有没有|是不是|知道/.test(t);
+  const news = /新聞|新闻|最新|頭條|头条|熱搜|热搜|(最近|今年|上個月|上个月|這個月|这个月|這禮拜|这礼拜|這週|这周|昨天|今天)[^，。？?]{0,10}(發生|发生|上映|發售|发售|推出|發布|发布|比賽|比赛|開幕|开幕|地震|颱風|台风|選舉|选举|宣布|出事|消息)|上映|首映|發售|发售|開賣|开卖|上市|開播|开播|首播|演唱會|演唱会|巡演|比分|冠軍|冠军|奪冠|夺冠|選舉|选举|股價|股价|匯率|汇率|油價|油价|金價|金价|地震|颱風|台风/.test(t);
+  const fact = /誰是|谁是|是誰|是谁|(什麼時候|什么时候|哪一年|哪年|幾號|几号|幾點|几点)[^，。]{0,8}(上映|開始|开始|發售|发售|成立|出生|過世|去世|開幕|开幕|結束|结束|播|出|開|开)|多少錢|多少钱|價格|价格|售價|售价|票價|票价|營業時間|营业时间|幾點(開|關)門|几点(开|关)门|官網|官网|歌詞|歌词|主演|導演是|导演是|作者是|首都|人口|成立於|成立于|是什麼意思|是什么意思|是什麼東西|是什么东西|有幾集|有几集|第幾季|第几季|續集|续集|排名|得獎|得奖|奧斯卡|奥斯卡|金曲獎|金馬獎|諾貝爾|诺贝尔/.test(t);
+  return news || fact && q ? "auto" : null;
+}
+function ywAutoQuery(t) {
+  const x = String(t || "").replace(/^(欸|誒|诶|喂|嘿|那個|那个|對了|对了|話說|话说|請問|请问)[，,、\s]*/, "").replace(/^(你|妳)(知道|知不知道|有聽說|有听说|聽說|听说|有沒有聽過|有没有听过|聽過|听过)/, "").replace(/^(我想知道|想問|想问|聽說|听说)/, "").replace(/[?？!！。~～…]+$/g, "").replace(/(嗎|吗|呢|啊|呀|吧|欸|耶)$/, "").replace(/[?？!！。~～…]+$/g, "").trim();
+  return x.slice(0, 80) || String(t).slice(0, 80);
 }
 // 沒有工具的服務商：你明說要查才查
 function ywWantSearch(t) {
@@ -41137,7 +41262,7 @@ ${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房�
     return c.json({ ok: true, pending: ywBurstTyping(c.req.param("id"), !!(E && E.on)) });
   }), i.get("/api/conversations/:id/burst", (c) => {
     const q = ywBurstQ.get(c.req.param("id")), a = Xn(A.db, c.req.param("id"));
-    return c.json({ n: q ? q.n : 0, mode: ywBurstMode(a), until: q ? q.until : 0 });
+    return c.json({ n: q ? q.n : 0, mode: ywBurstMode(a), until: q ? q.until : 0, why: q && q.why || "" });
   }), i.post("/api/conversations/:id/burst", async (c) => c.json({ ok: true, went: await ywBurstNow(A, c.req.param("id")) })), i.post("/api/messages/:id/choice", async (c) => {
     // 選項卡：你選好了 → 卡片標成已回答，你的選擇當成一則訊息傳給 TA
     const E = await c.req.json().catch(() => null) ?? {}, d = A.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", c.req.param("id"));

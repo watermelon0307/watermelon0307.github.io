@@ -88,6 +88,15 @@ async function mockModel(ctx) {
       else if (/打字測試/.test(lastU)) text = '我等你說完了';
       else if (/手動/.test(lastU)) text = '好，我一起回你';
       else if (/每則/.test(lastU)) text = '收到這一則';
+      // 自動偵測（沒照格式寫）
+      else if (/自動選項/.test(lastU)) text = '今晚想吃哪個？\nA. 火鍋\nB. 拉麵\nC. 燒肉';
+      else if (/不是選項/.test(lastU)) text = '今天做了兩件事\n1. 早上去跑步然後順便買了早餐回家慢慢吃完\n2. 下午開了一整個下午的會';
+      else if (/還是測試/.test(lastU)) text = '好啊\n你想吃火鍋還是拉麵？';
+      else if (/心想測試/.test(lastU)) text = '（心想：她今天好像有點不開心）\n怎麼啦';
+      else if (/分析測試/.test(lastU)) text = '回覆構思：先安慰她再問原因\n抱抱你';
+      else if (/導演是誰/.test(lastU)) text = '是丹尼·維勒納夫執導的，第三部預計 2026 年 3 月上映';
+      else if (/就這樣/.test(lastU)) text = '好，我聽完了';
+      else if (/吃飽了嗎/.test(lastU)) text = '吃飽啦';
     }
     if (body.stream) {
       const out = tool ? sse(body.model, [{ tool_calls: [{ index: 0, id: 'call_1', type: 'function', function: { name: tool.name, arguments: tool.args } }] }], 'tool_calls') : sse(body.model, [{ content: text }]);
@@ -250,6 +259,7 @@ async function run() {
   cs = callsSince(t0);
   ok(cs[0] && cs[0].tools.indexOf('web_search') >= 0, '模型拿得到 web_search 工具', cs[0] && cs[0].tools);
   ok(cs.some((c) => c.hasTool && /沙丘：第三部/.test(c.all)), '搜尋結果有送回給模型', cs.map((c) => c.hasTool));
+  ok(cs[0] && /對方這句在問需要查證的事/.test(cs[0].all), '自動判斷：這句在問上映日期 → 提醒模型先用 web_search 查', cs[0] && cs[0].all.slice(-400));
   ok((LLM.wiki || 0) >= 1, '沒有官方搜尋時查了維基百科');
   const sc = t.filter((m) => m.xk === 'search').slice(-1)[0];
   ok(sc && sc.search.q === '沙丘 第三部 上映日期' && sc.search.items.length === 3, '卡片記著搜了什麼、找到 3 條', sc && sc.search);
@@ -340,6 +350,66 @@ async function run() {
   await waitThread(mf, (t) => t.filter((m) => m.xk === 'choice' && m.choice.q === '晚餐吃什麼').length >= 2, '再出一次題');
   ok((await mf.$$('.xt-wrap')).length === 0, '關掉思路後的新回覆也沒有思路卡片');
   { const c0 = callsSince(t0)[0], all0 = c0 ? c0.sys + c0.all : '', at0 = all0.indexOf('[[think text='); ok(c0 && at0 < 0, '關掉思路後：系統提示不再要 [[think]]', at0 >= 0 ? all0.slice(Math.max(0, at0 - 300), at0 + 80) : c0); }
+
+  // ---- 11 自動偵測：模型沒照格式寫 ----
+  await setConv(p, mf, cid, { think: true });
+  await sendText(mf, '自動選項');
+  t = await waitThread(mf, (t) => t.some((m) => m.xk === 'choice' && m.choice && m.choice.q === '今晚想吃哪個？'), '一般文字的「A. 火鍋／B. 拉麵」變成選項卡');
+  { const c = t.filter((m) => m.xk === 'choice').slice(-1)[0]; ok(c && JSON.stringify(c.choice.opts) === '["火鍋","拉麵","燒肉"]', '自動選項卡：三個選項', c && c.choice); }
+  ok(!t.some((m) => /^[ABC]\.\s/.test(m.text || '')), '「A. 火鍋」那幾行不再當成泡泡送出', t.slice(-5).map((m) => m.text));
+  ok(t.some((m) => m.from === 'npc' && m.text === '今晚想吃哪個？'), '題目那句照樣是一則訊息');
+  await sleep(500); await shot(p, 'auto-choice');
+  await sendText(mf, '不是選項');
+  t = await waitThread(mf, (t) => t.some((m) => /下午開了/.test(m.text || '')), '一般的條列照常送出');
+  ok(t.some((m) => /早上去跑步/.test(m.text || '')) && !t.some((m) => m.xk === 'choice' && /兩件事/.test(m.choice.q)), '沒有在問的條列（1. 2.）：不變成選項卡', t.slice(-3).map((m) => m.text));
+  await sendText(mf, '還是測試');
+  t = await waitThread(mf, (t) => t.some((m) => m.xk === 'choice' && m.choice && /火鍋還是拉麵/.test(m.choice.q)), '最後一句「火鍋還是拉麵？」也擺成選項卡');
+  { const c = t.filter((m) => m.xk === 'choice').slice(-1)[0]; ok(c && JSON.stringify(c.choice.opts) === '["火鍋","拉麵"]', '「還是」選項卡：火鍋、拉麵', c && c.choice); }
+  ok(t.some((m) => m.from === 'npc' && /你想吃火鍋還是拉麵？/.test(m.text || '')), '那句話照樣留著');
+  await sendText(mf, '心想測試');
+  t = await waitThread(mf, (t) => t.some((m) => /怎麼啦/.test(m.text || '')) && t.some((m) => m.xk === 'think' && m.think && /不開心/.test(m.think.note || '')), '「（心想：…）」變成思路');
+  ok(!t.some((m) => m.from === 'npc' && /心想/.test(m.text || '')), '「（心想：…）」沒有出現在 TA 的泡泡裡', t.slice(-4).map((m) => m.from + ':' + m.text));
+  await sendText(mf, '分析測試');
+  t = await waitThread(mf, (t) => t.some((m) => /抱抱你/.test(m.text || '')) && t.some((m) => m.xk === 'think' && m.think && /先安慰她/.test(m.think.thinking || '')), '漏出來的分析句收進思路');
+  ok(!t.some((m) => /回覆構思/.test(m.text || '')), '分析句沒有出現在泡泡裡');
+  await sleep(400); await mf.locator('.xt-hd').last().click(); await sleep(400); await shot(p, 'auto-think');
+
+  // ---- 12 聯網搜索：沒說「查一下」也會自己查（服務商不能用工具時先查好） ----
+  await api(p, '/api/characters/' + ch.id, { method: 'PUT', body: { data: { toolsOff: true } } });
+  const w0 = LLM.wiki || 0;
+  t0 = Date.now();
+  await sendText(mf, '沙丘第三部的導演是誰？');
+  t = await waitThread(mf, (t) => t.some((m) => /維勒納夫執導/.test(m.text || '')) && t.some((m) => m.xk === 'search' && m.search && m.search.auto && m.search.done), '自動查了、TA 也回了');
+  cs = callsSince(t0);
+  ok((LLM.wiki || 0) > w0 && cs[0] && cs[0].tools.indexOf('web_search') < 0 && /沙丘：第三部/.test(cs[0].all), '不能用工具：先查好，結果放進這一輪', cs[0] && cs[0].tools);
+  { const sc2 = t.filter((m) => m.xk === 'search').slice(-1)[0]; ok(sc2 && /沙丘第三部的導演是誰/.test(sc2.search.q) && (sc2.search.cited || []).indexOf(2) >= 0, '自動搜尋卡片：查了什麼、引用了第 2 條', sc2 && sc2.search); }
+  { await sleep(400); const card2 = await mf.evaluate(() => { const e = [...document.querySelectorAll('.xw-card')].slice(-1)[0]; return e ? e.innerText : ''; }); ok(/小雪 自己去查了/.test(card2), '卡片寫「自己去查了」', card2); }
+  await shot(p, 'auto-search');
+  const w1 = LLM.wiki || 0;
+  await sendText(mf, '你喜歡吃什麼？');
+  await waitThread(mf, (t) => t[t.length - 1].from === 'npc' && t.findIndex((m) => m.text === '你喜歡吃什麼？') >= 0, 'TA 回了');
+  ok((LLM.wiki || 0) === w1, '問 TA 自己的事：不上網查', (LLM.wiki || 0) - w1);
+  await api(p, '/api/characters/' + ch.id, { method: 'PUT', body: { data: { toolsOff: false } } });
+
+  // ---- 13 連發：看最後一句像不像說完了 ----
+  t0 = Date.now();
+  await sendText(mf, '我跟你說，');
+  await sleep(3500);
+  ok(callsSince(t0).length === 0, '逗號結尾（話還沒說完）：3.5 秒後 TA 還在等', callsSince(t0).length);
+  const pm = await mf.evaluate(() => { const e = document.querySelector('.xl-burst.on .xl-bt'); return e ? e.textContent : ''; });
+  ok(/等你說下去/.test(pm), '只傳一則也顯示「等你說下去…」', pm);
+  await shot(p, 'burst-more');
+  const t1 = Date.now();
+  await sendText(mf, '就這樣');
+  await waitThread(mf, (t) => t.some((m) => /我聽完了/.test(m.text || '')), '「就這樣」→ TA 馬上回');
+  cs = callsSince(t0);
+  ok(cs.length === 1 && /我跟你說/.test(cs[0].all) && cs[0].at - t1 < 2500, '「就這樣」之後很快就問模型，兩則一起', cs.map((c) => c.at - t1));
+  await sleep(1500);
+  const t2 = Date.now();
+  await sendText(mf, '吃飽了嗎？');
+  for (let i = 0; i < 40 && !callsSince(t2).length; i++) await sleep(100);
+  ok(callsSince(t2).length === 1 && callsSince(t2)[0].at - t2 < 2600, '問號結尾：不用等滿 2.5 秒', callsSince(t2).map((c) => c.at - t2));
+  await waitThread(mf, (t) => t.some((m) => /吃飽啦/.test(m.text || '')), 'TA 回了');
 
   if (process.env.DBG) { console.log('DBG raw', JSON.stringify((LLM.raw || []).filter((r) => r.at >= t0))); console.log('DBG th', JSON.stringify((await thread(mf)).slice(-4)).slice(0, 900)); }
   if (process.env.DBG) console.log('DBG last', JSON.stringify(LLM.calls.slice(-3).map((c) => ({ u: c.lastU, dt: c.at - t0 }))));

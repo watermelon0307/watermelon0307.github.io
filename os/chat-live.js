@@ -1,5 +1,6 @@
 /* 聊天室：連發、思路、聯網搜索、動效、選項卡（WARMTH OS · 一對一聊天，2026-12-11）
    - 連發：你一口氣傳好幾則，TA 等你說完再一起回（後端 index.app.js 的 ywBurst*）。
+     自動：後端看你最後一句像不像說完了（why：done 馬上／end 問號句號／more 逗號、「然後」→ 多等／pic 傳圖），再加上你平常連發的節奏。
      自動：你還在輸入框打字時每 2 秒告訴後端「還在打」（POST /api/conversations/:id/typing），停下來約 2.5 秒 TA 才回；
      手動：輸入框上方一直有「說完了」，按了才回（POST /api/conversations/:id/burst）。等待中的那一條藥丸顯示已經傳了幾則。
    - 思路：回覆上方一條折起來的「思路」，點開看 TA 心裡怎麼想（[[think]] 那一行、模型的思考）和這一輪想起的記憶（後端 kind = thinking）。
@@ -64,7 +65,7 @@
       else if (!c0) note = '看了 ' + items.length + ' 條結果，沒有直接引用哪一條';
       Object.assign(vm, {
         isSys: false, xSearch: true, xwCls: (S.done ? '' : 'xw-wait') + (items.length ? '' : ' xw-none'),
-        xwWho: nameOf(who) + ' 搜了', xwQ: S.q || '', xwEngine: S.engine || '',
+        xwWho: nameOf(who) + (S.auto ? ' 自己去查了' : ' 搜了'), xwQ: S.q || '', xwEngine: S.engine || '',
         xwCiteOn: !!c0, xwCiteN: c0 ? '引用了第 ' + cited[0] + ' 條' + (cited.length > 1 ? '（共 ' + cited.length + ' 條）' : '') : '',
         xwCiteT: c0 ? c0.t : '', xwCiteS: c0 ? cut(c0.s, 90) : '', xwCiteSrc: c0 ? (c0.src || '') + (c0.d ? ' · ' + c0.d : '') : '', xwCiteU: c0 ? c0.u : '',
         xwCiteAria: c0 ? '引用的來源：' + c0.t + '，' + (c0.src || '') + '，點一下打開網頁' : '',
@@ -216,7 +217,7 @@
     function schedulePill() { if (pillRaf) return; pillRaf = requestAnimationFrame(function () { pillRaf = 0; paintPill(); }); }
     function paintPill() {
       var c = curConv(), q = c ? bq[c.id] : null, mode = c ? burstMode(inst.state.who) : 'off';
-      var show = !!(q && q.n && (mode === 'manual' || q.n >= 2));
+      var show = !!(q && q.n && (mode === 'manual' || q.n >= 2 || q.why === 'more'));   // 自動：連發兩則以上，或你的話看起來還沒說完
       var foot = root.querySelector('.cr-foot');
       root.classList.toggle('xl-pon', !!(show && foot));   // 藥丸出現時訊息列表底下多留一點空間，不蓋住最後一則
       if (!show || !foot) { if (pill) pill.classList.remove('on'); return; }
@@ -230,7 +231,9 @@
       }
       if (pill.parentNode !== foot) foot.appendChild(pill);
       var nm = nameOf(inst.state.who);
-      pillTxt.textContent = mode === 'manual' ? nm + ' 在等你說完 · 已傳 ' + q.n + ' 則' : '連發 ' + q.n + ' 則 · ' + nm + ' 等你說完一起回';
+      pillTxt.textContent = mode === 'manual' ? nm + ' 在等你說完 · 已傳 ' + q.n + ' 則'
+        : q.why === 'more' ? (q.n >= 2 ? '連發 ' + q.n + ' 則 · ' : '') + nm + ' 等你說下去…'
+        : '連發 ' + q.n + ' 則 · ' + nm + ' 等你說完一起回';
       pillBtn.textContent = mode === 'manual' ? '說完了' : '現在回';
       pillBtn.disabled = false;
       pill.classList.toggle('xl-man', mode === 'manual');
