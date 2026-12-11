@@ -28463,7 +28463,7 @@ function RAA(e, A) {
   const n = [...String(t.currency ?? "").trim()].slice(0, 8).join("") || A, s = Number(t.rate);
   return { amount: i, currency: n, rate: Number.isFinite(s) && s > 0 && n !== A ? s : 1 };
 }
-const FAA = 864e5, nx = "usage_budget", IZ = "usage_pruned", SyA = { chat: "聊天回覆", proactive: "主動找你", group: "群聊", call: "通話", poke: "戳一戳的反應", extract: "整理記憶", summary: "摘要與評分", diary: "日記", letter: "寫信", schedule: "排行程", note: "便條", homenote: "小家留言", post: "發動態", comment: "動態留言", netizen: "網友留言", persona: "生成人設", distill: "蒸餾人設", outfit: "挑穿搭", vocab: "背單詞", phone: "手機內容", privacy: "隱私回覆", dream: "做夢", life: "生活足跡", artifact: "TA 的作品", self: "自我描述", task: "背景整理", pet: "寵物說話", pet_diary: "育兒日記", neon_npc: "新霓市居民的場景與回話", neon_outing: "新霓市出門感想", neon_news: "新霓市新聞潤飾", neon_ta_line: "新霓市 TA 的一句話", neon_move: "新霓市搬家的舊物故事", neon_forum: "新霓市論壇", neon_group: "新霓市群聊", neon_social: "新霓圈留言", neon_family: "新霓市家人來電", neon_trip: "新霓市旅行遊記", neon_therapy: "新霓市心理師", neon_flavor: "新霓市職場、店鋪、股市潤飾", neon_ent: "新霓市評委與彈幕", neon_grey: "新霓市灰線台詞", neon_once: "新霓市一次性事件", neon_guard_block: "新霓市內容檢查擋下" };
+const FAA = 864e5, nx = "usage_budget", IZ = "usage_pruned", SyA = { chat: "聊天回覆", proactive: "主動找你", percept: "感知叫醒（看紙條、決定要不要開口）", group: "群聊", call: "通話", poke: "戳一戳的反應", extract: "整理記憶", summary: "摘要與評分", diary: "日記", letter: "寫信", schedule: "排行程", note: "便條", homenote: "小家留言", post: "發動態", comment: "動態留言", netizen: "網友留言", persona: "生成人設", distill: "蒸餾人設", outfit: "挑穿搭", vocab: "背單詞", phone: "手機內容", privacy: "隱私回覆", dream: "做夢", life: "生活足跡", artifact: "TA 的作品", self: "自我描述", task: "背景整理", pet: "寵物說話", pet_diary: "育兒日記", neon_npc: "新霓市居民的場景與回話", neon_outing: "新霓市出門感想", neon_news: "新霓市新聞潤飾", neon_ta_line: "新霓市 TA 的一句話", neon_move: "新霓市搬家的舊物故事", neon_forum: "新霓市論壇", neon_group: "新霓市群聊", neon_social: "新霓圈留言", neon_family: "新霓市家人來電", neon_trip: "新霓市旅行遊記", neon_therapy: "新霓市心理師", neon_flavor: "新霓市職場、店鋪、股市潤飾", neon_ent: "新霓市評委與彈幕", neon_grey: "新霓市灰線台詞", neon_once: "新霓市一次性事件", neon_guard_block: "新霓市內容檢查擋下" };
 function MyA(e) {
   return SyA[e] ?? e;
 }
@@ -30394,6 +30394,141 @@ async function br(e, A, t, i) {
   if (i) return (await N1(e, A, i, t)).msgs;
   const n = await $eA(e, A, t);
   return await etA(e, A, n), n;
+}
+/* ── 感知叫醒（yw-percept.js、yw-percept-collect.js）────────────────────────────
+   心跳（上面的主動訊息）是 TA 到點自己醒；這裡是她的生活有動靜才把 TA 叫醒：
+   拿到紙條（上次之後變了什麼）→ 想知道更多可以自己翻一翻（最多一次）→ 自己決定要不要開口。
+   叫醒 ≠ 該開口：決定繼續睡就什麼都不送。她在聊天、在睡覺、主動訊息額度滿了 → 紙條留著，併進下一次。 */
+function ywPerceptHm(v) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(v || ""));
+  return m ? +m[1] * 60 + +m[2] : null;
+}
+function ywPerceptAsleep(e) {
+  const { start: a, end: b } = zE(e), s = ywPerceptHm(a), t = ywPerceptHm(b);
+  if (s == null || t == null || s === t) return false;
+  const d = e.now(), m = d.getHours() * 60 + d.getMinutes();
+  return s < t ? m >= s && m < t : m >= s || m < t;
+}
+function ywPerceptWho(e, P) {
+  const set = P.settings(), all = En(e.db).filter((c) => !hg(c.kind) && !c.data.proactiveOff && !ywRelOff(e, c, "proactive"));
+  if (Array.isArray(set.who) && set.who.length) {
+    const c = set.who.map((id) => all.find((x) => x.id === id)).filter(Boolean);
+    if (c.length) return c[0];
+  }
+  let best = null, at = -1;
+  for (const c of all) {
+    const u = HC(e, c.id).lastUserAt || 0;
+    u > at && (best = c, at = u);
+  }
+  return best;
+}
+function ywPerceptBoot(e) {
+  globalThis.YWPerceptCalendar = () => {
+    const t = e.now().getTime();
+    return e.db.all("SELECT id, run_at, payload FROM jobs WHERE status = 'pending' AND type = 'reminder' AND run_at > ? AND run_at < ?", t - 3e5, t + 54e5).map((j) => {
+      let p = {};
+      try {
+        p = JSON.parse(j.payload || "{}");
+      } catch {
+      }
+      return { title: String(p.label || p.reason || "約好的事").slice(0, 60), startsAt: j.run_at, id: j.id };
+    });
+  };
+  globalThis.YWPerceptChars = () => En(e.db).filter((c) => !hg(c.kind)).map((c) => ({ id: c.id, name: c.name, avatar: c.avatar }));
+  const tick = () => {
+    const P = globalThis.YWPercept;
+    if (!P || !P.settings().on) return;
+    if (e.db.get("SELECT id FROM jobs WHERE type = 'percept' AND status IN ('pending','running')")) return;
+    const w = P.take();
+    if (!w) return;
+    const c = ywPerceptWho(e, P);
+    if (!c) return P.done(w.id, "slept", { said: "沒有可以叫醒的角色" });
+    $t(e, "percept", e.now().getTime(), { wakeId: w.id, note: w.note, events: w.events.map((x) => ({ source: x.source, text: x.text })), glance: w.glance }, c.id);
+  };
+  setInterval(() => {
+    try {
+      tick();
+    } catch (x) {
+      console.error("[percept]", x);
+    }
+  }, 15e3);
+  try {
+    globalThis.YWPercept?.on?.((type) => type === "wake" && setTimeout(tick, 500));
+  } catch {
+  }
+}
+function ywPerceptParse(t) {
+  const m = /\{[\s\S]*\}/.exec(String(t || ""));
+  if (m) try {
+    const j = JSON.parse(m[0]), d = ["sleep", "look", "speak"].includes(j.do) ? j.do : "sleep";
+    return { do: d, look: Array.isArray(j.look) ? j.look.map(String).slice(0, 6) : [], angle: String(j.angle || "").slice(0, 120), why: String(j.why || "").slice(0, 120) };
+  } catch {
+  }
+  return /"?speak"?|開口/.test(String(t)) ? { do: "speak", look: [], angle: "", why: "" } : { do: "sleep", look: [], angle: "", why: "" };
+}
+async function ywPerceptRun(e, C, B) {
+  const P = globalThis.YWPercept, A = C.character_id, wid = String(B.wakeId || "");
+  const fin = (o, x) => {
+    try {
+      P?.done(wid, o, x);
+    } catch {
+    }
+  }, back = () => {
+    try {
+      P?.defer(wid);
+    } catch {
+    }
+  };
+  if (!P || !A) return fin("slept");
+  const i = zA(e.db, A);
+  if (!i || hg(i.kind) || i.data.proactiveOff || ywRelOff(e, i, "proactive")) return fin("slept");
+  const n = e.data.tuning.proactive, s = HC(e, A), now = e.now().getTime(), note = String(B.note || "").slice(0, 1500);
+  if (s.lastUserAt && now - s.lastUserAt < n.skipIfUserActiveWithinMin * 6e4) return back();   // 正在聊：近況會在聊天裡自然帶到
+  if (P.settings().quiet && ywPerceptAsleep(e)) return back();   // 她睡覺的時段：紙條留到早上
+  if (!Dc(e, A, "percept", note).ok) return back();   // 晚安後、沒回的太多、今天額度滿了
+  const llm = e.llm.get({ characterId: A }), ids = P.SOURCES.map((x) => `${x.id}（${x.name}）`).join("、");
+  let plan = { do: "speak", look: [], angle: "", why: "" }, look = "";
+  if (llm.name !== "mock") {
+    const sys = Zl({ character: i, user: ot(e.db), rules: mr(e, A).map((b) => b.content), relations: [], allowActions: false, scene: "chat", speechLine: oi(e), worldLine: Lg(e, i) });
+    for (let round = 0; round < 2; round++) {
+      const msg = `（導演提示，不是對方說的話）你剛剛被叫醒了——不是到點，是對方的生活有了動靜。手邊有張紙條，只寫發生了什麼，沒有替你想要說什麼：
+${note}
+${look ? `
+你翻了一下細節：
+${look}
+` : ""}
+快照（只有有沒有、有沒有明顯變化，沒有數字）：${JSON.stringify(B.glance || {})}
+
+叫醒不等於要開口。你可以：
+- sleep：沒什麼好說的，或現在開口會打擾對方 → 繼續睡
+${round ? "" : `- look：想先知道更多細節 → 列出要翻的項目 id（${ids}）
+`}- speak：想跟對方說點什麼
+只回一行 JSON，例如 {"do":"speak","angle":"想說的方向，一句話"}${round ? "" : '、{"do":"look","look":["sleep","steps"]}'} 或 {"do":"sleep","why":"一句話"}`;
+      let out = "";
+      try {
+        out = await llm.stream({ purpose: "task", tag: "percept", maxTokens: 200, system: sys, messages: [{ role: "user", content: msg }], mock: { kind: "percept" } });
+      } catch (x) {
+        console.error("[percept] decide", x);
+        return back();
+      }
+      plan = ywPerceptParse(out);
+      if (plan.do === "look" && !round && plan.look.length) {
+        look = P.look(plan.look, i.name).text;
+        continue;
+      }
+      plan.do === "look" && (plan.do = "sleep");
+      break;
+    }
+  }
+  if (plan.do !== "speak") return fin(look ? "looked" : "slept", { who: i.name, said: plan.why });
+  const ev = (Array.isArray(B.events) ? B.events : []).map((x) => x.text).filter(Boolean).join("、"), seed = `對方剛剛：${ev || note}。${plan.angle ? `你想說的方向：${plan.angle}。` : ""}${look ? `（你翻到的細節：${look.replace(/\n/g, "；")}）` : ""}從這些自然地開口，像剛好想到對方、或剛好注意到；不要說你「偵測到」「收到通知」「看到數據」，不要列數字，不要一次全提，挑一件最有感覺的就好`;
+  const r = await N1(e, A, "percept", seed);
+  if (r.outcome === "sent") {
+    const f = HC(e, A);
+    f.unanswered += 1, f.lastProactiveAt = now, b1(e, A, f);
+    return fin("spoke", { who: i.name, said: AtA(r.msgs, A).slice(0, 120) });
+  }
+  return r.outcome === "skipped" ? fin("slept", { who: i.name }) : back();
 }
 const itA = Object.freeze(Object.defineProperty({ __proto__: null, activenessOf: ip, canSendProactive: Dc, effectiveSleep: zE, ensureAllScheduled: M1, getPState: HC, logProactive: _S, onUserReplied: KeA, proactiveLog: ZeA, recentProactiveTexts: qeA, runProactive: zeA, scheduleGreetings: eSA, scheduleNext: ur, sendDeduped: ttA, sendGreeting: XeA, sendProactiveMessage: br, setPState: b1, tempo: S1, topicCandidates: PeA, userGoodnightAt: L1 }, Symbol.toStringTag, { value: "Module" }));
 function sSA(e) {
@@ -37181,6 +37316,7 @@ ${oi(e, "使用者")}`, messages: [{ role: "user", content: q0A({ characterName:
   }, n);
 }
 const OxA = {}, HxA = {}, _xA = {};
+_xA.percept = (I, C, B) => ywPerceptRun(I, C, B);   // 感知叫醒（yw-percept.js）：她的生活有動靜才敲門
 function WxA(e, A, t, i, n) {
   const s = MAA(`stock:${A}:${t}`), a = (s() * 2 - 1) * n.volatility;
   let r = 0;
@@ -37383,7 +37519,7 @@ function oGA(e, A = {}) {
     }
   }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C) => jFA(I, C) + RvA(I, C) + YvA(I, C) + oyA(I, C) + (() => {
     try {
-      return (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWMcpAgent?.note?.(C) || "") + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (globalThis.YWDream?.note?.(C) || "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js；夢境：os/dream-store.js（TA 隱約記得的夢）
+      return (globalThis.YWPercept?.settings?.().on && globalThis.YWPercept.note() ? "\n" + globalThis.YWPercept.note() : "") + (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWMcpAgent?.note?.(C) || "") + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (globalThis.YWDream?.note?.(C) || "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js；夢境：os/dream-store.js（TA 隱約記得的夢）
     } catch {
       return "";
     }
@@ -37461,6 +37597,11 @@ function oGA(e, A = {}) {
     RNA(n);
   } catch (I) {
     console.error("[neon] npc_state migration failed", I);
+  }
+  try {
+    ywPerceptBoot(n);
+  } catch (I) {
+    console.error("[percept] boot", I);
   }
   M1(n), t.get("SELECT id FROM jobs WHERE type = 'daily' AND status = 'pending'") || T1(n);
   for (const I of En(t)) wq(n, I.id);
@@ -38693,7 +38834,7 @@ let Gv = null;
 function qUA() {
   return Gv || (Gv = JSON.parse(Dn.readFileSync(cS(new URL("data:application/json;base64,eyJub3RlIjoi5q+P5a62IEFJIOmDveacieiHquW3seeahOWFp+Wuueimj+evhO+8jOiAjOS4lOacg+maqOaZguiqv+aVtOOAguWmguaenOinkuiJsuaLkue1leWbnuimhuafkOS6m+WFp+Wuue+8jOmCo+aYr+ipsuaooeWei+acjeWLmeWVhueahOimj+evhO+8jOS4jeaYr+mkmOa6q+eahOmZkOWItu+8m+WPr+S7peWcqOmAmeijoeaPm+S4gOWutuippuippuOAgiIsInByaWNlcyI6eyJjdXJyZW5jeSI6IlVTRCIsInVwZGF0ZWQiOiIyMDI2LTExIiwibW9kZWxzIjpbeyJwcmVmaXgiOiJjbGF1ZGUtZmFibGUtNS0yIiwiaW5wdXQiOjgsIm91dHB1dCI6NDAsImNhY2hlUmVhZCI6MC4yLCJjYWNoZVdyaXRlIjoxMH0seyJwcmVmaXgiOiJjbGF1ZGUtbXl0aG9zLTUtMiIsImlucHV0Ijo4LCJvdXRwdXQiOjQwLCJjYWNoZVJlYWQiOjAuMiwiY2FjaGVXcml0ZSI6MTB9LHsicHJlZml4IjoiY2xhdWRlLWZhYmxlLTUtMSIsImlucHV0IjoxMCwib3V0cHV0Ijo1MCwiY2FjaGVSZWFkIjoxLCJjYWNoZVdyaXRlIjoxMi41fSx7InByZWZpeCI6ImNsYXVkZS1teXRob3MtNS0xIiwiaW5wdXQiOjEwLCJvdXRwdXQiOjUwLCJjYWNoZVJlYWQiOjEsImNhY2hlV3JpdGUiOjEyLjV9LHsicHJlZml4IjoiY2xhdWRlLWZhYmxlLTUiLCJpbnB1dCI6MTAsIm91dHB1dCI6NTAsImNhY2hlUmVhZCI6MSwiY2FjaGVXcml0ZSI6MTIuNX0seyJwcmVmaXgiOiJjbGF1ZGUtb3B1cy01LTUiLCJpbnB1dCI6NCwib3V0cHV0IjoyMCwiY2FjaGVSZWFkIjowLjIsImNhY2hlV3JpdGUiOjV9LHsicHJlZml4IjoiY2xhdWRlLW9wdXMtNSIsImlucHV0Ijo1LCJvdXRwdXQiOjI1LCJjYWNoZVJlYWQiOjAuNSwiY2FjaGVXcml0ZSI6Ni4yNX0seyJwcmVmaXgiOiJjbGF1ZGUtb3B1cy00LTgiLCJpbnB1dCI6NSwib3V0cHV0IjoyNSwiY2FjaGVSZWFkIjowLjUsImNhY2hlV3JpdGUiOjYuMjV9LHsicHJlZml4IjoiY2xhdWRlLW9wdXMtNC03IiwiaW5wdXQiOjUsIm91dHB1dCI6MjUsImNhY2hlUmVhZCI6MC41LCJjYWNoZVdyaXRlIjo2LjI1fSx7InByZWZpeCI6ImNsYXVkZS1vcHVzLTQtNiIsImlucHV0Ijo1LCJvdXRwdXQiOjI1LCJjYWNoZVJlYWQiOjAuNSwiY2FjaGVXcml0ZSI6Ni4yNX0seyJwcmVmaXgiOiJjbGF1ZGUtc29ubmV0LTUtNSIsImlucHV0IjoyLCJvdXRwdXQiOjEwLCJjYWNoZVJlYWQiOjAuMSwiY2FjaGVXcml0ZSI6Mi41fSx7InByZWZpeCI6ImNsYXVkZS1zb25uZXQtNSIsImlucHV0IjoyLCJvdXRwdXQiOjEwLCJjYWNoZVJlYWQiOjAuMiwiY2FjaGVXcml0ZSI6Mi41fSx7InByZWZpeCI6ImNsYXVkZS1zb25uZXQtNC02IiwiaW5wdXQiOjMsIm91dHB1dCI6MTUsImNhY2hlUmVhZCI6MC4zLCJjYWNoZVdyaXRlIjozLjc1fSx7InByZWZpeCI6ImNsYXVkZS1oYWlrdS01LTUiLCJpbnB1dCI6MC4xLCJvdXRwdXQiOjAuNSwiY2FjaGVSZWFkIjowLjAxLCJjYWNoZVdyaXRlIjowLjEyNX0seyJwcmVmaXgiOiJjbGF1ZGUtaGFpa3UtNC01IiwiaW5wdXQiOjEsIm91dHB1dCI6NSwiY2FjaGVSZWFkIjowLjEsImNhY2hlV3JpdGUiOjEuMjV9LHsicHJlZml4IjoiZ3B0LTRvLW1pbmkiLCJpbnB1dCI6MC4xNSwib3V0cHV0IjowLjZ9LHsicHJlZml4IjoiZ3B0LTRvIiwiaW5wdXQiOjIuNSwib3V0cHV0IjoxMH0seyJwcmVmaXgiOiJncHQtNC4xLW1pbmkiLCJpbnB1dCI6MC40LCJvdXRwdXQiOjEuNn0seyJwcmVmaXgiOiJncHQtNC4xIiwiaW5wdXQiOjIsIm91dHB1dCI6OH0seyJwcmVmaXgiOiJnZW1pbmktMi41LWZsYXNoIiwiaW5wdXQiOjAuMywib3V0cHV0IjoyLjV9LHsicHJlZml4IjoiZ2VtaW5pLTIuNS1wcm8iLCJpbnB1dCI6MS4yNSwib3V0cHV0IjoxMH0seyJwcmVmaXgiOiJkZWVwc2Vlay12NC1wcm8iLCJpbnB1dCI6MS4zMiwib3V0cHV0IjozLjk2LCJjYWNoZVJlYWQiOjAuMDQ0fSx7InByZWZpeCI6ImRlZXBzZWVrLXY0LWZsYXNoIiwiaW5wdXQiOjAuMywib3V0cHV0IjoxLjIsImNhY2hlUmVhZCI6MC4wMDZ9LHsicHJlZml4IjoiZGVlcHNlZWstZmxhc2giLCJpbnB1dCI6MC4zLCJvdXRwdXQiOjEuMiwiY2FjaGVSZWFkIjowLjAwNn1dfSwicHJlc2V0cyI6W3siaWQiOiJhbnRocm9waWMiLCJuYW1lIjoiQ2xhdWRl77yIQW50aHJvcGlj77yJIiwia2luZCI6ImFudGhyb3BpYyIsImJhc2VVcmwiOiIiLCJtb2RlbCI6ImNsYXVkZS1vcHVzLTUtNSIsInRhZyI6IuinkuiJsuaJrua8lOepqeWumuOAgeiomOaGtumAo+iyqyIsInZpc2lvbiI6dHJ1ZSwidG9vbHMiOnRydWUsInNpZ251cFVybCI6Imh0dHBzOi8vY29uc29sZS5hbnRocm9waWMuY29tLyIsInN0ZXBzIjpbIuaJk+mWiyBjb25zb2xlLmFudGhyb3BpYy5jb23vvIznlKggRW1haWwg5oiWIEdvb2dsZSDluLPomZ/oqLvlhorkuKbnmbvlhaXjgIIiLCLlt6blgbTpgbjllq7pu57jgIxCaWxsaW5n44CN77yM57aB5a6a5LuY5qy+5pa55byP5Lim5YSy5YC877yI5pyA5L2O6YeR6aGN5b6I5bCP77yM5aSg6IGK5b6I5LmF77yJ44CCIiwi5bem5YG06YG45Zau6bue44CMQVBJIEtleXPjgI3ihpLjgIxDcmVhdGUgS2V544CN77yM5Y+W5YCL5ZCN5a2X77yI5L6L5aaC77ya6aSY5rqr77yJ44CCIiwi6KSH6KO95LulIHNrLWFudC0g6ZaL6aCt55qE6YeR6ZGw77yI5Y+q5pyD6aGv56S65LiA5qyh77yJ77yM5Zue5Yiw6YCZ6KOh6LK85LiK44CCIl19LHsiaWQiOiJyZWxheSIsIm5hbWUiOiLkuK3ovYnnq5nvvIhBUEkg5Luj55CG77yJIiwia2luZCI6Im9wZW5haSIsImJhc2VVcmwiOiIiLCJiYXNlVXJsSGludCI6Imh0dHBzOi8v5Lit6L2J56uZ57ay5Z2AL3YxIiwibW9kZWwiOiIiLCJ0YWciOiLnlKjkuK3ovYnnq5nmiJbku6PnkIbllYbntabnmoTntrLlnYDlkozph5HpkbDvvIxDbGF1ZGXjgIFHUFTjgIFHZW1pbmkg6YO96IO95o6lIiwidmlzaW9uIjp0cnVlLCJ0b29scyI6dHJ1ZSwic2lnbnVwVXJsIjoiIiwicmVsYXkiOnRydWUsInN0ZXBzIjpbIuWIsOS9oOiyt+mhjeW6pueahOS4rei9ieermee2suerme+8jOaJvuWIsOOAjEFQSSDph5HpkbDvvI/ku6TniYzjgI3vvIzmlrDlop7kuIDmiorkuKbopIfoo73vvIjpgJrluLjmmK8gc2stIOmWi+mgre+8ieOAgiIsIuaJvuWIsOS4rei9ieermee1pueahCBBUEkg57ay5Z2A77yIQmFzZSBVUkzvvInvvIzkvovlpoIgaHR0cHM6Ly94eHguY29tL3Yx77yb5Y+q5pyJ57ay5Z+f5Lmf5Y+v5Lul77yM5pyD6Ieq5YuV6KOc5LiKIC92MeOAgiIsIumBuOagvOW8j++8muWkp+mDqOWIhuS4rei9ieermeaYr+OAjE9wZW5BSSDmoLzlvI/jgI3vvJvlpoLmnpzntrLnq5nlr6vnmoTmmK8gQ2xhdWRlIOWOn+eUn+agvOW8j++8iC92MS9tZXNzYWdlc++8ie+8jOWwsemBuOOAjENsYXVkZSDmoLzlvI/jgI3jgIIiLCLmjInjgIzoh6rli5XmuKzoqabpgKPnt5rjgI3vvIzmiJDlip/lvozlvp7muIXllq7mjJHmqKHlnovvvIjmg7PnlKggQ2xhdWRlIOWwseaMkeWQjeeoseaciSBjbGF1ZGUg55qE77yJ44CCIl19LHsiaWQiOiJvcGVuYWkiLCJuYW1lIjoiT3BlbkFJIiwia2luZCI6Im9wZW5haSIsImJhc2VVcmwiOiJodHRwczovL2FwaS5vcGVuYWkuY29tL3YxIiwibW9kZWwiOiJncHQtNG8tbWluaSIsInRhZyI6IueUn+aFi+WujOaVtCIsInZpc2lvbiI6dHJ1ZSwidG9vbHMiOnRydWUsInNpZ251cFVybCI6Imh0dHBzOi8vcGxhdGZvcm0ub3BlbmFpLmNvbS9hcGkta2V5cyIsInN0ZXBzIjpbIuaJk+mWiyBwbGF0Zm9ybS5vcGVuYWkuY29tIOS4pueZu+WFpeOAgiIsIuWIsOOAjFNldHRpbmdzIOKGkiBCaWxsaW5n44CN5YSy5YC844CCIiwi5Yiw44CMQVBJIGtleXPjgI3ihpLjgIxDcmVhdGUgbmV3IHNlY3JldCBrZXnjgI3jgIIiLCLopIfoo73ku6Ugc2stIOmWi+mgreeahOmHkemRsO+8jOWbnuWIsOmAmeijoeiyvOS4iuOAgiJdfSx7ImlkIjoiZGVlcHNlZWsiLCJuYW1lIjoiRGVlcFNlZWsg5rex5bqm5rGC57SiIiwia2luZCI6Im9wZW5haSIsImJhc2VVcmwiOiJodHRwczovL2FwaS5kZWVwc2Vlay5jb20vdjEiLCJtb2RlbCI6ImRlZXBzZWVrLWZsYXNoIiwidGFnIjoi5L6/5a6c44CB5Lit5paH5aW977yIVjQuMSBGbGFzaO+8j1Y0IFByb++8iSIsInZpc2lvbiI6dHJ1ZSwidG9vbHMiOnRydWUsInNpZ251cFVybCI6Imh0dHBzOi8vcGxhdGZvcm0uZGVlcHNlZWsuY29tLyIsInN0ZXBzIjpbIuaJk+mWiyBwbGF0Zm9ybS5kZWVwc2Vlay5jb23vvIznlKjmiYvmqZ/miJYgRW1haWwg6Ki75YaK55m75YWl44CCIiwi6bue44CM5YWF5YC844CN5YSy5YC85bCR6YeP6YeR6aGN44CCIiwi6bue5bem5YG044CMQVBJIGtleXPjgI3ihpLjgIzlibXlu7ogQVBJIGtleeOAjeOAgiIsIuikh+ijvSBzay0g6ZaL6aCt55qE6YeR6ZGw77yM5Zue5Yiw6YCZ6KOh6LK85LiK44CCIl19LHsiaWQiOiJxd2VuIiwibmFtZSI6IumAmue+qeWNg+WVj++8iOmYv+mHjOmbsueZvueFie+8iSIsImtpbmQiOiJvcGVuYWkiLCJiYXNlVXJsIjoiaHR0cHM6Ly9kYXNoc2NvcGUuYWxpeXVuY3MuY29tL2NvbXBhdGlibGUtbW9kZS92MSIsIm1vZGVsIjoicXdlbi1wbHVzIiwidGFnIjoi5Lit5paH5aW944CB5pyJ5YWN6LK76aGN5bqmIiwidmlzaW9uIjp0cnVlLCJ0b29scyI6dHJ1ZSwic2lnbnVwVXJsIjoiaHR0cHM6Ly9iYWlsaWFuLmNvbnNvbGUuYWxpeXVuLmNvbS8iLCJzdGVwcyI6WyLmiZPplovpmL/ph4zpm7Lnmb7nhYnmjqfliLblj7DkuKbnmbvlhaXvvIjpnIDopoHpmL/ph4zpm7LluLPomZ/vvInjgIIiLCLplovpgJrjgIzmqKHlnovmnI3li5njgI3jgIIiLCLlj7PkuIrop5LpoK3lg48g4oaS44CMQVBJLUtFWeOAjeKGkuOAjOWJteW7uiBBUEktS0VZ44CN44CCIiwi6KSH6KO96YeR6ZGw77yM5Zue5Yiw6YCZ6KOh6LK85LiK44CCIl19LHsiaWQiOiJtb29uc2hvdCIsIm5hbWUiOiJLaW1p77yI5pyI5LmL5pqX6Z2i77yJIiwia2luZCI6Im9wZW5haSIsImJhc2VVcmwiOiJodHRwczovL2FwaS5tb29uc2hvdC5jbi92MSIsIm1vZGVsIjoibW9vbnNob3QtdjEtOGsiLCJ0YWciOiLplbfmlofmnKwiLCJ2aXNpb24iOmZhbHNlLCJ0b29scyI6dHJ1ZSwic2lnbnVwVXJsIjoiaHR0cHM6Ly9wbGF0Zm9ybS5tb29uc2hvdC5jbi8iLCJzdGVwcyI6WyLmiZPplosgcGxhdGZvcm0ubW9vbnNob3QuY24g6Ki75YaK55m75YWl44CCIiwi5Yiw44CM55So5oi25Lit5b+DIOKGkiBBUEkgS2V5IOeuoeeQhuOAjeKGkuOAjOaWsOW7uuOAjeOAgiIsIuikh+ijvemHkemRsO+8jOWbnuWIsOmAmeijoeiyvOS4iuOAgiJdfSx7ImlkIjoiemhpcHUiLCJuYW1lIjoi5pm66K2cIEdMTSIsImtpbmQiOiJvcGVuYWkiLCJiYXNlVXJsIjoiaHR0cHM6Ly9vcGVuLmJpZ21vZGVsLmNuL2FwaS9wYWFzL3Y0IiwibW9kZWwiOiJnbG0tNC1mbGFzaCIsInRhZyI6IuacieWFjeiyu+aooeWeiyIsInZpc2lvbiI6ZmFsc2UsInRvb2xzIjp0cnVlLCJzaWdudXBVcmwiOiJodHRwczovL29wZW4uYmlnbW9kZWwuY24vIiwic3RlcHMiOlsi5omT6ZaLIG9wZW4uYmlnbW9kZWwuY24g6Ki75YaK55m75YWl44CCIiwi5Y+z5LiK6KeS44CMQVBJIOWvhumRsOOAjeKGkuOAjOa3u+WKoOaWsOeahCBBUEkgS2V544CN44CCIiwi6KSH6KO96YeR6ZGw77yM5Zue5Yiw6YCZ6KOh6LK85LiK44CCIl19LHsiaWQiOiJnZW1pbmkiLCJuYW1lIjoiR29vZ2xlIEdlbWluaSIsImtpbmQiOiJvcGVuYWkiLCJiYXNlVXJsIjoiaHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL29wZW5haSIsIm1vZGVsIjoiZ2VtaW5pLTIuNS1mbGFzaCIsInRhZyI6IuacieWFjeiyu+mhjeW6piIsInZpc2lvbiI6dHJ1ZSwidG9vbHMiOnRydWUsInNpZ251cFVybCI6Imh0dHBzOi8vYWlzdHVkaW8uZ29vZ2xlLmNvbS9hcGlrZXkiLCJzdGVwcyI6WyLmiZPplosgYWlzdHVkaW8uZ29vZ2xlLmNvbS9hcGlrZXkg55SoIEdvb2dsZSDluLPomZ/nmbvlhaXjgIIiLCLpu57jgIxDcmVhdGUgQVBJIGtleeOAjeOAgiIsIuikh+ijvemHkemRsO+8jOWbnuWIsOmAmeijoeiyvOS4iuOAgiJdfSx7ImlkIjoib3BlbnJvdXRlciIsIm5hbWUiOiJPcGVuUm91dGVy77yI5LiA5oqK6YeR6ZGw55So5aSa5a625qih5Z6L77yJIiwia2luZCI6Im9wZW5haSIsImJhc2VVcmwiOiJodHRwczovL29wZW5yb3V0ZXIuYWkvYXBpL3YxIiwibW9kZWwiOiIiLCJ0YWciOiLlj6/liIfmj5vkuIrnmb7nqK7mqKHlnosiLCJ2aXNpb24iOnRydWUsInRvb2xzIjp0cnVlLCJzaWdudXBVcmwiOiJodHRwczovL29wZW5yb3V0ZXIuYWkva2V5cyIsInN0ZXBzIjpbIuaJk+mWiyBvcGVucm91dGVyLmFpIOiou+WGiueZu+WFpeS4puWEsuWAvOOAgiIsIuWIsOOAjEtleXPjgI3ihpLjgIxDcmVhdGUgS2V544CN44CCIiwi6KSH6KO9IHNrLW9yLSDplovpoK3nmoTph5HpkbDvvIzlm57liLDpgJnoo6HosrzkuIrvvJvmuKzoqabpgKPnt5rlvozlvp7muIXllq7mjJHmqKHlnovjgIIiXX0seyJpZCI6InZjcCIsIm5hbWUiOiJWQ1BUb29sQm9477yI6Ieq5p625Lit5LuL5bGk77yJIiwia2luZCI6Im9wZW5haSIsImJhc2VVcmwiOiIiLCJiYXNlVXJsSGludCI6Imh0dHA6Ly/kvaDnmoTkuLvmqZ86NjAwNS92MSIsIm1vZGVsIjoiIiwidGFnIjoi6Ieq5bex5p6255qEIEFJIOS4reS7i+WxpO+8jOWPr+aOpeWug+eahOaXpeiomOacrOiIh+aPkuS7tiIsInZpc2lvbiI6dHJ1ZSwidG9vbHMiOmZhbHNlLCJzaWdudXBVcmwiOiJodHRwczovL2dpdGh1Yi5jb20vbGlvZW5za3kvVkNQVG9vbEJveCIsInN0ZXBzIjpbIuWFiOeFpyBWQ1BUb29sQm94IOeahOiqquaYju+8jOWcqOiHquW3seeahOmbu+iFpuaIluS4u+apn+S4iuaetuWlveacjeWLme+8jOS4puWcqOWug+eahCBjb25maWcuZW52IOioreWumuWlveS4iua4uOaooeWei+iIh+mHkemRsOOAgiIsIkJhc2UgVVJMIOWhq+OAjGh0dHA6Ly/kuLvmqZ/kvY3lnYA65Z+g6JmfL3Yx44CN77yI5Z+g6Jmf55yLIGNvbmZpZy5lbnbvvIzpoJDoqK0gNjAwNe+8ieOAgumkmOa6q+mDqOe9suWcqOmbsuerr+aZgu+8jOmAmeWAi+e2suWdgOW/hemgiOW+nue2sui3r+mAo+W+l+WIsOOAgiIsIumHkemRsOWhqyBjb25maWcuZW52IOijoeeahCBLZXnvvIjmmK8gVkNQIOiHquW3seeahOmAmuihjOeivO+8jOS4jeaYr+S4iua4uOaooeWei+eahOmHkemRsO+8ieOAgiIsIuaMiea4rOippumAo+e3muOAgeaMkeaooeWei+OAguW3peWFt+eUsSBWQ1Ag6Ieq5bex5Z+36KGM77yM6aSY5rqr55qE5bel5YW35pyD6Ieq5YuV6Zec5o6J77yb5Zue6KaG6KOh55qEIFZDUCDlt6XlhbfmqJnoqJjmnIPol4/otbfkvobvvIzmlLnpoa/npLrmiJDlsI/mqJnnsaTjgIIiLCLmg7PorpPop5LoibLnlKggVkNQIOeahOaPkuS7tuaIluaXpeiomOacrO+8muWIsOinkuiJsuOAjOe3qOi8ryDigLog6YCy6ZqO44CN55qE44CM6aGN5aSW57O757Wx5o+Q56S644CN6LK85LiK5L2U5L2N56ym77yM5L6L5aaCIHt7VkNQQWxsVG9vbHN9feOAgiJdfSx7ImlkIjoiY3VzdG9tIiwibmFtZSI6IuWFtuS7lu+8iE9wZW5BSSDnm7jlrrnku4vpnaLvvIkiLCJraW5kIjoib3BlbmFpIiwiYmFzZVVybCI6IiIsIm1vZGVsIjoiIiwidGFnIjoi6Ieq5bex5aGr57ay5Z2AIiwidmlzaW9uIjpmYWxzZSwidG9vbHMiOnRydWUsInNpZ251cFVybCI6IiIsInN0ZXBzIjpbIuWhq+WFpeacjeWLmeWVhuaPkOS+m+eahCBCYXNlIFVSTO+8iOmAmuW4uOS7pSAvdjEg57WQ5bC+77yJ6IiH6YeR6ZGw77yM5oyJ44CM5ris6Kmm6YCj57ea44CN44CCIl19XX0=", import.meta.url)), "utf8"))), Gv;
 }
-const VUA = { proactive: "主動找你", reminder: "提醒／叫醒", greeting: "早安晚安", call_timeout: "來電等待", call_retry: "重打叫醒電話", order_deliver: "外賣送達", netizen_comment: "網友留言", char_comment: "角色留言", char_post: "角色發動態", npc_comment: "TA 的熟人留言", plan: "監督計畫", daily: "每日整理", festival: "節日紅包", memory_extract: "整理記憶", home_reply: "回你的紙條", home_note: "留紙條" };
+const VUA = { proactive: "主動找你", percept: "感知叫醒", reminder: "提醒／叫醒", greeting: "早安晚安", call_timeout: "來電等待", call_retry: "重打叫醒電話", order_deliver: "外賣送達", netizen_comment: "網友留言", char_comment: "角色留言", char_post: "角色發動態", npc_comment: "TA 的熟人留言", plan: "監督計畫", daily: "每日整理", festival: "節日紅包", memory_extract: "整理記憶", home_reply: "回你的紙條", home_note: "留紙條" };
 function PUA(e, A) {
   let t = "";
   try {

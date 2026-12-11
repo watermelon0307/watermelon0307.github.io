@@ -28,7 +28,7 @@ const B = { base: 0, hips: 1, spine: 2, chest: 3, neck: 4, head: 5, earL: 6, ear
 const NB = 30;
 const ARM_A = 0.205, ARM_B = 0.195;
 const SH = { x: 0.163, y: 0.43, z: -0.03 };        // 左肩（角色的左邊＝+x）
-const HEAD_Y = 0.475, HC = 0.15;                     // 頭骨在 0.475；頭的中心在頭骨上方 0.15（模型座標 y≈0.625；原點＝椅面）
+const HEAD_Y = 0.462, HC = 0.15;                     // 頭骨在 0.462；頭的中心在頭骨上方 0.15（模型座標 y≈0.612；原點＝椅面）。脖子短一點，頭才不會像插在棍子上
 
 /* ───────────────────────── 外觀選項 ───────────────────────── */
 const IDS = ['rabbit', 'cat', 'fox', 'wolf', 'crow', 'sheep', 'deer', 'owl', 'bear', 'raccoon', 'moth', 'goat'];
@@ -41,25 +41,25 @@ const ACC_KEYS = ['hat', 'glasses', 'mask', 'watch', 'bow', 'gloves'];
 const SP = {
   rabbit: {
     fur: '#ECE6EE', fur2: '#FFFFFF', nose: '#E68AA3', inner: '#F2B0C3', brow: '#CFC4D8', iris: '#C8344E', eye: 'round', er: 0.026, ex: 0.42, ey: 0.13,
-    skull: [1, 1.04, 0.98], snout: 'bun', ears: 'rabbit', tail: 'puff', outfit: 'tails', neck: 'bow', glasses: 'monocle', hat: 'top', hatAt: [0.255, -0.01, -0.12, 0.85],
+    lash: 1, teeth: 'buck', bout: '#F6F1E8', skull: [1, 1.04, 0.98], snout: 'bun', ears: 'rabbit', tail: 'puff', outfit: 'tails', neck: 'bow', glasses: 'monocle', hat: 'top', hatAt: [0.255, -0.01, -0.12, 0.85],
     pal: { coat: '#17131B', coat2: '#2B2232', vest: '#5C1426', shirt: '#F3EEE6', tie: '#121014', glove: '#F5F2EA', trous: '#1A161D', shoe: '#0E0C10', trim: '#D9B26A', metal: 'gold' },
     acc: { watch: 1, gloves: 1, bow: 1 }, rest: { e1: -0.08, es: 0.1, e2R: 0.55 }, idle: 'watch', play: 'elegant', ch: 'ears'
   },
   cat: {
     fur: '#1F1C24', fur2: '#2E2A34', nose: '#6E3E50', inner: '#5A3A4E', brow: '#3A3442', iris: '#A26BFF', eye: 'slit', er: 0.027, ex: 0.44, ey: 0.12, glowEye: 0.55,
-    skull: [1.07, 0.96, 0.98], snout: 'cat', ears: 'cat', tail: 'cat', outfit: 'suit', neck: 'brooch', glasses: 'round', hat: 'top', hatAt: [0.245, -0.005, 0.18, 0.8], whiskers: '#B9B2C6',
+    lash: 1, teeth: 'fang1', claw: '#B9B2C6', bout: '#B48CFF', skull: [1.07, 0.96, 0.98], snout: 'cat', ears: 'cat', tail: 'cat', outfit: 'suit', neck: 'brooch', glasses: 'round', hat: 'top', hatAt: [0.245, -0.005, 0.18, 0.8], whiskers: '#B9B2C6',
     pal: { coat: '#141118', coat2: '#C9A25A', vest: '#26182E', shirt: '#2A1F38', tie: '#C9CFD8', glove: '#1A171E', trous: '#121015', shoe: '#0B0A0D', trim: '#C9A25A', metal: 'silver', gem: '#9E5CFF' },
     acc: { bow: 1 }, rest: { es: 0.05 }, idle: 'tail', play: 'slide', ch: 'smug'
   },
   fox: {
     neckC: 2, fur: '#D2622B', fur2: '#F4E9DC', nose: '#221814', inner: '#3A2018', brow: '#9E4520', iris: '#F2A93B', eye: 'round', er: 0.025, ex: 0.43, ey: 0.13, irisBig: 0.86,
-    skull: [1, 0.98, 1], snout: 'fox', ears: 'fox', tail: 'fox', outfit: 'suit', neck: 'tie', glasses: 'half', hat: 'top', hatAt: [0.25, -0.01, 0.1, 0.8], cheek: 1,
+    claw: '#2A1A14', bout: '#F2C14E', skull: [1, 0.98, 1], snout: 'fox', ears: 'fox', tail: 'fox', outfit: 'suit', neck: 'tie', glasses: 'half', hat: 'top', hatAt: [0.25, -0.01, 0.1, 0.8], cheek: 1,
     pal: { coat: '#6E1A2A', coat2: '#4A0F1C', vest: '#5A1222', shirt: '#EFE6D6', tie: '#2A0C14', glove: '#2B1A16', trous: '#5A1522', shoe: '#1A0E0C', trim: '#D9B26A', metal: 'gold' },
     acc: { glasses: 1, bow: 1 }, idle: 'tie', play: 'fan', ch: 'grin'
   },
   wolf: {
     neckC: 2, fur: '#7E848D', fur2: '#CDD0D6', nose: '#1E2024', inner: '#4A4E56', brow: '#4E535C', iris: '#8FD3FF', eye: 'round', er: 0.024, ex: 0.43, ey: 0.14, glowEye: 0.35, irisBig: 0.9,
-    skull: [1.02, 0.98, 1.02], snout: 'wolf', ears: 'wolf', tail: 'wolf', outfit: 'coat', neck: 'none', glasses: 'round', hat: 'top', hatAt: [0.25, -0.02, 0, 0.82], cheek: 1,
+    teeth: 'fang2', skull: [1.02, 0.98, 1.02], snout: 'wolf', ears: 'wolf', tail: 'wolf', outfit: 'coat', neck: 'none', glasses: 'round', hat: 'top', hatAt: [0.25, -0.02, 0, 0.82], cheek: 1,
     pal: { coat: '#1D2027', coat2: '#2A2E37', vest: '#2A2E37', shirt: '#3A3E46', tie: '#16181D', glove: '#3B2A20', trous: '#191B21', shoe: '#0D0E11', trim: '#8C9099', metal: 'silver' },
     acc: { gloves: 1 }, idle: 'cross', play: 'crisp', ch: 'knock'
   },
@@ -71,13 +71,13 @@ const SP = {
   },
   sheep: {
     fur: '#EFE5D2', fur2: '#F6EEDF', face: '#E6D8C4', nose: '#B07A80', inner: '#E8B9BE', brow: '#C9B9A2', iris: '#7A5536', eye: 'round', er: 0.03, ex: 0.42, ey: 0.11, irisBig: 0.9,
-    skull: [1.02, 0.98, 0.98], snout: 'sheep', ears: 'sheep', tail: 'puff', outfit: 'dress', neck: 'lace', glasses: 'round', hat: 'mini', hatAt: [0.27, 0.0, 0.25, 0.7], wool: 1, headBow: 1,
+    lash: 1, skull: [1.02, 0.98, 0.98], snout: 'sheep', ears: 'sheep', tail: 'puff', outfit: 'dress', neck: 'lace', glasses: 'round', hat: 'mini', hatAt: [0.27, 0.0, 0.25, 0.7], wool: 1, headBow: 1,
     pal: { coat: '#19151B', coat2: '#2B2430', vest: '#19151B', shirt: '#F4EEE4', tie: '#121014', glove: '#F4EEE4', trous: '#F4EEE4', shoe: '#121014', trim: '#F4EEE4', metal: 'gold' },
     acc: { bow: 1 }, rest: {}, idle: 'bow', play: 'both', ch: 'tilt'
   },
   deer: {
     neckC: 2, fur: '#E9DECD', fur2: '#FFF9EF', nose: '#3A2A25', inner: '#E2B6A8', brow: '#C9B49A', iris: '#2F9E6E', eye: 'round', er: 0.026, ex: 0.46, ey: 0.13, irisBig: 0.92,
-    skull: [0.98, 1, 1], snout: 'deer', ears: 'deer', tail: 'puff', outfit: 'frock', neck: 'jabot', glasses: 'round', hat: 'mini', hatAt: [0.26, 0.02, 0.2, 0.7], antlers: 1, mantle: 1,
+    lash: 1, bout: '#F6F0DE', skull: [0.98, 1, 1], snout: 'deer', ears: 'deer', tail: 'puff', outfit: 'frock', neck: 'jabot', glasses: 'round', hat: 'mini', hatAt: [0.26, 0.02, 0.2, 0.7], antlers: 1, mantle: 1,
     pal: { coat: '#173A2B', coat2: '#0F2A1F', vest: '#1E4434', shirt: '#F3EEDF', tie: '#F3EEDF', glove: '#F3EEDF', trous: '#132E22', shoe: '#0E1612', trim: '#E0BE6E', metal: 'gold' },
     acc: { bow: 1 }, idle: 'cuff', play: 'gentle', ch: 'raise'
   },
@@ -89,13 +89,13 @@ const SP = {
   },
   bear: {
     fur: '#8A6343', fur2: '#D9B68E', nose: '#2A1F1A', inner: '#D9B68E', brow: '#6A4A30', iris: '#151214', eye: 'button', er: 0.024, ex: 0.4, ey: 0.11,
-    skull: [1.08, 1.02, 1.0], snout: 'bear', ears: 'bear', tail: 'puff', outfit: 'patch', neck: 'scarf', glasses: 'round', hat: 'mini', hatAt: [0.28, -0.01, -0.2, 0.75], stitches: 1, torso: [1.1, 1, 1.1],
+    claw: '#3A2A20', skull: [1.08, 1.02, 1.0], snout: 'bear', ears: 'bear', tail: 'puff', outfit: 'patch', neck: 'scarf', glasses: 'round', hat: 'mini', hatAt: [0.28, -0.01, -0.2, 0.75], stitches: 1, torso: [1.1, 1, 1.1],
     pal: { coat: '#FFFFFF', coat2: '#5A2E4E', vest: '#5A2E4E', shirt: '#E8DCC6', tie: '#7A2E3E', glove: '#8A6343', trous: '#4A3A5E', shoe: '#2A1F1A', trim: '#C9A25A', metal: 'gold', pat: 'patch' },
     acc: { bow: 1 }, rest: { e1: 0 }, idle: 'sway', play: 'clumsy', ch: 'shock'
   },
   raccoon: {
     neckC: 2, fur: '#8F8A84', fur2: '#EEEAE3', nose: '#1C1A18', inner: '#3A3632', brow: '#EEEAE3', iris: '#F2B84A', eye: 'round', er: 0.025, ex: 0.43, ey: 0.13, irisBig: 0.86, glowEye: 0.2,
-    skull: [1.05, 0.97, 1], snout: 'raccoon', ears: 'raccoon', tail: 'ringed', outfit: 'asym', neck: 'bowR', glasses: 'round', hat: 'mini', hatAt: [0.26, -0.01, 0.3, 0.75], mask: 1, whiskers: '#D8D4CC',
+    claw: '#2A2622', cheek: 1, skull: [1.05, 0.97, 1], snout: 'raccoon', ears: 'raccoon', tail: 'ringed', outfit: 'asym', neck: 'bowR', glasses: 'round', hat: 'mini', hatAt: [0.26, -0.01, 0.3, 0.75], mask: 1, whiskers: '#D8D4CC',
     pal: { coat: '#C8962E', coat2: '#24636A', vest: '#C8962E', shirt: '#F1ECE2', tie: '#B4262E', glove: '#2A2724', trous: '#3A3630', shoe: '#1C1A18', trim: '#E9DCC0', metal: 'gold' },
     acc: { bow: 1 }, idle: 'card', play: 'quick', ch: 'protest'
   },
@@ -107,7 +107,7 @@ const SP = {
   },
   goat: {
     fur: '#1E1B1E', fur2: '#38323A', nose: '#141214', inner: '#3E3438', brow: '#4A4248', iris: '#E8B84A', eye: 'goat', er: 0.026, ex: 0.47, ey: 0.13, glowEye: 0.5,
-    skull: [0.98, 1.04, 1.02], snout: 'goat', ears: 'goat', tail: 'puff', outfit: 'frock', neck: 'chain', glasses: 'half', hat: 'top', hatAt: [0.255, 0.0, 0.0, 0.78], horns: 1, beard: 1,
+    bout: '#8E1424', skull: [0.98, 1.04, 1.02], snout: 'goat', ears: 'goat', tail: 'puff', outfit: 'frock', neck: 'chain', glasses: 'half', hat: 'top', hatAt: [0.255, 0.0, 0.0, 0.78], horns: 1, beard: 1,
     pal: { coat: '#130E11', coat2: '#7A0E18', vest: '#5E0B14', shirt: '#2A1418', tie: '#7A0E18', glove: '#141014', trous: '#120D10', shoe: '#0B090A', trim: '#D9B26A', metal: 'gold' },
     acc: { watch: 1, bow: 1 }, idle: 'drum', play: 'steady', ch: 'rise'
   }
@@ -241,10 +241,46 @@ function tex(name) {
 const SKIN_V = `
 attribute vec3 sk;
 attribute vec4 mr;
+attribute vec2 dt;
 varying vec4 vMR;
+varying vec2 vDt;
+varying vec3 vLmP;
 uniform mat4 uB[${NB}];
 mat4 lmSkin() { return uB[int(sk.x + 0.5)] * (1.0 - sk.z) + uB[int(sk.y + 0.5)] * sk.z; }
 `;
+/* 表面細節（不用貼圖、不加繪製次數）：在綁定姿勢的座標上算程序噪聲，毛＝一簇簇往下順的毛流，布＝斜紋織紋。
+   用螢幕上的變化率自動淡出，遠看不會閃爍；高度差用螢幕空間微分推回法線（同 three 的 bump 做法）。 */
+const DETAIL_F = `
+varying vec2 vDt;
+varying vec3 vLmP;
+float lmH3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float lmN(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(lmH3(i), lmH3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(lmH3(i + vec3(0.0, 1.0, 0.0)), lmH3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+             mix(mix(lmH3(i + vec3(0.0, 0.0, 1.0)), lmH3(i + vec3(1.0, 0.0, 1.0)), f.x), mix(lmH3(i + vec3(0.0, 1.0, 1.0)), lmH3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+float lmDetail(vec3 p, float type) {
+  if (type < 1.5) {
+    vec3 q1 = p * vec3(120.0, 34.0, 120.0), q2 = p * vec3(330.0, 85.0, 330.0) + 11.3;
+    float f1 = 1.0 - smoothstep(0.45, 1.1, length(fwidth(q1))), f2 = 1.0 - smoothstep(0.45, 1.1, length(fwidth(q2)));
+    return (lmN(q1) - 0.5) * 0.0016 * f1 + (lmN(q2) - 0.5) * 0.0007 * f2;
+  }
+  vec2 a = vec2(p.y + p.x + p.z, p.y - p.x - p.z) * 2100.0;
+  float fa = 1.0 - smoothstep(1.2, 2.6, max(length(fwidth(a.x)), length(fwidth(a.y))));
+  vec2 b = vec2(p.y * 2.0 + p.x + p.z) * 260.0;
+  float fb = 1.0 - smoothstep(1.2, 2.6, length(fwidth(b.x)));
+  return (sin(a.x) * 0.6 + sin(a.y) * 0.4) * 0.00016 * fa + sin(b.x) * 0.00012 * fb;
+}
+vec3 lmPerturb(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDir) {
+  vec3 vSigmaX = dFdx(surf_pos), vSigmaY = dFdy(surf_pos), vN = surf_norm;
+  vec3 R1 = cross(vSigmaY, vN), R2 = cross(vN, vSigmaX);
+  float fDet = dot(vSigmaX, R1) * faceDir;
+  vec3 vGrad = sign(fDet) * (dHdxy.x * R1 + dHdxy.y * R2);
+  return normalize(abs(fDet) * surf_norm - vGrad);
+}
+`;
+// 斜紋領帶（repp tie）：細的暖金斜條，太遠（條紋比像素還細）就淡掉
+const LM_STRIPE = '\nif (vDt.x > 2.5) { float lmU = (vLmP.y + vLmP.x * 0.85) * 64.0, lmS = fract(lmU), lmW = max(fwidth(lmU), 1e-4); float lmM = smoothstep(0.0, lmW * 1.5, lmS) * (1.0 - smoothstep(0.26 - lmW * 1.5, 0.26, lmS)) * (1.0 - smoothstep(0.25, 0.5, lmW)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.27, 0.1), lmM * 0.55); }';
 function skinMat(u, kind, o) {
   o = o || {};
   const m = kind === 'depth' ? new T.MeshDepthMaterial() : new T.MeshStandardMaterial({
@@ -257,16 +293,18 @@ function skinMat(u, kind, o) {
     let vs = sh.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN_V);
     if (kind === 'depth') vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = (lmSkin() * vec4(transformed, 1.0)).xyz;');
     else {
-      vs = vs.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nmat4 lmM = lmSkin(); objectNormal = mat3(lmM) * objectNormal; vMR = mr;')
+      vs = vs.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nmat4 lmM = lmSkin(); objectNormal = mat3(lmM) * objectNormal; vMR = mr; vDt = dt; vLmP = position;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = (lmM * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vMR;\nuniform float uGlow;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vMR;\nuniform float uGlow;' + (u.detail ? DETAIL_F : ''))
+        .replace('#include <color_fragment>', '#include <color_fragment>' + (u.detail ? '\nfloat lmHd = lmDetail(vLmP, vDt.x) * vDt.y; diffuseColor.rgb *= 1.0 + clamp(lmHd * (vDt.x < 1.5 ? 220.0 : 500.0), -0.22, 0.14);' + LM_STRIPE : ''))
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (u.detail ? '\nnormal = lmPerturb(-vViewPosition, normal, vec2(dFdx(lmHd), dFdy(lmHd)), faceDirection);' : ''))
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMR.y;')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMR.x;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float lmF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.4); totalEmissiveRadiance += diffuseColor.rgb * (vMR.z * (1.0 + uGlow) + lmF * vMR.w); }');
     }
     sh.vertexShader = vs;
   };
-  m.customProgramCacheKey = () => 'lmav:' + kind + (o.map ? ':map' : '') + (o.emissiveMap ? ':em' : '') + (o.transparent ? ':tr' : '');
+  m.customProgramCacheKey = () => 'lmav:' + kind + (u.detail ? ':det' : '') + (o.map ? ':map' : '') + (o.emissiveMap ? ':em' : '') + (o.transparent ? ':tr' : '');
   m.userData.w3dKeep = true;
   return m;
 }
@@ -384,20 +422,23 @@ function Builder(bind) {
     const n = g.attributes.position.count, P = g.attributes.position, tArr = g.userData.t;
     if (!g.attributes.uv) g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(n * 2), 2));
     else if (o.uv) { const U = g.attributes.uv; for (let i = 0; i < n; i++) U.setXY(i, U.getX(i) * o.uv[0], U.getY(i) * o.uv[1]); }
-    const col = new Float32Array(n * 3), mr = new Float32Array(n * 4), sk = new Float32Array(n * 3);
+    const col = new Float32Array(n * 3), mr = new Float32Array(n * 4), sk = new Float32Array(n * 3), dt = new Float32Array(n * 2);
+    let kind = o.k || 'base', dtT = o.dt === 'fur' ? 1 : o.dt === 'fab' ? 2 : o.dt === 'stripe' ? 3 : 0;
+    if (kind === 'fab') { kind = 'base'; if (!o.dt) dtT = 2; } else if (kind === 'cloth' && !o.dt) dtT = 2;
+    const dtA = dtT ? (o.dta == null ? 1 : o.dta) : 0;
     C.set(o.c || '#ffffff');
     const M = o.m || 0, R = o.r == null ? 0.72 : o.r, E = o.e || 0, F = o.f || 0;
     for (let i = 0; i < n; i++) {
       const x = P.getX(i), y = P.getY(i), z = P.getZ(i), t = tArr ? tArr[i] : 0;
       if (o.cf) { const r = o.cf(x, y, z, t, i); if (r) { C2.set(r); col[i * 3] = C2.r; col[i * 3 + 1] = C2.g; col[i * 3 + 2] = C2.b; } else { col[i * 3] = C.r; col[i * 3 + 1] = C.g; col[i * 3 + 2] = C.b; } }
       else { col[i * 3] = C.r; col[i * 3 + 1] = C.g; col[i * 3 + 2] = C.b; }
-      mr[i * 4] = M; mr[i * 4 + 1] = R; mr[i * 4 + 2] = E; mr[i * 4 + 3] = F;
+      mr[i * 4] = M; mr[i * 4 + 1] = R; mr[i * 4 + 2] = E; mr[i * 4 + 3] = F; dt[i * 2] = dtT; dt[i * 2 + 1] = dtA;
       if (o.ef) mr[i * 4 + 2] = o.ef(x, y, z, t);
       if (o.w) { const r = o.w(x, y, z, t); sk[i * 3] = r[0]; sk[i * 3 + 1] = r[1]; sk[i * 3 + 2] = r[2]; }
       else { sk[i * 3] = b; sk[i * 3 + 1] = b2; sk[i * 3 + 2] = o.wt || 0; }
     }
-    g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setAttribute('mr', new T.BufferAttribute(mr, 4)); g.setAttribute('sk', new T.BufferAttribute(sk, 3));
-    parts[o.k || 'base'].push(g);
+    g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setAttribute('mr', new T.BufferAttribute(mr, 4)); g.setAttribute('sk', new T.BufferAttribute(sk, 3)); g.setAttribute('dt', new T.BufferAttribute(dt, 2));
+    parts[kind].push(g);
     return g;
   }
   function done() {
@@ -498,16 +539,17 @@ function buildAvatar(look, opts) {
   const H = B.head, HB = bind[B.head];
   const furF = sp.sheen ? 0.25 : 0.42;       // 絨毛的邊緣光
   const pat = pal.pat ? tex(pal.pat) : null;
-  const clothK = pat ? 'cloth' : 'base';
+  const clothK = pat ? 'cloth' : 'fab';
   const coatC = pat ? '#ffffff' : pal.coat;
   const metalO = (extra) => Object.assign({ c: met[0], m: met[1], r: met[2] }, extra || {});
-  const furO = (extra) => Object.assign({ c: fur, r: sp.sheen ? 0.42 : 0.82, f: furF, m: sp.sheen ? 0.25 : 0 }, extra || {});
+  const furO = (extra) => Object.assign({ c: fur, r: sp.sheen ? 0.42 : 0.82, f: furF, m: sp.sheen ? 0.25 : 0, dt: 'fur', dta: sp.sheen ? 0.55 : sp.stitches ? 0.6 : 1 }, extra || {});
 
   /* ── 頭 ── */
   const s = sp.skull, R = Lt.R;
   const headCf = (() => {
     if (sp.mask) return (x, y, z) => { const hy = y - HB.y - Lt.eye.y, ax = Math.abs(x - HB.x); if (z - HB.z > 0.02 && Math.abs(hy + ax * 0.15) < 0.03 + ax * 0.12 && ax < 0.115) return '#26231F'; if (z - HB.z > 0.06 && y - HB.y < Lt.eye.y - 0.04) return fur2; return null; };
-    if (sp.facedisc) return (x, y, z) => { const dz = z - HB.z, dy = y - HB.y - HC; return dz > 0.02 && Math.abs(x) < 0.11 && dy > -0.09 && dy < 0.08 ? sp.face : null; };
+    // 夜梟的臉盤：兩個圍著眼睛的圓（中間眉心留一道深色羽毛的 V），下巴一片淺色，其他是深棕羽毛——不是一整片膚色的「人臉」
+    if (sp.facedisc) return (x, y, z) => { const dz = z - HB.z, dy = y - HB.y - HC, ax = Math.abs(x); if (dz < 0.02) return null; const d = Math.hypot(ax - 0.05, dy - 0.012); if (d < 0.066 && !(ax < 0.012 + (dy - 0.01) * 0.5 && dy > 0.01)) return d > 0.057 ? '#3A281C' : sp.face; return dy < -0.045 && ax < 0.085 ? sp.fur2 : null; };
     if (sp.snout === 'fox' || sp.snout === 'wolf') return (x, y, z) => { const dz = z - HB.z, dy = y - HB.y; return dz > 0.04 && dy < 0.115 ? fur2 : null; };
     if (sp.snout === 'sheep') return (x, y, z) => (z - HB.z > 0.03 && y - HB.y < 0.2 ? sp.face : null);
     return null;
@@ -526,10 +568,20 @@ function buildAvatar(look, opts) {
   }
   // 臉頰／嘴套／鼻子
   const SN = sp.snout;
+  // 吻部的實心橢球（頭骨座標）：人中線、鬍鬚根要「貼」在表面上，不能穿進去
+  const solids = []; let noseB = null;
+  const inSolid = (p) => solids.some((o) => { const d = p.clone().sub(o.c).applyAxisAngle(V(1, 0, 0), -o.a); return (d.x / o.r[0]) ** 2 + (d.y / o.r[1]) ** 2 + (d.z / o.r[2]) ** 2 < 1; });
+  const lift = (p, gap) => { for (let i = 0; i < 60 && inSolid(p); i++) p.z += 0.0008; p.z += gap == null ? 0.0008 : gap; return p; };
+  const nostrils = (tip, nr, ny) => {
+    for (const sx of [1, -1]) { const g = sph(nr * 0.3, nr * 0.16, nr * 0.16, 10, 6); g.rotateZ(sx * 0.5); g.translate(tip.x + sx * nr * 0.42, tip.y - nr * 0.12 * ny, tip.z + nr * 0.62); add(g, { b: H, c: '#0A0708', r: 0.55 }); }
+    add(xf(sph(nr * 0.32, nr * 0.13, nr * 0.1, 10, 6), [tip.x - nr * 0.12, tip.y + nr * 0.46 * ny, tip.z + nr * 0.56], [-0.55, 0, 0]), { b: H, c: '#BDB6C2', e: 0.28, r: 0.12 });
+  };
   if (SN === 'bun' || SN === 'cat') {
     const r = SN === 'bun' ? 0.038 : 0.034;
-    for (const sx of [1, -1]) add(sph(r, r * 0.86, r * 0.8, Q(16), Q(12)).translate(sx * r * 0.62, 0.105, 0.088), furO({ b: H, c: fur2 }));
+    for (const sx of [1, -1]) { add(sph(r, r * 0.86, r * 0.8, Q(16), Q(12)).translate(sx * r * 0.62, 0.105, 0.088), furO({ b: H, c: fur2 })); solids.push({ c: V(sx * r * 0.62, 0.105, 0.088), r: [r, r * 0.86, r * 0.8], a: 0 }); }
     add(xf(sph(0.013, 0.01, 0.009, 12, 8), [0, 0.128, 0.122]), { b: H, c: sp.nose, r: 0.4 });
+    add(xf(sph(0.005, 0.0022, 0.0015, 8, 5), [-0.003, 0.1345, 0.1285], [-0.6, 0, 0]), { b: H, c: '#ffffff', e: 0.3, r: 0.12 });
+    noseB = V(0, 0.1195, 0.1265);
     if (sp.whiskers) for (const sx of [1, -1]) for (let k = 0; k < 3; k++) {
       add(tube([[sx * 0.04, 0.108 + k * 0.007, 0.105], [sx * 0.085, 0.112 + k * 0.012, 0.1], [sx * 0.13, 0.11 + k * 0.022, 0.085]], () => 0.0012, { segs: 6, rs: 4 }), { b: H, c: sp.whiskers, r: 0.5, e: 0.2 });
     }
@@ -543,8 +595,15 @@ function buildAvatar(look, opts) {
     add(g, furO({ b: H, cf: (x, y) => (y - HB.y < P[3] - 0.004 ? fur2 : (SN === 'raccoon' ? fur2 : dark)) }));
     const tip = V(0, P[3] + Math.sin(-P[5]) * P[2] + 0.012, P[4] + Math.cos(P[5]) * P[2] - 0.004);
     add(xf(sph(P[6], P[6] * 0.72, P[6] * 0.8, 14, 10), [tip.x, tip.y, tip.z]), { b: H, c: sp.nose, r: 0.28, m: 0.05 });
-    if (sp.cheek) for (const sx of [1, -1]) add(xf(cone(0.026, 0.075, 8), [sx * 0.105, 0.085, 0.03], [0, 0, sx * 2.1]), furO({ b: H, c: fur2 }));
-    if (sp.whiskers) for (const sx of [1, -1]) for (let k = 0; k < 3; k++) add(tube([[sx * 0.03, 0.1 + k * 0.006, 0.15], [sx * 0.08, 0.104 + k * 0.012, 0.14], [sx * 0.12, 0.1 + k * 0.02, 0.12]], () => 0.0012, { segs: 6, rs: 4 }), { b: H, c: sp.whiskers, r: 0.5, e: 0.2 });
+    solids.push({ c: V(0, P[3], P[4]), r: [P[0], P[1], P[2]], a: P[5] });
+    nostrils(tip, P[6], 0.72); noseB = tip.clone().add(V(0, -P[6] * 0.6, P[6] * 0.42));
+    // 臉頰毛：三撮由大到小疊在一起（不是一根尖刺）
+    if (sp.cheek) for (const sx of [1, -1]) for (let k = 0; k < 3; k++) add(xf(cone(0.026 - k * 0.0045, 0.075 - k * 0.014, 8), [sx * (0.105 - k * 0.004), 0.091 - k * 0.013, 0.03 - k * 0.008], [0, 0, sx * (1.95 + k * 0.28)]), furO({ b: H, c: fur2 }));
+    if (sp.whiskers) for (const sx of [1, -1]) for (let k = 0; k < 3; k++) {
+      add(tube([[sx * 0.03, 0.1 + k * 0.006, 0.15], [sx * 0.08, 0.104 + k * 0.012, 0.14], [sx * 0.12, 0.1 + k * 0.02, 0.12]], () => 0.0012, { segs: 6, rs: 4 }), { b: H, c: sp.whiskers, r: 0.5, e: 0.2 });
+      // 鬍鬚根：吻部上一排小點
+      const d = lift(V(sx * (0.026 + k * 0.004), 0.098 + k * 0.007, 0.12), -0.0004); add(xf(sph(0.0023, 0.0023, 0.0016, 8, 6), [d.x, d.y, d.z]), { b: H, c: '#3A3632', r: 0.7 });
+    }
   } else if (SN === 'beak') {
     const g = cone(0.03, 0.13, Q(14)); g.rotateX(PI / 2); g.translate(0, 0, 0.065);
     const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const z = P.getZ(i); P.setY(i, P.getY(i) * (1 - z * 2.2) - z * z * 1.6); P.setX(i, P.getX(i) * 0.82); }
@@ -552,8 +611,11 @@ function buildAvatar(look, opts) {
     add(g, { b: H, c: sp.nose, r: 0.32, m: 0.1 });
     add(xf(tor(0.03, 0.003, 6, 20), [0, 0.13, 0.092], [0, 0, 0], [0.82, 1, 1]), { b: H, c: '#3A3C44', r: 0.4 });
   } else if (SN === 'sheep') {
-    add(xf(sph(0.052, 0.046, 0.05, Q(20), Q(14)), [0, 0.095, 0.088]), { b: H, c: sp.face, r: 0.8, f: 0.3 });
+    add(xf(sph(0.052, 0.046, 0.05, Q(20), Q(14)), [0, 0.095, 0.088]), { b: H, c: sp.face, r: 0.8, f: 0.3, dt: 'fur', dta: 0.6 });
+    solids.push({ c: V(0, 0.095, 0.088), r: [0.052, 0.046, 0.05], a: 0 });
     add(xf(sph(0.012, 0.008, 0.006, 10, 8), [0, 0.112, 0.136]), { b: H, c: sp.nose, r: 0.5 });
+    add(xf(sph(0.0045, 0.002, 0.0014, 8, 5), [-0.003, 0.1165, 0.1408], [-0.6, 0, 0]), { b: H, c: '#ffffff', e: 0.25, r: 0.15 });
+    noseB = V(0, 0.105, 0.1395);
   } else if (SN === 'owl') {
     const g = cone(0.016, 0.05, 10); g.rotateX(PI * 0.82); g.translate(0, 0.115, 0.118); add(g, { b: H, c: '#4A3A30', r: 0.35 });
     for (const sx of [1, -1]) add(xf(sph(0.06, 0.068, 0.022, Q(20), Q(14)), [sx * 0.045, 0.16, 0.095], [0, sx * 0.35, 0]), { b: H, c: sp.face, r: 0.85, f: 0.35, cf: (x, y, z) => (Math.hypot(x - sx * 0.045, y - HB.y - 0.16) > 0.052 ? '#8A6A4C' : null) });
@@ -561,6 +623,9 @@ function buildAvatar(look, opts) {
     add(xf(sph(0.054, 0.043, 0.042, Q(20), Q(14)), [0, 0.098, 0.1]), furO({ b: H, c: fur2 }));
     const ns = shapeOf([[-0.018, 0.01], [0.018, 0.01], [0, -0.012]]);
     add(xf(slab(ns, 0.012, { bevel: 0.004 }), [0, 0.115, 0.142], [-0.3, 0, 0]), { b: H, c: sp.nose, r: 0.35 });
+    solids.push({ c: V(0, 0.098, 0.1), r: [0.054, 0.043, 0.042], a: 0 });
+    add(xf(sph(0.0058, 0.0026, 0.0012, 10, 6), [-0.004, 0.1245, 0.1575], [-0.3, 0, 0]), { b: H, c: '#C8BEB8', e: 0.25, r: 0.12 });
+    noseB = V(0, 0.1085, 0.1585);
   } else if (SN === 'none') {
     add(xf(sph(0.03, 0.022, 0.02, 14, 10), [0, 0.1, 0.105]), furO({ b: H, c: fur2 }));
   }
@@ -576,6 +641,24 @@ function buildAvatar(look, opts) {
       }
     }
     add(xf(sph(0.016, 0.013, 0.008, 12, 8), [0, -0.008, 0.002]), { b: B.mouthO, c: '#3A1820', r: 0.6, cf: (x, y) => (y - bind[B.mouthO].y < -0.016 ? '#C86A78' : null) });
+    const mL = bind[B.mouth].clone().sub(HB), wM = sp.snout === 'bun' || sp.snout === 'cat';
+    if (noseB) {
+      const end = mL.clone().add(V(0, wM ? 0 : -0.012, 0)), pts = [];
+      for (let k = 0; k <= 6; k++) pts.push(lift(noseB.clone().lerp(end, k / 6), k === 0 || k === 6 ? 0 : 0.0006));
+      const stC = '#' + new T.Color(mc).lerp(new T.Color(sp.face || fur2), 0.3).getHexString();
+      add(tube(pts, (t) => 0.00095 + 0.0005 * t, { segs: 10, rs: 5 }), { b: H, c: stC, r: 0.6, w: wM ? null : (x, y, z, t) => [H, B.mouth, sstep(0.55, 1, t)] });
+    }
+    // 牙齒：兔子的兩顆門牙、狼的一對小獠牙、貓單邊一顆小虎牙
+    if (sp.teeth === 'buck') for (const sx of [1, -1]) {
+      const g = slab(shapeOf([[-0.0029, 0.0012], [0.0029, 0.0012], [0.0029, -0.0055], [0.0019, -0.0074], [-0.0019, -0.0074], [-0.0029, -0.0055]]), 0.0016, { bevel: 0.0005 });
+      g.translate(mL.x + sx * 0.0032, mL.y - 0.0006, mL.z - 0.0012); add(g, { b: H, c: '#FFFDF8', r: 0.3, f: 0.1 });
+      if (sx > 0) add(xf(sph(0.0068, 0.0052, 0.0012, 12, 6), [mL.x, mL.y - 0.0042, mL.z - 0.0016]), { b: H, c: '#5A3A40', r: 0.6 });
+    }
+    if (sp.teeth === 'fang2' || sp.teeth === 'fang1') for (const sx of sp.teeth === 'fang2' ? [1, -1] : [-1]) {
+      const fx = sp.teeth === 'fang2' ? 0.0105 : 0.006, fy = sp.teeth === 'fang2' ? -0.0098 : -0.0108;
+      const g = cone(0.0026, 0.011, 6); g.rotateX(PI); g.translate(sx * fx, fy + 0.0015 - 0.0055, 0.0004);
+      add(g, { b: B.mouth, c: '#F7F2EA', r: 0.35 });
+    }
   }
   // 眼睛
   for (const sx of [1, -1]) {
@@ -591,7 +674,7 @@ function buildAvatar(look, opts) {
       continue;
     }
     const kz = sp.eye === 'compound' ? 0.9 : 0.62;
-    const ball = sph(er, er * (sp.eye === 'compound' ? 1.25 : 1.08), er * kz, Q(22), Q(16));
+    const ball = sph(er, er * (sp.eye === 'compound' ? 1.25 : 1.08), er * kz, Q(34), Q(24));
     { const q2 = new T.Quaternion().setFromUnitVectors(V(0, 0, 1), dir); ball.applyQuaternion(q2); }
     const white = sp.eye === 'round' || sp.eye === 'big' ? '#F6F2EE' : sp.eye === 'compound' ? iris : iris;
     add(ball, { b: eb, c: white, r: sp.eye === 'compound' ? 0.12 : 0.2, e: sp.eye === 'compound' ? 0.15 : 0.04 });
@@ -601,21 +684,55 @@ function buildAvatar(look, opts) {
     }
     const ir = er * (sp.eye === 'big' ? 0.82 : sp.eye === 'bead' ? 0.92 : sp.irisBig || 0.74);
     // 虹膜、瞳孔＝貼著眼球表面的球冠（同一個橢球放大一點點，只取前面一塊）
-    const capOf = (rad, k, sxk, szk) => { const g = sph(er * k, er * kz * k, er * k, Q(20), 6, { tl: Math.asin(clamp(rad / er, 0, 1)) }); g.scale(sxk || 1, 1, szk || 1); const q2 = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), dir); g.applyQuaternion(q2); return g; };
-    add(capOf(ir, 1.012), { b: eb, c: iris, r: 0.15, e: sp.glowEye || 0.12 });
-    const pr = sp.eye === 'slit' ? [0.26, 1] : sp.eye === 'goat' ? [1, 0.36] : [1, 1], pz = sp.eye === 'bead' ? 0.55 : sp.eye === 'slit' ? 0.85 : sp.eye === 'goat' ? 0.62 : 0.5;
-    add(capOf(ir * pz, 1.022, pr[0], pr[1]), { b: eb, c: ink, r: 0.1 });
+    const capOf = (rad, k, sxk, szk, ws, hs) => { const g = sph(er * k, er * kz * k, er * k, ws || Q(20), hs || 6, { tl: Math.asin(clamp(rad / er, 0, 1)) }); g.scale(sxk || 1, 1, szk || 1); const q2 = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), dir); g.applyQuaternion(q2); return g; };
+    const pr = sp.eye === 'slit' ? [0.26, 1] : sp.eye === 'goat' ? [0.74, 0.34] : [1, 1], pz = sp.eye === 'bead' ? 0.55 : sp.eye === 'slit' ? 0.85 : sp.eye === 'goat' ? 0.62 : 0.5;
+    {
+      const ep = bind[eb], eu = V(0, 1, 0).cross(dir).normalize(), ev = dir.clone().cross(eu), IC = new T.Color(iris), tc = new T.Color(), WH = new T.Color('#ffffff');
+      const roundP = pr[0] === 1 && pr[1] === 1, seed = sx * 1.7;
+      const irisCf = (x, y, z) => {
+        const lx = x - ep.x, ly = y - ep.y, lz = z - ep.z, a = lx * eu.x + ly * eu.y + lz * eu.z, b = lx * ev.x + ly * ev.y + lz * ev.z;
+        const rho = Math.min(1, Math.hypot(a, b / 1.08) / (ir * 1.017)), th = Math.atan2(b, a);
+        let k = 1 + (0.07 * Math.sin(th * 19 + Math.sin(th * 5 + seed) * 1.6) + 0.045 * Math.sin(th * 37 + seed * 3)) * sstep(0.2, 0.5, rho) * (1 - sstep(0.58, 0.9, rho));
+        k *= 1 - 0.5 * sstep(0.8, 0.99, rho);
+        k *= b > 0 ? 1 - 0.3 * sstep(0.15, 0.95, b / ir) : 1 + 0.28 * sstep(0.25, 0.95, -b / ir);
+        tc.copy(IC).multiplyScalar(k);
+        if (roundP) tc.lerp(WH, 0.2 * sstep(pz * 0.92, pz * 1.12, rho) * (1 - sstep(pz * 1.22, pz * 1.6, rho)));
+        return '#' + tc.getHexString();
+      };
+      add(capOf(ir, 1.017, 1, 1.08, Q(96), Q(16)), { b: eb, c: iris, r: 0.15, e: sp.glowEye || 0.12, cf: irisCf });
+    }
+    add(capOf(ir * pz, 1.027, pr[0], pr[1] * 1.08, Q(28), 6), { b: eb, c: ink, r: 0.1 });
     const hdir = (dx, dy) => { const v = dir.clone(); v.x += dx * sx; v.y += dy; v.normalize(); return v.multiplyScalar(er * kz * 1.03); };
     const p1 = hdir(0.32, 0.36), h1 = sph(er * 0.16, er * 0.16, er * 0.08, 8, 6); h1.translate(p1.x, p1.y, p1.z); add(h1, hi);
     const p2 = hdir(-0.26, -0.3), h2 = sph(er * 0.07, er * 0.07, er * 0.04, 6, 5); h2.translate(p2.x, p2.y, p2.z); add(h2, { c: '#ffffff', e: 1.2, r: 0.1, b: eb });
-    // 上眼瞼的一道深色線（眼線）
-    const ln = tor(er * 1.02, 0.0028, 5, Q(16), PI * 0.9); ln.rotateZ(PI * 0.05); { const q2 = new T.Quaternion().setFromUnitVectors(V(0, 0, 1), dir); ln.applyQuaternion(q2); } const lp = dir.clone().multiplyScalar(er * 0.12); ln.translate(lp.x, lp.y, lp.z);
-    add(ln, { b: eb, c: '#1A1418', r: 0.5 });
+    // 眼皮：上下兩片貼著眼球的薄殼（和臉同色），把眼睛「嵌」進臉裡；上眼皮蓋住一點虹膜頂端，邊緣一道睫毛線
+    {
+      const qd = new T.Quaternion().setFromUnitVectors(V(0, 0, 1), dir);
+      const ep = bind[eb], lidC = (headCf && headCf(ep.x + dir.x * er, ep.y + dir.y * er, ep.z + dir.z * er)) || (sp.face && sp.snout === 'sheep' ? sp.face : fur);
+      const th = { round: 0.76, big: 0.7, slit: 0.78, goat: 0.8, bead: 0.66 }[sp.eye] || 0.76, thB = sp.eye === 'big' ? 0.42 : 0.5, W = 1.32;
+      const rx = er * 1.13, ry = er * 1.08 * 1.13, rz = er * kz * 1.18;
+      const shell = (t0, tl) => { const g = new T.SphereGeometry(1, Q(18), 7, PI / 2 - W, 2 * W, t0, tl); g.scale(rx, ry, rz); g.applyQuaternion(qd); return g; };
+      add(shell(0, th), furO({ b: eb, c: lidC, r: 0.78 }));
+      add(shell(PI - thB, thB), furO({ b: eb, c: lidC, r: 0.8 }));
+      const edge = (theta, k0, k1, n) => { const pts = []; for (let k = 0; k <= n; k++) { const phi = PI / 2 - W * lerp(k0, k1, k / n); const v = V(-Math.cos(phi) * Math.sin(theta) * rx, Math.cos(theta) * ry, Math.sin(phi) * Math.sin(theta) * rz).applyQuaternion(qd); pts.push(v); } return pts; };
+      const top = edge(th, 0.9, -0.9, 14);
+      add(tube(top, (t) => 0.0019 + 0.0012 * Math.sin(PI * t), { segs: Q(20), rs: 5 }), { b: eb, c: '#17121A', r: 0.5 });
+      add(tube(edge(PI - thB, 0.7, -0.7, 10), () => 0.0011, { segs: 12, rs: 4 }), { b: eb, c: '#3A2C30', r: 0.6 });
+      // 眼尾上揚的一小撇睫毛（優雅一點的角色）
+      if (sp.lash) {
+        const o2 = top[0].x * sx > top[top.length - 1].x * sx ? top[0] : top[top.length - 1];
+        const out = V(sx * 0.9, 0.55, -0.1).normalize();
+        add(tube([o2, o2.clone().addScaledVector(out, er * 0.32), o2.clone().addScaledVector(out, er * 0.55).add(V(0, er * 0.12, 0))], (t) => 0.0024 * (1 - t * 0.85), { segs: 8, rs: 4 }), { b: eb, c: '#17121A', r: 0.5 });
+      }
+    }
   }
   // 眉毛
   for (const sx of [1, -1]) {
-    const g = cap(0.0065, sp.eye === 'big' ? 0.04 : 0.026, 6, 3); g.rotateZ(PI / 2 - sx * 0.06); g.scale(1, 1, 0.7);
-    add(g, { b: sx > 0 ? B.browL : B.browR, c: sp.eye === 'button' ? '#2A1F1A' : browC, r: 0.8, f: 0.2 });
+    const L2 = (sp.eye === 'big' ? 0.04 : 0.026) / 2 + 0.006, pts = [];
+    for (let k = 0; k <= 6; k++) { const t = k / 6, x = lerp(-L2, L2, t); pts.push(V(sx * x, 0.0034 * Math.sin(PI * (t * 0.85 + 0.1)) + (1 - t) * 0.0012 - x * 0.06 * 0, 0)); }
+    const env = (t) => Math.pow(Math.sin(PI * clamp(t, 0.002, 0.998)), 0.42);
+    const g = tube(pts, (t) => [lerp(0.0078, 0.0042, t) * env(t), lerp(0.0054, 0.003, t) * env(t)], { segs: 18, rs: 8, cap0: true, cap1: true });
+    add(g, { b: sx > 0 ? B.browL : B.browR, c: sp.eye === 'button' ? '#2A1F1A' : browC, r: 0.85, f: 0.25, dt: 'fur', dta: 0.8 });
   }
 
   /* ── 耳朵／觸角／角 ── */
@@ -640,6 +757,14 @@ function buildAvatar(look, opts) {
       const gi = cone(r * 0.62, h * 0.78, 4); gi.rotateY(PI / 4); gi.scale(1, 1, 0.3); gi.translate(0, h * 0.39 - 0.01, 0.009);
       gi.rotateZ(-sx * (E === 'fox' ? 0.22 : 0.28)); gi.rotateX(-0.1); gi.translate(e1.x, e1.y, e1.z);
       add(gi, { abs: true, w: (x, y) => [b1, b2, sstep(e1.y + h * 0.3, e1.y + h * 0.7, y)], c: sp.inner, r: 0.8, f: 0.3 });
+      // 耳朵裡一撮往上散開的絨毛
+      const tC = E === 'cat' ? '#5E5868' : fur2;
+      for (let k = 0; k < 4; k++) {
+        const th = h * (0.42 + 0.12 * (k % 2)), t2 = cone(0.0058 - (k % 2) * 0.0012, th, 5); t2.translate(0, th / 2, 0);
+        t2.rotateZ((k - 1.5) * 0.22); t2.rotateX(0.3); t2.translate((k - 1.5) * 0.0065, 0.002, 0.012);
+        t2.rotateZ(-sx * (E === 'fox' ? 0.22 : 0.28)); t2.rotateX(-0.1); t2.translate(e1.x, e1.y, e1.z);
+        add(t2, furO({ abs: true, c: tC, r: 0.9, w: (x, y) => [b1, b2, sstep(e1.y + h * 0.3, e1.y + h * 0.7, y)] }));
+      }
     } else if (E === 'sheep' || E === 'goat') {
       const g = sph(0.058, 0.02, 0.028, Q(16), Q(10)); g.translate(0.05, 0, 0); g.rotateZ(-0.5); g.scale(sx, 1, 1); g.translate(e1.x, e1.y, e1.z);
       add(g, furO({ abs: true, w: (x) => [b1, b2, sstep(0.02, 0.07, Math.abs(x) - Math.abs(e1.x))], c: E === 'goat' ? fur : sp.face }));
@@ -687,10 +812,13 @@ function buildAvatar(look, opts) {
   }
   // 山羊角（彎曲、有稜紋）＋金環
   if (sp.horns) for (const sx of [1, -1]) {
-    const pts = [V(0.045 * sx, 0.245, 0.03), V(0.07 * sx, 0.31, -0.01), V(0.1 * sx, 0.33, -0.08), V(0.13 * sx, 0.29, -0.14), V(0.16 * sx, 0.21, -0.13), V(0.18 * sx, 0.16, -0.07), V(0.19 * sx, 0.17, -0.02), V(0.2 * sx, 0.21, 0.0)];
-    add(tube(pts, (t) => 0.03 * (1 - t * 0.74) * (1 + 0.08 * Math.sin(t * 80)), { segs: Q(44), rs: Q(10), cap1: true }), { b: H, c: '#4A3E34', r: 0.4, m: 0.05, f: 0.1, cf: (x, y, z, t) => (t > 0.8 ? '#7A6A58' : null) });
-    const cu = new T.CatmullRomCurve3(pts); const p = cu.getPointAt(0.1), tg = cu.getTangentAt(0.1);
-    const ring = tor(0.026, 0.0045, 6, 20); ring.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 0, 1), tg)); ring.translate(p.x, p.y, p.z); add(ring, metalO({ b: H }));
+    const pts = [V(0.045 * sx, 0.24, 0.032), V(0.064 * sx, 0.305, 0.004), V(0.084 * sx, 0.348, -0.046), V(0.11 * sx, 0.362, -0.105), V(0.142 * sx, 0.338, -0.155), V(0.168 * sx, 0.285, -0.172), V(0.186 * sx, 0.232, -0.142), V(0.2 * sx, 0.215, -0.095)];   // 往上長、向後彎，尾端微微外翻
+    // 一圈一圈的環紋（羊角的年輪）：半徑做成鋸齒狀的起伏，越往尖端越細、顏色越淺
+    const ridge = (t) => { const ph = (t * 26) % 1; return 1 + 0.16 * (ph < 0.7 ? ph / 0.7 : (1 - ph) / 0.3) * (1 - t * 0.6); };
+    add(tube(pts, (t) => 0.034 * (1 - t * 0.78) * ridge(t), { segs: Q(110), rs: Q(12), cap1: true }), { b: H, c: '#3A3029', r: 0.46, m: 0.04, f: 0.12, cf: (x, y, z, t) => (t > 0.86 ? '#9A8A74' : t > 0.66 ? '#6A5A4A' : null) });
+    const cu = new T.CatmullRomCurve3(pts); const p = cu.getPointAt(0.42), tg = cu.getTangentAt(0.42);
+    const ring = cyl(0.0215, 0.0215, 0.012, 20, true); ring.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 1, 0), tg)); ring.translate(p.x, p.y, p.z); add(ring, metalO({ b: H }));
+    const ring2 = tor(0.0215, 0.0022, 5, 20); ring2.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 0, 1), tg)); ring2.translate(p.x, p.y, p.z); add(ring2, metalO({ b: H }));
   }
   if (sp.beard) { const g = cone(0.022, 0.07, 8); g.rotateX(PI); g.rotateX(-0.25); g.translate(0, 0.03, 0.105); add(g, furO({ b: H, c: '#4A444C' })); }
   if (sp.crest) for (let k = 0; k < 4; k++) { const g = slab(shapeOf([[0, 0], [0.012, 0.03], [0.004, 0.085], [-0.006, 0.03]], true), 0.004); g.rotateX(-1.1 - k * 0.15); g.rotateY((k - 1.5) * 0.25); g.translate((k - 1.5) * 0.02, 0.24, -0.06); add(g, furO({ b: H })); }
@@ -715,8 +843,15 @@ function buildAvatar(look, opts) {
   const skirtT = outfit === 'dress';
   // 內層（襯衫或洋裝上身）
   add(lathe(TORSO.map((p) => [p[0] * tS[0], p[1]]), Q(28), null, 0.7 * tS[2], -0.03), { abs: true, c: skirtT ? (pat ? '#ffffff' : pal.coat) : pal.shirt, r: 0.8, k: skirtT ? clothK : 'base', uv: [3, 2], w: (x, y) => (y < 0.14 ? [B.hips, B.spine, sstep(0.08, 0.16, y)] : y < 0.3 ? [B.spine, B.chest, sstep(0.24, 0.31, y)] : [B.chest, B.chest, 0]) });
-  // 脖子
-  add(cyl(0.047, 0.052, 0.12, Q(16), true).translate(0, 0.49, -0.02), furO({ abs: true, c: sp.neckC === 2 ? fur2 : fur, w: (x, y) => [B.chest, B.neck, sstep(0.44, 0.49, y)] }));
+  // 脖子：粗一點、上窄下寬，接到頭和肩膀都是順的
+  { const nC = sp.neckC === 2 ? fur2 : fur, nD = '#' + new T.Color(nC).multiplyScalar(0.66).getHexString(); add(cyl(0.056, 0.066, 0.11, Q(18), true).translate(0, 0.485, -0.02), furO({ abs: true, c: nC, cf: (x, y) => (y > 0.5 ? nD : null), w: (x, y) => [B.chest, B.neck, sstep(0.44, 0.49, y)] })); }
+  // 襯衫立領（正式服裝）：包住脖子下半段，正面留一個 V 字開口給領結
+  if (outfit !== 'coat' && outfit !== 'cape' && outfit !== 'dress') {
+    const colP = [[0.07, 0.448], [0.071, 0.47], [0.068, 0.49], [0.064, 0.502]];
+    const colG = (y) => 0.2 + (y - 0.448) * 6;
+    add(lathe(colP, Q(26), colG, 0.92, -0.022), { abs: true, c: pal.shirt, r: 0.72, f: 0.06, w: (x, y) => [B.chest, B.neck, sstep(0.47, 0.5, y) * 0.5] });
+    add(lathe(colP.map((q2) => [q2[0] - 0.003, q2[1]]), Q(26), colG, 0.92, -0.022, { flip: true }), { abs: true, c: pal.shirt, r: 0.8, w: (x, y) => [B.chest, B.neck, sstep(0.47, 0.5, y) * 0.5] });
+  }
   // 外套／背心／洋裝
   const gapF = {
     tails: (y) => (y > 0.3 ? lerp(0.2, 0.46, (y - 0.3) / 0.17) : y > 0.2 ? 0.2 : lerp(0.2, 1.35, (0.2 - y) / 0.18)),
@@ -738,7 +873,7 @@ function buildAvatar(look, opts) {
   // 背心（燕尾服、西裝、禮服大衣裡面那一層）
   if (outfit === 'tails' || outfit === 'suit' || outfit === 'frock') {
     const vp = [[0.146, 0.13], [0.144, 0.2], [0.154, 0.27], [0.167, 0.33], [0.172, 0.38], [0.163, 0.414], [0.134, 0.44]].map((p) => [p[0] * tS[0], p[1]]);
-    add(lathe(vp, Q(28), (y) => (y > 0.33 ? lerp(0.07, 0.34, (y - 0.33) / 0.11) : 0.06), 0.71 * tS[2], -0.03), { abs: true, c: pal.vest, r: 0.55, f: 0.08, w: (x, y) => (y < 0.3 ? [B.spine, B.chest, sstep(0.24, 0.31, y)] : [B.chest, B.chest, 0]) });
+    add(lathe(vp, Q(28), (y) => (y > 0.33 ? lerp(0.07, 0.34, (y - 0.33) / 0.11) : 0.06), 0.71 * tS[2], -0.03), { abs: true, c: pal.vest, r: 0.55, f: 0.08, dt: 'fab', dta: 0.7, w: (x, y) => (y < 0.3 ? [B.spine, B.chest, sstep(0.24, 0.31, y)] : [B.chest, B.chest, 0]) });
     for (let k = 0; k < 3; k++) { const y = 0.17 + k * 0.045; add(xf(sph(0.0065, 0.0065, 0.004, 8, 6), [0.012, y, profR(vp, y) * 0.71 * tS[2] - 0.026]), metalO({ abs: true, b: k ? B.chest : B.spine })); }
   }
   if (outfit !== 'dress') {
@@ -760,6 +895,36 @@ function buildAvatar(look, opts) {
     if (outfit !== 'coat') for (const sx of [1, -1]) {
       const pts = lapel(sx);
       add(tube(pts, (t) => [0.013 - t * 0.003, 0.006], { segs: Q(18), rs: 6 }), { abs: true, c: pal.coat2, r: pal.coat2 === '#C9A25A' || pal.coat2 === '#E2C075' || pal.coat2 === '#E8C77A' ? 0.35 : 0.42, m: pal.coat2 === '#C9A25A' || pal.coat2 === '#E2C075' || pal.coat2 === '#E8C77A' ? 0.8 : 0.05, w: (x, y) => [B.chest, B.chest, 0], e: skin.neonTrim ? 1.2 : 0 });
+    }
+    // 背面：中縫＋腰後兩顆釦子（從後面看不再是一片素面）
+    if (outfit === 'tails' || outfit === 'suit' || outfit === 'frock' || outfit === 'coat' || outfit === 'patch') {
+      const zb = (y, d) => -(profR(cp, y) * 0.72 * tS[2] + d) - 0.03;
+      const seamC = pat ? pal.coat2 : '#' + new T.Color(pal.coat).multiplyScalar(0.5).getHexString();
+      const sp2 = []; for (let y = 0.44; y >= 0.06; y -= 0.02) sp2.push(V(0, y, zb(y, 0.0012)));
+      add(tube(sp2, () => 0.0022, { segs: 30, rs: 4 }), { abs: true, c: seamC, r: 0.7, w: (x, y) => (y < 0.14 ? [B.hips, B.spine, sstep(0.08, 0.16, y)] : y < 0.3 ? [B.spine, B.chest, sstep(0.24, 0.31, y)] : [B.chest, B.chest, 0]) });
+      for (const sx of [1, -1]) add(xf(sph(0.0075, 0.0075, 0.0045, 8, 6), [sx * 0.04, 0.19, zb(0.19, 0.002)]), metalO({ abs: true, b: B.spine }));
+      // 腰帶後片（半截腰帶）
+      const hb = []; for (let k = 0; k <= 8; k++) { const a = PI + (k / 8 - 0.5) * 0.62, r = profR(cp, 0.19) + 0.003; hb.push(V(Math.sin(a) * r * tS[0], 0.19, Math.cos(a) * r * 0.72 * tS[2] - 0.03)); }
+      add(tube(hb, () => [0.009, 0.0035], { segs: 16, rs: 6 }), { abs: true, c: pat ? pal.coat2 : pal.coat, k: pat ? 'base' : clothK, r: 0.7, b: B.spine });
+    }
+    // 口袋：腰側兩個口袋蓋（燕尾服沒有）＋左胸袋插一條口袋巾
+    if (outfit === 'suit' || outfit === 'frock' || outfit === 'coat' || outfit === 'patch' || outfit === 'tails') {
+      const onCoat = (a, y, d) => { const r = profR(cp, y) * tS[0] + d; return V(Math.sin(a) * r, y, Math.cos(a) * r * 0.72 * tS[2] - 0.03); };
+      const flapC = pat ? pal.coat2 : pal.coat, flapK = pat ? 'base' : clothK;
+      const wy = (y) => (y < 0.14 ? [B.hips, B.spine, sstep(0.08, 0.16, y)] : y < 0.3 ? [B.spine, B.chest, sstep(0.24, 0.31, y)] : [B.chest, B.chest, 0]);
+      if (outfit !== 'tails') for (const sx of [1, -1]) {
+        const a = sx * 1.02, y = 0.14, p0 = onCoat(a, y, 0.004);
+        const sh = shapeOf([[-0.036, 0.004], [0.036, 0.004], [0.034, -0.02], [-0.034, -0.02]]);
+        const g = slab(sh, 0.004, { bevel: 0.0015 }); g.rotateX(-0.08); g.rotateY(a * 0.86); g.translate(p0.x, p0.y, p0.z);
+        add(g, { abs: true, c: flapC, k: flapK, r: 0.72, w: wy });
+      }
+      const a2 = 0.62, y2 = 0.355, p2 = onCoat(a2, y2, 0.003);
+      const welt = slab(shapeOf([[-0.026, 0.004], [0.026, 0.004], [0.026, -0.004], [-0.026, -0.004]]), 0.003, { bevel: 0.001 }); welt.rotateZ(-0.08); welt.rotateY(a2 * 0.9); welt.translate(p2.x, p2.y, p2.z);
+      add(welt, { abs: true, c: flapC, k: flapK, r: 0.7, b: B.chest });
+      const psC = pat || pal.coat === '#FFFFFF' ? pal.tie : pal.shirt;
+      const sq = slab(shapeOf([[-0.02, 0], [-0.013, 0.02], [-0.004, 0.009], [0.004, 0.024], [0.012, 0.008], [0.02, 0.017], [0.022, 0]], true), 0.003, { bevel: 0.0012 });
+      sq.rotateZ(-0.08); sq.rotateY(a2 * 0.9); const pp = onCoat(a2, y2 + 0.003, 0.0015); sq.translate(pp.x, pp.y, pp.z);
+      add(sq, { abs: true, c: psC, r: 0.4, m: 0.05, f: 0.1, b: B.chest });
     }
     if (outfit === 'coat') {
       // 立領大衣：高領、雙排扣
@@ -795,7 +960,7 @@ function buildAvatar(look, opts) {
   if (outfit === 'cape') {
     const prof = [[0.07, 0.49], [0.14, 0.46], [0.2, 0.42], [0.215, 0.33], [0.23, 0.2], [0.25, 0.08], [0.27, -0.03]];
     const gF = (y) => 0.55 + (0.49 - y) * 0.9;
-    add(lathe(prof, Q(30), gF, 0.82, -0.04), { abs: true, c: pal.coat, r: 0.55, f: 0.05, w: (x, y) => [B.spine, B.chest, sstep(0.18, 0.38, y)] });
+    add(lathe(prof, Q(30), gF, 0.82, -0.04), { abs: true, c: pal.coat, r: 0.55, f: 0.05, dt: 'fab', w: (x, y) => [B.spine, B.chest, sstep(0.18, 0.38, y)] });
     add(lathe(prof.map((p) => [p[0] - 0.005, p[1]]), Q(30), gF, 0.82, -0.04, { flip: true }), { abs: true, c: pal.coat2, r: 0.4, m: 0.05, w: (x, y) => [B.spine, B.chest, sstep(0.18, 0.38, y)] });
     // 高高翻起的斗篷領
     add(lathe([[0.075, 0.46], [0.1, 0.5], [0.13, 0.56], [0.14, 0.59]], Q(26), (y) => 0.75 + (y - 0.46) * 3, 0.9, -0.035), { abs: true, c: pal.coat, r: 0.6, b: B.chest });
@@ -804,14 +969,55 @@ function buildAvatar(look, opts) {
   // 披肩（月蛾）／短披風（白鹿、占星師）
   if (sp.shawl || sp.mantle || skin.mantle) {
     const moth = !!sp.shawl;
-    const prof = moth ? [[0.07, 0.49], [0.13, 0.465], [0.19, 0.43], [0.2, 0.38], [0.205, 0.31], [0.2, 0.27]] : [[0.07, 0.485], [0.13, 0.462], [0.19, 0.43], [0.198, 0.39], [0.2, 0.35]];
+    // 月蛾的月光披肩：圓肩、背後比前面長、下擺是一片片花瓣似的弧（不是筆直的筒子）
+    const prof = moth ? [[0.07, 0.496], [0.11, 0.485], [0.145, 0.466], [0.17, 0.44], [0.184, 0.408], [0.19, 0.375], [0.192, 0.35]] : [[0.07, 0.485], [0.13, 0.462], [0.19, 0.43], [0.198, 0.39], [0.2, 0.35]];
+    const yB = prof[prof.length - 1][1];
     const c = moth ? '#DDE3F4' : skin.mantle ? '#FFFFFF' : pal.coat;
-    const gF = (y) => (moth ? 0.25 + (0.49 - y) * 1.6 : 0.35);
-    add(lathe(prof, Q(30), gF, 0.78, -0.035, {}), { abs: true, c, k: skin.mantle ? clothK : 'base', r: moth ? 0.45 : 0.7, m: moth ? 0.15 : 0, f: moth ? 0.35 : 0.05, e: moth ? 0.06 : 0, uv: [5, 1], b: B.chest });
-    add(lathe(prof.map((p) => [p[0] - 0.004, p[1]]), Q(30), gF, 0.78, -0.035, { flip: true }), { abs: true, c: moth ? '#9AA2CC' : pal.coat2, r: 0.6, b: B.chest });
+    const gF = (y) => (moth ? 0.3 + (0.496 - y) * 1.5 : 0.35);
+    const drape = (x, y, z) => {           // 往下拉：背後長、花瓣狀的弧
+      if (!moth) return y;
+      const k = clamp((0.43 - y) / (0.43 - yB), 0, 1), a = Math.atan2(x, z + 0.035), back = clamp(-Math.cos(a), 0, 1);
+      return y - k * k * (0.07 * back + 0.03 * Math.pow(0.5 + 0.5 * Math.cos(a * 7), 1.5));
+    };
+    const shape = (g) => { if (moth) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, drape(P.getX(i), P.getY(i), P.getZ(i))); g.computeVertexNormals(); } return g; };
+    add(shape(lathe(prof, Q(moth ? 54 : 30), gF, 0.8, -0.035, {})), { abs: true, c, k: skin.mantle ? clothK : 'base', r: moth ? 0.42 : 0.7, m: moth ? 0.15 : 0, f: moth ? 0.4 : 0.05, e: moth ? 0.06 : 0, uv: [5, 1], b: B.chest });
+    add(shape(lathe(prof.map((p) => [p[0] - 0.004, p[1]]), Q(moth ? 54 : 30), gF, 0.8, -0.035, { flip: true })), { abs: true, c: moth ? '#9AA2CC' : pal.coat2, r: 0.6, b: B.chest });
     const hem = [];
-    for (let k = 0; k <= 24; k++) { const a = lerp(gF(prof[prof.length - 1][1]), TAU - gF(prof[prof.length - 1][1]), k / 24); const r = prof[prof.length - 1][0] + 0.002; hem.push(V(Math.sin(a) * r, prof[prof.length - 1][1] + 0.002, Math.cos(a) * r * 0.78 - 0.035)); }
-    add(tube(hem, () => 0.004, { segs: 40, rs: 5 }), metalO({ abs: true, b: B.chest, c: moth ? '#E6ECFF' : met[0] }));
+    for (let k = 0; k <= 72; k++) { const a = lerp(gF(yB), TAU - gF(yB), k / 72); const r = prof[prof.length - 1][0] + 0.002, x = Math.sin(a) * r, z = Math.cos(a) * r * 0.8 - 0.035; hem.push(V(x, drape(x, yB, z) + 0.002, z)); }
+    add(tube(hem, () => 0.0036, { segs: 144, rs: 5 }), metalO({ abs: true, b: B.chest, c: moth ? '#E6ECFF' : met[0] }));
+    // 背後一枚小小的新月扣
+    if (moth) { const cr = new T.Shape(); cr.absarc(0, 0, 0.02, 0.6, TAU - 0.6, false); cr.absarc(0.009, 0, 0.016, TAU - 0.75, 0.75, true); const g = slab(cr, 0.004, { bevel: 0.0012 }); g.rotateY(PI); g.rotateZ(PI / 2); g.translate(0, 0.43, -0.175); add(g, metalO({ abs: true, b: B.chest, c: '#E6ECFF', e: 0.3 })); }
+  }
+  // 洋裝的高領蕾絲（綿羊）：一圈波浪邊的立領，脖子不會露出一大截
+  if (outfit === 'dress' && !sp.ruff) {
+    const g = lathe([[0.072, 0.452], [0.07, 0.475], [0.072, 0.5], [0.082, 0.52]], Q(40), null, 0.92, -0.022);
+    const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y > 0.51) { const a = Math.atan2(P.getX(i), P.getZ(i) + 0.022); P.setY(i, y + Math.sin(a * 14) * 0.005); } }
+    g.computeVertexNormals();
+    // 領身用洋裝的深色，頂端一圈奶白蕾絲，中間一條緞帶：和奶白色的脖子分得開
+    add(g, { abs: true, c: coatC, k: clothK, r: 0.7, f: 0.08, w: (x, y) => [B.chest, B.neck, sstep(0.47, 0.52, y) * 0.5] });
+    add(lathe([[0.069, 0.452], [0.067, 0.475], [0.069, 0.5], [0.079, 0.518]], Q(40), null, 0.92, -0.022, { flip: true }), { abs: true, c: pal.shirt, r: 0.9, w: (x, y) => [B.chest, B.neck, sstep(0.47, 0.52, y) * 0.5] });
+    const fr = tor(0.081, 0.0075, 6, Q(48)); fr.rotateX(PI / 2);
+    { const P2 = fr.attributes.position; for (let i = 0; i < P2.count; i++) { const a = Math.atan2(P2.getX(i), P2.getZ(i)); P2.setY(i, P2.getY(i) + Math.sin(a * 16) * 0.004); P2.setZ(i, P2.getZ(i) * 0.92); } fr.computeVertexNormals(); }
+    fr.translate(0, 0.52, -0.022); add(fr, { abs: true, c: pal.shirt, r: 0.85, f: 0.25, w: () => [B.chest, B.neck, 0.5] });
+    add(xf(tor(0.0725, 0.0035, 5, Q(32)), [0, 0.478, -0.022], [PI / 2, 0, 0], [1, 0.92, 1]), { abs: true, c: pal.shirt, r: 0.5, b: B.chest });
+  }
+  // 襯衫前襟：從領結下方一路往下的小釦子（領帶、蕾絲、披肩蓋住的就不放）
+  if (outfit !== 'dress' && outfit !== 'coat' && outfit !== 'cape' && !['tie', 'jabot', 'lace', 'cravat', 'none'].includes(acc.bow ? sp.neck : 'none')) {
+    const dark = new T.Color(pal.shirt).getHSL({}).l < 0.4, y0 = outfit === 'vest' || outfit === 'asym' ? 0.29 : outfit === 'patch' ? 0.31 : 0.355;
+    for (let y = 0.418; y >= y0; y -= 0.032) {
+      const z = profR(TORSO, y) * tS[0] * 0.7 * tS[2] - 0.03 + 0.0012;
+      add(xf(sph(0.0042, 0.0042, 0.0022, 10, 6), [0, y, z]), dark ? metalO({ abs: true, b: B.chest, r: 0.3 }) : { abs: true, b: B.chest, c: '#E4DED4', r: 0.22, f: 0.25 });
+    }
+  }
+  if (sp.bout && (outfit === 'tails' || outfit === 'suit' || outfit === 'frock')) {
+    const cp = coatProf.map((p) => [p[0] * tS[0], p[1]]), y = 0.398, g = gapF(y), r = profR(cp, y) * 1.02;
+    const n = V(Math.sin(g), 0, Math.cos(g) / (0.72 * tS[2])).normalize(), lat = V(Math.cos(g), 0, -Math.sin(g) * 0.72 * tS[2]).normalize();
+    const c0 = V(Math.sin(g) * r, y, Math.cos(g) * r * 0.72 * tS[2] - 0.03).addScaledVector(lat, 0.0085).addScaledVector(n, 0.0068);
+    const qn = new T.Quaternion().setFromUnitVectors(V(0, 0, 1), n), put = (gg) => { gg.applyQuaternion(qn); gg.translate(c0.x, c0.y, c0.z); return gg; };
+    const lf = slab(shapeOf([[0, 0], [0.005, -0.008], [0.0013, -0.021], [-0.004, -0.009]], true), 0.0012); lf.rotateZ(0.5); lf.translate(0.001, -0.003, -0.003);
+    add(put(lf), { abs: true, b: B.chest, c: '#3E6B3A', r: 0.55 });
+    for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + 0.3, pe = sph(0.0068, 0.0047, 0.0026, 10, 6); pe.translate(0.005, 0, 0); pe.rotateZ(a); add(put(pe), { abs: true, b: B.chest, c: sp.bout, r: 0.55, f: 0.15 }); }
+    add(put(sph(0.0031, 0.0031, 0.0024, 8, 6).translate(0, 0, 0.0018)), metalO({ abs: true, b: B.chest, r: 0.35 }));
   }
   // 蓬鬆的領毛（月蛾）
   if (sp.ruff) for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, r = 0.085; add(xf(sph(0.04, 0.034, 0.036, 12, 9), [Math.sin(a) * r, 0.485 + Math.cos(a * 2) * 0.004, Math.cos(a) * r * 0.85 - 0.02]), { abs: true, b: B.chest, c: fur2, r: 0.95, f: 0.6 }); }
@@ -842,14 +1048,23 @@ function buildAvatar(look, opts) {
     add(xf(sph(0.011, 0.01, 0.009, 10, 8), [0, 0.455, ntz + 0.006]), { abs: true, b: B.chest, c: pal.tie, r: 0.45 });
   } else if (NK === 'tie') {
     const sh = shapeOf([[-0.014, 0], [0.014, 0], [0.022, -0.16], [0, -0.185], [-0.022, -0.16]]);
-    const g = slab(sh, 0.006, { bevel: 0.002 }); g.rotateX(-0.12); g.translate(0, 0.44, ntz + 0.008); add(g, { abs: true, b: B.chest, c: pal.tie, r: 0.5, m: 0.05 });
-    add(xf(sph(0.015, 0.014, 0.012, 10, 8), [0, 0.448, ntz + 0.01]), { abs: true, b: B.chest, c: pal.tie, r: 0.5 });
+    const g = slab(sh, 0.006, { bevel: 0.002 }); g.rotateX(-0.12); g.translate(0, 0.44, ntz + 0.008); add(g, { abs: true, b: B.chest, c: pal.tie, r: 0.5, m: 0.05, dt: 'stripe' });
+    add(xf(sph(0.015, 0.014, 0.012, 10, 8), [0, 0.448, ntz + 0.01]), { abs: true, b: B.chest, c: pal.tie, r: 0.5, dt: 'stripe' });
     add(xf(cyl(0.003, 0.003, 0.05, 6), [0, 0.36, ntz + 0.025], [0, 0, PI / 2]), metalO({ abs: true, b: B.chest }));
   } else if (NK === 'cravat' || NK === 'jabot' || NK === 'lace') {
     const c = NK === 'cravat' ? pal.tie : pal.shirt;
-    for (let k = 0; k < (NK === 'jabot' ? 4 : 3); k++) add(xf(sph(0.03 - k * 0.003, 0.016, 0.014, 12, 8), [0, 0.45 - k * 0.026, ntz + 0.006 - k * 0.002], [0.2, 0, 0]), { abs: true, b: B.chest, c, r: 0.85, f: 0.2 });
+    if (NK === 'cravat') for (let k = 0; k < 3; k++) add(xf(sph(0.03 - k * 0.003, 0.016, 0.014, 12, 8), [0, 0.45 - k * 0.026, ntz + 0.006 - k * 0.002], [0.2, 0, 0]), { abs: true, b: B.chest, c, r: 0.85, f: 0.2 });
+    // 蕾絲／荷葉胸飾：一層層往下散開的波浪邊，不是一串圓球
+    else for (let k = 0; k < (NK === 'jabot' ? 4 : 3); k++) {
+      const w = 0.032 - k * 0.0035, h = 0.03, n = 6, pts = [[-0.011, 0.002], [0.011, 0.002], [w * 0.92, -h * 0.55]];
+      for (let i = 0; i <= n; i++) { const t = i / n; pts.push([w - 2 * w * t, -h - (i % 2 ? 0.0055 : 0) + 0.004 * Math.abs(t - 0.5)]); }
+      pts.push([-w * 0.92, -h * 0.55]);
+      const g = slab(shapeOf(pts, true), 0.0024, { bevel: 0.0009 });
+      const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), d = clamp(-y / h, 0, 1); P.setZ(i, P.getZ(i) + Math.sin(x * 260) * 0.0032 * d * d + d * d * 0.006); }
+      g.computeVertexNormals(); g.rotateX(-0.22 - k * 0.05); g.translate(0, 0.463 - k * 0.021, ntz + 0.006 + k * 0.0035);
+      add(g, { abs: true, b: B.chest, c, r: 0.88, f: 0.25, dt: 'fab', dta: 0.5 });
+    }
     if (NK === 'cravat' || NK === 'jabot') add(xf(sph(0.008, 0.008, 0.006, 8, 6), [0, 0.448, ntz + 0.02]), metalO({ abs: true, b: B.chest, c: NK === 'jabot' ? '#3FAE7C' : met[0], m: NK === 'jabot' ? 0.2 : 1, r: 0.2, e: NK === 'jabot' ? 0.3 : 0 }));
-    if (NK === 'lace') for (const sx of [1, -1]) { const g = sph(0.05, 0.012, 0.04, 14, 6, { tl: PI / 2 }); g.translate(sx * 0.038, 0.455, 0.045); g.rotateZ(sx * -0.12); add(g, { abs: true, b: B.chest, c: pal.shirt, r: 0.9, f: 0.25 }); }
   } else if (NK === 'brooch' || NK === 'moon') {
     if (NK === 'brooch') {
       add(xf(cyl(0.018, 0.018, 0.006, 16), [0, 0.445, ntz + 0.012], [PI / 2 - 0.2, 0, 0]), metalO({ abs: true, b: B.chest, c: METAL.silver[0] }));
@@ -896,13 +1111,28 @@ function buildAvatar(look, opts) {
     // 袖口：外套袖口＋襯衫袖口
     if (!vestLike && outfit !== 'dress') add(xf(cyl(0.046, 0.046, 0.02, Q(16), true), [W.x, W.y + 0.03, W.z]), { abs: true, b: fo, c: skin.neonTrim ? '#2EF2DC' : pal.coat2, r: 0.5, e: skin.neonTrim ? 1.2 : 0, m: pal.coat2 === '#C9A25A' || pal.coat2 === '#E2C075' || pal.coat2 === '#E8C77A' ? 0.8 : 0 });
     add(lathe([[0.04, 0.0], [0.043, 0.006], [0.043, 0.018], [0.037, 0.022]], Q(16), null, 1, 0).translate(W.x, W.y - 0.006, W.z), { abs: true, b: fo, c: puff ? pal.shirt : pal.shirt, r: 0.7, f: 0.1 });
-    if (puff) { const fr = tor(0.04, 0.008, 6, Q(18)); fr.rotateX(PI / 2); const P = fr.attributes.position; for (let i = 0; i < P.count; i++) { const a = Math.atan2(P.getX(i), P.getZ(i)); P.setY(i, P.getY(i) + Math.sin(a * 10) * 0.003); } fr.translate(W.x, W.y + 0.0, W.z); add(fr, { abs: true, b: fo, c: pal.shirt, r: 0.85 }); }
+    if (!puff) add(xf(cyl(0.0042, 0.0042, 0.0024, 10), [W.x + s2 * 0.0438, W.y + 0.005, W.z + 0.004], [0, 0, PI / 2]), metalO({ abs: true, b: fo, r: 0.2 }));
+    // 袖口外側三顆小釦子
+    if (!vestLike && outfit !== 'dress') for (let k = 0; k < 3; k++) add(xf(sph(0.0048, 0.0048, 0.003, 8, 6), [W.x + s2 * 0.0475, W.y + 0.045 + k * 0.0125, W.z + 0.004], [0, s2 * PI / 2, 0]), metalO({ abs: true, b: fo }));
+    // 蕾絲袖口：從袖口往手背散開一圈波浪邊（不再是一個白圈）
+    if (puff) for (const fl of [false, true]) {
+      const g = lathe([[0.041, 0.006], [0.044, -0.004], [0.05, -0.014], [0.056, -0.02]].map((q) => (fl ? [q[0] - 0.0018, q[1]] : q)), Q(28), null, 1, 0, { flip: fl });
+      const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y < -0.012) { const a = Math.atan2(P.getX(i), P.getZ(i)); P.setY(i, y + Math.abs(Math.sin(a * 7)) * 0.006); } }
+      g.computeVertexNormals(); g.translate(W.x, W.y, W.z); add(g, { abs: true, b: fo, c: pal.shirt, r: 0.88, f: 0.2, dt: 'fab', dta: 0.5 });
+    }
     // 手（手套或肉球）：手指沿 -y，手心朝 -z，拇指朝身體中線
     const hand = (g, o) => add(g, Object.assign({ b: ha, c: gloveC, r: acc.gloves ? (gloveC === pal.glove && /^#3B|^#2B|^#14/.test(gloveC) ? 0.45 : 0.75) : 0.82, f: acc.gloves ? 0.08 : furF }, o || {}));
     hand(xf(sph(0.034, 0.04, 0.017, Q(14), Q(10)), [0, -0.038, 0]));
     for (let k = 0; k < 3; k++) { const x = (k - 1) * 0.018; const g = cap(0.0098, 0.03, 7, 3); g.rotateX(-0.25); g.translate(x, -0.085 + Math.abs(k - 1) * 0.005, -0.004); hand(g); }
+    // 爪子：指尖手背那一側露出一點點彎爪（不戴手套的肉食動物）
+    if (!acc.gloves && sp.claw) {
+      const d = V(0, -Math.cos(0.25), Math.sin(0.25)), nB = V(0, Math.sin(0.25), Math.cos(0.25)), qd = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), d);
+      for (let k = 0; k < 3; k++) { const c0 = V((k - 1) * 0.018, -0.085 + Math.abs(k - 1) * 0.005, -0.004).addScaledVector(d, 0.0205).addScaledVector(nB, 0.0052); const g = cone(0.0029, 0.0085, 6); g.translate(0, 0.0042, 0); g.applyQuaternion(qd); g.translate(c0.x, c0.y, c0.z); hand(g, { c: sp.claw, r: 0.3, f: 0.05 }); }
+    }
     { const g = cap(0.0102, 0.026, 7, 3); g.rotateZ(s2 * 0.75); g.rotateX(-0.3); g.translate(-s2 * 0.032, -0.036, -0.008); hand(g); }
     if (acc.gloves) hand(xf(cyl(0.032, 0.034, 0.016, Q(14), true), [0, 0.0, 0]), { c: gloveC });
+    // 手套背面三道縫線（經典的 glove points）
+    if (acc.gloves) { const stC = '#' + new T.Color(gloveC).lerp(new T.Color(/^#[0-3]/.test(gloveC) ? '#9a8c7a' : '#8a7a70'), /^#[0-3]/.test(gloveC) ? 0.5 : 0.38).getHexString(); for (let k = 0; k < 3; k++) { const x = (k - 1) * 0.011; hand(tube([V(x * 0.8, -0.012, 0.0165), V(x, -0.034, 0.0178), V(x * 1.1, -0.054, 0.0165)], () => 0.0011, { segs: 6, rs: 4 }), { c: stC, r: 0.6, f: 0 }); } }
     // 手上的道具：懷錶（左手）／一張牌（右手）／扇形牌（狐狸，左手）
     if (s2 > 0 && acc.watch && sp.idle === 'watch') {
       add(xf(cyl(0.022, 0.022, 0.009, 20), [0, -0.005, -0.012], [PI / 2, 0, 0]), metalO({ b: pr }));
@@ -919,8 +1149,8 @@ function buildAvatar(look, opts) {
   for (const s2 of [1, -1]) {
     const hip = V(0.085 * s2, 0.06, -0.01), knee = V(0.095 * s2, 0.07, 0.26), ankle = V(0.1 * s2, -0.47, 0.29);
     const trC = skirtT ? pal.trous : pal.trous;
-    add(tube([hip, hip.clone().lerp(knee, 0.5), knee], (t) => 0.06 - t * 0.008, { segs: 8, rs: Q(12), cap1: true }), { abs: true, b: B.base, c: trC, r: 0.8 });
-    add(tube([knee, knee.clone().lerp(ankle, 0.5), ankle], (t) => 0.048 - t * 0.012, { segs: 8, rs: Q(12), cap0: true }), { abs: true, b: B.base, c: trC, r: 0.8 });
+    add(tube([hip, hip.clone().lerp(knee, 0.5), knee], (t) => 0.06 - t * 0.008, { segs: 8, rs: Q(12), cap1: true }), { abs: true, b: B.base, c: trC, r: 0.8, dt: 'fab' });
+    add(tube([knee, knee.clone().lerp(ankle, 0.5), ankle], (t) => 0.048 - t * 0.012, { segs: 8, rs: Q(12), cap0: true }), { abs: true, b: B.base, c: trC, r: 0.8, dt: 'fab' });
     add(xf(sph(0.048, 0.036, 0.09, Q(14), Q(10)), [0.1 * s2, -0.525, 0.33]), { abs: true, b: B.base, c: pal.shoe, r: 0.28, m: 0.1 });
     add(xf(cyl(0.04, 0.046, 0.03, Q(12)), [0.1 * s2, -0.475, 0.29]), { abs: true, b: B.base, c: pal.shoe, r: 0.3 });
   }
@@ -1013,7 +1243,7 @@ function buildAvatar(look, opts) {
 
   /* ── 合成 mesh ── */
   const geos = bld.done();
-  const u = { bones: { value: new Float32Array(NB * 16) }, glow: { value: 0 } };
+  const u = { bones: { value: new Float32Array(NB * 16) }, glow: { value: 0 }, detail: !opts.lowQ };
   const group = new T.Group(); group.name = 'lm:avatar:' + L0.id;
   const mats = [], meshes = [];
   const depth = skinMat(u, 'depth'); mats.push(depth);

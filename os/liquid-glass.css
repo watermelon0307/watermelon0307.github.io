@@ -1,0 +1,129 @@
+/* 餘溫・液態玻璃（Liquid Glass）── os/liquid-glass.js 的樣式
+   用法：元素加 class="lg"，形狀用 data-lg="circle｜pill｜panel"；選中狀態加 .lg-on（著色玻璃）。
+   濃度 --lg-k：0＝超透明、1＝全著色（設定在 html 上，由 liquid-glass.js 依她拉的滑桿與系統「降低透明度」決定）。
+   光：--lg-ang（高光角度）、--lg-lx／--lg-ly（光點位置），跟著手指／陀螺儀慢慢移動。
+   折射：Chromium 系（Android、電腦 Chrome）用 SVG 位移濾鏡真的折射背後的畫面（html.lg-refract）；
+        Safari（iPhone）不支援 backdrop-filter 用 SVG 濾鏡，退回模糊＋飽和＋邊緣高光，外觀一致、只是邊緣不彎折。 */
+:root{
+  --lg-k:.32;
+  --lg-tint:255,255,255;
+  --lg-ink:28,26,24;
+  --lg-on:255,132,72;
+  --lg-ang:135deg; --lg-lx:30%; --lg-ly:18%;
+  --lg-blur:calc(2px + var(--lg-k) * 22px);
+  --lg-sat:calc(1.9 - var(--lg-k) * .55);
+  --lg-a:calc(.08 + var(--lg-k) * .74);
+  --lg-rim:calc(.95 - var(--lg-k) * .35);
+  --lg-spring:cubic-bezier(.32,1.55,.5,1);
+}
+@media (prefers-color-scheme:dark){
+  :root{ --lg-tint:38,36,42; --lg-ink:245,240,232; --lg-rim:calc(.55 - var(--lg-k) * .2); }
+}
+html.lg-solid{ --lg-k:1; }   /* 系統「降低透明度」 */
+
+.lg{
+  position:relative; isolation:isolate;
+  background:rgba(var(--lg-tint), var(--lg-a));
+  -webkit-backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat));
+  backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat));
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,calc(var(--lg-rim) * .7)),
+    inset 0 -1px 1px rgba(0,0,0,.05),
+    0 1px 2px rgba(0,0,0,.06),
+    0 10px 28px -8px rgba(40,24,10,.22);
+}
+html.lg-refract .lg[data-lg-f]{ -webkit-backdrop-filter:none; }   /* 折射版的 backdrop-filter 由 JS 寫在元素上 */
+/* 邊緣高光：一圈細邊，亮處跟著光的角度轉 */
+.lg::before{
+  content:""; position:absolute; inset:0; border-radius:inherit; padding:1.3px; pointer-events:none; z-index:2;
+  background:linear-gradient(var(--lg-ang),
+    rgba(255,255,255,var(--lg-rim)) 0%, rgba(255,255,255,calc(var(--lg-rim) * .25)) 22%,
+    rgba(255,255,255,0) 45%, rgba(255,255,255,0) 58%,
+    rgba(255,255,255,calc(var(--lg-rim) * .55)) 82%, rgba(255,255,255,calc(var(--lg-rim) * .9)) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor; mask-composite:exclude;
+}
+/* 表面反光：一塊柔和的光斑，越透明越明顯 */
+.lg::after{
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:1;
+  background:
+    radial-gradient(120% 90% at var(--lg-lx) var(--lg-ly), rgba(255,255,255,calc(.42 - var(--lg-k) * .26)), rgba(255,255,255,0) 55%),
+    linear-gradient(180deg, rgba(255,255,255,calc(.18 - var(--lg-k) * .1)), rgba(255,255,255,0) 40%);
+  mix-blend-mode:screen;
+}
+.lg > *{ position:relative; z-index:3; }
+.lg[data-lg="circle"]{ border-radius:50%; }
+.lg[data-lg="pill"]{ border-radius:999px; }
+.lg[data-lg="panel"]{ border-radius:26px; }
+
+/* 著色玻璃（選中、打開） */
+.lg.lg-on{
+  background:linear-gradient(160deg, rgba(var(--lg-on), calc(.34 + var(--lg-k) * .5)), rgba(var(--lg-on), calc(.2 + var(--lg-k) * .5)));
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.75),
+    inset 0 -2px 6px rgba(var(--lg-on),.35),
+    0 1px 2px rgba(0,0,0,.08),
+    0 12px 30px -8px rgba(var(--lg-on),.55);
+}
+
+/* 按下：像一滴液體被壓一下，放開彈回來 */
+.lg-press{ transition:transform .45s var(--lg-spring), box-shadow .3s ease; }
+.lg-press:active{ transform:scale(1.08); transition-duration:.18s; }
+
+/* 開關（iOS 26 那種：按住時圓鈕變成一顆放大的玻璃） */
+.lg-sw{ position:relative; width:52px; height:30px; flex:none; border:0; padding:0; border-radius:15px; cursor:pointer;
+  background:rgba(120,116,110,.22); box-shadow:inset 0 1px 2px rgba(0,0,0,.12); transition:background .3s ease; }
+.lg-sw[aria-checked="true"]{ background:rgb(var(--lg-on)); }
+.lg-sw > i{ position:absolute; top:2px; left:2px; width:38px; height:26px; border-radius:13px; background:#fff;
+  box-shadow:0 2px 6px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.04);
+  transition:transform .5s var(--lg-spring), width .3s var(--lg-spring), background .25s ease, box-shadow .25s ease; }
+.lg-sw[aria-checked="true"] > i{ transform:translateX(10px); }
+.lg-sw:active > i{ transform:scale(1.32); background:rgba(255,255,255,.28); -webkit-backdrop-filter:blur(1px) saturate(1.8); backdrop-filter:blur(1px) saturate(1.8);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 2px rgba(0,0,0,.08), 0 4px 14px rgba(0,0,0,.18); }
+.lg-sw[aria-checked="true"]:active > i{ transform:translateX(10px) scale(1.32); }
+
+/* 濃度滑桿（超透明 ←→ 全著色） */
+.lg-range{ -webkit-appearance:none; appearance:none; width:100%; height:28px; background:transparent; margin:0; cursor:pointer; }
+.lg-range::-webkit-slider-runnable-track{ height:6px; border-radius:3px; background:linear-gradient(90deg, rgba(255,255,255,.35), rgba(var(--lg-tint),.95)); box-shadow:inset 0 0 0 .5px rgba(0,0,0,.15), inset 0 1px 2px rgba(0,0,0,.12); }
+.lg-range::-webkit-slider-thumb{ -webkit-appearance:none; width:34px; height:24px; margin-top:-9px; border-radius:12px; background:#fff;
+  box-shadow:0 2px 7px rgba(0,0,0,.22), inset 0 1px 0 #fff; transition:transform .4s var(--lg-spring), background .2s; }
+.lg-range:active::-webkit-slider-thumb{ transform:scale(1.35); background:rgba(255,255,255,.35); box-shadow:inset 0 1px 0 #fff, inset 0 -1px 2px rgba(0,0,0,.1), 0 4px 14px rgba(0,0,0,.2); }
+.lg-range::-moz-range-track{ height:6px; border-radius:3px; background:linear-gradient(90deg, rgba(255,255,255,.35), rgba(var(--lg-tint),.95)); }
+.lg-range::-moz-range-thumb{ width:34px; height:24px; border:0; border-radius:12px; background:#fff; box-shadow:0 2px 7px rgba(0,0,0,.22); }
+
+/* 桌布：玻璃要有東西可以折射 */
+.lg-wall{ position:fixed; inset:-10%; z-index:0; pointer-events:none; overflow:hidden;
+  background:linear-gradient(165deg,#FFE8D6 0%,#F8D9E4 34%,#DCE3FA 66%,#D6F0EC 100%); }
+.lg-wall i{ position:absolute; border-radius:50%; filter:blur(38px); opacity:.85; will-change:transform; }
+.lg-wall i:nth-child(1){ width:62vmax; height:62vmax; left:-14vmax; top:-8vmax; background:radial-gradient(circle,#FFB27A,rgba(255,178,122,0) 68%); animation:lgfloat1 26s ease-in-out infinite alternate; }
+.lg-wall i:nth-child(2){ width:56vmax; height:56vmax; right:-18vmax; top:22vh; background:radial-gradient(circle,#B9A7FF,rgba(185,167,255,0) 68%); animation:lgfloat2 31s ease-in-out infinite alternate; }
+.lg-wall i:nth-child(3){ width:58vmax; height:58vmax; left:8vmax; bottom:-22vmax; background:radial-gradient(circle,#7FD8C8,rgba(127,216,200,0) 68%); animation:lgfloat3 35s ease-in-out infinite alternate; }
+.lg-wall i:nth-child(4){ width:30vmax; height:30vmax; right:4vmax; top:-6vmax; background:radial-gradient(circle,#FF8FB1,rgba(255,143,177,0) 68%); animation:lgfloat2 22s ease-in-out infinite alternate-reverse; }
+.lg-wall b{ position:absolute; inset:0; opacity:.07; mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); }
+@media (prefers-color-scheme:dark){
+  .lg-wall{ background:linear-gradient(165deg,#1B1520 0%,#201A2E 40%,#122229 100%); }
+  .lg-wall i{ opacity:.55; }
+  .lg-wall b{ mix-blend-mode:screen; opacity:.05; }
+}
+@keyframes lgfloat1{ to{ transform:translate(14vmax,18vmax) scale(1.12); } }
+@keyframes lgfloat2{ to{ transform:translate(-16vmax,-10vmax) scale(.9); } }
+@keyframes lgfloat3{ to{ transform:translate(10vmax,-16vmax) scale(1.08); } }
+@media (prefers-reduced-motion:reduce){
+  .lg-wall i{ animation:none; }
+  .lg-press, .lg-sw > i{ transition:none; }
+}
+
+/* 玻璃裡的玻璃（面板上的膠囊、標籤）：不再對背後取樣（疊兩層模糊會變灰），改成一層亮一點的內層玻璃 */
+.lg .lg{
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  background:linear-gradient(180deg, rgba(255,255,255,calc(.62 - var(--lg-k) * .2)), rgba(255,255,255,calc(.38 - var(--lg-k) * .1)));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 1px rgba(0,0,0,.04), 0 1px 3px rgba(0,0,0,.08), 0 4px 12px -4px rgba(40,24,10,.12);
+}
+.lg .lg.lg-on{
+  background:linear-gradient(180deg, rgba(var(--lg-on),.95), rgba(var(--lg-on),.82));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 2px rgba(120,40,0,.18), 0 4px 12px -4px rgba(var(--lg-on),.6);
+}
+@media (prefers-color-scheme:dark){
+  .lg .lg{ background:linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.08)); box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 1px 3px rgba(0,0,0,.3); }
+}
