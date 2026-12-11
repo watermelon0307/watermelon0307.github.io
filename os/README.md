@@ -228,6 +228,8 @@
   下一輪角色們聊天時會讀到你最近三句（六小時內、說到很難受的除外），偶爾有人接你的話。左邊旗子「發起組隊」（`POST /api/social/team/new {leader, zone, text}`）：選區域和你的一位角色當第一位隊員，醒著的居民大約 25 秒、70 秒後各加入一位，滿 3 人出發，結果大約一分半後才播報（`ywSocTeamView` 這段時間回 `status: 'out'`）；同一位角色一次只能開一隊、一天最多探索 6 次。
   通訊錄的「我」（`contacts?of=player`）只列居民，私訊跟頻道共用上限；跟你自己的角色聊天請到「聊天」，角色之間的私聊你只能看、不能插話。
 
+- `douyin-together.js`（外殼載入，`top.YWDouyin`）：**一起刷抖音**。TA 用萬物互聯的工具找到抖音影片時，`mcp-agent.js` 把結果整理成一張 TA 傳的「抖音」卡
+  （訊息 `meta.action.type = "dyfeed"`，`chat-plus.js` 畫）；點開是直式播放器（抖音官方嵌入播放器），停在哪支會告訴 TA。細節見 `docs/mcp-services.md`「一起刷抖音」。
 - `Connect.html`＋`connect.js`／`connect.css`／`mcp.js`／`mcp-cards.js`：**萬物互聯（MCP 工作台）**。讓 TA 透過 MCP 去做現實裡的事。
   2026-12 和原本的「MCP 控制中心」合併成一個 App：分頁是 總覽（轉送狀態、三個數字、服務星圖）／服務／外賣／工具市集／MCP Server／工具權限／角色權限／自動化／任務與紀錄／工具卡片，
   網址 `#分頁`（深一層 `#mcp/<Server id>`、`#market/<項目 id>`、`#hub/<服務名>`、`#food/<地區>`）。微信、QQ、抖音私信在「通訊」（領域 `chat`、市集分類「通訊社群」）。`MCP.html` 只剩轉址（帶著 `?查詢` 和 `#分頁`，舊分頁名 `#overview #dev #logs #eats` 也認得）；

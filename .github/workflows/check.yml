@@ -38,6 +38,8 @@ jobs:
         run: |
           node tools/percept-test/percept.test.mjs
           node tools/percept-test/percept-wake.test.mjs
+      - name: 一起刷抖音：從 MCP 工具結果挑影片、給 TA 的清單、卡片
+        run: node tools/douyin-test/douyin.test.mjs
       - name: 安裝 Playwright（Chromium）
         run: |
           npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0

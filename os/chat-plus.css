@@ -40,6 +40,12 @@
 .xp-card.xp-mt .xp-cart { color: #3D2A00; background: radial-gradient(120% 90% at 30% 15%, rgba(255, 255, 255, .55), transparent 55%), linear-gradient(150deg, #FFE680, #FFC21A); box-shadow: inset 0 -2px 6px rgba(160, 100, 0, .2); }
 .xp-card.xp-mt .xp-cic { filter: none; }
 .xp-card.xp-remind .xp-cart { background: linear-gradient(135deg, #9D8CFF, #6F7BFF); }
+/* 抖音影片卡（os/douyin-together.js）：直式封面＋播放鍵，點開是一起刷的播放器 */
+.xp-card.xp-dy { align-items: stretch; padding: 8px 12px 8px 8px; }
+.xp-card.xp-dy .xp-cart { width: 58px; height: 78px; border-radius: 11px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 8px 16px -10px rgba(0, 0, 0, .6); }
+.xp-card.xp-dy .xp-cic { width: 24px; height: 24px; fill: #fff; stroke: none; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, .6)); }
+.xp-card.xp-dy .xp-ctx { justify-content: center; gap: 4px; padding-bottom: 14px; }
+.xp-card.xp-dy .xp-cft { color: #FE2C55; opacity: .95; }
 .xp-ctx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .xp-ctx b { font-size: 14.5px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .xp-ctx small { font-size: 12px; line-height: 16px; opacity: .72; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

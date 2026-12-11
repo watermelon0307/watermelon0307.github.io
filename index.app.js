@@ -31168,8 +31168,12 @@ async function ZSA(e, A, t) {
     // 萬物互聯（os/mcp-agent.js）：TA 在聊天裡用了 MCP 工具（含內建的「餘溫記憶」）。聊天裡留一則系統小字（結果、錯誤、被擋下、你沒答應），
     // 結果摘要當導演提示交給 TA 接著回（不存成訊息、不當成使用者說的話）；只有小字沒有 text 時，TA 不會被叫起來
     const mC = i.type === "direct" ? zA(e.db, i.members[0]) : null, mS = String(t.system ?? "").replace(/\s+/g, " ").trim().slice(0, 200), mT = String(t.text ?? "").trim().slice(0, 4e3);
-    if (!mC || !mS && !mT) return;
+    // 工具結果裡有抖音影片（os/douyin-together.js）：多存一張 TA 傳的「抖音」卡（聊天畫面由 os/chat-plus.js 畫，點開是一起刷的播放器）。只留認得的欄位
+    const mQ = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n), mN = (v, mx) => Math.max(0, Math.min(mx, Math.round(+v) || 0)), mU = (v) => typeof v == "string" && /^https:\/\/[^\s"'<>\\]+$/.test(v) && v.length <= 1200 ? v : "";
+    const mK = t.card && t.card.type === "dyfeed" && Array.isArray(t.card.items) ? t.card.items.map((x) => x && typeof x == "object" ? x : {}).filter((x) => /^\d{6,24}$/.test(String(x.id ?? ""))).slice(0, 24).map((x) => ({ id: String(x.id), d: mQ(x.d, 124), a: mQ(x.a, 26), l: mN(x.l, 1e12), c: mN(x.c, 1e12), t: mN(x.t, 86400), cv: mU(x.cv), w: mN(x.w, 1e5), h: mN(x.h, 1e5), img: x.img ? 1 : 0 })) : [];
+    if (!mC || !mS && !mT && !mK.length) return;
     mS && Et(e, { conversationId: A, sender: "system", kind: "system", content: mS });
+    mK.length && Et(e, { conversationId: A, sender: mC.id, kind: "action", content: `抖音影片 ${mK.length} 支：${mK.slice(0, 3).map((x) => `《${x.d.slice(0, 24) || "沒有標題"}》`).join("、")}${mK.length > 3 ? "…" : ""}`, meta: { action: { type: "dyfeed", provider: "douyin", tool: mQ(t.card.tool, 40), items: mK } } });
     mT && Ul(e, { conv: i, character: mC, directorNote: `（導演提示）${mT}` }).catch((er) => console.error("[mcp]", er));
     return;
   }
