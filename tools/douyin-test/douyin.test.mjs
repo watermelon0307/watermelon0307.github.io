@@ -90,6 +90,15 @@ t("卡片：type=dyfeed、欄位再洗一次；沒有影片就不做卡", () => 
   assert.equal(D.card([], "x"), null);
 });
 
+t("留言：整理過的（douyin-mcp）與原始 API 兩種長相都認得，空的不要", () => {
+  const a = D.pickComments({ structured: { success: true, comments: [{ comment_id: "1", aweme_id: "7000000000000000004", content: " 好看\n哈哈 ", nickname: "小美", like_count: "12", sub_comment_count: "3", ip_location: "广东" }, { comment_id: "2", content: "" }], metadata: { cursor: 20 } } });
+  assert.deepEqual(a, [{ u: "小美", t: "好看 哈哈", l: 12, r: 3, ip: "广东" }]);
+  const b = D.pickComments({ structured: null, text: JSON.stringify({ comments: [{ cid: "9", text: "原始的", digg_count: 5, reply_comment_total: 0, ip_label: "上海", user: { nickname: "阿明" } }] }) });
+  assert.deepEqual(b, [{ u: "阿明", t: "原始的", l: 5, r: 0, ip: "上海" }]);
+  assert.deepEqual(D.pickComments({ text: "沒有留言", structured: null }), []);
+  assert.equal(D.pickComments({ structured: { comments: Array.from({ length: 80 }, (_, i) => ({ cid: String(i), text: "c" + i })) } }).length, 30);
+});
+
 t("數字與時間的寫法、嵌入播放器網址", () => {
   assert.equal(D.fmtN(999), "999");
   assert.equal(D.fmtN(12345), "1.2萬");
