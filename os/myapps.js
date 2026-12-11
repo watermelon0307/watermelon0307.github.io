@@ -132,9 +132,9 @@
       'setItem:function(k,v){k=String(k);v=String(v);o[k]=v;if(p)send({t:"set",k:k,v:v})},removeItem:function(k){k=String(k);delete o[k];if(p)send({t:"del",k:k})},' +
       'clear:function(){for(var k in o)delete o[k];if(p)send({t:"clear"})},key:function(i){var a=Object.keys(o);return i<a.length?a[i]:null},get length(){return Object.keys(o).length}}}' +
       'var L=mk(D,true),SS=mk(S,false);' +
-      'try{Object.defineProperty(window,"localStorage",{value:L,configurable:true})}catch(e){}' +
-      'try{Object.defineProperty(window,"sessionStorage",{value:SS,configurable:true})}catch(e){}' +
-      'window.appStorage=L;' +
+      'function put(n,v){try{Object.defineProperty(window,n,{value:v,configurable:true,writable:true})}catch(e){}try{if(window[n]!==v)Object.defineProperty(Window.prototype,n,{get:function(){return v},configurable:true})}catch(e){}}' +
+      'put("localStorage",L);put("sessionStorage",SS);' +
+      'window.appStorage=L;window.appSession=SS;' +
       'function toast(t){try{var b=document.body||document.documentElement,x=document.createElement("div");x.textContent=String(t);x.setAttribute("style","position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:80%;padding:10px 16px;border-radius:14px;background:rgba(20,24,40,.92);color:#fff;font:14px/1.5 sans-serif;z-index:2147483647;box-shadow:0 8px 24px rgba(0,0,0,.3)");b.appendChild(x);setTimeout(function(){x.remove()},2600)}catch(e){}}' +
       'window.alert=function(t){toast(t)};window.confirm=function(){return true};window.prompt=function(){return null};window.open=function(){return null};' +
       'window.addEventListener("error",function(e){send({t:"err",msg:String(e.message||"程式錯誤").slice(0,200),line:e.lineno||0})});' +
@@ -143,10 +143,16 @@
       '})();';
   }
   function srcdoc(html, tok, d) {
-    var head = '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + CSP + '"><meta name="viewport" content="width=device-width,initial-scale=1"><script>' + shim(tok, d) + '<\/script>';
+    var head = '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + CSP + '"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+      // iPhone／iPad：點在一般的 div、span 上不會發 click 給外層的監聽（事件委派），看起來就是按了沒反應；觸控裝置上設 cursor:pointer 就會照常發（滑鼠游標不受影響）
+      '<style>@media (hover:none){html,body,body *{cursor:pointer}}</style><script>' + shim(tok, d) + '<\/script>';
     var h = String(html || '')
       .replace(/<meta[^>]*http-equiv\s*=\s*["']?\s*(content-security-policy|refresh)[^>]*>/gi, '')
-      .replace(/<base\b[^>]*>/gi, '');
+      .replace(/<base\b[^>]*>/gi, '')
+      // iPhone／iPad（Safari）：沙盒裡碰 localStorage 會直接丟 SecurityError，而且 window.localStorage 換不掉，
+      // App 一開始讀資料就整個停住、按什麼都沒反應。所以 App 程式裡的 localStorage／sessionStorage 一律改成外層代存的版本。
+      .replace(/\blocalStorage\b/g, 'appStorage')
+      .replace(/\bsessionStorage\b/g, 'appSession');
     var m = h.match(/^\s*<!doctype[^>]*>/i);
     return m ? m[0] + head + h.slice(m[0].length) : '<!DOCTYPE html>' + head + h;
   }
