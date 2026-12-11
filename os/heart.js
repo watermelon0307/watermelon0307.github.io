@@ -67,7 +67,8 @@
     { id: 'combo', zh: '心跳共鳴', note: '連續正確拍牌 10 次' },
     { id: 'comeback', zh: '逆風翻盤', note: '曾經手上牌最多，最後還是拿到冠軍' },
     { id: 'slow', zh: '慢半拍', note: '一局裡最後一個拍 5 次' },
-    { id: 'all', zh: '心臟收藏家', note: '經典、心跳失序、極速、記憶、雙人對決都玩過' }
+    { id: 'all', zh: '心臟收藏家', note: '經典、心跳失序、極速、記憶、雙人對決都玩過' },
+    { id: 'team', zh: '默契搭檔', note: '團隊戰和隊友一起拿下第一' }
   ];
 
   // ───────── 模式與房規 ─────────
@@ -77,18 +78,29 @@
     { id: 'speed', zh: '極速', icon: 'bolt', note: '翻牌更快、拍牌時限更短。', rules: { pace: 'fast' } },
     { id: 'memory', zh: '記憶', icon: 'brain', note: '不顯示喊數，只能用耳朵記。', rules: { call: 'memory' } },
     { id: 'duel', zh: '雙人對決', icon: 'duel', note: '一對一，誰先撐不住。', rules: {}, n: 2 },
+    { id: 'team', zh: '團隊戰', icon: 'team', note: '2v2／3v3：收牌由隊友一起分攤，全隊過關才算贏。', rules: { teams: 2 }, n: 4 },
     { id: 'custom', zh: '自訂', icon: 'sliders', note: '每一條規則自己決定。', rules: {} }
   ];
   function modeOf(id) { return MODES.filter(function (m) { return m.id === id; })[0] || MODES[0]; }
   var ROOM_DEF = { mode: 'classic', n: 4, ailv: 3, seats: [], rules: Object.assign({}, E.RULES_DEF) };
   var ROOM = Object.assign({}, ROOM_DEF, ls('warmth.heart.room') || {});
   ROOM.rules = E.mergeRules(ROOM.rules); if (!Array.isArray(ROOM.seats)) ROOM.seats = [];
-  if ([2, 4, 6, 8, 10, 16].indexOf(ROOM.n) < 0) ROOM.n = 4;
+  var NS = [2, 4, 6, 8, 10, 12, 16];
+  if (NS.indexOf(ROOM.n) < 0) ROOM.n = 4;
+  if (!E.teamsOk(ROOM.n, ROOM.rules.teams)) ROOM.rules.teams = 0;
   function saveRoom() { ls('warmth.heart.room', ROOM); }
   function presetRoom(id) {
     var m = modeOf(id), r = E.mergeRules(Object.assign({}, E.RULES_DEF, m.rules));
     ROOM.mode = id; if (id !== 'custom') ROOM.rules = r; if (m.n) ROOM.n = m.n; else if (ROOM.n === 2 && id !== 'custom') ROOM.n = 4;
+    if (!E.teamsOk(ROOM.n, ROOM.rules.teams)) ROOM.rules.teams = 0;
   }
+  // 團隊：座位輪流分隊（甲乙甲乙…），所以隊友不會坐在一起
+  var TEAMS = [['紅隊', '#FF5C8A'], ['藍隊', '#4CB8FF'], ['金隊', '#FFC44D'], ['綠隊', '#5FD68A'], ['紫隊', '#B48CFF'], ['橘隊', '#FF9A4D'], ['青隊', '#4FE0D0'], ['銀隊', '#D8DCE6']];
+  function teamOf(n, t, i) { return t && E.teamsOk(n, t) ? i % (n / t) : -1; }
+  function teamName(k) { return (TEAMS[k] || ['第' + (k + 1) + '隊'])[0]; }
+  function teamColor(k) { return (TEAMS[k] || [0, '#ccc'])[1]; }
+  function teamLabel(n, t) { var T = n / t; return T <= 4 ? Array(T + 1).join(t + 'v').slice(0, -1) : t + ' 人一隊 · ' + T + ' 隊'; }
+  function teamTag(k, short) { return k < 0 ? '' : '<span class="hp-tm" style="--tc:' + teamColor(k) + '">' + (short ? teamName(k).charAt(0) : teamName(k)) + '</span>'; }
   var MIS_ZH = { first: '最先誤拍者收牌', last: '最後誤拍者收牌', split: '所有誤拍者平分' };
   var PACE_ZH = { casual: '休閒', standard: '標準', fast: '快速' };
   var CALL_ZH = { both: '文字＋語音', silent: '無聲（只看文字）', memory: '記憶挑戰（只聽語音）', full: '完全記憶（都沒有）' };
@@ -98,23 +110,25 @@
     ['strict', '嚴格過關', '空手後要連續 5 次正確拍牌，期間誤拍或受罰就歸零'], ['share', '多人分罰', '好幾個人都沒拍時，大家一起平分中央牌堆'],
     ['special', '心跳失序特殊牌', '加入 12 張原創特殊牌（每種 2 張）']
   ];
+  var CODE_KEYS = ['decks', 'joker', 'clear', 'mis', 'pace', 'double', 'suit', 'sandwich', 'jokerReset', 'reverse', 'call', 'strict', 'special', 'share', 'teams', 'tshare'];
   function roomCode(room) {
-    var r = room.rules, keys = ['decks', 'joker', 'clear', 'mis', 'pace', 'double', 'suit', 'sandwich', 'jokerReset', 'reverse', 'call', 'strict', 'special', 'share'];
+    var r = room.rules, keys = CODE_KEYS;
     var o = { m: room.mode, n: room.n, l: room.ailv, r: keys.map(function (k) { return r[k]; }) };
     try { return 'HP1-' + window.btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/=+$/, ''); } catch (e) { return ''; }
   }
   function parseCode(code) {
     try {
       var m = String(code || '').match(/HP1-([A-Za-z0-9+/]+)/); if (!m) return null;
-      var o = JSON.parse(decodeURIComponent(escape(window.atob(m[1])))), keys = ['decks', 'joker', 'clear', 'mis', 'pace', 'double', 'suit', 'sandwich', 'jokerReset', 'reverse', 'call', 'strict', 'special', 'share'], r = {};
+      var o = JSON.parse(decodeURIComponent(escape(window.atob(m[1])))), keys = CODE_KEYS, r = {};
       keys.forEach(function (k, i) { r[k] = o.r[i]; });
-      return { mode: modeOf(o.m).id, n: [2, 4, 6, 8, 10, 16].indexOf(+o.n) >= 0 ? +o.n : 4, ailv: clamp(+o.l || 3, 1, 5), rules: E.mergeRules(r) };
+      var n = NS.indexOf(+o.n) >= 0 ? +o.n : 4, rr = E.mergeRules(r); if (!E.teamsOk(n, rr.teams)) rr.teams = 0;
+      return { mode: modeOf(o.m).id, n: n, ailv: clamp(+o.l || 3, 1, 5), rules: rr };
     } catch (e) { return null; }
   }
   function roomText(room) {
     var r = room.rules, h = HOUSE.filter(function (x) { return r[x[0]] && !(x[0] === 'jokerReset'); }).map(function (x) { return x[1]; });
     if (!r.jokerReset) h.push('不重置喊數');
-    return '大心臟 HEART PANIC 房間｜' + modeOf(room.mode).zh + '｜' + room.n + ' 人｜' + r.decks + ' 副撲克牌' + (r.joker ? '＋鬼牌' : '') + '｜空手 ' + r.clear + ' 次過關｜' + MIS_ZH[r.mis] + '｜' + PACE_ZH[r.pace] + '｜喊數：' + CALL_ZH[r.call] + (h.length ? '｜房規：' + h.join('、') : '') + '｜代碼 ' + roomCode(room);
+    return '大心臟 HEART PANIC 房間｜' + modeOf(room.mode).zh + '｜' + room.n + ' 人｜' + r.decks + ' 副撲克牌' + (r.joker ? '＋鬼牌' : '') + '｜空手 ' + r.clear + ' 次過關｜' + MIS_ZH[r.mis] + '｜' + PACE_ZH[r.pace] + '｜喊數：' + CALL_ZH[r.call] + (r.teams ? '｜團隊戰 ' + teamLabel(room.n, r.teams) + (r.tshare ? '（隊友分攤收牌）' : '') : '') + (h.length ? '｜房規：' + h.join('、') : '') + '｜代碼 ' + roomCode(room);
   }
 
   // ───────── 角色與來賓 ─────────
@@ -199,6 +213,7 @@
     h += '<div class="hp-main-acts"><button class="hp-big pri" data-a="quick">' + ic('heart') + '<span><b>快速開始</b><small>經典 · 4 人 · 1 副含鬼牌</small></span></button>';
     h += '<button class="hp-big" data-a="room">' + ic('sliders') + '<span><b>建立房間</b><small>人數、副數、房規、AI 對手</small></span></button>';
     h += '<button class="hp-big" data-a="duel">' + ic('duel') + '<span><b>雙人對決</b><small>你和一位角色一對一</small></span></button>';
+    h += '<button class="hp-big" data-a="team">' + ic('team') + '<span><b>團隊戰</b><small>2v2／3v3，和角色組隊</small></span></button>';
     h += '<button class="hp-big off" data-a="online" aria-disabled="true">' + ic('globe') + '<span><b>和朋友連線</b><small>線上連線還沒開放</small></span></button></div>';
     h += '<nav class="hp-sub-acts"><button data-a="rules">' + ic('book') + '<span>規則</span></button><button data-a="records">' + ic('trophy') + '<span>戰績與成就</span></button><button data-a="themes">' + ic('palette') + '<span>主題</span></button></nav>';
     h += '<p class="hp-fine">AI 只看得到桌上公開的牌，跟你遵守一樣的規則；好感度與人設都不會讓 TA 偷看。</p></div>';
@@ -218,7 +233,15 @@
     h += '<div class="hp-scroll">';
     h += '<section class="hp-card"><h3>模式</h3><div class="hp-modes">' + MODES.map(function (m) { return '<button class="hp-mode' + (ROOM.mode === m.id ? ' on' : '') + '" data-mode="' + m.id + '">' + ic(m.icon) + '<b>' + m.zh + '</b><small>' + esc(m.note) + '</small></button>'; }).join('') + '</div></section>';
     h += '<section class="hp-card"><h3>01 房間</h3>';
-    h += '<label class="hp-row"><span>人數</span>' + seg('n', [[2, '2'], [4, '4'], [6, '6'], [8, '8'], [10, '10'], [16, '16']], ROOM.n) + '</label>';
+    h += '<label class="hp-row"><span>人數</span>' + seg('n', NS.map(function (x) { return [x, String(x)]; }), ROOM.n) + '</label>';
+    h += '<label class="hp-row col"><span>隊伍</span><div class="hp-seg" role="radiogroup">' + [[0, '個人戰'], [2, '2 人一隊'], [3, '3 人一隊']].map(function (o) {
+      var on = (r.teams || 0) === o[0], can = E.teamsOk(ROOM.n, o[0]) || o[0] === 2 || o[0] === 3;
+      return '<button role="radio" aria-checked="' + on + '" class="' + (on ? 'on' : '') + '" data-set="teams" data-v="' + o[0] + '"' + (can ? '' : ' disabled') + '>' + o[1] + '</button>';
+    }).join('') + '</div></label>';
+    if (r.teams) {
+      h += '<p class="hp-note">' + esc(teamLabel(ROOM.n, r.teams) + '：座位輪流分隊，隊友不會坐在一起。全隊都過關，這一隊才算過關；只剩一隊時結束。') + '</p>';
+      h += tog('tshare', r.tshare, '隊友分攤收牌', '誰要收牌，就由他和還沒過關的隊友輪流平分');
+    }
     h += '<label class="hp-row"><span>撲克牌</span>' + seg('decks', [[1, '1 副'], [2, '2 副'], [3, '3 副']], r.decks) + '</label>';
     h += tog('joker', r.joker, '加入鬼牌', '每副 2 張（紅、黑兔子小丑，效果完全相同）');
     h += '<div class="hp-sum"><div><b>' + total + '</b><small>總牌數</small></div><div><b>' + per + '</b><small>每人至少</small></div><div><b>' + (extra ? extra + ' 人 +1' : '剛好分完') + '</b><small>額外分配（依座位順序）</small></div></div>';
@@ -236,13 +259,15 @@
     show('room', h);
   }
   function seatChips() {
-    var h = '<button class="hp-chip me">' + avatar({ kind: 'me', name: '你' }) + '<span>你</span></button>';
+    var t = ROOM.rules.teams, tm = function (i) { var k = teamOf(ROOM.n, t, i); return k < 0 ? '' : ' style="--tc:' + teamColor(k) + '" data-team="' + k + '"'; };
+    var h = '<button class="hp-chip me"' + tm(0) + '>' + avatar({ kind: 'me', name: '你' }) + '<span>你' + (t ? '<small>' + teamName(teamOf(ROOM.n, t, 0)) + '</small>' : '') + '</span></button>';
     for (var k = 0; k < ROOM.n - 1; k++) {
       var c = ROOM.seats[k] || { kind: 'auto' }, p = null;
       if (c.kind === 'char') p = DATA.chars.filter(function (x) { return x.id === c.id; })[0];
       else if (c.kind === 'guest') p = guest(+String(c.id).slice(1) || 0);
       var lv = clamp(+c.lv || ROOM.ailv, 1, 5);
-      h += '<button class="hp-chip" data-seat="' + k + '">' + (p ? avatar(p) : '<span class="hp-av auto"><b>?</b></span>') + '<span>' + esc(p ? p.name : '隨機') + '<small>' + AI.LEVELS[lv].zh + '</small></span></button>';
+      var tk = teamOf(ROOM.n, t, k + 1), mate = t && tk === teamOf(ROOM.n, t, 0);
+      h += '<button class="hp-chip" data-seat="' + k + '"' + tm(k + 1) + '>' + (p ? avatar(p) : '<span class="hp-av auto"><b>?</b></span>') + '<span>' + esc(p ? p.name : '隨機') + '<small>' + (t ? (mate ? '隊友 · ' : teamName(tk) + ' · ') : '') + AI.LEVELS[lv].zh + '</small></span></button>';
     }
     return h;
   }
@@ -277,6 +302,7 @@
     h += '<section class="hp-card"><h3>判定表</h3><div class="hp-judge">' + [[1, 1, 'A'], [7, 7, '7'], [11, 11, 'J'], [12, 12, 'Q'], [13, 13, 'K']].map(function (x) { return '<div><span class="hp-mini">' + A.face({ r: x[1], s: 'H' }) + '</span><b>喊 ' + x[0] + '</b><small>翻到 ' + x[2] + ' → 拍</small></div>'; }).join('') + '<div><span class="hp-mini">' + A.face({ r: 0, joker: 'R' }) + '</span><b>任何數字</b><small>鬼牌 → 拍</small></div></div><p class="hp-note">花色不影響判定；紅、黑鬼牌效果完全一樣。鬼牌事件結束後，由翻出鬼牌的人從 1 重新喊（房規「鬼牌重置」，預設開）；如果他已經沒牌，就由下一位有牌的人從 1 開始。</p></section>';
     h += '<section class="hp-card"><h3>誤拍與處罰</h3><p>好幾個人同時誤拍時，依房間設定：最先誤拍者收牌、最後誤拍者收牌，或所有誤拍者平分。牌還在空中翻轉、還沒翻開就拍，也算誤拍。重複連點只算第一下。</p></section>';
     h += '<section class="hp-card"><h3>加碼房規（預設關）</h3><ul class="hp-ul">' + HOUSE.map(function (x) { return '<li><b>' + x[1] + '</b>：' + x[2] + '</li>'; }).join('') + '<li><b>無聲／記憶挑戰／完全記憶</b>：只看文字、只聽語音，或兩者都沒有，全靠自己記喊到幾。</li></ul></section>';
+    h += '<section class="hp-card"><h3>團隊戰 2v2／3v3</h3><ul class="hp-ul"><li><b>分隊</b>：座位輪流分隊（紅藍紅藍…），隊友不會坐在一起。4～16 人可以兩人一隊；6 或 12 人可以三人一隊。</li><li><b>隊友分攤</b>（預設開）：誰要收牌，就由他和還沒過關的隊友輪流平分；已經過關的隊友不受影響。</li><li><b>勝負</b>：全隊都過關，這一隊才算過關；只剩一隊還沒過關時結束。個人名次照樣記錄。</li></ul></section>';
     h += '<section class="hp-card"><h3>心跳失序特殊牌（選用）</h3><div class="hp-sp">' + E.SPECIALS.map(function (x) { return '<div><span class="hp-mini">' + A.face({ r: -1, sp: x.code }) + '</span><b>' + x.zh + '</b><small>' + x.note + '</small></div>'; }).join('') + '</div><p class="hp-note">特殊牌不參與數字配對，也不會被「雙重心跳、三明治、花色共鳴」算進去。</p></section>';
     h += '<section class="hp-card"><h3>AI 與公平</h3><p>AI 的拍牌判斷和聊天模型分開，只看得到中央公開的牌、目前喊數與房規，模擬反應時間、注意力與手滑；好感度、人設都不會給 TA 任何隱藏資訊。主題只改變美術、音效及動畫，不提供額外情報或競技優勢。</p><p class="hp-note">線上連線還沒開放：之後會由伺服器負責計時、延遲補償、防作弊與斷線處理。</p></section>';
     h += '</div></div>';
@@ -286,7 +312,7 @@
     var h = '<div class="hp-doc">' + topbar('戰績與成就', '') + '<div class="hp-scroll">';
     h += '<section class="hp-card"><div class="hp-sum"><div><b>' + ST.games + '</b><small>對局</small></div><div><b>' + ST.wins + '</b><small>冠軍</small></div><div><b>' + msTxt(ST.best) + '</b><small>最快反應</small></div><div><b>' + ST.correct + '</b><small>正確拍牌</small></div></div></section>';
     h += '<section class="hp-card"><h3>成就</h3><div class="hp-achs">' + ACH.map(function (a) { var got = ST.ach[a.id]; return '<div class="hp-ach' + (got ? ' got' : '') + '"><i>' + (got ? ic('star') : ic('lock')) + '</i><b>' + a.zh + '</b><small>' + esc(a.note) + '</small></div>'; }).join('') + '</div></section>';
-    h += '<section class="hp-card"><h3>最近的對局</h3>' + (ST.hist.length ? '<ul class="hp-hist">' + ST.hist.slice(0, 12).map(function (x) { var d = new Date(x.at); return '<li><b>第 ' + x.rank + ' 名</b><span>' + esc(modeOf(x.mode).zh + ' · ' + x.n + ' 人') + '</span><small>' + (d.getMonth() + 1) + '/' + d.getDate() + ' · 平均 ' + msTxt(x.avg) + '</small></li>'; }).join('') + '</ul>' : '<p class="hp-note">還沒有對局紀錄。</p>') + '</section>';
+    h += '<section class="hp-card"><h3>最近的對局</h3>' + (ST.hist.length ? '<ul class="hp-hist">' + ST.hist.slice(0, 12).map(function (x) { var d = new Date(x.at); return '<li><b>' + (x.team ? '隊伍' : '') + '第 ' + x.rank + ' 名</b><span>' + esc(modeOf(x.mode).zh + ' · ' + x.n + ' 人') + '</span><small>' + (d.getMonth() + 1) + '/' + d.getDate() + ' · 平均 ' + msTxt(x.avg) + '</small></li>'; }).join('') + '</ul>' : '<p class="hp-note">還沒有對局紀錄。</p>') + '</section>';
     h += '</div></div>';
     show('records', h);
   }
@@ -341,15 +367,17 @@
   function tableScreen() {
     var s = R.s, m = s.n - 1, size = m <= 3 ? 'l' : m <= 7 ? 'm' : 's';
     var h = '<div class="hp-table" data-size="' + size + '">';
-    h += '<header class="hp-top in"><button class="hp-ib" data-a="pause" aria-label="暫停">' + ic('pause') + '</button><div class="hp-tt"><b>大心臟</b><small id="hpinfo"></small></div><div class="hp-tr"><button class="hp-ib" data-a="mute" aria-label="音效">' + ic(SET.sfx ? 'sound' : 'mute') + '</button></div></header>';
+    h += '<header class="hp-top in"><button class="hp-ib" data-a="pause" aria-label="暫停">' + ic('pause') + '</button><div class="hp-tt"><b>大心臟</b><small id="hpinfo"></small>' + (s.T ? '<span class="hp-tpills" id="hptp"></span>' : '') + '</div><div class="hp-tr"><button class="hp-ib" data-a="mute" aria-label="音效">' + ic(SET.sfx ? 'sound' : 'mute') + '</button></div></header>';
     h += '<div class="hp-arena" id="hparena"><div class="hp-felt" aria-hidden="true"><span class="hp-pulse"></span><span class="hp-felt-heart">' + A.suit('H', 'currentColor') + '</span></div>';
     for (var i = 1; i < s.n; i++) {
       var p = seatPos(i - 1, m), x = R.seats[i];
-      h += '<div class="hp-seat" data-i="' + i + '" style="left:' + p.x + '%;top:' + p.y + '%">' + avatar(x) + '<span class="hp-nm">' + esc(x.name) + '</span><span class="hp-cnt"><i class="hp-stk" aria-hidden="true"></i><b>0</b></span><span class="hp-dots"></span><span class="hp-bub" hidden></span></div>';
+      var tk = s.T ? s.team[i] : -1;
+      h += '<div class="hp-seat' + (tk >= 0 ? ' tm' + (tk === s.team[0] ? ' mate' : '') : '') + '" data-i="' + i + '" style="left:' + p.x + '%;top:' + p.y + '%' + (tk >= 0 ? ';--tc:' + teamColor(tk) : '') + '">' + avatar(x) + teamTag(tk, true) + '<span class="hp-nm">' + esc(x.name) + '</span><span class="hp-cnt"><i class="hp-stk" aria-hidden="true"></i><b>0</b></span><span class="hp-dots"></span><span class="hp-bub" hidden></span></div>';
     }
     h += '<div class="hp-center" id="hpcenter"><div class="hp-call" id="hpcall" aria-live="polite"></div><div class="hp-pile" id="hppile"></div><div class="hp-ccount" id="hpccount"></div><div class="hp-slaps" id="hpslaps"></div></div>';
     h += '<div class="hp-fx" id="hpfx"></div></div>';
-    h += '<footer class="hp-me"><div class="hp-meinfo">' + avatar(R.seats[0]) + '<span class="hp-nm">你</span><span class="hp-dots" id="hpmydots"></span><span class="hp-bub" id="hpmybub" hidden></span></div>';
+    var t0 = s.T ? s.team[0] : -1;
+    h += '<footer class="hp-me"><div class="hp-meinfo' + (t0 >= 0 ? ' tm' : '') + '"' + (t0 >= 0 ? ' style="--tc:' + teamColor(t0) + '"' : '') + '>' + avatar(R.seats[0]) + teamTag(t0, true) + '<span class="hp-nm">你</span><span class="hp-dots" id="hpmydots"></span><span class="hp-bub" id="hpmybub" hidden></span></div>';
     h += '<button class="hp-mypile" id="hpmypile" aria-label="翻牌"><span class="hp-mystack">' + ('<span class="hp-bk">' + A.back(SET.theme) + '</span>').repeat(3) + '</span><b id="hpmycnt">0</b><small id="hpmyhint">等待</small><svg class="hp-ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/></svg></button>';
     h += '<button class="hp-slap" id="hpslap" aria-label="拍牌（空白鍵）"><span class="hp-slap-h">' + A.suit('H', 'currentColor') + '</span><b>拍！</b></button>';
     h += '<button class="hp-emo" data-a="emote" aria-label="表情">' + ic('smile') + '</button></footer>';
@@ -384,7 +412,18 @@
     $('#hpmyhint').textContent = s.passed[0] ? '已過關' : myTurn() ? '點我翻牌' : !mine ? '空手：拍對 ' + s.rules.clear + ' 次過關' : s.phase === 'over' ? '結束' : '等待';
     $('#hpmydots').innerHTML = dots(0);
     $('#hpccount').textContent = s.center.length ? '中央 ' + s.center.length + ' 張' : '';
-    $('#hpinfo').textContent = modeOf(R.mode).zh + ' · ' + PACE_ZH[s.rules.pace] + ' · 空手 ' + s.rules.clear + ' 次過關' + (s.dir < 0 ? ' · 逆向' : '');
+    $('#hpinfo').textContent = (s.T ? '團隊戰 ' + teamLabel(s.n, s.rules.teams) : modeOf(R.mode).zh) + ' · ' + PACE_ZH[s.rules.pace] + ' · 空手 ' + s.rules.clear + ' 次過關' + (s.dir < 0 ? ' · 逆向' : '');
+    var tp = $('#hptp');
+    if (tp) {
+      // 四隊以內：每隊一顆膠囊；更多隊：只放自己的隊伍，其他隊用小圓點（過關的填滿）
+      var ph = '', dotsH = '', many = s.T > 4;
+      for (var t = 0; t < s.T; t++) {
+        var mem = [], done = 0, cards = 0; for (var j = 0; j < s.n; j++) if (s.team[j] === t) { mem.push(j); if (s.passed[j]) done++; else cards += s.piles[j].length; }
+        if (many && t !== s.team[0]) { dotsH += '<em class="' + (s.tpassed[t] ? 'done' : '') + '" style="--tc:' + teamColor(t) + '" title="' + teamName(t) + '"></em>'; continue; }
+        ph += '<i class="' + (s.tpassed[t] ? 'done' : '') + (t === s.team[0] ? ' my' : '') + '" style="--tc:' + teamColor(t) + '"><em></em>' + teamName(t).charAt(0) + (s.tpassed[t] ? ' 第' + s.tpassed[t] : ' ' + done + '/' + mem.length + ' · ' + cards + '張') + '</i>';
+      }
+      tp.innerHTML = ph + (dotsH ? '<span class="hp-tdots" aria-label="其他隊伍">' + dotsH + '</span>' : '');
+    }
     $('#hpslap').classList.toggle('out', !!s.passed[0]);
   }
   function dots(i) {
@@ -613,11 +652,20 @@
           wait = Math.max(wait, 1000);
         }
       } else if (e.t === 'collect') {
-        after(520, function () { collectAnim(e.seats); });
+        var dest = e.to && e.to.length ? e.to.map(function (x) { return x.seat; }) : e.seats;
+        after(520, function () { collectAnim(dest); });
+        if (e.to && e.to.length > e.seats.length) after(700, function () { e.to.forEach(function (x) { if (e.seats.indexOf(x.seat) < 0) floatAt(x.seat, '分攤 +' + x.n, 'share'); }); });
         wait = Math.max(wait, 1100);
       } else if (e.t === 'pass') {
+        if (e.auto && s.T) return;
         after(900, function () { passAnim(e.seat, e.rank); });
         wait = Math.max(wait, 1900);
+      } else if (e.t === 'teampass') {
+        if (s.phase === 'over' && e.rank === s.T) return;
+        var mine = e.team === s.team[0];
+        after(2000, function () { teamPassAnim(e); });
+        if (mine) after(2100, function () { var m = e.seats.filter(function (j) { return j; }); if (m.length) quip(pick(m), 'win'); });
+        wait = Math.max(wait, 3200);
       } else if (e.t === 'reset') {
         after(1000, function () { var who = R && R.s.turn; banner('鬼牌！從 1 重新開始', who === 0 ? '輪到你翻' : R ? R.seats[who].name + ' 先翻' : ''); });
       } else if (e.t === 'reshuffle') {
@@ -650,9 +698,20 @@
   }
   function passAnim(seat, rank) {
     sfx('pass'); quip(seat, 'pass');
-    banner(seat === 0 ? '你過關了！' : R.seats[seat].name + ' 過關', '第 ' + rank + ' 名');
+    var s = R.s, sub = '第 ' + rank + ' 名';
+    if (s.T) {
+      var left = 0; for (var j = 0; j < s.n; j++) if (s.team[j] === s.team[seat] && !s.passed[j]) left++;
+      sub = teamName(s.team[seat]) + (left ? ' · 隊上還有 ' + left + ' 人' : ' · 全員過關');
+    }
+    banner(seat === 0 ? '你過關了！' : R.seats[seat].name + ' 過關', sub);
     confetti(seat);
     if (seat === 0) ffBar();
+  }
+  function teamPassAnim(e) {
+    sfx('win');
+    banner(teamName(e.team) + ' 全員過關！', (e.team === R.s.team[0] ? '你的隊伍 · ' : '') + '隊伍第 ' + e.rank + ' 名');
+    e.seats.forEach(function (j, k) { setTimeout(function () { confetti(j); }, k * 160); });
+    ffBar();
   }
   function confetti(seat) {
     if (!anim()) return;
@@ -703,7 +762,9 @@
   function ffBar() {
     var bar = $('#hpff'); if (!bar || !R) return;
     if (R.s.passed[0] && R.s.phase !== 'over') {
-      bar.hidden = false; bar.innerHTML = '<span>你是第 ' + R.s.passed[0] + ' 名！剩下的人還在比。</span><button class="hp-btn sm" data-a="ff">' + ic('ff') + '快轉到結算</button>';
+      var s = R.s, t0 = s.T ? s.team[0] : -1, msg = '你是第 ' + s.passed[0] + ' 名！剩下的人還在比。';
+      if (t0 >= 0) msg = s.tpassed[t0] ? '你的隊伍是第 ' + s.tpassed[t0] + ' 名！剩下的隊伍還在比。' : '你過關了！隊友還在努力，幫 TA 們加油。';
+      bar.hidden = false; bar.innerHTML = '<span>' + esc(msg) + '</span><button class="hp-btn sm" data-a="ff">' + ic('ff') + '快轉到結算</button>';
     } else bar.hidden = true;
   }
   function fastForward() {
@@ -755,50 +816,64 @@
     R.ended = true; clearTimers(); ls('warmth.heart.live', null);
     var S2 = SFX(); if (S2) try { S2.heart(false); } catch (e) { /* 略過 */ }
     var s = R.s, res = E.results(s), me = res.filter(function (x) { return x.seat === 0; })[0];
-    var newAch = record(res, me);
-    if (me && me.rank === 1) sfx('win'); else sfx('pass', { pitch: 0.8 });
-    S.last = { res: res, newAch: newAch, seats: R.seats, room: R.room, mode: R.mode };
+    var teams = s.T ? E.teamResults(s) : [], myTeam = s.T ? teams.filter(function (x) { return x.team === s.team[0]; })[0] : null;
+    var newAch = record(res, me, myTeam);
+    if (myTeam ? myTeam.rank === 1 : me && me.rank === 1) sfx('win'); else sfx('pass', { pitch: 0.8 });
+    S.last = { res: res, teams: teams, myTeam: myTeam, newAch: newAch, seats: R.seats, room: R.room, mode: R.mode };
     resultScreen();
   }
-  function record(res, me) {
+  function record(res, me, myTeam) {
     if (!me) return [];
-    ST.games++; if (me.rank === 1) ST.wins++;
+    var win = myTeam ? myTeam.rank === 1 : me.rank === 1;
+    ST.games++; if (win) ST.wins++;
     if (me.fast && (!ST.best || me.fast < ST.best)) ST.best = me.fast;
     ST.correct += me.correct; ST.miss += me.miss;
     if (R.mode !== 'custom') ST.modes[R.mode] = (ST.modes[R.mode] || 0) + 1;
-    ST.hist.unshift({ at: Date.now(), rank: me.rank, n: R.s.n, mode: R.mode, avg: me.avg, fast: me.fast });
+    ST.hist.unshift({ at: Date.now(), rank: myTeam ? myTeam.rank : me.rank, team: !!myTeam, n: R.s.n, mode: R.mode, avg: me.avg, fast: me.fast });
     ST.hist = ST.hist.slice(0, 30);
     var got = [], add = function (id) { if (!ST.ach[id]) { ST.ach[id] = Date.now(); got.push(id); } };
-    if (me.rank === 1) add('first');
+    if (win) add('first');
+    if (myTeam && win) add('team');
     if (R.my.some(function (ms) { return ms > 0 && ms < 200; })) add('god');
     if (!me.miss && (R.myFlips || 0) > 3) add('calm');
     if (me.maxCombo >= 10) add('combo');
-    if (me.rank === 1 && me.mostAt) add('comeback');
+    if (win && me.mostAt) add('comeback');
     if (me.last >= 5) add('slow');
     if (['classic', 'chaos', 'speed', 'memory', 'duel'].every(function (m) { return ST.modes[m]; })) add('all');
     saveSt();
     return got;
   }
   function resultScreen() {
-    var L = S.last, res = L.res, champ = res[0], seats = L.seats;
-    var h = '<div class="hp-result">' + topbar('結算', modeOf(L.mode).zh + ' · ' + res.length + ' 人');
-    h += '<div class="hp-scroll"><section class="hp-champ">' + avatar(seats[champ.seat], 'xl') + '<small>心跳冠軍</small><h2>' + esc(champ.seat === 0 ? '你' : champ.name) + '</h2><p>最快 ' + msTxt(champ.fast) + ' · 平均 ' + msTxt(champ.avg) + ' · 最高連擊 ' + champ.maxCombo + '</p></section>';
+    var L = S.last, res = L.res, champ = res[0], seats = L.seats, TR = L.teams || [];
+    var nm = function (x) { return x.seat === 0 ? '你' : x.name; };
+    var h = '<div class="hp-result">' + topbar('結算', (TR.length ? '團隊戰 ' + teamLabel(res.length, res.length / TR.length) : modeOf(L.mode).zh) + ' · ' + res.length + ' 人');
+    if (TR.length) {
+      var top = TR[0], bySeat = {}; res.forEach(function (x) { bySeat[x.seat] = x; });
+      h += '<div class="hp-scroll"><section class="hp-champ team" style="--tc:' + teamColor(top.team) + '"><div class="hp-champ-avs">' + top.seats.map(function (j) { return avatar(seats[j], 'xl'); }).join('') + '</div><small>冠軍隊伍</small><h2>' + esc(teamName(top.team)) + (L.myTeam && L.myTeam.team === top.team ? '（你的隊伍）' : '') + '</h2><p>' + esc(top.seats.map(function (j) { return nm(bySeat[j]); }).join('、')) + ' · 平均 ' + msTxt(top.avg) + ' · 正確 ' + top.correct + '</p></section>';
+      h += '<section class="hp-card"><h3>隊伍名次</h3><div class="hp-ranks">' + TR.map(function (t) {
+        return '<div class="hp-trk' + (L.myTeam && L.myTeam.team === t.team ? ' me' : '') + '" style="--tc:' + teamColor(t.team) + '"><span class="hp-rk-n">' + t.rank + '</span><span class="hp-trk-nm"><b>' + esc(teamName(t.team)) + '</b><small>' + esc(t.seats.map(function (j) { return nm(bySeat[j]); }).join('、')) + '</small></span><span class="hp-trk-avs">' + t.seats.map(function (j) { return avatar(seats[j]); }).join('') + '</span><span class="hp-trk-st">平均 ' + msTxt(t.avg) + ' · 正確 ' + t.correct + ' · 誤拍 ' + t.miss + '</span></div>';
+      }).join('') + '</div></section>';
+    } else h += '<div class="hp-scroll"><section class="hp-champ">' + avatar(seats[champ.seat], 'xl') + '<small>心跳冠軍</small><h2>' + esc(nm(champ)) + '</h2><p>最快 ' + msTxt(champ.fast) + ' · 平均 ' + msTxt(champ.avg) + ' · 最高連擊 ' + champ.maxCombo + '</p></section>';
     if (L.newAch.length) h += '<section class="hp-card ach-new"><h3>解鎖成就</h3><div class="hp-achs">' + L.newAch.map(function (id) { var a = ACH.filter(function (x) { return x.id === id; })[0]; return '<div class="hp-ach got"><i>' + ic('star') + '</i><b>' + a.zh + '</b><small>' + esc(a.note) + '</small></div>'; }).join('') + '</div></section>';
-    h += '<section class="hp-card"><h3>名次</h3><div class="hp-ranks">';
+    h += '<section class="hp-card"><h3>' + (TR.length ? '個人表現（過關順序）' : '名次') + '</h3><div class="hp-ranks">';
     res.forEach(function (x) {
       var p = seats[x.seat];
-      h += '<div class="hp-rk' + (x.seat === 0 ? ' me' : '') + '"><span class="hp-rk-n">' + x.rank + '</span>' + avatar(p) + '<span class="hp-rk-nm"><b>' + esc(x.seat === 0 ? '你' : x.name) + '</b><small>剩 ' + x.cards + ' 張</small></span>';
+      h += '<div class="hp-rk' + (x.seat === 0 ? ' me' : '') + '"><span class="hp-rk-n">' + x.rank + '</span>' + avatar(p) + '<span class="hp-rk-nm"><b>' + esc(nm(x)) + (x.team >= 0 ? ' ' + teamTag(x.team) : '') + '</b><small>剩 ' + x.cards + ' 張</small></span>';
       h += '<span class="hp-rk-st"><i><b>' + msTxt(x.fast) + '</b>最快</i><i><b>' + msTxt(x.avg) + '</b>平均</i><i><b>' + x.correct + '</b>正確</i><i><b>' + x.miss + '</b>誤拍</i><i><b>' + x.jokers + '</b>鬼牌</i><i><b>' + x.maxCombo + '</b>連擊</i></span></div>';
     });
     h += '</div></section>';
     var by = res.filter(function (x) { return x.avg; }).sort(function (a, b) { return a.avg - b.avg; }), mx = by.length ? by[by.length - 1].avg : 1;
     h += '<section class="hp-card"><h3>反應排行（平均）</h3><div class="hp-bars">' + by.map(function (x) { return '<div class="hp-bar' + (x.seat === 0 ? ' me' : '') + '"><span>' + esc(x.seat === 0 ? '你' : x.name) + '</span><i style="--w:' + Math.max(8, Math.round(x.avg / mx * 100)) + '%"></i><b>' + x.avg + ' ms</b></div>'; }).join('') + '</div></section>';
     // 賽後聊天：角色依名次說一句
-    var talk = res.filter(function (x) { return x.seat !== 0; }).slice(0, 3);
-    if (talk.length) h += '<section class="hp-card"><h3>賽後</h3><div class="hp-chat">' + talk.map(function (x) { var p = seats[x.seat]; return '<div class="hp-say">' + avatar(p) + '<p><b>' + esc(p.name) + '</b>' + esc(AI.line(p.persona, x.rank === 1 ? 'win' : 'lose')) + '</p></div>'; }).join('') + '</div></section>';
+    var tRank = {}; TR.forEach(function (t) { tRank[t.team] = t.rank; });
+    var talk = res.filter(function (x) { return x.seat !== 0; });
+    // 團隊戰：先讓隊友說話
+    if (TR.length) { var myT = L.myTeam ? L.myTeam.team : -1; talk.sort(function (a, b) { return (b.team === myT) - (a.team === myT) || a.rank - b.rank; }); }
+    talk = talk.slice(0, 3);
+    if (talk.length) h += '<section class="hp-card"><h3>賽後</h3><div class="hp-chat">' + talk.map(function (x) { var p = seats[x.seat], won = TR.length ? tRank[x.team] === 1 : x.rank === 1; return '<div class="hp-say">' + avatar(p) + '<p><b>' + esc(p.name) + '</b>' + esc(AI.line(p.persona, won ? 'win' : 'lose')) + '</p></div>'; }).join('') + '</div></section>';
     h += '</div><footer class="hp-foot"><button class="hp-btn" data-a="lobby">' + ic('home') + '大廳</button><button class="hp-btn pri" data-a="again">' + ic('replay') + '再來一局</button></footer></div>';
     show('result', h);
-    if (champ.seat === 0 && anim()) setTimeout(function () { var c = $('.hp-champ'); if (c) c.classList.add('win'); }, 50);
+    if ((TR.length ? L.myTeam && L.myTeam.rank === 1 : champ.seat === 0) && anim()) setTimeout(function () { var c = $('.hp-champ'); if (c) c.classList.add('win'); }, 50);
   }
 
   // ───────── 存檔（離開 App 時）─────────
@@ -841,6 +916,7 @@
       case 'back': goBack(); return;
       case 'quick': loadChars().then(function () { var room = { mode: 'classic', n: 4, ailv: ROOM.ailv || 3, seats: [], rules: E.mergeRules({}) }; startGame(room); }); return;
       case 'duel': loadChars().then(function () { presetRoom('duel'); saveRoom(); roomScreen(); }); return;
+      case 'team': loadChars().then(function () { presetRoom('team'); saveRoom(); roomScreen(); }); return;
       case 'room': loadChars().then(function () { roomScreen(); }); return;
       case 'online': toast('線上連線還沒開放，先和角色們練練手吧'); return;
       case 'rules': rulesScreen(); return;
@@ -888,7 +964,17 @@
       sfx('tap');
       if (name === 'seatlv') { var kk = SHEET && SHEET.seat; if (kk == null) return; ROOM.seats[kk] = Object.assign({ kind: 'auto' }, ROOM.seats[kk] || {}, { lv: +val }); saveRoom(); $$('[data-set="seatlv"]', sheetWrap).forEach(function (b) { b.classList.toggle('on', b === t); }); $('.hp-seats') && ($('.hp-seats').innerHTML = seatChips()); return; }
       if (name === 'anim') { SET.anim = val; saveSet(); $$('[data-set="anim"]', sheetWrap).forEach(function (b) { b.classList.toggle('on', b === t); }); return; }
-      if (name === 'n') { ROOM.n = +val; if (ROOM.mode === 'duel' && ROOM.n !== 2) ROOM.mode = 'custom'; if (ROOM.n === 2 && ROOM.mode === 'classic') ROOM.mode = 'duel'; }
+      if (name === 'n') {
+        ROOM.n = +val; if (ROOM.mode === 'duel' && ROOM.n !== 2) ROOM.mode = 'custom';
+        if (!E.teamsOk(ROOM.n, ROOM.rules.teams)) { ROOM.rules.teams = E.teamsOk(ROOM.n, 2) ? 2 : 0; if (!ROOM.rules.teams && ROOM.mode === 'team') ROOM.mode = 'classic'; }
+        if (ROOM.n === 2 && ROOM.mode === 'classic') ROOM.mode = 'duel';
+      }
+      else if (name === 'teams') {
+        var tv = +val; ROOM.rules.teams = tv;
+        if (!E.teamsOk(ROOM.n, tv)) ROOM.n = tv === 3 ? (ROOM.n <= 6 ? 6 : 12) : 4;
+        ROOM.rules = E.mergeRules(ROOM.rules);
+        if (ROOM.mode === 'classic' || ROOM.mode === 'team' || ROOM.mode === 'duel') ROOM.mode = tv ? 'team' : 'classic'; else ROOM.mode = 'custom';
+      }
       else if (name === 'ailv') ROOM.ailv = +val;
       else { ROOM.rules[name] = /^\d+$/.test(val) ? +val : val; ROOM.rules = E.mergeRules(ROOM.rules); ROOM.mode = 'custom'; }
       saveRoom(); roomScreen(); return;

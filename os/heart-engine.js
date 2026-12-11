@@ -14,6 +14,9 @@
  *   嚴格過關：要連續 5 次，期間只要誤拍或受罰就歸零。剩最後一人未過關時結束。
  * 加碼房規（預設全關）：雙重心跳、花色共鳴、三明治、逆向循環、嚴格過關（空手後連續 5 次）、鬼牌重置（預設開）。
  * 心跳失序（選用）：加入 12 張原創特殊牌（每種 2 張），特殊牌不參與數字配對。
+ * 團隊戰（teams＝2 或 3：每隊幾人）：座位依序輪流分隊（甲乙甲乙…），所以同隊的人不會坐在一起。
+ *   隊友分攤（tshare，預設開）：誰要收牌，就由他和還沒過關的隊友輪流平分。
+ *   全隊都過關，這一隊才算過關；只剩一隊還沒過關時結束。個人名次照樣記錄（當作隊內 MVP 參考）。
  */
 (function (G) {
   'use strict';
@@ -35,7 +38,9 @@
     double: false, suit: false, sandwich: false, jokerReset: true, reverse: false,
     call: 'both',          // both 喊數文字＋語音｜silent 無聲（只有文字）｜memory 記憶挑戰（只有語音）｜full 完全記憶（都沒有）
     strict: false, special: false,
-    share: false           // 多人分罰：好幾個人都沒拍時一起平分（預設只罰翻牌者之後第一位）
+    share: false,          // 多人分罰：好幾個人都沒拍時一起平分（預設只罰翻牌者之後第一位）
+    teams: 0,              // 團隊戰：0 個人戰｜2 兩人一隊｜3 三人一隊
+    tshare: true           // 隊友分攤收牌（團隊戰才有作用）
   };
   var PACE = { casual: { slap: 2600, flip: 1150 }, standard: { slap: 1900, flip: 780 }, fast: { slap: 1300, flip: 480 } };
 
@@ -49,8 +54,11 @@
     if (!PACE[o.pace]) o.pace = 'standard';
     if (['both', 'silent', 'memory', 'full'].indexOf(o.call) < 0) o.call = 'both';
     o.joker = !!o.joker; o.double = !!o.double; o.suit = !!o.suit; o.sandwich = !!o.sandwich; o.jokerReset = o.jokerReset !== false; o.reverse = !!o.reverse; o.strict = !!o.strict; o.special = !!o.special; o.share = !!o.share;
+    o.teams = [2, 3].indexOf(+o.teams) >= 0 ? +o.teams : 0; o.tshare = o.tshare !== false;
     return o;
   }
+  /** 這個人數能不能用這種隊伍大小（至少兩隊、而且剛好分完） */
+  function teamsOk(n, t) { t = +t || 0; return !t || (n % t === 0 && n / t >= 2); }
   function deckSize(r) { r = mergeRules(r); return r.decks * (52 + (r.joker ? 2 : 0)) + (r.special ? 12 : 0); }
 
   // 小而穩定的亂數（mulberry32）：同一個 seed 每次洗出一樣的牌，方便重播與測試
@@ -72,14 +80,18 @@
     var ps = o.players || [], n = ps.length;
     if (n < 2 || n > 16) throw new Error('人數要 2～16 人');
     var r = mergeRules(o.rules);
+    if (!teamsOk(n, r.teams)) throw new Error('團隊戰的人數要是每隊人數的倍數，而且至少兩隊');
     var s = {
       v: 1, rules: r, n: n, rng: (o.seed == null ? 20261211 : o.seed) >>> 0, step: 0, log: [],
       names: ps.map(function (p, i) { return String((p && p.name) || ('玩家' + (i + 1))); }),
       piles: [], center: [], count: r.reverse ? 13 : 1, dir: r.reverse ? -1 : 1, turn: 0, phase: 'flip', win: null, again: 0, hush: 0,
-      clears: [], passed: [], ranks: [], stats: [], last: null, flips: 0, total: 0
+      clears: [], passed: [], ranks: [], stats: [], last: null, flips: 0, total: 0,
+      T: r.teams ? n / r.teams : 0, team: [], tranks: [], tpassed: []
     };
     var deck = shuffle(s, buildDeck(r)); s.total = deck.length;
+    for (var t = 0; t < s.T; t++) s.tpassed.push(0);
     for (var i = 0; i < n; i++) {
+      s.team.push(s.T ? i % s.T : -1);
       s.piles.push([]); s.clears.push(0); s.passed.push(0);
       s.stats.push({ fast: 0, sum: 0, hits: 0, correct: 0, miss: 0, last: 0, jokers: 0, combo: 0, maxCombo: 0, maxCards: 0, mostAt: 0, penalties: 0 });
     }
@@ -197,14 +209,26 @@
     return { ok: true, events: push(s, ev) };
   }
 
+  /** 隊友（含自己，從自己開始依座位順序；已過關的不算） */
+  function mates(s, i) {
+    var a = [i]; if (!s.T) return a;
+    for (var k = 1; k < s.n; k++) { var j = (i + k) % s.n; if (s.team[j] === s.team[i] && !s.passed[j]) a.push(j); }
+    return a;
+  }
   function give(s, losers, ev, why) {
     if (!losers.length) return;
-    var cards = s.center.splice(0), k;
-    if (losers.length === 1) for (k = 0; k < cards.length; k++) s.piles[losers[0]].push(cards[k]);
-    else for (k = 0; k < cards.length; k++) s.piles[losers[k % losers.length]].push(cards[k]);
-    var got = losers.map(function (i) { return Math.floor(cards.length / losers.length) + (losers.indexOf(i) < cards.length % losers.length ? 1 : 0); });
-    losers.forEach(function (i) { var st = s.stats[i]; st.combo = 0; st.penalties++; if (s.rules.strict) s.clears[i] = 0; });
-    ev.push({ t: 'collect', seats: losers.slice(), got: got, cards: cards.length, why: why });
+    var cards = s.center.splice(0), k, to = [], got = {};
+    // 先依受罰的人平分，再（團隊戰＋隊友分攤）把每人那一份交給他和隊友輪流拿
+    var share = s.T && s.rules.tshare;
+    losers.forEach(function (i, li) {
+      var part = []; for (k = li; k < cards.length; k += losers.length) part.push(cards[k]);
+      var who = share ? mates(s, i) : [i];
+      part.forEach(function (c, q) { var j = who[q % who.length]; s.piles[j].push(c); got[j] = (got[j] || 0) + 1; });
+      who.forEach(function (j) { if (got[j] && to.indexOf(j) < 0) to.push(j); });
+    });
+    losers.forEach(function (i) { var st = s.stats[i]; st.combo = 0; st.penalties++; });
+    if (s.rules.strict) to.concat(losers).forEach(function (i) { s.clears[i] = 0; });
+    ev.push({ t: 'collect', seats: losers.slice(), got: losers.map(function (i) { return got[i] || 0; }), to: to.map(function (j) { return { seat: j, n: got[j] }; }), cards: cards.length, why: why });
     trackMost(s);
   }
 
@@ -251,17 +275,35 @@
     else ev.push({ t: 'turn', seat: s.turn, call: s.count });
   }
 
-  function pass(s, i, ev) {
+  // auto＝不是自己打出來的過關（只剩一人／一隊時、或提前結算時直接排名）
+  function pass(s, i, ev, auto) {
     if (s.passed[i]) return;
     s.ranks.push(i); s.passed[i] = s.ranks.length;
-    ev.push({ t: 'pass', seat: i, rank: s.ranks.length });
+    ev.push(auto ? { t: 'pass', seat: i, rank: s.ranks.length, auto: true } : { t: 'pass', seat: i, rank: s.ranks.length });
+    if (s.T) {
+      var t = s.team[i];
+      if (!s.tpassed[t] && members(s, t).every(function (j) { return s.passed[j]; })) {
+        s.tranks.push(t); s.tpassed[t] = s.tranks.length;
+        ev.push({ t: 'teampass', team: t, rank: s.tranks.length, seats: members(s, t) });
+      }
+    }
   }
+  function members(s, t) { var a = []; for (var i = 0; i < s.n; i++) if (s.team[i] === t) a.push(i); return a; }
+  function teamsLeft(s) { var a = []; for (var t = 0; t < s.T; t++) if (!s.tpassed[t]) a.push(t); return a; }
+  // 剩下的人依「過關進度多、手上牌少」排序
+  function byProgress(s) { return function (a, b) { return s.clears[b] - s.clears[a] || s.piles[a].length - s.piles[b].length || a - b; }; }
   function endCheck(s, ev) {
-    var left = unfinished(s);
-    if (left.length > 1) return false;
-    if (left.length === 1) pass(s, left[0], ev);
+    if (s.T) {
+      var tl = teamsLeft(s);
+      if (tl.length > 1) return false;
+      unfinished(s).sort(byProgress(s)).forEach(function (i) { pass(s, i, ev, true); });
+    } else {
+      var left = unfinished(s);
+      if (left.length > 1) return false;
+      if (left.length === 1) pass(s, left[0], ev, true);
+    }
     s.phase = 'over'; s.win = null;
-    ev.push({ t: 'over', ranks: s.ranks.slice() });
+    ev.push({ t: 'over', ranks: s.ranks.slice(), tranks: s.tranks.slice() });
     return true;
   }
 
@@ -269,9 +311,15 @@
   function finish(s) {
     if (s.phase === 'over') return { ok: false, events: [] };
     var ev = [];
-    unfinished(s).sort(function (a, b) { return s.clears[b] - s.clears[a] || s.piles[a].length - s.piles[b].length || a - b; })
-      .forEach(function (i) { pass(s, i, ev); });
-    s.phase = 'over'; s.win = null; ev.push({ t: 'over', ranks: s.ranks.slice(), early: true });
+    if (s.T) {
+      // 團隊戰：還沒過關的隊伍依「隊上剩下的牌少、過關進度多」排名，再一隊一隊結算
+      var left = function (t) { return members(s, t).filter(function (j) { return !s.passed[j]; }); };
+      var cardsOf = function (t) { return left(t).reduce(function (x, j) { return x + s.piles[j].length; }, 0); };
+      var clrOf = function (t) { return left(t).reduce(function (x, j) { return x + s.clears[j]; }, 0); };
+      teamsLeft(s).sort(function (a, b) { return cardsOf(a) - cardsOf(b) || clrOf(b) - clrOf(a) || a - b; })
+        .forEach(function (t) { left(t).sort(byProgress(s)).forEach(function (i) { pass(s, i, ev, true); }); });
+    } else unfinished(s).sort(byProgress(s)).forEach(function (i) { pass(s, i, ev, true); });
+    s.phase = 'over'; s.win = null; ev.push({ t: 'over', ranks: s.ranks.slice(), tranks: s.tranks.slice(), early: true });
     return { ok: true, events: push(s, ev) };
   }
 
@@ -283,6 +331,7 @@
       counts: s.piles.map(function (p) { return p.length; }), center: s.center.length, top: top,
       window: s.win ? { kind: s.win.kind, why: s.win.why || '', flipper: s.win.flipper, slapped: s.win.slaps.map(function (x) { return x.seat; }) } : null,
       passed: s.passed.slice(), clears: s.clears.slice(), ranks: s.ranks.slice(), me: seat, hush: s.hush,
+      T: s.T, team: s.team.slice(), tranks: s.tranks.slice(), tpassed: s.tpassed.slice(),
       stats: s.stats.map(function (st) { return { fast: st.fast, avg: avgOf(st), correct: st.correct, miss: st.miss, jokers: st.jokers, maxCombo: st.maxCombo, last: st.last }; })
     };
   }
@@ -290,7 +339,18 @@
     var order = s.ranks.slice(); for (var i = 0; i < s.n; i++) if (order.indexOf(i) < 0) order.push(i);
     return order.map(function (i, k) {
       var st = s.stats[i];
-      return { seat: i, name: s.names[i], rank: k + 1, cards: s.piles[i].length, fast: st.fast, avg: avgOf(st), correct: st.correct, miss: st.miss, jokers: st.jokers, maxCombo: st.maxCombo, last: st.last, penalties: st.penalties, mostAt: st.mostAt };
+      return { seat: i, name: s.names[i], rank: k + 1, team: s.T ? s.team[i] : -1, cards: s.piles[i].length, fast: st.fast, avg: avgOf(st), correct: st.correct, miss: st.miss, jokers: st.jokers, maxCombo: st.maxCombo, last: st.last, penalties: st.penalties, mostAt: st.mostAt };
+    });
+  }
+  /** 團隊戰結算：隊伍名次、隊員（依個人名次）、合計 */
+  function teamResults(s) {
+    if (!s.T) return [];
+    var res = results(s), order = s.tranks.slice(); for (var t = 0; t < s.T; t++) if (order.indexOf(t) < 0) order.push(t);
+    return order.map(function (t, k) {
+      var ms = res.filter(function (x) { return x.team === t; }), hits = 0, sum = 0;
+      ms.forEach(function (x) { var st = s.stats[x.seat]; hits += st.hits; sum += st.sum; });
+      return { team: t, rank: k + 1, seats: ms.map(function (x) { return x.seat; }), cards: ms.reduce(function (a, x) { return a + x.cards; }, 0),
+        correct: ms.reduce(function (a, x) { return a + x.correct; }, 0), miss: ms.reduce(function (a, x) { return a + x.miss; }, 0), avg: hits ? Math.round(sum / hits) : 0 };
     });
   }
   /** 檢查：牌的總數永遠不變（牌堆＋中央） */
@@ -300,7 +360,7 @@
 
   var API = {
     SUITS: SUITS, RANK_ZH: RANK_ZH, SPECIALS: SPECIALS, RULES_DEF: RULES_DEF, PACE: PACE,
-    mergeRules: mergeRules, deckSize: deckSize, setup: setup, flip: flip, slap: slap, close: close,
+    mergeRules: mergeRules, deckSize: deckSize, teamsOk: teamsOk, teamResults: teamResults, setup: setup, flip: flip, slap: slap, close: close,
     view: view, finish: finish, results: results, census: census, label: label, callZh: callZh, triggerOf: triggerOf
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

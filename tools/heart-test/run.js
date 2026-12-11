@@ -211,6 +211,66 @@ sect('AI');
   ['genki', 'tsundere', 'kuudere', 'tennen', 'cool', 'gentle'].forEach((p) => ['fast', 'last', 'miss', 'joker', 'pass', 'win', 'lose'].forEach((k) => ok(AI.line(p, k), p + ' 有「' + k + '」台詞')));
 }
 
+sect('團隊戰');
+{
+  const s4 = E.setup({ players: players(4), rules: { teams: 2 }, seed: 3 });
+  eq([s4.T, s4.team], [2, [0, 1, 0, 1]], '2v2：座位輪流分隊（甲乙甲乙）');
+  const s6 = E.setup({ players: players(6), rules: { teams: 3 }, seed: 3 });
+  eq([s6.T, s6.team], [2, [0, 1, 0, 1, 0, 1]], '3v3：兩隊、輪流坐');
+  const s62 = E.setup({ players: players(6), rules: { teams: 2 }, seed: 3 });
+  eq([s62.T, s62.team], [3, [0, 1, 2, 0, 1, 2]], '6 人兩人一隊：三隊');
+  const s0 = E.setup({ players: players(5), rules: {}, seed: 3 });
+  eq([s0.T, s0.team], [0, [-1, -1, -1, -1, -1]], '個人戰沒有隊伍');
+  ok(!E.teamsOk(4, 3) && !E.teamsOk(2, 2) && !E.teamsOk(3, 3) && E.teamsOk(6, 3) && E.teamsOk(12, 3) && E.teamsOk(16, 2) && E.teamsOk(5, 0), 'teamsOk：要剛好分完、而且至少兩隊');
+  ok((() => { try { E.setup({ players: players(4), rules: { teams: 3 } }); return false; } catch (e) { return true; } })(), '4 人不能 3 人一隊');
+  ok((() => { try { E.setup({ players: players(2), rules: { teams: 2 } }); return false; } catch (e) { return true; } })(), '2 人不能組隊（只有一隊）');
+  eq(E.mergeRules({ teams: 5 }).teams, 0, '奇怪的隊伍大小 → 個人戰');
+  eq(E.mergeRules({}).tshare, true, '隊友分攤預設開');
+
+  // 隊友分攤：P2（座位 1）最後拍 → 中央 5 張由座位 1、3 輪流拿（3＋2）
+  const hit = (rules, pre) => {
+    const s = rig(4, [[1, 9, 9], [9, 9], [9, 9], [9, 9]], Object.assign({ teams: 2 }, rules));
+    s.center = [C(5), C(6), C(7), C(8)]; s.total = E.census(s); if (pre) pre(s);
+    E.flip(s, 0); E.slap(s, 0, 300); E.slap(s, 2, 320); if (!s.passed[3]) E.slap(s, 3, 400);
+    const r = E.close(s), col = r.events.filter((e) => e.t === 'collect')[0];
+    return { s, col };
+  };
+  let h = hit({});
+  eq(h.col.seats, [1], '受罰的是最後拍（沒拍）的人');
+  eq(h.col.to, [{ seat: 1, n: 3 }, { seat: 3, n: 2 }], '隊友分攤：受罰者 3 張、隊友 2 張');
+  eq([h.s.piles[1].length, h.s.piles[3].length], [5, 4], '牌真的進了兩個人的牌堆');
+  eq(E.census(h.s), h.s.total, '分攤後總數不變');
+  eq([h.s.stats[1].penalties, h.s.stats[3].penalties], [1, 0], '受罰次數只算在受罰者身上');
+  h = hit({ tshare: false });
+  eq(h.col.to, [{ seat: 1, n: 5 }], '關掉隊友分攤：自己收全部');
+  h = hit({}, (s) => { s.piles[3] = []; s.passed[3] = 1; s.ranks = [3]; s.total = E.census(s); });
+  eq(h.col.to, [{ seat: 1, n: 5 }], '隊友已過關：不會被分到牌');
+
+  // 全隊過關：座位 0、2 空手、拍對一次就過關 → 甲隊第 1；只剩乙隊 → 結束
+  const s = rig(4, [[], [1, 9], [], [9, 9]], { teams: 2, clear: 1 }, 1);
+  E.flip(s, 1); E.slap(s, 0, 200); E.slap(s, 2, 250); E.slap(s, 3, 300); const r = E.slap(s, 1, 500);
+  const tp = r.events.filter((e) => e.t === 'teampass');
+  eq(tp.map((e) => [e.team, e.rank]), [[0, 1], [1, 2]], '甲隊全員過關 → 第 1；只剩乙隊 → 第 2');
+  eq(s.phase, 'over', '只剩一隊還沒過關就結束（即使那一隊還有兩個人）');
+  eq(s.ranks.length, 4, '每個人都有個人名次');
+  eq(s.tranks, [0, 1], '隊伍名次');
+  const tr = E.teamResults(s);
+  eq(tr.map((x) => [x.team, x.rank, x.seats]), [[0, 1, [0, 2]], [1, 2, [1, 3]]], 'teamResults：隊伍與隊員（依個人名次；同分看座位）');
+  eq(E.results(s).map((x) => x.team), [0, 0, 1, 1], 'results 帶隊伍');
+  eq(E.view(s, 0).tranks, [0, 1], 'view 看得到隊伍名次');
+
+  // 只有一位隊友過關：還不算隊伍過關
+  const u = rig(4, [[], [1, 9], [9], [9, 9]], { teams: 2, clear: 1 }, 1);
+  E.flip(u, 1); E.slap(u, 0, 200); E.slap(u, 2, 250); E.slap(u, 3, 300); E.slap(u, 1, 500);
+  eq([u.passed[0], u.tranks.length, u.phase === 'over'], [1, 0, false], '只有一位隊友過關：隊伍還沒過關、繼續');
+
+  // 提前結算：每隊都有名次
+  const f = E.setup({ players: players(6), rules: { teams: 2 }, seed: 9 });
+  for (let k = 0; k < 30 && f.phase === 'flip'; k++) { E.flip(f, f.turn); if (f.phase !== 'flip') E.close(f); }
+  E.finish(f);
+  eq([f.phase, f.tranks.length, new Set(f.tranks).size, f.ranks.length], ['over', 3, 3, 6], '提前結算：三隊都有名次、六人都有名次');
+}
+
 sect('整局模擬（AI 對 AI）');
 const GAMES = +process.argv[2] || 300;
 let flips = 0, longest = 0, done = 0, stuck = 0, capped = 0;
@@ -244,6 +304,40 @@ for (let g = 0; g < GAMES; g++) {
   flips += s.flips; longest = Math.max(longest, s.flips);
 }
 ok(stuck === 0, GAMES + ' 局都下得完（卡住 ' + stuck + ' 局）');
+// 團隊戰整局模擬
+let tdone = 0, tflips = 0;
+const TG = Math.max(30, Math.round(GAMES / 4));
+for (let g = 0; g < TG; g++) {
+  const opt = [[4, 2], [6, 3], [6, 2], [8, 2], [12, 3], [16, 2], [12, 2]][g % 7], n = opt[0];
+  const rules = Object.assign({ teams: opt[1], tshare: g % 5 !== 4 }, rulesets[g % rulesets.length]);
+  const s = E.setup({ players: players(n), rules, seed: 5000 + g });
+  let x = g * 131 + 7; const rnd = () => ((x = (x * 16807) % 2147483647) / 2147483647);
+  const profs = Array.from({ length: n }, (_, i) => AI.prof(1 + ((i * 3) % 5), AI.PERSONAS[i % 6].id));
+  let guard = 0, okAll = true;
+  while (s.phase !== 'over' && guard++ < 40000) {
+    if (s.phase === 'flip') {
+      if (!E.flip(s, s.turn).ok) { okAll = false; break; }
+      const acts = [];
+      for (let i = 0; i < n; i++) if (!s.passed[i]) { const a = AI.react(E.view(s, i), profs[i], rnd); if (a.slap) acts.push([i, a.ms]); }
+      acts.sort((a, b) => a[1] - b[1]);
+      const lim = E.PACE[s.rules.pace].slap;
+      acts.forEach(([i, ms]) => { if (ms <= lim && s.phase !== 'over') E.slap(s, i, ms); });
+      if (s.phase === 'slap' || s.phase === 'miss') E.close(s);
+    } else E.close(s);
+    if (E.census(s) !== s.total) { okAll = false; console.log('  團隊戰總數錯誤', g); break; }
+  }
+  if (s.phase !== 'over') E.finish(s);
+  ok(okAll, '團隊戰第 ' + g + ' 局流程正常');
+  eq([s.ranks.length, new Set(s.ranks).size], [n, n], '團隊戰第 ' + g + ' 局：每個人都有名次');
+  eq([s.tranks.length, new Set(s.tranks).size], [s.T, s.T], '團隊戰第 ' + g + ' 局：每隊都有名次');
+  // 隊伍名次要跟「最後一位隊員過關的順序」一致
+  const lastIdx = (t) => Math.max(...s.ranks.map((i, k) => (s.team[i] === t ? k : -1)));
+  ok(s.tranks.every((t, k) => k === 0 || lastIdx(t) > lastIdx(s.tranks[k - 1])), '團隊戰第 ' + g + ' 局：隊伍名次依全隊過關的先後');
+  if (guard < 40000) tdone++;
+  tflips += s.flips;
+}
+console.log('    團隊戰 ' + TG + ' 局，自然結束 ' + tdone + ' 局，平均翻牌 ' + Math.round(tflips / TG) + ' 次');
+
 console.log('    ' + done + ' 局完成（其中 ' + capped + ' 局是嚴格過關打太久、用提前結算收尾），平均翻牌 ' + Math.round(flips / GAMES) + ' 次，最長 ' + longest + ' 次');
 
 console.log('\n' + (fail ? '✘' : '✓') + ' 大心臟：' + pass + ' 通過，' + fail + ' 失敗');
