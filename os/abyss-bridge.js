@@ -295,4 +295,34 @@
   });
   window.addEventListener('warmth:enter', function () { try { LS && LS.setItem('warmth.intro.seen', String(Date.now())); } catch (e) {} loadReal(); report(); });
   window.addEventListener('storage', function (e) { if (e.key === 'warmth.ai.rev') loadReal(); });
+
+  // ---------- 8. 開場自己的設定面板：主題多一個「紫晶之心」 ----------
+  // 紫晶之心是另一頁（Amethyst.html），Abyss.html 的打包程式不認得這個主題：按鈕等它把原本六顆綁好之後才加（不會被它綁到），
+  // 點擊在外層先攔下來自己處理——存設定（外殼的 setTheme）後換到那一頁
+  function addAmethyst() {
+    var seg = document.querySelector('.seg[data-setting="theme"]');
+    if (!seg || seg.querySelector('[data-ame]')) return;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('data-ame', '1');
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', 'false');
+    b.style.gridColumn = '1 / -1';
+    b.textContent = '紫晶之心';
+    seg.appendChild(b);
+    seg.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('[data-ame]') : null;
+      if (!t) return;
+      e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+      try {
+        if (host && host.setTheme) host.setTheme('amethyst');
+        else { var st = get('warmth.intro.settings') || {}; st.theme = 'amethyst'; st.v = Math.max(3, +st.v || 0); set('warmth.intro.settings', st); }
+      } catch (er) {}
+      setTimeout(function () { try { location.replace(new URL('Amethyst.html', location.href).href); } catch (er) {} }, 80);
+    }, true);
+  }
+  if (document.documentElement.dataset.theme !== 'amethyst') {
+    if (document.readyState === 'complete') setTimeout(addAmethyst, 400);
+    else window.addEventListener('load', function () { setTimeout(addAmethyst, 400); });
+  }
 })();
