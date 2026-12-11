@@ -115,10 +115,10 @@
       { n: 'Grab', u: 'https://www.grab.com/', s: 'oauth', w: '只給合作夥伴' }
     ] },
     { k: 'video', n: '短影片與社交', d: '搜尋影片、分享內容、共同觀看、整理收藏', items: [
-      { n: '抖音', u: 'https://www.douyin.com/', s: 'self', w: '官方 MCP 只開給企業。社群的 douyin_mcp 用你自己的 Cookie 讀搜尋、影片、評論、推薦流；Douyin-mcp 用你自己掃碼登入的瀏覽器讀私信、發私信', k: 'douyin', mk: 'dy' },
+      { n: '抖音', u: 'https://www.douyin.com/', s: 'self', w: '官方 MCP 只開給企業。社群的 douyin_mcp（hhy）用你自己的 Cookie 讀搜尋、影片、評論、推薦流；douyin-mcp（pazwu）另外能下載、語音轉文字；Douyin-mcp（Lozzi1910）用你自己掃碼登入的瀏覽器讀私信、發私信', k: 'douyin', mk: 'dy' },
       { n: 'TikTok', u: 'https://www.tiktok.com/', s: 'jump', w: '同抖音。有官方嵌入播放器，但要逐支影片取得 oEmbed' },
       { n: 'bilibili', u: 'https://www.bilibili.com/', s: 'ready', w: '已經能用：一起看可以嵌入播放、讀公開的簡介與彈幕', go: 'Watch.html' },
-      { n: '小紅書', u: 'https://www.xiaohongshu.com/', s: 'jump', w: '沒有公開的內容介面' }
+      { n: '小紅書', u: 'https://www.xiaohongshu.com/', s: 'self', w: '官方沒有公開的內容介面。社群的 xhs-mcp 用你自己掃碼登入的小紅書讀搜尋、筆記全文與評論、作者主頁（唯讀，不留言、不按讚）', k: 'xhs', mk: 'xhs' }
     ] },
     // 通訊：官方都沒有給個人的聊天介面。下面兩個都是社群寫的 MCP Server，用你自己的帳號登入（有被限制、凍結的風險）
     { k: 'chat', n: '通訊', d: '讀訊息、傳訊息、群組（社群寫的，用你自己的帳號）', items: [
@@ -162,11 +162,18 @@
   // 社群的 MCP Server：跑在你自己的電腦上，餘溫要連得到還需要一條對外的通道
   var SELF = {
     douyin: [
-      ['裝起來', 'hhy5562877/douyin_mcp（讀搜尋、影片、評論、推薦流，8 個工具）或 Lozzi1910/Douyin-mcp（讀私信、發私信，4 個工具）'],
-      ['自己登入一次', '前者要把你自己的抖音 Cookie 存成 cookies.txt；後者第一次啟動會叫你用手機掃碼。這一步餘溫不插手'],
-      ['包成 HTTP', '它們都是 stdio 的，瀏覽器碰不到：用 tools/mcp-bridge/bridge.mjs 包起來，記得加 --token'],
-      ['開一條 HTTPS 通道', 'Cloudflare Tunnel 或 ngrok 之類，拿到一個 https 網址'],
-      ['加進來', '把那個網址和 token 填進「MCP Server」。發私信屬於「發文與傳訊息」，每一次都還是要你點頭']
+      ['挑一台', 'hhy5562877/douyin_mcp（唯讀，8 個工具）；pazwusimple-netizen/douyin-mcp（讀＋下載、OCR、語音轉文字，16 個工具）；或 Lozzi1910/Douyin-mcp（讀私信、發私信，4 個工具）。都是社群寫的、非官方，建議用小號'],
+      ['自己登入一次', 'hhy 那台：把你自己的抖音 Cookie 存成那個資料夾的 cookies.txt；pazwu 那台：在它的資料夾跑 uv run login.py 用抖音 App 掃碼；Lozzi1910 那台第一次啟動會叫你掃碼。這一步餘溫不插手'],
+      ['包成 HTTP', 'node tools/mcp-bridge/services.mjs douyin --token 自己取一組字（WARMTH_DOUYIN_DIR＝那個資料夾；pazwu 那台是 douyin2、WARMTH_DOUYIN2_DIR）'],
+      ['開一條 HTTPS 通道', 'Cloudflare Tunnel 或 ngrok 之類，拿到一個 https 網址（在同一台電腦上用可以直連 http://localhost）'],
+      ['加進來', '到工具市集「抖音（唯讀，hhy）」或「抖音（搜尋＋下載＋轉文字）」一鍵帶入，Bearer Token 填同一組 token。下載、轉文字每一次都要你點頭；發私信屬於「發文與傳訊息」，也每一次都要你點頭']
+    ],
+    xhs: [
+      ['裝起來', 'clone haoyu-haoyu/xhs-mcp，pip install mcp playwright httpx tenacity xhshow browser-cookie3，再 playwright install chromium（Python 3.10 以上）。作者的授權是「僅限非商業學習用途」'],
+      ['包成 HTTP', '設 WARMTH_XHS_DIR＝那個資料夾，跑 node tools/mcp-bridge/services.mjs xhs --token 自己取一組字'],
+      ['開一條 HTTPS 通道', 'Cloudflare Tunnel 或 ngrok 之類，拿到一個 https 網址（在同一台電腦上用可以直連 http://localhost）'],
+      ['加進來', '到工具市集「小紅書（唯讀）」一鍵帶入，Bearer Token 填同一組 token，按「測連線」，會列出 5 個工具'],
+      ['自己登入一次', '在「自動化」新增一步 xhs_login（action 填 qrcode）執行：電腦上會開一個瀏覽器，用小紅書 App 掃。xhs_login 只有你自己能用，角色叫不動。建議用小號']
     ],
     wechat: [
       ['挑一台', 'iLink Bot（Howardzhangdqs/mcp-wechat-server，Windows／macOS／Linux 都行，推薦）；或只限 Windows、操作電腦版微信視窗的 1052666／panxingfeng 那兩台。都是社群寫的、非官方，建議用小號'],
@@ -259,9 +266,14 @@
     { id: 'bili', n: 'bilibili（L-Chris）', dom: 'video', kind: 'self', src: 'https://github.com/L-Chris/bilibili-mcp', tr: 'STDIO → 本機橋接器（也能 MCP_TRANSPORT=sse）', cred: '選填：B 站 Cookie 的 sessdata、bili_jct、buvid3（發評論才需要）', how: '社群／非官方（不是 B 站官方）。Python FastMCP，6 個工具：搜尋影片、字幕、影片資訊、媒體 AI 字幕、讀評論、發評論。發評論算「發文與傳訊息」，每一次都要你確認。pip install -r requirements.txt "mcp<2"。用 tools/mcp-bridge/services.mjs bili 啟動。', preset: { name: 'bilibili（本機橋接）', dom: 'video', transport: 'http', via: 'direct', url: 'http://localhost:8792/mcp', authType: 'bearer' }, match: /bili.*(lchris|8792)|8792/i },
     { id: 'bili2', n: 'bilibili（aimoyuhub）', dom: 'video', kind: 'self', src: 'https://github.com/aimoyuhub/bilibili-mcp', tr: 'Streamable HTTP（本機 http://localhost:18666/mcp，已開 CORS）', cred: '你自己的 B 站登入（bilibili-login 開瀏覽器掃碼，存成 cookies）', how: '社群／非官方，Go 寫的，MIT。自己開 HTTP 端點，瀏覽器可以直連本機。14 個工具：影片資訊、串流、下載、使用者影片、點讚、投幣、收藏、關注、留言、回覆、多帳號切換。它沒有任何驗證，只能聽 localhost，千萬不要用通道開到網路上。點讚、投幣、留言等每一次都要你確認。', preset: { name: 'bilibili（aimoyuhub 本機）', dom: 'video', transport: 'http', via: 'direct', url: 'http://localhost:18666/mcp', authType: 'none' }, match: /18666|aimoyu/i },
     { id: 'wbili', n: 'bilibili 公開資料（餘溫後端）', dom: 'video', kind: 'builtin', src: '', tr: '餘溫自己的 Supabase 函式（bili、b23）', cred: '不用登入 B 站、不用金鑰', how: '經由餘溫自己的後端，不是 MCP Server：讀公開的影片資訊、CC 字幕、彈幕，解析 b23.tv 短網址。只讀，不留言、不按讚。要先部署 supabase/functions/bili 和 b23，沒部署就是「未連接」。', builtin: 'warmth-bili' },
-    { id: 'dy', n: '抖音（唯讀）', dom: 'video', kind: 'self', how: 'hhy5562877/douyin_mcp，stdio，要經 tools/mcp-bridge 橋接。用你自己的 Cookie，8 個工具全部唯讀。非官方。', match: /douyin|抖音/i },
+    // 抖音兩台、小紅書、God's Eye View（2026-12-11 照倉庫原始碼讀過；程式碼沒有複製進餘溫，只放連結與接法）
+    { id: 'dy', n: '抖音（唯讀，hhy）', dom: 'video', kind: 'self', src: 'https://github.com/hhy5562877/douyin_mcp', tr: 'STDIO → 本機橋接器（python main.py）', cred: '你自己登入 douyin.com 的 Cookie（整串貼進那個資料夾的 cookies.txt，只在你的電腦上）', os: 'Windows／macOS／Linux，Python 3.14 以上（uv sync）', warn: '社群寫的、非官方，用你自己的抖音登入狀態：有被抖音限制的風險，建議用小號。Cookie 等於你的登入，不要傳給別人。', how: 'Python FastMCP，8 個工具全部唯讀：搜尋影片、影片詳情、評論、評論回覆、使用者資料、使用者作品、推薦流、看登入狀態。不留言、不按讚、不發私信。用 tools/mcp-bridge/services.mjs douyin 啟動（WARMTH_DOUYIN_DIR），見 docs/mcp-services.md。', preset: { name: '抖音 hhy（本機橋接）', dom: 'video', transport: 'http', via: 'direct', url: 'http://localhost:8797/mcp', authType: 'bearer' }, match: /localhost:8797|hhy5562877|douyin_mcp/i },
+    { id: 'dy2', n: '抖音（搜尋＋下載＋轉文字）', dom: 'video', kind: 'self', src: 'https://github.com/pazwusimple-netizen/douyin-mcp', tr: 'STDIO → 本機橋接器（python main.py）', cred: '你自己用抖音 App 掃碼登入（uv run login.py，Cookie 存在你電腦的 ~/.config/douyinmcp/cookies.txt）；語音轉文字另外要你自己的 ASR 金鑰（選填）', os: 'Windows／macOS／Linux，Python 3.12 以上（uv sync＋playwright install chromium）', warn: '社群寫的、非官方，用你自己的抖音登入：有被抖音限制的風險，建議用小號。下載、OCR 會存檔到你電腦的「下載／douyinmcp」；語音轉文字會用你自己的 ASR 帳號（會計費）——這幾個每一次都要你確認。', how: 'Python FastMCP，MIT，16 個工具：搜尋、影片詳情、評論、使用者、推薦流、解析分享短網址（讀）；下載影片、下載圖文、圖文 OCR、語音轉文字、批量轉寫（每次確認，存檔位置固定在它的預設下載資料夾，角色不能改）；登入、登出、掃碼只有你自己能用。和上面 hhy 那台功能重疊，挑一台就好。用 tools/mcp-bridge/services.mjs douyin2 啟動（WARMTH_DOUYIN2_DIR）。', preset: { name: '抖音 douyin-mcp（本機橋接）', dom: 'video', transport: 'http', via: 'direct', url: 'http://localhost:8798/mcp', authType: 'bearer' }, match: /localhost:8798|pazwusimple|douyin-mcp/i },
+    { id: 'xhs', n: '小紅書（唯讀）', dom: 'browser', kind: 'self', src: 'https://github.com/haoyu-haoyu/xhs-mcp', tr: 'STDIO → 本機橋接器（python server.py）', cred: '你自己用小紅書 App 掃碼登入（在萬物互聯跑 xhs_login，電腦上會開一個瀏覽器）；Cookie 存在那個資料夾的 config/cookies.json', os: 'Windows／macOS／Linux，Python 3.10 以上＋Playwright Chromium', warn: '社群寫的、非官方，作者的授權寫「僅限非商業學習用途」。用你自己的小紅書登入：有被限制的風險，建議用小號。xhs_login 除了掃碼，還能從你電腦上的 Chrome／Edge 直接讀出登入 Cookie，所以只有你自己能用，角色一律不能叫。', how: 'Python，5 個工具：搜尋筆記、筆記全文＋評論、作者主頁與近期貼文、服務狀態（讀），登入（只有你自己能用）。不留言、不按讚、不發私信。用 tools/mcp-bridge/services.mjs xhs 啟動（WARMTH_XHS_DIR）。', preset: { name: '小紅書（本機橋接）', dom: 'browser', transport: 'http', via: 'direct', url: 'http://localhost:8799/mcp', authType: 'bearer' }, match: /localhost:8799|xhs|小紅書|小红书/i },
+    { id: 'geye', n: "God's Eye View（全球即時公開資料）", dom: 'travel', kind: 'self', src: 'https://github.com/bilawalsidhu/gods-eye-view', tr: 'STDIO → 本機橋接器（它自己的 server/mcp/stdio.js）', cred: '不用登入；部分圖層要的金鑰在它自己的設定裡填（選填）', os: 'Windows／macOS／Linux，Node.js；God\'s Eye View 本身要在你電腦上開著（npm run preview）', warn: '資料都是公開來源（航班、船舶、衛星、地震、火災、公開攝影機），但「找人或找車」不是它的用途：別用公開攝影機、車牌辨識攝影機的位置去追蹤特定的人。', how: 'MIT。33 個工具全部唯讀：某區域的飛機與船、追某架飛機或某艘船、衛星過頂、地震、火災、颱風、空氣品質、公開攝影機與快照、海底電纜、區域概況，以及「在 God\'s Eye View 裡打開這個畫面」的連結。它自己的 /mcp 只收同網址的請求，所以走 stdio 入口：tools/mcp-bridge/services.mjs godseye（WARMTH_GODSEYE_DIR）。', preset: { name: "God's Eye View（本機橋接）", dom: 'travel', transport: 'http', via: 'direct', url: 'http://localhost:8800/mcp', authType: 'bearer' }, match: /localhost:8800|gods.?eye/i },
     // 通訊（2026-12-05 照倉庫原始碼讀過；程式碼沒有複製進餘溫，只放連結與接法）。
     // 都是社群寫的、非官方，用你自己的帳號登入：有被平台限制、凍結或封號的風險。shuakami/mcp-qq 目前是空倉庫，沒有列。
+    // oil-oil/kimi 不是 MCP Server（是叫本機 Kimi Code CLI 的 Agent Skill），萬物互聯接不到，也沒有列。
     { id: 'wxi', n: '微信（iLink Bot）', dom: 'chat', kind: 'self', src: 'https://github.com/Howardzhangdqs/mcp-wechat-server', tr: 'STDIO → 本機橋接器（bunx mcp-wechat-server）', cred: '你自己用微信掃碼登入（login_qrcode）；Bot Token 存在你電腦的 ~/.mcp-wechat-server/account.json', os: 'Windows／macOS／Linux，要 Bun 1.0 以上', warn: '社群寫的、非官方，走微信 iLink Bot 的介面；有被微信限制或封號的風險，建議用小號。對方要先傳一則訊息給這個 Bot，它才回得了。get_messages 固定 wait=false，不會一直等。', how: '推薦：不用開電腦版微信。TypeScript，MIT，6 個工具：登入 QR code、確認掃碼、登出、拉新訊息、傳文字、「正在輸入」。登入、掃碼、登出只有你自己能用；傳文字和「正在輸入」每一次都要你確認。用 tools/mcp-bridge/services.mjs wechat-ilink 啟動。', preset: { name: '微信 iLink（本機橋接）', dom: 'chat', transport: 'http', via: 'direct', url: 'http://localhost:8793/mcp', authType: 'bearer' }, match: /^(?!.*(localhost:879[45]|pywechat|mcp_server_wechat|wechat-mcp-server|電腦版|电脑版)).*(wechat|weixin|微信)/i },
     { id: 'wxw', n: '微信電腦版（視窗自動化）', dom: 'chat', kind: 'self', src: 'https://github.com/1052666/WeChat-MCP-Server', tr: 'STDIO → 本機橋接器（python src/mcp_server.py）', cred: '已經登入的電腦版微信（它直接操作你的微信視窗）', os: '只限 Windows 10／11', warn: '社群寫的、非官方，是操作微信視窗的 UI 自動化：跑的時候別動滑鼠鍵盤；作者寫明中文訊息可能變亂碼。有被微信限制的風險。', how: 'Python，MIT，2 個工具：傳文字給聯絡人或群、過幾秒再傳。每一次都要你確認，確認時寫出傳給誰。用 tools/mcp-bridge/services.mjs wechat-win 啟動（WARMTH_WECHAT_DIR＝你 clone 的資料夾）。', preset: { name: '微信電腦版（本機橋接）', dom: 'chat', transport: 'http', via: 'direct', url: 'http://localhost:8794/mcp', authType: 'bearer' }, match: /localhost:8794|wechat-mcp-server/i },
     { id: 'wxp', n: '微信電腦版（pywechat）', dom: 'chat', kind: 'self', src: 'https://github.com/panxingfeng/mcp_server_wechat', tr: 'STDIO → 本機橋接器（python -m mcp_server_wechat）', cred: '已經登入的電腦版微信（pywechat127 操作你的微信視窗）', os: '只限 Windows', warn: '社群寫的、非官方，UI 自動化，有被微信限制的風險。只用 stdio 版：它另外附的 SSE／HTTP 版聽 0.0.0.0，而且沒有任何驗證。群發每一次都要你確認，確認時列出每一個收件人。', how: 'Python，MIT，4 個工具：讀某一天的聊天記錄、傳一則、連傳幾則、群發給好幾個好友。讀聊天記錄算「讀取帳號資料」。pip install mcp_server_wechat，用 tools/mcp-bridge/services.mjs wechat-pyw 啟動（WARMTH_WECHAT_HISTORY＝聊天記錄存哪裡，你自己選）。', preset: { name: '微信電腦版 pywechat（本機橋接）', dom: 'chat', transport: 'http', via: 'direct', url: 'http://localhost:8795/mcp', authType: 'bearer' }, match: /localhost:8795|pywechat|mcp_server_wechat/i },

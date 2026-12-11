@@ -72,6 +72,53 @@ assert.equal(p.list[0].args.at(-3), join(dir, '.venv', 'bin', 'python'), '有 .v
 p = plan(['qq', '--token', 't'], { WARMTH_QQ_DIR: dir, WARMTH_QQ: '10001', WARMTH_PYTHON: '/py' });
 assert.equal(p.list[0].args.at(-3), '/py', 'WARMTH_PYTHON 優先');
 
+// ---------- 抖音、小紅書、God's Eye View ----------
+const d2 = mkdtempSync(join(tmpdir(), 'wsvc2-'));
+writeFileSync(join(d2, 'main.py'), '');
+p = plan(['douyin', '--token', 't'], {});
+assert.ok(p.errors[0].includes('WARMTH_DOUYIN_DIR'), '抖音沒設資料夾要說');
+p = plan(['douyin', '--token', 't'], { WARMTH_DOUYIN_DIR: d2 });
+assert.deepEqual(p.errors, []);
+assert.equal(p.list[0].url, 'http://localhost:8797/mcp');
+assert.deepEqual(p.list[0].args.slice(-2), ['python3', join(d2, 'main.py')]);
+assert.ok(p.list[0].warn.includes('cookies.txt'), '還沒放 Cookie 要提醒');
+assert.equal(p.list[0].cwd, d2, '在它自己的資料夾裡跑（from src.server import mcp）');
+writeFileSync(join(d2, 'cookies.txt'), 'x');
+p = plan(['douyin', '--token', 't'], { WARMTH_DOUYIN_DIR: d2 });
+assert.equal(p.list[0].warn, '', '有 cookies.txt 就不提醒');
+mkdirSync(join(d2, '.venv', 'bin'), { recursive: true });
+writeFileSync(join(d2, '.venv', 'bin', 'python'), '');
+p = plan(['douyin', 'douyin2', '--token', 't'], { WARMTH_DOUYIN_DIR: d2, WARMTH_DOUYIN2_DIR: d2 });
+assert.deepEqual(p.errors, []);
+assert.equal(p.list[0].args.at(-2), join(d2, '.venv', 'bin', 'python'), 'uv sync 建的 .venv 就用它的 python');
+assert.equal(p.list[1].url, 'http://localhost:8798/mcp');
+
+const dx = mkdtempSync(join(tmpdir(), 'wsvc3-'));
+writeFileSync(join(dx, 'server.py'), '');
+p = plan(['xhs', '--token', 't'], { WARMTH_XHS_DIR: dx, WARMTH_PYTHON: '/py' });
+assert.deepEqual(p.errors, []);
+assert.equal(p.list[0].url, 'http://localhost:8799/mcp');
+assert.deepEqual(p.list[0].args.slice(-2), ['/py', join(dx, 'server.py')]);
+assert.ok(p.list[0].warn.includes('xhs_login'), '還沒登入要說怎麼登');
+mkdirSync(join(dx, 'config'), { recursive: true });
+writeFileSync(join(dx, 'config', 'cookies.json'), '{}');
+assert.equal(plan(['xhs', '--token', 't'], { WARMTH_XHS_DIR: dx }).list[0].warn, '');
+
+const dg = mkdtempSync(join(tmpdir(), 'wsvc4-'));
+p = plan(['godseye', '--token', 't'], { WARMTH_GODSEYE_DIR: dg });
+assert.ok(p.errors[0].includes('stdio.js'), '資料夾不對要說');
+mkdirSync(join(dg, 'server', 'mcp'), { recursive: true });
+writeFileSync(join(dg, 'server', 'mcp', 'stdio.js'), '');
+p = plan(['godseye', '--token', 't'], { WARMTH_GODSEYE_DIR: dg });
+assert.deepEqual(p.errors, []);
+assert.equal(p.list[0].url, 'http://localhost:8800/mcp');
+assert.deepEqual(p.list[0].args.slice(-3), [join(dg, 'server', 'mcp', 'stdio.js'), '--api-base', 'http://localhost:4173'], '用它的 stdio 入口，預設讀 :4173');
+assert.equal(p.list[0].args.at(-4), process.execPath, '用跑橋接器的同一個 node');
+p = plan(['godseye', '--token', 't'], { WARMTH_GODSEYE_DIR: dg, WARMTH_GODSEYE_API: 'http://localhost:5173' });
+assert.equal(p.list[0].args.at(-1), 'http://localhost:5173');
+p = plan(['godseye', '--token', 't'], { WARMTH_GODSEYE_DIR: dg, WARMTH_GODSEYE_API: 'file:///etc' });
+assert.ok(p.errors[0].includes('WARMTH_GODSEYE_API'), '只收 http(s)');
+
 // 每台的埠都不一樣
 const ports = Object.values(SERVICES).map((s) => s.port);
 assert.equal(new Set(ports).size, ports.length);

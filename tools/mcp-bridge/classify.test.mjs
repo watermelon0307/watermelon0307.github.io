@@ -1,6 +1,7 @@
 // node tools/mcp-bridge/classify.test.mjs — 測 os/mcp.js 怎麼替社群 MCP Server 的工具分權限（不連網、不啟動任何 Server）
 //
-// 資料：fixtures/wechat-tools.json（三台微信）、fixtures/qq-tools.json（Xadeus-QQ-MCP 的 33 個工具），
+// 資料：fixtures/wechat-tools.json（三台微信）、fixtures/qq-tools.json（Xadeus-QQ-MCP 的 33 個工具）、
+// fixtures/social-tools.json（抖音兩台、小紅書、God's Eye View），
 // 都是照原始碼抄下來的工具名字、說明、annotations、參數名。另外幾個已經在工具市集裡的工具（滴滴、美團、bilibili、抖音），
 // 確保加了微信／QQ 的規則之後，它們的分類一個都沒變。
 import assert from 'node:assert/strict';
@@ -96,6 +97,52 @@ eq(M.argsFor(qq.wait_for_reply, { target: '1', timeout: 5 }).timeout, 5, '比 20
 eq(M.fixedArgs(qq.send_image, {}).length, 0, 'send_image 沒有固定參數');
 // 別台 Server 也叫 send_message，但沒有 wait_reply 參數：不加東西
 eq('wait_reply' in M.argsFor({ name: 'send_message', schema: { properties: { to: {}, text: {} } } }, { to: 'a' }), false, '沒有那個參數就不加');
+
+/* ---------- 抖音兩台、小紅書、God's Eye View（fixtures/social-tools.json） ---------- */
+const sv = fx('social-tools.json').servers;
+const dy1 = byName(sv[0].tools), dy2 = byName(sv[1].tools), xhs = byName(sv[2].tools), geye = byName(sv[3].tools);
+eq(Object.keys(dy1).length, 8, 'hhy 抖音 8 個工具');
+eq(Object.keys(dy2).length, 16, 'pazwu 抖音 16 個工具');
+eq(Object.keys(xhs).length, 5, '小紅書 5 個工具');
+// hhy 那台全部唯讀，角色都能用（照權限）
+for (const t of Object.values(dy1)) {
+  ok(['search', 'read'].includes(need(t)), 'hhy ' + t.name + ' 只是讀（' + need(t) + '）');
+  ok(!M.userOnly(t), 'hhy ' + t.name + '：角色可以用');
+}
+// pazwu 那台：讀的照讀；登入、登出、掃碼只有你自己；下載、OCR、轉文字每次都要你點頭
+for (const n of ['check_login_status', 'search_videos', 'get_video_detail', 'get_video_comments', 'get_sub_comments', 'get_user_info', 'get_user_posts', 'get_homefeed', 'resolve_share_url']) {
+  ok(['search', 'read'].includes(need(dy2[n])), 'pazwu ' + n + ' 只是讀（' + need(dy2[n]) + '）');
+  ok(!M.userOnly(dy2[n]), 'pazwu ' + n + '：角色可以用');
+}
+for (const n of ['logout', 'get_login_qrcode']) ok(M.userOnly(dy2[n]), 'pazwu ' + n + '：只有你自己能用');
+for (const n of ['download_video', 'download_aweme_images', 'ocr_aweme_images', 'transcribe_video', 'batch_transcribe']) {
+  eq(need(dy2[n]), 'order', 'pazwu ' + n + '：存檔或送去轉文字，每次確認');
+  ok(M.ALWAYS[need(dy2[n])], n + '：開了權限也每次都問');
+}
+// 下載、OCR 不讓角色挑資料夾：save_dir 一律清空（用它的預設下載資料夾）
+const dvt = { name: 'download_video', schema: dy2.download_video.inputSchema };
+assert.deepEqual(JSON.parse(JSON.stringify(M.argsFor(dvt, { aweme_id: '1', save_dir: '/etc' }))), { aweme_id: '1', save_dir: '' }); n++;
+eq(M.argsFor({ name: 'ocr_aweme_images', schema: dy2.ocr_aweme_images.inputSchema }, { aweme_id: '1', save_dir: 'C:\\Windows' }).save_dir, '', 'OCR 也一樣');
+eq(M.fixedArgs({ name: 'transcribe_video', schema: dy2.transcribe_video.inputSchema }, {}).length, 0, 'transcribe_video 沒有 save_dir，不加東西');
+eq('save_dir' in M.argsFor({ name: 'download_file', schema: { properties: { url: {} } } }, { url: 'x' }), false, '別台的 download 沒有 save_dir 就不加');
+// 小紅書：xhs_login 能從你電腦上的 Chrome／Edge 讀出 Cookie——只有你自己能用；其他都是讀
+ok(M.userOnly(xhs.xhs_login), 'xhs_login：只有你自己能用');
+for (const n of ['xhs_search', 'xhs_detail', 'xhs_creator', 'xhs_status']) {
+  ok(['search', 'read'].includes(need(xhs[n])), n + ' 只是讀（' + need(xhs[n]) + '）');
+  ok(!M.userOnly(xhs[n]), n + '：角色可以用');
+}
+eq(need(xhs.xhs_status), 'read', 'xhs_status：名字結尾是 status，照讀取算（不用每次確認）');
+ok(!M.userOnly({ name: 'check_login_status' }), '看登入狀態還是角色可以用（_login 只看結尾）');
+// God's Eye View：全部 readOnlyHint=true 的公開資料
+for (const t of Object.values(geye)) {
+  ok(['search', 'read'].includes(need(t)), 'geye ' + t.name + ' 只是讀（' + need(t) + '）');
+  ok(!M.userOnly(t), 'geye ' + t.name + '：角色可以用');
+}
+// 沒有任何一個被當成付款或傳訊息
+for (const t of [...Object.values(dy1), ...Object.values(dy2), ...Object.values(xhs), ...Object.values(geye)]) ok(!['pay', 'post'].includes(need(t)), t.name + ' 不是付款／傳訊息');
+// 名字有 status 但沾到錢：不走讀取捷徑
+eq(need({ name: 'order_status', description: 'Get order status' }), 'order', '訂單狀態照舊算訂單');
+eq(need({ name: 'resolve_payment', description: 'Resolve a payment dispute' }), 'pay', 'resolve 沾到付款不算讀');
 
 /* ---------- 真的跑一次 run()：固定參數有帶進任務、角色叫不動「只有你能用」的工具 ---------- */
 const srv = M.putServer({ name: 'QQ', url: 'http://localhost:8796/mcp', on: true, tools: Object.values(qq).map((t) => ({ name: t.name, desc: t.description, schema: t.inputSchema, ann: t.annotations, need: M.needOf(t) })) });
