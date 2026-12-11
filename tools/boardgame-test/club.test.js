@@ -50,7 +50,7 @@ module.exports = function (t) {
   t.ok(BG.catalog.list().every((e) => !e.playable), '還沒有登錄任何遊戲時，沒有一項是可遊玩');
   t.eq(BG.catalog.get('gomoku').status, 'building', '五子棋：遊戲檔沒載入時是製作中');
   t.eq(BG.catalog.get('gomoku').aiLevel, 'L0', '沒登錄時 AI 等級是 L0');
-  t.eq(BG.catalog.get('chess-western').aiLabel, '尚未支援 AI 操作', '沒有引擎的遊戲：尚未支援 AI 操作');
+  t.eq(BG.catalog.get('chess-go').aiLabel, '尚未支援 AI 操作', '沒有引擎的遊戲：尚未支援 AI 操作');
   CAT.LIST.filter((x) => x.status === 'research' || x.status === 'planned').forEach((x) => {
     t.ok(!x.seats && !x.minutes, x.name + '：沒有引擎就不編人數與時長');
     t.ok(!x.href, x.name + '：沒有引擎就沒有連結');
@@ -62,6 +62,8 @@ module.exports = function (t) {
   t.eq([ww.status, ww.href, ww.category], ['external', 'Werewolf.html#lobby', 'deduction'], '狼人殺 → Werewolf.html#lobby（獨立頁面）');
   t.eq([ty.status, ty.href, ty.category], ['prototype', 'Tycoon.html', 'economy'], '餘溫大富翁 → Tycoon.html（原型）');
   t.eq(BG.catalog.get('workshop').href, 'BoardWorkshop.html', '原創工坊 → 桌遊工坊');
+  const cw = BG.catalog.get('chess-western');
+  t.eq([cw.status, cw.href, cw.name], ['external', 'ChessClub.html', '西洋棋'], '西洋棋 → ChessClub.html（獨立頁面，名稱不變）');
 
   t.section('可遊玩只看 BG.games');
   const fake = (id, cat) => ({

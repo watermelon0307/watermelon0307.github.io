@@ -74,8 +74,10 @@
       blurb: '每個人藏著一張身份牌，靠說服與欺瞞達成自己的目標。',
       hint: '玩法細節還要再確認。' },
     // ── 棋類 ──
-    { id: 'chess-western', category: 'abstract', name: '西洋棋', en: 'Chess', status: 'planned',
-      blurb: '王車易位、吃過路兵、升變，完整規則。', hint: '需要專門的走法引擎，排在第三階段。' },
+    { id: 'chess-western', category: 'abstract', name: '西洋棋', en: 'Chess', status: 'external', href: 'ChessClub.html',
+      seats: [1, 2], minutes: [5, 40],
+      blurb: 'CHESS CLUB：3D 棋盤、完整規則（王車易位、吃過路兵、升變、三次重複、五十步、子力不足）。和 Lv.1～10 的 AI 或八種棋風的角色對弈，也能同一台裝置兩人輪流下；另有每日殘局、戰術謎題、開局教學與復盤。',
+      hint: '在 CHESS CLUB 自己的頁面裡玩；合法走法全部由自己寫的引擎判斷，AI 等級的 Elo 是設計目標、還沒正式校準。線上對戰與段位競技還沒開放。' },
     { id: 'chess-xiangqi', category: 'abstract', name: '象棋', en: 'Xiangqi', status: 'planned',
       blurb: '楚河漢界，將帥不見面。', hint: '排在第三階段。' },
     { id: 'chess-go', category: 'abstract', name: '圍棋', en: 'Go', status: 'planned',
