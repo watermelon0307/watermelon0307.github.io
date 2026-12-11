@@ -797,7 +797,7 @@
   function startFree() {
     var r = S.run, s = r.s, key = r.key;
     var humanCan = r.human >= 0 && !r.auto && s.free.left[r.human] > 0;
-    r.freeSkip = !humanCan;
+    r.freeSkip = !humanCan || r.skipKey === key;   // 切走再回來：已經選「不補充了」就不再問
     if (humanCan) startTimer(Math.min(+r.room.speak || 60, 60), function () { if (S.run === r && r.s.phase === 'free') act(-1, { t: 'endTalk' }); });
     var bots = []; for (var i = 0; i < s.n; i++) if (isBot(i) && s.free.left[i] > 0) bots.push(i);
     bots = shuffled(bots);
@@ -1168,8 +1168,13 @@
     if (v.phase === 'over') return 'over';
     if (r.spectate) return 'spec';
     if (r.auto) return 'auto';
-    if (r.playing || r.cardOpen) return 'wait';
+    if (r.cardOpen) return 'wait';
     var L = v.me ? v.me.legal : [];
+    // 正在打字（發言／補充發言／月下獨白）時，別人說話的動畫不要把輸入框換掉（iPad 會收鍵盤、看起來像重開）
+    if (r.playing) {
+      var keep = r.actMode === 'say' ? 'say' : r.actMode === 'talk' && !r.freeSkip ? 'talk' : r.actMode === 'note' ? 'note' : '';
+      return keep && L.indexOf(keep) >= 0 ? keep : 'wait';
+    }
     if (r.checking && L.indexOf('check') >= 0) return 'check';
     if (L.indexOf('pick') >= 0) return 'pick';
     if (L.indexOf('say') >= 0) return 'say';
@@ -1899,7 +1904,7 @@
     r.draft = ''; var inp = $('.en-act .en-in'); if (inp) { inp.value = ''; inp.blur(); }
     sfx('tap');
     if (mode === 'say') stopTimer();
-    else if (!(r.s.free && r.s.free.left[r.human] > 0)) { r.freeSkip = true; freeCheck(r.key); }
+    else if (!(r.s.free && r.s.free.left[r.human] > 0)) { r.freeSkip = true; r.skipKey = r.key; freeCheck(r.key); }
     r.actSig = ''; renderAct();
   }
   function leaveSheet() {
@@ -1995,7 +2000,7 @@
       case 'quick': { var inp = $('.en-act .en-in'); if (inp) { inp.value = QUICK[+v] || ''; r.draft = inp.value; sfx('tap'); try { inp.focus({ preventScroll: true }); } catch (x) { /* 略過 */ } } return; }
       case 'send': sendSpeech(); return;
       case 'pass': if (humanAct({ t: 'pass' }).ok) { stopTimer(); r.draft = ''; } return;
-      case 'freeskip': if (r) { r.freeSkip = true; r.draft = ''; stopTimer(); sfx('tap'); freeCheck(r.key); r.actSig = ''; renderAll(); } return;
+      case 'freeskip': if (r) { r.freeSkip = true; r.skipKey = r.key; r.draft = ''; stopTimer(); sfx('tap'); freeCheck(r.key); r.actSig = ''; renderAll(); } return;
       case 'vote': if (humanAct({ t: 'vote', approve: v === '1' }).ok) { stopTimer(); buzz(12); } return;
       case 'quest': if (humanAct({ t: 'quest', success: v === '1' }).ok) { stopTimer(); buzz(12); } return;
       case 'markok': if (r && r.sel.length === 1 && humanAct({ t: 'mark', target: r.sel[0] }).ok) { stopTimer(); r.sel = []; renderAll(); } return;
