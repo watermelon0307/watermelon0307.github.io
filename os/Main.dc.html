@@ -345,6 +345,33 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
             </div></sc-if>
           </div>
         </sc-if>
+        <!-- 思路、聯網搜索、選項卡（os/chat-live.js 填欄位） -->
+        <sc-if value="{{m.xThink}}" hint-placeholder-val="{{false}}">
+          <div class="in xt-wrap {{m.xlCls}}" data-xmid="{{m.xid}}" style="margin-top: {{m.mt}}; color: {{t.muted}}">
+            <button type="button" class="xt-hd" data-xl="think" data-xid="{{m.xid}}" aria-expanded="{{m.xtOpenA}}" aria-label="{{m.xtAria}}" style="background: {{t.chip}}; box-shadow: inset 0 0 0 1px {{t.line}}"><i class="xt-ic" aria-hidden="true"><b></b><b></b><b></b></i><span>{{m.xtLabel}}</span><svg class="xl-chev" aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+            <sc-if value="{{m.xtOpen}}" hint-placeholder-val="{{false}}"><div class="xt-body" style="background: {{t.chip}}; box-shadow: inset 0 0 0 1px {{t.line}}; color: {{t.text}}">
+              <sc-if value="{{m.xtNoteOn}}" hint-placeholder-val="{{true}}"><p class="xt-note">{{m.xtNote}}</p></sc-if>
+              <sc-if value="{{m.xtRawOn}}" hint-placeholder-val="{{false}}"><p class="xt-raw" style="color: {{t.muted}}">{{m.xtRaw}}</p></sc-if>
+              <sc-if value="{{m.xtMemOn}}" hint-placeholder-val="{{true}}"><div class="xt-mems"><b style="color: {{t.muted}}">想起了</b><sc-for list="{{m.xtMems}}" as="mm" hint-placeholder-count="2"><span class="xt-mem" style="background: {{t.quoteBg}}">{{mm.t}}</span></sc-for></div></sc-if>
+            </div></sc-if>
+          </div>
+        </sc-if>
+        <sc-if value="{{m.xSearch}}" hint-placeholder-val="{{false}}">
+          <div class="in xw-card {{m.xlCls}} {{m.xwCls}}" data-xmid="{{m.xid}}" role="group" aria-label="{{m.xwAria}}" style="margin-top: {{m.mt}}; background: {{t.theirs}}; color: {{t.theirsText}}; border: {{t.theirsBd}}; box-shadow: {{t.theirsSh}}; -webkit-backdrop-filter: {{t.bf}}; backdrop-filter: {{t.bf}}">
+            <div class="xw-hd"><i class="xw-ic" aria-hidden="true"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg></i><span class="xw-q"><small>{{m.xwWho}}</small><b>{{m.xwQ}}</b></span><span class="xw-en">{{m.xwEngine}}</span></div>
+            <sc-if value="{{m.xwCiteOn}}" hint-placeholder-val="{{true}}"><button type="button" class="xw-cite" data-xl="open" data-u="{{m.xwCiteU}}" aria-label="{{m.xwCiteAria}}" style="background: {{t.quoteBg}}"><small>{{m.xwCiteN}}</small><b>{{m.xwCiteT}}</b><span>{{m.xwCiteS}}</span><em>{{m.xwCiteSrc}}</em></button></sc-if>
+            <sc-if value="{{m.xwNoteOn}}" hint-placeholder-val="{{false}}"><p class="xw-note">{{m.xwNote}}</p></sc-if>
+            <sc-if value="{{m.xwMoreOn}}" hint-placeholder-val="{{true}}"><button type="button" class="xw-more" data-xl="list" data-xid="{{m.xid}}" aria-expanded="{{m.xwOpenA}}"><span>{{m.xwMoreT}}</span><svg class="xl-chev" aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button></sc-if>
+            <sc-if value="{{m.xwOpen}}" hint-placeholder-val="{{false}}"><ol class="xw-list"><sc-for list="{{m.xwItems}}" as="w" hint-placeholder-count="3"><li class="{{w.cls}}"><button type="button" class="xw-it" data-xl="open" data-u="{{w.u}}" aria-label="{{w.aria}}"><i>{{w.n}}</i><span><b>{{w.t}}</b><small>{{w.s}}</small><em>{{w.src}}</em></span></button></li></sc-for></ol></sc-if>
+          </div>
+        </sc-if>
+        <sc-if value="{{m.xChoice}}" hint-placeholder-val="{{false}}">
+          <div class="in xc-card {{m.xlCls}} {{m.xcCls}}" data-xmid="{{m.xid}}" role="group" aria-label="{{m.xcAria}}" style="margin-top: {{m.mt}}; color: {{t.text}}">
+            <div class="xc-hd"><span class="xc-tag" style="background: {{t.chip}}; box-shadow: inset 0 0 0 1px {{t.line}}">{{m.xcTag}}</span><b>{{m.xcQ}}</b></div>
+            <div class="xc-opts ns"><sc-for list="{{m.xcOpts}}" as="o" hint-placeholder-count="3"><button type="button" class="xc-opt {{o.cls}}" data-xl="pick" data-xid="{{m.xid}}" data-k="{{o.k}}" aria-pressed="{{o.on}}" aria-label="{{o.aria}}" style="--xc-d: {{o.d}}; background: {{t.theirs}}; color: {{t.theirsText}}; border: {{t.theirsBd}}; box-shadow: {{t.theirsSh}}"><i>{{o.letter}}</i><span>{{o.t}}</span></button></sc-for></div>
+            <div class="xc-ft"><span style="color: {{t.muted}}">{{m.xcHint}}</span><sc-if value="{{m.xcSendOn}}" hint-placeholder-val="{{true}}"><button type="button" class="xc-send {{m.xcSendCls}}" data-xl="send" data-xid="{{m.xid}}" aria-disabled="{{m.xcSendDis}}" style="background: {{t.sendBg}}; color: {{t.sendInk}}">{{m.xcSendT}}</button></sc-if></div>
+          </div>
+        </sc-if>
         <sc-if value="{{m.theirs}}" hint-placeholder-val="{{true}}">
           <div class="in cr-row cr-their {{m.csG}}" style="display: flex; align-items: flex-end; gap: 8px; margin-top: {{m.mt}}; max-width: 84%">
             <span class="sf cr-av" style="position: relative; width: 30px; height: 30px; flex: none; border-radius: {{dz.avR}}; background: {{npc.bg}}; color: {{npc.ink}}; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700; opacity: {{m.avatarOp}}; transition: background .5s">{{npc.mark}}<span aria-hidden="true" style="position: absolute; inset: -3px; border-radius: 50%; box-sizing: border-box; pointer-events: none; display: {{dz.n.frOn}}; background: {{dz.n.frBg}}; border: {{dz.n.frBd}}; box-shadow: {{dz.n.frSh}}; -webkit-mask: {{dz.n.frMask}}; mask: {{dz.n.frMask}}"></span><svg aria-hidden="true" sc-camel-view-box="0 0 100 100" style="position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; overflow: visible; pointer-events: none; display: {{dz.n.dOn}}"><path d="{{dz.n.p1}}" fill="{{dz.n.f1}}" stroke="{{dz.n.s1}}" stroke-width="{{dz.n.w1}}" stroke-linejoin="round" stroke-linecap="round"></path><path d="{{dz.n.p2}}" fill="{{dz.n.f2}}" stroke="{{dz.n.s2}}" stroke-width="{{dz.n.w2}}" stroke-linejoin="round" stroke-linecap="round"></path><path d="{{dz.n.p3}}" fill="{{dz.n.f3}}" stroke="{{dz.n.s3}}" stroke-width="{{dz.n.w3}}" stroke-linejoin="round" stroke-linecap="round"></path><path d="{{dz.n.p4}}" fill="{{dz.n.f4}}" stroke="{{dz.n.s4}}" stroke-width="{{dz.n.w4}}" stroke-linejoin="round" stroke-linecap="round"></path></svg></span>

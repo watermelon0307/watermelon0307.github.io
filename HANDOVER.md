@@ -242,6 +242,17 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - AI 服務頁上方的「選擇智能模型」：換的是「餘溫官方」服務的模型，不是預設時會一起設為預設；齒輪打開調配台。
 - 品牌文件裡的「自主模式」「工具模式」沒做成運行模式：要真的接排程和工具，提示詞做不到。
 
+## 7f. 聊天：連發、思路、聯網搜索、動效、選項卡（12/11）
+
+- 前端 `os/chat-live.js`＋`os/chat-live.css`（adapters.js 在聊天室載入），模板是 `os/Main.dc.html` 的 `m.xThink`／`m.xSearch`／`m.xChoice` 三個區塊；`adapters.js` 的 `mapMsg` 把 kind `thinking`、帶 `meta.search` 的 `tool`、`action.type = "choice"` 轉成 `xk: think|search|choice`。
+- 連發：`index.app.js` 的 `ywBurstPush`／`ywBurstArm`／`ywBurstGo`（每段對話一個佇列，只在記憶體）。`nnA` 每則訊息照樣做情緒、提醒等，最後的回覆交給佇列：自動＝停 2.5 秒（輸入框還在打字時 `POST /api/conversations/:id/typing` 每 2 秒延長，最多從上一則算 20 秒）；手動＝`POST /api/conversations/:id/burst` 才回（10 分鐘沒按自己回；重新整理後佇列不見了，按「說完了」時最後一則是你說的也會回）；關＝每則都回。讓人擔心的話不等。事件 `{ type: "burst", conversationId, n, mode, until }`。
+- 思路：kind `thinking` 一輪一張（`IRA.ywThink` 合併），meta `note`（回覆第一行的 `[[think text=…]]`）、`thinking`（模型的推理）、`mems`（這一輪想起、而且跟你這句有字面重疊的記憶，`Gm` 記在 `ywMemLast`，加上向量記憶 `lastNote`）。TA 開了深度思考就不要求 `[[think]]`。
+- 聯網搜索：工具 `web_search`（`nRA` 的清單最前面），搜尋在外殼 `yw-websearch.js`（`window.YWWebSearch`）：先打官方 `POST /llm/search`（Supabase 函式 llm；Secrets `TAVILY_API_KEY` 或 `BRAVE_SEARCH_KEY`，每人每天 `WARMTH_SEARCH_DAILY`，預設 80；都沒設回 501），不行就查維基百科（中文→英文）。**目前沒有設定任何搜尋金鑰，所以實際上只查得到維基百科條目，查不到新聞。** 回覆裡 `[[ref n=2]]` 標引用哪條（`ywSearchCite`；沒標就用字面重疊猜一條）。服務商不支援工具時，你明說「搜一下／查一下」才先查一次（`ywWantSearch`）。
+- 選項卡：回覆裡 `[[choice q=… options=A|B|C multi=1]]`（`ywChoices`，一則最多兩張）→ action 訊息；回答走 `POST /api/messages/:id/choice { pick: [索引] }`，卡片標 `st: done`，你的選擇變成一則「「題目」我選：…」。
+- 動效：新訊息 `xm-rise`（你的 `xm-me` 從輸入框飛上去）、表情／表情包面板 `xl-panel`、表情 `xl-emo`；系統「減少動態」或 `warmth.lowpower` 不動。
+- 開關：聊天設定（`chat-menu.js`）的「連發」「思路」「選項卡」「聯網搜索」，存在對話 settings 的 `burst`（auto|manual|off）、`think`、`choices`、`web`（false＝關）。只做了一對一聊天，群聊沒有。
+- 測試：`node tools/chat-live-test/chat-live.e2e.mjs`（假模型＋假維基百科，53 項，會存截圖）。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）
