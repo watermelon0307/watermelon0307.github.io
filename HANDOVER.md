@@ -273,6 +273,8 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
   - `W.hubBack` 接外殼的返回：依序收抽屜、收角色頁、回消息。
 - **畫面**：`hub-data.js`（索引卡）、`hub-engine.js`（解析與評分）、`hub-ui.js`、`hub-views.js`、`hub.css`。
   - **配色**：照使用者給的設計稿用深藍 `#0B1424`，不跟全站的「霧」淺色。`os/skin/Library.css` 還在載，`hub.css` 用 `html.wk #lbroot.hb` 壓過，並把 `--wk-*` 換成深藍。
+  - **液態玻璃**（12/11）：`hub-glass.css` 疊在 `hub.css` 上（夜色極光底、玻璃材質、會流動的選中塊）。細節在 `docs/character-hub.md`「液態玻璃」。
+    在 Chromium 裡，排在捲動區前面的玻璃不一定模糊得到捲動區的內容，所以會蓋住內容的玻璃列調濃到 82%，不靠模糊也看得清楚。
   - **沿用**：`library.css`、`library-community.*` 留給加入前的表單和社群上傳；`hub-ui.js` 提供 `window.WarmthLibrary` 掛勾給它們。
 - **規格**：三種寬度、點擊流程、彈窗、動畫、空狀態、載入，以及沒做的部分，見 `docs/character-hub.md`。
 - **安全**：

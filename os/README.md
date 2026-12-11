@@ -516,7 +516,7 @@ YWLive2D.look(characterId, { props: { glasses: 'off' }, lean: false });         
 ## 2026-12 新增（角色搜尋取代角色庫）
 
 - `Library.html` 改成「角色搜尋」（ANGEL.NET 角色中心）。
-  - 程式：`hub-data.js`、`hub-engine.js`、`hub-ui.js`、`hub-views.js`、`hub.css`。
+  - 程式：`hub-data.js`、`hub-engine.js`、`hub-ui.js`、`hub-views.js`、`hub.css`、`hub-glass.css`（液態玻璃）。
   - 舊的 `library.js` 和聊天列表旁的 `char-lib-ui.js` 刪了。
   - `library.css`、`library-community.*` 還在：加入前的表單、社群上傳、我的上傳。
   - `hub-ui.js` 照舊提供 `window.WarmthLibrary` 掛勾，網址 `#community`、`#official`、`#fan`、`#my`、`#fav`、`#upload`、`#mine`、`#q=…`、`#c=…` 都能直接進。

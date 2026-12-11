@@ -70,6 +70,7 @@
   // ---------- 骨架 ----------
   root.classList.add('hb');
   root.innerHTML =
+    '<div class="hb-wall" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b><b></b></div>' +   // 液態玻璃後面的夜色極光（hub-glass.css）
     '<div class="hb-app">' +
       '<header class="hb-top" id="hbtop"></header>' +
       '<div><nav class="hb-tabs" id="hbtabs" aria-label="角色搜尋分頁"></nav><nav class="hb-cats" id="hbcats" aria-label="分類"></nav></div>' +
@@ -84,6 +85,24 @@
   var $ = function (id) { return document.getElementById(id); };
   var mainEl = $('hbmain'), sideEl = $('hbside'), railEl = $('hbrail'), layerEl = $('hblayer'), toastEl = $('hbtoast'), sheetWrap = $('lbsheet'), pageEl = $('hbpage');
   H.mainEl = mainEl; H.pageEl = pageEl; H.layerEl = layerEl;
+
+  // ---------- 液態玻璃（樣式在 hub-glass.css） ----------
+  // 內容捲上去時，上緣淡進標頭的玻璃裡
+  mainEl.addEventListener('scroll', function () { root.classList.toggle('hb-scrolled', mainEl.scrollTop > 4); }, { passive: true });
+  // 有滑鼠的裝置：玻璃邊緣的高光跟著游標轉（手機不動，省電）
+  if (!REDUCE && window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    var lqF = 0, lqX = 0.3, lqY = 0;
+    root.addEventListener('pointermove', function (e) {
+      lqX = e.clientX / (window.innerWidth || 1); lqY = e.clientY / (window.innerHeight || 1);
+      if (lqF) return;
+      lqF = requestAnimationFrame(function () {
+        lqF = 0;
+        root.style.setProperty('--hb-lx', (lqX * 100).toFixed(1) + '%');
+        root.style.setProperty('--hb-ly', (lqY * 100).toFixed(1) + '%');
+        root.style.setProperty('--hb-ang', Math.round(Math.atan2(lqY - 0.5, lqX - 0.5) * 180 / Math.PI + 90) + 'deg');
+      });
+    }, { passive: true });
+  }
   var desk = function () { return !IN && window.innerWidth >= 1024; };
   H.desk = desk;
 
