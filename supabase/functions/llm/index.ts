@@ -18,7 +18,7 @@
 //   WARMTH_MODEL_AFTERGLOW／BINARY／CHAOS 選填：三種智能核心「餘溫・拾光」（GPT）「餘溫・雙星」（Gemini）「餘溫・失序」（Grok）各用哪個上游模型；
 //                         使用者在 App 選 warmth-afterglow／warmth-binary／warmth-chaos；沒設的核心改用一般模型。都扣基礎聊天額度
 //   WARMTH_VISION_AFTERGLOW／BINARY／CHAOS 選填：1＝這個核心看得懂圖
-//   WARMTH_UP_TIMEOUT_MS 選填：等上游回應最多幾毫秒（預設 90000）
+//   WARMTH_UP_TIMEOUT_MS 選填：等上游回應最多幾毫秒（預設 60000）
 //   模型名稱也可以在營運後台（AI 控制中心 → 模型管理）改，存在 warmth_config 的 llm，優先於 Secrets；上游網址只認 Secrets
 //   WARMTH_VISION        選填：1＝一般模型看得懂圖（預設 0：圖會換成一句「（對方傳了一張圖片）」）
 //   WARMTH_VISION_ADV    選填：1＝進階模型看得懂圖
@@ -398,7 +398,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   //   上游網址只認 Secrets（後台改不了：管理代碼外流時，金鑰也不會被送到別的地方）。
   //   主要模型在上游不存在（404、或原話說模型找不到／沒有可用渠道）→ 依序改用備援模型（最多試 3 個；扣的額度不變）；不存在的模型 10 分鐘內先跳過。
   //   401／403／404 這類設定錯誤不重試、通知營運；每一種錯誤回給 App 不同的代碼（upstream_auth、upstream_not_found…）。
-  const UP_TIMEOUT = () => Math.min(180_000, Math.max(10_000, Number(get("WARMTH_UP_TIMEOUT_MS")) || 90_000));   // 等上游回第一個位元組最多多久
+  const UP_TIMEOUT = () => Math.min(180_000, Math.max(10_000, Number(get("WARMTH_UP_TIMEOUT_MS")) || 60_000));   // 等上游回第一個位元組最多多久
   const modelOk = (x: unknown) => typeof x === "string" && /^[A-Za-z0-9._:/@+-]{1,100}$/.test(x.trim());
   const modelList = (x: unknown) => [...new Set((Array.isArray(x) ? x : String(x ?? "").split(",")).map((y) => String(y).trim()).filter(modelOk))].slice(0, 5);
   let llmCfgCache: { at: number; v: any } | null = null;
@@ -478,7 +478,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     }
   }
   // 等第一個位元組：還有下一次可以試的時候先只等這麼久（預設 30 秒；12/9 上游偶爾整整 90 秒沒回應，使用者乾等到失敗）
-  const UP_FIRST = () => Math.min(UP_TIMEOUT(), Math.max(8_000, Number(get("WARMTH_UP_FIRST_MS")) || 30_000));
+  const UP_FIRST = () => Math.min(UP_TIMEOUT(), Math.max(8_000, Number(get("WARMTH_UP_FIRST_MS")) || 20_000));   // 12/11：30→20 秒，最壞 20＋20＋60＝100 秒，比 App 的 120 秒先換模型或回報，不會 App 先放棄
   // 這次沒回應／上游暫時出錯：可以換下一個（或同一個模型再試一次）
   function backupCand(): { model: string; url: string; key: string; tag: string } | null {
     const key = get("WARMTH_LLM_KEY2").trim();

@@ -21766,8 +21766,24 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
         }
       };
       let ywStop = false;
+      // 串流卡住偵測（12/11）：開始寫之後太久沒有新的字（預設 30 秒；還沒出字前 60 秒，給思考時間），就當成斷線，交給「自動接著寫」，不用使用者手動重連
+      let ywIdle = 0, ywIt = 0;
+      const ywIdleMs = () => {
+        try {
+          const v = +(globalThis.localStorage?.getItem("warmth.ai.idle") || 0);
+          if (v >= 10) return v * 1e3;
+        } catch {
+        }
+        return d.trim() ? 3e4 : 6e4;
+      }, ywPing = () => {
+        clearTimeout(ywIt), ywIt = setTimeout(() => {
+          ywIdle = 1, console.warn("[llm] 串流太久沒有新內容，先斷開"), ywAC.abort();
+        }, ywIdleMs());
+      };
+      ywPing();
       try {
         for await (const O of hdA(E.body)) {
+          ywPing();
           const P = S.decode(O, { stream: true });
           y += P, !b && L.length < 2e5 && (L += P);
           let z;
@@ -21779,9 +21795,9 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
         }
       } catch (ywE) {
         if (!ywAC.signal.aborted) throw ywE;
-        ywStop = true;
+        ywIdle && !ywSg?.aborted ? 0 : ywStop = true;
       } finally {
-        ywSg?.removeEventListener("abort", ywAb);
+        clearTimeout(ywIt), ywSg?.removeEventListener("abort", ywAb);
       }
       if (y.trim() && J(y), !b && L.trim().startsWith("{")) try {
         const O = JSON.parse(L), ywC = O.choices?.[0], P = ywC?.message;
@@ -21798,6 +21814,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
       else b || !L.trim() || (Yf(L) ? ywD.html = L.slice(0, 2e3) : ywD.raw = L.trim().slice(0, 300));
       // 串流沒有 finish_reason 也沒有 [DONE] 就結束了（代理逾時、連線被關掉）：不能當成寫完了（12/8 內測：回覆停在「今天天」）
       b && !ywStop && !ywDn && !ywD.fr && !ywD.err && !p.length && d.trim() && (ywD.fr = "dropped", console.warn("[llm] 串流沒有收到結束訊號就斷了，當成沒寫完"));
+      if (ywIdle && !ywStop && !d.trim() && !p.length) throw Object.assign(new GC(`等了 ${Math.round(ywIdleMs() / 1e3)} 秒都沒有新的內容`, 408), { ywWhy: "timeout" });
       {
         ywK && (ywD.uc = 1);
         const ywR = ywK ? (f += ywB, "") : ywB;
@@ -35002,7 +35019,10 @@ class IRA {
     (this.ywSince = this.ywSince ?? []).push(n);
     this.lines.push(t), this.chain = this.chain.then(async () => {
       if (this.ywSkip?.has(n)) return;
-      this.ctx.bus.publish({ type: "typing", conversationId: this.convId, sender: this.sender, on: true }), await eQ.wait(AnA(ob(t, i.typingMsPerChar, i.typingMinMs, i.typingMaxMs), this.style.delayMult ?? 1, i.moodDelay.maxMs));
+      // 打字的停頓（12/11）：第一則不用再等（等 AI 回的時間就是在打字）；後面幾則從上一則出現時開始算，等 AI 寫的時間也算進去
+      const ywFull = AnA(ob(t, i.typingMsPerChar, i.typingMinMs, i.typingMaxMs), this.style.delayMult ?? 1, i.moodDelay.maxMs), ywGone = this.ywLast ? Date.now() - this.ywLast : 0;
+      this.ctx.bus.publish({ type: "typing", conversationId: this.convId, sender: this.sender, on: true }), await eQ.wait(n === 0 && !this.ywLast ? Math.min(ywFull, 250) : Math.max(0, ywFull - ywGone));
+      this.ywLast = Date.now();
       if (this.ywSkip?.has(n)) return;
       const s = {};
       if (n === 0 && this.style.quoteFrom?.length) {
