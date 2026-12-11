@@ -16,6 +16,16 @@
 
 ---
 
+## 0.5 感知（2026-12-11 新增）：「感知」
+
+- 設定 → **感知**（`os/Percept.html`）：二十項（睡眠、心率、步數、運動、生理期、心情、到了常去的地方、換了城市、在路上、天氣、在聽的歌、戴上耳機、新照片、在用的 App、螢幕共享、專注模式、日程、提醒事項、電量、回來了），每項預設關。
+- 判斷層 `yw-percept.js`（`window.YWPercept`，純計算＋localStorage `yw.percept.v1`）：校驗→標準化→去重→落庫→規則→合併成一次「叫醒」，附紙條（上次之後變了什麼）。`look()` 是 TA 翻細節（記進讀取紀錄）。
+- 採集端 `yw-percept-collect.js`：網頁做得到的（電量、天氣 open-meteo、位置算常去的地方／換城市、回來了、耳機、餘溫的音樂與螢幕共享、月汐）＋原生橋接；iOS 原生外掛 `native/ios/App/App/PerceptPlugin.swift`（`WarmthPercept`：HealthKit、CoreLocation、CoreMotion、MediaPlayer、AVAudioSession、Photos、EventKit、INFocusStatusCenter、UIDevice）。Android 原生採集**還沒做**（網頁那幾項照樣能用）。
+- 主程式 `index.app.js`：`ywPerceptBoot`（每 15 秒 take() 一次、排 `percept` 工作）、`ywPerceptRun`（看紙條 → 最多翻一次 → JSON 決定 sleep/look/speak → 開口走 `N1`，守主動訊息的額度、晚安、睡覺時段、正在聊天）。聊天時 `actionNote` 會帶一行近況。
+- 介面是液態玻璃（Liquid Glass）：共用元件 `os/liquid-glass.js`＋`.css`（`window.WarmthGlass`；`.lg[data-lg=circle|pill|panel]`、`.lg-on` 著色、`.lg-sw` 開關、`.lg-range` 濃度滑桿、`.lg-wall` 桌布）。Chromium 用 SVG 位移濾鏡真折射＋色散；iPhone Safari 退回模糊＋高光。濃度 0 超透明～1 全著色存 `warmth.glass.v1`，系統「降低透明度／增加對比」自動全著色。其他頁要用就引入這兩個檔、加 class，再呼叫 `WarmthGlass.mount()`。
+- 測試：`node tools/percept-test/percept.test.mjs`、`node tools/percept-test/percept-wake.test.mjs`（CI 也跑）。
+- 驗不到：iOS 真機（Swift 沒在這個沙盒編過，CI 的 iOS 工作會編）、HealthKit 背景傳送、真實模型的決定品質。
+
 ## 1. 專案是什麼
 
 - 倉庫：`watermelon0307.github.io`（GitHub Pages，直接推 `main` 就上線）
