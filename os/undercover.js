@@ -1298,7 +1298,21 @@
   window.addEventListener('wos:unpark', function () { pause(false); });
   window.addEventListener('pagehide', function () { saveLive(); var S2 = SFX(); try { if (S2) S2.stop(); } catch (e) { /* 略過 */ } });
   var rsT = 0;
-  window.addEventListener('resize', function () { clearTimeout(rsT); rsT = setTimeout(function () { if (S.run && S.screen === 'table') layout(); }, 120); });
+  window.addEventListener('resize', function () { layoutMode(); clearTimeout(rsT); rsT = setTimeout(function () { if (S.run && S.screen === 'table') layout(); }, 120); });
+  // ───────── 版面模式：只看「沒開鍵盤時」的大小（undercover.css 的 #uc.lay-pw／lay-ls／lay-xl／lay-xxl） ─────────
+  // iPad 打字描述時，外殼把 App 的高度縮成鍵盤上方那一塊；以前照當下寬高選版面，直放會變成橫放版、三欄變兩欄，整個畫面重排像重開。
+  // 輸入框有焦點、寬度沒變、只是變矮時沿用原本的版面；轉向或真的換視窗大小才重選。
+  var LAY = { w: 0, h: 0 }, LAY_CLS = ['lay-pw', 'lay-ls', 'lay-xl', 'lay-xxl'];
+  function editing() { var a = document.activeElement; return !!(a && a !== document.body && root.contains(a) && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|)$/i.test(a.getAttribute('type') || '')))); }
+  function layoutMode() {
+    var w = window.innerWidth || root.clientWidth, h = window.innerHeight || root.clientHeight;
+    if (!w || !h) return;
+    if (LAY.w && editing() && Math.abs(w - LAY.w) < 2 && h < LAY.h) return;   // 鍵盤彈出：不換版面
+    LAY.w = w; LAY.h = h;
+    var land = w > h, on = { 'lay-pw': w >= 700 && !land, 'lay-ls': land && h <= 560, 'lay-xl': land && w >= 980 && h >= 600, 'lay-xxl': land && w >= 1300 && h >= 700 };
+    LAY_CLS.forEach(function (k) { if (root.classList.contains(k) !== on[k]) root.classList.toggle(k, on[k]); });
+  }
+  layoutMode();
 
   function entry() {
     applySet();

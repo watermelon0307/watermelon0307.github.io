@@ -632,7 +632,8 @@
   function showMyCard(again) {
     var r = S.run, v = myView(), A = ART(); if (!v.me) return;
     var Ro = E.ROLES[v.me.role];
-    r.cardOpen = true;
+    // 只有開場那一次會擋住遊戲（cardOpen）；中途看一下自己的身份牌只是蓋一層，發言框、計時、AI 都照常
+    if (!again) r.cardOpen = true;
     var host = openOverlay('<div class="en-mycard' + (again ? ' again' : '') + '"><p class="en-mk">' + (again ? '你的身份・只有你看得到' : '序幕・身份降臨') + '</p>' +
       '<button type="button" class="en-big" data-a="flipme" aria-label="翻開身份牌"><span class="en-big3"><span class="b">' + (A ? A.back('identity', SET.theme) : '') + '</span><span class="f">' + (A ? A.identity(v.me.role, SET.theme) : '') + '</span></span></button>' +
       '<div class="en-myinfo"><small class="' + Ro.side + '">' + Ro.code + '・' + (Ro.side === 'dawn' ? '晨曦陣營' : '永夜陣營') + '・' + esc(Ro.tag) + '</small><b>' + esc(Ro.zh) + '</b><p>' + esc(Ro.brief) + '</p>' +
@@ -650,7 +651,7 @@
     later(function () { var b = $('.en-big'); fx('identity', { faction: v.me.side, at: b, host: root }); }, 300);
   }
   function closeMyCard() {
-    var r = S.run; closeOverlay(); if (!r) return;
+    var r = S.run; closeOverlay(); if (!r || !r.cardOpen) return;   // 中途看身份牌：收起來就好，不要重排這一回合（以前會把發言的計時重新開始）
     r.cardOpen = false;
     if (!r.booted) later(boot, 250); else { r.key = ''; schedule(); renderAll(); }
   }
@@ -737,10 +738,24 @@
   }
   function focusInput() { if (window.innerWidth >= 700) setTimeout(function () { var i = $('.en-act .en-in'); if (i) try { i.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 80); }
   function pendingOf(i) { var r = S.run; return E.pending(r.s).indexOf(i) >= 0; }
+  // 時間到、但輸入框裡已經打了字：直接替你送出（以前會整段丟掉，再跳到下一個階段）
+  function flushDraft() {
+    var r = S.run; if (!r || r.human < 0 || r.auto) return false;
+    var text = String(r.draft || inputVal() || '').trim(); if (!text) return false;
+    var s = r.s, L = E.legal(s, r.human), say = s.phase === 'speak' && L.indexOf('say') >= 0, talk = s.phase === 'free' && L.indexOf('talk') >= 0;
+    if (!say && !talk) return false;
+    var max = say && s.pass && s.pass.maxLen ? s.pass.maxLen : 80; text = text.slice(0, max);
+    var res = act(r.human, say ? { t: 'say', text: text, tags: AI.mentions(text, names(), s.n) } : { t: 'talk', text: text, tags: AI.mentions(text, names(), s.n) });
+    if (!res.ok) return false;
+    r.draft = ''; var inp = $('.en-act .en-in'); if (inp) { inp.value = ''; inp.blur(); }
+    toast('時間到，已經替你送出打好的內容');
+    return true;
+  }
   function humanTimeout() {
     var r = S.run; if (!r || r.human < 0) return;
     var s = r.s, ph = s.phase, me = r.human;
-    if (ph === 'free') { act(-1, { t: 'endTalk' }); return; }
+    if (ph === 'free') { flushDraft(); act(-1, { t: 'endTalk' }); return; }
+    if (ph === 'speak' && E.actor(s) === me && flushDraft()) { stopTimer(); return; }
     if (SET.takeover) {
       var v = vOf(me), L = E.legal(s, me), a = null, P = r.meProf, rnd = Math.random;
       if ((ph === 'pick' || ph === 'pick2') && L.indexOf('pick') >= 0) a = { t: 'pick', team: AI.pick(v, P, rnd, names()) };
@@ -798,7 +813,7 @@
     var r = S.run, s = r.s, key = r.key;
     var humanCan = r.human >= 0 && !r.auto && s.free.left[r.human] > 0;
     r.freeSkip = !humanCan || r.skipKey === key;   // 切走再回來：已經選「不補充了」就不再問
-    if (humanCan) startTimer(Math.min(+r.room.speak || 60, 60), function () { if (S.run === r && r.s.phase === 'free') act(-1, { t: 'endTalk' }); });
+    if (humanCan) startTimer(Math.min(+r.room.speak || 60, 60), function () { if (S.run === r && r.s.phase === 'free') { flushDraft(); act(-1, { t: 'endTalk' }); } });
     var bots = []; for (var i = 0; i < s.n; i++) if (isBot(i) && s.free.left[i] > 0) bots.push(i);
     bots = shuffled(bots);
     var rounds = s.free.debate ? 2 : 1, t = 800;
@@ -931,7 +946,27 @@
   window.addEventListener('wos:unpark', function () { pause(false); });
   window.addEventListener('pagehide', function () { saveLive(); var S2 = SFX(); try { if (S2) S2.stop(); } catch (e) { /* 略過 */ } });
   var rsT = 0;
-  window.addEventListener('resize', function () { clearTimeout(rsT); rsT = setTimeout(function () { if (S.run && S.screen === 'table') layout(); }, 120); });
+  window.addEventListener('resize', function () { layoutMode(); clearTimeout(rsT); rsT = setTimeout(function () { if (S.run && S.screen === 'table') layout(); }, 120); });
+  // ───────── 版面模式：只看「沒開鍵盤時」的大小（eternal.css 的 #en.lay-pw／lay-l／lay-ls／lay-xl／lay-xxl） ─────────
+  // iPad 打字時，外殼把 App 的高度縮成鍵盤上方那一塊。以前照當下的寬高選版面：直放會突然變成橫放的兩欄、橫放會從三欄變兩欄，
+  // 圓桌、玩家列表、紀錄全部換位置，看起來像整局重開；送出後鍵盤收起又換回來。
+  // 現在輸入框有焦點、寬度沒變、只是變矮時，沿用原來的版面（圓桌只是跟著變小），轉向或真的換視窗大小才重選。
+  var LAY = { w: 0, h: 0 }, LAY_CLS = ['lay-pw', 'lay-l', 'lay-ls', 'lay-xl', 'lay-xxl'];
+  function editing() { var a = document.activeElement; return !!(a && a !== document.body && root.contains(a) && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|)$/i.test(a.getAttribute('type') || '')))); }
+  function layoutMode() {
+    var w = window.innerWidth || root.clientWidth, h = window.innerHeight || root.clientHeight;
+    if (!w || !h) return;
+    if (LAY.w && editing() && Math.abs(w - LAY.w) < 2 && h < LAY.h) return;   // 鍵盤彈出：不換版面
+    LAY.w = w; LAY.h = h;
+    var land = w > h, on = {};
+    on['lay-pw'] = w >= 700 && !land;
+    on['lay-l'] = land && w >= 700;
+    on['lay-ls'] = land && h <= 560;
+    on['lay-xl'] = land && w >= 980 && h >= 600;
+    on['lay-xxl'] = land && w >= 1300 && h >= 700;
+    LAY_CLS.forEach(function (k) { if (root.classList.contains(k) !== on[k]) root.classList.toggle(k, on[k]); });
+  }
+  layoutMode();
 
   // ═════════════════════════ 牌桌畫面 ═════════════════════════
   var TABS = [['log', 'scroll', '紀錄'], ['book', 'quill', '推理手帳'], ['me', 'mask', '我的身份'], ['rule', 'book', '規則']];
@@ -1982,7 +2017,7 @@
       case 'seat': seatTap(+b.getAttribute('data-i')); return;
       case 'flipme': flipMine(); return;
       case 'gotit': sfx('tap'); closeMyCard(); return;
-      case 'mycard': sfx('card-rub', { gain: 0.5 }); showMyCard(true); return;
+      case 'mycard': if (r && r.cardOpen) return; sfx('card-rub', { gain: 0.5 }); showMyCard(true); return;
       case 'chapterx': if (r && r.chapterDone) r.chapterDone(); return;
       case 'auto':
         if (!r || r.spectate) return;
