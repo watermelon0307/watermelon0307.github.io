@@ -24522,13 +24522,18 @@ function R7(e, A, t = v7, i = false) {
   const b = [r, c].filter(Boolean).join("…") || r;
   return { at: S, matched: b, hasDay: !!a, hasClock: f, period: I };
 }
-const _fA = /(叫|喊|吵|打給)我?(起床|起來|醒)|叫醒|morning ?call|起床|叫我起/i, WfA = /提醒我|記得提醒|叫我記得|別讓我忘|不要讓我忘|到時候(叫|喊|提醒)我|記得叫我|打給我|打電話給我/;
+const _fA = /(叫|喊|吵|打給)我?(起床|起來|醒)|叫醒|morning ?call|起床|叫我起/i, WfA = /提醒我|記得提醒|叫我記得|別讓我忘|不要讓我忘|到時候(叫|喊|提醒)我|記得叫我|打給我|打電話給我|提醒一下我|记得提醒|叫我记得|别让我忘|不要让我忘|到时候(叫|喊|提醒)我|记得叫我|打给我|打电话给我/;
+// 「打給我／打個電話給我／給我打電話／打過來」（簡繁都收）：有說時間就到時候打，沒說時間就現在打；「不要打給我」不算
+const ywCallRe = /打(個|个|一?通)?(電話|电话)?(給|给)我|(給|给)我打(個|个|一?通)?(電話|电话)?|打(電話|电话)?過來|打(電話|电话)?过来|call ?me/i, ywCallNo = /(不要|不用|別|别|不准|不許|不许|沒叫你|没叫你)(再)?(打|來電|来电)|[?？]\s*$|嗎\s*$|吗\s*$/;
 function KfA(e, A, t) {
+  const yc = ywCallRe.test(e) && !ywCallNo.test(e);
   const i = R7(e, A, v7, true);
+  if (yc && (!i || i.at.getTime() <= A.getTime())) { const at = new Date(A.getTime() + 4e4); return { at, kind: "call", callKind: "ask", reason: "對方請你現在打電話給TA", eventAt: at, label: "打電話" }; }
   if (!i || i.at.getTime() <= A.getTime()) return null;
   const n = _fA.test(e), s = WfA.test(e), a = t.events.find((I) => I.keywords.some((C) => e.includes(C)));
   if (!n && !s && !a) return null;
   const g = i.at.getHours() < t.wakeCallBeforeHour;
+  if (yc && !n && !a) return { at: i.at, kind: "call", callKind: "ask", reason: "對方請你在這個時間打電話給TA", eventAt: i.at, label: "打電話" };
   if (n) return { at: i.at, kind: "call", reason: `對方請你在這個時間叫TA起床${a ? `（要${a.label}）` : ""}`, eventAt: i.at, label: a?.label ?? "起床" };
   if (a) {
     const I = new Date(i.at.getTime() - a.leadMin * 6e4);
@@ -35878,7 +35883,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "") {
   let E = null;
   if (a.type === "direct") {
     const m = KfA(t, e.now(), e.data.tuning.reminders);
-    m && ($t(e, "reminder", m.at.getTime(), { kind: m.kind, reason: m.reason, label: m.label, eventAt: m.eventAt.getTime(), sourceMessageId: C.id }, B.id), E = m, c.push(`${m.reason}：你會在 ${jF(m.at, e.now())} ${m.kind === "call" ? "打電話叫醒對方" : "傳訊息提醒對方"}`));
+    m && ($t(e, "reminder", m.at.getTime(), { kind: m.kind, callKind: m.callKind || "", reason: m.reason, label: m.label, eventAt: m.eventAt.getTime(), sourceMessageId: C.id }, B.id), E = m, c.push(`${m.reason}：你會在 ${jF(m.at, e.now())} ${m.kind === "call" ? (m.callKind === "ask" ? "打電話給對方（你答應了，系統會幫你撥出去；回覆裡可以說馬上打）" : "打電話叫醒對方") : "傳訊息提醒對方"}`));
   }
   let d = "";
   if (a.type === "direct" && !a.settings.chapterId && !n) try {
@@ -37558,7 +37563,7 @@ function oGA(e, A = {}) {
   }, care: async (I, C, B) => {
     C.character_id && await DxA(I, C.character_id, B, C.run_at);
   }, reminder: async (I, C, B) => {
-    C.character_id && (B.kind === "call" ? await Kf(I, C.character_id, { reason: a(B.reason) || "提醒", kind: "wake" }) : await br(I, C.character_id, `現在到了提醒對方的時間：${a(B.reason) || a(B.label)}。用你的方式提醒TA`));
+    C.character_id && (B.kind === "call" ? await Kf(I, C.character_id, { reason: a(B.reason) || "提醒", kind: a(B.callKind) === "ask" ? "ask" : "wake" }) : await br(I, C.character_id, `現在到了提醒對方的時間：${a(B.reason) || a(B.label)}。用你的方式提醒TA`));
   }, call_timeout: async (I, C, B) => SAA(I, a(B.callId)), call_retry: async (I, C, B) => {
     C.character_id && await Kf(I, C.character_id, { reason: a(B.reason), kind: a(B.kind) || "wake", attempt: Number(B.attempt) || 2 });
   }, order_deliver: async (I, C, B) => ywOldOrderDone(I, B), busy_reply: async (I, C, B) => WFA(I, B, C.run_at), gift_hint: async (I, C, B) => {
