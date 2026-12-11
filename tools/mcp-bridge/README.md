@@ -38,6 +38,16 @@ node tools/mcp-bridge/bridge.mjs --port 8790 --token 自己取一組字 -- <啟�
 | `mouse114514/Xadeus-QQ-MCP`（MIT） | 經 NapCat（OneBot v11）操作你自己的 QQ：讀訊息、傳文字／圖片／語音／檔案、群管理、喚醒規則、定時器；33 個工具 | stdio（FastMCP） | NapCat ＋ Python 3.11 | `services.mjs qq`（埠 8796）。**一定要 `WARMTH_QQ`**（以 `QQ_OVERRIDE` 傳入；它的 `--qq` 沒作用，沒設會用作者寫死的號碼） |
 | `shuakami/mcp-qq` | 空的倉庫，沒有程式碼 | — | — | 沒有列進工具市集 |
 
+## 抖音、小紅書、God's Eye View（2026-12-11 讀過原始碼，沒有執行）
+
+| 倉庫 | 是什麼 | 傳輸 | 餘溫怎麼接 |
+| --- | --- | --- | --- |
+| `hhy5562877/douyin_mcp` | 抖音唯讀：搜尋、影片、評論、使用者、推薦流；8 個工具。Cookie 放 `cookies.txt`，Python 3.14 | stdio（FastMCP） | `services.mjs douyin`（埠 8797），`WARMTH_DOUYIN_DIR` |
+| `pazwusimple-netizen/douyin-mcp`（MIT） | 抖音：同上＋解析短網址、下載、圖文 OCR、語音轉文字；16 個工具。掃碼登入 | stdio（FastMCP） | `services.mjs douyin2`（埠 8798），`WARMTH_DOUYIN2_DIR`。下載／OCR／轉文字每次確認，`save_dir` 固定 |
+| `haoyu-haoyu/xhs-mcp`（僅限非商業學習用途） | 小紅書唯讀：搜尋、筆記全文與評論、作者主頁；5 個工具 | stdio（mcp 1.x） | `services.mjs xhs`（埠 8799），`WARMTH_XHS_DIR`。`xhs_login` 只有你自己能用（它能讀你瀏覽器的 Cookie） |
+| `bilawalsidhu/gods-eye-view`（MIT） | 全球即時公開資料：航班、船舶、衛星、地震、火災、公開攝影機…；33 個 MCP 工具，全部唯讀 | stdio（`server/mcp/stdio.js`）；它的 HTTP `/mcp` 只收同網址 | `services.mjs godseye`（埠 8800），`WARMTH_GODSEYE_DIR`；God's Eye View 本身要開著 |
+| `oil-oil/kimi` | 不是 MCP Server：叫本機 Kimi Code CLI 的 Agent Skill | — | 沒有列進工具市集 |
+
 這幾台都是**社群寫的、非官方**，用你自己的帳號：有被微信／QQ 限制、凍結或封號的風險，建議用小號。
 權限：讀訊息算「讀取帳號資料」；傳出去（文字、圖片、語音、檔案、群公告、收回）與群組管理（禁言、踢人、改群名片）
 算「發文與傳訊息」，**每一次都要你確認，確認卡寫出傳給誰／對誰做**；登入、登出、掃碼、QQ 的喚醒規則與定時器只有你自己能用（角色一律 L0）。

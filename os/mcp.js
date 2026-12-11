@@ -157,7 +157,8 @@
   ];
   // 名字開頭就寫明是在「讀」的
   // wait_for_reply、poll_…：等對方的新訊息；screenshot_chat：截聊天畫面。都只是讀
-  var READV = /^(get|list|read|fetch|search|find|query|lookup|check|show|view|describe|wait|poll|screenshot)[_\-\s]/i;
+  // resolve_share_url（抖音）：把分享短網址解析成影片，也只是讀
+  var READV = /^(get|list|read|fetch|search|find|query|lookup|check|show|view|describe|wait|poll|screenshot|resolve)[_\-\s]/i;
   // 名字就寫明在找公開的東西：說明裡提到「收藏」只是在講用途，不是說它會碰你的帳號
   var PUBV = /^(search|find|query|lookup|browse|discover)[_\-\s]/i;
   var MINE = /profile|account|history|favorite|collection|inbox|login|session|status|friend|contact|group|member|chat|message|帳號|帐号|收藏|歷史|历史|我的|登入|登录|私訊|私信|會話|会话|訂單|订单|好友|聯絡人|联系人|群|聊天|消息|訊息/i;
@@ -169,7 +170,13 @@
   var MODN = /^(kick|mute|unmute|ban|unban|set_member_card|set_group_card|set_group_admin|set_admin|remove_member)([_\-]|$)/i;
   // 只有你自己能按的：登入、登出、掃碼，與 QQ 那台的「喚醒規則」「定時器」（會在你電腦上自己動起來）。
   // 角色一律不能用（再怎麼設都是 L0）；你自己在萬物互聯裡用，也每一次都要你確認。
-  var USERN = /^(login|logout|log_out|sign_?in|sign_?out)([_\-]|$)|qr_?code|(^|[_\-])(wake|timers?)([_\-]|$)/i;
+  // xhs_login 這種「服務名_login」也算：小紅書那台的 xhs_login 還能從你電腦上真的瀏覽器（Chrome／Edge）讀出登入 Cookie
+  var USERN = /^(login|logout|log_out|sign_?in|sign_?out)([_\-]|$)|[_\-](login|logout)$|qr_?code|(^|[_\-])(wake|timers?)([_\-]|$)/i;
+  // 會在你電腦上存檔、或把影片送去語音轉文字（用你自己的 ASR 帳號、會計費、跑很久）：抖音那台的 download_video、
+  // download_aweme_images、ocr_aweme_images、transcribe_video、batch_transcribe。不花平台的錢，但每一次都要你點頭
+  var LOCALN = /^(download|ocr)[_\-]|(^|[_\-])transcribe([_\-]|$)/i;
+  // 名字結尾就是「狀態」：xhs_status 這種（服務名開頭，所以 READV 認不出來）。照讀取算
+  var STATN = /[_\-]status$/i;
   function userOnly(t) { return USERN.test(String((t && t.name) || '')); }
   function moderate(t) { return MODN.test(String((t && t.name) || '')); }
   function needOf(t) {
@@ -178,9 +185,10 @@
     var s = nm + ' ' + String((t && t.description) || '');
     if (MODN.test(nm)) return 'post';
     if (POSTN.test(nm)) return RULES[0][1].test(s) ? 'pay' : 'post';   // 傳紅包、轉帳：照付款算
+    if (LOCALN.test(nm)) return RULES[0][1].test(s) ? 'pay' : 'order';
     // get_video_comments、read_messages 這種：名字就是在讀，說明裡出現「評論」「私信」不代表它會發出去。
     // 對方自己說它會改東西（readOnlyHint === false），或沾到錢，就不走這條捷徑。
-    if (READV.test(nm) && !MONEY.test(s)) {
+    if ((READV.test(nm) || STATN.test(nm)) && !MONEY.test(s)) {
       // 名字說在讀，但對方自己承認會改東西：名不副實，每次都要你點頭
       if (a.readOnlyHint === false) return 'order';
       return MINE.test(nm) || (MINE.test(s) && !PUBV.test(nm)) ? 'read' : 'search';
@@ -242,7 +250,9 @@
   var FIX = [
     { tool: /^send_message$/, prop: 'wait_reply', why: '不等對方回覆', set: function () { return { wait_reply: false }; } },
     { tool: /^get_messages$/, prop: 'wait', why: '不長時間等新訊息', set: function (sc) { var o = { wait: false }; if (sc.timeout) o.timeout = 10000; return o; } },
-    { tool: /^wait_for_reply$/, prop: 'timeout', why: '最多等 20 秒', set: function (sc, args) { var v = Number(args && args.timeout); return { timeout: v > 0 && v < 20 ? v : 20 }; } }
+    { tool: /^wait_for_reply$/, prop: 'timeout', why: '最多等 20 秒', set: function (sc, args) { var v = Number(args && args.timeout); return { timeout: v > 0 && v < 20 ? v : 20 }; } },
+    // 抖音那台的下載／OCR 可以指定 save_dir（任意資料夾）：一律存到它自己的預設下載資料夾（~/Downloads/douyinmcp），角色不能挑地方寫檔
+    { tool: /^(download|ocr)[_\-]/, prop: 'save_dir', why: '存到它預設的下載資料夾', set: function () { return { save_dir: '' }; } }
   ];
   function props(t) { var sc = t && (t.schema || t.inputSchema); return (sc && sc.properties && typeof sc.properties === 'object') ? sc.properties : {}; }
   // 這個工具會被固定的參數：[{ k, v, why }]

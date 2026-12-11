@@ -1,0 +1,611 @@
+{
+ "_source": "照原始碼抄下來的工具名字、說明、參數名（inputSchema 只留參數名與型別）（2026-12-11 讀過；只當分類測試的資料，不含程式碼）。God's Eye View 只抄了 10 個代表性的工具（MCP 那邊共 33 個（42 個裡有 9 個不開給 MCP），全部是 kind=query、readOnlyHint=true），說明有縮短。",
+ "servers": [
+  {
+   "repo": "https://github.com/hhy5562877/douyin_mcp",
+   "file": "src/server.py",
+   "tools": [
+    {
+     "name": "check_login_status",
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     },
+     "description": "Check if the current Douyin session is logged in."
+    },
+    {
+     "name": "search_videos",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "keyword": {
+        "type": "string"
+       },
+       "offset": {
+        "type": "integer"
+       },
+       "count": {
+        "type": "integer"
+       },
+       "search_channel": {
+        "type": "string"
+       },
+       "sort_type": {
+        "type": "integer"
+       },
+       "publish_time": {
+        "type": "integer"
+       }
+      }
+     },
+     "description": "Search for Douyin videos by keyword."
+    },
+    {
+     "name": "get_video_detail",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "aweme_id": {
+        "type": "string"
+       }
+      }
+     },
+     "description": "Get detailed information about a Douyin video."
+    },
+    {
+     "name": "get_video_comments",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "aweme_id": {
+        "type": "string"
+       },
+       "cursor": {
+        "type": "integer"
+       },
+       "count": {
+        "type": "integer"
+       },
+       "source_keyword": {
+        "type": "string"
+       }
+      }
+     },
+     "description": "Get comments for a Douyin video."
+    },
+    {
+     "name": "get_sub_comments",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "comment_id": {
+        "type": "string"
+       },
+       "cursor": {
+        "type": "integer"
+       },
+       "count": {
+        "type": "integer"
+       },
+       "source_keyword": {
+        "type": "string"
+       }
+      }
+     },
+     "description": "Get replies (sub-comments) for a Douyin comment."
+    },
+    {
+     "name": "get_user_info",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "sec_user_id": {
+        "type": "string"
+       }
+      }
+     },
+     "description": "Get Douyin user profile information."
+    },
+    {
+     "name": "get_user_posts",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "sec_user_id": {
+        "type": "string"
+       },
+       "max_cursor": {
+        "type": "string"
+       },
+       "count": {
+        "type": "integer"
+       }
+      }
+     },
+     "description": "Get videos posted by a Douyin user."
+    },
+    {
+     "name": "get_homefeed",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "tag": {
+        "type": "string"
+       },
+       "count": {
+        "type": "integer"
+       },
+       "refresh_index": {
+        "type": "integer"
+       }
+      }
+     },
+     "description": "Get recommended videos from Douyin home feed."
+    }
+   ]
+  },
+  {
+   "repo": "https://github.com/pazwusimple-netizen/douyin-mcp",
+   "file": "src/server.py",
+   "tools": [
+    {
+     "name": "check_login_status",
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     },
+     "description": "检查当前抖音Cookie的登录状态。"
+    },
+    {
+     "name": "logout",
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     },
+     "description": "退出抖音登录，清除本地 Cookie 文件。"
+    },
+    {
+     "name": "search_videos",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "keyword": {
+        "type": "string"
+       },
+       "offset": {
+        "type": "integer"
+       },
+       "count": {
+        "type": "integer"
+       },
+       "search_channel": {
+        "type": "string"
+       },
+       "sort_type": {
+        "type": "integer"
+       },
+       "publish_time": {
+        "type": "integer"
+       }
+      }
+     },
+     "description": "根据关键词搜索抖音视频。"
+    },
+    {
+     "name": "get_video_detail",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "aweme_id": {
+        "type": "string"
+       }
+      }
+     },
+     "description": "获取抖音视频的详细信息。"
+    },
+    {
+     "name": "get_video_comments",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "aweme_id": {
+        "type": "string"
+       },
+       "cursor": {
+        "type": "integer"
+       },
+       "count": {
+        "type": "integer"
+       },
+       "source_keyword": {
+        "type": "string"
+       }
+      }
+     },
+     "description": "获取抖音视频的评论列表。"
+    },
+    {
+     "name": "get_sub_comments",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "comment_id": {
+        "type": "string"
+       },
+       "cursor": {
+        "type": "integer"
+       },
+       "count": {
+        "type": "integer"
+       },
+       "source_keyword": {
+        "type": "string"
+       }
+      }
+     },
+     "description": "获取抖音评论的回复（子评论）。"
+    },
+    {
+     "name": "get_user_info",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "sec_user_id": {
+        "type": "string"
+       }
+      }
+     },
+     "description": "获取抖音用户的个人资料。"
+    },
+    {
+     "name": "get_user_posts",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "sec_user_id": {
+        "type": "string"
+       },
+       "max_cursor": {
+        "type": "string"
+       },
+       "count": {
+        "type": "integer"
+       }
+      }
+     },
+     "description": "获取抖音用户发布的视频列表。"
+    },
+    {
+     "name": "get_homefeed",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "tag": {
+        "type": "string"
+       },
+       "count": {
+        "type": "integer"
+       },
+       "refresh_index": {
+        "type": "integer"
+       }
+      }
+     },
+     "description": "获取抖音推荐视频流。"
+    },
+    {
+     "name": "get_login_qrcode",
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     },
+     "description": "获取抖音扫码登录二维码。"
+    },
+    {
+     "name": "resolve_share_url",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "share_url": {
+        "type": "string"
+       }
+      }
+     },
+     "description": "解析抖音分享短链接，获取视频ID和详情。"
+    },
+    {
+     "name": "download_video",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "aweme_id": {
+        "type": "string"
+       },
+       "save_dir": {
+        "type": "string"
+       }
+      }
+     },
+     "description": "下载抖音视频到本地，并返回视频的完整信息和链接。"
+    },
+    {
+     "name": "download_aweme_images",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "aweme_id": {
+        "type": "string"
+       },
+       "save_dir": {
+        "type": "string"
+       }
+      }
+     },
+     "description": "下载抖音图文作品中的全部图片。"
+    },
+    {
+     "name": "ocr_aweme_images",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "aweme_id": {
+        "type": "string"
+       },
+       "save_dir": {
+        "type": "string"
+       }
+      }
+     },
+     "description": "下载并 OCR 识别抖音图文作品中的图片文字。"
+    },
+    {
+     "name": "transcribe_video",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "aweme_id": {
+        "type": "string"
+       }
+      }
+     },
+     "description": "将抖音视频中的语音转化为文字。"
+    },
+    {
+     "name": "batch_transcribe",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "keyword": {
+        "type": "string"
+       },
+       "count": {
+        "type": "integer"
+       },
+       "sort_type": {
+        "type": "integer"
+       }
+      }
+     },
+     "description": "批量搜索并转写抖音视频，用于从视频中提取某领域的知识。"
+    }
+   ]
+  },
+  {
+   "repo": "https://github.com/haoyu-haoyu/xhs-mcp",
+   "file": "server.py（list_tools）",
+   "tools": [
+    {
+     "name": "xhs_search",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "keywords": {
+        "type": "array"
+       },
+       "sort": {
+        "type": "string"
+       },
+       "page": {
+        "type": "integer"
+       },
+       "note_type": {
+        "type": "integer"
+       },
+       "force_refresh": {
+        "type": "boolean"
+       }
+      }
+     },
+     "description": "Search Xiaohongshu notes by keyword. Returns notes with titles, stats, and xsec_token for further detail fetching."
+    },
+    {
+     "name": "xhs_detail",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "note_ids": {
+        "type": "array"
+       },
+       "xsec_tokens": {
+        "type": "array"
+       },
+       "get_comments": {
+        "type": "boolean"
+       },
+       "comment_count": {
+        "type": "integer"
+       },
+       "force_refresh": {
+        "type": "boolean"
+       }
+      }
+     },
+     "description": "Get full content of Xiaohongshu notes (text, images, comments). Requires note_ids and xsec_tokens from xhs_search results."
+    },
+    {
+     "name": "xhs_creator",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "user_ids": {
+        "type": "array"
+       },
+       "note_count": {
+        "type": "integer"
+       },
+       "force_refresh": {
+        "type": "boolean"
+       }
+      }
+     },
+     "description": "Get a Xiaohongshu user's profile info and recent posts. Useful for account credibility analysis."
+    },
+    {
+     "name": "xhs_login",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "action": {
+        "type": "string"
+       },
+       "cookie_str": {
+        "type": "string"
+       },
+       "browser": {
+        "type": "string"
+       },
+       "profile": {
+        "type": "string"
+       }
+      }
+     },
+     "description": "Manage Xiaohongshu login. Use action=check to verify, action=qrcode to scan QR code (opens visible browser), action=cookie_str to import cookies, action=from_browser to pull a live logged-in session from a real installed browser (Chrome / Edge / Brave)."
+    },
+    {
+     "name": "xhs_status",
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     },
+     "description": "Check XHS MCP Server status: browser connection, cookie validity, cache size, last request time."
+    }
+   ]
+  },
+  {
+   "repo": "https://github.com/bilawalsidhu/gods-eye-view",
+   "file": "src/tools/queries/*.js（defineTool）",
+   "tools": [
+    {
+     "name": "aircraft_in_area",
+     "description": "Aircraft currently reported inside an area, nearest the center first. Optionally military aircraft only, airborne only, or within an altitude band.",
+     "annotations": {
+      "readOnlyHint": true
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "get_aircraft_track",
+     "description": "Recent positions of one aircraft by ICAO 24-bit address, oldest first.",
+     "annotations": {
+      "readOnlyHint": true
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "find_cctv_cameras",
+     "description": "Public cameras in an area.",
+     "annotations": {
+      "readOnlyHint": true
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "get_cctv_snapshot",
+     "description": "An image from one public camera, by the id from find_cctv_cameras. Street View fallback imagery is historical, not the current camera view; unknown frame provenance is explicit.",
+     "annotations": {
+      "readOnlyHint": true
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "find_alpr_cameras",
+     "description": "Automated license plate reader (ALPR) cameras mapped in OpenStreetMap in a US or Canadian area of at most 3° per side, nearest the center first, with operator, manufacturer and facing direction.",
+     "annotations": {
+      "readOnlyHint": true
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "satellites_overhead",
+     "description": "Satellites in a group that are above an observer right now, highest first, with elevation and direction.",
+     "annotations": {
+      "readOnlyHint": true
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "situation_brief",
+     "description": "One overview of an area: current weather, recent earthquakes, active fires, aircraft overhead, ships and tropical cyclones, each summarized with its top items. Sections that are unavailable are marked as such.",
+     "annotations": {
+      "readOnlyHint": true
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "military_awareness",
+     "description": "Military contacts around a location, as the military awareness panel shows them: military aircraft, other aircraft, ships and mapped military installations within the default radius, each nearest first. Sections that are unavailable are marked as such.",
+     "annotations": {
+      "readOnlyHint": true
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "show_in_gods_eye_view",
+     "description": "Shows a view in God's Eye View: in clients that display apps, the live God's Eye View globe in the conversation; everywhere, a link that opens it. Pass the view another answer returned, or describe one: an area framed from above or a camera position, with chosen data layers, visual style and marks.",
+     "annotations": {
+      "readOnlyHint": true
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "next_satellite_pass",
+     "description": "The next pass of a satellite over an observer.",
+     "annotations": {
+      "readOnlyHint": true
+     },
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    }
+   ]
+  }
+ ]
+}
