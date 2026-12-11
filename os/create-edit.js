@@ -339,11 +339,11 @@
       var r = cs.libRow || {}, off = r.visibility === 'private';
       var st = off ? '已經從角色庫下架：現在只有你看得到' : r.status === 'approved' ? '公開中：別人在角色庫看得到 TA' : r.status === 'pending' ? '等營運看過才會上架' : r.status === 'rejected' ? '沒有通過審核' + (r.reject_reason ? '：' + r.reject_reason : '') : r.status === 'hidden' ? '營運先把 TA 下架了（被檢舉或複查中）' : '';
       h += (st ? '<p class="ce-libst" data-libst="' + (off ? 'private' : esc(r.status || '')) + '"><b>' + esc(st) + '</b></p>' : '') +
-        '<p>你把 TA 上傳到角色庫過。這裡改的只會存在你這台裝置上的這一份，<b>角色庫上的那一份不會自動跟著變</b>。想讓角色庫也換成新的內容，要到「我的上傳」按「編輯」重新送出。</p><button type="button" class="cr-btn ce-b" data-act="cs-lib" data-v="mine">到「我的上傳」更新</button>' +
+        '<p>你把 TA 上傳到角色庫過。這裡改的只會存在你這台裝置上的這一份，<b>角色庫上的那一份不會自動跟著變</b>。想讓角色庫也換成新的內容，要到「角色搜尋 → 創作者中心 → 我的上傳」按「編輯」重新送出。</p><button type="button" class="cr-btn ce-b" data-act="cs-lib" data-v="mine">到「我的上傳」更新</button>' +
         (r.id && r.status !== 'rejected' ? '<button type="button" class="cr-btn ce-b" data-act="' + (off ? 'cs-repub' : 'cs-unpub') + '"' + (cs.libBusy ? ' disabled' : '') + '>' + (cs.libBusy ? '處理中…' : off ? '重新公開到角色庫' : '從角色庫下架') + '</button>' : '');
     }
     else if (cs.lib === 'none') h += '<p>這裡改的只會存在你這台裝置上的這一份。TA 現在沒有放進角色庫，只有你看得到。</p><button type="button" class="cr-btn ce-b" data-act="cs-lib" data-v="upload">把 TA 上傳到角色庫</button>';
-    else h += '<p>這裡改的只會存在你這台裝置上的這一份。如果你把 TA 上傳到角色庫過，角色庫上的那一份不會自動跟著變，要到「我的上傳」按「編輯」重新送出（要先登入）。</p><button type="button" class="cr-btn ce-b" data-act="cs-lib" data-v="mine">打開角色庫的「我的上傳」</button>';
+    else h += '<p>這裡改的只會存在你這台裝置上的這一份。如果你把 TA 上傳到角色庫過，角色庫上的那一份不會自動跟著變，要到「角色搜尋 → 創作者中心 → 我的上傳」按「編輯」重新送出（要先登入）。</p><button type="button" class="cr-btn ce-b" data-act="cs-lib" data-v="mine">打開角色庫的「我的上傳」</button>';
     return h + '</div>';
   }
   function renderSet() {
@@ -642,7 +642,7 @@
     var n = esc(E.ch.name);
     C.openSheet('<h3 id="sh-title">要刪除「' + n + '」嗎？</h3><p class="sub">刪掉就救不回來。</p>' +
       '<div class="ce-sh"><b>會一起刪掉</b><ul><li>你和 ' + n + ' 一對一的聊天記錄（全部訊息）</li><li>' + n + ' 的記憶、好感度和關係進度</li><li>' + n + ' 寫給你的信、傳過的照片、收進摘句本的話</li><li>還沒傳出來的主動訊息、你們的約定</li></ul>' +
-      '<b>會留下來</b><ul><li>群聊：' + n + ' 會被移出群組，群裡以前的訊息都還在</li>' + (E.locked || E.ch.kind === 'official' ? '<li>之後可以到角色庫再認識 ' + n + ' 一次，不過是從頭開始</li>' : '<li>如果上傳到角色庫過，角色庫上的那一份不會被刪（要刪請到角色庫的「我的上傳」）</li>') + '</ul></div>' +
+      '<b>會留下來</b><ul><li>群聊：' + n + ' 會被移出群組，群裡以前的訊息都還在</li>' + (E.locked || E.ch.kind === 'official' ? '<li>之後可以到「角色搜尋」再認識 ' + n + ' 一次，不過是從頭開始</li>' : '<li>如果上傳到角色庫過，角色庫上的那一份不會被刪（要刪請到角色庫的「我的上傳」）</li>') + '</ul></div>' +
       '<div class="ce-two" style="margin-top:14px"><button type="button" class="cr-btn ce-b" data-act="cs-close">先不要</button><button type="button" class="cr-btn ce-b ce-red solid" data-act="cs-del-yes">刪除</button></div>', '[data-act="cs-close"]');
   }
   function doDelete(b) {

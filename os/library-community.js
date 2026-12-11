@@ -5,7 +5,7 @@
  * 上傳我的角色：選角色 → 看公開內容（哪些公開、哪些一定不公開）→ 編輯介紹 → 勾選三項聲明 → 送審（審核中只有自己看得到）。
  * 我的上傳：審核中／已上架／未通過（附原因）／已下架，可以編輯（回到審核中）、收回、重新上架、刪除。
  *
- * 資料層：char-lib.js（Supabase）；公開版、分級、文字檢查：char-card.js；畫面骨架與共用的抽屜：library.js（WarmthLibrary）。
+ * 資料層：char-lib.js（Supabase）；公開版、分級、文字檢查：char-card.js；畫面骨架與共用的抽屜：hub-ui.js 給的 WarmthLibrary 掛勾（以前是 library.js，2026-12 換成角色搜尋）。
  * 後端還沒開通（資料表不存在）就照實說「社群角色庫還沒開通」，不放假資料；官方角色照常可以用。
  */
 (function () {
@@ -285,7 +285,7 @@
     var fd = new FD(); fd.append('file', b, /webp/.test(b.type) ? 'avatar.webp' : 'avatar.jpg');
     return Promise.resolve(hostFetch('/api/upload', { method: 'POST', body: fd })).then(function (r) { return r.json(); }).then(function (d) { return d && d.url ? d.url : src; }, function () { return src; });
   }
-  // 先到「認識之前」那一步（library.js 的 preAdd）：可以改開場白、TA 怎麼叫你，再真的建立
+  // 先到「認識之前」那一步（hub-ui.js 的 preAdd，WarmthLibrary.preAdd）：可以改開場白、TA 怎麼叫你，再真的建立
   function addRow(btn) {
     var r = C.cur; if (!r || C.busy) return;
     if (!W || !W.live || !W.api) { toast('要在 WARMTH OS 裡打開角色庫才能認識 TA'); return; }
@@ -715,7 +715,7 @@
     if (C.view === 'browse') load(false, true);
   });
 
-  // ---------- 掛進 library.js ----------
+  // ---------- 掛進 WarmthLibrary（角色搜尋 hub-ui.js 提供） ----------
   var started = false;
   var API = {
     count: function () { return C.st === 'ready' && !C.q && !C.cat ? C.items.length + (C.more ? '+' : '') : null; },

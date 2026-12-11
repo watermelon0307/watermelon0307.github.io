@@ -1,6 +1,6 @@
 # 餘溫 WARMTH OS · 交接文件
 
-更新：2026-12-10 23:25（台北）｜交接時 HEAD 見文末「提交紀錄」
+更新：2026-12-11（台北）｜交接時 HEAD 見文末「提交紀錄」
 
 這份文件給接手的人（或下一個 Claude 對話）。照著做就能在十分鐘內接上手，不必重讀歷史對話。
 
@@ -258,9 +258,38 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
   - 連發（自動模式）：`ywBurstWait` 看你最後一則：「就這樣」「你覺得呢」→ 0.6 秒；問號、句號 → 1.4 秒內；逗號、「然後」「我跟你說」「…」→ 7 秒（只傳一則藥丸也會寫「TA 等你說下去…」）；傳圖 → 3 秒；其他照你平常兩則隔多久 ×1.6＋0.4 秒（1.2–5 秒）。還在打字照樣延長（最多到最後一則後 20 秒）。事件 `burst` 多帶 `why`（done／end／more／pic）。聊天設定裡這一項改叫「自動判斷」。
 - 測試：`node tools/chat-live-test/chat-live.e2e.mjs`（假模型＋假維基百科，70 項，會存截圖）。
 
+## 7g. 角色搜尋（ANGEL.NET 角色中心）取代角色庫（12/11）
+
+- **入口**：
+  - 聊天底部「消息」右邊多一顆「角色」。原本的底欄（`Main.dc.html`）、微信風格（`wx.js`）、十種排版（`chat-styles.js` 的 `nav.tabs`）都加了。
+  - 主畫面圖示改名「角色搜尋」，一樣是 `Library.html`。
+  - 聊天列表「＋新角色」旁的「角色庫」圓形入口（`char-lib-ui.js`）和舊的角色庫畫面（`library.js`）都刪了。
+  - 沒有對話時的「去找角色」改成切到「角色」分頁。
+- **嵌進聊天**：
+  - `adapters.js` 的 `W.hubTab(pane, {close})` 在分頁裡放 `Library.html?in=chat` 的 iframe，第一次點開才載入。
+  - `bridge.js` 新增 `WOS.embedFrame(iframe, {close, ready})`：嵌進去的畫面跟疊開的一樣借外殼（`W.api`、開別的 App）。
+  - 返回／回到聊天＝回消息分頁；回主畫面就是真的回主畫面。
+  - 沒選中時發 `wos:cover`，讓它停下來。
+  - `W.hubBack` 接外殼的返回：依序收抽屜、收角色頁、回消息。
+- **畫面**：`hub-data.js`（索引卡）、`hub-engine.js`（解析與評分）、`hub-ui.js`、`hub-views.js`、`hub.css`。
+  - **配色**：照使用者給的設計稿用深藍 `#0B1424`，不跟全站的「霧」淺色。`os/skin/Library.css` 還在載，`hub.css` 用 `html.wk #lbroot.hb` 壓過，並把 `--wk-*` 換成深藍。
+  - **沿用**：`library.css`、`library-community.*` 留給加入前的表單和社群上傳；`hub-ui.js` 提供 `window.WarmthLibrary` 掛勾給它們。
+- **規格**：三種寬度、點擊流程、彈窗、動畫、空狀態、載入，以及沒做的部分，見 `docs/character-hub.md`。
+- **安全**：
+  - 戀愛向的條件，未滿 18 的使用者會被擋下並說明。
+  - 就算是成年使用者，未滿 18 的角色也不會出現在戀愛向結果。
+  - 試聊是全年齡的系統提示，每位每天 5 句，不進聊天記憶。
+  - 私人角色不進公開搜尋。
+- **沒做**：伺服器端的全站統計與榜單（目前用這台的紀錄）、創作者認證、營運後台、跨裝置同步收藏（存在 `warmth.hub.*`）、多國語言。
+- **測試**：
+  - `node tools/hub-test/engine.test.mjs`：40 項，不用瀏覽器。
+  - `node tools/hub-test/hub.e2e.mjs`：53 項。會走聊天的「角色」分頁、搜尋、篩選、AI 多輪、角色頁、試聊、返回、認識 TA 後打開對話，還有手機／平板／桌機三種寬度。
+  - `tools/char-test/settings.e2e.mjs` 的入口三改成角色搜尋的角色頁。
+  - 那支測試裡有兩項「未滿 18 歲的角色也能儲存戀愛路線」，在這次改動之前（8b1e13e）就沒過，這次沒動它。
+
 ## 8. localStorage 一覽
 
-`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）
+`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）
 
 ## 9. 提交紀錄（本輪，新→舊）
 

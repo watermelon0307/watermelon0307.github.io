@@ -99,11 +99,12 @@
         var nestNav = function (url, opts) {
           var u = null; try { u = new URL(url, location.href); } catch (e) { u = null; }
           var pg = u ? (u.pathname.split('/').pop() || '').replace(/\.dc\.html$|\.html$/, '') : '';
+          if (pg === 'Home' && NEST.embedded) return T.WarmthOS.nav(url, opts);   // 嵌在分頁裡的（聊天的「角色」）：回主畫面就是真的回主畫面
           if (pg === NEST.parentPage || pg === 'Home' || pg === PAGE) { NEST.close(); return true; }
           return T.WarmthOS.nav(url, opts);
         };
         host = Object.create(T.WarmthOS, {
-          nav: { value: nestNav }, back: { value: function () { NEST.close(); } }, home: { value: function () { NEST.close(); } },
+          nav: { value: nestNav }, back: { value: function () { NEST.close(); } }, home: { value: function () { if (NEST.embedded && T.WarmthOS.home) T.WarmthOS.home(); else NEST.close(); } },
           depth: { get: function () { return 1; } }, navStart: { value: function () {} }, nested: { value: true },
           screenReady: { value: function () { try { if (NEST.ready) NEST.ready(); } catch (e) {} } }
         });
@@ -146,6 +147,7 @@
   }
   // 疊在這個畫面裡的那一層（聊天裡的朋友圈）：這個畫面看不見、或那一層收起來了，那一層也看不見
   function nestSync() {
+    embedSync();
     var n = nest; if (!n) return;
     var w = null; try { w = n.fr.contentWindow; } catch (e) { w = null; }
     if (!w) return;
@@ -499,6 +501,31 @@
     edge.addEventListener('pointerup', end); edge.addEventListener('pointercancel', end);
     return nest;
   }
+  // ---------- 嵌在這個畫面某一個分頁裡的畫面（聊天的「角色」分頁＝角色搜尋 Library.html?in=chat） ----------
+  // 跟疊開的一樣借最外層的外殼（W.api、打開別的 App）；返回、回到這個畫面＝收起（回原本的分頁）。
+  // 分頁沒選中、或這個畫面被蓋住／收到背景時，照樣發 wos:cover／wos:park 給它，動畫與 requestAnimationFrame 就停下來。
+  var embeds = [];
+  function embedFrame(fr, o) {
+    o = o || {};
+    var e = { fr: fr, on: !!o.on, cov: null, park: null };
+    e.close = function () { try { if (o.close) o.close(); } catch (er) { /* 略過 */ } return true; };
+    e.ready = function () { try { if (o.ready) o.ready(); } catch (er) { /* 略過 */ } };
+    embeds.push(e);
+    fr.addEventListener('load', function () { e.cov = false; e.park = false; embedSync(); });   // 新載入的頁面從「看得見」開始算
+    return {
+      show: function (v) { e.on = !!v; embedSync(); },
+      drop: function () { var i = embeds.indexOf(e); if (i >= 0) embeds.splice(i, 1); }
+    };
+  }
+  function embedSync() {
+    embeds.forEach(function (e) {
+      var w = null; try { w = e.fr.contentWindow; } catch (er) { w = null; }
+      if (!w || e.cov === null) return;
+      var cov = coveredNow || !e.on;
+      if (e.cov !== cov) { e.cov = cov; try { w.dispatchEvent(new CustomEvent(cov ? 'wos:cover' : 'wos:uncover')); } catch (er) { /* 略過 */ } }
+      if (e.park !== parkedNow) { e.park = parkedNow; try { w.dispatchEvent(new CustomEvent(parkedNow ? 'wos:park' : 'wos:unpark')); } catch (er) { /* 略過 */ } }
+    });
+  }
   function dropNest() { if (!nest) return; try { nest.fr.src = 'about:blank'; } catch (e) {} nest.layer.remove(); nest.shade.remove(); nest = null; nestCrumb(); }
   // 疊開的那一層自己沒有返回鍵（例：鍵盤工作室）：請外殼在左上角補「‹ 介面工作室」，按了收起這一層
   function nestCrumb() {
@@ -731,7 +758,13 @@
     openNested: function (pg) { openNested(pg); },
     closeNested: function () { return closeNested(); },
     /** 給疊在裡面的畫面用：拿到「收起這一層」的控制 */
-    nestHost: function (child) { return nest && nest.fr.contentWindow === child ? { parentPage: PAGE, close: closeNested, ready: nest.markReady } : null; },
+    nestHost: function (child) {
+      if (nest && nest.fr.contentWindow === child) return { parentPage: PAGE, close: closeNested, ready: nest.markReady };
+      for (var i = 0; i < embeds.length; i++) if (embeds[i].fr.contentWindow === child) return { parentPage: PAGE, close: embeds[i].close, ready: embeds[i].ready, embedded: true };
+      return null;
+    },
+    /** 把一個 iframe 嵌在這個畫面的某個分頁裡（聊天的「角色」分頁）：WOS.embedFrame(iframe, { close, ready })，回傳 { show(看得見嗎), drop() } */
+    embedFrame: embedFrame,
     /** 外殼按返回時先問這裡：有疊開的畫面就先收起來 */
     handleBack: function () { return closeNested(); },
     /** 外殼的邊緣右滑：有疊開的畫面時拉的是那一層（p＝拉了畫面寬度的幾成，v＝每毫秒幾成） */

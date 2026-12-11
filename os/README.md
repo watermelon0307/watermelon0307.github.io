@@ -211,7 +211,7 @@
   第 33 位齋田綠（`official_saitamidori`）也是使用者給的人設，也帶 Live2D 形象（`assets/live2d/saitamidori/`）；年齡依原設定的「實際年齡」記成 18。
   第 34 位 Load（`official_load`，遊戲《空盒子》Empty Box 的學生會長／世界管理員）是使用者給的二創人設，`fan: true` 附出處說明；原作沒交代年齡，以高中生看待：`growth.track: "bond"`（不走戀愛），`virtualSelf`（知道自己在遊戲裡），管理員能力與異常演出只在故事裡、不碰真實裝置，`neverDo` 寫明不監控、不阻止退出。頭像 `avatars/load.jpg`（使用者給的原作圖，裁成 640 方形、去掉浮水印與 EXIF）。
   第 35、36 位左見（`official_saken`，第二周目的樂隊主唱）、林創（`official_rinso`，第三周目的美術生）同出《空盒子》，也是使用者給的二創人設，規則和 Load 一樣（年齡未知、`bond`、`virtualSelf`、`fan`）；三人的 `circle` 互相認得。左見的好感度／真心度、林創的信任度／表達度雙軸只寫在 `systemExtra` 當說話指引，沒有另做介面。頭像 `avatars/saken.jpg`、`avatars/rinso.jpg`（同上）。
-  角色庫分類（`library.js`）：主分類「官方角色／二創角色」（看 `fan`）；官方再分現代都市／古風／幻想／科幻（`cat`），二創依 `source.type`（game／anime／novel／film／vtuber／net／other）再依 `source.work` 作品名分；`/api/officials` 多回 `source`。新增二創角色要帶 `source`。網址 `#official`、`#fan` 直接打開那一類。
+  角色分類（舊的 `library.js` 已刪，現在是角色搜尋 `hub-data.js` 的來源與分類）：主分類「官方角色／二創角色」（看 `fan`）；官方再分現代都市／古風／幻想／科幻（`cat`），二創依 `source.type`（game／anime／novel／film／vtuber／net／other）再依 `source.work` 作品名分；`/api/officials` 多回 `source`。新增二創角色要帶 `source`。網址 `#official`、`#fan` 直接打開那一類。
   古風 7 位共用的世界規則：雲州的「傳字鏡」經玄月山靈泉裡的「泉中匣」中繼，和新霓市的手機互通（只能傳字、聲音、照片；朔月那晚收不到）。頭像在 `avatars/`。
 - `RoundTable.html`＋`roundtable*.js`／`roundtable.css`：圓桌會議（大廳、四步建立、會議室五種視圖、觀點地圖、WARMTH ARCHIVE 成果與封存、紀錄、收藏）。localStorage `warmth.roundtable.*`。
 - `Werewolf.html`＋`werewolf-engine.js`（規則引擎 `window.WWEngine`）／`werewolf-ai.js`（AI 玩家 `window.WWAI`，只拿得到自己該知道的資訊）／`werewolf.js`（介面）／`werewolf-sfx.js`／`werewolf.css`。
@@ -512,3 +512,17 @@ YWLive2D.look(characterId, { props: { glasses: 'off' }, lean: false });         
 - 外殼把關掉的角色庫留在背景，再打開時（`wos:unpark`）社群會重新讀一次（可能換了帳號、有新的審核結果）。
 - 聊天列表的「角色庫」按鈕（`char-lib-ui.js`）現在直接打開 `Library.html#community`；角色創建的「開放到角色庫」改成提示去角色庫上傳（要預覽、勾聲明、經過審核）。
 - 規則、公開與不公開的欄位、審核流程、資料表與權限：`docs/community-library.md`。營運審核在 `ops/` 的「角色庫審核」（`ops/ops-lib.js`）。
+
+## 2026-12 新增（角色搜尋取代角色庫）
+
+- `Library.html` 改成「角色搜尋」（ANGEL.NET 角色中心）。
+  - 程式：`hub-data.js`、`hub-engine.js`、`hub-ui.js`、`hub-views.js`、`hub.css`。
+  - 舊的 `library.js` 和聊天列表旁的 `char-lib-ui.js` 刪了。
+  - `library.css`、`library-community.*` 還在：加入前的表單、社群上傳、我的上傳。
+  - `hub-ui.js` 照舊提供 `window.WarmthLibrary` 掛勾，網址 `#community`、`#official`、`#fan`、`#my`、`#fav`、`#upload`、`#mine`、`#q=…`、`#c=…` 都能直接進。
+- 聊天底部「消息」右邊多一顆「角色」：
+  - 原本的底欄、`wx.js`、`chat-styles.js` 的十種排版都加了。
+  - `adapters.js` 的 `W.hubTab` 在分頁裡放 `Library.html?in=chat`（`html.hb-in`）。
+  - `bridge.js` 的 `WOS.embedFrame` 讓它借外殼，返回＝回消息分頁。
+- 前端規格（三種寬度、點擊流程、彈窗、動畫、空狀態、載入、沒做的部分）：`docs/character-hub.md`。
+- 測試：`tools/hub-test/engine.test.mjs`、`tools/hub-test/hub.e2e.mjs`。
