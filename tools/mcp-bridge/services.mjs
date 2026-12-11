@@ -3,6 +3,7 @@
 //
 //   node tools/mcp-bridge/services.mjs meituan bili --token 自己取一組字
 //   node tools/mcp-bridge/services.mjs qq --token 自己取一組字          （要先設 WARMTH_QQ）
+//   node tools/mcp-bridge/services.mjs douyin xhs --token 自己取一組字
 //   node tools/mcp-bridge/services.mjs --list
 //
 // 對方的程式碼不在餘溫的倉庫裡：你要自己 clone／安裝到電腦上，再用環境變數告訴這支程式在哪裡。
@@ -22,6 +23,12 @@
 //   WARMTH_QQ_DIR           qq：你 clone 的 mouse114514/Xadeus-QQ-MCP 資料夾（裡面有 .venv 就用它的 python）
 //   WARMTH_QQ               qq：你自己登入 NapCat 的那個 QQ 號。一定要設——沒設的話那台 Server 會用作者寫死在程式裡的號碼，
 //                           所以這裡不讓它啟動。會以 QQ_OVERRIDE 傳給它（它的 --qq 參數其實沒有作用）
+//   WARMTH_DOUYIN_DIR       douyin：你 clone 的 hhy5562877/douyin_mcp 資料夾（Cookie 放在裡面的 cookies.txt）
+//   WARMTH_DOUYIN2_DIR      douyin2：你 clone 的 pazwusimple-netizen/douyin-mcp 資料夾（先跑 uv run login.py 掃碼）
+//   ASR_PROVIDER / ASR_API_KEY …  （選填）douyin2 語音轉文字用的服務商與金鑰；原樣傳給它，只放在你自己的環境變數
+//   WARMTH_XHS_DIR          xhs：你 clone 的 haoyu-haoyu/xhs-mcp 資料夾
+//   WARMTH_GODSEYE_DIR      godseye：你 clone 的 bilawalsidhu/gods-eye-view 資料夾（先 npm install，再 npm run preview 開著）
+//   WARMTH_GODSEYE_API      （選填）God's Eye View 開在哪裡，預設 http://localhost:4173（npm run dev 是 :5173）
 
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -92,6 +99,48 @@ export const SERVICES = {
       ? { QQ_OVERRIDE: String(o.env.WARMTH_QQ).trim() }
       : '先設定 WARMTH_QQ（你自己登入 NapCat 的那個 QQ 號）。沒設的話那台 Server 會用作者寫死在程式裡的號碼，所以不讓它啟動'),
     check: () => ''
+  },
+  // ---------- 抖音、小紅書（2026-12-11 讀過原始碼，沒有執行）：都是社群寫的、非官方，用你自己的登入狀態 ----------
+  douyin: {
+    name: '抖音（hhy5562877/douyin_mcp，社群／非官方，唯讀）',
+    repo: 'https://github.com/hhy5562877/douyin_mcp',
+    port: 8797, dirEnv: 'WARMTH_DOUYIN_DIR', entry: 'main.py', venv: true,
+    need: ['Python 3.14 以上，在那個資料夾 uv sync', 'cookies.txt：瀏覽器登入 douyin.com 之後，把 Cookie 整串貼進那個資料夾的 cookies.txt（單行）'],
+    cmd: (o) => [o.py, join(o.dir, 'main.py')],
+    check: (dir) => existsSync(join(dir, 'cookies.txt')) ? '' : '還沒有 cookies.txt：在那個資料夾放一個 cookies.txt，貼上你自己登入 douyin.com 的 Cookie（單行）'
+  },
+  douyin2: {
+    name: '抖音（pazwusimple-netizen/douyin-mcp，社群／非官方）',
+    repo: 'https://github.com/pazwusimple-netizen/douyin-mcp',
+    port: 8798, dirEnv: 'WARMTH_DOUYIN2_DIR', entry: 'main.py', venv: true,
+    need: ['Python 3.12 以上，在那個資料夾 uv sync && uv run playwright install chromium', '登入：在那個資料夾跑 uv run login.py，用抖音 App 掃碼（Cookie 存在 ~/.config/douyinmcp/cookies.txt）', '選填：語音轉文字要 ASR_PROVIDER＋ASR_API_KEY（用你自己的 ASR 帳號，會計費）'],
+    cmd: (o) => [o.py, join(o.dir, 'main.py')],
+    check: () => {
+      const base = process.env.XDG_CONFIG_HOME ? process.env.XDG_CONFIG_HOME : join(homedir(), '.config');
+      return existsSync(join(base, 'douyinmcp', 'cookies.txt')) ? '' : '還沒登入過：在那個資料夾跑 uv run login.py，用抖音 App 掃碼一次';
+    }
+  },
+  xhs: {
+    name: '小紅書（haoyu-haoyu/xhs-mcp，社群／非官方，唯讀）',
+    repo: 'https://github.com/haoyu-haoyu/xhs-mcp',
+    port: 8799, dirEnv: 'WARMTH_XHS_DIR', entry: 'server.py', venv: true,
+    need: ['Python 3.10 以上：pip install mcp playwright httpx tenacity xhshow browser-cookie3，再 playwright install chromium', '登入：連上之後在萬物互聯跑 xhs_login（action=qrcode，只有你自己能用），電腦上會開一個瀏覽器讓你掃碼'],
+    cmd: (o) => [o.py, join(o.dir, 'server.py')],
+    check: (dir) => existsSync(join(dir, 'config', 'cookies.json')) ? '' : '還沒登入過：連上之後在萬物互聯跑 xhs_login（action=qrcode），用小紅書 App 掃電腦上跳出來的瀏覽器'
+  },
+  godseye: {
+    name: "God's Eye View（bilawalsidhu/gods-eye-view，公開資料，唯讀）",
+    repo: 'https://github.com/bilawalsidhu/gods-eye-view',
+    port: 8800, dirEnv: 'WARMTH_GODSEYE_DIR', entry: join('server', 'mcp', 'stdio.js'),
+    need: ['Node.js，在那個資料夾 npm install', 'God\'s Eye View 本身要開著：npm run preview（或 npm run dev，再設 WARMTH_GODSEYE_API=http://localhost:5173）'],
+    // 它自己的 /mcp（HTTP）只收同一個網址來的請求，餘溫（github.io）連不到；所以用它的 stdio 入口，由橋接器包起來
+    cmd: (o) => [process.execPath, join(o.dir, 'server', 'mcp', 'stdio.js'), '--api-base', o.env.WARMTH_GODSEYE_API || 'http://localhost:4173'],
+    env: (o) => {
+      const api = String(o.env.WARMTH_GODSEYE_API || 'http://localhost:4173');
+      let u = null; try { u = new URL(api); } catch (e) { u = null; }
+      return u && /^https?:$/.test(u.protocol) ? {} : 'WARMTH_GODSEYE_API 要是 http(s) 網址，例如 http://localhost:4173';
+    },
+    check: () => '它讀的是你電腦上開著的 God\'s Eye View：先在那個資料夾 npm run preview，不然工具會回「連不到」'
   }
 };
 

@@ -1,4 +1,4 @@
-# 把滴滴、美團、bilibili、微信、QQ 接到萬物互聯（MCP 工作台）
+# 把滴滴、美團、bilibili、微信、QQ、抖音、小紅書接到萬物互聯（MCP 工作台）
 
 MCP 工作台就是主畫面的「萬物互聯」（`os/Connect.html`）。原本的「MCP 控制中心」（`os/MCP.html`）已經併進來，舊連結會自動轉過去。
 這份文件說明這些外部服務怎麼一步一步接上去。**對方的程式碼沒有放進餘溫的倉庫**（授權不明的就更不能放），
@@ -17,6 +17,10 @@ MCP 工作台就是主畫面的「萬物互聯」（`os/Connect.html`）。原�
 | 微信電腦版（視窗自動化） | 社群／非官方（`1052666/WeChat-MCP-Server`，MIT），**只限 Windows** | STDIO | 已登入的電腦版微信 | 本機橋接器 `services.mjs wechat-win` |
 | 微信電腦版（pywechat） | 社群／非官方（`panxingfeng/mcp_server_wechat`，MIT），**只限 Windows** | STDIO（另有 SSE／HTTP 版，不要用） | 已登入的電腦版微信 | 本機橋接器 `services.mjs wechat-pyw` |
 | QQ（NapCat） | 社群／非官方（`mouse114514/Xadeus-QQ-MCP`，MIT）＋ NapCat | STDIO | NapCat 登入你自己的 QQ（掃碼） | 本機橋接器 `services.mjs qq` |
+| 抖音（hhy，唯讀） | 社群／非官方（`hhy5562877/douyin_mcp`） | STDIO | 你自己的抖音 Cookie（`cookies.txt`） | 本機橋接器 `services.mjs douyin` |
+| 抖音（搜尋＋下載＋轉文字） | 社群／非官方（`pazwusimple-netizen/douyin-mcp`，MIT） | STDIO | 你自己掃碼登入；轉文字另要 ASR 金鑰（選填） | 本機橋接器 `services.mjs douyin2` |
+| 小紅書（唯讀） | 社群／非官方（`haoyu-haoyu/xhs-mcp`，僅限非商業學習用途） | STDIO | 你自己掃碼登入（`xhs_login`） | 本機橋接器 `services.mjs xhs` |
+| God's Eye View | 社群（`bilawalsidhu/gods-eye-view`，MIT），公開資料 | STDIO（它自己的 `/mcp` 只收同網址） | 不用 | 本機橋接器 `services.mjs godseye` |
 
 所有動作照同一套權限：查詢預設 L1；加購物車 L2；**叫車、下單、取消訂單預設 L3（每一次都要你確認）**；
 付款、對外發訊息（留言、私信、微信、QQ）、群組管理（禁言、踢人、改群名片）、刪除，最多只能到 L3，永遠要另外確認，
@@ -208,6 +212,89 @@ iLink Bot 的介面、操作電腦版微信的視窗，或第三方的 QQ 協定
 
 `shuakami/mcp-qq` 目前是空的倉庫（沒有程式碼），所以工具市集裡沒有它。
 
+## 抖音、小紅書、God's Eye View（2026-12-11 讀過原始碼，沒有執行）
+
+這幾台和上面一樣：**對方的程式碼沒有放進餘溫的倉庫**，每個使用者在自己的電腦上 clone、用自己的帳號登入，
+再用橋接器接進自己的萬物互聯。工具市集對所有使用者都看得到，但**沒有一台是共用的**：誰接上的，就只用誰自己的帳號。
+抖音、小紅書都是社群寫的、非官方：有被平台限制的風險，建議用小號；登入永遠是你自己掃碼，餘溫不碰任何驗證。
+
+### 抖音（hhy5562877/douyin_mcp，唯讀）
+
+8 個工具全部唯讀：`search_videos`、`get_video_detail`、`get_video_comments`、`get_sub_comments`、
+`get_user_info`、`get_user_posts`、`get_homefeed`、`check_login_status`。不留言、不按讚、不發私信。
+
+```bash
+git clone https://github.com/hhy5562877/douyin_mcp ~/mcp/douyin
+cd ~/mcp/douyin && uv sync                     # 作者要求 Python 3.14 以上
+# 瀏覽器登入 douyin.com → F12 → Application → Cookies，整串複製，貼成這個資料夾裡的 cookies.txt（單行）
+export WARMTH_DOUYIN_DIR=~/mcp/douyin          # 裡面有 .venv 就用它的 python
+export WARMTH_BRIDGE_TOKEN=自己取一組字
+node tools/mcp-bridge/services.mjs douyin
+```
+
+工具市集「抖音（唯讀，hhy）」→ 一鍵新增（`http://localhost:8797/mcp`）。
+
+### 抖音（pazwusimple-netizen/douyin-mcp，搜尋＋下載＋轉文字）
+
+16 個工具。讀的那幾個和上面那台一樣，另外有 `resolve_share_url`（解析分享短網址，也算讀）；
+`download_video`、`download_aweme_images`、`ocr_aweme_images`、`transcribe_video`、`batch_transcribe` **每一次都要你確認**：
+下載和 OCR 會存檔到你電腦，`save_dir` 一律固定成空的（存到它預設的「下載／douyinmcp」），角色不能挑資料夾；
+轉文字會把音訊送去你自己設定的 ASR 服務（會計費）。`get_login_qrcode`、`logout` 只有你自己能用。
+和 hhy 那台功能重疊，挑一台就好。
+
+```bash
+git clone https://github.com/pazwusimple-netizen/douyin-mcp ~/mcp/douyin2
+cd ~/mcp/douyin2 && uv sync && uv run playwright install chromium     # Python 3.12 以上
+uv run login.py                                # 開瀏覽器，用抖音 App 掃碼；Cookie 存在 ~/.config/douyinmcp/cookies.txt
+# 選填：語音轉文字。金鑰只放在你自己的環境變數
+export ASR_PROVIDER=siliconflow ASR_API_KEY=…
+export WARMTH_DOUYIN2_DIR=~/mcp/douyin2
+export WARMTH_BRIDGE_TOKEN=自己取一組字
+node tools/mcp-bridge/services.mjs douyin2
+```
+
+工具市集「抖音（搜尋＋下載＋轉文字）」→ 一鍵新增（`http://localhost:8798/mcp`）。
+
+### 小紅書（haoyu-haoyu/xhs-mcp，唯讀）
+
+5 個工具：`xhs_search`（搜尋筆記）、`xhs_detail`（全文＋評論）、`xhs_creator`（作者主頁）、`xhs_status`（讀），
+`xhs_login`（**只有你自己能用**：它除了掃碼，還能從你電腦上真的 Chrome／Edge 讀出登入 Cookie，角色一律叫不動）。
+作者的授權寫「Non-Commercial Learning Use Only」（僅限非商業學習用途）。
+
+```bash
+git clone https://github.com/haoyu-haoyu/xhs-mcp ~/mcp/xhs
+cd ~/mcp/xhs && python3 -m venv .venv && . .venv/bin/activate
+pip install mcp playwright httpx tenacity xhshow browser-cookie3 && playwright install chromium
+export WARMTH_XHS_DIR=~/mcp/xhs
+export WARMTH_BRIDGE_TOKEN=自己取一組字
+node tools/mcp-bridge/services.mjs xhs
+```
+
+工具市集「小紅書（唯讀）」→ 一鍵新增（`http://localhost:8799/mcp`）→ 測連線。
+登入一次：萬物互聯 →「自動化」→ 新增一步 `xhs_login`、`action` 填 `qrcode` → 執行，電腦上會開一個瀏覽器，用小紅書 App 掃。
+Cookie 存在那個資料夾的 `config/cookies.json`。
+
+### God's Eye View（bilawalsidhu/gods-eye-view，公開資料）
+
+不用登入。33 個工具全部唯讀（`readOnlyHint: true`）：飛機、船、衛星、地震、火災、颱風、空氣品質、公開攝影機、海底電纜、區域概況。
+它自己在 `npm run dev／preview` 的 `/mcp` 只收同一個網址來的請求，餘溫（github.io）連不到，所以走它的 stdio 入口，由橋接器包起來。
+公開攝影機、車牌辨識攝影機的位置是公開資料，但別拿來追蹤特定的人。
+
+```bash
+git clone https://github.com/bilawalsidhu/gods-eye-view ~/mcp/godseye
+cd ~/mcp/godseye && npm install && npm run build && npm run preview    # 開著（:4173）
+export WARMTH_GODSEYE_DIR=~/mcp/godseye        # npm run dev 的話再設 WARMTH_GODSEYE_API=http://localhost:5173
+export WARMTH_BRIDGE_TOKEN=自己取一組字
+node tools/mcp-bridge/services.mjs godseye
+```
+
+工具市集「God's Eye View」→ 一鍵新增（`http://localhost:8800/mcp`）。
+
+### 沒有列進工具市集的
+
+- `shuakami/mcp-qq`：空的倉庫，沒有程式碼。
+- `oil-oil/kimi`：不是 MCP Server，是讓 Agent 叫本機 Kimi Code CLI 的 Skill（`SKILL.md`＋`ask_kimi.sh`），萬物互聯接不到。
+
 ---
 
 ## 從 GitHub Pages 連你電腦上的橋接器
@@ -223,4 +310,7 @@ iLink Bot 的介面、操作電腦版微信的視窗，或第三方的 QQ 協定
 - 微信三台、QQ 一台的原始碼也讀過（只讀，沒執行）：工具名、說明、annotations、參數名抄在 `tools/mcp-bridge/fixtures/`，
   `node tools/mcp-bridge/classify.test.mjs` 用它們測權限分類、固定參數、確認時的對象，也確認滴滴、美團、B 站那幾台的分類一個都沒變。
   `node tools/mcp-bridge/services.test.mjs` 測 `wechat-ilink`、`wechat-win`、`wechat-pyw`、`qq` 的啟動指令（`qq` 沒有 `WARMTH_QQ` 不啟動）。
+- 抖音兩台、小紅書、God's Eye View（2026-12-11）：原始碼讀過，工具名、說明、參數名抄在 `tools/mcp-bridge/fixtures/social-tools.json`
+  （God's Eye View 只抄 10 個代表性的）；`classify.test.mjs` 測權限分類、只有你能用的工具、`save_dir` 固定參數；
+  `services.test.mjs` 測 `douyin`、`douyin2`、`xhs`、`godseye` 的啟動指令。工具市集四張卡的「一鍵新增」在瀏覽器裡點過，網址與埠都對。
 - **沒在沙盒裡啟動對方的程式**：執行第三方程式這一步被環境的權限擋下。美團、滴滴、B 站的真實帳號流程都待使用者在自己電腦上試。
