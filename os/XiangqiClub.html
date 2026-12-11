@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#140D08">
+<title>桌遊俱樂部・中國象棋</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="XiangqiClub" data-fit="flex"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 棋子與標題用霞鶩文楷（OFL）；英文標題 Cinzel、內文黑體；沒有網路時退回系統楷體／宋體 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=LXGW+WenKai+TC:wght@700&family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@500;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="chess.css">
+<link rel="stylesheet" href="xq.css">
+</head>
+<body>
+<div id="cc" class="xq" data-wos-root data-screen="lobby" data-skin="wood">
+  <div class="cc-bg" aria-hidden="true"><div class="xq-petals"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+  <main id="ccview" class="cc-view"></main>
+  <div id="ccsheet" class="cc-sheetwrap" hidden></div>
+  <div id="cctoast" class="cc-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="xq-engine.js"></script>
+<script src="xq-ai.js"></script>
+<script src="xq-art.js"></script>
+<script src="xq-sfx.js"></script>
+<script src="xq-lines.js"></script>
+<script src="xq-train.js"></script>
+<script src="xq.js"></script>
+</body>
+</html>

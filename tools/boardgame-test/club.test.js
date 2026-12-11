@@ -64,6 +64,8 @@ module.exports = function (t) {
   t.eq(BG.catalog.get('workshop').href, 'BoardWorkshop.html', '原創工坊 → 桌遊工坊');
   const cw = BG.catalog.get('chess-western');
   t.eq([cw.status, cw.href, cw.name], ['external', 'ChessClub.html', '西洋棋'], '西洋棋 → ChessClub.html（獨立頁面，名稱不變）');
+  const cx = BG.catalog.get('chess-xiangqi');
+  t.eq([cx.status, cx.href, cx.name], ['external', 'XiangqiClub.html', '象棋'], '象棋 → XiangqiClub.html（獨立頁面，名稱不變）');
 
   t.section('可遊玩只看 BG.games');
   const fake = (id, cat) => ({
