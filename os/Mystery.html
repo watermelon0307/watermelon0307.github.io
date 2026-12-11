@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120A0C">
+<title>迷霧劇場 WARMTH MYSTERY THEATRE</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Mystery" data-fit="flex"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 標題用思源宋體；沒有網路時退回系統字體 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="mystery.css">
+</head>
+<body>
+<!-- 迷霧劇場：大廳（底部分頁）＋推理包廂（#mygame）。3D 場景 mystery-3d.js 由 mystery.js 需要時才載入；沒有就用 2.5D 或純文字。 -->
+<div id="my" data-wos-root data-screen="hall">
+  <div class="my-bg" aria-hidden="true"></div>
+  <main id="myview" class="my-view"></main>
+  <nav id="mytabs" class="my-tabs" aria-label="迷霧劇場"></nav>
+  <section id="mygame" class="my-game" hidden aria-label="推理包廂"></section>
+  <div id="mysheet" class="my-sheetwrap" hidden></div>
+  <div id="myfx" class="my-fx" aria-hidden="true"></div>
+  <div id="mytoast" class="my-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="doc-read.js"></script>
+<script src="me-avatar.js"></script>
+<script src="avatar-store.js"></script>
+<script src="mystery-scripts.js"></script>
+<script src="mystery-engine.js"></script>
+<script src="mystery-ai.js"></script>
+<script src="mystery.js"></script>
+<script src="mystery-board.js"></script>
+<script src="mystery-play.js"></script>
+<script src="mystery-studio.js"></script>
+</body>
+</html>

@@ -74,6 +74,7 @@
   NAMES.PetMaker = "桌寵捏人"; PLAIN.add("PetMaker");   // 桌寵捏人（os/PetMaker.html）：把精靈捏成 Q 版小人（臉、髮、服裝、上傳圖片、AI 照角色捏）；造型存在 localStorage 的 warmth.pet2.looks，畫法 os/pet-look.js
   NAMES.Market = "應用市場"; PLAIN.add("Market");   // 應用市場（os/Market.html）：App、主題、狀態欄、桌布、圖示、聊天氣泡的倉庫（官方精選離線可裝＋玩家分享連 llm 的 /market/*）
   NAMES.Academy = "語伴學院"; PLAIN.add("Academy");   // 語伴學院（os/Academy.html）：語言學習；題庫 os/academy/<語言>.json（tools/academy/convert.py 轉出），進度在 localStorage 的 warmth.academy.v1；買斷 sku academy-full
+  NAMES.Mystery = "迷霧劇場"; PLAIN.add("Mystery");   // 迷霧劇場（os/Mystery.html）：AI 劇本殺館（原創劇本、AI 主持與 AI 玩家、搜證投票多結局、創作者工作室）；3D 場景 os/mystery-3d.js 沒有時用 2.5D／純文字；存檔 localStorage warmth.mystery.*
   NAMES.Scripts = "劇本庫"; PLAIN.add("Scripts");
   NAMES.Album = "相簿"; PLAIN.add("Album");   // 相簿（os/Album.html）：真的照片、相冊、角色相冊、回憶時間軸、電子相冊書、編輯器、桌面小工具、AI 相簿助手；資料 os/album-store.js（IndexedDB warmth-album）   // 劇本庫（os/Scripts.html）：大家寫的 AI 互動劇本，上傳送審（Supabase warmth_script_library）、AI 說書遊玩；進度存在 localStorage 的 warmth.scripts.play.v1
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -903,6 +904,7 @@
   // ---------- 開啟畫面：視窗放大、內容還沒載好之前，先看到這個 App 的圖示和名字（不是空白卡片） ----------
   const LAUNCH = {
     Main: { g: "chat" },
+    Mystery: { a: "#C9A15A", b: "#5E1824", d: "M3.5 4.5h17M5 4.5c0 4.6 1.4 7.8 4 9.6M19 4.5c0 4.6-1.4 7.8-4 9.6M12 11.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM14.2 16.7 17.5 20M3.5 20.5h8" },
     Moments: { a: "#FFB36B", b: "#C0577F", d: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 3l4.5 7.8M21 12h-9M16.5 19.8L12 12M7.5 19.8L12 12M3 12h9M7.5 4.2L12 12" },
     Music: { a: "#FF9AA8", b: "#C9374B", d: "M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z" },
     Letters: { a: "#A9BDFF", b: "#5B6CE0", d: "M3.5 6.5h17v11h-17zM3.5 7l8.5 6.2L20.5 7" },
