@@ -1,6 +1,6 @@
 /* 餘溫・感知的採集端（網頁＋原生橋接）
    ──────────────────────────────────────────────────────────────
-   把這台手機感測到的東西 report() 給 window.YWPercept（yw-percept.js）。只採她在「TA 能感知到什麼」打開的項目。
+   把這台手機感測到的東西 report() 給 window.YWPercept（yw-percept.js）。只採她在「感知」打開的項目。
 
    原生 App（iOS：WarmthPercept 外掛，PerceptPlugin.swift）：
      健康（睡眠／心率／步數／運動／生理期／心情）、位置（常去的地方／換城市）、在路上、在聽的歌、耳機、新照片、

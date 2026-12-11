@@ -60,7 +60,7 @@ const MUST_HAVE = [
   // 「這台手機」（YWDevice）：核心＋各平台轉接檔；App 版的分享進來、收件匣在 yw-device-iphone.js
   'yw-device.js', 'yw-device-android.js', 'yw-device-ios.js', 'yw-device-iphone.js', 'yw-device-web.js', 'os/Device.html', 'os/device-page.js',
   // 感知（她的生活有動靜才叫醒 TA）：核心、採集端（原生外掛 WarmthPercept 的網頁那一側）、感知頁
-  'yw-percept.js', 'yw-percept-collect.js', 'os/Percept.html',
+  'yw-percept.js', 'yw-percept-collect.js', 'os/Percept.html', 'os/liquid-glass.js', 'os/liquid-glass.css',
   // WARMTH Remote：工具登記表＋閘門＋執行迴圈（原生做法在 WarmthDevice 外掛的 controlStatus／controlRun）
   'yw-phone-tools.js', 'os/phone-agent.js', 'os/PhoneAgent.html', 'os/phone-agent-page.js', 'os/remote-page.js',
 ];
