@@ -44,6 +44,7 @@
   - 音樂（`musicfx`）：搜尋框下的封面牆（點中間那張播放並飛進播放器）、專輯取色背景、迷你播放器第二行顯示正在唱的那句、一起聽房間的分頁泡泡可以拖
   - 細項旗標 `depth`／`edge`／`tilt`／`light`／`liquid`／`coverflow`／`tint`／`lyric` 預設都開；系統「減少動態」或 `warmth.lowpower` 時，會動的效果自動停
 - `icons.js`＋`IconStudio.html`：Icon 工坊（17 種畫法＋導入圖片）。設定存 `localStorage` 的 `warmth.icons`，圖片存 IndexedDB（`warmth-os`／`icons`）。
+- `Album.html`＋`album.js`／`album.css`／`album-studio.js`／`album-tools.js`／`album-store.js`／`album-cloud.js`：相簿（取代舊的 `Photos.dc.html`，舊連結會導到這裡）。照片、相冊、私密密碼存 IndexedDB `warmth-album`（`photos`／`blobs`／`kv`），原圖不動、編輯另存；刪除留 30 天。私密相冊：6 位數密碼＋可選的 Face ID／指紋（WebAuthn 平台驗證器，只在這台裝置把關）。雲端相簿（`album-cloud.js`，要使用者開）：存到雲端存檔的 bucket `warmth-saves` 的 `<帳號>/<身分>/album/`，照片以 id 合併、mt 新的贏；加購空間走 `POST /llm/spend` kind＝`space`（遷移 `20270103_warmth_album_space.sql`）。編輯器的去背、物件移除、畫質修復、透視校正都在裝置上算（`album-tools.js`，傳統影像處理，不是生成式模型）。「請 TA 拍一張」走 `POST /api/characters/:id/photos/take`（用使用者自己的生圖設定，只拍景物）。桌面拍立得／膠片／照片牆寫進 `warmth.home.widgets` 的 `photo` 組件。
 - `Anima.html`＋`anima.js`／`anima.css`／`anima-cards.js`：ANIMA 次元小窩（個人小窩主頁、自介卡工坊 8 種模板＋「跟隨主題」可存成 PNG、谷子展示櫃、同好手帳、OC 圖鑑、JSON 備份）。
   資料存 IndexedDB `anima`（`kv`／`img`），只在這台裝置；同好的私人筆記不會出現在任何分享圖片；從 WARMTH 匯入的角色標成 NPC。
 - ANIMA 主題（右上角調色盤＝主題工作室）：

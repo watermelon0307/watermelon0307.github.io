@@ -222,6 +222,7 @@
     if (!inst || !inst.A) return;
     Object.keys(HOME_MERGED).forEach(function (k) { delete inst.A[k]; });
     if (inst.A.wallet) { inst.A.wallet.n = '錢包'; inst.A.wallet.href = 'Store.html#wallet'; }
+    if (inst.A.photos) inst.A.photos.href = 'Album.html';   // 相簿：新的原生相簿（os/Album.html），舊的設計稿 Photos.dc.html 不再從主畫面進
     if (inst.DEF && Array.isArray(inst.DEF.pages)) inst.DEF.pages = inst.DEF.pages.map(function (p) { return p.filter(function (k) { return !!inst.A[k]; }); });
     if (typeof inst.loadLay !== 'function') return;
     try {
@@ -229,6 +230,15 @@
       inst.setState({ L: r.L, F: r.F, lib: r.lib, fseq: r.fseq, wl: r.wl });
       inst.saveLay(r.L, r.F, r.lib, r.fseq);
     } catch (e) { console.warn('[WOS] home merge', e); }
+  });
+
+  // 主畫面：相簿把照片放成桌面小工具（寫 warmth.home.widgets）時，主畫面馬上換上新的小組件
+  W.adapt('Home', function (inst) {
+    if (!inst || typeof inst.wLoad !== 'function') return;
+    window.addEventListener('storage', function (e) {
+      if (e.key !== 'warmth.home.widgets' || inst.state.edit) return;   // 正在編輯桌面時不打斷
+      try { var r = inst.wLoad(); inst.setState({ wl: r.wl, wseq: r.wseq }); } catch (er) { /* 略過 */ }
+    });
   });
 
   // ============================================================
@@ -2123,7 +2133,7 @@
         '<div class="gc wos-rows">' + row({ n: '錢包', s: 'WARMTH PAY・身分帳戶、角色給的卡、記帳', act: 'pay', bg: 'linear-gradient(135deg,#D9C49A,#9C8355)', d: 'M4 7.5h16v11H4zM4 7.5l2.5-3h11l2.5 3M15.5 13h1.5' }) + row({ n: '充值中心', s: (u.coins != null ? '餘額 ' + u.coins.toLocaleString('en-US') + ' 虹幣・' : '') + '充值虹幣、會員、消費明細', act: 'center', bg: 'linear-gradient(135deg,#7ED957,#2FBF71)', d: 'M4 7h16v12H4zM4 7l2-3h12l2 3M16 13h.01' }) + '</div>' +
         '<div class="gc wos-rows">' +
           row({ n: '朋友圈', s: '我的動態', href: 'Moments.dc.html', bg: 'conic-gradient(from 20deg,#FF8FA3,#FFC36B,#7ED957,#4FC3F7,#B49CFF,#FF8FA3)', d: AP }) +
-          row({ n: '相簿', href: 'Photos.dc.html', bg: 'linear-gradient(135deg,#6FB4FF,#9D8CFF)', d: 'M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8' }) +
+          row({ n: '相簿', href: 'Album.html', bg: 'linear-gradient(135deg,#6FB4FF,#9D8CFF)', d: 'M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8' }) +
           row({ n: '表情', s: '收藏、上傳與管理', act: 'stickers', bg: 'linear-gradient(135deg,#FFD36B,#FFB13F)', d: 'M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM9 10h.01M15 10h.01M8.5 14a4 4 0 0 0 7 0' }) +
           row({ n: '信箱', s: '慢信', href: 'Letters.dc.html', bg: 'linear-gradient(135deg,#9FC7FF,#5B7CFA)', d: 'M3 5.5h18v13H3zM3 6l9 7 9-7' }) +
         '</div>' +

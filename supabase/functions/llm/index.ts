@@ -66,7 +66,7 @@
 //   POST /llm/v1/chat/completions     OpenAI 相容（要登入）；請求裡可以帶 warmth: { p: purpose, k: kind, id: 請求編號, len: 聊天長度, pay: once|auto（額度用完時用虹幣）}
 //   POST /llm/order                   { kind: member|item|coins|bundle, sku } → 建立待付款訂單；有 Stripe 就回付款網址（要登入）。日卡已停售
 //   POST /llm/order/cancel            { code } 取消自己還沒付款的訂單
-//   POST /llm/spend                   { kind: member|item, sku } 用虹幣買（要登入）
+//   POST /llm/spend                   { kind: member|item|space, sku } 用虹幣買（要登入；space＝相簿雲端空間 space-20／100／500）
 //   GET  /llm/wallet                  虹幣餘額（充值／贈送分開）、最近的進出、充值檔位與還能首充雙倍的檔位（要登入）
 //   GET  /llm/limits、POST /llm/limits  消費上限與未成年保護（調低馬上生效，調高或關掉 24 小時後生效）
 //   POST /llm/redeem                  （停用）聊天主題已經全部免費，兌換券不再使用 → 410
@@ -161,6 +161,12 @@ const TERMS: Record<string, number> = { month: 30, quarter: 90, year: 365 };
 
 // 商城：分類與價位（¥1＝500 虹幣）。每個價位一個 sku；永久解鎖。
 export const RATE = 500;
+// 相簿雲端空間（os/album-cloud.js；資料表見 20270103_warmth_album_space.sql）：30 天一期，用虹幣買（POST /spend kind=space）
+export const SPACE: Record<string, { mb: number; price: number; title: string }> = {
+  "space-20": { mb: 20 * 1024, price: 6, title: "相簿雲端空間 20 GB · 30 天" },
+  "space-100": { mb: 100 * 1024, price: 18, title: "相簿雲端空間 100 GB · 30 天" },
+  "space-500": { mb: 500 * 1024, price: 45, title: "相簿雲端空間 500 GB · 30 天" },
+};
 // 虹幣充值檔位（人民幣，最低 ¥6）：1 元＝500 虹幣（充值虹幣）＋常規加贈（贈送虹幣，照檔位）。
 // 首充雙倍：每個檔位第一次充值，加贈改成「基礎虹幣一樣多」（不再疊常規加贈）；¥6 沒有首充雙倍。虹幣永久有效。
 export const PACKS = ([[6, 0, false], [30, 0, true], [68, 5, true], [98, 6, true], [128, 8, true], [198, 10, true], [328, 12, true], [648, 15, true]] as const)
@@ -1132,6 +1138,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const own = await db("warmth_entitlements?user_id=eq." + uid + "&sku=eq." + encodeURIComponent("bundle-" + sku) + "&select=sku");
       if (own && own.length) return { error: bd.title + "每個帳號只能買一次，你已經買過了", status: 409 };
       return { amount: bd.price, title: bd.title };
+    }
+    if (kind === "space") {
+      const sp = SPACE[sku];
+      if (!sp) return { error: "沒有這個容量方案", status: 400 };
+      return { amount: sp.price, title: sp.title };
     }
     if (kind === "item") {
       if (isChatTheme(sku)) return { error: CHAT_FREE_MSG, status: 410 };
@@ -2365,6 +2376,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (!mark || !mark.length) return;                                // 已經開通過（重送）：不重複給
       if (bd.coins) await rpc("warmth_coins_add", { p_user: uid, p_amount: bd.coins, p_bonus: 0, p_kind: "topup", p_ref: ref || "bundle-" + sku, p_note: bd.title });
       for (const x of bd.items) await db("warmth_entitlements", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ user_id: uid, sku: x, source: "bundle" }) });
+      return;
+    }
+    if (kind === "space") {
+      const sp = SPACE[sku]; if (!sp) throw new Error("沒有這個容量方案");
+      await rpc("warmth_album_space_grant", { p_user: uid, p_mb: sp.mb, p_days: days || 30 });
       return;
     }
     const rows = await db("warmth_members?user_id=eq." + uid + "&select=*");
