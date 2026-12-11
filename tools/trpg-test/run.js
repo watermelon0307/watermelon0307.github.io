@@ -222,6 +222,18 @@ eq(o.scene, 's2', '換場景');
 eq(o.effects, [{ who: '阿雨', hp: -4, mind: 0 }], '傷害上限、去掉不在隊上的人');
 eq(o.choices, ['往左', '往右', '往上', '往下'], '最多四個選項');
 eq(o.ending, null, '不在結局場景時不能直接結束');
+// 回覆被截斷（JSON 沒寫完）：救回旁白，不把半截 JSON 給玩家看
+o = GM.parse('{"narration":"車廂很安靜，\\"燈\\"在閃。\\n你聽見","party":[{"name":"白夜","say":"等', bell, sess);
+eq(o.narration, '車廂很安靜，"燈"在閃。\n你聽見……', '截斷的回覆：救回已經寫好的旁白（句子斷在中間補上刪節號）');
+ok(o.cut === true && !/[{}]/.test(o.narration), '截斷的回覆：不顯示 JSON 符號');
+o = GM.parse('```json\n{"party":[{"name":"白夜"', bell, sess);
+ok(o.cut === true && !/[{}"]/.test(o.narration) && o.narration.length > 0, '連旁白都沒寫到：換成一句說明，不顯示半截 JSON');
+o = GM.parse('雨停了，月台上只剩你一個人。', bell, sess);
+eq(o.narration, '雨停了，月台上只剩你一個人。', '不是 JSON 的回覆：整段當旁白');
+ok(!o.cut, '不是 JSON 的回覆：不算截斷');
+ok(typeof GM.OPENING === 'string' && /開場/.test(GM.OPENING) && /選擇/.test(GM.OPENING) && GM.OPENING.length < 400, 'AI 開場指示：要開場、給選擇、夠短');
+ok(GM.prompt(bell, sess, GM.OPENING).length < 4000, 'AI 開場的提示詞在後端上限內（4000 字）');
+MO.LIST.forEach((m) => ok(GM.system(m, Object.assign({}, sess, { modId: m.id, scene: m.scenes[0].id })).length < 8000, m.id + '：主持人系統提示在後端上限內（8000 字，超過會被截掉輸出格式）'));
 const endScene = bell.scenes.find((s) => s.end).id;
 o = GM.parse('{"narration":"鐘聲。","ending":"e1"}', bell, Object.assign({}, sess, { scene: endScene }));
 eq(o.ending, 'e1', '在結局場景可以結束');
