@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E080C">
+<title>桌遊俱樂部・謊言公館</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="LiarManor" data-fit="flex"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 標題襯線（Cinzel＋思源宋體）＋黑體內文；沒有網路時退回系統字體 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@500;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="liar.css">
+</head>
+<body>
+<div id="lm" data-wos-root data-screen="lobby" data-theme="manor">
+  <div class="lm-bg" aria-hidden="true"></div>
+  <main id="lmview" class="lm-view"></main>
+  <div id="lmsheet" class="lm-sheetwrap" hidden></div>
+  <div id="lmtoast" class="lm-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="liar-engine.js"></script>
+<script src="liar-ai.js"></script>
+<script src="liar-art.js"></script>
+<script src="liar-sfx.js"></script>
+<script src="liar.js"></script>
+</body>
+</html>

@@ -63,9 +63,10 @@
       blurb: '說三件事，其中一件是假的；猜中的人得分。',
       hint: '需要題庫，還沒開始做。' },
     // ── 心理博弈 ──
-    { id: 'bluff-tavern', category: 'bluff', name: '騙子酒館類虛擬卡牌', en: 'Liar tavern', status: 'planned',
-      blurb: '牌面朝下打出並宣稱它是什麼，別人可以選擇相信或拆穿。',
-      hint: '所有籌碼與懲罰都是遊戲內的虛擬資源，不能兌換。' },
+    { id: 'bluff-tavern', category: 'bluff', name: '騙子酒館類虛擬卡牌', en: 'Liar tavern', status: 'external', href: 'LiarManor.html',
+      seats: [2, 6], minutes: [5, 15],
+      blurb: '謊言公館 LIAR’S MANOR：午夜的 3D 公館牌桌，太陽、月亮、星辰與萬用的幻象。每輪指定一種天體，蓋著打出 1～3 張並宣稱都是它；下一位可以接著出，或揭穿上一手。燭火熄滅就退場，最後留在桌上的人獲勝。',
+      hint: '在謊言公館自己的頁面裡玩；AI 只看得到自己的手牌與桌上公開的資訊。信譽與淘汰都是遊戲內的，沒有任何懲罰或兌換。線上連線還沒開放。' },
     { id: 'bluff-dice', category: 'bluff', name: '虛張聲勢', en: 'Bluffing', status: 'planned',
       blurb: '藏在杯底的骰子，一路往上喊，喊破了就開杯。',
       hint: '玩法細節還要再確認。' },
