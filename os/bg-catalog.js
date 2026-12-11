@@ -94,8 +94,9 @@
     { id: 'mystery-puzzle', category: 'mystery', name: '懸疑解謎', en: 'Mystery puzzle', status: 'planned',
       blurb: '一道接一道的謎題，線索會隨著進度解鎖。', hint: '排在第三階段。' },
     // ── 角色扮演 ──
-    { id: 'rpg-trpg', category: 'rpg', name: 'TRPG', en: 'Tabletop RPG', status: 'planned',
-      blurb: 'AI 主持人說故事，檢定用引擎擲的骰子決定。', hint: '排在第三階段。' },
+    { id: 'rpg-trpg', category: 'rpg', name: 'TRPG', en: 'Tabletop RPG', status: 'external', href: 'TrpgClub.html',
+      seats: [1, 6], minutes: [30, 120],
+      blurb: 'AI 主持人說故事，檢定用引擎擲的骰子決定。跑團大廳：原創模組、角色卡、AI 隊友與六種主題。', hint: '線上組隊還沒開放；現在可以一個人跟 AI 隊友跑團。' },
     { id: 'rpg-world', category: 'rpg', name: '原創世界冒險', en: 'Original worlds', status: 'planned',
       blurb: '在自己寫的世界裡，和角色們一起冒險。', hint: '排在第三階段。' },
     { id: 'rpg-coop', category: 'rpg', name: '合作劇情', en: 'Co-op story', status: 'planned',

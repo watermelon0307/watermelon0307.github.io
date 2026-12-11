@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#202B25">
+<title>跑團大廳・WARMTH TRPG CLUB</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="TrpgClub" data-fit="flex"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 宋體標題、黑體內文、Cinzel 英文；沒有網路時退回系統字體 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&family=Cinzel:wght@400;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="trpg.css">
+</head>
+<body>
+<div id="tr" data-wos-root data-theme="library">
+  <div class="tr-bg" aria-hidden="true"></div>
+  <div class="tr-app"><main id="trview" class="tr-view"></main><nav id="trnav" class="tr-nav" aria-label="分頁"></nav></div>
+  <div id="trsheet" class="tr-sheetwrap" hidden></div>
+  <div id="trtoast" class="tr-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="trpg-rules.js"></script>
+<script src="trpg-modules.js"></script>
+<script src="trpg-gm.js"></script>
+<script src="trpg-scenes.js"></script>
+<script src="trpg.js"></script>
+</body>
+</html>
