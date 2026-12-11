@@ -39,7 +39,7 @@
     plane: 'M3 13l7-1.5L14 4h2l-2 7.5 5 .5 1.5-2H22l-1.5 3.5L22 17h-1.5L19 15l-5 .5 2 7.5h-2l-4-7.5L3 14z', gift: 'M4 10h16v4H4zM6 14h12v6H6zM12 10v10M12 10c-2-4-6-4-6-1.5S10 10 12 10zm0 0c2-4 6-4 6-1.5S14 10 12 10z',
     shirt: 'M8 4l4 2 4-2 4 4-3 2v10H7V10L4 8z', brush: 'M14 4l6 6-8 8H6v-6zM6 18l-2 2', pol: 'M5 4h14v16H5zM7 6h10v9H7z', film: 'M5 3h14v18H5zM5 7h2M5 11h2M5 15h2M17 7h2M17 11h2M17 15h2M9 7h6v10H9z',
     wall: 'M7 3h10a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3zM5.5 15l4-4 3 3 2-2 4 4',
-    dup: 'M8 8h11v11H8zM5 16V5h11M11 13.5h5M13.5 11v5', cloud: 'M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4.3 4.3 0 0 1-.5 8.5z', shop: 'M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0',
+    dup: 'M8 8h11v11H8zM5 16V5h11M11 13.5h5M13.5 11v5', persp: 'M6 5l12 2 1 11-14 1zM6 5l-.5 4M18 7l.8 3', face: 'M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 16a4 4 0 0 0 5 0', cloud: 'M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4.3 4.3 0 0 1-.5 8.5z', shop: 'M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0',
     import: 'M12 4v11M7 10l5 5 5-5M5 20h14', cam: 'M4 8h3.5L9 5.5h6L16.5 8H20v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
     theme: 'M12 21a9 9 0 1 1 9-9c0 2.5-2 3.5-4 3.5h-2a2 2 0 0 0-1 3.7c.5.4.5 1.8-2 1.8zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01', more: 'M5 12h.01M12 12h.01M19 12h.01', play: 'M8 5.5v13l10.5-6.5z',
     recent: 'M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4M12 8v4l3 2', sel: 'M5 12.5l4.5 4.5L19 7', stamp: 'M6 18h12M8 18v-3h8v3M12 15V9M9 6a3 3 0 0 1 6 0c0 1.5-1.5 3-3 3S9 7.5 9 6z',
@@ -166,9 +166,9 @@
       '<button class="ib" data-a="ai" aria-label="AI 相簿助手">' + ic('spark') + '</button>' +
       (all.length ? '<button class="ib" data-a="selmode" aria-label="選取">' + ic('sel') + '</button>' : '') +
       '<button class="ib" data-a="import" aria-label="新增照片">' + ic('plus') + '</button></div>' +
-      '<div style="margin:14px 4px 0"><div class="date">' + md(now) + ' · 星期' + WK[now.getDay()] + '</div><h1 class="h1">相簿</h1></div>';
+      '<div class="ph-h"><div><div class="date">' + md(now) + ' · 星期' + WK[now.getDay()] + '</div><h1 class="h1">相簿</h1></div><button class="pill pri up" data-a="import">' + ic('import') + '上傳照片</button></div>';
     if (!all.length) {
-      return h + '<div class="empty gl iri"><b>這裡還沒有照片</b><p>從裝置挑幾張照片，或把相機拍的、聊天裡的圖片收進來。<br>照片只存在這台裝置，不會上傳。</p><div class="row">' +
+      return h + '<div class="empty gl iri"><b>這裡還沒有照片</b><p>從手機相簿或檔案挑照片（可以一次選很多張），或把相機拍的、聊天裡的圖片收進來。<br>照片存在這台裝置；到「管理 › 雲端相簿」開啟後會備份到你的帳號。</p><div class="row">' +
         '<button class="pill pri" data-a="import">' + ic('plus') + '從裝置加入</button><button class="pill" data-a="impCam">' + ic('cam') + '相機膠卷</button><button class="pill" data-a="impChat">' + ic('chat') + '聊天圖片</button></div></div>' +
         '<div class="h2"><b>智慧分類</b><small>加入照片時選分類，或交給 AI 助手整理</small></div>' + smartGrid();
     }
@@ -316,7 +316,8 @@
           var n = l.filter(function (p) { return s.k === 'daily' ? (p.kind.indexOf('daily') >= 0 || !p.kind.length) : p.kind.indexOf(s.k) >= 0; }).length;
           return '<button class="pill' + (sec === s.k ? ' on' : '') + '" data-a="csec" data-sec="' + s.k + '">' + s.n + ' <span class="num muted">' + n + '</span></button>';
         }).join('') + '</div>' +
-        '<div class="acts"><button class="pill" data-a="book" data-char="' + esc(id) + '">' + ic('book') + '做成電子書</button><button class="pill" data-a="playChar" data-id="' + esc(id) + '">' + ic('play') + '互動回顧</button></div>' +
+        '<div class="acts"><button class="pill pri" data-a="takePhoto" data-id="' + esc(id) + '">' + ic('cam') + '請 TA 拍一張</button><button class="pill" data-a="charPhotos" data-id="' + esc(id) + '">' + ic('import') + '收進 TA 傳過的照片</button>' +
+          '<button class="pill" data-a="book" data-char="' + esc(id) + '">' + ic('book') + '做成電子書</button><button class="pill" data-a="playChar" data-id="' + esc(id) + '">' + ic('play') + '互動回顧</button></div>' +
         '<p class="muted" style="font-size:12px;line-height:1.65;margin:8px 4px 0">可以替照片寫日記、讓 TA 留言、拿一張照片去聊天裡和 TA 討論。只有你標記給 TA 的照片會當作 TA 的記憶參考。</p>' +
         (shown.length ? '<div style="margin-top:12px">' + grouped(shown, 'ch:' + id + ':' + sec, 'day') + '</div>' : '<div class="empty gl"><b>這裡還沒有照片</b><p>新增照片時選「和誰」為「' + esc(c.name) + '」就會出現在這裡。</p><button class="pill pri" data-a="import" data-char="' + esc(id) + '" data-kind="' + sec + '">新增照片</button></div>');
     },
@@ -522,12 +523,13 @@
       mrow('go', '最近刪除', del.length + ' 張 · 保留 30 天', 'trash', '#FF9AAE', '#8A3A4A', 'sys:trash') +
       mrow('go', '私密相冊', '密碼解鎖', 'lock', '#8A93AA', '#3A4256', 'sys:private') + '</div>' +
       '<div class="h2"><b>備份與同步</b></div><div class="sys gl">' +
-      mrow('exportAll', '匯出全部照片', '打包成一個 zip（原圖＋編輯後的版本＋資料）', 'down', '#6FB4FF', '#2D4F95') +
-      '<div class="row" style="--c1:#7FA8E0;--c2:#34507F"><span class="ico">' + ic('cloud') + '</span><span class="t"><b>雲端同步 <span class="tag">製作中</span></b><small>跨裝置備份還沒開放。照片目前只在這台裝置，換手機前請先「匯出全部照片」。</small></span></div></div>' +
-      '<div class="h2"><b>相簿商店</b><small>建議定價 · 尚未開放購買</small></div><div class="card gl">' +
-      '<p class="muted" style="margin:0;font-size:12.5px;line-height:1.65">主要提供額外雲端容量。價格沿用餘溫的 1 元＝500 虹幣。</p><div class="plans">' +
-      [['20 GB', '個人回憶', 6], ['100 GB', '角色收藏家', 18], ['500 GB', '收藏館', 45]].map(function (p) { return '<div class="plan"><b>' + p[0] + '</b><small>' + p[1] + '</small><em>¥' + p[2] + ' / 月</em><small class="num">' + (p[2] * 500).toLocaleString('en-US') + ' 虹幣</small></div>'; }).join('') + '</div>' +
-      '<p class="muted" style="margin:12px 0 0;font-size:12px;line-height:1.6">相冊主題包（建議 ¥6／款，3,000 虹幣）與電子書紙藝機關包（建議 ¥12，6,000 虹幣）也規劃中。目前八套主題全部免費。</p></div>' +
+      mrow('exportAll', '匯出全部照片', '打包成一個 zip（原圖＋編輯後的版本＋資料）', 'down', '#6FB4FF', '#2D4F95') + '</div>' +
+      '<div class="card gl iri cloud" id="al-cloud" style="margin-top:12px">' + cloudCard() + '</div>' +
+      '<div class="h2"><b>相簿商店</b><small>雲端空間 · 30 天一期</small></div><div class="card gl">' +
+      '<p class="muted" style="margin:0;font-size:12.5px;line-height:1.65">每個帳號的雲端有 700 MB 免費空間（和雲端存檔共用）。照片多的話可以加購，用虹幣付（1 元＝500 虹幣）。到期後照片不會被刪，只是不能再上傳新的。</p><div class="plans">' +
+      SPACE.map(function (p) { return '<button class="plan" data-a="buySpace" data-sku="' + p[0] + '"><b>' + p[1] + '</b><small>' + p[2] + '</small><em>¥' + p[3] + ' / 30 天</em><small class="num">' + (p[3] * 500).toLocaleString('en-US') + ' 虹幣</small></button>'; }).join('') + '</div>' +
+      '<p class="muted num" id="al-space" style="margin:12px 0 0;font-size:12px;line-height:1.6"></p>' +
+      '<p class="muted" style="margin:8px 0 0;font-size:12px;line-height:1.6">八套相冊主題、電子書和桌面組件都免費。</p></div>' +
       '<div class="h2"><b>與餘溫其他系統連動</b></div><div class="sys gl">' +
       '<div class="row"><span class="t"><b>聊天視窗</b><small>照片「分享 → 傳給 TA」直接傳進聊天；聊天圖片可以收進相簿</small></span></div>' +
       '<div class="row"><span class="t"><b>ANGEL.NET 動態</b><small>照片「分享 → 發動態」交給朋友圈的發文框</small></span></div>' +
@@ -542,8 +544,43 @@
           var m = $('#al-meter'); if (m) m.style.width = Math.max(2, Math.min(100, q ? n / q * 100 : 4)) + '%';
         });
       });
+      spacePaint();
     }, 30);
     return h;
+  }
+  var SPACE = [['space-20', '20 GB', '個人回憶', 6], ['space-100', '100 GB', '角色收藏家', 18], ['space-500', '500 GB', '收藏館', 45]];
+  var CL = window.WarmthAlbumCloud;
+  function cloudCard() {
+    var st = CL ? CL.status() : { state: 'na' }, on = !!S.PR.cloud;
+    var line = !CL ? '這個版本沒有雲端功能' : !on ? '關閉中：照片只在這台裝置' : st.state === 'sync' ? (st.msg || '同步中…') : st.state === 'err' ? '同步失敗：' + (st.msg || '') : st.at ? '已同步 · ' + md(st.at) + ' ' + hm(st.at) : '已開啟';
+    var meter = st.max ? '<div class="meter"><i style="width:' + Math.max(2, Math.min(100, st.used / st.max * 100)) + '%"></i></div><p class="muted num" style="font-size:12px;margin:8px 0 0">帳號雲端用量 ' + size(st.used) + ' / ' + size(st.max) + '（含聊天的雲端存檔）</p>' : '';
+    return '<div style="display:flex;align-items:center;gap:12px"><span class="ico" style="--c1:#7FA8E0;--c2:#34507F">' + ic('cloud') + '</span><span style="flex:1;min-width:0"><b style="font-size:15px">雲端相簿</b><small class="muted" style="display:block;font-size:12px;margin-top:2px">' + esc(line) + '</small></span>' +
+      '<button class="sw' + (on ? ' on' : '') + '" data-a="cloudToggle" role="switch" aria-checked="' + on + '" aria-label="雲端相簿"><i></i></button></div>' +
+      (st.state === 'sync' ? '<div class="meter"><i style="width:' + (st.p || 3) + '%"></i></div>' : meter) +
+      '<p class="muted" style="font-size:12px;line-height:1.65;margin:10px 0 0">登入同一個 WARMTH 帳號的裝置會拿到同一本相簿：照片、編輯過的版本、相冊、收藏、留言、日記都會同步。只有你自己讀得到（沒有端對端加密）。</p>' +
+      (on ? '<div class="acts"><button class="pill" data-a="cloudSync">' + ic('cloud') + '現在同步</button><button class="pill' + (S.PR.cloudPriv ? ' on' : '') + '" data-a="cloudPriv">' + ic('lock') + (S.PR.cloudPriv ? '私密照片：也備份' : '私密照片：不備份') + '</button></div>' : '');
+  }
+  function cloudPaint() { var el = $('#al-cloud'); if (el) el.innerHTML = cloudCard(); }
+  function spacePaint() {
+    var el = $('#al-space'); if (!el || !CL || !S.PR.cloud) return;
+    CL.quota().then(function (q) { el.textContent = q.extra ? '已加購 ' + size(q.extra) + (q.until ? '，到 ' + ymdZh(Date.parse(q.until)) : '') : ''; cloudPaint(); }, function () { /* 沒登入或還沒開通 */ });
+  }
+  function buySpace(sku) {
+    var pl = SPACE.filter(function (x) { return x[0] === sku; })[0]; if (!pl) return;
+    var OF = (function () { try { return window.top.YWOfficial; } catch (e) { return null; } })();
+    if (!OF || !OF.spend) { toast('從 WARMTH 主畫面打開相簿才能購買'); return; }
+    confirmBox('加購 ' + pl[1] + ' 雲端空間？', '30 天，' + (pl[3] * 500).toLocaleString('en-US') + ' 虹幣（¥' + pl[3] + '）。同容量還沒到期的話，接在到期日後面。', '用虹幣購買').then(function (y) {
+      if (!y) return;
+      toast('處理中…');
+      OF.spend('space', sku).then(function (r) {
+        toast('開通了 · 剩 ' + Number(r.coins || 0).toLocaleString('en-US') + ' 虹幣');
+        spacePaint();
+      }, function (e) {
+        var m = e && e.message ? e.message : '沒有成功';
+        if (/不夠/.test(m)) toast(m, W && W.go ? { n: '去儲值', go: function () { W.go('Store'); } } : null);
+        else toast(/沒有這個|kind|space/i.test(m) ? '商店還沒上架雲端空間（後端要先部署）' : m);
+      });
+    });
   }
   function mrow(a, t, s, i, c1, c2, go) { return '<button class="row" data-a="' + a + '"' + (go ? ' data-go="' + go + '"' : '') + ' style="--c1:' + c1 + ';--c2:' + c2 + '"><span class="ico">' + ic(i) + '</span><span class="t"><b>' + t + '</b><small>' + s + '</small></span>' + ic('back', 'chev').replace('d="M15 6l-6 6 6 6"', 'd="M9 6l6 6-6 6"') + '</button>'; }
 
@@ -570,25 +607,53 @@
   function privPage() {
     if (!DB.isUnlocked()) {
       setTimeout(function () { pinPad(); }, 50);
-      return pageTop() + head('私密相冊', '需要密碼才能看') + '<div class="empty gl"><b>' + ic('lock').replace('class="ic"', 'class="ic" style="width:34px;height:34px;margin:0 auto 10px;stroke:var(--ice)"') + '已上鎖</b><p>輸入密碼後才會顯示。私密照片不會出現在其他相冊、回憶與搜尋裡。</p><button class="pill pri" data-a="unlock">解鎖</button></div>';
+      return pageTop() + head('私密相冊', '需要密碼或 Face ID／指紋才能看') + '<div class="empty gl"><b>' + ic('lock').replace('class="ic"', 'class="ic" style="width:34px;height:34px;margin:0 auto 10px;stroke:var(--ice)"') + '已上鎖</b><p>輸入密碼後才會顯示。私密照片不會出現在其他相冊、回憶與搜尋裡。</p><button class="pill pri" data-a="unlock">解鎖</button></div>';
     }
     var l = S.P.filter(function (p) { return p.priv && !p.del; }).sort(function (a, b) { return b.at - a.at; });
+    setTimeout(bioRow, 30);
     return pageTop(selBtn(l.length) + '<button class="pill" data-a="relock">' + ic('lock') + '上鎖</button>') + head('私密相冊', '只有輸入密碼後才看得到', l.length) +
-      '<div class="acts"><button class="pill" data-a="import" data-priv="1">' + ic('plus') + '加入私密照片</button><button class="pill" data-a="changePin">更改密碼</button></div>' +
+      '<div class="acts"><button class="pill" data-a="import" data-priv="1">' + ic('plus') + '加入私密照片</button><button class="pill" data-a="changePin">更改密碼</button><button class="pill" data-a="bioToggle" id="al-bio" hidden>' + ic('face') + '<span>生物辨識</span></button></div>' +
       (l.length ? grid(l, 'priv', 3) : emptyNote('把照片移進來：在照片的「⋯」選「移到私密相冊」'));
   }
+  function bioRow() {
+    var b = $('#al-bio'); if (!b) return;
+    Promise.all([DB.bioAvailable(), DB.bioOn()]).then(function (r) {
+      if (!r[0] && !r[1]) return;
+      b.hidden = false; b.classList.toggle('on', r[1]); $('span', b).textContent = r[1] ? '生物辨識：開' : '開啟 Face ID／指紋';
+    });
+  }
+  function bioAsk() {
+    return DB.bioAvailable().then(function (ok) {
+      if (!ok) return;
+      return confirmBox('也用 Face ID／指紋解鎖？', '開啟後，打開私密相冊時可以用這台裝置的生物辨識，不用每次輸入密碼。密碼仍然有效。', '開啟').then(function (y) {
+        if (y) return DB.bioEnroll().then(function () { toast('已開啟生物辨識'); bioRow(); }, function (e) { toast(e && e.name === 'NotAllowedError' ? '沒有完成設定' : (e && e.message) || '這台裝置不能用'); });
+      });
+    });
+  }
+  function bioTry(s) {
+    return DB.bioUnlock().then(function (ok) {
+      if (ok) { if (s) s.close(); toast('已解鎖'); refresh(); }
+      else toast('沒有通過驗證，請輸入密碼');
+      return ok;
+    }, function (e) { if (!(e && e.name === 'NotAllowedError')) toast((e && e.message) || '生物辨識沒有成功，請輸入密碼'); return false; });
+  }
   function pinPad(mode) {
-    DB.hasLock().then(function (has) {
+    Promise.all([DB.hasLock(), DB.bioOn()]).then(function (rs) {
+      var has = rs[0], bio = rs[1] && (mode || 'unlock') === 'unlock' && has;
       mode = mode || (has ? 'unlock' : 'set');
       var code = '', first = '';
       var s = sheet('<h3>' + (mode === 'set' ? '設定私密相冊密碼' : mode === 'confirm' ? '再輸入一次' : '輸入密碼') + '</h3><p class="lead">' + (mode === 'set' ? '6 位數字。忘記密碼就看不到私密照片（只存在這台裝置）。' : '解鎖後，離開相簿就會自動上鎖。') + '</p>' +
         '<div class="pin" aria-live="polite">' + [0, 1, 2, 3, 4, 5].map(function () { return '<i></i>'; }).join('') + '</div><div class="keys">' +
-        [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button data-k="' + n + '">' + n + '</button>'; }).join('') + '<button class="t" data-k="x">取消</button><button data-k="0">0</button><button class="t" data-k="b">刪除</button></div>');
+        [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button data-k="' + n + '">' + n + '</button>'; }).join('') + '<button class="t" data-k="x">取消</button><button data-k="0">0</button><button class="t" data-k="b">刪除</button></div>' +
+        (bio ? '<button class="pill wide" data-k="bio" style="margin-top:14px">' + ic('face') + '用 Face ID／指紋解鎖</button>' : ''));
+      // iPhone 的 Safari 要使用者親手按才肯叫出 Face ID：其他裝置先自動試一次
+      if (bio && !/iPhone|iPad|Macintosh/.test(navigator.userAgent)) setTimeout(function () { bioTry(s); }, 260);
       var dots = $$('.pin i', s.el);
       s.el.addEventListener('click', function (e) {
         var b = e.target.closest('[data-k]'); if (!b) return;
         var k = b.getAttribute('data-k');
         if (k === 'x') { s.close(); return; }
+        if (k === 'bio') { bioTry(s); return; }
         if (k === 'b') code = code.slice(0, -1); else if (code.length < 6) code += k;
         dots.forEach(function (d, i) { d.classList.toggle('on', i < code.length); });
         vib(4);
@@ -599,7 +664,7 @@
           if (mode === 'set') { first = c; mode = 'confirm'; $('h3', s.el).textContent = '再輸入一次'; return; }
           if (mode === 'confirm') {
             if (c !== first) { $('.pin', s.el).classList.add('err'); setTimeout(function () { $('.pin', s.el).classList.remove('err'); }, 420); mode = 'set'; $('h3', s.el).textContent = '兩次不一樣，重新設定'; return; }
-            DB.setLock(c).then(function () { s.close(); toast('私密相冊已設定密碼'); refresh(); });
+            DB.setLock(c).then(function () { s.close(); toast('私密相冊已設定密碼'); refresh(); setTimeout(bioAsk, 500); });
             return;
           }
           DB.unlock(c).then(function (ok) {
@@ -871,6 +936,68 @@
         });
       }, Promise.resolve()).then(function () { toast('收進 ' + ok + ' 張聊天圖片'); });
     }, function (e) { toast(e && e.message ? e.message : '讀不到聊天'); });
+  }
+
+  // ---------- 角色自己拍的照片（後端 ai_photos；用使用者在「AI 設定 → 生圖」填的服務，只拍景物、不拍人臉） ----------
+  function charPhotoAdd(c, x) {
+    if (have('chat:' + x.url)) return Promise.resolve(false);
+    return hostFetch(x.url).then(function (r) { if (!r || !r.ok) throw new Error('x'); return r.blob(); }).then(function (b) {
+      return DB.add(b, { at: x.createdAt || Date.now(), src: 'char', origin: 'chat:' + x.url, kind: ['daily'], ai: true, chars: [{ id: String(c.id), name: c.name }], name: c.name + ' 拍的照片', note: x.caption || '' });
+    }).then(function () { return true; });
+  }
+  function impCharPhotos(id) {
+    if (!(W && W.live)) { toast('從 WARMTH 主畫面打開相簿才拿得到 TA 的照片'); return; }
+    var c = charOf(id) || { id: id, name: 'TA' };
+    toast('讀取 ' + c.name + ' 的照片…');
+    W.api('/api/characters/' + encodeURIComponent(id) + '/photos').then(function (l) {
+      l = (Array.isArray(l) ? l : []).filter(function (x) { return x && x.url && !have('chat:' + x.url); });
+      if (!l.length) { toast(c.name + ' 沒有新的照片'); return; }
+      var ok = 0;
+      return l.reduce(function (pr, x) { return pr.then(function () { return charPhotoAdd(c, x).then(function (y) { if (y) ok++; }, function () { /* 略過 */ }); }); }, Promise.resolve())
+        .then(function () { toast('收進 ' + ok + ' 張 ' + c.name + ' 拍的照片'); });
+    }, function (e) { toast(e && e.message ? e.message : '讀不到'); });
+  }
+  var SCENES = ['今天的早餐', '窗外的天空', '書桌一角', '散步路上看到的花', '傍晚的街道', '咖啡店的窗邊', '雨天的玻璃', '睡前的檯燈'];
+  function takePhoto(id) {
+    if (!(W && W.live)) { toast('從 WARMTH 主畫面打開相簿才能請 TA 拍照'); return; }
+    var c = charOf(id) || { id: id, name: 'TA' };
+    var s = sheet('<h3>請 ' + esc(c.name) + ' 拍一張</h3><p class="lead">TA 會用自己的視角拍下眼前的東西（只拍景物，不拍人臉）。照片由 AI 生成，會標上「AI」。用的是你在「AI 設定 → 生圖」填的服務，每天有次數上限。</p>' +
+      '<div class="chips wrap">' + ['讓 TA 自己決定'].concat(SCENES).map(function (t, i) { return '<button class="pill' + (i ? '' : ' on') + '" data-sc="' + esc(i ? t : '') + '">' + esc(t) + '</button>'; }).join('') + '</div>' +
+      '<label class="fld" style="margin-top:12px;display:block"><span class="sr">想看什麼</span><input class="inp" id="tp-in" maxlength="60" placeholder="或寫想看的畫面，例如：你今天吃的午餐"></label>' +
+      '<button class="pill pri wide" data-x="go" style="margin-top:14px">' + ic('cam') + '請 TA 拍</button><p class="muted" id="tp-st" style="font-size:12px;margin:10px 2px 0;min-height:1.4em;line-height:1.6"></p>');
+    var pick = '';
+    s.el.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-sc]');
+      if (b) { pick = b.getAttribute('data-sc'); $$('[data-sc]', s.el).forEach(function (x) { x.classList.toggle('on', x === b); }); $('#tp-in', s.el).value = ''; return; }
+      var btn = e.target.closest('[data-x="go"]');
+      if (!btn) return;
+      var st = $('#tp-st', s.el), want = $('#tp-in', s.el).value.trim() || pick;
+      btn.disabled = true;
+      st.textContent = want ? 'TA 正在拍…（生成一張圖大約要 10–40 秒）' : 'TA 在想要拍什麼…';
+      // 讓 TA 用自己的口吻決定拍什麼：一句畫面描述＋一句說明
+      var plan = W.api('/api/characters/' + encodeURIComponent(id)).catch(function () { return { name: c.name }; }).then(function (ch) {
+        if (ch && ch.name) c = { id: id, name: ch.name };
+        var d = (ch && ch.data) || {}, prof = ['名字：' + (ch.name || c.name)];
+        ['persona', 'personality', 'occupation', 'relation'].forEach(function (k) { if (d[k] && typeof d[k] === 'string') prof.push(k + '：' + d[k].slice(0, 200)); });
+        return W.api('/api/ai/design', { body: { fast: true, maxTokens: 200, system: '你在扮演這個角色。使用者請你用手機拍一張你現在眼前的東西給他看。只拍景物、食物、物品或風景，不能拍到任何人、臉或手。只輸出 JSON：{"desc":"照片畫面，一句話，具體寫出拍到什麼、光線與地點","caption":"你配的一句話，角色口吻，20 字以內"}\n' + prof.join('\n') + '\n現在時間：' + ymdZh(Date.now()) + ' ' + hm(Date.now()), prompt: want ? '想看：' + want : '隨你拍一張今天的日常' } });
+      }).then(function (r) {
+        var m = /\{[\s\S]*\}/.exec(String((r && r.text) || '')), j = null; try { j = m ? JSON.parse(m[0]) : null; } catch (x) { j = null; }
+        return { desc: String((j && j.desc) || want || SCENES[Math.floor(Math.random() * SCENES.length)]), caption: String((j && j.caption) || '') };
+      }, function () { return { desc: want || SCENES[0], caption: '' }; });
+      plan.then(function (pl) {
+        st.textContent = 'TA 正在拍：' + pl.desc.slice(0, 40) + '…（大約 10–40 秒）';
+        return W.api('/api/characters/' + encodeURIComponent(id) + '/photos/take', { body: { desc: pl.desc } }).then(function (x) {
+          return charPhotoAdd(c, { url: x.url, createdAt: x.createdAt, caption: pl.caption || x.caption }).then(function () {
+            var p = S.P.filter(function (q) { return q.origin === 'chat:' + x.url; })[0];
+            s.close(); toast(c.name + ' 拍好了');
+            if (p) openViewer([p.id], 0);
+          });
+        });
+      }).catch(function (e) {
+        btn.disabled = false;
+        st.textContent = e && e.message ? e.message : '沒有拍成功';
+      });
+    });
   }
 
   // ============================================================
@@ -1266,19 +1393,38 @@
     }, function () { toast('這張照片讀不出來'); });
   }
 
-  // ---------- 角色留言（AI 照人設寫；看不到圖，只看備註與標籤） ----------
+  // ---------- 角色留言：把照片縮到 1024px 一起送給模型（/api/ai/design 的 image），模型不支援看圖時改照備註與標籤寫，並告訴使用者 ----------
+  function imgB64(p, max) {
+    if (p.video) return Promise.resolve(null);
+    return (p.raw ? DB.blob('t:' + p.id) : DB.fullBlob(p.id)).then(function (b) { return b ? DB.loadImg(b) : null; }).then(function (o) {
+      if (!o) return null;
+      var im = o.im; setTimeout(function () { URL.revokeObjectURL(o.u); }, 0);
+      var m = max || 1024, k = Math.min(1, m / Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height));
+      var cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round((im.naturalWidth || im.width) * k)); cv.height = Math.max(1, Math.round((im.naturalHeight || im.height) * k));
+      var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height);
+      var d = cv.toDataURL('image/jpeg', 0.82); if (d.length > 2.8e6) d = cv.toDataURL('image/jpeg', 0.6);
+      return { mime: 'image/jpeg', data: d.slice(d.indexOf(',') + 1) };
+    }).catch(function () { return null; });
+  }
   function askChar(p, c) {
     if (!(W && W.live)) return Promise.reject(new Error('從 WARMTH 主畫面打開相簿才能請 TA 留言'));
-    return W.api('/api/characters/' + encodeURIComponent(c.id)).catch(function () { return { name: c.name }; }).then(function (ch) {
+    var sawImg = false;
+    return Promise.all([W.api('/api/characters/' + encodeURIComponent(c.id)).catch(function () { return { name: c.name }; }), imgB64(p)]).then(function (rs) {
+      var ch = rs[0] || {}, img = rs[1];
       var d = (ch && ch.data) || {}, prof = ['名字：' + (ch.name || c.name)];
       ['persona', 'personality', 'relation', 'occupation'].forEach(function (k) { if (d[k] && typeof d[k] === 'string') prof.push(k + '：' + d[k].slice(0, 200)); });
       var desc = [p.note && '備註：' + p.note, p.place && '地點：' + p.place, p.tags.length && '標籤：' + p.tags.join('、'), p.kind.length && '分類：' + p.kind.map(function (k) { return KN[k] || k; }).join('、'), '日期：' + ymdZh(p.at) + ' ' + hm(p.at), p.diary && '使用者的日記：' + p.diary.slice(0, 300)].filter(Boolean).join('\n');
-      return W.api('/api/ai/design', { body: { system: '你在扮演一個角色，替使用者相簿裡的一張照片留言。只寫一兩句話（40 字以內），用角色自己的口吻，像在相簿底下留言。你看不到照片本身，只知道下面的文字描述；不要假裝看到描述裡沒有的細節。不要加引號、不要加名字前綴。\n' + prof.join('\n'), prompt: desc || '一張沒有備註的照片', maxTokens: 160 } });
+      var sys = '你在扮演一個角色，替使用者相簿裡的一張照片留言。只寫一兩句話（40 字以內），用角色自己的口吻，像在相簿底下留言。' +
+        (img ? '照片本身附在訊息裡，請看著照片說；如果你其實看不到圖片，就只依文字描述，不要假裝看到描述裡沒有的細節。' : '你看不到照片本身，只知道下面的文字描述；不要假裝看到描述裡沒有的細節。') +
+        '不要加引號、不要加名字前綴。\n' + prof.join('\n');
+      var body = { system: sys, prompt: desc || '一張沒有備註的照片', maxTokens: 160 };
+      if (img) body.image = img;
+      return W.api('/api/ai/design', { body: body }).then(function (r) { sawImg = !!img && !(r && r.noImage); return r; });
     }).then(function (r) {
       var t = String((r && r.text) || '').replace(/\[\[[^\]]*\]\]/g, '').trim().replace(/^["「『]+|["」』]+$/g, '').trim();
       if (!t) throw new Error('TA 沒有回話');
-      p.comments.push({ who: c.id, name: c.name, text: t.slice(0, 200), at: Date.now() });
-      return DB.put(p);
+      p.comments.push({ who: c.id, name: c.name, text: t.slice(0, 200), at: Date.now(), saw: sawImg });
+      return DB.put(p).then(function () { if (!sawImg) toast('目前的模型看不到圖片，TA 是照備註和標籤留言的'); });
     });
   }
 
@@ -1300,7 +1446,9 @@
     function go(text) {
       text = String(text || '').trim(); if (!text) return;
       q.value = ''; say('me', text);
-      aiRun(text, ctxIds || []).then(function (r) { say('bot', r.t, r.acts); if (r.after) r.after(s); }, function (e) { say('bot', e && e.message ? e.message : '這句我還不會做。'); });
+      log.insertAdjacentHTML('beforeend', '<div class="ai-m bot wait" id="ai-wait"><i></i><i></i><i></i></div>'); log.scrollTop = 1e6;
+      var done = function () { var w = $('#ai-wait', s.el); if (w) w.remove(); };
+      aiSmart(text, ctxIds || []).then(function (r) { done(); say('bot', r.t, r.acts); if (r.after) r.after(s); }, function (e) { done(); say('bot', e && e.message ? e.message : '這句我還不會做。'); });
     }
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(q.value); } });
     s.el.addEventListener('click', function (e) {
@@ -1336,7 +1484,55 @@
     return l;
   }
   function describe(r) { return [r.rangeN, r.char && ('和' + r.char.name), r.kind.map(function (k) { return KN[k] || k; }).join('、'), r.place && ('在' + r.place)].filter(Boolean).join('、') || '全部'; }
-  function aiRun(t, sel) {
+  // AI 先讀懂（帶上相簿現況：角色、相冊、分類、今天日期），回一份 JSON；再照它組成一句標準指令交給下面的 aiRun 去做。
+  // 連不上 AI、或 AI 回的看不懂時，才用裝置上的規則直接解讀。刪除／匯出私密照片照樣要按確認。
+  var AI_OPS = ['find', 'album', 'book', 'travelbook', 'style', 'dups', 'unsorted', 'widget', 'wallpaper', 'delete', 'export', 'answer', 'unknown'];
+  function aiSmart(t, sel) {
+    if (!(W && W.live)) return aiRun(t, sel, true);
+    var cs = allChars().map(function (c) { return c.name; }).slice(0, 30), as = S.A.filter(function (a) { return a.kind !== 'char'; }).map(function (a) { return a.n; }).slice(0, 30);
+    var now = new Date(), all = photos();
+    var ctx = '今天：' + ymdZh(now.getTime()) + '（星期' + WK[now.getDay()] + '）\n照片：' + all.length + ' 張；未分類 ' + all.filter(function (p) { return !p.kind.length && !p.albums.length && !p.chars.length; }).length + ' 張\n' +
+      '角色：' + (cs.join('、') || '（沒有）') + '\n相冊：' + (as.join('、') || '（沒有）') + '\n' +
+      '分類代號：' + Object.keys(KN).map(function (k) { return k + '=' + KN[k]; }).join('、') + '\n' +
+      (sel.length ? '使用者目前選取了 ' + sel.length + ' 張照片。\n' : '') + (V ? '使用者正打開著一張照片。\n' : '');
+    var sys = '你是「餘溫」相簿 App 的 AI 助手。讀懂使用者的一句話，只輸出一個 JSON 物件，不要任何其他文字。格式：\n' +
+      '{"op":"' + AI_OPS.join('|') + '","target":"selected|current|filter","char":"角色名（只能用清單裡的，沒有就空字串）","kinds":["分類代號"],"range":"今天|昨天|這週|上個月|這個月|去年|今年|YYYY-MM|YYYY-MM-DD|空字串","place":"地點或空字串","n":數量或0,"style":"film|jp|retro|cool|dream|mono|空字串","widget":"polaroid|film|wall|空字串","name":"相冊名字或空字串","private":true或false,"reply":"給使用者的一句話"}\n' +
+      'op 說明：find＝找照片；album＝整理成一本相冊；book＝做成電子書／紀念冊；travelbook＝旅行手帳；style＝套濾鏡風格；dups＝找重複；unsorted＝整理未分類；widget＝設為桌面小工具；wallpaper＝設為桌布；delete＝刪除；export＝匯出／備份；answer＝只是問問題（例如有幾張），把答案寫在 reply；unknown＝做不到（在 reply 說明能做什麼）。\n' +
+      '「這些／選的」＝selected，「這張」＝current，其他＝filter。\n相簿現況：\n' + ctx;
+    return W.api('/api/ai/design', { body: { system: sys, prompt: t, maxTokens: 300, fast: true, timeoutMs: 20000 } }).then(function (res) {
+      var raw = String((res && res.text) || ''), m = /\{[\s\S]*\}/.exec(raw), j = null;
+      try { j = m ? JSON.parse(m[0]) : null; } catch (e) { j = null; }
+      if (!j || AI_OPS.indexOf(j.op) < 0) return aiRun(t, sel, true);
+      if (j.op === 'answer') return { t: String(j.reply || '').slice(0, 300) || '嗯？' };
+      if (j.op === 'unknown') return aiRun(t, sel, true).then(function (x) { return /還不會做/.test(x.t) && j.reply ? { t: String(j.reply).slice(0, 300) } : x; });
+      var cmd = aiCompose(j);
+      return aiRun(cmd, sel, true, j).then(function (x) { x.t = '（我理解成：' + cmd + '）\n' + x.t; return x; });
+    }, function () { return aiRun(t, sel, true); });
+  }
+  function aiCompose(j) {
+    var who = j.target === 'selected' ? '這些' : j.target === 'current' ? '這張' : '';
+    var ch = j.char && allChars().some(function (c) { return c.name === j.char; }) ? '和' + j.char : '';
+    var KW = { sprite: '立繪', expr: '表情', game: '遊戲截圖', travel: '旅行', anniv: '紀念', outfit: '穿搭', paint: '繪畫', polaroid: '拍立得', cg: 'CG', wall: '桌布', chat: '聊天', ai: 'AI', daily: '日常' };
+    var ks = (Array.isArray(j.kinds) ? j.kinds : []).map(function (k) { return KW[k]; }).filter(Boolean).join('');
+    var rg = String(j.range || ''), pl = j.place ? '在' + j.place + '拍的' : '', n = +j.n > 0 ? +j.n + '張' : '';
+    var what = (who || (rg + ch + pl)) + (ks ? '的' + ks : '的') + '照片';
+    var ST = { film: '復古膠片', jp: '日系', retro: '復古', cool: '冷調', dream: '夢幻', mono: '黑白' };
+    switch (j.op) {
+      case 'find': return '找出' + what;
+      case 'album': return '把' + n + what + '整理成一本相冊';
+      case 'book': return '把' + n + what + '做成一本電子書';
+      case 'travelbook': return '用' + n + what + '製作一本電子旅行手帳';
+      case 'style': return '把' + (who || what) + (who ? '照片' : '') + '做成' + (ST[j.style] || '復古膠片') + '風格';
+      case 'dups': return '找出重複的照片';
+      case 'unsorted': return '整理所有尚未分類的圖片';
+      case 'widget': return '把' + (who || '這張') + '照片設為桌面' + ({ film: '膠片', wall: '照片牆' }[j.widget] || '拍立得');
+      case 'wallpaper': return '把這張照片設為桌布';
+      case 'delete': return '刪除' + what;
+      case 'export': return '匯出' + (j.private ? '私密' : '') + what;
+    }
+    return '';
+  }
+  function aiRun(t, sel, noAI, j) {
     var r = aiParse(t), cur0 = V ? [V.ids[V.i]] : [];
     var target = sel.length ? sel : null;
     var useSel = /這些|這幾張|選的|選取/.test(t), useCur = /這張/.test(t);
@@ -1392,7 +1588,7 @@
       if (r.n && ids5.length > r.n) ids5 = ids5.slice(0, r.n);
       if (!ids5.length) return Promise.resolve({ t: '沒有找到符合「' + describe(r) + '」的照片。' + (r.kind.length ? '\n可能是照片還沒分類到「' + r.kind.map(function (k) { return KN[k]; }).join('、') + '」，可以先說「整理所有尚未分類的圖片」。' : '') });
       var travel = /旅行|旅遊|手帳/.test(t), book = /手帳|電子書|紀念冊/.test(t);
-      var nm2 = (r.rangeN || '') + (r.char ? '和' + r.char.name : '') + (r.kind.length ? r.kind.map(function (k) { return KN[k].replace(/相冊$/, ''); }).join('') : '') + (travel && /手帳/.test(t) ? '旅行手帳' : '相冊');
+      var nm2 = (j && j.name ? String(j.name).slice(0, 30) : '') || ((r.rangeN || '') + (r.char ? '和' + r.char.name : '') + (r.kind.length ? r.kind.map(function (k) { return KN[k].replace(/相冊$/, ''); }).join('') : '') + (travel && /手帳/.test(t) ? '旅行手帳' : '相冊'));
       return Promise.resolve({ t: '找到 ' + ids5.length + ' 張（' + describe(r) + '）。做成「' + nm2 + '」' + (book ? '電子書' : '相冊') + '？', acts: [act('建立', function (s) {
         DB.mkAlbum(nm2, { style: travel ? 'vintage' : r.kind.indexOf('game') >= 0 ? 'holo' : 'gallery' }).then(function (a) {
           return DB.patch(ids5, function (p) { if (p.albums.indexOf(a.id) < 0) p.albums.push(a.id); if (travel && p.kind.indexOf('travel') < 0) p.kind.push('travel'); }).then(function () { return a; });
@@ -1410,8 +1606,8 @@
       }
       return Promise.resolve({ t: '找到 ' + l.length + ' 張（' + describe(r) + '）。', acts: [act('打開', function (s) { s.close(); showList('AI 找到的照片', l.map(function (p) { return p.id; })); }, { pri: true }), act('做成相冊', function (s) { prompt('相冊名字', describe(r) + '相冊').then(function (n) { if (!n) return; DB.mkAlbum(n).then(function (a) { return DB.patch(l.map(function (p) { return p.id; }), function (p) { p.albums.push(a.id); }).then(function () { s.close(); refresh(); push('album:' + a.id); }); }); }); })] });
     }
-    // 交給 AI 看懂
-    if (W && W.live) {
+    // 交給 AI 看懂（aiSmart 已經問過 AI 的就不再問）
+    if (!noAI && W && W.live) {
       return W.api('/api/ai/design', { body: { system: '你是相簿助手的指令解析器。把使用者的話改寫成一句簡短的中文指令，只能是這幾種之一：「找出…的照片」「把…整理成一本相冊」「把這些照片做成…風格」「找出重複的照片」「整理所有尚未分類的圖片」「把這張照片設為桌面拍立得」「刪除…」「匯出…」。只輸出那一句，不要解釋。做不到就輸出「不會」。', prompt: t, maxTokens: 80 } }).then(function (res) {
         var t2 = String((res && res.text) || '').trim().split('\n')[0];
         if (!t2 || /不會/.test(t2) || t2 === t) return { t: '這句我還不會做。可以試試：找照片、整理成相冊、套風格、找重複、整理未分類、設為桌面拍立得。' };
@@ -1459,6 +1655,28 @@
     },
     import: function (b) { importPick({ album: b.getAttribute('data-album') || '', kind: b.getAttribute('data-kind') || '', char: b.getAttribute('data-char') || '', priv: !!b.getAttribute('data-priv') }); },
     impCam: impCamera, impChat: impChat, impClock: impClock,
+    cloudToggle: function () {
+      if (!CL) { toast('這個版本沒有雲端功能'); return; }
+      if (S.PR.cloud) { confirmBox('關閉雲端相簿？', '這台裝置之後不會再同步。已經在雲端的照片不會被刪，別台裝置也照樣看得到。', '關閉').then(function (y) { if (y) CL.disable().then(function () { S.PR.cloud = false; cloudPaint(); }); }); return; }
+      toast('開啟中…');
+      CL.enable().then(function (r) { S.PR.cloud = true; cloudPaint(); spacePaint(); toast('雲端相簿已開啟' + (r ? '：上傳 ' + r.up + ' 張、拿回 ' + r.down + ' 張' : '')); },
+        function (e) { DB.prefs().then(function (p) { S.PR = p; cloudPaint(); }); toast(e && e.code === 'FULL' ? '雲端空間滿了，可以在下面加購' : (e && e.message) || '開不起來'); });
+    },
+    cloudSync: function () { if (!CL) return; CL.sync().then(function (r) { toast('同步好了' + (r.up || r.down || r.del ? '：上傳 ' + r.up + '、拿回 ' + r.down + (r.del ? '、刪除 ' + r.del : '') : '')); }, function (e) { toast(e && e.code === 'FULL' ? '雲端空間滿了，可以加購' : (e && e.message) || '同步失敗'); }); },
+    cloudPriv: function () {
+      var on = !S.PR.cloudPriv;
+      (on ? confirmBox('私密照片也備份到雲端？', '雲端的檔案只有你的帳號讀得到，但不受相簿密碼保護（沒有端對端加密）。', '也備份') : Promise.resolve(true)).then(function (y) {
+        if (!y) return; DB.setPrefs({ cloudPriv: on }).then(function (p) { S.PR = p; cloudPaint(); if (on && CL) CL.sync().catch(function () { /* 略過 */ }); });
+      });
+    },
+    buySpace: function (b) { buySpace(b.getAttribute('data-sku')); },
+    bioToggle: function () {
+      DB.bioOn().then(function (on) {
+        if (on) { confirmBox('關閉生物辨識？', '之後只能用密碼解鎖私密相冊。', '關閉').then(function (y) { if (y) DB.bioOff().then(function () { toast('已關閉'); bioRow(); }); }); return; }
+        DB.bioEnroll().then(function () { toast('已開啟生物辨識'); bioRow(); }, function (e) { toast(e && e.name === 'NotAllowedError' ? '沒有完成設定' : (e && e.message) || '這台裝置不能用'); });
+      });
+    },
+    takePhoto: function (b) { takePhoto(b.getAttribute('data-id')); }, charPhotos: function (b) { impCharPhotos(b.getAttribute('data-id')); },
     search: function () { push('search:'); },
     qchip: function (b) { var pg = stack[stack.length - 1]; pg.opts.q = b.getAttribute('data-q'); renderPage(pg); },
     ai: function () { aiSheet(S.sel ? selIds() : null); },
@@ -1617,6 +1835,19 @@
     document.addEventListener('click', function (e) { var th = e.target.closest('.th'); if (th && th.__lp && Date.now() - th.__lp < 600) { e.stopPropagation(); e.preventDefault(); th.__lp = 0; } }, true);
   })();
   $('#al-file').addEventListener('change', function (e) { var fs = Array.prototype.slice.call(e.target.files || []); if (fs.length) importSheet(fs); });
+  // 也可以把檔案拖進來、或貼上剪貼簿裡的圖片
+  document.addEventListener('dragover', function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) { e.preventDefault(); document.body.classList.add('al-drop'); } });
+  document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) document.body.classList.remove('al-drop'); });
+  document.addEventListener('drop', function (e) {
+    document.body.classList.remove('al-drop');
+    var fs = e.dataTransfer ? Array.prototype.slice.call(e.dataTransfer.files || []).filter(function (f) { return /^(image|video)\//.test(f.type) || /\.(heic|heif|avif)$/i.test(f.name); }) : [];
+    if (!fs.length) return; e.preventDefault(); IMP = {}; importSheet(fs);
+  });
+  document.addEventListener('paste', function (e) {
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    var fs = Array.prototype.slice.call((e.clipboardData && e.clipboardData.files) || []).filter(function (f) { return /^image\//.test(f.type); });
+    if (fs.length) { e.preventDefault(); IMP = {}; importSheet(fs); }
+  });
   document.addEventListener('input', function (e) {
     if (e.target.id !== 'al-q') return;
     var pg = stack[stack.length - 1]; if (!pg || pg.key.indexOf('search') !== 0) return;
@@ -1654,6 +1885,7 @@
   Promise.all([DB.all(), DB.albums(), DB.prefs()]).then(function (r) {
     S.P = r[0]; S.A = r[1]; S.PR = r[2]; S.zoom = S.PR.zoom || 'day'; S.ready = true;
     renderTabs();
+    if (CL) { CL.onChange(function () { cloudPaint(); }); CL.auto(); }
     loadChars().then(function () { if (S.CH.length) renderTab(S.tab); });
     // 網址帶 #ai／#import／#album=… 直接打開
     var h = location.hash.slice(1);

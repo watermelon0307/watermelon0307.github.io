@@ -478,7 +478,7 @@ textarea.inp{ height:auto; min-height:76px; padding:12px 14px; resize:none; line
 .bk-book::before{ content:""; position:absolute; left:4%; right:4%; bottom:-7%; height:10%; border-radius:50%; background:radial-gradient(closest-side, rgba(0,0,0,.55), transparent); transform:translateZ(-2px); }
 .lf{ position:absolute; left:50%; top:0; width:50%; height:100%; transform-origin:left center; transform-style:preserve-3d; transition:transform .9s cubic-bezier(.3,.75,.25,1); --shade:0; }
 .fc{ position:absolute; inset:0; -webkit-backface-visibility:hidden; backface-visibility:hidden; overflow:hidden; }
-.fc.bk2{ transform:rotateY(180deg); }
+.fc.bk2{ -webkit-transform:rotateY(180deg) translateZ(.1px); transform:rotateY(180deg) translateZ(.1px); }
 .fc::after{ content:""; position:absolute; inset:0; pointer-events:none; background:#000; opacity:var(--shade); transition:opacity .3s; }
 .bk-pg{ position:absolute; inset:0; background:var(--pg); color:var(--pgInk); padding:9% 9% 12%; display:flex; flex-direction:column; align-items:center; }
 .bk-pg.r{ border-radius:2px 10px 10px 2px; box-shadow:inset 18px 0 22px -14px var(--sh), inset -1px 0 0 rgba(0,0,0,.06); }
@@ -548,3 +548,46 @@ textarea.inp{ height:auto; min-height:76px; padding:12px 14px; resize:none; line
 .bks-star .bk-cap{ font-family:var(--serif); letter-spacing:.14em; }
 .bks-star .bk-cover i{ border-radius:50%; left:22%; right:22%; height:auto; aspect-ratio:1; box-shadow:0 0 0 2px #cde, 0 0 24px rgba(174,200,245,.6); }
 .th .vd.raw{ color:var(--ice); }
+
+/* AI 助手：想一下 */
+.ai-m.wait{ display:flex; gap:5px; padding:14px 16px; }
+.ai-m.wait i{ width:6px; height:6px; border-radius:3px; background:var(--mut); animation:al-dot 1.1s infinite ease-in-out; }
+.ai-m.wait i:nth-child(2){ animation-delay:.15s; } .ai-m.wait i:nth-child(3){ animation-delay:.3s; }
+@keyframes al-dot{ 0%,80%,100%{ opacity:.25; transform:none; } 40%{ opacity:1; transform:translateY(-3px); } }
+
+/* 照片分頁的標題列：右邊放「上傳照片」 */
+.ph-h{ display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin:14px 4px 0; }
+.ph-h .up{ height:38px; padding:0 16px; margin-bottom:4px; flex:none; }
+.ph-h .up svg{ width:16px; height:16px; }
+body.al-drop::after{ content:"放開就加入相簿"; position:fixed; inset:12px; z-index:120; display:flex; align-items:center; justify-content:center; border-radius:28px; border:1.5px dashed rgba(174,200,245,.8); background:rgba(9,14,25,.72); color:var(--ink); font-size:16px; letter-spacing:.1em; pointer-events:none; }
+.chips.wrap{ flex-wrap:wrap; overflow:visible; }
+.pill.wide{ width:100%; justify-content:center; height:44px; font-size:14px; }
+
+/* 雲端相簿卡片、商店方案按鈕 */
+.cloud .ico{ width:40px; height:40px; flex:none; border-radius:13px; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg, var(--c1), var(--c2)); }
+.cloud .ico svg{ width:20px; height:20px; }
+.cloud .meter{ margin-top:12px; }
+button.plan{ color:inherit; font:inherit; transition:transform .2s, box-shadow .2s; }
+button.plan:active{ transform:scale(.96); box-shadow:inset 0 0 0 1px rgba(174,200,245,.6); }
+.pill.on{ background:rgba(174,200,245,.2); color:#fff; }
+
+/* 編輯器：AI 工具 */
+.ed-cv{ background-color:#2A2F3B; background-image:linear-gradient(45deg,#3A4050 25%,transparent 25%,transparent 75%,#3A4050 75%),linear-gradient(45deg,#3A4050 25%,transparent 25%,transparent 75%,#3A4050 75%); background-size:16px 16px; background-position:0 0,8px 8px; }
+.ed-ai{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.ed-ai button{ text-align:left; padding:12px 12px 11px; border-radius:16px; color:var(--ink); background:linear-gradient(135deg,rgba(174,200,245,.12),rgba(160,140,255,.08)); box-shadow:inset 0 0 0 1px var(--line2); transition:transform .2s; }
+.ed-ai button:active{ transform:scale(.97); }
+.ed-ai b{ display:block; font-size:14px; letter-spacing:.06em; }
+.ed-ai small{ display:block; margin-top:3px; font-size:11px; color:var(--mut); line-height:1.45; }
+.ed-tool{ display:flex; align-items:center; gap:8px; margin:0 2px 12px; }
+.ed-tool b{ font-size:15px; letter-spacing:.08em; }
+.ed-tool .sp{ flex:1; }
+.ed.wait .ed-stage::after{ content:""; position:absolute; left:50%; top:50%; width:34px; height:34px; margin:-17px 0 0 -17px; border-radius:50%; border:2.5px solid rgba(174,200,245,.25); border-top-color:#AEC8F5; animation:al-spin .8s linear infinite; }
+.ed.wait{ pointer-events:none; }
+@keyframes al-spin{ to{ transform:rotate(360deg); } }
+.ed.tooling .ed-tabs{ opacity:.4; pointer-events:none; }
+
+/* iPhone Safari：輸入框小於 16px 會自動放大整頁；長按圖片會跳出系統選單（和多選的長按衝突）；3D 翻頁的背面要強制獨立圖層 */
+.inp, .al textarea, .al input[type="search"]{ font-size:16px; }
+.th img, .slide img, .lf img, .fc{ -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+.fc{ -webkit-transform:translateZ(.1px); transform:translateZ(.1px); }
+@supports (-webkit-touch-callout:none){ .ed-stage, .vw{ overscroll-behavior:contain; } }

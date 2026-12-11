@@ -180,6 +180,7 @@
     var E = { rot: 0, fh: false, fv: false, crop: 'free', str: 0, f: 'none', items: [], draw: [], mask: [], frame: 'none', cap: '', at: p.at, stamp: false };
     ADJ.forEach(function (a) { E[a[0]] = 0; });
     var hist = [], tab = 'base', mode = null, selItem = -1, img = null, prev = null, pv = null, pvK = 1;
+    var T = null, imgHist = [], TL = window.AlbumTools;
     var el = document.createElement('div'); el.className = 'ed'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '編輯照片');
     el.innerHTML = '<div class="ed-top"><button class="pill" data-e="cancel">取消</button><span class="ed-t"><b>編輯</b><small>原圖會保留</small></span><button class="ib" data-e="undo" aria-label="復原">' + ic('recent') + '</button><button class="pill pri" data-e="save">完成</button></div>' +
       '<div class="ed-stage"><canvas class="ed-cv" aria-label="預覽"></canvas><div class="ed-hint" aria-live="polite"></div><div class="ed-busy">讀取中…</div></div>' +
@@ -201,12 +202,12 @@
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(function () {
         if (!prev) return;
-        pv = render(prev, E, 1100);
+        pv = T ? T.view() : render(prev, E, 1100);
         var r = stage.getBoundingClientRect(), k = Math.min((r.width - 24) / pv.width, (r.height - 24) / pv.height);
         pvK = k;
         cv.width = pv.width; cv.height = pv.height; cv.style.width = Math.round(pv.width * k) + 'px'; cv.style.height = Math.round(pv.height * k) + 'px';
         cv.getContext('2d').drawImage(pv, 0, 0);
-        if (selItem >= 0 && E.items[selItem]) { var it = E.items[selItem], g = cv.getContext('2d'), fw = frameOff(); g.save(); g.strokeStyle = 'rgba(174,200,245,.9)'; g.setLineDash([6, 5]); g.lineWidth = 2; var U = Math.max(fw.w, fw.h), s = it.s * U * (it.t === 'txt' ? Math.max(1.2, String(it.text).length * .55) : 1); g.strokeRect(fw.x + it.x * fw.w - s / 2 - 6, fw.y + it.y * fw.h - it.s * U / 2 - 6, s + 12, it.s * U + 12); g.restore(); }
+        if (!T && selItem >= 0 && E.items[selItem]) { var it = E.items[selItem], g = cv.getContext('2d'), fw = frameOff(); g.save(); g.strokeStyle = 'rgba(174,200,245,.9)'; g.setLineDash([6, 5]); g.lineWidth = 2; var U = Math.max(fw.w, fw.h), s = it.s * U * (it.t === 'txt' ? Math.max(1.2, String(it.text).length * .55) : 1); g.strokeRect(fw.x + it.x * fw.w - s / 2 - 6, fw.y + it.y * fw.h - it.s * U / 2 - 6, s + 12, it.s * U + 12); g.restore(); }
       });
     }
     function snap() { hist.push(JSON.stringify(E)); if (hist.length > 40) hist.shift(); }
@@ -223,12 +224,13 @@
     function norm(e) { var r = cv.getBoundingClientRect(), f = frameOff(), x = (e.clientX - r.left) / pvK, y = (e.clientY - r.top) / pvK; return [(x - f.x) / f.w, (y - f.y) / f.h]; }
     function slider(k, n, a, b) { var v = E[k] || 0; return '<label class="ed-sl"><span>' + n + '</span><input type="range" min="' + a * 100 + '" max="' + b * 100 + '" value="' + Math.round(v * 100) + '" data-k="' + k + '"><em class="num">' + Math.round(v * 100) + '</em></label>'; }
     function showTab(t) {
-      tab = t; mode = null; hint.textContent = '';
+      tab = t; mode = null; if (!T) hint.textContent = '';
       $$('.ed-tabs button', el).forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-tab') === t); });
       var h = '';
       if (t === 'base') h = '<div class="chips"><button class="pill" data-e="rotL">↺ 向左轉</button><button class="pill" data-e="rotR">↻ 向右轉</button><button class="pill' + (E.fh ? ' on' : '') + '" data-e="fh">⇋ 水平翻轉</button><button class="pill' + (E.fv ? ' on' : '') + '" data-e="fv">⇵ 垂直翻轉</button></div>' +
         '<div class="ed-lb">裁切</div><div class="chips">' + [['free', '原始'], ['1:1', '1:1'], ['4:5', '4:5'], ['3:4', '3:4'], ['4:3', '4:3'], ['16:9', '16:9'], ['9:16', '9:16']].map(function (c) { return '<button class="pill' + (E.crop === c[0] ? ' on' : '') + '" data-e="crop" data-v="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>' +
-        '<label class="ed-sl"><span>拉直</span><input type="range" min="-15" max="15" step="0.5" value="' + E.str + '" data-k="str" data-raw="1"><em class="num">' + E.str + '°</em></label>';
+        '<label class="ed-sl"><span>拉直</span><input type="range" min="-15" max="15" step="0.5" value="' + E.str + '" data-k="str" data-raw="1"><em class="num">' + E.str + '°</em></label>' +
+        '<button class="pill" data-e="tool" data-v="persp" style="margin-top:6px">' + ic('persp') + '透視校正（拉正斜拍的紙、畫、螢幕）</button>';
       else if (t === 'color') h = ADJ.map(function (a) { return slider(a[0], a[1], a[2], a[3]); }).join('') + '<button class="pill" data-e="autoAdj" style="margin-top:6px">' + ic('spark') + '自動調整</button>';
       else if (t === 'filter') h = '<div class="ed-fl">' + FILTERS.map(function (f) { return '<button data-e="filter" data-v="' + f[0] + '" aria-pressed="' + (E.f === f[0]) + '"><canvas data-fp="' + f[0] + '" width="120" height="120"></canvas><span>' + f[1] + '</span></button>'; }).join('') + '</div>';
       else if (t === 'deco') h = '<div class="chips"><button class="pill" data-e="addText">' + ic('edit') + '文字</button><button class="pill' + (mode === 'brush' ? ' on' : '') + '" data-e="brush">' + ic('create') + '筆刷</button>' + (selItem >= 0 ? '<button class="pill dng" data-e="delItem">刪除選取的</button>' : '') + '<button class="pill" data-e="clearDeco">清掉全部</button></div>' +
@@ -239,9 +241,12 @@
         (E.frame === 'polaroid' ? '<button class="pill' + (E.stamp ? ' on' : '') + '" data-e="stamp" style="margin-top:10px">' + ic('stamp') + '日期印章</button>' : '');
       else if (t === 'priv') h = '<p class="ed-p">在照片上塗抹要遮住的地方。</p><div class="chips"><button class="pill' + (mode === 'mosaic' ? ' on' : '') + '" data-e="mosaic">馬賽克</button><button class="pill' + (mode === 'bar' ? ' on' : '') + '" data-e="bar">敏感資訊遮蔽</button><button class="pill" data-e="clearMask">清掉遮蔽</button></div>' +
         '<label class="ed-sl"><span>筆刷大小</span><input type="range" min="2" max="12" value="' + Math.round((E.mr || .045) * 100) + '" data-k="mr" data-raw="1"><em class="num">' + Math.round((E.mr || .045) * 100) + '</em></label>';
-      else if (t === 'ai') h = '<p class="ed-p">去背、物件移除、畫質修復需要影像模型，還在製作中。現在可以用：</p><div class="chips"><button class="pill" data-e="autoAdj">' + ic('spark') + '自動調整色彩</button><button class="pill" data-e="sharpen">銳化（簡易修復）</button></div>' +
-        '<div class="chips" style="margin-top:10px"><span class="pill" aria-disabled="true" style="opacity:.45">去背 · 製作中</span><span class="pill" aria-disabled="true" style="opacity:.45">物件移除 · 製作中</span><span class="pill" aria-disabled="true" style="opacity:.45">畫質修復 · 製作中</span></div>' +
+      else if (t === 'ai') h = '<p class="ed-p">全部在這台裝置上處理，照片不會送出去。做完一樣可以復原。</p>' +
+        '<div class="ed-ai">' + [['cut', '去背', '純色、乾淨背景最準；可以用筆刷修'], ['erase', '物件移除', '塗掉不要的東西，用周圍補起來'], ['enh', '畫質修復', '去雜訊＋放大＋清晰'], ['persp', '透視校正', '把斜拍的拉正']].map(function (x) {
+          return '<button data-e="tool" data-v="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>'; }).join('') + '</div>' +
+        '<div class="chips" style="margin-top:10px"><button class="pill" data-e="autoAdj">' + ic('spark') + '自動調整色彩</button><button class="pill' + (E.sharp ? ' on' : '') + '" data-e="sharpen">存檔時銳化</button></div>' +
         '<p class="ed-p" style="margin-top:12px">動態效果（飄雪、落櫻、雨滴、星光）在看照片時的「⋯ › 動態效果」。拼圖在「創作」分頁。</p>';
+      if (T) h = toolPanel();
       panel.innerHTML = h;
       if (t === 'filter') $$('[data-fp]', panel).forEach(function (c) {
         var k = Math.max(prev.width, prev.height), s = document.createElement('canvas'), m = Math.min(prev.width, prev.height);
@@ -266,7 +271,19 @@
       var b = e.target.closest('[data-e]'); if (!b) return;
       var a = b.getAttribute('data-e'), v = b.getAttribute('data-v');
       if (a === 'cancel') { if (hist.length) AL.confirmBox('不存了嗎？', '這次的修改會丟掉。', '不存', true).then(function (ok) { if (ok) close(); }); else close(); return; }
-      if (a === 'undo') { if (hist.length) { E = JSON.parse(hist.pop()); selItem = -1; draw(); showTab(tab); } return; }
+      if (a === 'undo') {
+        if (T) { toolEnd(); return; }
+        if (!hist.length) return;
+        var hv = hist.pop();
+        if (hv === 'IMG') { var ih = imgHist.pop(); if (ih) { img = ih.img; prev = ih.prev; E.alpha = ih.alpha; } }
+        else E = JSON.parse(hv);
+        selItem = -1; draw(); showTab(tab); return;
+      }
+      if (a === 'tool') { toolStart(v); return; }
+      if (a === 'tApply') { T && T.apply(); return; }
+      if (a === 'tCancel') { toolEnd(); return; }
+      if (a === 'tBrush') { if (T) { T.brush = v; $$('[data-e="tBrush"]', panel).forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-v') === v); }); } return; }
+      if (a === 'tAuto') { T && T.auto && T.auto(); return; }
       if (a === 'save') { saveSheet(); return; }
       snap();
       if (a === 'rotL') E.rot = (E.rot + 270) % 360; else if (a === 'rotR') E.rot = (E.rot + 90) % 360;
@@ -297,7 +314,9 @@
     }
     // 拖曳：貼紙／文字、筆刷、遮蔽
     var drag = null;
+    function tq(e) { var r = cv.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)]; }
     cv.addEventListener('pointerdown', function (e) {
+      if (T) { if (T.down) { T.act = true; T.down(tq(e)); try { cv.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ } draw(); } return; }
       var q = norm(e);
       if (mode === 'brush') { snap(); drag = { k: 'draw', s: { c: color, w: .008, pts: [q] } }; E.draw.push(drag.s); }
       else if (mode === 'mosaic' || mode === 'bar') { snap(); drag = { k: 'mask', s: { k: mode, r: E.mr || .045, pts: [q] } }; E.mask.push(drag.s); }
@@ -312,13 +331,14 @@
       draw();
     });
     cv.addEventListener('pointermove', function (e) {
+      if (T) { if (T.move && T.act) { T.move(tq(e)); draw(); } return; }
       if (!drag) return;
       var q = norm(e);
       if (drag.k === 'item') { var it = E.items[drag.i]; it.x = clamp(q[0] - drag.dx, -.1, 1.1); it.y = clamp(q[1] - drag.dy, -.1, 1.1); }
       else drag.s.pts.push(q);
       draw();
     });
-    function up() { drag = null; }
+    function up() { drag = null; if (T) { T.act = false; if (T.up) T.up(); } }
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('wheel', function (e) { if (selItem < 0) return; e.preventDefault(); var it = E.items[selItem]; it.s = clamp(it.s * (e.deltaY < 0 ? 1.08 : .92), .02, .6); draw(); }, { passive: false });
     // 兩指縮放選取的貼紙
@@ -328,6 +348,104 @@
     function sup(e) { delete pts[e.pointerId]; if (Object.keys(pts).length < 2) pin = null; }
     stage.addEventListener('pointerup', sup); stage.addEventListener('pointercancel', sup);
 
+    // ---------- AI 工具：結果直接改「這次編輯的底圖」（原圖照樣保留），可以復原 ----------
+    function bake(cvs, alpha) {
+      imgHist.push({ img: img, prev: prev, alpha: E.alpha }); hist.push('IMG'); if (imgHist.length > 8) { imgHist.shift(); hist.splice(hist.indexOf('IMG'), 1); }
+      img = cvs; prev = TL.fit(cvs, 1100); if (alpha != null) E.alpha = alpha;
+    }
+    function busy(msg, fn) {
+      hint.textContent = msg; el.classList.add('wait');
+      setTimeout(function () { try { fn(); } catch (er) { toast('處理不了這張（可能太大）'); } el.classList.remove('wait'); }, 60);
+    }
+    function toolEnd() { T = null; hint.textContent = ''; el.classList.remove('tooling'); draw(); showTab(tab); }
+    function brushPaint(g, a, b, r, erase) {
+      g.save(); g.globalCompositeOperation = erase ? 'destination-out' : 'source-over'; g.strokeStyle = g.fillStyle = 'rgba(255,70,110,.55)'; g.lineWidth = r * 2; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.restore();
+    }
+    function toolStart(k) {
+      if (!TL || !prev) return;
+      if (E.rot || E.str || E.fh || E.fv || (E.crop && E.crop !== 'free')) toast('工具作用在原始方向的照片上，旋轉、裁切之後照樣套用');
+      if (k === 'enh') {
+        busy('修復中…（大圖要幾秒）', function () {
+          var w0 = img.naturalWidth || img.width, out = TL.enhance(img, {});
+          bake(out); hint.textContent = ''; draw();
+          toast('修復好了' + (out.width > w0 * 1.2 ? '：放大成 ' + out.width + '×' + out.height : '') + '。不滿意可以按左上的復原');
+        });
+        return;
+      }
+      el.classList.add('tooling');
+      if (k === 'persp') {
+        T = { k: k, q: TL.guessQuad(prev), on: -1 };
+        T.view = function () {
+          var c = TL.fit(prev, 1100), g = c.getContext('2d'), W = c.width, H = c.height, P = T.q.map(function (p) { return [p[0] * W, p[1] * H]; }), U = Math.max(W, H);
+          g.save(); g.fillStyle = 'rgba(5,8,16,.45)'; g.beginPath(); g.rect(0, 0, W, H); g.moveTo(P[0][0], P[0][1]); P.slice(1).concat([P[0]]).reverse().forEach(function (p) { g.lineTo(p[0], p[1]); }); g.fill('evenodd');
+          g.strokeStyle = '#AEC8F5'; g.lineWidth = U * .004; g.beginPath(); P.forEach(function (p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.closePath(); g.stroke();
+          P.forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], U * .022, 0, 6.29); g.fillStyle = '#fff'; g.fill(); g.lineWidth = U * .004; g.strokeStyle = '#4A6BB5'; g.stroke(); });
+          g.restore(); return c;
+        };
+        T.down = function (q) { var bi = -1, bd = .09; T.q.forEach(function (p, i) { var dd = Math.hypot(p[0] - q[0], p[1] - q[1]); if (dd < bd) { bd = dd; bi = i; } }); T.on = bi >= 0 ? bi : false; };
+        T.move = function (q) { if (T.on !== false && T.on >= 0) T.q[T.on] = q; };
+        T.up = function () { T.on = false; };
+        T.auto = function () { T.q = TL.guessQuad(prev); draw(); };
+        T.apply = function () { busy('拉正中…', function () { bake(TL.perspective(img, T.q, 2600)); toolEnd(); toast('拉正了'); }); };
+        hint.textContent = '拖四個角，對準要拉正的範圍';
+      } else if (k === 'cut') {
+        T = { k: k, tol: 34, brush: 'keep', on: false, r: 22 };
+        T.run = function () { T.cut = TL.cutout(img, { tol: T.tol, max: 1400 }); };
+        T.view = function () { return T.cut ? TL.applyMask(prev, T.cut, 1100) : TL.fit(prev, 1100); };
+        T.paint = function (q) {
+          if (!T.cut) return;
+          var c = T.cut, cx = q[0] * c.w, cy = q[1] * c.h, r = T.r * c.w / 1100, keep = T.brush === 'keep';
+          var steps = T.last ? Math.max(1, Math.ceil(Math.hypot(cx - T.last[0], cy - T.last[1]) / (r / 2))) : 1;
+          for (var s2 = 0; s2 < steps; s2++) {
+            var px = T.last ? T.last[0] + (cx - T.last[0]) * (s2 + 1) / steps : cx, py = T.last ? T.last[1] + (cy - T.last[1]) * (s2 + 1) / steps : cy;
+            for (var y = Math.max(0, Math.floor(py - r)); y < Math.min(c.h, py + r); y++) for (var x = Math.max(0, Math.floor(px - r)); x < Math.min(c.w, px + r); x++) {
+              var dd = Math.hypot(x - px, y - py); if (dd > r) continue;
+              var f = Math.min(1, (r - dd) / (r * .35)), i = y * c.w + x;
+              c.mask[i] = keep ? Math.max(c.mask[i], 255 * f) : Math.min(c.mask[i], 255 * (1 - f));
+            }
+          }
+          T.last = [cx, cy];
+        };
+        T.down = function (q) { T.on = true; T.last = null; T.paint(q); };
+        T.move = function (q) { T.paint(q); };
+        T.up = function () { T.on = false; T.last = null; };
+        T.apply = function () { busy('去背中…', function () { bake(TL.applyMask(img, T.cut, 2400), true); toolEnd(); toast('去背好了，會存成透明背景的 PNG'); }); };
+        busy('找背景中…', function () { T.run(); hint.textContent = T.cut.bgFrac < .05 ? '找不太到背景：可以調高「範圍」，或用「擦掉」筆刷' : '用「保留／擦掉」筆刷修邊'; draw(); showTab(tab); });
+      } else if (k === 'erase') {
+        var mc = document.createElement('canvas'); mc.width = prev.width; mc.height = prev.height;
+        T = { k: k, mc: mc, on: false, r: 26, brush: 'paint' };
+        T.view = function () { var c = TL.fit(prev, 1100), g = c.getContext('2d'); g.drawImage(mc, 0, 0, c.width, c.height); return c; };
+        T.down = function (q) { T.on = true; T.last = [q[0] * mc.width, q[1] * mc.height]; brushPaint(mc.getContext('2d'), T.last, [T.last[0] + .1, T.last[1]], T.r * mc.width / 1100, T.brush === 'clear'); };
+        T.move = function (q) { var b = [q[0] * mc.width, q[1] * mc.height]; brushPaint(mc.getContext('2d'), T.last, b, T.r * mc.width / 1100, T.brush === 'clear'); T.last = b; };
+        T.up = function () { T.on = false; };
+        T.apply = function () {
+          busy('補起來中…', function () {
+            var out = TL.inpaint(img, mc, 2000);
+            if (E.alpha) { var g = out.getContext('2d'), a = TL.fit(img, Math.max(out.width, out.height)); g.globalCompositeOperation = 'destination-in'; g.drawImage(a, 0, 0); }
+            bake(out); var g2 = mc.getContext('2d'); g2.clearRect(0, 0, mc.width, mc.height); draw(); hint.textContent = '補好了。還可以再塗別的地方，或按「完成」';
+          });
+        };
+        hint.textContent = '塗滿要移除的東西（塗大一點點比較自然）';
+      }
+      draw(); showTab(tab);
+    }
+    function toolPanel() {
+      var head = '<div class="ed-tool"><b>' + { persp: '透視校正', cut: '去背', erase: '物件移除' }[T.k] + '</b><span class="sp"></span><button class="pill" data-e="tCancel">' + (T.k === 'erase' ? '完成' : '取消') + '</button><button class="pill pri" data-e="tApply">' + (T.k === 'erase' ? '移除' : '套用') + '</button></div>';
+      if (T.k === 'persp') return head + '<div class="chips"><button class="pill" data-e="tAuto">' + ic('spark') + '自動找邊</button></div><p class="ed-p">拉正後會變成四個角圍起來的長方形。</p>';
+      if (T.k === 'cut') return head + '<div class="chips"><button class="pill' + (T.brush === 'keep' ? ' on' : '') + '" data-e="tBrush" data-v="keep">保留（塗回來）</button><button class="pill' + (T.brush === 'erase' ? ' on' : '') + '" data-e="tBrush" data-v="erase">擦掉</button></div>' +
+        '<label class="ed-sl"><span>背景範圍</span><input type="range" min="8" max="90" value="' + T.tol + '" data-t="tol"><em class="num">' + T.tol + '</em></label>' +
+        '<label class="ed-sl"><span>筆刷大小</span><input type="range" min="6" max="70" value="' + T.r + '" data-t="r"><em class="num">' + T.r + '</em></label>' +
+        '<p class="ed-p">自動去背最適合純色、乾淨的背景（立繪、截圖、商品照）；背景複雜時用筆刷修。</p>';
+      return head + '<div class="chips"><button class="pill' + (T.brush === 'paint' ? ' on' : '') + '" data-e="tBrush" data-v="paint">塗要移除的</button><button class="pill' + (T.brush === 'clear' ? ' on' : '') + '" data-e="tBrush" data-v="clear">擦掉塗錯的</button></div>' +
+        '<label class="ed-sl"><span>筆刷大小</span><input type="range" min="8" max="80" value="' + T.r + '" data-t="r"><em class="num">' + T.r + '</em></label>' +
+        '<p class="ed-p">適合天空、牆、地面這類單純背景上的小東西。大塊或背景圖案複雜時會糊，可以分幾次塗。</p>';
+    }
+    el.addEventListener('input', function (e) {
+      var tk = e.target.getAttribute('data-t'); if (!tk || !T) return;
+      var v = +e.target.value; T[tk] = v; var em = e.target.parentNode.querySelector('em'); if (em) em.textContent = v;
+      if (tk === 'tol' && T.k === 'cut') { clearTimeout(T.tt); T.tt = setTimeout(function () { busy('重新找背景…', function () { T.run(); hint.textContent = '用「保留／擦掉」筆刷修邊'; draw(); }); }, 220); }
+    });
     function saveSheet() {
       var s = AL.sheet('<h3>存起來</h3><p class="lead">原圖一直保留，之後可以在「⋯ › 還原成原圖」。</p><div class="btns" style="flex-direction:column"><button class="pill pri" data-x="over">儲存（保留原圖）</button><button class="pill" data-x="copy">另存一張副本</button><button class="pill" data-x="0">繼續編輯</button></div>', { focus: false });
       s.el.addEventListener('click', function (e) {
@@ -336,7 +454,7 @@
         setTimeout(function () {
           var out;
           try { out = render(img, E, 4096); if (E.sharp) sharpen(out); } catch (er) { toast('照片太大，處理不了'); return; }
-          var png = E.frame === 'round';
+          var png = E.frame === 'round' || !!E.alpha;
           DB.canvasBlob(out, png ? 'image/png' : 'image/jpeg', .92).then(function (b2) { return DB.saveEdit(id, b2, x === 'copy'); }).then(function (r) {
             if (E.frame === 'polaroid') DB.patch([x === 'copy' && r && r.id ? r.id : id], function (q) { if (q.kind.indexOf('polaroid') < 0) q.kind.push('polaroid'); });
             toast(x === 'copy' ? '另存了一張副本' : '存好了'); close(); AL.viewerRefresh();
@@ -410,14 +528,23 @@
     }
     var lv = '';
     for (var i = 0; i < leaves; i++) lv += '<div class="lf" data-i="' + i + '" style="z-index:' + (leaves - i) + '"><div class="fc fr">' + pageHTML(pages[i * 2], i * 2) + '</div><div class="fc bk2">' + pageHTML(pages[i * 2 + 1], i * 2 + 1) + '</div></div>';
-    el.innerHTML = '<div class="bk-top"><button class="ib" data-b="close" aria-label="關閉">' + ic('x') + '</button><span class="bk-t"><b>' + esc(title) + '</b><small class="num" data-pn></small></span><button class="ib" data-b="mark" aria-label="書籤">' + '<svg class="ic" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></svg></button><button class="ib" data-b="snd" aria-label="翻頁音效">' + '<svg class="ic" viewBox="0 0 24 24"><path d="M5 9.5h3.5L13 5.5v13l-4.5-4H5zM16.5 9a4 4 0 0 1 0 6"/></svg></button></div>' +
+    el.innerHTML = '<div class="bk-top"><button class="ib" data-b="close" aria-label="關閉">' + ic('x') + '</button><span class="bk-t"><b>' + esc(title) + '</b><small class="num" data-pn></small></span><button class="ib" data-b="mark" aria-label="書籤">' + '<svg class="ic" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></svg></button><button class="ib" data-b="snd" aria-label="翻頁音效">' + '<svg class="ic" viewBox="0 0 24 24"><path d="M5 9.5h3.5L13 5.5v13l-4.5-4H5zM16.5 9a4 4 0 0 1 0 6"/></svg></button><button class="ib" data-b="mus" aria-label="背景音樂">' + '<svg class="ic" viewBox="0 0 24 24"><path d="M9 17.5V6l10-2v11.5M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM9 9.5l10-2"/></svg></button></div>' +
       '<div class="bk-stage"><div class="bk-book">' + lv + '<span class="ribbon" aria-hidden="true"></span></div></div>' +
       '<div class="bk-bot"><button class="pill" data-b="prev">‹ 上一頁</button><span class="bk-hint">拖曳書頁翻頁</span><button class="pill" data-b="next">下一頁 ›</button></div>';
     layer().appendChild(el);
     AL.hydrate(el);
     var book = $('.bk-book', el), lfs = $$('.lf', el), snd = AL.S.PR.bookSnd !== false;
     var top = { close: function () { close(); } }; tops.push(top);
-    function close() { el.classList.remove('on'); tops.splice(tops.indexOf(top), 1); setTimeout(function () { el.remove(); }, 450); }
+    // 背景音樂：現場合成的音樂盒（album-tools.js），依相冊主題換調性；瀏覽器要使用者先碰一下才能出聲，所以第一次點書或翻頁時才開始
+    var mus = AL.S.PR.bookMusic === true, box = null;
+    var mood = /star|holo|rose|dark/.test(st) ? 'night' : (new Date().getMonth() === 11 || new Date().getMonth() <= 1) ? 'snow' : 'warm';
+    function music(on) {
+      if (on && !box && window.AlbumTools) box = window.AlbumTools.musicBox(mood);
+      if (!on && box) { box.stop(); box = null; }
+      var b = $('[data-b="mus"]', el); if (b) b.classList.toggle('on', !!box);
+    }
+    el.addEventListener('pointerdown', function () { if (mus && !box) music(true); }, { once: false });
+    function close() { music(false); el.classList.remove('on'); tops.splice(tops.indexOf(top), 1); setTimeout(function () { el.remove(); }, 450); }
     function lay(anim) {
       lfs.forEach(function (l, i) {
         l.style.transition = anim === false ? 'none' : '';
@@ -469,6 +596,7 @@
       if (k === 'close') close();
       else if (k === 'prev') go(-1); else if (k === 'next') go(1);
       else if (k === 'snd') { snd = !snd; DB.setPrefs({ bookSnd: snd }); lay(); }
+      else if (k === 'mus') { mus = !box; DB.setPrefs({ bookMusic: mus }); music(mus); toast(mus ? '背景音樂：音樂盒（' + { warm: '溫暖', night: '夜晚', snow: '冬雪' }[mood] + '）' : '音樂關了'); }
       else if (k === 'mark') { var all = Object.assign({}, AL.S.PR.bookmarks || {}); bm = bm === cur ? 0 : cur; all[key] = bm; DB.setPrefs({ bookmarks: all }); toast(bm ? '夾了書籤' : '拿掉書籤'); lay(); }
       else if (k === 'cap') {
         var p = DB.byId(b.getAttribute('data-id'));

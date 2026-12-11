@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="album.css">
 <script src="bridge.js" data-page="Album"></script>
 <script src="album-store.js"></script>
+<script src="album-cloud.js"></script>
 </head>
 <body>
 <div id="al" class="al">
@@ -20,9 +21,10 @@
   <div id="al-stack" class="al-stack"></div>
   <div id="al-layer" class="al-layer"></div>
   <div id="al-toast" class="al-toast" role="status" aria-live="polite"></div>
-  <input id="al-file" type="file" accept="image/*,video/*,.heic,.heif,.avif,.webp,.gif" multiple hidden>
+  <input id="al-file" type="file" accept="image/*,video/*,.heic,.heif,.avif,.webp,.gif" multiple style="position:fixed;left:-200px;top:0;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
 </div>
 <script src="album.js"></script>
+<script src="album-tools.js"></script>
 <script src="album-studio.js"></script>
 </body>
 </html>

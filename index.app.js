@@ -41561,7 +41561,23 @@ ${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房�
     } catch (d) {
       return c.json({ error: d.message }, 400);
     }
-  }), i.post("/api/settings/image/test", async (c) => c.json(await JvA(A))), i.get("/api/characters/:id/photos", (c) => {
+  }), i.post("/api/settings/image/test", async (c) => c.json(await JvA(A))), /* 相簿（os/Album.html）「請 TA 拍一張」：用使用者自己設定的生圖服務，規則和聊天裡 TA 傳照片一樣（sNA：只拍景物、不拍人臉，擋掉性內容與真人；每日上限照舊），存進 ai_photos（沒有對應訊息） */
+  i.post("/api/characters/:id/photos/take", async (c) => {
+    const ch = zA(A.db, c.req.param("id"));
+    if (!ch) return c.json({ error: "找不到這位角色" }, 404);
+    const E = await c.req.json().catch(() => null) ?? {}, cfg = uY(A);
+    if (!cfg) return c.json({ error: "還沒設定生圖服務：到「AI 設定 → 生圖」填網址、金鑰和模型。", why: "not-configured" }, 400);
+    const r = sNA({ desc: String(E.desc ?? "").slice(0, 200), recreated: ch.kind === "memorial", canGenerate: true, usedToday: BY(A) }, A.data.tuning.media);
+    if (!r.generate) return c.json({ error: r.reason === "cap" ? "今天的生圖次數用完了，明天再請 TA 拍。" : r.reason === "empty" ? "要說拍了什麼" : "這個畫面不能生成（只拍景物和東西，不拍人臉、真人或成人內容）。", why: r.reason }, 400);
+    xvA(A);
+    try {
+      const g = jvA(A, await ZiA(A, cfg, r.prompt)), id = Ze("ph_"), at = A.now().getTime();
+      A.db.run("INSERT INTO ai_photos (id, character_id, message_id, url, caption, created_at) VALUES (?, ?, ?, ?, ?, ?)", id, ch.id, null, g, r.caption, at);
+      return c.json({ id, url: g, caption: r.caption, createdAt: at });
+    } catch (d) {
+      return c.json({ error: String(d && d.message || "生成失敗").slice(0, 200) }, 502);
+    }
+  }), i.get("/api/characters/:id/photos", (c) => {
     const E = c.req.param("id");
     return zA(A.db, E) ? c.json(HvA(A, E)) : c.json({ error: "not found" }, 404);
   }), i.get("/api/characters/:id/dates", (c) => {

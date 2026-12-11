@@ -1,6 +1,6 @@
 /* 相簿的資料層（window.WarmthAlbum）
  *
- * 全部存在這台裝置的 IndexedDB「warmth-album」（不上傳）：
+ * 存在這台裝置的 IndexedDB「warmth-album」；開了「雲端相簿」才另外備份到雲端（os/album-cloud.js）：
  *   photos：照片的資料（id、拍攝時間、加入時間、分類、相冊、角色、地點、標籤、備註、收藏、星等、留言、日記…）
  *   blobs ：圖檔。o:<id>＝原圖（永遠不改）、e:<id>＝編輯後的版本、t:<id>＝縮圖（最長邊 420px）
  *   kv    ：相冊（albums）、設定（prefs）、私密相冊的密碼雜湊（lock）
@@ -71,8 +71,11 @@
   function on(f) { listeners.push(f); return function () { var i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; }
   function byId(id) { return (cache || []).find(function (p) { return p.id === id; }) || null; }
 
-  function put(list) {
+  /** keep＝從雲端拿回來的資料，不改修改時間（mt，雲端同步用來判斷哪一份比較新） */
+  function put(list, keep) {
     list = [].concat(list);
+    var now = Date.now();
+    if (!keep) list.forEach(function (p) { p.mt = now; });
     return tx('photos', 'readwrite', function (t) { var s = t.objectStore('photos'); list.forEach(function (p) { s.put(p); }); }).then(function () {
       list.forEach(function (p) { var i = cache.findIndex(function (x) { return x.id === p.id; }); if (i >= 0) cache[i] = p; else cache.push(p); });
       emit('photos');
@@ -191,8 +194,9 @@
   // ---------- 刪除：先進「最近刪除」，30 天後才真的刪 ----------
   function trash(ids) { var now = Date.now(); return patch(ids, function (p) { p.del = now; }); }
   function restore(ids) { return patch(ids, function (p) { delete p.del; }); }
-  function destroy(ids) {
+  function destroy(ids, fromCloud) {
     ids = [].concat(ids);
+    if (!fromCloud && ids.length) kget('gone', {}).then(function (g) { g = g && typeof g === 'object' ? g : {}; var now = Date.now(); ids.forEach(function (id) { g[id] = now; }); kset('gone', g); });
     return tx(['photos', 'blobs'], 'readwrite', function (t) {
       var s = t.objectStore('photos'), b = t.objectStore('blobs');
       ids.forEach(function (id) { s.delete(id); b.delete('o:' + id); b.delete('e:' + id); b.delete('t:' + id); });
@@ -217,7 +221,14 @@
 
   /** 相冊：{ id, n, parent, cover, style, at, kind:'user'|'char', char } */
   function albums() { return kget('albums', []).then(function (l) { return Array.isArray(l) ? l : []; }); }
-  function saveAlbums(l) { return kset('albums', l); }
+  function saveAlbums(l, keep) {
+    return albums().then(function (old) {
+      var ids = l.map(function (a) { return a.id; }), gone = old.filter(function (a) { return ids.indexOf(a.id) < 0; });
+      if (!keep) kset('albumsAt', Date.now());
+      if (!keep && gone.length) kget('goneA', {}).then(function (g) { g = g && typeof g === 'object' ? g : {}; gone.forEach(function (a) { g[a.id] = Date.now(); }); kset('goneA', g); });
+      return kset('albums', l);
+    });
+  }
   function mkAlbum(n, extra) {
     return albums().then(function (l) {
       var a = Object.assign({ id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: String(n || '新相冊').slice(0, 30), parent: '', cover: '', style: 'gallery', at: Date.now() }, extra || {});
@@ -242,6 +253,62 @@
   function unlock(pin) { return kget('lock', null).then(function (l) { if (!l) return true; return hashPin(pin, l.s).then(function (h) { unlocked = h === l.h; return unlocked; }); }); }
   function lock() { unlocked = false; emit('lock'); }
 
+  /** 從雲端拿回來的一張：照原本的 id 與資料存進來（o＝原圖、e＝編輯後，可以沒有） */
+  function addRemote(meta, o, e) {
+    var src = e || o, isVid = /^video\//.test(meta.type || (o && o.type) || '');
+    var mk = isVid ? Promise.resolve(null) : derive(src).catch(function () { return null; });
+    return all().then(function () { return mk; }).then(function (d) {
+      var p = norm(JSON.parse(JSON.stringify(meta)));
+      if (d) { p.w = p.w || d.w; p.h = p.h || d.h; p.hash = p.hash || d.hash; p.col = p.col || d.col; p.raw = false; }
+      return tx('blobs', 'readwrite', function (t) {
+        var s = t.objectStore('blobs');
+        if (o) s.put(o, 'o:' + p.id);
+        if (e) s.put(e, 'e:' + p.id); else s.delete('e:' + p.id);
+        if (d && d.thumb) s.put(d.thumb, 't:' + p.id);
+      }).then(function () { forget(p.id); return put(p, true); }).then(function () { return p; });
+    });
+  }
+  function kv(k, v) { return v === undefined ? kget(k, null) : kset(k, v); }
+
+  // 生物辨識（Face ID／Touch ID／指紋）：用 WebAuthn 的「這台裝置的平台驗證器」。只在這台裝置把關，和密碼一樣：
+  // 通過裝置的使用者驗證（UV）才解鎖；憑證 id 存在 kv 的 lock.bio。換裝置、清掉資料就要重新設定。
+  function b64u(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function unb64u(s) { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  function rnd(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return a; }
+  function bioAvailable() {
+    try {
+      var P = window.PublicKeyCredential;
+      if (!P || !navigator.credentials || !window.isSecureContext || typeof P.isUserVerifyingPlatformAuthenticatorAvailable !== 'function') return Promise.resolve(false);
+      return P.isUserVerifyingPlatformAuthenticatorAvailable().catch(function () { return false; });
+    } catch (e) { return Promise.resolve(false); }
+  }
+  function bioOn() { return kget('lock', null).then(function (l) { return !!(l && l.bio && l.bio.id); }); }
+  function bioEnroll() {
+    return kget('lock', null).then(function (l) {
+      if (!l || !l.h) throw new Error('先設定密碼，再開啟生物辨識');
+      return navigator.credentials.create({ publicKey: {
+        rp: { name: '餘溫相簿' }, user: { id: rnd(16), name: 'warmth-album', displayName: '私密相冊' }, challenge: rnd(32),
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000, attestation: 'none'
+      } }).then(function (c) {
+        if (!c) throw new Error('沒有完成');
+        l.bio = { id: b64u(c.rawId), at: Date.now() };
+        return kset('lock', l);
+      });
+    });
+  }
+  function bioOff() { return kget('lock', null).then(function (l) { if (l) { delete l.bio; return kset('lock', l); } }); }
+  function bioUnlock() {
+    return kget('lock', null).then(function (l) {
+      if (!l || !l.bio) throw new Error('還沒開啟生物辨識');
+      return navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: 'public-key', id: unb64u(l.bio.id) }], userVerification: 'required', timeout: 60000 } });
+    }).then(function (a) {
+      var ad = a && a.response && a.response.authenticatorData ? new Uint8Array(a.response.authenticatorData) : null;
+      unlocked = !!(ad && ad.length > 32 && (ad[32] & 0x05) === 0x05);     // UP＋UV 兩個旗標都要有
+      return unlocked;
+    });
+  }
+
   function usage() {
     return tx('blobs', 'readonly', function (t) { return wrap(t.objectStore('blobs').getAll()); }).then(function (l) {
       var n = 0; (l || []).forEach(function (b) { n += (b && b.size) || 0; }); return n;
@@ -252,6 +319,7 @@
     all: all, byId: byId, add: add, put: put, patch: patch, url: url, blob: blob, fullBlob: fullBlob, saveEdit: saveEdit, revert: revert,
     trash: trash, restore: restore, destroy: destroy, albums: albums, saveAlbums: saveAlbums, mkAlbum: mkAlbum, prefs: prefs, setPrefs: setPrefs,
     hasLock: hasLock, setLock: setLock, unlock: unlock, lock: lock, isUnlocked: function () { return unlocked; },
+    addRemote: addRemote, kv: kv, bioAvailable: bioAvailable, bioOn: bioOn, bioEnroll: bioEnroll, bioOff: bioOff, bioUnlock: bioUnlock,
     on: on, ham: ham, loadImg: loadImg, canvasBlob: canvasBlob, usage: usage, KEEP_DEL: KEEP_DEL, DAY: DAY
   };
 })();
