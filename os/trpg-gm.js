@@ -53,7 +53,8 @@
       '{"narration":"旁白（第二人稱，300 字以內，可以分段）","party":[{"name":"AI 隊友名字","say":"台詞","act":"動作"}],"npc":[{"id":"NPC id","say":"台詞"}],' +
       '"check":null 或 {"who":"角色名字","attr":"body|grace|wit|heart","why":"為什麼要檢定（一句話）","mod":0},' +
       '"clues":["這一輪玩家真的查到的線索 id"],"scene":null 或 "要切換到的場景 id","effects":[{"who":"角色名字","hp":-1,"mind":0}],' +
-      '"choices":["2～4 個建議行動（玩家也可以自由輸入）"],"ending":null 或 "結局 id（只有在最終場景、故事真的結束時）"}');
+      '"choices":["2～4 個建議行動（玩家也可以自由輸入）"],"ending":null 或 "結局 id（只有在最終場景、故事真的結束時）",' +
+      '"erosion":0（畫面上黑暗／霧氣的變化，-30～30；沒有變化就給 0）,"lose":[]（被黑暗吞沒、再也去不了的場景 id；平常給空陣列）}');
     L.push('party 只放 AI 隊友（不要替玩家說話或決定玩家的行動）；npc 只放這一輪有開口的；沒有就給空陣列。');
     return L.join('\n\n');
   }
@@ -67,6 +68,7 @@
       (sc.finale ? '\n結局條件：' + sc.finale.map(function (f) { return f.label + ' → ' + f.ending + (f.need && f.need.length ? '（需要 ' + f.need.join('、') + '）' : ''); }).join('；') : ''));
     var found = sess.clues || [];
     L.push('【已找到的線索】' + (found.length ? found.join('、') : '還沒有'));
+    if (sess.ero || (sess.lost && sess.lost.length)) L.push('【畫面】黑暗／霧氣 ' + (sess.ero || 0) + '/100' + (sess.lost && sess.lost.length ? '；已經被吞沒、去不了的場景：' + sess.lost.join('、') : ''));
     L.push('【隊伍狀態】' + (sess.party || []).map(function (c) { return c.name + ' 體力 ' + c.hpNow + '/' + c.hp + '、心神 ' + c.mindNow + '/' + c.mind + '、餘溫 ' + c.warmth; }).join('；'));
     var log = (sess.log || []).filter(function (x) { return x.k !== 'sys'; }).slice(-14);
     if (log.length) L.push('【最近發生的事】\n' + log.map(function (x) { return (x.who ? x.who + '：' : '') + cut(x.text, 220); }).join('\n'));
@@ -92,7 +94,7 @@
   function str(v, n) { return String(v == null ? '' : v).trim().slice(0, n); }
 
   function parse(text, mod, sess) {
-    var o = extractJSON(text), out = { narration: '', party: [], npc: [], check: null, clues: [], scene: null, effects: [], choices: [], ending: null, raw: !o };
+    var o = extractJSON(text), out = { narration: '', party: [], npc: [], check: null, clues: [], scene: null, effects: [], choices: [], ending: null, erosion: 0, lose: [], raw: !o };
     if (!o) { out.narration = str(String(text || '').replace(/```[a-z]*|```/g, ''), 1500); return out; }
     out.narration = str(o.narration || o.text || '', 1500);
     var names = (sess.party || []).map(function (c) { return c.name; }), aiNames = (sess.party || []).filter(function (c) { return c.kind === 'ai'; }).map(function (c) { return c.name; });
@@ -110,7 +112,7 @@
     var clueIds = mod.clues.map(function (c) { return c.id; });
     (Array.isArray(o.clues) ? o.clues : []).forEach(function (c) { if (clueIds.indexOf(c) >= 0 && out.clues.indexOf(c) < 0 && (sess.clues || []).indexOf(c) < 0) out.clues.push(c); });
     var sceneIds = mod.scenes.map(function (s) { return s.id; });
-    if (o.scene && sceneIds.indexOf(o.scene) >= 0 && o.scene !== sess.scene) out.scene = o.scene;
+    if (o.scene && sceneIds.indexOf(o.scene) >= 0 && o.scene !== sess.scene && (sess.lost || []).indexOf(o.scene) < 0) out.scene = o.scene;
     (Array.isArray(o.effects) ? o.effects : []).slice(0, 6).forEach(function (e) {
       if (!e || names.indexOf(e.who) < 0) return;
       var hp = Math.max(-4, Math.min(4, Math.round(+e.hp) || 0)), mind = Math.max(-4, Math.min(4, Math.round(+e.mind) || 0));
@@ -119,6 +121,9 @@
     out.choices = (Array.isArray(o.choices) ? o.choices : []).map(function (c) { return str(c, 60); }).filter(Boolean).slice(0, 4);
     var endIds = mod.endings.map(function (e) { return e.id; }), cur = sceneOf(mod, out.scene || sess.scene);
     if (o.ending && endIds.indexOf(o.ending) >= 0 && cur && cur.end) out.ending = o.ending;
+    out.erosion = Math.max(-30, Math.min(30, Math.round(+o.erosion) || 0));
+    // 不能把「現在所在的場景」或「要切換過去的場景」或結局場景吞掉，否則會卡關
+    out.lose = (Array.isArray(o.lose) ? o.lose : []).filter(function (id, i, a) { var sc = sceneIds.indexOf(id) >= 0 && sceneOf(mod, id); return sc && !sc.end && id !== sess.scene && id !== out.scene && a.indexOf(id) === i && (sess.lost || []).indexOf(id) < 0; }).slice(0, 3);
     if (!out.narration && !out.party.length && !out.npc.length) out.narration = '（主持人想了一下……）';
     return out;
   }
@@ -131,7 +136,7 @@
     var p = '請寫一份原創模組，條件：\n類型：' + (o.genre || '奇幻') + '\n氣氛：' + (o.tone || '溫柔、有一點神祕') + '\n長度：' + (o.minutes || 45) + ' 分鐘左右、' + (o.scenes || 4) + ' 個場景\n玩家人數：1～4\n' + (o.idea ? '玩家的點子：' + cut(o.idea, 200) + '\n' : '') +
       '\n格式（只輸出這個 JSON）：\n{"title":"","blurb":"給玩家看的簡介（不劇透）","hook":"開場朗讀","tone":"","genre":[""],"warn":[""],"cover":{"hue":0-359,"motif":"book|clock|key|moon|rose|teacup|gear|candle|star|sword"},' +
       '"truth":"完整真相（給主持人）","npcs":[{"id":"n1","name":"","role":"","look":"","voice":"","secret":""}],"clues":[{"id":"c1","name":"","text":""}],' +
-      '"scenes":[{"id":"s1","name":"","art":"library|archive|clocktower|study|storm|garden|tea|maze|clock|forest|city|cave|sea|night","motif":"","read":"場景描寫","gm":"GM 筆記","npcs":["n1"],' +
+      '"scenes":[{"id":"s1","name":"","art":"library|archive|clocktower|study|storm|garden|tea|maze|clock|forest|city|cave|sea|night|train|platform|window","mood":"night|day|fog|red|warm|dark（車廂、月台、車窗才用得到）","motif":"","read":"場景描寫","gm":"GM 筆記","npcs":["n1"],' +
       '"spots":[{"id":"p1","label":"可調查的地方","text":"直接得到的描寫","clue":"c1"},{"id":"p2","label":"","check":{"attr":"body|grace|wit|heart","why":"","full":{"text":"","clue":"c2"},"cost":{"text":"","clue":"c2","mind":-1},"miss":{"text":"","hp":-1}}}],' +
       '"exits":[{"label":"","to":"s2","need":[]}]}],\n"endings":[{"id":"e1","name":"","kind":"best|normal|bad","text":""}]}\n' +
       '規則：最後一個場景要有 "end":true 和 "finale":[{"label":"選項","ending":"e1","need":["需要的線索 id"],"hint":"條件不夠時的提示"}]，至少一個不需要線索的選項；每個非最終場景都要有 exits；線索 6～9 條、結局 2～3 個。';

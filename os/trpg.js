@@ -12,7 +12,7 @@
 (function () {
   'use strict';
   var W = window.WOS || { live: false, api: function () { return Promise.reject(new Error('offline')); }, back: function () { history.back(); } };
-  var RU = window.TRPGRules, MO = window.TRPGModules, GM = window.TRPGGM;
+  var RU = window.TRPGRules, MO = window.TRPGModules, GM = window.TRPGGM, SCN = window.TRPGScenes || null;
   var root = document.getElementById('tr'); if (!root || !RU || !MO || !GM) return;
   var app = root.querySelector('.tr-app'), view = document.getElementById('trview'), nav = document.getElementById('trnav');
   var sheetWrap = document.getElementById('trsheet'), toastEl = document.getElementById('trtoast');
@@ -78,15 +78,20 @@
     sword: '<path d="M44 8h12v12L30 46l-8-8z"/><path d="M18 38l8 8M14 50l8-8M10 54l4-4"/>',
     mask: '<path d="M10 22c8-6 36-6 44 0 0 16-8 28-22 28S10 38 10 22z"/><path d="M20 30c3-3 7-3 9 0M35 30c3-3 7-3 9 0M26 40q6 4 12 0"/>',
     door: '<path d="M16 56V12a16 16 0 0 1 32 0v44"/><path d="M10 56h44"/><circle cx="40" cy="36" r="2" fill="currentColor"/>',
-    quill: '<path d="M52 8C34 10 22 22 16 44l-4 10"/><path d="M52 8c0 16-12 30-30 32"/><path d="M24 30h12"/>'
+    quill: '<path d="M52 8C34 10 22 22 16 44l-4 10"/><path d="M52 8c0 16-12 30-30 32"/><path d="M24 30h12"/>',
+    ticket: '<path d="M8 20h48v8a4 4 0 0 0 0 8v8H8v-8a4 4 0 0 0 0-8z"/><path d="M22 20v24" stroke-dasharray="2 3"/><path d="M30 28h18M30 36h12"/>',
+    train: '<rect x="14" y="8" width="36" height="40" rx="8"/><path d="M14 30h36M22 16h20v10H22z"/><circle cx="22" cy="40" r="2.5"/><circle cx="42" cy="40" r="2.5"/><path d="M20 48l-6 8M44 48l6 8M18 54h28"/>',
+    letter: '<rect x="8" y="16" width="48" height="32" rx="3"/><path d="m8 18 24 18 24-18"/>'
   };
   function motif(n, cls) { var d = MOTIF[n] || MOTIF.book; return '<svg class="' + (cls || 'tr-motif') + '" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; }
   function crest() {
     return '<svg class="tr-crest" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M32 4 54 12v18c0 15-9 25-22 30C19 55 10 45 10 30V12z"/><path d="M32 22c-4-3-9-3-13-2v18c4-1 9 0 13 2 4-2 9-3 13-2V20c-4-1-9-1-13 2z"/><path d="M32 22v18"/><circle cx="32" cy="48" r="2.5"/><path d="M32 50.5v3"/></svg>';
   }
-  function cover(m, cls) {
+  function cover(m, cls, style) {
     var c = m.cover || {}, src = m.source === 'original' ? 'WARMTH' : m.source === 'ai' ? 'AI' : m.source === 'import' ? 'IMPORT' : 'CUSTOM';
-    return '<div class="tr-cover ' + (cls || '') + '" style="--h:' + (c.hue || 150) + '">' + motif(c.motif) + '<span class="tr-src">' + src + '</span><span class="tr-ct">' + esc(m.title) + '</span></div>';
+    var sc0 = (Array.isArray(m.scenes) && m.scenes[0]) || {}, art = c.art || sc0.art, A = null;
+    if (SCN && art) { var o = artOpts({ id: 'cover', art: art, mood: c.mood || sc0.mood, sign: sc0.sign, signSub: sc0.signSub, figure: sc0.figure, time: sc0.time, focus: true }, m); A = SCN.render(art, o); }
+    return '<div class="tr-cover ' + (cls || '') + '" style="--h:' + (c.hue || 150) + (style ? ';' + style : '') + '"' + (A ? ' data-art' : '') + '>' + (A ? '<div class="tr-cover-art">' + uniq(A.back) + '</div>' : '') + motif(c.motif) + '<span class="tr-src">' + src + '</span><span class="tr-ct">' + esc(m.title) + '</span></div>';
   }
   function avatar(c, cls) {
     var nm = (c && c.name) || '?', src = c && c.avatar;
@@ -94,10 +99,13 @@
     return '<span class="tr-av ' + (cls || '') + '" style="--h:' + ((c && c.hue != null) ? c.hue : hash(nm) % 360) + '"><b>' + esc(nm.charAt(0)) + '</b></span>';
   }
   function sprite(n, on) {
-    var h = n.hue || 0;
-    return '<div class="tr-sprite' + (on ? ' on' : '') + '" data-npc="' + esc(n.id) + '"><svg viewBox="0 0 100 130" aria-hidden="true"><defs><linearGradient id="sg' + esc(n.id) + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(' + h + ' 35% 55%)"/><stop offset="1" stop-color="hsl(' + h + ' 40% 18%)"/></linearGradient></defs>' +
-      '<path d="M50 14a20 22 0 1 1 0 44 20 22 0 1 1 0-44z" fill="url(#sg' + esc(n.id) + ')" opacity=".95"/><path d="M8 130c2-34 20-56 42-56s40 22 42 56z" fill="url(#sg' + esc(n.id) + ')"/><path d="M50 74c-6 6-6 14 0 24 6-10 6-18 0-24z" fill="hsl(' + h + ' 50% 80%)" opacity=".35"/></svg><span>' + esc(n.name) + '</span></div>';
+    return '<div class="tr-sprite' + (on ? ' on' : '') + '" data-npc="' + esc(n.id) + '">' + (SCN ? SCN.bust(n) : '') + '<span>' + esc(n.name) + '</span></div>';
   }
+  // 場景圖：每次放進畫面都換一組 id，免得同一張圖出現兩次時漸層互相搶
+  var UQ = 0;
+  function uniq(svg) { var p = 'u' + (++UQ).toString(36) + 'x'; return String(svg || '').replace(/\btsc/g, p); }
+  var MOOD_DEF = { train: 'night', platform: 'fog', window: 'night' };
+  function artOpts(sc, mod) { return { mood: sc.mood || MOOD_DEF[sc.art] || 'night', seed: (hash((mod ? mod.id : '') + '/' + (sc.id || '')) % 997) + 1, sign: sc.sign, signSub: sc.signSub, figure: sc.figure, time: sc.time, focus: sc.focus }; }
 
   // ═════════════════════ 設定與主題 ═════════════════════
   var THEMES = [
@@ -108,7 +116,7 @@
     { id: 'cyber', zh: '賽博跑團俱樂部', note: '霓虹青、桃紅、掃描線', sw: ['#0A0F14', '#13303A', '#29F0D0', '#FF3DAA'] },
     { id: 'rabbit', zh: '白兔秘密茶會', note: '蕾絲、玫瑰、白瓷', sw: ['#F6EEF0', '#E8D3D9', '#C79A6B', '#D77A97'] }
   ];
-  var SET_DEF = { theme: 'library', sfx: true, amb: false, speed: 'mid', size: 'mid', still: false, style: 'gentle', lines: [], veils: [] };
+  var SET_DEF = { theme: 'library', sfx: true, amb: false, speed: 'mid', size: 'mid', still: false, fx: 'std', hots: true, style: 'gentle', lines: [], veils: [] };
   var SET = Object.assign({}, SET_DEF, ls('warmth.trpg.settings') || {});
   function saveSet() { ls('warmth.trpg.settings', SET); applySet(); }
   function applySet() {
@@ -116,6 +124,9 @@
     root.setAttribute('data-theme', SET.theme);
     root.classList.toggle('tr-small', SET.size === 'small'); root.classList.toggle('tr-big', SET.size === 'big');
     root.classList.toggle('tr-still', !!SET.still);
+    if (['soft', 'std', 'strong'].indexOf(SET.fx) < 0) SET.fx = 'std';
+    root.setAttribute('data-fx', SET.fx); root.classList.toggle('tr-nohots', SET.hots === false);
+    if (G) { paintEro(); paintFlick(); }
     var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', THEMES.filter(function (t) { return t.id === SET.theme; })[0].sw[0]);
     SND.amb(!!SET.amb);
   }
@@ -398,7 +409,7 @@
     h += '<div class="tr-btns"><button class="tr-btn pri" data-q="setup">' + ic('plus') + '開新團</button><button class="tr-btn" data-a="quick">' + ic('play') + '快速開團</button><button class="tr-btn" data-q="ai">' + ic('spark') + 'AI 專屬團</button></div>';
     var live = SAVES.filter(function (s) { return !s.ended; }), done = SAVES.filter(function (s) { return s.ended; });
     h += '<h3 class="tr-h3">進行中<small>In progress</small></h3>';
-    h += live.length ? live.map(function (s) { var m = modById(s.modId, s) || { title: s.title }; return '<div class="tr-ev">' + cover(m, 'sm').replace('tr-cover sm', 'tr-cover sm" style="width:42px;--h:' + ((m.cover || {}).hue || 150)) + '<div><b>' + esc(m.title) + '</b><small>' + esc(modeZh(s.mode) + ' · ' + (s.gm === 'ai' ? 'AI 主持' : '書本模式') + ' · ' + ago(s.updated)) + '</small></div><button class="tr-btn sm pri" data-resume="' + esc(s.id) + '">繼續</button><button class="tr-ib" data-delsave="' + esc(s.id) + '" aria-label="刪除">' + ic('trash') + '</button></div>'; }).join('') : '<div class="tr-empty">' + ic('map') + '沒有進行中的冒險。</div>';
+    h += live.length ? live.map(function (s) { var m = modById(s.modId, s) || { title: s.title }; return '<div class="tr-ev">' + cover(m, 'sm', 'width:42px') + '<div><b>' + esc(m.title) + '</b><small>' + esc(modeZh(s.mode) + ' · ' + (s.gm === 'ai' ? 'AI 主持' : '書本模式') + ' · ' + ago(s.updated)) + '</small></div><button class="tr-btn sm pri" data-resume="' + esc(s.id) + '">繼續</button><button class="tr-ib" data-delsave="' + esc(s.id) + '" aria-label="刪除">' + ic('trash') + '</button></div>'; }).join('') : '<div class="tr-empty">' + ic('map') + '沒有進行中的冒險。</div>';
     if (done.length) h += '<h3 class="tr-h3">已完成<small>Finished</small></h3>' + done.slice(0, 10).map(function (s) { var m = modById(s.modId, s) || { title: s.title, endings: [] }, e = (m.endings || []).filter(function (x) { return x.id === s.ended.id; })[0]; return '<div class="tr-ev"><time>' + fmtTime(s.ended.at).split(' ')[0] + '</time><div><b>' + esc(m.title) + '</b><small>' + esc(e ? e.name : '') + ' · 線索 ' + s.clues.length + '／' + (m.clues || []).length + '</small></div><button class="tr-btn sm" data-viewend="' + esc(s.id) + '">結局</button><button class="tr-ib" data-delsave="' + esc(s.id) + '" aria-label="刪除">' + ic('trash') + '</button></div>'; }).join('');
     page(h);
   };
@@ -432,7 +443,7 @@
     if (!SU || (modId && SU.modId !== modId)) newSetup(modId || (SU && SU.modId));
     S.setupMod = SU.modId;
     var m = modById(SU.modId), h = top('開團', 'New session');
-    h += '<div class="tr-card"><div class="tr-ev" style="background:none;border:0;padding:0">' + cover(m, 'sm').replace('tr-cover sm', 'tr-cover sm" style="width:46px;--h:' + ((m.cover || {}).hue || 150)) + '<div><b>' + esc(m.title) + '</b><small>' + m.players[0] + '～' + m.players[1] + ' 人 · ' + m.minutes[0] + '～' + m.minutes[1] + ' 分鐘</small></div><button class="tr-btn sm" data-a="pickmod">換模組</button></div></div>';
+    h += '<div class="tr-card"><div class="tr-ev" style="background:none;border:0;padding:0">' + cover(m, 'sm', 'width:46px') + '<div><b>' + esc(m.title) + '</b><small>' + m.players[0] + '～' + m.players[1] + ' 人 · ' + m.minutes[0] + '～' + m.minutes[1] + ' 分鐘</small></div><button class="tr-btn sm" data-a="pickmod">換模組</button></div></div>';
     h += '<h3 class="tr-h3">玩法<small>Mode</small></h3><div class="tr-seg">' + MODES.map(function (x) { return '<button class="' + (SU.mode === x.id ? 'on' : '') + '" data-mode="' + x.id + '"' + (x.off ? ' disabled' : '') + '>' + x.zh + '<small>' + x.note + '</small></button>'; }).join('') + '</div>';
     h += '<h3 class="tr-h3">主持<small>Game master</small></h3><div class="tr-seg"><button class="' + (SU.gm === 'ai' ? 'on' : '') + '" data-gm="ai">AI 主持人<small>自由行動、NPC 會回話</small></button><button class="' + (SU.gm === 'book' ? 'on' : '') + '" data-gm="book">書本模式<small>不用 AI，照劇本分支走</small></button></div>';
     if (!W.live) h += '<p class="tr-note" style="margin-top:6px">現在是單獨打開的頁面，AI 主持需要在餘溫裡使用；書本模式隨時都能玩。</p>';
@@ -550,6 +561,8 @@
     h += '<div class="tr-field"><span>音效</span>' + seg('sfx', [[true, '開'], [false, '關']]) + '</div>';
     h += '<div class="tr-field"><span>環境音（依主題：雨聲、爐火、星空、八音盒…）</span>' + seg('amb', [[true, '開'], [false, '關']]) + '</div>';
     h += '<div class="tr-field"><span>動態效果</span>' + seg('still', [[false, '開'], [true, '減少']]) + '</div>';
+    h += '<div class="tr-field"><span>恐怖演出（燈光閃爍、黑暗蔓延、霧氣）</span>' + seg('fx', [['soft', '溫和'], ['std', '標準'], ['strong', '強烈']]) + '</div>';
+    h += '<div class="tr-field"><span>畫面上的調查點</span>' + seg('hots', [[true, '標出來'], [false, '自己找']]) + '</div>';
     h += '</div>';
     openSheet(h);
   }
@@ -639,7 +652,7 @@
     var s = {
       v: 1, id: uid('s'), modId: m.id, mod: MO.get(m.id) ? null : m, title: m.title, mode: SU.mode, gm: gm,
       opts: { style: SU.style, lines: SU.lines.slice(), veils: SU.veils.slice(), watch: SU.mode === 'watch' },
-      party: party, scene: m.scenes[0].id, clues: [], done: {}, visited: [], log: [], rolls: { n: 0, crit: 0, fumble: 0 }, aiCalls: 0,
+      party: party, scene: m.scenes[0].id, clues: [], done: {}, visited: [], lost: [], ero: 0, log: [], rolls: { n: 0, crit: 0, fumble: 0 }, aiCalls: 0,
       started: Date.now(), updated: Date.now(), ended: null, choices: [], wait: null
     };
     SET.style = SU.style; SET.lines = SU.lines.slice(); SET.veils = SU.veils.slice(); ls('warmth.trpg.settings', SET);
@@ -653,7 +666,9 @@
   }
   function openGame(s, fresh) {
     var m = modById(s.modId, s); if (!m) { toast('找不到這個模組（可能已經刪除）'); return; }
-    G = { s: s, m: m, q: [], qi: 0, typing: 0, busy: false, check: null, auto: s.opts.watch, autoT: 0 };
+    if (!Array.isArray(s.lost)) s.lost = [];
+    s.ero = clamp(+s.ero || 0, 0, 100);
+    G = { s: s, m: m, q: [], qi: 0, typing: 0, busy: false, check: null, auto: s.opts.watch, autoT: 0, hist: [] };
     S.screen = 'game';
     gameScreen();
     if (fresh) {
@@ -670,7 +685,7 @@
   }
   function leaveGame() {
     if (!G) return;
-    clearTimeout(G.autoT); clearInterval(G.typing); G.s.updated = Date.now(); saveSaves(); G = null;
+    clearTimeout(G.autoT); clearInterval(G.typing); if (G.ro) G.ro.disconnect(); G.s.updated = Date.now(); saveSaves(); G = null;
     app.classList.remove('full');
   }
   function persist() { if (!G) return; G.s.updated = Date.now(); if (G.s.log.length > 240) G.s.log = G.s.log.slice(-240); saveSaves(); }
@@ -683,29 +698,139 @@
     var h = '<div class="tr-game">';
     h += '<header class="tr-gtop"><button class="tr-ib" data-a="gmenu" aria-label="選單">' + ic('menu') + '</button><div class="tr-gt"><b>' + esc(m.title) + '</b><small id="trscn"></small></div>';
     h += '<button class="tr-ib" data-a="gdice" aria-label="擲骰">' + ic('dice') + '</button><button class="tr-ib" data-a="gclues" aria-label="線索">' + ic('scroll') + '<em id="trccount">0</em></button><button class="tr-xcard" data-a="xcard" aria-label="X 卡：跳過這段內容">X</button></header>';
-    h += '<section class="tr-stage" id="trstage"><div class="tr-stage-bg" id="trbg"></div><div id="trmot"></div><div class="tr-fx" id="trfx"></div><div class="tr-stage-vig"></div><div class="tr-cast" id="trcast"></div><div class="tr-scene-title" id="trstitle"><b></b></div></section>';
+    h += '<section class="tr-stage" id="trstage"><div class="tr-stage-bg" id="trbg"></div>' +
+      '<div class="tr-cam"><div class="tr-scene" id="trscene"><div class="tr-lay back" id="trback"></div><div class="tr-ero" id="trero" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>' +
+      '<div class="tr-cast" id="trcast"></div><div class="tr-scene fr"><div class="tr-lay front" id="trfront"></div></div>' +
+      '<div class="tr-hots" id="trhots"></div></div>' +
+      '<div class="tr-fx" id="trfx"></div><div class="tr-ero-edge" id="treroe" aria-hidden="true"></div><div class="tr-flick" aria-hidden="true"></div><div class="tr-stage-vig"></div><div class="tr-map" id="trmap" hidden></div>' +
+      '<div class="tr-scene-title" id="trstitle" aria-hidden="true"><i class="lb t"></i><i class="lb b"></i><div><small></small><b></b><em></em></div></div></section>';
     h += '<section class="tr-lower"><div class="tr-party" id="trparty"></div><div class="tr-box" id="trbox" role="log" aria-live="polite"></div><div class="tr-acts" id="tracts"></div></section>';
     h += '<div class="tr-check" id="trcheck" aria-live="polite"></div>';
     h += '</div>';
     page(h, true);
     $('#trbox').addEventListener('click', function () { advance(); });
+    var st = $('#trstage');
+    bindParallax(st);
+    if (window.ResizeObserver) { G.ro = new window.ResizeObserver(function () { layoutHots(); }); G.ro.observe(st); }
     paintParty(); setStage(s.scene);
   }
-  var FX = { library: 'dust', archive: 'dust', study: 'dust', clocktower: 'rain', storm: 'rain', city: 'rain', garden: 'petal', tea: 'petal', maze: 'petal', clock: 'dust', forest: 'dust', night: 'dust' };
+  // 視差：滑鼠／觸控板移動時，遠景、人物、近景各動一點（手指觸控的裝置不做，改用緩慢的呼吸與車廂搖晃）
+  function bindParallax(st) {
+    if (!st || !window.matchMedia || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    var raf = 0, px = 0, py = 0;
+    st.addEventListener('pointermove', function (e) {
+      var r = st.getBoundingClientRect(); if (!r.width) return;
+      px = clamp(((e.clientX - r.left) / r.width - 0.5) * 2, -1, 1); py = clamp(((e.clientY - r.top) / r.height - 0.5) * 2, -1, 1);
+      if (!raf) raf = requestAnimationFrame(function () { raf = 0; st.style.setProperty('--px', px.toFixed(3)); st.style.setProperty('--py', py.toFixed(3)); });
+    });
+    st.addEventListener('pointerleave', function () { st.style.setProperty('--px', '0'); st.style.setProperty('--py', '0'); });
+  }
+  // 場景圖固定 1000×600，用 cover 方式放進舞台；熱點用同一套換算
+  function stageFit() {
+    var st = $('#trstage'); if (!st) return null;
+    var w = st.clientWidth, h = st.clientHeight; if (!w || !h) return null;
+    var sw = Math.max(w, h * 1000 / 600), sh = sw * 0.6, g = { w: w, h: h, sw: sw, sh: sh, x: (w - sw) / 2, y: (h - sh) / 2 };
+    $$('.tr-scene', st).forEach(function (el) { el.style.width = sw.toFixed(1) + 'px'; el.style.height = sh.toFixed(1) + 'px'; el.style.left = g.x.toFixed(1) + 'px'; el.style.top = g.y.toFixed(1) + 'px'; });
+    st.classList.toggle('wide', w >= 600);
+    return g;
+  }
+  function layoutHots() {
+    if (!G) return; var g = stageFit(), hw = $('#trhots'); if (!g || !hw) return;
+    var st = $('#trstage'), lo = $('.tr-lower'), bot = g.h, M = 24;
+    if (lo) { var r1 = st.getBoundingClientRect(), r2 = lo.getBoundingClientRect(); if (r2.top > r1.top + 40 && r2.top < r1.bottom - 4) bot = r2.top - r1.top; }
+    $$('.tr-hot', hw).forEach(function (b) {
+      var x = +b.getAttribute('data-x'), y = +b.getAttribute('data-y');
+      var px = clamp(g.x + x / 1000 * g.sw, M, g.w - M), py = clamp(g.y + y / 600 * g.sh, M + 10, Math.max(M + 10, bot - M - 16));
+      b.style.left = px.toFixed(1) + 'px'; b.style.top = py.toFixed(1) + 'px';
+    });
+  }
+  function paintHots() {
+    var hw = $('#trhots'); if (!hw || !G) return;
+    var sc = GM.sceneOf(G.m, G.s.scene), done = G.s.done[sc.id] || {};
+    hw.innerHTML = (sc.spots || []).filter(function (p) { return p.at; }).map(function (p) {
+      var d = done[p.id] && done[p.id] !== 'miss';
+      return '<button class="tr-hot' + (d ? ' done' : '') + (p.check ? ' chk' : '') + '" data-hot="' + esc(p.id) + '" data-x="' + p.at[0] + '" data-y="' + p.at[1] + '" aria-label="調查：' + esc(p.label) + '"><i></i><span>' + esc(p.label) + '</span></button>';
+    }).join('');
+    layoutHots();
+  }
+  function hotsOn(on) { var hw = $('#trhots'); if (hw && G) hw.classList.toggle('on', !!on && !G.s.ended && !G.s.opts.watch && !G.busy && !G.check); }
+  // 黑暗從消失點長出來（transform 縮放，iPad 不卡）
+  // 有縱深的場景（車廂、月台、小路）：黑暗從盡頭長過來；其他場景：從畫面四周往內收
+  var DEEP = { train: 1, platform: 1, garden: 1, maze: 1, forest: 1, cave: 1 };
+  function paintEro() {
+    var el = $('#trero'), ed = $('#treroe'), st = $('#trstage'); if (!el || !G || !st) return;
+    var f = SET.fx === 'soft' ? 0.55 : SET.fx === 'strong' ? 1.2 : 1, v = clamp((G.s.ero || 0) * f, 0, 110) / 100;
+    var deep = !!DEEP[st.getAttribute('data-art')];
+    el.style.setProperty('--e', (0.04 + Math.pow(v, 1.6) * 2.6).toFixed(3));
+    el.style.opacity = deep && v > 0 ? Math.min(SET.fx === 'soft' ? 0.7 : 1, 0.35 + v * 2).toFixed(2) : '0';
+    if (ed) { ed.style.setProperty('--e', (1.55 - v * (deep ? 0.55 : 0.85)).toFixed(3)); ed.style.opacity = v > 0 ? Math.min(1, 0.25 + v * 1.6).toFixed(2) : '0'; }
+  }
+  function paintFlick() {
+    var st = $('#trstage'); if (!st || !G) return;
+    var on = SET.fx !== 'soft' && (G.flick || (G.s.ero || 0) >= 45);
+    if (on) st.setAttribute('data-flicker', SET.fx === 'strong' ? 'strong' : 'std'); else st.removeAttribute('data-flicker');
+  }
+  function paintMap() {
+    var el = $('#trmap'); if (!el || !G) return;
+    var m = G.m, s = G.s, ids = Array.isArray(m.map) && m.map.length > 1 ? m.map : null;
+    if (!ids) { el.hidden = true; el.innerHTML = ''; return; }
+    el.hidden = false; el.className = 'tr-map ' + (m.mapKind === 'train' ? 'train' : 'path');
+    el.innerHTML = ids.map(function (id, i) {
+      var sc = GM.sceneOf(m, id), cur = id === s.scene, seen = s.visited.indexOf(id) >= 0, lost = (s.lost || []).indexOf(id) >= 0, st = sc.art === 'platform';
+      var lab = lost ? '✕' : (seen || cur) ? (sc.tag || sc.name.slice(0, 3)) : '？';
+      return (i ? '<b class="' + (st || GM.sceneOf(m, ids[i - 1]).art === 'platform' ? 'gap' : '') + '"></b>' : '') + '<i class="' + (cur ? 'cur ' : '') + (seen ? 'seen ' : '') + (lost ? 'lost ' : '') + (st ? 'st' : '') + '" title="' + esc(lost ? '被黑暗吞沒了' : seen || cur ? sc.name : '還沒去過') + '">' + esc(lab) + '</i>';
+    }).join('');
+  }
+  // 依場景決定粒子效果
+  function fxKind(art, mood) {
+    if (art === 'train') return mood === 'fog' ? 'mist' : mood === 'day' || mood === 'dark' ? '' : 'pass';
+    if (art === 'window') return 'pass drip';
+    if (art === 'platform') return mood === 'fog' ? 'mist' : 'dust';
+    return { library: 'dust', archive: 'dust', study: 'dust', clocktower: 'rain', storm: 'rain', city: 'rain', garden: 'petal', tea: 'petal', maze: 'petal', clock: 'dust', forest: 'dust', night: 'dust', cave: 'dust', sea: 'mist' }[art] || 'dust';
+  }
   function setStage(id, title) {
     if (!G) return;
-    var sc = GM.sceneOf(G.m, id), art = sc.art || 'library', bg = $('#trbg'); if (!bg) return;
+    var sc = GM.sceneOf(G.m, id), art = sc.art || 'library', st = $('#trstage'), bg = $('#trbg'); if (!st || !bg) return;
+    var opts = artOpts(sc, G.m), A = SCN ? SCN.render(art, opts) : null;
     bg.setAttribute('data-art', art);
-    $('#trstage').toggleAttribute('data-light', ['garden', 'tea', 'clock'].indexOf(art) >= 0);
-    $('#trmot').innerHTML = motif(sc.motif || (G.m.cover || {}).motif, 'tr-stage-motif');
+    st.setAttribute('data-art', art); st.setAttribute('data-mood', opts.mood);
+    st.toggleAttribute('data-light', A ? !!A.light : ['garden', 'tea', 'clock'].indexOf(art) >= 0);
+    st.toggleAttribute('data-sway', art === 'train' || art === 'window');
+    var key = art + '|' + JSON.stringify(opts);
+    if (A && G.stageKey !== key) {
+      G.stageKey = key; G.flick = !!A.flicker;
+      swapLayer($('#trback'), A.back, !!title); swapLayer($('#trfront'), A.front, !!title);
+      var ero = $('#trero'); ero.style.left = (A.vp[0] / 10).toFixed(2) + '%'; ero.style.top = (A.vp[1] / 6).toFixed(2) + '%';
+    }
     $('#trscn').textContent = sc.name + (G.s.gm === 'ai' ? ' · AI 主持' : ' · 書本模式');
-    var fx = $('#trfx'), kind = FX[art] || 'dust', n = SET.still ? 0 : kind === 'rain' ? 26 : 14, hh = '';
-    fx.className = 'tr-fx ' + (kind === 'rain' ? '' : kind);
-    for (var i = 0; i < n; i++) hh += '<i style="left:' + Math.round(Math.random() * 100) + '%;animation-duration:' + (kind === 'rain' ? 0.6 + Math.random() * 0.5 : 6 + Math.random() * 6).toFixed(2) + 's;animation-delay:-' + (Math.random() * 6).toFixed(2) + 's"></i>';
+    var fx = $('#trfx'), kind = fxKind(art, opts.mood), hh = '', n = 0;
+    if (!SET.still && kind) n = /rain/.test(kind) ? 26 : /pass/.test(kind) ? 3 : /mist/.test(kind) ? 4 : 14;
+    fx.className = 'tr-fx ' + kind;
+    for (var i = 0; i < n; i++) hh += '<i style="left:' + Math.round(Math.random() * 100) + '%;animation-duration:' + (/rain/.test(kind) ? 0.6 + Math.random() * 0.5 : /pass/.test(kind) ? 4 + Math.random() * 5 : /mist/.test(kind) ? 26 + Math.random() * 18 : 6 + Math.random() * 6).toFixed(2) + 's;animation-delay:-' + (Math.random() * (/pass/.test(kind) ? 9 : 6)).toFixed(2) + 's"></i>';
+    if (/drip/.test(kind) && !SET.still) for (var k = 0; k < 9; k++) hh += '<s style="left:' + (18 + Math.random() * 64).toFixed(1) + '%;top:' + (12 + Math.random() * 30).toFixed(1) + '%;animation-duration:' + (5 + Math.random() * 6).toFixed(2) + 's;animation-delay:-' + (Math.random() * 8).toFixed(2) + 's"></s>';
     fx.innerHTML = hh;
-    $('#trcast').innerHTML = (sc.npcs || []).map(function (nid) { var n = G.m.npcs.filter(function (x) { return x.id === nid; })[0]; return n ? sprite(n, false) : ''; }).join('');
+    var npcs = (sc.npcs || []).map(function (nid) { return G.m.npcs.filter(function (x) { return x.id === nid; })[0]; }).filter(Boolean);
+    var cast = $('#trcast'); cast.setAttribute('data-n', npcs.length); cast.innerHTML = npcs.map(function (n) { return sprite(n, false); }).join('');
     $('#trccount').textContent = G.s.clues.length;
-    if (title) { var t = $('#trstitle'); t.querySelector('b').textContent = sc.name; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); SND.play('scene'); }
+    paintEro(); paintFlick(); paintMap(); paintHots(); hotsOn(false);
+    if (title) {
+      var t = $('#trstitle'), idx = G.m.scenes.indexOf(sc);
+      t.querySelector('small').textContent = 'SCENE ' + (idx >= 0 ? idx + 1 : '·');
+      t.querySelector('b').textContent = sc.name; t.querySelector('em').textContent = G.m.title;
+      t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); SND.play('scene');
+    }
+  }
+  // 新的場景圖淡入，舊的淡出後移除
+  function swapLayer(box, svg, fade) {
+    if (!box) return;
+    var olds = Array.prototype.slice.call(box.children);
+    if (!svg) { olds.forEach(function (o) { o.remove(); }); return; }
+    var nb = document.createElement('div'); nb.className = 'tr-art'; nb.innerHTML = uniq(svg);
+    if (fade && olds.length && !SET.still) {
+      nb.classList.add('in'); box.appendChild(nb); void nb.offsetWidth; nb.classList.remove('in');
+      olds.forEach(function (o) { o.classList.add('out'); });
+      setTimeout(function () { olds.forEach(function (o) { o.remove(); }); }, 950);
+    } else { olds.forEach(function (o) { o.remove(); }); box.appendChild(nb); }
   }
   function paintParty() {
     if (!G) return; var el = $('#trparty'); if (!el) return;
@@ -714,11 +839,19 @@
   function enterScene(id, first) {
     var s = G.s, sc = GM.sceneOf(G.m, id); s.scene = sc.id;
     if (s.visited.indexOf(sc.id) < 0) s.visited.push(sc.id);
+    if (sc.ero != null) s.ero = sc.ero;
+    loseScenes(sc.lose);
     G.sceneChange = sc.id;
     if (s.gm === 'book' || first) say('narr', '', sc.read);
     persist();
   }
 
+  function loseScenes(ids) {
+    var s = G.s, gone = [];
+    (ids || []).forEach(function (x) { var t = G.m.scenes.filter(function (y) { return y.id === x; })[0]; if (t && !t.end && x !== s.scene && s.lost.indexOf(x) < 0) { s.lost.push(x); gone.push(t.name); } });
+    if (gone.length) say('sys', '', '「' + gone.join('」「') + '」被黑暗吞沒了，再也回不去。');
+  }
+  function lostTo(id) { return !!G && (G.s.lost || []).indexOf(id) >= 0; }
   // 一段一段播放
   function flush() {
     if (!G) return;
@@ -728,15 +861,24 @@
     if (G.afterQ) { var f = G.afterQ; G.afterQ = null; f(); return; }
     renderActs();
   }
+  function whoTag(seg) {
+    if (!seg.who) return '';
+    var face = '';
+    if (seg.npc && SCN) { var n = G.m.npcs.filter(function (x) { return x.id === seg.npc; })[0]; if (n) face = '<span class="tr-who-face">' + SCN.bust(n) + '</span>'; }
+    else if (seg.k === 'ai' || seg.k === 'pc') { var c = G.s.party.filter(function (x) { return x.name === seg.who; })[0]; if (c) face = avatar(c, 'xs'); }
+    return '<div class="tr-who">' + face + '<span>' + esc(seg.who) + '</span></div>';
+  }
   function showSeg(seg) {
     var box = $('#trbox'); if (!box) return;
-    clearInterval(G.typing); G.typing = 0;
-    var who = seg.who ? '<div class="tr-who">' + (seg.k === 'npc' ? '' : '') + esc(seg.who) + '</div>' : '';
-    box.innerHTML = who + '<p class="tr-say ' + (seg.k === 'narr' ? 'narr' : '') + '"></p>';
+    clearInterval(G.typing); G.typing = 0; hotsOn(false);
+    var who = whoTag(seg), prev = (G.hist || []).slice(-2);
+    box.innerHTML = prev.map(function (x) { return '<div class="tr-old">' + x + '</div>'; }).join('') + '<div class="tr-cur">' + who + '<p class="tr-say ' + (seg.k === 'narr' ? 'narr' : '') + '"></p></div>';
+    G.hist = prev.concat([(seg.who ? '<div class="tr-who"><span>' + esc(seg.who) + '</span></div>' : '') + '<p class="tr-say">' + esc(seg.text) + '</p>']);
     $$('.tr-sprite').forEach(function (sp) { sp.classList.toggle('on', !!seg.npc && sp.getAttribute('data-npc') === seg.npc); });
-    var p = box.querySelector('.tr-say'), text = seg.text, i = 0, sp = { slow: 45, mid: 22, fast: 9, now: 0 }[SET.speed] || 22;
+    var p = box.querySelector('.tr-cur .tr-say'), text = seg.text, i = 0, sp = { slow: 45, mid: 22, fast: 9, now: 0 }[SET.speed] || 22;
     $('#tracts').innerHTML = '<div class="tr-choices"><button class="tr-ch" data-a="next">' + ic('play') + (G.qi < G.q.length - 1 ? '下一段' : '繼續') + '</button>' + (G.q.length - G.qi > 2 ? '<button class="tr-ch" data-a="skipall">全部顯示</button>' : '') + '</div>';
-    if (!sp || SET.still) { p.textContent = text; p.insertAdjacentHTML('beforeend', '<span class="tr-caret"></span>'); return; }
+    box.scrollTop = box.scrollHeight;
+    if (!sp || SET.still) { p.textContent = text; p.insertAdjacentHTML('beforeend', '<span class="tr-caret"></span>'); box.scrollTop = box.scrollHeight; return; }
     G.typing = setInterval(function () {
       i += 2; p.textContent = text.slice(0, i); box.scrollTop = box.scrollHeight;
       if (i >= text.length) { clearInterval(G.typing); G.typing = 0; p.insertAdjacentHTML('beforeend', '<span class="tr-caret"></span>'); }
@@ -744,7 +886,7 @@
   }
   function advance() {
     if (!G || G.busy) return;
-    if (G.typing) { clearInterval(G.typing); G.typing = 0; var p = $('#trbox .tr-say'), seg = G.q[G.qi]; if (p && seg) { p.textContent = seg.text; p.insertAdjacentHTML('beforeend', '<span class="tr-caret"></span>'); } return; }
+    if (G.typing) { clearInterval(G.typing); G.typing = 0; var p = $('#trbox .tr-cur .tr-say'), seg = G.q[G.qi]; if (p && seg) { p.textContent = seg.text; p.insertAdjacentHTML('beforeend', '<span class="tr-caret"></span>'); } return; }
     if (G.qi < G.q.length) { G.qi++; flush(); }
   }
   function skipAll() {
@@ -763,7 +905,7 @@
       var done = s.done[sc.id] || {};
       if (sc.spots && sc.spots.length) h += '<div class="tr-choices">' + sc.spots.map(function (p) { var d = done[p.id]; return '<button class="tr-ch' + (d && d !== 'miss' ? ' done' : '') + '" data-spot="' + esc(p.id) + '">' + ic(p.check ? 'dice' : 'mag') + esc(p.label) + (p.check ? '<small style="opacity:.7">（' + RU.ATTR_ZH[p.check.attr] + '）</small>' : '') + (d && d !== 'miss' ? ic('check') : '') + '</button>'; }).join('') + '</div>';
       if (sc.finale) h += '<div class="tr-choices">' + finaleOpts(sc).map(function (f) { return '<button class="tr-ch fin' + (f.ok ? '' : ' lock') + '" data-fin="' + f.i + '">' + ic(f.ok ? 'star' : 'lock') + esc(f.label) + '</button>'; }).join('') + '</div>';
-      else if (sc.exits && sc.exits.length) h += '<div class="tr-choices">' + sc.exits.map(function (x, i) { var ok = haveAll(x.need); return '<button class="tr-ch go' + (ok ? '' : ' lock') + '" data-exit="' + i + '">' + ic(ok ? 'door' : 'lock') + esc(x.label) + '</button>'; }).join('') + '</div>';
+      else if (sc.exits && sc.exits.length) h += '<div class="tr-choices">' + sc.exits.map(function (x, i) { var gone = lostTo(x.to), ok = !gone && haveAll(x.need); return '<button class="tr-ch go' + (ok ? '' : ' lock') + (gone ? ' gone' : '') + '" data-exit="' + i + '">' + ic(ok ? 'door' : 'lock') + esc(x.label) + (gone ? '<small>（被黑暗吞沒了）</small>' : '') + '</button>'; }).join('') + '</div>';
     } else if (s.opts.watch) {
       h += '<div class="tr-choices"><button class="tr-ch go" data-a="watchnext">' + ic('play') + '下一輪</button><button class="tr-ch" data-a="watchauto">' + (G.auto ? '暫停自動播放' : '自動播放') + '</button></div>';
       if (G.auto && !G.busy) { clearTimeout(G.autoT); G.autoT = setTimeout(function () { if (G && G.auto && !G.busy && !G.check && S.screen === 'game') aiTurn('（隊伍繼續行動：請讓 AI 隊員自己決定下一步，推進故事）'); }, 2600); }
@@ -772,12 +914,13 @@
       var chips = [];
       (sc.spots || []).forEach(function (p) { chips.push('<button class="tr-ch" data-aispot="' + esc(p.id) + '">' + ic('mag') + esc(p.label) + '</button>'); });
       if (sc.finale) finaleOpts(sc).forEach(function (f) { chips.push('<button class="tr-ch fin' + (f.ok ? '' : ' lock') + '" data-fin="' + f.i + '">' + ic(f.ok ? 'star' : 'lock') + esc(f.label) + '</button>'); });
-      else (sc.exits || []).forEach(function (x, i) { chips.push('<button class="tr-ch" data-aiexit="' + i + '">' + ic('door') + esc(x.label) + '</button>'); });
+      else (sc.exits || []).forEach(function (x, i) { if (!lostTo(x.to)) chips.push('<button class="tr-ch" data-aiexit="' + i + '">' + ic('door') + esc(x.label) + '</button>'); });
       if (chips.length) h += '<div class="tr-choices">' + chips.join('') + '</div>';
       if (G.err) h += '<div class="tr-choices"><button class="tr-ch fin" data-a="retry">' + ic('refresh') + '主持人沒有回應，再試一次</button><button class="tr-ch" data-a="tobook">改用書本模式繼續</button></div>';
       h += '<div class="tr-input"><textarea id="trsay" rows="1" maxlength="400" placeholder="你想做什麼？說什麼？（例如：我翻開那本日誌）"></textarea><button class="tr-btn pri" data-a="send" aria-label="送出">' + ic('send') + '</button></div>';
     }
     el.innerHTML = h;
+    paintHots(); hotsOn(true);
   }
   function haveAll(need) { return !need || !need.length || need.every(function (c) { return G.s.clues.indexOf(c) >= 0; }); }
   // 同一個結局只顯示一個選項：有條件符合的就用那個，都不符合就顯示第一個（鎖住）
@@ -805,6 +948,7 @@
   }
   function bookExit(i) {
     var sc = GM.sceneOf(G.m, G.s.scene), x = sc.exits[i]; if (!x) return;
+    if (lostTo(x.to)) { toast('那裡已經被黑暗吞沒了'); return; }
     if (!haveAll(x.need)) { toast('好像還少了什麼線索……'); return; }
     push('pc', partyLead(), x.label);
     enterScene(x.to); flush();
@@ -823,6 +967,7 @@
   function askCheck(req, ctx) {
     var c = memberBy(req.who), el = $('#trcheck'); if (!el || !c) return;
     G.check = { req: req, ctx: ctx || {}, c: c, res: null, tag: '' };
+    hotsOn(false);
     G.s.wait = { check: req, ctx: ctx || {} }; persist();
     var auto = c.kind === 'ai' || G.s.opts.watch;
     var h = '<h4>' + esc(c.name) + '・' + RU.ATTR_ZH[req.attr] + '檢定<small>' + esc(req.why || '') + '</small></h4>';
@@ -911,7 +1056,7 @@
   function aiTurn(act, forceEnd) {
     if (!G || G.busy) return;
     var s = G.s, m = G.m;
-    G.busy = true; G.err = null; G.lastAct = act; G.forceEnd = forceEnd || null;
+    G.busy = true; G.err = null; G.lastAct = act; G.forceEnd = forceEnd || null; hotsOn(false);
     var box = $('#trbox'); if (box) box.innerHTML = '<div class="tr-think">' + ic('quill') + '主持人正在寫<i></i><i></i><i></i></div>';
     renderActsBusy();
     var sys = GM.system(m, s), pr = GM.prompt(m, s, act);
@@ -935,6 +1080,9 @@
     o.party.forEach(function (x) { say('ai', x.name, (x.act ? '（' + x.act + '）' : '') + (x.say || '')); });
     o.clues.forEach(gainClue);
     o.effects.forEach(function (e) { var c = memberBy(e.who); if (c) effect(c, e.hp, e.mind); });
+    if (o.erosion) s.ero = clamp((s.ero || 0) + o.erosion, 0, 100);
+    if (o.lose && o.lose.length) loseScenes(o.lose);
+    if (!o.scene) { paintEro(); paintFlick(); paintMap(); }
     s.choices = o.choices;
     var end = G.forceEnd || o.ending; G.forceEnd = null;
     if (end) { persist(); G.afterQ = function () { finish(end); }; flush(); return; }
@@ -1124,6 +1272,12 @@
     if (d.tag && G && G.check && !G.check.res) { G.check.tag = G.check.tag === d.tag ? '' : d.tag; $$('[data-tag]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tag') === G.check.tag); }); return; }
     // 遊戲中的選項
     if (d.spot && G) { bookSpot(d.spot); return; }
+    if (d.hot && G) {
+      var hw = $('#trhots'); if (!hw || !hw.classList.contains('on')) return;
+      if (G.s.gm === 'book') { bookSpot(d.hot); return; }
+      var sch = GM.sceneOf(G.m, G.s.scene), hp = (sch.spots || []).filter(function (x) { return x.id === d.hot; })[0]; if (hp) sendText('我想調查「' + hp.label + '」。');
+      return;
+    }
     if (d.exit && G) { bookExit(+d.exit); return; }
     if (d.fin && G) { doFinale(+d.fin); return; }
     if (d.choice && G) { var ch = G.s.choices[+d.choice]; if (ch) sendText(ch); return; }
@@ -1162,5 +1316,5 @@
   // 一小時內有預約：提醒
   var soon = CAL.filter(function (e) { return e.at > Date.now() - 600000 && e.at < Date.now() + 3600000; })[0];
   if (soon) setTimeout(function () { var m = modById(soon.modId); toast('提醒：' + fmtTime(soon.at) + ' 預約了《' + (m ? m.title : '跑團') + '》', 4000); }, 900);
-  window.__tr = { get G() { return G; }, S: S, go: go, SAVES: function () { return SAVES; }, act: act, finish: function (id) { finish(id); } };
+  window.__tr = { get G() { return G; }, S: S, go: go, SAVES: function () { return SAVES; }, act: act, paint: function () { paintEro(); paintFlick(); paintMap(); layoutHots(); }, finish: function (id) { finish(id); } };
 })();

@@ -4,6 +4,7 @@ const path = require('path');
 const R = require(path.join(__dirname, '../../os/trpg-rules.js'));
 const MO = require(path.join(__dirname, '../../os/trpg-modules.js'));
 const GM = require(path.join(__dirname, '../../os/trpg-gm.js'));
+const SC = require(path.join(__dirname, '../../os/trpg-scenes.js'));
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✘ ' + m); } };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m + '（得到 ' + JSON.stringify(a) + '，應為 ' + JSON.stringify(b) + '）');
@@ -140,6 +141,62 @@ eq(bad.mod.scenes[0].spots, [], '不認得的屬性、又沒有描寫的調查�
 bad = MO.clean({ title: 'w', scenes: [{ name: 'A', spots: [{ label: 'L', check: { attr: 'wit', full: { text: 'a', hp: 99 }, cost: {}, miss: {} } }], end: true }], endings: [{ text: 'e' }], players: [0, 99], minutes: ['x'] });
 eq(bad.mod.scenes[0].spots[0].check.full.hp, 5, '數值上限'); eq(bad.mod.players, [1, 8], '人數範圍'); eq(bad.mod.minutes, [45, 90], '時間格式錯用預設');
 
+sect('場景美術（SVG）');
+SC.ARTS.forEach((a) => {
+  const moods = ['train', 'platform', 'window'].indexOf(a) >= 0 ? SC.MOODS : ['night'];
+  moods.forEach((m) => {
+    const r = SC.render(a, { mood: m, seed: 3, sign: '零號月台', signSub: 'PLATFORM <ZERO>', figure: true, time: '3:59', focus: true });
+    ok(r && /^<svg class="tr-svg" viewBox="0 0 1000 600"/.test(r.back), a + '/' + m + ' 有遠景');
+    ok(!/NaN|undefined|Infinity/.test(r.back + r.front), a + '/' + m + ' 沒有壞掉的數字');
+    ok(Array.isArray(r.vp) && r.vp[0] > 0 && r.vp[0] < 1000 && r.vp[1] > 0 && r.vp[1] < 600, a + '/' + m + ' 消失點在畫面內');
+    ok(!/<script|on\w+=/i.test(r.back + r.front), a + '/' + m + ' 沒有腳本');
+    const ids = (r.back.match(/ id="[^"]+"/g) || []); ok(new Set(ids).size === ids.length, a + '/' + m + ' 漸層 id 不重複');
+    (r.back.match(/url\(#([^)]+)\)/g) || []).forEach((u) => { const id = u.slice(5, -1); ok(r.back.indexOf('id="' + id + '"') >= 0, a + '/' + m + ' 參照的 ' + id + ' 存在'); });
+  });
+});
+ok(SC.render('platform', { sign: '<b>"x"</b>' }).back.indexOf('<b>') < 0, '站名會跳脫');
+ok(SC.render('nope', {}).back.indexOf('<svg') === 0, '不認得的場景給空場景');
+eq(SC.render('train', { mood: 'night', seed: 9 }), SC.render('train', { mood: 'night', seed: 9 }), '同樣的參數結果一樣（有快取）');
+ok(SC.render('train', { mood: 'dark' }).flicker && !SC.render('train', { mood: 'day' }).flicker, '停電會閃、白天不閃');
+[{ name: '影子', look: '只看得到輪廓的影子' }, { name: '白兔', look: '燕尾服' }, { name: '帽匠', look: '帽子很高' }, { name: '小站', look: '十歲左右的少女，及肩長髮' }, { name: '綿綿', look: '圓眼鏡' }, { name: 'X', look: '', hue: 'abc' }].forEach((n) => {
+  const b = SC.bust(n); ok(/^<svg class="tr-bust"/.test(b) && !/NaN|undefined/.test(b), n.name + ' 的半身像正常');
+});
+(() => { const b = SC.bust({ name: '影子乘客', look: '影子' }); ok(/stroke-opacity/.test(b) && (b.match(/fill="url\(/g) || []).length === 1, '影子是只有輪廓的剪影（只有光暈用漸層）'); })();
+
+sect('模組：畫面欄位');
+(() => {
+  const raw = { title: 't', npcs: [{ id: 'n', name: 'N' }], clues: [{ id: 'c', text: 'x' }], endings: [{ id: 'e', text: 'x' }],
+    map: ['s1', 's2', 'zz', 's1', 's3'], mapKind: 'train', cover: { art: 'train<x>', mood: 'red' },
+    scenes: [
+      { id: 's1', name: 'a', art: 'train', mood: 'fog', sign: 'S'.repeat(40), signSub: 'x', figure: 1, time: '23:59', tag: '1234567890', ero: 250, lose: ['s2', 's1', 's3', 'nope'], spots: [{ id: 'p', label: 'L', text: 'T', at: [1500, -20] }, { id: 'q', label: 'L', text: 'T', at: ['a', 1] }], exits: [{ to: 's2' }] },
+      { id: 's2', name: 'b', mood: 'purple', time: '9pm', ero: -5, exits: [{ to: 's3' }] },
+      { id: 's3', name: 'c', end: true, finale: [{ label: 'x', ending: 'e' }] }
+    ] };
+  const r = MO.clean(raw, 'import'), m = r.mod;
+  eq(m.map, ['s1', 's2', 's3'], '地圖只留存在的場景、不重複'); eq(m.mapKind, 'train', '地圖種類');
+  eq(m.cover.art, 'trainx', '封面場景只留安全字元'); eq(m.cover.mood, 'red', '封面氣氛');
+  const a = m.scenes[0], b = m.scenes[1];
+  eq([a.mood, a.sign.length, a.figure, a.time, a.tag.length, a.ero], ['fog', 24, true, '23:59', 6, 100], '場景畫面欄位整理');
+  eq(a.lose, ['s2'], '吞沒清單不含自己、結局場景、不存在的場景');
+  eq(a.spots[0].at, [1000, 0], '熱點座標夾在畫面內'); ok(!a.spots[1].at, '壞掉的熱點座標不收');
+  ok(!b.mood && !b.time && b.ero === 0, '不認得的氣氛／時間不收、侵蝕不小於 0');
+  const r2 = MO.clean({ title: 't', endings: [{ id: 'e', text: 'x' }], scenes: [{ id: 's1', exits: [{ to: 's2' }] }, { id: 's2', lose: ['s1'], end: true, finale: [{ label: 'x', ending: 'e' }] }], map: ['s1'] }, 'import');
+  ok(!r2.mod.scenes[1].lose, '開頭場景不能被吞沒'); ok(!r2.mod.map, '只有一個場景的地圖不收');
+})();
+MO.LIST.forEach((m) => {
+  m.scenes.forEach((sc) => {
+    ok(SC.ARTS.indexOf(sc.art) >= 0, m.id + '/' + sc.id + ' 的場景圖存在（' + sc.art + '）');
+    (sc.spots || []).forEach((p) => { if (p.at) ok(p.at[0] >= 0 && p.at[0] <= 1000 && p.at[1] >= 0 && p.at[1] <= 600, m.id + '/' + p.id + ' 熱點在畫面內'); });
+  });
+  const again = MO.clean(JSON.parse(JSON.stringify(m)), 'original').mod;
+  eq(again.scenes.map((s) => [s.mood || '', s.ero == null ? -1 : s.ero, (s.spots || []).filter((p) => p.at).length]), m.scenes.map((s) => [s.mood || '', s.ero == null ? -1 : s.ero, (s.spots || []).filter((p) => p.at).length]), m.id + ' 匯出再匯入後畫面欄位不變');
+});
+(() => {
+  const t = MO.get('w-train');
+  ok(t && t.map && t.mapKind === 'train', '夜車模組有車廂地圖');
+  ok(t.scenes.every((s) => s.ero == null || (s.ero >= 0 && s.ero <= 100)), '夜車侵蝕值在範圍內');
+})();
+
 sect('AI 主持：提示詞');
 const bell = MO.clean(JSON.parse(JSON.stringify(MO.get('w-bell'))), 'original').mod;
 const sess = { scene: 's1', clues: [], party: [{ name: '阿雨', kind: 'pc', attrs: { body: 1, grace: 0, wit: 2, heart: 0 }, hp: 8, mind: 6 }, { name: '白夜', kind: 'ai', attrs: { body: 0, grace: 1, wit: 1, heart: 1 }, hp: 6, mind: 8, goal: '找到哥哥', secret: '怕黑' }], log: [], opts: { style: 'gentle', lines: ['blood'], veils: ['horror'] } };
@@ -183,6 +240,23 @@ eq(GM.extractJSON('{壞掉 {"ok":true}'), { ok: true }, '跳過壞掉的，找�
 eq(GM.extractJSON('沒有'), null, '沒有 JSON 回 null');
 o = GM.parse('{"narration":"' + 'x'.repeat(5000) + '"}', bell, sess);
 eq(o.narration.length, 1500, '敘述長度上限');
+
+sect('AI 主持：黑暗與吞沒');
+(() => {
+  const tr = MO.clean(JSON.parse(JSON.stringify(MO.get('w-train'))), 'original').mod;
+  const ss = Object.assign({}, sess, { scene: 's2', clues: [], lost: ['s3'] });
+  let g = GM.parse('{"narration":"燈暗了","erosion":80,"lose":["s1","s2","s5","s4","nope","s1"]}', tr, ss);
+  eq(g.erosion, 30, '黑暗變化上限 ±30');
+  eq(g.lose, ['s1', 's4'], '不能吞掉現在的場景、結局場景、不存在或重複的場景');
+  g = GM.parse('{"narration":"x","erosion":"-99","scene":"s3"}', tr, ss);
+  eq([g.erosion, g.scene], [-30, null], '下限 −30；不能走進已經被吞沒的場景');
+  g = GM.parse('{"narration":"x","scene":"s4","lose":["s4"]}', tr, ss);
+  eq([g.scene, g.lose], ['s4', []], '要去的場景不會同時被吞掉');
+  g = GM.parse('{"narration":"x","lose":["s3"]}', tr, ss);
+  eq(g.lose, [], '已經吞掉的不重複');
+  ok(/erosion/.test(GM.system(tr, ss)) && /去不了的場景：s3/.test(GM.prompt(tr, Object.assign({}, ss, { ero: 40 }), '看看四周')), '提示詞有黑暗程度與吞沒的場景');
+  ok(/train\|platform\|window/.test(GM.improv({ genre: '恐怖' }).prompt), '即興冒險可以用車廂、月台、車窗');
+})();
 
 console.log((fail ? '✘' : '✔') + ' TRPG 測試：通過 ' + pass + ' 項，失敗 ' + fail + ' 項');
 process.exit(fail ? 1 : 0);
