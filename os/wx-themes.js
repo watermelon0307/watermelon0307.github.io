@@ -485,9 +485,9 @@
     return { v: 1, id: BY[o.id] ? o.id : '', mono: o.mono === true, follow: o.follow === true, hdr: typeof o.hdr === 'string' ? o.hdr : '', chat: o.chat !== false, moments: o.moments !== false };
   }
   // 預設是「霧」（os/chat-styles.css，不套任何插畫主題）。使用者在選擇器按了「跟著開場主題」（follow）才跟：
-  // 深藍夢境配月光湖、蒸汽夢境配蒸汽波、聖誕配冬日溫室、情人節配巧克力情書、薔薇夜宴配絲絨薔薇
+  // 深藍夢境配月光湖、蒸汽夢境配蒸汽波、聖誕配冬日溫室、情人節配巧克力情書、薔薇夜宴配絲絨薔薇、紫晶之心配水晶訊號
   // （手機沒有跟著開場主題、或使用者自己改過聊天室外觀時，guard 回傳 false，就維持單色）
-  var DREAM = { abyss: 'moonlake', vapor: 'vapor', christmas: 'winter', valentine: 'choco', gothic: 'velvet' };
+  var DREAM = { abyss: 'moonlake', vapor: 'vapor', christmas: 'winter', valentine: 'choco', gothic: 'velvet', amethyst: 'crystal' };
   function effective(host, guard) {
     var c = current();
     if (c.id) return c.id;

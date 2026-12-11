@@ -1,6 +1,7 @@
 /* 開場層 × WARMTH OS
    Abyss.html 是使用者提供的 WARMTH 開場（three.js），和登入頁（/intro/）是同一套：
    深藍夢境、蒸汽夢境、冬日奇蹟之樹、巧克力情書、薔薇夜宴五個主題，設定存在 warmth.intro.settings（兩邊共用）。
+   第六個主題「紫晶之心」是自己一頁（os/Amethyst.html），也載這支：同一套 data-state、#desktop、#welcomeChips 約定。
    在 WARMTH OS 裡它是手機主畫面上面的一層：播開場 → 歡迎卡 →「進入餘溫」→ 穿越，穿越結束告訴外殼（arrive），
    外殼把手機主畫面浮上來；它自己的桌面不顯示。平板上它留在手機後面當背景；
    手機上它留在主畫面後面當動態桌布（外殼加上 .wall：開場的視角、不出聲、點桌布空白處有反應）。
@@ -255,7 +256,7 @@
   }
 
   // ---------- 7. 告訴外殼：畫面好了、現在在開場還是桌面、這個主題的夜色 ----------
-  var NIGHT = { abyss: '#010208', vapor: '#180E26', christmas: '#05070B', valentine: '#120908', gothic: '#060407' };
+  var NIGHT = { abyss: '#010208', vapor: '#180E26', christmas: '#05070B', valentine: '#120908', gothic: '#060407', amethyst: '#09070F' };
   function report() {
     if (!host || !host.dream) return;
     var app = document.getElementById('app'), th = document.documentElement.dataset.theme || 'abyss';
@@ -284,7 +285,7 @@
         var spaceCfg = get('warmth.space.v1');
         if (host && host.nav && spaceCfg && spaceCfg.start === 'room' && !(SS && SS.getItem('warmth.space.auto'))) {
           try { SS && SS.setItem('warmth.space.auto', '1'); } catch (e) {}
-          var ROOM = { abyss: 'ocean', vapor: 'vapor', christmas: 'christmas', valentine: 'valentine', gothic: 'gothic' };
+          var ROOM = { abyss: 'ocean', vapor: 'vapor', christmas: 'christmas', valentine: 'valentine', gothic: 'gothic', amethyst: 'vapor' };
           setTimeout(function () { try { host.nav(urlFor('Space', '?intro=full&room=' + (ROOM[th] || 'ocean')), { from: null }); } catch (e) {} }, 140);
         }
       } catch (e) {}

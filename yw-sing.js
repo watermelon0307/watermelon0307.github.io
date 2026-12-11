@@ -643,7 +643,7 @@
   }
 
   /** 主要按鈕跟著開場主題換色（跟 WARMTH OS 各頁的 --accent 同一組，os/phone-theme.css）；不再用粉藍漸層 */
-  var THEME_ACC = { abyss: ['#8FB8FF', '#07102B'], vapor: ['#F0B8DA', '#2A1236'], christmas: ['#D6BE8C', '#211A0C'], valentine: ['#E9C8C5', '#3A1420'], gothic: ['#DDBC7E', '#260B13'] };
+  var THEME_ACC = { abyss: ['#8FB8FF', '#07102B'], vapor: ['#F0B8DA', '#2A1236'], christmas: ['#D6BE8C', '#211A0C'], valentine: ['#E9C8C5', '#3A1420'], gothic: ['#DDBC7E', '#260B13'], amethyst: ['#C3A8FF', '#1C1430'] };
   function themeVars(root) {
     var th = 'abyss';
     try { if (localStorage.getItem('warmth.dream.ui') !== 'off') th = (JSON.parse(localStorage.getItem('warmth.intro.settings') || '{}') || {}).theme || 'abyss'; } catch (e) { th = 'abyss'; }
