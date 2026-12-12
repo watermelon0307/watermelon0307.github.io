@@ -1,5 +1,5 @@
 /* 一起看（Watch）
- * 貼上影片連結（YouTube、bilibili、直接的影片網址）或選手機裡的影片，和角色一起看、邊看邊聊。
+ * 貼上影片連結（YouTube、bilibili、抖音、直接的影片網址）或選手機裡的影片，和角色一起看、邊看邊聊。
  *
  * 聊天走真的對話（同一個聊天室、同一份記憶）：你說的話是一般訊息；TA 自己開口用 watch_tick，
  * 開始／看完各記一筆（watch_start／watch_end）。後端對這三個動作的處理在 index.html（找 ywWatchV2）。
@@ -125,12 +125,24 @@
     o.embed = !!(o.bvid || o.aid || o.sub === 'live');
     return o;
   }
+  // ---------- 抖音：用抖音官方的嵌入播放器（open.douyin.com/player/video?vid=…，和「一起刷抖音」同一個）----------
+  // 認得：douyin.com/video/<id>、iesdouyin.com/share/video/<id>、網址裡的 modal_id=<id>，和分享出來的 v.douyin.com 短網址（請 b23 小函式代跟轉址）
+  var DYPLAYER = 'https://open.douyin.com/player/video?vid=';
+  function parseDy(u) {
+    var x; try { x = new URL(u); } catch (e) { return null; }
+    var host = x.hostname.toLowerCase(), path = x.pathname, m;
+    if (!/(^|\.)(douyin\.com|iesdouyin\.com)$/.test(host) || /^live\./.test(host)) return null;
+    var id = (m = path.match(/\/(?:share\/)?video\/(\d{15,21})(?!\d)/)) ? m[1] : (m = x.search.match(/[?&](?:modal_id|vid|aweme_id|item_id)=(\d{15,21})(?!\d)/)) ? m[1] : '';
+    if (id) return { kind: 'dy', id: id, url: 'https://www.douyin.com/video/' + id, raw: u };
+    if (host === 'v.douyin.com' && (m = path.match(/^\/([0-9A-Za-z_-]{4,})/))) return { kind: 'dy', sub: 'short', url: 'https://v.douyin.com/' + m[1] + '/', raw: u };
+    return null;
+  }
   function parse(raw) {
     raw = String(raw || '').replace(/[​‎‏﻿]/g, '').trim();
     if (!raw) return null;
     var m = raw.match(/https?:\/\/[^\s<>"'「」『』【】（），。、；：！？]+/i), found = m ? m[0] : '', url = found;
     if (!url) {
-      m = raw.match(/(?:^|[\s】」』）:：])((?:[\w-]+\.)*(?:bilibili\.com|b23\.tv|bili2233\.cn|youtube\.com|youtube-nocookie\.com|youtu\.be)\/[^\s<>"'「」『』【】（），。、；：！？]*)/i);
+      m = raw.match(/(?:^|[\s】」』）:：])((?:[\w-]+\.)*(?:bilibili\.com|b23\.tv|bili2233\.cn|youtube\.com|youtube-nocookie\.com|youtu\.be|douyin\.com|iesdouyin\.com)\/[^\s<>"'「」『』【】（），。、；：！？]*)/i);
       if (m) { found = m[1]; url = 'https://' + found; }
     }
     var src = null;
@@ -141,6 +153,7 @@
         var st = (url.match(/[?&#](?:t|start|time_continue)=([0-9hms]+)/i) || [])[1] || '';
         src = { kind: 'yt', id: y[1], url: 'https://www.youtube.com/watch?v=' + y[1], start: /^\d+$/.test(st) ? +st : hms(st), thumb: 'https://i.ytimg.com/vi/' + y[1] + '/mqdefault.jpg' };
       } else if (/^https?:\/\/(?:[\w-]+\.)*(?:bilibili\.com|b23\.tv|bili2233\.cn)(?:[\/?#]|$)/i.test(url)) src = parseBili(url, raw);
+      else if (shortSite(url) === 'douyin' && (src = parseDy(url))) { /* 抖音影片 */ }
       else if (/^https?:\/\/\S+\.(mp4|webm|ogg|ogv|mov|m4v|m3u8)(\?\S*)?$/i.test(url)) src = { kind: 'video', src: url, url: url };
       else src = { kind: 'ext', url: url, host: (url.match(/^https?:\/\/([^\/?#]+)/i) || [])[1] || '', site: shortSite(url) || undefined };
     } else {
@@ -153,7 +166,8 @@
     var i = raw.indexOf(found), before = i > 0 ? raw.slice(0, i) : '', after = i >= 0 ? raw.slice(i + found.length) : '';
     var title = cleanTitle(before) || cleanTitle(after.replace(/^[\s,，。]+/, ''));
     if (title && !/^https?:/i.test(title)) src.title = title;
-    if (src.site) { var sm = shareMeta(raw, found, src.site); src.title = sm.title || undefined; if (sm.by) src.by = sm.by; }
+    var sms = src.site || (src.kind === 'dy' ? 'douyin' : '');
+    if (sms) { var sm = shareMeta(raw, found, sms); src.title = sm.title || undefined; if (sm.by) src.by = sm.by; }
     return src;
   }
   // ---------- 抖音、小紅書的分享文案 ----------
@@ -175,11 +189,12 @@
       .replace(/(复制|複製)?\s*打[开開]\s*(Dou音|抖音|【?小[红紅]书】?)\s*(App)?[，,]?\s*(看看)?/gi, ' ')
       .replace(/^\s*\d+(\.\d+)?\s+/, '').replace(/[A-Za-z0-9]{2,6}:\/\s*/g, ' ').replace(/\b\d{2}\/\d{2}\b/g, ' ').replace(/\b[\w]+@[\w]+\.[\w]+\b/g, ' ')
       .replace(/^[\s【】「」\-|｜,，。:：]+|[\s【】「」\-|｜,，。:：]+$/g, '').replace(/\s+/g, ' ').trim();
+    var t0 = t; t = t.replace(/(?:^|\s)#\s*[^\s#]+/g, ' ').replace(/\s+/g, ' ').trim() || t0.replace(/#\s*/g, '').trim();   // 「#日落 #晚霞」這種話題標籤不算片名
     if (t.length > 60) t = t.slice(0, 60) + '…';
     return { title: t, by: by.trim().slice(0, 30), site: site };
   }
   function siteOf(src) {
-    if (src.site === 'douyin') return '抖音';
+    if (src.site === 'douyin' || src.kind === 'dy') return '抖音';
     if (src.site === 'xhs') return '小紅書';
     if (src.kind === 'yt') return 'YouTube 影片';
     if (src.kind === 'bili') return src.sub === 'live' ? 'bilibili 直播' : src.sub === 'bangumi' ? 'bilibili 番劇' : src.sub === 'paid' ? 'bilibili 課程' : 'bilibili 影片';
@@ -189,7 +204,7 @@
   // 瀏覽器跟不了 b23.tv 的轉址（B 站沒開跨網域），所以請 Supabase 上的「b23」小函式代跟，只拿回最後的影片網址。
   // 解析過的記在這台裝置上，同一個短網址第二次就不用再問。函式還沒部署、連不到時，照舊用陪看模式並說明原因。
   var B23K = 'warmth.watch.b23', b23Pend = {};
-  function b23Key(u) { var m = String(u || '').match(/^https?:\/\/(?:[\w-]+\.)?(b23\.tv|bili2233\.cn)\/([0-9A-Za-z]+)/i); return m ? m[1].toLowerCase() + '/' + m[2] : ''; }
+  function b23Key(u) { var m = String(u || '').match(/^https?:\/\/(?:[\w-]+\.)?(b23\.tv|bili2233\.cn|v\.douyin\.com)\/([0-9A-Za-z_-]+)/i); return m ? m[1].toLowerCase() + '/' + m[2] : ''; }
   function b23Map() { try { return JSON.parse(localStorage.getItem(B23K) || '{}') || {}; } catch (e) { return {}; } }
   function fnOf(name) {
     if (window.__wt && window.__wt[name + 'Base']) return { url: window.__wt[name + 'Base'], key: 'test-key' };   // 測試用
@@ -261,14 +276,16 @@
     return (n >= 25 ? '（這段彈幕很多）' : '') + out.join('／');
   }
 
+  var DYWHY = { gone: '這個短網址已經失效了', not_douyin: '這個短網址不是抖音的影片', unknown: '找不到這個短網址是哪一支', busy: '短網址解析得太頻繁，等一下再試' };
   var B23WHY = { gone: '這個短網址已經失效了', not_bili: '這個短網址不是 B 站的影片', unknown: '找不到這個短網址是哪一部', busy: '短網址解析得太頻繁，等一下再試' };
   // → Promise<{ src }>（解析成功，src 是完整的 bilibili 來源）或 { why }（沒解析出來的原因）；永遠不會 reject
   function resolveShort(src) {
     var k = b23Key(src && src.url);
     if (!k) return Promise.resolve({ why: '短網址放不進來播' });
+    var dy = src.kind === 'dy';
     var to = function (u) {
-      var s = parseBili(u, src.raw || '');
-      if (!s || s.kind !== 'bili' || s.sub === 'short') return { why: B23WHY.unknown };
+      var s = dy ? parseDy(u) : parseBili(u, src.raw || '');
+      if (!s || s.kind !== src.kind || s.sub === 'short') return { why: dy ? '找不到這個短網址是哪一支' : B23WHY.unknown };
       if (src.title) s.title = src.title;
       s.short = src.url;
       return { src: s };
@@ -288,7 +305,7 @@
           lsSet(B23K, JSON.stringify(m));
           return to(j.url);
         }
-        return { why: (j && B23WHY[j.code]) || '短網址暫時解析不出來' };
+        return { why: (j && (dy ? DYWHY[j.code] : B23WHY[j.code])) || '短網址暫時解析不出來' };
       });
     }, function () { return { why: '短網址暫時解析不出來' }; }).then(function (x) { clearTimeout(tm); delete b23Pend[k]; return x; });
     b23Pend[k] = p;
@@ -308,8 +325,11 @@
       if (src.sub === 'short') return { ok: true, text: 'bilibili 短網址，正在找是哪一部…' };
       return { ok: true, text: 'bilibili 影片' + tail() };
     }
-    if (src.kind === 'ext' && /(?:^|\.)(douyin\.com|iesdouyin\.com|tiktok\.com|kuaishou\.com)/i.test(src.host || ''))
-      return { ok: false, text: (/tiktok/i.test(src.host) ? 'TikTok' : /kuaishou/i.test(src.host) ? '快手' : '抖音') + '不讓站外嵌入播放器，也要登入才看得到，放不進來播。可以在那邊開著看，這裡陪你聊' };
+    if (src.kind === 'dy') return src.sub === 'short' ? { ok: true, text: '抖音短網址，正在找是哪一支…' } : { ok: true, text: '抖音影片' + (src.by ? '（' + src.by + '）' : '') };
+    if (src.kind === 'ext' && /(?:^|\.)(douyin\.com|iesdouyin\.com)/i.test(src.host || ''))
+      return { ok: false, text: '這個抖音網址不是一支影片（直播、圖文、主頁放不進來播），會用陪看模式' };
+    if (src.kind === 'ext' && /(?:^|\.)(tiktok\.com|kuaishou\.com)/i.test(src.host || ''))
+      return { ok: false, text: (/tiktok/i.test(src.host) ? 'TikTok' : '快手') + '不讓站外嵌入播放器，也要登入才看得到，放不進來播。可以在那邊開著看，這裡陪你聊' };
     if (src.site) return { ok: false, text: siteOf(src) + '的影片放不進來播，會用陪看模式：妳在' + siteOf(src) + '看，這邊陪妳聊' + (src.by ? '（' + src.by + '）' : '') };
     return { ok: false, text: '這個網站的影片放不進來播，會用陪看模式' };
   }
@@ -418,7 +438,7 @@
       [['wide', '一部片', '橫式'], ['tall', '短影片', '直式']].map(function (x) {
         return '<button type="button" role="radio" data-w="mode" data-m="' + x[0] + '" aria-checked="' + (S.mode === x[0]) + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>';
       }).join('') + '</div>';
-    h += '<div class="wt-field"><label for="wturl">' + (tall ? '直式影片連結' : '影片連結') + '</label><div class="wt-inwrap"><input id="wturl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="貼上連結，或整段分享文字" autocomplete="off">' +
+    h += '<div class="wt-field"><label for="wturl">' + (tall ? '直式影片連結' : '影片連結') + '</label><div class="wt-inwrap"><input id="wturl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="YouTube、B 站、抖音的連結或分享文字" autocomplete="off">' +
       '<button type="button" class="wt-paste" data-w="paste">貼上</button></div><p class="wt-rec" id="wtrec" aria-live="polite" hidden></p></div>';
     h += '<div class="wt-or">或</div><button type="button" class="wt-file" data-w="file">' + svg(IC.film) + '<span id="wtfilen">' + (tall ? '選手機裡的短影片（可多選）' : '選手機裡的影片') + '</span></button><input id="wtfile" type="file" accept="video/*"' + (tall ? ' multiple' : '') + ' hidden>';
     h += '<div class="wt-field"><label for="wttitle">片名</label><input id="wttitle" maxlength="80" placeholder="YouTube 會自動抓片名"></div>';
@@ -426,7 +446,7 @@
     if (!tall) h += '<button type="button" class="wt-sub" data-w="sub" id="wtsubb">' + svg(IC.sub) + '<span id="wtsubn">加字幕檔</span></button><input id="wtsubf" type="file" accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip,text/plain" hidden>';
     h += '<button type="button" class="wt-go" data-w="start" id="wtgo">' + svg(IC.play) + '<span>' + (tall ? '開始一起刷' : '開始一起看') + '</span></button>';
     h += '<button type="button" class="wt-what" data-w="what" aria-expanded="false" aria-controls="wtwhat">' + nm + ' 看得到什麼' + svg(IC.chev) + '</button>' +
-      '<div class="wt-fold" id="wtwhat"><p class="wt-note">片名、播到哪、你說的話；有字幕檔還讀得到台詞。YouTube 和 B 站的畫面看不到；手機裡的影片，開口前會先看一眼畫面（AI 模型要會看圖）。</p></div>';
+      '<div class="wt-fold" id="wtwhat"><p class="wt-note">片名、播到哪、你說的話；有字幕檔還讀得到台詞。YouTube、B 站和抖音的畫面看不到；手機裡的影片，開口前會先看一眼畫面（AI 模型要會看圖）。</p></div>';
     if (S.mock) h += '<p class="wt-note demo">示範模式：還沒設定 AI，' + nm + ' 的話會比較簡單。</p>';
     if (IOS) h += '<div class="wt-ios"><p class="wt-note">' + (PAD ? 'iPad 可以分割畫面：一邊開抖音、小紅書，一邊開這裡。看的時候用捷徑截圖，' + nm + ' 就看得到、說一句。' : '抖音、小紅書按「分享」→「複製連結」貼上來。看的時候用捷徑截圖，回來 ' + nm + ' 就看得到。') + '</p><button type="button" class="wt-link" data-w="shortcuts">捷徑怎麼建</button></div>';
     var hs = hist();
@@ -467,22 +487,23 @@
     else {
       el.hidden = false; el.className = 'wt-rec' + (d ? (d.ok ? ' ok' : ' co') : ' no');
       el.innerHTML = svg(d ? (d.ok ? IC.ok : IC.ext) : IC.x) + '<span>' + esc(d ? d.text : '這看起來不是影片連結') + '</span>';
-      if (src && src.kind === 'bili' && src.sub === 'short') resolveShort(src).then(function (x) {
+      if (src && (src.kind === 'bili' || src.kind === 'dy') && src.sub === 'short') resolveShort(src).then(function (x) {
         if (ui.value.trim() !== raw || pickedFile) return;      // 已經改貼別的了
-        var d2 = x.src ? describe(x.src) : { ok: false, text: x.why + '，會用陪看模式。想放進來播，請貼 bilibili.com/video/BV… 的完整網址' };
+        var d2 = x.src ? describe(x.src) : { ok: false, text: x.why + '，會用陪看模式。想放進來播，請貼' + (src.kind === 'dy' ? ' douyin.com/video/… ' : ' bilibili.com/video/BV… ') + '的完整網址' };
         el.className = 'wt-rec' + (d2.ok ? ' ok' : ' co');
         el.innerHTML = svg(d2.ok ? IC.ok : IC.ext) + '<span>' + esc(d2.text + (x.src && d2.ok ? '（短網址）' : '')) + '</span>';
       });
     }
     if (ti && !pickedFile) {
-      if (src && src.title && src.kind !== 'yt' && (!ti.value || ti.value === autoTitle)) { autoTitle = src.title; ti.value = src.title; }   // YouTube 自己抓得到片名，旁邊的字多半是你寫的話
-      ti.placeholder = !src ? 'YouTube 會自動抓片名' : src.kind === 'yt' ? 'YouTube 會自動抓片名' : src.kind === 'bili' ? 'B 站抓不到片名，幫忙填一下' : '填了 ' + S.ch.name + ' 才知道在看什麼';
+      if (src && src.title && src.kind !== 'yt' && (!ti.value || ti.value === autoTitle)) { autoTitle = src.title; ti.value = src.title; }
+      else if (autoTitle && ti.value === autoTitle && !(src && src.title && src.kind !== 'yt')) { ti.value = ''; autoTitle = ''; }   // 換貼了別的連結：上一個自動帶的片名拿掉   // YouTube 自己抓得到片名，旁邊的字多半是你寫的話
+      ti.placeholder = !src ? 'YouTube 會自動抓片名' : src.kind === 'yt' ? 'YouTube 會自動抓片名' : src.kind === 'bili' ? 'B 站抓不到片名，幫忙填一下' : src.kind === 'dy' ? '抖音抓不到片名，幫忙填一下' : '填了 ' + S.ch.name + ' 才知道在看什麼';
     }
     return src;
   }
 
   // ---------- 放映廳 ----------
-  var PLACEHOLDER = { 'bilibili 影片': 1, 'bilibili 直播': 1, 'YouTube 影片': 1, '一部影片': 1, '這部影片': 1 };
+  var PLACEHOLDER = { '抖音影片': 1, 'bilibili 影片': 1, 'bilibili 直播': 1, 'YouTube 影片': 1, '一部影片': 1, '這部影片': 1 };
   function startRoom(src, title, note, opt) {
     opt = opt || {};
     stopRoom();                                                // 不會同時開兩場
@@ -496,7 +517,7 @@
       src: src, title: title || '這部影片', autoTitle: !!opt.autoTitle || !title || !!PLACEHOLDER[title], note: note || '', by: opt.by || '', subs: opt.subs || null,
       t: src.kind === 'bili' ? (src.start || 0) : 0, dur: 0, live: src.kind === 'bili' && src.sub === 'live',
       playing: false, everPlayed: false, ended: false, endSent: false, since: now, pending: false, msgs: {},
-      comp: src.kind === 'ext' || (src.kind === 'bili' && !src.embed), manual: src.kind === 'ext' || src.kind === 'bili', extClock: 0,
+      comp: src.kind === 'ext' || (src.kind === 'bili' && !src.embed) || (src.kind === 'dy' && !src.id), manual: src.kind === 'ext' || src.kind === 'bili' || src.kind === 'dy', extClock: 0,
       lastAct: now, gapMs: 9e9, holdUntil: 0, unanswered: 0, lastEvAt: 0, ev: null, pausedAt: 0, nearEnd: false, fails: 0, holdFail: false,
       prevT: -1, prevWall: 0, typedAt: 0, composing: false, lastUser: null, demoUsed: {}, ytVol: 100, blobs: [],
       n: 0, lastAskN: -9, userSent: 0, lastUserAt: 0, confirmed: false, hint: null, autoAt: now + 25000, screenAt: now, lastTick: now, hiddenAt: 0,
@@ -545,14 +566,14 @@
   function renderScreen() {
     var R = S.room, box = document.getElementById('wtscreen'); if (!R || !box) return;
     var src = R.src, h = '';
-    R.manual = R.comp || src.kind === 'bili' || src.kind === 'ext';
+    R.manual = R.comp || src.kind === 'bili' || src.kind === 'ext' || src.kind === 'dy';
     R.screenAt = Date.now();
-    box.className = 'wt-screen' + (R.comp ? ' comp' : '') + (R.vert && !R.comp ? ' tall' : '');
+    box.className = 'wt-screen' + (R.comp ? ' comp' : '') + (R.vert && !R.comp ? ' tall' : '') + (src.kind === 'dy' && !R.comp ? ' dy' : '');
     // 播放器還沒畫出來（或根本載不出來）時，底下墊著片名，不是一塊純黑
     var ph = '<div class="wt-ph" aria-hidden="true"><b>' + esc(R.autoTitle ? (siteOf(src) || '影片') : R.title) + '</b><small>播放器載入中…</small></div>';
     if (R.comp) {
-      var bili = src.kind === 'bili', site = bili ? ' B 站' : src.kind === 'yt' ? ' YouTube ' : src.site ? siteOf(src) : '原本的網站';
-      var why = R.compWhy || (src.site ? siteOf(src) + '的影片放不進來播' : bili ? (src.sub === 'short' ? '短網址放不進來播' : src.sub === 'bangumi' ? '番劇有版權限制，不能站外播放' : src.sub === 'paid' ? '課程影片不能站外播放' : '改成陪看了') : src.kind === 'yt' ? '改成陪看了' : '這個網站的影片放不進來播');
+      var bili = src.kind === 'bili', dyk = src.kind === 'dy', site = bili ? ' B 站' : src.kind === 'yt' ? ' YouTube ' : dyk || src.site ? siteOf(src) : '原本的網站';
+      var why = R.compWhy || (dyk ? (src.sub === 'short' ? '短網址放不進來播' : '改成陪看了') : src.site ? siteOf(src) + '的影片放不進來播' : bili ? (src.sub === 'short' ? '短網址放不進來播' : src.sub === 'bangumi' ? '番劇有版權限制，不能站外播放' : src.sub === 'paid' ? '課程影片不能站外播放' : '改成陪看了') : src.kind === 'yt' ? '改成陪看了' : '這個網站的影片放不進來播');
       // 老實說：手機上跳去別的 App，這一頁就停住了，TA 說不了話
       // App 版正在分享畫面：Android 的 TA 用小泡泡浮在別的 App 上說；iPhone 的螢幕廣播看完回來一次說
       var andLive = R.extLive && DEV && DEV.platform === 'android-native', iosLive = R.extLive && DEV && DEV.platform === 'ios-native';
@@ -561,13 +582,18 @@
         : PAD ? '在' + site + '打開來看，這邊照樣聊。用分割畫面或子母畫面，就能一邊播一邊聊。'
         : MOBILE ? '在' + site + '打開來看。離開這個畫面的時候 ' + esc(S.ch.name) + ' 說不了話，回來會接著聊。'
         : '在' + site + '打開來看，這邊照樣聊。';
-      h = '<div class="wt-comp"><b>' + esc(why) + '</b><p>' + how + (bili && src.sub === 'short' ? '想放進來播，改貼 bilibili.com/video/BV… 的完整網址。' : '') + '</p><div class="acts">' +
+      h = '<div class="wt-comp"><b>' + esc(why) + '</b><p>' + how + (bili && src.sub === 'short' ? '想放進來播，改貼 bilibili.com/video/BV… 的完整網址。' : dyk && src.sub === 'short' ? '想放進來播，改貼 douyin.com/video/… 的完整網址。' : '') + '</p><div class="acts">' +
         '<a class="wt-open" href="' + esc(src.url) + '" target="_blank" rel="noopener noreferrer" data-w="open">' + svg(IC.ext) + '在' + site + '打開</a>' +
-        ((bili && src.embed) || src.kind === 'yt' ? '<button type="button" class="wt-link" data-w="embed">放回這裡播</button>' : '') +
+        ((bili && src.embed) || (dyk && src.id) || src.kind === 'yt' ? '<button type="button" class="wt-link" data-w="embed">放回這裡播</button>' : '') +
         (S.nw ? '<button type="button" class="wt-link" data-w="nwatch" aria-pressed="' + !!R.extLive + '">' + (R.extLive ? '停止分享畫面' : '讓 ' + esc(S.ch.name) + ' 看著畫面') + '</button>' : '') + '</div></div>';
     } else if (src.kind === 'yt') {
       h = ph + '<iframe id="wtfr" src="https://www.youtube-nocookie.com/embed/' + esc(src.id) + '?enablejsapi=1&playsinline=1&rel=0' + (R.t > 1 ? '&start=' + Math.floor(R.t) : src.start ? '&start=' + src.start : '') + '&origin=' + encodeURIComponent(location.origin) +
         '" title="' + esc(R.title) + '" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+    } else if (src.kind === 'dy') {
+      // 抖音官方嵌入播放器；sandbox 同 B 站：不讓它把整個 WARMTH 換成抖音 App 的下載頁
+      h = ph + '<iframe id="wtfr" src="' + esc(DYPLAYER + encodeURIComponent(src.id) + '&autoplay=0') + '" title="' + esc(R.title) + '" scrolling="no" referrerpolicy="strict-origin-when-cross-origin"' +
+        (R.noSb ? '' : ' sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation"') +
+        ' allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>';
     } else if (src.kind === 'bili') {
       // sandbox：不給「換掉最上層頁面」的權限——手機版播放器想把人帶去 App 時，整個 WARMTH 才不會被換走。
       // 實機上如果就是它讓播放器不動，使用者按「重新載入」會改成不加 sandbox 再載一次（R.noSb）；那樣真的播得起來，離開時記住這台裝置之後都這樣載。
@@ -672,7 +698,7 @@
   function failRow() {
     var R = S.room, el = document.getElementById('wtfail'); if (!R || !el) return;
     var age = Date.now() - R.screenAt, k = R.src.kind;
-    var on = !R.comp && !R.ended && age > 8000 && age < 90000 && ((k === 'bili' && !R.confirmed) || (k === 'yt' && !R.everPlayed && !R.ytReady));
+    var on = !R.comp && !R.ended && age > 8000 && age < 90000 && ((k === 'bili' && !R.confirmed) || (k === 'dy' && !R.confirmed) || (k === 'yt' && !R.everPlayed && !R.ytReady));
     if (el.classList.contains('on') !== on) el.classList.toggle('on', on);
   }
   function setComp(on, why) {
@@ -686,7 +712,7 @@
   function reloadPlayer() {
     var R = S.room; if (!R || R.comp) return;
     R.reloads++;
-    if (R.src.kind === 'bili') R.noSb = true;
+    if (R.src.kind === 'bili' || R.src.kind === 'dy') R.noSb = true;
     renderScreen(); paint();
   }
 
@@ -1545,7 +1571,7 @@
     var R = S.room; if (!R || !S.voice) return '';
     if (canHold()) return '<button type="button" class="wt-row" role="switch" data-w="ptalk" aria-checked="' + S.ptalk + '"><span><b>開口時先暫停影片</b><small>' +
       (R.noDuck || IOS ? '這台裝置的影片音量只能用實體鍵調，沒辦法自動壓小聲。開了這個，' + nm + ' 說完會接著播。' : '平常是 ' + nm + ' 說話時把影片壓小聲；開了就改成先暫停，說完接著播。') + '</small></span><i class="wt-sw" aria-hidden="true"></i></button>';
-    return '<p class="wt-sline">' + (R.src.kind === 'bili' ? 'B 站' : '外面') + '播放器的音量這邊調不了。聽不清楚 ' + nm + ' 的時候，把影片調小聲一點。</p>';
+    return '<p class="wt-sline">' + (R.src.kind === 'bili' ? 'B 站' : R.src.kind === 'dy' ? '抖音' : '外面') + '播放器的音量這邊調不了。聽不清楚 ' + nm + ' 的時候，把影片調小聲一點。</p>';
   }
   function paintSheetTalk() {
     var seg = document.getElementById('wtseg'), d = document.getElementById('wtsdesc'); if (!seg || !d) return;
@@ -1570,8 +1596,8 @@
   }
   function syncSheet() {
     var R = S.room; if (!R || !R.manual) return;
-    var bili = R.src.kind === 'bili';
-    var h = '<div class="wt-shead"><h3>對時</h3></div><p class="wt-sdesc">' + (bili ? 'B 站的播放器' : '外面的播放器') + '不會告訴我們播到哪裡。差太多的時候在這裡調，' + esc(S.ch.name) + ' 才跟得上。</p>' +
+    var bili = R.src.kind === 'bili' || R.src.kind === 'dy';
+    var h = '<div class="wt-shead"><h3>對時</h3></div><p class="wt-sdesc">' + (R.src.kind === 'dy' ? '抖音的播放器' : bili ? 'B 站的播放器' : '外面的播放器') + '不會告訴我們播到哪裡。差太多的時候在這裡調，' + esc(S.ch.name) + ' 才跟得上。</p>' +
       '<div class="wt-sync"><button type="button" data-w="nudge" data-d="-60">−1 分</button><button type="button" data-w="nudge" data-d="-10">−10 秒</button><b id="wtsynct">' + mmss(R.t) + '</b><button type="button" data-w="nudge" data-d="10" data-first>+10 秒</button><button type="button" data-w="nudge" data-d="60">+1 分</button></div>' +
       '<div class="wt-srow"><button type="button" class="wt-link" data-w="nudge" data-d="0">從頭算起</button>' + (!R.comp && bili ? '<button type="button" class="wt-link" data-w="comp">播不出來？改成陪看</button>' : '') + '</div>';
     openSheet(h, '對時');
@@ -1630,7 +1656,7 @@
       } else src = parse(url);
       if (!src) { toast(url.trim() ? '這看起來不是影片連結，再貼一次看看' : '貼上一個影片連結，或選一部手機裡的影片'); return; }
       if (!S.conv) { toast('還找不到和 ' + (S.ch ? S.ch.name : 'TA') + ' 的聊天室'); return; }
-      var subs = pickedSubs ? pickedSubs.cues : null, seq = ++startSeq, short = src.kind === 'bili' && src.sub === 'short', shortWhy = '', wait = (src.kind === 'yt' && !title) || short || biliVid(src);
+      var subs = pickedSubs ? pickedSubs.cues : null, seq = ++startSeq, short = (src.kind === 'bili' || src.kind === 'dy') && src.sub === 'short', shortWhy = '', wait = (src.kind === 'yt' && !title) || short || biliVid(src);
       if (wait) {                                              // 等 YouTube 回片名（最多 4 秒）或短網址解析：整個準備畫面先鎖住，按鈕說「準備中」
         root.classList.add('busy'); b.disabled = true;
         var lb = b.querySelector('span'); if (lb) lb.textContent = '準備中…';
@@ -1649,13 +1675,13 @@
         var canQ = src.kind === 'file' || src.kind === 'video';
         var q = tall && canQ ? (queue || [{ kind: src.kind, src: src.src, blobUrl: src.blobUrl, url: src.url, name: t || '' }]) : null;
         if (q) { src = q[0]; if (!t && q[0].name) t = q[0].name; }
-        startRoom(src, t || (src.kind === 'yt' ? 'YouTube 影片' : src.kind === 'bili' ? (src.sub === 'live' ? 'bilibili 直播' : 'bilibili 影片') : tall ? '一支短影片' : '一部影片'), note,
+        startRoom(src, t || (src.kind === 'yt' ? 'YouTube 影片' : src.kind === 'bili' ? (src.sub === 'live' ? 'bilibili 直播' : 'bilibili 影片') : src.kind === 'dy' ? '抖音影片' : tall ? '一支短影片' : '一部影片'), note,
           { autoTitle: !t, by: (d && d.author_name) || src.by || '', subs: subs, info: x.info, vert: !!q, q: q });
         if (tall && !canQ) toast(describe(src) && !describe(src).ok ? '這個來源放不進來播，改成陪你聊' : '');
         if (shortWhy && S.room && S.room.src === src) { S.room.compWhy = shortWhy; renderScreen(); }
       });
     }
-    else if (a === 'again') { if (root.classList.contains('busy')) return; var x = hist()[+b.getAttribute('data-i')]; if (!x) return; var s2 = parse(x.url); if (!s2) { toast('手機裡的影片要重新選一次'); return; } if (!S.conv) return; if (s2.kind === 'bili' && s2.sub === 'short') { var sq = ++startSeq; resolveShort(s2).then(function (r2) { if (sq === startSeq) startRoom(r2.src || s2, x.title, '', { autoTitle: !!x.auto }); }); return; } startRoom(s2, x.title, '', { autoTitle: !!x.auto }); }
+    else if (a === 'again') { if (root.classList.contains('busy')) return; var x = hist()[+b.getAttribute('data-i')]; if (!x) return; var s2 = parse(x.url); if (!s2) { toast('手機裡的影片要重新選一次'); return; } if (!S.conv) return; if ((s2.kind === 'bili' || s2.kind === 'dy') && s2.sub === 'short') { var sq = ++startSeq; resolveShort(s2).then(function (r2) { if (sq === startSeq) startRoom(r2.src || s2, x.title, '', { autoTitle: !!x.auto }); }); return; } startRoom(s2, x.title, '', { autoTitle: !!x.auto }); }
     else if (a === 'tap') {
       var tv = document.getElementById('wtvid');
       if (tv) { if (tv.paused) tv.play().then(null, function () { /* 瀏覽器不給播 */ }); else tv.pause(); }
@@ -1742,7 +1768,7 @@
     var ui = document.getElementById('wturl'); if (!ui) { extQ.push(it); return true; }   // 準備畫面還沒畫好：畫好再填
     ui.value = raw; recog();
     var src = parse(raw);
-    toast('收到' + (src && src.site ? siteOf(src) : '') + '的分享' + (src && src.title ? '：' + src.title.slice(0, 18) : ''));
+    toast('收到' + (src && (src.site || src.kind === 'dy') ? siteOf(src) : '') + '的分享' + (src && src.title ? '：' + src.title.slice(0, 18) : ''));
     return true;
   }
   /** 給 YWInbox.claim / share 用：回傳處理掉的 */
@@ -1803,7 +1829,7 @@
     S.mock = !!(r[1] && r[1].active && r[1].active.provider === 'mock');
     var want = null; try { want = sessionStorage.getItem('warmth.watch.char'); } catch (e) { /* 略過 */ }
     var c = S.chars.filter(function (x) { return x.id === want; })[0] || S.chars[0];
-    if (!c) { view.innerHTML = '<div class="wt-setup"><p class="wt-note">還沒有角色。先去角色庫認識一位吧。</p></div>'; return; }
+    if (!c) { view.innerHTML = '<div class="wt-setup"><p class="wt-note">還沒有角色。先到「角色搜尋」認識一位吧。</p></div>'; return; }
     setChar(c);
   });
   window.addEventListener('pagehide', function () { if (S.room && S.room.extLive && DEV) { try { DEV.screen.watch.stop(); } catch (e) { /* 略過 */ } } unmark(S.room); stopRoom(); extOff(); });

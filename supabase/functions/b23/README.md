@@ -5,6 +5,7 @@
 
 - **不需要任何金鑰**，也不用登入；不記錄網址、不存任何東西。
 - 只接受 b23.tv、bili2233.cn 的網址，轉址的每一站都必須是 bilibili 的網域，最多跟 5 站。
+- v2 起也解析抖音的 `v.douyin.com/…` 短網址：轉址的每一站都必須是抖音的網域，回 `{ url: "https://www.douyin.com/video/<id>", vid, kind: "douyin" }`。
 - 回傳前會把分享追蹤參數（`share_source`、`mid`、`vd_source`、`unique_k`…）全部拿掉，只留分 P（`p`）與時間（`t`）。
 - 只允許 `https://watermelon0307.github.io` 呼叫；每個來源 IP 每分鐘最多 30 次。
 - 還沒部署時，一起看會照舊用「陪看模式」並說「短網址暫時解析不出來」，不會壞掉。解析過的短網址會記在那台裝置上，第二次不用再問。

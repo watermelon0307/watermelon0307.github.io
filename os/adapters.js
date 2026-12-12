@@ -175,6 +175,8 @@
           out = base({ from: 'sys', text: text.replace(/^（|）$/g, ''), icon: 'care' });
         } else if (ty === 'couple_invite') {   // 情侶空間的邀請（os/Couple.html 接受）
           out = base({ card: { kind: 'couple_invite', st: String(act.st || 'pending'), inviteId: String(act.inviteId || ''), line: String(act.line || ''), content: text } });
+        } else if (ty === 'choice') {   // 選項卡（chat-live.js 畫）：TA 出的題，選完發出
+          out = base({ from: 'sys', xk: 'choice', text: '［選項卡］' + String(act.q || ''), choice: { q: String(act.q || ''), opts: Array.isArray(act.opts) ? act.opts.map(String).slice(0, 6) : [], multi: !!act.multi, st: String(act.st || 'open'), picked: Array.isArray(act.picked) ? act.picked : [], other: String(act.other || '') } });
         } else if (ty === 'checkin') {
           out = base({ from: 'sys', text: '今天打卡了' + ((act.n | 0) > 1 ? ' · 連續 ' + (act.n | 0) + ' 天' : ''), icon: 'care' });
         } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind' || ty === 'mtplan' || ty === 'dyfeed') {
@@ -189,10 +191,19 @@
         // AI 回覆沒送出：chat-err.js 畫成錯誤卡（原因、怎麼辦、重試、去設定）；舊的訊息只有內容，也一樣認得
         if (m.kind === 'system' && (meta.error || /^（[^）]{0,60}?訊息沒送出：/.test(text))) out.err = { meta: meta, text: text };
         break;
-      default: return null; // thinking／tool 之類的內部訊息
+      // 思路（chat-live.js 畫成折疊）：這一輪想起的記憶、模型的思考、TA 心裡的盤算
+      case 'thinking':
+        out = base({ from: 'sys', xk: 'think', think: { label: text, thinking: String(meta.thinking || ''), note: String(meta.note || ''), mems: Array.isArray(meta.mems) ? meta.mems.map(String).slice(0, 5) : [], ms: +meta.ms || 0 } });
+        break;
+      // 工具：只有聯網搜索畫成卡片（搜了什麼、引用了哪條），其他工具照舊不顯示
+      case 'tool':
+        if (!meta.search || typeof meta.search !== 'object') return null;
+        out = base({ from: 'sys', xk: 'search', search: meta.search, searchOk: meta.ok !== false });
+        break;
+      default: return null;
     }
     if (!out) return null;
-    if (!String(out.text || '').trim() && !out.pic && !out.picGrad && !out.picCap && !out.voice && !out.type && !out.card) return null;
+    if (!String(out.text || '').trim() && !out.pic && !out.picGrad && !out.picCap && !out.voice && !out.type && !out.card && !out.xk) return null;
     // 引用：發言者、選取的一段、多重引用、原訊息撤回／刪除（後端 meta.quote／meta.quotes；畫法在 chat-ops.js）
     var qs = Array.isArray(meta.quotes) && meta.quotes.length > 1 ? meta.quotes : meta.quote ? [meta.quote] : [];
     if (qs.length && qs[0]) {
@@ -1367,6 +1378,7 @@
       var lt = inst.lsJson('warmth.listentime', {}) || {};
       inst.LT = inst.LT || {};
       keys.forEach(function (k) { var v = +lt[k]; if (!(k in inst.LT) && isFinite(v) && v > 0) inst.LT[k] = Math.min(v, 1e8); });
+      try { if (window.top.YWListenLog) window.top.YWListenLog.map(CID); } catch (er) { /* 略過 */ }
       applyListen();
       inst.setState({ ncmV: Date.now() });
     }).catch(function () { /* 讀不到角色：維持原本的名單 */ });
@@ -1378,7 +1390,7 @@
     //  - 換一首歌、放了一會兒：TA 自己說一句對這首歌的感覺（一首最多一次，不會一直講）
     //  - 換歌時告訴聊天室「正在一起聽什麼」；結束（或關掉這頁）時在聊天室留一行紀錄、寫進 TA 的記憶，回到聊天 TA 會記得
     //  沒設定 AI（示範回覆）：維持原本的台詞
-    var aiOff = {}, aiBusy = false, said = {}, nowSent = '', sess = null;
+    var aiOff = {}, aiBusy = false, said = {};
     function cidNow() { var k = inst.state.together; return k && CID[k] ? CID[k] : null; }
     function songCtx() {
       var st = inst.state, so = inst.song(st.cur);
@@ -1428,32 +1440,16 @@
       }
       return true;
     };
-    function sendNow() {
-      var id = cidNow(), st = inst.state, so = st.together ? inst.song(st.cur) : null, key = id && so ? id + ':' + so.t : '';
-      if (!id || key === nowSent) return;
-      nowSent = key;
-      W.api('/api/listen/now', { body: { characterId: id, song: so ? { title: so.t, artist: (so.a || []).join(' / ') } : null } }).catch(function () { /* 略過 */ });
-    }
-    function logSession(why) {
-      if (!sess) return;
-      var x = sess; sess = null; nowSent = '';
-      var titles = x.ids.map(function (i) { var so = inst.song(i); return so ? so.t : ''; }).filter(Boolean);
-      var mins = Math.round((Date.now() - x.t0) / 60000);
-      W.api('/api/listen/log', { body: { characterId: x.cid, songs: titles, minutes: mins, chat: x.chat || [] } }).catch(function () { /* 略過 */ });
-    }
-    // 看狀態變化：開始一起聽、換歌、結束（包括從聊天室那邊結束）
-    var lastTog = null;
+    // 一起聽的紀錄交給外殼的 YWListenLog（yw-listen-log.js）：這頁只回報「正在放哪首、房間裡聊了什麼」。
+    // 開始、換歌告訴聊天室、結束寫進記憶都由外殼做——從聊天室開的一起聽、離開這頁後歌由外殼接著播，TA 一樣記得，也不會重複記兩次
+    function LL() { try { return window.top.YWListenLog || null; } catch (e) { return null; } }
     setInterval(function () {
-      var st = inst.state, k = st.together;
-      if (k && CID[k]) {
-        if (!sess || sess.k !== k) { if (sess) logSession('switch'); sess = { k: k, cid: CID[k], t0: (st.room && st.room.t0) || Date.now(), ids: [] }; }
-        if (st.cur && sess.ids.indexOf(st.cur) < 0 && (st.pos || 0) > 5) sess.ids.push(st.cur);
-        sess.chat = (st.room.chat || []).filter(function (m) { return m.k === 'me' || m.k === 'them'; }).slice(-8);
-        sendNow();
-      } else if (lastTog && sess) logSession('end');
-      lastTog = k;
-    }, 1500);
-    window.addEventListener('pagehide', function () { if (sess) logSession('hide'); });
+      var st = inst.state, k = st.together, L = LL();
+      if (!L || !k || !CID[k]) return;
+      var so = st.cur ? inst.song(st.cur) : null;
+      if (so && so.t && (st.pos || 0) > 5) L.song(so.t, (so.a || []).join(' / '));
+      L.chat((st.room && st.room.chat || []).filter(function (m) { return m.k === 'me' || m.k === 'them'; }).slice(-8));
+    }, 3000);
     // 從聊天室來挑歌（聊天室按一起聽時沒在放歌）：底部一條提示，挑好一首網易雲的歌按下播放，再按這裡回聊天室送出邀請
     var ask = null;
     try { ask = JSON.parse(sessionStorage.getItem('warmth.listen.ask') || 'null'); } catch (e) { ask = null; }
@@ -2067,7 +2063,66 @@
   });
 
   // ============================================================
-  // 聊天底部：消息／發現／我。發現＝朋友圈與其他入口；我＝個人頁（頭像、ID、錢包、表情、外觀、設定）
+  // 聊天的「角色」分頁（2026-12）：角色搜尋 Library.html?in=chat 嵌在聊天裡，取代舊的「角色庫」入口。
+  // 原本的底部、微信風格（wx.js）、各種排版（chat-styles.js）的分頁列都在「消息」右邊多一顆「角色」。
+  // 第一次點開才載入；沒選中時發 wos:cover 給它（bridge.js 的 embedFrame），動畫就停下來。
+  // 在裡面按返回、或「認識 TA」之後要回聊天：收起＝回到消息分頁。
+  // ============================================================
+  var HUB_SRC = 'Library.html?in=chat';
+  function hubCss() {
+    if (document.getElementById('wos-hub-css')) return;
+    var st = document.createElement('style');
+    st.id = 'wos-hub-css';
+    st.textContent = [
+      '.wos-pane.wos-hubpane{--hub-l:0px}',
+      'html[data-chat-style="night"] .cs-on > .wos-hubpane{--hub-l:68px}',
+      '.wos-hubpane > .wos-hubfr{position:absolute;top:0;left:var(--hub-l);width:calc(100% - var(--hub-l));height:calc(100% - var(--cs-navh, 96px));border:0;display:block;background:#0B1424;opacity:0;transition:opacity .3s}',
+      'html[data-chat-style="night"] .cs-on > .wos-hubpane > .wos-hubfr{height:100%}',
+      '.wos-hubpane.ready > .wos-hubfr{opacity:1}',
+      '.wos-hubpane > .wos-hubwait{position:absolute;left:calc(50% + var(--hub-l) / 2);top:42%;display:flex;gap:7px;transform:translateX(-50%)}',
+      '.wos-hubpane > .wos-hubwait i{width:7px;height:7px;border-radius:50%;background:#A9D8F5;opacity:.25;animation:wosHubDot 1.2s ease-in-out infinite}',
+      '.wos-hubpane > .wos-hubwait i:nth-child(2){animation-delay:.18s}.wos-hubpane > .wos-hubwait i:nth-child(3){animation-delay:.36s}',
+      '.wos-hubpane.ready > .wos-hubwait{display:none}',
+      '@keyframes wosHubDot{0%,100%{opacity:.2;transform:translateY(0)}45%{opacity:1;transform:translateY(-4px)}}',
+      '@media (prefers-reduced-motion:reduce){.wos-hubpane > .wos-hubwait i{animation:none;opacity:.6}}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+  /** 把角色搜尋放進一個分頁的底（pane）：o.close＝回消息分頁。回傳 { show(看得見嗎), back() } */
+  W.hubTab = function (pane, o) {
+    if (pane.__hub) return pane.__hub;
+    o = o || {};
+    hubCss();
+    pane.classList.add('wos-hubpane');
+    pane.style.setProperty('background', '#0B1424', 'important');   // 各種排版、主題都會換分頁的底；這一頁固定深藍（行內 !important 才壓得過）
+    var fr = document.createElement('iframe'), wait = document.createElement('span');
+    fr.className = 'wos-hubfr'; fr.title = '角色搜尋';
+    fr.setAttribute('allow', 'clipboard-read; clipboard-write');
+    wait.className = 'wos-hubwait'; wait.setAttribute('aria-hidden', 'true'); wait.innerHTML = '<i></i><i></i><i></i>';
+    var ready = function () { pane.classList.add('ready'); };
+    var emb = W.embedFrame ? W.embedFrame(fr, { close: function () { if (o.close) o.close(); }, ready: ready }) : null;
+    fr.addEventListener('load', function () { setTimeout(ready, 1200); });   // 畫面沒回報也一定顯示
+    pane.appendChild(fr); pane.appendChild(wait);
+    fr.src = HUB_SRC;
+    var api = pane.__hub = {
+      frame: fr,
+      show: function (v) { if (emb) emb.show(v); },
+      /** 返回：先收它裡面的抽屜、彈窗、整頁；都沒有就回 false */
+      back: function () { try { var Y = fr.contentWindow && fr.contentWindow.YWHub; return !!(Y && Y.back && Y.back()); } catch (e) { return false; } }
+    };
+    return api;
+  };
+  /** 外殼按返回：「角色」分頁開著時，先收它裡面的東西，再回消息分頁。cur()＝現在的分頁、pane()＝角色分頁的底、toInbox()＝切回消息 */
+  W.hubBack = function (cur, pane, toInbox) {
+    var prev = W.handleBack;
+    W.handleBack = function () {
+      if (cur() === 'hub') { var p = pane(), h = p && p.__hub; if (!(h && h.back())) toInbox(); return true; }
+      return prev ? prev.apply(W, arguments) : false;
+    };
+  };
+
+  // ============================================================
+  // 聊天底部：消息／角色／發現／我。角色＝角色搜尋（上面的 W.hubTab）；發現＝朋友圈與其他入口；我＝個人頁（頭像、ID、錢包、表情、外觀、設定）
   // ============================================================
   W.adapt('Main', function (inst) {
     var root = W.root(), nav = root && root.querySelector('.wos-chatnav');
@@ -2149,13 +2204,14 @@
       el.className = 'wos-pane';
       el.setAttribute('data-pane', k);
       el.setAttribute('role', 'region');
-      el.setAttribute('aria-label', k === 'me' ? '我' : '發現');
+      el.setAttribute('aria-label', { me: '我', hub: '角色', discover: '發現' }[k] || k);
       try { var cs = getComputedStyle(root); el.style.background = cs.backgroundImage !== 'none' ? cs.backgroundImage : cs.backgroundColor; } catch (e) {}
       el.innerHTML = '<div class="ns" style="position:absolute;inset:0;overflow-y:auto;padding:14px 18px 120px;box-sizing:border-box"></div>';
       layer.insertBefore(el, nav);
       return el;
     }
-    var panes = { discover: pane('discover'), me: pane('me') };
+    var panes = { hub: pane('hub'), discover: pane('discover'), me: pane('me') };
+    panes.hub.firstChild.remove();   // 角色分頁的內容是一個 iframe（第一次點開才放進去）
     panes.discover.firstChild.innerHTML = discoverHtml();
     function user() {
       var u = { name: '我', id: '—', ini: '我', av: (inst.imgs && inst.imgs.meav) || '', about: '', coins: null };
@@ -2199,9 +2255,13 @@
         if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
       });
       if (k === 'me') paintMe();
+      if (k === 'hub') W.hubTab(panes.hub, { close: function () { setTab('inbox'); } });
+      if (panes.hub.__hub) panes.hub.__hub.show(k === 'hub');
       Object.keys(panes).forEach(function (p) { panes[p].classList.toggle('on', p === k); });
       layer.classList.toggle('wos-paneon', k !== 'inbox');
     }
+    // 微信風格（wx.js）蓋上來之後，返回鍵由它那邊接手（它的分頁不是這裡的）
+    W.hubBack(function () { return layer.classList.contains('wx-on') ? '' : cur; }, function () { return panes.hub; }, function () { setTab('inbox'); });
     nav.addEventListener('click', function (e) {
       var b = e.target.closest('[data-wos-tab]');
       if (!b) return;
@@ -2537,7 +2597,7 @@
         // 內容或類型改了（例如文字變成語音、照片生好了、紅包被領取或退回）：整則換成新的樣子；自己點開過的紅包維持已領取
         if (mm2) patchMsg(key2, function (x) { return x.sid === ev.message.id; }, function (old) {
           var p = Object.assign({}, mm2); delete p.ts;
-          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
+          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'choice'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
           if (old.from === 'npc' && old.st === 'got' && p.st === 'new') p.st = 'got';
           return p;
         });
@@ -2758,7 +2818,9 @@
     if (HM && HM.on) { var offNp = HM.on(function () { npSet(false); }); window.addEventListener('pagehide', function () { if (offNp) offNp(); }); }
     window.addEventListener('storage', function (e) { if (e.key === 'warmth.listen') listenSync(); });
 
-    load().then(function () { openPending(); listenSync(); listenGo(); }).catch(function (e) { console.warn('[WOS] chat live data', e); W.toast('聊天資料載入失敗：' + (e && e.message ? e.message : '')); });
+    // 一起聽的紀錄（外殼的 yw-listen-log.js）要知道聊天室的代號是哪個角色
+    function listenMap() { try { var L = window.top.YWListenLog, o = {}; if (!L) return; Object.keys(charOf).forEach(function (k) { if (charOf[k] && charOf[k].id) o[k] = charOf[k].id; }); L.map(o); } catch (e) { /* 略過 */ } }
+    load().then(function () { listenMap(); openPending(); listenSync(); listenGo(); }).catch(function (e) { console.warn('[WOS] chat live data', e); W.toast('聊天資料載入失敗：' + (e && e.message ? e.message : '')); });
   });
 
   // ============================================================
@@ -2798,12 +2860,7 @@
   W.adapt('Main', function () { loadScript('chat-scroll.js'); });
   // 話題中心（chat-topics.js）：輸入框旁的「話題」鍵；題庫 topics-data.js 第一次打開面板才載入。示範模式也要
   W.adapt('Main', function () { loadScript('chat-topics.js'); });
-  // 角色庫（玩家開放的角色）：入口在聊天列表「＋新角色」旁邊；資料在 Supabase（char-lib.js），沒登入／沒連上時會說清楚
-  W.adapt('Main', function () {
-    if (window.__ywLibUI) return;
-    var p = window.YOWEN_AUTH_CONFIG ? Promise.resolve() : loadScript('../yowen-auth-config.js');
-    p.then(function () { return loadScript('char-lib.js'); }).then(function () { return loadScript('char-lib-ui.js'); });
-  });
+  // 舊的「角色庫」圓形入口（char-lib-ui.js，在「＋新角色」旁邊）2026-12 拿掉了：改成聊天底部「消息」右邊的「角色」分頁（上面的 W.hubTab）
   // 沒連上後端（示範／離線）時也要能長按收藏：chat-menu.js 需要伺服器，改載輕量版 chat-fav-lite.js
   W.adapt('Main', function () {
     if (LIVE || window.__ywFavLite) return;
@@ -2816,8 +2873,10 @@
     var l3 = document.createElement('link'); l3.rel = 'stylesheet'; l3.href = 'chat-err.css'; document.head.appendChild(l3);
     var l4 = document.createElement('link'); l4.rel = 'stylesheet'; l4.href = 'write-style.css'; document.head.appendChild(l4);   // 文風設定（write-style.js）
     var l5 = document.createElement('link'); l5.rel = 'stylesheet'; l5.href = 'chat-ops.css'; document.head.appendChild(l5);   // 聊天基本操作（chat-ops.js）
+    var l6 = document.createElement('link'); l6.rel = 'stylesheet'; l6.href = 'chat-live.css'; document.head.appendChild(l6);   // 連發、思路、聯網搜索、動效、選項卡（chat-live.js）
     // AI 回覆沒送出的錯誤卡（chat-err.js）：不等後面那一長串，先載入
     loadScript('chat-err.js');
+    loadScript('chat-live.js');
     loadScript('wx-themes.js').then(function () { if (window.WXT && window.WXT.guard) window.WXT.guard(W); return loadScript('bond.js'); }).then(function () { return loadScript('emoji-art.js'); }).then(function () { return loadScript('emoji.js'); }).then(function () { return loadScript('ocr.js'); }).then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); }).then(function () { return loadScript('char-plus.js'); }).then(function () { return loadScript('favorites.js'); }).then(function () { return loadScript('chat-menu.js'); }).then(function () { return loadScript('chat-ops.js'); }).then(function () { return loadScript('write-style.js'); }).then(function () { return loadScript('chat-voice.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); });
   });
 

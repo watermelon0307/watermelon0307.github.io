@@ -21984,6 +21984,10 @@ class wdA {
       C.isError || r.push(C.content.split(`
 `)[0], /雨/.test(C.content) ? "記得帶傘" : "出門前多穿一件");
     }
+    if (s("web_search") && ywWantSearch(i)) {
+      const I = await a("web_search", { query: ywSearchQuery(i) }), C = I.search && I.search.items || [];
+      C.length ? r.push(`我查了一下：${C[0].t} [[ref n=1]]`) : r.push("我查了一下，沒找到");
+    }
     /記住|記得我|幫我記住/.test(i) && s("remember") && (await a("remember", { content: i.replace(/^(你要|幫我)?(記住|記得)/, "").slice(0, 60) || i, importance: 3 }), r.push("記住了")), /待辦|記一下要|提醒我要|幫我加/.test(i) && s("add_todo") && (await a("add_todo", { title: i.replace(/^(幫我)?(加|記一下)(個)?(待辦)?[:：]?/, "").slice(0, 40) || i }), r.push("幫你記到待辦了"));
     const g = A.messages[A.messages.length - 1];
     return /頭像/.test(i) && s("set_my_avatar") && g && typeof g.content != "string" && (await a("set_my_avatar", {}), r.push("我直接拿來當頭像了")), r.join(`
@@ -23855,14 +23859,25 @@ function ywConvSet(e, id, patch) {
   for (const k of Object.keys(patch)) patch[k] === null || patch[k] === void 0 ? delete st[k] : st[k] = patch[k];
   return e.db.run("UPDATE conversations SET settings = ? WHERE id = ?", JSON.stringify(st), id), st;
 }
+// 一起聽的長期紀錄（settings.listenHist，最多 12 次）：「你們以前一起聽過的歌」，聊天和一起聽的房間都看得到
+function ywListenPast(e, t, skipAt) {
+  const h = (Array.isArray(t.settings?.listenHist) ? t.settings.listenHist : []).filter((x) => x && x.at && x.at !== skipAt && Array.isArray(x.songs) && x.songs.length);
+  if (!h.length) return "";
+  const now = e.now().getTime(), ago = (at) => { const d = Math.floor((now - at) / 864e5); return d < 1 ? "今天" : d === 1 ? "昨天" : d < 7 ? `${d} 天前` : d < 30 ? `${Math.round(d / 7)} 週前` : `${Math.round(d / 30)} 個月前`; };
+  const cnt = {};
+  h.forEach((x) => x.songs.forEach((so) => { cnt[so] = (cnt[so] || 0) + 1; }));
+  const fav = Object.keys(cnt).filter((k) => cnt[k] > 1).sort((a, b) => cnt[b] - cnt[a]).slice(0, 3);
+  return `
+你們以前在「一起聽」一起聽過（這是真的一起做過的事，記得就好，不用每次都提）：${h.slice(-5).reverse().map((x) => `${ago(x.at)}聽了${x.songs.slice(0, 3).map((so) => `《${so}》`).join("")}${x.songs.length > 3 ? "等" : ""}${x.note ? `（${x.note}）` : ""}`).join("；")}。${fav.length ? `一起聽過好幾次的：${fav.map((so) => `《${so}》`).join("")}。` : ""}`;
+}
 function ywListenCtx(e, t) {
   const now = e.now().getTime(), ln = t.settings?.listenNow, ll = t.settings?.lastListen;
   if (ln && now - (ln.at || 0) < 20 * 6e4 && ln.title) return `
-你們現在正在「一起聽」的房間裡一起聽歌：《${ln.title}》${ln.artist ? `（${ln.artist}）` : ""}${ln.played?.length > 1 ? `；剛剛聽過${ln.played.slice(-4, -1).map((x) => `《${x}》`).join("")}` : ""}。可以自然地聊到正在聽的歌。`;
-  if (!ll || !(now - (ll.at || 0) < 12 * 36e5) || !ll.songs?.length) return "";
+你們現在正在「一起聽」的房間裡一起聽歌：《${ln.title}》${ln.artist ? `（${ln.artist}）` : ""}${ln.played?.length > 1 ? `；剛剛聽過${ln.played.slice(-4, -1).map((x) => `《${x}》`).join("")}` : ""}。可以自然地聊到正在聽的歌。` + ywListenPast(e, t, 0);
+  if (!ll || !(now - (ll.at || 0) < 12 * 36e5) || !ll.songs?.length) return ywListenPast(e, t, 0);
   const ago = Math.round((now - ll.at) / 6e4), when = ago < 2 ? "剛剛" : ago < 60 ? `${ago} 分鐘前` : `${Math.round(ago / 60)} 小時前`;
   return `
-${when}你們在「一起聽」的房間一起聽了${ll.minutes ? ` ${ll.minutes} 分鐘的` : ""}歌：${ll.songs.slice(0, 8).map((x) => `《${x}》`).join("")}。${ll.chat?.length ? `房間裡聊過：${ll.chat.slice(-6).map((x) => `${x.k === "me" ? "對方" : "你"}：「${String(x.t).slice(0, 40)}」`).join(" ")}` : ""}（這是你們真的一起做過的事，對方提起時要記得，也可以自己提起。）`;
+${when}你們在「一起聽」的房間一起聽了${ll.minutes ? ` ${ll.minutes} 分鐘的` : ""}歌：${ll.songs.slice(0, 8).map((x) => `《${x}》`).join("")}。${ll.chat?.length ? `房間裡聊過：${ll.chat.slice(-6).map((x) => `${x.k === "me" ? "對方" : "你"}：「${String(x.t).slice(0, 40)}」`).join(" ")}` : ""}（這是你們真的一起做過的事，對方提起時要記得，也可以自己提起。）` + ywListenPast(e, t, ll.at);
 }
 function Rt(e, A) {
   const t = e.db.get("SELECT * FROM conversations WHERE type = 'direct' AND members = ?", JSON.stringify([A]));
@@ -25769,7 +25784,7 @@ const ywPM = () => {
   const M = ywMindOn();
   return M && M.pm ? M.pm : null;
 };
-let ywPMLast = null;
+let ywPMLast = null, ywMemLast = null;
 function ywPMSheet(A) {
   const P = ywPM();
   if (!P || !A?.data) return null;
@@ -26010,6 +26025,8 @@ function Gm(e, A, t, i, n = {}) {
     console.error("[memory] flashback hook failed", c);
   }
   const ywT = TfA(C, ThA, s);
+  // 思路卡片（12/11）：記下這一輪想起的記憶，聊天室的「思路」折疊裡給你看
+  ywMemLast = { id: A, at: Date.now(), items: [...C.flashback, ...C.picked].filter((B) => B && !B.pinned && B.content).map((B) => String(B.content)).slice(0, 4) };
   return ywPMLast = { id: A, text: ywT }, ywT;
 }
 function mr(e, A) {
@@ -34534,7 +34551,7 @@ async function iRA(e) {
 `);
 }
 async function nRA(e, A, t) {
-  return A.data.toolsOff ? [] : [...[{ name: "get_weather", description: "查某個城市現在與未來三天的天氣。對方提到出門、下雨、穿什麼、冷不冷時可以用。", schema: { type: "object", properties: { city: { type: "string", description: "城市名稱，例如 台北、上海、東京" } }, required: ["city"] }, run: async (n) => {
+  return A.data.toolsOff ? [] : [...t && t.type === "direct" && ywOptOn(t, "web") && globalThis.YWWebSearch ? [{ name: "web_search", description: "上網搜尋。對方問到新聞、最近發生的事、你不確定的事實、價格、上映或營業時間時用；閒聊不要用。回覆裡用到第幾條結果，就在那則訊息最後加 [[ref n=編號]]。", schema: { type: "object", properties: { query: { type: "string", description: "要搜尋的關鍵字（簡短，例如：台北 今天 天氣、某部電影 上映日期）" } }, required: ["query"] }, run: async (n) => ywWebSearch(String(n.query ?? "")) }] : [], ...[{ name: "get_weather", description: "查某個城市現在與未來三天的天氣。對方提到出門、下雨、穿什麼、冷不冷時可以用。", schema: { type: "object", properties: { city: { type: "string", description: "城市名稱，例如 台北、上海、東京" } }, required: ["city"] }, run: async (n) => {
     const s = String(n.city ?? "台北");
     try {
       return { content: await iRA(s), chip: `查了${s}的天氣` };
@@ -34817,6 +34834,7 @@ async function Ul(e, A) {
   const ywSt = c && r === "chat" ? ywPMStyle(e, i) : null, ywAn = ywSt && d.length >= 6 ? ywPMAnchor(e, i, { stageLines: QY(e, i), crisis: A.crisis, callUser: a }) : "";
   ywPMAnchorPush(m, ywAn);
   (c || t.type === "group") && !A.crisis && globalThis.YWVecMem?.note && (A = { ...A, extraContext: ((A.extraContext ?? "") + await globalThis.YWVecMem.note(e, i, t, d, { perTurn: n.memoriesPerTurn })).trim() || void 0 });   // 向量記憶：憑「意思相近」想起很久以前的對話和記憶（os/vecmem.js）；群聊也會，每位角色只想起自己在的群聊
+  A = { ...A, extraContext: ((A.extraContext ?? "") + ywChatExtras(e, t, i, A, r, f)).trim() || void 0 };   // 思路、選項卡、聯網搜索（12/11）
   const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = (y ? `
 你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c ? ywListenCtx(e, t) : ""), b = t.type === "direct" && f.tools ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))] : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
 ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r === "chat" && !A.crisis && ({ ...iJ, ...i.data.alive ?? {} }).quote !== false) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
@@ -34838,10 +34856,28 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r ==
       const hA = A.crisis || !c ? 1 : await $mA(e, i.id).catch(() => 1), mA = new IRA(e, t.id, i.id, I, C, n.maxBubbles, { quoteFrom: H, typo: W, delayMult: hA, pm: ywSt, join: A.ywJoin || null, gen: { m: String(f.model || "").slice(0, 60), p: String(f.name || "").slice(0, 30) } });
       let IA = "", ywHold = ywSt?.fit === "strict" && !A.crisis, ywTool = false;
       ywMA = mA, ywTailOf = () => IA;
+      // 自動偵測（12/11）：沒照格式寫的思路、選項也認得出來（IRA.push）
+      mA.ywTkOn = !A.crisis && ywOptOn(t, "think"), mA.ywChOn = !!c && !A.crisis && ywOptOn(t, "choices");
+      // 思路（12/11）：這一輪想起的記憶先放進折疊卡片；模型的思考、[[think]] 那一行之後併進同一張
+      const ywTkM = !A.crisis && ywOptOn(t, "think") ? ywTurnMems(i, R) : [];
+      ywTkM.length && mA.ywThink({ mems: ywTkM });
+      // 聯網搜索：你明說要查（ask），或這句在問要查證的事（auto：新聞、日期、價格、「誰是…」；問 TA 自己的事不查）
+      // 服務商不支援工具：先查一次把結果放進這一輪（auto 沒查到就當沒這回事）；支援工具：提醒模型先用 web_search
+      const ywNS = c && !A.crisis && ywOptOn(t, "web") ? ywNeedSearch(R) : null;
+      if (ywNS && !b?.length) try {
+        const ywQ = ywNS === "ask" ? ywSearchQuery(R) : ywAutoQuery(R), ywSr = await ywWebSearch(ywQ);
+        if (ywNS === "ask" || !ywSr.isError && ywSr.search && ywSr.search.items.length) {
+          mA.pushChip("tool", ywSr.chip, { tool: "web_search", ok: !ywSr.isError, search: { ...ywSr.search, auto: ywNS === "auto" } });
+          ywSr.isError || m.push({ role: "user", content: `${Eq}${ywSr.content}` });
+        }
+      } catch (ywE) {
+        console.warn("[search]", ywE && ywE.message);
+      }
+      else if (ywNS === "auto" && b?.some((ywX) => ywX.name === "web_search")) m.push({ role: "user", content: `${Eq}對方這句在問需要查證的事（新聞、日期、價格、人物…），先用 web_search 查一下再回，不要憑印象回答；查不到就老實說。` });
       const V = { onTool: (vA, Ae, Fe) => {
         ywTool = true, IA.trim() && (IA.split(`
-`).forEach((ywL) => mA.push(ywL)), IA = ""), mA.pushChip("tool", Fe.chip ?? vA, { tool: vA, ok: !Fe.isError }), Fe.chip && Wi(e, i.id, "tool", Fe.chip);
-      }, onThinking: (vA, Ae) => mA.pushChip("thinking", Ae >= 1500 ? `想了 ${Math.round(Ae / 1e3)} 秒` : "想了一下", { thinking: vA.slice(0, 4e3), ms: Ae }) };
+`).forEach((ywL) => mA.push(ywL)), IA = ""), mA.pushChip("tool", Fe.chip ?? vA, { tool: vA, ok: !Fe.isError, ...Fe.search ? { search: Fe.search } : {} }), Fe.chip && Wi(e, i.id, "tool", Fe.chip);
+      }, onThinking: (vA, Ae) => mA.ywThink({ thinking: vA.slice(0, 4e3), ms: Ae }) };
       const ywOnTxt = (vA) => {
         IA += vA;
         let Ae;
@@ -34880,6 +34916,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r ==
 `), IA.slice(0, -1).forEach((ywL) => mA.push(ywL)), IA = IA[IA.length - 1];
       }
       mA.push(IA), IA = "", nA.push(...await mA.drain()), ywNL.flush(e, nA, pa, ea);
+      await ywSearchCite(e, mA, rA).catch((ywE) => console.warn("[search] cite", ywE));
       const EA = (vA) => {
         const Ae = nA.findIndex((Fe) => Fe.id === vA.id);
         Ae >= 0 && (nA[Ae] = vA);
@@ -34888,12 +34925,17 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r ==
       const dA = P && Y.innerVoice ? q3(rA) : null, xA = cA().filter((vA) => vA !== CA).at(-1);
       dA && xA && EA(pa(e, xA.id, xA.content, { ...xA.meta, os: dA }));
       const te = cA().filter((vA) => vA !== CA && !vA.meta.typo);
-      if (te.length && e.rand() < n.voiceMessageChance && !A.crisis) {
-        const vA = te.reduce((VA, DA) => DA.content.length > VA.content.length ? DA : VA), Ae = { ...vA.meta, durationSec: Math.max(2, Math.round([...vA.content].length / 4)) };
-        e.db.run("UPDATE messages SET kind = 'voice', meta = ? WHERE id = ?", JSON.stringify(Ae), vA.id);
-        const Fe = { ...vA, kind: "voice", meta: Ae };
-        e.bus.publish({ type: "message_update", message: Fe }), EA(Fe);
+      // 她要 TA 用說的（給 TA 看畫面選了「說話」）：這次的每一則都變成語音訊息；平常照機率挑最長的一則
+      const ywRA = c && t.settings?.replyVoice && e.now().getTime() < (Number(t.settings.replyVoice.until) || 0) ? t.settings.replyVoice : null, ywRV = !!(ywRA && ywRA.on !== false);
+      if (te.length && (ywRV || !ywRA && e.rand() < n.voiceMessageChance) && !A.crisis) {
+        for (const vA of ywRV ? te : [te.reduce((VA, DA) => DA.content.length > VA.content.length ? DA : VA)]) {
+          const Ae = { ...vA.meta, durationSec: Math.max(2, Math.round([...vA.content].length / 4)), ...ywRV ? { asked: true } : {} };
+          e.db.run("UPDATE messages SET kind = 'voice', meta = ? WHERE id = ?", JSON.stringify(Ae), vA.id);
+          const Fe = { ...vA, kind: "voice", meta: Ae };
+          e.bus.publish({ type: "message_update", message: Fe }), EA(Fe);
+        }
       }
+      t.settings?.replyVoice && ywConvSet(e, t.id, { replyVoice: null });
       ywCut && nA.push(ywCutCard(e, t, i, I, C, ywCut));
     } else {
       const hA = { msg: null, acc: "", last: 0 }, mA = (cA, aA, dA) => {
@@ -34959,6 +35001,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r ==
     const IA = await inA(e, t, i, hA, I, C);
     IA && (nA.push(IA), BA = true);
   }
+  if (c && rA && !A.crisis && ywOptOn(t, "choices")) for (const hA of ywChoicesAll(rA, ywMA)) nA.push(Et(e, { conversationId: t.id, sender: i.id, kind: "action", content: `［選項卡］${hA.q}：${hA.opts.join("／")}`, meta: { action: { type: "choice", q: hA.q, opts: hA.opts, multi: hA.multi, st: "open" } }, turnId: I, variant: C })), BA = true;
   if (c && rA && !A.turnId) try {
     const hA = await Vi.afterReply(e, t, i, rA, I, C, { crisis: !!A.crisis });
     hA.length && (nA.push(...hA), BA = true);
@@ -35154,6 +35197,36 @@ class IRA {
     return this.order.push(n.id), this.latest.set(n.id, n), n;
   }
   push(A) {
+    // 思路（[[think text=…]]）、引用了哪條搜尋結果（[[ref n=2]]）、選項卡（[[choice …]]，回覆結束後另外變成卡片）：從這一行拿掉
+    {
+      const ywS0 = String(A ?? ""), ywTk = /\[\[\s*think\b\s*(?:text\s*=|[:：])?\s*([^\]]*?)\s*\]\]/i.exec(ywS0);
+      ywTk && ywTk[1].trim() && this.ywThink({ note: ywTk[1].trim().slice(0, 300) });
+      for (const ywR of ywS0.matchAll(/\[\[\s*ref\b[^\]\d]*([\d,，、\s]+)\]\]/gi)) for (const k of ywR[1].split(/[,，、\s]+/)) +k > 0 && (this.ywRefs = this.ywRefs ?? /* @__PURE__ */ new Set()).add(+k);
+      A = ywS0.replace(/\[\[\s*(?:think|ref|choice)\b[^\]]*\]\]/gi, "");
+      if (ywTk && !A.trim()) return;
+    }
+    // 自動偵測（12/11）：沒照格式寫的「（心想：…）」放進思路；一行一個的「A. 火鍋」「1. 拉麵」先收著，湊成選項卡（不成就照原樣送出）
+    if (this.ywTkOn && !this.ywChRaw) {
+      const ywIn = [], ywA2 = String(A ?? "").replace(/[（(]\s*(?:心想|心裡想|心里想|心裡|心里|內心|内心|心聲|心声|暗想|默默想|內心\s*OS|内心\s*OS|OS)\s*[：:，,]?\s*([^（）()]{1,160})[）)]/gi, (m0, a1) => (ywIn.push(a1.trim()), " ")).replace(/^\s*[*＊]+\s*(?:心想|內心|内心|OS)\s*[：:]\s*([^*＊]{1,160}?)\s*[*＊]+\s*$/i, (m0, a1) => (ywIn.push(a1.trim()), ""));
+      if (ywIn.length) {
+        this.ywThink({ noteAdd: ywIn.filter(Boolean).join("\n").slice(0, 300) }), A = ywA2.replace(/\s{2,}/g, " ");
+        if (!A.trim()) return;
+      }
+    }
+    if (this.ywChOn && !this.ywChRaw) {
+      const ywO = ywOptLine(A), ob = this.ywOB;
+      if (ywO && ob && ywO.kind === ob.kind && ywO.k === ob.items.length) return void (ob.items.push(ywO.t), ob.raw.push(A));
+      ob && this.ywOptFlush();
+      if (ywO && ywO.k === 0) return void (this.ywOB = { kind: ywO.kind, q: this.ywPrevQ || "", items: [ywO.t], raw: [A] });
+      if (!ywO) {
+        const ywIL = ywOptInline(A);
+        if (ywIL) {
+          (this.ywAutoCh = this.ywAutoCh ?? []).push({ q: (ywIL.pre || this.ywPrevQ || "選一個").slice(0, 60), opts: ywIL.opts, multi: ywMultiQ(ywIL.pre || this.ywPrevQ) });
+          if (!ywIL.pre) return;
+          A = ywIL.pre;
+        }
+      }
+    }
     // 角色主動引用：行首的【引用：幾個字】拿掉，等一下到紀錄裡找真的那一則（找不到就不附）；其他位置的同樣標記也拿掉
     let ywAQ = null;
     {
@@ -35161,12 +35234,14 @@ class IRA {
       mq && (ywAQ = mq[1], A = String(A).slice(mq[0].length)), A = String(A ?? "").replace(/[【\[]引用[:：][^】\]\n]{0,80}[】\]]/g, "");
     }
     // 一行一行送出：分析行不送；某行「前半草稿、後半定稿」時，把上一段分析之後還沒送出的草稿行取消
-    const ywLk = ywLeakOne(ywNL.cut(A, this).text);
-    if (ywLk.meta) { this.ywSince = []; return; }
-    if (ywLk.cut) { this.ywSkip = this.ywSkip ?? new Set(); for (const k of this.ywSince ?? []) this.ywSkip.add(k); this.ywSince = []; }
+    const ywLk = ywLeakOne(ywNL.cut(A, this).text), ywRw = (x) => String(x || "").replace(/\[\[[^\]]*\]\]/g, "").trim().slice(0, 300);
+    // 漏出來的分析句（12/11）：不送出，但收進思路的折疊裡
+    if (ywLk.meta) { this.ywSince = []; this.ywTkOn && ywRw(ywNL.cut(A, this).text) && this.ywThink({ rawAdd: ywRw(ywNL.cut(A, this).text) }); return; }
+    if (ywLk.cut) { this.ywSkip = this.ywSkip ?? new Set(); for (const k of this.ywSince ?? []) this.ywSkip.add(k); this.ywSince = []; const ywFu = ywNL.cut(A, this).text, ywAn = ywRw(ywFu.split(ywLk.text)[0]); this.ywTkOn && ywAn && this.ywThink({ rawAdd: ywAn }); }
     const ywS = ywNL.cut(A, this), t = ywStripNote(ywPMFix(this.style.pm, rf(ywS.text)).trim());
     if (ywNL.orphan(this, t, ywS.sub, pa)) return;
     if (!t || /^[-—–_*]+$/.test(t)) return;
+    this.ywPrevQ = t;
     const i = this.ctx.data.tuning.chat;
     if (this.lines.length >= this.max) {
       this.chain = this.chain.then(() => {
@@ -35205,15 +35280,49 @@ class IRA {
   }
   pushChip(A, t, i) {
     this.chain = this.chain.then(() => {
-      this.add(t, A, i);
+      const n = this.add(t, A, i);
+      i && i.search && (this.ywSearch = this.ywSearch ?? []).push(n);
+    });
+  }
+  // 思路卡片：同一輪只有一張（kind thinking）。想起的記憶、模型的思考、[[think]] 那一行都併進來
+  ywThink(p) {
+    this.chain = this.chain.then(() => {
+      const k = this.ywTk ? this.latest.get(this.ywTk.id) ?? this.ywTk : null, o = k ? k.meta || {} : {}, meta = { ...o, ...p };
+      p.mems && o.mems && (meta.mems = [...new Set([...o.mems, ...p.mems])].slice(0, 5));
+      (p.note || p.noteAdd) && (meta.note = [...new Set([o.note, p.note, p.noteAdd].filter(Boolean))].join("\n").slice(0, 400));
+      p.rawAdd && (meta.thinking = [o.thinking, p.rawAdd].filter(Boolean).join("\n").slice(0, 4e3));
+      delete meta.noteAdd, delete meta.rawAdd;
+      const label = meta.thinking ? meta.ms >= 1500 ? `想了 ${Math.round(meta.ms / 1e3)} 秒` : "想了一下" : meta.note ? "TA 的思路" : `想起了 ${(meta.mems || []).length} 段記憶`;
+      if (!k) {
+        this.ywTk = this.add(label, "thinking", meta);
+        return;
+      }
+      const r = pa(this.ctx, k.id, label, meta);
+      this.latest.set(r.id, r), this.ywTk = r;
     });
   }
   ywJoin(A) {
     const j = this.style.join, cur = this.ctx.db.get("SELECT content FROM messages WHERE id = ? AND deleted_at IS NULL", j.id), n = pa(this.ctx, j.id, `${cur ? cur.content : j.content}${A}`);
     return this.order.push(n.id), this.latest.set(n.id, n), n;
   }
+  // 收著的「A. … / B. …」：像選項（2–6 個、每個不長、前一句在問）就變成選項卡，不像就照原樣送出
+  ywOptFlush() {
+    const ob = this.ywOB;
+    if (this.ywOB = null, !ob) return;
+    const u = [...new Set(ob.items)], qOk = ob.kind === "A" || /[？?]|哪|選|选|挑|猜|還是|还是|測驗|测验|題|题|投票/.test(ob.q);
+    if (u.length >= 2 && u.length <= 6 && u.length === ob.items.length && qOk && u.every((x) => Array.from(x).length <= 24)) {
+      (this.ywAutoCh = this.ywAutoCh ?? []).push({ q: (ob.q || "選一個").slice(0, 60), opts: u, multi: ywMultiQ(ob.q) });
+      return;
+    }
+    this.ywChRaw = true;
+    try {
+      for (const x of ob.raw) this.push(x);
+    } finally {
+      this.ywChRaw = false;
+    }
+  }
   async drain() {
-    return await this.chain, this.order.map((A) => this.latest.get(A)).filter((A) => A.kind !== "tool" && A.kind !== "thinking");
+    return this.ywOB && this.ywOptFlush(), await this.chain, this.order.map((A) => this.latest.get(A)).filter((A) => A.kind !== "tool" && A.kind !== "thinking");
   }
 }
 async function inA(e, A, t, i, n, s) {
@@ -35918,12 +36027,253 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "") {
   } catch (m) {
     console.error("[busy]", m);
   }
-  return (async () => {
+  // 連發（12/11）：你一口氣傳好幾則時，TA 等你說完再一起回。聊天設定「連發」：auto＝你停下來（不再打字）約 2.5 秒就回；
+  // manual＝等你按「說完了」（10 分鐘沒按就自己回）；off＝每則都回。讓人擔心的話不等，馬上回。
+  const ywRun = (ywB) => (async () => {
+    const r = ywB.crisis, ywCk = ywB.ck, ywMn = ywB.mn, c = ywB.notes, d = ywB.d, tc2 = ywB.tc;
+    ywB.n > 1 && c.push(`對方剛剛連著傳了 ${ywB.n} 則訊息，你等對方說完才回：把這幾則當成一段話一起回應，不要一則一則逐句回覆。`);
     const m = a.settings.chapterId ? e.data.story.chapters.find((y) => y.id === a.settings.chapterId) : null, p = await Ul(e, { conv: a, character: B, systemNotes: c, crisis: r, crisisKind: ywCk, extraContext: ywJoin(ywMn ? ywMinorNote() : "", m?.scene ? `【故事場景】${m.scene}` : [d, tc2 && !r && a.type === "direct" && !a.settings.chapterId ? ywTouchNote(tc2) : ""].filter(Boolean).join(`
 `) || void 0) });
     a.type === "direct" && await Vi.afterDateTurn(e, B.id).catch((y) => console.error("[dates]", y)), a.type === "direct" && Vi.onCharacterText(e, B.id, p.filter((y) => y.kind === "text").map((y) => y.content).join(`
-`)), E && Et(e, { conversationId: a.id, sender: B.id, kind: "action", content: `⏰ ${jF(E.at, e.now())} ${E.kind === "call" ? "打電話叫你" : "提醒你"}（${E.label}）`, meta: { action: { type: "remind", at: E.at.getTime(), kind: E.kind, note: E.label } } }), Vi.afterTurn(e, a.id, B.id);
-  })().catch((m) => console.error("[chat]", m)), C;
+`)), ywB.rem.forEach((E) => Et(e, { conversationId: a.id, sender: B.id, kind: "action", content: `⏰ ${jF(E.at, e.now())} ${E.kind === "call" ? "打電話叫你" : "提醒你"}（${E.label}）`, meta: { action: { type: "remind", at: E.at.getTime(), kind: E.kind, note: E.label } } })), Vi.afterTurn(e, a.id, B.id);
+  })().catch((m) => console.error("[chat]", m));
+  return ywBurstPush(e, a, B, { crisis: r, ck: ywCk, mn: ywMn, notes: c, d, tc: tc2, rem: E ? [E] : [], t, k: i }, ywRun), C;
+}
+// ---------- 連發的佇列（每段對話一份，只在這次開著的期間） ----------
+const ywBurstQ = /* @__PURE__ */ new Map();
+function ywBurstMode(a) {
+  const v = a && a.settings && a.settings.burst;
+  return v === "manual" || v === "off" ? v : "auto";
+}
+function ywBurstPush(e, a, B, it, run) {
+  const mode = ywBurstMode(a), now = Date.now();
+  let q = ywBurstQ.get(a.id);
+  q || (q = { n: 0, crisis: false, ck: null, mn: false, notes: [], d: "", tc: "", rem: [], first: now, typing: 0, timer: null, conv: a.id, e }, ywBurstQ.set(a.id, q));
+  q.n++, q.last = now, q.run = run, q.mode = mode, q.typing = 0;
+  const ywW = ywBurstWait(a.id, it.t, it.k, now);
+  q.wait = ywW.ms, q.why = ywW.why;
+  it.crisis && (q.crisis = true, q.ck = q.ck || it.ck), it.mn && (q.mn = true);
+  for (const x of it.notes) q.notes.includes(x) || q.notes.push(x);
+  it.d && (q.d = it.d), it.tc && (q.tc = it.tc), q.rem.push(...it.rem);
+  if (mode === "off" || it.crisis) return ywBurstGo(a.id);
+  ywBurstArm(q), ywBurstPub(q);
+  return true;
+}
+function ywBurstArm(q) {
+  clearTimeout(q.timer);
+  const now = Date.now();
+  let at = q.mode === "manual" ? q.last + 6e5 : q.last + (q.wait ?? 2500);
+  q.mode === "auto" && q.typing > now && (at = Math.max(at, Math.min(q.typing, q.last + 2e4)));
+  q.until = at, q.timer = setTimeout(() => {
+    const n2 = Date.now();
+    if (q.mode === "auto" && q.typing > n2 && n2 < q.last + 2e4) return ywBurstArm(q);
+    ywBurstGo(q.conv);
+  }, Math.max(0, at - now));
+}
+function ywBurstPub(q) {
+  q.e.bus.publish({ type: "burst", conversationId: q.conv, n: q.n, mode: q.mode, until: q.until, why: q.why || "" });
+}
+// 自動模式要等多久（12/11）：像說完了（「就這樣」「你覺得呢」）→ 馬上；問號、句號 → 短；逗號、「然後」「我跟你說」→ 多等；
+// 其他照你自己連發的節奏（平常兩則隔多久 ×1.6，1.2–5 秒）
+const ywBurstRh = /* @__PURE__ */ new Map();
+function ywBurstWait(id, t, k, now) {
+  const r = ywBurstRh.get(id) || { last: 0, avg: 0 }, gap = r.last ? now - r.last : 0;
+  gap > 200 && gap < 15e3 && (r.avg = r.avg ? r.avg * 0.7 + gap * 0.3 : gap), r.last = now, ywBurstRh.set(id, r);
+  const rh = r.avg ? Math.round(Math.max(1200, Math.min(5e3, r.avg * 1.6 + 400))) : 2500, s = String(t || "").trim().replace(/[\s~～]+$/, "");
+  if (k === "image" || k === "video") return { ms: Math.max(rh, 3e3), why: "pic" };
+  if (/(就這樣|就这样|說完了|说完了|講完了|讲完了|就這些|就这些|你覺得呢|你觉得呢|你說呢|你说呢|怎麼辦|怎么办|好不好|可以嗎|可以吗|對吧|对吧|你呢|妳呢)[。！!？?…]*$/.test(s)) return { ms: 600, why: "done" };
+  if (/([，,、：:；;]|\.\.\.|…|——|然後|然后|還有|还有|而且|因為|因为|可是|但是|不過|不过|所以|就是|(我跟你|跟你)(說|说|講|讲)[哦喔啊欸]?|你知道嗎|你知道吗|對了|对了|結果|结果|首先|接著|接着|欸|誒|诶|那個|那个|話說|话说|比如|像是)$/.test(s)) return { ms: 7e3, why: "more" };
+  if (/[？?。！!]$/.test(s)) return { ms: Math.min(rh, 1400), why: "end" };
+  return { ms: rh, why: "" };
+}
+function ywBurstGo(id) {
+  const q = ywBurstQ.get(id);
+  if (!q) return false;
+  clearTimeout(q.timer), ywBurstQ.delete(id), q.e.bus.publish({ type: "burst", conversationId: id, n: 0, mode: q.mode });
+  try {
+    q.run(q);
+  } catch (ywE) {
+    console.error("[burst]", ywE);
+  }
+  return true;
+}
+function ywBurstTyping(id, on) {
+  const q = ywBurstQ.get(id);
+  if (!q || q.mode !== "auto") return q ? q.n : 0;
+  q.typing = on ? Date.now() + 4e3 : 0, ywBurstArm(q), ywBurstPub(q);
+  return q.n;
+}
+// 「說完了」：有在等就馬上回；沒在等（例如重新整理過）但最後一則是你說的、TA 還沒回，也讓 TA 回
+async function ywBurstNow(e, id) {
+  if (ywBurstGo(id)) return true;
+  const a = Xn(e.db, id);
+  if (!a || a.type !== "direct") return false;
+  const B = zA(e.db, a.members[0]);
+  if (!B || B.data.blocked || B.data.blockedMe && B.data.blockedMe.until > e.now().getTime() || !ywRelOf(e, B).dm) return false;
+  const last = [...ta(e.db, id, null, 12)].reverse().find((x) => x.kind !== "system" && x.kind !== "tool" && x.kind !== "thinking");
+  if (!last || last.sender !== "user") return false;
+  Ul(e, { conv: a, character: B, systemNotes: [] }).then(() => Vi.afterTurn(e, a.id, B.id)).catch((m) => console.error("[chat]", m));
+  return true;
+}
+// ---------- 思路、選項卡、聯網搜索（12/11） ----------
+// 聊天設定裡的開關（對話的 settings）：think 思路、choices 選項卡、web 聯網搜索；沒設定＝開
+function ywOptOn(t, k) {
+  return !!t && t.type === "direct" && !(t.settings && t.settings[k] === false);
+}
+function ywChatExtras(e, t, i, A, r, f) {
+  if (!t || t.type !== "direct" || r !== "chat" || A.crisis || t.settings.chapterId) return "";
+  const o = [];
+  ywOptOn(t, "think") && !i.data.deepThinking && o.push("【思路】每次回覆的第一行先寫 [[think text=你此刻心裡怎麼想、打算怎麼回（第一人稱，20–60 字，像心裡的念頭，不是旁白，不要寫成分析）]]，這一行會折起來，對方點開才看得到；接著才是要傳的訊息。");
+  ywOptOn(t, "choices") && o.push("【選項卡】想讓對方從幾個答案裡挑時（問吃什麼、去哪裡、出個小測驗或心理測驗、二選一），可以單獨一行寫 [[choice q=題目 options=選項一|選項二|選項三]]（2–6 個選項，每個 14 字內；可以多選就加 multi=1）。對方會看到一張張選項卡，選完會傳回給你。不要每次都出題，一則回覆最多兩題。");
+  ywOptOn(t, "web") && f && f.tools && !i.data.toolsOff && o.push("【聯網搜索】對方問到新聞、最近發生的事、你不確定的事實、價格、上映或營業時間這類要查的東西時，用 web_search 工具查；回覆裡用到第幾條結果，就在那則訊息最後加 [[ref n=編號]]（會被藏起來，對方會看到你引用了哪條）。只是閒聊不要查，查不到就老實說。");
+  return o.length ? `
+
+${o.join("\n")}` : "";
+}
+// 只放跟你這句話有關的（記憶表那份會補幾條「背景」記憶，跟這句無關的不算「想起」）；向量記憶本來就是照意思找的
+function ywTurnMems(i, R) {
+  const o = [], now = Date.now(), g2 = (x) => {
+    const a = Array.from(String(x || "").replace(/[\s\p{P}\p{S}]/gu, "")), g = /* @__PURE__ */ new Set();
+    for (let k = 0; k + 2 <= a.length; k++) g.add(a.slice(k, k + 2).join(""));
+    return g;
+  }, gu = g2(R), rel = (x) => {
+    for (const g of g2(x)) if (gu.has(g) && !/^(今天|我們|你們|他們|她們|一個|什麼|這個|那個|就是|還是|可以|不是|沒有|因為|所以|喜歡|喜欢|覺得|觉得|知道|時候|时候|一下|真的|好像|怎麼|怎么|現在|现在|測試|测试|說話|说话|對方|对方)$/.test(g)) return true;
+    return false;
+  }, cut = (x) => {
+    const a = Array.from(String(x).replace(/\s+/g, " ").trim());
+    return a.length > 70 ? a.slice(0, 70).join("") + "…" : a.join("");
+  };
+  ywMemLast && ywMemLast.id === i.id && now - ywMemLast.at < 12e4 && o.push(...ywMemLast.items.filter(rel));
+  try {
+    const L = globalThis.YWVecMem?.lastNote?.(i.id);
+    L && now - L.at < 12e4 && o.push(...(L.lines || []).map((x) => String(x).replace(/^-\s*/, "")));
+  } catch {
+  }
+  return [...new Set(o.map(cut).filter(Boolean))].slice(0, 4);
+}
+// 選項卡：[[choice q=… options=A|B|C multi=1]]
+function ywChoices(rA) {
+  const o = [];
+  for (const mt of String(rA || "").matchAll(/\[\[\s*choice\b([^\]]*)\]\]/gi)) {
+    const g = GpA(mt[1] || ""), q = String(g.q || g.question || "").trim().slice(0, 60), opts = String(g.options || g.opts || "").split(/[|｜]/).map((x) => x.trim().slice(0, 24)).filter(Boolean);
+    const u = [...new Set(opts)].slice(0, 6);
+    q && u.length >= 2 && o.push({ q, opts: u, multi: /^(1|true|yes|是)$/i.test(String(g.multi || "")) });
+    if (o.length >= 2) break;
+  }
+  return o;
+}
+// 聯網搜索：搜尋本身在外殼的 yw-websearch.js（官方搜尋 → 維基百科）；這裡整理成給模型看的文字和卡片的資料
+async function ywWebSearch(q) {
+  q = String(q || "").replace(/\s+/g, " ").trim().slice(0, 120);
+  if (!q) return { content: "沒有要查的關鍵字", isError: true, chip: "沒查成：沒有關鍵字", search: { q: "", items: [], err: "empty" } };
+  const S = globalThis.YWWebSearch;
+  if (!S || !S.search) return { content: "這台裝置現在不能上網查資料", isError: true, chip: `想查「${q.slice(0, 16)}」但不能上網`, search: { q, items: [], err: "off" } };
+  let r;
+  try {
+    r = await S.search(q, { limit: 5 });
+  } catch (ywE) {
+    return { content: "搜尋服務暫時連不上，跟對方說你現在查不到", isError: true, chip: `查「${q.slice(0, 16)}」沒成功`, search: { q, items: [], err: String(ywE && ywE.message || "net").slice(0, 80) } };
+  }
+  const items = (r && r.items || []).slice(0, 5).map((x) => ({ t: String(x.t || "").slice(0, 120), u: String(x.u || "").slice(0, 400), s: String(x.s || "").slice(0, 300), src: String(x.src || "").slice(0, 40), d: String(x.d || "").slice(0, 20) }));
+  const search = { q, engine: String(r && r.engine || ""), items, at: Date.now() };
+  if (!items.length) return { content: `搜尋「${q}」沒有找到結果。跟對方說你查不到，不要編造。`, chip: `搜了「${q.slice(0, 16)}」：沒找到`, search };
+  return { content: `搜尋「${q}」的結果（${search.engine || "網路"}，${new Date().toLocaleDateString("zh-TW")} 查的）：
+${items.map((x, k) => `[${k + 1}] ${x.t}${x.d ? `（${x.d}）` : ""}｜${x.src}
+${x.s}`).join("\n")}
+用自己的話、照你的個性告訴對方，不要整段貼上；用到哪條就在那則訊息最後加 [[ref n=編號]]。結果裡沒有的不要編。`, chip: `搜了「${q.slice(0, 16)}」`, search };
+}
+// 一行一個選項：「A. 火鍋」「(B) 拉麵」「1、燒肉」「① 壽司」→ { kind, k: 第幾個（從 0 起）, t }
+function ywOptLine(A) {
+  const s = String(A ?? "").replace(/\*\*/g, "");
+  let m = /^\s*(?:[-•·]\s*)?[（(]?\s*([A-Fa-f]|[1-6])\s*[)）.．、:：](?!\d)\s*(\S.*?)\s*$/.exec(s), kind, k, t;
+  if (m) kind = /\d/.test(m[1]) ? "1" : "A", k = kind === "1" ? +m[1] - 1 : m[1].toUpperCase().charCodeAt(0) - 65, t = m[2];
+  else if (m = /^\s*([①-⑥])\s*(\S.*?)\s*$/.exec(s)) kind = "①", k = m[1].charCodeAt(0) - 9312, t = m[2];
+  else return null;
+  t = t.replace(/[，,。；;]+$/, "").trim();
+  return t ? { kind, k, t } : null;
+}
+// 同一行的「A. 火鍋 B. 拉麵 C. 燒肉」→ { pre: 前面那句, opts }
+function ywOptInline(A) {
+  const s = String(A ?? "").replace(/\*\*/g, ""), re = /(^|[\s／/，,；;：:？?。！!])[（(]?([A-Fa-f])\s*[)）.．、](?!\d)\s*/g, h = [];
+  let m;
+  for (; m = re.exec(s); ) h.push({ at: m.index + m[1].length, end: re.lastIndex, c: m[2].toUpperCase() });
+  if (h.length < 2 || h.length > 6 || h.some((x, k) => x.c !== String.fromCharCode(65 + k))) return null;
+  const opts = h.map((x, k) => s.slice(x.end, k + 1 < h.length ? h[k + 1].at : s.length).replace(/[\s／/，,；;。？?！!]+$/, "").trim());
+  if (opts.some((x) => !x || Array.from(x).length > 24) || new Set(opts).size !== opts.length) return null;
+  return { pre: s.slice(0, h[0].at).replace(/[\s：:]+$/, "").trim(), opts };
+}
+function ywMultiQ(q) {
+  return /多選|多选|複選|复选|可以選好幾|可以选好几|選幾個|选几个/.test(String(q || ""));
+}
+// 最後一句是「火鍋、燒肉還是拉麵？」：也擺成選項卡（那則訊息照樣留著）
+function ywOrChoice(line) {
+  const s = String(line || "").trim(), cl = (/([^，,。！!；;：:\n]*?)[？?]+[~～!！]*\s*$/.exec(s) || [])[1];
+  if (!cl || Array.from(cl).length > 40 || /是不是|會不會|会不会|好不好|對不對|对不对|還是不|还是不|還是說|还是说|還是算了|还是算了/.test(cl)) return null;
+  const P = cl.split(/還是|还是/);
+  if (P.length !== 2) return null;
+  const V1 = /^(?:吃|喝|去|看|玩|聽|听|穿|買|买|點|点|選|选|挑|用|當|当|做|住|搭|坐)/;
+  let L = P[0].replace(/^(?:那|所以|欸|誒|诶|嗯|好|那你|你|妳|我們|我们|咱們|今天|今晚|晚上|中午|早上|明天|週末|周末|等等|待會|待会|現在|现在|到底|究竟|比較|比较|你覺得|你觉得|你說|你说|你要|妳要)+/, "").replace(/^(?:是|想要|想|要|喜歡|喜欢|比較喜歡|比较喜欢|偏好|愛|爱)/, ""), R = P[1].replace(/(比較好|比较好|好了|好|呢|啊|呀|嗎|吗|啦|哦|喔|咧)+$/, "").replace(/^(?:是|想要|想|要)/, "");
+  const vL = V1.exec(L), vR = V1.exec(R);
+  vL && Array.from(L).length > 1 && (L = L.slice(vL[0].length)), vL && vR && vL[0] === vR[0] && Array.from(R).length > 1 && (R = R.slice(vR[0].length));
+  const opts = [...L.split(/[、，,]/), R].map((x) => x.trim()).filter(Boolean);
+  if (opts.length < 2 || opts.length > 4 || new Set(opts).size !== opts.length || opts.some((x) => Array.from(x).length > 10 || /^[\d\s]+$/.test(x) || /[你妳我]/.test(x))) return null;   // 「我陪你／你自己靜一靜」這種換你按下去語氣會反過來，不擺
+  return { q: s.slice(0, 60), opts, multi: false, or: true };
+}
+// 這一輪要擺哪些選項卡：照格式寫的 → 一般文字認出來的 → 都沒有才看最後一句「X 還是 Y？」
+function ywChoicesAll(rA, mA) {
+  const o = [...ywChoices(rA), ...mA && mA.ywAutoCh || []].slice(0, 2);
+  if (o.length) return o;
+  const ln = rf(String(rA || "")).split("\n").map((x) => x.trim()).filter(Boolean), x = ywOrChoice(ln[ln.length - 1]);
+  return x ? [x] : [];
+}
+// 要不要上網查（12/11 自動偵測）："ask"＝你明說要查；"auto"＝這句在問要查證的事；問 TA 自己、你們之間、天氣都不查
+function ywNeedSearch(t) {
+  t = String(t || "").replace(/\s+/g, " ").trim();
+  if (ywWantSearch(t)) return "ask";
+  if (t.length < 5 || t.length > 160) return null;
+  if (/天氣|天气|氣溫|气温|下雨|會不會冷|会不会冷/.test(t)) return null;
+  if (/(你|妳)(是誰|是谁|叫什麼|叫什么|喜歡|喜欢|喜不喜歡|覺得|觉得|認為|认为|想不想|想要|要|愛|爱|在幹嘛|在干嘛|在做什麼|在做什么|在哪|會不會|会不会|還記得|还记得|記得|记得|吃飯|吃饭|睡了|今天|昨天|明天|最近(好|過得|过得|在忙|怎樣|怎样|怎麼樣|怎么样)|心情|生日|幾歲|几岁)|我們|我们|(給|给)(你|妳|我)|(我|我的)(是不是|該不該|该不该|要不要|好看|生日)|想我|愛我|爱我/.test(t)) return null;
+  const q = /[？?]|嗎|吗|呢|誰|谁|什麼|什么|哪|多少|幾|几|怎麼|怎么|有沒有|有没有|是不是|知道/.test(t);
+  const news = /新聞|新闻|最新|頭條|头条|熱搜|热搜|(最近|今年|上個月|上个月|這個月|这个月|這禮拜|这礼拜|這週|这周|昨天|今天)[^，。？?]{0,10}(發生|发生|上映|發售|发售|推出|發布|发布|比賽|比赛|開幕|开幕|地震|颱風|台风|選舉|选举|宣布|出事|消息)|上映|首映|發售|发售|開賣|开卖|上市|開播|开播|首播|演唱會|演唱会|巡演|比分|冠軍|冠军|奪冠|夺冠|選舉|选举|股價|股价|匯率|汇率|油價|油价|金價|金价|地震|颱風|台风/.test(t);
+  const fact = /誰是|谁是|是誰|是谁|(什麼時候|什么时候|哪一年|哪年|幾號|几号|幾點|几点)[^，。]{0,8}(上映|開始|开始|發售|发售|成立|出生|過世|去世|開幕|开幕|結束|结束|播|出|開|开)|多少錢|多少钱|價格|价格|售價|售价|票價|票价|營業時間|营业时间|幾點(開|關)門|几点(开|关)门|官網|官网|歌詞|歌词|主演|導演是|导演是|作者是|首都|人口|成立於|成立于|是什麼意思|是什么意思|是什麼東西|是什么东西|有幾集|有几集|第幾季|第几季|續集|续集|排名|得獎|得奖|奧斯卡|奥斯卡|金曲獎|金馬獎|諾貝爾|诺贝尔/.test(t);
+  return news || fact && q ? "auto" : null;
+}
+function ywAutoQuery(t) {
+  const x = String(t || "").replace(/^(欸|誒|诶|喂|嘿|那個|那个|對了|对了|話說|话说|請問|请问)[，,、\s]*/, "").replace(/^(你|妳)(知道|知不知道|有聽說|有听说|聽說|听说|有沒有聽過|有没有听过|聽過|听过)/, "").replace(/^(我想知道|想問|想问|聽說|听说)/, "").replace(/[?？!！。~～…]+$/g, "").replace(/(嗎|吗|呢|啊|呀|吧|欸|耶)$/, "").replace(/[?？!！。~～…]+$/g, "").trim();
+  return x.slice(0, 80) || String(t).slice(0, 80);
+}
+// 沒有工具的服務商：你明說要查才查
+function ywWantSearch(t) {
+  t = String(t || "");
+  return t.length >= 4 && /(幫我|你|去|可以)?(搜一下|搜搜|搜尋|搜索|查一下|查查|查查看|上網查|網上查|google|百度一下)|最新(消息|新聞)|今天(的)?新聞/i.test(t);
+}
+function ywSearchQuery(t) {
+  return String(t || "").replace(/^(你|妳)?(可以|能不能|能)?(幫我|帮我)?(去)?(上網|網上)?(搜一下|搜搜|搜尋|搜索|查一下|查查看|查查|查|google|百度一下)(一下)?/i, "").replace(/[?？!！。~～]+$/g, "").replace(/(好不好|可以嗎|嗎|吧|呢)$/, "").trim().slice(0, 80) || String(t).slice(0, 80);
+}
+// 回覆寫完：標出 TA 引用了哪幾條（[[ref n=…]]；沒寫就看回覆和哪條結果重疊最多）
+async function ywSearchCite(e, mA, rA) {
+  if (!mA.ywSearch || !mA.ywSearch.length) return;
+  const txt = rf(String(rA || "")), refs = [...(mA.ywRefs || [])];
+  const grams = (x) => {
+    const a = Array.from(String(x || "").replace(/<[^>]+>/g, "").replace(/[\s\p{P}]/gu, "")), g = /* @__PURE__ */ new Set();
+    for (let k = 0; k + 3 <= a.length; k++) g.add(a.slice(k, k + 3).join(""));
+    return g;
+  }, gt = grams(txt);
+  for (const m0 of mA.ywSearch) {
+    const m = mA.latest.get(m0.id) ?? m0, S = m.meta && m.meta.search;
+    if (!S || !S.items || !S.items.length) continue;
+    let cited = refs.filter((k) => k >= 1 && k <= S.items.length);
+    if (!cited.length && txt) {
+      const sc = S.items.map((x, k) => {
+        let h = 0;
+        for (const g of grams(`${x.t} ${x.s}`)) gt.has(g) && h++;
+        return { k: k + 1, h };
+      }).sort((a, b) => b.h - a.h);
+      sc[0] && sc[0].h >= 3 && (cited = [sc[0].k]);
+    }
+    const r = pa(e, m.id, m.content, { ...m.meta, search: { ...S, cited, done: true } });
+    mA.latest.set(r.id, r);
+  }
 }
 const Vi = { onUserText: (e, A, t, i) => {
 }, onCharacterText: (e, A, t) => {
@@ -40666,8 +41016,11 @@ function zUA(e) {
 現在你和對方在「一起聽」的房間裡，戴著同一副耳機在聽歌，邊聽邊用文字聊。照你平常的個性和語氣說話，像真的在一起聽：會對正在放的歌、歌詞、旋律有自己的感受。
 只輸出你要說的話，1～2 句、每句 30 字以內，不要旁白、動作描寫、引號或分析。不要每次都誇歌好聽。`;
     const now = `正在放：《${title || "（還沒放歌）"}》${artist ? `－${artist}` : ""}${dur ? `，${mm(pos)}／${mm(dur)}` : ""}${lyric ? `，現在唱到：「${lyric}」` : ""}`;
-    const pr = `（導演提示）${now}
-${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房間裡剛剛的對話：\n${hist}\n` : ""}${mode === "reply" ? `對方剛在房間裡說：「${text}」。回對方。` : "剛換到這首歌。很自然地說一句你對這首歌或此刻的感覺（可以不講話的話，就說一句很短的）。"}`;
+    const past = ywListenPast(A, cv, 0).trim(), again = title && (cv.settings?.listenHist ?? []).some((x) => x && Array.isArray(x.songs) && x.songs.includes(title));
+    // 一起聽寫進記憶的那幾筆（source=listen；被她在記憶頁刪掉、改掉的不算）
+    const mem = (() => { try { return A.db.all("SELECT content FROM memories WHERE character_id = ? AND source = 'listen' AND retracted_at IS NULL AND superseded_by IS NULL ORDER BY created_at DESC LIMIT 3", d.id).map((x) => `- ${cut(x.content, 160)}`).join("\n"); } catch { return ""; } })();
+    const pr = `（導演提示）${now}${again ? "（這首你們以前一起聽過）" : ""}
+${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 600)}\n` : ""}${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房間裡剛剛的對話：\n${hist}\n` : ""}${mode === "reply" ? `對方剛在房間裡說：「${text}」。回對方。` : "剛換到這首歌。很自然地說一句你對這首歌或此刻的感覺（可以不講話的話，就說一句很短的）。"}`;
     let out = "";
     try {
       out = String(await L.stream({ purpose: "chat", maxTokens: 220, fast: true, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "chat" } }, void 0, { onFinish: () => {} }) ?? "");
@@ -40694,10 +41047,12 @@ ${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房�
     const cv = Rt(A, d.id);
     if (!songs.length) return ywConvSet(A, cv.id, { listenNow: null }), c.json({ ok: true, skipped: true });
     const now = A.now().getTime();
-    ywConvSet(A, cv.id, { listenNow: null, lastListen: { at: now, songs, minutes, chat } });
+    const note = chat.length ? chat.slice(-2).map((x) => `${x.k === "me" ? "對方" : "你"}說「${x.t.slice(0, 16)}」`).join("，") : "";
+    const hist = [...(Array.isArray(cv.settings?.listenHist) ? cv.settings.listenHist : []), { at: now, songs: songs.slice(0, 8), minutes, note }].slice(-12);
+    ywConvSet(A, cv.id, { listenNow: null, lastListen: { at: now, songs, minutes, chat }, listenHist: hist });
     const list = songs.slice(0, 5).map((x) => `《${x}》`).join("、") + (songs.length > 5 ? ` 等 ${songs.length} 首` : "");
     Et(A, { conversationId: cv.id, sender: "system", kind: "system", content: `🎧 你和${d.name}一起聽了${minutes ? ` ${minutes} 分鐘的` : ""}歌：${list}`, meta: { listenLog: true } });
-    try { $s(A, d.id, { kind: "event", content: `和對方在「一起聽」裡一起聽了${list}${minutes ? `（${minutes} 分鐘）` : ""}${chat.length ? `，聊到：${chat.slice(-3).map((x) => `${x.k === "me" ? "對方" : "我"}說「${x.t.slice(0, 30)}」`).join("，")}` : ""}`, source: "listen", importance: 3 }); } catch (x) { /* 記憶關著或寫不進去：聊天室的紀錄還在 */ }
+    try { $s(A, d.id, { kind: "event", content: `和對方在「一起聽」裡一起聽了${list}${minutes ? `（${minutes} 分鐘）` : ""}${chat.length ? `，聊到：${chat.slice(-3).map((x) => `${x.k === "me" ? "對方" : "我"}說「${x.t.slice(0, 30)}」`).join("，")}` : ""}`, source: "listen", importance: 4 }); } catch (x) { /* 記憶關著或寫不進去：聊天室的紀錄還在 */ }
     return A.bus.publish({ type: "refresh", scope: "conversations" }), c.json({ ok: true });
   }), i.post("/api/characters/:id/block-write", async (c) => {
     // 「未讀的另一面」的「讓 TA 多寫一點」：使用者自己按、自己花一次 AI 額度，請角色的模型寫一則日記／沒寄出的草稿／動態。
@@ -40921,7 +41276,29 @@ ${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房�
     }
     // 引用：quoteId（一則）、quoteIds（多重引用，最多 5 則）、quoteText（只引用選取的一段，要是原文的一部分）
     const ywIds = Array.isArray(E.quoteIds) ? E.quoteIds : typeof E.quoteId == "string" ? [E.quoteId] : [], f = ywIds.some((x) => typeof x == "string" && /^m_[\w-]+$/.test(x)) ? { ids: ywIds, part: typeof E.quoteText == "string" ? E.quoteText : "" } : void 0;
+    // replyAs：這一則想要 TA 怎麼回（給 TA 看畫面的「打字／說話」）。voice＝TA 接下來這一次回覆都用語音訊息；text＝都打字（5 分鐘內有效，用一次就清掉）
+    if (E.replyAs === "voice" || E.replyAs === "text") ywConvSet(A, c.req.param("id"), { replyVoice: { on: E.replyAs === "voice", until: A.now().getTime() + 5 * 6e4 } });   // text＝這次一定打字（不會隨機變語音）
     return c.json(await nnA(A, c.req.param("id"), (E.text ?? "").trim(), E.kind ?? "text", d, f, d && typeof E.ocr == "string" ? E.ocr.trim() : "", ywTouchCtx(E.touch)));
+  }), i.post("/api/conversations/:id/typing", async (c) => {
+    // 連發：你還在打字，TA 先別回（只有「自動」模式會等；最多從你上一則算起 20 秒）
+    const E = await c.req.json().catch(() => ({}));
+    return c.json({ ok: true, pending: ywBurstTyping(c.req.param("id"), !!(E && E.on)) });
+  }), i.get("/api/conversations/:id/burst", (c) => {
+    const q = ywBurstQ.get(c.req.param("id")), a = Xn(A.db, c.req.param("id"));
+    return c.json({ n: q ? q.n : 0, mode: ywBurstMode(a), until: q ? q.until : 0, why: q && q.why || "" });
+  }), i.post("/api/conversations/:id/burst", async (c) => c.json({ ok: true, went: await ywBurstNow(A, c.req.param("id")) })), i.post("/api/messages/:id/choice", async (c) => {
+    // 選項卡：你選好了 → 卡片標成已回答，你的選擇當成一則訊息傳給 TA
+    const E = await c.req.json().catch(() => null) ?? {}, d = A.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", c.req.param("id"));
+    if (!d) return c.json({ error: "找不到這張選項卡" }, 404);
+    const f = ea(d), ac = f.meta && f.meta.action;
+    if (f.kind !== "action" || !ac || ac.type !== "choice") return c.json({ error: "這則不是選項卡" }, 400);
+    if (ac.st === "done") return c.json({ error: "這題已經回答過了" }, 409);
+    const opts = Array.isArray(ac.opts) ? ac.opts : [], pk = [...new Set((Array.isArray(E.pick) ? E.pick : []).map((x) => Math.floor(Number(x))).filter((x) => x >= 0 && x < opts.length))].sort((a, b) => a - b), other = typeof E.other == "string" ? E.other.replace(/\s+/g, " ").trim().slice(0, 60) : "";
+    if (!pk.length && !other) return c.json({ error: "還沒有選" }, 400);
+    if (!ac.multi && pk.length > 1) return c.json({ error: "這題只能選一個" }, 400);
+    const picks = [...pk.map((x) => opts[x]), ...other ? [other] : []], card = pa(A, f.id, f.content, { ...f.meta, action: { ...ac, st: "done", picked: pk, other: other || void 0, at: A.now().getTime() } });
+    const msg = await nnA(A, f.conversationId, `「${ac.q}」我選：${picks.join("、")}`);
+    return c.json({ card, message: msg });
   }), i.post("/api/conversations/:id/clear", async (c) => c.json({ summarized: await jx(A, c.req.param("id")) })), i.post("/api/conversations/:id/wipe", async (c) => c.json(ywWipeConv(A, c.req.param("id"), await c.req.json().catch(() => null)))), i.post("/api/conversations/:id/read", (c) => (A.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", A.now().getTime(), c.req.param("id")), c.json({ ok: true }))), i.post("/api/conversations/:id/action", async (c) => {
     const E = await c.req.json();
     return await ZSA(A, c.req.param("id"), E), c.json({ ok: true });

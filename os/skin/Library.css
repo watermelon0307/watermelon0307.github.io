@@ -1,6 +1,6 @@
-/* 角色庫（Library）的統一介面：霧 Mist（淺色預設＋夜）（os/skin/kit.css）
-   角色庫沒有主題選單。角色肖像、四個世界（都市／古風／幻想／仿生）各自的標籤色與詳情封面色是內容，保留；
-   外框換成同一套：霧白底、磨砂白卡、36px 圓鈕、宋體標題、實心墨色主要按鈕、實色抽屜；英文小標與英文大標題已從 library.js 換成中文。 */
+/* 角色搜尋（Library.html，2026-12 取代舊的角色庫）沿用的抽屜與社群畫面：.lb-*（加入前的表單、上傳、我的上傳）
+   這些規則都只用 --wk-* 變數；角色搜尋自己是深藍（os/hub.css 在 #lbroot.hb 上把 --wk-* 換成深藍那一組，也壓過下面的根節點），
+   所以這裡不用改顏色。舊的角色庫畫面（library.js）已經刪掉。 */
 html.wk #lbroot {
   --ink: var(--wk-ink); --sub: var(--wk-ink-2); --dim: var(--wk-ink-3); --line: var(--wk-line); --card: var(--wk-surface);
   background: var(--wk-bg); color: var(--wk-ink); font-family: var(--wk-sans);

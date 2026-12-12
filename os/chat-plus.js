@@ -258,7 +258,7 @@
       return Object.assign(vm, o);
     }
 
-    // ---------- 加號面板：照片換成真的；加上拍照、讀圖片文字、紅包封面 ----------
+    // ---------- 加號面板：照片換成真的；加上拍照（讀圖片文字在照片裡、紅包封面在紅包裡） ----------
     function tool(n, icon, bg, ic, run) { return { n: n, icon: icon, bg: bg, ic: ic, run: run, btn: true, link: false, href: '' }; }
     function tools(list, who) {
       var out = list.map(function (o) {
@@ -267,10 +267,8 @@
       });
       var at = out.findIndex(function (o) { return o.n === '照片'; }) + 1 || out.length;
       out.splice(at, 0,
-        tool('拍照', 'M4 8h3l1.6-2.5h6.8L17 8h3v11H4zM12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z', 'rgba(111,180,255,.16)', '#9FCAFF', function () { inst.setState({ sheet: '' }); picSheet(who, 'look', 'camera'); }),
-        tool('讀圖片文字', 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9.5h8M8 12.5h8M8 15.5h5', 'rgba(127,227,189,.16)', '#7FE3BD', function () { inst.setState({ sheet: '' }); picSheet(who, 'ocr', ''); }));
-      var ti = out.findIndex(function (o) { return o.n === '轉帳'; }) + 1 || out.length;
-      out.splice(ti, 0, tool('紅包封面', 'M6 3.5h12a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM5 9.5c4.4 2.8 9.6 2.8 14 0M12 12.6a1.7 1.7 0 1 0 0 .01', 'linear-gradient(135deg, rgba(255,108,140,.32), rgba(255,214,120,.26))', '#FFE2B0', function () { inst.setState({ sheet: '' }); coverSheet(who); }));
+        tool('拍照', 'M4 8h3l1.6-2.5h6.8L17 8h3v11H4zM12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z', 'rgba(111,180,255,.16)', '#9FCAFF', function () { inst.setState({ sheet: '' }); picSheet(who, 'look', 'camera'); }));
+      // 讀圖片文字併進「照片」（傳照片那頁可以選「讀出圖片文字」）；紅包封面併進「紅包」（發紅包那頁的「封面設定」）——她 12/12
       // 一起看影片、請 TA 唱歌：快捷鈕拿掉之後放在加號面板
       var c0 = chOf(who);
       if (W.live && c0) out.push(
@@ -1109,6 +1107,8 @@
       }
       wallet().then(function (w) { if (w && inst.state.pay) inst.setState({ coins: Math.floor((+w.user || 0) * cur.per) }); });
     };
+    // 發紅包／轉帳那頁的「封面設定」：預設封面、TA 發的封面（原本加號面板的「紅包封面」）
+    inst.payCover = function () { var p = inst.state.pay; coverSheet(inst.state.who, p && p.kind === 'tf' ? 'tf' : 'rp'); };
     inst.payOk = function () {
       var s = inst.state, p = s.pay, who = s.who, ch = chOf(who);
       if (!p || p.ph !== 'confirm') return;
@@ -1130,8 +1130,8 @@
     };
 
     // 封面：我發的紅包、我發的轉帳、TA 發的（紅包和轉帳一起），各自一個；也可以用自己的照片
-    function coverSheet(who) {
-      var nm = nameOf(who), tab = 'rp';
+    function coverSheet(who, tab0) {
+      var nm = nameOf(who), tab = tab0 === 'tf' ? 'tf' : 'rp';
       var el = overlay('xp-sheet xp-cover', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div>' +
         '<h3>紅包與轉帳封面</h3><div class="xp-tabs" role="tablist"><button type="button" role="tab" data-x="tab" data-v="rp">我發的紅包</button><button type="button" role="tab" data-x="tab" data-v="tf">我發的轉帳</button><button type="button" role="tab" data-x="tab" data-v="npc">' + esc(nm) + ' 發的</button></div>' +
         '<div class="xp-cv-grid" data-grid></div><p class="xp-note" data-note></p><input type="file" accept="image/*" data-in="up" hidden></div>', '紅包封面');
@@ -1152,6 +1152,12 @@
       }
       function save(v) {
         if (tab === 'npc') coverSet(who, 'npc', v); else coverSet(who, tab, v);
+        // 正在發同一種（紅包或轉帳）：這一封也一起換
+        var pp = inst.state.pay;
+        if (tab !== 'npc' && pp && pp.kind === tab && pp.ph === 'form') {
+          var im = v.k === 'custom' ? (inst.mimgGet ? inst.mimgGet(v.mimg) : '') : '';
+          if (v.k !== 'custom' || im) inst.setState({ pay: Object.assign({}, pp, { skin: v.k, img: im }) });
+        }
         paint(); refresh();
         var r = (inst.MSKIN || []).find(function (x) { return x[0] === v.k; });
         flash('已換成「' + (v.k === 'custom' ? '我的照片' : r ? r[1] : v.k) + '」');

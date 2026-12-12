@@ -1,6 +1,6 @@
 # 餘溫 WARMTH OS · 交接文件
 
-更新：2026-12-10 23:25（台北）｜交接時 HEAD 見文末「提交紀錄」
+更新：2026-12-11（台北）｜交接時 HEAD 見文末「提交紀錄」
 
 這份文件給接手的人（或下一個 Claude 對話）。照著做就能在十分鐘內接上手，不必重讀歷史對話。
 
@@ -242,9 +242,56 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - AI 服務頁上方的「選擇智能模型」：換的是「餘溫官方」服務的模型，不是預設時會一起設為預設；齒輪打開調配台。
 - 品牌文件裡的「自主模式」「工具模式」沒做成運行模式：要真的接排程和工具，提示詞做不到。
 
+## 7f. 聊天：連發、思路、聯網搜索、動效、選項卡（12/11）
+
+- 前端 `os/chat-live.js`＋`os/chat-live.css`（adapters.js 在聊天室載入），模板是 `os/Main.dc.html` 的 `m.xThink`／`m.xSearch`／`m.xChoice` 三個區塊；`adapters.js` 的 `mapMsg` 把 kind `thinking`、帶 `meta.search` 的 `tool`、`action.type = "choice"` 轉成 `xk: think|search|choice`。
+- 連發：`index.app.js` 的 `ywBurstPush`／`ywBurstArm`／`ywBurstGo`（每段對話一個佇列，只在記憶體）。`nnA` 每則訊息照樣做情緒、提醒等，最後的回覆交給佇列：自動＝停 2.5 秒（輸入框還在打字時 `POST /api/conversations/:id/typing` 每 2 秒延長，最多從上一則算 20 秒）；手動＝`POST /api/conversations/:id/burst` 才回（10 分鐘沒按自己回；重新整理後佇列不見了，按「說完了」時最後一則是你說的也會回）；關＝每則都回。讓人擔心的話不等。事件 `{ type: "burst", conversationId, n, mode, until }`。
+- 思路：kind `thinking` 一輪一張（`IRA.ywThink` 合併），meta `note`（回覆第一行的 `[[think text=…]]`）、`thinking`（模型的推理）、`mems`（這一輪想起、而且跟你這句有字面重疊的記憶，`Gm` 記在 `ywMemLast`，加上向量記憶 `lastNote`）。TA 開了深度思考就不要求 `[[think]]`。
+- 聯網搜索：工具 `web_search`（`nRA` 的清單最前面），搜尋在外殼 `yw-websearch.js`（`window.YWWebSearch`）：先打官方 `POST /llm/search`（Supabase 函式 llm；Secrets `TAVILY_API_KEY` 或 `BRAVE_SEARCH_KEY`，每人每天 `WARMTH_SEARCH_DAILY`，預設 80；都沒設回 501），不行就查維基百科（中文→英文）。**目前沒有設定任何搜尋金鑰，所以實際上只查得到維基百科條目，查不到新聞。** 回覆裡 `[[ref n=2]]` 標引用哪條（`ywSearchCite`；沒標就用字面重疊猜一條）。服務商不支援工具時，你明說「搜一下／查一下」才先查一次（`ywWantSearch`）。
+- 選項卡：回覆裡 `[[choice q=… options=A|B|C multi=1]]`（`ywChoices`，一則最多兩張）→ action 訊息；回答走 `POST /api/messages/:id/choice { pick: [索引] }`，卡片標 `st: done`，你的選擇變成一則「「題目」我選：…」。
+- 動效：新訊息 `xm-rise`（你的 `xm-me` 從輸入框飛上去）、表情／表情包面板 `xl-panel`、表情 `xl-emo`；系統「減少動態」或 `warmth.lowpower` 不動。
+- 開關：聊天設定（`chat-menu.js`）的「連發」「思路」「選項卡」「聯網搜索」，存在對話 settings 的 `burst`（auto|manual|off）、`think`、`choices`、`web`（false＝關）。只做了一對一聊天，群聊沒有。
+- 自動偵測（12/11 晚）：模型沒照格式寫也認得出來。
+  - 聯網搜索：`ywNeedSearch(你這句)` → `ask`（你說「查一下」）／`auto`（新聞、上映、發售、價格、匯率、「誰是…」「什麼時候…」「導演是誰」這類）／不查（問 TA 自己、你們之間、天氣）。服務商不能用工具（或角色關了工具）就先查一次放進這一輪（`auto` 沒查到就當沒這回事，不出卡片），能用工具就加一句導演提示叫模型先用 `web_search`。自動查的卡片寫「TA 自己去查了」（`meta.search.auto`）。維基百科整句找不到時，`yw-websearch.js` 拿掉「什麼時候、是誰、多少錢…」再找一次。
+  - 選項卡：`IRA.push` 把一行一個的「A. 火鍋」「1、拉麵」「① 壽司」先收著（`ywOptLine`），下一行不是選項或回覆結束時 `ywOptFlush`：2–6 個、每個 24 字內、字母編號或前一句在問（？、哪、選、猜…）就變成選項卡（題目是前一句，那句照樣送出），不像就照原樣送出；同一行的「A. 火鍋 B. 拉麵」（`ywOptInline`）也算。都沒有時，回覆最後一句「火鍋、燒肉還是拉麵？」（`ywOrChoice`）也擺一張卡（那句留著；「是不是」「還是算了」、選項裡有你／我的不擺）。
+  - 思路：「（心想：…）」「（內心OS：…）」「*心想：…*」從泡泡拿掉，放進思路的 `note`；漏出來的分析句（`ywLeakOne` 判斷的「回覆構思：…」之類）不送出、收進思路的 `thinking`。`<think>` 本來就在串流那層拆給 `onThinking`。
+  - 連發（自動模式）：`ywBurstWait` 看你最後一則：「就這樣」「你覺得呢」→ 0.6 秒；問號、句號 → 1.4 秒內；逗號、「然後」「我跟你說」「…」→ 7 秒（只傳一則藥丸也會寫「TA 等你說下去…」）；傳圖 → 3 秒；其他照你平常兩則隔多久 ×1.6＋0.4 秒（1.2–5 秒）。還在打字照樣延長（最多到最後一則後 20 秒）。事件 `burst` 多帶 `why`（done／end／more／pic）。聊天設定裡這一項改叫「自動判斷」。
+- 測試：`node tools/chat-live-test/chat-live.e2e.mjs`（假模型＋假維基百科，70 項，會存截圖）。
+
+## 7g. 角色搜尋（ANGEL.NET 角色中心）取代角色庫（12/11）
+
+- **入口**：
+  - 聊天底部「消息」右邊多一顆「角色」。原本的底欄（`Main.dc.html`）、微信風格（`wx.js`）、十種排版（`chat-styles.js` 的 `nav.tabs`）都加了。
+  - 主畫面圖示改名「角色搜尋」，一樣是 `Library.html`。
+  - 聊天列表「＋新角色」旁的「角色庫」圓形入口（`char-lib-ui.js`）和舊的角色庫畫面（`library.js`）都刪了。
+  - 沒有對話時的「去找角色」改成切到「角色」分頁。
+- **嵌進聊天**：
+  - `adapters.js` 的 `W.hubTab(pane, {close})` 在分頁裡放 `Library.html?in=chat` 的 iframe，第一次點開才載入。
+  - `bridge.js` 新增 `WOS.embedFrame(iframe, {close, ready})`：嵌進去的畫面跟疊開的一樣借外殼（`W.api`、開別的 App）。
+  - 返回／回到聊天＝回消息分頁；回主畫面就是真的回主畫面。
+  - 沒選中時發 `wos:cover`，讓它停下來。
+  - `W.hubBack` 接外殼的返回：依序收抽屜、收角色頁、回消息。
+- **畫面**：`hub-data.js`（索引卡）、`hub-engine.js`（解析與評分）、`hub-ui.js`、`hub-views.js`、`hub.css`。
+  - **配色**：照使用者給的設計稿用深藍 `#0B1424`，不跟全站的「霧」淺色。`os/skin/Library.css` 還在載，`hub.css` 用 `html.wk #lbroot.hb` 壓過，並把 `--wk-*` 換成深藍。
+  - **液態玻璃**（12/11）：`hub-glass.css` 疊在 `hub.css` 上（夜色極光底、玻璃材質、會流動的選中塊）。細節在 `docs/character-hub.md`「液態玻璃」。
+    在 Chromium 裡，排在捲動區前面的玻璃不一定模糊得到捲動區的內容，所以會蓋住內容的玻璃列調濃到 82%，不靠模糊也看得清楚。
+  - **沿用**：`library.css`、`library-community.*` 留給加入前的表單和社群上傳；`hub-ui.js` 提供 `window.WarmthLibrary` 掛勾給它們。
+- **規格**：三種寬度、點擊流程、彈窗、動畫、空狀態、載入，以及沒做的部分，見 `docs/character-hub.md`。
+- **安全**：
+  - 戀愛向的條件，未滿 18 的使用者會被擋下並說明。
+  - 就算是成年使用者，未滿 18 的角色也不會出現在戀愛向結果。
+  - 試聊是全年齡的系統提示，每位每天 5 句，不進聊天記憶。
+  - 私人角色不進公開搜尋。
+- **沒做**：伺服器端的全站統計與榜單（目前用這台的紀錄）、創作者認證、營運後台、跨裝置同步收藏（存在 `warmth.hub.*`）、多國語言。
+- **測試**：
+  - `node tools/hub-test/engine.test.mjs`：40 項，不用瀏覽器。
+  - `node tools/hub-test/hub.e2e.mjs`：53 項。會走聊天的「角色」分頁、搜尋、篩選、AI 多輪、角色頁、試聊、返回、認識 TA 後打開對話，還有手機／平板／桌機三種寬度。
+  - `tools/char-test/settings.e2e.mjs` 的入口三改成角色搜尋的角色頁。
+  - 那支測試裡有兩項「未滿 18 歲的角色也能儲存戀愛路線」，在這次改動之前（8b1e13e）就沒過，這次沒動它。
+
 ## 8. localStorage 一覽
 
-`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）
+`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）
 
 ## 9. 提交紀錄（本輪，新→舊）
 
