@@ -20,7 +20,7 @@
   var HEIC_LIB = 'https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js';   // 約 3.2MB，只有解不開 HEIC 時才下載
   var MAX_BYTES = 60 * 1024 * 1024;
   var PURPOSE = {
-    chat: { max: 1600, q: 0.85 },
+    chat: { max: 1600, q: 0.85, animSoft: 5 * 1024 * 1024 },   // 聊天照片：動圖 5MB 以內照原檔（會動），更大才變成靜態
     doc: { max: 2400, q: 0.9 },
     sticker: { max: 320, q: 0.9, alpha: true, animKeep: 3 * 1024 * 1024, keepStatic: 1024 * 1024 },
     frame: { max: 768, q: 0.7 }
@@ -161,14 +161,14 @@
     var max = +opt.maxSide || P.max, q = +opt.quality || P.q, want = opt.type || '', alpha = 'alpha' in opt ? !!opt.alpha : !!P.alpha;
     if (!file || typeof file.slice !== 'function' || !file.size) return Promise.resolve(err('empty', '沒有選到圖片'));
     if (file.size > MAX_BYTES) return Promise.resolve(err('big', '這張圖太大了（超過 60MB），請先縮小再傳'));
-    var fmt = 'unknown', info = { anim: false, exif: false }, stk = !!P.animKeep;
+    var fmt = 'unknown', info = { anim: false, exif: false }, stk = !!P.animKeep, soft = +P.animSoft || 0;
     var MB = function (n) { return (Math.round(n / 1024 / 1024 * 10) / 10) + 'MB'; };
     return sniff(file).then(function (f) {
       fmt = f;
       var t = String(file.type || '').toLowerCase();
       if (fmt === 'unknown' && t && !/^image\//.test(t)) return { stop: err('type', stk ? '這不是圖片檔：表情包可以用 GIF、PNG、WebP、JPG' : '這不是圖片檔，請選一張照片') };
       if (stk && fmt === 'unknown' && /\.(gif|png|webp|jpe?g)$/i.test(String(file.name || ''))) return { stop: err('type', '這個檔案看起來不是真的圖片（副檔名是圖片，內容不是）') };
-      if (!stk || (fmt !== 'png' && fmt !== 'webp' && fmt !== 'gif')) return {};
+      if (!(stk || soft) || (fmt !== 'png' && fmt !== 'webp' && fmt !== 'gif')) return {};
       return headOf(file, fmt === 'png' ? Math.min(file.size, 4 * 1024 * 1024) : 64).then(function (u) { info = inspect(u, fmt); return {}; });
     }).then(function (r) {
       if (r.stop) return r;
@@ -177,6 +177,8 @@
         if (file.size > P.animKeep) return { stop: err('big', '這張動圖有 ' + MB(file.size) + '，表情包的動圖最多 ' + MB(P.animKeep) + '：請先壓小（減少格數或尺寸）再上傳') };
         return { keep: true };
       }
+      // 聊天照片的動圖：夠小又沒有 EXIF 就照原檔（會動）；太大才照舊變成靜態 JPEG
+      if (soft && info.anim && !info.exif && file.size <= soft) return { keep: true };
       return decode(file).catch(function (e) {
         if (fmt !== 'heic') throw e;
         // 這台瀏覽器解不開 HEIC：載入 heic-to 轉成 JPEG 再解

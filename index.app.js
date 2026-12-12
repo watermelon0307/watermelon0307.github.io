@@ -34993,7 +34993,7 @@ function $iA(e, A, t, i, n, s, a = 3) {
     if (C.kind === "system" || C.kind === "tool" || C.kind === "thinking") continue;
     const B = C.sender === "user" ? "user" : C.sender === A && !n ? "assistant" : "user", c = C.sender === "user" ? n ? `${i}：` : "" : C.sender === A && !n ? "" : `${t.get(C.sender) ?? "某人"}：`;
     if (C.kind === "image") {
-      const d = I.has(C.id) && s ? s(C.content) : null;
+      const d = I.has(C.id) && s ? ywStkStill.pick(String(C.content), s) : null;   // 動圖給第一格（靜態圖照舊）
       d && g(B, { type: "image", mime: d.mime, data: d.data }), g(B, { type: "text", text: `${c}${d ? "（傳了這張圖片）" : "[圖片]"}${C.meta.caption ? ` ${C.meta.caption}` : ""}${C.meta.ocr ? `（圖上的字：「${String(C.meta.ocr).slice(0, d ? 600 : 1500)}」）` : ""}` });
       continue;
     }
@@ -41968,6 +41968,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     return c.json(d);
   }), i.post("/api/upload", async (c) => {
     const E = await Uv(c, s, "image/");
+    // 動圖（GIF、動態 WebP、APNG）先在背景轉好第一格，TA 看圖時用（有些服務不收動圖）
+    E && /\.(gif|webp|png)$/i.test(E) && await ywStkStill.get(A, E).catch(() => null);
     return E ? c.json({ url: E }) : c.json({ error: "請上傳 5MB 以內的圖片" }, 400);
   }), i.post("/api/upload/audio", async (c) => {
     const E = await Uv(c, s, "audio/", 26214400);
