@@ -12,14 +12,12 @@
 <script src="lib/dc-runtime.js"></script>
 <script src="neon/catalog.js" defer></script><!-- 新霓市物品目錄（背包、商店、料理共用） -->
 <script src="neon/ui.js" defer></script><!-- 模組共用的介面元件 -->
-<script src="neon/scene.js" defer></script><!-- 2.5D 等距像素場景（店裡、家裡的畫面） -->
+<script src="neon/world.js" defer></script><!-- 世界引擎：場所、物件、小遊戲與各系統的載入（接口見 docs/neon-city/world.md） -->
 <script src="neon/mini-toast.js" defer></script><!-- 烤吐司小遊戲 -->
 <script src="neon/mini-drink.js" defer></script><!-- 飲品調製小遊戲 -->
 <script src="neon/place.js" defer></script><!-- 交互引擎：住宅、公寓大堂、便利商店、背包 -->
 <script src="neon/story.js" defer></script><!-- 日常／訪客／宿舍／地區事件 -->
 <script src="neon/mist.js" defer></script><!-- 灰線・迷霧事件簿 -->
-<script src="neon/shops.js" defer></script><!-- 舊巷商店街：家庭餐廳、烤吐司店、奶茶店 -->
-<script src="neon/guide.js" defer></script><!-- 新手任務 15 步、城市百科 -->
 <script src="neon/transit.js" defer></script><!-- 地鐵與城市導航中心 -->
 <script src="neon/growth.js" defer></script><!-- 技能樹、城內衣櫃、食物保存期限 -->
 <script src="neon/delivery.js" defer></script><!-- 城市手機：遊戲內外賣 -->
@@ -1801,7 +1799,7 @@ class Component extends DCLogic {
   worldTick() {
     const s = this.state;
     if (s.scr !== 'city' || s.tr || s.nt) return;
-    if (!s.enc && !s.mapOn && this.modEmit('tick')) return;
+    if (!s.enc && !s.mapOn && !s.sheet && !(s.hub && s.hub.on) && this.modEmit('tick')) return;   // 面板或城市系統開著時不發 tick，事件不會跳在面板底下
     this._wt = (this._wt || 0) + 1;
     const R = this.prng(this.hash('wt' + s.day + ':' + this._wt + ':' + s.min)), N = this.npcList();
     if (this._wt % 4 === 0) {
@@ -2286,6 +2284,7 @@ class Component extends DCLogic {
     const s = this.state;
     if (s.enc || s.virt) return;
     if (this.modEmit('arrive')) return;
+    if (window.NeonUI && window.NeonUI.isOpen()) return;   // 模組的畫面開著：不在它底下跳內建遭遇
     const T = this.TAS.find((t) => { const p = this.taAt(t, s.min); return p.d === s.dist && p.l === s.loc; });
     if (T) { this.startEnc({ kind: 'ta', id: T.k }); return; }
     const N = this.npcList(), here = N.filter((n) => { const p = this.npcAt(n, s.day, s.min); return p.d === s.dist && p.l === s.loc; });
@@ -2410,19 +2409,19 @@ class Component extends DCLogic {
   }
   netLeave() { const s = this.state; if (!s.virt) return; this.setState({ virt: '', log: s.log.concat([this.L('sys', '你摘下目鏡，回到' + this.locName(s.dist, s.loc) + '。')]).slice(-40), tw: 0 }); this.kick(); }
   // ---------- sleep ----------
-  sleepNow() {
-    const s = this.state;
+  // o.stay：睡在原地（旅館、朋友家、宿舍…），醒來不會被送回家。店面營收不在這裡結算（交給經營系統，讀 snap.biz）
+  sleepNow(o) {
+    const s = this.state, stay = !!(o && o.stay === true);
     if (s.nt) return;
     this.setState({ nt: { ph: 'out', day: s.day + 1 }, sheet: '', enc: null, mapOn: false });
     this.later(() => {
-      const s2 = this.state, day = s2.day + 1, H = this.homeOf(), wx = this.wxOf(day), biz = s2.biz ? 600 + Math.round(Math.random() * 900) : 0;
+      const s2 = this.state, day = s2.day + 1, H = this.homeOf(), wx = this.wxOf(day), wd = stay ? s2.dist : H[2], wl = stay ? s2.loc : 7;
       const news = this.newsOf(day).map((n) => Object.assign(this.feedItem(n.cat, n.txt, n.dk), { d: day, m: 420 }));
       const T = this.TAS.slice().sort((a, b) => s2.ta[b.k] - s2.ta[a.k])[0];
       news.unshift(Object.assign(this.feedItem('TA', T.n + '：「早。今天' + this.wxN(wx) + '。」', '', T.k), { d: day, m: 450 }));
-      const lines = [this.L('sys', '第 ' + day + ' 天。' + this.wxN(wx) + '。你在家裡醒來。', { tm: '07:30' })];
-      if (biz) lines.push(this.L('sys', '昨天店裡進帳 ' + biz + ' 霓幣。', { tm: '07:30' }));
-      this.setState({ day, min: 450, ap: 10, en: this.cl(s2.en + 58, 0, 100), food: this.cl(s2.food - 16, 0, 100), mood: this.cl(Math.round(s2.mood * 0.6 + 26), 0, 100), wx, dist: H[2], loc: 7, virt: '', coin: s2.coin + biz, pvWx: '', pvTod: '',
-        today: { ap: 0, cin: biz, cout: 0, attr: {}, met: [], acts: 0 }, log: s2.log.concat(lines).slice(-40), tw: 0, feed: news.concat(s2.feed).slice(0, 60), unread: Math.min(99, s2.unread + news.length), nt: { ph: 'in', day }, mapFocus: H[2] });
+      const lines = [this.L('sys', '第 ' + day + ' 天。' + this.wxN(wx) + '。' + (stay && !(wd === H[2] && wl === 7) ? '你在' + this.locName(wd, wl) + '醒來。' : '你在家裡醒來。'), { tm: '07:30' })];
+      this.setState({ day, min: 450, ap: 10, en: this.cl(s2.en + 58, 0, 100), food: this.cl(s2.food - 16, 0, 100), mood: this.cl(Math.round(s2.mood * 0.6 + 26), 0, 100), wx, dist: wd, loc: wl, virt: '', pvWx: '', pvTod: '',
+        today: { ap: 0, cin: 0, cout: 0, attr: {}, met: [], acts: 0 }, log: s2.log.concat(lines).slice(-40), tw: 0, feed: news.concat(s2.feed).slice(0, 60), unread: Math.min(99, s2.unread + news.length), nt: { ph: 'in', day }, mapFocus: wd });
       this.saveNow(); this.kick();
     }, 1300);
     this.later(() => { this.setState({ nt: null }); this.later(() => this.modEmit('day'), 60); }, 2700);
@@ -2538,7 +2537,8 @@ class Component extends DCLogic {
       setExt: (id, v) => { const k = String(id || '').slice(0, 24); if (!k) return; const s0 = JSON.stringify(v == null ? null : v); if (s0.length > 60000) { console.warn('[新霓市] 模組資料太大，沒存：', k); return; } self.setState((s) => ({ ext: Object.assign({}, s.ext, { [k]: JSON.parse(s0) }) })); self.saveSoon(); },
       opt: (k) => (self.state.opt || {})[k],
       setOpt: (k, v) => { const kk = String(k || '').slice(0, 32); if (!kk) return; self.setState((s) => ({ opt: Object.assign({}, s.opt, { [kk]: v }) })); self.saveSoon(); self.saveOpt(); },
-      busy: () => { const s = self.state; return s.scr !== 'city' || !!(s.enc || s.tr || s.nt || s.mapOn); },
+      // 忙碌中：不在城裡、遭遇／移動／過夜／地圖開著、主機面板（sheet）開著、或城市系統（hub）開著
+      busy: () => { const s = self.state; return s.scr !== 'city' || !!(s.enc || s.tr || s.nt || s.mapOn || s.sheet || (s.hub && s.hub.on)); },
       // 走過去；opt.mins（5–240）可以指定路程分鐘（例如搭地鐵比較快），一樣花 1 點行動力。回傳有沒有出發
       travel: (dk, l, opt) => { const s = self.state; if (s.scr !== 'city' || s.tr || s.nt || !self.DIST.some((d) => d.k === dk) || !self.locsOf(dk)[l]) return false; const m = opt && Math.round(opt.mins); const b = { d: s.dist, l: s.loc, v: s.virt }; if (m >= 5 && m <= 240) self._tOverride = m; try { self.travelTo(dk, l); } finally { self._tOverride = 0; } return !!self.state.tr && !(b.d === dk && b.l === l && !b.v); },
       // 技能清單與等級：[{ k, n, xp, lv, next（升下一級還差多少經驗；滿級是 0） }]
@@ -2548,7 +2548,8 @@ class Component extends DCLogic {
       // 城內換裝：只能改 outfit、acc、hb（後髮）、hf（前髮）、hc（髮色），值要在 avOpts 的範圍內
       setAvatar: (p) => { const s = self.state; if (s.scr !== 'city' || !p || typeof p !== 'object') return { ok: false, err: '還沒進城' }; const LIM = { outfit: self.OUTFIT.length, acc: self.ACC.length, hb: self.HAIR.length, hf: self.HAIR.length, hc: self.HAIRC.length }, up = {}; for (const k of Object.keys(p)) { if (!(k in LIM)) return { ok: false, err: '不能改這個：' + k }; const v = p[k]; if (typeof v !== 'number' || Math.round(v) !== v || v < 0 || v >= LIM[k]) return { ok: false, err: '沒有這個選項：' + k }; up[k] = v; } self.setState((st) => ({ av: Object.assign({}, st.av, up) })); self.saveSoon(); return { ok: true }; },
       // 去睡覺（跟底下選單的「睡覺」一樣）；正在忙就不會睡，回傳有沒有睡
-      sleep: () => { const s = self.state; if (s.scr !== 'city' || s.enc || s.tr || s.nt || s.mapOn) return false; self.sleepNow(); return true; },
+      // opt.stay === true：睡在目前的地點（醒來不回家）；不給就跟以前一樣在家裡醒來
+      sleep: (opt) => { const s = self.state; if (s.scr !== 'city' || s.enc || s.tr || s.nt || s.mapOn) return false; self.sleepNow(opt && opt.stay === true ? { stay: true } : null); return true; },
       refresh: () => { self.setState((s) => ({ modV: (s.modV || 0) + 1 })); },
       register: (m) => {
         if (!m || !m.id || m._on) return; m._on = 1; mods.push(m);
@@ -2560,20 +2561,20 @@ class Component extends DCLogic {
     window.NeonHost = H;
     (window.NeonMods || []).slice().forEach(H.register);
   }
-  // 通知模組：tick（世界時鐘）、arrive（抵達地點）、day（新的一天）、act（做完一件事）、life（開始新人生）、load（讀檔）
+  // 通知模組：tick（世界時鐘）、arrive（抵達地點）、day（新的一天）、act（做完一件事）、life（開始新人生）、load（讀檔）、apply（一筆結算成功，資料 { src, fx }）
   // 任何一個模組回傳 true 表示「這一刻我接手了」（例如跳出事件），原本的隨機遭遇就不出。
   modEmit(type, data) {
     const mods = this._mods || []; if (!mods.length) return false;
     if ((type === 'tick' || type === 'arrive' || type === 'act') && window.NeonUI && window.NeonUI.isOpen()) return false;   // 模組的畫面開著時不再跳別的事件
     const snap = this.hostSnap(); let took = false;
-    mods.forEach((m) => { if (took && type !== 'day' && type !== 'life' && type !== 'load') return; try { if (m.on && m.on(type, snap, data || {}) === true) took = true; } catch (e) { console.warn('[新霓市] 模組出錯：', m.id, type, e); } });
+    mods.forEach((m) => { if (took && type !== 'day' && type !== 'life' && type !== 'load' && type !== 'apply') return; try { if (m.on && m.on(type, snap, data || {}) === true) took = true; } catch (e) { console.warn('[新霓市] 模組出錯：', m.id, type, e); } });
     return took;
   }
-  // 模組在「這個地點」加的行動（例如灰線舊車站的「迷霧事件簿」）：每個模組最多 2 個、全部最多 5 個，再加一個「城市選單」，排在原本行動前面
+  // 模組在「這個地點」加的行動（例如灰線舊車站的「迷霧事件簿」）：每個模組最多 2 個、全部最多 8 個，再加一個「城市選單」，排在原本行動前面
   modActs() {
     const mods = this._mods || [], s = this.state; if (!mods.length || s.virt) return [];
     const snap = this.hostSnap(), out = [];
-    mods.forEach((m) => { if (!m.acts) return; try { (m.acts(snap) || []).slice(0, 2).forEach((a) => { if (a && a.n && typeof a.run === 'function' && out.length < 5) out.push({ k: 'm:' + m.id + ':' + String(a.k || out.length), n: String(a.n).slice(0, 14), sub: String(a.sub || '').slice(0, 24), run: a.run, mod: true, t: 0 }); }); } catch (e) { console.warn('[新霓市] 模組出錯：', m.id, 'acts', e); } });
+    mods.forEach((m) => { if (!m.acts) return; try { (m.acts(snap) || []).slice(0, 2).forEach((a) => { if (a && a.n && typeof a.run === 'function' && out.length < 8) out.push({ k: 'm:' + m.id + ':' + String(a.k || out.length), n: String(a.n).slice(0, 14), sub: String(a.sub || '').slice(0, 24), run: a.run, mod: true, t: 0 }); }); } catch (e) { console.warn('[新霓市] 模組出錯：', m.id, 'acts', e); } });
     // 隨時都能開的面板（技能、導航、新手任務…）不佔行動列：模組用 menu(snap) 提供，全部收進一個「城市選單」
     if (mods.some((m) => typeof m.menu === 'function') && window.NeonUI) out.push({ k: 'm:host:menu', n: '城市選單', sub: '技能、導航、手帳…', run: () => this.modMenu(), mod: true, t: 0 });
     return out;
@@ -2586,15 +2587,20 @@ class Component extends DCLogic {
     if (!n) h.body.appendChild(N.el('p', { class: 'nui-p', text: '目前沒有可以開的面板。' }));
   }
   hostSnap() {
-    const s = this.state, D = this.distOf(s.dist), Hm = this.homeOf(), now = new Date(), mo = now.getMonth() + 1, cz = s.cz || {};
+    const s = this.state, D = this.distOf(s.dist), Hm = this.homeOf(), me = s.me || {};
     const cp = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
+    // 日期與季節跟著遊戲日走（NeonWorld.cal：第 1 天 = 市民元年 4 月 7 日）；世界模組還沒載入時才退回裝置的日期。市民元年記成 2049 年
+    let dt = null, season = '';
+    try { const W = window.NeonWorld, c = W && typeof W.cal === 'function' ? W.cal(s.day) : null; if (c && c.m >= 1 && c.m <= 12 && c.d >= 1 && /^(spring|summer|autumn|winter)$/.test(c.season)) { dt = { y: 2048 + (Math.round(c.y) || 1), m: c.m, d: c.d }; season = c.season; } } catch (e) { dt = null; }
+    if (!dt) { const now = new Date(), mo = now.getMonth() + 1; dt = { y: now.getFullYear(), m: mo, d: now.getDate() }; season = mo >= 3 && mo <= 5 ? 'spring' : mo >= 6 && mo <= 8 ? 'summer' : mo >= 9 && mo <= 11 ? 'autumn' : 'winter'; }
     return {
       scr: s.scr, day: s.day, min: s.min, hhmm: this.hhmm(s.min), night: this.isNight(s.min), ap: s.ap,
       dist: s.dist, distName: D.n, loc: s.loc, locName: s.virt ? '' : this.locName(s.dist, s.loc), locType: s.virt ? '靈網' : this.locType(s.dist, s.loc), atHome: !s.virt && s.dist === Hm[2] && s.loc === this.locsOf(s.dist).length - 1, virt: s.virt || '',
       wx: s.wx, wxName: this.wxN(s.wx),
-      date: { y: now.getFullYear(), m: mo, d: now.getDate() }, season: mo >= 3 && mo <= 5 ? 'spring' : mo >= 6 && mo <= 8 ? 'summer' : mo >= 9 && mo <= 11 ? 'autumn' : 'winter',
+      date: dt, season, hubOn: !!(s.hub && s.hub.on), sheet: s.sheet || '',
       coin: s.coin, en: s.en, food: s.food, mood: s.mood, fans: s.fans, clues: s.clues || 0, attr: cp(s.attr),
-      me: { name: s.me.name, pron: s.me.pron, origin: s.me.origin, talent: s.me.talent, age: cz.age == null || cz.age === '' ? null : Number(cz.age), gk: cz.gk || '', bday: cp(cz.bday) || null },
+      // 年齡、性別、生日跟著這一段人生存在存檔的 me 裡（不再讀市民證；舊存檔沒有年齡時是 null，視為未成年）
+      me: { name: me.name, pron: me.pron, origin: me.origin, talent: me.talent, age: typeof me.age === 'number' && isFinite(me.age) ? me.age : null, gk: typeof me.gk === 'string' ? me.gk : '', bday: Array.isArray(me.bday) ? cp(me.bday) : null },
       home: s.home, homeName: Hm[1], homeDist: Hm[2], ent: s.ent || '', job: s.job, biz: s.biz || '',
       rep: cp(s.rep || {}), flags: cp(s.flags || {}), items: cp(s.items || []), inv: cp(s.inv || {}), skill: cp(s.skill || {}), av: cp(s.av || {}), visited: cp(s.visited || {}), opt: cp(s.opt || {}),
       tas: this.TAS.map((t) => ({ k: t.k, n: t.n, aff: s.ta[t.k] || 0, met: !!(s.taMet || {})[t.k] }))
@@ -2651,7 +2657,14 @@ class Component extends DCLogic {
     const s = this.state; if (s.scr !== 'city') return { ok: false, err: '還沒進城' };
     const r = this.hostCheck(s, fx || {}); if (!r.ok) { console.warn('[新霓市] 模組的變化被拒絕：', src || '', r.err, fx); return { ok: false, err: r.err }; }
     this.setState(r.up); if (r.fxs.length) this.floatFx(r.fxs); this.kick(); this.saveSoon();
+    this.applied(fx, src);
     return { ok: true };
+  }
+  // 每一筆成功的結算都通知模組一次（'apply'，資料 { src, fx }）。模組在處理時又結算的那幾筆不再通知，不會繞圈。
+  applied(fx, src) {
+    if (this._applyDepth) return;
+    this._applyDepth = 1;
+    try { let c = {}; try { c = JSON.parse(JSON.stringify(fx || {})); } catch (e) { c = {}; } this.modEmit('apply', { src: String(src || '').slice(0, 80), fx: c }); } finally { this._applyDepth = 0; }
   }
   // 「不想看到的劇情」這類設定跟著裝置走，不跟存檔（開新人生也保留）
   saveOpt() { this.later(() => { try { this.ls().setItem('warmth.neon.opt', JSON.stringify(this.state.opt || {})); } catch (e) {} }, 0); }
