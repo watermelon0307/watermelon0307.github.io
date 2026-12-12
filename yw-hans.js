@@ -15,6 +15,8 @@
   function conv(s) {
     if (!s || typeof s !== 'string') return s;
     var m = map(), out = '', hit = false;
+    // 詞：繁體說「影片」，簡體說「视频」（逐字轉換換不到；「電影片段」「攝影片場」這種不是一個詞，不換）
+    if (s.indexOf('影片') >= 0) s = s.replace(/([電电攝摄]?)影片/g, function (w, p) { if (p) return w; hit = true; return '视频'; });
     for (var ch of s) { var r = m.get(ch); if (r) { out += r; hit = true; } else out += ch; }
     return hit ? out : s;
   }

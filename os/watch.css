@@ -309,3 +309,5 @@ button.wt-sw::before { content: ""; position: absolute; inset: -7px 0; }
 .wt-m .b .xs-orig:lang(ja) { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "PingFang TC", sans-serif; }
 .wt-m .b .xs-sub { display: block; font-size: .9em; line-height: 1.55; opacity: .8; white-space: normal; }
 .wt-m .b .xs-sub::before { content: ""; display: block; height: 1px; margin: 6px 0 5px; background: currentColor; opacity: .16; }
+/* 抖音：多半是直式影片，螢幕拉高一點（播放器自己的控制列在最下面，不把對話蓋上去） */
+.wt-screen.dy { aspect-ratio: auto; height: min(56vh, 680px); height: min(56dvh, 680px); }
