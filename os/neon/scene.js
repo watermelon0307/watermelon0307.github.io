@@ -1782,13 +1782,17 @@
     if (kind === 'grass') {
       if (lt.season === 'autumn') base = mix(base, '#c9b85a', 0.45); else if (lt.season === 'winter') base = mix(base, '#cfe2d8', 0.5); else if (lt.season === 'spring') base = mix(base, '#9fdc7c', 0.3);
       P = [pk(base), pk(mix(base, '#fff3a8', 0.14)), pk(mix(base, '#2f6a4a', 0.14))]; a = pk(mix(base, '#2f6a4a', 0.34)); b = pk(mix(base, '#fff7c0', 0.36));
-      var fl = lt.season === 'autumn' ? [pk('#e9783f'), pk('#d9a03a')] : lt.season === 'winter' ? [pk('#ffffff'), pk('#eef6fb')] : [pk('#ffffff'), pk('#f7b6cf'), pk('#ffe27a')], snow = lt.wx === 'snow' || lt.season === 'winter';
+      var fl = lt.season === 'autumn' ? [pk('#e9783f'), pk('#d9a03a')] : lt.season === 'winter' ? [pk('#ffffff'), pk('#eef6fb')] : [pk('#ffffff'), pk('#f7b6cf'), pk('#ffe27a')], snow = lt.wx === 'snow' || lt.season === 'winter', SN = [pk('#f4f9fd'), pk('#d6e4f0')];
       return function (tx, ty, u, v, U, V) {
         var r = hash2(U, V), n = hash2((U + (V >> 1)) >> 4, (V - (U >> 2)) >> 4), fh = hash2(tx * 7 + 1, ty * 13 + 5), fx, fy, m;
         if (fh < (snow ? 0.5 : 0.34)) { fx = 5 + ((hash2(tx, ty + 99) * 22) | 0); fy = 5 + ((hash2(tx + 57, ty) * 22) | 0); m = Math.abs(u - fx) + Math.abs(v - fy); if (m <= 2) return fl[((fh * 97) | 0) % fl.length]; if (m <= 4 && !snow) return a; }
+        if (snow) {                                                       // 積雪：一片一片的，草從縫裡露出來
+          m = hash2((U + (V >> 1)) >> 3, (V - (U >> 2)) >> 3);
+          if (n > 0.52 || m > 0.74) return r < 0.1 ? SN[1] : SN[0];
+          if (r > 0.94) return SN[0];
+        }
         if (r < 0.045) return a;
         if (r < 0.075) return b;
-        if (snow && r > 0.9) return fl[0];
         return P[n < 0.34 ? 0 : n < 0.67 ? 1 : 2];
       };
     }
@@ -1952,6 +1956,7 @@
     var ground = room.floor === 'sand' ? '#ecd9a8' : room.floor === 'grass' ? '#8fcf7a' : room.floor === 'stone' ? '#bdb8ae' : '#b9b4ac', dark = mix('#ffffff', '#3c4690', n * 0.85);
     function shade(cc) { var a = rgb(cc), b = rgb(dark); return hex(a[0] * b[0] / 255, a[1] * b[1] / 255, a[2] * b[2] / 255); }
     ground = mix(ground, gc, grey * 0.3);
+    if (lt.wx === 'snow' || lt.season === 'winter') ground = mix(ground, '#eef4f8', 0.72); else if (lt.season === 'autumn' && room.floor === 'grass') ground = mix(ground, '#c9b85a', 0.4);
     for (i = 0; i < 10; i++) { g.fillStyle = shade(mix(mix(ground, bot, 0.45), ground, i / 9)); g.fillRect(0, hy + Math.floor(i * (vh - hy) / 10), vw, Math.ceil((vh - hy) / 10) + 1); }
     if (room.floor === 'sand') {                                              // 沙灘：遠一點是海
       for (i = 0; i < 6; i++) { g.fillStyle = shade(mix('#4fa8d8', '#8fd8ee', i / 5)); g.fillRect(0, hy + i * 4, vw, 4); }
@@ -1961,6 +1966,18 @@
     g.fillStyle = shade(mix(ground, '#3b2a60', 0.12));
     for (i = 0; i < 90; i++) { y = hy + (room.floor === 'sand' ? 28 : 3) + ((hash2(i, 101) * (vh - hy - 4)) | 0); if (y < vh) g.fillRect((hash2(i, 103) * vw) | 0, y, 2, 1); }
     return c;
+  }
+  // 一團霧：邊緣用網點慢慢散開
+  var FOG = null;
+  function fogSprite() {
+    if (FOG) return FOG;
+    var w = 150, h = 26, c = mkCanvas(w, h), g = c.getContext('2d'), x, y, dx, dy, v, BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    g.fillStyle = '#e8eef5';
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      dx = (x + 0.5 - w / 2) / (w / 2); dy = (y + 0.5 - h / 2) / (h / 2); v = (1 - Math.sqrt(dx * dx + dy * dy)) * 1.5 + Math.sin(x / 9) * 0.12;
+      if (v * 16 > BAY[(y & 3) * 4 + (x & 3)] + 0.5) g.fillRect(x, y, 1, 1);
+    }
+    return (FOG = c);
   }
   var LSPR = {};
   // 一團光（給夜晚的燈用）：中間亮、往外一階一階變暗，邊緣用網點過渡
@@ -2411,9 +2428,10 @@
         }
       }
       if (wx === 'fog') {
-        g.fillStyle = 'rgba(226,232,240,0.16)';
-        for (i = 0; i < 4; i++) { y = ((i * 0.27 + 0.1) * vh) | 0; x = (((t / 90) * (0.5 + i * 0.2) + i * 80) % (vw + 120)) - 120; g.fillRect(x | 0, y, 150, 14 + i * 5); g.fillRect((x | 0) + 20, y - 4, 90, 26 + i * 5); }
-        g.fillStyle = 'rgba(226,232,240,0.14)'; g.fillRect(0, 0, vw, vh);
+        g.globalAlpha = 0.2 - light.night * 0.08; g.fillStyle = '#e2e8f0'; g.fillRect(0, 0, vw, vh);
+        g.globalAlpha = 0.42 - light.night * 0.16; s = fogSprite();
+        for (i = 0; i < 6; i++) { y = ((i * 0.17 + 0.06) * vh) | 0; x = (((t / 120) * (0.5 + i * 0.17) + i * 97) % (vw + 170)) - 160; g.drawImage(s, x | 0, y); }
+        g.globalAlpha = 1;
       }
     }
 
@@ -2503,7 +2521,7 @@
           g.globalAlpha = 1;
         }
       }
-      a = vw + '|' + vh + '|' + room.wall + '|' + room.floor + '|' + light.nq + '|' + light.wx + '|' + Math.round(light.night * 10);
+      a = vw + '|' + vh + '|' + room.wall + '|' + room.floor + '|' + light.nq + '|' + light.wx + '|' + light.season + '|' + Math.round(light.night * 10);
       if (a !== backSig) { back = buildBackdrop(vw, vh, room, light); backSig = a; }
       g.globalCompositeOperation = 'destination-over'; g.drawImage(back, 0, 0);
       g.globalCompositeOperation = 'source-over';

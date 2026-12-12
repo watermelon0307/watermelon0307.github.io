@@ -216,6 +216,7 @@ place.js 的欄位全部可用：`id label sub min ap needs{coin,inv,flag} fx co
 | `go: '場所 id'` / `room: '房間鍵'` | 走到別的場所／樓層（不花時間；電梯、門、手扶梯用） |
 | `sit: true` | 這個動作會讓角色坐下／躺下（場景動畫用；也讓 NPC 知道這是座位） |
 | `emit: '事件名'` | 成功後 `W.emit(事件名, { venue, obj, act })` |
+| `when: { season, m, d, fest, wx, hrs }` | 出現條件，可以寫在場所、物件或動作上：`season: ['winter']`、`m: [12, 1]`（月）、`d: [20, 31]`（日的範圍）、`fest: 'xmas'`（問 `NeonNews.fest(snap)`，沒有 `NeonNews` 時不成立）、`wx: ['rain']`、`hrs: [18, 24]`；列出的條件全部符合才出現。日期用遊戲內日曆 `W.cal` |
 
 `fx` 的單次上限見 `modules.md`（`min` ≤ 240、`en/food/mood` ±40、`skill` 每項 ≤ 60、`coin` ±20000…）。動作的 `min` 要合理：看一眼 1–5 分、用一次設備 5–30 分、一堂課或一班工作用系統自己的流程。
 
@@ -245,6 +246,11 @@ NeonVenue.open(venueId, opt)     // 進場所：預設 2.5D 場景（NeonScene�
 NeonVenue.card(code)             // 直接開某個物件的卡
 NeonVenue.R                      // 純規則：R.ctx(snap, venue) · R.check(c, o, a) · R.state(c, o) · R.plan(c, o, a) · R.run(c, o, a) → { ok, err }
 NeonVenue.shop(ctx)              // 共用貨架／購物袋／結帳（系統也可以叫）
+// 場所畫面還要做到（細節見 world-systems.md §1）：
+//  - 價格一律是 基準價 × 當區倍率 × W.mod('price', { dist, venue, item, cat })，四捨五入到整數、最少 1
+//  - 把 W.decorOf(venueId, roomKey, snap) 回傳的東西（買來的家具、寵物…）併進場景和清單：點了叫它的 card()，裝修模式移動叫它的 move(x, y, rot)
+//  - 資料包物件在裝修模式被移動後的位置存在該區的 store（tk['pos:' + venueId + ':' + roomKey] = { code: [x, y, rot] }），下次進來照這個位置
+//  - 只有玩家是 owner 的場所，或場所資料寫了 decor: true（住宅）才能開裝修模式
 ```
 
 規則和 `place.js` 是同一套語意（9 種狀態、同樣的檢查順序），由 `venue.js` 自己實作、不去改 `place.js`，再加上 §3.2 的欄位。物件狀態、冷卻、每日次數存在每區各自的 store（`w.core`、`w.alley`…、`w.any`）。
