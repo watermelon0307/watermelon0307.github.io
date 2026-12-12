@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>新霓市・場景測試頁</title>
+<!--
+  只載 os/neon/scene.js 的獨立頁面：給 tools/neon-test/scene.e2e.mjs 用，也可以自己開來看、動手玩。
+    ?room=bedroom｜cafe｜park｜mall     四個範例房間（夜晚開著燈的臥室、白天有客人的咖啡店、下雨的公園、每一種家具都有的商場樓層）
+    ?view=sheet&n=0…4                    家具圖鑑：一頁 12 種（NeonScene.thumb 畫的大圖）
+    ?view=chars                          人物：各個方向、走路、坐、躺、配件
+    ?h=300                               場景高度（CSS 像素）
+  window.SH：{ ready, name, handle, model, ev, open(name, model?), setLight({ night, wx, season }), benchRoom(name, n, w, h), kinds, names, rooms }
+-->
+<style>
+  html, body { margin: 0; background: #0E0A26; color: #F2F4FF; font: 14px/1.5 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  body { padding: 12px 16px 28px; max-width: 520px; margin: 0 auto; box-sizing: border-box; }
+  h1 { font-size: 16px; margin: 0 0 8px; letter-spacing: .04em; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; align-items: center; }
+  .row .lab { font-size: 12px; color: #A9B0D9; margin-right: 2px; }
+  button.t { min-height: 44px; padding: 0 12px; border-radius: 14px; border: 0; background: rgba(255,255,255,.08); color: #F2F4FF; font: 700 13px "Noto Sans TC", system-ui, sans-serif; box-shadow: inset 0 0 0 1px rgba(190,200,255,.22); cursor: pointer; }
+  button.t.on { background: linear-gradient(110deg, #FF4FD8, #9B6BFF 52%, #41E8FF); }
+  #stage { width: 100%; height: 300px; }
+  #log { min-height: 22px; font-size: 13px; color: #C9D0FF; margin-top: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .cell { background: #1b1734; border-radius: 14px; padding: 6px 4px 8px; text-align: center; box-shadow: inset 0 0 0 1px rgba(190,200,255,.14); }
+  .cell canvas { image-rendering: pixelated; display: block; margin: 0 auto; border-radius: 10px; }
+  .cell .mini { display: flex; justify-content: center; gap: 4px; margin-top: 4px; }
+  .cell .n { font-size: 12px; margin-top: 4px; }
+  .cell .k { font-size: 10px; color: #8f97c8; }
+  .chars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .chars canvas { image-rendering: pixelated; width: 100%; background: #cfa77a; border-radius: 8px; }
+  .chars div { font-size: 10px; text-align: center; color: #A9B0D9; }
+</style>
+</head>
+<body>
+<h1 id="ttl">場景測試頁</h1>
+<div class="row" id="tabs"></div>
+<div id="stage"></div>
+<div id="tools">
+  <div class="row"><span class="lab">模式</span><button class="t" id="b-decor" type="button">裝修模式</button><button class="t" id="b-stand" type="button">站起來</button></div>
+  <div class="row" id="r-time"><span class="lab">時間</span></div>
+  <div class="row" id="r-wx"><span class="lab">天氣</span></div>
+  <div id="log" aria-live="polite"></div>
+</div>
+<div id="extra"></div>
+<script src="../../os/neon/scene.js"></script>
+<script>
+(function () {
+  'use strict';
+  var NS = window.NeonScene, q = new URLSearchParams(location.search), stage = document.getElementById('stage'), logEl = document.getElementById('log');
+  var NAMES = { bed: '床', sofa: '沙發', chair: '椅子', bench: '長椅', table: '桌子', desk: '書桌', counter: '櫃檯', shelf: '貨架', rack: '衣架', cabinet: '櫃子', fridge: '冰箱', stove: '爐台', sink: '水槽', machine: '機台', vending: '販賣機',
+    screen: '螢幕', tv: '電視', pc: '電腦', terminal: '終端機', piano: '鋼琴', drum: '鼓組', instrument: '樂器', easel: '畫架', plant: '盆栽', tree: '樹', flowerbed: '花圃', lamp: '立燈', streetlamp: '路燈', sign: '招牌', board: '公告板',
+    door: '門', gate: '閘門', elevator: '電梯', stairs: '樓梯', window: '窗戶', bath: '浴缸', toilet: '馬桶', washer: '洗衣機', tank: '水族箱', ride: '遊樂設施', stall: '攤位', stage: '舞台', booth: '小亭子', car: '車子', train: '列車',
+    boat: '小船', statue: '雕像', fountain: '噴泉', mailbox: '郵筒', bin: '垃圾桶', crate: '木箱', rug: '地毯', mirror: '鏡子', wardrobe: '衣櫃', toy: '玩具', pet: '寵物', book: '書', misc: '雜物' };
+  var ARTS = { bed: '🛏️', sofa: '🛋️', lamp: '💡', tv: '📺', pc: '💻', piano: '🎹', plant: '🪴', fridge: '🧊', vending: '🥤', misc: '📦', pet: '🐱', book: '📚', fountain: '⛲', mailbox: '📮', tree: '🌳' };
+  var ME = { skin: '#f6d2b8', hair: '#4a3a5c', top: '#5fb7d9', tone: '#ffffff', style: 'bob' };
+  function O(code, sprite, x, y, w, h, rot, more) {
+    var o = { code: code, name: NAMES[sprite] || sprite, art: ARTS[sprite] || '', sprite: sprite, x: x, y: y, w: w || 1, h: h || 1, rot: rot || 0, seats: 0 }, k;
+    if (more) for (k in more) o[k] = more[k];
+    return o;
+  }
+  // 四個範例房間。座標：x 往畫面右下、y 往畫面左下；rot 0 正面朝 +y、rot 1 朝 +x
+  var ROOMS = {
+    bedroom: function () {
+      return { title: '臥室（夜晚，立燈開著）', w: 8, h: 7, floor: 'wood', wall: true, light: { night: 0.85, wx: 'clear', season: 'autumn' },
+        objs: [
+          O('HM-101-001', 'bed', 1, 0, 2, 2, 0, { tone: '#7fa6dc', seats: 1, name: '雙人床' }),
+          O('HM-101-002', 'lamp', 3, 0, 1, 1, 0, { on: true }),
+          O('HM-101-003', 'wardrobe', 4, 0, 2, 1, 0),
+          O('HM-101-004', 'desk', 0, 3, 2, 1, 1),
+          O('HM-101-005', 'chair', 1, 3, 1, 1, 3, { seats: 1, tone: '#e08a6c' }),
+          O('HM-101-006', 'rug', 3, 3, 3, 2, 0, { tone: '#d98aa8' }),
+          O('HM-101-007', 'plant', 7, 0),
+          O('HM-101-012', 'book', 7, 3, 1, 1, 0, { name: '一疊書' }),
+          O('HM-101-008', 'mirror', 0, 1, 1, 1, 1),
+          O('HM-101-009', 'pet', 5, 4, 1, 1, 0, { name: '小橘' }),
+          O('HM-101-010', 'shelf', 6, 0, 1, 1, 0, { name: '書櫃' }),
+          O('HM-101-011', 'tv', 0, 5, 2, 1, 1, { on: true })
+        ],
+        npcs: [], me: { x: 4, y: 5, look: ME, gear: [] }, exits: [{ x: 4, y: 6, n: '客廳', to: 'living' }] };
+    },
+    cafe: function () {
+      return { title: '薄荷咖啡館（白天，有客人）', w: 10, h: 8, floor: 'wood', wall: true, wallTone: '#bfe0c8', light: { night: 0, wx: 'clear', season: 'spring' },
+        objs: [
+          O('OL-CF-001', 'counter', 1, 1, 3, 1, 0, { name: '點餐櫃檯' }),
+          O('OL-CF-002', 'machine', 0, 0, 1, 1, 0, { name: '咖啡機', on: true }),
+          O('OL-CF-003', 'fridge', 4, 0, 1, 1, 0, { name: '甜點櫃' }),
+          O('OL-CF-004', 'board', 6, 0, 2, 1, 0, { name: '今日菜單' }),
+          O('OL-CF-005', 'table', 2, 4, 1, 1, 0),
+          O('OL-CF-006', 'chair', 1, 4, 1, 1, 1, { seats: 1, tone: '#6dbb7a' }),
+          O('OL-CF-007', 'chair', 3, 4, 1, 1, 3, { seats: 1, tone: '#6dbb7a' }),
+          O('OL-CF-008', 'table', 7, 4, 1, 1, 0),
+          O('OL-CF-009', 'chair', 7, 3, 1, 1, 0, { seats: 1, tone: '#e0a04c' }),
+          O('OL-CF-010', 'chair', 7, 5, 1, 1, 2, { seats: 1, tone: '#e0a04c' }),
+          O('OL-CF-011', 'sofa', 0, 5, 2, 1, 1, { seats: 2, tone: '#58b8b0' }),
+          O('OL-CF-012', 'plant', 9, 0),
+          O('OL-CF-013', 'shelf', 9, 2, 1, 1, 3, { name: '雜誌架' }),
+          O('OL-CF-014', 'rug', 4, 5, 2, 2, 0, { tone: '#f0c75e' }),
+          O('OL-CF-015', 'lamp', 0, 7, 1, 1, 0)
+        ],
+        npcs: [
+          { id: 'staff', n: '店員 小薄', look: { skin: '#f0c8a8', hair: '#7a4a32', top: '#3f9460', tone: '#f4efe6', style: 'pony' }, x: 2, y: 0, doing: '工作', pose: 'stand' },
+          { id: 'c1', n: '常客 阿澄', look: { skin: '#e8b890', hair: '#2c2c3c', top: '#ee9a4d', style: 'short' }, x: 1, y: 4, doing: '喝咖啡', seat: 'OL-CF-006' },
+          { id: 'c2', n: '學生 小禾', look: { skin: '#f6d2b8', hair: '#c88a3c', top: '#a487e0', style: 'long' }, x: 0, y: 5, doing: '看書', seat: 'OL-CF-011' },
+          { id: 'c3', n: '路過的旅人', look: { skin: '#d9a078', hair: '#4a3a5c', top: '#d9584f', style: 'bun' }, x: 6, y: 6, doing: '聊天', gear: ['bag'] }
+        ],
+        me: { x: 5, y: 6, look: ME, gear: ['bag'] }, exits: [{ x: 5, y: 7, n: '出口', to: 'out' }] };
+    },
+    park: function () {
+      return { title: '舊巷小公園（下雨）', w: 10, h: 9, floor: 'grass', wall: false, light: { night: 0.12, wx: 'rain', season: 'spring' },
+        objs: [
+          O('ST-PK-001', 'fountain', 4, 3, 2, 2, 0),
+          O('ST-PK-002', 'tree', 0, 0), O('ST-PK-003', 'tree', 8, 1), O('ST-PK-004', 'tree', 1, 7),
+          O('ST-PK-005', 'bench', 2, 1, 2, 1, 0, { seats: 2 }),
+          O('ST-PK-006', 'bench', 8, 4, 2, 1, 3, { seats: 2 }),
+          O('ST-PK-007', 'streetlamp', 5, 0, 1, 1, 0, { on: true }),
+          O('ST-PK-008', 'streetlamp', 0, 4, 1, 1, 0, { on: true }),
+          O('ST-PK-009', 'flowerbed', 6, 6, 2, 1, 0),
+          O('ST-PK-010', 'bin', 7, 0),
+          O('ST-PK-011', 'mailbox', 9, 7),
+          O('ST-PK-012', 'statue', 2, 4),
+          O('ST-PK-013', 'sign', 3, 8, 1, 1, 0, { name: '公園告示' }),
+          O('ST-PK-014', 'vending', 0, 2, 1, 1, 1, { on: true })
+        ],
+        npcs: [
+          { id: 'p1', n: '散步的阿姨', look: { skin: '#f0c8a8', hair: '#5c5c6c', top: '#f2a0b9', style: 'bob' }, x: 7, y: 3, doing: '散步', gear: ['umbrella'] },
+          { id: 'p2', n: '等人的學生', look: { skin: '#e8b890', hair: '#2c2c3c', top: '#f0c75e', style: 'short' }, x: 3, y: 2, doing: '等人', gear: ['umbrella', 'bag'] }
+        ],
+        me: { x: 5, y: 7, look: ME, gear: ['umbrella'] }, exits: [{ x: 5, y: 8, n: '回街上', to: 'street' }] };
+    },
+    mall: function () {
+      var objs = NS.KINDS.map(function (k, i) { return { code: 'NC-ML-' + ('00' + (i + 1)).slice(-3), room: '1f', name: NAMES[k], art: ARTS[k] || (k === 'misc' ? '📦' : ''), sprite: k, size: NS.DEF_SIZE[k] || [1, 1], seats: (k === 'sofa' || k === 'bench') ? 2 : 0, st: { on: (i % 3) === 0 } }; });
+      var L = NS.layout({ id: 'mall', rooms: [['1f', '一樓']], objs: objs }, '1f', null);
+      return { title: '霓虹國際百貨（每一種家具都有）', w: L.w, h: L.h, floor: 'tile', wall: true, light: { night: 0.3, wx: 'cloud', season: 'summer' }, objs: L.objs, npcs: [
+        { id: 'g1', n: '逛街的人', look: { skin: '#f6d2b8', hair: '#7a4a32', top: '#f2a0b9', style: 'long' }, x: L.entry[0] - 1, y: L.entry[1] - 1, doing: '逛街', gear: ['bag'] },
+        { id: 'g2', n: '導覽員', look: { skin: '#e8b890', hair: '#2c2c3c', top: '#6f9fd8', style: 'short' }, x: L.entry[0] + 1, y: L.entry[1], doing: '工作', gear: ['hat'] }
+      ], me: { x: L.entry[0], y: L.entry[1], look: ME, gear: ['bag'] }, exits: L.exits };
+    },
+    // 測試用：空房間，物件由測試自己放
+    empty: function () { return { title: '空房間', w: 7, h: 7, floor: 'wood', wall: true, win: false, light: { night: 0, wx: 'clear', season: 'summer' }, objs: [], npcs: [], me: { x: 3, y: 5, look: ME, gear: [] }, exits: [{ x: 3, y: 6, n: '出口', to: 'out' }] }; }
+  };
+  var TABS = [['bedroom', '臥室'], ['cafe', '咖啡店'], ['park', '公園'], ['mall', '商場'], ['sheet', '家具圖鑑'], ['chars', '人物']];
+  var SH = window.SH = { ready: false, name: '', handle: null, model: null, ev: [], kinds: NS ? NS.KINDS : [], names: NAMES, rooms: ROOMS };
+  function log(t) { logEl.textContent = t; }
+  function findObj(code) { var a = SH.model.objs, i; for (i = 0; i < a.length; i++) if (a[i].code === code) return a[i]; return null; }
+  var CB = {
+    onObj: function (code) {
+      var o = findObj(code), kind = o ? o.sprite : '';
+      SH.ev.push(['obj', code]);
+      if (!o) return;
+      if (kind === 'bed' || kind === 'bath') { SH.handle.pose('lie', code); log('躺在' + o.name + '上休息。'); }
+      else if (kind === 'sofa' || kind === 'chair' || kind === 'bench' || kind === 'toilet' || kind === 'piano') { SH.handle.pose('sit', code); log('在' + o.name + '坐下來。'); }
+      else if (kind === 'lamp' || kind === 'streetlamp' || kind === 'tv' || kind === 'pc' || kind === 'screen' || kind === 'vending' || kind === 'machine' || kind === 'terminal') { o.on = !o.on; SH.handle.update(SH.model); log(o.name + (o.on ? '打開了。' : '關掉了。')); }
+      else log('走到' + o.name + '旁邊（' + code + '）。');
+    },
+    onNpc: function (id) { var i, n = id; for (i = 0; i < SH.model.npcs.length; i++) if (SH.model.npcs[i].id === id) n = SH.model.npcs[i].n; SH.ev.push(['npc', id]); log('跟「' + n + '」打招呼。'); },
+    onExit: function (to) { SH.ev.push(['exit', to]); log('走到出口（往 ' + to + '）。測試頁不會真的離開。'); },
+    onMove: function (code, x, y, rot) { var o = findObj(code); SH.ev.push(['move', code, x, y, rot]); if (o) { o.x = x; o.y = y; o.rot = rot; log(o.name + '搬到 (' + x + ', ' + y + ')，方向 ' + rot + '。'); } }
+  };
+  function tabs(cur) {
+    var el = document.getElementById('tabs'); el.innerHTML = '';
+    TABS.forEach(function (t) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 't' + (t[0] === cur ? ' on' : ''); b.textContent = t[1]; b.setAttribute('data-tab', t[0]);
+      b.addEventListener('click', function () { SH.open(t[0]); });
+      el.appendChild(b);
+    });
+  }
+  function lightRow() {
+    var rt = document.getElementById('r-time'), rw = document.getElementById('r-wx'), L = SH.model ? SH.model.light : { night: 0, wx: 'clear' };
+    function mk(row, list, cur, fn) {
+      while (row.children.length > 1) row.removeChild(row.lastChild);
+      list.forEach(function (it) { var b = document.createElement('button'); b.type = 'button'; b.className = 't' + (it[0] === cur ? ' on' : ''); b.textContent = it[1]; b.addEventListener('click', function () { fn(it[0]); }); row.appendChild(b); });
+    }
+    mk(rt, [[0, '白天'], [0.45, '黃昏'], [0.85, '夜晚']], L.night < 0.22 ? 0 : L.night < 0.6 ? 0.45 : 0.85, function (v) { SH.setLight({ night: v }); });
+    mk(rw, [['clear', '晴'], ['cloud', '陰'], ['rain', '雨'], ['snow', '雪'], ['fog', '霧']], L.wx, function (v) { SH.setLight({ wx: v }); });
+  }
+  SH.setLight = function (p) {
+    if (!SH.model || !SH.handle) return;
+    if (p.night != null) SH.model.light.night = p.night;
+    if (p.wx) SH.model.light.wx = p.wx;
+    if (p.season) SH.model.light.season = p.season;
+    SH.handle.update(SH.model); lightRow();
+  };
+  function clear() {
+    if (SH.handle) { SH.handle.destroy(); SH.handle = null; }
+    stage.innerHTML = ''; document.getElementById('extra').innerHTML = '';
+  }
+  // 開一個房間；model 可以直接給（測試用）
+  SH.open = function (name, model) {
+    clear(); SH.name = name; SH.ev = []; tabs(name);
+    var show = name !== 'sheet' && name !== 'chars';
+    stage.style.display = show ? '' : 'none'; document.getElementById('tools').style.display = show ? '' : 'none';
+    if (name === 'sheet') { sheet(+(q.get('n') || SH.sheetN || 0)); return null; }
+    if (name === 'chars') { chars(); return null; }
+    SH.model = model || (ROOMS[name] || ROOMS.bedroom)();
+    document.getElementById('ttl').textContent = SH.model.title || '場景測試頁';
+    SH.handle = NS.mount(stage, SH.model, CB);
+    if (!SH.handle) log('這個瀏覽器沒有 canvas，場景開不起來。');
+    else log('點地板走路；點家具或人互動；拖曳可以看別的地方。');
+    document.getElementById('b-decor').className = 't';
+    lightRow();
+    return SH.handle;
+  };
+  // 家具圖鑑：一頁 12 種
+  function sheet(n) {
+    var ex = document.getElementById('extra'), g = document.createElement('div'), nav = document.createElement('div'), i, pages = Math.ceil(NS.KINDS.length / 12);
+    SH.sheetN = n; document.getElementById('ttl').textContent = '家具圖鑑（第 ' + (n + 1) + '／' + pages + ' 頁）';
+    nav.className = 'row';
+    for (i = 0; i < pages; i++) (function (i) { var b = document.createElement('button'); b.type = 'button'; b.className = 't' + (i === n ? ' on' : ''); b.textContent = '第 ' + (i + 1) + ' 頁'; b.addEventListener('click', function () { SH.sheetN = i; SH.open('sheet'); }); nav.appendChild(b); })(i);
+    ex.appendChild(nav);
+    g.className = 'grid';
+    NS.KINDS.slice(n * 12, n * 12 + 12).forEach(function (k) {
+      var c = document.createElement('div'), sz = NS.DEF_SIZE[k] || [1, 1], big, mini = document.createElement('div'), nm = document.createElement('div'), kk = document.createElement('div');
+      c.className = 'cell'; c.setAttribute('data-kind', k);
+      big = NS.thumb(104, k, { size: sz, bg: '#d8b98c', pad: 4 }); big.style.width = '104px'; big.style.height = '104px'; c.appendChild(big);
+      mini.className = 'mini';
+      [{ rot: 1 }, { rot: 3 }, { rot: 0, on: true }].forEach(function (p) { var m = NS.thumb(32, k, { size: sz, rot: p.rot, on: !!p.on, bg: p.on ? '#3a3560' : '#d8b98c', pad: 1 }); m.style.width = '32px'; m.style.height = '32px'; mini.appendChild(m); });
+      c.appendChild(mini);
+      nm.className = 'n'; nm.textContent = NAMES[k] || k; kk.className = 'k'; kk.textContent = k + '　' + sz[0] + '×' + sz[1];
+      c.appendChild(nm); c.appendChild(kk); g.appendChild(c);
+    });
+    ex.appendChild(g);
+  }
+  // 人物：每個方向、每種姿勢
+  function chars() {
+    var ex = document.getElementById('extra'), g = document.createElement('div'), looks, d, f;
+    document.getElementById('ttl').textContent = '人物（方向、走路、坐、躺、配件）';
+    g.className = 'chars';
+    looks = [NS.R.mkLook(ME, 'me', []), NS.R.mkLook({ skin: '#e8b890', hair: '#2c2c3c', top: '#ee9a4d', style: 'short' }, 'a', ['bag', 'hat']), NS.R.mkLook({ skin: '#f0c8a8', hair: '#c88a3c', top: '#a487e0', style: 'long' }, 'b', ['umbrella']),
+      NS.R.mkLook({ skin: '#d9a078', hair: '#7a4a32', top: '#3f9460', style: 'pony' }, 'c', ['instrument']), NS.R.mkLook(null, 'npc-7', []), NS.R.mkLook({ skin: 2, hc: 3, outfit: 4, hb: 1 }, 'host', [])];
+    function add(L, dir, pose, fr, flip, label) {
+      var s = NS._char(L, dir, pose, fr, flip, pose === 'lie' ? '#7fa6dc' : ''), c = document.createElement('canvas'), w = document.createElement('div');
+      c.width = s.w; c.height = s.h; c.getContext('2d').drawImage(s.c, 0, 0); w.appendChild(c); w.appendChild(document.createTextNode(label)); g.appendChild(w);
+    }
+    looks.forEach(function (L, li) {
+      for (d = 0; d < 5; d++) add(L, d, 'idle', 0, false, '站 ' + d);
+      add(L, 1, 'idle', 0, true, '鏡像');
+      if (li < 2) { for (f = 0; f < 6; f++) add(L, 0, 'walk', f, false, '走 正' + f); for (f = 0; f < 6; f++) add(L, 2, 'walk', f, false, '走 側' + f); for (f = 0; f < 6; f++) add(L, 4, 'walk', f, false, '走 背' + f); for (f = 0; f < 6; f++) add(L, 1, 'walk', f, false, '走 斜' + f); }
+      add(L, 1, 'sit', 0, false, '坐 1'); add(L, 1, 'sit', 0, true, '坐 鏡'); add(L, 3, 'sit', 0, false, '坐 3'); add(L, 3, 'sit', 0, true, '坐 3鏡'); add(L, 0, 'lie', 0, false, '躺'); add(L, 0, 'lie', 0, true, '躺 鏡');
+    });
+    ex.appendChild(g);
+  }
+  // 量畫一張要多久：另外開一個固定大小的場景（預設 390 × 300），連畫 n 張取平均，量完就收掉
+  SH.benchRoom = function (name, n, w, h) {
+    var box = document.createElement('div'), hd, ms, st;
+    box.style.cssText = 'position:fixed;left:0;top:0;width:' + (w || 390) + 'px;height:' + (h || 300) + 'px;z-index:9';
+    document.body.appendChild(box);
+    hd = NS.mount(box, (ROOMS[name] || ROOMS.bedroom)(), {});
+    if (!hd) { document.body.removeChild(box); return null; }
+    hd.bench(10);
+    ms = hd.bench(n || 120); st = hd.view();
+    hd.destroy(); document.body.removeChild(box);
+    return { ms: ms, vw: st.vw, vh: st.vh, k: st.k, dpr: st.dpr, cssW: st.cssW, cssH: st.cssH };
+  };
+  document.getElementById('b-decor').addEventListener('click', function () {
+    if (!SH.handle) return;
+    var on = SH.handle.mode() !== 'decor';
+    SH.handle.setMode(on ? 'decor' : 'play'); this.className = 't' + (on ? ' on' : '');
+    log(on ? '裝修模式：點家具、拖到新位置，按「確定」才會搬。' : '回到一般模式。');
+  });
+  document.getElementById('b-stand').addEventListener('click', function () { if (SH.handle) { SH.handle.pose('stand'); log('站起來了。'); } });
+  if (q.get('h')) stage.style.height = (+q.get('h') || 300) + 'px';
+  if (!NS) { log('scene.js 沒有載入。'); return; }
+  SH.open(q.get('view') || q.get('room') || 'bedroom');
+  SH.ready = true;
+})();
+</script>
+</body>
+</html>

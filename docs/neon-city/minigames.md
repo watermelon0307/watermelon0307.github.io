@@ -160,3 +160,114 @@ e2e 用自己的靜態伺服器（port 0），擋掉所有非 127.0.0.1 的請�
 - 成品拍照分享、兩指縮放畫面。
 - 蛋糕、便當等其他料理小遊戲。
 - 場所模組的入口（家裡料理台、烤吐司店、奶茶店）由場所模組自己接；`NeonMini` 不存在時呼叫端顯示「尚未開放」。
+
+---
+
+## 新的小遊戲工具 kit.js
+
+`os/neon/mini/kit.js`（`NeonMini.kit`）把每個小遊戲都要有的東西做成一個外殼：選模式 → 說明卡（要花多少時間／行動力／材料、可能拿到什麼、開始前先檢查付不付得起）→ 玩（暫停、聲音、離開）→ 結算卡 → **唯一一次結算**。小遊戲檔只要寫「模式的說明」和「玩法控制器」。烤吐司、飲品（上面幾節）維持原樣，不受影響。
+
+- 世界引擎 `world.js` 會自動載入 kit.js；每個小遊戲是 `os/neon/mini/<名>.js`，第一次用到才載：`NeonMini.load('work').then(function (g) { g.open({ … }); })`，或一步到位 `NeonMini.kit.open('work', { … })`。檔案不存在就 reject（訊息「沒有這個小遊戲：名字」）。`NeonMini.has(名, 模式)` 查已載入的小遊戲有沒有這個模式。
+- 改數值只在最後做一次：花費＋成品＋技能經驗＋呼叫端的 `reward(分數)`＋門檻獎勵合成**一份** fx，先 `NeonWorld.can`、再 `NeonWorld.apply(fx, 備註, 'mini')`（沒有世界引擎就用 `H.check`／`H.apply`）。失敗時結算卡寫原因，什麼都不扣。中途離開也什麼都不扣，`onDone` 收到 `{ ok: false }`。
+- 每個模式都有「快速完成」：不用操作，分數＝40＋4×技能等級（最高 75；精力低於 30 扣 10、低於 15 再扣 10），技能經驗減半。
+- 自己的紀錄（最佳分數、次數、解鎖、自訂成品）存在 `'mini2'`（有世界引擎用 `NeonWorld.store('mini2')`，沒有就用 `H.ext('mini2')`）。`kit.best(名, 模式)`、`kit.plays(名, 模式)`、`kit.unlock(名, 鍵)`／`kit.unlocked(名, 鍵)`、`kit.mem(名).get()／.set(物件)`（小遊戲自己的小資料，最多 1,200 字元）。
+
+### def 的格式
+
+```js
+NeonMini.kit.define('名字', {            // 名字＝檔名（小寫英數，最多 16 字）→ NeonMini.名字 = { v, title, modes, open(o), R, def }
+  title: '給玩家看的名稱', kick: 'NEON MINI · …', sub: '選模式那一頁的副標', icon: '🎮',
+  modes: {
+    模式鍵: {                             // 小寫英數與底線
+      n: '名稱', sub: '一句話', icon: '🧾',
+      how: ['玩法第一句', '第二句', …],    // 說明卡「怎麼玩」；一定要有
+      min: 30, ap: 0,                     // 會花的時間（0–240 分鐘）、行動力（0–3）
+      cost: { coin: 20, inv: { 'bread.white': 1 } },   // 會花的霓幣、材料；也可以是 function (ctx) → 同樣的物件
+      skill: 'biz',                       // 練到的技能：'biz'、['cook', 'craft'] 或 { cook: 0.7, craft: 0.3 }
+      xp: 12,                             // 滿分時的技能經驗（不寫＝分鐘 × 0.4，4–40）；照分數打折、快速完成減半、難度每高一級 +15%
+      tiers: [[80, { mood: 4 }], [40, { mood: 2 }]],   // 門檻獎勵：拿「分數達到的最高那一檔」
+      gain: '說明卡「可能拿到」多寫的一句', work: 'painting',   // work＝這個模式會存哪一類作品（NeonLib.KINDS 的鍵；那一類滿了，說明卡會先提醒）
+      levels: 3, levelNames: ['新手', '熟手', '老手'], lv: function (ctx) { return 1; },   // 難度；arg.level 有給就用它
+      lock: function (ctx) { return ''; },   // 回傳文字＝現在不能玩的原因（清單和說明卡會顯示，按鈕變灰）
+      make: function (ctx) { return 控制器; }
+    }
+  },
+  R: { … }                                // 純規則（出題、算分），掛在 NeonMini.名字.R，Node 測試直接用
+});
+```
+
+- `make(ctx)` 的 `ctx`：`{ name, mode, def, arg, level, where, order, H, snap, skill（技能等級）, en, best, plays, reduced, seed, rnd, kit }`。`ctx.rnd` 是有種子的亂數（`rnd()`、`rnd.int(a, b)`、`rnd.pick(陣列)`、`rnd.shuffle(陣列)`、`rnd.sample(陣列, n)`、`rnd.chance(p)`），同一個種子題目一樣。
+- 控制器：`{ mount(stageEl, api), keys?, quick?(ctx, 預設分數) → 分數或結果, pause?(是否暫停), auto?(品質 0–1), destroy() }`。`keys` 可以是 `{ 鍵: 函式 }` 或 `function (鍵, 事件)`（回傳 `false`＝這個鍵不處理）。
+- `api`：`done(結果)`（只有第一次有效）、`setHud(文字)`、`say(文字, 'ok' | 'bad')`、`progress(0–1, 快沒了)`、`beep('tap' | 'ok' | 'bad' | 'tick' | 'win')`／`beep('note', 頻率, 秒)`、`rnd`、`reduced`、`w`、`h`（遊戲區可以用的寬高）、`timer(毫秒, onTick, onEnd)`、`loop(fn(dt))`、`after(毫秒, fn)`、`on(目標, 事件, fn)`（這四個會跟著暫停、關閉自動停掉）、`clock()`（扣掉暫停的已玩毫秒）、`paused()`、`ctx`、`kit`。
+- 結果：`{ score（0–100）, text?, parts?: [[名稱, 值]], item?: { id, n: 數量 }（進背包）或 { id, unique: true, name, cat }（進收藏）（成品，可以是陣列，最多 4 樣；帶 def: { n, cat, p, keep, use, desc } 會登記成自訂成品）, work?: { kind, n, data }（結算成功後存進 NeonLib.works；kind 要是 NeonLib.KINDS 的鍵，data 的 JSON 不超過 1,500 字元）, coll?: { id, n, cat }（圖鑑）, fx?（另外要加的變化）, out?（原樣帶回給 onDone） }`。
+- `open(o)` 的 `o`：`{ mode, arg: { level, … }, where, order: { want, spec }, reward(分數, { quick, level, mode }) → fx, tiers, min, ap, cost（蓋掉模式的花費）, memo, seed, onDone(res) }`，回傳把手 `{ close(), state, ctl }`（開不了回傳 `null`；一次只能開一個）。`onDone` 的 `res`：`{ ok: true, score, mode, work, id, n, name, quick, level, grade, ms, out? }` 或 `{ ok: false }`。
+- 共用元件（都已經處理好 44px、鍵盤、減少動態）：`kit.el`、`kit.btn`、`kit.ibtn`、`kit.chips`、`kit.opt`／`kit.opts`、`kit.palette`、`kit.grid`、`kit.meter`、`kit.bar`、`kit.keypad`、`kit.stage`＋`kit.canvas`（可縮放的舞台和畫布）、`kit.drag`（指標拖曳）、`kit.dnd`（拖到目標，或先點東西再點目標）、`kit.timer`、`kit.style(id, css)`。算分：`kit.score.accuracy／timing／speed／blend／order`；對單：`kit.orderMatch(order, made, opt)`。
+- 樣式的 class 請用自己的前綴（kit 用 `nk-`、工作任務用 `nkw-`）；`wk-` 已經被網站另一套樣式用掉了，不要用。
+- 每個能按的東西都要有 `data-k`（測試用它找元素）。目標區（`data-zone`）裡面如果還有自己的按鈕，在那顆按鈕加 `data-nodrop`。
+
+### 完整範例（一個模式，41 行）
+
+```js
+// os/neon/mini/demo.js —— 範例：九宮格裡亮哪一格，就點哪一格
+(function () {
+  'use strict';
+  var K = window.NeonMini.kit, N = 12, LIMIT = 20000;          // 一局 12 題、最多 20 秒
+  // 純規則放在 R（不碰畫面，Node 測試也能跑）：同一個種子出同一串題目，而且不會連續兩次同一格
+  var R = { gen: function (rnd) { var out = [], last = -1; while (out.length < N) { var c = rnd.int(0, 8); if (c !== last) { out.push(c); last = c; } } return out; } };
+  function make(ctx) {
+    var seq = R.gen(ctx.rnd), i = 0, hit = 0, over = false, api, grid;
+    function draw() { grid.updAll(); api.setHud('第 ' + Math.min(i + 1, N) + '／' + N + ' 格　點對 ' + hit); }
+    function end() {
+      if (over) return; over = true;
+      // 分數 0–100：正確率為主，夠快（9 秒內）再加分。done 只會被外殼接受一次，結算也只有那一次
+      api.done({ score: K.score.blend(hit / N, K.score.speed(api.clock(), 9000, LIMIT)), parts: [['點對', hit, N]], text: hit === N ? '一格都沒漏！' : '' });
+    }
+    function tap(c) {
+      if (over) return;
+      if (c === seq[i]) { hit++; api.beep('ok'); api.say('對了！', 'ok'); } else { api.beep('bad'); api.say('不是這一格，換下一題。', 'bad'); }
+      i++; if (i >= N) end(); else draw();
+    }
+    return {
+      mount: function (root, a) {
+        api = a;
+        grid = K.grid({ cols: 3, rows: 3, k: 'c', size: 64, tap: function (j) { tap(j); }, cell: function (j) { return { text: j === seq[i] ? '⭐' : '', on: j === seq[i], label: '第 ' + (j + 1) + ' 格' }; } });
+        root.appendChild(grid);
+        api.timer(LIMIT, function (left) { api.progress(left / LIMIT, left < 5000); }, function () { api.say('時間到！', 'bad'); end(); });
+        api.say('亮星星的那一格，點下去。'); draw();
+      },
+      keys: function (k) { var n = parseInt(k, 10); if (n >= 1 && n <= 9) tap(n - 1); else return false; },   // 鍵盤 1–9
+      auto: function (q) { var good = K.R.nGood(q, N); for (var n = 0; n < N && !over; n++) tap(n < good ? seq[i] : (seq[i] + 1) % 9); },   // 測試用：照品質 0–1 玩完一局
+      destroy: function () { over = true; }
+    };
+  }
+  K.define('demo', {
+    title: '眼明手快', kick: 'NEON MINI · 眼明手快', icon: '⭐',
+    modes: {
+      star: { n: '點星星', sub: '亮哪一格就點哪一格', icon: '⭐', min: 10, skill: 'craft', gain: '好心情',
+        how: ['九宮格裡會有一格亮起星星，點它（鍵盤按 1–9 也可以）。', '點錯不會重來，直接換下一題。', '全部點對又夠快，分數最高。'],
+        tiers: [[80, { mood: 4 }], [40, { mood: 2 }]], make: make }
+    },
+    R: R
+  });
+})();
+```
+
+呼叫端（例如某個場所的「打工」）：
+
+```js
+NeonMini.kit.open('demo', { mode: 'star', where: '舊巷雜貨店', reward: function (score) { return { coin: Math.round(score * 1.2) }; },
+  onDone: function (res) { if (res.ok) { /* res.score、res.grade… 這時候時間、霓幣、技能都已經結算好了 */ } } });
+```
+
+### 測試
+
+```sh
+node tools/neon-test/rules.js minikit mini-work      # 規則測試（不用瀏覽器）：結算的 fx、門檻、快速完成、對單、十種工作的出題與算分
+node tools/neon-test/minismoke.mjs <遊戲名> [模式 …] [--level N] [--file 草稿.js]   # 任何用 kit 寫的小遊戲都能跑的瀏覽器煙霧測試
+node tools/neon-test/mini-work.e2e.mjs               # 工作任務十個模式：真的用滑鼠、鍵盤、觸控玩一輪
+```
+
+- 煙霧測試對每個模式檢查：說明卡、暫停、離開（什麼都沒變）、`ctl.auto(0.9)` 和 `ctl.auto(0.3)` 各結算剛好一次（時間照說明卡前進、結算卡列的每一行跟實際變化一樣、0.9 的分數比較高）、快速完成、390px 寬沒有橫向捲動、按鈕 ≥44px、每個能按的東西都有 `data-k`、沒有網頁錯誤。所以控制器一定要寫 `auto(品質)`。
+- 測試用的把手：`open()` 回傳的 `{ close(), state, ctl }`。`state`＝`{ name, mode, phase（pick／intro／play／result／closed）, level, paused, quick, score, res, fx, err, settled, applies, seed, closed }`；`ctl` 是這一局的控制器。
+- 外殼固定的 `data-k`：`mode.<鍵>`、`intro`、`how`、`lv.<n>`、`cost`、`gain`、`why`、`quick`、`start`、`back`、`pause`、`sound`、`hud`、`prog`、`say`、`play`、`root`、`veil`、`resume`、`leave.yes`、`leave.no`、`result`（另有 `data-ok`、`data-score`、`data-fx`）、`score`、`grade`、`err`、`done`。
+- 截圖放在 `$NEON_SHOTS`（沒設就是系統暫存資料夾底下的 `neon-minismoke/`），不要放進 repo。

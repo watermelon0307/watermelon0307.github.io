@@ -12,10 +12,13 @@
 | `os/neon/mist.js` | 地下灰線・迷霧事件簿（GL-001～GL-004） |
 | `os/neon/place.js` | 交互引擎、我的家、公寓大堂、舊巷便利商店（購物、打工）、背包 |
 | `os/neon/mini-toast.js`、`mini-drink.js` | 烤吐司、飲品調製小遊戲 |
-| `os/neon/shops.js` | 舊巷商店街：家庭餐廳、烤吐司店、奶茶店（第二階段） |
-| `os/neon/transit.js` | 地鐵與城市導航中心（第二階段） |
-| `os/neon/growth.js` | 技能樹、城內衣櫃、食物保存期限（第二階段） |
-| `os/neon/guide.js` | 新手任務 15 步、城市百科（第二階段） |
+| `os/neon/transit.js` | 地鐵與城市導航中心 |
+| `os/neon/growth.js` | 技能樹、城內衣櫃、食物保存期限 |
+| `os/neon/delivery.js` | 城市手機：遊戲內外賣 |
+| `os/neon/world.js` | 世界引擎（`NeonWorld`）：場所、物件、小遊戲與各系統的載入；接口見 `world.md` |
+
+原本預留的空檔 `os/neon/shops.js`、`os/neon/guide.js` 已經拿掉（`<head>` 也不再載）；商店街、新手任務改由世界引擎底下的系統和資料包來做。
+`os/neon/scene.js` 不是模組，是 2.5D 場景的繪製程式（`NeonScene`），`<head>` 不載，要用的時候才由世界引擎載入。
 
 共用的（先載入）：
 
@@ -39,7 +42,7 @@
     menu: function (snap) {            // 隨時都能開的面板（技能、導航…）：收進行動列最後的「城市選單」，每個模組最多 4 個
       return [{ icon: '🧭', n: '城市導航', sub: '搜尋地點、看營業時間', run: function () { /* 開自己的畫面 */ } }];
     },
-    acts: function (snap) {            // 在目前地點加行動（每個模組最多 2 個、全部最多 5 個，排在原本行動前面）；只放「跟這個地點有關」的，其他放 menu
+    acts: function (snap) {            // 在目前地點加行動（每個模組最多 2 個、全部最多 8 個，排在原本行動前面）；只放「跟這個地點有關」的，其他放 menu
       return [{ k: 'open', n: '迷霧事件簿', sub: '3 件調查中', run: function () { /* 開自己的畫面 */ } }];
     }
   };
@@ -55,23 +58,46 @@
 
 | type | 什麼時候 | 回傳 true 的效果 |
 |---|---|---|
-| `tick` | 世界時鐘，每 8.5 秒（城市畫面、沒在移動、沒在睡覺、沒有對話框、沒開地圖時） | 這一拍不出原本的城市動態 |
+| `tick` | 世界時鐘，每 8.5 秒（城市畫面、沒在移動、沒在睡覺、沒有對話框、沒開地圖、沒開本體的面板、沒開城市系統時） | 這一拍不出原本的城市動態 |
 | `arrive` | 抵達一個地點之後 | 不出原本的隨機遭遇（TA／路人） |
 | `day` | 睡醒、新的一天開始 | （全部模組都會收到） |
 | `act` | 做完一件原本的行動（`data.k`、`data.n`），而且這次沒有觸發 TA／路人 | 其他模組這次不收到 |
 | `life` | 開始新人生 | （全部模組都會收到） |
 | `load` | 讀取存檔之後 | （全部模組都會收到） |
+| `apply` | 每一筆結算成功之後（`H.apply()`，以及本體「城市系統」自己的結算）。`data = { src, fx }`：`src` 是來源字串（最多 80 字；城市系統的是 `hub:` 開頭），`fx` 是那一筆的內容（複本） | （全部模組都會收到，回傳值不看） |
 
-一次只跳一個事件：`NeonUI.isOpen()` 為真時（任何模組的畫面開著），新霓市不會送 `tick`／`arrive`／`act` 給模組。`H.busy()` 是新霓市本體忙不忙（對話框、移動、睡覺、地圖）。
+一次只跳一個事件：`NeonUI.isOpen()` 為真時（任何模組的畫面開著），新霓市不會送 `tick`／`arrive`／`act` 給模組，
+到站時本體自己的隨機遭遇（TA／路人）也不會跳出來——不會有東西出現在模組畫面的底下。
+
+`H.busy()` 是新霓市本體忙不忙：不在城市畫面、對話框（遭遇）、移動、睡覺、地圖、**本體的面板開著**（人物、能力、動態、靈網…，`snap.sheet` 不是空字串）、
+**城市系統開著**（`snap.hubOn`）都算忙。面板或城市系統開著的時候不會送 `tick`。
+
+`apply` 的規矩：
+- 被拒絕的結算不會送。`day`／`life`／`load`／`apply` 都不能被別的模組攔掉。
+- 模組在處理 `apply` 的當下又呼叫 `H.apply()`：那一筆照常結算，但**不會再送 `apply`**（避免繞圈）。所以不要靠 `apply` 來數自己在 `apply` 裡結的帳。
+- `apply` 送出的時候數值已經生效，`snap` 是結算後的樣子；這時 `NeonUI.isOpen()` 是真是假都會送。
 
 ## `snap`（唯讀的狀態快照）
 
 `scr, day, min, hhmm, night, ap, dist, distName, loc, locName, locType, atHome, virt, wx, wxName,
-date{y,m,d}, season('spring'|'summer'|'autumn'|'winter'，依裝置的真實月份), coin, en, food, mood, fans, clues, attr{cha,int,phy,eq,cre,fin,hp},
-me{name, pron, origin, talent, age(數字或 null), gk, bday[月,日] 或 null}, home, homeName, homeDist, ent, job, biz,
-rep{地區: 0–100}, flags{}, items[], inv{}, skill{技能: 經驗值}, av{face,skin,eyes,iris,brow,mouth,hb,hf,hc,outfit,acc}, visited{}, opt{}, tas[{k,n,aff,met}]`
+date{y,m,d}, season('spring'|'summer'|'autumn'|'winter'), coin, en, food, mood, fans, clues, attr{cha,int,phy,eq,cre,fin,hp},
+me{name, pron, origin, talent, age(數字或 null), gk(字串，沒有就是 ''), bday[月,日] 或 null}, home, homeName, homeDist, ent, job, biz,
+rep{地區: 0–100}, flags{}, items[], inv{}, skill{技能: 經驗值}, av{face,skin,eyes,iris,brow,mouth,hb,hf,hc,outfit,acc}, visited{}, opt{}, tas[{k,n,aff,met}],
+hubOn(布林：本體的「城市系統」是不是開著), sheet(字串：本體開著的面板代號，沒開就是 '')`
 
-`me.age` 不是數字時當作未知，**一律當作可能未成年**處理（不出任何戀愛向內容）。
+`date`／`season` 跟著**遊戲日**走：有世界引擎時來自 `NeonWorld.cal(day)`（第 1 天是 4 月 7 日、春天），`date.y = 2048 + cal.y`（市民元年記成 2049）；
+沒有世界引擎（載不到 `world.js`）時退回裝置的真實日期和月份。欄位的樣子沒變。
+
+### 年齡跟著這段人生
+
+`me.age`、`me.gk`、`me.bday` 存在存檔的 `me` 裡，是「這段人生」的資料：
+
+- 用市民證開始人生時，從市民證（`warmth.neon.citizen`）抄一次進存檔；之後只讀存檔，不再回頭讀市民證（市民證被改掉或刪掉都不影響進行中的人生）。
+- 快速建立角色有必填的年齡（18–60，預設 20），沒有 `gk`（`''`）和 `bday`（`null`）。
+- 舊存檔沒有年齡：讀檔時如果市民證是同一個名字，補抄一次；否則 `me.age` 是 `null`，玩家可以在「能力」面板補一次（18–60），設定後不能改。
+- `me.age` 不是 ≥ 18 的數字時，**一律當作未成年**：本體不顯示也不推進任何感情線（關係稱呼只有 陌生／熟人／朋友／好朋友／知心好友／一輩子的朋友，
+  沒有「約 TA 過來」、沒有靈網的心動密室、沒有相關的人生目標，路人的背景故事也換成別的）。模組也要照這個判斷（`story.js` 的 `adult(snap)`），不出任何戀愛向內容。
+- `snap.locType` 的值不變（約會類的地點還是 `'約會'`），只是未成年時畫面上顯示成「休閒」。
 
 ## `H`（新霓市給模組的工具）
 
@@ -86,12 +112,12 @@ rep{地區: 0–100}, flags{}, items[], inv{}, skill{技能: 經驗值}, av{face
 | `H.toast(文字)` | 底部提示 |
 | `H.ext(id)` / `H.setExt(id, 物件)` | 模組自己的進度，跟著存檔（開新人生會清空）；上限約 60KB |
 | `H.opt(k)` / `H.setOpt(k, v)` | 裝置層級的設定（開新人生也保留），例如「藝人安全事件：關」 |
-| `H.busy()` | 新霓市現在忙不忙 |
+| `H.busy()` | 新霓市現在忙不忙（見上面「時機」底下的說明：本體的面板或城市系統開著也算忙） |
 | `H.travel(地區, 地點序號, { mins })` | 走過去（跟點地圖一樣：花 1 點行動力、時間）。`mins`（5–240）可以指定路程分鐘，例如搭地鐵比較快；車資請先用 `H.apply({ coin })` 收。回傳有沒有出發 |
 | `H.skills()` | 12 種技能：`[{k, n, xp, lv, next}]`（`cook` 料理、`paint` 繪畫、`music` 音樂、`dance` 舞蹈、`act` 演技、`code` 程式、`biz` 商業、`photo` 攝影、`lang` 語言、`garden` 園藝、`design` 設計、`craft` 手作）；等級 1–100，`lv = 1 + floor(sqrt(xp / 12))` |
 | `H.avOpts()` | 外觀可以選的名稱清單：`{hair[], hairColor[], outfit[], acc[]}`，序號就是 `snap.av` 裡的數字 |
 | `H.setAvatar({ outfit, acc, hb, hf, hc })` | 城內換裝（只能改這五項，值要在範圍內）：`{ok}` 或 `{ok:false, err}` |
-| `H.sleep()` | 去睡覺（跟底下選單的「睡覺」一樣）；正在忙就不會睡。回傳有沒有睡 |
+| `H.sleep(opt)` | 去睡覺（跟底下選單的「睡覺」一樣）；正在遭遇、移動、睡覺或開著地圖就不會睡。回傳有沒有睡。不給參數是回家睡（在家裡醒來）；`H.sleep({ stay: true })` 是**睡在原地**：隔天在現在這個地點醒來（旅館、宿舍、朋友家…），其他結算一樣 |
 | `H.refresh()` | 模組的行動清單變了，請新霓市重畫 |
 
 ### `fx`：可以改的東西與每次上限
@@ -139,3 +165,15 @@ NeonMini.drink.open({ H: NeonHost, where: 'teashop', order: { want: '少冰、�
   「收藏食譜」另外放進收藏 `items`（`id: 'recipe.xxx'`）。
 - `onDone(res)`：`{ ok: true, id, name, score(0–100), match(對單是否符合，沒有單就 null) }` 或 `{ ok: false }`（取消）。
 - `NeonMini.toast` 不存在時（還沒載入或沒做），呼叫端要顯示「尚未開放」，不能放一顆按了沒反應的按鈕。
+
+## 本體這一輪改掉的事（寫模組要知道）
+
+- **店面沒有自動收入了。** 以前開了店（`snap.biz`）每天早上會憑空進帳，現在睡醒不再加任何錢；`biz` 還留在存檔裡。
+  收入一律由經營系統照訂單、成本、庫存結算，再用 `H.apply({ coin })` 入帳。
+  本體「能力 › 創業」有店時會出現「經營管理」按鈕：`NeonWorld.ui.has('biz.manage')` 為真就呼叫 `NeonWorld.ui.open('biz.manage', {})`，否則是按不下去的「經營管理 · 開發中」。
+- **標題畫面的「存檔與設定」**：`NeonWorld.ui.has('start.saves')` 為真才出現，按下去呼叫 `NeonWorld.ui.open('start.saves', {})`（這時 `snap.scr` 是 `'title'`）。
+  掛點登記或拿掉之後呼叫一次 `H.refresh()`，按鈕就會跟著出現或消失。
+- **城市系統（底下選單的「城市」）的進度跟著存檔**：背包、手帳、圖鑑、區域聲望、委託、統計、小遊戲進度存在存檔的 `hub` 欄位（只有資料，不含畫面開在哪一頁）。
+  它的花費和獎勵（霓幣、精力、飽食、心情、能力、線索、時間）現在走跟 `H.apply()` 一樣的規則檢查，成功後也會送 `apply`（`src` 是 `hub:` 開頭）。
+- **入境登記 → 新霓市**：標題的「新的人生 · 入境登記」開 `NeonEntry.html?to=city`；在那邊走到車站按「走進新霓市」，會寫好市民證（`warmth.neon.citizen`，`go: 1`）再回到新霓市直接開始人生。
+
