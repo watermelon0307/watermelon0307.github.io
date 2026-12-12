@@ -256,9 +256,12 @@
     if (!m) return null;
     var meta = jp(m.meta, {}) || {};
     if (meta.recalled || meta.error || meta.noMem) return null;   // 「不納入記憶」的訊息不建索引
+    if (meta.visit) return null;   // 串門（角色之間聊天）的句子不建索引：不是跟你聊的，想起來會搞混是誰說的
     var k = m.kind || 'text';
     if (k !== 'text' && k !== 'voice' && k !== 'action') return null;
     var t = str(m.content).replace(/\[\[[^\]]*\]\]/g, '').replace(/\s+/g, ' ').trim();
+    // 悄悄話：只有按了「留住」的才跟著這則一起記（沒留住的只影響 TA 那一次的回覆）
+    if (meta.whisper && meta.whisper.keep && meta.whisper.t) t += '（悄悄話：' + str(meta.whisper.t).replace(/\s+/g, ' ').trim().slice(0, 200) + '）';
     if (Array.from(t.replace(/[\s\p{P}\p{S}]/gu, '')).length < 4) return null;   // 「嗯」「好喔」這種不收
     t = secretOk(t);
     return t ? t.slice(0, 400) : null;

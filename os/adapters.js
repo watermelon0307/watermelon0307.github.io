@@ -132,6 +132,10 @@
     var base = function (o) { return Object.assign({ sid: m.id, srv: true, from: from, text: '', ts: Number(m.createdAt) || Date.now(), turn: m.turnId || null, srvKind: m.kind, reacts: meta.reactions || null, edited: !!meta.edited }, o); };
     // 撤回的訊息只顯示一行提示，不顯示原文（以前角色撤回的內容會照樣出現）
     if (meta.recalled && from !== 'sys') return base({ from: 'sys', text: (from === 'me' ? '你' : '對方') + '撤回了一則訊息', recalled: true });
+    // 串門（角色去找另一個角色聊天）：開頭、每一句、結尾都畫成同一段框起來的區塊（chat-visit.js）
+    if (meta.visit && typeof meta.visit === 'object' && (m.kind === 'system' || m.kind === 'text' || m.kind === 'voice')) {
+      return base({ from: 'sys', xk: 'visit', visit: meta.visit, vSender: String(m.sender || ''), text: noMark(meta.transcript && m.kind === 'voice' ? meta.transcript : text) || ' ' });
+    }
     switch (m.kind) {
       case 'text': out = base({ text: noMark(text) }); break;
       case 'voice': {
@@ -219,6 +223,8 @@
     out.sub = from === 'npc' && typeof meta.sub === 'string' ? meta.sub : '';
     out.subErr = from === 'npc' && !!meta.subErr;
     if (from === 'me' && meta.rejected) out.rejected = true;   // TA 把你拉黑了：這則被拒收
+    // 悄悄話：只有你看得到（泡泡下方折起來的一條；chat-whisper.js）。keep＝留住，之後的對話與想起記憶也用得到
+    if (from === 'me' && meta.whisper && typeof meta.whisper === 'object' && meta.whisper.t) out.wh = { t: String(meta.whisper.t), keep: !!meta.whisper.keep };
     return out;
   }
 
@@ -2468,7 +2474,9 @@
       var today = Object.assign({}, s0.today); today[who] = (today[who] || 0) + 1;
       inst.setState({ draft: '', replyTo: null, stkOn: false, today: today });
       var rq = r && (r.sids || r.sid) ? { id: String(r.sid || (r.sids && r.sids[0]) || ''), sender: r.sender || '', text: String(r.full || r.text || ''), part: String(r.part || ''), kind: 'text', gone: '', n: r.sids ? r.sids.length : 1, all: [] } : null;
-      var added = inst.push(who, [{ from: 'me', text: text, quote: r ? r.text : '', q: rq }]);
+      // 悄悄話（chat-whisper.js）：寫好的那一句跟著這則送出，送出後就清掉
+      var wh = inst.__whTake ? inst.__whTake(who) : '';
+      var added = inst.push(who, [wh ? { from: 'me', text: text, quote: r ? r.text : '', q: rq, wh: { t: wh, keep: false } } : { from: 'me', text: text, quote: r ? r.text : '', q: rq }]);
       var local = added && added[0];
       // 引用：把被引用那則的伺服器 id 一起送出，TA 才知道你回的是哪一句（重新整理後引用也還在）
       // 多重引用帶 quoteIds（最多 5 則）；只引用選取的一段帶 quoteText（後端會核對是不是原文的一部分）
@@ -2479,6 +2487,7 @@
       // 觸碰：三分鐘內在 TA 會動的形象上摸過、拍過，這則一起帶過去，TA 回話會提到（重送也帶著）
       var touch = takeTouch(charOf[who] && charOf[who].id);
       if (touch) body.touch = touch;
+      if (wh) body.whisper = wh;
       W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }).then(function (msg) {
         if (msg && msg.id) {
           seenSid[msg.id] = true;
@@ -2597,7 +2606,7 @@
         // 內容或類型改了（例如文字變成語音、照片生好了、紅包被領取或退回）：整則換成新的樣子；自己點開過的紅包維持已領取
         if (mm2) patchMsg(key2, function (x) { return x.sid === ev.message.id; }, function (old) {
           var p = Object.assign({}, mm2); delete p.ts;
-          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'choice'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
+          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'choice', 'visit', 'vSender', 'wh'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
           if (old.from === 'npc' && old.st === 'got' && p.st === 'new') p.st = 'got';
           return p;
         });
@@ -2616,7 +2625,8 @@
 
     // 靈動島用：正在看哪段聊天（不重複跳提示）、點提示直接打開那段聊天
     inst.__viewingConv = function () { var c = inst.state.view === 'chat' && convOf[inst.state.who]; return c ? c.id : null; };
-    inst.__openConv = function (id) { var k = keyOfConv[id]; if (!k) return false; inst.openChat(k); return true; };
+    // 已經開著同一段聊天就不再開一次（再開會把你正在打的字清掉；從角色設定回聊天時，晚到的「打開這段聊天」常會撞上）
+    inst.__openConv = function (id) { var k = keyOfConv[id]; if (!k) return false; if (!(inst.state.view === 'chat' && inst.state.who === k)) inst.openChat(k); return true; };
     // 微信風格（wx.js）用：真的對話、角色與對應表
     inst.__live = { convOf: convOf, charOf: charOf, keyOfConv: keyOfConv, reload: function () { return load(); } };
     // 親情線的角色（data.familyLock，例如大肥魚）：聊天室頂端好感度的等級名稱用親情版；原本那組的「心動／摯愛」是戀愛向
@@ -2877,6 +2887,10 @@
     // AI 回覆沒送出的錯誤卡（chat-err.js）：不等後面那一長串，先載入
     loadScript('chat-err.js');
     loadScript('chat-live.js');
+    // 串門的區塊與「叫停」（chat-visit.js）、悄悄話（chat-whisper.js）
+    var l7 = document.createElement('link'); l7.rel = 'stylesheet'; l7.href = 'chat-visit.css'; document.head.appendChild(l7);
+    loadScript('chat-visit.js');
+    loadScript('chat-whisper.js');
     loadScript('wx-themes.js').then(function () { if (window.WXT && window.WXT.guard) window.WXT.guard(W); return loadScript('bond.js'); }).then(function () { return loadScript('emoji-art.js'); }).then(function () { return loadScript('emoji.js'); }).then(function () { return loadScript('ocr.js'); }).then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); }).then(function () { return loadScript('char-plus.js'); }).then(function () { return loadScript('favorites.js'); }).then(function () { return loadScript('chat-menu.js'); }).then(function () { return loadScript('chat-ops.js'); }).then(function () { return loadScript('write-style.js'); }).then(function () { return loadScript('chat-voice.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); });
   });
 

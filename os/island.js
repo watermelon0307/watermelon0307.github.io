@@ -642,6 +642,7 @@
     if (!m || !srcOn("msg") || m.sender === "user" || m.sender === "system") return;
     if (!/^(text|voice|image|sticker)$/.test(String(m.kind))) return;
     const meta = m.meta || {};
+    if (meta.visit) return;   // 串門（角色之間聊天）的每一句不跳通知，到聊天裡看整段
     if (upd) { if (!subWait.has(m.id) || !meta.sub) return; clearTimeout(subWait.get(m.id)); subWait.delete(m.id); }
     else if (!late && !meta.sub && (m.kind === "text" || m.kind === "voice") && !subWait.has(m.id)) {
       // 角色名單可能還沒有這位（剛加入）：先重抓一次再判斷

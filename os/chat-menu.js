@@ -452,13 +452,18 @@
         });
     }
     function edit(m, mid) {
+      // 這則帶著悄悄話（chat-whisper.js）：多一格可以一起改；清空＝拿掉悄悄話
+      var wh = m.wh && m.wh.t ? String(m.wh.t) : '';
       var el = openSheet('<div class="xm-peek"><b>編輯訊息</b><p>改完 TA 會看到新的內容，原本的文字會保留在紀錄裡。</p></div><textarea class="xm-ta" data-in="t" rows="4" maxlength="4000">' + esc(m.text || '') + '</textarea>' +
+        (wh ? '<label class="xm-fld xm-whf"><span>悄悄話（只有 TA 看得到；清空就是拿掉）</span><textarea class="xm-ta" data-in="wh" rows="2" maxlength="300">' + esc(wh) + '</textarea></label>' : '') +
         '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">取消</button><button type="button" class="xm-btn p" data-xm="save">儲存</button></div>', '編輯訊息', function (k) {
           if (k !== 'save') return;
-          var t = String((sheet.querySelector('[data-in="t"]') || {}).value || '').trim();
+          var t = String((sheet.querySelector('[data-in="t"]') || {}).value || '').trim(), wEl = sheet.querySelector('[data-in="wh"]');
           if (!t) { flash('內容不能是空的'); return; }
+          var body = { text: t };
+          if (wEl) body.whisper = String(wEl.value || '').replace(/\s+/g, ' ').trim();
           closeSheet();
-          api('/api/messages/' + mid, { method: 'PUT', body: { text: t } }).then(function () { flash('已編輯'); }, function (e) { flash(e.message); });
+          api('/api/messages/' + mid, { method: 'PUT', body: body }).then(function () { flash(wEl && !body.whisper && wh ? '已編輯，悄悄話拿掉了' : '已編輯'); }, function (e) { flash(e.message); });
         });
       setTimeout(function () { var ta = el.querySelector('textarea'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 120);
     }

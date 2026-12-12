@@ -74,3 +74,30 @@ html.wk #crroot .ce-row.fix { background: var(--wk-surface-2); box-shadow: none;
 .ce-vfull { margin-top: 10px !important; }
 .cr-sec .ce-vnow { font-size: 12px; font-weight: 700; color: var(--sub); }
 html.wk #crroot .ce-vrow.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-ok) 40%, transparent); }
+/* 串門：可以去找的朋友 */
+.ce-visit .cr-card p { margin: 0; font-size: 13px; line-height: 20px; color: var(--sub); }
+.ce-visit .cr-card .ce-p { margin-top: 6px; }
+.ce-cost { margin: 12px 0 0; padding: 12px 14px; border-radius: 18px; font-size: 12.5px; line-height: 19px; color: var(--sub); background: rgba(255, 196, 120, .08); box-shadow: inset 0 0 0 1px rgba(255, 196, 120, .26); }
+.ce-cost b { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 900; color: inherit; filter: brightness(.85); }
+.ce-vf { padding: 8px 10px 10px; border-radius: 20px; background: var(--glass); box-shadow: var(--glass-sh); }
+.ce-vf.on { box-shadow: var(--glass-sh), inset 0 0 0 1.5px color-mix(in srgb, var(--acc) 55%, transparent); }
+.ce-vck { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; cursor: pointer; }
+.ce-vck input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.ce-vbox { flex: none; width: 26px; height: 26px; border-radius: 9px; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1.5px rgba(196, 214, 255, .35); color: transparent; }
+.ce-vbox svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ce-vck input:checked + .ce-vbox { background: var(--acc); box-shadow: none; color: #fff; }
+.ce-vck input:focus-visible + .ce-vbox { outline: 2px solid var(--acc); outline-offset: 2px; }
+.ce-vck .av { width: 40px; height: 40px; flex: none; border-radius: 14px; background: rgba(255, 255, 255, .08) center / cover no-repeat; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 900; }
+.ce-vck .tx { flex: 1; min-width: 0; }
+.ce-vck b { display: block; font-size: 14.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ce-vck small { display: block; margin-top: 1px; font-size: 12px; color: var(--sub); }
+.ce-vf.on .ce-vck small { color: var(--acc); font-weight: 700; }
+.ce-vnote.cr-in { width: 100%; min-height: 44px; margin-top: 6px; font-size: 13px; }
+.ce-vr { position: relative; cursor: pointer; min-height: 56px; }
+.ce-vr input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.ce-vdot { flex: none; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(196, 214, 255, .35); }
+.ce-vr input:checked ~ .ce-vdot { box-shadow: inset 0 0 0 6px var(--acc); }
+.ce-vr input:checked ~ .tx b { color: var(--acc); }
+.ce-vr input:focus-visible ~ .ce-vdot { outline: 2px solid var(--acc); outline-offset: 2px; }
+.ce-vact { margin-top: 16px; }
+.ce-vact .cr-btn[disabled] { opacity: .45; }

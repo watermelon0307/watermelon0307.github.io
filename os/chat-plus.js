@@ -954,8 +954,11 @@
     function sendVoice(who, text, dur) {
       var conv = convOf(who);
       if (!conv) return;
-      var add = inst.push(who, [{ from: 'me', voice: { tx: text, dur: dur } }]), local = add && add[0];
-      W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: { text: text, kind: 'voice' } }).catch(function (e) {
+      // 悄悄話（chat-whisper.js）：語音訊息也可以帶著一起送
+      var wh = inst.__whTake ? inst.__whTake(who) : '', body = { text: text, kind: 'voice' };
+      if (wh) body.whisper = wh;
+      var add = inst.push(who, [wh ? { from: 'me', voice: { tx: text, dur: dur }, wh: { t: wh, keep: false } } : { from: 'me', voice: { tx: text, dur: dur } }]), local = add && add[0];
+      W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }).catch(function (e) {
         if (local) inst.msgUpd(who, local.id, { sidLock: true }, [{ from: 'sys', text: '語音沒有送出：' + (e && e.message ? e.message : '連線失敗') }]);
       });
     }

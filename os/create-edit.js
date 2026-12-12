@@ -376,6 +376,7 @@
       h += E.locked ? fixed(secTitle(x), sumOf(x[0], d)) : row('csec', secTitle(x), sumOf(x[0], d), { v: x[0] });
     });
     h += '</div>';
+    h += '<h3 class="cr-sec">朋友</h3><div class="ce-list">' + row('cs-visit', '可以去找的朋友', visitSum(ch)) + '</div>';
     h += '<h3 class="cr-sec">在別的地方設定</h3><div class="ce-list">' +
       row('cs-voice', '聲音與調聲', '現在：' + voiceName(ch)) +
       row('cs-mem', '記憶', E.home && typeof E.home.memoryCount === 'number' ? 'TA 現在記得 ' + E.home.memoryCount + ' 件事' : 'TA 記得的事、眼中的你') +
@@ -711,6 +712,124 @@
     api('/api/characters/' + cid(E.id) + '/home').then(function (x) { E.conv = (x && x.conversationId) || ''; open(E.conv); }, function () { open(''); });
   }
 
+
+  // ---------- 串門：可以去找的朋友（後端 GET／PUT /api/characters/:id/visit、POST …/visit-now） ----------
+  // 列出你其他的角色（拉黑、刪除好友的不列）：每位一個勾選和一格備註（TA 怎麼看這位朋友、可能會聊什麼）。預設一個都沒勾＝不會去串門。
+  // 多常自己去：不會／偶爾（預設）／常常；「現在讓 TA 去串門」由 TA 自己從勾的朋友裡挑一位。
+  var FREQ = [['off', '不會自己去', '只有你按下面的按鈕才會去'], ['low', '偶爾', '大約一兩天一次，在白天、App 開著的時候'], ['mid', '常常', '一天可能好幾次']];
+  function visitSum(ch) {
+    var v = (ch && ch.data && ch.data.visit) || {}, n = (Array.isArray(v.friends) ? v.friends : []).filter(function (f) { return f && f.on; }).length;
+    return n ? 'TA 可以去找 ' + n + ' 位朋友聊天・' + (v.freq === 'off' ? '不會自己去' : v.freq === 'mid' ? '常常自己去' : '偶爾自己去') : '還沒勾：TA 不會去串門';
+  }
+  function loadVisit() {
+    var E = S.edit; if (!E) return;
+    var cv = S.cv = { id: E.id, st: 'loading', friends: [], freq: 'low', dirty: false, busy: '', running: null, started: null };
+    api('/api/characters/' + cid(E.id) + '/visit').then(function (r) {
+      if (S.cv !== cv) return;
+      cv.st = 'ready'; cv.freq = r.freq || 'low'; cv.running = r.running || null;
+      if (cv.running) pollVisit(cv);
+      cv.friends = (Array.isArray(r.friends) ? r.friends : []).map(function (f) { return { id: String(f.id), name: String(f.name || ''), avatar: f.avatar || '', on: !!f.on, note: String(f.note || '') }; });
+      if (S.view === 'csvisit') C.render();
+    }, function (e) { if (S.cv !== cv) return; cv.st = 'error'; cv.msg = (e && e.message) || ''; if (S.view === 'csvisit') C.render(); });
+  }
+  // 串門進行中：每 3 秒問一次聊完了沒，聊完就把按鈕放回來
+  function pollVisit(cv) {
+    setTimeout(function () {
+      if (S.cv !== cv || S.view !== 'csvisit' || !cv.running) return;
+      api('/api/visits/now').then(function (r) {
+        if (S.cv !== cv) return;
+        var cur = r && r.running;
+        if (cur && cur.id === cv.running.id) { pollVisit(cv); return; }
+        cv.running = cur || null;
+        if (!cur && cv.started) cv.done = (E0() || 'TA') + ' 和 ' + cv.started + ' 聊完了，到聊天室看看。';
+        if (!cur) cv.started = null;
+        if (S.view === 'csvisit') C.render();
+        if (cur) pollVisit(cv);
+      }, function () { pollVisit(cv); });
+    }, 3000);
+  }
+  function E0() { var E = S.edit; return E ? (E.d.name || E.ch.name) : ''; }
+  function renderVisit() {
+    var cv = S.cv || {}, E = S.edit, nm = E ? (E.d.name || E.ch.name) : 'TA';
+    C.topBar(C.backBtn('角色設定'), '可以去找的朋友', '', '');
+    C.foot.innerHTML = '';
+    if (!E || cv.st === 'loading') { C.main.innerHTML = '<div><p class="cr-empty" role="status">讀取中…</p></div>'; return; }
+    if (cv.st === 'error') { C.main.innerHTML = '<div><p class="cr-empty">讀不到朋友清單' + (cv.msg && !/^HTTP|offline/.test(cv.msg) ? '：' + esc(cv.msg) : '') + '。</p><div class="ce-acts"><button type="button" class="cr-btn ce-b" data-act="cs-visit">再試一次</button></div></div>'; return; }
+    var n = cv.friends.filter(function (f) { return f.on; }).length, busy = cv.busy;
+    var h = '<div class="ce-set ce-visit">';
+    h += '<div class="cr-card"><h3 class="ce-h">串門：' + esc(nm) + ' 去找朋友聊天</h3><p>勾選的朋友，' + esc(nm) + ' 有時會自己去找 TA 聊天。兩位會輪流說話，聊完整段會出現在你和 ' + esc(nm) + '、你和那位朋友的聊天裡，往上捲就看得到；聊的過程中兩邊都可以按「叫停」。</p>' +
+      '<p class="ce-p">一個都不勾，' + esc(nm) + ' 就不會去串門。</p></div>';
+    h += '<p class="ce-cost" role="note"><b>會用到你的 AI 額度</b>串門時每一句都是一次真的 AI 回覆，用的是你自己的額度；一次最多 12 句，通常幾句就會聊完。</p>';
+    h += '<h3 class="cr-sec">可以去找誰</h3>';
+    if (!cv.friends.length) h += '<p class="cr-note ce-left">你還沒有其他角色可以讓 ' + esc(nm) + ' 去找（拉黑或刪除好友的角色不會出現在這裡）。</p>';
+    else h += '<div class="ce-list ce-vfl">' + cv.friends.map(function (f) {
+      return '<div class="ce-vf' + (f.on ? ' on' : '') + '"><label class="ce-vck"><input type="checkbox" data-cv="on" data-id="' + esc(f.id) + '"' + (f.on ? ' checked' : '') + '>' +
+        '<span class="ce-vbox" aria-hidden="true">' + svg(IC_SAVE) + '</span>' + face(f, 'av') + '<span class="tx"><b>' + esc(f.name) + '</b><small>' + (f.on ? '可以去找' : '不會去找') + '</small></span></label>' +
+        '<input class="cr-in ce-vnote" type="text" data-cv="note" data-id="' + esc(f.id) + '" maxlength="80" autocomplete="off" value="' + esc(f.note) + '" placeholder="' + esc(nm) + ' 怎麼看 TA、可能會聊什麼（選填）" aria-label="' + esc(nm) + ' 怎麼看 ' + esc(f.name) + '、可能會聊什麼（選填）"></div>';
+    }).join('') + '</div>';
+    h += '<h3 class="cr-sec">多常自己去</h3><div class="ce-list ce-vfq" role="radiogroup" aria-label="多常自己去串門">' + FREQ.map(function (x) {
+      return '<label class="ce-row ce-vr"><input type="radio" name="cv-freq" data-cv="freq" value="' + x[0] + '"' + (cv.freq === x[0] ? ' checked' : '') + '><span class="tx"><b>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small></span><span class="ce-vdot" aria-hidden="true"></span></label>';
+    }).join('') + '</div>';
+    if (cv.running) h += '<p class="ce-ok" role="status">' + svg(IC_SAVE) + '<span>' + esc(cv.running.hn || '') + ' 正在找 ' + esc(cv.running.gn || '') + ' 串門，到聊天室看看。</span></p>';
+    else if (cv.started) h += '<p class="ce-ok" role="status">' + svg(IC_SAVE) + '<span>' + esc(nm) + ' 去找 ' + esc(cv.started) + ' 聊天了，到聊天室看看。</span></p>';
+    if (cv.done && !cv.running) h += '<p class="ce-ok" role="status">' + svg(IC_SAVE) + '<span>' + esc(cv.done) + '</span></p>';
+    if (cv.flash) h += '<p class="ce-ok" role="status">' + svg(IC_SAVE) + '<span>' + esc(cv.flash) + '</span></p>';
+    h += '<div class="ce-two ce-vact"><button type="button" class="cr-btn ce-b" data-act="cv-save"' + (busy ? ' disabled' : '') + '>' + (busy === 'save' ? '<span class="spin"></span>儲存中…' : cv.dirty ? '儲存' : '已儲存') + '</button>' +
+      '<button type="button" class="cr-btn p ce-b" data-act="cv-go"' + (busy || cv.running || !n ? ' disabled' : '') + '>' + (busy === 'go' ? '<span class="spin"></span>TA 在想要找誰…' : '現在讓 TA 去串門') + '</button></div>';
+    if (!n) h += '<p class="cr-hint ce-left">先勾一位朋友，才能讓 TA 去串門。</p>';
+    if (cv.running || cv.started || cv.done) h += '<button type="button" class="cr-btn ce-b ce-chat" style="width:100%;margin-top:10px" data-act="cv-chat">' + svg(IC.chat) + '去聊天室看</button>';
+    C.main.innerHTML = h + '</div>';
+  }
+  EXT.views.csvisit = renderVisit;
+  EXT.back.csvisit = function () { S.view = 'cset'; C.render(); return true; };
+  function visitBody() { var cv = S.cv; return { freq: cv.freq, friends: cv.friends.filter(function (f) { return f.on || f.note.trim(); }).map(function (f) { return { id: f.id, on: !!f.on, note: f.note.trim().slice(0, 80) }; }) }; }
+  function saveVisit(after) {
+    var cv = S.cv, E = S.edit; if (!cv || !E || cv.busy) return Promise.resolve(false);
+    cv.busy = 'save'; cv.flash = ''; C.render();
+    return api('/api/characters/' + cid(E.id) + '/visit', { method: 'PUT', body: visitBody() }).then(function (r) {
+      cv.busy = ''; cv.dirty = false;
+      if (r && E.ch && E.ch.data) E.ch.data.visit = r.visit || undefined;
+      signal(E.id);
+      if (!after) { cv.flash = '存好了'; C.toast('存好了：' + visitSum(E.ch)); }
+      if (S.view === 'csvisit') C.render();
+      return true;
+    }, function (e) { cv.busy = ''; C.render(); C.toast('沒有存成功' + (e && e.message && !/^HTTP|offline/.test(e.message) ? '：' + e.message : '，等一下再試')); return false; });
+  }
+  function goVisit() {
+    var cv = S.cv, E = S.edit; if (!cv || !E || cv.busy) return;
+    if (!cv.friends.some(function (f) { return f.on; })) { C.toast('先勾一位可以去找的朋友'); return; }
+    (cv.dirty ? saveVisit(true) : Promise.resolve(true)).then(function (ok) {
+      if (!ok) return;
+      cv.busy = 'go'; cv.flash = ''; C.render();
+      api('/api/characters/' + cid(E.id) + '/visit-now', { method: 'POST', body: {} }).then(function (r) {
+        cv.busy = ''; cv.done = ''; cv.started = (r && r.with) || '朋友';
+        cv.running = { id: r && r.id, hn: E.d.name || E.ch.name, gn: cv.started };
+        C.toast((E.d.name || E.ch.name) + ' 去找 ' + cv.started + ' 聊天了');
+        if (S.view === 'csvisit') C.render();
+        pollVisit(cv);
+      }, function (e) { cv.busy = ''; C.render(); C.toast((e && e.message) || '現在沒辦法去串門，等一下再試'); });
+    });
+  }
+  // 勾選、備註、多常去：直接改在 S.cv 裡（不重畫，打字不會被打斷）
+  function cvInput(e) {
+    var el = e.target, k = el && el.getAttribute && el.getAttribute('data-cv'), cv = S.cv;
+    if (!k || !cv || S.view !== 'csvisit') return;
+    if (k === 'freq') { if (el.checked) cv.freq = el.value; cv.dirty = true; }
+    else {
+      var f = cv.friends.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0];
+      if (!f) return;
+      if (k === 'on') { f.on = !!el.checked; var row2 = el.closest('.ce-vf'); if (row2) { row2.classList.toggle('on', f.on); var sm = row2.querySelector('.tx small'); if (sm) sm.textContent = f.on ? '可以去找' : '不會去找'; } }
+      if (k === 'note') f.note = String(el.value || '').slice(0, 80);
+      cv.dirty = true;
+    }
+    cv.flash = '';
+    var sv = document.querySelector('#crroot [data-act="cv-save"]'); if (sv && !cv.busy) sv.textContent = '儲存';
+    var go = document.querySelector('#crroot [data-act="cv-go"]'), any = cv.friends.some(function (x) { return x.on; });
+    if (go && !cv.busy) go.disabled = !!cv.running || !any;
+  }
+  document.addEventListener('change', cvInput, true);
+  document.addEventListener('input', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-cv') === 'note') cvInput(e); }, true);
+
   var A = EXT.acts;
   A.cset = function (b) { var id = b.getAttribute('data-id'); if (id) openSet(id, b.getAttribute('data-from') || (S.view === 'done' ? 'done' : S.view === 'history' ? 'history' : S.view === 'cslist' ? 'list' : (S.cs && S.cs.from) || 'ext')); };
   A.cslist = function () { S.edit = null; S.d = null; S.view = 'cslist'; S.csl = null; loadList(); C.render(); };
@@ -734,6 +853,10 @@
   A['cs-chatset'] = function () { toChat({ set: 1 }); };
   A['cs-look'] = function () { toChat(); };
   A['cs-voice'] = function (b) { var E = S.edit; if (E) go('Voice.html#c=' + cid(E.id), b); };
+  A['cs-visit'] = function () { if (!S.edit) return; S.view = 'csvisit'; loadVisit(); C.render(); };
+  A['cv-save'] = function () { saveVisit(false); };
+  A['cv-go'] = goVisit;
+  A['cv-chat'] = function () { S.view = 'cset'; toChat(); };
   A['cs-mem'] = function (b) { var E = S.edit; if (!E) return; try { sessionStorage.setItem('warmth.memory.char', E.id); } catch (e) { /* 略過 */ } go('Memory.html', b); };
   function libVis(v) {
     var cs = S.cs, L = window.WarmthCharLib, r = cs && cs.libRow;
