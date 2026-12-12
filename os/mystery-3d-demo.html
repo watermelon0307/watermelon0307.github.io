@@ -74,7 +74,7 @@
                                     onProp: (id) => investigate(id), onArea: (id) => room.goArea(id) });
      room.speak('p2', true); room.setPhase('vote'); room.fx('reveal', { seatId: 'p3', name: '真兇・白小姐' });
    離開頁面時 dispose()。完整 API 說明在 mystery-3d.js 檔頭。
-   網址參數：?scene=hall|hospital|manor|rabbit|train|neon|school|snow  &view=third|first|top  &horror=0..3  &n=4|6|8  &test=1（自動跑自我測試） */
+   網址參數：?scene=hall|hospital|manor|rabbit|train|neon|school|snow|river  &view=third|first|top  &horror=0..3  &n=4|6|8  &test=1（自動跑自我測試） */
 import MYS3D from './mystery-3d.js';
 const $ = (id) => document.getElementById(id);
 const stageEl = $('mstage'), logEl = $('mlog'), rows = $('mrows'), cap = $('mcap');
@@ -87,8 +87,8 @@ if (window.MYS3D) readyFired = true;   // 事件在 import 完成前就發出了
 
 /* ───────────── 示範資料 ───────────── */
 const AREAS = {
-  hospital: ['第十三病房', '藥品室', '病房 B'], manor: ['餐廳', '書房', '酒窖'], rabbit: ['售票廣場', '鏡之屋', '後台'], train: ['餐車', '臥鋪 A', '臥鋪 B'],
-  neon: ['偵探社', '機房', '監控室'], school: ['教室', '保健室', '置物櫃走廊'], snow: ['大廳', '倉庫', '閣樓']
+  hospital: ['第十三病房', '藥品室', '病房 B'], manor: ['餐廳', '書房', '酒窖', '靈堂'], rabbit: ['售票廣場', '鏡之屋', '後台'], train: ['餐車', '臥鋪 A', '臥鋪 B'],
+  neon: ['偵探社', '機房', '監控室'], school: ['教室', '保健室', '置物櫃走廊'], snow: ['大廳', '倉庫', '閣樓'], river: ['忘川渡口', '孟婆茶亭', '奈何橋']
 };
 const PEOPLE = [['p1', '你・偵探', '#c9a46a'], ['p2', '林管家', '#8c1c2e'], ['p3', '白小姐', '#d9b8e8'], ['p4', '陳醫生', '#2f6b56'], ['p5', '周少爺', '#3a4a8a'], ['p6', '沈夫人', '#b04a6a'], ['p7', '老陳', '#7a6a3a'], ['p8', '小雨', '#4a9ab0']];
 const seatsFor = (n) => PEOPLE.slice(0, n).map(([id, name, color], i) => ({ id, name, color, you: i === 0 }));
@@ -162,7 +162,7 @@ function load(scene) {
     ctl = MYS3D.hall(stageEl, { avatar: { name: '你・偵探', color: '#c9a46a' }, labelInset: { top: 30, bottom: 42 }, onZone: (id) => ev('onZone', id), onReady: () => ev('onReady') });
     cap.innerHTML = '<b>迷霧劇場・大廳</b>點地板走過去，點招牌進入區域';
   } else {
-    const names = AREAS[S.scene]; S.areas = names.map((name, i) => ({ id: 'a' + i, name, i }));
+    const names = (Q.get('areas') && Q.get('scene') === S.scene ? Q.get('areas').split(',') : null) || AREAS[S.scene] || ['主包廂', '調查區 A', '調查區 B']; S.areas = names.map((name, i) => ({ id: 'a' + i, name, i }));
     S.props = propsFor(S.areas.map((a) => a.id));
     ctl = MYS3D.booth(stageEl, {
       theme: S.scene, areas: S.areas.map(({ id, name }) => ({ id, name })), seats: seatsFor(S.n), props: S.props, horror: { level: S.horror, jump: S.jump },
@@ -199,7 +199,7 @@ async function selfTest() {
   try {
     ok('window.MYS3D 與 mys3d:ready', window.MYS3D === MYS3D && readyFired, 'version ' + MYS3D.version);
     ok('MYS3D.supported 是布林值', typeof MYS3D.supported === 'boolean', String(MYS3D.supported));
-    ok('十個區域、七個主題', MYS3D.zones.length === 10 && MYS3D.themes.length === 7, MYS3D.themes.map((t) => t.id).join(' '));
+    ok('十個區域、八個主題', MYS3D.zones.length === 10 && MYS3D.themes.length === 8, MYS3D.themes.map((t) => t.id).join(' '));
     if (!MYS3D.supported) { ok('不支援 WebGL2 時回傳不做事的控制器', !!MYS3D.hall(document.createElement('div')).error); throw new Error('skip'); }
     /* 大廳 */
     events.length = 0; S.view = 'third'; await within(load('hall'), 30000);
@@ -240,6 +240,8 @@ async function selfTest() {
     const sp = zt && h._debug.signPoint(zt); events.length = 0; if (sp) tapAt(h.stage, sp); await sleep(200);
     ok('點畫面上看得到的招牌 → onZone', !!zt && events.some((e) => e.name === 'onZone' && e.arg === zt), zt ? zt + '：點 ' + sp.x.toFixed(0) + ',' + sp.y.toFixed(0) : '畫面上沒有招牌');
     const zid = h._debug.zoneAt(h.where().x, h.where().z), hasCut = !!h._debug.CUT; ok('大廳有遮擋剖面（鏡頭和自己之間的柱子、家具挖空）', hasCut && h._debug.CUT.u.uCutOn.value.x === 1, zid || '');
+    ok('大廳載入 Blender 精緻場景（hall.glb）', !!h.detail && h.detail.glb === true, (h.detail && h.detail.nodes || ['程式建的']).join('、'));
+    { const qk = MYS3D.W3D.quality; MYS3D.W3D.quality = 'low'; await sleep(1500); const hc = h.stage.stats.calls; MYS3D.W3D.quality = qk; await sleep(300); ok('大廳低畫質每格繪製次數 < 60', hc > 0 && hc < 60, hc + ' draw'); }
     h.setView('third');
     /* 包廂（公館：長桌＋三個區域） */
     events.length = 0; await within(load('manor'), 30000);
@@ -247,6 +249,7 @@ async function selfTest() {
     const fns = ['setProps', 'highlight', 'goArea', 'speak', 'setPhase', 'fx', 'setView', 'setHorror', 'dispose'];
     ok('booth() 回傳控制器（' + fns.length + ' 個方法）並呼叫 onReady', fns.every((f) => typeof b[f] === 'function') && events.some((e) => e.name === 'onReady'));
     const c2 = await canvasHasContent(b.stage); ok('包廂畫面有內容', c2.sd > 6, '亮度 ' + c2.mean.toFixed(0) + '、變化 ' + c2.sd.toFixed(1));
+    ok('包廂載入 Blender 精緻場景（主包廂＋道具）', b.detail.glb === true && b.detail.props === true && [...b._debug.props.values()].every((p) => p.detail), 'glb ' + b.detail.glb + '、道具 ' + b.detail.props);
     ok('座位與名牌依人數排好', b._debug.seats.length === S.n && b._debug.seats.every((s) => s.card && s.fig), S.n + ' 個座位');
     const kinds = new Set([...b._debug.props.values()].map((p) => p.kind));
     ok('十一種道具都建出來', ['chair', 'script', 'photo', 'phone', 'drawer', 'computer', 'recorder', 'door', 'whiteboard', 'ballot', 'item'].every((k) => kinds.has(k)), [...kinds].join(' '));
@@ -280,8 +283,24 @@ async function selfTest() {
     const a1 = S.areas[1].id, g2 = await within(b.goArea(a1), 6000); ok('goArea(\'' + a1 + '\')', g2 === true && b.area === a1);
     const c3 = await canvasHasContent(b.stage); ok('調查區域畫面有內容', c3.sd > 6, '變化 ' + c3.sd.toFixed(1));
     await within(b.goArea(S.areas[0].id), 6000); ok('goArea 回主包廂', b.area === S.areas[0].id);
+    { const t0 = performance.now(); while (Object.keys(b.detail.rooms).length < S.areas.length && performance.now() - t0 < 12000) await sleep(100); }
+    const shrine = S.areas.find((a) => /靈堂/.test(a.name));
+    ok('調查區域也換成精緻版（公館的「靈堂」是靈堂樣式）', S.areas.every((a) => b.detail.rooms[a.id]) && !!shrine && b.detail.rooms[shrine.id] === 'roomS', JSON.stringify(b.detail.rooms));
+    if (shrine) { const g3 = await within(b.goArea(shrine.id), 6000); const c6 = await canvasHasContent(b.stage); ok('走到靈堂、畫面有內容', g3 === true && c6.sd > 6, '變化 ' + c6.sd.toFixed(1)); await within(b.goArea(S.areas[0].id), 6000); }
     const lay = b.layout(); ok('layout() 給座位的畫面座標', lay.seats.length === S.n && lay.seats.every((s) => Number.isFinite(s.x) && Number.isFinite(s.y)));
     const cv = b.stage.canvas; b.dispose(); ctl = null; ok('dispose() 放掉畫布', !cv.isConnected);
+    /* 新主題：忘川河畔 */
+    events.length = 0; await within(load('river'), 30000);
+    ok('忘川河畔（river）準備好、精緻場景載入', events.some((e) => e.name === 'onReady') && ctl.detail.glb === true, MYS3D.themes.find((t) => t.id === 'river').name);
+    const c4 = await canvasHasContent(ctl.stage); ok('忘川河畔畫面有內容', c4.sd > 6, '亮度 ' + c4.mean.toFixed(0) + '、變化 ' + c4.sd.toFixed(1));
+    /* 精緻場景載不到 → 用程式建的（介面、道具一樣） */
+    window.__mys3dDetailBase = 'data:text/plain,broken-';   // 下載到的不是 GLB（跟 404、逾時走同一條退回的路，但不會在主控台留下網路錯誤）
+    events.length = 0; await within(load('snow'), 30000);
+    ok('精緻場景壞掉／載不到 → 用程式建的場景、道具照常', events.some((e) => e.name === 'onReady') && ctl.detail.glb === false && ctl.detail.props === false && ctl._debug.props.size === S.props.length);
+    const c5 = await canvasHasContent(ctl.stage); ok('退回程式建的場景畫面有內容', c5.sd > 6, '變化 ' + c5.sd.toFixed(1));
+    events.length = 0; await within(load('hall'), 30000);
+    ok('大廳載不到精緻場景 → 用程式建的', events.some((e) => e.name === 'onReady') && !!ctl.detail && ctl.detail.glb === false);
+    delete window.__mys3dDetailBase;
   } catch (e) { if (e.message !== 'skip') ok('測試中斷', false, e.message); }
   S.view = keep.view; await load(keep.scene);
   const pass = out.filter((r) => r.pass).length;

@@ -1,0 +1,3 @@
+# 擷取與烘焙的中間檔（capture.mjs、build.py 會重新產生）
+.cache/
+__pycache__/

@@ -24,13 +24,19 @@
      ctl.setView('third'|'first'|'top')     第三人稱（預設，拖曳轉視角、雙指／滾輪縮放）｜第一人稱（拖曳轉頭）｜俯視
                                             第三人稱和俯視時，鏡頭和角色之間的柱子、家具會用網點自動挖空，角色不會被擋住
      ctl.dispose()                          釋放所有資源
+     opts.detail（預設 true）：載入 Blender 烘焙的精緻大廳 os/mystery/models/hall.glb（載入中顯示進度；失敗或超過 8 秒用程式建的）
+     ctl.detail → { glb:true|false, nodes }（現在用的是不是精緻場景；準備好之前是 null）；包廂的 ctl.detail → { glb, rooms:{ 區域 id: 'main'|'roomA'|'roomB'|'roomS' }, props }（props：道具用了 props.glb 的精緻版）
+     window.__mys3dNoDetail = true 可以全站關掉精緻場景（除錯、比較用）
      另外：ctl.ready（Promise）、ctl.stage、ctl.zone（目前所在區域或 null）、ctl.view、ctl.where() → { x, z, zone }
    avatar.url：.vrm 網址（或 'vrm:<形象 id>'，要先載入 avatar-store.js）會試著用 vendor/three-vrm 載入 VRM 形象，失敗就用內建的二次元人物；
                圖片網址（png／jpg／svg／data:image）會當成人物胸前的頭像徽章。
 
    ── 包廂 MYS3D.booth(el, opts) → ctl ─────────────────────────────────────────────────────────────────────────────
-     opts：{ theme:'hospital'|'manor'|'rabbit'|'train'|'neon'|'school'|'snow',
+     opts：{ theme:'hospital'|'manor'|'rabbit'|'train'|'neon'|'school'|'snow'|'river'（忘川河畔：孟婆茶亭、奈何橋）,
              areas:[{ id, name }]          第一個是主包廂（圓桌；公館與列車是長桌）；其他是從門走過去的調查區域（同一個 stage 裡的不同房間）
+                                           公館的調查區域名稱有「靈堂／靈位／喪禮／告別／靈柩／祭壇」（簡體也可以）時做成靈堂（供桌、遺照、白燭、花圈、棺木）
+             detail（預設 true）：載入 Blender 烘焙的精緻場景 os/mystery/models/<主題>.glb（主包廂先、調查區域背景載入）；
+                                  載入失敗或超過 8 秒就用程式建的場景（介面、道具、互動都一樣）。false＝只用程式建的
              seats:[{ id, name, color, url?, you?:true }]      依人數圍桌；you 的那位是玩家（鏡頭在他身後）
              props:[{ id, kind, label, area, locked?, found? }]
                  kind：'chair'|'script'|'photo'|'phone'|'drawer'|'computer'|'recorder'|'door'|'whiteboard'|'ballot'|'item'
@@ -242,9 +248,10 @@ function paintGeo(g, c) {
   for (let i = 0; i < n; i++) { a[i * 3] = _col.r; a[i * 3 + 1] = _col.g; a[i * 3 + 2] = _col.b; }
   g.setAttribute('color', new T.BufferAttribute(a, 3)); return g;
 }
-function batch() {
+function batch(name) {
   const groups = new Map(), stack = [new T.Matrix4()];
   const B = {
+    name: name || '', dyn: 0, dynTag: '',   // dyn＞0 時加進來的幾何標成「會變的」（依人數、區域數擺的桌椅門），不烘進 GLB
     // 之後加進來的東西都以 (x,y,z) 為原點、繞 Y 轉 ry
     push(x, y, z, ry, s) { const m = new T.Matrix4().compose(_p.set(x || 0, y || 0, z || 0), _q.setFromEuler(_e.set(0, ry || 0, 0)), _s.setScalar(s || 1)); stack.push(stack[stack.length - 1].clone().multiply(m)); return B; },
     pop() { if (stack.length > 1) stack.pop(); return B; },
@@ -258,6 +265,7 @@ function batch() {
       g.applyMatrix4(_m4);
       if (o.uv) { GEO.boxUV(g, o.uv); }
       if (o.c != null) paintGeo(g, o.c);
+      if (B.dyn > 0) g.userData.mysDyn = B.dynTag || 'dyn';
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(g);
       return g;
@@ -275,12 +283,25 @@ function batch() {
       return B.add(key, g, Object.assign({}, o, { p: a, q, rx: 0, ry: 0, rz: 0 }));
     },
     get size() { let n = 0; groups.forEach((l) => { n += l.length; }); return n; },
+    // GLB 模式：拿掉已經烘進 GLB 的靜態幾何（保留 dyn 標記的、和 keepKey 的材質：會動、半透明的）
+    dropStatic(pal) {
+      [...groups.keys()].forEach((key) => {
+        if (keepKey(pal, key)) return;
+        const list = groups.get(key), keep = list.filter((g) => g.userData.mysDyn);
+        list.forEach((g) => { if (!g.userData.mysDyn) g.dispose(); });
+        if (keep.length) groups.set(key, keep); else groups.delete(key);
+      });
+    },
+    // 給 tools/mystery-blender/capture.mjs 用：把這個 batch 的幾何與材質資訊交出去（window.__mys3dCapture 存在時才做）
+    capture(pal) { if (name && typeof window !== 'undefined' && Array.isArray(window.__mys3dCapture)) window.__mys3dCapture.push(captureBatch(name, groups, pal)); },
     // 取出還沒合併的幾何（key → 幾何陣列），之後再搬去別的 batch 合併（道具的靜態部分用）
     geos() { const out = new Map(groups); groups.clear(); return out; },
     keys() { return [...groups.keys()]; },
     // 合併：每個 key 一個 Mesh，材質由 pal.get(key) 決定
     build(parent, pal, o) {
       o = o || {}; const out = {};
+      B.capture(pal);
+      if (o.dropStatic) B.dropStatic(pal);
       // 沒貼圖、不透明的單色材質：把顏色寫進頂點色，併進同粗糙度的共用材質（少很多 draw call，畫面一樣）
       if (pal.fold) [...groups.keys()].forEach((key) => {
         const fk = pal.fold(key, o); if (!fk || fk === key) return;
@@ -328,6 +349,56 @@ const BASE_MATS = {
 // 會在執行中被動畫改顏色／透明度的材質不能併
 const NOFOLD = new Set(['floor', 'ceil', 'wall', 'glass', 'mirror', 'fig', 'curtainS', 'fire', 'tubeBad', 'bulbA', 'bulbB', 'neonA', 'signs', 'signs2', 'staticT', 'rainfx', 'outside', 'snowfx']);
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+// GLB 模式下仍由程式建的材質：會在執行中改顏色／貼圖位移的、半透明的、鏡面（其餘的靜態幾何都烘進 GLB）
+const KEEP = new Set([...NOFOLD].filter((k) => k !== 'floor' && k !== 'ceil' && k !== 'wall').concat(['mirror', 'glass']));
+function keepKey(pal, k) {
+  if (KEEP.has(k)) return true;
+  const m = pal.get(k);
+  return !!(!m || m.transparent || m.isShaderMaterial || (m.userData && m.userData.mysKeep));
+}
+/* 擷取（只給建模工具用）：每個材質一份，靜態／dyn 分開；位置、UV（已經套了貼圖的 repeat／offset）、頂點色、件號 */
+function b64(arr) { const u = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+function texInfo(t) {
+  if (!t || !t.image) return null;
+  try {
+    const im = t.image, w = im.width || (im.data && im.width), h = im.height;
+    const c = cv(Math.min(1024, w), Math.min(1024, h)), x = c.getContext('2d');
+    if (im.data) { const d = new ImageData(new Uint8ClampedArray(im.data.buffer ? im.data : im.data), im.width, im.height); const c0 = cv(im.width, im.height); c0.getContext('2d').putImageData(d, 0, 0); x.drawImage(c0, 0, 0, c.width, c.height); }
+    else x.drawImage(im, 0, 0, c.width, c.height);
+    t.updateMatrix();
+    return { png: c.toDataURL('image/png'), m: t.matrix.elements.slice(), flipY: t.flipY !== false, srgb: t.colorSpace === T.SRGBColorSpace };
+  } catch (e) { return { err: String(e) }; }
+}
+function matInfo(m) {
+  if (!m) return null;
+  const o = { type: m.type, color: m.color ? '#' + m.color.getHexString() : null, opacity: m.opacity, transparent: !!m.transparent, vc: !!m.vertexColors, rough: m.roughness, metal: m.metalness,
+    emissive: m.emissive ? '#' + m.emissive.getHexString() : null, ei: m.emissiveIntensity, basic: !!m.isMeshBasicMaterial, side: m.side, toneMapped: m.toneMapped, blending: m.blending };
+  o.map = texInfo(m.map); o.emap = m.emissiveMap && m.emissiveMap !== m.map ? texInfo(m.emissiveMap) : (m.emissiveMap ? 'map' : null);
+  return o;
+}
+function captureBatch(name, groups, pal) {
+  const out = { name, keys: {} };
+  groups.forEach((list, key) => {
+    const m = pal.get(key), mat = m && m.map ? m.map : null; if (mat) mat.updateMatrix();
+    const ent = out.keys[key] = { keep: keepKey(pal, key), mat: matInfo(m), parts: [] };
+    const tags = [...new Set(list.map((g) => g.userData.mysDyn || ''))];
+    for (const dyn of tags) {
+      const gl = list.filter((g) => (g.userData.mysDyn || '') === dyn); if (!gl.length) continue;
+      let n = 0; gl.forEach((g) => { n += g.attributes.position.count; });
+      const P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2), C = gl.some((g) => g.attributes.color) ? new Float32Array(n * 3) : null, ID = new Uint32Array(n);
+      let at = 0;
+      gl.forEach((g, gi) => {
+        const c = g.attributes.position.count; P.set(g.attributes.position.array, at * 3); N.set(g.attributes.normal.array, at * 3);
+        const uv = g.attributes.uv.array;
+        for (let i = 0; i < c; i++) { let u = uv[i * 2], v = uv[i * 2 + 1]; if (mat) { const e = mat.matrix.elements; const u2 = e[0] * u + e[3] * v + e[6], v2 = e[1] * u + e[4] * v + e[7]; u = u2; v = v2; } UV[(at + i) * 2] = u; UV[(at + i) * 2 + 1] = v; }
+        if (C) { if (g.attributes.color) { const ca = g.attributes.color; for (let i = 0; i < c; i++) { C[(at + i) * 3] = ca.getX(i); C[(at + i) * 3 + 1] = ca.getY(i); C[(at + i) * 3 + 2] = ca.getZ(i); } } else C.fill(1, at * 3, (at + c) * 3); }
+        ID.fill(gi, at, at + c); at += c;
+      });
+      ent.parts.push({ dyn, n, pos: b64(P), nrm: b64(N), uv: b64(UV), col: C ? b64(C) : null, id: b64(ID) });
+    }
+  });
+  return out;
+}
 function palette(defs) {
   const cache = new Map(); defs = defs || {};
   const P = {
@@ -501,6 +572,94 @@ function liveMerge(parent, mat, items) {
   };
   update();
   return { mesh, update };
+}
+
+/* ───────────────────────── 精緻場景：Blender 烘焙的 GLB（os/mystery/models/，工具在 tools/mystery-blender/） ─────────────────────────
+   進入哪個場景才下載那個場景的檔案；下載時畫面上有進度；失敗或超過 8 秒就用程式建的場景（遊戲照常）。快取交給瀏覽器（同一頁內另外記住）。
+   大廳 hall.glb：節點 hall、hallCeil（天花板格樑，俯視時藏起來）。包廂 <主題>.glb：節點 main；<主題>-rooms.glb：roomA／roomB（調查區域的兩種樣式）、roomS（公館的靈堂）。
+   道具 props.glb：11 種道具的精緻版靜態部分（每種一個節點，材質名稱＝材質 key；會動的部分仍由程式建）。
+   材質 bake＝光照已經烘進貼圖的漫射（MeshBasicMaterial，執行時依燈光氣氛整體調亮暗）；bakeM＝金屬、拋光的東西（再加環境反射與燈的高光）。
+   烘進去的只有不會動的東西；桌椅（依人數）、門（依區域數）、會動或半透明的擺設、道具、人物仍由程式建。 */
+const DETAIL = { base: 'mystery/models/', timeout: 8000, files: new Map() };
+try { DETAIL.base = new URL('mystery/models/', import.meta.url).href; } catch (e) { /* 略過 */ }
+function detailFile(name, onProgress) {
+  const url = ((typeof window !== 'undefined' && window.__mys3dDetailBase) || DETAIL.base) + name + '.glb';   // __mys3dDetailBase：測試「載不到」用
+  let f = DETAIL.files.get(url);
+  if (!f) {
+    f = { cbs: [], loaded: 0, total: 0 };
+    const ent = f;
+    ent.p = (async () => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      ent.total = +(res.headers.get('content-length') || 0);
+      let blob;
+      if (res.body && res.body.getReader) {
+        const rd = res.body.getReader(), parts = [];
+        for (;;) { const r = await rd.read(); if (r.done) break; parts.push(r.value); ent.loaded += r.value.length; ent.cbs.forEach((cb) => { try { cb(ent.loaded, ent.total); } catch (e) { /* 略過 */ } }); }
+        blob = new Blob(parts, { type: 'model/gltf-binary' });
+      } else blob = await res.blob();
+      return URL.createObjectURL(blob);
+    })();
+    ent.p.catch(() => { DETAIL.files.delete(url); });
+    DETAIL.files.set(url, f);
+  }
+  if (onProgress) { f.cbs.push(onProgress); if (f.loaded) onProgress(f.loaded, f.total); }
+  return f.p.then((u) => W3D.assets.model(u));
+}
+// 下載＋逾時：回傳 Promise<root|null>（null＝退回程式化場景）
+function detailLoad(name, o) {
+  o = o || {};
+  if (o.off || (typeof window !== 'undefined' && window.__mys3dNoDetail)) return Promise.resolve(null);
+  return new Promise((res) => {
+    let done = false; const fin = (v, why) => { if (done) return; done = true; if (!v && why) warn('精緻場景 ' + name + ' 沒載入（' + why + '），改用程式建的場景'); res(v); };
+    const tm = o.timeout ? setTimeout(() => fin(null, '超過 ' + Math.round(o.timeout / 1000) + ' 秒'), o.timeout) : 0;
+    detailFile(name, o.onProgress).then((r) => { clearTimeout(tm); fin(r); }, (e) => { clearTimeout(tm); fin(null, e && e.message); });
+  });
+}
+const BAKE_K = 2;   // 光照貼圖存的是 ×0.5 的亮度（留亮部空間），顯示時乘回來
+function bakedMaterial(old, K) {
+  const map = old.map || null; if (map) map.anisotropy = Math.min(8, W3D.Q.anisotropy || 4);
+  let m;
+  if (old.name === 'bakeM') m = new T.MeshStandardMaterial({ map, color: '#ffffff', metalness: 1, roughness: 0.32, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: K, envMapIntensity: 0.9 });
+  else if (old.name === 'bakeT') {   // 會重複的貼圖（UV0）× 只有光照的貼圖（UV1；GLB 裡放在 occlusion 的位置）
+    const lm = old.aoMap || null;
+    if (lm) { lm.channel = 1; lm.colorSpace = T.SRGBColorSpace; lm.needsUpdate = true; }
+    m = new T.MeshBasicMaterial({ map, lightMap: lm, lightMapIntensity: PI, color: new T.Color(K, K, K) });
+  } else m = new T.MeshBasicMaterial({ map, color: new T.Color(K, K, K) });
+  m.name = 'mys:' + (old.name || 'bake'); m.userData.w3dKeep = true; m.userData.mysBake = { K, metal: old.name === 'bakeM' };
+  return m;
+}
+// GLB 的一個節點 → 換成烘焙材質、不投影、不可點；回傳 { node, mats }
+function detailNode(root, name) {
+  if (!root) return null;
+  let node = null; root.traverse((o) => { if (!node && o.name === name) node = o; });
+  if (!node) return null;
+  if (node.parent) node.parent.remove(node);
+  const mats = [];
+  node.traverse((o) => {
+    if (!o.isMesh) return;
+    const K = (node.userData.extras && node.userData.extras.k ? 1 / node.userData.extras.k : BAKE_K);
+    o.material = bakedMaterial(o.material, K); mats.push(o.material);
+    o.castShadow = false; o.receiveShadow = false; o.userData.noPick = true;
+  });
+  node.userData.mysMats = mats;
+  return node;
+}
+// 進度：蓋在畫面上的一層（下載完或放棄就淡出）
+function loadVeil(el, title, bg) {
+  let d = null;
+  try {
+    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+    d = document.createElement('div'); d.className = 'mys3d-load';
+    d.style.cssText = 'position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:' + (bg || '#0b0507') + ';color:#ead9bd;font:500 13px/1.5 ' + SANS + ';letter-spacing:.12em;transition:opacity .4s;pointer-events:auto';
+    d.innerHTML = '<div style="font-size:15px;letter-spacing:.2em">' + title + '</div><div style="width:min(220px,60%);height:3px;border-radius:2px;background:rgba(234,217,189,.15);overflow:hidden"><i style="display:block;height:100%;width:6%;background:#d9b26a;transition:width .2s"></i></div><small style="opacity:.6;font-size:11px">載入場景… </small>';
+    el.appendChild(d);
+  } catch (e) { d = null; }
+  const bar = d && d.querySelector('i'), sm = d && d.querySelector('small');
+  return {
+    set(n, total) { if (!d) return; const p = total ? clamp(n / total, 0, 1) : 0.5; bar.style.width = Math.round(6 + p * 94) + '%'; sm.textContent = '載入場景… ' + (total ? Math.round(p * 100) + '%' : Math.round(n / 1024) + ' KB'); },
+    done() { if (!d) return; const x = d; d = null; x.style.opacity = '0'; x.style.pointerEvents = 'none'; setTimeout(() => { if (x.parentNode) x.parentNode.removeChild(x); }, 450); }
+  };
 }
 
 /* ───────────────────────── 二次元人物（程式建的簡化模型） ───────────────────────── */
@@ -1040,6 +1199,11 @@ function hall(el, opts) {
   const stage = W3D.stage(el, { fov: 46, near: 0.05, far: 90, bg: '#0c0507', env: 'warm-room', envOptions: { intensity: 0.55 }, controls: false, exposure: 1.06 });
   stage.scene.environmentIntensity = 0.55;
   stage.fog('#120609', 0.018);
+  // 精緻場景（Blender 烘焙）：先開始下載，房子的靜態幾何等下載結果再決定要用哪一套
+  const wantDetail = opts.detail !== false && !(typeof window !== 'undefined' && window.__mys3dNoDetail);
+  const veil = wantDetail ? loadVeil(el, '迷霧劇場', '#0c0507') : null;
+  const detP = detailLoad('hall', { off: !wantDetail, timeout: DETAIL.timeout, onProgress: veil ? veil.set : null });
+  let detail = null;
   const scene = stage.scene, pal = palette({
     wall: () => { const m = new T.MeshStandardMaterial({ map: TX.damask('#4a0f1c', '#5d1726', 'rgba(217,178,106,.18)'), roughness: 0.86 }); return m; },
     floor: () => new T.MeshStandardMaterial({ map: TX.parquet('#5c3420'), roughness: 0.45, metalness: 0, envMapIntensity: 0.9 }),
@@ -1052,7 +1216,7 @@ function hall(el, opts) {
   });
   const kit = figureKit(pal), cleanup = [], ups = [], R = rng(1931);
   const root = new T.Group(); root.name = 'mys:hall'; scene.add(root);
-  const B = batch(), obst = { circles: [], boxes: [] };
+  const B = batch('hall'), obst = { circles: [], boxes: [] };
   const circ = (x, z, r) => obst.circles.push({ x, z, r }), boxo = (x0, z0, x1, z1) => obst.boxes.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) });
   const pickables = [];   // 招牌、區域的家具（看不見的點擊範圍）
   const proxy = (zone, w, h, d, p, ry, kind) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ visible: false })); m.position.set(p[0], p[1], p[2]); m.rotation.y = ry || 0; m.userData.zone = zone; m.userData.kind = kind || 'furniture'; root.add(m); pickables.push(m); return m; };
@@ -1078,10 +1242,10 @@ function hall(el, opts) {
   wall(W, [cx, z0], 0); wall(W, [cx, z1], PI); wall(Dp, [x0, cz], PI / 2); wall(Dp, [x1, cz], -PI / 2);
   // 天花板的格樑
   // （另外合併成一塊，俯視時藏起來，才不會擋住往下看）
-  const BC = batch();
+  const BC = batch('hallCeil');
   for (let i = -2; i <= 2; i++) BC.box('walnut', W, 0.18, 0.22, [0, H - 0.09, -0.5 + i * 4.2], { uv: 1.5 });
   for (let i = -2; i <= 2; i++) BC.box('walnut', 0.22, 0.18, Dp, [i * 4.8, H - 0.09, cz], { uv: 1.5 });
-  const coffer = BC.build(root, pal, { noShadow: ['walnut'] }).walnut;
+  let coffer = null;
   // 柱子
   for (const [px, pz] of [[-5.4, -5.2], [5.4, -5.2], [-5.4, 1.6], [5.4, 1.6]]) {
     B.cyl('marbleB', 0.26, 0.26, H - 0.6, [px, (H - 0.6) / 2 + 0.3, pz], { seg: 20 });
@@ -1358,7 +1522,17 @@ function hall(el, opts) {
     big(10, [0, 3.95, z0 + 0.12], 0, 2.6); big(11, [0, 3.4, z1 - 0.12], PI, 1.4);
     const sm = new T.Mesh(T.mergeGeometries(sg), pal.get('signs')); sm.name = 'mys:signs'; root.add(sm); sg.forEach((g) => g.dispose());
   }
-  B.build(root, pal, { noShadow: ['floor', 'ceil', 'wall', 'rug', 'runner', 'glass'] });
+  // 房子的靜態幾何：有 GLB 就用烘好的（程式建的只留會動、半透明的），沒有就全部程式建
+  function finalizeStatic(glb) {
+    const hn = detailNode(glb, 'hall'), cn = detailNode(glb, 'hallCeil');
+    if (hn) { B.build(root, pal, { dropStatic: true, noShadow: ['floor', 'ceil', 'wall', 'rug', 'runner', 'glass'] }); root.add(hn); }
+    else B.build(root, pal, { noShadow: ['floor', 'ceil', 'wall', 'rug', 'runner', 'glass'] });
+    if (cn && hn) { BC.build(root, pal, { dropStatic: true }); coffer = cn; root.add(cn); }
+    else coffer = BC.build(root, pal, { noShadow: ['walnut'] }).walnut;
+    detail = hn ? { glb: true, nodes: ['hall'].concat(cn ? ['hallCeil'] : []) } : { glb: false };
+    if (coffer) coffer.visible = view !== 'top';
+    CUT.patchTree(root);
+  }
 
   /* ── 燈光 ── */
   const hemi = W3D.light.fill({ sky: '#ffd8b0', ground: '#3a1a14', intensity: 0.62 }); scene.add(hemi);
@@ -1621,6 +1795,9 @@ function hall(el, opts) {
   /* ── 準備好 ── */
   let disposed = false;
   const ready = (async () => {
+    const glb = await detP;
+    if (disposed) return false;
+    finalizeStatic(glb); if (veil) veil.done();
     await stage.warm();
     if (disposed) return false;
     if (view === 'third') { const port = (stage.width || 1) < (stage.height || 1); if (port !== wasPort) { setView('third'); cam.snap(); } wasPort = port; }
@@ -1633,7 +1810,8 @@ function hall(el, opts) {
     where() { return { x: me.position.x, z: me.position.z, zone: mv.zone }; },
     go(zoneId) { const z = ZMAP[zoneId]; if (!z) { warn('沒有這個區域：' + zoneId); return Promise.resolve(false); } return walkTo(z.stand[0], z.stand[1], 'go'); },
     setView(v) { setView(v); return ctl; },
-    _debug: { me, npc, cam, mv, obst, pickables, CUT, get walking() { return mv.moving || mv.path.length > 0; },
+    get detail() { return detail; },
+    _debug: { me, npc, cam, mv, obst, pickables, CUT, get glb() { return detail; }, get walking() { return mv.moving || mv.path.length > 0; },
       // 區域名牌（HTML 按鈕）
       label(id) { const L = LB.list.find((q) => q.z.id === id); return L ? L.b : null; },
       labels() { return LB.list.map((L) => { const r = L.b.getBoundingClientRect(); return { id: L.z.id, x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, edge: !!L.edge }; }); },
@@ -1643,6 +1821,7 @@ function hall(el, opts) {
       signPoint(id) { const z = ZMAP[id]; if (!z) return null; const s = stage.toScreen(V3(z.sign[0], z.sign[1], z.sign[2])), rc = stage.canvas.getBoundingClientRect(); return { x: rc.left + s.x, y: rc.top + s.y, visible: !!s.visible }; } },
     dispose() {
       if (disposed) return; disposed = true;
+      if (veil) veil.done();
       if (mv.res) { const r = mv.res; mv.res = null; r(false); }
       cleanup.forEach((f) => { try { f(); } catch (e) { /* 略過 */ } });
       if (me.cancelVRM) me.cancelVRM();
@@ -1807,7 +1986,7 @@ const stdTex = (map, o) => new T.MeshStandardMaterial(Object.assign({ map, rough
 const TX2 = {
   night(kind) {
     return ctex('out:' + kind, 256, 256, (x, W, H) => {
-      const r = rng(hashStr(kind)), sky = { rain: ['#060a16', '#1a2236'], snow: ['#0c1220', '#3a4660'], dusk: ['#2a1640', '#ff9a5a'], city: ['#08041a', '#3a0f4a'] }[kind] || ['#05070f', '#141a2a'];
+      const r = rng(hashStr(kind)), sky = { river: ['#070a12', '#26324a'], rain: ['#060a16', '#1a2236'], snow: ['#0c1220', '#3a4660'], dusk: ['#2a1640', '#ff9a5a'], city: ['#08041a', '#3a0f4a'] }[kind] || ['#05070f', '#141a2a'];
       const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, sky[0]); g.addColorStop(1, sky[1]); x.fillStyle = g; x.fillRect(0, 0, W, H);
       if (kind === 'dusk') {
         const s = x.createRadialGradient(W * 0.7, H * 0.72, 4, W * 0.7, H * 0.72, 90); s.addColorStop(0, 'rgba(255,236,180,1)'); s.addColorStop(0.15, 'rgba(255,180,110,.8)'); s.addColorStop(1, 'rgba(255,140,90,0)'); x.fillStyle = s; x.fillRect(0, 0, W, H);
@@ -1830,9 +2009,21 @@ const TX2 = {
         if (kind === 'snow') { x.fillStyle = 'rgba(235,242,255,.85)'; for (let k = 1; k < 4; k++) { x.beginPath(); x.moveTo(tx, ty - th + k * th * 0.22); x.lineTo(tx - th * 0.07 * k, ty - th + k * th * 0.22 + 6); x.lineTo(tx + th * 0.07 * k, ty - th + k * th * 0.22 + 6); x.fill(); } }
       }
       if (kind === 'rain') { x.fillStyle = 'rgba(255,200,120,.9)'; x.fillRect(W * 0.2, H * 0.66, 6, 8); }
+      if (kind === 'river') {   // 忘川：霧裡的河、遠處的奈何橋、兩岸的彼岸花與燈籠
+        x.fillStyle = '#0a1018'; x.beginPath(); x.moveTo(0, H * 0.58); for (let i = 0; i <= 8; i++) x.lineTo(i * W / 8, H * 0.5 - r() * 26); x.lineTo(W, H); x.lineTo(0, H); x.fill();
+        const rv = x.createLinearGradient(0, H * 0.62, 0, H); rv.addColorStop(0, '#22344a'); rv.addColorStop(1, '#0a121c'); x.fillStyle = rv; x.fillRect(0, H * 0.64, W, H * 0.36);
+        x.strokeStyle = 'rgba(160,190,220,.35)'; x.lineWidth = 1; for (let i = 0; i < 26; i++) { const yy = H * 0.66 + r() * H * 0.3, xx = r() * W; x.beginPath(); x.moveTo(xx, yy); x.lineTo(xx + 10 + r() * 24, yy); x.stroke(); }
+        x.strokeStyle = '#1a222c'; x.lineWidth = 9; x.beginPath(); x.arc(W * 0.5, H * 0.78, W * 0.3, PI * 1.08, PI * 1.92); x.stroke();
+        x.fillStyle = '#1a222c'; x.fillRect(W * 0.2 - 4, H * 0.6, 8, H * 0.12); x.fillRect(W * 0.8 - 4, H * 0.6, 8, H * 0.12);
+        for (let i = 0; i < 7; i++) { const lx = W * (0.24 + i * 0.087), ly = H * 0.7 - Math.sin((i + 0.5) / 7 * PI) * H * 0.2; x.fillStyle = 'rgba(255,120,70,.95)'; x.beginPath(); x.ellipse(lx, ly, 3, 4, 0, 0, TAU); x.fill(); const lg = x.createRadialGradient(lx, ly, 1, lx, ly, 14); lg.addColorStop(0, 'rgba(255,120,70,.45)'); lg.addColorStop(1, 'rgba(255,120,70,0)'); x.fillStyle = lg; x.fillRect(lx - 14, ly - 14, 28, 28); }
+        for (let i = 0; i < 70; i++) { const fx = r() * W, fy = H * (0.6 + r() * 0.06) + (r() < 0.5 ? 0 : H * 0.3); x.fillStyle = r() < 0.8 ? 'rgba(220,30,40,.9)' : 'rgba(255,90,80,.9)'; x.fillRect(fx, fy, 2 + r() * 2, 2); }
+        const fg = x.createLinearGradient(0, H * 0.4, 0, H * 0.75); fg.addColorStop(0, 'rgba(150,175,200,0)'); fg.addColorStop(0.6, 'rgba(150,175,200,.28)'); fg.addColorStop(1, 'rgba(150,175,200,.05)'); x.fillStyle = fg; x.fillRect(0, 0, W, H);
+        return;
+      }
     }, { repeat: false });
   },
   rain() { return ctex('fx:rain', 128, 256, (x, W, H) => { x.clearRect(0, 0, W, H); const r = rng(77); for (let i = 0; i < 90; i++) { const px = r() * W, py = r() * H, l = 10 + r() * 22; x.strokeStyle = 'rgba(190,210,255,' + (0.25 + r() * 0.5) + ')'; x.lineWidth = 1; x.beginPath(); x.moveTo(px, py); x.lineTo(px - 2, py + l); x.stroke(); } for (let i = 0; i < 26; i++) { x.fillStyle = 'rgba(210,225,255,.35)'; x.beginPath(); x.arc(r() * W, r() * H, 1 + r() * 2, 0, TAU); x.fill(); } }); },
+  mist() { return ctex('fx:mist', 256, 128, (x, W, H) => { x.clearRect(0, 0, W, H); const r = rng(91); for (let i = 0; i < 40; i++) { const px = r() * W, py = H * (0.3 + r() * 0.6), rr = 18 + r() * 40, g = x.createRadialGradient(px, py, 2, px, py, rr); g.addColorStop(0, 'rgba(190,210,235,.22)'); g.addColorStop(1, 'rgba(190,210,235,0)'); x.fillStyle = g; for (const dx of [-W, 0, W]) x.fillRect(px - rr + dx, py - rr, rr * 2, rr * 2); } }); },
   snowfx() { return ctex('fx:snow', 256, 256, (x, W, H) => { x.clearRect(0, 0, W, H); const r = rng(55); for (let i = 0; i < 160; i++) { const s = r() < 0.15 ? 2.6 : 1 + r(); x.fillStyle = 'rgba(255,255,255,' + (0.45 + r() * 0.5) + ')'; x.beginPath(); x.arc(r() * W, r() * H, s, 0, TAU); x.fill(); } }); },
   land() {   // 列車窗外：可以一直往旁邊捲的夜景
     return ctex('out:land', 1024, 256, (x, W, H) => {
@@ -1881,12 +2072,13 @@ const TX2 = {
   boards(theme) {
     const D = {
       hospital: [['第十三病房', '#e9f3ee', '#1f5a44'], ['肅　靜', '#f4f4ee', '#a01a22'], ['病歷室', '#e9f3ee', '#1f5a44'], ['護理站', '#e9f3ee', '#1f5a44'], ['禁止進入', '#f6e04a', '#1a1a1a'], ['手術中', '#2a0a0a', '#ff4040'], ['ICU', '#e9f3ee', '#1f5a44'], ['出口', '#1f8a4c', '#ffffff']],
-      manor: [['霧宅', '#2a0710', '#f0d28a'], ['1931', '#2a0710', '#f0d28a'], ['書房', '#2a0710', '#f0d28a'], ['酒窖', '#2a0710', '#f0d28a'], ['', '#000', '#000'], ['', '#000', '#000'], ['', '#000', '#000'], ['出口', '#1f8a4c', '#ffffff']],
+      manor: [['霧宅', '#2a0710', '#f0d28a'], ['1931', '#2a0710', '#f0d28a'], ['書房', '#2a0710', '#f0d28a'], ['酒窖', '#2a0710', '#f0d28a'], ['奠', '#f4f2ec', '#1a1a1a'], ['靈堂', '#141414', '#f4f2ec'], ['', '#000', '#000'], ['出口', '#1f8a4c', '#ffffff']],
       rabbit: [['白兔馬戲團', '#f7d7e2', '#8a1c3a'], ['售票處', '#fff3c4', '#8a1c3a'], ['TICKET', '#8a1c3a', '#fff3c4'], ['旋轉木馬', '#f7d7e2', '#4a1d6a'], ['鏡之屋', '#2a1440', '#ffd0f0'], ['今晚 0 點', '#fff3c4', '#8a1c3a'], ['★', '#8a1c3a', '#ffd84a'], ['出口', '#1f8a4c', '#ffffff']],
       train: [['永夜號', '#141a30', '#f3d79a'], ['餐車 3', '#141a30', '#f3d79a'], ['禁菸', '#f3ecd8', '#a01a22'], ['臥鋪車', '#141a30', '#f3d79a'], ['', '#000', '#000'], ['', '#000', '#000'], ['', '#000', '#000'], ['出口', '#1f8a4c', '#ffffff']],
       neon: [['新霓', '#000000', '#ff3ad8'], ['24H', '#000000', '#4af6ff'], ['偵探社', '#000000', '#ffd84a'], ['BAR', '#000000', '#ff5a5a'], ['ACCESS', '#000000', '#4af6ff'], ['危險', '#000000', '#ff3a3a'], ['DATA', '#000000', '#9aff5a'], ['出口', '#000000', '#3aff8a']],
       school: [['三年二班', '#f3ecd8', '#2a2a2a'], ['保健室', '#f3ecd8', '#2a6a4a'], ['值日生', '#f3ecd8', '#2a2a2a'], ['安靜', '#f3ecd8', '#a01a22'], ['', '#000', '#000'], ['', '#000', '#000'], ['', '#000', '#000'], ['出口', '#1f8a4c', '#ffffff']],
-      snow: [['雪見山莊', '#3a2414', '#f3e2c4'], ['小心滑倒', '#f3e2c4', '#3a2414'], ['倉庫', '#3a2414', '#f3e2c4'], ['', '#000', '#000'], ['', '#000', '#000'], ['', '#000', '#000'], ['', '#000', '#000'], ['出口', '#1f8a4c', '#ffffff']]
+      snow: [['雪見山莊', '#3a2414', '#f3e2c4'], ['小心滑倒', '#f3e2c4', '#3a2414'], ['倉庫', '#3a2414', '#f3e2c4'], ['', '#000', '#000'], ['', '#000', '#000'], ['', '#000', '#000'], ['', '#000', '#000'], ['出口', '#1f8a4c', '#ffffff']],
+      river: [['忘川', '#10161c', '#ff8a6a'], ['孟婆茶', '#2a0a0c', '#f3d79a'], ['奈何橋', '#10161c', '#e8e0d0'], ['渡口', '#10161c', '#ff8a6a'], ['回頭是岸', '#2a0a0c', '#f3d79a'], ['', '#000', '#000'], ['', '#000', '#000'], ['出口', '#1f8a4c', '#ffffff']]
     }[theme] || [];
     const neon = theme === 'neon';
     return ctex('boards:' + theme, 512, 512, (x) => {
@@ -2083,8 +2275,9 @@ function roundSlots(ctx, wallSlot, doorSlot) {
   doorSlot(-W2, -D2 + 1.0, PI / 2); doorSlot(W2, -D2 + 1.0, -PI / 2); doorSlot(-W2, D2 - 1.3, PI / 2); doorSlot(W2, D2 - 1.3, -PI / 2);
 }
 
-/* ── 七種主題 ── */
+/* ── 主題 ── */
 const THEMES = {};
+const SHRINE_RE = /靈堂|靈位|喪禮|告別|靈柩|祭壇|灵堂|灵位|丧礼|告别|灵柩|祭坛/;   // 公館的調查區域叫這些名字時做成靈堂
 THEMES.hospital = {
   name: '廢棄病院', bg: '#060c0a', fog: ['#0c1714', 0.05], env: 'studio', envI: 0.35, exposure: 1.0, table: 'round',
   light: { sky: '#e2fff2', ground: '#203a30', hemi: 0.55, key: ['#e8fff6', 1.0], lamp: ['#dffaf0', 10] },
@@ -2213,10 +2406,40 @@ THEMES.manor = {
   },
   room(ctx, i) {
     const { B, ox, H, D } = ctx, D2 = D / 2;
+    if (SHRINE_RE.test((ctx.area && ctx.area.name) || '')) { THEMES.manor.shrine(ctx); return; }
     DECO.chandelier(B, ox, H - 0.7, 0, 0.7, H, { n: 6 });
     if (i % 2) { onWall(ctx, 'back', 0, (B) => { for (const x of [-0.5, 0.5]) DECO.shelf(B, 0.95, 2.4, 0.36, [x, 0, 0], 'walnut', rng(i * 7 + x * 3 + 5), { n: 5 }); }); DECO.sign(B, 0.6, 0.3, [ox, 2.7, -D2 + 0.4], 2); }
     else { onWall(ctx, 'back', 0, (B) => { B.box('dark', 2.0, 2.0, 0.5, [0, 1.0, 0.25]); for (let j = 0; j < 4; j++) for (let k = 0; k < 8; k++) B.cyl('vc', 0.035, 0.035, 0.3, [-0.77 + k * 0.22, 0.3 + j * 0.45, 0.36], { rx: PI / 2, seg: 8, c: ['#1a3a1a', '#3a0a14', '#2a2a10'][(j + k) % 3] }); }); DECO.sign(B, 0.6, 0.3, [ox, 2.4, -D2 + 0.03], 3); }
     DECO.rug(B, ox, 0.2, 2.6, 2.2, 'rug');
+  },
+  // 靈堂：後牆白幔、供桌（遺照、白燭、香爐、供品）、兩側花圈、供桌前的棺木
+  shrine(ctx) {
+    const { B, ox, H, D, root } = ctx, D2 = D / 2;
+    DECO.pendant(B, ox - 1.2, H - 0.8, -0.6, H, { shade: 'paper', c: '#f4f0e6' }); DECO.pendant(B, ox + 1.2, H - 0.8, -0.6, H, { shade: 'paper', c: '#f4f0e6' });
+    onWall(ctx, 'back', 0, (B) => {
+      for (let k = 0; k < 13; k++) B.cyl('vc', 0.07, 0.08, H - 0.3, [-1.5 + k * 0.25, (H - 0.3) / 2, 0.1 + (k % 2) * 0.04], { seg: 8, c: '#ece8de' });
+      B.box('vc', 3.4, 0.3, 0.12, [0, H - 0.3, 0.12], { c: '#141414' });
+      B.box('dark', 2.0, 0.78, 0.6, [0, 0.39, 0.45]); B.box('vc', 2.08, 0.05, 0.66, [0, 0.8, 0.45], { c: '#f2efe6' }); B.box('vc', 2.08, 0.5, 0.02, [0, 0.58, 0.78], { c: '#f2efe6' });
+      B.box('dark', 1.2, 0.4, 0.36, [0, 1.02, 0.3]); B.box('vc', 1.26, 0.03, 0.4, [0, 1.235, 0.3], { c: '#f2efe6' });
+      DECO.frame(B, 0.46, 0.6, [0, 1.62, 0.28], 'art', { u: 0, frame: 'black', t: 0.05 });
+      for (const sx of [-1, 1]) B.box('vc', 0.06, 0.34, 0.02, [sx * 0.14, 1.88, 0.34], { rz: sx * 0.7, c: '#0a0a0a' });
+      B.sph('vc', 0.05, [0, 1.95, 0.34], { c: '#0a0a0a', s: [1.4, 1, 0.6] });
+      for (const sx of [-0.75, -0.55, 0.55, 0.75]) { B.cyl('brass', 0.05, 0.06, 0.04, [sx, 0.845, 0.4], { seg: 10 }); B.cyl('vc', 0.03, 0.03, 0.3, [sx, 1.01, 0.4], { seg: 10, c: '#f6f4ee' }); B.sph('glow', 0.018, [sx, 1.19, 0.4], { c: '#ffd890', s: [1, 1.8, 1] }); }
+      B.cyl('brass', 0.12, 0.09, 0.1, [0, 0.875, 0.55], { seg: 14 }); for (const dx of [-0.03, 0, 0.03]) B.cyl('vc', 0.003, 0.003, 0.22, [dx, 1.03, 0.55], { seg: 4, c: '#8a3a1a' });
+      for (const sx of [-0.35, 0.35]) { B.cyl('vc', 0.13, 0.1, 0.03, [sx, 0.84, 0.58], { seg: 14, c: '#f2efe6' }); for (let k = 0; k < 4; k++) B.sph('vc', 0.045, [sx + (k % 2 - 0.5) * 0.07, 0.89 + (k > 1 ? 0.05 : 0), 0.58 + (k % 2 ? 0.02 : -0.02)], { c: k % 2 ? '#e8a030' : '#c8302a' }); }
+      DECO.sign(B, 0.55, 0.28, [0, 2.45, 0.2], 4);
+    });
+    for (const s of [-1, 1]) {   // 花圈（三腳架＋白黃菊花圈）
+      const x = ox + s * 1.45, z = -D2 + 0.55;
+      for (const a of [0, 2.1, 4.2]) B.rod('dark', [x + Math.cos(a) * 0.22, 0, z + Math.sin(a) * 0.12], [x, 1.15, z], 0.012);
+      B.add('vc', new T.TorusGeometry(0.36, 0.08, 8, 24), { p: [x, 1.45, z + 0.04], c: '#f2f0e8' });
+      for (let k = 0; k < 18; k++) { const a = k / 18 * TAU; B.sph('vc', 0.055, [x + Math.cos(a) * 0.36, 1.45 + Math.sin(a) * 0.36, z + 0.1], { c: k % 3 ? '#f6f2e6' : '#f0c840', ws: 8, hs: 5 }); }
+      B.add('vc', new T.CircleGeometry(0.2, 20), { p: [x, 1.45, z + 0.06], c: '#1a1a1a' }); B.box('vc', 0.06, 0.6, 0.01, [x + s * 0.1, 1.05, z + 0.1], { c: '#f6f4ee' });
+    }
+    { const z = -D2 + 1.75; B.box('dark', 2.0, 0.08, 0.7, [ox, 0.08, z]); B.rbox('walnut', 1.9, 0.46, 0.6, 0.03, [ox, 0.38, z]); B.rbox('dark', 1.96, 0.1, 0.66, 0.03, [ox, 0.66, z]); B.box('dark', 1.6, 0.06, 0.5, [ox, 0.74, z]);
+      for (const sx of [-0.6, 0, 0.6]) for (const sz of [-1, 1]) B.box('brass', 0.12, 0.03, 0.03, [ox + sx, 0.4, z + sz * 0.315]);
+      B.box('vc', 0.5, 0.006, 0.68, [ox, 0.775, z], { c: '#f2efe6' }); }
+    const h = ctx.halo('#ffd890', 1.0, 0.3); h.position.set(ox, 1.15, -D2 + 0.4); root.add(h);
   }
 };
 
@@ -2494,6 +2717,68 @@ THEMES.snow = {
     DECO.rug(B, ox, 0.2, 2.4, 2.0, 'rugP');
   }
 };
+THEMES.river = {
+  name: '忘川河畔', bg: '#04060a', fog: ['#16202c', 0.055], env: 'warm-room', envI: 0.4, exposure: 1.04, table: 'round',
+  light: { sky: '#9fb8d8', ground: '#1a2030', hemi: 0.5, key: ['#c8d8ff', 0.6], lamp: ['#ffb070', 8] },
+  hlC: '#ff9a7a', scriptC: '#3a1418', furnKey: 'dark', armKey: 'velvet', recKey: 'iron', wain: 0.95, wainKey: 'lacquerR', wallUV: 1.0, floorUV: 1.2, runner: false, exitC: '#ff7a5a',
+  mats: {
+    wall: () => stdTex(TX.damask('#2a3644', '#33414f', 'rgba(220,90,70,.14)'), { roughness: 0.9 }), floor: () => stdTex(TX2.stone(), { roughness: 0.8, color: '#9aa4b0' }),
+    ceil: () => new T.MeshStandardMaterial({ color: '#120e0c', roughness: 0.95 }), lacquerR: () => MAT.lacquer({ color: '#6a1414' }),
+    trim: () => MAT.gold({}), trim2: () => MAT.darkWood({}), base: () => MAT.darkWood({}), top: () => MAT.darkWood({}), rim: () => MAT.lacquer({ color: '#5a1010' }), door: () => MAT.darkWood({}),
+    outside: () => basicTex(TX2.night('river'), { transparent: false, side: T.FrontSide }), rainfx: () => basicTex(ownTex(TX2.mist(), 1, 1), { blending: T.AdditiveBlending, opacity: 0.9 }),
+    stoneB: () => stdTex(TX2.stone(), { roughness: 0.9, color: '#b8b4ac' }), water: () => new T.MeshStandardMaterial({ color: '#0e1a26', roughness: 0.12, metalness: 0.6, envMapIntensity: 1.2 }),
+    paperL: () => new T.MeshStandardMaterial({ color: '#2a0806', emissive: new T.Color('#ff5a2a'), emissiveIntensity: 1.3, roughness: 0.8 }),
+    boards: () => glowMat(TX2.boards('river'), { intensity: 0.35, transparent: true })
+  },
+  chair: (B, s) => CHAIR.dining(B, s, { wood: 'dark', tint: '#1a0a0a' }),
+  slots: roundSlots,
+  decor(ctx) {
+    const { B, H, D, W, pal, root } = ctx, D2 = D / 2, W2 = W / 2;
+    // 茶亭的紅柱、橫樑（四個角）
+    for (const [x, z] of [[-W2 + 0.45, -D2 + 0.45], [W2 - 0.45, -D2 + 0.45], [-W2 + 0.45, D2 - 0.45], [W2 - 0.45, D2 - 0.45]]) { B.cyl('lacquerR', 0.13, 0.13, H, [x, H / 2, z], { seg: 16 }); B.cyl('stoneB', 0.2, 0.22, 0.18, [x, 0.09, z], { seg: 12 }); }
+    for (const z of [-D2 + 0.45, D2 - 0.45]) B.box('trim2', W - 0.6, 0.22, 0.2, [0, H - 0.2, z]);
+    for (const x of [-W2 + 0.45, W2 - 0.45]) B.box('trim2', 0.2, 0.22, D - 0.6, [x, H - 0.2, 0]);
+    // 紅燈籠（桌子四角上方）
+    const lantern = (x, y, z, s) => { B.cyl('iron', 0.004, 0.004, H - y, [x, y + (H - y) / 2, z], { seg: 4 }); B.sph('paperL', 0.16 * s, [x, y - 0.18 * s, z], { s: [1, 1.15, 1] }); B.cyl('lacquerK', 0.07 * s, 0.07 * s, 0.04 * s, [x, y, z], { seg: 10 }); B.cyl('lacquerK', 0.07 * s, 0.07 * s, 0.04 * s, [x, y - 0.36 * s, z], { seg: 10 }); };
+    for (const [x, z] of [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7]]) { lantern(x, H - 0.45, z, 1); const h = ctx.halo('#ff6a3a', 1.1, 0.35); h.position.set(x, H - 0.63, z); root.add(h); }
+    // 後牆：看得到忘川與奈何橋的大窗＋飄過的霧
+    onWall(ctx, 'back', 0, (B) => { DECO.window(B, { w: 2.6, h: 1.7, y: 0.85, out: 'outside', fx: 'rainfx', fxUV: 1, frame: 'trim2', mull: [3, 2] }); DECO.sign(B, 0.9, 0.45, [0, 2.95, 0.04], 0); });
+    const mf = pal.get('rainfx'); ctx.anim((dt, t, E) => { mf.map.offset.x += dt * (E.red ? 0.01 : 0.03); mf.opacity = 0.7 + E.weather * 0.2; });
+    // 左牆：孟婆的茶攤（櫃台、大湯鍋、一疊碗）
+    onWall(ctx, 'left', 1.6, (B) => {
+      B.box('trim2', 1.6, 0.9, 0.6, [0, 0.45, 0.32]); B.box('lacquerR', 1.7, 0.05, 0.66, [0, 0.92, 0.34]);
+      B.cyl('iron', 0.26, 0.22, 0.34, [-0.35, 1.12, 0.34], { seg: 16 }); B.cyl('iron', 0.28, 0.28, 0.03, [-0.35, 1.3, 0.34], { seg: 16 });
+      for (let k = 0; k < 6; k++) B.cyl('vc', 0.07, 0.05, 0.035, [0.25 + (k % 2) * 0.17, 0.96 + Math.floor(k / 2) * 0.036, 0.3], { seg: 12, c: '#e8e0d0' });
+      DECO.sign(B, 0.7, 0.35, [0, 2.1, 0.03], 1);
+    });
+    { const h = ctx.halo('#ffb070', 0.7, 0.25); h.position.set(-W2 + 0.34, 1.35, 1.6); root.add(h); }
+    // 右牆：奈何橋的告示＋彼岸花盆
+    onWall(ctx, 'right', 1.6, (B) => { DECO.sign(B, 0.8, 0.4, [0, 2.1, 0.03], 2); });
+    const lily = (x, z, n, seed) => { const r = rng(seed); B.cyl('stoneB', 0.28, 0.24, 0.3, [x, 0.15, z], { seg: 12 }); for (let k = 0; k < n; k++) { const a = r() * TAU, d = r() * 0.18, h = 0.35 + r() * 0.25; B.cyl('vc', 0.006, 0.006, h, [x + Math.cos(a) * d, 0.3 + h / 2, z + Math.sin(a) * d], { seg: 4, c: '#2a4a22' }); B.sph('vc', 0.05, [x + Math.cos(a) * d, 0.32 + h, z + Math.sin(a) * d], { c: k % 3 ? '#c81a22' : '#e8303a', s: [1.3, 0.7, 1.3], ws: 8, hs: 5 }); } };
+    lily(W2 - 0.55, D2 - 1.6, 9, 3); lily(-W2 + 0.55, D2 - 1.7, 8, 5); lily(W2 - 0.9, -D2 + 1.3, 7, 8);
+    // 地上一道淺淺的河（前面，鏡頭那側）
+    B.plane('water', W - 1.4, 0.9, [0, 0.012, D2 - 0.75], { rx: -PI / 2 });
+    for (const sx of [-1, 1]) B.box('stoneB', W - 1.3, 0.06, 0.1, [0, 0.03, D2 - 0.75 + sx * 0.5], { uv: 0.6 });
+  },
+  room(ctx, i) {
+    const { B, ox, H, D, W, root } = ctx, D2 = D / 2;
+    B.cyl('iron', 0.004, 0.004, 0.5, [ox, H - 0.25, 0.2], { seg: 4 }); B.sph('paperL', 0.17, [ox, H - 0.68, 0.2], { s: [1, 1.15, 1] });
+    { const h = ctx.halo('#ff6a3a', 1.0, 0.3); h.position.set(ox, H - 0.68, 0.2); root.add(h); }
+    if (i % 2) {   // 孟婆茶亭（奇數區域）：櫃台、湯鍋、碗
+      onWall(ctx, 'back', 0, (B) => { B.box('trim2', 2.0, 0.9, 0.6, [0, 0.45, 0.32]); B.box('lacquerR', 2.1, 0.05, 0.66, [0, 0.92, 0.34]); B.cyl('iron', 0.28, 0.24, 0.36, [-0.4, 1.13, 0.34], { seg: 16 }); for (let k = 0; k < 8; k++) B.cyl('vc', 0.07, 0.05, 0.035, [0.2 + (k % 3) * 0.17, 0.96 + Math.floor(k / 3) * 0.036, 0.3], { seg: 12, c: '#e8e0d0' }); DECO.sign(B, 0.7, 0.35, [0, 2.3, 0.03], 1); });
+    } else {   // 奈何橋／渡口（偶數區域）：後牆一座石拱橋、橋下的水、一艘小船
+      onWall(ctx, 'back', 0, (B) => {
+        B.plane('water', W - 0.6, 1.4, [0, 0.014, 0.8], { rx: -PI / 2 });
+        for (let k = 0; k < 11; k++) { const a = PI * (k + 0.5) / 11, x = -Math.cos(a) * 1.3, y = Math.sin(a) * 0.8; B.box('stoneB', 0.4, 0.22, 0.9, [x, y, 0.5], { rz: Math.atan2(0.8 * Math.cos(a), 1.3 * Math.sin(a)), uv: 0.5 }); }
+        for (let k = 0; k < 8; k++) { const x0 = -1.75 + k * 0.5, y0 = 0.95 - Math.pow(Math.abs(x0 + 0.25) / 1.9, 2) * 0.55; B.box('stoneB', 0.52, 0.12, 1.0, [x0 + 0.25, y0, 0.5], { uv: 0.5 }); if (k > 0) for (const sz of [0.06, 0.94]) B.cyl('stoneB', 0.035, 0.035, 0.3, [x0, y0 + 0.2, sz], { seg: 6 }); }
+        for (const sx of [-1, 1]) B.box('stoneB', 0.5, 0.5, 1.0, [sx * 1.6, 0.25, 0.5], { uv: 0.5 });
+        DECO.sign(B, 0.7, 0.35, [0, 2.4, 0.03], 2);
+      });
+      B.push(ox + 1.2, 0, -D2 + 1.0, 0.3); B.box('trim2', 1.3, 0.12, 0.45, [0, 0.08, 0]); for (const sz of [-1, 1]) B.box('trim2', 1.3, 0.16, 0.04, [0, 0.18, sz * 0.22]); B.box('trim2', 0.04, 0.16, 0.45, [0.64, 0.18, 0]); B.pop();
+    }
+    onWall(ctx, 'left', -0.6, (B) => DECO.window(B, { w: 1.1, h: 1.1, y: 1.0, out: 'outside', frame: 'trim2', mull: [2, 2] }));
+  }
+};
 const THEME_LIST = Object.keys(THEMES).map((id) => ({ id, name: THEMES[id].name }));
 
 /* 桌上的名牌：所有座位的三角立牌合成一個 mesh（一張圖集），發言時各自變亮（頂點屬性 gk 調自發光） */
@@ -2595,6 +2880,15 @@ function booth(el, opts) {
   const stage = W3D.stage(el, { fov: 44, near: 0.05, far: 80, bg: TH.bg, env: TH.env || 'warm-room', envOptions: { intensity: TH.envI == null ? 0.5 : TH.envI }, controls: false, exposure: TH.exposure || 1 });
   stage.scene.environmentIntensity = TH.envI == null ? 0.5 : TH.envI;
   stage.fog(TH.fog[0], TH.fog[1]);
+  // 精緻場景（Blender 烘焙）：主包廂先下載（有進度、最多等 8 秒），調查區域的檔案在場景準備好之後才在背景下載
+  const wantDetail = opts.detail !== false && !(typeof window !== 'undefined' && window.__mys3dNoDetail);
+  const veil = wantDetail ? loadVeil(el, TH.name, TH.bg) : null;
+  const detMain = detailLoad(thId, { off: !wantDetail, timeout: DETAIL.timeout, onProgress: veil ? veil.set : null });
+  const detail = { glb: false, rooms: {}, props: false }, BAKED = [];
+  let readyDone = false;
+  // 道具的精緻版靜態部分（tools/mystery-blender/props.py）：kind → Map(材質 key → [幾何])；載到之後換掉所有道具的靜態部分
+  const PROPD = { v: 0, map: null };
+  const propsP = detailLoad('props', { off: !wantDetail, timeout: DETAIL.timeout });
   const scene = stage.scene, pal = palette(Object.assign({ fig: () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.66, metalness: 0 }) }, TH.mats));
   const kit = figureKit(pal), rnd = rng(hashStr(thId));
   const snd = audioKit(opts.sound !== false), anims = [];
@@ -2663,7 +2957,7 @@ function booth(el, opts) {
     const main = area.i === 0, ox = area.i * 40;
     const dims = main ? DIM : { W: 6.6, D: 6.6, H: Math.min(DIM.H, 3.2) };
     const root = new T.Group(); root.name = 'mys:room:' + area.id; scene.add(root);
-    const B = batch();
+    const B = batch('room' + area.i);
     const ctx = { B, root, pal, W: dims.W, D: dims.D, H: dims.H, ox, main, area, theme: thId, anim: (f) => anims.push({ f, room: area.id }), lights: [], stage, halo: (c, sz, o) => HB.make(c, sz, o) };
     shell(ctx);
     const slots = { table: [], front: [], wall: [], door: [], center: null };
@@ -2671,6 +2965,7 @@ function booth(el, opts) {
     const doorSlot = (x, z, ry) => slots.door.push({ p: V3(ox + x, 0, z), ry, wall: true, used: null });
     const W2 = dims.W / 2 - 0.02, D2 = dims.D / 2 - 0.02;
     if (main) {
+      B.dyn++; B.dynTag = 'table';   // 桌子依人數變大小：不烘（只在烘焙時當遮擋）
       if (long) {
         const L = tb.L, w = tb.Wd;
         B.rbox('top', w, 0.06, L, 0.02, [0, TOP - 0.03, 0], { uv: 1.2 });
@@ -2690,6 +2985,7 @@ function booth(el, opts) {
         [-90, -50, -130, -15, -165, 25, 155, 60, 120].forEach((d) => { const a = d * PI / 180; slots.table.push({ p: V3(Math.cos(a) * R * 0.5, TOP, Math.sin(a) * R * 0.5), ry: -a - PI / 2, used: null }); });
         slots.center = { p: V3(0, TOP, 0), ry: 0, used: null };
       }
+      B.dyn--; B.dynTag = '';
       // 每個座位前的劇本位置（第一個是你）
       seatPos.forEach((s) => {
         let fx, fz;
@@ -2700,7 +2996,7 @@ function booth(el, opts) {
       if (TH.slots) TH.slots(ctx, wallSlot, doorSlot, tb); else roundSlots(ctx, wallSlot, doorSlot);
       TH.decor(ctx, tb, seatPos);
       // 椅子也併進房間的幾何
-      ordered.forEach((st, i) => { const sp = seatPos[i], yaw = sp.yaw, back = 0.06; B.push(sp.x - Math.sin(yaw) * back, 0, sp.z - Math.cos(yaw) * back, yaw); TH.chair(B, st, i); B.pop(); });
+      B.dyn++; B.dynTag = 'chair'; ordered.forEach((st, i) => { const sp = seatPos[i], yaw = sp.yaw, back = 0.06; B.push(sp.x - Math.sin(yaw) * back, 0, sp.z - Math.cos(yaw) * back, yaw); TH.chair(B, st, i); B.pop(); }); B.dyn--; B.dynTag = '';
     } else {
       // 調查區域：中間一張小桌
       B.rbox('top', 1.2, 0.05, 0.75, 0.015, [ox, 0.62, 0.2], { uv: 1 }); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B.cyl('rim', 0.03, 0.025, 0.6, [ox + a * 0.52, 0.3, 0.2 + b * 0.3], { seg: 8 });
@@ -2713,20 +3009,35 @@ function booth(el, opts) {
     const mkDoor = (slot, to, label) => {
       slot.used = 'door:' + to;
       const g = new T.Group(); g.position.copy(slot.p); g.rotation.y = slot.ry; root.add(g);
-      B.push(slot.p.x, 0, slot.p.z, slot.ry); doorLeafGeo(B); B.box('trim2', 1.12, 2.28, 0.1, [0, 1.14, 0.05]); B.box('glow', 0.5, 0.05, 0.02, [0, 2.36, 0.08], { c: TH.exitC || '#7dffb0' }); B.pop();
+      B.dyn++; B.dynTag = 'door'; B.push(slot.p.x, 0, slot.p.z, slot.ry); doorLeafGeo(B); B.box('trim2', 1.12, 2.28, 0.1, [0, 1.14, 0.05]); B.box('glow', 0.5, 0.05, 0.02, [0, 2.36, 0.08], { c: TH.exitC || '#7dffb0' }); B.pop(); B.dyn--; B.dynTag = '';
       const sign = GEO.text(label, { size: 0.14, color: '#f6e2b6', bg: 'rgba(40,10,16,.9)', radius: 0.3, weight: 600, pad: 0.4 }); sign.position.set(0, 2.55, 0.12); sign.userData.noPick = true; g.add(sign);
       const hit = new T.Mesh(new T.BoxGeometry(1.1, 2.4, 0.5), new T.MeshBasicMaterial({ visible: false })); hit.position.set(0, 1.2, 0.25); hit.userData.pick = { type: 'area', id: to }; g.add(hit);
       doors.push({ to, g, hit }); pickables.push(hit);
     };
     if (main) areas.slice(1).forEach((a, k) => { const s = slots.door.find((q) => !q.used) || { p: V3(ox + (k % 2 ? 1 : -1) * 1.0 * (1 + k), 0, -dims.D / 2 + 0.01), ry: 0 }; mkDoor(s, a.id, '→ ' + a.name); });
     else mkDoor({ p: V3(ox - W2, 0, 1.6), ry: PI / 2, used: null }, mainId, '← ' + areas[0].name);
-    B.build(root, pal, { noShadow: ['floor', 'ceil', 'wall', 'glass', 'outside', 'rug', 'rugP'] });
     ctx.lights.forEach((l) => scene.add(l));
-    const room = { area, root, ctx, slots, doors, dims, ox, main };
+    const room = { area, root, ctx, slots, doors, dims, ox, main, B };   // B（靜態幾何）等精緻場景有沒有載到再建：finalizeRoom
     ROOMS[area.id] = room;
     return room;
   }
   areas.forEach((a) => buildRoom(a));
+  // 調查區域用哪一種烘焙好的房間（跟 tools/mystery-blender/themes.py 的 variant 一致）
+  const roomVariant = (r) => (r.main ? 'main' : thId === 'manor' && SHRINE_RE.test(r.area.name) ? 'roomS' : r.area.i % 2 === 0 ? 'roomA' : 'roomB');
+  // 房間的靜態幾何定案：node＝GLB 節點（null＝全部程式建）
+  function finalizeRoom(room, node) {
+    if (!room.B) return; const B = room.B; room.B = null;
+    const ns = ['floor', 'ceil', 'wall', 'glass', 'outside', 'rug', 'rugP'];
+    if (node) {
+      B.build(room.root, pal, { dropStatic: true, noShadow: ns });
+      const ex = node.userData.extras || {}, d0 = ex.dims;
+      node.position.set(room.ox, 0, 0);
+      if (d0 && d0.W && d0.D && d0.H) node.scale.set(room.dims.W / d0.W, room.dims.H / d0.H, room.dims.D / d0.D);   // 人數多、房間大一點時跟著伸縮
+      room.root.add(node); room.glb = node; (node.userData.mysMats || []).forEach((m) => BAKED.push(m));
+      detail.rooms[room.area.id] = roomVariant(room); if (room.main) detail.glb = true;
+    } else B.build(room.root, pal, { noShadow: ns });
+    CUT.patchTree(room.root); singlePass();
+  }
   Object.values(ROOMS).forEach((r) => CUT.patchTree(r.root)); CUT.patch(HB.mesh.material);
   // 雙面＋半透明的平面（招牌、雨、雪、火、窗簾）一次畫完：three 預設會正反面各畫一次，對平面來說畫面一樣、多一次繪製
   const singlePass = () => Object.values(ROOMS).forEach((r) => r.root.traverse((o) => { const m = o.material; if (o.isMesh && m && !Array.isArray(m) && m.transparent && m.side === T.DoubleSide) m.forceSinglePass = true; }));
@@ -2880,6 +3191,13 @@ function booth(el, opts) {
         P.act = () => { if (!W3D.reduced) AN.timeline().to(inner.position, { y: 0.07 }, 220, { ease: 'outCubic' }).to(inner.rotation, { y: inner.rotation.y + PI }, 500, { with: true }).to(inner.position, { y: 0.018 }, 320, { ease: 'inOut' }).play(); };
       }
     }
+    const det = PROPD.map && PROPD.map.get(kind === 'computer' && TH.flatScreen ? 'computerF' : kind);
+    if (det) {   // 精緻版：程式建的靜態部分換成 GLB 的（會動的部分不變）
+      PB.geos().forEach((l) => l.forEach((gg) => gg.dispose()));
+      det.forEach((list, k) => { const key = k === '$wood' ? wood : k === '$arm' ? (TH.armKey || 'velvet') : k === '$rec' ? (TH.recKey || 'iron') : k; list.forEach((gg) => PB.add(key, gg.clone(), key === 'vc' || key === 'glass' ? {} : { uv: 0.6 })); });
+      P.detail = true;
+    }
+    P.dv = PROPD.v;
     if (P.solo) PB.build(g, pp, {}); else P.statics = PB.geos();
     // 點擊範圍、標籤、勾、鎖頭、光圈
     const s = P.size, hit = new T.Mesh(new T.BoxGeometry(Math.max(0.24, s[0]), Math.max(0.18, s[1]), Math.max(0.24, s[2])), new T.MeshBasicMaterial({ visible: false }));
@@ -2970,7 +3288,7 @@ function booth(el, opts) {
       const d = Object.assign({}, pd, { id, kind: PROP_KINDS.indexOf(pd.kind) >= 0 ? pd.kind : 'item', area: pd.area == null ? mainId : String(pd.area) });
       if (!ROOMS[d.area]) { warn('道具 ' + id + ' 的區域不存在：' + d.area + '，放在主包廂'); d.area = mainId; }
       let P = props.get(id);
-      if (P && (P.data.kind !== d.kind || P.data.area !== d.area || P.data.label !== d.label)) { dirty.add(P.room); removeProp(P); P = null; }
+      if (P && (P.data.kind !== d.kind || P.data.area !== d.area || P.data.label !== d.label || P.dv !== PROPD.v)) { dirty.add(P.room); removeProp(P); P = null; }
       if (!P) { P = buildProp(d); P.data = d; place(P); props.set(id, P); pickables.push(P.hit); dirty.add(P.room); }
       else if (!!P.data.found !== !!d.found) dirty.add(P.room);
       P.data = d; applyState(P);
@@ -3045,6 +3363,7 @@ function booth(el, opts) {
   function showArea(id) {
     Object.values(ROOMS).forEach((r) => { r.root.visible = r.area.id === id; });
     const room = ROOMS[id];
+    if (room.B && (!room.main || readyDone)) finalizeRoom(room, null);   // 調查區域的精緻版還沒到：先用程式建的
     lamp.position.set(room.ox, room.main ? (TH.lampY || DIM.H - 0.7) : room.dims.H - 0.6, room.main ? 0 : 0.2);
     halo.position.copy(lamp.position);
     key.position.set(room.ox + keyOff[0], keyOff[1], keyOff[2]); key.target.position.set(room.ox, 0.6, 0); key.target.updateMatrixWorld();
@@ -3066,7 +3385,7 @@ function booth(el, opts) {
   const phaseMul = Object.assign({}, PHASES.default), moodMul = { hemi: 1, key: 1, lamp: 1, fog: 1, weather: 1, tintK: 0 };
   let phase = 'default', mood = 'normal', spotWant = 0, spotOwner = null;
   const FXS = { memory: 0, ending: 0, reveal: 0, meta: 0, loop: 0, loopSpin: 0, flash: 0, lightning: 0 };
-  const fogBase = new T.Color(TH.fog[0]), fogMem = new T.Color('#cdbb9c'), moodTint = new T.Color('#ffffff'), tmpC = new T.Color();
+  const fogBase = new T.Color(TH.fog[0]), fogMem = new T.Color('#cdbb9c'), moodTint = new T.Color('#ffffff'), tmpC = new T.Color(), bakeFlash = new T.Color();
   function aimSpot(p, k, owner) {
     const H = ROOMS[curArea].dims.H; spot.position.set(p.x + 0.35, H - 0.08, p.z + 0.45); spot.target.position.copy(p); spot.target.updateMatrixWorld(); spotWant = k; spotOwner = owner;
     spotCone.position.set(p.x, H - 0.05, p.z); spotCone.scale.set(1, (H - p.y + 0.6) / (DIM.H - TOP), 1);
@@ -3242,6 +3561,12 @@ function booth(el, opts) {
     spot.intensity += ((spotWant * 70) * (1 - e * 0.7) * (1 - scareDark) - spot.intensity) * smoothK(4, dt);
     spotCone.visible = spot.intensity > 2; if (spotCone.visible) spotCone.material.opacity = clamp(spot.intensity / 100, 0, 0.6);
     stage.exposure = (TH.exposure || 1) * phaseMul.exp * (1 - e * 0.45) * (1 + m * 0.12) * [1, 0.95, 0.88, 0.8][lv];
+    // 烘焙好的房間不受即時燈光影響：照燈光的整體強弱、氣氛色調一起調
+    if (BAKED.length) {
+      const lvB = clamp(0.3 * hemi.intensity / Lr.hemi + 0.25 * key.intensity / Math.max(0.01, Lr.key[1]) + 0.45 * lamp.intensity / Math.max(0.01, Lr.lamp[1]), 0.02, 2.2);
+      tmpC.setRGB(1, 1, 1).lerp(moodTint, moodMul.tintK * 0.55); if (lit > 0.01) tmpC.lerp(bakeFlash.set('#c8d8ff'), lit * 0.5);
+      BAKED.forEach((mt) => { const K = mt.userData.mysBake.K * lvB; if (mt.userData.mysBake.metal) { mt.emissiveIntensity = K; mt.emissive.copy(tmpC); } else mt.color.copy(tmpC).multiplyScalar(K); });
+    }
     if (scene.fog) { scene.fog.density = TH.fog[1] * phaseMul.fog * moodMul.fog * (1 + m * 1.8) * (1 + lv * 0.25) * (1 + e) * (view === 'top' ? 0.35 : 1); scene.fog.color.copy(fogBase).lerp(fogMem, m * 0.75); }
     // 畫面層
     SL.set('tint', m * 0.34); SL.set('soft', m * 0.55);
@@ -3278,9 +3603,36 @@ function booth(el, opts) {
   if (opts.horror) setHorror(opts.horror);
 
   let disposed = false;
-  const ready = (async () => { try { await stage.warm(); } catch (e) { warn(e); } if (disposed) return false; setView(view, true); cam.snap(); try { onReady(); } catch (e) { warn(e); } return true; })();
+  const ready = (async () => {
+    const [glb, pglb] = await Promise.all([detMain, propsP]);
+    if (disposed) return false;
+    if (pglb) {   // 道具：每種一個節點，節點底下每段的材質名稱＝材質 key
+      const map = new Map();
+      pglb.children.forEach((nd) => { const m = new Map(); nd.traverse((o) => { if (!o.isMesh) return; const k = o.material.name || 'vc'; if (!m.has(k)) m.set(k, []); m.get(k).push(o.geometry); }); if (m.size) map.set(nd.name, m); });
+      if (map.size) { PROPD.map = map; PROPD.v++; detail.props = true; setProps([...props.values()].map((P) => P.data)); }
+    }
+    finalizeRoom(ROOMS[mainId], detailNode(glb, 'main')); if (veil) veil.done();
+    readyDone = true;
+    // 其他區域：有主包廂的精緻版才去拿調查區域的（背景下載；還沒到就先用程式建的）
+    const others = Object.values(ROOMS).filter((r) => !r.main);
+    if (others.length) {
+      const fin = (rg) => {
+        if (disposed) return; const used = {};
+        others.forEach((r) => {
+          if (!r.B) return; const v = roomVariant(r);
+          let node = used[v] ? used[v].clone() : detailNode(rg, v);
+          if (node && used[v]) node.userData.mysMats = used[v].userData.mysMats;
+          if (node && !used[v]) used[v] = node;
+          finalizeRoom(r, node);
+        });
+      };
+      if (detail.glb) detailLoad(thId + '-rooms', {}).then(fin); else fin(null);
+    }
+    try { await stage.warm(); } catch (e) { warn(e); }
+    if (disposed) return false; setView(view, true); cam.snap(); try { onReady(); } catch (e) { warn(e); } return true;
+  })();
   const ctl = {
-    stage, ready, theme: thId, kind: 'booth',
+    stage, ready, theme: thId, kind: 'booth', get detail() { return detail; },
     get area() { return curArea; }, get view() { return view; }, get phase() { return phase; }, get mood() { return mood; }, get horror() { return { level: HZ.level, jump: HZ.jump }; },
     setProps(list) { if (!disposed) setProps(list); return ctl; },
     highlight(id) { hl = id == null ? null : String(id); if (hl && !props.has(hl)) warn('highlight：沒有這個道具 ' + hl); return ctl; },
@@ -3301,7 +3653,7 @@ function booth(el, opts) {
       return { width: r.width, height: r.height, seats: seats.map((s) => { const p = s.fig.headWorld().add(V3(0, 0.35, 0)), q = stage.toScreen(p); return { id: s.id, x: q.x, y: q.y, visible: !!q.visible && curArea === mainId }; }) };
     },
     _debug: {
-      props, seats, ROOMS, HZ, FXS, cam, SL, pickables, CUT, HB,
+      props, seats, ROOMS, HZ, FXS, cam, SL, pickables, CUT, HB, BAKED, get glb() { return detail; },
       get hl() { return hl; },
       // 道具在頁面上的位置（clientX/Y），測試用
       propPoint(id) { const P = props.get(String(id)); if (!P) return null; P.g.updateMatrixWorld(true); const p = P.hit.getWorldPosition(V3()), s = stage.toScreen(p), rc = stage.canvas.getBoundingClientRect(); return { x: rc.left + s.x, y: rc.top + s.y, visible: !!s.visible }; },
@@ -3309,6 +3661,7 @@ function booth(el, opts) {
     },
     dispose() {
       if (disposed) return; disposed = true;
+      if (veil) veil.done();
       seats.forEach((s) => { if (s.fig.cancelVRM) s.fig.cancelVRM(); });
       props.forEach((P) => removeProp(P));
       HB.dispose(); snd.dispose(); stage.dispose();
