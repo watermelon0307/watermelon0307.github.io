@@ -2142,7 +2142,7 @@ class Component extends DCLogic {
     return { cp };
   }
   sheetVals() {
-    const s = this.state, d = s.data, W = this.WHO, sh = s.sheet, src = this.sheetPost(), own = src.by === 'me';
+    const s = this.state, d = s.data, W = this.WHO, sh = s.sheet, src = this.sheetPost(), own = src.by === 'me', Wb = W[src.by] || W.me || { who: 'TA' };   // 作者還沒載到（剛重新整理）時先用替身，不要整頁出錯
     const acted = this.NPCS.filter((k) => src.likes.indexOf(k) >= 0 || src.comments.some((c) => c.by === k)), silent = src.seen.filter((k) => acted.indexOf(k) < 0), hidden = src.hide.filter((k) => k !== src.by);
     const I = { pin: 'M9 4h6l-1 6 4 3v1H6v-1l4-3zM12 14v6', vis: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a6 6 0 0 1 3 5.5', eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', del: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13', mark: 'M6.5 4h11v16l-5.5-4-5.5 4z', fold: 'M4 8l8 6 8-6M4 14l8 6 8-6', mute: 'M3 3l18 18M10.6 5.6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.2 3.9M6.4 6.4C3.9 8.2 2.5 12 2.5 12S6 18.5 12 18.5c1.7 0 3.2-.5 4.5-1.2', bub: 'M4 12a8 8 0 1 1 14 5.3L19 21l-4.2-1A8 8 0 0 1 4 12z', share: 'M4 12v7h16v-7M12 3v12M7 8l5-5 5 5', user: 'M16 8a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 21a8 8 0 0 1 16 0' };
     const A = (n, v, icon, run, danger) => ({ n, v, icon, run, cls: 'sact' + (danger ? ' dan' : '') });
@@ -2152,20 +2152,20 @@ class Component extends DCLogic {
       A('訪客紀錄', (acted.length + silent.length) + ' 人', I.eye, () => this.setState({ sheet: 'visit' })), A('轉發', '', I.share, () => this.repost(src.id)), A('刪除', '', I.del, () => this.setState({ cf: { text: '刪除這則動態？', go: () => this.delPost(src.id), danger: true } }), true)
     ] : [
       A('評論', '', I.bub, () => this.openReply(src.id, null)), A(d.saved[src.id] ? '取消收藏' : '收藏', '', I.mark, () => { this.setState({ sheet: '' }); this.toggleSave(src.id); }), A('轉發', '', I.share, () => this.repost(src.id)),
-      A('查看朋友圈權限', '', I.vis, () => this.setState({ sheet: 'perm' })), A('進入他的朋友圈', W[src.by].who, I.user, () => this.setState({ sheet: '', filter: src.by, grp: 'all', mode: this.state.mode === 'imm' || this.state.mode === 'album' ? 'time' : this.state.mode })),
+      A('查看朋友圈權限', '', I.vis, () => this.setState({ sheet: 'perm' })), A('進入他的朋友圈', Wb.who, I.user, () => this.setState({ sheet: '', filter: src.by, grp: 'all', mode: this.state.mode === 'imm' || this.state.mode === 'album' ? 'time' : this.state.mode })),
       A(src.folded ? '展開這則' : '折疊這則', '', I.fold, () => { this.setState({ sheet: '' }); this.patch(src.id, (x) => ({ folded: !x.folded })); this.flash(src.folded ? '已展開' : '已折疊，可以在「已折疊動態」找到'); }),
-      A('不看他的動態', W[src.by].who, I.mute, () => this.mute(src.by, true), true)
+      A('不看他的動態', Wb.who, I.mute, () => this.mute(src.by, true), true)
     ];
-    const cur = { who: W[src.by].who, acted: acted.map((k) => this.face(k)), silent: silent.map((k) => this.face(k)), noSilent: !silent.length, visible: ['me'].concat(this.NPCS).filter((k) => k !== src.by && src.hide.indexOf(k) < 0).map((k) => this.face(k)), hidden: hidden.map((k) => this.face(k)), noHidden: !hidden.length };
+    const cur = { who: Wb.who, acted: acted.map((k) => this.face(k)), silent: silent.map((k) => this.face(k)), noSilent: !silent.length, visible: ['me'].concat(this.NPCS).filter((k) => k !== src.by && src.hide.indexOf(k) < 0).map((k) => this.face(k)), hidden: hidden.map((k) => this.face(k)), noHidden: !hidden.length };
     const ge = this.grp(s.arg) || d.groups[0] || { id: '', n: '', ic: 'star', mem: [], tint: '', sort: 'time', mute: false, hide: false, custom: false };
     const dc = s.arg && s.arg.ci != null ? s.arg : { id: -1, ci: -1 }, qaA = s.arg && s.arg.qid != null ? s.arg : { id: -1, qid: -1 }, qaQ = (() => { const p = this.post(qaA.id); const q = p && p.qa ? p.qa.qs.find((x) => x.id === qaA.qid) : null; return q ? q.q : ''; })();
     const fk = typeof s.arg === 'string' && this.WHO[s.arg] ? s.arg : 'yan';
     return { sh: { on: !!sh, close: () => this.setState({ sheet: '', arg: null }), menu: sh === 'menu', share: sh === 'share', visit: sh === 'visit', perm: sh === 'perm', delcm: sh === 'delcm', cover: sh === 'cover', post: sh === 'post', ask: sh === 'ask', ans: sh === 'ans', groups: sh === 'groups', gedit: sh === 'gedit', gnew: sh === 'gnew', prof: sh === 'prof', pf: this.profVals(), friends: sh === 'friends', gassign: sh === 'gassign',
-      acts, cur, mt: W[src.by].who + ' 的動態', postV: sh === 'post' ? [this.pvm(src, {})] : [],
+      acts, cur, mt: Wb.who + ' 的動態', postV: sh === 'post' ? [this.pvm(src, {})] : [],
       shareActs: [{ n: '轉發到朋友圈', go: () => this.repost(src.id) }, { n: '複製動態文字', go: () => this.copyText(src.id) }, { n: d.saved[src.id] ? '取消收藏' : '收藏', go: () => { this.setState({ sheet: '' }); this.toggleSave(src.id); } }],
       delOk: () => this.delComment(dc.id, dc.ci),
       covers: this.COVERS.map((bg, i) => ({ bg, on: String(!d.coverImg && (d.cover || 0) === i), go: () => { this.setData((x) => Object.assign({}, x, { cover: i, coverImg: '' })); this.setState({ sheet: '' }); } })), onCover: (e) => this.onCover(e), depth: d.cfg.depth, onDepth: (e) => this.cfgSet('depth', +((e && e.target && e.target.value) || 0)), hasImg: !!d.coverImg, rmImg: () => this.setData((x) => Object.assign({}, x, { coverImg: '' })),
-      askV: s.ask, onAsk: (e) => this.setState({ ask: String((e && e.target && e.target.value) || '').slice(0, 60) }), anon: String(s.askAnon), togAnon: () => this.setState({ askAnon: !s.askAnon }), askGo: () => this.askQ(s.arg), askTo: W[src.by].who, askQ: (src.qa || { q: '' }).q,
+      askV: s.ask, onAsk: (e) => this.setState({ ask: String((e && e.target && e.target.value) || '').slice(0, 60) }), anon: String(s.askAnon), togAnon: () => this.setState({ askAnon: !s.askAnon }), askGo: () => this.askQ(s.arg), askTo: Wb.who, askQ: (src.qa || { q: '' }).q,
       ansV: s.ans, onAns: (e) => this.setState({ ans: String((e && e.target && e.target.value) || '').slice(0, 80) }), ansGo: () => this.ansQ(qaA.id, qaA.qid), ansQ: qaQ,
       glist: d.groups.map((g, i) => ({ n: g.n, ic: this.GIC[g.ic] || this.GIC.users, sub: g.mem.length + ' 人' + (g.mute ? ' · 已靜音' : '') + (g.hide ? ' · 已隱藏' : '') + (g.custom ? ' · 自訂' : ''), st: s.drag && s.drag.i === i ? 'transform: translateY(' + s.drag.dy.toFixed(0) + 'px) scale(1.02); z-index: 3; box-shadow: 0 12px 30px rgba(0,0,0,.5)' : '', go: () => this.setState({ sheet: 'gedit', arg: g.id }), down: (e) => this.gdDown(i, e), up: () => this.gMove(i, i - 1), dn: () => this.gMove(i, i + 1), first: i === 0, last: i === d.groups.length - 1, hid: g.hide, unhide: () => this.gUpd(g.id, { hide: false }) })),
       gnewGo: () => this.setState({ sheet: 'gnew', gname: '' }), greset: () => this.setState({ cf: { text: '恢復預設的六個分組？你建立的自訂分組會保留。', go: () => this.gReset() } }),
