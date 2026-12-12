@@ -93,11 +93,14 @@
           xvAria: hn + ' 去找了 ' + gn + ' 聊天（串門，不是跟你聊的）' });
       } else if (k === 'line') {
         var isHost = m.vSender ? m.vSender === V.host : V.who === V.host, who = isHost ? hn : gn, f = face(isHost ? V.host : V.guest, who);
-        Object.assign(vm, { xvWho: who, xvText: String(m.text || '').trim(), xvDotBg: f.bg, xvDotMk: f.mk, xvSide: isHost ? 'xv-h' : 'xv-g',
+        // 跟上一句是同一個人說的：不再重複頭像和名字，像一般聊天那樣疊在一起
+        var pm = list[i - 1], pv = pm && pm.visit, sameSp = !!(prev && pv && !pv.head && !pv.end && (pm.vSender || pv.who) === (m.vSender || V.who));
+        Object.assign(vm, { xvWho: who, xvText: String(m.text || '').trim(), xvDotBg: f.bg, xvDotMk: f.mk, xvSide: (isHost ? 'xv-h' : 'xv-g') + (sameSp ? ' xv-same' : ''),
           xvAria: who + ' 對 ' + (isHost ? gn : hn) + ' 說：' + String(m.text || '').trim() });
       } else {
         var t = String(m.text || '').trim().replace(/^（/, '').replace(/）$/, '');
-        Object.assign(vm, { xvEndT: t || '聊完了', xvAria: '串門結束：' + (t || '聊完了') });
+        var ea = face(V.host, hn), eb = face(V.guest, gn);
+        Object.assign(vm, { xvEndT: t || '聊完了', xvAria: '串門結束：' + (t || '聊完了'), xvBgA: ea.bg, xvMkA: ea.mk, xvBgB: eb.bg, xvMkB: eb.mk });
       }
     }
     var prev = inst.renderVals;

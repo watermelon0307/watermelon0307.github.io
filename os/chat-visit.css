@@ -29,16 +29,34 @@ html.wk-night .xv-av { box-shadow: 0 0 0 2px #121A2E, 0 4px 10px -6px rgba(0, 0,
 .xv-stop:active { transform: scale(.96); }
 .xv-stop:focus-visible, .xv-pgo:focus-visible { outline: 2px solid #8FB8FF; outline-offset: 2px; }
 
-/* 每一句：小頭像＋名字＋話；去找人的那位靠左，被找的那位縮排一點 */
-.xv-ln { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; }
-.xv-ln.xv-g { padding-left: 14px; }
-.xv-dot { flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  font: 700 10.5px/1 -apple-system, "PingFang TC", sans-serif; font-style: normal; color: #fff; }
-.xv-lt { min-width: 0; display: flex; flex-direction: column; }
-.xv-who { font-size: 11.5px; font-weight: 700; opacity: .62; letter-spacing: .04em; }
-.xv-tx { white-space: pre-wrap; }
-.xv-end { padding-top: 6px; border-top: 1px dashed rgba(127, 135, 160, .3); font-size: 12px; text-align: center; letter-spacing: .06em; }
+/* 每一句：像兩個人在聊天。去找人的那位在左邊、被找的那位在右邊，各自一個泡泡；同一人連著說時只在第一句放頭像和名字 */
+.xv-ln { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0 2px; width: 100%; box-sizing: border-box; }
+.xv-ln.xv-g { flex-direction: row-reverse; }
+.xv-ln.xv-same { padding-top: 0; }
+.xv-ln.xv-same .xv-dot { visibility: hidden; height: 0; }
+.xv-ln.xv-same .xv-who { display: none; }
+.xv-dot { flex: none; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font: 700 11.5px/1 -apple-system, "PingFang TC", sans-serif; font-style: normal; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 4px 10px -6px rgba(0, 0, 0, .5); }
+html.wk-night .xv-dot { box-shadow: 0 0 0 2px rgba(18, 26, 46, .9), 0 4px 10px -6px rgba(0, 0, 0, .7); }
+.xv-lt { min-width: 0; max-width: 76%; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.xv-g .xv-lt { align-items: flex-end; }
+.xv-who { font-size: 11px; font-weight: 700; opacity: .6; letter-spacing: .04em; padding: 0 4px; }
+.xv-tx { white-space: pre-wrap; padding: 7px 12px; border-radius: 16px; background: rgba(255, 255, 255, .92); color: var(--cr-ink, #2C3242);
+  box-shadow: 0 1px 0 rgba(127, 135, 160, .12), 0 6px 16px -12px rgba(60, 70, 110, .45); }
+.xv-h .xv-tx { border-top-left-radius: 5px; }
+.xv-g .xv-tx { border-top-right-radius: 5px; background: #E9EEFF; }
+.xv-same.xv-h .xv-tx { border-top-left-radius: 16px; border-bottom-left-radius: 5px; }
+.xv-same.xv-g .xv-tx { border-top-right-radius: 16px; border-bottom-right-radius: 5px; }
+html.wk-night .xv-tx { background: rgba(255, 255, 255, .09); color: rgba(236, 241, 251, .94); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+html.wk-night .xv-g .xv-tx { background: rgba(143, 168, 255, .18); }
+
+/* 結尾：底下置中一個兩人疊在一起的小頭像＋怎麼結束的 */
+.xv-end { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; margin-top: 4px; border-top: 1px dashed rgba(127, 135, 160, .3); font-size: 12px; text-align: center; letter-spacing: .06em; }
 .xv-row.xv-end:not(.xv-cont) .xv-end { border-top: 0; padding-top: 0; }
+.xv-avs.xv-mini { width: 34px; height: 22px; }
+.xv-mini .xv-av { width: 22px; height: 22px; font-size: 9.5px; }
+.xv-mini .xv-av.xv-b { left: 12px; }
 
 /* 輸入框上方的藥丸 */
 .xv-pill { position: absolute; left: 50%; bottom: calc(100% + 6px); z-index: 6; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 28px); padding: 5px 5px 5px 12px; border-radius: 20px;

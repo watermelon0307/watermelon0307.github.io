@@ -381,7 +381,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
           <div class="in xv-row {{m.xvCls}}" role="group" aria-label="{{m.xvAria}}" style="margin-top: {{m.mt}}; color: {{t.text}}">
             <sc-if value="{{m.xvHead}}" hint-placeholder-val="{{false}}"><div class="xv-hd"><span class="xv-avs" aria-hidden="true"><i class="xv-av xv-a" style="background: {{m.xvBgA}}">{{m.xvMkA}}</i><i class="xv-av xv-b" style="background: {{m.xvBgB}}">{{m.xvMkB}}</i></span><span class="xv-ht"><b>{{m.xvLabel}}</b><small style="color: {{t.muted}}">{{m.xvSub}}</small></span><sc-if value="{{m.xvStopOn}}" hint-placeholder-val="{{false}}"><button type="button" class="xv-stop" data-xv="stop" data-xid="{{m.xid}}" aria-label="{{m.xvStopAria}}">{{m.xvStopT}}</button></sc-if></div></sc-if>
             <sc-if value="{{m.xvLine}}" hint-placeholder-val="{{false}}"><div class="xv-ln {{m.xvSide}}"><i class="xv-dot" aria-hidden="true" style="background: {{m.xvDotBg}}">{{m.xvDotMk}}</i><span class="xv-lt"><b class="xv-who">{{m.xvWho}}</b><span class="xv-tx">{{m.xvText}}</span></span></div></sc-if>
-            <sc-if value="{{m.xvEnd}}" hint-placeholder-val="{{false}}"><div class="xv-end" style="color: {{t.muted}}">{{m.xvEndT}}</div></sc-if>
+            <sc-if value="{{m.xvEnd}}" hint-placeholder-val="{{false}}"><div class="xv-end" style="color: {{t.muted}}"><span class="xv-avs xv-mini" aria-hidden="true"><i class="xv-av xv-a" style="background: {{m.xvBgA}}">{{m.xvMkA}}</i><i class="xv-av xv-b" style="background: {{m.xvBgB}}">{{m.xvMkB}}</i></span><span class="xv-et">{{m.xvEndT}}</span></div></sc-if>
           </div>
         </sc-if>
         <sc-if value="{{m.theirs}}" hint-placeholder-val="{{true}}">
