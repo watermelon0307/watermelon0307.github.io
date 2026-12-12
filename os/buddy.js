@@ -1210,7 +1210,7 @@
     S.mock = !!(r[1] && r[1].active && r[1].active.provider === 'mock');
     var want = null; try { want = sessionStorage.getItem('warmth.buddy.char'); } catch (e) { /* 略過 */ }
     var c = S.chars.filter(function (x) { return x.id === want; })[0] || S.chars[0];
-    if (!c) { view.innerHTML = '<div class="bd-setup"><p class="bd-note">還沒有角色。先去角色庫認識一位吧。</p></div>'; return; }
+    if (!c) { view.innerHTML = '<div class="bd-setup"><p class="bd-note">還沒有角色。先到「角色搜尋」認識一位吧。</p></div>'; return; }
     setChar(c).then(setup);
   }).catch(function () { view.innerHTML = '<div class="bd-setup"><p class="bd-note">讀不到角色，等一下再打開一次。</p></div>'; });
 

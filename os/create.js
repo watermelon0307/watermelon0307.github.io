@@ -393,7 +393,7 @@
       if (d.fan) h += '<label class="cr-f" style="margin-top:10px"><span>原作與角色（二創一定要寫）</span>' + (imp
         ? '<input class="cr-in" data-impf="fanNote" value="' + esc(d.fanNote || '') + '" maxlength="80" placeholder="例如：《某某傳》的某某" autocomplete="off">'
         : inp('fanNote', '例如：《某某傳》的某某', { max: 80 })) + '</label>';
-    } else h += '<p class="cr-note" style="margin-top:10px">之後想公開：到「角色庫 → 上傳我的角色」選 TA。</p>';
+    } else h += '<p class="cr-note" style="margin-top:10px">之後想公開：到「角色搜尋 → 創作者中心 → 上傳我的角色」選 TA。</p>';
     return h + '</div>';
   }
   function avatarBlock() {
@@ -1202,7 +1202,7 @@
   function publishLib(d, ch, done) {
     var L = window.WarmthCharLib, K = window.WarmthCard, rel = REL[d.rel] || REL.friend;
     var fin = function (st, msg) { done.share = st; done.shareMsg = msg || ''; if (S.done === done && S.view === 'done') render(); };
-    var later = '角色已經建好，只是還沒公開；之後可以到「角色庫 → 上傳我的角色」再試';
+    var later = '角色已經建好，只是還沒公開；之後可以到「角色搜尋 → 創作者中心 → 上傳我的角色」再試';
     if (!L || !K) { fin('fail', '角色庫沒有載入。' + later); return; }
     var el = K.eligible(ch);
     if (!el.ok) { fin('fail', el.msg + '。角色已經建好，留在你這裡'); return; }
@@ -1210,7 +1210,7 @@
     var rt = K.rate(ch, tr);
     if (!rt.ok) { fin('fail', rt.msg + '（角色已經建好，留在你這裡當私人角色）'); return; }
     L.signedIn().then(function (on) {
-      if (!on) { fin('login', '還沒登入，所以這次沒有公開。登入之後到「角色庫 → 上傳我的角色」選 TA 就能公開。'); return; }
+      if (!on) { fin('login', '還沒登入，所以這次沒有公開。登入之後到「角色搜尋 → 創作者中心 → 上傳我的角色」選 TA 就能公開。'); return; }
       var acc = L.account() || {}, nick = K.clip(String(acc.nick || acc.login || ''), 20).replace(/@.*$/, '');
       return api('/api/bootstrap').catch(function () { return null; }).then(function (bt) {
         var u = (bt && bt.user) || {}, names = [u.name, u.nickname, nick, d.callUser && d.callUser.trim()].filter(Boolean);

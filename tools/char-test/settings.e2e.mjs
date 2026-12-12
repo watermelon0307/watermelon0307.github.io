@@ -4,7 +4,7 @@
      node tools/char-test/settings.e2e.mjs                 全部跑一次（390 寬手機＋1280 寬桌機的版面）
      CHAR_SHOTS=資料夾 node tools/char-test/settings.e2e.mjs   截圖存到指定資料夾（沒給就放系統暫存）
    做的事：自己開一個只送本專案檔案的本機伺服器 → 用示範帳號進 App →
-     建立角色 → 從三個入口（建立完成的畫面、聊天室的資料卡、角色庫的角色卡）各進一次「角色設定」→
+     建立角色 → 從三個入口（建立完成的畫面、聊天室的資料卡、角色搜尋的角色頁）各進一次「角色設定」→
      改名字、人設、背景、說話風格、關係、開場白 → 回聊天傳一句話，確認送給 AI 的人設已經是新的（假的模型，只在測試瀏覽器裡）→ 重新整理後還在 → 還原 → 刪除要先確認。
      另外：匯入角色卡之後能改、沒有留到建立內容的舊角色能讀回欄位、內建角色說明為什麼不能改＋複製成自己的、
      戀愛路線不設角色年齡限制、手機與桌機都不溢出、新加的按鈕都至少 44px 高。
@@ -253,22 +253,25 @@ async function phone() {
   ok(/阿澈二號/.test(headTxt), '從聊天室進到的是同一位的角色設定', headTxt.slice(0, 60));
   await shot(p, 'settings-from-chat');
 
-  // ---- 重新整理後還在；入口三：角色庫的角色卡 ----
+  // ---- 重新整理後還在；入口三：角色搜尋（取代舊的角色庫）的角色頁 ----
   await boot(p);   // 整個 App 重新載入（資料庫從這台重新讀）
   const re = (await api(p, '/api/characters/' + me.id)).body;
   ok(re.name === '阿澈二號' && re.data.opening === '欸，你來啦。老位子幫你留著。' && re.data.persona.indexOf('其實很愛講話') === 0, '重新整理之後，改的內容都還在');
   let lf = await page(p, 'Library.html');
-  await lf.click('.lb-chip[data-v="mine"]'); await lf.waitForSelector('.lb-mine', { timeout: 10000 });
-  ok(/阿澈二號/.test(await text(lf, '.lb-mine')), '角色庫「我的角色」有這位，名字是新的');
-  const setBtn = await lf.$('.lb-mine [data-a="cset"]');
-  ok(!!setBtn && (await lf.evaluate((el) => el.offsetHeight >= 44 && el.textContent === '角色設定', setBtn)), '入口三：角色庫的角色卡上有「角色設定」（至少 44px）');
-  ok(await lf.evaluate(() => { const r = document.querySelector('#lbroot'); return r.scrollWidth <= r.clientWidth + 1; }), '角色庫「我的角色」沒有左右溢出');
+  await lf.waitForFunction(() => window.YWHub && YWHub.S.st.mine === 'ready', null, { timeout: 15000 });
+  const myId = await lf.evaluate(() => (YWHub.S.list.find((c) => c.src === 'mine' && /阿澈二號/.test(c.name)) || {}).id);
+  ok(!!myId, '角色搜尋裡有自己的角色，名字是新的');
+  await lf.fill('#lbq', '阿澈二號'); await lf.press('#lbq', 'Enter');
+  await lf.waitForSelector('#hbmain .hb-card[data-id="' + myId + '"]', { timeout: 10000 });
+  ok(await lf.evaluate(() => { const r = document.querySelector('#lbroot'); return r.scrollWidth <= r.clientWidth + 1; }), '角色搜尋的結果沒有左右溢出');
   await shot(p, 'library-my-characters');
-  await lf.click('.lb-mine [data-a="open-mine"]'); await sleep(700);
-  ok(!!(await lf.$('.lb-foot [data-a="cset"]')), '角色卡打開的檔案裡也有「角色設定」');
+  await lf.evaluate((id) => YWHub.openDetail(id), myId);
+  await lf.waitForSelector('.hb-page [data-a="cset"]', { timeout: 10000 }); await sleep(700);
+  const setBtn = await lf.$('.hb-page [data-a="cset"]');
+  ok(!!setBtn && (await lf.evaluate((el) => el.offsetHeight >= 44 && el.textContent === '角色設定', setBtn)), '入口三：角色搜尋的角色頁上有「角色設定」（至少 44px）');
   await shot(p, 'library-card-sheet');
-  await lf.click('.lb-foot [data-a="cset"]'); fr = await waitFrame(p, 'Create.html'); await hubReady(fr); await sleep(500);
-  ok(/阿澈二號/.test(await text(fr, '.ce-head')), '從角色庫進到的是同一位的角色設定');
+  await lf.click('.hb-page [data-a="cset"]'); fr = await waitFrame(p, 'Create.html'); await hubReady(fr); await sleep(500);
+  ok(/阿澈二號/.test(await text(fr, '.ce-head')), '從角色搜尋進到的是同一位的角色設定');
   await openSection(fr, 'persona');
   eq(await fr.inputValue('[data-f="intro"]'), '其實很愛講話的咖啡店店員，只是對不熟的人才安靜。', '重新整理後表單裡是上次存的人設');
 
@@ -484,8 +487,11 @@ async function desktop() {
   await shot(p, 'desktop-chat-profile');
   await home(p);
   const lf = await page(p, 'Library.html');
-  await lf.click('.lb-chip[data-v="mine"]'); await lf.waitForSelector('.lb-mine', { timeout: 10000 });
-  ok(await lf.evaluate(() => { const r = document.querySelector('#lbroot'), b = document.querySelector('.lb-mineset'); return r.scrollWidth <= r.clientWidth + 1 && b.offsetHeight >= 44; }), '桌機・角色庫「我的角色」不溢出，「角色設定」至少 44px');
+  await lf.waitForFunction(() => window.YWHub && YWHub.S.st.mine === 'ready', null, { timeout: 15000 });
+  const dId = await lf.evaluate(() => (YWHub.S.list.find((c) => c.src === 'mine' && /桌機測試改/.test(c.name)) || {}).id);
+  await lf.evaluate((id) => YWHub.openDetail(id), dId);
+  await lf.waitForSelector('.hb-page [data-a="cset"]', { timeout: 10000 }); await sleep(700);   // 等角色頁滑進來（滑的時候整頁會暫時比較寬）
+  ok(await lf.evaluate(() => { const r = document.querySelector('#lbroot'), b = document.querySelector('.hb-page [data-a="cset"]'); return r.scrollWidth <= r.clientWidth + 1 && b.offsetHeight >= 44; }), '桌機・角色搜尋的角色頁不溢出，「角色設定」至少 44px');
   await shot(p, 'desktop-library');
   eq(errs, [], '桌機：沒有程式錯誤');
   await ctx.close();

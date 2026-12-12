@@ -1803,7 +1803,7 @@
     S.mock = !!(r[1] && r[1].active && r[1].active.provider === 'mock');
     var want = null; try { want = sessionStorage.getItem('warmth.watch.char'); } catch (e) { /* 略過 */ }
     var c = S.chars.filter(function (x) { return x.id === want; })[0] || S.chars[0];
-    if (!c) { view.innerHTML = '<div class="wt-setup"><p class="wt-note">還沒有角色。先去角色庫認識一位吧。</p></div>'; return; }
+    if (!c) { view.innerHTML = '<div class="wt-setup"><p class="wt-note">還沒有角色。先到「角色搜尋」認識一位吧。</p></div>'; return; }
     setChar(c);
   });
   window.addEventListener('pagehide', function () { if (S.room && S.room.extLive && DEV) { try { DEV.screen.watch.stop(); } catch (e) { /* 略過 */ } } unmark(S.room); stopRoom(); extOff(); });
