@@ -9,7 +9,7 @@
    另外一區：TA 傳的照片（OpenAI Images 相容服務）。聲音的金鑰在「設定 → 聲音與通話 → 聲音服務」（Voice.html#services），這裡只留一列連過去。
    自己填模型名稱的服務（中轉站、開源與聚合）：有「看得懂圖片」開關。先照模型名稱猜，測試連線成功後用兩張純色圖實測
    （/api/providers/test-vision：兩種顏色都答對才算看得懂；很多中轉站收了圖回 200 但把圖丟掉，所以不看有沒有回 200）。
-   圖片文字辨識分兩件事：什麼時候讀（每張都讀／需要時／只在我按的時候）、用哪一種辨識（進階）。 */
+   圖片文字辨識：每張照片、表情包都讀（12/12 拿掉「什麼時候讀」）；用哪一種辨識在進階。 */
 (function () {
   'use strict';
   var W = window.WOS;
@@ -306,17 +306,13 @@
     // 聲音：金鑰搬到「設定 → 聲音與通話 → 聲音服務」（那裡可以連接、更換、移除，也能用名字挑聲音）；這裡只留一條路過去
     h += sec('聲音');
     h += '<div class="gc list"><button type="button" class="prow" data-act="go-voice"><span class="t"><b>聲音服務</b><span class="s">ElevenLabs、Fish Audio 的金鑰改在「聲音與通話」設定</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>';
-    // 圖片文字辨識（OCR）：什麼時候讀（預設只在按的時候：她的模型自己看得懂圖）＋用哪一種辨識（進階：後端的金鑰在 Supabase，瀏覽器拿不到）
+    // 圖片文字辨識（OCR）：每張都讀（她 12/12：刪掉「什麼時候讀」）＋用哪一種辨識（進階：後端的金鑰在 Supabase，瀏覽器拿不到）
     var OC = window.WarmthOCR, oc = OC ? OC.config() : { key: '', mode: 'local', when: 'tap' };
     var OCM = [['auto', '自動', ''], ['server', '只用後端', ''], ['key', '這台裝置的金鑰', ''], ['local', '離線辨識', '不出這台裝置']];
     h += sec('圖片文字辨識');
-    h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">把照片和表情包上的字抄出來。TA 的模型看得懂圖時，照片直接給它看，不用等讀字。</p>' +
+    h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">你傳的每張照片、上傳的表情包都會把字抄出來給 TA。TA 的模型看得懂圖時，照片直接給它看，不用等讀字。</p>' +
       '<div class="oc-srv" id="oc-srv" aria-live="polite"><i class="d"></i><span><b>後端辨識</b><small>檢查中…</small></span></div>' +
-      '<h3 class="oc-h" id="oc-when-t">什麼時候讀</h3><div class="oc-when" role="radiogroup" aria-labelledby="oc-when-t">' + OCW.map(function (x) {
-        var on = oc.when === x[0];
-        return '<button type="button" role="radio" data-act="oc-when" data-v="' + x[0] + '" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '"><i aria-hidden="true"></i><span><b>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small></span></button>';
-      }).join('') + '</div>' +
-      '<p class="note" id="oc-when-note" style="margin:10px 2px 0">' + esc(ocWhenNote(oc.when, oc)) + '</p>' +
+      '<p class="note" id="oc-when-note" style="margin:10px 2px 0">' + esc(ocWhenNote('all', oc)) + '</p>' +
       '<details class="adv"><summary>進階：用哪一種辨識</summary>' +
       '<div class="chips" role="radiogroup" aria-label="用哪一種辨識" data-wk-capsule="ai-ocmode" style="margin:6px 0 4px">' + OCM.map(function (x) {
         return '<button type="button" class="chip" role="radio" data-act="oc-mode" data-v="' + x[0] + '" aria-pressed="' + (oc.mode === x[0]) + '" aria-checked="' + (oc.mode === x[0]) + '">' + esc(x[1]) + (x[2] ? '<i>' + esc(x[2]) + '</i>' : '') + '</button>';
@@ -329,7 +325,6 @@
     m.innerHTML = h;
     paintOcrServer();
   }
-  var OCW = [['tap', '只在我按的時候讀', '按「讀出圖片文字」才讀'], ['need', '需要時自動讀', 'TA 的模型看不到圖、上傳表情包時才讀'], ['all', '每張都讀', '你傳的每張照片、上傳的表情包都讀一次']];
   // 「什麼時候讀」下面那一行：照「用哪一種辨識」講照片實際送去哪裡
   function ocWhenNote(w, c) {
     if (w === 'tap') return '照片不會自動送去讀字。';
@@ -742,14 +737,13 @@
         return api('/api/settings/image/test', { body: {} }).then(function (t) { res.innerHTML = '<div class="result ' + (t && t.ok ? 'ok' : 'bad') + '">' + esc((t && t.message) || '沒有回應') + '</div>'; });
       }).catch(function (er) { res.innerHTML = '<div class="result bad">' + esc(er.message) + '</div>'; });
     }
-    else if (a === 'oc-when') { setWhen(b.getAttribute('data-v'), false); }
     else if (a === 'oc-mode') {
       var OCm = window.WarmthOCR, v = b.getAttribute('data-v');
       if (!OCm) return;
       OCm.setConfig({ mode: v });
       Array.prototype.forEach.call(document.querySelectorAll('[data-act=oc-mode]'), function (x) { var on = x.getAttribute('data-v') === v; x.setAttribute('aria-pressed', String(on)); x.setAttribute('aria-checked', String(on)); });
       var nt = $('#oc-mode-note'); if (nt) nt.textContent = ocModeNote(v);
-      var wn = $('#oc-when-note'), cw = OCm.config(); if (wn) wn.textContent = ocWhenNote(cw.when, cw);
+      var wn = $('#oc-when-note'), cw = OCm.config(); if (wn) wn.textContent = ocWhenNote('all', cw);
     }
     else if (a === 'oc-save' || a === 'oc-test') {
       var OCR = window.WarmthOCR, resO = $('#oc-res');
@@ -758,7 +752,7 @@
       if (kv && !/^AIza[0-9A-Za-z_\-]{20,}$/.test(kv)) { resO.innerHTML = '<div class="result bad">這看起來不像 Google 的 API Key（應該是 AIza 開頭）</div>'; return; }
       var uv = String(($('#oc-url') || {}).value || '').trim().replace(/\/$/, '');
       if (uv && !/^https?:\/\//i.test(uv)) { resO.innerHTML = '<div class="result bad">自建後端網址要以 http(s):// 開頭</div>'; return; }
-      var cs = OCR.setConfig({ key: kv, server: uv }), wn2 = $('#oc-when-note'); if (wn2) wn2.textContent = ocWhenNote(cs.when, cs);
+      var cs = OCR.setConfig({ key: kv, server: uv }), wn2 = $('#oc-when-note'); if (wn2) wn2.textContent = ocWhenNote('all', cs);
       if (a === 'oc-save') { resO.innerHTML = '<div class="result ok">' + (kv ? '已儲存：後端不能用時，這台裝置會用這把金鑰讀字' : '已儲存（沒有這台裝置的金鑰：後端不能用時改用離線辨識）') + '</div>'; return; }
       resO.innerHTML = resultHtml('wait');
       OCR.test().then(function (r) {
@@ -779,25 +773,7 @@
   document.addEventListener('input', function (e) {
     if (e.target && e.target.id === 'ed-model' && ed && ed.vis && ed.vis.by === 'guess') { ed.vis.on = VISION_RE.test(e.target.value || ''); paintVis(); }
   });
-  // 讀字「什麼時候讀」：單選；方向鍵移動（radiogroup 的慣例）
-  function setWhen(v, focus) {
-    var OCw = window.WarmthOCR;
-    if (!OCw || ['all', 'need', 'tap'].indexOf(v) < 0) return;
-    var c = OCw.setConfig({ when: v });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-act=oc-when]'), function (x) { var on = x.getAttribute('data-v') === v; x.setAttribute('aria-checked', String(on)); x.tabIndex = on ? 0 : -1; if (on && focus) x.focus(); });
-    var nt = $('#oc-when-note'); if (nt) nt.textContent = ocWhenNote(v, c);
-    // 自動讀字不用離線辨識：原本是離線的換成自動；改回「只在我按的時候讀」再換回離線（跟 ocr.js 的 setConfig 一致）
-    Array.prototype.forEach.call(document.querySelectorAll('[data-act=oc-mode]'), function (x) { var on = x.getAttribute('data-v') === c.mode; x.setAttribute('aria-pressed', String(on)); x.setAttribute('aria-checked', String(on)); });
-    var mn = $('#oc-mode-note'); if (mn) mn.textContent = ocModeNote(c.mode);
-  }
   document.addEventListener('keydown', function (e) {
-    var r = e.target && e.target.closest && e.target.closest('[data-act=oc-when]');
-    if (r && /^Arrow(Up|Down|Left|Right)$/.test(e.key)) {
-      e.preventDefault();
-      var order = ['tap', 'need', 'all'], i = order.indexOf(r.getAttribute('data-v')), d = /Up|Left/.test(e.key) ? -1 : 1;
-      setWhen(order[(i + d + order.length) % order.length], true);
-      return;
-    }
     if (e.key !== 'Escape') return;
     if (!$('#sheet').hidden) closeSheet(); else if (!$('#editor').hidden) closeEditor();
   });
