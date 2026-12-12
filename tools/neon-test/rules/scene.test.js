@@ -357,6 +357,36 @@ module.exports = async function (t) {
     t.ok(/^#/.test(av.skin) && /^#/.test(av.top) && !!av.hat && av.key !== lk.key, '本體的捏臉資料（skin／hc／outfit／hb／acc 的編號）也吃');
     t.eq([R.emoteOf('看書'), R.emoteOf('喝咖啡'), R.emoteOf('work'), R.emoteOf('發呆中的某種狀態'), R.emoteOf(''), R.emoteOf('🎣')], ['📖', '☕', '💼', '', '', '🎣'], 'NPC 正在做的事對到頭上的小符號；看不懂就不顯示；本身是符號就照用');
   }
+
+  // ---------------------------------------------------------------- 審查補強：奇怪的名字、很大的格子
+  t.section('審查補強：奇怪的名字與很大的格子');
+  {
+    const { NS } = load();
+    // sprite 或代號剛好叫 constructor／toString／hasOwnProperty／valueOf（物件內建的名字）：一律當成 misc、照樣排得進去
+    const odd = ['constructor', 'toString', 'hasOwnProperty', 'valueOf'];
+    let L = null, err = '';
+    try {
+      L = NS.layout({ objs: odd.map((k, i) => ({ code: 'ODD-' + i, sprite: k })).concat([{ code: 'constructor', sprite: 'chair' }, { code: 'toString', sprite: 'table' }, { code: 'hasOwnProperty', sprite: 'plant' }]) }, null, null);
+    } catch (e) { err = String(e); }
+    t.eq(err, '', 'layout：sprite 或代號叫 constructor／toString／hasOwnProperty／valueOf 也不會出錯');
+    t.eq(L ? L.objs.length : -1, 7, '那七件全部排進去（代號叫 constructor 的不會被當成「已經看過」而漏掉）');
+    t.ok(!!L && L.objs.every((o) => Number.isInteger(o.x) && Number.isInteger(o.y) && Number.isInteger(o.w) && Number.isInteger(o.h) && o.w >= 1 && o.h >= 1 && o.x >= 0 && o.y >= 0 && o.x < L.w && o.y < L.h), '每一件的位置和大小都是正常的整數');
+    t.ok(!!L && odd.every((k, i) => { const o = L.objs.filter((x) => x.code === 'ODD-' + i)[0]; return !!o && o.w === 1 && o.h === 1; }), '看不懂的 sprite 名稱（含內建名字）＝1×1 的雜物');
+    t.eq(odd.map((k) => NS.KINDS.indexOf(k)), [-1, -1, -1, -1], '這些名字不在 sprite 清單裡');
+    // 超過 65536 格的格子：尋路的排序鍵不能把格子編號擠壞
+    const W = 300, H = 300, b = new Uint8Array(W * H);
+    for (let y = 0; y < H - 1; y++) b[y * W + 150] = 1;                     // 中間一道牆，只有最下面一格可以過
+    const p = NS.path({ w: W, h: H, b }, [2, 2], [297, 3]);
+    let good = p.length > 0 && p[0][0] === 2 && p[0][1] === 2 && p[p.length - 1][0] === 297 && p[p.length - 1][1] === 3, through = false;
+    for (let i = 0; i < p.length && good; i++) {
+      if (b[p[i][1] * W + p[i][0]]) good = false;
+      if (i && (Math.abs(p[i][0] - p[i - 1][0]) > 1 || Math.abs(p[i][1] - p[i - 1][1]) > 1)) good = false;
+      if (p[i][0] === 150 && p[i][1] === H - 1) through = true;
+    }
+    t.ok(good && through, '300×300 的格子（90,000 格）：找得到路、每一步都相鄰、從牆上唯一的缺口過去（' + p.length + ' 步）');
+    const far = NS.path({ w: W, h: H, b: new Uint8Array(W * H) }, [0, 0], [299, 299]);
+    t.eq(far.length, 300, '300×300 空地：對角線直直走 300 步');
+  }
 };
 
 // ---------------------------------------------------------------- 單獨執行（沒有 rules.js 時也跑得起來）

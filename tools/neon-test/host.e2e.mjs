@@ -566,7 +566,7 @@ const tall = (page, sel) => page.evaluate((s) => [...document.querySelectorAll(s
   await page.getByText('新的人生 · 入境登記').click();
   await page.waitForURL(/NeonEntry\.html\?to=city/, { timeout: 15000 });
   ok(true, '按「新的人生 · 入境登記」：來到 NeonEntry.html?to=city');
-  // 入境登記的畫面在 shadow DOM 裡，Playwright 的 locator 會自己穿進去
+  // 入境登記的畫面在 shadow DOM 裡，locator 會自己穿進去
   const A = async (a, v, ms) => { await page.locator('[data-a="' + a + '"]' + (v != null ? '[data-v="' + v + '"]' : '')).first().click({ timeout: 20000 }); await T.wait(ms || 700); };
   await A('enter'); await A('adult'); await A('new', null, 2500);
   await A('skip', null, 1500);

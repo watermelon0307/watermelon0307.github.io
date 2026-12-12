@@ -64,7 +64,9 @@ export function tally() {
 // o＝{ viewport, reducedMotion, touch（觸控裝置）, citizen }；kit.js 還沒被頁面載入時（世界引擎不在）會自己補一個 <script>。
 export async function openCity(browser, base, o = {}) {
   const ctx = await browser.newContext(Object.assign({ viewport: o.viewport || { width: 390, height: 844 }, deviceScaleFactor: 1, reducedMotion: o.reducedMotion ? 'reduce' : 'no-preference' }, o.touch ? { hasTouch: true, isMobile: true } : {}));
-  await ctx.route('**/*', (rt) => { const u = new URL(rt.request().url()); return u.hostname === '127.0.0.1' ? rt.continue() : rt.abort(); });
+  // o.block：['/os/neon/world.js', '/os/neon/lib.js', …]（路徑裡含這些字就擋掉）——測「世界引擎、圖鑑、手機都不在」時小遊戲還玩不玩得起來
+  const block = o.block || [];
+  await ctx.route('**/*', (rt) => { const u = new URL(rt.request().url()); return u.hostname === '127.0.0.1' && !block.some((b) => u.pathname.indexOf(b) >= 0) ? rt.continue() : rt.abort(); });
   await ctx.addInitScript((cz) => {
     if (!sessionStorage.getItem('nmini-e2e')) { sessionStorage.setItem('nmini-e2e', '1'); localStorage.setItem('warmth.neon.citizen', JSON.stringify(cz)); }
   }, Object.assign({ v: 1, go: 1, name: '測試市民', gk: 'f', age: 22, dist: 'alley', car: 'busker', bg: 'warm', start: 'home' }, o.citizen || {}));
@@ -72,7 +74,7 @@ export async function openCity(browser, base, o = {}) {
   const errors = [], warns = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'warning' && m.text().indexOf('[新霓市小遊戲]') >= 0) warns.push(m.text()); });
-  const env = { ctx, page, errors, warns, base, injected: false, file: o.file || '', wait: (ms) => page.waitForTimeout(ms), close: () => ctx.close() };
+  const env = { ctx, page, errors, warns, base, injected: false, file: o.file || '', noWorld: block.some((b) => '/os/neon/world.js'.indexOf(b) >= 0), wait: (ms) => page.waitForTimeout(ms), close: () => ctx.close() };
   await page.goto(base + '/os/NeonCity.dc.html');
   await enterCity(env);
   return env;
@@ -80,7 +82,7 @@ export async function openCity(browser, base, o = {}) {
 // 進城之後的準備：等世界引擎、補載 kit、把別的模組的隨機事件關掉、裝上紀錄器（重新整理後也要再呼叫一次）
 export async function enterCity(env) {
   const { page } = env;
-  if (LIB && typeof LIB.waitCity === 'function') await LIB.waitCity(page, 0);
+  if (LIB && typeof LIB.waitCity === 'function' && !env.noWorld) await LIB.waitCity(page, 0);
   else {
     await page.waitForFunction(() => window.NeonHost && window.NeonUI && NeonHost.snap().scr === 'city', null, { timeout: 30000 });
     await page.evaluate(() => (window.NeonWorld && typeof NeonWorld.ready === 'function' ? NeonWorld.ready().then(() => true) : true));
@@ -103,7 +105,7 @@ export async function enterCity(env) {
 // 重新整理（存檔留著）：回到標題畫面 → 按「繼續」→ 再準備一次
 export async function reloadCity(env) {
   const { page } = env;
-  if (LIB && typeof LIB.reload === 'function') await LIB.reload(page, { wait: 900 });   // 本體的存檔是延後 0.5 秒寫的，所以先等一下
+  if (LIB && typeof LIB.reload === 'function' && !env.noWorld) await LIB.reload(page, { wait: 900 });   // 本體的存檔是延後 0.5 秒寫的，所以先等一下
   else {
     await env.wait(900);
     await page.reload();

@@ -2,7 +2,7 @@
 // 規格書「20. 隨身物品與可裝備物件」的十四類、五十樣東西全部登記成物品（代號 carry. 開頭），
 // 另外補上眼鏡、手錶、木吉他、吊飾四樣；每個地點都看得到的販賣點是「隨身小舖」（代號 CR-SH-…）。
 // 裝備規則（欄位、容量、效果、耐用度）由 sys/mall.js 執行，這裡只放資料：window.NeonCarry.GEAR。
-//   slot：head 頭上 face 臉上 ears 耳機 top 上身 bottom 下身 outer 外套 shoes 腳上 jewel 首飾 watch 手錶 bag 包包 hand 手上 inst 背上 carry 隨身（放包裡）
+//   slot：head 頭上 hair 髮飾 face 臉上 ears 耳機 top 上身 bottom 下身 outer 外套 shoes 腳上 jewel 首飾 watch 手錶 bag 包包 hand 手上 inst 背上 carry 隨身（放包裡）
 //   cap 多帶幾樣 · xp 技能經驗倍率 · price 店裡買東西的價格倍率 · wage 薪水倍率 · fans 粉絲成長倍率
 //   arr 每天第一次符合條件的抵達給的小加成（when：any rain cold sun far home port）· use 可以主動使用的動作
 //   dur 耐用度（dk：day 每裝備一天掉 1、use 每用一次掉 1、arr 每觸發一次掉 1）· cons 用完不能修 · basic 市民基本配備
@@ -18,7 +18,7 @@
     'carry.phone': { kind: '手機', n: '手機', cat: '日常用品', p: 0, slot: 'carry', basic: true, use: { kind: 'phone', n: '打開手機' }, tag: 'phone', desc: '市民手機。訊息、地圖、錢包都在裡面，出門第一樣要帶的東西。' },
     'carry.wallet': { kind: '錢包', n: '短夾錢包', cat: '日常用品', p: 260, slot: 'carry', price: 0.98, dur: 300, desc: '放霓幣卡和各家集點卡的短夾。帶著它，店員會順手幫你蓋點數。' },
     'carry.key': { kind: '鑰匙', n: '鑰匙', cat: '日常用品', p: 0, slot: 'carry', basic: true, tag: 'key', desc: '家裡的鑰匙，掛著一個小鈴鐺，放在口袋裡走路會輕輕響。' },
-    'carry.metrocard': { kind: '交通卡', n: '交通卡', cat: '日常用品', p: 120, slot: 'carry', arr: { when: 'far', en: 2, t: '刷卡進站不用排隊買票' }, dur: 365, tag: 'metrocard', desc: '新霓市的儲值交通卡，進站嗶一聲就過，跨區的時候最省力。' },
+    'carry.metrocard': { kind: '交通卡', n: '交通卡', cat: '日常用品', p: 120, slot: 'carry', arr: { when: 'far', en: 2, t: '刷卡進站不用排隊買票' }, dur: 365, tag: 'metrocard', desc: '新霓市的感應式交通卡，進站嗶一聲就過，跨區的時候最省力。' },
     'carry.idcard': { kind: '市民證', n: '市民證', cat: '日常用品', p: 0, slot: 'carry', basic: true, use: { kind: 'idcard', n: '看看市民證' }, tag: 'idcard', desc: '新霓市的市民證，只在這座虛構的城市裡使用。' },
     // —— 服飾 ——
     'carry.top.knit': { kind: '上衣', n: '霧藍針織上衣', cat: '服飾', p: 280, slot: 'top', arr: { when: 'any', mood: 1, t: '穿著喜歡的上衣出門' }, dur: 150, c: '#8FB4D9', desc: '軟軟的針織上衣，霧藍色很好搭，洗過也不太起毛球。' },
@@ -33,9 +33,9 @@
     'carry.shoes.slipper': { kind: '室內拖鞋', n: '室內拖鞋', cat: '鞋履', p: 90, slot: 'shoes', arr: { when: 'home', mood: 2, t: '回到家換上拖鞋' }, dur: 200, c: '#E8C9A0', desc: '毛茸茸的室內拖鞋。回到家換上它，才算真的到家。' },
     // —— 頭部配件 ——
     'carry.hat.bucket': { kind: '帽子', n: '遮陽漁夫帽', cat: '頭部配件', p: 240, slot: 'head', arr: { when: 'sun', mood: 2, t: '帽簷擋住了太陽' }, dur: 150, draw: 'hat', c: '#D9B58A', desc: '帽簷剛好遮住眼睛的漁夫帽，大晴天出門不用一直瞇眼。' },
-    'carry.hairclip': { kind: '髮夾', n: '星星髮夾', cat: '頭部配件', p: 60, slot: 'head', xp: { lang: 1.02 }, dur: 200, c: '#FFD86B', desc: '把瀏海夾起來的小髮夾，低頭看書時頭髮不會掉下來。' },
-    'carry.ribbon': { kind: '緞帶', n: '霧粉緞帶', cat: '頭部配件', p: 80, slot: 'head', xp: { dance: 1.02 }, dur: 200, c: '#F2B8C6', desc: '綁頭髮用的緞帶，練舞前紮緊，轉圈也不會散。' },
-    'carry.bow': { kind: '蝴蝶結', n: '絲絨蝴蝶結', cat: '頭部配件', p: 90, slot: 'head', fans: 1.02, dur: 200, c: '#C8463E', desc: '別在頭髮上的絲絨蝴蝶結，舞台燈一照特別顯眼。' },
+    'carry.hairclip': { kind: '髮夾', n: '星星髮夾', cat: '頭部配件', p: 60, slot: 'hair', xp: { lang: 1.02 }, dur: 200, c: '#FFD86B', desc: '把瀏海夾起來的小髮夾，低頭看書時頭髮不會掉下來。' },
+    'carry.ribbon': { kind: '緞帶', n: '霧粉緞帶', cat: '頭部配件', p: 80, slot: 'hair', xp: { dance: 1.02 }, dur: 200, c: '#F2B8C6', desc: '綁頭髮用的緞帶，練舞前紮緊，轉圈也不會散。' },
+    'carry.bow': { kind: '蝴蝶結', n: '絲絨蝴蝶結', cat: '頭部配件', p: 90, slot: 'hair', fans: 1.02, dur: 200, c: '#C8463E', desc: '別在頭髮上的絲絨蝴蝶結，舞台燈一照特別顯眼。' },
     'carry.glasses': { kind: '眼鏡', n: '防藍光眼鏡', cat: '頭部配件', p: 380, slot: 'face', xp: { code: 1.05 }, dur: 300, draw: 'glass', c: '#3A3F55', desc: '看螢幕用的細框眼鏡，寫一下午程式眼睛也不那麼酸。' },
     // —— 首飾 ——
     'carry.earring': { kind: '耳飾', n: '月牙耳飾', cat: '首飾', p: 150, slot: 'jewel', fans: 1.02, dur: 300, c: '#E8ECF4', desc: '小小的月牙耳飾，轉頭的時候會閃一下。' },

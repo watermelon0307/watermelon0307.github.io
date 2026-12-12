@@ -30,7 +30,8 @@
     'tank ride stall stage booth car train boat statue fountain mailbox bin crate rug mirror wardrobe toy pet book misc').split(' ');
   var FLOORS = ['wood', 'tile', 'grass', 'sand', 'stone', 'metal', 'carpet'];
 
-  function set(s) { var o = {}, a = s.split(' '), i; for (i = 0; i < a.length; i++) o[a[i]] = 1; return o; }
+  function dict() { return Object.create(null); }                 // 沒有原型的對照表：名字叫 constructor、toString 的也不會撞到內建的東西
+  function set(s) { var o = dict(), a = s.split(' '), i; for (i = 0; i < a.length; i++) o[a[i]] = 1; return o; }
   var KSET = set(KINDS.join(' '));
   // 靠牆排的東西（排位用）
   var WALLSET = set('shelf rack cabinet fridge screen board window door wardrobe mirror sign tv elevator stairs counter');
@@ -134,11 +135,12 @@
     if (sx < 0 || sy < 0 || sx >= w || sy >= h || tx < 0 || ty < 0 || tx >= w || ty >= h) return [];
     if (b[ty * w + tx]) return [];
     if (sx === tx && sy === ty) return [[sx, sy]];
-    var n = w * h, g = new Int32Array(n), came = new Int32Array(n), st = new Uint8Array(n), hp = [];
+    var n = w * h, g = new Int32Array(n), came = new Int32Array(n), st = new Uint8Array(n), hp = [], M = 65536;
     var s = sy * w + sx, t = ty * w + tx, cur, cx, cy, d, nx, ny, ni, ng, dx, dy, mn, hh;
+    while (M < n) M *= 2;                                  // 很大的格子：格子編號要放得進排序鍵的尾數
     came[s] = -1; st[s] = 1; heapPush(hp, s);
     while (hp.length) {
-      cur = heapPop(hp) % 65536;
+      cur = heapPop(hp) % M;
       if (st[cur] === 2) continue;
       st[cur] = 2;
       if (cur === t) break;
@@ -154,7 +156,7 @@
         dx = nx > tx ? nx - tx : tx - nx; dy = ny > ty ? ny - ty : ty - ny; mn = dx < dy ? dx : dy;
         hh = 10 * (dx + dy) - 6 * mn;
         g[ni] = ng; came[ni] = cur; st[ni] = 1;
-        heapPush(hp, ((ng + hh) * 2048 + (hh > 2047 ? 2047 : hh)) * 65536 + ni);
+        heapPush(hp, ((ng + hh) * 2048 + (hh > 2047 ? 2047 : hh)) * M + ni);
       }
     }
     if (st[t] !== 2) return [];
@@ -165,13 +167,14 @@
   function pathCost(p) { var c = 0, i; for (i = 1; i < p.length; i++) c += (p[i][0] !== p[i - 1][0] && p[i][1] !== p[i - 1][1]) ? 14 : 10; return c; }
   // 從一格出發，到每一格要走多遠（走不到是 -1）
   function flood(grid, from) {
-    var G = normGrid(grid), w = G.w, h = G.h, b = G.b, n = w * h, g = new Int32Array(n), st = new Uint8Array(n), hp = [], i;
+    var G = normGrid(grid), w = G.w, h = G.h, b = G.b, n = w * h, g = new Int32Array(n), st = new Uint8Array(n), hp = [], i, M = 65536;
+    while (M < n) M *= 2;
     for (i = 0; i < n; i++) g[i] = -1;
     var sx = from[0] | 0, sy = from[1] | 0; if (sx < 0 || sy < 0 || sx >= w || sy >= h) return g;
     var s = sy * w + sx, cur, cx, cy, d, nx, ny, ni, ng;
     g[s] = 0; st[s] = 1; heapPush(hp, s);
     while (hp.length) {
-      cur = heapPop(hp) % 65536; if (st[cur] === 2) continue; st[cur] = 2;
+      cur = heapPop(hp) % M; if (st[cur] === 2) continue; st[cur] = 2;
       cx = cur % w; cy = (cur - cx) / w;
       for (d = 0; d < 8; d++) {
         nx = cx + DX[d]; ny = cy + DY[d];
@@ -180,7 +183,7 @@
         if (d > 3 && (b[cy * w + nx] || b[ny * w + cx])) continue;
         ng = g[cur] + (d > 3 ? 14 : 10);
         if (st[ni] === 1 && ng >= g[ni]) continue;
-        g[ni] = ng; st[ni] = 1; heapPush(hp, ng * 65536 + ni);
+        g[ni] = ng; st[ni] = 1; heapPush(hp, ng * M + ni);
       }
     }
     return g;
@@ -473,7 +476,7 @@
   function lTry(items, RW, RH, wall) {
     var n = RW * RH, L = { RW: RW, RH: RH, wall: wall, occ: new Uint8Array(n), rug: new Uint8Array(n), soft: new Uint8Array(n), under: new Uint8Array(n),
       keep: new Uint8Array(n), seen: new Uint8Array(n), q: new Int32Array(n), placed: [], ex: RW >> 1, ey: RH - 1 };
-    var i, it, o, rot, attach = {}, list, G, x, y, done;
+    var i, it, o, rot, attach = dict(), list, G, x, y, done;
     for (i = 0; i < items.length; i++) { it = items[i]; it.put = false; it.fix = false; it.sv = false; it.flat = false; it.x = it.y = -1; }
     L.keep[L.ey * RW + L.ex] = 1; L.keep[(L.ey - 1) * RW + L.ex] = 1;          // 入口和它前面那一格不放東西
     L.occ[L.ey * RW + L.ex] = 3; L.occ[(L.ey - 1) * RW + L.ex] = 3;
@@ -525,7 +528,7 @@
   // 玩家存下來的位置蓋在自動排位上面：位置不合理的略過；擋到自動排的東西就請它讓開
   function lSaved(L, items, saved) {
     if (!saved || typeof saved !== 'object') return;
-    var by = {}, codes = Object.keys(saved).sort(), i, k, v, it, x, y, rot, w, d, snap, hit, j, p, xx, yy, ok, r, moved;
+    var by = dict(), codes = Object.keys(saved).sort(), i, k, v, it, x, y, rot, w, d, snap, hit, j, p, xx, yy, ok, r, moved;
     for (i = 0; i < items.length; i++) by[items[i].code] = items[i];
     for (k = 0; k < codes.length; k++) {
       it = by[codes[k]]; v = saved[codes[k]];
@@ -572,7 +575,7 @@
     venue = venue && typeof venue === 'object' ? venue : {};
     var src = Array.isArray(venue.objs) ? venue.objs : [], rooms = Array.isArray(venue.rooms) ? venue.rooms : [];
     var first = rooms.length && rooms[0] != null ? (Array.isArray(rooms[0]) ? rooms[0][0] : rooms[0]) : null;
-    var key = roomKey != null && roomKey !== '' ? roomKey : first, items = [], seen = {}, i, o, it;
+    var key = roomKey != null && roomKey !== '' ? roomKey : first, items = [], seen = dict(), i, o, it;
     for (i = 0; i < src.length; i++) {
       o = src[i]; if (!o || typeof o !== 'object' || o.code == null) continue;
       if (key != null) { if (o.room != null ? o.room !== key : (first != null && key !== first)) continue; }
@@ -660,9 +663,15 @@
     this.W = w; this.D = d; this.rot = rot & 3; this.P = P || {};
     this.FW = (rot & 1) ? d : w; this.FD = (rot & 1) ? w : d;
     this.parts = []; this.glows = []; this.pools = []; this.shadow = 'foot'; this.shr = 0.3; this.outline = true;
+    this.ou = 0; this.ov = 0; this.sb = null;
   }
+  // 畫的東西只佔 cw×cd（本地座標 0–cw、0–cd）、佔地卻比較大時：擺在佔地正中間（轉向也不會跳到角落），方形影子只鋪在 sb 那一塊
+  Builder.prototype.mid = function (cw, cd, sb) {
+    this.ou = (this.W - cw) / 2; this.ov = (this.D - cd) / 2; this.sb = sb || [0, 0, cw, cd]; return this;
+  };
   Builder.prototype.tf = function (u, v) {
     var r = this.rot;
+    u += this.ou; v += this.ov;
     return r === 0 ? [u, v] : r === 1 ? [v, this.W - u] : r === 2 ? [this.W - u, this.D - v] : [this.D - v, u];
   };
   Builder.prototype.add = function (p, u0, v0, u1, v1, z0, z1) {
@@ -865,15 +874,22 @@
     return c;
   }
   var SHAD = {};
-  function mkShadow(FW, FD, kind, r) {
-    var key = FW + '|' + FD + '|' + kind + '|' + r, s = SHAD[key];
+  // 影子：q＝[u0, v0, u1, v1]（佔地座標）是影子鋪的範圍，沒給就是整塊佔地；圓的影子在那一塊的正中間
+  function mkShadow(FW, FD, kind, r, q) {
+    var u0 = q ? q[0] : 0, v0 = q ? q[1] : 0, u1 = q ? q[2] : FW, v1 = q ? q[3] : FD;
+    var key = FW + '|' + FD + '|' + kind + '|' + r + '|' + u0 + '|' + v0 + '|' + u1 + '|' + v1, s = SHAD[key];
     if (s) return s;
     var w = (FW + FD) * HW + 6, h = (FW + FD) * HH + 6, c = mkCanvas(w, h), g = c.getContext('2d'), ox = FD * HW + 2, oy = 2, in_ = 0.05;
     function X(u, v) { return ox + (u - v) * HW + 2; }
     function Y(u, v) { return oy + (u + v) * HH + 1; }
-    if (kind === 'round') fillEllipse(g, X(FW / 2, FD / 2), Y(FW / 2, FD / 2), r * 22.6 + 1, r * 11.3 + 1, '#1c1232');
-    else fillPoly(g, [X(in_, in_), Y(in_, in_), X(FW - in_, in_), Y(FW - in_, in_), X(FW - in_, FD - in_), Y(FW - in_, FD - in_), X(in_, FD - in_), Y(in_, FD - in_)], '#1c1232');
+    if (kind === 'round') fillEllipse(g, X((u0 + u1) / 2, (v0 + v1) / 2), Y((u0 + u1) / 2, (v0 + v1) / 2), r * 22.6 + 1, r * 11.3 + 1, '#1c1232');
+    else fillPoly(g, [X(u0 + in_, v0 + in_), Y(u0 + in_, v0 + in_), X(u1 - in_, v0 + in_), Y(u1 - in_, v0 + in_), X(u1 - in_, v1 - in_), Y(u1 - in_, v1 - in_), X(u0 + in_, v1 - in_), Y(u0 + in_, v1 - in_)], '#1c1232');
     return (SHAD[key] = { c: c, ax: ox, ay: oy });
+  }
+  function shadowBox(B) {
+    if (!B.sb) return null;
+    var a = B.tf(B.sb[0], B.sb[1]), b = B.tf(B.sb[2], B.sb[3]), r = function (v) { return Math.round(v * 1000) / 1000; };
+    return [r(Math.min(a[0], b[0])), r(Math.min(a[1], b[1])), r(Math.max(a[0], b[0])), r(Math.max(a[1], b[1]))];
   }
   var RC = {};                      // 每一種家具的畫法（在下面）
   var SPR = {}, SPRN = 0;
@@ -885,7 +901,7 @@
     if (e) return e;
     if (SPRN > 500) { SPR = {}; SPRN = 0; }
     var B = new Builder(w, d, rot, P), i, p, k, minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9, x, y, us, vs, zs, a, b, c2;
-    (RC[kind] || RC.misc)(B, P);
+    (KSET[kind] ? RC[kind] : RC.misc)(B, P);
     var parts = sortParts(B.parts);
     for (i = 0; i < parts.length; i++) {
       p = parts[i]; us = [p.u0, p.u1]; vs = [p.v0, p.v1]; zs = [p.z0, p.z1];
@@ -903,7 +919,7 @@
     for (i = 0; i < parts.length; i++) drawPart(g, parts[i], -minX, -minY, B);
     ol = outlinePass(c, B.outline);
     e = { kind: kind, c: c, ax: -minX, ay: -minY, w: c.width, h: c.height, mask: ol.mask, top: ol.top + minY, bot: ol.bot + minY, halo: null, dk: null, glows: B.glows, pools: B.pools,
-      sh: B.shadow === 'none' ? null : mkShadow(B.FW, B.FD, B.shadow, B.shr), badge: !!B.badge };
+      sh: B.shadow === 'none' ? null : mkShadow(B.FW, B.FD, B.shadow, B.shr, shadowBox(B)), badge: !!B.badge };
     SPR[key] = e; SPRN++;
     return e;
   }
@@ -954,6 +970,7 @@
   };
   RC.chair = function (B, P) {
     var c1 = colorOf(P.tone, WOOD), c2 = colorOf(P.tint, '#e8c66a');
+    B.mid(1, 1);
     B.post(0.26, 0.26, 0, 7, c1); B.post(0.74, 0.26, 0, 7, c1); B.post(0.26, 0.74, 0, 7, c1); B.post(0.74, 0.74, 0, 7, c1);
     B.box(0.2, 0.2, 0.8, 0.8, 7, 9, c1).top(0.1, 0.1, 0.9, 0.9, c2);
     B.box(0.2, 0.2, 0.8, 0.3, 9, 19, c1).face('f', 0.2, 0.8, 3, 7, ramp(c1).d).face('b', 0.2, 0.8, 3, 7, ramp(c1).d);
@@ -961,6 +978,7 @@
   };
   RC.bench = function (B, P) {
     var W = B.W, c1 = colorOf(P.tone, '#c9965f'), c2 = colorOf(P.tint, IRON), i;
+    B.mid(W, 1, [0, 0.16, W, 0.9]);
     for (i = 0; i < 2; i++) B.box(i ? W - 0.16 : 0.06, 0.26, i ? W - 0.06 : 0.16, 0.82, 0, 7, c2, { rim: false });
     B.box(0, 0.3, W, 0.84, 7, 8.5, c1).top(0, 0.3, 1, 0.38, ramp(c1).l).top(0, 0.66, 1, 0.74, ramp(c1).l);
     B.post(0.1, 0.26, 8.5, 15, c2); B.post(W - 0.1, 0.26, 8.5, 15, c2);
@@ -1014,6 +1032,7 @@
   };
   RC.rack = function (B, P) {
     var W = B.W, c1 = colorOf(P.tone, STEEL), i, n = Math.round(W * 4), h, col;
+    B.mid(W, 1, [0, 0.18, W, 0.82]);
     B.box(0.06, 0.22, 0.16, 0.78, 0, 1.5, c1, { rim: false }); B.box(W - 0.16, 0.22, W - 0.06, 0.78, 0, 1.5, c1, { rim: false });
     B.post(0.11, 0.5, 1.5, 25, c1); B.post(W - 0.11, 0.5, 1.5, 25, c1);
     B.box(0.1, 0.47, W - 0.1, 0.53, 24, 25.5, c1, { rim: false });
@@ -1081,6 +1100,7 @@
       if (P.on) { B.glow(W * 0.5, 0.1, 30, 13, COOL); B.pool(W * 0.5, 0.8, 1.1, COOL); }
       B.shadow = 'none'; return;
     }
+    B.mid(W, 1);
     B.box(0.28, 0.3, W - 0.28, 0.7, 0, 2, IRON, { rim: false });
     B.post(W * 0.5, 0.5, 2, 13, IRON, 3);
     var b = B.box(0.08, 0.42, W - 0.08, 0.56, 12, 32, c1);
@@ -1126,6 +1146,7 @@
   };
   RC.drum = function (B, P) {
     var W = B.W, D = B.D, c1 = colorOf(P.tone, RED), cx = W * 0.5;
+    B.mid(W, 1); B.shadow = 'round'; B.shr = 0.5;
     B.post(cx - 0.34, 0.2, 0, 20, STEEL, 1); B.post(cx + 0.34, 0.2, 0, 22, STEEL, 1);
     B.cyl(cx - 0.34, 0.2, 0.17, 20, 20.8, GOLD, { rim: false }); B.cyl(cx + 0.34, 0.2, 0.19, 22, 22.8, GOLD, { rim: false });
     B.fn(cx - 0.22, 0.36, cx + 0.22, 0.5, 0, 13, function (g, T) {            // 大鼓：正面朝外的一個圓
@@ -1138,6 +1159,7 @@
   };
   RC.instrument = function (B, P) {
     var W = B.W, c1 = colorOf(P.tone, '#e0934a'), c2 = colorOf(P.tint, '#5a3b2a');
+    B.mid(W >= 2 ? 2 : 1, 1, W >= 2 ? [0.14, 0.24, 1.92, 0.8] : null);
     B.post(0.36, 0.58, 0, 9, IRON, 1); B.post(0.64, 0.58, 0, 9, IRON, 1); B.post(0.5, 0.36, 0, 12, IRON, 1);
     B.fn(0.3, 0.42, 0.7, 0.56, 2, 30, function (g, T) {
       var p = T(0.5, 0.5, 8), x = Math.round(p[0]), y = Math.round(p[1]), r = ramp(c1);
@@ -1148,10 +1170,11 @@
       fillEllipse(g, x, y - 1.5, 1.7, 1.7, '#3d2a22'); g.fillStyle = '#f4efe6'; g.fillRect(x - 2, y + 3, 4, 1);
     }).pad = 2;
     if (W >= 2) { var a = B.box(1.14, 0.3, 1.86, 0.72, 0, 13, '#3d3a4c'); a.face('f', 0.1, 0.9, 1.5, 9, '#6c6a7c').dot('f', 0.25, 12, GOLD, 1, 1).dot('f', 0.5, 12, GOLD, 1, 1).dot('f', 0.75, 12, P.on ? RED : GOLD, 1, 1); }
-    B.shadow = 'round'; B.shr = 0.28;
+    if (W >= 2) B.shadow = 'foot'; else { B.shadow = 'round'; B.shr = 0.28; }
   };
   RC.easel = function (B, P) {
     var c1 = colorOf(P.tone, '#c9965f'), c2 = colorOf(P.tint, '#8fd0ee');
+    B.mid(1, 1);
     B.fn(0.2, 0.2, 0.8, 0.8, 0, 27, function (g, T) {
       var a = T(0.22, 0.74, 0), b = T(0.78, 0.74, 0), c = T(0.5, 0.2, 0), t = T(0.5, 0.5, 27), r = ramp(c1);
       pxLine(g, c[0], c[1], t[0], t[1], r.d); pxLine(g, a[0], a[1], t[0], t[1], r.m); pxLine(g, a[0] + 1, a[1], t[0] + 1, t[1], r.m);
@@ -1203,6 +1226,7 @@
   };
   RC.lamp = function (B, P) {
     var c1 = colorOf(P.tone, '#f2d9a0'), c2 = colorOf(P.tint, '#5c5468'), on = !!P.on, r = ramp(on ? '#fff0b8' : c1);
+    B.mid(1, 1);
     B.cyl(0.5, 0.5, 0.15, 0, 1.6, c2, { rim: false }); B.post(0.5, 0.5, 1.6, 22, c2, 2);
     B.fn(0.3, 0.3, 0.7, 0.7, 20, 31, function (g, T) {
       var p = T(0.5, 0.5, 20), x = Math.round(p[0]), y = Math.round(p[1]), i, hw;
@@ -1219,6 +1243,7 @@
   };
   RC.streetlamp = function (B, P) {
     var c1 = colorOf(P.tone, '#4a5a66'), on = !!P.on;
+    B.mid(1, 1);
     B.cyl(0.5, 0.5, 0.13, 0, 3, c1, { rim: false }); B.post(0.5, 0.5, 3, 44, c1, 2);
     B.box(0.46, 0.5, 0.54, 0.82, 43, 44.5, c1, { rim: false });
     B.box(0.4, 0.66, 0.6, 0.9, 38, 43, on ? '#fff0b8' : '#cfd6dc', on ? { rim: false } : {}).face('f', 0.2, 0.8, 1, 4, on ? '#fffbe6' : '#e6ebf0').face('r', 0.2, 0.8, 1, 4, on ? '#ffe9a0' : '#b9c1cf');
@@ -1237,6 +1262,7 @@
       if (P.on) { B.glow(W * 0.5, 0.1, 31, 12, c2); B.pool(W * 0.5, 0.7, 1, c2); }
       B.shadow = 'none'; return;
     }
+    B.mid(W, 1);
     B.post(W * 0.5 - 0.2, 0.5, 0, 13, IRON, 2); B.post(W * 0.5 + 0.2, 0.5, 0, 13, IRON, 2);
     b = B.box(0.08, 0.43, W - 0.08, 0.57, 12, 27, c1); signFace(b, 'f', c2, P.on); signFace(b, 'b', c2, P.on);
     if (P.on) { B.glow(W * 0.5, 0.6, 20, 11, c2); B.pool(W * 0.5, 1, 0.9, c2); }
@@ -1250,6 +1276,7 @@
   RC.board = function (B, P) {
     var W = B.W, c1 = colorOf(P.tone, '#96663f'), b;
     if (P.mount) { b = B.box(0.06, 0, W - 0.06, 0.06, 20, 40, c1); boardFace(b, 'f', 20); B.shadow = 'none'; return; }
+    B.mid(W, 1);
     B.post(0.14, 0.5, 0, 12, c1, 2); B.post(W - 0.14, 0.5, 0, 12, c1, 2);
     b = B.box(0.04, 0.44, W - 0.04, 0.56, 11, 30, c1); boardFace(b, 'f', 19); b.face('b', 0.06, 0.94, 1.5, 17.5, ramp(c1).h);
     B.shadow = 'round'; B.shr = 0.28;
@@ -1266,10 +1293,12 @@
       B.flat(0.22, 0.22, W - 0.22, 0.7, 0.2, '#b5524a');
       B.shadow = 'none'; return;
     }
+    B.mid(W, 1, [0.04, 0.26, W - 0.04, 0.74]);
     b = B.box(0.08, 0.42, W - 0.08, 0.58, 0, 43, c2); doorFace(b, 'f', c1, P.on, 43); doorFace(b, 'b', c1, P.on, 43);
   };
   RC.gate = function (B, P) {
     var W = B.W, c1 = colorOf(P.tone, '#c9c2b6'), c2 = colorOf(P.tint, '#d9584f'), pw = W > 1 ? 0.22 : 0.16, b;
+    B.mid(W, 1, [0, 0.2, W, 0.8]);
     B.box(0, 0.34, pw, 0.66, 0, 27, c1).face('f', 0.15, 0.85, 22, 24, ramp(c1).d); B.box(W - pw, 0.34, W, 0.66, 0, 27, c1).face('f', 0.15, 0.85, 22, 24, ramp(c1).d);
     b = B.box(-0.0, 0.36, W, 0.64, 27, 33, c2); b.face('f', 0.25, 0.75, 1.2, 4.8, '#f7f2e8').face('b', 0.25, 0.75, 1.2, 4.8, '#f7f2e8');
     B.box(pw, 0.47, pw + (W - 2 * pw) * 0.42, 0.53, 1, 11, IRON, { rim: false }).face('f', 0, 1, 2, 9, '#7c8296').face('b', 0, 1, 2, 9, '#7c8296');
@@ -1303,6 +1332,7 @@
   RC.window = function (B, P) {
     var W = B.W, c1 = colorOf(P.tone, '#f4efe6'), c2 = P.tint ? colorOf(P.tint, '#f2a0b9') : null, b;
     if (P.mount) { b = B.box(0.08, 0, W - 0.08, 0.06, 18, 44, c1); winFace(b, 'f', P, 26, c2); B.box(0.04, 0, W - 0.04, 0.13, 16.5, 18, c1, { rim: false }); B.shadow = 'none'; return; }
+    B.mid(W, 1);
     B.post(0.1, 0.5, 0, 14, c1, 2); B.post(W - 0.1, 0.5, 0, 14, c1, 2);
     b = B.box(0.06, 0.45, W - 0.06, 0.55, 12, 40, c1); winFace(b, 'f', P, 28, c2); winFace(b, 'b', P, 28, c2);
     B.shadow = 'round'; B.shr = 0.28;
@@ -1317,6 +1347,7 @@
   };
   RC.toilet = function (B, P) {
     var c1 = colorOf(P.tone, '#f3f6f8'), c2 = colorOf(P.tint, c1);
+    B.mid(1, 1);
     B.box(0.24, 0.06, 0.76, 0.3, 5, 18, c1).dot('f', 0.5, 12, STEEL, 2, 1);
     B.cyl(0.5, 0.58, 0.17, 0, 7, c1, { rim: false });
     B.cyl(0.5, 0.58, 0.25, 7, 9.5, c2, { inner: [0.62, '#cfe6f2'] });
@@ -1459,6 +1490,7 @@
   };
   RC.statue = function (B, P) {
     var W = B.W, D = B.D, c1 = colorOf(P.tone, '#a9b0ba'), cx = W * 0.5, cy = D * 0.5, s = Math.min(W, D) > 1 ? 1.4 : 1;
+    B.sb = [cx - 0.44 * s, cy - 0.44 * s, cx + 0.44 * s, cy + 0.44 * s];
     B.box(cx - 0.34 * s, cy - 0.34 * s, cx + 0.34 * s, cy + 0.34 * s, 0, 3, STONE);
     B.box(cx - 0.26 * s, cy - 0.26 * s, cx + 0.26 * s, cy + 0.26 * s, 3, 10 * s, STONE).face('f', 0.25, 0.75, 2, 5, GOLD).face('r', 0.25, 0.75, 2, 5, GOLD);
     B.cyl(cx, cy, 0.13 * s, 10 * s, 22 * s, c1, { rim: false });
@@ -1488,6 +1520,7 @@
   };
   RC.mailbox = function (B, P) {
     var c1 = colorOf(P.tone, '#3d9a66'), c2 = colorOf(P.tint, '#f4efe6');
+    B.mid(1, 1);
     B.post(0.5, 0.5, 0, 9, IRON, 3);
     var b = B.box(0.26, 0.3, 0.74, 0.7, 9, 23, c1);
     b.face('f', 0.15, 0.85, 9.5, 10.8, '#2b2c3c').face('f', 0.2, 0.8, 3, 7.5, c2).face('f', 0.3, 0.7, 4.5, 5.2, ramp(c1).d).face('r', 0.2, 0.8, 3, 7.5, c2);
@@ -1496,6 +1529,7 @@
   };
   RC.bin = function (B, P) {
     var c1 = colorOf(P.tone, '#7a90a4'), c2 = colorOf(P.tint, '#4f5d6e');
+    B.mid(1, 1);
     B.cyl(0.5, 0.5, 0.2, 0, 12, c1, { rim: false });
     B.cyl(0.5, 0.5, 0.215, 7, 8.5, ramp(c1).h, { rim: false, top: ramp(c1).h });
     B.cyl(0.5, 0.5, 0.235, 12, 14, c2);
@@ -1510,6 +1544,7 @@
   }
   RC.crate = function (B, P) {
     var W = B.W, D = B.D, c1 = colorOf(P.tone, '#c9965f');
+    B.mid(W >= 2 ? 2 : 1, 1, W >= 2 ? [0.04, 0.04, 1.92, 0.96] : null);
     crateBox(B, 0.08, 0.08, Math.min(W, 1) - 0.08, Math.min(D, 1) - 0.08, 0, 13, c1);
     if (W >= 2) { crateBox(B, 1.1, 0.14, 1.86, 0.9, 0, 11, mix(c1, '#8a5a3c', 0.25)); crateBox(B, 0.5, 0.2, 1.2, 0.8, 13, 22, mix(c1, '#fff3d8', 0.15)); }
     else B.box(0.3, 0.3, 0.64, 0.62, 13, 17, colorOf(P.tint, '#6f9fd8'), { rim: false });
@@ -1537,6 +1572,7 @@
   RC.mirror = function (B, P) {
     var W = B.W, c1 = colorOf(P.tone, GOLD), b;
     if (P.mount) { b = B.box(0.18, 0, W - 0.18, 0.05, 13, 42, c1); mirrorFace(b, 'f', 29); B.shadow = 'none'; return; }
+    B.mid(W, 1);
     B.box(0.2, 0.4, 0.3, 0.72, 0, 2, c1, { rim: false }); B.box(W - 0.3, 0.4, W - 0.2, 0.72, 0, 2, c1, { rim: false });
     b = B.box(0.18, 0.46, W - 0.18, 0.54, 2, 34, c1); mirrorFace(b, 'f', 32); b.face('b', 0.14, 0.86, 2, 30, ramp(c1).d);
     B.shadow = 'round'; B.shr = 0.26;
@@ -1550,6 +1586,7 @@
   };
   RC.toy = function (B, P) {
     var c1 = colorOf(P.tone, '#c9965f'), c2 = colorOf(P.tint, '#f6dfc0');
+    B.mid(1, 1);
     B.box(0.1, 0.62, 0.3, 0.82, 0, 3.5, '#6f9fd8', { rim: false }); B.box(0.68, 0.16, 0.88, 0.36, 0, 3.5, '#f0c75e', { rim: false }); B.box(0.72, 0.2, 0.9, 0.38, 3.5, 6.5, RED, { rim: false });
     B.ball(0.5, 0.5, 5.5, 5.4, 5, c1); B.ball(0.36, 0.64, 2.4, 2.4, 2, c1, { flatShade: 1 }); B.ball(0.64, 0.64, 2.4, 2.4, 2, c1, { flatShade: 1 });
     B.ball(0.5, 0.52, 13.5, 4.8, 4.4, c1);
@@ -1563,6 +1600,7 @@
   };
   RC.pet = function (B, P) {
     var c1 = colorOf(P.tone, '#f0b36a'), c2 = colorOf(P.tint, '#e58a9c');
+    B.mid(1, 1);
     B.cyl(0.5, 0.52, 0.36, 0, 3.5, c2, { inner: [0.74, '#fbf4e4', 0.5] });
     B.cyl(0.84, 0.2, 0.09, 0, 2, '#6f9fd8', { top: '#96663f', rim: false });
     B.ball(0.52, 0.5, 6, 6.4, 4.2, c1);
@@ -1579,6 +1617,7 @@
   };
   RC.book = function (B, P) {
     var c1 = colorOf(P.tone, '#c08a58'), c2 = colorOf(P.tint, RED);
+    B.mid(1, 1);
     B.post(0.2, 0.2, 0, 7, c1); B.post(0.8, 0.2, 0, 7, c1); B.post(0.2, 0.8, 0, 7, c1); B.post(0.8, 0.8, 0, 7, c1);
     B.box(0.12, 0.12, 0.88, 0.88, 7, 9, c1);
     B.box(0.2, 0.2, 0.62, 0.52, 9, 11, c2, { rim: false }).face('f', 0.05, 0.95, 0.5, 1.5, '#fbf8f0');
@@ -1629,7 +1668,7 @@
       if (/bag|pack|包/.test(s)) L.bag = gc || '#c9794f';
       else if (/hat|cap|帽/.test(s)) L.hat = gc || '#d9584f';
       else if (/umb|傘/.test(s)) L.umb = gc || '#6f9fd8';
-      else if (/inst|guitar|吉他|樂器|琴/.test(s)) L.inst = gc || '#5a3b2a';
+      else if (/inst|guitar|吉他|樂器|琴/.test(s)) L.inst = gc || '#c9824a';
       else if (/glass|眼鏡/.test(s)) L.glass = true;
     }
     L.key = [L.skin, L.hair, L.top, L.trim, L.bot, L.style, L.skirt ? 1 : 0, L.shoe, L.hat || '', L.bag || '', L.umb || '', L.inst || '', L.glass ? 1 : 0].join(',');
@@ -1641,12 +1680,16 @@
     var ox = CHX, oy = CHY, walk = pose === 'walk', sit = pose === 'sit', back = d >= 3, side = d === 2;
     function R(x, y, w, h, c) { g.fillStyle = c; g.fillRect(ox + x, oy + y, w, h); }
     var sk = L.skin, skd = mix(sk, '#b0503a', 0.28), hr = L.hair, hrl = mix(hr, '#ffffff', 0.28), hrd = mix(hr, '#1d1330', 0.3), tp = L.top, tpd = mix(tp, '#2c1d4c', 0.26), tpl = mix(tp, '#fff3d8', 0.25),
-      bt = L.bot, btd = mix(bt, '#1d1330', 0.3), btl = mix(bt, '#ffffff', 0.18), sh = L.shoe, eye = '#3a2a3c';
+      bt = L.bot, btd = mix(bt, '#1d1330', 0.3), btl = mix(bt, '#ffffff', 0.18), sh = L.shoe, eye = '#3a2a3c', GLF = '#2b2c3c', gl = mix(sk, '#eaf6ff', 0.62);
     var bob = walk ? [0, -1, 0, 0, -1, 0][f] : (pose === 'idle' && f === 1 ? 1 : 0);
     var la = 0, lb = 0, xa = 0, xb = 0, hy = bob, i;
     if (walk) { la = [0, 1, 1, 0, 0, 0][f]; lb = [0, 0, 0, 0, 1, 1][f]; if (side) { xa = [-2, -1, 1, 2, 1, -1][f]; xb = -xa; } else if (d === 1 || d === 3) { xa = la; xb = lb; } }
     // —— 背在後面的東西（正面看時先畫，才會被身體擋住）——
-    if (L.inst && !back) { R(side ? -5 : 2, -29 + hy, 2, 8, L.inst); R(side ? -6 : 1, -31 + hy, 4, 3, mix(L.inst, '#000000', 0.25)); if (side) R(-6, -19 + hy, 4, 9, L.inst); }
+    var ins = L.inst, insD = ins ? mix(ins, '#2a1a12', 0.55) : '', insL = ins ? mix(ins, '#ffffff', 0.3) : '';
+    if (ins && !back) {
+      if (side) { R(-5, -28 + hy, 2, 9, insD); R(-6, -31 + hy, 4, 3, insD); R(-6, -30 + hy, 1, 1, '#f4efe6'); R(-7, -19 + hy, 5, 10, ins); R(-7, -19 + hy, 1, 10, insL); R(-6, -15 + hy, 2, 2, insD); }
+      else { R(6, -22 + hy, 2, 6, insD); R(7, -27 + hy, 2, 6, insD); R(7, -30 + hy, 3, 3, insD); R(10, -29 + hy, 1, 1, '#f4efe6'); R(-8, -13 + hy, 4, 7, ins); R(-8, -13 + hy, 1, 7, insL); R(-7, -7 + hy, 3, 1, insD); }
+    }
     if (L.bag && side) { R(-5, -14 + hy, 3, 7, L.bag); R(-5, -14 + hy, 3, 1, mix(L.bag, '#ffffff', 0.3)); }
     // —— 長頭髮垂在背後 ——
     if (!back && (L.style === 'long' || L.style === 'mid')) R(side ? -5 : -5, -17 + hy, side ? 4 : 11, L.style === 'long' ? 6 : 3, hrd);
@@ -1681,7 +1724,8 @@
       R(4, ty + 1, 2, 5 - (walk ? la : 0), tpd); R(4, ty + 6 - (walk ? la : 0), 2, 1, skd);
       if (L.bag && !back) { R(-3, ty, 1, 6, L.bag); R(3, ty, 1, 6, mix(L.bag, '#000000', 0.2)); }
       if (L.bag && back) { R(-3, ty + 1, 7, 6, L.bag); R(-3, ty + 1, 7, 1, mix(L.bag, '#ffffff', 0.3)); R(-1, ty + 4, 3, 2, mix(L.bag, '#000000', 0.2)); R(3, ty + 1, 1, 6, mix(L.bag, '#000000', 0.2)); }
-      if (L.inst && back) { R(-3, ty - 1, 6, 9, L.inst); R(-3, ty - 1, 1, 9, mix(L.inst, '#ffffff', 0.2)); R(1, ty - 12, 2, 11, L.inst); R(0, ty - 14, 4, 3, mix(L.inst, '#000000', 0.25)); }
+      if (ins && !back) { R(-3, ty + 4, 2, 1, insD); R(-1, ty + 3, 2, 1, insD); R(1, ty + 2, 2, 1, insD); R(3, ty + 1, 1, 1, insD); }       // 胸前的背帶
+      if (ins && back) { R(-3, ty - 2, 7, 4, ins); R(-4, ty + 2, 9, 6, ins); R(-3, ty + 8, 7, 1, ins); R(-4, ty + 2, 1, 6, insL); R(-3, ty - 2, 1, 4, insL); R(-1, ty + 2, 3, 2, insD); R(-2, ty + 6, 5, 1, '#f4efe6'); }
     }
     // —— 頭 ——
     var y0 = -25 + hy;
@@ -1689,23 +1733,24 @@
     if (d === 4) {
       headShape(hr); R(-2, y0 + 9, 5, 1, sk); R(-3, y0 + 1, 3, 1, hrl); R(3, y0 + 3, 2, 5, hrd);
     } else if (d === 3) {
-      headShape(hr); R(4, y0 + 5, 2, 3, sk); R(3, y0 + 8, 2, 1, sk); R(-1, y0 + 9, 4, 1, sk); R(-3, y0 + 1, 3, 1, hrl); R(-5, y0 + 4, 1, 4, hrd);
+      headShape(hr); R(4, y0 + 5, 2, 2, sk); R(5, y0 + 7, 1, 1, sk); R(0, y0 + 9, 3, 1, sk); R(-3, y0 + 1, 3, 1, hrl); R(-5, y0 + 4, 1, 4, hrd);
     } else if (d === 2) {
       headShape(sk); R(-3, y0, 7, 1, hr); R(-4, y0 + 1, 9, 1, hr); R(-5, y0 + 2, 11, 2, hr); R(-5, y0 + 4, 6, 4, hr); R(-4, y0 + 8, 4, 1, hr);
       R(1, y0 + 4, 3, 1, hr); R(-2, y0 + 1, 3, 1, hrl); R(-5, y0 + 5, 1, 3, hrd);
       R(3, y0 + 5, 1, 2, eye); R(4, y0 + 8, 1, 1, skd); R(1, y0 + 6, 1, 1, skd);
-      if (L.glass) { R(2, y0 + 5, 3, 1, '#2b2c3c'); R(-1, y0 + 5, 3, 1, '#2b2c3c'); }
+      if (L.glass) { R(2, y0 + 4, 3, 1, GLF); R(2, y0 + 5, 3, 2, gl); R(3, y0 + 5, 1, 2, eye); R(-2, y0 + 5, 4, 1, GLF); }
     } else if (d === 1) {
       headShape(sk); R(-3, y0, 7, 1, hr); R(-4, y0 + 1, 9, 1, hr); R(-5, y0 + 2, 11, 2, hr); R(-5, y0 + 4, 3, 4, hr); R(-4, y0 + 8, 2, 1, hr);
       R(-2, y0 + 4, 3, 1, hr); R(3, y0 + 4, 3, 1, hr); R(-2, y0 + 1, 3, 1, hrl); R(-5, y0 + 5, 1, 3, hrd);
       R(0, y0 + 5, 1, 2, eye); R(4, y0 + 5, 1, 2, eye); R(-1, y0 + 7, 1, 1, mix(sk, '#ff7a8a', 0.4)); R(5, y0 + 7, 1, 1, mix(sk, '#ff7a8a', 0.4)); R(2, y0 + 8, 1, 1, skd);
-      if (L.glass) { R(-1, y0 + 5, 3, 1, '#2b2c3c'); R(3, y0 + 5, 3, 1, '#2b2c3c'); }
+      if (L.glass) { R(-1, y0 + 5, 3, 2, gl); R(3, y0 + 5, 3, 2, gl); R(0, y0 + 5, 1, 2, eye); R(4, y0 + 5, 1, 2, eye); R(-1, y0 + 4, 3, 1, GLF); R(3, y0 + 4, 3, 1, GLF); R(2, y0 + 5, 1, 1, GLF); R(-2, y0 + 5, 1, 1, GLF); }
     } else {
       headShape(sk); R(-3, y0, 7, 1, hr); R(-4, y0 + 1, 9, 1, hr); R(-5, y0 + 2, 11, 2, hr); R(-5, y0 + 4, 4, 1, hr); R(2, y0 + 4, 4, 1, hr); R(-5, y0 + 5, 1, 2, hr); R(5, y0 + 5, 1, 2, hr);
       R(-2, y0 + 1, 3, 1, hrl);
       R(-3, y0 + 5, 1, 2, eye); R(2, y0 + 5, 1, 2, eye); R(-4, y0 + 7, 1, 1, mix(sk, '#ff7a8a', 0.4)); R(3, y0 + 7, 1, 1, mix(sk, '#ff7a8a', 0.4)); R(-1, y0 + 8, 2, 1, skd);
-      if (L.glass) { R(-4, y0 + 5, 3, 1, '#2b2c3c'); R(1, y0 + 5, 3, 1, '#2b2c3c'); R(-1, y0 + 5, 2, 1, '#2b2c3c'); }
+      if (L.glass) { R(-4, y0 + 5, 3, 2, gl); R(1, y0 + 5, 3, 2, gl); R(-3, y0 + 5, 1, 2, eye); R(2, y0 + 5, 1, 2, eye); R(-4, y0 + 4, 3, 1, GLF); R(1, y0 + 4, 3, 1, GLF); R(-1, y0 + 5, 2, 1, GLF); }
     }
+    if (ins && back) { R(0, y0 - 2, 2, 12, insD); R(-1, y0 - 5, 4, 3, insD); R(-1, y0 - 4, 1, 1, '#f4efe6'); R(2, y0 - 3, 1, 1, '#f4efe6'); }
     // —— 髮型 ——
     if (L.style === 'buzz') { if (d < 3) { R(-5, y0 + 3, 11, 1, sk); R(-5, y0 + 2, 1, 1, sk); R(5, y0 + 2, 1, 1, sk); } }
     if (L.style === 'mid' || L.style === 'long') {
@@ -1724,7 +1769,7 @@
       if (d === 0) R(-5, y0 + 3, 11, 1, hd); else if (d === 1) R(-2, y0 + 3, 9, 1, hd); else if (d === 2) R(0, y0 + 3, 8, 1, hd); else R(-5, y0 + 3, 11, 1, L.hat);
     }
     if (L.umb) {
-      var ud = mix(L.umb, '#1d1330', 0.25), ul = mix(L.umb, '#ffffff', 0.3), ux = side ? 2 : 6;
+      var ud = mix(L.umb, '#1d1330', 0.25), ul = mix(L.umb, '#ffffff', 0.3), ux = side ? 2 : 4;
       R(ux, y0 - 4, 1, 16, '#5c6274');
       R(ux - 3, y0 - 9, 7, 1, L.umb); R(ux - 6, y0 - 8, 13, 1, L.umb); R(ux - 8, y0 - 7, 17, 1, L.umb); R(ux - 9, y0 - 6, 19, 2, L.umb);
       R(ux - 6, y0 - 8, 4, 1, ul); R(ux - 8, y0 - 7, 3, 1, ul); R(ux + 4, y0 - 6, 6, 2, ud); R(ux, y0 - 10, 1, 1, '#5c6274');
@@ -2071,15 +2116,15 @@
     var dpr = 1, K = 3, vw = 100, vh = 100, cssW = 358, cssH = 300, zoom = 0, offX = 0, offY = 0;
     var room = { w: 7, h: 7, floor: 'wood', wall: true, floorTone: null, wallTone: null, win: null, cache: null, sig: '' };
     var light = { night: 0, wx: 'clear', season: 'summer', nq: 0 }, ambient = '#ffffff', needLight = false, back = null, backSig = '';
-    var objs = [], byCode = {}, grid = mkGrid(7, 7), exits = [], rugs = [], solids = [];
-    var ents = [], me = null, npcBy = {};
+    var objs = [], byCode = dict(), grid = mkGrid(7, 7), exits = [], rugs = [], solids = [];
+    var ents = [], me = null, npcBy = dict();
     var cam = { x: 0, y: 0, free: false, init: false };
     var mode = 'play', sel = null, selT = 0, dec = null, mark = null, walkTok = 0;
     var boxes = [], drawRefs = [], ord = [], ordDirty = true;
     var ptrs = {}, nPtr = 0, down = null, pinch0 = 0, longTimer = 0, lastTap = 0;
     var parts = null, nPart = 0, partT = 0;
     var stats = { draws: 0, raf: 0, ms: 0, last: 0 };
-    var exitSpr = null, tileOk = null, tileBad = null, markSpr = null, MS = [0, 0, 1], entSh = null, backDirty = true, TWT = {}, TWE = {};
+    var exitSpr = null, tileOk = null, tileBad = null, markSpr = null, MS = [0, 0, 1], entSh = null, backDirty = true, TWT = dict(), TWE = dict(), tagTimer = 0, settling = false;
     try { reduce = !!(W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (err) { reduce = false; }
 
     // —— 模型 → 內部資料 ——
@@ -2101,7 +2146,7 @@
     }
     function rebuildLists() {
       var i, o;
-      rugs.length = 0; solids.length = 0; byCode = {};
+      rugs.length = 0; solids.length = 0; byCode = dict();
       for (i = 0; i < objs.length; i++) { o = objs[i]; byCode[o.code] = o; if (o.kind === 'rug') rugs.push(o); else solids.push(o); }
       grid = gridOf({ w: room.w, h: room.h, wall: room.wall, objs: objs }, null);
       boxes.length = 0; drawRefs.length = 0;
@@ -2142,10 +2187,10 @@
       var k = o.kind, W2 = o.w, D2 = o.h, lu = W2 / 2, lv = D2 / 2, z = 8, md = SEATKIND[k] || 'sit', turn = 0, n, t, r = o.rot;
       if (k === 'bed') { lu = (i % W2) + 0.5; lv = 0.36; z = 11; }
       else if (k === 'sofa') { n = Math.max(1, Math.round(W2)); lu = 0.17 + ((i % n) + 0.5) * (W2 - 0.34) / n; lv = D2 * 0.68; z = 8.5; }
-      else if (k === 'bench') { lu = (i % W2) + 0.5; lv = 0.58; z = 8.5; }
-      else if (k === 'chair') { lv = 0.54; z = 9; }
+      else if (k === 'bench') { lu = (i % W2) + 0.5; lv = (D2 - 1) / 2 + 0.58; z = 8.5; }
+      else if (k === 'chair') { lv = (D2 - 1) / 2 + 0.54; z = 9; }
       else if (k === 'piano') { lv = D2 * 0.9; z = 6.5; turn = 2; }
-      else if (k === 'toilet') { lv = 0.6; z = 9.5; }
+      else if (k === 'toilet') { lv = (D2 - 1) / 2 + 0.6; z = 9.5; }
       else if (k === 'bath') { lu = W2 * 0.3; z = 7; }
       else if (k === 'stage') { lv = D2 * 0.9; z = 6; }
       else if (k === 'car' || k === 'boat' || k === 'train' || k === 'ride') { z = 10; lu = W2 * 0.4 + (i % 2) * 0.3; }
@@ -2183,18 +2228,89 @@
       if (key === e.lookSrc && e.look) return false;
       e.lookSrc = key; e.look = mkLook(src, e.me ? 'me' : e.id, s.gear); return true;
     }
+    function seatNpc(e, o, s) {
+      var k, n = 0, acc;
+      for (k = 0; k < ents.length; k++) if (ents[k] !== e && ents[k].seat === o) n++;
+      if (!o.block || grid.b[e.ty * room.w + e.tx]) { acc = accessTiles(grid, o, room.wall); if (acc.length) { e.tx = acc[0][0]; e.ty = acc[0][1]; } }
+      sitOn(e, o, n, s.pose === 'lie' ? 'lie' : s.pose === 'sit' ? 'sit' : null);
+    }
     function placeNpc(e, s) {
-      var o = null, i = 0, k, n;
+      var o = null;
       if (s.seat != null && byCode[s.seat]) o = byCode[s.seat]; else o = seatAt(e.tx, e.ty);
-      if (o && (s.pose !== 'stand')) {
-        for (k = 0, n = 0; k < ents.length; k++) if (ents[k] !== e && ents[k].seat === o) n++;
-        i = n;
-        if (!o.block || grid.b[e.ty * room.w + e.tx]) { var acc = accessTiles(grid, o, room.wall); if (acc.length) { e.tx = acc[0][0]; e.ty = acc[0][1]; } }
-        sitOn(e, o, i, s.pose === 'lie' ? 'lie' : s.pose === 'sit' ? 'sit' : null);
-      } else if (e.seat) standUp(e);
+      if (o && (s.pose !== 'stand')) seatNpc(e, o, s);
+      else if (e.seat) standUp(e);
+    }
+    function tileFree(x, y) { return x >= 0 && y >= 0 && x < room.w && y < room.h && !grid.b[y * room.w + x]; }
+    function putAt(e, t) { e.tx = t[0]; e.ty = t[1]; e.fx = t[0] + 0.5; e.fy = t[1] + 0.5; entBox(e); }
+    // 離 (x, y) 最近的空格。NPC 會先找「不是玩家腳下、不是出口、沒有別人站著」的；真的沒有才退而求其次
+    function freeNear(x, y, e) {
+      var pass, r, dx, dy, tx, ty, i, bad, R2 = Math.max(room.w, room.h);
+      for (pass = (e && !e.me) ? 0 : 1; pass < 2; pass++) for (r = 0; r <= R2; r++) for (dy = -r; dy <= r; dy++) for (dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        tx = x + dx; ty = y + dy; if (!tileFree(tx, ty)) continue;
+        if (pass === 0) {
+          bad = false;
+          for (i = 0; i < exits.length && !bad; i++) if (exits[i].x === tx && exits[i].y === ty) bad = true;
+          for (i = 0; i < ents.length && !bad; i++) if (ents[i] !== e && !ents[i].seat && ents[i].tx === tx && ents[i].ty === ty) bad = true;
+          if (bad) continue;
+        }
+        return [tx, ty];
+      }
+      return null;
+    }
+    // 站的地方不能站（被家具佔了、跟玩家疊在同一格、擋在出口上）：挪到最近的空格
+    function unstick(e, strict) {
+      var bad = !tileFree(e.tx, e.ty), i, t;
+      if (!bad && strict && !e.me) {
+        if (me && me !== e && !me.seat && me.tx === e.tx && me.ty === e.ty) bad = true;
+        for (i = 0; i < exits.length && !bad; i++) if (exits[i].x === e.tx && exits[i].y === e.ty) bad = true;
+      }
+      if (!bad) return false;
+      t = freeNear(e.tx, e.ty, e); if (t) putAt(e, t);
+      return !!t;
+    }
+    // 房間裡的東西變了之後，把人整理一遍：坐著的跟著椅子走（椅子沒了就站起來）、站在家具裡的挪出來、走到一半路被擋住的重新找路
+    function fixEnts() {
+      var i, e, o, k, a, b, bad, acc, okT, t, fn, p, last;
+      for (i = 0; i < ents.length; i++) {
+        e = ents[i];
+        if (e.seat) {
+          o = e.seat;
+          if (byCode[o.code] !== o || !o.block) standUp(e);
+          else {
+            acc = accessTiles(grid, o, room.wall); okT = false;
+            for (k = 0; k < acc.length; k++) if (acc[k][0] === e.tx && acc[k][1] === e.ty) okT = true;
+            if (!okT && acc.length) { e.tx = acc[0][0]; e.ty = acc[0][1]; }
+            sitOn(e, o, e.seatI, e.pose === 'lie' ? 'lie' : e.pose === 'sit' ? 'sit' : null);
+            continue;
+          }
+        }
+        if (!e.path) { unstick(e, false); continue; }
+        o = e.faceObj && e.faceObj.kind ? e.faceObj : null;
+        last = e.path[e.path.length - 1]; bad = !!(o && byCode[o.code] !== o);
+        for (k = e.pi; k < e.path.length && !bad; k++) {
+          b = e.path[k]; if (!tileFree(b[0], b[1])) bad = true;
+          if (k > e.pi) { a = e.path[k - 1]; if (a[0] !== b[0] && a[1] !== b[1] && (!tileFree(a[0], b[1]) || !tileFree(b[0], a[1]))) bad = true; }
+        }
+        if (!bad && o) {                                                    // 要去的家具搬走了：終點已經不在它旁邊
+          acc = accessTiles(grid, o, room.wall); okT = !acc.length || Math.max(Math.max(o.x - last[0], last[0] - (o.x + o.fw - 1), 0), Math.max(o.y - last[1], last[1] - (o.y + o.fd - 1), 0)) <= 1;
+          if (!okT) bad = true;
+        }
+        if (!bad) continue;
+        fn = e.done; e.done = null;
+        if (!tileFree(e.tx, e.ty)) {
+          t = [clamp(Math.floor(e.fx), 0, room.w - 1), clamp(Math.floor(e.fy), 0, room.h - 1)];
+          if (tileFree(t[0], t[1])) { e.tx = t[0]; e.ty = t[1]; } else { t = freeNear(e.tx, e.ty, e); if (t) putAt(e, t); }
+        }
+        t = (o && byCode[o.code] !== o) ? null : (o && e.me) ? approachTile(o) : last;
+        p = (t && tileFree(t[0], t[1])) ? path(grid, [e.tx, e.ty], t) : [];
+        if (p.length) { e.path = p; e.pi = 0; e.done = fn; }
+        else { haltEnt(e); if (fn) fn(false); if (!e.path && !e.seat) unstick(e, false); }
+      }
+      ordDirty = true;
     }
     function applyModel(m, first) {
-      var i, s, o, e, seen = {}, changed = false, lightCh, roomCh = false, src, moved;
+      var i, s, o, e, seen = dict(), changed = false, lightCh, roomCh = false, src, moved;
       var nw = clamp(int(m.w, room.w), 3, 40), nh = clamp(int(m.h, room.h), 3, 40), nf = FLOORS.indexOf(m.floor) >= 0 ? m.floor : (first ? 'wood' : room.floor), nwall = m.wall !== false;
       if (nw !== room.w || nh !== room.h || nf !== room.floor || nwall !== room.wall || (m.floorTone || null) !== room.floorTone || (m.wallTone || null) !== room.wallTone || (m.win === undefined ? null : m.win) !== room.win) roomCh = true;
       room.w = nw; room.h = nh; room.floor = nf; room.wall = nwall; room.floorTone = m.floorTone || null; room.wallTone = m.wallTone || null; room.win = m.win === undefined ? null : m.win;
@@ -2224,14 +2340,14 @@
       if (!me) { if (s.x == null && exits.length) s = { x: exits[0].x, y: Math.max(0, exits[0].y - 1), av: s.av, look: s.look, gear: s.gear }; me = mkEnt('me', s, true); ents.unshift(me); changed = true; }
       else {
         setLook(me, s);
-        if (s.warp === true || me.tx >= room.w || me.ty >= room.h) { standUp(me); me.path = null; me.tx = clamp(int(s.x, me.tx), 0, room.w - 1); me.ty = clamp(int(s.y, me.ty), 0, room.h - 1); me.fx = me.tx + 0.5; me.fy = me.ty + 0.5; entBox(me); }
+        if (s.warp === true || me.tx >= room.w || me.ty >= room.h) { standUp(me); cancelWalk(me); me.tx = clamp(int(s.x, me.tx), 0, room.w - 1); me.ty = clamp(int(s.y, me.ty), 0, room.h - 1); me.fx = me.tx + 0.5; me.fy = me.ty + 0.5; entBox(me); }
       }
       // NPC：新的直接出現；位置變了就走過去；不在名單上的離開
-      seen = {}; src = Array.isArray(m.npcs) ? m.npcs : [];
+      seen = dict(); src = Array.isArray(m.npcs) ? m.npcs : [];
       for (i = 0; i < src.length; i++) {
         s = src[i]; if (!s || s.id == null || seen[s.id]) continue; seen[s.id] = 1;
         e = npcBy[s.id];
-        if (!e) { e = mkEnt(s.id, s, false); npcBy[s.id] = e; ents.push(e); placeNpc(e, s); e.wanderAt = now() + 2500 + (hashStr(s.id) % 5000); changed = true; continue; }
+        if (!e) { e = mkEnt(s.id, s, false); npcBy[s.id] = e; ents.push(e); placeNpc(e, s); if (!e.seat) unstick(e, true); e.wanderAt = now() + 2500 + (hashStr(s.id) % 5000); changed = true; continue; }
         e.n = s.n || s.name || ''; setLook(e, s);
         if (e.doing !== (s.doing || '')) { e.doing = s.doing || ''; e.emo = emoteOf(s.doing); }
         if (int(s.x, e.home[0]) !== e.home[0] || int(s.y, e.home[1]) !== e.home[1] || (s.seat != null && (!e.seat || e.seat.code !== s.seat))) {
@@ -2241,16 +2357,24 @@
       }
       for (i = ents.length - 1; i >= 1; i--) if (!seen[ents[i].id]) { delete npcBy[ents[i].id]; ents.splice(i, 1); changed = true; }
       if (changed) rebuildLists();
+      fixEnts();
       ensureRoom();
       setLight(m.light);
       setupParticles();
       backDirty = true;
     }
     function npcGo(e, s) {
-      var o = (s.seat != null && byCode[s.seat]) ? byCode[s.seat] : seatAt(e.home[0], e.home[1]), t = e.home, acc;
+      var o = (s.seat != null && byCode[s.seat]) ? byCode[s.seat] : seatAt(e.home[0], e.home[1]), t = e.home, acc, f, started = false;
+      if (o && s.pose === 'stand') o = null;
       if (e.seat) standUp(e);
       if (o) { acc = accessTiles(grid, o, room.wall); if (acc.length) t = acc[0]; }
-      if (!walkEnt(e, t[0], t[1], function (ok) { if (!ok) { e.tx = t[0]; e.ty = t[1]; e.fx = t[0] + 0.5; e.fy = t[1] + 0.5; entBox(e); } if (o && s.pose !== 'stand') placeNpc(e, s); })) { /* 走不到：walkEnt 已經回報 false，直接放過去 */ }
+      if (!tileFree(t[0], t[1]) || (!o && me && !me.seat && me.tx === t[0] && me.ty === t[1])) { f = freeNear(t[0], t[1], e); if (f) t = f; }   // 要去的那一格不能站：站到旁邊
+      walkEnt(e, t[0], t[1], function (ok) {
+        if (!ok && started) return;                                         // 走到一半被改了目的地或被擋下來：不要瞬間移動
+        if (!ok) putAt(e, t);                                               // 一開始就走不到：直接放過去
+        if (o && byCode[o.code] === o) seatNpc(e, o, s);
+      });
+      started = true;
     }
 
     // —— 走路 ——
@@ -2259,7 +2383,7 @@
       if (e.seat) standUp(e);
       p = path(grid, [e.tx, e.ty], [tx, ty]);
       e.done = null; if (old) old(false);
-      if (!p.length) { e.path = null; if (e.pose === 'walk') e.pose = 'idle'; if (done) done(false); return false; }
+      if (!p.length) { haltEnt(e); if (done) done(false); kick(); return false; }
       e.faceObj = faceObj || null;
       if (p.length === 1 && Math.abs(e.fx - tx - 0.5) < 0.01 && Math.abs(e.fy - ty - 0.5) < 0.01) { e.path = null; e.pose = 'idle'; faceTo(e); if (done) done(true); return true; }
       e.path = p; e.pi = 0; e.pose = 'walk'; e.done = done || null;
@@ -2267,6 +2391,13 @@
       kick();
       return true;
     }
+    // 停下來：正要踏進去的那一格走完才停（不會卡在兩格中間）
+    function haltEnt(e) {
+      if (e.path) { if (Math.abs(e.fx - e.tx - 0.5) < 0.01 && Math.abs(e.fy - e.ty - 0.5) < 0.01) { e.path = null; e.pose = 'idle'; } else { e.path = [[e.tx, e.ty]]; e.pi = 0; } }
+      else if (e.pose === 'walk') e.pose = 'idle';
+    }
+    function stopWalk(e) { var fn = e.done; e.done = null; haltEnt(e); if (fn) fn(false); }                    // 取消這一趟（回報 false），人慢慢停下來
+    function cancelWalk(e) { var fn = e.done; e.done = null; e.path = null; if (e.pose === 'walk') e.pose = 'idle'; if (fn) fn(false); }   // 取消這一趟，人馬上不走了（位置由呼叫的地方決定）
     function faceTo(e) {
       var o = e.faceObj; if (!o) return;
       if (o.fx != null) e.dir = dirOf(o.fx - e.fx, o.fy - e.fy, e.dir);
@@ -2286,22 +2417,25 @@
       entBox(e);
     }
     // 走到物件旁邊：回傳 Promise（true＝到了、false＝走不到）
-    function approach(o, done) {
+    function approachTile(o) {
       var acc = accessTiles(grid, o, room.wall), dist = flood(grid, [me.tx, me.ty]), best = null, bd = 1e9, i, d, x, y;
-      if (me.seat === o) { done(true); return; }
       for (i = 0; i < acc.length; i++) { d = dist[acc[i][1] * room.w + acc[i][0]]; if (d >= 0 && d < bd) { bd = d; best = acc[i]; } }
       if (!best) for (y = o.y - 1; y <= o.y + o.fd; y++) for (x = o.x - 1; x <= o.x + o.fw; x++) {      // 四邊都被擋住：斜角也可以
         if (x < 0 || y < 0 || x >= room.w || y >= room.h || grid.b[y * room.w + x]) continue;
         d = dist[y * room.w + x]; if (d >= 0 && d < bd) { bd = d; best = [x, y]; }
       }
-      if (!best) { done(false); return; }
-      walkEnt(me, best[0], best[1], done, o);
+      return best;
     }
     function walkTo(code) {
-      var o = byCode[code], tok = ++walkTok;
+      var o = byCode[code];
       function run(res) {
-        if (!alive || !o) { res(false); return; }
-        approach(o, function (ok) { res(!!ok && tok === walkTok); });
+        var t, tok;
+        if (!alive || !o || byCode[code] !== o) { res(false); return; }
+        if (me.seat === o) { res(true); return; }
+        t = approachTile(o);
+        if (!t) { res(false); return; }                                     // 走不到：不影響正在走的那一趟
+        tok = ++walkTok;
+        walkEnt(me, t[0], t[1], function (ok) { res(!!ok && tok === walkTok); }, o);
         kick();
       }
       if (typeof Promise === 'undefined') { var r = { then: function (f) { run(f); return r; } }; return r; }
@@ -2310,13 +2444,16 @@
     function say(t) { live.textContent = t; }
     function select(o) { if (sel !== o) { sel = o; selT = now() + 700; } kick(); }
     function tapObj(o) {
-      var tok = ++walkTok;
+      var tok = ++walkTok, t;
       select(o); say('走向' + (o.name || '物件'));
-      approach(o, function (ok) { if (!alive || tok !== walkTok) return; if (cb.onObj) cb.onObj(o.code); });
+      if (me.seat === o) { if (cb.onObj) cb.onObj(o.code); return; }
+      t = approachTile(o);
+      if (!t) { stopWalk(me); kick(); if (cb.onObj) cb.onObj(o.code); return; }                 // 走不到：留在原地，直接回報
+      walkEnt(me, t[0], t[1], function (ok) { if (!ok || !alive || tok !== walkTok || byCode[o.code] !== o) return; if (cb.onObj) cb.onObj(o.code); }, o);
     }
     function tapNpc(e) {
       var tok = ++walkTok, t = null, bd = 1e9, dist, x, y, d, cx = Math.floor(e.fx), cy = Math.floor(e.fy);
-      e.tagT = now() + 2800; say(e.n || '市民');
+      e.tagT = now() + 2800; later(2860); say(e.n || '市民');
       if (Math.max(Math.abs(me.fx - e.fx), Math.abs(me.fy - e.fy)) <= 1.6 && !me.path) { me.faceObj = e; faceTo(me); kick(); if (cb.onNpc) cb.onNpc(e.id); return; }
       dist = flood(grid, [me.tx, me.ty]);
       for (y = cy - 1; y <= cy + 1; y++) for (x = cx - 1; x <= cx + 1; x++) {
@@ -2324,7 +2461,7 @@
         d = dist[y * room.w + x]; if (d >= 0 && d + ((x !== cx && y !== cy) ? 3 : 0) < bd) { bd = d + ((x !== cx && y !== cy) ? 3 : 0); t = [x, y]; }
       }
       if (!t) { if (cb.onNpc) cb.onNpc(e.id); kick(); return; }
-      walkEnt(me, t[0], t[1], function () { if (!alive || tok !== walkTok) return; e.tagT = now() + 2000; if (cb.onNpc) cb.onNpc(e.id); }, e);
+      walkEnt(me, t[0], t[1], function (ok) { if (!ok || !alive || tok !== walkTok) return; e.tagT = now() + 2000; later(2060); if (cb.onNpc) cb.onNpc(e.id); }, e);
     }
     function tapExit(x) {
       var tok = ++walkTok;
@@ -2332,18 +2469,18 @@
       if (!walkEnt(me, x.x, x.y, function (ok) { if (!alive || tok !== walkTok || !ok) return; if (cb.onExit) cb.onExit(x.to); })) { if (cb.onExit) cb.onExit(x.to); }
     }
     function tapFloor(tx, ty) {
-      ++walkTok;
-      if (tx < 0 || ty < 0 || tx >= room.w || ty >= room.h) return;
-      if (sel) { sel = null; }
+      if (tx < 0 || ty < 0 || tx >= room.w || ty >= room.h) return;          // 點到房間外面：什麼都不動，正在走的那一趟照走
+      if (sel) { sel = null; kick(); }
       if (grid.b[ty * room.w + tx]) return;
+      ++walkTok;
       if (walkEnt(me, tx, ty, null)) mark = { x: tx, y: ty, t: now() + 900 };
       kick();
     }
     function pose(kind, code) {
       var o = code != null ? byCode[code] : (me.seat || null), i, n = 0;
-      if (kind === 'stand' || !kind) { standUp(me); me.path = null; kick(); return true; }
+      if (kind === 'stand' || !kind) { standUp(me); stopWalk(me); kick(); return true; }
       if (!o || (kind !== 'sit' && kind !== 'lie')) return false;
-      if (me.path) { var fn = me.done; me.path = null; me.done = null; if (fn) fn(false); }
+      cancelWalk(me);
       if (!o.block) { standUp(me); me.pose = 'idle'; kick(); return false; }
       for (i = 1; i < ents.length; i++) if (ents[i].seat === o) n++;
       sitOn(me, o, n, kind); kick();
@@ -2364,9 +2501,13 @@
       if (Math.abs(cam.x - tx) < 0.6 && Math.abs(cam.y - ty) < 0.6) { cam.x = tx; cam.y = ty; return false; }
       return true;
     }
+    // 場景的大小＝掛上去的元素「內容區」的大小（不含 padding；用版面大小，不受外層 transform 縮放影響）
     function measure(out) {
-      var r = el.getBoundingClientRect ? el.getBoundingClientRect() : null, h = Math.round(el.clientHeight || 0);
-      out[0] = Math.max(120, Math.round((r && r.width) || el.clientWidth || 358));
+      var st = null, px = 0, py = 0, w, h;
+      try { st = W.getComputedStyle ? W.getComputedStyle(el) : null; } catch (err) { st = null; }
+      if (st) { px = (parseFloat(st.paddingLeft) || 0) + (parseFloat(st.paddingRight) || 0); py = (parseFloat(st.paddingTop) || 0) + (parseFloat(st.paddingBottom) || 0); }
+      w = Math.round(wrap.clientWidth || ((el.clientWidth || 0) - px)); h = Math.round((el.clientHeight || 0) - py);
+      out[0] = Math.max(120, w > 0 ? w : 358);
       out[1] = h < 80 ? Math.round(parseFloat(el.style.height) || 300) : h;
       out[2] = clamp(W.devicePixelRatio || 1, 1, 4);
       return out;
@@ -2380,7 +2521,7 @@
       vw = Math.ceil(cssW * dpr / K); vh = Math.ceil(cssH * dpr / K);
       cv.width = vw; cv.height = vh; lc.width = vw; lc.height = vh;
       cv.style.width = (vw * K / dpr) + 'px'; cv.style.height = (vh * K / dpr) + 'px';
-      offX = (cssW - vw * K / dpr) / 2; offY = (cssH - vh * K / dpr) / 2;
+      offX = Math.round((cssW - vw * K / dpr) / 2 * dpr) / dpr; offY = Math.round((cssH - vh * K / dpr) / 2 * dpr) / dpr;   // 對齊到裝置像素
       cv.style.left = offX + 'px'; cv.style.top = offY + 'px';
       ov.width = Math.round(cssW * dpr); ov.height = Math.round(cssH * dpr);
       g.imageSmoothingEnabled = false; lg.imageSmoothingEnabled = false;
@@ -2605,7 +2746,30 @@
       draw(t); stats.raf++;
       if ((m || moving(t)) && visible) raf = requestAnimationFrame(frame); else lastT = 0;
     }
-    function kick() { if (!alive || raf || !visible) return; raf = requestAnimationFrame(frame); }
+    // 看不到的時候（被藏起來、捲出畫面、分頁在背景）不跑動畫：正在走的人直接到終點，等著的 walkTo／onObj 才不會永遠卡住
+    function settle() {
+      var i, e, fn, nd, again = true, n = 0;
+      if (settling) return;
+      settling = true;
+      while (again && n++ < 8) {
+        again = false;
+        for (i = 0; i < ents.length; i++) {
+          e = ents[i]; if (!e.path) continue;
+          nd = e.path[e.path.length - 1];
+          e.tx = nd[0]; e.ty = nd[1]; e.fx = nd[0] + 0.5; e.fy = nd[1] + 0.5; e.path = null; e.pose = 'idle'; faceTo(e); entBox(e);
+          fn = e.done; e.done = null; again = true; if (fn) fn(true);
+        }
+      }
+      settling = false; lastT = 0;
+      if (me && !cam.free) camStep(0, true);
+    }
+    function kick() { if (!alive || raf) return; if (!visible) { settle(); return; } raf = requestAnimationFrame(frame); }
+    // 沒有待機更新的時候（減少動態）：過一會兒補畫一張，名字牌才會準時消失
+    function later(ms) {
+      if (idleMs || !alive) return;
+      clearTimeout(tagTimer);
+      tagTimer = setTimeout(function () { tagTimer = 0; if (alive && visible && !raf) draw(now()); }, ms);
+    }
     function wander(e, t) {
       var c = [], x, y, d;
       e.wanderAt = t + 4000 + (hash2(hashStr(e.id), (t / 1000) | 0) * 7000);
@@ -2631,7 +2795,7 @@
       var v = inView && !document.hidden;
       if (v === visible) return;
       visible = v;
-      if (!v) { if (raf) cancelAnimationFrame(raf); raf = 0; lastT = 0; } else { partT = 0; draw(now()); kick(); }
+      if (!v) { if (raf) cancelAnimationFrame(raf); raf = 0; lastT = 0; settle(); } else { partT = 0; draw(now()); kick(); }
     }
 
     // —— 指標：點、拖曳、雙指縮放 ——
@@ -2751,7 +2915,7 @@
       }
       if (blk) {
         for (i = 0; i < exits.length; i++) if (exits[i].x >= x && exits[i].x < x + w && exits[i].y >= y && exits[i].y < y + d) return '不能擋住出口';
-        for (i = 0; i < ents.length; i++) if (ents[i].tx >= x && ents[i].tx < x + w && ents[i].ty >= y && ents[i].ty < y + d) return '這裡有人站著';
+        for (i = 0; i < ents.length; i++) if (ents[i].seat !== o && ents[i].tx >= x && ents[i].tx < x + w && ents[i].ty >= y && ents[i].ty < y + d) return '這裡有人站著';
         G = gridOf({ w: room.w, h: room.h, wall: room.wall, objs: objs }, o.code);
         for (yy = y; yy < y + d; yy++) for (xx = x; xx < x + w; xx++) G.b[yy * room.w + xx] = 1;
         dist = flood(G, [me.tx, me.ty]);
@@ -2779,18 +2943,22 @@
       var o = dec.o, w = rot & 1 ? o.h : o.w, d = rot & 1 ? o.w : o.h;
       x = clamp(x, 0, Math.max(0, room.w - w)); y = clamp(y, 0, Math.max(0, room.h - d));
       if (x === o.x && y === o.y && rot === o.rot) return;
-      o.x = x; o.y = y; o.rot = rot; refreshObj(o); ordDirty = true;
+      o.x = x; o.y = y; o.rot = rot; refreshObj(o); ordDirty = true; carry(o);
       dec.why = (x === dec.x0 && y === dec.y0 && rot === dec.r0) ? '' : decCheck(o, x, y, rot); dec.ok = !dec.why;
       decUI(); kick();
     }
+    function carry(o) {                                                       // 坐在上面的人跟著家具一起動
+      var i, e;
+      for (i = 0; i < ents.length; i++) { e = ents[i]; if (e.seat === o) sitOn(e, o, e.seatI, e.pose === 'lie' ? 'lie' : e.pose === 'sit' ? 'sit' : null); }
+    }
     function decCancel() {
       if (!dec) return;
-      var o = dec.o; o.x = dec.x0; o.y = dec.y0; o.rot = dec.r0; refreshObj(o); dec = null; rebuildLists(); ensureRoom(); decUI(); draw(now());
+      var o = dec.o; o.x = dec.x0; o.y = dec.y0; o.rot = dec.r0; refreshObj(o); dec = null; rebuildLists(); fixEnts(); ensureRoom(); decUI(); draw(now());
     }
     function decConfirm() {
       if (!dec || !dec.ok) return false;
       var o = dec.o, ch = o.x !== dec.x0 || o.y !== dec.y0 || o.rot !== dec.r0;
-      dec = null; rebuildLists(); ensureRoom(); decUI(); draw(now());
+      dec = null; rebuildLists(); fixEnts(); ensureRoom(); decUI(); draw(now());
       if (ch) { say((o.name || '家具') + '放好了'); if (cb.onMove) cb.onMove(o.code, o.x, o.y, o.rot); }
       return ch;
     }
@@ -2812,7 +2980,7 @@
       if (x === o.x && y === o.y && rot === o.rot) return { ok: true };
       why = decCheck(o, x, y, rot);
       if (why) return { ok: false, err: why };
-      o.x = x; o.y = y; o.rot = rot; refreshObj(o); rebuildLists(); ensureRoom(); draw(now());
+      o.x = x; o.y = y; o.rot = rot; refreshObj(o); rebuildLists(); fixEnts(); ensureRoom(); draw(now()); kick();
       if (cb.onMove) cb.onMove(o.code, o.x, o.y, o.rot);
       return { ok: true };
     }
@@ -2866,7 +3034,7 @@
         if (!alive) return;
         alive = false;
         if (raf) cancelAnimationFrame(raf); raf = 0;
-        if (idleTimer) clearInterval(idleTimer); idleTimer = 0; clearTimeout(longTimer);
+        if (idleTimer) clearInterval(idleTimer); idleTimer = 0; clearTimeout(longTimer); clearTimeout(tagTimer); tagTimer = 0;
         wrap.removeEventListener('pointerdown', onDown); wrap.removeEventListener('pointermove', onMove); wrap.removeEventListener('pointerup', onUp); wrap.removeEventListener('pointercancel', onUp);
         wrap.removeEventListener('keydown', onKey); wrap.removeEventListener('wheel', onWheel);
         zoomBtn.removeEventListener('click', onZoom); bRot.removeEventListener('click', onRot); bNo.removeEventListener('click', decCancel); bOk.removeEventListener('click', decConfirm);

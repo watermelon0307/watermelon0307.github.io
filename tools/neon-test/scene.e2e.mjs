@@ -550,6 +550,252 @@ try {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
   }
 
+  // ------------------------------------------------------------------ 審查補強（每一條都是審查時抓到、修掉的毛病）
+  await page.evaluate(() => {
+    const TT = window.TT, NS = window.NeonScene;
+    TT.race = (p, ms) => Promise.race([Promise.resolve(p), new Promise((ok) => setTimeout(() => ok('HUNG'), ms))]);
+    TT.O = (code, sprite, x, y, w, h, rot, more) => Object.assign({ code, name: code, art: '', sprite, x, y, w: w || 1, h: h || 1, rot: rot || 0, seats: 0 }, more || {});
+    // 空房間（7×7，玩家在 (0,3)）加上自己放的東西
+    TT.room = (objs, more) => Object.assign(window.SH.rooms.empty(), { objs: objs || [], me: { x: 0, y: 3, look: { skin: '#f6d2b8', hair: '#4a3a5c', top: '#5fb7d9' }, gear: [] }, exits: [{ x: 0, y: 6, n: '出口', to: 'out' }] }, more || {});
+    TT.blocked = (m, x, y) => m.objs.some((o) => { const fw = o.rot & 1 ? o.h : o.w, fd = o.rot & 1 ? o.w : o.h; return o.sprite !== 'rug' && x >= o.x && y >= o.y && x < o.x + fw && y < o.y + fd; });
+    TT.until = async (fn, ms) => { const t0 = performance.now(); while (performance.now() - t0 < ms) { if (fn()) return true; await TT.sleep(25); } return !!fn(); };
+    TT.stageOff = async (off) => { document.getElementById('stage').style.display = off ? 'none' : ''; await TT.sleep(160); };
+  });
+
+  T.section('審查補強：看不到的場景');
+  {
+    const r = await page.evaluate(async () => {
+      const TT = window.TT, out = {};
+      const h = window.SH.open('empty', TT.room([TT.O('T', 'crate', 6, 3)])); await TT.idle();
+      await TT.stageOff(true);
+      out.vis = h.stats().visible; const d0 = h.stats().draws;
+      out.walk = await TT.race(h.walkTo('T'), 2500); out.me = h.me(); out.raf = h.stats().running; out.draws = h.stats().draws - d0;
+      await TT.stageOff(false);
+      // 同一頁的第二個場景，掛在畫面外面很遠的地方
+      const far = document.createElement('div'); far.style.cssText = 'position:absolute;left:0;top:4000px;width:300px;height:240px'; document.body.appendChild(far);
+      const h2 = window.NeonScene.mount(far, TT.room([TT.O('T', 'crate', 6, 3)]), {}); await TT.sleep(200);
+      out.vis2 = h2.stats().visible; out.walk2 = await TT.race(h2.walkTo('T'), 2500); out.me2 = h2.me(); out.css = document.querySelectorAll('#nsc-css').length;
+      h2.destroy(); far.remove();
+      return out;
+    });
+    T.eq([r.vis, r.walk, r.me.x, r.me.y, r.me.walking, r.raf], [false, true, 5, 3, false, false], '場景被藏起來（display:none）時 walkTo 不會永遠等下去：直接到位、回報 true，動畫迴圈不跑');
+    T.ok(r.draws <= 1, '藏起來的時候走路不會一直重畫（' + r.draws + ' 張）');
+    T.eq([r.vis2, r.walk2, r.me2.x, r.me2.y, r.css], [false, true, 5, 3, 1], '同一頁掛第二個場景、而且在畫面外面：walkTo 一樣會結束；樣式只放一份');
+  }
+
+  T.section('審查補強：走到一半 update');
+  {
+    const r = await page.evaluate(async () => {
+      const TT = window.TT, out = {}, wall = (gap) => { const a = []; for (let y = 0; y < 7; y++) if (y !== gap) a.push(TT.O('W' + y, 'crate', 3, y)); return a; };
+      const start = async (objs) => { const m = TT.room(objs), h = window.SH.open('empty', m); await TT.idle(); return { m, h }; };
+      const watch = (h, m) => { const st = { inside: 0, maxX: 0, stop: false }; (async () => { while (!st.stop) { const me = h.me(); st.maxX = Math.max(st.maxX, me.fx); if (TT.blocked(m, Math.floor(me.fx), Math.floor(me.fy))) st.inside++; await TT.sleep(16); } })(); return st; };
+      // 1. 路上突然多了一整面牆（完全過不去）
+      let s = await start([TT.O('T', 'crate', 6, 3)]), p = s.h.walkTo('T'); await TT.sleep(140);
+      s.m.objs = s.m.objs.concat(wall(-1)); let w = watch(s.h, s.m); s.h.update(s.m);
+      out.wall = await TT.race(p, 4000); await TT.idle(); w.stop = true; out.wallMe = s.h.me(); out.wallIn = w.inside; out.wallMax = w.maxX;
+      // 2. 多了一面牆、只留最上面一格可以繞
+      s = await start([TT.O('T', 'crate', 6, 3)]); p = s.h.walkTo('T'); await TT.sleep(140);
+      s.m.objs = s.m.objs.concat(wall(0)); w = watch(s.h, s.m); s.h.update(s.m);
+      out.detour = await TT.race(p, 9000); await TT.idle(); w.stop = true; out.detourMe = s.h.me(); out.detourIn = w.inside; out.detourAdj = TT.adj(out.detourMe, s.m.objs[0]);
+      // 3. 要去的那件家具被收走
+      s = await start([TT.O('T', 'crate', 6, 3)]); let tapped = false; p = s.h.walkTo('T'); await TT.sleep(140);
+      s.m.objs = []; s.h.update(s.m);
+      out.gone = await TT.race(p, 4000); await TT.idle(); out.goneMe = s.h.me();
+      // 3b. 點家具（onObj）走到一半、家具被收走：不會回報一件不存在的東西
+      s = await start([TT.O('T', 'crate', 6, 3)]); const xy = s.h.objXY('T'); out.tapXY = xy;
+      return out;
+    });
+    T.eq([r.wall, r.wallIn, r.wallMe.walking, r.wallMe.pose], [false, 0, false, 'idle'], '走到一半、路被一整面新家具擋死：walkTo 回報 false，人停在牆前面，不會穿過去');
+    T.ok(r.wallMax < 3, '沒有走進牆裡（最遠到 x＝' + r.wallMax.toFixed(2) + '）');
+    T.eq([r.detour, r.detourIn, r.detourAdj, r.detourMe.x > 3, r.detourMe.walking], [true, 0, true, true, false], '路被擋住但有別條路：自動改道繞過去，照樣走到');
+    T.eq([r.gone, r.goneMe.walking, r.goneMe.pose], [false, false, 'idle'], '要去的家具在路上被收走：walkTo 回報 false，人停下來');
+    // 3b：真的用點的
+    await page.mouse.click(r.tapXY.x, r.tapXY.y); await wait(140);
+    const g2 = await page.evaluate(async () => { const TT = window.TT, h = window.SH.handle, m = window.SH.model; m.objs = []; h.update(m); await TT.idle(); await TT.sleep(200); return { ev: window.SH.ev.slice(), me: h.me() }; });
+    T.eq([g2.ev.filter((e) => e[0] === 'obj').length, g2.me.walking], [0, false], '點了家具、走到一半家具被收走：不會對一件已經不在的東西回報 onObj');
+
+    const r2 = await page.evaluate(async () => {
+      const TT = window.TT, out = {};
+      const start = async (objs) => { const m = TT.room(objs), h = window.SH.open('empty', m); await TT.idle(); return { m, h }; };
+      // 4. 走到一半被瞬移（me.warp）
+      let s = await start([TT.O('T', 'crate', 6, 3)]), p = s.h.walkTo('T'); await TT.sleep(140);
+      s.m.me = Object.assign({}, s.m.me, { x: 1, y: 1, warp: true }); s.h.update(s.m);
+      out.warp = await TT.race(p, 2500); out.warpMe = s.h.me();
+      // 5. 走到一半叫他站好
+      s = await start([TT.O('T', 'crate', 6, 3)]); p = s.h.walkTo('T'); await TT.sleep(140);
+      s.h.pose('stand'); out.stand = await TT.race(p, 2500); await TT.idle(); out.standMe = s.h.me();
+      // 6. 要去的家具在路上被搬到別的地方
+      s = await start([TT.O('T', 'crate', 6, 3)]); p = s.h.walkTo('T'); await TT.sleep(140);
+      s.m.objs = [TT.O('T', 'crate', 5, 6)]; s.h.update(s.m);
+      out.moved = await TT.race(p, 9000); await TT.idle(); out.movedMe = s.h.me(); out.movedAdj = TT.adj(out.movedMe, s.m.objs[0]);
+      // 7. 走不到的新目標、沒有這個代號的目標：不影響正在走的那一趟
+      s = await start([TT.O('T', 'crate', 6, 3), TT.O('U', 'crate', 6, 6), TT.O('U1', 'crate', 5, 6), TT.O('U2', 'crate', 6, 5), TT.O('U3', 'crate', 5, 5)]);
+      p = s.h.walkTo('T'); await TT.sleep(140);
+      out.none = await TT.race(s.h.walkTo('NOPE'), 1500); out.unreach = await TT.race(s.h.walkTo('U'), 1500);
+      out.first = await TT.race(p, 9000); out.firstMe = s.h.me();
+      return out;
+    });
+    T.eq([r2.warp, r2.warpMe.x, r2.warpMe.y, r2.warpMe.pose, r2.warpMe.walking], [false, 1, 1, 'idle', false], '走到一半被 update 瞬移（me.warp）：walkTo 以 false 結束（不會卡住），人站在新位置、不是走路的姿勢');
+    T.eq([r2.stand, r2.standMe.pose, r2.standMe.walking, r2.standMe.fx % 1, r2.standMe.fy % 1], [false, 'idle', false, 0.5, 0.5], '走到一半呼叫 pose(\'stand\')：walkTo 以 false 結束，人停在格子正中間');
+    T.eq([r2.moved, r2.movedAdj, r2.movedMe.walking], [true, true, false], '要去的家具在路上被搬走：改走到它的新位置旁邊');
+    T.eq([r2.none, r2.unreach, r2.first, r2.firstMe.x, r2.firstMe.y], [false, false, true, 5, 3], '中途再呼叫走不到（或不存在）的 walkTo：新的回報 false，原本那一趟照樣走到、回報 true');
+  }
+
+  T.section('審查補強：點擊');
+  {
+    await page.evaluate(async () => { const TT = window.TT; window.SH.open('empty', TT.room([TT.O('T', 'crate', 6, 3)])); await TT.idle(); });
+    const pt = await page.evaluate(() => { const h = window.SH.handle, r = document.getElementById('stage').getBoundingClientRect(); return { o: h.objXY('T'), out: { x: r.left + 5, y: r.bottom - 5 } }; });
+    await page.mouse.click(pt.o.x, pt.o.y); await wait(160);
+    await page.mouse.click(pt.out.x, pt.out.y);
+    const okTap = await page.evaluate(() => window.TT.until(() => window.SH.ev.some((e) => e[0] === 'obj'), 5000));
+    T.ok(okTap, '點家具之後又點到房間外面（畫面角落）：原本那一趟不會被悄悄取消，走到了照樣回報 onObj');
+    T.eq(await ev('obj'), [['obj', 'T']], '回報的是那件家具');
+    // 走到一半改點一件走不到的家具：直接回報那一件，人停下來（不會繼續走去上一件）
+    await page.evaluate(async () => { const TT = window.TT; window.SH.open('empty', TT.room([TT.O('T', 'crate', 6, 3), TT.O('U', 'fridge', 6, 6), TT.O('U1', 'crate', 5, 6), TT.O('U2', 'crate', 6, 5), TT.O('U3', 'crate', 5, 5)])); await TT.idle(); });
+    const p2 = await page.evaluate(() => { const h = window.SH.handle; return { t: h.objXY('T'), u: h.objXY('U') }; });
+    await page.mouse.click(p2.t.x, p2.t.y); await wait(160);
+    await page.mouse.click(p2.u.x, p2.u.y); await wait(900);
+    const un = await page.evaluate(async () => { const h = window.SH.handle, a = h.me(); await window.TT.sleep(1500); return { a, b: h.me(), ev: window.SH.ev.filter((e) => e[0] === 'obj') }; });
+    T.eq(un.ev, [['obj', 'U']], '改點走不到的家具：只回報那一件');
+    T.ok(!un.a.walking && un.b.x === un.a.x && un.b.y === un.a.y && un.a.x < 5 && un.a.fx % 1 === 0.5, '人停在半路的格子正中間（x＝' + un.a.x + '），沒有繼續走去上一件');
+  }
+
+  T.section('審查補強：座位跟著家具');
+  {
+    const r = await page.evaluate(async () => {
+      const TT = window.TT, out = {}, inside = (p, o) => { const fw = o.rot & 1 ? o.h : o.w, fd = o.rot & 1 ? o.w : o.h; return p.fx > o.x && p.fx < o.x + fw && p.fy > o.y && p.fy < o.y + fd; };
+      let m = TT.room([TT.O('C', 'chair', 2, 2, 1, 1, 0, { seats: 1 }), TT.O('B', 'bench', 4, 5, 2, 1, 0, { seats: 2 })], { npcs: [{ id: 'n1', n: '坐著的人', x: 4, y: 5, seat: 'B', pose: 'sit' }] });
+      let h = window.SH.open('empty', m); await TT.idle();
+      out.sit = h.pose('sit', 'C'); out.a = h.me();
+      m.objs[0].x = 4; m.objs[0].y = 2; h.update(m); out.b = h.me(); out.bIn = inside(out.b, m.objs[0]);
+      const mv = h.move('B', 2, 5, 0); out.mv = mv.ok; out.n = h.npc('n1'); out.nIn = inside(out.n, { x: 2, y: 5, w: 2, h: 1, rot: 0 });
+      m.objs[1].x = 2; m.objs.shift(); h.update(m); out.c = h.me(); out.cFree = !TT.blocked(m, out.c.x, out.c.y);
+      m.objs = []; h.update(m); out.n2 = h.npc('n1');
+      // NPC 的座標被改到一張椅子上（沒寫 seat）：走過去坐下
+      m = TT.room([TT.O('S', 'sofa', 4, 1, 2, 1, 0, { seats: 2 })], { npcs: [{ id: 'n2', n: '客人', x: 2, y: 5 }] });
+      h = window.SH.open('empty', m); await TT.idle();
+      m.npcs[0].x = 4; m.npcs[0].y = 1; h.update(m);
+      await TT.until(() => !h.npc('n2').walking, 6000); out.n3 = h.npc('n2');
+      return out;
+    });
+    T.eq([r.sit, r.a.seat, r.b.seat, r.bIn, r.b.pose], [true, 'C', 'C', true, 'sit'], '坐著的時候椅子被 update 搬走：人跟著椅子過去（不會浮在原地）');
+    T.eq([r.mv, r.n.seat, r.nIn], [true, 'B', true], '長椅被 move() 搬走：坐在上面的 NPC 跟著過去');
+    T.eq([r.c.seat, r.c.pose, r.cFree], [null, 'idle', true], '椅子被收走：人站起來，站的地方是空的');
+    T.eq([r.n2.seat, r.n2.pose], [null, 'idle'], '長椅被收走：NPC 站起來');
+    T.eq([r.n3.seat, r.n3.pose], ['S', 'sit'], 'NPC 的座標被改到沙發上：走過去坐下（不是站在旁邊）');
+  }
+
+  T.section('審查補強：NPC 不會站在家具裡、玩家身上、出口上');
+  {
+    const r = await page.evaluate(async () => {
+      const TT = window.TT, m = TT.room([TT.O('TB', 'table', 3, 2, 2, 2)], { npcs: [{ id: 'a', n: '甲', x: 3, y: 2, pose: 'stand' }, { id: 'b', n: '乙', x: 0, y: 3 }, { id: 'c', n: '丙', x: 0, y: 6 }] });
+      const h = window.SH.open('empty', m); await TT.idle();
+      const me = h.me(), a = h.npc('a'), b = h.npc('b'), c = h.npc('c');
+      m.npcs[0].x = 4; m.npcs[0].y = 3; h.update(m); await TT.until(() => !h.npc('a').walking, 5000); const a2 = h.npc('a');
+      return { me, a, b, c, a2, aIn: TT.blocked(m, a.x, a.y), a2In: TT.blocked(m, a2.x, a2.y) };
+    });
+    T.eq([r.aIn, Math.max(Math.abs(r.a.x - 3), Math.abs(r.a.y - 2)) <= 2], [false, true], '模型把 NPC 放在桌子裡（pose: stand）：挪到旁邊的空格');
+    T.ok(!(r.b.x === r.me.x && r.b.y === r.me.y), '模型把 NPC 放在玩家站的那一格：挪到旁邊（玩家 ' + r.me.x + ',' + r.me.y + '、NPC ' + r.b.x + ',' + r.b.y + '）');
+    T.ok(!(r.c.x === 0 && r.c.y === 6), '模型把 NPC 放在出口上：挪到旁邊（' + r.c.x + ',' + r.c.y + '）');
+    T.eq(r.a2In, false, 'update 把 NPC 改到桌子裡：走到旁邊的空格，不會站進桌子');
+  }
+
+  T.section('審查補強：大小由內容區決定');
+  {
+    const r = await page.evaluate(async () => {
+      const TT = window.TT, out = {}, ex = document.getElementById('extra');
+      const mk = (css, inner) => { const d = document.createElement('div'); d.style.cssText = css; if (inner) { const i = document.createElement('div'); i.style.cssText = inner; d.appendChild(i); ex.appendChild(d); return i; } ex.appendChild(d); return d; };
+      const box = (h, el) => { const w = h.el.getBoundingClientRect(), c = h.canvas.getBoundingClientRect(), e = el.getBoundingClientRect(), v = h.view(); return { ww: w.width, wh: w.height, cw: c.width, ew: e.width, eh: e.height, cssW: v.cssW, cssH: v.cssH, left: w.left - e.left, top: w.top - e.top }; };
+      // 1. 有 padding、高度自動：不能越長越高
+      let el = mk('width:300px;padding:10px;box-sizing:content-box;background:#223'), h = window.NeonScene.mount(el, TT.room([]), {});
+      await TT.sleep(200); const a = box(h, el); await TT.sleep(700); out.pad = box(h, el); out.pad0 = a; h.destroy();
+      // 2. border-box＋padding＋固定高度：場景剛好在內容區裡
+      el = mk('width:320px;height:260px;padding:12px;box-sizing:border-box;background:#223'); h = window.NeonScene.mount(el, TT.room([]), {});
+      await TT.sleep(300); out.bb = box(h, el); h.destroy();
+      // 3. 外層有 transform: scale(.5)：用版面大小，不是縮過的大小
+      el = mk('transform:scale(.5);transform-origin:0 0;width:360px;height:300px', 'width:360px;height:300px'); h = window.NeonScene.mount(el, TT.room([]), {});
+      await TT.sleep(300); out.sc = h.view(); h.destroy();
+      ex.innerHTML = '';
+      return out;
+    });
+    T.eq([r.pad0.wh, r.pad.wh, r.pad.eh, r.pad.cssW], [300, 300, 320, 300], '掛上去的元素有 padding、高度自動：場景固定 300 高、寬度是內容區的 300，不會每次量都再長高');
+    T.eq([r.bb.ww, r.bb.wh, r.bb.left, r.bb.top, r.bb.cssW, r.bb.cssH], [296, 236, 12, 12, 296, 236], 'border-box＋padding 12＋固定 320×260：場景是內容區的 296×236，不會撐出去');
+    T.eq([r.sc.cssW, r.sc.cssH], [360, 300], '外層 transform: scale(.5)：場景大小照版面的 360×300 算');
+  }
+
+  T.section('審查補強：奇怪的 sprite 名稱和代號');
+  {
+    const r = await page.evaluate(async () => {
+      const TT = window.TT, out = { err: '' };
+      try {
+        const m = TT.room([TT.O('P1', 'hasOwnProperty', 2, 1), TT.O('P2', 'valueOf', 3, 1), TT.O('constructor', 'constructor', 4, 1), TT.O('toString', 'toString', 5, 1), TT.O('OK', 'chair', 2, 5)], { npcs: [{ id: 'toString', n: '路人', x: 5, y: 5 }] });
+        const h = window.SH.open('empty', m); await TT.idle();
+        out.objs = ['P1', 'P2', 'constructor', 'toString', 'OK'].map((c) => { const o = h.obj(c), p = h.objXY(c); return !!o && o.block === true && !!p && isFinite(p.x) && isFinite(p.y); });
+        out.npc = !!h.npc('toString'); out.ghost = [h.npc('constructor'), h.npc('hasOwnProperty'), h.obj('valueOf'), h.obj('__proto__')];
+        out.walk = await TT.race(h.walkTo('constructor'), 6000); out.adj = TT.adj(h.me(), m.objs[2]);
+        out.none = await TT.race(h.walkTo('hasOwnProperty'), 1500);
+      } catch (e) { out.err = String(e && e.stack || e); }
+      return out;
+    });
+    T.eq(r.err, '', 'sprite 叫 hasOwnProperty／valueOf／constructor／toString 的物件：掛得起來，不會出錯');
+    T.eq([r.objs, r.npc], [[true, true, true, true, true], true], '這些物件都當成雜物畫出來、擋路；id 叫 toString 的 NPC 也在');
+    T.eq(r.ghost, [null, null, null, null], '沒有的代號查不到東西（npc(\'constructor\')、obj(\'valueOf\') 都是 null）');
+    T.eq([r.walk, r.adj, r.none], [true, true, false], '走得到代號叫 constructor 的物件；walkTo(\'hasOwnProperty\')（沒有這件）回報 false');
+  }
+
+  T.section('審查補強：減少動態時名字牌會消失');
+  {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(async () => { const TT = window.TT; window.SH.open('empty', TT.room([], { npcs: [{ id: 'n', n: '站在旁邊的人', x: 1, y: 3 }] })); await TT.idle(); });
+    const np = await page.evaluate(() => { const h = window.SH.handle, n = h.npc('n'), t = h.tileXY(n.fx - 0.5, n.fy - 0.5); return { x: t.x, y: t.y - 24, ov: window.TT.ov(), idleMs: h.stats().idleMs }; });
+    await page.mouse.click(np.x, np.y); await wait(250);
+    const tg = await page.evaluate(async () => { const a = window.TT.ov(); await window.TT.sleep(3300); return { a, b: window.TT.ov(), ev: window.SH.ev.filter((e) => e[0] === 'npc').length, timers: window.SH.handle.stats().running }; });
+    T.eq([np.idleMs, tg.ev], [0, 1], '減少動態（沒有待機更新）：點旁邊的 NPC → onNpc');
+    T.ok(tg.a > np.ov + 300, '點了之後頭上出現名字牌（' + np.ov + ' → ' + tg.a + ' 個像素）');
+    T.ok(Math.abs(tg.b - np.ov) < 40, '三秒後名字牌自己消失，不會一直掛著（' + tg.b + '，原本 ' + np.ov + '）');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+  }
+
+  T.section('審查補強：圖');
+  {
+    const r = await page.evaluate(() => {
+      const NS = window.NeonScene, out = {};
+      const px = (c) => c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      // 撐傘的人：傘面要完整（19 像素寬＋左右各一格外框），不能被圖的邊緣切掉
+      const L = NS.R.mkLook({ skin: '#f6d2b8', hair: '#4a3a5c', top: '#5fb7d9', style: 'short' }, 'u', [{ k: 'umbrella', c: '#ff00ff' }]);
+      out.umb = [0, 1, 2, 3, 4].map((d) => [false, true].map((flip) => {
+        const s = NS._char(L, d, 'idle', 0, flip), d2 = px(s.c); let best = 0;
+        for (let y = 0; y < 14; y++) { let run = 0; for (let x = 0; x < s.c.width; x++) { if (d2[(y * s.c.width + x) * 4 + 3] > 0) { run++; best = Math.max(best, run); } else run = 0; } }
+        return best;
+      }));
+      // 戴眼鏡：看得到鏡框，眼睛還在（深膚色也一樣）
+      const G = NS.R.mkLook({ skin: 5, hc: 0, outfit: 1, hb: 0, acc: 1 }, 'g', []), gs = NS._char(G, 0, 'idle', 0, false), gd = px(gs.c);
+      let eyes = 0, frame = 0;
+      for (let i = 0; i < gd.length; i += 4) { if (gd[i + 3] && gd[i] === 0x3a && gd[i + 1] === 0x2a && gd[i + 2] === 0x3c) eyes++; if (gd[i + 3] && gd[i] === 0x2b && gd[i + 1] === 0x2c && gd[i + 2] === 0x3c) frame++; }
+      out.eyes = eyes; out.frame = frame;
+      // 佔地比東西大的時候（3×2 的椅子、立燈…）：東西和影子都在佔地正中間，四個方向都一樣
+      out.mid = {};
+      ['chair', 'toilet', 'lamp', 'streetlamp', 'mailbox', 'bin', 'toy', 'pet', 'book', 'easel', 'bench', 'rack', 'drum', 'door', 'gate', 'sign', 'board', 'mirror', 'crate', 'instrument', 'screen', 'window'].forEach((k) => {
+        let worst = 0, sh = 0, b0 = 1e9, b1 = -1e9;
+        for (let rot = 0; rot < 4; rot++) {
+          const s = NS._sprite(k, 3, 3, rot, {}), cx = s.ax;                                  // 3×3 佔地的中心在圖上的 x
+          let sx = 0, n = 0, bot = 0;
+          for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.mask[y * s.w + x]) { sx += x + 0.5; n++; bot = Math.max(bot, y); }
+          worst = Math.max(worst, Math.abs(sx / n - cx)); b0 = Math.min(b0, bot - s.ay); b1 = Math.max(b1, bot - s.ay);
+          if (s.sh) { const d3 = px(s.sh.c); let m = 0, mx = 0, my = 0; for (let y = 0; y < s.sh.c.height; y++) for (let x = 0; x < s.sh.c.width; x++) if (d3[(y * s.sh.c.width + x) * 4 + 3] > 0) { m++; mx += x + 0.5; my += y + 0.5; } sh = Math.max(sh, m, Math.abs(mx / m - s.sh.ax) > 3 || Math.abs(my / m - (s.sh.ay + 24)) > 4 ? 9999 : 0); }
+        }
+        out.mid[k] = [Math.round(worst * 10) / 10, sh, b1 - b0];
+      });
+      return out;
+    });
+    T.ok(r.umb.every((a) => a[0] >= 21 && a[1] >= 21), '撐傘的人五個方向＋鏡像：傘面完整，沒有被圖的邊緣切掉（最寬 ' + JSON.stringify(r.umb) + '）');
+    T.ok(r.eyes >= 4 && r.frame >= 4, '戴眼鏡的深膚色角色（正面）：鏡框看得到、兩隻眼睛都還在（眼睛 ' + r.eyes + ' 像素、鏡框 ' + r.frame + ' 像素）');
+    const offc = Object.keys(r.mid).filter((k) => r.mid[k][0] > 4.5 || r.mid[k][2] > 5);
+    T.eq(offc, [], '只佔一格大小的家具放在 3×3 的佔地上：四個方向都畫在正中間、轉向時不會跳到別的角落（左右偏移／最低點的落差：' + Object.keys(r.mid).map((k) => k + ' ' + r.mid[k][0] + '／' + r.mid[k][2]).join('、') + '）');
+    const bigSh = Object.keys(r.mid).filter((k) => r.mid[k][1] > 2300 * 0.62);
+    T.eq(bigSh, [], '影子跟著東西的大小走、在佔地正中間，不是鋪滿整塊 3×3 佔地（影子像素 ' + Object.keys(r.mid).map((k) => k + ' ' + r.mid[k][1]).join('、') + '）');
+  }
+
   // ------------------------------------------------------------------ destroy
   T.section('destroy');
   {

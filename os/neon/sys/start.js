@@ -150,7 +150,8 @@
     var m = byId(MODES, id) || MODES[0], f = m.fx || {}, o = { price: 1, sell: 1, wage: 1, rent: 1, xp: 1, fans: 1, xs: {}, wd: {} };
     ['price', 'sell', 'wage', 'rent', 'xp', 'fans'].forEach(function (k) { if (isNum(f[k])) o[k] = f[k]; });
     if (isObj(f.xs)) o.xs = cp(f.xs); if (isObj(f.wd)) o.wd = cp(f.wd);
-    if (m.custom) { var r = R.rules(rules); o.price = r.price; o.wage = r.wage; o.rent = r.rent; o.xp = r.xp; }
+    // 沙盒：物價調低時賣出價跟著低（不然買進來馬上賣掉就賺到差價）；物價調高時賣出價不跟著漲
+    if (m.custom) { var r = R.rules(rules); o.price = r.price; o.wage = r.wage; o.rent = r.rent; o.xp = r.xp; o.sell = Math.min(1, r.price); }
     return o;
   };
   // 給玩家看的效果說明（一項一句）
@@ -522,5 +523,1179 @@
   };
   R.BAN = BAN;
 
-  /*__PART_B__*/
+  // ================= 執行期共用 =================
+  function N() { return G.NeonUI; }
+  function S() { return W.store('start', R.blank); }
+  function inCity(s) { s = s || W.snap(); return !!s && s.scr === 'city'; }
+  function LS() { try { return G.localStorage || null; } catch (e) { return null; } }
+  function lsGet(k) { var ls = LS(); if (!ls) return null; try { return ls.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { var ls = LS(); if (!ls) return false; try { ls.setItem(k, v); return true; } catch (e) { return false; } }
+  function lsDel(k) { var ls = LS(); if (!ls) return false; try { ls.removeItem(k); return true; } catch (e) { return false; } }
+  function toast(t) { try { if (W.H && t) W.H.toast(t); } catch (e) {} }
+  function hlog(t) { try { if (W.H && t) W.H.log(t, 'sys'); } catch (e) {} }
+  function refresh() { try { if (W.H && W.H.refresh) W.H.refresh(); } catch (e) {} }
+  function now() { return Date.now(); }
+  function newSeed(s) { return W.hash(now() + ':' + ((s && s.me && s.me.name) || '') + ':' + Math.random()) || 1; }
+  function dateText(day) { var c = W.cal(day || 1); return '市民' + (c.y === 1 ? '元' : c.y) + '年 ' + c.m + ' 月 ' + c.d + ' 日'; }
+  function venueName(ctx) { var v = ctx && ctx.venue; if (isObj(v)) return String(v.name || ''); if (typeof v === 'string') { var x = W.venue(v); return x ? x.name : ''; } return ''; }
+  function atCounter(ctx) { return !!(ctx && (ctx.venue || ctx.obj)); }
+  function done(ctx, changed) { try { if (ctx && typeof ctx.done === 'function') ctx.done(!!changed); } catch (e) {} }
+
+  // —— 修正值（世界模式＋天賦）——
+  var ENV = null;
+  function env() {
+    var t = now();
+    if (ENV && t - ENV.at < 1500) return ENV;
+    var s = W.snap(); if (!s || s.scr !== 'city') return null;
+    var sk = s.skill || {}, dk = s.dist;
+    ENV = { at: t, min: s.min, lv: function (k) { return R.lv(sk[k] || 0); }, venueDist: function (id) { var v = W.venue(id); return v ? (v.dist === '*' ? dk : v.dist) : ''; } };
+    return ENV;
+  }
+  var QUIET = 0;   // 新人生設定結算起始技能經驗的那一下，自己的倍率先不算（起始經驗照畫面上寫的給）
+  function modFn(key, ctx) {
+    if (QUIET) return null;
+    if (key !== 'price' && key !== 'sell' && key !== 'wage' && key !== 'rent' && key !== 'xp' && key !== 'fans') return null;
+    var e = env(); if (!e) return null;
+    var x = S().get();
+    return R.mod({ mode: x.mode, rules: x.rules, tal: x.done ? x.tal : '' }, key, ctx, e);
+  }
+  // 結算時實際會拿到的經驗（別的系統的經驗倍率照算，自己的不算；跟 W.apply 的算法一樣）
+  function xpShown(k, v) { var m = 1; QUIET++; try { m = W.mod('xp', { skill: k }); } finally { QUIET--; } return Math.max(1, Math.min(60, Math.round(v * m))); }
+  function curMode() { var x = inCity() ? S().get() : null, m = byId(MODES, x && x.mode) || MODES[0]; return m; }
+  function curTalent() { var x = inCity() ? S().get() : null; return x && x.done && x.tal ? byId(TALENTS, x.tal) : null; }
+  function talStage(t) { var e = env(); return t && e ? R.stage(t, e.lv) : 0; }
+
+  // —— 樣式（第一次要畫東西時才放進頁面）——
+  var CSS = [
+    '.nui-row.ns-on{box-shadow:inset 0 0 0 2px #8FF6FF,0 0 18px -6px #41E8FF;background:rgba(65,232,255,.10)}',
+    '.ns-tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 2px 10px}',
+    '.ns-tag{font-size:11.5px;line-height:18px;padding:2px 9px;border-radius:10px;background:rgba(143,246,255,.12);color:#BFF8FF;box-shadow:inset 0 0 0 1px rgba(143,246,255,.25)}',
+    '.ns-tag.b{background:rgba(255,216,107,.12);color:#FFE7A6;box-shadow:inset 0 0 0 1px rgba(255,216,107,.28)}',
+    '.ns-prog{display:flex;gap:5px;margin:2px 2px 10px}.ns-prog i{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.1)}.ns-prog i.on{background:linear-gradient(90deg,#FF4FD8,#41E8FF)}',
+    '.ns-sec{font-family:Orbitron,"Noto Sans TC",sans-serif;font-size:11px;letter-spacing:.2em;color:#8FF6FF;margin:16px 2px 6px}',
+    '.ns-step{display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 6px 4px 14px;border-radius:16px;background:rgba(0,0,0,.28);box-shadow:inset 0 0 0 1px rgba(190,200,255,.12);margin:6px 0}',
+    '.ns-step .l{flex:1;min-width:0}.ns-step .l b{display:block;font-size:14.5px;font-weight:700}.ns-step .l span{display:block;font-size:11.5px;line-height:16px;color:#9AA3C6}',
+    '.ns-step .v{flex:none;min-width:58px;text-align:center;font-size:14px;font-weight:700;color:#F2F4FF}',
+    '.ns-sb{flex:none;width:44px;height:44px;border-radius:14px;border:0;font:inherit;font-size:20px;font-weight:700;color:#F2F4FF;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(190,200,255,.2);cursor:pointer}.ns-sb[disabled]{opacity:.32;cursor:default}',
+    '.ns-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}',
+    '.ns-tc{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:176px;padding:12px 6px 10px;border-radius:18px;border:0;font:inherit;color:#F2F4FF;text-align:center;cursor:pointer;background:linear-gradient(170deg,rgba(255,255,255,.12),rgba(255,255,255,.02));box-shadow:inset 0 0 0 1px rgba(190,200,255,.22)}',
+    '.ns-tc .r{font-family:Orbitron,"Noto Sans TC",sans-serif;font-size:15px;font-weight:900;letter-spacing:.1em}.ns-tc .ty{font-size:10.5px;color:#A9B3D8}.ns-tc .n{font-size:15px;font-weight:900;line-height:20px;margin-top:6px}.ns-tc .d{font-size:11px;line-height:16px;color:#C9CFEE}',
+    '.ns-tc .g{width:46px;height:46px;border-radius:23px;display:flex;align-items:center;justify-content:center;font-size:22px;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.35),rgba(255,255,255,.04) 70%)}',
+    '.ns-tc[aria-pressed="true"]{box-shadow:inset 0 0 0 2px #8FF6FF,0 0 22px -6px #41E8FF;background:linear-gradient(170deg,rgba(65,232,255,.22),rgba(155,107,255,.10))}',
+    '.ns-tc.SSR{box-shadow:inset 0 0 0 1px rgba(255,216,107,.7)}.ns-tc.SR{box-shadow:inset 0 0 0 1px rgba(255,156,203,.6)}',
+    '.ns-idc{border-radius:16px;overflow:hidden;margin:10px 0;box-shadow:0 16px 40px -16px rgba(65,232,255,.55)}.ns-idc svg{display:block;width:100%;height:auto}',
+    '.ns-row2{display:flex;gap:8px;margin:8px 0}.ns-row2>*{flex:1}',
+    '.ns-warn{font-size:13px;line-height:20px;color:#FFD9A0;background:rgba(255,216,107,.1);box-shadow:inset 0 0 0 1px rgba(255,216,107,.3);border-radius:14px;padding:10px 12px;margin:10px 0}',
+    '.ns-filel{position:relative;overflow:hidden}.ns-file{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}',
+    '.ns-pill{position:fixed;z-index:25;transform:translateX(-50%);display:flex;align-items:stretch;max-width:346px;border-radius:26px;background:rgba(14,10,38,.93);box-shadow:inset 0 0 0 1px rgba(143,246,255,.45),0 10px 30px -10px rgba(0,0,0,.75);font-family:"Noto Sans TC",system-ui,sans-serif;color:#F2F4FF;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:nsDrop .35s ease}',
+    '.ns-pill-b{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 4px 6px 14px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}',
+    '.ns-pill-b .i{font-size:22px}.ns-pill-b b{display:block;font-size:14px;font-weight:900;white-space:nowrap}.ns-pill-b .t span{display:block;font-size:11.5px;color:#A9B3D8;white-space:nowrap}',
+    '.ns-pill-x{flex:none;width:44px;min-height:52px;border:0;background:none;color:#A9B3D8;font-size:18px;cursor:pointer}',
+    '.ns-intro{position:fixed;inset:0;z-index:9600;background:#030212;overflow:hidden;font-family:"Noto Sans TC",system-ui,sans-serif;color:#F2F4FF}',
+    '.ns-stage{position:relative;height:100%;width:100%;max-width:480px;max-width:min(480px,60vh);margin:0 auto;overflow:hidden;background:#05031A}',
+    '.ns-intro canvas{position:absolute;inset:0;width:100%;height:100%;display:block}',
+    '.ns-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 0 18px}',
+    '.ns-kick{font-family:Orbitron,"Noto Sans TC",sans-serif;font-size:10px;font-weight:700;letter-spacing:.28em;color:#8FF6FF}',
+    '.ns-skip,.ns-next{min-width:84px;min-height:44px;padding:0 16px;border-radius:22px;border:0;font:inherit;font-size:14px;font-weight:700;color:#F2F4FF;background:rgba(10,8,30,.62);box-shadow:inset 0 0 0 1px rgba(190,200,255,.35);cursor:pointer}',
+    '.ns-next{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 34px);min-width:160px;min-height:48px;background:linear-gradient(110deg,#FF4FD8,#9B6BFF 52%,#41E8FF)}',
+    '.ns-cap{position:absolute;left:18px;right:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 100px);text-align:center;font-size:16px;font-weight:700;line-height:24px;text-shadow:0 2px 12px rgba(0,0,0,.9)}',
+    '.ns-ttl{position:absolute;left:0;right:0;top:34%;text-align:center;opacity:0;transition:opacity .9s ease;pointer-events:none}.ns-ttl.on{opacity:1}',
+    '.ns-ttl b{display:block;font-size:30px;font-weight:900;letter-spacing:.08em;text-shadow:0 0 24px rgba(65,232,255,.8),0 2px 10px rgba(0,0,0,.8)}.ns-ttl span{display:block;margin-top:10px;font-size:13px;letter-spacing:.12em;color:#DDE2FF;text-shadow:0 2px 10px rgba(0,0,0,.9)}',
+    '.ns-pb{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.12)}.ns-pb i{display:block;height:100%;width:0;background:linear-gradient(90deg,#FF4FD8,#41E8FF)}',
+    '@keyframes nsDrop{from{opacity:0;margin-top:-14px}to{opacity:1;margin-top:0}}',
+    '@media (prefers-reduced-motion:reduce){.ns-pill{animation:none}.ns-ttl{transition:none}}'
+  ].join('\n');
+  function css() { if (!HAS_DOC || document.getElementById('ns-css')) return; var s = document.createElement('style'); s.id = 'ns-css'; s.textContent = CSS; document.head.appendChild(s); }
+  function reduced() { try { return !!(G.matchMedia && G.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
+
+  // —— 畫面小零件（都用 NeonUI.el，假 DOM 裡也畫得出來）——
+  function sec(t) { return N().el('div', { class: 'ns-sec', text: t }); }
+  function tags(list, cls) { return N().el('div', { class: 'ns-tags' }, list.map(function (t) { return N().el('span', { class: 'ns-tag' + (cls ? ' ' + cls : ''), text: t }); })); }
+  function optRow(o) {
+    var r = N().row({ icon: o.icon, title: o.title, sub: o.sub, right: o.on ? (o.onText || '✓ 已選') : (o.right != null ? o.right : ''), dis: o.dis, why: o.why, run: o.run });
+    r.setAttribute('aria-pressed', o.on ? 'true' : 'false'); if (o.on) r.className += ' ns-on'; if (o.k) r.setAttribute('data-k', o.k);
+    return r;
+  }
+  function stepper(o) {
+    var E = N().el, a = E('button', { class: 'ns-sb', type: 'button', 'aria-label': o.title + ' 減少', 'data-k': o.k ? o.k + '-' : null, text: '−' }), b = E('button', { class: 'ns-sb', type: 'button', 'aria-label': o.title + ' 增加', 'data-k': o.k ? o.k + '+' : null, text: '+' });
+    if (o.noSub) a.disabled = true; if (o.noAdd) b.disabled = true;
+    a.addEventListener('click', function () { if (!a.disabled) o.sub(); }); b.addEventListener('click', function () { if (!b.disabled) o.add(); });
+    return E('div', { class: 'ns-step' }, [E('span', { class: 'l' }, [E('b', { text: o.title }), o.note ? E('span', { text: o.note }) : null]), a, E('span', { class: 'v', text: o.val }), b]);
+  }
+  // 一個選項會帶來什麼（技能點、聲望、能力、資金、物品）
+  function gains(x) {
+    var out = [];
+    if (!x) return out;
+    if (isObj(x.pts)) Object.keys(x.pts).forEach(function (k) { out.push(SKN[k] + ' +' + x.pts[k] + ' 點'); });
+    if (x.free) out.push('自由技能點 +' + x.free);
+    if (isObj(x.attr)) Object.keys(x.attr).forEach(function (k) { out.push(ATTRN[k] + ' +' + x.attr[k]); });
+    if (isObj(x.rep)) { var ks = Object.keys(x.rep); if (ks.length === DIST.length) out.push('六區聲望各 +' + x.rep[ks[0]]); else ks.forEach(function (k) { out.push(DN[k] + '聲望 +' + x.rep[k]); }); }
+    if (x.coin && !x.st) out.push('起始資金 +' + W.nc(x.coin));
+    if (x.item) out.push('收藏：' + x.item.n);
+    if (isObj(x.inv)) Object.keys(x.inv).forEach(function (k) { var C = G.NeonCatalog; out.push(((C && C.name(k)) || k) + ' ×' + x.inv[k]); });
+    return out;
+  }
+  function needCity(title) {
+    var Nn = N(); if (!Nn) return null;
+    var h = Nn.open({ kick: 'NEON CITY', title: title, sub: '進城後才能使用' });
+    h.body.appendChild(Nn.p('這個畫面要在這段人生開始之後才能用。回到標題按「繼續」或開始新的人生，再從城市選單打開。'));
+    return h;
+  }
+
+  // —— 不擋畫面的小膠囊（新人生設定、歡迎回來）——
+  var PILLS = {}, pillTimer = 0;
+  function layoutPills() {
+    if (!HAS_DOC) return;
+    var root = document.getElementById('nroot'), r = root && root.getBoundingClientRect ? root.getBoundingClientRect() : null, i = 0;
+    var cx = r && r.width ? r.left + r.width / 2 : (G.innerWidth || 390) / 2, top = (r ? r.top : 0) + 118 * (r && r.height ? r.height / 844 : 1);
+    // 本體自己的大畫面（地圖、面板、城市系統、移動中、偶遇）開著的時候先藏起來，不要蓋在上面
+    var hid = false; try { hid = !!(W.H && typeof W.H.busy === 'function' && W.H.busy()); } catch (e) { hid = false; }
+    Object.keys(PILLS).forEach(function (k) { var b = PILLS[k]; b.style.left = Math.round(cx) + 'px'; b.style.top = Math.round(top + i * 60) + 'px'; b.style.display = hid ? 'none' : ''; i++; });
+  }
+  function unpill(k) {
+    var b = PILLS[k]; if (!b) return;
+    delete PILLS[k]; try { b.remove(); } catch (e) {}
+    if (!Object.keys(PILLS).length && pillTimer) { clearInterval(pillTimer); pillTimer = 0; }
+    layoutPills();
+  }
+  function pill(k, o) {
+    if (!HAS_DOC || !N()) return null;
+    unpill(k); css();
+    var E = N().el, x = E('button', { class: 'ns-pill-x', type: 'button', 'aria-label': '先收起來', text: '×' });
+    var b = E('button', { class: 'ns-pill-b', type: 'button' }, [E('span', { class: 'i', text: o.icon, 'aria-hidden': 'true' }), E('span', { class: 't' }, [E('b', { text: o.title }), E('span', { text: o.sub })])]);
+    var box = E('div', { class: 'ns-pill', 'data-ns': 'pill-' + k, role: 'status' }, [b, x]);
+    b.addEventListener('click', function () { try { o.run(); } catch (e) { warn(e); } });
+    x.addEventListener('click', function () { unpill(k); if (o.close) try { o.close(); } catch (e) { warn(e); } });
+    document.body.appendChild(box); PILLS[k] = box; layoutPills();
+    // 回到標題畫面或換了人生就收掉（本體沒有「離開城市」的事件，所以自己看）
+    if (!pillTimer) pillTimer = setInterval(function () { if (!inCity()) { Object.keys(PILLS).forEach(unpill); return; } layoutPills(); }, 500);
+    return box;
+  }
+  function pendingSetup() { if (!inCity()) return false; var st = S().get(); return !!(st.born && !st.done); }
+  function pillSync() {
+    if (!inCity()) { unpill('setup'); return; }
+    var st = S().get();
+    if (st.born && !st.done && !st.hide && !(setupH && !setupH.closed)) {
+      pill('setup', { icon: '✨', title: '新人生設定', sub: '世界模式、家庭背景、天賦抽卡', run: function () { openSetup({}); }, close: function () { var x = S().get(); x.hide = 1; S().save(); toast('之後可以從 城市選單 › 存檔與世界設定 再做'); } });
+    } else unpill('setup');
+  }
+
+  // ================= 新人生設定流程 =================
+  var setupH = null;
+  function draftOf() { var st = S().get(); if (!isObj(st.draft)) st.draft = R.newDraft(st); if (!isObj(st.draft.alloc)) st.draft.alloc = {}; return st.draft; }
+  function makeCard(st, s, n) {
+    var no = st.id && st.id.no ? st.id.no : '', av = {}, src = s.av || {};
+    if (!no) { try { var c = JSON.parse(lsGet(KEY_CZ) || 'null'); if (c && typeof c.no === 'string' && /^[A-Z]{2,4}[-A-Z0-9 ]{4,20}$/.test(c.no) && String(c.name || '').slice(0, 12) === s.me.name) no = c.no; } catch (e) { no = ''; } }
+    if (!no) { if (!st.seed) st.seed = newSeed(s); no = R.cardNo(st.seed); }
+    ['face', 'skin', 'eyes', 'iris', 'brow', 'mouth', 'hb', 'hf', 'hc', 'outfit', 'acc'].forEach(function (k) { av[k] = Math.round(Number(src[k]) || 0); });
+    return { no: no, name: String((s.me && s.me.name) || '新市民').slice(0, 12), dist: DIST.indexOf(s.homeDist) >= 0 ? s.homeDist : s.dist, day: s.day, n: n || 1, av: av };
+  }
+  function cardView(card, s) {
+    var E = N().el, box = E('div', { class: 'ns-idc', 'data-ns': 'idcard' });
+    box.innerHTML = R.cardSvg({ no: card.no, name: card.name, dist: card.dist, issued: dateText(card.day), level: R.level(s && s.rep), n: card.n, av: card.av });
+    return box;
+  }
+  function readLegacy() { try { return R.legacy(JSON.parse(lsGet(KEY_LEGACY) || 'null')); } catch (e) { return null; } }
+  function useLegacy() { try { var o = JSON.parse(lsGet(KEY_LEGACY) || 'null'); if (isObj(o)) { o.used = 1; o.usedAt = now(); lsSet(KEY_LEGACY, JSON.stringify(o)); } } catch (e) {} }
+
+  function openSetup(ctx) {
+    var Nn = N(), s0 = W.snap();
+    if (!Nn) return null;
+    if (!inCity(s0)) return needCity('新人生設定');
+    var st0 = S().get();
+    if (st0.done) return openGov(ctx);
+    if (setupH && !setupH.closed) return setupH;
+    if (!st0.seed) st0.seed = newSeed(s0);
+    draftOf(); S().save();
+    unpill('setup'); css();
+    var lastErr = '', finished = false;
+    var h = Nn.open({ kick: 'NEW LIFE', title: '新人生設定', tapOut: false, onClose: function () { setupH = null; pillSync(); done(ctx, finished); } });
+    h.el.setAttribute('data-ns', 'setup');
+    setupH = h;
+    function save() { S().save(); }
+    function go(i) { draftOf().step = cl(i, 0, STEPS.length - 1); lastErr = ''; save(); render(false); }
+    function render(keep) {
+      var st = S().get(), d = draftOf(), i = cl(d.step | 0, 0, STEPS.length - 1), E = Nn.el, y = h.body.scrollTop;
+      d.step = i;
+      h.clear();
+      h.setTitle(STEPS[i][1], '步驟 ' + (i + 1) + '／' + STEPS.length + ' · ' + STEPS[i][2]);
+      h.el.setAttribute('data-step', STEPS[i][0]);
+      h.body.appendChild(E('div', { class: 'ns-prog', 'aria-hidden': 'true' }, STEPS.map(function (x, j) { return E('i', { class: j <= i ? 'on' : '' }); })));
+      [stepMode, stepPath, stepFam, stepTal, stepSkill, stepOk][i](st, d);
+      if (i < STEPS.length - 1) {
+        var err = R.stepErr(d, i, st.seed);
+        if (err) h.body.appendChild(Nn.note('還不能往下：' + err + '。'));
+        h.foot([
+          Nn.btn(i ? '上一步' : '之後再說', function () { if (i) go(i - 1); else h.close('later'); }, { once: false }),
+          Nn.btn('下一步', function () { go(i + 1); }, { primary: true, once: false, dis: !!err })
+        ]);
+      }
+      if (keep) h.body.scrollTop = y;
+    }
+
+    // —— 1 世界模式 ——
+    function stepMode(st, d) {
+      h.body.appendChild(Nn.p('先決定這座城市怎麼運轉。之後可以在「存檔與世界設定」調整，不用重開人生（每 ' + SWITCH_DAYS + ' 個遊戲日可以換一次）。'));
+      MODES.forEach(function (m) {
+        var on = d.mode === m.id;
+        h.body.appendChild(optRow({ icon: m.ic, title: m.n, sub: m.d, on: on, dis: !!m.soon, why: m.soon ? SOON + '：' + m.d : '', right: m.soon ? SOON : '', k: 'mode-' + m.id, run: function () { d.mode = m.id; if (!m.story) d.story = ''; save(); render(true); } }));
+        if (!on) return;
+        var lines = R.modeLines(m.id, d.rules).concat(gains({ pts: m.pts, rep: m.rep, inv: m.inv }));
+        if (m.story) lines = ['一件信物（收藏）', '線索 +1', '那一區的聲望 +8'];
+        h.body.appendChild(tags(lines.length ? lines : ['照城市原本的行情，沒有加減']));
+        if (m.custom) [['price', '物價', '買東西的價錢'], ['wage', '薪水', '打工與上班的收入'], ['rent', '房租', '每期要繳的租金'], ['xp', '技能經驗', '練習時成長的速度']].forEach(function (x) {
+          var v = R.rule(d.rules[x[0]]);
+          h.body.appendChild(stepper({ title: x[1], note: x[2], val: mult(v), k: 'rule-' + x[0], noSub: v <= 0.5, noAdd: v >= 1.5, sub: function () { d.rules[x[0]] = R.rule(v - 0.1); save(); render(true); }, add: function () { d.rules[x[0]] = R.rule(v + 0.1); save(); render(true); } }));
+        });
+        if (m.story) STORIES.forEach(function (x) {
+          h.body.appendChild(optRow({ icon: '✉️', title: x.n, sub: x.d + '（' + DN[x.dist] + '）', on: d.story === x.id, k: 'story-' + x.id, run: function () { d.story = x.id; save(); render(true); } }));
+        });
+      });
+    }
+    // —— 2 人生起點 ——
+    function stepPath(st, d) {
+      h.body.appendChild(Nn.p('你帶著什麼身分來到新霓市？起點決定一開始會的東西、熟悉的地區和隨身帶的一件物品，之後的路還是自己走。'));
+      PATHS.forEach(function (x) {
+        var on = d.path === x.id;
+        h.body.appendChild(optRow({ icon: x.ic, title: x.n, sub: x.d, on: on, k: 'path-' + x.id, run: function () { d.path = x.id; trim(d); save(); render(true); } }));
+        if (on) h.body.appendChild(tags(gains(x)));
+      });
+    }
+    // 換了起點或家庭之後，分配超過的技能點收回來
+    function trim(d) {
+      var fx = R.fixed(d), a = d.alloc;
+      SKILLS.forEach(function (x) { var k = x[0]; if ((a[k] | 0) > 0 && (fx[k] || 0) + a[k] > PT_CAP) a[k] = Math.max(0, PT_CAP - (fx[k] || 0)); if (!(a[k] > 0)) delete a[k]; });
+      var over = R.used(d) - R.points(d), ks = Object.keys(a);
+      while (over > 0 && ks.length) { var k2 = ks[ks.length - 1]; a[k2]--; over--; if (a[k2] <= 0) { delete a[k2]; ks.pop(); } }
+    }
+    // —— 3 家庭背景 ——
+    function stepFam(st, d) {
+      var s = W.snap();
+      h.body.appendChild(Nn.p('家庭背景決定起始資金，還有家裡給你的東西。資金少的家庭，可以自由分配的技能點比較多。'));
+      FAMS.forEach(function (x) {
+        var on = d.fam === x.id;
+        h.body.appendChild(optRow({ icon: x.ic, title: x.n, sub: x.st, on: on, right: x.custom ? '自由設定' : W.nc(x.coin), k: 'fam-' + x.id, run: function () { d.fam = x.id; trim(d); save(); render(true); } }));
+        if (!on) return;
+        h.body.appendChild(tags(gains(x)));
+        if (x.custom) {
+          var mx = R.fundsMax(d), v = Math.round(cl(d.funds, 0, mx) / 1000) * 1000;
+          h.body.appendChild(stepper({ title: '起始資金', note: '0 到 ' + W.nc(mx) + '，一格 5,000', val: W.nc(v), k: 'funds', noSub: v <= 0, noAdd: v >= mx, sub: function () { d.funds = Math.max(0, v - 5000); save(); render(true); }, add: function () { d.funds = Math.min(mx, v + 5000); save(); render(true); } }));
+        }
+      });
+      if (d.fam) {
+        var t = R.funds(d);
+        if (st.born) h.body.appendChild(Nn.note('這個背景的起始資金是 ' + W.nc(t) + '。進城時身上已經先帶著 ' + W.nc(HOST0) + '，確認時' + (t > HOST0 ? '會再補 ' + W.nc(t - HOST0) : t < HOST0 ? '會收回 ' + W.nc(HOST0 - t) : '不用再調整') + '；現在身上有 ' + W.nc(s.coin) + '。'));
+        else h.body.appendChild(Nn.note('這段人生已經過了一陣子，起始資金不再調整（身上的 ' + W.nc(s.coin) + ' 不會變），只會套用技能、物品和天賦。'));
+      }
+    }
+    // —— 4 天賦抽卡 ——
+    function talCard(t, on, run) {
+      var E = Nn.el, b = E('button', { class: 'ns-tc ' + t.r, type: 'button', 'aria-pressed': on ? 'true' : 'false', 'data-k': 'tal-' + t.id }, [
+        E('span', { class: 'r', text: t.r, style: { color: RARE_C[t.r] } }), E('span', { class: 'ty', text: t.t + '天賦' }),
+        E('span', { class: 'g', text: { '學習': '📘', '藝術': '🎨', '音樂': '🎵', '社交': '🤝', '運動': '🏃', '科技': '💡', '商業': '📈', '生活': '🏡', '特殊事件': '🌠' }[t.t] || '✨', 'aria-hidden': 'true' }),
+        E('span', { class: 'n', text: t.n }), E('span', { class: 'd', text: t.d })]);
+      b.addEventListener('click', run);
+      return b;
+    }
+    function stepTal(st, d) {
+      var E = Nn.el, cards = R.cards(d, st.seed), cur = byId(TALENTS, d.pick);
+      h.body.appendChild(Nn.p('每位市民開始時可以免費抽一次天賦：一次三張，選一張帶走；不滿意可以重抽一次。不花霓幣，也跟任何真實金錢無關。'));
+      if (d.self) {
+        h.body.appendChild(Nn.note('自己選：直接挑一個普通天賦。普通天賦的成長幅度比較大，相關技能練到 LV.20、LV.50 會再變強。'));
+        TALENTS.filter(function (t) { return t.r === 'N'; }).forEach(function (t) {
+          h.body.appendChild(optRow({ icon: '🌱', title: t.n, sub: t.d + '（' + R.talLines(t.id, 0).join('、') + '）', on: d.pick === t.id, k: 'tal-' + t.id, run: function () { d.pick = t.id; save(); render(true); } }));
+        });
+        h.body.appendChild(Nn.btn(d.rolls ? '回去看抽到的卡' : '還是用抽的', function () { d.self = 0; d.pick = ''; save(); render(false); }, { once: false }));
+      } else if (!d.rolls) {
+        h.body.appendChild(Nn.btn('抽三張天賦卡', function () { d.rolls = 1; d.pick = ''; save(); render(false); }, { primary: true }));
+        h.body.appendChild(E('div', { style: { height: '8px' } }));
+        h.body.appendChild(Nn.btn('不抽了，自己選一個普通天賦', function () { d.self = 1; d.pick = ''; save(); render(false); }, { once: false }));
+      } else {
+        h.body.appendChild(E('div', { class: 'ns-cards', 'data-ns': 'cards' }, cards.map(function (id) { var t = byId(TALENTS, id); return talCard(t, d.pick === id, function () { d.pick = id; save(); render(true); }); })));
+        if (cur && cards.indexOf(cur.id) >= 0) h.body.appendChild(tags(R.talLines(cur.id, 0).concat(['相關技能 LV.20、LV.50 會再成長']), 'b'));
+        else h.body.appendChild(Nn.note('點一張卡選它。稀有度不代表人生優劣，普通天賦長期培養一樣會變強。'));
+        h.body.appendChild(E('div', { class: 'ns-row2' }, [
+          Nn.btn(d.rolls < 2 ? '重抽一次' : '已經重抽過了', function () { d.rolls = 2; d.pick = ''; save(); render(false); }, { dis: d.rolls >= 2 }),
+          Nn.btn('改成自己選', function () { d.self = 1; d.pick = ''; save(); render(false); }, { once: false })
+        ]));
+        if (d.rolls < 2) h.body.appendChild(Nn.note('重抽只有一次，會換掉現在這三張；重抽保證至少一張 SR 以上。'));
+      }
+      h.body.appendChild(Nn.row({ icon: '📊', title: '機率與全部天賦', sub: 'SSR 5%、SR 15%、R 35%、N 45%（每一張卡）', run: openOdds }));
+    }
+    function openOdds() {
+      var o = Nn.open({ kick: 'TALENT', title: '機率與全部天賦', sub: '每一張卡各自照這個機率決定稀有度' });
+      o.body.appendChild(Nn.kv(RARES.map(function (r) { return [r, Math.round(ODDS[r] * 100) + '%（共 ' + TALENTS.filter(function (t) { return t.r === r; }).length + ' 種）']; })));
+      o.body.appendChild(Nn.note('同一次抽到的三張不會重複。重抽的那一次如果沒有 SR 以上，第三張會換成 SR（75%）或 SSR（25%）。抽卡免費，每段人生只有一次。'));
+      RARES.forEach(function (r) {
+        o.body.appendChild(sec(r));
+        TALENTS.filter(function (t) { return t.r === r; }).forEach(function (t) { o.body.appendChild(Nn.kv([[t.n + '（' + t.t + '）', R.talLines(t.id, 0).join('、') + ' → 最高 ' + R.talLines(t.id, 2).join('、')]])); });
+      });
+    }
+    // —— 5 初始技能 ——
+    function stepSkill(st, d) {
+      var s = W.snap(), fx = R.fixed(d), total = R.points(d), used = R.used(d), E = Nn.el;
+      h.body.appendChild(Nn.p('你有 ' + total + ' 點可以自由分配，已經用了 ' + used + ' 點。一點是 ' + XP_PT + ' 經驗，每項技能起始最多 ' + PT_CAP + ' 點；之後要實際去做才會成長。'));
+      h.body.appendChild(Nn.bar(total ? used / total * 100 : 0));
+      h.body.appendChild(E('div', { class: 'ns-row2' }, [
+        Nn.btn('幫我平均分配', function () { var guard = 0; while (R.used(d) < R.points(d) && guard++ < 200) { var ks = SKILLS.map(function (x) { return x[0]; }).filter(function (k) { return R.canAdd(d, k); }); if (!ks.length) break; ks.sort(function (a, b) { return ((fx[a] || 0) + (d.alloc[a] | 0)) - ((fx[b] || 0) + (d.alloc[b] | 0)); }); d.alloc[ks[0]] = (d.alloc[ks[0]] | 0) + 1; } save(); render(true); }, { once: false, dis: used >= total }),
+        Nn.btn('清空重來', function () { d.alloc = {}; save(); render(true); }, { once: false, dis: !used })
+      ]));
+      SKILLS.forEach(function (x) {
+        var k = x[0], a = d.alloc[k] | 0, f = fx[k] || 0, cur = (s.skill && s.skill[k]) || 0, after = cur + Math.min(PT_CAP, f + a) * XP_PT;
+        h.body.appendChild(stepper({ title: x[1], note: (f ? '背景 +' + f + ' 點 · ' : '') + 'LV.' + R.lv(cur) + (after > cur ? ' → LV.' + R.lv(after) + '（+' + (after - cur) + ' 經驗）' : ''), val: a + ' 點', k: 'sk-' + k, noSub: !R.canSub(d, k), noAdd: !R.canAdd(d, k), sub: function () { d.alloc[k] = a - 1; if (d.alloc[k] <= 0) delete d.alloc[k]; save(); render(true); }, add: function () { d.alloc[k] = a + 1; save(); render(true); } }));
+      });
+      if (used < total) h.body.appendChild(Nn.note('還有 ' + (total - used) + ' 點沒分配。沒用掉的點數確認之後不會保留。'));
+    }
+    // —— 6 確認 ——
+    function planNow() {
+      var s = W.snap(), st = S().get(), card = makeCard(st, s, 1);
+      return { s: s, card: card, p: R.plan(draftOf(), { born: st.born, coin: s.coin, day: s.day, legacy: st.born ? readLegacy() : null, card: { id: 'start.idcard', n: '新霓市市民身分證', note: '市民編號 ' + card.no + '。僅供新霓市遊戲世界使用。' } }, st.seed) };
+    }
+    function stepOk(st, d) {
+      var E = Nn.el, x = planNow(), p = x.p, s = x.s;
+      if (!p.ok) {
+        h.body.appendChild(E('div', { class: 'ns-warn', text: '還不能確認：' + p.err + '。' }));
+        h.foot([Nn.btn('上一步', function () { go(4); }, { once: false }), Nn.btn('確認', null, { primary: true, dis: true })]);
+        return;
+      }
+      var sk = p.fx.skill || {}, C = G.NeonCatalog;
+      h.body.appendChild(Nn.p('確認之後這些設定會一次寫入，天賦和起始條件不能再改（世界模式之後還能調整）。'));
+      h.body.appendChild(Nn.kv([
+        ['世界模式', p.mode.n + (R.modeLines(p.mode.id, d.rules).length ? '：' + R.modeLines(p.mode.id, d.rules).join('、') : '')],
+        ['人生起點', p.path.n],
+        ['家庭背景', p.fam.n + '（' + p.fam.st + '）'],
+        ['天賦', p.tal.n + '（' + p.tal.r + ' · ' + p.tal.t + '）：' + R.talLines(p.tal.id, 0).join('、')]
+      ].concat(p.story ? [['來歷', p.story.n]] : [])));
+      h.body.appendChild(sec('你會得到'));
+      var get = [];
+      if (st.born) get.push(['霓幣', W.nc(s.coin) + ' → ' + W.nc(s.coin + p.delta) + '（起始資金 ' + W.nc(p.target) + '）']);
+      else get.push(['霓幣', '不變（' + W.nc(s.coin) + '）']);
+      if (Object.keys(sk).length) get.push(['技能', Object.keys(sk).map(function (k) { return SKN[k] + ' +' + xpShown(k, sk[k]); }).join('、') + ' 經驗']);
+      if (p.fx.attr) get.push(['能力', Object.keys(p.fx.attr).map(function (k) { return ATTRN[k] + ' +' + p.fx.attr[k]; }).join('、')]);
+      if (p.fx.rep) get.push(['地區聲望', Object.keys(p.fx.rep).map(function (k) { return DN[k] + ' +' + p.fx.rep[k]; }).join('、')]);
+      if (p.fx.clues) get.push(['線索', '+' + p.fx.clues]);
+      if (p.fx.items) get.push(['收藏', p.fx.items.map(function (it) { return it.n; }).join('、')]);
+      if (p.fx.inv) get.push(['背包', Object.keys(p.fx.inv).map(function (k) { return ((C && C.name(k)) || k) + ' ×' + p.fx.inv[k]; }).join('、')]);
+      h.body.appendChild(Nn.kv(get));
+      if (p.legacy) h.body.appendChild(E('div', { class: 'ns-warn', text: '上一段人生（' + p.legacy.from + '）留下的東西會一起帶進來：' + (p.legacy.coin ? W.nc(p.legacy.coin) : '') + (p.legacy.coin && p.legacy.items.length ? '、' : '') + p.legacy.items.map(function (it) { return it.n; }).join('、') + '。只會套用這一次。' }));
+      var left = R.points(d) - R.used(d);
+      if (left > 0) h.body.appendChild(Nn.note('提醒：還有 ' + left + ' 點技能點沒分配，確認之後不會保留。'));
+      if (lastErr) h.body.appendChild(E('div', { class: 'ns-warn', text: '沒有成功：' + lastErr + '。什麼都沒有改變，可以調整後再試一次。' }));
+      h.foot([Nn.btn('上一步', function () { go(4); }, { once: false }), Nn.btn('確認，開始這段人生', confirm, { primary: true })]);
+    }
+    function confirm() {
+      var x = planNow(), p = x.p, s = x.s, d = draftOf(), st = S().get();
+      if (st.done) { h.close('done'); return; }
+      if (!p.ok) { lastErr = p.err; render(true); return; }
+      var r;
+      QUIET++;
+      try { r = p.delta >= 0 ? W.earn(p.delta, p.memo, p.fx, 'start') : W.pay(-p.delta, p.memo, p.fx, 'start'); } finally { QUIET--; }
+      if (!r || !r.ok) { lastErr = (r && r.err) || '沒有成功'; render(true); return; }
+      // 數值已經結算成功，接著把設定寫進存檔
+      st = S().get();
+      st.done = s.day; st.mode = p.mode.id; st.rules = R.rules(d.rules); st.path = p.path.id; st.fam = p.fam.id; st.tal = p.tal.id; st.story = p.story ? p.story.id : '';
+      st.id = x.card; st.draft = null; st.hide = 1;
+      S().save(); ENV = null; finished = true;
+      if (p.legacy) useLegacy();
+      var L = G.NeonLib;
+      try { if (L && L.life) L.life.add('城市', '成為新霓市的正式市民，市民編號 ' + x.card.no + '。', 'start.citizen'); } catch (e) { warn(e); }
+      W.emit('start.done', { mode: p.mode.id, path: p.path.id, fam: p.fam.id, talent: p.tal.id, born: !!st.born });
+      W.emit('start.id', { no: x.card.no, n: 1 });
+      hlog('人生檔案建立完成：' + p.mode.n + '・' + p.path.n + '・' + p.fam.n + '，天賦「' + p.tal.n + '」。市民身分證 ' + x.card.no + ' 已核發。');
+      refresh();
+      showDone(p, x.card, !!st.born);
+    }
+    function showDone(p, card, born) {
+      var s = W.snap(), E = Nn.el;
+      h.clear(); h.setTitle('人生檔案建立完成', '市民編號 ' + card.no); h.el.setAttribute('data-step', 'done');
+      h.body.appendChild(cardView(card, s));
+      h.body.appendChild(Nn.p('市政府已經替你建立市民資料。' + p.mode.n + '的規則從現在開始生效，天賦「' + p.tal.n + '」也跟著你了。'));
+      h.body.appendChild(Nn.kv([
+        ['身分證', '已放進收藏，手機與市政府櫃台都能查看'],
+        ['住處', (s.homeName || '住處') + '（' + (DN[s.homeDist] || '') + '）' + (W.ui.has('home.listings') ? '，想換可以去看房' : '')],
+        ['手機', G.NeonPhone && typeof G.NeonPhone.open === 'function' ? '已開通，行動列的「手機」可以打開' : '手機功能' + SOON],
+        ['銀行帳戶', W.ui.has('bank.counter') ? '到霓虹中心區的中央銀行櫃台開戶' : '銀行' + SOON],
+        ['霓幣', W.nc(s.coin)]
+      ]));
+      if (born) {
+        h.foot([
+          Nn.btn('直接開始', function () { h.close('done'); toast('歡迎來到新霓市'); }, { once: false }),
+          Nn.btn('搭列車進城', function () { playIntro(function () { if (!h.closed) h.close('done'); hlog('你走出新霓市中央車站，城市在眼前展開。'); toast('歡迎來到新霓市'); }); }, { primary: true, once: false })
+        ]);
+      } else h.foot([Nn.btn('完成', function () { h.close('done'); }, { primary: true, once: false })]);
+    }
+    render(false);
+    return h;
+  }
+
+  // ================= 入城演出（canvas；約 20 秒，可跳過） =================
+  var VW = 390, CITY = null;
+  function hexA(hex, a) { var n = parseInt(String(hex).slice(1), 16) || 0; return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
+  function ease(p) { p = cl(p, 0, 1); return 1 - Math.pow(1 - p, 3); }
+  function grad(c, x0, y0, x1, y1, stops) { var g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach(function (s) { g.addColorStop(s[0], s[1]); }); return g; }
+  function glow(c, x, y, r, col, a) { var g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, hexA(col, a)); g.addColorStop(1, hexA(col, 0)); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+  function rr(c, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r); c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath(); }
+  function disc(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill(); }
+  function mkLayer(seed, minW, maxW, minH, maxH) {
+    var rnd = W.rng('start.intro:' + seed), out = [], x = 0;
+    while (x < 900) { var bw = minW + rnd() * (maxW - minW); out.push({ x: x, w: bw, h: minH + rnd() * (maxH - minH), s: Math.floor(rnd() * 997), top: Math.floor(rnd() * 4) }); x += bw + 2 + rnd() * 7; }
+    return { b: out, total: x };
+  }
+  function city() {
+    if (!CITY) {
+      var r = W.rng('start.intro:stars'), st = [], i;
+      for (i = 0; i < 70; i++) st.push([r(), r() * 0.82, 0.5 + r() * 1.1, r() * 6.28]);
+      CITY = { far: mkLayer('far', 14, 30, 26, 96), mid: mkLayer('mid', 20, 42, 44, 150), near: mkLayer('near', 28, 60, 60, 200), stars: st };
+    }
+    return CITY;
+  }
+  function sky(c, w, hz, t, tint) {
+    c.fillStyle = grad(c, 0, 0, 0, hz, [[0, '#04031A'], [0.5, '#140D40'], [0.84, '#3A1C6C'], [1, tint || '#7A3A8C']]); c.fillRect(0, 0, w, hz);
+    var S0 = city().stars, i;
+    c.fillStyle = '#DDE6FF';
+    for (i = 0; i < S0.length; i++) { c.globalAlpha = 0.3 + 0.5 * (0.5 + 0.5 * Math.sin(t * 1.7 + S0[i][3])); c.fillRect(S0[i][0] * w, S0[i][1] * hz, S0[i][2], S0[i][2]); }
+    c.globalAlpha = 1;
+  }
+  // 一排大樓（off 往左捲多少、baseY 地面、sc 放大倍率）
+  function layer(c, L, off, baseY, sc, fill, win, w) {
+    var tot = L.total * sc, o = ((off % tot) + tot) % tot, k, i, b, x, bw, bh, cols, rows, cx, ry, hs;
+    for (k = 0; k * tot - o < w; k++) for (i = 0; i < L.b.length; i++) {
+      b = L.b[i]; x = b.x * sc - o + k * tot; bw = b.w * sc; bh = b.h * sc;
+      if (x > w || x + bw < 0) continue;
+      c.fillStyle = fill; c.fillRect(x, baseY - bh, bw + 0.5, bh);
+      if (b.top === 1) c.fillRect(x + bw * 0.45, baseY - bh - 12 * sc, 1.6 * sc, 12 * sc);
+      else if (b.top === 2) { c.beginPath(); c.moveTo(x, baseY - bh); c.lineTo(x + bw / 2, baseY - bh - 9 * sc); c.lineTo(x + bw, baseY - bh); c.fill(); }
+      if (!win) continue;
+      c.fillStyle = win; cols = Math.max(1, Math.floor((bw - 3 * sc) / (6 * sc))); rows = Math.max(1, Math.floor((bh - 4 * sc) / (9 * sc))); hs = b.s;
+      for (cx = 0; cx < cols; cx++) for (ry = 0; ry < rows; ry++) { hs = (hs * 73 + 31) % 997; if (hs % 5 < 2) c.fillRect(x + 2.5 * sc + cx * 6 * sc, baseY - bh + 4 * sc + ry * 9 * sc, 2.6 * sc, 3.6 * sc); }
+    }
+  }
+  // 列車：fx＝車頭最前面的 x，y＝軌道，往左接 n 節；open＝車門打開的程度（null 就不畫門）
+  function train(c, fx, y, n, cw, ch, open) {
+    var gap = Math.max(3, cw * 0.03), i, k, x, dw, dx;
+    for (i = 0; i < n; i++) {
+      x = fx - (i + 1) * cw - i * gap;
+      c.fillStyle = '#C9D2F2';
+      if (i === 0) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - ch * 0.8); c.quadraticCurveTo(x, y - ch, x + ch * 0.2, y - ch); c.lineTo(x + cw * 0.7, y - ch); c.quadraticCurveTo(x + cw, y - ch * 0.92, x + cw, y - ch * 0.14); c.lineTo(x + cw, y); c.closePath(); c.fill(); }
+      else { rr(c, x, y - ch, cw, ch, ch * 0.2); c.fill(); }
+      c.fillStyle = '#171240'; rr(c, x + cw * 0.05, y - ch * 0.82, cw * (i === 0 ? 0.74 : 0.9), ch * 0.4, ch * 0.08); c.fill();
+      c.fillStyle = '#FFE7A6'; for (k = 0; k < (i === 0 ? 4 : 5); k++) c.fillRect(x + cw * 0.08 + k * cw * 0.17, y - ch * 0.77, cw * 0.13, ch * 0.3);
+      c.fillStyle = '#41E8FF'; c.fillRect(x + 1, y - ch * 0.3, cw - 2, Math.max(1.5, ch * 0.07));
+      c.fillStyle = '#FF4FD8'; c.fillRect(x + 1, y - ch * 0.19, cw - 2, Math.max(1, ch * 0.04));
+      if (open != null) {
+        dw = cw * 0.15; dx = x + cw * 0.5 - dw / 2;
+        c.fillStyle = '#8A93BE'; c.fillRect(dx, y - ch * 0.84, dw, ch * 0.8);
+        if (open > 0) { c.fillStyle = '#FFF4D6'; c.fillRect(dx + dw * (0.5 - 0.5 * open), y - ch * 0.84, dw * open, ch * 0.8); }
+      }
+    }
+    c.fillStyle = '#FFF4D6'; disc(c, fx - cw * 0.05, y - ch * 0.22, Math.max(1.5, ch * 0.07));
+  }
+  // 第一幕：城市外圍的長橋
+  function sceneOut(c, w, h, t, p) {
+    var hz = h * 0.6, C = city(), by = h * 0.7, i, k, x, fx, bg;
+    sky(c, w, hz, t);
+    c.fillStyle = 'rgba(255,244,214,.92)'; disc(c, w * 0.8, h * 0.14, 20);
+    glow(c, w * 0.8, h * 0.14, 60, '#FFF4D6', 0.22);
+    glow(c, w * 0.5, hz, w * 0.8, '#FF6FC8', 0.4);
+    layer(c, C.far, t * 5, hz, 0.42, '#1B1450', 'rgba(255,214,150,.8)', w);
+    layer(c, C.mid, t * 9 + 200, hz, 0.5, '#120D3A', 'rgba(143,246,255,.65)', w);
+    c.fillStyle = grad(c, 0, hz, 0, h, [[0, '#23124E'], [0.4, '#0C0A2C'], [1, '#05031A']]); c.fillRect(0, hz, w, h - hz);
+    for (i = 0; i < 28; i++) { c.globalAlpha = 0.16 + 0.22 * (0.5 + 0.5 * Math.sin(t * 2.2 + i)); c.fillStyle = i % 3 ? '#8FF6FF' : '#FF9CCB'; c.fillRect(((i * 97 + 13) % 390) / 390 * w, hz + 8 + ((i * 53) % 100) / 100 * (h - hz) * 0.26, 12 + (i % 5) * 6, 1.6); }
+    c.globalAlpha = 1;
+    // 橋塔、鋼索、橋面
+    var off = (t * 150) % 170;
+    c.strokeStyle = 'rgba(190,200,255,.42)'; c.lineWidth = 1;
+    for (x = -off - 170; x < w + 170; x += 170) {
+      c.fillStyle = '#2A2360'; c.fillRect(x - 5, by - 124, 10, 124 + h - by);
+      c.beginPath(); for (k = 1; k <= 5; k++) { c.moveTo(x, by - 120); c.lineTo(x - k * 15, by); c.moveTo(x, by - 120); c.lineTo(x + k * 15, by); } c.stroke();
+      c.fillStyle = Math.sin(t * 5 + x) > 0 ? '#FF5F6D' : '#7A2A3A'; c.fillRect(x - 2, by - 130, 4, 4);
+    }
+    c.fillStyle = '#3A3180'; c.fillRect(0, by, w, 7); c.fillStyle = '#1B1450'; c.fillRect(0, by + 7, w, 5);
+    // 列車（鏡頭跟著它）與車頭燈
+    fx = w * (0.16 + 0.66 * ease(p * 1.3)) + Math.sin(t * 2) * 2;
+    bg = c.createLinearGradient(fx, 0, fx + 130, 0); bg.addColorStop(0, 'rgba(255,244,214,.5)'); bg.addColorStop(1, 'rgba(255,244,214,0)');
+    c.fillStyle = bg; c.beginPath(); c.moveTo(fx - 2, by - 9); c.lineTo(fx + 130, by - 30); c.lineTo(fx + 130, by); c.lineTo(fx - 2, by - 3); c.closePath(); c.fill();
+    train(c, fx, by, 4, 74, 22, null);
+  }
+  // 第二幕：車窗外的天際線
+  function sceneWin(c, w, h, t) {
+    var C = city(), wx = w * 0.07, wy = h * 0.17, ww = w * 0.86, wh = h * 0.44, hz = wy + wh * 0.84, i, po, hx, sw, sx;
+    c.fillStyle = grad(c, 0, 0, 0, h, [[0, '#0D0A2A'], [1, '#07051C']]); c.fillRect(0, 0, w, h);
+    c.save(); c.translate(0, Math.sin(t * 11) * 1.1);
+    c.save(); rr(c, wx, wy, ww, wh, 30); c.clip();
+    sky(c, w, hz, t, '#B0478F');
+    c.fillStyle = '#0B0830'; c.fillRect(0, hz, w, wy + wh - hz);
+    glow(c, w * 0.5, hz, w * 0.7, '#FF6FC8', 0.35);
+    layer(c, C.far, t * 26, hz, 0.75, '#1E1658', 'rgba(255,214,150,.75)', w);
+    layer(c, C.mid, t * 60, hz + 14, 1, '#150F44', 'rgba(143,246,255,.7)', w);
+    layer(c, C.near, t * 130, wy + wh + 30, 1.3, '#0B0830', 'rgba(255,156,203,.6)', w);
+    po = (t * 520) % 300; c.fillStyle = 'rgba(6,4,22,.92)'; for (i = -1; i < 3; i++) c.fillRect(i * 300 + 300 - po, wy, 7, wh);
+    c.fillStyle = 'rgba(255,255,255,.05)'; c.beginPath(); c.moveTo(wx + ww * 0.16, wy); c.lineTo(wx + ww * 0.34, wy); c.lineTo(wx + ww * 0.1, wy + wh); c.lineTo(wx - ww * 0.08, wy + wh); c.closePath(); c.fill();
+    c.restore();
+    c.lineWidth = 7; c.strokeStyle = '#2C2466'; rr(c, wx, wy, ww, wh, 30); c.stroke();
+    c.lineWidth = 1.5; c.strokeStyle = 'rgba(143,246,255,.35)'; rr(c, wx + 5, wy + 5, ww - 10, wh - 10, 26); c.stroke();
+    for (i = 0; i < 4; i++) {   // 吊環
+      hx = w * (0.16 + i * 0.23); sw = Math.sin(t * 2.6 + i) * 4;
+      c.strokeStyle = '#4A4290'; c.lineWidth = 3; c.beginPath(); c.moveTo(hx, 0); c.lineTo(hx + sw, h * 0.085); c.stroke();
+      c.lineWidth = 3.5; c.strokeStyle = '#C9CFEE'; c.beginPath(); c.arc(hx + sw * 1.2, h * 0.085 + 11, 10, 0, 6.2832); c.stroke();
+    }
+    c.fillStyle = '#1C1650'; rr(c, wx - 6, wy + wh + 12, ww + 12, 12, 6); c.fill();
+    for (i = 0; i < 2; i++) {   // 座椅
+      sx = w * (0.08 + i * 0.47);
+      c.fillStyle = '#2A2170'; rr(c, sx, h * 0.72, w * 0.37, h * 0.32, 22); c.fill();
+      c.fillStyle = '#3A2F8C'; rr(c, sx + 10, h * 0.735, w * 0.37 - 20, h * 0.09, 14); c.fill();
+      c.fillStyle = 'rgba(255,79,216,.5)'; c.fillRect(sx + 18, h * 0.842, w * 0.37 - 36, 2);
+    }
+    c.restore();
+  }
+  // 第三幕：六區掠影（每一區一張剪影）
+  var VIG = {
+    sea: function (c, w, h, gy, t, col) {
+      var cx = w * 0.6, cy = gy - 122, r = 96, i, a, x, y;
+      c.fillStyle = 'rgba(255,244,214,.88)'; disc(c, w * 0.2, h * 0.2, 17);
+      c.strokeStyle = '#3A3180'; c.lineWidth = 6; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx - 46, gy); c.moveTo(cx, cy); c.lineTo(cx + 46, gy); c.stroke();
+      c.strokeStyle = hexA(col, 0.95); c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, r, 0, 6.2832); c.stroke();
+      c.lineWidth = 1.2;
+      for (i = 0; i < 12; i++) {
+        a = t * 0.5 + i * Math.PI / 6;
+        c.strokeStyle = hexA(col, 0.6); c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); c.stroke();
+        c.fillStyle = i % 2 ? '#FF9CCB' : '#FFE7A6'; rr(c, cx + Math.cos(a) * r - 7, cy + Math.sin(a) * r - 2, 14, 12, 4); c.fill();
+      }
+      c.fillStyle = '#FFE7A6'; disc(c, cx, cy, 6);
+      c.fillStyle = '#1B1450'; c.fillRect(0, gy, w, 16);
+      for (i = 0; i < 6; i++) { c.strokeStyle = hexA(col, 0.55 - i * 0.07); c.lineWidth = 2; c.beginPath(); for (x = 0; x <= w; x += 8) { y = gy + 36 + i * 30 + Math.sin(x * 0.03 + t * 2 + i) * 5; if (x) c.lineTo(x, y); else c.moveTo(x, y); } c.stroke(); }
+    },
+    academy: function (c, w, h, gy, t, col) {
+      var tx = w * 0.52, i;
+      [[w * 0.27, 80], [w * 0.78, 58]].forEach(function (d) {
+        c.fillStyle = hexA(col, 0.16); c.strokeStyle = hexA(col, 0.85); c.lineWidth = 2;
+        c.beginPath(); c.arc(d[0], gy, d[1], Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+        c.lineWidth = 1; for (i = 1; i < 4; i++) { c.beginPath(); c.ellipse(d[0], gy, d[1] * i / 4, d[1], 0, Math.PI, 0); c.stroke(); }
+        c.beginPath(); c.moveTo(d[0] - d[1] * 0.87, gy - d[1] * 0.5); c.lineTo(d[0] + d[1] * 0.87, gy - d[1] * 0.5); c.stroke();
+      });
+      c.fillStyle = '#1B1450'; c.fillRect(tx - 10, gy - 236, 20, 236);
+      c.fillStyle = '#FFE7A6'; for (i = 0; i < 12; i++) if (i % 3) c.fillRect(tx - 5, gy - 224 + i * 18, 10, 6);
+      for (i = 0; i < 3; i++) { c.strokeStyle = hexA(i % 2 ? '#FF9CCB' : col, 0.85); c.lineWidth = 2; c.beginPath(); c.ellipse(tx, gy - 196 + i * 46, 48 - i * 7, 10, Math.sin(t * 1.3 + i) * 0.25, 0, 6.2832); c.stroke(); }
+      c.fillStyle = Math.sin(t * 6) > 0 ? '#FF5F6D' : '#5A2030'; disc(c, tx, gy - 242, 3.5);
+      c.fillStyle = '#8FF6FF'; disc(c, tx + Math.cos(t * 1.4) * 90, gy - 250 + Math.sin(t * 1.4) * 24, 2.5);
+    },
+    port: function (c, w, h, gy, t, col) {
+      var i, bx, sw, x, hy;
+      for (i = 0; i < 4; i++) {
+        bx = w * (0.14 + i * 0.24); sw = Math.sin(t * 1.6 + i * 1.7) * 0.42;
+        c.fillStyle = hexA(i % 2 ? '#FF9CCB' : col, 0.2); c.beginPath(); c.moveTo(bx, gy - 252); c.lineTo(bx + Math.sin(sw) * 252 - 48, gy); c.lineTo(bx + Math.sin(sw) * 252 + 48, gy); c.closePath(); c.fill();
+        c.fillStyle = '#FFE7A6'; c.fillRect(bx - 6, gy - 258, 12, 8);
+      }
+      c.fillStyle = '#4A4290'; c.fillRect(w * 0.06, gy - 264, w * 0.88, 5); c.fillRect(w * 0.06, gy - 264, 5, 264); c.fillRect(w * 0.94 - 5, gy - 264, 5, 264);
+      c.fillStyle = '#2A2170'; c.beginPath(); c.moveTo(w * 0.12, gy); c.lineTo(w * 0.88, gy); c.lineTo(w * 0.96, gy + 34); c.lineTo(w * 0.04, gy + 34); c.closePath(); c.fill();
+      c.fillStyle = hexA(col, 0.95); c.fillRect(w * 0.12, gy - 2, w * 0.76, 3);
+      c.fillStyle = '#FFE7A6'; for (i = 0; i < 5; i++) { x = w * 0.5 + (i - 2) * 26; rr(c, x - 5, gy - 34 - Math.abs(Math.sin(t * 4 + i)) * 6, 10, 30, 5); c.fill(); }
+      for (i = 0; i < 16; i++) {
+        x = w * (0.04 + i * 0.062); hy = gy + 84 + (i % 3) * 9;
+        c.fillStyle = '#0B0830'; disc(c, x, hy, 12); c.fillRect(x - 12, hy + 6, 24, h - hy);
+        if (i % 2 === 0) { c.strokeStyle = i % 4 ? '#8FF6FF' : '#FF9CCB'; c.lineWidth = 3; c.beginPath(); c.moveTo(x + 11, hy - 4); c.lineTo(x + 11 + Math.sin(t * 5 + i) * 7, hy - 30); c.stroke(); }
+      }
+    },
+    green: function (c, w, h, gy, t, col) {
+      var cx = w * 0.5, cy = gy - 40, i, s, ww, hh, q, yy, hw, kx = w * 0.78, ky = h * 0.2;
+      for (i = 5; i >= 0; i--) { s = 0.2 + i * 0.17 + ((t * 0.12) % 0.17); ww = w * s; hh = h * 0.52 * s; c.strokeStyle = hexA(col, 0.18 + 0.12 * (5 - i)); c.lineWidth = 3; rr(c, cx - ww / 2, cy - hh * 0.62, ww, hh, ww * 0.42); c.stroke(); }
+      c.strokeStyle = '#6A62A8'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(cx - 6, cy + 20); c.lineTo(cx - w * 0.36, h); c.moveTo(cx + 6, cy + 20); c.lineTo(cx + w * 0.36, h); c.stroke();
+      for (i = 0; i < 8; i++) { q = (i + ((t * 0.8) % 1)) / 8; q = q * q; yy = cy + 20 + q * (h - cy - 20); hw = 6 + q * w * 0.36; c.strokeStyle = 'rgba(106,98,168,.6)'; c.lineWidth = 1 + q * 4; c.beginPath(); c.moveTo(cx - hw, yy); c.lineTo(cx + hw, yy); c.stroke(); }
+      c.strokeStyle = '#4A4290'; c.lineWidth = 3; c.beginPath(); c.moveTo(kx, 0); c.lineTo(kx, ky - 24); c.stroke();
+      c.fillStyle = '#F2ECD8'; disc(c, kx, ky, 24); c.strokeStyle = '#3A3180'; c.lineWidth = 3; c.beginPath(); c.arc(kx, ky, 24, 0, 6.2832); c.stroke();
+      c.strokeStyle = '#1B1450'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(kx, ky); c.lineTo(kx + 10, ky - 6); c.moveTo(kx, ky); c.lineTo(kx - 2, ky - 17); c.stroke();
+      c.fillStyle = '#FFE7A6'; for (i = 0; i < 3; i++) { c.globalAlpha = Math.sin(t * 9 + i * 2.1) > -0.3 ? 0.9 : 0.2; c.fillRect(w * (0.12 + i * 0.13), h * 0.19, 24, 4); }
+      c.globalAlpha = 1;
+    },
+    alley: function (c, w, h, gy, t) {
+      var i, x, u, ly, q;
+      [[0.02, 0.21, 112], [0.25, 0.24, 152], [0.51, 0.2, 122], [0.73, 0.26, 166]].forEach(function (b, j) {
+        var bx = w * b[0], bw = w * b[1], bh = b[2];
+        c.fillStyle = j % 2 ? '#1B1450' : '#221A5C'; c.fillRect(bx, gy - bh, bw, bh);
+        c.fillStyle = '#FFE7A6'; for (i = 0; i < 3; i++) c.fillRect(bx + 10 + i * (bw - 20) / 3, gy - bh + 16, (bw - 20) / 3 - 8, 16);
+        c.fillStyle = 'rgba(255,214,150,.88)'; c.fillRect(bx + bw * 0.22, gy - 40, bw * 0.56, 40);
+        c.fillStyle = j % 2 ? '#B9543E' : '#8C3E5E'; c.beginPath(); c.moveTo(bx - 6, gy - 44); c.lineTo(bx + bw + 6, gy - 44); c.lineTo(bx + bw, gy - 60); c.lineTo(bx, gy - 60); c.closePath(); c.fill();
+        c.globalAlpha = 0.72 + 0.28 * Math.sin(t * 4 + j); c.fillStyle = j % 2 ? '#41E8FF' : '#FF4FD8'; c.fillRect(bx + bw - 13, gy - bh + 40, 9, 46); c.globalAlpha = 1;
+      });
+      c.strokeStyle = 'rgba(232,185,138,.7)'; c.lineWidth = 1.2; c.beginPath();
+      for (x = 0; x <= w; x += 10) { u = (x / w - 0.5) * 2; ly = gy - 236 + 36 * (1 - u * u); if (x) c.lineTo(x, ly); else c.moveTo(x, ly); } c.stroke();
+      for (i = 0; i < 8; i++) {
+        x = w * (0.06 + i * 0.126); u = (x / w - 0.5) * 2; ly = gy - 236 + 36 * (1 - u * u) + 11 + Math.sin(t * 2 + i) * 1.5;
+        glow(c, x, ly, 22, i % 2 ? '#FF8A5C' : '#FFC46B', 0.5);
+        c.fillStyle = i % 2 ? '#FF8A5C' : '#FFC46B'; c.beginPath(); c.ellipse(x, ly, 8, 10, 0, 0, 6.2832); c.fill();
+      }
+      c.fillStyle = '#fff'; for (i = 0; i < 5; i++) { q = (t * 0.5 + i * 0.2) % 1; c.globalAlpha = (1 - q) * 0.3; disc(c, w * 0.37 + Math.sin(i * 3 + q * 4) * 8, gy - 44 - q * 70, 6 + q * 10); }
+      c.globalAlpha = 1;
+    },
+    core: function (c, w, h, gy, t, col) {
+      layer(c, city().mid, 40, gy, 1.4, '#150F44', 'rgba(143,246,255,.55)', w);
+      [[0.1, 0.2, 300], [0.4, 0.22, 384], [0.7, 0.2, 330]].forEach(function (b, j) {
+        var bx = w * b[0], bw = w * b[1], bh = b[2], i, k, hs = 7 + j * 13;
+        c.fillStyle = '#0E0A34'; c.fillRect(bx, gy - bh, bw, bh);
+        c.fillStyle = hexA(col, 0.95); c.fillRect(bx, gy - bh, bw, 3);
+        c.fillStyle = 'rgba(255,231,166,.75)';
+        for (i = 0; i < 5; i++) for (k = 0; k < Math.floor(bh / 15) - 1; k++) { hs = (hs * 73 + 31) % 997; if (hs % 5 < 3) c.fillRect(bx + 8 + i * (bw - 16) / 5, gy - bh + 14 + k * 15, (bw - 16) / 5 - 5, 7); }
+      });
+      c.fillStyle = '#2A2360'; c.fillRect(w * 0.3, gy - 170, w * 0.1, 9); c.fillRect(w * 0.62, gy - 226, w * 0.08, 9);
+      [[0.12, 252, '#FF4FD8'], [0.72, 286, '#41E8FF']].forEach(function (b, j) {
+        var bx = w * b[0], by = gy - b[1];
+        c.fillStyle = hexA(b[2], 0.25 + 0.12 * Math.sin(t * 3 + j * 2)); c.fillRect(bx, by, w * 0.16, 64);
+        c.strokeStyle = hexA(b[2], 0.9); c.lineWidth = 1.5; c.strokeRect(bx, by, w * 0.16, 64);
+        c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(bx, by + ((t * 40 + j * 20) % 64), w * 0.16, 1.5);
+      });
+    }
+  };
+  function vignette(c, w, h, k, t, pi) {
+    var col = DC[k], gy = h * 0.64, S0 = city().stars, i;
+    c.fillStyle = grad(c, 0, 0, 0, h, [[0, '#05031A'], [0.5, '#120C38'], [1, '#07051C']]); c.fillRect(0, 0, w, h);
+    glow(c, w * 0.5, gy, w * 0.95, col, 0.42);
+    c.fillStyle = '#DDE6FF'; for (i = 0; i < 40; i++) { c.globalAlpha = 0.3 + 0.4 * (0.5 + 0.5 * Math.sin(t * 1.7 + S0[i][3])); c.fillRect(S0[i][0] * w, S0[i][1] * gy * 0.7, S0[i][2], S0[i][2]); }
+    c.globalAlpha = 1;
+    c.fillStyle = '#07051C'; c.fillRect(0, gy, w, h - gy);
+    c.save(); c.translate((1 - ease(pi / 0.3)) * 46, 0);
+    VIG[k](c, w, h, gy, t, col);
+    c.restore();
+  }
+  // 第四幕：列車進站
+  function sceneSta(c, w, h, t, p) {
+    var py = h * 0.7, i, x;
+    c.fillStyle = grad(c, 0, 0, 0, h, [[0, '#0A0726'], [0.6, '#17104A'], [1, '#090620']]); c.fillRect(0, 0, w, h);
+    c.strokeStyle = 'rgba(143,246,255,.3)'; c.lineWidth = 2;
+    for (i = 0; i < 6; i++) { c.beginPath(); c.ellipse(w * 0.5, h * 0.36, w * (0.55 + i * 0.17), h * (0.2 + i * 0.045), 0, Math.PI, 0); c.stroke(); }
+    for (i = 0; i < 5; i++) {
+      x = w * (0.1 + i * 0.2);
+      c.fillStyle = grad(c, 0, h * 0.2, 0, py, [[0, 'rgba(255,244,214,.16)'], [1, 'rgba(255,244,214,0)']]); c.beginPath(); c.moveTo(x - 16, h * 0.2); c.lineTo(x + 16, h * 0.2); c.lineTo(x + 70, py); c.lineTo(x - 70, py); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255,244,214,.92)'; c.fillRect(x - 16, h * 0.2, 32, 4);
+    }
+    rr(c, w * 0.26, h * 0.27, w * 0.48, 40, 10); c.fillStyle = '#120C38'; c.fill(); c.strokeStyle = '#8FF6FF'; c.lineWidth = 2; c.stroke();
+    c.fillStyle = '#FF4FD8'; c.fillRect(w * 0.31, h * 0.27 + 18.5, w * 0.38, 3); c.fillStyle = '#8FF6FF'; disc(c, w * 0.5, h * 0.27 + 20, 8); c.fillStyle = '#120C38'; disc(c, w * 0.5, h * 0.27 + 20, 4);
+    c.fillStyle = '#05031A'; c.fillRect(0, py - 8, w, 14);
+    train(c, -30 + (w * 0.93 + 30) * ease(Math.min(1, p / 0.8)), py, 3, 250, 88, p > 0.84 ? Math.min(1, (p - 0.84) / 0.12) : 0);
+    c.fillStyle = grad(c, 0, py, 0, h, [[0, '#2A2360'], [1, '#120C38']]); c.fillRect(0, py + 4, w, h - py);
+    c.fillStyle = '#FFD86B'; c.fillRect(0, py + 16, w, 4);
+    c.fillStyle = 'rgba(255,216,107,.4)'; for (x = 0; x < w; x += 26) c.fillRect(x, py + 27, 16, 3);
+    [0.1, 0.9].forEach(function (q) { c.fillStyle = '#1B1450'; c.fillRect(w * q - 9, h * 0.2, 18, h * 0.8); c.fillStyle = '#41E8FF'; c.fillRect(w * q - 9, h * 0.46, 18, 3); });
+  }
+  // 第五幕：整座城市
+  function sceneEnd(c, w, h, t) {
+    var C = city(), hz = h * 0.72, i, bx, a, q;
+    sky(c, w, hz, t, '#C7528F');
+    c.fillStyle = '#0B0830'; c.fillRect(0, hz, w, h - hz);
+    glow(c, w * 0.5, hz, w, '#FF6FC8', 0.45);
+    for (i = 0; i < 4; i++) {
+      bx = w * (0.15 + i * 0.24); a = Math.sin(t * 0.9 + i * 1.3) * 0.5;
+      c.fillStyle = i % 2 ? 'rgba(143,246,255,.10)' : 'rgba(255,156,203,.10)'; c.beginPath(); c.moveTo(bx - 4, hz); c.lineTo(bx + Math.sin(a) * h * 0.7 - 40, hz - h * 0.7); c.lineTo(bx + Math.sin(a) * h * 0.7 + 40, hz - h * 0.7); c.lineTo(bx + 4, hz); c.closePath(); c.fill();
+    }
+    layer(c, C.far, t * 3, hz, 0.9, '#1E1658', 'rgba(255,214,150,.75)', w);
+    layer(c, C.mid, t * 5 + 120, hz + 12, 1.25, '#150F44', 'rgba(143,246,255,.7)', w);
+    layer(c, C.near, t * 8 + 60, h + 12, 1.5, '#0B0830', 'rgba(255,156,203,.55)', w);
+    for (i = 0; i < 24; i++) { q = (t * 0.12 + i * 0.137) % 1; c.globalAlpha = (1 - q) * 0.7; c.fillStyle = i % 3 ? '#8FF6FF' : '#FF9CCB'; c.fillRect(((i * 61) % 97) / 97 * w, h * (0.95 - q * 0.8), 2, 2); }
+    c.globalAlpha = 1;
+  }
+  var SCENE_LEN = { out: 4, win: 4, dist: 1.2, sta: 2.8, end: 2 };
+  // 畫 t 秒那一格（w×h 是畫布的邏輯大小）；fade＝要不要畫換幕的淡入淡出。回傳 R.scene(t)
+  function introFrame(c, w, h, t, fade) {
+    var sc = R.scene(t), len = SCENE_LEN[sc.k], tt = (sc.k === 'dist' ? sc.pi : sc.p) * len, a;
+    c.globalAlpha = 1; c.clearRect(0, 0, w, h);
+    if (sc.k === 'out') sceneOut(c, w, h, t, sc.p);
+    else if (sc.k === 'win') sceneWin(c, w, h, t);
+    else if (sc.k === 'dist') vignette(c, w, h, TOUR[sc.i], t, sc.pi);
+    else if (sc.k === 'sta') sceneSta(c, w, h, t, sc.p);
+    else sceneEnd(c, w, h, t);
+    if (fade) {
+      a = Math.max(0, 1 - tt / 0.3); if (sc.k !== 'end') a = Math.max(a, 1 - (len - tt) / 0.22);
+      if (a > 0) { c.fillStyle = 'rgba(5,3,26,' + Math.min(1, a).toFixed(3) + ')'; c.fillRect(0, 0, w, h); }
+    }
+    return sc;
+  }
+  // 減少動態時的五張靜態畫面（第三張把六區排成一頁）
+  var STILL_T = [2.6, 6, 9, 17.95, 19.6];
+  function introStill(c, w, h, i) {
+    if (i !== 2) { introFrame(c, w, h, STILL_T[i], false); return; }
+    var cw = w / 2, ch = h * 0.66 / 3, y0 = h * 0.12, s = cw / w;
+    c.globalAlpha = 1; c.fillStyle = '#05031A'; c.fillRect(0, 0, w, h);
+    TOUR.forEach(function (k, j) {
+      var x = (j % 2) * cw, y = y0 + Math.floor(j / 2) * ch;
+      c.save(); c.beginPath(); c.rect(x + 4, y + 4, cw - 8, ch - 8); c.clip();
+      c.translate(x, y + ch * 0.74 - h * s * 0.64); c.scale(s, s);
+      vignette(c, w, h, k, 3 + j, 1);
+      c.restore();
+      c.strokeStyle = hexA(DC[k], 0.85); c.lineWidth = 1.5; c.strokeRect(x + 4, y + 4, cw - 8, ch - 8);
+      c.fillStyle = 'rgba(5,3,26,.72)'; c.fillRect(x + 4, y + 4, cw - 8, 24);
+      c.fillStyle = '#F2F4FF'; c.font = '700 13px "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif'; c.textBaseline = 'middle'; c.fillText(DN[k], x + 12, y + 17);
+    });
+  }
+  var introOn = null;
+  // 播一次入城演出；播完或跳過之後呼叫 onEnd。沒有畫布的環境直接呼叫 onEnd
+  function playIntro(onEnd) {
+    var fin = false, raf = 0, tmr = 0;
+    function end() { if (fin) return; fin = true; introOn = null; if (typeof onEnd === 'function') try { onEnd(); } catch (e) { warn(e); } }
+    if (!HAS_DOC || !N()) { end(); return null; }
+    if (introOn) return introOn;
+    css();
+    var E = N().el, s = W.snap(), red = reduced(), name = String((s && s.me && s.me.name) || '').slice(0, 12);
+    var cv = E('canvas', { 'aria-hidden': 'true' }), cap = E('div', { class: 'ns-cap', 'aria-live': 'polite' }), bar = E('i');
+    var skip = E('button', { class: 'ns-skip', type: 'button', text: '跳過' }), next = E('button', { class: 'ns-next', type: 'button', text: '下一幕' });
+    var ttl = E('div', { class: 'ns-ttl' }, [E('b', { text: '歡迎來到新霓市' }), E('span', { text: name ? '市民 ' + name + '，旅途愉快' : '旅途愉快' })]);
+    var stage = E('div', { class: 'ns-stage' }, [cv, E('div', { class: 'ns-top' }, [E('span', { class: 'ns-kick', text: 'ARRIVING · NEON CITY' }), skip]), ttl, cap, red ? next : null, E('div', { class: 'ns-pb' }, [bar])]);
+    var box = E('div', { class: 'ns-intro', role: 'dialog', 'aria-modal': 'true', 'aria-label': '入城演出', 'data-ns': 'intro', 'data-mode': red ? 'still' : 'play' }, [stage]);
+    document.body.appendChild(box);
+    var c = null; try { c = cv.getContext('2d'); } catch (e) { c = null; }
+    if (!c) { box.remove(); end(); return null; }
+    var vh = 844, idx = 0, t0 = 0, lastCap = null;
+    function size() {
+      var r = stage.getBoundingClientRect(), w = Math.max(160, r.width), h = Math.max(240, r.height), dpr = Math.min(2, G.devicePixelRatio || 1), k = w / VW;
+      vh = h / k; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); c.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
+    }
+    function setCap(t) { if (t !== lastCap) { lastCap = t; cap.textContent = t; } }
+    function close() {
+      if (fin) return;
+      if (raf && G.cancelAnimationFrame) G.cancelAnimationFrame(raf); if (tmr) clearTimeout(tmr);
+      G.removeEventListener('resize', onSize); document.removeEventListener('keydown', onKey, true);
+      box.remove(); end();
+    }
+    function still() {
+      introStill(c, VW, vh, idx);
+      setCap(idx === 2 ? '六區掠影：每一區都有自己的樣子' : idx === 4 ? '' : R.caption(R.scene(STILL_T[idx])));
+      ttl.className = 'ns-ttl' + (idx === 4 ? ' on' : '');
+      next.textContent = idx === 4 ? '進入城市' : '下一幕（' + (idx + 1) + '／5）';
+      bar.style.width = ((idx + 1) / 5 * 100) + '%'; box.setAttribute('data-scene', SCENES[idx][0]);
+    }
+    function frame(ts) {
+      if (fin) return;
+      if (!t0) t0 = ts;
+      var t = (ts - t0) / 1000;
+      if (t >= INTRO_SEC) { close(); return; }
+      var sc = introFrame(c, VW, vh, t, true);
+      setCap(sc.k === 'end' ? '' : R.caption(sc));
+      if (sc.k === 'end' && ttl.className !== 'ns-ttl on') ttl.className = 'ns-ttl on';
+      bar.style.width = (t / INTRO_SEC * 100).toFixed(1) + '%'; box.setAttribute('data-scene', sc.k);
+      loop();
+    }
+    function loop() { if (G.requestAnimationFrame) raf = G.requestAnimationFrame(frame); else tmr = setTimeout(function () { frame(now()); }, 33); }
+    function onSize() { size(); if (red) still(); }
+    function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }
+    skip.addEventListener('click', close);
+    next.addEventListener('click', function () { if (idx >= 4) { close(); return; } idx++; still(); });
+    G.addEventListener('resize', onSize); document.addEventListener('keydown', onKey, true);
+    size();
+    if (red) still(); else loop();
+    try { skip.focus({ preventScroll: true }); } catch (e2) {}
+    introOn = { el: box, close: close, still: red };
+    return introOn;
+  }
+
+  // ================= 市民身分證（id.card） =================
+  function bad(err) { return { ok: false, err: err || '沒有成功' }; }
+  function child(ctx, after) { return { venue: ctx && ctx.venue, obj: ctx && ctx.obj, room: ctx && ctx.room, done: after }; }
+  // 補發／換發（或第一次申辦）：工本費＋時間，一次結算；一天一次
+  function issue() {
+    var s = W.snap(); if (!inCity(s)) return bad('還沒進城');
+    var st = S().get(), chk = R.reissue(st.id, s), first = !st.id;
+    if (!chk.ok) return chk;
+    var card = makeCard(st, s, first ? 1 : (st.id.n | 0) + 1);
+    var r = W.pay(REISSUE_FEE, first ? '身分證申辦工本費' : '身分證換發工本費', { min: REISSUE_MIN, itemsDel: ['start.idcard'], items: [{ id: 'start.idcard', n: '新霓市市民身分證', cat: '證件', from: '新霓市市政府', note: '市民編號 ' + card.no + '。僅供新霓市遊戲世界使用。' }] }, 'start');
+    if (!r.ok) return bad(r.err);
+    st = S().get(); st.id = card; S().save();
+    W.emit('start.id', { no: card.no, n: card.n });
+    hlog(first ? '市政府櫃台核發了你的市民身分證（' + card.no + '）。' : '市政府櫃台換發了新的市民身分證（第 ' + card.n + ' 次發證）。');
+    refresh();
+    return { ok: true, err: '', card: card };
+  }
+  function openCard(ctx) {
+    var Nn = N(); if (!Nn) return null;
+    if (!inCity()) return needCity('市民身分證');
+    css();
+    var changed = false, h = Nn.open({ kick: 'CITIZEN ID', title: '市民身分證', onClose: function () { done(ctx, changed); } });
+    h.el.setAttribute('data-ns', 'card');
+    function redo() { if (!h.closed) render(); }
+    function doIssue() { var r = issue(); if (r.ok) { changed = true; toast('新的身分證拿到了'); } else toast(r.err); redo(); }
+    function render() {
+      var s = W.snap(), st = S().get(), c = st.id, counter = atCounter(ctx), chk = R.reissue(c, s), m = byId(MODES, st.mode) || MODES[0], t = st.done && st.tal ? byId(TALENTS, st.tal) : null;
+      h.clear();
+      if (!c) {
+        h.setTitle('市民身分證', '還沒有核發');
+        h.body.appendChild(Nn.p(st.born && !st.done ? '完成新人生設定之後，市政府會核發你的市民身分證。' : '這段人生還沒有辦過市民身分證。可以補做人生設定（免費核發），或是到市政府櫃台申辦。'));
+        if (!st.done) h.body.appendChild(Nn.row({ icon: '✨', title: st.born ? '開始新人生設定' : '補做人生設定', sub: '世界模式、家庭背景、天賦抽卡、初始技能', run: function () { openSetup({ done: function (ch) { if (ch) changed = true; redo(); } }); } }));
+        h.body.appendChild(Nn.row({ icon: '🪪', title: '在櫃台申辦身分證', sub: '工本費 ' + W.nc(REISSUE_FEE) + '、' + REISSUE_MIN + ' 分鐘', right: W.nc(REISSUE_FEE), dis: !counter || !chk.ok, why: !counter ? '要到霓虹中心區的市政府櫃台辦理' : chk.err, once: true, run: doIssue }));
+        return;
+      }
+      h.setTitle('市民身分證', c.no);
+      h.body.appendChild(cardView(c, s));
+      h.body.appendChild(Nn.kv([
+        ['姓名', c.name], ['市民編號', c.no], ['居住行政區', DN[c.dist] || '新霓市'], ['發證日期', dateText(c.day) + (c.n > 1 ? '（第 ' + c.n + ' 次發證）' : '')],
+        ['城市權限', 'LEVEL ' + pad(R.level(s.rep), 2) + '（六區聲望合計每 60 升一級）'], ['身分狀態', '正式市民'], ['世界模式', m.n], ['天賦', t ? t.n : '沒有登記']
+      ]));
+      if (c.name !== s.me.name || (DIST.indexOf(s.homeDist) >= 0 && c.dist !== s.homeDist)) h.body.appendChild(Nn.note('證件上的資料跟現在不一樣了（搬家或改了名字）。到市政府櫃台換發就會更新。'));
+      h.body.appendChild(Nn.row({ icon: '🪪', title: '補發／換發身分證', sub: '照現在的住處與造型重新發證：工本費 ' + W.nc(REISSUE_FEE) + '、' + REISSUE_MIN + ' 分鐘', right: W.nc(REISSUE_FEE), dis: !counter || !chk.ok, why: !counter ? '要到霓虹中心區的市政府櫃台辦理（霓光設計館附近）' : chk.err, once: true, run: doIssue }));
+      h.body.appendChild(Nn.note('這張證件只在新霓市這個遊戲世界裡使用，是虛構的遊戲證件。'));
+    }
+    render();
+    return h;
+  }
+
+  // ================= 世界模式（start.modes） =================
+  // 換世界模式（或調整沙盒規則）。不會重新發放任何起始條件；換過之後要過 SWITCH_DAYS 個遊戲日才能再換
+  function switchMode(id, rules) {
+    var s = W.snap(); if (!inCity(s)) return bad('還沒進城');
+    var st = S().get(), m = byId(MODES, id), nr, sw, r;
+    if (!m) return bad('沒有這個模式');
+    if (m.soon) return bad(m.n + '還在' + SOON);
+    nr = m.custom ? R.rules(isObj(rules) ? rules : st.rules) : R.rules(st.rules);
+    if (m.id === st.mode && (!m.custom || JSON.stringify(nr) === JSON.stringify(R.rules(st.rules)))) return bad('現在就是這個設定');
+    if (m.story && m.id !== st.mode) return bad('故事人生只能在新人生設定時選');
+    sw = R.canSwitch(st, s.day); if (!sw.ok) return bad(sw.err);
+    r = W.apply({ flags: { 'start.mode': m.id } }, '', 'start'); if (!r.ok) return bad(r.err);
+    st = S().get(); st.mode = m.id; st.modeDay = s.day; st.rules = nr;
+    if (isObj(st.draft)) { st.draft.mode = m.id; st.draft.rules = cp(nr); if (!m.story) st.draft.story = ''; }
+    S().save(); ENV = null;
+    W.emit('start.mode', { id: m.id, n: m.n });
+    hlog('世界模式換成「' + m.n + '」。');
+    refresh();
+    return { ok: true, err: '' };
+  }
+  function modTable() { return N().kv(MODKEYS.map(function (k) { return [k[1], mult(W.mod(k[0], {}))]; })); }
+  function openModes(ctx) {
+    var Nn = N(); if (!Nn) return null;
+    if (!inCity()) return needCity('世界模式');
+    css();
+    var changed = false, h = Nn.open({ kick: 'WORLD MODE', title: '世界模式', onClose: function () { done(ctx, changed); } });
+    h.el.setAttribute('data-ns', 'modes');
+    function ask(m) {
+      var rules = R.rules(S().get().rules), same = m.id === S().get().mode;
+      var c = Nn.open({ kick: 'WORLD MODE', title: same ? '調整沙盒規則' : '換成「' + m.n + '」？', sub: m.d, tapOut: false });
+      c.el.setAttribute('data-ns', 'mode-ask');
+      function body() {
+        var ls = R.modeLines(m.id, rules);
+        c.clear();
+        c.body.appendChild(sec(same ? '調整之後' : '換了之後'));
+        c.body.appendChild(tags(ls.length ? ls : ['照城市原本的行情，沒有加減']));
+        if (m.custom) [['price', '物價', '買東西的價錢'], ['wage', '薪水', '打工與上班的收入'], ['rent', '房租', '每期要繳的租金'], ['xp', '技能經驗', '練習時成長的速度']].forEach(function (x) {
+          var v = R.rule(rules[x[0]]);
+          c.body.appendChild(stepper({ title: x[1], note: x[2], val: mult(v), k: 'rule-' + x[0], noSub: v <= 0.5, noAdd: v >= 1.5, sub: function () { rules[x[0]] = R.rule(v - 0.1); body(); }, add: function () { rules[x[0]] = R.rule(v + 0.1); body(); } }));
+        });
+        c.body.appendChild(Nn.note('只會改變之後的物價、薪水、房租和成長速度，不會重新發放起始資金、技能點或物品。確認之後要過 ' + SWITCH_DAYS + ' 個遊戲日才能再調整。'));
+        c.foot([
+          Nn.btn('先不要', function () { c.close(); }, { once: false }),
+          Nn.btn(same ? '套用規則' : '確認更換', function () { var r = switchMode(m.id, rules); if (r.ok) { changed = true; c.close(); toast(same ? '沙盒規則更新了' : '世界模式換成' + m.n); if (!h.closed) render(); } else { toast(r.err); body(); } }, { primary: true })
+        ]);
+      }
+      body();
+    }
+    function render() {
+      var s = W.snap(), st = S().get(), cur = byId(MODES, st.mode) || MODES[0], sw = R.canSwitch(st, s.day), lines = R.modeLines(cur.id, st.rules);
+      h.clear(); h.setTitle('世界模式', '目前：' + cur.n);
+      h.body.appendChild(Nn.p(cur.d));
+      h.body.appendChild(tags(lines.length ? lines : ['照城市原本的行情，沒有加減']));
+      h.body.appendChild(Nn.note(sw.ok ? '換模式只會改變之後的物價、薪水、房租和成長速度，不會重新發放起始資金或物品。換了之後要過 ' + SWITCH_DAYS + ' 個遊戲日才能再換。' : sw.err + '。'));
+      if (cur.custom) h.body.appendChild(Nn.row({ icon: '🎚️', title: '調整沙盒規則', sub: '物價、薪水、房租、技能經驗（0.5 到 1.5 倍）', dis: !sw.ok, why: sw.err, run: function () { ask(cur); } }));
+      h.body.appendChild(sec('全部模式'));
+      MODES.forEach(function (m) {
+        var on = m.id === cur.id, why = on ? '' : m.soon ? SOON + '：' + m.d : m.story ? '只能在新人生設定時選' : !sw.ok ? sw.err : '';
+        h.body.appendChild(optRow({ icon: m.ic, title: m.n, sub: m.d, on: on, onText: '✓ 目前', right: m.soon ? SOON : '', dis: !!why, why: why, k: 'mode-' + m.id, run: function () { if (on) { toast('現在就是' + m.n); return; } ask(m); } }));
+      });
+      h.body.appendChild(sec('現在實際的倍率'));
+      h.body.appendChild(modTable());
+      h.body.appendChild(Nn.note('這是世界模式、天賦和其他系統加在一起的結果。個別技能或個別地區另外的加成不列在這裡。'));
+    }
+    render();
+    return h;
+  }
+
+  // ================= 市政府櫃台（start.gov） =================
+  function openGov(ctx) {
+    var Nn = N(); if (!Nn) return null;
+    if (!inCity()) return needCity('新霓市市政府');
+    css();
+    var changed = false, counter = atCounter(ctx);
+    var h = Nn.open({ kick: 'CITY HALL', title: '新霓市市政府', sub: counter ? '市民服務櫃台' : '線上市民服務', onClose: function () { done(ctx, changed); } });
+    h.el.setAttribute('data-ns', 'gov');
+    function back(ch) { if (ch) changed = true; if (!h.closed) render(); }
+    function render() {
+      var s = W.snap(), st = S().get(), m = byId(MODES, st.mode) || MODES[0], t = st.done && st.tal ? byId(TALENTS, st.tal) : null, path = byId(PATHS, st.path), fam = byId(FAMS, st.fam), story = byId(STORIES, st.story), stage = t ? talStage(t) : 0, lines = R.modeLines(m.id, st.rules), chk = R.reissue(st.id, s);
+      h.clear();
+      h.body.appendChild(Nn.p(counter ? '「您好，這裡是市民服務櫃台。要查資料，還是辦證件？」' : '這裡可以查你的市民資料和世界設定。辦證件要親自到霓虹中心區的市政府櫃台（霓光設計館附近）。'));
+      h.body.appendChild(sec('市民資料'));
+      h.body.appendChild(Nn.kv([
+        ['姓名', s.me.name], ['市民編號', st.id ? st.id.no : '還沒有核發'], ['戶籍', (s.homeName || '住處') + '（' + (DN[s.homeDist] || '新霓市') + '）'],
+        ['人生起點', path ? path.n : '沒有登記'], ['家庭背景', fam ? fam.n : '沒有登記'], ['天賦', t ? t.n + '（' + t.r + ' · ' + t.t + '）' : '沒有登記'],
+        ['登記日期', st.done ? dateText(st.done) : '還沒完成人生設定']
+      ].concat(story ? [['來歷', story.n]] : [])));
+      if (t) {
+        h.body.appendChild(sec('天賦效果'));
+        h.body.appendChild(tags(R.talLines(t.id, stage), 'b'));
+        h.body.appendChild(Nn.note('成長階段 ' + (stage + 1) + '／3。' + (stage < 2 ? '相關技能（' + (t.grow === '*' ? '任何一項' : t.grow.map(function (k) { return SKN[k]; }).join('、')) + '）練到 LV.' + (stage ? 50 : 20) + ' 會再變強。' : '已經是最高階段。')));
+      }
+      h.body.appendChild(sec('世界設定'));
+      h.body.appendChild(Nn.kv([['世界模式', m.n], ['模式效果', lines.length ? lines.join('、') : '照城市原本的行情'], ['離線時的城市', '完全暫停（離開遊戲時世界不會變化）']]));
+      h.body.appendChild(modTable());
+      h.body.appendChild(Nn.note('上面是現在實際的倍率（世界模式、天賦和其他系統加在一起）。'));
+      h.body.appendChild(sec(counter ? '櫃台服務' : '服務項目'));
+      if (!st.done) h.body.appendChild(Nn.row({ icon: '✨', title: st.born ? '新人生設定' : '補做人生設定', sub: '世界模式、家庭背景、天賦抽卡、初始技能', run: function () { openSetup({ done: back }); } }));
+      h.body.appendChild(Nn.row({ icon: '🪪', title: '查看市民身分證', sub: st.id ? st.id.no : '還沒有核發', run: function () { openCard(child(ctx, back)); } }));
+      h.body.appendChild(Nn.row({ icon: '🖨️', title: st.id ? '補發／換發身分證' : '申辦身分證', sub: '工本費 ' + W.nc(REISSUE_FEE) + '、' + REISSUE_MIN + ' 分鐘；照現在的住處與造型發證', right: W.nc(REISSUE_FEE), dis: !counter || !chk.ok, why: !counter ? '要親自到市政府櫃台辦理' : chk.err, once: true, run: function () { var r = issue(); if (r.ok) { changed = true; toast('新的身分證拿到了'); render(); openCard(child(ctx, back)); } else { toast(r.err); render(); } } }));
+      h.body.appendChild(Nn.row({ icon: '🌐', title: '世界模式', sub: '目前：' + m.n, run: function () { openModes(child(ctx, back)); } }));
+      h.body.appendChild(Nn.row({ icon: '💾', title: '存檔管理', sub: '三個手動存檔欄位、匯出與匯入', run: function () { openSaves({ done: back, from: 'gov' }); } }));
+      h.body.appendChild(Nn.row({ icon: '🚆', title: '重看入城演出', sub: '約 ' + INTRO_SEC + ' 秒，可以跳過', dis: !HAS_DOC, why: SOON, run: function () { playIntro(); } }));
+    }
+    render();
+    return h;
+  }
+
+  // ================= 存檔管理（start.saves） =================
+  var SAVE_WAIT = 700;       // 本體的自動存檔延後 500 毫秒才寫；等它寫完再複製
+  var loadingText = null;    // 正在讀取某一格：離開頁面前再寫一次，免得被別的存檔動作蓋掉
+  function realTime(ms) { if (!ms) return '時間不明'; var d = new Date(ms); return d.getFullYear() + '/' + pad(d.getMonth() + 1, 2) + '/' + pad(d.getDate(), 2) + ' ' + pad(d.getHours(), 2) + ':' + pad(d.getMinutes(), 2); }
+  function slotInfo(n) { return R.slotRead(lsGet(KEY_SLOT + n)); }
+  function curSave() { var t = lsGet(KEY_SAVE), r; if (!t) return null; try { r = R.checkSave(JSON.parse(t)); } catch (e) { return null; } return r.ok ? r.save : null; }
+  function sumLine(s) { return s ? s.date + ' ' + s.hm + ' · ' + W.nc(s.coin) + (s.dist ? ' · ' + DN[s.dist] : '') : ''; }
+  // 先讓本體把目前的進度寫進自動存檔，再做 fn
+  function flushSave(fn) { if (inCity()) { try { S().save(); } catch (e) { warn(e); } setTimeout(fn, SAVE_WAIT); } else setTimeout(fn, 0); }
+  function saveToSlot(n, cb) {
+    n = n | 0; if (n < 1 || n > SLOTS) { cb(bad('沒有這個欄位')); return; }
+    flushSave(function () {
+      var sv = curSave(), p;
+      if (!sv) { cb(bad('找不到目前的進度（這台裝置上還沒有自動存檔）')); return; }
+      p = R.slotPack(sv, now()); if (!p.ok) { cb(bad(p.err)); return; }
+      if (!lsSet(KEY_SLOT + n, p.text)) { cb(bad('裝置空間不夠，沒有存成功')); return; }
+      cb({ ok: true, err: '', sum: R.sum(sv) });
+    });
+  }
+  function putSlot(n, save, at) {
+    n = n | 0; if (n < 1 || n > SLOTS) return bad('沒有這個欄位');
+    var p = R.slotPack(save, at || now()); if (!p.ok) return bad(p.err);
+    return lsSet(KEY_SLOT + n, p.text) ? { ok: true, err: '' } : bad('裝置空間不夠，沒有存成功');
+  }
+  function delSlot(n) { n = n | 0; if (n < 1 || n > SLOTS) return bad('沒有這個欄位'); return lsDel(KEY_SLOT + n) ? { ok: true, err: '' } : bad('這台裝置不能刪除存檔'); }
+  // 讀取某一格：把它寫回自動存檔的位置，然後重新載入頁面（回到標題畫面按「繼續」）
+  function loadSlot(n) {
+    var sl = slotInfo(n | 0); if (!sl) return bad('這一格是空的'); if (!sl.ok) return bad(sl.err);
+    var text = JSON.stringify(sl.save);
+    loadingText = text;
+    setTimeout(function () {
+      if (!lsSet(KEY_SAVE, text)) { loadingText = null; toast('裝置空間不夠，沒有讀取成功'); return; }
+      try { G.location.reload(); } catch (e) { warn('不能重新載入頁面：', e); }
+    }, inCity() ? SAVE_WAIT : 30);
+    return { ok: true, err: '' };
+  }
+  function download(name, text) {
+    if (!HAS_DOC) return false;
+    try {
+      var blob = new G.Blob([text], { type: 'application/json' }), url = G.URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = name; a.style.display = 'none'; document.body.appendChild(a); a.click();
+      setTimeout(function () { try { a.remove(); G.URL.revokeObjectURL(url); } catch (e) {} }, 2000);
+      return true;
+    } catch (e) { warn('不能下載檔案：', e); return false; }
+  }
+  // 確認用的小面板
+  function confirmBox(o) {
+    var Nn = N(), c = Nn.open({ kick: o.kick || 'SAVE DATA', title: o.title, sub: o.sub, tapOut: false });
+    c.el.setAttribute('data-ns', 'confirm');
+    (o.lines || []).forEach(function (t) { c.body.appendChild(Nn.p(t)); });
+    if (o.note) c.body.appendChild(Nn.note(o.note));
+    c.foot([Nn.btn('取消', function () { c.close(); }, { once: false }), Nn.btn(o.yes || '確認', function (b) { o.run(c, b); }, { primary: true })]);
+    return c;
+  }
+  function openOffline() {
+    var Nn = N(); if (!Nn) return null;
+    var h = Nn.open({ kick: 'OFFLINE', title: '離線時的城市', sub: '你不在的時候，新霓市怎麼過' });
+    h.el.setAttribute('data-ns', 'offline');
+    h.body.appendChild(Nn.p('新霓市的時間跟著你的行動前進。離開遊戲時世界會停在那一刻，不會因為沒上線而錯過或損失任何東西，也不會因為掛著不玩而多出收入或道具。'));
+    OFFS.forEach(function (o) { h.body.appendChild(optRow({ icon: o[3] ? '⏳' : '⏸️', title: o[1], sub: o[2], on: !o[3], onText: '✓ 使用中', right: SOON, dis: !!o[3], why: SOON + '：' + o[2], run: function () { toast('目前就是「' + o[1] + '」'); } })); });
+    h.body.appendChild(Nn.note('其他三種模式需要城市在背景自己運轉，還沒做好之前不能選。'));
+    return h;
+  }
+  function openAway(ms) {
+    var Nn = N(), s = W.snap(); if (!Nn || !inCity(s)) return null;
+    unpill('away');
+    var h = Nn.open({ kick: 'WELCOME BACK', title: '歡迎回來', sub: '你離開了 ' + R.away(ms) });
+    h.el.setAttribute('data-ns', 'away');
+    h.body.appendChild(Nn.p('這段時間城市照常運轉：'));
+    R.awayLines(s, ms).forEach(function (t) { h.body.appendChild(Nn.p('・' + t)); });
+    h.body.appendChild(Nn.kv([['你的時間', '停在離開的那一刻（第 ' + s.day + ' 天 ' + s.hhmm + '）'], ['離線期間', '沒有任何收入、道具或進度變化']]));
+    h.body.appendChild(Nn.row({ icon: '🌙', title: '離線時的城市', sub: '目前：完全暫停', run: openOffline }));
+    h.foot([Nn.btn('繼續這一天', function () { h.close(); }, { primary: true, once: false })]);
+    return h;
+  }
+  // 匯入：text 是檔案內容。格式對了就讓玩家選要放進哪一格（不會直接蓋掉目前的進度）
+  function importText(text, after) {
+    var Nn = N(), r = R.importDoc(text), h;
+    if (!Nn) return r;
+    if (!r.ok) {
+      h = Nn.open({ kick: 'IMPORT', title: '這個檔案不能匯入', sub: r.err });
+      h.el.setAttribute('data-ns', 'import-bad');
+      h.body.appendChild(Nn.p('沒有匯入任何東西，原本的存檔都沒有變。'));
+      h.body.appendChild(Nn.note('請選從「匯出」下載的 .json 檔。'));
+      return r;
+    }
+    h = Nn.open({ kick: 'IMPORT', title: '匯入存檔', sub: R.sumText(r.sum), tapOut: false });
+    h.el.setAttribute('data-ns', 'import');
+    h.body.appendChild(Nn.kv([['市民', r.sum.name], ['進度', '第 ' + r.sum.day + ' 天 · ' + r.sum.date + ' ' + r.sum.hm], ['霓幣', W.nc(r.sum.coin)], ['匯出時間', r.at ? realTime(r.at) : '時間不明']]));
+    h.body.appendChild(Nn.p('要放進哪一個欄位？放進去之後再按「讀取」才會換成這份進度。'));
+    [1, 2, 3].forEach(function (n) {
+      var sl = slotInfo(n);
+      h.body.appendChild(Nn.row({ icon: '💾', title: '放進欄位 ' + n, sub: sl ? (sl.ok ? '會蓋掉：' + R.sumText(sl.sum) : '會蓋掉壞掉的資料') : '空的', once: true, run: function () { var p = putSlot(n, r.save, r.at || now()); h.close(); toast(p.ok ? '已經匯入到欄位 ' + n : p.err); if (after) after(p.ok); } }));
+    });
+    return r;
+  }
+  function openSaves(ctx) {
+    var Nn = N(); if (!Nn) return null;
+    css();
+    var changed = false, busy = false, msg = '';
+    var h = Nn.open({ kick: 'SAVE DATA', title: inCity() ? '存檔與世界設定' : '存檔與設定', onClose: function () { done(ctx, changed); } });
+    h.el.setAttribute('data-ns', 'saves');
+    function redo() { if (!h.closed) render(); }
+    function doExport(save) { var d = R.exportDoc(save, now()); if (!d.ok) { toast(d.err); return; } if (download(d.name, d.text)) toast('已經下載：' + d.name); else showText(d); }
+    // 不能下載檔案的裝置：把內容列出來讓玩家自己複製
+    function showText(d) {
+      var c = Nn.open({ kick: 'EXPORT', title: '匯出存檔', sub: d.name });
+      c.el.setAttribute('data-ns', 'export-text');
+      c.body.appendChild(Nn.p('這台裝置不能直接下載檔案。把下面的文字全部複製起來，存成 .json 檔就可以了。'));
+      c.body.appendChild(Nn.el('textarea', { readonly: true, rows: '8', 'aria-label': '存檔內容', style: { width: '100%', boxSizing: 'border-box', borderRadius: '12px', border: '0', padding: '10px', font: '12px/1.5 monospace', color: '#DDE2FF', background: 'rgba(0,0,0,.35)' }, text: d.text }));
+    }
+    function fileBtn() {
+      var E = Nn.el, inp = E('input', { class: 'ns-file', type: 'file', accept: '.json,application/json', 'aria-label': '選擇要匯入的存檔檔案' });
+      inp.addEventListener('change', function () {
+        var f = inp.files && inp.files[0]; if (!f) return;
+        if (f.size > MAXFILE) { importText(new Array(MAXFILE + 2).join(' '), redo); inp.value = ''; return; }
+        var fr = new G.FileReader();
+        fr.onload = function () { importText(String(fr.result || ''), function (ok) { if (ok) changed = true; redo(); }); inp.value = ''; };
+        fr.onerror = function () { toast('讀不到這個檔案'); inp.value = ''; };
+        fr.readAsText(f);
+      });
+      return E('label', { class: 'nui-b ns-filel' }, ['匯入存檔檔案', inp]);
+    }
+    function slotCard(n, cur) {
+      var E = Nn.el, sl = slotInfo(n), kids = [E('div', { class: 'nui-code', text: 'SLOT ' + n }), E('div', { class: 'nui-ct', text: '欄位 ' + n + (sl ? sl.ok ? '：' + R.sumText(sl.sum) : '：資料壞了' : '：空的') })];
+      if (sl && sl.ok) kids.push(E('div', { class: 'nui-s', text: sumLine(sl.sum) }), E('div', { class: 'nui-note', style: { margin: '4px 0 0' }, text: '存檔時間 ' + realTime(sl.at) }));
+      else if (sl) kids.push(E('div', { class: 'nui-s', text: sl.err + '。可以刪除，或用新的進度蓋掉。' }));
+      var bSave = Nn.btn(busy ? '存檔中…' : sl ? '存入（蓋掉）' : '把目前進度存到這裡', function () {
+        if (sl) confirmBox({ title: '蓋掉欄位 ' + n + '？', sub: sl.ok ? R.sumText(sl.sum) : '這一格的資料壞了', lines: ['這一格原本的存檔會換成目前的進度' + (cur ? '（' + R.sumText(cur) + '）' : '') + '，換掉之後救不回來。'], yes: '蓋掉並存檔', run: function (c) { c.close(); doSave(n); } });
+        else doSave(n);
+      }, { once: false, dis: busy || !cur, why: cur ? '' : '還沒有進度', primary: !sl });
+      var rowA = [bSave], rowB = [];
+      if (sl) {
+        rowA.push(Nn.btn('讀取', function () {
+          confirmBox({ title: '讀取欄位 ' + n + '？', sub: R.sumText(sl.sum), lines: ['目前的進度' + (cur ? '（' + R.sumText(cur) + '）' : '') + '會換成這一格的存檔，頁面會重新載入，回到標題畫面後按「繼續」。', '如果目前的進度還想留著，請先把它存到別的欄位。'], yes: '讀取並重新載入', run: function (c, b) { var r = loadSlot(n); if (!r.ok) { toast(r.err); c.close(); redo(); return; } if (b) b.textContent = '讀取中…'; } });
+        }, { once: false, dis: busy || !sl.ok, why: sl.ok ? '' : '資料壞了' }));
+        rowB.push(Nn.btn('匯出', function () { doExport(sl.save); }, { once: false, dis: !sl.ok }));
+        rowB.push(Nn.btn('刪除', function () { confirmBox({ title: '刪除欄位 ' + n + '？', sub: sl.ok ? R.sumText(sl.sum) : '這一格的資料壞了', lines: ['刪掉之後救不回來。目前的進度不受影響。'], yes: '刪除', run: function (c) { var r = delSlot(n); c.close(); toast(r.ok ? '欄位 ' + n + ' 清空了' : r.err); redo(); } }); }, { once: false }));
+      }
+      kids.push(E('div', { class: 'ns-row2' }, rowA)); if (rowB.length) kids.push(E('div', { class: 'ns-row2' }, rowB));
+      return E('div', { class: 'nui-card', 'data-ns': 'slot', 'data-slot': String(n) }, kids);
+    }
+    function doSave(n) {
+      if (busy) return;
+      busy = true; msg = ''; render();
+      saveToSlot(n, function (r) { busy = false; msg = r.ok ? '已經存到欄位 ' + n + '：' + R.sumText(r.sum) : '沒有存成功：' + r.err; toast(r.ok ? '已經存到欄位 ' + n : r.err); redo(); });
+    }
+    function render() {
+      var city0 = inCity(), s = W.snap(), sv = curSave(), cur = sv ? R.sum(sv) : null, st = city0 ? S().get() : null, m, y = h.body.scrollTop;
+      if (city0 && s) cur = R.sum({ me: s.me, day: s.day, min: s.min, coin: s.coin, dist: s.dist });   // 城裡用現在的狀態當摘要（自動存檔慢半秒）
+      h.clear();
+      h.body.appendChild(sec('目前的進度'));
+      h.body.appendChild(Nn.kv(cur ? [['市民', cur.name], ['進度', '第 ' + cur.day + ' 天 · ' + cur.date + ' ' + cur.hm], ['霓幣', W.nc(cur.coin)]] : [['進度', '這台裝置上還沒有存檔']]));
+      h.body.appendChild(Nn.note('進度會自動存在這台裝置上。下面的三個欄位是你自己另外留的備份，換裝置或清除瀏覽器資料之前，記得先匯出。'));
+      h.body.appendChild(Nn.el('div', { class: 'ns-row2' }, [Nn.btn('匯出目前進度', function () { flushSave(function () { var v = curSave(); if (v) doExport(v); else toast('找不到目前的進度'); }); }, { once: false, dis: !cur, why: '還沒有進度' }), fileBtn()]));
+      if (msg) h.body.appendChild(Nn.el('div', { class: 'ns-warn', role: 'status', text: msg }));
+      h.body.appendChild(sec('手動存檔'));
+      [1, 2, 3].forEach(function (n) { h.body.appendChild(slotCard(n, cur)); });
+      if (city0) {
+        m = byId(MODES, st.mode) || MODES[0];
+        h.body.appendChild(sec('世界與人生'));
+        if (!st.done) h.body.appendChild(Nn.row({ icon: '✨', title: st.born ? '新人生設定' : '補做人生設定', sub: st.born ? '世界模式、家庭背景、天賦抽卡、初始技能' : '這段人生還沒做過設定；做一次就好，不會動到你現有的霓幣', run: function () { openSetup({ done: function (ch) { if (ch) changed = true; redo(); } }); } }));
+        h.body.appendChild(Nn.row({ icon: '🌐', title: '世界模式', sub: '目前：' + m.n, run: function () { openModes({ done: function (ch) { if (ch) changed = true; redo(); } }); } }));
+        h.body.appendChild(Nn.row({ icon: '🪪', title: '市民身分證', sub: st.id ? st.id.no : '還沒有核發', run: function () { openCard({ done: redo }); } }));
+        h.body.appendChild(Nn.row({ icon: '🏛️', title: '市民資料與世界設定', sub: '市政府的線上服務', run: function () { openGov({ done: redo }); } }));
+        h.body.appendChild(Nn.row({ icon: '🌙', title: '離線時的城市', sub: '目前：完全暫停', run: openOffline }));
+        h.body.appendChild(Nn.row({ icon: '🚆', title: '重看入城演出', sub: '約 ' + INTRO_SEC + ' 秒，可以跳過', dis: !HAS_DOC, why: SOON, run: function () { playIntro(); } }));
+      } else h.body.appendChild(Nn.note('世界模式、市民身分證這些設定，要進城之後從 城市選單 › 存檔與世界設定 打開。'));
+      h.body.scrollTop = y;
+    }
+    render();
+    return h;
+  }
+
+  // ================= 本體事件、離線、登記 =================
+  var seenAt = 0;
+  function touchSeen(force) { var t = now(); if (!force && t - seenAt < 20000) return; seenAt = t; lsSet(KEY_SEEN, String(t)); }
+  function onEvt(type, snap) {
+    ENV = null;
+    if (type === 'life') {
+      var st = S().get();
+      st.born = Math.max(1, snap.day | 0); st.seed = newSeed(snap); st.hide = 0; S().save();
+      touchSeen(true); pillSync();
+      return;
+    }
+    if (type === 'load') {
+      var last = Number(lsGet(KEY_SEEN)) || 0, t = now(), away = last && t > last ? t - last : 0;
+      touchSeen(true); pillSync();
+      if (away >= AWAY_MIN) {
+        hlog('歡迎回來。你離開了 ' + R.away(away) + '，這段時間城市照常運轉；你的時間停在離開的那一刻。');
+        pill('away', { icon: '🌙', title: '歡迎回來', sub: '你離開了 ' + R.away(away) + ' · 城市照常運轉', run: function () { openAway(away); } });
+      } else unpill('away');
+      return;
+    }
+    touchSeen(false);
+  }
+  // 手機 App：只登記手機保留清單裡有的 id（清單由 phone.js 提供）
+  function regPhone() {
+    var P = G.NeonPhone; if (!P || typeof P.app !== 'function') return;
+    var list = Array.isArray(P.APPS) ? P.APPS : Array.isArray(P.RESERVED) ? P.RESERVED : Array.isArray(P.ids) ? P.ids : null, ids = null;
+    if (list) ids = list.map(function (x) { return isObj(x) ? String(x.id || '') : String(x); });
+    function pick(c) { for (var i = 0; i < c.length; i++) if (ids ? ids.indexOf(c[i]) >= 0 : i === 0) return c[i]; return ''; }
+    var a = pick(['idcard', 'id', 'citizen', 'gov']), b = pick(['saves', 'save', 'backup']);
+    try {
+      if (a) P.app({ id: a, n: '市民證', icon: '🪪', sub: '身分證與市民資料', order: 80, open: function () { openGov({}); } });
+      if (b && ids) P.app({ id: b, n: '存檔', icon: '💾', sub: '手動存檔、匯出與匯入', order: 95, open: function () { openSaves({}); } });
+    } catch (e) { warn('手機 App 沒有登記成功：', e); }
+  }
+
+  G.NeonStart = {
+    v: 1, R: R,
+    // 世界模式與天賦（world-systems.md §2）
+    mode: function () { var m = curMode(); return { id: m.id, n: m.n }; },
+    talent: function () { var t = curTalent(); return t ? { id: t.id, n: t.n, r: t.r, stage: talStage(t) } : null; },
+    // 這段人生的設定狀態：{ born, done, pending, mode, path, fam, talent, id }
+    status: function () {
+      if (!inCity()) return null;
+      var st = S().get();
+      return { born: !!st.born, done: !!st.done, pending: !!(st.born && !st.done), mode: st.mode, path: st.path, fam: st.fam, talent: st.done ? st.tal : '', story: st.story, id: st.id ? cp(st.id) : null };
+    },
+    id: function () { if (!inCity()) return null; var c = S().get().id; return c ? cp(c) : null; },
+    setup: function (ctx) { return openSetup(ctx || {}); },
+    card: function (ctx) { return openCard(ctx || {}); },
+    modes: function (ctx) { return openModes(ctx || {}); },
+    gov: function (ctx) { return openGov(ctx || {}); },
+    saves: function (ctx) { return openSaves(ctx || {}); },
+    intro: function (onEnd) { return playIntro(onEnd); },
+    switchMode: switchMode, reissue: issue,
+    // 存檔欄位（1–3）
+    slot: function (n) { var s = slotInfo(n | 0); return s ? { ok: s.ok, err: s.err, at: s.at, sum: s.sum, size: s.size } : null; },
+    saveSlot: saveToSlot, loadSlot: loadSlot, delSlot: delSlot,
+    importText: importText,
+    away: openAway, offline: openOffline
+  };
+
+  W.sys({
+    id: 'start',
+    init: function () {},
+    on: function (type, snap) { try { onEvt(type, snap); } catch (e) { warn('處理事件出錯：', type, e); } },
+    ui: {
+      'id.card': function (ctx) { return openCard(ctx); },
+      'start.modes': function (ctx) { return openModes(ctx); },
+      'start.gov': function (ctx) { return openGov(ctx); },
+      'start.saves': function (ctx) { return openSaves(ctx); }
+    }
+  });
+  W.ready(function () {
+    W.mods.push(modFn);
+    regPhone();
+    if (!HAS_DOC) return;
+    // 離開頁面：記下現在的時間（回來時算離開了多久）；正在讀取存檔欄位時把那一格再寫一次
+    var leave = function () { if (loadingText) lsSet(KEY_SAVE, loadingText); if (inCity()) touchSeen(true); };
+    G.addEventListener('pagehide', leave);
+    G.addEventListener('beforeunload', leave);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && inCity()) touchSeen(true); });
+  });
 })();

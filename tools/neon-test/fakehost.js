@@ -206,7 +206,8 @@ function makeWorld(o) {
 
   // NeonWorld 的測試接縫：W.load 從硬碟讀 os/neon/ 底下的檔案（不存在就失敗）；boot 預設關掉，只載測試自己指定的檔案
   const lazy = [], ran = {};
-  const cfg = { load: (p) => { const rel = 'os/neon/' + p; if (ran[rel]) return true; if (!fs.existsSync(path.join(ROOT, rel))) return false; ran[rel] = 1; lazy.push(rel); run(rel); return true; } };
+  const cfg = { load: (p) => { const rel = 'os/neon/' + p; if (ran[rel]) return true; if (o.packs === false && /^w\//.test(p)) return false;   // packs:false → 不載真的資料包（只測自己登記的）
+    if (!fs.existsSync(path.join(ROOT, rel))) return false; ran[rel] = 1; lazy.push(rel); run(rel); return true; } };
   if (o.boot !== true) cfg.boot = Array.isArray(o.boot) ? o.boot.slice() : false;   // boot: true＝照 world.js 的清單全部載（lib、venue、kit、全部系統）
   win.NeonWorldCfg = cfg;
 

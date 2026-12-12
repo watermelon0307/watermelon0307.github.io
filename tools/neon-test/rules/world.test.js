@@ -6,7 +6,7 @@
 
 module.exports = async function (t) {
   const fake = t.fake;
-  const mk = (o) => t.world(o);
+  const mk = (o) => t.world(Object.assign({ packs: false }, o));   // 不載 os/neon/w/ 裡真的資料包，只測測試自己登記的
   const j = (v) => JSON.parse(JSON.stringify(v));
   const flush = (w) => w.flush();
 
