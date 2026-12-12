@@ -379,6 +379,7 @@
     h += '<h3 class="cr-sec">朋友</h3><div class="ce-list">' + row('cs-visit', '可以去找的朋友', visitSum(ch)) + '</div>';
     h += '<h3 class="cr-sec">在別的地方設定</h3><div class="ce-list">' +
       row('cs-voice', '聲音與調聲', '現在：' + voiceName(ch)) +
+      row('cs-sing', '唱歌的聲音', singSum(ch)) +   // 自己架的唱歌服務（os/Sing.html、sing.js）
       row('cs-mem', '記憶', E.home && typeof E.home.memoryCount === 'number' ? 'TA 現在記得 ' + E.home.memoryCount + ' 件事' : 'TA 記得的事、眼中的你') +
       row('cs-chatset', '聊天設定', chatSetSum(ch)) +
       row('cs-look', '聊天背景與氣泡', '進聊天室後，按右上角的「快速美化」') + '</div>';
@@ -853,6 +854,13 @@
   A['cs-chatset'] = function () { toChat({ set: 1 }); };
   A['cs-look'] = function () { toChat(); };
   A['cs-voice'] = function (b) { var E = S.edit; if (E) go('Voice.html#c=' + cid(E.id), b); };
+  A['cs-sing'] = function (b) { var E = S.edit; if (E) go('Sing.html#c=' + cid(E.id), b); };
+  // 唱歌的聲音：這台裝置記得的（warmth.sing.voices，os/sing-client.js 寫的）
+  function singSum(ch) {
+    var v = null; try { v = (JSON.parse(localStorage.getItem('warmth.sing.voices') || '{}') || {})[ch.id]; } catch (e) { v = null; }
+    if (!v || !v.id) return '讓 TA 用自己的聲音唱你選的歌（要自己架唱歌服務）';
+    return v.state === 'ready' ? '已經有了：' + (v.name || '唱歌的聲音') : v.state === 'training' ? '正在練…' : '上次沒有練成功，點進去看原因';
+  }
   A['cs-visit'] = function () { if (!S.edit) return; S.view = 'csvisit'; loadVisit(); C.render(); };
   A['cv-save'] = function () { saveVisit(false); };
   A['cv-go'] = goVisit;

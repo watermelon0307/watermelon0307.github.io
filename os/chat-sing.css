@@ -1,0 +1,112 @@
+/* 聊天室：TA 唱給你聽的歌（chat-sing.js）——歌的卡片、請 TA 唱歌的面板、輸入框上方的藥丸。只動 transform 與 opacity。 */
+
+/* ---------- 歌的卡片（Main.dc.html 的 m.xSong；底色、字色跟著氣泡主題） ---------- */
+.ysg { position: relative; display: flex; align-items: center; gap: 10px; width: 252px; max-width: 100%; padding: 10px 10px 9px 10px; cursor: pointer; -webkit-tap-highlight-color: transparent; --p: 0%; }
+.ysg-play { position: relative; flex: none; width: 42px; height: 42px; border: 0; border-radius: 50%; padding: 0; cursor: pointer; display: grid; place-items: center;
+  color: #1B1530; background: linear-gradient(135deg, #FFE3A6, #FFB98A 55%, #FF9FCF); box-shadow: 0 6px 16px -8px rgba(255, 170, 120, .9); transition: transform .18s; }
+.ysg-play:active { transform: scale(.92); }
+.ysg-ic { width: 0; height: 0; margin-left: 3px; border-style: solid; border-width: 8px 0 8px 13px; border-color: transparent transparent transparent currentColor; }
+.ysg-on .ysg-ic { width: 12px; height: 14px; margin: 0; border: 0; border-left: 4px solid currentColor; border-right: 4px solid currentColor; }
+.ysg-load .ysg-play::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid transparent; border-top-color: #FFD58A; animation: ysgspin .8s linear infinite; }
+@keyframes ysgspin { to { transform: rotate(360deg); } }
+.ysg-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ysg-t { font-size: 14px; font-weight: 750; line-height: 1.3; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ysg-wave { position: relative; display: block; height: 24px; }
+.ysg-w0, .ysg-w1 { position: absolute; inset: 0; display: flex; align-items: center; gap: 2px; }
+.ysg-w0 i, .ysg-w1 i { flex: 1; min-width: 2px; border-radius: 2px; background: currentColor; }
+.ysg-w0 { opacity: .32; }
+.ysg-w1 { color: #FFB98A; clip-path: inset(0 calc(100% - var(--p)) 0 0); }
+.ysg-meta { display: flex; align-items: center; gap: 8px; font-size: 11.5px; line-height: 1.2; }
+.ysg-tag { padding: 2px 7px; border-radius: 8px; font-weight: 750; letter-spacing: .02em; color: #FFD58A; background: rgba(255, 196, 110, .16); box-shadow: inset 0 0 0 1px rgba(255, 196, 110, .3); }
+/* 字色跟著氣泡：淺色氣泡是深橘、深色氣泡是淺橘（不支援 color-mix 的就用上面那個） */
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  .ysg-tag { color: color-mix(in srgb, currentColor 45%, #E8892E); background: color-mix(in srgb, #FFB45A 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, #FFB45A 40%, transparent); }
+  .ysg-w1 { color: color-mix(in srgb, currentColor 25%, #F28A4B); }
+}
+.ysg-sec { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ysg-fav { flex: none; align-self: flex-start; width: 34px; height: 34px; margin: -4px -4px 0 0; border: 0; border-radius: 12px; padding: 0; background: none; color: inherit; opacity: .55; cursor: pointer; display: grid; place-items: center; transition: transform .18s, opacity .18s; }
+.ysg-fav svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ysg-fav.on { opacity: 1; color: #FF8FB0; }
+.ysg-fav.on svg { fill: currentColor; }
+.ysg-fav:active { transform: scale(.88); }
+.ysg :is(button):focus-visible { outline: 2px solid #9FCAFF; outline-offset: 2px; }
+
+/* ---------- 面板 ---------- */
+.ysg-layer { position: absolute; inset: 0; z-index: 80; font-family: -apple-system, "PingFang TC", "Noto Sans TC", system-ui, sans-serif; color: #EEF2FB; -webkit-tap-highlight-color: transparent; }
+.ysg-layer, .ysg-layer * { box-sizing: border-box; }
+.ysg-layer button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; margin: 0; }
+.ysg-layer :focus-visible { outline: 2px solid #9FCAFF; outline-offset: 2px; }
+.ysg-layer svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ysg-dim { position: absolute; inset: 0; background: rgba(4, 7, 20, .58); opacity: 0; transition: opacity .24s; }
+.ysg-card { position: absolute; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); max-height: 82%; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 18px; border-radius: 28px;
+  background: radial-gradient(90% 60% at 100% 0%, rgba(255, 185, 138, .14), transparent 60%), linear-gradient(180deg, rgba(24, 33, 72, .97), rgba(12, 18, 44, .98));
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .85), inset 0 0 0 1px rgba(190, 215, 255, .12), inset 0 1px 0 rgba(255, 255, 255, .08);
+  transform: translateY(24px) scale(.98); opacity: 0; transition: transform .3s cubic-bezier(.22, 1, .36, 1), opacity .22s; }
+.ysg-layer.in .ysg-dim, .ysg-layer.in .ysg-card { opacity: 1; }
+.ysg-layer.in .ysg-card { transform: none; }
+.ysg-layer.out .ysg-dim, .ysg-layer.out .ysg-card { opacity: 0; }
+.ysg-hd { display: flex; align-items: center; gap: 10px; margin: 0 -4px 12px 2px; }
+.ysg-ht { flex: 1; min-width: 0; font-size: 16px; font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ysg-close { width: 40px; height: 40px; border-radius: 14px !important; display: grid; place-items: center; color: #AFC0E6 !important; }
+.ysg-p { margin: 0 2px 4px; font-size: 14px; line-height: 1.7; color: #CFDAF2; }
+.ysg-p b { color: #FFE0A8; }
+.ysg-hint, .ysg-note { margin: 8px 2px 0; font-size: 12px; line-height: 1.6; color: #8A99C2; }
+.ysg-note { margin-top: 12px; text-align: center; }
+.ysg-acts { display: flex; gap: 8px; margin-top: 16px; }
+.ysg-btn { flex: 1; min-height: 46px; border-radius: 23px !important; font-size: 15px !important; font-weight: 750; display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, .08) !important; box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .18); transition: transform .15s; }
+.ysg-btn:active { transform: scale(.97); }
+.ysg-btn.p { flex: 1.6; color: #1B1530 !important; background: linear-gradient(110deg, #FFE3A6, #FFB98A 55%, #FF9FCF) !important; box-shadow: 0 10px 24px -12px rgba(255, 170, 120, .9); }
+.ysg-btn.bad { color: #FFD3DB !important; background: rgba(255, 125, 147, .12) !important; box-shadow: inset 0 0 0 1px rgba(255, 125, 147, .4); }
+.ysg-btn[disabled] { opacity: .42; cursor: default; transform: none; }
+
+.ysg-opt { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 12px; border-radius: 18px !important; text-align: left; background: rgba(255, 255, 255, .05) !important; box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .12); }
+.ysg-opt + .ysg-opt { margin-top: 8px; }
+.ysg-opt .t { flex: 1; min-width: 0; }
+.ysg-opt b { display: block; font-size: 15px; font-weight: 750; }
+.ysg-opt small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.5; color: #9AA9CF; }
+.ysg-oi { width: 42px; height: 42px; flex: none; border-radius: 14px; display: grid; place-items: center; color: #FFD58A; background: rgba(255, 196, 110, .14); }
+
+.ysg-file { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 18px; cursor: pointer; color: #FFD58A; background: rgba(255, 196, 110, .08); box-shadow: inset 0 0 0 1.5px rgba(255, 196, 110, .35); }
+.ysg-file .t { flex: 1; min-width: 0; color: #EEF2FB; }
+.ysg-file b { display: block; font-size: 14.5px; font-weight: 750; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ysg-file small { display: block; margin-top: 2px; font-size: 12px; color: #9AA9CF; }
+.ysg-fld { display: block; margin-top: 14px; }
+.ysg-fld > span { display: flex; align-items: baseline; gap: 6px; margin: 0 2px 6px; font-size: 12.5px; font-weight: 750; color: #9AA9CF; }
+.ysg-fld > span b { color: #FFD58A; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ysg-fld input[type="text"] { width: 100%; height: 44px; padding: 0 14px; border: 0; border-radius: 14px; font: inherit; font-size: 14.5px; color: inherit; background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .16); outline: none; }
+.ysg-fld input[type="text"]:focus { box-shadow: inset 0 0 0 1.5px rgba(255, 196, 110, .7); }
+.ysg-fld input[type="range"] { width: 100%; height: 32px; accent-color: #FFB98A; }
+.ysg-seg { display: flex; gap: 6px; }
+.ysg-seg button { flex: 1; min-height: 42px; border-radius: 14px !important; font-size: 13.5px; font-weight: 700; color: #9AA9CF !important; background: rgba(0, 0, 0, .25) !important; box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .14); }
+.ysg-seg button.on { color: #1B1530 !important; background: #FFD58A !important; box-shadow: none; }
+.ysg-err { margin-top: 12px; padding: 11px 13px; border-radius: 14px; font-size: 13px; line-height: 1.6; color: #FFD9E0; background: rgba(255, 142, 162, .09); box-shadow: inset 0 0 0 1px rgba(255, 142, 162, .35); overflow-wrap: anywhere; }
+.ysg-run { margin-top: 6px; }
+.ysg-rt { display: flex; align-items: baseline; gap: 10px; }
+.ysg-rt b { flex: 1; min-width: 0; font-size: 15px; font-weight: 750; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ysg-rt span { font-size: 20px; font-weight: 800; color: #FFD58A; font-variant-numeric: tabular-nums; }
+.ysg-bar { position: relative; height: 8px; margin-top: 10px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .08); }
+.ysg-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, #FFE3A6, #FFB98A, #FF9FCF); transition: width .6s cubic-bezier(.2, .9, .2, 1); }
+.ysg-bar.bad i { background: #FF8EA2; }
+.ysg-line { margin: 10px 2px 0; font-size: 13px; line-height: 1.6; color: #CFDAF2; overflow-wrap: anywhere; }
+.ysg-line.bad { color: #FFD9E0; }
+
+/* ---------- 輸入框上方的藥丸（跟串門的「叫停」同一個位置；兩個都在時往上疊） ---------- */
+.ysg-pill { position: absolute; left: 50%; bottom: calc(100% + 6px); z-index: 6; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 28px); padding: 5px 5px 5px 12px; border-radius: 20px;
+  background: rgba(28, 30, 40, .9); color: #F2F4FA; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 255, 255, .12);
+  font-size: 12.5px; white-space: nowrap; opacity: 0; transform: translate(-50%, 10px) scale(.96); pointer-events: none; transition: opacity .22s ease, transform .3s cubic-bezier(.2, 1.2, .3, 1); }
+.ysg-pill.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.xv-pon .ysg-pill, .xl-pon .ysg-pill { bottom: calc(100% + 52px); }
+.ysg-pon #msglist::after { content: ''; display: block; flex: none; height: 46px; }
+.ysg-pt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ysg-pd { flex: none; display: inline-flex; gap: 3px; }
+.ysg-pd b { width: 5px; height: 5px; border-radius: 3px; background: #FFD58A; opacity: .5; animation: ysgblink 1.2s ease-in-out infinite; }
+.ysg-pd b:nth-child(2) { animation-delay: .15s; } .ysg-pd b:nth-child(3) { animation-delay: .3s; }
+@keyframes ysgblink { 50% { opacity: 1; } }
+.ysg-pill.bad .ysg-pd b { background: #FF8EA2; animation: none; }
+.ysg-pgo { flex: none; min-width: 56px; height: 34px; padding: 0 13px; border: 0; border-radius: 17px; background: #FFD58A; color: #1B1530; font: inherit; font-size: 12.5px; font-weight: 750; cursor: pointer; }
+.ysg-pgo:focus-visible { outline: 2px solid #9FCAFF; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .ysg-load .ysg-play::after, .ysg-pd b { animation: none; }
+  .ysg-card, .ysg-dim, .ysg-pill, .ysg-bar i { transition: none; }
+}
