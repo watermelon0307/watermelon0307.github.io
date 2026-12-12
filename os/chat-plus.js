@@ -36,6 +36,9 @@
     function isZh(t) { return /[㐀-鿿]/.test(t); }
     function svgI(d, w) { return '<svg aria-hidden="true" width="' + (w || 22) + '" height="' + (w || 22) + '" viewBox="0 0 24 24"><path d="' + d + '"/></svg>'; }
     var REDUCE = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+    // 語音的聲音效果小標籤、唱的段落（chat-vfx.js，這裡載入；沒載到就照舊播）
+    function VFX() { return window.__xpVfx || null; }
+    if (!window.__xpVfx && !document.querySelector('script[data-xp-vfx]')) { var vs0 = document.createElement('script'); vs0.src = 'chat-vfx.js'; vs0.setAttribute('data-xp-vfx', '1'); vs0.onload = function () { if (window.__xpVfx) window.__xpVfx.hook(host, refresh); refresh(); }; document.head.appendChild(vs0); } else if (window.__xpVfx) window.__xpVfx.hook(host, refresh);
 
     // 錢的單位：新霓市開著時用虹幣（照匯率換），不然是元；後端的金額一律是元
     var cur = { name: '元', per: 1 };
@@ -242,6 +245,7 @@
         Object.assign(o, { xVoice: true, bub: false, xVoiceW: Math.round(Math.min(212, 82 + dur * 5)), xVoiceDur: dur, xVoiceCls: (mine ? 'xp-me' : 'xp-npc') + (on ? (vstate.st === 'load' ? ' xp-load' : ' xp-play') : ''),
           xVoiceNew: !mine && !heard[keyOf(m)] && !on, xVoiceTx: m.voice.tx || '（沒有文字）', xVoiceTxOn: opn, xVoiceTtT: opn ? '收起' : '轉文字', xVoiceTtA: opn ? '收起文字' : '把語音轉成文字',
           xVoiceAria: (mine ? '我的語音 ' : nameOf(who) + ' 的語音 ') + dur + ' 秒，' + (mine ? '點一下看文字' : on ? '點一下停止' : '點一下播放') });
+        if (VFX()) { try { var vx = VFX().vm(m, chOf(who), mine); if (vx) { if (vx.xVfxOn) { o.xVoiceCls += ' xp-hasfx'; o.xVoiceAria += '（' + vx.xVfx.map(function (f) { return f.t; }).join('、') + '）'; } Object.assign(o, vx); } } catch (e) { /* 標籤畫不出來就照舊 */ } }
       }
       // 分享卡
       if (m.card) Object.assign(o, cardVM(m.card, m, who), { xCard: true, bub: false });
@@ -360,6 +364,10 @@
       } else if (b.classList.contains('xp-voice')) {
         if (m.from === 'me') { txOpen[m.id] = !txOpen[m.id]; refresh(); }
         else playVoice(m, who);
+      } else if (b.classList.contains('xp-vredo')) {   // 重唱：換一個版本再唱一次（唱的段落）
+        if (VFX()) VFX().redo(m);
+        if (vstate.id === m.id) stopVoice();
+        playVoice(m, who);
       } else if (b.classList.contains('xp-vtt')) {
         txOpen[m.id] = !txOpen[m.id]; refresh();
       } else if (b.classList.contains('xp-card')) {
@@ -634,7 +642,7 @@
     function playVoice(m, who) {
       if (vstate.id === m.id) { stopVoice(); return; }
       stopVoice(); stopSong();
-      var text = voiceText(m.voice && m.voice.tx);
+      var text = voiceText(m.voice && (m.voice.raw || m.voice.tx));
       if (!text) { txOpen[m.id] = true; refresh(); return; }
       var a = unlock(), tok = {}, ch = chOf(who), vo = ch && ch.data && ch.data.voice;
       vstate = { id: m.id, st: 'load', tok: tok };
@@ -642,16 +650,20 @@
       refresh();
       var started = function () { if (vstate.tok !== tok) return; vstate.st = 'play'; refresh(); };
       var done = function () { if (vstate.tok !== tok) return; vstate = { id: null, st: '' }; refresh(); playNext(m, who); };
-      if (vo && vo.provider === 'browser') { browserSpeak(ch, text, started, done); return; }
+      // 聲音效果〔輕笑〕：雲端聲音交給後端換成聽得懂的標籤；瀏覽器朗讀把標記拿掉，不唸出來
+      var VF = VFX(), spoken = VF ? VF.plain(text) : text;
+      if (vo && vo.provider === 'browser') { browserSpeak(ch, spoken, started, done); return; }
+      // 有唱的段落：一段一段做（唱的用 TA 的聲音清唱），照順序播
+      if (VF && VF.play(m, ch, { audio: a, host: host, tts: function (t) { return ttsServer(ch, voiceText(t)); }, speak: function (t, s0, e0) { browserSpeak(ch, t, s0, e0); }, alive: function () { return vstate.tok === tok; }, started: started, done: done, refresh: refresh })) return;
       ttsServer(ch, text).then(function (blob) {
         if (vstate.tok !== tok) return;
-        if (!blob) { browserSpeak(ch, text, started, done); return; }
+        if (!blob) { browserSpeak(ch, spoken, started, done); return; }
         var u = URL.createObjectURL(blob);
         a.onplaying = started;
         a.onended = a.onerror = function () { URL.revokeObjectURL(u); done(); };
         a.src = u;
         var p = a.play();
-        if (p && p.catch) p.catch(function () { URL.revokeObjectURL(u); browserSpeak(ch, text, started, done); });
+        if (p && p.catch) p.catch(function () { URL.revokeObjectURL(u); browserSpeak(ch, spoken, started, done); });
       });
     }
     function playNext(m, who) {

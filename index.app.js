@@ -23870,6 +23870,23 @@ function ywListenPast(e, t, skipAt) {
   return `
 你們以前在「一起聽」一起聽過（這是真的一起做過的事，記得就好，不用每次都提）：${h.slice(-5).reverse().map((x) => `${ago(x.at)}聽了${x.songs.slice(0, 3).map((so) => `《${so}》`).join("")}${x.songs.length > 3 ? "等" : ""}${x.note ? `（${x.note}）` : ""}`).join("；")}。${fav.length ? `一起聽過好幾次的：${fav.map((so) => `《${so}》`).join("")}。` : ""}`;
 }
+// 一起聽的時候換了歌（/api/listen/now 記下 settings.listenSwap）：TA 下一次回覆時在對話最後面接一段短說明，用過就清掉
+function ywListenSwapNote(e, t, m) {
+  const w = t.settings?.listenSwap;
+  if (!w || !w.title) return;
+  ywConvSet(e, t.id, { listenSwap: null });
+  if (e.now().getTime() - (Number(w.at) || 0) > 20 * 6e4) return;
+  const so = (x) => `《${String(x).slice(0, 80)}》`;
+  m.push({ role: "user", content: `${Eq}對方剛剛${w.solo ? "自己在聽的歌換成了" : "在「一起聽」把歌換成"}${so(w.title)}${w.artist ? `（${String(w.artist).slice(0, 60)}）` : ""}${w.from ? `，換掉了${so(w.from)}` : ""}。可以自然地提一句這首歌，也可以不提；不要假裝聽過你不知道的內容。` });
+}
+// 換歌時聊天室的小卡「你換了《歌名》」：連續換好幾首只留一張（更新最後那張）
+function ywListenSwapCard(e, cv, so, from) {
+  const now = e.now().getTime(), title = String(so.title).slice(0, 80), artist = String(so.artist ?? "").slice(0, 60);
+  const last = e.db.get("SELECT * FROM messages WHERE conversation_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", cv.id), lm = last ? ea(last) : null;
+  const meta = { listenSwap: true, song: { title, artist }, from: String(from ?? "").slice(0, 80) }, text = `你換了《${title}》${artist ? `（${artist}）` : ""}`;
+  if (lm && lm.kind === "system" && lm.meta?.listenSwap && now - (Number(lm.createdAt) || 0) < 10 * 6e4) return pa(e, lm.id, text, meta);
+  return Et(e, { conversationId: cv.id, sender: "system", kind: "system", content: text, meta });
+}
 function ywListenCtx(e, t) {
   const now = e.now().getTime(), ln = t.settings?.listenNow, ll = t.settings?.lastListen;
   if (ln && now - (ln.at || 0) < 20 * 6e4 && ln.title) return `
@@ -28100,7 +28117,12 @@ async function ywTtsAlign(t, A, v) {
   return o10;
 }
 function ywTtsText(x, v) {
-  const Y = globalThis.YWTurn, N = globalThis.YWSay;
+  const Y = globalThis.YWTurn, N = globalThis.YWSay, F = globalThis.YWVfx;
+  // 語音的聲音效果〔輕笑〕〔嘆氣〕、唱的段落〔唱〕…〔/唱〕（yw-vfx.js）：看這次實際會用哪個模型（中文沒選模型＝eleven_v3），換成它聽得懂的標籤，聽不懂就拿掉
+  if (F && F.has(String(x ?? ""))) {
+    const ev = ywElZh(ywElFix(v || {}), String(x ?? "")) || v;
+    x = F.toTts(String(x ?? ""), Y && Y.tagStyle ? Y.tagStyle(ev) : ""), v = ev;
+  }
   return Y ? Y.forTts(String(x ?? ""), v) : N ? N.norm(cMA(String(x ?? "")), { lang: v && v.language }) : cMA(String(x ?? ""));
 }
 // 送去合成的字最多 600 字：截在句子結束的地方（以前是直接切，常常停在半句話中間）
@@ -34241,7 +34263,7 @@ function CY(e) {
 }
 function uY(e) {
   const A = CY(e), t = (A.baseUrl ?? "").trim().replace(/\/+$/, ""), i = e.box.decrypt(A.apiKey) ?? "", n = (A.model ?? "").trim();
-  return /^https?:\/\//i.test(t) && i && n ? { baseUrl: t, apiKey: i, model: n } : null;
+  return /^https?:\/\//i.test(t) && i && n ? { baseUrl: t, apiKey: i, model: n, style: String(A.stylePrompt ?? "").trim().slice(0, 200) } : null;
 }
 const WiA = "image_gen_sent";
 function BY(e) {
@@ -34253,13 +34275,15 @@ function xvA(e) {
 }
 function KiA(e) {
   const A = CY(e);
-  return { baseUrl: A.baseUrl ?? "", model: A.model ?? "", apiKey: kf(e.box.decrypt(A.apiKey) ?? ""), configured: !!uY(e), usedToday: BY(e), dailyCap: e.data.tuning.media.imageDailyCap };
+  return { baseUrl: A.baseUrl ?? "", model: A.model ?? "", stylePrompt: String(A.stylePrompt ?? ""), apiKey: kf(e.box.decrypt(A.apiKey) ?? ""), configured: !!uY(e), usedToday: BY(e), dailyCap: e.data.tuning.media.imageDailyCap };
 }
 function GvA(e, A) {
   const t = CY(e), i = A.baseUrl === void 0 ? t.baseUrl ?? "" : String(A.baseUrl).trim().replace(/\/+$/, "");
   if (i && !/^https?:\/\//i.test(i)) throw new Error("網址要是 http(s) 開頭");
   const n = A.model === void 0 ? t.model ?? "" : String(A.model).trim().slice(0, 80), s = A.apiKey === void 0 ? void 0 : String(A.apiKey), a = s === void 0 || s.includes("…") || s === "••••" ? t.apiKey : s.trim() ? e.box.encrypt(s.trim()) : "";
-  return e.db.setSetting(_iA, { baseUrl: i, model: n, apiKey: a }), KiA(e);
+  // 預設提示詞（例如「水彩風格，柔和光」）：每次生圖接在提示詞後面；送空字串＝清掉
+  const ywSp = A.stylePrompt === void 0 ? String(t.stylePrompt ?? "") : String(A.stylePrompt).replace(/[\r\n]+/g, " ").trim().slice(0, 200);
+  return e.db.setSetting(_iA, { baseUrl: i, model: n, apiKey: a, stylePrompt: ywSp }), KiA(e);
 }
 function UvA(e) {
   const A = atob(e.replace(/\s+/g, "")), t = new Uint8Array(A.length);
@@ -34269,7 +34293,7 @@ function UvA(e) {
 async function ZiA(e, A, t) {
   const i = e.data.tuning.media, n = new AbortController(), s = setTimeout(() => n.abort(), i.timeoutMs);
   try {
-    const a = await ywFx(`${A.baseUrl}/images/generations`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${A.apiKey}` }, body: JSON.stringify({ model: A.model, prompt: t, n: 1, size: i.size }), signal: n.signal }), r = await a.text();
+    const a = await ywFx(`${A.baseUrl}/images/generations`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${A.apiKey}` }, body: JSON.stringify({ model: A.model, prompt: A.style ? `${t}，${A.style}` : t, n: 1, size: i.size }), signal: n.signal }), r = await a.text();
     if (!a.ok) throw new Error(`生圖服務回應 ${a.status}：${r.replace(/\s+/g, " ").slice(0, 160)}`);
     let g;
     try {
@@ -34815,8 +34839,32 @@ function ywStylePreview(e, b) {
   const u = ot(e.db), modes = e.data.tuning.chat.modes, cfg = modes[b?.mode] || modes.novel;
   return { text: ywStyleBlock(st, { name: ch?.name || "角色", user: ch?.data?.speech?.callUser || u.nickname || u.name || "你", range: cfg.range }) };
 }
+// 語音的聲音效果與唱歌（yw-vfx.js）：私聊的閒聊模式、角色的聲音聽得懂標籤（ElevenLabs v3／MiniMax）或能用 TA 的聲音唱（ElevenLabs）才加說明
+function ywVfxStyle(ch) {
+  const v = ch?.data?.voice, Y = globalThis.YWTurn;
+  if (!v || !Y?.tagStyle) return "";
+  return Y.tagStyle(ywElZh(ywElFix(v), /^(ja|ko)/i.test(v.language || "") ? "あ" : "中") || v);
+}
+function ywVfxSys(ch, conv, mode, crisis, sys) {
+  try {
+    const F = globalThis.YWVfx;
+    if (!F || crisis || mode !== "chat" || conv.type !== "direct") return sys;
+    const v = ch?.data?.voice || {}, r = F.rule({ fx: ywVfxStyle(ch), sing: v.provider === "elevenlabs" && !!v.voiceId });
+    return r ? `${sys}\n\n${r}` : sys;
+  } catch (ywE) {
+    return sys;
+  }
+}
+// 串流分則：〔唱〕…〔/唱〕還沒寫完先不切，寫完了段落裡的換行換成「／」（整段唱的留在同一則訊息）
+function ywVfxCut(s, set) {
+  const F = globalThis.YWVfx, i = s.indexOf("\n");
+  if (!F || i < 0) return i;
+  const o = F.nl(s);
+  return o.s !== s && set(o.s), o.i;
+}
 // Ul 用：寫成文章的回覆風格才接上文風模組；閒聊、危機關懷照原本的寫法
 function ywStyleWrap(e, ch, conv, mode, cfg, user, crisis, sys) {
+  sys = ywVfxSys(ch, conv, mode, crisis, sys);
   try {
     if (crisis || mode === "chat" && conv.type !== "story") return sys;
     const st = ywStyleFor(e, ch.id);
@@ -34833,6 +34881,7 @@ async function Ul(e, A) {
   A.directorNote && m.push({ role: "user", content: `${Eq}${A.directorNote}` }), (!m.length || m[m.length - 1].role !== "user") && m.push({ role: "user", content: `${Eq}自然地接著聊。` });
   const ywSt = c && r === "chat" ? ywPMStyle(e, i) : null, ywAn = ywSt && d.length >= 6 ? ywPMAnchor(e, i, { stageLines: QY(e, i), crisis: A.crisis, callUser: a }) : "";
   ywPMAnchorPush(m, ywAn);
+  c && r === "chat" && !A.crisis && ywListenSwapNote(e, t, m);
   (c || t.type === "group") && !A.crisis && globalThis.YWVecMem?.note && (A = { ...A, extraContext: ((A.extraContext ?? "") + await globalThis.YWVecMem.note(e, i, t, d, { perTurn: n.memoriesPerTurn })).trim() || void 0 });   // 向量記憶：憑「意思相近」想起很久以前的對話和記憶（os/vecmem.js）；群聊也會，每位角色只想起自己在的群聊
   A = { ...A, extraContext: ((A.extraContext ?? "") + ywChatExtras(e, t, i, A, r, f)).trim() || void 0 };   // 思路、選項卡、聯網搜索（12/11）
   const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = (y ? `
@@ -34881,8 +34930,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r ==
       const ywOnTxt = (vA) => {
         IA += vA;
         let Ae;
-        for (; !ywHold && (Ae = IA.indexOf(`
-`)) >= 0; ) mA.push(IA.slice(0, Ae)), IA = IA.slice(Ae + 1);
+        for (; !ywHold && (Ae = ywVfxCut(IA, (ywX) => IA = ywX)) >= 0; ) mA.push(IA.slice(0, Ae)), IA = IA.slice(Ae + 1);
       };
       // 手動「繼續生成」：接在被切斷的那一則後面，開頭重複的字去掉
       const ywJoinFeed = A.ywJoin ? ywContFeed(A.ywJoin.content, true, ywOnTxt) : null;
@@ -34912,6 +34960,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r ==
         } catch (ywE) {
           console.error("[pm] redo", ywE);
         }
+        globalThis.YWVfx && (IA = globalThis.YWVfx.join(IA));
         IA = IA.split(`
 `), IA.slice(0, -1).forEach((ywL) => mA.push(ywL)), IA = IA[IA.length - 1];
       }
@@ -34927,9 +34976,11 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r ==
       const te = cA().filter((vA) => vA !== CA && !vA.meta.typo);
       // 她要 TA 用說的（給 TA 看畫面選了「說話」）：這次的每一則都變成語音訊息；平常照機率挑最長的一則
       const ywRA = c && t.settings?.replyVoice && e.now().getTime() < (Number(t.settings.replyVoice.until) || 0) ? t.settings.replyVoice : null, ywRV = !!(ywRA && ywRA.on !== false);
-      if (te.length && (ywRV || !ywRA && e.rand() < n.voiceMessageChance) && !A.crisis) {
-        for (const vA of ywRV ? te : [te.reduce((VA, DA) => DA.content.length > VA.content.length ? DA : VA)]) {
-          const Ae = { ...vA.meta, durationSec: Math.max(2, Math.round([...vA.content].length / 4)), ...ywRV ? { asked: true } : {} };
+      // 回覆裡有唱的段落〔唱〕…〔/唱〕：那一則一定變成語音訊息（要聽得到 TA 唱；她選了「打字」就不變）
+      const ywVF = globalThis.YWVfx, ywSg = !ywRA && !A.crisis && ywVF ? te.filter((vA) => ywVF.hasSing(vA.content)) : [];
+      if (te.length && (ywRV || ywSg.length || !ywRA && e.rand() < n.voiceMessageChance) && !A.crisis) {
+        for (const vA of ywRV ? te : ywSg.length ? ywSg : [te.reduce((VA, DA) => DA.content.length > VA.content.length ? DA : VA)]) {
+          const Ae = { ...vA.meta, durationSec: ywVF && ywVF.has(vA.content) ? ywVF.secs(vA.content) : Math.max(2, Math.round([...vA.content].length / 4)), ...ywRV ? { asked: true } : {}, ...ywSg.includes(vA) ? { sing: true } : {} };
           e.db.run("UPDATE messages SET kind = 'voice', meta = ? WHERE id = ?", JSON.stringify(Ae), vA.id);
           const Fe = { ...vA, kind: "voice", meta: Ae };
           e.bus.publish({ type: "message_update", message: Fe }), EA(Fe);
@@ -41036,7 +41087,26 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const cv = Rt(A, d.id), so = E.song && typeof E.song == "object" && E.song.title ? E.song : null;
     const prev = cv.settings?.listenNow, played = so ? [...(prev?.played ?? []).filter((x) => x !== String(so.title).slice(0, 80)), String(so.title).slice(0, 80)].slice(-12) : [];
     ywConvSet(A, cv.id, { listenNow: so ? { title: String(so.title).slice(0, 80), artist: String(so.artist ?? "").slice(0, 60), at: A.now().getTime(), played } : null });
+    // 換歌（同一段一起聽、20 分鐘內）：TA 下一次回覆會知道，聊天室留一張小卡
+    if (so && prev?.title && prev.title !== String(so.title).slice(0, 80) && A.now().getTime() - (Number(prev.at) || 0) < 20 * 6e4) {
+      ywConvSet(A, cv.id, { listenSwap: { title: String(so.title).slice(0, 80), artist: String(so.artist ?? "").slice(0, 60), from: prev.title, at: A.now().getTime() } });
+      try { ywListenSwapCard(A, cv, so, prev.title); } catch (ywE) { console.warn("[listen] 換歌小卡", ywE && ywE.message); }
+      return c.json({ ok: true, swapped: true });
+    }
     return c.json({ ok: true });
+  }), i.post("/api/listen/swap", async (c) => {
+    // 自己在聽歌（沒有一起聽）換了一首：告訴「正在聊天的 TA」——30 分鐘內你傳過訊息的那段私聊（最近的那段）。
+    // TA 下一次回覆會在最後面看到一句短說明，聊天室留一張「你換了《歌名》」小卡
+    const E = await c.req.json().catch(() => null) ?? {}, so = E.song && typeof E.song == "object" && E.song.title ? E.song : null;
+    if (!so || !E.from) return c.json({ ok: true, to: null });
+    const last = A.db.get("SELECT m.conversation_id cid FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.type = 'direct' AND m.sender = 'user' AND m.deleted_at IS NULL AND m.created_at > ? ORDER BY m.created_at DESC LIMIT 1", A.now().getTime() - 30 * 6e4);
+    const cv = last ? Xn(A.db, last.cid) : null;
+    if (!cv) return c.json({ ok: true, to: null });
+    const title = String(so.title).slice(0, 80), artist = String(so.artist ?? "").slice(0, 60), from = String(E.from).slice(0, 80);
+    if (title === from) return c.json({ ok: true, to: null });
+    ywConvSet(A, cv.id, { listenSwap: { title, artist, from, at: A.now().getTime(), solo: true } });
+    try { ywListenSwapCard(A, cv, so, from); } catch (ywE) { console.warn("[listen] 換歌小卡", ywE && ywE.message); }
+    return c.json({ ok: true, to: cv.id });
   }), i.post("/api/listen/log", async (c) => {
     // 一起聽結束：在聊天室留一行紀錄、寫進 TA 的記憶，接下來 12 小時聊天時 TA 會記得剛剛一起聽了什麼、聊了什麼
     const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, String(E.characterId ?? ""));
