@@ -422,7 +422,10 @@ async function boot() {
   paintDays(); loadWho();
   paintWelcome();
   if (mode === 'desktop') {
-    S.go('desktop'); setState('desktop');
+    // 當手機桌布：外殼先放靜態桌布（dream-wall/amethyst.webp，就是場景第 9.7 秒的那一格），場景畫出來後才淡掉換成會動的；
+    // 所以一開始就直接就位、時間也撥到同一刻，換過去的那一下看不出接縫（不會先暗一下再亮起來）
+    if (window.__wosWall) { S.seek(9.7); S.go('desktop', true); } else S.go('desktop');
+    setState('desktop');
     if (host) ui.desk.classList.add('on');   // 跟深藍夢境一樣：直接是桌面（外殼看到就當開場播完了）
     arrived = !!host;
   } else if (mode === 'welcome') { S.go('welcome'); ui.hud.classList.add('on'); }

@@ -1408,10 +1408,11 @@ export async function createScene(cv, opts = {}) {
   const P = Object.assign({}, BASE);
   let shot = null, shotName = '', st = 0, snap = null, firedCues = new Set(), time = 0;
   let spin = 0, spinVel = 0, drag = null;
-  function go(name) {
+  function go(name, instant) {
     const s = SHOTS[name];
     if (!s) return;
     shot = s; shotName = name; st = 0; snap = Object.assign({}, P); firedCues = new Set();
+    if (instant) { Object.assign(P, s.to(0, L)); snap = Object.assign({}, P); }   // 直接就位，不從上一個鏡頭（或全黑）慢慢過來
     if (name === 'crack') capturePane();
     if (name === 'shatter' && !pane) capturePane();
     if (name !== 'crack' && name !== 'shatter') dropPane();
@@ -1618,6 +1619,7 @@ export async function createScene(cv, opts = {}) {
     renderer, cam, P, L, APPS, scene,
     get shot() { return shotName; },
     get time() { return time; },
+    seek(v) { time = Math.max(0, +v || 0); },   // 把場景的時鐘撥到某一刻（心轉的角度、光環上的光點都跟著）
     go, frame, resize, ripple, pick, hover, dragStart, dragMove, dragEnd,
     on(k, f) { (ev[k] = ev[k] || []).push(f); },
     cardRect(i) {   // 卡片在畫面上的位置（給外殼的打開動畫）
