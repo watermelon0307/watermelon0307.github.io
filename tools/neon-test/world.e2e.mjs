@@ -27,7 +27,9 @@ try {
   T.eq([info.v, info.ready, info.soon, info.hasH], [1, true, '開發中', true], 'NeonWorld 存在、已經就緒、W.H 就是本體');
   T.ok(info.mods.indexOf('world') >= 0 && info.on, '本體登記了 world 模組');
   T.eq(info.first, 'world', 'world 是第一個登記的模組（在其他模組之前）');
-  T.eq(info.boot.ok.concat(info.boot.missing).length, 22, 'boot 清單 22 個檔案都有結果（載到 ' + info.boot.ok.length + '、缺 ' + info.boot.missing.length + '）');
+  const bootN = await W(() => window.NeonWorld.BOOT.length);
+  T.eq(info.boot.ok.concat(info.boot.missing).length, bootN, 'boot 清單 ' + bootN + ' 個檔案都有結果（載到 ' + info.boot.ok.length + '、缺 ' + info.boot.missing.length + '）');
+  T.eq(info.boot.missing, [], 'boot 清單裡沒有缺檔');
   T.ok(info.boot.ok.indexOf('lib.js') >= 0 && info.lib && info.sys.indexOf('lib') >= 0, 'lib.js 載進來了，並且登記成系統 lib');
   T.ok(info.boot.missing.every((f) => OPTIONAL.test('/os/neon/' + f)), '缺的檔案都是還沒寫好的系統／場所畫面：' + (info.boot.missing.join('、') || '（沒有缺）'));
   T.eq(env.missing.filter((p) => !OPTIONAL.test(p)), [], '沒有其他缺檔');
