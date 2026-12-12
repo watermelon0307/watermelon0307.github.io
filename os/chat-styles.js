@@ -108,6 +108,7 @@
     pkSub: ['排版決定版面，主題決定餘溫排版的配色與插畫', '排版决定版面，主题决定余温排版的配色与插画', 'レイアウトで画面構成、テーマで余温レイアウトの配色を選びます', '레이아웃은 화면 구성, 테마는 여온 레이아웃의 색을 정해요', 'Layout sets the structure; theme sets the colours of the Warmth layout'],
     pkLayout: ['排版', '排版', 'レイアウト', '레이아웃', 'Layout'],
     pkTheme: ['主題', '主题', 'テーマ', '테마', 'Theme'],
+    newTag: ['新', '新', 'NEW', 'NEW', 'NEW'],
     pkLayoutNote: ['整個聊天一起換：列表、分頁列、聊天室、輸入列、朋友圈。淺色與夜色跟著系統配色。', '整个聊天一起换：列表、标签栏、聊天室、输入栏、朋友圈。浅色与夜色跟随系统配色。', 'リスト・タブ・トークルーム・入力欄・モーメンツがまとめて切り替わります。ライト／ナイトはシステム設定に従います。', '목록 · 탭 · 채팅방 · 입력창 · 모멘트가 한꺼번에 바뀌어요. 라이트/나이트는 시스템 설정을 따라요.', 'Changes the whole chat: list, tabs, room, input bar and Moments. Light and night follow the system tone.'],
     pkThemeNote: ['主題只在「餘溫」排版下生效；選一個主題會切回餘溫排版。', '主题只在「余温」排版下生效；选一个主题会切回余温排版。', 'テーマは「余温」レイアウトでのみ有効です。選ぶと余温レイアウトに戻ります。', '테마는 「여온」 레이아웃에서만 적용돼요. 고르면 여온 레이아웃으로 돌아가요.', 'Themes apply to the Warmth layout only; picking one switches back to it.'],
     pkCredit: ['排版參考常見通訊 App 的使用習慣，版面、圖示與配色由餘溫自行繪製，與各品牌無關。', '排版参考常见通讯 App 的使用习惯，版面、图标与配色由余温自行绘制，与各品牌无关。', 'レイアウトは一般的なメッセージアプリの操作感を参考にした余温オリジナルで、各ブランドとは関係ありません。', '레이아웃은 흔한 메신저의 사용 습관을 참고해 여온이 직접 그린 것으로, 각 브랜드와는 무관해요.', 'Layouts are original designs inspired by common messaging conventions and are not affiliated with any brand.'],
@@ -128,6 +129,16 @@
   // chips：消息頁有沒有「全部／未讀」；stories：消息頁上方有沒有一排頭像；fab：右下角的新增鈕
   var S = [
     { id: 'warmth', n: ['餘溫', '余温', '余温', '여온', 'Warmth'], s: ['霧 · 預設排版', '雾 · 默认排版', '霧 · 標準レイアウト', '안개 · 기본 레이아웃', 'Mist · default layout'],
+      nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
+      title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
+    // 餘溫自己的三種美術排版（不參考任何通訊軟體），排在預設後面；樣式在 os/chat-styles-art.css
+    { id: 'glass', n: ['清透', '清透', 'クリア', '클리어', 'Clear Glass'], s: ['擬物玻璃 · 白天霧藍、夜裡星空', '拟物玻璃 · 白天雾蓝、夜里星空', 'ガラス · 昼は霧、夜は星空', '유리 · 낮엔 안개, 밤엔 별', 'Glass · mist by day, stars by night'], art: true,
+      nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
+      title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
+    { id: 'letter', n: ['紙間', '纸间', '便箋', '편지지', 'Paper Letter'], s: ['信紙 · 撕邊紙片、水彩與紙膠帶', '信纸 · 撕边纸片、水彩与纸胶带', '便箋 · ちぎり紙と水彩', '편지지 · 찢은 종이와 수채화', 'Letter · torn paper and watercolor'], art: true,
+      nav: { kind: 'bar', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
+      title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title' },
+    { id: 'lace', n: ['蕾絲', '蕾丝', 'レース', '레이스', 'Lace'], s: ['粉色蕾絲 · 花邊、縫線與小愛心', '粉色蕾丝 · 花边、缝线与小爱心', 'ピンクレース · ステッチとハート', '핑크 레이스 · 스티치와 하트', 'Pink lace · stitches and little hearts'], art: true,
       nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
     { id: 'green', n: ['綠泡泡', '绿泡泡', 'グリーンバブル', '그린 버블', 'Green Bubble'], s: ['微信式排版', '微信式排版', 'WeChat 風', 'WeChat 스타일', 'WeChat style'],
@@ -339,7 +350,7 @@
       if (seg === 'layout') {
         h += '<div class="cs-gbody ns" data-seg="layout"><p class="cs-gnote">' + esc(t('pkLayoutNote')) + '</p><div class="cs-cards">' + S.map(function (s) {
           var on = s.id === cur;
-          return '<button type="button" class="cs-card' + (on ? ' on' : '') + '" data-wx="th-cs-style" data-p="' + s.id + '" aria-pressed="' + on + '">' + pv(s.id) + '<span class="cs-ct"><b>' + esc(nameOf(s)) + '</b><small>' + esc(subOf(s)) + '</small></span><i class="cs-radio" aria-hidden="true">' + svg(I.check) + '</i></button>';
+          return '<button type="button" class="cs-card' + (on ? ' on' : '') + '" data-wx="th-cs-style" data-p="' + s.id + '" aria-pressed="' + on + '">' + pv(s.id) + '<span class="cs-ct"><b>' + esc(nameOf(s)) + (s.art ? '<em class="cs-new">' + esc(t('newTag')) + '</em>' : '') + '</b><small>' + esc(subOf(s)) + '</small></span><i class="cs-radio" aria-hidden="true">' + svg(I.check) + '</i></button>';
         }).join('') + '</div><p class="cs-gnote cs-credit">' + esc(t('pkCredit')) + '</p></div>';
       } else {
         h += '<div class="cs-gbody ns" data-seg="theme">' + (cur !== 'warmth' ? '<p class="cs-gnote cs-warn">' + esc(t('pkThemeNote')) + '</p>' : '') + themeInner + '</div>';
