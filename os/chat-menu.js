@@ -231,7 +231,8 @@
       flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
       part: 'M5 6h14M5 12h9M5 18h6M15 15l2 2 4-4', multi: 'M4 6.5l1.8 1.8L9 5M4 12.5l1.8 1.8L9 11M4 18.5l1.8 1.8L9 17M12 7h8M12 13h8M12 19h8', info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5h.01',
       cont: 'M4 12h11M11 7l5 5-5 5M19 6v12', mem: 'M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z', nomem: 'M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8zM4 4l16 16',
-      shot: 'M4 7h3l2-2.5h6L17 7h3v12H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z'
+      shot: 'M4 7h3l2-2.5h6L17 7h3v12H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+      upto: 'M4 5.5l1.8 1.8L9 4M12 6h8M4 12h16M4 18h16M18 9v12M15 18l3 3 3-3'
     };
     // 新手教學（yw-tutorial.js）：完成某個操作時通知外殼
     function tutE(ev) { try { var T = window.top && window.top.YWTutorial; if (T) T.emit(ev); } catch (e) { /* 略過 */ } try { window.dispatchEvent(new CustomEvent('yw-tut', { detail: { ev: ev } })); } catch (e) { /* 略過 */ } }
@@ -254,6 +255,7 @@
       if (sid && txt) acts.push(act('pin', isPinned(who, sid) ? '取消置頂' : '置頂', IC.pin));
       if (txt) acts.push(act('tr', '翻譯', IC.tr));
       if (X) acts.push(act('multi', '多選', IC.multi));
+      if (X && X.upto && (m.from === 'me' || m.from === 'npc')) acts.push(act('upto', '選到這裡', IC.upto));
       if (X) acts.push(act('info', '訊息詳情', IC.info));
       if (txt && !mine) acts.push(act('speak', '朗讀', IC.speak));
       if (!mine && (m.sub || nlOf(ch))) acts.push(act('subs', subsHidden(ch) ? '顯示中文字幕' : '只看原文', IC.subs));
@@ -280,6 +282,7 @@
         (!sid && !m.failed ? '<p class="xm-note">這則還在送出中，等一下再長按就有更多選項。</p>' : '');
       var sh = openSheet(html, '訊息選單', function (k, b) { run(k, b, who, m, sid, txt, ch); });
       if (!mine && sid && m.turn) variants(sh, who, m);
+      if (!mine && typeof inst.__xmUsage === 'function') try { inst.__xmUsage(sh, m); } catch (e) { /* 用量顯示不了就算了 */ }   // 這次回覆的上下文用量（chat-more.js）
     }
     // AI 回覆沒送出的錯誤卡（chat-err.js）：複製原因、重試、去設定、刪除
     function errMenu(who, m) {
@@ -361,7 +364,7 @@
         api('/api/turns/' + encodeURIComponent(m.turn) + '/variant', { body: { variant: vv } }).then(function () { if (box && box.__paint) box.__paint(vv); return reload(who); }).catch(function (e) { flash('換不了：' + e.message); });
         return;
       }
-      if (inst.__xops && typeof inst.__xops[k] === 'function' && /^(part|multi|info|cont|mem|nomem|shot)$/.test(k)) { inst.__xops[k]({ who: who, m: m, sid: sid, txt: txt, ch: ch }); return; }
+      if (inst.__xops && typeof inst.__xops[k] === 'function' && /^(part|multi|upto|info|cont|mem|nomem|shot)$/.test(k)) { inst.__xops[k]({ who: who, m: m, sid: sid, txt: txt, ch: ch }); return; }
       if (k === 'quote') {
         closeSheet();
         inst.setState({ replyTo: { text: txt || '［訊息］', who: m.from === 'me' ? '自己' : (ch && ch.name) || 'TA', sid: sid, sender: m.from === 'me' ? 'user' : 'npc', full: txt } });
@@ -390,7 +393,7 @@
       }
       if (k === 'book') { closeSheet(); api('/api/messages/' + mid + '/quote', { body: {} }).then(function () { flash('已收進摘句本'); }, function (e) { flash(e.message); }); return; }
       if (k === 'redo') {
-        closeSheet(); flash('TA 重新想一下…'); tutE('reply_regenerated');
+        closeSheet(); flash('TA 重新想一下…舊的那版會留著，回覆下方可以左右翻'); tutE('reply_regenerated');
         api('/api/turns/' + encodeURIComponent(m.turn) + '/regenerate', { body: {} }).catch(function (e) { flash('沒辦法重說：' + e.message); });
         return;
       }

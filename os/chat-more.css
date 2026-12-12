@@ -1,0 +1,43 @@
+/* 聊天室：回覆版本「‹ 2/3 ›」、轉發的聊天記錄卡片與清單、長按選單裡的用量（chat-more.js） */
+
+/* ---- 回覆版本 ---- */
+.xvr { display: inline-flex; align-items: center; gap: 2px; margin: -1px 0 0 2px; padding: 1px; border-radius: 999px; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: .02em;
+  background: var(--c-fill-1, rgba(255, 255, 255, .07)); box-shadow: inset 0 0 0 1px var(--c-line-1, rgba(190, 215, 255, .14)); animation: xvrin .26s cubic-bezier(.2, .8, .2, 1); }
+.xvr-n { min-width: 30px; text-align: center; }
+.xvr-b { width: 32px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: inherit; font: 600 17px/1 -apple-system, "PingFang TC", sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .15s, opacity .15s, transform .12s; }
+.xvr-b:hover { background: var(--c-fill-2, rgba(255, 255, 255, .1)); }
+.xvr-b:active { transform: scale(.9); }
+.xvr-b[aria-disabled="true"] { opacity: .28; cursor: default; }
+.xvr-b[aria-disabled="true"]:hover { background: transparent; }
+.xvr-b:focus-visible { outline: 2px solid #9FCAFF; outline-offset: 1px; }
+.xvr.xvr-busy { opacity: .55; }
+@keyframes xvrin { from { opacity: 0; transform: translateY(-3px); } }
+
+/* ---- 轉發的聊天記錄：卡片 ---- */
+.xp-card.xmo-fwd { width: 238px; align-items: flex-start; }
+.xp-card.xmo-fwd .xp-cart { width: 40px; height: 40px; border-radius: 11px; background: linear-gradient(140deg, #7DA6F5, #8E7CF0); }
+.xp-card.xmo-fwd .xp-ctx { min-width: 0; flex: 1; }
+.xp-card.xmo-fwd .xp-ctx b { display: block; font-size: 14px; line-height: 1.35; }
+.xp-card.xmo-fwd .xp-ctx small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.45; white-space: pre-line; opacity: .78; overflow: hidden; max-height: 2.9em; overflow-wrap: anywhere; }
+.xp-card.xmo-fwd .xp-cft { position: absolute; left: 62px; right: 12px; bottom: 8px; font-size: 11px; opacity: .62; letter-spacing: .02em; }
+.xp-card.xmo-fwd { padding-bottom: 28px; }
+.xp-card.xmo-fwd::after { content: ""; position: absolute; left: 62px; right: 12px; bottom: 25px; height: 1px; background: currentColor; opacity: .12; }
+
+/* ---- 轉發的聊天記錄：點開看全部 ---- */
+.xmo-flist { list-style: none; margin: 0 0 12px; padding: 0 2px; display: flex; flex-direction: column; gap: 8px; }
+.xmo-fi { padding: 9px 12px 10px; border-radius: 16px; background: var(--c-fill, rgba(255, 255, 255, .06)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .12)); }
+.xmo-fi.xmo-me { background: var(--c-acc-soft, rgba(125, 166, 245, .12)); }
+.xmo-fh { display: flex; align-items: baseline; gap: 8px; }
+.xmo-fh b { font-size: 12.5px; font-weight: 750; color: var(--c-ink-2, #BFD0F3); letter-spacing: .03em; }
+.xmo-fh time { font-size: 11px; color: var(--c-ink-3, #8D9CC0); font-variant-numeric: tabular-nums; }
+.xmo-fi p { margin: 3px 0 0; font-size: 14.5px; line-height: 1.55; color: var(--c-ink, #E8EDF8); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---- 長按選單：這次回覆的用量 ---- */
+.xmo-use { margin: -2px 4px 12px; padding: 10px 12px 9px; border-radius: 16px; background: var(--c-fill, rgba(255, 255, 255, .05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .12)); }
+.xmo-ul { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--c-ink-2, #9CB0DC); letter-spacing: .03em; }
+.xmo-ul b { font-size: 13.5px; font-weight: 700; color: var(--c-ink, #E3E9F7); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.xmo-uc { margin-top: 7px; }
+.xmo-ubar { display: block; height: 4px; margin-top: 7px; border-radius: 99px; background: var(--c-fill-2, rgba(255, 255, 255, .09)); overflow: hidden; }
+.xmo-ubar i { display: block; height: 100%; border-radius: inherit; background: var(--c-acc, #7DA6F5); }
+.xmo-use small { display: block; margin-top: 7px; font-size: 11px; line-height: 1.45; color: var(--c-ink-3, #8D9CC0); }
+@media (prefers-reduced-motion: reduce) { .xvr { animation: none; } }

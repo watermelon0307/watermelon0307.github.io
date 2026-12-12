@@ -92,7 +92,8 @@
     corrected: { tag: '已更正', line: '記錯了，你更正過', fix: true },
     changed: { tag: '已更新', line: '情況變了，你說過現在不一樣', fix: true },
     user: { tag: '已更正', line: '你在記憶館親自改的', fix: true },
-    update: { tag: '新進展', line: '同一件事有了新進展', fix: false }
+    update: { tag: '新進展', line: '同一件事有了新進展', fix: false },
+    tidy: { tag: '整理過', line: '記憶整理時合進新的一條', fix: false }
   };
   // 過去式：TA 還記得，但知道這已經是以前的事（搬走了、換工作了、面試有結果了）
   function pastTag(m) { return m.resolved && status(m) === 'active' ? '<span class="mm-tag arch">過去式</span>' : ''; }

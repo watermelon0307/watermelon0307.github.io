@@ -178,19 +178,43 @@
     return out;
   }
   function order(scores) { return Object.keys(scores).sort(function (a, b) { return scores[b] - scores[a] || (a < b ? -1 : 1); }); }
+  // 真的沾得上邊（12/12）：至少一個兩字以上的詞（或英文字、三四字片語）對得上，或三個以上不同的單字都對得上。
+  // 只靠「好」「天」這種一兩個單字碰到的，不算相關（以前最高分本身就很弱時，這種也會被排進來）
+  function strongHits(docs, query) {
+    var q = Array.from(new Set(terms(query))), ph = phrases(query), out = {};
+    docs.forEach(function (d) {
+      var t = {}, n = norm(d.text), multi = 0, single = 0;
+      terms(d.text).forEach(function (w) { t[w] = 1; });
+      q.forEach(function (w) { if (!t[w]) return; if (w.length >= 2) multi++; else single++; });
+      ph.forEach(function (p) { if (n.indexOf(p) >= 0) multi++; });
+      if (multi >= 1 || single >= 3) out[d.id] = 1;
+    });
+    return out;
+  }
+  function docText(m) { return str(m.content) + ' ' + str(m.state) + (Array.isArray(m.keys) && m.keys.length ? ' ' + m.keys.join(' ') : ''); }
   // 多路關鍵字排名 → RRF 合併 → 0.6×相關 + 0.25×新近 + 0.15×重要，再乘上原本的加權（為什麼記得、已解決、情緒共鳴）
   // 只有至少一路命中的記憶才會被排進來（新近、重要只負責「命中的之間誰先」，不會把無關的拉進來）
-  // mems：[{ id, content, state, why, importance(1–5), createdAt }]；opts：{ now, boost(m)→倍數, limit, k }
+  // mems：[{ id, content, state, why, importance(1–5), createdAt, keys? }]；opts：{ now, boost(m)→倍數, limit, k, focus（現在正在聊的那一句） }
+  // keys：記憶整理補上的常用關鍵詞（玩家平常怎麼稱呼這件事），一起拿來比對
   function rank(mems, query, opts) {
     opts = opts || {};
     var now = num(opts.now, Date.now()), K = opts.k || 60;
-    var docs = (mems || []).map(function (m) { return { id: m.id, text: str(m.content) + ' ' + str(m.state) }; });
+    var docs = (mems || []).map(function (m) { return { id: m.id, text: docText(m) }; });
     var lists = [];
-    var lex = bm25(docs, query), maxLex = 0, id0;
+    var lex = bm25(docs, query), maxLex = 0, id0, strong = strongHits(docs, query);
+    for (id0 in lex) if (!strong[id0]) delete lex[id0];
     for (id0 in lex) if (lex[id0] > maxLex) maxLex = lex[id0];
     // 只靠一兩個單字沾到邊的（不到最高分的兩成）不算命中：RRF 只看名次，不濾掉的話「小」這種字也會被當成很相關
     for (id0 in lex) if (lex[id0] < maxLex * 0.2) delete lex[id0];
     lists.push(order(lex));
+    // 依目前話題：最後那一句（正在聊的）另外比一次；只對得上前面舊話題的，排在後面
+    var foc = opts.focus && str(opts.focus).trim() && str(opts.focus).trim() !== str(query).trim() ? bm25(docs, opts.focus) : null, maxF = 0;
+    if (foc) {
+      var sf = strongHits(docs, opts.focus);
+      for (id0 in foc) if (!sf[id0] || !lex[id0]) delete foc[id0];
+      for (id0 in foc) if (foc[id0] > maxF) maxF = foc[id0];
+      if (maxF) lists.push(order(foc)); else foc = null;
+    }
     // 第二路：三到四字片語完整出現（名字、專有名詞）
     var ph = phrases(query);
     if (ph.length) {
@@ -201,7 +225,7 @@
     // 第三路：「現在的狀態」和「為什麼記得」單獨比一次（狀態常常就是對方問的那件事的結果）
     if (!opts.lexicalOnly) {
       var sd = (mems || []).filter(function (m) { return m.state || m.why; }).map(function (m) { return { id: m.id, text: str(m.state) + ' ' + str(m.why) }; });
-      if (sd.length) lists.push(order(bm25(sd, query)));
+      if (sd.length) { var sl = bm25(sd, query), ss = strongHits(sd, query); for (id0 in sl) if (!ss[id0]) delete sl[id0]; lists.push(order(sl)); }
     }
     var rrf = {};
     lists.forEach(function (l) { l.forEach(function (id, i) { rrf[id] = (rrf[id] || 0) + 1 / (K + i + 1); }); });
@@ -213,6 +237,7 @@
       var m = byId[id], age = Math.max(0, now - num(m.createdAt, now)) / DAY;
       // 相關程度：RRF 名次（多路都命中的會比較高）和關鍵字分數本身各半，強命中不會被名次拉平
       var rel = 0.5 * (rrf[id] / maxR) + 0.5 * (maxLex ? (lex[id] || 0) / maxLex : rrf[id] / maxR);
+      if (foc) rel = 0.75 * rel + 0.25 * ((foc[id] || 0) / maxF);
       var s = 0.6 * rel + 0.25 * Math.exp(-age / 45) + 0.15 * clamp(num(m.importance, 3), 1, 5) / 5;
       if (typeof opts.boost === 'function') { var bo = num(opts.boost(m), 1); if (bo > 0) s *= bo; }
       return { m: m, s: s };
@@ -608,9 +633,10 @@
       .slice(0, Math.min(pinKeep, Math.max(0, limit - 2))).forEach(add);
     // 2. 相關的，照排名
     (ranked || []).forEach(function (m) { if (m && !m.retracted) add(m); });
-    // 3. 還有空位：補重要、沒過期的（不補已經是過去式的和收藏的話）
-    if (out.length < limit && fill > 0) {
-      live.filter(function (m) { return !seen[m.id] && !m.resolved && m.source !== 'keep' && num(m.importance, 3) >= 4; })
+    // 3. 還有空位：補最重要（5 分的人生大事）、沒過期的（不補已經是過去式的和收藏的話）。
+    //    12/12 起只補 5 分的、而且已經有相關的就不補：平常的「重要」記憶留給長期輪廓，不要每句都塞
+    if (out.length < limit && !out.length && fill > 0) {
+      live.filter(function (m) { return !seen[m.id] && !m.resolved && m.source !== 'keep' && num(m.importance, 3) >= 5; })
         .sort(function (a, b) { return num(b.importance, 3) - num(a.importance, 3) || num(b.hits, 0) - num(a.hits, 0) || num(b.createdAt, 0) - num(a.createdAt, 0); })
         .slice(0, Math.min(fill, limit - out.length)).forEach(add);
     }

@@ -1,0 +1,41 @@
+/* 記憶館「整理」（memory-tidy.js）：建議清單、勾選、確定 */
+.mt-line .tx { flex: 1; min-width: 0; }
+.mt-line .tx small { display: block; margin-top: 3px; font-size: 11.5px; line-height: 1.6; color: var(--sub); }
+.mt-demo { margin: 10px 0 0; padding: 9px 12px; border-radius: 14px; font-size: 12px; line-height: 1.65; color: #E7D6B2; background: rgba(205, 181, 138, .09); box-shadow: inset 0 0 0 1px rgba(205, 181, 138, .24); }
+.mt-lead { margin: 10px 2px 2px; font-size: 12.5px; line-height: 1.7; color: var(--sub); }
+.mt-none { margin: 18px 2px 6px; font-size: 13.5px; line-height: 1.8; color: var(--sub); }
+.mt-wait { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 34px 0 26px; color: var(--sub); font-size: 13px; }
+.mt-cat { margin-top: 16px; }
+.mt-cat h4 { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 14.5px/1.4 var(--serif); letter-spacing: .06em; color: var(--ink); }
+.mt-cat h4 span { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: inline-grid; place-items: center; font: 600 11px var(--sans); color: #0B1222; background: var(--glow); }
+.mt-cn { margin: 2px 0 8px; font-size: 11.5px; color: var(--dim); }
+.mt-it { position: relative; display: flex; gap: 11px; margin-top: 8px; padding: 12px 12px 11px; border-radius: 16px; cursor: pointer; background: rgba(255, 255, 255, .03); box-shadow: inset 0 0 0 1px var(--line); transition: background .2s, box-shadow .2s, opacity .2s; }
+.mt-it.on { background: rgba(174, 200, 245, .07); box-shadow: inset 0 0 0 1px var(--line2); }
+.mt-it:not(.on) { opacity: .62; }
+.mt-it input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.mt-box { flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 7px; box-shadow: inset 0 0 0 1.5px var(--line2); display: grid; place-items: center; transition: background .2s, box-shadow .2s; }
+.mt-it.on .mt-box { background: var(--glow); box-shadow: none; }
+.mt-it.on .mt-box::after { content: ""; width: 10px; height: 5px; margin-top: -3px; border: solid #0B1222; border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+.mt-it input:focus-visible + .mt-box { outline: 1.5px solid var(--glow); outline-offset: 2px; }
+.mt-body { flex: 1; min-width: 0; }
+.mt-h { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
+.mt-kw { display: inline-block; margin: 0 4px 2px 2px; padding: 0 8px; border-radius: 10px; font-style: normal; font-size: 12px; font-weight: 500; color: #0B1222; background: #CFE0FA; }
+.mt-refs { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.mt-refs li { display: flex; gap: 7px; font-size: 12.5px; line-height: 1.6; color: var(--sub); }
+.mt-refs em { flex: none; height: 19px; margin-top: 1px; padding: 0 7px; border-radius: 10px; font-style: normal; font-size: 10.5px; line-height: 19px; color: var(--sub); box-shadow: inset 0 0 0 1px var(--line2); }
+.mt-refs span { min-width: 0; overflow-wrap: anywhere; }
+.mt-new { margin: 7px 0 0; padding: 8px 10px; border-radius: 12px; font-size: 12.5px; line-height: 1.65; color: var(--ink); background: rgba(174, 200, 245, .08); overflow-wrap: anywhere; }
+.mt-new b { margin-right: 6px; font-size: 11px; font-weight: 600; color: var(--glow); letter-spacing: .06em; }
+.mt-new small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--sub); }
+.mt-why { display: block; margin-top: 6px; font-size: 11.5px; line-height: 1.6; color: var(--dim); }
+.mt-foot { position: sticky; bottom: -1px; padding: 12px 0 4px; background: linear-gradient(180deg, rgba(19, 27, 43, 0), var(--bg2) 38%); }
+/* 換膚（os/skin，html.wk）：底色是淺的，跟著色票走 */
+html.wk #mroot .mt-foot { background: linear-gradient(180deg, transparent, var(--wk-surface-solid) 38%); }
+html.wk #mroot .mt-demo { color: var(--wk-warn, #8A6A2E); background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
+html.wk #mroot .mt-it { background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line); }
+html.wk #mroot .mt-it.on { background: var(--wk-acc-soft); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
+html.wk #mroot .mt-it.on .mt-box, html.wk #mroot .mt-cat h4 span { background: var(--wk-btn); color: var(--wk-btn-ink); }
+html.wk #mroot .mt-it.on .mt-box::after { border-color: var(--wk-btn-ink); }
+html.wk #mroot .mt-kw { background: var(--wk-acc-soft); color: var(--wk-acc-ink); }
+html.wk #mroot .mt-new { background: var(--wk-surface-2); }
+html.wk #mroot .mt-new b { color: var(--wk-acc-ink); }
