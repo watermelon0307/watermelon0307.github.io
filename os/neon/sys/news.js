@@ -2048,7 +2048,12 @@
     PHONE.news = pick(['news', 'neonnews', 'daily']); PHONE.cal = pick(['calendar', 'cal']);
     try { P.app({ id: PHONE.news, n: 'NEON NEWS', icon: '📰', sub: '新霓日報・天氣', open: function () { openNews({}); }, badge: function () { return unread(); }, order: 30 }); } catch (e) { warn('NEON NEWS 沒有登記到手機', e); }
     try { P.app({ id: PHONE.cal, n: '行事曆', icon: '🗓️', sub: '節慶・行程・提醒', open: function () { openCal({}); }, badge: function () { var s = snapNow(); return s ? cal.list(s.day).filter(function (e) { return !e.done; }).length : 0; }, order: 31 }); } catch (e2) { warn('行事曆沒有登記到手機', e2); }
-    var wx = Array.isArray(ids) && ids.indexOf('weather') >= 0 ? 'weather' : '';
+    // 天氣是手機內建的 App：只有保留清單明寫交給 news 時才登記，不然會蓋掉手機自己的
+    var wx = '';
+    try {
+      if (Array.isArray(P.APPS)) P.APPS.forEach(function (a) { if (isObj(a) && a.id === 'weather' && (a.sys || a.owner) === 'news') wx = 'weather'; });
+      else if (isObj(P.APPS) && P.APPS.weather) { var o = P.APPS.weather; if ((isObj(o) ? o.sys || o.owner : o) === 'news') wx = 'weather'; }
+    } catch (e4) { wx = ''; }
     if (wx) try { P.app({ id: wx, n: '天氣', icon: '🌤️', sub: '今天與未來五天', open: function () { openWx({}); }, order: 32 }); } catch (e3) {}
   }
   W.sys({

@@ -393,14 +393,17 @@
     var F = 'font-family="Noto Sans TC,PingFang TC,Microsoft JhengHei,system-ui,sans-serif"', FE = 'font-family="Orbitron,Noto Sans TC,system-ui,sans-serif"';
     function lab(lx, y, t) { return '<text x="' + lx + '" y="' + y + '" ' + F + ' font-size="7.6" fill="#9AA3C6" letter-spacing=".5">' + esc(t) + '</text>'; }
     function val(lx, y, t, sz, fill) { return '<text x="' + lx + '" y="' + y + '" ' + F + ' font-size="' + (sz || 13) + '" font-weight="700" fill="' + (fill || '#F2F4FF') + '">' + esc(t) + '</text>'; }
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 214" role="img" aria-label="新霓市市民身分證 ' + esc(c.name) + ' ' + esc(no) + '">' +
+    var sfx = '-' + (h >>> 0).toString(36) + '-' + dk(c.dist) + (c.n | 0);   // 同一頁有好幾張證件時，漸層的 id 不會互相搶
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 214" role="img" aria-label="新霓市市民身分證 ' + esc(c.name) + ' ' + esc(no) + '">' +
       '<defs><linearGradient id="nsg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1B1446"/><stop offset=".55" stop-color="#241A5C"/><stop offset="1" stop-color="#0E2C4A"/></linearGradient>' +
       '<linearGradient id="nsg2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FF4FD8"/><stop offset=".5" stop-color="#9B6BFF"/><stop offset="1" stop-color="#41E8FF"/></linearGradient>' +
       '<linearGradient id="nsg3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + col + '" stop-opacity=".55"/><stop offset="1" stop-color="#1A1440" stop-opacity=".9"/></linearGradient>' +
+      '<radialGradient id="nsg4" cx=".86" cy=".22" r=".5"><stop offset="0" stop-color="' + col + '" stop-opacity=".16"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="nsg5" cx=".88" cy=".7" r=".6"><stop offset="0" stop-color="#FF4FD8" stop-opacity=".09"/><stop offset="1" stop-color="#FF4FD8" stop-opacity="0"/></radialGradient>' +
       '<clipPath id="nsph"><rect x="18" y="62" width="92" height="110" rx="10"/></clipPath></defs>' +
       '<rect x="1" y="1" width="338" height="212" rx="16" fill="url(#nsg1)" stroke="rgba(190,200,255,.35)" stroke-width="1.2"/>' +
       '<rect x="1" y="1" width="338" height="5" rx="2.5" fill="url(#nsg2)"/>' +
-      '<circle cx="292" cy="46" r="60" fill="' + col + '" opacity=".08"/><circle cx="300" cy="150" r="90" fill="#FF4FD8" opacity=".05"/>' +
+      '<rect x="1" y="1" width="338" height="212" rx="16" fill="url(#nsg4)"/><rect x="1" y="1" width="338" height="212" rx="16" fill="url(#nsg5)"/>' +
       '<text x="18" y="24" ' + FE + ' font-size="7.4" fill="#8FF6FF" letter-spacing="1.6">NEON CITY MUNICIPAL GOVERNMENT</text>' +
       '<text x="18" y="43" ' + F + ' font-size="16" font-weight="900" fill="#F2F4FF" letter-spacing="1">新霓市市民身分證</text>' +
       '<text x="18" y="54" ' + FE + ' font-size="6.4" fill="#A9B3D8" letter-spacing="1.4">CITIZEN IDENTITY CARD</text>' +
@@ -416,8 +419,9 @@
       lab(18, 186, '發證日期') + '<text x="18" y="198" ' + F + ' font-size="9.6" font-weight="700" fill="#DDE2FF">' + esc(c.issued || '') + (c.n > 1 ? '（第 ' + (c.n | 0) + ' 次發證）' : '') + '</text>' +
       bars +
       '<text x="170" y="208.5" text-anchor="middle" ' + F + ' font-size="6.4" fill="#8F98BE" letter-spacing=".6">僅供新霓市遊戲世界使用 · 虛構遊戲證件示意</text>' +
-      '</svg>';
+      '</svg>').replace(/"(ns(?:g\d|ph))"/g, '"$1' + sfx + '"').replace(/url\(#(ns(?:g\d|ph))\)/g, 'url(#$1' + sfx + ')');
   };
+  function dk(d) { return DIST.indexOf(d) >= 0 ? d : 'x'; }
 
   // —— 入城演出的時間軸 ——
   // t 秒 → { k: 場景代號, p: 這一幕的進度 0–1, i: 六區掠影的第幾區, pi: 那一區的進度 }
@@ -471,6 +475,15 @@
     for (i = 0; i < objs.length; i++) { k = objs[i]; if (v[k] != null && !isObj(v[k])) return bad('存檔的欄位格式不對：' + k); }
     for (i = 0; i < arrs.length; i++) { k = arrs[i]; if (v[k] != null && !Array.isArray(v[k])) return bad('存檔的欄位格式不對：' + k); }
     if (!isObj(v.ta) || !isObj(v.today)) return bad('存檔缺少必要的欄位');
+    // 內容的型別（被改壞或截斷的存檔讀進去會讓城市出錯，先擋下來）
+    if (v.me.name.length > 40 || v.coin > 1e12) return bad('存檔的市民資料不對');
+    function nums(o, min) { var ks = Object.keys(o || {}), j; for (j = 0; j < ks.length; j++) { var x = o[ks[j]]; if (!isNum(x) || (min != null && x < min)) return ks[j]; } return ''; }
+    if (nums(v.attr)) return bad('存檔的能力數值不對');
+    if (v.inv && (nums(v.inv, 0) || Object.keys(v.inv).length > 2000)) return bad('存檔的背包內容不對');
+    if (v.skill && nums(v.skill, 0)) return bad('存檔的技能數值不對');
+    if (v.rep && nums(v.rep)) return bad('存檔的地區聲望不對');
+    if (v.items && v.items.some(function (x) { return !isObj(x) || typeof x.id !== 'string'; })) return bad('存檔的收藏內容不對');
+    if (v.hub != null && !isObj(v.hub)) return bad('存檔的欄位格式不對：hub');
     var out = {}; SAVE_KEYS.forEach(function (key) { if (v[key] !== undefined) out[key] = v[key]; });
     return { ok: true, err: '', save: cp(out) };
   };
@@ -493,17 +506,18 @@
     var r = R.checkSave(o.save);
     return { ok: r.ok, err: r.err, at: Number(o.at) || 0, sum: r.ok ? R.sum(r.save) : null, save: r.save, size: String(text).length };
   };
-  // 匯出檔的內容（字串）與檔名
+  // 匯出檔的內容（字串）與檔名（檔名只用英數字：有些瀏覽器遇到中文檔名會改成「download」）
   R.exportDoc = function (save, at) {
     var r = R.checkSave(save); if (!r.ok) return { ok: false, err: r.err, text: '', name: '' };
-    var s = R.sum(r.save), nm = s.name.replace(/[^\w一-鿿]+/g, '').slice(0, 12) || 'citizen';
+    var s = R.sum(r.save), nm = s.name.replace(/[^A-Za-z0-9_-]+/g, '').slice(0, 12) || ('c' + ((W.hash(s.name) >>> 0) % 100000));
     return { ok: true, err: '', text: JSON.stringify({ app: 'neon-city', kind: 'save', v: 1, at: Math.round(Number(at) || 0), sum: s, save: r.save }), name: 'neoncity-' + nm + '-day' + s.day + '.json' };
   };
   // 匯入：驗證檔案內容；可以是匯出檔，也可以是本體存檔原本的樣子
   R.importDoc = function (text) {
     function bad(m) { return { ok: false, err: m, save: null, sum: null, at: 0 }; }
-    if (typeof text !== 'string' || !text.trim()) return bad('檔案是空的');
-    if (text.length > MAXFILE) return bad('檔案太大了（上限約 4 MB）');
+    if (typeof text !== 'string') return bad('檔案是空的');
+    if (text.length > MAXFILE) return bad(R.TOO_BIG);
+    if (!text.trim()) return bad('檔案是空的');
     var o = null; try { o = JSON.parse(text); } catch (e) { return bad('這個檔案不是 JSON 格式'); }
     if (!isObj(o)) return bad('這不是新霓市的存檔');
     var sv = o;
@@ -522,6 +536,16 @@
     return out;
   };
   R.BAN = BAN;
+  R.TOO_BIG = '檔案太大了（上限約 4 MB）';
+  // 起始技能經驗要照畫面上寫的給：別的系統的經驗倍率（新聞、裝備…）在結算時會再乘一次，所以先換算回去。
+  // v＝要給的經驗、m＝別的系統現在的倍率；回傳送進 fx.skill 的數字（1–60，四捨五入後最接近 v）
+  R.xpPre = function (v, m) {
+    v = Math.max(1, Math.min(60, Math.round(v))); m = isNum(m) && m > 0 ? m : 1;
+    if (m === 1) return v;
+    var best = v, diff = Infinity, a, got;
+    for (a = 1; a <= 60; a++) { got = Math.min(60, Math.round(a * m)); if (Math.abs(got - v) < diff) { diff = Math.abs(got - v); best = a; } if (got > v) break; }
+    return best;
+  };
 
   // ================= 執行期共用 =================
   function N() { return G.NeonUI; }
@@ -560,7 +584,10 @@
     return R.mod({ mode: x.mode, rules: x.rules, tal: x.done ? x.tal : '' }, key, ctx, e);
   }
   // 結算時實際會拿到的經驗（別的系統的經驗倍率照算，自己的不算；跟 W.apply 的算法一樣）
-  function xpShown(k, v) { var m = 1; QUIET++; try { m = W.mod('xp', { skill: k }); } finally { QUIET--; } return Math.max(1, Math.min(60, Math.round(v * m))); }
+  function xpOther(k) { var m = 1; QUIET++; try { m = W.mod('xp', { skill: k }); } finally { QUIET--; } return m; }
+  function xpShown(k, v) { var m = xpOther(k); return Math.max(1, Math.min(60, Math.round(R.xpPre(v, m) * m))); }
+  // 送進結算的技能經驗：先把別的系統的倍率換算回去，結算之後剛好是畫面上寫的數字
+  function xpFx(sk) { var o = {}; Object.keys(sk || {}).forEach(function (k) { o[k] = R.xpPre(sk[k], xpOther(k)); }); return o; }
   function curMode() { var x = inCity() ? S().get() : null, m = byId(MODES, x && x.mode) || MODES[0]; return m; }
   function curTalent() { var x = inCity() ? S().get() : null; return x && x.done && x.tal ? byId(TALENTS, x.tal) : null; }
   function talStage(t) { var e = env(); return t && e ? R.stage(t, e.lv) : 0; }
@@ -586,6 +613,8 @@
     '.ns-idc{border-radius:16px;overflow:hidden;margin:10px 0;box-shadow:0 16px 40px -16px rgba(65,232,255,.55)}.ns-idc svg{display:block;width:100%;height:auto}',
     '.ns-row2{display:flex;gap:8px;margin:8px 0}.ns-row2>*{flex:1}',
     '.ns-warn{font-size:13px;line-height:20px;color:#FFD9A0;background:rgba(255,216,107,.1);box-shadow:inset 0 0 0 1px rgba(255,216,107,.3);border-radius:14px;padding:10px 12px;margin:10px 0}',
+    '.ns-savr{display:flex;gap:12px;align-items:center}.ns-savt{flex:1;min-width:0}',
+    '.ns-sav{flex:none;width:54px;height:64px;border-radius:14px;overflow:hidden;background:linear-gradient(170deg,rgba(155,107,255,.35),rgba(65,232,255,.12));box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}.ns-sav svg{display:block;width:100%;height:100%}',
     '.ns-filel{position:relative;overflow:hidden}.ns-file{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}',
     '.ns-pill{position:fixed;z-index:25;transform:translateX(-50%);display:flex;align-items:stretch;max-width:346px;border-radius:26px;background:rgba(14,10,38,.93);box-shadow:inset 0 0 0 1px rgba(143,246,255,.45),0 10px 30px -10px rgba(0,0,0,.75);font-family:"Noto Sans TC",system-ui,sans-serif;color:#F2F4FF;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:nsDrop .35s ease}',
     '.ns-pill-b{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 4px 6px 14px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}',
@@ -702,6 +731,7 @@
     var Nn = N(), s0 = W.snap();
     if (!Nn) return null;
     if (!inCity(s0)) return needCity('新人生設定');
+    repairDone(s0);
     var st0 = S().get();
     if (st0.done) return openGov(ctx);
     if (setupH && !setupH.closed) return setupH;
@@ -885,11 +915,12 @@
     }
     function confirm() {
       var x = planNow(), p = x.p, s = x.s, d = draftOf(), st = S().get();
-      if (st.done) { h.close('done'); return; }
+      if (st.done || repairDone(s)) { h.close('done'); return; }
       if (!p.ok) { lastErr = p.err; render(true); return; }
-      var r;
+      var r, fx = cp(p.fx);
+      if (fx.skill) fx.skill = xpFx(fx.skill);
       QUIET++;
-      try { r = p.delta >= 0 ? W.earn(p.delta, p.memo, p.fx, 'start') : W.pay(-p.delta, p.memo, p.fx, 'start'); } finally { QUIET--; }
+      try { r = p.delta >= 0 ? W.earn(p.delta, p.memo, fx, 'start') : W.pay(-p.delta, p.memo, fx, 'start'); } finally { QUIET--; }
       if (!r || !r.ok) { lastErr = (r && r.err) || '沒有成功'; render(true); return; }
       // 數值已經結算成功，接著把設定寫進存檔
       st = S().get();
@@ -1518,16 +1549,18 @@
     return h;
   }
   // 匯入：text 是檔案內容。格式對了就讓玩家選要放進哪一格（不會直接蓋掉目前的進度）
+  function importBad(err) {
+    var Nn = N(); if (!Nn) return null;
+    var h = Nn.open({ kick: 'IMPORT', title: '這個檔案不能匯入', sub: err });
+    h.el.setAttribute('data-ns', 'import-bad');
+    h.body.appendChild(Nn.p('沒有匯入任何東西，原本的存檔都沒有變。'));
+    h.body.appendChild(Nn.note('請選從「匯出」下載的 .json 檔。'));
+    return h;
+  }
   function importText(text, after) {
     var Nn = N(), r = R.importDoc(text), h;
     if (!Nn) return r;
-    if (!r.ok) {
-      h = Nn.open({ kick: 'IMPORT', title: '這個檔案不能匯入', sub: r.err });
-      h.el.setAttribute('data-ns', 'import-bad');
-      h.body.appendChild(Nn.p('沒有匯入任何東西，原本的存檔都沒有變。'));
-      h.body.appendChild(Nn.note('請選從「匯出」下載的 .json 檔。'));
-      return r;
-    }
+    if (!r.ok) { importBad(r.err); return r; }
     h = Nn.open({ kick: 'IMPORT', title: '匯入存檔', sub: R.sumText(r.sum), tapOut: false });
     h.el.setAttribute('data-ns', 'import');
     h.body.appendChild(Nn.kv([['市民', r.sum.name], ['進度', '第 ' + r.sum.day + ' 天 · ' + r.sum.date + ' ' + r.sum.hm], ['霓幣', W.nc(r.sum.coin)], ['匯出時間', r.at ? realTime(r.at) : '時間不明']]));
@@ -1557,7 +1590,7 @@
       var E = Nn.el, inp = E('input', { class: 'ns-file', type: 'file', accept: '.json,application/json', 'aria-label': '選擇要匯入的存檔檔案' });
       inp.addEventListener('change', function () {
         var f = inp.files && inp.files[0]; if (!f) return;
-        if (f.size > MAXFILE) { importText(new Array(MAXFILE + 2).join(' '), redo); inp.value = ''; return; }
+        if (f.size > MAXFILE) { importBad(R.TOO_BIG); inp.value = ''; return; }
         var fr = new G.FileReader();
         fr.onload = function () { importText(String(fr.result || ''), function (ok) { if (ok) changed = true; redo(); }); inp.value = ''; };
         fr.onerror = function () { toast('讀不到這個檔案'); inp.value = ''; };
@@ -1566,9 +1599,16 @@
       return E('label', { class: 'nui-b ns-filel' }, ['匯入存檔檔案', inp]);
     }
     function slotCard(n, cur) {
-      var E = Nn.el, sl = slotInfo(n), kids = [E('div', { class: 'nui-code', text: 'SLOT ' + n }), E('div', { class: 'nui-ct', text: '欄位 ' + n + (sl ? sl.ok ? '：' + R.sumText(sl.sum) : '：資料壞了' : '：空的') })];
-      if (sl && sl.ok) kids.push(E('div', { class: 'nui-s', text: sumLine(sl.sum) }), E('div', { class: 'nui-note', style: { margin: '4px 0 0' }, text: '存檔時間 ' + realTime(sl.at) }));
-      else if (sl) kids.push(E('div', { class: 'nui-s', text: sl.err + '。可以刪除，或用新的進度蓋掉。' }));
+      var E = Nn.el, sl = slotInfo(n), head = [E('div', { class: 'nui-code', text: 'SLOT ' + n }), E('div', { class: 'nui-ct', text: '欄位 ' + n + (sl ? sl.ok ? '：' + R.sumText(sl.sum) : '：資料壞了' : '：空的') })], kids, fig;
+      if (sl && sl.ok) {
+        head.push(E('div', { class: 'nui-s', text: sumLine(sl.sum) + (isNum(sl.sum.age) ? ' · ' + sl.sum.age + ' 歲' : '') }), E('div', { class: 'nui-note', style: { margin: '4px 0 0' }, text: '存檔時間 ' + realTime(sl.at) }));
+        // 存檔卡片上的人物頭像（照那份存檔的外觀畫）
+        fig = E('div', { class: 'ns-sav', 'aria-hidden': 'true' }); fig.innerHTML = R.avatarSvg(sl.save && sl.save.av);
+        kids = [E('div', { class: 'ns-savr' }, [fig, E('div', { class: 'ns-savt' }, head)])];
+      } else {
+        if (sl) head.push(E('div', { class: 'nui-s', text: sl.err + '。可以刪除，或用新的進度蓋掉。' }));
+        kids = head;
+      }
       var bSave = Nn.btn(busy ? '存檔中…' : sl ? '存入（蓋掉）' : '把目前進度存到這裡', function () {
         if (sl) confirmBox({ title: '蓋掉欄位 ' + n + '？', sub: sl.ok ? R.sumText(sl.sum) : '這一格的資料壞了', lines: ['這一格原本的存檔會換成目前的進度' + (cur ? '（' + R.sumText(cur) + '）' : '') + '，換掉之後救不回來。'], yes: '蓋掉並存檔', run: function (c) { c.close(); doSave(n); } });
         else doSave(n);
@@ -1618,16 +1658,34 @@
 
   // ================= 本體事件、離線、登記 =================
   var seenAt = 0;
+  // 存檔的旗標寫著做過設定、自己的紀錄卻不見了（例如匯入的存檔少了這一塊）：照旗標補回來，不能再領一次起始條件
+  function repairDone(snap) {
+    var f = (snap && snap.flags) || {}, st = S().get();
+    if (st.done || !f['start.done']) return false;
+    st.done = Math.max(1, Number(f['start.done']) | 0);
+    if (byId(MODES, f['start.mode']) && !byId(MODES, f['start.mode']).soon) st.mode = f['start.mode'];
+    if (byId(PATHS, f['start.path'])) st.path = f['start.path'];
+    if (byId(FAMS, f['start.fam'])) st.fam = f['start.fam'];
+    if (byId(TALENTS, f['start.tal'])) st.tal = f['start.tal'];
+    st.draft = null; st.hide = 1;
+    S().save(); ENV = null;
+    return true;
+  }
   function touchSeen(force) { var t = now(); if (!force && t - seenAt < 20000) return; seenAt = t; lsSet(KEY_SEEN, String(t)); }
   function onEvt(type, snap) {
     ENV = null;
     if (type === 'life') {
       var st = S().get();
-      st.born = Math.max(1, snap.day | 0); st.seed = newSeed(snap); st.hide = 0; S().save();
+      // 同一段人生收到第二次 life（不該發生，但要擋）：種子不重骰、已經做完的設定不重來
+      if (st.done) return;
+      if (!st.born) st.born = Math.max(1, snap.day | 0);
+      if (!st.seed) st.seed = newSeed(snap);
+      st.hide = 0; S().save();
       touchSeen(true); pillSync();
       return;
     }
     if (type === 'load') {
+      repairDone(snap);
       var last = Number(lsGet(KEY_SEEN)) || 0, t = now(), away = last && t > last ? t - last : 0;
       touchSeen(true); pillSync();
       if (away >= AWAY_MIN) {

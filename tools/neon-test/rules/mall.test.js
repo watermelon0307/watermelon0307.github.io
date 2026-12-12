@@ -1194,4 +1194,75 @@ module.exports = async function (t) {
     const w2 = w.reload();
     t.eq(M(w2).parcels().length, n, '這麼大的存檔重新整理後也讀得回來');
   }
+
+  // ------------------------------------------------------------------
+  t.section('加固：鑽漏洞（複查時補的）');
+  {
+    // 1) 打折那天（或換世界模式前）在店裡便宜買進，之後再賣：二手價不能高過自己買價的六成
+    const w = mk({ coin: 20000 });
+    const unit = Math.round(2800 * 0.65 * 0.25);   // 灰線的店、價格修正值打到最低（0.25）那天買的單價
+    w.W.apply({ inv: { 'carry.camera': 2 } }, '', 'test');
+    w.W.emit('buy', { venue: 'green.shop', lines: [{ id: 'carry.camera', n: 2, price: unit }], total: unit * 2 });
+    const hi = M(w).sellPrice('carry.camera', 'high'), sh = M(w).sellPrice('carry.camera');
+    t.ok(hi <= Math.floor(unit * 0.6) && sh <= Math.floor(unit * 0.6), '開高價、賣給店家都不超過買價 ' + unit + ' 的六成（' + hi + '／' + sh + '）');
+    t.eq((store(w, 'mall').paid || {})['carry.camera'], unit, '記下買過的最低單價');
+    w.W.emit('buy', { venue: 'core.mall', lines: [{ id: 'carry.camera', n: 1, price: 5040 }], total: 5040 });
+    t.eq((store(w, 'mall').paid || {})['carry.camera'], unit, '之後用比較貴的價錢買，紀錄還是最低的那一筆');
+    const w2 = w.reload();
+    t.eq(M(w2).sellPrice('carry.camera', 'high'), hi, '重新整理之後一樣');
+    w2.W.ui.open('mall.sell', { venue: 'carry.shop' });
+    clickRow(w2, '隨身相機'); ck(w2, 'confirm');
+    t.ok(coin(w2) - 20000 <= Math.floor(unit * 0.6) && coin(w2) - 20000 < unit, '真的賣一次：拿到的錢少於當初付的');
+    w2.ui.closeAll();
+    // 線上商城自己的訂單也會記
+    const w3 = mk({ coin: 10000 });
+    setStore(w3, 'mall', (x) => { x.cart = { 'carry.wallet': 1 }; });
+    w3.W.ui.open('mall.open', { arg: { tab: 'cart' } }); ck(w3, 'pay'); w3.ui.closeAll();
+    t.eq((store(w3, 'mall').paid || {})['carry.wallet'], M(w3).price('carry.wallet'), '網購的單價也記下來');
+    // 免費拿到的（價錢 0）記成 1：二手價是 0
+    w3.W.emit('buy', { venue: 'x', lines: [{ id: 'carry.notebook', n: 1, price: 0 }], total: 0 });
+    w3.W.apply({ inv: { 'carry.notebook': 1 } }, '', 'test');
+    t.eq([(store(w3, 'mall').paid || {})['carry.notebook'], M(w3).sellPrice('carry.notebook', 'high')], [1, 0], '免費拿到的不能拿去賣錢');
+    // 不認得的、沒有價錢的不記
+    w3.W.emit('buy', { venue: 'x', lines: [{ id: 'zzz.none', n: 1, price: 5 }, { id: 'carry.phone', n: 1, price: 1 }, null, { id: 'carry.badge', price: 'x' }] });
+    t.eq(['zzz.none', 'carry.phone', 'carry.badge'].map((id) => (store(w3, 'mall').paid || {})[id]), [undefined, undefined, undefined], '壞資料不記');
+    // 表太長：先丟買得最貴的，最划算的留著
+    const pd = { a: 10, b: 50, c: 90, d: 1 }, P = { a: 100, b: 100, c: 100, d: 100 };
+    t.eq([typeof R.trimPaid === 'function' ? R.trimPaid(pd, (id) => P[id], 2) : null, Object.keys(pd).sort()], [2, ['a', 'd']], '只留兩筆時留下最划算的兩筆');
+    for (let i = 0; i < 400; i++) w3.W.emit('buy', { venue: 'x', lines: [{ id: Object.keys(w3.window.NeonCatalog.items)[i % 300], n: 1, price: 1 + (i % 50) }] });
+    t.ok(Object.keys(store(w3, 'mall').paid || {}).length <= 150 && w3.W.store('mall').size() < 40000, '買過的紀錄最多 150 樣，存檔不會變大');
+    noWarn(w3, '買價紀錄');
+  }
+  {
+    // 2) 包裹送進背包之後，同一天的處理中途出錯：重新整理不會再送一次
+    const w = mk();
+    M(w).deliver({ items: [['gift.card', 1]], memo: '測試' });
+    const C = w.window.NeonCatalog, get0 = C.get;
+    let armed = true;
+    C.get = function (id) { if (armed && id === 'gift.card' && w.state.inv['gift.card'] > 0) { armed = false; throw new Error('測試用的錯誤'); } return get0.apply(this, arguments); };
+    try { w.nextDay(); } catch (e) { /* 事件處理出錯也照樣往下 */ }
+    C.get = get0;
+    t.eq(inv(w, 'gift.card'), 1, '包裹已經送進背包');
+    const w2 = w.reload();
+    t.eq([inv(w2, 'gift.card'), M(w2).parcels().length], [1, 0], '重新整理之後不會再送一次');
+    w2.fire('day'); w2.fire('load');
+    t.eq(inv(w2, 'gift.card'), 1, '再收到 day／load 也一樣');
+  }
+  {
+    // 3) 別的系統用同一個 key 重複叫配送：送過很多包之後也認得（不會因為紀錄被擠掉而重寄）
+    const w = mk();
+    M(w).deliver({ items: [['gift.card', 1]], key: 'furn.1' });
+    w.nextDay();
+    for (let b = 0; b < 3; b++) { for (let i = 0; i < 30; i++) M(w).deliver({ items: [['daily.tissue', 1]], key: 'x.' + b + '.' + i }); w.nextDay(); }
+    t.eq(M(w).deliver({ items: [['gift.card', 1]], key: 'furn.1' }), 'done', '送過 90 包之後，同一個 key 還是不會再寄');
+    t.eq([inv(w, 'gift.card'), M(w).parcels().length], [1, 0], '沒有多出包裹');
+  }
+  {
+    // 4) 包裝不會讓東西變值錢（包裝好的禮物目錄價＝裡面那樣東西）
+    const w = mk({ coin: 500, inv: { 'gift.plush': 1 } });
+    w.W.ui.open('gift.wrap', { venue: 'carry.shop' }); ck(w, 'pick'); ck(w, 'wrap'); w.ui.closeAll();
+    const C = w.window.NeonCatalog;
+    t.eq([inv(w, 'wrap.gift.plush'), C.get('wrap.gift.plush') && C.get('wrap.gift.plush').p], [1, C.get('gift.plush').p], '包好了；目錄價跟裡面的東西一樣');
+    t.eq([M(w).sellPrice('wrap.gift.plush'), M(w).sellPrice('wrap.gift.plush', 'high')], [0, 0], '包好的禮物不能賣');
+  }
 };

@@ -432,7 +432,9 @@
       lines.push(ck.dry);
     }
     W.emit('use', { venue: c.v ? c.v.id : '', obj: o.code, act: a.id, fx: did ? cp(P.fx) : {} });
-    return { ok: true, err: '', fx: did ? P.fx : {}, lines: lines, text: lines.join('、') || '完成', log: did ? P.log : '', nav: a.go != null ? { go: String(a.go) } : a.room != null ? { room: String(a.room) } : null, sit: !!a.sit };
+    // 結果：先是故事裡的那句話（有寫 log 的話），再是實際變了什麼
+    var text = lines.join('、'), lg = did ? P.log : '';
+    return { ok: true, err: '', fx: did ? P.fx : {}, lines: lines, text: (lg ? lg + (text ? '（' + text + '）' : '') : text) || '完成', log: lg, nav: a.go != null ? { go: String(a.go) } : a.room != null ? { room: String(a.room) } : null, sit: !!a.sit };
   };
   // 物件目前的樣子（開關、款式）寫成文字陣列；stText：{ 鍵: [否, 是] } 或 { 鍵: { 值: 文字 } }
   R.stText = function (o, st) {
@@ -657,6 +659,7 @@
     m.light = { night: nightLevel(s.min), wx: s.wx, season: s.season };
     var gear = []; try { var M = G.NeonMall; (M && typeof M.gear === 'function' ? M.gear() || [] : []).forEach(function (g) { var k = g.slot === 'bag' ? 'bag' : g.slot === 'head' ? 'hat' : g.slot === 'inst' ? 'instrument' : /umbrella/.test(String(g.id)) ? 'umbrella' : ''; if (k && gear.indexOf(k) < 0) gear.push(k); }); } catch (e) { gear = []; }
     m.me = { av: s.av, gear: gear };
+    if (Array.isArray(m.entry)) { m.me.x = m.entry[0]; m.me.y = m.entry[1]; }
     m.npcs = [];
     (peopleAt(v, s) || []).forEach(function (p) {
       if (!p || p.id == null || npcRoom(v, p) !== (room || '')) return;

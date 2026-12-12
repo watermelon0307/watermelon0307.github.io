@@ -105,7 +105,7 @@ try {
   await type('999999999');
   T.eq(await top().locator('input[data-k="amt"]').inputValue(), '60000', '超過身上的錢會被壓到上限');
   await type('25000');
-  T.ok(/身上 NC 35,000/.test(await text()) && /活期 NC 25,000/.test(await text()), '存入前看得到試算');
+  T.ok(/身上 35,000 NC/.test(await text()) && /活期 25,000 NC/.test(await text()), '存入前看得到試算');
   await look('03-deposit');
   await btn('確認存入');
   T.eq([await coin(), await M('M.bank().cur')], [35000, 25000], '存入 25,000：身上變少、活期變多');
@@ -113,7 +113,7 @@ try {
   T.eq(await sheetCount(page), 1, '回到櫃台');
   await k('td');
   await chip('90 天'); await k('add5000'); await k('add5000');
-  T.ok(/90 天後/.test(await text()) && /利息 NC 73/.test(await text()), '定存試算：10,000／90 天，利息 73');
+  T.ok(/90 天後/.test(await text()) && /利息 73 NC/.test(await text()), '定存試算：10,000／90 天，利息 73');
   await look('04-td');
   await btn('確認存入定存');
   T.eq(await M('[M.bank().cur, M.bank().td, M.bank().save]'), [15000, 10000, 25000], '定存 10,000（從活期轉進去）');
@@ -140,7 +140,7 @@ try {
   T.ok(/待繳 3/.test(await text()) && /房租/.test(await text()) && /水電費/.test(await text()), '列出待繳的帳單');
   await look('06-bills');
   await k('bill-e2e.rent');
-  T.ok(/應繳金額/.test(await text()) && /NC 3,200/.test(await text()), '帳單明細');
+  T.ok(/應繳金額/.test(await text()) && /3,200 NC/.test(await text()), '帳單明細');
   await look('07-bill');
   await k('pay-wallet');
   T.eq([await M('M.bill.paid("e2e.rent")'), await coin()], [true, 33800], '用身上的霓幣繳房租');
@@ -191,7 +191,7 @@ try {
   // 有登記的店時（用測試替身；真的企業系統寫好之後就讀它的）
   await ev(() => { if (!window.NeonBiz) window.NeonBiz = { __e2e: 1, list: () => [{ id: 'e2e.shop', n: '轉角吐司店', venue: 'alley.toast', kind: '餐飲', stage: '營業中' }] }; window.NeonWorld.earn(1800, '營業收入：吐司', null, 'biz:e2e.shop'); window.NeonWorld.pay(700, '進貨：麵粉', null, 'biz:e2e.shop'); window.NeonMoney.bill.add({ key: 'e2e.shoprent', n: '店面租金', amt: 900, due: window.NeonHost.snap().day + 9, src: 'biz' }); });
   await open('bank.biz', BANK);
-  T.ok(/名下的企業/.test(await text()) && /營業收入/.test(await text()) && /NC 1,800/.test(await text()) && /NC 700/.test(await text()) && /店面租金/.test(await text()), '顯示名下的店、最近的營業收支、企業應付款');
+  T.ok(/名下的企業/.test(await text()) && /營業收入/.test(await text()) && /1,800 NC/.test(await text()) && /700 NC/.test(await text()) && /店面租金/.test(await text()), '顯示名下的店、最近的營業收支、企業應付款');
   T.ok((await drawn()) > 300, '營業收支圖有畫出來');
   await look('12-biz');
   await k('bill-e2e.shoprent'); await k('pay-wallet');
@@ -269,7 +269,7 @@ try {
   await k('kind-letter');
   T.ok(/阿澄/.test(await text()) && /林先生/.test(await text()), '列出認識的人');
   await k('to-e2e.cheng'); await k('text-thanks');
-  T.ok(/確認寄出/.test(await text()) && /阿澄/.test(await text()) && /NC 16/.test(await text()), '確認畫面');
+  T.ok(/確認寄出/.test(await text()) && /阿澄/.test(await text()) && /16 NC/.test(await text()), '確認畫面');
   await look('22-post-confirm');
   const c3 = await coin();
   await btn('付運費寄出');
@@ -320,7 +320,7 @@ try {
   await k('budget'); await type('6000');
   await btn('把預算設成');
   T.eq(await M('M.wallet.budget()'), 6000, '設定本月預算 6,000');
-  T.ok(/已經花了/.test(await text()) && /預算 NC 6,000/.test(await text()), '錢包顯示預算進度');
+  T.ok(/已經花了/.test(await text()) && /預算 6,000 NC/.test(await text()), '錢包顯示預算進度');
   await look('29-wallet-budget');
   for (const [key, re] of [['days', /每日收支/], ['cats', /收支細項/], ['led', /交易紀錄/], ['assets', /資產總覽/], ['bills', /帳單中心/]]) {
     await k(key);

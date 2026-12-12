@@ -26,7 +26,8 @@
   var CP_RATE = 0.1, CP_MAX = 300;  // 九折券：商品小計打九折，最多折 300
   var CP_EVERY = 1000, CP_HOLD = 5; // 線上每累積消費 1,000 送一張，最多留 5 張
   var LINE_MAX = 12, QTY_MAX = 30;  // 一張訂單最多 12 種、每種 30 個（剛好一次結算放得進背包）
-  var PAR_MAX = 40, ORD_MAX = 20, LST_MAX = 5, LST_QTY = 5, HIST_MAX = 20, KEY_MAX = 40, WR_MAX = 30, GV_MAX = 40, LOOK_MAX = 8;
+  var PAID_MAX = 150;              // 記住每樣東西買過的最低單價（最多 150 樣）：二手價不會高過它的六成
+  var PAR_MAX = 40, ORD_MAX = 20, LST_MAX = 5, LST_QTY = 5, HIST_MAX = 20, KEY_MAX = 120, WR_MAX = 30, GV_MAX = 40, LOOK_MAX = 8;
   var INSTANT = 0.16;               // 賣給店家：基準價的 16%
   var TIERS = { fast: { n: '快賣價', r: 0.2, c: [0.85, 1, 1], d: '大多隔天就賣掉' }, fair: { n: '一般價', r: 0.26, c: [0.5, 0.75, 0.9], d: '通常一到兩天' }, high: { n: '開高一點', r: 0.32, c: [0.25, 0.4, 0.55], d: '可能要等三天，也可能賣不掉' } };
   var LIST_DAYS = 3, FEE = 0.05;    // 寄賣最多三天；成交手續費 5%
@@ -207,6 +208,15 @@
     if (minBuy > 0) u = Math.min(u, Math.floor(minBuy * 0.6));   // 一定比城裡現在買得到的最低價便宜
     return Math.max(0, u);
   }
+  // 買過的最低單價表太長時：先丟「買得最貴」（單價／基準價最高）的，最划算的那幾筆一定留著
+  R.trimPaid = function (paid, pOf, max) {
+    var ks = Object.keys(paid || {});
+    if (ks.length <= max) return 0;
+    function ratio(id) { var p = pOf(id); return p > 0 ? paid[id] / p : Infinity; }
+    ks.sort(function (a, b) { return ratio(b) - ratio(a); });
+    ks.slice(0, ks.length - max).forEach(function (id) { delete paid[id]; });
+    return ks.length - max;
+  };
   R.instantUnit = function (p, mod, cond, minBuy) { return sellUnit(p, INSTANT, mod, cond, minBuy); };
   R.listUnit = function (p, tier, mod, cond, minBuy) { var t = TIERS[tier] || TIERS.fair; return sellUnit(p, t.r, mod, cond, minBuy); };
   R.fee = function (amount) { return amount > 0 ? Math.max(1, Math.round(amount * FEE)) : 0; };
@@ -541,7 +551,7 @@
     return t;
   }
   function known(id) { return !!item(id) && (String(id).indexOf('carry.') !== 0 || !!(G.NeonCarry && G.NeonCarry.v)); }
-  function mblank() { return { v: 1, day: 0, seq: 0, cart: {}, ord: [], par: [], keys: [], lst: [], hist: [], sp: 0, cp: 0, sold: [0, 0], rec: [0, 0], wr: {}, gv: {} }; }
+  function mblank() { return { v: 1, day: 0, seq: 0, cart: {}, ord: [], par: [], keys: [], lst: [], hist: [], sp: 0, cp: 0, sold: [0, 0], rec: [0, 0], wr: {}, gv: {}, paid: {} }; }
   function gblank() { return { v: 1, on: {}, bag: [], dur: {}, us: [0, {}], ad: [0, [], 0, 0], wd: 0, ps: {}, looks: [] }; }
   function mst() { return W.store('mall', mblank); }
   function gst() { return W.store('mall.gear', gblank); }
@@ -570,6 +580,30 @@
     DIST.forEach(function (d) { var v = Math.max(1, Math.round(it.p * (C.MULT[d] || 1) * priceMod(d, '', id, it))); if (!m || v < m) m = v; });
     return Math.min(m, onlinePrice(id) || m);
   }
+  // 二手價的上限依據：城裡現在的最低價，和自己買過的最低單價（打折那天買的、換世界模式前買的…都算），取低的
+  function lowBuy(id) {
+    var m = minBuy(id), s = snapNow(), x, v;
+    if (!s) return m;
+    x = mst().get(); v = isObj(x.paid) ? x.paid[id] : undefined;
+    return isInt(v) && v >= 0 && (!m || v < m) ? v : m;
+  }
+  // 買東西的時候（城裡的店、節慶攤位、線上商城都會發 buy）記下單價
+  function notePaid(data) {
+    var s = snapNow(), lines = data && data.lines, st, x, ch = false;
+    if (!s || !Array.isArray(lines)) return;
+    st = mst(); x = st.get();
+    if (!isObj(x.paid)) x.paid = {};
+    lines.forEach(function (l) {
+      var it = l && typeof l.id === 'string' ? item(l.id) : null, u = l ? Math.round(Number(l.price)) : NaN;
+      if (!it || !(it.p > 0) || !isFinite(u) || u < 0) return;
+      u = Math.max(1, u);   // 免費拿到的也記成 1：二手價就是 0
+      if (!isInt(x.paid[l.id]) || u < x.paid[l.id]) { x.paid[l.id] = u; ch = true; }
+    });
+    if (!ch) return;
+    R.trimPaid(x.paid, function (id) { var it = item(id); return it ? it.p : 0; }, PAID_MAX);
+    st.save();
+  }
+  W.on('buy', function (data) { try { notePaid(data); } catch (e) {} });
   function sellMod(it) { return W.mod('sell', { cat: it ? it.cat : '' }); }
   // 手上最後一個、而且是用過的裝備：照耐用度打折
   // 用過的裝備：這次連手上最後一個也賣（剩 0 個）的時候，照耐用度打折
@@ -601,7 +635,7 @@
     if (C.get(id)) return true;
     it = C.get(inner);
     if (!it) return false;
-    return C.add(id, { n: ('包裝好的' + it.n).slice(0, 24), cat: '禮物', p: it.p + 30, keep: it.keep, use: null, desc: '包裝紙、緞帶都繫好了，裡面是「' + it.n + '」。送人之前都可以在包裝台拆開。' });
+    return C.add(id, { n: ('包裝好的' + it.n).slice(0, 24), cat: '禮物', p: it.p, keep: it.keep, use: null, desc: '包裝紙、緞帶都繫好了，裡面是「' + it.n + '」。送人之前都可以在包裝台拆開。' });
   }
   function regWraps(snap) {
     var need = {};
@@ -683,6 +717,7 @@
       if (p.st !== 0 || p.d > snap.day) return;
       dirty = true;
       var r = deliverParcel(x, p);
+      if (r.ok) st.save();   // 東西已經進背包：馬上記下這包送過了（後面出了什麼事，重新整理也不會再送一次）
       msgs.push(r.ok ? '包裹到了：' + itemsText(p.it) : '包裹到了，但是背包放不下（' + itemsText(p.it, 2) + '），先放在取貨櫃');
     });
     // 2) 寄賣：每過一天看一次有沒有賣掉；三天沒賣掉就退回
@@ -699,6 +734,7 @@
         if (!r.ok) { l.ld = sold - 1; return; }   // 入帳沒成功：明天再結一次（同一個種子，結果一樣）
         i = x.lst.indexOf(l); if (i >= 0) x.lst.splice(i, 1);
         x.hist.unshift({ k: 's', it: l.it, n: l.n, a: net, d: snap.day });
+        st.save();   // 錢已經入帳：馬上記下成交，不會重複入帳
         msgs.push('寄賣的' + nameOf(l.it) + '賣掉了，入帳 ' + nc(net));
         emit('mall.sold', { id: l.it, n: l.n, amt: net, how: 'list' }); statInc('mall.sold', l.n);
       } else if (l.ld - l.d >= LIST_DAYS) {
@@ -706,6 +742,7 @@
         r = doApply({ inv: (function () { var o = {}; o[l.it] = l.n; return o; })() }, '', 'mall:return');
         if (!r.ok) { x.seq++; x.par.push({ id: 'P' + x.seq, d: snap.day, it: [[l.it, l.n]], m: '寄賣退回', s: 'mall', st: 1, w: String(r.err || '放不下').slice(0, 24) }); }
         x.hist.unshift({ k: 'r', it: l.it, n: l.n, a: 0, d: snap.day });
+        st.save();
         msgs.push('寄賣的' + nameOf(l.it) + '三天沒賣掉，退回給你了' + (r.ok ? '' : '（在取貨櫃）'));
       }
     });
@@ -825,14 +862,14 @@
   M.sellPrice = function (id, how) {
     var it = item(id);
     if (!it || R.sellWhy(id, it, defOf(id), shopSet())) return 0;
-    return how && has(TIERS, how) ? R.listUnit(it.p, how, sellMod(it), 1, minBuy(id)) : R.instantUnit(it.p, sellMod(it), 1, minBuy(id));
+    return how && has(TIERS, how) ? R.listUnit(it.p, how, sellMod(it), 1, lowBuy(id)) : R.instantUnit(it.p, sellMod(it), 1, lowBuy(id));
   };
   M.defOf = function (id) { return defOf(id); };
   M.D = { SLOTS: SLOTS, PAPERS: PAPERS, RIBBONS: RIBBONS, CARDS: CARDS, MSGS: MSGS, TIERS: TIERS, GROUPS: GROUPS, WHEN: WHEN, CATDEF: CATDEF, APP: APP, SHOP: SHOP };
 
   // ================= 畫面共用 =================
   var CSS = [
-    '.nmall .nui-chip{min-height:44px}',
+    '.nmall .nui-chip{min-height:44px;min-width:44px;justify-content:center}',
     '.nm-sec{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:18px 2px 6px;font-size:12px;line-height:18px;font-weight:700;letter-spacing:.12em;color:#8FF6FF}',
     '.nm-sec span{font-weight:500;letter-spacing:0;color:#9AA3C6;text-align:right}',
     '.nm-err,.nm-ok{margin:8px 0;padding:10px 12px;border-radius:14px;font-size:13px;line-height:20px}',
@@ -1120,7 +1157,7 @@
       h.body.appendChild(n.note('上架之後東西先交給寄賣櫃。每過一天看一次有沒有人買；賣掉收 ' + Math.round(FEE * 100) + '% 手續費，' + LIST_DAYS + ' 天沒賣掉會退回給你。'));
     }
     function unitOf(e, mode, tier, qty) {
-      var c = condFor(e.id, e.have, qty), m = sellMod(e.it), mb = minBuy(e.id);
+      var c = condFor(e.id, e.have, qty), m = sellMod(e.it), mb = lowBuy(e.id);
       return mode === 'now' ? R.instantUnit(e.it.p, m, c, mb) : R.listUnit(e.it.p, tier, m, c, mb);
     }
     function sellSheet(e, mode) {

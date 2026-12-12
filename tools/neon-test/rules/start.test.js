@@ -596,7 +596,8 @@ module.exports = async function (t) {
   t.eq([R.slotRead('{bad').ok, R.slotRead('{"v":9}').ok, R.slotRead(JSON.stringify({ v: 1, at: 1, save: { v: 1 } })).ok], [false, false, false], '壞掉的欄位讀得出來是壞的');
   t.eq(R.slotPack({ v: 1 }, 1).ok, false, '不合格的存檔不能存進欄位');
   const ex = R.exportDoc(sv, 1765500000000);
-  t.eq([ex.ok, ex.name], [true, 'neoncity-阿霓-day5.json'], '匯出檔名');
+  t.ok(ex.ok && /^neoncity-[A-Za-z0-9_-]+-day5\.json$/.test(ex.name), '匯出檔名只用英數字（中文檔名在某些瀏覽器會變成 download）：' + ex.name);
+  t.eq(R.exportDoc(Object.assign({}, sv, { me: Object.assign({}, sv.me, { name: 'Neo_01' }) }), 1).name, 'neoncity-Neo_01-day5.json', '英文名字照原樣放進檔名');
   const exo = JSON.parse(ex.text);
   t.eq([exo.app, exo.kind, exo.v, exo.at, exo.sum.day, exo.save.coin], ['neon-city', 'save', 1, 1765500000000, 5, sv.coin], '匯出檔的內容');
   const im = R.importDoc(ex.text);
@@ -766,4 +767,65 @@ module.exports = async function (t) {
   t.ok(!/\bAI\b|人工智慧|模型生成|自動生成/.test(body), '沒有提到文字是怎麼產生的');
   t.ok(!/台幣|新台幣|美金|USD|TWD|儲值|課金|現金/.test(body), '沒有真實貨幣或儲值的字眼');
   t.ok(/NC/.test(w0.W.nc(5)) && !/\$|元/.test(w0.W.nc(5)), '金額一律寫成 NC');
+
+  // ============================================================
+  t.section('加固：鑽漏洞與壞資料（複查時補的）');
+  {
+    // 1) 太大的匯入檔：說「太大了」，不是「檔案是空的」（畫面上傳入的是一長串空白）
+    t.eq(R.importDoc(new Array(R.MAXFILE + 3).join(' ')).err, R.TOO_BIG, '太大的檔案（內容是空白）也說太大了');
+    // 2) 內容型別壞掉的存檔：擋下來，不讓城市讀到壞資料
+    const wB = born({ name: '阿霓' }); finish(wB, { fam: '科技家庭', self: '精打細算' }); wB.ui.closeAll();
+    const ok0 = saveOf(wB);
+    t.ok(R.checkSave(ok0).ok, '正常的存檔照樣通過');
+    const deep = [{ inv: { 'cvs.water': 'x' } }, { inv: { 'cvs.water': -3 } }, { skill: { cook: -5 } }, { skill: { cook: 'a' } }, { attr: { cha: 'x' } }, { rep: { core: null } }, { items: [5] }, { items: [{ n: '沒有代號' }] }, { hub: 3 }, { me: { name: new Array(60).join('長') } }, { coin: 1e15 }];
+    t.eq(deep.map((o) => R.checkSave(Object.assign({}, ok0, o)).ok), deep.map(() => false), deep.length + ' 種內容型別壞掉的存檔都擋下來');
+    t.eq(deep.map((o) => R.importDoc(JSON.stringify(Object.assign({}, ok0, o))).ok), deep.map(() => false), '匯入時一樣擋下來');
+    // 3) 旗標寫著做過設定、自己的紀錄卻不見了：不能再跑一次流程多領起始資金
+    const wR = mk({ coin: 30000, flags: { 'start.done': 1, 'start.mode': 'tech', 'start.path': 'techie', 'start.fam': 'techfam', 'start.tal': 'logic' }, ext: { start: { v: 1, born: 1, done: 0, seed: 7 } } });
+    wR.fire('load');
+    const NSR = wR.window.NeonStart;
+    t.eq([NSR.status().done, NSR.status().pending, NSR.mode().id, NSR.talent() && NSR.talent().id], [true, false, 'tech', 'logic'], '照旗標補回設定紀錄：已完成、科技人生、邏輯腦');
+    NSR.setup({});
+    t.eq(wR.ui.top().getAttribute('data-ns'), 'gov', '再叫設定流程只會開市政府櫃台');
+    wR.ui.closeAll();
+    t.eq([wR.state.coin, wR.applied.length], [30000, 0], '沒有多拿任何東西');
+    // 4) 遺產：先存一份還沒設定的進度，用掉遺產之後再讀回來，不能再領一次
+    const ls7 = fakeLS({ [KEY_LEGACY]: JSON.stringify({ v: 1, coin: 9000, from: '前世' }) });
+    const w7 = mk(); w7.window.localStorage = ls7; w7.newLife();
+    const before7 = JSON.stringify(w7.state);
+    t.eq(walk(w7, { fam: '獨立生活', self: '綠手指' }), 'ok', '走到確認頁');
+    w7.ui.click('確認，開始這段人生'); w7.ui.closeAll();
+    t.eq(w7.state.coin, 21000, '第一次：家庭 12,000＋遺產 9,000');
+    Object.assign(w7.state, JSON.parse(before7)); w7.fire('load');
+    t.eq([w7.window.NeonStart.status().pending, w7.state.coin], [true, 30000], '讀回設定前的進度');
+    t.eq(walk(w7, { fam: '獨立生活', self: '綠手指' }), 'ok', '再走到確認頁');
+    t.ok(!/上一段人生（/.test(w7.ui.text()), '遺產已經用過：確認頁不再出現');
+    w7.ui.click('確認，開始這段人生'); w7.ui.closeAll();
+    t.eq(w7.state.coin, 12000, '讀回舊進度也只拿到家庭的 12,000');
+    // 5) 起始技能經驗照畫面上寫的給：別的系統有經驗倍率（例如今天的新聞）也一樣
+    t.eq([R.xpPre(12, 1), R.xpPre(12, 1.08), R.xpPre(60, 1.25), R.xpPre(24, 0.8), R.xpPre(60, 0.8)], [12, 11, 48, 30, 60], '換算回去的經驗');
+    // 倍率太粗（×1.25 只湊得出 11、13）或要超過單次上限 60 的，給最接近的
+    t.eq([1.08, 1.25, 0.9, 1.5, 0.75].map((m) => [12, 24, 36, 48, 60].map((v) => { const got = Math.min(60, Math.round(R.xpPre(v, m) * m)); return v > Math.round(60 * m) ? got === Math.round(60 * m) : Math.abs(got - v) <= (m > 1 ? Math.floor(m / 2 + 0.5) : 0); })), [1.08, 1.25, 0.9, 1.5, 0.75].map(() => [true, true, true, true, true]), '各種倍率下結算結果都最接近畫面上的數字');
+    const wX = born();
+    wX.W.mods.push((k, c) => (k === 'xp' && c && c.skill === 'photo' ? 1.08 : null));
+    t.eq(walk(wX, { path: '外地移居者', fam: '普通家庭', self: '精打細算' }), 'ok', '走到確認頁');
+    const want = R.skillXp(wX.W.store('start').get().draft);
+    t.ok(new RegExp('攝影 \\+' + want.photo + '[、 ]').test(wX.ui.text()), '確認頁寫的攝影經驗就是分配的 ' + want.photo);
+    wX.ui.click('確認，開始這段人生');
+    t.ok(wX.W.store('start').get().done > 0, '設定完成');
+    t.eq(wX.state.skill, want, '每項技能拿到的經驗跟畫面上寫的一樣（攝影沒有因為別的系統的 ×1.08 多出來）');
+    wX.ui.closeAll();
+    // 6) 同一段人生多收到一次 life 事件：抽卡的種子不重骰、做完的設定不重來
+    const wL = born();
+    const seedL = wL.W.store('start').get().seed;
+    wL.fire('life');
+    t.eq(wL.W.store('start').get().seed, seedL, '多一次 life：種子不變（不能靠它重抽天賦）');
+    finish(wL, { self: '精打細算' }); wL.ui.closeAll();
+    const coinL = wL.state.coin;
+    wL.fire('life');
+    t.eq([wL.window.NeonStart.status().done, wL.window.NeonStart.status().pending, wL.state.coin], [true, false, coinL], '做完之後再收到 life：設定還是完成的，不會變回待設定');
+    // 真的開新人生（本體會清空存檔的系統資料）：重新開始
+    wL.newLife();
+    t.eq([wL.window.NeonStart.status().pending, wL.W.store('start').get().seed !== seedL], [true, true], '真的開新人生：重新待設定、新的種子');
+  }
 };

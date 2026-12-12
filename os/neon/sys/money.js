@@ -128,6 +128,12 @@
     for (d = day - n + 1; d <= day; d++) { box = agg.d[String(d)]; if (!box) continue; sal += (box.sal ? box.sal[0] : 0) + (box.gig ? box.gig[0] : 0); biz += box.biz ? box.biz[0] : 0; bc += box.bizc ? box.bizc[1] : 0; }
     return { work: sal, biz: Math.max(0, biz - bc), all: sal + Math.max(0, biz - bc) };
   };
+  // 最近 n 天（到 day 為止）的每日數列；第 1 天以前補 0，圖表永遠是 n 根，第一天也不會變成一整片
+  R.series = function (agg, day, n, pick) {
+    var out = [], d, box;
+    for (d = day - n + 1; d <= day; d++) { box = d >= 1 ? agg.d[String(d)] : null; out.push(box ? pick(box) : 0); }
+    return out;
+  };
   // 預算提醒：回傳這次該提醒到第幾級（0 不提醒、1 用了八成、2 超過）
   R.budgetLevel = function (spent, budget) { if (!(budget > 0)) return 0; return spent >= budget ? 2 : spent >= budget * 0.8 ? 1 : 0; };
 
@@ -202,6 +208,8 @@
     if (!isObj(o)) return null;
     var key = String(o.key || ''), n = str(o.n, 24), amt = o.amt, due = o.due == null ? day + 7 : o.due, cat = String(o.cat || '');
     if (!KEY.test(key) || !n || !isInt(amt) || amt < 1 || amt > 5000000 || !isInt(due) || due < 1) return null;
+    // 企業系統登記的帳單（店面租金、進貨款、薪資）一律算營業成本，不跟個人的房租、水電混在一起
+    if (String(o.src || '').split(/[:.]/)[0] === 'biz' && (!R.CATS[cat] || R.CATS[cat][1] >= 0)) cat = 'bizc';
     if (!R.CATS[cat] || cat === 'x' || R.CATS[cat][1] > 0) cat = kw(KW_OUT, n) || SRC_CAT[String(o.src || '').split(/[:.]/)[0]] || 'oout';
     if (!R.CATS[cat] || R.CATS[cat][1] >= 0) cat = 'oout';
     return { key: key, n: n, amt: amt, due: due, src: str(o.src, 16), auto: !!o.auto, cat: cat, lc: 0, rm: 0 };
@@ -325,7 +333,7 @@
   R.MAIL_MAX = 12; R.MAIL_DAY = 3; R.MAIL_GAP = 3;
   R.LETTERS = [
     ['near', '說說近況', '最近過得還不錯，想跟你說一聲。有空再一起吃個飯。'],
-    ['thanks', '謝謝你', '上次謝謝你的幫忙，我一直記在心裡。'],
+    ['thanks', '謝謝你', '上次你幫了我一個大忙，我一直記在心裡。'],
     ['cheer', '加油打氣', '最近辛苦了，記得好好吃飯、好好休息。'],
     ['season', '季節問候', '天氣變了，出門記得多帶一件外套。'],
     ['news', '分享好消息', '有件開心的事，想第一個告訴你。']
@@ -463,6 +471,8 @@
     if (d > 0) { x.crm[1] += d; credit(x, day, d, '準時繳款'); }
   }
   function hasLate(x, day) { return x.bills.some(function (b) { return day > b.due; }); }
+  // 有逾期的貸款分期：這時候不能把錢換成股票（不然可以把錢藏起來，讓自動扣款每天都扣不到）
+  function lateLoan(x, day) { return x.bills.some(function (b) { return b.meta && day > b.due; }); }
   function tdSum(x) { return x.td.reduce(function (a, t) { return a + t.p; }, 0); }
   function loanSum(x) { return x.loans.reduce(function (a, l) { return a + l.p; }, 0); }
   function viaMin(via) { return via === 'counter' ? R.BANK.MIN.counter : via === 'atm' ? R.BANK.MIN.atm : 0; }
@@ -670,7 +680,8 @@
     paid: function (key) { return B().paid.some(function (p) { return p[0] === key; }); },
     // 登記的系統取消一筆還沒繳的帳單（例如退租）
     del: function (key) { var st = bstore(), x = st.get(), i = bidx(x, key); if (i < 0 || x.bills[i].meta) return false; x.bills.splice(i, 1); st.save(); return true; },
-    auto: function (key, on) { var st = bstore(), x = st.get(), i = bidx(x, key); if (i < 0) return false; x.bills[i].auto = !!on; st.save(); return true; },
+    // 貸款分期照合約固定自動扣款，不能關（不然可以把錢藏起來永遠不還）
+    auto: function (key, on) { var st = bstore(), x = st.get(), i = bidx(x, key); if (i < 0 || (x.bills[i].meta && !on)) return false; x.bills[i].auto = !!on; st.save(); return true; },
     // 繳一筆：opt.from 'wallet'（身上的霓幣，預設）或 'acct'（活期帳戶）；opt.via 'machine'（帳單機，2 分鐘）、'phone'、'auto'
     pay: function (key, opt) {
       var s = city(); if (!s) return no('還沒進城');
@@ -764,6 +775,7 @@
       if (!c) return no('沒有這檔股票');
       if (!x.open) return no('要先到證券交易所開證券戶');
       if (!isInt(n) || n < 1 || n > R.MAXN) return no('股數不對');
+      if (lateLoan(B(), s.day)) return no('有逾期的貸款分期還沒繳，先繳清再買股票');
       px = price(id); q = R.buy(x.hold[id], n, px);
       if (q.gross > R.MAXORDER) return no('單筆最多 ' + W.nc(R.MAXORDER));
       if (q.cost > s.coin) return no('身上的霓幣不夠（含手續費要 ' + W.nc(q.cost) + '）');
@@ -913,7 +925,7 @@
   };
   // 前幾天寄出的郵件今天送到
   function deliver(x, d) {
-    var keep = [];
+    var keep = [], selfMood = false;
     if (x.me[0] !== d) x.me = [d, 0];
     x.mail.forEach(function (m) {
       if (m.d >= d) { keep.push(m); return; }
@@ -921,7 +933,8 @@
       for (i = 0; i < x.sent.length; i++) if (x.sent[i][4] === m.i) x.sent[i][3] = d;
       if (m.k === 'self') {
         try { var L = G.NeonLib; if (L && L.coll) L.coll.add('postcard.' + m.t, { n: distName(m.t) + '明信片', cat: '其他', rare: '普通', from: '郵局', story: '寄給自己的明信片，隔天出現在信箱裡。' }); } catch (e) {}
-        W.apply({ mood: 2 }, '', 'money');
+        // 心情 +2 一天只算一次（一次寄一疊給自己不會一直加）
+        if (!selfMood) { selfMood = true; W.apply({ mood: 2 }, '', 'money'); }
         notify('wallet', '你寄給自己的明信片送到了。');
         W.emit('post.arrived', { npc: '', kind: 'self' });
         return;
@@ -1027,7 +1040,7 @@
     '.nm-li .a{flex:1;min-width:0}.nm-li .a b{display:block;font-size:14px;line-height:20px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nm-li .a span{display:block;font-size:11.5px;line-height:16px;color:#9AA3C6}',
     '.nm-li .r{flex:none;text-align:right;font-size:14px;font-weight:700}.nm-li .r small{display:block;font-size:11px;font-weight:400;color:#9AA3C6}',
     '.nm-stamps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0}',
-    '.nm-stamp{display:block;min-height:44px;border:0;background:none;padding:0;cursor:pointer;color:#C9CFEE;font:inherit;font-size:11.5px;line-height:16px;text-align:center}',
+    '.nm-stamp{display:block;align-self:start;min-height:44px;border:0;background:none;padding:0;cursor:pointer;color:#C9CFEE;font:inherit;font-size:11.5px;line-height:16px;text-align:center}',
     '.nm-stamp svg{display:block;width:100%;height:auto;margin-bottom:4px}.nm-stamp.off svg{opacity:.38;filter:grayscale(1)}',
     '.nm-big{text-align:center;margin:6px 0}.nm-big svg{width:150px;height:auto}',
     '.nm-row .rr{text-align:right;font-weight:700}'
@@ -1191,9 +1204,9 @@
     return h;
   }
   function daysSheet() {
-    var s = city(), w = WL(), h = sheet('days', { kick: 'NEON WALLET', title: '每日收支', sub: '最近 14 天' }), ins = [], outs = [], d, p, list = el('div', { class: 'nm-list' }), any = false;
-    for (d = Math.max(1, s.day - 13); d <= s.day; d++) { p = R.panel(w.d[String(d)]); ins.push(p.income); outs.push(p.out); }
-    h.body.appendChild(canvas(716, 300, '最近 14 天每天的收入與支出', function (c, cw, ch) { drawBars(c, cw, ch, ins, outs, dayText(Math.max(1, s.day - 13)), '今天'); }));
+    var s = city(), w = WL(), h = sheet('days', { kick: 'NEON WALLET', title: '每日收支', sub: '最近 14 天' }), d, p, list = el('div', { class: 'nm-list' }), any = false;
+    var ins = R.series(w, s.day, 14, function (b) { return R.panel(b).income; }), outs = R.series(w, s.day, 14, function (b) { return R.panel(b).out; });
+    h.body.appendChild(canvas(716, 300, '最近 14 天每天的收入與支出', function (c, cw, ch) { drawBars(c, cw, ch, ins, outs, s.day > 13 ? dayText(s.day - 13) : '', '今天'); }));
     h.body.appendChild(N().note('上面綠色是收入，下面粉色是支出。'));
     for (d = s.day; d >= Math.max(1, s.day - 13); d--) {
       p = R.panel(w.d[String(d)]); if (!p.income && !p.out) continue; any = true;
@@ -1530,7 +1543,8 @@
       if (via === 'machine') h.body.appendChild(N().note('在帳單機繳費每筆 ' + R.BANK.MIN.bill + ' 分鐘。'));
       h.body.appendChild(row({ icon: '👛', title: '用身上的霓幣繳', sub: '繳完剩 ' + W.nc(s.coin - b.amt), right: W.nc(b.amt), k: 'pay-wallet', once: true, dis: s.coin < b.amt, why: '身上的霓幣不夠，還差 ' + W.nc(b.amt - s.coin), run: function () { var r = bill.pay(key, { from: 'wallet', via: via }); if (r.ok) { beep('ok'); h.close(); done('已繳清：' + b.n + '。'); } else draw(r.err); } }));
       h.body.appendChild(row({ icon: '🏦', title: '用活期帳戶繳', sub: '繳完剩 ' + W.nc(x.cur - b.amt), right: W.nc(b.amt), k: 'pay-acct', once: true, dis: !x.open || x.cur < b.amt, why: !x.open ? '還沒有銀行帳戶' : '活期餘額不夠，還差 ' + W.nc(b.amt - x.cur), run: function () { var r = bill.pay(key, { from: 'acct', via: via }); if (r.ok) { beep('ok'); h.close(); done('已從活期帳戶繳清：' + b.n + '。'); } else draw(r.err); } }));
-      h.body.appendChild(row({ icon: '🔁', title: '到期自動扣款', sub: b.auto ? '到期那天先扣活期帳戶，不夠再扣身上的霓幣' : '關閉：要自己來繳', right: b.auto ? '開' : '關', k: 'auto', run: function () { bill.auto(key, !b.auto); draw(); } }));
+      if (b.loan) h.body.appendChild(row({ icon: '🔁', title: '到期自動扣款', sub: '貸款分期照合約固定自動扣款', right: '固定', k: 'auto', dis: true, why: '貸款分期照合約固定自動扣款：到期那天先扣活期帳戶，不夠再扣身上的霓幣，之後每天再試一次' }));
+      else h.body.appendChild(row({ icon: '🔁', title: '到期自動扣款', sub: b.auto ? '到期那天先扣活期帳戶，不夠再扣身上的霓幣' : '關閉：要自己來繳', right: b.auto ? '開' : '關', k: 'auto', run: function () { bill.auto(key, !b.auto); draw(); } }));
     }
     draw();
     return h;
@@ -1551,11 +1565,12 @@
         h.body.appendChild(sec('名下的企業'));
         list.forEach(function (b) { h.body.appendChild(li(b.n || '我的店', (b.kind || '') + (b.stage ? ' · ' + b.stage : ''), '', '')); });
       }
-      for (d = Math.max(1, s2.day - 13); d <= s2.day; d++) { box = w.d[String(d)] || {}; i = box.biz ? box.biz[0] : 0; ins.push(i); inc += i; i = box.bizc ? box.bizc[1] : 0; outs.push(i); cost += i; }
+      ins = R.series(w, s2.day, 14, function (b) { return b.biz ? b.biz[0] : 0; }); outs = R.series(w, s2.day, 14, function (b) { return b.bizc ? b.bizc[1] : 0; });
+      for (i = 0; i < 14; i++) { inc += ins[i]; cost += outs[i]; }
       if (list.length || inc || cost) {
         h.body.appendChild(sec('最近 14 天的營業收支'));
         h.body.appendChild(tiles([['營業收入', W.nc(inc)], ['營業成本', W.nc(cost)], ['淨收益', signed(inc - cost), inc - cost < 0 ? 'nm-warn' : '', 1]]));
-        h.body.appendChild(canvas(716, 260, '最近 14 天的營業收入與成本', function (c, cw, ch) { drawBars(c, cw, ch, ins, outs, dayText(Math.max(1, s2.day - 13)), '今天'); }));
+        h.body.appendChild(canvas(716, 260, '最近 14 天的營業收入與成本', function (c, cw, ch) { drawBars(c, cw, ch, ins, outs, s2.day > 13 ? dayText(s2.day - 13) : '', '今天'); }));
         h.body.appendChild(N().note('數字來自帳本裡企業系統記的每一筆訂單、進貨、薪資與租金；沒有營業就不會有收入。'));
       }
       due = bill.list().filter(function (b) { return b.src === 'biz'; });
@@ -1618,7 +1633,8 @@
         h.body.appendChild(sec('我的持股'));
         h.body.appendChild(tiles([['股數', hd[0] + ' 股'], ['平均成本', (hd[1] / hd[0]).toFixed(1)], ['市值', W.nc(hd[0] * px)], ['未實現損益', signed(pl), pl > 0 ? 'nm-up' : pl < 0 ? 'nm-dn' : '']]));
       }
-      h.body.appendChild(row({ icon: '🛒', title: '買進', sub: '用身上的霓幣', k: 'buy', dis: !!why, why: why, run: function () { orderSheet(id, 'buy', via, function () { if (done) done(); draw(); }); } }));
+      var bwhy = why || (lateLoan(B(), s.day) ? '有逾期的貸款分期還沒繳，先繳清再買股票' : '');
+      h.body.appendChild(row({ icon: '🛒', title: '買進', sub: '用身上的霓幣', k: 'buy', dis: !!bwhy, why: bwhy, run: function () { orderSheet(id, 'buy', via, function () { if (done) done(); draw(); }); } }));
       h.body.appendChild(row({ icon: '💰', title: '賣出', sub: hd && hd[0] ? '持有 ' + hd[0] + ' 股' : '', k: 'sell', dis: !!why || !(hd && hd[0]), why: why || '沒有持股可以賣', run: function () { orderSheet(id, 'sell', via, function () { if (done) done(); draw(); }); } }));
       h.body.appendChild(row({ icon: '📑', title: '公司簡報', sub: c.blurb, k: 'rep', run: function () { reportSheet(id, via); } }));
       h.body.appendChild(row({ icon: x.watch.indexOf(id) >= 0 ? '★' : '☆', title: x.watch.indexOf(id) >= 0 ? '已加入自選' : '加入自選', sub: '自選的股票會排在下單畫面最上面', right: x.watch.indexOf(id) >= 0 ? '移除' : '加入', k: 'watch', run: function () { stock.watch(id, S().watch.indexOf(id) < 0); draw(); } }));
@@ -1844,9 +1860,9 @@
           var P = R.POST[k];
           h.body.appendChild(row({ icon: KIND_ICON[k], title: P.n, sub: '寄給認識的人 · ' + P.min + ' 分鐘', right: W.nc(P.fee), k: 'kind-' + k, dis: !!none || s2.coin < P.fee, why: none || '身上的霓幣不夠', run: function () { kind = k; step = 1; draw(); } }));
         });
-        h.body.appendChild(row({ icon: KIND_ICON.parcel, title: '包裹', sub: '從背包挑一樣東西寄給認識的人 · 運費看重量', right: '秤重', k: 'kind-parcel', dis: !!none || !inv.length, why: none || '背包裡沒有可以寄的東西', run: function () { kind = 'parcel'; step = 1; draw(); } }));
+        h.body.appendChild(row({ icon: KIND_ICON.parcel, title: '包裹', sub: '從背包挑一樣東西寄給認識的人 · 運費看重量', right: '秤重', k: 'kind-parcel', dis: !!none || !inv.length, why: none || '背包裡沒有可以寄的東西', run: function () { kind = 'parcel'; item = ''; step = 1; draw(); } }));
         h.body.appendChild(row({ icon: KIND_ICON.self, title: '寄一張明信片給自己', sub: distName(s2.dist) + '的風景明信片，明天出現在信箱', right: W.nc(R.POST.self.fee), k: 'kind-self', dis: full || s2.coin < R.POST.self.fee, why: full ? '在路上的郵件太多了，等送到再寄' : '身上的霓幣不夠', run: function () { kind = 'self'; to = null; step = 3; draw(); } }));
-        h.body.appendChild(row({ icon: '⚖️', title: '包裹秤', sub: '先秤秤看背包裡的東西要多少運費', k: 'scale', dis: !inv.length, why: '背包裡沒有東西可以秤', run: function () { kind = 'parcel'; to = null; step = 2; draw(); } }));
+        h.body.appendChild(row({ icon: '⚖️', title: '包裹秤', sub: '先秤秤看背包裡的東西要多少運費', k: 'scale', dis: !inv.length, why: '背包裡沒有東西可以秤', run: function () { kind = 'parcel'; to = null; item = ''; step = 2; draw(); } }));
         var sent = post.sent();
         if (sent.length) {
           h.body.appendChild(sec('最近寄出的'));
@@ -1859,7 +1875,7 @@
       }
       if (step === 1) {
         h.body.appendChild(sec('寄給誰（' + R.POST[kind].n + '）'));
-        people.slice(0, 40).forEach(function (p) { h.body.appendChild(row({ icon: '🙂', title: p.n, sub: p.job || '市民', k: 'to-' + p.id, run: function () { to = p; step = 2; draw(); } })); });
+        people.slice(0, 40).forEach(function (p) { h.body.appendChild(row({ icon: '🙂', title: p.n, sub: p.job || '市民', k: 'to-' + p.id, run: function () { to = p; step = kind === 'parcel' && item ? 3 : 2; draw(); } })); });
         h.body.appendChild(back(0));
         return;
       }

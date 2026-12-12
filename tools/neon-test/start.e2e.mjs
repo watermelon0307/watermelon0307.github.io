@@ -447,11 +447,13 @@ try {
   await clickRow(page, '愛動手');
   await shot(page, 'start-34-self-pick');
   await clickBtn(page, '下一步'); await clickBtn(page, '幫我平均分配'); await clickBtn(page, '下一步');
-  T.ok(/不變（4,321 NC）/.test((await sheetText(page)).replace(/\s+/g, '')), '確認頁：霓幣不變');
+  T.ok(/不變（4,321NC）/.test((await sheetText(page)).replace(/\s+/g, '')), '確認頁：霓幣不變');
+  const draft5 = await page.evaluate(() => JSON.parse(JSON.stringify(window.NeonWorld.store('start').get().draft)));
+  const want5 = await page.evaluate((d) => window.NeonStart.R.skillXp(d), draft5);
   await clickBtn(page, '確認，開始這段人生');
   await page.waitForTimeout(400);
   const s5 = await snap(page), st5 = await status();
-  T.eq([s5.coin, st5.done, st5.mode, st5.talent, s5.items.some((x) => x.id === 'start.idcard'), s5.skill.code], [4321, true, 'tech', 'tinker', true, 60], '補做完成：霓幣不變（沒有多拿 80,000），模式、天賦、身分證、技能都套用');
+  T.eq([s5.coin, st5.done, st5.mode, st5.talent, s5.items.some((x) => x.id === 'start.idcard'), JSON.stringify(Object.keys(s5.skill).sort().map((k) => [k, s5.skill[k]])) === JSON.stringify(Object.keys(want5).sort().map((k) => [k, want5[k]]))], [4321, true, 'tech', 'tinker', true, true], '補做完成：霓幣不變（沒有多拿 80,000），模式、天賦、身分證、技能都套用');
   T.eq(await top().locator('button.nui-b', { hasText: '搭列車進城' }).count(), 0, '補做的不播入城演出');
   await clickBtn(page, '完成');
   await page.waitForTimeout(300);

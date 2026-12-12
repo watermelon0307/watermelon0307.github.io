@@ -880,4 +880,71 @@ module.exports = async function (t) {
   t.eq(typeof uPh.apps[1].badge(), 'number', 'NEON BANK 的徽章是數字');
   t.eq(wu.warns, [], '畫面操作沒有警告');
   t.eq(wu.errors, [], '畫面操作沒有錯誤');
+
+  // ------------------------------------------------------------------
+  // 審查時找到的問題：每一項先寫成會失敗的測試，再修程式
+  t.section('審查：企業的帳單算營業成本');
+  t.eq([R.billNorm({ key: 'b1', n: '店面租金', amt: 900, src: 'biz' }, 1).cat, R.billNorm({ key: 'b2', n: '進貨款', amt: 900, src: 'biz:shop1' }, 1).cat, R.billNorm({ key: 'b3', n: '店面租金', amt: 900, src: 'housing' }, 1).cat, R.billNorm({ key: 'b4', n: '水電', amt: 900, src: 'biz', cat: 'util' }, 1).cat], ['bizc', 'bizc', 'rent', 'util'], '企業登記的帳單（就算名稱有「租金」）記成營業成本；明確給了分類就照給的');
+  const wbz = await mk({ coin: 5000 });
+  M(wbz).bill.add({ key: 'shop.rent.1', n: '店面租金', amt: 900, due: 5, src: 'biz' });
+  M(wbz).bill.pay('shop.rent.1', {});
+  t.eq([cp(wbz.W.ledger()[0]).src, M(wbz).wallet.month().cats.bizc, M(wbz).wallet.month().panel.rent], ['bill:bizc', [0, 900], 0], '繳了之後帳本與錢包都記成營業成本，不算個人房租');
+
+  t.section('審查：貸款分期不能關自動扣款、逾期時不能把錢藏進股票');
+  const wh = await mk({ coin: 500 });
+  M(wh).acct.open('counter');
+  M(wh).stock.openAcct('desk');
+  t.eq(M(wh).loan.apply('life', 3000, 3, 'desk').ok, true, '借 3,000');
+  for (let i = 0; i < 23; i++) wh.nextDay();
+  const lk = M(wh).bill.list()[0].key;
+  t.eq([lk.indexOf('loan.') === 0, M(wh).bill.auto(lk, false), M(wh).bill.get(lk).auto], [true, false, true], '貸款分期的自動扣款關不掉');
+  t.eq(M(wh).bill.auto(lk, true), true, '（打開本來就是開的：沒問題）');
+  wh.W.ui.open('bank.bill', {}); k(wh, 'bill-' + lk).click();
+  t.eq([k(wh, 'auto').disabled, /固定自動扣款/.test(wh.ui.text())], [true, true], '帳單畫面：貸款分期的自動扣款那一列不能按、寫明原因');
+  wh.ui.closeAll();
+  // 到期前把錢全部換成股票，自動扣款就扣不到 → 逾期之後不能再買股票
+  const pxN = M(wh).stock.price('NMT');
+  t.eq(M(wh).stock.buy('NMT', Math.floor((wh.state.coin - 10) / pxN) - 1, 'phone').ok, true, '還沒逾期時可以買股票');
+  for (let i = 0; i < 8; i++) wh.nextDay();
+  t.ok(M(wh).bill.list()[0].late > 0, '扣不到 → 逾期');
+  wh.W.earn(4000, '薪資', null, 'career:pay');
+  const coinH = wh.state.coin;
+  const bh = M(wh).stock.buy('NMT', 5, 'phone');
+  t.eq([bh.ok, /逾期的貸款/.test(bh.err), wh.state.coin], [false, true, coinH], '逾期的時候買股票被擋下（錢沒動）');
+  wh.W.ui.open('stock.board', { venue: { id: 'core.stock' } }); k(wh, 'stk-NMT').click();
+  t.eq(k(wh, 'buy').disabled, true, '個股畫面：「買進」不能按');
+  wh.ui.closeAll();
+  wh.nextDay();
+  t.eq([M(wh).bill.list().length, M(wh).bank().loan], [0, 2000], '有錢之後隔天自動扣款把那一期扣掉');
+  t.eq(M(wh).stock.buy('NMT', 1, 'phone').ok, true, '繳清之後又可以買');
+
+  t.section('審查：每日收支圖永遠是 14 根');
+  const ag14 = { d: { '1': { food: [0, 50] }, '3': { sal: [300, 0] } }, m: {} };
+  t.eq(R.series(ag14, 1, 14, (b) => R.panel(b).out), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 50], '第 1 天：前面補 0，只有最後一根有值');
+  t.eq(R.series(ag14, 3, 3, (b) => R.panel(b).income), [0, 0, 300], '照日期對齊');
+
+  t.section('審查：包裹秤 → 選東西 → 選人 → 直接到確認');
+  const wsc = await mk({ coin: 3000, inv: { 'bread.white': 2 } }, (w) => { npcStub(w, PEOPLE); });
+  wsc.W.ui.open('post.send', { venue: { id: 'core.post' }, arg: 'scale' });
+  k(wsc, 'item-bread.white').click();
+  t.ok(!!k(wsc, 'to-n1'), '秤完選了東西：接著選收件人');
+  k(wsc, 'to-n1').click();
+  t.ok(/確認寄出/.test(wsc.ui.text()) && !k(wsc, 'item-bread.white'), '選了收件人：直接到確認，不會又回到挑東西（之前會繞圈）');
+  foot(wsc, '付運費寄出').click();
+  t.eq([M(wsc).post.queue().length, wsc.state.inv['bread.white']], [1, 1], '寄出了');
+  wsc.ui.closeAll();
+
+  t.section('審查：寄一疊明信片給自己，心情一天只加一次');
+  const wself = await mk({ coin: 3000, mood: 30 });
+  for (let i = 0; i < 6; i++) M(wself).post.send({ kind: 'self', via: 'desk' });
+  const mdS = wself.state.mood, moodApplies = () => wself.applied.filter((a) => a.src === 'money' && a.fx.mood).length;
+  const ma0 = moodApplies();
+  wself.nextDay();
+  t.eq(moodApplies() - ma0, 1, '6 張明信片同一天送到：心情 +2 只結算一次（之前是 6 次）');
+  t.ok(wself.state.mood <= mdS + 2 + 40, '（心情照本體的規則走）');
+  t.section('審查：郵票冊每張郵票靠上對齊');
+  const srcM = require('fs').readFileSync(require('path').join(__dirname, '../../../os/neon/sys/money.js'), 'utf8');
+  t.ok(/\.nm-stamp\{[^}]*align-self:start/.test(srcM), '郵票按鈕不被格子撐高後置中（之前同一列名字一行的那張會往下掉）');
+  t.section('審查：信紙內容不重複標題');
+  t.eq(R.LETTERS.filter((l) => l[2].indexOf(l[1]) >= 0).map((l) => l[0]), [], '確認畫面是「標題：內容」，內容不要再說一次標題（之前是「謝謝你：上次謝謝你的幫忙」）');
 };

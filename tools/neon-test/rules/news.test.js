@@ -97,7 +97,20 @@ module.exports = async function (t) {
     const apps = [];
     w.window.NeonPhone = { RESERVED: ['msg', 'neonnews', 'cal', 'weather'], app: (a) => apps.push(a.id), notify: () => {} };
     w.load('os/neon/world.js'); w.load('os/neon/lib.js'); w.load(FILE);
-    t.eq(apps, ['neonnews', 'cal', 'weather'], '手機有保留清單時，用清單裡的代號（多一個 weather）');
+    t.eq(apps, ['neonnews', 'cal'], '手機有保留清單時，用清單裡的代號；天氣是手機內建的 App，不去蓋掉它');
+  }
+  {
+    // 審查：保留清單明寫天氣 App 交給 news 時才登記
+    const w = fake.makeWorld({ files: null });
+    const apps = [];
+    w.window.NeonPhone = { APPS: [{ id: 'news', sys: 'news' }, { id: 'calendar', sys: 'news' }, { id: 'weather', sys: 'news' }], app: (a) => apps.push(a.id), notify: () => {} };
+    w.load('os/neon/world.js'); w.load('os/neon/lib.js'); w.load(FILE);
+    t.eq(apps, ['news', 'calendar', 'weather'], '清單寫明天氣歸 news：才登記天氣');
+    const w2 = fake.makeWorld({ files: null });
+    const apps2 = [];
+    w2.window.NeonPhone = { APPS: { news: 'news', calendar: 'news', weather: 'phone' }, app: (a) => apps2.push(a.id), notify: () => {} };
+    w2.load('os/neon/world.js'); w2.load('os/neon/lib.js'); w2.load(FILE);
+    t.eq(apps2, ['news', 'calendar'], '清單寫天氣歸手機：不登記');
   }
 
   const w0 = mk({});
