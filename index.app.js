@@ -12551,6 +12551,10 @@ CREATE TABLE IF NOT EXISTS stickers_ai (
   url TEXT NOT NULL, created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_stickers_ai_char ON stickers_ai(character_id, created_at);
+-- 表情包分類（玩家自己建的「包」，像「呆貓 1」「小貓阿登」）：stickers_ai.cat_id 指到這裡，空的＝未分類；cover 是封面那張表情包的 id，空的＝用第一張
+CREATE TABLE IF NOT EXISTS sticker_cats (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, cover TEXT, sort INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+);
 
 -- v0.4 B10：TA 傳的照片裡真的生成出來的圖（也是 TA 的相冊；每日上限用這張表算）
 CREATE TABLE IF NOT EXISTS ai_photos (
@@ -12713,6 +12717,7 @@ class dCA {
     this.run("INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", A, JSON.stringify(t));
   }
 }
+QCA.push(["stickers_ai", "cat_id", "TEXT"]);   // 表情包分類：舊的表情包沒有這欄＝落在「未分類」
 function Ze(e = "") {
   return e + Date.now().toString(36) + Lo.randomBytes(5).toString("hex");
 }
@@ -34100,9 +34105,9 @@ function SvA(e, A, f = "normal") {
 class qh extends Error {
 }
 function gY(e) {
-  return { id: String(e.id), characterId: e.character_id === null || e.character_id === void 0 ? null : String(e.character_id), name: String(e.name), meaning: String(e.meaning ?? ""), url: String(e.url), createdAt: Number(e.created_at) };
+  return { id: String(e.id), characterId: e.character_id === null || e.character_id === void 0 ? null : String(e.character_id), name: String(e.name), meaning: String(e.meaning ?? ""), url: String(e.url), createdAt: Number(e.created_at), catId: e.cat_id ? String(e.cat_id) : null };
 }
-const Cb = (e) => ({ id: e.id, name: e.name, meaning: e.meaning, url: e.url, shared: e.characterId === null });
+const Cb = (e) => ({ id: e.id, name: e.name, meaning: e.meaning, url: e.url, shared: e.characterId === null, catId: e.catId ?? null, characterId: e.characterId ?? null });
 function lY(e, A) {
   return e.db.all("SELECT * FROM stickers_ai WHERE character_id = ? ORDER BY created_at DESC, id DESC", A).map(gY);
 }
@@ -34117,8 +34122,8 @@ function MvA(e, A) {
   return { own: lY(e, A).map(Cb), shared: IY(e).map(Cb), limit: t.perCharacter, contextMax: t.max };
 }
 function OiA(e, A, t) {
-  const i = Ze("stk_"), n = e.now().getTime();
-  return e.db.run("INSERT INTO stickers_ai (id, character_id, name, meaning, url, created_at) VALUES (?, ?, ?, ?, ?, ?)", i, A, t.name, t.meaning, t.url, n), { id: i, characterId: A, name: t.name, meaning: t.meaning, url: t.url, createdAt: n };
+  const i = Ze("stk_"), n = e.now().getTime(), k = t.catId && ywStkCat.has(e, t.catId) ? String(t.catId) : null;
+  return e.db.run("INSERT INTO stickers_ai (id, character_id, name, meaning, url, created_at, cat_id) VALUES (?, ?, ?, ?, ?, ?, ?)", i, A, t.name, t.meaning, t.url, n, k), { id: i, characterId: A, name: t.name, meaning: t.meaning, url: t.url, createdAt: n, catId: k };
 }
 function HiA(e, A, t) {
   const i = t ? IY(e) : lY(e, A);
@@ -34131,12 +34136,12 @@ function LvA(e, A, t) {
   const r = t.shared === true, { names: g, room: I } = HiA(e, A, r);
   if (g.some((C) => C.toLowerCase() === n.toLowerCase())) throw new qh(`已經有一張叫「${n}」的表情包`);
   if (I <= 0) throw new qh(`表情包已經到上限（${i.perCharacter} 張）`);
-  return Cb(OiA(e, r ? null : A, { name: n, meaning: s, url: a }));
+  return Cb(OiA(e, r ? null : A, { name: n, meaning: s, url: a, catId: t.catId ? String(t.catId) : null }));
 }
 function NvA(e, A, t, i = {}) {
   const { names: n, room: s } = HiA(e, A, !!i.shared), a = DvA(t, e.data.tuning.stickers, n, s);
   return i.dryRun ? { added: 0, items: a.items, skipped: a.skipped } : (e.db.tx(() => {
-    for (const r of a.items) OiA(e, i.shared ? null : A, r);
+    for (const r of a.items) OiA(e, i.shared ? null : A, i.catId ? { ...r, catId: i.catId } : r);
   }), { added: a.items.length, items: a.items, skipped: a.skipped });
 }
 function kvA(e, A) {
@@ -34145,6 +34150,171 @@ function kvA(e, A) {
 function vvA(e, A, t, i) {
   return !e.db.get("SELECT * FROM stickers_ai WHERE id = ?", A) || !t && !zA(e.db, i) ? null : (e.db.run("UPDATE stickers_ai SET character_id = ? WHERE id = ?", t ? null : i, A), Cb(gY(e.db.get("SELECT * FROM stickers_ai WHERE id = ?", A))));
 }
+// 表情包分類（sticker_cats）：玩家自己建、改名、排順序、刪除，一包可以整包給某個角色用；封面空的＝用這一包的第一張
+const ywStkCat = {
+  MAX: 40,
+  NAME: 12,
+  BUILTIN: "%/assets/stk/s%",
+  name(v) {
+    return [...String(v ?? "").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, "").replace(/[<>\[\]|｜=]/g, " ").replace(/\s+/g, " ").trim()].slice(0, this.NAME).join("").trim();
+  },
+  has(e, id) {
+    return !!(id && e.db.get("SELECT id FROM sticker_cats WHERE id = ?", String(id)));
+  },
+  list(e) {
+    return e.db.all("SELECT * FROM sticker_cats ORDER BY sort, created_at, id").map((r) => {
+      const cov = r.cover ? e.db.get("SELECT id, url FROM stickers_ai WHERE id = ? AND cat_id = ?", r.cover, r.id) : null, first = cov || e.db.get("SELECT id, url FROM stickers_ai WHERE cat_id = ? ORDER BY created_at, id LIMIT 1", r.id), n = e.db.get("SELECT COUNT(*) AS n FROM stickers_ai WHERE cat_id = ?", r.id);
+      return { id: String(r.id), name: String(r.name), cover: cov ? String(cov.id) : null, coverUrl: first ? String(first.url) : "", count: Number(n?.n ?? 0), sort: Number(r.sort ?? 0) };
+    });
+  },
+  one(e, id) {
+    return this.list(e).find((c) => c.id === String(id)) ?? null;
+  },
+  dup(e, n, id = "") {
+    return !!e.db.get("SELECT id FROM sticker_cats WHERE lower(name) = lower(?) AND id != ?", n, id);
+  },
+  create(e, v) {
+    const n = this.name(v);
+    if (!n) throw new qh("請幫分類取個名字");
+    if ((e.db.get("SELECT COUNT(*) AS n FROM sticker_cats")?.n ?? 0) >= this.MAX) throw new qh(`分類最多 ${this.MAX} 個`);
+    if (this.dup(e, n)) throw new qh(`已經有叫「${n}」的分類`);
+    const id = Ze("stc_"), s = Number(e.db.get("SELECT MAX(sort) AS m FROM sticker_cats")?.m ?? -1) + 1;
+    e.db.run("INSERT INTO sticker_cats (id, name, cover, sort, created_at) VALUES (?, ?, NULL, ?, ?)", id, n, s, e.now().getTime());
+    return this.one(e, id);
+  },
+  update(e, id, b) {
+    if (!this.has(e, id)) return null;
+    if (b.name !== void 0) {
+      const n = this.name(b.name);
+      if (!n) throw new qh("請幫分類取個名字");
+      if (this.dup(e, n, id)) throw new qh(`已經有叫「${n}」的分類`);
+      e.db.run("UPDATE sticker_cats SET name = ? WHERE id = ?", n, id);
+    }
+    if (b.cover !== void 0) {
+      const c = b.cover ? String(b.cover) : null;
+      if (c && !e.db.get("SELECT id FROM stickers_ai WHERE id = ? AND cat_id = ?", c, id)) throw new qh("封面要選這個分類裡的表情包");
+      e.db.run("UPDATE sticker_cats SET cover = ? WHERE id = ?", c, id);
+    }
+    return this.one(e, id);
+  },
+  order(e, ids) {
+    const L = (Array.isArray(ids) ? ids : []).map(String).filter((x, k, a) => a.indexOf(x) === k).slice(0, this.MAX);
+    e.db.tx(() => L.forEach((x, k) => e.db.run("UPDATE sticker_cats SET sort = ? WHERE id = ?", k, x)));
+    return this.list(e);
+  },
+  // 刪分類：表情包預設移到「未分類」；also＝連裡面的表情包一起刪
+  remove(e, id, also) {
+    if (!this.has(e, id)) return null;
+    let n = 0;
+    e.db.tx(() => {
+      n = Number(e.db.get("SELECT COUNT(*) AS n FROM stickers_ai WHERE cat_id = ?", id)?.n ?? 0);
+      also ? e.db.run("DELETE FROM stickers_ai WHERE cat_id = ?", id) : e.db.run("UPDATE stickers_ai SET cat_id = NULL WHERE cat_id = ?", id);
+      e.db.run("DELETE FROM sticker_cats WHERE id = ?", id);
+    });
+    return { ok: true, moved: also ? 0 : n, deleted: also ? n : 0 };
+  },
+  // 把幾張表情包移到某個分類（catId 空的＝未分類）
+  move(e, ids, catId) {
+    const k = catId ? String(catId) : null;
+    if (k && !this.has(e, k)) return null;
+    const L = (Array.isArray(ids) ? ids : []).map(String).slice(0, 500);
+    let n = 0;
+    e.db.tx(() => {
+      for (const x of L) e.db.get("SELECT id FROM stickers_ai WHERE id = ?", x) && (e.db.run("UPDATE stickers_ai SET cat_id = ? WHERE id = ?", k, x), n++);
+    });
+    return { ok: true, moved: n };
+  },
+  // 整包給誰用：characterId 空的＝所有角色共用；catId「none」＝未分類（內建表情不動）
+  assign(e, catId, characterId) {
+    const none = catId === "none";
+    if (!none && !this.has(e, catId)) return null;
+    const who = characterId ? String(characterId) : null;
+    if (who && !zA(e.db, who)) return null;
+    const w = none ? "cat_id IS NULL AND url NOT LIKE ?" : "cat_id = ?", arg = none ? this.BUILTIN : String(catId);
+    const n = Number(e.db.get(`SELECT COUNT(*) AS n FROM stickers_ai WHERE ${w}`, arg)?.n ?? 0);
+    e.db.run(`UPDATE stickers_ai SET character_id = ? WHERE ${w}`, who, arg);
+    return { ok: true, changed: n, characterId: who };
+  },
+  // 表情包面板用：全部的表情包（每個角色的都在）＋分類
+  lib(e) {
+    return { stickers: e.db.all("SELECT * FROM stickers_ai ORDER BY created_at DESC, id DESC").map(gY).map((x) => ({ ...Cb(x), createdAt: x.createdAt })), cats: this.list(e), off: e.db.getSetting("stickers_off", []) || [], limit: e.data.tuning.stickers.perCharacter, nameMax: this.NAME };
+  }
+};
+// 動圖表情包（GIF、動態 WebP、APNG）給看圖模型時改用第一格的 PNG：有些服務不收 GIF 或動圖。轉好的放在記憶體（最多 40 張）
+const ywStkStill = {
+  m: /* @__PURE__ */ new Map(),
+  busy: /* @__PURE__ */ new Map(),
+  anim(mime, b) {
+    if (mime === "image/gif") return true;
+    if (mime === "image/webp") return b.length > 20 && String.fromCharCode(b[12], b[13], b[14], b[15]) === "VP8X" && (b[20] & 2) !== 0;
+    if (mime === "image/png") {
+      for (let o = 8; o + 8 <= b.length; ) {
+        const len = (b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3]) >>> 0, ty = String.fromCharCode(b[o + 4], b[o + 5], b[o + 6], b[o + 7]);
+        if (ty === "acTL") return true;
+        if (ty === "IDAT" || ty === "IEND") return false;
+        o += 12 + len;
+      }
+    }
+    return false;
+  },
+  need(im) {
+    try {
+      const h = atob(String(im.data).slice(0, 65536));
+      return this.anim(String(im.mime), Uint8Array.from(h, (c) => c.charCodeAt(0)));
+    } catch {
+      return false;
+    }
+  },
+  put(url, r) {
+    this.m.set(url, r);
+    this.m.size > 40 && this.m.delete(this.m.keys().next().value);
+  },
+  async frame(im) {
+    const bin = atob(String(im.data)), u8 = Uint8Array.from(bin, (c) => c.charCodeAt(0)), bm = await createImageBitmap(new Blob([u8], { type: im.mime }));
+    try {
+      const k = Math.min(1, 512 / Math.max(bm.width, bm.height, 1)), w = Math.max(1, Math.round(bm.width * k)), h = Math.max(1, Math.round(bm.height * k));
+      if (typeof document != "undefined") {
+        const c = document.createElement("canvas");
+        c.width = w, c.height = h, c.getContext("2d").drawImage(bm, 0, 0, w, h);
+        const d = c.toDataURL("image/png");
+        return { mime: "image/png", data: d.slice(d.indexOf(",") + 1) };
+      }
+      const c = new OffscreenCanvas(w, h);
+      c.getContext("2d").drawImage(bm, 0, 0, w, h);
+      const b = new Uint8Array(await (await c.convertToBlob({ type: "image/png" })).arrayBuffer());
+      let s = "";
+      for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768));
+      return { mime: "image/png", data: btoa(s) };
+    } finally {
+      try {
+        bm.close?.();
+      } catch {
+      }
+    }
+  },
+  start(url, im) {
+    let p = this.busy.get(url);
+    p || (p = this.frame(im).catch(() => null).then((r) => (this.busy.delete(url), r && this.put(url, r), r)), this.busy.set(url, p));
+    return p;
+  },
+  // 取名（/describe）用：等第一格轉好；轉不出來就照原檔送（大部分服務還是收）
+  async get(e, url) {
+    const im = atA(e, url);
+    if (!im || !this.need(im)) return im;
+    const r = this.m.get(url) || await this.start(url, im);
+    return r ? (ywNI.seen(r.data, url, e), r) : im;
+  },
+  // 組聊天上下文時（同步）：靜態圖照舊；動圖有轉好的第一格就用，還沒轉好就先在背景轉、這一輪只給文字
+  pick(url, load) {
+    const q = load(url);
+    if (!q || !/^image\/(png|jpeg|webp|gif)$/i.test(String(q.mime))) return null;
+    if (!this.need(q)) return q;
+    const r = this.m.get(url);
+    if (r) return ywNI.seen(r.data, url), r;
+    this.start(url, q);
+    return null;
+  }
+};
 function RvA(e, A) {
   return SvA(ywStkPick(e, A, cY(e, A.id)), e.data.tuning.stickers, ywFreq(e));
 }
@@ -34605,7 +34775,7 @@ function $iA(e, A, t, i, n, s, a = 3) {
       B.type === "text" && E?.type === "text" ? E.text += `
 ` + B.text : c.parts.push(B);
     } else r.push({ role: C, parts: [B] });
-  }, I = new Set(e.filter((C) => C.kind === "image" && C.sender === "user").slice(-a).map((C) => C.id)), ST2 = new Set(e.filter((C) => C.kind === "sticker" && C.sender === "user" && C.meta && C.meta.sticker && /^\/uploads\/[\w.-]+\.(png|jpe?g|webp)$/i.test(String(C.meta.sticker.url || ""))).slice(-1).map((C) => C.id));
+  }, I = new Set(e.filter((C) => C.kind === "image" && C.sender === "user").slice(-a).map((C) => C.id)), ST2 = new Set(e.filter((C) => C.kind === "sticker" && C.sender === "user" && C.meta && C.meta.sticker && /^\/uploads\/[\w.-]+\.(png|jpe?g|webp|gif)$/i.test(String(C.meta.sticker.url || ""))).slice(-1).map((C) => C.id));
   for (const C of e) {
     // 串門（12/12）：開頭、結尾標清楚是跟誰聊；朋友說的話照名字標出來，不會被當成你說的；自己串門時說的照常是自己的話
     if (!n && C.meta && C.meta.visit && typeof C.meta.visit == "object") {
@@ -34624,8 +34794,8 @@ function $iA(e, A, t, i, n, s, a = 3) {
     }
     let E = C.kind === "action" ? `[動作] ${C.content}` : C.kind === "call" ? `[通話紀錄] ${C.content}` : C.kind === "sticker" ? (ST2.has(C.id) && s && (() => {
       try {
-        const q = s(String(C.meta.sticker.url));
-        q && /png|jpe?g|webp/i.test(String(q.mime)) && g(B, { type: "image", mime: q.mime, data: q.data });
+        const q = ywStkStill.pick(String(C.meta.sticker.url), s);
+        q && g(B, { type: "image", mime: q.mime, data: q.data });
       } catch {
       }
     })(), `[貼圖 ${C.content}${C.meta.sticker && C.meta.sticker.ocr && !String(C.content).includes(String(C.meta.sticker.ocr).slice(0, 12)) ? `｜圖上寫著「${String(C.meta.sticker.ocr).slice(0, 80)}」` : ""}]`) : C.content + (C.meta.sub && C.sender === A && !n ? ` [[zh ${C.meta.sub}]]` : "");
@@ -42377,9 +42547,43 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       if (f instanceof qh) return c.json({ error: f.message }, 400);
       throw f;
     }
+  }), /* 表情包分類（os/stk-plus.js 的分頁）：整個表情包庫、建立／改名／封面／排序／刪除分類、搬表情包、整包給某個角色 */
+  i.get("/api/sticker-lib", (c) => c.json(ywStkCat.lib(A))), i.post("/api/sticker-cats", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {};
+    try {
+      return c.json(ywStkCat.create(A, E.name));
+    } catch (d) {
+      if (d instanceof qh) return c.json({ error: d.message }, 400);
+      throw d;
+    }
+  }), i.post("/api/sticker-cats/order", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {};
+    return c.json({ cats: ywStkCat.order(A, E.ids) });
+  }), i.put("/api/sticker-cats/:id", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {};
+    try {
+      const d = ywStkCat.update(A, c.req.param("id"), E);
+      return d ? c.json(d) : c.json({ error: "找不到這個分類" }, 404);
+    } catch (d) {
+      if (d instanceof qh) return c.json({ error: d.message }, 400);
+      throw d;
+    }
+  }), i.delete("/api/sticker-cats/:id", (c) => {
+    const d = ywStkCat.remove(A, c.req.param("id"), c.req.query("stickers") === "delete");
+    return d ? c.json(d) : c.json({ error: "找不到這個分類" }, 404);
+  }), i.post("/api/sticker-cats/:id/assign", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, d = ywStkCat.assign(A, c.req.param("id"), E.characterId ? String(E.characterId) : null);
+    return d ? c.json(d) : c.json({ error: "找不到這個分類或角色" }, 404);
+  }), i.post("/api/stickers/move", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, d = ywStkCat.move(A, E.ids, E.catId ? String(E.catId) : null);
+    return d ? c.json(d) : c.json({ error: "找不到這個分類" }, 404);
+  }), i.post("/api/stickers/warm", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, u = String(E.url ?? "");
+    /^\/uploads\/[\w.-]+$/.test(u) && await ywStkStill.get(A, u).catch(() => null);
+    return c.json({ ok: true });
   }), i.post("/api/stickers/import", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = String(E.characterId ?? "");
-    return zA(A.db, d) ? c.json(NvA(A, d, String(E.text ?? "").slice(0, 6e4), { shared: E.shared === true, dryRun: E.dryRun === true })) : c.json({ error: "not found" }, 404);
+    return zA(A.db, d) ? c.json(NvA(A, d, String(E.text ?? "").slice(0, 6e4), { shared: E.shared === true, dryRun: E.dryRun === true, catId: E.catId ? String(E.catId) : null })) : c.json({ error: "not found" }, 404);
   }), i.put("/api/stickers/:id", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = vvA(A, c.req.param("id"), E.shared === true, String(E.characterId ?? ""));
     return d ? c.json(d) : c.json({ error: "找不到這張表情包" }, 404);
@@ -42399,7 +42603,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.post("/api/stickers/:id/describe", async (c) => {
     const d = c.req.param("id"), w = A.db.get("SELECT * FROM stickers_ai WHERE id = ?", d);
     if (!w) return c.json({ error: "找不到這張表情包" }, 404);
-    const im2 = atA(A, String(w.url));
+    const im2 = await ywStkStill.get(A, String(w.url));
     if (!im2) return c.json({ error: "只有上傳的圖片可以自動取名" }, 400);
     const L = A.llm.get();
     if (!L || L.name === "mock") return c.json({ error: "還沒有設定 AI 模型" }, 400);
@@ -42438,7 +42642,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.post("/api/stickers/:id/describe", async (c) => {
     const d = c.req.param("id"), w = A.db.get("SELECT * FROM stickers_ai WHERE id = ?", d);
     if (!w) return c.json({ error: "找不到這張表情包" }, 404);
-    const im2 = atA(A, String(w.url));
+    const im2 = await ywStkStill.get(A, String(w.url));
     if (!im2) return c.json({ error: "只有上傳的圖片可以自動取名" }, 400);
     const L = A.llm.get();
     if (!L || L.name === "mock") return c.json({ error: "還沒有設定 AI 模型" }, 400);
@@ -42620,6 +42824,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const E = {};
     for (const d of ["characters", "relations", "conversations", "messages", "memories", "rules", "unresolved", "plans", "posts", "comments", "journal", "stickers", "period_logs", "trackers", "wallet_tx", "collection", "relationship", "char_state", "inner_state", "user_facts", "lore", "stickers_ai", "ai_photos", "letters", "quotes", "npc_state"]) E[d] = A.db.all(`SELECT * FROM ${d}`);
     for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_")) && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
+    E.sticker_cats = A.db.all("SELECT * FROM sticker_cats");
     return E.user = ot(A.db), c.header("content-disposition", `attachment; filename="yuwen-export-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json"`), c.json(E);
   }), i.get("/api/events", (c) => cGA(c, async (E) => {
     const d = [];
@@ -42641,10 +42846,17 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
 async function Uv(e, A, t, i = 5 * 1024 * 1024) {
   const s = (await e.req.parseBody()).file;
   if (!(s instanceof File) || !s.type.startsWith(t) || s.size > i) return null;
-  const a = (s.type.split("/")[1] ?? "bin").toLowerCase(), r = { jpeg: "jpg", mpeg: "mp3", "x-m4a": "m4a", mp4: "m4a", "svg+xml": "svg" }[a] ?? (a.replace(/[^a-z0-9]/gi, "").slice(0, 5) || "bin");
+  let a = (s.type.split("/")[1] ?? "bin").toLowerCase(), r = { jpeg: "jpg", mpeg: "mp3", "x-m4a": "m4a", mp4: "m4a", "svg+xml": "svg" }[a] ?? (a.replace(/[^a-z0-9]/gi, "").slice(0, 5) || "bin");
   if (r === "svg") return null;
+  const b = Buffer.from(await s.arrayBuffer());
+  if (t === "image/") {
+    // 看檔頭認格式（表情包的 GIF／PNG／WebP／JPG）：副檔名照真的格式；自稱是這四種卻不是圖片的檔案不收
+    const f = ywNI.fmt(new Uint8Array(b.subarray(0, 48))), x = { jpeg: "jpg", png: "png", gif: "gif", webp: "webp" }[f];
+    if (x) r = x;
+    else if (["jpg", "png", "gif", "webp"].includes(r)) return null;
+  }
   const g = `${Ze("u_")}.${r}`;
-  return Dn.writeFileSync(Xs.join(A, g), Buffer.from(await s.arrayBuffer())), `/uploads/${g}`;
+  return Dn.writeFileSync(Xs.join(A, g), b), `/uploads/${g}`;
 }
 var jv = { exports: {} }, dh = {};
 var Uq;

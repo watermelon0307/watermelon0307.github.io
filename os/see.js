@@ -2,7 +2,10 @@
    所有「圖進來」的地方都走這一支：聊天傳照片、表情包、相機、舊版聊天的縮圖、之後通話的鏡頭畫面。
    - sniff(blob)：看檔頭判斷格式（不信 file.type：iPad 有時給空字串，HEIC 也可能被標成 image/jpeg）
    - prep(圖, { purpose })：一律重新編碼（JPEG 白底；表情包保留透明），順便拿掉 EXIF（包含 GPS）
-       purpose：chat（長邊 1600）、doc（2400，讀字用）、sticker（320；GIF 1.5MB 以內保留動畫）、frame（768）
+       purpose：chat（長邊 1600）、doc（2400，讀字用）、sticker（320）、frame（768）
+       表情包（sticker）：GIF、動態 WebP、APNG 一律不重新編碼（保留動畫和透明），3MB 以內照原檔，超過就回真話請她先壓小；
+       靜態 PNG／WebP 夠小（長邊 320 以內、1MB 以內、沒有 EXIF）照原檔，要縮的話輸出 WebP（不支援就 PNG），保留透明、不會變 JPEG；JPG 照舊是 JPEG
+   - anim(blob)：看檔頭判斷是不是動圖（GIF、VP8X 動畫旗標的 WebP、有 acTL 的 APNG）
        也可以自己給 maxSide、quality、type、alpha（舊版聊天的縮圖用）
        回 { ok:true, blob, w, h, bytes, from, type, ext } 或 { ok:false, code, text }（text 是給她看的真話）
    - frame(video, { maxSide })：從 <video> 截一張（不鏡像），附 sig（32×32 灰階簽名）、luma（平均亮度）、sharp（清楚程度）
@@ -19,7 +22,7 @@
   var PURPOSE = {
     chat: { max: 1600, q: 0.85 },
     doc: { max: 2400, q: 0.9 },
-    sticker: { max: 320, q: 0.88, alpha: true, gifKeep: 1.5 * 1024 * 1024 },
+    sticker: { max: 320, q: 0.9, alpha: true, animKeep: 3 * 1024 * 1024, keepStatic: 1024 * 1024 },
     frame: { max: 768, q: 0.7 }
   };
   var LABEL = { heic: 'HEIC', avif: 'AVIF', webp: 'WebP', png: 'PNG', gif: 'GIF', jpeg: 'JPG' };
@@ -55,6 +58,31 @@
   function sniff(blob) {
     if (!blob || typeof blob.slice !== 'function') return Promise.resolve('unknown');
     return headOf(blob, 64).then(sniffBytes, function () { return 'unknown'; });
+  }
+  var MIME = { jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp' };
+  // 檔頭細節：動圖（GIF 一律當動圖處理；WebP 看 VP8X 的動畫旗標；PNG 在 IDAT 之前有 acTL 就是 APNG）、有沒有 EXIF
+  function inspect(u, fmt) {
+    var r = { anim: false, exif: false }, s = function (a, b) { var t = ''; for (var i = a; i < b && i < u.length; i++) t += String.fromCharCode(u[i]); return t; };
+    if (fmt === 'gif') r.anim = true;
+    else if (fmt === 'webp') {
+      if (s(12, 16) === 'VP8X' && u.length > 20) { r.anim = (u[20] & 2) !== 0; r.exif = (u[20] & 8) !== 0; }
+    } else if (fmt === 'png') {
+      for (var o = 8; o + 8 <= u.length;) {
+        var len = ((u[o] << 24) | (u[o + 1] << 16) | (u[o + 2] << 8) | u[o + 3]) >>> 0, ty = s(o + 4, o + 8);
+        if (ty === 'acTL') r.anim = true;
+        if (ty === 'eXIf') r.exif = true;
+        if (ty === 'IEND') break;
+        o += 12 + len;
+      }
+    }
+    return r;
+  }
+  function anim(blob) {
+    return sniff(blob).then(function (f) {
+      if (f === 'gif') return true;
+      if (f !== 'png' && f !== 'webp') return false;
+      return headOf(blob, f === 'png' ? Math.min(blob.size, 4 * 1024 * 1024) : 64).then(function (u) { return inspect(u, f).anim; });
+    }, function () { return false; });
   }
 
   // ---------- 解碼 ----------
@@ -133,25 +161,43 @@
     var max = +opt.maxSide || P.max, q = +opt.quality || P.q, want = opt.type || '', alpha = 'alpha' in opt ? !!opt.alpha : !!P.alpha;
     if (!file || typeof file.slice !== 'function' || !file.size) return Promise.resolve(err('empty', '沒有選到圖片'));
     if (file.size > MAX_BYTES) return Promise.resolve(err('big', '這張圖太大了（超過 60MB），請先縮小再傳'));
-    var fmt = 'unknown';
+    var fmt = 'unknown', info = { anim: false, exif: false }, stk = !!P.animKeep;
+    var MB = function (n) { return (Math.round(n / 1024 / 1024 * 10) / 10) + 'MB'; };
     return sniff(file).then(function (f) {
       fmt = f;
       var t = String(file.type || '').toLowerCase();
-      if (fmt === 'unknown' && t && !/^image\//.test(t)) return { stop: err('type', '這不是圖片檔，請選一張照片') };
-      // 表情包：小的 GIF 保留動畫（GIF 沒有 EXIF）
-      if (P.gifKeep && fmt === 'gif' && file.size <= P.gifKeep) return { keep: true };
+      if (fmt === 'unknown' && t && !/^image\//.test(t)) return { stop: err('type', stk ? '這不是圖片檔：表情包可以用 GIF、PNG、WebP、JPG' : '這不是圖片檔，請選一張照片') };
+      if (stk && fmt === 'unknown' && /\.(gif|png|webp|jpe?g)$/i.test(String(file.name || ''))) return { stop: err('type', '這個檔案看起來不是真的圖片（副檔名是圖片，內容不是）') };
+      if (!stk || (fmt !== 'png' && fmt !== 'webp' && fmt !== 'gif')) return {};
+      return headOf(file, fmt === 'png' ? Math.min(file.size, 4 * 1024 * 1024) : 64).then(function (u) { info = inspect(u, fmt); return {}; });
+    }).then(function (r) {
+      if (r.stop) return r;
+      // 表情包的動圖：GIF、動態 WebP、APNG 不重新編碼（畫布只畫得出第一格，也會吃掉透明），照原檔存
+      if (stk && info.anim) {
+        if (file.size > P.animKeep) return { stop: err('big', '這張動圖有 ' + MB(file.size) + '，表情包的動圖最多 ' + MB(P.animKeep) + '：請先壓小（減少格數或尺寸）再上傳') };
+        return { keep: true };
+      }
       return decode(file).catch(function (e) {
         if (fmt !== 'heic') throw e;
         // 這台瀏覽器解不開 HEIC：載入 heic-to 轉成 JPEG 再解
         return heicLib().then(function (H) { return H({ blob: file, type: 'image/jpeg', quality: 0.92 }); }).then(decode);
-      }).then(function (d) { return { d: d }; });
+      }).then(function (d) {
+        // 靜態 PNG／WebP 夠小又沒有 EXIF：照原檔（像素圖不會糊掉、透明不會變）
+        if (stk && (fmt === 'png' || fmt === 'webp') && !info.exif && file.size <= P.keepStatic && Math.max(d.w, d.h) <= max) { d.done(); return { keep: true }; }
+        return { d: d };
+      });
     }).then(function (r) {
       if (r.stop) return r.stop;
-      if (r.keep) return { ok: true, blob: file, w: 0, h: 0, bytes: file.size, from: fmt, type: 'image/gif', ext: 'gif' };
+      if (r.keep) {
+        var mt = MIME[fmt] || file.type || 'image/png';
+        return { ok: true, blob: file.type === mt ? file : new Blob([file], { type: mt }), w: 0, h: 0, bytes: file.size, from: fmt, type: mt, ext: fmt === 'jpeg' ? 'jpg' : fmt, anim: !!info.anim, kept: true };
+      }
       var d = r.d, c;
       try { c = draw(d, max, alpha ? null : '#FFFFFF'); } finally { d.done(); }
       var type = want || 'image/jpeg', qq = q;
       if (!want && alpha && fmt !== 'jpeg' && hasAlpha(c)) type = 'image/webp';
+      // 表情包：PNG／WebP 縮小後一律 WebP（不支援就 PNG），不會變成沒有透明的 JPEG
+      if (!want && stk && (fmt === 'png' || fmt === 'webp' || fmt === 'gif')) type = 'image/webp';
       return toBlob(c, type, qq).then(function (b) {
         // 不支援 WebP 輸出（舊 Safari 會默默給 PNG）就用 PNG
         if (type === 'image/webp' && !/webp/.test(b.type)) return toBlob(c, 'image/png');
@@ -235,6 +281,7 @@
     v: 1,
     sniff: sniff,
     sniffBytes: sniffBytes,
+    anim: anim,
     prep: prep,
     frame: frame,
     diff: diff,
