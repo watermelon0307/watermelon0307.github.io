@@ -280,6 +280,7 @@
     manor: '<svg viewBox="0 0 200 120" class="my-art-svg" aria-hidden="true"><path d="M30 100V56l70-30 70 30v44M90 100V74h20v26" class="ln"/><path d="M50 66h14v14H50zM136 66h14v14h-14zM100 26V14" class="ln th"/><circle cx="100" cy="50" r="7" class="ln th"/></svg>',
     train: '<svg viewBox="0 0 200 120" class="my-art-svg" aria-hidden="true"><path d="M20 86h160M30 86V52h140v34M44 62h18v12H44zM74 62h18v12H74zM104 62h18v12h-18zM134 62h18v12h-18z" class="ln"/><circle cx="56" cy="92" r="5" class="ln th"/><circle cx="144" cy="92" r="5" class="ln th"/><path d="M10 104h180" class="ln th"/></svg>',
     neon: '<svg viewBox="0 0 200 120" class="my-art-svg" aria-hidden="true"><path d="M30 100V40h26v60M64 100V20h30v80M102 100V50h24v50M134 100V32h36v68" class="ln"/><path d="M40 52h6M40 64h6M74 34h10M74 48h10M144 46h16M144 60h16" class="ln th"/></svg>',
+    river: '<svg viewBox="0 0 200 120" class="my-art-svg" aria-hidden="true"><circle cx="152" cy="24" r="10" class="moon"/><path d="M10 84c30-6 60 6 90 0s60-6 90 0M10 98c30-6 60 6 90 0s60-6 90 0" class="ln th"/><path d="M62 78h56l-8 8H70z" class="ln"/><path d="M110 78V52M110 52l-8 6" class="ln th"/><circle cx="110" cy="48" r="3" class="ln"/><path d="M128 66c10-14 34-14 44 0M134 66v14M166 66v14" class="ln th"/><g class="dots"><circle cx="40" cy="60" r="1.4"/><circle cx="56" cy="50" r="1.2"/><circle cx="86" cy="58" r="1.4"/><circle cx="24" cy="44" r="1.2"/></g></svg>',
     school: '<svg viewBox="0 0 200 120" class="my-art-svg" aria-hidden="true"><path d="M30 100V50h140v50M30 50l70-24 70 24M92 100V78h16v22" class="ln"/><circle cx="100" cy="42" r="6" class="ln th"/><path d="M100 38v4l2 2M48 62h16v12H48zM136 62h16v12h-16z" class="ln th"/></svg>'
   };
   function art(theme) { return ART[theme] || ART.manor; }
@@ -311,7 +312,7 @@
       '<span class="cd-art">' + art(s.theme) + '<em>' + esc(s.code || '') + '</em></span>' +
       '<span class="cd-tx"><small>' + esc(s.room || '我的劇本') + '</small><b>' + esc(s.title) + '</b><span class="cd-line">' + esc(s.tagline || '') + '</span>' +
       '<span class="cd-meta">' + (s.cats || []).map(function (c) { return '<i>' + esc(catName(c)) + '</i>'; }).join('') +
-      (soon ? '<i class="soon">籌備中</i>' : '<i>' + (n ? n.players.min === n.players.max ? n.players.max : n.players.min + '–' + n.players.max : '?') + ' 人</i>' + (s.tutorial ? '<i class="ok">新手</i>' : '') + (s.mine ? '<i>我的</i>' : '<i class="ok">' + (t.price ? '第一版免費' : '免費') + '</i>')) +
+      (soon ? '<i class="soon">籌備中</i>' : '<i>' + (n ? n.players.min === n.players.max ? n.players.max : n.players.min + '–' + n.players.max : '?') + ' 人</i>' + (s.tutorial ? '<i class="ok">新手</i>' : '') + (s.license ? '<i class="lic">已授權改編</i>' : '') + (s.mine ? '<i>我的</i>' : '<i class="ok">' + (t.price ? '第一版免費' : '免費') + '</i>')) +
       '</span></span></button>';
   }
   function zoneGrid() {
@@ -327,7 +328,7 @@
     return topBar('迷霧劇場', 'WARMTH MYSTERY THEATRE', '<button class="my-ib" data-a="zone" data-z="reception" aria-label="接待大廳">' + ic('info') + '</button>') +
       '<div class="my-scroll">' + hallStage() + '<section class="my-sec">' + featured() + '</section>' +
       '<section class="my-sec"><h2 class="my-h"><span>劇本</span><small>NOW SHOWING</small></h2>' + catChips() + '<div class="my-cards">' + filtered().map(scriptCard).join('') + '</div></section>' +
-      zoneGrid() + '<p class="my-foot-note">迷霧劇場的劇本都是餘溫原創。AI 玩家只讀得到自己那份角色本。</p></div>';
+      zoneGrid() + '<p class="my-foot-note">迷霧劇場的劇本除了標示「已授權改編」的作品外，都是餘溫原創。AI 玩家只讀得到自己那份角色本。</p></div>';
   }
   function shelfView() {
     var M = mine();
@@ -394,6 +395,7 @@
     var s0 = scriptById(id); if (!s0) return;
     var soon = s0.status === 'soon', s = soon ? null : normScript(id), t = tierOf(s0);
     var meta = soon ? [['狀態', '籌備中'], ['分類', (s0.cats || []).map(catName).join('、')]] :
+      s.format === 'book' ? [['人數', s.players.min === s.players.max ? s.players.max + ' 人' : s.players.min + '–' + s.players.max + ' 人'], ['階段', s.acts + ' 個'], ['結局', s.endings.length + ' 種']].concat(s.minutes ? [['時長', s.minutes + ' 分鐘']] : []).concat([['紙本', s.clues.length + ' 份'], ['分級', s.rating], ['來源', s.license]]).concat(s.author ? [['作者', s.author]] : []) :
       [['人數', s.players.min === s.players.max ? s.players.max + ' 人' : s.players.min + '–' + s.players.max + ' 人'], ['幕數', s.acts + ' 幕' + (s.flow.act2 && s.flow.act2.short ? '（短反轉）' : '')], ['結局', s.endings.length + ' 種'], ['時長', (s.minutes || '?') + ' 分鐘'], ['線索', s.clues.length + ' 張'], ['分級', s.rating]];
     var h = '<div class="my-dcv t-' + esc(s0.theme) + '">' + art(s0.theme) + '<span><small>' + esc((s0.code ? s0.code + ' · ' : '') + (s0.room || '我的劇本')) + '</small><b>' + esc(s0.title) + '</b><em>' + esc(s0.en || '') + '</em></span></div>' +
       '<p class="my-lead">' + esc(s0.tagline || '') + '</p>' + (s0.intro ? '<p class="my-p">' + esc(s0.intro) + '</p>' : '') +
@@ -403,7 +405,8 @@
       if (s.warnings.length) h += '<div class="my-warn"><b>' + ic('info') + '內容提醒</b><ul>' + s.warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul></div>';
       h += '<h3 class="my-h3">登場角色</h3><div class="my-roles">' + s.roles.map(function (r) { return '<div class="my-role">' + av({ name: r.name, color: r.color }) + '<span><b>' + esc(r.name) + '<small>' + esc([r.title, r.age ? r.age + ' 歲' : ''].filter(Boolean).join(' · ')) + '</small></b><i>' + esc(r.public) + '</i></span></div>'; }).join('') + '</div>';
     }
-    if (!s0.mine) h += '<div class="my-price"><span><small>價格層級</small><b>' + esc(t.name) + (t.price ? ' · ' + t.price.toLocaleString('en-US') + ' 虹幣' : ' · 免費') + '</b></span>' +
+    if (s0.license) h += (s0.origin ? '<p class="my-note">原作：' + esc(s0.origin) + '</p>' : '') + '<div class="my-price"><span><small>授權</small><b>' + esc(s0.license) + '</b></span><em class="ok">第一版免費遊玩</em></div>';
+    else if (!s0.mine) h += '<div class="my-price"><span><small>價格層級</small><b>' + esc(t.name) + (t.price ? ' · ' + t.price.toLocaleString('en-US') + ' 虹幣' : ' · 免費') + '</b></span>' +
       (soon ? '<em>籌備中</em>' : t.price ? '<em class="ok">第一版免費遊玩</em>' : '<em class="ok">免費</em>') + '<button class="my-btn sm" disabled>上架後開放購買</button></div>' +
       '<p class="my-note">價格層級：新手免費、微型 1,500、短篇 3,000、標準 6,000、精品 9,000、大型多結局 14,000、特別製作 3D 24,000 虹幣。第一版所有可以玩的內建劇本都免費。</p>';
     else h += '<p class="my-note">' + (s0.confirmed ? '你已經逐項確認過這本劇本，可以遊玩。只能自己玩，不會上架。' : '這本劇本還沒有經過逐項確認，確認之後才能遊玩。') + '</p>';
@@ -419,28 +422,36 @@
     return { sid: s.id, mode: 'solo', n: s.players.max, host: 'ai', scene: P.scene === '3d' && D3.st === 'fail' ? '25d' : P.scene, voice: P.voice, sfx: P.sfx, whisper: true, autosave: true, diff: P.diff || 'normal', horror: P.horror, jump: P.jump, seatsBy: {} };
   }
   function createView() {
-    var d = S.draft, s = normScript(d.sid), est = AI.estimate(s, d);
+    var d = S.draft, s = normScript(d.sid), bk = s.format === 'book', est = bk && window.MysBook ? window.MysBook.estimate(s, d) : AI.estimate(s, d);
     var playable = LIB.playable.concat(mine().filter(function (m) { return m.confirmed; }).map(function (m) { return Object.assign({}, m.script, { id: m.id }); }));
     var h = topBar('建立推理包廂', 'NEW BOOTH') + '<div class="my-scroll create">';
     h += '<section class="my-sec"><h2 class="my-h"><span>劇本</span></h2><div class="my-pick">' + playable.map(function (x) { return '<button class="my-pk t-' + esc(x.theme || 'manor') + '" data-a="c-sid" data-v="' + esc(x.id) + '" aria-pressed="' + (x.id === d.sid) + '"><b>' + esc(x.title) + '</b><small>' + esc(x.room || '我的劇本') + '</small></button>'; }).join('') + '</div></section>';
-    h += '<section class="my-sec"><h2 class="my-h"><span>遊玩模式</span></h2><div class="my-modes">' + [
+    h += '<section class="my-sec"><h2 class="my-h"><span>遊玩模式</span></h2><div class="my-modes">' + (bk ? (s.players.min <= 1 ? [['one', '單人', '照原作單人規則：兩份都由你讀，可以任意順序閱讀', false]] : []).concat([
+      ['solo', '雙人：你＋AI 搭檔', 'AI 搭檔只拿到自己那一份，要互相轉述才拼得出真相', false], ['watch', '觀劇模式', '兩位 AI 各自讀自己的劇本、互相討論給你看', false],
+      ['friends', '好友組隊', '即將開放：需要多人連線', true]]) : [
       ['solo', '單人沉浸', 'AI 補足所有席位，你扮演其中一位', false], ['watch', '觀劇模式', 'AI 自己推理給你看，你坐在觀眾席', false],
       ['friends', '好友組隊', '即將開放：需要多人連線', true], ['public', '公開房間', '即將開放：需要多人連線', true]
-    ].map(function (m) { return '<button class="my-mode" data-a="c-mode" data-v="' + m[0] + '" aria-pressed="' + (d.mode === m[0]) + '"' + (m[3] ? ' disabled' : '') + '><b>' + m[1] + (m[3] ? '<em>即將開放</em>' : '') + '</b><small>' + m[2] + '</small></button>'; }).join('') + '</div></section>';
+    ]).map(function (m) { return '<button class="my-mode" data-a="c-mode" data-v="' + m[0] + '" aria-pressed="' + (d.mode === m[0]) + '"' + (m[3] ? ' disabled' : '') + '><b>' + m[1] + (m[3] ? '<em>即將開放</em>' : '') + '</b><small>' + m[2] + '</small></button>'; }).join('') + '</div></section>';
     var ns = []; for (var n = s.players.min; n <= Math.min(s.players.max, s.roles.length); n++) ns.push([n, n + ' 人']);
-    h += '<section class="my-sec"><div class="my-fld"><span>人數</span>' + seg('c-n', d.n, ns) + (ns.length === 1 ? '<small class="my-note">這本固定 ' + ns[0][0] + ' 人。</small>' : '') + '</div>' +
+    if (bk) h += '<section class="my-sec"><div class="my-fld"><span>人數</span><small class="my-note">' + (s.players.min === s.players.max ? '這本固定 ' + s.players.max + ' 人。' : '這本 ' + s.players.min + '–' + s.players.max + ' 人：依上面選的模式。') + '原作是實體推理遊戲，照原作的閱讀順序一步一步拿紙本；主持詞照稿，不花 AI。</small></div>' +
+      '<div class="my-fld"><span>場景模式</span>' + seg('c-scene', d.scene, [['3d', '3D'], ['25d', '2.5D'], ['text', '純文字']]) + '<small class="my-note">' + (d.scene === '3d' ? '3D 場景載入失敗或裝置不支援時，會自動改用 2.5D。' : d.scene === 'text' ? '只有文字與按鈕，最省電。' : 'CSS 畫的包廂，所有裝置都能用。') + '</small></div>' +
+      '<div class="my-fld"><span>AI 難度</span>' + seg('c-diff', d.diff, [['easy', '新手'], ['normal', '普通'], ['hard', '進階'], ['expert', '專家']]) + '<small class="my-note">影響觀劇時 AI 答題會不會出錯；雙人時搭檔照自己那份資料回答。</small></div>' +
+      sw('c-voice', d.voice, '角色語音', '用這台裝置的語音念台詞') + sw('c-sfx', d.sfx, '環境音效') + sw('c-autosave', d.autosave, '自動存檔', '每一步自動存；關掉就要自己按存檔') + '</section>';
+    else h += '<section class="my-sec"><div class="my-fld"><span>人數</span>' + seg('c-n', d.n, ns) + (ns.length === 1 ? '<small class="my-note">這本固定 ' + ns[0][0] + ' 人。</small>' : '') + '</div>' +
       '<div class="my-fld"><span>主持人</span>' + seg('c-host', d.host, [['ai', 'AI 主持人'], ['human', '真人主持人（即將開放）', true]]) + '<small class="my-note">AI 主持人照劇本寫好的主持詞進行，不花點數；只有你自由提問時才會呼叫 AI。</small></div>' +
       '<div class="my-fld"><span>場景模式</span>' + seg('c-scene', d.scene, [['3d', '3D'], ['25d', '2.5D'], ['text', '純文字']]) + '<small class="my-note">' + (d.scene === '3d' ? (D3.st === 'fail' ? '這台裝置用不了 3D（' + esc(D3.why) + '），進包廂時會自動改用 2.5D。' : '3D 場景載入失敗或裝置不支援時，會自動改用 2.5D。') : d.scene === 'text' ? '只有文字與按鈕，最省電。' : 'CSS 畫的包廂與房間，所有裝置都能用。') + '</small></div>' +
       '<div class="my-fld"><span>AI 難度</span>' + seg('c-diff', d.diff, [['easy', '新手'], ['normal', '普通'], ['hard', '進階'], ['expert', '專家']]) + '<small class="my-note">' + esc({ easy: '新手：AI 比較粗心，推理面板會給提示。', normal: '普通：AI 照證據推理，偶爾漏掉線索之間的關係。', hard: '進階：AI 會比對時間線與證詞；真兇也更會藏。', expert: '專家：AI 推理嚴謹，真兇幾乎不留破綻。' }[d.diff]) + '</small></div>' +
       '<div class="my-fld"><span>恐怖強度</span>' + seg('c-horror', d.horror, [[0, '0'], [1, '1'], [2, '2'], [3, '3']]) + '</div>' + sw('c-jump', d.jump, '突發驚嚇', '強度 2 以上才會出現') +
       sw('c-voice', d.voice, '角色語音', '用這台裝置的語音念台詞') + sw('c-sfx', d.sfx, '環境音效') + sw('c-whisper', d.whisper, '允許私聊與秘密交換', '自由調查時可以一對一問 AI、交換線索') + sw('c-autosave', d.autosave, '自動存檔', '每個階段自動存；關掉就要自己按存檔') + '</section>';
     // 席位：哪些劇本角色由你的餘溫角色來演
-    h += '<section class="my-sec"><h2 class="my-h"><span>席位</span><small>邀請餘溫角色</small></h2><p class="my-note">AI 席位可以由你的餘溫角色來演：用那位角色的性格說話，但知道的事只限劇本的角色本。你在角色分配時選到的那一位，由你自己扮演。</p><div class="my-seats">' +
+    if (bk && d.mode === 'one') h += '';
+    else h += '<section class="my-sec"><h2 class="my-h"><span>席位</span><small>邀請餘溫角色</small></h2><p class="my-note">AI 席位可以由你的餘溫角色來演：用那位角色的性格說話，但知道的事只限劇本的角色本。你在角色分配時選到的那一位，由你自己扮演。</p><div class="my-seats">' +
       s.roles.slice(0, Math.max(d.n, s.roles.filter(function (r) { return r.core; }).length)).map(function (r) {
         var b = d.seatsBy[r.id];
         return '<button class="my-seatpk" data-a="c-seat" data-r="' + esc(r.id) + '">' + av(b ? { name: b.name, avatar: b.avatar, color: r.color } : { name: r.name, color: r.color }) + '<span><b>' + esc(r.name) + '<small>' + esc(r.title) + '</small></b><i>' + (b ? '由「' + esc(b.name) + '」扮演' : 'AI 演員') + '</i></span>' + ic('chev') + '</button>';
       }).join('') + '</div></section>';
-    h += '<section class="my-sec"><div class="my-est"><b>' + ic('sparkle') + '預估 AI 呼叫次數：約 ' + est.base + ' 次</b><p>照流程：' + est.ai + ' 位 AI 玩家各自自我介紹、討論 ' + ((s.flow.discuss1 || {}).rounds || 2) + ' 輪、最後陳述，每次一句話、一次呼叫。' + (d.mode === 'watch' ? '' : '私聊、公開質問、問主持人每次另加 1 次，整局通常 ' + est.base + '–' + est.max + ' 次。') + '搜證、投票、主持詞都不花 AI。</p>' + aiLine() + '</div></section>';
+    if (bk) h += '<section class="my-sec"><div class="my-est"><b>' + ic('sparkle') + '預估 AI 呼叫次數：約 ' + est.base + ' 次</b><p>' + (d.mode === 'one' ? '單人模式不需要 AI 搭檔；只有詢問 NPC 的追問才會呼叫 AI（每問一次 1 次）。' : '每一步搭檔轉述一次；你和搭檔討論、詢問 NPC 每次另加 1 次，整局通常 ' + est.base + '–' + est.max + ' 次。') + '沒有 AI 也能玩完：搭檔用寫好的轉述台詞，NPC 直接說出口供全文。</p>' + aiLine() + '</div></section>';
+    else h += '<section class="my-sec"><div class="my-est"><b>' + ic('sparkle') + '預估 AI 呼叫次數：約 ' + est.base + ' 次</b><p>照流程：' + est.ai + ' 位 AI 玩家各自自我介紹、討論 ' + ((s.flow.discuss1 || {}).rounds || 2) + ' 輪、最後陳述，每次一句話、一次呼叫。' + (d.mode === 'watch' ? '' : '私聊、公開質問、問主持人每次另加 1 次，整局通常 ' + est.base + '–' + est.max + ' 次。') + '搜證、投票、主持詞都不花 AI。</p>' + aiLine() + '</div></section>';
     h += '</div><footer class="my-foot"><button class="my-btn pri wide" data-a="c-go">' + ic('door') + '開啟包廂</button></footer>';
     return h;
   }
@@ -545,7 +556,7 @@
       case 'zone': closeSheet(); return zone(b.getAttribute('data-z'));
       case 'ai-setup': if (W && W.go) W.go('AI.html'); return;
       case 'create': closeSheet(); S.draft = newDraft(b.getAttribute('data-s') || 'whiterabbit'); S.screen = 'create'; render(); AI.check().then(function () { if (S.screen === 'create') render(); }); return;
-      case 'c-sid': d.sid = b.getAttribute('data-v'); var s1 = normScript(d.sid); d.n = s1.players.max; d.seatsBy = {}; return render();
+      case 'c-sid': d.sid = b.getAttribute('data-v'); var s1 = normScript(d.sid); d.n = s1.players.max; d.seatsBy = {}; if (d.mode === 'one' && (s1.format !== 'book' || s1.players.min > 1)) d.mode = 'solo'; return render();
       case 'c-mode': if (b.disabled) return; d.mode = b.getAttribute('data-v'); return render();
       case 'c-n': d.n = +b.getAttribute('data-v'); return render();
       case 'c-host': return;

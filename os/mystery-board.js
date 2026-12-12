@@ -316,7 +316,7 @@
   function vault() {
     var groups = {};
     E.store().list().forEach(function (x) {
-      var st = E.store().load(x.id), sc = st && M.normScript(st.sid); if (!st || !sc) return;
+      var st = E.store().load(x.id), sc = st && M.normScript(st.sid); if (!st || !sc || st.book || sc.format === 'book') return;
       var who = st.me, w = st.opts.mode === 'watch';
       var gp = groups[sc.id] = groups[sc.id] || { sc: sc, ks: {}, st: st };
       sc.clues.forEach(function (c) { if (st.found[c.id] && (w || E.knows(st, who, c.id) || E.isPublic(st, c.id))) gp.ks[c.id] = x.id; });

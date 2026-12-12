@@ -10,7 +10,8 @@
  *         解鎖條件：act（第幾幕）、needs（要先知道哪些線索）、open（從另一張卡打開，例如拆信封）、code（密碼）、puzzle（拼圖，要還原才看得到內容）。
  *   投票：每個人投一位兇手＋最多三項證據＋個人任務答案；得票最多（唯一）的人被指認，平票＝沒有人被指認。
  *   結局：endings 依序比對 when { vote:'culprit'|'wrong'|'tie', evidence:true|false, found:[線索] }，第一個符合的就是結局。
- *   存檔：localStorage「warmth.mystery.games」（清單）＋「warmth.mystery.game.<id>」（整局）。 */
+ *   存檔：localStorage「warmth.mystery.games」（清單）＋「warmth.mystery.game.<id>」（整局）。
+ *   書本格式（format:'book'，已授權改編的實體推理遊戲）：norm 交給 mystery-book-engine.js（MysBook），流程不走這裡的狀態機。 */
 (function (root) {
   'use strict';
 
@@ -26,10 +27,13 @@
     search2: { zh: '自由調查與私聊', en: 'INVESTIGATION II' },
     vote: { zh: '最終推理與投票', en: 'THE VERDICT' },
     ending: { zh: '結局放映', en: 'ENDING' },
-    review: { zh: '復盤', en: 'REVIEW' }
+    review: { zh: '復盤', en: 'REVIEW' },
+    // 書本格式（已授權改編的實體推理遊戲，見 mystery-book-engine.js）另外用到的階段名
+    quiz: { zh: '解謎與答題', en: 'THE QUESTION' },
+    choice: { zh: '抉擇', en: 'THE CHOICE' }
   };
   var KINDS = ['chair', 'script', 'photo', 'phone', 'drawer', 'computer', 'recorder', 'door', 'whiteboard', 'ballot', 'item'];
-  var THEMES = ['hospital', 'manor', 'rabbit', 'train', 'neon', 'school', 'snow'];
+  var THEMES = ['hospital', 'manor', 'rabbit', 'train', 'neon', 'school', 'snow', 'river'];
   var PERSONAS = ['calm', 'intuition', 'chatty', 'quiet', 'rash', 'evidence'];
   var DEFAULT_SAY = {
     intro: ['歡迎來到迷霧劇場。我是今晚的主持人。', '請先確認內容提醒；覺得不舒服可以隨時退出，進度會自動保存。'],
@@ -55,8 +59,10 @@
 
   // ═════════════════════ 劇本格式 ═════════════════════
   // 內建與工作室導入的劇本都過一次：只留認得的欄位、截長度、補預設值、id 對得上
+  function book() { if (root.MysBook) return root.MysBook; try { return typeof require === 'function' ? require('./mystery-book-engine.js') : null; } catch (e) { return null; } }
   function norm(s0) {
     var s = s0 && typeof s0 === 'object' ? s0 : {};
+    if (s.format === 'book' && !s.mine && book()) return book().norm(s);
     var o = {
       id: slug(s.id, 'my' + Date.now().toString(36)), v: 1, code: clip(s.code, 8), room: clip(s.room, 20), theme: THEMES.indexOf(s.theme) >= 0 ? s.theme : 'manor',
       title: clip(s.title, 40) || '未命名的劇本', en: clip(s.en, 60), tagline: clip(s.tagline, 80), intro: clip(s.intro, 600),

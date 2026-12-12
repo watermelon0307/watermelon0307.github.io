@@ -153,6 +153,7 @@
   // ═════════════════════ 開局、繼續、離開 ═════════════════════
   function open(st, sc) {
     if (G) close(true);
+    if (M.book && M.book.G) M.book.close(true);
     G = { st: st, sc: sc, stage: null, alive: true, running: false, skip: false, typing: '', scene: '', why3d: '' };
     G.api = api();
     M.S.screen = 'game';
@@ -182,6 +183,7 @@
   }
   function start(d) {
     var sc = M.normScript(d.sid); if (!sc) return M.toast('找不到這本劇本');
+    if (sc.format === 'book') return M.book ? M.book.start(d, sc) : M.toast('書本格式的模組沒有載入');
     if (sc.mine && !sc.confirmed) return M.toast('這本劇本還沒有逐項確認');
     var st = E.create(sc, { mode: d.mode === 'watch' ? 'watch' : 'solo', n: d.n, scene: d.scene, voice: d.voice, sfx: d.sfx, whisper: d.whisper, autosave: d.autosave, diff: d.diff, horror: { level: +d.horror || 0, jump: !!d.jump }, seatsBy: d.seatsBy || {} });
     st.demo = AI.state.s !== 'ai'; st.forceDemo = false;
@@ -190,6 +192,7 @@
   function resume(id) {
     var st = E.store().load(id); if (!st) return M.toast('找不到這一局的存檔');
     var sc = M.normScript(st.sid); if (!sc) return M.toast('這一局的劇本已經不在了');
+    if (st.book || sc.format === 'book') return M.book ? M.book.resume(st, sc) : M.toast('書本格式的模組沒有載入');
     open(st, sc);
   }
 
@@ -877,7 +880,7 @@
   Object.defineProperty(window, '__mysG', { get: function () { return G; }, configurable: true });
 
   M.play = {
-    start: start, resume: resume, review: resume,
+    start: start, resume: resume, review: resume, cine: cine,
     cinema: function (sid, eid) { var sc = M.normScript(sid), e = sc && E.endingOf(sc, eid); if (e) cine(sc, e, { closeLabel: '關閉' }); },
     close: close, get G() { return G; }
   };

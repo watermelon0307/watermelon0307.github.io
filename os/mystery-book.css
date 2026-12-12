@@ -1,0 +1,117 @@
+/* 迷霧劇場 —— 書本格式（已授權改編的實體推理遊戲）的紙本、信封、拼圖、口供與「忘川」river 主題（os/mystery-book.css） */
+
+/* 忘川 river 主題：卡片封面、建立包廂的劇本按鈕、2.5D 包廂 */
+.t-river .cd-art, .t-river.my-dcv, .t-river.my-pk, .rw-ic.t-river { background: linear-gradient(180deg, #1C3440, #0B141A); }
+.s25.t-river { --wall1: #1D3542; --wall2: #0B161D; --floor1: #12303A; --floor2: #071218; --glow: rgba(150, 210, 255, .32); }
+.s25.t-river .s25-floor { background: repeating-linear-gradient(180deg, rgba(160, 210, 255, .05) 0 2px, transparent 2px 14px), linear-gradient(180deg, var(--floor1), var(--floor2)); }
+.s25.t-river .s25-table { filter: hue-rotate(160deg) saturate(.6); }
+.s25.t-river.a-tea { --wall1: #3A2A1F; --wall2: #170F0A; --glow: rgba(255, 200, 140, .32); }
+.s25.t-river.a-bridge { --wall1: #2A2238; --wall2: #0F0B16; --glow: rgba(220, 150, 170, .3); }
+.cd-meta i.lic { color: var(--brass2); border-color: rgba(233, 207, 147, .45); }
+
+/* 紙本清單 */
+.bk-list { display: grid; gap: 8px; }
+.bk-doc { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 240, 220, .04); text-align: left; color: var(--ink); min-height: 52px; }
+.bk-doc > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bk-doc small { font-size: 11px; color: var(--mute); }
+.bk-doc b { font: 700 14px/1.35 var(--serif); overflow-wrap: anywhere; }
+.bk-doc > .my-i { flex: none; width: 18px; height: 18px; color: var(--dim); }
+.bk-doc.read { opacity: .78; }
+.bk-doc.read > .my-i { color: var(--ok); }
+.bk-doc.missing { border-style: dashed; }
+.bk-th, .bk-ic, .bk-por { flex: none; width: 44px; height: 44px; border-radius: 9px; overflow: hidden; display: grid; place-items: center; background: rgba(0, 0, 0, .3); border: 1px solid var(--line); }
+.bk-th img, .bk-por img { width: 100%; height: 100%; object-fit: cover; }
+.bk-ic .my-i { width: 22px; height: 22px; color: var(--brass); }
+.bk-doc.k-memory .bk-ic { background: radial-gradient(circle at 50% 40%, rgba(255, 217, 138, .25), transparent 70%), rgba(0, 0, 0, .3); }
+.bk-doc.npc { border-color: rgba(201, 161, 90, .45); }
+.bk-por { border-radius: 50%; }
+.bk-por.sm { width: 34px; height: 34px; }
+.bk-por.xl { width: 72px; height: 72px; }
+.bk-who { align-self: flex-start; margin-top: 2px; font-style: normal; font-size: 11px; padding: 0 6px; border-radius: 99px; border: 1px solid var(--c); color: var(--c); }
+
+/* 階段信封：點一下拆封 */
+.bk-env { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 14px; border-radius: 14px; text-align: left; color: #2A180C; background: linear-gradient(135deg, #E8D6B0, #CDB284); box-shadow: inset 0 0 0 1px rgba(80, 50, 20, .25), 0 6px 18px rgba(0, 0, 0, .35); position: relative; overflow: hidden; }
+.bk-env::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 46%; background: linear-gradient(160deg, rgba(0, 0, 0, .08), transparent 60%); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.bk-env small { display: block; font-size: 11px; color: #6B4E2A; }
+.bk-env b { font: 900 17px/1.3 var(--serif); letter-spacing: .08em; }
+.bk-env i { display: block; font-style: normal; font-size: 12px; color: #6B4E2A; }
+.bk-seal { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 40% 35%, #C2453F, #7A1E1B); color: #F3D9C8; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); z-index: 1; }
+.bk-env.opening { animation: bk-open .38s var(--ease) both; }
+@keyframes bk-open { to { transform: translateY(-6px) scale(.97); opacity: 0; } }
+.bk-envin { margin-top: 10px; padding: 10px; border-radius: 14px; border: 1px dashed rgba(233, 207, 147, .35); }
+.bk-envin > small { display: block; margin-bottom: 6px; font-size: 11px; color: var(--brass2); letter-spacing: .08em; }
+
+/* 讀紙本（半頁表單裡） */
+.bk-paper > header { margin-bottom: 8px; }
+.bk-paper > header small { display: block; font-size: 11px; color: var(--mute); letter-spacing: .08em; }
+.bk-paper > header b { font: 700 18px/1.4 var(--serif); color: var(--ink); }
+.bk-tx { padding: 14px 14px 10px; border-radius: 12px; color: #2C2118; background: linear-gradient(180deg, #F4EADA, #E9DCC4); box-shadow: inset 0 0 0 1px rgba(90, 60, 30, .18); font: 400 15px/1.85 var(--serif); }
+.bk-tx p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.bk-tx p.sp { height: 4px; margin: 0; }
+.bk-tx b { color: #7A1E1B; }
+.bk-paper.k-page .bk-tx { border-left: 4px solid var(--c, var(--brass)); }
+.bk-paper.k-memory .bk-tx { background: linear-gradient(180deg, #EEF0F4, #DDE2EA); font-style: italic; }
+.bk-paper.k-testimony .bk-tx, .bk-paper.k-letter .bk-tx { background: linear-gradient(180deg, #F1E6D2, #E2D2B4); }
+.bk-paper.k-review .bk-tx { background: linear-gradient(180deg, #EDE6F0, #DCD2E2); }
+.bk-img { position: relative; display: block; width: 100%; margin: 0 0 10px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #0D0708; }
+.bk-img img { display: block; width: 100%; max-height: 62vh; object-fit: contain; }
+.bk-img i { position: absolute; right: 8px; bottom: 8px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, .55); color: #fff; }
+.bk-alt summary { cursor: pointer; color: var(--mute); font-size: 12.5px; padding: 4px 0; }
+.bk-rule { display: flex; gap: 6px; align-items: flex-start; }
+.bk-rule .my-i { flex: none; width: 15px; height: 15px; margin-top: 3px; }
+.bk-zoomv { position: absolute; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(5, 3, 4, .94); padding: 12px; }
+.bk-zoomv img { max-width: 100%; max-height: 100%; object-fit: contain; touch-action: pinch-zoom; }
+.bk-zoomv .my-ib { position: absolute; top: calc(10px + var(--safe-t)); right: 10px; }
+
+/* 記憶折頁：先折著，展開才看到全文 */
+.bk-fold .bk-tx { max-height: 210px; overflow: hidden; position: relative; transition: max-height .5s var(--ease); -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent); mask-image: linear-gradient(180deg, #000 70%, transparent); }
+.bk-fold.open .bk-tx { max-height: none; -webkit-mask-image: none; mask-image: none; }
+.bk-unfold { margin-top: 8px; }
+
+/* 拼圖：點兩塊交換 */
+.bk-jig { display: grid; grid-template-columns: repeat(var(--c), 1fr); grid-template-rows: repeat(var(--r), 1fr); gap: 2px; width: 100%; max-width: 420px; margin: 8px auto; border-radius: 10px; overflow: hidden; background: #000; }
+.bk-jig button { min-width: 0; min-height: 0; background-size: calc(var(--c) * 100%) calc(var(--r) * 100%); background-repeat: no-repeat; border: 0; outline: 0; transition: transform .15s; }
+.bk-jig button.sel { box-shadow: inset 0 0 0 3px var(--lamp); transform: scale(.94); }
+.bk-jn { margin-left: 6px; color: var(--brass2); }
+
+/* NPC 詢問 */
+.bk-npch { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.bk-npch b { display: block; font: 700 18px var(--serif); }
+.bk-npch small { color: var(--mute); font-size: 12px; }
+.bk-qa { display: grid; gap: 10px; margin-bottom: 10px; }
+.bk-qa .f-say p.pre p { margin: 0 0 4px; }
+.f-say.npc > div { flex: 1; min-width: 0; }
+.bk-ask { display: flex; gap: 8px; position: sticky; bottom: 0; padding: 8px 0 2px; background: linear-gradient(180deg, transparent, var(--panel, #1E1214) 30%); }
+.bk-ask .my-in { flex: 1; min-width: 0; }
+
+/* 抉擇、表單、再續前緣 */
+.bk-opts { display: grid; gap: 8px; }
+.bk-opts .my-btn { white-space: normal; text-align: left; justify-content: flex-start; min-height: 48px; }
+.bk-choice.done { border-color: rgba(233, 207, 147, .45); }
+.f-say.tell p { color: var(--lamp); font-weight: 700; }
+.bk-form .my-fld { display: block; margin: 8px 0; }
+.bk-form .my-fld > span { display: block; font-size: 12.5px; color: var(--mute); margin-bottom: 4px; }
+.bk-form .my-ta { width: 100%; }
+.bk-pz { display: grid; gap: 10px; }
+.bk-pc { padding: 12px; border-radius: 14px; color: #1F2A33; transition: transform .6s var(--ease), border-radius .6s; }
+.bk-pc.p-blue { background: linear-gradient(135deg, #CFE3F2, #9DBFDB); }
+.bk-pc.p-pink { background: linear-gradient(135deg, #F6D6DF, #E2A6B6); color: #3A1D25; }
+.bk-pc > small { display: block; font: 700 12px var(--serif); letter-spacing: .1em; margin-bottom: 6px; opacity: .8; }
+.bk-pc label { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; gap: 6px; margin: 4px 0; font: 500 13px var(--serif); }
+.bk-pc .my-in { background: rgba(255, 255, 255, .7); color: #1A1A1A; border-color: rgba(0, 0, 0, .15); min-width: 0; }
+.bk-pc p { margin: 4px 0 0; font: 500 13px/1.6 var(--serif); }
+.bk-pc p span { display: inline-block; min-width: 5em; opacity: .75; }
+.bk-pc b.ok { color: #1E6B3A; }
+.bk-pc b.no { color: #9A1F1A; text-decoration: line-through; }
+.bk-pc p small { display: block; padding-left: 5em; color: #1E6B3A; }
+.bk-pieces.joined .bk-pz { gap: 0; }
+.bk-pieces.joined .p-blue { border-radius: 14px 14px 0 0; }
+.bk-pieces.joined .p-pink { border-radius: 0 0 14px 14px; }
+.bk-lic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--mute); }
+.bk-compose h3 small { flex-basis: 100%; }
+.bk-review details .bk-tx { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .bk-env.opening, .bk-fold .bk-tx, .bk-pc { animation: none; transition: none; } }
+/* 和搭檔討論的輸入框不黏在底部（紙本清單比較長，黏住會蓋到紙本） */
+.g-card.compose.bk-compose { position: static; box-shadow: none; }
+/* 2.5D 包廂裡的紙本：一排小圖示 */
+.bk-s25 .s25-prop small { max-width: 4.6em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

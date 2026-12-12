@@ -1,6 +1,7 @@
 /* 迷霧劇場 WARMTH MYSTERY THEATRE —— 內建劇本（os/mystery-scripts.js）
  *
- * 全部是餘溫原創，沒有改寫任何市售劇本殺。格式和創作者工作室導入的劇本共用（欄位說明見 mystery-engine.js 的 norm）：
+ * 這個檔案裡的全部是餘溫原創，沒有改寫任何市售劇本殺。已授權改編的實體推理遊戲在另外的檔案（mystery-script-wangchuan.js、mystery-script-manor.js，
+ * 書本格式，見 mystery-book-engine.js），載入後自己加進 list／playable，卡片上標「已授權改編」。格式和創作者工作室導入的劇本共用（欄位說明見 mystery-engine.js 的 norm）：
  *   roles[]      角色本：公開身分、秘密、個人任務、第一幕／第二幕記憶、自稱行蹤、示範台詞（沒有 AI 時用）、私聊話題
  *                AI 玩家只讀得到「自己那一份」（mystery-ai.js 組提示詞時只放自己的 role＋已公開資訊＋自己找到的線索）
  *   areas[]      區域（第一個是主包廂；act 2 的區域到第二幕才打開）
