@@ -170,7 +170,7 @@ for (const P of packs) {
           const after = await finger(code, v.id), res = await resText();
           S.run++;
           if (after === before && !res && !note && now.kind !== 'box') S.dead.push(code + ':' + now.id);
-          if (after !== before) { const st = await page.evaluate((c) => JSON.stringify(window.NeonWorld.st(c)), code); if (st !== '{}' && changedSample.length < 12 && !changedSample.some((z) => z.code === code)) changedSample.push({ code, st }); }
+          if (after !== before) { const st = await page.evaluate((c) => JSON.stringify(window.NeonWorld.st(c)), code); const hit = changedSample.find((z) => z.code === code); if (hit) hit.st = st; else if (st !== '{}' && changedSample.length < 12) changedSample.push({ code, st }); }
           // 如果動作把卡片關掉了（例如移動），重新打開這個物件
           if ((await screens()).slice(-1)[0] !== 'card') { await page.evaluate((c) => window.NeonVenue.card(c), code); await wait(300); }
         }
