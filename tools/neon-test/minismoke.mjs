@@ -1,9 +1,10 @@
 // 新霓市・小遊戲通用煙霧測試——給所有用 os/neon/mini/kit.js 寫的小遊戲（NeonMini.<名>）
 //
 // 用法（在 repo 根目錄）：
-//   node tools/neon-test/minismoke.mjs <遊戲名> [模式 …] [--level N] [--allow-locked] [--no-reward]
+//   node tools/neon-test/minismoke.mjs <遊戲名> [模式 …] [--level N] [--allow-locked] [--no-reward] [--file 草稿.js]
 //   例：node tools/neon-test/minismoke.mjs work
 //       node tools/neon-test/minismoke.mjs work cashier mail --level 3
+//       node tools/neon-test/minismoke.mjs demo --file /某個資料夾/demo.js     還沒放進 os/neon/mini/ 的草稿也可以先測
 //   截圖放在 $NEON_SHOTS（沒設就是 $TMPDIR/neon-minismoke/）：<遊戲>-<模式>.png（玩到一半的畫面），另外第一個模式多拍說明卡和結算卡。
 //
 // 每個模式都開一個全新的市民（第 1 天 08:00、行動力 10、30,000 NC），真的在瀏覽器（390×844）裡跑：
@@ -71,7 +72,7 @@ export async function openCity(browser, base, o = {}) {
   const errors = [], warns = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'warning' && m.text().indexOf('[新霓市小遊戲]') >= 0) warns.push(m.text()); });
-  const env = { ctx, page, errors, warns, base, injected: false, wait: (ms) => page.waitForTimeout(ms), close: () => ctx.close() };
+  const env = { ctx, page, errors, warns, base, injected: false, file: o.file || '', wait: (ms) => page.waitForTimeout(ms), close: () => ctx.close() };
   await page.goto(base + '/os/NeonCity.dc.html');
   await enterCity(env);
   return env;
@@ -119,7 +120,11 @@ export const doneOf = (env) => env.page.evaluate(() => JSON.parse(JSON.stringify
 // 最上層面板裡 data-k＝key 的元素
 export const k = (env, key) => env.page.locator('.nui-ov [data-k="' + key + '"]').last();
 export const hasK = (env, key) => env.page.evaluate((kk) => !!document.querySelector('.nui-ov [data-k="' + kk + '"]'), key);
-export async function loadGame(env, name) { return env.page.evaluate((n) => NeonMini.load(n).then(() => true, (e) => String(e && e.message)), name); }
+// env.file（--file 給的路徑）：還沒放進 os/neon/mini/ 的草稿，先用 <script> 補進頁面再載
+export async function loadGame(env, name) {
+  if (env.file && !(await env.page.evaluate((n) => !!(window.NeonMini && NeonMini[n] && typeof NeonMini[n].open === 'function'), name))) await env.page.addScriptTag({ path: path.resolve(env.file) });
+  return env.page.evaluate((n) => NeonMini.load(n).then(() => true, (e) => String(e && e.message)), name);
+}
 // 開小遊戲：o＝{ mode, arg, seed, order, where, reward（false＝不給；預設給「分數＝霓幣」的測試薪水）, rewardMul }
 export async function openGame(env, name, o = {}) {
   return env.page.evaluate(([n, op]) => {
@@ -363,8 +368,8 @@ export async function smoke(name, modes, o = {}) {
 // —— 直接執行 ——
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), flags = {}, names = [];
-  for (let i = 0; i < args.length; i++) { const a = args[i]; if (a === '--level') flags.level = Math.max(1, Math.min(9, parseInt(args[++i], 10) || 1)); else if (a === '--allow-locked') flags.allowLocked = true; else if (a === '--no-reward') flags.reward = false; else if (a[0] === '-') { console.log('不認得的選項：' + a); process.exit(2); } else names.push(a); }
-  if (!names.length) { console.log('用法：node tools/neon-test/minismoke.mjs <遊戲名> [模式 …] [--level N] [--allow-locked] [--no-reward]'); process.exit(2); }
+  for (let i = 0; i < args.length; i++) { const a = args[i]; if (a === '--level') flags.level = Math.max(1, Math.min(9, parseInt(args[++i], 10) || 1)); else if (a === '--allow-locked') flags.allowLocked = true; else if (a === '--no-reward') flags.reward = false; else if (a === '--file') flags.file = args[++i] || ''; else if (a[0] === '-') { console.log('不認得的選項：' + a); process.exit(2); } else names.push(a); }
+  if (!names.length) { console.log('用法：node tools/neon-test/minismoke.mjs <遊戲名> [模式 …] [--level N] [--allow-locked] [--no-reward] [--file 草稿.js]'); process.exit(2); }
   const T = await smoke(names[0], names.slice(1), flags);
   console.log('\n' + names[0] + '：' + T.pass + ' 項通過、' + T.fail + ' 項失敗' + (T.skip ? '、' + T.skip + ' 個模式略過' : '') + '。截圖在 ' + OUT);
   if (T.fail) { console.log('失敗的項目：'); T.fails.forEach((f) => console.log('  ✗ ' + f)); }

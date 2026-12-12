@@ -290,7 +290,7 @@
     },
     // 緩衝：易碎 → 氣泡紙；不易碎但箱子比東西大 → 塞紙屑；剛剛好 → 不用
     pad: function (it, box) { return it.frag ? 'bubble' : box > it.size ? 'paper' : 'none'; },
-    seal: function (v) { if (v == null) return 0; var s = KR.timing(Math.abs(v - 1), [[0.05, 1], [0.12, 0.7], [0.25, 0.4]]); return s || 0.1; },
+    seal: function (v) { if (v == null) return 0; var s = KR.timing(Math.round(Math.abs(v - 1) * 1000) / 1000, [[0.05, 1], [0.12, 0.7], [0.25, 0.4]]); return s || 0.1; },
     // p＝{ box, boxMiss 選過太小的, pad, seal（量表數值，1＝剛好；'slow'＝慢慢貼）, label }
     one: function (it, p) {
       if (!p) return 0; var t = 0;

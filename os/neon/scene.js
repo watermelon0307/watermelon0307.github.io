@@ -1,9 +1,16 @@
 // 新霓市・2.5D 等距像素場景（NeonScene）
 // 每個場所的室內、玩家的家、戶外景點都用這裡畫：沒有圖片素材，地板、牆、家具、人物全部用程式一格一格畫出來。
 //   NeonScene.mount(el, model, cb) → handle 或 null（沒有 canvas 時回傳 null，呼叫端改用清單）
-//     model = { w, h, floor, wall, light: { night, wx, season }, objs: [...], npcs: [...], me: { x, y, av, gear }, exits: [...] }
-//     cb    = { onObj(code), onNpc(id), onExit(to), onMove(code, x, y, rot) }
-//     handle = { update(model), walkTo(code) → Promise, pose(kind, code), setMode('play' | 'decor'), destroy(), … }
+//     model = { w, h, floor, wall, light: { night 0–1, wx 'clear|cloud|rain|snow|fog', season }, objs, npcs, me, exits }
+//       objs[]：{ code, name, art, sprite, x, y, w, h, rot, tone, tint, seats, on }      on＝開著（燈、螢幕會發光）
+//       npcs[]：{ id, n, look: { skin, hair, top, tone, style }, x, y, doing, gear, seat: 坐在哪個物件上, pose }
+//       me：{ x, y, av（本體的捏臉資料）或 look, gear: ['bag', 'hat', 'umbrella', 'instrument'], warp: true 才會瞬間移動 }
+//       exits[]：{ x, y, n, to }；另外可以給 floorTone、wallTone（顏色）、win: false（牆上不要自動開窗）
+//     cb    = { onObj(code), onNpc(id), onExit(to), onMove(code, x, y, rot), onInfo(code) 長按家具, onHold(x, y) 長按地板, onMe() 連點自己 }
+//     handle = { update(model), walkTo(code) → Promise<true 到了｜false 走不到>, pose('sit' | 'lie' | 'stand', code), setMode('play' | 'decor'), mode(),
+//                select(code), zoom(0 | 1), me(), npc(id), obj(code), canPlace(code, x, y, rot), move(code, x, y, rot), tileXY(x, y), objXY(code),
+//                view(), stats(), bench(n), redraw(), destroy(), el, canvas }
+//     點家具：先亮起來、玩家走到旁邊，才呼叫 onObj(code) 一次。walkTo 只負責走，不會呼叫 onObj。
 //   NeonScene.layout(venue, roomKey, saved) → { w, h, objs, exits, … }   沒有座標的物件自動排位，結果固定
 //   NeonScene.path(grid, from, to) → [[x, y], …]                          A*，八方向、不切角
 //   NeonScene.order(boxes) → 畫的先後順序（遮擋）
@@ -600,7 +607,9 @@
       objs.push({ code: o.code, name: o.name || '', art: o.art || '', sprite: it.kind, x: it.x, y: it.y, w: it.w, h: it.d, rot: it.rot,
         tone: o.tone != null ? o.tone : vt.tone, tint: o.tint != null ? o.tint : vt.tint, seats: int(o.seats, 0), on: !!(o.on != null ? o.on : (o.st && o.st.on)) });
     }
-    return { w: L.RW, h: L.RH, objs: objs, exits: [{ x: L.ex, y: L.ey, n: '出口', to: 'out' }], entry: [L.ex, L.ey - 1], floor: guessFloor(venue, wall), wall: wall };
+    var ent = [L.ex, L.ey - 1];                                  // 進門後站的位置；玩家把家具搬到門口正前方時，就站在門口那一格
+    for (i = 0; i < items.length; i++) { it = items[i]; if (!it.rug && !it.flat && ent[0] >= it.x && ent[0] < it.x + it.fw && ent[1] >= it.y && ent[1] < it.y + it.fd) ent = [L.ex, L.ey]; }
+    return { w: L.RW, h: L.RH, objs: objs, exits: [{ x: L.ex, y: L.ey, n: '出口', to: 'out' }], entry: ent, floor: guessFloor(venue, wall), wall: wall };
   }
 
   var R = { path: path, cost: pathCost, flood: flood, grid: mkGrid, gridOf: gridOf, access: accessTiles, order: order, cmp: cmpBox, layout: layout,
@@ -1609,7 +1618,7 @@
     L.top = av ? AV_TOP[clamp(av.outfit | 0, 0, 6)][0] : pickCol(lk.top != null ? lk.top : lk.tone, null, NPC_TOPS[(h >>> 6) % NPC_TOPS.length]);
     L.trim = av ? AV_TOP[clamp(av.outfit | 0, 0, 6)][1] : colorOf(lk.trim != null ? lk.trim : (lk.top != null ? lk.tone : null), mix(L.top, '#ffffff', 0.45));
     L.bot = av ? AV_BOT[clamp(av.outfit | 0, 0, 6)] : colorOf(lk.bottom != null ? lk.bottom : lk.bot, NPC_BOTS[(h >>> 10) % NPC_BOTS.length]);
-    L.style = av ? (AV_LONG[av.hb | 0] || 'short') : (STYLES.indexOf(lk.style) >= 0 || lk.style === 'buzz' ? lk.style : STYLES[(h >>> 13) % STYLES.length]);
+    L.style = av ? (AV_LONG[av.hb | 0] || 'short') : (STYLES.indexOf(lk.style) >= 0 || lk.style === 'buzz' ? lk.style : lk.style === 'bob' ? 'mid' : STYLES[(h >>> 13) % STYLES.length]);
     L.skirt = av ? false : (lk.skirt != null ? !!lk.skirt : ((h >>> 17) % 4 === 0));
     L.shoe = colorOf(lk.shoe, '#3d3a4c');
     L.hat = (av && av.acc === 6) ? L.trim : null; L.bag = null; L.umb = null; L.inst = null; L.glass = !!(av && (av.acc === 1 || av.acc === 2));
@@ -2036,6 +2045,7 @@
   function dirOf(dx, dy, def) { var sx = dx > 0.01 ? 1 : dx < -0.01 ? -1 : 0, sy = dy > 0.01 ? 1 : dy < -0.01 ? -1 : 0, d = DIR8[(sx + 1) * 3 + (sy + 1)]; return d < 0 ? def : d; }
   function now() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
   var FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif', EFONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  var FONT_T = '700 11px ' + FONT, FONT_E = '13px ' + EFONT;
 
   function mount(el, model, cb) {
     if (!HAS_DOC || !el || !model || typeof model !== 'object') return null;
@@ -2069,7 +2079,7 @@
     var ptrs = {}, nPtr = 0, down = null, pinch0 = 0, longTimer = 0, lastTap = 0;
     var parts = null, nPart = 0, partT = 0;
     var stats = { draws: 0, raf: 0, ms: 0, last: 0 };
-    var exitSpr = null, tileOk = null, tileBad = null, markSpr = null, MS = [0, 0, 1];
+    var exitSpr = null, tileOk = null, tileBad = null, markSpr = null, MS = [0, 0, 1], entSh = null, backDirty = true, TWT = {}, TWE = {};
     try { reduce = !!(W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (err) { reduce = false; }
 
     // —— 模型 → 內部資料 ——
@@ -2117,7 +2127,9 @@
     }
     function setLight(l) {
       l = l || {};
-      var n = clamp(Number(l.night) || 0, 0, 1), wx = String(l.wx || 'clear'), se = String(l.season || 'summer'), nq = n < 0.22 ? 0 : n < 0.6 ? 1 : 2, ch = nq !== light.nq || wx !== light.wx || se !== light.season, i, lamp = false, c;
+      var n = clamp(Number(l.night) || 0, 0, 1), wx = String(l.wx || 'clear'), se = String(l.season || 'summer'), WXMAP = { storm: 'rain', neon: 'clear', sunny: 'clear', cloudy: 'cloud' }, nq = n < 0.22 ? 0 : n < 0.6 ? 1 : 2, ch, i, lamp = false, c;
+      if (WXMAP.hasOwnProperty(wx)) wx = WXMAP[wx];                       // 本體的天氣代號：雷雨當成雨、霓虹夜當成晴
+      ch = nq !== light.nq || wx !== light.wx || se !== light.season;
       light.night = n; light.wx = wx; light.season = se; light.nq = nq;
       for (i = 0; i < objs.length; i++) if (objs[i].on && objs[i].spr.pools.length) lamp = true;
       c = room.wall ? mix('#ffffff', lamp ? '#5f5c9a' : '#474c8a', n) : mix('#ffffff', '#434a90', n * 0.94);
@@ -2160,7 +2172,7 @@
     }
     function mkEnt(id, s, isMe) {
       var e = { id: id, me: !!isMe, n: s.n || s.name || '', tx: clamp(int(s.x, 0), 0, room.w - 1), ty: clamp(int(s.y, 0), 0, room.h - 1), fx: 0, fy: 0, dir: isMe ? 0 : (hashStr(id) % 8), pose: 'idle', seat: null, seatI: 0, seatZ: 0, seatFront: true, lieFlip: false,
-        path: null, pi: 0, speed: isMe ? 3.7 : 2.1, dist: 0, done: null, faceObj: null, doing: s.doing || '', emo: emoteOf(s.doing), home: null, wanderAt: 0, tagT: 0, look: null, lookSrc: '', box: { x0: 0, y0: 0, x1: 0, y1: 0, z: 0 }, spr: null };
+        path: null, pi: 0, speed: isMe ? 3.7 : 2.1, dist: 0, done: null, faceObj: null, doing: s.doing || '', emo: emoteOf(s.doing), home: null, wanderAt: 0, tagT: 0, look: null, lookSrc: '', box: { x0: 0, y0: 0, x1: 0, y1: 0, z: 0 }, spr: null, sprK: -1, sprL: null, bob: isMe ? 0 : (hashStr(id) & 1) };
       e.fx = e.tx + 0.5; e.fy = e.ty + 0.5; e.home = [e.tx, e.ty];
       setLook(e, s);
       entBox(e);
@@ -2232,6 +2244,7 @@
       ensureRoom();
       setLight(m.light);
       setupParticles();
+      backDirty = true;
     }
     function npcGo(e, s) {
       var o = (s.seat != null && byCode[s.seat]) ? byCode[s.seat] : seatAt(e.home[0], e.home[1]), t = e.home, acc;
@@ -2372,7 +2385,7 @@
       ov.width = Math.round(cssW * dpr); ov.height = Math.round(cssH * dpr);
       g.imageSmoothingEnabled = false; lg.imageSmoothingEnabled = false;
       zoomBtn.textContent = zoom ? '－' : '＋'; zoomBtn.setAttribute('aria-label', zoom ? '縮小' : '放大');
-      backSig = '';
+      backSig = ''; backDirty = true;
       setupParticles();
       if (me) { if (cam.free) camClamp(); else camStep(0, true); }
     }
@@ -2443,17 +2456,27 @@
       else fillPoly(x, p, kind === 'ok' ? '#6ee39a' : '#ff6a7a');
       return c;
     }
+    // 人物現在該用哪一格圖：方向、姿勢、第幾格沒變就沿用上一張（不用每一張畫面都去查快取）
     function entSprite(e) {
-      if (e.pose === 'lie') return charSprite(e.look, 0, 'lie', 0, e.lieFlip, e.seat && e.seat.kind === 'bed' ? colorOf(e.seat.tone, '#7fa6dc') : '');
-      var d = D5[e.dir], flip = e.dir > 4, f = 0, p = e.pose;
-      if (p === 'walk') f = Math.floor(e.dist * 7) % 6; else if (p === 'idle') f = (!reduce && ((bobF + (e.me ? 0 : (hashStr(e.id) & 1))) & 1)) ? 1 : 0;
-      return charSprite(e.look, d, p, f, flip, '');
+      var p = e.pose, lie = p === 'lie', d = lie ? 0 : D5[e.dir], flip = lie ? e.lieFlip : e.dir > 4, f = 0, k;
+      if (p === 'walk') f = Math.floor(e.dist * 7) % 6; else if (p === 'idle') f = (!reduce && ((bobF + e.bob) & 1)) ? 1 : 0;
+      k = (lie ? 3 : p === 'walk' ? 1 : p === 'sit' ? 2 : 0) * 1000 + d * 100 + f * 10 + (flip ? 1 : 0);
+      if (e.spr && e.sprK === k && e.sprL === e.look) return e.spr;
+      e.sprK = k; e.sprL = e.look;
+      return (e.spr = charSprite(e.look, d, lie ? 'lie' : p, f, flip, lie && e.seat && e.seat.kind === 'bed' ? colorOf(e.seat.tone, '#7fa6dc') : ''));
     }
     function entScreen(e, out) {
       out[0] = Math.round((e.fx - e.fy) * HW) - CHX; out[1] = Math.round((e.fx + e.fy) * HH) - CHY - (e.seat ? Math.round(e.pose === 'lie' ? e.seatZ - 6 : e.seatZ - 8) : 0);
       return out;
     }
     var ES = [0, 0];
+    // 一盞燈要用的光圖（0＝地上的光圈、1＝燈本身在光照圖上、2＝燈本身的光暈）：記在那盞燈上，亮度沒變就不重找
+    function lsOf(p, kind, power) {
+      var c = p.ls || (p.ls = [null, null, null]), pw = p.lp || (p.lp = [-1, -1, -1]);
+      if (c[kind] && pw[kind] === power) return c[kind];
+      pw[kind] = power;
+      return (c[kind] = kind === 0 ? lightSprite(p.col, p.r * 22.6, p.r * 11.3, power) : kind === 1 ? lightSprite(p.col, p.r * 1.5, p.r * 1.5, power) : lightSprite(p.col, p.r, p.r, power));
+    }
     function draw(t) {
       var t0 = now(), cx, cy, i, o, e, s, x, y, n, dt, a, k, r, pl, hl;
       if (!alive || !room.cache) return;
@@ -2469,7 +2492,7 @@
       // 影子
       g.globalAlpha = 0.24;
       for (i = 0; i < solids.length; i++) { o = solids[i]; s = o.spr.sh; if (s) g.drawImage(s.c, o.px - s.ax - cx, o.py - s.ay - cy); }
-      s = mkShadow(1, 1, 'round', 0.2);
+      s = entSh || (entSh = mkShadow(1, 1, 'round', 0.2));
       for (i = 0; i < ents.length; i++) { e = ents[i]; if (!e.seat) g.drawImage(s.c, Math.round((e.fx - e.fy) * HW) - HW - s.ax - cx, Math.round((e.fx + e.fy) * HH) - HH - s.ay - cy); }
       g.globalAlpha = 1;
       // 裝修：腳下的格子，放得下是綠的、放不下是紅的
@@ -2502,12 +2525,12 @@
       if (needLight) {
         lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1; lg.fillStyle = ambient; lg.fillRect(0, 0, vw, vh);
         if (light.night > 0.15) {
-          lg.globalCompositeOperation = 'lighter';
+          lg.globalCompositeOperation = 'lighter'; r = Math.round(Math.min(1, light.night * 1.1) * 20) / 20;
           for (i = 0; i < objs.length; i++) {
             o = objs[i]; if (!o.on) continue; pl = o.spr.pools;
-            for (k = 0; k < pl.length; k++) { r = pl[k].r; s = lightSprite(pl[k].col, r * 22.6, r * 11.3, Math.min(1, light.night * 1.1)); lg.drawImage(s.c, o.px + pl[k].x - (s.w >> 1) - cx, o.py + pl[k].y - (s.h >> 1) - cy); }
+            for (k = 0; k < pl.length; k++) { s = lsOf(pl[k], 0, r); lg.drawImage(s.c, o.px + pl[k].x - (s.w >> 1) - cx, o.py + pl[k].y - (s.h >> 1) - cy); }
             pl = o.spr.glows;
-            for (k = 0; k < pl.length; k++) { r = pl[k].r; s = lightSprite(pl[k].col, r * 1.5, r * 1.5, Math.min(1, light.night * 1.1)); lg.drawImage(s.c, o.px + pl[k].x - (s.w >> 1) - cx, o.py + pl[k].y - (s.h >> 1) - cy); }
+            for (k = 0; k < pl.length; k++) { s = lsOf(pl[k], 1, r); lg.drawImage(s.c, o.px + pl[k].x - (s.w >> 1) - cx, o.py + pl[k].y - (s.h >> 1) - cy); }
           }
         }
         lg.globalCompositeOperation = 'destination-in'; lg.drawImage(cv, 0, 0);
@@ -2516,13 +2539,16 @@
           g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(0.5, light.night * 0.5);
           for (i = 0; i < objs.length; i++) {
             o = objs[i]; if (!o.on) continue; pl = o.spr.glows;
-            for (k = 0; k < pl.length; k++) { r = pl[k].r; s = lightSprite(pl[k].col, r, r, 0.7); g.drawImage(s.c, o.px + pl[k].x - (s.w >> 1) - cx, o.py + pl[k].y - (s.h >> 1) - cy); }
+            for (k = 0; k < pl.length; k++) { s = lsOf(pl[k], 2, 0.7); g.drawImage(s.c, o.px + pl[k].x - (s.w >> 1) - cx, o.py + pl[k].y - (s.h >> 1) - cy); }
           }
           g.globalAlpha = 1;
         }
       }
-      a = vw + '|' + vh + '|' + room.wall + '|' + room.floor + '|' + light.nq + '|' + light.wx + '|' + light.season + '|' + Math.round(light.night * 10);
-      if (a !== backSig) { back = buildBackdrop(vw, vh, room, light); backSig = a; }
+      if (!back || backDirty) {
+        backDirty = false;
+        a = vw + '|' + vh + '|' + room.wall + '|' + room.floor + '|' + light.nq + '|' + light.wx + '|' + light.season + '|' + Math.round(light.night * 10);
+        if (a !== backSig) { back = buildBackdrop(vw, vh, room, light); backSig = a; }
+      }
       g.globalCompositeOperation = 'destination-over'; g.drawImage(back, 0, 0);
       g.globalCompositeOperation = 'source-over';
       drawWeather(t, dt);
@@ -2531,8 +2557,9 @@
     }
     function bubble(text, lx, ly, kind) {
       var x = offX + lx * K / dpr, y = offY + ly * K / dpr, w, h = kind === 'emo' ? 20 : 18, r = h / 2;
-      og.font = kind === 'emo' ? ('13px ' + EFONT) : ('700 11px ' + FONT);
-      w = Math.max(h, og.measureText(text).width + (kind === 'emo' ? 6 : 14));
+      og.font = kind === 'emo' ? FONT_E : FONT_T;
+      w = kind === 'emo' ? TWE[text] : TWT[text];                          // 字寬量一次就記起來
+      if (w === undefined) { w = Math.max(h, og.measureText(text).width + (kind === 'emo' ? 6 : 14)); if (kind === 'emo') TWE[text] = w; else TWT[text] = w; }
       x = clamp(x - w / 2, 2, cssW - w - 2); y = clamp(kind === 'exit' ? y : y - h, 2, cssH - h - 2);
       og.fillStyle = kind === 'emo' ? 'rgba(255,255,255,0.94)' : kind === 'exit' ? 'rgba(20,60,84,0.82)' : 'rgba(20,14,44,0.86)';
       og.beginPath(); og.moveTo(x + r, y); og.lineTo(x + w - r, y); og.arc(x + w - r, y + r, r, -Math.PI / 2, Math.PI / 2); og.lineTo(x + r, y + h); og.arc(x + r, y + r, r, Math.PI / 2, Math.PI * 1.5); og.fill();
