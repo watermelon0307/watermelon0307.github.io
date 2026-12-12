@@ -17,6 +17,7 @@ W.mod(key, ctx) → 所有提供者回傳值的乘積（沒有人回就是 1）�
 W.decor.push(function (venueId, roomKey, snap) {
   return [{ code, name, art, sprite, size, tone, rot, x, y, card: function () {}, move: function (x, y, rot) {} }];
 });   // 場所畫面把這些併進場景和清單：點了叫 card()；裝修模式移動時叫 move()（沒有 move 就不能移動）
+W.decorOf(venueId, roomKey, snap) → 合併所有提供者的結果（同一個 code 只留第一個）
 
 // 場所與物件的出現條件（節慶、季節限定）
 when: { season: ['winter'], m: [12, 1], d: [20, 31], fest: 'xmas', wx: ['rain'], hrs: [18, 24] }

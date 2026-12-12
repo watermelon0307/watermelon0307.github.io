@@ -191,25 +191,38 @@
     if (x.led.length > LEDMAX) x.led.splice(0, x.led.length - LEDMAX);
   }
   // 本體或別的模組自己改了霓幣（原本的行動、睡醒的進帳、別的模組的 H.apply）：補記一筆「其他收支」，只記一次
-  function syncCoin(s) {
-    if (!s || s.scr !== 'city' || typeof s.coin !== 'number') return;
+  function syncCoin(s, src) {
+    if (settling || !s || s.scr !== 'city' || typeof s.coin !== 'number') return;
     var st = wstore(), x = st.get();
     if (typeof x.coin !== 'number') { x.coin = s.coin; st.save(); return; }
     if (x.coin === s.coin) return;
-    ledPush(x, s.day, s.min, s.coin - x.coin, '其他收支', 'host', s.coin);
+    ledPush(x, s.day, s.min, s.coin - x.coin, '其他收支', src || 'host', s.coin);
     x.coin = s.coin; st.save();
+  }
+  // 自己結算的時候，本體發來的 'apply' 通知先收著，等帳本記好再轉給各系統（系統看到的帳本一定是記好的）
+  var settling = 0, releasing = 0, HELD = [];
+  function hApply(fx, src) { settling++; try { return W.H.apply(fx, src); } finally { settling--; } }
+  function release() {
+    if (settling || releasing || !HELD.length) return;
+    releasing = 1;
+    try { HELD.splice(0).forEach(function (d) { forward('apply', W.snap(), d); }); } finally { releasing = 0; HELD.length = 0; }
   }
   function bad(err) { return { ok: false, err: err || '沒有成功' }; }
   function settle(fx0, memo, src, dry) {
     var H = W.H; if (!H) return bad('還沒進城');
     var fx = isObj(fx0) ? cp(fx0) : {}, c = fx.coin, big = isInt(c) && Math.abs(c) > LIM, s, r, i;
     src = String(src || 'world');
+    // 技能經驗的修正值（世界模式、天賦、裝備…）：乘上 W.mod('xp')，不超過本體單次上限
+    if (isObj(fx.skill) && W.mods && W.mods.length) Object.keys(fx.skill).forEach(function (k) {
+      var v = fx.skill[k]; if (isInt(v) && v > 0) fx.skill[k] = Math.max(1, Math.min(60, Math.round(v * W.mod('xp', { skill: k }))));
+    });
     if (!big) {
       if (dry) { r = H.check(fx); return r && r.ok ? { ok: true, err: '' } : bad(r && r.err); }
       s = H.snap(); if (!s || s.scr !== 'city') return bad('還沒進城');
       syncCoin(s);
-      r = H.apply(fx, src); if (!r || !r.ok) return bad(r && r.err);
+      r = hApply(fx, src); if (!r || !r.ok) return bad(r && r.err);
       done(s, fx, isInt(c) ? c : 0, memo, src);
+      release();
       return { ok: true, err: '' };
     }
     // 超過單次上限：拆成多次。先確定整筆都付得起、其他變化也合規則，才開始動
@@ -224,10 +237,12 @@
     if (s.scr !== 'city') return bad('還沒進城');
     syncCoin(s);
     var paid = [];
-    function undo() { paid.forEach(function (p) { H.apply({ coin: -p }, src + ':undo'); }); }
-    for (i = 0; i < parts.length - 1; i++) { r = H.apply({ coin: parts[i] }, src); if (!r || !r.ok) { undo(); return bad(r && r.err); } paid.push(parts[i]); }
-    r = H.apply(last, src); if (!r || !r.ok) { undo(); return bad(r && r.err); }
+    // 中途失敗：把已經動過的幾筆原樣退回去（整筆不生效）
+    function undo() { paid.forEach(function (p) { hApply({ coin: -p }, src + ':undo'); }); release(); }
+    for (i = 0; i < parts.length - 1; i++) { r = hApply({ coin: parts[i] }, src); if (!r || !r.ok) { undo(); return bad(r && r.err); } paid.push(parts[i]); }
+    r = hApply(last, src); if (!r || !r.ok) { undo(); return bad(r && r.err); }
     done(s, fx, c, memo, src);
+    release();
     return { ok: true, err: '' };
   }
   // 結算成功之後：記帳本、發事件（s 是結算前的快照）
@@ -238,7 +253,6 @@
       x.coin = bal; st.save();
       W.emit(c < 0 ? 'spend' : 'earn', { amount: Math.abs(c), memo: String(memo || ''), src: src, bal: bal });
     }
-    W.emit('apply', { fx: fx, memo: String(memo || ''), src: src });
   }
   W.apply = function (fx, memo, src) { return settle(fx, memo, src, false); };
   W.can = function (fx) { return settle(fx, '', '', true); };
@@ -259,6 +273,8 @@
 
   // ================= UI 掛點 =================
   var HK = {};
+  // 交給掛點的 ctx：沒給 snap 就補目前的快照，沒給 done 就補一個空函式（掛點可以放心呼叫 ctx.done(true)）
+  function hctx(ctx) { ctx = isObj(ctx) ? ctx : {}; if (!ctx.snap) ctx.snap = W.snap(); if (typeof ctx.done !== 'function') ctx.done = function () {}; return ctx; }
   W.ui = {
     reg: function (name, fn) {
       name = String(name || '');
@@ -272,15 +288,12 @@
     // 開系統畫面；回傳有沒有開成功（掛點不存在或出錯就是 false，呼叫端要顯示「開發中」）
     open: function (name, ctx) {
       if (!W.ui.has(name)) return false;
-      ctx = isObj(ctx) ? ctx : {};
-      if (!ctx.snap) ctx.snap = W.snap();
-      if (typeof ctx.done !== 'function') ctx.done = function () {};
-      try { HK[name](ctx); return true; } catch (e) { warn('UI 掛點出錯：', name, e); return false; }
+      try { HK[name](hctx(ctx)); return true; } catch (e) { warn('UI 掛點出錯：', name, e); return false; }
     },
     // 掛點當函式用（問資料）；不存在或出錯回傳 undefined
     call: function (name, ctx) {
       if (!W.ui.has(name)) return undefined;
-      try { return HK[name](isObj(ctx) ? ctx : {}); } catch (e) { warn('UI 掛點出錯：', name, e); return undefined; }
+      try { return HK[name](hctx(ctx)); } catch (e) { warn('UI 掛點出錯：', name, e); return undefined; }
     }
   };
 
@@ -345,7 +358,7 @@
     }
     refresh();
   }
-  // 進城之後才開始載（標題畫面不載任何東西）
+  // 本體準備好就開始載（標題畫面也會載：標題的「存檔與設定」要用到 start.saves）
   function boot() {
     if (booting) return booting;
     var list = bootList();
@@ -358,7 +371,7 @@
   W.ready = function (fn) {
     if (booted) { if (typeof fn === 'function') try { fn(W); } catch (e) { warn('ready 的函式出錯：', e); } return Promise.resolve(W); }
     var p = new Promise(function (ok) { READY.push(function () { try { if (typeof fn === 'function') fn(W); } catch (e) { warn('ready 的函式出錯：', e); } ok(W); }); });
-    if (!booting && W.H && W.inCity()) boot();
+    if (!booting && W.H) boot();
     return p;
   };
   W.isReady = function () { return booted; };
@@ -545,6 +558,22 @@
     return why;
   };
 
+  // ================= 修正值與場景擴充（world-systems.md §1） =================
+  W.mods = [];    // fn(key, ctx) → 數字 或 null；key：price sell wage rent xp crowd sector fans
+  W.mod = function (key, ctx) {
+    var m = 1; ctx = ctx || {};
+    W.mods.forEach(function (fn) { try { var r = fn(key, ctx); if (typeof r === 'number' && isFinite(r) && r > 0) m *= r; } catch (e) { warn('修正值出錯：', e); } });
+    return Math.max(0.25, Math.min(4, m));
+  };
+  W.decor = [];   // fn(venueId, roomKey, snap) → [{ code, name, art, sprite, size, tone, rot, x, y, card, move }]
+  W.decorOf = function (venueId, roomKey, snap) {
+    var s = snap || W.snap(), out = [], seen = {};
+    W.decor.forEach(function (fn) {
+      try { (fn(venueId, roomKey, s) || []).forEach(function (o) { if (isObj(o) && typeof o.code === 'string' && o.code && !seen[o.code]) { seen[o.code] = 1; out.push(o); } }); } catch (e) { warn('場景擴充出錯：', e); }
+    });
+    return out;
+  };
+
   // ================= 畫面入口 =================
   // 還沒做好的東西：開一張寫明「開發中」的說明，不做任何事
   function soon(title, text) {
@@ -589,6 +618,7 @@
     return W.ready().then(function () {
       var P = G.NeonPhone;
       if (P && typeof P.open === 'function') return P.open();
+      if (W.ui.open('phone.open', {})) return true;
       return soon('手機', '手機還在開發中，之後會有桌面、通知和各種 App。');
     }).then(null, function (e) { warn('開不了手機：', e); return null; });
   }
@@ -609,7 +639,7 @@
 
   // ================= 本體模組 world =================
   function forward(type, snap, data) {
-    syncCoin(snap);
+    syncCoin(snap, type === 'apply' && data && data.src ? String(data.src).slice(0, 24) : '');
     if (type === 'life' || type === 'load' || type === 'arrive') loadHere(snap);
     SYSL.forEach(function (d) { if (typeof d.on === 'function') try { d.on(type, snap, data); } catch (e) { warn('系統出錯：', d.id, type, e); } });
     W.emit(type, { snap: snap, data: data });
@@ -620,14 +650,15 @@
       W.H = H; M.H = H;
       clearCaches();
       SYSL.forEach(initSys);
-      var s = null; try { s = H.snap(); } catch (e) {}
-      if (s && s.scr === 'city') boot();
+      boot();
     },
     // 本體事件原樣轉給各系統和 W.on 的聽眾；永遠回傳 false（不搶事件）
     on: function (type, snap, data) {
       try {
         if (type === 'life' || type === 'load') clearCaches();
         if (!snap || snap.scr !== 'city') return false;
+        // 'apply'（一筆結算成功）：自己正在結算就先收著；正在補送的時候又來的（系統在處理時又結算）不再通知，免得繞圈
+        if (type === 'apply') { if (releasing) return false; if (settling) { if (booted) HELD.push(data || {}); return false; } }
         if (!booted) {
           if (type === 'life' || type === 'load') QUEUE.length = 0;
           if (type === 'life' || type === 'load' || type === 'day') QUEUE.push([type, data || {}]);
@@ -645,7 +676,7 @@
       if (!booted) { sub1 = '準備中…'; sub2 = '準備中…'; }
       else {
         sub1 = !G.NeonVenue ? SOON : n ? n + ' 個地方' : '附近還沒有場所';
-        sub2 = G.NeonPhone && typeof G.NeonPhone.open === 'function' ? '桌面、通知、設定' : SOON;
+        sub2 = (G.NeonPhone && typeof G.NeonPhone.open === 'function') || W.ui.has('phone.open') ? '桌面、通知、設定' : SOON;
       }
       return [
         { k: 'area', n: '探索這一帶', sub: sub1, run: function () { W.openArea(); } },

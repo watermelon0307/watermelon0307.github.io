@@ -611,11 +611,12 @@ input{font:inherit;color:inherit}input::placeholder{color:#7F88AE}
       <div style="margin-top: 16px; font-size: 14px; letter-spacing: .3em; color: #E6E2FF; text-shadow: 0 0 12px rgba(155,107,255,.8)">霓虹溫情，而不是反烏托邦</div>
     </div>
     <div style="position: absolute; left: 28px; right: 28px; bottom: 56px; display: flex; flex-direction: column; align-items: stretch; gap: 12px; animation: rise 1.2s cubic-bezier(.2,.8,.2,1) .2s both">
-      <a href="NeonEntry.html" class="neonbtn tap" style="height: 56px; border-radius: 28px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 900; letter-spacing: .18em">新的人生 · 入境登記</a>
+      <a href="NeonEntry.html?to=city" class="neonbtn tap" style="height: 56px; border-radius: 28px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 900; letter-spacing: .18em">新的人生 · 入境登記</a>
       <sc-if value="{{ti.cz}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{ti.czGo}}" class="ghost" style="width: 100%; height: 50px; border-radius: 25px; font-size: 14px; font-weight: 800">{{ti.czLbl}}</button></sc-if>
       <sc-if value="{{ti.czAsk}}" hint-placeholder-val="{{false}}"><div class="gls" role="alertdialog" style="padding: 14px 16px; border-radius: 20px; text-align: center"><div style="font-size: 13px; line-height: 20px">以新市民身份開始，會建立新的人生並<b style="color: #FFB4D8">取代目前存檔</b>。</div><div style="display: flex; gap: 8px; margin-top: 10px"><button sc-camel-on-click="{{ti.czNo}}" class="ghost" style="flex: 1; height: 42px; border-radius: 21px; font-weight: 800">保留存檔</button><button sc-camel-on-click="{{ti.czGo}}" class="neonbtn" style="flex: 1; height: 42px; border-radius: 21px; font-weight: 900">確定取代</button></div></div></sc-if>
       <div style="display: flex; justify-content: center; gap: 4px"><a href="Arrival.dc.html" class="tap" style="height: 30px; padding: 0 8px; display: flex; align-items: center; font-size: 12.5px; font-weight: 700; color: #AEB6D8; text-decoration: none">2049 入境登記（舊版）</a><button sc-camel-on-click="{{ti.newL}}" style="height: 30px; font-size: 12.5px; font-weight: 700; color: #AEB6D8">快速建立角色（舊版）</button></div>
       <sc-if value="{{ti.cont}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{ti.go}}" class="ghost" style="width: 100%; height: 52px; border-radius: 26px; font-size: 14.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M8 5l11 7-11 7z"></path></svg>繼續 · {{ti.info}}</button></sc-if>
+      <sc-if value="{{ti.saves}}" hint-placeholder-val="{{false}}"><button id="tisaves" sc-camel-on-click="{{ti.savesGo}}" class="ghost" style="width: 100%; height: 46px; border-radius: 23px; font-size: 13.5px; font-weight: 800; color: #C9D0EE">存檔與設定</button></sc-if>
       <div style="margin-top: 6px; text-align: center; font-size: 11.5px; line-height: 18px; color: #8F98BE">存檔只放在這台裝置 · 推演是規則式示範，不連網</div>
     </div>
   </div></sc-if>
@@ -682,6 +683,13 @@ input{font:inherit;color:inherit}input::placeholder{color:#7F88AE}
       </div>
       <div style="margin-top: 18px; font-size: 13px; font-weight: 800; color: #C9D0EE">代稱</div>
       <div style="margin-top: 8px"><div class="ns" style="display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px"><sc-for list="{{mk.pron}}" as="c" hint-placeholder-count="3"><button sc-camel-on-click="{{c.go}}" aria-pressed="{{c.on}}" class="chip" style="background: {{c.bg}}; color: {{c.c}}; box-shadow: inset 0 0 0 1px {{c.ring}}">{{c.n}}</button></sc-for></div></div>
+      <div style="margin-top: 18px; font-size: 13px; font-weight: 800; color: #C9D0EE">年齡</div>
+      <div id="mkage" class="gc" style="margin-top: 8px; padding: 8px 12px; border-radius: 18px; display: flex; align-items: center; gap: 10px">
+        <button sc-camel-on-click="{{mk.ageDec}}" disabled="{{mk.ageDisD}}" aria-label="年齡減一歲" class="ghost" style="width: 44px; height: 44px; flex: none; border-radius: 22px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 12h12"></path></svg></button>
+        <b id="mkagev" class="orb" style="flex: none; min-width: 62px; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums">{{mk.age}} 歲</b>
+        <button sc-camel-on-click="{{mk.ageInc}}" disabled="{{mk.ageDisI}}" aria-label="年齡加一歲" class="ghost" style="width: 44px; height: 44px; flex: none; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: #FFC6F0"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 6v12M6 12h12"></path></svg></button>
+        <span style="flex: 1; min-width: 0; font-size: 12px; line-height: 17px; color: #A9B1D2">18 到 60 歲。年齡會跟著這段人生，之後不能改。</span>
+      </div>
       <div style="margin-top: 18px; font-size: 13px; font-weight: 800; color: #C9D0EE">起始身份</div>
       <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px">
         <sc-for list="{{mk.origins}}" as="o" hint-placeholder-count="3"><button sc-camel-on-click="{{o.go}}" aria-pressed="{{o.on}}" style="width: 100%; text-align: left; padding: 12px 14px; border-radius: 18px; background: {{o.bg}}; box-shadow: inset 0 0 0 1px {{o.ring}}; display: flex; align-items: center; gap: 10px">
@@ -873,6 +881,21 @@ input{font:inherit;color:inherit}input::placeholder{color:#7F88AE}
 
         <sc-if value="{{sh.isAbil}}" hint-placeholder-val="{{true}}"><div>
           <div id="abtabs" class="ns" style="overflow-x: auto; margin: 0 -16px; padding: 0 16px"><div style="position: relative; display: inline-flex; height: 40px; padding: 0"><span aria-hidden="true" style="position: absolute; left: 0; top: 4px; width: 62px; height: 32px; border-radius: 16px; background: linear-gradient(110deg, rgba(255,79,216,.42), rgba(65,232,255,.3)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), 0 0 18px -4px rgba(255,79,216,.6); transform: translateX({{ab.ix}}px); transition: transform .45s cubic-bezier(.3,1.3,.5,1)"></span><sc-for list="{{ab.tabs}}" as="t" hint-placeholder-count="4"><button sc-camel-on-click="{{t.go}}" aria-pressed="{{t.on}}" style="position: relative; width: 62px; height: 40px; flex: none; font-size: 13px; font-weight: 800; color: {{t.c}}">{{t.n}}</button></sc-for></div></div>
+          <sc-if value="{{ab.age.ask}}" hint-placeholder-val="{{false}}"><div id="ageask" class="gc in" style="margin-top: 12px; padding: 12px 14px; border-radius: 18px">
+            <b style="display: block; font-size: 14px">補上年齡</b>
+            <p style="margin: 4px 0 10px; font-size: 12.5px; line-height: 19px; color: #AEB6D8">這段人生還沒有記下年齡。選好按確定，只需要設定一次，之後不能再改。</p>
+            <div style="display: flex; align-items: center; gap: 10px">
+              <button sc-camel-on-click="{{ab.age.dec}}" disabled="{{ab.age.disD}}" aria-label="年齡減一歲" class="ghost" style="width: 44px; height: 44px; flex: none; border-radius: 22px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 12h12"></path></svg></button>
+              <b id="ageaskv" class="orb" style="flex: none; min-width: 62px; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums">{{ab.age.v}} 歲</b>
+              <button sc-camel-on-click="{{ab.age.inc}}" disabled="{{ab.age.disI}}" aria-label="年齡加一歲" class="ghost" style="width: 44px; height: 44px; flex: none; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: #FFC6F0"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 6v12M6 12h12"></path></svg></button>
+              <button id="ageaskok" sc-camel-on-click="{{ab.age.ok}}" class="neonbtn tap" style="flex: 1; min-width: 0; height: 44px; border-radius: 22px; font-size: 14px; font-weight: 800">確定</button>
+            </div>
+          </div></sc-if>
+          <sc-if value="{{ab.mg.on}}" hint-placeholder-val="{{false}}"><div class="gc in" style="margin-top: 14px; padding: 14px; border-radius: 18px">
+            <b style="display: block; font-size: 14.5px">{{ab.mg.n}}</b>
+            <p style="margin: 4px 0 12px; font-size: 12.5px; line-height: 19px; color: #AEB6D8">{{ab.mg.d}}</p>
+            <button id="bizmg" sc-camel-on-click="{{ab.mg.go}}" disabled="{{ab.mg.dis}}" class="neonbtn tap" style="width: 100%; height: 46px; border-radius: 23px; font-size: 14.5px; font-weight: 800">{{ab.mg.btn}}</button>
+          </div></sc-if>
           <sc-if value="{{ab.showRd}}" hint-placeholder-val="{{true}}"><div class="in" style="margin-top: 12px"><svg sc-camel-view-box="-8 -6 256 236" width="256" height="236" role="img" aria-label="七項屬性雷達圖" style="display: block; margin: 0 auto; overflow: visible"><defs><radialGradient id="abRg" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#FF4FD8" stop-opacity=".6"></stop><stop offset="1" stop-color="#41E8FF" stop-opacity=".32"></stop></radialGradient></defs><polygon points="120.0,91.0 136.4,98.9 140.5,116.7 129.1,130.9 110.9,130.9 99.5,116.7 103.6,98.9" fill="none" stroke="rgba(200,210,255,.16)" stroke-width="1"></polygon><polygon points="120.0,70.0 152.8,85.8 160.9,121.3 138.2,149.8 101.8,149.8 79.1,121.3 87.2,85.8" fill="none" stroke="rgba(200,210,255,.16)" stroke-width="1"></polygon><polygon points="120.0,49.0 169.3,72.7 181.4,126.0 147.3,168.8 92.7,168.8 58.6,126.0 70.7,72.7" fill="none" stroke="rgba(200,210,255,.16)" stroke-width="1"></polygon><polygon points="120.0,28.0 185.7,59.6 201.9,130.7 156.4,187.7 83.6,187.7 38.1,130.7 54.3,59.6" fill="rgba(255,255,255,.025)" stroke="rgba(200,210,255,.16)" stroke-width="1"></polygon><line x1="120" y1="112" x2="120.0" y2="28.0" stroke="rgba(200,210,255,.12)"></line><line x1="120" y1="112" x2="185.7" y2="59.6" stroke="rgba(200,210,255,.12)"></line><line x1="120" y1="112" x2="201.9" y2="130.7" stroke="rgba(200,210,255,.12)"></line><line x1="120" y1="112" x2="156.4" y2="187.7" stroke="rgba(200,210,255,.12)"></line><line x1="120" y1="112" x2="83.6" y2="187.7" stroke="rgba(200,210,255,.12)"></line><line x1="120" y1="112" x2="38.1" y2="130.7" stroke="rgba(200,210,255,.12)"></line><line x1="120" y1="112" x2="54.3" y2="59.6" stroke="rgba(200,210,255,.12)"></line><polygon points="{{ab.rd.pts}}" fill="url(#abRg)" stroke="#FF8AE6" stroke-width="2" stroke-linejoin="round" style="filter: drop-shadow(0 0 8px rgba(255,79,216,.6))"></polygon><circle cx="{{ab.rd.x0}}" cy="{{ab.rd.y0}}" r="3.4" fill="#FFFFFF" stroke="#FF4FD8" stroke-width="1.5"></circle><circle cx="{{ab.rd.x1}}" cy="{{ab.rd.y1}}" r="3.4" fill="#FFFFFF" stroke="#FF4FD8" stroke-width="1.5"></circle><circle cx="{{ab.rd.x2}}" cy="{{ab.rd.y2}}" r="3.4" fill="#FFFFFF" stroke="#FF4FD8" stroke-width="1.5"></circle><circle cx="{{ab.rd.x3}}" cy="{{ab.rd.y3}}" r="3.4" fill="#FFFFFF" stroke="#FF4FD8" stroke-width="1.5"></circle><circle cx="{{ab.rd.x4}}" cy="{{ab.rd.y4}}" r="3.4" fill="#FFFFFF" stroke="#FF4FD8" stroke-width="1.5"></circle><circle cx="{{ab.rd.x5}}" cy="{{ab.rd.y5}}" r="3.4" fill="#FFFFFF" stroke="#FF4FD8" stroke-width="1.5"></circle><circle cx="{{ab.rd.x6}}" cy="{{ab.rd.y6}}" r="3.4" fill="#FFFFFF" stroke="#FF4FD8" stroke-width="1.5"></circle><text x="120.0" y="16.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#C9D0EE">魅力 <tspan fill="#FFFFFF" font-weight="900">{{ab.rd.v0}}</tspan></text><text x="201.3" y="53.7" text-anchor="middle" font-size="11.5" font-weight="700" fill="#C9D0EE">智力 <tspan fill="#FFFFFF" font-weight="900">{{ab.rd.v1}}</tspan></text><text x="221.4" y="138.3" text-anchor="middle" font-size="11.5" font-weight="700" fill="#C9D0EE">體能 <tspan fill="#FFFFFF" font-weight="900">{{ab.rd.v2}}</tspan></text><text x="165.1" y="206.1" text-anchor="middle" font-size="11.5" font-weight="700" fill="#C9D0EE">情商 <tspan fill="#FFFFFF" font-weight="900">{{ab.rd.v3}}</tspan></text><text x="74.9" y="206.1" text-anchor="middle" font-size="11.5" font-weight="700" fill="#C9D0EE">創意 <tspan fill="#FFFFFF" font-weight="900">{{ab.rd.v4}}</tspan></text><text x="18.6" y="138.3" text-anchor="middle" font-size="11.5" font-weight="700" fill="#C9D0EE">財商 <tspan fill="#FFFFFF" font-weight="900">{{ab.rd.v5}}</tspan></text><text x="38.7" y="53.7" text-anchor="middle" font-size="11.5" font-weight="700" fill="#C9D0EE">健康 <tspan fill="#FFFFFF" font-weight="900">{{ab.rd.v6}}</tspan></text></svg></div></sc-if>
           <sc-for list="{{ab.secs}}" as="q" hint-placeholder-count="2"><section class="in" style="margin-top: 18px"><div style="display: flex; align-items: center; gap: 8px; margin: 0 2px 8px"><span style="width: 6px; height: 6px; border-radius: 3px; background: #FF8AE6; box-shadow: 0 0 8px #FF4FD8; flex: none"></span><b style="font-size: 14px; letter-spacing: .04em">{{q.t}}</b><span style="flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255,138,230,.3), rgba(255,138,230,0))"></span></div><sc-if value="{{q.hasD}}" hint-placeholder-val="{{true}}"><p style="margin: 0 2px 10px; font-size: 12.5px; line-height: 19px; color: #AEB6D8">{{q.d}}</p></sc-if><sc-if value="{{q.hasBars}}" hint-placeholder-val="{{false}}"><div class="gc" style="padding: 4px 14px 14px; border-radius: 18px; margin-bottom: 8px"><sc-for list="{{q.bars}}" as="b" hint-placeholder-count="2"><div style="margin-top: 10px"><div style="display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px"><span style="color: #C9D0EE; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{b.n}}</span><b style="font-variant-numeric: tabular-nums; flex: none">{{b.txt}}</b></div><div class="trk"><i style="width: {{b.pct}}%; background: {{b.c}}"></i></div></div></sc-for></div></sc-if><sc-if value="{{q.hasKV}}" hint-placeholder-val="{{false}}"><div class="gc" style="padding: 0 14px; border-radius: 18px; margin-bottom: 8px"><sc-for list="{{q.kv}}" as="r" hint-placeholder-count="3"><div class="kvr"><span>{{r.k}}</span><b>{{r.v}}</b></div></sc-for></div></sc-if><sc-if value="{{q.hasChips}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px"><sc-for list="{{q.chips}}" as="c" hint-placeholder-count="3"><button sc-camel-on-click="{{c.go}}" aria-pressed="{{c.on}}" class="chip" style="background: {{c.bg}}; color: {{c.c}}; box-shadow: inset 0 0 0 1px {{c.ring}}">{{c.n}}</button></sc-for></div></sc-if><sc-if value="{{q.hasCards}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px"><sc-for list="{{q.cards}}" as="c" hint-placeholder-count="2"><div style="padding: 12px 14px; border-radius: 18px; background: {{c.bg}}; box-shadow: inset 0 0 0 1px {{c.ring}}; transition: box-shadow .3s, background .3s"><div style="display: flex; align-items: center; gap: 8px"><b style="flex: 1; min-width: 0; font-size: 14px">{{c.n}}</b><sc-if value="{{c.hasTag}}" hint-placeholder-val="{{false}}"><span class="tag" style="color: {{c.tagC}}; background: {{c.tagBg}}">{{c.tag}}</span></sc-if></div><div style="margin-top: 3px; font-size: 12px; line-height: 17px; color: #A9B1D2">{{c.d}}</div><sc-if value="{{c.hasP}}" hint-placeholder-val="{{false}}"><div class="trk" style="margin-top: 9px"><i style="width: {{c.pct}}%"></i></div></sc-if><sc-if value="{{c.hasBtn}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{c.go}}" disabled="{{c.dis}}" class="sbtn">{{c.btn}}</button></sc-if></div></sc-for></div></sc-if><sc-if value="{{q.hasTL}}" hint-placeholder-val="{{false}}"><div class="gc" style="padding: 6px 14px; border-radius: 18px; margin-bottom: 8px"><sc-for list="{{q.tl}}" as="t" hint-placeholder-count="3"><div class="tlr"><i class="tld" style="background: {{t.c}}; box-shadow: 0 0 10px {{t.c}}"></i><span style="flex: 1; min-width: 0"><b style="display: block; font-size: 13.5px">{{t.n}}</b><span style="display: block; font-size: 11.5px; color: #98A0C4">{{t.d}}</span></span><sc-if value="{{t.now}}" hint-placeholder-val="{{false}}"><span class="tag" style="background: rgba(255,138,230,.18); color: #FFC6F0">現在</span></sc-if></div></sc-for></div></sc-if><sc-if value="{{q.hasNote}}" hint-placeholder-val="{{false}}"><p style="margin: 4px 2px 0; font-size: 12px; line-height: 18px; color: #8F98BE">{{q.note}}</p></sc-if></section></sc-for>
         </div></sc-if>
@@ -1734,8 +1757,10 @@ class Component extends DCLogic {
   todOf(min) { const h = (min / 60) % 24; return h >= 5 && h < 8 ? 'dawn' : h >= 8 && h < 17 ? 'day' : h >= 17 && h < 19.5 ? 'dusk' : 'night'; }
   isNight(min) { const h = (min / 60) % 24; return h >= 19 || h < 5; }
   npcList() {
-    if (this._npcs) return this._npcs;
-    const dk = ['green', 'alley', 'academy', 'sea', 'core', 'port'];
+    const ad = this.adult();
+    if (this._npcs && this._npcsAd === ad) return this._npcs;
+    const dk = ['green', 'alley', 'academy', 'sea', 'core', 'port'], sf = (t) => (ad ? t : this.SOFT[t] || t);
+    this._npcsAd = ad;
     this._npcs = this.ROLES.map((r, i) => {
       const R = this.prng(9001 + i * 7919);
       const av = { face: (R() * 4) | 0, skin: (R() * 6) | 0, eyes: (R() * 4) | 0, iris: (R() * 8) | 0, brow: (R() * 4) | 0, mouth: (R() * 4) | 0, hb: (R() * 6) | 0, hf: (R() * 6) | 0, hc: (R() * 8) | 0, outfit: (R() * 7) | 0, acc: R() < 0.55 ? 0 : 1 + ((R() * 6) | 0) };
@@ -1747,7 +1772,7 @@ class Component extends DCLogic {
       const hd = this.pick(R, dk), hl = this.distOf(hd).locs.findIndex((x) => x[1] === '生活');
       const sex = R() < 0.5 ? '他' : '她';
       if (sex === '他') { const R2 = this.prng(4243 + i * 104729), k = R2(); if (k < 0.6) { const m = 6 + ((R2() * (this.HAIR.length - 6)) | 0); av.hb = m; av.hf = m; } }   // 男性路人有六成機會換成男生髮型；用另一條亂數，不打亂原本的序列
-      return { i, id: 'n' + i, n: this.NAMES[i], role: r[0], dist: r[1], loc: r[2], goal: r[3], night, sex, av, age, tags, flip: this.pick(R, this.FLIP), fam: this.pick(R, this.FAMILY), sec: this.pick(R, this.SECRETS),
+      return { i, id: 'n' + i, n: this.NAMES[i], role: r[0], dist: r[1], loc: r[2], goal: sf(r[3]), night, sex, av, age, tags, flip: this.pick(R, this.FLIP), fam: sf(this.pick(R, this.FAMILY)), sec: this.pick(R, this.SECRETS),
         inc: 18000 + ((R() * 50) | 0) * 1000, sch, home: [hd, Math.max(0, hl)], ch: 3 + ((R() * 3) | 0), lk: this.pick(R, ['美式咖啡', '辣味麵', '芒果冰', '舊唱片', '夜景', '機械貓', '下雨天', '甜甜圈']), dk: this.pick(R, ['被放鴿子', '吵鬧', '說謊', '早起', '香菜', '加班']) };
     });
     return this._npcs;
@@ -1770,7 +1795,22 @@ class Component extends DCLogic {
     if (e[1] === 'H') return this.homeOf()[2] === 'alley' ? { d: 'alley', l: 7, doing: e[3] } : { d: 'alley', l: 0, doing: e[3] };
     return { d: e[1], l: e[2], doing: e[3] };
   }
-  relOf(v) { let r = this.REL[0]; this.REL.forEach((x) => { if (v >= x[1]) r = x; }); return r[0]; }
+  // 成年才有感情線：年齡存在這一段人生的 me.age，要是 18 以上的數字。沒有年齡的舊存檔一律當成未成年。
+  adult() { const a = (this.state.me || {}).age; return typeof a === 'number' && isFinite(a) && a >= 18; }
+  ageOk(v) { return typeof v === 'number' && isFinite(v) && Math.round(v) === v && v >= 18 && v <= 60; }
+  // 舊存檔補年齡：只能在還沒有年齡的時候設定一次，設定完就跟著這段人生存檔
+  ageSet(v) {
+    const s = this.state, cur = (s.me || {}).age;
+    if (s.scr !== 'city' || (typeof cur === 'number' && isFinite(cur)) || !this.ageOk(v)) return false;
+    this.setState({ me: Object.assign({}, s.me, { age: v }) }); this.toastMsg('年齡記下來了：' + v + ' 歲'); this.saveSoon();
+    return true;
+  }
+  // 未成年的人生：關係只走友情（同樣的門檻、不同的稱呼），也不會出現約會類的行動和文字
+  RELF = [['陌生', 0], ['熟人', 100], ['朋友', 250], ['好朋友', 450], ['知心好友', 700], ['一輩子的朋友', 900]];
+  SOFT = { '想幫兒子介紹對象': '想教會兒子煮一桌家常菜', '畢業前想談一次戀愛': '畢業前想辦一場自己的展覽', '剛和交往五年的人分開': '剛搬離住了五年的老房子' };
+  relOf(v) { const L = this.adult() ? this.REL : this.RELF; let r = L[0]; L.forEach((x) => { if (v >= x[1]) r = x; }); return r[0]; }
+  relWord() { return this.adult() ? '親密' : '交情'; }
+  typeN(tp) { return tp === '約會' && !this.adult() ? '休閒' : tp; }   // 只換顯示的字；資料裡的地點類型不變（模組照舊認得）
   affOf(v) { let r = this.AFF[0], i = 0; this.AFF.forEach((x, j) => { if (v >= x[1]) { r = x; i = j; } }); return { n: r[0], i }; }
   wxOf(day) { const R = this.prng(this.hash('wx' + day)), t = R() * 100; let acc = 0, out = 'clear'; this.WEATHER.forEach((w) => { if (t >= acc) out = w[0]; acc += w[3]; }); return day === 1 ? 'clear' : out; }
   wxN(k) { return (this.WEATHER.find((w) => w[0] === k) || this.WEATHER[0])[1]; }
@@ -1817,7 +1857,7 @@ class Component extends DCLogic {
     const nm = this.locName(s.dist, s.loc), tp = this.locType(s.dist, s.loc);
     const sp = this.SPECIAL[nm] || [];
     const base = (this.ACTS[tp] || this.ACTS['生活']).slice();
-    const out = sp.concat(base.filter((a) => !sp.some((x) => x.k === a.k)));
+    const ad = this.adult(), out = sp.concat(base.filter((a) => !sp.some((x) => x.k === a.k))).filter((a) => ad || !a.ta);   // 「約 TA 過來」只有成年的人生才有
     if (nm === '我的家' && s.me.origin === 'free') out.splice(1, 0, this.ACTS['工作'][0]);
     return this.modActs().concat(out.slice(0, 4));
   }
@@ -2008,7 +2048,7 @@ class Component extends DCLogic {
     N.forEach((n, i) => { const st = s.nst[i]; if (!st || !st.met) return; const q = this.npcAt(n, s.day, s.min); if (q.d === p.d && q.l === p.l) who.push(n.n); });
     const e = this.evAt(s.day, p.d, p.l), mins = this.travelMin(s.dist, p.d);
     const can = !me && !hid && s.ap >= 1 && s.min + mins <= 1440;
-    return { n: hid ? '？？？' : L[0], t: L[1], tc: this.TYPEC[L[1]] || '#FFFFFF', d: this.distOf(p.d).n, far: me ? '你在這裡' : '約 ' + mins + ' 分鐘 · 行動力 −1', who: who.length ? who.slice(0, 4).join('、') + (who.length > 4 ? ' 等 ' + who.length + ' 人' : '') : hid ? '夜裡才會出現（或找到 2 條線索）' : '目前沒有熟人', ev: e ? '今日：' + e[2] : '', hasEv: !!e, me, can, btn: me ? '你在這裡' : hid ? '還找不到入口' : s.ap < 1 ? '行動力用完了' : s.min + mins > 1440 ? '太晚了' : '出發', dis: !can, go: () => this.travelTo(p.d, p.l) };
+    return { n: hid ? '？？？' : L[0], t: this.typeN(L[1]), tc: this.TYPEC[L[1]] || '#FFFFFF', d: this.distOf(p.d).n, far: me ? '你在這裡' : '約 ' + mins + ' 分鐘 · 行動力 −1', who: who.length ? who.slice(0, 4).join('、') + (who.length > 4 ? ' 等 ' + who.length + ' 人' : '') : hid ? '夜裡才會出現（或找到 2 條線索）' : '目前沒有熟人', ev: e ? '今日：' + e[2] : '', hasEv: !!e, me, can, btn: me ? '你在這裡' : hid ? '還找不到入口' : s.ap < 1 ? '行動力用完了' : s.min + mins > 1440 ? '太晚了' : '出發', dis: !can, go: () => this.travelTo(p.d, p.l) };
   }
   // ================= state & handlers =================
   timers = [];
@@ -2016,7 +2056,7 @@ class Component extends DCLogic {
     scr: 'title', hasSave: false, saveInfo: '',
     mkStep: 'look', mkLayer: 'face', hairPart: 'b', av: { face: 0, skin: 1, eyes: 1, iris: 2, brow: 0, mouth: 0, hb: 0, hf: 0, hc: 0, outfit: 0, acc: 0 }, expr: 'calm', rot: 0, spin: 0,
     attr: { cha: 10, int: 10, phy: 10, eq: 10, cre: 10, fin: 10, hp: 10 }, rd: { cha: 10, int: 10, phy: 10, eq: 10, cre: 10, fin: 10, hp: 10 },
-    me: { name: '', pron: 'TA', origin: 'intern', talent: 'warm' },
+    me: { name: '', pron: 'TA', origin: 'intern', talent: 'warm', age: 20 },   // age 跟著這段人生存檔；gk、bday 只有從市民證開始的人生才有
     day: 1, min: 480, ap: 10, coin: 30000, en: 82, food: 70, mood: 62, fans: 0, clues: 0,
     wx: 'clear', dist: 'alley', loc: 7, home: 'green', virt: '', netView: false,
     log: [], tw: 999, fx: [], enc: null, input: '', aiOn: true, panelMin: false,
@@ -2035,7 +2075,8 @@ class Component extends DCLogic {
   componentDidMount() {
     const ls = this.ls();
     try { const v = JSON.parse((ls && ls.getItem('warmth.neon.save')) || 'null'); if (v && v.v === 1 && v.me && v.day) this.setState({ hasSave: true, saveInfo: (v.me.name || '新住民') + ' · 第 ' + v.day + ' 天' }); } catch (e) {}
-    try { const c = JSON.parse((ls && ls.getItem('warmth.neon.citizen')) || 'null'), sv = ls && ls.getItem('warmth.neon.save'); if (c && c.v === 1 && c.name) { this.setState({ cz: c }); if (c.go === 1 && !sv) this.later(() => this.czLife(c), 40); } } catch (e) {}
+    try { const c = JSON.parse((ls && ls.getItem('warmth.neon.citizen')) || 'null'), sv = ls && ls.getItem('warmth.neon.save'); if (c && c.v === 1 && c.name) { this.setState({ cz: c }); if (c.go === 1 && !sv) this.later(() => this.czLife(c), 40); } else { const e = this.entryCitizen(); if (e) this.setState({ cz: e }); } } catch (e) {}
+    this.hookWatch();
     this.camT = Object.assign({}, this.state.cam);
     this.tick = setInterval(() => this.worldTick(), 8500);
     this.loadOpt(); this.hostInit();
@@ -2134,12 +2175,27 @@ class Component extends DCLogic {
     const s = this.state, me0 = (over && over.me) || s.me, O = this.ORIGINS.find((o) => o[0] === me0.origin) || this.ORIGINS[0], T = this.TALENTS.find((t) => t[0] === me0.talent) || this.TALENTS[0];
     const attr = Object.assign({}, s.attr); attr[O[3]] += 3; attr[T[3]] += 2;
     const me = Object.assign({}, me0, { name: (me0.name || '').trim() || '新住民' });
+    if (!over) { me.age = this.ageOk(me0.age) ? me0.age : 20; me.gk = ''; me.bday = null; }   // 快速建立：年齡必填（18–60，預設 20）；不沿用上一張市民證的性別和生日
     const nst = {}; this.npcList().forEach((n, i) => { nst[i] = { aff: 0, met: false, bond: '', mem: [], ch: 0, msg: 0, gift: 0 }; });
     this.setState({ scr: 'city', me, attr, rd: Object.assign({}, attr), day: 1, min: 480, ap: 10, coin: 30000, en: 82, food: 70, mood: 62, fans: 0, clues: 0, wx: this.wxOf(1), dist: 'alley', loc: 7, home: 'green', virt: '', nst,
       ta: { yan: 40, bai: 20, zhou: 10 }, taMet: { yan: true, bai: false, zhou: false }, job: 0, course: '', courses: {}, hob: {}, biz: '', ent: '', goals: {}, visited: { alley: 1 }, today: { ap: 0, cin: 0, cout: 0, attr: {}, met: [], acts: 0 }, skill: {}, ext: {}, rep: {}, flags: {}, items: [], inv: {},
-      log: [this.L('sys', '2049 年，新霓市。你拖著行李箱，搬進舊巷市集的青禾公寓。'), this.L('sys', '手機亮了一下——房東：「歡迎入住。樓上住的沈先生人很好。」')], tw: 0, feed: this.newsOf(1).map((n) => this.feedItem(n.cat, n.txt, n.dk)).concat([]), unread: 4, enc: null, sheet: '', mapOn: false, mapFocus: 'alley', mapSel: null });
+      log: [this.L('sys', '2049 年，新霓市。你拖著行李箱，搬進舊巷市集的青禾公寓。'), this.L('sys', '手機亮了一下——房東：「歡迎入住。樓上住的沈先生人很好。」')], tw: 0, feed: this.newsOf(1).map((n) => this.feedItem(n.cat, n.txt, n.dk)).concat([]), unread: 4, enc: null, sheet: '', mapOn: false, mapFocus: 'alley', mapSel: null, hub: null });
     this.later(() => { this.toastMsg('第 1 天 · 歡迎來到新霓市'); this.saveNow(); this.modEmit('life'); }, 60);
     this.kick();
+  }
+  // 世界模組（NeonWorld）有沒有登記某個畫面；它比主機晚載入，所以標題畫面開頭幾秒多看幾次，登記好了就重畫（「存檔與設定」才會出現）
+  hasHook(n) { try { const U = window.NeonWorld && window.NeonWorld.ui; return !!(U && typeof U.has === 'function' && typeof U.open === 'function' && U.has(n)); } catch (e) { return false; } }
+  hookWatch() { [150, 600, 1500, 3500, 8000].forEach((ms) => this.later(() => { const on = this.hasHook('start.saves'); if (on !== !!this.state.svHook) this.setState({ svHook: on }); }, ms)); }
+  // 沒有市民證（warmth.neon.citizen）、但在新版入境登記（NeonEntry，存在 nnc.citizen.v1）辦過手續的人：用那份登記資料組出一張市民證。
+  // 不會自動開始人生，只是讓標題畫面出現「以市民「…」的身份開始」。區域代號對照 NeonEntry 的 NC2G。
+  entryCitizen() {
+    try {
+      const ls = this.ls(), o = ls && JSON.parse(ls.getItem('nnc.citizen.v1') || 'null'), a = o && o.a, l = (o && o.life) || {};
+      if (!a || typeof a.name !== 'string' || !a.name.trim() || !(o.done || l.entered)) return null;
+      const G2C = { center: 'core', alley: 'alley', harbor: 'port', academy: 'academy', green: 'green', seawall: 'sea' }, ag = Number(a.age);
+      return { v: 1, go: 0, name: a.name.trim().slice(0, 12), gk: a.pron === '她' ? 'f' : a.pron === '他' ? 'm' : 'nb', age: isFinite(ag) && a.age != null && a.age !== '' ? Math.round(ag) : null, bday: [Math.round(Number(a.bMonth)) || 1, Math.round(Number(a.bDay)) || 1],
+        car: typeof l.origin === 'string' ? l.origin : '', bg: typeof l.upbring === 'string' ? l.upbring : '', start: 'home', want: [], no: typeof a.cid === 'string' ? a.cid.slice(0, 24) : '', dist: G2C[l.district] || 'alley', src: 'entry' };
+    } catch (e) { return null; }
   }
   // 入境登記（NeonEntry，存在 nnc.citizen.v1）選的髮型換成新霓市最接近的 HAIR／髮色；對照見 docs/neon-city/hair.md 第三節
   entryHair() {
@@ -2158,7 +2214,10 @@ class Component extends DCLogic {
   czLife(c0) {
     const c = c0 || this.state.cz; if (!c || !c.name) return;
     const O = this.ORIGINS.find((o) => o[0] === c.car), T = this.TALENTS.find((t) => t[0] === c.bg);
-    const me = Object.assign({}, this.state.me, { name: String(c.name).slice(0, 12), pron: c.gk === 'f' ? '她' : c.gk === 'm' ? '他' : 'TA', origin: O ? O[0] : 'intern', talent: T ? T[0] : 'warm' });
+    // 年齡、性別、生日從市民證抄進這段人生（之後只讀存檔裡的 me，不再回頭讀市民證）；市民證沒寫年齡就是 null（未成年）
+    const ag = c.age == null || c.age === '' ? NaN : Number(c.age), bd = Array.isArray(c.bday) && c.bday.length >= 2 ? [Math.round(Number(c.bday[0])) || 0, Math.round(Number(c.bday[1])) || 0] : null;
+    const me = Object.assign({}, this.state.me, { name: String(c.name).slice(0, 12), pron: c.gk === 'f' ? '她' : c.gk === 'm' ? '他' : 'TA', origin: O ? O[0] : 'intern', talent: T ? T[0] : 'warm',
+      age: isFinite(ag) ? Math.round(ag) : null, gk: typeof c.gk === 'string' ? c.gk.slice(0, 8) : '', bday: bd });
     const eh = this.entryHair(); if (eh) this.setState((st) => ({ av: Object.assign({}, st.av, eh) }));
     this.startLife({ me });
     const dk = this.DIST.some((d) => d.k === c.dist) ? c.dist : 'alley', D = this.DIST.find((d) => d.k === dk), cz = Object.assign({}, c, { go: 0 }), up = { czAsk: false, cz };
@@ -2253,7 +2312,7 @@ class Component extends DCLogic {
     const s = this.state, t = (s.input || '').trim();
     if (!t) return;
     if (!s.aiOn) { this.setState({ input: '' }); this.addLog([this.L('you', '你在心裡記下：「' + t + '」')]); this.saveSoon(); return; }
-    const m = this.KW.find((k) => new RegExp(k[0]).test(t)), key = m ? m[1] : '';
+    const m = this.KW.find((k) => (k[1] !== 'invite' || this.adult()) && new RegExp(k[0]).test(t)), key = m ? m[1] : '';
     const here = this.actsHere(), a = here.find((x) => x.k === key);
     this.setState({ input: '' });
     if (a) { this.addLog([this.L('you', '「' + t + '」')]); this.later(() => (a.mod ? a.run() : this.doAct(a)), 260); return; }
@@ -2267,6 +2326,7 @@ class Component extends DCLogic {
     this.later(() => this.doAct({ k: 'wander', n: '隨意走走', t: 30, fx: { mood: 3 }, txt: ['你在{loc}隨意走走，看了很久的招牌。'] }), 260);
   }
   inviteTA() {
+    if (!this.adult()) return;
     const s = this.state, list = this.TAS.slice().sort((a, b) => s.ta[b.k] - s.ta[a.k]);
     const T = list[0], p = this.taAt(T, s.min), busy = /工作|值|看診|開會|畫圖|顧店/.test(p.doing);
     if (busy && s.ta[T.k] < 250) { this.addLog([this.L('ta', T.n + ' 回訊息：「現在走不開，晚點？」')]); return; }
@@ -2312,10 +2372,11 @@ class Component extends DCLogic {
       const T = this.TAS.find((t) => t.k === E.id), d = { hi: 6, walk: 14, plan: 8 }[k] || 4;
       mins = k === 'walk' ? 30 : 10;
       up.ta = Object.assign({}, s.ta, { [T.k]: Math.min(1000, s.ta[T.k] + d) });
-      fxs.push([T.n + ' 親密 +' + d, '#FF8AB4']);
-      res = { hi: T.n + ' 笑了一下，跟你聊了幾句天氣。', walk: '你們並肩走了一段路，誰也沒急著說再見。', plan: '你們約好了下次見面的時間。' }[k] || '';
+      const ad = this.adult();
+      fxs.push([T.n + ' ' + this.relWord() + ' +' + d, ad ? '#FF8AB4' : '#9FD8FF']);
+      res = { hi: T.n + ' 笑了一下，跟你聊了幾句天氣。', walk: ad ? '你們並肩走了一段路，誰也沒急著說再見。' : '你們一起走了一段路，邊走邊聊最近的事。', plan: ad ? '你們約好了下次見面的時間。' : '你們說好下次再一起出來走走。' }[k] || '';
       if (k === 'walk') { const st = this.applyStats(s, { mood: 6 }, 30); up.mood = st.mood; fxs.push(['心情 +6', '#9BE38B']); }
-      if (k === 'plan') this.pushFeed([this.feedItem('TA', '你和' + T.n + '約了下次見面', s.dist, T.k)]);
+      if (k === 'plan') this.pushFeed([this.feedItem('TA', ad ? '你和' + T.n + '約了下次見面' : '你和' + T.n + '說好下次再聚', s.dist, T.k)]);
     } else {
       const n = this.npcList()[E.id], st = Object.assign({ aff: 0, met: false, bond: '', mem: [], ch: 0 }, s.nst[E.id]);
       const warm = s.me.talent === 'warm' ? 1 : 0, nm = this.locName(s.dist, s.loc);
@@ -2400,6 +2461,7 @@ class Component extends DCLogic {
   netEnter(k) {
     const s = this.state;
     if (s.virt === k) { this.closeSheet(); return; }
+    if (k === 'room' && !this.adult()) return;   // 戀愛綜藝只開給成年的人生
     if (k === 'room' && s.attr.cha < 12) { this.toastMsg('心動密室需要魅力 12'); return; }
     if (!s.virt && s.ap < 1) { this.toastMsg('行動力不夠進入靈網'); return; }
     const N = this.NET.find((n) => n[0] === k);
@@ -2479,7 +2541,7 @@ class Component extends DCLogic {
     if (s.biz) { this.toastMsg('你已經有一家店了'); return; }
     if (!(s.coin >= 50000 || s.attr.fin >= 18)) { this.toastMsg('需要 5 萬霓幣，或財商 18'); return; }
     const B = this.BIZ.find((b) => b[0] === k);
-    this.setState({ biz: k, log: s.log.concat([this.L('sys', '你的「' + B[1] + '」開張了（示範經營）。每天早上結算營收。')]).slice(-40), tw: 0 }); this.saveSoon();
+    this.setState({ biz: k, log: s.log.concat([this.L('sys', '你的「' + B[1] + '」開張了。接下來的進貨、定價和顧店，都要自己來。')]).slice(-40), tw: 0 }); this.saveSoon();
   }
   entGo(k) { const s = this.state; if (!s.ent) { this.toastMsg('先去星港的選秀館參加一次試鏡'); return; } this.setState({ ent: k }); this.toastMsg(k === 'idol' ? '你選擇當藝人' : '你選擇當經紀人'); this.saveSoon(); }
   goalTog(k) { this.setState((s) => ({ goals: Object.assign({}, s.goals, { [k]: !s.goals[k] }) })); this.saveSoon(); }
@@ -2502,6 +2564,7 @@ class Component extends DCLogic {
     const keys = ['av', 'attr', 'me', 'day', 'min', 'ap', 'coin', 'en', 'food', 'mood', 'fans', 'clues', 'wx', 'dist', 'loc', 'home', 'nst', 'ta', 'taMet', 'job', 'course', 'courses', 'hob', 'hobF', 'biz', 'ent', 'goals', 'visited', 'today', 'evDone', 'ext', 'rep', 'flags', 'items', 'inv', 'skill'];
     const o = { v: 1 }; keys.forEach((k) => { o[k] = s[k]; });
     o.log = s.log.slice(-24); o.feed = s.feed.slice(0, 30);
+    o.hub = this.hubKeep(s.hub);   // 城市系統的進度（只有純資料，不含畫面狀態）
     try { this.ls().setItem('warmth.neon.save', JSON.stringify(o)); } catch (e) { this.toastMsg('裝置空間不夠，進度沒存到'); }
   }
   loadSave() {
@@ -2511,6 +2574,15 @@ class Component extends DCLogic {
       const up = Object.assign({}, v); delete up.v;
       ['ext', 'rep', 'flags', 'inv', 'skill'].forEach((k) => { if (!up[k] || typeof up[k] !== 'object') up[k] = {}; }); if (!Array.isArray(up.items)) up.items = [];
       up.rd = Object.assign({}, v.attr); up.scr = 'city'; up.tw = 999; up.enc = null; up.sheet = ''; up.mapOn = false; up.virt = ''; up.unread = 0; up.mapFocus = v.dist;
+      // 城市系統：存檔裡只有進度，畫面狀態每次讀檔都從地圖頁、關著的狀態開始
+      const hk = this.hubKeep(v.hub); up.hub = hk ? Object.assign({ on: false, v: 'map', d: v.dist, sel: v.dist, p: 0, tm: 'free', ts: null, ch: null, npc: '', g: {}, wxOn: false }, hk) : null;
+      // 年齡跟著這段人生：舊存檔沒有 me.age 時，同一位市民的市民證上有就補進來（只補一次）；補不到就是 null（未成年），可以在「能力」面板設定一次
+      up.me = Object.assign({}, v.me);
+      if (!(typeof up.me.age === 'number' && isFinite(up.me.age))) {
+        up.me.age = null;
+        try { const c = JSON.parse(this.ls().getItem('warmth.neon.citizen') || 'null'), ag = c && c.age != null && c.age !== '' ? Number(c.age) : NaN; if (c && c.v === 1 && c.name && String(c.name).slice(0, 12) === up.me.name && isFinite(ag)) { up.me.age = Math.round(ag); if (typeof up.me.gk !== 'string' && typeof c.gk === 'string') up.me.gk = c.gk.slice(0, 8); if (!Array.isArray(up.me.bday) && Array.isArray(c.bday) && c.bday.length >= 2) up.me.bday = [Math.round(Number(c.bday[0])) || 0, Math.round(Number(c.bday[1])) || 0]; } } catch (e) {}
+      }
+      up.ageDraft = 20;
       if (!up.log || !up.log.length) up.log = [this.L('sys', '你回到了新霓市。')];
       this.setState(up); this.kick(); this.later(() => this.modEmit('load'), 80);
       return true;
@@ -2690,7 +2762,8 @@ class Component extends DCLogic {
     const sc = this.sceneVals();
     const out = {
       v, sc, rootMove: (e) => this.rootMove(e), rootUp: () => this.rootUp(), scMove: (e) => this.scMove(e), mapDown: (e) => this.mapDown(e), stop: (e) => { if (e && e.stopPropagation) e.stopPropagation(); },
-      ti: { cont: s.hasSave, info: s.saveInfo || '', newL: () => this.newLife(), go: () => this.contLife(), cz: !!(s.cz && s.cz.name) && !s.czAsk, czN: s.cz ? s.cz.name : '', czGo: () => this.czStart(), czAsk: !!s.czAsk, czNo: () => this.czCancel(), czLbl: s.cz && s.cz.go === 1 ? '以新市民「' + s.cz.name + '」的身份開始' : '以市民「' + (s.cz ? s.cz.name : '') + '」重新開始' },
+      ti: { cont: s.hasSave, info: s.saveInfo || '', newL: () => this.newLife(), go: () => this.contLife(), cz: !!(s.cz && s.cz.name) && !s.czAsk, czN: s.cz ? s.cz.name : '', czGo: () => this.czStart(), czAsk: !!s.czAsk, czNo: () => this.czCancel(), czLbl: s.cz && s.cz.go === 1 ? '以新市民「' + s.cz.name + '」的身份開始' : '以市民「' + (s.cz ? s.cz.name : '') + (s.hasSave ? '」重新開始' : '」的身份開始'),
+        saves: this.hasHook('start.saves'), savesGo: () => { if (this.hasHook('start.saves')) window.NeonWorld.ui.open('start.saves', {}); } },
       tst: { t: s.toast || '', y: s.toast ? 0 : -16, op: s.toast ? 1 : 0, top: s.hub && s.hub.on ? 222 : 120 },
       fx: s.fx, fxOn: !!s.fx.length
     };
@@ -2736,6 +2809,7 @@ class Component extends DCLogic {
     if (L === 'acc') opts = this.ACC.map((a, i) => tile({ n: a[1], on: A.acc === i, go: () => this.setAv('acc', i), vb: '0 0 24 24', d2: a[2], s2: i ? '#EAF1FF' : '#8A93B5', sw2: 1.7 }));
     const free = this.freePts();
     const O = this.ORIGINS.find((o) => o[0] === s.me.origin) || this.ORIGINS[0], T = this.TALENTS.find((t) => t[0] === s.me.talent) || this.TALENTS[0];
+    const mkAge = this.ageOk(s.me.age) ? s.me.age : 20;   // 快速建立：年齡必填，18–60，預設 20
     return {
       steps: steps.map((x, i) => ({ n: x[1], i: i + 1, go: () => this.mkGo(x[0]), on: String(i === si), c: i <= si ? '#FFFFFF' : '#7E86A8', dot: i < si ? 'linear-gradient(135deg, #FF4FD8, #41E8FF)' : i === si ? '#FFFFFF' : 'rgba(255,255,255,.12)', dc: i === si ? '#14102E' : i < si ? '#FFFFFF' : '#9AA3C6' })),
       prog: (si / 2 * 100).toFixed(1), next: () => this.mkNext(), back: () => this.mkBack(), nextT: si === 2 ? '開始新的人生' : '下一步', backL: si === 0 ? '回到標題' : '上一步',
@@ -2747,9 +2821,10 @@ class Component extends DCLogic {
       rd: this.radar(s.rd, 30), rand: () => this.attrRand(), reset: () => this.attrReset(),
       name: s.me.name, onName: (e) => this.onName(e), nameDice: () => this.nameDice(),
       pron: this.chipsOf([['他', '他'], ['她', '她'], ['TA', 'TA']], s.me.pron, (k) => this.setMe('pron', k)),
+      age: mkAge, ageDec: () => this.setMe('age', Math.max(18, mkAge - 1)), ageInc: () => this.setMe('age', Math.min(60, mkAge + 1)), ageDisD: mkAge <= 18, ageDisI: mkAge >= 60,
       origins: this.ORIGINS.map((o) => this.card({ n: o[1], d: o[2], tag: (this.ATTRS.find((x) => x[0] === o[3]) || ['', ''])[1] + ' +3', tagC: '#FFD86B', tagBg: 'rgba(255,216,107,.14)', on: s.me.origin === o[0], go: () => this.setMe('origin', o[0]) })),
       talents: this.TALENTS.map((t) => this.card({ n: t[1], d: t[2], tag: (this.ATTRS.find((x) => x[0] === t[3]) || ['', ''])[1] + ' +2', tagC: '#7FF0FF', tagBg: 'rgba(65,232,255,.14)', on: s.me.talent === t[0], go: () => this.setMe('talent', t[0]) })),
-      sum: (s.me.name || '（還沒取名）') + '，' + O[1] + '。' + T[1] + '。', sum2: '從舊巷的一間出租公寓開始，第一天有 10 點行動力和 30,000 霓幣。'
+      sum: (s.me.name || '（還沒取名）') + '，' + mkAge + ' 歲，' + O[1] + '。' + T[1] + '。', sum2: '從舊巷的一間出租公寓開始，第一天有 10 點行動力和 30,000 霓幣。'
     };
   }
   // ---------- HUD ----------
@@ -2778,7 +2853,7 @@ class Component extends DCLogic {
     });
     return {
       y: s.panelMin ? 190 : 0, minL: s.panelMin ? '展開故事面板' : '收合故事面板', minR: s.panelMin ? 180 : 0, tog: () => this.setState((x) => ({ panelMin: !x.panelMin })),
-      loc: nm, dist: V ? '靈網 · 虛擬層' : D.n, dc: V ? '#41E8FF' : D.a, type: tp, tc: V ? '#41E8FF' : this.TYPEC[tp] || '#FFFFFF', ev: ev ? '今日 · ' + ev[2] : '', hasEv: !!ev, inNet: !!V, leave: () => this.netLeave(), map: () => this.openMap(),
+      loc: nm, dist: V ? '靈網 · 虛擬層' : D.n, dc: V ? '#41E8FF' : D.a, type: this.typeN(tp), tc: V ? '#41E8FF' : this.TYPEC[tp] || '#FFFFFF', ev: ev ? '今日 · ' + ev[2] : '', hasEv: !!ev, inNet: !!V, leave: () => this.netLeave(), map: () => this.openMap(),
       lines: lines.length ? lines : [{ id: 'x', txt: '', tm: '', c: '#FFFFFF', op: 1, fw: 500, k: '', hasK: false }], acts,
       input: s.input, onInput: (e) => this.setState({ input: (e && e.target ? e.target.value : '').slice(0, 60) }), onKey: (e) => { if (e && e.key === 'Enter') this.freeGo(); }, send: () => this.freeGo(), canSend: !!(s.input || '').trim(),
       aiOn: String(s.aiOn), aiT: s.aiOn ? '示範推演：開' : '只記下來', aiTog: () => this.setState((x) => ({ aiOn: !x.aiOn })), aiBg: s.aiOn ? 'rgba(65,232,255,.16)' : 'rgba(255,255,255,.06)', aiC: s.aiOn ? '#8FF6FF' : '#9AA3C6',
@@ -2790,9 +2865,9 @@ class Component extends DCLogic {
     if (!E) return { en: Object.assign({}, this._enLast || dflt, { on: false, y: 40, op: 0, avx: 60 }), av: this._enAv || this.avVals(this.TAS[0].av, 'calm', 0, { w: 170, h: 204, lbl: '人物立繪' }) };
     let en, av;
     if (E.kind === 'ta') {
-      const T = this.TAS.find((t) => t.k === E.id), v = s.ta[T.k];
-      const opts = E.done ? [{ n: '好', go: () => this.encClose(), sub: '' }] : [{ n: '打招呼', go: () => this.encPick('hi'), sub: '親密 +6' }, { n: '一起走一段', go: () => this.encPick('walk'), sub: '30 分 · 親密 +14' }, { n: '約下次見面', go: () => this.encPick('plan'), sub: '親密 +8' }, { n: '先不打擾', go: () => this.encPick('bye'), sub: '' }];
-      en = { n: T.n, role: T.role + ' · ' + T.d, c: T.c, ink: T.ink, mark: T.mark, line: E.line, res: E.res, hasRes: !!E.res, opts, done: E.done, notDone: !E.done, close: () => this.encClose(), rel: this.relOf(v) + ' · ' + v, relPct: this.pct(v, 1000), relN: '親密度' };
+      const T = this.TAS.find((t) => t.k === E.id), v = s.ta[T.k], rw = this.relWord(), ad = this.adult();
+      const opts = E.done ? [{ n: '好', go: () => this.encClose(), sub: '' }] : [{ n: '打招呼', go: () => this.encPick('hi'), sub: rw + ' +6' }, { n: '一起走一段', go: () => this.encPick('walk'), sub: '30 分 · ' + rw + ' +14' }, { n: ad ? '約下次見面' : '說好下次再聚', go: () => this.encPick('plan'), sub: rw + ' +8' }, { n: '先不打擾', go: () => this.encPick('bye'), sub: '' }];
+      en = { n: T.n, role: T.role + ' · ' + T.d, c: T.c, ink: T.ink, mark: T.mark, line: E.line, res: E.res, hasRes: !!E.res, opts, done: E.done, notDone: !E.done, close: () => this.encClose(), rel: this.relOf(v) + ' · ' + v, relPct: this.pct(v, 1000), relN: rw + '度' };
       av = this.avVals(T.av, E.ex, 0, { w: 170, h: 204, lbl: T.n + ' 的立繪' });
     } else {
       const n = this.npcList()[E.id], st = s.nst[E.id] || { aff: 0, met: false }, a = this.affOf(st.aff);
@@ -2857,8 +2932,8 @@ class Component extends DCLogic {
     }
     if (s.abTab === 'biz') {
       const ok = s.coin >= 50000 || s.attr.fin >= 18;
-      secs.push(this.sec({ t: s.biz ? '你的店' : '開一家自己的店', d: s.biz ? '示範經營：每天早上結算一次營收。' : '條件：存款 5 萬霓幣，或財商 18。', bars: s.biz ? [] : [this.bar('存款', s.coin, 50000, 'linear-gradient(90deg, #FFD86B, #FF9F4F)', Math.min(100, Math.round(s.coin / 500)) + '%'), this.bar('財商', s.attr.fin, 18, 'linear-gradient(90deg, #41E8FF, #9BE38B)', s.attr.fin + ' / 18')], cards: this.BIZ.map((b) => this.card({ n: b[1], d: '開在' + this.distOf(b[2]).s + ' · 建議資金 ' + b[3].toLocaleString('en-US'), on: s.biz === b[0], btn: s.biz === b[0] ? '營業中' : s.biz ? '' : ok ? '開張' : '條件未達', dis: !!s.biz || !ok, go: () => this.bizGo(b[0]) })) }));
-      secs.push(this.sec({ t: '開店流程', tl: [['選行業', '奶茶、設計、AI、經紀'], ['選地點', '每一區的客群不同'], ['招人', '可以招認識的 NPC'], ['開張', '每天結算營收']].map((x, i) => ({ n: x[0], d: x[1], c: s.biz ? '#FFD86B' : i === 0 && ok ? '#FFD86B' : 'rgba(255,255,255,.2)', now: !s.biz && i === 0, done: !!s.biz })) }));
+      secs.push(this.sec({ t: s.biz ? '你的店' : '開一家自己的店', d: s.biz ? '店已經開張了。進貨、定價、請人和每天的帳，都在「經營管理」裡處理；店不會自己生出營收。' : '條件：存款 5 萬霓幣，或財商 18。', bars: s.biz ? [] : [this.bar('存款', s.coin, 50000, 'linear-gradient(90deg, #FFD86B, #FF9F4F)', Math.min(100, Math.round(s.coin / 500)) + '%'), this.bar('財商', s.attr.fin, 18, 'linear-gradient(90deg, #41E8FF, #9BE38B)', s.attr.fin + ' / 18')], cards: this.BIZ.map((b) => this.card({ n: b[1], d: '開在' + this.distOf(b[2]).s + ' · 建議資金 ' + b[3].toLocaleString('en-US'), on: s.biz === b[0], btn: s.biz === b[0] ? '營業中' : s.biz ? '' : ok ? '開張' : '條件未達', dis: !!s.biz || !ok, go: () => this.bizGo(b[0]) })) }));
+      secs.push(this.sec({ t: '開店流程', tl: [['選行業', '奶茶、設計、AI、經紀'], ['選地點', '每一區的客群不同'], ['招人', '可以招認識的 NPC'], ['開張', '自己進貨、定價、顧店']].map((x, i) => ({ n: x[0], d: x[1], c: s.biz ? '#FFD86B' : i === 0 && ok ? '#FFD86B' : 'rgba(255,255,255,.2)', now: !s.biz && i === 0, done: !!s.biz })) }));
     }
     if (s.abTab === 'ent') {
       const open = !!s.ent;
@@ -2866,14 +2941,21 @@ class Component extends DCLogic {
       secs.push(this.sec({ t: '數值', bars: [this.bar('人氣', s.fans, 2000, 'linear-gradient(90deg, #B99CFF, #FF9CCB)', String(s.fans)), this.bar('實力', s.attr.cha + s.attr.cre, 80, 'linear-gradient(90deg, #FF4FD8, #41E8FF)', String(s.attr.cha + s.attr.cre)), this.bar('黑料', 0, 100, 'linear-gradient(90deg, #8A93AD, #AEB6D8)', '0')] }));
     }
     if (s.abTab === 'life') {
-      const st = this.lifeStage(22 + Math.floor((s.day - 1) / 60));
+      const ad = this.adult(), st = this.lifeStage((typeof s.me.age === 'number' && isFinite(s.me.age) ? s.me.age : 22) + Math.floor((s.day - 1) / 60));
       const known = N.filter((n) => (s.nst[n.i] || {}).met).length, vis = Object.keys(s.visited || {}).length;
       secs.push(this.sec({ t: '人生階段', tl: this.STAGES.map((x, i) => ({ n: x[0], d: x[1] + ' 歲', c: i <= st ? '#FF8AD8' : 'rgba(255,255,255,.2)', now: i === st, done: i < st })) }));
       const auto = { npc10: [known, 10], save: [s.coin, 100000], allmap: [vis, 6], shop: [s.biz ? 1 : 0, 1] };
-      secs.push(this.sec({ t: '人生目標', d: '可以量的會自動更新；其他的，完成了就自己打勾。', cards: this.GOALS.map((g) => { const a = auto[g[0]], done = a ? a[0] >= a[1] : !!s.goals[g[0]]; return this.card({ n: g[1], d: a ? (g[0] === 'save' ? a[0].toLocaleString('en-US') + ' / 100,000' : a[0] + ' / ' + a[1]) : done ? '已完成' : '還沒完成', tag: done ? '達成' : '', tagC: '#9BE38B', tagBg: 'rgba(155,227,139,.14)', pct: a ? this.pct(a[0], a[1]) : done ? '100' : '0', hasP: !!a, btn: a ? '' : done ? '取消勾選' : '標記完成', go: () => this.goalTog(g[0]), on: done }); }) }));
+      secs.push(this.sec({ t: '人生目標', d: '可以量的會自動更新；其他的，完成了就自己打勾。', cards: this.GOALS.filter((g) => ad || g[0] !== 'aurora').map((g) => { const a = auto[g[0]], done = a ? a[0] >= a[1] : !!s.goals[g[0]]; return this.card({ n: g[1], d: a ? (g[0] === 'save' ? a[0].toLocaleString('en-US') + ' / 100,000' : a[0] + ' / ' + a[1]) : done ? '已完成' : '還沒完成', tag: done ? '達成' : '', tagC: '#9BE38B', tagBg: 'rgba(155,227,139,.14)', pct: a ? this.pct(a[0], a[1]) : done ? '100' : '0', hasP: !!a, btn: a ? '' : done ? '取消勾選' : '標記完成', go: () => this.goalTog(g[0]), on: done }); }) }));
       secs.push(this.sec({ t: '稱號', chips: [['新霓市新住民', true], ['走遍六大區', vis >= 6], ['人緣王', N.filter((n) => (s.nst[n.i] || {}).aff >= 35).length >= 5], ['夜行者', (s.clues || 0) >= 1], ['靈網新星', s.fans >= 500]].map((x) => Object.assign({ n: x[0], on: String(x[1]), go: () => {} }, this.chs(x[1], '#FFD86B'))) }));
     }
-    return { tabs: tv.tabs, ix: tv.ix, secs, rd: this.radar(s.rd, Math.max(30, Math.ceil((Math.max.apply(null, this.ATTRS.map((a) => s.attr[a[0]])) + 5) / 10) * 10)), showRd: s.abTab === 'abil' };
+    // 舊存檔沒有年齡：在「能力」這一頁補一次（18–60），確定之後就不再出現
+    const noAge = !(typeof s.me.age === 'number' && isFinite(s.me.age)), dv = this.ageOk(s.ageDraft) ? s.ageDraft : 20;
+    const age = { ask: noAge && s.abTab === 'abil', v: dv, dec: () => this.setState({ ageDraft: Math.max(18, dv - 1) }), inc: () => this.setState({ ageDraft: Math.min(60, dv + 1) }), disD: dv <= 18, disI: dv >= 60, ok: () => this.ageSet(dv) };
+    // 有店的時候：「經營管理」交給經營系統（NeonWorld.ui 的 biz.manage）；系統還沒接上就是按不下去的「開發中」
+    const WU = window.NeonWorld && window.NeonWorld.ui, can = !!(WU && typeof WU.has === 'function' && typeof WU.open === 'function' && WU.has('biz.manage'));
+    const mg = { on: s.abTab === 'biz' && !!s.biz, n: '經營管理 · ' + (this.BIZ.find((b) => b[0] === s.biz) || ['', '你的店'])[1], d: can ? '訂單、庫存、員工和今天的帳，都在這裡處理。' : '進貨、定價、請人和記帳還在準備，之後會開放。', btn: can ? '經營管理' : '經營管理 · 開發中', dis: !can,
+      go: () => { const U = window.NeonWorld && window.NeonWorld.ui; if (!U || !U.has('biz.manage')) return; this.closeSheet(); U.open('biz.manage', {}); } };
+    return { tabs: tv.tabs, ix: tv.ix, secs, age, mg, rd: this.radar(s.rd, Math.max(30, Math.ceil((Math.max.apply(null, this.ATTRS.map((a) => s.attr[a[0]])) + 5) / 10) * 10)), showRd: s.abTab === 'abil' };
   }
   npcVals() {
     const s = this.state, N = this.npcList(), q = (s.npQ || '').trim();
@@ -2914,13 +2996,14 @@ class Component extends DCLogic {
     const s = this.state, tabs = [['all', '全部'], ['新聞', '新聞'], ['人物', '人物'], ['TA', 'TA']];
     const IC = { 財經: 'M4 19h16M6 16l4-5 3 3 5-7', 娛樂: 'M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z', 社會: 'M4 20V9l8-5 8 5v11M9 20v-6h6v6', 城市: 'M3 21h18M5 21V8h5v13M14 21V4h5v17', 天氣: 'M7 15a4.5 4.5 0 1 1 1.6-8.7A6 6 0 0 1 19.5 9a3.5 3.5 0 0 1-2 6z', 人物: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c.8-4 4-7 8-7s7.2 3 8 7', TA: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' };
     const C = { 財經: '#FFD86B', 娛樂: '#B99CFF', 社會: '#FF9F8A', 城市: '#7FF0FF', 天氣: '#9FC4FF', 人物: '#FF9CCB', TA: '#FFB0D8' };
+    if (!this.adult()) { IC.TA = 'M4 5h16v11H8l-4 4zM8 9h8M8 12.5h5'; C.TA = '#9FD8FF'; }   // 未成年的人生：TA 的消息用對話框圖示，不用愛心
     const items = s.feed.filter((f) => s.feedTab === 'all' || (s.feedTab === '新聞' ? ['財經', '娛樂', '社會', '城市', '天氣'].indexOf(f.cat) >= 0 : f.cat === s.feedTab)).slice(0, 40).map((f) => ({ id: f.id, cat: f.cat, txt: f.txt, tm: '第 ' + f.d + ' 天 ' + this.hhmm(f.m), c: C[f.cat] || '#FFFFFF', ic: IC[f.cat] || IC['城市'], dk: f.dk ? this.distOf(f.dk).s : '', hasDk: !!f.dk }));
     return { tabs: this.chipsOf(tabs, s.feedTab, (k) => this.setState({ feedTab: k }), '#41E8FF'), items, empty: !items.length };
   }
   netVals() {
     const s = this.state;
     return { view: this.swv(s.netView, () => this.setState((x) => ({ netView: !x.netView })), '靈網視角', '在城市上疊一層資料網格'), inNet: !!s.virt, leave: () => this.netLeave(), fans: s.fans.toLocaleString('en-US'),
-      spaces: this.NET.map((n) => { const cur = s.virt === n[0], lock = n[0] === 'room' && s.attr.cha < 12; return { n: n[1], d: n[2], ic: n[3], go: () => this.netEnter(n[0]), cur: String(cur), btn: cur ? '你在這裡' : lock ? '魅力不足' : s.virt ? '切換過去' : '進入 · 行動力 −1', dis: cur || lock, ring: cur ? '0 0 0 1.5px #41E8FF, 0 0 24px rgba(65,232,255,.35)' : 'inset 0 0 0 1px rgba(160,240,255,.16)' }; }) };
+      spaces: this.NET.filter((n) => n[0] !== 'room' || this.adult()).map((n) => { const cur = s.virt === n[0], lock = n[0] === 'room' && s.attr.cha < 12; return { n: n[1], d: n[2], ic: n[3], go: () => this.netEnter(n[0]), cur: String(cur), btn: cur ? '你在這裡' : lock ? '魅力不足' : s.virt ? '切換過去' : '進入 · 行動力 −1', dis: cur || lock, ring: cur ? '0 0 0 1.5px #41E8FF, 0 0 24px rgba(65,232,255,.35)' : 'inset 0 0 0 1px rgba(160,240,255,.16)' }; }) };
   }
   swv(on, tog, n, d) { return { n, d: d || '', on: String(!!on), tog, bg: on ? 'linear-gradient(110deg, #FF4FD8, #41E8FF)' : 'rgba(255,255,255,.14)', x: on ? 20 : 0 }; }
   sleepVals() {
@@ -2990,8 +3073,26 @@ class Component extends DCLogic {
   CAFE = [['冰拿鐵', ['濃縮', '牛奶', '冰塊']], ['焦糖瑪奇朵', ['濃縮', '牛奶', '奶泡', '焦糖']], ['摩卡', ['濃縮', '巧克力', '牛奶', '奶泡']], ['卡布奇諾', ['濃縮', '牛奶', '奶泡']], ['冰美式', ['濃縮', '冰塊']]];
   ING = [['濃縮', '#4A2C1E'], ['牛奶', '#F4ECDF'], ['奶泡', '#FFFFFF'], ['焦糖', '#D99A4E'], ['巧克力', '#6B3A28'], ['冰塊', '#CFEFFF']];
   SHELLS = [['櫻色貝殼', '普通', '#FFC9D6', 60], ['海藍玻璃', '精緻', '#8AC6D6', 28], ['月光珍珠', '稀有', '#F4F0FF', 10], ['星海結晶', '傳說', '#B59CFF', 2]];
-  hubSet(p) { this.setState((st) => ({ hub: Object.assign({}, st.hub || {}, p) })); }
-  hubG(p) { this.setState((st) => { const h = st.hub || {}; return { hub: Object.assign({}, h, { g: Object.assign({}, h.g || {}, p) }) }; }); }
+  // 城市系統的進度跟著存檔走：背包 bag、手帳 jr、圖鑑 dex、各區聲望 rep、每日委託 cm、累計次數 st、當天拍照 pd、當天聊過的人 tk、職業志願 wish、各玩法的紀錄 g。
+  // 畫面狀態（開在哪一頁、交通面板、輸入中的文字…）不存。存進去的只有純資料。
+  HUBKEEP = ['bag', 'jr', 'dex', 'rep', 'cm', 'st', 'pd', 'tk', 'wish', 'g'];
+  hubKeep(h) {
+    if (!h || typeof h !== 'object') return null;
+    const o = {}; this.HUBKEEP.forEach((k) => { if (h[k] != null) o[k] = h[k]; });
+    let c = null; try { c = JSON.parse(JSON.stringify(o)); } catch (e) { return null; }
+    if (c.g && c.g.rh) { const r = c.g.rh; c.g.rh = { si: r.si || 0, pk: r.pk || 0, on: false, done: !r.on && !!r.done, res: r.on ? null : r.res || null }; }   // 表演到一半不存（計時不會跟著回來）
+    if (JSON.stringify(c).length > 60000) { delete c.jr; delete c.bag; }
+    if (JSON.stringify(c).length > 60000) delete c.g;
+    return Object.keys(c).length ? c : null;
+  }
+  hubSet(p) { this.setState((st) => ({ hub: Object.assign({}, st.hub || {}, p) })); if (p && this.HUBKEEP.some((k) => k in p)) this.saveSoon(); }
+  hubG(p) { this.setState((st) => { const h = st.hub || {}; return { hub: Object.assign({}, h, { g: Object.assign({}, h.g || {}, p) }) }; }); this.saveSoon(); }
+  // 城市系統裡的結算也走主機的規則檢查（hostCheck，跟模組同一套上下限）：整筆通過才生效，然後存檔、通知模組（'apply'）
+  hubPay(fx, src, extra) {
+    const r = this.hostCheck(this.state, fx || {}); if (!r.ok) return r;
+    this.setState(Object.assign({}, r.up, extra || {})); this.kick(); this.saveSoon(); this.applied(fx, src);
+    return r;
+  }
   hubOpen() {
     const s = this.state;
     if (!s.hub) this.setState({ hub: { on: true, v: 'map', d: s.dist, sel: s.dist, p: 0, tm: 'free', ts: null, ch: null, npc: '', g: {}, wxOn: false } });
@@ -2999,8 +3100,8 @@ class Component extends DCLogic {
     clearInterval(this._hubT); this._hubT = setInterval(() => this.hubTickReal(), 4000);
   }
   hubClose() { clearInterval(this._hubT); this.hubSet({ on: false, ts: null, ch: null, npc: '', wxOn: false }); }
-  hubTickReal() { const s = this.state, h = s.hub; if (!h || !h.on || h.tm !== 'real' || s.tr) return; if (s.min + 5 >= 1440) { this.hubSet({ tm: 'free' }); this.toastMsg('已經是深夜了，即時模式先暫停'); return; } this.setState({ min: s.min + 5 }); }
-  hubFast() { const s = this.state; if (s.min + 180 >= 1440) { this.toastMsg('再快轉就到明天了，回家睡一覺吧'); return; } this.setState({ min: s.min + 180 }); this.toastMsg('時間快轉了 3 小時'); }
+  hubTickReal() { const s = this.state, h = s.hub; if (!h || !h.on || h.tm !== 'real' || s.tr) return; if (s.min + 5 >= 1440) { this.hubSet({ tm: 'free' }); this.toastMsg('已經是深夜了，即時模式先暫停'); return; } this.setState({ min: s.min + 5 }); this.saveSoon(); }
+  hubFast() { const s = this.state; if (s.min + 180 >= 1440) { this.toastMsg('再快轉就到明天了，回家睡一覺吧'); return; } this.setState({ min: s.min + 180 }); this.saveSoon(); this.toastMsg('時間快轉了 3 小時'); }
   hubSpend(mins) { const h = this.state.hub; if (h && h.tm === 'pause') return 0; return mins; }
   hubWx() {
     const s = this.state, n = this.isNight ? this.isNight(s.min) : (s.min < 360 || s.min >= 1140);
@@ -3024,15 +3125,18 @@ class Component extends DCLogic {
     const s0 = this.state, m = this.hubSpend(mins);
     if (F.coin < 0 && s0.coin + F.coin < 0) { this.toastMsg('信用點不夠了'); return false; }
     if (s0.min + m >= 1440) { this.toastMsg('太晚了，明天再來吧'); return false; }
-    this.setState((s) => {
-      const h = s.hub || {}, attr = Object.assign({}, s.attr), bag = (h.bag || []).slice(), jr = (h.jr || []).slice();
-      Object.keys(F.attr).forEach((k) => { if (F.attr[k]) attr[k] = this.cl((attr[k] || 0) + F.attr[k], 0, 100); });
-      if (F.item) { bag.unshift({ n: F.item, d: s.dist, at: this.hhmm(s.min), day: s.day }); jr.unshift({ k: 'item', n: F.item, d: s.dist, src: (what || '') + ' · 第 ' + s.day + ' 天 ' + this.hhmm(s.min) }); }
-      if (F.photo) jr.unshift({ k: 'photo', n: '城市照片', d: s.dist, src: (what || '拍照') + ' · 第 ' + s.day + ' 天' });
-      return { min: s.min + m, coin: s.coin + F.coin, en: this.cl(s.en + F.en, 0, 100), food: this.cl(s.food + F.food, 0, 100), mood: this.cl(s.mood + F.mood, 0, 100), attr, clues: (s.clues || 0) + F.clue,
-        hub: Object.assign({}, h, { bag: bag.slice(0, 40), jr: jr.slice(0, 40), fly: F.item ? { n: F.item, k: ((h.fly && h.fly.k) || 0) + 1 } : h.fly }) };
-    });
-    const parts = []; if (F.coin) parts.push((F.coin > 0 ? '+' : '') + F.coin + ' 信用點'); if (F.mood) parts.push('心情 ' + (F.mood > 0 ? '+' : '') + F.mood); Object.keys(F.attr).forEach((k) => { if (F.attr[k]) parts.push((this.ATTRS.find((x) => x[0] === k) || ['', k])[1] + ' +' + F.attr[k]); }); if (F.item) parts.push('獲得「' + F.item + '」'); if (F.clue) parts.push('線索 +' + F.clue);
+    // 數值（錢、精力、飽食、心情、能力、線索、時間）交給主機的規則檢查，整筆通過才生效；背包和手帳是城市系統自己的紀錄，一起寫進去
+    const fx = {}, at = {}, FA = F.attr || {};
+    if (F.coin) fx.coin = Math.round(F.coin);
+    ['en', 'food', 'mood'].forEach((k) => { if (F[k]) fx[k] = F[k]; });
+    Object.keys(FA).forEach((k) => { if (FA[k]) at[k] = FA[k]; }); if (Object.keys(at).length) fx.attr = at;
+    if (F.clue) fx.clues = F.clue; if (m) fx.min = Math.round(m);
+    const h = s0.hub || {}, bag = (h.bag || []).slice(), jr = (h.jr || []).slice();
+    if (F.item) { bag.unshift({ n: F.item, d: s0.dist, at: this.hhmm(s0.min), day: s0.day }); jr.unshift({ k: 'item', n: F.item, d: s0.dist, src: (what || '') + ' · 第 ' + s0.day + ' 天 ' + this.hhmm(s0.min) }); }
+    if (F.photo) jr.unshift({ k: 'photo', n: '城市照片', d: s0.dist, src: (what || '拍照') + ' · 第 ' + s0.day + ' 天' });
+    const r = this.hubPay(fx, 'hub:' + String(what || '').slice(0, 40), { hub: Object.assign({}, h, { bag: bag.slice(0, 40), jr: jr.slice(0, 40), fly: F.item ? { n: F.item, k: ((h.fly && h.fly.k) || 0) + 1 } : h.fly }) });
+    if (!r.ok) { this.toastMsg(r.err || '現在不能這樣做'); return false; }
+    const parts = []; if (F.coin) parts.push((F.coin > 0 ? '+' : '') + F.coin + ' 信用點'); if (F.mood) parts.push('心情 ' + (F.mood > 0 ? '+' : '') + F.mood); Object.keys(FA).forEach((k) => { if (F.attr[k]) parts.push((this.ATTRS.find((x) => x[0] === k) || ['', k])[1] + ' +' + F.attr[k]); }); if (F.item) parts.push('獲得「' + F.item + '」'); if (F.clue) parts.push('線索 +' + F.clue);
     this.toastMsg((what || '完成') + (m ? ' · ' + m + ' 分鐘' : '') + (parts.length ? ' · ' + parts.join('、') : ''));
     if (F.shell) this.later(() => this.shellPick(true), 50);
     return true;
@@ -3068,7 +3172,7 @@ class Component extends DCLogic {
     if (this.locType(T.to, l) === '隱藏' && !this.hiddenOpen(s.min)) { this.toastMsg('入口好像只在夜裡出現'); return; }
     if (s.dist === T.to && s.loc === l && !s.virt) { this.hubSet({ ts: null, v: T.pi >= 0 ? 'place' : 'dist', d: T.to, p: T.pi >= 0 ? T.pi : 0 }); return; }
     this._tOverride = mins; this.travelTo(T.to, l); this._tOverride = 0;
-    this.later(() => this.setState((st) => ({ coin: st.coin - cost })), 700);
+    if (cost) this.later(() => { const r = this.hubPay({ coin: -cost }, 'hub:車資'); if (!r.ok) console.warn('[新霓市] 車資沒扣到：', r.err); }, 700);   // 車資走主機的規則檢查
     if (cost) this.later(() => this.toastMsg(M[1] + ' · ' + mins + ' 分鐘 · 車資 ' + cost + ' 信用點'), 1600);
     this.hubSet({ ts: null, v: T.pi >= 0 ? 'place' : 'dist', d: T.to, p: T.pi >= 0 ? T.pi : 0, sel: T.to, ch: null, npc: '' });
     if (T.mode === 'metro' || T.mode === 'bus') this.later(() => this.hubEv('transit_pub'), 900);
@@ -3291,7 +3395,7 @@ class Component extends DCLogic {
   // ---- shared helpers ----
   hgOf(k) { for (const d of this.HUBORD) { const G = this.HGAMES[d].find((x) => x[0] === k); if (G) return G.concat([d]); } return this.HGAMES.core[0].concat(['core']); }
   hgGet(k, def) { const g = ((this.state.hub || {}).g || {})[k]; return Object.assign({}, def || {}, g || {}); }
-  hgSet(k, p) { this.setState((st) => { const h = st.hub || {}, g = h.g || {}; return { hub: Object.assign({}, h, { g: Object.assign({}, g, { [k]: Object.assign({}, g[k] || {}, p) }) }) }; }); }
+  hgSet(k, p) { this.setState((st) => { const h = st.hub || {}, g = h.g || {}; return { hub: Object.assign({}, h, { g: Object.assign({}, g, { [k]: Object.assign({}, g[k] || {}, p) }) }) }; }); this.saveSoon(); }
   F(o) { return Object.assign({ coin: 0, en: 0, food: 0, mood: 0, attr: {}, item: '', clue: 0 }, o || {}); }
   shuf(R, a) { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)), t = b[i]; b[i] = b[j]; b[j] = t; } return b; }
   repOf(d) { return (((this.state.hub || {}).rep) || {})[d] || 0; }
@@ -3299,12 +3403,12 @@ class Component extends DCLogic {
   hubMul(d) { return 1 + 0.1 * (this.repLv(d) - 1); }
   hubRep(d, n) {
     const lv0 = this.repLv(d), lv1 = Math.min(5, 1 + Math.floor((this.repOf(d) + n) / 120));
-    this.setState((st) => { const h = st.hub || {}, rep = Object.assign({}, h.rep || {}); rep[d] = (rep[d] || 0) + n; return { hub: Object.assign({}, h, { rep }) }; });
+    this.setState((st) => { const h = st.hub || {}, rep = Object.assign({}, h.rep || {}); rep[d] = (rep[d] || 0) + n; return { hub: Object.assign({}, h, { rep }) }; }); this.saveSoon();
     if (lv1 > lv0) this.later(() => this.toastMsg(this.distOf(d).n + '聲望升到 Lv.' + lv1 + '「' + this.REPN[lv1 - 1] + '」 · 玩法獎勵提高'), 2700);
   }
   dexAdd(c, id) {
     const h = this.state.hub || {}; if (((h.dex || {})[c] || {})[id]) return false;
-    this.setState((st) => { const hh = st.hub || {}, dex = Object.assign({}, hh.dex || {}); dex[c] = Object.assign({}, dex[c] || {}, { [id]: 1 }); return { hub: Object.assign({}, hh, { dex }) }; });
+    this.setState((st) => { const hh = st.hub || {}, dex = Object.assign({}, hh.dex || {}); dex[c] = Object.assign({}, dex[c] || {}, { [id]: 1 }); return { hub: Object.assign({}, hh, { dex }) }; }); this.saveSoon();
     return true;
   }
   // ---- daily commissions ----
@@ -3318,11 +3422,13 @@ class Component extends DCLogic {
       this.hubCms(s.day).forEach((C) => { if (C[3] === ev && !(cm.c || {})[C[0]]) p[C[0]] = Math.min(C[4], (p[C[0]] || 0) + n); });
       return { hub: Object.assign({}, h, { st, cm: Object.assign({}, cm, { p }) }) };
     });
+    this.saveSoon();
   }
   cmClaim(k) {
     const s = this.state, h = s.hub || {}, C = this.hubCms(s.day).find((x) => x[0] === k), cm = h.cm;
     if (!C || !cm || cm.day !== s.day || (cm.p[k] || 0) < C[4] || (cm.c || {})[k]) return;
-    this.setState((st) => { const hh = st.hub || {}, c0 = hh.cm || {}; return { coin: st.coin + C[5], hub: Object.assign({}, hh, { cm: Object.assign({}, c0, { c: Object.assign({}, c0.c || {}, { [k]: 1 }) }) }) }; });
+    const c0 = h.cm || {}, pay = this.hubPay({ coin: Math.round(C[5]) }, 'hub:委託獎勵', { hub: Object.assign({}, h, { cm: Object.assign({}, c0, { c: Object.assign({}, c0.c || {}, { [k]: 1 }) }) }) });   // 獎勵走主機的規則檢查；沒通過就不算領過
+    if (!pay.ok) { this.toastMsg(pay.err || '現在領不了，等一下再試'); return; }
     if (C[2]) this.hubRep(C[2], C[6]);
     this.toastMsg('委託獎勵 +' + C[5] + ' 信用點' + (C[2] ? ' · ' + this.distOf(C[2]).n + '聲望 +' + C[6] : ''));
   }
