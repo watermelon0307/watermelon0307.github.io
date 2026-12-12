@@ -25,6 +25,9 @@ if (!host) document.documentElement.classList.add('standalone');
 if (Q.get('manual')) document.documentElement.classList.add('manual');   // 測試：一格一格往前，介面不跑轉場
 const S0 = settings();
 const mq = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+// 有滑鼠／觸控板的才自動把焦點放到按鈕上（觸控螢幕上自動聚焦會畫出鍵盤用的焦點框，很突兀）
+const finePointer = !!(window.matchMedia && matchMedia('(pointer: fine)').matches);
+function autoFocus(el, ms) { if (finePointer && el) setTimeout(() => { try { el.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, ms); }
 const reduceOf = (s) => s.reduce === true || (s.reduce !== false && !!(mq && mq.matches));
 let reduce = reduceOf(S0);
 const seen = (() => { try { return !!(LS && LS.getItem('warmth.intro.seen')); } catch (e) { return false; } })();
@@ -198,7 +201,7 @@ function startFull() {
   S.go('dark');
   ui.gate.classList.add('on');
   ctl(true);
-  setTimeout(() => ui.gate.querySelector('.go').focus({ preventScroll: true }), 400);
+  autoFocus(ui.gate.querySelector('.go'), 400);
 }
 function wake(withSound) {
   if (!ui.gate.classList.contains('on')) return;
@@ -221,7 +224,7 @@ function showWelcome() {
   ui.welcome.classList.add('on');
   ctl(false);   // 聲音開關在歡迎卡的設定裡
   audio.ambient(true);
-  setTimeout(() => { try { ui.enter.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 500);
+  autoFocus(ui.enter, 500);
 }
 function skip() {
   if (app.dataset.state === 'gate') { ui.gate.classList.remove('on'); }
