@@ -222,7 +222,7 @@
     if (NPCC.has(p.n)) return NPCC.get(p.n);
     let c = null; const n = N();
     try { let seed = 0; for (const ch of p.n) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0; const r0 = Math.random; let s = seed || 1; Math.random = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-      let a; try { a = n.randLook(); } finally { Math.random = r0; } c = n.doll(a, VIEW, 'smile'); } catch (e) { c = null; }
+      let a; try { a = n.randLook(); } finally { Math.random = r0; } if (/奶奶|爺爺|阿嬤|阿公|伯$|伯・|婆|老爺|阿姨婆/.test(p.n)) { a.hair = '#CFCBD4'; a.brow = '#BDB8C4'; } c = n.doll(a, VIEW, 'smile'); } catch (e) { c = null; }
     NPCC.set(p.n, c); return c;
   }
   const npcHere = v => (v.npc || []).filter(p => within(p.hours));

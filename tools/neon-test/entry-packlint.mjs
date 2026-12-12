@@ -12,6 +12,8 @@ export const FLOOR_KINDS = {
   stove: [60, 50], oven: [46, 60], sink: [54, 50], washer: [46, 56], locker: [60, 110], crate: [40, 36], cart: [50, 44],
   robot: [36, 70], server: [46, 120], telescope: [36, 70], lamp: [16, 150], fountain: [110, 60], statue: [40, 110], board: [60, 90],
   umbrella: [70, 100], swing: [70, 100], slide: [90, 80], boat: [140, 50]
+,
+  ferris: [140, 200], carousel: [130, 110], lighthouse: [70, 210], clocktower: [70, 210], mailbox: [30, 62], container: [140, 100], sandcastle: [50, 40]
 };
 export const WALL_KINDS = { screen: [120, 60, 40], poster: [34, 46, 50], window: [90, 70, 40], wshelf: [70, 30, 60], clock: [24, 24, 30], neon: [100, 24, 24], painting: [60, 44, 50], map: [80, 54, 46], menu: [70, 44, 40] };
 export const DIDS = ['center', 'alley', 'academy', 'harbor', 'green', 'seawall'];

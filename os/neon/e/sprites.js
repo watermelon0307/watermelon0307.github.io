@@ -10,7 +10,8 @@
     rack: [70, 80], mannequin: [30, 100], mirror: [34, 100], easel: [40, 80], plant: [28, 56], tree: [60, 150], flowers: [70, 26], tank: [100, 80],
     stove: [60, 50], oven: [46, 60], sink: [54, 50], washer: [46, 56], locker: [60, 110], crate: [40, 36], cart: [50, 44],
     robot: [36, 70], server: [46, 120], telescope: [36, 70], lamp: [16, 150], fountain: [110, 60], statue: [40, 110], board: [60, 90],
-    umbrella: [70, 100], swing: [70, 100], slide: [90, 80], boat: [140, 50] };
+    umbrella: [70, 100], swing: [70, 100], slide: [90, 80], boat: [140, 50],
+    ferris: [140, 200], carousel: [130, 110], lighthouse: [70, 210], clocktower: [70, 210], mailbox: [30, 62], container: [140, 100], sandcastle: [50, 40] };
   const WALL = { screen: [120, 60, 40], poster: [34, 46, 50], window: [90, 70, 40], wshelf: [70, 30, 60], clock: [24, 24, 30], neon: [100, 24, 24], painting: [60, 44, 50], map: [80, 54, 46], menu: [70, 44, 40] };
   const OL = '#241B3A';
 
@@ -152,6 +153,37 @@
     for (let i = 0; i < w - 26; i++) { const yy = y + 4 + (i / (w - 26)) * (h - 14); P(x + 26 + i, yy, 1, 7, i % 6 < 1 ? OL : c); P(x + 26 + i, yy - 1, 1, 1, OL); P(x + 26 + i, yy + 7, 1, 1, OL); } };
   D.boat = (x, y, w, h, o) => { const c = o.c || '#F4F1F8', c2 = o.c2 || '#2E8FD0'; G.fillStyle = OL; G.beginPath(); G.moveTo(x, y + h * 0.45); G.lineTo(x + w, y + h * 0.45); G.lineTo(x + w * 0.88, y + h); G.lineTo(x + w * 0.1, y + h); G.closePath(); G.fill();
     G.fillStyle = c; G.beginPath(); G.moveTo(x + 2, y + h * 0.45 + 1); G.lineTo(x + w - 2, y + h * 0.45 + 1); G.lineTo(x + w * 0.88 - 1, y + h - 1); G.lineTo(x + w * 0.1 + 1, y + h - 1); G.closePath(); G.fill(); P(x + w * 0.08, y + h * 0.62, w * 0.84, 3, c2); B(x + w * 0.3, y, w * 0.34, h * 0.45 + 1, shade(c, -0.08)); for (let k = 0; k < 3; k++) P(x + w * 0.33 + k * w * 0.1, y + 5, w * 0.06, 6, '#7FB8E8'); };
+
+  /* 大型地標：摩天輪、旋轉木馬、燈塔、鐘樓、郵筒、貨櫃、沙堡 */
+  D.ferris = (x, y, w, h, o, t) => { const c = o.c || '#E8E0F0', c2 = o.c2 || '#F0C040', cx = x + w / 2, r = Math.min(w / 2 - 6, (h - 30) / 2), cy = y + r + 6;
+    G.strokeStyle = OL; G.lineWidth = 3; G.beginPath(); G.moveTo(cx, cy); G.lineTo(x + 8, y + h); G.moveTo(cx, cy); G.lineTo(x + w - 8, y + h); G.stroke(); G.strokeStyle = shade(c, -0.2); G.lineWidth = 1; G.stroke();
+    G.strokeStyle = OL; G.lineWidth = 3; G.beginPath(); G.arc(cx, cy, r, 0, 7); G.stroke(); G.strokeStyle = c; G.lineWidth = 1.5; G.beginPath(); G.arc(cx, cy, r, 0, 7); G.stroke();
+    const rot = (t || 0) / 9000, n = 10; G.strokeStyle = shade(c, -0.1); G.lineWidth = 1;
+    for (let i = 0; i < n; i++) { const a = rot + i / n * Math.PI * 2; G.beginPath(); G.moveTo(cx, cy); G.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); G.stroke(); }
+    for (let i = 0; i < n; i++) { const a = rot + i / n * Math.PI * 2, px2 = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r; P(px2 - 5, py, 10, 9, OL); P(px2 - 4, py + 1, 8, 7, PAL[i % PAL.length]); P(px2 - 3, py + 2, 6, 2, '#DCF0FF'); }
+    P(cx - 4, cy - 4, 8, 8, OL); P(cx - 3, cy - 3, 6, 6, c2); B(x + w / 2 - 24, y + h - 14, 48, 14, shade(c, -0.25)); glow(cx, cy, r * 0.9, c2, 0.12); };
+  D.carousel = (x, y, w, h, o, t) => { const c = o.c || '#F0C040', c2 = o.c2 || '#E86A8A';
+    G.fillStyle = OL; G.beginPath(); G.moveTo(x - 2, y + 30); G.lineTo(x + w / 2, y); G.lineTo(x + w + 2, y + 30); G.closePath(); G.fill();
+    for (let i = 0; i < 8; i++) { G.fillStyle = i % 2 ? c : c2; G.beginPath(); G.moveTo(x + w / 2, y + 3); G.lineTo(x + i * w / 8, y + 28); G.lineTo(x + (i + 1) * w / 8, y + 28); G.closePath(); G.fill(); }
+    P(x - 2, y + 28, w + 4, 6, OL); for (let i = 0; i < w; i += 8) P(x + i, y + 29, 5, 4, i % 16 ? '#FFF1B8' : c2); P(x + w / 2 - 1, y - 4, 2, 6, OL);
+    const sp = (t || 0) / 700; for (let i = 0; i < 4; i++) { const px2 = x + 10 + i * (w - 20) / 3.2, bob = Math.sin(sp + i * 1.6) * 5; P(px2 + 6, y + 34, 2, h - 52, '#C9CEDC'); B(px2 - 2, y + 56 + bob, 20, 12, PAL[(i + 2) % PAL.length]); P(px2 + 14, y + 50 + bob, 6, 8, OL); P(px2 + 15, y + 51 + bob, 4, 6, PAL[(i + 2) % PAL.length]); P(px2, y + 68 + bob, 2, 6, OL); P(px2 + 14, y + 68 + bob, 2, 6, OL); }
+    B(x, y + h - 18, w, 18, shade(c2, -0.2)); for (let i = 6; i < w - 4; i += 14) P(x + i, y + h - 12, 6, 4, '#FFF1B8'); glow(x + w / 2, y + 30, w * 0.6, '#FFE2AC', 0.12); };
+  D.lighthouse = (x, y, w, h, o, t) => { const c = o.c || '#F0F0EA', c2 = o.c2 || '#C84A3A', top = y + 34;
+    G.fillStyle = OL; G.beginPath(); G.moveTo(x + w * 0.22 - 1, top); G.lineTo(x + w * 0.78 + 1, top); G.lineTo(x + w * 0.92 + 1, y + h); G.lineTo(x + w * 0.08 - 1, y + h); G.closePath(); G.fill();
+    const bands = 5; for (let i = 0; i < bands; i++) { const y0 = top + 1 + i * (h - 35) / bands, y1 = top + 1 + (i + 1) * (h - 35) / bands, k0 = (y0 - top) / (h - 34), k1 = (y1 - top) / (h - 34);
+      G.fillStyle = i % 2 ? c2 : c; G.beginPath(); G.moveTo(x + w * (0.22 - 0.14 * k0) + 1, y0); G.lineTo(x + w * (0.78 + 0.14 * k0) - 1, y0); G.lineTo(x + w * (0.78 + 0.14 * k1) - 1, y1); G.lineTo(x + w * (0.22 - 0.14 * k1) + 1, y1); G.closePath(); G.fill(); }
+    P(x + w * 0.42, top + 30, 6, 10, OL); P(x + w * 0.45, top + 80, 5, 9, OL); P(x + w / 2 - 6, y + h - 20, 12, 20, OL);
+    P(x + w * 0.16, top - 4, w * 0.68, 5, OL); B(x + w * 0.26, y + 10, w * 0.48, 22, '#3B3556'); const on = o.s !== 0; P(x + w * 0.3, y + 14, w * 0.4, 14, on ? '#FFF1B8' : '#5A5280');
+    G.fillStyle = OL; G.beginPath(); G.moveTo(x + w * 0.2, y + 11); G.lineTo(x + w / 2, y - 2); G.lineTo(x + w * 0.8, y + 11); G.closePath(); G.fill(); P(x + w / 2 - 1, y - 6, 2, 5, OL);
+    if (on) { glow(x + w / 2, y + 21, 40, '#FFE2AC', 0.4); const a = Math.sin((t || 0) / 1300); G.save(); G.globalCompositeOperation = 'lighter'; G.fillStyle = 'rgba(255,241,184,.14)'; G.beginPath(); G.moveTo(x + w / 2, y + 21); G.lineTo(x + w / 2 + a * 220, y - 10); G.lineTo(x + w / 2 + a * 220, y + 50); G.closePath(); G.fill(); G.restore(); } };
+  D.clocktower = (x, y, w, h, o, t, env) => { const c = o.c || '#9A4A3A', c2 = o.c2 || '#E8D8A8'; B(x + 4, y + 40, w - 8, h - 40, c); for (let j = y + 46; j < y + h; j += 6) P(x + 5, j, w - 10, 1, shade(c, -0.18));
+    G.fillStyle = OL; G.beginPath(); G.moveTo(x - 2, y + 42); G.lineTo(x + w / 2, y); G.lineTo(x + w + 2, y + 42); G.closePath(); G.fill(); G.fillStyle = shade(c, -0.35); G.beginPath(); G.moveTo(x + 2, y + 40); G.lineTo(x + w / 2, y + 4); G.lineTo(x + w - 2, y + 40); G.closePath(); G.fill();
+    D.clock(x + w / 2 - 17, y + 50, 34, 34, { c: c2 }, t, env); P(x + w / 2 - 8, y + 98, 16, 22, OL); P(x + w / 2 - 7, y + 99, 14, 21, '#3B3556'); P(x + w / 2 - 4, y + 104, 8, 8, '#B8904A');
+    for (const wy of [y + 132, y + 162]) { P(x + 12, wy, 10, 16, OL); P(x + 13, wy + 1, 8, 14, '#FFE2AC'); P(x + w - 22, wy, 10, 16, OL); P(x + w - 21, wy + 1, 8, 14, '#FFE2AC'); } P(x + w / 2 - 10, y + h - 26, 20, 26, OL); P(x + w / 2 - 9, y + h - 25, 18, 25, shade(c, -0.45)); };
+  D.mailbox = (x, y, w, h, o) => { const c = o.c || '#C8102E'; P(x + w / 2 - 3, y + h * 0.55, 6, h * 0.45, OL); B(x, y, w, h * 0.6, c); G.fillStyle = OL; G.beginPath(); G.arc(x + w / 2, y + 4, w / 2, Math.PI, 0); G.fill(); G.fillStyle = c; G.beginPath(); G.arc(x + w / 2, y + 4, w / 2 - 1, Math.PI, 0); G.fill(); P(x + 4, y + 12, w - 8, 3, OL); P(x + 5, y + 20, w - 10, 6, o.c2 || '#E8D8B0'); };
+  D.container = (x, y, w, h, o) => { const c = o.c || '#3A6A9A'; B(x, y, w, h, c); for (let i = x + 6; i < x + w - 4; i += 7) { P(i, y + 4, 3, h - 8, shade(c, 0.12)); P(i + 3, y + 4, 1, h - 8, shade(c, -0.25)); } P(x + w - 26, y + 8, 2, h - 16, OL); P(x + w - 14, y + 8, 2, h - 16, OL);
+    if (o.c2) dither(x + 10, y + h * 0.35, w * 0.4, h * 0.3, o.c2, 3); P(x, y, w, 3, OL); P(x, y + h - 3, w, 3, OL); };
+  D.sandcastle = (x, y, w, h, o) => { const c = o.c || '#D8C090'; B(x, y + h * 0.4, w, h * 0.6, c); B(x + 4, y + h * 0.1, w * 0.3, h * 0.4, c); B(x + w * 0.62, y + h * 0.15, w * 0.3, h * 0.35, c); for (let i = x + 2; i < x + w - 2; i += 6) P(i, y + h * 0.4 - 3, 3, 3, OL); P(x + w / 2 - 3, y + h - 10, 6, 10, shade(c, -0.4)); if (o.s >= 1) { P(x + 10, y - 4, 1, h * 0.14 + 4, OL); P(x + 11, y - 4, 7, 5, '#E8506B'); } dither(x + 2, y + h * 0.5, w - 4, h * 0.4, shade(c, -0.15), 3); };
   /* 牆面 */
   D.screen = (x, y, w, h, o, t) => { B(x - 2, y - 2, w + 4, h + 4, '#2A2440'); screenGlow(x, y, w, h, o.c || '#3FF6FF', t, o.txt); glow(x + w / 2, y + h / 2, w * 0.6, o.c || '#3FF6FF', 0.12); };
   D.poster = (x, y, w, h, o) => { const c = o.c || '#FF6FA8'; P(x, y, w, h, OL); P(x + 1, y + 1, w - 2, h - 2, c); P(x + 3, y + 3, w - 6, h * 0.5, shade(c, 0.35)); G.fillStyle = shade(o.c2 || '#7F5AF0', 0); G.beginPath(); G.arc(x + w / 2, y + h * 0.32, w * 0.2, 0, 7); G.fill(); P(x + 4, y + h * 0.66, w - 8, 2, '#FFFFFF'); P(x + 4, y + h * 0.66 + 4, w * 0.5, 2, '#FFFFFF'); P(x + w / 2 - 1, y - 2, 2, 3, '#C9CEDC'); };
