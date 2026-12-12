@@ -23859,14 +23859,25 @@ function ywConvSet(e, id, patch) {
   for (const k of Object.keys(patch)) patch[k] === null || patch[k] === void 0 ? delete st[k] : st[k] = patch[k];
   return e.db.run("UPDATE conversations SET settings = ? WHERE id = ?", JSON.stringify(st), id), st;
 }
+// 一起聽的長期紀錄（settings.listenHist，最多 12 次）：「你們以前一起聽過的歌」，聊天和一起聽的房間都看得到
+function ywListenPast(e, t, skipAt) {
+  const h = (Array.isArray(t.settings?.listenHist) ? t.settings.listenHist : []).filter((x) => x && x.at && x.at !== skipAt && Array.isArray(x.songs) && x.songs.length);
+  if (!h.length) return "";
+  const now = e.now().getTime(), ago = (at) => { const d = Math.floor((now - at) / 864e5); return d < 1 ? "今天" : d === 1 ? "昨天" : d < 7 ? `${d} 天前` : d < 30 ? `${Math.round(d / 7)} 週前` : `${Math.round(d / 30)} 個月前`; };
+  const cnt = {};
+  h.forEach((x) => x.songs.forEach((so) => { cnt[so] = (cnt[so] || 0) + 1; }));
+  const fav = Object.keys(cnt).filter((k) => cnt[k] > 1).sort((a, b) => cnt[b] - cnt[a]).slice(0, 3);
+  return `
+你們以前在「一起聽」一起聽過（這是真的一起做過的事，記得就好，不用每次都提）：${h.slice(-5).reverse().map((x) => `${ago(x.at)}聽了${x.songs.slice(0, 3).map((so) => `《${so}》`).join("")}${x.songs.length > 3 ? "等" : ""}${x.note ? `（${x.note}）` : ""}`).join("；")}。${fav.length ? `一起聽過好幾次的：${fav.map((so) => `《${so}》`).join("")}。` : ""}`;
+}
 function ywListenCtx(e, t) {
   const now = e.now().getTime(), ln = t.settings?.listenNow, ll = t.settings?.lastListen;
   if (ln && now - (ln.at || 0) < 20 * 6e4 && ln.title) return `
-你們現在正在「一起聽」的房間裡一起聽歌：《${ln.title}》${ln.artist ? `（${ln.artist}）` : ""}${ln.played?.length > 1 ? `；剛剛聽過${ln.played.slice(-4, -1).map((x) => `《${x}》`).join("")}` : ""}。可以自然地聊到正在聽的歌。`;
-  if (!ll || !(now - (ll.at || 0) < 12 * 36e5) || !ll.songs?.length) return "";
+你們現在正在「一起聽」的房間裡一起聽歌：《${ln.title}》${ln.artist ? `（${ln.artist}）` : ""}${ln.played?.length > 1 ? `；剛剛聽過${ln.played.slice(-4, -1).map((x) => `《${x}》`).join("")}` : ""}。可以自然地聊到正在聽的歌。` + ywListenPast(e, t, 0);
+  if (!ll || !(now - (ll.at || 0) < 12 * 36e5) || !ll.songs?.length) return ywListenPast(e, t, 0);
   const ago = Math.round((now - ll.at) / 6e4), when = ago < 2 ? "剛剛" : ago < 60 ? `${ago} 分鐘前` : `${Math.round(ago / 60)} 小時前`;
   return `
-${when}你們在「一起聽」的房間一起聽了${ll.minutes ? ` ${ll.minutes} 分鐘的` : ""}歌：${ll.songs.slice(0, 8).map((x) => `《${x}》`).join("")}。${ll.chat?.length ? `房間裡聊過：${ll.chat.slice(-6).map((x) => `${x.k === "me" ? "對方" : "你"}：「${String(x.t).slice(0, 40)}」`).join(" ")}` : ""}（這是你們真的一起做過的事，對方提起時要記得，也可以自己提起。）`;
+${when}你們在「一起聽」的房間一起聽了${ll.minutes ? ` ${ll.minutes} 分鐘的` : ""}歌：${ll.songs.slice(0, 8).map((x) => `《${x}》`).join("")}。${ll.chat?.length ? `房間裡聊過：${ll.chat.slice(-6).map((x) => `${x.k === "me" ? "對方" : "你"}：「${String(x.t).slice(0, 40)}」`).join(" ")}` : ""}（這是你們真的一起做過的事，對方提起時要記得，也可以自己提起。）` + ywListenPast(e, t, ll.at);
 }
 function Rt(e, A) {
   const t = e.db.get("SELECT * FROM conversations WHERE type = 'direct' AND members = ?", JSON.stringify([A]));
@@ -34914,12 +34925,17 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r ==
       const dA = P && Y.innerVoice ? q3(rA) : null, xA = cA().filter((vA) => vA !== CA).at(-1);
       dA && xA && EA(pa(e, xA.id, xA.content, { ...xA.meta, os: dA }));
       const te = cA().filter((vA) => vA !== CA && !vA.meta.typo);
-      if (te.length && e.rand() < n.voiceMessageChance && !A.crisis) {
-        const vA = te.reduce((VA, DA) => DA.content.length > VA.content.length ? DA : VA), Ae = { ...vA.meta, durationSec: Math.max(2, Math.round([...vA.content].length / 4)) };
-        e.db.run("UPDATE messages SET kind = 'voice', meta = ? WHERE id = ?", JSON.stringify(Ae), vA.id);
-        const Fe = { ...vA, kind: "voice", meta: Ae };
-        e.bus.publish({ type: "message_update", message: Fe }), EA(Fe);
+      // 她要 TA 用說的（給 TA 看畫面選了「說話」）：這次的每一則都變成語音訊息；平常照機率挑最長的一則
+      const ywRA = c && t.settings?.replyVoice && e.now().getTime() < (Number(t.settings.replyVoice.until) || 0) ? t.settings.replyVoice : null, ywRV = !!(ywRA && ywRA.on !== false);
+      if (te.length && (ywRV || !ywRA && e.rand() < n.voiceMessageChance) && !A.crisis) {
+        for (const vA of ywRV ? te : [te.reduce((VA, DA) => DA.content.length > VA.content.length ? DA : VA)]) {
+          const Ae = { ...vA.meta, durationSec: Math.max(2, Math.round([...vA.content].length / 4)), ...ywRV ? { asked: true } : {} };
+          e.db.run("UPDATE messages SET kind = 'voice', meta = ? WHERE id = ?", JSON.stringify(Ae), vA.id);
+          const Fe = { ...vA, kind: "voice", meta: Ae };
+          e.bus.publish({ type: "message_update", message: Fe }), EA(Fe);
+        }
       }
+      t.settings?.replyVoice && ywConvSet(e, t.id, { replyVoice: null });
       ywCut && nA.push(ywCutCard(e, t, i, I, C, ywCut));
     } else {
       const hA = { msg: null, acc: "", last: 0 }, mA = (cA, aA, dA) => {
@@ -41000,8 +41016,11 @@ function zUA(e) {
 現在你和對方在「一起聽」的房間裡，戴著同一副耳機在聽歌，邊聽邊用文字聊。照你平常的個性和語氣說話，像真的在一起聽：會對正在放的歌、歌詞、旋律有自己的感受。
 只輸出你要說的話，1～2 句、每句 30 字以內，不要旁白、動作描寫、引號或分析。不要每次都誇歌好聽。`;
     const now = `正在放：《${title || "（還沒放歌）"}》${artist ? `－${artist}` : ""}${dur ? `，${mm(pos)}／${mm(dur)}` : ""}${lyric ? `，現在唱到：「${lyric}」` : ""}`;
-    const pr = `（導演提示）${now}
-${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房間裡剛剛的對話：\n${hist}\n` : ""}${mode === "reply" ? `對方剛在房間裡說：「${text}」。回對方。` : "剛換到這首歌。很自然地說一句你對這首歌或此刻的感覺（可以不講話的話，就說一句很短的）。"}`;
+    const past = ywListenPast(A, cv, 0).trim(), again = title && (cv.settings?.listenHist ?? []).some((x) => x && Array.isArray(x.songs) && x.songs.includes(title));
+    // 一起聽寫進記憶的那幾筆（source=listen；被她在記憶頁刪掉、改掉的不算）
+    const mem = (() => { try { return A.db.all("SELECT content FROM memories WHERE character_id = ? AND source = 'listen' AND retracted_at IS NULL AND superseded_by IS NULL ORDER BY created_at DESC LIMIT 3", d.id).map((x) => `- ${cut(x.content, 160)}`).join("\n"); } catch { return ""; } })();
+    const pr = `（導演提示）${now}${again ? "（這首你們以前一起聽過）" : ""}
+${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 600)}\n` : ""}${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房間裡剛剛的對話：\n${hist}\n` : ""}${mode === "reply" ? `對方剛在房間裡說：「${text}」。回對方。` : "剛換到這首歌。很自然地說一句你對這首歌或此刻的感覺（可以不講話的話，就說一句很短的）。"}`;
     let out = "";
     try {
       out = String(await L.stream({ purpose: "chat", maxTokens: 220, fast: true, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "chat" } }, void 0, { onFinish: () => {} }) ?? "");
@@ -41028,10 +41047,12 @@ ${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房�
     const cv = Rt(A, d.id);
     if (!songs.length) return ywConvSet(A, cv.id, { listenNow: null }), c.json({ ok: true, skipped: true });
     const now = A.now().getTime();
-    ywConvSet(A, cv.id, { listenNow: null, lastListen: { at: now, songs, minutes, chat } });
+    const note = chat.length ? chat.slice(-2).map((x) => `${x.k === "me" ? "對方" : "你"}說「${x.t.slice(0, 16)}」`).join("，") : "";
+    const hist = [...(Array.isArray(cv.settings?.listenHist) ? cv.settings.listenHist : []), { at: now, songs: songs.slice(0, 8), minutes, note }].slice(-12);
+    ywConvSet(A, cv.id, { listenNow: null, lastListen: { at: now, songs, minutes, chat }, listenHist: hist });
     const list = songs.slice(0, 5).map((x) => `《${x}》`).join("、") + (songs.length > 5 ? ` 等 ${songs.length} 首` : "");
     Et(A, { conversationId: cv.id, sender: "system", kind: "system", content: `🎧 你和${d.name}一起聽了${minutes ? ` ${minutes} 分鐘的` : ""}歌：${list}`, meta: { listenLog: true } });
-    try { $s(A, d.id, { kind: "event", content: `和對方在「一起聽」裡一起聽了${list}${minutes ? `（${minutes} 分鐘）` : ""}${chat.length ? `，聊到：${chat.slice(-3).map((x) => `${x.k === "me" ? "對方" : "我"}說「${x.t.slice(0, 30)}」`).join("，")}` : ""}`, source: "listen", importance: 3 }); } catch (x) { /* 記憶關著或寫不進去：聊天室的紀錄還在 */ }
+    try { $s(A, d.id, { kind: "event", content: `和對方在「一起聽」裡一起聽了${list}${minutes ? `（${minutes} 分鐘）` : ""}${chat.length ? `，聊到：${chat.slice(-3).map((x) => `${x.k === "me" ? "對方" : "我"}說「${x.t.slice(0, 30)}」`).join("，")}` : ""}`, source: "listen", importance: 4 }); } catch (x) { /* 記憶關著或寫不進去：聊天室的紀錄還在 */ }
     return A.bus.publish({ type: "refresh", scope: "conversations" }), c.json({ ok: true });
   }), i.post("/api/characters/:id/block-write", async (c) => {
     // 「未讀的另一面」的「讓 TA 多寫一點」：使用者自己按、自己花一次 AI 額度，請角色的模型寫一則日記／沒寄出的草稿／動態。
@@ -41255,6 +41276,8 @@ ${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房�
     }
     // 引用：quoteId（一則）、quoteIds（多重引用，最多 5 則）、quoteText（只引用選取的一段，要是原文的一部分）
     const ywIds = Array.isArray(E.quoteIds) ? E.quoteIds : typeof E.quoteId == "string" ? [E.quoteId] : [], f = ywIds.some((x) => typeof x == "string" && /^m_[\w-]+$/.test(x)) ? { ids: ywIds, part: typeof E.quoteText == "string" ? E.quoteText : "" } : void 0;
+    // replyAs：這一則想要 TA 怎麼回（給 TA 看畫面的「打字／說話」）。voice＝TA 接下來這一次回覆都用語音訊息；text＝都打字（5 分鐘內有效，用一次就清掉）
+    if (E.replyAs === "voice" || E.replyAs === "text") ywConvSet(A, c.req.param("id"), { replyVoice: { on: E.replyAs === "voice", until: A.now().getTime() + 5 * 6e4 } });   // text＝這次一定打字（不會隨機變語音）
     return c.json(await nnA(A, c.req.param("id"), (E.text ?? "").trim(), E.kind ?? "text", d, f, d && typeof E.ocr == "string" ? E.ocr.trim() : "", ywTouchCtx(E.touch)));
   }), i.post("/api/conversations/:id/typing", async (c) => {
     // 連發：你還在打字，TA 先別回（只有「自動」模式會等；最多從你上一則算起 20 秒）

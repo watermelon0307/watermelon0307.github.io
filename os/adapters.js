@@ -1378,6 +1378,7 @@
       var lt = inst.lsJson('warmth.listentime', {}) || {};
       inst.LT = inst.LT || {};
       keys.forEach(function (k) { var v = +lt[k]; if (!(k in inst.LT) && isFinite(v) && v > 0) inst.LT[k] = Math.min(v, 1e8); });
+      try { if (window.top.YWListenLog) window.top.YWListenLog.map(CID); } catch (er) { /* 略過 */ }
       applyListen();
       inst.setState({ ncmV: Date.now() });
     }).catch(function () { /* 讀不到角色：維持原本的名單 */ });
@@ -1389,7 +1390,7 @@
     //  - 換一首歌、放了一會兒：TA 自己說一句對這首歌的感覺（一首最多一次，不會一直講）
     //  - 換歌時告訴聊天室「正在一起聽什麼」；結束（或關掉這頁）時在聊天室留一行紀錄、寫進 TA 的記憶，回到聊天 TA 會記得
     //  沒設定 AI（示範回覆）：維持原本的台詞
-    var aiOff = {}, aiBusy = false, said = {}, nowSent = '', sess = null;
+    var aiOff = {}, aiBusy = false, said = {};
     function cidNow() { var k = inst.state.together; return k && CID[k] ? CID[k] : null; }
     function songCtx() {
       var st = inst.state, so = inst.song(st.cur);
@@ -1439,32 +1440,16 @@
       }
       return true;
     };
-    function sendNow() {
-      var id = cidNow(), st = inst.state, so = st.together ? inst.song(st.cur) : null, key = id && so ? id + ':' + so.t : '';
-      if (!id || key === nowSent) return;
-      nowSent = key;
-      W.api('/api/listen/now', { body: { characterId: id, song: so ? { title: so.t, artist: (so.a || []).join(' / ') } : null } }).catch(function () { /* 略過 */ });
-    }
-    function logSession(why) {
-      if (!sess) return;
-      var x = sess; sess = null; nowSent = '';
-      var titles = x.ids.map(function (i) { var so = inst.song(i); return so ? so.t : ''; }).filter(Boolean);
-      var mins = Math.round((Date.now() - x.t0) / 60000);
-      W.api('/api/listen/log', { body: { characterId: x.cid, songs: titles, minutes: mins, chat: x.chat || [] } }).catch(function () { /* 略過 */ });
-    }
-    // 看狀態變化：開始一起聽、換歌、結束（包括從聊天室那邊結束）
-    var lastTog = null;
+    // 一起聽的紀錄交給外殼的 YWListenLog（yw-listen-log.js）：這頁只回報「正在放哪首、房間裡聊了什麼」。
+    // 開始、換歌告訴聊天室、結束寫進記憶都由外殼做——從聊天室開的一起聽、離開這頁後歌由外殼接著播，TA 一樣記得，也不會重複記兩次
+    function LL() { try { return window.top.YWListenLog || null; } catch (e) { return null; } }
     setInterval(function () {
-      var st = inst.state, k = st.together;
-      if (k && CID[k]) {
-        if (!sess || sess.k !== k) { if (sess) logSession('switch'); sess = { k: k, cid: CID[k], t0: (st.room && st.room.t0) || Date.now(), ids: [] }; }
-        if (st.cur && sess.ids.indexOf(st.cur) < 0 && (st.pos || 0) > 5) sess.ids.push(st.cur);
-        sess.chat = (st.room.chat || []).filter(function (m) { return m.k === 'me' || m.k === 'them'; }).slice(-8);
-        sendNow();
-      } else if (lastTog && sess) logSession('end');
-      lastTog = k;
-    }, 1500);
-    window.addEventListener('pagehide', function () { if (sess) logSession('hide'); });
+      var st = inst.state, k = st.together, L = LL();
+      if (!L || !k || !CID[k]) return;
+      var so = st.cur ? inst.song(st.cur) : null;
+      if (so && so.t && (st.pos || 0) > 5) L.song(so.t, (so.a || []).join(' / '));
+      L.chat((st.room && st.room.chat || []).filter(function (m) { return m.k === 'me' || m.k === 'them'; }).slice(-8));
+    }, 3000);
     // 從聊天室來挑歌（聊天室按一起聽時沒在放歌）：底部一條提示，挑好一首網易雲的歌按下播放，再按這裡回聊天室送出邀請
     var ask = null;
     try { ask = JSON.parse(sessionStorage.getItem('warmth.listen.ask') || 'null'); } catch (e) { ask = null; }
@@ -2833,7 +2818,9 @@
     if (HM && HM.on) { var offNp = HM.on(function () { npSet(false); }); window.addEventListener('pagehide', function () { if (offNp) offNp(); }); }
     window.addEventListener('storage', function (e) { if (e.key === 'warmth.listen') listenSync(); });
 
-    load().then(function () { openPending(); listenSync(); listenGo(); }).catch(function (e) { console.warn('[WOS] chat live data', e); W.toast('聊天資料載入失敗：' + (e && e.message ? e.message : '')); });
+    // 一起聽的紀錄（外殼的 yw-listen-log.js）要知道聊天室的代號是哪個角色
+    function listenMap() { try { var L = window.top.YWListenLog, o = {}; if (!L) return; Object.keys(charOf).forEach(function (k) { if (charOf[k] && charOf[k].id) o[k] = charOf[k].id; }); L.map(o); } catch (e) { /* 略過 */ } }
+    load().then(function () { listenMap(); openPending(); listenSync(); listenGo(); }).catch(function (e) { console.warn('[WOS] chat live data', e); W.toast('聊天資料載入失敗：' + (e && e.message ? e.message : '')); });
   });
 
   // ============================================================
