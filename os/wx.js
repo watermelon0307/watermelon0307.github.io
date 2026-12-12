@@ -19,7 +19,7 @@
     var svg = function (d, fill) { return '<svg class="' + (fill ? 'f' : 's') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; };
     var I = {
       back: 'M15 6l-6 6 6 6', addc: 'M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 20c.6-3.4 3.2-5.5 6.5-5.5 1.3 0 2.5.3 3.5.9M18 14v6M15 17h6', chat: 'M4 12a8 7 0 1 1 3.5 5.8L4 19l1-3.6A6.8 6.8 0 0 1 4 12z', people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.5a3.3 3.3 0 0 1 0 6.4M18 14.6c2 .7 3.2 2.4 3.5 5.4',
-      compass: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM15.5 8.5l-2 5-5 2 2-5z', me: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6',
+      compass: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM15.5 8.5l-2 5-5 2 2-5z', hub: 'M10 11a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM3.5 20c.7-3.5 3.3-5.6 6.5-5.6 1 0 2 .2 2.8.6M17.2 18.6a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2zM19.1 18.4l2 2', me: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6',
       plane: 'M21.5 3L2.5 10.8l7 2.7 2.7 7L21.5 3zM9.5 13.5L21.5 3', all: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', dot: 'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z',
       moments: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 3l4.5 7.8M21 12h-9M16.5 19.8L12 12M7.5 19.8L12 12M3 12h9M7.5 4.2L12 12',
       check: 'M4 12.5l5 5L20 6.5', brush: 'M4 20c3 0 4-1.5 4-3.5a2.5 2.5 0 0 0-2.5-2.5C3.5 14 4 17 4 20zM8.5 13.5L19 3l2 2-10.5 10.5', smile: 'M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM9 10h.01M15 10h.01M8.5 14a4 4 0 0 0 7 0',
@@ -313,7 +313,7 @@
       if (themeId()) return themedHtml();
       var list = convs(), unread = list.filter(function (c) { return c.unread; });
       var h = '';
-      if (!list.length) return h + '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有對話。到角色庫認識一位，或自己建立一位，TA 的聊天就會出現在這裡。<br><button type="button" class="wx-empty-go" data-wx="lib">去角色庫</button></div></div>';
+      if (!list.length) return h + '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有對話。到「角色」分頁認識一位，或自己建立一位，TA 的聊天就會出現在這裡。<br><button type="button" class="wx-empty-go" data-wx="lib">去找角色</button></div></div>';
       var shown = filter === 'unread' ? unread : list;
       h += '<div class="wx-cur wx-glass">';
       if (filter === 'recent') {
@@ -358,7 +358,7 @@
       var art = c0.hdr ? "url('" + c0.hdr.replace(/'/g, '%27') + "')" : X.art(t.id);
       var h = '<button type="button" class="wxt-hero" data-wx="themes" aria-label="聊天主題：' + esc(t.n) + '，點一下換主題" style="background-image:' + esc(art) + '"><span class="ttl">' + esc(t.title) + '</span><span class="nm">' + esc(t.n) + '</span></button>';
       h += weekHtml(list);
-      if (!list.length) return h + '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有對話。到角色庫認識一位，或自己建立一位，TA 的聊天就會出現在這裡。<br><button type="button" class="wx-empty-go" data-wx="lib">去角色庫</button></div></div>' + musicHtml() + quickHtml();
+      if (!list.length) return h + '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有對話。到「角色」分頁認識一位，或自己建立一位，TA 的聊天就會出現在這裡。<br><button type="button" class="wx-empty-go" data-wx="lib">去找角色</button></div></div>' + musicHtml() + quickHtml();
       var top = list[0], p0 = preview(top);
       h += '<button type="button" class="wxt-pin wx-glass" data-wx="open" data-k="' + esc(top.key) + '" aria-label="最近：' + esc(top.name) + '">' + avatar(top.name, top.avatar) +
         '<span class="tx"><b>' + esc(top.name) + '</b><small' + (p0.ty ? ' class="ty"' : '') + '>' + esc(p0.t) + '</small></span>' +
@@ -519,6 +519,7 @@
     if (MOVE) layer.classList.add('wx-fx');
     // 一頁的內容由上往下依序浮現
     function enter(k) {
+      if (k === 'hub') return;   // 角色分頁是 iframe，自己有進場動畫
       if (LQ && LQ.on()) { LQ.fold(panes[k]); return; }
       if (!MOVE) return;
       var sc = panes[k].firstChild, kids = sc.querySelector('.wx-ibody') ? [sc.children[0], sc.children[1]].concat(Array.prototype.slice.call(sc.children[2].children)) : sc.children, n = Math.min(kids.length, 12);
@@ -565,7 +566,7 @@
     floor.className = 'wx-floor';
     floor.setAttribute('aria-hidden', 'true');
     layer.insertBefore(floor, onav);
-    var panes = { inbox: mkPane('inbox', '消息'), contacts: mkPane('contacts', '通訊錄'), discover: mkPane('discover', '發現'), me: mkPane('me', '我') };
+    var panes = { inbox: mkPane('inbox', '消息'), hub: mkPane('hub', '角色'), contacts: mkPane('contacts', '通訊錄'), discover: mkPane('discover', '發現'), me: mkPane('me', '我') };
     var sheet = document.createElement('div');
     sheet.className = 'wx-sheet';
     layer.insertBefore(sheet, onav);
@@ -573,7 +574,8 @@
     nav.className = 'gls wos-chatnav wx wx-nav';
     nav.setAttribute('aria-label', '聊天分頁');
     nav.style.cssText = 'position:absolute;left:16px;right:16px;bottom:20px;height:70px;padding:6px;box-sizing:border-box;border-radius:30px;display:grid;gap:4px;z-index:6';
-    var TABS = [['inbox', '消息', I.chat], ['contacts', '通訊錄', I.people], ['discover', '發現', I.compass], ['me', '我', I.me]];
+    // 「角色」＝角色搜尋（adapters.js 的 W.hubTab）：放在消息右邊
+    var TABS = [['inbox', '消息', I.chat], ['hub', '角色', I.hub], ['contacts', '通訊錄', I.people], ['discover', '發現', I.compass], ['me', '我', I.me]];
     nav.innerHTML = TABS.map(function (t) { return '<button type="button" data-wx-tab="' + t[0] + '" aria-label="' + t[1] + '">' + svg(t[2]) + '<span>' + t[1] + '</span></button>'; }).join('');
     layer.appendChild(nav);
     // 右下角的「＋」：直接新增角色（消息、通訊錄兩頁顯示；進聊天室時跟底欄一起收起）
@@ -703,6 +705,7 @@
       return sc;
     }
     function render(k, force) {
+      if (k === 'hub') return;   // 角色分頁的內容是角色搜尋（iframe），不在這裡畫
       var el = panes[k].firstChild, html;
       if (k === 'inbox') {
         var sc = buildInbox(), head = sc.children[0], body = sc.children[2], hh = headHtml(), bh = inboxHtml();
@@ -747,7 +750,7 @@
       if (n && !bd) { bd = document.createElement('span'); bd.className = 'bd'; b.appendChild(bd); }
       if (bd) { if (n) bd.textContent = n > 99 ? '99+' : String(n); else bd.remove(); }
     }
-    var ORDER = ['inbox', 'contacts', 'discover', 'me'], liq = null;
+    var ORDER = ['inbox', 'hub', 'contacts', 'discover', 'me'], liq = null;
     function setTab(k) {
       var from = ORDER.indexOf(tab), to = ORDER.indexOf(k);
       if (MOVE && from >= 0 && to >= 0 && from !== to) {
@@ -759,6 +762,8 @@
       tab = k;
       if (liq) liq.set(to < 0 ? 0 : to);
       Array.prototype.forEach.call(nav.querySelectorAll('[data-wx-tab]'), function (b) { var on = b.getAttribute('data-wx-tab') === k; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+      if (k === 'hub' && W.hubTab) W.hubTab(panes.hub, { close: function () { setTab('inbox'); } });
+      if (panes.hub.__hub) panes.hub.__hub.show(k === 'hub');
       Object.keys(panes).forEach(function (p) { panes[p].classList.toggle('on', p === k); });
       fab.classList.toggle('off', !(k === 'inbox' || k === 'contacts'));
       layer.setAttribute('data-cs-tab', k);
@@ -766,6 +771,7 @@
       if (changed) enter(k);
     }
     nav.addEventListener('click', function (e) { var b = e.target.closest('[data-wx-tab]'); if (b) setTab(b.getAttribute('data-wx-tab')); });
+    if (W.hubBack) W.hubBack(function () { return tab; }, function () { return panes.hub; }, function () { setTab('inbox'); });
 
     // 動作
     function openSheet(on) { sheet.innerHTML = on ? sheetHtml() : sheet.innerHTML; sheet.classList.toggle('on', on); if (on) { wear(sheet); var f = sheet.querySelector('button'); if (f) f.focus(); } }
@@ -790,7 +796,7 @@
       else if (a === 'q-clear') { var qi = panes.inbox.querySelector('#wx-q'); if (qi) { qi.value = ''; qi.dispatchEvent(new Event('input')); qi.focus(); } }
       else if (a === 'wt-tab') { wtab = b.getAttribute('data-f'); paint(true); }
       else if (a === 'groups') { W.go('Group.html', b); }
-      else if (a === 'lib') { W.go('Library.html', b); }
+      else if (a === 'lib') setTab('hub');   // 沒有對話時的「去找角色」：切到角色分頁
       else if (a === 'themes') openGallery();
       else if (a === 'th-pick') { var pid = b.getAttribute('data-p'); if (CS) WCS.set('warmth'); X.set({ id: pid, mono: false, follow: false }); afterTheme(true); }
       else if (a === 'th-follow') { if (CS) WCS.set('warmth'); X.set({ id: '', mono: false, follow: true }); afterTheme(true); }

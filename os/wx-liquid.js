@@ -261,12 +261,12 @@
       if (want && !has) {
         var L = document.createElement('div'), R = document.createElement('div');
         L.className = 'lq-cap lq-capL'; R.className = 'lq-cap lq-capR';
-        ['inbox', 'contacts', 'discover'].forEach(function (k) { var b = nav.querySelector('[data-wx-tab="' + k + '"]'); if (b) L.appendChild(b); });
+        ['inbox', 'hub', 'contacts', 'discover'].forEach(function (k) { var b = nav.querySelector('[data-wx-tab="' + k + '"]'); if (b) L.appendChild(b); });
         var mb = nav.querySelector('[data-wx-tab="me"]');
         if (mb) { R.appendChild(mb); var av = document.createElement('span'); av.className = 'lq-meav'; av.innerHTML = x.avatar(x.me.name, x.me.av, 'xs'); R.appendChild(av); }
         nav.appendChild(L); nav.appendChild(R); nav.classList.add('lq-nav');
       } else if (!want && has) {
-        ['inbox', 'contacts', 'discover', 'me'].forEach(function (k) { var b = nav.querySelector('[data-wx-tab="' + k + '"]'); if (b) nav.appendChild(b); });
+        ['inbox', 'hub', 'contacts', 'discover', 'me'].forEach(function (k) { var b = nav.querySelector('[data-wx-tab="' + k + '"]'); if (b) nav.appendChild(b); });
         Array.prototype.forEach.call(nav.querySelectorAll('.lq-cap'), function (c) { c.remove(); });
         nav.classList.remove('lq-nav');
       }
