@@ -357,7 +357,7 @@
   // 本體準備好、lib／venue／kit／sys 都載完後呼叫 fn(W)；已經好了就立刻呼叫。也回傳 Promise
   W.ready = function (fn) {
     if (booted) { if (typeof fn === 'function') try { fn(W); } catch (e) { warn('ready 的函式出錯：', e); } return Promise.resolve(W); }
-    var p = new Promise(function (ok) { READY.push(function () { if (typeof fn === 'function') fn(W); ok(W); }); });
+    var p = new Promise(function (ok) { READY.push(function () { try { if (typeof fn === 'function') fn(W); } catch (e) { warn('ready 的函式出錯：', e); } ok(W); }); });
     if (!booting && W.H && W.inCity()) boot();
     return p;
   };
