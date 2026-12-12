@@ -13,6 +13,7 @@
    畫面（iframe）用的介面：
      YWListenLog.map({ 代號: 角色 id })    聊天室、音樂頁載入角色後告訴這裡「代號 → 角色」（一起聽的狀態只存代號）
      YWListenLog.song(歌名, 歌手)          音樂頁自己在放的歌（外殼的播放器看不到的那種）
+     YWListenLog.solo(歌名, 歌手)          沒有一起聽、自己在聽的歌：換了一首就告訴正在聊天的 TA（/api/listen/swap）
      YWListenLog.chat([{ k: 'me'|'them', t }])  一起聽房間裡的對話（最後幾句，聽完一起寫進記憶） */
 (() => {
   "use strict";
@@ -62,9 +63,33 @@
   }
   // 外殼播放器正在放的歌：連續兩次看到同一首在放（大約 6 秒）才算聽了這首，按錯馬上切走的不算
   let seen = "";
+  // 自己在聽（沒有一起聽）的時候換了歌：告訴正在聊天的 TA（後端挑 30 分鐘內你傳過訊息的那段私聊），
+  // TA 下一次回覆就知道你換了什麼歌，聊天室留一張「你換了《歌名》」。同一首要連續放一陣子才算，按錯馬上切走的不算
+  let solo = null;
+  function soloSong(title, artist) {
+    title = clip(title, 80); artist = clip(artist, 60);
+    if (!title) return false;
+    const now = Date.now();
+    if (solo && solo.title === title) { solo.at = now; return false; }
+    const prev = solo;
+    solo = { title, artist, at: now };
+    if (!prev || now - prev.at > 20 * 60000) return false;
+    post("/api/listen/swap", { song: { title, artist }, from: prev.title });
+    return true;
+  }
+  let soloSeen = "";
   function tick() {
     const s = session();
-    if (!s) { seen = ""; return; }
+    if (!s) {
+      seen = "";
+      let st0 = null;
+      try { const M = window.WarmthOS && window.WarmthOS.music; st0 = M && M.state; } catch { st0 = null; }
+      const so0 = st0 && st0.song && st0.playing ? st0.song : null, id0 = so0 ? clip(so0.name, 80) : "";
+      if (id0 && id0 === soloSeen) soloSong(so0.name, so0.artist);
+      soloSeen = id0;
+      return;
+    }
+    solo = null; soloSeen = "";
     s.end = Date.now();
     let st = null;
     try { const M = window.WarmthOS && window.WarmthOS.music; st = M && M.state; } catch { st = null; }
@@ -87,6 +112,8 @@
       setTimeout(tick, 50);
     },
     song(title, artist) { const s = session(); return s ? addSong(s, title, artist) : false; },
+    /** 音樂頁自己在放的歌（沒有一起聽的時候）：換歌時告訴正在聊天的 TA */
+    solo(title, artist) { return session() ? false : soloSong(title, artist); },
     chat(list) {
       const s = session();
       if (!s || !Array.isArray(list)) return;

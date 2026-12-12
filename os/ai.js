@@ -301,6 +301,10 @@
     if (im) {
       h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">不填的話，TA 傳的照片是一張有顏色和一句話的拍立得卡片。填了 OpenAI Images 相容的服務，才會真的生成照片（每天最多 ' + esc(im.dailyCap) + ' 張，今天用了 ' + esc(im.usedToday || 0) + ' 張）。不會生成人像。</p>' +
         field('im-base', '服務網址', im.baseUrl, 'https://api.openai.com/v1', 'url') + field('im-key', 'API Key', im.apiKey, '', 'text', true) + field('im-model', '模型', im.model, 'gpt-image-1') +
+        // 預設提示詞：每次生成都自動接在提示詞後面（例如固定一種畫風）；清空再儲存就不加
+        '<label class="fld"><span>預設提示詞（選填）</span><span class="inp has-eye"><input id="im-style" type="text" maxlength="200" value="' + esc(im.stylePrompt || '') + '" placeholder="例：水彩風格，柔和光" autocomplete="off" spellcheck="false">' +
+          '<button type="button" class="eye" data-act="im-style-clr" aria-label="清除預設提示詞">' + ico('x') + '</button></span></label>' +
+        '<p class="note" style="margin:-4px 2px 12px">每次生成照片，都會自動接在提示詞的最後面（像是固定的畫風、光線）。清空再按「儲存」就不加。</p>' +
         '<div class="row2"><button type="button" class="btn" data-act="im-test">測試生成一張</button><button type="button" class="btn p" data-act="im-save">儲存</button></div><div id="im-res" aria-live="polite"></div></div>';
     } else h += '<div class="gc empty">讀不到照片設定。</div>';
     // 聲音：金鑰搬到「設定 → 聲音與通話 → 聲音服務」（那裡可以連接、更換、移除，也能用名字挑聲音）；這裡只留一條路過去
@@ -374,7 +378,7 @@
     window.YWStudio.open({ key: ck === 'warmth-auto' ? 'afterglow' : ck, current: cur ? cur.model : '', use: cur ? pickCore : null });
   }
   function ico(n) {
-    var d = { plus: 'M12 5v14M5 12h14', pulse: 'M3 12h4l2.5-6 4 12 2.5-6H21', trash: 'M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9 7V4h6v3', star: 'M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z', edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z' }[n] || '';
+    var d = { plus: 'M12 5v14M5 12h14', pulse: 'M3 12h4l2.5-6 4 12 2.5-6H21', trash: 'M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9 7V4h6v3', star: 'M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z', edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', x: 'M6 6l12 12M18 6L6 18' }[n] || '';
     return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>';
   }
   function field(id, label, val, ph, type, secret) {
@@ -727,8 +731,9 @@
     else if (a === 'live') { readInputs(); ed.model = b.getAttribute('data-v'); ed.test = null; renderEditor(true); }
     else if (a === 'ed-test') runTest();
     else if (a === 'ed-save') save();
+    else if (a === 'im-style-clr') { var ist = $('#im-style'); if (ist) { ist.value = ''; ist.focus(); } }
     else if (a === 'im-save' || a === 'im-test') {
-      var bodyI = { baseUrl: $('#im-base').value, apiKey: $('#im-key').value, model: $('#im-model').value };
+      var bodyI = { baseUrl: $('#im-base').value, apiKey: $('#im-key').value, model: $('#im-model').value, stylePrompt: $('#im-style') ? $('#im-style').value : undefined };
       var res = $('#im-res');
       res.innerHTML = resultHtml('wait');
       api('/api/settings/image', { method: 'PUT', body: bodyI }).then(function (d) {

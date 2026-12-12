@@ -200,6 +200,20 @@
   .dk-row.me .dk-mark, .dk-card.me .dk-mark{ color:rgba(209,185,145,.62); }
   .dk-tx{ margin:0; white-space:pre-wrap; word-break:break-word; font-family:var(--serif); font-size:19px; line-height:1.78; letter-spacing:.03em; color:#F6F8FC;
     text-shadow:0 1px 10px rgba(6,10,24,.55); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:8; overflow:hidden; }
+  /* 語音訊息：語音條（播放鈕、波形、秒數），按了就播；下面是轉文字 */
+  .dk-vq{ gap:14px; }
+  .dk-vb{ display:flex; align-items:center; gap:10px; width:100%; min-height:52px; padding:8px 14px 8px 8px; border:0; border-radius:26px; color:#F6F8FC; font:inherit; cursor:pointer;
+    background:linear-gradient(180deg, hsla(var(--h),80%,86%,.26), hsla(var(--h),70%,60%,.14)); box-shadow:inset 0 0 0 1px rgba(236,241,248,.32), inset 0 1px 0 rgba(255,255,255,.6); }
+  .dk-vb:active{ transform:scale(.98); }
+  .dk-vp{ flex:none; width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.9); color:hsl(var(--h),45%,30%); }
+  .dk-vp svg{ width:15px; height:15px; fill:currentColor; }
+  .dk-vp .ps{ display:none; } .dk-vb.on .dk-vp .pl{ display:none; } .dk-vb.on .dk-vp .ps{ display:block; }
+  .dk-vw{ flex:1; min-width:0; height:28px; display:flex; align-items:center; gap:3px; }
+  .dk-vw i{ flex:1; max-width:4px; min-width:2px; border-radius:2px; background:rgba(246,248,252,.78); transform-origin:center; }
+  .dk-vb.on .dk-vw i{ animation:dkVw .9s ease-in-out infinite alternate; }
+  @keyframes dkVw{ from{ transform:scaleY(.45); } to{ transform:scaleY(1.05); } }
+  .dk-vs{ flex:none; font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:.04em; }
+  .dk-vt{ margin:0; white-space:pre-wrap; word-break:break-word; font-family:var(--serif); font-size:15px; line-height:1.7; color:rgba(246,248,252,.86); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:6; overflow:hidden; }
   .dk-tx.s1{ font-size:22px; line-height:1.7; } .dk-tx.s3{ font-size:16.5px; -webkit-line-clamp:10; } .dk-tx.s4{ font-size:14.5px; line-height:1.7; -webkit-line-clamp:12; }
   .dk-who{ flex:none; display:flex; align-items:center; gap:10px; padding:10px 20px 20px; }
   .dk-av{ flex:none; width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; font-size:14px; font-weight:700;
@@ -313,6 +327,55 @@
 
   // ── 玻璃卡：排成一圈，手指左右拖＝轉圈、上下拖＝傾斜、點一下＝翻面 ──
   var DK = { n: 0, step: 360, snap: 360, R: 0, th: 0, v: 0, rx: 0, mode: 'idle', target: 0, items: [], els: [], front: 0 }, flips = {}, draf = 0, dlast = 0, dg2 = null, RADN = Math.PI / 180;
+  // ---------- 語音訊息：語音條＋直接播（TA 的聲音走 /api/tts；沒有雲端聲音就用系統朗讀，〔輕笑〕這類標記不唸出來） ----------
+  function voiceHTML(it, who) {
+    var h = 0, k, bars = '', n = 22, d = Math.max(1, Math.min(60, it.dur | 0 || 1));
+    for (k = 0; k < String(it.id).length; k++) h = (h * 31 + String(it.id).charCodeAt(k)) >>> 0;
+    for (k = 0; k < n; k++) { h = (h * 1103515245 + 12345) >>> 0; bars += '<i style="height:' + (26 + (h >>> 8) % 70) + '%;animation-delay:-' + ((k * 0.13) % 0.9).toFixed(2) + 's"></i>'; }
+    return '<div class="dk-q dk-vq"><button type="button" class="dk-vb' + (vp.id === it.id ? ' on' : '') + '" data-vplay="' + esc(it.id) + '" aria-pressed="' + (vp.id === it.id) + '" aria-label="' + esc('播放' + who + '的語音，' + d + ' 秒') + '">' +
+      '<span class="dk-vp" aria-hidden="true"><svg class="pl" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg><svg class="ps" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></span>' +
+      '<span class="dk-vw" aria-hidden="true">' + bars + '</span><span class="dk-vs">' + d + '″</span></button>' +
+      '<p class="dk-vt">' + esc(it.text) + '</p></div>';
+  }
+  var vp = { id: '', a: null, u: '' };
+  function vpMark() { Array.prototype.forEach.call(document.querySelectorAll('.dk-vb'), function (b) { var on = b.getAttribute('data-vplay') === vp.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); }
+  function stopV() {
+    if (vp.a) { try { vp.a.pause(); } catch (e) { /* 略過 */ } vp.a = null; }
+    if (vp.u) { try { URL.revokeObjectURL(vp.u); } catch (e) { /* 略過 */ } vp.u = ''; }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* 略過 */ }
+    vp.id = ''; vpMark();
+  }
+  function playV(id) {
+    if (vp.id === id) { stopV(); return; }
+    stopV();
+    var it = (F ? F.list() : []).filter(function (x) { return x.id === id; })[0];
+    if (!it) return;
+    vp.id = id; vpMark();
+    var raw = it.raw || it.text, top = null;
+    try { top = window.top; } catch (e) { top = null; }
+    var Y = top && top.YWVfx, plain = Y && Y.has(raw) ? Y.toTts(raw, '') : it.text;
+    function speak() {
+      if (vp.id !== id) return;
+      var S = window.speechSynthesis;
+      if (!S || !window.SpeechSynthesisUtterance) { stopV(); return; }
+      var u = new SpeechSynthesisUtterance(plain); u.lang = 'zh-TW';
+      u.onend = u.onerror = function () { if (vp.id === id) stopV(); };
+      try { S.cancel(); S.speak(u); } catch (e) { stopV(); }
+    }
+    // 自己的語音、或找不到聊天的後端：用系統朗讀
+    if (it.from === 'me' || !it.charId || !top || !top.fetch) { speak(); return; }
+    top.fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: raw, characterId: it.charId }) })
+      .then(function (r) { return r && r.status === 200 ? r.blob() : null; }).catch(function () { return null; })
+      .then(function (b) {
+        if (vp.id !== id) return;
+        if (!b || !b.size) { speak(); return; }
+        var a = new Audio(); vp.a = a; vp.u = URL.createObjectURL(b);
+        a.onended = function () { if (vp.id === id) stopV(); };
+        a.onerror = function () { if (vp.id === id) { vp.a = null; speak(); } };
+        a.src = vp.u;
+        var pr = a.play(); if (pr && pr.catch) pr.catch(function () { if (vp.id === id) { vp.a = null; speak(); } });
+      });
+  }
   function cardHTML(it, n, i, t) {
     var me = it.from === 'me', who = me ? T('fav.me', '我') : (it.charName || T('fav.char', 'TA')), len = Array.from(String(it.text)).length;
     var sz = len <= 26 ? 's1' : (len <= 64 ? '' : (len <= 120 ? 's3' : 's4'));
@@ -322,7 +385,7 @@
     return '<article class="dk-card' + (me ? ' me' : '') + (flips[it.id] ? ' flipped' : '') + '" data-id="' + esc(it.id) + '" style="--h:' + t[0] + '"><div class="dk-flip"><div class="dk-slab"></div>' +
       '<div class="dk-face front">' +
         '<div class="dk-top"><span class="dk-ro">' + roman(n - i) + '.</span><span class="dk-date">' + esc(when(it.at)) + '</span></div>' +
-        '<div class="dk-q"><span class="dk-mark">“</span><p class="dk-tx ' + sz + '">' + esc(it.text) + '</p></div>' +
+        (it.kind === 'voice' ? voiceHTML(it, who) : '<div class="dk-q"><span class="dk-mark">“</span><p class="dk-tx ' + sz + '">' + esc(it.text) + '</p></div>') +
         '<div class="dk-who"><span class="dk-av">' + esc(Array.from(who)[0] || '·') + '</span><span class="dk-nm"><b>' + esc(who) + '</b><small>' + esc(it.note || T('fav.kept', '留下來的一句話')) + '</small></span>' +
         '<span class="dk-turn"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/></svg></span></div>' +
       '</div>' +
@@ -417,6 +480,8 @@
     kickDeck();
   }
   dstage.addEventListener('pointerup', dup);
+  // 用鍵盤（Enter／空白鍵）按語音條：點擊事件 detail 是 0（手指、滑鼠已經在 pointerup 處理過）
+  dstage.addEventListener('click', function (e) { if (e.detail !== 0) return; var vb = e.target && e.target.closest ? e.target.closest('[data-vplay]') : null; if (vb) playV(vb.getAttribute('data-vplay')); });
   dstage.addEventListener('pointercancel', dup);
   function tapCard(t) {
     if (!t || !t.closest) return;
@@ -424,6 +489,8 @@
     if (!card) { closeDeck(); return; }                    // 點卡片外面＝收回去
     var idx = DK.els.indexOf(card), id = card.getAttribute('data-id');
     if (idx !== DK.front) { rotateTo(idx); return; }       // 點旁邊的卡＝把它轉到前面
+    var vb = t.closest('[data-vplay]');
+    if (vb) { playV(vb.getAttribute('data-vplay')); return; }
     var del = t.closest('[data-del]'), nt = t.closest('[data-note]');
     if (del && F) { delete flips[id]; F.remove(id); render(true); return; }
     if (nt) { editing = id; render(true); return; }
@@ -478,6 +545,7 @@
   function slashTo(o) { if (window.WarmthFX) window.WarmthFX.slash(o); else if (o.mid) o.mid(); }
   function closeDeck() {
     if (busy) return;
+    stopV();
     busy = true;
     slashTo({ label: T('fav.title', '收藏夾'), dir: -1, mid: function () { busy = false; open = ''; editing = ''; render(); } });
   }

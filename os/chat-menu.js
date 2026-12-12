@@ -385,7 +385,9 @@
       }
       if (k === 'fav') {
         closeSheet();
-        var F = window.WarmthFavorites, ok = F && F.add({ text: m.sub ? txt + '\n（' + m.sub + '）' : txt, from: m.from === 'me' ? 'me' : 'char', charId: ch && ch.id, charName: ch && ch.name, at: m.ts });
+        // 語音訊息收成「語音」：收藏夾畫成語音條（播放、波形、秒數），可以直接播
+        var fv = m.voice ? { kind: 'voice', dur: m.voice.dur, raw: m.voice.raw || m.voice.tx } : {};
+        var F = window.WarmthFavorites, ok = F && F.add(Object.assign({ text: m.sub ? txt + '\n（' + m.sub + '）' : txt, from: m.from === 'me' ? 'me' : 'char', charId: ch && ch.id, charName: ch && ch.name, at: m.ts }, fv));
         if (sid && m.from !== 'me') api('/api/messages/' + mid + '/keep', { body: {} }).catch(function () {});
         flash(ok ? '已收藏，在「收藏夾」可以看到' : F ? '這則已經收藏過了' : '收藏夾還沒載入，再試一次');
         if (ok) tutE('message_favorited');
