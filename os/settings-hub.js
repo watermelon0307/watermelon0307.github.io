@@ -16,7 +16,7 @@
   var CATS = [
     { k: 'look', n: '外觀與主題', s: '介面工作室、系統配色、裝扮、動效', c: ['#C9A7FF', '#7B6BFF'], d: 'M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9-8.5-9zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01' },
     { k: 'notify', n: '通知與聲音', s: '訊息通知、通知預覽、深夜勿擾、鈴聲', c: ['#FFC15E', '#FF7A59'], d: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4' },
-    { k: 'companion', n: '陪伴與聊天', s: '回覆長度、用語、18+、黑名單、桌寵', c: ['#FF9EC0', '#E0609A'], d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' },
+    { k: 'companion', n: '陪伴與聊天', s: '誰可以主動找你、回覆長度、用語、黑名單', c: ['#FF9EC0', '#E0609A'], d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' },
     { k: 'account', n: '帳號與錢包', s: '帳號與身分、雲端存檔、會員、語言', c: ['#F6EBD0', '#B8955A'], d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0' },
     { k: 'service', n: '連線與服務', s: 'AI 服務、外部服務、網易雲、診斷', c: ['#8FD3FF', '#4F7BFF'], d: 'M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0zM12 16v5' },
     { k: 'device', n: '這台裝置與資料', s: '加入主畫面、這台手機、備份與還原', c: ['#A8E6D8', '#3F9C8C'], d: 'M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM11 17.5h2' },
@@ -26,7 +26,7 @@
   function catS(c) { return T('set.cat.' + c.k + '.s', c.s); }
   var BY_ID = { frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look',
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
-    widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion',
+    widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion',
     identity: 'account', security: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', ai: 'service', mcp: 'service', diag: 'service',
     install: 'device', device: 'device', backup: 'device', restore: 'device', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
   var BY_TEXT = [
@@ -236,8 +236,52 @@
       return t;
     }
     // adapters.js 加的列（不是 React 的）：頭像框工坊接在「裝扮空間」後面、轉場與動效接在「流暢優先」後面；系統配色那一列放在「外觀」卡片最上面
+    // 陪伴與聊天：「誰可以主動找你」（os/Proactive.html），放在「角色之間會私下聊天」前面；副標寫現在選的是哪一種、幾位角色可以主動找你
+    var initRow = null, initDv = null, initSub = '';
+    var INIT_MODE = { all: '都可以', chatted: '只有你主動聊過的角色', none: '全部都不要' };
+    function initPaint() {
+      if (!initRow) return;
+      var rs = initRow.querySelector('.rs'); if (rs) rs.textContent = initSub || '可以禁止角色主動傳訊息、打電話、發動態，省 AI 額度';
+    }
+    function initLoad() {
+      if (!W.api) return;
+      W.api('/api/proactive').then(function (r) {
+        var n = (r && r.chars || []).filter(function (c) { return c.ok; }).length;
+        initSub = (INIT_MODE[r && r.mode] || INIT_MODE.all) + '・現在 ' + n + ' 位角色可以主動找你';
+        // 私下聊天那一列（存在這一頁的 localStorage）跟真正的開關對齊
+        try { var o = JSON.parse(localStorage.getItem('warmth.settings') || '{}') || {}; if (r && typeof r.aiChats === 'boolean' && o.priv !== r.aiChats) { o.priv = r.aiChats; localStorage.setItem('warmth.settings', JSON.stringify(o)); } var I = W.instance && W.instance(); if (I && I.state && typeof r.aiChats === 'boolean' && I.state.priv !== r.aiChats) I.setState({ priv: r.aiChats }); } catch (e) { /* 略過 */ }
+        initPaint();
+      }, function () { /* 舊版後端：照預設的說明 */ });
+    }
+    function initRowPut() {
+      var pv = sc.querySelector('[data-wos="priv"]');
+      if (!pv || !pv.parentNode) return;
+      if (!initRow) {
+        initRow = document.createElement('button');
+        initRow.type = 'button'; initRow.className = 'row'; initRow.setAttribute('data-wos', 'initpolicy');
+        initRow.setAttribute('data-sh-keys', '主動 主動訊息 主动 主动消息 誰可以主動找你 省額度 省额度 額度 用量 API 禁止 角色主動 打電話 動態 串門 proactive');
+        initRow.innerHTML = '<span class="tile">' + icon('M12 4.5a5.5 5.5 0 0 0-5.5 5.5v3.2L5 16h14l-1.5-2.8V10A5.5 5.5 0 0 0 12 4.5zM10 19a2 2 0 0 0 4 0M4 4l16 16') + '</span>' +
+          '<span style="flex:1;min-width:0"><span class="rt">誰可以主動找你</span><span class="rs"></span></span>' + CHEV;
+        initRow.addEventListener('click', function () { W.go('Proactive.html', initRow); });
+        initPaint(); initLoad();
+      }
+      if (!initDv) { initDv = document.createElement('div'); initDv.className = 'dv'; }
+      if (initRow.nextElementSibling !== initDv || initDv.nextElementSibling !== pv) {
+        pv.parentNode.insertBefore(initRow, pv);
+        pv.parentNode.insertBefore(initDv, pv);
+      }
+    }
+    ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { if (initRow) initLoad(); }); });
+    // 「角色之間會私下聊天」那個開關原本只存在這一頁：按了之後也寫進真正的開關（使用者資料 aiChats，打開 TA 的手機時看這個）
+    sc.addEventListener('click', function (e) {
+      if (!(e.target.closest && e.target.closest('[data-wos="priv"] [role="switch"]')) || !W.api) return;
+      setTimeout(function () {
+        var on = true; try { on = (JSON.parse(localStorage.getItem('warmth.settings') || '{}') || {}).priv !== false; } catch (x) { on = true; }
+        W.api('/api/proactive', { method: 'PUT', body: { aiChats: on } }).then(function () { initLoad(); }, function () { /* 舊版後端 */ });
+      }, 80);
+    });
     function adopt() {
-      betaRowPut(); footPut();
+      betaRowPut(); footPut(); initRowPut();
       var dress = sc.querySelector('#stdress'), motion = sc.querySelector('#stmotion');
       if (dress && toneRow.parentNode !== dress) {
         var tdv = document.createElement('div'); tdv.className = 'dv';

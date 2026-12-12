@@ -101,3 +101,7 @@ html.wk #crroot .ce-vrow.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var
 .ce-vr input:focus-visible ~ .ce-vdot { outline: 2px solid var(--acc); outline-offset: 2px; }
 .ce-vact { margin-top: 16px; }
 .ce-vact .cr-btn[disabled] { opacity: .45; }
+/* 串門頁：「誰可以主動找你」擋下時的說明與連結；角色設定頁的「主動找你」卡片 */
+.ce-vwhy .ce-vlink { display: inline-block; margin-top: 6px; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 800; color: var(--acc); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ce-init .cr-sw { margin-top: 0; }
+.ce-init .cr-sw small { white-space: normal; }
