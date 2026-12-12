@@ -23712,6 +23712,64 @@ function ywRelOf(e, ch) {
     dm: !off && rs.dm !== false, voice: !off && rs.voice !== false, group: !(blocked || blockedMe || gone) && rs.group !== false, proactive: !off && rs.proactive !== false && rs.dm !== false };
 }
 function ywRelOff(e, ch, what) { return !ywRelOf(e, ch)[what]; }
+/* ── 誰可以主動找你（os/Proactive.html，設定 → 陪伴與聊天）──────────────────────
+   總開關 yw:initMode（資料庫設定，跟著雲端存檔走）：all＝都可以（預設，跟以前一樣）｜chatted＝只有你主動聊過的｜none＝全部都不要。
+   每位角色自己的開關沿用 data.proactiveOff（角色設定、聊天設定、舊版設定頁都是同一個欄位）。
+   「你主動聊過」＝你自己在 TA 的一對一聊天裡傳過至少一則訊息：角色先傳的、系統訊息、戳一戳這類動作、匯入的聊天記錄、已經刪掉（清空）的都不算。
+   被擋下的角色：下面這些「TA 自己在背景花 AI 額度」的事，在送出 AI 請求之前就擋（排程時不排、排好的送出前取消）：
+     主動訊息（含早安晚安、關心、追問約定、節日紅包、送禮）、主動來電、自己發動態、自己去留言、TA 熟人的留言、留紙條、感知叫醒；
+     另外在各自的地方擋：自己去串門／被選去串門、角色之間私下聊天、每天的生活紀錄（足跡、作品、夢、自我描述）、寫信、情侶空間邀請。
+   不擋（你先做了什麼、或你們約好的）：你傳訊息時 TA 照常回、回你的留言和紙條、提醒、叫醒電話、監督計畫、約會、你按的「現在去串門」。 */
+const ywInitJobs = /* @__PURE__ */ new Set(["proactive", "greeting", "care", "festival", "gift_give", "gift_hint", "home_note", "promise_checkin", "char_post", "char_comment", "npc_comment", "percept"]);
+function ywInitMode(e) {
+  const m = e.db.getSetting("yw:initMode", "all");
+  return m === "chatted" || m === "none" ? m : "all";
+}
+function ywInitChatted(e, id) {
+  return !!id && !!e.db.get("SELECT m.id FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.type = 'direct' AND c.members = ? AND m.sender = 'user' AND m.kind NOT IN ('system', 'action') AND m.deleted_at IS NULL AND json_extract(m.meta, '$.imported') IS NULL LIMIT 1", JSON.stringify([id]));
+}
+function ywInitOf(e, ch) {
+  if (!ch || hg(ch.kind)) return { ok: false, why: "npc" };
+  if (ch.data && ch.data.proactiveOff) return { ok: false, why: "off" };
+  const m = ywInitMode(e);
+  if (m === "none") return { ok: false, why: "none" };
+  if (m === "chatted" && !ywInitChatted(e, ch.id)) return { ok: false, why: "unchatted" };
+  return { ok: true, why: "" };
+}
+function ywInitOff(e, ch) {
+  return !ywInitOf(e, ch).ok;
+}
+// 排程、送出前都問這一個：回 true＝這件事不要做（回你留言的那種 char_comment 不算主動）
+function ywInitJobOff(e, type, cid, p) {
+  if (!cid || !ywInitJobs.has(type)) return false;
+  if (type === "char_comment" && p && p.replyTo) {
+    const r = e.db.get("SELECT author_type FROM comments WHERE id = ?", String(p.replyTo));
+    if (r && r.author_type === "user") return false;
+  }
+  return ywInitOff(e, zA(e.db, cid));
+}
+// 改了開關之後：被擋下的角色，排好還沒做的取消；可以的角色補排主動訊息
+function ywInitSweep(e) {
+  const ty = [...ywInitJobs], q = ty.map(() => "?").join(",");
+  let n = 0;
+  for (const j of e.db.all(`SELECT id, type, character_id, payload FROM jobs WHERE status = 'pending' AND character_id IS NOT NULL AND type IN (${q})`, ...ty)) if (ywInitJobOff(e, j.type, j.character_id, st(j.payload, {}))) e.db.run("UPDATE jobs SET status = 'cancelled', last_error = 'init' WHERE id = ?", j.id), n++;
+  try {
+    M1(e);
+  } catch (x) {
+    console.warn("[init] 補排", x);
+  }
+  return n;
+}
+function ywInitView(e) {
+  const mode = ywInitMode(e), T = e.data.tuning.proactive, u = ot(e.db);
+  const chars = En(e.db).filter((c) => c.kind !== "npc" && !(c.data && c.data.sandbox)).map((c) => {
+    const d = c.data || {}, st0 = ywInitOf(e, c), rs = ywRelOf(e, c), cap = typeof d.proactiveDailyCap == "number" ? d.proactiveDailyCap : null;
+    const rel = rs.blocked ? "blocked" : rs.blockedMe ? "blockedMe" : rs.paused ? "paused" : rs.unfriend ? "unfriend" : rs.proactive ? "" : "restrict";
+    const capEff = ywProCap(cap == null ? T.dailyCap : Math.min(T.dailyCapMax, Math.max(0, cap)));
+    return { id: c.id, name: c.name, avatar: c.avatar ?? null, kind: c.kind, allow: !d.proactiveOff, cap, capEff: typeof capEff == "number" ? capEff : T.dailyCap, still: d.activeness === 0, callOff: d.proactiveCallOff === true, chatted: ywInitChatted(e, c.id), ok: st0.ok && !rel, why: st0.ok ? rel ? "rel" : "" : st0.why, rel, visit: ywVisitCfg(c).freq };
+  });
+  return { mode, chars, capDefault: T.dailyCap, capMax: T.dailyCapMax, freeMax: YW_PRO_FREE_MAX, aiChats: u.aiChats !== false };
+}
 // 動態（朋友圈、ANGEL.NET、推薦）：拉黑（有勾「同時隱藏動態與推薦」）、被拉黑、取消關注、隱藏、刪除好友
 function ywRelFeedOff(e, ch) {
   const d = ch && ch.data || {}, r = d.rel || {}, bm = d.blockedMe;
@@ -23943,6 +24001,7 @@ async function tu(e, A) {
 }
 function $t(e, A, t, i = {}, n = null) {
   if (n && I7(A) && yr(e.db, n)) return "";
+  if (n && ywInitJobOff(e, A, n, i)) return "";   // 誰可以主動找你：被擋下的角色不排進計畫（見 ywInitOf）
   const s = Ze("j_");
   return e.db.run("INSERT INTO jobs(id, type, character_id, run_at, payload, created_at) VALUES(?,?,?,?,?,?)", s, A, n, Math.round(t), JSON.stringify(i), e.now().getTime()), s;
 }
@@ -30417,7 +30476,7 @@ function b1(e, A, t) {
 }
 function ip(e, A) {
   const t = zA(e.db, A);
-  return !t || hg(t.kind) || t.data.proactiveOff || ywRelOff(e, t, "proactive") ? 0 : SpA(t.data.personality.clingy, t.data.activeness);
+  return !t || hg(t.kind) || t.data.proactiveOff || ywRelOff(e, t, "proactive") || ywInitOff(e, t) ? 0 : SpA(t.data.personality.clingy, t.data.activeness);
 }
 const S1 = { multiplier: (e, A) => 1 };
 function ur(e, A, t) {
@@ -30542,7 +30601,7 @@ function ywPushDue(e, j, stale) {
 }
 async function ywPushDeliver(e, A) {
   const i = zA(e.db, A);
-  if (!i || hg(i.kind) || ywRelOff(e, i, "proactive")) return false;
+  if (!i || hg(i.kind) || ywRelOff(e, i, "proactive") || ywInitOff(e, i)) return false;
   const n = e.data.tuning.proactive, s = HC(e, A), a = e.now();
   if (s.lastUserAt && a.getTime() - s.lastUserAt < n.skipIfUserActiveWithinMin * 6e4) return ur(e, A), false;
   await RS(e, A);
@@ -30560,7 +30619,7 @@ async function ywPushDeliver(e, A) {
 }
 async function zeA(e, A, t = "") {
   const i = zA(e.db, A);
-  if (!i || hg(i.kind) || ywRelOff(e, i, "proactive")) return false;
+  if (!i || hg(i.kind) || ywRelOff(e, i, "proactive") || ywInitOff(e, i)) return false;
   const n = e.data.tuning.proactive, s = HC(e, A), a = e.now();
   if (s.lastUserAt && a.getTime() - s.lastUserAt < n.skipIfUserActiveWithinMin * 6e4) return ur(e, A), false;
   const r = VeA(e, A), g = ZF(r, n);
@@ -30586,7 +30645,7 @@ async function tSA(e, A) {
 const iSA = "想聽聽你的聲音", nSA = { morning: "對方差不多這個時間會醒來（你從平常的聊天時間知道的），傳一句早安，自然一點", night: "對方差不多要睡了，傳一句晚安或睡前的話" };
 async function XeA(e, A, t) {
   const i = zA(e.db, A);
-  if (!i || hg(i.kind)) return false;
+  if (!i || hg(i.kind) || ywInitOff(e, i)) return false;
   const n = nSA[t];
   return Dc(e, A, "greeting", n).ok ? (await N1(e, A, "greeting", n)).outcome === "sent" : false;
 }
@@ -30641,7 +30700,7 @@ function ywPerceptAsleep(e) {
   return s < t ? m >= s && m < t : m >= s || m < t;
 }
 function ywPerceptWho(e, P) {
-  const set = P.settings(), all = En(e.db).filter((c) => !hg(c.kind) && !c.data.proactiveOff && !ywRelOff(e, c, "proactive"));
+  const set = P.settings(), all = En(e.db).filter((c) => !hg(c.kind) && !c.data.proactiveOff && !ywRelOff(e, c, "proactive") && !ywInitOff(e, c));
   if (Array.isArray(set.who) && set.who.length) {
     const c = set.who.map((id) => all.find((x) => x.id === id)).filter(Boolean);
     if (c.length) return c[0];
@@ -30712,7 +30771,7 @@ async function ywPerceptRun(e, C, B) {
   };
   if (!P || !A) return fin("slept");
   const i = zA(e.db, A);
-  if (!i || hg(i.kind) || i.data.proactiveOff || ywRelOff(e, i, "proactive")) return fin("slept");
+  if (!i || hg(i.kind) || i.data.proactiveOff || ywRelOff(e, i, "proactive") || ywInitOff(e, i)) return fin("slept");
   const n = e.data.tuning.proactive, s = HC(e, A), now = e.now().getTime(), note = String(B.note || "").slice(0, 1500);
   if (s.lastUserAt && now - s.lastUserAt < n.skipIfUserActiveWithinMin * 6e4) return back();   // 正在聊：近況會在聊天裡自然帶到
   if (P.settings().quiet && ywPerceptAsleep(e)) return back();   // 她睡覺的時段：紙條留到早上
@@ -31100,6 +31159,7 @@ async function EtA(e) {
   const A = e.data.tuning.living.moments, t = e.now(), i = utA(t);
   let n = 0;
   for (const s of En(e.db)) {
+    if (ywInitOff(e, s)) continue;   // 誰可以主動找你：被擋下的角色不自己發動態
     if (e.db.get("SELECT id FROM jobs WHERE type = 'char_post' AND character_id = ? AND status IN ('pending','running') AND run_at <= ?", s.id, t.getTime())) continue;
     const a = e.db.all("SELECT created_at FROM posts WHERE author_type = 'character' AND author_id = ? AND created_at >= ?", s.id, i).map((C) => C.created_at), r = e.db.getSetting(`moments_done:${s.id}`, { date: "", done: [] }), g = r.date === Ye(t) ? r.done : [], I = ESA(nb(e, s.id).filter((C) => !g.includes(C)), a, t.getTime(), A);
     if (I.length) {
@@ -33865,7 +33925,8 @@ async function ZkA(e, A) {
   n.setHours(0, 0, 0, 0);
   const s = e.db.all("SELECT a, b, created_at FROM ai_chats WHERE created_at >= ?", n.getTime() - kiA).map((y) => ({ a: y.a, b: y.b, at: y.created_at }));
   if (s.some((y) => y.at >= n.getTime() && (y.a === A.id || y.b === A.id))) return;
-  const a = En(e.db).filter((y) => y.id !== A.id && ywRelOf(e, y).group);   // 被你拉黑、刪除好友的角色不會在角色之間的聊天裡出現
+  if (ywInitOff(e, A)) return;   // 誰可以主動找你：被擋下的角色不寫新的私下聊天，也不會被找來聊
+  const a = En(e.db).filter((y) => y.id !== A.id && ywRelOf(e, y).group && !ywInitOff(e, y));   // 被你拉黑、刪除好友的角色不會在角色之間的聊天裡出現
   if (!a.length) return;
   const r = e.db.all("SELECT a, b, description FROM relations WHERE a = ? OR b = ?", A.id, A.id), g = (y, S) => r.find((b) => b.a === y && b.b === S)?.description ?? "", I = a.map((y) => ({ a: A.id, b: y.id, aSeesB: g(A.id, y.id), bSeesA: g(y.id, A.id) })), C = I.filter((y) => y.aSeesB || y.bSeesA), B = new Set(e.db.all("SELECT DISTINCT c.members FROM conversations c JOIN messages m ON m.conversation_id = c.id WHERE c.type = 'direct' AND m.sender = 'user'").flatMap((y) => {
     try {
@@ -34205,7 +34266,7 @@ async function jiA(e, A) {
   const f = rvA({ firstAt: Hf(e, A).firstAt, togetherSince: pvA(e, A), now: s }, n), m = /* @__PURE__ */ new Set([...C.anniversaries, ...I.filter((J) => J.reason === "anniversary" && J.anniversary).map((J) => rD(J.createdAt, J.anniversary))]), p = f && !m.has(rD(f.on, f.label)) ? f : null, y = `letters:rolled:${A}`, S = Ye(e.now());
   let b = null;
   e.db.getSetting(y, "") !== S && (b = e.rand(), e.db.setSetting(y, S));
-  const L = gvA({ now: s, taLetterTimes: d, anniversary: p, pendingUserLetterAt: E?.createdAt ?? null, daysKnown: Hf(e, A).days, lastCrisisAt: wvA(e, A), roll: b, initiativeOff: !!t.data.proactiveOff || ywRelOff(e, t, "proactive"), unreadFromTa: I.some((J) => J.readAt === null) }, n);
+  const L = gvA({ now: s, taLetterTimes: d, anniversary: p, pendingUserLetterAt: E?.createdAt ?? null, daysKnown: Hf(e, A).days, lastCrisisAt: wvA(e, A), roll: b, initiativeOff: !!t.data.proactiveOff || ywRelOff(e, t, "proactive") || ywInitOff(e, t), unreadFromTa: I.some((J) => J.readAt === null) }, n);
   if (!L.write) return null;
   i.add(A);
   const x = Go(e);
@@ -34232,7 +34293,7 @@ async function jiA(e, A) {
   }
 }
 async function yvA(e) {
-  for (const A of En(e.db)) await jiA(e, A.id).catch((t) => console.error("[letters]", t));
+  for (const A of En(e.db)) await jiA(e, A.id).catch((t) => console.error("[letters]", t));   // 被擋下的角色：jiA 裡 initiativeOff，只回你寫的信
 }
 function JiA(e) {
   if (/^\/uploads\/[\w.-]+$/.test(e)) return true;
@@ -35534,9 +35595,10 @@ function ywVisitCfg(ch) {
 function ywVisitOk(e, ch) {
   return !!ch && ch.kind !== "npc" && ywRelOf(e, ch).group;
 }
-function ywVisitAllowed(e, host) {
+function ywVisitAllowed(e, host, auto) {
   if (!ywVisitOk(e, host)) return [];
-  return ywVisitCfg(host).friends.filter((f) => f.on).map((f) => ({ ch: zA(e.db, f.id), note: f.note || "" })).filter((f) => f.ch && f.ch.id !== host.id && ywVisitOk(e, f.ch));
+  // auto＝TA 自己去：被「誰可以主動找你」擋下的朋友不會被選去（你按「現在去串門」時照常）
+  return ywVisitCfg(host).friends.filter((f) => f.on).map((f) => ({ ch: zA(e.db, f.id), note: f.note || "" })).filter((f) => f.ch && f.ch.id !== host.id && ywVisitOk(e, f.ch) && !(auto && ywInitOff(e, f.ch)));
 }
 function ywVisitPub(V) {
   return V ? { id: V.id, host: V.host, guest: V.guest, hn: V.hn, gn: V.gn, stopping: !!V.stop } : null;
@@ -35639,7 +35701,8 @@ async function ywVisitGo(e, hostId, by) {
   if (ywVisitCur) return { error: `${ywVisitCur.hn}${ywVisitCur.gn ? ` 和 ${ywVisitCur.gn}` : ""} 正在串門，等他們聊完再試`, busy: true };
   const host = zA(e.db, hostId);
   if (!host) return { error: "找不到這位角色" };
-  const list = ywVisitAllowed(e, host);
+  if (by === "auto" && ywInitOff(e, host)) return { error: "TA 現在不會自己去串門" };   // 誰可以主動找你：自己去的那種要先過這關（你按的照常）
+  const list = ywVisitAllowed(e, host, by === "auto");
   if (!list.length) return { error: ywVisitOk(e, host) ? "還沒有勾可以去找的朋友（或勾的朋友現在都不方便）" : "TA 現在不方便去串門" };
   const V = { id: Ze("v_"), host: host.id, hn: host.name, guest: "", gn: "", stop: false, by };
   if (!ywVisitLsLock(V.id, true)) return { error: "另一個視窗裡有角色正在串門，等一下再試", busy: true };
@@ -35770,7 +35833,7 @@ function ywVisitTick(e) {
   const GAP = { low: 20 * 36e5, mid: 5 * 36e5 }, CH = { low: 0.04, mid: 0.12 };
   for (const c of En(e.db)) {
     const fq = ywVisitCfg(c).freq;
-    if (!GAP[fq] || !ywRelOf(e, c).proactive || t - Number(e.db.getSetting(`visitLast:${c.id}`, 0) || 0) < GAP[fq] || !ywVisitAllowed(e, c).length) continue;
+    if (!GAP[fq] || !ywRelOf(e, c).proactive || ywInitOff(e, c) || t - Number(e.db.getSetting(`visitLast:${c.id}`, 0) || 0) < GAP[fq] || !ywVisitAllowed(e, c, true).length) continue;
     if (e.rand() < CH[fq]) {
       ywVisitGo(e, c.id, "auto").catch((x) => console.error("[visit]", x));
       return;
@@ -38316,6 +38379,10 @@ class GxA {
           this.ctx.db.run("UPDATE jobs SET status = 'cancelled', last_error = 'npc' WHERE id = ?", n.id);
           continue;
         }
+        if (n.character_id && ywInitJobOff(this.ctx, n.type, n.character_id, st(n.payload, {}))) {   // 誰可以主動找你：送出 AI 請求之前就取消
+          this.ctx.db.run("UPDATE jobs SET status = 'cancelled', last_error = 'init' WHERE id = ?", n.id);
+          continue;
+        }
         if (n.character_id && ywRelJobs.has(n.type) && ywRelOff(this.ctx, zA(this.ctx.db, n.character_id), "proactive")) {   // 拉黑、暫停、限制之後，排好還沒送的主動訊息、來電、提醒送出前再檢查一次，一律取消
           this.ctx.db.run("UPDATE jobs SET status = 'cancelled', last_error = 'rel' WHERE id = ?", n.id);
           continue;
@@ -38405,7 +38472,7 @@ async function LY(e, A) {
 }
 async function Tx(e) {
   try {
-    const A = e.db.all("SELECT id FROM characters WHERE kind <> 'npc'").map((t) => t.id);
+    const A = e.db.all("SELECT id FROM characters WHERE kind <> 'npc'").map((t) => t.id).filter((t) => !ywInitOff(e, zA(e.db, t)));   // 誰可以主動找你：被擋下的角色不在背景寫生活紀錄（你跟 TA 聊天之後照常）
     await Promise.all(A.map((t) => LY(e, t)));
   } catch (A) {
     console.error("[inner] settle failed", A);
@@ -41178,7 +41245,7 @@ function ywCplUserMsgs(e, cid) {
 }
 // 誰可以邀請、什麼時候：門檻（戀人以上）＋聊過至少 10 句或認識 3 天以上＋沒有進行中的邀請＋冷卻；全站一天最多一封新邀請
 function ywCplCanInvite(e, ch) {
-  if (!ywCplGate(e, ch, "invite").ok || ywRelOff(e, ch, "proactive")) return false;   // 拉黑、暫停、限制主動：不再邀請你
+  if (!ywCplGate(e, ch, "invite").ok || ywRelOff(e, ch, "proactive") || ywInitOff(e, ch)) return false;   // 拉黑、暫停、限制主動：不再邀請你
   const now = e.now().getTime(), sp = ywCplRow(e, ch.id);
   if (sp && sp.status === "active") return false;
   if (sp && sp.status === "closed" && now - Number(sp.updated_at) < 30 * ywCplDay) return false;
@@ -41755,6 +41822,7 @@ function zUA(e) {
     E.data && I(E.data.frame) && delete E.data.frame, E.data && I(E.data.cover) && delete E.data.cover;
     E.data && (delete E.data.blocked, delete E.data.blockedMe, delete E.data.rel, delete E.data.versions, delete E.data.activeVersion);   // 性格版本只能走 /versions   // 拉黑只能走 /block（你）或 block_user 工具（TA）
     const f = sc(A, c.req.param("id"), E);
+    if (f && E.data && (E.data.proactiveOff !== void 0 || E.data.proactiveDailyCap !== void 0)) try { ywInitSweep(A); } catch (x) { console.warn("[init]", x); }   // 主動找你的開關改了：取消／補排
     return f ? c.json(f) : c.json({ error: "not found" }, 404);
   }), i.post("/api/characters/:id/block", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
@@ -42098,9 +42166,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const ch = zA(A.db, c.req.param("id"));
     if (!ch) return c.json({ error: "找不到這位角色" }, 404);
     const cfg = ywVisitCfg(ch);
-    return c.json({ freq: cfg.freq, friends: En(A.db).filter((y) => y.id !== ch.id && ywVisitOk(A, y)).map((y) => {
+    return c.json({ freq: cfg.freq, init: ywInitOf(A, ch), mode: ywInitMode(A), friends: En(A.db).filter((y) => y.id !== ch.id && ywVisitOk(A, y)).map((y) => {
       const f = cfg.friends.find((x) => x.id === y.id);
-      return { id: y.id, name: y.name, avatar: y.avatar ?? null, on: !!(f && f.on), note: f ? f.note : "" };
+      return { id: y.id, name: y.name, avatar: y.avatar ?? null, on: !!(f && f.on), note: f ? f.note : "", auto: !ywInitOff(A, y) };
     }), running: ywVisitPub(ywVisitCur) });
   }), i.put("/api/characters/:id/visit", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, ch = zA(A.db, c.req.param("id"));
@@ -42110,6 +42178,27 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.post("/api/characters/:id/visit-now", async (c) => {
     const r = await ywVisitGo(A, c.req.param("id"), "manual");
     return c.json(r, r.error ? r.busy ? 409 : 400 : 200);
+  }), i.get("/api/proactive", (c) => c.json(ywInitView(A))), i.put("/api/proactive", async (c) => {
+    // 誰可以主動找你（os/Proactive.html）：{ mode?, aiChats?, chars?: [{ id, allow?, cap?（0–12，null＝預設）, callOff? }] }
+    const E = await c.req.json().catch(() => null) ?? {};
+    if (E.mode !== void 0) A.db.setSetting("yw:initMode", ["all", "chatted", "none"].includes(E.mode) ? E.mode : "all");
+    if (typeof E.aiChats == "boolean") A.db.setSetting("user", { ...ot(A.db), aiChats: E.aiChats });
+    for (const x of Array.isArray(E.chars) ? E.chars.slice(0, 300) : []) {
+      const ch = x && typeof x.id == "string" ? zA(A.db, x.id) : null;
+      if (!ch || hg(ch.kind)) continue;
+      const d = {}, cur = ch.data || {};
+      if (typeof x.allow == "boolean") {
+        d.proactiveOff = !x.allow;
+        // 以前選「關閉主動訊息」會順便把每天次數、主動度設成 0：重新允許時放回「一般」，不然打開了也不會來
+        if (x.allow && cur.proactiveDailyCap === 0 && x.cap === void 0) d.proactiveDailyCap = 4;
+        if (x.allow && cur.activeness === 0) d.activeness = 55;
+      }
+      if (x.cap === null || typeof x.cap == "number" && Number.isFinite(x.cap)) d.proactiveDailyCap = x.cap === null ? null : Math.min(12, Math.max(0, Math.round(x.cap)));
+      if (typeof x.callOff == "boolean") d.proactiveCallOff = x.callOff ? true : null;
+      Object.keys(d).length && sc(A, ch.id, { data: d });
+    }
+    ywInitSweep(A);
+    return A.bus.publish({ type: "refresh", scope: "characters" }), c.json(ywInitView(A));
   }), i.get("/api/visits/now", (c) => c.json({ running: ywVisitPub(ywVisitCur) })), i.post("/api/visits/stop", async (c) => {
     // 叫停：馬上生效；正在寫的那一句可以寫完，但不會再接下去
     const E = await c.req.json().catch(() => null) ?? {}, V = ywVisitCur;

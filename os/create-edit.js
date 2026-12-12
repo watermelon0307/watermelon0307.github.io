@@ -239,7 +239,7 @@
       if (S.cs !== cs) return;
       setup(r[0], r[1]); cs.st = 'ready';
       if (S.view === 'cset') C.render();
-      libState(cs);
+      libState(cs); loadInit();
     }, function (e) {
       if (S.cs !== cs) return;
       cs.st = e && e.status === 404 ? 'gone' : 'error'; cs.msg = (e && e.message) || '';
@@ -290,6 +290,45 @@
         cs.lib = row ? 'up' : 'none'; cs.libRow = row || null;
       });
     }).catch(function () { /* 讀不到就照「不確定」說 */ }).then(function () { if (S.view === 'cset' && S.cs === cs) C.render(); });
+  }
+
+  // ---------- 主動找你：跟「設定 → 陪伴與聊天 → 誰可以主動找你」（os/Proactive.html）同一個開關（data.proactiveOff），後端 GET／PUT /api/proactive ----------
+  var INIT_MODE = { all: '都可以', chatted: '只有你主動聊過的角色', none: '全部都不要主動找我' };
+  var INIT_REL = { blocked: '你把 TA 拉黑了', blockedMe: 'TA 現在把你拉黑了', paused: '你們正在暫停互動', unfriend: '你刪除了 TA 的好友', restrict: '你在「關係管理」限制了 TA 主動找你' };
+  function initOf(id) { var v = S.ini; if (!v || !Array.isArray(v.chars)) return null; return v.chars.filter(function (c) { return c.id === id; })[0] || null; }
+  function initText(c, mode) {
+    if (!c) return '讀取中…';
+    if (c.rel) return (INIT_REL[c.rel] || INIT_REL.restrict) + '，TA 不會主動找你';
+    if (!c.allow) return '關著：TA 不會主動傳訊息、打電話、發動態、自己去串門';
+    if (mode === 'none') return '開關開著，但總開關選了「全部都不要主動找我」，TA 先不會主動找你';
+    if (mode === 'chatted' && !c.chatted) return '你還沒跟 TA 聊過，所以 TA 不會主動找你；你傳一則訊息之後就會開始';
+    return '開著：TA 會主動找你' + (c.capEff ? '・每天最多 ' + c.capEff + ' 則' : '');
+  }
+  function initCard(ch) {
+    var c = initOf(ch.id), mode = S.ini && S.ini.mode;
+    return '<div class="cr-card ce-init"><button type="button" class="cr-sw" role="switch" data-act="cs-init" aria-checked="' + (c ? !!c.allow : !(ch.data && ch.data.proactiveOff)) + '"' + (S.busy === 'init' ? ' disabled' : '') + '>' +
+      '<span><b>讓 TA 主動找你</b><small data-init-st>' + esc(initText(c, mode)) + '</small></span><i aria-hidden="true"></i></button>' +
+      '<div class="ce-list" style="margin-top:10px">' + row('cs-initall', '誰可以主動找你（所有角色）', '總開關：' + (INIT_MODE[mode] || INIT_MODE.all) + '・關掉省 AI 額度') + '</div></div>';
+  }
+  function loadInit() {
+    return api('/api/proactive').then(function (r) { S.ini = r; if (S.view === 'cset') C.render(); }, function () { /* 舊版後端：照角色資料顯示 */ });
+  }
+  function toggleInit() {
+    var E = S.edit; if (!E || S.busy) return;
+    var c = initOf(E.id), on = c ? !c.allow : !!(E.ch.data && E.ch.data.proactiveOff), nm = E.d.name || E.ch.name;
+    S.busy = 'init'; C.render();
+    api('/api/proactive', { method: 'PUT', body: { chars: [{ id: E.id, allow: on }] } }).then(function (r) {
+      S.ini = r;
+      return api('/api/characters/' + cid(E.id)).then(function (ch) {
+        if (S.edit !== E) return;
+        // 表單裡「主動傳訊息」那一格跟著換（其他還沒儲存的修改留著）
+        E.ch = ch; var pr = proOf(ch.data || {});
+        [E.base, E.d].forEach(function (d) { d.proactive = pr.proactive; if (pr.cap) d.cap = pr.cap; });
+        E.baseSnap = snap(E.base); E.baseP = payloadOf(E.base); E.dirty = snap(E.d) !== E.baseSnap;
+        signal(E.id);
+      });
+    }).then(function () { S.busy = ''; if (S.view === 'cset') C.render(); C.toast(on ? '允許 ' + nm + ' 主動找你' : nm + ' 不會主動找你了'); },
+      function (e) { S.busy = ''; if (S.view === 'cset') C.render(); C.toast('沒有改成功' + (e && e.message && !/^HTTP|offline/.test(e.message) ? '：' + e.message : '，等一下再試')); });
   }
 
   // ---------- 畫面：角色設定 ----------
@@ -377,6 +416,7 @@
     });
     h += '</div>';
     h += '<h3 class="cr-sec">朋友</h3><div class="ce-list">' + row('cs-visit', '可以去找的朋友', visitSum(ch)) + '</div>';
+    h += '<h3 class="cr-sec">主動找你</h3>' + initCard(ch);
     h += '<h3 class="cr-sec">在別的地方設定</h3><div class="ce-list">' +
       row('cs-voice', '聲音與調聲', '現在：' + voiceName(ch)) +
       row('cs-sing', '唱歌的聲音', singSum(ch)) +   // 自己架的唱歌服務（os/Sing.html、sing.js）
@@ -433,6 +473,7 @@
       state: stateText(E),
       pill: '<button type="button" class="cr-pill p ce-pill" data-act="esave"' + (busy ? ' disabled' : '') + '>' + (busy ? '儲存中…' : '儲存') + '</button>',
       after: function (k) {
+        if (k === 'auto') return '<p class="cr-hint ce-left">「關閉主動訊息」跟角色設定頁的「讓 TA 主動找你」、設定 → 陪伴與聊天 →「誰可以主動找你」是同一個開關；那一頁還可以選「只有我主動聊過的角色」才會主動找你。</p>';
         if (k !== 'ooc' || S.d.xMode !== 'delta' || !(String(S.d.xKeep || '').trim() || String(E.base.xKeep || '').trim())) return '';
         return '<div class="cr-card"><label class="cr-f"><span>原本的補充設定（原文）</span><textarea class="cr-in" data-f="xKeep" rows="6" maxlength="12000">' + esc(S.d.xKeep || '') + '</textarea>' +
           '<p class="cr-hint">這是 TA 建立時就帶著的一段設定，沒辦法拆回上面的欄位，所以整段放在這裡。TA 聊天時會照著演；你在其他欄位新填的內容會接在它後面，兩邊不一樣時以新填的為準。</p></label></div>';
@@ -727,9 +768,9 @@
     var cv = S.cv = { id: E.id, st: 'loading', friends: [], freq: 'low', dirty: false, busy: '', running: null, started: null };
     api('/api/characters/' + cid(E.id) + '/visit').then(function (r) {
       if (S.cv !== cv) return;
-      cv.st = 'ready'; cv.freq = r.freq || 'low'; cv.running = r.running || null;
+      cv.st = 'ready'; cv.freq = r.freq || 'low'; cv.running = r.running || null; cv.init = r.init || null;
       if (cv.running) pollVisit(cv);
-      cv.friends = (Array.isArray(r.friends) ? r.friends : []).map(function (f) { return { id: String(f.id), name: String(f.name || ''), avatar: f.avatar || '', on: !!f.on, note: String(f.note || '') }; });
+      cv.friends = (Array.isArray(r.friends) ? r.friends : []).map(function (f) { return { id: String(f.id), name: String(f.name || ''), avatar: f.avatar || '', on: !!f.on, note: String(f.note || ''), auto: f.auto !== false }; });
       if (S.view === 'csvisit') C.render();
     }, function (e) { if (S.cv !== cv) return; cv.st = 'error'; cv.msg = (e && e.message) || ''; if (S.view === 'csvisit') C.render(); });
   }
@@ -761,6 +802,11 @@
     h += '<div class="cr-card"><h3 class="ce-h">串門：' + esc(nm) + ' 去找朋友聊天</h3><p>勾選的朋友，' + esc(nm) + ' 有時會自己去找 TA 聊天。兩位會輪流說話，聊完整段會出現在你和 ' + esc(nm) + '、你和那位朋友的聊天裡，往上捲就看得到；聊的過程中兩邊都可以按「叫停」。</p>' +
       '<p class="ce-p">一個都不勾，' + esc(nm) + ' 就不會去串門。</p></div>';
     h += '<p class="ce-cost" role="note"><b>會用到你的 AI 額度</b>串門時每一句都是一次真的 AI 回覆，用的是你自己的額度；一次最多 12 句，通常幾句就會聊完。</p>';
+    // 誰可以主動找你：被擋下的角色不會自己去串門、也不會被別人自己選去；你按「現在讓 TA 去串門」照常可以
+    var IW = { off: '你關掉了 TA 的「主動找你」', none: '「誰可以主動找你」選了全部都不要', unchatted: '你還沒跟 TA 聊過（「誰可以主動找你」選了只有我主動聊過的角色）' };
+    if (cv.init && !cv.init.ok && IW[cv.init.why]) h += '<p class="ce-cost ce-vwhy" role="note"><b>' + esc(nm) + ' 現在不會自己去串門</b>' + esc(IW[cv.init.why]) + '。你按下面的「現在讓 TA 去串門」還是可以，一樣會用到額度。<button type="button" class="ce-vlink" data-act="cs-initall">去「誰可以主動找你」</button></p>';
+    var noAuto = cv.friends.filter(function (f) { return f.on && !f.auto; }).map(function (f) { return f.name; });
+    if (noAuto.length) h += '<p class="cr-hint ce-left">' + esc(noAuto.join('、')) + ' 的「主動找你」關著：' + esc(nm) + ' 自己去串門時不會選 TA，你按「現在讓 TA 去串門」時才可能找 TA。</p>';
     h += '<h3 class="cr-sec">可以去找誰</h3>';
     if (!cv.friends.length) h += '<p class="cr-note ce-left">你還沒有其他角色可以讓 ' + esc(nm) + ' 去找（拉黑或刪除好友的角色不會出現在這裡）。</p>';
     else h += '<div class="ce-list ce-vfl">' + cv.friends.map(function (f) {
@@ -862,6 +908,8 @@
     return v.state === 'ready' ? '已經有了：' + (v.name || '唱歌的聲音') : v.state === 'training' ? '正在練…' : '上次沒有練成功，點進去看原因';
   }
   A['cs-visit'] = function () { if (!S.edit) return; S.view = 'csvisit'; loadVisit(); C.render(); };
+  A['cs-init'] = toggleInit;
+  A['cs-initall'] = function (b) { var E = S.edit; go('Proactive.html' + (E ? '#c=' + cid(E.id) : ''), b); };
   A['cv-save'] = function () { saveVisit(false); };
   A['cv-go'] = goVisit;
   A['cv-chat'] = function () { S.view = 'cset'; toChat(); };
@@ -896,7 +944,7 @@
     Promise.all([api('/api/characters/' + cid(E.id)), api('/api/characters/' + cid(E.id) + '/home').catch(function () { return null; })]).then(function (r) {
       if (S.edit !== E || S.cs !== cs || S.view !== 'cset') return;
       E.ch = r[0]; if (r[1]) { E.home = r[1]; E.conv = r[1].conversationId || E.conv; }
-      C.render();
+      C.render(); loadInit();
     }, function (e) { if (e && e.status === 404 && S.cs === cs) { cs.st = 'gone'; S.edit = null; S.d = null; C.render(); } });
   }
   // wos:shown＝從收起來的狀態再打開；wos:uncovered＝蓋在上面的那一頁關掉了（例如從聊天室按「角色設定」回到這一頁）
