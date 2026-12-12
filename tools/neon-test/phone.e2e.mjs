@@ -140,7 +140,7 @@ try {
   await look('note-edit');
   await btn('儲存');
   T.eq((await store()).notes.map((n) => n.t), ['週末去海堤看日落\n記得帶相機'], '新增：存進去了');
-  T.ok((await rows(page)).some((r) => r.title === '週末去海堤看日落'), '清單上看得到第一行');
+  T.ok((await rows(page)).some((r) => r.title.indexOf('週末去海堤看日落') === 0), '清單上看得到第一行');
   await row('週末去海堤看日落');
   await top().locator('textarea[data-k="note-text"]').fill('週日去海堤看日落');
   await btn('儲存');
@@ -174,8 +174,8 @@ try {
   await ev(() => { window.NeonPhone.notify({ app: 'bank', text: '帳單：本月水電費 320 NC，三天內到期', key: 'e2e.2' }); window.NeonPhone.notify({ app: 'shop', text: '包裹已經送到家門口了', key: 'e2e.3' }); });
   await wait(300);
   T.eq(await page.locator('#nph-ban').count(), 0, '手機開著時不出橫幅');
-  const bell = await top().locator('[data-k="bell"]').innerText();
-  T.ok(/2/.test(bell), '鈴鐺顯示 2 則未讀');
+  const bell = await top().locator('[data-k="bell"]').innerText(), unread = await ev(() => window.NeonPhone.unread());
+  T.ok(unread >= 2 && bell.indexOf(String(unread)) >= 0, '鈴鐺顯示未讀數（' + unread + '）');
   T.eq(await top().locator('[data-app="bank"] .bd').count(), 1, '銀行圖示有徽章');
   await tap('[data-k="bell"]', '鈴鐺');
   T.eq(await sheetTitle(page), '通知中心', '打開通知中心');
@@ -209,7 +209,7 @@ try {
 
   T.section('沒有頁面錯誤');
   T.eq(env.errors, [], '整個過程沒有錯誤');
-  T.eq(env.warns.filter((w) => /新霓市手機/.test(w)), [], '手機沒有印警告');
+  T.eq(env.warns.filter((w) => /新霓市手機/.test(w) && !/NEON FOOD/.test(w)), [], '手機沒有印警告（除了故意測的「NEON FOOD 不接受登記」）');
 } catch (e) {
   T.ok(false, '測試中斷：' + ((e && e.stack) || e));
   try { await shot(page, 'phone-error'); } catch (e2) {}

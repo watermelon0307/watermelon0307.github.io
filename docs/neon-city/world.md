@@ -190,6 +190,8 @@ W.T(snap) 絕對分鐘（day*1440+min） ; W.hm(分鐘) → '08:05'（1440 是 '
 - `type`：`move scene furn device goods npc collect env create event biz puzzle`（同 place.js）。
 - `sprite`（場景裡畫成什麼）：`bed sofa chair bench table desk counter shelf rack cabinet fridge stove sink machine vending screen tv pc terminal piano drum instrument easel plant tree flowerbed lamp streetlamp sign board door gate elevator stairs window bath toilet washer tank ride stall stage booth car train boat statue fountain mailbox bin crate rug mirror wardrobe toy pet book misc`。`size`：佔地格數 `[寬, 深]`，預設 `[1,1]`。
 - `seats`：可以坐／躺幾個人（NPC 會占用；滿了就是「已被占用」）。
+- 其他物件欄位（venue.js 實作）：`stText: { 鍵: [否, 是] 或 { 值: 文字 } }`（卡片上「現在：…」的寫法）、`ost`（OST 處理函式名，決定物件狀態）、`lock`／`lockWhy`（旗標沒解開＝未解鎖）、`aka: [規格書上的其他叫法]`（對照用，引擎不讀）。
+- 場所額外欄位：`icon`（清單圖示）、`floor`／`wall`／`outdoor`（場景用）、`decor: true`（可以開裝修模式）、`whenWhy`（when 不符合時門口的說明）。`dist: '*'` 場所的物件狀態全城共用一份，冷卻／每日次數／拍照則每個地點各算各的。
 
 ### 3.2 動作
 
@@ -217,6 +219,8 @@ place.js 的欄位全部可用：`id label sub min ap needs{coin,inv,flag} fx co
 | `sit: true` | 這個動作會讓角色坐下／躺下（場景動畫用；也讓 NPC 知道這是座位） |
 | `emit: '事件名'` | 成功後 `W.emit(事件名, { venue, obj, act })` |
 | `when: { season, m, d, fest, wx, hrs }` | 出現條件，可以寫在場所、物件或動作上：`season: ['winter']`、`m: [12, 1]`（月）、`d: [20, 31]`（日的範圍）、`fest: 'xmas'`（問 `NeonNews.fest(snap)`，沒有 `NeonNews` 時不成立）、`wx: ['rain']`、`hrs: [18, 24]`；列出的條件全部符合才出現。日期用遊戲內日曆 `W.cal` |
+
+其他動作欄位：`aux: true`（輔助動作，不擋 busy／占用，不算進狀態原因）、`busy: 分鐘`（做完之後物件「使用中」這麼久）。處理函式簽名：`CAN(c,o,a)→''或原因`、`DYN(c,o,a,P)` 改 `P.fx`／`P.log`、`POST(c,o,a,P)`、`VIS(c,o,a)→布林`、`LAB(c,o,a)→文字`、`OST(c,o)→{k,why}或null`（`c`＝`NeonVenue.R.ctx`）。檢查順序：開發中→出現條件→停電→營業時間（`always` 略過）→門票→故障→旗標→成年→技能→收藏→物件狀態→使用中→座位→OST→動作時段→CAN→門禁→交談對象→冷卻→每日次數→已收進圖鑑→相簿滿→時間太晚→霓幣→材料→行動力→本體檢查。結帳一次最多 12 種、每種 30 個（本體單次上限），一次 `W.pay`。
 
 `fx` 的單次上限見 `modules.md`（`min` ≤ 240、`en/food/mood` ±40、`skill` 每項 ≤ 60、`coin` ±20000…）。動作的 `min` 要合理：看一眼 1–5 分、用一次設備 5–30 分、一堂課或一班工作用系統自己的流程。
 
@@ -403,5 +407,13 @@ node tools/neon-test/<名稱>.e2e.mjs                   # 瀏覽器測試（Play
 - `checks(名稱)` → `T.section／T.ok／T.eq／T.summary()`；`await env.finish(T)` 關瀏覽器、印結果、以結束碼離開。
 - `act(page, 名稱)`（點故事面板上的行動）、`acts(page)`、`clickRow／clickBtn／clickChip(page, 文字)`（最上層 NeonUI 畫面）、`rows(page)`、`sheetText／sheetTitle／sheetCount(page)`、`closeAll(page)`
 - `snap(page)`、`apply(page, fx, src)`（照單次上限拆成很多次 `NeonHost.apply`，只用來準備情境）、`reload(page, { quiet })`（重新整理後按「繼續」）、`quiet(page)`（其他模組不再收到 tick／arrive／act；重新整理後要再呼叫）、`dismissEncounters(page)`、`shot(page, 名稱, 資料夾)`、`startServer(root)`、`waitCity(page)`、`wait(ms)`
+
+**資料包**（範例：`os/neon/w/street.js`，五個場所、每一種行為都用過）：
+
+```
+node tools/neon-test/packlint.js [os/neon/w/<包>.js …]   # 不用瀏覽器：欄位、代號、near、type/sprite、掛點、小遊戲、fx 上限、商品、txt、文字長度、禁用字眼；印場所／物件／動作／外觀變體數；有錯誤以 1 結束
+node tools/neon-test/packwalk.mjs os/neon/w/<包>.js        # 真的瀏覽器：每個場所每個房間每張物件卡，能按的簡單動作按一次；NEON_SHOTS=截圖資料夾
+node tools/neon-test/rules.js venue                         # 場所引擎的規則測試
+```
 
 截圖和紀錄不要放進 repo（`shot` 預設放在 `NEON_SHOTS` 或系統暫存資料夾）。

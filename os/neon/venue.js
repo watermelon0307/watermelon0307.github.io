@@ -272,7 +272,7 @@
     var lack = main.filter(function (r) { return r.k === 'lack'; })[0]; if (lack) return mk('lack', lack.why.replace(/^缺少材料：?/, ''));
     var lock = main.filter(function (r) { return r.k === 'role' || r.k === 'locked' || r.k === 'st'; })[0]; if (lock) return mk('locked', lock.why);
     var coin = main.filter(function (r) { return r.k === 'coin' || r.k === 'ap'; })[0]; if (coin) return mk('lack', coin.why);
-    if (main.length) { var w0 = main[0]; return mk(w0.k === 'closed' || w0.k === 'time' || w0.k === 'late' ? 'closed' : w0.k === 'taken' ? 'taken' : w0.k === 'fix' ? 'fix' : w0.k === 'busy' ? 'busy' : 'cool', w0.why); }
+    if (main.length) { var w0 = main[0]; return mk(w0.k === 'closed' || w0.k === 'time' || w0.k === 'late' ? 'closed' : w0.k === 'taken' ? 'taken' : w0.k === 'fix' ? 'fix' : w0.k === 'busy' ? 'busy' : w0.k === 'can' ? 'locked' : 'cool', w0.why); }
     return mk('cool', ck[0].why);
   };
   // fx 寫成一句話：精力 +10、心情 +2、−30 NC、料理經驗 +3、用掉 咖啡豆 ×1、花 10 分
