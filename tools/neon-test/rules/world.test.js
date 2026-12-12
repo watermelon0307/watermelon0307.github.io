@@ -651,7 +651,7 @@ module.exports = async function (t) {
     t.eq(w3.menu(), [], '標題畫面沒有選單列');
     t.eq(j(w3.W.BOOT).slice(0, 3), ['lib.js', 'venue.js', 'mini/kit.js'], 'W.BOOT 前三個是 lib、venue、kit');
     t.eq(j(w3.W.BOOT).slice(3), j(w3.W.SYS), '後面接 W.SYS');
-    t.eq(j(w3.W.SYS).length, 19, 'W.SYS 有 19 個系統檔');
+    t.ok(j(w3.W.SYS).length >= 6 && j(w3.W.SYS).every((f) => require('fs').existsSync(require('path').join(t.root, 'os/neon', f))), 'W.SYS 只列真的存在的系統檔（至少六個）');
     t.ok(j(w3.W.SYS).every((f) => /^sys\/[a-z]+\.js$/.test(f)), 'W.SYS 都在 sys/ 底下');
   }
   {
@@ -672,13 +672,14 @@ module.exports = async function (t) {
     t.eq(ev.map((e) => [e.dist, e.files]).sort(), [['*', ['w/street.js']], ['alley', []], ['sea', []]], "每一區載完發一次 'packs'（缺的檔案略過）");
     t.eq(w.errors, [], '缺檔不算錯誤');
     t.eq(j(W.venues({ dist: 'alley', near: '舊巷夜市' })).map((v) => v.id), ['any.t.st'], '載到的包已經登記');
+    if (W.PACKS.core.indexOf('w/core-a.js') < 0) W.PACKS.core.push('w/core-a.js');   // 測試用：假裝霓虹中心有一個資料包
     asked.length = 0;
     w.fire('tick'); w.travel('alley', 1); w.fire('load');
     await flush(w);
     t.eq(asked, [], '同一區不會再載第二次');
     w.travel('core', '雲端餐廳');
     await flush(w);
-    t.eq(asked.slice().sort(), P.core.slice().sort(), '到了別區才載那一區的包');
+    t.eq(asked.slice().sort(), ['w/core-a.js'], '到了別區才載那一區的包');
     t.eq(j(W.here()).map((v) => v.id), ['any.t.st', 'core.t.v'], '到了就看得到那一區的場所（照登記的先後）');
     t.eq(await W.loadDist('core'), await W.loadDist('core'), 'loadDist 同一區回傳同一個結果');
     t.eq(j(await W.loadDist('core')), ['w/core-a.js'], 'loadDist 回傳實際載到的檔名');
@@ -688,7 +689,7 @@ module.exports = async function (t) {
     t.eq(all.slice().sort(), ['w/core-a.js', 'w/street.js'], 'loadAll 回傳全部載到的檔名');
     t.eq(asked.slice().sort(), P.port.concat(P.academy, P.green).sort(), 'loadAll 只補還沒載過的區');
     t.eq(Object.keys(P).sort(), ['*', 'academy', 'alley', 'core', 'green', 'port', 'sea'], 'W.PACKS 有六區加上到處都有的');
-    t.eq(Object.keys(P).reduce((n, k) => n + P[k].length, 0), 26, 'W.PACKS 一共 26 個資料包');
+    t.ok(Object.keys(P).every((k) => P[k].every((f) => require('fs').existsSync(require('path').join(t.root, 'os/neon', f)))), 'W.PACKS 只列真的存在的資料包');
   }
 
   // ---------------------------------------------------------------- 物件狀態

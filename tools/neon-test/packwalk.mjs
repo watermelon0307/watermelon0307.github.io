@@ -193,6 +193,8 @@ for (const P of packs) {
 
 T.section('重新整理後狀態還在（抽樣）');
 await closeAll(page);
+// 別的物件的處理函式（POST）也可能改到樣本的狀態：重新整理前再讀一次最後的狀態
+for (const z of changedSample) z.st = await page.evaluate((c) => JSON.stringify(window.NeonWorld.st(c)), z.code);
 await reload(page, { quiet: true });
 await page.evaluate((list) => Promise.all(list.map((r) => window.NeonWorld.load(r).catch(() => null))), packs.map((p) => p.rel));
 for (const z of changedSample) {

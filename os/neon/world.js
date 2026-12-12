@@ -24,13 +24,13 @@
   var LEDMAX = 200;              // 帳本留最近幾筆
 
   // 進城後依序載入的檔案（不存在就略過）
-  var SYS = ['sys/npc.js', 'sys/phone.js', 'sys/money.js', 'sys/housing.js', 'sys/career.js', 'sys/biz.js', 'sys/school.js', 'sys/idol.js', 'sys/studio.js', 'sys/tech.js', 'sys/cases.js', 'sys/guide.js', 'sys/start.js', 'sys/news.js', 'sys/social.js', 'sys/life.js', 'sys/pets.js', 'sys/travel.js', 'sys/mall.js'];
+  // 只列出真的存在的系統檔（這一輪做完的六個）；之後新增的系統寫好了再加進來，不然頁面會去載不存在的檔案
+  var SYS = ['sys/npc.js', 'sys/phone.js', 'sys/money.js', 'sys/start.js', 'sys/news.js', 'sys/mall.js'];
   var BOOT = ['lib.js', 'venue.js', 'mini/kit.js'].concat(SYS);
   var PACKS = {
-    core: ['w/core-a.js', 'w/core-b.js', 'w/core-c.js'], alley: ['w/alley-a.js', 'w/alley-b.js', 'w/alley-c.js'],
-    port: ['w/port-a.js', 'w/port-b.js', 'w/port-c.js', 'w/port-d.js'], academy: ['w/academy-a.js', 'w/academy-b.js', 'w/academy-c.js'],
-    green: ['w/green-a.js', 'w/green-b.js', 'w/green-c.js'], sea: ['w/sea-a.js', 'w/sea-b.js', 'w/sea-c.js'],
-    '*': ['w/home.js', 'w/street.js', 'w/transit.js', 'w/pets.js', 'w/festival.js', 'w/mochi.js', 'w/carry.js']
+    // 六區的資料包這一輪還沒做（空清單＝那一區還沒有場所）；同樣是寫好了再加進來
+    core: [], alley: [], port: [], academy: [], green: [], sea: [],
+    '*': ['w/street.js', 'w/carry.js']
   };
 
   // ================= 對照表（資料包登記時用來檢查寫錯的名字） =================
