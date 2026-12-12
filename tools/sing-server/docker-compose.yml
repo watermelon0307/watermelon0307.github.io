@@ -1,0 +1,36 @@
+# 餘溫唱歌服務・NVIDIA 顯示卡版（可以唱、可以練聲音）
+# 用 install.sh 裝的話不用自己動這個檔案。服務密碼 SING_TOKEN 在同一個資料夾的 .env（install.sh 產生、權限 600、不在 git 裡）。
+name: warmth-sing
+services:
+  sing:
+    image: warmth-sing:1.0.0-cuda
+    build:
+      context: .
+      args:
+        AIRVC_IMAGE: ${AIRVC_IMAGE:-warmth-airvc:1.7.0-cuda}
+        VARIANT: cuda
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SING_TOKEN: ${SING_TOKEN:?請先設定服務密碼：warmth-sing password}
+      SING_VARIANT: cuda
+      VOXCPM_VARIANT: ${VOXCPM_VARIANT:-VoxCPM2}
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://huggingface.co}
+    ports:
+      # 只開給這台機器自己：手機經過 Tailscale（serve／funnel）進來，不直接對外開埠
+      - "${SING_BIND:-127.0.0.1}:${SING_PORT:-8790}:8790"
+    volumes:
+      - sing-data:/data
+    restart: unless-stopped
+    shm_size: "2gb"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  sing-data:

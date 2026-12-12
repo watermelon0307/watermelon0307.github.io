@@ -1,0 +1,78 @@
+/* 唱歌服務與「唱歌的聲音」（os/Sing.html）：沿用 ai.css 的卡片、欄位、按鈕，phone-theme.css 的主題色。只動 transform 與 opacity。 */
+.sgroot .scroll { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 56px); }
+.sgroot .lead b, .sgroot .note b { color: var(--ink); font-weight: 750; }
+.sgroot .form .lead { margin: 0 2px 4px; }
+.sgroot textarea { width: 100%; min-height: 64px; padding: 11px 14px; border: 0; border-radius: 14px; resize: vertical; font: inherit; font-size: 14px; line-height: 1.55; color: inherit;
+  background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .16); outline: none; }
+.sgroot textarea:focus { box-shadow: inset 0 0 0 1.5px rgba(143, 184, 255, .7); }
+.sgroot textarea::placeholder { color: #5E6E96; }
+.sgroot .btn.block { margin-top: 14px; }
+.sgroot a.btn { text-decoration: none; color: inherit; }
+.sg-sm { min-height: 34px; padding: 0 14px; font-size: 13px; flex: none; }
+.sg-links { display: flex; justify-content: flex-end; margin-top: 10px; }
+.sg-notes { margin: 8px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.6; opacity: .9; }
+
+/* 服務狀態（收起來的那一列） */
+.sg-st, .sg-curh { display: flex; align-items: center; gap: 12px; }
+.sg-st { padding: 14px 14px 14px 16px; }
+.sg-st .t, .sg-curh .t { flex: 1; min-width: 0; }
+.sg-st .t b, .sg-curh .t b { display: block; font-size: 15px; font-weight: 750; line-height: 1.35; overflow-wrap: anywhere; }
+.sg-st .t small, .sg-curh .t small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.5; color: var(--sub); }
+.sg-st .t small:not(.wrap) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--dim); }
+.sg-dot.ok { background: var(--mint); box-shadow: 0 0 10px rgba(127, 227, 189, .6); }
+.sg-dot.bad { background: var(--bad); }
+.sg-dot.run { background: var(--acc); animation: sgpulse 1.4s ease-in-out infinite; }
+@keyframes sgpulse { 50% { opacity: .35; transform: scale(.8); } }
+
+/* 版權提醒 */
+.sg-rights { margin: 0 0 12px; padding: 11px 14px; border-radius: 16px; font-size: 13px; line-height: 1.6; color: #FFE7C2; background: rgba(255, 193, 94, .09); box-shadow: inset 0 0 0 1px rgba(255, 193, 94, .32); }
+.sg-rights b { color: #FFD58A; }
+
+/* 目前的聲音、進度 */
+.sg-cur { padding: 16px; }
+.sg-pct { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--acc); }
+.sg-bar { position: relative; display: block; height: 8px; margin-top: 14px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .08); }
+.sg-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, var(--acc), var(--acc2, #B49CFF)); transition: width .6s cubic-bezier(.2, .9, .2, 1); }
+.sg-small { margin: 10px 2px 0; font-size: 12px; line-height: 1.6; color: var(--dim); }
+.sg-upl { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; font-size: 12.5px; color: var(--sub); }
+.sg-upl .sg-bar { margin-top: 0; }
+
+/* 樣本 */
+.sg-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sg-pick .btn { flex: 1 1 140px; cursor: pointer; }
+.sg-pick label.btn { position: relative; overflow: hidden; }
+.sg-files { list-style: none; margin: 12px 0 0; padding: 0; border-radius: 14px; overflow: hidden; background: rgba(0, 0, 0, .2); }
+.sg-files li { display: flex; align-items: center; gap: 10px; padding: 9px 8px 9px 14px; }
+.sg-files li + li { box-shadow: inset 0 1px 0 var(--line); }
+.sg-files .t { flex: 1; min-width: 0; }
+.sg-files .t b { display: block; font-size: 13.5px; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sg-files .t small { display: block; font-size: 11.5px; color: var(--sub); }
+.sg-x { width: 36px; height: 36px; flex: none; border-radius: 12px; display: grid; place-items: center; color: var(--sub); }
+.sg-x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.sg-warn { margin: 8px 2px 0; font-size: 12.5px; color: var(--warn); }
+.sg-seg { display: flex; gap: 6px; }
+.sg-seg button { flex: 1; min-height: 40px; border-radius: 14px; font-size: 13.5px; font-weight: 700; color: var(--sub); background: rgba(0, 0, 0, .22); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .14); }
+.sg-seg button.on { color: var(--accent-ink, #07102B); background: var(--acc); box-shadow: none; }
+.sg-ok { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: 14px; font-size: 13px; line-height: 1.55; color: var(--ink); background: rgba(0, 0, 0, .18); cursor: pointer; }
+.sg-ok input { width: 20px; height: 20px; flex: none; margin: 1px 0 0; accent-color: var(--acc); }
+.sg-ok b { font-weight: 750; }
+
+/* 服務上已經有的聲音 */
+.sg-list { overflow: hidden; }
+.sg-li { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 16px; }
+.sg-li + .sg-li { box-shadow: inset 0 1px 0 var(--line); }
+.sg-li .t { flex: 1; min-width: 0; }
+.sg-li .t b { display: block; font-size: 14.5px; font-weight: 750; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sg-li .t small { display: block; font-size: 12px; color: var(--sub); }
+
+.sg-how { padding: 16px 16px 16px 14px; }
+.sg-how ol { margin: 0 0 4px; padding-left: 22px; font-size: 13.5px; line-height: 1.7; color: var(--sub); }
+.sg-how ol b { color: var(--ink); }
+.sg-empty { padding: 22px 18px; text-align: center; font-size: 14px; line-height: 1.6; color: var(--sub); }
+
+.sg-toast { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); z-index: 20; max-width: 86%; padding: 10px 16px; border-radius: 18px; font-size: 13.5px; font-weight: 650;
+  color: var(--ink); background: rgba(10, 16, 40, .92); box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(190, 215, 255, .18);
+  opacity: 0; transform: translate(-50%, 10px); transition: opacity .25s, transform .25s; pointer-events: none; }
+.sg-toast.on { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .sg-dot.run { animation: none; } .sg-bar i, .sg-toast { transition: none; } }

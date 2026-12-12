@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>唱歌服務</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Sing"></script>
+<link rel="stylesheet" href="ai.css">
+<link rel="stylesheet" href="phone-theme.css">
+<link rel="stylesheet" href="sing.css">
+<script src="sing-client.js"></script>
+</head>
+<body>
+<!-- 唱歌服務（設定 › 連線與服務）與角色「唱歌的聲音」（角色設定 › 在別的地方設定；網址帶 #c=角色id）。畫面由 sing.js 畫。 -->
+<div id="airoot" class="sgroot" data-wos-root>
+  <div class="sky" aria-hidden="true"></div>
+  <header class="bar">
+    <button type="button" class="pill back" data-act="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>返回</button>
+    <h1 id="ttl">唱歌服務</h1>
+    <span class="bar-gap" aria-hidden="true"></span>
+  </header>
+  <main id="main" class="scroll" tabindex="-1"><p class="loading">讀取中</p></main>
+  <div class="sg-toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+<script src="sing.js"></script>
+</body>
+</html>

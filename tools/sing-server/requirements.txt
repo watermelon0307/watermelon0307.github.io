@@ -1,0 +1,5 @@
+# 唱歌服務本身（server.py）只需要這三個；MOCK=1 測試模式也只要這些。
+# 真的唱歌、練聲音要的 torch、demucs、RVC、VoxCPM 由 Docker 映像處理（見 Dockerfile、README.md），不要自己 pip 裝在這裡。
+fastapi==0.168.0
+uvicorn==0.56.0
+python-multipart==0.0.34

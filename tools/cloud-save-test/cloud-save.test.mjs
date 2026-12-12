@@ -40,12 +40,13 @@ const J = JSON.stringify;
 const P = (s) => JSON.parse(s);
 
 // 這台：填過金鑰的設定＋一般設定＋共用的登入狀態
-const SECRETS = ['sk-mcp-AAA', 'AIzaFAKEocrKEY', 'music-secret-0123456789', 'ncm-pass-XYZ', 'sk-mcp-BBB'];
+const SECRETS = ['sk-mcp-AAA', 'AIzaFAKEocrKEY', 'music-secret-0123456789', 'ncm-pass-XYZ', 'sk-mcp-BBB', 'sing-pass-0123456789'];
 const mine = {
   'warmth.connect.servers': J([{ id: 'a', name: 'A', url: 'https://a.example/mcp', auth: 'sk-mcp-AAA', on: true }, { id: 'b', name: 'B', url: 'https://b.example/mcp', on: false }, null]),
   'warmth.ocr': J({ v: 2, when: 'tap', mode: 'key', key: 'AIzaFAKEocrKEY', engine: 'vision', model: '', local: true, server: '' }),
   'warmth.ncm.cloud': J({ base: 'https://music.example', token: 'music-secret-0123456789' }),
   'warmth.ncm.auth': 'ncm-pass-XYZ',
+  'warmth.sing.server': J({ url: 'https://pc.example.ts.net/sing', token: 'sing-pass-0123456789' }),
   'warmth.theme': 'star-glass',
   'yowen_supabase_auth_v1': '{"access_token":"jwt"}',
 };
@@ -60,6 +61,7 @@ const mine = {
   assert.deepEqual(P(out['warmth.connect.servers']), [{ id: 'a', name: 'A', url: 'https://a.example/mcp', on: true }, { id: 'b', name: 'B', url: 'https://b.example/mcp', on: false }, null], 'MCP Server 清單照樣同步，只拿掉 auth');
   assert.deepEqual(P(out['warmth.ocr']), { v: 2, when: 'tap', mode: 'key', engine: 'vision', model: '', local: true, server: '' }, '讀字設定照樣同步，只拿掉 key');
   assert.deepEqual(P(out['warmth.ncm.cloud']), { base: 'https://music.example' }, '雲端播放器網址照樣同步，只拿掉 token');
+  assert.deepEqual(P(out['warmth.sing.server']), { url: 'https://pc.example.ts.net/sing' }, '唱歌服務網址照樣同步，只拿掉服務密碼');
   assert.equal(d.store.get('warmth.ocr'), mine['warmth.ocr'], '上傳不會改到這台的值');
 }
 
@@ -70,6 +72,7 @@ const mine = {
     'warmth.connect.servers': J([{ id: 'a', name: 'A2', url: 'https://a.example/mcp', on: false }, { id: 'c', name: 'C', url: 'https://c.example/mcp', on: true }]),
     'warmth.ocr': J({ v: 2, when: 'need', mode: 'auto', engine: 'vision', model: '', local: true, server: '' }),
     'warmth.ncm.cloud': J({ base: 'https://music2.example' }),
+    'warmth.sing.server': J({ url: 'https://pc2.example.ts.net/sing' }),
     'warmth.theme': 'paper',
   });
   assert.deepEqual(P(d.store.get('warmth.connect.servers')), [{ id: 'a', name: 'A2', url: 'https://a.example/mcp', on: false, auth: 'sk-mcp-AAA' }, { id: 'c', name: 'C', url: 'https://c.example/mcp', on: true }], 'MCP：照 id 補回這台的 auth；別台刪掉的 b 跟著刪，新的 c 沒有金鑰（要重新填）');
@@ -77,6 +80,7 @@ const mine = {
   assert.equal(P(d.store.get('warmth.ocr')).when, 'need', '讀字設定換成雲端的');
   assert.deepEqual(P(d.store.get('warmth.ncm.cloud')), { base: 'https://music2.example', token: 'music-secret-0123456789' }, '播放器鑰匙保留這台的');
   assert.equal(d.store.get('warmth.ncm.auth'), 'ncm-pass-XYZ', '網易雲通行證不受取回影響');
+  assert.deepEqual(P(d.store.get('warmth.sing.server')), { url: 'https://pc2.example.ts.net/sing', token: 'sing-pass-0123456789' }, '唱歌服務密碼保留這台的');
   assert.equal(d.store.get('warmth.theme'), 'paper');
   // 取回之後馬上再算一次上傳內容：要跟雲端那份一樣（不會因為補回金鑰就以為這台又改了）
   const again = d.lsExport();
