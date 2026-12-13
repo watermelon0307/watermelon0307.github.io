@@ -34636,6 +34636,7 @@ const ywEmo = [[/開心|高興|哈哈|嘻嘻|好耶|太好了|好棒|讚|笑死|
 function ywAutoStk(e, A, t, i, n, s, a) {
   if (!A || A.type !== "direct" || !t || !i || a && a.crisis || A.settings && A.settings.chapterId) return null;
   if (/\[\[\s*sticker/i.test(i)) return null;
+  if (t.data && t.data.sandbox) return null;   // 新手教學的練習角色只說劇本裡的話，不自己補表情包（照字面挑到的可能是「再不和你好了」這種）
   const f = ywFreq(e);
   if (f === "off") return null;
   const P = { rare: [0.15, 6], normal: [0.35, 3], often: [0.6, 1] }[f];
@@ -35350,7 +35351,7 @@ async function Ul(e, A) {
 你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c ? ywListenCtx(e, t) : ""), b = t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))] : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis, focus: String(d.filter((hA) => hA.sender === "user" && hA.kind !== "image").at(-1)?.content ?? "") }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
 ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r === "chat" && !A.crisis && ({ ...iJ, ...i.data.alive ?? {} }).quote !== false) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
 你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis ? Vi.actionNote(e, i) : "") + S + (b?.length ? `
-需要時可以使用工具（查天氣、記下重要的事、翻事件簿、待辦、換頭像、布置小家…），用完自然地接著聊，不要說「我呼叫了工具」。` : ""), J = [...d].reverse().find((hA) => hA.sender === "user"), R = J ? J.kind === "image" ? `${J.meta.caption ?? ""} [圖片]` : J.content : "", Y = { ...iJ, ...i.data.alive ?? {} }, O = e.data.tuning.alive, P = t.type === "direct" && r === "chat" && !A.crisis && !A.ywVisit, z = P && !A.directorNote && !!J;
+需要時可以使用工具（查天氣、記下重要的事、翻事件簿、待辦、換頭像、布置小家…），用完自然地接著聊，不要說「我呼叫了工具」。` : ""), J = [...d].reverse().find((hA) => hA.sender === "user"), R = J ? J.kind === "image" ? `${J.meta.caption ?? ""} [圖片]` : J.content : "", ywSbx = !!(i.data && i.data.sandbox), Y = ywSbx ? { typo: false, recall: false, quote: false, react: false, innerVoice: false, kaomoji: false } : { ...iJ, ...i.data.alive ?? {} }, O = e.data.tuning.alive, P = t.type === "direct" && r === "chat" && !A.crisis && !A.ywVisit, z = P && !A.directorNote && !!J;   // ywSbx：新手教學的練習角色只說劇本裡的話——不按表情、不引用、不收回，下面也不會把台詞變成語音（教學叫你「長按我這句」，那一句要看得到字）
   if (z && Y.react && J && (J.kind === "text" || J.kind === "voice") && !J.meta.reactions?.[i.id]) {
     const hA = mhA(J.content, O, e.rand);
     hA && dY(e, J.id, i.id, hA);
@@ -35446,7 +35447,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r ==
       const ywRA = c && t.settings?.replyVoice && e.now().getTime() < (Number(t.settings.replyVoice.until) || 0) ? t.settings.replyVoice : null, ywRV = !!(ywRA && ywRA.on !== false);
       // 回覆裡有唱的段落〔唱〕…〔/唱〕：那一則一定變成語音訊息（要聽得到 TA 唱；她選了「打字」就不變）
       const ywVF = globalThis.YWVfx, ywSg = !ywRA && !A.crisis && !A.ywVisit && ywVF ? te.filter((vA) => ywVF.hasSing(vA.content)) : [];
-      if (te.length && (ywRV || ywSg.length || !ywRA && e.rand() < n.voiceMessageChance) && !A.crisis && !A.ywVisit) {
+      if (te.length && (ywRV || ywSg.length || !ywRA && !ywSbx && e.rand() < n.voiceMessageChance) && !A.crisis && !A.ywVisit) {
         for (const vA of ywRV ? te : ywSg.length ? ywSg : [te.reduce((VA, DA) => DA.content.length > VA.content.length ? DA : VA)]) {
           const Ae = { ...vA.meta, durationSec: ywVF && ywVF.has(vA.content) ? ywVF.secs(vA.content) : Math.max(2, Math.round([...vA.content].length / 4)), ...ywRV ? { asked: true } : {}, ...ywSg.includes(vA) ? { sing: true } : {} };
           e.db.run("UPDATE messages SET kind = 'voice', meta = ? WHERE id = ?", JSON.stringify(Ae), vA.id);

@@ -223,6 +223,8 @@ async function run() {
   await waitStep(p, 'ch04.quote', '傳完訊息進到第 2 步');
   t = await waitThread(mf, (t) => t.some((m) => /試試引用/.test(m.text)), '小溫照劇本回覆（教下一個操作）');
   ok(t.some((m) => m.from === 'npc' && /試試引用/.test(m.text)), '沙盒回覆是教學劇本的台詞');
+  // 後端會等你說完才回（連發，約 2.5 秒），那時教學已經跳到第 2 步：台詞要跟著「剛做完的那一步」，不能拿到下一步的
+  ok(!t.some((m) => /你引用了我說的話/.test(m.text)), '還沒引用：小溫不會先說「你引用了我說的話」', t.slice(-3).map((m) => m.text.slice(0, 30)));
   eq(sandboxCalls(), 0, '沙盒聊天完全沒有送到模型（不叫 AI、不扣虹幣）');
   ok(/STEP 02\/08/.test(await tipText(p)), '提示卡換成 STEP 02/08');
   await holeOn(p, '.cr-their .xp-bub@last', '聚光燈移到小溫最新的那則');
@@ -238,11 +240,13 @@ async function run() {
   await waitStep(p, 'ch04.regen', '引用送出後進到第 3 步');
 
   // ---- 06 重新生成 ----
-  await waitThread(mf, (t) => t.some((m) => /重新生成/.test(m.text)), '小溫回覆了引用');
+  // 等小溫把這一輪說完（第二句才是「長按我這句，選重新生成」）再長按，跟玩家照著做的順序一樣
+  await waitThread(mf, (t) => t.some((m) => m.from === 'npc' && /你引用了我說的話/.test(m.text)) && t.some((m) => m.from === 'npc' && /選「重新生成」/.test(m.text)), '小溫回覆了引用（引用那一步的台詞）');
   await sleep(500);
   await longPress(mf, '.cr-their .xp-bub');
   await mf.click('.xm-sheet .xm-act[data-xm="redo"]');
   await waitStep(p, 'ch04.edit', '重新生成後進到第 4 步');
+  await waitThread(mf, (t) => t.some((m) => m.from === 'npc' && /重新生成的版本|這句是新的版本/.test(m.text)), '重新生成：換成「重新生成」那一步的台詞');
 
   // ---- 07 編輯、表情包：跳過 ----
   await sleep(400);
@@ -278,6 +282,7 @@ async function run() {
   await shot(p, 'chapter-done');
   await p.click('.ywt-tip [data-t2="close"]'); await sleep(300);
   eq(sandboxCalls(), 0, '整章做完：沙盒從頭到尾沒有叫模型');
+  eq((await thread(mf)).filter((m) => m.from === 'npc' && !m.text).length, 0, '小溫只說劇本裡的話（不會自己多傳表情包）');
   await mf.click('.xm-sheet .xm-btn[data-xm="close"]').catch(() => {}); await sleep(300);
 
   // ---- 10 虹幣那一步：沒連官方後端時不會壞、不會記成領到 ----
