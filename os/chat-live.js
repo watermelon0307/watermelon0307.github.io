@@ -52,7 +52,7 @@
       Object.assign(vm, {
         isSys: false, xThink: true, xtOpen: op, xtOpenA: op ? 'true' : 'false', xtLabel: label,
         xtNoteOn: !!T.note, xtNote: T.note || '', xtRawOn: !!T.thinking, xtRaw: T.thinking || '',
-        xtMemOn: mems.length > 0, xtMems: mems.map(function (t) { return { t: t }; }),
+        xtMemOn: mems.length > 0, xtMems: mems.map(function (t) { return { t: t, plain: true, tap: false }; }),   // chat-tidy.js 會把記憶館裡有的那幾段換成可以點的
         xtAria: nameOf(who) + ' 的思路' + (mems.length ? '，想起了 ' + mems.length + ' 段記憶' : '') + '，' + (op ? '點一下收起' : '點一下展開')
       });
     }

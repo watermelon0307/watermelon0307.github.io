@@ -436,6 +436,54 @@ async function run() {
   raw = await msgs(p, cid);
   ok(!raw.find((m) => m.content === '這件事可以記').meta.noMem, '關掉之後：新的訊息照常會被記住');
 
+  // ---- 04e 回看想起：過時了／跟這句無關 ----
+  console.log('\n回看想起');
+  LLM.replies.push(['很累想喝水休息', '那就先喝水，休息一下。']);
+  await sendText(mf, '今天真的很累想喝水休息');
+  await waitThread(mf, (t) => t.some((m) => /先喝水，休息一下/.test(m.text)), 'TA 回覆了');
+  await sleep(500);
+  raw = await msgs(p, cid);
+  const tk = raw.filter((m) => m.kind === 'thinking' && m.meta && m.meta.memIds && Object.keys(m.meta.memIds).length).pop();
+  ok(tk && Object.values(tk.meta.memIds).includes(m1.id), 'TA 這一輪想起了剛剛記下的那條，思路卡片記著是記憶館的哪一條', tk && tk.meta);
+  const tkText = Object.keys(tk.meta.memIds).find((k) => tk.meta.memIds[k] === m1.id);
+  const openThink = async () => { await mf.evaluate((id) => { const b = [...document.querySelectorAll('.xt-hd')].pop(); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }, tk.id); await sleep(350); };
+  await openThink();
+  ok(await mf.evaluate(() => { const b = document.querySelector('button.xz-mem'); return !!b && b.getBoundingClientRect().height >= 40 && /點一下標記/.test(b.getAttribute('aria-label')); }), '想起的那一段可以點（夠大、讀得出用途）');
+  await shot(p, 'recall-think');
+  const tapMem = async () => { await mf.evaluate((t) => { [...document.querySelectorAll('button.xz-mem')].filter((b) => b.querySelector('.xz-mt').innerText === t).pop().click(); }, tkText); await mf.waitForSelector('.xm-sheet.in .xz-rq', { timeout: 8000 }); await sleep(300); };
+  await tapMem();
+  ok(await mf.evaluate(() => [...document.querySelectorAll('.xm-sheet.in .xz-rc b')].map((b) => b.innerText).join('|')) === '過時了|跟這句無關', '點開有「過時了」「跟這句無關」兩個選擇');
+  await shot(p, 'recall-sheet');
+  await mf.click('.xm-sheet.in [data-xm="miss"]'); await sleep(700);
+  const memOf = async (id) => (await api(p, '/api/characters/' + xue.id + '/memories?all=1')).body.memories.find((m) => m.id === id);
+  let rm = await memOf(m1.id);
+  ok(rm && !rm.retracted && (await flashes(mf)).some((x) => /七天內先不主動想起/.test(x)), '「跟這句無關」：記憶留著', rm);
+  ok(await mf.evaluate(() => { const b = document.querySelector('button.xz-mem.xz-marked'); return !!b && b.querySelector('.xz-mtag').innerText === '跟這句無關'; }), '卡片上那一段劃掉、標著「跟這句無關」');
+  LLM.replies.push(['又累又想喝水休息', '辛苦了。']);
+  await sendText(mf, '又累又想喝水休息');
+  await waitThread(mf, (t) => t.some((m) => /辛苦了/.test(m.text)), 'TA 回覆了');
+  raw = await msgs(p, cid);
+  const lastUser = raw.findLastIndex((m) => m.content === '又累又想喝水休息');
+  ok(!raw.slice(lastUser).some((m) => m.kind === 'thinking' && m.meta && m.meta.memIds && Object.values(m.meta.memIds).includes(m1.id)), '之後再聊到同樣的事，TA 先不主動想起這條', raw.slice(lastUser).map((m) => [m.kind, m.meta]));
+  // 復原 → 改標「過時了」
+  await tapMem();
+  ok(await mf.evaluate(() => /已經標成「跟這句無關」/.test(document.querySelector('.xm-sheet.in .xz-rn').innerText)), '再點一次：說明現在的標記，可以復原');
+  await mf.click('.xm-sheet.in [data-xm="undo"]'); await sleep(700);
+  ok(await mf.evaluate(() => !document.querySelector('button.xz-mem.xz-marked')), '復原後標記拿掉');
+  await tapMem();
+  await mf.click('.xm-sheet.in [data-xm="stale"]'); await sleep(700);
+  rm = await memOf(m1.id);
+  ok(rm && rm.retracted, '「過時了」：這條記憶收回（記憶館的「收回的」裡拿得回來）', rm);
+  ok(await mf.evaluate(() => { const b = document.querySelector('button.xz-mem.xz-marked'); return !!b && b.querySelector('.xz-mtag').innerText === '過時了'; }), '卡片上標著「過時了」');
+  await shot(p, 'recall-marked');
+  await mf.evaluate(() => { const I = WOS.instance(); return I.__loadThread(I.state.who); }); await sleep(500);
+  await openThink();
+  ok(await mf.evaluate(() => { const b = document.querySelector('button.xz-mem.xz-marked'); return !!b && b.querySelector('.xz-mtag').innerText === '過時了'; }), '重新載入後標記還在');
+  await tapMem();
+  await mf.click('.xm-sheet.in [data-xm="undo"]'); await sleep(700);
+  rm = await memOf(m1.id);
+  ok(rm && !rm.retracted, '復原「過時了」：記憶拿回來了', rm);
+
   // ---- 04b 顏文字 ----
   console.log('\n顏文字');
   await mf.evaluate(() => WOS.instance().setState({ draft: '' }));

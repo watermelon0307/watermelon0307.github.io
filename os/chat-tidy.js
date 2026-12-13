@@ -50,6 +50,7 @@
     }
     function closeTools() { try { inst.setState({ sheet: '' }); } catch (e) { /* 略過 */ } }
 
+    var MK = { stale: '過時了', miss: '跟這句無關' };
     // ---------- 畫面欄位：封檔線、內心獨白、「補記」的小字、＋ 面板的兩格 ----------
     var osOpen = {};
     var orig = inst.renderVals;
@@ -69,6 +70,16 @@
           if (!vm) return;
           vm.xSeal = false; vm.osOn = false;
           if (!m) return;
+          // 回看想起：記憶館裡有的那幾段可以點開，標成「過時了」或「跟這句無關」
+          if (vm.xThink && Array.isArray(vm.xtMems) && m.think && m.think.memIds && realSid(m)) {
+            var ids = m.think.memIds, marks = m.think.memMark || {};
+            vm.xtMems = vm.xtMems.map(function (mm, j) {
+              if (!ids[mm.t]) return mm;
+              var mk = marks[mm.t] || '';
+              return { t: mm.t, plain: false, tap: true, i: j, cls: mk ? 'xz-marked' : '', tagOn: !!mk, tag: MK[mk] || '',
+                aria: '想起的記憶：' + mm.t + (mk ? '（已標成' + MK[mk] + '）' : '') + '，點一下標記' };
+            });
+          }
           if (m.xk === 'seal') {
             var n = (m.seal && m.seal.n) || 0;
             Object.assign(vm, { isSys: false, xSeal: true, xid: String(m.id), xzLabel: '以上已封檔', xzSub: (n ? n + ' 則 · ' : '') + nm + ' 不再讀取',
@@ -108,6 +119,12 @@
       } else if (k === 'seal') {
         e.preventDefault(); e.stopPropagation();
         sealSheet(who);
+      } else if (k === 'mem') {
+        e.preventDefault(); e.stopPropagation();
+        var tid = b.getAttribute('data-xid'), tm = null;
+        thread(who).forEach(function (x) { if (String(x.id) === String(tid)) tm = x; });
+        var txt = tm && tm.think && (tm.think.mems || [])[+b.getAttribute('data-i')];
+        if (tm && txt) recallSheet(who, tm, txt);
       }
     });
 
@@ -287,6 +304,39 @@
       }, function (er) { var box = el.querySelector('.xz-memo'); if (box) box.innerHTML = '<p class="xm-wait">整理不出來：' + esc(er.message) + '</p><div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button></div>'; });
     }
     inst.__xzMemorize = memorize;
+
+    // ---------- 回看想起：這段記憶過時了／跟這句無關 ----------
+    function recallSheet(who, m, text) {
+      var x = X(), sid = realSid(m);
+      if (!x || !sid) return;
+      var nm = nameOf(who), mk = (m.think.memMark || {})[text] || '', busy = false;
+      var send = function (verdict, done) {
+        if (busy) return; busy = true;
+        W.api('/api/messages/' + encodeURIComponent(sid) + '/mem-mark', { body: { text: text, verdict: verdict } }).then(function (r) {
+          // 畫面先跟上（message_update 事件稍後也會送到同樣的內容）
+          var mm = Object.assign({}, m.think.memMark || {});
+          if (r && r.mark) mm[text] = r.mark; else delete mm[text];
+          m.think.memMark = mm;
+          x.closeSheet(); refresh(); flash(done);
+        }, function (er) { busy = false; flash('沒有標成功：' + er.message); });
+      };
+      var row = function (k, t, sub, bad) {
+        return '<button type="button" class="xz-rc' + (bad ? ' bad' : '') + '" data-xm="' + k + '"><b>' + t + '</b><span>' + sub + '</span></button>';
+      };
+      x.openSheet('<div class="xm-peek"><b>' + esc(nm) + ' 想起的這一段</b><p class="xz-rq">' + esc(text) + '</p></div>' +
+        (mk ? '<p class="xm-note xz-rn">已經標成「' + MK[mk] + '」：' + (mk === 'stale' ? '這條記憶收回了，' + esc(nm) + ' 不會再提。' : '這條記憶留著，七天內 ' + esc(nm) + ' 先不主動想起。') + '</p>' +
+          '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button><button type="button" class="xm-btn p" data-xm="undo">復原</button></div>'
+          : '<div class="xz-rcs">' +
+            row('stale', '過時了', '事情已經變了。收回這條記憶，' + esc(nm) + ' 不會再提；記憶館裡拿得回來', true) +
+            row('miss', '跟這句無關', '記憶沒錯，只是這次不該想起。留著，七天內先不主動想起', false) +
+            '</div><div class="xm-row"><button type="button" class="xm-btn" data-xm="hall">打開記憶館</button><button type="button" class="xm-btn" data-xm="close" data-first>沒事</button></div>'),
+        '回看想起', function (k) {
+          if (k === 'stale') send('stale', '標成過時了：' + nm + ' 不會再提這件事');
+          else if (k === 'miss') send('miss', '知道了：這條記憶留著，七天內先不主動想起');
+          else if (k === 'undo') send('undo', '復原了');
+          else if (k === 'hall') { x.closeSheet(); if (inst.__openMemory) inst.__openMemory(who); else flash('在聊天室往右滑，可以走進記憶館'); }
+        });
+    }
     inst.__chatCalendar = openCalendar;
     inst.__chatInsert = openInsert;
 

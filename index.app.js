@@ -26280,8 +26280,45 @@ function ywPMForget(e, A, list) {
   }
 }
 /* ===================== ywPM 黏合區塊結束 ===================== */
+// 回看想起（12/13）：思路卡片裡「想起了」的每一段，可以標成「過時了」（收回這條記憶，記憶館裡拿得回來）
+// 或「跟這句無關」（記憶留著，七天內先不主動想起）。標記記在那張思路卡片的 meta.memMark，可以復原
+function ywCoolMap(e, cid) {
+  try {
+    const m = e.db.getSetting(`mem:cool:${cid}`, {});
+    return m && typeof m == "object" && !Array.isArray(m) ? m : {};
+  } catch {
+    return {};
+  }
+}
+function ywRecallMark(e, msgId, b) {
+  const row = e.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", msgId);
+  if (!row || row.kind !== "thinking") return { error: "not found", status: 404 };
+  const verdict = String(b && b.verdict || "");
+  if (!["stale", "miss", "undo"].includes(verdict)) return { error: "不認得的標記", status: 400 };
+  const meta = { ...ea(row).meta || {} }, t = String(b && b.text || ""), id = meta.memIds && meta.memIds[t];
+  if (!id) return { error: "這一段不是記憶館裡的記憶，沒辦法標記", status: 400 };
+  const mem = e.db.get("SELECT * FROM memories WHERE id = ?", id);
+  if (!mem) return { error: "這條記憶已經不在了", status: 404 };
+  const marks = { ...meta.memMark || {} }, prev = marks[t] || "", cid = mem.character_id, now = e.now().getTime(), cool = ywCoolMap(e, cid);
+  for (const k of Object.keys(cool)) cool[k] > now || delete cool[k];
+  // 先把上一次的標記撤掉，再照這次的做
+  prev === "stale" && !mem.superseded_by && e.db.run("UPDATE memories SET retracted_at = NULL WHERE id = ?", id);
+  prev === "miss" && delete cool[id];
+  if (verdict === "stale") {
+    try {
+      globalThis.YWVecMem?.forget?.("mem", id);
+    } catch {
+    }
+    l$(e, id), marks[t] = "stale";
+  } else if (verdict === "miss") cool[id] = now + 7 * 864e5, e.db.run("UPDATE memories SET hits = MAX(hits - 1, 0) WHERE id = ?", id), marks[t] = "miss";
+  else delete marks[t];
+  e.db.setSetting(`mem:cool:${cid}`, cool);
+  Object.keys(marks).length ? meta.memMark = marks : delete meta.memMark;
+  pa(e, msgId, row.content, meta);
+  return { ok: true, mark: marks[t] || "", memoryId: id, coolUntil: cool[id] || 0 };
+}
 function Gm(e, A, t, i, n = {}) {
-  const s = e.now().getTime(), a = new Map(e.db.all("SELECT id, flash_at FROM memories WHERE character_id = ? AND retracted_at IS NULL", A).map((B) => [B.id, B.flash_at])), r = Kl(e, A).filter((B) => Of(B.kind)).map((B) => ({ ...B, flashAt: a.get(B.id) ?? null })), g = su(e, A), I = e.data.tuning.memory, C = ywMindBudget(jfA(r, t, { limit: i, backgroundFill: 1, focus: n.focus || "", now: s, rand: e.rand, t: I, flashbackPerTurn: n.flashback ? e.data.tuning.chat.flashbackPerTurn : 0, mood: g ? { valence: g.valence, arousal: g.arousal } : null, pastRange: PfA(t, new Date(s), Hf(e, A).firstAt, I.firstMetDays) }), i);
+  const s = e.now().getTime(), a = new Map(e.db.all("SELECT id, flash_at FROM memories WHERE character_id = ? AND retracted_at IS NULL", A).map((B) => [B.id, B.flash_at])), ywCl = ywCoolMap(e, A), r = Kl(e, A).filter((B) => Of(B.kind) && (B.pinned || !(ywCl[B.id] > s))).map((B) => ({ ...B, flashAt: a.get(B.id) ?? null })), g = su(e, A), I = e.data.tuning.memory, C = ywMindBudget(jfA(r, t, { limit: i, backgroundFill: 1, focus: n.focus || "", now: s, rand: e.rand, t: I, flashbackPerTurn: n.flashback ? e.data.tuning.chat.flashbackPerTurn : 0, mood: g ? { valence: g.valence, arousal: g.arousal } : null, pastRange: PfA(t, new Date(s), Hf(e, A).firstAt, I.firstMetDays) }), i);
   for (const B of [...C.picked, ...C.past]) B.pinned || e.db.run("UPDATE memories SET hits = hits + 1, last_hit_at = ? WHERE id = ?", s, B.id);
   for (const B of C.flashback) e.db.run("UPDATE memories SET hits = hits + 1, last_hit_at = ?, flash_at = ? WHERE id = ?", s, s, B.id);
   for (const B of C.flashback) try {
@@ -26291,7 +26328,8 @@ function Gm(e, A, t, i, n = {}) {
   }
   const ywT = TfA(C, ThA, s);
   // 思路卡片（12/11）：記下這一輪想起的記憶，聊天室的「思路」折疊裡給你看
-  ywMemLast = { id: A, at: Date.now(), items: [...C.flashback, ...C.picked].filter((B) => B && !B.pinned && B.content).map((B) => String(B.content)).slice(0, 4) };
+  ywMemLast = { id: A, at: Date.now(), refs: [...C.flashback, ...C.picked].filter((B) => B && !B.pinned && B.content).map((B) => ({ t: String(B.content), id: B.id })).slice(0, 4) };
+  ywMemLast.items = ywMemLast.refs.map((B) => B.t);
   return ywPMLast = { id: A, text: ywT }, ywT;
 }
 function mr(e, A) {
@@ -35338,7 +35376,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r ==
       mA.ywTkOn = !A.crisis && !A.ywVisit && ywOptOn(t, "think"), mA.ywChOn = !!c && !A.crisis && !A.ywVisit && ywOptOn(t, "choices");
       // 思路（12/11）：這一輪想起的記憶先放進折疊卡片；模型的思考、[[think]] 那一行之後併進同一張
       const ywTkM = !A.crisis && !A.ywVisit && ywOptOn(t, "think") ? ywTurnMems(i, R) : [];
-      ywTkM.length && mA.ywThink({ mems: ywTkM });
+      ywTkM.length && mA.ywThink({ mems: ywTkM, memIds: ywTurnMems.ids || {} });
       // 聯網搜索：你明說要查（ask），或這句在問要查證的事（auto：新聞、日期、價格、「誰是…」；問 TA 自己的事不查）
       // 服務商不支援工具：先查一次把結果放進這一輪（auto 沒查到就當沒這回事）；支援工具：提醒模型先用 web_search
       const ywNS = c && !A.crisis && !A.ywVisit && ywOptOn(t, "web") ? ywNeedSearch(R) : null;
@@ -36251,6 +36289,7 @@ class IRA {
     this.chain = this.chain.then(() => {
       const k = this.ywTk ? this.latest.get(this.ywTk.id) ?? this.ywTk : null, o = k ? k.meta || {} : {}, meta = { ...o, ...p };
       p.mems && o.mems && (meta.mems = [...new Set([...o.mems, ...p.mems])].slice(0, 5));
+      p.memIds && o.memIds && (meta.memIds = { ...o.memIds, ...p.memIds });
       (p.note || p.noteAdd) && (meta.note = [...new Set([o.note, p.note, p.noteAdd].filter(Boolean))].join("\n").slice(0, 400));
       p.rawAdd && (meta.thinking = [o.thinking, p.rawAdd].filter(Boolean).join("\n").slice(0, 4e3));
       delete meta.noteAdd, delete meta.rawAdd;
@@ -37105,13 +37144,17 @@ function ywTurnMems(i, R) {
     const a = Array.from(String(x).replace(/\s+/g, " ").trim());
     return a.length > 70 ? a.slice(0, 70).join("") + "…" : a.join("");
   };
-  ywMemLast && ywMemLast.id === i.id && now - ywMemLast.at < 12e4 && o.push(...ywMemLast.items.filter(rel));
+  const ids = {};
+  if (ywMemLast && ywMemLast.id === i.id && now - ywMemLast.at < 12e4) for (const x of ywMemLast.refs || []) rel(x.t) && (o.push(x.t), ids[cut(x.t)] = x.id);
   try {
     const L = globalThis.YWVecMem?.lastNote?.(i.id);
     L && now - L.at < 12e4 && o.push(...(L.lines || []).map((x) => String(x).replace(/^-\s*/, "")));
   } catch {
   }
-  return [...new Set(o.map(cut).filter(Boolean))].slice(0, 4);
+  const out = [...new Set(o.map(cut).filter(Boolean))].slice(0, 4);
+  // 回看想起：哪一段是記憶館裡的哪一條（向量記憶那幾段沒有 id，不能標記）
+  ywTurnMems.ids = Object.fromEntries(out.filter((x) => ids[x]).map((x) => [x, ids[x]]));
+  return out;
 }
 // 選項卡：[[choice q=… options=A|B|C multi=1]]
 function ywChoices(rA) {
@@ -42444,6 +42487,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     // 補記一則：{ as:"user"|角色 id, text, afterId?, at? }，不會觸發回覆
     const E = ywManualAdd(A, c.req.param("id"), await c.req.json().catch(() => null) ?? {});
     return E.error ? c.json({ error: E.error }, E.status) : c.json(E);
+  }), i.post("/api/messages/:id/mem-mark", async (c) => {
+    const E = await c.req.json().catch(() => ({})), r = ywRecallMark(A, c.req.param("id"), E);
+    return r.error ? c.json({ error: r.error }, r.status) : c.json(r);
   }), i.get("/api/conversations/:id/days", (c) => Xn(A.db, c.req.param("id")) ? c.json({ days: ywChatDays(A, c.req.param("id"), c.req.query("tz")) }) : c.json({ error: "not found" }, 404)), i.post("/api/messages/:id/remember", async (c) => {
     // 記憶標記：把這則（或選取的一段）寫進角色的長期記憶，記下來源訊息
     const E = await c.req.json().catch(() => null) ?? {}, d = A.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", c.req.param("id"));
