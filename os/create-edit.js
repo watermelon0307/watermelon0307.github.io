@@ -605,7 +605,11 @@
   function verNow(E) { var o = verOf(E.ch); return o.v.length > 1 ? '<small class="ce-vnow">・正在用「' + esc(verName(E.ch)) + '」</small>' : ''; }
   function verCard(E) {
     var o = verOf(E.ch), busy = S.busy === 'ver';
-    var h = '<div class="cr-card ce-ver"><h3 class="ce-h">性格版本</h3><p>同一位 TA 可以存好幾套性格，隨時切換（最多 ' + VER_MAX + ' 套）。換的是人設、背景、說話方式、開場白和補充設定；名字、頭像、聲音、關係、聊天記錄和記憶都共用。下面「TA 的設定」改的是正在用的那一套。</p><div class="ce-list">';
+    // 版本帶 look（糖糖／超天醬這種「同一個人的兩種形態」）：換的時候名字、頭像、聲音、封面、頭像框、聊天室配色也一起換
+    var looks = o.v.some(function (x) { return x && x.look; });
+    var h = '<div class="cr-card ce-ver"><h3 class="ce-h">性格版本</h3><p>' + (looks
+      ? 'TA 有好幾種形態，隨時切換（最多 ' + VER_MAX + ' 套）。每一種形態有自己的名字、頭像、聲音和聊天室配色，人設、背景、說話方式、開場白也跟著換；關係、聊天記錄和記憶都共用。聊天室裡也有換形態的按鈕。下面「TA 的設定」改的是正在用的那一種。'
+      : '同一位 TA 可以存好幾套性格，隨時切換（最多 ' + VER_MAX + ' 套）。換的是人設、背景、說話方式、開場白和補充設定；名字、頭像、聲音、關係、聊天記錄和記憶都共用。下面「TA 的設定」改的是正在用的那一套。') + '</p><div class="ce-list">';
     o.v.forEach(function (x) {
       var on = x.id === o.act;
       h += '<div class="ce-row ce-vrow' + (on ? ' on' : '') + '"><span class="tx"><b>' + esc(x.name) + '</b><small>' + (on ? '正在用' : '沒在用') + (x.builtin ? '・內建' : '') + '</small></span>' +
@@ -644,7 +648,8 @@
       else if (now !== was) verStash(E.id, was, now, body.op);
       signal(E.id);
       var home = E.home, conv = E.conv; setup(ch, home); S.edit.conv = conv;
-      var msg = body.op === 'switch' ? '換成「' + verName(ch) + '」了。聊天記錄和記憶都還在，TA 下一句話就會照這一版說。' : body.op === 'create' ? '新增了「' + verName(ch) + '」，現在用的就是它：照之前那一版複製的，到下面「TA 的設定」改成你要的樣子。' : body.op === 'rename' ? '改好名字了。' : '刪掉了。';
+      var look = body.op === 'switch' && verOf(ch).v.some(function (x) { return x.id === now && x.look; });
+      var msg = body.op === 'switch' ? (look ? '換成「' + verName(ch) + '」了：名字、頭像、聲音和聊天室配色一起換了。聊天記錄和記憶都還在。' : '換成「' + verName(ch) + '」了。聊天記錄和記憶都還在，TA 下一句話就會照這一版說。') : body.op === 'create' ? '新增了「' + verName(ch) + '」，現在用的就是它：照之前那一版複製的，到下面「TA 的設定」改成你要的樣子。' : body.op === 'rename' ? '改好名字了。' : '刪掉了。';
       if (S.cs) S.cs.flash = msg;
       C.render(); try { C.main.scrollTop = 0; } catch (e) { /* 略過 */ }
       C.toast(body.op === 'switch' ? '已切換版本' : body.op === 'create' ? '已新增版本' : body.op === 'rename' ? '已改名' : '已刪除版本');

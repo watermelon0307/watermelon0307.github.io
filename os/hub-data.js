@@ -423,7 +423,7 @@
   function fromOfficial(o) {
     var fan = !!o.fan, src = o.source || null;
     var c = {
-      id: 'off:' + o.id, rid: o.id, src: fan ? 'fan' : 'official', kind: fan ? (src && src.type) || 'other' : 'original',
+      id: 'off:' + o.id, rid: o.id, chId: o.charId || o.id, src: fan ? 'fan' : 'official', kind: fan ? (src && src.type) || 'other' : 'original',
       name: o.name, aliases: o.aliases || [], avatar: av(o.avatar), tagline: o.tagline || '', occupation: o.occupation || '', age: o.age || '', gender: o.gender || '',
       nation: o.nation || '', district: o.district || '', birthday: o.birthday || '', zodiac: String(o.zodiac || '').replace(/座$/, ''), mbti: findMbti(o.mbti),
       persona: o.persona || '', background: o.background || '', appearance: o.appearance || '', relationText: o.relation || '', family: !!o.family,

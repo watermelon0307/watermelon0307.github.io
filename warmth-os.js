@@ -980,7 +980,8 @@
     fr.addEventListener("load", () => {
       if (w.unloaded) return;
       try { fr.contentWindow.addEventListener("pointerdown", poke, { capture: true, passive: true }); } catch { /* 略過 */ }   // 平板背景場景等使用者停手才載（armDream）
-      if (w.cov) try { fr.contentWindow.dispatchEvent(new CustomEvent("wos:cover")); } catch { /* 略過 */ }
+      w.covSent = false;   // 剛載好的頁面是「看得見」的狀態
+      if (w.cov) tellCover(w);
       let p = "";
       try { p = pageOf(fr.contentWindow.location.href); } catch { p = ""; }
       if (p && p !== w.page) { w.page = p; w.url = urlOf(p); el.setAttribute("data-page", p); fr.title = NAMES[p] || p; sizeWin(w); relabel(); }
@@ -1010,14 +1011,28 @@
   // 主畫面露出來或藏起來時，手機的動態桌布跟著繼續或暫停（開關 App 的轉場中主畫面看得到，桌布還在動）
   // 被別的視窗整個蓋住（hid，不是收到背景的 warm）：告訴那一頁「看不見了」，它的 CSS 動畫、rAF、3D 先停（bridge.js）；露出來前再叫醒。
   // 跟 wos:park 不同：蓋住不停聲音、不取消語音，計時器照跑
+  function tellCover(w) {   // 真的告訴那一頁（說過一樣的就不再說）
+    if (!w || w.unloaded || !!w.covSent === !!w.cov) return;
+    w.covSent = !!w.cov;
+    try { w.frame.contentWindow.dispatchEvent(new CustomEvent(w.cov ? "wos:cover" : "wos:uncover")); } catch { /* 略過 */ }
+  }
   function setCover(w, on) {
     if (!w || w.unloaded || !!w.cov === on) return;
     w.cov = on;
-    try { w.frame.contentWindow.dispatchEvent(new CustomEvent(on ? "wos:cover" : "wos:uncover")); } catch { /* 略過 */ }
+    // 露出來：那一頁要把停住的動畫全部接回去，整頁的樣式會重算一次（慢的手機要幾十毫秒）。轉場正要開始時晚兩幀再說——
+    // 外殼和各頁共用一條主執行緒，同一幀做的話轉場的第一格要等它算完才出得來（按了返回慢半拍）；
+    // 這兩幀裡那一頁不是還在光幕／上一張視窗後面，就是剛露出一條邊，晚 0.03 秒接著動看不出來
+    if (!on && busy && window.requestAnimationFrame) {
+      const go = () => tellCover(w);
+      requestAnimationFrame(() => requestAnimationFrame(go));
+      setTimeout(go, 120);   // 分頁在背景時 rAF 不會跑：一定會說到
+      return;
+    }
+    tellCover(w);
   }
   function showWin(w) { setCover(w, false); w.el.classList.remove("hid", "pre"); if (w === wins[0]) syncDream(); }
-  function hideWin(w) { if (!w.el.classList.contains("warm")) setCover(w, true); w.el.classList.add("hid"); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.shade.style.opacity = ""; if (w === wins[0]) syncDream(); }
-  function resetWin(w) { stopAnims(w.el); stopAnims(w.shade); if (w.body) { stopAnims(w.body); w.body.style.transform = ""; } w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.borderRadius = ""; w.shade.style.opacity = ""; }
+  function hideWin(w) { if (!w.el.classList.contains("warm")) setCover(w, true); w.el.classList.add("hid"); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.willChange = ""; w.shade.style.opacity = ""; if (w === wins[0]) syncDream(); }
+  function resetWin(w) { stopAnims(w.el); stopAnims(w.shade); if (w.body) { stopAnims(w.body); w.body.style.transform = ""; } w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.borderRadius = ""; w.el.style.willChange = ""; w.shade.style.opacity = ""; }
   function removeWin(w) { clearTimeout(w.loadT); clearTimeout(w.warmT); w.unloaded = true; try { w.frame.src = "about:blank"; } catch { /* 略過 */ } w.el.remove(); }
   // 最近關掉的 App 先留著（藏起來、不畫），再打開就直接接著用，不用重新載入；四分鐘沒用就收掉。
   // 留幾個看記憶體：瀏覽器說這台有 8 GB 以上留 4 個、4 GB 留 3 個，其他（包括 iPhone，不告訴網頁記憶體大小）照舊留 2 個
@@ -1063,7 +1078,7 @@
   }
   function wake(w) {   // 被卸載的中間視窗要露出來前重新載入
     if (!w.unloaded) return;
-    w.unloaded = false; w.ready = false; w.cov = false; w.el.classList.remove("ready");
+    w.unloaded = false; w.ready = false; w.cov = false; w.covSent = false; w.el.classList.remove("ready");
     w.frame.src = w.url;
   }
   function trimDeep() {   // 疊太深就先卸載中間的視窗省記憶體，回來時再重新載入
@@ -1099,6 +1114,7 @@
   }
   function lookCrumb(w, initial) {
     if (!w.crumb || !w.ready || w.unloaded) return;
+    if (!initial && !w.needCrumb) return;   // 定時那一次只會「收起」自己補的返回鍵：沒補就不用問（問一次要把整頁的按鈕量過一遍）
     let has = true;
     try { const W = w.frame.contentWindow.WOS; has = W && W.hasBack ? !!W.hasBack() : true; } catch { has = true; }
     if (initial) { if (w.needCrumb !== !has) { w.needCrumb = !has; relabel(); } return; }
@@ -1523,6 +1539,9 @@
     const home0 = wins[0];
     wins.slice(1, -1).forEach(hideWin);
     resetWin(w); resetWin(home0); showWin(home0);
+    // 跟著手指縮小時每一格的縮放比例都不一樣：不先講好「這張只會變形」，瀏覽器每一格都把整張畫面照新的比例重畫一次
+    // （左緣滑回只有平移，沒這個問題）。手勢結束由 resetWin／hideWin 收掉
+    w.el.style.willChange = home0.el.style.willChange = "transform";
     lift = { w, home0, h: geom().h };
     liftMove(0);
     return true;
@@ -1549,6 +1568,7 @@
         frames(L.home0.shade, [{ opacity: L.home0.shade.style.opacity }, { opacity: 0.5 }], 300, E, {}),
       ]);
       hideWin(L.home0);
+      L.w.el.style.willChange = "";
     } finally { end(); }
   }
 
