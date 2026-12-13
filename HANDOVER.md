@@ -317,6 +317,17 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - **毛玻璃只給看得見的**：氣泡本來就不用 `backdrop-filter`。訊息列表裡會重複的東西也不要用——引用框（`.xq-out`）只有捲到畫面附近才開
   （`os/chat-ops.js` 掛 `data-see`，`os/chat-ops.css` 靠它開），多選的小圓圈不用；藏著（透明度 0）的浮層露出來才開。
 
+## 7i. 角色語音條（12/13）
+
+- **TA 傳語音的機率改成 80%**（使用者要求；原本 12%）：`index.app.js` 裡內嵌的 `tuning.json`（base64，變數 `ihA`）的 `chat.voiceMessageChance`。
+  每次回覆有 80% 會把「最長的那一則」變成語音訊息（不是全部）；給 TA 看畫面選「打字」、危機對話、陪伴（visit）照舊不變；唱歌段落照舊一定是語音。
+  改法：用 node 解 base64 → 只換這個數字 → 再編回去（不要整包 JSON 重排）。
+- **語音條樣式的入口多一個**：聊天室右上角「快速美化」→ 氣泡分頁最下面「語音條」（`os/Main.dc.html` 的 `lk.vsk`），按下去收起美化、打開語音條樣式。
+  原本的入口（長按語音訊息、聊天設定）照舊。
+- **語音訊息沒有 `m.text`，字在 `m.voice.tx`**：讀 TA 回覆文字的前端功能要一起看（話題追問 `os/chat-topics.js` 的 `msgText` 已補）。
+  測試裡讀 TA 回覆文字的地方也要算上語音（`tools/perf-test/older.e2e.mjs`、`tools/couple-test/couple.e2e.mjs` 已改）。
+- `tools/voice-music-test` 的「收藏夾：語音訊息換成語音條」兩項在 main 上本來就沒過，不是這次造成的。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）

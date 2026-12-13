@@ -336,6 +336,18 @@ async function run() {
   B = await bars();
   ok(st.voiceSkin == null && B.every((b) => /vk-s-heart/.test(b.cls)), '套到所有聊天：這位自己的設定也拿掉，馬上看得到變化', [st.voiceSkin, B.map((b) => b.cls)]);
 
+  // ---- 快速美化（右上角魔杖）的入口 ----
+  await mf.click('button.cr-look'); await sleep(700);
+  const lkRow = await mf.evaluate(() => { const b = document.querySelector('button.lk-vsk'); if (!b) return null; const r = b.getBoundingClientRect(); return { t: b.innerText, h: r.height, w: r.width }; });
+  ok(!!lkRow && /心動頻率/.test(lkRow.t) && lkRow.h > 40, '快速美化的「氣泡」分頁有「語音條」一列，寫著現在用的樣式', lkRow);
+  await mf.evaluate(() => document.querySelector('button.lk-vsk').scrollIntoView({ block: 'center' })); await sleep(200);
+  await shot(p, 'quick-beautify');
+  await mf.click('button.lk-vsk');
+  await mf.waitForSelector('.xm-sheet.in .vk-grid', { timeout: 8000 }); await sleep(300);
+  const lkGone = await mf.evaluate(() => { const d = document.querySelector('[role="dialog"][aria-label="快速美化"]'); return d ? getComputedStyle(d).visibility : 'none'; });
+  ok(lkGone === 'hidden', '按下去：快速美化收起來，語音條樣式打開', lkGone);
+  await mf.evaluate(() => document.querySelector('.xm-sheet.in [data-xm="close"]').click()); await sleep(600);
+
   // ---- 語音條功能：長按選單 ----
   const labels = () => mf.evaluate(() => [...document.querySelectorAll('.xm-sheet.in .xm-acts .xm-act')].slice(0, 6).map((b) => b.innerText.trim()));
   await menu(mf, vm[0]);

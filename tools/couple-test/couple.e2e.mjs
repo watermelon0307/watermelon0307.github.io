@@ -425,7 +425,7 @@ async function run() {
   await shot(p, 'voucher-used-sheet');
   // 「去聊天」：聊天畫面裡看得到那則動作訊息和 TA 的回覆
   await fr.click('#cpsheet [data-a="us-chat"]');
-  const chat = await until(async () => { const f = frameOf(p, 'Main.dc.html'); if (!f) return null; const t = await f.evaluate(() => document.body.innerText).catch(() => ''); return /用掉了兌換券/.test(t) ? { f, t } : null; }, 20000);   // 聊天列表先出現，等到那段對話真的打開
+  const chat = await until(async () => { const f = frameOf(p, 'Main.dc.html'); if (!f) return null; const t = await f.evaluate(() => { let v = ''; try { const I = WOS.instance(); v = (I.state.threads[I.state.who] || []).filter((m) => m.voice && document.querySelector('.xp-voice')).map((m) => '\n［語音］' + (m.voice.tx || '')).join(''); } catch (e) { /* 沒有語音 */ } return document.body.innerText + v; }).catch(() => ''); return /用掉了兌換券/.test(t) ? { f, t } : null; }, 20000);   // TA 的回覆常變成語音條：字在語音裡，畫面上是一條語音   // 聊天列表先出現，等到那段對話真的打開
   ok(chat && /用掉了兌換券「一起去甜品店」/.test(chat.t) && /這週六下課就帶你去/.test(chat.t), '按「去聊天」：聊天畫面裡有「用掉了兌換券…」和 TA 的回覆', chat ? chat.t.slice(-200) : '聊天畫面沒有打開或沒有那句回覆');
   await shot(p, 'voucher-chat');
   fr = await page(p, 'Couple.html');

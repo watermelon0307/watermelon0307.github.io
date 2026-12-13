@@ -197,7 +197,7 @@ const anims = (fr) => fr.evaluate(() => document.getAnimations().filter((a) => a
 const waitA = async (fr, fn, ms) => { for (let i = 0; i < (ms || 24); i++) { const l = await anims(fr); const v = fn(l); if (v) return v; await sleep(125); } return null; };
 
 const listInfo = (mf) => mf.evaluate(() => { const el = document.getElementById('msglist'), I = WOS.instance(), th = I.state.threads[I.state.who] || []; return { n: th.length, top: Math.round(el.scrollTop), gap: Math.round(el.scrollHeight - el.clientHeight - el.scrollTop), h: el.clientHeight, bub: el.querySelectorAll('.xp-bub').length, stick: WOS.chatScroll.state().stick }; });
-const texts = (mf) => mf.evaluate(() => { const I = WOS.instance(); return (I.state.threads[I.state.who] || []).map((m) => m.text || ''); });
+const texts = (mf) => mf.evaluate(() => { const I = WOS.instance(); return (I.state.threads[I.state.who] || []).map((m) => m.text || (m.voice && m.voice.tx) || ''); });   // TA 的回覆常變成語音訊息：字在 voice.tx
 /** 開始記每一格畫面：離最底下多遠（補舊訊息時這個數字不該突然跳） */
 const track = (mf) => mf.evaluate(() => { const el = document.getElementById('msglist'); const T = window.__trk = { on: true, jump: 0, slow: 0, n: 0, last: null, lt: 0 }; const tick = (t) => { if (!T.on) return; const g = el.scrollHeight - el.clientHeight - el.scrollTop; if (T.last != null) { T.jump = Math.max(T.jump, Math.abs(g - T.last)); if (t - T.lt > 50) T.slow++; } T.last = g; T.lt = t; T.n++; requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
 const untrack = (mf) => mf.evaluate(() => { const T = window.__trk || {}; T.on = false; return { jump: Math.round(T.jump || 0), slow: T.slow || 0, frames: T.n || 0 }; });
