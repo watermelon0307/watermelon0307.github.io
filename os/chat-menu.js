@@ -525,7 +525,7 @@
         api('/api/conversations/' + encodeURIComponent(c.id), { method: 'PUT', body: { settings: { pins: np } } }).then(function (r) { c.settings = (r && r.settings) || Object.assign({}, c.settings, { pins: np }); closeSheet(); paintPin(); });
       });
     });
-    setInterval(paintPin, 1200);
+
 
     // ---------- 翻譯（用預設的 AI；沒有 AI 時說明） ----------
     var TL = [['zh-Hant', '繁體中文'], ['en', 'English'], ['ja', '日本語'], ['ko', '한국어'], ['zh-Hans', '简体中文']];
@@ -580,7 +580,7 @@
       if (bannerOff || s.view !== 'chat') { hide(banner, true); return; }
       noAI().then(function (mock) { hide(banner, !mock || bannerOff || (inst.state || {}).view !== 'chat'); });
     }
-    setInterval(checkBanner, 1500);
+
     window.addEventListener('storage', function (e) { if (e.key === 'warmth.ai.rev') { aiState.at = 0; checkBanner(); } });
 
     // ---------- 聊天設定（資料卡）：回覆風格、TA 用哪個模型、記得多少對話、主動找你 ----------
@@ -873,7 +873,18 @@
         }, function () { /* 略過 */ });
       }
     }
-    setInterval(paintBlock, 1500);
+    // 只在前景輪詢。喚回聊天室時立即同步，保留暫停倒數與遠端封鎖變更。
+    var barTimer = 0;
+    function syncBars() { checkBanner(); paintPin(); paintBlock(); }
+    function watchBars() {
+      var active = !document.hidden && !document.documentElement.matches('.wos-parked,.wos-covered');
+      if (!active && barTimer) { clearInterval(barTimer); barTimer = 0; }
+      if (active && !barTimer) { barTimer = setInterval(syncBars, 1500); syncBars(); }
+    }
+    ['wos:shown', 'wos:hidden', 'wos:covered', 'wos:uncovered', 'visibilitychange'].forEach(function (event) {
+      document.addEventListener(event, watchBars);
+    });
+    watchBars();
     // 拉黑中不送出（後端也會擋）
     var oSend = inst.send;
     if (typeof oSend === 'function') inst.send = function (override, cmd) {

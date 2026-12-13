@@ -45,10 +45,10 @@
     if (el) { el.classList.add('out'); setTimeout(function () { if (!PG) H.pageEl.innerHTML = ''; }, H.REDUCE ? 10 : 240); }
     return true;
   };
-  function provOf(c, t) { return (c.authorTags || []).indexOf(t) >= 0 ? (c.src === 'official' || c.src === 'fan' ? 'official' : 'author') : 'ai'; }
-  var PLAB = { official: '官方', author: '作者', ai: '推測' };
+  function provOf(c, t) { return (c.authorTags || []).indexOf(t) >= 0 ? (c.src === 'official' ? 'official' : c.src === 'fan' ? 'fan' : 'author') : 'ai'; }
+  var PLAB = { official: '官方', author: '作者', fan: '', ai: '推測' };
   function ptags(c) {
-    return c.allTags.map(function (t) { var p = provOf(c, t); return '<span class="hb-ptag" data-p="' + p + '" title="' + (p === 'ai' ? '系統從設定推測' + (c.tagWhy && c.tagWhy[t] ? '：' + esc(c.tagWhy[t]) : '') : p === 'official' ? '官方認證的設定' : '作者自己標的') + '"><i>' + PLAB[p] + '</i>' + esc(t) + '</span>'; }).join('');
+    return c.allTags.map(function (t) { var p = provOf(c, t); return '<span class="hb-ptag" data-p="' + p + '" title="' + (p === 'ai' ? '系統從設定推測' + (c.tagWhy && c.tagWhy[t] ? '：' + esc(c.tagWhy[t]) : '') : p === 'official' ? '官方認證的設定' : p === 'fan' ? '角色資料裡的設定' : '作者自己標的') + '">' + (PLAB[p] ? '<i>' + PLAB[p] + '</i>' : '') + esc(t) + '</span>'; }).join('');
   }
   function full(c) {
     // 社群角色：清單只有摘要，打開時讀完整的公開版
@@ -88,7 +88,7 @@
     if (st.length < 4) st.push([c.worlds.length ? (D.WORLD_BY[c.worlds[0]] || {}).zh || '—' : '—', '世界觀']);
     h += '<div class="hb-stats">' + st.slice(0, 4).map(function (x) { return '<div><b>' + esc(x[0]) + '</b><small>' + esc(x[1]) + '</small></div>'; }).join('') + '</div>';
     var cr = c.creator || {};
-    h += '<button class="hb-creator" data-a="creator" data-id="' + esc(c.id) + '"><span class="av">' + (cr.kind === 'official' ? ic('verified') : H.mono(cr.name)) + '</span><span><b>' + esc(cr.name) + (cr.verified ? ic('verified', 'vf') : '') + '</b><small>' + (cr.kind === 'official' ? '官方認證的角色' : cr.kind === 'fan' ? '民間二創・不是原作官方內容' : cr.kind === 'me' ? '你自己做的角色・只在你這台' : '社群作者・經過營運審核') + (c.workName ? '・《' + esc(c.workName) + '》' : '') + '</small></span>' + ic('right', 'go') + '</button>';
+    h += '<button class="hb-creator" data-a="creator" data-id="' + esc(c.id) + '"><span class="av">' + (cr.kind === 'official' ? ic('verified') : H.mono(cr.name)) + '</span><span><b>' + esc(cr.name) + (cr.verified ? ic('verified', 'vf') : '') + '</b><small>' + (cr.kind === 'official' ? '官方認證的角色' : cr.kind === 'fan' ? '二創' : cr.kind === 'me' ? '你自己做的角色・只在你這台' : '社群作者・經過營運審核') + (c.workName && cr.kind !== 'fan' ? '・《' + esc(c.workName) + '》' : '') + '</small></span>' + ic('right', 'go') + '</button>';
     if (PG.loading) h += H.loader('讀取完整檔案…');
     h += '<nav class="hb-dtabs" role="tablist">' + TABS.map(function (t) { return '<button role="tab" aria-selected="' + (PG.tab === t[0]) + '" class="' + (PG.tab === t[0] ? 'on' : '') + '" data-a="dtab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</nav>';
     h += '<div class="hb-dpane" role="tabpanel">' + pane(c, raw, SC) + '</div>';
@@ -132,7 +132,7 @@
       if (c.dims) h += blk('人格雷達', radar([{ dims: c.dims, name: c.name }]) + RNOTE);
       if (Array.isArray(SC.traits) && SC.traits.length) h += blk('TA 自己的性格數值', '<div class="hb-bars">' + SC.traits.slice(0, 12).map(function (r) { var v = Math.max(0, Math.min(100, +r[1] || 0)); return '<span>' + esc(r[0]) + '</span><i style="--v:' + v + '%"></i><output>' + v + '</output>'; }).join('') + '</div>');
       else if (c.dims) h += blk('數值', '<div class="hb-bars">' + D.DIMS.map(function (d) { var v = c.dims[d.k] == null ? 0 : c.dims[d.k]; return '<span>' + esc(d.zh) + '</span><i style="--v:' + v + '%"></i><output>' + v + '</output>'; }).join('') + '</div>');
-      h += blk('性格標籤', '<div class="hb-tags">' + ptags(c) + '</div><p class="hb-note"><b style="color:var(--ok)">官方</b>＝官方認證　<b style="color:var(--ice)">作者</b>＝作者自訂　<b>推測</b>＝系統從設定文字推測，可能不準</p>');
+      h += blk('性格標籤', '<div class="hb-tags">' + ptags(c) + '</div><p class="hb-note">' + (c.src === 'fan' ? '' : '<b style="color:var(--ok)">官方</b>＝官方認證　<b style="color:var(--ice)">作者</b>＝作者自訂　') + '<b>推測</b>＝系統從設定文字推測，可能不準</p>');
       if (c.contrast) h += blk('反差', p(c.contrast));
     } else if (t === 'story') {
       h += blk('背景', spoil('bg', p(c.background)) || '<p class="hb-note">作者沒有寫背景故事。</p>');
@@ -520,7 +520,7 @@
     var id = (S.viewOpt || {}).id, cs = S.list.filter(function (c) { return c.creator && c.creator.id === id; });
     var cr = cs[0] ? cs[0].creator : { name: '創作者', kind: '' };
     var adds = cs.reduce(function (s, c) { return s + (c.adds || 0); }, 0), likes = cs.reduce(function (s, c) { return s + (c.likes || 0); }, 0);
-    var h = '<section class="hb-hero"><div class="kick">CREATOR</div><h1>' + esc(cr.name) + (cr.verified ? ' ' + ic('verified', 'vf') : '') + '</h1><p>' + (cr.kind === 'official' ? '餘溫官方製作、認證的角色。' : cr.kind === 'fan' ? '民間二創：根據既有作品做的同人角色，不是原作官方內容。' : cr.kind === 'me' ? '你自己做的角色，只存在你這台裝置。' : '社群作者。上傳的角色都經過營運審核。') + '</p></section>';
+    var h = '<section class="hb-hero"><div class="kick">CREATOR</div><h1>' + esc(cr.name) + (cr.verified ? ' ' + ic('verified', 'vf') : '') + '</h1><p>' + (cr.kind === 'official' ? '餘溫官方製作、認證的角色。' : cr.kind === 'fan' ? '二創：根據既有作品做的同人角色，不是原作官方內容。' : cr.kind === 'me' ? '你自己做的角色，只存在你這台裝置。' : '社群作者。上傳的角色都經過營運審核。') + '</p></section>';
     h += '<div class="hb-stats" style="margin:0 0 14px"><div><b>' + cs.length + '</b><small>位角色</small></div>' + (cr.kind === 'community' ? '<div><b>' + H.fmtN(adds) + '</b><small>人認識</small></div><div><b>' + H.fmtN(likes) + '</b><small>喜歡</small></div>' : '') + '<div><b>' + (cs.length ? Math.round(cs.reduce(function (s, c) { return s + c.complete; }, 0) / cs.length) : 0) + '%</b><small>平均完整度</small></div></div>';
     if (cr.kind === 'me') h += '<button class="hb-btn pri" data-a="view" data-v="studio" style="margin-bottom:12px">' + ic('up') + '到創作者中心</button>';
     if (!cs.length) return h + H.empty('沒有角色', '這位創作者目前沒有公開的角色。');

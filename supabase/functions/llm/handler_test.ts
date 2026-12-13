@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { makeHandler, forumCheck, forumNeedsReview, marketCheck, marketScanApp } from "./index.ts";
 
 type Call = { fn: string; args: any };
-function setup(opts: { rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
+function setup(opts: { voice?: () => Response; rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
   const calls: Call[] = [];
   const env: Record<string, string> = {
     SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon",
@@ -30,7 +30,7 @@ function setup(opts: { rpc?: Record<string, (a: any) => any>; tables?: Record<st
       const content = opts.reply ?? "嗨";
       return new Response(JSON.stringify({ choices: [{ message: { role: "assistant", content } }] }), { headers: { "content-type": "application/json" } });
     }
-    if (u.host === "api.elevenlabs.io") { calls.push({ fn: "eleven:" + u.pathname + u.search, args: { key: (init.headers || {})["xi-api-key"], body: init.body } }); return new Response(new Uint8Array([1, 2, 3, 4]), { headers: { "content-type": "audio/mpeg" } }); }
+    if (u.host === "api.elevenlabs.io") { calls.push({ fn: "eleven:" + u.pathname + u.search, args: { key: (init.headers || {})["xi-api-key"], body: init.body } }); return opts.voice?.() ?? new Response(new Uint8Array([1, 2, 3, 4]), { headers: { "content-type": "audio/mpeg" } }); }
     return new Response("?", { status: 599 });
   }) as unknown as typeof fetch;
   const h = makeHandler({ get: (k: string) => env[k] }, fx);
@@ -114,6 +114,42 @@ const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", cont
   await r.text();
 }
 
+// 每日字數只保留成功的請求。空串流不留扣款，並發不能一起通過最後一份額度。
+{
+  let attempt = 0;
+  const { call, calls } = setup({
+    env: { WARMTH_ELEVEN_KEY: "test", WARMTH_VOICE_DAILY: "3" },
+    rpc: { warmth_coins_spend: () => ({ok:true, coins:500}), warmth_coins_refund: () => ({ok:true}) },
+    voice: () => ++attempt === 1 ? new Response(new Uint8Array()) : new Response(new ReadableStream({
+      start(c) { c.enqueue(new Uint8Array([1])); c.enqueue(new Uint8Array([2,3])); c.close(); }
+    }))
+  });
+  const speak = () => call("POST", "/el/v1/text-to-speech/G1BBVoPgcaqt7sv34ZBL", {text:"午安"});
+  assert.equal((await speak()).status,502);
+  const pair = await Promise.all([speak(),speak()]);
+  assert.deepEqual(pair.map(r=>r.status).sort(),[200,402]);
+  const good = pair.find(r=>r.ok)!;
+  assert.equal(good.headers.get("x-warmth-voice-left"),"1");
+  assert.deepEqual([...new Uint8Array(await good.arrayBuffer())],[1,2,3]);
+  const spent = calls.filter(c=>c.fn==="warmth_coins_spend"), returned = calls.filter(c=>c.fn==="warmth_coins_refund");
+  assert.equal(spent.length,2);
+  assert.equal(returned.length,1);
+  assert.equal(returned[0].args.p_ref,spent[0].args.p_ref);
+  assert.equal(returned[0].args.p_amount,spent[0].args.p_amount);
+}
+
+// 同一條授權路徑，可選擇串流；對齊請求仍然使用原來的 JSON 端點。
+{
+  const { calls, raw } = setup({ env: { WARMTH_ELEVEN_KEY: "test" }, rpc: { warmth_coins_spend: () => ({ ok: true, coins: 9000 }) } });
+  for (const suffix of ["", "/with-timestamps"]) {
+    const r = await raw("POST", "/el/v1/text-to-speech/G1BBVoPgcaqt7sv34ZBL" + suffix,
+      { authorization: "Bearer tok", accept: "audio/mpeg", origin: "https://watermelon0307.github.io" }, JSON.stringify({text:"早安"}));
+    assert.equal(r.status, 200);
+    assert.deepEqual([...new Uint8Array(await r.arrayBuffer())], [1,2,3,4]);
+    assert.equal(calls.filter(c => c.fn.startsWith("eleven:")).at(-1)?.fn, "eleven:/v1/text-to-speech/G1BBVoPgcaqt7sv34ZBL" + (suffix || "/stream") + "?output_format=mp3_44100_128");
+  }
+  assert.equal(calls.filter(c => c.fn === "warmth_coins_spend").length, 2);
+}
 // 官方語音：登入的人不用自己的金鑰，後端代轉 ElevenLabs（只轉文字轉語音），每人每天有字數上限
 {
   const { calls, call } = setup({ env: { WARMTH_ELEVEN_KEY: "k-eleven", WARMTH_VOICE_DAILY: "30" }, rpc: { warmth_coins_spend: () => ({ ok: true, coins: 9000 }) } });

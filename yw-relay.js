@@ -124,6 +124,17 @@
         if (r.status === 401 || r.status === 403) {
           e = new Error('這個中轉站要經過餘溫的 relay 轉一手，但登入已經過期，relay 不讓過。重新整理或重新登入之後再試一次（中轉站的金鑰不用改）。');
           e.ywRelay = 'auth';
+        } else if (r.status === 429 || r.status === 408 || r.status >= 500) {
+          // 閘道可能先於 relay 回應。保留狀態，不自動重送可能已執行的請求。
+          var kind = r.status === 429 ? 'rate' : r.status === 408 || r.status === 504 ? 'timeout' : 'server';
+          var msg = { rate: '餘溫轉送服務目前限制請求頻率', timeout: '餘溫轉送服務回應逾時', server: '餘溫轉送服務暫時無法使用' };
+          e = new Error(msg[kind] + '，請稍後再試。');
+          e.status = r.status;
+          e.ywRelay = kind;
+        } else if (r.status !== 404) {
+          e = new Error('無法確認餘溫轉送服務的回應，請檢查連線後再試。');
+          e.status = r.status;
+          e.ywRelay = 'unreachable';
         } else {
           e = new Error('這個中轉站不讓瀏覽器直接呼叫（CORS），而餘溫的「relay」小函式還沒部署，所以繞不過去。請部署 supabase/functions/relay，或換一個允許 ' + location.origin + ' 的中轉站。');
           e.ywRelay = 'missing';

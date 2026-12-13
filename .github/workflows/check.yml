@@ -40,10 +40,23 @@ jobs:
           node tools/percept-test/percept-wake.test.mjs
       - name: 一起刷抖音：從 MCP 工具結果挑影片、給 TA 的清單、卡片
         run: node tools/douyin-test/douyin.test.mjs
+      - name: 聊天錯誤提示、同步與記憶隱私
+        run: |
+          node tools/relay-test/yw-relay.test.mjs
+          node tools/relay-test/messages.test.mjs
+          node tools/cloud-save-test/cloud-save.test.mjs
+          node tools/cloud-save-test/transfer.test.mjs
+          node tools/cloud-save-test/chat-queue.test.mjs
+          node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy
+          node tools/check/offline.test.mjs
       - name: 安裝 Playwright（Chromium）
         run: |
           npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
+      - name: 記憶隔離、草稿與跨群訊息
+        run: node tools/vec-test/vecmem.e2e.mjs
+      - name: 私聊語音串流與完整音檔快取
+        run: node tools/voice-skin-test/stream.e2e.mjs
       - name: 主程式沒有又被塞回 index.html、網頁版本（yw-build）跟 sw.js 一致
         run: node tools/app-bundle/split.mjs --check
       - name: 檢查（簡體／繁體 × 五種色調 × 三種尺寸）

@@ -232,7 +232,7 @@
   // 灰（黑白灰階）：圖示底板是中性的石墨灰、線條銀白，不帶藍
   function grayTone() { var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; } return k === 'graphite'; }
   // 粉、薄荷是完整主題：圖示的細線與落影換成主題色（夜和其他色調照舊）
-  var TONE_INK = { sakura: ['#A04A6C', '#C2336B'], mint: ['#33715F', '#1A7A63'] };
+  var TONE_INK = { sakura: ['#A04A6C', '#C2336B'], mint: ['#33715F', '#1A7A63'], aero: ['#fff', '#005396', 199], lagoon: ['#fff', '#413398', 252] };
   function toneInk() {
     var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; }
     return TONE_INK[k] || null;
@@ -263,6 +263,19 @@
     dream: function (app, P, H, shape) {
       var sd = shape || shapeD('squircle', 12), night = nightTone(), ti = night ? null : toneInk();
       var defs = '<filter id="ds" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="' + (night ? 4 : 5) + '" stdDeviation="' + (night ? 5 : 7) + '" flood-color="' + (night ? '#000' : ti ? ti[1] : '#3C546E') + '" flood-opacity="' + (night ? 0.2 + 0.25 * P.shadow : 0.08 + 0.14 * P.shadow).toFixed(3) + '"/></filter>';
+      // Gloss belongs to the generated default pack. Keep custom artwork untouched.
+      if (ti && ti[2]) {
+        var hue = ti[2] + ({ moments: -22, phone: -48, mail: 16, clock: 20, chat: 6 }[NAME2ID[app.n]] || 0);
+        defs += '<radialGradient id="tide" cx=".5" cy="1" r=".98">' +
+          '<stop stop-color="#fff"/><stop offset=".18" stop-color="' + hsl(hue - 14, 98, 70) + '"/>' +
+          '<stop offset=".65" stop-color="' + hsl(hue, 95, 42) + '"/><stop offset="1" stop-color="' + hsl(hue, 90, 63) + '"/></radialGradient>' +
+          '<linearGradient id="glint" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity=".12"/></linearGradient>' +
+          '<clipPath id="lens"><path d="' + sd + '"/></clipPath>';
+        return { defs: defs, body:
+          '<path d="' + sd + '" filter="url(#ds)" fill="url(#tide)" stroke="white" stroke-width="2"/>' +
+          '<g clip-path="url(#lens)"><ellipse cx="64" cy="32" rx="62" ry="33" fill="url(#glint)"/></g>' +
+          glyph(app, P.scale * .92, 'fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"') };
+      }
       var body = '<path d="' + sd + '" fill="' + (night ? (grayTone() ? 'rgba(42,43,46,.7)' : deepTone() ? 'rgba(22,29,41,.66)' : 'rgba(46,55,70,.7)') : 'rgba(255,255,255,.8)') + '" filter="url(#ds)"/>' +
         '<path d="' + sd + '" fill="none" stroke="' + (night ? (grayTone() ? 'rgba(232,233,237,.14)' : 'rgba(200,216,236,.14)') : 'rgba(255,255,255,.95)') + '" stroke-width="' + (night ? 1.4 : 2) + '"/>' +
         glyph(app, P.scale * 0.84, 'fill="none" stroke="' + (night ? (grayTone() ? '#E3E3E5' : deepTone() ? '#E6EBF2' : '#DDE3EB') : ti ? ti[0] : '#4F6680') + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"');

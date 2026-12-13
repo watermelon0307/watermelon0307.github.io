@@ -1356,7 +1356,7 @@ class Component extends DCLogic {
     this.toastMsg('已捨棄沒套用的修改');
   }
   // ---------- 系統配色（warmth.ui.tone）：跟以前設定裡的那一排做的事一模一樣——存起來（霧＝不存），再叫這一頁的 bridge.js 換；外殼和別的畫面收到 storage 事件自己換 ----------
-  TONES = [['mist', '霧', '預設的淺色：霧白底、霧藍主色'], ['night', '夜', '柔和的深灰藍，晚上看不刺眼'], ['deep', '深夜', '更暗的墨藍黑，適合關燈以後'],
+  TONES = [['mist', '霧', '預設的淺色：霧白底、霧藍主色'], ['aero', '晴空水境', 'Frutiger Aero · 晴空、海浪與水晶氣泡'], ['lagoon', '暮光潟湖', '粉紫暮色與透亮的玻璃光澤'], ['night', '夜', '柔和的深灰藍，晚上看不刺眼'], ['deep', '深夜', '更暗的墨藍黑，適合關燈以後'],
     ['graphite', '灰', '黑白灰階：石墨灰底、銀白字，安靜的單色'], ['auto', '跟隨系統', '手機是淺色就用霧，深色就用夜'], ['sakura', '粉', '草莓牛奶：奶白到淡粉，果凍按鈕'], ['mint', '薄荷', '薄荷牛奶：奶白到淡綠，果凍按鈕'],
     ['violet', '紫藤', '霧的淺色，換成淡淡的紫'], ['amber', '琥珀', '霧的淺色，換成暖暖的杏色'], ['ocean', '海藍', '霧的淺色，換成湖水藍']];
   tr(k, zh) { try { return window.WarmthI18n && window.WarmthI18n.t ? window.WarmthI18n.t(k, zh) : zh; } catch (e) { return zh; } }

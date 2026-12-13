@@ -251,7 +251,7 @@
     if (c.allTags.some(function (x) { return norm(x) === t; })) return 82;
     if (c.allTags.some(function (x) { return norm(x).indexOf(t) >= 0 || t.indexOf(norm(x)) >= 0; })) return 74;
     if (norm(c.occupation).indexOf(t) >= 0 || norm(c.tagline).indexOf(t) >= 0 || norm(c.workName || '').indexOf(t) >= 0) return 70;
-    if (c.creator && norm(c.creator.name).indexOf(t) >= 0) return 66;
+    if (c.creator && norm((c.creator.kind === 'fan' ? '二創 ' : '') + c.creator.name).indexOf(t) >= 0) return 66;   // 二創的創作者名只寫作品名，搜「二創」照樣找得到
     if (c.text.indexOf(t) >= 0) return 60;
     // 同義詞：關鍵字是某個標籤的同義詞，角色有那個標籤
     var tg = D.TAGS.filter(function (x) { return norm(x.k) === t || x.syn.some(function (s) { return norm(s) === t; }); })[0];

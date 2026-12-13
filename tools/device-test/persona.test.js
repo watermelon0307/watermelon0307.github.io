@@ -134,12 +134,36 @@ module.exports = async function (t) {
     t.eq(P.check('麻糬又咬？\n煩欸。', { zh: true, length: 'short' }), [], '正常的回覆沒問題');
   }
 
-  t.section('閘門沒有被動到（18+、未成年、家人角色）');
+  t.section('角色界線與未成年帳號保護');
   {
     const src = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
-    t.ok(src.includes('走戀愛路線的角色需要填寫年齡'), '戀愛路線要填年齡的閘門還在');
-    // 2026-12-08（c3ba751）起多擋校園鎖（原作是高中生的角色只走友情線）：閘門只能變嚴，不能少掉任何一個條件
-    t.ok(/function ywToneOk\(e, A\) \{\n  try \{\n    const d = A && A\.data;\n    if \(!d \|\| ywKinOn\(A\) \|\| d\.schoolLock \|\| d\.virtualSelf \|\| A\.kind === "memorial" \|\| ywMinorOn\(e\)\) return false;/.test(src), '曖昧語氣的閘門（家人、校園鎖、未成年）沒變');
+    // 角色欄位驗證另有專測。這裡執行實際判斷函式，避免文案或換行改動使測試失效。
+    const functions = ['ywKinOn','ywSchoolOn','ywMinorOn','ywToneOk'].map(name => {
+      const start = src.indexOf('function ' + name + '(');
+      const end = src.indexOf('\n}', start);
+      if (start < 0 || end < 0) throw new Error('找不到 ' + name);
+      return src.slice(start, end + 2);
+    });
+    const ctx = {
+      ywKinIds:new Set(), ywMinC:{}, ywAcctMinor:()=>null, ywCnRomanceOk:()=>true,
+      pi:()=>true, wi:()=> 'romance'
+    };
+    const check = require('node:vm').runInNewContext(functions.join('\n') + '\nywToneOk', ctx);
+    const db = {getSetting:()=>null};
+    const blocked = (data,kind='custom')=>check({db},{data,kind}) === false;
+    t.ok(blocked({familyLock:true}), '家人角色維持親情界線');
+    t.ok(blocked({schoolLock:true}), '校園鎖生效');
+    t.ok(blocked({virtualSelf:true}), '虛擬分身界線生效');
+    t.ok(blocked({},'memorial'), '紀念角色界線生效');
+    t.ok(blocked(null), '缺少角色設定時保守處理');
+    let read = false;
+    const minor = {getSetting(key) { read = key === 'yw:minor'; return {at:10}; }};
+    t.ok(check({db:minor},{data:{}}) === false && read, '裝置未成年保護生效');
+    ctx.ywAcctMinor = () => ({at:20});
+    t.ok(check({db:{getSetting:()=>null}},{data:{}}) === false, '帳號未成年保護生效');
+    ctx.ywAcctMinor = () => null;
+    ctx.ywCnRomanceOk = () => false;
+    t.ok(blocked({}), '地區限制生效');
     t.ok(src.includes('是家人，只有親情：不寫戀愛、曖昧、吃醋、親密接觸或任何性暗示'), '家人鎖的規則還在');
     t.ok(!/ywPM[A-Za-z]*\([^)]*\)[^;\n]*ywKin(On|Short|Block|Wrap|Scan)\s*=/.test(src), 'ywPM 沒有改家人鎖');
   }

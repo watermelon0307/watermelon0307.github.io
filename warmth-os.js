@@ -857,7 +857,7 @@
   // 系統配色（localStorage warmth.ui.tone）：預設（沒設、mist、舊的 pearl）＝霧，淺色；night＝夜，深色（<html> 加 wk-night，各畫面的 bridge.js 也加）；
   // auto＝跟著裝置的淺色／深色；violet…ocean＝在霧的淺色上換底色與主色的變數（<html data-wos-tone>，warmth-os.css 與 os/bridge.js 各有一份同樣的值）。
   // 不用 filter：整個 App 視窗套濾鏡在 iPhone 上捲動會卡。
-  const TONES = { violet: 1, sakura: 1, amber: 1, mint: 1, ocean: 1 };
+  const TONES = { violet: 1, sakura: 1, amber: 1, mint: 1, ocean: 1, aero: 1, lagoon: 1 };
   const darkMQ = (() => { try { return matchMedia("(prefers-color-scheme: dark)"); } catch { return null; } })();
   function toneKey() {
     let k = "";
@@ -960,6 +960,7 @@
   function makeWin(page, url, isHome) {
     const el = document.createElement("div");
     el.className = "wos-win";
+    el.classList.toggle("still", transOff() || lightMotion());
     el.setAttribute("data-page", page);
     const fr = document.createElement("iframe");
     fr.className = "wos-frame";
@@ -1164,7 +1165,7 @@
     return { tx: rect.x + rect.w / 2 - (G.x + G.w / 2), ty: rect.y + rect.h / 2 - (G.y + G.h / 2), sx: clamp(rect.w / G.w, 0.04, 1), sy: clamp(rect.h / G.h, 0.02, 1) };
   }
   function morphFrames(a, b, ez, op) {
-    const N = 18, outer = [], inner = [];
+    const N = 32, outer = [], inner = [];
     for (let i = 0; i <= N; i++) {
       const t = i / N, p = ez(t), L = (u, v) => u + (v - u) * p;
       const sx = L(a.sx, b.sx), sy = L(a.sy, b.sy);
@@ -1178,7 +1179,7 @@
     return { tx: 0, ty: 0, sx: 1, sy: 1 };
   }
   async function openZoom(w, rect) {
-    const home0 = wins[0], D = 470, E = "cubic-bezier(.2,.9,.2,1)";
+    const home0 = wins[0], D = 410, E = "cubic-bezier(.2,.9,.2,1)";
     const f = morphFrames(boxOf(rect), { tx: 0, ty: 0, sx: 1, sy: 1 }, EZ_OPEN, (t) => Math.min(1, t / 0.14));
     showWin(w);
     await Promise.all([
@@ -1189,7 +1190,7 @@
     ]);
   }
   async function closeZoom(w, rect) {
-    const home0 = wins[0], D = 430, E = "cubic-bezier(.32,.72,.18,1)";
+    const home0 = wins[0], D = 350, E = "cubic-bezier(.32,.72,.18,1)";
     showWin(home0);
     const a = nowBox(w.el), b = rect ? boxOf(rect) : { tx: 0, ty: 0, sx: 0.72, sy: 0.72 }, fadeAt = rect ? 0.72 : 0.4;
     const f = morphFrames(a, b, EZ_CLOSE, (t) => (t <= fadeAt ? 1 : Math.max(0, 1 - (t - fadeAt) / (1 - fadeAt))));
@@ -1202,7 +1203,7 @@
     ]);
   }
   async function openSlide(w, from) {
-    const D = 420, E = "cubic-bezier(.22,.88,.24,1)", W = geom().w;
+    const D = 345, E = "cubic-bezier(.22,.78,.22,1)", W = geom().w;
     showWin(w);
     w.el.classList.add("lift");
     await Promise.all([
@@ -1213,7 +1214,7 @@
     w.el.classList.remove("lift");
   }
   async function closeSlide(w, below) {
-    const D = 380, E = "cubic-bezier(.3,.75,.25,1)", W = geom().w;
+    const D = 305, E = "cubic-bezier(.3,.72,.25,1)", W = geom().w;
     showWin(below);
     w.el.classList.add("lift");
     const t0 = w.el.style.transform || "translate3d(0,0,0)", b0 = below.el.style.transform || `translate3d(${-0.3 * W}px,0,0)`, s0 = below.shade.style.opacity || "0.42";
@@ -1230,41 +1231,48 @@
   const transMode = () => { try { const v = localStorage.getItem(TRANS_KEY); return v === "classic" || v === "off" ? v : "veil"; } catch { return "veil"; } };   // 光幕／經典／關閉
   const slashOn = () => transMode() === "veil";
   const transOff = () => transMode() === "off";
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  function slashFx(label, dir, lite) {   // cover：畫面完全被蓋住的時刻；done：整段掃完
+  // 同一幀啟動光幕與視窗，讓合成器處理交接，不靠計時器猜主執行緒何時有空。
+  function lightMotion() {
+    try { return localStorage.getItem("warmth.lowpower") === "1" || liteDevice(); }
+    catch { return liteDevice(); }
+  }
+  function slashFx(label, dir, duration, lite = false) {
     const el = document.createElement("div");
     el.className = "wos-slash" + (dir < 0 ? " rev" : "") + (lite ? " lite" : "");
+    el.style.setProperty("--veil-time", duration + "ms");
     el.setAttribute("aria-hidden", "true");
     el.innerHTML = '<i class="a"></i><i class="b"></i><i class="c"></i><b></b>';
     el.lastChild.textContent = String(label || "");
     layer.appendChild(el);
-    const total = lite ? 460 : 660;
-    return { cover: sleep(lite ? 120 : 250), done: sleep(total).then(() => { try { el.remove(); } catch { /* 略過 */ } }) };
+    return el;
   }
-  async function openSlash(w) {
-    const fx = slashFx(NAMES[w.page] || w.page, 1);
-    // 新視窗在幕蓋滿的那一刻（0.25 秒）才看得到。以前是計時器到點才拿掉 .pre，可是新頁一開始載入就會佔住主執行緒（手機上常常一次 0.3–1 秒），
-    // 計時器跟著遲到：幕已經掃過去、主畫面又露出來，新畫面才突然跳出來。改成一開始就交給合成器跑一段透明度動畫（跟幕的動畫同一格開始），
-    // 主執行緒再忙也準時在幕後面換好
-    if (w.el.animate) {
-      try {
-        w.el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.37 }, { opacity: 1, offset: 0.38 }, { opacity: 1 }], { duration: 660 });
-        showWin(w);
-      } catch { /* 略過：照舊到點再顯示 */ }
-    }
-    await fx.cover;
-    showWin(w);
-    await fx.done;
+  async function veilTransition(w, target) {
+    const back = !!target, next = target || w;
+    const duration = back ? 360 : 430;
+    const fx = slashFx(NAMES[next.page] || next.page, back ? -1 : 1, duration);
+    try {
+      // 38% 到 52% 光幕完全覆蓋。離場時先喚醒下層，避免返回瞬間露出桌布。
+      if (back) resetWin(next);
+      showWin(next);
+      const near = "scale(1.018)", still = "scale(1)";
+      await frames(w.el, back ? [
+        { opacity: 1, transform: still, easing: "cubic-bezier(.3,0,.5,1)" },
+        { opacity: 1, transform: near, offset: .4 },
+        { opacity: 0, transform: near, offset: .48 },
+        { opacity: 0, transform: near }
+      ] : [
+        { opacity: 0, transform: near },
+        { opacity: 0, transform: near, offset: .4 },
+        { opacity: 1, transform: near, offset: .48, easing: "cubic-bezier(.2,.78,.22,1)" },
+        { opacity: 1, transform: still }
+      ], duration, "linear", { opacity: back ? "0" : "" });
+    } finally { fx.remove(); }
   }
-  async function closeSlash(cur, target) {
-    const fx = slashFx(NAMES[target.page] || target.page, -1);
-    // 底下的畫面等幕先動起來（第一格交出去）才叫醒：叫醒要把那一頁的樣式整個重算一次（主畫面 4 倍降速約 0.1 秒），
-    // 以前排在幕前面，按返回後要多等這一下幕才開始動。幕蓋住（0.25 秒）才露出來，那時早就醒好了
-    requestAnimationFrame(() => setTimeout(() => { if (wins.includes(target)) setCover(target, false); }, 0));
-    await fx.cover;
-    resetWin(target); showWin(target);
-    cur.el.style.visibility = "hidden";
-    await fx.done;
+  async function fadeWindow(w, target) {
+    if (target) resetWin(target);
+    showWin(target || w);
+    await frames(w.el, target ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }],
+      155, "ease-out", { opacity: target ? "0" : "" });
   }
 
   // ---------- 導覽 ----------
@@ -1284,8 +1292,9 @@
     wins.push(w);
     markTop(); relabel(); pushHistory();
     try {
-      if (transOff()) showWin(w);
-      else if (slashOn() && !reduced()) await openSlash(w);
+      if (transOff() || reduced()) showWin(w);
+      else if (lightMotion()) await fadeWindow(w);
+      else if (slashOn()) await veilTransition(w);
       // 經典：馬上帶著開啟畫面（App 的底色、圖示和名字）放大／滑進來，畫面好了再淡進來（剛關掉留著的 App 本來就好了，直接看到內容）。
       // 以前最多乾等 0.7 秒才開始動，手機上幾乎每次都等滿，點下去像沒反應；而且新頁一開始載入就佔住主執行緒，
       // 等到一半才開始的動畫會被卡住。一點下去就開始，動畫交給合成器，後面主執行緒再忙也照樣順
@@ -1302,14 +1311,16 @@
     wins.splice(i + 1, wins.length - i - 2).forEach(park);   // 中間的視窗先收起來（留著的再打開會很快）
     wake(target);
     const veil = !(opt.instant || reduced() || transOff()) && slashOn() && !cur.el.style.transform;
-    if (!veil) setCover(target, false);   // 動畫開始前先叫醒，露出來的那一刻已經是最新的畫面（光幕：closeSlash 裡等幕動起來再叫醒）
+    if (!veil) setCover(target, false);
     try {
       if (opt.instant || reduced() || transOff()) { resetWin(target); showWin(target); }
-      else if (veil) await closeSlash(cur, target);   // 手勢拖到一半放開的，照原本的動畫收尾
+      else if (lightMotion() && !cur.el.style.transform) await fadeWindow(cur, target);
+      else if (veil) await veilTransition(cur, target);   // 手勢拖到一半放開的，照原本的動畫收尾
       else if (i === 0) await closeZoom(cur, iconRect(cur.page));
       else await closeSlide(cur, target);
     } finally {
       wins.pop();
+      cur.el.classList.remove("top");
       cur.el.style.visibility = "hidden";
       setTimeout(() => { if (!wins.includes(cur)) park(cur); }, 260);   // 動畫結束後的第一幀先畫主畫面，關掉的 App 晚一點再收起來
       resetWin(target); showWin(target);
@@ -1326,11 +1337,12 @@
     layer.appendChild(w.el);
     try {
       await waitReady(w, 900);
-      if (slashOn() && !reduced()) slashFx(NAMES[page] || page, 1, true);
+      const accent = slashOn() && !reduced() && !lightMotion() ? slashFx("", 1, 220, true) : null;
       showWin(w);
       wins[wins.length - 1] = w;
       markTop(); relabel();
-      if (!transOff()) await frames(w.el, [{ opacity: 0, transform: "scale(.985)" }, { opacity: 1, transform: "scale(1)" }], 220, "cubic-bezier(.2,.8,.2,1)", { opacity: "", transform: "" });
+      if (!transOff()) await frames(w.el, [{ opacity: 0 }, { opacity: 1 }], 220, "ease-out", {});
+      accent?.remove();
     } finally { park(old); end(); }
   }
   /** 從畫面打開另一個畫面。opts.from＝點到的元素位置（從主畫面打開時用來放大）；opts.mode＝"tab" 時原地切換 */
@@ -1906,18 +1918,37 @@
       stop.addEventListener("click", () => { carryStop(); toast("已停止播放"); });
       document.body.appendChild(stop);
     }
+    // timeupdate 只改變進度，不應重建封面、重啟旋轉動畫或觸發版面測量。
+    let lastPill = "", positionFrame = 0;
+    function positionStop() {
+      if (positionFrame || !mpill || mpill.hidden || !carry) return;
+      positionFrame = requestAnimationFrame(() => {
+        positionFrame = 0;
+        const stop = document.getElementById("wos-mstop");
+        if (!stop || stop.hidden) return;
+        const left = Math.round(mpill.getBoundingClientRect().right + 6) + "px";
+        if (stop.style.left !== left) stop.style.left = left;
+      });
+    }
+    window.addEventListener("resize", positionStop);
     function renderPill() {
       if (!mpill) return;
       const s = state.song;
-      // 靈動島開著時由它顯示正在播放，這顆膠囊就不重複出現
-      mpill.hidden = open || !s || !(frame2 || carry) || !!(window.WarmthIsland && window.WarmthIsland.showsMusic());
-      // 膠囊旁邊的「停止」：離開音樂頁後外殼接著播的歌，在任何畫面都能直接停掉（不用回到音樂頁）
-      const stop = document.getElementById("wos-mstop");
-      if (stop) { stop.hidden = mpill.hidden || !carry; if (!stop.hidden) requestAnimationFrame(() => { stop.style.left = Math.round(mpill.getBoundingClientRect().right + 6) + "px"; }); }
-      if (!s) return;
+      const hidden = open || !s || !(frame2 || carry) || !!(window.WarmthIsland && window.WarmthIsland.showsMusic());
+      if (mpill.hidden !== hidden) mpill.hidden = hidden;
+      const stop = document.getElementById("wos-mstop"), hideStop = hidden || !carry;
+      if (stop && stop.hidden !== hideStop) { stop.hidden = hideStop; positionStop(); }
+      if (!s) {
+        if (lastPill) { mpill.replaceChildren(); lastPill = ""; }
+        return;
+      }
       mpill.classList.toggle("pl", !!state.playing);
+      const key = JSON.stringify([s.name, s.artist, s.cover, shareTo?.name, carry?.together]);
+      if (key === lastPill) return;
+      lastPill = key;
       mpill.setAttribute("aria-label", `打開播放器：${s.name || ""}`);
       mpill.innerHTML = (s.cover ? `<img alt="" src="${esc(s.cover)}">` : '<span class="cv"></span>') + `<span>${esc(s.name || "")}<small>${esc(s.artist || "")}${shareTo ? " · 和 " + esc(shareTo.name) + " 一起聽" : (carry && carry.together ? " · 和 " + esc(carry.together) + " 一起聽" : "")}</small></span>`;
+      positionStop();
     }
     function setupHtml(cfg, msg) {
       return `<div class="wosm-bar"><b>網易雲 · 雲端播放器</b><button type="button" data-m="close">關閉</button></div>

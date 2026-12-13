@@ -23,7 +23,7 @@
   function cfg() { return W.YOWEN_AUTH_CONFIG || {}; }
   function base() { var u = String(cfg().supabaseUrl || '').replace(/\/+$/, ''); return u ? u + '/functions/v1/llm' : ''; }
   function noticeOn() { return cfg().chatMonitorNotice === true; }
-  function acked() { try { return !!localStorage.getItem(ACK); } catch (e) { return true; } }
+  function acked() { try { return !!localStorage.getItem(ACK); } catch (e) { return false; } }
   function storedToken() {
     try { var s = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null'); var t = s && (s.access_token || (s.currentSession && s.currentSession.access_token)); return t ? String(t) : ''; } catch (e) { return ''; }
   }
@@ -83,12 +83,18 @@
     busy = true;
     return token().then(function (tk) {
       if (!tk) { if (Q.length) { Q = []; keep(); } return false; }            // 沒登入：不送，也不留著等登入後補送（告知寫的是「登入之後」）
+      // 等待憑證時可能已刪除對話或撤回告知確認。
+      if (!Q.length || (noticeOn() && !acked())) return false;
       var batch = Q.slice(0, 60);
       return W.fetch(base() + '/chat/sync', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tk }, body: JSON.stringify({ items: batch }) })
         .then(function (r) {
-          if (r.ok) { var sent = {}; batch.forEach(function (x) { sent[x.msg + '|' + x.text] = 1; }); Q = Q.filter(function (x) { return !sent[x.msg + '|' + x.text]; }); keep(); backoff = 0; return true; }
-          if (r.status === 400) { Q = Q.slice(batch.length); keep(); }       // 格式不對：丟掉這批，不要一直重送
-          else backoff = Math.min(backoff + 1, 6);                           // 後端還沒開通（503）、太頻繁、斷線：慢慢再試
+          // 只移除這次實際送出的物件，避免等待時的刪除、編輯或新增使位置改變。
+          if (r.ok || r.status === 400) {
+            var sent = new Set(batch);
+            Q = Q.filter(function (x) { return !sent.has(x); });
+            keep();
+            if (r.ok) { backoff = 0; return true; }
+          } else backoff = Math.min(backoff + 1, 6);
           return false;
         }, function () { backoff = Math.min(backoff + 1, 6); return false; });
     }).then(function (x) { busy = false; return x; }, function () { busy = false; return false; });

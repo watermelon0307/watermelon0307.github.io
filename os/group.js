@@ -66,20 +66,23 @@
       if (S.conv) { var fresh = S.groups.filter(function (g) { return g.id === S.conv.id; })[0]; if (fresh) S.conv = fresh; }
     });
   }
+  var drafts = W.draftStore('group', 2000);
+  var loadSeq = 0;
+  function active(id) { return S.conv && S.conv.id === id; }
   function loadMsgs() {
     if (!S.conv) return Promise.resolve();
-    var id = S.conv.id;
+    var id = S.conv.id, seq = ++loadSeq;
     return api('/api/conversations/' + encodeURIComponent(id) + '/messages?limit=100').then(function (rows) {
-      if (!S.conv || S.conv.id !== id) return;
+      if (!active(id) || seq !== loadSeq) return;
       S.msgs = (Array.isArray(rows) ? rows : []).filter(function (m) { return m.kind !== 'tool' && m.kind !== 'thinking'; });
       api('/api/conversations/' + encodeURIComponent(id) + '/read', { body: {} }).catch(function () {});
     });
   }
-  function saveSettings(patch, extra) {
-    var g = S.conv; if (!g) return Promise.reject(new Error('沒有群組'));
+  function saveSettings(patch, extra, target) {
+    var g = target || S.conv; if (!g) return Promise.reject(new Error('沒有群組'));
     var body = Object.assign({ settings: patch }, extra || {});
     return api('/api/conversations/' + encodeURIComponent(g.id), { method: 'PUT', body: body }).then(function (c) {
-      if (c && c.id) { S.conv = c; S.groups = S.groups.map(function (x) { return x.id === c.id ? c : x; }); }
+      if (c && c.id === g.id) { if (active(c.id)) S.conv = c; S.groups = S.groups.map(function (x) { return x.id === c.id ? c : x; }); }
       return c;
     });
   }
@@ -89,8 +92,8 @@
     gm.push({ id: 'gm' + Date.now().toString(36), kind: 'history', text: text, at: Date.now(), src: 'system' });
     return saveSettings({ groupMemory: gm.slice(-200) }).catch(function () {});
   }
-  function groupEvent(note, system) {
-    var g = S.conv; if (!g) return Promise.reject(new Error('沒有群組'));
+  function groupEvent(note, system, target) {
+    var g = target || S.conv; if (!g) return Promise.reject(new Error('沒有群組'));
     return api('/api/conversations/' + encodeURIComponent(g.id) + '/event', { body: { note: note, system: system || '' } });
   }
 
@@ -429,10 +432,16 @@
   // 以前用平滑捲動：串流時每來一則就重畫，還沒捲完就被當成「沒在底部」，之後都不跟了（12/8 內測）
   var STK = window.YWChatStick ? window.YWChatStick({ name: '群聊捲動', find: function () { return $('#gmsgs'); }, host: function () { return $('#gview'); }, active: function () { return S.view === 'room'; } }) : null;
   function scrollEnd() { if (STK) { STK.force(); return; } var box = $('#gmsgs'); if (box) box.scrollTop = box.scrollHeight; }
-  function repaintMsgs() {
+  function repaintMsgs(typingOnly) {
     var box = $('#gmsgs'); if (!box) return;
     var near = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
-    box.innerHTML = msgsInner();
+    var typing = typingOnly === true && box.querySelector('#gtyping');
+    if (typing) typing.innerHTML = typingLine();
+    else {
+      var html = msgsInner();
+      if (box.__messages !== html) { box.innerHTML = html; box.__messages = html; }
+    }
+    if (typing) box.__messages = null;
     if (STK) STK.follow(); else if (near) scrollEnd();
     var stop = $('.g-stop'); if (stop) stop.hidden = !Object.keys(S.typing).some(function (k) { return S.typing[k]; });
   }
@@ -440,33 +449,56 @@
   function openGroup(id) {
     var g = S.groups.filter(function (x) { return x.id === id; })[0];
     if (!g) return;
-    S.conv = g; S.msgs = []; S.typing = {}; S.draft = ''; S.reply = null; S.view = 'room'; render();
-    loadMsgs().then(function () { repaintMsgs(); scrollEnd(); scheduledActivity(); });
+    S.conv = g; S.msgs = []; S.typing = {}; S.draft = drafts.get(id); S.reply = null; S.view = 'room'; render();
+    if (S.draft) autosize($('#gdraft'));
+    loadMsgs().then(function () { if (active(id) && S.view === 'room') { repaintMsgs(); scrollEnd(); scheduledActivity(); } });
   }
   function send(textOverride) {
     var ta = $('#gdraft'); if (!S.conv) return;
+    var id = S.conv.id, typed = typeof textOverride !== 'string';
     var t = typeof textOverride === 'string' ? textOverride : (ta ? ta.value.trim() : '');
     if (!t) return;
-    if (ta && typeof textOverride !== 'string') { ta.value = ''; S.draft = ''; autosize(ta); }
+    if (ta && typed) { ta.value = ''; S.draft = ''; drafts.set(id, ''); autosize(ta); }
     var body = { text: t };
     if (S.reply && S.reply.id && /^m_/.test(S.reply.id)) body.quoteId = S.reply.id;
     var local = { id: 'local_' + Date.now(), sender: 'user', kind: 'text', content: t, meta: S.reply ? { quote: { text: S.reply.text } } : {}, createdAt: Date.now(), local: true };
     S.reply = null; var rp = $('#greply'); if (rp) rp.hidden = true;
     S.msgs.push(local); repaintMsgs(); scrollEnd();
     try { var T = window.top; if (T && T.YWAudioUnlock) T.YWAudioUnlock(); } catch (e) { /* 略過 */ }
-    return api('/api/conversations/' + encodeURIComponent(S.conv.id) + '/messages', { body: body }).then(function (msg) {
+    return api('/api/conversations/' + encodeURIComponent(id) + '/messages', { body: body }).then(function (msg) {
+      if (!active(id)) return;
       // 即時事件可能比回應先到，已經換成正式訊息：indexOf 是 -1 時不能 splice（會刪到最後一則）
       var i = S.msgs.indexOf(local);
       if (i >= 0 && msg && msg.id) { if (S.msgs.some(function (x) { return x.id === msg.id; })) S.msgs.splice(i, 1); else S.msgs[i] = msg; }
       repaintMsgs();
-    }, function (e) { S.msgs.push({ id: 'err' + Date.now(), sender: 'system', kind: 'system', content: '沒有送出：' + (e && e.message || '連線失敗'), meta: {}, createdAt: Date.now() }); repaintMsgs(); });
+    }, function (e) {
+      if (typed && !drafts.get(id)) {
+        drafts.set(id, t);
+        if (active(id)) {
+          S.draft = t;
+          var input = $('#gdraft');
+          if (input) { input.value = t; autosize(input); }
+        }
+      }
+      if (!active(id)) return;
+      var idx = S.msgs.indexOf(local);
+      if (idx >= 0) S.msgs.splice(idx, 1);
+      S.msgs.push({ id: 'err' + Date.now(), sender: 'system', kind: 'system', content: '沒有送出：' + (e && e.message || '連線失敗') + ' · ' + t, meta: {}, createdAt: Date.now() });
+      repaintMsgs();
+    });
   }
   function sendImage(file) {
+    // 固定按送出時的群組。上傳、訊息和相簿寫入都可能在切換群組之後才完成。
+    var target = S.conv;
+    if (!target) return;
     return uploadImage(file).then(function (url) {
-      var album = (st(S.conv).album || []).slice(); album.push({ url: url, at: Date.now(), by: 'user' });
-      saveSettings({ album: album.slice(-300) }).catch(function () {});
-      return api('/api/conversations/' + encodeURIComponent(S.conv.id) + '/messages', { body: { text: '', image: url } });
-    }).then(function () { loadMsgs().then(repaintMsgs); }, function (e) { toast(e.message); });
+      return api('/api/conversations/' + encodeURIComponent(target.id) + '/messages', { body: { text: '', image: url } }).then(function () {
+        var group = S.groups.find(function (g) { return g.id === target.id; }) || target;
+        var album = (st(group).album || []).concat({ url: url, at: Date.now(), by: 'user' });
+        saveSettings({ album: album.slice(-300) }, null, group).catch(function () { toast('圖片已送出，但沒有加到群組相簿'); });
+        if (active(target.id)) return loadMsgs().then(function () { if (active(target.id)) repaintMsgs(); });
+      });
+    }).catch(function (e) { toast(e.message); });
   }
   function autosize(ta) { if (!ta) return; ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; }
   // 定時群組活動：打開群聊時，如果今天已經過了設定時間、今天還沒辦過，就開始
@@ -478,7 +510,7 @@
     if (now < at || a.lastDay === day) return;
     saveSettings({ activity: Object.assign({}, a, { lastDay: day }) }).then(function () {
       var ty = typeOf(g), topic = { classroom: '今天的課和作業', family: '今天大家過得怎麼樣', game: '今晚要不要一起玩一局', story: '故事今晚的新發展', work: '今天的進度回報', community: '最近在追的作品' }[ty.id] || '今天發生的小事';
-      return groupEvent('現在是群組的固定活動時間（' + a.time + '）。由一位成員自然地開個頭，邀大家聊「' + topic + '」，其他人接話。', '定時群組活動開始了 · ' + a.time);
+      return groupEvent('現在是群組的固定活動時間（' + a.time + '）。由一位成員自然地開個頭，邀大家聊「' + topic + '」，其他人接話。', '定時群組活動開始了 · ' + a.time, g);
     }).catch(function () {});
   }
 
@@ -740,7 +772,7 @@
     if (a === 'tools') { var tl = $('#gtools'); $('#gment').hidden = true; if (tl) tl.hidden = !tl.hidden; b.classList.toggle('on', !tl.hidden); return; }
     if (a === 'at') {
       var ta = $('#gdraft'), nm = b.getAttribute('data-id') === '*' ? '所有人' : nameOf(b.getAttribute('data-id'));
-      if (ta) { var pos = ta.selectionStart || ta.value.length; ta.value = ta.value.slice(0, pos) + '@' + nm + ' ' + ta.value.slice(pos); ta.focus(); var np = pos + nm.length + 2; ta.setSelectionRange(np, np); autosize(ta); }
+      if (ta) { var pos = ta.selectionStart || ta.value.length; ta.value = ta.value.slice(0, pos) + '@' + nm + ' ' + ta.value.slice(pos); ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); var np = pos + nm.length + 2; ta.setSelectionRange(np, np); autosize(ta); }
       $('#gment').hidden = true; return;
     }
     if (a === 'search') { if ($('#gtools')) $('#gtools').hidden = true; openSearch(''); return; }
@@ -760,7 +792,7 @@
   });
   document.addEventListener('input', function (e) {
     var t = e.target;
-    if (t.id === 'gdraft') { S.draft = t.value; autosize(t); return; }
+    if (t.id === 'gdraft') { S.draft = t.value; if (S.conv) drafts.set(S.conv.id, t.value); autosize(t); return; }
     if (t.matches('[data-in="lq"]')) { S.q = t.value.trim(); var pos = t.selectionStart; render(); var ni = $('[data-in="lq"]'); if (ni) { ni.focus(); try { ni.setSelectionRange(pos, pos); } catch (er) { /* 略過 */ } } return; }
     if (t.matches('[data-in="cq"]') && cd) { cd.q = t.value.trim(); var pos2 = t.selectionStart; rerenderKeep(); var ni2 = $('[data-in="cq"]'); if (ni2) { ni2.focus(); try { ni2.setSelectionRange(pos2, pos2); } catch (er) { /* 略過 */ } } }
   });
@@ -807,7 +839,8 @@
     } else if (ev.type === 'message_update' && ev.message) {
       S.msgs = S.msgs.map(function (x) { return x.id === ev.message.id ? ev.message : x; }); if (S.view === 'room') repaintMsgs();
     } else if (ev.type === 'typing') {
-      S.typing[ev.sender] = !!ev.on; if (S.view === 'room') repaintMsgs();
+      if (!!S.typing[ev.sender] === !!ev.on) return;
+      S.typing[ev.sender] = !!ev.on; if (S.view === 'room') repaintMsgs(true);
     } else if (ev.type === 'messages_removed') loadMsgs().then(function () { if (S.view === 'room') repaintMsgs(); });
   });
   loadAll().then(function () {

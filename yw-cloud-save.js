@@ -144,22 +144,37 @@
   }
 
   // ---------------------------------------------------------------- 雲端（Supabase REST／Storage）
-  async function http(method, path, body, headers) {
+  async function http(method, path, body, headers, read) {
     const tok = await token();
     if (!tok) throw mkErr('SAVE_AUTH');
     const h = Object.assign({ authorization: 'Bearer ' + tok }, headers || {}); if (APIKEY) h.apikey = APIKEY;
     let r;
-    // 雲端不回應時不要一直等：查詢最多等 20 秒、每個檔案最多 120 秒（很慢的網路也下載得完），到時間就當成連不上。
+    // 雲端不回應時不要一直等：查詢最多等 20 秒、下載最多 120 秒、上傳最多 300 秒（很慢的網路也下載得完），到時間就當成連不上。
     // 取回雲端資料時（整個畫面蓋著進度）使用者按了「先不取回」，正在等的請求也一起停。
     const ctl = typeof AbortController === 'function' ? new AbortController() : null, mine = pullCtl;
     const tm = ctl ? setTimeout(function () { ctl.abort(); }, !/^\/storage\//.test(path) ? 20000 : method === 'GET' ? 120000 : 300000) : 0;
     const stop = function () { if (ctl) ctl.abort(); };
     if (mine && ctl) { if (mine.signal.aborted) ctl.abort(); else mine.signal.addEventListener('abort', stop, { once: true }); }
-    try { r = await W.fetch(SB + path, { method: method, headers: h, body: body, signal: ctl ? ctl.signal : undefined }); }
-    catch (e) { clearTimeout(tm); throw mkErr(mine && mine.signal.aborted ? 'SAVE_SKIP' : 'SAVE_NET', String(e && e.message || e)); }
-    // 計時器不在這裡清：回應的內容（檔案本身）可能還在下載，卡在半路也要停得下來；內容讀完之後才到時間的話，abort 沒有任何作用
-    if (r.ok) return r;
-    let j = null; try { j = await r.json(); } catch (e) { j = null; }
+    let j = null;
+    try {
+      r = await W.fetch(SB + path, { method: method, headers: h, body: body, signal: ctl ? ctl.signal : undefined });
+      // 收到標頭時檔案可能仍在下載，取消與逾時要涵蓋讀完整個回應。
+      if (r.ok) {
+        if (read === 'bytes') return new Uint8Array(await r.arrayBuffer());
+        if (read === 'json') return await r.json();
+        return r;
+      }
+      try { j = await r.json(); } catch (e) {
+        if (ctl && ctl.signal.aborted) throw e;
+      }
+    } catch (e) {
+      if (mine && mine.signal.aborted) throw mkErr('SAVE_SKIP');
+      if (e && e.name === 'SyntaxError') throw mkErr('SAVE_HTTP', '雲端傳回的資料格式不正確');
+      throw mkErr('SAVE_NET');
+    } finally {
+      clearTimeout(tm);
+      if (mine && ctl) mine.signal.removeEventListener('abort', stop);
+    }
     const msg = String((j && (j.message || j.error)) || r.statusText || ''), m = /^([A-Z][A-Z_]+):\s*(.*)$/.exec(msg);
     if (m) throw mkErr(m[1], m[2], r.status);
     if (/^\/storage\//.test(path)) {
@@ -171,13 +186,13 @@
     if (r.status === 401 || r.status === 403) throw mkErr(/^\/storage\//.test(path) && /bucket/i.test(msg) ? 'SAVE_UNAVAILABLE' : 'SAVE_AUTH', msg, r.status);
     throw mkErr(r.status === 404 ? 'SAVE_MISSING' : 'SAVE_HTTP', msg, r.status);
   }
-  function rpc(name, args) { return http('POST', '/rest/v1/rpc/' + name, JSON.stringify(args || {}), { 'content-type': 'application/json' }).then(function (r) { return r.json(); }); }
+  function rpc(name, args) { return http('POST', '/rest/v1/rpc/' + name, JSON.stringify(args || {}), { 'content-type': 'application/json' }, 'json'); }
   const objPath = function (p) { return p.split('/').map(encodeURIComponent).join('/'); };
   async function stList(prefix) {
     const out = new Set();
     for (let off = 0; ; off += 1000) {
-      const r = await http('POST', '/storage/v1/object/list/' + BUCKET, JSON.stringify({ prefix: prefix, limit: 1000, offset: off, sortBy: { column: 'name', order: 'asc' } }), { 'content-type': 'application/json' });
-      const L = await r.json(); if (!Array.isArray(L)) break;
+      const L = await http('POST', '/storage/v1/object/list/' + BUCKET, JSON.stringify({ prefix: prefix, limit: 1000, offset: off, sortBy: { column: 'name', order: 'asc' } }), { 'content-type': 'application/json' }, 'json');
+      if (!Array.isArray(L)) throw mkErr('SAVE_HTTP', '雲端檔案清單格式不正確');
       L.forEach(function (o) { if (o && o.name && o.id !== null) out.add(o.name); });
       if (L.length < 1000) break;
     }
@@ -198,8 +213,8 @@
   async function stListRaw(prefix) {
     const out = [];
     for (let off = 0; ; off += 1000) {
-      const r = await http('POST', '/storage/v1/object/list/' + BUCKET, JSON.stringify({ prefix: prefix, limit: 1000, offset: off, sortBy: { column: 'name', order: 'asc' } }), { 'content-type': 'application/json' });
-      const L = await r.json(); if (!Array.isArray(L)) break;
+      const L = await http('POST', '/storage/v1/object/list/' + BUCKET, JSON.stringify({ prefix: prefix, limit: 1000, offset: off, sortBy: { column: 'name', order: 'asc' } }), { 'content-type': 'application/json' }, 'json');
+      if (!Array.isArray(L)) throw mkErr('SAVE_HTTP', '雲端檔案清單格式不正確');
       L.forEach(function (o) { if (o && o.name) out.push(o); });
       if (L.length < 1000) break;
     }
@@ -237,7 +252,7 @@
     if (drop.length) await stDel(drop);
     return drop.length;
   }
-  function stGet(path) { return http('GET', '/storage/v1/object/authenticated/' + BUCKET + '/' + objPath(path)).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return new Uint8Array(b); }); }
+  function stGet(path) { return http('GET', '/storage/v1/object/authenticated/' + BUCKET + '/' + objPath(path), undefined, undefined, 'bytes'); }
   async function stDel(paths) { for (let i = 0; i < paths.length; i += 100) await http('DELETE', '/storage/v1/object/' + BUCKET, JSON.stringify({ prefixes: paths.slice(i, i + 100) }), { 'content-type': 'application/json' }); }
 
   // ---------------------------------------------------------------- 這台的資料

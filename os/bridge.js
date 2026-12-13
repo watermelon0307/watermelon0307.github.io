@@ -61,7 +61,7 @@
   //   沒設／mist（舊的 pearl 也當成這個）＝霧，淺色預設；night＝夜：<html> 加 wk-night，kit.css 換成深色的同一組變數；auto＝跟著裝置的淺色／深色；
   //   violet…ocean＝在霧的淺色上只換底色、主色、淡填色和細線這幾個變數（<html data-wos-tone>）。
   // 不用 filter：整頁或整個視窗套濾鏡在 iPhone 上每一格捲動都要重畫，會卡。照片、封面、3D 本來就不受影響。
-  var TONE_CSS = 'html.wk[data-wos-tone="violet"] { --wk-bg0: #ECE8F5; --wk-bg1: #F6F4FA; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(176, 160, 222, .4), transparent 72%), linear-gradient(180deg, #F6F4FA 0%, #ECE8F5 100%); --wk-acc: #7468A8; --wk-acc-2: #7468A8; --wk-acc-fill: #7468A8; --wk-acc-soft: rgba(116, 104, 168, .12); --wk-surface-2: rgba(116, 104, 168, .08); --wk-well: rgba(116, 104, 168, .1); --wk-line: rgba(116, 104, 168, .12); --wk-line-2: rgba(116, 104, 168, .2); --wk-btn: #C9C1E8; --wk-btn-ink: #352C60; --wk-acc-grad: linear-gradient(#C9C1E8, #C9C1E8); --wk-acc-ink: #352C60; --wk-btn-shadow: inset 0 -4px 8px rgba(116, 104, 168, .36), inset 0 1.5px 0 rgba(255, 255, 255, .78), 0 8px 16px -10px rgba(116, 104, 168, .5); } html.wk[data-wos-tone="sakura"] { --wk-bg0: #FFE4EC; --wk-bg1: #FFF6F9; --wk-bg2: #FFFFFF; --wk-bg: url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'240\' height=\'240\' viewBox=\'0 0 240 240\'%3E%3Cpath d=\'M35.5 35.2L36.6 39.7L41.0 41.3L37.0 43.8L36.8 48.4L33.3 45.4L28.8 46.7L30.5 42.4L27.9 38.5L32.6 38.8Z\' fill=\'%23FFB7CF\' stroke=\'%23FFB7CF\' stroke-width=\'2.4\' stroke-linejoin=\'round\' opacity=\'0.5\'/%3E%3Cpath d=\'M148.6 21.7L150.7 23.9L153.6 23.4L152.3 26.0L153.6 28.6L150.7 28.1L148.6 30.3L148.2 27.3L145.5 26.0L148.2 24.7Z\' fill=\'%23FFC6D9\' stroke=\'%23FFC6D9\' stroke-width=\'1.5\' stroke-linejoin=\'round\' opacity=\'0.55\'/%3E%3Cpath d=\'M209.3 88.7L209.5 94.0L214.0 96.8L209.0 98.7L207.7 103.8L204.4 99.7L199.1 100.0L202.0 95.6L200.1 90.6L205.2 92.1Z\' fill=\'%23FFB7CF\' stroke=\'%23FFB7CF\' stroke-width=\'2.7\' stroke-linejoin=\'round\' opacity=\'0.38\'/%3E%3Cpath d=\'M92.7 127.0L93.7 130.2L96.9 131.1L94.2 133.1L94.3 136.4L91.7 134.5L88.5 135.6L89.5 132.4L87.5 129.8L90.8 129.8Z\' fill=\'%23FFC6D9\' stroke=\'%23FFC6D9\' stroke-width=\'1.7\' stroke-linejoin=\'round\' opacity=\'0.5\'/%3E%3Cpath d=\'M27.3 186.1L28.9 188.2L31.5 188.1L30.0 190.3L30.9 192.8L28.3 192.0L26.2 193.6L26.2 190.9L24.0 189.4L26.6 188.6Z\' fill=\'%23FFB7CF\' stroke=\'%23FFB7CF\' stroke-width=\'1.4\' stroke-linejoin=\'round\' opacity=\'0.45\'/%3E%3Cpath d=\'M169.8 191.8L170.6 196.0L174.5 197.8L170.7 199.8L170.2 204.1L167.1 201.1L162.9 202.0L164.8 198.1L162.6 194.4L166.9 194.9Z\' fill=\'%23FFC6D9\' stroke=\'%23FFC6D9\' stroke-width=\'2.2\' stroke-linejoin=\'round\' opacity=\'0.42\'/%3E%3Ccircle cx=\'112\' cy=\'62\' r=\'2\' fill=\'%23FFB7CF\' opacity=\'0.45\'/%3E%3Ccircle cx=\'224\' cy=\'170\' r=\'1.8\' fill=\'%23FFB7CF\' opacity=\'0.4\'/%3E%3Ccircle cx=\'70\' cy=\'226\' r=\'2\' fill=\'%23FFC6D9\' opacity=\'0.45\'/%3E%3Ccircle cx=\'186\' cy=\'142\' r=\'1.5\' fill=\'%23FFB7CF\' opacity=\'0.4\'/%3E%3C/svg%3E"), radial-gradient(90% 46% at 82% 0%, rgba(255, 176, 203, .5), transparent 72%), linear-gradient(180deg, #FFF6F9 0%, #FFE4EC 100%); --wk-surface: rgba(255, 255, 255, .9); --wk-surface-2: rgba(232, 95, 146, .1); --wk-surface-solid: #FFFFFF; --wk-surface-solid-2: #FFEEF3; --wk-line: rgba(194, 51, 107, .14); --wk-line-2: rgba(194, 51, 107, .24); --wk-edge: inset 0 0 0 1px rgba(255, 255, 255, .92); --wk-shadow: 0 1px 2px -1px rgba(214, 90, 140, .2), 0 10px 26px -18px rgba(214, 90, 140, .5); --wk-float-shadow: 0 14px 34px -16px rgba(214, 90, 140, .5); --wk-glass: rgba(255, 246, 249, .8); --wk-ink: #5B3644; --wk-ink-2: #7F5263; --wk-ink-3: #AB768B; --wk-acc: #C2336B; --wk-acc-2: #C2336B; --wk-acc-fill: #E85F92; --wk-acc-soft: rgba(232, 95, 146, .15); --wk-acc-grad: linear-gradient(#FF9DBE, #FF9DBE); --wk-acc-ink: #7A1B45; --wk-btn: #FF9DBE; --wk-btn-ink: #7A1B45; --wk-bad: #B4472B; --wk-bad-soft: rgba(180, 71, 43, .1); --wk-scrim: rgba(110, 48, 74, .3); --wk-r: 26px; --wk-r-sm: 18px; --wk-btn-r: 999px; --wk-well: rgba(232, 95, 146, .13); --wk-cap: #FFFFFF; --wk-inset: inset 0 2px 5px rgba(190, 60, 110, .2), inset 0 -1.5px 0 rgba(255, 255, 255, .95); --wk-inset-deep: inset 0 4px 9px rgba(190, 60, 110, .3), inset 0 -2px 0 #FFFFFF; --wk-puff: inset 0 -3px 5px rgba(214, 90, 140, .2), inset 0 2px 0 #FFFFFF, 0 4px 10px -4px rgba(214, 90, 140, .45); --wk-btn-shadow: inset 0 -5px 9px rgba(226, 84, 138, .42), inset 0 2px 1px rgba(255, 255, 255, .75), 0 8px 16px -8px rgba(214, 90, 140, .6); --wk-press: 1; --wk-spring: var(--wk-spring-jelly); } html.wk[data-wos-tone="amber"] { --wk-bg0: #F2EADF; --wk-bg1: #FAF6F0; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(224, 196, 156, .4), transparent 72%), linear-gradient(180deg, #FAF6F0 0%, #F2EADF 100%); --wk-acc: #9A7448; --wk-acc-2: #9A7448; --wk-acc-fill: #9A7448; --wk-acc-soft: rgba(154, 116, 72, .12); --wk-surface-2: rgba(154, 116, 72, .08); --wk-well: rgba(154, 116, 72, .1); --wk-line: rgba(154, 116, 72, .12); --wk-line-2: rgba(154, 116, 72, .2); --wk-btn: #E3C89F; --wk-btn-ink: #4A3112; --wk-acc-grad: linear-gradient(#E3C89F, #E3C89F); --wk-acc-ink: #4A3112; --wk-btn-shadow: inset 0 -4px 8px rgba(154, 116, 72, .36), inset 0 1.5px 0 rgba(255, 255, 255, .78), 0 8px 16px -10px rgba(154, 116, 72, .5); } html.wk[data-wos-tone="mint"] { --wk-bg0: #DDF3EA; --wk-bg1: #F4FBF8; --wk-bg2: #FFFFFF; --wk-bg: url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'240\' height=\'240\' viewBox=\'0 0 240 240\'%3E%3Cpath d=\'M40 38Q40 46 48 46Q40 46 40 54Q40 46 32 46Q40 46 40 38Z\' fill=\'%23A9E3CC\' opacity=\'0.5\'/%3E%3Cpath d=\'M160 25Q160 30 165 30Q160 30 160 35Q160 30 155 30Q160 30 160 25Z\' fill=\'%23B9EAD7\' opacity=\'0.55\'/%3E%3Cpath d=\'M206 95Q206 104 215 104Q206 104 206 113Q206 104 197 104Q206 104 206 95Z\' fill=\'%23A9E3CC\' opacity=\'0.36\'/%3E%3Cpath d=\'M94 132.5Q94 138 99.5 138Q94 138 94 143.5Q94 138 88.5 138Q94 138 94 132.5Z\' fill=\'%23B9EAD7\' opacity=\'0.5\'/%3E%3Cpath d=\'M30 191.5Q30 196 34.5 196Q30 196 30 200.5Q30 196 25.5 196Q30 196 30 191.5Z\' fill=\'%23A9E3CC\' opacity=\'0.45\'/%3E%3Cpath d=\'M170 193Q170 200 177 200Q170 200 170 207Q170 200 163 200Q170 200 170 193Z\' fill=\'%23B9EAD7\' opacity=\'0.42\'/%3E%3Ccircle cx=\'114\' cy=\'66\' r=\'2.2\' fill=\'%23A9E3CC\' opacity=\'0.5\'/%3E%3Ccircle cx=\'222\' cy=\'172\' r=\'1.8\' fill=\'%23A9E3CC\' opacity=\'0.42\'/%3E%3Ccircle cx=\'72\' cy=\'228\' r=\'2.2\' fill=\'%23B9EAD7\' opacity=\'0.5\'/%3E%3Ccircle cx=\'134\' cy=\'104\' r=\'1.6\' fill=\'%23A9E3CC\' opacity=\'0.42\'/%3E%3C/svg%3E"), radial-gradient(90% 46% at 82% 0%, rgba(150, 222, 196, .5), transparent 72%), linear-gradient(180deg, #F4FBF8 0%, #DDF3EA 100%); --wk-surface: rgba(255, 255, 255, .9); --wk-surface-2: rgba(46, 166, 133, .1); --wk-surface-solid: #FFFFFF; --wk-surface-solid-2: #ECF8F3; --wk-line: rgba(26, 122, 99, .14); --wk-line-2: rgba(26, 122, 99, .24); --wk-edge: inset 0 0 0 1px rgba(255, 255, 255, .92); --wk-shadow: 0 1px 2px -1px rgba(40, 140, 112, .2), 0 10px 26px -18px rgba(40, 140, 112, .5); --wk-float-shadow: 0 14px 34px -16px rgba(40, 140, 112, .5); --wk-glass: rgba(244, 251, 248, .8); --wk-ink: #28443C; --wk-ink-2: #486A60; --wk-ink-3: #6D8E83; --wk-acc: #1A7A63; --wk-acc-2: #1A7A63; --wk-acc-fill: #2EA685; --wk-acc-soft: rgba(46, 166, 133, .15); --wk-acc-grad: linear-gradient(#8FDCC0, #8FDCC0); --wk-acc-ink: #0F4F40; --wk-btn: #8FDCC0; --wk-btn-ink: #0F4F40; --wk-bad: #B14742; --wk-bad-soft: rgba(177, 71, 66, .1); --wk-scrim: rgba(30, 70, 58, .3); --wk-r: 26px; --wk-r-sm: 18px; --wk-btn-r: 999px; --wk-well: rgba(46, 166, 133, .13); --wk-cap: #FFFFFF; --wk-inset: inset 0 2px 5px rgba(24, 112, 90, .2), inset 0 -1.5px 0 rgba(255, 255, 255, .95); --wk-inset-deep: inset 0 4px 9px rgba(24, 112, 90, .3), inset 0 -2px 0 #FFFFFF; --wk-puff: inset 0 -3px 5px rgba(40, 140, 112, .2), inset 0 2px 0 #FFFFFF, 0 4px 10px -4px rgba(40, 140, 112, .45); --wk-btn-shadow: inset 0 -5px 9px rgba(38, 150, 118, .42), inset 0 2px 1px rgba(255, 255, 255, .75), 0 8px 16px -8px rgba(40, 140, 112, .6); --wk-press: 1; --wk-spring: var(--wk-spring-jelly); } html.wk[data-wos-tone="ocean"] { --wk-bg0: #E2EEF2; --wk-bg1: #F1F7F9; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(150, 200, 220, .4), transparent 72%), linear-gradient(180deg, #F1F7F9 0%, #E2EEF2 100%); --wk-acc: #3D7A90; --wk-acc-2: #3D7A90; --wk-acc-fill: #3D7A90; --wk-acc-soft: rgba(61, 122, 144, .12); --wk-surface-2: rgba(61, 122, 144, .08); --wk-well: rgba(61, 122, 144, .1); --wk-line: rgba(61, 122, 144, .12); --wk-line-2: rgba(61, 122, 144, .2); --wk-btn: #A9D2DE; --wk-btn-ink: #143F4D; --wk-acc-grad: linear-gradient(#A9D2DE, #A9D2DE); --wk-acc-ink: #143F4D; --wk-btn-shadow: inset 0 -4px 8px rgba(61, 122, 144, .36), inset 0 1.5px 0 rgba(255, 255, 255, .78), 0 8px 16px -10px rgba(61, 122, 144, .5); }';
+  var TONE_CSS = 'html.wk[data-wos-tone="violet"] { --wk-bg0: #ECE8F5; --wk-bg1: #F6F4FA; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(176, 160, 222, .4), transparent 72%), linear-gradient(180deg, #F6F4FA 0%, #ECE8F5 100%); --wk-acc: #7468A8; --wk-acc-2: #7468A8; --wk-acc-fill: #7468A8; --wk-acc-soft: rgba(116, 104, 168, .12); --wk-surface-2: rgba(116, 104, 168, .08); --wk-well: rgba(116, 104, 168, .1); --wk-line: rgba(116, 104, 168, .12); --wk-line-2: rgba(116, 104, 168, .2); --wk-btn: #C9C1E8; --wk-btn-ink: #352C60; --wk-acc-grad: linear-gradient(#C9C1E8, #C9C1E8); --wk-acc-ink: #352C60; --wk-btn-shadow: inset 0 -4px 8px rgba(116, 104, 168, .36), inset 0 1.5px 0 rgba(255, 255, 255, .78), 0 8px 16px -10px rgba(116, 104, 168, .5); } html.wk[data-wos-tone="sakura"] { --wk-bg0: #FFE4EC; --wk-bg1: #FFF6F9; --wk-bg2: #FFFFFF; --wk-bg: url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'240\' height=\'240\' viewBox=\'0 0 240 240\'%3E%3Cpath d=\'M35.5 35.2L36.6 39.7L41.0 41.3L37.0 43.8L36.8 48.4L33.3 45.4L28.8 46.7L30.5 42.4L27.9 38.5L32.6 38.8Z\' fill=\'%23FFB7CF\' stroke=\'%23FFB7CF\' stroke-width=\'2.4\' stroke-linejoin=\'round\' opacity=\'0.5\'/%3E%3Cpath d=\'M148.6 21.7L150.7 23.9L153.6 23.4L152.3 26.0L153.6 28.6L150.7 28.1L148.6 30.3L148.2 27.3L145.5 26.0L148.2 24.7Z\' fill=\'%23FFC6D9\' stroke=\'%23FFC6D9\' stroke-width=\'1.5\' stroke-linejoin=\'round\' opacity=\'0.55\'/%3E%3Cpath d=\'M209.3 88.7L209.5 94.0L214.0 96.8L209.0 98.7L207.7 103.8L204.4 99.7L199.1 100.0L202.0 95.6L200.1 90.6L205.2 92.1Z\' fill=\'%23FFB7CF\' stroke=\'%23FFB7CF\' stroke-width=\'2.7\' stroke-linejoin=\'round\' opacity=\'0.38\'/%3E%3Cpath d=\'M92.7 127.0L93.7 130.2L96.9 131.1L94.2 133.1L94.3 136.4L91.7 134.5L88.5 135.6L89.5 132.4L87.5 129.8L90.8 129.8Z\' fill=\'%23FFC6D9\' stroke=\'%23FFC6D9\' stroke-width=\'1.7\' stroke-linejoin=\'round\' opacity=\'0.5\'/%3E%3Cpath d=\'M27.3 186.1L28.9 188.2L31.5 188.1L30.0 190.3L30.9 192.8L28.3 192.0L26.2 193.6L26.2 190.9L24.0 189.4L26.6 188.6Z\' fill=\'%23FFB7CF\' stroke=\'%23FFB7CF\' stroke-width=\'1.4\' stroke-linejoin=\'round\' opacity=\'0.45\'/%3E%3Cpath d=\'M169.8 191.8L170.6 196.0L174.5 197.8L170.7 199.8L170.2 204.1L167.1 201.1L162.9 202.0L164.8 198.1L162.6 194.4L166.9 194.9Z\' fill=\'%23FFC6D9\' stroke=\'%23FFC6D9\' stroke-width=\'2.2\' stroke-linejoin=\'round\' opacity=\'0.42\'/%3E%3Ccircle cx=\'112\' cy=\'62\' r=\'2\' fill=\'%23FFB7CF\' opacity=\'0.45\'/%3E%3Ccircle cx=\'224\' cy=\'170\' r=\'1.8\' fill=\'%23FFB7CF\' opacity=\'0.4\'/%3E%3Ccircle cx=\'70\' cy=\'226\' r=\'2\' fill=\'%23FFC6D9\' opacity=\'0.45\'/%3E%3Ccircle cx=\'186\' cy=\'142\' r=\'1.5\' fill=\'%23FFB7CF\' opacity=\'0.4\'/%3E%3C/svg%3E"), radial-gradient(90% 46% at 82% 0%, rgba(255, 176, 203, .5), transparent 72%), linear-gradient(180deg, #FFF6F9 0%, #FFE4EC 100%); --wk-surface: rgba(255, 255, 255, .9); --wk-surface-2: rgba(232, 95, 146, .1); --wk-surface-solid: #FFFFFF; --wk-surface-solid-2: #FFEEF3; --wk-line: rgba(194, 51, 107, .14); --wk-line-2: rgba(194, 51, 107, .24); --wk-edge: inset 0 0 0 1px rgba(255, 255, 255, .92); --wk-shadow: 0 1px 2px -1px rgba(214, 90, 140, .2), 0 10px 26px -18px rgba(214, 90, 140, .5); --wk-float-shadow: 0 14px 34px -16px rgba(214, 90, 140, .5); --wk-glass: rgba(255, 246, 249, .8); --wk-ink: #5B3644; --wk-ink-2: #7F5263; --wk-ink-3: #AB768B; --wk-acc: #C2336B; --wk-acc-2: #C2336B; --wk-acc-fill: #E85F92; --wk-acc-soft: rgba(232, 95, 146, .15); --wk-acc-grad: linear-gradient(#FF9DBE, #FF9DBE); --wk-acc-ink: #7A1B45; --wk-btn: #FF9DBE; --wk-btn-ink: #7A1B45; --wk-bad: #B4472B; --wk-bad-soft: rgba(180, 71, 43, .1); --wk-scrim: rgba(110, 48, 74, .3); --wk-r: 26px; --wk-r-sm: 18px; --wk-btn-r: 999px; --wk-well: rgba(232, 95, 146, .13); --wk-cap: #FFFFFF; --wk-inset: inset 0 2px 5px rgba(190, 60, 110, .2), inset 0 -1.5px 0 rgba(255, 255, 255, .95); --wk-inset-deep: inset 0 4px 9px rgba(190, 60, 110, .3), inset 0 -2px 0 #FFFFFF; --wk-puff: inset 0 -3px 5px rgba(214, 90, 140, .2), inset 0 2px 0 #FFFFFF, 0 4px 10px -4px rgba(214, 90, 140, .45); --wk-btn-shadow: inset 0 -5px 9px rgba(226, 84, 138, .42), inset 0 2px 1px rgba(255, 255, 255, .75), 0 8px 16px -8px rgba(214, 90, 140, .6); --wk-press: 1; --wk-spring: var(--wk-spring-jelly); } html.wk[data-wos-tone="amber"] { --wk-bg0: #F2EADF; --wk-bg1: #FAF6F0; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(224, 196, 156, .4), transparent 72%), linear-gradient(180deg, #FAF6F0 0%, #F2EADF 100%); --wk-acc: #9A7448; --wk-acc-2: #9A7448; --wk-acc-fill: #9A7448; --wk-acc-soft: rgba(154, 116, 72, .12); --wk-surface-2: rgba(154, 116, 72, .08); --wk-well: rgba(154, 116, 72, .1); --wk-line: rgba(154, 116, 72, .12); --wk-line-2: rgba(154, 116, 72, .2); --wk-btn: #E3C89F; --wk-btn-ink: #4A3112; --wk-acc-grad: linear-gradient(#E3C89F, #E3C89F); --wk-acc-ink: #4A3112; --wk-btn-shadow: inset 0 -4px 8px rgba(154, 116, 72, .36), inset 0 1.5px 0 rgba(255, 255, 255, .78), 0 8px 16px -10px rgba(154, 116, 72, .5); } html.wk[data-wos-tone="mint"] { --wk-bg0: #DDF3EA; --wk-bg1: #F4FBF8; --wk-bg2: #FFFFFF; --wk-bg: url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'240\' height=\'240\' viewBox=\'0 0 240 240\'%3E%3Cpath d=\'M40 38Q40 46 48 46Q40 46 40 54Q40 46 32 46Q40 46 40 38Z\' fill=\'%23A9E3CC\' opacity=\'0.5\'/%3E%3Cpath d=\'M160 25Q160 30 165 30Q160 30 160 35Q160 30 155 30Q160 30 160 25Z\' fill=\'%23B9EAD7\' opacity=\'0.55\'/%3E%3Cpath d=\'M206 95Q206 104 215 104Q206 104 206 113Q206 104 197 104Q206 104 206 95Z\' fill=\'%23A9E3CC\' opacity=\'0.36\'/%3E%3Cpath d=\'M94 132.5Q94 138 99.5 138Q94 138 94 143.5Q94 138 88.5 138Q94 138 94 132.5Z\' fill=\'%23B9EAD7\' opacity=\'0.5\'/%3E%3Cpath d=\'M30 191.5Q30 196 34.5 196Q30 196 30 200.5Q30 196 25.5 196Q30 196 30 191.5Z\' fill=\'%23A9E3CC\' opacity=\'0.45\'/%3E%3Cpath d=\'M170 193Q170 200 177 200Q170 200 170 207Q170 200 163 200Q170 200 170 193Z\' fill=\'%23B9EAD7\' opacity=\'0.42\'/%3E%3Ccircle cx=\'114\' cy=\'66\' r=\'2.2\' fill=\'%23A9E3CC\' opacity=\'0.5\'/%3E%3Ccircle cx=\'222\' cy=\'172\' r=\'1.8\' fill=\'%23A9E3CC\' opacity=\'0.42\'/%3E%3Ccircle cx=\'72\' cy=\'228\' r=\'2.2\' fill=\'%23B9EAD7\' opacity=\'0.5\'/%3E%3Ccircle cx=\'134\' cy=\'104\' r=\'1.6\' fill=\'%23A9E3CC\' opacity=\'0.42\'/%3E%3C/svg%3E"), radial-gradient(90% 46% at 82% 0%, rgba(150, 222, 196, .5), transparent 72%), linear-gradient(180deg, #F4FBF8 0%, #DDF3EA 100%); --wk-surface: rgba(255, 255, 255, .9); --wk-surface-2: rgba(46, 166, 133, .1); --wk-surface-solid: #FFFFFF; --wk-surface-solid-2: #ECF8F3; --wk-line: rgba(26, 122, 99, .14); --wk-line-2: rgba(26, 122, 99, .24); --wk-edge: inset 0 0 0 1px rgba(255, 255, 255, .92); --wk-shadow: 0 1px 2px -1px rgba(40, 140, 112, .2), 0 10px 26px -18px rgba(40, 140, 112, .5); --wk-float-shadow: 0 14px 34px -16px rgba(40, 140, 112, .5); --wk-glass: rgba(244, 251, 248, .8); --wk-ink: #28443C; --wk-ink-2: #486A60; --wk-ink-3: #6D8E83; --wk-acc: #1A7A63; --wk-acc-2: #1A7A63; --wk-acc-fill: #2EA685; --wk-acc-soft: rgba(46, 166, 133, .15); --wk-acc-grad: linear-gradient(#8FDCC0, #8FDCC0); --wk-acc-ink: #0F4F40; --wk-btn: #8FDCC0; --wk-btn-ink: #0F4F40; --wk-bad: #B14742; --wk-bad-soft: rgba(177, 71, 66, .1); --wk-scrim: rgba(30, 70, 58, .3); --wk-r: 26px; --wk-r-sm: 18px; --wk-btn-r: 999px; --wk-well: rgba(46, 166, 133, .13); --wk-cap: #FFFFFF; --wk-inset: inset 0 2px 5px rgba(24, 112, 90, .2), inset 0 -1.5px 0 rgba(255, 255, 255, .95); --wk-inset-deep: inset 0 4px 9px rgba(24, 112, 90, .3), inset 0 -2px 0 #FFFFFF; --wk-puff: inset 0 -3px 5px rgba(40, 140, 112, .2), inset 0 2px 0 #FFFFFF, 0 4px 10px -4px rgba(40, 140, 112, .45); --wk-btn-shadow: inset 0 -5px 9px rgba(38, 150, 118, .42), inset 0 2px 1px rgba(255, 255, 255, .75), 0 8px 16px -8px rgba(40, 140, 112, .6); --wk-press: 1; --wk-spring: var(--wk-spring-jelly); } html.wk[data-wos-tone="aero"] { --wk-bg0: #BDEAFF; --wk-bg1: #F3FCFF; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(77, 199, 255, .4), transparent 72%), linear-gradient(180deg, #F3FCFF 0%, #BDEAFF 100%); --wk-acc: #055F97; --wk-acc-2: #055F97; --wk-acc-fill: #055F97; --wk-acc-soft: rgba(5, 95, 151, .12); --wk-surface-2: rgba(5, 95, 151, .08); --wk-well: rgba(5, 95, 151, .1); --wk-line: rgba(5, 95, 151, .12); --wk-line-2: rgba(5, 95, 151, .2); --wk-btn: #66D9FF; --wk-btn-ink: #07335A; --wk-acc-grad: linear-gradient(#66D9FF, #66D9FF); --wk-acc-ink: #07335A; --wk-btn-shadow: inset 0 -4px 8px rgba(5, 95, 151, .36), inset 0 1.5px 0 rgba(255, 255, 255, .78), 0 8px 16px -10px rgba(5, 95, 151, .5); } html.wk[data-wos-tone="lagoon"] { --wk-bg0: #DEDFFF; --wk-bg1: #FCF6FF; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(194, 163, 255, .4), transparent 72%), linear-gradient(180deg, #FCF6FF 0%, #DEDFFF 100%); --wk-acc: #5944A0; --wk-acc-2: #5944A0; --wk-acc-fill: #5944A0; --wk-acc-soft: rgba(89, 68, 160, .12); --wk-surface-2: rgba(89, 68, 160, .08); --wk-well: rgba(89, 68, 160, .1); --wk-line: rgba(89, 68, 160, .12); --wk-line-2: rgba(89, 68, 160, .2); --wk-btn: #C3BCFF; --wk-btn-ink: #302062; --wk-acc-grad: linear-gradient(#C3BCFF, #C3BCFF); --wk-acc-ink: #302062; --wk-btn-shadow: inset 0 -4px 8px rgba(89, 68, 160, .36), inset 0 1.5px 0 rgba(255, 255, 255, .78), 0 8px 16px -10px rgba(89, 68, 160, .5); } html.wk[data-wos-tone="ocean"] { --wk-bg0: #E2EEF2; --wk-bg1: #F1F7F9; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(150, 200, 220, .4), transparent 72%), linear-gradient(180deg, #F1F7F9 0%, #E2EEF2 100%); --wk-acc: #3D7A90; --wk-acc-2: #3D7A90; --wk-acc-fill: #3D7A90; --wk-acc-soft: rgba(61, 122, 144, .12); --wk-surface-2: rgba(61, 122, 144, .08); --wk-well: rgba(61, 122, 144, .1); --wk-line: rgba(61, 122, 144, .12); --wk-line-2: rgba(61, 122, 144, .2); --wk-btn: #A9D2DE; --wk-btn-ink: #143F4D; --wk-acc-grad: linear-gradient(#A9D2DE, #A9D2DE); --wk-acc-ink: #143F4D; --wk-btn-shadow: inset 0 -4px 8px rgba(61, 122, 144, .36), inset 0 1.5px 0 rgba(255, 255, 255, .78), 0 8px 16px -10px rgba(61, 122, 144, .5); }';
   (function () {
     var mq = null;
     try { mq = window.matchMedia('(prefers-color-scheme: dark)'); } catch (e) { mq = null; }
@@ -69,7 +69,7 @@
     function key() {
       var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; }
       if (k === 'auto') return mq && mq.matches ? 'night' : 'mist';
-      return k === 'night' || k === 'deep' || k === 'graphite' || /^(violet|sakura|amber|mint|ocean)$/.test(k) ? k : 'mist';   // deep＝深夜（原本比較黑的夜）、graphite＝灰（黑白灰階）：一樣加 wk-night，kit.css 再把變數換成各自那組
+      return k === 'night' || k === 'deep' || k === 'graphite' || /^(violet|sakura|amber|mint|ocean|aero|lagoon)$/.test(k) ? k : 'mist';   // deep＝深夜（原本比較黑的夜）、graphite＝灰（黑白灰階）：一樣加 wk-night，kit.css 再把變數換成各自那組
     }
     function apply() {
       var k = key(), de = document.documentElement;
@@ -120,7 +120,22 @@
   var playing = new Set();
   try {
     var MP = HTMLMediaElement.prototype, op = MP.play;
-    if (!MP.__wosBridge) { MP.play = function () { playing.add(this); return op.apply(this, arguments); }; Object.defineProperty(MP, '__wosBridge', { value: true }); }
+    if (!MP.__wosBridge) {
+      // 音訊播放結束就釋放參照，避免逐則朗讀時累積 Audio 元素。重播會重新加入。
+      function releaseMedia() {
+        if (this.paused || this.ended || this.error) playing.delete(this);
+      }
+      MP.play = function () {
+        var media = this, result = op.apply(media, arguments);
+        playing.add(media);
+        ['pause', 'ended', 'error', 'emptied'].forEach(function (name) {
+          media.addEventListener(name, releaseMedia);
+        });
+        if (result && result.catch) result.catch(function () { releaseMedia.call(media); });
+        return result;
+      };
+      Object.defineProperty(MP, '__wosBridge', { value: true });
+    }
   } catch (e) { /* 略過 */ }
   // ---------- 看不見的時候不畫：被收到背景（park）或被別的 App 蓋住（cover）時，CSS 動畫暫停（bridge.css）、
   //            requestAnimationFrame 的回呼先排隊，露出來時一次放出（畫面停在原本那一格，接著動）。
@@ -293,20 +308,24 @@
     if (H > kbMaxH) kbMaxH = H;
     return kbMaxH - H >= 120;
   }
+  function setVar(style, key, value) {
+    if (style.getPropertyValue(key) !== value) style.setProperty(key, value);
+  }
   function fit() {
     var W = window.innerWidth || DESIGN_W, H = window.innerHeight || DESIGN_H, g;
     // 螢幕屬於哪一類：頁面可以用 html[data-wos-size="desk"] 這樣寫自己的版面
-    document.documentElement.setAttribute('data-wos-size', W >= 1024 ? 'desk' : W >= 600 ? 'tab' : 'phone');
+    var size = W >= 1024 ? 'desk' : W >= 600 ? 'tab' : 'phone';
+    if (HTML.getAttribute('data-wos-size') !== size) HTML.setAttribute('data-wos-size', size);
     if (FLEX) {                       // 自己排版：不縮放，整個視窗就是畫布
-      document.documentElement.classList.add('wos-flex');
+      if (!HTML.classList.contains('wos-flex')) HTML.classList.add('wos-flex');
       g = { s: 1, h: H, x: 0, dw: W };
     } else g = sizing(W, H);
     var st = document.documentElement.style;
-    st.setProperty('--wos-s', String(g.s));
-    st.setProperty('--wos-h', g.h.toFixed(2) + 'px');
-    st.setProperty('--wos-x', g.x.toFixed(2) + 'px');
-    st.setProperty('--wos-vh', g.h.toFixed(2));
-    st.setProperty('--wos-dw', g.dw.toFixed(2) + 'px');
+    setVar(st, '--wos-s', String(g.s));
+    setVar(st, '--wos-h', g.h.toFixed(2) + 'px');
+    setVar(st, '--wos-x', g.x.toFixed(2) + 'px');
+    setVar(st, '--wos-vh', g.h.toFixed(2));
+    setVar(st, '--wos-dw', g.dw.toFixed(2) + 'px');
     document.documentElement.classList.toggle('wos-wide', !FLEX && g.dw > DESIGN_W + 1);
   }
   function findRoot() {
@@ -365,10 +384,11 @@
     t.scrollTop = 0; t.scrollLeft = 0;
   }, true);
   gateTick = function () {
-    if (gated()) { if (fitIv) { clearInterval(fitIv); fitIv = 0; } }
+    if (gated() || document.hidden) { if (fitIv) { clearInterval(fitIv); fitIv = 0; } }
     else if (!fitIv) { fitTick(); fitIv = setInterval(fitTick, 400); }
   };
 
+  document.addEventListener('visibilitychange', gateTick);
   // ---------- 小提示 ----------
   var toastEl = null, toastT = 0;
   function toast(msg, ms) {
@@ -393,8 +413,8 @@
     H.classList.toggle('wos-dskin', on);
     if (!on) return;
     var th = dreamTheme(), C = DREAM_PAL[th];
-    H.setAttribute('data-dream', th);
-    Object.keys(C).forEach(function (k) { H.style.setProperty('--d-' + k, C[k]); });
+    if (H.getAttribute('data-dream') !== th) H.setAttribute('data-dream', th);
+    Object.keys(C).forEach(function (k) { setVar(H.style, '--d-' + k, C[k]); });
   }
   dreamSkin();
   window.addEventListener('storage', function (e) { if (e.key === 'warmth.intro.settings' || e.key === 'warmth.dream.ui') dreamSkin(); });
@@ -438,7 +458,7 @@
     try { base = new URL('skin/', script && script.src ? script.src : location.href).href; } catch (e) { return; }
     document.documentElement.classList.add('wk');
     try { if (localStorage.getItem('yw_fx') === 'lite') document.documentElement.classList.add('wk-lite'); } catch (e) { /* 略過 */ }
-    ['kit'].concat(SKINS[PAGE] === 1 ? [PAGE] : []).forEach(function (n) {
+    ['kit'].concat(SKINS[PAGE] === 1 ? [PAGE] : []).concat('aero').forEach(function (n) {
       var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = base + n + '.css';
       if (n === 'kit') l.id = 'wk-kit'; else l.setAttribute('data-wk-skin', n);
       document.head.appendChild(l);
@@ -526,13 +546,13 @@
     var st = document.createElement('style');
     st.id = 'wos-nest-css';
     st.textContent = '.wos-nest{position:fixed;inset:0;z-index:2147483000;transform:translate3d(102%,0,0);will-change:transform;background:#0A0F1E;box-shadow:-22px 0 44px rgba(0,0,0,.38);contain:strict}' +
-      '.wos-nest.on{transform:none;transition:transform .46s cubic-bezier(.2,.9,.2,1)}.wos-nest.off{transform:translate3d(102%,0,0);transition:transform .34s cubic-bezier(.4,0,.7,.2)}.wos-nest.drag{transition:none}' +
+      '.wos-nest.on{transform:none;transition:transform .345s cubic-bezier(.22,.78,.22,1)}.wos-nest.off{transform:translate3d(102%,0,0);transition:transform .305s cubic-bezier(.3,.72,.25,1)}.wos-nest.drag{transition:none}' +
       '.wos-nest iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:transparent;opacity:0;transition:opacity .28s}.wos-nest.ready iframe{opacity:1}' +
       '.wos-nest i.wos-nest-wait{position:absolute;left:50%;top:46%;width:26px;height:26px;margin:-13px;border-radius:50%;border:2.5px solid rgba(255,255,255,.16);border-top-color:rgba(255,255,255,.7);animation:wosNestSpin .8s linear infinite}.wos-nest.ready i.wos-nest-wait{display:none}' +
       '@keyframes wosNestSpin{to{transform:rotate(360deg)}}' +
       '.wos-nest-edge{position:absolute;left:0;top:0;bottom:0;width:20px;z-index:2;touch-action:none}' +
-      '.wos-nest-shade{position:fixed;inset:0;z-index:2147482999;background:#000;opacity:0;pointer-events:none;transition:opacity .46s cubic-bezier(.2,.9,.2,1)}.wos-nest-shade.on{opacity:.3}' +
-      '@media (prefers-reduced-motion:reduce){.wos-nest.on,.wos-nest.off{transition-duration:.01s}}';
+      '.wos-nest-shade{position:fixed;inset:0;z-index:2147482999;background:#000;opacity:0;pointer-events:none;transition:opacity .3s ease}.wos-nest-shade.on{opacity:.3}' +
+      '@media (prefers-reduced-motion:reduce){.wos-nest.on,.wos-nest.off,.wos-nest-shade,.wos-nest iframe{transition:none}.wos-nest-wait{animation:none!important}}';
     document.head.appendChild(st);
   }
   function nestFrame(pg) {
@@ -604,14 +624,19 @@
     if (n.open) return;
     clearTimeout(n.idleT);
     n.open = true;
+    var quiet = calmFx();
+    try { quiet = quiet || localStorage.getItem('warmth.fx.trans') === 'off' || localStorage.getItem('warmth.lowpower') === '1'; } catch (e) {}
+    n.quiet = quiet;
+    n.layer.style.transition = n.shade.style.transition = quiet ? 'none' : '';
     n.layer.style.visibility = ''; n.layer.removeAttribute('aria-hidden');
     n.layer.classList.remove('off');
-    void n.layer.offsetWidth;   // 先停在右邊，再滑進來
+    // 保留拖曳後的當前位置，再滑進來。
+    void n.layer.offsetWidth;
     n.layer.classList.add('on'); n.shade.classList.add('on');
     nestSync();
     if (n.ready) nestCrumb();
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(pg); } catch (e) {}
-    setTimeout(function () { try { if (n.fr.contentWindow) n.fr.contentWindow.focus(); } catch (e) {} }, 480);
+    setTimeout(function () { try { if (nest === n && n.open && n.fr.contentWindow) n.fr.contentWindow.focus(); } catch (e) {} }, n.quiet ? 0 : 350);
   }
   function closeNested() {
     var n = nest;
@@ -620,7 +645,7 @@
     n.layer.classList.remove('on'); n.layer.classList.add('off'); n.shade.classList.remove('on');
     nestCrumb();
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(null); } catch (e) {}
-    setTimeout(function () { if (nest === n && !n.open) { n.layer.style.visibility = 'hidden'; n.layer.setAttribute('aria-hidden', 'true'); nestSync(); } }, 380);
+    setTimeout(function () { if (nest === n && !n.open) { n.layer.style.visibility = 'hidden'; n.layer.setAttribute('aria-hidden', 'true'); nestSync(); } }, n.quiet ? 0 : 320);
     n.idleT = setTimeout(function () { if (nest === n && !n.open) dropNest(); }, 180000);   // 三分鐘沒再打開就收掉，省記憶體
     try { window.focus(); } catch (e) {}
     return true;
@@ -721,34 +746,46 @@
       { scale: sc2(u), offset: 0.62, easing: 'cubic-bezier(.45,0,.55,1)' }, { scale: '1 1' }];
   }
   var pressed = null, pt = null, pressT = 0;
+  // 快速放開或連點時從正在顯示的比例接續，避免先跳回原尺寸或瞬間壓到底。
+  function takeScale(el) {
+    var anim = el.__wosA, current = [1, 1];
+    if (!anim) return current;
+    try {
+      var values = getComputedStyle(el).scale.split(/\s+/).map(Number);
+      if (values[0] > 0) current = [values[0], values[1] || values[0]];
+      anim.cancel();
+    } catch (e) {}
+    el.__wosA = null;
+    return current;
+  }
   function pressIn(el) {
-    var k = squash(el.getBoundingClientRect());
-    if (el.__wosA) try { el.__wosA.cancel(); } catch (e) {}
+    var k = squash(el.getBoundingClientRect()), initial = takeScale(el);
     el.__wosK = k;
-    el.__wosA = el.animate([{ scale: '1 1' }, { scale: sc2(k) }], { duration: 130, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'forwards' });
+    el.__wosA = el.animate([{ scale: sc2(initial) }, { scale: sc2(k) }], { duration: 105, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'forwards' });
   }
-  function pressOut(el) {
-    var k = el.__wosK || [0.95, 0.95];
-    if (el.__wosA) try { el.__wosA.cancel(); } catch (e) {}
-    el.__wosA = el.animate(springBack(k), { duration: calmFx() ? 140 : Math.round(320 + 180 * bounceOf(k)) });   // 果凍 500ms、安靜的色調約 410ms
+  function pressOut(el, tap) {
+    var k = takeScale(el);
+    k.b = bounceOf(el.__wosK);
+    if (!el.isConnected) return;
+    if (k[0] === 1 && k[1] === 1) { if (tap) tapBounce(el); return; }
+    el.__wosA = el.animate(springBack(k), { duration: calmFx() ? 110 : Math.round(230 + 100 * k.b) });
   }
-  // 點得很快（觸控還在等「是不是要捲動」就放開了）：補一個完整的壓下再彈回，不然快點一下完全沒回饋
   function tapBounce(el) {
     if (calmFx() || !el.isConnected) return;
-    var k = squash(el.getBoundingClientRect()), f = springBack(k);
-    if (el.__wosA) try { el.__wosA.cancel(); } catch (e) {}
-    el.__wosA = el.animate([{ scale: '1 1', easing: 'cubic-bezier(.3,.7,.4,1)' }, { scale: sc2(k), offset: 0.2, easing: f[0].easing },
-      { scale: f[1].scale, offset: 0.48, easing: f[1].easing }, { scale: f[2].scale, offset: 0.72, easing: f[2].easing }, { scale: '1 1' }], { duration: Math.round(380 + 180 * bounceOf(k)) });
+    var k = squash(el.getBoundingClientRect()), f = springBack(k), initial = takeScale(el);
+    el.__wosA = el.animate([{ scale: sc2(initial), easing: 'cubic-bezier(.3,.7,.4,1)' }, { scale: sc2(k), offset: 0.2, easing: f[0].easing },
+      { scale: f[1].scale, offset: 0.48, easing: f[1].easing }, { scale: f[2].scale, offset: 0.72, easing: f[2].easing }, { scale: '1 1' }], { duration: Math.round(270 + 100 * bounceOf(k)) });
   }
   function release(e) {
     clearTimeout(pressT);
-    if (pressed) { if (pressed.__wosK) pressOut(pressed); else if (e && e.type === 'pointerup') tapBounce(pressed); pressed = null; }
+    if (pressed) { if (pressed.__wosK) pressOut(pressed, e && e.type === 'pointerup'); else if (e && e.type === 'pointerup') tapBounce(pressed); pressed = null; }
     pt = null;
   }
   if (CAN_PRESS) {
     document.addEventListener('pointerdown', function (e) {
       if (e.button > 0) return;
       release();
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       var el = pressTarget(e.target);
       if (!el) return;
       pressed = el; pt = [e.clientX, e.clientY]; el.__wosK = 0;
@@ -782,7 +819,49 @@
   }
   document.addEventListener('wos:mounted', function () { setTimeout(runAdapters, 0); });
 
+  // 私聊和群聊的未送出文字只留在當前分頁，不寫入聊天、雲端備份或 AI 記憶。
+  function draftStore(kind, max) {
+    var pending = new Map(), timer, fallback = new Map();
+    function key(id) {
+      var uid;
+      try { uid = JSON.parse(localStorage.getItem('yowen_session') || '{}').id; } catch (e) {}
+      return 'yw.tabDraft.' + JSON.stringify([uid || '', kind, String(id)]);
+    }
+    function flush() {
+      clearTimeout(timer);
+      pending.forEach(function (value, k) {
+        try {
+          if (value) sessionStorage.setItem(k, value);
+          else sessionStorage.removeItem(k);
+          fallback.delete(k);
+        } catch (e) { fallback.set(k, value); }
+      });
+      pending.clear();
+    }
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('wos:hidden', flush);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
+    return {
+      get: function (id) {
+        if (!id) return '';
+        var k = key(id);
+        if (pending.has(k)) return pending.get(k);
+        if (fallback.has(k)) return fallback.get(k);
+        try { return (sessionStorage.getItem(k) || '').slice(0, max); } catch (e) { return ''; }
+      },
+      set: function (id, text) {
+        if (!id) return;
+        var value = String(text || '').slice(0, max);
+        pending.set(key(id), value);
+        clearTimeout(timer);
+        if (!value) flush();
+        else timer = setTimeout(flush, 250);
+      }
+    };
+  }
+
   window.WOS = {
+    draftStore: draftStore,
     /** 開場主題風格：theme()、on()、pal()（顏色是 'r,g,b' 字串） */
     dream: DREAM,
     /** 由各畫面的 Component 建構子呼叫 */

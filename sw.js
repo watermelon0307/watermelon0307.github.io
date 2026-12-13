@@ -10,7 +10,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-13k";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-13o";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -41,7 +41,7 @@ const SHELL_LIST = [
   "os/Abyss.html", "os/abyss-bridge.js",
   // 主畫面
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
-  "os/icons.js", "os/adapters.js", "os/home-library.js", "os/home-sticky.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
+  "os/icons.js", "os/adapters.js", "os/home-library.js", "os/home-sticky.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   "os/fonts/jost-300.woff2", "os/fonts/jost-400.woff2", "os/fonts/jost-500.woff2", "os/fonts/cormorant-garamond-300.woff2", "os/fonts/cormorant-garamond-400.woff2", "os/fonts/playfair-display-900.woff2",
   "avatars/jiangyu.webp", "avatars/gen.webp", "avatars/zero.webp", "avatars/shenyan.svg", "avatars/guwenzhou.svg", "avatars/jiangyubai.svg",
   // 聊天
@@ -50,7 +50,7 @@ const SHELL_LIST = [
   "os/chat-scroll.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-vfx.js", "os/stk-plus.js", "os/char-plus.js", "os/favorites.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/Help.html", "os/help.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
   "os/Library.html", "os/library.css", "os/library-community.css", "os/library-community.js", "os/rating.js", "os/char-card.js", "os/skin/Library.css",
-  "os/hub.css", "os/hub-glass.css", "os/hub-data.js", "os/hub-engine.js", "os/hub-ui.js", "os/hub-views.js", "os/chat-voice.js", "os/chat-voice.css", "os/vn.js", "os/vn.css", "os/state-engine.js",
+  "os/hub.css", "os/hub-glass.css", "os/hub-data.js", "os/hub-engine.js", "os/hub-ui.js", "os/hub-views.js", "os/voice-stream.js", "os/chat-voice.js", "os/chat-voice.css", "os/vn.js", "os/vn.css", "os/state-engine.js",
   "os/Moments.dc.html", "os/skin/Moments.css",
   // 內建輸入法的程式（很小）；詞庫與筆畫資料不在這裡——第一次選到那個輸入法才下載，由 os/ime/ime.js 自己存在 yw-ime-data
   "os/ime/ime.js", "os/ime/zh.js", "os/ime/ja.js", "os/ime/ko.js", "os/ime/hw.js",
@@ -78,7 +78,24 @@ self.addEventListener("activate", (event) => event.waitUntil((async () => {
 })()));
 
 // 頁面閒下來時（外殼載好一陣子之後、開場頁的音樂下載完之後）叫一次：把外殼整批存起來，下次沒網路也打得開
-let warming = null, tight = false;
+let warming = null, tight = false, checkedAt = 0, checking;
+// 同時下載多個檔案時共用一次估算；即使沒跑過預載，也要保留聊天資料的空間。
+async function lowSpace() {
+  if (checking) return checking;
+  if (checkedAt && Date.now() - checkedAt < 30000) return tight;
+  checking = (async () => {
+    try {
+      const est = await self.navigator?.storage?.estimate?.();
+      tight = !!(est && est.quota && est.usage >= est.quota * 0.8);
+    } catch { /* 無法讀取時沿用上次結果 */ }
+    checkedAt = Date.now();
+    return tight;
+  })().finally(() => { checking = null; });
+  return checking;
+}
+function mayStore(res) {
+  return !/\bno-store\b/i.test(res.headers.get("Cache-Control") || "");
+}
 const inflight = new Map();   // yw-warm 正在下載的：頁面剛好也要同一個檔案時，等它，不重複下載
 self.addEventListener("message", (event) => {
   const d = event.data;
@@ -90,9 +107,7 @@ async function warm() {
   try {
     const nav = self.navigator, c = nav && nav.connection;
     if (c && c.saveData) return;   // 開了省流量：不預先下載，用過的照樣會存
-    const est = nav && nav.storage && nav.storage.estimate ? await nav.storage.estimate() : null;
-    tight = !!(est && est.quota && est.usage > est.quota * 0.8);
-    if (tight) return;   // 空間快滿了：不預先存（聊天資料在 IndexedDB，共用同一份空間，優先留給它）
+    if (await lowSpace()) return;   // 空間快滿了：不預先存（聊天資料在 IndexedDB，共用同一份空間，優先留給它）
   } catch { /* 略過 */ }
   const cache = await shellCache();
   let i = 0;
@@ -104,10 +119,10 @@ async function warm() {
         if (hit && fresh(hit, 60 * 60 * 1000)) continue;   // 一小時內確認過的不再問
         if (!hit && url === ROOT_DOC) {   // 這一頁剛從「/」打開（還沒經過這裡）：瀏覽器手上那份就是 index.html，不再下載一次
           const r = await fetch(SCOPE, { cache: "only-if-cached", mode: "same-origin" }).catch(() => null);
-          if (r && r.status === 200 && r.type === "basic" && fresh(r, FRESH_MS)) { await cache.put(url, r); continue; }
+          if (r && r.status === 200 && r.type === "basic" && mayStore(r) && fresh(r, FRESH_MS)) { await cache.put(url, r); continue; }
         }
         const job = fetch(url, hit ? { headers: cond(hit) } : { cache: "no-cache" }).then((res) => {
-          if (res.status === 200 && res.type === "basic" && !res.redirected) return cache.put(url, res);
+          if (res.status === 200 && res.type === "basic" && !res.redirected && mayStore(res)) return cache.put(url, res);
         });
         inflight.set(url, job);
         try { await job; } finally { inflight.delete(url); }
@@ -141,12 +156,13 @@ async function lookup(url) {
 }
 async function keep(url, res) {
   try {
-    if (url.startsWith(NO_KEEP)) return;
+    if (url.startsWith(NO_KEEP) || !mayStore(res)) return;
     const len = +(res.headers.get("Content-Length") || 0);
     if (len > 12 * 1024 * 1024) return;
-    const shell = IN_SHELL.has(url), cache = await (shell ? shellCache() : pagesCache());
+    const shell = IN_SHELL.has(url);
+    if (!shell && await lowSpace()) return;
+    const cache = await (shell ? shellCache() : pagesCache());
     await cache.put(url, res);
-    if (!shell && tight) return;
     if (!shell) { const ks = await cache.keys(); for (let k = 0; k < ks.length - MAX_PAGES; k++) await cache.delete(ks[k]); }
   } catch { /* 空間不夠之類：不存，頁面照常 */ }
 }
@@ -154,7 +170,7 @@ async function keep(url, res) {
 async function viaNet(event, url, req, hit) {
   const res = hit ? await fetch(url, { headers: cond(hit), credentials: "same-origin" })
     : req && !updating() ? await fetch(req) : await fetch(url, { cache: "no-cache", credentials: "same-origin" });
-  if (res.status === 304 && hit) return hit;
+  if (hit && (res.status === 304 || res.status >= 500)) return hit;
   if (res.status === 200 && res.type === "basic" && !res.redirected && KEEP.test(new URL(url).pathname)) event.waitUntil(keep(url, res.clone()));
   return res;
 }
@@ -224,7 +240,7 @@ async function cover(event, req) {
   const hit = c && (await c.match(req.url, { ignoreVary: true }).catch(() => null));
   if (hit) return hit;
   const res = await fetch(req);
-  if (c && (res.ok || res.type === "opaque")) {
+  if (c && mayStore(res) && (res.ok || res.type === "opaque")) {
     const copy = res.clone();
     event.waitUntil((async () => {
       if (!(await roomForCover())) return;
@@ -241,7 +257,7 @@ async function cover(event, req) {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET" || (req.headers && req.headers.has("range"))) return;   // 音樂、影片的分段下載不經過這裡
+  if (req.method !== "GET" || req.cache === "no-store" || (req.headers && req.headers.has("range"))) return;   // 音樂、影片的分段下載不經過這裡
   let url;
   try { url = new URL(req.url); } catch { return; }
   if (url.protocol === "https:" && COVER_HOST.test(url.hostname) && (req.destination === "image" || /\.(jpe?g|png|webp)$/i.test(url.pathname))) { event.respondWith(cover(event, req)); return; }
@@ -252,7 +268,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(page(event, req, url));
     return;
   }
-  if (!KEEP.test(url.pathname) || req.cache === "no-store" || req.cache === "only-if-cached") return;
+  if (!KEEP.test(url.pathname) || req.cache === "only-if-cached") return;
   event.respondWith(asset(event, req, url));
 });
 
