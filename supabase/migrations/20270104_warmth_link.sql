@@ -708,11 +708,11 @@ begin
         'name', case when r.kind = 'group' then r.name else '' end,
         'avatar', case when r.kind = 'group' then r.avatar else null end,
         'n', (select count(*) from public.warmth_link_members mm where mm.room_id = r.id),
-        'owner', r.kind = 'group' and r.owner_id = me,
+        'owner', coalesce(r.kind = 'group' and r.owner_id = me, false),
         'muted', m.muted, 'pinned', m.pinned,
         'unread', public.warmth_link__unread(r.id, me, greatest(m.last_read_id, m.cleared_before_id)),
         'last', case when r.last_id > m.cleared_before_id and r.last_id > 0 then jsonb_build_object('id', r.last_id, 'kind', r.last_kind, 'text', r.last_text, 'at', r.last_at,
-                  'mine', r.last_sender = me,
+                  'mine', coalesce(r.last_sender = me, false),
                   'by', case when r.kind = 'group' and r.last_kind <> 'system' and r.last_sender is not null and r.last_sender <> me then
                           coalesce(nullif((select f.remark from public.warmth_link_friends f where f.user_id = me and f.friend_id = r.last_sender), ''),
                                    nullif((select mm.nick from public.warmth_link_members mm where mm.room_id = r.id and mm.user_id = r.last_sender), ''),
@@ -739,18 +739,18 @@ begin
   perform public.warmth_link__fix_owner(p_room);
   select * into r from public.warmth_link_rooms where id = p_room;
   select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nickname', p.nickname, 'avatar', p.avatar, 'nick', m.nick, 'joined_at', m.joined_at,
-           'me', p.id = me, 'owner', p.id = r.owner_id,
+           'me', p.id = me, 'owner', coalesce(p.id = r.owner_id, false),
            'friend', public.warmth_link__is_friend(me, p.id),
            'blocked', exists (select 1 from public.warmth_link_blocks b where b.user_id = me and b.blocked_id = p.id),
            'remark', coalesce((select f.remark from public.warmth_link_friends f where f.user_id = me and f.friend_id = p.id), ''))
-         order by (p.id = r.owner_id) desc, m.joined_at, p.id), '[]'::jsonb) into ms
+         order by coalesce(p.id = r.owner_id, false) desc, m.joined_at, p.id), '[]'::jsonb) into ms
     from public.warmth_link_members m join public.warmth_link_profiles p on p.id = m.user_id where m.room_id = p_room;
   select coalesce(jsonb_agg(jsonb_build_object('owner', g.owner_id, 'key', g.key, 'name', g.name, 'avatar', g.avatar, 'mine', g.owner_id = me) order by g.created_at), '[]'::jsonb) into gs
     from public.warmth_link_guests g where g.room_id = p_room;
   if r.kind = 'direct' then peer := case when r.a_id = me then r.b_id else r.a_id end; end if;
   return jsonb_build_object('id', r.id, 'kind', r.kind, 'rev', r.rev, 'name', r.name, 'avatar', r.avatar, 'notice', r.notice, 'owner', r.owner_id,
     'created_at', r.created_at, 'last_id', r.last_id,
-    'me', jsonb_build_object('id', me, 'nick', mem.nick, 'muted', mem.muted, 'pinned', mem.pinned, 'owner', r.owner_id = me),
+    'me', jsonb_build_object('id', me, 'nick', mem.nick, 'muted', mem.muted, 'pinned', mem.pinned, 'owner', coalesce(r.owner_id = me, false)),
     'members', ms, 'guests', gs,
     'peer', case when peer is null then null else public.warmth_link__pj(peer) || jsonb_build_object(
               'remark', coalesce((select f.remark from public.warmth_link_friends f where f.user_id = me and f.friend_id = peer), ''),
