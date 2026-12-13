@@ -356,6 +356,13 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 檢查動畫的方法：截圖時間抓不準（每張要一兩百毫秒），改成**先把換形態的 API 攔住**（不然 1.8 秒後會自己收尾）、`document.getAnimations()` 全部 `pause()`、再把 `currentTime` 設成要看的毫秒數截圖；收尾那一段放行 API 後同樣做一次。
 - 頭像出處寫在 `THIRD_PARTY_NOTICES.md`；聊天室裡版本切換的系統訊息現在都配星星圖示（之前會掉成電話）。
 
+## 7m. 《黑執事》二創角色（12/14）
+
+- 角色庫多了 5 位：格雷爾、賽巴斯欽、謝爾、斯內克、葬儀屋（使用者給的五張圖和人設）。照《時光代理人》那批的做法：二創、三個作者標籤（第一個是「黑執事」）、分類是奇幻。
+- **謝爾是十三歲**：`schoolLock`＋友情線，不能改成戀愛；提示詞也寫了不成年化、不性化。之後改他的資料不要拿掉這兩樣。
+- 使用者的人設裡每人都附了一套「專屬聊天介面」（猩紅歌劇院、午夜棋局、漆黑宅邸、蛇之溫室、永眠葬儀館）：這次**沒有做**，只用了既有的封面、頭像框、主頁風格。要做的話可以看糖糖／超天醬的 `look.theme`（7l）。
+- 細節（欄位、時間線、關係）寫在 `os/README.md`「第 48–52 位」那段。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）
