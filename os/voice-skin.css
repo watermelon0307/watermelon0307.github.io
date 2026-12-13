@@ -154,7 +154,10 @@ html .xp-voice.vk-on.vk-on.vk-on.vk-on.vk-on.vk-on.vk-on.vk-on.vk-mini { height:
 .xp-voice.vk-on.xp-fail .vk-btn svg { display: none !important; }
 .xp-voice.vk-on.xp-fail .vk-btn::after { content: ""; width: 15px; height: 15px; background: var(--vk-bi); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.6-5.9M20 4v4.5h-4.5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.6-5.9M20 4v4.5h-4.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .xp-voice.vk-on.xp-fail .vk-wave { opacity: .45; }
-.xp-voice.xp-fail .xp-vd::after { content: " · 再試"; font-weight: 600; opacity: .75; }
+/* 沒套樣式的語音條：沒播成時，左邊的小聲波換成「再試一次」的圖示（只有圖示，不寫字） */
+.xp-voice.xp-fail:not(.vk-on) .xp-vw { transform: none; }
+.xp-voice.xp-fail:not(.vk-on) .xp-vw b { display: none; }
+.xp-voice.xp-fail:not(.vk-on) .xp-vw::after { content: ""; position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.6-5.9M20 4v4.5h-4.5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.6-5.9M20 4v4.5h-4.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 
 /* ---------- 語音資訊 ---------- */
 .vk-info { margin-bottom: 4px; padding: 2px 14px; border-radius: 16px; background: var(--c-fill, rgba(255, 255, 255, .05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .1)); }
@@ -165,7 +168,7 @@ html .xp-voice.vk-on.vk-on.vk-on.vk-on.vk-on.vk-on.vk-on.vk-on.vk-mini { height:
 .xm-sheet .vk-rates { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .xm-sheet .vk-rates .xm-chip { min-width: 0; padding-left: 2px; padding-right: 2px; justify-content: center; text-align: center; font-variant-numeric: tabular-nums; }
 
-/* ---------- 聲音相簿 ---------- */
+/* ---------- 聲音收藏 ---------- */
 .xm-sheet .vk-keep { width: 100%; margin-bottom: 10px; }
 .vk-album { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
 .vk-arow { display: grid; grid-template-columns: minmax(0, 1fr) 36px; align-items: center; gap: 2px 8px; padding: 12px 8px 11px 12px; border-radius: 18px; background: var(--c-fill, rgba(255, 255, 255, .05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .1)); }

@@ -339,12 +339,12 @@ async function run() {
   // ---- 語音條功能：長按選單 ----
   const labels = () => mf.evaluate(() => [...document.querySelectorAll('.xm-sheet.in .xm-acts .xm-act')].slice(0, 6).map((b) => b.innerText.trim()));
   await menu(mf, vm[0]);
-  eq(await labels(), ['從頭播放', '轉成文字', '聲音相簿', '儲存音訊', '語音條樣式', '語音資訊'], '長按 TA 的語音：最前面六格是語音的功能');
+  eq(await labels(), ['從頭播放', '轉成文字', '聲音收藏', '儲存音訊', '語音條樣式', '語音資訊'], '長按 TA 的語音：最前面六格是語音的功能');
   await shot(p, 'voice-menu');
   await mf.click('.xm-sheet.in [data-xm="x-vtx"]'); await sleep(500);
   ok(await mf.evaluate(() => [...document.querySelectorAll('.xp-vtx')].some((e) => /今天有點累/.test(e.innerText) && e.getBoundingClientRect().height > 0)), '轉成文字：語音下面出現文字');
   await menu(mf, vm[1]);
-  eq((await labels()).slice(0, 4), ['轉成文字', '聲音相簿', '語音條樣式', '語音資訊'], '長按自己的語音：沒有從頭播放、儲存音訊（自己傳的沒有音檔）');
+  eq((await labels()).slice(0, 4), ['轉成文字', '聲音收藏', '語音條樣式', '語音資訊'], '長按自己的語音：沒有從頭播放、儲存音訊（自己傳的沒有音檔）');
   await mf.click('.xm-sheet.in .xm-dim', { position: { x: 20, y: 20 } }); await sleep(400);
 
   // ---- 雲端聲音（有音檔）：暫停、接著播、拖進度、倍速、從頭播放 ----
@@ -396,7 +396,7 @@ async function run() {
   await mf.click('.xm-sheet.in [data-xm="x-vinfo"]');
   await mf.waitForSelector('.xm-sheet.in .vk-info', { timeout: 8000 }); await sleep(350);
   const info = await mf.evaluate(() => ({ rows: [...document.querySelectorAll('.xm-sheet.in .vk-irow')].map((r) => r.innerText.replace(/\s+/g, ' ').trim()), rates: [...document.querySelectorAll('.xm-sheet.in .vk-rates .xm-chip')].map((b) => b.innerText + ':' + b.getAttribute('aria-pressed')), over: document.querySelector('.xm-sheet.in .xm-card').scrollWidth > document.querySelector('.xm-sheet.in .xm-card').clientWidth + 1 }));
-  ok(info.rows.length === 6 && /誰說的 小雪/.test(info.rows[0]) && /秒 · \d+ 個字/.test(info.rows[2]) && /聽過了/.test(info.rows[4]) && /照真的音量畫/.test(info.rows[5]) && !info.over, '語音資訊：誰說的、時間、長度、聲音來源、聽過沒、聲波怎麼畫的', info.rows);
+  ok(info.rows.length === 4 && /誰說的 小雪/.test(info.rows[0]) && /秒 · \d+ 個字/.test(info.rows[2]) && /^聲音 /.test(info.rows[3]) && !info.rows.some((r) => /聽過了嗎|聲波/.test(r)) && !info.over, '語音資訊：只有誰說的、時間、長度、聲音來源（沒有「聽過了嗎」「聲波」）', info.rows);
   eq(info.rates, ['0.75×:false', '1×:false', '1.25×:false', '1.5×:true', '2×:false'], '播放速度五檔，現在是 1.5×');
   await shot(p, 'voice-info');
   await mf.click('.xm-sheet.in .vk-rates [data-v="1"]'); await sleep(200);
@@ -419,6 +419,8 @@ async function run() {
   await tap(mf, vm[0]); await sleep(700);
   B = await bars();
   ok(/xp-fail/.test(B[0].cls) && !/xp-play|xp-load/.test(B[0].cls) && (await flashes(mf)).some((x) => /沒播成，點一下再試/.test(x)), '念不出來：語音條標成沒播成，提示點一下再試', B[0].cls);
+  const fm = await mf.evaluate(() => { const b = document.querySelector('.xp-voice.xp-fail'), d = b && b.querySelector('.xp-vd'), on = b && b.classList.contains('vk-on'), ic = b && getComputedStyle(b.querySelector(on ? '.vk-btn' : '.xp-vw'), '::after'); return b ? { on, txt: b.innerText.replace(/\s+/g, ' ').trim(), after: getComputedStyle(d, '::after').content, icon: ic.content !== 'none' && parseFloat(ic.width) >= 14 } : null; });
+  ok(fm && !/再試|重試/.test(fm.txt + fm.after) && (fm.after === 'none' || fm.after === 'normal') && fm.icon, '沒播成的語音條只有「再試一次」的圖示，沒有字', fm);
   await shot(p, 'failed');
   await mf.evaluate(() => { window.__tts = 'ok'; }); await sleep(120);
   await tap(mf, vm[0]); await sleep(900);
@@ -426,12 +428,12 @@ async function run() {
   ok(!/xp-fail/.test(B[0].cls) && V.st === 'play', '再點一下：重試成功，標記拿掉', [B[0].cls, V]);
   await mf.evaluate(() => WOS.instance().__xpVoice.stop()); await sleep(300);
 
-  // ---- 聲音相簿 ----
+  // ---- 聲音收藏 ----
   await p.evaluate(() => localStorage.removeItem('warmth.favorites.v1'));
   await menu(mf, vm[0]);
   await mf.click('.xm-sheet.in [data-xm="x-valbum"]');
   await mf.waitForSelector('.xm-sheet.in [data-xm="keep"]', { timeout: 8000 }); await sleep(350);
-  ok(/還沒有收藏的語音/.test(await mf.evaluate(() => document.querySelector('.xm-sheet.in .xm-card').innerText)), '聲音相簿一開始是空的，有「把這一則收進來」');
+  ok(/還沒有收藏的語音/.test(await mf.evaluate(() => document.querySelector('.xm-sheet.in .xm-card').innerText)), '聲音收藏一開始是空的，有「把這一則收進來」');
   await mf.click('.xm-sheet.in [data-xm="keep"]'); await sleep(300);
   let al = await mf.evaluate(() => ({ rows: document.querySelectorAll('.xm-sheet.in .vk-arow').length, keep: !!document.querySelector('.xm-sheet.in [data-xm="keep"]'), tx: (document.querySelector('.xm-sheet.in .vk-arow p') || {}).innerText || '', bars: document.querySelectorAll('.xm-sheet.in .vk-arow .vk-wave i').length,
     fit: [...document.querySelectorAll('.xm-sheet.in .vk-arow')].every((r) => r.getBoundingClientRect().right <= document.querySelector('.xm-sheet.in .xm-card').getBoundingClientRect().right), fav: JSON.parse(localStorage.getItem('warmth.favorites.v1') || '[]').map((x) => x.kind) }));
