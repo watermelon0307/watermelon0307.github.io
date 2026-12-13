@@ -335,6 +335,18 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
   測試裡讀 TA 回覆文字的地方也要算上語音（`tools/perf-test/older.e2e.mjs`、`tools/couple-test/couple.e2e.mjs` 已改）。
 - `tools/voice-music-test` 的「收藏夾：語音訊息換成語音條」兩項在 main 上本來就沒過，不是這次造成的。
 
+## 7k. 角色盲盒：翻牌與十種卡面風格（12/13）
+
+- 「角色移到最左邊」早上已經做了（青檸排版的底部分頁，`os/chat-styles.js`），這次沒動。
+- 盲盒換成 `os/hub-blind.js`＋`os/hub-blind.css`（在 hub-views.js 之後載入，取代它的 `V.blind`；舊的 `box` 動作留著沒用到）。
+  五張牌、點一下先浮起來抖一下再翻、依稀有度放光和粒子（SSR 全畫面金光）、翻開的牌跟著手指傾斜、鐳射膜跟著光走、「全部翻開」。
+  稀有度只是卡面效果：隱藏角色 SSR、世界觀 SR，其他照當天＋角色算（同一天固定）。仍然全部免費，不碰虹幣。
+- 十種卡面風格（星夜、櫻吹雪、黑金典藏、幻彩鐳射、冰晶、秘典塔羅、賽博霓虹、手帳水彩、水墨、極光）：整個盲盒區一起換，
+  每種只是一組 CSS 變數＋牌背花色（`.bx-stage[data-sk=…]`），存在 localStorage `warmth.hub.bxstyle`。要加風格：STYLES 加一筆＋CSS 加一段。
+- 欄數用 container query 看盲盒自己的寬度（iPad 橫放時中間欄只有五百多寬）。
+- `E.blind` 改成同一批五張不會抽到同一個人（原本神秘角色和今日人格可能是同一位）。
+- 測試：`tools/hub-test/blind.e2e.mjs`（手機、iPad 各一輪，52 項）、`engine.test.mjs` 多一項不重複。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）

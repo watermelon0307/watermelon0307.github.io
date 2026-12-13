@@ -122,6 +122,9 @@ console.log('\n相似、推薦、盲盒、組合、熱搜');
   const day = Date.parse('2026-12-11T10:00:00+08:00');
   const b1 = E.blind(L, day), b2 = E.blind(L, day + 3600e3);
   ok(b1.mystery && b2.mystery && b1.mystery.id === b2.mystery.id, '盲盒同一天抽到同一位（不能一直重抽）', [b1.mystery && b1.mystery.name, b2.mystery && b2.mystery.name]);
+  let dupDays = 0;
+  for (let d = 0; d < 40; d++) { const b = E.blind(L, day + d * 86400e3), ids = [b.mystery, b.persona, b.world, b.newbie, b.hidden && b.hidden.c].filter(Boolean).map((c) => c.id); if (new Set(ids).size !== ids.length) dupDays++; }
+  ok(dupDays === 0, '盲盒同一批五張不會抽到同一個人（連看 40 天）', dupDays);
   if (b1.hidden) {
     const lock = E.blank(); lock.should.tags.push(b1.hidden.key[0]);
     ok(!E.unlocks(lock, b1.hidden), '隱藏角色：只有一個標籤不會解鎖');
