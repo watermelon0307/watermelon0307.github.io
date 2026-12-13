@@ -546,13 +546,13 @@
     var st = document.createElement('style');
     st.id = 'wos-nest-css';
     st.textContent = '.wos-nest{position:fixed;inset:0;z-index:2147483000;transform:translate3d(102%,0,0);will-change:transform;background:#0A0F1E;box-shadow:-22px 0 44px rgba(0,0,0,.38);contain:strict}' +
-      '.wos-nest.on{transform:none;transition:transform .46s cubic-bezier(.2,.9,.2,1)}.wos-nest.off{transform:translate3d(102%,0,0);transition:transform .34s cubic-bezier(.4,0,.7,.2)}.wos-nest.drag{transition:none}' +
+      '.wos-nest.on{transform:none;transition:transform .345s cubic-bezier(.22,.78,.22,1)}.wos-nest.off{transform:translate3d(102%,0,0);transition:transform .305s cubic-bezier(.3,.72,.25,1)}.wos-nest.drag{transition:none}' +
       '.wos-nest iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:transparent;opacity:0;transition:opacity .28s}.wos-nest.ready iframe{opacity:1}' +
       '.wos-nest i.wos-nest-wait{position:absolute;left:50%;top:46%;width:26px;height:26px;margin:-13px;border-radius:50%;border:2.5px solid rgba(255,255,255,.16);border-top-color:rgba(255,255,255,.7);animation:wosNestSpin .8s linear infinite}.wos-nest.ready i.wos-nest-wait{display:none}' +
       '@keyframes wosNestSpin{to{transform:rotate(360deg)}}' +
       '.wos-nest-edge{position:absolute;left:0;top:0;bottom:0;width:20px;z-index:2;touch-action:none}' +
-      '.wos-nest-shade{position:fixed;inset:0;z-index:2147482999;background:#000;opacity:0;pointer-events:none;transition:opacity .46s cubic-bezier(.2,.9,.2,1)}.wos-nest-shade.on{opacity:.3}' +
-      '@media (prefers-reduced-motion:reduce){.wos-nest.on,.wos-nest.off{transition-duration:.01s}}';
+      '.wos-nest-shade{position:fixed;inset:0;z-index:2147482999;background:#000;opacity:0;pointer-events:none;transition:opacity .3s ease}.wos-nest-shade.on{opacity:.3}' +
+      '@media (prefers-reduced-motion:reduce){.wos-nest.on,.wos-nest.off,.wos-nest-shade,.wos-nest iframe{transition:none}.wos-nest-wait{animation:none!important}}';
     document.head.appendChild(st);
   }
   function nestFrame(pg) {
@@ -624,14 +624,19 @@
     if (n.open) return;
     clearTimeout(n.idleT);
     n.open = true;
+    var quiet = calmFx();
+    try { quiet = quiet || localStorage.getItem('warmth.fx.trans') === 'off' || localStorage.getItem('warmth.lowpower') === '1'; } catch (e) {}
+    n.quiet = quiet;
+    n.layer.style.transition = n.shade.style.transition = quiet ? 'none' : '';
     n.layer.style.visibility = ''; n.layer.removeAttribute('aria-hidden');
     n.layer.classList.remove('off');
-    void n.layer.offsetWidth;   // 先停在右邊，再滑進來
+    // 保留拖曳後的當前位置，再滑進來。
+    void n.layer.offsetWidth;
     n.layer.classList.add('on'); n.shade.classList.add('on');
     nestSync();
     if (n.ready) nestCrumb();
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(pg); } catch (e) {}
-    setTimeout(function () { try { if (n.fr.contentWindow) n.fr.contentWindow.focus(); } catch (e) {} }, 480);
+    setTimeout(function () { try { if (nest === n && n.open && n.fr.contentWindow) n.fr.contentWindow.focus(); } catch (e) {} }, n.quiet ? 0 : 350);
   }
   function closeNested() {
     var n = nest;
@@ -640,7 +645,7 @@
     n.layer.classList.remove('on'); n.layer.classList.add('off'); n.shade.classList.remove('on');
     nestCrumb();
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(null); } catch (e) {}
-    setTimeout(function () { if (nest === n && !n.open) { n.layer.style.visibility = 'hidden'; n.layer.setAttribute('aria-hidden', 'true'); nestSync(); } }, 380);
+    setTimeout(function () { if (nest === n && !n.open) { n.layer.style.visibility = 'hidden'; n.layer.setAttribute('aria-hidden', 'true'); nestSync(); } }, n.quiet ? 0 : 320);
     n.idleT = setTimeout(function () { if (nest === n && !n.open) dropNest(); }, 180000);   // 三分鐘沒再打開就收掉，省記憶體
     try { window.focus(); } catch (e) {}
     return true;
@@ -741,34 +746,46 @@
       { scale: sc2(u), offset: 0.62, easing: 'cubic-bezier(.45,0,.55,1)' }, { scale: '1 1' }];
   }
   var pressed = null, pt = null, pressT = 0;
+  // 快速放開或連點時從正在顯示的比例接續，避免先跳回原尺寸或瞬間壓到底。
+  function takeScale(el) {
+    var anim = el.__wosA, current = [1, 1];
+    if (!anim) return current;
+    try {
+      var values = getComputedStyle(el).scale.split(/\s+/).map(Number);
+      if (values[0] > 0) current = [values[0], values[1] || values[0]];
+      anim.cancel();
+    } catch (e) {}
+    el.__wosA = null;
+    return current;
+  }
   function pressIn(el) {
-    var k = squash(el.getBoundingClientRect());
-    if (el.__wosA) try { el.__wosA.cancel(); } catch (e) {}
+    var k = squash(el.getBoundingClientRect()), initial = takeScale(el);
     el.__wosK = k;
-    el.__wosA = el.animate([{ scale: '1 1' }, { scale: sc2(k) }], { duration: 130, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'forwards' });
+    el.__wosA = el.animate([{ scale: sc2(initial) }, { scale: sc2(k) }], { duration: 105, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'forwards' });
   }
-  function pressOut(el) {
-    var k = el.__wosK || [0.95, 0.95];
-    if (el.__wosA) try { el.__wosA.cancel(); } catch (e) {}
-    el.__wosA = el.animate(springBack(k), { duration: calmFx() ? 140 : Math.round(320 + 180 * bounceOf(k)) });   // 果凍 500ms、安靜的色調約 410ms
+  function pressOut(el, tap) {
+    var k = takeScale(el);
+    k.b = bounceOf(el.__wosK);
+    if (!el.isConnected) return;
+    if (k[0] === 1 && k[1] === 1) { if (tap) tapBounce(el); return; }
+    el.__wosA = el.animate(springBack(k), { duration: calmFx() ? 110 : Math.round(230 + 100 * k.b) });
   }
-  // 點得很快（觸控還在等「是不是要捲動」就放開了）：補一個完整的壓下再彈回，不然快點一下完全沒回饋
   function tapBounce(el) {
     if (calmFx() || !el.isConnected) return;
-    var k = squash(el.getBoundingClientRect()), f = springBack(k);
-    if (el.__wosA) try { el.__wosA.cancel(); } catch (e) {}
-    el.__wosA = el.animate([{ scale: '1 1', easing: 'cubic-bezier(.3,.7,.4,1)' }, { scale: sc2(k), offset: 0.2, easing: f[0].easing },
-      { scale: f[1].scale, offset: 0.48, easing: f[1].easing }, { scale: f[2].scale, offset: 0.72, easing: f[2].easing }, { scale: '1 1' }], { duration: Math.round(380 + 180 * bounceOf(k)) });
+    var k = squash(el.getBoundingClientRect()), f = springBack(k), initial = takeScale(el);
+    el.__wosA = el.animate([{ scale: sc2(initial), easing: 'cubic-bezier(.3,.7,.4,1)' }, { scale: sc2(k), offset: 0.2, easing: f[0].easing },
+      { scale: f[1].scale, offset: 0.48, easing: f[1].easing }, { scale: f[2].scale, offset: 0.72, easing: f[2].easing }, { scale: '1 1' }], { duration: Math.round(270 + 100 * bounceOf(k)) });
   }
   function release(e) {
     clearTimeout(pressT);
-    if (pressed) { if (pressed.__wosK) pressOut(pressed); else if (e && e.type === 'pointerup') tapBounce(pressed); pressed = null; }
+    if (pressed) { if (pressed.__wosK) pressOut(pressed, e && e.type === 'pointerup'); else if (e && e.type === 'pointerup') tapBounce(pressed); pressed = null; }
     pt = null;
   }
   if (CAN_PRESS) {
     document.addEventListener('pointerdown', function (e) {
       if (e.button > 0) return;
       release();
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       var el = pressTarget(e.target);
       if (!el) return;
       pressed = el; pt = [e.clientX, e.clientY]; el.__wosK = 0;

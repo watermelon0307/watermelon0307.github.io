@@ -124,9 +124,11 @@ html[data-wos-tone="sakura"] .wos-open-skip, html[data-wos-tone="mint"] .wos-ope
 .wos-frame {
   position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block;
   background: transparent; opacity: 0; transform: translateY(8px) scale(.994); transform-origin: 50% 46%;
-  transition: opacity .26s ease, transform .44s cubic-bezier(.22, 1, .32, 1);
+  transition: opacity .20s ease, transform .31s cubic-bezier(.22, 1, .32, 1);
 }
 .wos-win.ready .wos-frame { opacity: 1; transform: none; }
+.wos-win.still .wos-frame, .wos-win.still .wos-launch { transition: none; transform: none; }
+.wos-win.still .wos-launch .lt { animation: none; }
 /* 系統配色的色調（紫藤、櫻粉、琥珀、薄荷、海藍）：只換霧的底色、主色、淡填色和細線這幾個變數，不用 filter（整個視窗套濾鏡在 iPhone 上捲動會卡）。
    和 os/bridge.js 的 TONE_CSS 同一組值；「夜」是 :root.wk-night。 */
 :root[data-wos-tone="violet"] { --wk-bg0: #ECE8F5; --wk-bg1: #F6F4FA; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(176, 160, 222, .4), transparent 72%), linear-gradient(180deg, #F6F4FA 0%, #ECE8F5 100%); --wk-acc: #7468A8; --wk-acc-2: #7468A8; --wk-acc-fill: #7468A8; --wk-acc-soft: rgba(116, 104, 168, .12); --wk-surface-2: rgba(116, 104, 168, .08); --wk-well: rgba(116, 104, 168, .1); --wk-line: rgba(116, 104, 168, .12); --wk-line-2: rgba(116, 104, 168, .2); --wk-btn: #C9C1E8; --wk-btn-ink: #352C60; --wk-acc-grad: linear-gradient(#C9C1E8, #C9C1E8); --wk-acc-ink: #352C60; --wk-btn-shadow: inset 0 -4px 8px rgba(116, 104, 168, .36), inset 0 1.5px 0 rgba(255, 255, 255, .78), 0 8px 16px -10px rgba(116, 104, 168, .5); }
@@ -136,7 +138,7 @@ html[data-wos-tone="sakura"] .wos-open-skip, html[data-wos-tone="mint"] .wos-ope
 :root[data-wos-tone="ocean"] { --wk-bg0: #E2EEF2; --wk-bg1: #F1F7F9; --wk-bg: radial-gradient(90% 46% at 82% 0%, rgba(150, 200, 220, .4), transparent 72%), linear-gradient(180deg, #F1F7F9 0%, #E2EEF2 100%); --wk-acc: #3D7A90; --wk-acc-2: #3D7A90; --wk-acc-fill: #3D7A90; --wk-acc-soft: rgba(61, 122, 144, .12); --wk-surface-2: rgba(61, 122, 144, .08); --wk-well: rgba(61, 122, 144, .1); --wk-line: rgba(61, 122, 144, .12); --wk-line-2: rgba(61, 122, 144, .2); --wk-btn: #A9D2DE; --wk-btn-ink: #143F4D; --wk-acc-grad: linear-gradient(#A9D2DE, #A9D2DE); --wk-acc-ink: #143F4D; --wk-btn-shadow: inset 0 -4px 8px rgba(61, 122, 144, .36), inset 0 1.5px 0 rgba(255, 255, 255, .78), 0 8px 16px -10px rgba(61, 122, 144, .5); }
 @supports (color: color-mix(in srgb, red, blue)) { html { --wk-sel-ink: color-mix(in srgb, var(--wk-acc) 70%, var(--wk-ink)); } }
 /* 開啟畫面：內容載好前只有底色（App 的顏色壓暗），載得慢才出現細載入線；載好就淡掉 */
-.wos-launch { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; transition: opacity .32s ease .04s, visibility 0s .4s;
+.wos-launch { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; transition: opacity .2s ease, visibility 0s .21s;
   background: var(--wk-bg1); }
 .wos-win.ready .wos-launch { opacity: 0; visibility: hidden; }
 .wos-launch .bar { position: absolute; left: 50%; top: 50%; width: 64px; height: 2px; margin-left: -32px; border-radius: 2px; overflow: hidden; background: var(--wk-line); opacity: 0; animation: wosBarIn .3s ease .9s forwards; }
@@ -300,7 +302,7 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 /* 第一次切到舊介面時的說明卡 */
 
 @media (prefers-reduced-motion: reduce) {
-  .wos-frame, #wos-splash, .wos-crumb, .wos-homebar i, .wos-pill { transition: none !important; }
+  .wos-frame, .wos-launch, #wos-splash, .wos-crumb, .wos-homebar i, .wos-pill { transition: none !important; }
   #wos-splash i { animation: none; opacity: 0; }
 }
 
@@ -407,20 +409,26 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 /* 幕：墨色，兩側是羽化的柔邊，不是硬切 */
 .wos-slash .a { top: 0; bottom: 0; left: 0; width: 240%;
   background: linear-gradient(90deg, rgba(var(--wos-veil), 0) 0%, rgba(var(--wos-veil), .55) 9%, rgba(var(--wos-veil), .93) 17%, rgb(var(--wos-veil)) 22%, rgb(var(--wos-veil)) 78%, rgba(var(--wos-veil), .93) 83%, rgba(var(--wos-veil), .55) 91%, rgba(var(--wos-veil), 0) 100%);
-  transform: translate3d(42%, 0, 0); animation: wosVeilA .66s cubic-bezier(.45, 0, .2, 1) forwards; }
+  transform: translate3d(42%, 0, 0); animation: wosVeilA var(--veil-time) cubic-bezier(.45, 0, .2, 1) forwards; }
+/* 柔光和底幕一起平移，色彩沿用主題，無需逐幀重畫漸層。 */
+.wos-slash .a::after {
+  content: ""; position: absolute; inset: 0 21%;
+  background: radial-gradient(ellipse at 26% 18%, var(--wk-acc-soft), transparent 66%),
+              radial-gradient(ellipse at 74% 85%, var(--wk-surface-2), transparent 63%);
+}
 /* 前緣：一條很淡的細線 */
 .wos-slash .b, .wos-slash .c { inset: 0; transform: translate3d(104%, 0, 0); }
-.wos-slash .b { animation: wosVeilB .3s cubic-bezier(.4, 0, .3, 1) forwards; }
-.wos-slash .c { animation: wosVeilB .34s cubic-bezier(.5, 0, .2, 1) .33s forwards; opacity: .75; }
+.wos-slash .b { animation: wosVeilB calc(var(--veil-time) * .43) cubic-bezier(.4, 0, .3, 1) forwards; }
+.wos-slash .c { animation: wosVeilB calc(var(--veil-time) * .5) cubic-bezier(.5, 0, .2, 1) calc(var(--veil-time) * .5) forwards; opacity: .75; }
 .wos-slash .b::before, .wos-slash .c::before { content: ""; position: absolute; top: 5%; bottom: 5%; left: 0; width: 1.5px; border-radius: 2px;
   background: linear-gradient(180deg, rgba(var(--wos-ink-rgb), 0), rgba(var(--wos-ink-rgb), .18) 30%, rgba(var(--wos-ink-rgb), .18) 70%, rgba(var(--wos-ink-rgb), 0)); }
 /* 字：目的地的名字，淡淡浮上來 */
 .wos-slash b { position: absolute; left: 0; right: 0; top: 43%; text-align: center; white-space: nowrap; color: var(--wk-ink);
   font: 600 calc(21px * var(--ds, 1)) / 1.2 var(--wk-serif); letter-spacing: .08em; text-indent: .08em;
-  opacity: 0; transform: translate3d(0, 9px, 0); animation: wosVeilT .66s ease forwards; }
+  opacity: 0; transform: translate3d(0, 9px, 0); animation: wosVeilT var(--veil-time) linear forwards; }
 .wos-slash.rev b { animation-name: wosVeilTr; }
 .wos-slash.lite .a, .wos-slash.lite .c, .wos-slash.lite b { display: none; }
-.wos-slash.lite .b { animation-duration: .44s; }
+.wos-slash.lite .b { animation-duration: var(--veil-time); }
 @keyframes wosVeilA { 0% { transform: translate3d(42%, 0, 0); } 38%, 52% { transform: translate3d(-29.2%, 0, 0); } 100% { transform: translate3d(-100%, 0, 0); } }
 @keyframes wosVeilB { 0% { transform: translate3d(104%, 0, 0); } 100% { transform: translate3d(-6%, 0, 0); } }
 @keyframes wosVeilT { 0%, 22% { opacity: 0; transform: translate3d(0, 9px, 0); } 40%, 56% { opacity: 1; transform: translate3d(0, 0, 0); } 82%, 100% { opacity: 0; transform: translate3d(0, -5px, 0); } }
