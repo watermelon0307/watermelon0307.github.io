@@ -64,6 +64,7 @@ html.wk-night .xv-g .xv-tx { background: rgba(143, 168, 255, .18); }
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-size: 12.5px; white-space: nowrap;
   opacity: 0; transform: translate(-50%, 10px) scale(.96); pointer-events: none; transition: opacity .22s ease, transform .3s cubic-bezier(.2, 1.2, .3, 1); }
 .xv-pill.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.xv-pill:not(.on) { -webkit-backdrop-filter: none; backdrop-filter: none; }   /* 藏著（透明度 0）時不算模糊 */
 .xl-pon .xv-pill { bottom: calc(100% + 52px); }
 .xv-pon #msglist::after { content: ''; display: block; flex: none; height: 46px; }
 .xv-pt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -96,6 +97,7 @@ html.wk-night .xwh { color: rgba(236, 241, 251, .92); background: rgba(150, 128,
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s ease, transform .28s cubic-bezier(.2, 1.2, .3, 1); }
 .xwh-bar.on { opacity: 1; transform: none; pointer-events: auto; }
+.xwh-bar:not(.on) { -webkit-backdrop-filter: none; backdrop-filter: none; }   /* 藏著（透明度 0）時不算模糊 */
 .xwh-bic { flex: none; display: flex; color: #C9B8FF; }
 .xwh-bl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .xwh-bt { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: #C9B8FF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
