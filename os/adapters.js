@@ -203,6 +203,7 @@
         out = base({ from: 'sys', text: text });
         if (meta.blockedNote || meta.verifyOk) { out.icon = 'none'; if (meta.verify) out.verify = true; }   // TA 把你拉黑：「…開啟了朋友驗證…」＋「傳送朋友驗證」
         if (meta.payNote) out.icon = meta.icon === 'rp' ? 'rp' : 'tf';
+        if (meta.versionNote) out.icon = 'ver';   // 換性格版本、換形態（糖糖開播變超天醬）：「…換成了…」那一句配一顆星星，不是電話
         if (meta.listenSwap) out.icon = 'music';   // 一起聽的時候你換了歌：「你換了《歌名》」（TA 下一次回覆就知道）   // WARMTH PAY 的系統訊息（領紅包、收卡、過期退回）
         // AI 回覆沒送出：chat-err.js 畫成錯誤卡（原因、怎麼辦、重試、去設定）；舊的訊息只有內容，也一樣認得
         if (m.kind === 'system' && (meta.error || /^（[^）]{0,60}?訊息沒送出：/.test(text))) out.err = { meta: meta, text: text };
@@ -2414,7 +2415,10 @@
         // 親情線的角色：心情小記不沿用範本角色那幾句（裡面有「有點想你，店裡好安靜」這種），換成家人之間的版本；順序對應 想念／平靜／開心／疲倦
         if (ch.data && ch.data.familyLock && inst.NOTES) inst.NOTES[key] = ['想到你，不知道你今天過得好不好。', '今天過得很平常，很安心。', '今天學到一件新的事。', '有點睏，想早點睡。'];
       } else if (inst.CH[key].name !== ch.name) {
-        inst.CH[key].name = ch.name;
+        // 改了名字（或換了形態，例如糖糖⇄超天醬，os/chat-forms.js）：頂端的名字、頭像上的字、底色和簽名一起換，不然聊天室還掛著舊名字
+        var C2 = inst.CH[key], p2 = palette(ch.name), sg = ch.data && (ch.data.signature || ch.data.tagline || ch.data.occupation);
+        C2.name = ch.name; C2.mark = lastChar(ch.name); C2.nicks = [ch.name]; C2.bg = p2.bg; C2.ink = p2.ink; C2.av = p2.av;
+        if (sg) C2.sigs = [String(sg).slice(0, 24)];
       }
     }
 
@@ -3064,6 +3068,9 @@
     var l6 = document.createElement('link'); l6.rel = 'stylesheet'; l6.href = 'chat-live.css'; document.head.appendChild(l6);   // 連發、思路、聯網搜索、動效、選項卡（chat-live.js）
     // AI 回覆沒送出的錯誤卡（chat-err.js）：不等後面那一長串，先載入
     loadScript('chat-err.js');
+    // 同一個人的兩種形態（糖糖／超天醬）：換形態的按鈕、IDENTITY SWITCHING 動畫、每種形態自己的聊天室配色（chat-forms.js）
+    var l13 = document.createElement('link'); l13.rel = 'stylesheet'; l13.href = 'chat-forms.css'; document.head.appendChild(l13);
+    loadScript('chat-forms.js');
     // 通話卡片與通話記錄（chat-call.js）：聊天裡的「通話 mm:ss」畫成卡片，點開看說了什麼、再打一次
     var l12 = document.createElement('link'); l12.rel = 'stylesheet'; l12.href = 'chat-call.css'; document.head.appendChild(l12);
     loadScript('chat-call.js');

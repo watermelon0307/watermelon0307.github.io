@@ -103,7 +103,7 @@
     var b = '<button class="hb-btn" data-a="cmp" data-id="' + esc(c.id) + '" aria-pressed="' + (S.cmp.indexOf(c.id) >= 0) + '">' + ic('cmp') + (S.cmp.indexOf(c.id) >= 0 ? '比較中' : '比較') + '</button>';
     if (cm) b += '<button class="hb-btn" data-a="cm-like" data-id="' + esc(c.id) + '" aria-pressed="' + !!liked + '" aria-label="喜歡">' + ic('heart') + '<span>' + (c.likes || 0) + '</span></button>';
     if (c.src === 'mine') b += '<button class="hb-btn" data-a="cset" data-id="' + esc(c.rid) + '">角色設定</button>';
-    else if (c.added && c.src !== 'community') b += '<button class="hb-btn" data-a="cset" data-id="' + esc(c.rid) + '">角色設定</button>';
+    else if (c.added && c.src !== 'community') b += '<button class="hb-btn" data-a="cset" data-id="' + esc(c.chId || c.rid) + '">角色設定</button>';   // 糖糖／超天醬兩張卡是同一位角色（chId＝official_ame）
     b += '<button class="hb-btn pri" data-a="enter" data-id="' + esc(c.id) + '">' + ic('chat') + (c.added ? '去聊天' : '認識 ' + esc(c.name)) + '</button>';
     return b;
   }
