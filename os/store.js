@@ -34,7 +34,7 @@
     // 虹幣兌換對話（每則；超長篇 1,200 是暫定）與新人見面禮：和 quota.ts 的 COIN_PER_REPLY、WELCOME 一樣
     coinPerReply: { minimal: 45, daily: 100, detailed: 150, immersive: 300, story: 600, novel: 1200 },
     welcomeGift: { title: 'HELLO WARMTH · 新人見面禮', amount: 3500, cny: 7, chats: 0, voiceSec: 60, videoSec: 60, badge: 'badge-hello', firstDay: 46 },
-    callRc: 350, welcome: 3500, firstMode: 'tier', freeThemes: ['dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor', 'candy', 'crystal', 'backstage', 'cherry'], minor: { single: 50, month: 200 },
+    callRc: 350, welcome: 3500, firstMode: 'tier', freeThemes: ['dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor', 'candy', 'crystal', 'backstage', 'cherry', 'aquafin', 'citrus', 'bamboo', 'orbital', 'mixtape', 'origami', 'morpho', 'catnap', 'breeze', 'nautical'], minor: { single: 50, month: 200 },
     plans: [
       { id: 'free', dailyCoins: 1800, name: '初見', en: 'FREE', rank: 0, day: 0, month: 0, quarter: 0, year: 0, limits: L(50, 0, 3, 2, 1, 3, 0, 0, false, false) },
       // 2026-12-09：6 級付費會員（加暮光）、新價格；和 supabase/functions/llm/quota.ts、index.ts 的 PLANS 一樣（後端回來的表優先）
@@ -77,7 +77,7 @@
       { sku: 'script-whiterabbit', cat: 'script', name: '白兔游乐园', en: 'White Rabbit Park', price: 28, desc: 'C008・暗黑童话・规则怪谈・32 章' }
     ]
   };
-  // 聊天主題（os/wx-themes.js 的 24 套）與聊天背景：2026-12 起全部免費，不在商城賣，「主題」分類只放一個免費主題的展示＋去套用的按鈕。
+  // 聊天主題（os/wx-themes.js 的 34 套）與聊天背景：2026-12 起全部免費，不在商城賣，「主題」分類只放一個免費主題的展示＋去套用的按鈕。
   // 後端還沒更新時 /plans 可能還帶著 chat 分類與 chat-* 商品：載入時濾掉（見 noChat）
   function noChat(d) {
     if (!d) return d;

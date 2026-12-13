@@ -373,3 +373,20 @@ html body .wos-pane.wx-pane.wx-themed, .wx-floor.wx-themed { background-size: co
 
 /* 通訊錄：新增角色 */
 .wx-newc { margin-top: 12px; }
+/* Show the actual received and sent colours in the gallery. */
+.wxt-tile .pv i:not(:empty) {
+  box-sizing: border-box;
+  width: fit-content;
+  height: 18px;
+  padding: 0 7px;
+  font: 500 11px/18px system-ui, sans-serif;
+  border-radius: var(--sample-radius, 8px 8px 8px 2px);
+}
+.wxt-tile .pv i:not(:empty):first-child { bottom: 25px; right: auto; }
+.wxt-tile .pv i:not(:empty):last-child { bottom: 4px; right: 8px; left: auto; border-radius: var(--sample-radius, 8px 8px 2px); }
+.wxt-tile .pv[data-shape="pill"] { --sample-radius: 12px; }
+.wxt-tile .pv[data-shape="pixel"] { --sample-radius: 1px; }
+.wxt-tile .pv[data-shape="note"] { --sample-radius: 3px; }
+.wxt-tile .pv[data-shape="note"] i { outline: 1px dashed currentColor; outline-offset: -2px; }
+.wxt-tile .pv[data-shape="outline"] i { outline: 1px solid currentColor; outline-offset: -1px; }
+.wxt-tile .pv[data-shape="glass"] i { box-shadow: inset 0 1px 2px #fff9, 0 2px 4px #00394d26; }

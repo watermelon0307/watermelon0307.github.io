@@ -377,8 +377,10 @@
     function galleryHtml() {
       var c = X.current(), follow = !c.id && !c.mono && c.follow, fid = X.dreamPick(host), ft = X.get(fid), styled = !!CS && CS.id() !== 'warmth', mist = !c.id && !c.mono && !c.follow && !(LQ && LQ.on());
       var tile = function (cls, act, p, on, bg, name, sub, t) {
+        var sample = t ? '<i style="background:' + esc(t.chat.theirs[0]) + ';color:' + esc(t.chat.theirs[1]) + '">早安</i>' +
+          '<i style="background:' + esc(t.chat.mine[0]) + ';color:' + esc(t.chat.mine[1]) + '">你好呀</i>' : '<i></i><i></i>';
         return '<button type="button" class="wxt-tile' + cls + (on ? ' on' : '') + '" data-wx="' + act + '"' + (p ? ' data-p="' + p + '"' : '') + ' aria-pressed="' + on + '"' + (t ? ' style="--a:' + t.p.ac + ';--b0:' + t.p.bg0 + ';--b1:' + t.p.bg1 + ';--gl:' + t.p.gl + ';--bd:' + t.p.bd + '"' : '') + '>' +
-          '<span class="pv"' + (bg ? ' style="background-image:' + esc(bg) + ', linear-gradient(180deg, var(--b0), var(--b1))"' : '') + '><i></i><i></i></span><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></button>';
+          '<span class="pv"' + (t ? ' data-shape="' + esc(t.chat.shape) + '"' : '') + (bg ? ' style="background-image:' + esc(bg) + ', linear-gradient(180deg, var(--b0), var(--b1))"' : '') + ' aria-hidden="true">' + sample + '</span><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></button>';
       };
       var tiles = (CS ? tile(' mist', 'th-mist', '', mist && !styled, '', CS.t('mist'), CS.t('mistSub'), null) : '') +
         tile(' mono', 'th-mono', '', c.mono && !styled, '', '單色玻璃', '黑白玻璃', null) +
