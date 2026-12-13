@@ -282,7 +282,7 @@ async function sweep(p, c) {
       let fr = null; for (let i = 0; i < 60 && !fr; i++) { fr = frameOf(p, name); if (!fr) await sleep(100); }
       if (!fr) { rows.push({ page: name, skip: '沒有打開' }); continue; }
       await sleep(3500);
-      const r = await measure(p, c, 'sweep:' + name, name, 3000, null, true), f = r.frames[name] || {};
+      const r = await measure(p, c, 'sweep:' + name, name, 3000, null, !process.env.PERF_VERBOSE), f = r.frames[name] || {};
       rows.push({ page: name, taskMs: r.taskMs, scriptMs: r.scriptMs, styleMs: r.styleMs, layoutMs: r.layoutMs, layouts: r.layouts, recalcs: r.recalcs, anims: f.anims || 0, animOff: f.animOff || 0, animMain: f.animMain || 0, raf: f.raf || 0, iv: f.iv || 0, writes: f.writes || 0, writesBy: f.writesBy || [], rafBy: f.rafBy || [], ivBy: f.ivBy || [], names: f.animNames || {} });
       process.stdout.write('.');
     } catch (e) { rows.push({ page: name, skip: String(e && e.message).slice(0, 80) }); }
