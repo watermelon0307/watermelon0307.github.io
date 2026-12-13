@@ -10,7 +10,7 @@
   var GROUPS = [
     ['social', '聊天與社交', ['chat', 'moments', 'mail', 'sms', 'forum', 'world', 'couple', 'buddy']],
     ['life', '生活', ['me', 'mood', 'cycle', 'diary', 'notes', 'clock', 'ledger', 'wallet', 'store', 'closet', 'weather', 'academy', 'timelab']],
-    ['world', '世界與遊戲', ['neon', 'map', 'wander', 'space', 'roundtable', 'debate', 'werewolf', 'boardclub', 'cardclub', 'tycoon', 'gamecreator', 'scripts', 'mystery']],
+    ['world', '世界與遊戲', ['manor', 'neon', 'map', 'wander', 'space', 'roundtable', 'debate', 'werewolf', 'boardclub', 'cardclub', 'tycoon', 'gamecreator', 'scripts', 'mystery']],
     ['create', '創作與回憶', ['photos', 'camera', 'music', 'paint', 'gallery', 'memory', 'theater', 'anima', 'dream']],
     ['system', '系統', ['settings', 'connect']]
   ];
@@ -22,13 +22,21 @@
     if (!root || !inst || !inst.A || root.__hl) return;
     root.__hl = true;
     css();
-    var A = inst.A;
+    // 地圖是額外的入口，不改使用者桌面上 App 的排列。
+    var manor = { n: '餘溫宅邸', k: '地圖 書閣 花房 音樂廳', href: 'Manor.html', glow: '#FFE5AD',
+      d: 'M3 21V8l3-5 3 5v3h6V8l3-5 3 5v13H3ZM10 21v-4a2 2 0 0 1 4 0v4M3 8h6m6 0h6M12 2v5m-2-2h4' };
+    function app(id) { return id === 'manor' ? manor : inst.A[id]; }
+    var map = document.createElement('button');
+    map.type = 'button'; map.className = 'hl-btn hl-manor'; map.setAttribute('aria-label', '餘溫宅邸地圖');
+    map.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="' + manor.d + '"/></svg>宅邸';
+    map.addEventListener('click', function () { W.go(manor.href, map); });
+    root.appendChild(map);
     var btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'hl-btn'; btn.setAttribute('aria-label', '搜尋 App（App 資料庫）');
     btn.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>';
     root.appendChild(btn);
     // 打開電話、App、資料夾或來電時，放大鏡不要浮在那些畫面上面
-    function sync() { var st = inst.state || {}; var hide = !!(st.phone || st.aon || st.fo != null || st.call); if (btn.hidden !== hide) btn.hidden = hide; }
+    function sync() { var st = inst.state || {}; var hide = !!(st.phone || st.aon || st.fo != null || st.call); if (btn.hidden !== hide) btn.hidden = map.hidden = hide; }
     setInterval(sync, 300);
 
     var pane = document.createElement('div');
@@ -36,7 +44,7 @@
     root.appendChild(pane);
 
     function tile(id) {
-      var a = A[id]; if (!a || !a.href || off[id]) return '';   // 不放主畫面的 App（錢包、還沒從應用市場取得的）不列出來
+      var a = app(id); if (!a || !a.href || off[id]) return '';   // 不放主畫面的 App（錢包、還沒從應用市場取得的）不列出來
       var col = solid(a.glow);
       return '<button type="button" class="hl-app" data-id="' + id + '" data-n="' + esc(a.n + (a.k ? ' ' + a.k : '')) + '"><span class="hl-ic" style="--c:' + col + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + esc(a.d || '') + '"/></svg></span><b>' + esc(a.n) + '</b></button>';
     }
@@ -48,7 +56,7 @@
         var t = g[2].map(function (id) { used[id] = 1; return tile(id); }).join('');
         if (t) html += '<section class="hl-g" data-g="' + g[0] + '"><h4>' + g[1] + '</h4><div class="hl-grid">' + t + '</div></section>';
       });
-      var rest = Object.keys(A).filter(function (id) { return !used[id] && A[id] && A[id].href && !/^tel:/.test(A[id].href); }).map(tile).join('');
+      var rest = Object.keys(inst.A).filter(function (id) { return !used[id] && inst.A[id] && inst.A[id].href && !/^tel:/.test(inst.A[id].href); }).map(tile).join('');
       if (rest) html += '<section class="hl-g" data-g="other"><h4>其他</h4><div class="hl-grid">' + rest + '</div></section>';
       html += '<p class="hl-none">找不到這個 App</p></div>';
       pane.innerHTML = html;
@@ -69,7 +77,7 @@
     pane.addEventListener('click', function (e) {
       if (e.target.closest('.hl-close')) { close(); return; }
       var b = e.target.closest('.hl-app'); if (!b) return;
-      var a = A[b.getAttribute('data-id')]; if (!a) return;
+      var a = app(b.getAttribute('data-id')); if (!a) return;
       close();
       setTimeout(function () { if (W.go) W.go(a.href, b); else location.href = a.href; }, 60);
     });
@@ -84,6 +92,7 @@
       // 霧／夜都走 kit.css 的變數（放大鏡按鈕的玻璃用 Home 的 --hglass）
       '.hl-btn{position:absolute;right:18px;top:42px;z-index:30;width:36px;height:36px;border:0;border-radius:18px;display:flex;align-items:center;justify-content:center;color:var(--hw-sub,var(--wk-ink-2));cursor:pointer;',
       ' background:var(--hglass,var(--wk-glass));-webkit-backdrop-filter:var(--wk-glass-blur);backdrop-filter:var(--wk-glass-blur);box-shadow:var(--hw-edge,var(--wk-edge)),0 6px 16px -10px var(--hsc,rgba(30,44,62,.4))}',
+      '.hl-btn.hl-manor{left:18px;right:auto;width:78px;gap:5px;font-size:13px;font-weight:600;letter-spacing:1px}',
       '.hl-btn[hidden]{display:none}',
       '.hl-pane{position:absolute;left:0;top:0;width:100%;height:100%;z-index:60;box-sizing:border-box;padding:52px 20px 24px;display:flex;flex-direction:column;color:var(--wk-ink);opacity:0;transform:translateY(16px);transition:opacity .24s var(--wk-ease),transform .26s var(--wk-ease);',
       ' background:color-mix(in srgb,var(--wk-bg1) 97%,transparent)}',  // 整頁面板不做背景模糊（裡面的清單會捲動）

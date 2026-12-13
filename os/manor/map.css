@@ -1,0 +1,160 @@
+#manor {
+  --gold: #ffe6ab;
+  --night: #130f19;
+  --serif: "Noto Serif TC", "Songti TC", Georgia, serif;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  position: relative;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: max(12px, env(safe-area-inset-top)) 0 max(16px, env(safe-area-inset-bottom));
+  background: var(--night);
+  color: #fff7e3;
+  font: 15px/1.45 system-ui, sans-serif;
+}
+#manor::before {
+  content: "";
+  position: absolute;
+  inset: -20px;
+  z-index: -1;
+  background: linear-gradient(var(--night), transparent 42%, var(--night)), var(--scenery) center / cover;
+  opacity: .38;
+  filter: blur(18px);
+  pointer-events: none;
+}
+#manor button { cursor: pointer; padding: 0; background: none; border: 0; color: inherit; font: inherit; }
+#manor :focus-visible { outline: 3px solid white; outline-offset: 2px; }
+#manor header, #manor footer { z-index: 1; width: min(100%, 540px); margin: auto; box-sizing: border-box; padding: 0 16px; }
+#manor header { display: flex; align-items: center; justify-content: space-between; padding-top: 8px; }
+#manor header button {
+  width: 44px; height: 44px; display: grid; place-items: center; color: var(--gold);
+  border: 1px solid #ffdd9b66; background: #15101a80; border-radius: 50%;
+}
+#manor svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+#hints[aria-pressed=true] .slash { display: none; }
+#manor .heading { text-align: center; text-shadow: 0 1px 7px #110b18; }
+#manor small { font: 11px Georgia, serif; letter-spacing: .22em; color: var(--gold); }
+#manor h1 { margin: 4px 0 0; font: 600 clamp(23px, 3.6vh, 32px)/1.35 var(--serif); letter-spacing: .16em; text-indent: .16em; }
+#manor main { min-height: 0; position: relative; container-type: size; }
+#manor .scene {
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(108%, 80vh);
+  width: min(108cqw, 93cqh);
+  aspect-ratio: 1122 / 1402;
+}
+#manor .scene img {
+  display: block; width: 100%; height: 100%; object-fit: contain;
+  mask-image: linear-gradient(transparent, black 13% 84%, transparent);
+  -webkit-mask-image: linear-gradient(transparent, black 13% 84%, transparent);
+  color: transparent;
+}
+#manor .glimmer {
+  position: absolute; width: 12%; aspect-ratio: 1;
+  translate: -50% -50%; opacity: .45; pointer-events: none;
+  background: radial-gradient(closest-side, #fffce8, #ffd1675e 40%, transparent);
+  mix-blend-mode: screen;
+}
+#manor[data-room="hall"] .glimmer { filter: hue-rotate(195deg); }
+#manor .pin {
+  position: absolute; display: grid; place-items: center;
+  width: clamp(72px, 22%, 112px); height: clamp(68px, 16%, 116px);
+  margin: 0; color: #fff9e8; text-decoration: none;
+  translate: -50% -50%; border-radius: 12px;
+}
+#manor .pin i {
+  width: 23px; height: 23px; border-radius: 50%; display: grid; place-items: center;
+  border: 1px solid var(--gold); background: #3b221b94;
+  box-shadow: 0 0 0 1px #4c301783, 0 0 12px #ffcf67ad, inset 0 0 6px #ffd68488;
+}
+#manor .pin i::before {
+  content: ""; width: 9px; height: 9px; background: #fff9dd;
+  transform: rotate(45deg); box-shadow: 0 0 9px 2px #ffc252;
+}
+#manor .pin span {
+  position: absolute; top: calc(50% + 17px); white-space: nowrap;
+  background: linear-gradient(#2a2131ec, #100f1bee);
+  border: 1px solid #f6d694b8; box-shadow: 0 2px 5px #130e17a8;
+  border-radius: 5px; padding: 3px 9px; font-size: 13px; letter-spacing: .07em;
+}
+#manor.no-labels .pin:not(:focus-visible) span { opacity: 0; }
+#manor.no-labels .pin i { scale: .62; }
+#manor .pin:is(:focus-visible,:active) i { scale: 1.18; }
+#manor footer { text-align: center; }
+#manor #tip { font-size: 12px; letter-spacing: .08em; margin: 8px 0 14px; color: #f0dfc7; }
+#manor #tip::before, #manor #tip::after { content: "✦"; margin: 0 9px; color: var(--gold); }
+#manor nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+#manor nav button {
+  background-position: center 36%; background-size: cover;
+  height: clamp(66px, 10vh, 98px); padding-bottom: 8px;
+  display: flex; align-items: end; justify-content: center;
+  font: 600 15px var(--serif); text-shadow: 0 1px 4px #000;
+  border-radius: 12px; border: 1px solid #fff5cf66;
+}
+#manor nav button[aria-pressed=false] { filter: saturate(.7) brightness(.8); }
+#manor nav button[aria-pressed=true] {
+  border-color: #fff2c9; box-shadow: 0 0 0 2px #704617, 0 0 0 3px #f6d594, 0 0 18px #ffbd4e44;
+}
+@media (min-aspect-ratio: 1/1) {
+  #manor { grid-template: 1fr auto 1fr / 34% 66%; padding: 0; }
+  #manor header { grid-area: 1 / 1; align-self: end; margin-bottom: 12px; }
+  #manor main { grid-area: 1 / 2 / 4; }
+  #manor footer { grid-area: 2 / 1; max-width: 320px; }
+  #manor nav { grid-template-columns: 1fr; gap: 14px; }
+  #manor nav button { font-size: 17px; }
+  #manor .scene { width: min(100cqw, 100cqh); overflow: hidden; border-radius: 22px; }
+  #manor #tip { letter-spacing: 0; }
+  #manor #tip::before, #manor #tip::after { display: none; }
+  #manor h1 { font-size: clamp(16px, 2.3vw, 30px); }
+  #manor small { font-size: 9px; letter-spacing: .07em; }
+}
+@media (max-height: 530px) {
+  #manor nav button { height: 16vh; min-height: 40px; }
+  #manor #tip, #manor small { display: none; }
+  #manor header { padding: 2px 6px; }
+  #manor .glimmer {
+  position: absolute; width: 12%; aspect-ratio: 1;
+  translate: -50% -50%; opacity: .45; pointer-events: none;
+  background: radial-gradient(closest-side, #fffce8, #ffd1675e 40%, transparent);
+  mix-blend-mode: screen;
+}
+#manor[data-room="hall"] .glimmer { filter: hue-rotate(195deg); }
+#manor .pin { height: 54px; }
+  #manor .pin span { font-size: 12px; padding: 1px 4px; }
+}
+@media (max-width: 650px) and (orientation: landscape) {
+  #manor header { padding-inline: 2px; }
+  #manor h1 { font-size: 15px; letter-spacing: .06em; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.wk-lite,.wos-covered,.wos-parked) #manor .glimmer { animation: manor-glow 5.4s ease-in-out infinite; }
+  html:not(.wk-lite) #manor .scene { animation: manor-enter .44s ease-out; }
+  html:not(.wk-lite,.wos-covered,.wos-parked) #manor .pin i::before { animation: manor-light 3s ease-in-out infinite alternate; }
+  #manor .pin i, #manor .pin span { transition: opacity .2s, scale .2s; }
+}
+@keyframes manor-enter { from { opacity: .1; transform: translate(-50%, -50%) scale(.98); } }
+@keyframes manor-light { from { opacity: .7; } to { opacity: 1; } }
+@keyframes manor-glow { 0%,100% { opacity: .18; transform: scale(.72); } 50% { opacity: .86; transform: scale(1.15); } }
+#manor.three main { overflow: hidden; }
+#manor canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#manor canvas:active { cursor: grabbing; }
+#manor.three .pin { width: 68px; height: 56px; }
+#manor.three .pin span { top: calc(50% + 12px); padding: 2px 6px; }
+#manor.three .pin i { width: 17px; height: 17px; }
+#manor.three .pin[hidden], #manor.three.no-labels .pin:not(:focus-visible) { display: none; }
+#manor .overview {
+  position: absolute; bottom: 12px; right: 12px; border-radius: 20px;
+  border: 1px solid #ffdeb0; padding: 10px 15px; background: #171125da; color: #fff3ce;
+}
+#manor .stick {
+  position: absolute; bottom: 16px; left: 18px; width: 78px; height: 78px;
+  border: 1px solid #ffdeabbd; border-radius: 50%; background: #14122688;
+  box-shadow: inset 0 0 0 5px #ffe7af1a; touch-action: none;
+}
+#manor .stick i {
+  display: block; position: absolute; inset: 21px; border-radius: 50%;
+  background: radial-gradient(circle at 38% 20%,#fffdf0,#efc277 45%,#694633);
+  box-shadow: 0 2px 9px #110b19bb;
+}
