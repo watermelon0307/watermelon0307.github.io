@@ -1,0 +1,29 @@
+# 餘溫唱歌服務・純 CPU 版（沒有 NVIDIA 顯示卡的電腦）
+# 只能「唱」（用匯入的 RVC 模型轉換），很慢：一首 4 分鐘的歌大約要 15～40 分鐘；不能練聲音（CPU 練一個聲音要好幾天，不提供）。
+name: warmth-sing
+services:
+  sing:
+    image: warmth-sing:1.0.0-cpu
+    build:
+      context: .
+      args:
+        AIRVC_IMAGE: ${AIRVC_IMAGE:-warmth-airvc:1.7.0-cpu}
+        VARIANT: cpu
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SING_TOKEN: ${SING_TOKEN:?請先設定服務密碼：warmth-sing password}
+      SING_VARIANT: cpu
+      SING_TRAIN: "0"
+      VOXCPM_VARIANT: none
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://huggingface.co}
+    ports:
+      - "${SING_BIND:-127.0.0.1}:${SING_PORT:-8790}:8790"
+    volumes:
+      - sing-data:/data
+    restart: unless-stopped
+    shm_size: "1gb"
+
+volumes:
+  sing-data:

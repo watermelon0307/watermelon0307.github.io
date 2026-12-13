@@ -1,0 +1,164 @@
+// 感知核心（yw-percept.js）的單元測試：node tools/percept-test/percept.test.mjs
+import { createRequire } from "node:module";
+import assert from "node:assert/strict";
+const require = createRequire(import.meta.url);
+const P = require("../../yw-percept.js");
+
+function kit(start = Date.UTC(2026, 11, 11, 2, 0)) {
+  const mem = {}, clock = { t: start };
+  const storage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } };
+  const k = P.create({ storage, now: () => clock.t });
+  return { k, clock, mem, adv: (min) => { clock.t += min * 6e4; } };
+}
+let n = 0;
+const t = (name, f) => { f(); n++; console.log("✓", name); };
+const ALL = Object.fromEntries(P.SOURCES.map((s) => [s.id, { on: true }]));
+
+t("二十種訊號", () => assert.equal(P.SOURCES.length, 20));
+
+t("預設全關：她沒開的不收", () => {
+  const { k } = kit();
+  assert.equal(k.report({ source: "battery", value: { level: 5 } }).code, "off");
+  k.configure({ on: true });
+  assert.equal(k.report({ source: "battery", value: { level: 5 } }).code, "off");
+  k.configure({ src: { battery: { on: true } } });
+  assert.equal(k.report({ source: "battery", value: { level: 50 } }).ok, true);
+});
+
+t("格式不對擋掉、重送不重複", () => {
+  const { k } = kit();
+  k.configure({ on: true, src: ALL });
+  assert.equal(k.report({ source: "battery", value: { level: 500 } }).code, "bad");
+  assert.equal(k.report({ source: "nope", value: {} }).code, "bad");
+  assert.equal(k.report({ source: "battery", value: { level: 40 } }).ok, true);
+  assert.equal(k.report({ source: "battery", value: { level: 40 } }).code, "dup");
+});
+
+t("下雨叫醒，紙條只說發生了什麼", () => {
+  const { k, adv } = kit();
+  k.configure({ on: true, src: ALL });
+  k.report({ source: "weather", value: { cond: "cloudy", temp: 20 } });
+  adv(40);
+  const r = k.report({ source: "weather", value: { cond: "rain", temp: 19 } });
+  assert.ok(r.event && r.wake, "應該叫醒");
+  assert.match(r.wake.note, /外面開始下雨了（之前是多雲）/);
+  assert.deepEqual(Object.keys(r.wake.glance.weather), ["available", "notable"]);
+  assert.equal(typeof r.wake.glance.weather.notable, "boolean");
+});
+
+t("合併間隔內的事件併進下一張紙條；要緊的不等", () => {
+  const { k, adv } = kit();
+  k.configure({ on: true, src: ALL, gapMin: 30 });
+  k.report({ source: "place", value: { label: "公司", state: "arrive" } });
+  let w = k.take(); assert.ok(w); k.done(w.id, "slept");
+  adv(5);
+  const r = k.report({ source: "battery", value: { level: 8 } });
+  assert.ok(r.event && !r.wake, "30 分鐘內不叫醒");
+  adv(2);
+  const c = k.report({ source: "city", value: { city: "台北" } });
+  assert.ok(!c.event, "第一次知道城市不算「換了」");
+  adv(1);
+  const c2 = k.report({ source: "city", value: { city: "上海" } });
+  assert.ok(c2.wake, "換城市是要緊的");
+  assert.match(c2.wake.note, /只剩 8%/);
+  assert.match(c2.wake.note, /人已經在上海了（之前是台北）/);
+});
+
+t("上一次還沒處理完不疊加；defer 會把事件放回去", () => {
+  const { k, adv } = kit();
+  k.configure({ on: true, src: ALL, gapMin: 5 });
+  k.report({ source: "screenshare", value: { on: true } });
+  const w = k.take(); assert.ok(w);
+  adv(10);
+  k.report({ source: "battery", value: { level: 9 } });
+  assert.equal(k.take(), null, "領走的還沒回報");
+  k.defer(w.id);
+  const w2 = k.take();
+  assert.equal(w2.events.length, 2);
+});
+
+t("沒動靜就不叫醒", () => {
+  const { k, adv } = kit();
+  k.configure({ on: true, src: ALL });
+  k.report({ source: "battery", value: { level: 80 } });
+  adv(60);
+  k.report({ source: "battery", value: { level: 70 } });
+  assert.equal(k.take(), null);
+});
+
+t("連續幾天睡不好只在第一天叫醒", () => {
+  const { k, adv } = kit();
+  k.configure({ on: true, src: ALL });
+  const a = k.report({ source: "sleep", value: { hours: 5, night: "d1" } });
+  assert.equal(a.event.strength, 2);
+  adv(24 * 60);
+  const b = k.report({ source: "sleep", value: { hours: 4.5, night: "d2" } });
+  assert.equal(b.event.strength, 1);
+  assert.match(a.event.text, /五個小時/);
+});
+
+t("循環第九遍", () => {
+  const { k, adv } = kit();
+  k.configure({ on: true, src: ALL });
+  let last;
+  for (let i = 0; i < 9; i++) { last = k.report({ source: "music", value: { title: "晴天", artist: "某某" } }); adv(4); }
+  assert.match(last.event.text, /循環第九遍/);
+});
+
+t("步數跨過兩萬", () => {
+  const { k } = kit();
+  k.configure({ on: true, src: ALL });
+  k.report({ source: "steps", value: { today: 9000, day: "x" } });
+  k.report({ source: "steps", value: { today: 12000, day: "x" } });
+  const r = k.report({ source: "steps", value: { today: 20100, day: "x" } });
+  assert.equal(r.event.text, "今天走了兩萬步");
+});
+
+t("翻一翻有數字、記進讀取紀錄；沒開的照實說", () => {
+  const { k } = kit();
+  k.configure({ on: true, src: { battery: { on: true } } });
+  k.report({ source: "battery", value: { level: 33, charging: true } });
+  const r = k.look(["battery", "sleep"], "小雨");
+  assert.match(r.text, /33%，充電中/);
+  assert.match(r.text, /睡眠：她沒有開放/);
+  assert.equal(k.status().reads[0].who, "小雨");
+});
+
+t("常去的地方：座標不存、到家／離開", () => {
+  const { k, mem, adv } = kit();
+  k.configure({ on: true, src: { place: { on: true }, city: { on: true } } });
+  k.setPlace("家", { lat: 25.03321, lon: 121.56542 });
+  const r = k.position({ lat: 25.0335, lon: 121.5655 });
+  assert.equal(r.place.event.text, "到家了");
+  adv(30);
+  const l = k.position({ lat: 25.05, lon: 121.6 });
+  assert.equal(l.place.event.text, "離開家了");
+  assert.ok(!JSON.stringify(mem).includes("25.0335"), "她的即時座標不落地");
+});
+
+t("關掉一項會刪掉那一項的資料", () => {
+  const { k } = kit();
+  k.configure({ on: true, src: { mood: { on: true } } });
+  k.report({ source: "mood", value: { label: "有點煩", valence: -0.5 } });
+  k.configure({ src: { mood: { on: false } } });
+  k.configure({ src: { mood: { on: true } } });
+  assert.match(k.look("mood").text, /最近沒有資料/);
+});
+
+t("只記紙條的項目不單獨叫醒", () => {
+  const { k } = kit();
+  k.configure({ on: true, src: { headphones: { on: true } } });
+  const r = k.report({ source: "headphones", value: { on: true, name: "AirPods" } });
+  assert.ok(r.event && !r.wake);
+  k.configure({ src: { headphones: { wake: true } } });
+});
+
+t("聊天時的一行近況", () => {
+  const { k } = kit();
+  k.configure({ on: true, src: ALL });
+  k.report({ source: "weather", value: { cond: "rain" } });
+  k.report({ source: "place", value: { label: "公司", state: "arrive" } });
+  assert.match(k.note(), /在公司、外面下雨/);
+});
+
+console.log(`\n${n} 項全部通過`);

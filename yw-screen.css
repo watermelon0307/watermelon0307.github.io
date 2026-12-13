@@ -121,5 +121,11 @@
 .yw-scr-modes button { min-height: 38px; padding: 0 13px; border: 0; border-radius: 19px; font: inherit; font-size: 13px; font-weight: 700; color: var(--scr-mute); background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--scr-line); cursor: pointer; }
 .yw-scr-modes button[aria-pressed="true"] { color: #07231A; background: var(--scr-mint); box-shadow: none; }
 .yw-scr-modes.lang { margin-top: 8px; }
+/* TA 怎麼回你：打字／說話 */
+.yw-scr-reply { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.yw-scr-reply > span { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; color: var(--scr-mute); }
+.yw-scr-reply button { display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 0 14px; border: 0; border-radius: 19px; font: inherit; font-size: 13px; font-weight: 700; color: var(--scr-mute); background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--scr-line); cursor: pointer; }
+.yw-scr-reply svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.yw-scr-reply button[aria-checked="true"] { color: #07231A; background: var(--scr-mint); box-shadow: none; }
 .yw-scr-modes.lang button[aria-pressed="true"] { color: #071A33; background: var(--scr-sky); }
 .yw-scr-modes button:focus-visible { outline: 2px solid var(--scr-sky); outline-offset: 2px; }

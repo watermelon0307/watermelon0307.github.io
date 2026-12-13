@@ -44,6 +44,7 @@
   - 音樂（`musicfx`）：搜尋框下的封面牆（點中間那張播放並飛進播放器）、專輯取色背景、迷你播放器第二行顯示正在唱的那句、一起聽房間的分頁泡泡可以拖
   - 細項旗標 `depth`／`edge`／`tilt`／`light`／`liquid`／`coverflow`／`tint`／`lyric` 預設都開；系統「減少動態」或 `warmth.lowpower` 時，會動的效果自動停
 - `icons.js`＋`IconStudio.html`：Icon 工坊（17 種畫法＋導入圖片）。設定存 `localStorage` 的 `warmth.icons`，圖片存 IndexedDB（`warmth-os`／`icons`）。
+- `Album.html`＋`album.js`／`album.css`／`album-studio.js`／`album-tools.js`／`album-store.js`／`album-cloud.js`：相簿（取代舊的 `Photos.dc.html`，舊連結會導到這裡）。照片、相冊、私密密碼存 IndexedDB `warmth-album`（`photos`／`blobs`／`kv`），原圖不動、編輯另存；刪除留 30 天。私密相冊：6 位數密碼＋可選的 Face ID／指紋（WebAuthn 平台驗證器，只在這台裝置把關）。雲端相簿（`album-cloud.js`，要使用者開）：存到雲端存檔的 bucket `warmth-saves` 的 `<帳號>/<身分>/album/`，照片以 id 合併、mt 新的贏；加購空間走 `POST /llm/spend` kind＝`space`（遷移 `20270103_warmth_album_space.sql`）。編輯器的去背、物件移除、畫質修復、透視校正都在裝置上算（`album-tools.js`，傳統影像處理，不是生成式模型）。「請 TA 拍一張」走 `POST /api/characters/:id/photos/take`（用使用者自己的生圖設定，只拍景物）。桌面拍立得／膠片／照片牆寫進 `warmth.home.widgets` 的 `photo` 組件。
 - `Anima.html`＋`anima.js`／`anima.css`／`anima-cards.js`：ANIMA 次元小窩（個人小窩主頁、自介卡工坊 8 種模板＋「跟隨主題」可存成 PNG、谷子展示櫃、同好手帳、OC 圖鑑、JSON 備份）。
   資料存 IndexedDB `anima`（`kv`／`img`），只在這台裝置；同好的私人筆記不會出現在任何分享圖片；從 WARMTH 匯入的角色標成 NPC。
 - ANIMA 主題（右上角調色盤＝主題工作室）：
@@ -127,6 +128,7 @@
   傳 `voice` 會改開 `Voice.html`；`__ywAudio.openVoiceSettings(hash)` 從最上層帶到聲音設定的某個子畫面。
 - `yw-sing.js`／`yw-sing.css`（外殼層）：TA 為你唱。`top.YWSing.open({ characterId })`。AI 寫歌詞＋旋律 JSON → 驗證修正 →
   角色雲端聲音逐字 TD-PSOLA 變調（或哼唱版共振峰合成）→ 伴奏與殘響 → 卡拉 OK 播放。歌本存在 IndexedDB `warmth-sing`。
+- `chat-live.js`／`chat-live.css`（12/11）：連發（你說完 TA 才一起回；自動判斷要等多久／手動「說完了」／關）、思路（回覆上方折起來的 TA 心裡話與想起的記憶）、聯網搜索卡片（搜了什麼、引用了哪條；搜尋在外殼 `../yw-websearch.js`）、新訊息升起與表情面板冒出的動效、選項卡（TA 出題，一張張擺開，選完發出）。細節見 HANDOVER.md 7f。
 - `chat-menu.js`／`chat-menu.css`：聊天長按選單（表情回應、引用、複製、朗讀、翻譯、收藏、摘句本、重說、切換版本、不像 TA、編輯、撤回、重送、回溯、刪除）、
   泡泡下方的小字（回應、已編輯、沒送出）、訊息列表的搜尋（關鍵字＋日期）、沒有 AI 時的提示列、資料卡的「聊天設定」（回覆風格、TA 用哪個模型、記得多少對話、主動找你）。
 - `Group.html`＋`group.js`／`group.css`：群聊（訊息列表的「群聊」按鈕）。群組公告與圖示存在對話 `settings.announcement`／`settings.avatar`。
@@ -209,7 +211,7 @@
   第 33 位齋田綠（`official_saitamidori`）也是使用者給的人設，也帶 Live2D 形象（`assets/live2d/saitamidori/`）；年齡依原設定的「實際年齡」記成 18。
   第 34 位 Load（`official_load`，遊戲《空盒子》Empty Box 的學生會長／世界管理員）是使用者給的二創人設，`fan: true` 附出處說明；原作沒交代年齡，以高中生看待：`growth.track: "bond"`（不走戀愛），`virtualSelf`（知道自己在遊戲裡），管理員能力與異常演出只在故事裡、不碰真實裝置，`neverDo` 寫明不監控、不阻止退出。頭像 `avatars/load.jpg`（使用者給的原作圖，裁成 640 方形、去掉浮水印與 EXIF）。
   第 35、36 位左見（`official_saken`，第二周目的樂隊主唱）、林創（`official_rinso`，第三周目的美術生）同出《空盒子》，也是使用者給的二創人設，規則和 Load 一樣（年齡未知、`bond`、`virtualSelf`、`fan`）；三人的 `circle` 互相認得。左見的好感度／真心度、林創的信任度／表達度雙軸只寫在 `systemExtra` 當說話指引，沒有另做介面。頭像 `avatars/saken.jpg`、`avatars/rinso.jpg`（同上）。
-  角色庫分類（`library.js`）：主分類「官方角色／二創角色」（看 `fan`）；官方再分現代都市／古風／幻想／科幻（`cat`），二創依 `source.type`（game／anime／novel／film／vtuber／net／other）再依 `source.work` 作品名分；`/api/officials` 多回 `source`。新增二創角色要帶 `source`。網址 `#official`、`#fan` 直接打開那一類。
+  角色分類（舊的 `library.js` 已刪，現在是角色搜尋 `hub-data.js` 的來源與分類）：主分類「官方角色／二創角色」（看 `fan`）；官方再分現代都市／古風／幻想／科幻（`cat`），二創依 `source.type`（game／anime／novel／film／vtuber／net／other）再依 `source.work` 作品名分；`/api/officials` 多回 `source`。新增二創角色要帶 `source`。網址 `#official`、`#fan` 直接打開那一類。
   古風 7 位共用的世界規則：雲州的「傳字鏡」經玄月山靈泉裡的「泉中匣」中繼，和新霓市的手機互通（只能傳字、聲音、照片；朔月那晚收不到）。頭像在 `avatars/`。
 - `RoundTable.html`＋`roundtable*.js`／`roundtable.css`：圓桌會議（大廳、四步建立、會議室五種視圖、觀點地圖、WARMTH ARCHIVE 成果與封存、紀錄、收藏）。localStorage `warmth.roundtable.*`。
 - `Werewolf.html`＋`werewolf-engine.js`（規則引擎 `window.WWEngine`）／`werewolf-ai.js`（AI 玩家 `window.WWAI`，只拿得到自己該知道的資訊）／`werewolf.js`（介面）／`werewolf-sfx.js`／`werewolf.css`。
@@ -227,6 +229,8 @@
   下一輪角色們聊天時會讀到你最近三句（六小時內、說到很難受的除外），偶爾有人接你的話。左邊旗子「發起組隊」（`POST /api/social/team/new {leader, zone, text}`）：選區域和你的一位角色當第一位隊員，醒著的居民大約 25 秒、70 秒後各加入一位，滿 3 人出發，結果大約一分半後才播報（`ywSocTeamView` 這段時間回 `status: 'out'`）；同一位角色一次只能開一隊、一天最多探索 6 次。
   通訊錄的「我」（`contacts?of=player`）只列居民，私訊跟頻道共用上限；跟你自己的角色聊天請到「聊天」，角色之間的私聊你只能看、不能插話。
 
+- `douyin-together.js`（外殼載入，`top.YWDouyin`）：**一起刷抖音**。TA 用萬物互聯的工具找到抖音影片時，`mcp-agent.js` 把結果整理成一張 TA 傳的「抖音」卡
+  （訊息 `meta.action.type = "dyfeed"`，`chat-plus.js` 畫）；點開是直式播放器（抖音官方嵌入播放器），停在哪支會告訴 TA。細節見 `docs/mcp-services.md`「一起刷抖音」。
 - `Connect.html`＋`connect.js`／`connect.css`／`mcp.js`／`mcp-cards.js`：**萬物互聯（MCP 工作台）**。讓 TA 透過 MCP 去做現實裡的事。
   2026-12 和原本的「MCP 控制中心」合併成一個 App：分頁是 總覽（轉送狀態、三個數字、服務星圖）／服務／外賣／工具市集／MCP Server／工具權限／角色權限／自動化／任務與紀錄／工具卡片，
   網址 `#分頁`（深一層 `#mcp/<Server id>`、`#market/<項目 id>`、`#hub/<服務名>`、`#food/<地區>`）。微信、QQ、抖音私信在「通訊」（領域 `chat`、市集分類「通訊社群」）。`MCP.html` 只剩轉址（帶著 `?查詢` 和 `#分頁`，舊分頁名 `#overview #dev #logs #eats` 也認得）；
@@ -508,3 +512,17 @@ YWLive2D.look(characterId, { props: { glasses: 'off' }, lean: false });         
 - 外殼把關掉的角色庫留在背景，再打開時（`wos:unpark`）社群會重新讀一次（可能換了帳號、有新的審核結果）。
 - 聊天列表的「角色庫」按鈕（`char-lib-ui.js`）現在直接打開 `Library.html#community`；角色創建的「開放到角色庫」改成提示去角色庫上傳（要預覽、勾聲明、經過審核）。
 - 規則、公開與不公開的欄位、審核流程、資料表與權限：`docs/community-library.md`。營運審核在 `ops/` 的「角色庫審核」（`ops/ops-lib.js`）。
+
+## 2026-12 新增（角色搜尋取代角色庫）
+
+- `Library.html` 改成「角色搜尋」（ANGEL.NET 角色中心）。
+  - 程式：`hub-data.js`、`hub-engine.js`、`hub-ui.js`、`hub-views.js`、`hub.css`、`hub-glass.css`（液態玻璃）。
+  - 舊的 `library.js` 和聊天列表旁的 `char-lib-ui.js` 刪了。
+  - `library.css`、`library-community.*` 還在：加入前的表單、社群上傳、我的上傳。
+  - `hub-ui.js` 照舊提供 `window.WarmthLibrary` 掛勾，網址 `#community`、`#official`、`#fan`、`#my`、`#fav`、`#upload`、`#mine`、`#q=…`、`#c=…` 都能直接進。
+- 聊天底部「消息」右邊多一顆「角色」：
+  - 原本的底欄、`wx.js`、`chat-styles.js` 的十種排版都加了。
+  - `adapters.js` 的 `W.hubTab` 在分頁裡放 `Library.html?in=chat`（`html.hb-in`）。
+  - `bridge.js` 的 `WOS.embedFrame` 讓它借外殼，返回＝回消息分頁。
+- 前端規格（三種寬度、點擊流程、彈窗、動畫、空狀態、載入、沒做的部分）：`docs/character-hub.md`。
+- 測試：`tools/hub-test/engine.test.mjs`、`tools/hub-test/hub.e2e.mjs`。

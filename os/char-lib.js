@@ -144,7 +144,7 @@
   // ---------- 舊入口：角色創建選「開放」 ----------
   // 以前建好就直接公開；現在要先在角色庫看過公開內容、勾選三項聲明、等審核，所以這裡不再直接上傳。
   function publish() {
-    return Promise.reject(fail('declare', T('lib.publish.moved', '還差一步：到「角色庫 → 上傳我的角色」選 TA，確認公開內容、勾選聲明後送審，審核通過大家就看得到')));
+    return Promise.reject(fail('declare', T('lib.publish.moved', '還差一步：到「角色搜尋 → 創作者中心 → 上傳我的角色」選 TA，確認公開內容、勾選聲明後送審，審核通過大家就看得到')));
   }
   function ageNum(a) { var m = String(a == null ? '' : a).match(/\d{1,4}/); return m ? Number(m[0]) : null; }
   function okAvatar(a) { a = String(a || ''); return /^data:image\/(png|jpeg|webp);base64,/.test(a) && a.length <= 200000 ? a : ''; }

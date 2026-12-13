@@ -4,6 +4,7 @@
 // 所以由這支函式在伺服器端跟著轉址走，只回傳最後的 bilibili 影片網址。不需要任何金鑰。
 //
 // 只接受 b23.tv、bili2233.cn 的網址；轉址的每一站都必須是 bilibili 的網域，最多跟 5 站。
+// v2 起也解析抖音分享的 v.douyin.com 短網址：每一站都必須是抖音的網域，回 { url: douyin.com/video/<id>, vid, kind: "douyin" }。
 // 回傳前把分享追蹤參數（share_source、share_medium、bbid、ts、mid、vd_source…）全部拿掉，只留 p（分 P）與 t（時間）。
 // 不記錄網址、不存任何東西。
 //
@@ -13,12 +14,14 @@
 //
 // 部署：supabase functions deploy b23 --no-verify-jwt，或在 Supabase 後台 Edge Functions →「Deploy a new function」
 //       取名 b23、貼上這個檔案、把「Verify JWT」關掉。
-// 請求：GET ?u=<短網址>   回應：{ url, bvid?, aid?, kind }；GET（不帶 u）回 { ok: true, v }（看有沒有部署好）
+// 請求：GET ?u=<短網址>   回應：{ url, bvid?, aid?, vid?, kind }；GET（不帶 u）回 { ok: true, v }（看有沒有部署好）
 
 import { originOk, siteList } from "../_shared/origins.ts";
 
-const VERSION = 1;
+const VERSION = 2;
 const SHORT = /^(?:[\w-]+\.)?(?:b23\.tv|bili2233\.cn)$/i;
+const DY_SHORT = /^v\.douyin\.com$/i;
+const DY = /^(?:[\w-]+\.)*(?:douyin\.com|iesdouyin\.com)$/i;
 const BILI = /^(?:[\w-]+\.)*(?:bilibili\.com|b23\.tv|bili2233\.cn|bilibili\.tv)$/i;
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15";
 
@@ -47,6 +50,15 @@ export function tidy(u: string): { url: string; bvid?: string; aid?: string; kin
   if (/^live\./i.test(x.hostname) && (m = path.match(/^\/(?:h5\/|blanc\/)?(\d{1,12})/))) return { url: "https://live.bilibili.com/" + m[1], kind: "live" };
   if (/\/cheese\/play\//i.test(path)) return { url: "https://www.bilibili.com" + path, kind: "paid" };
   return { url: x.origin + path, kind: "other" };
+}
+
+// 抖音：從轉址後的網址拿出影片 id（/video/<id>、/share/video/<id>、modal_id=<id>）
+export function tidyDy(u: string): { url: string; vid: string; kind: string } | null {
+  let x: URL;
+  try { x = new URL(u); } catch { return null; }
+  if (!/^https?:$/.test(x.protocol) || !DY.test(x.hostname) || DY_SHORT.test(x.hostname)) return null;
+  const m = x.pathname.match(/\/(?:share\/)?video\/(\d{15,21})(?!\d)/) || (x.searchParams.get("modal_id") || x.searchParams.get("vid") || "").match(/^(\d{15,21})$/);
+  return m ? { url: "https://www.douyin.com/video/" + m[1], vid: m[1], kind: "douyin" } : null;
 }
 
 // 轉址落在一個 HTML 頁（有些短網址不給 302、用網頁轉）：從頁面裡找影片號碼
@@ -87,7 +99,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (!u) return json(req, 200, { ok: true, v: VERSION });
     let start: URL;
     try { start = new URL(u.trim()); } catch { return fail(req, 400, "bad_url", "看不懂這個網址"); }
-    if (!/^https?:$/.test(start.protocol) || !SHORT.test(start.hostname) || start.pathname.length > 40 || !/^\/[0-9A-Za-z]+\/?$/.test(start.pathname)) return fail(req, 400, "not_short", "只解析 b23.tv／bili2233.cn 的短網址");
+    const dy = DY_SHORT.test(start.hostname);
+    if (!/^https?:$/.test(start.protocol) || !(SHORT.test(start.hostname) || dy) || start.pathname.length > 40 || !(dy ? /^\/[0-9A-Za-z_-]+\/?$/ : /^\/[0-9A-Za-z]+\/?$/).test(start.pathname)) return fail(req, 400, "not_short", "只解析 b23.tv／bili2233.cn／v.douyin.com 的短網址");
     const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "?";
     if (limited(ip)) return fail(req, 429, "busy", "解析得太頻繁了，等一分鐘再試");
 
@@ -100,13 +113,20 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
         finally { clearTimeout(tm); }
       } catch (e) {
         console.error("[b23] fetch failed:", e && (e as Error).message);
-        return fail(req, 502, "upstream", "連不到 B 站，等一下再試");
+        return fail(req, 502, "upstream", dy ? "連不到抖音，等一下再試" : "連不到 B 站，等一下再試");
       }
       if (r.status >= 300 && r.status < 400) {
         const loc = r.headers.get("location") || "";
         try { await r.body?.cancel(); } catch { /* 略過 */ }
         let next: URL;
         try { next = new URL(loc, at); } catch { return fail(req, 502, "bad_redirect", "B 站給了看不懂的轉址"); }
+        if (dy) {
+          if (!DY.test(next.hostname)) return fail(req, 422, "not_douyin", "這個短網址不是指向抖音");
+          const d2 = tidyDy(next.href);
+          if (d2) return json(req, 200, { ...d2, v: VERSION });
+          at = next.href;
+          continue;
+        }
         if (!BILI.test(next.hostname)) return fail(req, 422, "not_bili", "這個短網址不是指向 bilibili");
         const done = tidy(next.href);
         if (done && done.kind !== "other") return json(req, 200, { ...done, v: VERSION });
@@ -116,6 +136,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (r.status === 404) return fail(req, 404, "gone", "這個短網址已經失效了");
       if (!r.ok) return fail(req, 502, "upstream", "B 站回了錯誤（" + r.status + "）");
       const html = (await r.text()).slice(0, 400_000);
+      if (dy) {
+        const d3 = tidyDy(at) || (() => { const m = html.match(/(?:\/video\/|modal_id=|"aweme_id":")(\d{15,21})(?!\d)/); return m ? tidyDy("https://www.douyin.com/video/" + m[1]) : null; })();
+        return d3 ? json(req, 200, { ...d3, v: VERSION }) : fail(req, 422, "unknown", "找不到這個短網址指向哪一支影片");
+      }
       const found = fromHtml(html), done = found ? tidy(found) : tidy(at);
       if (done && done.kind !== "other") return json(req, 200, { ...done, v: VERSION });
       return fail(req, 422, "unknown", "找不到這個短網址指向哪一部影片");

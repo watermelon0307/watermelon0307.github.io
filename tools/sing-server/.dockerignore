@@ -1,0 +1,6 @@
+data
+.env
+*.md
+install.sh
+sing.sh
+__pycache__

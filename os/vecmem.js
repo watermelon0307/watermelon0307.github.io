@@ -36,6 +36,7 @@
 
   var D = 512;                 // 本機向量長度
   var TL = 0.16, TA = 0.36;     // 相似度門檻：本機／你的 AI（低於這個就不算「有關」）
+  var TS = 0.24, TW = 0.10, TR = 0.4;   // 聊天時塞進提示的（strict）：本機要到 TS，或到 TW 而且真的有共同的詞／概念；最多只留到最高分的 TR 倍
   var DBN = 'warmth-vecmem', ST = 'v';
   var LSK = 'warmth.vec.cfg', ONK = 'warmth.vec.on', BADK = 'warmth.vec.bad';
 
@@ -172,6 +173,20 @@
     }
     return out;
   }
+  // 直接出現的概念（同義詞組），不含「上層概念」（綠茶→吃飯 那種），用來判斷兩句是不是真的講同一件東西
+  function directConc(text) {
+    var rest = normT(text), seen = {};
+    for (var i = 0; i < CONC.length; i++) { if (rest.indexOf(CONC[i][0]) < 0) continue; rest = rest.split(CONC[i][0]).join('　'); seen[CONC[i][1]] = 1; }
+    return seen;
+  }
+  // 兩段文字有沒有真的共同的東西：不是常見字的兩字詞、英文字、或同一個概念（貓咪＝喵星人）
+  function shares(q, text) {
+    var a = feats(q), b = feats(text), k;
+    for (k in a) if (b[k] && (k.slice(0, 2) === 'w:' || (k.slice(0, 2) === 'b:' && a[k] >= 1))) return true;
+    var da = directConc(q), db = directConc(text);
+    for (k in da) if (db[k]) return true;
+    return false;
+  }
   function unit(v) {
     var n = 0, i; for (i = 0; i < v.length; i++) n += v[i] * v[i];
     n = Math.sqrt(n); if (n > 0) for (i = 0; i < v.length; i++) v[i] /= n;
@@ -256,9 +271,12 @@
     if (!m) return null;
     var meta = jp(m.meta, {}) || {};
     if (meta.recalled || meta.error || meta.noMem) return null;   // 「不納入記憶」的訊息不建索引
+    if (meta.visit) return null;   // 串門（角色之間聊天）的句子不建索引：不是跟你聊的，想起來會搞混是誰說的
     var k = m.kind || 'text';
     if (k !== 'text' && k !== 'voice' && k !== 'action') return null;
     var t = str(m.content).replace(/\[\[[^\]]*\]\]/g, '').replace(/\s+/g, ' ').trim();
+    // 悄悄話：只有按了「留住」的才跟著這則一起記（沒留住的只影響 TA 那一次的回覆）
+    if (meta.whisper && meta.whisper.keep && meta.whisper.t) t += '（悄悄話：' + str(meta.whisper.t).replace(/\s+/g, ' ').trim().slice(0, 200) + '）';
     if (Array.from(t.replace(/[\s\p{P}\p{S}]/gu, '')).length < 4) return null;   // 「嗯」「好喔」這種不收
     t = secretOk(t);
     return t ? t.slice(0, 400) : null;
@@ -599,7 +617,8 @@
   /* ================= 搜尋 ================= */
   function normDup(s) { return str(s).replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase(); }
   // 純計算：在一堆紀錄裡找和查詢意思相近的（Node 測試也直接用這個）
-  // opt: { lq（本機查詢向量）, aq（你的 AI 的查詢向量）, sig, types, exclude, limit, after, before }
+  // opt: { lq（本機查詢向量）, aq（你的 AI 的查詢向量）, sig, types, exclude, limit, after, before, strict, qtext }
+  // strict（聊天時塞進提示用）：門檻高一點、要真的有共同的詞，而且只留跟最相關那條差不多相關的，不相干的不給
   function rankRecs(list, opt) {
     var out = [], types = opt.types || ['mem', 'msg'], ex = opt.exclude || null;
     list.forEach(function (r) {
@@ -610,10 +629,12 @@
       if (opt.aq && r.av && r.as === opt.sig && r.av.length === opt.aq.length) { s = cos(opt.aq, r.av); rel = (s - TA) / (1 - TA); via = 'api'; }
       else { s = cos(opt.lq, r.lv); rel = (s - TL) / (1 - TL); via = 'local'; }
       if (!(rel > 0)) return;
+      if (opt.strict && via === 'local' && !(s >= TS || (s >= TW && shares(opt.qtext || '', r.text)))) return;
       var boost = r.type === 'mem' ? 1.08 + 0.03 * ((r.imp || 3) - 3) : 1;
       out.push({ r: r, score: Math.round(s * 1000) / 1000, rel: rel * boost, via: via });
     });
     out.sort(function (a, b) { return b.rel - a.rel; });
+    if (opt.strict && out.length) { var top = out[0].rel; out = out.filter(function (x) { return x.rel >= top * TR; }); }
     // 去重：同一句話、或幾乎一樣的只留分數高的
     var keep = [], seen = {};
     for (var i = 0; i < out.length && keep.length < (opt.limit || 5); i++) {
@@ -653,7 +674,7 @@
       var hasApi = conf.ok && list.some(function (r) { return r.as === conf.sig; });
       var aqP = hasApi ? queryApi(conf, opt.recent ? q + '\n' + str(opt.recent).slice(-300) : q, opt.timeout || 2500).catch(function () { return null; }) : Promise.resolve(null);
       return aqP.then(function (aq) {
-        var hits = rankRecs(list, { lq: lq, aq: aq, sig: conf.sig, types: opt.types, exclude: opt.exclude, limit: (opt.limit || 5) + 3, before: opt.before });
+        var hits = rankRecs(list, { lq: lq, aq: aq, sig: conf.sig, types: opt.types, exclude: opt.exclude, limit: (opt.limit || 5) + 3, before: opt.before, strict: !!opt.strict, qtext: q });
         return stillThere(cid, hits);
       }).then(function (hits) {
         return hits.slice(0, opt.limit || 5).map(function (h) { var r = h.r; return { type: r.type, id: r.id, text: r.text, at: r.at, conv: r.conv, sender: r.sender, score: h.score, via: h.via }; });
@@ -725,14 +746,14 @@
           try { (M.rank(mems.map(function (x) { return { id: x.id, content: x.content, state: x.state, importance: x.importance, createdAt: x.at, kind: x.kind }; }), kq, { limit: opt.perTurn }) || []).forEach(function (x) { if (x && x.id) ex[x.id] = 1; }); } catch (e) { /* 略過 */ }
         });
       }
-      var work = kwP.then(function () { return search(cid, msgText(last), { recent: recent, limit: 6, exclude: ex, before: oldest || undefined, timeout: 2200 }); }).then(function (hits) {
+      var work = kwP.then(function () { return search(cid, msgText(last), { recent: recent, limit: 5, exclude: ex, before: oldest || undefined, timeout: 2200, strict: true }); }).then(function (hits) {
         // 已經在最近對話裡出現過的就不再塞
         hits = hits.filter(function (h) {
           var nd = normDup(h.text).slice(0, 24);
           return !(nd && seenTxt.indexOf(nd) >= 0);
         });
         var lines = [], used = 0, BUD = opt.chars || 460, done = {};
-        for (var j = 0; j < hits.length && lines.length < 4; j++) {
+        for (var j = 0; j < hits.length && lines.length < 3; j++) {
           var l = line(hits[j], cid, done);
           if (!l || used + l.length > BUD) continue;
           lines.push(l); used += l.length;
@@ -750,7 +771,7 @@
     attach: attach, note: note, forget: forget, clear: clear,
     enabled: enabled, setEnabled: setEnabled, allowed: allowed, cfg: cfg, setCfg: setCfg, source: source,
     count: count, pending: pending, rebuild: rebuild, building: isBuilding, search: search, sync: syncMem, lastNote: lastNote, prune: prune,
-    embedLocal: embedLocal, cos: cos, mix: mix, feats: feats, rankRecs: rankRecs,
+    embedLocal: embedLocal, cos: cos, mix: mix, feats: feats, rankRecs: rankRecs, shares: shares,
     _app: function () { return APP; }
   };
   if (typeof module === 'object' && module.exports) module.exports = api2;

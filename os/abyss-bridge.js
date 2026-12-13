@@ -1,6 +1,7 @@
 /* 開場層 × WARMTH OS
    Abyss.html 是使用者提供的 WARMTH 開場（three.js），和登入頁（/intro/）是同一套：
    深藍夢境、蒸汽夢境、冬日奇蹟之樹、巧克力情書、薔薇夜宴五個主題，設定存在 warmth.intro.settings（兩邊共用）。
+   第六個主題「紫晶之心」是自己一頁（os/Amethyst.html），也載這支：同一套 data-state、#desktop、#welcomeChips 約定。
    在 WARMTH OS 裡它是手機主畫面上面的一層：播開場 → 歡迎卡 →「進入餘溫」→ 穿越，穿越結束告訴外殼（arrive），
    外殼把手機主畫面浮上來；它自己的桌面不顯示。平板上它留在手機後面當背景；
    手機上它留在主畫面後面當動態桌布（外殼加上 .wall：開場的視角、不出聲、點桌布空白處有反應）。
@@ -255,7 +256,7 @@
   }
 
   // ---------- 7. 告訴外殼：畫面好了、現在在開場還是桌面、這個主題的夜色 ----------
-  var NIGHT = { abyss: '#010208', vapor: '#180E26', christmas: '#05070B', valentine: '#120908', gothic: '#060407' };
+  var NIGHT = { abyss: '#010208', vapor: '#180E26', christmas: '#05070B', valentine: '#120908', gothic: '#060407', amethyst: '#09070F' };
   function report() {
     if (!host || !host.dream) return;
     var app = document.getElementById('app'), th = document.documentElement.dataset.theme || 'abyss';
@@ -284,7 +285,7 @@
         var spaceCfg = get('warmth.space.v1');
         if (host && host.nav && spaceCfg && spaceCfg.start === 'room' && !(SS && SS.getItem('warmth.space.auto'))) {
           try { SS && SS.setItem('warmth.space.auto', '1'); } catch (e) {}
-          var ROOM = { abyss: 'ocean', vapor: 'vapor', christmas: 'christmas', valentine: 'valentine', gothic: 'gothic' };
+          var ROOM = { abyss: 'ocean', vapor: 'vapor', christmas: 'christmas', valentine: 'valentine', gothic: 'gothic', amethyst: 'vapor' };
           setTimeout(function () { try { host.nav(urlFor('Space', '?intro=full&room=' + (ROOM[th] || 'ocean')), { from: null }); } catch (e) {} }, 140);
         }
       } catch (e) {}
@@ -294,4 +295,34 @@
   });
   window.addEventListener('warmth:enter', function () { try { LS && LS.setItem('warmth.intro.seen', String(Date.now())); } catch (e) {} loadReal(); report(); });
   window.addEventListener('storage', function (e) { if (e.key === 'warmth.ai.rev') loadReal(); });
+
+  // ---------- 8. 開場自己的設定面板：主題多一個「紫晶之心」 ----------
+  // 紫晶之心是另一頁（Amethyst.html），Abyss.html 的打包程式不認得這個主題：按鈕等它把原本六顆綁好之後才加（不會被它綁到），
+  // 點擊在外層先攔下來自己處理——存設定（外殼的 setTheme）後換到那一頁
+  function addAmethyst() {
+    var seg = document.querySelector('.seg[data-setting="theme"]');
+    if (!seg || seg.querySelector('[data-ame]')) return;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('data-ame', '1');
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', 'false');
+    b.style.gridColumn = '1 / -1';
+    b.textContent = '紫晶之心';
+    seg.appendChild(b);
+    seg.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('[data-ame]') : null;
+      if (!t) return;
+      e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+      try {
+        if (host && host.setTheme) host.setTheme('amethyst');
+        else { var st = get('warmth.intro.settings') || {}; st.theme = 'amethyst'; st.v = Math.max(3, +st.v || 0); set('warmth.intro.settings', st); }
+      } catch (er) {}
+      setTimeout(function () { try { location.replace(new URL('Amethyst.html', location.href).href); } catch (er) {} }, 80);
+    }, true);
+  }
+  if (document.documentElement.dataset.theme !== 'amethyst') {
+    if (document.readyState === 'complete') setTimeout(addAmethyst, 400);
+    else window.addEventListener('load', function () { setTimeout(addAmethyst, 400); });
+  }
 })();

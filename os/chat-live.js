@@ -1,0 +1,247 @@
+/* 聊天室：連發、思路、聯網搜索、動效、選項卡（WARMTH OS · 一對一聊天，2026-12-11）
+   - 連發：你一口氣傳好幾則，TA 等你說完再一起回（後端 index.app.js 的 ywBurst*）。
+     自動：後端看你最後一句像不像說完了（why：done 馬上／end 問號句號／more 逗號、「然後」→ 多等／pic 傳圖），再加上你平常連發的節奏。
+     自動：你還在輸入框打字時每 2 秒告訴後端「還在打」（POST /api/conversations/:id/typing），停下來約 2.5 秒 TA 才回；
+     手動：輸入框上方一直有「說完了」，按了才回（POST /api/conversations/:id/burst）。等待中的那一條藥丸顯示已經傳了幾則。
+   - 思路：回覆上方一條折起來的「思路」，點開看 TA 心裡怎麼想（[[think]] 那一行、模型的思考）和這一輪想起的記憶（後端 kind = thinking）。
+   - 聯網搜索：TA 用 web_search 查過的，一張卡寫清楚：搜了什麼、用哪個搜尋、引用了哪一條（點開原網頁）、全部結果（後端 kind = tool、meta.search）。
+   - 動效：新訊息從下面升起來（你的從輸入框飛上去），表情面板、表情包面板從按鈕冒出來、表情一顆顆跳出來；系統「減少動態」時不動。
+   - 選項卡：TA 出的題（[[choice]]）一張張擺開，點選、多選，按「發出」才送（POST /api/messages/:id/choice）。
+   聊天設定（chat-menu.js）可以分別關掉：連發（自動／手動／關）、思路、選項卡、聯網搜索，存在對話的 settings。
+   模板欄位在 Main.dc.html 的 m.xThink／m.xSearch／m.xChoice 區塊，樣式在 chat-live.css。 */
+(function () {
+  'use strict';
+  var W = window.WOS;
+  if (!W || !W.adapt || window.__xlChat) return;
+  window.__xlChat = true;
+
+  W.adapt('Main', function (inst) {
+    if (!inst || typeof inst.renderVals !== 'function' || inst.__xl) return;
+    var root = W.root();
+    if (!root || !W.live) return;
+    inst.__xl = true;
+
+    var REDUCE = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+    function lowPower() { try { return localStorage.getItem('warmth.lowpower') === '1'; } catch (e) { return false; } }
+    function live() { return inst.__live || null; }
+    function convOf(who) { var L = live(); return L && L.convOf ? L.convOf[who] || null : null; }
+    function chOf(who) { var L = live(); return L && L.charOf ? L.charOf[who] || null : null; }
+    function nameOf(who) { var c = chOf(who); return (c && c.name) || 'TA'; }
+    function thread(who) { return (inst.state.threads && inst.state.threads[who]) || []; }
+    function keyOf(m) { return String(m.sid || m.id); }
+    function byKey(who, k) { var l = thread(who); for (var i = 0; i < l.length; i++) if (keyOf(l[i]) === String(k) || String(l[i].id) === String(k)) return l[i]; return null; }
+    function flash(t) { if (typeof inst.flash === 'function') inst.flash(t); else if (W.toast) W.toast(t); }
+    function refresh() { try { inst.setState({}); } catch (e) { /* 略過 */ } }
+    function setOf(who) { var c = convOf(who); return (c && c.settings) || {}; }
+    function optOn(who, k) { return setOf(who)[k] !== false; }
+    function burstMode(who) { var v = setOf(who).burst; return v === 'manual' || v === 'off' ? v : 'auto'; }
+    function cut(s, n) { var a = Array.from(String(s || '')); return a.length > n ? a.slice(0, n).join('') + '…' : a.join(''); }
+
+    var openT = {}, openW = {}, pick = {}, busy = {}, known = {}, fresh = {};
+
+    // ============================================================
+    // 畫面欄位
+    // ============================================================
+    function paintThink(vm, m, who) {
+      vm.xid = String(m.id);
+      var T = m.think || {}, k = keyOf(m), op = !!openT[k], mems = (T.mems || []).filter(Boolean);
+      if (!optOn(who, 'think') || (!T.note && !T.thinking && !mems.length)) { Object.assign(vm, { isSys: false, xThink: false }); return; }
+      var head = T.thinking ? (T.label || '想了一下') : '思路';
+      var label = head + (T.note && !op ? '：' + cut(T.note, 14) : '') + (mems.length ? ' · 想起 ' + mems.length + ' 段記憶' : '');
+      if (!T.note && !T.thinking) label = '想起了 ' + mems.length + ' 段記憶';
+      Object.assign(vm, {
+        isSys: false, xThink: true, xtOpen: op, xtOpenA: op ? 'true' : 'false', xtLabel: label,
+        xtNoteOn: !!T.note, xtNote: T.note || '', xtRawOn: !!T.thinking, xtRaw: T.thinking || '',
+        xtMemOn: mems.length > 0, xtMems: mems.map(function (t) { return { t: t }; }),
+        xtAria: nameOf(who) + ' 的思路' + (mems.length ? '，想起了 ' + mems.length + ' 段記憶' : '') + '，' + (op ? '點一下收起' : '點一下展開')
+      });
+    }
+    function paintSearch(vm, m, who) {
+      vm.xid = String(m.id);
+      var S = m.search || {}, k = keyOf(m), items = Array.isArray(S.items) ? S.items : [], cited = (Array.isArray(S.cited) ? S.cited : []).filter(function (n) { return n >= 1 && n <= items.length; });
+      var op = !!openW[k], c0 = cited.length ? items[cited[0] - 1] : null, note = '';
+      if (!items.length) note = S.err === 'off' ? '這台裝置現在不能上網查資料' : S.err ? '搜尋服務暫時連不上' : '沒有找到結果';
+      else if (!S.done) note = '正在看結果…';
+      else if (!c0) note = '看了 ' + items.length + ' 條結果，沒有直接引用哪一條';
+      Object.assign(vm, {
+        isSys: false, xSearch: true, xwCls: (S.done ? '' : 'xw-wait') + (items.length ? '' : ' xw-none'),
+        xwWho: nameOf(who) + (S.auto ? ' 自己去查了' : ' 搜了'), xwQ: S.q || '', xwEngine: S.engine || '',
+        xwCiteOn: !!c0, xwCiteN: c0 ? '引用了第 ' + cited[0] + ' 條' + (cited.length > 1 ? '（共 ' + cited.length + ' 條）' : '') : '',
+        xwCiteT: c0 ? c0.t : '', xwCiteS: c0 ? cut(c0.s, 90) : '', xwCiteSrc: c0 ? (c0.src || '') + (c0.d ? ' · ' + c0.d : '') : '', xwCiteU: c0 ? c0.u : '',
+        xwCiteAria: c0 ? '引用的來源：' + c0.t + '，' + (c0.src || '') + '，點一下打開網頁' : '',
+        xwNoteOn: !!note, xwNote: note,
+        xwMoreOn: items.length > 0, xwOpen: op && items.length > 0, xwOpenA: op ? 'true' : 'false', xwMoreT: op ? '收起' : '全部 ' + items.length + ' 條結果',
+        xwItems: items.map(function (x, j) {
+          var on = cited.indexOf(j + 1) >= 0;
+          return { n: j + 1, t: x.t || '', s: cut(x.s, 80), src: (x.src || '') + (x.d ? ' · ' + x.d : '') + (on ? ' · 有引用' : ''), u: x.u || '', cls: on ? 'xw-c' : '', aria: '第 ' + (j + 1) + ' 條：' + (x.t || '') + (on ? '（有引用）' : '') + '，點一下打開網頁' };
+        }),
+        xwAria: nameOf(who) + ' 搜了「' + (S.q || '') + '」' + (c0 ? '，引用了「' + c0.t + '」' : '')
+      });
+    }
+    var LETTER = 'ABCDEF';
+    function paintChoice(vm, m, who) {
+      vm.xid = String(m.id);
+      var C = m.choice || {}, k = keyOf(m), opts = C.opts || [], done = C.st === 'done', sel = done ? (C.picked || []) : (pick[k] || []), b = !!busy[k];
+      if (!opts.length) { Object.assign(vm, { isSys: true }); return; }
+      var picked = sel.map(function (j) { return opts[j]; }).filter(Boolean).concat(done && C.other ? [C.other] : []);
+      Object.assign(vm, {
+        isSys: false, xChoice: true, xcCls: (done ? 'xc-done' : '') + (b ? ' xc-busy' : ''), xcQ: C.q || '',
+        xcTag: done ? '已回答' : C.multi ? '可多選' : '選一個',
+        xcOpts: opts.map(function (t, j) {
+          var on = sel.indexOf(j) >= 0;
+          return { k: j, t: t, letter: LETTER[j] || String(j + 1), on: on ? 'true' : 'false', cls: (on ? 'on' : '') + (done && !on ? ' off' : ''), d: (j * 60) + 'ms', aria: LETTER[j] + '：' + t + (on ? '（已選）' : '') };
+        }),
+        xcHint: done ? '你選了：' + picked.join('、') : sel.length ? (C.multi ? '已選 ' + sel.length + ' 個，可以再選' : '選好了就發出') : (C.multi ? '可以選好幾個' : '點一張卡'),
+        xcSendOn: !done, xcSendT: b ? '發送中…' : '發出', xcSendDis: sel.length && !b ? 'false' : 'true', xcSendCls: sel.length && !b ? '' : 'dis',
+        xcAria: nameOf(who) + ' 出的題：' + (C.q || '') + '。選項：' + opts.join('、') + (done ? '。你選了' + picked.join('、') : '')
+      });
+    }
+
+    // ============================================================
+    // 包一層 renderVals：新訊息的動效 class、三種卡片的欄位、連發的藥丸
+    // ============================================================
+    var lastWho = null;
+    var prev = inst.renderVals;
+    inst.renderVals = function () {
+      var v = prev.apply(this, arguments);
+      try {
+        var s = inst.state, who = s.who, list = thread(who), now = Date.now();
+        if (v && Array.isArray(v.msgs)) {
+          var kn = known[who], first = !kn || !list.length;
+          if (!kn) kn = known[who] = {};
+          var anim = !REDUCE && !lowPower();
+          v.msgs.forEach(function (vm, i) {
+            var m = list[i];
+            if (!vm || !m) return;
+            var a = 'i' + m.id, b = m.sid ? 's' + m.sid : '';
+            if (!kn[a] && !(b && kn[b])) { if (!first && anim) fresh[a] = now; }
+            kn[a] = 1; if (b) kn[b] = 1;
+            var fr = fresh[a] && now - fresh[a] < 1100;
+            if (fr && (vm.mine || vm.theirs)) vm.csG = String(vm.csG || '') + (vm.mine ? ' xm-rise xm-me' : ' xm-rise');
+            vm.xlCls = fr ? 'xm-rise' : '';
+            if (m.xk === 'think') paintThink(vm, m, who);
+            else if (m.xk === 'search') paintSearch(vm, m, who);
+            else if (m.xk === 'choice') paintChoice(vm, m, who);
+          });
+        }
+        if (who !== lastWho) { lastWho = who; syncBurst(who); }
+        schedulePill();
+      } catch (e) { console.warn('[chat-live]', e); }
+      return v;
+    };
+
+    // ============================================================
+    // 點擊：展開思路、搜尋結果、打開網頁、選項卡
+    // ============================================================
+    function openUrl(u) {
+      if (!/^https:\/\//.test(String(u || ''))) return;
+      try { var w = window.top.open(u, '_blank', 'noopener'); if (w) return; } catch (e) { /* 跨來源 */ }
+      try { window.open(u, '_blank', 'noopener'); } catch (e) { flash('打不開這個網頁'); }
+    }
+    function sendChoice(who, m) {
+      var k = keyOf(m), sel = (pick[k] || []).slice();
+      if (busy[k]) return;
+      if (!sel.length) { flash(m.choice && m.choice.multi ? '先選一個或好幾個' : '先選一個'); return; }
+      if (!m.sid) { flash('這張卡還沒存好，等一下再試'); return; }
+      busy[k] = 1; refresh();
+      W.api('/api/messages/' + encodeURIComponent(m.sid) + '/choice', { body: { pick: sel } }).then(function (r) {
+        delete busy[k];
+        // 卡片和你的訊息都會從後端事件進來；這裡先把卡片標好，免得閃一下
+        var th = Object.assign({}, inst.state.threads);
+        th[who] = (th[who] || []).map(function (x) { return x === m || x.sid === m.sid ? Object.assign({}, x, { choice: Object.assign({}, x.choice, { st: 'done', picked: sel }) }) : x; });
+        delete pick[k];
+        inst.setState({ threads: th });
+        void r;
+      }, function (e) { delete busy[k]; refresh(); flash('沒有送出：' + (e && e.message ? e.message : '連線失敗')); });
+    }
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-xl]');
+      if (!b || !root.contains(b)) return;
+      var a = b.getAttribute('data-xl'), who = inst.state.who, k = b.getAttribute('data-xid'), m = k ? byKey(who, k) : null;
+      e.preventDefault(); e.stopPropagation();
+      if (a === 'open') { openUrl(b.getAttribute('data-u')); return; }
+      if (!m) return;
+      if (a === 'think') { openT[keyOf(m)] = !openT[keyOf(m)]; refresh(); return; }
+      if (a === 'list') { openW[keyOf(m)] = !openW[keyOf(m)]; refresh(); return; }
+      if (a === 'pick') {
+        var C = m.choice || {}, kk = keyOf(m), j = +b.getAttribute('data-k');
+        if (C.st === 'done' || busy[kk] || !(j >= 0)) return;
+        var cur = (pick[kk] || []).slice(), at = cur.indexOf(j);
+        if (C.multi) { if (at >= 0) cur.splice(at, 1); else cur.push(j); cur.sort(); }
+        else cur = at >= 0 ? [] : [j];
+        pick[kk] = cur;
+        try { if (navigator.vibrate) navigator.vibrate(8); } catch (x) { /* 略過 */ }
+        refresh(); return;
+      }
+      if (a === 'send') { sendChoice(who, m); return; }
+    }, true);
+
+    // ============================================================
+    // 連發：還在打字、等你說完的藥丸
+    // ============================================================
+    var bq = {}, pill = null, pillTxt = null, pillBtn = null, pillBar = null, lastOn = 0, typingOn = false;
+    function curConv() { var c = inst.state.view === 'chat' ? convOf(inst.state.who) : null; return c && c.type !== 'group' ? c : null; }
+    function syncBurst(who) {
+      var c = convOf(who);
+      if (!c) return;
+      W.api('/api/conversations/' + encodeURIComponent(c.id) + '/burst').then(function (r) { bq[c.id] = r && r.n ? r : null; schedulePill(); }, function () { /* 舊版後端 */ });
+    }
+    W.on(function (ev) {
+      if (!ev || ev.type !== 'burst' || !ev.conversationId) return;
+      bq[ev.conversationId] = ev.n ? ev : null;
+      schedulePill();
+    });
+    function ping(on) {
+      var c = curConv();
+      if (!c || burstMode(inst.state.who) !== 'auto') return;
+      typingOn = on; lastOn = on ? Date.now() : 0;
+      W.api('/api/conversations/' + encodeURIComponent(c.id) + '/typing', { body: { on: !!on } }).catch(function () { /* 舊版後端 */ });
+    }
+    root.addEventListener('input', function (e) {
+      if (!e.target || e.target.id !== 'draft') return;
+      var has = !!String(e.target.value || '').trim();
+      if (has && (!typingOn || Date.now() - lastOn > 2000)) ping(true);
+      else if (!has && typingOn) ping(false);
+    }, true);
+    root.addEventListener('focusout', function (e) { if (e.target && e.target.id === 'draft' && typingOn && !String(e.target.value || '').trim()) ping(false); }, true);
+    function goNow() {
+      var c = curConv();
+      if (!c) return;
+      if (pillBtn) pillBtn.disabled = true;
+      W.api('/api/conversations/' + encodeURIComponent(c.id) + '/burst', { body: {} }).then(function (r) {
+        bq[c.id] = null; paintPill();
+        if (r && !r.went) flash(nameOf(inst.state.who) + ' 已經在回你了');
+      }, function (e) { if (pillBtn) pillBtn.disabled = false; flash('沒有送出：' + (e && e.message ? e.message : '連線失敗')); });
+    }
+    var pillRaf = 0;
+    function schedulePill() { if (pillRaf) return; pillRaf = requestAnimationFrame(function () { pillRaf = 0; paintPill(); }); }
+    function paintPill() {
+      var c = curConv(), q = c ? bq[c.id] : null, mode = c ? burstMode(inst.state.who) : 'off';
+      var show = !!(q && q.n && (mode === 'manual' || q.n >= 2 || q.why === 'more'));   // 自動：連發兩則以上，或你的話看起來還沒說完
+      var foot = root.querySelector('.cr-foot');
+      root.classList.toggle('xl-pon', !!(show && foot));   // 藥丸出現時訊息列表底下多留一點空間，不蓋住最後一則
+      if (!show || !foot) { if (pill) pill.classList.remove('on'); return; }
+      if (!pill) {
+        pill = document.createElement('div');
+        pill.className = 'xl-burst';
+        pill.setAttribute('role', 'status');
+        pill.innerHTML = '<i class="xl-bd" aria-hidden="true"><b></b><b></b><b></b></i><span class="xl-bt"></span><button type="button" class="xl-bgo"></button><i class="xl-bar" aria-hidden="true"></i>';
+        pillTxt = pill.querySelector('.xl-bt'); pillBtn = pill.querySelector('.xl-bgo'); pillBar = pill.querySelector('.xl-bar');
+        pillBtn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); goNow(); });
+      }
+      if (pill.parentNode !== foot) foot.appendChild(pill);
+      var nm = nameOf(inst.state.who);
+      pillTxt.textContent = mode === 'manual' ? nm + ' 在等你說完 · 已傳 ' + q.n + ' 則'
+        : q.why === 'more' ? (q.n >= 2 ? '連發 ' + q.n + ' 則 · ' : '') + nm + ' 等你說下去…'
+        : '連發 ' + q.n + ' 則 · ' + nm + ' 等你說完一起回';
+      pillBtn.textContent = mode === 'manual' ? '說完了' : '現在回';
+      pillBtn.disabled = false;
+      pill.classList.toggle('xl-man', mode === 'manual');
+      // 自動模式：倒數條（你一打字就重來）
+      var left = mode === 'auto' && q.until ? Math.max(0, q.until - Date.now()) : 0;
+      pillBar.style.animation = 'none';
+      if (left > 0 && !REDUCE) { void pillBar.offsetWidth; pillBar.style.animation = 'xl-count ' + left + 'ms linear forwards'; }
+      requestAnimationFrame(function () { pill.classList.add('on'); });
+    }
+  });
+})();

@@ -118,7 +118,7 @@
   };
   const PLAIN = new Set(["Camera", "Pet", "Read", "Voice", "PhoneAgent"]);
   const pageURL = (p) => new URL("os/" + p + (PLAIN.has(p) ? ".html" : ".dc.html"), document.baseURI).href;
-  const THEMES = { "深藍夢境": "abyss", "蒸汽夢境": "vapor", "冬日奇蹟之樹": "christmas", "聖誕": "christmas", "巧克力情書": "valentine", "情人節": "valentine", "薔薇夜宴": "gothic", "跟著節日": "auto" };
+  const THEMES = { "深藍夢境": "abyss", "蒸汽夢境": "vapor", "冬日奇蹟之樹": "christmas", "聖誕": "christmas", "巧克力情書": "valentine", "情人節": "valentine", "薔薇夜宴": "gothic", "紫晶之心": "amethyst", "紫晶": "amethyst", "跟著節日": "auto" };
   const CATS = [
     ["open", "打開 App", "TA 可以幫你打開音樂、備忘錄、時鐘、手帳…"],
     ["note", "寫備忘", "在備忘錄寫一條（標明是 TA 寫的）"],
@@ -548,7 +548,7 @@
         if (S.cats.note) L.push("在備忘錄寫一條：[[手機 備忘=明天記得帶傘]]");
         if (S.cats.alarm) { L.push("設鬧鐘：[[手機 鬧鐘=07:30 備註=起床]]"); L.push("開始計時（分鐘）：[[手機 計時=15 備註=讓眼睛休息]]"); }
         if (S.cats.music) L.push("放對方歌單裡的一首歌：[[手機 放歌=歌名]]");
-        if (S.cats.theme) L.push("換手機主題：[[手機 主題=薔薇夜宴]]（深藍夢境、蒸汽夢境、冬日奇蹟之樹、巧克力情書、薔薇夜宴）");
+        if (S.cats.theme) L.push("換手機主題：[[手機 主題=薔薇夜宴]]（深藍夢境、蒸汽夢境、冬日奇蹟之樹、巧克力情書、薔薇夜宴、紫晶之心）");
         if (S.cats.notify) L.push("跳一則提醒：[[手機 通知=該喝水了]]");
       }
       if (pm.lock) L.push("把手機鎖起來（分鐘，最多 " + S.lockMax + "）：[[手機 鎖機=15 條件=跟我說晚安 留言=去睡覺，明天見]]——只在對方說好要休息卻還在滑、或真的需要停下來時用；語氣要溫柔，不能威脅、不能羞辱，也不能因為對方沒回訊息或不在線就鎖" +
@@ -1022,6 +1022,7 @@
 #ywp-root[data-t="christmas"]{--bg:#0E1714;--bg2:#070B0A;--panel:#16271F;--ink:#FCF8F0;--sub:#D2CAB3;--dim:#9C9680;--acc:#D6BE8C;--acc-ink:#211A0C;--line:rgba(245,232,205,.2)}
 #ywp-root[data-t="valentine"]{--bg:#251410;--bg2:#160A08;--panel:#3A201C;--ink:#FFFAF4;--sub:#E3CAC4;--dim:#B09690;--acc:#E9C8C5;--acc-ink:#3A1420;--line:rgba(246,232,226,.22)}
 #ywp-root[data-t="gothic"]{--bg:#11070D;--bg2:#09040A;--panel:#26111B;--ink:#F6F0EC;--sub:#D0BFBC;--dim:#9C8A8A;--acc:#DDBC7E;--acc-ink:#260B13;--line:rgba(231,223,218,.2)}
+#ywp-root[data-t="amethyst"]{--bg:#130E22;--bg2:#0B0816;--panel:#1C1530;--ink:#F3EEFF;--sub:#C9BDE8;--dim:#9A8CC0;--acc:#C3A8FF;--acc-ink:#1C1430;--line:rgba(214,196,255,.2)}
 .ywp-stage{position:absolute;left:0;top:0;transform-origin:0 0}
 .ywp-stage>*{pointer-events:auto}
 :where(#ywp-root button){font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}

@@ -59,6 +59,18 @@ async function ready() {
 async function closeAll() { for (let i = 0; i < 12 && (await page.locator('.nui-ov').count()); i++) { await top().locator('.nui-x').first().click(); await wait(260); } }
 // 故事面板上的行動按鈕（模組入口）
 async function act(name) {
+  // 行動列可以左右捲：先用 scrollLeft 把按鈕捲到中間、等它停好，再量位置（模組多了以後，後面的按鈕一開始在畫面外）
+  await page.evaluate((n) => {
+    [...document.querySelectorAll('span')].filter((e) => !e.children.length && e.textContent.trim() === n).forEach((e) => {
+      const btn = e.closest('button') || e, sc = btn.parentElement; if (!sc) return;
+      const ox = getComputedStyle(sc).overflowX;
+      if (!((ox === 'auto' || ox === 'scroll') && sc.scrollWidth > sc.clientWidth + 1)) return;
+      const rs = sc.getBoundingClientRect(), t = document.elementFromPoint(Math.min(innerWidth - 2, Math.max(2, rs.x + 24)), rs.y + rs.height / 2);
+      if (!t || !sc.contains(t)) return;   // 被別的東西蓋住的那一列（藏在底下的面板）不要動
+      sc.scrollLeft = Math.max(0, btn.offsetLeft - (sc.clientWidth - btn.offsetWidth) / 2);
+    });
+  }, name);
+  await wait(200);
   const box = await page.evaluate((n) => {
     const L = [...document.querySelectorAll('span')].filter((e) => !e.children.length && e.textContent.trim() === n).map((e) => {
       let a = e, p = false; while (a && a !== document.body) { if (getComputedStyle(a).cursor === 'pointer') { p = true; break; } a = a.parentElement; }

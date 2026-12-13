@@ -24,12 +24,12 @@
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
   const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet", "NeonEntry", "Gashapon", "Eats", "OST", "Create", "Camera", "Favorites", "Read", "Memory", "Group", "Voice", "Gallery", "Debate", "Library", "Tycoon", "GameCreator", "Watch", "RoundTable", "Werewolf", "Ledger", "PhoneAgent", "Space", "BoardClub", "BoardWorkshop", "Buddy", "CharPhone", "Store", "Paint", "Feedback", "Connect", "MCP"]);   // 不是 .dc.html 的畫面
-  // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html，五個主題，設定存在 warmth.intro.settings）在主畫面上面一層播，
+  // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
   const INTRO_KEY = "warmth.intro.settings";
   const homeName = () => "Home";
-  const DREAMS = { abyss: "深藍夢境", vapor: "蒸汽夢境", christmas: "冬日奇蹟之樹", valentine: "巧克力情書", gothic: "薔薇夜宴" };
+  const DREAMS = { abyss: "深藍夢境", vapor: "蒸汽夢境", christmas: "冬日奇蹟之樹", valentine: "巧克力情書", gothic: "薔薇夜宴", amethyst: "紫晶之心" };
   // 「自動・節日」：聖誕、情人節、萬聖節前後換成節日主題，其他時候是預設的深藍夢境
   const seasonal = (d = new Date()) => { const m = d.getMonth() + 1, t = d.getDate(); return (m === 11 && t >= 25) || m === 12 || (m === 1 && t <= 6) ? "christmas" : m === 2 && t <= 15 ? "valentine" : m === 10 && t >= 18 ? "gothic" : "abyss"; };
   const introSettings = () => { try { return JSON.parse(localStorage.getItem(INTRO_KEY) || "{}") || {}; } catch { return {}; } };
@@ -43,7 +43,8 @@
     StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市入境", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "錯誤回報與建議", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與手機", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
     Abyss: "開場",
   };
-  PLAIN.add("Device").add("Shortcuts"); NAMES.Device = "這台手機"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
+  NAMES.Amethyst = "開場"; PLAIN.add("Amethyst");   // 紫晶之心（os/Amethyst.html）：第六個開場主題，自己一頁（水晶心、十張卡片、碎玻璃光環），和 Abyss.html 用同一套 abyss-bridge.js
+  PLAIN.add("Device").add("Shortcuts"); NAMES.Device = "這台手機"; PLAIN.add("Percept"); NAMES.Percept = "感知"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
   // 試唱實驗（唱歌第三階段 Phase 0）：不放主畫面，從網址 ?singlab 或語音設定進來
   NAMES.SingLab = "試唱實驗"; PLAIN.add("SingLab");
   NAMES.Wander = "平行漫遊"; PLAIN.add("Wander");   // 平行漫遊 WANDER（os/Wander.html）：3D 微縮城市＋角色自主旅行
@@ -74,7 +75,9 @@
   NAMES.PetMaker = "桌寵捏人"; PLAIN.add("PetMaker");   // 桌寵捏人（os/PetMaker.html）：把精靈捏成 Q 版小人（臉、髮、服裝、上傳圖片、AI 照角色捏）；造型存在 localStorage 的 warmth.pet2.looks，畫法 os/pet-look.js
   NAMES.Market = "應用市場"; PLAIN.add("Market");   // 應用市場（os/Market.html）：App、主題、狀態欄、桌布、圖示、聊天氣泡的倉庫（官方精選離線可裝＋玩家分享連 llm 的 /market/*）
   NAMES.Academy = "語伴學院"; PLAIN.add("Academy");   // 語伴學院（os/Academy.html）：語言學習；題庫 os/academy/<語言>.json（tools/academy/convert.py 轉出），進度在 localStorage 的 warmth.academy.v1；買斷 sku academy-full
-  NAMES.Scripts = "劇本庫"; PLAIN.add("Scripts");   // 劇本庫（os/Scripts.html）：大家寫的 AI 互動劇本，上傳送審（Supabase warmth_script_library）、AI 說書遊玩；進度存在 localStorage 的 warmth.scripts.play.v1
+  NAMES.Mystery = "迷霧劇場"; PLAIN.add("Mystery");   // 迷霧劇場（os/Mystery.html）：AI 劇本殺館（原創劇本、AI 主持與 AI 玩家、搜證投票多結局、創作者工作室）；3D 場景 os/mystery-3d.js 沒有時用 2.5D／純文字；存檔 localStorage warmth.mystery.*
+  NAMES.Scripts = "劇本庫"; PLAIN.add("Scripts");
+  NAMES.Album = "相簿"; PLAIN.add("Album");   // 相簿（os/Album.html）：真的照片、相冊、角色相冊、回憶時間軸、電子相冊書、編輯器、桌面小工具、AI 相簿助手；資料 os/album-store.js（IndexedDB warmth-album）   // 劇本庫（os/Scripts.html）：大家寫的 AI 互動劇本，上傳送審（Supabase warmth_script_library）、AI 說書遊玩；進度存在 localStorage 的 warmth.scripts.play.v1
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
   const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
@@ -499,7 +502,7 @@
   // 手機的動態桌布：桌布是開場主題的那張時，開場層不收掉，留在主畫面後面繼續動（.wall），主畫面的底變透明（html.wos-livewall）；
   // 點桌布空白處的觸控轉給場景（wallTouch）。App 蓋滿主畫面時暫停，蓋超過 90 秒就先收掉，回主畫面再接上（中間看到的是靜態桌布）
   let dream = null, dreamFrame = null, dreamFront = false, dreamLive = false, idleT = 0, holdLive = false;
-  const DREAM_NIGHT = { abyss: "#010208", vapor: "#180E26", christmas: "#05070B", valentine: "#120908", gothic: "#060407" };
+  const DREAM_NIGHT = { abyss: "#010208", vapor: "#180E26", christmas: "#05070B", valentine: "#120908", gothic: "#060407", amethyst: "#09070F" };
   const LIVE_KEY = "warmth.livewall";
   const LIVE_AUTO = "warmth.livewall.auto";   // 這台裝置畫不動動態桌布時自動記下 "off"（watchWall）；自己再打開（LIVE_KEY＝"on"）就以自己選的為準
   // 動態桌布開著：沒有自己關掉、沒開省電模式；裝置要求減少動態效果時預設關（開場設定裡關掉「減少動態效果」或自己打開就照開）
@@ -546,7 +549,7 @@
     fr.allow = "autoplay; fullscreen";
     // 平板背景用場景自己的自動畫質（iPad 是 medium、畫不動會自己往下降）：強制 low 會讓景深與柔光變薄、月亮坑洞變硬，
     // 失去夢境的霧感；省電改由「App 開著時停畫」與「主畫面露出、停手後才載」負責
-    fr.src = urlOf("Abyss");
+    fr.src = urlOf(dreamTheme() === "amethyst" ? "Amethyst" : "Abyss");   // 紫晶之心是自己一頁，其他五個主題在 Abyss.html
     return fr;
   }
   // 平板的背景：自己關掉動態桌布或開了流暢優先（省電）時不載 3D 場景，放這個主題的靜態圖（只看使用者自己的選擇，減少動態效果的既有行為不變）
@@ -840,7 +843,7 @@
     } catch { /* 略過 */ }
   }
   // 手機跟著開場主題（warmth.dream.ui 不是 off）：靈動島與通知也換成這個主題的玻璃、字體與顏色（island.css 用 --d-* 變數）
-  const DREAM_PAL = {'abyss':{'silver':'214,230,250','sapphire':'40,121,223','azdeep':'8,27,82','abyss':'4,9,26','crystal':'240,246,255','azglow':'198,229,255','night':'1,2,8','azure':'115,184,255','glow':'142,175,229','silk':'66,92,150','sea':'11,23,56'},'vapor':{'silver':'243,226,240','sapphire':'196,128,190','azdeep':'66,44,100','abyss':'32,22,49','crystal':'255,244,250','azglow':'249,222,235','night':'24,14,38','azure':'240,184,218','glow':'183,162,225','silk':'137,114,181','sea':'48,33,74'},'christmas':{'silver':'241,234,222','sapphire':'168,138,82','azdeep':'64,52,34','abyss':'14,23,20','crystal':'252,248,240','azglow':'245,232,205','night':'5,7,11','azure':'214,190,140','glow':'196,178,136','silk':'114,44,61','sea':'19,36,30'},'valentine':{'silver':'246,237,224','sapphire':'128,43,64','azdeep':'98,40,56','abyss':'36,19,16','crystal':'255,250,244','azglow':'246,232,226','night':'18,9,8','azure':'233,200,197','glow':'197,139,152','silk':'150,96,92','sea':'46,26,22'},'gothic':{'silver':'231,223,218','sapphire':'128,28,53','azdeep':'72,16,31','abyss':'16,7,12','crystal':'246,240,236','azglow':'231,223,218','night':'6,4,7','azure':'180,76,99','glow':'185,179,186','silk':'128,28,53','sea':'26,10,18'}};
+  const DREAM_PAL = {'abyss':{'silver':'214,230,250','sapphire':'40,121,223','azdeep':'8,27,82','abyss':'4,9,26','crystal':'240,246,255','azglow':'198,229,255','night':'1,2,8','azure':'115,184,255','glow':'142,175,229','silk':'66,92,150','sea':'11,23,56'},'vapor':{'silver':'243,226,240','sapphire':'196,128,190','azdeep':'66,44,100','abyss':'32,22,49','crystal':'255,244,250','azglow':'249,222,235','night':'24,14,38','azure':'240,184,218','glow':'183,162,225','silk':'137,114,181','sea':'48,33,74'},'christmas':{'silver':'241,234,222','sapphire':'168,138,82','azdeep':'64,52,34','abyss':'14,23,20','crystal':'252,248,240','azglow':'245,232,205','night':'5,7,11','azure':'214,190,140','glow':'196,178,136','silk':'114,44,61','sea':'19,36,30'},'valentine':{'silver':'246,237,224','sapphire':'128,43,64','azdeep':'98,40,56','abyss':'36,19,16','crystal':'255,250,244','azglow':'246,232,226','night':'18,9,8','azure':'233,200,197','glow':'197,139,152','silk':'150,96,92','sea':'46,26,22'},'gothic':{'silver':'231,223,218','sapphire':'128,28,53','azdeep':'72,16,31','abyss':'16,7,12','crystal':'246,240,236','azglow':'231,223,218','night':'6,4,7','azure':'180,76,99','glow':'185,179,186','silk':'128,28,53','sea':'26,10,18'},'amethyst':{'silver':'226,220,240','sapphire':'150,110,220','azdeep':'48,30,84','abyss':'18,13,30','crystal':'246,243,252','azglow':'222,206,250','night':'9,7,15','azure':'190,160,250','glow':'176,150,226','silk':'104,82,150','sea':'30,22,48'}};
   const dreamOn = () => { try { return localStorage.getItem("warmth.dream.ui") !== "off"; } catch { return true; } };
   function rootSkin() {
     const on = dreamOn();
@@ -902,6 +905,7 @@
   // ---------- 開啟畫面：視窗放大、內容還沒載好之前，先看到這個 App 的圖示和名字（不是空白卡片） ----------
   const LAUNCH = {
     Main: { g: "chat" },
+    Mystery: { a: "#C9A15A", b: "#5E1824", d: "M3.5 4.5h17M5 4.5c0 4.6 1.4 7.8 4 9.6M19 4.5c0 4.6-1.4 7.8-4 9.6M12 11.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM14.2 16.7 17.5 20M3.5 20.5h8" },
     Moments: { a: "#FFB36B", b: "#C0577F", d: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 3l4.5 7.8M21 12h-9M16.5 19.8L12 12M7.5 19.8L12 12M3 12h9M7.5 4.2L12 12" },
     Music: { a: "#FF9AA8", b: "#C9374B", d: "M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z" },
     Letters: { a: "#A9BDFF", b: "#5B6CE0", d: "M3.5 6.5h17v11h-17zM3.5 7l8.5 6.2L20.5 7" },
@@ -1016,7 +1020,7 @@
   // 留幾個看記憶體：瀏覽器說這台有 8 GB 以上留 4 個、4 GB 留 3 個，其他（包括 iPhone，不告訴網頁記憶體大小）照舊留 2 個
   const WARM_MAX = (() => { let m = 0; try { m = Number(navigator.deviceMemory) || 0; } catch { m = 0; } return m >= 8 ? 4 : m >= 4 ? 3 : 2; })();
   const warm = new Map();
-  const NO_WARM = new Set(["NeonEntry", "Gashapon", "NeonCity", "Arrival", "Abyss"]);   // 遊戲、3D、有自己背景音的不留
+  const NO_WARM = new Set(["NeonEntry", "Gashapon", "NeonCity", "Arrival", "Abyss", "Amethyst"]);   // 遊戲、3D、有自己背景音的不留
   function park(w) {
     if (!w || w === wins[0]) return;
     if (NO_WARM.has(w.page) || !w.ready || w.unloaded) { removeWin(w); return; }
@@ -1331,7 +1335,7 @@
   /** 從畫面打開另一個畫面。opts.from＝點到的元素位置（從主畫面打開時用來放大）；opts.mode＝"tab" 時原地切換 */
   // 併掉的畫面：舊頁名 → [現在的頁名, 沒帶 #分頁 時開哪一頁]（舊頁只剩轉址；這裡直接開新的，免得同一個 App 開成兩個視窗）
   // 2026-12：MCP 控制中心併進萬物互聯（#分頁 照帶）；外賣 App 收掉，外賣改在萬物互聯的「外賣」分頁
-  const MERGED = { MCP: ["Connect", ""], Eats: ["Connect", "#food"] };
+  const MERGED = { MCP: ["Connect", ""], Eats: ["Connect", "#food"], Photos: ["Album", ""] };   // 相簿：舊的設計稿 Photos.dc.html 一律打開新的 os/Album.html
   function nav(url, opts = {}) {
     let page = pageOf(url), into = "";
     if (!page) return false;
@@ -2435,14 +2439,14 @@
     get homePage() { return homeName(); },
     /** 畫面的中文名字（Main → 聊天）；不認得就回原本的代號（錯誤回報、內測說明用） */
     pageName: (p) => NAMES[p] || String(p || ""),
-    /** 開場主題：abyss｜vapor｜christmas｜valentine｜gothic（auto＝依節日，這裡回傳實際套用的）與名字；設定值另見 themeSetting */
+    /** 開場主題：abyss｜vapor｜christmas｜valentine｜gothic｜amethyst（auto＝依節日，這裡回傳實際套用的）與名字；設定值另見 themeSetting */
     get dreamTheme() { return dreamTheme(); },
     get dreamName() { return DREAMS[dreamTheme()]; },
     get themeSetting() { return introSettings().theme || "abyss"; },
     get introSetting() { return introSettings().intro || "short"; },
-    /** 換開場主題（"auto"｜"abyss"｜"vapor"｜"christmas"｜"valentine"｜"gothic"）：手機桌布與圖示跟著換，平板的背景重新載入 */
+    /** 換開場主題（"auto"｜"abyss"｜"vapor"｜"christmas"｜"valentine"｜"gothic"｜"amethyst"）：手機桌布與圖示跟著換，平板的背景重新載入 */
     setTheme(th) {
-      if (!["auto", "abyss", "vapor", "christmas", "valentine", "gothic"].includes(th)) return;
+      if (!["auto", "abyss", "vapor", "christmas", "valentine", "gothic", "amethyst"].includes(th)) return;
       try { const st = introSettings(); st.theme = th; st.v = 2; localStorage.setItem(INTRO_KEY, JSON.stringify(st)); } catch { return; }
       applySkin();
       rootSkin();
@@ -2487,7 +2491,7 @@
     },
     /** 舊版的「換主畫面」：現在主畫面一律是手機，給主題名稱就換開場主題 */
     setHome(name) {
-      const th = { Abyss: "abyss", Vapor: "vapor", Christmas: "christmas", Valentine: "valentine", Gothic: "gothic", Auto: "auto" }[name];
+      const th = { Abyss: "abyss", Vapor: "vapor", Christmas: "christmas", Valentine: "valentine", Gothic: "gothic", Amethyst: "amethyst", Auto: "auto" }[name];
       if (th) this.setTheme(th);
     },
     /** 開場層回報狀態：gate、intro、welcome、passage…；arrive＝穿越結束要露出手機；night＝這個主題的夜色；

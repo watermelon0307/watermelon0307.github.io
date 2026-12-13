@@ -4,24 +4,27 @@
 <meta charset="utf-8">
 <script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>角色庫</title>
+<meta name="theme-color" content="#0B1424">
+<title>角色搜尋</title>
 <link rel="stylesheet" href="bridge.css">
-<script src="bridge.js" data-page="Library"></script>
+<script src="bridge.js" data-page="Library" data-fit="flex"></script>
+<!-- 角色搜尋（ANGEL.NET 角色中心）：取代舊的角色庫。library.css／library-community.css 留給社群上傳、我的上傳、認識之前的抽屜 -->
 <link rel="stylesheet" href="library.css">
 <link rel="stylesheet" href="library-community.css">
+<link rel="stylesheet" href="hub.css">
+<link rel="stylesheet" href="hub-glass.css"><!-- 液態玻璃：夜色極光＋玻璃材質，疊在 hub.css 上 -->
 </head>
 <body>
-<div id="lbroot" data-wos-root>
-  <div class="lb-sky" aria-hidden="true"></div>
-  <main id="lbview" class="lb-view"></main>
-  <div id="lbsheet" class="lb-sheetwrap" hidden></div>
-  <div id="lbtoast" class="lb-toast" role="status" aria-live="polite"></div>
-</div>
-<!-- 社群分頁：分級（rating.js）、公開版角色卡（char-card.js）、Supabase（char-lib.js）、畫面（library-community.js）；要在 library.js 前面 -->
+<div id="lbroot" data-wos-root></div>
+<!-- 社群（玩家上傳、審核通過的角色）：分級（rating.js）、公開版角色卡（char-card.js）、Supabase（char-lib.js）、上傳與我的上傳（library-community.js） -->
 <script src="rating.js"></script>
 <script src="char-card.js"></script>
 <script src="char-lib.js"></script>
 <script src="library-community.js"></script>
-<script src="library.js"></script>
+<!-- 角色搜尋：資料層、搜尋引擎、畫面骨架、其他畫面 -->
+<script src="hub-data.js"></script>
+<script src="hub-engine.js"></script>
+<script src="hub-ui.js"></script>
+<script src="hub-views.js"></script>
 </body>
 </html>

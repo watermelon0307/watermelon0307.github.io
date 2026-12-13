@@ -456,6 +456,7 @@
 #ywd-root[data-t="christmas"]{--panel:#16271F;--ink:#FCF8F0;--sub:#D2CAB3;--acc:#D6BE8C;--acc-ink:#211A0C;--line:rgba(245,232,205,.2)}
 #ywd-root[data-t="valentine"]{--panel:#3A201C;--ink:#FFFAF4;--sub:#E3CAC4;--acc:#E9C8C5;--acc-ink:#3A1420;--line:rgba(246,232,226,.22)}
 #ywd-root[data-t="gothic"]{--panel:#26111B;--ink:#F6F0EC;--sub:#D0BFBC;--acc:#DDBC7E;--acc-ink:#260B13;--line:rgba(231,223,218,.2)}
+#ywd-root[data-t="amethyst"]{--panel:#1C1530;--ink:#F3EEFF;--sub:#C9BDE8;--acc:#C3A8FF;--acc-ink:#1C1430;--line:rgba(214,196,255,.2)}
 .ywd-stage{position:absolute;left:0;top:0;transform-origin:0 0}
 .ywd-stage>*{pointer-events:auto}
 :where(#ywd-root) :where(button){font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}

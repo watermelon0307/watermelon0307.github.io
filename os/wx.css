@@ -177,7 +177,7 @@ html body .wos-pane.wx-pane.wx-themed, .wx-floor.wx-themed { background-size: co
 .wx-pane.lt .wx-stin input { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
 
 /* 底部分頁列 */
-.wos-chatnav.wx { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; background: rgba(28, 28, 28, .62) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 16px 40px -16px rgba(0, 0, 0, .9) !important; -webkit-backdrop-filter: blur(20px) saturate(1.2) !important; backdrop-filter: blur(20px) saturate(1.2) !important; font-family: "Avenir Next", "Jost", "Helvetica Neue", -apple-system, "PingFang TC", sans-serif; }
+.wos-chatnav.wx { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; background: rgba(28, 28, 28, .62) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 16px 40px -16px rgba(0, 0, 0, .9) !important; -webkit-backdrop-filter: blur(20px) saturate(1.2) !important; backdrop-filter: blur(20px) saturate(1.2) !important; font-family: "Avenir Next", "Jost", "Helvetica Neue", -apple-system, "PingFang TC", sans-serif; }
 .wos-chatnav.wx [data-wx-tab] { position: relative; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: rgba(255, 255, 255, .5); font-size: 10.5px; font-weight: 600; letter-spacing: .04em; transition: background .3s, color .3s; }
 .wos-chatnav.wx [data-wx-tab] svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .wos-chatnav.wx [data-wx-tab].on { color: #fff; background: rgba(255, 255, 255, .12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }

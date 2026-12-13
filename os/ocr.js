@@ -5,7 +5,7 @@
    - 這台裝置的 Google API Key（設定 → AI 與語音 → 圖片文字辨識）：後端還沒架好時用；Vision 沒開就改用 Gemini
    - 都沒有：用瀏覽器裡的 Tesseract.js（只載繁中＋英文；第一次要從 jsDelivr 下載辨識資料，之後瀏覽器會留著）
    什麼時候自動讀（when，跟 engine 分開設定）：
-   - tap（只在按的時候讀）：預設。只有她按「讀出圖片文字」才讀。她 12/02 說「我用的新模型可以識別圖片了…識別圖片先關掉」（MM-PLAN D9 的更新）
+   - 12/12 起一律 all（每張都讀）：她說「刪掉什麼時候讀，默認全部都要讀，每張都要」。tap、need 只留著讓舊資料讀得懂
    - need（需要時讀）：只在 TA 的模型看不懂圖（why='novision'）、上傳表情包（why='sticker'）時自動讀
    - all（每張都讀）：傳照片、加表情包都讀
    改預設只要改下面的 DEFAULT_WHEN。main 上的 auto()／setAuto()（localStorage「warmth.ocr.auto」）照樣能用：auto() 就是「when 不是 tap」
@@ -21,7 +21,7 @@
   var TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   // Gemini 讀字用的型號：先用會自動跟新版走的別名，再退到明確的 3.x；2.0、2.5 已停用不再列
   var GEMINI = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
-  var DEFAULT_WHEN = 'tap';     // 她 12/02 更新 D9：自動讀字先關掉（模型自己看得懂圖）。設定頁可以改成「需要時」「每張都讀」
+  var DEFAULT_WHEN = 'all';     // 她 12/12：「刪掉什麼時候讀，默認全部都要讀，每張都要」——設定頁不再有這個選項，when 一律是 all
   var WHENS = ['tap', 'need', 'all'], MODES = ['auto', 'server', 'key', 'local'];
   var DOC_KINDS = { doc: 1, hand: 1, menu: 1 };
 
@@ -30,12 +30,13 @@
     try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
     o = o && typeof o === 'object' ? o : {};
     // 舊版（沒有 when）：用哪一種辨識照舊（預設離線）；什麼時候讀看 main 的「warmth.ocr.auto」，沒有就用預設
-    var mode = o.mode === 'need' ? 'auto' : MODES.indexOf(o.mode) >= 0 ? o.mode : 'local';
-    var when = WHENS.indexOf(o.when) >= 0 ? o.when : o.mode === 'need' ? 'need' : legacyAuto() ? 'all' : DEFAULT_WHEN;
+    var mode = o.mode === 'need' ? 'auto' : MODES.indexOf(o.mode) >= 0 ? o.mode : 'auto';
+    // 12/12 起每張都讀：舊設定是「只在按的時候讀」時留下的離線辨識（不會自動讀）換成「自動」，只換一次（w3）；之後她在進階自己選離線就照她的
+    if (o.w3 !== 1 && mode === 'local') mode = 'auto';
+    var when = DEFAULT_WHEN;
     // modeAuto：選「需要時」「每張都讀」時，從離線辨識自動換成「自動」；改回「只在我按的時候讀」會換回離線（她自己選過辨識方式就不動）
-    return { v: 2, when: when, mode: mode, modeAuto: o.modeAuto === 1 && mode === 'auto' ? 1 : 0, key: String(o.key || '').trim(), engine: o.engine === 'gemini' || o.engine === 'vision' ? o.engine : '', model: String(o.model || ''), local: o.local !== false, server: String(o.server || '').trim() };
+    return { v: 2, w3: 1, when: when, mode: mode, modeAuto: o.modeAuto === 1 && mode === 'auto' ? 1 : 0, key: String(o.key || '').trim(), engine: o.engine === 'gemini' || o.engine === 'vision' ? o.engine : '', model: String(o.model || ''), local: o.local !== false, server: String(o.server || '').trim() };
   }
-  function legacyAuto() { try { return localStorage.getItem('warmth.ocr.auto') === '1'; } catch (e) { return false; } }
   /** main 的介面：自動讀字開了沒（when 不是 tap）；setAuto(true) ＝每張都讀、false ＝只在按的時候 */
   function auto() { return config().when !== 'tap'; }
   function setAuto(on) { try { localStorage.setItem('warmth.ocr.auto', on ? '1' : '0'); } catch (e) { /* 略過 */ } return setConfig({ when: on ? 'all' : 'tap' }); }
@@ -49,7 +50,7 @@
       if ('mode' in p && p.mode === 'need') { c.when = 'need'; if (c.mode === 'local') { c.mode = 'auto'; c.modeAuto = 1; } }   // 舊的寫法：mode 'need'＝需要時讀
       else if ('mode' in p && MODES.indexOf(p.mode) >= 0) { c.mode = p.mode; c.modeAuto = 0; }   // 她自己選的辨識方式：之後換「什麼時候讀」都不動它
       if ('when' in p && WHENS.indexOf(p.when) >= 0) {
-        c.when = p.when;
+        c.when = DEFAULT_WHEN;   // 一律每張都讀
         if (!('mode' in p)) {
           // 自動讀不用離線辨識（要下載、很慢），所以從離線換成「自動」；改回「只在我按的時候讀」就換回離線，按的時候照舊不出這台裝置
           if (c.when !== 'tap' && c.mode === 'local') { c.mode = 'auto'; c.modeAuto = 1; }

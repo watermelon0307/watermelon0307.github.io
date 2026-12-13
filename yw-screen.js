@@ -28,7 +28,9 @@
      YWScreen.pickImage()                    網頁退路：選一張截圖 → Promise<畫面>
      YWScreen.recognize(blob)                只在這台裝置上辨識文字 → Promise<{ text, engine, lines }>
      YWScreen.release(畫面)                   用完釋放記憶體
-     YWScreen.send({ conversationId, shot, caption, text, removeAfter, glance, confirmRisk })  傳給 TA（圖片訊息）
+     YWScreen.send({ conversationId, characterId, shot, caption, text, removeAfter, glance, confirmRisk, replyAs })  傳給 TA（圖片訊息）
+       replyAs：'text'（TA 打字回）｜'voice'（TA 用說的：回覆變成語音訊息，而且在這裡直接用 TA 的聲音說出來——你在別的 App 也聽得到）；
+       沒給就用上次在面板選的（陪我做事的那一眼也照這個）
      YWScreen.on('state'|'glance'|'error'|'stopped', fn) → 取消函式；另外會發 window 事件 'yw:screen'
      YWScreen.openShare({ characterId, conversationId, name, mode, lang })   聊天「給 TA 看畫面」的面板
        （mode：預先選好想請 TA 做什麼——翻譯、解釋、下一步、整理、錯誤、解題、比較、字幕；她在面板上可以改。都是同一張畫面、同一套辨識與塗黑）
@@ -92,6 +94,7 @@
       exclude: Array.isArray(o.exclude) ? o.exclude.map((x) => String(x).trim()).filter(Boolean).slice(0, 80) : DEFAULT_EXCLUDE.slice(),
       readText: o.readText === true,
       removeAfter: o.removeAfter !== false,
+      replyAs: o.replyAs === "voice" ? "voice" : "text",   // TA 怎麼回你：打字（預設）／說話（TA 用自己的聲音說出來，聊天裡是語音訊息）
       glance: {
         on: g.on === true,
         minutes: GLANCE_MINUTES.includes(Number(g.minutes)) ? Number(g.minutes) : 5,
@@ -553,11 +556,54 @@
       : modeHead(o.mode, o.lang) || (shot.head ? String(shot.head).slice(0, 80) : `（給你看我現在的${shot.picked ? "截圖" : "畫面"}）`);
     const ocr = [at ? "〔正在用：" + at + "〕" : "", text].filter(Boolean).join("\n").slice(0, 4000);
     const image = await upload(shot.blob);
-    const body = { image, text: head + (caption ? "\n" + caption : "") };
+    const replyAs = o.replyAs === "voice" || o.replyAs === "text" ? o.replyAs : C.replyAs;
+    const body = { image, text: head + (caption ? "\n" + caption : ""), replyAs };
     if (ocr) body.ocr = ocr;
+    if (replyAs === "voice") hearReply(conv, String(o.characterId || C.glance.characterId || ""));
     const msg = await api("/api/conversations/" + encodeURIComponent(conv) + "/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if ((o.removeAfter !== false) && msg && msg.id) removeAfterReply(conv, msg.id);
     return msg;
+  }
+
+  /* TA 用說的：後端把這次的回覆變成語音訊息（meta.asked）；這裡在最上層直接用 TA 的聲音唸出來（YWVoiceOut：角色的雲端聲音，
+     沒有就用這台裝置的朗讀）。一則接一則唸，4 分鐘內沒回就不等了；同一則不會唸兩次。 */
+  const spoken = new Set();
+  let sayQ = Promise.resolve();
+  function sayAloud(text, cid) {
+    return new Promise((done) => {
+      const V = window.YWVoiceOut, fallback = () => {
+        try {
+          const S = window.speechSynthesis;
+          if (!S || !window.SpeechSynthesisUtterance) { done(); return; }
+          const u = new SpeechSynthesisUtterance(V && V.clean ? V.clean(text) : text);
+          u.lang = "zh-TW";
+          try { if (window.YWSay && window.YWSay.fit) window.YWSay.fit(u, {}); } catch { /* 略過 */ }
+          u.onend = u.onerror = () => done();
+          S.speak(u);
+          setTimeout(done, 60000);
+        } catch { done(); }
+      };
+      if (!V || typeof V.speak !== "function" || !cid) { fallback(); return; }
+      try { V.speak({ text, characterId: cid }).done.then((r) => { if (r === "none") fallback(); else done(); }, fallback); } catch { fallback(); }
+    });
+  }
+  function hearReply(conv, cid) {
+    let off = () => {};
+    const until = Date.now() + 4 * 60000;
+    try {
+      if (window.WarmthOS && typeof window.WarmthOS.subscribe === "function") {
+        off = window.WarmthOS.subscribe((ev) => {
+          const m = ev && (ev.type === "message" || ev.type === "message_update") && ev.message;
+          if (Date.now() > until) { off(); return; }
+          if (!m || m.conversationId !== conv || m.kind !== "voice" || !m.meta || !m.meta.asked || spoken.has(m.id)) return;
+          if (m.sender === "user" || m.sender === "system") return;
+          spoken.add(m.id);
+          const who = cid || m.sender;
+          sayQ = sayQ.then(() => sayAloud(String(m.content || ""), who));
+        });
+      }
+    } catch { /* 沒有事件可聽：TA 的語音訊息照樣在聊天裡，點了就會播 */ }
+    setTimeout(() => off(), 4 * 60000 + 1000);
   }
 
   /* TA 回完把那一則畫面從聊天拿掉（之後的對話不會再帶著它）。待辦存在 localStorage：重新整理、App 被系統收掉也會在下次補做。
@@ -645,7 +691,7 @@
       if (shot.risk) { emit("glance", { skipped: "risk" }); return; }
       gHour.push(now);
       gLast = now;
-      await send({ conversationId: g.conversationId, shot, glance: true, removeAfter: true });
+      await send({ conversationId: g.conversationId, characterId: g.characterId, shot, glance: true, removeAfter: true });
       emit("glance", { sent: true, at: now, app: shot.app || null });
     } catch (e) {
       emit("error", { where: "glance", message: String(e && e.message || e) });
@@ -858,7 +904,7 @@
     const given = ctx.shot && (ctx.shot.blob || /^data:image\//.test(String(ctx.shot.image || ""))) ? ctx.shot : null;
     if (!given && !paused()) { try { await ensureConsent(); } catch { return null; } }   // 第一次先講清楚；不同意就什麼都不開
     const caps = await can();
-    let shot = null, busy = "", note = "", noteAct = "", removeAfter = C.removeAfter, editText = null, okRisk = false, sent = false;
+    let shot = null, busy = "", note = "", noteAct = "", removeAfter = C.removeAfter, replyAs = C.replyAs, editText = null, okRisk = false, sent = false;
     let mode = MODES.some((x) => x[0] === ctx.mode) ? String(ctx.mode) : "", lang = modeLang(ctx.lang);
     const setShot = (s) => { release(shot); shot = s; editText = null; okRisk = false; };
     if (given) {
@@ -891,6 +937,10 @@
         h += '<div class="yw-scr-modes" role="group" aria-label="想請 ' + esc(nm) + ' 做什麼">' + MODES.map((x) => '<button type="button" data-m="' + esc(x[0]) + '" aria-pressed="' + (x[0] === mode) + '">' + esc(x[1]) + "</button>").join("") + "</div>";
         if (mode === "翻譯" || mode === "字幕") h += '<div class="yw-scr-modes lang" role="group" aria-label="翻成哪一種語言">' + MODE_LANGS.map((x) => '<button type="button" data-l="' + esc(x) + '" aria-pressed="' + (x === lang) + '">' + esc(x) + "</button>").join("") + "</div>";
         h += '<label class="yw-scr-field"><span class="sr">想說的話</span><input data-t="cap" maxlength="300" autocomplete="off" placeholder="' + (mode === "下一步" ? "我想做的事（例如：我想改通知設定）" : mode ? "想補充的話（可以不填）" : "想說的話（可以不填，例如：你覺得這件好看嗎）") + '"></label>';
+        h += '<div class="yw-scr-reply" role="radiogroup" aria-label="' + esc(nm) + ' 怎麼回你"><span>' + esc(nm) + ' 怎麼回你</span>' +
+          [["text", "打字", "M4 6.5h16v11H4zM7.5 10h.01M11 10h.01M14.5 10h.01M8 14h8"], ["voice", "說話", "M12 4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-5.2 0V6.6A2.6 2.6 0 0 1 12 4zM6.5 11.2a5.5 5.5 0 0 0 11 0M12 16.7V20"]].map((x) =>
+            '<button type="button" role="radio" data-r="' + x[0] + '" aria-checked="' + (replyAs === x[0]) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + x[2] + '"/></svg>' + x[1] + "</button>").join("") + "</div>";
+        if (replyAs === "voice") h += '<p class="yw-scr-meta">' + esc(nm) + " 會用自己的聲音說出來（聊天裡是語音訊息），你在別的 App 也聽得到。</p>";
         h += '<label class="yw-scr-sw"><input type="checkbox" data-t="rm"' + (removeAfter ? " checked" : "") + "><span>" + esc(nm) + " 回完就從聊天拿掉這一則</span></label>";
         const block = busy || (shot.risk && !okRisk);
         h += '<div class="yw-scr-row"><button type="button" class="yw-scr-b2" data-s="again">' + (live ? "重新取一張" : "換一張") + '</button><button type="button" class="yw-scr-b1" data-s="send" data-focus' + (block ? " disabled" : "") + ">" + (busy === "send" ? "傳送中…" : busy === "ocr" ? "正在檢查畫面…" : "傳給 " + esc(nm)) + "</button></div>";
@@ -944,6 +994,8 @@
       else if (t === "okRisk") { okRisk = !!e.target.checked; refresh(); }
     });
     el.addEventListener("click", async (e) => {
+      const rb = e.target.closest("[data-r]");
+      if (rb) { replyAs = rb.getAttribute("data-r") === "voice" ? "voice" : "text"; save({ replyAs }); refresh(); return; }
       const mb = e.target.closest("[data-m],[data-l]");
       if (mb) { if (mb.hasAttribute("data-m")) mode = mb.getAttribute("data-m"); else lang = modeLang(mb.getAttribute("data-l")); refresh(); return; }
       const b = e.target.closest("[data-s]"); if (!b || b.disabled) return;
@@ -963,7 +1015,7 @@
         else if (s === "appinfo") { const n = native(); if (n) await n.openAppSettings(); }
         else if (s === "send" && shot && !shot.excluded) {
           busy = "send"; refresh();
-          await send({ conversationId: ctx.conversationId, shot, caption: ctx.__cap || "", text: editText != null ? editText : shot.text, removeAfter, confirmRisk: okRisk, mode, lang });
+          await send({ conversationId: ctx.conversationId, characterId: ctx.characterId, shot, caption: ctx.__cap || "", text: editText != null ? editText : shot.text, removeAfter, confirmRisk: okRisk, mode, lang, replyAs });
           sent = true;
           closeSheet();
           if (typeof ctx.onSent === "function") try { ctx.onSent(); } catch { /* 略過 */ }

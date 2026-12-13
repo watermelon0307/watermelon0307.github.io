@@ -40,7 +40,7 @@
   // 可以放進名單的 App（WARMTH OS 的頁面代號）。短信、語音、設定、說明永遠可以打開，不放進來
   var APPS = [['Main', '聊天'], ['Moments', '朋友圈'], ['Forum', 'ANGEL TALK'], ['World', '世界頻道'], ['Music', '音樂'], ['Photos', '相簿'], ['NeonCity', '新霓市'], ['Watch', '一起看'],
     ['Gashapon', '扭蛋機'], ['Eats', '外賣'], ['Tycoon', '餘溫大富翁'], ['Werewolf', '狼人殺'], ['BoardClub', '桌遊俱樂部'], ['Theater', '小劇場'], ['Dream', '夢境'], ['Couple', '情侶空間'],
-    ['Pet', '桌寵小屋'], ['Space', '3D 房間'], ['Market', '應用市場'], ['Store', '錢包'], ['Library', '角色庫'], ['Scripts', '劇本庫'], ['Academy', '語伴學院'], ['Notes', '備忘錄'],
+    ['Pet', '桌寵小屋'], ['Space', '3D 房間'], ['Market', '應用市場'], ['Store', '錢包'], ['Library', '角色搜尋'], ['Scripts', '劇本庫'], ['Academy', '語伴學院'], ['Notes', '備忘錄'],
     ['Diary', '手帳'], ['Read', '一起看書'], ['Clock', '時鐘'], ['Ledger', '歲序簿'], ['Mood', '心情日曆'], ['Paint', '流光畫室']];
   // 內建的環境音配方：[名稱, {音軌: 音量}, 說明]
   var RECIPES = [['雨夜書房', { cat: 45, rainglass: 62, fire: 34, page: 15 }, '貓咪呼嚕、雨打玻璃、壁爐、翻書'], ['深夜圖書館', { rain: 50, library: 45, page: 25, clock: 18 }, '下雨的閱覽室'],

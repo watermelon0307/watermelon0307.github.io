@@ -66,7 +66,9 @@
 //   POST /llm/v1/chat/completions     OpenAI 相容（要登入）；請求裡可以帶 warmth: { p: purpose, k: kind, id: 請求編號, len: 聊天長度, pay: once|auto（額度用完時用虹幣）}
 //   POST /llm/order                   { kind: member|item|coins|bundle, sku } → 建立待付款訂單；有 Stripe 就回付款網址（要登入）。日卡已停售
 //   POST /llm/order/cancel            { code } 取消自己還沒付款的訂單
-//   POST /llm/spend                   { kind: member|item, sku } 用虹幣買（要登入）
+//   POST /llm/search                  { q, n } 聯網搜索（聊天時角色的 web_search 工具；要登入）→ { engine, items: [{ t, u, s, src, d }] }
+//                                     要設 TAVILY_API_KEY 或 BRAVE_SEARCH_KEY；都沒設回 501 code: nokey（App 改查維基百科）。每人每天 WARMTH_SEARCH_DAILY 次（預設 80）
+//   POST /llm/spend                   { kind: member|item|space, sku } 用虹幣買（要登入；space＝相簿雲端空間 space-20／100／500）
 //   GET  /llm/wallet                  虹幣餘額（充值／贈送分開）、最近的進出、充值檔位與還能首充雙倍的檔位（要登入）
 //   GET  /llm/limits、POST /llm/limits  消費上限與未成年保護（調低馬上生效，調高或關掉 24 小時後生效）
 //   POST /llm/redeem                  （停用）聊天主題已經全部免費，兌換券不再使用 → 410
@@ -161,6 +163,12 @@ const TERMS: Record<string, number> = { month: 30, quarter: 90, year: 365 };
 
 // 商城：分類與價位（¥1＝500 虹幣）。每個價位一個 sku；永久解鎖。
 export const RATE = 500;
+// 相簿雲端空間（os/album-cloud.js；資料表見 20270103_warmth_album_space.sql）：30 天一期，用虹幣買（POST /spend kind=space）
+export const SPACE: Record<string, { mb: number; price: number; title: string }> = {
+  "space-20": { mb: 20 * 1024, price: 6, title: "相簿雲端空間 20 GB · 30 天" },
+  "space-100": { mb: 100 * 1024, price: 18, title: "相簿雲端空間 100 GB · 30 天" },
+  "space-500": { mb: 500 * 1024, price: 45, title: "相簿雲端空間 500 GB · 30 天" },
+};
 // 虹幣充值檔位（人民幣，最低 ¥6）：1 元＝500 虹幣（充值虹幣）＋常規加贈（贈送虹幣，照檔位）。
 // 首充雙倍：每個檔位第一次充值，加贈改成「基礎虹幣一樣多」（不再疊常規加贈）；¥6 沒有首充雙倍。虹幣永久有效。
 export const PACKS = ([[6, 0, false], [30, 0, true], [68, 5, true], [98, 6, true], [128, 8, true], [198, 10, true], [328, 12, true], [648, 15, true]] as const)
@@ -1132,6 +1140,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const own = await db("warmth_entitlements?user_id=eq." + uid + "&sku=eq." + encodeURIComponent("bundle-" + sku) + "&select=sku");
       if (own && own.length) return { error: bd.title + "每個帳號只能買一次，你已經買過了", status: 409 };
       return { amount: bd.price, title: bd.title };
+    }
+    if (kind === "space") {
+      const sp = SPACE[sku];
+      if (!sp) return { error: "沒有這個容量方案", status: 400 };
+      return { amount: sp.price, title: sp.title };
     }
     if (kind === "item") {
       if (isChatTheme(sku)) return { error: CHAT_FREE_MSG, status: 410 };
@@ -2367,6 +2380,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       for (const x of bd.items) await db("warmth_entitlements", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ user_id: uid, sku: x, source: "bundle" }) });
       return;
     }
+    if (kind === "space") {
+      const sp = SPACE[sku]; if (!sp) throw new Error("沒有這個容量方案");
+      await rpc("warmth_album_space_grant", { p_user: uid, p_mb: sp.mb, p_days: days || 30 });
+      return;
+    }
     const rows = await db("warmth_members?user_id=eq." + uid + "&select=*");
     const m = rows && rows[0] || { user_id: uid, tier: "free" };
     if (kind === "pass") {
@@ -2390,6 +2408,41 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     }
     m.updated_at = new Date().toISOString();
     await db("warmth_members", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify(m) });
+  }
+
+  // 聯網搜索（12/11）：Tavily 或 Brave，金鑰只在 Secrets；每人每天的次數記在這台後端機器的記憶體裡（重啟會歸零，只是防止被拿去狂查）
+  const searchDay = new Map<string, { d: string; n: number }>();
+  async function webSearch(req: Request, who: { uid: string }): Promise<Response> {
+    const tav = get("TAVILY_API_KEY"), brave = get("BRAVE_SEARCH_KEY");
+    if (!tav && !brave) return json(req, 501, { error: "還沒有設定搜尋服務", code: "nokey" });
+    if (tooFast("s:" + who.uid)) return json(req, 429, { error: "查得太頻繁了，等一下再試", code: "too_fast" });
+    const b = await req.json().catch(() => ({})) as { q?: unknown; n?: unknown };
+    const q = String(b.q ?? "").replace(/\s+/g, " ").trim().slice(0, 120), n = Math.max(1, Math.min(8, Number(b.n) || 5));
+    if (!q) return json(req, 400, { error: "沒有關鍵字", code: "empty" });
+    const day = new Date().toISOString().slice(0, 10), cap = Math.max(0, Number(get("WARMTH_SEARCH_DAILY") || 80) || 0), u = searchDay.get(who.uid);
+    const used = u && u.d === day ? u.n : 0;
+    if (cap && used >= cap) return json(req, 429, { error: "今天查太多次了，明天再查", code: "daily" });
+    searchDay.set(who.uid, { d: day, n: used + 1 });
+    const host = (x: string) => { try { return new URL(x).hostname.replace(/^www\./, ""); } catch { return ""; } };
+    const clean = (x: unknown, k: number) => String(x ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, k);
+    try {
+      let items: { t: string; u: string; s: string; src: string; d: string }[] = [], engine = "";
+      if (tav) {
+        const r = await fetch("https://api.tavily.com/search", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tav }, body: JSON.stringify({ query: q, max_results: n, search_depth: "basic" }), signal: AbortSignal.timeout(9000) });
+        if (!r.ok) throw new Error("tavily " + r.status);
+        const j = await r.json() as { results?: { title?: string; url?: string; content?: string; published_date?: string }[] };
+        engine = "Tavily", items = (j.results || []).map((x) => ({ t: clean(x.title, 120), u: String(x.url || ""), s: clean(x.content, 300), src: host(String(x.url || "")), d: clean(x.published_date, 20) }));
+      } else {
+        const r = await fetch("https://api.search.brave.com/res/v1/web/search?count=" + n + "&q=" + encodeURIComponent(q), { headers: { Accept: "application/json", "X-Subscription-Token": brave }, signal: AbortSignal.timeout(9000) });
+        if (!r.ok) throw new Error("brave " + r.status);
+        const j = await r.json() as { web?: { results?: { title?: string; url?: string; description?: string; age?: string }[] } };
+        engine = "Brave", items = ((j.web && j.web.results) || []).map((x) => ({ t: clean(x.title, 120), u: String(x.url || ""), s: clean(x.description, 300), src: host(String(x.url || "")), d: clean(x.age, 20) }));
+      }
+      return json(req, 200, { engine, items: items.filter((x) => x.t && /^https:\/\//.test(x.u)).slice(0, n) });
+    } catch (e: any) {
+      console.error("[search] failed:", e && e.message);
+      return json(req, 502, { error: "搜尋服務暫時連不上", code: "upstream" });
+    }
   }
 
   return async function handler(req: Request): Promise<Response> {
@@ -2434,6 +2487,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (req.method === "GET" && path === "/orders") return await orders(req, who);
       if (req.method === "POST" && path === "/order/cancel") return await cancelOrder(req, who);
       if (req.method === "POST" && path === "/spend") return await spend(req, who);
+      if (req.method === "POST" && path === "/search") return await webSearch(req, who);
       if (req.method === "GET" && path === "/wallet") return await wallet(req, who);
       if (req.method === "GET" && path === "/limits") return json(req, 200, await limitsView(who.uid));
       if (req.method === "POST" && path === "/redeem") return await redeem(req, who);

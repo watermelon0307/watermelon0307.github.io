@@ -126,7 +126,7 @@
         opt('auto', '跟著戀人', P.lover ? '現在是 ' + P.lover.name : '還沒有綁定戀人：先不會有便利貼') +
         P.chars.map(function (c) { return opt(c.id, c.name, P.lover && P.lover.id === c.id ? '你的戀人' : ''); }).join('') +
         opt('off', '不要便利貼', '') + '</div>' +
-        (P.chars.length ? '' : '<p>還沒有角色。先到角色庫認識一位，或自己建立一位。</p>') +
+        (P.chars.length ? '' : '<p>還沒有角色。先到「角色搜尋」認識一位，或自己建立一位。</p>') +
         '<div class="hs-row"><button type="button" class="hs-btn" data-a="x">好了</button></div>';
       var dim = overlay(h, true);
       dim.addEventListener('click', function (e) {

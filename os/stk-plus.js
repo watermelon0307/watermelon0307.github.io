@@ -1,6 +1,8 @@
 /* 聊天室表情包加強（WARMTH OS · 聊天）
    - 「我的」：自己上傳的表情包（可以一次選很多張），存在這台裝置的資料庫（跟聊天記錄一起，也會寫進「備份到檔案」），
-     上傳時縮成 320px（GIF 1.5MB 以內保留動畫）
+     支援 GIF、PNG、WebP、JPG：動圖（GIF、動態 WebP、APNG）照原檔保留動畫（3MB 以內），透明的 PNG／WebP 保留透明，太大才縮成 320px
+   - 分類（像「呆貓 1」「小貓阿登」）：面板上一排有封面的分頁；可以新增、改名、換封面、排順序、刪除（表情包移到「未分類」或一起刪），
+     上傳時直接放進某個分類、整理時多選搬到別的分類、整包只給某個角色用（後端 sticker_cats、stickers_ai.cat_id）
    - 角色會用：上傳的表情包＋內建表情包都放進角色的表情包庫（共用給所有角色），TA 聊天時看語意挑一張丟給你
    - 整理：改名字、寫「什麼時候用」、讓某張 TA 不用、刪除；沒名字的可以讓 AI 看圖幫忙取名
    - 讀圖上的字（OCR，ocr.js）：讀字設定是「需要時」或「每張都讀」、而且有後端或金鑰的話，上傳完自動讀；讀到的字當名字，角色就知道每張在說什麼
@@ -49,29 +51,48 @@
       return '';
     }
     var bumpT = 0;
-    function bump() { if (bumpT) return; bumpT = setTimeout(function () { bumpT = 0; refresh(); paintMgr(); }, 60); }
+    function bump() { if (bumpT) return; bumpT = setTimeout(function () { bumpT = 0; refresh(); paintMgr(); paintCats(); }, 60); }
 
     // ---------- 表情包庫（後端 stickers_ai；共用的 character_id 是空的） ----------
-    var lib = { mine: [], builtin: {}, off: {}, loaded: false, limit: 0 }, loading = null;
+    // mine：照最近用過排（「我的」分頁）；cats：分類（照玩家排的順序）；每一張有 catId（空的＝未分類）、characterId（空的＝所有角色共用）
+    var lib = { mine: [], builtin: {}, off: {}, cats: [], loaded: false, limit: 0, hasCats: false }, loading = null;
     function load(force) {
       if (loading && !force) return loading;
       var cid = anyChar();
       if (!cid) return Promise.resolve(lib);
-      loading = Promise.all([
-        W.api('/api/characters/' + encodeURIComponent(cid) + '/stickers'),
-        W.api('/api/stickers/off').catch(function () { return []; })
-      ]).then(function (r) {
-        var d = r[0] || {}, all = (d.shared || []).concat(d.own || []), mine = [], bi = {};
-        all.forEach(function (s) { var m = BUILTIN.exec(s.url || ''); if (m) bi[m[1]] = s; else mine.push(s); });
-        var off = {}; (r[1] || []).forEach(function (id) { off[id] = 1; });
+      // 新的 /api/sticker-lib 一次拿全部（每個角色的都在）＋分類；舊後端沒有的話照舊只拿共用＋這個角色的，沒有分類
+      loading = W.api('/api/sticker-lib').then(function (d) {
+        if (!d || !Array.isArray(d.stickers)) throw new Error('old');
+        return { all: d.stickers, off: d.off || [], cats: Array.isArray(d.cats) ? d.cats : [], limit: d.limit || 0, hasCats: true };
+      }).catch(function () {
+        return Promise.all([
+          W.api('/api/characters/' + encodeURIComponent(cid) + '/stickers'),
+          W.api('/api/stickers/off').catch(function () { return []; })
+        ]).then(function (r) { var d = r[0] || {}; return { all: (d.shared || []).concat(d.own || []), off: r[1] || [], cats: [], limit: d.limit || 0, hasCats: false }; });
+      }).then(function (r) {
+        var mine = [], bi = {};
+        r.all.forEach(function (s) { var m = BUILTIN.exec(s.url || ''); if (m) bi[m[1]] = s; else mine.push(s); });
+        var off = {}; (r.off || []).forEach(function (id) { off[id] = 1; });
         var rec = lsGet('warmth.stk.mine.rec', []);
-        mine.sort(function (a, b) { var ia = rec.indexOf(a.id), ib = rec.indexOf(b.id); if (ia >= 0 || ib >= 0) return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib); return 0; });
-        lib = { mine: mine, builtin: bi, off: off, loaded: true, limit: d.limit || 0 };
+        mine.forEach(function (s, i) { s._k = i; });
+        mine.sort(function (a, b) { var ia = rec.indexOf(a.id), ib = rec.indexOf(b.id); if (ia >= 0 || ib >= 0) return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib); return a._k - b._k; });
+        var ids = {}; mine.forEach(function (s) { ids[s.id] = 1; });
+        var cats = r.cats.filter(function (c) { return c && c.id; }), cid2 = {};
+        cats.forEach(function (c) { cid2[c.id] = 1; });
+        mine.forEach(function (s) { if (s.catId && !cid2[s.catId]) s.catId = null; });
+        lib = { mine: mine, builtin: bi, off: off, cats: cats, loaded: true, limit: r.limit || 0, hasCats: r.hasCats };
         bump();
         return lib;
       }).catch(function () { return lib; }).then(function (x) { loading = null; return x; });
       return loading;
     }
+    function catOf(id) { for (var i = 0; i < lib.cats.length; i++) if (lib.cats[i].id === id) return lib.cats[i]; return null; }
+    // 一個分類裡的表情包：照加進來的順序（第一張＝預設封面）；'none'＝未分類
+    function inCat(id) {
+      return lib.mine.filter(function (s) { return id === 'none' ? !s.catId : s.catId === id; })
+        .sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0) || (a.id < b.id ? -1 : 1); });
+    }
+    function catName(id) { if (!id || id === 'none') return '未分類'; var c = catOf(id); return c ? c.name : '未分類'; }
 
     // 內建表情包也放進角色的表情包庫（照「管理」裡的設定：停用的不放、改過名字的用新名字），角色才會用
     var syncing = false;
@@ -114,18 +135,27 @@
       inst.push(who, [{ from: 'me', type: 'stk', stkUrl: st.url, stkName: st.name, stkMean: st.meaning || '' }]);
       var rec = lsGet('warmth.stk.mine.rec', []).filter(function (x) { return x !== st.id; });
       rec.unshift(st.id); lsSet('warmth.stk.mine.rec', rec.slice(0, 60));
+      recPush('m:' + st.id);
       var conv = convOf(who);
       if (!conv) return;
       var ot = ocrOf(st.id), body = { type: 'sticker', sticker: st.name + (st.meaning ? '（' + st.meaning + '）' : ''), url: st.url, name: st.name, meaning: st.meaning || '' };
       if (ot && (st.name + (st.meaning || '')).indexOf(ot.slice(0, 12)) < 0) body.ocr = ot;
-      W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/action', { body: body }).catch(function () {});
+      var post = function () { W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/action', { body: body }).catch(function () {}); };
+      // 動圖：先請後端把第一格轉好（看圖的模型拿第一格看），再送出去；轉不了也照送
+      if (/^\/uploads\/[\w.-]+\.(gif|webp|png)$/i.test(st.url || '')) W.api('/api/stickers/warm', { body: { url: st.url } }).catch(function () {}).then(post);
+      else post();
     }
+    // 「最近」分頁：自己上傳的（m:id）和內建的（b:s045）照傳出去的順序排在一起
+    var REC2 = 'warmth.stk.rec2';
+    function recPush(k) { var r = lsGet(REC2, []).filter(function (x) { return x !== k; }); r.unshift(k); lsSet(REC2, r.slice(0, 40)); }
+    if (typeof inst.stkSend === 'function') { var origSend = inst.stkSend; inst.stkSend = function (id) { var s0 = inst.state, ok = s0 && s0.view === 'chat' && typeof inst.stkGet === 'function' && inst.stkGet(id); var r = origSend.apply(this, arguments); if (ok) recPush('b:' + id); return r; }; }
 
     // ---------- 表情包面板：多一個「我的」分頁（第一格上傳、第二格整理） ----------
     var ICON = function (d, c1, c2) {
       return cssURL('data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></linearGradient></defs><rect x="3" y="3" width="50" height="50" rx="16" fill="url(#g)" opacity=".24"/><rect x="3.5" y="3.5" width="49" height="49" rx="15.5" fill="none" stroke="' + c1 + '" stroke-opacity=".7" stroke-dasharray="5 4"/><path d="' + d + '" fill="none" stroke="' + c1 + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'));
     };
-    var PLUS = ICON('M28 18v20M18 28h20', '#FF9FCF', '#9D8CFF'), TIDY = ICON('M18 21h20M18 28h20M18 35h12', '#9FCAFF', '#7FE3BD');
+    var PLUS = ICON('M28 18v20M18 28h20', '#FF9FCF', '#9D8CFF'), TIDY = ICON('M18 21h20M18 28h20M18 35h12', '#9FCAFF', '#7FE3BD'),
+      GEAR = ICON('M28 22.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11zM28 15v4M28 37v4M15 28h4M37 28h4M18.8 18.8l2.8 2.8M34.4 34.4l2.8 2.8M18.8 37.2l2.8-2.8M34.4 21.6l2.8-2.8', '#FFD36B', '#FF9FCF');
     var lpT = 0, lpHit = false;
     function cellOf(st) {
       var u = mediaURL(st.url);
@@ -137,35 +167,88 @@
         up: function () { clearTimeout(lpT); }
       };
     }
+    function noop() {}
+    function tool(id, bi, aria, go) { return { id: id, bp: 'center', bi: bi, bs: 'contain', aria: aria, go: go, down: noop, up: noop }; }
+    // 內建表情（sprite 圖上的一格）
+    function builtinCell(id) {
+      var st = typeof inst.stkGet === 'function' ? inst.stkGet(id) : null;
+      if (!st) return null;
+      return { id: id, bp: inst.stkThumb(st.i), bi: '', bs: '', aria: '傳送表情：' + st.n + '，長按看詳情', go: function () { inst.stkTapCell(id); }, down: function () { inst.stkLpDown(id); }, up: function () { inst.stkLpUp(); } };
+    }
+    // 分頁：長按分類分頁＝分類設定（長按完不要再當成點一下）
+    var tlpT = 0, tlpHit = false;
+    function tabOf(key, n, aria, ic, bi, on, go, hold) {
+      return {
+        n: n, aria: aria || n, ic: ic || '0', bi: bi || 'none', on: String(!!on),
+        go: function () { if (tlpHit) { tlpHit = false; return; } go(); },
+        down: hold ? function () { clearTimeout(tlpT); tlpHit = false; tlpT = setTimeout(function () { tlpHit = true; hold(); }, 520); } : noop,
+        up: hold ? function () { clearTimeout(tlpT); } : noop
+      };
+    }
+    function coverBI(c) {
+      var u = c && c.coverUrl ? mediaURL(c.coverUrl) : '';
+      return u ? cssURL(u) : 'none';
+    }
     var origPanel = inst.stkPanelVals;
     inst.stkPanelVals = function () {
       var v = origPanel.apply(this, arguments);
       if (!v || !v.on) return v;
       var s = inst.state, tab = s.stkTab || 'all', q = (s.stkQ || '').trim().toLowerCase();
       if (!lib.loaded) load();
+      // 分類被刪掉了：回到「我的」
+      if (/^cat:/.test(tab) && lib.loaded && !catOf(tab.slice(4))) tab = 'mine';
+      if (tab === 'unc' && lib.loaded && !lib.cats.length) tab = 'mine';
       v.items = (v.items || []).map(function (it) { return Object.assign({ bi: '', bs: '' }, it); });
-      var tabs = (v.tabs || []).slice(), at = Math.min(2, tabs.length);
-      tabs.splice(at, 0, { n: '我的' + (lib.mine.length ? ' ' + lib.mine.length : ''), on: String(!q && tab === 'mine'), go: function () { inst.setState({ stkTab: 'mine', stkQ: '' }); } });
-      v.tabs = tabs;
+      var set = function (k) { return function () { inst.setState({ stkTab: k, stkQ: '' }); }; };
+      var base = (v.tabs || []).map(function (t) { return Object.assign({ aria: t.n, ic: '0', bi: 'none', down: noop, up: noop }, t); });
+      // 最近、收藏、全部（內建） → 我的、未分類、每個分類（封面＋名字）、＋ → 內建的場合
+      var mid = [tabOf('mine', '我的' + (lib.mine.length ? ' ' + lib.mine.length : ''), '我的表情包（全部 ' + lib.mine.length + ' 張）', '0', '', !q && tab === 'mine', set('mine'))];
+      if (lib.cats.length) {
+        var nUnc = inCat('none').length;
+        mid.push(tabOf('unc', '未分類' + (nUnc ? ' ' + nUnc : ''), '未分類的表情包（' + nUnc + ' 張）', '0', '', !q && tab === 'unc', set('unc')));
+        lib.cats.forEach(function (c) {
+          mid.push(tabOf('cat:' + c.id, c.name, '表情包分類：' + c.name + '（' + c.count + ' 張），長按可以設定', '1', coverBI(c), !q && tab === 'cat:' + c.id, set('cat:' + c.id), function () { catSheet(c.id); }));
+        });
+      }
+      if (lib.hasCats) mid.push(tabOf('new', '＋', '新增表情包分類', '2', '', false, function () { newCat(function (c) { inst.setState({ stkTab: 'cat:' + c.id, stkQ: '' }); }); }));
+      v.tabs = base.slice(0, 3).concat(mid, base.slice(3));
       if (q) {
-        var hit = lib.mine.filter(function (st) { return (st.name + ' ' + (st.meaning || '')).toLowerCase().indexOf(q) >= 0; });
+        var hit = lib.mine.filter(function (st) { return (st.name + ' ' + (st.meaning || '') + ' ' + catName(st.catId)).toLowerCase().indexOf(q) >= 0; });
         if (hit.length) { v.items = hit.map(cellOf).concat(v.items); v.empty = false; }
-      } else if (tab === 'mine') {
-        v.items = [
-          { id: 'up', bp: 'center', bi: PLUS, bs: 'contain', aria: '上傳表情包（可以一次選很多張）', go: pick, down: function () {}, up: function () {} },
-          { id: 'tidy', bp: 'center', bi: TIDY, bs: 'contain', aria: '整理我的表情包', go: openMgr, down: function () {}, up: function () {} }
-        ].concat(lib.mine.map(cellOf));
+      } else if (tab === 'rec') {
+        // 最近：自己上傳的和內建的混在一起，照傳出去的順序
+        var seen = {}, L = [];
+        lsGet(REC2, []).concat((s.stk && s.stk.rec || []).map(function (id) { return 'b:' + id; })).forEach(function (k) {
+          if (seen[k] || L.length >= 40) return; seen[k] = 1;
+          if (k.indexOf('m:') === 0) { var st = lib.mine.find(function (x) { return x.id === k.slice(2); }); if (st) L.push(cellOf(st)); }
+          else if (k.indexOf('b:') === 0) { var c = builtinCell(k.slice(2)); if (c) L.push(c); }
+        });
+        v.items = L; v.empty = !L.length;
+      } else if (tab === 'all') {
+        v.items = lib.mine.map(cellOf).concat(v.items);
+        v.empty = !v.items.length;
+      } else if (tab === 'mine' || tab === 'unc' || /^cat:/.test(tab)) {
+        var cid = tab === 'mine' ? '' : tab === 'unc' ? 'none' : tab.slice(4), c0 = cid && cid !== 'none' ? catOf(cid) : null;
+        var list = cid ? inCat(cid) : lib.mine;
+        var tools = [tool('up', PLUS, c0 ? '上傳表情包到「' + c0.name + '」（可以一次選很多張）' : '上傳表情包（可以一次選很多張）', function () { pick(cid && cid !== 'none' ? cid : null); })];
+        if (c0) tools.push(tool('cset', GEAR, '「' + c0.name + '」的設定：改名、封面、給誰用、刪除', function () { catSheet(c0.id); }));
+        tools.push(tool('tidy', TIDY, '整理我的表情包' + (cid ? '（' + catName(cid) + '）' : ''), function () { openMgr(cid || 'all'); }));
+        v.items = tools.concat(list.map(cellOf));
         v.empty = false;
-        if (!lib.mine.length) { v.empty = true; v.emptyT = lib.loaded ? '還沒有自己的表情包：點「＋」一次選很多張上傳，會一直留在這台裝置，角色也會拿來用' : '讀取中…'; }
+        if (!list.length) {
+          v.empty = true;
+          v.emptyT = !lib.loaded ? '讀取中…' : c0 ? '「' + c0.name + '」還沒有表情包：點「＋」一次選很多張上傳到這裡，或到「整理」把表情包搬過來' : cid === 'none' ? '每一張都分好類了' : '還沒有自己的表情包：點「＋」一次選很多張上傳（GIF、PNG、WebP、JPG 都可以），會一直留在這台裝置，角色也會拿來用';
+        }
       }
       return v;
     };
 
     // ---------- 上傳（一次很多張） ----------
-    function pick() {
+    // catId：上傳到哪個分類（空的＝未分類）
+    function pick(catId) {
       var inp = document.createElement('input');
-      inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.style.display = 'none';
-      inp.addEventListener('change', function () { var f = Array.prototype.slice.call(inp.files || []); inp.remove(); if (f.length) uploadMany(f); });
+      inp.type = 'file'; inp.accept = 'image/gif,image/png,image/webp,image/jpeg,image/apng,image/*'; inp.multiple = true; inp.style.display = 'none';
+      inp.addEventListener('change', function () { var f = Array.prototype.slice.call(inp.files || []); inp.remove(); if (f.length) uploadMany(f, typeof catId === 'string' ? catId : null); });
       document.body.appendChild(inp);
       inp.click();
     }
@@ -191,8 +274,9 @@
         return S.prep(file, { purpose: 'sticker' }).then(function (r) { if (!r.ok) throw new Error(r.text); return { blob: r.blob, ext: r.ext }; });
       });
     }
-    function prep0(file) {   // 載不到 os/see.js 時的舊做法
-      if (/gif/i.test(file.type) && file.size <= 1.5 * 1024 * 1024) return Promise.resolve({ blob: file, ext: 'gif' });
+    function prep0(file) {   // 載不到 os/see.js 時的舊做法（動圖照原檔；PNG／WebP 不會變 JPEG）
+      if (/gif|apng/i.test(file.type)) return file.size <= 3 * 1024 * 1024 ? Promise.resolve({ blob: file, ext: /gif/i.test(file.type) ? 'gif' : 'png' }) : Promise.reject(new Error('動圖最多 3MB，請先壓小再上傳'));
+      if (/png|webp/i.test(file.type) && file.size <= 1024 * 1024) return Promise.resolve({ blob: file, ext: /webp/i.test(file.type) ? 'webp' : 'png' });
       return new Promise(function (res, rej) {
         var url = URL.createObjectURL(file), im = new Image();
         im.onload = function () {
@@ -233,14 +317,22 @@
       return nm;
     }
     var busy = false;
-    function uploadMany(files) {
+    // 一個分類如果整包只給某個角色用：新上傳的也給 TA
+    function catOwner(catId) {
+      var L = catId ? inCat(catId) : [], w = L.length ? L[0].characterId || null : null;
+      return w && L.every(function (s) { return s.characterId === w; }) ? w : null;
+    }
+    function uploadMany(files, catId) {
       if (busy) { flash('上一批還在上傳'); return; }
       var cid = anyChar();
       if (!cid) { flash('聊天還沒接上，稍等一下再試'); return; }
       busy = true;
       var total = files.length, done = 0, fail = [], added = [];
-      var ov = progress('上傳表情包', '0 / ' + total);
+      var ov = progress(catId && catOf(catId) ? '上傳到「' + catOf(catId).name + '」' : '上傳表情包', '0 / ' + total);
+      var owner = null;
       load(true).then(function () {
+        if (catId && !catOf(catId)) catId = null;
+        owner = catOwner(catId);
         var taken = {};
         lib.mine.concat(Object.keys(lib.builtin).map(function (k) { return lib.builtin[k]; })).forEach(function (s) { taken[String(s.name).toLowerCase()] = 1; });
         var seq = lib.mine.length;
@@ -249,7 +341,9 @@
           var f = files[i];
           return prep(f).then(function (p) { return upload(p.blob, p.ext); }).then(function (url) {
             var nm = nameFrom(f, taken, ++seq);
-            return W.api('/api/characters/' + encodeURIComponent(cid) + '/stickers', { body: { name: nm, meaning: '', url: url, shared: true } });
+            var body = { name: nm, meaning: '', url: url, shared: !owner };
+            if (catId) body.catId = catId;
+            return W.api('/api/characters/' + encodeURIComponent(owner || cid) + '/stickers', { body: body });
           }).then(function (st) { if (st) added.push(st); }, function (e) { fail.push((f.name || '圖片') + '：' + (e && e.message ? e.message : '失敗')); })
             .then(function () { done++; ov.set(done + ' / ' + total, done / total); return step(i + 1); });
         };
@@ -258,7 +352,8 @@
         busy = false;
         return load(true);
       }).then(function () {
-        inst.setState({ stkTab: 'mine', stkQ: '' });
+        inst.setState({ stkTab: catId ? 'cat:' + catId : 'mine', stkQ: '' });
+        paintMgr();
         if (added.length && ocrReady()) {   // 讀字設定是「需要時」或「每張都讀」、而且有後端或金鑰：直接讀圖上的字（預設只在按的時候讀，不會走到這裡；後端剛好不能用就照平常顯示「加入了幾張」）
           close(ov.el, function () { ocrMany(added.slice(), function (res) { if (res && res.soft) addedSheet(progress('加入表情包', '')); }, true); });
           return;
@@ -268,12 +363,12 @@
       function addedSheet(ov) {
         var unnamed = added.filter(function (s) { return /^表情\d+$/.test(s.name); });
         ov.finish(
-          '加入了 ' + added.length + ' 張' + (fail.length ? '，' + fail.length + ' 張沒成功' : ''),
+          '加入了 ' + added.length + ' 張' + (catId && catOf(catId) ? '到「' + catOf(catId).name + '」' : '') + (fail.length ? '，' + fail.length + ' 張沒成功' : ''),
           (fail.length ? '<p class="sp-fail">' + fail.slice(0, 4).map(esc).join('<br>') + (fail.length > 4 ? '<br>…' : '') + '</p>' : '') +
           '<p class="xp-note">已經存在這台裝置，角色聊天時也會挑來用。' + (unnamed.length ? '有 ' + unnamed.length + ' 張還沒有名字：可以讀圖上的字當名字（「AI 服務 → 圖片文字辨識」架好後端最準），或讓 AI 看圖幫忙取名（會用到一點 AI 額度）。' : '') + '</p>',
           unnamed.length ? [['ocr', '讀圖上的字', function () { ocrMany(unnamed); }], ['命名', '讓 AI 幫忙命名', function () { autoName(unnamed); }], ['ok', '好']] : [['ok', '好']]
         );
-        inst.setState({ stkTab: 'mine', stkQ: '' });
+        inst.setState({ stkTab: catId ? 'cat:' + catId : 'mine', stkQ: '' });
       }
     }
 
@@ -384,30 +479,45 @@
     }
 
     // ---------- 整理我的表情包 ----------
-    var mgr = null, mgrQ = '';
-    function openMgr() {
-      if (mgr) return;
+    // mgrCat：看哪個分類（'all' 全部、'none' 未分類、或分類 id）；pickOn：多選模式（選好搬到別的分類）
+    var mgr = null, mgrQ = '', mgrCat = 'all', pickOn = false, picked = {};
+    function openMgr(cat) {
+      if (typeof cat === 'string') mgrCat = cat; else if (!mgr) mgrCat = 'all';
+      if (mgr) { paintMgr(); return; }
+      pickOn = false; picked = {};
       inst.setState({ stkOn: false });
       mgr = overlay('xp-sheet sp-mgr', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div>' +
         '<div class="sp-hd"><h3>我的表情包</h3><button type="button" class="sp-x" data-x="close" aria-label="關閉">完成</button></div>' +
         '<p class="sp-cnt" data-cnt></p>' +
-        '<div class="xp-row sp-acts"><button type="button" class="xp-go" data-x="up" aria-label="上傳表情包（可以一次選很多張）">＋ 上傳多張</button><button type="button" class="xp-b2" data-x="ocr">讀圖上的字</button><button type="button" class="xp-b2" data-x="ai">AI 命名</button></div>' +
+        '<div class="xp-row sp-acts"><button type="button" class="xp-go" data-x="up" data-up>＋ 上傳多張</button><button type="button" class="xp-b2" data-x="ocr">讀圖上的字</button><button type="button" class="xp-b2" data-x="ai">AI 命名</button></div>' +
+        '<div class="sp-cath"><span class="sp-lb">分類</span><button type="button" class="sp-link" data-x="cats">管理分類</button></div>' +
+        '<div class="sp-cats" role="tablist" aria-label="表情包分類" data-cats></div>' +
+        '<div class="sp-catbar" data-catbar></div>' +
         '<div class="sp-freq"><span class="sp-lb">角色多常主動丟表情包</span><div class="sp-chips" role="radiogroup" aria-label="角色多常主動丟表情包" data-freq>' +
           [['off', '不丟'], ['rare', '很少'], ['normal', '剛好'], ['often', '常常']].map(function (x) { return '<button type="button" role="radio" aria-checked="false" data-x="freq" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
         '<label class="xp-field"><span class="sr">搜尋</span><input data-q placeholder="搜尋名字或用途" autocomplete="off"></label>' +
         '<div class="sp-grid" data-grid></div>' +
+        '<div class="sp-selbar" data-selbar hidden><span data-seln></span><button type="button" class="xp-b2" data-x="selall">全選</button><button type="button" class="xp-go" data-x="moveto">移到分類…</button></div>' +
         '<p class="xp-note">存在這台裝置的聊天資料庫（瀏覽器），會跟聊天記錄一起寫進「設定 → 備份到檔案」，換手機時用備份還原。<span data-keep></span></p></div>', '我的表情包');
       mgr.addEventListener('click', function (e) {
         var b = e.target.closest('[data-x],[data-id]');
         if (!b) return;
         var x = b.getAttribute('data-x');
-        if (x === 'close') { close(mgr); mgr = null; return; }
-        if (x === 'up') { pick(); return; }
+        if (x === 'close') { close(mgr); mgr = null; pickOn = false; picked = {}; return; }
+        if (x === 'up') { pick(mgrCat !== 'all' && mgrCat !== 'none' ? mgrCat : null); return; }
+        if (x === 'mcat') { mgrCat = b.getAttribute('data-v') || 'all'; picked = {}; paintMgr(); return; }
+        if (x === 'newcat') { newCat(function (c) { mgrCat = c.id; paintMgr(); }); return; }
+        if (x === 'cats') { openCats(); return; }
+        if (x === 'cset') { if (catOf(mgrCat)) catSheet(mgrCat); return; }
+        if (x === 'pick') { pickOn = !pickOn; picked = {}; paintMgr(); return; }
+        if (x === 'selall') { var all = mgrList(), every = all.length && all.every(function (s) { return picked[s.id]; }); picked = {}; if (!every) all.forEach(function (s) { picked[s.id] = 1; }); paintMgr(); return; }
+        if (x === 'moveto') { var ids = Object.keys(picked); if (!ids.length) { flash('先點選要搬的表情包'); return; } moveSheet(ids, function () { pickOn = false; picked = {}; paintMgr(); }); return; }
         if (x === 'ai') { var L = lib.mine.filter(function (s) { return /^表情\d+$/.test(s.name) || !s.meaning; }); if (!L.length) flash('每一張都有名字和用途了'); else autoName(L); return; }
         if (x === 'ocr') { var M = ocrMap(), L2 = lib.mine.filter(function (s) { return !(s.id in M); }); if (!L2.length) flash('每一張都讀過了（單張重讀：點那張）'); else ocrMany(L2); return; }
         if (x === 'freq') { setFreq(b.getAttribute('data-v')); return; }
         if (x === 'keep') { askKeep(); return; }
         var id = b.getAttribute('data-id'), st = lib.mine.find(function (s) { return s.id === id; });
+        if (st && pickOn) { if (picked[id]) delete picked[id]; else picked[id] = 1; paintMgr(); return; }
         if (st) editSheet(st);
       });
       mgr.querySelector('[data-q]').addEventListener('input', function (e) { mgrQ = String(e.target.value || '').trim().toLowerCase(); paintMgr(); });
@@ -426,16 +536,40 @@
       paintFreq(f);
       W.api('/api/sticker-freq', { method: 'PUT', body: { freq: f } }).then(function () { flash('好了：' + (FREQ_TXT[f] || '')); }, function (e) { flash(e && e.message ? e.message : '沒有存到'); });
     }
+    function mgrList() {
+      if (mgrCat !== 'all' && mgrCat !== 'none' && !catOf(mgrCat)) mgrCat = 'all';
+      var base = mgrCat === 'all' ? lib.mine : inCat(mgrCat);
+      return base.filter(function (s) { return !mgrQ || (s.name + ' ' + (s.meaning || '')).toLowerCase().indexOf(mgrQ) >= 0; });
+    }
+    function chip(v, label, n, bi, on) {
+      return '<button type="button" role="tab" class="sp-chip' + (bi ? ' sp-chip-ic' : '') + '" data-x="mcat" data-v="' + esc(v) + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-label="' + esc(label + '（' + n + ' 張）') + '">' +
+        (bi ? '<i style="background-image:' + esc(bi) + '"></i>' : '') + '<span>' + esc(label) + '</span><em>' + n + '</em></button>';
+    }
     function paintMgr() {
       if (!mgr) return;
-      var L = lib.mine.filter(function (s) { return !mgrQ || (s.name + ' ' + (s.meaning || '')).toLowerCase().indexOf(mgrQ) >= 0; });
+      var L = mgrList(), c0 = catOf(mgrCat);
       var nOff = lib.mine.filter(function (s) { return lib.off[s.id]; }).length;
-      mgr.querySelector('[data-cnt]').textContent = lib.mine.length + ' 張' + (nOff ? '・' + nOff + ' 張角色不用' : '') + '・內建 ' + Object.keys(lib.builtin).length + ' 張也給角色用';
+      mgr.querySelector('[data-cnt]').textContent = lib.mine.length + ' 張' + (lib.cats.length ? '・' + lib.cats.length + ' 個分類' : '') + (nOff ? '・' + nOff + ' 張角色不用' : '') + '・內建 ' + Object.keys(lib.builtin).length + ' 張也給角色用';
+      var up = mgr.querySelector('[data-up]');
+      up.textContent = c0 ? '＋ 上傳到這包' : '＋ 上傳多張';
+      up.setAttribute('aria-label', c0 ? '上傳表情包到「' + c0.name + '」（可以一次選很多張）' : '上傳表情包（可以一次選很多張）');
+      var cats = mgr.querySelector('[data-cats]'), sl = cats.scrollLeft;
+      cats.innerHTML = chip('all', '全部', lib.mine.length, '', mgrCat === 'all') + chip('none', '未分類', inCat('none').length, '', mgrCat === 'none') +
+        lib.cats.map(function (c) { var bi = coverBI(c); return chip(c.id, c.name, c.count, bi === 'none' ? '' : bi, mgrCat === c.id); }).join('') +
+        (lib.hasCats ? '<button type="button" class="sp-chip sp-chip-add" data-x="newcat" aria-label="新增表情包分類">＋ 新分類</button>' : '');
+      cats.scrollLeft = sl;
+      var cb = mgr.querySelector('[data-catbar]');
+      cb.innerHTML = '<span>' + esc((mgrCat === 'all' ? '全部的表情包' : catName(mgrCat)) + ' · ' + L.length + ' 張' + (c0 ? whoLabel(c0.id) : '')) + '</span>' +
+        (c0 ? '<button type="button" class="sp-link" data-x="cset">設定這包</button>' : '') +
+        (lib.hasCats && lib.mine.length ? '<button type="button" class="sp-link" data-x="pick" aria-pressed="' + pickOn + '">' + (pickOn ? '取消選取' : '選取搬移') + '</button>' : '');
       mgr.querySelector('[data-grid]').innerHTML = L.length ? L.map(function (s) {
-        var u = mediaURL(s.url);
-        return '<button type="button" class="sp-cell' + (lib.off[s.id] ? ' sp-off' : '') + '" data-id="' + esc(s.id) + '" aria-label="' + esc(s.name + (s.meaning ? '，' + s.meaning : '') + (lib.off[s.id] ? '，角色不用' : '')) + '">' +
+        var u = mediaURL(s.url), sel = pickOn && picked[s.id];
+        return '<button type="button" class="sp-cell' + (lib.off[s.id] ? ' sp-off' : '') + (pickOn ? ' sp-pickable' : '') + (sel ? ' sp-picked' : '') + '" data-id="' + esc(s.id) + '"' + (pickOn ? ' aria-pressed="' + (sel ? 'true' : 'false') + '"' : '') + ' aria-label="' + esc(s.name + (s.meaning ? '，' + s.meaning : '') + (lib.off[s.id] ? '，角色不用' : '') + (mgrCat === 'all' && s.catId ? '，分類：' + catName(s.catId) : '')) + '">' +
           '<i style="background-image:' + esc(u ? cssURL(u) : 'none') + '"></i><b>' + esc(s.name) + '</b></button>';
-      }).join('') : '<p class="sp-empty">' + (lib.mine.length ? '找不到符合的表情包' : '還沒有表情包，按「＋ 上傳」一次選很多張') + '</p>';
+      }).join('') : '<p class="sp-empty">' + (mgrQ ? '找不到符合的表情包' : c0 ? '這個分類還沒有表情包：按「＋ 上傳到這包」，或在別的分類「選取搬移」過來' : mgrCat === 'none' ? '每一張都分好類了' : '還沒有表情包，按「＋ 上傳」一次選很多張（GIF、PNG、WebP、JPG 都可以）') + '</p>';
+      var sb = mgr.querySelector('[data-selbar]'), n = Object.keys(picked).length;
+      sb.hidden = !pickOn;
+      mgr.querySelector('[data-seln]').textContent = '已選 ' + n + ' 張';
     }
     function keepNote() {
       var el = mgr && mgr.querySelector('[data-keep]');
@@ -458,6 +592,8 @@
         '<div class="sp-pv"><i style="background-image:' + esc(u ? cssURL(u) : 'none') + '"></i></div>' +
         '<label class="xp-field"><span class="sp-lb">名字</span><input data-n maxlength="16" value="' + esc(st.name) + '" autocomplete="off"></label>' +
         '<label class="xp-field"><span class="sp-lb">什麼時候用（角色看這個挑）</span><input data-m maxlength="40" value="' + esc(st.meaning || '') + '" placeholder="例如：開心到轉圈、想撒嬌的時候" autocomplete="off"></label>' +
+        (lib.hasCats ? '<label class="xp-field"><span class="sp-lb">分類</span><span class="sp-selwrap"><select data-c aria-label="這張表情包的分類">' + catOptions(st.catId || '') + '</select></span></label>' +
+          (st.catId && catOf(st.catId) ? '<div class="sp-mini"><button type="button" class="sp-link" data-x="cover">' + (catOf(st.catId).cover === st.id ? '已經是「' + esc(catOf(st.catId).name) + '」的封面' : '設成「' + esc(catOf(st.catId).name) + '」的封面') + '</button></div>' : '') : '') +
         '<label class="sp-sw"><span><b>角色也會用這張</b><small>關掉的話只有你自己傳</small></span><input type="checkbox" role="switch" data-on' + (on ? ' checked' : '') + '></label>' +
         '<div class="xp-row"><button type="button" class="xp-b2" data-x="ocr">讀圖上的字</button><button type="button" class="xp-b2" data-x="ai">AI 看圖取名</button><button type="button" class="xp-b2 sp-del" data-x="del">刪除</button></div>' +
         '<div class="xp-row"><button type="button" class="xp-b2" data-x="send">傳這張</button><button type="button" class="xp-go" data-x="save">儲存</button></div></div>', '整理表情包：' + st.name);
@@ -468,6 +604,10 @@
         var x = b.getAttribute('data-x');
         if (x === 'close') { close(el); return; }
         if (x === 'send') { close(el); sendMine(st); return; }
+        if (x === 'cover') {
+          W.api('/api/sticker-cats/' + encodeURIComponent(st.catId), { method: 'PUT', body: { cover: st.id } }).then(function (c) { b.textContent = '已經是「' + (c && c.name || '') + '」的封面'; flash('換好封面了'); return load(true); }, function (er) { flash(er && er.message ? er.message : '沒有換成'); });
+          return;
+        }
         if (x === 'ai') {
           b.disabled = true; b.textContent = '看圖中…';
           W.api('/api/stickers/' + encodeURIComponent(st.id) + '/describe', { method: 'POST', body: {} }).then(function (r) {
@@ -500,10 +640,195 @@
           var jobs = [];
           if (nm !== st.name || mn !== (st.meaning || '')) jobs.push(W.api('/api/stickers/' + encodeURIComponent(st.id) + '/edit', { method: 'PUT', body: { name: nm, meaning: mn } }));
           if (want === !!lib.off[st.id]) jobs.push(W.api('/api/stickers/' + encodeURIComponent(st.id) + '/off', { method: 'PUT', body: { off: !want } }));
+          var cSel = el.querySelector('[data-c]'), cWant = cSel ? cSel.value : (st.catId || '');
+          if (cWant !== (st.catId || '')) jobs.push(W.api('/api/stickers/move', { body: { ids: [st.id], catId: cWant || null } }));
           Promise.all(jobs).then(function () { close(el); flash('存好了'); return load(true); }, function (er) { flash(er && er.message ? er.message : '沒有存到'); });
         }
       });
       setTimeout(function () { try { nIn.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 80);
+    }
+
+    // ---------- 分類：新增、設定（改名、封面、給誰用、角色用不用、刪除）、排順序、搬表情包 ----------
+    function catOptions(sel) {
+      return '<option value=""' + (!sel ? ' selected' : '') + '>未分類</option>' + lib.cats.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
+    }
+    var chars = null, charsP = null;
+    function charList() {
+      if (chars) return Promise.resolve(chars);
+      if (!charsP) charsP = W.api('/api/characters').then(function (r) { chars = (Array.isArray(r) ? r : (r && r.characters) || []).filter(function (c) { return c && c.id; }).map(function (c) { return { id: String(c.id), name: String(c.name || '角色') }; }); return chars; }, function () { chars = []; setTimeout(function () { chars = null; charsP = null; }, 30000); return chars; });
+      return charsP;
+    }
+    function charName(id) { var c = (chars || []).find(function (x) { return x.id === id; }); return c ? c.name : '某個角色'; }
+    // 這一包現在給誰用：'' 所有角色、角色 id、'mix' 每張不一樣
+    function catWho(id) {
+      var L = inCat(id);
+      if (!L.length) return '';
+      var w = L[0].characterId || '';
+      return L.every(function (s) { return (s.characterId || '') === w; }) ? w : 'mix';
+    }
+    function whoLabel(id) {
+      var w = catWho(id);
+      if (!chars) charList().then(function () { paintMgr(); paintCats(); });
+      return w === 'mix' ? ' · 每張給的角色不一樣' : w ? ' · 只給' + charName(w) : '';
+    }
+    function input(title, label, val, ph, okT, then) {
+      var el = overlay('xp-sheet sp-ask', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div><h3>' + esc(title) + '</h3>' +
+        '<label class="xp-field"><span class="sp-lb">' + esc(label) + '</span><input data-n maxlength="' + 12 + '" value="' + esc(val || '') + '" placeholder="' + esc(ph || '') + '" autocomplete="off" enterkeyhint="done"></label>' +
+        '<p class="xp-note">最多 12 個字。</p><div class="xp-row"><button type="button" class="xp-b2" data-x="close">取消</button><button type="button" class="xp-go" data-x="ok">' + esc(okT) + '</button></div></div>', title);
+      var nIn = el.querySelector('[data-n]'), go = function () {
+        var v = String(nIn.value || '').replace(/\s+/g, ' ').trim();
+        if (!v) { flash('幫分類取個名字'); nIn.focus(); return; }
+        then(Array.from(v).slice(0, 12).join(''), function () { close(el); });
+      };
+      el.addEventListener('click', function (e) { var b = e.target.closest('[data-x]'); if (!b) return; if (b.getAttribute('data-x') === 'close') close(el); else go(); });
+      nIn.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } });
+      setTimeout(function () { try { nIn.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 80);
+      return el;
+    }
+    function newCat(then) {
+      if (!lib.hasCats) { flash('這個版本的資料還不能分類，重新整理後再試'); return; }
+      input('新增分類', '分類名字', '', '例：呆貓 1、小貓阿登', '建立', function (name, done) {
+        W.api('/api/sticker-cats', { body: { name: name } }).then(function (c) {
+          done();
+          return load(true).then(function () { flash('建好了「' + c.name + '」：點「＋」把表情包上傳到這包'); if (then) then(c); });
+        }, function (er) { flash(er && er.message ? er.message : '沒有建成'); });
+      });
+    }
+    var catSheetEl = null;
+    function catSheet(id) {
+      var c = catOf(id);
+      if (!c || catSheetEl) return;
+      var L = inCat(id), who = catWho(id), nOff = L.filter(function (s) { return lib.off[s.id]; }).length, cover = c.cover || '';
+      var cov = function () {
+        return '<button type="button" class="sp-cv" data-x="cov" data-v="" aria-pressed="' + (!cover ? 'true' : 'false') + '" aria-label="封面用第一張（預設）"><span>第一張</span></button>' +
+          L.map(function (s) { var u = mediaURL(s.url); return '<button type="button" class="sp-cv" data-x="cov" data-v="' + esc(s.id) + '" aria-pressed="' + (cover === s.id ? 'true' : 'false') + '" aria-label="' + esc('用「' + s.name + '」當封面') + '"><i style="background-image:' + esc(u ? cssURL(u) : 'none') + '"></i></button>'; }).join('');
+      };
+      var el = catSheetEl = overlay('xp-sheet sp-cset', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div>' +
+        '<div class="sp-hd"><h3>分類設定</h3><button type="button" class="sp-x" data-x="close">取消</button></div>' +
+        '<label class="xp-field"><span class="sp-lb">名字</span><input data-n maxlength="12" value="' + esc(c.name) + '" autocomplete="off"></label>' +
+        '<div class="sp-lb sp-gap">封面（面板分頁上的小圖）</div><div class="sp-covs" data-covs>' + (L.length ? cov() : '<p class="sp-empty">還沒有表情包，上傳後第一張就是封面</p>') + '</div>' +
+        '<label class="xp-field"><span class="sp-lb">給誰用（整包一起改）</span><span class="sp-selwrap"><select data-who aria-label="這包表情包給誰用"><option value="">所有角色共用</option>' + (who === 'mix' ? '<option value="mix" selected>現在每張不一樣（不改）</option>' : '') + '</select></span></label>' +
+        '<label class="sp-sw"><span><b>角色也會用這包</b><small>' + (nOff && nOff < L.length ? '現在有 ' + nOff + ' 張角色不用；' : '') + '關掉的話整包只有你自己傳</small></span><input type="checkbox" role="switch" data-on' + (nOff < L.length || !L.length ? ' checked' : '') + '></label>' +
+        '<div class="xp-row"><button type="button" class="xp-b2" data-x="left" aria-label="往前排">← 往前</button><button type="button" class="xp-b2" data-x="right" aria-label="往後排">往後 →</button></div>' +
+        '<div class="xp-row"><button type="button" class="xp-b2" data-x="up">＋ 上傳到這包</button><button type="button" class="xp-b2 sp-del" data-x="del">刪除分類</button></div>' +
+        '<div class="xp-row"><button type="button" class="xp-go" data-x="save">儲存</button></div></div>', '分類設定：' + c.name);
+      var sel = el.querySelector('[data-who]'), nIn = el.querySelector('[data-n]'), sw = el.querySelector('[data-on]');
+      chars = null; charsP = null;   // 每次打開都重新拿一次角色名單（中間可能新增了角色）
+      charList().then(function (cs) {
+        cs.forEach(function (ch) { var o = document.createElement('option'); o.value = ch.id; o.textContent = '只給「' + ch.name + '」'; if (ch.id === who) o.selected = true; sel.appendChild(o); });
+      });
+      var end = function () { close(el); catSheetEl = null; };
+      el.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-x]');
+        if (!b) return;
+        var x = b.getAttribute('data-x');
+        if (x === 'close') { end(); return; }
+        if (x === 'cov') { cover = b.getAttribute('data-v') || ''; Array.prototype.forEach.call(el.querySelectorAll('.sp-cv'), function (y) { y.setAttribute('aria-pressed', String((y.getAttribute('data-v') || '') === cover)); }); return; }
+        if (x === 'left' || x === 'right') { moveCat(id, x === 'left' ? -1 : 1); return; }
+        if (x === 'up') { end(); pick(id); return; }
+        if (x === 'del') { end(); delCat(id); return; }
+        if (x === 'save') {
+          var nm = String(nIn.value || '').replace(/\s+/g, ' ').trim(), jobs = [];
+          if (!nm) { flash('幫分類取個名字'); nIn.focus(); return; }
+          var patch = {};
+          if (nm !== c.name) patch.name = nm;
+          if (cover !== (c.cover || '')) patch.cover = cover || null;
+          var run = function () {
+            var J = [];
+            if (sel.value !== 'mix' && sel.value !== who && L.length) J.push(W.api('/api/sticker-cats/' + encodeURIComponent(id) + '/assign', { method: 'POST', body: { characterId: sel.value || null } }));
+            var want = sw.checked;
+            L.forEach(function (s) { if (!!lib.off[s.id] === want) J.push(W.api('/api/stickers/' + encodeURIComponent(s.id) + '/off', { method: 'PUT', body: { off: !want } })); });
+            return Promise.all(J);
+          };
+          jobs = Object.keys(patch).length ? W.api('/api/sticker-cats/' + encodeURIComponent(id), { method: 'PUT', body: patch }).then(run) : run();
+          jobs.then(function () { end(); flash('存好了'); return load(true); }, function (er) { flash(er && er.message ? er.message : '沒有存到'); });
+        }
+      });
+    }
+    function moveCat(id, d) {
+      var ids = lib.cats.map(function (c) { return c.id; }), i = ids.indexOf(id), j = i + d;
+      if (i < 0 || j < 0 || j >= ids.length) { flash(d < 0 ? '已經排在最前面' : '已經排在最後面'); return; }
+      ids.splice(i, 1); ids.splice(j, 0, id);
+      W.api('/api/sticker-cats/order', { body: { ids: ids } }).then(function () { return load(true); }).then(function () { flash('排好了'); }, function (er) { flash(er && er.message ? er.message : '沒有排成'); });
+    }
+    // 刪分類：先問；預設表情包移到「未分類」，要連表情包一起刪得再按一次
+    function delCat(id) {
+      var c = catOf(id);
+      if (!c) return;
+      var n = inCat(id).length, armed = 0;
+      var el = overlay('xp-sheet sp-delc', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="alertdialog"><div class="xp-grab" aria-hidden="true"></div><h3>刪除「' + esc(c.name) + '」？</h3>' +
+        '<p class="xp-note sp-center">' + (n ? '這個分類裡有 ' + n + ' 張表情包。' : '這個分類是空的。') + '</p>' +
+        (n ? '<div class="xp-row"><button type="button" class="xp-b2" data-x="keep">只刪分類，' + n + ' 張移到「未分類」</button></div><div class="xp-row"><button type="button" class="xp-b2 sp-del" data-x="all">連 ' + n + ' 張表情包一起刪除</button></div>' :
+          '<div class="xp-row"><button type="button" class="xp-b2 sp-del" data-x="keep">刪除分類</button></div>') +
+        '<div class="xp-row"><button type="button" class="xp-go" data-x="close">不要刪</button></div></div>', '刪除分類');
+      el.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-x]');
+        if (!b) return;
+        var x = b.getAttribute('data-x');
+        if (x === 'close') { close(el); return; }
+        if (x === 'all' && Date.now() - armed > 3000) { armed = Date.now(); b.textContent = '再按一次：' + n + ' 張會真的刪掉'; return; }
+        W.api('/api/sticker-cats/' + encodeURIComponent(id) + (x === 'all' ? '?stickers=delete' : ''), { method: 'DELETE' }).then(function (r) {
+          close(el);
+          if (mgrCat === id) mgrCat = 'all';
+          if (inst.state.stkTab === 'cat:' + id) inst.setState({ stkTab: 'mine' });
+          flash(x === 'all' ? '刪掉了「' + c.name + '」和裡面 ' + ((r && r.deleted) || 0) + ' 張' : '刪掉了「' + c.name + '」' + (r && r.moved ? '，' + r.moved + ' 張移到「未分類」' : ''));
+          return load(true);
+        }, function (er) { flash(er && er.message ? er.message : '沒有刪掉'); });
+      });
+    }
+    // 管理分類：排順序、設定、新增
+    var catsEl = null;
+    function openCats() {
+      if (catsEl) return;
+      catsEl = overlay('xp-sheet sp-catl', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div>' +
+        '<div class="sp-hd"><h3>管理分類</h3><button type="button" class="sp-x" data-x="close">完成</button></div>' +
+        '<p class="xp-note">表情包面板上的分頁照這裡的順序排。長按面板上的分類分頁也可以打開設定。</p><div class="sp-clist" data-list></div>' +
+        '<div class="xp-row"><button type="button" class="xp-go" data-x="new">＋ 新增分類</button></div></div>', '管理分類');
+      catsEl.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-x]');
+        if (!b) return;
+        var x = b.getAttribute('data-x'), id = b.getAttribute('data-id');
+        if (x === 'close') { close(catsEl); catsEl = null; return; }
+        if (x === 'new') { newCat(); return; }
+        if (x === 'cup' || x === 'cdown') { moveCat(id, x === 'cup' ? -1 : 1); return; }
+        if (x === 'cset') catSheet(id);
+      });
+      paintCats();
+    }
+    function paintCats() {
+      if (!catsEl) return;
+      var n = lib.cats.length;
+      catsEl.querySelector('[data-list]').innerHTML = n ? lib.cats.map(function (c, i) {
+        var bi = coverBI(c);
+        return '<div class="sp-crow"><i style="background-image:' + esc(bi) + '"></i><span><b>' + esc(c.name) + '</b><small>' + c.count + ' 張' + esc(whoLabel(c.id)) + '</small></span>' +
+          '<button type="button" class="sp-ib" data-x="cup" data-id="' + esc(c.id) + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="' + esc('「' + c.name + '」往前') + '">↑</button>' +
+          '<button type="button" class="sp-ib" data-x="cdown" data-id="' + esc(c.id) + '"' + (i === n - 1 ? ' disabled' : '') + ' aria-label="' + esc('「' + c.name + '」往後') + '">↓</button>' +
+          '<button type="button" class="sp-ib sp-ibt" data-x="cset" data-id="' + esc(c.id) + '" aria-label="' + esc('「' + c.name + '」的設定') + '">設定</button></div>';
+      }).join('') : '<p class="sp-empty">還沒有分類。建一個像「呆貓 1」的分類，把表情包分好，面板上就會多一個有封面的分頁。</p>';
+    }
+    // 把選好的幾張搬到某個分類
+    function moveSheet(ids, then) {
+      var el = overlay('xp-sheet sp-move', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div><h3>' + ids.length + ' 張移到哪裡？</h3>' +
+        '<div class="sp-clist">' + [{ id: '', name: '未分類', coverUrl: '' }].concat(lib.cats).map(function (c) {
+          var bi = c.id ? coverBI(c) : 'none';
+          return '<button type="button" class="sp-crow sp-cbtn" data-x="to" data-id="' + esc(c.id) + '"><i style="background-image:' + esc(bi) + '"></i><span><b>' + esc(c.name) + '</b>' + (c.id ? '<small>' + c.count + ' 張</small>' : '') + '</span></button>';
+        }).join('') + '</div>' +
+        '<div class="xp-row"><button type="button" class="xp-b2" data-x="new">＋ 新分類</button><button type="button" class="xp-go" data-x="close">取消</button></div></div>', '移到分類');
+      var go = function (cid, nm) {
+        W.api('/api/stickers/move', { body: { ids: ids, catId: cid || null } }).then(function (r) {
+          close(el); flash('搬好了：' + ((r && r.moved) || ids.length) + ' 張移到「' + nm + '」');
+          if (then) then();
+          return load(true);
+        }, function (er) { flash(er && er.message ? er.message : '沒有搬成'); });
+      };
+      el.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-x]');
+        if (!b) return;
+        var x = b.getAttribute('data-x');
+        if (x === 'close') { close(el); return; }
+        if (x === 'new') { newCat(function (c) { go(c.id, c.name); }); return; }
+        if (x === 'to') { var id = b.getAttribute('data-id') || ''; go(id, catName(id)); }
+      });
     }
 
     // ---------- 樣式 ----------
@@ -529,7 +854,30 @@
         '.sp-freq{margin-top:12px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.05)}.sp-freq .sp-lb{margin:0 2px 8px}.sp-freq .sp-lb::after{content:attr(data-sub);display:block;margin-top:2px;font-weight:600;color:#7F8DB2}' +
         '.sp-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.sp-chips button{height:34px;border:0;border-radius:17px;background:rgba(255,255,255,.08);color:#C9D6F5;font-weight:800;font-size:13px}' +
         '.sp-chips button[aria-checked="true"]{background:linear-gradient(110deg,rgba(143,184,255,.5),rgba(255,159,207,.45));color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}' +
-        '.sp-acts{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.sp-acts button{min-width:0;padding:0 8px;white-space:nowrap}';
+        '.sp-acts{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.sp-acts button{min-width:0;padding:0 8px;white-space:nowrap}' +
+        /* 分類 */
+        '.sp-cath{display:flex;align-items:center;justify-content:space-between;margin-top:14px}.sp-cath .sp-lb{margin:0 2px}' +
+        '.sp-cats{display:flex;gap:6px;overflow-x:auto;padding:8px 2px 4px;scrollbar-width:none;overscroll-behavior-x:contain}.sp-cats::-webkit-scrollbar{display:none}' +
+        '.sp-chip{flex:none;display:flex;align-items:center;gap:6px;height:44px;max-width:170px;padding:0 12px;border:0;border-radius:22px;background:rgba(255,255,255,.08);color:#C9D6F5;font-weight:800;font-size:13px;box-shadow:inset 0 0 0 1px rgba(190,215,255,.12)}' +
+        '.sp-chip span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.sp-chip em{font-style:normal;font-weight:700;font-size:11.5px;opacity:.7;font-variant-numeric:tabular-nums}' +
+        '.sp-chip-ic{padding-left:6px}.sp-chip i{flex:none;width:32px;height:32px;border-radius:10px;background:center/contain no-repeat}' +
+        '.sp-chip[aria-selected="true"]{background:linear-gradient(110deg,rgba(143,184,255,.5),rgba(255,159,207,.45));color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}' +
+        '.sp-chip-add{background:none;border:1px dashed rgba(190,215,255,.4);box-shadow:none;color:#9FCAFF}' +
+        '.sp-catbar{display:flex;align-items:center;gap:12px;margin:8px 2px 0;min-height:24px;font-size:12.5px;color:#A9B6D6}.sp-catbar span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.sp-catbar .sp-link{flex:none;min-height:32px}' +
+        '.sp-cell.sp-pickable{position:relative}.sp-cell.sp-pickable::after{content:"";position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55);background:rgba(0,0,0,.2)}' +
+        '.sp-cell.sp-picked{background:rgba(143,184,255,.22);box-shadow:inset 0 0 0 2px #9FCAFF}.sp-cell.sp-picked::after{background:#9FCAFF;box-shadow:none}' +
+        '.sp-selbar{position:sticky;bottom:-18px;display:flex;align-items:center;gap:8px;margin:10px -16px -18px;padding:10px 16px 14px;background:linear-gradient(180deg,rgba(20,24,40,.6),rgba(20,24,40,.98) 30%)}.sp-selbar[hidden]{display:none}.sp-selbar span{flex:1;font-size:13px;font-weight:800}.sp-selbar .xp-b2{flex:none;padding:0 14px}.sp-selbar .xp-go{flex:none;padding:0 16px}' +
+        '.sp-selwrap{display:block;position:relative}.sp-selwrap::after{content:"";position:absolute;right:16px;top:50%;width:8px;height:8px;margin-top:-6px;border-right:2px solid #A9B6D6;border-bottom:2px solid #A9B6D6;transform:rotate(45deg);pointer-events:none}' +
+        '.sp-selwrap select{width:100%;height:46px;padding:0 40px 0 14px;border:0;border-radius:15px;outline:0;font:inherit;font-size:15px;color:#F2F3F7;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(190,215,255,.14);-webkit-appearance:none;appearance:none}.sp-selwrap select option{color:#111;background:#fff}' +
+        '.sp-mini{margin:8px 4px 0}.sp-mini .sp-link{font-size:12.5px;min-height:32px}.sp-gap{margin-top:14px!important}.sp-center{text-align:center}' +
+        '.sp-covs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}.sp-covs::-webkit-scrollbar{display:none}' +
+        '.sp-cv{flex:none;width:56px;height:56px;padding:4px;border:0;border-radius:14px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(190,215,255,.12);display:flex;align-items:center;justify-content:center}.sp-cv i{display:block;width:44px;height:44px;background:center/contain no-repeat}.sp-cv span{font-size:11.5px;font-weight:800;color:#C9D6F5}' +
+        '.sp-cv[aria-pressed="true"]{box-shadow:inset 0 0 0 2.5px #FF9FCF;background:rgba(255,159,207,.14)}' +
+        '.sp-clist{display:grid;gap:8px;margin-top:10px;max-height:52vh;overflow-y:auto;overscroll-behavior:contain}' +
+        '.sp-crow{display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 8px;border-radius:16px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(190,215,255,.1);text-align:left;width:100%;border:0;box-sizing:border-box}' +
+        '.sp-crow i{flex:none;width:40px;height:40px;border-radius:12px;background:center/contain no-repeat}.sp-crow span{flex:1;min-width:0}.sp-crow b{display:block;font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.sp-crow small{display:block;font-size:12px;color:#A9B6D6;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}' +
+        '.sp-ib{flex:none;min-width:44px;height:44px;border:0;border-radius:14px;background:rgba(255,255,255,.08);font-size:16px;font-weight:800}.sp-ib:disabled{opacity:.3}.sp-ibt{font-size:13px;padding:0 12px}' +
+        '.xp-ov .sp-cath .sp-link,.xp-ov .sp-catbar .sp-link,.xp-ov .sp-mini .sp-link{font-size:13px;color:#9FCAFF}.xp-ov .sp-del{color:#FFB3C1}';
       document.head.appendChild(css);
     }
   });

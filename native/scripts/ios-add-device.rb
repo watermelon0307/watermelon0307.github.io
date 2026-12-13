@@ -43,7 +43,7 @@ end
 
 # 1. 主 App 的檔案＋共用檔案
 app_group = project.main_group.children.find { |g| g.respond_to?(:path) && g.path == 'App' } or abort('找不到 App 群組')
-%w[WarmthDevicePlugin.swift WarmthIntents.swift].each { |f| add_source(app, ref_in(app_group, f)) }
+%w[WarmthDevicePlugin.swift WarmthIntents.swift PerceptPlugin.swift].each { |f| add_source(app, ref_in(app_group, f)) }
 shared = group_named(project, 'Shared')
 core = ref_in(shared, 'WarmthCore.swift')
 kit = ref_in(shared, 'WarmthKit.swift')

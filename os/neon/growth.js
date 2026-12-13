@@ -682,6 +682,7 @@
     if (!snap || snap.scr !== 'city') return false;
     if (type === 'life') { M.x = R.blank(); save(); syncFresh(snap); return false; }
     if (type === 'tick') { if (!M.x) reload(); syncFresh(snap); return false; }
+    if (type === 'apply') return false;   // 結算通知：不重讀進度（自己正在結算時重讀，會把還沒存的練習次數蓋掉）
     reload();
     if (type === 'day' && M.x.pr.d !== snap.day) { R.today(M.x, snap.day); save(); }                       // 新的一天：次數重算
     if (type === 'arrive' || type === 'act') { var pr = M.x.pr; if (pr.st) { pr.st = 0; save(); } }   // 做了別的事、換了地方、睡了一覺：不算連續練習

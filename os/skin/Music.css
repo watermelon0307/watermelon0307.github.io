@@ -97,6 +97,14 @@ html.wk #mroot #mmain .wos-ncm .ntab:not(.wk-capbox) button.on { background: var
 html.wk #mroot #mmain .wos-ncm .nsort { padding: 3px; gap: 2px; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
 html.wk #mroot #mmain .wos-ncm .nsort button { height: 28px; border-radius: 999px; color: var(--wk-ink-2); background: transparent; box-shadow: none; }
 html.wk #mroot #mmain .wos-ncm .nsort button.on { color: var(--wk-ink); background: var(--wk-cap); box-shadow: var(--wk-puff); }
+/* 平台切換（網易雲音樂｜QQ 音樂）與 QQ 音樂的「貼分享到網易雲找」 */
+html.wk #mroot #mmain .wos-ncm .nsrc { gap: 2px; padding: 4px; border-radius: 16px; background: var(--wk-well); box-shadow: var(--wk-inset); }
+html.wk #mroot #mmain .wos-ncm .nsrc button { min-height: 40px; border-radius: 12px; color: var(--wk-ink-2); background: transparent; box-shadow: none; }
+html.wk #mroot #mmain .wos-ncm .nsrc button.on { color: var(--wk-ink); background: var(--wk-cap); box-shadow: var(--wk-puff); }
+html.wk #mroot #mmain .wos-ncm .nsrc button i { color: var(--wk-ink-3); opacity: 1; }
+html.wk #mroot #mmain .wos-ncm .nwhy { color: var(--wk-ink-2); }
+html.wk #mroot #mmain .wos-ncm .nqq textarea { background: var(--wk-well); box-shadow: var(--wk-inset); color: var(--wk-ink); }
+html.wk #mroot #mmain .wos-ncm .nqq textarea::placeholder { color: var(--wk-ink-3); }
 html.wk #mroot #mmain .wos-ncm .ns2 input { height: 40px; background: var(--wk-well); box-shadow: var(--wk-inset); color: var(--wk-ink); font-size: 16px; }
 html.wk #mroot #mmain .wos-ncm .ns2 input::placeholder { color: var(--wk-ink-3); }
 html.wk #mroot #mmain .wos-ncm .ns2 button { height: 40px; border-radius: 20px; }

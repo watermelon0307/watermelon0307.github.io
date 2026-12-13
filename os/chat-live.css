@@ -1,0 +1,119 @@
+/* 聊天室：連發、思路、聯網搜索、動效、選項卡（chat-live.js；模板在 Main.dc.html 的 xt-／xw-／xc- 區塊） */
+
+/* ---------- 共用 ---------- */
+.xt-wrap, .xw-card, .xc-card { margin-left: 38px; max-width: calc(84% - 38px); box-sizing: border-box; }
+.xl-chev { flex: none; transition: transform .25s ease; opacity: .7 }
+[aria-expanded="true"] > .xl-chev { transform: rotate(180deg) }
+
+/* ---------- 思路 ---------- */
+.xt-wrap { align-self: flex-start; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.xt-hd { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 30px; padding: 0 11px 0 9px; border: 0; border-radius: 15px; font: inherit; font-size: 12px; font-weight: 600; color: inherit; cursor: pointer; text-align: left }
+.xt-hd > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.xt-ic { flex: none; display: inline-flex; gap: 2px; align-items: center }
+.xt-ic b { width: 4px; height: 4px; border-radius: 2px; background: currentColor; opacity: .55 }
+.xt-ic b:nth-child(2) { width: 5px; height: 5px; border-radius: 3px; opacity: .75 }
+.xt-ic b:nth-child(3) { width: 7px; height: 7px; border-radius: 4px; opacity: 1 }
+.xt-body { width: 100%; box-sizing: border-box; padding: 10px 13px; border-radius: 16px; font-size: 13px; line-height: 20px; animation: xl-unfold .3s cubic-bezier(.2,.9,.25,1) both; transform-origin: top left }
+.xt-note { margin: 0; font-style: italic }
+.xt-note::before { content: '「'; opacity: .5 } .xt-note::after { content: '」'; opacity: .5 }
+.xt-raw { margin: 6px 0 0; font-size: 12px; line-height: 18px; white-space: pre-wrap; max-height: 180px; overflow: auto }
+.xt-note + .xt-raw { padding-top: 6px; border-top: 1px dashed currentColor }
+.xt-mems { display: flex; flex-direction: column; gap: 5px; margin-top: 8px }
+.xt-note:only-child, .xt-raw:only-child { margin: 0 }
+.xt-mems:first-child { margin-top: 0 }
+.xt-mems > b { font-size: 11px; font-weight: 700; letter-spacing: .12em }
+.xt-mem { display: block; padding: 5px 9px; border-radius: 10px; font-size: 12.5px; line-height: 18px }
+
+/* ---------- 聯網搜索 ---------- */
+.xw-card { align-self: flex-start; width: 260px; padding: 11px 12px 9px; border-radius: 20px; display: flex; flex-direction: column; gap: 8px }
+.xw-hd { display: flex; align-items: center; gap: 9px }
+.xw-ic { flex: none; width: 30px; height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #7FB2FF, #9D8CFF); color: #fff }
+.xw-wait .xw-ic { animation: xl-spin 1.2s linear infinite }
+.xw-q { flex: 1; min-width: 0; display: flex; flex-direction: column }
+.xw-q small { font-size: 11px; opacity: .65 }
+.xw-q b { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.xw-en { flex: none; font-size: 10.5px; opacity: .55; letter-spacing: .04em }
+.xw-cite { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 10px; border: 0; border-radius: 13px; text-align: left; font: inherit; color: inherit; cursor: pointer; position: relative; box-shadow: inset 3px 0 0 #8FA9FF }
+.xw-cite small { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; opacity: .7 }
+.xw-cite b { font-size: 13px; line-height: 18px }
+.xw-cite span { font-size: 12px; line-height: 17px; opacity: .78 }
+.xw-cite em { font-style: normal; font-size: 10.5px; opacity: .55 }
+.xw-note { margin: 0; font-size: 12px; opacity: .7 }
+.xw-more { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; padding: 2px 0; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 600; color: inherit; opacity: .75; cursor: pointer }
+.xw-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; animation: xl-unfold .3s cubic-bezier(.2,.9,.25,1) both; transform-origin: top }
+.xw-it { display: flex; gap: 8px; width: 100%; padding: 6px 4px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 10px }
+.xw-it:active { background: rgba(127,127,127,.12) }
+.xw-it i { flex: none; width: 18px; height: 18px; border-radius: 9px; font-style: normal; font-size: 10.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; background: rgba(127,127,127,.18) }
+.xw-c .xw-it i { background: #8FA9FF; color: #fff }
+.xw-it span { min-width: 0; display: flex; flex-direction: column }
+.xw-it b { font-size: 12.5px; line-height: 17px }
+.xw-it small { font-size: 11.5px; line-height: 16px; opacity: .7 }
+.xw-it em { font-style: normal; font-size: 10px; opacity: .5 }
+
+/* ---------- 選項卡 ---------- */
+.xc-card { align-self: flex-start; width: calc(100% - 38px); max-width: 320px; display: flex; flex-direction: column; gap: 9px }
+.xc-hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.xc-hd b { font-size: 14.5px; line-height: 20px; font-weight: 700 }
+.xc-tag { flex: none; padding: 2px 8px; border-radius: 9px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em }
+.xc-opts { display: flex; gap: 8px; overflow-x: auto; margin: -8px -14px -4px -6px; padding: 10px 14px 10px 6px; scroll-snap-type: x proximity; scroll-padding-left: 6px }
+.xc-opt { flex: none; width: 104px; min-height: 112px; padding: 12px 10px 10px; border-radius: 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; font: inherit; text-align: left; cursor: pointer; scroll-snap-align: start;
+  transition: transform .25s cubic-bezier(.2,1.3,.3,1), box-shadow .25s, opacity .25s; animation: xl-deal .46s cubic-bezier(.2,1.2,.3,1) both; animation-delay: var(--xc-d, 0ms) }
+.xc-opt i { width: 24px; height: 24px; border-radius: 12px; font-style: normal; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; background: rgba(127,127,127,.18); transition: background .2s, color .2s }
+.xc-opt span { font-size: 13.5px; line-height: 19px; font-weight: 600; overflow-wrap: anywhere }
+.xc-opt.on { transform: translateY(-4px) scale(1.03); box-shadow: 0 0 0 2px #8FA9FF, 0 12px 24px -14px rgba(60,80,160,.6) !important }
+.xc-opt.on i { background: #8FA9FF; color: #fff }
+.xc-opt.off { opacity: .45 }
+.xc-done .xc-opt { cursor: default; animation: none }
+.xc-ft { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px }
+.xc-ft > span { font-size: 12px; min-width: 0 }
+.xc-send { flex: none; height: 34px; padding: 0 18px; border: 0; border-radius: 17px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity .2s, transform .2s }
+.xc-send.dis { opacity: .4; cursor: default }
+.xc-send:not(.dis):active { transform: scale(.95) }
+
+/* ---------- 連發：等你說完的藥丸 ---------- */
+.xl-burst { position: absolute; left: 50%; bottom: calc(100% + 6px); z-index: 5; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 28px); padding: 5px 5px 5px 12px; border-radius: 20px; overflow: hidden;
+  background: rgba(28,30,40,.88); color: #F2F4FA; box-shadow: 0 10px 24px -12px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.12); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  font-size: 12.5px; white-space: nowrap; opacity: 0; transform: translate(-50%, 10px) scale(.96); pointer-events: none; transition: opacity .22s ease, transform .3s cubic-bezier(.2,1.2,.3,1) }
+.xl-burst.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto }
+.xl-pon #msglist::after { content: ''; display: block; flex: none; height: 46px }
+.xl-bt { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.xl-bd { flex: none; display: inline-flex; gap: 3px }
+.xl-bd b { width: 5px; height: 5px; border-radius: 3px; background: currentColor; opacity: .4; animation: xl-dot 1.2s ease-in-out infinite }
+.xl-bd b:nth-child(2) { animation-delay: .15s } .xl-bd b:nth-child(3) { animation-delay: .3s }
+.xl-bgo { flex: none; height: 30px; padding: 0 13px; border: 0; border-radius: 15px; background: #F2F4FA; color: #1C1E28; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer }
+.xl-bgo:disabled { opacity: .5 }
+.xl-man .xl-bgo { background: linear-gradient(135deg, #FFB3CF, #A99BFF); color: #1C1E28 }
+.xl-bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: linear-gradient(90deg, #8FA9FF, #FFB3CF); transform-origin: left; transform: scaleX(0) }
+
+/* ---------- 動效：訊息升起來 ---------- */
+.cr-row.xm-rise { animation: xl-rise .52s cubic-bezier(.18,1.15,.32,1) both; transform-origin: 0 100% }
+.cr-row.xm-rise.xm-me { animation-name: xl-fly; transform-origin: 100% 100% }
+.xt-wrap.xm-rise, .xw-card.xm-rise { animation: xl-rise .5s cubic-bezier(.18,1.15,.32,1) both; transform-origin: 0 100% }
+.xc-card.xm-rise { animation: xl-rise .45s cubic-bezier(.18,1.1,.32,1) both }
+
+/* ---------- 動效：表情面板冒出來 ---------- */
+.cr-foot .emop, .cr-foot .stkp { animation: xl-panel .44s cubic-bezier(.2,1.25,.3,1) both; transform-origin: 82% 0 }
+.cr-foot .emop .emoc, .cr-foot .stkp .stkc { animation: xl-emo .42s cubic-bezier(.2,1.5,.35,1) both }
+.cr-foot :is(.emop .emoc, .stkp .stkc):nth-child(n+5) { animation-delay: .03s }
+.cr-foot :is(.emop .emoc, .stkp .stkc):nth-child(n+9) { animation-delay: .06s }
+.cr-foot :is(.emop .emoc, .stkp .stkc):nth-child(n+13) { animation-delay: .09s }
+.cr-foot :is(.emop .emoc, .stkp .stkc):nth-child(n+17) { animation-delay: .12s }
+.cr-foot :is(.emop .emoc, .stkp .stkc):nth-child(n+25) { animation-delay: .15s }
+.cr-foot :is(.emop .emoc, .stkp .stkc):nth-child(n+33) { animation-delay: .18s }
+.cr-foot .emoc:active { transform: scale(1.25); transition: transform .12s }
+
+@keyframes xl-rise { 0% { opacity: 0; transform: translateY(26px) scale(.9); filter: blur(3px) } 60% { opacity: 1; filter: blur(0) } 100% { opacity: 1; transform: none; filter: none } }
+@keyframes xl-fly { 0% { opacity: 0; transform: translateY(64px) scale(.72) } 55% { opacity: 1 } 100% { opacity: 1; transform: none } }
+@keyframes xl-panel { 0% { opacity: 0; transform: translateY(18px) scale(.82) } 100% { opacity: 1; transform: none } }
+@keyframes xl-emo { 0% { opacity: 0; transform: translateY(10px) scale(.4) } 100% { opacity: 1; transform: none } }
+@keyframes xl-deal { 0% { opacity: 0; transform: translate(-26px, 14px) rotate(-6deg) scale(.86) } 100% { opacity: 1; transform: none } }
+@keyframes xl-unfold { 0% { opacity: 0; transform: translateY(-6px) scaleY(.92) } 100% { opacity: 1; transform: none } }
+@keyframes xl-spin { to { transform: rotate(360deg) } }
+@keyframes xl-dot { 0%, 100% { opacity: .3; transform: translateY(0) } 50% { opacity: 1; transform: translateY(-2px) } }
+@keyframes xl-count { from { transform: scaleX(1) } to { transform: scaleX(0) } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cr-row.xm-rise, .xt-wrap.xm-rise, .xw-card.xm-rise, .xc-card.xm-rise, .xc-opt, .cr-foot .emop, .cr-foot .stkp, .cr-foot .emop .emoc, .cr-foot .stkp .stkc, .xt-body, .xw-list { animation: none !important }
+  .xw-wait .xw-ic, .xl-bd b { animation: none }
+  .xl-burst, .xc-opt { transition: none }
+}

@@ -36,6 +36,9 @@
     function isZh(t) { return /[㐀-鿿]/.test(t); }
     function svgI(d, w) { return '<svg aria-hidden="true" width="' + (w || 22) + '" height="' + (w || 22) + '" viewBox="0 0 24 24"><path d="' + d + '"/></svg>'; }
     var REDUCE = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+    // 語音的聲音效果小標籤、唱的段落（chat-vfx.js，這裡載入；沒載到就照舊播）
+    function VFX() { return window.__xpVfx || null; }
+    if (!window.__xpVfx && !document.querySelector('script[data-xp-vfx]')) { var vs0 = document.createElement('script'); vs0.src = 'chat-vfx.js'; vs0.setAttribute('data-xp-vfx', '1'); vs0.onload = function () { if (window.__xpVfx) window.__xpVfx.hook(host, refresh); refresh(); }; document.head.appendChild(vs0); } else if (window.__xpVfx) window.__xpVfx.hook(host, refresh);
 
     // 錢的單位：新霓市開著時用虹幣（照匯率換），不然是元；後端的金額一律是元
     var cur = { name: '元', per: 1 };
@@ -205,6 +208,12 @@
         return { xCardCls: 'xp-mt', xCardIc: IC.mt, xCardArt: '', xCardT: '美團外賣清單', xCardS: its.join('、') || cd.keyword || cd.content || '', xCardF: bd ? bd + ' 元內' : '美團',
           xCardAria: nm + ' 幫你配的美團外賣清單：' + (its.join('、') || cd.keyword || '') + (bd ? '，預算 ' + bd + ' 元內' : '') + '，點開看清單' };
       }
+      if (k === 'dyfeed') {   // 抖音影片（os/douyin-together.js）：TA 用萬物互聯的工具找到的，點開是一起刷的播放器
+        var dv = cd.items || [], d0 = dv[0] || {}, dcv = /^https:\/\//.test(String(d0.cv || '')) ? String(d0.cv) : '';
+        return { xCardCls: 'xp-dy', xCardIc: IC.play, xCardArt: (dcv ? 'linear-gradient(180deg, rgba(0, 0, 0, .05), rgba(0, 0, 0, .38)), ' + cssURL(dcv) + ' center/cover, ' : '') + 'linear-gradient(150deg, #25F4EE, #161823 45%, #FE2C55)',
+          xCardT: dv.length > 1 ? '一起刷抖音 · ' + dv.length + ' 支' : '一起看這支抖音', xCardS: (d0.d || '抖音影片') + (d0.a ? '　@' + d0.a : ''), xCardF: '抖音',
+          xCardAria: nm + ' 找到 ' + (dv.length || 1) + ' 支抖音影片，第一支：' + (d0.d || '') + '，點開一起看' };
+      }
       if (k === 'remind') {
         var at = +cd.at || 0;
         return { xCardCls: 'xp-remind', xCardIc: IC.alarm, xCardArt: '', xCardT: (cd.kind === 'call' ? '會打電話叫你' : '會提醒你') + (at ? ' · ' + hm(at) : ''), xCardS: cd.note || cd.content || '', xCardF: at && new Date(at).toDateString() !== new Date().toDateString() ? (new Date(at).getMonth() + 1) + '/' + new Date(at).getDate() : '提醒', xCardAria: '提醒：' + (cd.note || '') };
@@ -236,6 +245,7 @@
         Object.assign(o, { xVoice: true, bub: false, xVoiceW: Math.round(Math.min(212, 82 + dur * 5)), xVoiceDur: dur, xVoiceCls: (mine ? 'xp-me' : 'xp-npc') + (on ? (vstate.st === 'load' ? ' xp-load' : ' xp-play') : ''),
           xVoiceNew: !mine && !heard[keyOf(m)] && !on, xVoiceTx: m.voice.tx || '（沒有文字）', xVoiceTxOn: opn, xVoiceTtT: opn ? '收起' : '轉文字', xVoiceTtA: opn ? '收起文字' : '把語音轉成文字',
           xVoiceAria: (mine ? '我的語音 ' : nameOf(who) + ' 的語音 ') + dur + ' 秒，' + (mine ? '點一下看文字' : on ? '點一下停止' : '點一下播放') });
+        if (VFX()) { try { var vx = VFX().vm(m, chOf(who), mine); if (vx) { if (vx.xVfxOn) { o.xVoiceCls += ' xp-hasfx'; o.xVoiceAria += '（' + vx.xVfx.map(function (f) { return f.t; }).join('、') + '）'; } Object.assign(o, vx); } } catch (e) { /* 標籤畫不出來就照舊 */ } }
       }
       // 分享卡
       if (m.card) Object.assign(o, cardVM(m.card, m, who), { xCard: true, bub: false });
@@ -252,7 +262,7 @@
       return Object.assign(vm, o);
     }
 
-    // ---------- 加號面板：照片換成真的；加上拍照、讀圖片文字、紅包封面 ----------
+    // ---------- 加號面板：照片換成真的；加上拍照（讀圖片文字在照片裡、紅包封面在紅包裡） ----------
     function tool(n, icon, bg, ic, run) { return { n: n, icon: icon, bg: bg, ic: ic, run: run, btn: true, link: false, href: '' }; }
     function tools(list, who) {
       var out = list.map(function (o) {
@@ -261,10 +271,8 @@
       });
       var at = out.findIndex(function (o) { return o.n === '照片'; }) + 1 || out.length;
       out.splice(at, 0,
-        tool('拍照', 'M4 8h3l1.6-2.5h6.8L17 8h3v11H4zM12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z', 'rgba(111,180,255,.16)', '#9FCAFF', function () { inst.setState({ sheet: '' }); picSheet(who, 'look', 'camera'); }),
-        tool('讀圖片文字', 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9.5h8M8 12.5h8M8 15.5h5', 'rgba(127,227,189,.16)', '#7FE3BD', function () { inst.setState({ sheet: '' }); picSheet(who, 'ocr', ''); }));
-      var ti = out.findIndex(function (o) { return o.n === '轉帳'; }) + 1 || out.length;
-      out.splice(ti, 0, tool('紅包封面', 'M6 3.5h12a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM5 9.5c4.4 2.8 9.6 2.8 14 0M12 12.6a1.7 1.7 0 1 0 0 .01', 'linear-gradient(135deg, rgba(255,108,140,.32), rgba(255,214,120,.26))', '#FFE2B0', function () { inst.setState({ sheet: '' }); coverSheet(who); }));
+        tool('拍照', 'M4 8h3l1.6-2.5h6.8L17 8h3v11H4zM12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z', 'rgba(111,180,255,.16)', '#9FCAFF', function () { inst.setState({ sheet: '' }); picSheet(who, 'look', 'camera'); }));
+      // 讀圖片文字併進「照片」（傳照片那頁可以選「讀出圖片文字」）；紅包封面併進「紅包」（發紅包那頁的「封面設定」）——她 12/12
       // 一起看影片、請 TA 唱歌：快捷鈕拿掉之後放在加號面板
       var c0 = chOf(who);
       if (W.live && c0) out.push(
@@ -356,6 +364,10 @@
       } else if (b.classList.contains('xp-voice')) {
         if (m.from === 'me') { txOpen[m.id] = !txOpen[m.id]; refresh(); }
         else playVoice(m, who);
+      } else if (b.classList.contains('xp-vredo')) {   // 重唱：換一個版本再唱一次（唱的段落）
+        if (VFX()) VFX().redo(m);
+        if (vstate.id === m.id) stopVoice();
+        playVoice(m, who);
       } else if (b.classList.contains('xp-vtt')) {
         txOpen[m.id] = !txOpen[m.id]; refresh();
       } else if (b.classList.contains('xp-card')) {
@@ -368,6 +380,12 @@
       else if (cd.kind === 'bond') { var cb = chOf(who); if (cb && window.WarmthBond) window.WarmthBond.open(cb); }
       else if (cd.kind === 'couple_invite') { if (cd.st === 'pending' || cd.st === 'accepted') W.go('Couple.html' + (cd.st === 'pending' && cd.inviteId ? '#invite=' + encodeURIComponent(cd.inviteId) : '')); else flash(cd.st === 'declined' ? '你說想再想想；之後 TA 可能會再問一次' : '這封邀請過期了'); }
       else if (cd.kind === 'mtplan') mtSheet(m, who);
+      else if (cd.kind === 'dyfeed') {
+        var DYT = null, dch = chOf(who), dcn = convOf(who);
+        try { DYT = window.top.YWDouyin; } catch (e) { DYT = null; }
+        if (DYT && DYT.open) DYT.open({ items: cd.items || [], cid: (dch && dch.id) || who, convId: (dcn && (dcn.id || dcn)) || '', name: nameOf(who), avatar: (dch && dch.avatar) || '' });
+        else flash('一起刷抖音要在餘溫裡打開');
+      }
       else if (cd.kind === 'location') flash(nameOf(who) + ' 在「' + (cd.place || '') + '」' + (cd.note ? '：' + cd.note : ''));
       else if (cd.kind === 'remind') flash((cd.kind === 'call' ? '到時候會打電話給你' : '到時候會提醒你') + (cd.note ? '：' + cd.note : ''));
     }
@@ -624,7 +642,7 @@
     function playVoice(m, who) {
       if (vstate.id === m.id) { stopVoice(); return; }
       stopVoice(); stopSong();
-      var text = voiceText(m.voice && m.voice.tx);
+      var text = voiceText(m.voice && (m.voice.raw || m.voice.tx));
       if (!text) { txOpen[m.id] = true; refresh(); return; }
       var a = unlock(), tok = {}, ch = chOf(who), vo = ch && ch.data && ch.data.voice;
       vstate = { id: m.id, st: 'load', tok: tok };
@@ -632,16 +650,20 @@
       refresh();
       var started = function () { if (vstate.tok !== tok) return; vstate.st = 'play'; refresh(); };
       var done = function () { if (vstate.tok !== tok) return; vstate = { id: null, st: '' }; refresh(); playNext(m, who); };
-      if (vo && vo.provider === 'browser') { browserSpeak(ch, text, started, done); return; }
+      // 聲音效果〔輕笑〕：雲端聲音交給後端換成聽得懂的標籤；瀏覽器朗讀把標記拿掉，不唸出來
+      var VF = VFX(), spoken = VF ? VF.plain(text) : text;
+      if (vo && vo.provider === 'browser') { browserSpeak(ch, spoken, started, done); return; }
+      // 有唱的段落：一段一段做（唱的用 TA 的聲音清唱），照順序播
+      if (VF && VF.play(m, ch, { audio: a, host: host, tts: function (t) { return ttsServer(ch, voiceText(t)); }, speak: function (t, s0, e0) { browserSpeak(ch, t, s0, e0); }, alive: function () { return vstate.tok === tok; }, started: started, done: done, refresh: refresh })) return;
       ttsServer(ch, text).then(function (blob) {
         if (vstate.tok !== tok) return;
-        if (!blob) { browserSpeak(ch, text, started, done); return; }
+        if (!blob) { browserSpeak(ch, spoken, started, done); return; }
         var u = URL.createObjectURL(blob);
         a.onplaying = started;
         a.onended = a.onerror = function () { URL.revokeObjectURL(u); done(); };
         a.src = u;
         var p = a.play();
-        if (p && p.catch) p.catch(function () { URL.revokeObjectURL(u); browserSpeak(ch, text, started, done); });
+        if (p && p.catch) p.catch(function () { URL.revokeObjectURL(u); browserSpeak(ch, spoken, started, done); });
       });
     }
     function playNext(m, who) {
@@ -944,8 +966,11 @@
     function sendVoice(who, text, dur) {
       var conv = convOf(who);
       if (!conv) return;
-      var add = inst.push(who, [{ from: 'me', voice: { tx: text, dur: dur } }]), local = add && add[0];
-      W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: { text: text, kind: 'voice' } }).catch(function (e) {
+      // 悄悄話（chat-whisper.js）：語音訊息也可以帶著一起送
+      var wh = inst.__whTake ? inst.__whTake(who) : '', body = { text: text, kind: 'voice' };
+      if (wh) body.whisper = wh;
+      var add = inst.push(who, [wh ? { from: 'me', voice: { tx: text, dur: dur }, wh: { t: wh, keep: false } } : { from: 'me', voice: { tx: text, dur: dur } }]), local = add && add[0];
+      W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }).catch(function (e) {
         if (local) inst.msgUpd(who, local.id, { sidLock: true }, [{ from: 'sys', text: '語音沒有送出：' + (e && e.message ? e.message : '連線失敗') }]);
       });
     }
@@ -1097,6 +1122,8 @@
       }
       wallet().then(function (w) { if (w && inst.state.pay) inst.setState({ coins: Math.floor((+w.user || 0) * cur.per) }); });
     };
+    // 發紅包／轉帳那頁的「封面設定」：預設封面、TA 發的封面（原本加號面板的「紅包封面」）
+    inst.payCover = function () { var p = inst.state.pay; coverSheet(inst.state.who, p && p.kind === 'tf' ? 'tf' : 'rp'); };
     inst.payOk = function () {
       var s = inst.state, p = s.pay, who = s.who, ch = chOf(who);
       if (!p || p.ph !== 'confirm') return;
@@ -1118,8 +1145,8 @@
     };
 
     // 封面：我發的紅包、我發的轉帳、TA 發的（紅包和轉帳一起），各自一個；也可以用自己的照片
-    function coverSheet(who) {
-      var nm = nameOf(who), tab = 'rp';
+    function coverSheet(who, tab0) {
+      var nm = nameOf(who), tab = tab0 === 'tf' ? 'tf' : 'rp';
       var el = overlay('xp-sheet xp-cover', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div>' +
         '<h3>紅包與轉帳封面</h3><div class="xp-tabs" role="tablist"><button type="button" role="tab" data-x="tab" data-v="rp">我發的紅包</button><button type="button" role="tab" data-x="tab" data-v="tf">我發的轉帳</button><button type="button" role="tab" data-x="tab" data-v="npc">' + esc(nm) + ' 發的</button></div>' +
         '<div class="xp-cv-grid" data-grid></div><p class="xp-note" data-note></p><input type="file" accept="image/*" data-in="up" hidden></div>', '紅包封面');
@@ -1140,6 +1167,12 @@
       }
       function save(v) {
         if (tab === 'npc') coverSet(who, 'npc', v); else coverSet(who, tab, v);
+        // 正在發同一種（紅包或轉帳）：這一封也一起換
+        var pp = inst.state.pay;
+        if (tab !== 'npc' && pp && pp.kind === tab && pp.ph === 'form') {
+          var im = v.k === 'custom' ? (inst.mimgGet ? inst.mimgGet(v.mimg) : '') : '';
+          if (v.k !== 'custom' || im) inst.setState({ pay: Object.assign({}, pp, { skin: v.k, img: im }) });
+        }
         paint(); refresh();
         var r = (inst.MSKIN || []).find(function (x) { return x[0] === v.k; });
         flash('已換成「' + (v.k === 'custom' ? '我的照片' : r ? r[1] : v.k) + '」');
