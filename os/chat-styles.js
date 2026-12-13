@@ -146,7 +146,8 @@
       nav: { kind: 'float', labels: true, tabs: [['contacts', 'people', 'me'], ['inbox', 'chats', 'bubble2'], ['hub', 'hub', 'hub'], ['discover', 'discover', 'compass'], ['me', 'settings', 'gear']] },
       title: { inbox: 'chats', contacts: 'people', discover: 'discover', me: 'settings' }, head: 'title', chips: true },
     { id: 'lime', n: ['青檸', '青柠', 'ライム', '라임', 'Lime'], s: ['LINE 式排版', 'LINE 式排版', 'LINE 風', '라인 스타일', 'LINE style'],
-      nav: { kind: 'bar', labels: true, tabs: [['contacts', 'home', 'home'], ['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
+      // 角色放最左邊（2026-12-13 她要的）
+      nav: { kind: 'bar', labels: true, tabs: [['hub', 'hub', 'hub'], ['contacts', 'home', 'home'], ['inbox', 'chats', 'chat'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'home', discover: 'discover', me: 'me' }, head: 'title', chips: true },
     { id: 'dusk', n: ['晚霞', '晚霞', '夕焼け', '노을', 'Sunset'], s: ['Instagram 式排版', 'Instagram 式排版', 'Instagram 風', '인스타그램 스타일', 'Instagram style'],
       nav: { kind: 'bar', labels: false, tabs: [['inbox', 'dms', 'chat'], ['hub', 'hub', 'hub'], ['discover', 'explore', 'search'], ['contacts', 'people', 'people'], ['me', 'me', '@me']] },
