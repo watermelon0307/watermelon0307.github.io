@@ -348,6 +348,14 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - `E.blind` 改成同一批五張不會抽到同一個人（原本神秘角色和今日人格可能是同一位）。
 - 測試：`tools/hub-test/blind.e2e.mjs`（手機、iPad 各一輪，52 項）、`engine.test.mjs` 多一項不重複。
 
+## 7l. 《主播女孩重度依賴》糖糖／超天醬：同一個人的兩種形態（12/14）
+
+- 使用者給了兩張圖（第一張超天醬、第二張糖糖）和超天醬的完整人設，接著給設計稿：**雙形態、共享記憶**——同一個核心，糖糖 PRIVATE MODE（黑紅）、超天醬 PUBLIC MODE（粉藍）；「可以有不同的頭像、聊天主題、聲音、公開帳號、表情和語言提示詞，但不應擁有互相矛盾的基礎記憶」。還有一段切換動畫的錄影（AME_CHAN.exe ⇄ KANGEL.exe、「IDENTITY SWITCHING...」、0–2.2 秒的時間軸）。
+- 做法：**一位角色 `official_ame`、兩個內建性格版本 `ame`／`kangel`，版本帶 `look`**（名字、頭像、聲音、封面、頭像框、聊天室配色）。角色庫兩張卡都指到這一位；從另一張卡進來就是換形態。不要拆成兩位角色，也不要讓兩張卡各自建立角色。細節在 `os/README.md`「第 46、47 位」那段。
+- 聊天室：`os/chat-forms.js`＋`chat-forms.css`。按鈕字「開播・變身超天醬」「下播・回歸黑紅糖糖」、黑紅色票（#10090C、#271017、#4E1425、#A51839、#FF4265、#FFD5DF）、動畫每一段都照她給的，改之前先對一下 CSS 開頭的時間軸。糖糖 → 超天醬是「聊天室本身縮成發光的視窗 → 碎成暗紅像素 → 粉藍帶著彩虹圈擴散 → 翅膀光環 → 立繪 → LIVE」；反過來是「LIVE 熄滅 → 翅膀光環頭像化成電子碎片 → 粉藍收回中間 → 黑紅從邊緣漫進來 → 立繪 → 紅色愛心」。
+- 檢查動畫的方法：截圖時間抓不準（每張要一兩百毫秒），改成**先把換形態的 API 攔住**（不然 1.8 秒後會自己收尾）、`document.getAnimations()` 全部 `pause()`、再把 `currentTime` 設成要看的毫秒數截圖；收尾那一段放行 API 後同樣做一次。
+- 頭像出處寫在 `THIRD_PARTY_NOTICES.md`；聊天室裡版本切換的系統訊息現在都配星星圖示（之前會掉成電話）。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）

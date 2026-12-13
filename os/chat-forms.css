@@ -1,0 +1,213 @@
+/* 聊天室：同一個人的兩種形態（os/chat-forms.js）——糖糖／超天醬
+ * 一、每種形態自己的聊天室配色：房間（.cr-room）帶 .fm-ame／.fm-kangel，下面只改 --cr-*／--c-* 變數，版面照每一種排版原本的樣子。
+ *     糖糖「AME — BLACK HEART」：漆黑 #10090C、暗紅視窗 #271017、酒紅氣泡 #4E1425、深紅主色 #A51839、霓虹紅 #FF4265、淺粉白字 #FFD5DF；
+ *       輸入中＝三顆跳動的紅色像素愛心，名字旁邊一顆會跳的紅色像素愛心。
+ *     超天醬「KANGEL — INTERNET ANGEL」：天藍、粉紅、薰衣草紫、珍珠白的夢幻電子風；輸入中＝三顆閃爍的星星，名字旁邊亮著 LIVE。
+ * 二、換形態的按鈕（.cr-fbtn）：用「要換過去的那一種」的顏色，先讓人看到會變成什麼樣子。
+ * 三、IDENTITY SWITCHING 動畫（.fmx），總長 2.2 秒：
+ *     糖糖 → 超天醬（.fmx-up）：0–0.3 黑紅視窗（聊天室本身）收縮、紅色愛心停止跳動／0.3–0.6 視窗碎成暗紅像素／0.6–1.0 粉藍從中間帶著一圈彩虹擴散開／
+ *       1.0–1.5 天使翅膀展開、光環浮現／1.5–1.8 超天醬立繪登場／1.8–2.2 聊天介面、頭像、字體切換完成（LIVE 亮起）
+ *     超天醬 → 糖糖（.fmx-down）：0–0.3 LIVE 標記熄滅／0.3–0.6 光環與翅膀化為電子碎片／0.6–1.0 粉藍從四周收回中間（像節目結束的圈）／
+ *       1.0–1.5 黑紅漸層從螢幕邊緣展開／1.5–1.8 糖糖立繪浮現／1.8–2.2 紅色愛心亮起、私人帳號重新連線
+ *     1.8 秒之後的收尾（.fmx-out）等後端換好才開始；系統設定「減少動態」時（.fmx-calm）只淡入淡出。 */
+
+/* ===================== 一、配色 ===================== */
+.cr-room.fm-ame {
+  color-scheme: dark;
+  --fm-heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h2v1H1zM4 0h2v1H4zM0 1h7v2H0zM1 3h5v1H1zM2 4h3v1H2zM3 5h1v1H3z'/%3E%3C/svg%3E");
+  --cr-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' shape-rendering='crispEdges'%3E%3Cg fill='%23FF4265' opacity='.08'%3E%3Cpath transform='translate(10 12) scale(2)' d='M1 0h2v1H1zM4 0h2v1H4zM0 1h7v2H0zM1 3h5v1H1zM2 4h3v1H2zM3 5h1v1H3z'/%3E%3Cpath transform='translate(46 48) scale(1.4)' d='M1 0h2v1H1zM4 0h2v1H4zM0 1h7v2H0zM1 3h5v1H1zM2 4h3v1H2zM3 5h1v1H3z'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 72px 72px,
+    repeating-linear-gradient(0deg, rgba(255, 66, 101, .035) 0 1px, transparent 1px 4px),
+    radial-gradient(95% 50% at 50% -6%, rgba(165, 24, 57, .42), transparent 70%),
+    radial-gradient(70% 40% at 100% 100%, rgba(255, 66, 101, .14), transparent 70%),
+    linear-gradient(180deg, #1A0B11 0%, #10090C 58%, #0C0709 100%);
+  --cr-top: rgba(39, 16, 23, .9); --cr-bar: rgba(39, 16, 23, .92); --cr-line: rgba(255, 66, 101, .24);
+  --cr-ink: #FFD5DF; --cr-ink-3: #C98C9B;
+  --cr-their: #4E1425; --cr-their-c: #4E1425; --cr-their-ink: #FFD5DF; --cr-their-sh: inset 0 0 0 1px rgba(255, 66, 101, .26), 0 8px 18px -12px rgba(0, 0, 0, .9);
+  --cr-mine: #A51839; --cr-mine-c: #A51839; --cr-mine-ink: #FFF1F4; --cr-mine-sh: inset 0 1px 0 rgba(255, 255, 255, .12), 0 8px 20px -10px rgba(255, 66, 101, .55);
+  --cr-chip: rgba(78, 20, 37, .78); --cr-chip-ink: #FFB8C8; --cr-quote: rgba(255, 66, 101, .12); --cr-field: #1A0B11;
+  --cr-send: #FF4265; --cr-send-ink: #10090C; --cr-tick: #C98C9B; --cr-read: #FF4265; --cr-dim: #10090C;
+  --cr-name: #FFB8C8; --cr-name-me: #FF4265; --cr-im-their: #C98C9B; --cr-im-mine: #FFB8C8;
+  --c-ink: #FFD5DF; --c-ink-2: #E9A9B9; --c-ink-3: #C98C9B; --c-sheet: #271017; --c-surface: #1E0D13; --c-solid: #10090C;
+  --c-fill: rgba(255, 66, 101, .08); --c-fill-2: rgba(255, 66, 101, .14); --c-fill-3: rgba(255, 66, 101, .28);
+  --c-line: rgba(255, 66, 101, .2); --c-line-2: rgba(255, 66, 101, .34);
+  --c-acc: #FF4265; --c-on-acc: #10090C; --c-acc-soft: rgba(255, 66, 101, .16); --c-acc-ink: #FF8FA6;
+  --c-love: #FF4265; --c-ok: #FF8FA6; --c-bad: #FF6B6B;
+  --c-edge: inset 0 0 0 1px rgba(255, 66, 101, .22); --c-shadow: 0 14px 30px -18px rgba(0, 0, 0, .95);
+  --c-nav-solid: #271017; --c-btn: #FF4265; --c-btn-ink: #10090C;
+}
+.cr-room.fm-kangel {
+  color-scheme: light;
+  --fm-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l2.4 8.1 8.1 2.4-8.1 2.4L12 22.5l-2.4-8.1L1.5 12l8.1-2.4z'/%3E%3C/svg%3E");
+  --cr-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='132'%3E%3Cpath d='M22 12l1.7 5.6 5.6 1.7-5.6 1.7L22 26.6l-1.7-5.6-5.6-1.7 5.6-1.7z' fill='%23FFFFFF' opacity='.95'/%3E%3Cpath d='M96 70l1.1 3.6 3.6 1.1-3.6 1.1L96 79.4l-1.1-3.6-3.6-1.1 3.6-1.1z' fill='%23FF9FCF' opacity='.55'/%3E%3Cpath d='M58 104l.9 2.9 2.9.9-2.9.9-.9 2.9-.9-2.9-2.9-.9 2.9-.9z' fill='%238FCBFF' opacity='.6'/%3E%3Ccircle cx='112' cy='22' r='1.4' fill='%23C9B8FF' opacity='.7'/%3E%3Ccircle cx='34' cy='80' r='1.1' fill='%23FFFFFF' opacity='.9'/%3E%3C/svg%3E") 0 0 / 132px 132px,
+    linear-gradient(rgba(169, 139, 255, .07) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, rgba(169, 139, 255, .07) 1px, transparent 1px) 0 0 / 28px 28px,
+    radial-gradient(80% 45% at 12% 0%, rgba(159, 216, 255, .6), transparent 70%),
+    radial-gradient(70% 42% at 100% 32%, rgba(255, 179, 218, .5), transparent 70%),
+    radial-gradient(85% 50% at 38% 100%, rgba(201, 184, 255, .55), transparent 70%),
+    linear-gradient(180deg, #F4F1FF 0%, #FCF1F8 55%, #EEF6FF 100%);
+  --cr-top: rgba(255, 255, 255, .66); --cr-bar: rgba(255, 255, 255, .76); --cr-line: rgba(160, 140, 230, .3);
+  --cr-ink: #4A3B7A; --cr-ink-3: #8577B4;
+  --cr-their: rgba(255, 255, 255, .88); --cr-their-c: #FFFFFF; --cr-their-ink: #4A3B7A; --cr-their-sh: inset 0 0 0 1px rgba(201, 184, 255, .55), 0 6px 16px -10px rgba(120, 100, 200, .5);
+  --cr-mine: linear-gradient(135deg, #FFC4E3 0%, #DCCBFF 55%, #BCE2FF 100%); --cr-mine-c: #E3CDF6; --cr-mine-ink: #3B2A66; --cr-mine-sh: inset 0 1px 0 rgba(255, 255, 255, .7), 0 8px 18px -10px rgba(169, 139, 255, .7);
+  --cr-chip: rgba(255, 255, 255, .72); --cr-chip-ink: #6F5FA8; --cr-quote: rgba(160, 140, 230, .12); --cr-field: #FFFFFF;
+  --cr-send: linear-gradient(135deg, #FF8CC6, #A98BFF); --cr-send-ink: #FFFFFF; --cr-tick: #8577B4; --cr-read: #FF6FB5; --cr-dim: #FFFFFF;
+  --cr-name: #6F5FA8; --cr-name-me: #FF6FB5; --cr-im-their: #8577B4; --cr-im-mine: #6F5FA8;
+  --c-ink: #4A3B7A; --c-ink-2: #6F5FA8; --c-ink-3: #8577B4; --c-sheet: rgba(255, 255, 255, .94); --c-surface: #FFFFFF; --c-solid: #F4F1FF;
+  --c-fill: rgba(160, 140, 230, .1); --c-fill-2: rgba(160, 140, 230, .16); --c-fill-3: rgba(160, 140, 230, .3);
+  --c-line: rgba(160, 140, 230, .26); --c-line-2: rgba(160, 140, 230, .4);
+  --c-acc: #FF6FB5; --c-on-acc: #FFFFFF; --c-acc-soft: rgba(255, 111, 181, .14); --c-acc-ink: #D6408E;
+  --c-love: #FF6FB5; --c-ok: #5BB8E8; --c-bad: #E0507A;
+  --c-edge: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 0 0 1px rgba(201, 184, 255, .5); --c-shadow: 0 12px 30px -18px rgba(120, 100, 200, .6);
+  --c-nav-solid: #FFFFFF; --c-btn: #4A3B7A; --c-btn-ink: #FFFFFF;
+}
+.cr-room.fm-kangel .cr-who-n { background: linear-gradient(90deg, #E25AA8, #7E6BEA 60%, #3E9BE0); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+/* 名字旁邊：糖糖一顆會跳的紅色像素愛心；超天醬亮著 LIVE */
+.cr-room.fm-ame .cr-who-n::after, .cr-room.fm-kangel .cr-who-n::after { content: ""; display: inline-block; vertical-align: 1px; margin-left: 6px; }
+.cr-room.fm-ame .cr-who-n::after { width: 12px; height: 10px; background: #FF4265; -webkit-mask: var(--fm-heart) center / contain no-repeat; mask: var(--fm-heart) center / contain no-repeat; filter: drop-shadow(0 0 4px rgba(255, 66, 101, .8)); animation: fmBeat 1.4s ease-in-out infinite; }
+.cr-room.fm-kangel .cr-who-n::after { content: "LIVE"; height: 15px; padding: 0 6px; border-radius: 8px; vertical-align: 2px; font: 800 9px/15px -apple-system, BlinkMacSystemFont, 'Noto Sans TC', sans-serif; letter-spacing: .1em; color: #FFFFFF; -webkit-text-fill-color: #FFFFFF; background: linear-gradient(90deg, #FF7DBA, #A98BFF); box-shadow: 0 2px 8px -2px rgba(255, 125, 186, .8); }
+@keyframes fmBeat { 0%, 46%, 100% { transform: scale(1); } 14% { transform: scale(1.25); } 28% { transform: scale(1.05); } 36% { transform: scale(1.18); } }
+/* 輸入中：糖糖＝三顆跳動的紅色像素愛心；超天醬＝三顆星星 */
+.cr-room.fm-ame .cr-tybub > span, .cr-room.fm-kangel .cr-tybub > span { width: 10px !important; height: 9px !important; border-radius: 0 !important; -webkit-mask: var(--fm-heart) center / contain no-repeat; mask: var(--fm-heart) center / contain no-repeat; }
+.cr-room.fm-ame .cr-tybub > span { background: #FF4265 !important; filter: drop-shadow(0 0 3px rgba(255, 66, 101, .7)); }
+.cr-room.fm-kangel .cr-tybub > span { width: 11px !important; height: 11px !important; -webkit-mask-image: var(--fm-star); mask-image: var(--fm-star); }
+.cr-room.fm-kangel .cr-tybub > .d1 { background: #FF8CC6 !important; }
+.cr-room.fm-kangel .cr-tybub > .d2 { background: #B79BFF !important; }
+.cr-room.fm-kangel .cr-tybub > .d3 { background: #7CC8FF !important; }
+
+/* ===================== 二、換形態的按鈕 ===================== */
+.cr-fbtn { position: relative; overflow: hidden; border: 0; cursor: pointer; transition: transform .2s cubic-bezier(.2, .9, .3, 1), box-shadow .2s; -webkit-tap-highlight-color: transparent; }
+.cr-fbtn:active { transform: scale(.96); }
+.cr-fbtn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.cr-fbtn[data-to="kangel"] { color: #3B2A66; background: linear-gradient(110deg, #FFC4E3 0%, #DCCBFF 50%, #BCE2FF 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), 0 6px 18px -8px rgba(255, 140, 200, .9); }
+.cr-fbtn[data-to="ame"] { color: #FFD5DF; background: linear-gradient(110deg, #271017 0%, #4E1425 58%, #A51839 100%); box-shadow: inset 0 0 0 1px rgba(255, 66, 101, .5), 0 6px 18px -8px rgba(165, 24, 57, .9); }
+.cr-fbtn[data-to="ame"] svg { color: #FF4265; }
+.cr-fbtn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .55) 48%, transparent 66%); transform: translateX(-120%); animation: fmShine 3.6s ease-in-out 1s infinite; pointer-events: none; }
+.cr-fbtn[data-to="ame"]::after { background: linear-gradient(100deg, transparent 30%, rgba(255, 66, 101, .35) 48%, transparent 66%); }
+@keyframes fmShine { 0%, 62% { transform: translateX(-120%); } 82%, 100% { transform: translateX(120%); } }
+
+/* ===================== 三、IDENTITY SWITCHING ===================== */
+/* 糖糖 → 超天醬的前 0.3 秒：聊天室本身縮成一扇黑紅視窗（後面的列表先藏起來，只留暗底），0.3 秒碎掉；外框發光的那一圈是 .fmx-win */
+html.fmx-run-up div:has(> .cr-room) { background: #070305 !important; }
+html.fmx-run-up div:has(> .cr-room) > :not(.cr-room) { visibility: hidden !important; }
+html.fmx-run-up .cr-room { transform-origin: 50% 50%; animation: fmxShrink .3s cubic-bezier(.5, 0, .3, 1) both, fmxBreak .05s linear .3s forwards; }
+html.fmx-back .cr-room { animation: fmxRoomIn .4s cubic-bezier(.2, .9, .3, 1) .1s both; }
+@keyframes fmxShrink { from { transform: none; border-radius: 0; filter: brightness(1) saturate(1); } to { transform: scale(.86); border-radius: 34px; filter: brightness(.5) saturate(.85); } }
+@keyframes fmxBreak { to { opacity: 0; } }
+@keyframes fmxRoomIn { from { transform: scale(.95); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.fmx { position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; display: grid; place-items: center; pointer-events: auto; color: #FFD5DF;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; -webkit-user-select: none; user-select: none; }
+.fmx-down { background: #0C0709; color: #4A3B7A; animation: fmxIn .15s ease-out both; }
+.fmx > .fmx-a, .fmx > .fmx-k, .fmx > .fmx-edge, .fmx > .fmx-px { position: absolute; inset: 0; pointer-events: none; }
+.fmx-a { background: repeating-linear-gradient(0deg, rgba(255, 66, 101, .06) 0 1px, transparent 1px 3px), radial-gradient(110% 70% at 50% 42%, #4E1425 0%, #271017 46%, #10090C 100%); }
+.fmx-k { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cpath d='M20 10l1.8 6 6 1.8-6 1.8L20 25.6l-1.8-6-6-1.8 6-1.8z' fill='%23FFFFFF'/%3E%3Cpath d='M88 64l1.2 3.8 3.8 1.2-3.8 1.2L88 74l-1.2-3.8-3.8-1.2 3.8-1.2z' fill='%23FFFFFF' opacity='.8'/%3E%3Ccircle cx='60' cy='100' r='1.6' fill='%23FFFFFF'/%3E%3C/svg%3E") 0 0 / 120px 120px,
+  radial-gradient(60% 40% at 18% 14%, rgba(159, 216, 255, .95), transparent 70%), radial-gradient(55% 40% at 86% 30%, rgba(255, 179, 218, .9), transparent 70%),
+  radial-gradient(70% 45% at 50% 100%, rgba(201, 184, 255, .95), transparent 70%), linear-gradient(160deg, #FFE3F2 0%, #EDE4FF 45%, #DDF0FF 100%); }
+.fmx-ring { position: absolute; left: 50%; top: 46%; width: 0; height: 0; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; display: none; opacity: 0;
+  box-shadow: 0 0 0 3px #FFB3DA, 0 0 0 7px #DCCBFF, 0 0 0 11px #9FD8FF, 0 0 28px 14px rgba(255, 255, 255, .7); }
+.fmx-edge { background: radial-gradient(closest-side, transparent 0%, transparent 50%, rgba(78, 20, 37, .92) 78%, #10090C 100%); opacity: 0; transform: scale(2.6); }
+.fmx-win { position: absolute; display: none; pointer-events: none; box-shadow: 0 0 0 1.5px rgba(255, 66, 101, .85), 0 0 34px 4px rgba(255, 66, 101, .45), inset 0 0 44px rgba(255, 66, 101, .22); }
+.fmx-px i { position: absolute; background: var(--c); box-shadow: 0 0 8px var(--g); opacity: 0; }
+.fmx-mid { position: relative; width: 240px; height: 240px; display: grid; place-items: center; margin-top: -8vh; }
+.fmx-mid > .fmx-pic, .fmx-mid > .fmx-from { grid-area: 1 / 1; }
+.fmx-wings { position: absolute; left: 50%; top: 50%; width: 300px; height: 180px; margin: -132px 0 0 -150px; overflow: visible; opacity: 0; filter: drop-shadow(0 0 12px rgba(255, 255, 255, .9)) drop-shadow(0 0 28px rgba(201, 184, 255, .85)); }
+.fmx-wl, .fmx-wr { transform-box: view-box; transform-origin: 100px 64px; }
+.fmx-halo { transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 6px #FFF6D6); }
+.fmx-pic, .fmx-from { position: relative; z-index: 2; width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; font: 800 42px/1 -apple-system, sans-serif; color: #FFFFFF;
+  background: center / cover no-repeat, linear-gradient(135deg, #FFC4E3, #C9B8FF 55%, #9FD8FF); box-shadow: 0 0 0 3px rgba(255, 255, 255, .95), 0 0 0 8px rgba(255, 255, 255, .28), 0 0 40px rgba(255, 196, 227, .9); opacity: 0; }
+.fmx-down .fmx-pic { background-color: #4E1425; background-image: linear-gradient(135deg, #4E1425, #A51839); box-shadow: 0 0 0 3px #FF4265, 0 0 0 8px rgba(255, 66, 101, .22), 0 0 40px rgba(255, 66, 101, .6); }
+.fmx-heart { position: absolute; z-index: 3; width: 46px; height: 40px; fill: #FF4265; opacity: 0; }
+.fmx-live { position: absolute; z-index: 3; bottom: 14px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px 0 9px; border-radius: 11px;
+  font: 800 11px/1 ui-monospace, 'SFMono-Regular', Menlo, monospace; letter-spacing: .14em; color: #FFFFFF; background: linear-gradient(90deg, #FF7DBA, #A98BFF); box-shadow: 0 4px 14px -4px rgba(255, 125, 186, .9); opacity: 0; white-space: nowrap; }
+.fmx-live i { width: 7px; height: 7px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 6px #FFFFFF; }
+.fmx-lbl { position: absolute; left: 0; right: 0; bottom: 17%; display: flex; flex-direction: column; align-items: center; gap: 9px; text-align: center; }
+.fmx-lbl b { font: 800 13px/1 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; letter-spacing: .24em; padding-left: .24em; }
+.fmx-star { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; filter: drop-shadow(0 0 6px currentColor); animation: fmxTwinkle 1.6s ease-in-out infinite; }
+.fmx-bar { width: 190px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .22); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); overflow: hidden; }
+.fmx-bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, #FF4265, #FFB3DA 50%, #9FD8FF); animation: fmxBar 1.8s cubic-bezier(.3, .6, .4, 1) both; }
+.fmx-lbl small { font: 600 11px/1.3 ui-monospace, 'SFMono-Regular', Menlo, monospace; letter-spacing: .1em; opacity: .78; }
+.fmx-end { display: none; }
+
+/* 糖糖 → 超天醬：0–0.3 視窗收縮、愛心跳兩下停住／0.3 視窗和愛心碎成像素／0.6 粉藍帶著彩虹圈擴散／1.0 翅膀、光環／1.5 立繪／收尾亮 LIVE */
+.fmx-up .fmx-win { display: block; animation: fmxWin .3s cubic-bezier(.5, 0, .3, 1) both, fmxBreak .05s linear .3s forwards; }
+.fmx-up .fmx-heart { animation: fmxHeartStop .3s linear both, fmxShatter .08s ease-out .3s forwards; }
+.fmx-up .fmx-px i { animation: fmxShard .36s cubic-bezier(.2, .7, .35, 1) calc(.3s + var(--d)) both; }
+.fmx-up .fmx-a { opacity: 0; animation: fmxIn .2s ease-out .3s both; }
+.fmx-up .fmx-k { animation: fmxReveal .45s cubic-bezier(.5, 0, .25, 1) .6s both; }
+.fmx-up .fmx-ring { display: block; animation: fmxRing .45s cubic-bezier(.5, 0, .25, 1) .6s both; }
+.fmx-up .fmx-lbl { animation: fmxIn .2s ease-out .3s both, fmxInkUp .4s ease-in-out .6s both; }
+.fmx-up .fmx-wings { animation: fmxIn .2s ease-out 1s both; }
+.fmx-up .fmx-wl { animation: fmxWingL .5s cubic-bezier(.2, 1.25, .35, 1) 1s both; }
+.fmx-up .fmx-wr { animation: fmxWingR .5s cubic-bezier(.2, 1.25, .35, 1) 1s both; }
+.fmx-up .fmx-halo { animation: fmxHalo .4s cubic-bezier(.2, 1.3, .35, 1) 1.1s both; }
+.fmx-up .fmx-pic { animation: fmxPicPop .3s cubic-bezier(.2, 1.3, .3, 1) 1.5s both, fmxHold 1.2s ease-in-out 1.8s infinite; }
+.fmx-up.fmx-out .fmx-live { animation: fmxLiveOn .3s ease-out both; }
+
+/* 超天醬 → 糖糖：一開始是開台中的舞台（頭像、翅膀、光環、LIVE）／0–0.3 LIVE 熄滅／0.3 翅膀、光環、頭像化成電子碎片／0.6 粉藍收回中間／1.0 黑紅從邊緣漫進來／1.5 立繪／收尾紅色愛心亮起 */
+.fmx-down .fmx-k { animation: fmxIrisOut .45s cubic-bezier(.6, 0, .4, 1) .6s forwards; }
+.fmx-down .fmx-ring { display: block; animation: fmxRingIn .45s cubic-bezier(.6, 0, .4, 1) .6s both; }
+.fmx-down .fmx-live { opacity: 1; animation: fmxLiveOff .3s linear both, fmxLiveGone .2s ease-in .3s forwards; }
+.fmx-down .fmx-wings, .fmx-down .fmx-from { opacity: 1; animation: fmxDissolve .28s ease-in .3s forwards; }
+.fmx-down .fmx-px i { animation: fmxBit .36s linear calc(.3s + var(--d)) both; }
+.fmx-down .fmx-edge { animation: fmxEdge .5s cubic-bezier(.3, .7, .3, 1) 1s both; }
+.fmx-down .fmx-a { opacity: 0; animation: fmxIn .3s ease-in 1.2s both; }
+.fmx-down .fmx-lbl { animation: fmxInkDown .4s ease-in-out .6s both; }
+.fmx-down .fmx-pic { animation: fmxPicRise .3s ease-out 1.5s both, fmxHold 1.2s ease-in-out 1.8s infinite; }
+.fmx-down .fmx-heart { width: 30px; height: 26px; transform: translate(48px, 46px); filter: drop-shadow(0 0 8px rgba(255, 66, 101, .95)); }
+.fmx-down.fmx-out .fmx-heart { animation: fmxHeartOn .3s cubic-bezier(.2, 1.4, .3, 1) both; }
+
+/* 收尾（1.8–2.2）、沒換成功 */
+.fmx-out { animation: fmxGoneSoft .3s ease-in .18s both; }
+.fmx-out .fmx-bar i { animation: fmxBarEnd .2s ease-out both; }
+.fmx-out .fmx-sub { display: none; }
+.fmx-out .fmx-end { display: block; opacity: 1; animation: fmxIn .15s ease-out both; }
+.fmx-out .fmx-star { animation: fmxGone .2s ease-in both; }
+.fmx-err { animation: fmxGoneSoft .3s ease-in both; }
+
+@keyframes fmxIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fmxGone { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
+@keyframes fmxGoneSoft { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(1.04); visibility: hidden; } }
+@keyframes fmxReveal { from { clip-path: circle(0px at 50% 46%); } to { clip-path: circle(var(--fmx-r, 1200px) at 50% 46%); } }
+@keyframes fmxRing { 0% { width: 0; height: 0; opacity: 0; } 3% { opacity: 1; } 80% { opacity: 1; } 100% { width: calc(var(--fmx-r, 1200px) * 2); height: calc(var(--fmx-r, 1200px) * 2); opacity: 0; } }
+@keyframes fmxRingIn { 0% { width: calc(var(--fmx-r, 1200px) * 2); height: calc(var(--fmx-r, 1200px) * 2); opacity: 1; } 85% { opacity: 1; } 100% { width: 0; height: 0; opacity: 0; } }
+@keyframes fmxIrisOut { from { clip-path: circle(var(--fmx-r, 1200px) at 50% 46%); } to { clip-path: circle(0px at 50% 46%); } }
+@keyframes fmxWin { from { opacity: 0; transform: none; border-radius: 0; } 30% { opacity: 1; } to { opacity: 1; transform: scale(.86); border-radius: 34px; } }
+@keyframes fmxHeartStop {
+  0% { opacity: 0; transform: scale(.7); filter: drop-shadow(0 0 10px rgba(255, 66, 101, .95)) brightness(1); }
+  8% { opacity: 1; transform: scale(1); } 24% { transform: scale(1.24); } 38% { transform: scale(1); } 52% { transform: scale(1.14); }
+  66% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 10px rgba(255, 66, 101, .95)) brightness(1); }
+  100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 0 rgba(255, 66, 101, 0)) brightness(.5); } }
+@keyframes fmxShatter { from { opacity: 1; transform: scale(1); filter: brightness(.5); } to { opacity: 0; transform: scale(1.4); filter: brightness(.5); } }
+@keyframes fmxShard { 0% { opacity: 0; transform: none; } 1% { opacity: 1; transform: none; } 70% { opacity: .9; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(.4); } }
+@keyframes fmxBit { 0% { opacity: 0; transform: none; } 2% { opacity: 1; } 30% { opacity: .35; } 42% { opacity: 1; } 64% { opacity: .5; } 74% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.5); } }
+@keyframes fmxInkUp { from { color: #FFD5DF; } to { color: #5B4A8F; } }
+@keyframes fmxInkDown { from { color: #4A3B7A; } to { color: #FFD5DF; } }
+@keyframes fmxWingL { from { transform: scale(0, .55) rotate(24deg); } to { transform: none; } }
+@keyframes fmxWingR { from { transform: scale(0, .55) rotate(-24deg); } to { transform: none; } }
+@keyframes fmxHalo { from { opacity: 0; transform: translateY(10px) scale(.3); } to { opacity: 1; transform: none; } }
+@keyframes fmxPicPop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes fmxPicRise { from { opacity: 0; transform: translateY(16px); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
+@keyframes fmxHold { 0%, 100% { transform: none; } 50% { transform: scale(1.03); } }
+@keyframes fmxLiveOn { from { opacity: 0; transform: translateX(-50%) scale(.6); } to { opacity: 1; transform: translateX(-50%); } }
+@keyframes fmxLiveOff { 0% { opacity: 1; filter: grayscale(0) brightness(1); } 18% { opacity: .25; } 30% { opacity: 1; } 46% { opacity: .2; } 60% { opacity: .85; filter: grayscale(0) brightness(1); } 100% { opacity: .75; filter: grayscale(1) brightness(.8); } }
+@keyframes fmxLiveGone { from { opacity: .75; filter: grayscale(1) brightness(.8) blur(0); } to { opacity: 0; filter: grayscale(1) brightness(.8) blur(4px); } }
+@keyframes fmxDissolve { from { opacity: 1; transform: none; filter: drop-shadow(0 0 12px rgba(255, 255, 255, .9)) blur(0); } to { opacity: 0; transform: scale(1.18); filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0)) blur(8px); } }
+@keyframes fmxEdge { from { opacity: 0; transform: scale(2.6); } to { opacity: 1; transform: scale(1); } }
+@keyframes fmxHeartOn { from { opacity: 0; transform: translate(48px, 46px) scale(.3); } to { opacity: 1; transform: translate(48px, 46px); } }
+@keyframes fmxBar { from { width: 0; } to { width: 88%; } }
+@keyframes fmxBarEnd { from { width: 88%; } to { width: 100%; } }
+@keyframes fmxTwinkle { 0%, 100% { transform: rotate(0) scale(.9); opacity: .75; } 50% { transform: rotate(45deg) scale(1.08); opacity: 1; } }
+
+/* 減少動態：只淡入淡出，換好的畫面直接出現 */
+.fmx-calm, .fmx-calm * { animation: none !important; }
+.fmx-calm { animation: fmxIn .2s ease-out both !important; }
+.fmx-calm.fmx-up .fmx-k, .fmx-calm.fmx-down .fmx-a, .fmx-calm .fmx-pic { opacity: 1; }
+.fmx-calm.fmx-down .fmx-k { opacity: 0; }
+.fmx-calm.fmx-up .fmx-lbl { color: #5B4A8F; }
+.fmx-calm.fmx-down .fmx-lbl { color: #FFD5DF; }
+.fmx-calm :is(.fmx-heart, .fmx-live, .fmx-wings, .fmx-star, .fmx-from, .fmx-win, .fmx-px, .fmx-ring) { display: none; }
+.fmx-calm .fmx-bar i { width: 100%; }
+.fmx-calm.fmx-out, .fmx-calm.fmx-err { animation: fmxGone .25s ease-in both !important; }
+@media (prefers-reduced-motion: reduce) {
+  html.fmx-run-up .cr-room, html.fmx-back .cr-room, .cr-fbtn::after, .cr-room.fm-ame .cr-who-n::after { animation: none !important; }
+}
