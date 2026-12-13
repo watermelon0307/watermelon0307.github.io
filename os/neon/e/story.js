@@ -142,12 +142,18 @@
       document.addEventListener('keydown', this.keyH, true);
     },
     close() { if (this.keyH) document.removeEventListener('keydown', this.keyH, true); this.keyH = null; this.next = null; if (this.el) this.el.remove(); this.el = null; const t = this.host && this.host.querySelector('.ns-title'); if (t) t.remove(); },
+    lift() {                                               // 對話框蓋到房間下緣（人物的腳）時，把房間再往上抬一點；只增不減，免得畫面忽上忽下
+      const root = this.host, box = this.el && this.el.querySelector('.ns-box'); if (!root || !root.classList || !root.classList.contains('nv-cut') || !box || box.hidden) return;
+      const sg = root.querySelector('.nv-stage'), rm = root.querySelector('.nv-room'); if (!sg || !rm) return;
+      const cur = parseFloat(root.style.getPropertyValue('--cut-lift')) || 0, slack = (sg.clientHeight - rm.offsetHeight) / 2, base = sg.getBoundingClientRect().top + slack + rm.offsetHeight;
+      const need = Math.round(base - box.getBoundingClientRect().top + 8), next = Math.min(need, Math.round(slack + rm.offsetHeight * 0.3)); if (next > cur) root.style.setProperty('--cut-lift', next + 'px');
+    },
     say(who, text, ex, op) {
       const el = this.el; if (!el) return Promise.resolve(); const q = person(who), box = el.querySelector('.ns-box'), fc = el.querySelector('.ns-face'), nm = el.querySelector('.ns-name'), tx = el.querySelector('.ns-text'), ch = el.querySelector('.ns-ch');
       ch.textContent = ''; el.classList.remove('has-ch'); el.classList.toggle('narr', !q); el.classList.toggle('me', !!(q && q.me)); box.hidden = false;
       if (q) { const c = faceOf(who, ex || 'smile'), g = fc.getContext('2d'); g.clearRect(0, 0, 256, 256); if (c) g.drawImage(c, 0, 0, 256, 256); fc.hidden = !c;
         nm.firstChild.textContent = (op && op.as) || q.n; nm.lastChild.textContent = op && op.as ? '' : q.role; nm.hidden = false; } else { fc.hidden = true; nm.hidden = true; }
-      text = fmt(text); const chars = Array.from(text);
+      text = fmt(text); const chars = Array.from(text); tx.textContent = text; this.lift();
       return new Promise(res => {
         let k = 0, tm = 0, done = false;
         const fin = () => { clearInterval(tm); tx.textContent = text; done = true; el.classList.add('wait'); };
@@ -163,6 +169,7 @@
       return new Promise(res => {
         opts.forEach((o, i) => ch.append(h('button', { class: 'ns-opt', type: 'button', 'aria-disabled': o.why ? 'true' : 'false', onclick: e => { e.stopPropagation(); if (o.why) { try { N().sfx('error'); } catch (x) { /* 略過 */ } return; } try { N().sfx('click'); } catch (x) { /* 略過 */ } ch.textContent = ''; el.classList.remove('has-ch'); res(i); } },
           [h('kbd', { text: i + 1, 'aria-hidden': 'true' }), h('span', { text: fmt(o.t) }), o.why ? h('em', { text: o.why }) : o.note ? h('small', { text: o.note }) : null])));
+        this.lift();
         const b = ch.querySelector('button:not([aria-disabled="true"])'); if (b) setTimeout(() => { try { b.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 30);
       });
     },
@@ -227,7 +234,7 @@
       await DLG.say(op.who || '', op.t, op.ex, op);
     }
     effects(op, ctx.b);
-    if (op.game) { if (ctx.dry) { ctx.score = ctx.gameScore != null ? ctx.gameScore : 100; return { sub: ctx.score >= (op.game.pass || 60) ? op.win : op.lose }; } const M = window.NEON_MINI; let r = null; try { DLG.el.hidden = true; r = M ? await M.play(op.game, { host: (st && st.root()) || DLG.host, title: op.game.title || ctx.b.s.n }) : { score: 100 }; } catch (e) { r = null; } if (DLG.el) DLG.el.hidden = false; const sc = r ? r.score : 0; ctx.score = sc; return { sub: sc >= (op.game.pass || 60) ? op.win : op.lose }; }
+    if (op.game) { if (ctx.dry) { ctx.score = ctx.gameScore != null ? ctx.gameScore : 100; return { sub: ctx.score >= (op.game.pass || 60) ? op.win : op.lose }; } const M = window.NEON_MINI; let r = null; if (DLG.host && DLG.host.querySelector('.ns-fade')) await DLG.fade(false); /* 黑幕會蓋住小遊戲：先淡入 */ try { DLG.el.hidden = true; r = M ? await M.play(op.game, { host: (st && st.root()) || DLG.host, title: op.game.title || ctx.b.s.n }) : { score: 100 }; } catch (e) { r = null; } if (DLG.el) DLG.el.hidden = false; const sc = r ? r.score : 0; ctx.score = sc; return { sub: sc >= (op.game.pass || 60) ? op.win : op.lose }; }
     if (op.ending) { const s = S(); s.e[ctx.b.s.id] = { id: op.ending, t: fmt(op.name || ''), d: L().day }; ctx.ended = true; await DLG.title({ kicker: 'ENDING', t: op.name || ctx.b.s.n, sub: op.sub || ctx.b.s.n, ending: true }); }
     if (op.ch) {
       const opts = op.ch.filter(o => !o.if || !test(o.if)).map(o => ({ o, t: o.t, note: o.note, why: o.need ? test(o.need).replace(/^~/, '') : '' }));

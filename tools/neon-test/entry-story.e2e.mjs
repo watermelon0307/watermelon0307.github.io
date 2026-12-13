@@ -178,7 +178,7 @@ const SIM = async (seed, days) => {
       if (NV._ui().ri !== ri) { for (let i = 1; i <= ri; i++) { const nd = v.rooms[i].need; if (nd) { if (nd.flag) vs.f[nd.flag] = 1; if (nd.item) for (const k of Object.keys(nd.item)) l.inv[k] = Math.max(l.inv[k] || 0, nd.item[k]); if (nd.skill) { l.skill = l.skill || {}; for (const k of Object.keys(nd.skill)) l.skill[k] = Math.max(l.skill[k] || 0, nd.skill[k]); } } } NV._goRoom(ri); }
       return NV._ui().ri === ri;
     };
-    const beats = NS._beats(), SLOTS = [570, 810, 990, 1170, 1350];
+    const beats = NS._beats(), SLOTS = [90, 570, 810, 990, 1170, 1350, 1410];    // 凌晨 1:30 到晚上 23:30
     for (let d = 0; d < days; d++) {
       for (const slot of SLOTS) {
         l.min = slot; NS.tick();
@@ -216,6 +216,17 @@ ok(QUICK || multi >= 3, '不同的選擇真的走到不同的結局（' + multi 
 /* ---------- 五、每一段、各種選擇 ---------- */
 section('五、每一段都在不同狀態下試演（不開畫面，只跑劇本與結果）');
 const C = await newPage(); page = C.page; await settle(page, 'green');
+const gate = await page.evaluate(() => {                     // 有時間條件的段落：那段時間真的去得了嗎
+  const NV = window.NEON_VENUES, NS = window.NEON_STORY, l = window.NNC.life(), m0 = l.min, bad = [];
+  const inH = (r, hr) => { const a = r[0], z = r[1]; if (z > 24) return hr >= a || hr < z - 24; return a <= z ? hr >= a && hr < z : hr >= a || hr < z; };
+  for (const b of NS._beats()) { const w = b.when || {}; if (!w.hour) continue; let did = b.at && b.at.did, vid = b.at && b.at.vid; const npc = b.at && b.at.npc;
+    if (npc && !vid) { const e = NV.npc(npc); if (e) { did = e.did; vid = e.vid; } } if (!vid) continue;
+    const v = NV.list(did).find((q) => q.id === vid); let n = 0;
+    for (let m = 0; m < 1440; m += 30) { if (!inH(w.hour, m / 60)) continue; l.min = m; let fine = NV.isOpen(v); if (fine && npc) { const wh = NV.npcWhere(npc); fine = !!(wh && wh.did === did && wh.vid === vid); } if (fine) n++; }
+    if (!n) bad.push(b.key); }
+  l.min = m0; return bad;
+});
+ok(!gate.length, '有時間條件的段落：那段時間場所有開、要找的人也在', gate);
 const dry = await page.evaluate(async () => {
   window.__storyNoAuto = true; const NS = window.NEON_STORY, NV = window.NEON_VENUES, beats = NS._beats(), l = window.NNC.life(); if (NV.active()) NV.close(true);
   const flags = new Set(), items = new Set(); const walk = (sc) => { for (const op of sc || []) { if (!op) continue; for (const f of [].concat(op.flag || [])) flags.add(f); for (const k of Object.keys(op.take || {})) items.add(k); for (const k of ['then', 'else', 'win', 'lose']) if (op[k]) walk(op[k]); for (const c of op.ch || []) { for (const f of [].concat(c.flag || [])) flags.add(f); for (const k of Object.keys(c.take || {})) items.add(k); for (const k of Object.keys((c.need || {}).item || {})) items.add(k); walk(c.then); } } };

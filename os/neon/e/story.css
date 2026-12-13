@@ -28,7 +28,7 @@
 .ns-name small { font-size: 12px; color: #A9A4D0; letter-spacing: .08em; }
 .ns-text { min-height: 3.4em; margin: 0; font-size: 17px; line-height: 1.7; letter-spacing: .02em; white-space: pre-wrap; text-wrap: pretty; }
 .ns-dlg.narr .ns-box { justify-content: center; }
-.ns-dlg.narr .ns-text { color: #CFCBEE; font-size: 16px; padding: 4px 8px 0; min-height: 2.6em; }
+.ns-dlg.narr .ns-text { color: #CFCBEE; font-size: 16px; padding: 4px 62px 0 8px; min-height: 2.6em; }   /* 右邊留給「略過」 */
 .ns-dlg.narr .ns-text::before { content: '▍'; color: var(--cy-c); margin-right: 6px; }
 .ns-next { position: absolute; right: 16px; bottom: 10px; font-style: normal; font-size: 12px; color: var(--cy-y); opacity: 0; }
 .ns-dlg.wait:not(.has-ch) .ns-next { opacity: 1; animation: nsBlink 1s steps(2) infinite; }
