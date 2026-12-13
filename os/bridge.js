@@ -197,6 +197,68 @@
   });
   window.addEventListener('wos:unpark', function () { setParked(false); try { document.dispatchEvent(new CustomEvent('wos:shown')); } catch (e) {} });
 
+  // ---------- 看不見的動畫先歇著：藏起來的那一層（visibility:hidden、透明度 0、display:none 的來電卡、紅包、通話畫面…）
+  //            裡面的循環動畫，瀏覽器照樣每一格都算（動到陰影、背景位置的還要每一格重畫）。找到就暫停，露出來接著動。
+  //            只管「無限循環」的 CSS 動畫；一次性的進場動畫、頁面用 JS 開的動畫、頁面自己暫停的都不碰。
+  //            自己或外層正在用動畫改透明度／visibility（閃爍、淡入淡出）的不算藏起來 ----------
+  (function () {
+    if (!document.getAnimations || !window.CSSAnimation) return;
+    var held = new Set(), kfMemo = new Map(), queued = 0;
+    function fades(a) {   // 這個動畫會不會動到透明度／visibility → 1 透明度、2 visibility、3 都有
+      var ef = a.effect, k = a.animationName || ('~' + (a.transitionProperty || ''));
+      if (a.transitionProperty) return a.transitionProperty === 'opacity' ? 1 : a.transitionProperty === 'visibility' ? 2 : a.transitionProperty === 'all' ? 3 : 0;
+      if (kfMemo.has(k)) return kfMemo.get(k);
+      var v = 0; try { ef.getKeyframes().forEach(function (kf) { if ('opacity' in kf) v |= 1; if ('visibility' in kf) v |= 2; }); } catch (e) { v = 3; }
+      kfMemo.set(k, v); return v;
+    }
+    function scan() {
+      queued = 0;
+      if (gated() || document.hidden) return;   // 整頁看不見時 bridge.css 已經全部暫停
+      var list; try { list = document.getAnimations(); } catch (e) { return; }
+      if (!list.length) { held.clear(); return; }
+      var fadeO = new Set(), fadeV = new Set(), cs = new Map(), i, a, t;
+      for (i = 0; i < list.length; i++) {
+        a = list[i]; t = a.effect && a.effect.target; if (!t || a.playState === 'finished' || a.playState === 'idle') continue;
+        var fl = fades(a); if (fl & 1) fadeO.add(t); if (fl & 2) fadeV.add(t);
+      }
+      var style = function (n) { var c = cs.get(n); if (!c) { c = getComputedStyle(n); cs.set(n, c); } return c; };
+      var seen = function (el) {
+        if (!el.isConnected || !el.getClientRects().length) return false;   // display:none
+        var animV = false;
+        for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+          if (fadeV.has(n)) animV = true;
+          if (!fadeO.has(n) && style(n).opacity === '0') return false;
+        }
+        return animV || style(el).visibility === 'visible';
+      };
+      var keep = new Set();
+      for (i = 0; i < list.length; i++) {
+        a = list[i]; if (!(a instanceof window.CSSAnimation)) continue;
+        t = a.effect && a.effect.target; if (!t) continue;
+        var mine = held.has(a);
+        if (!mine) { if (a.playState !== 'running') continue; var tm = a.effect.getComputedTiming(); if (tm.iterations !== Infinity) continue; }
+        var vis = seen(t);
+        if (!vis) { if (a.playState === 'running') { try { a.pause(); } catch (e) { continue; } } keep.add(a); }
+        else if (mine && a.playState === 'paused') {
+          // 露出來了：頁面的 CSS 沒有要它暫停才接著動（唱片停著不轉那種，留給頁面自己管）
+          var ps = ''; try { ps = getComputedStyle(t, a.effect.pseudoElement || null).animationPlayState; } catch (e) { ps = ''; }
+          if (ps.indexOf('paused') < 0) { try { a.play(); } catch (e) {} }
+        }
+      }
+      held = keep;
+    }
+    var last = 0;
+    function soon() { if (queued) return; queued = 1; setTimeout(function () { last = Date.now(); scan(); }, Math.max(34, 140 - (Date.now() - last))); }   // 連續在變的時候最多每 140 毫秒看一次
+    // 什麼時候看一次：有東西開始變（淡入、滑出）、點了畫面、從被蓋住回來；平常每 1.5 秒一次
+    ['transitionrun', 'transitionend', 'animationstart'].forEach(function (ev) { document.addEventListener(ev, soon, true); });
+    ['click', 'pointerup', 'keyup'].forEach(function (ev) { document.addEventListener(ev, function () { setTimeout(soon, 80); }, true); });
+    document.addEventListener('wos:uncovered', soon);
+    window.addEventListener('wos:unpark', soon);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) soon(); });
+    setInterval(function () { if (!gated() && !document.hidden) scan(); }, 1500);
+    window.__wosRest = { scan: scan, held: function () { return held.size; } };
+  })();
+
   // ---------- 等比縮放 ----------
   var root = null;
   // 螢幕大小 → 畫面比例與設計稿寬度（外殼 warmth-os.js 的 geom() 用同一套算法，兩邊要一起改）
