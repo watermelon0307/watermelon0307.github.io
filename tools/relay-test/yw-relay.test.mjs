@@ -68,4 +68,10 @@ for (const token of ['', 'jwt-expired']) {
   const { fx } = boot({ token: 'jwt-user', direct: cors, relay: async () => R(404, { msg: 'not found' }) });
   await assert.rejects(fx(URL1, init), (e) => e.ywRelay === 'missing');
 }
+// 沒有 relay 標頭時，區分暫時錯誤與缺少部署。不要洩漏上游本文，也不重送。
+for (const [status, kind] of [[408, 'timeout'], [429, 'rate'], [502, 'server'], [503, 'server'], [504, 'timeout'], [546, 'server'], [200, 'unreachable']]) {
+  const { fx, calls } = boot({ token: 'jwt-user', direct: cors, relay: async () => R(status, { message: 'private-body' }) });
+  await assert.rejects(fx.viaRelay(URL1, init), e => e.ywRelay === kind && e.status === status && !/部署|private-body/.test(e.message));
+  assert.equal(calls.length, 1);
+}
 console.log('yw-relay ok');

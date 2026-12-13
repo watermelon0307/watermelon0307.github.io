@@ -1905,18 +1905,37 @@
       stop.addEventListener("click", () => { carryStop(); toast("已停止播放"); });
       document.body.appendChild(stop);
     }
+    // timeupdate 只改變進度，不應重建封面、重啟旋轉動畫或觸發版面測量。
+    let lastPill = "", positionFrame = 0;
+    function positionStop() {
+      if (positionFrame || !mpill || mpill.hidden || !carry) return;
+      positionFrame = requestAnimationFrame(() => {
+        positionFrame = 0;
+        const stop = document.getElementById("wos-mstop");
+        if (!stop || stop.hidden) return;
+        const left = Math.round(mpill.getBoundingClientRect().right + 6) + "px";
+        if (stop.style.left !== left) stop.style.left = left;
+      });
+    }
+    window.addEventListener("resize", positionStop);
     function renderPill() {
       if (!mpill) return;
       const s = state.song;
-      // 靈動島開著時由它顯示正在播放，這顆膠囊就不重複出現
-      mpill.hidden = open || !s || !(frame2 || carry) || !!(window.WarmthIsland && window.WarmthIsland.showsMusic());
-      // 膠囊旁邊的「停止」：離開音樂頁後外殼接著播的歌，在任何畫面都能直接停掉（不用回到音樂頁）
-      const stop = document.getElementById("wos-mstop");
-      if (stop) { stop.hidden = mpill.hidden || !carry; if (!stop.hidden) requestAnimationFrame(() => { stop.style.left = Math.round(mpill.getBoundingClientRect().right + 6) + "px"; }); }
-      if (!s) return;
+      const hidden = open || !s || !(frame2 || carry) || !!(window.WarmthIsland && window.WarmthIsland.showsMusic());
+      if (mpill.hidden !== hidden) mpill.hidden = hidden;
+      const stop = document.getElementById("wos-mstop"), hideStop = hidden || !carry;
+      if (stop && stop.hidden !== hideStop) { stop.hidden = hideStop; positionStop(); }
+      if (!s) {
+        if (lastPill) { mpill.replaceChildren(); lastPill = ""; }
+        return;
+      }
       mpill.classList.toggle("pl", !!state.playing);
+      const key = JSON.stringify([s.name, s.artist, s.cover, shareTo?.name, carry?.together]);
+      if (key === lastPill) return;
+      lastPill = key;
       mpill.setAttribute("aria-label", `打開播放器：${s.name || ""}`);
       mpill.innerHTML = (s.cover ? `<img alt="" src="${esc(s.cover)}">` : '<span class="cv"></span>') + `<span>${esc(s.name || "")}<small>${esc(s.artist || "")}${shareTo ? " · 和 " + esc(shareTo.name) + " 一起聽" : (carry && carry.together ? " · 和 " + esc(carry.together) + " 一起聽" : "")}</small></span>`;
+      positionStop();
     }
     function setupHtml(cfg, msg) {
       return `<div class="wosm-bar"><b>網易雲 · 雲端播放器</b><button type="button" data-m="close">關閉</button></div>

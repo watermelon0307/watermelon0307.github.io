@@ -120,7 +120,22 @@
   var playing = new Set();
   try {
     var MP = HTMLMediaElement.prototype, op = MP.play;
-    if (!MP.__wosBridge) { MP.play = function () { playing.add(this); return op.apply(this, arguments); }; Object.defineProperty(MP, '__wosBridge', { value: true }); }
+    if (!MP.__wosBridge) {
+      // 音訊播放結束就釋放參照，避免逐則朗讀時累積 Audio 元素。重播會重新加入。
+      function releaseMedia() {
+        if (this.paused || this.ended || this.error) playing.delete(this);
+      }
+      MP.play = function () {
+        var media = this, result = op.apply(media, arguments);
+        playing.add(media);
+        ['pause', 'ended', 'error', 'emptied'].forEach(function (name) {
+          media.addEventListener(name, releaseMedia);
+        });
+        if (result && result.catch) result.catch(function () { releaseMedia.call(media); });
+        return result;
+      };
+      Object.defineProperty(MP, '__wosBridge', { value: true });
+    }
   } catch (e) { /* 略過 */ }
   // ---------- 看不見的時候不畫：被收到背景（park）或被別的 App 蓋住（cover）時，CSS 動畫暫停（bridge.css）、
   //            requestAnimationFrame 的回呼先排隊，露出來時一次放出（畫面停在原本那一格，接著動）。
@@ -231,20 +246,24 @@
     if (H > kbMaxH) kbMaxH = H;
     return kbMaxH - H >= 120;
   }
+  function setVar(style, key, value) {
+    if (style.getPropertyValue(key) !== value) style.setProperty(key, value);
+  }
   function fit() {
     var W = window.innerWidth || DESIGN_W, H = window.innerHeight || DESIGN_H, g;
     // 螢幕屬於哪一類：頁面可以用 html[data-wos-size="desk"] 這樣寫自己的版面
-    document.documentElement.setAttribute('data-wos-size', W >= 1024 ? 'desk' : W >= 600 ? 'tab' : 'phone');
+    var size = W >= 1024 ? 'desk' : W >= 600 ? 'tab' : 'phone';
+    if (HTML.getAttribute('data-wos-size') !== size) HTML.setAttribute('data-wos-size', size);
     if (FLEX) {                       // 自己排版：不縮放，整個視窗就是畫布
-      document.documentElement.classList.add('wos-flex');
+      if (!HTML.classList.contains('wos-flex')) HTML.classList.add('wos-flex');
       g = { s: 1, h: H, x: 0, dw: W };
     } else g = sizing(W, H);
     var st = document.documentElement.style;
-    st.setProperty('--wos-s', String(g.s));
-    st.setProperty('--wos-h', g.h.toFixed(2) + 'px');
-    st.setProperty('--wos-x', g.x.toFixed(2) + 'px');
-    st.setProperty('--wos-vh', g.h.toFixed(2));
-    st.setProperty('--wos-dw', g.dw.toFixed(2) + 'px');
+    setVar(st, '--wos-s', String(g.s));
+    setVar(st, '--wos-h', g.h.toFixed(2) + 'px');
+    setVar(st, '--wos-x', g.x.toFixed(2) + 'px');
+    setVar(st, '--wos-vh', g.h.toFixed(2));
+    setVar(st, '--wos-dw', g.dw.toFixed(2) + 'px');
     document.documentElement.classList.toggle('wos-wide', !FLEX && g.dw > DESIGN_W + 1);
   }
   function findRoot() {
@@ -303,10 +322,11 @@
     t.scrollTop = 0; t.scrollLeft = 0;
   }, true);
   gateTick = function () {
-    if (gated()) { if (fitIv) { clearInterval(fitIv); fitIv = 0; } }
+    if (gated() || document.hidden) { if (fitIv) { clearInterval(fitIv); fitIv = 0; } }
     else if (!fitIv) { fitTick(); fitIv = setInterval(fitTick, 400); }
   };
 
+  document.addEventListener('visibilitychange', gateTick);
   // ---------- 小提示 ----------
   var toastEl = null, toastT = 0;
   function toast(msg, ms) {
@@ -331,8 +351,8 @@
     H.classList.toggle('wos-dskin', on);
     if (!on) return;
     var th = dreamTheme(), C = DREAM_PAL[th];
-    H.setAttribute('data-dream', th);
-    Object.keys(C).forEach(function (k) { H.style.setProperty('--d-' + k, C[k]); });
+    if (H.getAttribute('data-dream') !== th) H.setAttribute('data-dream', th);
+    Object.keys(C).forEach(function (k) { setVar(H.style, '--d-' + k, C[k]); });
   }
   dreamSkin();
   window.addEventListener('storage', function (e) { if (e.key === 'warmth.intro.settings' || e.key === 'warmth.dream.ui') dreamSkin(); });
@@ -720,7 +740,49 @@
   }
   document.addEventListener('wos:mounted', function () { setTimeout(runAdapters, 0); });
 
+  // 私聊和群聊的未送出文字只留在當前分頁，不寫入聊天、雲端備份或 AI 記憶。
+  function draftStore(kind, max) {
+    var pending = new Map(), timer, fallback = new Map();
+    function key(id) {
+      var uid;
+      try { uid = JSON.parse(localStorage.getItem('yowen_session') || '{}').id; } catch (e) {}
+      return 'yw.tabDraft.' + JSON.stringify([uid || '', kind, String(id)]);
+    }
+    function flush() {
+      clearTimeout(timer);
+      pending.forEach(function (value, k) {
+        try {
+          if (value) sessionStorage.setItem(k, value);
+          else sessionStorage.removeItem(k);
+          fallback.delete(k);
+        } catch (e) { fallback.set(k, value); }
+      });
+      pending.clear();
+    }
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('wos:hidden', flush);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
+    return {
+      get: function (id) {
+        if (!id) return '';
+        var k = key(id);
+        if (pending.has(k)) return pending.get(k);
+        if (fallback.has(k)) return fallback.get(k);
+        try { return (sessionStorage.getItem(k) || '').slice(0, max); } catch (e) { return ''; }
+      },
+      set: function (id, text) {
+        if (!id) return;
+        var value = String(text || '').slice(0, max);
+        pending.set(key(id), value);
+        clearTimeout(timer);
+        if (!value) flush();
+        else timer = setTimeout(flush, 250);
+      }
+    };
+  }
+
   window.WOS = {
+    draftStore: draftStore,
     /** 開場主題風格：theme()、on()、pal()（顏色是 'r,g,b' 字串） */
     dream: DREAM,
     /** 由各畫面的 Component 建構子呼叫 */

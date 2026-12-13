@@ -509,6 +509,9 @@
     return s % 10 === 0;
   }
   var SECRET = [
+    // 優先遮掉整段憑證，避免只遮掉中間一段而留下其餘內容。
+    { k: 'key', re: /\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{12,}/gi },
+    { k: 'key', re: /(?:\b(?:api[_ -]?key|access[_ -]?token|refresh[_ -]?token|client[_ -]?secret)|API\s*(?:金鑰|密鑰|密钥))["']?\s*[:：=]\s*["']?[A-Za-z0-9._~+/=-]{8,}/gi },
     { k: 'card', re: /(?:\d[ \-]?){12,18}\d/g, ok: function (m) { var d = m.replace(/\D/g, ''); return d.length >= 13 && d.length <= 19 && luhn(d); } },
     { k: 'key', re: /(?:sk-[A-Za-z0-9_\-]{16,}|sk_(?:live|test)_[A-Za-z0-9]{10,}|AIza[0-9A-Za-z_\-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[abprs]-[A-Za-z0-9\-]{10,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{6,})/g },
     { k: 'token', re: /(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{32,}/g },

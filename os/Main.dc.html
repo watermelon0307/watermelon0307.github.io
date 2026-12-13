@@ -11,6 +11,7 @@
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Main"></script>
+<script src="voice-stream.js"></script>
 <script src="adapters.js"></script>
 <script src="wall-lib.js"></script><!-- 自己上傳過的聊天背景（「我的」分類，IndexedDB） -->
 <script src="lib/dc-runtime.js"></script>
@@ -1116,7 +1117,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
   </div></sc-if>
   <sc-if value="{{stkd.on}}" hint-placeholder-val="{{false}}"><button class="skbk d" aria-label="關閉表情詳情" sc-camel-on-click="{{stkd.close}}"></button><div class="sksh d gls" role="dialog" aria-label="表情 {{stkd.n}}">
     <div class="cpg"></div>
-    <div class="stkdv"><img src="{{stkd.url}}" alt="{{stkd.n}}" width="{{stkd.w}}" height="{{stkd.h}}" style="width: {{stkd.w}}px; height: {{stkd.h}}px"></div>
+    <div class="stkdv"><img loading="lazy" decoding="async" src="{{stkd.url}}" alt="{{stkd.n}}" width="{{stkd.w}}" height="{{stkd.h}}" style="width: {{stkd.w}}px; height: {{stkd.h}}px"></div>
     <div class="stkdh"><b>{{stkd.n}}</b></div>
     <div class="stkdt"><sc-for list="{{stkd.tags}}" as="dtg" hint-placeholder-count="2"><span>{{dtg.t}}</span></sc-for></div>
     <sc-if value="{{stkd.hasWhy}}" hint-placeholder-val="{{false}}"><div class="stkwhy">{{stkd.why}}</div></sc-if>
@@ -1131,7 +1132,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
   <sc-if value="{{stke.on}}" hint-placeholder-val="{{false}}"><button class="skbk e" aria-label="關閉表情編輯" sc-camel-on-click="{{stke.close}}"></button><div class="sksh e gls ns" role="dialog" aria-label="編輯表情">
     <div class="cpg"></div>
     <div class="skeh">
-      <span class="skev"><img src="{{stke.url}}" alt="" width="{{stke.w}}" height="{{stke.h}}" style="width: {{stke.w}}px; height: {{stke.h}}px"></span>
+      <span class="skev"><img loading="lazy" decoding="async" src="{{stke.url}}" alt="" width="{{stke.w}}" height="{{stke.h}}" style="width: {{stke.w}}px; height: {{stke.h}}px"></span>
       <div style="flex: 1; min-width: 0"><label class="sklab" for="stkname">名稱</label><input id="stkname" class="mfld" value="{{stke.n}}" sc-camel-on-change="{{stke.onN}}" maxlength="12" placeholder="{{stke.n0}}" autocomplete="off"></div>
     </div>
     <div class="sklab"><span>場合 · 角色會依這些挑表情</span><b>{{stke.cnt}}</b></div>

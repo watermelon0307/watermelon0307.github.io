@@ -216,7 +216,7 @@
   function setCfg(o) { var c = cfg(); if (o && o.mode) c.mode = o.mode === 'local' ? 'local' : 'auto'; if (o && o.model !== undefined) c.model = str(o.model).trim().slice(0, 80); ls(LSK, c); return c; }
   // 每位角色的開關（預設開）：warmth.vec.on { off: { 角色 id: 1 } }
   function enabled(cid) { var o = ls(ONK); return !!cid && !(o && o.off && o.off[cid]); }
-  function setEnabled(cid, on) { var o = ls(ONK) || {}; o.off = o.off || {}; if (on) delete o.off[cid]; else o.off[cid] = 1; ls(ONK, o); }
+  function setEnabled(cid, on) { if (!on) { delete LAST[cid]; delete queue[cid]; } var o = ls(ONK) || {}; o.off = o.off || {}; if (on) delete o.off[cid]; else o.off[cid] = 1; ls(ONK, o); }
 
   /* ================= 頁內後端 ================= */
   var APP = null;
@@ -430,6 +430,7 @@
   function putAll(cid, recs) {
     if (!recs.length) return Promise.resolve();
     return load(cid).then(function (m) {
+      if (HOLD[cid] || !allowed(cid)) return;
       recs.forEach(function (r) { m.set(r.k, r); });
       return tx('readwrite', function (s) { recs.forEach(function (r) { s.put(r); }); }).catch(function () { /* 只留在記憶體裡也能用 */ });
     });
@@ -450,11 +451,18 @@
     if (!conf.ok) return Promise.resolve(0);
     var need = recs.filter(function (r) { return r.as !== conf.sig; }), done = 0, B = 64;
     function step(i) {
-      if (i >= need.length) return Promise.resolve(done);
+      if (i >= need.length || HOLD[cid] || !allowed(cid)) return Promise.resolve(done);
       var part = need.slice(i, i + B);
       return embedApi(conf, part.map(function (r) { return r.text; }), 30000).then(function (vs) {
-        part.forEach(function (r, j) { r.av = vs[j]; r.as = conf.sig; }); done += part.length;
-        return putAll(cid, part).then(function () { onStep && onStep(done, need.length); return step(i + B); });
+        // 等待雲端計算期間可能已編輯、刪除或重建，舊向量不能把過期資料寫回。
+        return load(cid).then(function (m) {
+          var current = part.filter(function (r, j) {
+            if (m.get(r.k) !== r) return false;
+            r.av = vs[j]; r.as = conf.sig; return true;
+          });
+          done += current.length;
+          return putAll(cid, current);
+        }).then(function () { onStep && onStep(done, need.length); return step(i + B); });
       }, function () { return done; });
     }
     return step(0);
@@ -509,13 +517,17 @@
         convOwners(m.conversationId).forEach(function (cid) {
           if (m.sender !== 'user' && m.sender !== cid) return;
           var k = key(cid, 'msg', m.id), t = msgText(m);
-          if (!t || !allowed(cid)) { delKeys(cid, [k]); return; }
+          if (ev.type === 'message_update') invalidateNote(cid, [m.id]);
+          if (queue[cid]) delete queue[cid][k];
+          if (ev.type === "message") delete HOLD[cid];
+          if (!t || !allowed(cid) || HOLD[cid]) { delKeys(cid, [k]); return; }
           (queue[cid] = queue[cid] || {})[k] = rec(cid, 'msg', { id: String(m.id), conv: String(m.conversationId), sender: m.sender, at: Number(m.createdAt) || now() }, t);
           clearTimeout(qT); qT = setTimeout(flush, 1500);
         });
       } else if (ev.type === 'messages_removed') {
         if (!Array.isArray(ev.ids)) return;
         convOwners(ev.conversationId).forEach(function (c2) {
+          invalidateNote(c2, ev.ids);
           if (queue[c2]) ev.ids.forEach(function (id) { delete queue[c2][key(c2, 'msg', id)]; });
           delKeys(c2, ev.ids.map(function (id) { return key(c2, 'msg', id); }));
         });
@@ -540,6 +552,7 @@
     if (APP && type === 'msg') { var r2 = q1('SELECT conversation_id FROM messages WHERE id = ?', id); cids0 = r2 ? convOwners(r2.conversation_id) : null; if (cids0 && cids0.length) cid = cids0[0]; else cids0 = null; }
     var cids = cids0 || (cid ? [cid] : Object.keys(CACHE));
     return Promise.all(cids.map(function (c) {
+      invalidateNote(c, [id]);
       var k = key(c, type, id);
       if (queue[c]) delete queue[c][k];
       return delKeys(c, [k]);
@@ -550,7 +563,7 @@
   }
   function clear(cid) {
     cid = String(cid || ''); if (!cid) return Promise.resolve(0);
-    delete queue[cid]; HOLD[cid] = 1;
+    delete LAST[cid]; delete queue[cid]; HOLD[cid] = 1;
     return load(cid).then(function (m) {
       var n = m.size; m.clear();
       return tx('readwrite', function (s) {
@@ -651,7 +664,14 @@
     var gone = [];
     var ok3 = hits.filter(function (h) {
       var r = h.r;
-      var row = r.type === 'msg' ? q1('SELECT id FROM messages WHERE id = ? AND deleted_at IS NULL AND instr(COALESCE(meta, \'\'), \'"noMem"\') = 0', r.id) : q1('SELECT id FROM memories WHERE id = ? AND retracted_at IS NULL AND superseded_by IS NULL', r.id);
+      var row;
+      if (r.type === 'msg') {
+        row = q1("SELECT sender, content, kind, meta FROM messages WHERE id = ? AND conversation_id = ? AND deleted_at IS NULL AND (turn_id IS NULL OR variant = (SELECT active_variant FROM turns WHERE turns.id = messages.turn_id))", r.id, r.conv);
+        if (row && (row.sender !== r.sender || convOwners(r.conv).indexOf(cid) < 0 || msgText(row) !== r.text)) row = null;
+      } else {
+        row = q1("SELECT kind, content, state FROM memories WHERE id = ? AND character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL AND (state IS NULL OR state != '待你同意')", r.id, cid);
+        if (row && (isDream(row.kind) || memText(row) !== r.text)) row = null;
+      }
       if (!row) gone.push(r.k);
       return !!row;
     });
@@ -720,6 +740,10 @@
   }
   // 最近一次聊天時想起了什麼（記憶館顯示給你看，只放在記憶體裡）
   var LAST = {};
+  function invalidateNote(cid, ids) {
+    var note = LAST[cid];
+    if (note && ids.some(function (id) { return note.sources.indexOf(String(id)) >= 0; })) delete LAST[cid];
+  }
   function lastNote(cid) { return LAST[cid] || null; }
   // 頁內後端在組系統提示時呼叫：note(app, 角色, 對話, 最近的訊息)
   // 回傳要接在系統提示後面的一段文字（沒有就回空字串）。整段最多 2.8 秒，超過就算了，不拖慢回覆。
@@ -728,7 +752,7 @@
     try {
       attach(app);
       var cid = ch && ch.id ? String(ch.id) : '';
-      if (!cid || !conv || (conv.type !== 'direct' && conv.type !== 'group') || !allowed(cid)) return Promise.resolve('');
+      if (!cid || !conv || conv.type !== 'direct' || !allowed(cid)) return Promise.resolve('');
       hist = Array.isArray(hist) ? hist : [];
       var last = null;
       for (var i = hist.length - 1; i >= 0; i--) if (hist[i] && hist[i].sender === 'user' && msgText(hist[i])) { last = hist[i]; break; }
@@ -746,6 +770,7 @@
           try { (M.rank(mems.map(function (x) { return { id: x.id, content: x.content, state: x.state, importance: x.importance, createdAt: x.at, kind: x.kind }; }), kq, { limit: opt.perTurn }) || []).forEach(function (x) { if (x && x.id) ex[x.id] = 1; }); } catch (e) { /* 略過 */ }
         });
       }
+      var timer, expired = false;
       var work = kwP.then(function () { return search(cid, msgText(last), { recent: recent, limit: 5, exclude: ex, before: oldest || undefined, timeout: 2200, strict: true }); }).then(function (hits) {
         // 已經在最近對話裡出現過的就不再塞
         hits = hits.filter(function (h) {
@@ -756,13 +781,17 @@
         for (var j = 0; j < hits.length && lines.length < 3; j++) {
           var l = line(hits[j], cid, done);
           if (!l || used + l.length > BUD) continue;
-          lines.push(l); used += l.length;
+          done[hits[j].id] = 1; lines.push(l); used += l.length;
         }
-        LAST[cid] = { at: now(), query: msgText(last), lines: lines.slice() };
+        if (!allowed(cid) || HOLD[cid] || expired) return '';
+        done[last.id] = 1;
+        LAST[cid] = { at: now(), query: msgText(last), lines: lines.slice(), sources: Object.keys(done) };
         if (!lines.length) return '';
         return '\n\n【隱約想起的舊事】下面是從很久以前的對話和記憶裡，跟現在聊的事意思相近的片段（不一定用得上）。適合時自然地帶到就好：不要逐條覆述、不要說你在翻紀錄，記不清的不要硬說。\n' + lines.join('\n');
       });
-      return Promise.race([work, new Promise(function (ok) { setTimeout(function () { ok(''); }, opt.timeout || 2800); })]).catch(function () { return ''; });
+      return Promise.race([work, new Promise(function (ok) {
+        timer = setTimeout(function () { expired = true; ok(''); }, opt.timeout || 2800);
+      })]).catch(function () { return ''; }).finally(function () { clearTimeout(timer); });
     } catch (e) { return Promise.resolve(''); }
   }
 

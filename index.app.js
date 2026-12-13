@@ -22189,6 +22189,11 @@ function ywErrOf(e, o = {}) {
   let k = "unknown", title = "", hint = null;
   if (/未成年|未滿 ?18|滿 ?18 ?歲|18 ?歲以上/.test(body)) k = "adult", hint = body.replace(/（[a-z_]+）\s*$/, "").slice(0, 200);
   else if (rel === "auth") k = "relogin";
+  else if (rel === "rate" || rel === "timeout" || rel === "server") {
+    k = rel;
+    title = { rate: "餘溫轉送服務請求過多", timeout: "餘溫轉送服務回應逾時", server: "餘溫轉送服務暫時無法使用" }[rel];
+    hint = rel === "rate" ? "請稍後再試，無需修改金鑰。" : "請先確認訊息有沒有送達，再決定是否重試。";
+  }
   else if (off && (code === "auth" || st === 401)) k = "login";
   else if (off && (code === "not_ready" || code === "no_tables" || st === 404)) k = "official_off";
   else if (off && (code === "quota" || code !== "coins" && code !== "cap" && /額度|额度/.test(body) && (st === 402 || /用完/.test(body)))) k = "quota", /這個月|这个月/.test(body) ? (title = "這個月的對話額度用完了", hint = "下個月重置；也可以補額外對話包或開通會員。") : /日卡/.test(body) ? (title = "日卡的額度用完了", hint = "也可以補額外對話包，或開通會員。") : !/對話額度|对话额度/.test(body) && (title = "今天這項功能的額度用完了", hint = "明天 0 點（台北時間）重置。");
@@ -22229,7 +22234,7 @@ function ywErrMeta(x, turn) {
 }
 // 其他畫面的提示用（角色創建的 AI 補完…）：分得出原因就回一句「原因。怎麼辦」，分不出來回空字串（照用原本的字）
 function ywErrSay(e) {
-  const x = ywErrOf(e && typeof e == "object" ? String(e.message ?? "") : String(e ?? ""));
+  const x = ywErrOf(e?.ywRelay ? e : String(e?.message ?? e ?? ""));
   return x.kind === "unknown" ? "" : x.title + (x.hint ? `。${x.hint}` : "");
 }
 globalThis.YWErr = { classify: ywErrOf, scrub: ywErrScrub, meta: ywErrMeta, say: ywErrSay, kinds: ywErrK };
@@ -35344,10 +35349,10 @@ async function Ul(e, A) {
   const ywSt = c && r === "chat" ? ywPMStyle(e, i) : null, ywAn = ywSt && d.length >= 6 ? ywPMAnchor(e, i, { stageLines: QY(e, i), crisis: A.crisis, callUser: a }) : "";
   ywPMAnchorPush(m, ywAn);
   c && r === "chat" && !A.crisis && ywListenSwapNote(e, t, m);
-  (c || t.type === "group") && !A.crisis && globalThis.YWVecMem?.note && (A = { ...A, extraContext: ((A.extraContext ?? "") + await globalThis.YWVecMem.note(e, i, t, d, { perTurn: n.memoriesPerTurn })).trim() || void 0 });   // 向量記憶：憑「意思相近」想起很久以前的對話和記憶（os/vecmem.js）；群聊也會，每位角色只想起自己在的群聊
+  c && !A.crisis && globalThis.YWVecMem?.note && (A = { ...A, extraContext: ((A.extraContext ?? "") + await globalThis.YWVecMem.note(e, i, t, d, { perTurn: n.memoriesPerTurn })).trim() || void 0 });   // 向量記憶：憑「意思相近」想起很久以前的對話和記憶（os/vecmem.js）；群聊也會，每位角色只想起自己在的群聊
   A = { ...A, extraContext: ((A.extraContext ?? "") + ywChatExtras(e, t, i, A, r, f)).trim() || void 0 };   // 思路、選項卡、聯網搜索（12/11）
   const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = (y ? `
-你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c ? ywListenCtx(e, t) : ""), b = t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))] : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis, focus: String(d.filter((hA) => hA.sender === "user" && hA.kind !== "image").at(-1)?.content ?? "") }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
+你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c ? ywListenCtx(e, t) : ""), b = t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))] : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: t.type === "group" ? "" : Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis, focus: String(d.filter((hA) => hA.sender === "user" && hA.kind !== "image").at(-1)?.content ?? "") }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: t.type === "group" ? "" : ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: t.type === "group" ? "" : CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
 ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r === "chat" && !A.crisis && ({ ...iJ, ...i.data.alive ?? {} }).quote !== false) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
 你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis ? Vi.actionNote(e, i) : "") + S + (b?.length ? `
 需要時可以使用工具（查天氣、記下重要的事、翻事件簿、待辦、換頭像、布置小家…），用完自然地接著聊，不要說「我呼叫了工具」。` : ""), J = [...d].reverse().find((hA) => hA.sender === "user"), R = J ? J.kind === "image" ? `${J.meta.caption ?? ""} [圖片]` : J.content : "", Y = { ...iJ, ...i.data.alive ?? {} }, O = e.data.tuning.alive, P = t.type === "direct" && r === "chat" && !A.crisis && !A.ywVisit, z = P && !A.directorNote && !!J;
@@ -37329,6 +37334,7 @@ function ywPick(e, A, n, C, def) {
   }
   return def.filter((x) => !mu.includes(x.id));
 }
+// 同一份提示會給多個成員使用。群組只從 ywGI 取本群開啟的共同記憶，不讀私聊記憶或私人事實。
 async function bQ(e, A, t, i = {}) {
   const n = A.members.map((_) => zA(e.db, _)).filter((_) => !!_ && ywRelOf(e, _).group);   // 拉黑、被拉黑、刪除好友、限制群組的角色不在群組裡發言
   if (!n.length) return [];
@@ -37350,10 +37356,9 @@ ${f}
 
 ## 輸出格式
 每行一則訊息，格式「【名字】內容」，總共 ${s.maxLines} 行以內，不要其他文字。`, y = g.filter((_) => _.kind !== "system").map((_) => `【${_.sender === "user" ? r : n.find((nA) => nA.id === _.sender)?.name ?? "某人"}】${_.kind === "action" ? `[動作] ${_.content}` : _.content + (_.meta && _.meta.sub ? ` [[zh ${_.meta.sub}]]` : "")}`).join(`
-`), S = i.directorNote ? i.directorNote : A.settings?.speakMode === "story" ? `用群像劇情的方式推進：場景、動作、神情寫在（括號）裡，對話直接寫；${c.map((_) => _.name).join("、")} 主要行動，可以發生一個小事件，但不要替${r}決定行動或說話。` : A.settings?.speakMode === "mention" || A.settings?.speakMode === "turns" ? `這次只由 ${c.map((_) => _.name).join("、")} 回應${r}，其他人不要說話。` : `接下來主要由 ${c.map((_) => _.name).join("、")} 回應${r}（順序可以自然調整，其他人想插話也可以）。`, b = e.now(), L = g.filter((_) => _.sender === "user" && _.kind !== "image").slice(-3).map((_) => _.content).join(" "), x = E ? null : QJ(e), J = HpA(await Promise.all(n.map(async (_) => ({ name: _.name, activity: await Cc(e, _.id), memories: s.memoriesPerMember > 0 ? Gm(e, _.id, L, s.memoriesPerMember) : "", mood: B ? null : await XmA(e, _.id).catch(() => null) })))), R = `【情境】現在是 ${Ye(b)}（${SJ[b.getDay()]}）${String(b.getHours()).padStart(2, "0")}:${String(b.getMinutes()).padStart(2, "0")}${E?.scene ? `
+`), S = i.directorNote ? i.directorNote : A.settings?.speakMode === "story" ? `用群像劇情的方式推進：場景、動作、神情寫在（括號）裡，對話直接寫；${c.map((_) => _.name).join("、")} 主要行動，可以發生一個小事件，但不要替${r}決定行動或說話。` : A.settings?.speakMode === "mention" || A.settings?.speakMode === "turns" ? `這次只由 ${c.map((_) => _.name).join("、")} 回應${r}，其他人不要說話。` : `接下來主要由 ${c.map((_) => _.name).join("、")} 回應${r}（順序可以自然調整，其他人想插話也可以）。`, b = e.now(), J = HpA(await Promise.all(n.map(async (_) => ({ name: _.name, activity: await Cc(e, _.id), mood: B ? null : await XmA(e, _.id).catch(() => null) })))), R = `【情境】現在是 ${Ye(b)}（${SJ[b.getDay()]}）${String(b.getHours()).padStart(2, "0")}:${String(b.getMinutes()).padStart(2, "0")}${E?.scene ? `
 【故事場景】${E.scene}` : ""}${J ? `
-${J}` : ""}${x ? `
-${x}` : ""}${B ? `
+${J}` : ""}${B ? `
 ${ywCrisisNote(ywGk)}
 （群裡每個人都要放下玩笑和較勁，一起認真接住對方。）` : ""}`, Y = i.turnId ?? Ze("t_");
   i.turnId || e.db.run("INSERT INTO turns(id, conversation_id, created_at) VALUES(?,?,?)", Y, A.id, b.getTime());
@@ -38588,25 +38593,40 @@ class UxA {
     const A = this.keys();
     return { elevenlabs: !!A.elevenlabsKey, fish: !!A.fishKey, openai: !!A.openaiKey };
   }
-  async synthesize(A, t) {
+  async synthesize(A, t, { stream = false, signal } = {}) {
     const i = this.keys();
     if (t.provider === "browser" || !A.trim()) return null;
     t = ywElZh(ywElFix(t), A);
     t.voiceIdJa && /[\u3040-\u30ff]/.test(A) && (t = { ...t, voiceId: t.voiceIdJa });
     const n = Lo.createHash("sha1").update(`${t.provider}|${t.voiceId}|${t.rate}|${A}${t.ywFast ? "|fast" : ""}${t.model ? "|" + t.model : ""}${t.stability != null ? "|s" + t.stability : ""}${t.similarity != null ? "|m" + t.similarity : ""}${t.style != null ? "|y" + t.style : ""}${t.volume != null ? "|v" + t.volume : ""}${t.instruct ? "|i" + t.instruct : ""}|${YW_TTS_REV}`).digest("hex"), s = Xs.join(this.dir, `${n}.mp3`);
     if (Dn.existsSync(s)) return { file: s, mime: "audio/mpeg" };
+    // 官方代理仍用原路徑，以 Accept 協商，舊版代理也能回傳完整 MP3。
+    const directStream = stream && i.elevenlabsKey !== "warmth-official";
     let a = null;
     if (t.provider === "elevenlabs" && i.elevenlabsKey && t.voiceId) {
-      const ywE = (ywF) => ywEl.run(() => ywE0(ywF), { pri: t.ywFast ? 0 : [1, 2].includes(t.ywPri) ? t.ywPri : 1, chars: Array.from(A).length }), ywE0 = (ywF) => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(t.voiceId)}?output_format=mp3_44100_128`, { method: "POST", headers: { "xi-api-key": i.elevenlabsKey, "content-type": "application/json" }, body: JSON.stringify(ywF ? { text: A, model_id: "eleven_flash_v2_5", ...ywElLang(t, A), ...t.ywPrev ? { previous_text: t.ywPrev } : {}, voice_settings: { stability: typeof t.stability === "number" ? t.stability : YW_EL_DEF.stability, similarity_boost: typeof t.similarity === "number" ? t.similarity : YW_EL_DEF.similarity, speed: typeof t.rate === "number" ? Math.min(1.2, Math.max(0.7, t.rate)) : 1 } } : { text: A, model_id: t.model || "eleven_multilingual_v2", ...ywElLang(t, A), ...ywElPrev(t), voice_settings: { stability: ((x) => /^eleven_v3/.test(t.model || "") ? x < 0.25 ? 0 : x < 0.75 ? 0.5 : 1 : x)(typeof t.stability === "number" ? t.stability : YW_EL_DEF.stability), similarity_boost: typeof t.similarity === "number" ? t.similarity : YW_EL_DEF.similarity, style: typeof t.style === "number" ? t.style : YW_EL_DEF.style, speed: typeof t.rate === "number" ? Math.min(1.2, Math.max(0.7, t.rate)) : 1, use_speaker_boost: true } }) });
+      const ywE = (ywF) => ywEl.run(() => ywE0(ywF), { pri: t.ywFast ? 0 : [1, 2].includes(t.ywPri) ? t.ywPri : 1, signal, chars: Array.from(A).length }), ywE0 = (ywF) => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(t.voiceId)}${directStream ? "/stream" : ""}?output_format=mp3_44100_128`, { method: "POST", signal, headers: { ...stream && { accept: "audio/mpeg" }, "xi-api-key": i.elevenlabsKey, "content-type": "application/json" }, body: JSON.stringify(ywF ? { text: A, model_id: "eleven_flash_v2_5", ...ywElLang(t, A), ...t.ywPrev ? { previous_text: t.ywPrev } : {}, voice_settings: { stability: typeof t.stability === "number" ? t.stability : YW_EL_DEF.stability, similarity_boost: typeof t.similarity === "number" ? t.similarity : YW_EL_DEF.similarity, speed: typeof t.rate === "number" ? Math.min(1.2, Math.max(0.7, t.rate)) : 1 } } : { text: A, model_id: t.model || "eleven_multilingual_v2", ...ywElLang(t, A), ...ywElPrev(t), voice_settings: { stability: ((x) => /^eleven_v3/.test(t.model || "") ? x < 0.25 ? 0 : x < 0.75 ? 0.5 : 1 : x)(typeof t.stability === "number" ? t.stability : YW_EL_DEF.stability), similarity_boost: typeof t.similarity === "number" ? t.similarity : YW_EL_DEF.similarity, style: typeof t.style === "number" ? t.style : YW_EL_DEF.style, speed: typeof t.rate === "number" ? Math.min(1.2, Math.max(0.7, t.rate)) : 1, use_speaker_boost: true } }) });
       a = t.ywFast && !t.model && !globalThis.__ywTtsSlow ? await ywE(1).then((r) => r.ok || r.status === 429 || r.status === 401 ? r : (globalThis.__ywTtsSlow = 1, ywE(0)), () => ywE(0)) : await ywE(0);
-    } else if (t.provider === "fish" && i.fishKey && t.voiceId) a = await fetch("https://api.fish.audio/v1/tts", { method: "POST", headers: { authorization: `Bearer ${i.fishKey}`, "content-type": "application/json", model: "s1" }, body: JSON.stringify({ text: A, reference_id: t.voiceId, format: "mp3", latency: t.ywFast ? "balanced" : "normal", prosody: { speed: t.rate || 1, ...typeof t.volume === "number" ? { volume: Math.max(-10, Math.min(10, t.volume)) } : {} } }) });
-    else if (t.provider === "openai" && i.openaiKey) a = await fetch(`${i.openaiBaseUrl.replace(/\/$/, "")}/audio/speech`, { method: "POST", headers: { authorization: `Bearer ${i.openaiKey}`, "content-type": "application/json" }, body: JSON.stringify({ model: i.openaiTtsModel, voice: t.voiceId || "alloy", input: A, speed: t.rate || 1, ...t.instruct && /gpt-4o|mini-tts/i.test(i.openaiTtsModel || "") ? { instructions: String(t.instruct).slice(0, 400) } : {}, response_format: "mp3" }) });
+    } else if (t.provider === "fish" && i.fishKey && t.voiceId) a = await fetch("https://api.fish.audio/v1/tts", { method: "POST", signal, headers: { authorization: `Bearer ${i.fishKey}`, "content-type": "application/json", model: "s1" }, body: JSON.stringify({ text: A, reference_id: t.voiceId, format: "mp3", latency: t.ywFast ? "balanced" : "normal", prosody: { speed: t.rate || 1, ...typeof t.volume === "number" ? { volume: Math.max(-10, Math.min(10, t.volume)) } : {} } }) });
+    else if (t.provider === "openai" && i.openaiKey) a = await fetch(`${i.openaiBaseUrl.replace(/\/$/, "")}/audio/speech`, { method: "POST", signal, headers: { authorization: `Bearer ${i.openaiKey}`, "content-type": "application/json" }, body: JSON.stringify({ model: i.openaiTtsModel, voice: t.voiceId || "alloy", input: A, speed: t.rate || 1, ...t.instruct && /gpt-4o|mini-tts/i.test(i.openaiTtsModel || "") ? { instructions: String(t.instruct).slice(0, 400) } : {}, response_format: "mp3" }) });
     else return null;
     if (!a.ok && i.elevenlabsKey === "warmth-official" && t.provider === "elevenlabs") {
       try { globalThis.YWOfficial?.voiceFail?.(a.status); } catch {}
       return null;
     }
     if (!a.ok) throw new Error(`語音服務錯誤 ${a.status}: ${(await a.text()).slice(0, 200)}`);
+    if (stream && a.body && typeof TransformStream === "function") {
+      // 逐塊送給播放器。只在正常結束時快取，取消或斷線不能留下半段錄音。
+      const chunks = [];
+      const body = a.body.pipeThrough(new TransformStream({
+        transform(chunk, ctl) { chunks.push(chunk); ctl.enqueue(chunk); },
+        flush() {
+          if (!signal?.aborted && chunks.length) {
+            try { Dn.writeFileSync(s, Buffer.concat(chunks)); } catch { /* 快取失敗不影響播放 */ }
+          }
+        }
+      }), signal ? { signal } : {});
+      return { body, mime: "audio/mpeg" };
+    }
     return Dn.writeFileSync(s, Buffer.from(await a.arrayBuffer())), { file: s, mime: "audio/mpeg" };
   }
   async clone(A, t, i) {
@@ -42634,7 +42654,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const E = await c.req.json(), ywVo = E.voice && typeof E.voice === "object" && !Array.isArray(E.voice) ? E.voice : null, d = E.characterId ? zA(A.db, E.characterId) : null;
     if (!d && !ywVo) return c.body(null, 404);
     try {
-      const ywV = ywVo ? { ...(d ? d.data.voice : {}), ...ywVo } : d.data.voice, ywTx = ywTtsCut(ywTtsText(E.text, ywV)), ywPv = typeof E.prev == "string" && E.prev ? ywTtsText(E.prev, ywV).slice(-240) : "", ywAl = E.align ? await ywTtsAlign(t, ywTx, ywV) : null, f = ywAl ? null : await t.synthesize(ywTx, E.fast ? { ...ywV, ywFast: true, ywPrev: ywPv } : ywPv ? { ...ywV, ywPrev: ywPv } : ywV);
+      const ywV = ywVo ? { ...(d ? d.data.voice : {}), ...ywVo } : d.data.voice, ywTx = ywTtsCut(ywTtsText(E.text, ywV)), ywPv = typeof E.prev == "string" && E.prev ? ywTtsText(E.prev, ywV).slice(-240) : "", ywAl = E.align ? await ywTtsAlign(t, ywTx, ywV) : null, f = ywAl ? null : await t.synthesize(ywTx, E.fast ? { ...ywV, ywFast: true, ywPrev: ywPv } : ywPv ? { ...ywV, ywPrev: ywPv } : ywV, { stream: E.stream === true && !E.align, signal: c.req.raw.signal });
+      if (f?.body) return new Response(f.body, { headers: { "content-type": f.mime, "cache-control": "no-store", "x-yw-tts-stream": "1" } });
       return ywAl ? c.json(ywAl) : f ? new Response(Dn.readFileSync(f.file), { headers: { "content-type": f.mime, "cache-control": "private, max-age=86400" } }) : c.body(null, 204);
     } catch (f) {
       return console.error("[tts]", String(f && f.message || "").replace(/:[\s\S]*$/, "")), c.json({ error: String(f && f.message || "雲端語音失敗").slice(0, 200) }, 502);

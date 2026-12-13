@@ -200,9 +200,30 @@ async function run(BR) {
   const ms2 = await p.evaluate(([cid]) => window.WMCP.MEM.run('memory.search', { query: '考試' }, cid), [cid]);
   ok(/期末考/.test(ms2.text || ''), 'memory.search「考試」找到記憶條目', ms2.text);
 
+  console.log('\n私聊與群聊的記憶隔離');
+  const other = await api(p, '/api/characters', { body: { name: '小晴', data: { age: 23 } } });
+  const group = await api(p, '/api/conversations', { body: { title: '讀書群', members: [cid, other.body.character.id] } });
+  const gid = group.body.id;
+  ok(!!gid, '建立測試群聊', group.status);
+  await api(p, '/api/conversations/' + gid, { method: 'PUT', body: { settings: { sharedMemory: true,
+    groupMemory: [{text:'讀書群集合地點在白塔'}, {text:'舊地點在紅塔',archived:true}] } } });
+  const testGroup = async () => {
+    LLM.calls.length = 0;
+    await api(p, '/api/conversations/' + gid + '/messages', { body: { text: '期末考和集合地點還記得嗎？' } });
+    for (let i=0; i<60 && !promptsWith(/讀書群/).length; i++) await sleep(150);
+    return promptsWith(/讀書群/).map(c=>c.sys).join('\n');
+  };
+  const groupPrompt = await testGroup();
+  ok(groupPrompt.includes('白塔') && !/紅塔|期末考|麻糬/.test(groupPrompt), '群組只收到本群公開的記憶，沒有私聊或已封存內容', groupPrompt.slice(-240));
+  await api(p, '/api/conversations/' + gid, { method:'PUT', body:{settings:{sharedMemory:false}} });
+  const offPrompt = await testGroup();
+  ok(!!offPrompt && !/白塔|紅塔|期末考|麻糬/.test(offPrompt), '關閉共享後不附加記憶', offPrompt.slice(-240));
+  const groupNote = await p.evaluate(([cid,gid])=>YWVecMem.note(YWVecMem._app(),{id:cid},{type:'group',id:gid},[{sender:'user',content:'貓咪生病去看獸醫'}]),[cid,gid]);
+  ok(groupNote === '', '群聊不會叫用私聊的向量回憶');
   console.log('\n刪除連動');
   await api(p, '/api/messages/m_vt_cat1', { method: 'DELETE' });
   await sleep(500);
+  ok(!await p.evaluate(cid=>YWVecMem.lastNote(cid),cid), '刪除來源後清除上一輪的引用預覽');
   const afterDel = await p.evaluate((cid) => window.YWVecMem.search(cid, '你的喵星人還好嗎', { limit: 6 }), cid);
   ok(!afterDel.some((h) => h.id === 'm_vt_cat1'), '刪掉那則訊息：索引跟著刪，搜不到了', afterDel.map((h) => h.id));
   await api(p, '/api/memories/' + mem.body.id + '?hard=1', { method: 'DELETE' });
@@ -248,6 +269,98 @@ async function run(BR) {
   // 刪角色：索引一起刪
   await fr.click('[data-vm="rebuild"]');
   await fr.waitForFunction(() => /對話 [1-9]/.test(document.getElementById('mv-count').textContent), null, { timeout: 30000 });
+  console.log('\n切換對話與延遲回應');
+  const dm = await page(p, 'Main.dc.html');
+  await dm.waitForFunction(()=>Object.keys(WOS.instance()?.__live?.convOf || {}).length >= 2);
+  const direct = await dm.evaluate(() => {
+    const i = WOS.instance(), [a,b] = Object.keys(i.__live.convOf);
+    i.openChat(a);
+    i.setState({draft:'下午見'});
+    i.openChat(b);
+    const empty = i.state.draft;
+    i.setState({draft:'明天見'});
+    i.openChat(a);
+    const back = i.state.draft;
+    i.setState({draft:''});
+    i.openChat(b);
+    const kept = i.state.draft;
+    i.openChat(a);
+    return [empty, back, kept, i.state.draft];
+  });
+  ok(direct.join('|') === '|下午見|明天見|', '切換私聊各自保留草稿、清空後不再恢復', direct);
+  const race = await dm.evaluate(async () => {
+    const i = WOS.instance(), key = i.state.who;
+    const old = WOS.api, waits=[];
+    WOS.api = (path,opt)=> path.endsWith('/messages?limit=60') ? new Promise(resolve=>waits.push(resolve)) : old(path,opt);
+    const row = (id,content)=>({id,content,kind:'text',sender:'user',meta:{},createdAt:Date.now()});
+    try {
+      const slow = i.__loadThread(key), fast = i.__loadThread(key);
+      waits[1]([row('m_latest','新快照')]); await fast;
+      waits[0]([row('m_old','過期快照')]); await slow;
+      const late = i.__loadThread(key);
+      i.push(key,[{from:'npc',srv:true,sid:'m_arrival',text:'新訊息'}, {from:'me',text:'待重送',failed:true}]);
+      waits[2]([row('m_latest','新快照')]); await late;
+      return i.state.threads[key].map(m=>m.text);
+    } finally { WOS.api=old; }
+  });
+  ok(race.join('|')==='新快照|新訊息|待重送','較慢的快照不覆蓋新回應、剛到的訊息或重送內容',race);
+  const mutations = await dm.evaluate(()=>{
+    const observer=new MutationObserver(()=>{});
+    observer.observe(document.documentElement,{attributes:true});
+    for(let i=0;i<20;i++) window.dispatchEvent(new Event('resize'));
+    const writes=observer.takeRecords().filter(r=>r.attributeName==='data-wos-size' || r.attributeName==='style').length;
+    observer.disconnect();
+    return writes;
+  });
+  ok(mutations===0, '尺寸未變，20 次 resize 不重寫根元素尺寸與樣式', mutations);
+  const room = await page(p, 'Group.html');
+  await room.waitForFunction(()=>window.GR && !GR.S.loading);
+  const rooms = await room.evaluate(async gid=>{
+    const {S,openGroup,send}=GR, second='test_group_b';
+    S.groups.push({...S.groups.find(g=>g.id===gid),id:second,title:'測試乙群'});
+    const writes=[];
+    let fail, uploaded;
+    const tick=()=>new Promise(ok=>setTimeout(ok,15));
+    const old=WOS.api, origFetch=window.top.fetch;
+    WOS.api=async (path,opt)=>{
+      if (!opt?.body) return [];
+      if (path.endsWith('/messages') && opt.body.text) return new Promise((_,no)=>{fail=no;});
+      if (!path.endsWith('/read')) writes.push(path);
+      if (opt.method==='PUT') return {...S.groups.find(g=>g.id===gid),settings:opt.body.settings};
+      return {id:'m_image'};
+    };
+    window.top.fetch=(path,init)=>path==='/api/upload' ? new Promise(ok=>{uploaded=()=>ok({ok:true,json:async()=>({url:'/uploads/test.png'})});}) : origFetch(path,init);
+    const type=text=>{
+      const box=document.querySelector('#gdraft');
+      box.value=text; box.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    try {
+      openGroup(gid);
+      await tick();
+      type('第一則草稿');
+      const sent=send();
+      const input=document.querySelector('[data-in="t-file"]'), dt = new DataTransfer();
+      dt.items.add(new File(['sample'],'image.png',{type:'image/png'}));
+      input.files=dt.files; input.dispatchEvent(new Event('change',{bubbles:true}));
+      openGroup(second);
+      type('乙群打到一半');
+      fail(new Error('離線'));
+      uploaded(); await sent; await tick();
+      const other=[S.conv.id===second, S.draft, S.msgs.length];
+      openGroup(gid); await tick();
+      const restored=S.draft;
+      const pending=send();
+      type('新的草稿');
+      fail(new Error('離線')); await pending;
+      const late=S.draft;
+      openGroup(second);
+      return {writes,other,restored,late,second:S.draft};
+    } finally { WOS.api=old; window.top.fetch=origFetch; }
+  },gid);
+  ok(rooms.writes.length===2 && rooms.writes.every(p=>p.startsWith('/api/conversations/'+gid)), '上傳時切換群組，圖片和相簿只寫入原群',rooms);
+  ok(rooms.other.join('|')==='true|乙群打到一半|0' && rooms.second==='乙群打到一半', '晚到的回應不切換群組、不污染其他對話',rooms);
+  ok(rooms.restored==='第一則草稿' && rooms.late==='新的草稿', '離線失敗可恢復文字，後續新草稿優先',rooms);
+
   await api(p, '/api/characters/' + cid, { method: 'DELETE' });
   await sleep(800);
   const cnt5 = await p.evaluate((cid) => new Promise((ok2) => { const r = indexedDB.open('warmth-vecmem'); r.onsuccess = () => { const q = r.result.transaction('v').objectStore('v').index('cid').count(cid); q.onsuccess = () => ok2(q.result); }; }), cid);

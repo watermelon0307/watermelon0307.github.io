@@ -2373,6 +2373,21 @@
     if (!LIVE) return;
     var TPL = ['yan', 'bai', 'zhou'];
     var convOf = {}, charOf = {}, keyOfConv = {}, seenSid = {};
+    var drafts = W.draftStore('direct', 300);
+    // 從列表、通話或通知切換時，讓新對話和自己的草稿同時進入畫面。
+    var update = inst.setState;
+    inst.setState = function (patch) {
+      if (patch && typeof patch === 'object') {
+        var state = inst.state, who = patch.who || state.who;
+        var conv = convOf[who];
+        if (who !== state.who || (patch.view === 'chat' && state.view !== 'chat')) {
+          arguments[0] = Object.assign({}, patch, { draft: drafts.get(conv && conv.id), replyTo: null });
+        } else if (conv && typeof patch.draft === 'string' && patch.draft !== state.draft) {
+          drafts.set(conv.id, patch.draft);
+        }
+      }
+      return update.apply(this, arguments);
+    };
     var seq = 100000;
 
     function palette(name) {
@@ -2459,11 +2474,22 @@
       return list.map(function (m) { seenSid[m.sid] = true; return Object.assign({ id: ++seq }, m); });
     }
 
+    var loadRound = 0, threadRound = Object.create(null);
     function loadThread(key) {
       var conv = convOf[key];
       if (!conv) return Promise.resolve();
+      var token = threadRound[key] = {}, before = inst.state.threads[key] || [];
       return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=60').then(function (rows) {
-        var list = withIds((Array.isArray(rows) ? rows : []).map(mapMsg).filter(Boolean));
+        if (threadRound[key] !== token || !convOf[key] || convOf[key].id !== conv.id || !Array.isArray(rows)) return;
+        var live = inst.state.threads[key] || [];
+        var list = withIds(rows.map(mapMsg).filter(Boolean));
+        // 不用較早的歷史快照覆蓋等待期間收到的新訊息，也要留下可供重送的失敗訊息。
+        var ids = new Set(list.map(function (m) { return m.sid; }));
+        var prior = new Set(before.map(function (m) { return m.id; }));
+        live.forEach(function (m) {
+          if (m.sid && ids.has(m.sid)) return;
+          if (!prior.has(m.id) || m.failed || (m.from === 'me' && !m.sid && !m.srv && m.text)) list.push(m);
+        });
         var th = Object.assign({}, inst.state.threads); th[key] = list;
         inst.setState({ threads: th, seq: Math.max(inst.state.seq || 0, seq + 1) });
       });
@@ -2493,7 +2519,11 @@
     };
 
     function load() {
+      var round = ++loadRound;
       return Promise.all([W.api('/api/characters'), W.api('/api/conversations')]).then(function (r) {
+        if (round !== loadRound) return;
+        var previous = {};
+        Object.keys(convOf).forEach(function (k) { previous[k] = convOf[k].id; });
         var chars = Array.isArray(r[0]) ? r[0] : [], convs = Array.isArray(r[1]) ? r[1] : [];
         var byId = {}; chars.forEach(function (c) { byId[c.id] = c; });
         var keys = [], unread = {}, i = 0;
@@ -2517,8 +2547,10 @@
         Object.keys(convOf).forEach(function (k) { if (keys.indexOf(k) < 0) { if (convOf[k]) delete keyOfConv[convOf[k].id]; delete convOf[k]; delete charOf[k]; } });
         var patch = stateWith(keys);
         patch.unread = Object.assign({}, patch.unread, unread);
-        // 原型裡的假對話先清掉，等真的訊息載入
-        var th = {}; keys.forEach(function (k) { th[k] = []; }); patch.threads = th;
+        // 只清除原型和換過對話的槽位，重新整理期間保留畫面和未送出的內容。
+        var th = {};
+        keys.forEach(function (k) { th[k] = previous[k] === convOf[k].id ? inst.state.threads[k] || [] : []; });
+        patch.threads = th;
         if (keys.indexOf(inst.state.who) < 0 && keys.length) patch.who = keys[0];
         inst.setState(patch);
         return Promise.all(keys.map(loadThread)).then(function () { orderKeys(); W.refresh(); });
@@ -2551,7 +2583,7 @@
       if (!text) return;
       var r = s0.replyTo;
       var today = Object.assign({}, s0.today); today[who] = (today[who] || 0) + 1;
-      inst.setState({ draft: '', replyTo: null, stkOn: false, today: today });
+      inst.setState({ draft: typeof override === 'string' && text !== String(s0.draft || '').trim() ? s0.draft : '', replyTo: null, stkOn: false, today: today });
       var rq = r && (r.sids || r.sid) ? { id: String(r.sid || (r.sids && r.sids[0]) || ''), sender: r.sender || '', text: String(r.full || r.text || ''), part: String(r.part || ''), kind: 'text', gone: '', n: r.sids ? r.sids.length : 1, all: [] } : null;
       // 悄悄話（chat-whisper.js）：寫好的那一句跟著這則送出，送出後就清掉
       var wh = inst.__whTake ? inst.__whTake(who) : '';

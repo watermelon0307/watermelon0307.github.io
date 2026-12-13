@@ -374,7 +374,8 @@ async function favs(ctx0, r0, mf) {
     if (done) break; await sleep(250);
   }
   await mf.waitForSelector('.xm-sheet.in .xm-acts', { timeout: 5000 }); await sleep(250);
-  await mf.locator('.xm-sheet .xm-act', { hasText: '收藏' }).first().click(); await sleep(500);
+  // 「聲音收藏」會開相簿，這裡要點的是直接收藏這則訊息。
+  await mf.locator('.xm-sheet.in .xm-act[data-xm="fav"]').click(); await sleep(500);
   const fr = await page(p, 'Favorites.html');
   const it = await fr.evaluate(() => window.WarmthFavorites.list()[0]);
   ok(it && it.kind === 'voice' && it.dur >= 1 && /〔輕笑〕/.test(it.raw || '') && !/[〔〕]/.test(it.text), '收進去的是「語音」：秒數、轉文字、原文（含聲音標記）', it);

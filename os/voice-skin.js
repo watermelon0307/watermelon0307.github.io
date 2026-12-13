@@ -238,7 +238,14 @@
 
     // ---------- 播放進度：已經播過的部分染色（直接寫在那一條上，不重畫整頁） ----------
     var raf = 0, t0 = 0, lastId = null;
-    function tick() {
+    function writeProgress(bar, px) {
+      var value = Math.round(px * 10) / 10 + 'px';
+      if (bar.style.getPropertyValue('--vk-px') !== value) bar.style.setProperty('--vk-px', value);
+    }
+    var lastFrame = 0;
+    function tick(now) {
+      if (now - lastFrame < 40) { raf = requestAnimationFrame(tick); return; }
+      lastFrame = now;
       raf = 0;
       var P = inst.__xpVoice, st = P && P.state ? P.state() : null;
       if (!st || !st.id || (st.st !== 'play' && st.st !== 'pause')) { clearProg(); lastId = null; return; }
@@ -247,11 +254,17 @@
       Array.prototype.forEach.call(root.querySelectorAll('.xp-voice.vk-on.xp-play, .xp-voice.vk-on.xp-pause'), function (el) { b = el; });
       if (b && !(drag && drag.on)) {
         var a = P.audio ? P.audio() : null, f = 0, wv = b.querySelector('.vk-wave');
-        if (a && st.mode === 'audio' && isFinite(a.duration) && a.duration > 0.2) f = a.currentTime / a.duration;
-        else { var d = parseFloat((b.querySelector('.xp-vd') || {}).textContent) || 3; f = Math.min(0.98, (Date.now() - t0) / (d * 1000 / (P.rate ? P.rate() : 1))); }   // 瀏覽器朗讀沒有進度：照秒數估
-        if (wv) b.style.setProperty('--vk-px', Math.round(f * wv.offsetWidth * 10) / 10 + 'px');
+        if (a && st.mode === 'audio' && isFinite(a.duration) && a.duration > 0.2) {
+          f = a.currentTime / a.duration;
+        } else {
+          // 串流的總長尚未確定，用已播放時間估算；只有裝置朗讀需要用時鐘。
+          var d = parseFloat((b.querySelector('.xp-vd') || {}).textContent) || 3;
+          var elapsed = a && st.mode === 'audio' ? a.currentTime : (Date.now() - t0) / 1000 * (P.rate ? P.rate() : 1);
+          f = Math.min(0.98, elapsed / d);
+        }
+        if (wv) writeProgress(b, f * wv.offsetWidth);
       }
-      raf = requestAnimationFrame(tick);
+      if (st.st === 'play') raf = requestAnimationFrame(tick);
     }
     function clearProg() { Array.prototype.forEach.call(root.querySelectorAll('.xp-voice'), function (el) { if (el.style.getPropertyValue('--vk-px')) el.style.removeProperty('--vk-px'); }); }
     function kick() { if (!raf) raf = requestAnimationFrame(tick); }
@@ -259,11 +272,11 @@
     var drag = null;
     function seekTo(e) {
       var r = drag.wv.getBoundingClientRect(), f = Math.max(0, Math.min(0.995, (e.clientX - r.left) / Math.max(1, r.width)));
-      drag.bar.style.setProperty('--vk-px', Math.round(f * r.width * 10) / 10 + 'px'); drag.f = f;
+      writeProgress(drag.bar, f * r.width); drag.f = f;
     }
     root.addEventListener('pointerdown', function (e) {
       var wv = e.target.closest && e.target.closest('.xp-voice.vk-on .vk-wave'), P = inst.__xpVoice, st = P && P.state ? P.state() : null, a = P && P.audio ? P.audio() : null;
-      if (!wv || !st || !st.id || st.mode !== 'audio' || !a || !(a.duration > 0.2)) return;
+      if (!wv || !st || !st.id || st.mode !== 'audio' || !a || !isFinite(a.duration) || !(a.duration > 0.2)) return;
       var bar = wv.closest('.xp-voice');
       if (String(bar.getAttribute('data-xmid')) !== String(st.id)) return;
       drag = { wv: wv, bar: bar, x: e.clientX, on: false, a: a, f: 0 };
@@ -473,7 +486,9 @@
         Array.prototype.forEach.call(el.querySelectorAll('.vk-alb'), function (bar) {
           var on = !!(st && st.id === 'fav-' + bar.getAttribute('data-v'));
           bar.classList.toggle('xp-play', on && st.st === 'play'); bar.classList.toggle('xp-load', on && st.st === 'load');
-          if (on && st.st === 'play' && a && st.mode === 'audio' && a.duration > 0.2) bar.style.setProperty('--vk-px', Math.round(a.currentTime / a.duration * bar.querySelector('.vk-wave').offsetWidth) + 'px'); else bar.style.removeProperty('--vk-px');
+          if (on && st.st === 'play' && a && st.mode === 'audio' && isFinite(a.duration) && a.duration > 0.2) {
+            writeProgress(bar, a.currentTime / a.duration * bar.querySelector('.vk-wave').offsetWidth);
+          } else if (bar.style.getPropertyValue('--vk-px')) bar.style.removeProperty('--vk-px');
         });
       }
       timer = setInterval(function () { if (!el.isConnected || !el.classList.contains('in')) { clearInterval(timer); var st = P && P.state ? P.state() : null; if (st && /^fav-/.test(String(st.id))) P.stop(); return; } mark(); }, 250);
