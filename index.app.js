@@ -43799,7 +43799,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     }), await E.writeSSE({ event: "hello", data: "{}" }); !E.aborted; ) {
       for (; d.length; ) await E.writeSSE({ event: "ev", data: d.shift() });
       await new Promise((p) => {
-        f = p, setTimeout(p, 25e3);
+        const tm = setTimeout(p, 25e3);
+        f = () => { clearTimeout(tm), p(); };   // 有事件提早醒來：把這支計時器收掉（不然每個事件留一支，25 秒後一起醒）
       }), f = null, !d.length && !E.aborted && await E.writeSSE({ event: "ping", data: "" });
     }
     m();
