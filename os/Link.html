@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>聯機好友</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Link"></script>
+<link rel="stylesheet" href="link.css">
+</head>
+<body>
+<div id="lkroot" data-wos-root>
+  <main id="lkmain" class="lk-main" tabindex="-1"><p class="lk-loading" role="status">打開中…</p></main>
+  <div id="lkscrim" class="lk-scrim" hidden></div>
+  <section id="lksheet" class="lk-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="lksh-t"></section>
+  <div id="lkviewer" class="lk-viewer" hidden role="dialog" aria-modal="true" aria-label="看圖片"></div>
+  <div id="lktoast" class="lk-toast" role="status" aria-live="polite"></div>
+  <input id="lkfile" class="lk-file" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
+</div>
+<script src="link-api.js"></script>
+<script src="link.js"></script>
+</body>
+</html>

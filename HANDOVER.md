@@ -291,6 +291,34 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
   - `tools/char-test/settings.e2e.mjs` 的入口三改成角色搜尋的角色頁。
   - 那支測試裡有兩項「未滿 18 歲的角色也能儲存戀愛路線」，在這次改動之前（8b1e13e）就沒過，這次沒動它。
 
+## 7h. 效能：先量再改（12/13）
+
+- **量測**：`node tools/perf-test/perf.mjs`（處理器降速 4 倍模擬低階手機；`PERF_OUT=檔案.json` 存數字，改完再跑一次對照）。
+  每個場景會印：主線程每秒花多少毫秒、排版／樣式重算幾次、每一頁（含被蓋住的）每秒被 rAF／計時器叫醒幾次和是哪個檔案開的、
+  每秒被改寫幾次（哪個元素的哪個屬性）、正在跑的動畫裡幾個看不見、幾個交不給顯卡。**改效能一定要前後各量一次**：憑感覺的優化常常是反的。
+- **看不見的動畫先歇著**（`os/bridge.js`，測試 `tools/perf-test/rest.e2e.mjs`）：藏起來的那一層（`visibility:hidden`、透明度 0、`display:none`）裡的
+  無限循環 CSS 動畫會自動暫停，露出來接著動。整頁被蓋住／收到背景原本就會全停（`html.wos-covered`／`wos-parked`）。
+- 量出來的幾件事（Chromium）：
+  - 動到 `left/top/width/height/margin` 的循環動畫＝每一格重新排版；動到 `box-shadow`、`background-position`、`filter`、`stroke-dashoffset` 的＝每一格重算樣式＋重畫。
+    **藏在 `visibility:hidden` 裡也照算**，暫停或 `display:none` 才真的不花力氣。新的循環動畫只用 `transform`／`opacity`。
+  - 頁面上只要有一個每格都在跑的迴圈（rAF、會動的畫布），同一頁所有 CSS 動畫都會跟著每格重算樣式，就算它們本來能交給顯卡。
+    桌面的天氣瓶＋飄雪就是這樣（沒動它們：是設計好的效果，要省就開設定裡的「流暢優先」）。
+  - 把 30fps 的迴圈改成「計時器到了才叫 rAF」沒有比較省（量過，還略差）。
+  - `el.hidden = x`、`innerHTML = 一樣的字` 就算值沒變也算一次改寫：定時檢查的地方先比一比再寫。
+- **長對話只裝最新 60 則，往上翻再補**（`os/adapters.js` 的 `__loadOlder`／`__trimThread`、`os/chat-scroll.js`，測試 `tools/perf-test/older.e2e.mjs`）：
+  進聊天室只要最新 60 則（幾千則的對話打開一樣快）；往上滑快到頂（剩不到一個半畫面）才補一頁 40 則，補的時候原本最上面那一則留在原地
+  （位置在 `componentDidUpdate` 裡對，畫面還沒畫出來之前；瀏覽器自己的捲動錨點在頂端不作用、Safari 沒有）。
+  回到最新、送出訊息、離開聊天室：超過 110 則就收回只留 60 則（多選時不收）。量：`PERF_ONLY=open PERF_MSGS=1000 node tools/perf-test/perf.mjs`
+  （點開到釘在最新要多久、往上滑每一格多久、每補一頁多久、每打一個字主線程忙多久；加 `PERF_PROFILE=1` 看腳本花在哪個函式）。
+- **掛一個狀態全頁重算**（`os/lib/dc-runtime.js` 裡三段 `WARMTH PATCH`）：`.dc.html` 的頁面任何一個狀態變了（例如輸入框打一個字）都會把整份樣板重新組一次。
+  - `<sc-for … memo>`：這一列的資料（深比對）和列裡用到的外層值都沒變，就把上一次的 React 元素原樣交回去，整列跳過。
+    目前只有聊天室的訊息列表開了（`os/Main.dc.html` 的 `msgs`）。列的資料第一層的函式（點擊處理）會換成固定的轉接函式，按下去叫的是最新的那一個。
+    **要給別的清單開 memo 之前**：確認每一列的資料是「每次重新算出來的純物件」（更深處有函式、有類別物件的那一列不會被記，只是沒加速）；列裡不能用 `$index`。
+  - 行內樣式字串只拆一次（同一個字串交回同一個凍結的物件）；單純的 `{{a.b.c}}` 預先編成直接取值；整棵沒有 `{{ }}` 的子樹（圖示、固定外框）只組一次。這三個對所有 `.dc.html` 都生效。
+  - `dc-runtime.js` 是產生出來的檔、原始碼不在這個倉庫：重新產生時要把檔案裡標 `WARMTH PATCH` 的幾段補回去（檔頭和各段都有寫）。
+- **毛玻璃只給看得見的**：氣泡本來就不用 `backdrop-filter`。訊息列表裡會重複的東西也不要用——引用框（`.xq-out`）只有捲到畫面附近才開
+  （`os/chat-ops.js` 掛 `data-see`，`os/chat-ops.css` 靠它開），多選的小圓圈不用；藏著（透明度 0）的浮層露出來才開。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）

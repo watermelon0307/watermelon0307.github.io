@@ -56,8 +56,8 @@ html .xp-voice.vk-on.vk-on.vk-on.vk-on.vk-on.vk-on.vk-on.vk-on::before, html .xp
 @keyframes vk-breathe { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 
 /* 準備聲音中：一道光掃過聲波 */
-.xp-voice.vk-on.xp-load .vk-wave::after { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; background: linear-gradient(90deg, transparent, var(--vk-pl), transparent); opacity: .5; mix-blend-mode: overlay; animation: vk-sweep 1.1s linear infinite; }
-@keyframes vk-sweep { to { left: 100%; } }
+.xp-voice.vk-on.xp-load .vk-wave::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--vk-pl), transparent); opacity: .5; mix-blend-mode: overlay; transform: translateX(-100%); animation: vk-sweep 1.1s linear infinite; }
+@keyframes vk-sweep { to { transform: translateX(250%); } }
 
 /* 小裝飾：心動頻率右上角一顆心、深夜電台一顆燈（播放時亮） */
 .vk-deco { display: none; position: absolute; pointer-events: none; }
