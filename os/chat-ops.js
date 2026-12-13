@@ -283,7 +283,18 @@
         if (i < 0) return;
         l.slice(i).forEach(function (x) { if ((x.from === 'me' || x.from === 'npc') && !x.xk && !x.recalled && multi.sel.indexOf(String(x.id)) < 0) multi.sel.push(String(x.id)); });
         paintSel(); paintBar();
-        flash('選了 ' + multi.sel.length + ' 則，可以再點訊息調整');
+        flash('選了 ' + multi.sel.length + ' 則，可以再點訊息調整；要連上面的一起選，按「↑ 往上」');
+      }
+      // 往上／往下全選（12/13）：從已經選到的最上面（最下面）那一則，一路選到目前載入的第一則（最新一則）
+      function extend(dir) {
+        if (!multi) return;
+        var l = X.thread(multi.who), idx = [], add = 0;
+        l.forEach(function (x, i) { if (multi.sel.indexOf(String(x.id)) >= 0) idx.push(i); });
+        if (!idx.length) return;
+        var a = dir === 'up' ? 0 : idx[idx.length - 1], b = dir === 'up' ? idx[0] : l.length - 1;
+        for (var i = a; i <= b; i++) { var x = l[i]; if ((x.from === 'me' || x.from === 'npc') && !x.xk && !x.recalled && multi.sel.indexOf(String(x.id)) < 0) { multi.sel.push(String(x.id)); add++; } }
+        paintSel(); paintBar();
+        flash(add ? (dir === 'up' ? '往上' : '往下') + '多選了 ' + add + ' 則，一共 ' + multi.sel.length + ' 則' : (dir === 'up' ? '上面' : '下面') + '的都已經選了');
       }
       function picked() {
         if (!multi) return [];
@@ -294,7 +305,7 @@
       function showBar(shotFirst) {
         bar = document.createElement('div'); bar.className = 'xo-bar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', '多選操作');
         var IC = Object.assign({ merge: 'M5 5h10v4H5zM5 11h10v4H5zM17 9l3 3-3 3M13 12h7M5 17h10v2H5z' }, X.IC);
-        bar.innerHTML = '<div class="xo-bhd"><b>已選 <i>0</i> 則</b><span>' + (shotFirst ? '勾選要放進截圖的訊息' : '點訊息勾選或取消') + '</span><button type="button" data-xo="x" aria-label="結束多選">完成</button></div>' +
+        bar.innerHTML = '<div class="xo-bhd"><b>已選 <i>0</i> 則</b><span>' + (shotFirst ? '勾選要放進截圖的訊息' : '點訊息勾選或取消') + '</span><button type="button" data-xo="up" class="xo-ext" aria-label="從選到的最上面那一則，往上全部選起來">↑ 往上</button><button type="button" data-xo="down" class="xo-ext" aria-label="從選到的最下面那一則，往下全部選起來">↓ 往下</button><button type="button" data-xo="x" aria-label="結束多選">完成</button></div>' +
           '<div class="xo-bacts">' + BAR.map(function (b) { return '<button type="button" data-xo="' + b[0] + '" class="' + (b[0] === 'del' ? 'bad' : '') + (shotFirst && b[0] === 'shot' ? ' hl' : '') + '">' + X.ico(IC[b[2]]) + '<span>' + b[1] + '</span></button>'; }).join('') + '</div>';
         root.appendChild(bar);
         bar.addEventListener('click', function (e) { var b = e.target.closest('[data-xo]'); if (b && !b.disabled) barAct(b.getAttribute('data-xo')); });
@@ -315,6 +326,7 @@
         var who = multi && multi.who, ch = X.chOf(who), ms = picked(), nm = (ch && ch.name) || 'TA';
         if (k === 'x') { endMulti(); return; }
         if (!ms.length) return;
+        if (k === 'up' || k === 'down') { extend(k); return; }
         var lines = ms.map(function (m) { return (m.from === 'me' ? '我' : nm) + '：' + (m.sub ? labelOf(m) + '（' + m.sub + '）' : labelOf(m)); });
         if (k === 'q') {
           var qs = ms.filter(function (m) { return m.sid && /^m_/.test(String(m.sid)); }).slice(0, 5);
