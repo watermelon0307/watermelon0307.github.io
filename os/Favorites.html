@@ -44,6 +44,16 @@
   .fv-n{ font-family:var(--serif); font-weight:400; font-size:58px; line-height:.86; font-variant-numeric:lining-nums;
     background:linear-gradient(180deg,#FFFFFF 15%,#C9D3F0 75%,#93A3CB); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
   .fv-u{ color:var(--mut); font-size:12px; letter-spacing:.2em; padding-bottom:5px; }
+  .fv-months{ flex:none; z-index:5; display:flex; gap:6px; padding:12px 22px 0; overflow-x:auto; scrollbar-width:none; -webkit-mask-image:linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent); mask-image:linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent); }
+  .fv-months[hidden]{ display:none; }
+  .fv-months::-webkit-scrollbar{ display:none; }
+  .fv-mo{ position:relative; flex:none; display:inline-flex; align-items:center; gap:6px; min-height:34px; padding:0 13px; border:0; border-radius:17px; cursor:pointer; color:var(--mut);
+    background:rgba(255,255,255,.04); box-shadow:inset 0 0 0 1px rgba(236,241,248,.12); font-family:var(--serif); font-size:15px; letter-spacing:.08em; transition:color .2s, background .2s, box-shadow .2s; }
+  .fv-mo::after{ content:""; position:absolute; inset:-5px 0; }
+  .fv-mo small{ font-family:"Noto Sans TC","PingFang TC",system-ui,sans-serif; font-size:10.5px; letter-spacing:.04em; color:var(--dim); }
+  .fv-mo[aria-selected="true"]{ color:var(--ink); background:rgba(255,255,255,.1); box-shadow:inset 0 0 0 1px rgba(236,241,248,.34), inset 0 1px 0 rgba(255,255,255,.28); }
+  .fv-mo[aria-selected="true"] small{ color:var(--mut); }
+  .fv-mo:focus-visible{ outline:2px solid #AEC8F5; outline-offset:2px; }
   .fv-rule{ flex:none; height:1px; margin:16px 26px 0; background:linear-gradient(90deg, var(--me) 0, var(--me) 34px, var(--line) 34px, transparent); }
 
   /* ── 舞台：立體風琴夾（整組是透明玻璃，邊緣帶一點虹彩；掛著吊飾、貼著半透明膠帶、刻著郵戳）── */
@@ -252,6 +262,8 @@
     <div class="fv-stat" id="fv-stat"></div>
   </section>
   <div class="fv-rule" id="fv-rule"></div>
+  <!-- 按月份歸檔：打開一位好友的夾層之後，照訊息的月份分開看（全部／12 月／11 月…） -->
+  <div class="fv-months" id="fv-months" role="tablist" hidden></div>
   <main class="fv-stage" id="fv-stage">
     <div class="fv-aura"></div>
     <div class="fx-pos"><div class="fx-float"><div class="fx-rig" id="fx-rig"></div></div></div>
@@ -287,12 +299,34 @@
   var TINT = [[224, 40], [268, 34], [338, 34], [172, 30], [202, 38], [32, 40], [296, 28]];   // 靛、紫藤、薔薇、青瓷、霧藍、茶金、藕
   var still = false; try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { still = false; }
   var stage = $('#fv-stage'), rig = $('#fx-rig'), deck = $('#fv-deck'), ring = $('#dk-ring'), tilt = $('#dk-tilt'), dstage = $('#dk-stage');
-  var open = '', editing = '', busy = false, opened = false, sig = '';
+  var open = '', editing = '', busy = false, opened = false, sig = '', month = '';   // month＝'2026-12'，空的＝全部
 
   function groups(all) {
     var names = {}, counts = {}, order = [];
     all.forEach(function (x) { var k = x.charId || x.charName || '?'; if (!names[k]) { names[k] = x.charName || T('fav.char', 'TA'); counts[k] = 0; order.push(k); } counts[k]++; });
     return { names: names, counts: counts, order: order };
+  }
+  // 按月份歸檔：照訊息當時的時間分月（沒有時間的用收藏的時間）
+  function monthKey(x) { var d = new Date(+x.at || +x.savedAt || Date.now()); return d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1); }
+  function monthsOf(list) {
+    var n = {}, order = [];
+    list.forEach(function (x) { var k = monthKey(x); if (!n[k]) { n[k] = 0; order.push(k); } n[k]++; });
+    order.sort().reverse();
+    return order.map(function (k) { return { k: k, n: n[k] }; });
+  }
+  function monthName(y, mo) {
+    var lang = I && I.lang ? I.lang() : 'zh-Hant', tag = { 'zh-Hant': 'zh-TW', 'zh-Hans': 'zh-CN', ja: 'ja', ko: 'ko', en: 'en' }[lang] || 'zh-TW';
+    try { return new Date(y, mo - 1, 1).toLocaleDateString(tag, { month: 'short' }); } catch (e) { return mo + ' 月'; }
+  }
+  function paintMonths(list) {
+    var box = $('#fv-months'), ms = open ? monthsOf(list) : [];
+    if (month && !ms.some(function (m) { return m.k === month; })) month = '';
+    box.hidden = ms.length < 2;
+    if (box.hidden) { box.innerHTML = ''; month = ''; return; }
+    var yNow = String(new Date().getFullYear());   // 今年的只寫月份，往年的前面帶年份
+    box.setAttribute('aria-label', T('fav.months', '按月份看'));
+    box.innerHTML = '<button type="button" class="fv-mo" role="tab" data-mo="" aria-selected="' + (!month) + '">' + esc(T('fav.months.all', '全部')) + '<small>' + list.length + '</small></button>' +
+      ms.map(function (m) { var y = m.k.slice(0, 4), mo = +m.k.slice(5); return '<button type="button" class="fv-mo" role="tab" data-mo="' + m.k + '" aria-selected="' + (month === m.k) + '">' + (y === yNow ? '' : y + ' · ') + esc(monthName(+y, mo)) + '<small>' + m.n + '</small></button>'; }).join('');
   }
   function tintOf(g, key) { return TINT[Math.max(0, g.order.indexOf(key)) % TINT.length]; }
 
@@ -518,6 +552,7 @@
     deck.hidden = !open;
     rule.style.background = '';
     if (!open) {
+      month = ''; paintMonths([]);
       Array.prototype.forEach.call(rig.querySelectorAll('.pull'), function (x) { x.classList.remove('pull'); });
       rig.style.removeProperty('--rx'); rig.style.removeProperty('--ry');
       $('#fv-h').textContent = T('fav.title', '收藏夾');
@@ -526,7 +561,9 @@
       ring.innerHTML = ''; DK.n = 0; DK.items = []; DK.els = []; flips = {};
       return;
     }
-    var t = tintOf(g, open), items = all.filter(function (x) { return (x.charId || x.charName || '?') === open; }).slice(0, 24);
+    var mine = all.filter(function (x) { return (x.charId || x.charName || '?') === open; });
+    paintMonths(mine);
+    var t = tintOf(g, open), items = (month ? mine.filter(function (x) { return monthKey(x) === month; }) : mine).slice(0, 24);
     $('#fv-h').textContent = g.names[open];
     clr.hidden = true;
     stat.innerHTML = '<span class="fv-n">' + items.length + '</span><span class="fv-u">' + esc(T('fav.count.unit', '則')) + '</span>';
@@ -552,6 +589,14 @@
   $('#fv-back').addEventListener('click', function () {
     if (open) { closeDeck(); return; }
     if (W && W.back) W.back(); else if (W && W.go) W.go('Home'); else history.back();
+  });
+  $('#fv-months').addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.fv-mo'); if (!b || busy) return;
+    var k = b.getAttribute('data-mo') || '';
+    if (k === month) return;
+    month = k; editing = ''; stopV();
+    try { navigator.vibrate && navigator.vibrate(5); } catch (er) { /* 略過 */ }
+    render();
   });
   $('#fv-clear').addEventListener('click', function () {
     if (!F) return;
