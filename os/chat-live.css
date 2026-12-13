@@ -117,3 +117,11 @@
   .xw-wait .xw-ic, .xl-bd b { animation: none }
   .xl-burst, .xc-opt { transition: none }
 }
+
+/* ---------- 思考中的流光（12/13）：TA 正在輸入的那顆泡泡上，一道虹彩光慢慢掃過 ---------- */
+.cr-typing .cr-tybub { position: relative; overflow: hidden; }
+.cr-typing .cr-tybub::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(105deg, rgba(143, 184, 255, 0) 32%, rgba(143, 184, 255, .3) 44%, rgba(196, 170, 255, .34) 50%, rgba(255, 159, 207, .26) 56%, rgba(255, 159, 207, 0) 68%) 120% 0 / 240% 100% no-repeat;
+  animation: xl-shim 2.4s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes xl-shim { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .cr-typing .cr-tybub::after { animation: none; background: none; } }

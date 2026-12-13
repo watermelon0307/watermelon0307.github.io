@@ -303,6 +303,8 @@
     'chat.menu.faved.dup':{ 'zh-Hant': '這則已經收藏過了', 'zh-Hans': '这条已经收藏过了', ja: 'すでに保存済みです', ko: '이미 저장된 메시지예요', en: 'Already saved' },
     'chat.menu.fav.wait': { 'zh-Hant': '收藏夾還沒載入，再試一次', 'zh-Hans': '收藏夹还没加载，再试一次', ja: '読み込み中です。もう一度お試しください', ko: '아직 불러오는 중이에요. 다시 시도해 주세요', en: 'Favorites not loaded yet, try again' },
     'fav.title':          { 'zh-Hant': '收藏夾', 'zh-Hans': '收藏夹', ja: 'お気に入り', ko: '즐겨찾기', en: 'Favorites' },
+    'fav.months':         { 'zh-Hant': '按月份看', 'zh-Hans': '按月份看', ja: '月ごとに見る', ko: '월별로 보기', en: 'By month' },
+    'fav.months.all':     { 'zh-Hant': '全部', 'zh-Hans': '全部', ja: 'すべて', ko: '전체', en: 'All' },
     'fav.count.unit':     { 'zh-Hant': '則', 'zh-Hans': '条', ja: '件', ko: '개', en: 'saved' },
     'fav.clear':          { 'zh-Hant': '清空', 'zh-Hans': '清空', ja: 'すべて削除', ko: '모두 지우기', en: 'Clear' },
     'fav.clear.confirm':  { 'zh-Hant': '清空收藏夾？這個動作無法復原。', 'zh-Hans': '清空收藏夹？这个动作无法撤销。', ja: 'お気に入りをすべて削除しますか？元に戻せません。', ko: '즐겨찾기를 모두 지울까요? 되돌릴 수 없어요.', en: 'Clear all favorites? This can’t be undone.' },

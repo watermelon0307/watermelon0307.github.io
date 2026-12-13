@@ -44,7 +44,7 @@
     // ============================================================
     function paintThink(vm, m, who) {
       vm.xid = String(m.id);
-      var T = m.think || {}, k = keyOf(m), op = !!openT[k], mems = (T.mems || []).filter(Boolean);
+      var T = m.think || {}, k = keyOf(m), op = !!openT[k], mems = optOn(who, 'memShow') ? (T.mems || []).filter(Boolean) : [];   // 聊天設定「想起的記憶：不顯示」＝TA 照樣會想起、會用，只是這裡不寫出來
       if (!optOn(who, 'think') || (!T.note && !T.thinking && !mems.length)) { Object.assign(vm, { isSys: false, xThink: false }); return; }
       var head = T.thinking ? (T.label || '想了一下') : '思路';
       var label = head + (T.note && !op ? '：' + cut(T.note, 14) : '') + (mems.length ? ' · 想起 ' + mems.length + ' 段記憶' : '');
@@ -52,7 +52,7 @@
       Object.assign(vm, {
         isSys: false, xThink: true, xtOpen: op, xtOpenA: op ? 'true' : 'false', xtLabel: label,
         xtNoteOn: !!T.note, xtNote: T.note || '', xtRawOn: !!T.thinking, xtRaw: T.thinking || '',
-        xtMemOn: mems.length > 0, xtMems: mems.map(function (t) { return { t: t }; }),
+        xtMemOn: mems.length > 0, xtMems: mems.map(function (t) { return { t: t, plain: true, tap: false }; }),   // chat-tidy.js 會把記憶館裡有的那幾段換成可以點的
         xtAria: nameOf(who) + ' 的思路' + (mems.length ? '，想起了 ' + mems.length + ' 段記憶' : '') + '，' + (op ? '點一下收起' : '點一下展開')
       });
     }

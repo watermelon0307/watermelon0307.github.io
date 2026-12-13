@@ -29,7 +29,7 @@ function world(opt = {}) {
   };
   const g = {
     globalThis: null, console, JSON, String, Array, Math, Date, setInterval: () => 0, setTimeout: () => 0,
-    zA: () => ch, hg: () => false, ywRelOff: () => false, En: () => [ch], HC: () => state, b1: () => {},
+    zA: () => ch, hg: () => false, ywRelOff: () => false, ywInitOff: () => !!opt.initOff /* 「誰可以主動找你」擋下這位角色時回 true */, En: () => [ch], HC: () => state, b1: () => {},
     Dc: () => ({ ok: opt.dc !== false }), zE: () => ({ start: opt.sleepStart || "23:00", end: opt.sleepEnd || "07:00" }),
     Zl: () => "SYSTEM", ot: () => ({}), mr: () => [], oi: () => "", Lg: () => "", $t: () => "j1",
     N1: async (e, A, kind, seed) => { sent.push({ kind, seed }); return { outcome: "sent", msgs: [{ sender: A, kind: "text", content: "下雨了，有帶傘嗎？", meta: {} }] }; },
@@ -109,6 +109,14 @@ await t("模型亂回：解析不到就當作繼續睡", async () => {
   assert.equal(w.sent.length, 0);
   const g = world().g;
   assert.equal(g.parse('好，{"do":"speak","angle":"x"}').do, "speak");
+});
+
+await t("「誰可以主動找你」擋下這位角色：不問模型、不開口，紙條記「繼續睡」", async () => {
+  const w = world({ initOff: true, replies: ['{"do":"speak","angle":"問她有沒有帶傘"}'] });
+  await w.run();
+  assert.equal(w.llmCalls.length, 0);
+  assert.equal(w.sent.length, 0);
+  assert.equal(w.P.status().wakes[0].outcome, "slept");
 });
 
 await t("假模型（mock）：直接開口", async () => {

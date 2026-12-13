@@ -2,7 +2,8 @@
    誰來寫：預設「跟著戀人」——情侶空間裡綁定的那一位（GET /api/couple 的第一位）；也可以自己指定任何一位角色，或關掉。
    寫什麼：每天一張。有設定 AI 就照 TA 的人設寫一兩行；沒有 AI／太久沒回就用不帶人設的通用句（照時段挑）。
    放哪裡：貼在主畫面上，可以拖到喜歡的位置；點一下打開——回 TA、再寫一張、換人寫、先收起來。
-   資料只存在這台裝置：localStorage「warmth.sticky.v1」= { who: 'auto'|角色 id|'off', note: { cid, name, text, day, n }, pos: { x, y }, hideDay }
+   收著的便利貼（12/13）：TA 寫過的每一張都留著（最多 240 張），打開便利貼 →「以前的便利貼」，照月份看。
+   資料只存在這台裝置：localStorage「warmth.sticky.v1」= { who: 'auto'|角色 id|'off', note: { cid, name, text, day, n }, pos: { x, y }, hideDay, hist: [{ cid, name, text, day, at }] }
    對外：window.WarmthSticky.choose()（設定頁的「桌面便利貼」也用這個選人） */
 (function () {
   'use strict';
@@ -12,6 +13,15 @@
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function read() { try { var v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
   function write(p) { var v = Object.assign(read(), p); try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* 存不了：這次有效 */ } return v; }
+  // 寫過的每一張都收著（新的在前）；以前沒有這份紀錄的，先把桌面上那張算進去
+  var HMAX = 240;
+  function keep(n) { var h = read().hist; h = Array.isArray(h) ? h : []; h.unshift({ cid: n.cid, name: n.name, text: n.text, day: n.day, at: Date.now() }); write({ hist: h.slice(0, HMAX) }); }
+  function history() {
+    var S = read(), h = (Array.isArray(S.hist) ? S.hist : []).filter(function (x) { return x && x.text; });
+    if (!h.length && S.note && S.note.text) h = [{ cid: S.note.cid, name: S.note.name, text: S.note.text, day: S.note.day, at: Date.now() }];
+    return h;
+  }
+  function monthOf(x) { var d = new Date(+x.at || Date.now()); return d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1); }
   function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function slot() { var h = new Date().getHours(); return h < 5 ? 'night' : h < 11 ? 'morning' : h < 14 ? 'noon' : h < 18 ? 'afternoon' : h < 23 ? 'evening' : 'night'; }
   var SLOT_ZH = { morning: '早上', noon: '中午', afternoon: '下午', evening: '晚上', night: '深夜' };
@@ -102,6 +112,14 @@
       '.hs-opt[aria-checked="true"]{box-shadow:inset 0 0 0 1.5px #6E8FD8;background:#EEF3FF}' +
       '.hs-opt b{display:block;font-size:14.5px;font-weight:600}.hs-opt small{display:block;font-size:12px;color:#6B768C}.hs-opt span{flex:1;min-width:0}' +
       '.hs-opt i{flex:none;width:20px;height:20px;border-radius:10px;box-shadow:inset 0 0 0 1.5px #B8C2D6}.hs-opt[aria-checked="true"] i{background:#6E8FD8;box-shadow:inset 0 0 0 5px #EEF3FF,0 0 0 1.5px #6E8FD8}' +
+      '.hs-mos{display:flex;gap:6px;margin:14px -4px 0;padding:0 4px;overflow-x:auto;scrollbar-width:none}.hs-mos::-webkit-scrollbar{display:none}' +
+      '.hs-mo{flex:none;min-height:36px;padding:0 13px;border:0;border-radius:18px;font:inherit;font-size:13px;font-weight:600;color:#5B6B8C;background:#E6EAF2;cursor:pointer;position:relative}.hs-mo::after{content:"";position:absolute;inset:-4px 0}' +
+      '.hs-mo[aria-selected="true"]{color:#fff;background:#6E8FD8}.hs-mo small{margin-left:5px;font-size:11px;font-weight:500;opacity:.78}' +
+      '.hs-mh{margin:18px 2px 0;font:600 13px/1.4 "Noto Serif TC",serif;letter-spacing:.06em;color:#6B768C}.hs-mh small{margin-left:6px;font:400 11.5px/1 -apple-system,"PingFang TC",sans-serif;letter-spacing:0;color:#9AA5BA}' +
+      '.hs-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;margin-top:12px;padding:2px 3px 4px}' +
+      '.hs-slip{position:relative;min-height:92px;padding:16px 12px 10px;box-sizing:border-box;font:500 14px/1.6 "LXGW WenKai TC","Iansui","Noto Serif TC","Songti TC",serif;color:#4A3F2A;background:linear-gradient(172deg,#FFF6C9,#FCEBA4);border-radius:3px 3px 12px 3px;box-shadow:0 10px 18px -12px rgba(60,48,20,.5),0 1px 3px rgba(60,48,20,.1);white-space:pre-line;overflow-wrap:anywhere}' +
+      '.hs-slip:nth-child(odd){transform:rotate(-1.1deg)}.hs-slip:nth-child(even){transform:rotate(.9deg)}.hs-slip:nth-child(3n){background:linear-gradient(172deg,#FFEFD2,#FBDDAE)}' +
+      '.hs-slip small{display:block;margin-top:8px;font-size:11.5px;text-align:right;color:#8A7648;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
       '@media (prefers-reduced-motion:reduce){.hs-note,.hs-dim,.hs-sheet{animation:none;transition:none}}';
     document.head.appendChild(s);
   }
@@ -143,7 +161,32 @@
     var who = read().who || 'auto';
     return who === 'off' ? '已關閉' : who === 'auto' ? '跟著戀人' : '指定的角色';
   }
-  window.WarmthSticky = { choose: choose, read: read, label: whoLabel };
+  // ---------- 以前的便利貼：照月份看 ----------
+  function openHistory() {
+    var all = history(), month = '';
+    var ms = [], cnt = {};
+    all.forEach(function (x) { var k = monthOf(x); if (!cnt[k]) { cnt[k] = 0; ms.push(k); } cnt[k]++; });
+    ms.sort().reverse();
+    function label(k) { return k.slice(0, 4) + ' 年 ' + (+k.slice(5)) + ' 月'; }
+    function slip(x) { var d = new Date(+x.at || Date.now()); return '<div class="hs-slip">' + esc(x.text) + '<small>— ' + esc(x.name || 'TA') + ' · ' + (d.getMonth() + 1) + '/' + d.getDate() + '</small></div>'; }
+    function body() {
+      var show = month ? [month] : ms;
+      return '<h3>以前的便利貼</h3><p>TA 留過的每一張都收在這裡，一共 ' + all.length + ' 張。只存在這台裝置。</p>' +
+        (ms.length > 1 ? '<div class="hs-mos" role="tablist" aria-label="按月份看"><button type="button" class="hs-mo" role="tab" data-mo="" aria-selected="' + (!month) + '">全部<small>' + all.length + '</small></button>' +
+          ms.map(function (k) { return '<button type="button" class="hs-mo" role="tab" data-mo="' + k + '" aria-selected="' + (month === k) + '">' + (+k.slice(5)) + ' 月<small>' + cnt[k] + '</small></button>'; }).join('') + '</div>' : '') +
+        (all.length ? show.map(function (k) { return '<div class="hs-mh">' + label(k) + '<small>' + cnt[k] + ' 張</small></div><div class="hs-grid">' + all.filter(function (x) { return monthOf(x) === k; }).map(slip).join('') + '</div>'; }).join('')
+          : '<p>還沒有收到便利貼。</p>') +
+        '<div class="hs-row"><button type="button" class="hs-btn" data-a="x">好了</button></div>';
+    }
+    var dim = overlay(body(), false), sheet = dim.querySelector('.hs-sheet');
+    dim.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-mo],[data-a]'); if (!b) return;
+      if (b.getAttribute('data-a') === 'x') { dim.remove(); return; }
+      month = b.getAttribute('data-mo') || '';
+      sheet.innerHTML = body(); sheet.scrollTop = 0;
+    });
+  }
+  window.WarmthSticky = { choose: choose, read: read, label: whoLabel, history: history, openHistory: openHistory };
 
   // ---------- 主畫面 ----------
   W.adapt('Home', function (inst) {
@@ -184,7 +227,10 @@
       return compose(w, same ? n.text : '').then(function (text) {
         busy = false; note.classList.remove('busy');
         if (writer !== w) return;
-        write({ note: { cid: w.id, name: w.name, text: text, day: today(), n: same ? (n.n || 1) + 1 : 1 }, hideDay: '' });
+        if (!Array.isArray(read().hist) && n && n.text) keep(n);   // 第一次有紀錄：桌面上原本那張也收進去
+        var nn = { cid: w.id, name: w.name, text: text, day: today(), n: same ? (n.n || 1) + 1 : 1 };
+        write({ note: nn, hideDay: '' });
+        keep(nn);
         draw();
       }, function () { busy = false; note.classList.remove('busy'); });
     }
@@ -220,8 +266,8 @@
       var n = read().note; if (!writer || !n) return;
       var h = '<h3>' + esc(writer.name) + ' 留的便利貼</h3><div class="hs-big">' + esc(n.text) + '<small>— ' + esc(writer.name) + '</small></div>' +
         '<div class="hs-row"><button type="button" class="hs-btn" data-a="again">再寫一張</button><button type="button" class="hs-btn pri" data-a="chat">回 ' + esc(writer.name) + '</button></div>' +
-        '<div class="hs-row"><button type="button" class="hs-btn txt" data-a="who">換人寫</button><button type="button" class="hs-btn txt" data-a="hide">今天先收起來</button></div>' +
-        '<p>便利貼可以拖到喜歡的位置。每天一張，只存在這台裝置。</p>';
+        '<div class="hs-row"><button type="button" class="hs-btn txt" data-a="who">換人寫</button><button type="button" class="hs-btn txt" data-a="hist">以前的便利貼' + (history().length > 1 ? '（' + history().length + '）' : '') + '</button><button type="button" class="hs-btn txt" data-a="hide">今天先收</button></div>' +
+        '<p>便利貼可以拖到喜歡的位置。每天一張，寫過的都會收著，只存在這台裝置。</p>';
       var dim = overlay(h, false);
       dim.addEventListener('click', function (e) {
         var b = e.target.closest && e.target.closest('[data-a]'); if (!b) return;
@@ -235,6 +281,7 @@
         } else if (a === 'again') { dim.remove(); fresh(true); }
         else if (a === 'hide') { write({ hideDay: today() }); dim.remove(); draw(); if (W.toast) W.toast('收起來了，明天會有新的一張'); }
         else if (a === 'who') { dim.remove(); choose(function () { load(); }); }
+        else if (a === 'hist') { dim.remove(); openHistory(); }
       });
     }
     load();

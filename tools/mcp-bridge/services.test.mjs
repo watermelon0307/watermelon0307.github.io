@@ -43,6 +43,8 @@ assert.deepEqual(p.errors, []);
 assert.deepEqual(p.list[0].args.slice(-2), ['py', join(dir, 'src', 'mcp_server.py')]);
 assert.ok(p.list[0].warn.includes('亂碼'));
 
+p = plan(['wechat-pyw', '--token', 't'], { WARMTH_WECHAT_HISTORY: dir }, 'win32');
+assert.equal(p.list[0].args.at(-4), 'python', 'Windows 預設用 python，不是 python3');
 p = plan(['wechat-pyw', '--token', 't'], {}, 'win32');
 assert.ok(p.errors[0].includes('WARMTH_WECHAT_HISTORY'), '聊天記錄存哪裡要你自己選');
 p = plan(['wechat-pyw', '--token', 't'], { WARMTH_WECHAT_HISTORY: dir, WARMTH_PYTHON: 'py' }, 'win32');
@@ -92,6 +94,8 @@ p = plan(['douyin', 'douyin2', '--token', 't'], { WARMTH_DOUYIN_DIR: d2, WARMTH_
 assert.deepEqual(p.errors, []);
 assert.equal(p.list[0].args.at(-2), join(d2, '.venv', 'bin', 'python'), 'uv sync 建的 .venv 就用它的 python');
 assert.equal(p.list[1].url, 'http://localhost:8798/mcp');
+assert.equal(p.list[1].args[p.list[1].args.indexOf('--timeout') + 1], '600', '轉文字很慢：橋接器等 600 秒');
+assert.ok(!p.list[0].args.includes('--timeout'), '沒設就用橋接器的預設');
 
 const dx = mkdtempSync(join(tmpdir(), 'wsvc3-'));
 writeFileSync(join(dx, 'server.py'), '');
@@ -100,6 +104,7 @@ assert.deepEqual(p.errors, []);
 assert.equal(p.list[0].url, 'http://localhost:8799/mcp');
 assert.deepEqual(p.list[0].args.slice(-2), ['/py', join(dx, 'server.py')]);
 assert.ok(p.list[0].warn.includes('xhs_login'), '還沒登入要說怎麼登');
+assert.equal(p.list[0].args[p.list[0].args.indexOf('--timeout') + 1], '180');
 mkdirSync(join(dx, 'config'), { recursive: true });
 writeFileSync(join(dx, 'config', 'cookies.json'), '{}');
 assert.equal(plan(['xhs', '--token', 't'], { WARMTH_XHS_DIR: dx }).list[0].warn, '');

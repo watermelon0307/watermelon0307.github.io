@@ -45,3 +45,10 @@ html.wk #fav .fv-notes .sp { display: none; animation: none; filter: none; }
 /* 提示句、日期、卡背欄位名原本拉到 .16–.3em 的字距（句子拉開了反而難讀）→ 收回正常字距；整頁只留蓋子上的「Keepsakes」一處寬字距 */
 html.wk #fav :is(.fx-hint, .dk-pos small, .dk-date) { letter-spacing: .02em; }
 html.wk #fav .dk-f small { letter-spacing: .06em; }
+/* 按月份歸檔的那一排（2026-12-13）：實色小膠囊；選中的是重點色細框 */
+html.wk #fav .fv-months { padding-top: 10px; }
+html.wk #fav .fv-mo { background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink-2); font: 600 13px/1 var(--wk-sans); letter-spacing: .02em; }
+html.wk #fav .fv-mo small { color: var(--wk-ink-3); font-size: 11px; }
+html.wk #fav .fv-mo[aria-selected="true"] { background: var(--wk-acc-soft); box-shadow: inset 0 0 0 1.5px var(--wk-acc); color: var(--wk-acc); }
+html.wk #fav .fv-mo[aria-selected="true"] small { color: var(--wk-acc); opacity: .8; }
+html.wk #fav .fv-mo:focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 2px; }

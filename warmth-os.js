@@ -40,7 +40,7 @@
     Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "錢包",
     Clock: "時鐘", Settings: "設定", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
-    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市入境", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "錯誤回報與建議", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與手機", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
+    StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "錯誤回報與建議", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與手機", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
     Abyss: "開場",
   };
   NAMES.Amethyst = "開場"; PLAIN.add("Amethyst");   // 紫晶之心（os/Amethyst.html）：第六個開場主題，自己一頁（水晶心、十張卡片、碎玻璃光環），和 Abyss.html 用同一套 abyss-bridge.js
@@ -484,8 +484,8 @@
     pill.type = "button";
     pill.className = "wos-pill";
     pill.hidden = true;
-    pill.setAttribute("aria-label", "回到 WARMTH OS 桌面");
     pill.innerHTML = ICON + "<span>回桌面</span>";
+    pillLabel();
     pill.addEventListener("click", () => leaveLegacy());
 
     document.body.append(layer, pill);
@@ -1335,7 +1335,8 @@
   /** 從畫面打開另一個畫面。opts.from＝點到的元素位置（從主畫面打開時用來放大）；opts.mode＝"tab" 時原地切換 */
   // 併掉的畫面：舊頁名 → [現在的頁名, 沒帶 #分頁 時開哪一頁]（舊頁只剩轉址；這裡直接開新的，免得同一個 App 開成兩個視窗）
   // 2026-12：MCP 控制中心併進萬物互聯（#分頁 照帶）；外賣 App 收掉，外賣改在萬物互聯的「外賣」分頁
-  const MERGED = { MCP: ["Connect", ""], Eats: ["Connect", "#food"], Photos: ["Album", ""] };   // 相簿：舊的設計稿 Photos.dc.html 一律打開新的 os/Album.html
+  // 2026-12：新霓市改成像素版（os/NeonEntry.html）。文字版 NeonCity.dc.html 的檔案還在，但所有入口（主畫面、短信、朋友圈、聊天選單…）都開像素版
+  const MERGED = { MCP: ["Connect", ""], Eats: ["Connect", "#food"], Photos: ["Album", ""], NeonCity: ["NeonEntry", ""] };   // 相簿：舊的設計稿 Photos.dc.html 一律打開新的 os/Album.html
   function nav(url, opts = {}) {
     let page = pageOf(url), into = "";
     if (!page) return false;
@@ -1568,6 +1569,16 @@
     if (page) nav(/\.html/.test(page) ? new URL(page, OS_BASE).href : urlOf(page), {});
   }
 
+  // 右上角那顆鍵：平常是「回桌面」；通話畫面上是「縮小」（電話不掛，回到剛才的畫面，上面浮著通話浮窗 os/call-pill.js）
+  const ICON_MIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM12.5 12.5H18V17h-5.5z"/></svg>';
+  function pillLabel() {
+    if (!pill) return;
+    const on = /^#\/call\//.test(location.hash), was = pill.getAttribute("data-m") === "1";
+    if (pill.firstChild && on === was && pill.hasAttribute("aria-label")) return;
+    pill.setAttribute("data-m", on ? "1" : "0");
+    pill.setAttribute("aria-label", on ? "縮小通話，回到剛才的畫面（電話不會掛）" : "回到 WARMTH OS 桌面");
+    pill.innerHTML = (on ? ICON_MIN : ICON) + "<span>" + (on ? "縮小" : "回桌面") + "</span>";
+  }
   /** 收起桌面，借舊 App 的系統畫面用一下（只在 openApp 允許的路由） */
   function hide() {
     build();
@@ -1579,6 +1590,7 @@
     else done();
     pill.hidden = !html.classList.contains("wos-legacy");
     html.classList.toggle("wos-oncall", /^#\/call\//.test(location.hash));
+    pillLabel();
   }
 
   /** 打開舊 App 的系統畫面（來電、AI 與語音…）；離開那個畫面就自動回到 WARMTH OS。其他路由不再開舊介面 */
@@ -1612,6 +1624,7 @@
   }
   function onRoute() {
     html.classList.toggle("wos-oncall", /^#\/call\//.test(location.hash));
+    pillLabel();
     if (!html.classList.contains("wos-legacy")) {
       // 舊 App 自己換路由（來電以外，例如掛斷後跳去的 #/chat/…）：不顯示，並讓它回到首頁
       if (booted && location.hash && !CALL_RE.test(location.hash)) legacyHome();
