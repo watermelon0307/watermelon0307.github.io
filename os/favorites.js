@@ -1,7 +1,8 @@
 /* 餘溫 WARMTH OS · 收藏夾（收藏聊天記錄）
  *
  * 把喜歡的對話存起來，之後在「收藏夾」慢慢看。資料存在這台裝置（localStorage）。
- *   WarmthFavorites.add({ text, from:'me'|'char', charId, charName, at, note })
+ *   WarmthFavorites.add({ text, from:'me'|'char', charId, charName, at, note, kind?, dur?, raw? })
+ *     語音訊息：kind:'voice'、dur（秒）、raw（原文，含〔輕笑〕這類聲音標記，播放時交給 /api/tts）
  *   WarmthFavorites.list({ charId? }) → [最新在前]
  *   WarmthFavorites.remove(id) / setNote(id,note) / clear() / count()
  * 聊天層（長按訊息 → 收藏）接 add() 就能把那則收進來；檢視頁 Favorites.html 讀這個 store。
@@ -33,6 +34,11 @@
       savedAt: Date.now(),
       note: String(rec.note || '').slice(0, 300)
     };
+    if (rec.kind === 'voice') {
+      item.kind = 'voice';
+      item.dur = Math.max(1, Math.min(60, Math.round(+rec.dur) || Math.ceil(Array.from(item.text).length / 4) || 1));
+      if (rec.raw && String(rec.raw) !== item.text) item.raw = String(rec.raw).slice(0, 4000);
+    }
     if (!item.text.trim()) return null;   // 純空白不收
     var a = read();
     if (a.some(function (x) { return x.text === item.text && x.charId === item.charId && x.at === item.at; })) return null; // 同一則不重複收

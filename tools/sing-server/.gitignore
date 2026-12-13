@@ -1,0 +1,6 @@
+# 伺服器上的資料與秘密，不進 git
+data/
+.env
+*.pth
+*.index
+__pycache__/

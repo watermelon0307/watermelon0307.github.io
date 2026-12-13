@@ -274,6 +274,16 @@
         root.querySelectorAll('.xo-sel').forEach(function (x) { if (multi.sel.indexOf(x.getAttribute('data-xmid')) < 0) x.classList.remove('xo-sel'); });
         multi.sel.forEach(function (id) { root.querySelectorAll('[data-xmid="' + cssId(id) + '"]').forEach(function (x) { if (!x.classList.contains('xp-meta')) x.classList.add('xo-sel'); }); });
       }
+      // 選到這裡：從長按的那一則一路勾到最新一則（只勾你和 TA 說的話，系統提示、串門、思路不勾）
+      function upto(c) {
+        startMulti({ who: c.who });
+        var l = X.thread(c.who), i = l.indexOf(c.m);
+        if (i < 0) i = l.findIndex(function (x) { return String(x.id) === String(c.m && c.m.id); });
+        if (i < 0) return;
+        l.slice(i).forEach(function (x) { if ((x.from === 'me' || x.from === 'npc') && !x.xk && !x.recalled && multi.sel.indexOf(String(x.id)) < 0) multi.sel.push(String(x.id)); });
+        paintSel(); paintBar();
+        flash('選了 ' + multi.sel.length + ' 則，可以再點訊息調整');
+      }
       function picked() {
         if (!multi) return [];
         var l = X.thread(multi.who);
@@ -320,12 +330,14 @@
           return;
         }
         if (k === 'fwd' || k === 'merge') {
-          pickTarget(k === 'merge' ? '合併轉發 ' + ms.length + ' 則' : '逐則轉發 ' + ms.length + ' 則', function (cid) {
-            var send = function (text) { return api('/api/conversations/' + encodeURIComponent(cid) + '/messages', { body: { text: text } }); };
+          pickTarget(k === 'merge' ? '把 ' + ms.length + ' 則合成一張聊天記錄' : '逐則轉發 ' + ms.length + ' 則', function (cid, tn) {
+            var send = function (body) { return api('/api/conversations/' + encodeURIComponent(cid) + '/messages', { body: body }); };
+            // 合併轉發：對方聊天室收到一張「A 與 B 的聊天記錄」卡片（chat-more.js 畫），TA 讀得到每一句
+            // 你的名字由後端照「我的資料」的暱稱補上（沒填就是「我」）
             var job = k === 'merge'
-              ? send(('［聊天記錄・和' + nm + '］\n' + lines.join('\n')).slice(0, 3800))
-              : lines.reduce(function (p, l) { return p.then(function () { return send('［轉發自和' + nm + '的聊天］' + l); }); }, Promise.resolve());
-            job.then(function () { flash(k === 'merge' ? '已合併轉發' : '已轉發 ' + ms.length + ' 則'); }, function (e) { flash('轉發失敗：' + e.message); });
+              ? send({ fwd: { b: nm, items: ms.map(function (m) { return { s: m.from === 'me' ? 'me' : 'npc', n: m.from === 'me' ? '' : nm, t: m.sub ? labelOf(m) + '（' + m.sub + '）' : labelOf(m), at: m.ts }; }) } })
+              : lines.reduce(function (p, l) { return p.then(function () { return send({ text: '［轉發自和' + nm + '的聊天］' + l }); }); }, Promise.resolve());
+            job.then(function () { flash(k === 'merge' ? '已轉發給' + (tn || '對方') + '：一張聊天記錄' : '已轉發 ' + ms.length + ' 則'); }, function (e) { flash('轉發失敗：' + e.message); });
             endMulti();
           });
           return;
@@ -348,10 +360,11 @@
       }, true);
       function pickTarget(title, then) {
         api('/api/conversations').then(function (convs) {
-          var L = inst.__live, list = (Array.isArray(convs) ? convs : []).filter(function (c) { return c.type === 'direct' || c.type === 'group'; });
+          var L = inst.__live, cur = X.convOf(inst.state.who), list = (Array.isArray(convs) ? convs : []).filter(function (c) { return (c.type === 'direct' || c.type === 'group') && (!cur || c.id !== cur.id); })
+            .sort(function (a, b) { return (a.type === 'group') - (b.type === 'group'); });
           var nm = function (c) { if (c.type === 'group') return c.title || '群組'; var k = null; if (L && L.convOf) Object.keys(L.convOf).forEach(function (x) { if (L.convOf[x] && L.convOf[x].id === c.id) k = x; }); var cc = k ? X.chOf(k) : null; return (cc && cc.name) || c.title || '聊天'; };
           X.openSheet('<div class="xm-peek"><b>' + esc(title) + '</b><p>轉發給誰？</p></div><div class="xm-results">' + (list.length ? list.map(function (c) { return '<button type="button" class="xm-hit" data-xm="to" data-id="' + esc(c.id) + '"><span><b>' + esc(nm(c)) + '</b><em>' + (c.type === 'group' ? '群組' : '私聊') + '</em></span></button>'; }).join('') : '<p class="xm-wait">沒有其他聊天可以轉發</p>') + '</div>', '轉發', function (k, b) {
-            if (k !== 'to') return; X.closeSheet(); then(b.getAttribute('data-id'));
+            if (k !== 'to') return; X.closeSheet(); then(b.getAttribute('data-id'), (b.querySelector('b') || {}).textContent || '');
           });
         }, function (e) { flash('讀不到聊天列表：' + e.message); });
       }
@@ -384,7 +397,7 @@
           '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button>' + (m.sid ? '<button type="button" class="xm-btn" data-xm="cid">複製編號</button>' : '') + '</div>', '訊息詳情', function (k) { if (k === 'cid') X.copyText(m.sid); });
         if (m.sid && !mine) api('/api/messages/' + encodeURIComponent(m.sid)).then(function (r) {
           if (!r || !r.variants || !el.isConnected) return;
-          var v = el.querySelector('.xo-ver'); v.hidden = false; v.querySelector('dd').textContent = '第 ' + (r.variants.active + 1) + ' / ' + r.variants.count + ' 個版本（長按訊息上方可以左右切換）';
+          var v = el.querySelector('.xo-ver'); v.hidden = false; v.querySelector('dd').textContent = '第 ' + (r.variants.active + 1) + ' / ' + r.variants.count + ' 個版本（回覆下方的 ‹ › 可以左右翻）';
         }).catch(function () {});
       }
 
@@ -545,6 +558,7 @@
         part: part, info: info, cont: cont, nomem: nomem,
         mem: function (c) { remember(c, ''); },
         multi: function (c) { startMulti(c); },
+        upto: function (c) { upto(c); },
         shot: function (c) { startMulti({ who: c.who, m: c.m, shot: true }); }
       };
 

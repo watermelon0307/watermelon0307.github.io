@@ -642,6 +642,7 @@
     if (!m || !srcOn("msg") || m.sender === "user" || m.sender === "system") return;
     if (!/^(text|voice|image|sticker)$/.test(String(m.kind))) return;
     const meta = m.meta || {};
+    if (meta.visit) return;   // 串門（角色之間聊天）的每一句不跳通知，到聊天裡看整段
     if (upd) { if (!subWait.has(m.id) || !meta.sub) return; clearTimeout(subWait.get(m.id)); subWait.delete(m.id); }
     else if (!late && !meta.sub && (m.kind === "text" || m.kind === "voice") && !subWait.has(m.id)) {
       // 角色名單可能還沒有這位（剛加入）：先重抓一次再判斷
@@ -865,6 +866,14 @@
   }
   function paintSettings() {
     if (!panel) return;
+    // 重畫時留在原本捲到的位置（點了主題卡片，不會跳回最上面）；鍵盤焦點也放回同一個選項
+    const ob = panel.querySelector(".fxp-body"), keepY = ob ? ob.scrollTop : 0, fa = document.activeElement, keepF = fa && panel.contains(fa) && fa.name ? `input[name="${fa.name}"]${fa.type === "radio" ? `[value="${fa.value}"]` : ""}` : "";
+    paintSettings0();
+    const nb = panel.querySelector(".fxp-body");
+    if (nb && keepY) nb.scrollTop = keepY;
+    if (keepF) { const f = panel.querySelector(keepF); if (f) try { f.focus({ preventScroll: true }); } catch { /* 略過 */ } }
+  }
+  function paintSettings0() {
     const on = enabled();
     const rows = SOURCES.map(([k, t, d]) => {
       const unsupported = k === "power" && !navigator.getBattery;
@@ -896,7 +905,14 @@
     return `<h3>開場與主題</h3><div class="fxp-group">` +
       `<label class="fxp-row"><span><b>手機跟著開場主題</b><small>桌布、App 圖示、時間與文字、小組件、靈動島與通知，都換成開場的風格</small></span><input class="fxp-sw" type="checkbox" role="switch" name="wos-dreamui"${ui ? " checked" : ""} aria-label="手機跟著開場主題"></label>` +
       (hasLive ? `<label class="fxp-row${low ? " off" : ""}"><span><b>動態桌布</b><small>${low ? "省電模式開著，桌布先用靜態的；關掉省電模式就會動" : "開場的場景留在手機主畫面繼續動，點桌布空白處跟開場一樣會有反應；打開 App 時暫停。桌布要是開場主題的那張，會比較耗電"}</small></span><input class="fxp-sw" type="checkbox" role="switch" name="wos-livewall"${live ? " checked" : ""}${low ? " disabled" : ""} aria-label="動態桌布"></label>` : "") + `</div>` +
-      `<div class="fxp-group" style="margin-top:10px">` + TH.map((t) => opt("wos-theme", t[0], t[1], t[2], cur === t[0])).join("") + `</div>` +
+      // 主題並排成卡片：縮圖（那個主題的手機桌布）、名字、一句說明；點一下就換，現在用的那張有框
+      `<div class="fxp-themes" role="radiogroup" aria-label="開場與手機主題">` + TH.map((t) => {
+        const on = cur === t[0], pic = t[0] === "auto"
+          ? `<span class="fxp-thp fxp-tha" aria-hidden="true">${["christmas", "valentine", "gothic", "abyss"].map((x) => `<img alt="" loading="lazy" decoding="async" src="os/dream-wall/${x}.webp">`).join("")}</span>`
+          : `<span class="fxp-thp" aria-hidden="true"><img alt="" loading="lazy" decoding="async" src="os/dream-wall/${t[0]}.webp"></span>`;
+        return `<label class="fxp-th${on ? " on" : ""}"><input class="fxp-thr" type="radio" name="wos-theme" value="${t[0]}"${on ? " checked" : ""} aria-label="${t[1]}：${t[2]}">${pic}` +
+          `<span class="fxp-tht"><b>${t[1]}</b><small>${t[2]}</small></span><i class="fxp-thk" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></i></label>`;
+      }).join("") + `</div>` +
       `<p class="fxp-note">換了主題，手機的桌布和 App 圖示會跟著換成那個主題（在主畫面的桌布或 Icon 工坊另外選了，就以你選的為準）。平板上手機後面的背景也是這個主題。</p>` +
       `<h3>開場動畫</h3><div class="fxp-group">` +
       opt("wos-intro", "full", "完整版", "每次打開都播完整的開場", len === "full") +

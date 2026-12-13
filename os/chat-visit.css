@@ -1,0 +1,113 @@
+/* 聊天室：串門的區塊與「叫停」（chat-visit.js；模板在 Main.dc.html 的 m.xVisit 區塊）
+   同一場串門的開頭、每一句、結尾是連在一起的一段：開頭圓上緣、結尾圓下緣，中間沒有縫。淺色、深色主題都用 currentColor 調出底色。 */
+.xv-row {
+  align-self: stretch; box-sizing: border-box; margin-left: 12px; margin-right: 12px; padding: 4px 14px;
+  background: rgba(127, 135, 160, .09); background: color-mix(in srgb, currentColor 6%, transparent);
+  box-shadow: inset 1px 0 0 rgba(127, 135, 160, .22), inset -1px 0 0 rgba(127, 135, 160, .22);
+  font: 400 13.5px/1.55 -apple-system, "PingFang TC", "Noto Sans TC", system-ui, sans-serif; overflow-wrap: anywhere;
+}
+.xv-row.xv-head { padding-top: 11px; border-radius: 18px 18px 0 0; box-shadow: inset 0 1px 0 rgba(127, 135, 160, .22), inset 1px 0 0 rgba(127, 135, 160, .22), inset -1px 0 0 rgba(127, 135, 160, .22); }
+.xv-row:not(.xv-more) { padding-bottom: 11px; border-bottom-left-radius: 18px; border-bottom-right-radius: 18px; box-shadow: inset 0 -1px 0 rgba(127, 135, 160, .22), inset 1px 0 0 rgba(127, 135, 160, .22), inset -1px 0 0 rgba(127, 135, 160, .22); }
+.xv-row.xv-head:not(.xv-more) { box-shadow: inset 0 0 0 1px rgba(127, 135, 160, .22); }
+.xv-row:not(.xv-head):not(.xv-cont) { border-top-left-radius: 18px; border-top-right-radius: 18px; padding-top: 9px; }
+
+/* 開頭：兩個疊在一起的頭像＋「A 去找了 B 聊天」 */
+.xv-hd { display: flex; align-items: center; gap: 10px; padding-bottom: 7px; border-bottom: 1px dashed rgba(127, 135, 160, .3); }
+.xv-avs { position: relative; flex: none; width: 46px; height: 30px; }
+.xv-av { position: absolute; top: 0; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font: 700 12.5px/1 -apple-system, "PingFang TC", sans-serif; font-style: normal; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+  box-shadow: 0 0 0 2px var(--cr-bg, #F4F6FA), 0 4px 10px -6px rgba(0, 0, 0, .5); }
+html.wk-night .xv-av { box-shadow: 0 0 0 2px #121A2E, 0 4px 10px -6px rgba(0, 0, 0, .7); }
+.xv-av.xv-a { left: 0; z-index: 2; }
+.xv-av.xv-b { left: 16px; z-index: 1; }
+.xv-ht { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.xv-ht b { font-size: 13.5px; font-weight: 700; letter-spacing: .02em; }
+.xv-ht small { font-size: 11.5px; letter-spacing: .03em; }
+.xv-live .xv-ht small::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: #5BC59A; vertical-align: 1px; animation: xv-blink 1.4s ease-in-out infinite; }
+.xv-stop { flex: none; min-width: 64px; height: 38px; padding: 0 14px; border: 0; border-radius: 19px; background: #E5534B; color: #fff;
+  font: 700 13px/1 -apple-system, "PingFang TC", sans-serif; letter-spacing: .1em; cursor: pointer; box-shadow: 0 6px 14px -8px rgba(229, 83, 75, .9); }
+.xv-stop:active { transform: scale(.96); }
+.xv-stop:focus-visible, .xv-pgo:focus-visible { outline: 2px solid #8FB8FF; outline-offset: 2px; }
+
+/* 每一句：像兩個人在聊天。去找人的那位在左邊、被找的那位在右邊，各自一個泡泡；同一人連著說時只在第一句放頭像和名字 */
+.xv-ln { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0 2px; width: 100%; box-sizing: border-box; }
+.xv-ln.xv-g { flex-direction: row-reverse; }
+.xv-ln.xv-same { padding-top: 0; }
+.xv-ln.xv-same .xv-dot { visibility: hidden; height: 0; }
+.xv-ln.xv-same .xv-who { display: none; }
+.xv-dot { flex: none; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font: 700 11.5px/1 -apple-system, "PingFang TC", sans-serif; font-style: normal; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 4px 10px -6px rgba(0, 0, 0, .5); }
+html.wk-night .xv-dot { box-shadow: 0 0 0 2px rgba(18, 26, 46, .9), 0 4px 10px -6px rgba(0, 0, 0, .7); }
+.xv-lt { min-width: 0; max-width: 76%; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.xv-g .xv-lt { align-items: flex-end; }
+.xv-who { font-size: 11px; font-weight: 700; opacity: .6; letter-spacing: .04em; padding: 0 4px; }
+.xv-tx { white-space: pre-wrap; padding: 7px 12px; border-radius: 16px; background: rgba(255, 255, 255, .92); color: var(--cr-ink, #2C3242);
+  box-shadow: 0 1px 0 rgba(127, 135, 160, .12), 0 6px 16px -12px rgba(60, 70, 110, .45); }
+.xv-h .xv-tx { border-top-left-radius: 5px; }
+.xv-g .xv-tx { border-top-right-radius: 5px; background: #E9EEFF; }
+.xv-same.xv-h .xv-tx { border-top-left-radius: 16px; border-bottom-left-radius: 5px; }
+.xv-same.xv-g .xv-tx { border-top-right-radius: 16px; border-bottom-right-radius: 5px; }
+html.wk-night .xv-tx { background: rgba(255, 255, 255, .09); color: rgba(236, 241, 251, .94); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+html.wk-night .xv-g .xv-tx { background: rgba(143, 168, 255, .18); }
+
+/* 結尾：底下置中一個兩人疊在一起的小頭像＋怎麼結束的 */
+.xv-end { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; margin-top: 4px; border-top: 1px dashed rgba(127, 135, 160, .3); font-size: 12px; text-align: center; letter-spacing: .06em; }
+.xv-row.xv-end:not(.xv-cont) .xv-end { border-top: 0; padding-top: 0; }
+.xv-avs.xv-mini { width: 34px; height: 22px; }
+.xv-mini .xv-av { width: 22px; height: 22px; font-size: 9.5px; }
+.xv-mini .xv-av.xv-b { left: 12px; }
+
+/* 輸入框上方的藥丸 */
+.xv-pill { position: absolute; left: 50%; bottom: calc(100% + 6px); z-index: 6; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 28px); padding: 5px 5px 5px 12px; border-radius: 20px;
+  background: rgba(28, 30, 40, .9); color: #F2F4FA; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 255, 255, .12);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-size: 12.5px; white-space: nowrap;
+  opacity: 0; transform: translate(-50%, 10px) scale(.96); pointer-events: none; transition: opacity .22s ease, transform .3s cubic-bezier(.2, 1.2, .3, 1); }
+.xv-pill.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.xl-pon .xv-pill { bottom: calc(100% + 52px); }
+.xv-pon #msglist::after { content: ''; display: block; flex: none; height: 46px; }
+.xv-pt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.xv-pd { flex: none; display: inline-flex; gap: 3px; }
+.xv-pd b { width: 5px; height: 5px; border-radius: 3px; background: #7FE3BD; opacity: .5; animation: xv-blink 1.2s ease-in-out infinite; }
+.xv-pd b:nth-child(2) { animation-delay: .15s; } .xv-pd b:nth-child(3) { animation-delay: .3s; }
+.xv-pgo { flex: none; min-width: 56px; height: 34px; padding: 0 13px; border: 0; border-radius: 17px; background: #E5534B; color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; cursor: pointer; }
+.xv-pgo[hidden] { display: none; }
+@keyframes xv-blink { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+
+/* ---------- 悄悄話（chat-whisper.js；模板在 Main.dc.html 的 m.whOn 區塊） ---------- */
+.xwh { display: flex; align-items: stretch; gap: 0; max-width: min(250px, 100%); margin: 1px 2px 0; border-radius: 14px; overflow: hidden;
+  color: var(--cr-ink, #2C3242); background: rgba(185, 164, 255, .16); box-shadow: inset 0 0 0 1px rgba(185, 164, 255, .38);
+  font: 500 12.5px/1.5 -apple-system, "PingFang TC", "Noto Sans TC", system-ui, sans-serif; }
+html.wk-night .xwh { color: rgba(236, 241, 251, .92); background: rgba(150, 128, 230, .2); box-shadow: inset 0 0 0 1px rgba(196, 180, 255, .28); }
+.xwh-keep { flex: none; width: 42px; min-height: 40px; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; background: transparent; color: inherit; opacity: .5; cursor: pointer;
+  border-right: 1px solid rgba(185, 164, 255, .3); transition: opacity .2s, background .2s, color .2s; }
+.xwh-keep[aria-pressed="true"] { opacity: 1; color: #fff; background: linear-gradient(135deg, #A48BFF, #7E6CF0); }
+.xwh-fold { flex: 1; min-width: 0; min-height: 40px; border: 0; padding: 6px 12px 6px 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+.xwh-lb { font-weight: 700; letter-spacing: .06em; opacity: .75; }
+.xwh-lb::before { content: '▸ '; font-size: 10px; opacity: .7; }
+.xwh-open .xwh-lb::before { content: '▾ '; }
+.xwh-tx { flex-basis: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.xwh-busy { opacity: .7; }
+.xwh-keep:focus-visible, .xwh-fold:focus-visible { outline: 2px solid #8FB8FF; outline-offset: -2px; }
+
+/* 寫悄悄話的那一條（輸入框上方） */
+.xwh-bar { position: absolute; left: 10px; right: 10px; bottom: calc(100% + 6px); z-index: 6; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; border-radius: 18px;
+  background: rgba(40, 32, 70, .9); color: #F2EEFF; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(196, 180, 255, .35);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s ease, transform .28s cubic-bezier(.2, 1.2, .3, 1); }
+.xwh-bar.on { opacity: 1; transform: none; pointer-events: auto; }
+.xwh-bic { flex: none; display: flex; color: #C9B8FF; }
+.xwh-bl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.xwh-bt { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: #C9B8FF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xwh-in { width: 100%; min-height: 30px; box-sizing: border-box; border: 0; border-radius: 10px; padding: 4px 8px; background: rgba(255, 255, 255, .1); color: #fff; font: inherit; font-size: 14px; outline: none; }
+.xwh-in::placeholder { color: rgba(242, 238, 255, .5); }
+.xwh-in:focus { box-shadow: inset 0 0 0 1.5px rgba(201, 184, 255, .8); }
+.xwh-x { flex: none; width: 44px; height: 44px; border: 0; border-radius: 22px; background: rgba(255, 255, 255, .08); color: inherit; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.xwh-on #msglist::after { content: ''; display: block; flex: none; height: 64px; }
+.xwh-on .xl-burst, .xwh-on .xv-pill { bottom: calc(100% + 68px); }
+.xwh-on.xl-pon .xv-pill { bottom: calc(100% + 114px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .xv-live .xv-ht small::after, .xv-pd b { animation: none; }
+  .xv-pill, .xwh-bar { transition: none; }
+}

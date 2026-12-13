@@ -1,0 +1,98 @@
+/* 誰可以主動找你（os/Proactive.html）：估算、總開關三選一、每位角色的開關與次數、涵蓋哪些。顏色全用統一介面（os/skin/kit.css）的變數，淺色、深色都成立。 */
+#pvroot {
+  --ink: var(--wk-ink, #EAF0FA); --sub: var(--wk-ink-2, #B3BED3); --dim: var(--wk-ink-3, #8592AB); --line: var(--wk-line, rgba(200, 215, 240, .13));
+  --card: var(--wk-surface, rgba(255, 255, 255, .06)); --solid: var(--wk-surface-solid, #1C2334); --well: var(--wk-well, rgba(127, 140, 170, .14));
+  --acc: var(--wk-acc, #9DBBFF); --acc-soft: var(--wk-acc-soft, rgba(157, 187, 255, .16)); --fill: var(--wk-acc-fill, #6F93D6); --btn: var(--wk-btn, #BFD3FF); --btn-ink: var(--wk-btn-ink, #13213F);
+  --ok: var(--wk-ok, #4FA88C); --bad: var(--wk-bad, #E5534B); --warn: var(--wk-warn, #C99A4A); --ease: var(--wk-ease, cubic-bezier(.2, .8, .2, 1));
+  width: 390px; height: 844px; position: relative; overflow: hidden; box-sizing: border-box; color: var(--ink);
+  background: var(--wk-bg, linear-gradient(180deg, #151B2B, #0D111C)); font: 400 14px/1.6 var(--wk-sans, -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+:where(#pvroot) * { box-sizing: border-box; }
+:where(#pvroot) button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:where(#pvroot) :is(h1, h2, h3, p) { margin: 0; }
+#pvroot :is(button, select, input):focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+#pvroot svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pv-top { position: absolute; z-index: 5; inset: 0 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
+.pv-ic { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; background: var(--card); box-shadow: var(--wk-edge, none); }
+.pv-tt { text-align: center; }
+.pv-tt b { display: block; font: 600 18px/1.3 var(--wk-serif, "Songti TC", "Noto Serif TC", serif); }
+.pv-tt small { display: block; font-size: 11px; color: var(--dim); letter-spacing: .06em; }
+.pv-view { position: absolute; inset: 60px 0 0; overflow-y: auto; padding: 8px 18px 70px; scrollbar-width: none; overscroll-behavior: contain; }
+.pv-view::-webkit-scrollbar { display: none; }
+.pv-load { color: var(--dim); text-align: center; margin-top: 40px; }
+
+/* 估算 */
+.pv-hero { margin-top: 6px; padding: 18px 18px 16px; border-radius: 24px; background: var(--card); box-shadow: var(--wk-edge, none), var(--wk-shadow, none); }
+.pv-k { font-size: 11.5px; letter-spacing: .14em; color: var(--dim); }
+.pv-big { margin-top: 2px; font: 600 17px/1.45 var(--wk-serif, serif); }
+.pv-big b { font: 700 40px/1 var(--wk-sans, sans-serif); letter-spacing: -.02em; margin-right: 4px; font-variant-numeric: tabular-nums; color: var(--acc); }
+.pv-sub { margin-top: 8px; font-size: 13px; color: var(--sub); }
+.pv-sub b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.pv-save { margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: var(--acc-soft); color: var(--wk-sel-ink, var(--ink)); font-size: 13px; font-weight: 600; line-height: 1.55; }
+.pv-fine { margin-top: 10px; font-size: 11.5px; line-height: 1.65; color: var(--dim); }
+
+.pv-sec { margin-top: 24px; }
+.pv-h { display: flex; align-items: baseline; justify-content: space-between; margin: 0 4px 8px; }
+.pv-h b { font: 600 15px/1.3 var(--wk-serif, serif); }
+.pv-h span { font-size: 12px; color: var(--dim); }
+.pv-note { margin: 10px 4px 0; font-size: 12px; line-height: 1.7; color: var(--sub); }
+.pv-card { border-radius: 20px; background: var(--card); box-shadow: var(--wk-edge, none), var(--wk-shadow, none); overflow: hidden; }
+.pv-empty { padding: 22px 16px; text-align: center; color: var(--dim); font-size: 13px; }
+
+/* 總開關 */
+.pv-modes { display: grid; gap: 8px; }
+.pv-mode { width: 100%; display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 13px 14px; border-radius: 18px; background: var(--card); box-shadow: var(--wk-edge, none), var(--wk-shadow, none); transition: box-shadow var(--wk-t-fast, 160ms) var(--ease), background var(--wk-t-fast, 160ms) var(--ease); }
+.pv-mode:active { transform: scale(.99); }
+.pv-mode[aria-checked="true"] { background: var(--acc-soft); box-shadow: inset 0 0 0 2px var(--acc); }
+.pv-mode i { width: 20px; height: 20px; margin-top: 2px; border-radius: 10px; flex: none; box-shadow: inset 0 0 0 2px var(--dim); transition: box-shadow var(--wk-t-fast, 160ms) var(--ease); }
+.pv-mode[aria-checked="true"] i { box-shadow: inset 0 0 0 6px var(--acc); }
+.pv-mt { flex: 1; min-width: 0; }
+.pv-mt b { display: flex; align-items: center; gap: 6px; font-size: 15px; }
+.pv-mt em { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 8px; background: var(--fill); color: var(--wk-cap, #fff); }
+.pv-mt small { display: block; font-size: 12px; color: var(--sub); line-height: 1.55; margin-top: 2px; }
+.pv-mt .pv-me { color: var(--dim); font-variant-numeric: tabular-nums; }
+
+/* 每位角色 */
+.pv-bulk { display: flex; gap: 8px; margin: 0 0 10px; }
+.pv-btn { flex: 1; height: 38px; border-radius: 19px; font-size: 13px; font-weight: 700; background: var(--acc-soft); color: var(--acc); }
+.pv-btn[disabled] { opacity: .5; }
+.pv-row { padding: 12px 14px; transition: opacity var(--wk-t-fast, 160ms) var(--ease); }
+.pv-row + .pv-row { border-top: 1px solid var(--line); }
+.pv-row.focus { background: var(--acc-soft); }
+.pv-rh { display: flex; align-items: center; gap: 12px; }
+.pv-av { width: 44px; height: 44px; border-radius: 22px; flex: none; display: grid; place-items: center; overflow: hidden; background: var(--well); font-weight: 700; color: var(--sub); }
+.pv-av img { width: 100%; height: 100%; object-fit: cover; }
+.pv-row.no .pv-av { filter: grayscale(.85); opacity: .7; }
+.pv-tx { flex: 1; min-width: 0; }
+.pv-tx b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-tx small { display: block; font-size: 12px; color: var(--sub); line-height: 1.5; }
+.pv-row.no .pv-tx small { color: var(--dim); }
+.pv-row.wait .pv-tx small { color: var(--warn); }
+.pv-rd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 10px 0 0 56px; }
+.pv-cap { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--sub); white-space: nowrap; }
+.pv-sel { height: 32px; padding: 0 8px; border-radius: 10px; border: 0; background: var(--well); color: var(--ink); font: inherit; font-size: 13px; flex: none; width: auto; min-width: 84px; }
+.pv-ck { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--sub); cursor: pointer; white-space: nowrap; }
+.pv-ck input { width: 18px; height: 18px; margin: 0; accent-color: var(--fill); }
+.pv-row.no .pv-rd { opacity: .55; }
+/* 開關 */
+.pv-sw { width: 52px; height: 32px; flex: none; border-radius: 16px; padding: 3px; background: var(--well); box-shadow: inset 0 0 0 1px var(--wk-line-2, var(--line)); transition: background var(--wk-t-fast, 160ms) var(--ease); }
+.pv-sw i { display: block; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); transition: transform .32s cubic-bezier(.3, 1.4, .5, 1); }
+.pv-sw[aria-checked="true"] { background: var(--fill); }
+.pv-sw[aria-checked="true"] i { transform: translateX(20px); }
+
+/* 會停／不受影響 */
+.pv-list { padding: 4px 0; }
+.pv-li { display: flex; gap: 10px; padding: 9px 14px; }
+.pv-li b { display: block; font-size: 13.5px; font-weight: 600; }
+.pv-li small { display: block; font-size: 12px; color: var(--sub); line-height: 1.55; }
+.pv-dot { width: 8px; height: 8px; border-radius: 4px; margin-top: 7px; flex: none; }
+.pv-dot.no { background: var(--bad); }
+.pv-dot.ok { background: var(--ok); }
+.pv-link { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 12px 14px; border-top: 1px solid var(--line); color: inherit; }
+.pv-link svg { width: 16px; height: 16px; color: var(--dim); }
+.pv-link.nolink { cursor: default; }
+
+.pv-toast { position: absolute; z-index: 30; left: 50%; bottom: 40px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; max-width: 86%; padding: 10px 16px; border-radius: 18px; background: var(--solid); color: var(--ink); font-size: 13px; box-shadow: 0 10px 30px -12px rgba(0, 0, 0, .5); transition: opacity .2s, transform .25s var(--ease); text-align: center; }
+.pv-toast.on { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .pv-sw i, .pv-mode, .pv-toast { transition: none; } }
