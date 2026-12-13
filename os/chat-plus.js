@@ -171,7 +171,8 @@
     // ============================================================
     // 訊息畫成卡片：照片、語音、表情包、分享卡
     // ============================================================
-    var vstate = { id: null, st: '' }, song = { id: null }, txOpen = {};
+    var vstate = { id: null, st: '' }, song = { id: null }, txOpen = {}, vfail = {}, vrate = 1, rateNow = 1;
+    try { vrate = Math.max(0.75, Math.min(2, +window.localStorage.getItem('warmth.voice.rate') || 1)); } catch (e) { vrate = 1; }
     var IC = {
       heart: 'M12 20.5C5 15.4 3.5 12 3.5 9a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2c0 3-1.5 6.4-8.5 11.5z',
       music: 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
@@ -242,7 +243,7 @@
       // 語音
       if (m.voice) {
         var dur = Math.max(1, Math.min(60, Math.round(+m.voice.dur || 1))), on = vstate.id === m.id, opn = !!txOpen[m.id];
-        Object.assign(o, { xVoice: true, bub: false, xVoiceW: Math.round(Math.min(212, 82 + dur * 5)), xVoiceDur: dur, xVoiceCls: (mine ? 'xp-me' : 'xp-npc') + (on ? (vstate.st === 'load' ? ' xp-load' : ' xp-play') : ''),
+        Object.assign(o, { xVoice: true, bub: false, vkOn: false, vkBars: [], xVoiceW: Math.round(Math.min(212, 82 + dur * 5)), xVoiceDur: dur, xVoiceCls: (mine ? 'xp-me' : 'xp-npc') + (on ? (vstate.st === 'load' ? ' xp-load' : vstate.st === 'pause' ? ' xp-pause' : ' xp-play') : '') + (vfail[m.id] ? ' xp-fail' : ''),
           xVoiceNew: !mine && !heard[keyOf(m)] && !on, xVoiceTx: m.voice.tx || '（沒有文字）', xVoiceTxOn: opn, xVoiceTtT: opn ? '收起' : '轉文字', xVoiceTtA: opn ? '收起文字' : '把語音轉成文字',
           xVoiceAria: (mine ? '我的語音 ' : nameOf(who) + ' 的語音 ') + dur + ' 秒，' + (mine ? '點一下看文字' : on ? '點一下停止' : '點一下播放') });
         if (VFX()) { try { var vx = VFX().vm(m, chOf(who), mine); if (vx) { if (vx.xVfxOn) { o.xVoiceCls += ' xp-hasfx'; o.xVoiceAria += '（' + vx.xVfx.map(function (f) { return f.t; }).join('、') + '）'; } Object.assign(o, vx); } } catch (e) { /* 標籤畫不出來就照舊 */ } }
@@ -611,10 +612,11 @@
     }
     function voiceText(t) { return String(t || '').replace(/[（(][^）)]{0,40}[）)]/g, ' ').replace(/\*[^*]{0,80}\*/g, ' ').replace(/\s+/g, ' ').trim(); }
     function stopAudio() { if (aud) { try { aud.pause(); } catch (e) { /* 略過 */ } aud.onended = aud.onerror = aud.onplaying = null; } try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* 略過 */ } }
-    function stopVoice() { if (!vstate.id) return; vstate = { id: null, st: '' }; stopAudio(); refresh(); }
+    function stopVoice() { if (!vstate.id) return; vstate = { id: null, st: '' }; rateNow = 1; stopAudio(); refresh(); }
     function stopSong() { if (!song.id) return; song = { id: null }; stopAudio(); refresh(); }
     function ttsServer(ch, text) {
       var vo = ch && ch.data && ch.data.voice;
+      if (typeof inst.__ttsFake === 'function') return Promise.resolve(inst.__ttsFake(ch, text));   // 測試用：不連雲端，直接給一段音檔（或 null）
       if (!ch || !host || !host.fetch || (vo && vo.provider === 'browser')) return Promise.resolve(null);
       return host.fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, characterId: ch.id }) })
         .then(function (r) {
@@ -627,21 +629,28 @@
     var ttsWarned = false;
     function browserSpeak(ch, text, onStart, onEnd) {
       var S = window.speechSynthesis;
-      if (!S || !window.SpeechSynthesisUtterance) { flash('這個瀏覽器不能朗讀，先看文字吧'); onEnd(); return; }
+      if (!S || !window.SpeechSynthesisUtterance) { flash('這個瀏覽器不能朗讀，先看文字吧'); if (vstate.id) vfail[vstate.id] = true; onEnd(); return; }
       var vo = (ch && ch.data && ch.data.voice) || {}, u = new SpeechSynthesisUtterance(text);
-      u.lang = vo.language || 'zh-TW'; u.rate = Math.max(0.5, Math.min(2, +vo.rate || 1)); u.pitch = Math.max(0, Math.min(2, +vo.pitch || 1));
+      u.lang = vo.language || 'zh-TW'; u.rate = Math.max(0.5, Math.min(2, (+vo.rate || 1) * rateNow)); u.pitch = Math.max(0, Math.min(2, +vo.pitch || 1));
       var vs = []; try { vs = S.getVoices() || []; } catch (e) { vs = []; }
       var pick = vs.find(function (v) { return vo.browserVoice && v.name === vo.browserVoice; }), N = null;
       try { N = window.top.YWSay || null; } catch (e) { N = null; }
       if (pick) u.voice = pick;
       // 沒選裝置聲音：挑這台裝置最自然、同一種中文、同性別的聲音（外殼的 YWSay；拿不到就照舊挑第一個中文聲音）
       if (N && N.fit) N.fit(u, { who: ch, voices: vs }); else if (!pick) { pick = vs.find(function (v) { return v.lang === u.lang; }) || vs.find(function (v) { return /^zh/i.test(v.lang); }); if (pick) u.voice = pick; }
-      u.onstart = onStart; u.onend = onEnd; u.onerror = onEnd;
+      u.onstart = onStart; u.onend = onEnd;
+      u.onerror = function (ev) { var er = ev && ev.error; if (er && !/cancel|interrupt/.test(er) && vstate.id) { vfail[vstate.id] = true; flash('這則語音沒播成，點一下再試'); } onEnd(); };   // 念不出來：語音條標成「沒播成」，點一下再試
       try { S.cancel(); S.speak(u); } catch (e) { onEnd(); }
     }
-    function playVoice(m, who) {
-      if (vstate.id === m.id) { stopVoice(); return; }
+    function playVoice(m, who, again) {
+      if (vstate.id === m.id && !again) {
+        // 雲端聲音（有音檔）：點一下暫停、再點一下接著播；裝置朗讀不能可靠地暫停，點一下就是停
+        if (vstate.mode === 'audio' && aud && vstate.st === 'play') { try { aud.pause(); } catch (e) { /* 略過 */ } vstate.st = 'pause'; refresh(); return; }
+        if (vstate.mode === 'audio' && aud && vstate.st === 'pause') { vstate.st = 'play'; refresh(); var pr = aud.play(); if (pr && pr.catch) pr.catch(function () { stopVoice(); }); return; }
+        stopVoice(); return;
+      }
       stopVoice(); stopSong();
+      delete vfail[m.id]; rateNow = vrate;
       var text = voiceText(m.voice && (m.voice.raw || m.voice.tx));
       if (!text) { txOpen[m.id] = true; refresh(); return; }
       var a = unlock(), tok = {}, ch = chOf(who), vo = ch && ch.data && ch.data.voice;
@@ -649,7 +658,7 @@
       mark(heard, HEARD, keyOf(m));
       refresh();
       var started = function () { if (vstate.tok !== tok) return; vstate.st = 'play'; refresh(); };
-      var done = function () { if (vstate.tok !== tok) return; vstate = { id: null, st: '' }; refresh(); playNext(m, who); };
+      var done = function () { if (vstate.tok !== tok) return; vstate = { id: null, st: '' }; rateNow = 1; refresh(); if (!vfail[m.id]) playNext(m, who); };
       // 聲音效果〔輕笑〕：雲端聲音交給後端換成聽得懂的標籤；瀏覽器朗讀把標記拿掉，不唸出來
       var VF = VFX(), spoken = VF ? VF.plain(text) : text;
       if (vo && vo.provider === 'browser') { browserSpeak(ch, spoken, started, done); return; }
@@ -658,14 +667,25 @@
       ttsServer(ch, text).then(function (blob) {
         if (vstate.tok !== tok) return;
         if (!blob) { browserSpeak(ch, spoken, started, done); return; }
+        try { if (inst.__vkBlob) inst.__vkBlob(m, blob); } catch (e) { /* 聲波畫不出來就照字句畫（voice-skin.js） */ }
         var u = URL.createObjectURL(blob);
+        vstate.mode = 'audio';
         a.onplaying = started;
         a.onended = a.onerror = function () { URL.revokeObjectURL(u); done(); };
         a.src = u;
+        try { a.defaultPlaybackRate = a.playbackRate = vrate; } catch (e) { /* 略過 */ }
         var p = a.play();
         if (p && p.catch) p.catch(function () { URL.revokeObjectURL(u); browserSpeak(ch, spoken, started, done); });
       });
     }
+    // 語音條樣式（voice-skin.js）要知道現在播的是哪一則、播到哪：只給讀
+    inst.__xpVoice = { state: function () { return vstate; }, audio: function () { return aud; },
+      // 給長按選單用：從頭播、停、打開文字、拿音檔（裝置朗讀沒有音檔 → null）、倍速
+      restart: function (m, who) { playVoice(m, who, true); }, stop: stopVoice,
+      tx: function (m, on) { txOpen[m.id] = on == null ? !txOpen[m.id] : !!on; refresh(); return !!txOpen[m.id]; },
+      blob: function (m, who) { var t = voiceText(m.voice && (m.voice.raw || m.voice.tx)); return t ? ttsServer(chOf(who), t) : Promise.resolve(null); },
+      heard: function (m) { return !!heard[keyOf(m)]; }, failed: function (m) { return !!vfail[m.id]; },
+      rate: function (v) { if (v != null) { vrate = Math.max(0.75, Math.min(2, +v || 1)); try { window.localStorage.setItem('warmth.voice.rate', String(vrate)); } catch (e) { /* 略過 */ } if (vstate.id) { rateNow = vrate; if (aud && vstate.mode === 'audio') { try { aud.playbackRate = vrate; } catch (e) { /* 略過 */ } } } } return vrate; } };
     function playNext(m, who) {
       if (inst.state.view !== 'chat' || inst.state.who !== who) return;
       var list = inst.state.threads[who] || [], i = list.findIndex(function (x) { return x.id === m.id; }), nx = i >= 0 ? list[i + 1] : null;
