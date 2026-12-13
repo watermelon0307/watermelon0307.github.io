@@ -6,6 +6,8 @@
   'use strict';
   const SPR = window.NEON_SPR, MINI = window.NEON_MINI;
   const N = () => window.NNC;
+  const ST = () => window.NEON_STORY || null;                       // 劇情引擎（neon/e/story.js）；沒載入時一切照舊
+  const ev = o => { const s = ST(); if (s && s.acted) { try { s.acted(o); } catch (e) { /* 劇情壞了也不能拖垮場所 */ } } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const money = v => 'N¥ ' + Math.round(v).toLocaleString('en-US');
@@ -96,7 +98,7 @@
   const costOf = (v, a) => (a.cost ? (regular(v) ? Math.max(1, Math.round(a.cost * 0.9)) : a.cost) : 0);
   function addFr(q, d) {
     const vs = VS(), p = q.p, a = vs.fr[p.n] || 0, b = a + d, la = frLv(a), lb = frLv(b), out = [['熟悉度 +' + d, 'good']]; vs.fr[p.n] = b; vs.met[p.n] = 1;
-    if (lb > la) { const short = p.n.split('・')[0], home = NPCS[p.n] ? NPCS[p.n].v : null; out.push(['成為「' + FRL[lb][1] + '」', 'item']); N().log('和' + short + '成為' + FRL[lb][1]);
+    if (lb > la) { ev({ frUp: p.n, lv: lb }); const short = p.n.split('・')[0], home = NPCS[p.n] ? NPCS[p.n].v : null; out.push(['成為「' + FRL[lb][1] + '」', 'item']); N().log('和' + short + '成為' + FRL[lb][1]);
       if (lb === 3 && home) { N().msg(short, '以後來' + home.n + '，都算你熟客價（九折）。'); out.push([home.n + ' 九折', 'item']); }
       if (lb === 4) { const l = L(); l.inv.drink = (l.inv.drink || 0) + 2; N().msg(short, '放了兩瓶飲料給你，朋友之間不用客氣。'); out.push(['得到 飲料×2', 'item']); } }
     return out;
@@ -247,6 +249,7 @@
     N().save(); N().hud();
     if (a.ex) UI.expr(a.ex);
     N().sfx(promo ? 'confirm' : a.earn ? 'coin' : a.m > 0 ? 'time' : 'confirm');
+    ev({ v, o, a, pass, score });
     return { msg, out, go: a.go, score, promo: promo ? promo[1] : null };
   }
 
@@ -615,10 +618,10 @@
   }
 
   /* ---------- 介面 ---------- */
-  const UI = { root: null, v: null, ri: 0, cv: null, g: null, base: null, baseKey: '', hereKey: '', px: 70, dir: 'E', step: 0, walk: null, keys: { l: 0, r: 0 }, sel: null, selNpc: null, near: null, gift: false, busy: false, raf: 0, last: 0, k: 1, exT: 0, ex: '', res: null, ns: new Map() };
+  const UI = { root: null, v: null, ri: 0, cv: null, g: null, base: null, baseKey: '', hereKey: '', px: 70, dir: 'E', step: 0, walk: null, keys: { l: 0, r: 0 }, sel: null, selNpc: null, near: null, gift: false, busy: false, raf: 0, last: 0, k: 1, exT: 0, ex: '', res: null, ns: new Map(), cut: false, cast: new Map(), emo: null, marks: null, marksT: 0 };
   UI.expr = ex => { UI.ex = ex; clearTimeout(UI.exT); UI.exT = setTimeout(() => { UI.ex = ''; }, 2600); };
   const room = () => UI.v.rooms[UI.ri];
-  const people = () => npcHere(UI.v, UI.ri);
+  const people = () => (UI.cut && UI.frozen) || npcHere(UI.v, UI.ri);
   function h(tag, attrs, kids) { const e = document.createElement(tag); if (attrs) for (const k of Object.keys(attrs)) { const val = attrs[k]; if (val == null || val === false) continue; if (k === 'text') e.textContent = val; else if (k === 'html') e.innerHTML = val; else if (k.startsWith('on')) e.addEventListener(k.slice(2), val); else e.setAttribute(k, val === true ? '' : val); } for (const c of [].concat(kids || [])) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); return e; }
   const fine = () => window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
@@ -628,13 +631,14 @@
     if (!isOpen(v)) { n.sfx('error'); n.toast(v.n + '現在休息中，' + hh(v.open[0]) + ' 開門'); return true; }
     const vk = did + '/' + id;
     if (v.fee && vs.fee[vk] !== l.day) { if (l.money < v.fee) { n.sfx('error'); n.toast('入場要 ' + money(v.fee) + '，錢不夠'); return true; } l.money -= v.fee; vs.fee[vk] = l.day; n.toast('買了今天的入場券 ' + money(v.fee) + '（今天可以自由進出）'); }
-    vs.v[vk] = (vs.v[vk] || 0) + 1; n.pass(5); n.log('走進' + v.n); n.save(); n.hud();
-    UI.v = v; UI.ri = 0; UI.px = 70; UI.dir = 'E'; UI.walk = null; UI.keys = { l: 0, r: 0 }; UI.sel = null; UI.selNpc = null; UI.near = null; UI.gift = false; UI.busy = false; UI.res = null; UI.baseKey = ''; UI.ns.clear();
+    vs.v[vk] = (vs.v[vk] || 0) + 1; n.pass(5); n.log('走進' + v.n); n.save(); n.hud(); ev({ open: v, first: vs.v[vk] === 1 });
+    UI.v = v; UI.ri = 0; UI.px = 70; UI.dir = 'E'; UI.walk = null; UI.keys = { l: 0, r: 0 }; UI.sel = null; UI.selNpc = null; UI.near = null; UI.gift = false; UI.busy = false; UI.res = null; UI.baseKey = ''; UI.ns.clear(); UI.cut = false; UI.cast.clear(); UI.emo = null; UI.marks = null;
     mount(); n.sfx('door');
     return true;
   }
-  function close() {
-    if (!UI.root) return; cancelAnimationFrame(UI.raf); UI.raf = 0; window.removeEventListener('resize', layout); document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKeyUp); window.removeEventListener('blur', onBlur);
+  function close(force) {
+    if (!UI.root) return; if (UI.cut && force !== true) return;                    // 過場演出中先不離開
+    UI.cut = false; UI.cast.clear(); UI.emo = null; cancelAnimationFrame(UI.raf); UI.raf = 0; window.removeEventListener('resize', layout); document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKeyUp); window.removeEventListener('blur', onBlur);
     UI.root.remove(); UI.root = null; UI.v = null; UI.busy = false; N().sfx('back'); if (N().refresh) N().refresh();
   }
   function mount() {
@@ -645,7 +649,7 @@
       <div class="nv-main"><div class="nv-stage"><div class="nv-room"><canvas></canvas><div class="nv-hot"></div><button class="nv-prompt px" hidden></button></div></div><aside class="nv-card px" aria-live="polite"></aside></div>`;
     host.append(UI.root);
     UI.cv = UI.root.querySelector('canvas'); UI.g = UI.cv.getContext('2d');
-    UI.root.querySelector('.nv-back').addEventListener('click', close);
+    UI.root.querySelector('.nv-back').addEventListener('click', () => close());
     UI.cv.addEventListener('click', e => { if (UI.busy) return; const r = UI.cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * room().cw; walkTo(x); if (UI.sel || UI.selNpc) { UI.sel = null; UI.selNpc = null; UI.gift = false; card(); } });
     UI.root.querySelector('.nv-prompt').addEventListener('click', e => { e.stopPropagation(); interact(); });
     window.addEventListener('resize', layout); document.addEventListener('keydown', onKey); document.addEventListener('keyup', onKeyUp); window.addEventListener('blur', onBlur);
@@ -660,7 +664,9 @@
     UI.root.querySelector('.nv-title small').textContent = (DCODE[v.did] || '') + ' / ' + (v.en || '') + (v.rooms.length > 1 ? '　' + (i + 1) + '/' + v.rooms.length : '');
     UI.root.querySelector('.nv-title b').textContent = i ? v.n + '・' + r.n : v.n;
     const rm = UI.root.querySelector('.nv-room'); rm.classList.remove('nv-enter'); if (!first && !N().reduced()) { void rm.offsetWidth; rm.classList.add('nv-enter'); }
+    UI.cast.clear(); UI.emo = null; UI.marks = null; UI.marksT = 0;
     hotspots(); top(); card(); layout();
+    const s = ST(); if (s && s.room) { try { s.room(v, r, !!first); } catch (e) { /* 略過 */ } }
   }
   function goRoom(i) {
     const v = UI.v; if (!UI.root || i < 0 || i >= v.rooms.length || i === UI.ri) return false;
@@ -734,7 +740,7 @@
 
   function top() {
     if (!UI.root) return; const l = L(), n = N();
-    UI.root.querySelector('.nv-clock b').textContent = n.fmtMin(l.min); UI.root.querySelector('.nv-clock small').textContent = '第 ' + l.day + ' 天・' + ({ clear: '晴', rain: '雨', fog: '霧' }[l.weather] || '');
+    UI.root.querySelector('.nv-clock b').textContent = n.fmtMin(l.min); UI.root.querySelector('.nv-clock small').textContent = (ST() && ST().dayLabel ? ST().dayLabel() : '第 ' + l.day + ' 天') + '・' + ({ clear: '晴', rain: '雨', fog: '霧' }[l.weather] || '');
     UI.root.querySelector('.nv-money').textContent = money(l.money);
     UI.root.querySelector('.nv-stats').innerHTML = Object.keys(STAT).map(k => { const v = Math.round(l.st[k]); return `<span class="${v < 25 ? 'low' : ''}" title="${STAT[k]} ${v}"><em>${STAT[k]}</em><i style="--v:${v}%"></i><small>${v}</small></span>`; }).join('');
   }
@@ -756,6 +762,12 @@
     finally { UI.busy = false; if (UI.root) card(); }
   }
   const put = (box, ...kids) => box.append(...kids.filter(k => k != null && k !== false));      // append 會把 null 印成字，先濾掉
+  /* 劇情引擎給的額外選項：放在物件／人物卡片最上面，跟一般動作分開 */
+  function storyActs(list) {
+    if (!list || !list.length) return null;
+    return h('div', { class: 'nv-sacts' }, list.map(s => h('button', { class: 'nv-sact px', 'aria-disabled': s.why ? 'true' : 'false', onclick: () => { if (UI.busy) return; if (s.why) { N().sfx('error'); UI.res = { err: s.why }; card(); return; } N().sfx('click'); s.run(); } },
+      [h('i', { text: s.tag || 'STORY' }), h('b', { text: s.t }), s.sub ? h('small', { text: s.sub }) : null, s.why ? h('em', { text: s.why }) : null])));
+  }
   function card() {
     if (!UI.root) return; const box = UI.root.querySelector('.nv-card'), v = UI.v, r = room(), l = L(); box.textContent = '';
     const closed = !isOpen(v), keys = fine();
@@ -765,6 +777,7 @@
         h('div', { class: 'nv-cn' }, [h('b', { text: o.n }), h('button', { class: 'nv-x', 'aria-label': '關閉', text: '×', onclick: () => { UI.sel = null; card(); } })]),
         o.desc ? h('p', { class: 'nv-desc', text: o.desc }) : null,
         h('div', { class: 'nv-chips' }, [o.states ? h('span', null, ['狀態 ', h('b', { text: o.states[st.s] || o.states[0] })]) : null, o.dirt ? h('span', { class: st.d >= 70 ? 'warn' : '' }, ['清潔度 ', h('b', { text: (100 - st.d) + '%' })]) : null, h('span', null, ['使用 ', h('b', { text: st.u }), ' 次']), bestAll.length ? h('span', null, ['最佳 ', h('b', { text: Math.max(...bestAll) }), ' 分']) : null]));
+      put(box, storyActs(ST() && ST().objActs ? ST().objActs(v, r, o) : null));
       const grid = h('div', { class: 'nv-acts' });
       o.acts.forEach((a, i) => { const why = blocked(v, o, a, i);
         grid.append(h('button', { class: 'nv-act px', 'aria-disabled': why ? 'true' : 'false', onclick: () => doAct(v, o, a, i) },
@@ -772,20 +785,21 @@
       put(box, grid);
     } else if (UI.selNpc) {
       const q = UI.selNpc, p = q.p, vs = VS(), fr = vs.fr[p.n] || 0, lv = frLv(fr), talked = vs.ft[p.n] === l.day, gave = vs.gt[p.n] === l.day, e = NPCS[p.n], nm = p.n.split('・');
-      const lines = q.kind === 'work' ? p.lines : VLINE[q.kind].concat(p.lines), line = lines[(fr + (talked ? 1 : 0)) % lines.length], nxt = FRL[lv + 1];
+      const lines = q.kind === 'work' ? p.lines : VLINE[q.kind].concat(p.lines), say = ST() && ST().npcSay ? ST().npcSay(p.n, q.kind) : '', line = say || lines[(fr + (talked ? 1 : 0)) % lines.length], nxt = FRL[lv + 1];
       put(box, h('div', { class: 'nv-code', text: (DCODE[v.did] || '') + ' / PERSON' }), h('div', { class: 'nv-cn' }, [h('b', { text: nm[0] }), h('button', { class: 'nv-x', 'aria-label': '關閉', text: '×', onclick: () => { UI.selNpc = null; UI.gift = false; card(); } })]),
         h('div', { class: 'nv-chips' }, [nm[1] ? h('span', null, [h('b', { text: nm.slice(1).join('・') })]) : null, h('span', { class: 'fr' }, [h('b', { text: FRL[lv][1] }), nxt ? '　' + fr + '/' + nxt[0] : '']), h('span', null, [KIND[q.kind]])]),
         h('p', { class: 'nv-say', text: '「' + line + '」' }));
+      if (!UI.gift) put(box, storyActs(ST() && ST().npcActs ? ST().npcActs(v, r, q) : null));
       if (UI.gift) {
         const items = Object.keys(l.inv).filter(k => l.inv[k] > 0 && ITEMS[k] && ITEMS[k].eat);
         put(box, h('p', { class: 'nv-tip', text: items.length ? '要送什麼？（只能送吃的喝的，每人每天一次）' : '背包裡沒有可以送的東西。吃的、喝的才能當禮物，去買一點吧。' }),
           h('div', { class: 'nv-acts' }, items.map(k => h('button', { class: 'nv-act px', onclick: () => {
-            l.inv[k]--; vs.gt[p.n] = l.day; N().pass(5); l.st.mood = clamp(l.st.mood + 2, 0, 100); const out = [['送出 ' + itemName(k) + '×1', ''], ['心情 +2', 'good']].concat(addFr(q, 2)); N().log('送' + nm[0] + '一份' + itemName(k)); N().save(); N().hud(); N().sfx('confirm');
-            const th = ['謝謝你！我正好有點餓。', '哇，給我的嗎？你人真好。', '下次換我請你。', '我會好好享用的。']; UI.gift = false; UI.res = { msg: nm[0] + '收下了' + itemName(k) + '。「' + th[(fr + k.length) % th.length] + '」', out }; floaters(out); top(); card(); } }, [h('b', { text: itemName(k) }), h('small', { text: '背包有 ' + l.inv[k] + ' 個' })])).concat([h('button', { class: 'nv-act px', onclick: () => { UI.gift = false; card(); } }, [h('b', { text: '先不送' }), h('small', { text: '回上一頁' })])])));
+            const bd = !!(ST() && ST().birthday && ST().birthday(p.n)); l.inv[k]--; vs.gt[p.n] = l.day; N().pass(5); l.st.mood = clamp(l.st.mood + 2, 0, 100); const out = [['送出 ' + itemName(k) + '×1', ''], ['心情 +2', 'good']].concat(bd ? [['生日禮物・熟悉度加倍', 'item']] : [], addFr(q, bd ? 5 : 2)); N().log('送' + nm[0] + '一份' + itemName(k) + (bd ? '當生日禮物' : '')); ev({ gift: p.n, item: k, v, bd }); N().save(); N().hud(); N().sfx('confirm');
+            const th = ['謝謝你！我正好有點餓。', '哇，給我的嗎？你人真好。', '下次換我請你。', '我會好好享用的。']; UI.gift = false; UI.res = { msg: nm[0] + '收下了' + itemName(k) + '。「' + (bd ? '你記得今天是我生日？……謝謝，我會好好收著。' : th[(fr + k.length) % th.length]) + '」', out }; floaters(out); top(); card(); } }, [h('b', { text: itemName(k) }), h('small', { text: '背包有 ' + l.inv[k] + ' 個' })])).concat([h('button', { class: 'nv-act px', onclick: () => { UI.gift = false; card(); } }, [h('b', { text: '先不送' }), h('small', { text: '回上一頁' })])])));
       } else put(box, h('div', { class: 'nv-acts' }, [
         h('button', { class: 'nv-act px', 'aria-disabled': talked ? 'true' : 'false', onclick: () => {
           if (talked) { UI.res = { msg: '「' + lines[(fr + 2) % lines.length] + '」' }; N().sfx('click'); card(); return; }
-          vs.ft[p.n] = l.day; N().pass(10); l.st.mood = clamp(l.st.mood + 3, 0, 100); const out = [['心情 +3', 'good']].concat(addFr(q, 1)); N().log('和' + p.n + '聊天'); N().save(); N().hud(); N().sfx('confirm');
+          vs.ft[p.n] = l.day; N().pass(10); l.st.mood = clamp(l.st.mood + 3, 0, 100); const out = [['心情 +3', 'good']].concat(addFr(q, 1)); N().log('和' + p.n + '聊天'); ev({ talk: p.n, v }); N().save(); N().hud(); N().sfx('confirm');
           UI.res = { msg: '聊了一會兒。', out }; floaters(out); top(); card(); } }, [keys ? h('kbd', { text: 1, 'aria-hidden': 'true' }) : null, h('b', { text: '聊天' }), h('small', { text: talked ? '今天聊過了・再聽一句' : '10 分・每天一次' })]),
         h('button', { class: 'nv-act px', 'aria-disabled': gave ? 'true' : 'false', onclick: () => { if (gave) { N().sfx('error'); UI.res = { err: '今天已經送過' + nm[0] + '東西了。' }; card(); return; } N().sfx('click'); UI.gift = true; UI.res = null; card(); } }, [keys ? h('kbd', { text: 2, 'aria-hidden': 'true' }) : null, h('b', { text: '送禮' }), h('small', { text: gave ? '今天送過了' : '5 分・熟悉度 +2' })]),
         h('button', { class: 'nv-act px', onclick: () => { N().sfx('click'); vs.met[p.n] = 1; N().save(); UI.res = { msg: nm[0] + '的行程：' + (e ? schedText(e) : '不太固定。') + '（已記到手機通訊錄）' }; card(); } }, [keys ? h('kbd', { text: 3, 'aria-hidden': 'true' }) : null, h('b', { text: '問行程' }), h('small', { text: '記到通訊錄' })])]));
@@ -793,6 +807,7 @@
       const [d, t] = progress(v), here = people(), j = jobOf(v), rk = j ? rankOf(j.n) : 0, nxr = RANKS[rk + 1];
       put(box, h('div', { class: 'nv-code', text: (DCODE[v.did] || '') + ' / ' + (v.en || 'VENUE') }), h('div', { class: 'nv-cn' }, [h('b', { text: UI.ri ? r.n : v.n })]),
         h('p', { class: 'nv-desc', text: r.desc || v.desc || v.sub || '' }),
+        (() => { const t = ST() && ST().hereHint ? ST().hereHint(v, r) : ''; return t ? h('p', { class: 'nv-shint', text: t }) : null; })(),
         h('div', { class: 'nv-chips' }, [h('span', { class: closed ? 'warn' : '' }, [closed ? '已打烊' : '營業中', ' ', h('b', { text: v.open && !(v.open[0] === 0 && v.open[1] >= 24) ? hh(v.open[0]) + '～' + hh(v.open[1]) : '全天' })]), h('span', null, ['探索 ', h('b', { text: d + '/' + t })]), v.fee ? h('span', null, ['入場 ', h('b', { text: money(v.fee) })]) : null,
           j && j.n ? h('span', { class: 'fr' }, ['資歷 ', h('b', { text: RANKS[rk][1] }), nxr ? '　' + j.n + '/' + nxr[0] : '　×' + RANKS[rk][2]]) : null, regular(v) ? h('span', { class: 'fr' }, [h('b', { text: '熟客九折' })]) : null]));
       if (v.rooms.length > 1) put(box, h('div', { class: 'nv-rooms', role: 'group', 'aria-label': '房間' }, v.rooms.map((q, i) => { const lock = i > 0 && roomLock(v, q); return h('button', { class: 'nv-rm' + (i === UI.ri ? ' on' : '') + (lock ? ' lock' : ''), 'aria-current': i === UI.ri ? 'true' : null, title: lock || null, onclick: () => { if (!UI.busy) goRoom(i); } }, [h('small', { text: (i + 1) + '' }), q.n, lock ? h('em', { text: '未開放' }) : null]); })));
@@ -817,6 +832,7 @@
   function loop(now) {
     if (!UI.root) return; UI.raf = requestAnimationFrame(loop);
     const hold = !UI.busy && (UI.keys.r - UI.keys.l), moving = !!UI.walk || !!hold; let npcMove = false; for (const s of UI.ns.values()) if (Math.abs(s.tx - s.x) > 0.5) { npcMove = true; break; }
+    for (const c of UI.cast.values()) if (Math.abs(c.tx - c.x) > 0.5) { npcMove = true; break; }
     if (!moving && !npcMove && now - UI.last < 110) return; const dt = Math.min(0.05, Math.max(0.016, (now - (UI.lastT || now)) / 1000)); UI.lastT = now; UI.last = now;
     const v = UI.v, r = room(), g = UI.g, still = N().reduced();
     /* 自己 */
@@ -826,15 +842,21 @@
     const walked = Math.abs(UI.px - x0); if (walked > 0) { UI.step += walked; follow(); }
     UI.near = findNear(); prompt();
     /* 人來人往：每半小時重算誰在場 */
-    const hk = hereKey(); if (hk !== UI.hereKey) { if (UI.selNpc && !people().some(q => q.p.n === UI.selNpc.p.n)) { UI.res = { msg: UI.selNpc.p.n.split('・')[0] + '離開了。' }; UI.selNpc = null; UI.gift = false; } hotspots(); card(); }
+    const hk = UI.cut ? UI.hereKey : hereKey(); if (hk !== UI.hereKey) { if (UI.selNpc && !people().some(q => q.p.n === UI.selNpc.p.n)) { UI.res = { msg: UI.selNpc.p.n.split('・')[0] + '離開了。' }; UI.selNpc = null; UI.gift = false; } hotspots(); card(); }
     const bk = v.id + '/' + r.id + ':' + Math.floor(L().min / 30) + L().weather + (doorR() && doorR().lock ? 'L' : ''); if (bk !== UI.baseKey) { UI.base = baseCanvas(v, r); UI.baseKey = bk; }
     g.drawImage(UI.base, 0, 0); ambientBack(g, r, still ? 0 : now); if (!still) ambientFx(g, r, now); drawSign(g, r, now); drawObjs(g, v, r, now, UI.sel, UI.near && UI.near.obj);
     /* NPC：偶爾在自己的位置附近走兩步 */
     npcBudget = 1; const list = [];
     for (const q of people()) { const s = nstate(q);
-      if (!still && UI.selNpc !== q && !(UI.selNpc && UI.selNpc.p.n === q.p.n) && now > s.next && Math.abs(s.tx - s.x) < 0.5) { s.tx = clamp(s.home + ((hashS(q.p.n + Math.floor(now / 1000)) % 57) - 28), 80, r.w - 40); s.next = now + 5000 + (hashS(q.p.n + 'n' + Math.floor(now / 1000)) % 7000); }
-      const d = s.tx - s.x; let walking = false; if (Math.abs(d) > 0.5) { const mv = Math.sign(d) * Math.min(Math.abs(d), 34 * dt); s.x += mv; s.step += Math.abs(mv); s.dir = d > 0 ? 'E' : 'W'; walking = true; if (s.el) s.el.style.left = (s.x - 20) * UI.k + 'px'; }
+      if (!still && !UI.cut && UI.selNpc !== q && !(UI.selNpc && UI.selNpc.p.n === q.p.n) && now > s.next && Math.abs(s.tx - s.x) < 0.5) { s.tx = clamp(s.home + ((hashS(q.p.n + Math.floor(now / 1000)) % 57) - 28), 80, r.w - 40); s.next = now + 5000 + (hashS(q.p.n + 'n' + Math.floor(now / 1000)) % 7000); }
+      const d = s.tx - s.x; let walking = false; if (Math.abs(d) > 0.5) { const mv = Math.sign(d) * Math.min(Math.abs(d), (s.spd || 34) * dt); s.x += mv; s.step += Math.abs(mv); s.dir = d > 0 ? 'E' : 'W'; walking = true; if (s.el) s.el.style.left = (s.x - 20) * UI.k + 'px'; }
+      else if (s.then) { const f = s.then; s.then = null; f(); if (!UI.root) return; }
       list.push({ q, s, walking, x: s.x, foot: NFOOT }); }
+    /* 過場演出：不是這個房間的人，由劇情叫上場 */
+    for (const c of Array.from(UI.cast.values())) { const d = c.tx - c.x; let walking = false;
+      if (Math.abs(d) > 0.5) { const mv = Math.sign(d) * Math.min(Math.abs(d), (c.spd || 70) * dt); c.x += mv; c.step += Math.abs(mv); c.dir = d > 0 ? 'E' : 'W'; walking = true; }
+      else if (c.then) { const f = c.then; c.then = null; f(); if (!UI.root) return; }
+      if (UI.cast.has(c.p.n)) list.push({ q: { p: c.p }, s: c, walking, x: c.x, foot: NFOOT }); }
     list.push({ me: 1, x: UI.px, foot: FOOT }); list.sort((a, b) => a.foot - b.foot);
     const shiny = !r.theme.outdoor && (r.theme.floor === 'tile' || r.theme.floor === 'metal');
     for (const it of list) { g.fillStyle = 'rgba(16,9,40,.34)'; const fx = Math.round(it.x), fy = it.foot; g.fillRect(fx - 9, fy - 1, 18, 1); g.fillRect(fx - 13, fy, 26, 2); g.fillRect(fx - 9, fy + 2, 18, 1); for (let i = 0; i < 4; i += 2) { g.fillRect(fx - 12 + i, fy - 1, 1, 1); g.fillRect(fx + 10 + i, fy - 1, 1, 1); g.fillRect(fx - 11 + i, fy + 2, 1, 1); g.fillRect(fx + 9 + i, fy + 2, 1, 1); }
@@ -847,10 +869,51 @@
       if (shiny) { g.save(); g.globalAlpha = 0.13; g.translate(0, (it.foot + 2) * 2); g.scale(1, -1); g.drawImage(sp, dx, dy + 2); g.restore(); }
       g.drawImage(sp, dx, dy); }
     lightOverlay(g, r, now, still, UI.baseKey);
+    /* 季節（落櫻、螢火、落葉、雪）、頭上的情緒泡泡、可以推進故事的「！」：畫在打光之後才看得清楚 */
+    const sx = ST(); if (sx && sx.fx && !still && r.theme.outdoor) { try { sx.fx(g, 0, r.cw, 0, WALL_Y + 30, now); } catch (e) { /* 略過 */ } }
+    for (const it of list) { const em = it.me ? UI.emo : it.s.emo; if (!em) continue; if (now > em.until) { if (it.me) UI.emo = null; else it.s.emo = null; continue; } emote(g, it.x, it.foot - VFOOT + 6, em.k, now); }
+    if (sx && sx.marks && !UI.cut) { if (now - UI.marksT > 700) { UI.marksT = now; try { UI.marks = sx.marks(v, r); } catch (e) { UI.marks = null; } }
+      const mk = UI.marks; if (mk) { for (const o of r.objs) if (mk.objs[o.id] && UI.sel !== o) { const [x, y, w] = objBox(o); qmark(g, x + w / 2, Math.max(18, y - 2), now); } for (const it of list) if (!it.me && mk.npcs[it.q.p.n]) qmark(g, it.x, it.foot - VFOOT + 6, now); } }
+  }
+  /* 像素情緒泡泡與「！」 */
+  const EMO = { '!': ['#E8A400', ['..#..', '..#..', '..#..', '..#..', '.....', '..#..']], '?': ['#1FA8C8', ['.###.', '#...#', '...#.', '..#..', '.....', '..#..']], '...': ['#6C6890', ['.....', '.....', '#.#.#', '.....', '.....', '.....']],
+    note: ['#E8368C', ['..##.', '..#.#', '..#..', '.##..', '###..', '.#...']], star: ['#F0A800', ['..#..', '.###.', '#####', '.###.', '.#.#.', '.....']], sweat: ['#4C8FE8', ['..#..', '..#..', '.###.', '#####', '#####', '.###.']],
+    zzz: ['#7A5FE8', ['####.', '..#..', '.#...', '####.', '.....', '.....']], idea: ['#F0A800', ['.###.', '#####', '#####', '.###.', '.....', '.###.']], glad: ['#F0703C', ['.#.#.', '.#.#.', '.....', '#...#', '.###.', '.....']],
+    sad: ['#4C8FE8', ['.#.#.', '.#.#.', '.....', '.###.', '#...#', '.....']], anger: ['#D83A52', ['#.#.#', '.#.#.', '#...#', '.#.#.', '#.#.#', '.....']] };
+  function emote(g, x, y, k, t) {
+    const e = EMO[k] || EMO['!'], bx = Math.round(x) - 6, by = Math.round(y) - 16 + Math.round(Math.sin(t / 180) * 1.5);
+    P(g, bx + 1, by, 11, 12, '#241B3A'); P(g, bx, by + 1, 13, 10, '#241B3A'); P(g, bx + 1, by + 1, 11, 10, '#FFF8F0'); P(g, bx + 4, by + 12, 4, 1, '#241B3A'); P(g, bx + 5, by + 13, 2, 1, '#241B3A'); P(g, bx + 5, by + 11, 2, 1, '#FFF8F0');
+    e[1].forEach((row, j) => { for (let i = 0; i < 5; i++) if (row[i] === '#') P(g, bx + 4 + i, by + 3 + j, 1, 1, e[0]); });
+  }
+  function qmark(g, x, y, t) {
+    const bx = Math.round(x) - 5, by = Math.round(y) - 17 + Math.round(Math.sin(t / 230) * 2);
+    P(g, bx + 1, by, 9, 13, '#0B0920'); P(g, bx, by + 1, 11, 11, '#0B0920'); P(g, bx + 1, by + 1, 9, 11, '#FCEE0A'); P(g, bx + 1, by + 1, 9, 1, '#FFF8B8'); P(g, bx + 4, by + 3, 3, 5, '#0B0920'); P(g, bx + 4, by + 9, 3, 2, '#0B0920'); P(g, bx + 4, by + 13, 3, 1, '#0B0920'); P(g, bx + 5, by + 14, 1, 1, '#0B0920');
   }
   function follow() { const st = UI.root.querySelector('.nv-stage'), x = UI.px * UI.k, l = st.scrollLeft, w = st.clientWidth; if (x < l + w * 0.3) st.scrollLeft = x - w * 0.3; else if (x > l + w * 0.7) st.scrollLeft = x - w * 0.7; }
 
   /* ================= 行政區街景：一整條可以左右看的像素街道，每個場所是一間店面（點店面就走進去） ================= */
+  /* ---------- 過場演出：劇情引擎（story.js）用這組 API 指揮場上的人 ---------- */
+  const castOf = name => { const c = UI.cast.get(name); if (c) return c; const q = UI.root ? people().find(x => x.p.n === name) : null; return q ? nstate(q) : null; };
+  const STAGE = {
+    on: () => !!UI.root, cutting: () => UI.cut, root: () => UI.root, width: () => (UI.root ? room().w : 0),
+    here: () => (UI.root ? { did: UI.v.did, vid: UI.v.id, room: room().id } : null),
+    begin() { if (!UI.root) return false; { const sg = UI.root.querySelector('.nv-stage'), rm = UI.root.querySelector('.nv-room'); if (sg && rm) UI.root.style.setProperty('--cut-lift', Math.max(0, Math.round((sg.clientHeight - rm.offsetHeight) / 2 - 10)) + 'px'); } UI.frozen = npcHere(UI.v, UI.ri); UI.cut = true; UI.busy = true; UI.sel = null; UI.selNpc = null; UI.gift = false; UI.res = null; UI.walk = null; UI.keys = { l: 0, r: 0 }; UI.near = null; UI.root.classList.add('nv-cut'); for (const q of people()) { const s = nstate(q); s.tx = s.x; s.then = null; } card(); prompt(); return true; },
+    end() { UI.cut = false; UI.frozen = null; UI.cast.clear(); UI.emo = null; if (!UI.root) return; UI.busy = false; UI.walk = null; UI.root.classList.remove('nv-cut'); for (const s of UI.ns.values()) { s.emo = null; s.then = null; s.spd = 0; s.next = performance.now() + 2500; } UI.marksT = 0; hotspots(); top(); card(); },
+    has: name => name === 'me' || !!castOf(name),
+    x: name => (name === 'me' ? UI.px : (castOf(name) || {}).x),
+    /* 讓不在場的人上場：'L'／'R' 站在門口（之後用 walk 走進來），數字＝直接站在那個位置 */
+    add(p, at) { if (!UI.root || !p || castOf(p.n)) return; const w = room().cw, x = at === 'L' ? 16 : at === 'R' ? w - 16 : clamp(+at || 200, 30, w - 30); UI.cast.set(p.n, { p, x, tx: x, dir: at === 'R' ? 'W' : 'E', step: 0, spd: 70, emo: null, then: null, last: null }); },
+    remove(name) { UI.cast.delete(name); },
+    walk(name, x, spd) { return new Promise(res => { if (!UI.root) return res(); const w = room().cw; x = x === 'L' ? 14 : x === 'R' ? w - 14 : clamp(+x || 0, 26, w - 26);
+      const tm = setTimeout(res, 9000), done = () => { clearTimeout(tm); res(); };                // 卡住也不會讓劇情停在這裡
+      if (name === 'me') { if (Math.abs(x - UI.px) < 4) return done(); UI.walk = { to: x, then: done }; return; }
+      const c = castOf(name); if (!c) return done(); if (Math.abs(x - c.x) < 1) return done(); c.spd = spd || 70; c.tx = x; c.next = Infinity; c.then = done; }); },
+    emote(name, k, ms) { const e = { k, until: performance.now() + (ms || 1700) }; if (name === 'me') UI.emo = e; else { const c = castOf(name); if (c) c.emo = e; } },
+    expr: ex => UI.expr(ex),
+    focus(x) { if (!UI.root) return; const st = UI.root.querySelector('.nv-stage'), to = Math.max(0, x * UI.k - st.clientWidth / 2); try { st.scrollTo({ left: to, behavior: N().reduced() ? 'auto' : 'smooth' }); } catch (e) { st.scrollLeft = to; } },
+    refresh() { if (!UI.root) return; UI.marksT = 0; UI.baseKey = ''; hotspots(); top(); card(); }
+  };
+
   const DST = {
     center: { floors: [3, 5], body: ['#5A6490', '#6E7AA8', '#4E5682', '#7A6EA8', '#566E8E'], walk: '#8E90AC', road: '#3A3852', tex: 'panel', canopy: 'led', prop: ['vending', 'bins', 'bench', 'mailbox', 'kiosk'] },
     alley: { floors: [1, 3], body: ['#A8705A', '#8E6A52', '#B08A62', '#7E6258', '#9C7A6A'], walk: '#8A7A72', road: '#3E3640', tex: 'brick', canopy: 'awning', lantern: 1, prop: ['bins', 'bike', 'vending', 'barrel', 'crate'] },
@@ -967,7 +1030,7 @@
     const env = { min: L().min, sky: () => {} }, lamps = [];
     lots.forEach((lot, i) => { let px = lot.x - 6; if (i === 0) return;
       if (i % 2 === 0) { SPR.draw(g, 'lamp', px - 8, BASE - 150, 16, 150, { s: lit0 ? 1 : 0 }, 0, env); lamps.push(px); }
-      else if (D0.tree && (!lots[i - 1].v || (lots[i - 1].v.theme || {}).outdoor)) { px = lot.x - 34; g.fillStyle = 'rgba(16,9,40,.3)'; g.fillRect(px - 16, BASE, 32, 2); SPR.draw(g, 'tree', px - 30, BASE - 132, 60, 132, { c: '#4FA36B' }, 0, env); } /* 行道樹只種在沒有店門的地方 */
+      else if (D0.tree && (!lots[i - 1].v || (lots[i - 1].v.theme || {}).outdoor)) { px = lot.x - 34; g.fillStyle = 'rgba(16,9,40,.3)'; g.fillRect(px - 16, BASE, 32, 2); SPR.draw(g, 'tree', px - 30, BASE - 132, 60, 132, { c: (ST() && ST().treeC && ST().treeC()) || '#4FA36B' }, 0, env); } /* 行道樹只種在沒有店門的地方 */
       else { px = lot.x + 12; const k = D0.prop[(lot.hs >>> 2) % D0.prop.length], sz = SPR.size(k), pc = k === 'vending' || k === 'kiosk' ? NEONC[lot.hs % NEONC.length] : undefined; g.fillStyle = 'rgba(16,9,40,.34)'; g.fillRect(px - sz[0] / 2 + 3, BASE, sz[0] - 6, 2); SPR.draw(g, k, Math.round(px - sz[0] / 2), BASE - sz[1], sz[0], sz[1], { c: pc }, 0, env); if (pc) glows.push([px, BASE - sz[1] / 2, 40, pc, 0.3]); } });
     /* 光：不被壓暗的地方、路燈的光錐、招牌與櫥窗照出來的色光 */
     for (const [hx0, hy0, hw, hh] of holes) m.fill(Math.round(hx0), Y(hy0), Math.round(hw), Math.round(hh), 0);
@@ -996,10 +1059,10 @@
       if (cv.width !== vw || cv.height !== SH) { cv.width = vw; cv.height = SH; } vg.imageSmoothingEnabled = false; cv.style.width = vw * k + 'px'; cv.style.height = SH * k + 'px'; st.k = k; st.vw = vw; st.SH = SH;
       const pn = el.parentNode && el.parentNode.querySelector('.dv-panel'), pr = pn && pn.getBoundingClientRect(); st.inset = pr && r.width >= 880 ? Math.max(0, (pr.right - r.left) / k) : 0; return true; };
     const camFor = lot => clamp(lot.x + lot.w / 2 - (st.inset + (st.vw - st.inset) / 2), 0, Math.max(0, st.S.W - st.vw));
-    const ensure = () => { const key = did + ':' + Math.floor(L().min / 30) + L().weather + ':' + st.SH; if (key === st.key) return; st.key = key; let S = STC.get(key); if (!S) { STC.clear(); S = streetBuild(did, st.SH); STC.set(key, S); } /* 一次只留一條街，省記憶體 */ const first = !st.S; st.S = S;
+    const ensure = () => { const key = did + ':' + Math.floor(L().min / 30) + L().weather + ':' + st.SH + ':' + (ST() && ST().seasonKey ? ST().seasonKey() : ''); if (key === st.key) return; st.key = key; let S = STC.get(key); if (!S) { STC.clear(); S = streetBuild(did, st.SH); STC.set(key, S); } /* 一次只留一條街，省記憶體 */ const first = !st.S; st.S = S;
       const vl = S.lots.filter(l => l.v); if (first && vl.length) st.cam = camFor(vl[0]); st.lo = vl.length ? camFor(vl[0]) : 0; st.hi = vl.length ? camFor(vl[vl.length - 1]) : 0;
       /* 店面上的名牌（也是點擊區） */
-      hot.textContent = ''; for (const lot of vl) { const v = lot.v, [hx0, hy0, hw, hh] = lot.hit, b = h('button', { class: 'nv-st-b' + (lot.open ? '' : ' shut'), tabindex: '-1', 'aria-hidden': 'true', 'data-vid': v.id, onclick: () => { if (st.moved) return; if (lot.open) openV(did, v.id); else { N().sfx('error'); N().toast(v.n + '現在休息中，' + hh2(v) + ' 開門'); } } }, [h('i', { class: 'nv-st-tag', text: v.n })]);
+      hot.textContent = ''; for (const lot of vl) { const v = lot.v, [hx0, hy0, hw, hh] = lot.hit, b = h('button', { class: 'nv-st-b' + (lot.open ? '' : ' shut') + (ST() && ST().venueMark && ST().venueMark(did, v.id) ? ' has-story' : ''), tabindex: '-1', 'aria-hidden': 'true', 'data-vid': v.id, onclick: () => { if (st.moved) return; if (lot.open) openV(did, v.id); else { N().sfx('error'); N().toast(v.n + '現在休息中，' + hh2(v) + ' 開門'); } } }, [h('i', { class: 'nv-st-tag', text: v.n })]);
           Object.assign(b.style, { left: hx0 * st.k + 'px', top: (hy0 + S.top) * st.k + 'px', width: hw * st.k + 'px', height: hh * st.k + 'px' }); b.firstChild.style.top = (lot.tagY - hy0) * st.k + 'px'; hot.append(b); }
       /* 路人：現在人在這一區的 NPC */
       const hr = hour(), here = Object.values(NPCS).filter(e => { const w = whereIs(e, hr); return w && w.v.did === did; }).sort((a, b) => hashS(a.p.n) - hashS(b.p.n)).slice(0, 7);
@@ -1018,6 +1081,7 @@
       g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(S.lm.dark, -cam, 0); g.save(); g.globalCompositeOperation = 'lighter'; g.drawImage(S.lm.lit, -cam, 0); g.restore();
       g.translate(-cam, S.top);
       if (S.lit0) for (const cr of st.cars || []) { if (cr.x < cam - 120 || cr.x > cam + st.vw + 120) continue; const fxh = Math.round(cr.x + cr.dir * (carSprite(cr.kind, cr.c).width / 2)), y0 = cr.y - 9; for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(255,242,192,' + (0.3 - i * 0.07).toFixed(2) + ')'; g.fillRect(cr.dir > 0 ? fxh + i * 7 : fxh - (i + 1) * 7, y0 - i, 7, 3 + i * 2); } }
+      if (!still && ST() && ST().fx) { try { ST().fx(g, cam, st.vw, -S.top, S.SH, now); } catch (e) { /* 略過 */ } }
       if (L().weather === 'rain' && !still) { g.fillStyle = 'rgba(200,220,255,.5)'; for (let i = 0; i < st.vw / 6; i++) { const x = cam + Math.round((i * 53 + now / 4) % st.vw), y = Math.round((i * 97 + now / 2.2) % S.SH) - S.top; g.fillRect(x, y, 1, 4); g.fillRect(x - 1, y + 4, 1, 2); } }
       g.setTransform(1, 0, 0, 1, 0, 0); hot.style.transform = 'translate3d(' + (-cam * st.k) + 'px,0,0)'; };
     const loop = now => { if (!el.isConnected) { st.raf = 0; return; } st.raf = requestAnimationFrame(loop);
@@ -1059,7 +1123,7 @@
       const j = jobOf(v), who = npcHere(v, 0).length + v.rooms.slice(1).reduce((s, r, i) => s + npcHere(v, i + 1).length, 0);
       out.push(h('button', { class: 'pl-card pl-v px' + (open ? '' : ' shut'), 'data-vid': v.id, onclick: () => open ? openV(did, v.id) : (N().sfx('error'), N().toast(v.n + '現在休息中，' + hh(v.open[0]) + ' 開門')) },
         [img, h('span', { class: 'pl-en', text: v.en || '' }), h('b', { text: v.n }), h('small', { text: v.sub || '' }),
-          h('span', { class: 'pl-row' }, [h('span', { class: 'pl-tag' + (open ? ' on' : ''), text: open ? '營業中' : '休息中・' + hh(v.open[0]) + ' 開' }), h('span', { class: 'pl-prog', text: d ? '探索 ' + d + '/' + t : '還沒去過' }), v.rooms.length > 1 ? h('span', { class: 'pl-prog', text: v.rooms.length + ' 個房間' }) : null, open && who ? h('span', { class: 'pl-prog', text: who + ' 人在' }) : null, v.fee ? h('span', { class: 'pl-prog', text: '入場 ' + money(v.fee) }) : null, j && rankOf(j.n) ? h('span', { class: 'pl-prog rank', text: RANKS[rankOf(j.n)][1] }) : null])])); }
+          h('span', { class: 'pl-row' }, [h('span', { class: 'pl-tag' + (open ? ' on' : ''), text: open ? '營業中' : '休息中・' + hh(v.open[0]) + ' 開' }), h('span', { class: 'pl-prog', text: d ? '探索 ' + d + '/' + t : '還沒去過' }), v.rooms.length > 1 ? h('span', { class: 'pl-prog', text: v.rooms.length + ' 個房間' }) : null, open && who ? h('span', { class: 'pl-prog', text: who + ' 人在' }) : null, ST() && ST().venueMark && ST().venueMark(did, v.id) ? h('span', { class: 'pl-prog has-story', text: '有故事' }) : null, v.fee ? h('span', { class: 'pl-prog', text: '入場 ' + money(v.fee) }) : null, j && rankOf(j.n) ? h('span', { class: 'pl-prog rank', text: RANKS[rankOf(j.n)][1] }) : null])])); }
     return out;
   }
   const openV = (did, id) => open(did, id);
@@ -1111,6 +1175,9 @@
     active: () => !!UI.root, contactsEl, resumeEl, careerTitle: () => { build(); return careerTitle(); },
     npcWhere: (name, hr) => { build(); const e = NPCS[name]; if (!e) return null; const w = whereIs(e, hr == null ? hour() : hr); return w ? { did: w.v.did, vid: w.v.id, ri: w.ri, kind: w.kind } : null; },
     npcNames: () => { build(); return Object.keys(NPCS); }, npcSpec: name => roleSpec(name),
+    stage: STAGE, npc: name => { build(); const e = NPCS[name]; return e ? { p: e.p, did: e.v.did, vid: e.v.id, vn: e.v.n, ri: e.ri, room: e.v.rooms[e.ri].id } : null; },
+    npcLook: p => npcLook(p), npcFace: p => face(p), frOf: name => VS().fr[name] || 0, frName: n => FRL[frLv(n)][1], frAdd: (name, d) => { build(); const e = NPCS[name]; return e ? addFr({ p: e.p }, d) : []; },
+    flag: (k, val) => { const f = VS().f; if (val !== undefined) f[k] = val; return f[k]; }, visits: (did, vid) => VS().v[did + '/' + vid] || 0, met: () => Object.keys(VS().met).length, metNames: () => { build(); return Object.keys(VS().met).filter(n => NPCS[n]); },
     _run: run, _blocked: blocked, _goRoom: goRoom, _roomLock: (v, i) => roomLock(v, v.rooms[i]),
     _ui: () => (UI.root ? { ri: UI.ri, room: room().id, px: UI.px, busy: UI.busy, near: UI.near ? UI.near.n : null, people: people().map(q => ({ n: q.p.n, kind: q.kind })) } : null),
     _ranks: RANKS, _frl: FRL
