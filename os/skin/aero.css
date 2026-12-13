@@ -1,0 +1,51 @@
+/* Use the same scenery for the desktop and the two Studio swatches. */
+html[data-wos-tone="aero"], #sdroot [data-tpv="aero"] {
+  --sea: #006db5;
+  --foam: #4df6ff;
+  --horizon: linear-gradient(transparent,transparent);
+}
+html[data-wos-tone="lagoon"], #sdroot [data-tpv="lagoon"] {
+  --sea: #5a47bf;
+  --foam: #ffbfee;
+  --horizon: linear-gradient(#8035de99, #ffafdcad 44%, #ffcc9980 57%, #6751dba6);
+}
+html.wk:is([data-wos-tone="aero"],[data-wos-tone="lagoon"]) .hroot.wdef.lt .hatmo::before,
+#sdroot .tone-lay:is([data-tpv="aero"],[data-tpv="lagoon"]) {
+  background-position: center;
+  background-size: cover;
+  background-image: var(--horizon), url(aero-sky.svg);
+}
+#sdroot .tone-lay:is([data-tpv="aero"],[data-tpv="lagoon"]) {
+  background-size: cover, 100% 155%;
+  background-position: center 34%;
+}
+html.wk:is([data-wos-tone="aero"],[data-wos-tone="lagoon"]) .hroot.wdef.lt {
+  --hink: #083755;
+  --hsub: #134669;
+  --hw-ink: var(--hink);
+  --hw-sub: #28516c;
+  --hw-acc: var(--sea);
+  --hsh: 0 1px 3px white;
+  --htile: radial-gradient(ellipse at 50% 109%,white -8%,var(--foam) 20%,transparent 65%),
+    linear-gradient(#fff, #ffffff6b 46%, transparent 49%), var(--sea);
+}
+html.wk:is([data-wos-tone="aero"],[data-wos-tone="lagoon"]) .hroot.wdef.lt .hatmo i {
+  width: calc(var(--s) * 3);
+  height: calc(var(--s) * 3);
+  background: radial-gradient(circle at 27% 22%,white 7%,transparent 26%), radial-gradient(transparent 39%,#ffffffce 68%,#1679bb);
+  animation-direction: reverse;
+}
+html.wk:is([data-wos-tone="aero"],[data-wos-tone="lagoon"]) .hroot.wdef.lt .app .tile:not(.wos-cu-on) {
+  box-shadow: inset 0 0 0 1px #ffffffd9, inset 0 -3px 5px #0045af66, 0 3px 6px #014e874a !important;
+}
+html.wk:is([data-wos-tone="aero"],[data-wos-tone="lagoon"]) .hroot.wdef.lt .app .tile > svg {
+  stroke: white;
+  stroke-width: 2;
+  filter: drop-shadow(0 1px 1px #004a89);
+}
+html.wk:is([data-wos-tone="aero"],[data-wos-tone="lagoon"]) .hroot.wdef.lt :is(.gw[aria-hidden="true"],.wgt.sk-glass:is(.wk-wx,.wk-mail,.wk-bottle)),
+html.wk:is([data-wos-tone="aero"],[data-wos-tone="lagoon"]) #stroot .gc,
+#sdroot .tone-lay:is([data-tpv="aero"],[data-tpv="lagoon"]) .tone-sf {
+  background: linear-gradient(165deg,#fffffff2,#ffffff8c 42%,#ffffff56 43%,#ffffffbf) !important;
+  box-shadow: inset 0 0 0 1px white, inset 0 -4px 10px #ffffff80, 0 6px 16px #0059a52b !important;
+}

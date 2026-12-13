@@ -857,7 +857,7 @@
   // 系統配色（localStorage warmth.ui.tone）：預設（沒設、mist、舊的 pearl）＝霧，淺色；night＝夜，深色（<html> 加 wk-night，各畫面的 bridge.js 也加）；
   // auto＝跟著裝置的淺色／深色；violet…ocean＝在霧的淺色上換底色與主色的變數（<html data-wos-tone>，warmth-os.css 與 os/bridge.js 各有一份同樣的值）。
   // 不用 filter：整個 App 視窗套濾鏡在 iPhone 上捲動會卡。
-  const TONES = { violet: 1, sakura: 1, amber: 1, mint: 1, ocean: 1 };
+  const TONES = { violet: 1, sakura: 1, amber: 1, mint: 1, ocean: 1, aero: 1, lagoon: 1 };
   const darkMQ = (() => { try { return matchMedia("(prefers-color-scheme: dark)"); } catch { return null; } })();
   function toneKey() {
     let k = "";

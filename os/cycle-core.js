@@ -70,7 +70,7 @@
   };
   var THEME_ORDER = ['berry', 'aqua', 'wist', 'goth', 'matcha', 'ocean'];
   // 餘溫的系統配色（warmth.ui.tone，bridge.js 寫在 <html data-wos-tone>）→ 最接近的月汐主題
-  var TONE_MAP = { mist: 'berry', sakura: 'berry', amber: 'berry', ocean: 'aqua', violet: 'wist', mint: 'matcha', night: 'ocean', deep: 'ocean', graphite: 'goth' };
+  var TONE_MAP = { mist: 'berry', sakura: 'berry', amber: 'berry', ocean: 'aqua', aero: 'aqua', lagoon: 'wist', violet: 'wist', mint: 'matcha', night: 'ocean', deep: 'ocean', graphite: 'goth' };
   function globalTone() {
     var de = document.documentElement, k = de && de.getAttribute('data-wos-tone');
     if (!k) { try { k = LS ? LS.getItem('warmth.ui.tone') : ''; } catch (e) { k = ''; } if (k === 'auto') { try { k = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'mist'; } catch (e) { k = 'mist'; } } }

@@ -24,8 +24,8 @@
   var KINDS = ['app', 'theme', 'statusbar', 'wallpaper', 'icons', 'bubble'];
   var KIND_N = { app: 'App', theme: '主題', statusbar: '狀態欄', wallpaper: '桌布', icons: '圖示包', bubble: '聊天氣泡' };
   var TPL = ['star-glass', 'warmth-original', 'mint-diary', 'strawberry-letter', 'midnight-dream', 'black-ribbon', 'liquid-aurora', 'neon-system', 'aether-grimoire', 'clear-sky', 'pink-fog', 'celadon', 'wisteria', 'apricot', 'ember', 'moonlight'];
-  var TONES = ['mist', 'night', 'deep', 'graphite', 'auto', 'sakura', 'mint', 'violet', 'amber', 'ocean'];
-  var TONE_N = { mist: '霧', night: '夜', deep: '深夜', graphite: '灰', auto: '跟隨系統', sakura: '粉', mint: '薄荷', violet: '紫藤', amber: '琥珀', ocean: '海藍' };
+  var TONES = ['mist', 'night', 'deep', 'graphite', 'auto', 'sakura', 'mint', 'violet', 'amber', 'ocean', 'aero', 'lagoon'];
+  var TONE_N = { mist: '霧', night: '夜', deep: '深夜', graphite: '灰', auto: '跟隨系統', sakura: '粉', mint: '薄荷', violet: '紫藤', amber: '琥珀', ocean: '海藍', aero: '晴空水境', lagoon: '暮光潟湖' };
   var WX = ['', 'dune', 'moonlake', 'neonrain', 'sakura', 'seoul', 'y2k', 'strawberry', 'midnight', 'angel', 'velvet', 'archive', 'pixel', 'ocean', 'vapor', 'winter', 'choco', 'forest', 'aurora', 'ink', 'harbor', 'candy', 'crystal', 'backstage', 'cherry'];
   var CHAT = ['warmth', 'glass', 'letter', 'lace', 'pixel', 'rain', 'mono', 'green', 'sky', 'ink', 'butter', 'plane', 'lime', 'dusk', 'night', 'mint'];
   var ICON_STYLES = ['design', 'clay', 'jelly', 'pearl', 'plush', 'chrome', 'holo', 'glass', 'line', 'neon', 'duo', 'mono', 'sticker', 'paper', 'stitch', 'crayon', 'jirai', 'pixel', 'handdrawn', 'handdrawn2', 'dandadan', 'dandadan2', 'dream'];
