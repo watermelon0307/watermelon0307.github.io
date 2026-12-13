@@ -7,7 +7,7 @@
    存在哪：所有聊天＝這台裝置的 localStorage「warmth.voice.skin.v1」；只有這位＝這段對話的 settings.voiceSkin（null＝跟著所有聊天）。
    聲波：還沒播過的語音照字句畫（標點＝停頓）；雲端聲音播過一次後，照真的音檔音量重畫（存在 warmth.voice.peaks.v1，最多 80 則）。
          瀏覽器朗讀拿不到音檔，一直是照字句畫的。播放時已經播過的部分染上主色。
-   入口：長按語音訊息 →「語音條樣式」；聊天設定 →「語音條」。對外：inst.__voiceSkin(who)、inst.__voiceSkinName(who)。
+   入口：長按語音訊息 →「語音條樣式」；聊天設定 →「語音條」；快速美化（聊天室右上角魔杖）→ 氣泡 →「語音條」。對外：inst.__voiceSkin(who)、inst.__voiceSkinName(who)。
    需要 chat-plus.js 的 inst.__xpVoice（播放狀態與播放器）；沒有的話只是不會染進度。 */
 (function () {
   'use strict';
