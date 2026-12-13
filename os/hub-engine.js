@@ -488,11 +488,18 @@
     opt = opt || {};
     var day = dayKey(now), pool = index.filter(function (c) { return c.src !== 'mine' && !c.added; });
     if (!pool.length) pool = index.filter(function (c) { return c.src !== 'mine'; });
-    var pk = function (salt, arr) { arr = arr || pool; return arr.length ? shuffle(arr, seedOf(day, salt))[0] : null; };
+    // 同一批裡不重複：先抽到的人，後面的格子就跳過（人不夠多時才允許重複）
+    var used = {};
+    var pk = function (salt, arr) {
+      arr = arr || pool; if (!arr.length) return null;
+      var L = shuffle(arr, seedOf(day, salt)), c = L.filter(function (x) { return !used[x.id]; })[0] || L[0];
+      used[c.id] = 1; return c;
+    };
     var comm = pool.filter(function (c) { return c.src === 'community'; });
     var hid = pk('hidden', pool.filter(function (c) { return c.allTags.length >= 2; }));
+    var newbie = comm.length ? pk('newbie', comm) : null;
     return {
-      mystery: pk('mystery'), persona: pk('persona'), world: pk('world'), newbie: comm.length ? pk('newbie', comm) : null,
+      mystery: pk('mystery'), persona: pk('persona'), world: pk('world'), newbie: newbie,
       hidden: hid ? { c: hid, key: hid.allTags.slice(0, 2), worlds: hid.worlds.slice(0, 1) } : null
     };
   }

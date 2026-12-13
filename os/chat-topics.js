@@ -195,7 +195,8 @@
     }
     function band() { var h = new Date().getHours(); return h < 5 ? 'late' : h < 11 ? 'morning' : h < 14 ? 'noon' : h < 18 ? 'afternoon' : h < 23 ? 'evening' : 'night'; }
     function threadOf(who) { var th = inst.state.threads && inst.state.threads[who]; return Array.isArray(th) ? th : []; }
-    function msgText(m) { return m && typeof m.text === 'string' ? m.text : ''; }
+    // TA 的語音訊息沒有 text，字在 voice.tx（語音很常見：每次回覆大多有一則變成語音）
+    function msgText(m) { if (!m) return ''; if (typeof m.text === 'string' && m.text) return m.text; return m.voice ? String(m.voice.tx || m.voice.raw || '') : ''; }
     function context(who) {
       var ch = chOf(who), prof = '';
       try { prof = [ch && ch.name, ch && ch.description, ch && ch.tags && JSON.stringify(ch.tags), ch && ch.data && JSON.stringify(ch.data)].filter(Boolean).join(' ').slice(0, 6000); } catch (e) { prof = ''; }
