@@ -293,7 +293,7 @@
       row('來源', function (c) { return esc({ official: '官方', fan: '二創', community: '社群', mine: '我的角色' }[c.src]) + '・' + esc(c.creator.name); }) +
       row('年齡・性別', function (c) { return esc([c.age, c.gender].filter(Boolean).join('・') || '—'); }) +
       row('職業', function (c) { return esc(c.occupation || '—'); }) +
-      row('MBTI', function (c) { return esc(c.mbti || '—') + (c.mbtiOwn ? '' : ' <small style="color:var(--dim)">推測</small>'); }) +
+      row('MBTI', function (c) { return c.mbti ? esc(c.mbti) + (c.mbtiOwn ? '' : ' <small style="color:var(--dim)">推測</small>') : '—'; }) +
       row('性格', function (c) { return c.allTags.map(function (t) { return '<span class="' + (common.indexOf(t) >= 0 ? 'same' : '') + '">' + esc(t) + '</span>'; }).join('、') || '—'; }) +
       row('世界觀', function (c) { return esc(c.worlds.map(function (k) { return (D.WORLD_BY[k] || {}).zh; }).join('、') || '—'); }) +
       row('關係', function (c) { return esc(c.rels.map(function (k) { return (D.REL_BY[k] || {}).zh; }).join('、') || '—'); }) +
