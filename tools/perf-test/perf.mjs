@@ -7,6 +7,8 @@
      · 每一頁每秒被改寫幾次（哪個元素的哪個屬性：沒變也照寫的會在這裡現形）
      · 正在跑的動畫有幾個、其中幾個看不見（螢幕外、透明、隱藏）、幾個交不給顯卡（動到排版／重畫的屬性，或在 SVG 裡）；掛著毛玻璃的元素有幾個；畫布多大
    場景：桌面停著、聊天（200 則）停著、聊天往上滑、蓋在別頁下面的桌面、切到背景。
+   PERF_ONLY=open（搭配 PERF_MSGS=1000）：長對話——從列表點開到釘在最新一則要多久、往上滑補舊訊息順不順（每一格多久、畫面有沒有跳）、
+     回到最新有沒有收回、每打一個字主線程忙多久、每補一頁多久。PERF_PROFILE=1 多印「腳本花在哪個檔案／函式」；PERF_DOM=1 印元素分布。
    PERF_SWEEP=1：改成逐頁掃一遍（os/ 底下每一頁打開停 3 秒），列出最花力氣的頁、每格都在排版的、一直被改寫的；PERF_PAGES=Music,Moments 只掃這幾頁。
    這支只量不改；數字會隨機器浮動，看的是前後對照和「誰在空轉」。測試架子跟 tools/chat-ops-test 是同一套。 */
 import { createServer } from 'node:http';
@@ -300,6 +302,99 @@ async function sweep(p, c) {
   OUT.sweep = rows;
 }
 
+/** 這段時間裡腳本花在哪：照「函式自己」的時間排（PERF_PROFILE=1 才量，會拖慢一點） */
+async function profile(c, label, during) {
+  if (!process.env.PERF_PROFILE) return during();
+  await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start');
+  const out = await during();
+  const { profile: pr } = await c.send('Profiler.stop');
+  const dt = pr.timeDeltas || [], self = {}, byFile = {}; let total = 0;
+  const node = {}; pr.nodes.forEach((n) => { node[n.id] = n; });
+  (pr.samples || []).forEach((id, i) => { const n = node[id], cf = n.callFrame, d = (dt[i] || 0) / 1000; if (/^\((idle|program|garbage collector)\)$/.test(cf.functionName) && cf.functionName !== '(garbage collector)') return; const file = (cf.url || '').split('/').pop().split('?')[0] || '(內建)'; const k = (cf.functionName || '(匿名)') + ' ' + file + ':' + (cf.lineNumber + 1); self[k] = (self[k] || 0) + d; byFile[file] = (byFile[file] || 0) + d; total += d; });
+  const top = (bag, n) => Object.entries(bag).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => '    ' + v.toFixed(0).padStart(5) + ' 毫秒  ' + k).join('\n');
+  console.log('  ▸ 腳本花在哪（' + label + '，共 ' + total.toFixed(0) + ' 毫秒）· 照檔案：\n' + top(byFile, 10) + '\n  ▸ 照函式：\n' + top(self, 22));
+  return out;
+}
+
+/* ---- 長對話：點開到釘在最新一則要多久、卡住主線程多久、頁面上有多少元素；再往上滑，看更早的補得順不順、回到最新有沒有收回 ----
+   PERF_ONLY=open PERF_MSGS=1000 */
+async function openLong(p, c, mf, N) {
+  const els = () => mf.evaluate(() => ({ all: document.querySelectorAll('*').length, list: document.querySelectorAll('#msglist *').length, rows: document.querySelectorAll('#msglist [data-xmid]').length, bub: document.querySelectorAll('.xp-bub').length }));
+  await mf.evaluate(() => { WOS.instance().setState({ view: 'inbox' }); }); await sleep(1500);
+  await mf.evaluate(() => { window.__lt = 0; try { window.__lto = new PerformanceObserver((l) => { l.getEntries().forEach((e) => { window.__lt += Math.max(0, e.duration - 50); }); }); window.__lto.observe({ entryTypes: ['longtask'] }); } catch (e) { /* 沒有就算了 */ } });
+  const m0 = await metrics(c);
+  const ms = await mf.evaluate(() => new Promise((done) => {
+    const I = WOS.instance(), t0 = performance.now(); let okAt = 0;
+    I.openChat(I.state.who);
+    const tick = () => { const el = document.getElementById('msglist'), now = performance.now(); const pinned = el && el.querySelector('.xp-bub') && el.scrollHeight - el.scrollTop - el.clientHeight < 3 && getComputedStyle(el.closest('.cr-room') || el).visibility !== 'hidden';
+      if (pinned) { if (!okAt) okAt = now; if (now - okAt > 400) return done(Math.round(okAt - t0)); } else okAt = 0;
+      if (now - t0 > 20000) return done(-1); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }));
+  const m1 = await metrics(c), blocked = await mf.evaluate(() => Math.round(window.__lt || 0)), e1 = await els(), n1 = (await st(mf)).n;
+  const r = OUT.open = { msgs: N, openMs: ms, taskMs: Math.round((m1.TaskDuration - m0.TaskDuration) * 1000), blockedMs: blocked, loaded: n1, els: e1 };
+  console.log('\n■ 長對話（後端有 ' + N + ' 則）：從列表點開（處理器降速 ' + CPU + ' 倍）');
+  console.log('  點開到釘在最新一則：' + ms + ' 毫秒｜這段時間主線程一共忙了 ' + r.taskMs + ' 毫秒、其中卡住（長任務超過 50 毫秒的部分）' + blocked + ' 毫秒');
+  console.log('  已載入 ' + n1 + ' 則｜這一頁元素 ' + e1.all + ' 個（訊息列表裡 ' + e1.list + '、泡泡 ' + e1.bub + '）');
+  // 往上滑：更早的要一批一批補上來，而且畫面不能跳（每一格「離最底下多遠」不該突然變）
+  const box = await p.viewportSize(); await p.mouse.move(box.width / 2, box.height / 2);
+  await mf.evaluate(() => { window.__lt = 0; const el = document.getElementById('msglist'); const T = window.__trk = { on: true, jump: 0, ft: [], last: null, lt: 0 }; const tick = (t) => { if (!T.on) return; const g = el.scrollHeight - el.clientHeight - el.scrollTop; if (T.last != null) { T.jump = Math.max(T.jump, Math.abs(g - T.last)); T.ft.push(t - T.lt); } T.last = g; T.lt = t; requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+  const m2 = await metrics(c), t2 = Date.now(), want = Math.min(N, n1 + 160); let n2 = n1;
+  for (let i = 0; i < 700 && n2 < want; i++) { await p.mouse.wheel(0, -160); await sleep(28); if (i % 5 === 4) n2 = (await st(mf)).n; }
+  await sleep(400);
+  const m3 = await metrics(c), sec = (Date.now() - t2) / 1000;
+  const tr = await mf.evaluate(() => { const T = window.__trk; T.on = false; const a = T.ft.slice().sort((x, y) => x - y); const q = (f) => a.length ? +a[Math.min(a.length - 1, Math.floor(a.length * f))].toFixed(1) : 0; return { jump: Math.round(T.jump), n: a.length, p50: q(0.5), p95: q(0.95), max: q(1), slow: a.filter((x) => x > 50).length, blocked: Math.round(window.__lt || 0) }; });
+  const e2 = await els();
+  r.older = { loaded: n2, sec: +sec.toFixed(1), taskMs: +(((m3.TaskDuration - m2.TaskDuration) * 1000) / sec).toFixed(1), frame: tr, els: e2 };
+  console.log('  往上滑 ' + r.older.sec + ' 秒：補到 ' + n2 + ' 則（元素 ' + e2.all + '）｜主線程每秒 ' + r.older.taskMs + ' 毫秒、卡住合計 ' + tr.blocked + ' 毫秒');
+  console.log('  每一格畫面：中位數 ' + tr.p50 + ' 毫秒、最慢的 5% ' + tr.p95 + ' 毫秒、最久 ' + tr.max + ' 毫秒；超過 50 毫秒的有 ' + tr.slow + ' 格（共 ' + tr.n + ' 格）｜畫面最大跳動 ' + tr.jump + 'px（滾輪一步 160px）');
+  // 回到最新：收回只留 60 則
+  await mf.evaluate(() => { const b = document.querySelector('.yw-newmsg'); if (b && !b.hidden) b.click(); });
+  let n3 = n2; for (let i = 0; i < 40; i++) { await sleep(200); n3 = (await st(mf)).n; if (n3 <= 62) break; }
+  r.trimmed = { loaded: n3, els: (await els()).all };
+  console.log('  回到最新之後：留 ' + n3 + ' 則（元素 ' + r.trimmed.els + '）');
+  if (process.env.PERF_DOM) {
+    const dom = await mf.evaluate(() => { const I = WOS.instance(), v = I.renderVals(); const root = document.querySelector('[data-wos-root]') || document.body; const out = [];
+      const walk = (el, depth) => { for (const c of el.children) { const n = c.querySelectorAll('*').length + 1; if (n >= 40) { out.push('  '.repeat(depth) + n + ' ' + c.tagName.toLowerCase() + (c.id ? '#' + c.id : '') + (typeof c.className === 'string' && c.className ? '.' + c.className.trim().split(/\s+/).slice(0, 2).join('.') : '') + (getComputedStyle(c).visibility === 'hidden' ? ' 〔藏著〕' : '')); if (depth < 3 && c.id !== 'msglist') walk(c, depth + 1); } } };
+      walk(root, 0);
+      const lens = {}; const walkV = (o, p, d) => { if (!o || typeof o !== 'object' || d > 2) return; for (const k of Object.keys(o)) { const x = o[k]; if (Array.isArray(x)) { if (x.length >= 6) lens[p + k] = x.length; } else if (x && typeof x === 'object' && !x.$$typeof) walkV(x, p + k + '.', d + 1); } }; walkV(v, '', 0);
+      return { tree: out, lens }; });
+    console.log('  DOM 分布：\n' + dom.tree.join('\n') + '\n  清單長度：' + JSON.stringify(dom.lens));
+  }
+  if (process.env.PERF_VMDIFF) {
+    const diff = await mf.evaluate(() => { const I = WOS.instance();
+      const eqv = (a, b, d, path, out) => { if (a === b) return true; const ta = typeof a; if (ta !== typeof b) { out.push(path + ' 型別'); return false; } if (ta === 'function') { if (d > 0) out.push(path + ' fn(深)'); return d === 0; } if (!a || !b || ta !== 'object') { out.push(path); return false; } if (d > 4) { out.push(path + ' 太深'); return false; }
+        if (a.$$typeof || b.$$typeof) { out.push(path + ' ReactEl'); return false; }
+        const ka = Object.keys(a), kb = Object.keys(b); if (ka.length !== kb.length) { out.push(path + ' keys'); return false; } let okk = true; for (const k of ka) { if (!eqv(a[k], b[k], d + 1, path + '.' + k, out)) okk = false; } return okk; };
+      const v1 = I.renderVals(); I.setState({ draft: 'x' }); const v2 = I.renderVals(); I.setState({ draft: '' });
+      const bad = {}; let same = 0; v1.msgs.forEach((m, i) => { const o = []; if (eqv(m, v2.msgs[i], 0, 'm', o)) same++; else o.forEach((k) => { bad[k] = (bad[k] || 0) + 1; }); });
+      const roots = {}; ['t', 'dz', 'npc'].forEach((k) => { const o = []; roots[k] = eqv(v1[k], v2[k], 0, k, o) ? 'same' : o.slice(0, 8); });
+      const fnKeys = {}; v1.msgs.forEach((m) => Object.keys(m).forEach((k) => { if (typeof m[k] === 'function') fnKeys[k] = 1; }));
+      return { rows: v1.msgs.length, same, bad, roots, keys: Object.keys(v1.msgs[v1.msgs.length - 1]).length, fnKeys: Object.keys(fnKeys), dzType: typeof v1.dz, npcType: typeof v1.npc, tFns: Object.keys(v1.t || {}).filter((k) => typeof v1.t[k] === 'function'), dzKeys: v1.dz && typeof v1.dz === 'object' ? Object.keys(v1.dz).slice(0, 30) : null }; });
+    console.log('  VM 比對：', JSON.stringify(diff, null, 1));
+  }
+  // 打字：每打一個字主線程要忙多久（聊天室每次改狀態都會重畫，則數多了會不會拖慢打字）
+  const typeCost = async (label) => { await mf.click('#draft'); await sleep(300); const a = await metrics(c); await profile(c, '打 12 個字', async () => { for (const ch of '今天晚上想吃什麼好呢我想想') { await p.keyboard.insertText(ch); await sleep(120); } }); const b = await metrics(c); await mf.fill('#draft', ''); await sleep(200);
+    const per = (k) => +(((b[k] - a[k]) * 1000) / 12).toFixed(1); const o = { n: (await st(mf)).n, taskMs: per('TaskDuration'), scriptMs: per('ScriptDuration'), layoutMs: per('LayoutDuration'), styleMs: per('RecalcStyleDuration') };
+    console.log('  打字（' + label + '，' + o.n + ' 則）：每個字主線程 ' + o.taskMs + ' 毫秒（腳本 ' + o.scriptMs + '、排版 ' + o.layoutMs + '、樣式 ' + o.styleMs + '）'); return o; };
+  r.type60 = await typeCost('只裝最新的');
+  // 每補一頁要多久（從要資料到畫面畫好），看是不是越補越慢
+  await mf.evaluate(() => { const el = document.getElementById('msglist'); WOS.chatScroll.release(); el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - 900); });
+  await sleep(300);
+  const pages = await mf.evaluate(async () => { const I = WOS.instance(), out = []; const fr = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (let k = 0; k < 6; k++) { const t0 = performance.now(); const n = await I.__loadOlder(I.state.who); await fr(); out.push({ add: n, total: (I.state.threads[I.state.who] || []).length, ms: Math.round(performance.now() - t0) }); if (!n) break; }
+    return out; });
+  const pm0 = await metrics(c);
+  const one = await mf.evaluate(async () => { const I = WOS.instance(); const fr = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const t0 = performance.now(); const n = await I.__loadOlder(I.state.who); await fr(); return { add: n, total: (I.state.threads[I.state.who] || []).length, ms: Math.round(performance.now() - t0) }; });
+  const pm1 = await metrics(c); const d = (k) => Math.round((pm1[k] - pm0[k]) * 1000);
+  console.log('  其中一頁拆開看（到 ' + one.total + ' 則，' + one.ms + ' 毫秒）：主線程 ' + d('TaskDuration') + '（腳本 ' + d('ScriptDuration') + '、排版 ' + d('LayoutDuration') + '、樣式 ' + d('RecalcStyleDuration') + '）');
+  r.type300 = await typeCost('翻了很多舊的');
+  r.pages = pages;
+  console.log('  每補一頁（要資料＋重畫）：' + pages.map((x) => '到 ' + x.total + ' 則 ' + x.ms + ' 毫秒').join('、'));
+  await mf.evaluate(() => { const el = document.getElementById('msglist'); el.scrollTop = el.scrollHeight; el.dispatchEvent(new Event('scroll')); }); await sleep(600);
+  await shot(p, 'open-older');
+}
+
 async function run() {
   const { ctx, p, errs } = await open(390, 844);
   const c = await ctx.newCDPSession(p); await c.send('Performance.enable');
@@ -320,6 +415,7 @@ async function run() {
   const n0 = (await st(mf)).n; console.log('  聊天裡現在有 ' + n0 + ' 則；畫面上的泡泡 ' + await mf.evaluate(() => document.querySelectorAll('.xp-bub').length) + ' 個');
   await c.send('Emulation.setCPUThrottlingRate', { rate: CPU });
 
+  if (process.env.PERF_ONLY === 'open') { await openLong(p, c, mf, N); ok(!errs.length, '沒有程式錯誤', errs.slice(0, 4)); if (process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT), JSON.stringify(OUT, null, 1)); await ctx.close(); return; }
   if (process.env.PERF_ONLY !== 'home') {
   // ---- 聊天停著 ----
   await sleep(2500);
