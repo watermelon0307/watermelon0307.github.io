@@ -273,6 +273,13 @@ SOFTWARE.
 - 來源：遊戲《空盒子》（Empty Box）的官方美術，從遊戲檔案轉成 webp
 - 使用：餘溫的視覺小說模式。專案擁有者表示已取得使用同意（2026-12-10）；著作權屬原權利人，不適用本專案的授權條款
 
+## 時光代理人（LINK CLICK）角色頭像
+
+- 位置：`avatars/chengxiaoshi.jpg`、`luguang.jpg`、`qiaoling.jpg`、`vein.jpg`、`liuxiao.jpg`、`xiafei.jpg`、`litianxi.jpg`、`litianchen.jpg`、`wangqing.jpg`
+- 來源：專案擁有者提供的圖片（2026-12-13），只做了置中裁切、縮成 640 方形、去掉 EXIF
+- 使用：角色庫裡九位二創角色的頭像；角色資料都標明是二創、和原作與製作方沒有關係。著作權屬原作與圖片作者，不適用本專案的授權條款
+- 如果權利人不同意，刪掉這九張圖並把對應角色的 `avatar` 留空即可，其他功能不受影響
+
 ## teleport-computer/perceptkit（感知：yw-percept.js）
 
 - 查核日期：2026-12-11；讀過 `README.md`、`docs/DECISIONS.md`。

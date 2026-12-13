@@ -425,14 +425,14 @@
     var c = {
       id: 'off:' + o.id, rid: o.id, src: fan ? 'fan' : 'official', kind: fan ? (src && src.type) || 'other' : 'original',
       name: o.name, aliases: o.aliases || [], avatar: av(o.avatar), tagline: o.tagline || '', occupation: o.occupation || '', age: o.age || '', gender: o.gender || '',
-      nation: o.nation || '', district: o.district || '', birthday: o.birthday || '', zodiac: o.zodiac || '',
+      nation: o.nation || '', district: o.district || '', birthday: o.birthday || '', zodiac: String(o.zodiac || '').replace(/座$/, ''), mbti: findMbti(o.mbti),
       persona: o.persona || '', background: o.background || '', appearance: o.appearance || '', relationText: o.relation || '', family: !!o.family,
       authorTags: (o.tags && o.tags.core) || [], contrast: (o.tags && o.tags.contrast) || '', likes: o.likes || [], dislikes: o.dislikes || [],
       catchphrases: (o.speech && o.speech.catchphrases) || [], speechLen: (o.speech && o.speech.length) || '', opening: o.opening || '',
       dims: dimsOf(o.personality), circle: (o.circle || []).map(function (p) { return { name: p.name, role: p.role || '' }; }), voice: !!(o.voiceSamples && o.voiceSamples.length), stage: o.stage || null,
       worldBase: fan ? '' : CAT_WORLD[o.cat] || 'urban', cat: o.cat || 'urban',
       workName: fan && src ? src.work || '' : '', workType: fan && src ? src.type || '' : '', fanNote: o.note || '',
-      creator: { id: fan ? 'fan:' + (src && src.work || '') : 'official', name: fan ? '二創・' + ((src && src.work) || '未註明出處') : '餘溫官方', verified: !fan, kind: fan ? 'fan' : 'official' },
+      creator: { id: fan ? 'fan:' + (src && src.work || '') : 'official', name: fan ? ((src && src.work) || '未註明出處') : '餘溫官方', verified: !fan, kind: fan ? 'fan' : 'official' },
       added: !!o.added, adds: null, likes: null, updated: '', version: 1
     };
     return finish(c);
