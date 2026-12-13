@@ -70,7 +70,7 @@ async function mockModel(ctx) {
     const wantsJson = !!body.response_format || /JSON/.test(sys.slice(0, 400));
     const all = JSON.stringify(msgs);
     LLM.calls.push({ sys, all, json: wantsJson, stream: !!body.stream });
-    const text = wantsJson ? '{}' : (body.stream && /「小雪」/.test(sys) ? replyFor(msgs) : '嗯，我在。');
+    const text = /整理長期記憶/.test(sys) ? (LLM.memo || '{}') : wantsJson ? '{}' : (body.stream && /「小雪」/.test(sys) ? replyFor(msgs) : '嗯，我在。');   // 生成記憶的草稿：LLM.memo（沒設就回空的，走「先放原話」）
     if (body.stream) {
       const sse = 'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: { content: text }, finish_reason: null }] }) + '\n\n' +
         'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }) + '\n\ndata: [DONE]\n\n';
@@ -375,6 +375,66 @@ async function run() {
   ok((await flashes(mf)).some((x) => new RegExp('往上多選了 ' + ri + ' 則，一共 ' + talk.length + ' 則').test(x)), '提示多選了幾則');
   await shot(p, 'select-up');
   await mf.click('.xo-bar [data-xo="x"]'); await sleep(300);
+
+  // ---- 04c 多選 → 生成記憶 ----
+  console.log('\n生成記憶');
+  const xue = await byName(p, '小雪');
+  LLM.memo = JSON.stringify({ memories: [{ content: '測試今天很累，我叫對方先去喝水。', kind: 'event', importance: 4 }, { content: '測試晚餐吃了咖哩。', kind: 'fact', importance: 2 }] });
+  await menu(mf, open1); await act(mf, '選到這裡'); await sleep(400);
+  const bar7 = await mf.evaluate(() => [...document.querySelectorAll('.xo-bacts button')].map((b) => ({ t: b.innerText.trim(), over: b.scrollWidth > b.clientWidth + 1, dis: b.disabled })));
+  ok(bar7.length === 7 && bar7.some((b) => b.t === '生成記憶' && !b.dis) && !bar7.some((b) => b.over), '多選列多了「生成記憶」，七顆一排放得下', bar7);
+  await shot(p, 'multi-bar');
+  await mf.click('.xo-bar [data-xo="mem"]');
+  await mf.waitForSelector('.xm-sheet.in .xz-memo textarea', { timeout: 15000 }); await sleep(300);
+  let memo = await mf.evaluate(() => ({ tas: [...document.querySelectorAll('.xz-memo textarea')].map((t) => t.value), note: document.querySelector('.xz-memo .xm-note').innerText, ok: document.querySelector('.xm-sheet.in [data-xm="ok"]').innerText, kinds: [...document.querySelectorAll('.xz-mi')].map((d) => d.querySelector('[data-xm="kind"][aria-pressed="true"]').innerText) }));
+  ok(memo.tas.length === 2 && /喝水/.test(memo.tas[0]) && /咖哩/.test(memo.tas[1]) && /AI 整理的草稿/.test(memo.note) && memo.ok === '記下來（2 條）', 'AI 整理出兩條草稿，先給你看、還沒存', memo);
+  eq(memo.kinds, ['發生的事', '關於你'], '每條標著是哪一種記憶');
+  const memCall = LLM.calls.filter((c) => /整理長期記憶/.test(c.sys)).pop();
+  ok(memCall && /甜品店/.test(memCall.all) && /挑出來的訊息/.test(memCall.all), '送給 AI 的是你挑的那幾則', memCall && memCall.all.slice(0, 300));
+  const before = (await api(p, '/api/characters/' + xue.id + '/memories')).body.memories.length;
+  await mf.fill('.xz-memo textarea[data-i="0"]', '測試說今天很累，我請對方先喝水休息。');
+  await mf.click('.xz-mi:nth-child(2) [data-xm="kind"][data-v="preference"]');
+  await shot(p, 'memorize-draft');
+  await mf.click('.xm-sheet.in [data-xm="ok"]'); await sleep(900);
+  let mems = (await api(p, '/api/characters/' + xue.id + '/memories')).body.memories;
+  const m1 = mems.find((m) => m.content === '測試說今天很累，我請對方先喝水休息。'), m2 = mems.find((m) => /晚餐吃了咖哩/.test(m.content));
+  ok(mems.length === before + 2 && m1 && m2, '按「記下來」才寫進長期記憶（改過的字照改過的存）', mems.map((m) => m.content));
+  ok(m1 && m1.source === 'user' && m1.sourceMessageId === open1.sid && m2 && m2.kind === 'preference', '記下來源訊息；你改的類型照改的存', [m1, m2]);
+  ok((await flashes(mf)).some((x) => /記下了 2 條/.test(x)), '提示「記下了 2 條，記憶館裡看得到」');
+  // 沒有 AI（或 AI 沒回）：先放原話
+  LLM.memo = null;
+  await menu(mf, rice); await act(mf, '多選'); await sleep(300);
+  await mf.click('.xo-bar [data-xo="mem"]');
+  await mf.waitForSelector('.xm-sheet.in .xz-memo textarea', { timeout: 15000 }); await sleep(300);
+  memo = await mf.evaluate(() => ({ tas: [...document.querySelectorAll('.xz-memo textarea')].map((t) => t.value), note: document.querySelector('.xz-memo .xm-note').innerText }));
+  ok(memo.tas.length === 1 && /聊到：小雪：/.test(memo.tas[0]) && /沒有用到 AI/.test(memo.note), 'AI 沒整理出來：草稿先放原話，說清楚這次沒用到 AI', memo);
+  await mf.click('.xz-memo [data-xm="drop"]'); await sleep(250);
+  ok(await mf.evaluate(() => document.querySelector('.xm-sheet.in [data-xm="ok"]').disabled && !document.querySelector('.xz-memo textarea')), '草稿可以拿掉；都拿掉就不能存');
+  await mf.click('.xm-sheet.in [data-xm="close"]'); await sleep(400);
+  ok((await api(p, '/api/characters/' + xue.id + '/memories')).body.memories.length === before + 2, '按「不存」：什麼都沒寫進去');
+
+  // ---- 04d 靜默模式 ----
+  console.log('\n靜默模式');
+  await mf.evaluate(() => { const I = WOS.instance(); I.__chatSettings(I.state.who); });
+  await mf.waitForSelector('.xm-sheet.in [data-k="quiet"]', { timeout: 8000 });
+  await mf.evaluate(() => document.querySelector('.xm-sheet.in [data-k="quiet"]').scrollIntoView({ block: 'center' })); await sleep(200);
+  await mf.click('.xm-sheet.in [data-k="quiet"][data-v="on"]'); await sleep(200);
+  await shot(p, 'settings-quiet');
+  await mf.click('.xm-sheet.in [data-xm="save"]'); await sleep(900);
+  ok((await settings(p, cid)).quiet === true, '聊天設定打開靜默模式', await settings(p, cid));
+  LLM.replies.push(['這件事不要記', '好，這件事我不記。']);
+  await sendText(mf, '這件事不要記');
+  await waitThread(mf, (t) => t.some((m) => /這件事我不記/.test(m.text)), 'TA 回覆了');
+  let raw = await msgs(p, cid);
+  const q1 = raw.find((m) => m.content === '這件事不要記'), q2 = raw.find((m) => /這件事我不記/.test(m.content));
+  ok(q1 && q1.meta.noMem && q1.meta.quiet && q2 && q2.meta.noMem, '靜默模式開著：你說的、TA 回的都標成不納入記憶', [q1 && q1.meta, q2 && q2.meta]);
+  await api(p, '/api/conversations/' + cid, { method: 'PUT', body: { settings: { quiet: false } } });
+  await mf.evaluate(() => { const I = WOS.instance(); I.__live.convOf[I.state.who].settings.quiet = false; });
+  LLM.replies.push(['這件事可以記', '好，這個我記著。']);
+  await sendText(mf, '這件事可以記');
+  await waitThread(mf, (t) => t.some((m) => /這個我記著/.test(m.text)), 'TA 回覆了');
+  raw = await msgs(p, cid);
+  ok(!raw.find((m) => m.content === '這件事可以記').meta.noMem, '關掉之後：新的訊息照常會被記住');
 
   // ---- 04b 顏文字 ----
   console.log('\n顏文字');

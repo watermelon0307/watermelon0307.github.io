@@ -301,7 +301,7 @@
         var l = X.thread(multi.who);
         return l.filter(function (m) { return multi.sel.indexOf(String(m.id)) >= 0; });
       }
-      var BAR = [['q', '引用', 'quote'], ['fwd', '逐則轉發', 'fwd'], ['merge', '合併轉發', 'merge'], ['fav', '收藏', 'fav'], ['shot', '截圖', 'shot'], ['del', '刪除', 'del']];
+      var BAR = [['q', '引用', 'quote'], ['fwd', '逐則轉發', 'fwd'], ['merge', '合併轉發', 'merge'], ['fav', '收藏', 'fav'], ['mem', '生成記憶', 'mem'], ['shot', '截圖', 'shot'], ['del', '刪除', 'del']];   // 生成記憶（12/13）：chat-tidy.js 的 inst.__xzMemorize
       function showBar(shotFirst) {
         bar = document.createElement('div'); bar.className = 'xo-bar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', '多選操作');
         var IC = Object.assign({ merge: 'M5 5h10v4H5zM5 11h10v4H5zM17 9l3 3-3 3M13 12h7M5 17h10v2H5z' }, X.IC);
@@ -318,7 +318,7 @@
         bar.querySelectorAll('[data-xo]').forEach(function (b) {
           var k = b.getAttribute('data-xo');
           if (k === 'x') return;
-          b.disabled = !n || (k === 'q' && (withSid < 1 || withSid > 5)) || (k === 'del' && !withSid);
+          b.disabled = !n || (k === 'q' && (withSid < 1 || withSid > 5)) || ((k === 'del' || k === 'mem') && !withSid) || (k === 'mem' && typeof inst.__xzMemorize !== 'function');
         });
         var qb = bar.querySelector('[data-xo="q"] span'); if (qb) qb.textContent = withSid > 5 ? '最多 5 則' : '引用';
       }
@@ -355,6 +355,7 @@
           });
           return;
         }
+        if (k === 'mem') { var mm = ms.filter(function (m) { return m.sid && /^m_/.test(String(m.sid)); }); endMulti(); inst.__xzMemorize(who, mm); return; }
         if (k === 'shot') { var sel = ms.slice(); endMulti(); shot(sel, who); return; }
         if (k === 'del') {
           var ids = ms.filter(function (m) { return m.sid && /^m_/.test(String(m.sid)); }).map(function (m) { return m.sid; });

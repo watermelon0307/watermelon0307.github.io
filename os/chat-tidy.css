@@ -33,6 +33,18 @@ html.wk-night .xz-os-tx { color: rgba(236, 241, 251, .92); }
 .xz-ta { display: block; margin-top: 12px; resize: none; line-height: 1.55; }
 .xz-when[hidden] { display: none; }
 
+/* ---------- 生成記憶的草稿 ---------- */
+.xz-memo { margin-top: 2px; }
+.xz-mi { margin-top: 12px; padding: 10px; border-radius: 18px; background: var(--c-fill, rgba(255, 255, 255, .05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .1)); }
+.xz-mi .xm-ta { display: block; resize: none; line-height: 1.55; }
+.xz-mk { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.xz-mk .xm-chips { flex: 1; min-width: 0; display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+.xz-mk .xm-chips::-webkit-scrollbar { display: none; }
+.xz-mk .xm-chip { flex: none; min-height: 34px; padding: 0 11px !important; font-size: 12px !important; }
+.xz-memo .xz-mx { flex: none; width: 44px; height: 44px; margin: -5px -4px -5px 0; display: flex; align-items: center; justify-content: center; border-radius: 22px; color: var(--c-ink-3, #8A99C2); }
+.xz-memo .xz-mx svg { width: 17px; height: 17px; }
+.xz-memo .xm-note { margin: 10px 4px 0; font-size: 11.5px; line-height: 1.6; }
+
 /* ---------- 聊天日曆（在 chat-menu 的抽屜裡；顏色跟著聊天排版的色票 --c-*，沒有色票時是深色玻璃） ---------- */
 .xz-cal { margin: 2px 2px 0; --xz-acc: var(--c-acc, #8FB8FF); }
 .xz-cal .xz-hd { display: flex; align-items: center; gap: 8px; }
