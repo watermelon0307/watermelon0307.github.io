@@ -140,9 +140,11 @@ html[data-wos-tone="sakura"] .wos-open-skip, html[data-wos-tone="mint"] .wos-ope
   background: var(--wk-bg1); }
 .wos-win.ready .wos-launch { opacity: 0; visibility: hidden; }
 .wos-launch .bar { position: absolute; left: 50%; top: 50%; width: 64px; height: 2px; margin-left: -32px; border-radius: 2px; overflow: hidden; background: var(--wk-line); opacity: 0; animation: wosBarIn .3s ease .9s forwards; }
-.wos-launch .bar::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; border-radius: 2px; background: var(--wk-ink-3); animation: wosBar 1.1s ease-in-out infinite; }
+.wos-launch .bar::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; border-radius: 2px; background: var(--wk-ink-3); transform: translateX(-100%); animation: wosBar 1.1s ease-in-out infinite; }
 @keyframes wosBarIn { to { opacity: 1; } }
-@keyframes wosBar { from { left: -40%; } to { left: 100%; } }
+/* 用位移（交給顯卡）不用 left（每一格都要重新排版）；內容載好、開啟畫面藏起來之後，這條線停在原地不再跑 */
+@keyframes wosBar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.wos-win.ready .wos-launch .bar::after { animation-play-state: paused; }
 .wos-launch .lt { display: flex; flex-direction: column; align-items: center; gap: 12px; animation: wosLaunch .24s cubic-bezier(.2, .8, .2, 1) both; }
 .wos-launch .tile { width: 72px; height: 72px; border-radius: 20px; display: grid; place-items: center; color: var(--wk-ink-2);
   background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-shadow); }
