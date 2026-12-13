@@ -1498,7 +1498,7 @@ class Component extends DCLogic {
     identity: { n: '身分中心', href: 'Identity.html', g: 'gMe', glow: 'rgba(201,184,255,.3)', d: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.3M18.5 14.2a6.5 6.5 0 0 1 3 5.8' },
     settings: { n: '設定', href: 'Settings.dc.html', g: 'gMe', glow: 'rgba(140,220,220,.24)', d: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7.6 7.6 0 0 1-2 1.2L14.8 21h-4l-.3-2a7.6 7.6 0 0 1-2-1.2l-1.9.7-2-3.4 1.6-1.2a7.4 7.4 0 0 1 0-2.4L4.6 10.3l2-3.4 1.9.7a7.6 7.6 0 0 1 2-1.2l.3-2h4l.3 2a7.6 7.6 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7.4 7.4 0 0 1 0 2.4z' }
   };
-  DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['space', 'photos', 'music', 'cycle', 'neon', 'camera', 'map', 'notes', 'clock', 'settings', 'sms', 'diary', 'anima', 'memory', 'gallery', 'debate', 'werewolf', 'library', 'ledger'], ['world', 'couple', 'theater', 'tycoon', 'gamecreator', 'store', 'wander', 'connect', 'identity', 'applab', 'dream', 'persona', 'shadow', 'market', 'scripts', 'academy', 'mystery']], dock: ['chat', 'moments', 'phone', 'mail'] };
+  DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['space', 'photos', 'music', 'cycle', 'neon', 'camera', 'map', 'notes', 'clock', 'settings', 'sms', 'diary', 'anima', 'memory', 'gallery', 'debate', 'werewolf', 'ledger'], ['world', 'couple', 'theater', 'tycoon', 'gamecreator', 'store', 'wander', 'connect', 'applab', 'dream', 'persona', 'shadow', 'market', 'scripts', 'academy', 'mystery']], dock: ['chat', 'moments', 'phone', 'mail'] };
   // 霧（預設，淺色系統配色）：霧藍水彩暈＋紙紋（紙紋在 .wmist，用 CSS 類別畫，色相配色才會跟著換色）
   WPM = { id: 'mist', n: '霧', f: 'cool', bg: 'radial-gradient(130% 62% at 12% -6%, var(--mw-a), transparent 64%), radial-gradient(80% 42% at 104% 34%, var(--mw-b), transparent 72%), radial-gradient(120% 48% at 40% 104%, rgba(255,255,255,.95), rgba(255,255,255,0) 72%), linear-gradient(180deg, var(--mw-0) 0%, var(--mw-1) 34%, var(--mw-2) 66%, var(--mw-3) 100%)', o1: 'rgba(255,255,255,.55)', o2: 'var(--mw-o, rgba(150,180,215,.3))', o3: 'rgba(255,255,255,.6)', light: true, tex: 'wmist' };
   WPS = [
@@ -2443,7 +2443,7 @@ class Component extends DCLogic {
     return this.mktIds().filter((x) => Array.isArray(a) && a.indexOf(x) >= 0);
   }
   offHome() {
-    const o = { wallet: 1 }, got = this.mktGot();
+    const o = { wallet: 1, library: 1, identity: 1 }, got = this.mktGot();   // 2026-12-13 起不放主畫面：角色搜尋（library）＝聊天的「角色」分頁；身分中心（identity）併進「我的」
     this.mktIds().forEach((x) => { if (got.indexOf(x) < 0) o[x] = 1; });
     return o;
   }
