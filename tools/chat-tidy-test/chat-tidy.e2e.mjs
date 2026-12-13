@@ -201,6 +201,13 @@ async function run() {
   const open1 = t.find((m) => m.from === 'npc' && /甜品店/.test(m.text));
   const full = () => mf.evaluate(() => { const I = WOS.instance(); return (I.state.threads[I.state.who] || []).map((m) => ({ id: m.id, sid: m.sid, from: m.from, text: m.text || (m.voice && m.voice.tx) || '', xk: m.xk || '', os: m.os || '', manual: !!m.manual, seal: m.seal || null, ts: m.ts })); });
 
+  // ---- 00 思考中的流光 ----
+  await mf.evaluate(() => { const I = WOS.instance(); I.setState({ typing: I.state.who }); }); await sleep(700);
+  const shim = await mf.evaluate(() => { const b = document.querySelector('.cr-typing .cr-tybub'); if (!b) return null; const c = getComputedStyle(b, '::after'); return { anim: c.animationName, over: getComputedStyle(b).overflow }; });
+  ok(shim && shim.anim === 'xl-shim' && shim.over === 'hidden', 'TA 輸入中的泡泡有一道流光掃過', shim);
+  await shot(p, 'typing-shimmer');
+  await mf.evaluate(() => WOS.instance().setState({ typing: null })); await sleep(200);
+
   // ---- 01 內心獨白 ----
   console.log('\n內心獨白');
   LLM.replies.push(['今天好累', '辛苦了，先去喝點水。\n[[os text=其實很想抱抱你，但說不出口]]']);
