@@ -203,6 +203,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 
 - 新手教學是全域模組 `yw-tutorial.js`（`window.YWTutorial`），**內容只在 `os/tutorial.json`**：改教學改那個檔；某一步改了就把那步的 `rev` 加 1（玩家會在「新功能導覽」看到）。各頁回報「做完了」用 `window.top.YWTutorial.emit('事件名')`（聊天的事件在 `os/chat-menu.js` 的 `tutE`、`os/chat-ops.js` 的 `tut`）。
 - 沙盒練習角色：角色 `data.sandbox: true`（`index.app.js` 的 `BS()` 有放行這個欄位），`ywSandboxFor` 讓它照 `YWTutorial.sandboxReply` 的劇本回覆，不經過計費。
+  - 台詞跟著「剛做完的那一步」（2026-12-13 修）：某一步做完的當下（`emit` 命中）就把那一步的 `sandbox_reply` 記在 `sbNext`，後端來拿時用掉。**不要改回「拿的時候看現在是哪一步」**：做完 0.9 秒教學就跳下一步，而後端要等連發（約 2.5 秒）才回，會拿到下一步的台詞（傳第一句話就回「你引用了我說的話」）。
 - 聊天操作的測試：`node tools/chat-ops-test/chat-ops.e2e.mjs`；教學的測試：`node tools/tutorial-test/tutorial.e2e.mjs`。兩個都會存截圖，交之前要看過。
 - 新人見面禮要先轉發到 QQ／微信：`yw-share.js`（`window.YWShare`，偵測規則寫在檔頭）；`YWOfficial.welcome()` 會把 `warmth.welcome.shares` 一起送；伺服器次數＝`WARMTH_WELCOME_SHARES`（預設 5，0＝關掉）。改了 `supabase/functions/llm/index.ts` 要重新部署函式。偵測只看「有沒有切出去再回來」，次數是前端回報的。
 - 兌換碼：資料表與函式在 `supabase/migrations/20270101_warmth_redeem_codes.sql`（碼存大寫英數，比對忽略大小寫、空白、-）；App 端 `os/store.js` 的 `codeSheet`／`redeemCode`，後台 `ops/ops-codes.js`。紅利走 `warmth_coins_add(..., 'code', ..., p_bonus)`，消費明細顯示「兌換碼」。

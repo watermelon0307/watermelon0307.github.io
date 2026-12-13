@@ -84,11 +84,14 @@
 
   // ---------- 事件 ----------
   function matches(s, ev) { return arr(s.completion_event).indexOf(ev) >= 0; }
+  // 剛做完的那一步要小溫說的台詞。做完的當下就記下來，等後端來拿（sandboxReply）：
+  // 後端會先等你說完才回（連發，約 2.5 秒，也可能更久），那時教學早就跳到下一步了，不能到時候才看「現在是哪一步」。
+  var sbNext = null;
   function emit(ev, data) {
     ev = String(ev || ''); if (!ev) return;
     var cur = run ? curStep() : null, hit = false;
     // 正在跑的那一步先算：做完就往下一步
-    if (cur && matches(cur, ev)) { hit = true; mark(cur, 'done'); save(); celebrate(); fire({ type: 'step', id: cur.id, ev: ev }); return; }
+    if (cur && matches(cur, ev)) { hit = true; sbNext = cur.sandbox_reply ? arr(cur.sandbox_reply) : null; mark(cur, 'done'); save(); celebrate(); fire({ type: 'step', id: cur.id, ev: ev }); return; }
     // 沒在跑教學時，照樣記下來（例如自己摸索時就引用過了，清單會打勾）；next 只對正在跑的那步有效
     // next 和 page:頁名 只對正在跑的那一步有效，免得到處亂打勾
     if (ev !== 'next' && !/^page:/.test(ev)) {
@@ -103,7 +106,7 @@
     o = o || {};
     return ready.then(function () {
       var ch = CH[chId]; if (!ch) return false;
-      st.off = false;
+      st.off = false; sbNext = null;
       var i = typeof o.at === 'number' ? o.at : 0;
       if (o.restart) { ch.steps.forEach(function (s) { delete st.steps[s.id]; }); delete st.chapters[ch.id]; i = 0; }
       else if (typeof o.at !== 'number') { while (i < ch.steps.length && isDone(ch.steps[i])) i++; if (i >= ch.steps.length) i = 0; }
@@ -143,12 +146,12 @@
     celebrating = setTimeout(advance, 900);
   }
   function next() { var s = curStep(); if (!s) return; mark(s, 'done'); save(); celebrate(); }
-  function skipStep() { var s = curStep(); if (!s || !s.skippable) return; mark(s, 'skip'); save(); advance(); }
-  function skipChapter() { if (!run) return; var ch = CH[run.ch]; ch.steps.forEach(function (s) { if (!isDone(s)) mark(s, 'skip'); }); save(); finish(); }
-  function pause() { if (!run) return; run = null; save(); ui.hide(); fire({ type: 'pause' }); }
-  function stop() { run = null; st.cur = null; save(); ui.hide(); fire({ type: 'stop' }); }
+  function skipStep() { var s = curStep(); if (!s || !s.skippable) return; sbNext = null; mark(s, 'skip'); save(); advance(); }
+  function skipChapter() { if (!run) return; sbNext = null; var ch = CH[run.ch]; ch.steps.forEach(function (s) { if (!isDone(s)) mark(s, 'skip'); }); save(); finish(); }
+  function pause() { if (!run) return; run = null; sbNext = null; save(); ui.hide(); fire({ type: 'pause' }); }
+  function stop() { run = null; sbNext = null; st.cur = null; save(); ui.hide(); fire({ type: 'stop' }); }
   function resume() { if (!st.cur || !CH[st.cur.ch]) return Promise.resolve(false); return start(st.cur.ch, { at: st.cur.i }); }
-  function skipAll() { run = null; st.cur = null; st.off = true; logIt('skipAll'); save(); ui.hide(); ui.pill(false); fire({ type: 'skipAll' }); }
+  function skipAll() { run = null; sbNext = null; st.cur = null; st.off = true; logIt('skipAll'); save(); ui.hide(); ui.pill(false); fire({ type: 'skipAll' }); }
   function reset(chId) {
     if (chId && CH[chId]) { CH[chId].steps.forEach(function (s) { delete st.steps[s.id]; }); delete st.chapters[chId]; }
     else { var keep = { rewards: st.rewards, log: st.log, sandbox: st.sandbox, hints: st.hints, newsSeen: st.newsSeen }; st = blank(); for (var k in keep) st[k] = keep[k]; }
@@ -210,10 +213,9 @@
   var sbTurn = 0;
   function sandboxReply(o) {
     var S = (C && C.sandbox) || {}, last = String((o && o.lastUser) || '').toLowerCase();
-    var s = curStep(), lines = null;
-    // 正在跑教學：用「現在這一步」的台詞（傳完訊息時已經進到下一步，所以這句會教下一個操作）
-    if (s && s.sandbox_reply) lines = arr(s.sandbox_reply);
-    if (!lines) {
+    // 剛做完某一步：說那一步的台詞（收到了，接著教下一個操作）。一句只說一次；沒有的話照關鍵字回。
+    var lines = sbNext; sbNext = null;
+    if (!lines || !lines.length) {
       var hit = (S.replies || []).filter(function (r) { return arr(r.k).some(function (k) { return last.indexOf(String(k).toLowerCase()) >= 0; }); })[0];
       if (hit) lines = arr(hit.r);
     }
