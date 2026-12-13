@@ -3,7 +3,8 @@
    用法：node tools/perf-test/rest.e2e.mjs（CHAT_SHOTS=資料夾 可以指定截圖位置）
    檢查 os/bridge.js 的那一段：藏起來的那一層（visibility:hidden、透明度 0、display:none）裡的循環動畫會暫停，
    露出來接著動；自己在閃爍（動畫改透明度）的不會被誤停；頁面自己暫停的不會被叫醒；
-   聊天室停著時沒有動畫在空跑、打開「紅包」那一層時裡面的流光會動；按住說話的聲波不再動到排版。
+   聊天室停著時沒有動畫在空跑、打開「紅包」那一層時裡面的流光會動；按住說話的聲波不再動到排版；
+   備忘錄的金箔漸層沒人用到時停著。
    測試架子跟 tools/chat-ops-test 是同一套。 */
 import { createServer } from 'node:http';
 import { createReadStream, mkdirSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
@@ -270,6 +271,15 @@ async function run() {
   ok(wave.h === 26 && wave.shown >= 4 && wave.shown <= 26, '條子排版高度固定 26px，看到的高度在 5～26 之間變', wave);
   await sleep(500); await shot(p, 'mic-wave');
   await mf.evaluate(() => { const e = document.getElementById('tmic'); e && e.remove(); });
+
+  // ---- 備忘錄：金箔漸層的流光（SVG 自帶的動畫）沒人用到時停著，有金箔貼紙才跑 ----
+  const nf = await page(p, 'Notes.dc.html'); await sleep(1800);
+  const foil = () => nf.evaluate(() => { const g = document.getElementById('nkFoil'); return g ? g.ownerSVGElement.animationsPaused() : null; });
+  eq(await foil(), true, '備忘錄：畫面上沒有金箔貼紙時，金箔漸層的動畫停著');
+  await nf.evaluate(() => { const root = document.querySelector('[data-wos-root]') || document.body; const d = document.createElement('div'); d.id = 'tfoil'; d.innerHTML = '<svg width="40" height="40" viewBox="0 0 40 40"><path d="M4 4h32v32H4z" fill="url(#nkFoil)"></path></svg>'; root.appendChild(d); });
+  ok(await (async () => { for (let i = 0; i < 16; i++) { if ((await foil()) === false) return true; await sleep(125); } return false; })(), '備忘錄：出現金箔貼紙，兩秒內開始流光');
+  await nf.evaluate(() => { const e = document.getElementById('tfoil'); e && e.remove(); });
+  ok(await (async () => { for (let i = 0; i < 16; i++) { if ((await foil()) === true) return true; await sleep(125); } return false; })(), '備忘錄：金箔貼紙拿掉，又停下來');
 
   ok(!errs.length, '沒有程式錯誤', errs.slice(0, 4));
   await ctx.close();
