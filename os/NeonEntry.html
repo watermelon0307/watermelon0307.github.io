@@ -1103,6 +1103,7 @@ body.nc-bg :is(#s-model, #s-preset) { background: linear-gradient(rgba(5, 3, 20,
 <script src="starlight.js" defer></script>
 <!-- 可以走進去的場所：素材、小遊戲、六區資料包、場所引擎（docs/neon-city/entry-venues.md） -->
 <link rel="stylesheet" href="neon/e/venue.css">
+<link rel="stylesheet" href="neon/e/ui-cyber.css">
 <script src="neon/e/sprites.js" defer></script>
 <script src="neon/e/mini.js" defer></script>
 <script src="neon/e/p-center.js" defer></script>
@@ -25145,8 +25146,11 @@ window.NC3D = new NC();
       $('#cvScene').hidden = !home; const dv = $('#cvDistrict'); dv.hidden = home;
       if (home) { homeSky(); requestAnimationFrame(() => { roomLayout(); roomDraw(); if (!HOME.active()) roomIdleLoop(true); }); return; }
       HOME.leave(); const id = l.loc.split(':')[1]; document.body.dataset.travel = '';
-      if (CITY) { cityFor('city', { district: 1 }); CITY.setMode('street', { focus: id, ease: 0.8 }); CITY.st.autoTime = false; CITY.hour = l.min / 60; CITY.weather = l.weather; }
-      dv.textContent = ''; const list = h('div', { class: 'pl-list' });
+      /* 有場所資料包的行政區：背景是可以左右看的像素街景（每個場所一間店面），不跑 3D 城市 */
+      const NV = window.NEON_VENUES, pxStreet = !!(NV && NV.has(id) && NV.street);
+      if (CITY) { if (pxStreet) CITY.stop(); else { cityFor('city', { district: 1 }); CITY.setMode('street', { focus: id, ease: 0.8 }); CITY.st.autoTime = false; CITY.hour = l.min / 60; CITY.weather = l.weather; } }
+      dv.textContent = ''; dv.classList.toggle('has-street', pxStreet); if (pxStreet) { try { dv.append(NV.street(id)); } catch (e) { dv.classList.remove('has-street'); } }
+      const list = h('div', { class: 'pl-list' });
       /* 有場所資料包（neon/e/p-*.js）時：每個場所都是可以走進去的像素室內 */
       if (window.NEON_VENUES && window.NEON_VENUES.has(id)) list.append(...window.NEON_VENUES.listEls(id));
       else for (const p of PLACES[id] || []) { const open = placeOpen(p), soon = p[3] === 'soon';

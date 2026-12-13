@@ -392,6 +392,28 @@ section('十、直式畫面');
   ok(p2.errs.length === 0, '直式畫面沒有錯誤', p2.errs);
   await p2.ctx.close();
 }
+// ---------- 行政區的像素街景 ----------
+{
+  const goDist = (min) => page.evaluate(async (min) => {
+    const V = window.NEON_VENUES; if (V.active()) V.close(); const l = window.NNC.life(); Object.assign(l, { loc: 'district:alley', district: 'alley', min }); window.__go('city');
+    await new Promise((r) => setTimeout(r, 1600));
+    const el = document.querySelector('#cvDistrict .nv-street'), cv = el && el.querySelector('canvas'), btns = el ? [...el.querySelectorAll('.nv-st-b')] : [];
+    const g = cv && cv.getContext('2d'), d = g && g.getImageData(0, 0, cv.width, cv.height).data; const seen = new Set(); if (d) for (let i = 0; i < d.length; i += 4 * 53) seen.add((d[i] >> 3) + ',' + (d[i + 1] >> 3) + ',' + (d[i + 2] >> 3));
+    return { has: !!el, n: btns.length, want: V.list('alley').length, colors: seen.size, w: cv ? cv.width : 0, open: btns.filter((b) => !b.classList.contains('shut')).map((b) => b.dataset.vid), shut: btns.filter((b) => b.classList.contains('shut')).map((b) => b.dataset.vid) };
+  }, min);
+  const st = await goDist(20 * 60 + 30);
+  ok(st.has && st.w > 100 && st.colors > 40, '行政區背景是像素街景，畫得出內容（' + st.colors + ' 種顏色）', st);
+  ok(st.n === st.want && st.n > 0, '每個場所在街上都有一間店面（' + st.n + ' 間）', st);
+  await page.screenshot({ path: OUT + 'street-night.png' });
+  const opened = await page.evaluate(async (vid) => { document.querySelector('.nv-st-b[data-vid="' + vid + '"]').click(); await new Promise((r) => setTimeout(r, 500)); const on = !!document.querySelector('.nv'); if (window.NEON_VENUES.active()) window.NEON_VENUES.close(); return on; }, st.open[0]);
+  ok(opened, '點街上的店面會走進那間店（' + st.open[0] + '）');
+  const st2 = await goDist(4 * 60);
+  const shut = st2.shut.length ? await page.evaluate(async (vid) => { document.querySelector('.nv-st-b[data-vid="' + vid + '"]').click(); await new Promise((r) => setTimeout(r, 300)); const t = document.querySelector('#toast'); return { in: !!document.querySelector('.nv'), toast: t && !t.hidden ? t.textContent : '' }; }, st2.shut[0]) : { in: true, toast: '' };
+  ok(st2.shut.length > 0 && !shut.in && /休息中/.test(shut.toast), '休息中的店面拉下鐵門，點了只會提示幾點開門（' + st2.shut[0] + '）', shut);
+  const moved = await page.evaluate(async () => { const el = document.querySelector('.nv-street'), s = el._st, c0 = s.cam, r = el.getBoundingClientRect(), ev = (t, x) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: r.top + r.height / 2 })); ev('pointerdown', r.right - 40); ev('pointermove', r.right - 240); await new Promise((q) => setTimeout(q, 120)); const c1 = s.cam; ev('pointerup', r.right - 240); return { c0, c1 }; });
+  ok(Math.abs(moved.c1 - moved.c0) > 20, '街景可以拖曳左右看', moved);
+  await page.screenshot({ path: OUT + 'street-dawn.png' });
+}
 ok(errs.length === 0, '整段測試沒有頁面錯誤', errs.slice(0, 8));
 
 await ctx.close(); await browser.close(); srv.close();

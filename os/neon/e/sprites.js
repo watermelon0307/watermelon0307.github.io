@@ -26,7 +26,8 @@
   /* ---------- 顏色 ---------- */
   const hx = c => { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const toHex = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
-  const shade = (c, f) => { const [r, g, b] = hx(c); return f >= 0 ? toHex(r + (255 - r) * f, g + (255 - g) * f, b + (255 - b) * f) : toHex(r * (1 + f), g * (1 + f), b * (1 + f)); };
+  /* 明暗帶一點色相：亮面往暖白走、暗面往深紫走，整體才不會灰灰髒髒的 */
+  const shade = (c, f) => { const [r, g, b] = hx(c); if (f >= 0) return toHex(r + (255 - r) * f, g + (248 - g) * f, b + (226 - b) * f); const k = -f; return toHex(r * (1 - k) + 22 * k * 0.6, g * (1 - k) * (1 - 0.1 * k), b * (1 - k) + 58 * k * 0.6); };
   const mix = (a, b, k) => { const p = hx(a), q = hx(b); return toHex(p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k); };
 
   /* ---------- 基本筆畫 ---------- */
@@ -35,10 +36,13 @@
   /* 有描邊、亮面、暗面的方塊 */
   function B(x, y, w, h, c, o) {
     o = o || {}; P(x, y, w, h, o.ol || OL); P(x + 1, y + 1, w - 2, h - 2, c);
-    if (!o.flat) { P(x + 1, y + 1, w - 2, 1, shade(c, 0.32)); P(x + 1, y + 2, 1, h - 3, shade(c, 0.18)); P(x + 1, y + h - 2, w - 2, 1, shade(c, -0.28)); P(x + w - 2, y + 2, 1, h - 4, shade(c, -0.16)); }
+    if (!o.flat) { P(x + 1, y + 1, w - 2, 1, shade(c, 0.32)); P(x + 1, y + 2, 1, h - 3, shade(c, 0.18)); P(x + 1, y + h - 2, w - 2, 1, shade(c, -0.28)); P(x + w - 2, y + 2, 1, h - 4, shade(c, -0.16));
+      if (w >= 12 && h >= 24) { P(x + 2, y + 2, w - 4, 1, shade(c, 0.12)); P(x + 2, y + h - 3, w - 4, 1, shade(c, -0.14)); dither(x + 2, y + h - 6, w - 4, 3, shade(c, -0.1), 2); P(x + 1, y + 1, 1, 1, shade(c, 0.5)); } }
   }
   const dither = (x, y, w, h, c, step) => { G.fillStyle = c; for (let j = 0; j < h; j++) for (let i = (j % 2); i < w; i += (step || 2)) G.fillRect(Math.round(x + i), Math.round(y + j), 1, 1); };
-  const glow = (x, y, r, c, a) => { G.save(); G.globalCompositeOperation = 'lighter'; const gr = G.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, 'rgba(' + hx(c).join(',') + ',' + (a || 0.35) + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); G.fillStyle = gr; G.fillRect(x - r, y - r, r * 2, r * 2); G.restore(); };
+  /* 光暈：一圈一圈的實心圓（沒有平滑漸層） */
+  const disc = (cx, cy, r) => { for (let dy = -r; dy <= r; dy++) { const dx = Math.round(Math.sqrt(r * r - dy * dy)); G.fillRect(cx - dx, cy + dy, dx * 2 + 1, 1); } };
+  const glow = (x, y, r, c, a) => { G.save(); G.globalCompositeOperation = 'lighter'; const rgb = hx(c).join(','); a = a || 0.35; x = Math.round(x); y = Math.round(y); for (const [k, m] of [[1, 0.1], [0.72, 0.16], [0.46, 0.24], [0.24, 0.36]]) { const rr = Math.max(1, Math.round(r * k)); G.fillStyle = 'rgba(' + rgb + ',' + (a * m).toFixed(3) + ')'; disc(x, y, rr); } G.restore(); };
   const legs = (x, y, w, h, c) => { P(x + 2, y, 3, h, OL); P(x + w - 5, y, 3, h, OL); P(x + 3, y, 1, h - 1, c); P(x + w - 4, y, 1, h - 1, c); };
   /* 3×5 像素字（只有大寫英數與少數符號），給招牌、螢幕用 */
   const FONT = { A: '25755', B: '65656', C: '34443', D: '65556', E: '74647', F: '74644', G: '34553', H: '55755', I: '72227', J: '11152', K: '55655', L: '44447', M: '57755', N: '65555', O: '75557', P: '75744', Q: '75573', R: '65655', S: '34216', T: '72222', U: '55557', V: '55552', W: '55775', X: '55255', Y: '55222', Z: '71247',

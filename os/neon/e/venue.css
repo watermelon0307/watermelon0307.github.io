@@ -222,3 +222,16 @@
 /* 互動提示靠近門口時，門上的房間名先淡出，免得兩塊字疊在一起 */
 .nv-h .nv-dlabel { transition: opacity .15s; }
 .nv-pl .nv-h .nv-dlabel.l, .nv-pr .nv-h .nv-dlabel.r { opacity: 0; }
+
+/* ---------- 行政區的像素街景（每個場所一間店面，可左右拖曳） ---------- */
+.cv-district.has-street { background: #0E0B1F; }
+.cv-district.has-street .dv-panel { position: relative; z-index: 1; }
+.nv-street { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: #0E0B1F; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.nv-street.dragging { cursor: grabbing; }
+.nv-street canvas { position: absolute; left: 0; top: 0; display: block; image-rendering: pixelated; }
+.nv-st-hot { position: absolute; left: 0; top: 0; will-change: transform; }
+.nv-st-b { position: absolute; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.nv-st-tag { position: absolute; left: 50%; transform: translate(-50%, -100%); white-space: nowrap; font-style: normal; font-size: 12px; font-weight: 700; line-height: 1.5; padding: 0 8px; color: var(--paper); background: rgba(11, 9, 32, .88); box-shadow: inset 0 0 0 1px var(--cyan); }
+.nv-st-b.shut .nv-st-tag { color: var(--mist); box-shadow: inset 0 0 0 1px var(--line); }
+@media (hover: hover) { .nv-st-b:hover { box-shadow: inset 0 0 0 2px var(--cyan); } .nv-st-b:hover .nv-st-tag { color: #0B0920; background: var(--cyan); } }
+@media (max-width: 879px) { .cv-district.has-street { padding-top: calc(44dvh - 8px); } .nv-street { inset: 0 0 auto 0; height: 44dvh; } }
