@@ -196,6 +196,8 @@
         break;
       }
       case 'call': case 'system':
+        // 封檔線（chat-tidy.js 畫成一條線）：這條線以上的對話不再送給 TA
+        if (m.kind === 'system' && meta.seal) { out = base({ from: 'sys', xk: 'seal', text: text || '以上的對話已封檔', seal: { n: +meta.n || 0, by: +meta.by || 0 } }); break; }
         out = base({ from: 'sys', text: text });
         if (meta.blockedNote || meta.verifyOk) { out.icon = 'none'; if (meta.verify) out.verify = true; }   // TA 把你拉黑：「…開啟了朋友驗證…」＋「傳送朋友驗證」
         if (meta.payNote) out.icon = meta.icon === 'rp' ? 'rp' : 'tf';
@@ -236,6 +238,9 @@
     if (from === 'me' && meta.rejected) out.rejected = true;   // TA 把你拉黑了：這則被拒收
     // 悄悄話：只有你看得到（泡泡下方折起來的一條；chat-whisper.js）。keep＝留住，之後的對話與想起記憶也用得到
     if (from === 'me' && meta.whisper && typeof meta.whisper === 'object' && meta.whisper.t) out.wh = { t: String(meta.whisper.t), keep: !!meta.whisper.keep };
+    // 內心獨白：TA 沒說出口的那一句（後端 meta.os），泡泡下方折起來，點一下才看得到（chat-tidy.js）
+    if (from === 'npc' && typeof meta.os === 'string' && meta.os.trim()) out.os = meta.os.trim().slice(0, 400);
+    if (meta.manual) out.manual = true;          // 補記的一則（不是當時真的傳的；chat-tidy.js）
     return out;
   }
 
@@ -2678,7 +2683,7 @@
         // 內容或類型改了（例如文字變成語音、照片生好了、紅包被領取或退回）：整則換成新的樣子；自己點開過的紅包維持已領取
         if (mm2) patchMsg(key2, function (x) { return x.sid === ev.message.id; }, function (old) {
           var p = Object.assign({}, mm2); delete p.ts;
-          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'choice', 'visit', 'vSender', 'wh'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
+          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'choice', 'visit', 'vSender', 'wh', 'os', 'manual', 'seal'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
           if (old.from === 'npc' && old.st === 'got' && p.st === 'new') p.st = 'got';
           return p;
         });
@@ -2964,7 +2969,8 @@
     var l8 = document.createElement('link'); l8.rel = 'stylesheet'; l8.href = 'chat-more.css'; document.head.appendChild(l8);   // 回覆版本、轉發的聊天記錄、用量（chat-more.js）
     loadScript('chat-visit.js');
     loadScript('chat-whisper.js');
-    loadScript('wx-themes.js').then(function () { if (window.WXT && window.WXT.guard) window.WXT.guard(W); return loadScript('bond.js'); }).then(function () { return loadScript('emoji-art.js'); }).then(function () { return loadScript('emoji.js'); }).then(function () { return loadScript('ocr.js'); }).then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); }).then(function () { return loadScript('char-plus.js'); }).then(function () { return loadScript('favorites.js'); }).then(function () { return loadScript('chat-menu.js'); }).then(function () { return loadScript('chat-ops.js'); }).then(function () { return loadScript('chat-more.js'); }).then(function () { return loadScript('write-style.js'); }).then(function () { return loadScript('chat-voice.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); })
+    var l10 = document.createElement('link'); l10.rel = 'stylesheet'; l10.href = 'chat-tidy.css'; document.head.appendChild(l10);   // 封檔線、內心獨白、補記、聊天日曆（chat-tidy.js）
+    loadScript('wx-themes.js').then(function () { if (window.WXT && window.WXT.guard) window.WXT.guard(W); return loadScript('bond.js'); }).then(function () { return loadScript('emoji-art.js'); }).then(function () { return loadScript('emoji.js'); }).then(function () { return loadScript('ocr.js'); }).then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); }).then(function () { return loadScript('char-plus.js'); }).then(function () { return loadScript('favorites.js'); }).then(function () { return loadScript('chat-menu.js'); }).then(function () { return loadScript('chat-ops.js'); }).then(function () { return loadScript('chat-more.js'); }).then(function () { return loadScript('chat-tidy.js'); }).then(function () { return loadScript('write-style.js'); }).then(function () { return loadScript('chat-voice.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); })
       // 請 TA 唱你選的歌（自己架的唱歌服務）：要在 chat-plus.js、chat-voice.js 之後接上（「歌」的卡片蓋過它們畫的泡泡）
       .then(function () { return loadScript('sing-client.js'); }).then(function () { return loadScript('chat-sing.js'); });
     var l9 = document.createElement('link'); l9.rel = 'stylesheet'; l9.href = 'chat-sing.css'; document.head.appendChild(l9);

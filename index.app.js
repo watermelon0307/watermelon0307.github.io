@@ -35298,7 +35298,7 @@ function ywStyleWrap(e, ch, conv, mode, cfg, user, crisis, sys) {
 async function Ul(e, A) {
   const { conv: t, character: i } = A, n = e.data.tuning.chat, s = ot(e.db), a = s.nickname || s.name || "你", r = A.ywVisit ? "chat" : t.settings.mode ?? (t.type === "story" ? "novel" : "chat"), g = n.modes[r], I = A.turnId ?? Ze("t_"), C = A.variant ?? 0;
   A.turnId || e.db.run("INSERT INTO turns(id, conversation_id, created_at) VALUES(?,?,?)", I, t.id, e.now().getTime());
-  const B = A.allowActions ?? t.type === "direct", c = t.type === "direct", E = ywStyleWrap(e, i, t, r, g, i.data?.speech?.callUser || a, A.crisis, Zl({ character: i, user: s, rules: mr(e, i.id).map((hA) => hA.content), relations: dc(e.db, i.id), allowActions: B, scene: t.type === "story" ? "story" : "chat", oocNotes: c ? yS(e, i.id) : [], stageLines: c ? ywTone.add([...QY(e, i), ...ywCplLines(e, i)], i, ywToneOk(e, i), "chat") : t.type === "story" ? ywTone.add([], i, ywToneOk(e, i), "story") : [], emotionOn: c && hc(i), speechLine: oi(e), worldLine: Lg(e, i), selfLine: c ? Vi.personaTail(e, i) : "", nl: r === "chat" && t.type !== "story" ? "chat" : "prose", pmKeep: c ? ywPMKeep(e, i.id) : [] })), d = ta(e.db, t.id, A.historyBefore ?? null, Math.max(6, Math.min(120, Number(t.settings?.contextSize) || n.historyMessages))), f = e.llm.get({ characterId: i.id }), m = $iA(d, i.id, /* @__PURE__ */ new Map([[i.id, i.name]]), a, false, f.vision ? (hA) => atA(e, hA) : void 0);
+  const B = A.allowActions ?? t.type === "direct", c = t.type === "direct", E = ywStyleWrap(e, i, t, r, g, i.data?.speech?.callUser || a, A.crisis, Zl({ character: i, user: s, rules: mr(e, i.id).map((hA) => hA.content), relations: dc(e.db, i.id), allowActions: B, scene: t.type === "story" ? "story" : "chat", oocNotes: c ? yS(e, i.id) : [], stageLines: c ? ywTone.add([...QY(e, i), ...ywCplLines(e, i)], i, ywToneOk(e, i), "chat") : t.type === "story" ? ywTone.add([], i, ywToneOk(e, i), "story") : [], emotionOn: c && hc(i), speechLine: oi(e), worldLine: Lg(e, i), selfLine: c ? Vi.personaTail(e, i) : "", nl: r === "chat" && t.type !== "story" ? "chat" : "prose", pmKeep: c ? ywPMKeep(e, i.id) : [] })), d = ywSealCut(t, ta(e.db, t.id, A.historyBefore ?? null, Math.max(6, Math.min(120, Number(t.settings?.contextSize) || n.historyMessages)))), f = e.llm.get({ characterId: i.id }), m = $iA(d, i.id, /* @__PURE__ */ new Map([[i.id, i.name]]), a, false, f.vision ? (hA) => atA(e, hA) : void 0);
   const ywWh = c && !A.ywVisit && !A.crisis ? ywWhisperNote(d) : "";
   A.directorNote && m.push({ role: "user", content: `${Eq}${A.directorNote}` }), (!m.length || m[m.length - 1].role !== "user") && m.push({ role: "user", content: `${Eq}自然地接著聊。` });
   const ywSt = c && r === "chat" ? ywPMStyle(e, i) : null, ywAn = ywSt && d.length >= 6 ? ywPMAnchor(e, i, { stageLines: QY(e, i), crisis: A.crisis, callUser: a }) : "";
@@ -35522,6 +35522,73 @@ function ywUseSave(e, nA, cid, u, f) {
   } catch (x) {
     console.warn("[usage] 存不了這次的用量", x && x.message);
   }
+}
+// ───────── 聊天整理（12/13）：封檔線、補記一則、聊天日曆（os/chat-tidy.js） ─────────
+// 封檔線：對話的 settings.sealAt＝那條線的時間。線以上的訊息照樣看得到、搜得到，只是不再放進送給 TA 的對話紀錄；
+//   已經整理出來的長期記憶、摘要都不動。線本身是一則 kind:"system"、meta.seal 的訊息（聊天室畫成一條線），
+//   一段聊天只有一條：再封一次就是把線移過去，解除就是把線拿掉。
+// 補記一則：在指定的位置補一則你說的或 TA 說的話（meta.manual），不會觸發 TA 回覆。
+// 聊天日曆：每一天聊了幾則（照你裝置的時區分日）。
+function ywSealCut(conv, list) {
+  const at = Number(conv && conv.settings && conv.settings.sealAt) || 0;
+  return at ? list.filter((m) => m.createdAt > at) : list;
+}
+function ywRawMsg(e, o) {   // 直接放在指定的時間點（Et 會把時間推到最後一則之後，補記和封檔線不能用它）
+  const id = Ze("m_");
+  e.db.run("INSERT INTO messages(id, conversation_id, turn_id, variant, sender, kind, content, meta, created_at) VALUES(?,?,?,?,?,?,?,?,?)", id, o.conversationId, null, 0, o.sender, o.kind ?? "text", o.content, JSON.stringify(o.meta ?? {}), o.at);
+  return ea(e.db.get("SELECT * FROM messages WHERE id = ?", id));
+}
+function ywSlotAfter(e, convId, at) {   // 緊接在某個時間點後面、又排在下一則前面
+  const nx = e.db.get("SELECT MIN(created_at) t FROM messages WHERE conversation_id = ? AND created_at > ?", convId, at)?.t;
+  return nx == null || nx - at >= 2 ? at + 1 : (at + nx) / 2;
+}
+function ywSealDrop(e, convId) {
+  const ids = e.db.all("SELECT id, meta FROM messages WHERE conversation_id = ? AND kind = 'system' AND sender = 'system' AND meta LIKE '%\"seal\":true%'", convId).map((r) => r.id);
+  for (const id of ids) e.db.run("DELETE FROM messages WHERE id = ?", id);
+  return ids;
+}
+const ywTalkKinds = "('text','voice','image','sticker','action')";
+function ywSeal(e, msgId) {
+  const row = e.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", msgId), conv = row ? Xn(e.db, row.conversation_id) : null;
+  if (!conv) return null;
+  const old = ywSealDrop(e, conv.id), at = ywSlotAfter(e, conv.id, row.created_at);
+  const n = e.db.get(`SELECT COUNT(*) n FROM messages m LEFT JOIN turns t ON t.id = m.turn_id WHERE m.conversation_id = ? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant = t.active_variant) AND m.created_at <= ? AND m.kind IN ${ywTalkKinds}`, conv.id, row.created_at)?.n ?? 0;
+  const m = ywRawMsg(e, { conversationId: conv.id, sender: "system", kind: "system", content: "以上的對話已封檔", meta: { seal: true, n, by: e.now().getTime() }, at });
+  const st = ywConvSet(e, conv.id, { sealAt: at });
+  return e.bus.publish({ type: "messages_removed", conversationId: conv.id, ids: old }), { ok: true, sealAt: at, count: n, message: m, settings: st };
+}
+function ywUnseal(e, convId) {
+  const conv = Xn(e.db, convId);
+  if (!conv) return null;
+  const old = ywSealDrop(e, conv.id), st = ywConvSet(e, conv.id, { sealAt: null });
+  return e.bus.publish({ type: "messages_removed", conversationId: conv.id, ids: old }), { ok: true, settings: st };
+}
+function ywManualAdd(e, convId, b) {
+  const conv = Xn(e.db, convId);
+  if (!conv) return { error: "找不到這段聊天", status: 404 };
+  const text = String(b.text ?? "").trim().slice(0, 4e3), who = b.as === "user" || !b.as ? "user" : String(b.as);
+  if (!text) return { error: "寫點什麼再補上", status: 400 };
+  if (who !== "user" && !(Array.isArray(conv.members) && conv.members.includes(who))) return { error: "這個人不在這段聊天裡", status: 400 };
+  const now = e.now().getTime(), last = e.db.get("SELECT MAX(created_at) t FROM messages WHERE conversation_id = ?", conv.id)?.t ?? 0;
+  let at;
+  if (b.afterId) {
+    const r = e.db.get("SELECT created_at t FROM messages WHERE id = ? AND conversation_id = ?", String(b.afterId), conv.id);
+    if (!r) return { error: "找不到要接在後面的那一則", status: 404 };
+    at = ywSlotAfter(e, conv.id, r.t);
+  } else if (Number(b.at) > 0) {
+    const want = Math.min(Math.floor(Number(b.at)), now);   // 不補到未來
+    at = e.db.get("SELECT 1 x FROM messages WHERE conversation_id = ? AND created_at = ?", conv.id, want) ? ywSlotAfter(e, conv.id, want) : want;
+  } else at = Math.max(now, last + 1);
+  const m = ywRawMsg(e, { conversationId: conv.id, sender: who, kind: "text", content: text, meta: { manual: now }, at });
+  at > last && e.db.run("UPDATE conversations SET last_message_at = ?, last_read_at = ? WHERE id = ?", at, at, conv.id);
+  return e.bus.publish({ type: "messages_removed", conversationId: conv.id, ids: [] }), { ok: true, message: m };
+}
+function ywChatDays(e, convId, tz) {
+  const off = Math.max(-840, Math.min(840, Number(tz) || 0)) * 6e4;   // tz＝Date#getTimezoneOffset()（分鐘）
+  return e.db.all(`SELECT CAST((m.created_at - ?) / 86400000 AS INTEGER) d, COUNT(*) n, SUM(CASE WHEN m.sender = 'user' THEN 1 ELSE 0 END) mine, MIN(m.created_at) first, m.id fid
+     FROM messages m LEFT JOIN turns t ON t.id = m.turn_id
+     WHERE m.conversation_id = ? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant = t.active_variant) AND m.kind IN ${ywTalkKinds}
+     GROUP BY d ORDER BY d`, off, convId).map((r) => ({ day: new Date(Number(r.d) * 864e5).toISOString().slice(0, 10), n: Number(r.n) || 0, mine: Number(r.mine) || 0, first: Number(r.first) || 0, id: r.fid }));
 }
 // ───────── 悄悄話（12/12）：隨訊息悄悄遞給 TA 一句話 ─────────
 // 存在你那則訊息的 meta.whisper＝{ t, keep }。預設只影響 TA 回這一則（以及跟它一起連發的幾則）的那一次：
@@ -37166,7 +37233,7 @@ function ywPick(e, A, n, C, def) {
 async function bQ(e, A, t, i = {}) {
   const n = A.members.map((_) => zA(e.db, _)).filter((_) => !!_ && ywRelOf(e, _).group);   // 拉黑、被拉黑、刪除好友、限制群組的角色不在群組裡發言
   if (!n.length) return [];
-  const s = e.data.tuning.group, a = ot(e.db), r = A.settings && A.settings.myNick || a.nickname || a.name || "我", g = ta(e.db, A.id, i.historyBefore ?? null, Math.max(6, Math.min(120, Number(A.settings?.contextSize) || e.data.tuning.chat.historyMessages))), I = [...g].reverse().find((_) => _.sender === "user"), C = I?.content ?? "", B = !!I?.meta.crisis && !i.directorNote, ywGk = I?.meta?.crisisKind, c = ywPick(e, A, n, C, ONA(n.filter((_) => !(Array.isArray(A.settings?.muted) ? A.settings.muted : []).includes(_.id)).map((_) => ({ id: _.id, name: _.name, humor: _.data.personality.humor, candor: _.data.personality.candor, clingy: _.data.personality.clingy })), C, s.maxResponders, e.rand)), E = A.settings.chapterId ? e.data.story.chapters.find((_) => _.id === A.settings.chapterId) : null, d = TpA(s.personaBudgetChars, s.personaMaxChars, n.length), f = n.map((_) => OpA({ character: _, callUser: _.data.speech.callUser || r, rules: mr(e, _.id).filter((nA) => !nA.global).map((nA) => nA.content), relations: dc(e.db, _.id).filter((nA) => A.members.includes(nA.id)), distilledBudget: d, stageLines: QY(e, _), oocNotes: yS(e, _.id) })).join(`
+  const s = e.data.tuning.group, a = ot(e.db), r = A.settings && A.settings.myNick || a.nickname || a.name || "我", g = ywSealCut(A, ta(e.db, A.id, i.historyBefore ?? null, Math.max(6, Math.min(120, Number(A.settings?.contextSize) || e.data.tuning.chat.historyMessages)))), I = [...g].reverse().find((_) => _.sender === "user"), C = I?.content ?? "", B = !!I?.meta.crisis && !i.directorNote, ywGk = I?.meta?.crisisKind, c = ywPick(e, A, n, C, ONA(n.filter((_) => !(Array.isArray(A.settings?.muted) ? A.settings.muted : []).includes(_.id)).map((_) => ({ id: _.id, name: _.name, humor: _.data.personality.humor, candor: _.data.personality.candor, clingy: _.data.personality.clingy })), C, s.maxResponders, e.rand)), E = A.settings.chapterId ? e.data.story.chapters.find((_) => _.id === A.settings.chapterId) : null, d = TpA(s.personaBudgetChars, s.personaMaxChars, n.length), f = n.map((_) => OpA({ character: _, callUser: _.data.speech.callUser || r, rules: mr(e, _.id).filter((nA) => !nA.global).map((nA) => nA.content), relations: dc(e.db, _.id).filter((nA) => A.members.includes(nA.id)), distilledBudget: d, stageLines: QY(e, _), oocNotes: yS(e, _.id) })).join(`
 
 `), m = [...new Set(n.flatMap((_) => mr(e, _.id).filter((nA) => nA.global).map((nA) => nA.content)))], p = `你在扮演一個群組聊天裡的多位成員。群組名稱：「${A.title}」。成員：${n.map((_) => _.name).join("、")}，以及使用者（${r}）。${ywGI(A, n, r)}
 
@@ -42306,7 +42373,18 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     if (E.memId === null) delete meta.memId;
     if (typeof E.whKeep == "boolean" && meta.whisper && typeof meta.whisper == "object") meta.whisper = E.whKeep ? { ...meta.whisper, keep: true } : { t: meta.whisper.t };   // 悄悄話「留住」：之後的對話、想起記憶都看得到
     return c.json(pa(A, f.id, f.content, meta));
-  }), i.post("/api/messages/:id/remember", async (c) => {
+  }), i.post("/api/messages/:id/seal", (c) => {
+    // 封檔到這一則：這則和它以上的對話不再送給 TA（聊天畫面照樣看得到）
+    const E = ywSeal(A, c.req.param("id"));
+    return E ? c.json(E) : c.json({ error: "找不到這則訊息" }, 404);
+  }), i.post("/api/conversations/:id/unseal", (c) => {
+    const E = ywUnseal(A, c.req.param("id"));
+    return E ? c.json(E) : c.json({ error: "not found" }, 404);
+  }), i.post("/api/conversations/:id/insert", async (c) => {
+    // 補記一則：{ as:"user"|角色 id, text, afterId?, at? }，不會觸發回覆
+    const E = ywManualAdd(A, c.req.param("id"), await c.req.json().catch(() => null) ?? {});
+    return E.error ? c.json({ error: E.error }, E.status) : c.json(E);
+  }), i.get("/api/conversations/:id/days", (c) => Xn(A.db, c.req.param("id")) ? c.json({ days: ywChatDays(A, c.req.param("id"), c.req.query("tz")) }) : c.json({ error: "not found" }, 404)), i.post("/api/messages/:id/remember", async (c) => {
     // 記憶標記：把這則（或選取的一段）寫進角色的長期記憶，記下來源訊息
     const E = await c.req.json().catch(() => null) ?? {}, d = A.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", c.req.param("id"));
     if (!d) return c.json({ error: "找不到這則訊息" }, 404);

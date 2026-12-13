@@ -265,6 +265,7 @@
       }
       function toggle(id) {
         if (!multi) return;
+        var tm = X.msgById(multi.who, id); if (tm && tm.xk === 'seal') return;   // 封檔線（chat-tidy.js）不是訊息，不能勾
         var i = multi.sel.indexOf(id);
         if (i >= 0) multi.sel.splice(i, 1); else multi.sel.push(id);
         paintSel(); paintBar();
