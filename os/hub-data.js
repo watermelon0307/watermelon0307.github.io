@@ -432,7 +432,7 @@
       dims: dimsOf(o.personality), circle: (o.circle || []).map(function (p) { return { name: p.name, role: p.role || '' }; }), voice: !!(o.voiceSamples && o.voiceSamples.length), stage: o.stage || null,
       worldBase: fan ? '' : CAT_WORLD[o.cat] || 'urban', cat: o.cat || 'urban',
       workName: fan && src ? src.work || '' : '', workType: fan && src ? src.type || '' : '', fanNote: o.note || '',
-      creator: { id: fan ? 'fan:' + (src && src.work || '') : 'official', name: fan ? '二創・' + ((src && src.work) || '未註明出處') : '餘溫官方', verified: !fan, kind: fan ? 'fan' : 'official' },
+      creator: { id: fan ? 'fan:' + (src && src.work || '') : 'official', name: fan ? ((src && src.work) || '未註明出處') : '餘溫官方', verified: !fan, kind: fan ? 'fan' : 'official' },
       added: !!o.added, adds: null, likes: null, updated: '', version: 1
     };
     return finish(c);
