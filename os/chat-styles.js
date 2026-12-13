@@ -51,6 +51,8 @@
     all: ['全部', '全部', 'すべて', '전체', 'All'],
     unread: ['未讀', '未读', '未読', '안 읽음', 'Unread'],
     nUnread: ['{n} 則未讀', '{n} 条未读', '未読 {n} 件', '안 읽음 {n}개', '{n} unread'],
+    link: ['聯機好友', '联机好友', 'オンラインの友だち', '온라인 친구', 'Online friends'],
+    linkSub: ['用好友碼加真人朋友，一起聊天', '用好友码加真人朋友，一起聊天', 'フレンドコードで実際の友だちを追加', '친구 코드로 실제 친구 추가', 'Add real friends with a friend code'],
     groups: ['群聊', '群聊', 'グループ', '그룹 채팅', 'Group chats'],
     groupsSub: ['和幾位角色一起聊', '和几位角色一起聊', '複数のキャラと一緒に', '여러 캐릭터와 함께', 'Talk with several characters'],
     yday: ['昨天', '昨天', '昨日', '어제', 'Yesterday'],
@@ -285,10 +287,16 @@
     function fn(act, p, ic, title, sub, right) {
       return '<button type="button" class="cs-row cs-fnrow" data-wx="' + act + '"' + (p ? ' data-p="' + p + '"' : '') + '><span class="cs-fi">' + svg(ic) + '</span><span class="cs-tx"><b class="cs-name">' + esc(title) + '</b>' + (sub ? '<span class="cs-prev">' + esc(sub) + '</span>' : '') + '</span>' + (right || '') + '<span class="cs-chev">' + svg(I.chev) + '</span></button>';
     }
+    // 「聯機好友」的入口（os/Link.html，真人朋友）：數字是聯機那一頁上次存下來的沒讀＋新的好友申請（localStorage warmth.link.badge），這裡不另外連線
+    function linkFn() {
+      var n = 0;
+      try { var lb = JSON.parse(localStorage.getItem('warmth.link.badge') || 'null'); if (lb && lb.u === x.me.id && Date.now() - lb.at < 6048e5) n = (Number(lb.unread) || 0) + (Number(lb.requests) || 0); } catch (e) { n = 0; }
+      return fn('go', 'Link.html', I.people, t('link'), t('linkSub'), n ? '<i class="cs-badge">' + (n > 99 ? '99+' : n) + '</i>' : '');
+    }
     function contacts() {
       var list = x.convs(true), groups = {};
       list.slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'zh-Hant'); }).forEach(function (c) { var L = x.initial(c.name); (groups[L] = groups[L] || []).push(c); });
-      var h = '<div class="cs-group cs-fn">' + fn('go', 'Create.html', I.addc, t('newChar'), t('newCharSub')) + fn('groups', '', IC.bubble2, t('groups'), t('groupsSub')) +
+      var h = '<div class="cs-group cs-fn">' + linkFn() + fn('go', 'Create.html', I.addc, t('newChar'), t('newCharSub')) + fn('groups', '', IC.bubble2, t('groups'), t('groupsSub')) +
         fn('go', 'Moments', I.moments, t('moments'), '') + fn('go', 'Letters', I.mail, t('letters'), '') + fn('go', 'Photos', I.photo, t('photos'), '') + '</div>';
       x.LETTERS.forEach(function (L) {
         if (!groups[L]) return;
@@ -303,7 +311,7 @@
       var list = x.convs(), stack = list.slice(0, 3).map(function (c) { return av(c.name, c.avatar, 'cs-av-xs'); }).join('');
       var vap = false; try { vap = (JSON.parse(localStorage.getItem('abyss.settings') || '{}') || {}).theme === 'vapor'; } catch (e) { vap = false; }
       return head('discover') + '<div class="cs-group cs-fn cs-lead">' + fn('go', 'Moments', I.moments, t('moments'), t('momentsSub'), stack ? '<span class="cs-stack">' + stack + '</span>' : '') + '</div>' +
-        '<div class="cs-group cs-fn">' + fn('go', 'Forum', I.star, 'ANGEL TALK', t('forumSub')) + fn('go', 'Mood', I.sun, t('mood'), t('moodSub')) + fn('m-open', '', I.music, t('listen'), t('listenSub')) + '</div>' +
+        '<div class="cs-group cs-fn">' + linkFn() + fn('go', 'Forum', I.star, 'ANGEL TALK', t('forumSub')) + fn('go', 'Mood', I.sun, t('mood'), t('moodSub')) + fn('m-open', '', I.music, t('listen'), t('listenSub')) + '</div>' +
         '<div class="cs-group cs-fn">' + fn('go', 'NeonCity', I.city, t('city'), t('citySub')) + fn('go', 'Anima.html', I.home, t('nest'), t('nestSub')) + fn('go', 'Abyss.html', I.moon, vap ? t('vapor') : t('dream'), vap ? t('vaporSub') : t('dreamSub')) + '</div>';
     }
     function mePane() {

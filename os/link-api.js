@@ -1,0 +1,275 @@
+/* 聯機好友 · 資料層（window.WarmthLink）
+ *
+ * 用好友碼加真人朋友、聯機聊天、聯機群、紅包轉帳、帶自己的角色進聊天室。畫面在 os/Link.html（link.js）。
+ * 後端是 Supabase 的資料庫函式 warmth_link_*（supabase/migrations/20270104_warmth_link.sql），這裡只是把它們包成 Promise：
+ *   POST <supabaseUrl>/rest/v1/rpc/warmth_link_<名字>，帶 apikey 與登入的 access token。
+ * 伺服器的錯誤訊息開頭是代碼（LINK_XXX: 中文說明），這裡拆成 e.code 與 e.message。
+ *
+ * WarmthLink.ready() → { state, me?, msg }
+ *   signedOut    沒有登入雲端帳號（示範帳號也算：沒有雲端身分就不能聯機）
+ *   notDeployed  這個版本沒有設定後端，或資料庫還沒套用聯機的那一份（函式不存在）
+ *   offline      連不上
+ *   ok           可以用了；me＝{ id, code, nickname, avatar }
+ *
+ * 沒有即時連線：打開聊天室時每 3 秒問一次有沒有新訊息（兩分鐘沒動靜改成 8 秒；畫面被蓋住、分頁在背景就停），聊天列表每 20 秒一次。
+ * 圖片在這台裝置上先縮到最長邊 1280、400 KB 以內才送出；頭像縮成 256 見方。
+ * 要登入 WARMTH 帳號；在主畫面（外殼）裡打開才拿得到登入狀態。登入的 token 不寫進 log。
+ */
+(function () {
+  'use strict';
+  if (window.WarmthLink) return;
+  var TOP = (function () { try { return window.top && window.top.location.origin === location.origin ? window.top : window; } catch (e) { return window; } })();
+  var IMG_RE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
+
+  function cfg() { var c = (TOP && TOP.YOWEN_AUTH_CONFIG) || window.YOWEN_AUTH_CONFIG || {}; return { url: String(c.supabaseUrl || '').replace(/\/+$/, ''), key: String(c.supabasePublishableKey || c.supabaseAnonKey || '') }; }
+  function yid() { return (TOP && TOP.YowenID) || null; }
+  function token() { var Y = yid(); if (!Y || typeof Y.accessToken !== 'function') return Promise.resolve(''); return Promise.resolve().then(function () { return Y.accessToken(); }).then(function (x) { return x || ''; }, function () { return ''; }); }
+  function session() { var Y = yid(); try { var s = Y && Y.session ? Y.session() : null; return s && s.id ? s : null; } catch (e) { return null; } }
+  function err(code, msg) { var e = new Error(msg); e.code = code; return e; }
+
+  // ---------- 呼叫函式 ----------
+  function rpc(name, args) {
+    var c = cfg();
+    if (!c.url) return Promise.reject(err('MISSING', '這個版本沒有接上雲端，聯機功能用不了'));
+    return token().then(function (tok) {
+      if (!tok) throw err('AUTH', '要先登入 WARMTH 雲端帳號');
+      var h = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }; if (c.key) h.apikey = c.key;
+      return fetch(c.url + '/rest/v1/rpc/warmth_link_' + name, { method: 'POST', headers: h, body: JSON.stringify(args || {}) }).then(function (r) {
+        return r.text().then(function (s) {
+          var j = null; try { j = s ? JSON.parse(s) : null; } catch (e) { j = null; }
+          if (r.ok) return j;
+          var raw = String((j && (j.message || j.msg || j.error_description || j.error)) || ''), m = /^(LINK_[A-Z_]+)\s*:?\s*([\s\S]*)$/.exec(raw);
+          if (m) throw err(m[1], m[2] || m[1]);
+          var pg = String((j && j.code) || '');
+          if (r.status === 404 || pg === 'PGRST202' || pg === '42883' || /could not find the function|does not exist/i.test(raw)) throw err('MISSING', '聯機功能還沒開通');
+          if (r.status === 401 || r.status === 403 || pg === 'PGRST301' || /jwt/i.test(raw)) throw err('AUTH', '登入過期了，請重新登入');
+          if (r.status === 413 || /too large|payload/i.test(raw)) throw err('LINK_TOO_BIG', '內容太大了，傳不上去');
+          throw err('HTTP', r.status >= 500 ? '伺服器暫時有狀況，等一下再試' : '沒有成功（' + r.status + '）');
+        });
+      }, function () { throw err('NET', '連不上伺服器，請檢查網路後再試'); });
+    });
+  }
+
+  // ---------- 我的名片 ----------
+  var ME = null, readyP = null, readyAt = 0;
+  function host() { try { return window.WOS && window.WOS.live && window.WOS.api ? window.WOS : null; } catch (e) { return null; } }
+  /** App 裡現有的暱稱與頭像（第一次建立聯機名片時帶過去；之後在聯機名片裡自己改） */
+  function localProfile() {
+    var s = session() || {}, W = host(), base = { nick: String(s.nick || s.login || '').slice(0, 24), avatar: '' };
+    if (!W) return Promise.resolve(base);
+    return W.api('/api/user').then(function (u) {
+      var nick = String((u && (u.nickname || u.name)) || base.nick || '').slice(0, 24);
+      return avatarFrom(u && u.avatar).then(function (av) { return { nick: nick, avatar: av }; }, function () { return { nick: nick, avatar: '' }; });
+    }, function () { return base; });
+  }
+  function ready(force) {
+    if (readyP && !force && Date.now() - readyAt < 4000) return readyP;
+    readyAt = Date.now();
+    var c = cfg(), Y = yid();
+    if (!c.url) { ME = null; return (readyP = Promise.resolve({ state: 'notDeployed', msg: '這個版本沒有接上雲端，聯機功能用不了。' })); }
+    readyP = token().then(function (tok) {
+      if (!tok) {
+        ME = null;
+        var demo = !!session() && Y && Y.mode && Y.mode !== 'supabase';
+        return { state: 'signedOut', msg: demo ? '現在用的是只存在這台裝置的帳號，沒有雲端身分。用 WARMTH 雲端帳號登入後就能聯機。' : '登入 WARMTH 帳號之後，才能用好友碼加朋友、一起聊天。' };
+      }
+      var p = ME ? Promise.resolve({ nick: null, avatar: null }) : localProfile();
+      return p.then(function (lp) { return rpc('hello', { p_nick: lp.nick || null, p_avatar: lp.avatar || null }); }).then(function (me) {
+        ME = me; return { state: 'ok', me: me, msg: '' };
+      }, function (e) {
+        ME = null;
+        if (e.code === 'MISSING') return { state: 'notDeployed', msg: '聯機功能還沒開通：伺服器那邊還沒準備好。等開通之後，這裡就能用好友碼加朋友。' };
+        if (e.code === 'AUTH' || e.code === 'LINK_AUTH') return { state: 'signedOut', msg: '登入過期了，請重新登入 WARMTH 帳號。' };
+        if (e.code === 'NET') return { state: 'offline', msg: '現在連不上伺服器。檢查一下網路，再試一次。' };
+        return { state: 'offline', msg: e.message || '現在用不了，等一下再試。' };
+      });
+    });
+    return readyP;
+  }
+
+  // ---------- 圖片 ----------
+  function okImg(u) { return typeof u === 'string' && u.length < 600000 && IMG_RE.test(u) ? u : ''; }
+  function loadImage(src) {
+    return new Promise(function (res, rej) {
+      var im = new Image();
+      im.onload = function () { if (im.naturalWidth > 0) res(im); else rej(err('IMG', '這張圖讀不出來')); };
+      im.onerror = function () { rej(err('IMG', '這張圖讀不出來')); };
+      im.src = src;
+    });
+  }
+  function blobURL(src) {
+    // /uploads/…（頁內上傳的圖）要跟外殼拿；data: 與 blob: 直接用
+    if (src instanceof Blob) return Promise.resolve({ url: URL.createObjectURL(src), revoke: true });
+    src = String(src || '');
+    if (/^(data:image\/|blob:)/.test(src)) return Promise.resolve({ url: src, revoke: false });
+    var W = host();
+    if (/^\/(uploads|api)\//.test(src) && W && W.host && W.host.fetch) {
+      return Promise.resolve(W.host.fetch(src)).then(function (r) { if (!r || !r.ok) throw err('IMG', '這張圖讀不出來'); return r.blob(); }).then(function (b) { return { url: URL.createObjectURL(b), revoke: true }; });
+    }
+    if (/^(avatars|\.\.\/avatars|\/)[^:]*$/.test(src) || /^https?:/.test(src)) {
+      return fetch(src).then(function (r) { if (!r.ok) throw err('IMG', '這張圖讀不出來'); return r.blob(); }).then(function (b) { return { url: URL.createObjectURL(b), revoke: true }; }, function () { throw err('IMG', '這張圖讀不出來'); });
+    }
+    return Promise.reject(err('IMG', '這張圖讀不出來'));
+  }
+  function draw(im, w, h, sx, sy, sw, sh) {
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+    g.drawImage(im, sx || 0, sy || 0, sw || im.naturalWidth, sh || im.naturalHeight, 0, 0, w, h);
+    return cv;
+  }
+  /** 把圖片縮到 max 位元組以內的 JPEG data URL：side＝最長邊。一路降品質、再縮尺寸，縮不進去就報錯 */
+  function shrink(src, side, max, square) {
+    return blobURL(src).then(function (b) {
+      return loadImage(b.url).then(function (im) {
+        var nw = im.naturalWidth, nh = im.naturalHeight, out = '', w = 0, h = 0, s = side;
+        for (var round = 0; round < 6 && !out; round++) {
+          var cv;
+          if (square) { var m = Math.min(nw, nh); w = h = Math.min(s, m); cv = draw(im, w, h, (nw - m) / 2, (nh - m) / 2, m, m); }
+          else { var k = Math.min(1, s / Math.max(nw, nh)); w = Math.max(1, Math.round(nw * k)); h = Math.max(1, Math.round(nh * k)); cv = draw(im, w, h); }
+          for (var q = 0.86; q >= 0.5; q -= 0.12) { var d = cv.toDataURL('image/jpeg', q); if (d.length <= max) { out = d; break; } }
+          s = Math.round(s * 0.75);
+        }
+        if (b.revoke) try { URL.revokeObjectURL(b.url); } catch (e) { /* 略過 */ }
+        if (!out || !IMG_RE.test(out)) throw err('IMG', '這張圖太大了，縮不下來');
+        return { img: out, w: w, h: h };
+      }, function (e) { if (b.revoke) try { URL.revokeObjectURL(b.url); } catch (e2) { /* 略過 */ } throw e; });
+    });
+  }
+  function compress(file) { return shrink(file, 1280, 400 * 1024 - 2048); }
+  function avatarFrom(src, max) { if (!src) return Promise.resolve(''); return shrink(src, 256, (max || 190 * 1024), true).then(function (r) { return r.img; }); }
+  /** 表情：縮到 200 以內、100 KB 以內（動圖只留第一格） */
+  function stickerFrom(src) { return shrink(src, 200, 96 * 1024).then(function (r) { return r.img; }); }
+
+  // ---------- 輪詢 ----------
+  function hidden() {
+    try { if (document.hidden) return true; } catch (e) { /* 略過 */ }
+    try { if (TOP !== window && TOP.document.hidden) return true; } catch (e) { /* 略過 */ }
+    var H = document.documentElement;
+    return H.classList.contains('wos-covered') || H.classList.contains('wos-parked');
+  }
+  var FAST = 3000, SLOW = 8000, IDLE_MS = 120000, LIST_MS = 20000;
+  /** 盯著一個聊天室：有新訊息叫 onMessages(list, info)；群資料變了叫 onRev(rev)；不在裡面了叫 onGone(e)。回傳 { stop, poke, now, after } */
+  function watchRoom(room, opt) {
+    opt = opt || {};
+    var after = opt.after || 0, rev = opt.rev || 0, seen = -1, stopped = false, timer = 0, busy = false, last = Date.now(), fails = 0;
+    function plan(ms) { clearTimeout(timer); if (!stopped) timer = setTimeout(tick, ms); }
+    function next() { return fails ? Math.min(30000, FAST * Math.pow(2, fails)) : (Date.now() - last > IDLE_MS ? SLOW : FAST); }
+    function tick() {
+      if (stopped) return;
+      if (hidden() || busy) { plan(FAST); return; }
+      busy = true;
+      rpc('messages', { p_room: room, p_after: after, p_limit: 100 }).then(function (r) {
+        busy = false; fails = 0;
+        if (stopped || !r) return;
+        var L = r.messages || [];
+        // 畫面那邊的處理出錯也不能讓輪詢停下來
+        try {
+          if (L.length) { after = Math.max(after, L[L.length - 1].id); last = Date.now(); if (opt.onMessages) opt.onMessages(L, r); }
+          if (r.rev && r.rev !== rev) { var first = !rev; rev = r.rev; if (!first && opt.onRev) opt.onRev(r.rev); }
+          if (r.seen !== seen) { seen = r.seen; if (opt.onSeen) opt.onSeen(r.seen); }
+        } catch (x) { try { console.warn('[link] 處理新訊息時出錯', x && x.message); } catch (y) { /* 略過 */ } }
+        plan(r.more ? 200 : next());
+      }, function (e) {
+        busy = false;
+        if (stopped) return;
+        if (e.code === 'LINK_FORBIDDEN') { stopped = true; if (opt.onGone) opt.onGone(e); return; }
+        fails = Math.min(4, fails + 1); if (opt.onError) opt.onError(e);
+        plan(next());
+      });
+    }
+    function wake() { if (!stopped && !hidden()) { clearTimeout(timer); tick(); } }
+    document.addEventListener('visibilitychange', wake); document.addEventListener('wos:uncovered', wake); document.addEventListener('wos:shown', wake);
+    plan(opt.first == null ? FAST : opt.first);
+    return {
+      stop: function () { stopped = true; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); document.removeEventListener('wos:uncovered', wake); document.removeEventListener('wos:shown', wake); },
+      poke: function () { last = Date.now(); },                       // 使用者有動作：回到 3 秒一次
+      now: function () { last = Date.now(); if (!busy) { clearTimeout(timer); tick(); } },   // 馬上問一次（剛送出訊息之後）
+      bump: function (id) { if (id > after) after = id; },            // 自己送出的那一則不用再拿
+      after: function () { return after; }
+    };
+  }
+  /** 盯著聊天列表與「新的好友」：每 20 秒一次（被蓋住就停）。cb({ rooms, requests }) */
+  function watchList(cb, onError) {
+    var stopped = false, timer = 0, busy = false;
+    function tick() {
+      if (stopped) return;
+      if (hidden() || busy) { timer = setTimeout(tick, 4000); return; }
+      busy = true;
+      Promise.all([rpc('rooms', {}), rpc('requests', {})]).then(function (r) {
+        busy = false; if (stopped) return;
+        badgeSave(r[0].rooms, r[1].incoming);
+        try { cb({ rooms: r[0].rooms || [], requests: r[1] || { incoming: [], outgoing: [] } }); } catch (x) { try { console.warn('[link] 更新列表時出錯', x && x.message); } catch (y) { /* 略過 */ } }
+        timer = setTimeout(tick, LIST_MS);
+      }, function (e) { busy = false; if (stopped) return; if (onError) onError(e); timer = setTimeout(tick, LIST_MS); });
+    }
+    function wake() { if (!stopped && !hidden() && !busy) { clearTimeout(timer); tick(); } }
+    document.addEventListener('visibilitychange', wake); document.addEventListener('wos:uncovered', wake); document.addEventListener('wos:shown', wake);
+    tick();
+    return { stop: function () { stopped = true; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); document.removeEventListener('wos:uncovered', wake); document.removeEventListener('wos:shown', wake); }, now: wake };
+  }
+
+  // ---------- 入口的小紅點（聊天首頁的「聯機好友」那一列用） ----------
+  var BADGE_KEY = 'warmth.link.badge';
+  function badgeSave(rooms, incoming) {
+    var n = 0; (rooms || []).forEach(function (r) { if (!r.muted) n += r.unread || 0; });
+    try { localStorage.setItem(BADGE_KEY, JSON.stringify({ u: (session() || {}).id || '', unread: n, requests: (incoming || []).length, at: Date.now() })); } catch (e) { /* 略過 */ }
+  }
+  /** 沒讀的訊息＋新的好友申請。沒登入、沒開通都回 0，不報錯 */
+  function badge() {
+    if (!cfg().url) return Promise.resolve({ unread: 0, requests: 0, total: 0 });
+    return rpc('badge', {}).then(function (b) {
+      var o = { unread: (b && b.unread) || 0, requests: (b && b.requests) || 0 }; o.total = o.unread + o.requests;
+      try { localStorage.setItem(BADGE_KEY, JSON.stringify({ u: (session() || {}).id || '', unread: o.unread, requests: o.requests, at: Date.now() })); } catch (e) { /* 略過 */ }
+      return o;
+    }, function () { return { unread: 0, requests: 0, total: 0 }; });
+  }
+
+  function cid() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  var A = function (name, map) { return function () { var a = arguments; return rpc(name, map ? map.apply(null, a) : {}); }; };
+
+  window.WarmthLink = {
+    ready: ready,
+    me: function () { return ME; },
+    session: session,
+    rpc: rpc,
+    okImg: okImg, compress: compress, avatarFrom: avatarFrom, stickerFrom: stickerFrom, clientId: cid,
+    watchRoom: watchRoom, watchList: watchList, badge: badge,
+    // 名片
+    setProfile: function (nick, avatar) { return rpc('profile_set', { p_nick: nick == null ? null : nick, p_avatar: avatar == null ? null : avatar }).then(function (m) { ME = m; return m; }); },
+    resetCode: function () { return rpc('code_reset', {}).then(function (r) { if (ME) ME.code = r.code; return r; }); },
+    // 好友
+    find: function (code) { return rpc('find', { p_code: code }).then(function (r) { if (!r || !r.found) throw err('LINK_NOT_FOUND', '找不到這個好友碼，確認一下有沒有打錯'); return r; }); },
+    request: function (code, note) { return rpc('request', { p_code: code, p_note: note || '' }).then(function (r) { if (r && r.state === 'not_found') throw err('LINK_NOT_FOUND', '找不到這個好友碼，確認一下有沒有打錯'); return r; }); },
+    requests: A('requests'),
+    respond: A('respond', function (id, yes) { return { p_id: id, p_accept: !!yes }; }),
+    cancelRequest: A('request_cancel', function (id) { return { p_id: id }; }),
+    friends: function () { return rpc('friends', {}).then(function (r) { return (r && r.friends) || []; }); },
+    remark: A('remark', function (id, t) { return { p_friend: id, p_remark: t || '' }; }),
+    unfriend: A('unfriend', function (id) { return { p_friend: id }; }),
+    block: A('block', function (id) { return { p_user: id }; }),
+    unblock: A('unblock', function (id) { return { p_user: id }; }),
+    blocks: function () { return rpc('blocks', {}).then(function (r) { return (r && r.blocks) || []; }); },
+    // 聊天室
+    direct: function (id) { return rpc('direct', { p_friend: id }).then(function (r) { return r.room; }); },
+    createGroup: function (name, ids) { return rpc('group_create', { p_name: name || '', p_ids: ids || [] }).then(function (r) { return r.room; }); },
+    rooms: function () { return rpc('rooms', {}).then(function (r) { return (r && r.rooms) || []; }); },
+    room: A('room', function (id) { return { p_room: id }; }),
+    updateRoom: A('room_update', function (id, patch) { return { p_room: id, p_patch: patch || {} }; }),
+    invite: A('invite', function (id, ids) { return { p_room: id, p_ids: ids || [] }; }),
+    remove: A('remove', function (id, u) { return { p_room: id, p_user: u }; }),
+    leave: A('leave', function (id) { return { p_room: id }; }),
+    setOwner: A('owner_set', function (id, u) { return { p_room: id, p_user: u }; }),
+    guestSet: A('guest_set', function (id, name, avatar, key) { return { p_room: id, p_name: name, p_avatar: avatar || null, p_key: key || '' }; }),
+    guestRemove: A('guest_remove', function (id, owner) { return { p_room: id, p_owner: owner || null }; }),
+    // 訊息
+    send: A('send', function (id, kind, body, meta, clientId) { return { p_room: id, p_kind: kind, p_body: body || '', p_meta: meta || {}, p_client_id: clientId || cid() }; }),
+    messages: A('messages', function (id, o) { o = o || {}; return { p_room: id, p_after: o.after == null ? null : o.after, p_before: o.before == null ? null : o.before, p_limit: o.limit || 50 }; }),
+    read: A('read', function (id, upto) { return { p_room: id, p_upto: upto == null ? null : upto }; }),
+    recall: A('recall', function (mid) { return { p_id: mid }; }),
+    clear: A('clear', function (id) { return { p_room: id }; }),
+    // 紅包、轉帳
+    packet: A('packet', function (id) { return { p_id: id }; }),
+    claim: A('packet_claim', function (id) { return { p_id: id }; }),
+    refund: A('packet_refund')
+  };
+})();
