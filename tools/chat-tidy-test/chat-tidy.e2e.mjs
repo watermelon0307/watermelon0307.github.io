@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* 聊天整理 · 在真的瀏覽器裡走一遍（Playwright／Chromium）
-   用法：node tools/chat-tidy-test/chat-tidy.e2e.mjs（CHAT_SHOTS=資料夾 可以指定截圖位置）
+   用法：node tools/chat-tidy-test/chat-tidy.e2e.mjs（CHAT_SHOTS=資料夾 可以指定截圖位置；CHAT_STYLE=排版代號 換一種聊天排版跑）
    做的事：本機伺服器 → 示範帳號進 App → 接上假模型（記下送給模型的內容）→ 建角色 → 聊天室裡：
    內心獨白（折起來、點開、設定關掉）、封檔線（封了之後 AI 收不到線以上的話、移線、解除）、
    補記一則（接在某一則後面、選時間、不觸發回覆）、聊天日曆（每天幾則、點一天跳回去）、
@@ -91,6 +91,7 @@ async function open(w, h) {
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));
   // 不自動跳出「先建立角色」、不看開場（這裡自己打開角色創建）
   const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.create.auto': 'off', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) };
+  if (process.env.CHAT_STYLE) ls['warmth.chat.look.style'] = process.env.CHAT_STYLE;   // 換一種聊天排版跑同一套（mono、pixel、night…，見 os/chat-styles.js）
   await p.addInitScript((ls) => { try { if (window.top === window) { if (!sessionStorage.getItem('__seeded')) { for (const k in ls) localStorage.setItem(k, ls[k]); sessionStorage.setItem('__seeded', '1'); } sessionStorage.setItem('warmth.intro.session', '1'); } Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); } catch (e) { /* 略過 */ } }, ls);
   await boot(p);
   return { ctx, p, errs };
