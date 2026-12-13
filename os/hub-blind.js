@@ -2,8 +2,8 @@
  * 取代 hub-views.js 原本的 V.blind：
  *   - 每天五張牌（神秘角色、今日人格、世界觀、新人作品、隱藏角色），抽到誰跟原本一樣由 E.blind 決定（同一天固定、不能重抽）。
  *     全部免費：不用虹幣、沒有付費次數。
- *   - 進來時五張牌從牌堆發出來；點一張：牌浮起來、抖一下、翻面，依稀有度放光（R 藍、SR 紫、SSR 金＋全畫面閃光）。
- *     稀有度只是好看：隱藏角色一定是 SSR、世界觀是 SR，其他依當天和角色算出來（同一天固定）。
+ *   - 進來時五張牌從牌堆發出來；點一張：牌浮起來、抖一下、翻面，放出這個風格顏色的光和粒子。
+ *     不分稀有度（她不要）：每張牌一樣的效果、一樣的框。
  *   - 翻開的牌用手指／滑鼠移動會傾斜，鐳射膜跟著光走；「全部翻開」一張一張翻。
  *   - 十種卡面風格（星夜、櫻吹雪、黑金典藏、幻彩鐳射、冰晶、秘典塔羅、賽博霓虹、手帳水彩、水墨、極光），
  *     整個盲盒區（背景、牌背、牌面、按鈕）一起換，存在這台裝置的 localStorage「warmth.hub.bxstyle」。
@@ -33,18 +33,10 @@
     { id: 'aurora', n: '極光', s: '流動的光帶', em: 'M15.5 3.5a8.5 8.5 0 1 0 5 13.6A7 7 0 0 1 15.5 3.5z' }
   ];
   var STY_BY = {}; STYLES.forEach(function (x) { STY_BY[x.id] = x; });
-  var RAR = { R: { n: 'R', t: '稀有', st: 2 }, SR: { n: 'SR', t: '超稀有', st: 3 }, SSR: { n: 'SSR', t: '傳說', st: 4 } };
 
   function style() { var v = ''; try { v = localStorage.getItem(SKEY) || ''; } catch (e) { v = ''; } return STY_BY[v] ? v : 'star'; }
   function setStyle(v) { try { localStorage.setItem(SKEY, v); } catch (e) { /* 存不了就只換這一次 */ } }
   function hash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-  function rarity(k, c, day) {
-    if (k === 'hidden') return 'SSR';
-    if (k === 'world') return 'SR';
-    var h = hash(day + '|' + k + '|' + (c && c.id)) % 100;
-    if (k === 'mystery') return h < 8 ? 'SSR' : h < 35 ? 'SR' : 'R';
-    return h < 22 ? 'SR' : 'R';
-  }
   function emb(sty) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + STY_BY[sty].em + '"/></svg>'; }
   function today() {
     var st = ls(K.blind, {}), day = E.dayKey();
@@ -55,21 +47,20 @@
 
   // 每一張牌要的東西
   function slotsNow() {
-    var b = E.blind(S.list, Date.now()), st = today(), day = st.day;
+    var b = E.blind(S.list, Date.now()), st = today();
     return SLOTS.map(function (sl) {
       var k = sl[0], it = b[k], c = it && (it.c || it), lock = k === 'hidden' && !!c && !st.unlock;
       var hint = !c ? (k === 'newbie' ? '社群還沒有新作品' : '今天沒有') :
         k === 'persona' ? '今天的關鍵字：' + (c.allTags[0] || '神秘') :
         k === 'world' ? '目的地：' + ((D.WORLD_BY[c.worlds[0]] || {}).zh || '未知') :
         k === 'hidden' ? (lock ? '線索：同時搜尋「' + it.key.join('」和「') + '」' : '線索解開了') : sl[2];
-      return { k: k, n: sl[1], c: c || null, lock: lock, open: !!(c && st.open[k] && !lock), rar: c ? rarity(k, c, day) : 'R', hint: hint };
+      return { k: k, n: sl[1], c: c || null, lock: lock, open: !!(c && st.open[k] && !lock), hint: hint };
     });
   }
 
-  function stars(n) { var s = ''; for (var i = 0; i < n; i++) s += '★'; return s; }
   function cardHtml(x, i, sty) {
-    var c = x.c, R = RAR[x.rar];
-    var cls = 'bx-card r-' + x.rar + (x.open ? ' open' : '') + (x.lock ? ' lock' : '') + (c ? '' : ' empty');
+    var c = x.c;
+    var cls = 'bx-card' + (x.open ? ' open' : '') + (x.lock ? ' lock' : '') + (c ? '' : ' empty');
     var back = '<button type="button" class="bx-back" data-a="bx-flip" data-v="' + x.k + '"' + (c && !x.lock ? '' : ' aria-disabled="true"') +
       ' aria-label="' + esc(x.n) + (x.lock ? '（還沒解鎖）' : c ? '，點一下翻開' : '（' + esc(x.hint) + '）') + '"' + (x.open ? ' tabindex="-1"' : '') + '>' +
       '<span class="bx-pat" aria-hidden="true"></span><span class="bx-frame" aria-hidden="true"></span>' +
@@ -81,7 +72,6 @@
       var tags = (c.allTags || []).slice(0, 3).map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('');
       face = '<div class="bx-face"' + (x.open ? '' : ' aria-hidden="true"') + '>' +
         '<div class="bx-art">' + img(c) + '</div>' +
-        '<span class="bx-rar" aria-label="' + R.t + '"><b>' + R.n + '</b><i aria-hidden="true">' + stars(R.st) + '</i></span>' +
         '<span class="bx-kind">' + esc(x.n) + '</span>' +
         '<div class="bx-info"><b class="bx-name">' + esc(c.name) + '</b>' + (c.occupation || c.workName ? '<small>' + esc(clip(c.occupation || c.workName, 16)) + '</small>' : '') +
           '<p>' + esc(clip(c.tagline || c.persona || '', 34)) + '</p>' + (tags ? '<div class="bx-tags">' + tags + '</div>' : '') + '</div>' +
@@ -89,7 +79,7 @@
     }
     var acts = c ? '<div class="bx-acts"' + (x.open ? '' : ' hidden') + '><button type="button" class="bx-b pri" data-a="enter" data-id="' + esc(c.id) + '">' + (c.added ? '進入角色' : '認識 TA') + '</button><button type="button" class="bx-b" data-a="open" data-id="' + esc(c.id) + '">看資料</button></div>' : '';
     return '<div class="bx-slot" style="--i:' + i + '">' +
-      '<div class="' + cls + '" data-k="' + x.k + '" data-r="' + x.rar + '"><div class="bx-tilt"><div class="bx-in">' + back + face + '</div></div><span class="bx-fx" aria-hidden="true"></span></div>' + acts + '</div>';
+      '<div class="' + cls + '" data-k="' + x.k + '"><div class="bx-tilt"><div class="bx-in">' + back + face + '</div></div><span class="bx-fx" aria-hidden="true"></span></div>' + acts + '</div>';
   }
   function countText(L) {
     var all = L.filter(function (x) { return x.c && !x.lock; }).length, on = L.filter(function (x) { return x.open; }).length;
@@ -113,8 +103,8 @@
       '<div class="bx-head"><span class="bx-ttl">卡面風格<small>' + esc(STY_BY[sty].n + '・' + STY_BY[sty].s) + '</small></span></div>' + skinsHtml(sty) +
       '<div class="bx-bar"><span class="bx-count" aria-live="polite">' + ct.t + '</span><button type="button" class="bx-b pri bx-all" data-a="bx-all"' + (ct.left ? '' : ' disabled') + '>全部翻開</button></div>' +
       '<div class="bx-hand' + (deal && !REDUCE ? ' deal' : '') + '">' + L.map(function (x, i) { return cardHtml(x, i, sty); }).join('') + '</div>' +
-      '<div class="bx-flash" aria-hidden="true"></div></div>' +
-      '<p class="hb-note">稀有度只是卡面效果，每位角色都一樣能認識。隱藏角色的線索是兩個性格標籤：在搜尋欄或篩選裡同時選它們就會解鎖。</p>';
+      '</div>' +
+      '<p class="hb-note">隱藏角色的線索是兩個性格標籤：在搜尋欄或篩選裡同時選它們就會解鎖。</p>';
     return h;
   };
   // 離開盲盒再回來才重新發牌（換風格、收藏之類的重畫不發）
@@ -134,11 +124,11 @@
     var c = stage.querySelector('.bx-count'); if (c) c.textContent = ct.t;
     var a = stage.querySelector('.bx-all'); if (a) a.disabled = !ct.left;
   }
-  function burst(card, rar) {
+  function burst(card) {
     var fx = card.querySelector('.bx-fx'); if (!fx || REDUCE) return;
-    var n = rar === 'SSR' ? 26 : rar === 'SR' ? 18 : 12, h = '<i class="ray"></i>';
+    var n = 18, h = '<i class="ray"></i>';
     for (var i = 0; i < n; i++) {
-      var a = Math.round(i * 360 / n + Math.random() * 14), d = Math.round(70 + Math.random() * (rar === 'SSR' ? 110 : 70)), s = (3 + Math.random() * 4).toFixed(1);
+      var a = Math.round(i * 360 / n + Math.random() * 14), d = Math.round(70 + Math.random() * 80), s = (3 + Math.random() * 4).toFixed(1);
       h += '<i class="pt" style="--a:' + a + 'deg;--d:' + d + 'px;--s:' + s + 'px;--t:' + (0.55 + Math.random() * 0.5).toFixed(2) + 's"></i>';
     }
     fx.innerHTML = h; fx.classList.remove('go'); void fx.offsetWidth; fx.classList.add('go');
@@ -146,7 +136,7 @@
   }
   function flip(card, quick) {
     if (!card || card.classList.contains('open') || card.classList.contains('busy')) return false;
-    var k = card.getAttribute('data-k'), rar = card.getAttribute('data-r') || 'R';
+    var k = card.getAttribute('data-k');
     if (card.classList.contains('empty')) { toast(k === 'newbie' ? '社群還沒有新作品，明天再來看看' : '今天這一格沒有角色'); return false; }
     if (card.classList.contains('lock')) {
       card.classList.remove('nope'); void card.offsetWidth; card.classList.add('nope');
@@ -159,8 +149,7 @@
       card.classList.remove('charge'); card.classList.add('open');
       var face = card.querySelector('.bx-face'); if (face) face.removeAttribute('aria-hidden');
       var bk = card.querySelector('.bx-back'); if (bk) bk.setAttribute('tabindex', '-1');
-      burst(card, rar);
-      if (rar === 'SSR' && stage && !REDUCE) { var f = stage.querySelector('.bx-flash'); if (f) { f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); } }
+      burst(card);
     }, wait);
     setTimeout(function () {
       card.classList.remove('busy');

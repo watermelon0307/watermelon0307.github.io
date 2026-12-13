@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* 角色中心 · 角色盲盒 · 在真的瀏覽器裡走一遍（Playwright／Chromium）
    用法：node tools/hub-test/blind.e2e.mjs（HUB_SHOTS=資料夾 可以指定截圖位置）
-   做的事（手機 390 寬、iPad 橫放 1180 寬各一次）：發牌、五張牌、點一下先抖再翻、光和粒子、翻開存起來、牌下面的按鈕、
+   做的事（手機 390 寬、iPad 橫放 1180 寬各一次）：發牌、五張牌、不分稀有度、點一下先抖再翻、光和粒子、牌面字底半透明、翻開存起來、牌下面的按鈕、
    跟著手指傾斜、隱藏角色沒解鎖不翻、全部翻開、十種卡面風格（每種都不一樣、會存）、離開再回來、名字裡的 HTML 不會變標籤。 */
 import { createServer } from 'node:http';
 import { createReadStream, mkdirSync, mkdtempSync, statSync } from 'node:fs';
@@ -62,7 +62,7 @@ const shot = async (p, name) => { shotN++; await sleep(400); await p.screenshot(
 async function until(fn, label, ms) { const t0 = Date.now(); let v; while (Date.now() - t0 < (ms || 10000)) { try { v = await fn(); } catch (e) { v = null; } if (v) return v; await sleep(150); } ok(false, label + '（逾時）'); return v; }
 
 /* ================= 角色盲盒 ================= */
-const state = (hf) => hf.evaluate(() => [...document.querySelectorAll('.bx-card')].map((c) => ({ k: c.dataset.k, r: c.dataset.r, open: c.classList.contains('open'), lock: c.classList.contains('lock'), empty: c.classList.contains('empty'), acts: !!(c.parentNode.querySelector('.bx-acts') && !c.parentNode.querySelector('.bx-acts').hidden) })));
+const state = (hf) => hf.evaluate(() => [...document.querySelectorAll('.bx-card')].map((c) => ({ k: c.dataset.k, open: c.classList.contains('open'), lock: c.classList.contains('lock'), empty: c.classList.contains('empty'), acts: !!(c.parentNode.querySelector('.bx-acts') && !c.parentNode.querySelector('.bx-acts').hidden) })));
 async function blind(w, h, label) {
   console.log('\n角色盲盒（' + label + ' ' + w + '×' + h + '）');
   const { ctx, p, errs } = await open(w, h);
@@ -76,7 +76,7 @@ async function blind(w, h, label) {
   ok(S.length === 5, '五張牌', S.map((x) => x.k));
   ok(S.every((x) => !x.open), '一開始全部蓋著', S);
   const hid = S.find((x) => x.k === 'hidden');
-  ok(!hid || hid.r === 'SSR', '隱藏角色是 SSR', hid);
+  ok(await hf.evaluate(() => !document.querySelector('.bx-rar, .bx-card[data-r], .bx-flash')), '不分稀有度：沒有 R／SR／SSR 標籤');
   ok((await hf.evaluate(() => document.querySelectorAll('.bx-sk').length)) === 10, '十種卡面風格可以選');
   ok((await hf.evaluate(() => document.querySelector('.bx-stage').dataset.sk)) === 'star', '預設風格：星夜');
   const over = await hf.evaluate(() => { const r = document.getElementById('lbroot'); return r.scrollWidth > r.clientWidth + 1; });
@@ -95,8 +95,9 @@ async function blind(w, h, label) {
   S = await state(hf);
   const f1 = S.find((x) => x.k === first.k);
   ok(f1.open && f1.acts, '翻開後：牌下面有「認識 TA」「看資料」', f1);
-  const face = await hf.evaluate((k) => { const c = document.querySelector('.bx-card[data-k="' + k + '"]'); return { name: c.querySelector('.bx-name').textContent, hid: c.querySelector('.bx-face').getAttribute('aria-hidden'), rar: c.querySelector('.bx-rar b').textContent }; }, first.k);
-  ok(face.name && face.hid == null && /^(R|SR|SSR)$/.test(face.rar), '牌面有名字和稀有度，讀螢幕的軟體讀得到', face);
+  const face = await hf.evaluate((k) => { const c = document.querySelector('.bx-card[data-k="' + k + '"]'); const bg = getComputedStyle(c.querySelector('.bx-info')).backgroundImage, al = (bg.match(/rgba\([^)]*,\s*([\d.]+)\)/g) || []).map((x) => +x.replace(/.*,\s*([\d.]+)\)$/, '$1')); return { name: c.querySelector('.bx-name').textContent, hid: c.querySelector('.bx-face').getAttribute('aria-hidden'), max: Math.max(...al) }; }, first.k);
+  ok(face.name && face.hid == null, '牌面有名字，讀螢幕的軟體讀得到', face);
+  ok(face.max <= 0.6, '牌面下面的字底是半透明的（看得到圖）', face);
   ok((await hf.evaluate(() => JSON.parse(localStorage.getItem('warmth.hub.blind')).open)) [first.k] === 1, '翻過的存起來');
   ok(/今天翻開 1 \//.test(await hf.evaluate(() => document.querySelector('.bx-count').textContent)), '計數：今天翻開 1 張');
   // 傾斜
