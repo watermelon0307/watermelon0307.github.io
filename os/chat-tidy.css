@@ -1,0 +1,99 @@
+/* 聊天室：封檔線、內心獨白、補記一則、聊天日曆（os/chat-tidy.js；模板在 Main.dc.html 的 m.xSeal、m.osOn 區塊） */
+
+/* ---------- 封檔線：一條虹彩細線，中間一顆小膠囊 ---------- */
+.xz-seal { align-self: stretch; display: flex; align-items: center; gap: 10px; padding: 4px 2px; }
+.xz-ln { flex: 1; min-width: 14px; height: 1px; background: linear-gradient(90deg, rgba(143, 184, 255, 0), rgba(143, 184, 255, .75) 45%, rgba(180, 156, 255, .75) 75%, rgba(255, 159, 207, .7)); }
+.xz-ln:last-child { transform: scaleX(-1); }
+.xz-seal-b { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px 0 10px; border: 0; border-radius: 15px; cursor: pointer;
+  color: inherit; background: rgba(127, 140, 170, .12); box-shadow: inset 0 0 0 1px rgba(127, 140, 170, .24);
+  font: 600 11.5px/1 -apple-system, "PingFang TC", "Noto Sans TC", system-ui, sans-serif; letter-spacing: .08em; -webkit-tap-highlight-color: transparent; transition: background .2s, transform .15s; }
+.xz-seal-b::after { content: ''; position: absolute; inset: -8px 0; }   /* 點得到的範圍補到 44px 高 */
+.xz-seal-b:active { transform: scale(.97); background: rgba(143, 184, 255, .2); }
+.xz-seal-b:focus-visible { outline: 2px solid #8FB8FF; outline-offset: 2px; }
+.xz-seal-b svg { flex: none; opacity: .85; }
+.xz-seal-b b { font-weight: 750; }
+.xz-seal-b small { font-size: 10.5px; letter-spacing: .02em; opacity: .72; }
+html.wk-night .xz-seal-b { color: rgba(222, 230, 246, .82); background: rgba(190, 215, 255, .08); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .2); }
+
+/* ---------- 內心獨白：泡泡下方一條折起來的小字，展開是虛線框的心裡話 ---------- */
+.xz-os { position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; max-width: min(260px, 100%); min-height: 26px; margin: 0 2px; padding: 3px 10px 3px 7px;
+  border: 1px dashed transparent; border-radius: 13px; background: transparent; cursor: pointer; text-align: left;
+  font: 500 12px/1.5 -apple-system, "PingFang TC", "Noto Sans TC", system-ui, sans-serif; -webkit-tap-highlight-color: transparent; transition: background .2s, border-color .2s; }
+.xz-os::after { content: ''; position: absolute; inset: -9px 0; }
+.xz-os:focus-visible { outline: 2px solid #8FB8FF; outline-offset: 1px; }
+.xz-os svg { flex: none; opacity: .8; }
+.xz-os-lb { font-weight: 700; letter-spacing: .06em; opacity: .8; }
+.xz-os.xz-open { padding: 6px 12px 7px 9px; border-color: rgba(127, 140, 170, .45); background: rgba(127, 140, 170, .08); }
+.xz-os-tx { flex-basis: 100%; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; color: var(--cr-ink, #2C3242); animation: xz-in .28s ease both; }
+html.wk-night .xz-os.xz-open { border-color: rgba(190, 215, 255, .3); background: rgba(190, 215, 255, .06); }
+html.wk-night .xz-os-tx { color: rgba(236, 241, 251, .92); }
+@keyframes xz-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+
+/* ---------- 補記一則 ---------- */
+.xz-ta { display: block; margin-top: 12px; resize: none; line-height: 1.55; }
+.xz-when[hidden] { display: none; }
+
+/* ---------- 生成記憶的草稿 ---------- */
+.xz-memo { margin-top: 2px; }
+.xz-mi { margin-top: 12px; padding: 10px; border-radius: 18px; background: var(--c-fill, rgba(255, 255, 255, .05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .1)); }
+.xz-mi .xm-ta { display: block; resize: none; line-height: 1.55; }
+.xz-mk { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.xz-mk .xm-chips { flex: 1; min-width: 0; display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+.xz-mk .xm-chips::-webkit-scrollbar { display: none; }
+.xz-mk .xm-chip { flex: none; min-height: 34px; padding: 0 11px !important; font-size: 12px !important; }
+.xz-memo .xz-mx { flex: none; width: 44px; height: 44px; margin: -5px -4px -5px 0; display: flex; align-items: center; justify-content: center; border-radius: 22px; color: var(--c-ink-3, #8A99C2); }
+.xz-memo .xz-mx svg { width: 17px; height: 17px; }
+.xz-memo .xm-note { margin: 10px 4px 0; font-size: 11.5px; line-height: 1.6; }
+
+/* ---------- 聊天日曆（在 chat-menu 的抽屜裡；顏色跟著聊天排版的色票 --c-*，沒有色票時是深色玻璃） ---------- */
+.xz-cal { margin: 2px 2px 0; --xz-acc: var(--c-acc, #8FB8FF); }
+.xz-cal .xz-hd { display: flex; align-items: center; gap: 8px; }
+.xz-cal .xz-nav { flex: none; width: 44px; height: 44px; border-radius: 22px; font-size: 22px; line-height: 1; color: var(--c-ink, #D5DEF3); background: var(--c-fill, rgba(255, 255, 255, .06)); transition: background .2s, transform .15s; }
+.xz-cal .xz-nav:active { transform: scale(.94); background: var(--c-fill-2, rgba(143, 184, 255, .18)); }
+.xz-cal .xz-nav:disabled { opacity: .28; cursor: default; }
+.xz-mon { flex: 1; min-width: 0; text-align: center; }
+.xz-mon b { display: block; font-size: 16px; font-weight: 700; letter-spacing: .06em; color: var(--c-ink, #EEF2FB); }
+.xz-mon small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--c-ink-3, #8A99C2); }
+.xz-wd, .xz-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.xz-wd { margin: 14px 0 6px; }
+.xz-wd span { text-align: center; font-size: 11px; font-weight: 600; letter-spacing: .08em; color: var(--c-ink-3, #7F8EB6); }
+.xz-cal .xz-c { aspect-ratio: 1; min-height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 12px; color: var(--c-ink-3, #6F7EA6); font-style: normal; }
+.xz-cal .xz-c b { font-size: 13.5px; font-weight: 500; }
+.xz-cal .xz-c small { font-size: 9.5px; font-weight: 600; opacity: .8; }
+.xz-cal button.xz-c { color: var(--c-ink, #EEF2FB); transition: transform .15s; }
+.xz-cal button.xz-c b { font-weight: 700; }
+.xz-cal button.xz-c:active { transform: scale(.92); }
+.xz-cal .xz-l1, .xz-lg .xz-l1 { background: color-mix(in srgb, var(--xz-acc) 16%, transparent); }
+.xz-cal .xz-l2, .xz-lg .xz-l2 { background: color-mix(in srgb, var(--xz-acc) 34%, transparent); }
+.xz-cal .xz-l3, .xz-lg .xz-l3 { background: color-mix(in srgb, var(--xz-acc) 58%, transparent); }
+.xz-cal .xz-l4, .xz-lg .xz-l4 { background: var(--xz-acc); }
+.xz-cal button.xz-l4 { color: var(--c-on-acc, #0B0A24); box-shadow: 0 6px 14px -8px var(--xz-acc); }
+.xz-cal .xz-today { box-shadow: inset 0 0 0 1.5px #CDB58A; }
+.xz-cal button.xz-l4.xz-today { box-shadow: inset 0 0 0 1.5px #CDB58A, 0 6px 14px -8px var(--xz-acc); }
+.xz-ft { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: 12px; font-size: 11.5px; color: var(--c-ink-3, #8A99C2); }
+.xz-lg { display: inline-flex; align-items: center; gap: 4px; }
+.xz-lg i { width: 12px; height: 12px; border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .xz-os-tx { animation: none; }
+  .xz-seal-b, .xz-cal .xz-nav, .xz-cal button.xz-c { transition: none; }
+}
+
+/* ---------- 回看想起：思路卡片裡可以點的記憶 ---------- */
+.xt-mems .xz-mem { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 7px 6px 7px 10px; border: 0; font: inherit; font-size: 12.5px; line-height: 18px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: opacity .18s ease, transform .16s ease; }
+.xt-mems .xz-mem:active { transform: scale(.985); }
+.xt-mems .xz-mem:focus-visible { outline: 2px solid var(--c-acc, #8FB8FF); outline-offset: 2px; }
+.xz-mem .xz-mt { flex: 1; min-width: 0; }
+.xz-mem .xz-mgo { flex: none; opacity: .38; }
+.xz-mem .xz-mtag { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-style: normal; font-weight: 700; letter-spacing: .04em; line-height: 16px; color: #A8791C; background: rgba(205, 181, 138, .2); box-shadow: inset 0 0 0 1px rgba(205, 181, 138, .42); }
+html.wk-night .xz-mem .xz-mtag { color: #E3CDA4; background: rgba(205, 181, 138, .14); }
+.xz-mem.xz-marked .xz-mt { opacity: .5; text-decoration: line-through; text-decoration-thickness: 1px; }
+.xm-peek .xz-rq { margin-top: 8px; padding: 10px 12px; border-radius: 14px; background: var(--c-fill, rgba(255, 255, 255, .05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .1)); color: var(--c-ink, #E8EDF6); font-size: 14px; line-height: 1.6; }
+.xz-rcs { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.xz-rc { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; min-height: 58px; padding: 11px 14px; border: 0; border-radius: 18px; font: inherit; text-align: left; cursor: pointer; background: var(--c-fill, rgba(255, 255, 255, .05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .1)); color: var(--c-ink, #E8EDF6); -webkit-tap-highlight-color: transparent; transition: transform .16s ease, background .18s ease; }
+.xz-rc:active { transform: scale(.985); background: var(--c-fill-2, rgba(255, 255, 255, .09)); }
+.xz-rc b { font-size: 14.5px; font-weight: 700; }
+.xz-rc.bad b { color: #D2556A; }
+.xz-rc span { font-size: 12px; line-height: 1.55; color: var(--c-ink-3, #8A99C2); }
+.xz-rn { margin: 12px 4px 0; font-size: 12.5px; line-height: 1.6; }
+@media (prefers-reduced-motion: reduce) { .xt-mems .xz-mem, .xz-rc { transition: none; } }

@@ -77,8 +77,8 @@
 @media (prefers-reduced-motion: reduce) { .xm-card, .xm-dim, .xm-pressing { transition: none; } }
 
 /* 聊天設定 */
-.xm-sec { display: flex; align-items: baseline; gap: 8px; margin: 14px 4px 8px; font-size: 12.5px; font-weight: 800; color: #CFDBF6; }
-.xm-sec em { font-style: normal; font-size: 11px; font-weight: 600; color: #7F8EB6; }
+.xm-sec { display: flex; align-items: baseline; gap: 8px; margin: 14px 4px 8px; font-size: 12.5px; font-weight: 800; color: #CFDBF6; white-space: nowrap; }   /* 標題不折行（說明長的時候，標題以前會被擠成一個字一行） */
+.xm-sec em { min-width: 0; white-space: normal; font-style: normal; font-size: 11px; font-weight: 600; color: #7F8EB6; }
 .xm-chip small { display: block; font-size: 10.5px; font-weight: 600; opacity: .7; line-height: 1.2; }
 .xm-chip:has(small) { min-height: 46px; padding: 4px 12px !important; text-align: left; }
 .xm-fld select { width: 100%; height: 46px; padding: 0 12px; border: 0; border-radius: 14px; background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .16); color: #EEF2FB; font: inherit; font-size: 14px; color-scheme: dark; }

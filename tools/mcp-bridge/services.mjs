@@ -13,7 +13,7 @@
 //
 // 環境變數
 //   WARMTH_BRIDGE_TOKEN     橋接器的 token（也可以用 --token）。萬物互聯裡那台 Server 的 Bearer Token 填同一組
-//   WARMTH_PYTHON           要用哪個 python（預設 python3；建議用那台 Server 自己的虛擬環境）
+//   WARMTH_PYTHON           要用哪個 python（預設 python3，Windows 是 python；那個資料夾裡有 .venv 的會自己用它）
 //   WARMTH_MEITUAN_DIR      你 clone 的 LewisChen1219/Meituan-Mcp-Server-WIP 資料夾
 //   WARMTH_BILI_DIR         你 clone 的 L-Chris/bilibili-mcp 資料夾
 //   sessdata / bili_jct / buvid3   （選填）B 站 Cookie，L-Chris 那台發評論才需要；原樣傳給它
@@ -47,11 +47,12 @@ const words = (s) => String(s || '').trim().split(/\s+/).filter(Boolean);
 //   os      只能在哪個作業系統跑
 //   cmd(o)  啟動指令；o = { dir, py, env }
 //   env(o)  另外要給那台 Server 的環境變數；回字串＝錯誤，不啟動
+//   timeout 橋接器等一則請求最多幾秒（預設 120）；要跟工具市集那張卡的「連線逾時」一起改
 export const SERVICES = {
   meituan: {
     name: '美團外賣（H5 自動化，社群／非官方）',
     repo: 'https://github.com/LewisChen1219/Meituan-Mcp-Server-WIP',
-    port: 8791, dirEnv: 'WARMTH_MEITUAN_DIR', entry: 'server.py',
+    port: 8791, dirEnv: 'WARMTH_MEITUAN_DIR', entry: 'server.py', venv: true,
     need: ['auth_meituan.json（先跑 save_auth_meituan.py 手動登入）'],
     cmd: (o) => [o.py, join(o.dir, 'server.py')],
     check: (dir) => existsSync(join(dir, 'auth_meituan.json')) ? '' : '還沒有 auth_meituan.json：先在那個資料夾跑 python save_auth_meituan.py 登入一次'
@@ -59,7 +60,7 @@ export const SERVICES = {
   bili: {
     name: 'bilibili（L-Chris，社群／非官方）',
     repo: 'https://github.com/L-Chris/bilibili-mcp',
-    port: 8792, dirEnv: 'WARMTH_BILI_DIR', entry: 'server.py',
+    port: 8792, dirEnv: 'WARMTH_BILI_DIR', entry: 'server.py', venv: true,
     need: ['選填：sessdata、bili_jct、buvid3（發評論才需要）'],
     cmd: (o) => [o.py, join(o.dir, 'server.py')],
     check: () => ''
@@ -75,7 +76,7 @@ export const SERVICES = {
   'wechat-win': {
     name: '微信電腦版（1052666/WeChat-MCP-Server，社群／非官方，只限 Windows）',
     repo: 'https://github.com/1052666/WeChat-MCP-Server',
-    port: 8794, dirEnv: 'WARMTH_WECHAT_DIR', entry: join('src', 'mcp_server.py'), os: 'win32',
+    port: 8794, dirEnv: 'WARMTH_WECHAT_DIR', entry: join('src', 'mcp_server.py'), os: 'win32', venv: true,
     need: ['Windows 10／11、已登入的電腦版微信', 'pip install -r requirements.txt'],
     cmd: (o) => [o.py, join(o.dir, 'src', 'mcp_server.py')],
     check: () => '它是操作微信視窗的自動化（不是官方介面）；作者自己寫明中文訊息可能變亂碼'
@@ -112,7 +113,7 @@ export const SERVICES = {
   douyin2: {
     name: '抖音（pazwusimple-netizen/douyin-mcp，社群／非官方）',
     repo: 'https://github.com/pazwusimple-netizen/douyin-mcp',
-    port: 8798, dirEnv: 'WARMTH_DOUYIN2_DIR', entry: 'main.py', venv: true,
+    port: 8798, dirEnv: 'WARMTH_DOUYIN2_DIR', entry: 'main.py', venv: true, timeout: 600,   // 語音轉文字、批量轉寫要好幾分鐘
     need: ['Python 3.12 以上，在那個資料夾 uv sync && uv run playwright install chromium', '登入：在那個資料夾跑 uv run login.py，用抖音 App 掃碼（Cookie 存在 ~/.config/douyinmcp/cookies.txt）', '選填：語音轉文字要 ASR_PROVIDER＋ASR_API_KEY（用你自己的 ASR 帳號，會計費）'],
     cmd: (o) => [o.py, join(o.dir, 'main.py')],
     check: () => {
@@ -123,7 +124,7 @@ export const SERVICES = {
   xhs: {
     name: '小紅書（haoyu-haoyu/xhs-mcp，社群／非官方，唯讀）',
     repo: 'https://github.com/haoyu-haoyu/xhs-mcp',
-    port: 8799, dirEnv: 'WARMTH_XHS_DIR', entry: 'server.py', venv: true,
+    port: 8799, dirEnv: 'WARMTH_XHS_DIR', entry: 'server.py', venv: true, timeout: 180,   // 好幾個關鍵字時，每個之間它自己會等 5～10 秒
     need: ['Python 3.10 以上：pip install mcp playwright httpx tenacity xhshow browser-cookie3，再 playwright install chromium', '登入：連上之後在萬物互聯跑 xhs_login（action=qrcode，只有你自己能用），電腦上會開一個瀏覽器讓你掃碼'],
     cmd: (o) => [o.py, join(o.dir, 'server.py')],
     check: (dir) => existsSync(join(dir, 'config', 'cookies.json')) ? '' : '還沒登入過：連上之後在萬物互聯跑 xhs_login（action=qrcode），用小紅書 App 掃電腦上跳出來的瀏覽器'
@@ -168,13 +169,15 @@ export function plan(argv, env, platform = process.platform) {
       abs = resolve(dir);
       if (!existsSync(join(abs, s.entry))) { errors.push(n + '：' + abs + ' 裡找不到 ' + s.entry); continue; }
     }
-    const py = env.WARMTH_PYTHON || (s.venv && abs && venvPy(abs)) || 'python3';
+    // Windows 上通常只有 python（python3 會打開 Microsoft Store 的空殼）
+    const py = env.WARMTH_PYTHON || (s.venv && abs && venvPy(abs)) || (platform === 'win32' ? 'python' : 'python3');
     const o = { dir: abs, py, env };
     const extra = s.env ? s.env(o) : {};
     if (typeof extra === 'string') { errors.push(n + '：' + extra); continue; }
     const warn = s.check(abs);
     const args = [BRIDGE, '--port', String(s.port)];
     if (token) args.push('--token', token);
+    if (s.timeout) args.push('--timeout', String(s.timeout));
     args.push('--', ...s.cmd(o));
     out.push({ key: n, name: s.name, port: s.port, cwd: abs || process.cwd(), args, env: extra, warn, url: 'http://localhost:' + s.port + '/mcp' });
   }

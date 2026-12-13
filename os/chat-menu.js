@@ -270,6 +270,9 @@
       if (txt) acts.push(act('rel', '搜尋相關', IC.search));
       if (sid && txt) acts.push(act('book', '摘句本', IC.book));
       if (sid) acts.push(act('back', '回溯到這裡', IC.back));
+      // 其他模組加的格子（封檔線、補記一則……chat-tidy.js）：inst.__xmExt＝[{ key, icon, cls, label(c) → 文字或空字串, run(c) }]
+      var head = [];   // top＝排在最前面（語音訊息的從頭播放、轉成文字……voice-skin.js）
+      (inst.__xmExt || []).forEach(function (x) { try { var lb = x.label({ who: who, m: m, sid: sid, txt: txt, ch: ch, mine: mine }); if (lb) (x.top ? head : acts).push(act('x-' + x.key, lb, x.icon, x.cls)); } catch (er) { /* 這一格不畫 */ } });
       // 檢舉 AI 生成的內容（商店政策：AI 生成內容要能在 App 內直接檢舉）：TA 說的每一則都有，不限有沒有 turn
       if (!mine && txt) acts.push(act('report', '檢舉這則', IC.flag, 'bad'));
       if (sid) acts.push(act('del', '刪除訊息', IC.del, 'bad'));
@@ -278,7 +281,7 @@
       var html = '<div class="xm-peek"><b>' + esc(name) + '</b><p' + pk + '>' + esc(String(txt || (m.pic ? '［照片］' : m.type === 'stk' ? '［表情］' : '［訊息］')).slice(0, 160)) + '</p>' + (m.sub && !mine ? '<p class="xm-sub" lang="zh-Hant-TW">' + esc(String(m.sub).slice(0, 160)) + '</p>' : '') + '</div>' +
         (sid ? '<div class="xm-reacts" role="group" aria-label="表情回應">' + REACTS.map(function (r, i) { return '<button type="button" data-xm="react" data-r="' + r + '" aria-pressed="' + (mineReact === r) + '"' + (i === 0 ? ' data-first' : '') + '>' + r + '</button>'; }).join('') + '</div>' : '') +
         '<div class="xm-variants" hidden></div>' +
-        '<div class="xm-acts">' + acts.join('') + '</div>' +
+        '<div class="xm-acts">' + head.concat(acts).join('') + '</div>' +
         (!sid && !m.failed ? '<p class="xm-note">這則還在送出中，等一下再長按就有更多選項。</p>' : '');
       var sh = openSheet(html, '訊息選單', function (k, b) { run(k, b, who, m, sid, txt, ch); });
       if (!mine && sid && m.turn) variants(sh, who, m);
@@ -364,6 +367,7 @@
         api('/api/turns/' + encodeURIComponent(m.turn) + '/variant', { body: { variant: vv } }).then(function () { if (box && box.__paint) box.__paint(vv); return reload(who); }).catch(function (e) { flash('換不了：' + e.message); });
         return;
       }
+      if (/^x-/.test(k)) { var ext = (inst.__xmExt || []).filter(function (x) { return 'x-' + x.key === k; })[0]; if (ext) ext.run({ who: who, m: m, sid: sid, txt: txt, ch: ch, mine: m.from === 'me' }); return; }
       if (inst.__xops && typeof inst.__xops[k] === 'function' && /^(part|multi|upto|info|cont|mem|nomem|shot)$/.test(k)) { inst.__xops[k]({ who: who, m: m, sid: sid, txt: txt, ch: ch }); return; }
       if (k === 'quote') {
         closeSheet();
@@ -618,7 +622,8 @@
         var st = conv.settings || {}, d = ch.data || {}, mm = d.model || {};
         var nl0 = nlOf(ch), draft = { mode: st.mode || 'chat', ctx: Number(st.contextSize) || 40, prov: mm.providerId || '', model: mm.model || '', pro: proLevel(d), nl: nl0 ? nl0.code : 'zh', subs: subsHidden(ch) ? 'off' : 'on', fit: d.speech && d.speech.fit === 'strict' ? 'strict' : 'std',
           // 連發、思路、選項卡、聯網搜索（chat-live.js；12/11）：存在對話的 settings，沒設定＝開／自動
-          burst: st.burst === 'manual' || st.burst === 'off' ? st.burst : 'auto', think: st.think === false ? 'off' : 'on', choices: st.choices === false ? 'off' : 'on', web: st.web === false ? 'off' : 'on' };
+          burst: st.burst === 'manual' || st.burst === 'off' ? st.burst : 'auto', think: st.think === false ? 'off' : 'on', memShow: st.memShow === false ? 'off' : 'on', choices: st.choices === false ? 'off' : 'on', web: st.web === false ? 'off' : 'on',
+          os: st.os === false ? 'off' : 'on', quiet: st.quiet === true ? 'on' : 'off' };   // 內心獨白、靜默模式（chat-tidy.js；12/13）
         var NLS = [['zh', '中文']].concat(NLO.map(function (c) { return [c, NLN[c][0]]; }));
         var list = (pr && pr.providers) || [];
         var chips = function (name, items, cur) { return '<div class="xm-chips" role="group">' + items.map(function (x) { return '<button type="button" class="xm-chip" data-xm="set" data-k="' + name + '" data-v="' + x[0] + '" aria-pressed="' + (String(x[0]) === String(cur)) + '">' + esc(x[1]) + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</button>'; }).join('') + '</div>'; };
@@ -633,6 +638,10 @@
             '<div class="xm-sec">記得多少對話<em>越多越懂上下文，也越花用量</em></div>' + chips('ctx', CTX, draft.ctx) +
             '<div class="xm-sec">連發<em>' + (draft.burst === 'manual' ? '你傳完幾則按「說完了」，TA 才一起回' : draft.burst === 'off' ? '你每傳一則 TA 就回一則' : 'TA 看你最後一句像不像說完了、還在不在打字，自動決定等多久再一起回') + '</em></div>' + chips('burst', [['auto', '自動判斷'], ['manual', '按「說完了」才回'], ['off', '每則都回']], draft.burst) +
             '<div class="xm-sec">思路<em>回覆上方折起來的「TA 心裡怎麼想、想起了什麼」</em></div>' + chips('think', [['on', '顯示'], ['off', '不要']], draft.think) +
+            (draft.think !== 'off' ? '<div class="xm-sec">想起的記憶<em>' + (draft.memShow === 'off' ? 'TA 照樣記得、照樣會想，只是回覆上方不寫「想起了一段記憶」' : '回覆上方會寫「想起了幾段記憶」，點開看是哪幾段') + '</em></div>' + chips('memShow', [['on', '顯示'], ['off', '不顯示']], draft.memShow) : '') +
+            '<div class="xm-sec">內心獨白<em>TA 沒說出口的那一句，折在泡泡下方，點一下才看得到</em></div>' + chips('os', [['on', '顯示'], ['off', '不要']], draft.os) +
+            '<div class="xm-sec">靜默模式<em>' + (draft.quiet === 'on' ? '開著：接下來說的話都不會整理進長期記憶' : '想聊點不想被記住的事時打開') + '</em></div>' + chips('quiet', [['off', '關'], ['on', '開，先不要記']], draft.quiet) +
+            (inst.__voiceSkin ? '<div class="xm-sec">語音條<em>語音訊息那一條的樣子：皮膚、角色色系，或自己調</em></div><div class="xm-chips"><button type="button" class="xm-chip" data-xm="vskin">' + esc(inst.__voiceSkinName ? inst.__voiceSkinName(who) : '選樣式') + ' ›</button></div>' : '') +
             '<div class="xm-sec">選項卡<em>TA 有時會出題讓你選</em></div>' + chips('choices', [['on', '開'], ['off', '關']], draft.choices) +
             '<div class="xm-sec">聯網搜索<em>' + (draft.web === 'on' ? '問到新聞、事實時 TA 會上網查，卡片寫清楚引用了哪條' : 'TA 不會上網查資料') + '</em></div>' + chips('web', [['on', '開'], ['off', '關']], draft.web) +
             '<div class="xm-sec">主動找你<em>可隨時改；深夜與你說晚安後不會打擾</em></div>' + chips('pro', proItems(), draft.pro) +
@@ -651,6 +660,7 @@
         var el = openSheet(paint(), '聊天設定', function (k, b) {
           if (k === 'set' && b.getAttribute('data-k') === 'pro' && b.getAttribute('data-v') === 'more' && proLocked() && draft.pro !== 'more') { flash('「常常」（每天超過 4 次）是會員功能，開通會員（晨曦以上）就能用'); return; }
           if (k === 'set') { var key = b.getAttribute('data-k'), val = b.getAttribute('data-v'); draft[key] = key === 'ctx' ? +val : val; var sel = sheet.querySelector('[data-in="prov"]'); if (sel) draft.prov = sel.value; sheet.querySelector('.xm-card').innerHTML = paint(); return; }
+          if (k === 'vskin') { closeSheet(); inst.__voiceSkin(who); return; }
           if (k === 'style') { closeSheet(); window.YWWriteStyle.open(who); return; }
           if (k === 'rel') { closeSheet(); inst.__relSheet(who); return; }
           if (k === 'unf') { closeSheet(); inst.__unfriendChar(who); return; }
@@ -680,10 +690,10 @@
           if ((draft.fit === 'strict') !== (d.speech && d.speech.fit === 'strict')) cdata.speech = Object.assign({}, d.speech || {}, { fit: draft.fit === 'strict' ? 'strict' : undefined });
           closeSheet();
           Promise.all([
-            api('/api/conversations/' + encodeURIComponent(conv.id), { method: 'PUT', body: { settings: { mode: draft.mode, contextSize: draft.ctx, burst: draft.burst, think: draft.think !== 'off', choices: draft.choices !== 'off', web: draft.web !== 'off' } } }),
+            api('/api/conversations/' + encodeURIComponent(conv.id), { method: 'PUT', body: { settings: { mode: draft.mode, contextSize: draft.ctx, burst: draft.burst, think: draft.think !== 'off', memShow: draft.memShow !== 'off', choices: draft.choices !== 'off', web: draft.web !== 'off', os: draft.os !== 'off', quiet: draft.quiet === 'on' } } }),
             api('/api/characters/' + encodeURIComponent(ch.id), { method: 'PUT', body: { data: cdata } })
           ]).then(function (r) {
-            if (r[0] && r[0].settings) conv.settings = r[0].settings; else conv.settings = Object.assign({}, conv.settings, { mode: draft.mode, contextSize: draft.ctx, burst: draft.burst, think: draft.think !== 'off', choices: draft.choices !== 'off', web: draft.web !== 'off' });
+            if (r[0] && r[0].settings) conv.settings = r[0].settings; else conv.settings = Object.assign({}, conv.settings, { mode: draft.mode, contextSize: draft.ctx, burst: draft.burst, think: draft.think !== 'off', memShow: draft.memShow !== 'off', choices: draft.choices !== 'off', web: draft.web !== 'off', os: draft.os !== 'off', quiet: draft.quiet === 'on' });
             if (r[1] && r[1].data) ch.data = r[1].data; else ch.data = Object.assign({}, ch.data, cdata);
             flash('已儲存聊天設定'); try { inst.setState({}); } catch (e) { /* 略過 */ }
           }, function (e) { flash('沒有存成功：' + e.message); });

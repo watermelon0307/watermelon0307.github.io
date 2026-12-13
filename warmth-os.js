@@ -484,8 +484,8 @@
     pill.type = "button";
     pill.className = "wos-pill";
     pill.hidden = true;
-    pill.setAttribute("aria-label", "回到 WARMTH OS 桌面");
     pill.innerHTML = ICON + "<span>回桌面</span>";
+    pillLabel();
     pill.addEventListener("click", () => leaveLegacy());
 
     document.body.append(layer, pill);
@@ -1569,6 +1569,16 @@
     if (page) nav(/\.html/.test(page) ? new URL(page, OS_BASE).href : urlOf(page), {});
   }
 
+  // 右上角那顆鍵：平常是「回桌面」；通話畫面上是「縮小」（電話不掛，回到剛才的畫面，上面浮著通話浮窗 os/call-pill.js）
+  const ICON_MIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM12.5 12.5H18V17h-5.5z"/></svg>';
+  function pillLabel() {
+    if (!pill) return;
+    const on = /^#\/call\//.test(location.hash), was = pill.getAttribute("data-m") === "1";
+    if (pill.firstChild && on === was && pill.hasAttribute("aria-label")) return;
+    pill.setAttribute("data-m", on ? "1" : "0");
+    pill.setAttribute("aria-label", on ? "縮小通話，回到剛才的畫面（電話不會掛）" : "回到 WARMTH OS 桌面");
+    pill.innerHTML = (on ? ICON_MIN : ICON) + "<span>" + (on ? "縮小" : "回桌面") + "</span>";
+  }
   /** 收起桌面，借舊 App 的系統畫面用一下（只在 openApp 允許的路由） */
   function hide() {
     build();
@@ -1580,6 +1590,7 @@
     else done();
     pill.hidden = !html.classList.contains("wos-legacy");
     html.classList.toggle("wos-oncall", /^#\/call\//.test(location.hash));
+    pillLabel();
   }
 
   /** 打開舊 App 的系統畫面（來電、AI 與語音…）；離開那個畫面就自動回到 WARMTH OS。其他路由不再開舊介面 */
@@ -1613,6 +1624,7 @@
   }
   function onRoute() {
     html.classList.toggle("wos-oncall", /^#\/call\//.test(location.hash));
+    pillLabel();
     if (!html.classList.contains("wos-legacy")) {
       // 舊 App 自己換路由（來電以外，例如掛斷後跳去的 #/chat/…）：不顯示，並讓它回到首頁
       if (booted && location.hash && !CALL_RE.test(location.hash)) legacyHome();
