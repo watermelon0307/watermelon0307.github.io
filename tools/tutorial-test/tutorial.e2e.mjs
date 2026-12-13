@@ -282,6 +282,7 @@ async function run() {
   await shot(p, 'chapter-done');
   await p.click('.ywt-tip [data-t2="close"]'); await sleep(300);
   eq(sandboxCalls(), 0, '整章做完：沙盒從頭到尾沒有叫模型');
+  eq((await thread(mf)).filter((m) => m.from === 'npc' && !m.text).length, 0, '小溫只說劇本裡的話（不會自己多傳表情包）');
   await mf.click('.xm-sheet .xm-btn[data-xm="close"]').catch(() => {}); await sleep(300);
 
   // ---- 10 虹幣那一步：沒連官方後端時不會壞、不會記成領到 ----
