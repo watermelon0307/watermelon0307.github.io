@@ -545,6 +545,28 @@ async function run() {
   ok((await settings(p, cid)).os === false, '設定存進這段對話', await settings(p, cid));
   ok(!(await mf.$('.xz-os')), '關掉之後：泡泡下方不再有心裡的話');
   await api(p, '/api/conversations/' + cid, { method: 'PUT', body: { settings: { os: true } } });
+  // 想起的記憶：可以選不顯示（TA 照樣會想起，只是不寫出來；改回來以前的也都還在）
+  const memCards = () => mf.evaluate(() => { const v = WOS.instance().renderVals(), L = (v.msgs || []).filter((m) => m.xThink); return { n: L.filter((m) => m.xtMemOn).length, labels: L.map((m) => m.xtLabel) }; });
+  const mc0 = await memCards();
+  ok(mc0.n > 0 && mc0.labels.some((l) => /想起/.test(l)), '（準備）聊天裡有「想起了…段記憶」', mc0);
+  await mf.evaluate(() => { const I = WOS.instance(); I.__chatSettings(I.state.who); });
+  await mf.waitForSelector('.xm-sheet.in [data-k="memShow"]', { timeout: 8000 });
+  await mf.evaluate(() => document.querySelector('.xm-sheet.in [data-k="memShow"]').scrollIntoView({ block: 'center' })); await sleep(200);
+  await mf.click('.xm-sheet.in [data-k="memShow"][data-v="off"]'); await sleep(200);
+  ok(/照樣記得、照樣會想/.test(await mf.evaluate(() => document.querySelector('.xm-sheet.in .xm-card').innerText)), '選「不顯示」：說明寫清楚 TA 照樣會想起');
+  await shot(p, 'settings-memshow');
+  await mf.click('.xm-sheet.in [data-xm="save"]'); await sleep(900);
+  const mc1 = await memCards();
+  ok((await settings(p, cid)).memShow === false && mc1.n === 0 && !mc1.labels.some((l) => /想起/.test(l)), '存好之後：回覆上方不再寫「想起了…段記憶」', mc1);
+  ok((await msgs(p, cid)).some((m) => m.meta && Array.isArray(m.meta.mems) && m.meta.mems.length), '想起的內容還留著，只是沒顯示');
+  await mf.evaluate(() => { const I = WOS.instance(); I.__chatSettings(I.state.who); });
+  await mf.waitForSelector('.xm-sheet.in [data-k="think"]', { timeout: 8000 });
+  await mf.click('.xm-sheet.in [data-k="think"][data-v="off"]'); await sleep(200);
+  ok(!(await mf.$('.xm-sheet.in [data-k="memShow"]')), '整個思路關掉時，這一列就收起來');
+  await mf.click('.xm-sheet.in [data-k="think"][data-v="on"]'); await sleep(200);
+  await mf.click('.xm-sheet.in [data-k="memShow"][data-v="on"]'); await sleep(200);
+  await mf.click('.xm-sheet.in [data-xm="save"]'); await sleep(900);
+  eq((await memCards()).n, mc0.n, '改回「顯示」：以前想起的都回來了');
 
   // ---- 06 夜間 ----
   await mf.evaluate(() => { const I = WOS.instance(), c = I.__live.convOf[I.state.who]; c.settings.os = true; document.documentElement.classList.add('wk-night'); I.setState({}); });

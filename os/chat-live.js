@@ -44,7 +44,7 @@
     // ============================================================
     function paintThink(vm, m, who) {
       vm.xid = String(m.id);
-      var T = m.think || {}, k = keyOf(m), op = !!openT[k], mems = (T.mems || []).filter(Boolean);
+      var T = m.think || {}, k = keyOf(m), op = !!openT[k], mems = optOn(who, 'memShow') ? (T.mems || []).filter(Boolean) : [];   // 聊天設定「想起的記憶：不顯示」＝TA 照樣會想起、會用，只是這裡不寫出來
       if (!optOn(who, 'think') || (!T.note && !T.thinking && !mems.length)) { Object.assign(vm, { isSys: false, xThink: false }); return; }
       var head = T.thinking ? (T.label || '想了一下') : '思路';
       var label = head + (T.note && !op ? '：' + cut(T.note, 14) : '') + (mems.length ? ' · 想起 ' + mems.length + ' 段記憶' : '');

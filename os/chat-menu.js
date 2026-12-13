@@ -622,7 +622,7 @@
         var st = conv.settings || {}, d = ch.data || {}, mm = d.model || {};
         var nl0 = nlOf(ch), draft = { mode: st.mode || 'chat', ctx: Number(st.contextSize) || 40, prov: mm.providerId || '', model: mm.model || '', pro: proLevel(d), nl: nl0 ? nl0.code : 'zh', subs: subsHidden(ch) ? 'off' : 'on', fit: d.speech && d.speech.fit === 'strict' ? 'strict' : 'std',
           // 連發、思路、選項卡、聯網搜索（chat-live.js；12/11）：存在對話的 settings，沒設定＝開／自動
-          burst: st.burst === 'manual' || st.burst === 'off' ? st.burst : 'auto', think: st.think === false ? 'off' : 'on', choices: st.choices === false ? 'off' : 'on', web: st.web === false ? 'off' : 'on',
+          burst: st.burst === 'manual' || st.burst === 'off' ? st.burst : 'auto', think: st.think === false ? 'off' : 'on', memShow: st.memShow === false ? 'off' : 'on', choices: st.choices === false ? 'off' : 'on', web: st.web === false ? 'off' : 'on',
           os: st.os === false ? 'off' : 'on', quiet: st.quiet === true ? 'on' : 'off' };   // 內心獨白、靜默模式（chat-tidy.js；12/13）
         var NLS = [['zh', '中文']].concat(NLO.map(function (c) { return [c, NLN[c][0]]; }));
         var list = (pr && pr.providers) || [];
@@ -638,6 +638,7 @@
             '<div class="xm-sec">記得多少對話<em>越多越懂上下文，也越花用量</em></div>' + chips('ctx', CTX, draft.ctx) +
             '<div class="xm-sec">連發<em>' + (draft.burst === 'manual' ? '你傳完幾則按「說完了」，TA 才一起回' : draft.burst === 'off' ? '你每傳一則 TA 就回一則' : 'TA 看你最後一句像不像說完了、還在不在打字，自動決定等多久再一起回') + '</em></div>' + chips('burst', [['auto', '自動判斷'], ['manual', '按「說完了」才回'], ['off', '每則都回']], draft.burst) +
             '<div class="xm-sec">思路<em>回覆上方折起來的「TA 心裡怎麼想、想起了什麼」</em></div>' + chips('think', [['on', '顯示'], ['off', '不要']], draft.think) +
+            (draft.think !== 'off' ? '<div class="xm-sec">想起的記憶<em>' + (draft.memShow === 'off' ? 'TA 照樣記得、照樣會想，只是回覆上方不寫「想起了一段記憶」' : '回覆上方會寫「想起了幾段記憶」，點開看是哪幾段') + '</em></div>' + chips('memShow', [['on', '顯示'], ['off', '不顯示']], draft.memShow) : '') +
             '<div class="xm-sec">內心獨白<em>TA 沒說出口的那一句，折在泡泡下方，點一下才看得到</em></div>' + chips('os', [['on', '顯示'], ['off', '不要']], draft.os) +
             '<div class="xm-sec">靜默模式<em>' + (draft.quiet === 'on' ? '開著：接下來說的話都不會整理進長期記憶' : '想聊點不想被記住的事時打開') + '</em></div>' + chips('quiet', [['off', '關'], ['on', '開，先不要記']], draft.quiet) +
             (inst.__voiceSkin ? '<div class="xm-sec">語音條<em>語音訊息那一條的樣子：皮膚、角色色系，或自己調</em></div><div class="xm-chips"><button type="button" class="xm-chip" data-xm="vskin">' + esc(inst.__voiceSkinName ? inst.__voiceSkinName(who) : '選樣式') + ' ›</button></div>' : '') +
@@ -689,10 +690,10 @@
           if ((draft.fit === 'strict') !== (d.speech && d.speech.fit === 'strict')) cdata.speech = Object.assign({}, d.speech || {}, { fit: draft.fit === 'strict' ? 'strict' : undefined });
           closeSheet();
           Promise.all([
-            api('/api/conversations/' + encodeURIComponent(conv.id), { method: 'PUT', body: { settings: { mode: draft.mode, contextSize: draft.ctx, burst: draft.burst, think: draft.think !== 'off', choices: draft.choices !== 'off', web: draft.web !== 'off', os: draft.os !== 'off', quiet: draft.quiet === 'on' } } }),
+            api('/api/conversations/' + encodeURIComponent(conv.id), { method: 'PUT', body: { settings: { mode: draft.mode, contextSize: draft.ctx, burst: draft.burst, think: draft.think !== 'off', memShow: draft.memShow !== 'off', choices: draft.choices !== 'off', web: draft.web !== 'off', os: draft.os !== 'off', quiet: draft.quiet === 'on' } } }),
             api('/api/characters/' + encodeURIComponent(ch.id), { method: 'PUT', body: { data: cdata } })
           ]).then(function (r) {
-            if (r[0] && r[0].settings) conv.settings = r[0].settings; else conv.settings = Object.assign({}, conv.settings, { mode: draft.mode, contextSize: draft.ctx, burst: draft.burst, think: draft.think !== 'off', choices: draft.choices !== 'off', web: draft.web !== 'off', os: draft.os !== 'off', quiet: draft.quiet === 'on' });
+            if (r[0] && r[0].settings) conv.settings = r[0].settings; else conv.settings = Object.assign({}, conv.settings, { mode: draft.mode, contextSize: draft.ctx, burst: draft.burst, think: draft.think !== 'off', memShow: draft.memShow !== 'off', choices: draft.choices !== 'off', web: draft.web !== 'off', os: draft.os !== 'off', quiet: draft.quiet === 'on' });
             if (r[1] && r[1].data) ch.data = r[1].data; else ch.data = Object.assign({}, ch.data, cdata);
             flash('已儲存聊天設定'); try { inst.setState({}); } catch (e) { /* 略過 */ }
           }, function (e) { flash('沒有存成功：' + e.message); });
