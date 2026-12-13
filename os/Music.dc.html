@@ -13,6 +13,7 @@
 <script src="music-lyrics.js"></script><!-- 歌詞模型、歌詞清單、沉浸歌詞（music-3d.js 的歌詞面板也用它） -->
 <script src="music-3d.js"></script>
 <script src="music-styles.js"></script>
+<script src="music-gramo3d.js"></script><!-- 留聲機模式的立體版（three.js，切到留聲機才載入；開不了 WebGL 就用模板裡的平面圖） -->
 <script src="lib/dc-runtime.js"></script>
 </head>
 <body>
@@ -566,7 +567,8 @@ html.wk-lite .rsig .rsig-run{animation:none!important}
         </div>
       </div></sc-if>
       <sc-if value="{{fp.gramo}}" hint-placeholder-val="{{false}}"><div class="in" style="position: absolute; left: 50%; width: 390px; margin-left: -195px; top: 104px; height: 340px">
-        <div style="position: absolute; left: 50%; top: 2px; width: 320px; height: 330px; margin-left: -156px">
+        <div id="mgramo3d"></div>
+        <div class="mgfb" style="position: absolute; left: 50%; top: 2px; width: 320px; height: 330px; margin-left: -156px">
           <svg aria-hidden="true" width="320" height="330" sc-camel-view-box="0 0 320 330" style="position: absolute; left: 0; top: 0; overflow: visible">
             <defs>
               <linearGradient id="mghorn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3CC"></stop><stop offset=".38" stop-color="#EBC06A"></stop><stop offset=".72" stop-color="#B07A2E"></stop><stop offset="1" stop-color="#7A4E18"></stop></linearGradient>
@@ -609,8 +611,8 @@ html.wk-lite .rsig .rsig-run{animation:none!important}
               <ellipse cx="38" cy="92" rx="29" ry="60" transform="rotate(-24 38 92)" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"></ellipse>
             </g>
           </svg>
-          <sc-for list="{{fp.notes}}" as="n" hint-placeholder-count="4"><span aria-hidden="true" style="position: absolute; left: {{n.x}}px; top: {{n.y}}px; font-size: 20px; font-weight: 700; color: {{fp.s}}; text-shadow: 0 0 10px {{fp.p}}; opacity: 0; animation: noteUp {{n.d}}s ease-out {{n.dl}}s infinite; animation-play-state: {{fp.ps}}">{{n.g}}</span></sc-for>
-          <sc-if value="{{fp.sync}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="position: absolute; left: 212px; top: 262px; padding: 2px 7px; border-radius: 8px; background: rgba(255,244,214,.92); color: #4A2E0C; font-family: 'Iansui', cursive; font-size: 10px; transform: rotate(-4deg); box-shadow: 0 2px 6px rgba(0,0,0,.35)">和{{tg.name}}</span></sc-if>
+          <sc-for list="{{fp.notes}}" as="n" hint-placeholder-count="4"><span class="mgn" aria-hidden="true" style="position: absolute; left: {{n.x}}px; top: {{n.y}}px; font-size: 20px; font-weight: 700; color: {{fp.s}}; text-shadow: 0 0 10px {{fp.p}}; opacity: 0; animation: noteUp {{n.d}}s ease-out {{n.dl}}s infinite; animation-play-state: {{fp.ps}}">{{n.g}}</span></sc-for>
+          <sc-if value="{{fp.sync}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="position: absolute; z-index: 2; left: 212px; top: 262px; padding: 2px 7px; border-radius: 8px; background: rgba(255,244,214,.92); color: #4A2E0C; font-family: 'Iansui', cursive; font-size: 10px; transform: rotate(-4deg); box-shadow: 0 2px 6px rgba(0,0,0,.35)">和{{tg.name}}</span></sc-if>
         </div>
       </div></sc-if>
       <sc-if value="{{fp.juke}}" hint-placeholder-val="{{false}}"><div class="in" style="position: absolute; left: 50%; width: 390px; margin-left: -195px; top: 104px; height: 340px">
