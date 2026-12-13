@@ -1,6 +1,6 @@
 /* 聊天主題（消息列表、聊天室、朋友圈一起換）
    參考使用者給的微信主題錄影：照片頭圖卡、一週日曆、玻璃列表、帶紋理的深色底。
-   24 套主題，頭圖與底紋全部用程式畫（SVG），不用外部圖片；頭圖也可以換成自己的照片。
+   34 套主題，頭圖與底紋全部用程式畫（SVG），不用外部圖片；頭圖也可以換成自己的照片。
    window.WXT：list、get(id)、current()、set(patch)、art(id)、tex(id)、vars(id)、chatEntries()、momentsRow(id)、moments(WOS)
    選擇存在 localStorage 的 warmth.wxtheme：{ v, id, hdr（自己的頭圖）, chat（套到聊天室）, moments（套到朋友圈） } */
 (function () {
@@ -110,6 +110,60 @@
       art: { sky: ['#FFF3F6', '#FBDDE6', '#F5C6D4'], scene: 'cherry', fx: 'hearts' }, tex: 'gingham',
       chat: { shape: 'cloud', mine: ['linear-gradient(135deg, #F0739A, #D93A62)', '#FFFFFF'], theirs: ['#FFFFFF', '#5A2234'] }, mo: 'petal' }
   ];
+  // 十張明信片。每個圖案以原點為中心，頭圖和彩色底紋共用同一份向量圖。
+  function postcard(id, name, en, tag, font, shape, dark, bg0, bg1, ink, accent, other, detail, drawing) {
+    var paper = dark ? '#101424' : '#FFFFFF';
+    return {
+      id: id, n: name, en: en, tag: tag, title: en, dark: dark, font: font,
+      p: { bg0: bg0, bg1: bg1, ink: ink, sub: hexA(ink, .76), gl: hexA(paper, dark ? .55 : .7),
+        bd: hexA(ink, .16), ac: accent, ai: paper, hot: dark ? '#FF8F98' : '#B22D48' },
+      art: { sky: [bg0, bg1, mix(bg1, detail, .36)], scene: 'postcard', drawing: drawing, detail: detail },
+      tex: 'postcard', mo: '',
+      chat: { shape: shape, mine: [accent, paper], theirs: [other, ink] }
+    };
+  }
+  T.unshift(
+    postcard('aquafin', '水晶魚缸', 'Aqua Pop', '水光', 'round', 'glass', false,
+      '#EAFBFF', '#89DCF7', '#073B62', '#00699D', '#F5FFFF', '#00AFCB',
+      '<circle r="43" fill="#B5FCFF" fill-opacity=".55" stroke="white" stroke-width="2"/><path d="M-35 8Q0 48 34 9Q0 72-35 8" fill="#28BBDE"/>' +
+      '<path d="M-31-18Q-24-33-5-35" fill="none" stroke="white" stroke-width="6" stroke-linecap="round"/>' +
+      '<path fill="#FF833C" d="M-25 0Q-8-22 13-4L28-15Q23 0 28 15L13 4Q-8 22-25 0"/><circle cx="-14" cy="-2" r="2.4" fill="#492345"/><circle cx="-26" cy="-10" r="4" fill="white"/>'),
+    postcard('citrus', '橙花氣泡', 'Citrus Club', '果香', 'round', 'candy', false,
+      '#FFFBE4', '#FFDF99', '#542F12', '#A33D09', '#FFFFF6', '#FF9935',
+      '<path d="M6-29Q27-57 48-39Q31-16 6-29" fill="#4C9249"/><circle r="37" fill="#FF9123"/><circle r="32" fill="#FFBA42" stroke="#FFF7D8" stroke-width="5"/>' +
+      '<path stroke="#FFF7D8" stroke-width="3" d="M-31 0H31M0-31V31M-22-22L22 22M-22 22L22-22"/><circle r="5" fill="#FFF7D8"/>'),
+    postcard('bamboo', '竹影茶室', 'Tea House', '和風', 'serif', 'soft', false,
+      '#F6F6E7', '#BFD7BB', '#163C30', '#286048', '#FFFDF4', '#84A858',
+      '<circle cx="6" cy="-10" r="28" fill="#FFF3CB"/><path d="M-30 35Q-20-10 32-40" fill="none" stroke="#315E43" stroke-width="3"/>' +
+      '<path fill="#43825A" d="M-22 15Q-55-2-37-35Q-19-9-22 15M-16 8Q4-6 39 19Q14 24-16 8M5-19Q-10-24-7-47Q7-37 5-19M6-20Q35-30 47-7Q18-8 6-20"/>'),
+    postcard('orbital', '土星電台', 'Orbit FM', '宇宙', 'mono', 'outline', true,
+      '#0D102D', '#31255E', '#F6F3FF', '#BFB4FF', '#403771', '#FA8FD3',
+      '<circle r="32" fill="#B9ACFF"/><path fill="#8880EE" d="M-32 0Q0 17 30-11A32 32 0 0 1-32 0"/>' +
+      '<path d="M31-12C87-14 20 21-31 15Q-68 11-30-9" fill="none" stroke="#FFE1B1" stroke-width="5"/><circle cx="37" cy="-34" r="6" fill="#FF95D6"/>'),
+    postcard('mixtape', '倒帶夏天', 'Side B', '復古', 'pixel', 'pixel', true,
+      '#23152D', '#632E52', '#FFF3D9', '#FFB36B', '#53304F', '#FC6695',
+      '<rect x="-47" y="-31" width="94" height="62" rx="6" fill="#F86991" stroke="#3C1A3E" stroke-width="3"/><rect x="-41" y="-25" width="82" height="37" rx="4" fill="#FFE1AA"/>' +
+      '<path d="M-25 30L-21 17H21L25 30M-20-9H20V4H-20Z" fill="#563050"/><g fill="#FFE099" stroke="#321B37" stroke-width="5"><circle cx="-21" cy="-3" r="9"/><circle cx="21" cy="-3" r="9"/></g>'),
+    postcard('origami', '紙船郵局', 'Air Mail', '文具', 'hand', 'note', false,
+      '#FFFBF3', '#C7E0EF', '#203753', '#285383', '#FFFFFC', '#D78876',
+      '<path fill="#FFF" stroke="#43648A" stroke-width="2" d="M-44 1L-21 24H20L44 1L20 7L0-30L-21 7Z"/><path d="M-44 1L21 24L44 1L0 14Z" fill="#E27766"/>' +
+      '<path d="M0-30V13L-21 7Z" fill="#AAC8E7"/><path d="M-41 31q10-6 20 0t20 0t20 0t20 0" fill="none" stroke="#52779F" stroke-width="3"/>'),
+    postcard('morpho', '紫蝶花園', 'Lilac Wing', '花園', 'serif', 'cloud', false,
+      '#FFF4FF', '#DCCCF7', '#422456', '#744497', '#FFFBFF', '#EB91BF',
+      '<path fill="#9763BF" d="M0 3C-57-80-57 0-23 3C-48 31-10 47 0 9C11 47 48 31 23 3C57 0 57-80 0 3"/>' +
+      '<path d="M0 16V-6L-7-14M0-6L7-14" fill="none" stroke="#503060" stroke-width="3"/><g fill="#FFDBFA"><circle cx="-29" cy="-14" r="7"/><circle cx="29" cy="-14" r="7"/><circle cx="-16" cy="17" r="5"/><circle cx="16" cy="17" r="5"/></g>'),
+    postcard('catnap', '黑貓午睡', 'Cat Nap', '療癒', 'round', 'pill', false,
+      '#FFF2DF', '#F4C2AB', '#432E36', '#843C50', '#FFF9F2', '#CD8763',
+      '<path fill="#392A40" d="M-34-6L-31-36L-12-21Q0-24 12-21L31-36L34-6C45 46-45 46-34-6"/><path d="M-22 0q7 8 14 0M8 0q7 8 14 0" fill="none" stroke="#FFE3AC" stroke-width="3"/>' +
+      '<path d="M-4 9H4L0 13Z" fill="#FFB8BA"/><path stroke="#BD7B67" stroke-width="2" d="M-21 11L-44 7M-21 15L-42 18M21 11L44 7M21 15L42 18"/>'),
+    postcard('breeze', '熱氣球旅行', 'Up & Away', '旅行', 'sans', 'cloud', true,
+      '#14293D', '#3C4D79', '#F1F8FF', '#8BE8E5', '#29415B', '#FA9B6A',
+      '<path fill="#FC805E" d="M-9 22C-84-67 84-67 9 22Z"/><path fill="#FFEAB2" d="M-5 22C-32-67 32-67 5 22Z"/><path d="M-10 21L-6 34H6L10 21Z" stroke="#FFE2A2" fill="none"/><path fill="#FFBE75" d="M-8 31H8L6 41H-6Z"/>'),
+    postcard('nautical', '航海密誌', 'True North', '航海', 'serif', 'note', true,
+      '#071F27', '#124545', '#FFF5D9', '#F8D590', '#204B50', '#9DCFB5',
+      '<circle r="36" fill="#123D47" stroke="#F4C779" stroke-width="3"/><circle r="30" fill="none" stroke="#EBC987" stroke-width="5" stroke-dasharray="1 5"/>' +
+      '<path fill="#FFFAE3" d="M0-43L8-8L43 0L8 8L0 43L-8 8L-43 0L-8-8Z"/><path fill="#E87051" d="M0-43L8 0H-8Z"/><circle r="5" fill="#DAAF65"/>')
+  );
   var BY = {}; T.forEach(function (t) { BY[t.id] = t; });
   var FONTS = {
     serif: "'WarmthLatin', 'Cormorant Garamond', 'Noto Serif TC', 'Songti TC', Georgia, serif",
@@ -157,6 +211,15 @@
   function spark(x, y, s, col, op) { return '<path transform="translate(' + f1(x) + ' ' + f1(y) + ') scale(' + f1(s) + ')" d="M0 -6 L1.2 -1.2 L6 0 L1.2 1.2 L0 6 L-1.2 1.2 L-6 0 L-1.2 -1.2z" fill="' + col + '" opacity="' + (op || 0.9) + '"/>'; }
 
   var SCENE = {
+    postcard: function (t, R) {
+      var c = t.art.detail, o = stars(R, 42, '#FFFFFF', H);
+      o += '<path d="M0 110Q90 57 183 104T360 79V140H0Z" fill="' + c + '" opacity=".31"/>' +
+        '<path d="M0 123Q91 84 157 116T360 97" fill="none" stroke="#FFF" opacity=".6"/>' +
+        '<g transform="translate(231 65) rotate(-12)">' +
+        '<ellipse rx="95" ry="32" fill="none" stroke="#FFF" opacity=".68"/>' +
+        '<circle r="55" fill="#FFF" opacity=".16"/>' + t.art.drawing + '</g>';
+      return ['', o + spark(172, 29, 1.3, '#FFFFFF', 1) + spark(280, 106, 1, '#FFFFFF', .9) + spark(298, 48, .7, c, 1)];
+    },
     palms: function (t, R) {
       var o = stars(R, 46, '#FFFFFF', 70) + glowDisc(292, 30, 9, '#E9E9EE', 1);
       o += hill(96, 7, R, '#1B2029', 5) + hill(108, 6, R, '#12151C', 4);
@@ -396,6 +459,13 @@
     if (texCache[id]) return texCache[id];
     var P = t.p, lt = !t.dark, line = lt ? hexA(P.ink, 0.06) : 'rgba(255,255,255,.055)', R = rng(id + 'tex'), s = '', w = 120, h = 120;
     switch (t.tex) {
+      case 'postcard':
+        w = h = 136;
+        s = '<g opacity="' + (t.dark ? .095 : .115) + '">' +
+          '<g transform="translate(31 32) rotate(-14) scale(.33)">' + t.art.drawing + '</g>' +
+          '<g transform="translate(99 100) rotate(11) scale(.25)">' + t.art.drawing + '</g>' +
+          spark(36, 103, .85, P.ink, .72) + spark(98, 38, .65, P.ink, .72) + '</g>';
+        break;
       case 'dunes': {   // 沙丘：一道道彎曲的沙紋，亮面加暗面
         w = 260; h = 150;
         for (var i = 0; i < 9; i++) {
@@ -470,7 +540,7 @@
     }];
   }
 
-  // ---------- 解鎖：2026-12 起 24 套聊天主題（含聊天背景）全部免費，不鎖、不賣 ----------
+  // ---------- 解鎖：2026-12 起 34 套聊天主題（含聊天背景）全部免費，不鎖、不賣 ----------
   // locked／ask／guard／refreshOwned 留著同樣的名字給舊的呼叫端（os/wx.js、os/adapters.js），只是永遠不鎖。
   var FREE = T.map(function (t) { return t.id; });
   function locked() { return false; }

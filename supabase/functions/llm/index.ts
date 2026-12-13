@@ -218,10 +218,10 @@ export const SHOP = [
   { id: "app", name: "App 買斷", en: "APPS", preview: "免費試讀", tiers: [[58, "語伴學院（內測價；首發 ¥68、正式 ¥88）"]] },
   { id: "script", name: "官方劇本", en: "STORIES", preview: "免費看簡介", tiers: [[28, "大型劇本（多副本、多結局）"]] },
 ] as const;
-// 聊天主題（os/wx-themes.js 的 24 套）與聊天背景：2026-12 起全部免費，不在商城賣，也不用兌換券。
+// 聊天主題（os/wx-themes.js 的 34 套）與聊天背景：2026-12 起全部免費，不在商城賣，也不用兌換券。
 // 以前賣過的 4 套（chat-candy、chat-crystal、chat-backstage、chat-cherry）：不能再買（下單、用虹幣買都回 410），
 // 已經付款的舊訂單照樣能開通（不會出錯）；退款見 supabase/migrations/20261211_warmth_free_chat_themes.sql。
-export const FREE_THEMES = ["dune", "moonlake", "neonrain", "sakura", "seoul", "y2k", "strawberry", "midnight", "angel", "velvet", "archive", "pixel", "ocean", "vapor", "winter", "choco", "forest", "aurora", "ink", "harbor", "candy", "crystal", "backstage", "cherry"];
+export const FREE_THEMES = ["dune", "moonlake", "neonrain", "sakura", "seoul", "y2k", "strawberry", "midnight", "angel", "velvet", "archive", "pixel", "ocean", "vapor", "winter", "choco", "forest", "aurora", "ink", "harbor", "candy", "crystal", "backstage", "cherry", "aquafin", "citrus", "bamboo", "orbital", "mixtape", "origami", "morpho", "catnap", "breeze", "nautical"];
 const isChatTheme = (sku: string) => /^chat-/.test(sku);
 const OLD_CHAT_SKUS = ["chat-candy", "chat-crystal", "chat-backstage", "chat-cherry"];
 const CHAT_FREE_MSG = "聊天主題已經全部免費了，直接在「消息 → 主題」或聊天室的「外觀」套用就好，不用購買";
@@ -306,7 +306,7 @@ export const FORUM_MSG: Record<string, string> = {
 type MSpec = "color" | "color?" | "bool" | "id" | { e: readonly (string | number)[] } | { r: [number, number] } | { t: number } | { o: Record<string, MSpec>; req?: string[] } | { a: MSpec; min: number; max: number } | { img: number; png?: boolean } | { fixed: string | number };
 const MK_TPL = ["star-glass", "warmth-original", "mint-diary", "strawberry-letter", "midnight-dream", "black-ribbon", "liquid-aurora", "neon-system", "aether-grimoire", "clear-sky", "pink-fog", "celadon", "wisteria", "apricot", "ember", "moonlight"];
 const MK_TONES = ["mist", "night", "deep", "graphite", "auto", "sakura", "mint", "violet", "amber", "ocean"];
-const MK_WX = ["", "dune", "moonlake", "neonrain", "sakura", "seoul", "y2k", "strawberry", "midnight", "angel", "velvet", "archive", "pixel", "ocean", "vapor", "winter", "choco", "forest", "aurora", "ink", "harbor", "candy", "crystal", "backstage", "cherry"];
+const MK_WX = ["", "dune", "moonlake", "neonrain", "sakura", "seoul", "y2k", "strawberry", "midnight", "angel", "velvet", "archive", "pixel", "ocean", "vapor", "winter", "choco", "forest", "aurora", "ink", "harbor", "candy", "crystal", "backstage", "cherry", "aquafin", "citrus", "bamboo", "orbital", "mixtape", "origami", "morpho", "catnap", "breeze", "nautical"];
 const MK_CHAT = ["warmth", "green", "sky", "ink", "butter", "plane", "lime", "dusk", "night", "mint"];
 const MK_ICON_STYLES = ["design", "clay", "jelly", "pearl", "plush", "chrome", "holo", "glass", "line", "neon", "duo", "mono", "sticker", "paper", "stitch", "crayon", "jirai", "pixel", "handdrawn", "handdrawn2", "dandadan", "dandadan2", "dream"];
 const MK_ICON_SHAPES = ["squircle", "circle", "square", "drop", "heart", "star", "cloud", "blob", "none"];
