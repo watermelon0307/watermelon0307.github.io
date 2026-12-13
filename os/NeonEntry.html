@@ -1111,6 +1111,12 @@ body.nc-bg :is(#s-model, #s-preset) { background: linear-gradient(rgba(5, 3, 20,
 <script src="neon/e/p-harbor.js" defer></script>
 <script src="neon/e/p-green.js" defer></script>
 <script src="neon/e/p-seawall.js" defer></script>
+<script src="neon/e/p-center-b.js" defer></script>
+<script src="neon/e/p-alley-b.js" defer></script>
+<script src="neon/e/p-academy-b.js" defer></script>
+<script src="neon/e/p-harbor-b.js" defer></script>
+<script src="neon/e/p-green-b.js" defer></script>
+<script src="neon/e/p-seawall-b.js" defer></script>
 <script src="neon/e/venue.js" defer></script>
 <script>/* 簡體中文時載入 yw-hans.js */ try { if (localStorage.getItem('warmth.lang') === 'zh-Hans') { var _h = document.createElement('script'); _h.src = '../yw-hans.js'; document.head.appendChild(_h); } } catch (e) {}</script>
 </head>
@@ -24971,7 +24977,18 @@ window.NC3D = new NC();
       pass: (m, o) => passTime(m, o), refresh: () => { hudSync(); if (S.screen === 'city') renderLoc(); }, go: (s, o) => go(s, o),
       transit: () => openTransit(), estate: () => HOME.estate(), item: (k, n) => { if (!ITEM[k]) ITEM[k] = n; },
       idleMs: D.WALK ? D.WALK.IDLE_MS : 120, idleN: D.WALK ? D.WALK.IDLE_N : 1,
-      frame(kind, v, f, dir, ex) { if (!D.WALK) return null; const c = document.createElement('canvas'); try { put(c, kind === 'walk' ? D.WALK.frame(S.a, dir, f & 7, v) : D.WALK.idle(S.a, v, f, ex || 'smile')); } catch (e) { return null; } return c; }
+      frame(kind, v, f, dir, ex, a) { if (!D.WALK) return null; const c = document.createElement('canvas'); try { put(c, kind === 'walk' ? D.WALK.frame(a || S.a, dir, f & 7, v) : D.WALK.idle(a || S.a, v, f, ex || 'smile')); } catch (e) { return null; } return c; },
+      /* 場所裡的路人：長相隨機（呼叫端先把亂數固定住，同一個人每次都一樣），穿著照身分給（sp.wear）；sp.male 用男生骨架與男生髮型，sp.elder 白髮 */
+      mkLook(sp) {
+        sp = sp || {}; let a = Object.assign({}, DATA.DEF); for (const k of ['base', 'hair', 'eyes', 'face', 'makeup', 'marks']) a = DATA.randomize(a, k);
+        Object.assign(a, { ear: 'round', ahoge: 'none', dye: 'none', hd: null, armL: 'none', armR: 'none' }); if (!sp.vivid) a.hair = DATA.HAIRS[(Math.random() * 11) | 0];
+        if (sp.male) { const M = ATLAS.HAIRSTYLES.filter(q => q.cat === '男生髮型' && (sp.vivid || !/MEN-01[3-8]/.test(q.id)) && (!sp.elder || /MEN-00[4679]/.test(q.id))), hs = M[(Math.random() * M.length) | 0];
+          Object.assign(a, { frame: 'c', faceShape: 'square', jaw: 1, browType: 'flat', blush: 'none', shadow: 'none', lip: 'none', mouth: 'flat' }, hs ? hs.a : {}); if (!D.BROWS[a.browType]) a.browType = DATA.DEF.browType; }
+        else { if (a.frame === 'c') a.frame = 'a'; if (sp.elder) Object.assign(a, Math.random() < 0.5 ? { hairFront: 'centerPart', hairBack: 'bkLob', hairSide: 'sdChin', hairTail: 'none' } : { hairFront: 'centerPart', hairBack: 'collar', hairSide: 'sdThin', hairTail: 'bunLow' }, { braid: 'none', blush: 'soft', shadow: 'none', hp: null }); }
+        if (sp.elder) Object.assign(a, { hair: '#D6D2DC', hair2: '#B8B4C0', browMatch: true, shine: 'soft' });
+        if (sp.robot) Object.assign(a, { armL: 'mech', armR: 'mech', ear: 'mech', hair: '#9BE3EE', skin: DATA.SKINS[0] });
+        DATA.applyWear(a, sp.wear || {}); return DATA.clean(a);
+      }
     };
 
     function openMirror() {
@@ -25037,7 +25054,7 @@ window.NC3D = new NC();
       box.append(top);
       if (!phoneApp) {
         const g = h('div', { class: 'pn-apps' });
-        const APPS = [['map', '地圖', 'map'], ['msg', '訊息', 'msg'], ['cal', '行事曆', 'cal'], ['feed', '霓圈', 'news'], ['card', '市民證', 'card'], ['note', '人生手帳', 'book'], ['bag', '背包', 'bag'], ['works', '我的作品', 'star'], ['starlight', 'STARLIGHT', 'star'], ['estate', '房產', 'home'], ['cfg', '設定', 'gear']];
+        const APPS = [['map', '地圖', 'map'], ['msg', '訊息', 'msg'], ['cal', '行事曆', 'cal'], ['feed', '霓圈', 'news'], ['card', '市民證', 'card'], ['note', '人生手帳', 'book'], ['bag', '背包', 'bag'], ['people', '通訊錄', 'user'], ['resume', '履歷', 'shirt'], ['works', '我的作品', 'star'], ['starlight', 'STARLIGHT', 'star'], ['estate', '房產', 'home'], ['cfg', '設定', 'gear']];
         for (const [k, n, ic] of APPS) g.append(h('button', { class: 'pn-app' + (k === 'msg' && l.msgs.some(m => !m.r) ? ' badge' : ''), onclick: () => { if (k === 'cfg') { openCfg(); return; } if (k === 'starlight') { $('#phone').hidden = true; if (window.STARLIGHT) window.STARLIGHT.open(); return; } if (k === 'estate') { $('#phone').hidden = true; HOME.estate(); return; } phoneApp = k; phoneDraw(); SFX('click'); } }, [icon(ic), h('span', { text: n })]));
         box.append(h('p', { class: 'pn-hello', text: '第 ' + l.day + ' 天・' + dName(l.district) }), g); return;
       }
@@ -25050,6 +25067,8 @@ window.NC3D = new NC();
       else if (phoneApp === 'card') { body.append(holoCard('issued')); paint(); body.append(h('button', { class: 'btn px', text: '查看並下載', onclick: () => { closePhone(); go('card'); } })); }
       else if (phoneApp === 'note') { body.append(h('h3', { text: '人生手帳' })); for (const e of l.log.slice().reverse().slice(0, 30)) body.append(h('div', { class: 'pn-log' }, [h('small', { class: 'tech', text: 'D' + e.d + ' ' + fmtMin(e.m) }), h('span', { text: e.t })])); }
       else if (phoneApp === 'bag') { body.append(h('h3', { text: '背包' })); const it = Object.entries(l.inv).filter(([, n]) => n > 0); if (!it.length) body.append(h('p', { class: 'note', text: '背包是空的。' })); for (const [k, n] of it) body.append(h('div', { class: 'pn-msg' }, [h('b', { text: (ITEM[k] || (window.NEON_VENUES ? window.NEON_VENUES.itemName(k) : k)) + ' ×' + n }), k === 'snack' ? h('button', { class: 'btn-s px', text: '吃一個', onclick: () => { l.inv.snack--; l.st.hunger = clamp(l.st.hunger + 12, 0, 100); save(); hudSync(); phoneDraw(); toast('吃了零食'); } }) : window.NEON_VENUES && window.NEON_VENUES.canUse(k) ? h('button', { class: 'btn-s px', text: '使用', onclick: () => { const t = window.NEON_VENUES.use(k); phoneDraw(); if (t) toast(t); } }) : null])); }
+      else if (phoneApp === 'people') { body.append(h('h3', { text: '通訊錄' }), window.NEON_VENUES ? window.NEON_VENUES.contactsEl() : h('p', { class: 'note', text: '還沒有認識的人。' })); }
+      else if (phoneApp === 'resume') { body.append(h('h3', { text: '履歷' }), window.NEON_VENUES ? window.NEON_VENUES.resumeEl() : h('p', { class: 'note', text: '還沒有工作經歷。' })); }
       else if (phoneApp === 'works') { body.append(h('h3', { text: '我的作品' }), h('p', { class: 'note', text: '作品中心建設中：之後錄音室的歌、攝影棚的照片、設計的衣服都會收在這裡。' })); if (l.photo) body.append(h('img', { class: 'pn-work', src: l.photo, alt: '證件照' })); }
     }
 

@@ -44,6 +44,7 @@
     }
     body.querySelectorAll('.nm-pad').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); press(+b.dataset.l); }));
     api.key = k => { const i = 'dfjk'.indexOf(k); if (i >= 0 && i < lanes) press(i); };
+    api.peek = () => ({ on: !!t0, t: t0 ? now() : 0, notes: notes.filter(q => !q.s).map(q => [q.t, q.l]), total: notes.length, hits });
     function draw() {
       const n = now(); x.fillStyle = '#120E26'; x.fillRect(0, 0, 300, 300);
       for (let i = 0; i < lanes; i++) { x.fillStyle = i % 2 ? '#1A1535' : '#17122F'; x.fillRect(i * LW, 0, LW, 300); if (flash[i] > 0) { x.fillStyle = `rgba(255,255,255,${flash[i] * 0.18})`; x.fillRect(i * LW, 0, LW, 300); flash[i] = Math.max(0, flash[i] - 0.08); } }
@@ -76,6 +77,7 @@
       total += s; res.textContent = s >= 92 ? '完美！' : s >= 75 ? '很好' : s >= 40 ? '差一點' : '偏掉了'; res.dataset.k = s >= 75 ? 'ok' : 'no'; tone(s >= 75 ? 880 : 220, 0.12); r++; api.score(`${Math.round(total / r)} 分`);
       setTimeout(() => { if (r >= rounds) return api.done(Math.round(total / rounds)); rb.textContent = r + 1; res.textContent = ''; newZone(); wait = false; }, 650); };
     body.querySelector('.nm-big').addEventListener('click', stop); api.key = k => { if (k === ' ' || k === 'enter') stop(); };
+    api.peek = () => ({ pos, zc, zone, wait, r });
     api.hint('游標進到亮區時按下去，越靠中間越好');
     return () => cancelAnimationFrame(raf);
   };
@@ -90,6 +92,7 @@
     press(body.querySelector('.nm-l'), -1); press(body.querySelector('.nm-r'), 1);
     const drop = () => { if (mode === 'move' && left > 0) { mode = 'down'; tone(330, 0.1); } };
     body.querySelector('.nm-drop').addEventListener('click', drop);
+    api.peek = () => ({ cx, mode, left, got: got.length, prizes: prizes.filter(q => !q.got).map(q => q.x + 13) });
     api.key = (k, up) => { if (k === 'arrowleft') mv = up ? 0 : -1; else if (k === 'arrowright') mv = up ? 0 : 1; else if (!up && (k === ' ' || k === 'enter')) drop(); };
     function draw() {
       if (mode === 'move') cx = clamp(cx + mv * 2.2, 16, 284);
@@ -148,6 +151,7 @@
       inp++; if (inp >= seq.length) { cleared++; api.score(`${cleared}/${rounds}`); lock = true; res.textContent = '正確！'; if (cleared >= rounds) return tm.push(setTimeout(() => api.done(100), 600)); tm.push(setTimeout(play, 700)); } }
     bs.forEach((b, i) => b.addEventListener('pointerdown', e => { e.preventDefault(); tap(i); }));
     api.key = k => { const i = '1234'.indexOf(k); if (i >= 0) tap(i); };
+    api.peek = () => ({ seq: seq.slice(), inp, lock, cleared });
     api.hint('看按鈕亮起的順序，再照同樣順序按'); api.start('開始', play);
     return () => tm.forEach(clearTimeout);
   };
@@ -206,12 +210,13 @@
     api.hint('點空格旁邊的方塊滑過去，排成 1～8'); render();
   };
 
+  let CUR = null;                                      // 目前這一局（給自動測試看內部狀態用）
   function play(game, o) {
     o = o || {};
     return new Promise(resolve => {
       const f = G[game && game.id]; if (!f) return resolve(null);
       const el = shell(o, game), body = el.querySelector('.nm-body'), hint = el.querySelector('.nm-hint'), sc = el.querySelector('.nm-score');
-      let cleanup = null, finished = false;
+      let cleanup = null, finished = false; CUR = null;
       const keyH = e => { if (e.key === 'Escape') return quit(); if (api.key) { const k = e.key.toLowerCase(); if (['arrowleft', 'arrowright', ' ', 'enter'].includes(k)) e.preventDefault(); api.key(k, false); } };
       const keyU = e => { if (api.key) api.key(e.key.toLowerCase(), true); };
       function close() { document.removeEventListener('keydown', keyH); document.removeEventListener('keyup', keyU); if (cleanup) try { cleanup(); } catch (e) { } el.remove(); }
@@ -227,9 +232,10 @@
       };
       el.querySelector('.nm-x').addEventListener('click', quit);
       document.addEventListener('keydown', keyH); document.addEventListener('keyup', keyU);
+      CUR = api;
       try { cleanup = f(game, body, api) || null; } catch (e) { console.error(e); quit(); }
     });
   }
 
-  window.NEON_MINI = { play, games: Object.keys(G), names: NAMES };
+  window.NEON_MINI = { play, games: Object.keys(G), names: NAMES, _peek: () => (CUR && CUR.peek ? CUR.peek() : null) };
 })();

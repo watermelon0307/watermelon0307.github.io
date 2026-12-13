@@ -14,15 +14,24 @@ export const FLOOR_KINDS = {
   umbrella: [70, 100], swing: [70, 100], slide: [90, 80], boat: [140, 50]
 ,
   ferris: [140, 200], carousel: [130, 110], lighthouse: [70, 210], clocktower: [70, 210], mailbox: [30, 62], container: [140, 100], sandcastle: [50, 40]
+,
+  tv: [80, 60], cabinet: [60, 70], drawer: [50, 46], safe: [40, 50], trash: [22, 30], cone: [18, 26], ladder: [30, 100], barrel: [30, 40], pallet: [70, 40],
+  copier: [50, 60], cooler: [24, 62], coffee: [50, 70], dj: [80, 50], synth: [70, 44], amp: [34, 40], treadmill: [70, 56], weights: [60, 40], mat: [70, 10],
+  hoop: [40, 130], bike: [60, 40], stall: [110, 100], grill: [60, 50], pot: [40, 46], workbench: [90, 50], sewing: [60, 50], wheel: [44, 44],
+  vanity: [70, 90], fitting: [60, 120], jukebox: [46, 90], pinball: [44, 70], pooltable: [110, 44], cattree: [44, 100], doghouse: [60, 50], birdcage: [30, 90],
+  vase: [22, 62], tent: [110, 80], campfire: [40, 30], deckchair: [60, 40], surfboard: [20, 100], buoy: [30, 50], anchor: [40, 60], net: [70, 70],
+  podium: [40, 60], planter: [80, 40], elevator: [60, 110], stairs: [80, 70], fence: [90, 40], sign: [40, 70], bins: [70, 40], hydrant: [18, 30]
 };
-export const WALL_KINDS = { screen: [120, 60, 40], poster: [34, 46, 50], window: [90, 70, 40], wshelf: [70, 30, 60], clock: [24, 24, 30], neon: [100, 24, 24], painting: [60, 44, 50], map: [80, 54, 46], menu: [70, 44, 40] };
+export const WALL_KINDS = { screen: [120, 60, 40], poster: [34, 46, 50], window: [90, 70, 40], wshelf: [70, 30, 60], clock: [24, 24, 30], neon: [100, 24, 24], painting: [60, 44, 50], map: [80, 54, 46], menu: [70, 44, 40],
+  whiteboard: [90, 56, 36], chalkboard: [110, 56, 36], curtain: [80, 100, 24], aircon: [50, 18, 18], toolwall: [80, 56, 40], dartboard: [26, 26, 50], lifering: [26, 26, 50],
+  bunting: [120, 18, 14], vent: [30, 16, 20], wmirror: [60, 50, 44], cork: [70, 50, 44], lantern: [20, 30, 14], fan: [50, 14, 10], pipes: [100, 20, 12], banner: [30, 70, 20] };
 export const DIDS = ['center', 'alley', 'academy', 'harbor', 'green', 'seawall'];
 export const PREFIX = { center: 'ce', alley: 'al', academy: 'ac', harbor: 'hb', green: 'gr', seawall: 'sw' };
 export const SKILLS = ['music', 'dance', 'act', 'cook', 'art', 'photo', 'code', 'biz', 'read', 'garden', 'craft', 'work', 'style', 'sport'];
 const STATS = ['energy', 'hunger', 'mood', 'hygiene'];
 const FLOORS = ['wood', 'tile', 'carpet', 'concrete', 'stone', 'grass', 'sand', 'metal', 'water'];
 const LIGHTS = ['warm', 'cool', 'neon', 'dim'];
-const DECOS = ['plain', 'stripe', 'brick', 'panel', 'tile', 'wood', 'glass'];
+const DECOS = ['plain', 'stripe', 'brick', 'panel', 'tile', 'wood', 'glass', 'aqua'];
 const GOS = ['wear', 'photo', 'starlight', 'estate', 'transit'];
 const BASE_ITEMS = ['snack', 'ingredient', 'ticket', 'drink'];
 const HEX = /^#[0-9A-Fa-f]{6}$/, ID = /^[a-z0-9_]+$/;
@@ -41,20 +50,39 @@ export function lint(packs) {
   for (const p of packs) for (const k of Object.keys(p.items || {})) itemsAll.add(k);
   const num = (v, a, b) => typeof v === 'number' && isFinite(v) && v >= a && v <= b;
   const seenD = new Set();
-  let nV = 0, nO = 0, nA = 0, nG = 0;
+  let nV = 0, nO = 0, nA = 0, nG = 0, nR = 0;
+  /* 先掃一遍：主資料包有哪些場所、每個場所用過哪些物件 id、所有動作會設定的旗標 */
+  const mainV = new Set(), venueIds = new Map(), flagsSet = new Set();
+  const eachObjs = function* () { for (const p of packs) { for (const v of p.venues || []) yield* (v.objs || []); for (const rs of Object.values(p.rooms || {})) for (const r of (Array.isArray(rs) ? rs : [])) yield* (r.objs || []); } };
+  for (const o of eachObjs()) for (const a of o.acts || []) for (const f of Object.keys(a.flag || {})) flagsSet.add(f);
+  for (const p of packs) for (const v of p.venues || []) { mainV.add(p.did + '/' + v.id); venueIds.set(p.did + '/' + v.id, new Set((v.objs || []).map(o => o.id))); }
   for (const p of packs) {
     if (!DIDS.includes(p.did)) { E('資料包', '區代號錯誤 ' + p.did); continue; }
-    if (seenD.has(p.did)) E(p.did, '同一區有兩個資料包'); seenD.add(p.did);
+    if (p.venues) { if (seenD.has(p.did)) E(p.did, '同一區有兩個主資料包'); seenD.add(p.did); }
     for (const [k, it] of Object.entries(p.items || {})) {
       if (!new RegExp('^' + PREFIX[p.did] + '\\.[a-z0-9_]+$').test(k)) E(p.did + ' 物品 ' + k, '代號要用 ' + PREFIX[p.did] + '. 開頭');
       if (!it || typeof it.n !== 'string' || !it.n) E(p.did + ' 物品 ' + k, '缺名稱');
       if (it && it.eat) for (const [s, v] of Object.entries(it.eat)) if (!STATS.includes(s) || !num(v, -40, 40)) E(p.did + ' 物品 ' + k, 'eat 錯誤 ' + s);
     }
-    if (!Array.isArray(p.venues) || !p.venues.length) { E(p.did, '沒有場所'); continue; }
-    const vids = new Set();
-    for (const v of p.venues) {
-      nV++; const vw = p.did + '/' + v.id;
-      if (!ID.test(v.id || '')) E(vw, '場所 id 格式'); if (vids.has(v.id)) E(vw, '場所 id 重複'); vids.add(v.id);
+    if (!(Array.isArray(p.venues) && p.venues.length) && !(p.rooms && Object.keys(p.rooms).length)) { E(p.did, '沒有場所也沒有房間'); continue; }
+    const vids = new Set(), list = (p.venues || []).slice();
+    /* 延伸資料包：每個房間當成一個「場所」檢查（少了 en、sub、open） */
+    for (const [vid, rs] of Object.entries(p.rooms || {})) {
+      if (!mainV.has(p.did + '/' + vid)) E(p.did + '/' + vid, 'rooms：這一區沒有這個場所');
+      if (!Array.isArray(rs) || rs.length < 1 || rs.length > 3) { E(p.did + '/' + vid, 'rooms：每個場所 1～3 個房間'); continue; }
+      for (const r of rs) { nR++; list.push(Object.assign({}, r, { id: vid + '__' + (r.id || ''), _vid: vid, _rid: r.id, en: 'ROOM', sub: 'room', open: [0, 24] }));
+        if (!ID.test(r.id || '') || r.id === 'main') E(p.did + '/' + vid, '房間 id 格式');
+        const n = r.need || {}; for (const k of Object.keys(n)) if (!['flag', 'item', 'skill', 'hint'].includes(k)) E(p.did + '/' + vid + '/' + r.id, '房間 need 只能用 flag、item、skill、hint');
+        if (n.flag != null && !flagsSet.has(n.flag)) E(p.did + '/' + vid + '/' + r.id, '房間 need.flag 沒有任何動作會設定：' + n.flag);
+        if (n.item) for (const k of Object.keys(n.item)) if (!itemsAll.has(k)) E(p.did + '/' + vid + '/' + r.id, '房間 need.item 沒登記 ' + k);
+        if (n.skill) for (const [k, x] of Object.entries(n.skill)) if (!SKILLS.includes(k) || !num(x, 1, 30)) E(p.did + '/' + vid + '/' + r.id, '房間 need.skill');
+        if (r.fee != null) E(p.did + '/' + vid + '/' + r.id, '房間不能有 fee'); }
+    }
+    for (const v of list) {
+      if (v._vid) { const set = venueIds.get(p.did + '/' + v._vid) || new Set(); for (const o of v.objs || []) { if (set.has(o.id)) E(p.did + '/' + v._vid + '/' + v._rid + '/' + o.id, '物件 id 和同一個場所的其他房間重複'); set.add(o.id); } venueIds.set(p.did + '/' + v._vid, set); if (v.npc && v.npc.length > 2) E(p.did + '/' + v._vid + '/' + v._rid, '房間的 npc 最多 2 位'); }
+      else nV++;
+      const vw = p.did + '/' + v.id;
+      if (!v._vid && !ID.test(v.id || '')) E(vw, '場所 id 格式'); if (vids.has(v.id)) E(vw, '場所／房間 id 重複'); vids.add(v.id);
       for (const f of ['n', 'en', 'sub', 'desc']) if (typeof v[f] !== 'string' || !v[f]) E(vw, '缺 ' + f);
       if (v.sub && v.sub.length > 34) W(vw, 'sub 太長');
       if (!Array.isArray(v.open) || v.open.length !== 2 || !num(v.open[0], 0, 24) || !num(v.open[1], 1, 30) || v.open[1] <= v.open[0]) E(vw, 'open 錯誤');
@@ -121,7 +149,7 @@ export function lint(packs) {
       for (let i = 1; i < spans.length; i++) { const ov = spans[i - 1][1] - spans[i][0], mn = Math.min(spans[i - 1][1] - spans[i - 1][0], spans[i][1] - spans[i][0]); if (ov > mn * 0.6) W(vw, '地上物件重疊太多：' + spans[i - 1][2] + ' / ' + spans[i][2]); }
     }
   }
-  return { errs, warns, count: { venues: nV, objs: nO, acts: nA, games: nG } };
+  return { errs, warns, count: { venues: nV, rooms: nR, objs: nO, acts: nA, games: nG } };
 }
 
 function gameLint(g, aw, E) {
@@ -149,6 +177,6 @@ if (import.meta.url === 'file://' + process.argv[1]) {
   const r = lint(packs);
   for (const w of r.warns) console.log('  △ ' + w);
   for (const e of r.errs) console.log('  ✗ ' + e);
-  console.log(`場所 ${r.count.venues}、物件 ${r.count.objs}、動作 ${r.count.acts}、小遊戲 ${r.count.games}；錯誤 ${r.errs.length}、提醒 ${r.warns.length}`);
+  console.log(`場所 ${r.count.venues}、加開房間 ${r.count.rooms}、物件 ${r.count.objs}、動作 ${r.count.acts}、小遊戲 ${r.count.games}；錯誤 ${r.errs.length}、提醒 ${r.warns.length}`);
   process.exit(r.errs.length ? 1 : 0);
 }

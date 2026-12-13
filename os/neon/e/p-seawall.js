@@ -123,7 +123,7 @@
 
     /* ── 深藍海洋館 ── */
     { id: 'aquarium', n: '深藍海洋館', en: 'DEEP BLUE AQUARIUM', sub: '水母光廊、珊瑚大水槽、集章換徽章', desc: '一走進來就被藍光包圍，好像真的沉到了海底。', open: [9, 20], w: 860,
-      theme: { wall: '#0E2A4A', wall2: '#081A30', floor: 'tile', fc: '#1A3A5A', trim: '#4AC0E0', light: 'dim', deco: 'glass' }, sign: 'DEEP BLUE',
+      theme: { wall: '#0E2A4A', wall2: '#081A30', floor: 'tile', fc: '#1A3A5A', trim: '#4AC0E0', light: 'dim', deco: 'aqua' }, sign: 'DEEP BLUE',
       npc: [{ n: '小汐・海洋解說員', x: 500, lines: ['水母沒有大腦，但已經在海裡生活好幾億年了。', '集滿三枚章，可以換限定徽章喔！', '觸摸池請用兩根手指輕輕摸。'], hours: [9, 20] }],
       objs: [
         { id: 'gate', n: '售票閘門', k: 'gate', x: 20, c: '#1A3A5A', c2: '#4AC0E0', code: 'AQ-001', desc: '刷票後會拿到一個藍色手環。',
