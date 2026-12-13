@@ -289,6 +289,12 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
   - `tools/char-test/settings.e2e.mjs` 的入口三改成角色搜尋的角色頁。
   - 那支測試裡有兩項「未滿 18 歲的角色也能儲存戀愛路線」，在這次改動之前（8b1e13e）就沒過，這次沒動它。
 
+## 7h. 《時光代理人》二創角色（12/13）
+
+- 角色庫多了 9 位：程小時、陸光、喬苓、Vein、劉梟、夏斐、李天希、李天辰、王青。使用者明確說**不要錢進**，之後不要補回去。
+- 她要「標籤少一點、主要標籤是時光代理人」：每人三個作者標籤，第一個都是「時光代理人」。角色中心另外會加幾個系統推測的標籤（標「推測」），那是既有行為。
+- 頭像是她給的九張圖（`avatars/*.jpg`），出處寫在 `THIRD_PARTY_NOTICES.md`。資料、關係、MBTI 欄位與世界頻道的排除，寫在 `os/README.md`「第 37–45 位」那段。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）

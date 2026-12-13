@@ -425,7 +425,7 @@
     var c = {
       id: 'off:' + o.id, rid: o.id, src: fan ? 'fan' : 'official', kind: fan ? (src && src.type) || 'other' : 'original',
       name: o.name, aliases: o.aliases || [], avatar: av(o.avatar), tagline: o.tagline || '', occupation: o.occupation || '', age: o.age || '', gender: o.gender || '',
-      nation: o.nation || '', district: o.district || '', birthday: o.birthday || '', zodiac: o.zodiac || '',
+      nation: o.nation || '', district: o.district || '', birthday: o.birthday || '', zodiac: String(o.zodiac || '').replace(/座$/, ''), mbti: findMbti(o.mbti),
       persona: o.persona || '', background: o.background || '', appearance: o.appearance || '', relationText: o.relation || '', family: !!o.family,
       authorTags: (o.tags && o.tags.core) || [], contrast: (o.tags && o.tags.contrast) || '', likes: o.likes || [], dislikes: o.dislikes || [],
       catchphrases: (o.speech && o.speech.catchphrases) || [], speechLen: (o.speech && o.speech.length) || '', opening: o.opening || '',
