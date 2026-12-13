@@ -75,6 +75,7 @@
     var els = document.querySelectorAll('.wbt[data-wb]'), i;
     for (i = 0; i < els.length; i++) {
       var el = els[i], size = el.getAttribute('data-wb-size') === 'm' ? 'm' : 's', rec = null, k;
+      if (el.closest('x-dc')) continue;   // 頁面樣板的原稿（還沒畫出來）：不能動，不然慢的裝置上整頁要重新編譯、重畫一次
       for (k = 0; k < live.length; k++) if (live[k].el === el) rec = live[k];
       if (!rec) mount(el); else if (rec.size !== size) rec.size = size;     // 換尺寸：版面靠 CSS，瓶子會自己跟著容器重畫
     }

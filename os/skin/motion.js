@@ -123,7 +123,8 @@
       boxes.splice(i, 1);
     }
     var list = D.querySelectorAll('[data-wk-capsule]');
-    for (var j = 0; j < list.length; j++) if (!list[j].__wkcap) make(list[j]);
+    // <x-dc> 裡的是頁面樣板的原稿、還沒畫出來：不能動（慢的裝置上會搶在樣板被讀走之前改到它，之後整頁要重新編譯、重畫一次）
+    for (var j = 0; j < list.length; j++) if (!list[j].__wkcap && !list[j].closest('x-dc')) make(list[j]);
   }
   function later() { if (!scanT) scanT = setTimeout(scan, 90); }
 
