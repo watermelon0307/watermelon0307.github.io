@@ -213,7 +213,7 @@
     '.ywc[data-core=chaos][data-ph=done] .ywc-fx{animation:ywc-out .35s steps(3) forwards}' +
     '.ywc[data-core=chaos][data-ph=fail] .ywc-bolt,.ywc[data-core=chaos][data-ph=maint] .ywc-bolt{animation:none;opacity:.5;filter:none}' +
     '@keyframes ywc-jit{0%{transform:none}12%{transform:translate(1px,-1px)}14%{transform:translate(-2px,1px) skewX(-8deg)}16%{transform:none}55%{transform:none}57%{transform:translate(2px,0)}59%{transform:translate(-1px,1px);opacity:.6}61%{transform:none;opacity:1}}' +
-    '@keyframes ywc-scan{0%{top:2px;opacity:.9}100%{top:22px;opacity:.2}}' +
+    '@keyframes ywc-scan{0%{transform:translateY(2px);opacity:.9}100%{transform:translateY(22px);opacity:.2}}' +
     '@keyframes ywc-glt{0%{transform:none}8%{transform:translateX(1px);clip-path:inset(0 0 55% 0)}10%{transform:translateX(-1px);clip-path:none}12%{transform:none}70%{transform:none}72%{transform:skewX(-6deg)}74%{transform:none}}' +
     '@keyframes ywc-out{0%{opacity:1}33%{opacity:.2;transform:translateX(2px)}66%{opacity:.8;transform:translateX(-2px)}100%{opacity:0}}' +
     /* 減少動態效果：只留顏色和文字 */
