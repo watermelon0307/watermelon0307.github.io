@@ -1,5 +1,6 @@
 /* 情侶空間（os/Couple.html；後端 /api/couple…，在 index.app.js 的「情侶空間」那一段）
- * 由 TA 發邀請（聊天裡的邀請卡、或這一頁），你在這裡接受。接受之後三件事：
+ * 由 TA 發邀請（聊天裡的邀請卡、或這一頁），你在這裡接受。接受之後四個分頁：
+ *   我們：日子、心情、每日一問、約定、兌換券、信箱（畫面在 couple-us.js，這裡只接上分頁與點擊）
  *   回憶：TA 和你一起寫的相簿（TA 會自己從記憶卡、聊天亮點存，也能改寫自己寫的；你可以新增、編輯、刪除、置頂、附照片）
  *   布置：用抽到的貼紙布置你們的小房間（每天免費抽一次；TA 會自己布置，也可以請 TA 重新布置，或自己拖、轉、放大縮小）
  *   情頭：空間頭像和論壇情頭分開設，TA 從已經有的套組裡挑一對，你可以改
@@ -76,7 +77,7 @@
   }
 
   // ---------- 狀態 ----------
-  var S = { st: null, err: '', cur: ss('cp.cur'), tab: ss('cp.tab') || 'mem', slot: 'space', edit: false, work: null, sel: '', busy: '', synced: {} };
+  var S = { st: null, err: '', cur: ss('cp.cur'), tab: ss('cp.tab') || 'us', sub: ss('cp.sub'), slot: 'space', edit: false, work: null, sel: '', busy: '', synced: {} };
   var HASH_INV = (String(location.hash).match(/invite=([\w-]+)/) || [])[1] || '';
   function space() { var st = S.st; if (!st) return null; for (var i = 0; i < st.spaces.length; i++) if (st.spaces[i].characterId === S.cur) return st.spaces[i]; return st.spaces[0] || null; }
   function catSet(id) { var a = (S.st && S.st.catalog.sets) || []; for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
@@ -122,10 +123,12 @@
 
   // ---------- 畫面 ----------
   function md(d) { var p = String(d || '').split('-'); return p.length === 3 ? [+p[1] + '/' + +p[2], p[0]] : ['', '']; }
-  function ymd(t) { var d = new Date(t); return d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate(); }
+  function ymd(t) { if (typeof t === 'string') { var p = t.split('-'); return p[0] + '.' + +p[1] + '.' + +p[2]; } var d = new Date(t); return d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate(); }
   function render() {
     var keep = view.scrollTop;
-    menuBtn.hidden = !space();
+    var deep = !!(space() && S.tab === 'us' && S.sub && US.has(S.sub));   // 「我們」裡面的某一頁：標題換成那一頁的名字，返回鍵回到首頁
+    menuBtn.hidden = !space() || deep;
+    titleEl.textContent = deep ? US.title(S.sub) : '情侶空間';
     if (!S.st) { view.innerHTML = S.err ? '<div class="cp-empty"><b>打不開</b><p>' + esc(S.err) + '</p><button type="button" class="cp-ghost" data-a="retry">再試一次</button></div>' : '<p class="cp-loading" role="status">打開中…</p>'; return; }
     var sp = space();
     view.innerHTML = sp ? spaceHTML(sp) : emptyHTML();
@@ -165,15 +168,17 @@
     if (st.paused.length) h += '<p class="cp-gate">' + st.paused.map(function (p) { return '和' + esc(p.name); }).join('、') + '的情侶空間暫停中：現在不符合戀愛向的條件。回憶都還在，條件回來就會打開。</p>';
     return h;
   }
-  var TABS = [['mem', '回憶'], ['deco', '布置'], ['av', '情頭']];
+  var TABS = [['us', '我們'], ['mem', '回憶'], ['deco', '布置'], ['av', '情頭']];
   function spaceHTML(sp) {
     var st = S.st, h = '';
+    if (!TABS.some(function (t) { return t[0] === S.tab; })) S.tab = 'us';
+    if (S.tab === 'us' && S.sub && US.has(S.sub)) return US.sub(sp);
     if (st.spaces.length > 1) h += '<nav class="cp-sw wk-cap-soft" aria-label="切換空間" data-wk-capsule="cp-sw">' + st.spaces.map(function (x) { return '<button type="button" data-a="space" data-id="' + esc(x.characterId) + '" aria-pressed="' + (x.characterId === sp.characterId) + '">' + photo(x.avatar, x.name) + '<span>' + esc(x.name) + '</span></button>'; }).join('') + '</nav>';
-    h += '<section class="cp-pair">' + pair(sp.avatars.space, 78, sp) + '<h1>' + esc(sp.name) + '<em>&amp;</em>' + esc(st.user.name) + '</h1><p class="cp-days">在一起的第 <b class="wk-num">' + sp.days + '</b> 天<span>' + ymd(sp.since) + ' 起</span></p></section>';
+    h += '<section class="cp-pair">' + pair(sp.avatars.space, 78, sp) + '<h1>' + esc(sp.name) + '<em>&amp;</em>' + esc(st.user.name) + '</h1><button type="button" class="cp-days" data-a="us-go" data-t="dates" aria-label="在一起的第 ' + sp.days + ' 天，' + ymd(sp.dates ? sp.dates.start : sp.since) + ' 起。看日子與紀念日">在一起的第 <b class="wk-num">' + sp.days + '</b> 天<span class="wk-num">' + ymd(sp.dates ? sp.dates.start : sp.since) + ' 起</span></button></section>';
     var more = st.invites.filter(function (v) { return v.characterId !== sp.characterId; });
     if (more.length) h += more.map(inviteHTML).join('');
     h += '<nav class="cp-tabs" role="tablist" aria-label="情侶空間分頁" data-wk-capsule="cp-tabs">' + TABS.map(function (t) { return '<button type="button" role="tab" data-a="tab" data-t="' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</nav>';
-    h += '<div class="cp-pane" role="tabpanel">' + (S.tab === 'deco' ? decoHTML(sp) : S.tab === 'av' ? avTabHTML(sp) : memHTML(sp)) + '</div>';
+    h += '<div class="cp-pane" role="tabpanel">' + (S.tab === 'deco' ? decoHTML(sp) : S.tab === 'av' ? avTabHTML(sp) : S.tab === 'mem' ? memHTML(sp) : US.hub(sp)) + '</div>';
     return h;
   }
   // ----- 回憶 -----
@@ -285,7 +290,7 @@
     S.busy = 'accept';
     api('/api/couple/invites/' + encodeURIComponent(id) + '/accept', { method: 'POST', body: { adultConfirm: cb ? cb.checked : undefined } }).then(function (r) {
       closeSheet();
-      S.cur = r.space.characterId; ss('cp.cur', S.cur); S.tab = 'mem'; ss('cp.tab', 'mem');
+      S.cur = r.space.characterId; ss('cp.cur', S.cur); S.tab = 'us'; ss('cp.tab', 'us'); S.sub = ''; ss('cp.sub', '');
       toast('你們的情侶空間開好了');
       return load(false);
     }).catch(function (e) { toast(e.message || '沒有成功，等一下再試'); if (e.status === 404 || e.status === 403) { closeSheet(); load(false); } }).then(function () { S.busy = ''; });
@@ -471,13 +476,17 @@
     });
   }
 
+  // ---------- 「我們」分頁（couple-us.js） ----------
+  var titleEl = $('.cp-tt b');
+  var US = window.CoupleUs({ S: S, W: W, ART: ART, IC: IC, esc: esc, svg: svg, api: api, toast: toast, ss: ss, sheet: sheet, view: view, openSheet: openSheet, closeSheet: closeSheet, load: load, render: render });
+
   // ---------- 點擊 ----------
   root.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-a]');
     if (!b || !root.contains(b)) return;
     if (b.getAttribute('aria-disabled') === 'true' && b.getAttribute('data-a') !== 'accept-go') return;
     var a = b.getAttribute('data-a'), id = b.getAttribute('data-id') || '', sp = space();
-    if (a === 'back') { if (S.edit) { S.edit = false; S.work = null; S.sel = ''; render(); return; } if (W && W.back) W.back(); else history.back(); return; }
+    if (a === 'back') { if (S.edit) { S.edit = false; S.work = null; S.sel = ''; render(); return; } if (sp && S.tab === 'us' && S.sub) { US.go(''); return; } if (W && W.back) W.back(); else history.back(); return; }
     if (a === 'retry') { S.err = ''; render(); load(true); return; }
     if (a === 'close') { closeSheet(); return; }
     if (a === 'menu') {
@@ -497,8 +506,9 @@
     if (a === 'accept-go') { accept(id); return; }
     if (a === 'decline') { decline(id); return; }
     if (a === 'space') { S.cur = id; ss('cp.cur', id); S.edit = false; S.work = null; view.scrollTop = 0; render(); syncImages(); return; }
-    if (a === 'tab') { if (S.edit) { toast('先按「完成」或「取消」'); return; } S.tab = b.getAttribute('data-t'); ss('cp.tab', S.tab); render(); return; }
+    if (a === 'tab') { if (S.edit) { toast('先按「完成」或「取消」'); return; } S.tab = b.getAttribute('data-t'); ss('cp.tab', S.tab); S.sub = ''; ss('cp.sub', ''); render(); return; }
     if (!sp) return;
+    if (a.indexOf('us-') === 0) { if (a === 'us-go' && S.tab !== 'us') { S.tab = 'us'; ss('cp.tab', 'us'); } US.click(a, b, sp); return; }
     var base = '/api/couple/' + encodeURIComponent(sp.characterId);
     if (a === 'mem-new') { editSheet(null); return; }
     if (a === 'mem-open') { var m = findMem(id); if (m) memSheet(m); return; }

@@ -25,6 +25,22 @@
     function setup() {
       inst.__xo = true;
       var X = inst.__xmApi, root = W.root(), esc = X.esc, flash = X.flash, api = W.api;
+      // 引用框的毛玻璃只給看得見的：捲到畫面附近才掛上 data-see（chat-ops.css 靠它開 backdrop-filter），捲走就拿掉。
+      // 毛玻璃每一格捲動都要重算背後的畫面；翻了很多舊訊息時，畫面外的幾十個引用框不該一起算。
+      // 不支援 IntersectionObserver 的瀏覽器：全部照舊都是毛玻璃。
+      (function glassInView() {
+        var io = null, box = null;
+        function see(el, on) { if (on) { if (!el.hasAttribute('data-see')) el.setAttribute('data-see', ''); } else if (el.hasAttribute('data-see')) el.removeAttribute('data-see'); }
+        function scan() {
+          var list = document.getElementById('msglist'); if (!list) return;
+          if (list !== box) { if (io) io.disconnect(); box = list; io = window.IntersectionObserver ? new IntersectionObserver(function (l) { l.forEach(function (e) { see(e.target, e.isIntersecting); }); }, { root: list, rootMargin: '240px 0px' }) : null; }
+          var l = list.querySelectorAll('.xq-out');
+          for (var i = 0; i < l.length; i++) { var el = l[i]; if (el.__xqIo === io && io) continue; el.__xqIo = io; if (io) io.observe(el); else see(el, true); }
+        }
+        var t = 0, soon = function () { if (!t) t = setTimeout(function () { t = 0; scan(); }, 60); };
+        try { new MutationObserver(soon).observe(root, { childList: true, subtree: true }); } catch (e) { /* 略過 */ }
+        scan();
+      })();
       var REDUCE = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
       function tut(ev, d) {
         try { window.dispatchEvent(new CustomEvent('yw-tut', { detail: Object.assign({ ev: ev }, d || {}) })); } catch (e) { /* 略過 */ }
