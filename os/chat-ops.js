@@ -25,6 +25,22 @@
     function setup() {
       inst.__xo = true;
       var X = inst.__xmApi, root = W.root(), esc = X.esc, flash = X.flash, api = W.api;
+      // 引用框的毛玻璃只給看得見的：捲到畫面附近才掛上 data-see（chat-ops.css 靠它開 backdrop-filter），捲走就拿掉。
+      // 毛玻璃每一格捲動都要重算背後的畫面；翻了很多舊訊息時，畫面外的幾十個引用框不該一起算。
+      // 不支援 IntersectionObserver 的瀏覽器：全部照舊都是毛玻璃。
+      (function glassInView() {
+        var io = null, box = null;
+        function see(el, on) { if (on) { if (!el.hasAttribute('data-see')) el.setAttribute('data-see', ''); } else if (el.hasAttribute('data-see')) el.removeAttribute('data-see'); }
+        function scan() {
+          var list = document.getElementById('msglist'); if (!list) return;
+          if (list !== box) { if (io) io.disconnect(); box = list; io = window.IntersectionObserver ? new IntersectionObserver(function (l) { l.forEach(function (e) { see(e.target, e.isIntersecting); }); }, { root: list, rootMargin: '240px 0px' }) : null; }
+          var l = list.querySelectorAll('.xq-out');
+          for (var i = 0; i < l.length; i++) { var el = l[i]; if (el.__xqIo === io && io) continue; el.__xqIo = io; if (io) io.observe(el); else see(el, true); }
+        }
+        var t = 0, soon = function () { if (!t) t = setTimeout(function () { t = 0; scan(); }, 60); };
+        try { new MutationObserver(soon).observe(root, { childList: true, subtree: true }); } catch (e) { /* 略過 */ }
+        scan();
+      })();
       var REDUCE = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
       function tut(ev, d) {
         try { window.dispatchEvent(new CustomEvent('yw-tut', { detail: Object.assign({ ev: ev }, d || {}) })); } catch (e) { /* 略過 */ }
@@ -265,6 +281,7 @@
       }
       function toggle(id) {
         if (!multi) return;
+        var tm = X.msgById(multi.who, id); if (tm && tm.xk === 'seal') return;   // 封檔線（chat-tidy.js）不是訊息，不能勾
         var i = multi.sel.indexOf(id);
         if (i >= 0) multi.sel.splice(i, 1); else multi.sel.push(id);
         paintSel(); paintBar();
@@ -282,18 +299,29 @@
         if (i < 0) return;
         l.slice(i).forEach(function (x) { if ((x.from === 'me' || x.from === 'npc') && !x.xk && !x.recalled && multi.sel.indexOf(String(x.id)) < 0) multi.sel.push(String(x.id)); });
         paintSel(); paintBar();
-        flash('選了 ' + multi.sel.length + ' 則，可以再點訊息調整');
+        flash('選了 ' + multi.sel.length + ' 則，可以再點訊息調整；要連上面的一起選，按「↑ 往上」');
+      }
+      // 往上／往下全選（12/13）：從已經選到的最上面（最下面）那一則，一路選到目前載入的第一則（最新一則）
+      function extend(dir) {
+        if (!multi) return;
+        var l = X.thread(multi.who), idx = [], add = 0;
+        l.forEach(function (x, i) { if (multi.sel.indexOf(String(x.id)) >= 0) idx.push(i); });
+        if (!idx.length) return;
+        var a = dir === 'up' ? 0 : idx[idx.length - 1], b = dir === 'up' ? idx[0] : l.length - 1;
+        for (var i = a; i <= b; i++) { var x = l[i]; if ((x.from === 'me' || x.from === 'npc') && !x.xk && !x.recalled && multi.sel.indexOf(String(x.id)) < 0) { multi.sel.push(String(x.id)); add++; } }
+        paintSel(); paintBar();
+        flash(add ? (dir === 'up' ? '往上' : '往下') + '多選了 ' + add + ' 則，一共 ' + multi.sel.length + ' 則' : (dir === 'up' ? '上面' : '下面') + '的都已經選了');
       }
       function picked() {
         if (!multi) return [];
         var l = X.thread(multi.who);
         return l.filter(function (m) { return multi.sel.indexOf(String(m.id)) >= 0; });
       }
-      var BAR = [['q', '引用', 'quote'], ['fwd', '逐則轉發', 'fwd'], ['merge', '合併轉發', 'merge'], ['fav', '收藏', 'fav'], ['shot', '截圖', 'shot'], ['del', '刪除', 'del']];
+      var BAR = [['q', '引用', 'quote'], ['fwd', '逐則轉發', 'fwd'], ['merge', '合併轉發', 'merge'], ['fav', '收藏', 'fav'], ['mem', '生成記憶', 'mem'], ['shot', '截圖', 'shot'], ['del', '刪除', 'del']];   // 生成記憶（12/13）：chat-tidy.js 的 inst.__xzMemorize
       function showBar(shotFirst) {
         bar = document.createElement('div'); bar.className = 'xo-bar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', '多選操作');
         var IC = Object.assign({ merge: 'M5 5h10v4H5zM5 11h10v4H5zM17 9l3 3-3 3M13 12h7M5 17h10v2H5z' }, X.IC);
-        bar.innerHTML = '<div class="xo-bhd"><b>已選 <i>0</i> 則</b><span>' + (shotFirst ? '勾選要放進截圖的訊息' : '點訊息勾選或取消') + '</span><button type="button" data-xo="x" aria-label="結束多選">完成</button></div>' +
+        bar.innerHTML = '<div class="xo-bhd"><b>已選 <i>0</i> 則</b><span>' + (shotFirst ? '勾選要放進截圖的訊息' : '點訊息勾選或取消') + '</span><button type="button" data-xo="up" class="xo-ext" aria-label="從選到的最上面那一則，往上全部選起來">↑ 往上</button><button type="button" data-xo="down" class="xo-ext" aria-label="從選到的最下面那一則，往下全部選起來">↓ 往下</button><button type="button" data-xo="x" aria-label="結束多選">完成</button></div>' +
           '<div class="xo-bacts">' + BAR.map(function (b) { return '<button type="button" data-xo="' + b[0] + '" class="' + (b[0] === 'del' ? 'bad' : '') + (shotFirst && b[0] === 'shot' ? ' hl' : '') + '">' + X.ico(IC[b[2]]) + '<span>' + b[1] + '</span></button>'; }).join('') + '</div>';
         root.appendChild(bar);
         bar.addEventListener('click', function (e) { var b = e.target.closest('[data-xo]'); if (b && !b.disabled) barAct(b.getAttribute('data-xo')); });
@@ -306,7 +334,7 @@
         bar.querySelectorAll('[data-xo]').forEach(function (b) {
           var k = b.getAttribute('data-xo');
           if (k === 'x') return;
-          b.disabled = !n || (k === 'q' && (withSid < 1 || withSid > 5)) || (k === 'del' && !withSid);
+          b.disabled = !n || (k === 'q' && (withSid < 1 || withSid > 5)) || ((k === 'del' || k === 'mem') && !withSid) || (k === 'mem' && typeof inst.__xzMemorize !== 'function');
         });
         var qb = bar.querySelector('[data-xo="q"] span'); if (qb) qb.textContent = withSid > 5 ? '最多 5 則' : '引用';
       }
@@ -314,6 +342,7 @@
         var who = multi && multi.who, ch = X.chOf(who), ms = picked(), nm = (ch && ch.name) || 'TA';
         if (k === 'x') { endMulti(); return; }
         if (!ms.length) return;
+        if (k === 'up' || k === 'down') { extend(k); return; }
         var lines = ms.map(function (m) { return (m.from === 'me' ? '我' : nm) + '：' + (m.sub ? labelOf(m) + '（' + m.sub + '）' : labelOf(m)); });
         if (k === 'q') {
           var qs = ms.filter(function (m) { return m.sid && /^m_/.test(String(m.sid)); }).slice(0, 5);
@@ -342,6 +371,7 @@
           });
           return;
         }
+        if (k === 'mem') { var mm = ms.filter(function (m) { return m.sid && /^m_/.test(String(m.sid)); }); endMulti(); inst.__xzMemorize(who, mm); return; }
         if (k === 'shot') { var sel = ms.slice(); endMulti(); shot(sel, who); return; }
         if (k === 'del') {
           var ids = ms.filter(function (m) { return m.sid && /^m_/.test(String(m.sid)); }).map(function (m) { return m.sid; });

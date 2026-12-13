@@ -196,6 +196,10 @@
         break;
       }
       case 'call': case 'system':
+        // 通話（chat-call.js 畫成卡片，點開看這通電話說了什麼、再打一次）：後端存的是「通話 mm:ss」「未接來電」「對方已拒接」
+        if (m.kind === 'call') { out = base({ from: 'sys', xk: 'call', text: text, call: { id: String(meta.callId || ''), dur: Math.max(0, Math.round(+meta.durationSec || 0)), lines: Array.isArray(meta.transcript) ? meta.transcript : null, missed: !!meta.missed, declined: !!meta.declined, out: from === 'me' } }); break; }
+        // 封檔線（chat-tidy.js 畫成一條線）：這條線以上的對話不再送給 TA
+        if (m.kind === 'system' && meta.seal) { out = base({ from: 'sys', xk: 'seal', text: text || '以上的對話已封檔', seal: { n: +meta.n || 0, by: +meta.by || 0 } }); break; }
         out = base({ from: 'sys', text: text });
         if (meta.blockedNote || meta.verifyOk) { out.icon = 'none'; if (meta.verify) out.verify = true; }   // TA 把你拉黑：「…開啟了朋友驗證…」＋「傳送朋友驗證」
         if (meta.payNote) out.icon = meta.icon === 'rp' ? 'rp' : 'tf';
@@ -205,7 +209,7 @@
         break;
       // 思路（chat-live.js 畫成折疊）：這一輪想起的記憶、模型的思考、TA 心裡的盤算
       case 'thinking':
-        out = base({ from: 'sys', xk: 'think', think: { label: text, thinking: String(meta.thinking || ''), note: String(meta.note || ''), mems: Array.isArray(meta.mems) ? meta.mems.map(String).slice(0, 5) : [], ms: +meta.ms || 0 } });
+        out = base({ from: 'sys', xk: 'think', think: { label: text, thinking: String(meta.thinking || ''), note: String(meta.note || ''), mems: Array.isArray(meta.mems) ? meta.mems.map(String).slice(0, 5) : [], memIds: meta.memIds && typeof meta.memIds === 'object' ? meta.memIds : {}, memMark: meta.memMark && typeof meta.memMark === 'object' ? meta.memMark : {}, ms: +meta.ms || 0 } });
         break;
       // 工具：只有聯網搜索畫成卡片（搜了什麼、引用了哪條），其他工具照舊不顯示
       case 'tool':
@@ -236,6 +240,9 @@
     if (from === 'me' && meta.rejected) out.rejected = true;   // TA 把你拉黑了：這則被拒收
     // 悄悄話：只有你看得到（泡泡下方折起來的一條；chat-whisper.js）。keep＝留住，之後的對話與想起記憶也用得到
     if (from === 'me' && meta.whisper && typeof meta.whisper === 'object' && meta.whisper.t) out.wh = { t: String(meta.whisper.t), keep: !!meta.whisper.keep };
+    // 內心獨白：TA 沒說出口的那一句（後端 meta.os），泡泡下方折起來，點一下才看得到（chat-tidy.js）
+    if (from === 'npc' && typeof meta.os === 'string' && meta.os.trim()) out.os = meta.os.trim().slice(0, 400);
+    if (meta.manual) out.manual = true;          // 補記的一則（不是當時真的傳的；chat-tidy.js）
     return out;
   }
 
@@ -2455,8 +2462,35 @@
     function loadThread(key) {
       var conv = convOf[key];
       if (!conv) return Promise.resolve();
-      return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=60').then(function (rows) {
-        var list = withIds((Array.isArray(rows) ? rows : []).map(mapMsg).filter(Boolean));
+      var base = '/api/conversations/' + encodeURIComponent(conv.id) + '/messages';
+      // 已經往上翻過（手上比最新 60 則多）：重新載入時載到一樣深。不然在舊訊息那邊刪一則、撤回一則，整個列表會縮回最新 60 則、畫面跳走。
+      var had = (inst.state.threads && inst.state.threads[key]) || [], deepTs = null;
+      if (had.length > 60) had.forEach(function (m) { if (m.srv && m.ts && (deepTs == null || m.ts < deepTs)) deepTs = m.ts; });
+      return W.api(base + '?limit=60').then(function (rows) {
+        rows = Array.isArray(rows) ? rows : [];
+        var pages = 0, have = {};
+        rows.forEach(function (m) { if (m) have[m.id] = true; });
+        function more() {
+          var first = rows.length ? Number(rows[0].createdAt) || 0 : 0;
+          if (deepTs == null || !first || first <= deepTs || pages++ >= 40) return rows;
+          return W.api(base + '?limit=100&before=' + (first + 1)).then(function (r2) {
+            r2 = (Array.isArray(r2) ? r2 : []).filter(function (m) { return m && !have[m.id]; });
+            if (!r2.length) return rows;
+            r2.forEach(function (m) { have[m.id] = true; });
+            rows = r2.concat(rows);
+            return more();
+          }, function () { return rows; });
+        }
+        return more();
+      }).then(function (rows) {
+        if (convOf[key] !== conv) return;
+        if (deepTs != null && rows.length > 60) {   // 一頁 100 則會多載一些：只留到原本那麼深（最新 60 則一定留），列表上方才不會多出一截把畫面往下推
+          var cut = rows.length - 60;
+          for (var k = 0; k < rows.length - 60; k++) { if ((Number(rows[k].createdAt) || 0) >= deepTs) { cut = k; break; } }
+          if (cut > 0) rows = rows.slice(cut);
+        }
+        var list = withIds(rows.map(mapMsg).filter(Boolean));
+        if (olderEnd) { olderEnd[conv.id] = false; olderCur[conv.id] = 0; }
         var th = Object.assign({}, inst.state.threads); th[key] = list;
         inst.setState({ threads: th, seq: Math.max(inst.state.seq || 0, seq + 1) });
       });
@@ -2483,6 +2517,47 @@
         });
       }
       return step();
+    };
+
+    // 往上翻再補（os/chat-scroll.js 快滑到頂時叫）：一次補一頁更早的，沒有更早的就記下來不再問。
+    // 進聊天室只裝最新 60 則（loadThread），所以幾千則的對話打開也一樣快；看完舊的回到最新或離開時再收回（__trimThread）。
+    var OLDER_PAGE = 40, olderBusy = {}, olderEnd = {}, olderCur = {};
+    inst.__loadOlder = function (key, hooks) {
+      var conv = convOf[key];
+      if (!conv || olderBusy[key] || olderEnd[conv.id]) return Promise.resolve(0);
+      var cur = function () { return (inst.state.threads && inst.state.threads[key]) || []; };
+      var oldest = olderCur[conv.id] || null;
+      cur().forEach(function (m) { if (m.srv && m.ts && (oldest == null || m.ts < oldest)) oldest = m.ts; });
+      if (oldest == null) return Promise.resolve(0);
+      olderBusy[key] = true;
+      // before 是「早於」：同一毫秒寫進去的幾則可能被切在兩頁中間，所以多問 1 毫秒（也就多要 1 則），已經有的再濾掉
+      return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=' + (OLDER_PAGE + 1) + '&before=' + (oldest + 1)).then(function (rows) {
+        olderBusy[key] = false;
+        if (convOf[key] !== conv) return 0;
+        var have = {}; cur().forEach(function (m) { if (m.sid) have[m.sid] = true; });
+        var all = Array.isArray(rows) ? rows : [];
+        rows = all.filter(function (m) { return m && !have[m.id]; });
+        if (!rows.length) { olderEnd[conv.id] = true; return 0; }
+        rows.forEach(function (m) { var t = Number(m.createdAt) || 0; if (t && (!olderCur[conv.id] || t < olderCur[conv.id])) olderCur[conv.id] = t; });
+        if (all.length < OLDER_PAGE + 1) olderEnd[conv.id] = true;
+        var add = withIds(rows.map(mapMsg).filter(Boolean));
+        if (!add.length) return 0;
+        if (hooks && hooks.before) { try { hooks.before(); } catch (e) { /* 略過 */ } }
+        var th = Object.assign({}, inst.state.threads); th[key] = add.concat(cur());
+        inst.setState({ threads: th });
+        return add.length;
+      }, function () { olderBusy[key] = false; return 0; });
+    };
+    inst.__olderEnd = function (key) { var conv = convOf[key]; return !conv || !!olderEnd[conv.id]; };
+    // 收回：只留最新 keep 則（翻過很多舊訊息之後，畫面上的元素不會一直留著拖慢打字和捲動）
+    inst.__trimThread = function (key, keep) {
+      var conv = convOf[key], list = (inst.state.threads && inst.state.threads[key]) || [];
+      keep = keep || 60;
+      if (!conv || olderBusy[key] || list.length <= keep) return false;
+      var th = Object.assign({}, inst.state.threads); th[key] = list.slice(-keep);
+      olderEnd[conv.id] = false; olderCur[conv.id] = 0;
+      inst.setState({ threads: th });
+      return true;
     };
 
     function load() {
@@ -2678,7 +2753,7 @@
         // 內容或類型改了（例如文字變成語音、照片生好了、紅包被領取或退回）：整則換成新的樣子；自己點開過的紅包維持已領取
         if (mm2) patchMsg(key2, function (x) { return x.sid === ev.message.id; }, function (old) {
           var p = Object.assign({}, mm2); delete p.ts;
-          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'choice', 'visit', 'vSender', 'wh'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
+          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'choice', 'visit', 'vSender', 'wh', 'os', 'manual', 'seal'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
           if (old.from === 'npc' && old.st === 'got' && p.st === 'new') p.st = 'got';
           return p;
         });
@@ -2958,13 +3033,18 @@
     var l6 = document.createElement('link'); l6.rel = 'stylesheet'; l6.href = 'chat-live.css'; document.head.appendChild(l6);   // 連發、思路、聯網搜索、動效、選項卡（chat-live.js）
     // AI 回覆沒送出的錯誤卡（chat-err.js）：不等後面那一長串，先載入
     loadScript('chat-err.js');
+    // 通話卡片與通話記錄（chat-call.js）：聊天裡的「通話 mm:ss」畫成卡片，點開看說了什麼、再打一次
+    var l12 = document.createElement('link'); l12.rel = 'stylesheet'; l12.href = 'chat-call.css'; document.head.appendChild(l12);
+    loadScript('chat-call.js');
     loadScript('chat-live.js');
     // 串門的區塊與「叫停」（chat-visit.js）、悄悄話（chat-whisper.js）
     var l7 = document.createElement('link'); l7.rel = 'stylesheet'; l7.href = 'chat-visit.css'; document.head.appendChild(l7);
     var l8 = document.createElement('link'); l8.rel = 'stylesheet'; l8.href = 'chat-more.css'; document.head.appendChild(l8);   // 回覆版本、轉發的聊天記錄、用量（chat-more.js）
     loadScript('chat-visit.js');
     loadScript('chat-whisper.js');
-    loadScript('wx-themes.js').then(function () { if (window.WXT && window.WXT.guard) window.WXT.guard(W); return loadScript('bond.js'); }).then(function () { return loadScript('emoji-art.js'); }).then(function () { return loadScript('emoji.js'); }).then(function () { return loadScript('ocr.js'); }).then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); }).then(function () { return loadScript('char-plus.js'); }).then(function () { return loadScript('favorites.js'); }).then(function () { return loadScript('chat-menu.js'); }).then(function () { return loadScript('chat-ops.js'); }).then(function () { return loadScript('chat-more.js'); }).then(function () { return loadScript('write-style.js'); }).then(function () { return loadScript('chat-voice.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); })
+    var l11 = document.createElement('link'); l11.rel = 'stylesheet'; l11.href = 'voice-skin.css'; document.head.appendChild(l11);   // 語音條樣式：六款皮膚、角色色系、自己調（voice-skin.js）
+    var l10 = document.createElement('link'); l10.rel = 'stylesheet'; l10.href = 'chat-tidy.css'; document.head.appendChild(l10);   // 封檔線、內心獨白、補記、聊天日曆（chat-tidy.js）
+    loadScript('wx-themes.js').then(function () { if (window.WXT && window.WXT.guard) window.WXT.guard(W); return loadScript('bond.js'); }).then(function () { return loadScript('emoji-art.js'); }).then(function () { return loadScript('emoji.js'); }).then(function () { return loadScript('ocr.js'); }).then(function () { return loadScript('chat-plus.js'); }).then(function () { return loadScript('stk-plus.js'); }).then(function () { return loadScript('char-plus.js'); }).then(function () { return loadScript('favorites.js'); }).then(function () { return loadScript('chat-menu.js'); }).then(function () { return loadScript('chat-ops.js'); }).then(function () { return loadScript('chat-more.js'); }).then(function () { return loadScript('chat-tidy.js'); }).then(function () { return loadScript('voice-skin.js'); }).then(function () { return loadScript('write-style.js'); }).then(function () { return loadScript('chat-voice.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); })
       // 請 TA 唱你選的歌（自己架的唱歌服務）：要在 chat-plus.js、chat-voice.js 之後接上（「歌」的卡片蓋過它們畫的泡泡）
       .then(function () { return loadScript('sing-client.js'); }).then(function () { return loadScript('chat-sing.js'); });
     var l9 = document.createElement('link'); l9.rel = 'stylesheet'; l9.href = 'chat-sing.css'; document.head.appendChild(l9);

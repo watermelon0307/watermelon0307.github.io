@@ -338,8 +338,9 @@ async function partModel() {
   ok(card && /與 小雪 的聊天記錄/.test(card.t) && /共 \d+ 則 · 點開看全部/.test(card.t), '卡片寫著「… 與 小雪 的聊天記錄」「共 N 則 · 點開看全部」', card);
   await waitThread(mf2, (t) => t.some((m) => m.from === 'npc' && /阿哲第\d+號回覆/.test(m.text)), '阿哲回了');
   const RZ = callsOf('阿哲', t0, '轉發的聊天記錄').slice(-1)[0];
+  // TA 有時會把回覆變成語音訊息（tuning.chat.voiceMessageChance）：卡片裡那一句前面會多「［語音］」，一樣算看得到
   const zu = RZ ? RZ.msgs.filter((m) => m.role === 'user').map((m) => str(m.content)).join('\n') : '';
-  ok(/轉發的聊天記錄/.test(zu) && zu.indexOf('小雪：' + v5.text) >= 0 && /芒果今天又把紙箱咬爛了/.test(zu), '阿哲的 AI 看得到卡片裡的每一句（誰說的、說了什麼）', zu.slice(0, 600));
+  ok(/轉發的聊天記錄/.test(zu) && (zu.indexOf('小雪：' + v5.text) >= 0 || zu.indexOf('小雪：［語音］' + v5.text) >= 0) && /芒果今天又把紙箱咬爛了/.test(zu), '阿哲的 AI 看得到卡片裡的每一句（誰說的、說了什麼）', zu.slice(0, 600));
   ok(/<b>粗<\/b>/.test(zu), '你打的 <b> 原樣給 AI（當文字）');
   await toBottom(mf2);
   await shot(p, 'forward-card');

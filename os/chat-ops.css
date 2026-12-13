@@ -1,5 +1,6 @@
 /* 聊天基本操作（os/chat-ops.js）：引用框、原文高亮、往左拖引用、多選、選取引用、訊息詳情、聊天截圖
    毛玻璃：引用框、長按選單、多選工具列、引用預覽、置頂列都是半透明霧面（backdrop-filter）；
+   引用框在訊息列表裡會有很多個，只有捲到畫面附近的才開（[data-see]）；多選的小圓圈每則一個，不用毛玻璃；
    不支援的瀏覽器退回較不透明的底色。各排版的引用框長相在最後面（html[data-chat-style="…"]）。 */
 
 /* ---------- 引用框 ---------- */
@@ -14,18 +15,20 @@
   display: block; max-width: min(250px, 100%); margin: 1px 2px 0; padding: 7px 12px; border: 0; border-radius: 14px; text-align: left;
   font: 500 12.5px/1.5 -apple-system, "PingFang TC", "Noto Sans TC", system-ui, sans-serif; color: var(--cr-ink, #2C3242);
   max-height: calc(1.5em * 2 + 14px); overflow: hidden; overflow-wrap: anywhere;
-  background: linear-gradient(135deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, .2));
-  -webkit-backdrop-filter: blur(14px) saturate(165%); backdrop-filter: blur(14px) saturate(165%);
+  background: rgba(244, 247, 252, .9);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55), inset 0 1px 0 rgba(255, 255, 255, .75), 0 8px 18px -12px rgba(30, 44, 80, .45);
   transition: transform .15s, box-shadow .2s;
 }
+/* 毛玻璃只給看得見的：捲到畫面附近 chat-ops.js 才掛 data-see（畫面外的先用不透明底色，不用每一格重算背後的模糊） */
+.xq-out[data-see] { background: linear-gradient(135deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, .2)); -webkit-backdrop-filter: blur(14px) saturate(165%); backdrop-filter: blur(14px) saturate(165%); }
 .xq-out .xq-tx { opacity: .86; }
 .xq-out:active { transform: scale(.98); }
 .xq-out:focus-visible { outline: 2px solid #8FB8FF; outline-offset: 2px; }
-html.wk-night .xq-out { color: rgba(236, 241, 251, .92); background: linear-gradient(135deg, rgba(120, 146, 210, .26), rgba(40, 54, 96, .22)); box-shadow: inset 0 0 0 1px rgba(196, 216, 255, .22), inset 0 1px 0 rgba(255, 255, 255, .14), 0 8px 18px -12px rgba(0, 0, 0, .7); }
+html.wk-night .xq-out { color: rgba(236, 241, 251, .92); background: rgba(34, 44, 76, .92); box-shadow: inset 0 0 0 1px rgba(196, 216, 255, .22), inset 0 1px 0 rgba(255, 255, 255, .14), 0 8px 18px -12px rgba(0, 0, 0, .7); }
+html.wk-night .xq-out[data-see] { background: linear-gradient(135deg, rgba(120, 146, 210, .26), rgba(40, 54, 96, .22)); }
 @supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
-  .xq-out { background: rgba(244, 247, 252, .9); }
-  html.wk-night .xq-out { background: rgba(34, 44, 76, .92); }
+  .xq-out[data-see] { background: rgba(244, 247, 252, .9); }
+  html.wk-night .xq-out[data-see] { background: rgba(34, 44, 76, .92); }
 }
 
 /* ---------- 跳回原文：短暫高亮 ---------- */
@@ -38,13 +41,14 @@ html.wk-night .xq-out { color: rgba(236, 241, 251, .92); background: linear-grad
   color: #EAF1FF; background: rgba(24, 34, 70, .45); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
   box-shadow: inset 0 0 0 1px rgba(200, 220, 255, .35); opacity: 0; transform: scale(calc(.55 + var(--k) * .45)); }
 .xo-swq.on { opacity: calc(var(--k)); }
+.xo-swq:not(.on) { -webkit-backdrop-filter: none; backdrop-filter: none; }   /* 藏著（透明度 0）時不算模糊 */
 .xo-swq.ready { background: linear-gradient(135deg, rgba(143, 184, 255, .85), rgba(180, 156, 255, .85)); color: #0B0A24; }
 .xo-swq svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- 多選 ---------- */
 .xo-multi .cr-row [data-xmid]:not(.xp-meta):not(.xp-vtt) { position: relative; }
 .xo-multi .cr-row [data-xmid]:not(.xp-meta):not(.xp-vtt)::after { content: ""; position: absolute; z-index: 2; top: -7px; width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box;
-  background: rgba(255, 255, 255, .5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: inset 0 0 0 1.5px rgba(120, 140, 190, .7); pointer-events: none; }
+  background: rgba(255, 255, 255, .78); box-shadow: inset 0 0 0 1.5px rgba(120, 140, 190, .7); pointer-events: none; }   /* 每一則都有一個：不用毛玻璃（多選時整個列表幾十個一起模糊，滑起來會頓），用比較實的白 */
 .xo-multi .cr-their [data-xmid]::after { right: -9px; }
 .xo-multi .cr-mine [data-xmid]::after { left: -9px; }
 .xo-multi .cr-row .xo-sel { outline: 2px solid rgba(143, 184, 255, .95); outline-offset: 3px; }
@@ -62,7 +66,11 @@ html.wk-night .xq-out { color: rgba(236, 241, 251, .92); background: linear-grad
 .xo-bhd b i { font-style: normal; color: #A9C8FF; }
 .xo-bhd span { flex: 1; min-width: 0; font-size: 11.5px; color: #A7B5D6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .xo-bhd [data-xo="x"] { min-height: 32px; padding: 0 14px; border-radius: 16px; font-size: 12.5px; font-weight: 750; background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1px rgba(210, 225, 255, .25); }
-.xo-bacts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.xo-bhd .xo-ext { position: relative; flex: none; min-height: 32px; padding: 0 10px; border-radius: 16px; font-size: 12px; font-weight: 700; white-space: nowrap; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(210, 225, 255, .16); }
+.xo-bhd .xo-ext::after, .xo-bhd [data-xo="x"]::after { content: ''; position: absolute; inset: -6px 0; }
+.xo-bhd .xo-ext:disabled { opacity: .35; }
+.xo-bhd [data-xo="x"] { position: relative; }
+.xo-bacts { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
 .xo-bacts button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 54px; justify-content: center; border-radius: 16px; transition: background .2s, opacity .2s; }
 .xo-bacts button:active { background: rgba(143, 184, 255, .18); }
 .xo-bacts button[disabled] { opacity: .35; cursor: default; }

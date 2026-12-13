@@ -132,11 +132,12 @@
 .xp-mic-tx .ph { opacity: .6; font-weight: 500; }
 .xp-mic-wave { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 3px; height: 30px; margin-top: 8px; }
 .xp-mic-wave i { width: 3px; height: 6px; border-radius: 2px; background: currentColor; opacity: .55; transition: height .2s; }
-.xp-micov.xp-talk .xp-mic-wave i { animation: xplevel .7s ease-in-out infinite alternate; }
+.xp-micov.xp-talk .xp-mic-wave i { height: 26px; animation: xplevel .7s ease-in-out infinite alternate; }
 .xp-mic-wave i:nth-child(3n) { animation-delay: -.2s !important; }
 .xp-mic-wave i:nth-child(3n+1) { animation-delay: -.45s !important; }
 .xp-mic-wave i:nth-child(4n) { animation-duration: .5s !important; }
-@keyframes xplevel { from { height: 5px; } to { height: 26px; } }
+/* 用縮放不用 height：28 根條子每一格改高度，整頁都要重新排版（按住說話那一下會頓） */
+@keyframes xplevel { from { transform: scaleY(.19); } to { transform: scaleY(1); } }
 .xp-mic-zones { position: absolute; left: 0; right: 0; bottom: 214px; display: flex; justify-content: space-between; padding: 0 40px; opacity: 0; transition: opacity .25s; }
 .xp-micov.xp-in:not(.xp-tap) .xp-mic-zones { opacity: 1; }
 .xp-mic-zones .xp-z { width: 76px; height: 76px; border-radius: 38px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: rgba(255, 255, 255, .14); color: #E8EAF0; transition: transform .25s cubic-bezier(.2, 1.4, .4, 1), background .2s, color .2s; }

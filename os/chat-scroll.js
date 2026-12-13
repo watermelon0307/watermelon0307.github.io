@@ -243,6 +243,77 @@
     // 原本的 toBottom()（打開聊天、vn.js 關掉視覺小說模式時會叫）：停在最新才捲
     inst.toBottom = function () { S.follow(); };
 
+    // ---------- 往上翻再補：長對話只裝最新 60 則，快滑到頂才一頁一頁補更早的（資料在 os/adapters.js 的 __loadOlder） ----------
+    // 補的時候原本最上面那一則要留在原地（瀏覽器的捲動錨點在捲到最頂時不作用、Safari 完全沒有，所以自己對位置）。
+    // 看完回到最新、或離開聊天室：收回只留最新 60 則，免得幾百則一直留在頁面上拖慢打字。
+    var KEEP = 60, TRIM_AT = 110, older = { busy: false, anchor: null, trimT: 0 };
+    function listEl() { return document.getElementById('msglist'); }
+    function scaleOf(el) { var r = el.getBoundingClientRect(); return (el.offsetHeight && r.height / el.offsetHeight) || 1; }
+    function firstMsg(el) { var l = el.querySelectorAll('[data-xmid]'); for (var i = 0; i < l.length; i++) { if (l[i].getClientRects().length) return l[i]; } return null; }
+    function threadLen() { var s = inst.state || {}; return ((s.threads || {})[s.who] || []).length; }
+    function mark() {
+      var el = listEl(), f = el && firstMsg(el);
+      older.anchor = f ? { el: el, id: f.getAttribute('data-xmid'), y: f.getBoundingClientRect().top - el.getBoundingClientRect().top } : null;
+    }
+    function settle() {
+      var a = older.anchor; if (!a) return;
+      var el = listEl(); if (el !== a.el) { older.anchor = null; return; }
+      var f = null, l = el.querySelectorAll('[data-xmid]');
+      for (var i = 0; i < l.length; i++) { if (l[i].getAttribute('data-xmid') === a.id && l[i].getClientRects().length) { f = l[i]; break; } }
+      if (!f) return;
+      var d = (f.getBoundingClientRect().top - el.getBoundingClientRect().top - a.y) / scaleOf(el);
+      if (Math.abs(d) >= 1) el.scrollTop += d;
+    }
+    function busyUi() { var r = W.root(); return !!(r && r.classList && r.classList.contains('xo-multi')); }
+    function wantOlder() {
+      var el = listEl(), s = inst.state || {};
+      if (!el || older.busy || !inChat() || !inst.__loadOlder || S.state().stick) return;
+      if (el.scrollTop > Math.max(700, el.clientHeight * 1.5)) return;
+      if (inst.__olderEnd && inst.__olderEnd(s.who)) return;
+      var who = s.who;
+      older.busy = true;
+      inst.__loadOlder(who, { before: mark }).then(function (n) {
+        if (!n) { older.anchor = null; older.busy = false; return; }
+        // 位置是在 componentDidUpdate 裡對的（下面，畫面更新的同一格、還沒畫出來之前）。
+        // React 可能晚一點才真的更新畫面，所以這裡等到新的那一頁出現在最上面，再對一次（圖片還沒有高度時會差幾 px）才放手。
+        var tries = 0;
+        (function wait() {
+          var el = listEl(), a = older.anchor, f = el && firstMsg(el);
+          var drawn = !a || !f || f.getAttribute('data-xmid') !== a.id;
+          if (drawn || ++tries > 30) { settle(); requestAnimationFrame(function () { settle(); older.anchor = null; older.busy = false; if (inst.state.who === who) wantOlder(); }); }
+          else { settle(); requestAnimationFrame(wait); }
+        })();
+      }, function () { older.anchor = null; older.busy = false; });
+    }
+    function wantTrim() {
+      clearTimeout(older.trimT);
+      if (older.busy || threadLen() < TRIM_AT) return;
+      older.trimT = setTimeout(function () {
+        if (older.busy || !inst.__trimThread || threadLen() < TRIM_AT || busyUi()) return;
+        var s = inst.state || {};
+        if (inChat() && !S.state().stick) return;   // 還在看舊的：不收
+        inst.__trimThread(s.who, KEEP);
+      }, 900);
+    }
+    document.addEventListener('scroll', function (e) {
+      if (!e.target || e.target.id !== 'msglist') return;
+      if (S.state().stick) wantTrim(); else { clearTimeout(older.trimT); wantOlder(); }
+    }, true);
+    var oCdu2 = inst.componentDidUpdate, lastWho = (inst.state || {}).who, lastView = (inst.state || {}).view;
+    inst.componentDidUpdate = function () {
+      var r = oCdu2 ? oCdu2.apply(this, arguments) : undefined;
+      try {
+        if (older.anchor) settle();
+        var s = inst.state || {};
+        if (s.who !== lastWho || s.view !== lastView) {
+          // 離開聊天室、換人：把剛剛那一個對話收回最新 60 則
+          var prev = lastWho, was = lastView; lastWho = s.who; lastView = s.view;
+          if (was === 'chat' && inst.__trimThread && !older.busy && ((s.threads || {})[prev] || []).length >= TRIM_AT) setTimeout(function () { var n = inst.state || {}; if (!(n.view === 'chat' && n.who === prev)) inst.__trimThread(prev, KEEP); }, 600);
+        }
+      } catch (e) { console.warn('[聊天捲動]', e); }
+      return r;
+    };
+
     // 其他功能要捲到某一則（搜尋結果跳到那則訊息）時先叫 release()，免得被拉回最新
     W.chatScroll = S;
     sync();

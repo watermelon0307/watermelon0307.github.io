@@ -1,0 +1,54 @@
+/* 聊天室：通話卡片與通話記錄（chat-call.js）
+   卡片吃聊天主題的顏色（模板傳 --kc-ln 線、--kc-mu 淡字、底與字）；記錄的抽屜吃聊天排版的 --c-* 變數，沒有就用夜色的預設。 */
+
+/* ---------- 聊天裡的通話卡片：誰打的就靠誰那一邊 ---------- */
+.kc-card { flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-height: 52px; max-width: min(268px, 78%); margin-top: 12px; padding: 8px 12px 8px 8px; border: 0; border-radius: 20px; font: inherit; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--kc-ln, rgba(190, 215, 255, .14)); -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .2s cubic-bezier(.2, .8, .3, 1); }
+.kc-card.kc-me { align-self: flex-end; margin-right: 46px; }
+.kc-card.kc-ta { align-self: flex-start; margin-left: 46px; }
+.kc-card:active { transform: scale(.97); }
+.kc-card:focus-visible { outline: 2px solid #9FCAFF; outline-offset: 2px; }
+.kc-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #1F7A55; background: rgba(95, 199, 154, .22); }
+.kc-card.kc-miss .kc-ic { color: #C2475A; background: rgba(255, 125, 147, .2); }
+.kc-card.kc-miss .kc-ic svg { transform: rotate(135deg); }
+.kc-tx { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.kc-tx b { font-size: 14px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.kc-tx small { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--kc-mu, #8A99C2); }
+.kc-go { flex: none; display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; font-style: normal; font-size: 12px; font-weight: 650; white-space: nowrap; color: var(--kc-mu, #8A99C2); }
+
+/* ---------- 一通電話的內容 ---------- */
+.kc-peek p { max-height: none; font-size: 13px; color: var(--c-ink-2, #C9D6FF); font-variant-numeric: tabular-nums; }
+.kc-log { display: flex; flex-direction: column; gap: 10px; max-height: min(46vh, 380px); margin-bottom: 4px; padding: 14px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: 18px; background: var(--c-fill, rgba(255, 255, 255, .05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .1)); }
+.kc-log:focus-visible { outline: 2px solid var(--c-acc, #8FB8FF); outline-offset: 2px; }
+.kc-l { max-width: 88%; }
+.kc-l span { display: block; margin-bottom: 3px; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--c-ink-3, #8A99C2); }
+.kc-l p { margin: 0; padding: 8px 12px; border-radius: 4px 16px 16px 16px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; color: var(--c-ink, #E8EDF6); background: var(--c-fill-2, rgba(255, 255, 255, .08)); }
+.kc-l small { display: block; margin: 4px 2px 0; font-size: 12px; line-height: 1.5; color: var(--c-ink-3, #8A99C2); }
+.kc-lme { align-self: flex-end; text-align: right; }
+.kc-lme p { text-align: left; border-radius: 16px 4px 16px 16px; background: var(--c-acc-soft, rgba(143, 184, 255, .2)); }
+.xm-sheet .kc-more { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; margin-top: 6px; font-size: 13px; font-weight: 650; color: var(--c-ink-2, #C9D6FF); }
+.kc-more svg { width: 16px; height: 16px; }
+.kc-wait { animation: kcwait 1.2s ease-in-out infinite; }
+@keyframes kcwait { 50% { opacity: .45; } }
+
+/* ---------- 通話記錄 ---------- */
+.kc-list { display: flex; flex-direction: column; max-height: min(52vh, 430px); margin-bottom: 4px; padding: 2px 4px 2px 12px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: 18px; background: var(--c-fill, rgba(255, 255, 255, .05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .1)); }
+.kc-row { flex: none; display: flex; align-items: center; gap: 2px; }
+.kc-row + .kc-row { border-top: 1px solid var(--c-line, rgba(190, 215, 255, .1)); }
+.xm-sheet .kc-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 9px 0; text-align: left; }
+.kc-open i { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--c-ink-2, #C9D6FF); background: var(--c-fill-2, rgba(255, 255, 255, .08)); }
+.kc-open i svg { width: 16px; height: 16px; }
+.kc-r-out .kc-open i { color: #2F8F68; background: rgba(95, 199, 154, .2); }
+.kc-r-inc .kc-open i { color: #4F7FD0; background: rgba(143, 184, 255, .22); }
+.kc-r-miss .kc-open i { color: #C2475A; background: rgba(255, 125, 147, .18); }
+.kc-r-on .kc-open i { color: #fff; background: #34C27B; }
+.kc-open span { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.kc-open b { font-size: 14px; font-weight: 700; color: var(--c-ink, #E8EDF6); }
+.kc-r-miss .kc-open b { color: #D4566A; }
+.kc-open small { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--c-ink-3, #8A99C2); }
+.kc-open em { font-style: normal; font-size: 12px; line-height: 1.45; color: var(--c-ink-2, #C9D6FF); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xm-sheet .kc-del { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--c-ink-3, #8A99C2); }
+.kc-del svg { width: 14px; height: 14px; }
+.xm-sheet .kc-del.sure { color: #fff; background: #E0566B; }
+.kc-open:focus-visible, .kc-del:focus-visible, .kc-more:focus-visible { outline: 2px solid var(--c-acc, #8FB8FF); outline-offset: -2px; }
+
+@media (prefers-reduced-motion: reduce) { .kc-card { transition: none; } .kc-wait { animation: none; } }

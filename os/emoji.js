@@ -2,7 +2,10 @@
    - 分類：最近使用、笑臉、手勢、愛心、人物、動物、食物、活動、旅行、物品、符號、旗幟。
    - 點一下把表情加進輸入框（不直接送出）；長按（或右鍵）看它的名字。
    - 最近使用存在這台裝置（localStorage warmth.emoji.recent），最多 32 個。
-   - 掛在聊天室的輸入列：笑臉鍵旁邊多一顆表情鍵（和「表情包」分開，那個是 TA 會用的貼圖）。 */
+   - 掛在聊天室的輸入列：笑臉鍵旁邊多一顆表情鍵（和「表情包」分開，那個是 TA 會用的貼圖）。
+   - 顏文字（12/13）：「顏文字」那一頁有八組預設（開心、喜歡、害羞、難過、生氣、驚訝、無奈、招呼）和「我的」。
+     點一下加進輸入框；「我的」裡可以自己新增；長按（或右鍵）任何一個可以刪掉，刪掉的預設在「我的」裡一鍵還原。
+     只存在這台裝置（localStorage warmth.kaomoji.v1＝{ mine:[], hide:[] }）。 */
 (function () {
   'use strict';
   var W = window.WOS;
@@ -24,6 +27,46 @@
     ['nature', '自然', '🌱 發芽,🌿 葉子,☘️ 三葉草,🍀 四葉草,🎍 門松,🎋 七夕,🍃 風中葉,🍂 落葉,🍁 楓葉,🌾 稻穗,🌳 樹,🌲 松樹,🌴 椰子樹,🌵 仙人掌,🪴 盆栽,🌷 鬱金香,🌸 櫻花,💐 花束,🪷 蓮花,🍄 蘑菇,🌰 果實,🌎 地球,🌍 地球歐非,🌏 地球亞澳,🌕 滿月,🌖 虧凸月,🌗 下弦月,🌘 殘月,🌑 新月,🌒 眉月,🌓 上弦月,🌔 盈凸月,🌙 月亮,🌛 月亮笑,🌜 月亮臉,☀️ 太陽,🌝 滿月臉,🌞 太陽臉,⭐ 星星,🌟 閃星,💫 暈,✨ 亮晶晶,☄️ 彗星,🌈 彩虹,☁️ 雲,⛅ 多雲,⛈️ 雷雨,🌤️ 晴時多雲,🌥️ 多雲時晴,🌦️ 陣雨,🌧️ 下雨,🌨️ 下雪,🌩️ 打雷,🌪️ 龍捲風,🌫️ 霧,🌬️ 風,❄️ 雪花,☃️ 雪人,⛄ 雪人無雪,🔥 火,💧 水滴,🌊 海浪,💦 汗水,🫧 泡泡'],
     ['symbol', '符號', '💯 一百分,💢 生氣,💥 爆炸,💫 暈眩,💨 咻,🕳️ 洞,💬 對話,👁️‍🗨️ 目擊,🗨️ 左對話,🗯️ 怒氣框,💭 想法,💤 睡,🔇 靜音,🔈 音量,🔉 中音量,🔊 大聲,📢 喇叭,📣 廣播,📯 號角,🔔 鈴鐺,🔕 關鈴,✅ 打勾,☑️ 勾選,✔️ 勾,❌ 叉,❎ 叉選,➕ 加,➖ 減,➗ 除,✖️ 乘,♾️ 無限,❓ 問號,❔ 白問號,❗ 驚嘆,❕ 白驚嘆,‼️ 雙驚嘆,⁉️ 驚問,〽️ 部分符,⚠️ 警告,🚸 兒童穿越,🔱 三叉戟,⚜️ 百合花,🔰 新手,♻️ 回收,✳️ 星號,❇️ 閃爍,🌐 網路,Ⓜ️ M,🆎 AB,🅰️ A,🅱️ B,🆑 CL,🆒 酷,🆓 免費,🆕 新,🆖 NG,🆗 OK,🆙 UP,🆚 VS,🈁 這裡,🈚 無料,🈯 指定,🉐 得,🈹 折扣,🈲 禁,🅾️ O,🆘 求救,⛔ 禁止,📵 禁用手機,🚭 禁菸,❗ 注意,🔞 十八禁,☢️ 輻射,☣️ 生化,⬆️ 上,↗️ 右上,➡️ 右,↘️ 右下,⬇️ 下,↙️ 左下,⬅️ 左,↖️ 左上,↕️ 上下,↔️ 左右,↩️ 返回,↪️ 前進,⤴️ 向上彎,⤵️ 向下彎,🔃 順時針,🔄 逆時針,🔙 BACK,🔚 END,🔛 ON,🔜 SOON,🔝 TOP,🛐 禮拜,⚛️ 原子,🕉️ 唵,✡️ 大衛星,☸️ 法輪,☯️ 陰陽,✝️ 十字,☦️ 東正十字,☪️ 星月,☮️ 和平,🕎 燭台,🔯 六芒星,♈ 牡羊,♉ 金牛,♊ 雙子,♋ 巨蟹,♌ 獅子,♍ 處女,♎ 天秤,♏ 天蠍,♐ 射手,♑ 摩羯,♒ 水瓶,♓ 雙魚,⛎ 蛇夫,🔀 隨機,🔁 重複,🔂 單曲,▶️ 播放,⏩ 快轉,⏭️ 下一首,⏯️ 播放暫停,◀️ 倒轉,⏪ 倒帶,⏮️ 上一首,🔼 上三角,⏫ 雙上,🔽 下三角,⏬ 雙下,⏸️ 暫停,⏹️ 停止,⏺️ 錄音,⏏️ 退出,🎦 電影,🔅 調暗,🔆 調亮,📶 訊號,📳 震動,📴 關機,♀️ 女,♂️ 男,⚧️ 跨性別,✖️ 乘號,🟰 等於,♠️ 黑桃,♥️ 紅心,♦️ 方塊,♣️ 梅花,🃏 鬼牌,🀄 麻將,🎴 花牌,🔴 紅,🟠 橘,🟡 黃,🟢 綠,🔵 藍,🟣 紫,🟤 棕,⚫ 黑,⚪ 白,🟥 紅方,🟧 橘方,🟨 黃方,🟩 綠方,🟦 藍方,🟪 紫方,🟫 棕方,⬛ 黑方,⬜ 白方,◼️ 中黑,◻️ 中白,🔶 橘鑽,🔷 藍鑽,🔸 小橘鑽,🔹 小藍鑽,🔺 紅三角,🔻 倒紅三角,💠 鑽石,🔘 圓鈕,🔳 白框,🔲 黑框']
   ];
+
+  // ── 顏文字：八組預設＋自己加的 ───────────────────────────
+  var KK = 'warmth.kaomoji.v1', K_ADD = '\u0001add', K_BACK = '\u0001restore', K_MAX = 80, K_LEN = 40;
+  var KAO = [
+    ['joy', '開心', ['(≧▽≦)', '(*´▽`*)', 'ヽ(✿ﾟ▽ﾟ)ノ', '(๑>◡<๑)', '٩(ˊᗜˋ*)و', '(＾▽＾)', 'o(≧▽≦)o', '(｡･ω･｡)', 'ヾ(≧▽≦*)o', '(´∀｀)', '(❁´◡`❁)', '(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧']],
+    ['love', '喜歡', ['(｡♥‿♥｡)', '(づ￣ ³￣)づ', '(♡˙︶˙♡)', '(´,,•ω•,,)♡', '٩(♡ε♡ )۶', '(っ´▽`)っ', '(づ｡◕‿‿◕｡)づ', '(灬º‿º灬)♡', '(´ε｀ )♡', '(๑•́ ₃ •̀๑)', '(*˘︶˘*).｡.:*♡', '♡(ӦｖӦ｡)']],
+    ['shy', '害羞', ['(⁄ ⁄•⁄ω⁄•⁄ ⁄)', '(〃▽〃)', '(*/ω＼*)', '(,,>﹏<,,)', '(⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)', '(*ﾉωﾉ)', '(〃ω〃)', '(｡>﹏<｡)', '(//▽//)', '(*´ｪ｀*)', '(๑´ㅂ`๑)', '(,,•́ . •̀,,)']],
+    ['sad', '難過', ['(╥﹏╥)', '(｡•́︿•̀｡)', '(T_T)', '(ಥ﹏ಥ)', 'o(╥﹏╥)o', '(´；ω；`)', '(；′⌒`)', '(｡ŏ﹏ŏ)', '(┬┬﹏┬┬)', '(╯︵╰,)', '(っ˘̩╭╮˘̩)っ', '( ´•̥̥̥ω•̥̥̥` )']],
+    ['angry', '生氣', ['(｀Д´)', '(╬ Ò﹏Ó)', '(▼へ▼メ)', 'ヽ(`⌒´メ)ノ', '(ノ｀Д´)ノ', '(＃`Д´)', '(｀へ´)', '(눈_눈)', '(¬_¬)', '٩(╬ʘ益ʘ╬)۶', '(╯°□°）╯︵ ┻━┻', '┻━┻ ︵ヽ(`Д´)ﾉ︵ ┻━┻']],
+    ['wow', '驚訝', ['(°o°)', '(⊙_⊙)', 'Σ(°△°|||)', 'w(ﾟДﾟ)w', '(ﾟДﾟ;)', '(〇_o)', '(O_O)', '( ꒪Д꒪)', '(☉_☉)', '(°ロ°) !', 'Σ(っ °Д °;)っ', '∑(ﾟ□ﾟ*川']],
+    ['meh', '無奈', ['╮(╯▽╰)╭', '¯\\_(ツ)_/¯', '(￣▽￣)"', '┐(´д｀)┌', '(=_=)', '( ˘･з･)', '(；一_一)', '(ー_ー)!!', '┑(￣Д ￣)┍', '_(:з」∠)_', '(－_－) zzZ', '(¬‿¬)']],
+    ['hi', '招呼', ['(｡･∀･)ﾉﾞ', 'ヾ(•ω•`)o', '( ´ ▽ ` )ﾉ', 'ヾ(＾∇＾)', '(｡･ω･)ﾉﾞ', '(＾Ｕ＾)ノ~ＹＯ', '(*´∀`)~♥', '( ˘ω˘ )ｽﾔｧ', '(｡-ω-)zzz', '(っ˘ω˘ς )', 'ヾ(￣▽￣)Bye~', '(๑•̀ㅂ•́)و✧']]
+  ];
+  function kaoStore() {
+    try { var o = JSON.parse(localStorage.getItem(KK) || '{}'); o = o && typeof o === 'object' ? o : {}; return { mine: Array.isArray(o.mine) ? o.mine.map(String).filter(Boolean).slice(0, K_MAX) : [], hide: Array.isArray(o.hide) ? o.hide.map(String) : [] }; }
+    catch (e) { return { mine: [], hide: [] }; }
+  }
+  function kaoSave(o) { try { localStorage.setItem(KK, JSON.stringify(o)); return true; } catch (e) { return false; } }
+  function kaoTidy(t) { return String(t || '').replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, K_LEN); }
+  function kaoAdd(t) {
+    t = kaoTidy(t); if (!t) return '寫一個顏文字再加';
+    var o = kaoStore();
+    if (o.mine.indexOf(t) >= 0) return '這個已經加過了';
+    if (o.mine.length >= K_MAX) return '最多放 ' + K_MAX + ' 個，先刪掉幾個吧';
+    o.mine.unshift(t);
+    return kaoSave(o) ? '' : '這台裝置存不下了';
+  }
+  function kaoDrop(t) {   // 自己加的＝真的刪掉；預設的＝收起來（可以還原）
+    var o = kaoStore(), i = o.mine.indexOf(t);
+    if (i >= 0) o.mine.splice(i, 1); else if (o.hide.indexOf(t) < 0) o.hide.push(t);
+    kaoSave(o);
+    return i >= 0;
+  }
+  function kaoList(k) {
+    var o = kaoStore();
+    if (k === 'mine') return o.mine;
+    var g = KAO.filter(function (x) { return x[0] === k; })[0];
+    return g ? g[2].filter(function (t) { return o.hide.indexOf(t) < 0; }) : [];
+  }
+  window.YWKaomoji = { groups: function () { return KAO.map(function (g) { return { k: g[0], n: g[1] }; }); }, list: kaoList, add: kaoAdd, drop: kaoDrop, store: kaoStore };
 
   // 字串表 → [{ e, n }]
   var DATA = CATS.map(function (c) {
@@ -79,8 +122,46 @@
     // 狀態放進聊天室自己的 state，setState 才會重畫
     function on() { return !!inst.state.emoOn; }
     function tab() { return inst.state.emoK || (WE ? 'wemo' : 'recent'); }
+    function ktab() { return inst.state.emoKK || 'joy'; }
 
+    function insertKao(t) {
+      var cur = String(inst.state.draft || '');
+      if (cur.length + Array.from(t).length > 300) { if (inst.flash) inst.flash('訊息太長了，放不下'); return; }
+      inst.setState({ draft: cur + t });
+    }
+    function flashK(t) { if (typeof inst.flash === 'function') inst.flash(t); }
+    // 新增自己的顏文字、長按刪除：用長按選單那一套抽屜（chat-menu.js 的 inst.__xmApi）
+    function kaoAddSheet() {
+      var X = inst.__xmApi;
+      if (!X) { var t0 = window.prompt('新增顏文字（最多 ' + K_LEN + ' 個字）', ''); if (t0 != null) { var e0 = kaoAdd(t0); flashK(e0 || '加進「我的」了'); inst.setState({}); } return; }
+      var el = X.openSheet('<div class="xm-peek"><b>新增顏文字</b><p>貼上或打一個你常用的顏文字，之後在「我的」裡點一下就能用。只存在這台裝置。</p></div>' +
+        '<label class="xm-fld"><span>顏文字</span><input type="text" data-in="k" maxlength="' + K_LEN + '" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 (๑•̀ㅂ•́)و✧"></label>' +
+        '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">取消</button><button type="button" class="xm-btn p" data-xm="ok">加進我的</button></div>', '新增顏文字', function (k) {
+          if (k !== 'ok') return;
+          var er = kaoAdd(el.querySelector('[data-in="k"]').value);
+          if (er) { flashK(er); return; }
+          X.closeSheet(); flashK('加進「我的」了'); inst.setState({ emoK: 'kao', emoKK: 'mine' });
+        });
+      var inp = el.querySelector('[data-in="k"]');
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); el.querySelector('[data-xm="ok"]').click(); } });
+      setTimeout(function () { try { inp.focus(); } catch (e) { /* 略過 */ } }, 140);
+    }
+    function kaoMenu(t) {
+      var X = inst.__xmApi; if (!X || !t || t === K_ADD || t === K_BACK) return;
+      var mine = kaoStore().mine.indexOf(t) >= 0;
+      X.openSheet('<div class="xm-peek"><b>顏文字</b><p>' + X.esc(t) + '</p></div>' +
+        '<div class="xm-row"><button type="button" class="xm-btn" data-xm="copy" data-first>複製</button><button type="button" class="xm-btn bad" data-xm="drop">' + (mine ? '刪掉' : '不要這個') + '</button></div>' +
+        (mine ? '' : '<p class="xm-note">預設的顏文字收起來之後，可以在「我的」裡還原。</p>'), '顏文字', function (k) {
+          if (k === 'copy') { X.closeSheet(); X.copyText(t); return; }
+          if (k === 'drop') { X.closeSheet(); var was = kaoDrop(t); flashK(was ? '刪掉了' : '收起來了，「我的」裡可以還原'); inst.setState({}); }
+        });
+    }
     function insert(e) {
+      if (tab() === 'kao') {
+        if (e === K_ADD) { kaoAddSheet(); return; }
+        if (e === K_BACK) { var o = kaoStore(); o.hide = []; kaoSave(o); flashK('預設的顏文字都回來了'); inst.setState({}); return; }
+        insertKao(e); return;
+      }
       push(e);
       var cur = String(inst.state.draft || '');
       if (cur.length + Array.from(e).length > 300) return;
@@ -98,12 +179,26 @@
         var open = on() && !this.state.stkOn, k = tab();                          // 開了表情包就收起表情鍵盤
         var rc = recent(), cat = k === 'recent' ? null : DATA.filter(function (c) { return c.k === k; })[0];
         var list = k === 'recent' ? rc.map(function (e) { return { e: e, n: ALL[e], src: SRC[e] }; }) : (cat ? cat.items : []);
+        var tabs = [{ k: 'recent', n: '最近', on: String(k === 'recent') }].concat(DATA.map(function (c) { return { k: c.k, n: c.n, on: String(k === c.k) }; }));
+        tabs.splice(WE ? 2 : 1, 0, { k: 'kao', n: '顏文字', on: String(k === 'kao') });   // 排在「最近」和自己畫的那套後面
+        var items = list.map(function (it) { return { e: it.e, n: it.n, aria: it.n, t: it.src ? '' : it.e, bg: it.src ? 'url("' + it.src + '")' : 'none', cls: '' }; });
+        var kaoOn = k === 'kao', kk = ktab(), kaoTabs = [], emptyT = '還沒有用過表情，先到別的分類挑一個吧';
+        if (kaoOn) {
+          var ks = kaoStore(), kl = kaoList(kk);
+          kaoTabs = [{ k: 'mine', n: '我的', on: String(kk === 'mine') }].concat(KAO.map(function (g) { return { k: g[0], n: g[1], on: String(kk === g[0]) }; }));
+          items = kl.map(function (t) { return { e: t, n: '長按可以刪掉', aria: '顏文字 ' + t, t: t, bg: 'none', cls: 'emoc-kao' + (Array.from(t).length > 9 ? ' emoc-long' : '') }; });
+          if (kk === 'mine') {
+            items.unshift({ e: K_ADD, n: '新增顏文字', aria: '新增自己的顏文字', t: '＋ 新增', bg: 'none', cls: 'emoc-kao emoc-act' });
+            if (ks.hide.length) items.push({ e: K_BACK, n: '還原預設', aria: '把收起來的 ' + ks.hide.length + ' 個預設顏文字還原', t: '還原預設（' + ks.hide.length + '）', bg: 'none', cls: 'emoc-kao emoc-act' });
+          }
+          emptyT = '這一組都收起來了，到「我的」可以還原';
+        }
         v.emo = {
           on: open, toggle: toggle, onS: String(open),
           btnAria: open ? '收起表情' : '表情',
-          empty: !list.length, emptyT: '還沒有用過表情，先到別的分類挑一個吧',
-          tabs: [{ k: 'recent', n: '最近', on: String(k === 'recent') }].concat(DATA.map(function (c) { return { k: c.k, n: c.n, on: String(k === c.k) }; })),
-          items: list.map(function (it) { return { e: it.e, n: it.n, aria: it.n, t: it.src ? '' : it.e, bg: it.src ? 'url("' + it.src + '")' : 'none' }; })
+          empty: !items.length, emptyT: emptyT,
+          tabs: tabs, kaoOn: kaoOn, kaoTabs: kaoTabs, gridCls: kaoOn ? 'emog-kao' : '',
+          items: items
         };
       } catch (e) { console.warn('[emoji]', e); }
       return v;
@@ -118,8 +213,23 @@
         var a = b.getAttribute('data-emo');
         if (a === 'toggle') { e.preventDefault(); toggle(); }
         else if (a === 'tab') { e.preventDefault(); inst.setState({ emoK: b.getAttribute('data-k') || 'recent' }); }
-        else if (a === 'pick') { e.preventDefault(); insert(b.getAttribute('data-e') || ''); }
+        else if (a === 'ktab') { e.preventDefault(); inst.setState({ emoKK: b.getAttribute('data-k') || 'joy' }); }
+        else if (a === 'pick') { e.preventDefault(); if (Date.now() < kaoHold) return; insert(b.getAttribute('data-e') || ''); }
       });
+      // 顏文字：長按（或右鍵）＝複製／刪掉
+      var kaoHold = 0, kaoT = null, kaoXY = null;
+      var kaoEl = function (e) { var b = e.target.closest && e.target.closest('.emoc-kao[data-emo="pick"]'); return b && root.contains(b) ? b : null; };
+      var kaoEnd = function () { if (kaoT) { clearTimeout(kaoT); kaoT = null; } };
+      root.addEventListener('pointerdown', function (e) {
+        var b = kaoEl(e); if (!b || (e.button && e.button !== 0)) return;
+        kaoEnd(); kaoXY = [e.clientX, e.clientY];
+        kaoT = setTimeout(function () { kaoT = null; kaoHold = Date.now() + 700; try { if (navigator.vibrate) navigator.vibrate(10); } catch (er) { /* 略過 */ } kaoMenu(b.getAttribute('data-e') || ''); }, 480);
+      }, true);
+      root.addEventListener('pointermove', function (e) { if (kaoT && kaoXY && Math.hypot(e.clientX - kaoXY[0], e.clientY - kaoXY[1]) > 10) kaoEnd(); }, true);
+      root.addEventListener('pointerup', kaoEnd, true);
+      root.addEventListener('pointercancel', kaoEnd, true);
+      root.addEventListener('scroll', kaoEnd, true);
+      root.addEventListener('contextmenu', function (e) { var b = kaoEl(e); if (!b) return; e.preventDefault(); kaoEnd(); kaoHold = Date.now() + 400; kaoMenu(b.getAttribute('data-e') || ''); });
     }
     paintOn(root);
     // ---------- 收起表情／表情包面板：再點一次按鈕、點輸入框、點訊息區、按 Esc、按返回（外殼返回鍵、手機返回）都要收得起來 ----------

@@ -70,6 +70,7 @@
   NAMES.EternalNight = "永夜圓桌"; PLAIN.add("EternalNight");   // 桌遊俱樂部・永夜圓桌 ETERNAL NIGHT（os/EternalNight.html，從桌遊俱樂部的遊戲目錄進去，不是主畫面 App）：規則 os/eternal-engine.js、AI os/eternal-ai.js，存檔 localStorage warmth.eternal.*
   NAMES.HeartPanic = "大心臟"; PLAIN.add("HeartPanic");   // 桌遊俱樂部・大心臟 HEART PANIC（os/HeartPanic.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/heart-engine.js、AI os/heart-ai.js，存檔 localStorage warmth.heart.*
   NAMES.TrpgClub = "跑團大廳"; PLAIN.add("TrpgClub");   // 桌遊俱樂部・TRPG 跑團大廳（os/TrpgClub.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/trpg-rules.js、原創模組 os/trpg-modules.js、AI 主持 os/trpg-gm.js，存檔 localStorage warmth.trpg.*
+  NAMES.Link = "聯機好友"; PLAIN.add("Link");   // 聯機好友（os/Link.html，從聊天的通訊錄、發現進去）：用好友碼加真人朋友、聯機聊天與群；資料層 os/link-api.js，伺服器 supabase/migrations/20270104_warmth_link.sql
   NAMES.Persona = "人格調配"; PLAIN.add("Persona");   // PERSONA STUDIO（os/Persona.html）：性格包混合、人格存檔；資料與提示詞 yw-persona.js（localStorage warmth.persona.v1）
   NAMES.Avatar = "形象"; PLAIN.add("Avatar");   // 形象（os/Avatar.html）：視訊通話時角色用內建、我自己導入的 Live2D 或 VRM；資料 os/avatar-store.js（IndexedDB），通話套用 yw-call-avatar.js
   NAMES.PetMaker = "桌寵捏人"; PLAIN.add("PetMaker");   // 桌寵捏人（os/PetMaker.html）：把精靈捏成 Q 版小人（臉、髮、服裝、上傳圖片、AI 照角色捏）；造型存在 localStorage 的 warmth.pet2.looks，畫法 os/pet-look.js
@@ -484,8 +485,8 @@
     pill.type = "button";
     pill.className = "wos-pill";
     pill.hidden = true;
-    pill.setAttribute("aria-label", "回到 WARMTH OS 桌面");
     pill.innerHTML = ICON + "<span>回桌面</span>";
+    pillLabel();
     pill.addEventListener("click", () => leaveLegacy());
 
     document.body.append(layer, pill);
@@ -1569,6 +1570,16 @@
     if (page) nav(/\.html/.test(page) ? new URL(page, OS_BASE).href : urlOf(page), {});
   }
 
+  // 右上角那顆鍵：平常是「回桌面」；通話畫面上是「縮小」（電話不掛，回到剛才的畫面，上面浮著通話浮窗 os/call-pill.js）
+  const ICON_MIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM12.5 12.5H18V17h-5.5z"/></svg>';
+  function pillLabel() {
+    if (!pill) return;
+    const on = /^#\/call\//.test(location.hash), was = pill.getAttribute("data-m") === "1";
+    if (pill.firstChild && on === was && pill.hasAttribute("aria-label")) return;
+    pill.setAttribute("data-m", on ? "1" : "0");
+    pill.setAttribute("aria-label", on ? "縮小通話，回到剛才的畫面（電話不會掛）" : "回到 WARMTH OS 桌面");
+    pill.innerHTML = (on ? ICON_MIN : ICON) + "<span>" + (on ? "縮小" : "回桌面") + "</span>";
+  }
   /** 收起桌面，借舊 App 的系統畫面用一下（只在 openApp 允許的路由） */
   function hide() {
     build();
@@ -1580,6 +1591,7 @@
     else done();
     pill.hidden = !html.classList.contains("wos-legacy");
     html.classList.toggle("wos-oncall", /^#\/call\//.test(location.hash));
+    pillLabel();
   }
 
   /** 打開舊 App 的系統畫面（來電、AI 與語音…）；離開那個畫面就自動回到 WARMTH OS。其他路由不再開舊介面 */
@@ -1613,6 +1625,7 @@
   }
   function onRoute() {
     html.classList.toggle("wos-oncall", /^#\/call\//.test(location.hash));
+    pillLabel();
     if (!html.classList.contains("wos-legacy")) {
       // 舊 App 自己換路由（來電以外，例如掛斷後跳去的 #/chat/…）：不顯示，並讓它回到首頁
       if (booted && location.hash && !CALL_RE.test(location.hash)) legacyHome();
