@@ -437,6 +437,8 @@
     const old = s.req.filter(q => q.due < l.day); if (old.length) { s.req = s.req.filter(q => q.due >= l.day); for (const q of old) N().msg(short(q.who), '上次拜託你的事，我自己處理好了，別放在心上。'); }
     /* 季節與節慶 */
     if (c.dn === 1 && cal(prev).si !== c.si) { N().msg('霓圈官方', '今天起是' + c.sn + '季「' + c.st + '」。' + ['櫻花開了，綠帶公園最好看。', '白天變長了，海堤的晚風很舒服。', '街上的樹開始變色，舊巷的茶特別香。', '天黑得早，霓虹燈也亮得早。'][c.si]); try { N().toast(c.sn + '天到了：' + c.st); } catch (e) { /* 略過 */ } }
+    /* 滿一年：只報真的有紀錄的數字 */
+    if (c.dn === 1 && c.si === 0 && l.day > 1) N().msg('霓圈官方', '你在新霓市滿 ' + (c.y - 1) + ' 年了。到今天為止：走進過 ' + Object.keys((l.vs && l.vs.v) || {}).length + ' 間場所、認識 ' + nv.met() + ' 個人、' + Object.keys(s.e).filter(k => IDX.byId[k]).length + ' 個故事告一段落、留下 ' + s.mem.length + ' 段共同回憶。完整的回顧在手機「故事」的紀事分頁。');
     const f0 = festOn(l.day), f2 = festOn(l.day + 2);
     /* 節慶每年都有：到了當天，把去年的進度清掉（旗標留著，劇本可以用來寫「去年你也來了」） */
     if (f0) { for (const b of f0.beats) delete s.b[b.key]; delete s.e[f0.id]; s.c['fest_' + f0.id] = (s.c['fest_' + f0.id] || 0); }

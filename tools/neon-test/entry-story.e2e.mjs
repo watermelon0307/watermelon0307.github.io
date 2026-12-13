@@ -248,6 +248,8 @@ const fest = await page.evaluate(async () => {
   const mark = NS.venueMark('green', 'park'); l.min = 21 * 60; const late = NS._beats().filter((b) => b.s.id === 'fest_spring').some((b) => NS._avail(b)); NV.close(true); return { told, hint, mark, late };
 });
 ok(fest.told && /櫻花野餐日/.test(fest.hint) && fest.mark && !fest.late, '節慶當天：手機收到通知、會場有提示與標記；過了時間就結束', fest);
+const badge = await page.evaluate(async () => { const l = window.NNC.life(); l.day = 7; l.min = 660; l.district = 'green'; l.loc = 'district:green'; window.__go('home'); window.__go('city'); await new Promise((r) => setTimeout(r, 900)); const c = document.querySelector('#cvDistrict .pl-v[data-vid="park"]'), t = c && c.querySelector('.pl-prog.has-story'); const o = [...document.querySelectorAll('#cvDistrict .pl-v')].find((x) => !x.querySelector('.has-story')); return c && t ? { h: t.getBoundingClientRect().height, card: c.getBoundingClientRect().height, other: o ? o.getBoundingClientRect().height : 0, pos: getComputedStyle(t).position } : null; });
+ok(badge && badge.h < 30 && badge.pos === 'static' && Math.abs(badge.card - badge.other) < 40, '場所列表上的「有故事」是一個小標籤，不會蓋住整張卡片', badge);
 
 /* ---------- 七、每日委託、邀約、心願 ---------- */
 section('七、每日委託、邀約、心願');
