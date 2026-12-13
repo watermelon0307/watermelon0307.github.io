@@ -696,7 +696,7 @@
       };
       im.onerror = fail;
       setTimeout(function () { if (!done && req === st.labelReq && st.world && !st.world.M.label.map) { st.world.setLabel(labelFallback(so)); labelReady(); } }, 1600);   // 第一次很久還沒載到：先放畫的那張
-      im.src = picUrl(so.pic, 512);
+      im.src = picUrl(so.pic, 500);   // 用 500 不用 512：鎖定畫面的封面是 512，service worker 可能存了一份不能拿來做 3D 貼圖的（no-cors），網址錯開
     }
     function labelReady() { st.dirty = true; kick(); }
 
