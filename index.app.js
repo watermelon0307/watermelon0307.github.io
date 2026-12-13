@@ -42517,6 +42517,20 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     { const rs = ywRelOf(A, zA(A.db, E.characterId)); if (!rs.voice) return c.json({ error: rs.blocked ? "你已經把 TA 拉黑了" : rs.blockedMe ? "對方現在不想接你的電話" : rs.paused ? "你們現在暫停互動中" : rs.unfriend ? "你們已經不是好友了" : "你限制了 TA 的通話" }, 403); }
     const f = await pAA(A, E.characterId);
     return f ? c.json(f) : c.json({ error: "not found" }, 404);
+  }), i.get("/api/calls", (c) => {
+    // 通話記錄：最近的通話，新的在前（?characterId= 只看一位、?limit= 預設 60）。清單不帶逐字稿，只給幾句、最後一句；整通的內容用 GET /api/calls/:id
+    const E = String(c.req.query("characterId") || ""), d = Math.max(1, Math.min(200, Number(c.req.query("limit")) || 60));
+    const f = A.db.all("SELECT data FROM collection WHERE kind = 'call' ORDER BY created_at DESC LIMIT 600").map((k) => st(k.data, null)).filter((k) => k && k.id && (!E || k.characterId === E)).slice(0, d);
+    return c.json(f.map((k) => {
+      const tr = Array.isArray(k.transcript) ? k.transcript : [], la = tr.length ? tr[tr.length - 1] : null;
+      return { id: k.id, characterId: k.characterId, status: k.status, kind: k.kind, reason: k.reason || "", createdAt: k.createdAt, startedAt: k.startedAt, endedAt: k.endedAt, durationSec: k.startedAt && k.endedAt ? Math.max(1, Math.round((k.endedAt - k.startedAt) / 1e3)) : 0, lines: tr.length, last: la ? { who: la.who, text: String(la.text || "").slice(0, 80) } : null };
+    }));
+  }), i.delete("/api/calls/:id", (c) => {
+    // 從通話記錄拿掉一通（講到一半的不能刪；聊天裡的那張通話卡片不動）
+    const E = ou(A, c.req.param("id"));
+    if (!E) return c.json({ error: "not found" }, 404);
+    if (E.status === "active" || E.status === "ringing") return c.json({ error: "這通電話還沒結束" }, 409);
+    return A.db.run("DELETE FROM collection WHERE kind = 'call' AND id = ?", E.id), TJ(A, E), c.json({ ok: true });
   }), i.get("/api/calls/:id", (c) => {
     const E = ou(A, c.req.param("id"));
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
