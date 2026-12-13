@@ -20,6 +20,9 @@
     var REDUCE = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
     var REACTS = ['❤️', '😆', '👍', '😮', '🥺', '‼️'];
     function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    // 沒變就別寫：這幾條橫幅每一、兩秒檢查一次，內容一樣就不要再寫進畫面（寫了瀏覽器就要重算）
+    function hide(el, v) { v = !!v; if (el.hidden !== v) el.hidden = v; }
+    function put(el, html) { if (el.__html !== html) { el.__html = html; el.innerHTML = html; } }
     function live() { return inst.__live || null; }
     function chOf(who) { var L = live(); return L && L.charOf ? L.charOf[who] || null : null; }
     function convOf(who) { var L = live(); return L && L.convOf ? L.convOf[who] || null : null; }
@@ -506,21 +509,14 @@
     var pinBar = document.createElement('button');
     pinBar.type = 'button'; pinBar.className = 'xm-pinbar'; pinBar.hidden = true;
     root.appendChild(pinBar);
-    function showBar(el, visible) {
-      if (el.hidden === !!visible) el.hidden = !visible;
-    }
-    function barContent(el, html) {
-      if (el.__barHtml !== html) { el.innerHTML = html; el.__barHtml = html; }
-    }
     function paintPin() {
       var s = inst.state || {}, pins = s.view === 'chat' ? pinsOf(s.who) : [];
-      if (!pins.length) { showBar(pinBar, false); return; }
+      if (!pins.length) { hide(pinBar, true); return; }
       var p = pins[0], ch = chOf(s.who);
-      barContent(pinBar, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + IC.pin + '"/></svg><span><b>' + esc(p.from === 'me' ? '你' : (ch && ch.name) || 'TA') + '</b>' + esc(p.text) + '</span>' + (pins.length > 1 ? '<em>' + pins.length + '</em>' : ''));
-      var label = '置頂訊息：' + p.text;
-      if (pinBar.getAttribute('aria-label') !== label) pinBar.setAttribute('aria-label', label);
-      showBar(pinBar, true);
-      pinBar.classList.toggle('below', !banner.hidden);
+      put(pinBar, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + IC.pin + '"/></svg><span><b>' + esc(p.from === 'me' ? '你' : (ch && ch.name) || 'TA') + '</b>' + esc(p.text) + '</span>' + (pins.length > 1 ? '<em>' + pins.length + '</em>' : ''));
+      var pl = '置頂訊息：' + p.text; if (pinBar.getAttribute('aria-label') !== pl) pinBar.setAttribute('aria-label', pl);
+      hide(pinBar, false);
+      var below = !banner.hidden; if (pinBar.classList.contains('below') !== below) pinBar.classList.toggle('below', below);
     }
     pinBar.addEventListener('click', function () {
       var s = inst.state || {}, pins = pinsOf(s.who), ch = chOf(s.who);
@@ -581,8 +577,8 @@
     });
     function checkBanner() {
       var s = inst.state || {};
-      if (bannerOff || s.view !== 'chat') { showBar(banner, false); return; }
-      noAI().then(function (mock) { showBar(banner, mock && !bannerOff && (inst.state || {}).view === 'chat'); });
+      if (bannerOff || s.view !== 'chat') { hide(banner, true); return; }
+      noAI().then(function (mock) { hide(banner, !mock || bannerOff || (inst.state || {}).view !== 'chat'); });
     }
 
     window.addEventListener('storage', function (e) { if (e.key === 'warmth.ai.rev') { aiState.at = 0; checkBanner(); } });
@@ -859,12 +855,12 @@
     var blkSeen = {}, blkAt = {};
     function paintBlock() {
       var s = inst.state || {}, ch = s.view === 'chat' ? chOf(s.who) : null, d = (ch && ch.data) || {}, m = blockedMe(ch);
-      if (d.blocked) barContent(blkBar, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM6 6l12 12"/></svg><span><b>你已把 ' + esc(ch.name) + ' 拉黑</b>收不到 TA 的訊息，也傳不出去</span><button type="button" data-blk="un">解除拉黑</button>');
+      if (d.blocked) put(blkBar, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM6 6l12 12"/></svg><span><b>你已把 ' + esc(ch.name) + ' 拉黑</b>收不到 TA 的訊息，也傳不出去</span><button type="button" data-blk="un">解除拉黑</button>');
       var pz = !d.blocked && ch ? pauseOn(ch) : null;
-      if (pz) barContent(blkBar, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span><b>暫停互動中</b>' + esc(pz.until ? '還有 ' + dur(pz.until - Date.now()) + '，TA 暫時不會回覆' : 'TA 暫時不會回覆，直到你恢復') + '</span><button type="button" data-blk="resume">恢復</button>');
-      else if (!d.blocked && ch && relOf(ch).unfriend) barContent(blkBar, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM6 6l12 12"/></svg><span><b>已刪除好友</b>TA 不會回覆</span><button type="button" data-blk="readd">加回好友</button>');
-      showBar(blkBar, d.blocked || pz || (ch && relOf(ch).unfriend));
-      showBar(meBar, false);   // TA 拉黑你時不另外提示（跟一般通訊軟體一樣，傳了才知道）
+      if (pz) put(blkBar, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span><b>暫停互動中</b>' + esc(pz.until ? '還有 ' + dur(pz.until - Date.now()) + '，TA 暫時不會回覆' : 'TA 暫時不會回覆，直到你恢復') + '</span><button type="button" data-blk="resume">恢復</button>');
+      else if (!d.blocked && ch && relOf(ch).unfriend) put(blkBar, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM6 6l12 12"/></svg><span><b>已刪除好友</b>TA 不會回覆</span><button type="button" data-blk="readd">加回好友</button>');
+      hide(blkBar, !(d.blocked || pz || (ch && relOf(ch).unfriend)));
+      hide(meBar, true);   // TA 拉黑你時不另外提示（跟一般通訊軟體一樣，傳了才知道）
       // TA 可能在剛剛那一輪用了 block_user：聊天室開著時，隔一陣子重讀一次 TA 的資料
       if (ch && Date.now() - (blkAt[ch.id] || 0) > 15000) {
         blkAt[ch.id] = Date.now();

@@ -2478,18 +2478,44 @@
     function loadThread(key) {
       var conv = convOf[key];
       if (!conv) return Promise.resolve();
-      var token = threadRound[key] = {}, before = inst.state.threads[key] || [];
-      return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=60').then(function (rows) {
-        if (threadRound[key] !== token || !convOf[key] || convOf[key].id !== conv.id || !Array.isArray(rows)) return;
+      var token = threadRound[key] = {};
+      var base = '/api/conversations/' + encodeURIComponent(conv.id) + '/messages';
+      // 已經往上翻過（手上比最新 60 則多）：重新載入時載到一樣深。不然在舊訊息那邊刪一則、撤回一則，整個列表會縮回最新 60 則、畫面跳走。
+      var had = (inst.state.threads && inst.state.threads[key]) || [], deepTs = null;
+      if (had.length > 60) had.forEach(function (m) { if (m.srv && m.ts && (deepTs == null || m.ts < deepTs)) deepTs = m.ts; });
+      return W.api(base + '?limit=60').then(function (rows) {
+        rows = Array.isArray(rows) ? rows : [];
+        var pages = 0, have = {};
+        rows.forEach(function (m) { if (m) have[m.id] = true; });
+        function more() {
+          var first = rows.length ? Number(rows[0].createdAt) || 0 : 0;
+          if (deepTs == null || !first || first <= deepTs || pages++ >= 40) return rows;
+          return W.api(base + '?limit=100&before=' + (first + 1)).then(function (r2) {
+            r2 = (Array.isArray(r2) ? r2 : []).filter(function (m) { return m && !have[m.id]; });
+            if (!r2.length) return rows;
+            r2.forEach(function (m) { have[m.id] = true; });
+            rows = r2.concat(rows);
+            return more();
+          }, function () { return rows; });
+        }
+        return more();
+      }).then(function (rows) {
+        if (threadRound[key] !== token || convOf[key] !== conv) return;
         var live = inst.state.threads[key] || [];
+        if (deepTs != null && rows.length > 60) {   // 一頁 100 則會多載一些：只留到原本那麼深（最新 60 則一定留），列表上方才不會多出一截把畫面往下推
+          var cut = rows.length - 60;
+          for (var k = 0; k < rows.length - 60; k++) { if ((Number(rows[k].createdAt) || 0) >= deepTs) { cut = k; break; } }
+          if (cut > 0) rows = rows.slice(cut);
+        }
         var list = withIds(rows.map(mapMsg).filter(Boolean));
         // 不用較早的歷史快照覆蓋等待期間收到的新訊息，也要留下可供重送的失敗訊息。
         var ids = new Set(list.map(function (m) { return m.sid; }));
-        var prior = new Set(before.map(function (m) { return m.id; }));
+        var prior = new Set(had.map(function (m) { return m.id; }));
         live.forEach(function (m) {
           if (m.sid && ids.has(m.sid)) return;
           if (!prior.has(m.id) || m.failed || (m.from === 'me' && !m.sid && !m.srv && m.text)) list.push(m);
         });
+        if (olderEnd) { olderEnd[conv.id] = false; olderCur[conv.id] = 0; }
         var th = Object.assign({}, inst.state.threads); th[key] = list;
         inst.setState({ threads: th, seq: Math.max(inst.state.seq || 0, seq + 1) });
       });
@@ -2516,6 +2542,47 @@
         });
       }
       return step();
+    };
+
+    // 往上翻再補（os/chat-scroll.js 快滑到頂時叫）：一次補一頁更早的，沒有更早的就記下來不再問。
+    // 進聊天室只裝最新 60 則（loadThread），所以幾千則的對話打開也一樣快；看完舊的回到最新或離開時再收回（__trimThread）。
+    var OLDER_PAGE = 40, olderBusy = {}, olderEnd = {}, olderCur = {};
+    inst.__loadOlder = function (key, hooks) {
+      var conv = convOf[key];
+      if (!conv || olderBusy[key] || olderEnd[conv.id]) return Promise.resolve(0);
+      var cur = function () { return (inst.state.threads && inst.state.threads[key]) || []; };
+      var oldest = olderCur[conv.id] || null;
+      cur().forEach(function (m) { if (m.srv && m.ts && (oldest == null || m.ts < oldest)) oldest = m.ts; });
+      if (oldest == null) return Promise.resolve(0);
+      olderBusy[key] = true;
+      // before 是「早於」：同一毫秒寫進去的幾則可能被切在兩頁中間，所以多問 1 毫秒（也就多要 1 則），已經有的再濾掉
+      return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=' + (OLDER_PAGE + 1) + '&before=' + (oldest + 1)).then(function (rows) {
+        olderBusy[key] = false;
+        if (convOf[key] !== conv) return 0;
+        var have = {}; cur().forEach(function (m) { if (m.sid) have[m.sid] = true; });
+        var all = Array.isArray(rows) ? rows : [];
+        rows = all.filter(function (m) { return m && !have[m.id]; });
+        if (!rows.length) { olderEnd[conv.id] = true; return 0; }
+        rows.forEach(function (m) { var t = Number(m.createdAt) || 0; if (t && (!olderCur[conv.id] || t < olderCur[conv.id])) olderCur[conv.id] = t; });
+        if (all.length < OLDER_PAGE + 1) olderEnd[conv.id] = true;
+        var add = withIds(rows.map(mapMsg).filter(Boolean));
+        if (!add.length) return 0;
+        if (hooks && hooks.before) { try { hooks.before(); } catch (e) { /* 略過 */ } }
+        var th = Object.assign({}, inst.state.threads); th[key] = add.concat(cur());
+        inst.setState({ threads: th });
+        return add.length;
+      }, function () { olderBusy[key] = false; return 0; });
+    };
+    inst.__olderEnd = function (key) { var conv = convOf[key]; return !conv || !!olderEnd[conv.id]; };
+    // 收回：只留最新 keep 則（翻過很多舊訊息之後，畫面上的元素不會一直留著拖慢打字和捲動）
+    inst.__trimThread = function (key, keep) {
+      var conv = convOf[key], list = (inst.state.threads && inst.state.threads[key]) || [];
+      keep = keep || 60;
+      if (!conv || olderBusy[key] || list.length <= keep) return false;
+      var th = Object.assign({}, inst.state.threads); th[key] = list.slice(-keep);
+      olderEnd[conv.id] = false; olderCur[conv.id] = 0;
+      inst.setState({ threads: th });
+      return true;
     };
 
     function load() {

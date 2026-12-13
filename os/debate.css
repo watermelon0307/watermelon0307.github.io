@@ -791,8 +791,8 @@ h1.dc-hero, .dc-hero { padding-top: 16px; }
 .listen.neg .listen-who small { color: var(--dc-neg-soft); }
 .listen-wave { display: flex; align-items: center; gap: 4px; height: 44px; }
 .listen-wave i { width: 3px; height: 6px; border-radius: 2px; background: rgba(183, 165, 138, .55); }
-.listen-wave.on i { animation: wave 1.1s ease-in-out infinite; animation-delay: var(--d); }
-@keyframes wave { 0%, 100% { height: 6px; } 50% { height: 36px; } }
+.listen-wave.on i { height: 36px; animation: wave 1.1s ease-in-out infinite; animation-delay: var(--d); }
+@keyframes wave { 0%, 100% { transform: scaleY(.167); } 50% { transform: scaleY(1); } }
 .listen-q { font-family: var(--zhserif); font-size: 21px; line-height: 1.8; min-height: 115px; color: var(--dc-text); }
 .listen-tip { font-size: 12.5px; color: var(--dc-muted); line-height: 1.8; max-width: 280px; }
 /* 對照 */

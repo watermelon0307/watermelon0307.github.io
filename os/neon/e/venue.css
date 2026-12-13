@@ -177,7 +177,7 @@
 .nv-prompt::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 6px; height: 4px; margin-left: -3px; background: #241B3A; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .nv-prompt.lock { background: #8C8C99; color: #17141F; }
 .nv-prompt[hidden] { display: none; }
-@keyframes nvBob { to { margin-top: -3px; } }
+@keyframes nvBob { to { transform: translate(-50%, calc(-100% - 9px)); } }
 @media (prefers-reduced-motion: reduce) { .nv-prompt, .nv-room.nv-enter { animation: none; } }
 .nv-act kbd { position: absolute; right: 6px; top: 5px; min-width: 16px; height: 16px; padding: 0 3px; font: 400 13px/16px var(--f-tech); text-align: center; color: var(--mist); box-shadow: inset 0 0 0 1px var(--line); }
 .nv-act:has(kbd) b { padding-right: 20px; }

@@ -1929,5 +1929,26 @@ class Component extends DCLogic {
 
 </script>
 
+<script>
+/* 金箔貼紙的流光（#nkFoil 這個漸層用 SVG 自帶的動畫在動）：畫面上沒有金箔貼紙時先停著。
+   它就算沒人用也會讓整頁每一格重新排版、重算樣式（量過：每秒 60 次），有人用到才放它跑。 */
+(function () {
+  var on = null;
+  function sync() {
+    var g = document.getElementById('nkFoil'), svg = g && g.ownerSVGElement;
+    if (!svg || !svg.pauseAnimations) return;
+    var want = !document.hidden && !!document.querySelector('[fill="url(#nkFoil)"], [stroke="url(#nkFoil)"]');
+    if (want === on) return;
+    on = want;
+    try { if (want) svg.unpauseAnimations(); else svg.pauseAnimations(); } catch (e) { on = null; }
+  }
+  setInterval(sync, 1000);
+  document.addEventListener('visibilitychange', sync);
+  document.addEventListener('click', function () { setTimeout(sync, 60); }, true);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(sync, 300); }); else setTimeout(sync, 300);
+})();
+</script>
+
+
 
 </body></html>

@@ -336,7 +336,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
       </div>
     </sc-if>
     <div id="msglist" class="ns cr-list" data-shape="{{cs.shape}}" sc-camel-on-wheel="{{swh}}" sc-camel-on-pointer-down="{{spd}}" sc-camel-on-pointer-move="{{spm}}" sc-camel-on-pointer-up="{{spu}}" sc-camel-on-pointer-cancel="{{spu}}" style="position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 6px 14px 12px; display: flex; flex-direction: column; touch-action: pan-y; transform: translateX({{chv.shift}}px); transition: {{chv.shTr}}">
-      <sc-for list="{{msgs}}" as="m" hint-placeholder-count="3">
+      <sc-for list="{{msgs}}" as="m" hint-placeholder-count="3" memo>
         <sc-if value="{{m.divider}}" hint-placeholder-val="{{true}}">
           <div class="in cr-div" style="align-self: center; margin: 16px 0 4px; padding: 3px 12px; border-radius: 11px; background: {{t.chip}}; font-size: 11.5px; letter-spacing: .06em; color: {{t.muted}}"><span>{{m.dividerText}}</span></div>
         </sc-if>
