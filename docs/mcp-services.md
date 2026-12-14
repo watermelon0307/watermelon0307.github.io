@@ -1,10 +1,114 @@
-# 把滴滴、美團、bilibili、微信、QQ、抖音、小紅書接到萬物互聯（MCP 工作台）
+# 在餘溫「萬物互聯」接入 MCP
 
-MCP 工作台就是主畫面的「萬物互聯」（`os/Connect.html`）。原本的「MCP 控制中心」（`os/MCP.html`）已經併進來，舊連結會自動轉過去。
-這份文件說明這些外部服務怎麼一步一步接上去。**對方的程式碼沒有放進餘溫的倉庫**（授權不明的就更不能放），
-你要自己 clone 到電腦上；憑證只放在你自己的電腦或這台裝置的瀏覽器裡，不會進 git。
+先選服務，再按「測連線」。看到工具數量代表餘溫成功取得該服務的工具清單。Spotify 授權、抖音登入、小紅書掃碼等帳號步驟需要另外完成。
 
-接上之前，萬物互聯一律顯示「未連接」。連上之後，工具清單是對方 `tools/list` 真的回傳的，不是寫死的。
+| 服務 | 市集項目或啟動名稱 | 網址或本機埠 | 需要準備 |
+| --- | --- | --- | --- |
+| [抖音掃碼版](https://github.com/pazwusimple-netizen/douyin-mcp) | `douyin2` | 8798 | Python 3.12 以上、Playwright Chromium 和手機抖音 App |
+| [小紅書 xpzouying](https://github.com/xpzouying/xiaohongshu-mcp) | `xiaohongshu` | 8807 | 先在 18060 啟動服務，再掃碼 |
+| [Spotify](https://github.com/varunneal/spotify-mcp) | `spotify` | 8803 | 開發者應用程式、OAuth，播放控制需 Premium |
+| [百度地圖](https://github.com/baidu-maps/mcp) | `baidu` | 8806 | 服務端 AK |
+| [Fetcher](https://github.com/jae-jae/fetcher-mcp) | `fetcher` | 8801 | Node.js、Playwright Chromium |
+| [微信朋友圈](https://github.com/geminiwen/mcp-wechat-moments) | `wechat-moments` | 8804 | 已登入微信的 Mac、輔助使用權限 |
+| [QQ Bot](https://github.com/natsume37/qq-bot-mcp) | `qq-bot` | 8805 | QQ 開放平台機器人憑證 |
+| [麥當勞中國](https://mcp.mcd.cn/) | 麥當勞中國 | `https://mcp.mcd.cn/mcp-servers/mcd-mcp` | 麥當勞 MCP Token |
+| [滴滴出行](https://mcp.didichuxing.com/) | 滴滴出行 | `https://mcp.didichuxing.com/mcp-servers?key=` | 滴滴個人 MCP Key |
+
+## 從工具市集連線
+
+1. **本機服務**先在自己的電腦安裝所需的上游程式，啟動橋接器。**遠端服務**使用餘溫已部署的 Supabase `mcp` 轉送函式，請先登入餘溫。自行架站時需部署 `supabase/functions/mcp` 並保持 JWT 驗證。
+2. 在「萬物互聯 → 工具市集」找到對應服務，按「一鍵新增」。本機項目預填 `http://localhost:埠號/mcp`，選「瀏覽器直連」，Bearer Token 填本機橋接器的密鑰。麥當勞、滴滴按下方說明各填自己的憑證。
+3. 按「測連線」，成功後按「新增並測連線」儲存。在「MCP Server」點工具數量，選「使用工具」，依欄位說明填參數並按「執行一次」。陣列、物件要填 JSON。
+4. 「工具權限」預設只開放查詢和讀取。領券、帳號互動、控制 Spotify、發文傳訊、取得叫車連結等各需開啟對應權限並逐次確認。登入碼只供本人手動取得。
+
+餘溫把憑證存在這台裝置的瀏覽器。雲端存檔排除 Bearer Token、網址裡的 Key 與工作階段識別碼。經轉送時，函式會收到目的網址、必要的憑證與工具參數。請核對網址，僅使用可信任的服務與轉送函式。不要把金鑰、登入檔、個人設定檔或登入碼貼進聊天或提交到 Git。
+
+## 啟動本機橋接器
+
+以下範例用 Bash、Node.js 22 以上及 Python 套件管理器 [uv](https://docs.astral.sh/uv/)。從餘溫專案或橋接包根目錄執行。上游程式需另外安裝，選需要的服務即可。先用密碼管理器產生一組隨機長密鑰，從終端機隱藏輸入。請保留同一個終端機工作階段。
+
+```bash
+umask 077
+mkdir -p "$HOME/mcp"
+read -rs -p '橋接器 Token > ' WARMTH_BRIDGE_TOKEN && echo
+export WARMTH_BRIDGE_TOKEN
+node tools/mcp-bridge/services.mjs --list
+```
+
+安裝後執行 `node tools/mcp-bridge/services.mjs 服務名稱`。可以同時指定多項，例如 `node tools/mcp-bridge/services.mjs douyin2 xiaohongshu spotify`。所有指定項目都要完成環境設定。保持程序運行，在同一台電腦開啟餘溫並允許瀏覽器存取本機網路。手機上的 `localhost` 指手機本身，無法直接連到電腦。
+
+### 抖音掃碼版
+
+請在有桌面瀏覽器的電腦上操作。先完成上方的橋接器 Token 設定。在餘溫專案或橋接包根目錄執行以下指令。已經下載過上游程式時，將第一行指向它的資料夾並略過 `git clone`。
+
+```bash
+export WARMTH_DOUYIN2_DIR="$HOME/mcp/douyin2"
+git clone https://github.com/pazwusimple-netizen/douyin-mcp.git "$WARMTH_DOUYIN2_DIR"
+(cd "$WARMTH_DOUYIN2_DIR" && uv sync --python 3.12 && uv run playwright install chromium)
+node tools/mcp-bridge/services.mjs douyin2
+```
+
+1. 在同一台電腦開啟「萬物互聯 → 工具市集 → 抖音（掃碼版）→ 一鍵新增」。確認網址是 `http://localhost:8798/mcp`，貼上橋接器 Token，按「新增並測連線」。
+2. 在「MCP Server」點抖音的工具數量，選「抖音掃碼登入 → 開啟電腦登入頁 → 確認這一次」。用手機抖音 App 掃描電腦瀏覽器中的登入碼，核對裝置後確認。請在五分鐘內完成。可執行 `check_login_status` 查詢狀態。
+3. 已安裝舊版橋接器時，使用新版重新啟動後再測連線。若要從終端機直接登入，可在上游資料夾執行 `uv run login.py`。Cline 範本中的 `douyin2` 預設停用，啟用後可手動選用 `douyin_browser_login`。
+
+掃碼版仍有 16 個工具。新版橋接器把原本只在終端機輸出的 `get_login_qrcode` 換成 `douyin_browser_login`，以固定的 `login.py --browser` 指令開啟上游登入頁。餘溫只接收完成或失敗訊息。登入檔由上游保存在電腦，預設路徑是 `~/.config/douyinmcp/cookies.txt`。請勿分享登入碼或登入檔。若已設定 `DOUYIN_COOKIE`，請先移除該環境變數並重啟橋接器，再用掃碼登入。
+
+原有 hhy 唯讀版仍可獨立使用，保留 8797 埠與原設定。兩台同時啟用時，「一起刷」優先使用掃碼版。語音轉文字另需 ASR 憑證，可能會產生費用。
+
+### 小紅書
+
+小紅書請從 [xpzouying 發行頁](https://github.com/xpzouying/xiaohongshu-mcp/releases) 下載符合系統與處理器的版本，核對校驗碼。下例以 v2.8.0 為準，將解壓後的伺服器執行檔命名為 `xiaohongshu-mcp`，放在 `~/mcp/xiaohongshu`。使用獨立的本機上游密鑰。
+
+```bash
+export WARMTH_XIAOHONGSHU_TOKEN="$(openssl rand -hex 32)"
+(cd "$HOME/mcp/xiaohongshu" && AUTH_TOKEN="$WARMTH_XIAOHONGSHU_TOKEN" ./xiaohongshu-mcp -port 127.0.0.1:18060) &
+# 等待服務啟動完成，再啟動已裝好的兩台。只使用小紅書時省略 douyin2。
+node tools/mcp-bridge/services.mjs douyin2 xiaohongshu
+```
+
+在市集選「小紅書（xpzouying）」的 **8807**，Bearer 欄只填 `WARMTH_BRIDGE_TOKEN`。在工具清單按「顯示登入碼 → 取得登入碼」，確認後用小紅書 App 掃碼，再執行 `check_login_status`。首次執行可能下載瀏覽器。舊版「小紅書（唯讀）」使用 8799，兩者分開設定。這兩個平台的整合均為社群專案，請留意平台規範和帳號限制。
+
+### 在音樂頁使用 Spotify
+
+```bash
+export WARMTH_SPOTIFY_DIR="$HOME/mcp/spotify"
+git clone https://github.com/varunneal/spotify-mcp.git "$WARMTH_SPOTIFY_DIR"
+(cd "$WARMTH_SPOTIFY_DIR" && uv sync --python 3.12)
+export SPOTIFY_REDIRECT_URI=http://127.0.0.1:8888/callback
+read -rs -p 'Spotify Client ID > ' SPOTIFY_CLIENT_ID && echo
+read -rs -p 'Spotify Client Secret > ' SPOTIFY_CLIENT_SECRET && echo
+export SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET
+node tools/mcp-bridge/services.mjs spotify
+```
+
+在 [Spotify 開發者控制台](https://developer.spotify.com/dashboard) 登記完全相同的回呼網址。首次使用請在啟動橋接器的電腦完成授權，妥善保管該專案的 `.cache`。市集測連線成功後，開啟「音樂 → Spotify」搜尋歌曲。在手機或電腦先打開 Spotify 並播放一首歌，再到「工具權限」開啟「控制 Spotify」。可以點歌、看目前曲目、暫停、繼續、切歌或加入佇列。聲音從 Spotify 裝置播放。上游專案已停止積極維護，實際可用範圍受 Spotify API 和帳號資格影響。
+
+### 百度地圖、Fetcher、微信朋友圈、QQ Bot
+
+先把上表的來源倉庫 `git clone` 到自己的電腦，在對應的工作資料夾執行以下安裝命令。用 `export 變數名="/絕對路徑"` 設定目錄，依需求設定憑證，再回到餘溫或橋接包根目錄啟動。
+
+| 服務 | 目錄變數 | 在該目錄安裝 | 使用方式 |
+| --- | --- | --- | --- |
+| 百度地圖 | `WARMTH_BAIDU_DIR` 指向倉庫內的 `src/baidu-map/python` | `uv venv --python 3.12 && uv pip install . 'mcp<2'` | 將服務端 AK 存入 `BAIDU_MAPS_API_KEY`，用於地點與路線查詢 |
+| Fetcher | `WARMTH_FETCHER_DIR` 指向倉庫根目錄 | `npm ci && npm run build`，缺瀏覽器時執行 `npx playwright install chromium` | `fetch_url`、`fetch_urls` 可讀取公開網頁。保留預設的內網限制 |
+| 微信朋友圈 | `WARMTH_WECHAT_MOMENTS_DIR` 指向倉庫根目錄 | macOS 上執行 `brew install cliclick` 和 `uv venv --python 3.12 && uv pip install 'mcp<2'` | 登入微信並授予輔助使用權限。橋接器強制 `AUTO_PUBLISH=false`，請在微信核對草稿及可見範圍 |
+| QQ Bot | `WARMTH_QQ_BOT_DIR` 指向倉庫根目錄 | `uv sync --python 3.12 --no-dev` | 設定小寫 `qq_bot_id`、`qq_bot_appsecret`。上游 `.env` 優先。啟動器使用 `--mode all`，回覆前請核對事件編號 |
+
+## 麥當勞中國與滴滴出行
+
+兩者使用 Streamable HTTP。請向各自平台取得個人憑證。地理位置、會員權益等資料會傳給相應服務。
+
+- **麥當勞中國**適用中國大陸，不含港澳台。選「麥當勞中國」，在 Bearer Token 欄貼上 Token，餘溫會加上 `Bearer`。協定版本使用 `2025-06-18`。每個 Token 每分鐘上限 600 次，轉送函式另有限額。收到 429 時請稍後再試。
+- 查詢活動、可領券、我的券與時間分別用 `campaign-calender`、`available-coupons`、`my-coupons`、`now-time-info`。`auto-bind-coupons` 會一次領取所有可領的麥麥省券，需開啟「領券與帳號操作」並確認。
+- **滴滴出行**請在開發者控制台啟用 MCP Key，填在「網址裡的金鑰」欄。`wyc_estimate` 的 `from_lng`、`from_lat`、`from_name`、`to_lng`、`to_lat`、`to_name` 均為字串。起終點資料會用於查詢可用車型及預估車資。
+- `wyc_new_order` 需要四個經緯度字串，另將預估結果中的車型代碼填成 `product_category` JSON 陣列。此工具歸在「提交訂單」權限，確認後取得跳轉連結。叫車仍需在滴滴 App 或微信小程式內完成。可用工具以個人 Key 對應的 `tools/list` 為準。
+
+## 在 Cline 共用設定
+
+[Cline](https://github.com/cline/cline) 是另一個 MCP 用戶端。從工具市集下載 [Cline 設定範本](../os/cline.example.json)，將需要的項目合併到 Cline 的 `mcpServers`。範本預設停用且沒有自動核准清單。請在自己電腦的私有設定中替換 `YOUR_BRIDGE_TOKEN`、`YOUR_MCP_TOKEN`、`YOUR_API_KEY`，再將要使用的項目設成 `"disabled": false`。本機項目需要橋接器，遠端項目由 Cline 直接連線。請確認用戶端支援 `streamableHttp` 與麥當勞的版本限制。餘溫的工具權限只在餘溫內生效。
+
+## 其他市集來源及既有設定
 
 | 服務 | 來源 | 傳輸 | 憑證 | 餘溫怎麼連 |
 | --- | --- | --- | --- | --- |
@@ -27,21 +131,6 @@ MCP 工作台就是主畫面的「萬物互聯」（`os/Connect.html`）。原�
 確認時寫出「傳給誰／對誰做」；群發會把每一個收件人都列出來。登入、登出、掃碼、QQ 的喚醒規則與定時器**只有你自己能用**，角色一律 L0。
 
 ---
-
-## 滴滴出行（官方，遠端）
-
-滴滴的倉庫是給 OpenClaw 用的 Skill，真正的服務是滴滴自己架的遠端 MCP：
-`https://mcp.didichuxing.com/mcp-servers?key=<你的 MCP KEY>`（只服務中國大陸城市）。
-
-1. 拿 KEY：用滴滴出行 App 掃倉庫 README 裡的 QR code，或到 `https://mcp.didichuxing.com/claw`。
-2. 部署轉送函式（滴滴沒有開 CORS，瀏覽器不能直連）：GitHub → Actions →「後端部署（Supabase）」（mcp 的「Verify JWT」保持開著；函式自己也會驗證登入，只有登入的帳號能用）。
-3. 萬物互聯 → 工具市集 →「滴滴出行」→ **一鍵新增**。網址已經填好，把 KEY 填進「網址裡的金鑰」欄（只存在這台裝置，畫面上會遮起來）。
-4. 按「測連線」。成功會列出對方回傳的工具（README 寫的是 13 個：`maps_textsearch`、`taxi_estimate`、`taxi_create_order`、
-   `taxi_query_order`、`taxi_get_driver_location`、`maps_regeocode`、`taxi_cancel_order`、`taxi_generate_ride_app_link`、
-   四種路線規劃、`maps_place_around`）。
-
-沙盒裡實測（2026-12-05）：對這個網址送 `initialize`，用假的 KEY 回 `{"error":{"code":-32002,"message":"auth failed"}}`，
-`Content-Type: application/json`，沒有 `Access-Control-Allow-Origin`。所以端點是真的、要經轉送函式；有效 KEY **待使用者提供**。
 
 ## 美團外賣（社群，STDIO）
 
@@ -212,11 +301,11 @@ iLink Bot 的介面、操作電腦版微信的視窗，或第三方的 QQ 協定
 
 `shuakami/mcp-qq` 目前是空的倉庫（沒有程式碼），所以工具市集裡沒有它。
 
-## 抖音、小紅書、God's Eye View（2026-12-11 讀過原始碼，沒有執行）
+## 抖音、小紅書、God's Eye View
 
 這幾台和上面一樣：**對方的程式碼沒有放進餘溫的倉庫**，每個使用者在自己的電腦上 clone、用自己的帳號登入，
 再用橋接器接進自己的萬物互聯。工具市集對所有使用者都看得到，但**沒有一台是共用的**：誰接上的，就只用誰自己的帳號。
-抖音、小紅書都是社群寫的、非官方：有被平台限制的風險，建議用小號；登入永遠是你自己掃碼，餘溫不碰任何驗證。
+抖音、小紅書都是社群寫的、非官方：有被平台限制的風險，請自行完成登入並保護憑證。
 
 ### 抖音（hhy5562877/douyin_mcp，唯讀）
 
@@ -224,36 +313,18 @@ iLink Bot 的介面、操作電腦版微信的視窗，或第三方的 QQ 協定
 `get_user_info`、`get_user_posts`、`get_homefeed`、`check_login_status`。不留言、不按讚、不發私信。
 
 ```bash
-git clone https://github.com/hhy5562877/douyin_mcp ~/mcp/douyin
-cd ~/mcp/douyin && uv sync                     # 作者要求 Python 3.14 以上
-# 瀏覽器登入 douyin.com → F12 → Application → Cookies，整串複製，貼成這個資料夾裡的 cookies.txt（單行）
-export WARMTH_DOUYIN_DIR=~/mcp/douyin          # 裡面有 .venv 就用它的 python
-export WARMTH_BRIDGE_TOKEN=自己取一組字
+# 選用舊版時，另行設定獨立目錄與自己的 cookies.txt
+export WARMTH_DOUYIN_DIR="$HOME/mcp/douyin"
+git clone https://github.com/hhy5562877/douyin_mcp.git "$WARMTH_DOUYIN_DIR"
+(cd "$WARMTH_DOUYIN_DIR" && uv sync --python 3.14)
 node tools/mcp-bridge/services.mjs douyin
 ```
 
 工具市集「抖音（唯讀，hhy）」→ 一鍵新增（`http://localhost:8797/mcp`）。
 
-### 抖音（pazwusimple-netizen/douyin-mcp，搜尋＋下載＋轉文字）
+### 抖音（掃碼版，pazwusimple-netizen/douyin-mcp）
 
-16 個工具。讀的那幾個和上面那台一樣，另外有 `resolve_share_url`（解析分享短網址，也算讀）；
-`download_video`、`download_aweme_images`、`ocr_aweme_images`、`transcribe_video`、`batch_transcribe` **每一次都要你確認**：
-下載和 OCR 會存檔到你電腦，`save_dir` 一律固定成空的（存到它預設的「下載／douyinmcp」），角色不能挑資料夾；
-轉文字會把音訊送去你自己設定的 ASR 服務（會計費）。`get_login_qrcode`、`logout` 只有你自己能用。
-和 hhy 那台功能重疊，挑一台就好。
-
-```bash
-git clone https://github.com/pazwusimple-netizen/douyin-mcp ~/mcp/douyin2
-cd ~/mcp/douyin2 && uv sync && uv run playwright install chromium     # Python 3.12 以上
-uv run login.py                                # 開瀏覽器，用抖音 App 掃碼；Cookie 存在 ~/.config/douyinmcp/cookies.txt
-# 選填：語音轉文字。金鑰只放在你自己的環境變數
-export ASR_PROVIDER=siliconflow ASR_API_KEY=…
-export WARMTH_DOUYIN2_DIR=~/mcp/douyin2
-export WARMTH_BRIDGE_TOKEN=自己取一組字
-node tools/mcp-bridge/services.mjs douyin2
-```
-
-工具市集「抖音（搜尋＋下載＋轉文字）」→ 一鍵新增（`http://localhost:8798/mcp`）。
+安裝步驟見本文開頭。掃碼登入及登出只供本人使用。下載、圖文 OCR 和轉文字每次都要確認，下載位置使用上游預設值。
 
 ### 一起刷抖音（2026-12-12，`os/douyin-together.js`）
 
@@ -335,4 +406,5 @@ node tools/mcp-bridge/services.mjs godseye
 - 抖音兩台、小紅書、God's Eye View（2026-12-11）：原始碼讀過，工具名、說明、參數名抄在 `tools/mcp-bridge/fixtures/social-tools.json`
   （God's Eye View 只抄 10 個代表性的）；`classify.test.mjs` 測權限分類、只有你能用的工具、`save_dir` 固定參數；
   `services.test.mjs` 測 `douyin`、`douyin2`、`xhs`、`godseye` 的啟動指令。工具市集四張卡的「一鍵新增」在瀏覽器裡點過，網址與埠都對。
-- **沒在沙盒裡啟動對方的程式**：執行第三方程式這一步被環境的權限擋下。美團、滴滴、B 站的真實帳號流程都待使用者在自己電腦上試。
+- 本次實測上游握手與工具清單。抖音掃碼版（ab9eb3b）有 16 個工具，瀏覽器登入以隔離的模擬資料驗證。抖音 hhy 有 8 個工具，小紅書 v2.8.0 有 20 個，經 8807 轉接後定義一致。Spotify 有 5 個，百度地圖有 10 個，Fetcher 有 3 個。微信朋友圈只測通訊，QQ Bot 以離線 MCP 模式列出 7 個工具。
+- 星座運勢因資料來源無法解析，已暫停接入。麥當勞與滴滴未帶憑證的請求都要求金鑰。瀏覽器測試使用模擬回覆。未驗證個人登入、實際播放、領券、叫車或對外發佈。

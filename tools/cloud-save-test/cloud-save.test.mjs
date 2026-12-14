@@ -28,7 +28,7 @@ function make(init) {
     setItem(k, v) { store.set(k, String(v)); },
     removeItem(k) { store.delete(k); },
   };
-  const ctx = vm.createContext({ localStorage, W: {}, JSON, Object, Map, Array, String });
+  const ctx = vm.createContext({ localStorage, W: {}, JSON, Object, Map, Array, String, URL, URLSearchParams });
   vm.runInContext(parts.join('\n') + `
     function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
     function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -125,6 +125,47 @@ const mine = {
   const e = make(mine);
   e.lsApply({ 'warmth.ocr': '{broken', 'warmth.connect.servers': J(mine['warmth.connect.servers']), 'warmth.ncm.cloud': J({ base: 'https://music.example' }) });
   assert.equal(e.store.get('warmth.ocr'), mine['warmth.ocr'], '雲端那份壞了：保留這台的');
+}
+
+// 6. MCP 的網址金鑰和工作階段都只留在本機。舊存檔帶來的值也不採用。
+{
+  const key = 'warmth.connect.servers';
+  const base = 'https://mcp.didichuxing.com/mcp-servers?key=';
+  const local = { id: 'didi', url: base + 'my%2Bkey%26a%3Db', session: 'local-session', via: 'relay', name: '滴滴' };
+  const other = { id: 'other', url: 'https://user:pass@maps.example/mcp?AK=A&lang=zh&%61k=B&ak=C&API_KEY=D&access_token=E#token=F', auth: 'local-auth' };
+  const d = make({ [key]: J([local, other]) });
+  const out = d.lsExport();
+  assert.deepEqual(P(out[key]), [
+    { id: 'didi', url: base, via: 'relay', name: '滴滴' },
+    { id: 'other', url: 'https://maps.example/mcp?AK=&lang=zh&ak=&ak=&API_KEY=&access_token=' },
+  ]);
+  assert.deepEqual(P(d.store.get(key)), [local, other], '上傳不改本機網址');
+  d.lsApply(out);
+  assert.deepEqual(P(d.store.get(key)), [local, other], '相同端點沿用本機原始網址與工作階段');
+  assert.equal(d.lsExport()[key], out[key], '遮蔽後的雲端存檔穩定不變');
+
+  const older = { [key]: J([{ ...local, name: '出行', url: base + 'remote-key', auth: 'remote-auth', session: 'remote-session' }]) };
+  d.lsApply(older);
+  assert.deepEqual(P(d.store.get(key)), [{ ...local, name: '出行' }]);
+  const fresh = make();
+  fresh.lsApply(older);
+  assert.deepEqual(P(fresh.store.get(key)), [{ id: 'didi', url: base, via: 'relay', name: '出行' }]);
+}
+
+// 7. 換了 id、主機、路徑、一般參數或傳輸方式，都不能沿用原憑證。
+{
+  const key = 'warmth.connect.servers';
+  const s = { id: 'service', url: 'https://server.example/mcp?tenant=a&key=', via: 'direct', transport: 'http' };
+  for (const changed of [
+    { id: 'different' }, { url: 'https://other.example/mcp?tenant=a&key=' },
+    { url: 'https://server.example/other?tenant=a&key=' }, { url: 'https://server.example/mcp?tenant=b&key=' },
+    { via: 'relay' }, { transport: 'sse' },
+  ]) {
+    const d = make({ [key]: J([{ ...s, url: s.url + 'local-key', auth: 'local-auth', session: 'local-session' }]) });
+    const update = { ...s, ...changed };
+    d.lsApply({ [key]: J([{ ...update, url: update.url + 'remote-key', auth: 'remote-auth', session: 'remote-session' }]) });
+    assert.deepEqual(P(d.store.get(key)), [update]);
+  }
 }
 
 console.log('cloud-save ok');

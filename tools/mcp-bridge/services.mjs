@@ -3,7 +3,8 @@
 //
 //   node tools/mcp-bridge/services.mjs meituan bili --token 自己取一組字
 //   node tools/mcp-bridge/services.mjs qq --token 自己取一組字          （要先設 WARMTH_QQ）
-//   node tools/mcp-bridge/services.mjs douyin xhs --token 自己取一組字
+//   node tools/mcp-bridge/services.mjs douyin2 xiaohongshu     （先設 WARMTH_BRIDGE_TOKEN）
+//   node tools/mcp-bridge/services.mjs fetcher spotify    （先設 WARMTH_BRIDGE_TOKEN 及各服務的環境變數）
 //   node tools/mcp-bridge/services.mjs --list
 //
 // 對方的程式碼不在餘溫的倉庫裡：你要自己 clone／安裝到電腦上，再用環境變數告訴這支程式在哪裡。
@@ -24,7 +25,7 @@
 //   WARMTH_QQ               qq：你自己登入 NapCat 的那個 QQ 號。一定要設——沒設的話那台 Server 會用作者寫死在程式裡的號碼，
 //                           所以這裡不讓它啟動。會以 QQ_OVERRIDE 傳給它（它的 --qq 參數其實沒有作用）
 //   WARMTH_DOUYIN_DIR       douyin：你 clone 的 hhy5562877/douyin_mcp 資料夾（Cookie 放在裡面的 cookies.txt）
-//   WARMTH_DOUYIN2_DIR      douyin2：你 clone 的 pazwusimple-netizen/douyin-mcp 資料夾（先跑 uv run login.py 掃碼）
+//   WARMTH_DOUYIN2_DIR      douyin2：pazwusimple-netizen/douyin-mcp 資料夾（連線後在餘溫點「抖音掃碼登入」）
 //   ASR_PROVIDER / ASR_API_KEY …  （選填）douyin2 語音轉文字用的服務商與金鑰；原樣傳給它，只放在你自己的環境變數
 //   WARMTH_XHS_DIR          xhs：你 clone 的 haoyu-haoyu/xhs-mcp 資料夾
 //   WARMTH_GODSEYE_DIR      godseye：你 clone 的 bilawalsidhu/gods-eye-view 資料夾（先 npm install，再 npm run preview 開著）
@@ -47,6 +48,7 @@ const words = (s) => String(s || '').trim().split(/\s+/).filter(Boolean);
 //   os      只能在哪個作業系統跑
 //   cmd(o)  啟動指令；o = { dir, py, env }
 //   env(o)  另外要給那台 Server 的環境變數；回字串＝錯誤，不啟動
+//   keys    有列這一項的服務只繼承基本執行環境和自己用得到的憑證。[] 表示不需要憑證
 //   timeout 橋接器等一則請求最多幾秒（預設 120）；要跟工具市集那張卡的「連線逾時」一起改
 export const SERVICES = {
   meituan: {
@@ -101,7 +103,7 @@ export const SERVICES = {
       : '先設定 WARMTH_QQ（你自己登入 NapCat 的那個 QQ 號）。沒設的話那台 Server 會用作者寫死在程式裡的號碼，所以不讓它啟動'),
     check: () => ''
   },
-  // ---------- 抖音、小紅書（2026-12-11 讀過原始碼，沒有執行）：都是社群寫的、非官方，用你自己的登入狀態 ----------
+  // ---------- 抖音、小紅書：社群服務，使用自己的登入狀態 ----------
   douyin: {
     name: '抖音（hhy5562877/douyin_mcp，社群／非官方，唯讀）',
     repo: 'https://github.com/hhy5562877/douyin_mcp',
@@ -111,14 +113,14 @@ export const SERVICES = {
     check: (dir) => existsSync(join(dir, 'cookies.txt')) ? '' : '還沒有 cookies.txt：在那個資料夾放一個 cookies.txt，貼上你自己登入 douyin.com 的 Cookie（單行）'
   },
   douyin2: {
-    name: '抖音（pazwusimple-netizen/douyin-mcp，社群／非官方）',
+    name: '抖音（掃碼版，pazwusimple-netizen/douyin-mcp）',
     repo: 'https://github.com/pazwusimple-netizen/douyin-mcp',
     port: 8798, dirEnv: 'WARMTH_DOUYIN2_DIR', entry: 'main.py', venv: true, timeout: 600,   // 語音轉文字、批量轉寫要好幾分鐘
-    need: ['Python 3.12 以上，在那個資料夾 uv sync && uv run playwright install chromium', '登入：在那個資料夾跑 uv run login.py，用抖音 App 掃碼（Cookie 存在 ~/.config/douyinmcp/cookies.txt）', '選填：語音轉文字要 ASR_PROVIDER＋ASR_API_KEY（用你自己的 ASR 帳號，會計費）'],
+    need: ['Python 3.12 以上，在那個資料夾 uv sync && uv run playwright install chromium', '在餘溫點「抖音掃碼登入」，用抖音 App 掃描電腦瀏覽器的登入碼', '選填：語音轉文字要 ASR_PROVIDER＋ASR_API_KEY（用你自己的 ASR 帳號，會計費）'],
     cmd: (o) => [o.py, join(o.dir, 'main.py')],
     check: () => {
       const base = process.env.XDG_CONFIG_HOME ? process.env.XDG_CONFIG_HOME : join(homedir(), '.config');
-      return existsSync(join(base, 'douyinmcp', 'cookies.txt')) ? '' : '還沒登入過：在那個資料夾跑 uv run login.py，用抖音 App 掃碼一次';
+      return existsSync(join(base, 'douyinmcp', 'cookies.txt')) ? '' : '在萬物互聯點「抖音掃碼登入」，用抖音 App 掃電腦上的登入碼。也可在抖音專案執行 uv run login.py';
     }
   },
   xhs: {
@@ -142,8 +144,95 @@ export const SERVICES = {
       return u && /^https?:$/.test(u.protocol) ? {} : 'WARMTH_GODSEYE_API 要是 http(s) 網址，例如 http://localhost:4173';
     },
     check: () => '它讀的是你電腦上開著的 God\'s Eye View：先在那個資料夾 npm run preview，不然工具會回「連不到」'
+  },
+  fetcher: {
+    name: 'Fetcher（Playwright 網頁擷取）',
+    repo: 'https://github.com/jae-jae/fetcher-mcp',
+    port: 8801, dirEnv: 'WARMTH_FETCHER_DIR', entry: join('build', 'index.js'), keys: [],
+    need: ['Node.js，npm ci && npm run build', '安裝時會下載 Chromium，缺少時執行 npx playwright install chromium'],
+    cmd: (o) => [process.execPath, join(o.dir, 'build', 'index.js')]
+  },
+  horoscope: {
+    paused: true,
+    name: '星座運勢（GBcui）',
+    repo: 'https://github.com/GBcui/horoscope-serve',
+    port: 8802, dirEnv: 'WARMTH_HOROSCOPE_DIR', entry: join('dist', 'index.js'), keys: [],
+    need: ['Node.js，npm ci（prepare 會一起編譯）'],
+    cmd: (o) => [process.execPath, join(o.dir, 'dist', 'index.js')]
+  },
+  spotify: {
+    name: 'Spotify（varunneal/spotify-mcp，社群）',
+    repo: 'https://github.com/varunneal/spotify-mcp',
+    port: 8803, dirEnv: 'WARMTH_SPOTIFY_DIR', entry: join('src', 'spotify_mcp', '__init__.py'), venv: true,
+    keys: ['SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET', 'SPOTIFY_REDIRECT_URI'],
+    need: ['uv sync --python 3.12', 'Spotify Premium，先開啟播放器', 'Spotify 開發者設定與 SPOTIFY_REDIRECT_URI 都填同一個本機回呼，例如 http://127.0.0.1:8888/callback'],
+    cmd: (o) => [o.py, '-c', 'from spotify_mcp import main; main()'],
+    env: (o) => {
+      // Spotipy 的內建 OAuth 伺服器只聽 IPv4 本機埠，其他網址會改從 stdin 讀授權碼，與 MCP 共用的 stdin 衝突。
+      const match = /^http:\/\/127\.0\.0\.1:(\d+)(?:\/[^?#\s]*)?$/.exec(o.env.SPOTIFY_REDIRECT_URI);
+      if (!match || Number(match[1]) < 1 || Number(match[1]) > 65535) {
+        return 'SPOTIFY_REDIRECT_URI 需要帶埠的本機回呼網址，例如 http://127.0.0.1:8888/callback';
+      }
+      return {};
+    },
+    check: (dir) => existsSync(join(dir, '.cache')) ? '' : '第一次使用請在本機瀏覽器授權。Spotify 會把登入憑證存到專案資料夾的 .cache，請勿分享'
+  },
+  'wechat-moments': {
+    name: '微信朋友圈（geminiwen，僅 macOS）',
+    repo: 'https://github.com/geminiwen/mcp-wechat-moments',
+    port: 8804, dirEnv: 'WARMTH_WECHAT_MOMENTS_DIR', entry: join('src', 'moments', 'server.py'), os: 'darwin', venv: true, keys: [],
+    need: ['macOS 電腦版微信、brew install cliclick、輔助使用權限', "uv venv --python 3.12 && uv pip install 'mcp<2'", '僅填入草稿，最後請自己確認發佈'],
+    // 上游 pyproject.toml 的 urls 格式使新版 setuptools 無法安裝。從原始碼載入，避開 main() 額外印出的 OK。
+    cmd: (o) => [o.py, '-c', 'from src.moments.server import mcp; mcp.run()'],
+    env: () => ({ AUTO_PUBLISH: 'false' }),
+    check: () => '操作已登入的微信視窗，已停用自動發佈。請在微信核對內容和可見範圍'
+  },
+  'qq-bot': {
+    name: 'QQ Bot（natsume37/qq-bot-mcp）',
+    repo: 'https://github.com/natsume37/qq-bot-mcp',
+    port: 8805, dirEnv: 'WARMTH_QQ_BOT_DIR', entry: join('qq_bot_mcp', 'cli.py'), venv: true,
+    keys: ['qq_bot_id', 'qq_bot_appsecret'], dotenv: true,
+    need: ['uv sync --python 3.12 --no-dev', 'QQ 開放平台機器人憑證，或填入該專案的 .env（會優先使用）'],
+    cmd: (o) => [o.py, '-m', 'qq_bot_mcp.cli', '--mode', 'all']
+  },
+  baidu: {
+    name: '百度地圖（官方 Python 版）',
+    repo: 'https://github.com/baidu-maps/mcp',
+    port: 8806, dirEnv: 'WARMTH_BAIDU_DIR', entry: join('src', 'mcp_server_baidu_maps', '__main__.py'), venv: true,
+    keys: ['BAIDU_MAPS_API_KEY'],
+    need: ['WARMTH_BAIDU_DIR 指向倉庫裡的 src/baidu-map/python', "在那裡執行 uv venv --python 3.12 && uv pip install . 'mcp<2'", '百度地圖開放平台的服務端 AK'],
+    // httpx 的 INFO 會把帶有 AK 的整段網址印出來，先把日誌調成 WARNING。
+    cmd: (o) => [o.py, '-c', 'import logging; logging.basicConfig(level=logging.WARNING); from mcp_server_baidu_maps import main; main()']
+  },
+  xiaohongshu: {
+    name: '小紅書（xpzouying/xiaohongshu-mcp，社群）',
+    repo: 'https://github.com/xpzouying/xiaohongshu-mcp',
+    port: 8807, keys: ['WARMTH_XIAOHONGSHU_TOKEN'],
+    need: ['先啟動 http://127.0.0.1:18060/mcp 並設定 AUTH_TOKEN', 'WARMTH_XIAOHONGSHU_TOKEN 填同一組上游金鑰，與橋接器金鑰分開'],
+    cmd: () => [process.execPath, join(HERE, 'xiaohongshu.mjs')]
   }
 };
+
+// 同時啟動多台時，各台不能拿到其他服務的金鑰。舊服務保留自訂環境，扣掉這批新憑證。
+const serviceKeys = new Set(Object.values(SERVICES).flatMap((s) => s.keys || []).map((k) => k.toUpperCase()));
+const runtimeKeys = new Set([
+  'PATH', 'PATHEXT', 'HOME', 'USER', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'SYSTEMROOT', 'WINDIR', 'COMSPEC',
+  'APPDATA', 'LOCALAPPDATA', 'TMPDIR', 'TEMP', 'TMP', 'LANG', 'LANGUAGE', 'LC_ALL', 'LC_CTYPE',
+  'DISPLAY', 'WAYLAND_DISPLAY', 'DBUS_SESSION_BUS_ADDRESS', 'XDG_RUNTIME_DIR', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME',
+  'BROWSER', 'PLAYWRIGHT_BROWSERS_PATH', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'ALL_PROXY', 'SSL_CERT_FILE',
+  'SSL_CERT_DIR', 'REQUESTS_CA_BUNDLE', 'NODE_EXTRA_CA_CERTS', 'NODE_USE_SYSTEM_CA', 'NODE_USE_ENV_PROXY', 'WARMTH_BRIDGE_TOKEN'
+]);
+export function bridgeEnv(service, env) {
+  const keys = SERVICES[service.key].keys;
+  const pass = {};
+  for (const [k, v] of Object.entries(env)) {
+    const upper = k.toUpperCase();
+    if (/^DOUYIN_COOKIE(_PATH)?$/.test(upper) && service.key !== 'douyin2') continue;
+    if (keys ? runtimeKeys.has(upper) : !serviceKeys.has(upper)) pass[k] = v;
+  }
+  for (const k of keys || []) if (env[k] != null) pass[k] = env[k];
+  return { ...pass, ...service.env };
+}
 
 // 資料夾裡有 uv／venv 建好的虛擬環境就用它的 python
 function venvPy(dir) {
@@ -159,9 +248,10 @@ export function plan(argv, env, platform = process.platform) {
   const out = [], errors = [];
   if (!names.length) errors.push('要指定服務：' + Object.keys(SERVICES).join('、'));
   for (const n of names) {
-    const s = SERVICES[n];
+    const s = Object.hasOwn(SERVICES, n) && SERVICES[n];
     if (!s) { errors.push('不認得「' + n + '」，可用的有：' + Object.keys(SERVICES).join('、')); continue; }
-    if (s.os && s.os !== platform) { errors.push(n + '：只能在 Windows 上跑（它操作的是電腦版微信的視窗）'); continue; }
+    if (s.paused) continue;
+    if (s.os && s.os !== platform) { errors.push(n + '：只能在 ' + (s.os === 'darwin' ? 'macOS' : 'Windows') + ' 上跑（它操作的是電腦版微信的視窗）'); continue; }
     let abs = '';
     if (s.dirEnv) {
       const dir = env[s.dirEnv];
@@ -169,18 +259,25 @@ export function plan(argv, env, platform = process.platform) {
       abs = resolve(dir);
       if (!existsSync(join(abs, s.entry))) { errors.push(n + '：' + abs + ' 裡找不到 ' + s.entry); continue; }
     }
+    const missing = (s.keys || []).filter((k) => !String(env[k] || '').trim());
+    if (missing.length && !(s.dotenv && existsSync(join(abs, '.env')))) {
+      errors.push(n + '：先設定 ' + missing.join('、') + (s.dotenv ? '（也能填在它的 .env）' : ''));
+      continue;
+    }
     // Windows 上通常只有 python（python3 會打開 Microsoft Store 的空殼）
     const py = env.WARMTH_PYTHON || (s.venv && abs && venvPy(abs)) || (platform === 'win32' ? 'python' : 'python3');
     const o = { dir: abs, py, env };
     const extra = s.env ? s.env(o) : {};
     if (typeof extra === 'string') { errors.push(n + '：' + extra); continue; }
-    const warn = s.check(abs);
+    const warn = s.check ? s.check(abs) : '';
     const args = [BRIDGE, '--port', String(s.port)];
-    if (token) args.push('--token', token);
+    if (n === 'douyin2') args.push('--douyin-browser-login');
+    if (ti >= 0 && token) args.push('--token', token);  // 用環境變數提供的 token 不寫進程序命令列
     if (s.timeout) args.push('--timeout', String(s.timeout));
     args.push('--', ...s.cmd(o));
     out.push({ key: n, name: s.name, port: s.port, cwd: abs || process.cwd(), args, env: extra, warn, url: 'http://localhost:' + s.port + '/mcp' });
   }
+  if (!out.length && !errors.length) errors.push('指定的服務已暫停接入');
   if (!token) errors.push('沒有 token：用 --token 或 WARMTH_BRIDGE_TOKEN 設一組（萬物互聯裡那台 Server 的 Bearer Token 填同一組）');
   return { list: out, errors, token: !!token };
 }
@@ -188,14 +285,14 @@ export function plan(argv, env, platform = process.platform) {
 function main() {
   const argv = process.argv.slice(2);
   if (argv.includes('--list')) {
-    for (const [k, s] of Object.entries(SERVICES)) console.log(`${k.padEnd(13)} ${s.name}\n              埠 ${s.port}${s.dirEnv ? ' · ' + s.dirEnv : ''} · ${s.repo}\n              需要：${s.need.join('、')}`);
+    for (const [k, s] of Object.entries(SERVICES)) if (!s.paused) console.log(`${k.padEnd(13)} ${s.name}\n              埠 ${s.port}${s.dirEnv ? ' · ' + s.dirEnv : ''} · ${s.repo}\n              需要：${[...(s.keys || []), ...s.need].join('、')}`);
     return;
   }
   const p = plan(argv, process.env);
   if (p.errors.length) { p.errors.forEach((e) => console.error('✗ ' + e)); process.exit(2); }
   for (const s of p.list) {
     if (s.warn) console.error('! ' + s.key + '：' + s.warn);
-    const child = spawn(process.execPath, s.args, { cwd: s.cwd, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, ...s.env } });
+    const child = spawn(process.execPath, s.args, { cwd: s.cwd, stdio: ['ignore', 'inherit', 'inherit'], env: bridgeEnv(s, process.env) });
     child.on('exit', (code) => console.error(`${s.key} 結束了（${code}）`));
     console.log(`✓ ${s.name}\n  萬物互聯 → MCP Server → 新增：Streamable HTTP · 瀏覽器直連 · ${s.url} · Bearer Token 填你的 token`);
   }

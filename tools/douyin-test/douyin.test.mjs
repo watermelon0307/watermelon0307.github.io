@@ -12,6 +12,14 @@ const D = mod.exports;
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log("✓ " + name); };
 
+t("掃碼版優先，保留唯讀版和原本帳號設定", () => {
+  const old = { marketId: "dy" }, qr = { marketId: "dy2" }, byPort = { url: "http://localhost:8798/mcp" };
+  const saved = [old, qr];
+  assert.deepEqual(D.preferScan(saved), [qr, old]);
+  assert.deepEqual(D.preferScan([old, byPort]), [byPort, old]);
+  assert.deepEqual(saved, [old, qr]);
+});
+
 const raw = (id, over = {}) => ({
   aweme_id: id, aweme_type: 0, desc: "  第 " + id + " 支\n影片  ", author: { nickname: "作者" + id, sec_uid: "MS4w" },
   statistics: { digg_count: 246188, comment_count: 1601, share_count: 9 },

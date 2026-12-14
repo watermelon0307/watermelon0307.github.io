@@ -1,18 +1,16 @@
-# MCP 橋接器，和那九台 Server 實際跑過的結果
+# 餘溫 MCP 橋接器
 
-餘溫是 GitHub Pages 上的靜態網站。它能連的 MCP Server 只有一種：**走 HTTPS 的 Streamable HTTP**
-（經由 `supabase/functions/mcp` 轉送）。stdio 的 Server 是你電腦上的一個程序，瀏覽器碰不到——
-`bridge.mjs` 就是把那種程序包成 HTTP 端點的小工具。
+請先看 [安裝與連線說明](../../docs/mcp-services.md)。在餘溫專案根目錄執行以下指令可列出支援的服務、埠號、上游來源與需要設定的變數。
 
 ```bash
-node tools/mcp-bridge/bridge.mjs --port 8790 --token 自己取一組字 -- <啟動那台 Server 的指令>
+node tools/mcp-bridge/services.mjs --list
 ```
 
-`--token` 不是裝飾：一旦你把這個埠透過 Cloudflare Tunnel、ngrok 這類通道開到網路上，
-等於把那台 MCP Server 開給所有人。只聽本機（預設）時還好，對外之前一定要設。
+安裝要用的上游程式並在本機設定 `WARMTH_BRIDGE_TOKEN`。例如 `node tools/mcp-bridge/services.mjs douyin2 xiaohongshu` 會為這兩項服務分別啟動橋接器。請先啟動小紅書自己的本機服務。
 
-**要讓 GitHub Pages 上的餘溫用到你電腦上的 Server，一定需要一條對外的 HTTPS 通道。**
-沒有通道的話，這些 Server 只有在你自己電腦上的 MCP 用戶端（Claude Desktop、Claude Code）用得到，餘溫連不到。
+橋接器預設只在 `127.0.0.1` 監聽。用同一台電腦上的瀏覽器開餘溫，選「瀏覽器直連」，在 Bearer Token 欄填同一組密鑰。遠端 HTTPS 服務可透過 Supabase 的 `mcp` 函式轉送。請勿把帶有個人帳號的本機服務公開到網路。
+
+若要自行指定其他 stdio 服務，設定好 `WARMTH_BRIDGE_TOKEN` 後使用 `node tools/mcp-bridge/bridge.mjs --port 8790 -- <啟動命令及參數>`。
 
 ## 九個倉庫，實際裝起來跑過之後
 
@@ -38,7 +36,9 @@ node tools/mcp-bridge/bridge.mjs --port 8790 --token 自己取一組字 -- <啟�
 | `mouse114514/Xadeus-QQ-MCP`（MIT） | 經 NapCat（OneBot v11）操作你自己的 QQ：讀訊息、傳文字／圖片／語音／檔案、群管理、喚醒規則、定時器；33 個工具 | stdio（FastMCP） | NapCat ＋ Python 3.11 | `services.mjs qq`（埠 8796）。**一定要 `WARMTH_QQ`**（以 `QQ_OVERRIDE` 傳入；它的 `--qq` 沒作用，沒設會用作者寫死的號碼） |
 | `shuakami/mcp-qq` | 空的倉庫，沒有程式碼 | — | — | 沒有列進工具市集 |
 
-## 抖音、小紅書、God's Eye View（2026-12-11 讀過原始碼，沒有執行）
+## 抖音、小紅書、God's Eye View
+
+抖音預設使用掃碼版（8798）。連線後選「抖音掃碼登入」開啟電腦瀏覽器。詳細步驟請見 [安裝說明](../../docs/mcp-services.md)。
 
 | 倉庫 | 是什麼 | 傳輸 | 餘溫怎麼接 |
 | --- | --- | --- | --- |

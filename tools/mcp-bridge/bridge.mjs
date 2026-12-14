@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 把一台 stdio 的 MCP Server 接成 Streamable HTTP，讓餘溫（瀏覽器）連得到。
 //
-// 為什麼要這個：餘溫是 GitHub Pages 上的靜態網站，只能走 HTTPS 呼叫 MCP。
-// 但大部分現成的 MCP Server 是 stdio 的——它們是本機的一個程序，用標準輸入輸出講 JSON-RPC，
+// 餘溫是 GitHub Pages 上的靜態網站，能用 HTTP 呼叫 MCP。
+// 大部分現成的 MCP Server 是 stdio 的，它們是本機的一個程序，用標準輸入輸出講 JSON-RPC，
 // 瀏覽器碰不到。這支小程式在你自己的電腦上把那個程序包起來，對外開一個 /mcp 的 HTTP 端點。
 //
 //   node tools/mcp-bridge/bridge.mjs --port 8790 -- npx -y @some/mcp-server
@@ -11,7 +11,7 @@
 // 參數
 //   --port  <n>     監聽哪個埠（預設 8790）
 //   --host  <ip>    監聽哪個位址（預設 127.0.0.1；要讓別台機器連才改 0.0.0.0）
-//   --token <字串>  有設的話，請求要帶 Authorization: Bearer <字串> 才理你
+//   --token <字串>  也可用環境變數 WARMTH_BRIDGE_TOKEN，請求要帶 Authorization: Bearer <字串>
 //   --timeout <秒>  一則請求最多等多久（預設 120；抖音轉文字這種慢的可以拉長）
 //   --                後面全部是要啟動的 MCP Server 指令
 //
@@ -25,13 +25,12 @@
 //   - 讀那台 Server 的輸出時照 UTF-8 接好：中文剛好被切在兩段中間也不會變亂碼。
 //   - 那台 Server 反過來問用戶端的（ping、roots/list…）：ping 回空結果，其他回「不支援」，它就不會一直等。
 //
-// 注意：這支程式只聽本機。要讓 GitHub Pages 上的餘溫連到你電腦，還需要一條對外的 HTTPS 通道
-// （Cloudflare Tunnel、ngrok 之類），而且那等於把這台 MCP Server 開到網路上——
-// 請一定要設 --token，而且清楚知道那台 Server 能做什麼。
+// 預設只聽本機。同一台電腦上的瀏覽器可以直連，請用 WARMTH_BRIDGE_TOKEN 保護服務。
 
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { createInterface } from 'node:readline';
 
 const argv = process.argv.slice(2);
 const dash = argv.indexOf('--');
@@ -42,14 +41,29 @@ if (dash < 0 || dash === argv.length - 1) {
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 && i < dash ? argv[i + 1] : d; };
 const PORT = Number(opt('--port', 8790));
 const HOST = opt('--host', '127.0.0.1');
-const TOKEN = opt('--token', '');
+const TOKEN = opt('--token', '') || process.env.WARMTH_BRIDGE_TOKEN || '';
+delete process.env.WARMTH_BRIDGE_TOKEN;  // 僅供橋接器驗證，不傳給底下的第三方程序
 const TIMEOUT = Math.max(5, Number(opt('--timeout', 120)) || 120) * 1000;
 const CMD = argv.slice(dash + 1);
+const douyinBrowser = HOST === '127.0.0.1' && TOKEN && argv.slice(0, dash).includes('--douyin-browser-login');
 const PROTO = '2025-06-18';
 const MAX_BODY = 4 << 20;
 
 // ---------- 啟動那台 stdio Server ----------
-const child = spawn(CMD[0], CMD.slice(1), { stdio: ['pipe', 'pipe', 'inherit'] });
+// 百度地圖的 HTTP 錯誤可能含整段網址與 AK。遮掉服務回應或日誌中出現的私密值。
+const secrets = ['BAIDU_MAPS_API_KEY', 'SPOTIFY_CLIENT_SECRET', 'qq_bot_appsecret', 'WARMTH_XIAOHONGSHU_TOKEN', 'DOUYIN_COOKIE']
+  .map((k) => process.env[k]).filter(Boolean);
+function redact(text) {
+  for (const secret of secrets) text = text.replaceAll(secret, '[已隱藏]');
+  return text;
+}
+// 只處理回傳內容和錯誤訊息，不改工具名稱、參數表或請求編號。
+const filterValue = secrets.length ? (k, v) => {
+  if (typeof v === 'string' && (k === 'text' || k === 'message' || k === 'error')) return redact(v);
+  return v;
+} : undefined;
+const child = spawn(CMD[0], CMD.slice(1), { stdio: ['pipe', 'pipe', secrets.length ? 'pipe' : 'inherit'] });
+if (child.stderr) createInterface({ input: child.stderr }).on('line', (line) => console.error(redact(line)));
 child.on('error', (e) => { console.error('啟動不了：' + e.message); process.exit(1); });
 child.on('exit', (code) => { console.error('MCP Server 結束了（' + code + '）'); process.exit(code || 0); });
 child.stdin.on('error', () => { /* 那台 Server 已經關了：exit 會處理 */ });
@@ -66,7 +80,7 @@ child.stdout.on('data', (chunk) => {
     const line = buf.slice(0, nl).trim();
     buf = buf.slice(nl + 1);
     if (!line) continue;
-    let msg; try { msg = JSON.parse(line); } catch { continue; }
+    let msg; try { msg = JSON.parse(line, filterValue); } catch { continue; }
     if (!msg || typeof msg !== 'object') continue;
     if (msg.method && msg.id != null) {          // 那台 Server 反過來問我們
       write(msg.method === 'ping' ? { jsonrpc: '2.0', id: msg.id, result: {} } : { jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: '橋接器不支援 ' + msg.method } });
@@ -105,6 +119,35 @@ const initP = ask('initialize', { protocolVersion: PROTO, capabilities: {}, clie
   return initResult;
 }).catch((e) => { initErr = e.message || String(e); console.error('跟 MCP Server 握手失敗：' + initErr); return null; });
 
+// douyin-mcp 的終端機 QR 碼無法穿過 stdio。只允許指定的本機服務啟動固定的瀏覽器登入指令。
+// 使用上游自己的 login.py 保存登入狀態。瀏覽器內容、Cookie 和子程序輸出都不交給 MCP。
+let loginChild = null;
+const loginTool = {
+  name: 'douyin_browser_login', title: '抖音掃碼登入',
+  description: '在橋接器所在的電腦開啟抖音登入頁。請在五分鐘內用手機抖音 App 掃碼確認。',
+  inputSchema: { type: 'object', properties: {}, additionalProperties: false }
+};
+function login(signal) {
+  const reply = (text, ok = false) => ({ isError: !ok, content: [{ type: 'text', text }] });
+  if (loginChild) return reply('電腦已開啟登入流程，請先完成或關閉該視窗。');
+  if (signal.aborted) return reply('已取消登入。');
+  if (process.env.DOUYIN_COOKIE?.trim()) return reply('目前使用環境變數 DOUYIN_COOKIE。改用掃碼前，請先取消該變數並重新啟動橋接器。');
+  return new Promise((resolve) => {
+    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+      !/(?:TOKEN|SECRET|PASSWORD|API_KEY|ACCESS_KEY|^ASR_|^VOLCENGINE_|^OPENAI_)/i.test(key)));
+    const proc = loginChild = spawn(CMD[0], ['login.py', '--browser'], {
+      stdio: 'ignore', signal, timeout: 330000, env
+    });
+    proc.on('error', () => resolve(reply('無法啟動抖音登入，請檢查 Python 與 Playwright。')));
+    proc.once('close', (code) => {
+      loginChild = null;
+      resolve(code === 0 ? reply('掃碼登入完成。可用 check_login_status 檢查登入狀態。', true) :
+        reply('登入未完成。請確認電腦有圖形介面並已安裝 Playwright Chromium，或在抖音專案執行 uv run login.py。'));
+    });
+  });
+}
+process.on('exit', () => loginChild?.kill());
+
 // 一則用戶端的訊息 → 要回的 JSON-RPC（通知回 null）
 async function handle(rpc, signal) {
   if (!rpc || typeof rpc !== 'object' || Array.isArray(rpc) || typeof rpc.method !== 'string') {
@@ -119,7 +162,14 @@ async function handle(rpc, signal) {
   await initP;
   if (!initResult) return { jsonrpc: '2.0', id: rpc.id, error: { code: -32002, message: 'MCP Server 還沒準備好：' + (initErr || '握手失敗') } };
   if (rpc.method === 'initialize') return { jsonrpc: '2.0', id: rpc.id, result: initResult };
+  if (douyinBrowser && rpc.method === 'tools/call' && ['get_login_qrcode', loginTool.name].includes(rpc.params?.name)) {
+    if (Object.keys(rpc.params.arguments || {}).length) return { jsonrpc: '2.0', id: rpc.id, error: { code: -32602, message: '抖音掃碼登入不接受參數' } };
+    return { jsonrpc: '2.0', id: rpc.id, result: await login(signal) };
+  }
   const m = await ask(rpc.method, rpc.params, signal);
+  if (douyinBrowser && rpc.method === 'tools/list' && Array.isArray(m.result?.tools)) {
+    m.result.tools = m.result.tools.map(t => t.name === 'get_login_qrcode' ? loginTool : t);
+  }
   const out = { jsonrpc: '2.0', id: rpc.id };
   if (m.error) out.error = m.error; else out.result = m.result;
   return out;

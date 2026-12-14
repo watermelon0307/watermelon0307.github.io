@@ -650,7 +650,7 @@
       window.qrcode ? 0 : load('../vendor/qrcode-generator/qrcode.js'),
       window.WarmthMusicSrc ? 0 : load('music-src.js')
     ]).then(function () { api = ((window.WARMTH_NCM_PUBLIC_CONFIG || {}).apiBase || '').replace(/\/+$/, ''); });
-    ready.then(function () { if (SRC()) render(); });   // 平台清單載好了：畫上「網易雲音樂｜QQ 音樂」
+    ready.then(function () { if (SRC()) render(); });
     function call(path, q) {
       var url = api + path + (q ? '?' + Object.keys(q).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(q[k]); }).join('&') : '');
       var h = {}, a = getAuth(); if (a) h['X-NCM-Auth'] = a;
@@ -687,7 +687,7 @@
       }, 2000);
     }
     var lastImg = '';
-    // ---------- 平台切換：網易雲音樂｜QQ 音樂（清單在 music-src.js；QQ 音樂沒有對外介面，照實說，改用「貼分享 → 到網易雲找同一首」） ----------
+    // ---------- 平台切換：網易雲音樂｜Spotify｜QQ 音樂（清單在 music-src.js） ----------
     function SRC() { return window.WarmthMusicSrc || null; }
     var qqMsg = '', qqText = '';
     function srcTabs() {
@@ -706,9 +706,32 @@
         '<button class="p" type="submit">到網易雲找這首</button></form>' +
         (qqMsg ? '<p class="qst" role="status">' + esc(qqMsg) + '</p>' : '');
     }
+    // Spotify 遙控已登入的裝置，與網易雲的音訊、搜尋、一起聽佇列分開。只有選到分頁才載入。
+    var refreshSpotify = null;
+    function spotifyMCP() { try { return window.top.WMCP || window.WMCP; } catch (e) { return window.WMCP; } }
+    function showSpotify() {
+      if (card.getAttribute('data-plat') === 'spotify') return; // 外層播放器的更新不重畫搜尋框
+      card.setAttribute('data-plat', 'spotify');
+      card.innerHTML = srcTabs() + '<section class="nspotify" aria-label="Spotify"><p class="qst">載入 Spotify…</p></section>';
+      var box = card.querySelector('.nspotify');
+      Promise.all([spotifyMCP() ? 0 : load('mcp.js'), window.WarmthSpotify ? 0 : load('music-spotify.js')]).then(function () {
+        if (!card.contains(box)) return;
+        if (!window.WarmthSpotify || !spotifyMCP()) {
+          box.innerHTML = '<p class="qst">載入失敗，請切換分頁再試。</p>';
+          return;
+        }
+        refreshSpotify = window.WarmthSpotify(box, spotifyMCP(), W, esc);
+      });
+    }
+    window.addEventListener('wos:unpark', function () { if (refreshSpotify) refreshSpotify(); });
+    window.addEventListener('storage', function (e) {
+      if (refreshSpotify && (!e.key || /^warmth\.connect\.(servers|perms)$/.test(e.key))) refreshSpotify(e.key === 'warmth.connect.perms');
+    });
     function render(img) {
       if (img !== undefined) lastImg = img;
       var R0 = SRC(), P0 = R0 && R0.get(R0.current());
+      if (P0 && P0.id === 'spotify') { showSpotify(); return; }
+      refreshSpotify = null;
       if (P0 && !P0.ready) {
         // 播放器狀態一變就會重畫：正在打字的時候不要把輸入框換掉（字和游標都會不見）
         var ta1 = card.querySelector('.nqq textarea');
@@ -1315,6 +1338,11 @@
       '.wos-ncm .nsrc button{flex:1;height:auto;min-height:38px;padding:4px 8px;border-radius:11px;font-size:12.5px;line-height:1.25;color:#C9D5F2;background:transparent;box-shadow:none}' +
       '.wos-ncm .nsrc button.on{color:#0B0A24;background:linear-gradient(110deg,#E8EEFF,#D9CCFF)}' +
       '.wos-ncm .nsrc button i{display:block;font-style:normal;font-size:10.5px;font-weight:600;opacity:.75}' +
+      '.wos-ncm .nspotify{display:flex;flex-direction:column;gap:10px;min-width:0;overflow-wrap:anywhere}' +
+      '.wos-ncm .sp-actions,.wos-ncm .sp-row{display:flex;align-items:center;gap:6px}' +
+      '.wos-ncm .sp-actions button{flex:1;min-height:38px;padding:0 4px}' +
+      '.wos-ncm .sp-row .ni{flex:1;min-width:0}.wos-ncm .sp-row .ni b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.wos-ncm .sp-row .ni b span{font-size:10px;margin-right:4px}.wos-ncm .sp-row button[data-sp=add]{height:38px;padding:0 10px}' +
       '.wos-ncm .lg.lgq{background:radial-gradient(120% 120% at 30% 20%,#9BF0B4,#2FB35B 55%,#13703A);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 18px -8px rgba(47,179,91,.8)}' +
       '.wos-ncm .nwhy{margin:0;font-size:12.5px;line-height:1.6;color:#C9D5F2}' +
       '.wos-ncm .nqq{display:flex;flex-direction:column;gap:8px}.wos-ncm .nqq textarea{width:100%;box-sizing:border-box;min-height:74px;padding:10px 12px;border:0;border-radius:14px;font:inherit;font-size:14px;line-height:1.5;color:#EAF1FF;background:rgba(0,0,0,.28);box-shadow:inset 0 0 0 1px rgba(200,215,255,.16);resize:vertical;font-size:16px}' +

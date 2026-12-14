@@ -1,0 +1,179 @@
+// node tools/mcp-bridge/connect.test.mjs · 真正開啟「萬物互聯」，攔下全部網路請求。
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { SERVICES } from './services.mjs';
+
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const executablePath = process.env.CHROMIUM_PATH ||
+  (!existsSync(chromium.executablePath()) && existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
+const config = JSON.parse(readFileSync(new URL('../../os/cline.example.json', import.meta.url))).mcpServers;
+const origin = 'https://warmth.test';
+const browser = await chromium.launch({ executablePath });
+const qr = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-TW', reducedMotion: 'reduce', serviceWorkers: 'block' });
+const errors = [], requests = [];
+const $ = (s) => page.locator(s);
+const click = (s) => $(s).click();
+const go = (tab) => page.evaluate(tab => WarmthConnect.go(tab), tab);
+const shot = (name) => process.env.MCP_SHOTS ? page.screenshot({path: process.env.MCP_SHOTS + '/' + name + '.png'}) : null;
+page.setDefaultTimeout(5000);
+page.on('pageerror', e => errors.push(e.message));
+try {
+  await page.addInitScript(() => { window.__wc = { base: location.origin + '/relay' }; });
+  await page.route('**/*', route => {
+    const req = route.request(), url = new URL(req.url());
+    const direct = url.hostname === 'localhost';
+    if (direct || url.pathname === '/relay') {
+      const headers = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS' };
+      if (req.method() !== 'POST') return route.fulfill({ json: { ok: true }, headers });
+      const body = req.postDataJSON(), rpc = direct ? body : body.rpc;
+      requests.push({ rpc, direct, body, headers: req.headers() });
+      const names = direct && url.port === '8798' ? ['douyin_browser_login','check_login_status','search_videos'] :
+        direct ? ['get_login_qrcode', 'publish_content', 'search_feeds'] :
+        body.url.includes('didichuxing') ? ['wyc_estimate','wyc_new_order'] :
+        ['campaign-calender','my-coupons','available-coupons','auto-bind-coupons','now-time-info'];
+      const tools = names.map(name => ({ name, inputSchema: name === 'wyc_new_order' ?
+        { type: 'object', properties: {from_lng: {type:'string'}, product_category: {type:'array'}}, required:['from_lng','product_category'] } :
+        { type: 'object', properties: {} } }));
+      if (rpc.id == null) return route.fulfill({ status: 202, headers });
+      const data = rpc.params.name === 'get_login_qrcode' ? [{ type: 'image', mimeType: 'image/png', data: qr }] :
+        [{ type: 'text', text: '<b>測試結果</b>' }];
+      const result = rpc.method === 'initialize' ? { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: '測試服務' } }
+        : rpc.method === 'tools/list' ? { tools } : { content: data };
+      const reply = { jsonrpc: '2.0', id: rpc.id, result };
+      return route.fulfill({ json: direct ? reply : { ok: true, status: 200, session: 'sid', rpc: reply }, headers });
+    }
+    if (url.origin !== origin || url.pathname.startsWith('/api/')) return route.abort();
+    const path = fileURLToPath(new URL('../..' + url.pathname, import.meta.url));
+    return existsSync(path) ? route.fulfill({path}) : route.fulfill({status:404});
+  });
+  await page.goto(origin + '/os/Connect.html#market');
+  await $('#mk-mcd-mcp').waitFor();
+  assert.equal(await $('#mk-cline a[download]').getAttribute('href'), 'cline.example.json');
+  assert.equal(await $('#mk-cline [data-a=mk-add]').count(), 0);
+  assert.equal(Object.keys(config).length, 9);
+  assert.equal(config.horoscope, undefined);
+  assert.equal(config.douyin, undefined);
+  assert.equal(config.douyin2.url, 'http://localhost:8798/mcp');
+  assert.equal(await $('#mk-horoscope').count(), 0);
+  await shot('market');
+  for (const [k, entry] of Object.entries(config)) {
+    const id = k === 'douyin2' ? 'dy2' : k;
+    assert.equal(entry.type, 'streamableHttp');
+    assert.equal(entry.disabled, true);
+    assert.deepEqual(entry.autoApprove, []);
+    if (SERVICES[k]) {
+      assert.equal(entry.url, 'http://localhost:' + SERVICES[k].port + '/mcp');
+      assert.equal(entry.headers.Authorization, 'Bearer YOUR_BRIDGE_TOKEN');
+      assert.equal(await $('#mk-' + id + ' a').first().getAttribute('href'), SERVICES[k].repo);
+    }
+    await click('#mk-' + id + ' [data-a=mk-add]');
+    const field = n => $('#cnsf [name=' + n + ']');
+    assert.equal(await field('url').inputValue(), entry.url.replace('YOUR_API_KEY', ''));
+    assert.equal(await field('via').inputValue(), SERVICES[k] ? 'direct' : 'relay');
+    assert.equal(await field('authType').inputValue(), k === 'didi' ? 'none' : 'bearer');
+    if (['mcd-mcp', 'didi', 'xiaohongshu', 'douyin2'].includes(k)) {
+      const key = k === 'didi' ? 'urlkey' : 'auth';
+      assert.equal(await field(key).getAttribute('type'), 'password');
+      const count = requests.length;
+      await click('[data-a=srv-test]');
+      await $('#cntest .no').waitFor();
+      assert.equal(requests.length, count);
+      await field(key).fill(k === 'didi' ? 'demo+/&=' : 'token-test');
+      await click('[data-a=srv-test]');
+      await $('#cntest .ok').waitFor();
+      const batch = requests.slice(count);
+      assert.deepEqual(batch.map(x => x.rpc.method), ['initialize','notifications/initialized','tools/list']);
+      assert.equal(batch[0].rpc.params.protocolVersion, '2025-06-18');
+      if (k === 'didi') {
+        assert.equal(batch[0].body.url, 'https://mcp.didichuxing.com/mcp-servers?key=demo%2B%2F%26%3D');
+        assert.equal(batch[0].body.auth, undefined);
+      } else if (k === 'mcd-mcp') {
+        assert.equal(batch[0].body.auth, 'Bearer token-test');
+        assert.equal(batch[2].body.session, 'sid');
+      } else assert.equal(batch[0].headers.authorization, 'Bearer token-test');
+      await click('[data-a=srv-save]');
+      assert.doesNotMatch(await $('#cnview').innerText(), /demo%|token-test/);
+    } else await click('[data-a=srv-cancel]');
+    await go('market');
+  }
+  assert.equal(await $('#mk-xiaohongshu footer .cn-tag').innerText(), '已連接');
+  assert.equal(await $('#mk-dy2 footer .cn-tag').innerText(), '已連接');
+  assert.notEqual(await $('#mk-dy footer .cn-tag').innerText(), '已連接');
+  assert.notEqual(await $('#mk-xhs footer .cn-tag').innerText(), '已連接');
+  await $('#cnq').fill('xpzouying');
+  assert.equal(await $('.cn-mk').count(), 1);
+  await shot('xiaohongshu');
+  await go('mcp');
+  for (const id of ['mcd-mcp', 'didi', 'xiaohongshu']) {
+    const sid = await page.evaluate(id => WMCP.servers().find(s => s.marketId === id).id, id);
+    await click('.cn-mcp [data-a=srv-edit][data-sid="' + sid + '"]');
+    const secret = $('#cnsf [name=' + (id === 'didi' ? 'urlkey' : 'auth') + ']');
+    assert.ok(await secret.inputValue());
+    if (id === 'xiaohongshu') await $('#cnsf [name=via]').selectOption('relay');
+    else await $('#cnsf [name=url]').fill('https://other.example/mcp?key=');
+    assert.equal(await secret.inputValue(), '');
+    await click('[data-a=srv-cancel]');
+  }
+  const open = async (marketId, name) => {
+    const sid = await page.evaluate(id => WMCP.servers().find(s => s.marketId === id).id, marketId);
+    await click('.cn-mcp [data-a=srv][data-sid="' + sid + '"]');
+    await click('#cnsheet [data-tool="' + name + '"]');
+  };
+  const submit = () => click('#cn-tool-form [type=submit]');
+  const dismiss = () => click('.cn-shx');
+  const calls = () => requests.filter(r => r.rpc.method === 'tools/call');
+  await open('mcd-mcp', 'my-coupons');
+  await submit();
+  assert.equal(await $('.cn-output').innerText(), '<b>測試結果</b>');
+  await dismiss();
+  await page.evaluate(() => { WMCP.setPerm('account', true); WMCP.setPerm('order', true); });
+  await open('mcd-mcp', 'auto-bind-coupons');
+  await submit();
+  assert.match(await $('.wmc-warn').innerText(), /所有目前可領/);
+  await click('[data-wmc=deny]');
+  assert.equal(calls().length, 1);
+  await open('didi', 'wyc_new_order');
+  await $('#cn-tool-form input').first().fill('116.123');
+  await $('#cn-tool-form input').last().fill('["demo"]');
+  await submit();
+  assert.match(await $('.wmc-warn').innerText(), /叫車連結/);
+  await click('[data-wmc=allow]');
+  await $('.cn-output').waitFor();
+  assert.deepEqual(calls().at(-1).rpc.params.arguments, {from_lng:'116.123', product_category:['demo']});
+  await dismiss();
+  await open('xiaohongshu','get_login_qrcode');
+  await submit();
+  await click('[data-wmc=allow]');
+  await $('.cn-login').waitFor();
+  assert.equal(await $('.cn-login').getAttribute('src'), 'data:image/png;base64,' + qr);
+  assert.equal(calls().length, 3);
+  await dismiss();
+  await open('dy2','douyin_browser_login');
+  assert.match(await $('#cn-tool-form').innerText(), /開啟電腦登入頁/);
+  await submit();
+  assert.match(await $('.wmc-warn').innerText(), /抖音 App/);
+  await $('.cn-sheet').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+  await shot('douyin-confirm');
+  await click('[data-wmc=deny]');
+  assert.equal(calls().length, 3);
+  await open('dy2','douyin_browser_login');
+  await submit();
+  await click('[data-wmc=allow]');
+  await $('.cn-output').waitFor();
+  assert.equal(calls().length, 4);
+  assert.deepEqual(calls().at(-1).rpc.params, {name: 'douyin_browser_login', arguments: {}});
+  assert.doesNotMatch(await page.evaluate(() => JSON.stringify(WMCP.logs()) + localStorage.getItem('warmth.mcp.calls')), /iVBOR|demo%2B|token-test|測試結果/);
+  await dismiss();
+  await go('market');
+  await $('#cnq').fill('');
+  await $('.cn-wrap').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+  for (const width of [320,390,768,1024]) {
+    await page.setViewportSize({width, height: 844});
+    assert.ok(await $('#cnview').evaluate(el => el.scrollWidth <= el.clientWidth + 1), '市集寬度 ' + width);
+  }
+  assert.deepEqual(errors, []);
+  console.log('工具市集 9 份設定、Cline、憑證、工具探索、逐次確認、QR 顯示與版面測試通過。');
+} finally { await browser.close(); }

@@ -1,0 +1,91 @@
+{
+  "mcpServers": {
+    "douyin2": {
+      "type": "streamableHttp",
+      "url": "http://localhost:8798/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_BRIDGE_TOKEN"
+      },
+      "disabled": true,
+      "autoApprove": [],
+      "timeout": 600
+    },
+    "fetcher": {
+      "type": "streamableHttp",
+      "url": "http://localhost:8801/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_BRIDGE_TOKEN"
+      },
+      "disabled": true,
+      "autoApprove": [],
+      "timeout": 120
+    },
+    "spotify": {
+      "type": "streamableHttp",
+      "url": "http://localhost:8803/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_BRIDGE_TOKEN"
+      },
+      "disabled": true,
+      "autoApprove": [],
+      "timeout": 120
+    },
+    "wechat-moments": {
+      "type": "streamableHttp",
+      "url": "http://localhost:8804/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_BRIDGE_TOKEN"
+      },
+      "disabled": true,
+      "autoApprove": [],
+      "timeout": 120
+    },
+    "qq-bot": {
+      "type": "streamableHttp",
+      "url": "http://localhost:8805/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_BRIDGE_TOKEN"
+      },
+      "disabled": true,
+      "autoApprove": [],
+      "timeout": 120
+    },
+    "baidu": {
+      "type": "streamableHttp",
+      "url": "http://localhost:8806/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_BRIDGE_TOKEN"
+      },
+      "disabled": true,
+      "autoApprove": [],
+      "timeout": 120
+    },
+    "xiaohongshu": {
+      "type": "streamableHttp",
+      "url": "http://localhost:8807/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_BRIDGE_TOKEN"
+      },
+      "disabled": true,
+      "autoApprove": [],
+      "timeout": 120
+    },
+    "mcd-mcp": {
+      "type": "streamableHttp",
+      "url": "https://mcp.mcd.cn/mcp-servers/mcd-mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_MCP_TOKEN"
+      },
+      "disabled": true,
+      "autoApprove": [],
+      "timeout": 30
+    },
+    "didi": {
+      "type": "streamableHttp",
+      "url": "https://mcp.didichuxing.com/mcp-servers?key=YOUR_API_KEY",
+      "disabled": true,
+      "autoApprove": [],
+      "timeout": 30
+    }
+  }
+}

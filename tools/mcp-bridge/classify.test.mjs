@@ -159,4 +159,67 @@ await M.run(srv.id, 'add_timer', { message: 'x', interval_seconds: 60 }).then(()
   ok(e.confirm, '你自己用定時器也要先確認');
 });
 
+// 市集服務：用真實工具名稱和容易誤判的說明／提示，檢查讀取與寫入不會混在一起。
+const groups = {
+  search: 'campaign-calender now-time-info wyc_estimate map_geocode map_reverse_geocode map_search_places map_directions map_directions_matrix map_place_details map_road_traffic map_weather map_poi_extract search_feeds get_feed_detail get_horoscope fetch_url fetch_urls SpotifySearch qqbot_capabilities',
+  read: 'available-coupons my-coupons map_ip_location get_login_qrcode list_feeds get_my_profile list_notifications get_unread_count get_creator_stats get_note_stats SpotifyGetInfo qqbot_list_history qqbot_list_pending qqbot_status qqbot_wait_event',
+  post: 'send_moments qqbot_reply_event publish_content publish_with_video post_comment_to_feed reply_comment_in_feed reply_notification',
+  account: 'auto-bind-coupons like_feed favorite_feed like_notification delete_cookies qqbot_discard_event',
+  order: 'wyc_new_order',
+  music: 'SpotifyPlayback SpotifyPlaylist SpotifyQueue',
+  local: 'browser_install'
+};
+for (const [kind, names] of Object.entries(groups)) {
+  const writes = !['search','read'].includes(kind);
+  eq(!!M.ALWAYS[kind], writes, kind);
+  for (const name of names.split(' ')) {
+    const t = { name, description: '查詢／列表', annotations: {readOnlyHint: true} };
+    eq(need(t), kind, name);
+    if (writes) ok(M.role.maxLv({...t,need:kind}) <= 3, name + ' 不可自動執行');
+  }
+}
+for (const name of ['delete_cookies','get_login_qrcode','douyin_browser_login','browser_install','qqbot_discard_event']) {
+  eq(M.role.maxLv({name,need:need({name})}), 0, name + ' 限本人');
+}
+eq(need({name:'search_feeds',annotations:{destructiveHint:true}}),'account','毀損提示優先');
+eq(M.argsFor({name:'qqbot_wait_event',schema:{properties:{timeout_seconds:{}}}}, {timeout_seconds:3600}).timeout_seconds,20,'qqbot_wait_event 受限');
+assert.deepEqual(Array.from(M.targets({event_id:'evt',feed_id:'post1',comment_id:'comment'})),['evt','post1','comment']);
+const mcd = M.putServer({ name:'麥當勞', url:'https://mcp.mcd.cn/mcp-servers/mcd-mcp', auth:'demo', on:true,
+  tools:[{name:'auto-bind-coupons',need:'search'}] });
+eq(M.server(mcd.id).tools[0].need, 'account','快取的領券權限也要更新');
+await assert.rejects(() => M.run(mcd.id,'auto-bind-coupons',{}), /還沒開放/);
+M.setPerm('account',true);
+await assert.rejects(() => M.run(mcd.id,'auto-bind-coupons',{}), e => e.confirm === true);
+eq(M.credentialError({url:mcd.url,auth:'Bearer demo'}), '', '允許帶前綴的 Token');
+ok(M.credentialError({url:mcd.url,auth:'Bearer YOUR_MCP_TOKEN'}), '不轉送範例 Token');
+ok(M.credentialError({url:'https://mcp.didichuxing.com/mcp-servers?key=YOUR_API_KEY'}),'不轉送範例 Key');
+win.fetch = async () => Response.json({ jsonrpc:'2.0', id:1, result: {content:[{type:'text',text:'Unable to get horoscope data'}]} });
+const horoscopeFailure = await M.callVia({via:'direct'},'get_horoscope',{type:'aries',time:'today'});
+eq(horoscopeFailure.ok, false, '上游失敗文字不當成功');
+ok(horoscopeFailure.text.includes('沒有取得運勢') && horoscopeFailure.text.includes('api.vvhan.com'), '分辨上游失敗與 MCP 失敗');
+eq(horoscopeFailure.content[0].text, horoscopeFailure.text, '工具結果與介面使用一致的訊息');
+win.fetch = async () => Response.json({jsonrpc:'2.0', id:1, result:{content:[{type:'text', text:'牡羊座今日運勢'}]}});
+const horoscopeOk = await M.callVia({via:'direct'},'get_horoscope',{type:'aries',time:'today'});
+ok(horoscopeOk.ok && horoscopeOk.text === '牡羊座今日運勢', '資料來源恢復時照常顯示結果');
+
+// 一台伺服器超過 24 個工具時，其他服務仍能出現在聊天可用工具清單。
+win.document = { readyState: 'loading', addEventListener() {} };
+vm.runInContext(readFileSync(join(root, 'os/mcp-agent.js'), 'utf8'), win);
+const register = (id, names) => M.putServer({
+  id, name: id, via: 'direct', url: 'http://localhost:8807/mcp', on: true,
+  tools: names.map(name => ({name, need: need({name})}))
+});
+register('spotify', ['SpotifySearch', 'SpotifyPlayback']);
+register('xhs', ['search_feeds','get_login_qrcode','delete_cookies']);
+register('didi', ['wyc_estimate','wyc_new_order']);
+register('many', Array.from({length: 100}, (_, i) => 'search_item_' + i));
+const before = win.YWMcpAgent.note('test');
+for (const tool of ['SpotifySearch','search_feeds','wyc_estimate']) ok(before.includes(tool), '多服務可見 ' + tool);
+for (const tool of ['get_login_qrcode','delete_cookies','SpotifyPlayback','wyc_new_order']) ok(!before.includes(tool), '不公開 ' + tool);
+M.setPerm('music',true);
+M.setPerm('order',true);
+const after = win.YWMcpAgent.note('test');
+for (const tool of ['SpotifyPlayback','wyc_new_order','wyc_estimate']) {
+  ok(after.split('\n').some(line => line.includes(tool) && line.includes('需確認')), '需確認 ' + tool);
+}
 console.log('classify：' + n + ' 項全部通過');

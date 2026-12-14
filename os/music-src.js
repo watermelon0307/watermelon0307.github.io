@@ -1,10 +1,9 @@
 /* 音樂平台清單（WARMTH OS · 音樂，os/music-src.js；window.WarmthMusicSrc，由 adapters.js 的網易雲卡片載入）
-   音樂頁上方的平台切換（網易雲音樂｜QQ 音樂）照這份清單畫。每個平台寫清楚：
-   - ready：能不能在這裡直接搜歌、播放（true 才會出現搜尋、歌單、播放）
+   音樂頁上方的平台切換照這份清單畫。每個平台寫清楚：
+   - ready：有沒有搜尋與播放介面；Spotify 另外在 music-spotify.js 檢查裝置端的 MCP 設定
    - why：不能的話，原因（照實寫，畫面上直接給玩家看）
    - parse(text)：把玩家貼上的分享文字讀成 [{ title, artist }]（找同一首歌用）
-   之後真的有能用的 QQ 音樂介面（例如自己架的轉接伺服器），在這裡 register 一個 ready:true、有 search/playUrl 的平台就好，
-   卡片那邊不用重寫。現在只有網易雲是真的接上的。 */
+   QQ 音樂目前只能貼上分享，轉到網易雲找同一首。 */
 (function () {
   'use strict';
   if (window.WarmthMusicSrc) return;
@@ -44,8 +43,9 @@
   function set(id) { if (!get(id)) return; try { localStorage.setItem(KEY, id); } catch (e) { /* 存不了就只在這次有效 */ } }
 
   register({ id: 'netease', order: 1, name: '網易雲音樂', short: '網易雲', ready: true, parse: parseShare });
+  register({ id: 'spotify', order: 2, name: 'Spotify', short: 'Spotify', ready: true });
   register({
-    id: 'qq', order: 2, name: 'QQ 音樂', short: 'QQ 音樂', ready: false, parse: parseShare,
+    id: 'qq', order: 3, name: 'QQ 音樂', short: 'QQ 音樂', ready: false, parse: parseShare,
     why: 'QQ 音樂沒有開放給外部網站的搜尋與播放介面，所以這裡還不能直接登入、播 QQ 音樂的歌。' +
       '可以把 QQ 音樂分享的文字（或「歌手 - 歌名」）貼在下面，我們到網易雲找同一首來播；一起聽、換歌時 TA 也照樣知道。'
   });

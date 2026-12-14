@@ -1,15 +1,14 @@
 /* 餘溫 WARMTH CONNECT · MCP 用戶端（window.WMCP）
    ------------------------------------------------------------------
-   餘溫是純瀏覽器的靜態站，連不了 MCP Server（對方不開跨網域，金鑰也不該放瀏覽器），
-   所以所有 JSON-RPC 都交給 Supabase 上的「mcp」小函式轉送。沒部署那支函式的時候，
-   這裡會老實說「還沒接上」，不會假裝連上了。
+   瀏覽器可以直連支援跨網域的服務（包括本機橋接器）。
+   選用轉送時，JSON-RPC 由 Supabase 的「mcp」函式送到遠端服務。
 
    這個檔不做決定：要不要執行某個工具、要不要付款，是「工具權限」和「任務中心」的事。
    它只負責：記住有哪些 Server、連上去、問有哪些工具、照要求呼叫一個工具。
 
    存在這台裝置上（localStorage）
      warmth.connect.servers   [{ id, name, url, auth, on, tools, info, at, err }]
-     warmth.connect.perms     { search, read, cart, plan, order, pay, post }  都預設關
+     warmth.connect.perms     預設只開 search、read
      warmth.connect.tasks     最近 60 筆任務（等待授權／執行中／等待確認／已完成／失敗／已取消）
      warmth.connect.log       最近 200 筆操作紀錄
      warmth.mcp.roles         每位角色、每個工具的等級 L0–L4（WMCP.role；萬物互聯和聊天裡的 TA 共用）
@@ -17,9 +16,8 @@
      warmth.mcp.mem           內建「餘溫記憶」本機 MCP 服務的開關（WMCP.MEM，預設開）
    Server 上的 memSrc／memWrite：使用者標成「記憶來源」的外部記憶服務（聊天時一起查／同步寫一份）。
    這個檔也在外殼（index.html）載入一份，給聊天裡的 os/mcp-agent.js 用。
-   Server 清單、權限、紀錄會跟著雲端存檔同步；金鑰（auth）只存在這台裝置，雲端存檔上傳前會拿掉、取回時保留這台的
-   （yw-cloud-save.js 的 SECRET），不會上傳到餘溫自己的伺服器；換一台裝置要重新填。
-   呼叫的時候才交給轉送函式帶給那個 MCP Server，轉送函式不記錄它。 */
+   Server 清單、權限、紀錄會跟著雲端存檔同步。yw-cloud-save.js 在上傳前移除
+   auth、網址中的 key 與 session。換裝置要重新填。使用轉送時函式會收到呼叫需要的憑證。 */
 (function () {
   'use strict';
   if (window.WMCP) return;
@@ -63,10 +61,47 @@
     return readyP;
   }
 
+  // 驗證資料不跟著雲端存檔走。換裝置後先請使用者補填，不要送出空白或範例金鑰。
+  function credentialError(srv) {
+    if (srv.marketId === 'horoscope') return '星座運勢已暫停接入';
+    var url = srv.url || '';
+    if (/^https:\/\/mcp\.didichuxing\.com\/mcp-servers\b/i.test(url) &&
+        !/[?&]key=(?!YOUR_API_KEY(?:[&#]|$))[^&#\s]+/i.test(url)) return '請在「網址裡的金鑰」填入滴滴 MCP Key';
+    var mcd = /^https:\/\/mcp\.mcd\.cn\/mcp-servers\/mcd-mcp\b/i.test(url);
+    if (mcd || srv.authType === 'bearer') {
+      var token = String(srv.auth || '').trim().replace(/^Bearer(?:\s+|$)/i, '');
+      if (!token || /^YOUR_MCP_TOKEN$/i.test(token)) return mcd ? '請填入麥當勞 MCP Token' : '請填入這台服務的 Bearer Token';
+    }
+    return '';
+  }
+
+  // 服務可能在錯誤中回顯網址或憑證。先遮掉再截短，避免片段寫進紀錄或雲端存檔。
+  function maskError(srv, message) {
+    var text = String(message || '');
+    var values = [String(srv.auth || '').trim().replace(/^(Bearer|Basic|Token)\s+/i, ''), srv.session];
+    try {
+      new URL(srv.url).searchParams.forEach(function (v, k) {
+        if (/^(?:key|ak|(?:api|app|access)[_-]?key|(?:access[_-]?)?token|auth(?:orization)?|(?:client[_-]?)?secret|password|session(?:[_-]?id)?)$/i.test(k)) values.push(v);
+      });
+    } catch (e) { /* 沒有網址 */ }
+    values.forEach(function (v) {
+      if (v) text = text.split(v).join('••••••').split(encodeURIComponent(v)).join('••••••');
+    });
+    return text.replace(/([?&](?:key|ak|api_key|token|access_token)=)[^&#\s]+/gi, '$1••••••');
+  }
+  function rpcError(srv, problem) {
+    var e = new Error(maskError(srv, problem.message || 'MCP Server 回報錯誤'));
+    e.rpc = { code: typeof problem.code === 'number' ? problem.code : undefined, message: e.message };
+    return e;
+  }
+
   /* ---------- 一則 JSON-RPC ---------- */
   var seq = 0;
   function rpc(srv, method, params, opt) {
     opt = opt || {};
+    var err = credentialError(srv);
+    if (err) return Promise.reject(new Error(err));
+    if (srv.via === 'direct') return directRpc(srv, method, params, opt.notify);
     var f = fn();
     if (!f) return Promise.reject(new Error('這個網站還沒設定 Supabase'));
     var msg = { jsonrpc: '2.0', method: method };
@@ -84,12 +119,17 @@
       .then(function (x) {
         var j = x.j;
         if (!j) throw new Error('轉送函式回了看不懂的東西（' + x.st + '）');
-        if (j.error) throw new Error(j.error);
-        if (j.session) srv.session = j.session;
+        if (j.status === 429 || x.st === 429) throw new Error(j.error && x.st === 429 ? maskError(srv, j.error) : '服務請求過多（429），請等一分鐘再試');
+        if (j.status === 401 || j.status === 403) throw new Error('MCP 服務拒絕存取，請檢查金鑰與帳號權限');
+        // 轉送函式收到沒有內文的上游 404，會包成 HTTP 502、code=http_404。
+        if (j.status === 404 || j.code === 'http_404') throw Object.assign(new Error('MCP Server 回了 HTTP 404'), { status: 404 });
+        if (j.error) throw new Error(maskError(srv, j.error));
         var m = j.rpc;
-        if (opt.notify) return null;
+        if (opt.notify) { if (j.session && j.ok !== false) srv.session = j.session; return null; }
         if (!m) throw new Error('這個 MCP Server 沒有回應');
-        if (m.error) { var e = new Error((m.error && m.error.message) || 'MCP Server 回報錯誤'); e.rpc = m.error; throw e; }
+        if (m.error) throw rpcError(srv, m.error);
+        if (j.ok === false || m.result == null) throw new Error('MCP 服務未回傳有效結果，請檢查金鑰與網址');
+        if (j.session) srv.session = j.session;
         return m.result;
       }, function (e) {
         clearTimeout(tm);
@@ -117,7 +157,8 @@
   }
   function list(srv) {
     return rpc(srv, 'tools/list', {}).then(function (r) {
-      var raw = (r && r.tools) || [];
+      if (!r || !Array.isArray(r.tools)) throw new Error('MCP 服務沒有傳回工具清單');
+      var raw = r.tools;
       srv.tools = raw.slice(0, 200).map(function (t) {
         return {
           name: String(t.name || ''),
@@ -133,9 +174,26 @@
   }
   function call(srv, name, args, opt) {
     return rpc(srv, 'tools/call', { name: name, arguments: args || {} }, opt).then(function (r) {
+      if (!r || (!Array.isArray(r.content) && !r.structuredContent)) throw new Error('MCP 工具沒有傳回結果');
       var items = (r && r.content) || [];
       var text = items.filter(function (c) { return c && c.type === 'text'; }).map(function (c) { return String(c.text || ''); }).join('\n');
-      return { ok: !(r && r.isError), text: text, content: items, structured: (r && r.structuredContent) || null, raw: r };
+      // GBcui/horoscope-serve 1.0.0 會把上游失敗包成普通文字，且沒有設定 isError。
+      var horoscopeFailed = name === 'get_horoscope' && /^Unable to get horoscope data/i.test(text.trim());
+      var failed = r.isError || horoscopeFailed ||
+        (name === 'send_moments' && /^Failed:/i.test(text)) ||
+        (/^Spotify/.test(name) && /^(?:Error[: ]|An error occurred with the Spotify Client:|Unexpected error occurred:)/i.test(text)) || (/^qqbot_/.test(name) && r.structuredContent && r.structuredContent.ok === false);
+      if (failed) {
+        if (horoscopeFailed) {
+          text = '星座 MCP 已連線，但沒有取得運勢。請檢查星座和時間參數，以及執行橋接器的電腦能否連到 api.vvhan.com。';
+          items = r.content = [{ type: 'text', text: text }];
+        }
+        text = maskError(srv, text);
+        items.forEach(function (c) { if (c && c.type === 'text') c.text = maskError(srv, c.text); });
+        if (r.structuredContent) r.structuredContent = JSON.parse(JSON.stringify(r.structuredContent, function (k, v) {
+          return typeof v === 'string' ? maskError(srv, v) : v;
+        }));
+      }
+      return { ok: !failed, text: text, content: items, structured: r.structuredContent || null, raw: r };
     });
   }
 
@@ -177,12 +235,48 @@
   var LOCALN = /^(download|ocr)[_\-]|(^|[_\-])transcribe([_\-]|$)/i;
   // 名字結尾就是「狀態」：xhs_status 這種（服務名開頭，所以 READV 認不出來）。照讀取算
   var STATN = /[_\-]status$/i;
-  function userOnly(t) { return USERN.test(String((t && t.name) || '')); }
+  function userOnly(t) { return USERN.test(String((t && t.name) || '')) || /^(delete_cookies|browser_install|qqbot_discard_event)$/.test(t && t.name); }
   function moderate(t) { return MODN.test(String((t && t.name) || '')); }
+  function actionWarning(t) {
+    if (t.name === 'wyc_new_order') return '這一步會取得叫車連結。請在滴滴 App 或微信小程式確認叫車。';
+    if (t.name === 'auto-bind-coupons') return '這一步會領取所有目前可領的麥麥省券。';
+    if (t.name === 'send_moments') return '這一步會把草稿填入微信朋友圈，請在微信核對後再發佈。';
+    if (t.name === 'douyin_browser_login') return '將在執行橋接器的電腦開啟抖音。請核對登入裝置，再用手機抖音 App 掃碼。登入成功後會更新本機登入狀態。';
+    if (t.name === 'get_login_qrcode') return '登入碼僅供本人使用。請在對應的 App 核對登入裝置，不要分享登入碼。';
+    if (t.name === 'delete_cookies') return '這一步會清除本機的小紅書登入狀態。';
+    if (t.name === 'qqbot_discard_event') return '這一步會丟棄指定的待處理事件。';
+    if (t.name === 'browser_install') return '這一步會在執行 Fetcher 的電腦下載並安裝瀏覽器。';
+    if (userOnly(t)) return '帳號與本機設定僅限你本人操作，請核對服務和參數。';
+    if (DEL.test(t.name || '')) return '這一步可能會刪除資料。';
+    return ({
+      pay: '這一步會動用你的款項。', music: '這一步會操作 Spotify 的播放、佇列或歌單。',
+      account: '這一步會變更你的帳號資料或互動紀錄。', order: '這一步可能會送出訂單。',
+      post: '這一步會對外發佈內容或傳送訊息。'
+    })[t.need] || '請核對操作內容和參數，確認後才會執行。';
+  }
+  // 工具名稱來自各服務的 tools/list。含多個 action 的 Spotify 工具按可寫入處理。
+  function knownNeed(nm) {
+    if (/^(campaign-calender|campaign-calendar|now-time-info|wyc_estimate|get_horoscope|fetch_urls?|SpotifySearch|qqbot_capabilities|search_feeds|get_feed_detail|user_profile)$/.test(nm)) return 'search';
+    if (/^map_(geocode|reverse_geocode|search_places|place_details|directions_matrix|directions|weather|road_traffic|poi_extract)$/.test(nm)) return 'search';
+    if (/^(available-coupons|my-coupons|map_ip_location|SpotifyGetInfo|qqbot_(status|list_pending|list_history|wait_event)|list_feeds|get_my_profile|get_unread_count|list_notifications|get_creator_stats|get_note_stats|get_login_qrcode|douyin_browser_login)$/.test(nm)) return 'read';
+    if (/^(auto-bind-coupons|like_feed|favorite_feed|like_notification|delete_cookies|qqbot_discard_event)$/.test(nm)) return 'account';
+    if (/^(publish_content|publish_with_video|post_comment_to_feed|reply_comment_in_feed|reply_notification|send_moments|qqbot_reply_event)$/.test(nm)) return 'post';
+    if (/^Spotify(Playback|Playlist|Queue)$/.test(nm)) return 'music';
+    if (nm === 'wyc_new_order') return 'order';
+    if (nm === 'browser_install') return 'local';
+    return '';
+  }
   function needOf(t) {
-    var a = (t && t.annotations) || {};
+    var a = (t && (t.annotations || t.ann)) || {};
     var nm = String((t && t.name) || '');
-    var s = nm + ' ' + String((t && t.description) || '');
+    var s = nm + ' ' + String((t && (t.description || t.desc)) || '');
+    var known = knownNeed(nm);
+    if (known) {
+      if (known === 'read' || known === 'search') {
+        if (a.destructiveHint === true || a.readOnlyHint === false) return 'account';
+      }
+      return known;
+    }
     if (MODN.test(nm)) return 'post';
     if (POSTN.test(nm)) return RULES[0][1].test(s) ? 'pay' : 'post';   // 傳紅包、轉帳：照付款算
     if (LOCALN.test(nm)) return RULES[0][1].test(s) ? 'pay' : 'order';
@@ -215,11 +309,14 @@
     { k: 'read', n: '讀取帳號資料', d: '已經授權的收藏與訂單', risk: 0 },
     { k: 'cart', n: '建立購物車', d: '加入商品但不付款', risk: 1 },
     { k: 'plan', n: '建立行程', d: '新增日曆及待辦', risk: 1 },
-    { k: 'order', n: '提交訂單', d: '每次下單前都要你確認', risk: 2 },
+    { k: 'music', n: '控制 Spotify', d: '播放、切歌、管理佇列與歌單', risk: 2 },
+    { k: 'account', n: '領券與帳號操作', d: '領取優惠券、按讚、收藏、清除登入或丟棄訊息', risk: 2 },
+    { k: 'local', n: '安裝瀏覽器', d: '只允許你本人安裝 Fetcher 所需的瀏覽器', risk: 2 },
+    { k: 'order', n: '提交訂單', d: '包含取得滴滴叫車連結，仍需到滴滴確認叫車', risk: 2 },
     { k: 'pay', n: '付款操作', d: '每次付款前都要你確認', risk: 2 },
     { k: 'post', n: '發文與傳訊息', d: '發文、留言、傳訊息、群組管理，每次都要你確認', risk: 2 }
   ];
-  var ALWAYS = { order: 1, pay: 1, post: 1 };                  // 開了也還是每次都要確認
+  var ALWAYS = { order: 1, pay: 1, post: 1, music: 1, account: 1, local: 1 };
   var DEFP = { search: 1, read: 1 };                           // 預設只開這兩項唯讀的
   function perms() {
     var p = load(PK, null), first = !p || typeof p !== 'object';
@@ -248,6 +345,7 @@
      微信 iLink 那台的 get_messages 帶 wait=true 會等到有新訊息（最久七天）。角色叫它的時候不能讓轉送卡住，
      所以照工具自己的參數表把這幾個參數固定成「不等／等一下就好」，不管那台 Server 是怎麼加進來的。 */
   var FIX = [
+    { tool: /^qqbot_wait_event$/, prop: 'timeout_seconds', why: '最多等 20 秒', set: function (sc, args) { var n = Math.floor(Number(args.timeout_seconds)); return { timeout_seconds: n > 0 ? Math.min(n, 20) : 15 }; } },
     { tool: /^send_message$/, prop: 'wait_reply', why: '不等對方回覆', set: function () { return { wait_reply: false }; } },
     { tool: /^get_messages$/, prop: 'wait', why: '不長時間等新訊息', set: function (sc) { var o = { wait: false }; if (sc.timeout) o.timeout = 10000; return o; } },
     { tool: /^wait_for_reply$/, prop: 'timeout', why: '最多等 20 秒', set: function (sc, args) { var v = Number(args && args.timeout); return { timeout: v > 0 && v < 20 ? v : 20 }; } },
@@ -273,7 +371,7 @@
     return out;
   }
   // 確認時要寫清楚「傳給誰／對誰做」：收件人、群號、QQ 號、好友名字
-  var TOK = ['to', 'to_user', 'to_users', 'contact_name', 'target', 'targets', 'recipient', 'recipients', 'user_id', 'group_id', 'chat_id', 'friend', 'friends'];
+  var TOK = ['to', 'to_user', 'to_users', 'contact_name', 'target', 'targets', 'recipient', 'recipients', 'user_id', 'group_id', 'chat_id', 'friend', 'friends', 'event_id', 'feed_id', 'comment_id', 'notification_id'];
   function targets(args) {
     var a = args && typeof args === 'object' ? args : {}, out = [];
     TOK.forEach(function (k) {
@@ -287,7 +385,15 @@
   }
 
   /* ---------- Server 清單 ---------- */
-  function servers() { return load(SK, []) || []; }
+  function servers() {
+    var all = load(SK, []) || [];
+    // 舊清單也要套用已知工具的新權限，不能等到下一次重新測連線。
+    all.forEach(function (s) {
+      (s.tools || []).forEach(function (t) { if (knownNeed(t.name)) t.need = needOf(t); });
+      if (credentialError(s)) { s.err = credentialError(s); s.tools = []; s.session = ''; }
+    });
+    return all;
+  }
   function putServer(s) {
     var all = servers(), i = -1;
     all.forEach(function (x, n) { if (x.id === s.id) i = n; });
@@ -348,15 +454,14 @@
     if (!t) return Promise.reject(new Error('這台 Server 沒有「' + name + '」這個工具'));
     args = argsFor(t, args);
     var g = userOnly(t) && opt.cid ? { ok: false, need: t.need, confirm: false, why: '「' + name + '」只有你自己能用，角色不能呼叫' } : gate(t.need);
-    if (g.ok && (userOnly(t) || moderate(t))) g.confirm = true;
+    if (g.ok && (userOnly(t) || moderate(t) || sensitive(t))) g.confirm = true;
     var job = task({ sid: sid, sname: s.name || '', tool: name, title: t.title || name, need: t.need, args: args || {}, state: g.ok ? (g.confirm && !opt.confirmed ? 'confirm' : 'running') : 'wait_auth', why: g.why });
     if (!g.ok) { log({ kind: 'blocked', sid: sid, tool: name, need: t.need, ok: false, note: g.why }); return Promise.reject(Object.assign(new Error(g.why), { task: job, need: t.need })); }
     if (g.confirm && !opt.confirmed) {
       log({ kind: 'ask', sid: sid, tool: name, need: t.need, note: '等你確認' });
       return Promise.reject(Object.assign(new Error('這個操作要你先確認'), { task: job, confirm: true, need: t.need }));
     }
-    return call(s, name, args, opt).then(function (r) {
-      putServer(s);                                            // session 可能換了
+    return callVia(s, name, args, opt).then(function (r) {
       upTask(job.id, { state: r.ok ? 'done' : 'failed', result: String(r.text || '').slice(0, 2000) });
       log({ kind: 'call', sid: sid, tool: name, need: t.need, ok: r.ok, note: String(r.text || '').slice(0, 120) });
       return r;
@@ -378,17 +483,18 @@
     if (srv.auth) h.Authorization = /^(Bearer|Basic|Token)\s/i.test(srv.auth) ? srv.auth : 'Bearer ' + srv.auth;
     var ctl = window.AbortController ? new AbortController() : null;
     var tm = setTimeout(function () { if (ctl) ctl.abort(); }, (srv.ms || 30) * 1000);
-    return fetch(srv.url, { method: 'POST', headers: h, body: JSON.stringify(msg), signal: ctl ? ctl.signal : undefined, mode: 'cors' }).then(function (r) {
+    return fetch(srv.url, { method: 'POST', headers: h, body: JSON.stringify(msg), signal: ctl ? ctl.signal : undefined, mode: 'cors', redirect: 'error' }).then(function (r) {
       clearTimeout(tm);
-      var sid = r.headers.get('mcp-session-id'); if (sid) srv.session = sid;
+      var sid = r.headers.get('mcp-session-id');
       return r.text().then(function (txt) {
-        if (notify) return null;
-        if (!r.ok) { var er = new Error('HTTP ' + r.status + (txt ? '：' + txt.slice(0, 160) : '')); er.status = r.status; throw er; }
+        if (notify) { if (sid && r.ok) srv.session = sid; return null; }
+        if (!r.ok) { var er = new Error('HTTP ' + r.status + (txt ? '：' + maskError(srv, txt).slice(0, 160) : '')); er.status = r.status; throw er; }
         var m = null;
         if (/event-stream/i.test(r.headers.get('content-type') || '')) String(txt).split(/\r?\n/).forEach(function (ln) { if (/^data:/.test(ln)) { try { m = JSON.parse(ln.slice(5).trim()); } catch (e) { /* 略過 */ } } });
         else { try { m = txt ? JSON.parse(txt) : null; } catch (e) { m = null; } }
         if (!m) throw new Error('回應不是 JSON-RPC（HTTP ' + r.status + '）');
-        if (m.error) throw new Error(m.error.message || 'MCP Server 回報錯誤');
+        if (m.error) throw rpcError(srv, m.error);
+        if (sid) srv.session = sid;
         return m.result;
       });
     }, function (e) {
@@ -397,27 +503,23 @@
       throw new Error('瀏覽器擋下了這次請求（多半是對方沒開跨網域 CORS，或連不上）');
     });
   }
-  function directInit(srv) {
-    srv.session = '';
-    return directRpc(srv, 'initialize', { protocolVersion: PROTO, capabilities: {}, clientInfo: { name: 'WARMTH CONNECT', version: '1' } })
-      .then(function () { return directRpc(srv, 'notifications/initialized', {}, true).catch(function () { return null; }); });
-  }
-  function textOf(r) {
-    var items = (r && r.content) || [];
-    return { ok: !(r && r.isError), text: items.filter(function (c) { return c && c.type === 'text'; }).map(function (c) { return String(c.text || ''); }).join('\n'), content: items, structured: (r && r.structuredContent) || null, raw: r };
-  }
   // 照這台 Server 的連線方式呼叫一個工具（經轉送函式或瀏覽器直連）。session 過期（對方重開過）就重新握手再試一次。
   // 不檢查權限：權限由呼叫的一方（萬物互聯的 exec、聊天裡的 mcp-agent.js）先檢查好。
   function callVia(srv, name, args, opt) {
     opt = opt || {};
     if (srv.transport === 'stdio' || srv.transport === 'sse') return Promise.reject(new Error(srv.transport === 'sse' ? '舊版 SSE 還不能呼叫工具' : 'STDIO 要先用橋接器包成 HTTP'));
-    var direct = srv.via === 'direct';
-    var once = function () { return direct ? directRpc(srv, 'tools/call', { name: name, arguments: args || {} }).then(textOf) : call(srv, name, args || {}, opt); };
-    var stale = function (e) { var m = String((e && e.message) || ''); return /session|HTTP 40[04]|not initiali[sz]ed|未初始化/i.test(m); };
+    var once = function () { return call(srv, name, args || {}, opt); };
     return once().catch(function (e) {
-      if (!stale(e)) throw e;
-      return (direct ? directInit(srv) : connect(srv)).then(once);
-    }).then(function (r) { try { var cur = server(srv.id); if (cur) { cur.session = srv.session; putServer(cur); } } catch (e) { /* 略過 */ } return r; });
+      // 只在服務明確表示未初始化或 session 失效時重握手，避免重送已經生效的動作。
+      if (!/session (?:not found|expired|invalid)|invalid session|not initiali[sz]ed|未初始化/i.test(String(e && e.message)) && !(srv.session && e.status === 404)) throw e;
+      return connect(srv).then(once);
+    }).then(function (r) {
+      var cur = server(srv.id);
+      if (cur && cur.url === srv.url && cur.auth === srv.auth && cur.via === srv.via && cur.session !== srv.session) {
+        cur.session = srv.session; putServer(cur);
+      }
+      return r;
+    });
   }
 
   /* ---------- 角色權限 L0–L4（萬物互聯「角色權限」和聊天裡的 TA 共用同一份） ----------
@@ -432,7 +534,7 @@
   ];
   // 付款、下單、對外發訊息、刪除：再怎麼開都最多 L3（每次都要你確認）
   var DEL = /delete|remove|drop|destroy|erase|purge|unlink|刪除|删除|清空/i;
-  function sensitive(t) { if (!t) return false; return t.need === 'pay' || t.need === 'order' || t.need === 'post' || DEL.test(t.name || '') || !!(t.ann && t.ann.destructiveHint); }
+  function sensitive(t) { if (!t) return false; return !!ALWAYS[t.need] || DEL.test(t.name || '') || !!(t.ann && t.ann.destructiveHint); }
   function maxLv(t) { return userOnly(t) ? 0 : sensitive(t) ? 3 : 4; }
   function roles() { return load(RK, {}) || {}; }
   function level(cid, sid, t) {
@@ -440,7 +542,7 @@
     var v = m[sid + '::' + t.name];
     if (v == null) v = (r['*'] || {})[sid + '::' + t.name];
     // 沒設過：唯讀給 L1；購物車、行程給 L2（只能建草稿）；叫車、下單、付款給 L3（每次確認）；發文、刪除、看不懂的禁止
-    if (v == null) v = DEL.test(t.name || '') ? 0 : ({ search: 1, read: 1, cart: 2, plan: 2, order: 3, pay: 3 })[t.need] || 0;
+    if (v == null) v = DEL.test(t.name || '') ? 0 : ({ search: 1, read: 1, cart: 2, plan: 2, order: 3, pay: 3, music: 3, account: 3 })[t.need] || 0;
     return Math.min(v | 0, maxLv(t));
   }
   function setLevel(cid, sid, t, v) { var r = roles(); r[cid] = r[cid] || {}; r[cid][sid + '::' + t.name] = Math.min(v | 0, maxLv(t)); save(RK, r); }
@@ -462,7 +564,7 @@
      把餘溫自己的長期記憶（事件簿，頁內後端的 /api/characters/:id/memories，記憶館 os/memory.js 用的同一份）
      包成三個工具：memory.search、memory.list、memory.add。不另外開資料庫。
      搜尋的排序用 yw-mind.js 的 ywMind.rank（和聊天時想起相關的事同一套）。
-     不走「工具權限」那七項（那是給外部服務的），只看這裡的總開關和每位角色的等級（預設：查 L1、記 L2）。
+     不走「工具權限」（那是給外部服務的），只看這裡的總開關和每位角色的等級（預設：查 L1、記 L2）。
      「哪一位角色的記憶」由呼叫端給（聊天裡就是正在說話的那位）。
      記憶來源：使用者在萬物互聯把某台外部 MCP Server 標成「記憶來源」（s.memSrc），聊天時也會去查它；
      勾了「TA 記新記憶時也寫一份過去」（s.memWrite）的，memory.add 成功後同步寫一份。 */
@@ -618,11 +720,11 @@
 
   window.WMCP = {
     PERMS: PERMS, ALWAYS: ALWAYS, STATES: ST, PROTO: PROTO,
-    ready: ready, relay: fn,
+    ready: ready, relay: fn, credentialError: credentialError,
     connect: connect, list: list, call: call, run: run, rpc: rpc, callVia: callVia, direct: directRpc,
     servers: servers, server: server, putServer: putServer, delServer: delServer, tools: tools,
     perms: perms, setPerm: setPerm, gate: gate, needOf: needOf,
-    userOnly: userOnly, moderate: moderate, fixedArgs: fixedArgs, argsFor: argsFor, targets: targets,
+    userOnly: userOnly, moderate: moderate, actionWarning: actionWarning, fixedArgs: fixedArgs, argsFor: argsFor, targets: targets,
     tasks: tasks, task: task, upTask: upTask, clearTasks: clearTasks,
     log: log, logs: logs, clearLogs: clearLogs,
     role: { LEVELS: LV, DEL: DEL, level: level, setLevel: setLevel, gate: roleGate, sensitive: sensitive, maxLv: maxLv, roles: roles },

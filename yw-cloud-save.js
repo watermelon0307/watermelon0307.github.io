@@ -9,7 +9,7 @@
    - 雲端比較新、這台沒動過 → 自動換成雲端的（先在這台留一份，可以復原）
    - 兩邊都變了，或這台第一次遇到這個帳號的存檔 → 讓使用者選，不自動決定
    不同步的：相簿、畫板、記帳等 App 自己另外開的 IndexedDB，以及語音快取（/tts/）。沒有端對端加密。
-   只留在這台的金鑰：MCP Server 的 auth、讀字的金鑰、網易雲雲端播放器的鑰匙與登入通行證不上傳（設定本身照樣同步），
+   只留在這台的金鑰：MCP Server 的 auth、session、網址金鑰、讀字的金鑰、網易雲雲端播放器的鑰匙與登入通行證不上傳（設定本身照樣同步），
    取回別台的存檔時保留這台原本的；換一台裝置要重新填（見 SECRET）。
    要使用者自己開啟（warmth.cloud.on＝帳號 id）。只在最上層頁面執行。
    window.YWCloud：open()、status()、enable()、disable()、syncNow()；狀態改變時 window 會收到 yw-cloud-change。 */
@@ -30,7 +30,7 @@
   const EXCL = /^(warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
-    'warmth.connect.servers': { list: true, fields: ['auth'] },   // MCP Server 的金鑰（os/mcp.js）；清單照 id 對回這台的
+    'warmth.connect.servers': { list: true, fields: ['auth', 'session'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
     'warmth.ocr': { fields: ['key'] },                             // 讀字用的 Google Vision／Gemini 金鑰（os/ocr.js）
     'warmth.ncm.cloud': { fields: ['token'] },                     // 網易雲雲端播放器的鑰匙 MUSIC_SECRET（warmth-os.js）
     'warmth.sing.server': { fields: ['token'] },                   // 自己架的唱歌服務的密碼（os/sing-client.js）；網址照常同步
@@ -266,6 +266,18 @@
   function pipe(bytes, Stream) { return new Response(new Blob([bytes]).stream().pipeThrough(new Stream('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
   function isShared(k) { const I = W.YWIdn; return I && typeof I.shared === 'function' ? !!I.shared(k) : SHARED_FALLBACK.test(k); }
   function lsKeys() { const a = []; let n = 0; try { n = localStorage.length; } catch (e) { n = 0; } for (let i = 0; i < n; i++) { const k = localStorage.key(i); if (k != null && !isShared(k) && !EXCL.test(k)) a.push(k); } return a.sort(); }
+  // 滴滴的 key、百度的 ak 等留空，方便另一台在原來的欄位重填。逐項處理也能認出重複或經過編碼的參數名。
+  function mcpPublicUrl(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    let u; try { u = new URL(raw); } catch (e) { return ''; }
+    if (!/^https?:$/.test(u.protocol)) return '';
+    u.username = u.password = u.hash = '';
+    const hidden = /^(?:key|ak|(?:api|app|access)[_-]?key|(?:access[_-]?)?token|auth(?:orization)?|(?:client[_-]?)?secret|password|session(?:[_-]?id)?)$/i;
+    const params = new URLSearchParams();
+    for (const [name, value] of u.searchParams) params.append(name, hidden.test(name) ? '' : value);
+    u.search = params.toString();
+    return u.href;
+  }
   // 拿掉 SECRET 列的欄位（mine＝這台的值：有就補回這台的，沒有就留空）；解不開的值回 null＝不上傳／不寫入
   function secretFix(k, v, mine) {
     const d = SECRET[k]; if (!d || v == null) return v;
@@ -274,6 +286,13 @@
     const put = function (x, m) {
       if (!isObj(x)) return x;
       const y = Object.assign({}, x);
+      if (k === 'warmth.connect.servers') {
+        // 同一個 id 可能已經改連別處。端點或傳輸方式變更時，不把這台的憑證帶過去。
+        const url = mcpPublicUrl(y.url);
+        if (!m || !url || mcpPublicUrl(m.url) !== url || (m.via || 'relay') !== (y.via || 'relay') ||
+            (m.transport || 'http') !== (y.transport || 'http')) m = null;
+        y.url = m ? m.url : url;
+      }
       d.fields.forEach(function (f) { if (isObj(m) && m[f] != null && m[f] !== '') y[f] = m[f]; else delete y[f]; });
       return y;
     };

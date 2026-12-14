@@ -10,7 +10,7 @@ const b64u = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64").r
 const jwt = (sub: string, extra: Record<string, unknown> = {}) => "eyJhbGciOiJIUzI1NiJ9." + b64u({ sub, exp: Math.floor(Date.now() / 1000) + 3600, ...extra }) + ".sig" + Math.random().toString(36).slice(2, 6);
 const GOOD = jwt(UID), FORGED = jwt("99999999-0000-4000-8000-000000000000"), LEGACY_ANON = jwt("", { role: "anon" });
 
-type Opts = { env?: Record<string, string>; dns?: Record<string, string[]>; day?: "over" | "missing" };
+type Opts = { upstream?: Response; env?: Record<string, string>; dns?: Record<string, string[]>; day?: "over" | "missing" };
 function setup(o: Opts = {}) {
   const up: { url: string; init: any }[] = [], rpc: any[] = [];
   const env: Record<string, string> = { SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc-secret", SUPABASE_ANON_KEY: "anon-key", ...(o.env || {}) };
@@ -27,6 +27,7 @@ function setup(o: Opts = {}) {
       return Response.json(o.day === "over" ? { ok: false, n: b.p_max } : { ok: true, n: rpc.length });
     }
     up.push({ url: String(url), init });
+    if (o.upstream) return o.upstream;
     return Response.json({ jsonrpc: "2.0", id: 1, result: { tools: [] } }, { headers: { "mcp-session-id": "s-1" } });
   }) as typeof fetch;
   const resolve = o.dns ? async (h: string) => o.dns![h] || [] : null;
@@ -129,4 +130,22 @@ for (const url of ["https://127.0.0.1/mcp", "https://[::ffff:127.0.0.1]/mcp", "h
   assert.equal(r.status, 403); assert.equal((await r.json()).code, "origin");
 }
 
+// 麥當勞限制協定版本，滴滴用 URL key。上游拒絕、回傳非 JSON 時不回顯原始資料。
+{
+  const { h, up } = setup({ upstream: new Response("token-demo", { status: 429 }) });
+  const url = "https://mcp.mcd.cn/mcp-servers/mcd-mcp";
+  const r = await h(call({ url, rpc: RPC, auth: "Bearer token-demo" }));
+  assert.equal(up[0].init.headers["MCP-Protocol-Version"], "2025-06-18");
+  assert.equal(up[0].init.headers.Authorization, "Bearer token-demo");
+  assert.equal(r.status, 429);
+  assert.doesNotMatch(await r.text(), /token-demo/);
+}
+{
+  const url = "https://mcp.didichuxing.com/mcp-servers?key=demo%2F%26%3D";
+  const { h, up } = setup({ upstream: new Response(url, { status: 400 }) });
+  const r = await h(call({ url, rpc: RPC }));
+  assert.equal(up[0].url, url);
+  assert.ok(!up[0].init.headers.Authorization);
+  assert.doesNotMatch(await r.text(), /demo%2F/);
+}
 console.log("mcp ok");

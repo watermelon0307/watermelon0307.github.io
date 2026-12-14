@@ -197,11 +197,16 @@
 .cn-sheet .cn-list { margin-top: 4px; box-shadow: inset 0 0 0 1px var(--wk-line); background: var(--wk-surface); }
 .cn-sheet .cn-list > * + * { box-shadow: inset 0 1px 0 var(--wk-line); }
 .cn-tool { position: relative; padding: 12px 0; border-top: 1px solid var(--wk-line); }
-.cn-tool b { display: block; font-size: 14.5px; padding-right: 120px; }
+.cn-tool b, .cn-tool code, .cn-tool p, .cn-sh3, .cn-mk > p, .cn-sheet .cn-p, .cn-form label { overflow-wrap: anywhere; }
+.cn-tool b { display: block; font-size: 14.5px; }
+.cn-tool .cn-mini { display: flex; margin-top: 10px; }
+.cn-login { display: block; width: min(100%, 260px); margin: 16px auto; border-radius: 12px; }
+.cn-output { padding: 12px; margin: 14px 0; border-radius: var(--wk-r-sm); background: var(--wk-well); white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.7 var(--wk-sans, sans-serif); }
+#cn-tool-form small { display: block; margin: 5px 0; font-size: 12px; line-height: 1.6; }
+.cn-mk a.cn-mini { text-decoration: none; }
 .cn-tool code { display: block; margin-top: 2px; font-size: 12px; color: var(--wk-ink-2); }
 .cn-tool p { margin-top: 4px; font-size: 13px; line-height: 1.6; color: var(--wk-ink-2); }
-.cn-tool .cn-tag { position: absolute; right: 0; top: 12px; }
-.cn-tool .cn-tag + .cn-tag { top: 40px; }
+.cn-tool .cn-tag { display: inline-block; margin: 6px 5px 0 0; }
 .cn-tool .cn-fix { margin-top: 6px; font-size: 12px; color: var(--wk-ink-2); }
 .cn-tool .cn-fix code { display: inline; margin: 0 2px; padding: 1px 6px; border-radius: 6px; background: var(--wk-well); color: var(--wk-ink); font-family: var(--cn-mono); }
 .cn-tool.off b { color: var(--wk-ink-2); }
@@ -235,6 +240,7 @@
 
 /* ---------- 工具市集 ---------- */
 .cn-search { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-radius: var(--wk-r-sm); background: var(--wk-well); box-shadow: var(--wk-inset); color: var(--wk-ink-3); }
+#cnroot .cn-search input:focus-visible { outline: none; }
 .cn-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; font-size: 16px; color: var(--wk-ink); }
 .cn-search input::placeholder { color: var(--wk-ink-3); }
 .cn-search:focus-within { outline: 2px solid var(--wk-acc); outline-offset: 1px; }
@@ -244,7 +250,7 @@
 .cn-chip.on { color: var(--wk-ink); background: var(--wk-cap); box-shadow: var(--wk-puff); }
 .cn-chips .cn-note { margin: 0 4px; }
 .cn-mkgrid { display: grid; gap: 12px; }
-.cn-mk { display: flex; flex-direction: column; padding: 16px 18px; transition: box-shadow var(--wk-t-base) var(--wk-ease); }
+.cn-mk { min-width: 0; display: flex; flex-direction: column; padding: 16px 18px; transition: box-shadow var(--wk-t-base) var(--wk-ease); }
 .cn-mk.hl { box-shadow: var(--wk-edge), 0 0 0 2px var(--wk-acc); }
 .cn-mk header { display: flex; align-items: center; gap: 12px; }
 .cn-mk header > div { flex: 1; min-width: 0; }
@@ -253,7 +259,7 @@
 .cn-mk > p { margin-top: 10px; font-size: 13.5px; line-height: 1.7; color: var(--wk-ink-2); }
 .cn-mk > p.cn-mkwarn { display: block; margin-top: 10px; padding: 9px 11px; border-radius: 12px; background: color-mix(in srgb, var(--wk-warn) 10%, transparent); color: var(--wk-ink); font-size: 12.5px; line-height: 1.65; }
 .cn-mkwarn svg { width: 14px; height: 14px; margin-right: 5px; vertical-align: -2px; color: var(--wk-warn); }
-.cn-mk footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 14px; }
+.cn-mk footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 14px; }
 .cn-fav { position: relative; width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; color: var(--wk-ink-3); }
 .cn-fav::after { content: ""; position: absolute; inset: -4px; }
 .cn-fav.on { color: var(--wk-acc); }
@@ -405,7 +411,7 @@
 #cnroot .wmc-need { color: var(--wk-warn); }
 #cnroot .wmc-to { margin: 8px 0 0; padding: 8px 10px; border-radius: 12px; background: var(--wk-well); color: var(--wk-ink); line-height: 1.6; }
 #cnroot .wmc-to b { font-weight: 650; }
-#cnroot .wmc-acts button { min-height: 46px; border-radius: var(--wk-btn-r); color: var(--wk-ink); background: var(--wk-surface); box-shadow: inset 0 0 0 1px var(--wk-line-2); font-size: 15px; }
+#cnroot .wmc-acts button { text-align: center; min-height: 46px; border-radius: var(--wk-btn-r); color: var(--wk-ink); background: var(--wk-surface); box-shadow: inset 0 0 0 1px var(--wk-line-2); font-size: 15px; }
 #cnroot .wmc-acts .pri { color: var(--wk-btn-ink); background: var(--wk-btn); box-shadow: var(--wk-btn-shadow); }
 #cnroot .wmc-cover { color: var(--wk-acc); background: var(--wk-surface-2); }
 #cnroot .wmc-bar { background: var(--wk-well); }

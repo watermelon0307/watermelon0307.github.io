@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { plan, SERVICES } from './services.mjs';
+import { bridgeEnv, plan, SERVICES } from './services.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'wsvc-'));
 writeFileSync(join(dir, 'server.py'), '');
@@ -94,6 +94,8 @@ p = plan(['douyin', 'douyin2', '--token', 't'], { WARMTH_DOUYIN_DIR: d2, WARMTH_
 assert.deepEqual(p.errors, []);
 assert.equal(p.list[0].args.at(-2), join(d2, '.venv', 'bin', 'python'), 'uv sync 建的 .venv 就用它的 python');
 assert.equal(p.list[1].url, 'http://localhost:8798/mcp');
+assert.equal(p.list[0].args.includes('--douyin-browser-login'), false);
+assert.equal(p.list[1].args.includes('--douyin-browser-login'), true);
 assert.equal(p.list[1].args[p.list[1].args.indexOf('--timeout') + 1], '600', '轉文字很慢：橋接器等 600 秒');
 assert.ok(!p.list[0].args.includes('--timeout'), '沒設就用橋接器的預設');
 
@@ -123,6 +125,73 @@ p = plan(['godseye', '--token', 't'], { WARMTH_GODSEYE_DIR: dg, WARMTH_GODSEYE_A
 assert.equal(p.list[0].args.at(-1), 'http://localhost:5173');
 p = plan(['godseye', '--token', 't'], { WARMTH_GODSEYE_DIR: dg, WARMTH_GODSEYE_API: 'file:///etc' });
 assert.ok(p.errors[0].includes('WARMTH_GODSEYE_API'), '只收 http(s)');
+
+// ---------- 獨立的工具資料夾、憑證與啟動參數 ----------
+const keys = ['fetcher', 'spotify', 'wechat-moments', 'qq-bot', 'baidu', 'xiaohongshu'];
+const setup = {
+  PATH: '/usr/bin', WARMTH_BRIDGE_TOKEN: 'bridge-test', AUTO_PUBLISH: 'true',
+  SPOTIFY_CLIENT_ID: 'spotify-id', SPOTIFY_CLIENT_SECRET: 'spotify-test', SPOTIFY_REDIRECT_URI: 'http://127.0.0.1:8888/callback',
+  qq_bot_id: 'qq-id', qq_bot_appsecret: 'qq-test', BAIDU_MAPS_API_KEY: 'baidu-test', WARMTH_XIAOHONGSHU_TOKEN: 'xhs-test',
+  ASR_API_KEY: 'other-test', sessdata: 'bili-test', WARMTH_BILI_DIR: dir
+};
+const tools = mkdtempSync(join(tmpdir(), 'wmcp-'));
+const entries = {
+  WARMTH_FETCHER_DIR: 'build/index.js', WARMTH_HOROSCOPE_DIR: 'dist/index.js',
+  WARMTH_SPOTIFY_DIR: 'src/spotify_mcp/__init__.py', WARMTH_WECHAT_MOMENTS_DIR: 'src/moments/server.py',
+  WARMTH_QQ_BOT_DIR: 'qq_bot_mcp/cli.py', WARMTH_BAIDU_DIR: 'src/mcp_server_baidu_maps/__main__.py'
+};
+for (const [k, file] of Object.entries(entries)) {
+  const folder = setup[k] = join(tools, k);
+  mkdirSync(join(folder, file, '..'), { recursive: true });
+  writeFileSync(join(folder, file), '');
+  mkdirSync(join(folder, '.venv', 'bin'), { recursive: true });
+  writeFileSync(join(folder, '.venv', 'bin', 'python'), '');
+}
+p = plan([...keys, 'bili'], setup, 'darwin');
+assert.deepEqual(p.errors, []);
+const [fetcher, spotify, moments, qqBot, baidu, xiaohongshu, bili] = p.list;
+const cmd = (s) => s.args.slice(s.args.indexOf('--') + 1);
+const py = (k) => join(setup[k], '.venv', 'bin', 'python');
+assert.deepEqual(cmd(fetcher), [process.execPath, join(setup.WARMTH_FETCHER_DIR, 'build', 'index.js')]);
+assert.match(plan(['horoscope'], setup).errors[0], /暫停/);
+assert.deepEqual(plan(['horoscope', 'fetcher'], setup).list.map(s => s.key), ['fetcher']);
+assert.deepEqual(cmd(spotify), [py('WARMTH_SPOTIFY_DIR'), '-c', 'from spotify_mcp import main; main()']);
+assert.equal(spotify.cwd, setup.WARMTH_SPOTIFY_DIR, 'Spotify 的 .cache 留在它自己的資料夾');
+assert.deepEqual(cmd(moments), [py('WARMTH_WECHAT_MOMENTS_DIR'), '-c', 'from src.moments.server import mcp; mcp.run()']);
+assert.equal(bridgeEnv(moments, setup).AUTO_PUBLISH, 'false', '忽略外面設的自動發佈');
+assert.deepEqual(cmd(qqBot), [py('WARMTH_QQ_BOT_DIR'), '-m', 'qq_bot_mcp.cli', '--mode', 'all']);
+assert.deepEqual(cmd(baidu).slice(0, 2), [py('WARMTH_BAIDU_DIR'), '-c']);
+assert.match(cmd(baidu)[2], /logging\.WARNING.*from mcp_server_baidu_maps import main; main\(\)/);
+assert.equal(cmd(xiaohongshu)[0], process.execPath);
+assert.ok(cmd(xiaohongshu)[1].endsWith(join('mcp-bridge', 'xiaohongshu.mjs')));
+for (const [i, k] of keys.entries()) {
+  const s = p.list[i];
+  assert.equal(s.url, 'http://localhost:' + [8801, 8803, 8804, 8805, 8806, 8807][i] + '/mcp', k);
+  const env = bridgeEnv(s, setup);
+  assert.equal(env.PATH, setup.PATH);
+  assert.equal(env.WARMTH_BRIDGE_TOKEN, setup.WARMTH_BRIDGE_TOKEN);
+  assert.ok(!s.args.includes(setup.WARMTH_BRIDGE_TOKEN), '環境變數中的橋接器金鑰不放進命令列');
+  assert.ok(!env.ASR_API_KEY && !env.sessdata, k + ' 不繼承其他服務的憑證');
+  for (const other of keys) {
+    for (const credential of SERVICES[other].keys) {
+      assert.equal(env[credential], k === other ? setup[credential] : undefined, k + ' 只取得自己需要的金鑰');
+      assert.ok(!s.args.includes(setup[credential]), '憑證不放進命令列');
+      assert.ok(!bridgeEnv(bili, setup)[credential], '舊服務也拿不到 ' + credential);
+    }
+  }
+  for (const key of SERVICES[k].keys) {
+    const missing = plan([k], { ...setup, [key]: ' ' }, 'darwin');
+    assert.equal(missing.list.length, 0);
+    assert.ok(missing.errors[0].includes(key), '缺少 ' + key + ' 要說');
+  }
+}
+assert.equal(bridgeEnv(bili, setup).sessdata, setup.sessdata, '舊服務仍能使用自己的憑證');
+assert.match(plan(['wechat-moments'], setup, 'linux').errors[0], /macOS/);
+for (const uri of ['https://example.org/callback', 'http://127.0.0.1/callback', 'http://127.0.0.1:99999/callback']) {
+  assert.match(plan(['spotify'], { ...setup, SPOTIFY_REDIRECT_URI: uri }).errors[0], /SPOTIFY_REDIRECT_URI/);
+}
+writeFileSync(join(setup.WARMTH_QQ_BOT_DIR, '.env'), 'qq_bot_id=local-id\nqq_bot_appsecret=local-test\n');
+assert.deepEqual(plan(['qq-bot'], { WARMTH_QQ_BOT_DIR: setup.WARMTH_QQ_BOT_DIR, WARMTH_BRIDGE_TOKEN: 't' }).errors, []);
 
 // 每台的埠都不一樣
 const ports = Object.values(SERVICES).map((s) => s.port);

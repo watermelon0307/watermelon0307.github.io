@@ -13,7 +13,13 @@ const TOKEN = 'test-token';
 let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; console.log('  ✓ ' + m); };
 
-const br = spawn(process.execPath, [BRIDGE, '--port', String(PORT), '--token', TOKEN, '--timeout', '5', '--', process.execPath, join(here, 'fixtures', 'fake-stdio-server.mjs')], { stdio: ['ignore', 'ignore', 'pipe'] });
+// 橋接器應讀到自己的金鑰，但第三方 stdio 子程序不能繼承它。
+const fixture = new URL('./fixtures/fake-stdio-server.mjs', import.meta.url);
+const fakeKey = 'fake-key-testing-only';
+const launch = 'if (process.env.WARMTH_BRIDGE_TOKEN) throw Error("bridge token leaked"); console.error("ak=" + process.env.BAIDU_MAPS_API_KEY); await import(' + JSON.stringify(fixture.href) + ')';
+const br = spawn(process.execPath, [BRIDGE, '--port', String(PORT), '--timeout', '5', '--', process.execPath, '--input-type=module', '-e', launch], {
+  stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, WARMTH_BRIDGE_TOKEN: TOKEN, BAIDU_MAPS_API_KEY: fakeKey }
+});
 let log = '';
 br.stderr.setEncoding('utf8');
 await new Promise((res, rej) => { br.stderr.on('data', (c) => { log += c; if (log.includes('已啟動')) res(); }); br.on('exit', () => rej(new Error('橋接器起不來：' + log))); setTimeout(() => rej(new Error('橋接器起不來：' + log)), 8000); });
@@ -31,6 +37,8 @@ try {
   const first = await call(1, 'echo', { n: 2, tag: '#a' });
   ok(text(first) === '抖抖#a', '沒握手直接 tools/call 也叫得動（橋接器自己握過手）：' + JSON.stringify(first).slice(0, 120));
   ok(first.id === 1, '回應的編號是用戶端自己的編號');
+  const echoed = text(await call(2, 'echo', { tag: '?ak=' + fakeKey }));
+  ok(echoed.includes('?ak=[已隱藏]') && log.includes('ak=[已隱藏]') && !log.includes(fakeKey), '服務的明文金鑰不出現在回應和日誌');
 
   // 3. 用戶端握手：回同一份結果，不會叫那台 Server 再握一次
   const init = await rpc({ jsonrpc: '2.0', id: 'i1', method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } });

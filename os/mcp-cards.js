@@ -28,7 +28,7 @@
     pin: '<path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>'
   };
-  var NEED = { search: '搜尋公開資訊', read: '讀取帳號資料', cart: '建立購物車', plan: '建立行程', order: '提交訂單', pay: '付款操作', post: '發文與傳訊息', del: '刪除資料' };
+  var NEED = { search: '搜尋公開資訊', read: '讀取帳號資料', cart: '建立購物車', plan: '建立行程', order: '提交訂單', pay: '付款操作', post: '發文與傳訊息', account: '領券與帳號操作', music: '控制 Spotify', local: '安裝瀏覽器', del: '刪除資料' };
 
   function frame(type, icon, title, body, opt) {
     opt = opt || {};
@@ -62,7 +62,7 @@
         // 傳給誰／對誰做：收件人、群號、QQ 號。一次傳給好幾個人時寫出人數，一個一個列出來
         (d.to && d.to.length ? '<p class="wmc-to">' + esc(d.toLabel || '傳給誰') + (d.to.length > 1 ? '（' + d.to.length + ' 個）' : '') + '：<b>' + d.to.map(esc).join('</b>、<b>') + '</b></p>' : '') +
         (d.args ? '<pre class="wmc-args">' + esc(typeof d.args === 'string' ? d.args : JSON.stringify(d.args, null, 2)) + '</pre>' : '') +
-        '<p class="wmc-warn">付款、對外發訊息、刪除資料這類操作，每一次都要你自己按下確認。</p>' +
+        '<p class="wmc-warn">' + esc(d.warning || '請核對這次操作的內容和參數。') + '</p>' +
         '<div class="wmc-acts"><button type="button" data-wmc="deny">不要</button><button type="button" class="pri" data-wmc="allow">確認這一次</button></div>';
       return frame('confirm', 'lock', '授權確認', body, o);
     },

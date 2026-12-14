@@ -1,7 +1,7 @@
 // 餘溫 WARMTH CONNECT · MCP 轉送（Supabase Edge Function「mcp」）
 //
 // 餘溫是純瀏覽器的靜態站，沒辦法直接連 MCP Server——對方不會開跨網域（CORS），
-// 金鑰也不該放在瀏覽器裡。所以由這支函式代為轉送 JSON-RPC，金鑰存在使用者自己的 Supabase 上。
+// 由這支函式代為轉送 JSON-RPC。金鑰由使用者的裝置隨請求送來，函式不保存。
 //
 // 這支函式只做三件事：轉送、擋內網、記次數。它不解讀 MCP 的內容，不替使用者決定要不要執行某個工具——
 // 要不要執行、要不要付款，是前端「工具權限」和「任務中心」的事。
@@ -136,8 +136,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, deps: { resolve?
       const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 25_000);
       try { r = await fx(url.href, { method: "POST", headers: h, body: JSON.stringify(body.rpc), redirect: "error", signal: ctl.signal }); }
       finally { clearTimeout(tm); }
-    } catch (e) {
-      console.error("[mcp] fetch failed:", e && (e as Error).message);     // 只記錯誤，不記網址或金鑰
+    } catch {
+      // fetch 的例外可能含完整網址（例如滴滴的 ?key=），不要寫進日誌。
+      console.error("[mcp] upstream request failed");
       return fail(req, 502, "upstream", "連不到這個 MCP Server");
     }
 
@@ -146,11 +147,12 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, deps: { resolve?
     const cap = (Number(get("MCP_MAX_KB")) || 512) * 1024;
     const text = (await r.text()).slice(0, cap);
     if (r.status === 202 && !text.trim()) return json(req, 200, { ok: true, rpc: null, session: back || undefined, status: 202, v: VERSION });
+    if (r.status === 429) return fail(req, 429, "upstream_limit", "MCP 服務請求過多（429），請稍後再試");
     if (!r.ok && !text.trim()) return fail(req, 502, "http_" + r.status, "MCP Server 回了 " + r.status);
     let rpc: unknown = null;
     if (ct.includes("text/event-stream")) rpc = fromSse(text);
     else { try { rpc = JSON.parse(text); } catch { rpc = null; } }
-    if (rpc === null) return json(req, 502, { error: "MCP Server 回的東西看不懂", code: "bad_reply", status: r.status, body: text.slice(0, 400), v: VERSION });
+    if (rpc === null) return json(req, 502, { error: "MCP Server 回的東西看不懂", code: "bad_reply", status: r.status, v: VERSION });
     return json(req, 200, { ok: r.ok, rpc, session: back || undefined, status: r.status, v: VERSION });
   };
 }

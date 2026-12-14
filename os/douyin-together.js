@@ -148,7 +148,12 @@
     if (!a.length) return null;
     return { type: "dyfeed", tool: clipS(tool, 40), items: a };
   }
-  var pure = { pick: pick, pickComments: pickComments, norm: norm, clean: clean, summary: summary, card: card, fmtN: fmtN, fmtT: fmtT, line: line, playerUrl: function (id, auto) { return PLAYER + encodeURIComponent(String(id)) + "&autoplay=" + (auto ? 1 : 0); } };
+  // 掃碼版與唯讀版同時啟用時優先使用掃碼版，不改動已儲存的帳號。
+  function preferScan(servers) {
+    var scan = function (s) { return s && (s.marketId === "dy2" || /^http:\/\/(localhost|127\.0\.0\.1):8798\/mcp$/.test(s.url || "")); };
+    return servers.filter(scan).concat(servers.filter(function (s) { return !scan(s); }));
+  }
+  var pure = { preferScan: preferScan, pick: pick, pickComments: pickComments, norm: norm, clean: clean, summary: summary, card: card, fmtN: fmtN, fmtT: fmtT, line: line, playerUrl: function (id, auto) { return PLAYER + encodeURIComponent(String(id)) + "&autoplay=" + (auto ? 1 : 0); } };
   if (!root || !root.document) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
   /* ============================================================
@@ -193,7 +198,7 @@
   /** 你接的抖音服務裡，叫這個名字、而且現在能用的工具 */
   function findTool(name) {
     var M = window.WMCP, hit = null;
-    if (M && M.servers) M.servers().some(function (s) {
+    if (M && M.servers) preferScan(M.servers()).some(function (s) {
       if (!s || !s.on || s.err) return false;
       var t = (s.tools || []).filter(function (x) { return x && x.name === name; })[0];
       if (!t || (M.gate && !M.gate(t.need).ok)) return false;
