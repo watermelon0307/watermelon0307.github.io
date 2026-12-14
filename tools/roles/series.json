@@ -134,5 +134,18 @@
     "count": 3, "world": "doom", "chapters": true,
     "students": ["emma", "norman", "ray"],
     "images": "https://neverland-anime.com/1st/assets/img/story/{ep}/scene_{number}.jpg"
+  },
+  "aod": {
+    "title": "殺戮的天使", "en": "Angels of Death", "author": "真田まこと",
+    "count": 6, "world": "weird", "chapters": true, "students": ["rachel", "eddie"],
+    "images": "https://satsuriku.com/images/story/0{ep}/p_0{no}.jpg",
+    "profiles": {
+      "rachel": {"birthday":"06-10", "height":"156 公分", "blood":"AB", "cast":"千菅春香"},
+      "zack": {"birthNote":"7 月 24 日（動畫官網標有問號，日期未確定）", "height":"186 公分", "blood":"B", "cast":"岡本信彦"},
+      "danny": {"birthday":"09-02", "height":"179 公分", "blood":"A", "cast":"櫻井孝宏"},
+      "eddie": {"birthday":"04-30", "height":"154 公分", "blood":"A", "cast":"藤原夏海"},
+      "cathy": {"birthday":"10-25", "height":"174 公分（穿靴時）", "blood":"O", "cast":"伊瀬茉莉也"},
+      "gray": {"cast":"大塚芳忠"}
+    }
   }
 }

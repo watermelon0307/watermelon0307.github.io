@@ -399,3 +399,16 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 艾瑪 | /avatars/tpn-emma.jpg | [第 6 集・1](https://neverland-anime.com/1st/assets/img/story/06/scene_1.jpg) |
 | 諾曼 | /avatars/tpn-norman.jpg | [第 4 集・2](https://neverland-anime.com/1st/assets/img/story/04/scene_2.jpg) |
 | 雷 | /avatars/tpn-ray.jpg | [第 4 集・4](https://neverland-anime.com/1st/assets/img/story/04/scene_4.jpg) |
+
+## 殺戮的天使（Angels of Death）角色頭像
+
+人物資料參考[動畫人物頁](https://satsuriku.com/chara.html)、[配音表](https://satsuriku.com/staff.html)與[各話故事](https://satsuriku.com/story.html)。©2018 真田まこと／Vaka・DWANGO・KADOKAWA／「殺戮の天使」製作委員会。六張劇照使用下載原檔，不適用本專案授權，未核實另行公開再散布的權利。失物系列故事、心理詮釋與對話均為非官方二創。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 瑞吉兒 | /avatars/aod-rachel.jpg | [第 1 集・1](https://satsuriku.com/images/story/001/p_001.jpg) |
+| 札克 | /avatars/aod-zack.jpg | [第 2 集・3](https://satsuriku.com/images/story/002/p_003.jpg) |
+| 丹尼 | /avatars/aod-danny.jpg | [第 9 集・6](https://satsuriku.com/images/story/009/p_006.jpg) |
+| 艾迪 | /avatars/aod-eddie.jpg | [第 3 集・5](https://satsuriku.com/images/story/003/p_005.jpg) |
+| 凱西 | /avatars/aod-cathy.jpg | [第 5 集・2](https://satsuriku.com/images/story/005/p_002.jpg) |
+| 葛雷 | /avatars/aod-gray.jpg | [第 7 集・5](https://satsuriku.com/images/story/007/p_005.jpg) |

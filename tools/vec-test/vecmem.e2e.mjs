@@ -131,6 +131,8 @@ async function run(BR) {
         const c=S.byId[id],r=S.raw[id];
         H.openDetail(id);
         contains(r.likes[0],id+' 喜好');
+        for(const [label,value] of r.showcase.profile||[])contains(value,id+' '+label);
+        if(r.birthday)contains(r.birthday.split('-').map(Number).join(' 月 ')+' 日',id+' 生日');
         if(r.showcase.pendingAvatar){
           contains(r.showcase.pendingAvatar,id+' 缺圖註記');
           if(!document.querySelector('.hb-page .hb-dcov .mono') || r.avatar)errors.push(id+' 缺圖顯示');
@@ -183,6 +185,10 @@ async function run(BR) {
       const imageOK=missing ? !c.avatar && c.showcase?.pendingAvatar===missing : await p.evaluate(async src=>{ const img=new Image(); img.src=src; await img.decode(); return img.naturalWidth>0; },c.avatar);
       const added=await api(p,'/api/officials/'+c.id+'/add',{body:{}});
       const d=added.body.character?.data;
+      const profile=spec.profiles?.[c.id.slice(('official_'+key+'_').length)];
+      if(profile)ok((d?.birthday||'')===(profile.birthday||'') && (!profile.cast||!d.systemExtra.includes(profile.cast)) &&
+        (!profile.birthNote||d.systemExtra.includes(profile.birthNote)) && (!profile.height||d.systemExtra.includes(profile.height)),
+        c.name+' 官方資料與配音分離');
       ok(imageOK&&c.library&&c.fan&&c.tags.core.length>=4&&c.circle.length>0&&d?.opening===c.opening&&d?.systemExtra?.includes('防 OOC')&&(!c.age||+c.age>=18||d.schoolLock),c.name+(missing?' 缺圖標記':' 頭像')+'、標籤、關係、加入及設定',added.status);
     }
     ok(!errs.length,'無頁面錯誤',errs);

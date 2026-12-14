@@ -73,6 +73,21 @@ function buildPack(series,pack) {
       fanNote:name+'出自'+author+'原作《'+title+'》。本卡為非官方二創，含劇情資訊。心理詮釋、數值、喜好延伸、與使用者的關係及台詞均為創作。劇照權利歸原權利人。',
       source:{type:pack.origins?.[key]||'anime',work:title,en},showcase:{traits:[['理性',rational],['幽默',humor],['共情',empathy],['直率',candor]],lexicon},data};
     Object.assign(card.showcase,{world:pack.world,selfIntro:intro,speaking:notes,boundary:guard});
+    const profile=pack.profiles?.[key];
+    if(profile){
+      const {birthday,birthNote,height,blood,cast}=profile;
+      assert(!(birthday && birthNote), '生日與存疑日期不能並存 '+key);
+      if(birthday){
+        const date=new Date('2000-'+birthday+'T00:00:00Z');
+        assert(Number.isFinite(date.getTime()) && date.toISOString().slice(5,10)===birthday,key);
+        data.birthday=birthday;
+      }
+      assert(!blood || /^(A|AB|B|O)$/.test(blood),key);
+      const facts=[['生日',birthNote],['身高',height],['血型',blood&&blood+' 型']].filter(([,v])=>v);
+      // 配音只署名，不當作角色記憶或語音模型。
+      if(facts.length)data.systemExtra+='\n動畫人物資料\n'+facts.map(pair=>pair.join('　')).join('\n');
+      card.showcase.profile=cast?[...facts,['日語配音',cast]]:facts;
+    }
     if(missing){
       card.fanNote=card.fanNote.replace('劇照權利歸原權利人。',missing+'。');
       card.showcase.pendingAvatar=missing;
@@ -88,6 +103,7 @@ function buildPack(series,pack) {
     assert(!cards.has(key)); cards.set(key,card);
   }
   assert.equal(cards.size,pack.count);
+  assert(Object.keys(pack.profiles||{}).every(k=>cards.has(k)));
   assert(Object.keys(pack.pending||{}).every(k=>cards.has(k)));
   if(pack.chapters)assert.equal(chapters.size,cards.size);
   const pairs=new Set();
@@ -123,7 +139,9 @@ function buildPack(series,pack) {
     const d=c.data;
     assert(d.circle.length>0,c.name);
     book.push('## '+c.name,c.avatar?'![劇照](..'+c.avatar+')':'**待補頭像**　'+c.showcase.pendingAvatar+'。',d.tags.core.map(t=>'「'+t+'」').join(' ')+' · '+d.tags.contrast,
-      [d.gender,d.age&&d.age+' 歲',d.occupation,d.district].filter(Boolean).join(' · '),d.appearance,
+      [d.gender,d.age&&d.age+' 歲',d.occupation,d.district].filter(Boolean).join(' · '),
+      ...(c.showcase.profile?['**動畫人物資料**　'+[...(d.birthday?[['生日',d.birthday.split('-').map(Number).join(' 月 ')+' 日']]:[]),...c.showcase.profile].map(x=>x.join(' ')).join(' · ')]:[]),
+      d.appearance,
       '### 故事背景',...d.background.split('\n'),'### 人格與內心',d.persona,d.secrets[0].text,
       '偏好｜'+d.likes.join('、')+'\n\n介意｜'+d.dislikes.join('、'),
       '### 人物關係',d.circle.map(x=>'- **'+x.name+'**（'+x.role+'）　'+x.personaLine).join('\n'),

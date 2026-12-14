@@ -127,6 +127,9 @@
     if (t === 'basic') {
       var age = c.age ? esc(c.age) + (/[歲岁]/.test(c.age) ? '' : ' 歲') : '';
       h += blk('基本資料', kv([['年齡', age + (c.ageBand ? ' <small>' + esc((D.AGES.filter(function (a) { return a[0] === c.ageBand; })[0] || [0, ''])[1]) + '</small>' : '')], ['性別', esc(c.gender)], ['生日', esc(bdText(c.birthday))], ['星座', c.zodiac ? esc(c.zodiac) + '座' : ''], ['職業', esc(c.occupation)], ['身分', c.jobs.length ? esc(c.jobs.map(function (k) { return lab(D.JOBS, k); }).join('、')) : ''], ['種族', esc(c.species.map(function (k) { return lab(D.SPECIES, k); }).join('、'))], ['國籍・地區', esc([c.nation, c.district].filter(Boolean).join('・'))], ['MBTI', c.mbti ? esc(c.mbti) + (c.mbtiOwn ? '' : ' <small>系統推測</small>') : ''], ['世界觀', esc(c.worlds.map(function (k) { return (D.WORLD_BY[k] || {}).zh || k; }).join('、'))]]));
+      if (c.src === 'fan' && Array.isArray(SC.profile) && SC.profile.length) {
+        h += blk('動畫人物資料', kv(SC.profile.map(function (pair) { return [pair[0], esc(pair[1])]; })));
+      }
       h += blk('外貌', p(c.appearance));
       h += blk('喜歡', pills(c.preferences)); h += blk('不喜歡', pills(c.dislikes, true));
       h += blk('人設完整度', '<div class="hb-meter" aria-label="' + c.complete + '%"><i style="width:' + c.complete + '%"></i></div><p class="hb-note">' + c.complete + '%</p>');
