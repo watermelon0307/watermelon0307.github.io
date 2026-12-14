@@ -1346,6 +1346,10 @@
   var cardSources = new WeakMap();
   function readCards(input, image, selected) {
     var cards = Array.isArray(input) ? input : [input], index = selected || 0;
+    if (selected === undefined && Array.isArray(input)) {
+      var first = cards.findIndex(function (item) { return item && typeof item === 'object' && !Array.isArray(item) && cardName(item); });
+      if (first >= 0) index = first;
+    }
     var card = cards[index];
     if (!card || typeof card !== 'object' || Array.isArray(card)) throw Error('角色卡格式有誤');
     var draft = fromCard(card, image);
@@ -1353,6 +1357,56 @@
     draft.share = 'private';
     cardSources.set(draft, { input: input, cards: cards, index: index, image: image });
     return draft;
+  }
+  async function importCardBatch() {
+    var state = S.imp, source = state && cardSources.get(state.parsed);
+    if (S.busy || !source || source.cards.length < 2) return;
+    if (!confirm('將逐張私人建立 ' + source.cards.length + ' 張卡中的新角色。同名、格式錯誤與需單獨匯入的卡會略過。此步只建立角色，不套用世界書或個人設定。')) return;
+    S.busy = 'card-batch';
+    var results = main.querySelector('[data-batch-results]');
+    var controls = Array.from(main.querySelectorAll('button,select,input,textarea')).filter(function (el) { return !el.disabled; });
+    controls.forEach(function (el) { el.disabled = true; });
+    results.textContent = '核對既有角色…';
+    try {
+      var existing = await api('/api/characters');
+      var seen = new Set(existing.map(function (ch) { return nameKey(ch.name); }));
+      results.textContent = '';
+      for (var i = 0; i < source.cards.length; i++) {
+        if (state !== S.imp || S.view !== 'import' || !results.isConnected) break;
+        var row = document.createElement('p'), card = source.cards[i];
+        results.appendChild(row);
+        row.textContent = (i + 1) + ' · ' + (cardName(card) || '未命名') + ' · ';
+        var sent = false;
+        try {
+          if (!cardName(card)) { row.textContent += '略過，缺少名稱'; continue; }
+          var draft = readCards(card, source.image), key = nameKey(draft.name);
+          if (seen.has(key)) { row.textContent += '略過，同名角色'; continue; }
+          if (draft.memories.some(Boolean) || (draft.history && draft.history.length) || draft.prefs || draft.chatWall) {
+            row.textContent += '略過，請單張匯入以保留附加資料'; continue;
+          }
+          var err = validate(draft);
+          if (err) { row.textContent += '略過，' + err; continue; }
+          var payload = toPayload(draft);
+          if (!reviewCharacter(payload.data)) { row.textContent += '略過，已取消'; continue; }
+          sent = true;
+          seen.add(key);
+          var response = await api('/api/characters', { method: 'POST', body: payload });
+          if (!response || !response.character || !response.character.id) throw Error();
+          row.textContent += '已建立';
+          if (EXT.created) {
+            try { EXT.created(response.character, draft); } catch (ignore) { row.textContent += '，表單副本未儲存'; }
+          }
+        } catch (err) {
+          row.textContent += sent ? '未確認建立，請核對角色清單' : '略過，格式有誤';
+        }
+      }
+      checkCardName(state.parsed);
+    } catch (err) {
+      results.textContent = '無法核對角色清單，未開始匯入';
+    } finally {
+      controls.forEach(function (el) { el.disabled = false; });
+      S.busy = '';
+    }
   }
   function cardMapping(p) {
     var source = cardSources.get(p);
@@ -1369,6 +1423,7 @@
       if (i !== source.index && nameKey(p.name) && nameKey(cardName(card)) === nameKey(p.name)) matches.push(i + 1);
       return matches;
     }, []);
+    if (source.cards.length > 1) selection += '<button type="button" class="cr-btn" data-act="impbatch">批次私人建立 · 略過同名</button><div role="status" data-batch-results></div>';
     return selection + '<p role="status" class="cr-warn" data-card-duplicate></p>' +
       (same.length ? '<p class="cr-warn">同一檔案的第 ' + same.join('、') + ' 張卡也使用這個名稱。</p>' : '') + '<details><summary>欄位對照與來源</summary>' + rows.map(function (row) {
       return '<p>' + row[0] + ' · ' + esc(clip(String(row[1] || '未提供'), 180)) + '</p>';
@@ -1512,7 +1567,7 @@
     }
     (D ? D.text(f).then(function (r) { return r.text; }) : f.text()).then(function (t) {
       var j = null; if (/^\s*[{[]/.test(t)) { try { j = JSON.parse(t); } catch (e) { j = null; } }
-      if (!j && (/\.json$/i.test(f.name) || /^\s*(?:\{|\[\s*[\{\]])/.test(t))) { toast('JSON 格式有誤，請檢查括號與引號'); return; }
+      if (!j && (/\.json$/i.test(f.name) || /^\s*(?:\{|\[\s*(?:[\{\]"\[\d-]|(?:null|false|true)\b))/.test(t))) { toast('JSON 格式有誤，請檢查括號與引號'); return; }
       if (j && typeof j === 'object') { I.parsed = readCards(j); I.note = 'JSON' + (j.spec ? ' · ' + j.spec : j.app === 'warmth' ? ' · 餘溫角色' : ''); render(); return; }
       I.text = t.slice(0, 20000); I.from = ''; render(); toast('讀到文字設定了，按「整理成角色設定」');
     }).catch(function () { toast('讀不出這個檔案'); });
@@ -1520,7 +1575,7 @@
   function importText() {
     var I = S.imp, t = String(I.text || '').trim();
     if (!t) { toast('先貼上角色設定的文字'); return; }
-    if (/^\s*(?:\{|\[\s*[\{\]])/.test(t)) {
+    if (/^\s*(?:\{|\[\s*(?:[\{\]"\[\d-]|(?:null|false|true)\b))/.test(t)) {
       try { I.parsed = readCards(JSON.parse(t)); I.note = 'JSON'; }
       catch (err) { I.parsed = null; toast('JSON 或角色卡格式有誤，請檢查後重試'); }
       render(); return;
@@ -1653,6 +1708,7 @@
       case 'sugapply': { var n = 0; S.sheet.rows.forEach(function (rw) { if (!rw.on) return; n++; if (rw.k === 'secrets') { var s3 = rw.v.slice(0, 3); while (s3.length < 3) s3.push(''); d.secrets = s3.concat(d.secrets.slice(3)); } else d[rw.k] = JSON.parse(JSON.stringify(rw.v)); }); saveDraft(); closeSheet(); render(); toast(n ? '填好了 ' + n + ' 項，還是可以自己改' : '沒有勾選任何一項'); break; }
       case 'preview': openSheet('<h3 id="sh-title">角色預覽</h3><p class="sub">建立前看看 TA 的樣子。</p><div class="cr-card">' + charCard() + '</div><div class="cr-card">' + chatPreview() + '</div><div style="margin-top:12px">' + socialCard() + '</div><div style="margin-top:12px">' + shareCard() + '</div><button type="button" class="cr-btn p" style="width:100%;margin-top:14px" data-act="create">' + svg(IC.spark) + '建立角色</button>'); break;
       case 'create': if (!sheet.hidden) closeSheet(); create(); break;
+      case 'impbatch': importCardBatch(); break;
       case 'impsource': {
         var source = cardSources.get(S.imp.parsed);
         if (!source) return;

@@ -595,7 +595,7 @@ try {
   await page.evaluate(() => {
     window.distillCalls = [];
     YWVecMem._app().llm.get = () => ({ stream: async input => {
-      distillCalls.push(input.messages);
+      if (input.mock?.kind === 'persona' && input.purpose === 'task') distillCalls.push(input.messages);
       return '{"name":"小秋"}';
     } });
   });
@@ -666,6 +666,27 @@ try {
   await direct.click();
   await editor.waitForFunction(() => YWCreate.S.view === 'done');
   assert.equal((await counts())[0], originalCounts[0] + 1);
+  assert.deepEqual(await originalData(), originalRow);
+  const batch = [null, { name: '雲河', personality: '隨和' }, { name: ' 小澄 ' }, { name: '雲河' },
+    { spec: 'chara_card_v2', data: { name: '晴空', first_mes: '早上好' } }];
+  await editor.evaluate(() => { YWCreate.S.view = 'import'; YWCreate.S.imp = null; YWCreate.render(); });
+  await creator.locator('[data-imp]').fill(JSON.stringify(batch));
+  await creator.locator('[data-act="imptext"]').click();
+  const runBatch = creator.locator('[data-act="impbatch"]'), priorBatch = await counts();
+  page.once('dialog', d => d.dismiss());
+  await runBatch.click();
+  assert.deepEqual(await counts(), priorBatch);
+  page.once('dialog', d => d.accept());
+  await runBatch.click();
+  await creator.getByText('5 · 晴空 · 已建立').waitFor();
+  assert.equal((await counts())[0], priorBatch[0] + 2);
+  const batchRows = creator.locator('[data-batch-results]');
+  assert.equal(await batchRows.getByText('略過，同名角色', {exact:false}).count(), 2);
+  assert.match(await batchRows.textContent(), /缺少名稱/);
+  page.once('dialog', d => d.accept());
+  await runBatch.click();
+  await creator.getByText('5 · 晴空 · 略過，同名角色').waitFor();
+  assert.equal((await counts())[0], priorBatch[0] + 2);
   assert.deepEqual(await originalData(), originalRow);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
