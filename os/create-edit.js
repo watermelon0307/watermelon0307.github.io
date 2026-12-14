@@ -39,10 +39,10 @@
     var m = store();
     if (rec) m[id] = rec; else delete m[id];
     var ids = Object.keys(m);
-    if (ids.length > 40) { ids.sort(function (a, b) { return (m[a].at || 0) - (m[b].at || 0); }); ids.slice(0, ids.length - 40).forEach(function (k) { delete m[k]; }); }
-    if (C.lsSet(SRC, m)) return true;
-    // 存不下（手機空間滿了）：先丟掉別的角色「回到上一次」用的那份，再試一次
-    Object.keys(m).forEach(function (k) { if (k !== id) { delete m[k].undo; delete m[k].wip; } });
+    // 未完成的編輯和本次寫入不參與舊紀錄淘汰。空間不足時保留原資料。
+    if (ids.length > 40) ids.filter(function (k) { return k !== id && !m[k].wip; })
+      .sort(function (a, b) { return (m[a].at || 0) - (m[b].at || 0); })
+      .slice(0, ids.length - 40).forEach(function (k) { delete m[k]; });
     return C.lsSet(SRC, m);
   }
   /** 留在這台的內容：不留匯入的聊天記錄、還沒上傳完的頭像 */
@@ -435,7 +435,7 @@
   EXT.views.cset = renderSet;
   EXT.back.cset = function () {
     var cs = S.cs || {}, E = S.edit;
-    if (E && E.dirty) keepWip();
+    if (E && (E.dirty || E.wipPending || E.wipFailed) && keepWip() === false) return true;
     S.edit = null; S.d = null;
     if (cs.from === 'list') { S.view = 'cslist'; loadList(); C.render(); return true; }
     if (cs.from === 'done' && S.done) { S.view = 'done'; C.render(); return true; }
@@ -467,7 +467,11 @@
   EXT.back.cslist = function () { S.view = 'entry'; C.render(); return true; };
 
   // ---------- 表單（詳細創建那十四節）在「角色設定」裡不一樣的地方 ----------
-  function stateText(E) { return E.dirty ? '有還沒儲存的修改' : '已儲存，沒有新的修改'; }
+  function stateText(E) {
+    if (E.wipFailed) return '本機草稿更新失敗，請保留此頁並檢查儲存空間';
+    if (!E.dirty) return '已儲存，沒有新的修改';
+    return '有還沒儲存的修改 · ' + (E.wipPending ? '等待寫入本機草稿' : '本機草稿已保留');
+  }
   EXT.editChrome = function () {
     var E = S.edit, busy = S.busy === 'esave';
     return {
@@ -501,17 +505,24 @@
     var E = S.edit; if (!E || E.locked) return;
     var rec = recOf(E.id) || { at: 0 };
     if (E.dirty) rec.wip = slim(E.d); else delete rec.wip;
-    if (rec.d || rec.wip || rec.undo) putRec(E.id, rec); else putRec(E.id, null);
+    clearTimeout(wipT);
+    var ok = putRec(E.id, rec.d || rec.wip || rec.undo || rec.vers ? rec : null);
+    E.wipPending = false;
+    E.wipFailed = !ok;
+    var label = document.querySelector('#crroot [data-saved]');
+    if (label) label.textContent = stateText(E);
+    if (!ok) C.toast(stateText(E));
+    return ok;
   }
   EXT.editDirty = function (now) {
     var E = S.edit; if (!E) return;
-    var was = E.dirty;
+    E.wipPending = true; E.wipFailed = false;
     E.dirty = snap(E.d) !== E.baseSnap;
     if (S.cs) S.cs.flash = '';
     var el = document.querySelector('#crroot [data-saved]'); if (el) el.textContent = stateText(E);
     clearTimeout(wipT);
-    if (now) keepWip(); else wipT = setTimeout(keepWip, 600);
-    void was;
+    if (now) keepWip(); else wipT = setTimeout(function () { if (S.edit === E) keepWip(); }, 600);
+
   };
   EXT.editBack = function () { S.view = 'cset'; C.render(); };
   EXT.editClick = function (a, b) {
@@ -550,7 +561,7 @@
       if (snap(d) === E.baseSnap) { E.dirty = false; keepWip(); C.toast('沒有改到任何內容，不用儲存'); C.render(); return; }
       // 改到的是只留在這份表單裡的項目（例如代表色）：角色本身沒變，把表單內容存起來就好
       var r0 = recOf(E.id) || {}, r1 = { d: slim(d), at: r0.at || Date.now() }; if (r0.undo) r1.undo = r0.undo;
-      putRec(E.id, r1);
+      if (!putRec(E.id, r1)) { C.toast('儲存失敗，請檢查本機空間後再試'); return; }
       var h0 = E.home, c0 = E.conv; setup(E.ch, h0); S.edit.conv = c0;
       if (S.cs) S.cs.flash = '已儲存。';
       S.view = 'cset'; C.render(); C.toast('已儲存'); return;
@@ -577,7 +588,7 @@
     var sec = E.d.sec;
     E.d = clone(E.base); E.d.id = E.base.id; E.d.sec = sec || 'basic';
     S.d = E.d; E.dirty = false; E.resumed = false;
-    keepWip();
+    if (keepWip() === false) { C.render(); return; }
     C.render();
     C.toast('已還原成上一次儲存的內容');
   }
@@ -976,7 +987,7 @@
     var o = null;
     try { o = JSON.parse(sessionStorage.getItem(OPEN) || 'null'); sessionStorage.removeItem(OPEN); } catch (e) { o = null; }
     if (!o || !o.id || Date.now() - (o.t || 0) > 120000) return false;
-    if (S.edit && S.edit.dirty) keepWip();
+    if (S.edit && (S.edit.dirty || S.edit.wipPending || S.edit.wipFailed) && keepWip() === false) return true;
     C.closeSheet();
     openSet(String(o.id), 'ext');
     return true;
@@ -992,8 +1003,12 @@
   }
   // wos:shown＝從收起來的狀態再打開；wos:uncovered＝蓋在上面的那一頁關掉了（例如從聊天室按「角色設定」回到這一頁）
   ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { if (!pending()) refreshLive(); }); });
-  document.addEventListener('wos:hidden', function () { if (S.edit && S.edit.dirty) keepWip(); });
-  window.addEventListener('pagehide', function () { if (S.edit && S.edit.dirty) keepWip(); });
+  function flushEdit() {
+    if (S.edit && (S.edit.wipPending || S.edit.wipFailed)) keepWip();
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushEdit(); });
+  document.addEventListener('wos:hidden', flushEdit);
+  window.addEventListener('pagehide', flushEdit);
   window.YWCharSet = { open: openSet, rebuild: rebuild, payloadOf: payloadOf, diff: diff };
   pending();
 
