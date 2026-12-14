@@ -7,7 +7,8 @@
   const SPR = window.NEON_SPR, MINI = window.NEON_MINI;
   const N = () => window.NNC;
   const ST = () => window.NEON_STORY || null;                       // 劇情引擎（neon/e/story.js）；沒載入時一切照舊
-  const ev = o => { const s = ST(); if (s && s.acted) { try { s.acted(o); } catch (e) { /* 劇情壞了也不能拖垮場所 */ } } };
+  const LF = () => window.NEON_LIFE || null;                        // 人生系統（neon/e/life.js）：正職、進修、看診的選項，居民聊到你的近況
+  const ev = o => { const s = ST(); if (s && s.acted) { try { s.acted(o); } catch (e) { /* 劇情壞了也不能拖垮場所 */ } } const f = LF(); if (f && f.acted) { try { f.acted(o); } catch (e) { /* 略過 */ } } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const money = v => 'N¥ ' + Math.round(v).toLocaleString('en-US');
@@ -765,7 +766,7 @@
   /* 劇情引擎給的額外選項：放在物件／人物卡片最上面，跟一般動作分開 */
   function storyActs(list) {
     if (!list || !list.length) return null;
-    return h('div', { class: 'nv-sacts' }, list.map(s => h('button', { class: 'nv-sact px', 'aria-disabled': s.why ? 'true' : 'false', onclick: () => { if (UI.busy) return; if (s.why) { N().sfx('error'); UI.res = { err: s.why }; card(); return; } N().sfx('click'); s.run(); } },
+    return h('div', { class: 'nv-sacts' }, list.map(s => h('button', { class: 'nv-sact px' + (s.cls ? ' ' + s.cls : ''), 'aria-disabled': s.why ? 'true' : 'false', onclick: () => { if (UI.busy) return; if (s.why) { N().sfx('error'); UI.res = { err: s.why }; card(); return; } N().sfx('click'); s.run(); } },
       [h('i', { text: s.tag || 'STORY' }), h('b', { text: s.t }), s.sub ? h('small', { text: s.sub }) : null, s.why ? h('em', { text: s.why }) : null])));
   }
   function card() {
@@ -785,7 +786,7 @@
       put(box, grid);
     } else if (UI.selNpc) {
       const q = UI.selNpc, p = q.p, vs = VS(), fr = vs.fr[p.n] || 0, lv = frLv(fr), talked = vs.ft[p.n] === l.day, gave = vs.gt[p.n] === l.day, e = NPCS[p.n], nm = p.n.split('・');
-      const lines = q.kind === 'work' ? p.lines : VLINE[q.kind].concat(p.lines), say = ST() && ST().npcSay ? ST().npcSay(p.n, q.kind) : '', line = say || lines[(fr + (talked ? 1 : 0)) % lines.length], nxt = FRL[lv + 1];
+      const lines = q.kind === 'work' ? p.lines : VLINE[q.kind].concat(p.lines), say = (ST() && ST().npcSay ? ST().npcSay(p.n, q.kind) : '') || (LF() && LF().npcSay ? LF().npcSay(p.n, q.kind) : ''), line = say || lines[(fr + (talked ? 1 : 0)) % lines.length], nxt = FRL[lv + 1];
       put(box, h('div', { class: 'nv-code', text: (DCODE[v.did] || '') + ' / PERSON' }), h('div', { class: 'nv-cn' }, [h('b', { text: nm[0] }), h('button', { class: 'nv-x', 'aria-label': '關閉', text: '×', onclick: () => { UI.selNpc = null; UI.gift = false; card(); } })]),
         h('div', { class: 'nv-chips' }, [nm[1] ? h('span', null, [h('b', { text: nm.slice(1).join('・') })]) : null, h('span', { class: 'fr' }, [h('b', { text: FRL[lv][1] }), nxt ? '　' + fr + '/' + nxt[0] : '']), h('span', null, [KIND[q.kind]])]),
         h('p', { class: 'nv-say', text: '「' + line + '」' }));
@@ -809,7 +810,8 @@
         h('p', { class: 'nv-desc', text: r.desc || v.desc || v.sub || '' }),
         (() => { const t = ST() && ST().hereHint ? ST().hereHint(v, r) : ''; return t ? h('p', { class: 'nv-shint', text: t }) : null; })(),
         h('div', { class: 'nv-chips' }, [h('span', { class: closed ? 'warn' : '' }, [closed ? '已打烊' : '營業中', ' ', h('b', { text: v.open && !(v.open[0] === 0 && v.open[1] >= 24) ? hh(v.open[0]) + '～' + hh(v.open[1]) : '全天' })]), h('span', null, ['探索 ', h('b', { text: d + '/' + t })]), v.fee ? h('span', null, ['入場 ', h('b', { text: money(v.fee) })]) : null,
-          j && j.n ? h('span', { class: 'fr' }, ['資歷 ', h('b', { text: RANKS[rk][1] }), nxr ? '　' + j.n + '/' + nxr[0] : '　×' + RANKS[rk][2]]) : null, regular(v) ? h('span', { class: 'fr' }, [h('b', { text: '熟客九折' })]) : null]));
+          j && j.n ? h('span', { class: 'fr' }, ['資歷 ', h('b', { text: RANKS[rk][1] }), nxr ? '　' + j.n + '/' + nxr[0] : '　×' + RANKS[rk][2]]) : null, regular(v) ? h('span', { class: 'fr' }, [h('b', { text: '熟客九折' })]) : null]),
+        storyActs(LF() && LF().venueActs ? LF().venueActs(v, r) : null));
       if (v.rooms.length > 1) put(box, h('div', { class: 'nv-rooms', role: 'group', 'aria-label': '房間' }, v.rooms.map((q, i) => { const lock = i > 0 && roomLock(v, q); return h('button', { class: 'nv-rm' + (i === UI.ri ? ' on' : '') + (lock ? ' lock' : ''), 'aria-current': i === UI.ri ? 'true' : null, title: lock || null, onclick: () => { if (!UI.busy) goRoom(i); } }, [h('small', { text: (i + 1) + '' }), q.n, lock ? h('em', { text: '未開放' }) : null]); })));
       put(box, h('p', { class: 'nv-tip', text: keys ? '← → 走動，走到東西旁邊按 E 互動，數字鍵選動作，Esc 返回。有黃色小點的是還沒碰過的東西。' : '點物件看能做什麼，點地板走過去，走到門邊可以換房間。有黃色小點的是還沒碰過的東西。' }),
         here.length ? h('div', { class: 'nv-people' }, here.map(q => h('button', { class: 'btn-s px', onclick: () => pickNpc(q), text: '和' + q.p.n.split('・')[0] + '說話' }))) : null,
@@ -1180,6 +1182,7 @@
     flag: (k, val) => { const f = VS().f; if (val !== undefined) f[k] = val; return f[k]; }, visits: (did, vid) => VS().v[did + '/' + vid] || 0, met: () => Object.keys(VS().met).length, metNames: () => { build(); return Object.keys(VS().met).filter(n => NPCS[n]); },
     _run: run, _blocked: blocked, _goRoom: goRoom, _roomLock: (v, i) => roomLock(v, v.rooms[i]),
     _ui: () => (UI.root ? { ri: UI.ri, room: room().id, px: UI.px, busy: UI.busy, near: UI.near ? UI.near.n : null, people: people().map(q => ({ n: q.p.n, kind: q.kind })) } : null),
+    refresh: () => { if (UI.root) { top(); card(); } }, here: () => (UI.root && UI.v ? { did: UI.v.did, vid: UI.v.id, n: UI.v.n } : null),
     _ranks: RANKS, _frl: FRL
   };
 })();

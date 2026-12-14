@@ -1129,6 +1129,10 @@ body.nc-bg :is(#s-model, #s-preset) { background: linear-gradient(rgba(5, 3, 20,
 <script src="neon/e/s-green.js" defer></script>
 <script src="neon/e/s-seawall.js" defer></script>
 <script src="neon/e/s-fest.js" defer></script>
+<!-- 人生系統：正職、進修、人生檔案、霓圈（docs/neon-city/entry-life.md） -->
+<link rel="stylesheet" href="neon/e/life.css">
+<script src="neon/e/life-data.js" defer></script>
+<script src="neon/e/life.js" defer></script>
 <script>/* 簡體中文時載入 yw-hans.js */ try { if (localStorage.getItem('warmth.lang') === 'zh-Hans') { var _h = document.createElement('script'); _h.src = '../yw-hans.js'; document.head.appendChild(_h); } } catch (e) {}</script>
 </head>
 <body data-screen="login">
@@ -22427,7 +22431,8 @@ window.NC3D = new NC();
       x: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7', msg: 'M4 5h16v11H9l-5 4z', cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', news: 'M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 13h7',
       card: 'M3 6h18v12H3zM7 10a2 2 0 1 0 0 0.1M11 10h6M11 14h4', star: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z',
       train: 'M6 4h12v11a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3zM6 10h12M9 21l1.5-3M15 21l-1.5-3M9 14h.1M15 14h.1', taxi: 'M5 11l2-5h10l2 5M4 11h16v6H4zM7 17v2M17 17v2M8 14h.1M16 14h.1',
-      walk: 'M13 4a1.5 1.5 0 1 0 0 .1M10 21l2-6 3 2v4M12 15l-1-5 4 2 2 3M11 10l-3 2-1 3', play: 'M8 5l11 7-11 7z', user: 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21a8 8 0 0 1 16 0'
+      walk: 'M13 4a1.5 1.5 0 1 0 0 .1M10 21l2-6 3 2v4M12 15l-1-5 4 2 2 3M11 10l-3 2-1 3', play: 'M8 5l11 7-11 7z', user: 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21a8 8 0 0 1 16 0',
+      brief: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16', cap: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5M22 9v6', sprout: 'M12 21v-9M12 12c0-4 3-7 7-7 0 4-3 7-7 7zM12 14c0-3-2-5-5-5 0 3 2 5 5 5'
     };
     function icon(k) { const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'ic'); p.setAttribute('d', ICON[k] || ICON.star); s.append(p); return s; }
 
@@ -22452,7 +22457,7 @@ window.NC3D = new NC();
     const dZone = id => CITY3D.ZONES.find(z => z.id === id) || CITY3D.ZONES[0];
     const LIFE0 = () => ({ v: 1, nick: '', gender: '', genderCustom: '', birthplace: 'local', lang: 'zh', voice: 'clear', bg: 'newcomer', career: 'free', randomLife: false, model: '', preset: '', photo: '', cno: 0, level: 1,
       district: '', residence: '', entered: false, money: 20000, day: 1, min: 540, weather: 'clear', st: { energy: 82, hunger: 68, mood: 72, hygiene: 80 }, flags: {}, log: [], npc: {}, inv: { snack: 2 }, vs: {}, story: {},
-      talent: '', attrs: {}, origin: '', upbring: '', sur: '', given: '', lamp: 1, lampTone: 'warm', curtain: false, plant: { water: 60, grow: 0 }, pet: { fed: 60, joy: 60 }, msgs: [], loc: 'home', px: 640, music: false, playlist: 0, pcfg: null, skill: {}, home: null, homeView: '', recipes: [], album: [] });
+      talent: '', attrs: {}, origin: '', upbring: '', sur: '', given: '', lamp: 1, lampTone: 'warm', curtain: false, plant: { water: 60, grow: 0 }, pet: { fed: 60, joy: 60 }, msgs: [], loc: 'home', px: 640, music: false, playlist: 0, pcfg: null, skill: {}, home: null, homeView: '', recipes: [], album: [], lf: {} });
     function cleanLifeImpl(o) {
       const d = LIFE0(); if (!o || typeof o !== 'object') return d;
       for (const k of Object.keys(d)) if (o[k] !== undefined && o[k] !== null && typeof o[k] === typeof d[k]) d[k] = o[k];
@@ -22916,6 +22921,7 @@ window.NC3D = new NC();
       l.min = m;
       if (Math.random() < hrs * 0.12) { const r = Math.random(); l.weather = r < 0.62 ? 'clear' : r < 0.85 ? 'rain' : 'fog'; }
       if (window.NEON_STORY) { try { window.NEON_STORY.tick(); } catch (e) { /* 劇情壞了也不能卡住時間 */ } }
+      if (window.NEON_LIFE) { try { window.NEON_LIFE.tick(o); } catch (e) { /* 人生系統壞了也不能卡住時間 */ } }
     }
     function doAct(objId, act, from) {
       const l = L(), ok = act.need ? act.need(l) : true;
@@ -24993,7 +24999,7 @@ window.NC3D = new NC();
       msg(f, t) { const l = L(); l.msgs.push({ f, t, d: l.day, r: 0 }); save(); hudSync(); },
       /* 給場所引擎（neon/e/venue.js）用：時間流逝、走路與待機動畫、換畫面、背包物品名稱 */
       pass: (m, o) => passTime(m, o), refresh: () => { hudSync(); if (S.screen === 'city') renderLoc(); }, go: (s, o) => go(s, o),
-      transit: () => openTransit(), estate: () => HOME.estate(), item: (k, n) => { if (!ITEM[k]) ITEM[k] = n; },
+      transit: k => openTransit(k), phone: app => openPhone(app), estate: () => HOME.estate(), item: (k, n) => { if (!ITEM[k]) ITEM[k] = n; },
       idleMs: D.WALK ? D.WALK.IDLE_MS : 120, idleN: D.WALK ? D.WALK.IDLE_N : 1,
       frame(kind, v, f, dir, ex, a) { if (!D.WALK) return null; const c = document.createElement('canvas'); try { put(c, kind === 'walk' ? D.WALK.frame(a || S.a, dir, f & 7, v) : D.WALK.idle(a || S.a, v, f, ex || 'smile')); } catch (e) { return null; } return c; },
       /* 場所裡的路人：長相隨機（呼叫端先把亂數固定住，同一個人每次都一樣），穿著照身分給（sp.wear）；sp.male 用男生骨架與男生髮型，sp.elder 白髮 */
@@ -25072,9 +25078,9 @@ window.NC3D = new NC();
       box.append(top);
       if (!phoneApp) {
         const g = h('div', { class: 'pn-apps' });
-        const APPS = [['map', '地圖', 'map'], ['msg', '訊息', 'msg'], ['story', '故事', 'book'], ['cal', '行事曆', 'cal'], ['feed', '霓圈', 'news'], ['card', '市民證', 'card'], ['note', '人生手帳', 'book'], ['bag', '背包', 'bag'], ['people', '通訊錄', 'user'], ['resume', '履歷', 'shirt'], ['works', '我的作品', 'star'], ['starlight', 'STARLIGHT', 'star'], ['estate', '房產', 'home'], ['cfg', '設定', 'gear']];
-        for (const [k, n, ic] of APPS) { if (k === 'story' && !window.NEON_STORY) continue; g.append(h('button', { class: 'pn-app' + ((k === 'msg' && l.msgs.some(m => !m.r)) || (k === 'story' && window.NEON_STORY.badge()) ? ' badge' : ''), onclick: () => { if (k === 'cfg') { openCfg(); return; } if (k === 'starlight') { $('#phone').hidden = true; if (window.STARLIGHT) window.STARLIGHT.open(); return; } if (k === 'estate') { $('#phone').hidden = true; HOME.estate(); return; } phoneApp = k; phoneDraw(); SFX('click'); } }, [icon(ic), h('span', { text: n })])); }
-        box.append(h('p', { class: 'pn-hello', text: (window.NEON_STORY ? window.NEON_STORY.dayLabel() : '第 ' + l.day + ' 天') + '・' + dName(l.district) }), g); return;
+        const APPS = [['map', '地圖', 'map'], ['msg', '訊息', 'msg'], ['story', '故事', 'book'], ['cal', '行事曆', 'cal'], ['work', '工作', 'brief'], ['school', '進修', 'cap'], ['life', '人生', 'sprout'], ['feed', '霓圈', 'news'], ['card', '市民證', 'card'], ['note', '人生手帳', 'book'], ['bag', '背包', 'bag'], ['people', '通訊錄', 'user'], ['resume', '履歷', 'shirt'], ['works', '我的作品', 'star'], ['starlight', 'STARLIGHT', 'star'], ['estate', '房產', 'home'], ['cfg', '設定', 'gear']];
+        for (const [k, n, ic] of APPS) { if (k === 'story' && !window.NEON_STORY) continue; if ((k === 'work' || k === 'school' || k === 'life') && !window.NEON_LIFE) continue; g.append(h('button', { class: 'pn-app' + ((k === 'msg' && l.msgs.some(m => !m.r)) || (k === 'story' && window.NEON_STORY.badge()) || (window.NEON_LIFE && window.NEON_LIFE.badge(k)) ? ' badge' : ''), onclick: () => { if (k === 'cfg') { openCfg(); return; } if (k === 'starlight') { $('#phone').hidden = true; if (window.STARLIGHT) window.STARLIGHT.open(); return; } if (k === 'estate') { $('#phone').hidden = true; HOME.estate(); return; } phoneApp = k; phoneDraw(); SFX('click'); } }, [icon(ic), h('span', { text: n })])); }
+        box.append(h('p', { class: 'pn-hello', text: (window.NEON_STORY ? window.NEON_STORY.dayLabel() : '第 ' + l.day + ' 天') + '・' + dName(l.district) })); if (window.NEON_LIFE) { const td = window.NEON_LIFE.todayEl(); if (td) box.append(td); } box.append(g); return;
       }
       const back = h('button', { class: 'link pn-back', onclick: () => { phoneApp = ''; phoneDraw(); } }, ['‹ 返回']), body = h('div', { class: 'pn-body' });
       box.append(back, body);
@@ -25083,6 +25089,8 @@ window.NC3D = new NC();
       else if (phoneApp === 'story' && window.NEON_STORY) { body.append(h('h3', { text: '故事' }), window.NEON_STORY.journalEl()); }
       else if (phoneApp === 'cal' && window.NEON_STORY) { body.append(h('h3', { text: '行事曆' }), window.NEON_STORY.calendarEl()); }
       else if (phoneApp === 'cal') { body.append(h('h3', { text: '行事曆' }), h('div', { class: 'pn-msg' }, [h('b', { text: '第 3 天 14:00' }), h('p', { text: '星港冬季音樂祭說明會（全息演唱會場，建設中）' })]), h('div', { class: 'pn-msg' }, [h('b', { text: '每週二、五 20:00' }), h('p', { text: '倒垃圾（一樓回收間）' })])); }
+      else if ((phoneApp === 'work' || phoneApp === 'school' || phoneApp === 'life') && window.NEON_LIFE) { body.append(h('h3', { text: { work: '工作', school: '進修', life: '人生' }[phoneApp] }), window.NEON_LIFE.panel(phoneApp)); }
+      else if (phoneApp === 'feed' && window.NEON_LIFE) { body.append(h('h3', { text: '霓圈・NEON CIRCLE' }), window.NEON_LIFE.feedEl()); }
       else if (phoneApp === 'feed') { body.append(h('h3', { text: '霓圈・STARPORT DAILY' })); NEWS.forEach((n, i) => body.append(h('div', { class: 'pn-msg' }, [h('small', { text: n[1] + '・' + pad2(9 + i) + ':00' }), h('b', { text: n[0] }), h('p', { text: n[2] })]))); body.append(h('p', { class: 'note', text: '遊戲內虛構新聞。' })); }
       else if (phoneApp === 'card') { body.append(holoCard('issued')); paint(); body.append(h('button', { class: 'btn px', text: '查看並下載', onclick: () => { closePhone(); go('card'); } })); }
       else if (phoneApp === 'note') { body.append(h('h3', { text: '人生手帳' })); for (const e of l.log.slice().reverse().slice(0, 30)) body.append(h('div', { class: 'pn-log' }, [h('small', { class: 'tech', text: 'D' + e.d + ' ' + fmtMin(e.m) }), h('span', { text: e.t })])); }
@@ -25176,7 +25184,7 @@ window.NC3D = new NC();
       else for (const p of PLACES[id] || []) { const open = placeOpen(p), soon = p[3] === 'soon';
         list.append(h('button', { class: 'pl-card px' + (soon ? ' soon' : ''), onclick: () => openPlace(id, p) }, [h('b', { text: p[1] }), h('small', { text: p[2] }), h('span', { class: 'pl-tag' + (open ? ' on' : ''), text: soon ? '建設中' : open ? '營業中' : '休息中（' + p[4] + ':00 開）' })])); }
       const npcs = h('div', { class: 'pl-npc' }); for (const nid of ['ritsu', 'chika']) { const w = npcWhere(nid); if (w && w.d === id) { const cv = h('canvas', { width: FS, height: FS, 'aria-hidden': 'true' }); try { put(cv, D.render(npcA(nid), { view: D.VIEWS.face, expr: 'calm', face: {} })); } catch (e) { /* 略過 */ } npcs.append(h('button', { class: 'npc-chip px', onclick: () => talkNpc(nid) }, [cv, h('span', null, [h('b', { text: NPC[nid].n }), h('small', { text: w.what })])])); } }
-      dv.append(h('div', { class: 'dv-panel glass' }, [h('p', { class: 'tech reg-kicker', text: dZone(id).en }), h('h2', { text: dName(id) }), h('p', { class: 'lead', text: DINFO[id].desc }), npcs.childElementCount ? h('span', { class: 'lbl', text: '附近的人' }) : null, npcs.childElementCount ? npcs : null, h('span', { class: 'lbl', text: '可探索地點' }), list,
+      dv.append(h('div', { class: 'dv-panel glass' }, [h('p', { class: 'tech reg-kicker', text: dZone(id).en }), h('h2', { text: dName(id) }), h('p', { class: 'lead', text: DINFO[id].desc }), window.NEON_LIFE ? window.NEON_LIFE.todayEl() : null, npcs.childElementCount ? h('span', { class: 'lbl', text: '附近的人' }) : null, npcs.childElementCount ? npcs : null, h('span', { class: 'lbl', text: '可探索地點' }), list,
         h('div', { class: 'dv-acts' }, [h('button', { class: 'btn px', onclick: () => openTransit('home') }, [icon('home'), '回家']), h('button', { class: 'btn px', onclick: () => openTransit() }, [icon('train'), '搭車去別區'])])]));
     }
     function openPlace(did, p) {

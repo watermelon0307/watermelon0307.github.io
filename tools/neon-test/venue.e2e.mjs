@@ -52,6 +52,7 @@ async function boot(page, did, min) {
   await page.waitForFunction(() => window.__go && window.NNC && window.NEON_VENUES && window.NEON_MINI, null, { timeout: 30000 });
   await page.evaluate(([did, min]) => {
     const l = window.NNC.life(); Object.assign(l, { entered: true, district: did, residence: '測試公寓', loc: 'district:' + did, min, money: 20000, day: 1, weather: 'clear' });
+    window.__lifeOff = true;                                     // 人生系統（life.js）的週帳單、缺勤不要混進這裡量的收入
     l.st = { energy: 90, hunger: 80, mood: 70, hygiene: 80 }; window.NNC.save(); window.__go('city');
     /* 測試共用：把一個動作需要的條件都備齊（時間、物品、旗標、技能、數值、物件狀態），並清掉每日次數 */
     window.__prep = (ven, ob, a) => {
