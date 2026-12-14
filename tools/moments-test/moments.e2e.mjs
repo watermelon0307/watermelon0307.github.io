@@ -565,6 +565,38 @@ async function run() {
   ok(!hits.length, '畫面上看不到任何示範好友的名字', hits);
   await shot(p, 'feed-after-delete');
 
+  if (process.argv.includes('--menu')) {
+    p.setDefaultTimeout(6500);
+    const id = await fr.evaluate(() => {
+      const i = WOS.instance(), d = i.state.data, id = d.seq + 1;
+      const base = { t:'text', text:'快捷測試內容', imgs:[], likes:[], comments:[], hide:[], seen:[], at:Date.now() };
+      i.setData(d=>({...d, seq:id+1, posts:[{...base,id,by:i.NPCS[0],vis:0},{...base,id:id+1,by:'me',vis:2},...d.posts]}));
+      return id;
+    });
+    const card = n=>fr.locator('article[data-moment="'+n+'"]:visible').first();
+    const menu = fr.locator('.warmth-context');
+    await card(id).press('Shift+F10');
+    await menu.getByText('收藏').click();
+    ok(await fr.evaluate(id=>WOS.instance().state.data.saved[id],id),'鍵盤收藏角色動態');
+    await card(id).dispatchEvent('contextmenu');
+    await menu.getByText('取消收藏').click();
+    await card(id+1).dispatchEvent('contextmenu');
+    ok(await menu.locator('[aria-disabled=true]').count()===2,'私人動態不可快捷分享或回報自己');
+    await menu.getByText('隱藏').click();
+    await card(id+1).waitFor({state:'detached'});
+    ok(await fr.evaluate(id=>WOS.instance().gPosts('fold').some(p=>p.id===id),id+1),'隱藏可在折疊區找回');
+    await card(id).dispatchEvent('contextmenu');
+    await menu.getByText('分享').click();
+    await fr.locator('[role=dialog][aria-label="分享"]').waitFor();
+    ok(await fr.evaluate(id=>WOS.instance().state.arg===id,id),'分享面板對應指定動態');
+    await fr.evaluate(()=>WOS.instance().setState({sheet:'',arg:null}));
+    await card(id).dispatchEvent('contextmenu');
+    await menu.getByText('回報').click();
+    const fb=p.frameLocator('iframe[src*="Feedback.html"]').last();
+    ok(await fb.locator('#fbtitle').inputValue()==='朋友圈動態回報' && await fb.locator('#fbbody').inputValue()==='', '回報只預填標題');
+    ok(!errs.length,'沒有頁面錯誤',errs);
+    return;
+  }
   // 「誰會發動態」
   await fr.evaluate(() => { const I = WOS.instance(); I.cfgSet('mode', 1); I.setState({ panel: 'rules' }); });
   await sleep(500);
