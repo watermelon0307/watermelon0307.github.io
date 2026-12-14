@@ -311,5 +311,50 @@
       "shangqinghua": "採原著小說相認後的尚清華，未在已核對的動畫分集與精彩片段圖片中確認其形貌",
       "mobei": "採原著小說北疆繼承人時期，尚未找到可確認為漠北君的動畫截圖"
     }
+  },
+  "aotu": {
+    "title": "凹凸世界",
+    "en": "AOTU World",
+    "author": "七創社",
+    "credit": "七創社原創動畫",
+    "count": 3,
+    "chapters": true,
+    "world": "scifi",
+    "portraitSide": {},
+    "portraitFocus": {
+      "grey": 85,
+      "godrose": 86
+    },
+    "imageCredit": "頭像採用 B 站《凹凸世界》動畫分集圖片，日語配音依朝日放送節目表，年齡、生日、身高與血型參考日語維基百科人物表，尚未逐項核實設定集",
+    "labels": {
+      "s1_12": "第一季第 12 集",
+      "s1_19": "第一季第 19 集",
+      "s1_20": "第一季第 20 集"
+    },
+    "sources": {
+      "s1_12": "https://i2.hdslb.com/bfs/archive/c43e0bc0c2556430a68bb34121b400c3830c56f1.jpg",
+      "s1_19": "https://i2.hdslb.com/bfs/archive/da9b3e638fb163c980870d37d8c5957e27350c1d.jpg",
+      "s1_20": "https://i1.hdslb.com/bfs/archive/a8c0408bcebc689e9b8c06b505c9f34832604619.jpg"
+    },
+    "profiles": {
+      "king": {
+        "cast": "柿原徹也",
+        "birthday": "11-25",
+        "height": "161 cm",
+        "blood": "B"
+      },
+      "grey": {
+        "cast": "安部亮馬",
+        "birthday": "12-14",
+        "height": "173 cm",
+        "blood": "A"
+      },
+      "godrose": {
+        "cast": "前田誠二",
+        "birthday": "07-28",
+        "height": "163 cm",
+        "blood": "B"
+      }
+    }
   }
 }

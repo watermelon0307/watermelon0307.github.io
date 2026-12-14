@@ -521,3 +521,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 沈清秋 | /avatars/svsss-qingqiu.jpg | [第 9 集](https://newpic.wetvinfo.com/vpic_cover/z00348ifdti/z00348ifdti_hz.jpg/1280) |
 | 洛冰河 | /avatars/svsss-binghe.jpg | [第 8 集精彩片段 4](https://newpic.wetvinfo.com/vpic_cover/i00348r1ndf/i00348r1ndf_hz.jpg/1280) |
 | 柳清歌 | /avatars/svsss-qingge.jpg | [第 6 集精彩片段 3](https://newpic.wetvinfo.com/vpic_cover/b0034zqfdsh/b0034zqfdsh_hz.jpg/1280) |
+
+## 凹凸世界・金、格瑞、嘉德羅斯角色頭像
+
+[朝日放送節目表](https://www.asahi.co.jp/anime/aotu/)列出日語配音。[日語維基百科人物表](https://ja.wikipedia.org/wiki/凹凸世界)供年齡、生日、身高及血型參考，未逐項核實原作設定集。心理、對話及短篇為二創。圖片取自七創社《凹凸世界》在 B 站的動畫分集原圖。權利歸原權利人，公開再散布權利尚未核實，不適用本專案授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 金 | /avatars/aotu-king.jpg | [第一季第 12 集](https://i2.hdslb.com/bfs/archive/c43e0bc0c2556430a68bb34121b400c3830c56f1.jpg) |
+| 格瑞 | /avatars/aotu-grey.jpg | [第一季第 19 集](https://i2.hdslb.com/bfs/archive/da9b3e638fb163c980870d37d8c5957e27350c1d.jpg) |
+| 嘉德羅斯 | /avatars/aotu-godrose.jpg | [第一季第 20 集](https://i1.hdslb.com/bfs/archive/a8c0408bcebc689e9b8c06b505c9f34832604619.jpg) |

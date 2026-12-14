@@ -69,6 +69,8 @@ img[src$="/avatars/tgcf-fengxin.jpg"] { object-position: 17% center; }
 img[src$="/avatars/tgcf-muqing.jpg"] { object-position: 39% center; }
 img[src$="/avatars/svsss-qingqiu.jpg"] { object-position: 40% center; }
 img[src$="/avatars/svsss-qingge.jpg"] { object-position: 34% center; }
+img[src$="/avatars/aotu-grey.jpg"] { object-position: 85% center; }
+img[src$="/avatars/aotu-godrose.jpg"] { object-position: 86% center; }
 /* 直式封面依人物眼睛所在位置微調，讓橫幅劇照中的五官留在畫面內。 */
 .hb-dcov img.fg[src$="/avatars/dn-light.jpg"] { object-position: 26% center; }
 .hb-dcov img.fg[src$="/avatars/kami-nanami.webp"] { object-position: 72% center; }
