@@ -761,6 +761,7 @@
   function openLab() {
     var owner = S.cid;
     var html = '<p class="mm-st">防 OOC 實驗室 · ' + esc(S.ch.name) + '</p><p>請在相同情境下取得兩組回答，再貼回人工比對。這裡不呼叫模型。關閉前請匯出，內容不會自動儲存。</p>';
+    html += '<label class="mm-field"><span>載入同角色的上次報告，用 B 回答作為新基準</span><input id="lab-import" type="file" accept=".json"></label><div id="lab-diff" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>';
     html += '<label class="mm-field"><span>檢查項目</span><select id="lab-case">' + labCases.map(function (row, i) {
       return '<option value="' + i + '">' + row[0] + '</option>';
     }).join('') + '</select></label><label class="mm-field"><span>測試場景（可自訂）</span><textarea id="lab-question" maxlength="2000"></textarea></label><p id="lab-help"></p>';
@@ -771,6 +772,7 @@
         '<label class="mm-field"><span>人工審核</span><select id="lab-verdict-' + side + '"><option>待審核</option><option>符合</option><option>偏離</option></select></label>' +
         '<label class="mm-field"><span>判斷原因與改善建議</span><textarea id="lab-note-' + side + '"></textarea></label></fieldset>';
     });
+    html += '<p><label><input id="lab-snapshot" type="checkbox"> 在檔案中附上目前人設、個性、職業、背景、關係與說話設定原文，供下次比對。請妥善保管。</label></p>';
     html += '<button class="mm-btn gold" id="lab-export">匯出比較結果（JSON）</button>';
     openSheet(html, '防 OOC 實驗室');
     function field(id) { return sheetWrap.querySelector('#lab-' + id); }
@@ -793,6 +795,50 @@
       });
       update();
     };
+    var labels = { persona: '人設', personality: '個性', occupation: '職業', background: '背景', relation: '關係',
+      'speech.callUser': '稱呼', 'speech.notes': '說話方式', 'speech.catchphrases': '口頭禪', 'speech.length': '句長' };
+    function snapshot() {
+      var values = {};
+      Object.keys(labels).forEach(function (key) {
+        var v = key.split('.').reduce(function (obj, part) { return obj && obj[part]; }, S.ch.data);
+        values[key] = v == null ? '' : typeof v === 'string' ? v : JSON.stringify(v);
+      });
+      return values;
+    }
+    var picker = field('import');
+    picker.onchange = async function () {
+      var file = picker.files[0];
+      picker.value = '';
+      if (!file) return;
+      if (file.size > 2097152) return toast('請選擇 2 MB 以內的比較報告');
+      try {
+        var report = JSON.parse(await file.text());
+        if (!picker.isConnected || owner !== S.cid) return;
+        if (report.characterId !== owner) return toast('只能載入這位角色的報告');
+        var index = labCases.findIndex(function (row) { return row[0] === report.dimension; });
+        var prev = report.responses[1];
+        if (index < 0 || prev.side !== 'B' || ![report.question, prev.answer, prev.version].every(function (v) {
+          return typeof v === 'string' && v.trim();
+        }) || report.question.length > 2000 || prev.version.length > 160) throw Error();
+        var now = snapshot(), old = report.settingsSnapshot;
+        var diff = old && Object.keys(labels).filter(function (key) {
+          if (typeof old[key] !== 'string') throw Error();
+          return old[key] !== now[key];
+        });
+        if (!confirm('以舊報告的 B 作為這次的 A，覆蓋目前題目及回答？')) return;
+        field('case').value = field('case').dataset.last = String(index);
+        update();
+        field('question').value = report.question;
+        field('version-A').value = prev.version;
+        field('answer-A').value = prev.answer;
+        field('verdict-A').value = ['符合', '偏離'].includes(prev.review) ? prev.review : '待審核';
+        field('note-A').value = typeof prev.notes === 'string' ? prev.notes : '';
+        field('version-B').value = field('answer-B').value = field('note-B').value = '';
+        field('verdict-B').selectedIndex = 0;
+        field('diff').textContent = !diff ? '舊報告未附設定，僅載入題目和回答。' : !diff.length ? '比對的九項設定均相同。' :
+          diff.map(function (key) { return labels[key] + '（上次 → 目前）\n' + (old[key] || '未設定') + ' → ' + (now[key] || '未設定'); }).join('\n\n');
+      } catch (err) { toast('報告格式不符，請選擇實驗室匯出的 JSON'); }
+    };
     field('export').onclick = function () {
       if (S.cid !== owner) return toast('角色已切換，請重新開啟');
       var row = labCases[field('case').value], question = field('question').value;
@@ -802,8 +848,9 @@
       });
       if (!question.trim() || responses.some(function (r) { return !r.version.trim() || !r.answer.trim(); })) return toast('請填寫場景、兩組版本與回答');
       if (responses.some(function (r) { return r.review === '偏離' && !r.notes.trim(); })) return toast('請補充偏離原因與改善建議');
-      download('WARMTH-OOC.json', JSON.stringify({ characterId: owner, date: new Date().toISOString(),
-        dimension: row[0], question: question, setting: row[2], guidance: row[3], responses: responses }, null, 2), 'application/json');
+      if (!download('WARMTH-OOC.json', JSON.stringify({ characterId: owner, date: new Date().toISOString(),
+        settingsSnapshot: field('snapshot').checked ? snapshot() : undefined,
+        dimension: row[0], question: question, setting: row[2], guidance: row[3], responses: responses }, null, 2), 'application/json')) toast('無法下載，請重試');
     };
   }
   function openSheet(html, label) {

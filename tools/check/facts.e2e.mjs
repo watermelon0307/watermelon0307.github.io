@@ -241,6 +241,28 @@ try {
   assert.deepEqual(report.responses.map(r => r.answer), ['書店', '公園']);
   assert.equal(report.responses[1].review, '偏離');
   assert.match(report.responses[1].notes, /地點錯誤/);
+  assert.equal(report.settingsSnapshot, undefined);
+  await frame.locator('#lab-snapshot').check();
+  const withSettings = page.waitForEvent('download');
+  await frame.locator('#lab-export').click();
+  const baseline = JSON.parse(await readFile(await (await withSettings).path(), 'utf8'));
+  assert.equal(baseline.settingsSnapshot.persona, '咖啡店店員');
+  assert.equal(Object.keys(baseline.settingsSnapshot).length, 9);
+  const loadReport = data => frame.locator('#lab-import').setInputFiles({
+    name: 'previous.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data))
+  });
+  await loadReport({ ...baseline, characterId: result.secondId });
+  await frame.getByText('只能載入這位角色的報告').waitFor();
+  assert.equal(await frame.locator('#lab-answer-A').inputValue(), '書店');
+  baseline.settingsSnapshot.persona = '<b>舊人設</b>';
+  page.once('dialog', d => d.accept());
+  await loadReport(baseline);
+  await frame.getByText('人設（上次 → 目前）', { exact: false }).waitFor();
+  assert.match(await frame.locator('#lab-diff').textContent(), /<b>舊人設<\/b> → 咖啡店店員/);
+  assert.equal(await frame.locator('#lab-diff b').count(), 0);
+  assert.equal(await frame.locator('#lab-answer-A').inputValue(), '公園');
+  assert.equal(await frame.locator('#lab-answer-B').inputValue(), '');
+  assert.equal(await frame.locator('#lab-question').inputValue(), report.question);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {
