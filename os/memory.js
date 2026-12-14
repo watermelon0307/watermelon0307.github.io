@@ -768,9 +768,10 @@
     var optional = { background: '背景', relation: '關係', speech: '說話方式' };
     ['A', 'B'].forEach(function (side) {
       html += '<fieldset><legend>回答 ' + side + '</legend>' +
-        '<p>固定載入名稱、人設、個性與職業。勾選其他設定，拖曳或用箭頭排序。</p><div id="lab-order-' + side + '">' +
+        '<p>固定載入名稱、人設、個性與職業。勾選其他設定，拖曳或用箭頭排序。權重會寫入提示詞，實際效果依模型而異。</p><div id="lab-order-' + side + '">' +
         Object.keys(optional).map(function (key) {
           return '<div class="mm-line" draggable="true" data-block="' + key + '"><label class="tx"><input type="checkbox" checked id="lab-' + key + '-' + side + '"> ' + optional[key] + '</label>' +
+            '<select aria-label="' + optional[key] + '權重" id="lab-weight-' + key + '-' + side + '"><option value="low">參考</option><option value="normal" selected>一般</option><option value="high">強調</option></select>' +
             '<button class="mm-btn sm" aria-label="上移' + optional[key] + '">↑</button><button class="mm-btn sm" aria-label="下移' + optional[key] + '">↓</button></div>';
         }).join('') + '</div>' +
         '<label class="mm-field"><span>模型、角色與提示詞版本</span><input id="lab-version-' + side + '" maxlength="160"></label>' +
@@ -797,6 +798,11 @@
     }
     field('question').addEventListener('input', resetPreview);
     field('case').addEventListener('change', resetPreview);
+    function blockWeights(side) {
+      return Object.fromEntries(Object.keys(optional).map(function (key) {
+        return [key, field('weight-' + key + '-' + side).value];
+      }));
+    }
     function blockOrder(side) {
       return Array.from(field('order-' + side).children, function (row) { return row.dataset.block; });
     }
@@ -822,7 +828,7 @@
       return Object.keys(optional).filter(function (key) { return !field(key + '-' + side).checked; });
     }
     ['A', 'B'].forEach(function (side) {
-      Object.keys(optional).forEach(function (key) { field(key + '-' + side).onchange = resetPreview; });
+      Object.keys(optional).forEach(function (key) { field('weight-' + key + '-' + side).onchange = field(key + '-' + side).onchange = resetPreview; });
     });
     field('preview').onclick = field('preview-B').onclick = async function () {
       var side = this.id === 'lab-preview' ? 'A' : 'B';
@@ -832,7 +838,7 @@
       target.textContent = '正在整理預覽…';
       try {
         var result = await api('/api/characters/' + encodeURIComponent(owner) + '/ooc-lab', {
-          method: 'POST', body: { preview: true, question: question, omitted: omitted(side), order: blockOrder(side) }
+          method: 'POST', body: { preview: true, question: question, omitted: omitted(side), order: blockOrder(side), weights: blockWeights(side) }
         });
         if (!target.isConnected || ticket !== previewId || owner !== S.cid) return;
         target.textContent = side + ' · ' + (result.blocked ? result.blocked + '\n' : '') + '本機預覽 · 偵測到敏感資料時會停止測試。Token 為估算值，不含服務額外規則。\n\n' +
@@ -904,7 +910,7 @@
         this.textContent = '等待模型回答…';
         try {
           var result = await api('/api/characters/' + encodeURIComponent(owner) + '/ooc-lab', {
-            method: 'POST', body: { confirmed: true, question: question, providerId: provider.value, omitted: omitted(side), order: blockOrder(side) }
+            method: 'POST', body: { confirmed: true, question: question, providerId: provider.value, omitted: omitted(side), order: blockOrder(side), weights: blockWeights(side) }
           });
           if (!this.isConnected || S.cid !== owner) return;
           if (result && result.blocked) {
@@ -917,6 +923,7 @@
           bindAnswer(side, 'model', snapshot(result.profile));
           origins[side].omitted = result.omitted;
           origins[side].order = result.order;
+          origins[side].weights = result.weights;
           field('version-' + side).value = result.version;
           field('verdict-' + side).selectedIndex = 0;
           field('note-' + side).value = '';
@@ -958,6 +965,11 @@
         origins = {};
         bindAnswer('A', 'import', old ? Object.fromEntries(Object.keys(labels).map(function (k) { return [k, old[k]]; })) : null);
         var keys = Object.keys(optional);
+        keys.forEach(function (key) {
+          var value = prev.weights && prev.weights[key];
+          field('weight-' + key + '-A').value = ['low', 'high'].includes(value) ? value : 'normal';
+        });
+        if (prev.weights) origins.A.weights = blockWeights('A');
         if (Array.isArray(prev.order) && prev.order.length === keys.length && keys.every(function (key) { return prev.order.includes(key); })) {
           origins.A.order = prev.order;
         }
@@ -985,7 +997,7 @@
       if (stale.length) return toast(stale.join('、') + ' 的題目已變更，請還原題目、重新測試或清空後重填回答');
       var responses = ['A', 'B'].map(function (s) {
         var origin = origins[s] || { source: 'manual' };
-        return { side: s, source: origin.source, omitted: origin.omitted, order: origin.order,
+        return { side: s, source: origin.source, omitted: origin.omitted, order: origin.order, weights: origin.weights,
           settingsSnapshot: field('snapshot').checked ? (origin.settings === undefined ? snapshot() : origin.settings) : undefined,
           version: field('version-' + s).value, answer: field('answer-' + s).value,
           review: field('verdict-' + s).value, notes: field('note-' + s).value };
