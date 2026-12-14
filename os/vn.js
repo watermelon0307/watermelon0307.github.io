@@ -2484,6 +2484,10 @@
         {label:'讀取',icon:'▷',disabled:saveIdx(s)<0 ? '請先在回想載入這段對話' : '',run:()=>{
           if (valid()) node.querySelector('[data-p="go"]').click();
         }},
+        ...(window.WarmthFavorites && s.sid ? [window.WarmthFavorites.archiveAction({
+          kind:'scene',resourceId:s.id,conversationId:v.src.convId(),messageId:s.sid,part:s.part,
+          charName:s.title || '視覺小說',text:s.text || '劇情書籤',at:s.ts || s.at
+        },msg=>toast(msg),valid)] : []),
         {label:'複製',icon:'⧉',disabled:list.length>=40 ? '書籤已滿' : '',run:()=>{
           const title = (s.title || '書籤') + '（副本）';
           return write([{...s,id:'v'+crypto.randomUUID(),copy:true,title,at:Date.now()},...list]);

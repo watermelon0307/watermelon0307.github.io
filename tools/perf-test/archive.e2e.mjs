@@ -136,6 +136,32 @@ try {
   await page.fill('#ar-search','世界書詞條')
   assert.equal(await rows.count(),2)
   console.log('✓ distinct book IDs, duplicate protection, type filter, reference-only export')
+  await page.click('#ar-close')
+  await page.evaluate(()=>{
+    const f=WarmthFavorites
+    f.add({kind:'moment',resourceId:'42',originAt:111,charName:'朋友圈'})
+    f.add({kind:'forum',resourceId:'42',charName:'玩家論壇'})
+    localStorage.setItem('warmth.moments',JSON.stringify({posts:[{by:'me',id:42,at:111,text:'動態原文',vis:0,hide:[]}]}))
+    window.WarmthForum={get:async()=>({post:{id:42,body:'論壇原文',status:'visible'}})}
+  })
+  await page.click('#ar-open')
+  await page.fill('#ar-search','社交貼文')
+  assert.equal(await rows.count(),2)
+  for(const [label,value] of [['朋友圈','動態原文'],['玩家論壇','論壇原文']]){
+    const row=rows.filter({hasText:label})
+    await row.locator('[data-source]').click()
+    assert.equal(await row.locator('.ar-source').innerText(),value)
+    await row.locator('[data-source]').click()
+    await page.evaluate(()=>{
+      localStorage.setItem('warmth.moments',JSON.stringify({posts:[{by:'me',id:42,at:111,text:'動態原文',vis:2,hide:[]}]}))
+      window.WarmthForum.get=async()=>({post:{id:42,body:'論壇原文',status:'hidden'}})
+    })
+    await row.locator('[data-source]').click()
+    assert.equal(await row.locator('.ar-source').innerText(),'目前無法查看原文')
+    await page.evaluate(()=>{window.WarmthForum.get=async()=>({post:{id:42,body:'論壇原文',status:'visible'}})})
+  }
+  assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(WarmthFavorites.batch(WarmthFavorites.list(),'export'))),/動態原文|論壇原文/)
+  console.log('✓ social references, visibility recheck and no post text in export')
   assert.ok(await page.evaluate(()=>{
     const f=WarmthFavorites, full=JSON.stringify(Array.from({length:500},(_,i)=>({id:String(i),text:'舊資料'})))
     localStorage.setItem(f.KEY,full)

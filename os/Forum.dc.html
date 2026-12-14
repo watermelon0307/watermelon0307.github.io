@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="bridge.css">
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
+<script src="favorites.js"></script>
 <script src="bridge.js" data-page="Forum"></script>
 <script src="adapters.js"></script>
 <script src="../yowen-auth-config.js"></script><!-- 雲端專案網址（玩家論壇要連雲端） -->
@@ -736,6 +737,9 @@ class Component extends DCLogic {
             this.setState({saved:next});
             this.flash(saved ? '已取消收藏' : '已收藏在本機');
           }},
+          ...((p.status || 'visible') === 'visible' ? [window.WarmthFavorites.archiveAction({
+            kind:'forum',resourceId:String(p.id),charName:'玩家論壇',at:Date.parse(p.created_at)
+          },msg=>this.flash(msg),valid)] : []),
           {label:'分享摘要', icon:'↗', disabled:(p.status || 'visible') !== 'visible' ? '僅限公開貼文' : !text ? '沒有可分享的文字' : '', run:async()=>{
             if (!valid()) return;
             try {

@@ -576,6 +576,10 @@ async function run() {
     const card = n=>fr.locator('article[data-moment="'+n+'"]:visible').first();
     const menu = fr.locator('.warmth-context');
     await card(id).press('Shift+F10');
+    await menu.getByText('加入珍藏').click();
+    const ref=await fr.evaluate(()=>WarmthFavorites.list()[0]);
+    ok(ref.resourceId===String(id) && ref.originAt && !JSON.stringify(ref).includes('快捷測試內容'),'朋友圈只珍藏來源');
+    await card(id).dispatchEvent('contextmenu');
     await menu.getByText('收藏').click();
     ok(await fr.evaluate(id=>WOS.instance().state.data.saved[id],id),'鍵盤收藏角色動態');
     await card(id).dispatchEvent('contextmenu');

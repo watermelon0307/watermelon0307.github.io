@@ -10,6 +10,7 @@
 <script src="chat-styles.js"></script><!-- 聊天介面排版：朋友圈跟著同一套色票（html[data-chat-style]） -->
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
+<script src="favorites.js"></script>
 <script src="bridge.js" data-page="Moments"></script>
 <script src="adapters.js"></script>
 <script src="char-alts.js"></script><script src="alts-moments.js"></script><script src="moments-stories.js"></script><script src="moments-live.js"></script><!-- 角色的小號在朋友圈出沒（發動態、按讚留言、「這是誰的小號？」）；moments-live：好友名單換成 App 裡真的角色、接上角色寫的朋友圈 -->
@@ -1612,6 +1613,9 @@ class Component extends DCLogic {
           (p.by === 'me' ? p.vis !== 0 || !Array.isArray(p.hide) : !!p.vis);
         return [
           {label:data.saved[p.id] ? '取消收藏' : '收藏',icon:'☆',run:valid(()=>this.toggleSave(p.id))},
+          ...(restricted ? [] : [window.WarmthFavorites.archiveAction({
+            kind:'moment',resourceId:String(p.id),originAt:p.at,at:p.at,charName:'朋友圈'
+          },msg=>this.flash(msg),()=>node.isConnected && this.post(p.id)===p && !p.removing && !p.folded)]),
           {label:'分享',icon:'↗',disabled:restricted ? '限時或限制可見的動態' : '',run:valid(()=>this.setState({sheet:'share',arg:p.id}))},
           {label:'隱藏',icon:'−',run:valid(()=>{
             this.patch(p.id,()=>({folded:true}));

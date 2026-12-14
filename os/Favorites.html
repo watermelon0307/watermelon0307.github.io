@@ -10,6 +10,7 @@
 <script src="bridge.js" data-page="Favorites"></script>
 <script src="i18n.js"></script>
 <script src="album-store.js"></script>
+<script src="forum-api.js"></script>
 <script src="favorites.js"></script>
 <script src="slash.js"></script>
 <style>
@@ -345,7 +346,7 @@
     return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' · ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
   const archive = $('#archive'), results = $('#ar-list'), folder = $('#ar-folder'), search = $('#ar-search');
-  const archiveKind = x => ({character:'角色卡',worldEntry:'世界書詞條',image:'圖片',voice:'語音'})[x.kind] || '訊息';
+  const archiveKind = x => ({forum:'社交貼文',moment:'社交貼文',scene:'虛構劇情片段',character:'角色卡',worldEntry:'世界書詞條',image:'圖片',voice:'語音'})[x.kind] || '訊息';
   let visibleArchive = [];
   function checkedItems() {
     return Array.from(results.querySelectorAll('input[data-index]:checked'), box=>visibleArchive[Number(box.dataset.index)]);
@@ -472,7 +473,7 @@
     results.innerHTML = shown.map((x,i)=>'<article data-id="'+esc(x.id)+'"><div class="ar-row"><input type="checkbox" data-index="'+i+'" aria-label="選取第 '+(i+1)+' 項"><strong>'+
       (x.kind==='character'?'':esc(x.charName || '聊天')+' · ')+esc(archiveKind(x))+'</strong><button type="button">整理</button></div><small>'+
       esc(x.at || x.savedAt ? when(x.at || x.savedAt) : '日期不詳')+'</small>'+(x.kind==='image'?'<div class="ar-photo" data-photo="'+esc(x.photoId)+'"></div>':'<p>'+esc(x.text)+'</p>')+'<p class="ar-meta">'+esc([x.folder,x.date,...(x.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · '))+
-      '</p><p>'+esc(x.note)+'</p></article>').join('') || '<p>沒有符合的珍藏。</p>';
+      '</p><p>'+esc(x.note)+'</p>'+(['forum','moment'].includes(x.kind)?'<button data-source>查看原文</button><p class="ar-source" role="status"></p>':'')+'</article>').join('') || '<p>沒有符合的珍藏。</p>';
     layoutArchive(results.dataset.view || 'list');
     refreshThumbs();
     syncSelection();
@@ -481,7 +482,38 @@
   $('#ar-close').onclick=()=>archive.close();
   archive.onclose=()=>{visibleArchive=[];results.replaceChildren();refreshThumbs();render(true);};
   search.oninput=folder.onchange=listArchive;
-  results.onclick=e=>{
+  async function sourceText(x) {
+    if (x.kind==='moment') {
+      const data=JSON.parse(localStorage.getItem('warmth.moments') || '{}');
+      const p=data.posts?.find(p=>String(p.id)===x.resourceId && p.at===x.originAt);
+      if (!p || p.removing || p.folded || p.t==='story' || data.muted?.[p.by] ||
+          p.vis || (p.visK && p.visK!=='all') || p.hide?.length ||
+          (p.by==='me' && (p.vis!==0 || !Array.isArray(p.hide)))) return '';
+      return p.text;
+    }
+    if (x.kind==='forum') {
+      const p=(await window.WarmthForum.get(x.resourceId))?.post;
+      if (!p || String(p.id)!==x.resourceId || p.status!=='visible' ||
+        JSON.parse(localStorage.getItem('warmth.forum.hidden')||'{}')[p.id] ||
+        JSON.parse(localStorage.getItem('warmth.forum.blocked')||'{}')[p.author_tag]) return '';
+      return [p.title,p.body].filter(Boolean).join('\n');
+    }
+  }
+  function clearSources() {
+    results.querySelectorAll('.ar-source').forEach(el=>{el.textContent='';});
+  }
+  window.addEventListener('storage',clearSources);
+  document.addEventListener('visibilitychange',clearSources);
+  results.onclick=async e=>{
+    if (e.target.matches('[data-source]')) {
+      const el=e.target.nextElementSibling;
+      if (el.textContent) { el.textContent=''; return; }
+      const x=visibleArchive[Number(e.target.closest('article').querySelector('[data-index]').dataset.index)];
+      el.textContent='正在確認可見範圍…';
+      const text=await sourceText(x).catch(()=>'');
+      if (el.isConnected && el.textContent && !document.hidden) el.textContent=text || '目前無法查看原文';
+      return;
+    }
     if (!e.target.matches('article > .ar-row button')) return;
     const row=e.target.closest('article'), x=F.list().find(item=>item.id===row.dataset.id);
     if (!x) return listArchive();

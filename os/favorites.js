@@ -23,11 +23,11 @@
   function uid() { return 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
   function sameResource(x,y) {
-    return x.kind === y.kind && x.resourceId === y.resourceId && x.bookId === y.bookId;
+    return x.kind === y.kind && x.resourceId === y.resourceId && x.bookId === y.bookId && x.conversationId === y.conversationId && x.originAt === y.originAt;
   }
   function archiveAction(ref, notify, ready) {
     const saved = read().some(x=>sameResource(x,ref));
-    return {label:saved?'已加入珍藏':'加入珍藏', icon:'◇', disabled:saved?'已收藏':'', run:async()=>{
+    return {label:saved?'已加入珍藏':'加入珍藏', icon:'◇', disabled:saved?'已在資料館':'', run:async()=>{
       if (ready && !await ready()) return;
       const item = add(ref);
       notify(item?'已加入珍藏資料館':API.lastError || '已收藏', !!API.lastError);
@@ -46,10 +46,17 @@
       savedAt: Date.now(),
       note: String(rec.note || '').slice(0, 300)
     };
-    if (rec.kind === 'character' || rec.kind === 'worldEntry') {
+    if (['character','worldEntry','moment','forum','scene'].includes(rec.kind)) {
       if (!rec.resourceId || (rec.kind === 'worldEntry' && !rec.bookId)) return null;
       item.kind = rec.kind;
       item.resourceId = String(rec.resourceId);
+      if (item.kind === 'moment') item.originAt = rec.originAt;
+      if (item.kind === 'forum' || item.kind === 'moment') item.text = '貼文編號 '+item.resourceId;
+      if (item.kind === 'scene') {
+        item.conversationId = rec.conversationId;
+        item.part = rec.part || 0;
+        item.fictional = true;
+      }
       if (item.kind === 'worldEntry') item.bookId = String(rec.bookId);
     }
     if (rec.kind === 'image' && rec.photoId) {
@@ -97,7 +104,7 @@
     if (selected.length !== selection.length || new Set(selected.map(x=>x.id)).size !== selection.length ||
         selected.some(x=>expected.get(x.id)!==JSON.stringify(x))) return null;
     if (action === 'export') {
-      const fields = ['id','messageId','photoId','resourceId','bookId','kind','text','from','charId','charName','at','savedAt','note','folder','tags','date','dur','raw'];
+      const fields = ['id','messageId','photoId','resourceId','bookId','originAt','conversationId','part','fictional','kind','text','from','charId','charName','at','savedAt','note','folder','tags','date','dur','raw'];
       return {format:'warmth-archive-1', exportedAt:Date.now(), items:selected.map(x=>
         Object.fromEntries(fields.filter(k=>Object.hasOwn(x,k)).map(k=>[k,x[k]])))};
     }
