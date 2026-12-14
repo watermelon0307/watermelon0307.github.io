@@ -155,6 +155,49 @@
           openMenu(node.dataset.xmid, node);
         } };
       });
+      menus.registerMenu('.cr-room .cr-who',function(node){
+        const who=inst.state.who,ch=chOf(who);
+        if(!ch||!root.contains(node))return [];
+        const local=['custom','memorial'].includes(ch.kind);
+        // 多形態共用私聊，收藏對應角色庫的本體卡。
+        const baseCard=!local&&ch.data?.versions?.some(v=>v.builtin);
+        const key='warmth.hub.fav',id=(local?'me:':'off:')+ch.id;
+        function read(){
+          const fav=JSON.parse(localStorage.getItem(key)||'null');
+          if(fav?.items)return fav;
+          if(fav)throw Error('收藏資料格式不符');
+          const items={};
+          for(const old of JSON.parse(localStorage.getItem('warmth.library.fav')||'[]'))
+            items['off:'+old]={f:['fav'],note:'',pt:[],st:'',at:Date.now()};
+          return {folders:[],items};
+        }
+        let added=false,disabled='';
+        try{added=!!read().items[id]?.f?.includes('fav');}catch{disabled='無法讀取收藏';}
+        const valid=()=>inst.state.who===who&&chOf(who)?.id===ch.id;
+        return [
+          {label:'查看資料',icon:'ⓘ',run:()=>{if(valid())node.click();}},
+          {label:'繼續聊天',icon:'↗',run:()=>setTimeout(()=>{if(valid())root.querySelector('#draft')?.focus();},30)},
+          {label:baseCard?(added?'從我的最愛移除本體卡':'收藏角色本體卡'):(added?'從我的最愛移除':'收藏角色'),icon:'☆',disabled,run:()=>{
+            if(!valid())return;
+            try{
+              const fav=read(),it=fav.items[id]||{f:[],note:'',pt:[],st:'',at:Date.now(),v:1};
+              it.f=added?it.f.filter(k=>k!=='fav'):[...new Set([...it.f,'fav'])];
+              if(!it.f.length&&!it.note&&!it.pt?.length&&!it.st)delete fav.items[id];
+              else fav.items[id]=it;
+              localStorage.setItem(key,JSON.stringify(fav));
+              if(!local)localStorage.setItem('warmth.library.fav',JSON.stringify(Object.keys(fav.items)
+                .filter(k=>k.startsWith('off:')&&fav.items[k].f?.length).map(k=>k.slice(4))));
+              flash(added?'已從我的最愛移除':'已加入我的最愛');
+            }catch{flash('無法更新收藏');}
+          }},
+          {label:'管理角色',icon:'✎',run:()=>{
+            if(!valid())return;
+            try{sessionStorage.setItem('warmth.charset.open',JSON.stringify({id:ch.id,t:Date.now()}));}
+            catch{return flash('無法開啟角色設定');}
+            W.go('Create.html');
+          }}
+        ];
+      });
       sharedMenu = true;
     }).catch(function () { /* 離線舊快取沿用原本的長按處理 */ });
     function targetOf(e) {

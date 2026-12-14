@@ -150,6 +150,18 @@
     if (Array.isArray(old)) old.forEach(function (id, i) { if (id) FAV.items['off:' + id] = { f: ['fav'], st: '', note: '', pt: [], at: Date.now() - i * 1000 }; });
     lsSet(K.fav, FAV);
   }
+  window.addEventListener('storage',function(event){
+    if(event.key!==K.fav)return;
+    const latest=ls(K.fav,null);
+    if(!latest?.items)return;
+    FAV=H.FAV=latest;
+    if(S.tab==='fav'&&!S.view)render();
+    else root.querySelectorAll('.hb-star[data-id]').forEach(btn=>{
+      const id=btn.dataset.id,on=isFav(id);
+      btn.setAttribute('aria-pressed',String(on));
+      btn.setAttribute('aria-label',(on?'取消收藏 ':'收藏 ')+(S.byId[id]?.name||''));
+    });
+  });
   function folders() { return FOLDERS0.map(function (f) { return { k: f[0], zh: f[1], sys: true }; }).concat((FAV.folders || []).map(function (f) { return { k: f.k, zh: f.zh, sys: false }; })); }
   function isFav(id) { var it = FAV.items[id]; return !!(it && it.f && it.f.length); }
   function favSet(id, patch) {
