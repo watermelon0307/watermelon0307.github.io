@@ -436,3 +436,18 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 @keyframes wosVeilT { 0%, 22% { opacity: 0; transform: translate3d(0, 9px, 0); } 40%, 56% { opacity: 1; transform: translate3d(0, 0, 0); } 82%, 100% { opacity: 0; transform: translate3d(0, -5px, 0); } }
 @keyframes wosVeilTr { 0%, 22% { opacity: 0; transform: scaleX(-1) translate3d(0, 9px, 0); } 40%, 56% { opacity: 1; transform: scaleX(-1) translate3d(0, 0, 0); } 82%, 100% { opacity: 0; transform: scaleX(-1) translate3d(0, -5px, 0); } }
 @media (prefers-reduced-motion: reduce) { .wos-slash { display: none; } }
+.wos-tile-button {display:none}
+@media(min-width:640px){
+  .wos-win:is(.top,.wos-tiled)>.wos-tile-button {
+    display:block; position:absolute;bottom:4px;right:8px;z-index:12;width:40px;height:40px;
+    border:1px solid #ffffff80;border-radius:14px;background:#282639e8;color:#fff;font:24px system-ui;cursor:pointer
+  }
+}
+.wos-win.wos-tiled {left:var(--tile-x);top:var(--tile-y);width:var(--tile-w);height:var(--tile-h);border-radius:14px}
+.wos-win.wos-tiled.top {outline:2px solid #7566ce}
+.wos-win.wos-tiled:not(.top) .wos-frame {pointer-events:auto}
+.wos-win.wos-tiled :is(.wos-edge,.wos-homebar,.wos-crumb) {display:none}
+.wos-tile-dialog {width:min(320px,80vw);padding:20px;border:none;border-radius:20px;background:#fffcfa;color:#302b40}
+.wos-tile-dialog::backdrop {background:#17142b66}
+.wos-tile-dialog button {display:block;width:100%;min-height:44px;margin-top:10px;background:#ece8f6;border:0;border-radius:12px;color:inherit;font:inherit;cursor:pointer}
+.wos-tile-dialog button:disabled {opacity:.5;cursor:default}

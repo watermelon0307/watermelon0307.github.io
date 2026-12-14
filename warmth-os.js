@@ -465,6 +465,7 @@
   function layout() {
     if (!layer) return;
     syncViewH();
+    fitTiles();
     const g = geom(), st = layer.style;
     st.setProperty("--wx", g.x + "px"); st.setProperty("--wy", g.y + "px");
     st.setProperty("--ww", g.w + "px"); st.setProperty("--wh", g.h + "px");
@@ -912,7 +913,7 @@
   }
   const stopAnims = (el) => { try { el.getAnimations && el.getAnimations().forEach((a) => a.cancel()); } catch { /* 略過 */ } };
   function moving(on) { layer && layer.classList.toggle("wos-moving", on); }
-  function begin() { busy++; moving(true); if (busy === 1) syncDream(); }
+  function begin() { leaveTiles(); busy++; moving(true); if (busy === 1) syncDream(); }
   function end() { busy = Math.max(0, busy - 1); if (!busy) { moving(false); syncDream(); const f = queued; queued = null; if (f) f(); } }
 
   // ---------- 開啟畫面：視窗放大、內容還沒載好之前，先看到這個 App 的圖示和名字（不是空白卡片） ----------
@@ -1106,7 +1107,7 @@
     w.frame.src = w.url;
   }
   function trimDeep() {   // 疊太深就先卸載中間的視窗省記憶體，回來時再重新載入
-    for (let i = 1; i < wins.length - 2; i++) {
+    for (let i = 1; i < wins.length - (innerWidth>=640?4:2); i++) {
       const w = wins[i];
       if (w.unloaded) continue;
       w.unloaded = true; w.ready = false; w.el.classList.remove("ready");
@@ -1116,7 +1117,87 @@
   }
 
   // 「‹ 上一頁」、底部 Home 條、左緣滑回
+  // 分割既有視窗，不複製 iframe，保留輸入和編輯狀態。
+  let tiles=[], tileMode='';
+  function leaveTiles(){
+    for(const w of tiles){
+      w.el.classList.remove('wos-tiled');
+      for(const prop of ['x','y','w','h']) w.el.style.removeProperty('--tile-'+prop);
+      if(w!==topW()) hideWin(w);
+    }
+    tiles=[]; tileMode='';
+  }
+  function fitTiles(){
+    if(!tiles.length)return;
+    const cols=tileMode==='rows'?1:2, rows=tileMode==='cols'?1:2;
+    const width=layer.clientWidth/cols, height=layer.clientHeight/rows;
+    if(width<320 || height<340 || layer.clientWidth<640){ leaveTiles(); return; }
+    tiles.forEach((w,i)=>{
+      for(const [k,v] of Object.entries({x:i%cols*width+3,y:Math.floor(i/cols)*height+3,w:width-6,h:height-6}))
+        w.el.style.setProperty('--tile-'+k,v+'px');
+    });
+  }
+  function tileWindows(mode){
+    if(busy)return;
+    if(mode==='single'){ leaveTiles(); return; }
+    const count=mode==='grid'?4:2;
+    if(wins.length<=count){ toast('請先開啟 '+count+' 個應用'); return; }
+    if(mode!=='cols' && layer.clientHeight<680){ toast('視窗高度不足，請改用左右分割'); return; }
+    leaveTiles();
+    tiles=wins.slice(-count); tileMode=mode;
+    for(const w of tiles){
+      wake(w); showWin(w); w.el.classList.add('wos-tiled');
+    }
+    fitTiles();
+  }
+  function activateTile(w){
+    if(!tiles.includes(w)||busy||w===topW())return;
+    const index=wins.indexOf(w);
+    if(index<1)return;
+    wins.splice(index,1); wins.push(w); markTop(); relabel();
+  }
+  function tileButton(w){
+    const button=document.createElement('button');
+    button.type='button'; button.className='wos-tile-button';
+    button.textContent='◫'; button.setAttribute('aria-label','視窗布局');
+    button.onclick=()=>{
+      if(busy)return;
+      activateTile(w);
+      const dialog=document.createElement('dialog');
+      dialog.className='wos-tile-dialog';
+      dialog.setAttribute('aria-label','視窗布局');
+      dialog.innerHTML='<b>排列最近開啟的應用</b>';
+      for(const [mode,label] of [['cols','左右分割'],['rows','上下分割'],['grid','四分區'],['single','單一視窗'],['','取消']]){
+        const b=document.createElement('button');
+        b.type='button'; b.textContent=label; b.dataset.layout=mode;
+        b.disabled=!!mode && mode!=='single' && wins.length<=(mode==='grid'?4:2);
+        b.onclick=()=>{ dialog.close(); if(mode) tileWindows(mode); };
+        dialog.append(b);
+      }
+      const apps=document.createElement('div');
+      apps.textContent='加入應用';
+      for(const [page,label] of [['Main','聊天'],['Notes','備忘錄'],['WorldBook','世界書'],['Album','相簿']]){
+        if(wins.some(item=>item.page===page))continue;
+        const add=document.createElement('button');
+        add.textContent=label; add.dataset.open=page;
+        add.onclick=()=>{dialog.close();nav(urlOf(page));};
+        apps.append(add);
+      }
+      if(apps.childElementCount)dialog.append(apps);
+      dialog.onclose=()=>{dialog.remove();if(!busy)button.focus({preventScroll:true});};
+      layer.append(dialog); dialog.showModal();
+    };
+    w.frame.addEventListener('load',()=>{
+      try {
+        const target=w.frame.contentWindow;
+        target.addEventListener('focus',()=>activateTile(w));
+        target.document.addEventListener('pointerdown',()=>activateTile(w),true);
+      } catch {}
+    });
+    w.el.append(button);
+  }
   function chrome(w) {
+    tileButton(w);
     const crumb = document.createElement("button");
     crumb.type = "button";
     crumb.className = "wos-crumb";
@@ -1639,6 +1720,7 @@
   }
   /** 收起桌面，借舊 App 的系統畫面用一下（只在 openApp 允許的路由） */
   function hide() {
+    leaveTiles();
     build();
     const tok = ++layerTok, wasVisible = visible;
     visible = false;
