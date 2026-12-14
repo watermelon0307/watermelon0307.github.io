@@ -128,17 +128,20 @@
     var c = S.chars.filter(function (x) { return x.id === want; })[0] || S.chars[0] || null;
     return c;
   }
+  var loadSequence = 0;
   function load(cid) {
+    var sequence = ++loadSequence;
     S.loading = true;
     var id = encodeURIComponent(cid);
     return Promise.all([
       api('/api/characters/' + id + '/memories?all=1').catch(function () { return null; }),
-      api('/api/facts').catch(function () { return []; }),
+      api('/api/facts?characterId=' + id).catch(function () { return []; }),
       api('/api/characters/' + id + '/relationship').catch(function () { return null; }),
       api('/api/characters/' + id + '/album').catch(function () { return null; }),
       api('/api/conversations').catch(function () { return null; }),
       api('/api/providers').catch(function () { return null; })
     ]).then(function (r) {
+      if (sequence !== loadSequence || cid !== S.cid) return;
       var mem = r[0] || {};
       S.list = (mem.memories || []).filter(function (m) { return m.kind !== 'dream'; });
       S.rules = mem.rules || []; S.unresolved = mem.unresolved || []; S.thread = mem.thread || null; S.threadStale = !!mem.threadStale; S.bond = mem.bond || null;
@@ -174,6 +177,11 @@
 
   function setChar(c, dir) {
     if (!c) return;
+    if (S.cid && S.cid !== c.id) {
+      closeSheet();
+      S.facts = [];
+      view.replaceChildren();
+    }
     S.cid = c.id; S.ch = c;
     try { sessionStorage.setItem('warmth.memory.char', c.id); } catch (e) { /* 略過 */ }
     document.getElementById('mname').textContent = c.name + ' 的記憶館';
@@ -492,6 +500,7 @@
     copy(m.content).then(function (ok) { download('記憶-' + S.ch.name + '-' + fmtD(m.createdAt).replace('.', '') + '.md', md, 'text/markdown;charset=utf-8'); toast(ok ? '已複製文字，也下載了一份 Markdown' : '已下載 Markdown'); });
   }
   function exportAll(kind) {
+    if (S.loading) return;
     var name = S.ch.name, stamp = new Date().toISOString().slice(0, 10);
     if (kind === 'json') {
       var data = { app: 'WARMTH OS', type: 'memory-archive', version: 1, exportedAt: new Date().toISOString(), character: { id: S.ch.id, name: name },
@@ -743,6 +752,7 @@
 
   // ---------- 動作 ----------
   function act2(a, b) {
+    var factOwner = S.cid;
     var m = sheetCtx.mem, id = b.getAttribute('data-id'), v = b.getAttribute('data-v');
     switch (a) {
       case 'back': back(); return;
@@ -820,17 +830,18 @@
         return;
       }
       case 'fact-dismiss':
-        api('/api/facts/' + encodeURIComponent(v) + '?suggestion=1', { method: 'DELETE' }).then(function (rows) {
+        api('/api/facts/' + encodeURIComponent(v) + '?characterId=' + encodeURIComponent(factOwner) + '&suggestion=1', { method: 'DELETE' }).then(function (rows) {
+          if (factOwner !== S.cid) return;
           S.facts = rows; closeSheet(); render(); toast('已略過建議');
         }, function () { toast('無法略過建議，請重試。'); });
         return;
       case 'fact-save':
         var val = (document.getElementById('mf-v').value || '').trim();
         if (!val) { toast('請填內容'); return; }
-        api('/api/facts/' + encodeURIComponent(v), { method: 'PUT', body: { value: val } }).then(function (r) { S.facts = r || S.facts; closeSheet(); render(); toast('記下了，所有角色都知道'); }, function (e) { toast(e && e.message ? e.message : '沒有存成功'); });
+        api('/api/facts/' + encodeURIComponent(v) + '?characterId=' + encodeURIComponent(factOwner), { method: 'PUT', body: { value: val } }).then(function (r) { if (factOwner !== S.cid) return; S.facts = r || S.facts; closeSheet(); render(); toast('記下了，所有角色都知道'); }, function (e) { toast(e && e.message ? e.message : '沒有存成功'); });
         return;
       case 'fact-del':
-        api('/api/facts/' + encodeURIComponent(v), { method: 'DELETE' }).then(function (r) { S.facts = r || []; closeSheet(); render(); toast('刪除了'); });
+        api('/api/facts/' + encodeURIComponent(v) + '?characterId=' + encodeURIComponent(factOwner), { method: 'DELETE' }).then(function (r) { if (factOwner !== S.cid) return; S.facts = r || []; closeSheet(); render(); toast('刪除了'); });
         return;
       case 'exp-json': exportAll('json'); return;
       case 'exp-md': exportAll('md'); return;

@@ -12524,6 +12524,14 @@ CREATE TABLE IF NOT EXISTS relationship (
 );
 
 -- v0.4 B5：使用者現況槽（所有角色共用；history 是舊值的 JSON 陣列）
+CREATE TABLE IF NOT EXISTS character_fact_suggestions (
+  character_id TEXT NOT NULL,
+  slot TEXT NOT NULL,
+  value TEXT NOT NULL,
+  suggested_at INTEGER NOT NULL,
+  PRIMARY KEY(character_id, slot)
+);
+
 CREATE TABLE IF NOT EXISTS user_fact_suggestions (
   slot TEXT PRIMARY KEY,
   value TEXT NOT NULL,
@@ -24971,21 +24979,25 @@ function J7(e, A, t) {
   return { ...i, resolved: n };
 }
 // 聊天解析只能提出建議。使用者儲存以前，不參與提示詞、記憶清理或有效期限更新。
-function lmA(e, extracted) {
+function lmA(e, extracted, characterId) {
+  if (!characterId) return [];
   const changed = [];
   e.db.tx(() => {
     for (const { slot, value } of AmA(extracted, e.data.tuning.facts)) {
       const current = amA(e, slot);
       if (current && LC(current.value) === LC(value)) continue;
-      e.db.run("INSERT OR REPLACE INTO user_fact_suggestions(slot,value,suggested_at) VALUES(?,?,?)", slot, value, e.now().getTime());
+      e.db.run("INSERT OR REPLACE INTO character_fact_suggestions(character_id,slot,value,suggested_at) VALUES(?,?,?,?)", characterId, slot, value, e.now().getTime());
       changed.push(slot);
     }
   });
   return changed;
 }
-function ywFactEditorRows(e) {
+function ywFactEditorRows(e, characterId) {
   const rows = of(e);
-  for (const item of e.db.all("SELECT * FROM user_fact_suggestions")) {
+  const pending = characterId
+    ? e.db.all("SELECT * FROM character_fact_suggestions WHERE character_id = ?", characterId)
+    : e.db.all("SELECT * FROM user_fact_suggestions");
+  for (const item of pending) {
     if (!_D(item.slot)) continue;
     let row = rows.find(entry => entry.slot === item.slot);
     if (!row) {
@@ -24997,13 +25009,14 @@ function ywFactEditorRows(e) {
   }
   return rows;
 }
-function ywEditFact(e, slot, value) {
+function ywEditFact(e, slot, value, characterId) {
   e.db.tx(() => {
     if (value === null) rmA(e, slot);
     else if (value !== undefined) J7(e, slot, value);
-    e.db.run("DELETE FROM user_fact_suggestions WHERE slot = ?", slot);
+    if (characterId) e.db.run("DELETE FROM character_fact_suggestions WHERE character_id = ? AND slot = ?", characterId, slot);
+    else e.db.run("DELETE FROM user_fact_suggestions WHERE slot = ?", slot);
   });
-  return ywFactEditorRows(e);
+  return ywFactEditorRows(e, characterId);
 }
 function QJ(e) {
   return tmA(of(e), e.now().getTime(), e.data.tuning.facts);
@@ -26579,7 +26592,7 @@ ${r}` }], mock: { kind: "extract" } }), p = ms(m);
     const x = String(L?.title ?? "").trim().slice(0, 30), J = String(L?.line ?? "").trim().slice(0, 40);
     !x || !J || B$(e, t, x) || $s(e, t, { kind: "milestone", content: `${x}：${J}`, state: "", importance: 5, source: "chat", sourceMessageId: g, card: { title: x, date: b, line: J, sourceMessageId: g, conversationId: A } });
   }
-  return I && p.facts && !C && lmA(e, p.facts), E && p.interaction && await wJ(e, t, p.interaction).catch(() => {
+  return I && p.facts && !C && lmA(e, p.facts, t), E && p.interaction && await wJ(e, t, p.interaction).catch(() => {
   }), d && (p.relationship && bx(e, t, C ? hpA(p.relationship) : p.relationship), Xf(e, t)), I && !C && ywMindBond(e, t, E ? p.interaction : null, d ? p.relationship : null), y;
 }
 function hpA(e) {
@@ -32167,7 +32180,7 @@ function CMA(e, A) {
       n.includes(A) && (n.length === 1 ? (e.db.run("DELETE FROM quotes WHERE conversation_id = ?", i.id), e.db.run("DELETE FROM messages WHERE conversation_id = ?", i.id), e.db.run("DELETE FROM conversations WHERE id = ?", i.id)) : e.db.run("UPDATE conversations SET members = ? WHERE id = ?", JSON.stringify(n.filter((s) => s !== A)), i.id));
     }
     for (const i of ["memories", "unresolved", "rules", "plans", "char_state", "relationship", "inner_state"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
-    for (const i of ["stickers_ai", "ai_photos", "letters", "footprints"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
+    for (const i of ["stickers_ai", "ai_photos", "letters", "footprints", "character_fact_suggestions"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
     e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A), e.db.run("DELETE FROM settings WHERE instr(key, ?) > 0", A),
       // 刪角色連朋友圈一起清：TA 發的動態（底下的留言一起）、TA 在別人動態底下的留言
       e.db.run("DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_type = 'character' AND author_id = ?)", A), e.db.run("DELETE FROM posts WHERE author_type = 'character' AND author_id = ?", A), e.db.run("DELETE FROM comments WHERE author_type = 'character' AND author_id = ?", A),
@@ -44115,16 +44128,16 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.post("/api/characters/:id/phone/mutual", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = tvA(A, c.req.param("id"), E.on === true);
     return d ? d.available ? c.json({ available: d.available, on: d.on }) : c.json({ error: d.hint ?? "還不能開", available: false, on: false }, 403) : c.json({ error: "not found" }, 404);
-  }), i.get("/api/facts", (c) => c.json(ywFactEditorRows(A))), i.put("/api/facts/:slot", async (c) => {
+  }), i.get("/api/facts", (c) => c.json(ywFactEditorRows(A, c.req.query("characterId")))), i.put("/api/facts/:slot", async (c) => {
     const slot = c.req.param("slot"), input = await c.req.json().catch(() => null);
     if (!_D(slot)) return c.json({ error: "沒有這個欄位" }, 400);
     const value = U7(input?.value, A.data.tuning.facts);
     if (!value) return c.json({ error: "請填寫有效的近況" }, 400);
-    return c.json(ywEditFact(A, slot, value));
+    return c.json(ywEditFact(A, slot, value, c.req.query("characterId")));
   }), i.delete("/api/facts/:slot", (c) => {
     const slot = c.req.param("slot");
     if (!_D(slot)) return c.json({ error: "沒有這個欄位" }, 400);
-    return c.json(ywEditFact(A, slot, c.req.query("suggestion") === "1" ? undefined : null));
+    return c.json(ywEditFact(A, slot, c.req.query("suggestion") === "1" ? undefined : null, c.req.query("characterId")));
   }), i.get("/api/characters/:id/lore", (c) => {
     const E = c.req.param("id");
     return zA(A.db, E) ? c.json(StA(A, E)) : c.json({ error: "not found" }, 404);

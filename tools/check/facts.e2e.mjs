@@ -33,17 +33,33 @@ try {
   await page.waitForFunction(() => window.YWVecMem?._app() && window.factProbe);
   const result = await page.evaluate(async () => {
     const app = YWVecMem._app();
+    async function create(name) {
+      const response = await fetch('/api/characters', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name, data: { age: 24, persona: '咖啡店店員' } })
+      });
+      return (await response.json()).character.id;
+    }
+    const firstId = await create('小澄'), secondId = await create('小海');
+    sessionStorage.setItem('warmth.memory.char', firstId);
+    const scope = '?characterId=' + encodeURIComponent(firstId);
     const write = value => fetch('/api/facts/location', {
       method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value })
     }).then(r => r.json());
     const first = await write('高雄');
-    factProbe.extract(app, { location: '台北', job: '翻譯員' });
-    const pending = await (await fetch('/api/facts')).json();
+    factProbe.extract(app, { location: '台北', job: '翻譯員' }, firstId);
+    factProbe.extract(app, { location: '花蓮', job: '設計師' }, secondId);
+    const pending = await (await fetch('/api/facts' + scope)).json();
     const prompt = factProbe.prompt(app);
-    await fetch('/api/facts/job?suggestion=1', { method: 'DELETE' });
-    const dismissed = await (await fetch('/api/facts')).json();
-    return { first, pending, prompt, dismissed };
+    await fetch('/api/facts/job' + scope + '&suggestion=1', { method: 'DELETE' });
+    const dismissed = await (await fetch('/api/facts' + scope)).json();
+    const other = await (await fetch('/api/facts?characterId=' + encodeURIComponent(secondId))).json();
+    const shared = await (await fetch('/api/facts')).json();
+    return { first, pending, prompt, dismissed, other, shared, firstId, secondId };
   });
+  assert.doesNotMatch(JSON.stringify(result.shared), /台北|花蓮|翻譯員|設計師/);
+  assert.doesNotMatch(JSON.stringify(result.other), /台北|翻譯員/);
+  assert.equal(result.other.find(row => row.slot === 'job').suggestion, '設計師');
   const current = result.pending.find(r => r.slot === 'location');
   assert.equal(current.value, '高雄');
   assert.equal(current.updatedAt, result.first[0].updatedAt);
@@ -51,25 +67,24 @@ try {
   assert.match(result.prompt, /高雄/);
   assert.doesNotMatch(result.prompt, /台北|翻譯員/);
   assert.equal(result.dismissed.length, 1);
-  await page.evaluate(async () => {
-    const created = await fetch('/api/characters', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: '小澄', data: { age: 24, persona: '咖啡店店員' } })
-    }).then(r => r.json());
-    sessionStorage.setItem('warmth.memory.char', created.character.id);
-    WarmthOS.nav('Memory.html', {});
-  });
+  await page.evaluate(() => WarmthOS.nav('Memory.html', {}));
   const frame = page.frameLocator('iframe[src*="Memory.html"]').first();
   await frame.locator('body').waitFor();
   const memory = page.frames().find(f => f.url().includes('/os/Memory.html'));
   await memory.waitForFunction(() => window.MM?.S.ch);
   await memory.evaluate(() => MM.go('control', false));
+  const download = page.waitForEvent('download');
+  await frame.locator('[data-m="exp-json"]').click();
+  const archive = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+  assert.equal(archive.character.id, result.firstId);
+  assert.doesNotMatch(JSON.stringify(archive), /花蓮|設計師/);
+  assert.equal(archive.facts[0].suggestion, '台北');
   await frame.locator('[data-m="fact"][data-v="location"]').click();
   await frame.getByRole('button', { name: '填入建議' }).click();
   assert.match(await page.evaluate(() => factProbe.prompt(YWVecMem._app())), /高雄/);
   await frame.locator('[data-m="fact-save"]').click();
   await page.waitForFunction(() => factProbe.prompt(YWVecMem._app())?.includes('台北'));
-  const saved = await page.evaluate(async () => (await (await fetch('/api/facts')).json())[0]);
+  const saved = await page.evaluate(async id => (await (await fetch('/api/facts?characterId=' + id)).json())[0], result.firstId);
   assert.equal(saved.history[0].value, '高雄');
   assert.equal(saved.suggestion, undefined);
   assert.deepEqual(errors, []);
