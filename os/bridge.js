@@ -888,6 +888,13 @@
     document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
     return {
       flush: flush,
+      // 匯入工作送出前需立即確認進度有寫入瀏覽器，不能把記憶體副本當作存檔。
+      saveNow: function (id, text) {
+        if (!id || String(text || '').length > max) return false;
+        this.set(id, text);
+        flush();
+        return !fallback.has(key(id)) && this.get(id) === String(text || '');
+      },
       get: function (id) {
         if (!id) return '';
         var k = key(id);
@@ -918,6 +925,7 @@
 
   window.WOS = {
     draftStore: draftStore,
+    draftOwner: draftOwner,
     localDrafts: localDrafts,
     /** 開場主題風格：theme()、on()、pal()（顏色是 'r,g,b' 字串） */
     dream: DREAM,

@@ -831,7 +831,7 @@
   function renderImport() {
     var I = S.imp || (S.imp = { text: '', parsed: null, note: '' });
     topBar(backBtn('回到入口'), '匯入已有角色', 'IMPORT', '');
-    var h = '<div><div class="cr-step-h"><h2>把角色帶進來</h2><p>支援角色卡 PNG、JSON（SillyTavern、餘溫匯出）、PDF、Word，或直接貼上文字設定、OC 人設。</p></div>' +
+    var h = '<div><div data-batch-panel>' + batchPanel() + '</div><div class="cr-step-h"><h2>把角色帶進來</h2><p>支援角色卡 PNG、JSON（SillyTavern、餘溫匯出）、PDF、Word，或直接貼上文字設定、OC 人設。</p></div>' +
       '<button type="button" class="cr-drop" data-act="impfile" style="width:100%"' + (S.busy === 'impread' ? ' disabled' : '') + '>' + (S.busy === 'impread' ? '<span class="spin"></span><b>' + esc(S.readNote || '讀取中…') + '</b>' : svg(IC.file) + '<b>選擇檔案</b><small>.png 角色卡 · .json · .pdf · .docx · .txt · .md</small>') + '</button>' +
       '<div class="cr-card" style="margin-top:12px">' + '<label class="cr-f"><span>或貼上文字設定</span><textarea class="cr-in" data-imp rows="7" placeholder="姓名：朝霧 凜\n年齡：23\n職業：自由插畫師\n性格：清冷、溫柔……\n（也可以直接貼一整段 OC 人設）">' + esc(I.text) + '</textarea></label>' +
       '<button type="button" class="cr-btn ai" style="width:100%;margin-top:10px" data-act="imptext"' + (S.busy === 'imp' ? ' disabled' : '') + '>' + (S.busy === 'imp' ? '<span class="spin"></span>整理中…' : svg(IC.spark) + '整理成角色設定') + '</button>' +
@@ -1108,7 +1108,6 @@
   }
 
   // ---------- 送出去的資料 ----------
-  function hasTag(t) { return S.d.tags.indexOf(t) >= 0; }
   function mmdd(b) {
     var m = String(b || '').match(/(\d{1,2})\s*[-/月.]\s*(\d{1,2})/);
     if (!m) return undefined;
@@ -1162,7 +1161,7 @@
       age: String(d.age || '').trim() || undefined,
       occupation: d.occupation.trim() || undefined,
       appearance: appearance, persona: persona, background: background,
-      personality: { rational: dm.rat, humor: dm.hum, candor: dm.emo, clingy: clamp(Math.round(dm.soc * 0.75 + (hasTag('黏人') ? 25 : 0) + (d.attach === 'anxious' ? 20 : d.attach === 'avoidant' ? -20 : 0)), 0, 100), empathy: clamp(Math.round(55 + (hasTag('溫柔') ? 15 : 0) - (hasTag('毒舌') ? 10 : 0) + (dm.stab - 50) * 0.3), 5, 95) },
+      personality: { rational: dm.rat, humor: dm.hum, candor: dm.emo, clingy: clamp(Math.round(dm.soc * 0.75 + (d.tags.includes('黏人') ? 25 : 0) + (d.attach === 'anxious' ? 20 : d.attach === 'avoidant' ? -20 : 0)), 0, 100), empathy: clamp(Math.round(55 + (d.tags.includes('溫柔') ? 15 : 0) - (d.tags.includes('毒舌') ? 10 : 0) + (dm.stab - 50) * 0.3), 5, 95) },
       speech: { catchphrases: d.catchphrases.slice(0, CP_MAX), emojis: [], length: d.length, callUser: d.callUser.trim(), notes: clip(notes, 200), post: typeof d.post === 'string' && d.post.trim() ? clip(d.post.trim(), 300) : undefined },
       voice: draftVoice(d),
       opening: d.opening.trim(),
@@ -1375,22 +1374,105 @@
   function embeddedBook(card) {
     return card && ((card.data && card.data.character_book) || card.character_book);
   }
+  // 復原只記摘要、進度和選項。重新讀原始 JSON 後核對，絕不因開頁就送出請求。
+  var batchStore = W && W.draftStore && W.draftStore('card-import', 2048);
+  function batchCheck(text) {
+    var hash = 2166136261;
+    for (var i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+    return (hash >>> 0).toString(16);
+  }
+  async function batchDigest(input) {
+    var text = JSON.stringify(input);
+    if (!window.crypto || !crypto.subtle) return 'local-' + text.length + '-' + batchCheck(text);
+    var bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(bytes), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+  function readBatch(raw) {
+    if (!raw) return null;
+    try {
+      var record = JSON.parse(raw), j = record.job;
+      if (record.check === batchCheck(JSON.stringify(j)) && j.v === 1 &&
+          typeof j.digest === 'string' && /^(?:[a-f0-9]{64}|local-\d+-[a-f0-9]{1,8})$/.test(j.digest) &&
+          Number.isSafeInteger(j.total) && j.total > 1 && Number.isSafeInteger(j.next) && j.next >= 0 && j.next < j.total &&
+          typeof j.pending === 'boolean' && typeof j.books === 'boolean' && Number.isFinite(j.time)) return j;
+    } catch (_) { /* 保留損壞的記錄供使用者選擇清除 */ }
+    return { damaged: true };
+  }
+  function batchPanel() {
+    var j = batchStore && readBatch(batchStore.get('current'));
+    if (!j) return '';
+    return '<div class="cr-card" data-batch-restore>' + sec('未完成的批次匯入') +
+      (j.damaged ? '<p class="cr-warn">進度校驗失敗。請先核對已建立的角色，這份記錄無法接續。</p>' :
+        '<p>已處理 ' + j.next + ' / ' + j.total + ' 張 · ' + (j.books ? '附帶停用的世界書草稿' : '不匯入世界書') + ' · ' + esc(ago(j.time)) + '</p>' +
+        (j.pending ? '<p class="cr-warn">第 ' + (j.next + 1) + ' 張尚未確認。接續時會先核對同名角色，不會自動重送。</p>' : '') +
+        '<p class="cr-hint">請重新選取或貼上相同的角色卡檔案，再按「接續批次」。只保留進度與檔案摘要，未保存原文。</p>') +
+      '<button class="cr-btn" type="button" data-act="impforget">清除進度，保留角色</button></div>';
+  }
+  function batchLabel() {
+    var j = batchStore && readBatch(batchStore.get('current'));
+    if (!j) return '批次私人建立 · 略過同名';
+    if (j.damaged) return '進度校驗失敗，請先核對角色';
+    return '接續批次 · 第 ' + (j.next + 1) + ' 張起 · ' + (j.books ? '含世界書草稿' : '不含世界書');
+  }
+  function forgetBatch() {
+    if (S.busy || !batchStore) return;
+    var raw = batchStore.get('current');
+    if (!raw || !confirm('清除未完成的匯入進度？已建立的角色與世界書會保留。')) return;
+    if (batchStore.get('current') !== raw || !batchStore.saveNow('current', '')) return toast('進度有變化或無法清除，請重開匯入頁核對');
+    render();
+  }
   async function importCardBatch() {
     var state = S.imp, source = state && cardSources.get(state.parsed);
     if (S.busy || !source || source.cards.length < 2) return;
-    var withBooks = !!main.querySelector('[data-import-books]:checked');
-    if (!confirm('將逐張私人建立 ' + source.cards.length + ' 張卡中的新角色。同名、格式錯誤與需單獨匯入的卡會略過。' + (withBooks ? '一併匯入各卡的世界書為停用草稿。' : '不匯入世界書。') + '不套用個人設定。')) return;
-    S.busy = 'card-batch';
-    var results = main.querySelector('[data-batch-results]');
+    if (!batchStore || !batchStore.saveNow) return toast('尚未載入進度儲存功能，請重開此頁');
+    var owner = W.draftOwner(), raw = batchStore.get('current'), job = readBatch(raw);
+    if (job && job.damaged) return toast('進度校驗失敗，請先核對已建立的角色');
+    var withBooks = job ? job.books : !!main.querySelector('[data-import-books]:checked');
+    var results = main.querySelector('[data-batch-results]'), paused = false;
     var controls = Array.from(main.querySelectorAll('button,select,input,textarea')).filter(function (el) { return !el.disabled; });
-    controls.forEach(function (el) { el.disabled = true; });
-    results.textContent = '核對既有角色…';
-    try {
+    function pause() { paused = true; }
+    function active() {
+      return !paused && state === S.imp && S.view === 'import' && results.isConnected && owner === W.draftOwner();
+    }
+    function notice(text) {
+      var message = document.createElement('p');
+      message.textContent = text;
+      results.appendChild(message);
+    }
+    function save(next, pending) {
+      if (owner !== W.draftOwner() || batchStore.get('current') !== raw) {
+        notice('帳號或其他分頁的進度已變更。已停止，請核對角色清單。');
+        return false;
+      }
+      var j = Object.assign({}, job, { next: next, pending: pending, time: Date.now() });
+      var value = next === j.total ? '' : JSON.stringify({ job: j, check: batchCheck(JSON.stringify(j)) });
+      if (!batchStore.saveNow('current', value)) {
+        notice('無法儲存進度，已停止。請保留此頁並核對已建立的角色。');
+        return false;
+      }
+      raw = value;
+      job = j;
+      return true;
+    }
+    async function run(lock) {
+      if (!lock) return notice('另一個分頁正在匯入，請稍後再試。');
+      var digest = await batchDigest(source.input);
+      if (!active() || batchStore.get('current') !== raw) return notice('匯入狀態已變更，請重新核對。');
+      if (job && (job.digest !== digest || job.total !== source.cards.length)) {
+        return notice('檔案內容或順序和未完成的批次不同。請重新選取原檔，或先清除舊進度。');
+      }
+      var title = job ? '從第 ' + (job.next + 1) + ' 張接續私人建立。' : '將逐張私人建立 ' + source.cards.length + ' 張卡中的新角色。';
+      if (!confirm(title + '同名、格式錯誤與需單獨匯入的卡會略過。' + (withBooks ? '一併匯入各卡的世界書為停用草稿。' : '不匯入世界書。') +
+          '不套用個人設定。' + (W.localDrafts() ? '進度保留在此瀏覽器。' : '進度只留在本分頁，關閉分頁後會清除。'))) return;
+      job = job || { v: 1, digest: digest, books: withBooks, total: source.cards.length, next: 0, pending: false };
+      if (!save(job.next, job.pending)) return;
+      results.textContent = '核對既有角色…';
       var existing = await api('/api/characters');
       var seen = new Set(existing.map(function (ch) { return nameKey(ch.name); }));
       results.textContent = '';
-      for (var i = 0; i < source.cards.length; i++) {
-        if (state !== S.imp || S.view !== 'import' || !results.isConnected) break;
+      var start = job.next;
+      for (var i = start; i < source.cards.length; i++) {
+        if (!active()) return notice('批次已暫停，可重新接續。');
         var row = document.createElement('p'), card = source.cards[i];
         results.appendChild(row);
         row.textContent = (i + 1) + ' · ' + (cardName(card) || '未命名') + ' · ';
@@ -1404,27 +1486,52 @@
           }
           var err = validate(draft);
           if (err) { row.textContent += '略過，' + err; continue; }
+          if (i === start && job.pending && !confirm('上次送出「' + draft.name + '」後未能確認結果，清單中查無同名角色。請先確認沒有建立或改名。確定要重新送出這一張嗎？取消會保留進度。')) {
+            row.textContent += '已暫停，未重新送出'; return;
+          }
           var payload = toPayload(draft);
           if (withBooks && embeddedBook(card)) payload.cardBook = embeddedBook(card);
           if (!reviewCharacter(payload.data)) { row.textContent += '略過，已取消'; continue; }
+          if (!active() || !save(i, true)) return;
           sent = true;
           seen.add(key);
           var response = await api('/api/characters', { method: 'POST', body: payload });
           if (!response || !response.character || !response.character.id) throw Error();
           row.textContent += '已建立' + (response.bookCount ? '，世界書草稿 ' + response.bookCount + ' 條' : '');
-          if (EXT.created) {
+          if (EXT.created && owner === W.draftOwner()) {
             try { EXT.created(response.character, draft); } catch (ignore) { row.textContent += '，表單副本未儲存'; }
           }
+          if (!save(i + 1, false)) return;
         } catch (err) {
-          row.textContent += sent ? '未確認建立，請核對角色清單' : '略過，格式有誤';
+          if (sent) { row.textContent += '未確認建立，請核對角色清單後接續'; return; }
+          row.textContent += '略過，格式有誤';
         }
       }
-      checkCardName(state.parsed);
+      if (raw && !save(job.total, false)) return;
+      notice('批次處理完畢，請查看各張結果。');
+    }
+    S.busy = 'card-batch';
+    controls.forEach(function (el) { el.disabled = true; });
+    document.addEventListener('wos:hidden', pause);
+    window.addEventListener('pagehide', pause);
+    results.textContent = '';
+    try {
+      if (navigator.locks) await navigator.locks.request('yw.card-import', { ifAvailable: true }, run);
+      else await run(true);
     } catch (err) {
-      results.textContent = '無法核對角色清單，未開始匯入';
+      notice('無法核對進度或角色清單，已停止匯入。');
     } finally {
+      document.removeEventListener('wos:hidden', pause);
+      window.removeEventListener('pagehide', pause);
       controls.forEach(function (el) { el.disabled = false; });
       S.busy = '';
+      if (state === S.imp && S.view === 'import' && results.isConnected && owner === W.draftOwner()) {
+        var resume = main.querySelector('[data-batch-panel]');
+        if (resume) resume.innerHTML = batchPanel();
+        var button = main.querySelector('[data-act="impbatch"]');
+        if (button) button.textContent = batchLabel();
+        checkCardName(state.parsed);
+      }
     }
   }
   function cardMapping(p) {
@@ -1443,7 +1550,7 @@
       return matches;
     }, []);
     if (source.cards.some(embeddedBook)) selection += '<p><label><input type="checkbox" data-import-books> 建立時匯入對應世界書為停用草稿</label></p><p class="cr-hint">只取名稱、內容、關鍵詞與常駐標記。請到世界書檢查後再啟用書本與詞條。</p>';
-    if (source.cards.length > 1) selection += '<button type="button" class="cr-btn" data-act="impbatch">批次私人建立 · 略過同名</button><div role="status" data-batch-results></div>';
+    if (source.cards.length > 1) selection += '<button type="button" class="cr-btn" data-act="impbatch">' + batchLabel() + '</button><div role="status" data-batch-results></div>';
     return selection + '<p role="status" class="cr-warn" data-card-duplicate></p>' +
       (same.length ? '<p class="cr-warn">同一檔案的第 ' + same.join('、') + ' 張卡也使用這個名稱。</p>' : '') + '<details><summary>欄位對照與來源</summary>' + rows.map(function (row) {
       return '<p>' + row[0] + ' · ' + esc(clip(String(row[1] || '未提供'), 180)) + '</p>';
@@ -1728,6 +1835,7 @@
       case 'sugapply': { var n = 0; S.sheet.rows.forEach(function (rw) { if (!rw.on) return; n++; if (rw.k === 'secrets') { var s3 = rw.v.slice(0, 3); while (s3.length < 3) s3.push(''); d.secrets = s3.concat(d.secrets.slice(3)); } else d[rw.k] = JSON.parse(JSON.stringify(rw.v)); }); saveDraft(); closeSheet(); render(); toast(n ? '填好了 ' + n + ' 項，還是可以自己改' : '沒有勾選任何一項'); break; }
       case 'preview': openSheet('<h3 id="sh-title">角色預覽</h3><p class="sub">建立前看看 TA 的樣子。</p><div class="cr-card">' + charCard() + '</div><div class="cr-card">' + chatPreview() + '</div><div style="margin-top:12px">' + socialCard() + '</div><div style="margin-top:12px">' + shareCard() + '</div><button type="button" class="cr-btn p" style="width:100%;margin-top:14px" data-act="create">' + svg(IC.spark) + '建立角色</button>'); break;
       case 'create': if (!sheet.hidden) closeSheet(); create(); break;
+      case 'impforget': forgetBatch(); break;
       case 'impbatch': importCardBatch(); break;
       case 'impsource': {
         var source = cardSources.get(S.imp.parsed);
