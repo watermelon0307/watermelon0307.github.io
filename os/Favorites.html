@@ -294,6 +294,25 @@ body.archive-locked > :not(#ar-gate) {display:none!important}
 #ar-gate footer {display:flex;justify-content:space-between;gap:6px}
 #ar-gate button {padding:12px;border-radius:12px;background:#554552;color:white;font:inherit}
 #ar-gate output {display:block;min-height:26px;color:#982e44}
+#events {box-sizing:border-box;width:min(96vw,490px);max-height:90dvh;overflow:auto;overscroll-behavior:contain;margin:auto;background:#fffaf2;color:#433648;border:0;border-radius:22px;padding:16px}
+#events::backdrop {background:#171523bb}
+#events header,#events footer,#events .month {display:flex;justify-content:space-between;align-items:center;gap:8px}
+#events h2 {margin:0;font-size:21px}
+#events button {padding:10px 12px;border-radius:12px;font:inherit;background:#594459;color:white;min-height:40px}
+#events input:not([type=checkbox]),#events select {box-sizing:border-box;width:100%;min-width:0;margin:8px 0;padding:10px;border-radius:10px;border:1px solid #c8b7af;background:white;color:inherit;font:inherit}
+#events .month button {flex:none}
+#events .week,#event-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:3px}
+#events .week {font-size:13px;color:#845845;margin:8px 0}
+#event-grid button {position:relative;padding:0;color:inherit;background:#f4ebe2}
+#event-grid button[aria-pressed=true] {background:#594459;color:white}
+#event-grid .has-event:after {content:'';position:absolute;bottom:3px;left:calc(50% - 3px);width:6px;height:6px;background:#db8b54;border-radius:50%}
+#event-list {margin:8px 0 16px}
+#event-list button {display:block;width:100%;margin:5px 0;text-align:left;overflow-wrap:anywhere}
+#events footer {margin:12px 0}
+#events output {color:#922647}
+#events [data-delete] {background:#922647}
+#events [hidden] {display:none}
+#event-notice {overflow-wrap:anywhere}
 #ar-list p:empty {display:none}
 #archive input[type=checkbox] {width:22px;height:22px;min-width:22px;min-height:22px;margin:0;accent-color:#554552}
 #archive .ar-row strong {flex:1;min-width:0}
@@ -348,6 +367,7 @@ body.archive-locked > :not(#ar-gate) {display:none!important}
 </div>
 <dialog id="archive" aria-labelledby="ar-title">
   <header><div><small>WARMTH ARCHIVE</small><h2 id="ar-title">珍藏資料館</h2></div><button id="ar-close">關閉</button></header>
+  <button id="event-open">事件日曆</button><p id="event-notice" role="status"></p>
   <div id="ar-views" role="group" aria-label="檢視模式">
     <button data-view="list" aria-pressed="true">清單</button>
     <button data-view="timeline" aria-pressed="false">時間軸</button>
@@ -363,6 +383,24 @@ body.archive-locked > :not(#ar-gate) {display:none!important}
   </div>
   <output id="ar-status" role="status"></output><section id="ar-list"></section>
 </dialog>
+<dialog id="events" aria-labelledby="event-heading">
+  <header><h2 id="event-heading">事件日曆</h2><button data-close>關閉</button></header>
+  <div class="month"><input type="month" id="event-month" aria-label="月份" min="1000-01" max="9999-12"><button data-today>今天</button></div>
+  <div class="week" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+  <div id="event-grid"></div>
+  <footer><strong id="event-day"></strong><button data-add>新增活動</button></footer>
+  <div id="event-list"></div>
+  <form hidden>
+    <label>活動名稱<input name="title" maxlength="60" required></label>
+    <label>類別<select name="kind"></select></label>
+    <label>首次日期<input name="date" type="date" min="1000-01-01" max="9999-12-31" required></label>
+    <label><input name="yearly" type="checkbox">每年同日（2 月 29 日只在閏年出現）</label>
+    <footer><button type="button" data-cancel>取消</button><button type="button" data-delete>刪除</button><button type="submit">儲存</button></footer>
+  </form>
+  <output role="alert"></output>
+  <label><input type="checkbox" id="event-remind">開啟資料館時提醒今天的活動</label>
+</dialog>
+<script src="archive-events.js"></script>
 <script>
 (function () {
   'use strict';
@@ -507,9 +545,9 @@ body.archive-locked > :not(#ar-gate) {display:none!important}
     refreshThumbs();
     syncSelection();
   }
-  $('#ar-open').onclick=()=>{stopV();archive.showModal();listArchive();search.focus();};
+  $('#ar-open').onclick=()=>{stopV();archive.showModal();window.archiveReminder();listArchive();search.focus();};
   $('#ar-close').onclick=()=>archive.close();
-  archive.onclose=()=>{visibleArchive=[];results.replaceChildren();refreshThumbs();render(true);};
+  archive.onclose=()=>{window.archiveReminder();visibleArchive=[];results.replaceChildren();refreshThumbs();render(true);};
   search.oninput=folder.onchange=listArchive;
   async function sourceText(x) {
     if (x.kind==='moment') {
@@ -939,6 +977,7 @@ body.archive-locked > :not(#ar-gate) {display:none!important}
   window.installArchiveLock(()=>{
     stopV();
     $('#ar-card')?.close();
+    $('#events').close();
     archive.close();
     visibleArchive=[];
     search.value='';
