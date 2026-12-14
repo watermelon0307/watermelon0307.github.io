@@ -8,6 +8,8 @@
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Messages"></script>
+<link rel="stylesheet" href="chat-locale.css">
+<script src="i18n.js"></script>
 <script src="chat-search.js"></script>
 <script src="language-prefs.js"></script>
 <script src="ja-reading.js"></script>
@@ -384,7 +386,7 @@ body{margin:0}
             <sc-if value="{{it.isFwd}}" hint-placeholder-val="{{false}}"><div style="font-size: 11px; color: {{sub}}; margin: 0 6px 2px">{{it.fwd}}</div></sc-if>
             <div class="{{it.cls}}" sc-camel-on-pointer-down="{{it.down}}" sc-camel-on-pointer-up="{{it.up}}" sc-camel-on-pointer-leave="{{it.up}}" style="font-family: {{it.font}}"><i class="bbg" style="background: {{it.bg}}; opacity: {{it.bOp}}"></i>
               <sc-if value="{{it.hasQuote}}" hint-placeholder-val="{{false}}"><div style="margin: 0 0 6px; padding: 5px 9px; border-radius: 10px; background: rgba(0,0,0,.18); border-left: 3px solid {{acc}}; font-size: 12px; line-height: 17px"><b style="display: block; font-size: 11px; opacity: .8">{{it.qWho}}</b>{{it.qText}}</div></sc-if>
-              <sc-if value="{{it.hasText}}" hint-placeholder-val="{{true}}"><span>{{it.text}}</span></sc-if>
+              <sc-if value="{{it.hasText}}" hint-placeholder-val="{{true}}"><span class="msg-local-text">{{it.text}}</span></sc-if>
               <sc-if value="{{it.isImg}}" hint-placeholder-val="{{false}}"><div style="width: 220px; height: 160px; border-radius: 14px; background: {{it.imgBg}}; position: relative; overflow: hidden"><span style="position: absolute; left: 8px; bottom: 6px; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: rgba(0,0,0,.35)">{{it.cap}}</span></div></sc-if>
               <sc-if value="{{it.isVoice}}" hint-placeholder-val="{{false}}"><div style="display: flex; align-items: center; gap: 8px; padding: 4px 8px; width: 210px"><button sc-camel-on-click="{{it.play}}" class="ib" aria-label="播放語音" style="width: 32px; height: 32px; background: rgba(255,255,255,.16)"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="currentColor"><path d="{{it.pIc}}"></path></svg></button><span style="position: relative; display: flex; align-items: center; gap: 2px; height: 22px; flex: 1; overflow: hidden"><sc-for list="{{it.bars}}" as="b" hint-placeholder-count="8"><i class="vbar" style="height: {{b.h}}px"></i></sc-for><i aria-hidden="true" style="position: absolute; left: 0; top: 0; bottom: 0; width: {{it.pPct}}; background: rgba(255,230,160,.25); transition: width .9s linear"></i></span><span style="font-size: 12px; font-variant-numeric: tabular-nums">{{it.dur}}</span></div></sc-if>
               <sc-if value="{{it.isCard}}" hint-placeholder-val="{{false}}"><div class="card">
@@ -1101,7 +1103,7 @@ class Component extends DCLogic {
   schedSend(w) { const c = this.conv(), text = (c.draft || '').trim(); if (!text) { this.toastMsg('先輸入想定時傳送的內容'); return; } const d = new Date(), at = w === 0 ? Date.now() + 5 * 60000 : w === 1 ? Date.now() + 3600000 : new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 8, 0, 0).getTime(); this.addMsg(this.state.cur, { from: 'me', st: 'sched', text, at }); this.updConv(this.state.cur, { draft: '', dcur: 0 }); this.setState({ sheet: '' }); this.toastMsg('已排程 · ' + this.fmtT(at, true)); }
   addToCal(m) { const c = m.card || {}; try { const l = this.ls(); const L = this.lsGet('warmth.cal') || []; L.unshift({ id: 'J' + m.id, n: c.n || c.k, when: c.when || '', with: this.state.cur, at: Date.now() }); l.setItem('warmth.cal', JSON.stringify(L.slice(0, 60))); } catch (e) {} this.toastMsg('已加入日曆'); }
   // ---------- utils ----------
-  fmtT(at, full) { const d = new Date(at), n = new Date(this.state.now), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); const day = Math.floor((new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000); if (day <= 0) return (full && at > Date.now() ? (day < 0 ? '明天 ' : '今天 ') : '') + hm; if (day === 1) return full ? '昨天 ' + hm : '昨天'; return (d.getMonth() + 1) + '/' + d.getDate() + (full ? ' ' + hm : ''); }
+  fmtT(at, full) { return window.WarmthI18n.chatDate(at, full ? 'detail' : 'list', this.state.now); }
   // ================= view models =================
   av(id, frame) { const c = this.CT[id] || ['?', '?', '#555', '#fff']; return { mark: c[1], col: c[2], ink: c[3], ring: { ring: '0 0 0 2px rgba(255,255,255,.75)', dash: '0 0 0 2px rgba(0,0,0,0)', glow: '0 0 0 2px ' + c[2] + ',0 0 14px ' + c[2] }[frame] || 'none', dash: frame === 'dash' ? '2px dashed rgba(255,255,255,.7)' : '0 solid transparent' }; }
   prevOf(c) { const m = c.msgs[c.msgs.length - 1]; if (c.draft && c.draft.trim()) return { t: '草稿：' + c.draft.trim(), draft: true }; if (!m) return { t: '沒有訊息', draft: false }; return { t: (m.from === 'me' ? '你：' : '') + (m.t === 'text' ? m.text : this.cardLine(m)), draft: false }; }

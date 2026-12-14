@@ -15,6 +15,8 @@
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Main"></script>
 <script src="voice-stream.js"></script>
+<link rel="stylesheet" href="chat-locale.css">
+<script src="i18n.js"></script>
 <script src="chat-search.js"></script>
 <script src="language-prefs.js"></script>
 <script src="ime/ime.js"></script>
@@ -1527,9 +1529,9 @@ class Component extends DCLogic {
   later(ms, fn) { const t = setTimeout(fn, ms); this.timers.push(t); return t; }
   now() { return Date.now() + this.state.offset; }
   p2(n) { return (n < 10 ? '0' : '') + n; }
-  hm(ts) { const d = new Date(ts); return this.p2(d.getHours()) + ':' + this.p2(d.getMinutes()); }
-  full(ts) { const d = new Date(ts); return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + ['週日', '週一', '週二', '週三', '週四', '週五', '週六'][d.getDay()] + ' ' + this.hm(ts); }
-  ago(ts) { const m = Math.floor((this.now() - ts) / 60000); if (m < 60 * 24 && new Date(ts).toDateString() === new Date(this.now()).toDateString()) return '今天'; if (m < 60 * 48) return '昨天'; const d = new Date(ts); return (d.getMonth() + 1) + '/' + d.getDate(); }
+  hm(ts) { return window.WarmthI18n.chatDate(ts, 'time', this.now()); }
+  full(ts) { return window.WarmthI18n.chatDate(ts, 'full', this.now()); }
+  ago(ts) { return window.WarmthI18n.chatDate(ts, 'day', this.now()); }
   dur(n) { return this.p2(Math.floor(n / 60)) + ':' + this.p2(n % 60); }
   flash(text) { this.setState({ toast: { text, on: true } }); clearTimeout(this.toastT); this.toastT = this.later(2300, () => this.setState({ toast: { text: this.state.toast.text, on: false } })); }
 

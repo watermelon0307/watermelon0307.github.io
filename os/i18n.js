@@ -25,6 +25,7 @@
 
   // 核心字串表：key → { 各語言 }。zh-Hant 是基準。
   var DICT = {
+    'chat.found': { 'zh-Hant':'找到 {n} 則', 'zh-Hans':'找到 {n} 条', ja:'検索結果 {n} 件', ko:'검색 결과 {n}개', en:'Results ({n})' },
     'lang.auto': { 'zh-Hant':'自動', 'zh-Hans':'自动', ja:'自動', ko:'자동', en:'Automatic' },
     'lang.error': { 'zh-Hant':'無法儲存語言設定', 'zh-Hans':'无法保存语言设置', ja:'言語設定を保存できません', ko:'언어 설정을 저장할 수 없습니다', en:'Could not save language settings' },
     'lang.voiceBrowser': { 'zh-Hant':'瀏覽器朗讀', 'zh-Hans':'浏览器朗读', ja:'ブラウザ読み上げ', ko:'브라우저 읽기', en:'Browser speech' },
@@ -477,7 +478,36 @@
     Object.keys(more).forEach(function (k) { DICT[k] = Object.assign({}, DICT[k] || {}, more[k]); });
   }
 
-  var API = { missingTranslations: missingTranslations, t: t, lang: lang, setLang: setLang, langs: langs, labelOf: labelOf, normalize: normalize, extend: extend, KEY: KEY };
+  // 聊天時間使用裝置時區，日期差只比較當地日曆，不受夏令時間影響。
+  var formats = new Map();
+  function formatters() {
+    var locale = current;
+    if (!formats.has(locale)) {
+      formats.set(locale, {
+        time: new Intl.DateTimeFormat(locale, {hour:'numeric', minute:'2-digit'}),
+        date: new Intl.DateTimeFormat(locale, {month:'short', day:'numeric'}),
+        full: new Intl.DateTimeFormat(locale, {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}),
+        relative: new Intl.RelativeTimeFormat(locale, {numeric:'auto'}),
+        number: new Intl.NumberFormat(locale)
+      });
+    }
+    return formats.get(locale);
+  }
+  function chatDate(value, style, now) {
+    var date = new Date(value), ref = new Date(now ?? Date.now());
+    if (!Number.isFinite(date.getTime())) return '';
+    var f = formatters();
+    if (style === 'full' || style === 'date' || style === 'time') return f[style].format(date);
+    function calendar(d) { return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
+    var diff = (calendar(date) - calendar(ref)) / 86400000;
+    var day = Math.abs(diff) <= 1 ? f.relative.format(diff, 'day') : f.date.format(date);
+    if (style === 'day') return day;
+    if (diff === 0 && (style !== 'detail' || date <= ref)) return f.time.format(date);
+    return style === 'detail' ? day + ' ' + f.time.format(date) : day;
+  }
+  function number(value) { return formatters().number.format(value); }
+  function searchCount(count) { return t('chat.found').replace('{n}',number(count)); }
+  var API = { chatDate: chatDate, number: number, searchCount: searchCount, missingTranslations: missingTranslations, t: t, lang: lang, setLang: setLang, langs: langs, labelOf: labelOf, normalize: normalize, extend: extend, KEY: KEY };
   root.WarmthI18n = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

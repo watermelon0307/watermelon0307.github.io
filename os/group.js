@@ -141,9 +141,7 @@
   function preview(g) { return g.preview || '還沒有訊息'; }
   function when(ts) {
     if (!ts) return '';
-    var d = new Date(ts), n = new Date();
-    if (d.toDateString() === n.toDateString()) return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
-    return (d.getMonth() + 1) + '/' + d.getDate();
+    return WarmthI18n.chatDate(ts, 'list');
   }
   function listHtml() {
     var h = bar('群聊', backBtn('聊天', 'exit'), '<button type="button" class="g-pill g-new" data-g="new" aria-label="發起群聊">' + ico(I.plus) + '發起</button>');
@@ -253,8 +251,8 @@
   }
 
   // ---------- 聊天室 ----------
-  function dayLabel(ts) { var d = new Date(ts), n = new Date(); if (d.toDateString() === n.toDateString()) return '今天'; var y = new Date(n.getTime() - 864e5); if (d.toDateString() === y.toDateString()) return '昨天'; return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
-  function hm(ts) { var d = new Date(ts); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function dayLabel(ts) { return WarmthI18n.chatDate(ts, 'day'); }
+  function hm(ts) { return WarmthI18n.chatDate(ts, 'time'); }
   var NLTAG = { ko: 'ko', ja: 'ja', en: 'en', yue: 'yue', fr: 'fr', es: 'es' };
   function nlTag(c) { var v = c && c.data && c.data.nativeLang, k = v && (typeof v === 'string' ? v : v.code); return NLTAG[k] || ''; }
   function subsHidden(id) { try { var o = JSON.parse(localStorage.getItem('warmth.subs.hide') || '{}'); return !!(o && o[id]); } catch (e) { return false; } }
@@ -720,7 +718,7 @@
     p.then(function (r) {
       var arr = (Array.isArray(r) ? r : []).slice(0, 60);
       if (!arr.length) { box.innerHTML = '<p class="g-hint">沒有找到' + (q ? '「' + esc(q) + '」' : '') + '</p>'; return; }
-      box.innerHTML = '<p class="g-hint">找到 ' + arr.length + ' 則</p>' + arr.map(function (m) {
+      box.innerHTML = '<p class="g-hint">' + WarmthI18n.searchCount(arr.length) + '</p>' + arr.map(function (m) {
         var t = WarmthSearch.mark(m.text || m.content, q, esc);
         return '<button type="button" class="g-hit" data-sx="hit" data-id="' + esc(m.id) + '"><span><b>' + esc(m.sender === 'user' ? '你' : nameOf(m.sender)) + '</b><em>' + esc(dayLabel(m.createdAt) + ' ' + hm(m.createdAt)) + '</em></span><p>' + t + '</p></button>';
       }).join('');
