@@ -1270,14 +1270,47 @@
   }
   // 同一工作階段的桌面共用現有應用，避免複製文件或重載草稿。
   const desktops=new Map();
+  const desktopPrefix='warmth.os.desktop.v1.';
+  function readDesktop(data){
+    const {mode,items,active}=data;
+    if(!Array.isArray(items)||!['','cols','rows','grid','free'].includes(mode))return;
+    const count=items.length;
+    if(!count||count>4||(mode!=='free'&&count!==(!mode?1:mode==='grid'?4:2)))return;
+    if(new Set(items.map(i=>i.page)).size!==count)return;
+    const restored=[];
+    for(const item of items){
+      const {page,box}=item;
+      if(typeof page!=='string'||!page||page==='Home')return;
+      if(mode==='free'&&(!box||![box.x,box.y,box.w,box.h].every(Number.isFinite)))return;
+      const win=wins.slice(1).reverse().find(w=>w.page===page);
+      restored.push({page,win,box:mode==='free'?{x:box.x,y:box.y,w:box.w,h:box.h}:null,
+        pinned:mode==='free'&&item.pinned===true,minimized:mode==='free'&&item.minimized===true,
+        maximized:mode==='free'&&item.maximized===true});
+    }
+    const focus=restored.find(i=>i.page===active);
+    if(!focus||focus.minimized||restored.some(i=>i.maximized&&i!==focus)||restored.filter(i=>i.pinned).length>1)return;
+    return {items:restored,mode,active:focus.win,persistent:true};
+  }
   function desktopControls(dialog){
     for(const [name,state] of desktops){
-      if(state.items.some(item=>!wins.includes(item.win)))desktops.delete(name);
+      if(state.persistent||state.items.some(item=>!wins.includes(item.win)))desktops.delete(name);
+    }
+    try{
+      for(const key of Object.keys(localStorage)){
+        if(!key.startsWith(desktopPrefix))continue;
+        const name=key.slice(desktopPrefix.length);
+        try{
+          const state=readDesktop(JSON.parse(localStorage.getItem(key)));
+          if(state&&name&&name.length<=32)desktops.set(name,state);
+        }catch{}
+      }
+    }catch{
+      // 停用儲存時仍可使用暫存工作區。
     }
     const group=document.createElement('details');
-    group.innerHTML='<summary>工作區（本次使用）</summary><form><input required maxlength="32" aria-label="工作區名稱" placeholder="工作區名稱"><button>儲存目前布局</button></form>';
+    group.innerHTML='<summary>工作區</summary><form><input required maxlength="32" aria-label="工作區名稱" placeholder="工作區名稱"><label><input type="checkbox">在此瀏覽器保留範本與位置</label><button>儲存目前布局</button></form>';
     const form=group.querySelector('form'),input=form.querySelector('input');
-    input.oninput=()=>input.setCustomValidity('');
+    form.oninput=()=>input.setCustomValidity('');
     form.onsubmit=e=>{
       e.preventDefault();
       const name=input.value.trim();
@@ -1291,13 +1324,23 @@
         minimized:win.el.classList.contains('wos-min'),
         maximized:win.el.classList.contains('wos-max')
       }));
-      desktops.set(name,{items,mode:tileMode,active:topW()});
+      if(form.querySelector('[type=checkbox]').checked){
+        const data={items:items.map(({win,...rest})=>({...rest,page:win.page})),mode:tileMode,active:topW().page};
+        if(!readDesktop(data)){
+          input.setCustomValidity('請避免重複開啟相同應用');input.reportValidity();return;
+        }
+        try{localStorage.setItem(desktopPrefix+name,JSON.stringify(data));}
+        catch{input.setCustomValidity('瀏覽器無法儲存範本');input.reportValidity();return;}
+      }else desktops.set(name,{items,mode:tileMode,active:topW()});
       dialog.close();toast('已儲存工作區');
     };
     for(const [name,state] of desktops){
       const row=document.createElement('div');
       const open=document.createElement('button'),del=document.createElement('button');
-      open.textContent=name;open.dataset.desktop=name;
+      const missing=state.items.filter(i=>!i.win).map(i=>NAMES[i.page]||i.page);
+      open.disabled=missing.length>0;
+      open.textContent=name+(state.persistent?'（已保存）':'')+(missing.length?' 請先開啟 '+missing.join('、'):'');
+      open.dataset.desktop=name;
       open.onclick=()=>{
         if(busy||state.items.some(item=>!wins.includes(item.win)))return;
         if(['grid','rows'].includes(state.mode)&&layer.clientHeight<680){
@@ -1323,7 +1366,13 @@
         fitTiles();markTop();
       };
       del.textContent='移除';del.setAttribute('aria-label','移除工作區 '+name);
-      del.onclick=()=>{desktops.delete(name);row.remove();input.focus();};
+      del.onclick=()=>{
+        if(state.persistent){
+          try{localStorage.removeItem(desktopPrefix+name);}
+          catch{toast('無法移除範本');return;}
+        }
+        desktops.delete(name);row.remove();input.setCustomValidity('');input.focus();
+      };
       row.append(open,del);group.append(row);
     }
     dialog.append(group);
