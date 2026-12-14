@@ -786,6 +786,8 @@
   function retryRestore(manual) {
     if (!supabase || !status.offline || retrying) return retrying || Promise.resolve();
     if (status.offline === "library") supabaseProviderPromise = null;
+    // 等待恢復期間可能已收到其他分頁的登入、登出或換證事件。
+    const original = cloudAccount;
     retrying = (async () => {
       try {
         if (!window.YowenSupabaseAuth) {   // 連 yowen-supabase.js 都沒載入：再載一次
@@ -798,11 +800,13 @@
         }
         const provider = await cloudProvider();
         const account = await provider.restore();
+        if (original !== cloudAccount || !status.offline) return;
         if (account && !account.offline) {
           const previous = readJson(LS_SESSION, null);
           setSession(account, previous?.id === account.id ? previous.via : "code");
           setStatus({ offline: "" });
           subscribeOnce(provider);
+          afterAuth(account, cloudAccount.via);
         } else if (!account) {
           // 這台存的登入已經失效（例如在別台按了「登出所有裝置」）
           const previous = session();
@@ -810,6 +814,7 @@
           setStatus({ offline: "", expired: true });
         } else if (manual) { bannerShut = ""; paintBanner(); }
       } catch (error) {
+        if (original !== cloudAccount || !status.offline) return;
         if (error?.kind === "session") { const previous = session(); clearSession(); emitLogout(previous); setStatus({ offline: "", expired: true }); }
       } finally { retrying = null; scheduleRetry(); }
     })();
