@@ -410,8 +410,9 @@
     c.stories = deriveStories(c);
     c.styles = deriveStyles(c);
     c.traits = deriveTraits(c);
-    var mb = c.mbti || findMbti([c.persona, (c.authorTags || []).join(' ')].join(' '));
-    c.mbtiOwn = !!mb; c.mbti = mb || guessMbti(c);
+    // 二創角色不寫 MBTI（使用者要求）：不顯示、不推測，篩 MBTI 時也不會出現
+    var mb = c.src === 'fan' ? '' : c.mbti || findMbti([c.persona, (c.authorTags || []).join(' ')].join(' '));
+    c.mbtiOwn = !!mb; c.mbti = c.src === 'fan' ? '' : mb || guessMbti(c);
     c.zodiac = c.zodiac || zodiacOf(c.birthday);
     c.complete = completeness(c);
     c.allTags = uniq((c.authorTags || []).concat(c.tags));
