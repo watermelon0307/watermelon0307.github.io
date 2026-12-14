@@ -24301,6 +24301,10 @@ async function tu(e, A) {
 function $t(e, A, t, i = {}, n = null) {
   if (n && I7(A) && yr(e.db, n)) return "";
   if (n && ywInitJobOff(e, A, n, i)) return "";   // 誰可以主動找你：被擋下的角色不排進計畫（見 ywInitOf）
+  if (A === "memory_extract") {
+    const queued = e.db.get("SELECT id FROM jobs WHERE status IN ('pending','running') AND type = ? AND character_id = ? AND payload = ? LIMIT 1", A, n, JSON.stringify(i));
+    if (queued) return queued.id;
+  }
   const s = Ze("j_");
   return e.db.run("INSERT INTO jobs(id, type, character_id, run_at, payload, created_at) VALUES(?,?,?,?,?,?)", s, A, n, Math.round(t), JSON.stringify(i), e.now().getTime()), s;
 }
@@ -39044,8 +39048,11 @@ class GxA {
     try {
       try { ypSweep(this.ctx); ywRelSweep(this.ctx); } catch (x) { console.error("[pay sweep]", x); }   // WARMTH PAY：過期紅包退回、薪資入帳
       try { ywVisitTick(this.ctx); } catch (x) { console.error("[visit]", x); }   // 串門：收拾上次沒收尾的、偶爾自己去找朋友聊天（只在 App 開著、畫面看得到時）
-      const t = this.ctx.now().getTime(), i = this.ctx.db.all("SELECT * FROM jobs WHERE status = 'pending' AND run_at <= ? ORDER BY run_at LIMIT 8", t);
-      for (const n of i) {
+      const t = this.ctx.now().getTime(), i = this.ctx.db.all("SELECT id FROM jobs WHERE status = 'pending' AND run_at <= ? ORDER BY run_at, rowid LIMIT 8", t);
+      for (const {id} of i) {
+        // 等待前一筆非同步工作時，後續項目可能已被取消、修改或延期。
+        const n = this.ctx.db.get("SELECT * FROM jobs WHERE id = ? AND status = 'pending' AND run_at <= ?", id, t);
+        if (!n) continue;
         if (n.character_id && I7(n.type) && yr(this.ctx.db, n.character_id)) {
           this.ctx.db.run("UPDATE jobs SET status = 'cancelled', last_error = 'npc' WHERE id = ?", n.id);
           continue;
@@ -39070,10 +39077,10 @@ class GxA {
         }
         this.ctx.db.run("UPDATE jobs SET status = 'running' WHERE id = ?", n.id);
         try {
-          await a(this.ctx, n, st(n.payload, {})), this.ctx.db.run("UPDATE jobs SET status = 'done' WHERE id = ?", n.id);
+          await a(this.ctx, n, st(n.payload, {})), this.ctx.db.run("UPDATE jobs SET status = 'done', last_error = NULL WHERE id = ? AND status = 'running'", n.id);
         } catch (r) {
           const g = n.attempts + 1, I = g < 3;
-          this.ctx.db.run("UPDATE jobs SET status = ?, attempts = ?, run_at = ?, last_error = ? WHERE id = ?", I ? "pending" : "failed", g, t + Math.pow(2, g) * 6e4, String(r.message).slice(0, 300), n.id), console.error(`[job ${n.type}]`, r.message);
+          this.ctx.db.run("UPDATE jobs SET status = ?, attempts = ?, run_at = ?, last_error = ? WHERE id = ? AND status = 'running'", I ? "pending" : "failed", g, this.ctx.now().getTime() + Math.pow(2, g) * 6e4, String(r?.message ?? r).slice(0, 300), n.id), console.error(`[job ${n.type}]`, r?.message);
         }
         A++;
       }
@@ -39510,7 +39517,7 @@ function oGA(e, A = {}) {
     C.character_id && await BZ(I, C.character_id, null);
   }, memory_extract: async (I, C, B) => {
     if (!C.character_id) return;
-    const c = Number(B.since) || 0, E = Number(B.until) || Number.MAX_SAFE_INTEGER, d = ta(I.db, a(B.conversationId), null, 80).filter((f) => f.createdAt > c && f.createdAt <= E);
+    const c = Number(B.since) || 0, E = Number(B.until) || Number.MAX_SAFE_INTEGER, d = ta(I.db, a(B.conversationId), Math.min(Number.MAX_SAFE_INTEGER, E + 1), 80).filter((f) => f.createdAt > c && f.createdAt <= E && !f.meta?.recalled);
     await u$(I, a(B.conversationId), C.character_id, d);
   }, ...OxA, ...HxA, ..._xA }, g = new GxA(n, r, (I, C) => {
     C.type === "proactive" && C.character_id && (ywPushDue(I, C, 1) ? ywPushDeliver(I, C.character_id).catch((x) => console.error("[push] deliver", x)) : ur(I, C.character_id));

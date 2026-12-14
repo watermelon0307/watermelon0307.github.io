@@ -48,6 +48,9 @@ async function routes(ctx) {
       if (f !== ROOT && !f.startsWith(ROOT + sep)) return route.fulfill({ status: 403, body: '' });
       try { if (statSync(f).isDirectory()) f = join(f, 'index.html'); } catch (e) { /* 404 */ }
       let buf; try { buf = readFileSync(f); } catch (e) { return route.fulfill({ status: 404, body: '' }); }
+      if(process.env.JOBS_ONLY && u.pathname==='/index.app.js'){
+        buf=Buffer.from(buf.toString().replace('globalThis.YWVecMemApp = e.ctx,',()=> 'globalThis.testJobs = {scheduler:e.scheduler,enqueue:$t}; globalThis.YWVecMemApp = e.ctx,'));
+      }
       return route.fulfill({ status: 200, headers: { 'content-type': MIME[extname(f).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-cache' }, body: buf });
     }
     if (u.host === MOCK) {
@@ -113,6 +116,52 @@ async function run(BR) {
   ok(made.status === 200 && made.body && made.body.character, '建立角色', made);
   const cid = made.body.character.id, conv = made.body.conversationId;
 
+  if(process.env.JOBS_ONLY){
+    const report=await p.evaluate(async ([cid,conv])=>{
+      const {scheduler:s,enqueue}=window.testJobs, ctx=s.ctx,db=ctx.db;
+      s.stop();
+      const now=ctx.now().getTime(), when=now-10000;
+      const insert=(id,text,at,meta={})=>db.run('INSERT INTO messages(id,conversation_id,turn_id,variant,sender,kind,content,meta,created_at) VALUES(?,?,?,?,?,?,?,?,?)',id,conv,null,0,'user','text',text,JSON.stringify(meta),at);
+      db.tx(()=>{
+        insert('early','公園散步',when);
+        insert('ignored','略過的字',when,{noMem:true});
+        insert('recalled','撤回內容',when,{recalled:true});
+        for(let i=1;i<=90;i++)insert('later'+i,'後續聊天',when+i);
+      });
+      const state=id=>db.get('SELECT * FROM jobs WHERE id=?',id);
+      const job=name=>enqueue(ctx,name,when);
+      const first=job('test_first'),cancelled=job('test_cancel'),later=job('test_delay'),retry=job('test_retry');
+      const payload={conversationId:conv,characterId:cid,since:when-1,until:when};
+      const memory=()=>enqueue(ctx,'memory_extract',when,payload,cid);
+      const mid=memory(),duplicate=memory()===mid;
+      const calls=[];
+      s.handlers.test_first=async()=>{
+        await Promise.resolve();
+        db.run("UPDATE jobs SET status='cancelled' WHERE id IN (?,?)",first,cancelled);
+        db.run('UPDATE jobs SET run_at=? WHERE id=?',now+600000,later);
+      };
+      s.handlers.test_delay=s.handlers.test_cancel=async()=>calls.push('unexpected');
+      s.handlers.test_retry=async()=>{throw new Error('simulated failure')};
+      ctx.llm.get=()=>({name:'mock'});
+      const run=s.tick(), busy=await s.tick();
+      await run;
+      const summary=db.get('SELECT summary FROM threads WHERE conversation_id=?',conv)?.summary;
+      const failed=state(retry);
+      db.run('UPDATE jobs SET run_at=? WHERE id=?',when,retry);
+      s.handlers.test_retry=async()=>calls.push('retry');
+      await s.tick();
+      return {duplicate,busy,calls,first:state(first).status,cancelled:state(cancelled).status,later:state(later).status,
+        delayed:failed.status==='pending'&&failed.attempts===1&&failed.run_at>now,
+        success:state(retry).status==='done'&&state(retry).last_error===null,summary,status:state(mid).status};
+    },[cid,conv]);
+    console.log(report);
+    ok(report.duplicate && report.busy===0,'合併相同摘要，阻止重入');
+    ok(report.first==='cancelled' && report.cancelled==='cancelled' && report.later==='pending' && report.calls.join()==='retry','取消及延期不被覆蓋');
+    ok(report.delayed && report.success,'失敗排入重試，成功清除舊錯誤');
+    ok(report.status==='done' && report.summary==='聊到：公園散步','90 則新訊息不擠掉指定摘要，排除撤回與不納入記憶內容');
+    ok(!errs.length,'沒有頁面錯誤',errs);
+    await ctx.close();return;
+  }
   if(process.env.BUILD_QUEUE_ONLY){
     const ids=[cid];
     for(const name of ['小雨','小冬','小夏']){
