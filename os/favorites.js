@@ -104,7 +104,7 @@
     if (selected.length !== selection.length || new Set(selected.map(x=>x.id)).size !== selection.length ||
         selected.some(x=>expected.get(x.id)!==JSON.stringify(x))) return null;
     if (action === 'export') {
-      const fields = ['id','messageId','photoId','resourceId','bookId','originAt','conversationId','part','fictional','kind','text','from','charId','charName','at','savedAt','note','folder','tags','date','dur','raw'];
+      const fields = ['id','messageId','sourceDeleted','onDelete','photoId','resourceId','bookId','originAt','conversationId','part','fictional','kind','text','from','charId','charName','at','savedAt','note','folder','tags','date','dur','raw'];
       return {format:'warmth-archive-1', exportedAt:Date.now(), items:selected.map(x=>
         Object.fromEntries(fields.filter(k=>Object.hasOwn(x,k)).map(k=>[k,x[k]])))};
     }
@@ -113,9 +113,40 @@
     for (const row of selected) row.folder = folder.trim();
     return write(rows);
   }
+  function syncRemoved(ids, deleted) {
+    const candidates = ids && new Set(ids);
+    if (candidates && !candidates.size) return;
+    const rows=read(), checked=new Map();
+    const next=rows.filter(item=>{
+      const id=item.messageId;
+      if (!id || item.sourceDeleted || (candidates && !candidates.has(id))) return true;
+      if (!checked.has(id)) checked.set(id,deleted(id));
+      if (!checked.get(id)) return true;
+      if (item.onDelete==='remove') return false;
+      item.sourceDeleted=true;
+      return true;
+    });
+    if ([...checked.values()].some(Boolean) && !write(next)) throw Error('珍藏同步失敗');
+  }
+  function watchMessages(ctx, warn) {
+    // 切換回覆版本也會發送 messages_removed，只有資料庫已標記刪除才處理。
+    const sync=(ids,purged=false)=>{
+      try {
+        syncRemoved(ids,id=>{
+          const row=ctx.db.get('SELECT deleted_at FROM messages WHERE id = ?',id);
+          return row ? row.deleted_at!=null : purged;
+        });
+      } catch { warn('珍藏未能同步，請檢查儲存空間後重新載入。'); }
+    };
+    ctx.bus.subscribe(event=>{
+      if (event.type==='messages_removed' && Array.isArray(event.ids)) sync(event.ids,event.purged===true);
+    });
+    sync(null);
+  }
   function organize(id, fields) {
     var rows = read(), item = rows.find(x => x.id === id);
     if (!item) return false;
+    if (item.messageId && !item.sourceDeleted && ['remove','keep'].includes(fields.onDelete)) item.onDelete=fields.onDelete;
     item.folder = String(fields.folder || '').trim().slice(0,60);
     item.tags = [...new Set(String(fields.tags || '').split(/[,，、]/).map(x => x.trim()).filter(Boolean))];
     item.note = String(fields.note || '').trim().slice(0,300);
@@ -127,7 +158,7 @@
   function clear() { write([]); try { document.dispatchEvent(new CustomEvent('warmth:favorites', { detail: { action: 'clear' } })); } catch (e) { /* 略過 */ } return []; }
   function count() { return read().length; }
 
-  var API = { archiveAction: archiveAction, batch: batch, organize: organize, add: add, list: list, remove: remove, setNote: setNote, clear: clear, count: count, KEY: KEY };
+  var API = { watchMessages: watchMessages, archiveAction: archiveAction, batch: batch, organize: organize, add: add, list: list, remove: remove, setNote: setNote, clear: clear, count: count, KEY: KEY };
   root.WarmthFavorites = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

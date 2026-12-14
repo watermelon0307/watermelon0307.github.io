@@ -126,6 +126,63 @@ async function run(BR) {
     return Object.keys(ids).length;
   }, [cid, conv]);
   ok(seeded === 74, '塞了舊對話（兩個月前的貓咪、加班、一句有密碼的話）和 70 則閒聊', seeded);
+  if (process.env.ARCHIVE_DELETE_ONLY) {
+    p.setDefaultTimeout(6500);
+    const saved=()=>p.evaluate(()=>WarmthFavorites.list());
+    await p.evaluate(()=>{
+      for (const id of ['m_vt_cat1','m_vt_cat2','m_vt_f69','m_vt_f68']) {
+        const x=WarmthFavorites.add({messageId:id,text:id,charName:'測試'});
+        if (id==='m_vt_f69') WarmthFavorites.organize(x.id,{onDelete:'remove'});
+      }
+      WarmthFavorites.add({text:'沒有來源編號'});
+    });
+    const fr=await page(p,'Favorites.html');
+    await fr.click('#ar-open');
+    const row=fr.locator('#ar-list article').filter({hasText:'m_vt_cat1'});
+    await row.getByText('整理').click();
+    await row.locator('[name=onDelete]').selectOption('remove');
+    p.once('dialog',d=>d.dismiss());
+    await row.locator('[type=submit]').click();
+    ok(!(await saved()).find(x=>x.messageId==='m_vt_cat1').onDelete,'取消不更改原設定');
+    p.once('dialog',d=>d.accept());
+    await row.locator('[type=submit]').click();
+    ok((await saved()).find(x=>x.messageId==='m_vt_cat1').onDelete==='remove','確認同步刪除');
+    await p.evaluate(()=>YWVecMem._app().bus.publish({type:'messages_removed',ids:['m_vt_cat1']}));
+    ok((await saved()).length===5,'沒有刪除標記的通知不影響珍藏');
+    await api(p,'/api/messages/m_vt_cat1',{method:'DELETE'});
+    await row.waitFor({state:'detached'});
+    ok((await saved()).length===4,'單筆刪除同步更新已開啟的珍藏頁');
+    await api(p,'/api/messages/m_vt_cat2',{method:'DELETE'});
+    await fr.getByText(/原訊息已刪除/).first().waitFor();
+    ok((await saved()).find(x=>x.messageId==='m_vt_cat2').sourceDeleted,'保留私人快照並標示');
+    await api(p,'/api/messages/m_vt_f67/rollback',{body:{}});
+    const rows=await saved();
+    ok(rows.length===3 && rows.some(x=>x.messageId==='m_vt_f68' && x.sourceDeleted) && rows.some(x=>!x.messageId && !x.sourceDeleted),'回溯依各筆設定處理且保留舊收藏');
+    const other=await api(p,'/api/characters',{body:{name:'晴',data:{age:24}}});
+    const group=await api(p,'/api/conversations',{body:{title:'讀書群',members:[cid,other.body.character.id]}});
+    const gid=group.body.id;
+    await p.evaluate(gid=>{
+      const db=YWVecMem._app().db;
+      db.run("INSERT INTO messages(id,conversation_id,turn_id,variant,sender,kind,content,meta,created_at) VALUES(?,?,NULL,0,'user','text',?,'{}',?)",'m_group_archive',gid,'集合',Date.now());
+      const item=WarmthFavorites.add({messageId:'m_group_archive',text:'集合'});
+      WarmthFavorites.organize(item.id,{onDelete:'remove'});
+      const run=db.run;
+      db.run=function(sql,...args){
+        if(sql==='DELETE FROM conversations WHERE id = ?' && args[0]===gid){
+          db.run=run;
+          throw Error('模擬群聊刪除失敗');
+        }
+        return run.call(this,sql,...args);
+      };
+    },gid);
+    const del=()=>api(p,'/api/conversations/'+gid,{method:'DELETE'});
+    const failed=await del();
+    ok(failed.status>=400 && (await saved()).length===4 && (await api(p,'/api/messages/m_group_archive')).status===200,'群聊刪除失敗保留原文與收藏');
+    ok((await del()).status===200 && (await saved()).length===3,'整段群聊刪除完成後才同步');
+    ok(!errs.length,'沒有頁面錯誤',errs);
+    await ctx.close();
+    return;
+  }
   const mem = await api(p, '/api/characters/' + cid + '/memories', { body: { kind: 'event', content: '對方下個月要考期末考', importance: 4 } });
   ok(mem.status === 200 && mem.body && mem.body.id, '記憶館有一條記憶（期末考）', mem.status);
 

@@ -43287,7 +43287,16 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     return f ? (d.title !== void 0 && A.db.run("UPDATE conversations SET title = ? WHERE id = ?", d.title, E), d.settings && (I(d.settings.background) && delete d.settings.background, I(d.settings.bubbleMine?.preset) && delete d.settings.bubbleMine, I(d.settings.bubbleTheirs?.preset) && delete d.settings.bubbleTheirs, d.settings.style !== void 0 && !fb(d.settings.style) && delete d.settings.style, d.settings.styleScan !== void 0 && (d.settings.styleScan = !!d.settings.styleScan), A.db.run("UPDATE conversations SET settings = ? WHERE id = ?", JSON.stringify({ ...f.settings, ...d.settings }), E)), d.pinned !== void 0 && A.db.run("UPDATE conversations SET pinned = ? WHERE id = ?", d.pinned ? 1 : 0, E), d.members && f.type === "group" && A.db.run("UPDATE conversations SET members = ? WHERE id = ?", JSON.stringify(d.members.filter((m) => zA(A.db, m))), E), c.json(Xn(A.db, E))) : c.json({ error: "not found" }, 404);
   }), i.delete("/api/conversations/:id", async (c) => {
     const E = c.req.param("id");
-    return Xn(A.db, E)?.type === "direct" ? await jx(A, E) : (A.db.run("DELETE FROM messages WHERE conversation_id = ?", E), A.db.run("DELETE FROM conversations WHERE id = ?", E)), c.json({ ok: true });
+    if (Xn(A.db, E)?.type === "direct") await jx(A, E);
+    else {
+      const ids = A.db.all("SELECT id FROM messages WHERE conversation_id = ?", E).map(row=>row.id);
+      A.db.tx(()=>{
+        A.db.run("DELETE FROM messages WHERE conversation_id = ?", E);
+        A.db.run("DELETE FROM conversations WHERE id = ?", E);
+      });
+      A.bus.publish({type:"messages_removed", conversationId:E, ids, purged:true});
+    }
+    return c.json({ok:true});
   }), i.get("/api/characters/:id/letters", (c) => {
     const E = EvA(A, c.req.param("id"), { peek: c.req.query("peek") === "1" });
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
@@ -53098,6 +53107,7 @@ function uKA() {
 }
 function BKA() {
   const e = oGA(IF), A = new wU();
+  window.WarmthFavorites?.watchMessages(e.ctx, ZoA);
   globalThis.YWMomentsFeed = window.WarmthMomentsFeed.install(e.ctx, G1, writeAngelBackupTable);
   globalThis.YWVecMemApp = e.ctx, globalThis.YWVecMem?.attach?.(e.ctx);   // 向量記憶（os/vecmem.js）：新訊息自動建索引、讀記憶表與 AI 設定
   A.route("/", zUA(e)), lKA(A, IF.dataDir), uKA(), e.scheduler.start(5e3), moA(), OIA.createRoot(document.getElementById("root")).render(M.createElement(M.StrictMode, null, M.createElement(TWA)));

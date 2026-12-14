@@ -479,7 +479,7 @@
     visibleArchive = shown;
     results.innerHTML = shown.map((x,i)=>'<article data-id="'+esc(x.id)+'"><div class="ar-row"><input type="checkbox" data-index="'+i+'" aria-label="選取第 '+(i+1)+' 項"><strong>'+
       (x.kind==='character'?'':esc(x.charName || '聊天')+' · ')+esc(archiveKind(x))+'</strong><button type="button">整理</button></div><small>'+
-      esc(x.at || x.savedAt ? when(x.at || x.savedAt) : '日期不詳')+'</small>'+(x.kind==='image'?'<div class="ar-photo" data-photo="'+esc(x.photoId)+'"></div>':'<p>'+esc(x.text)+'</p>')+'<p class="ar-meta">'+esc([x.folder,x.date,...(x.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · '))+
+      esc(x.at || x.savedAt ? when(x.at || x.savedAt) : '日期不詳')+'</small>'+(x.kind==='image'?'<div class="ar-photo" data-photo="'+esc(x.photoId)+'"></div>':'<p>'+esc(x.text)+'</p>')+'<p class="ar-meta">'+esc([x.sourceDeleted?'原訊息已刪除 · 私人快照':'',x.folder,x.date,...(x.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · '))+
       '</p><p>'+esc(x.note)+'</p>'+(window.WarmthArchiveCard?.eligible(x)?'<button data-scene>製作紀念卡</button>':'')+(['forum','moment'].includes(x.kind)?'<button data-source>查看原文</button><p class="ar-source" role="status"></p>':'')+'</article>').join('') || '<p>沒有符合的珍藏。</p>';
     layoutArchive(results.dataset.view || 'list');
     refreshThumbs();
@@ -509,7 +509,18 @@
   function clearSources() {
     results.querySelectorAll('.ar-source').forEach(el=>{el.textContent='';});
   }
-  window.addEventListener('storage',clearSources);
+  window.addEventListener('storage',event=>{
+    clearSources();
+    if (event.key!==F.KEY) return;
+    const current=F.list();
+    if (visibleArchive.some(x=>!current.some(y=>y.id===x.id && y.sourceDeleted===x.sourceDeleted))) {
+      document.getElementById('ar-card')?.close();
+      if (archive.open) listArchive();
+    }
+    stopV();
+    if (open && !current.some(x=>(x.charId || x.charName || '?')===open)) open='';
+    render(true);
+  });
   document.addEventListener('visibilitychange',clearSources);
   results.onclick=async e=>{
     if (e.target.matches('[data-scene]')) {
@@ -535,10 +546,18 @@
       '<label>自訂日期<input name="date" type="date"></label><label>備註<textarea name="note" maxlength="300"></textarea></label>'+
       '<div class="ar-row"><button type="button">取消</button><button type="submit">儲存</button></div><output role="alert"></output>';
     for(const key of ['folder','date','note']) form.elements[key].value=x[key]||'';
+    if (x.messageId && !x.sourceDeleted) {
+      const policy=document.createElement('label');
+      policy.innerHTML='原訊息刪除時<select name="onDelete"><option value="keep">保留私人快照</option><option value="remove">同步刪除這筆珍藏與備註</option></select>';
+      policy.querySelector('select').value=x.onDelete || 'keep';
+      form.prepend(policy);
+    }
     form.elements.tags.value=(x.tags||[]).join('，');
     form.querySelector('button').onclick=()=>{form.remove();e.target.hidden=false;};
     form.onsubmit=ev=>{
       ev.preventDefault();
+      if (form.elements.onDelete?.value==='remove' && x.onDelete!=='remove' &&
+          !window.confirm('日後刪除原訊息或回溯至更早進度，將同步刪除這筆珍藏與備註，無法復原。確定套用？')) return;
       if (F.organize(x.id,Object.fromEntries(new FormData(form)))) listArchive();
       else form.querySelector('output').textContent='無法儲存，請確認日期、剩餘空間及收藏是否仍存在。';
     };
