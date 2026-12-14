@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>主題地圖 · 餘溫</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Atlas" data-fit="flex"></script>
+<link rel="stylesheet" href="manor/atlas.css">
+</head>
+<body>
+<div id="atlas" class="immersive" data-wos-root>
+  <canvas aria-hidden="true" id="sky"></canvas>
+  <header>
+    <button class="disc" id="leave" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <button id="title" data-panel="themes" aria-label="切換地圖主題">
+      <small id="edition"></small>
+      <strong><span id="name"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></strong>
+    </button>
+    <button class="disc" data-panel="weather" id="weather" aria-label="調整天氣"></button>
+  </header>
+  <main id="stage" aria-label="3D 主題地圖">
+    <div id="board"></div>
+    <button class="arrow prev" aria-label="上一張地圖" data-step="-1"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <button class="arrow next" aria-label="下一張地圖" data-step="1"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  </main>
+  <footer>
+    <nav id="positions" aria-label="地圖位置"></nav>
+    <small id="render-state" role="status"></small>
+    <div id="line" aria-live="polite"></div>
+    <nav id="tray" aria-label="地圖工具">
+      <button data-panel="themes"><svg viewBox="0 0 24 24"><path d="M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21zM9 3v15.5M15 5.5V21"/></svg>主題</button>
+      <button id="clock"></button>
+      <button id="labels" aria-label="家具標籤" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/><path class="off" d="m3 3 18 18"/></svg>標籤</button>
+      <button data-panel="more" aria-label="地圖設定"><svg viewBox="0 0 24 24"><path d="M3 7h10m4 0h4M3 17h4m4 0h10"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/></svg>設定</button>
+    </nav>
+  </footer>
+  <dialog id="panel" aria-labelledby="panel-title">
+    <div class="panel-top"><h2 id="panel-title"></h2><button aria-label="關閉" class="disc" id="close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div id="choices"></div>
+  </dialog>
+</div>
+<script type="module" src="manor/atlas.js"></script>
+</body>
+</html>

@@ -47,6 +47,8 @@
   PLAIN.add("Device").add("Shortcuts"); NAMES.Device = "這台手機"; PLAIN.add("Percept"); NAMES.Percept = "感知"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
   // 試唱實驗（唱歌第三階段 Phase 0）：不放主畫面，從網址 ?singlab 或語音設定進來
   NAMES.SingLab = "試唱實驗"; PLAIN.add("SingLab");
+  NAMES.WorldBook = "世界書"; PLAIN.add("WorldBook");
+  NAMES.Atlas = "主題地圖"; PLAIN.add("Atlas");
   NAMES.Manor = "餘溫宅邸"; PLAIN.add("Manor");
   NAMES.Wander = "平行漫遊"; PLAIN.add("Wander");   // 平行漫遊 WANDER（os/Wander.html）：3D 微縮城市＋角色自主旅行
   NAMES.Identity = "身分中心"; PLAIN.add("Identity");   // 身分中心（os/Identity.html）：小號的切換、建立、管理；外殼另有快速切換的底板（identitySheet）
@@ -821,6 +823,15 @@
       h.el.classList.remove("wos-held");
       if (!reduced()) frames(h.el, [{ opacity: 0, transform: "translate3d(0,26px,0) scale(.93)", filter: "blur(6px)" }, { opacity: 1, transform: "none", filter: "none" }], 950, "cubic-bezier(.2,.8,.2,1)", {});
     }
+    // The opening iframe can be removed immediately in reduced motion.
+    // Start the map from the shell, and only after a foreground opening.
+    try {
+      const space = JSON.parse(localStorage.getItem("warmth.space.v1") || "null");
+      if (space?.start === "atlas" && !sessionStorage.getItem("warmth.space.auto")) {
+        sessionStorage.setItem("warmth.space.auto", "1");
+        setTimeout(() => { if (visible && wins.length === 1) nav(urlOf("Atlas")); }, 140);
+      }
+    } catch { /* Preferences unavailable. */ }
     setTimeout(() => { html.classList.remove("wos-dreaming"); syncDream(); }, reduced() ? 0 : 1000);
   }
   // 手機的桌布和圖示換成開場主題：第一次一定換；之後桌布還是系統預設的才跟著換（自己另外選的不動）
@@ -1060,7 +1071,20 @@
   }
   // 畫面自己說「我在背景還有事（例如正在放歌）」：window.__wosKeep() 回 true 就先不收
   function keepsAlive(w) { try { const f = w && !w.unloaded && w.frame.contentWindow; return !!(f && typeof f.__wosKeep === "function" && f.__wosKeep()); } catch { return false; } }
+  // If an app is opened again during the post-transition delay, finish parking
+  // that exact window first. Otherwise two frames (and two 3D contexts) coexist.
+  const closing = new Map();
+  function parkAfterTransition(w) {
+    const finish = () => {
+      clearTimeout(timer);
+      closing.delete(w);
+      if (!wins.includes(w)) park(w);
+    };
+    const timer = setTimeout(finish, 260);
+    closing.set(w, finish);
+  }
   function unpark(page, url) {
+    for (const [pending, finish] of closing) if (pending.page === page) finish();
     const w = warm.get(page);
     if (!w) return null;
     warm.delete(page);
@@ -1339,7 +1363,7 @@
       wins.pop();
       cur.el.classList.remove("top");
       cur.el.style.visibility = "hidden";
-      setTimeout(() => { if (!wins.includes(cur)) park(cur); }, 260);   // 動畫結束後的第一幀先畫主畫面，關掉的 App 晚一點再收起來
+      parkAfterTransition(cur);   // 動畫結束後的第一幀先畫主畫面，關掉的 App 晚一點再收起來
       resetWin(target); showWin(target);
       markTop(); relabel();
       if (!opt.noHistory) syncHistory();

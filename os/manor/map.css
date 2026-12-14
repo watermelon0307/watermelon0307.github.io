@@ -34,6 +34,7 @@
 #manor svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 #hints[aria-pressed=true] .slash { display: none; }
 #manor .heading { text-align: center; text-shadow: 0 1px 7px #110b18; }
+#manor .heading a { color:inherit; text-decoration:none; pointer-events:auto; padding:9px; font:500 12px system-ui; letter-spacing:.12em; }
 #manor small { font: 11px Georgia, serif; letter-spacing: .22em; color: var(--gold); }
 #manor h1 { margin: 4px 0 0; font: 600 clamp(23px, 3.6vh, 32px)/1.35 var(--serif); letter-spacing: .16em; text-indent: .16em; }
 #manor main { min-height: 0; position: relative; container-type: size; }
@@ -158,3 +159,144 @@
   background: radial-gradient(circle at 38% 20%,#fffdf0,#efc277 45%,#694633);
   box-shadow: 0 2px 9px #110b19bb;
 }
+
+/* Panorama rooms occupy the full window. Keep the camera controls off the art. */
+#manor #views, #manor #almanac { display:none; }
+@media (max-aspect-ratio: 1/1) {
+  #manor nav { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  #manor footer { padding-inline:10px; }
+  #manor nav button { font-size:clamp(11px,3vw,14px); }
+}
+@media (min-aspect-ratio:1/1) and (max-height:700px){
+  #manor nav { gap:7px; }
+  #manor nav button { height:12vh; font-size:14px; }
+}
+#manor.suite.three {
+  --text: #f3f7ff; --faint: #cbdfff; --edge: #d6e9ff57; --wash: #10215255;
+  --haze: #080f30d6; --shadow: 0 1px 6px #0e154d;
+  display:block; padding:0;
+}
+#manor.suite.three[data-tone=day] {
+  --text:#21365b;--faint:#394f77;--edge:#ffffffc4;--wash:#f5fbff7d;
+  --haze:#e8edffdd;--shadow:0 1px 5px #fff;
+}
+#manor.suite.three::before { display:none; }
+#manor.suite.three main { position:absolute; inset:0; }
+#manor.suite.three main::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(var(--haze),transparent 21%,transparent 74%,var(--haze));
+}
+#manor.suite.three header, #manor.suite.three footer {
+  position:absolute; left:50%; transform:translateX(-50%);
+  max-width:720px; width:100%; padding:0 14px; color:var(--text);
+}
+#manor.suite.three header { top:max(14px,env(safe-area-inset-top)); pointer-events:none; }
+#manor.suite.three header button {
+  pointer-events:auto; background:var(--wash);border-color:var(--edge);color:var(--text);
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+}
+#manor.suite.three .heading { text-shadow:var(--shadow); }
+#manor.suite.three h1 { font:500 18px/1.2 var(--serif);letter-spacing:.23em; }
+#manor.suite.three small { color:var(--faint);font-size:9px; }
+#manor.suite.three #almanac {
+  display:grid;justify-items:end;gap:5px;position:absolute;
+  right:max(16px,50% - 340px);top:calc(max(14px,env(safe-area-inset-top)) + 61px);
+  z-index:1; color:var(--text);text-shadow:var(--shadow);
+  font:italic 14px Georgia,serif;pointer-events:none;letter-spacing:.035em;
+}
+#manor.suite.three #light {
+  padding:6px 12px;min-height:34px;pointer-events:auto;
+  font:13px system-ui;border:1px solid var(--edge);border-radius:20px;background:var(--wash);
+}
+#manor.suite.three footer { bottom:max(13px,env(safe-area-inset-bottom)); pointer-events:none; }
+#manor.suite.three #views { display:inline-flex;align-items:center;gap:2px;pointer-events:auto; }
+#manor.suite.three #views button {
+  min-height:40px;min-width:65px;letter-spacing:.1em;font:14px var(--serif);color:var(--faint);
+  text-shadow:var(--shadow);
+}
+#manor.suite.three #views button::after {
+  content:'';display:block;margin:6px auto 0;width:4px;height:4px;border-radius:8px;background:currentColor;
+}
+#manor.suite.three #views button[aria-pressed=true] { font-weight:700;color:var(--text); }
+#manor.suite.three #views button[aria-pressed=true]::after { width:22px; }
+#manor.suite.three #tip { color:var(--faint); font-size:11px; margin:0 0 10px; text-shadow:var(--shadow); }
+#manor.suite.three #tip::before, #manor.suite.three #tip::after { display:none; }
+#manor.suite.three nav {
+  pointer-events:auto;grid-template-columns:repeat(5,1fr);gap:0; padding:4px;
+  backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  background:var(--wash);border:1px solid var(--edge);border-radius:23px;
+}
+#manor.suite.three nav button {
+  border:none;background:none!important;filter:none;
+  color:var(--text);font:500 clamp(11px,3.2vw,15px) system-ui;text-shadow:var(--shadow);
+  border-radius:20px;box-shadow:none;align-items:center; padding:0; height:38px;
+}
+#manor.suite.three nav button[aria-pressed=true] { background:var(--text)!important;color:#132043;text-shadow:none;font-weight:700; }
+#manor.suite.three .pin { width:80px; height:50px; text-shadow:var(--shadow);color:var(--text); z-index:1; }
+#manor.suite.three .pin i {
+  border:1px solid var(--edge); background:var(--wash);box-shadow:0 0 0 1px #93b7ed99,0 0 11px #cbecff;
+  width:15px;height:15px;
+}
+#manor.suite.three .pin i::before { width:6px; height:6px; background:var(--text);box-shadow:none; }
+#manor.suite.three .pin span {
+  background:var(--wash);border:1px solid var(--edge);box-shadow:none;border-radius:10px;
+  line-height:1.3;font-size:12px;padding:3px 8px;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+}
+#manor.suite.three .pin span::before { display:block;content:attr(data-en);font:italic 14px Georgia,serif;letter-spacing:.025em; }
+#manor.suite.walking #views,#manor.suite.walking #tip,#manor.suite.walking #almanac {display:none;}
+#manor.suite .stick,#manor.suite .overview { bottom:calc(69px + max(8px,env(safe-area-inset-bottom)));z-index:2;color:var(--text);border-color:var(--edge);background:var(--wash); }
+#manor.suite .stick i {background:var(--text);box-shadow:none;}
+@media(max-height:590px){
+  #manor.suite.three #tip,#manor.suite.three time,#manor.suite.three .pin span::before { display:none; }
+  #manor.suite.three header { top:5px; }
+  #manor.suite.three #almanac { top:60px; }
+  #manor.suite.three footer { bottom:5px; }
+  #manor.suite.three nav { max-width:420px; margin:auto; }
+  #manor.suite.three nav button { height:34px;font-size:clamp(11px,3.2vw,13px); }
+  #manor.suite.three #views button { min-height:32px; }
+}
+
+/* Every destination stays available even when WebGL can't start. */
+#manor #hints[hidden] { visibility:hidden; }
+#manor.suite:not(.three) .scene {
+  width:min(100%,540px);height:100%;aspect-ratio:auto;overflow:auto;box-sizing:border-box;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:end;gap:6px;padding:8px;
+}
+#manor.suite:not(.three) img { position:absolute;inset:0;object-fit:cover; }
+#manor.suite:not(.three) .pin {
+  position:relative;left:auto!important;top:auto!important;translate:none;width:100%;height:40px;
+  color:white;background:#101a34d4;border:1px solid #fff6;
+}
+#manor.suite:not(.three) .pin span { position:static;opacity:1;padding:0;background:none;border:0;box-shadow:none; }
+#manor.suite:not(.three) .pin i { display:none; }
+#manor.suite.three[data-tone=day] nav button[aria-pressed=true] { color:white; }
+@media (orientation:landscape) and (max-height:590px) {
+  #manor.suite.three header, #manor.suite.three footer { max-width:none; }
+  #manor.suite.three .heading {
+    position:absolute;top:10px;left:68px;letter-spacing:0;
+  }
+  #manor.suite.three small {display:none;}
+  #manor.suite.three h1 {font-size:15px;letter-spacing:.11em;}
+  #manor.suite.three #almanac {top:57px;left:14px;right:auto;}
+  #manor.suite.three footer {bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;}
+  #manor.suite.three #views,#manor.suite.three nav {
+    border-radius:21px; background:var(--wash);border:1px solid var(--edge); padding:4px;
+  }
+  #manor.suite.three #views { flex-direction:column; }
+  #manor.suite.three #views button { min-height:42px; font-size:13px; }
+  #manor.suite.three nav { grid-template-columns:1fr; width:76px; margin:0 0 0 auto; }
+  #manor.suite.three nav button { height:clamp(34px,12vh,44px); }
+  #manor.suite.three .stick { bottom:12px; }
+  #manor.suite.three .overview { bottom:12px; right:105px; }
+}
+@media (orientation:portrait) and (max-width:360px) {
+  #manor.suite.three #light { padding:5px 9px; font-size:12px; }
+  #manor.suite.three footer { padding:0 7px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.wk-lite) #manor.suite.three main { background:var(--haze); }
+  html:not(.wk-lite) #manor.suite.three canvas { animation:manor-dissolve .38s ease-out; }
+  html:not(.wk-lite) #manor.suite.three .pin:not([hidden]) { animation:manor-dissolve .23s ease-out; }
+  html:not(.wk-lite) #manor.suite.three #views button::after { transition:width .32s ease; }
+}
+@keyframes manor-dissolve {from {opacity:0;} to {opacity:1;}}

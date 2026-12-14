@@ -2656,7 +2656,7 @@ class Component extends DCLogic {
     const snap = this.hostSnap(), h = N.open({ kick: 'NEON CITY', title: '城市選單', sub: snap.distName + ' · ' + snap.hhmm });
     let n = 0;
     mods.forEach((m) => { if (typeof m.menu !== 'function') return; try { (m.menu(snap) || []).slice(0, 4).forEach((a) => { if (!a || !a.n || typeof a.run !== 'function' || n >= 16) return; n++; h.body.appendChild(N.row({ icon: String(a.icon || '').slice(0, 4), title: String(a.n).slice(0, 14), sub: String(a.sub || '').slice(0, 40), run: () => { try { a.run(); } catch (e) { console.warn('[新霓市] 模組出錯：', m.id, 'menu', e); } } })); }); } catch (e) { console.warn('[新霓市] 模組出錯：', m.id, 'menu', e); } });
-    if (!n) h.body.appendChild(N.el('p', { class: 'nui-p', text: '目前沒有可以開的面板。' }));
+    h.body.appendChild(N.row({ icon:'📖', title:'世界書', sub:'創作與測試世界設定', run:()=>window.WOS.go('WorldBook.html?'+new URLSearchParams({place:snap.locName||snap.distName,weather:snap.wxName,time:snap.hhmm})) }));
   }
   hostSnap() {
     const s = this.state, D = this.distOf(s.dist), Hm = this.homeOf(), me = s.me || {};

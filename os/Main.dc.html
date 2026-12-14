@@ -2583,6 +2583,7 @@ class Component extends DCLogic {
         { n: '視訊', icon: 'M3.5 7.5h11v9h-11zM14.5 10.5l6-3v9l-6-3z', bg: 'rgba(157,140,255,.18)', ic: '#C7BCFF', run: () => this.callOut(true) },
         { n: '鈴聲與手機', icon: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0', bg: 'rgba(255,201,168,.2)', ic: '#FFD9C7', run: () => { if (typeof this.ringPick === 'function') this.ringPick(); else { this.setState({ sheet: '' }); this.flash('從 WARMTH OS 打開聊天才能設定鈴聲'); } } },
         { n: '表情包', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5c1.9 2 5.1 2 7 0M9 9.5h.01M15 9.5h.01', bg: 'linear-gradient(135deg, rgba(255,214,120,.3), rgba(255,159,186,.26))', ic: '#FFE7B0', run: () => this.setState({ sheet: '', stkMgr: true }) },
+        { n: '世界書', icon: 'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20', bg:'rgba(150,176,255,.25)', ic:'#CEE1FF', href:'WorldBook.html' },
         { n: '寫信', icon: 'M4 6h16v12H4zM4 7l8 6 8-6', bg: 'rgba(190,215,255,.14)', ic: '#DCE4FF', href: 'Letters.dc.html' }
       ].map((o) => Object.assign({}, o, { btn: !o.href, link: !!o.href, href: o.href || '', run: o.run || (() => {}) })),
       themes: Object.keys(this.THEMES).map((k) => ({ name: this.THEMES[k].name, bg: this.THEMES[k].thumb, theirs: this.THEMES[k].theirs, mine: this.THEMES[k].mine, ring: k === s.theme ? '0 0 0 2px var(--c-sheet, #121C40), 0 0 0 4px var(--c-acc, #8EA2FF)' : 'inset 0 0 0 1px var(--c-line, rgba(190,215,255,.18))', pick: () => { this.setState({ theme: k }); this.lookSet((o) => { o.theme = k; return o; }); } })),

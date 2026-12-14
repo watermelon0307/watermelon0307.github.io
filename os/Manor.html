@@ -13,13 +13,15 @@
 <div id="manor" data-wos-root>
   <header>
     <button id="leave" aria-label="返回主畫面"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg></button>
-    <div class="heading"><small>WARMTH &nbsp; MANOR</small><h1 aria-live="polite"></h1></div>
+    <div class="heading"><small><a href="Atlas.html">主題地圖 ↗</a></small><h1 aria-live="polite"></h1></div>
     <button id="hints" aria-label="顯示功能標籤" aria-pressed="true">
       <svg viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg>
     </button>
   </header>
+  <div id="almanac"><time></time><button id="light" type="button"></button></div>
   <main aria-label="房間地圖"></main>
   <footer>
+    <div id="views" role="group" aria-label="房間視角"><button></button><button></button><button></button></div>
     <p id="tip">點選發光的家具，進入對應功能</p>
     <nav aria-label="選擇房間"></nav>
   </footer>

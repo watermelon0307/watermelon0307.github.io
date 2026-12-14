@@ -10,7 +10,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-14e";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-14i";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -40,7 +40,13 @@ const SHELL_LIST = [
   // 開場（App 裡的那一份）
   "os/Abyss.html", "os/abyss-bridge.js",
   // 主畫面
+  "os/WorldBook.html", "os/world-engine.js", "os/world-studio.js", "os/world-studio.css",
+  "os/Atlas.html", "os/manor/atlas.css", "os/manor/atlas.js", "os/manor/sky.js", "os/manor/portraits.js", "os/manor/shortcuts.js", "os/manor/rooms-models.js", "os/manor/rooms-3d.js", "os/manor/cutaway.js", "os/space-store.js",
+  ...["ocean","vapor","christmas","chocolate","rose"].flatMap(theme =>
+    ["os/manor/houses/" + theme + ".webp", ...["attic","main","garden","cellar"].flatMap(level =>
+      [".webp","-night.webp",".bin"].map(ext => "os/manor/houses/" + theme + "-" + level + ext))]),
   "os/Manor.html", "os/manor/map.css", "os/manor/map.js", "os/manor/explore.js", "os/manor/furniture.js", "os/manor/surfaces.js", "vendor/three/three.min.js", "os/manor/study.webp", "os/manor/garden.webp", "os/manor/hall.webp",
+  "os/manor/atmosphere.js", "os/manor/interior.js", "os/manor/suites.js", "os/manor/reef.js", "os/manor/frost.webp", "os/manor/tide.webp",
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/icons.js", "os/adapters.js", "os/home-library.js", "os/home-sticky.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   "os/fonts/jost-300.woff2", "os/fonts/jost-400.woff2", "os/fonts/jost-500.woff2", "os/fonts/cormorant-garamond-300.woff2", "os/fonts/cormorant-garamond-400.woff2", "os/fonts/playfair-display-900.woff2",
@@ -61,6 +67,7 @@ const SHELL_LIST = [
   "os/badge.js",
 ].map((p) => new URL(p, SCOPE).href);
 const IN_SHELL = new Set(SHELL_LIST);
+const cacheableAsset = (url) => KEEP.test(url.pathname) || IN_SHELL.has(url.href);
 const ROOT_DOC = new URL("index.html", SCOPE).href;
 
 self.addEventListener("install", (event) => {
@@ -172,7 +179,7 @@ async function viaNet(event, url, req, hit) {
   const res = hit ? await fetch(url, { headers: cond(hit), credentials: "same-origin" })
     : req && !updating() ? await fetch(req) : await fetch(url, { cache: "no-cache", credentials: "same-origin" });
   if (hit && (res.status === 304 || res.status >= 500)) return hit;
-  if (res.status === 200 && res.type === "basic" && !res.redirected && KEEP.test(new URL(url).pathname)) event.waitUntil(keep(url, res.clone()));
+  if (res.status === 200 && res.type === "basic" && !res.redirected && cacheableAsset(new URL(url))) event.waitUntil(keep(url, res.clone()));
   return res;
 }
 // 頁面重新包一次：網址列保持原本的（?from=intro 開機時要看）；內容已經解壓過，不帶原本的壓縮與長度標頭
@@ -269,7 +276,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(page(event, req, url));
     return;
   }
-  if (!KEEP.test(url.pathname) || req.cache === "only-if-cached") return;
+  if (!cacheableAsset(url) || req.cache === "only-if-cached") return;
   event.respondWith(asset(event, req, url));
 });
 
