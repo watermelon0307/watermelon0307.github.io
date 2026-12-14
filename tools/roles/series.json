@@ -270,13 +270,13 @@
     "title": "人渣反派自救系統",
     "en": "The Scum Villain’s Self-Saving System",
     "author": "墨香銅臭",
-    "count": 3,
+    "count": 5,
     "world": "xianxia",
     "chapters": true,
     "students": [
       "binghe"
     ],
-    "imageCredit": "頭像採 WeTV《穿書自救指南》的分集與精彩片段劇照",
+    "imageCredit": "沈清秋、洛冰河、柳清歌採 WeTV《穿書自救指南》的分集與精彩片段劇照。尚清華、漠北君採小說時間線，頭像待補",
     "portraitSide": {},
     "portraitFocus": {
       "qingqiu": 40,
@@ -302,6 +302,14 @@
       "qingge": {
         "cast": "梅原裕一郎"
       }
+    },
+    "origins": {
+      "shangqinghua": "novel",
+      "mobei": "novel"
+    },
+    "pending": {
+      "shangqinghua": "採原著小說相認後的尚清華，未在已核對的動畫分集與精彩片段圖片中確認其形貌",
+      "mobei": "採原著小說北疆繼承人時期，尚未找到可確認為漠北君的動畫截圖"
     }
   }
 }
