@@ -520,7 +520,7 @@
     "en": "Scissor Seven",
     "author": "何小瘋",
     "credit": "何小瘋執導的動畫",
-    "count": 3,
+    "count": 5,
     "chapters": true,
     "world": "fantasy",
     "portraitSide": {
@@ -528,7 +528,9 @@
     },
     "portraitFocus": {
       "dabo": 88,
-      "thirteen": 72
+      "thirteen": 72,
+      "redtooth": 26,
+      "greenphoenix": 67
     },
     "students": [
       "thirteen"
@@ -537,12 +539,16 @@
     "labels": {
       "tv2_07": "第二季第 7 集左側",
       "b5_07": "第五季第 7 集《重逢》右側",
-      "tv4_03": "第四季第 3 集右側"
+      "tv4_03": "第四季第 3 集右側",
+      "b5_03": "第五季第 3 集《小雞島代理主任》左側",
+      "b2_08": "第二季第 8 集《雙雄》右側"
     },
     "sources": {
       "tv2_07": "https://static.tvmaze.com/uploads/images/original_untouched/259/648110.jpg",
       "b5_07": "https://i0.hdslb.com/bfs/archive/c6e23ff749dbe0b85db0e24ffef936adc87b533b.jpg",
-      "tv4_03": "https://static.tvmaze.com/uploads/images/original_untouched/477/1194428.jpg"
+      "tv4_03": "https://static.tvmaze.com/uploads/images/original_untouched/477/1194428.jpg",
+      "b5_03": "https://i0.hdslb.com/bfs/archive/131db303a1b739f6487496a9edcc3074f57241ec.jpg",
+      "b2_08": "https://i0.hdslb.com/bfs/archive/f1159cc8c4ee38da9067ab892c7ce5576d426dff.jpg"
     },
     "profiles": {
       "seven": {
@@ -556,6 +562,12 @@
       "dabo": {
         "zhCast": "姜廣濤（第二季）",
         "cast": "落合弘治"
+      },
+      "redtooth": {
+        "zhCast": "寶木中陽（第五季）"
+      },
+      "greenphoenix": {
+        "zhCast": "姜廣濤（第二、三季）、馬正陽（第四季）"
       }
     }
   }

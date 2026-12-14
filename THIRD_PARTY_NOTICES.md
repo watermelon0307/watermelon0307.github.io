@@ -600,3 +600,12 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 伍六七 | /avatars/sseven-seven-left.jpg | [第二季第 7 集左側](https://static.tvmaze.com/uploads/images/original_untouched/259/648110.jpg) |
 | 梅花十三 | /avatars/sseven-thirteen.jpg | [第五季第 7 集《重逢》右側](https://i0.hdslb.com/bfs/archive/c6e23ff749dbe0b85db0e24ffef936adc87b533b.jpg) |
 | 雞大保 | /avatars/sseven-dabo.jpg | [第四季第 3 集右側](https://static.tvmaze.com/uploads/images/original_untouched/477/1194428.jpg) |
+
+## 刺客伍六七・赤牙、青鳳角色頭像
+
+何小瘋執導。取自 B 站[第五季第 3 集](https://www.bilibili.com/bangumi/play/ep836808)與[第二季第 8 集](https://www.bilibili.com/bangumi/play/ep299964)的分集圖。中文配音依 [B 站第二季](https://www.bilibili.com/bangumi/play/ss28510)、[第三季](https://www.bilibili.com/bangumi/play/ss36594)、[第四季](https://www.bilibili.com/bangumi/play/ss44176)、[第五季](https://www.bilibili.com/bangumi/play/ss48315)演員表分季標示，這兩位未列日語配音。圖像與角色權利歸原權利人，圖片公開再散布權利未核實，不適用專案授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 赤牙 | /avatars/sseven-redtooth.jpg | [第五季第 3 集《小雞島代理主任》左側](https://i0.hdslb.com/bfs/archive/131db303a1b739f6487496a9edcc3074f57241ec.jpg) |
+| 青鳳 | /avatars/sseven-greenphoenix.jpg | [第二季第 8 集《雙雄》右側](https://i0.hdslb.com/bfs/archive/f1159cc8c4ee38da9067ab892c7ce5576d426dff.jpg) |
