@@ -9,6 +9,33 @@ const types=['原創世界','動漫世界','平行世界','劇情世界']
 const tabs=['基本設定','觸發規則','注入配置','進階設定','測試']
 const entry=(title='新詞條',keys='',content='')=>({id:uid(),title,keys,content,category:categories[0],enabled:true,constant:false,scan:4,prob:100,priority:50,order:0,position:1,depth:3,limit:2048,sticky:0,cooldown:0})
 const book=title=>({id:uid(),title,type:types[0],enabled:false,entries:[]})
+const templates = [
+  ['新霓市・六區誌','原創世界',[
+    ['六區生活圈','世界觀','','六區由霓虹中心、舊巷市集、瀾核、星港、地下灰線及海堤組成。市民依工作、課業與活動移動，各區有各自的生活節奏。'],
+    ['霓虹中心','地理','霓虹中心,霓虹國際百貨','企業和百貨集中於此。午休時，辦公樓的玻璃連廊成為附近店員與上班族交換消息的地方。'],
+    ['舊巷市集','地理','舊巷,薄荷咖啡館','舊巷保留小店與夜市。攤商透過地圖上手寫的標記指路，熟客也會替臨時離開的攤主照看攤位。'],
+    ['瀾核記憶檔案館','地理','瀾核,記憶檔案館','研究者可在檔案館查閱經主人同意公開的城市記憶。副本保留來源和日期，互相矛盾的版本並排展示。'],
+    ['星港演出','事件','星港,星港劇院,演唱會','星港劇院與演唱會場是兩個場地。散場後，人群先聚向臨海棧道，再沿指示牌分流到各處。'],
+    ['地下灰線','地理','灰線,無名書庫','舊車站附近的無名書庫以書換書。捐書者可以留一頁借閱筆記，後來的人常循著筆跡重組一段故事。'],
+    ['海堤觀測夜','事件','海堤,星海天文台','星海天文台有晴夜觀測活動。遇上厚雲時，志工改在室內用舊星圖講解當季星座。']
+  ]],
+  ['深海夢遊・潮汐檔案','原創世界',[
+    ['海下的光','世界觀','','潮汐讓海底聚落的光線和聲音緩慢變化。居民用窗外光紋辨別時段，夜晚靠玻璃燈辨認回家的路。'],
+    ['水母溫室','地理','水母溫室,溫室','水母形吊燈會隨室外流速逐盞亮起。管理員照看珊瑚苗，也替訪客收好怕潮的紙本。'],
+    ['低潮回聲','事件','低潮,回聲','最低潮時，觀景窗能聽到同一段旋律的多個回聲。值夜員按順序記錄聲音，下一班再比對日期。'],
+    ['借光契約','系統規則','借光,玻璃燈','借出的玻璃燈要在下一次漲潮前歸還。每盞燈刻著原主選的一個地名，可作為造訪那裡的線索。']
+  ]],
+  ['蒸氣夢境・雲端車站','平行世界',[
+    ['整點靠站','世界觀','','浮島列車只能在相鄰浮島高度相同時靠站。站務員用彩旗報時，居民把等待的時間留給茶館與工坊。'],
+    ['玻璃穹頂','地理','穹頂,氣象台','穹頂氣象台用玻璃管觀察風向。孩子們用不同顏色的紙帶記錄每一班穿過雲層的列車。'],
+    ['無編號行李','劇情','行李,月台','整修時找到一件無編號行李。車站公告徵集線索，希望找到願意辨認內頁手繪路線的旅客。']
+  ]],
+  ['薔薇夜宴・月庭紀事','劇情世界',[
+    ['月庭的邀請','世界觀','','月庭每季舉行一次夜宴。入場者可以用筆名交換信件，每人只需要回答一次由主人提出的問題。'],
+    ['花園座次','地理','月庭,薔薇園','花園座位依花期排列。賓客可選擇靠近盛開的花，也能把一個空位留給期待登門的人。'],
+    ['缺頁的節目單','劇情','節目單,序曲','今晚的節目單少了一頁，樂師手上留有序曲。循著園丁的工作紀錄可以找出最後翻閱節目單的人。']
+  ]]
+]
 let data,chars=[],b,e,folder='',q='',tab=0,pane='list',view='edit',test='今天想去新霓市的星港看演唱會。',speaker='',serial=0
 let simulation={},future=null,round=1
 function resetSimulation(){simulation={};future=null;round=1}
@@ -54,7 +81,7 @@ function cards(){
 }
 function library(){
   return `<div class="library"><div class="hero"><small>YOUR UNIVERSE　 /　世界書</small><h1>World Library</h1>每個世界，都有自己的故事。<p class="fine">${data.books.length} 本世界書　·　${data.books.reduce((n,x)=>n+x.entries.filter(r=>!r.deleted).length,0)} 個詞條</p></div>
-  <div class="bar">${btn('create','＋ 新建世界書','primary')}${btn('import','匯入 JSON／長文')}${btn('legacy','角色舊詞條')}${search()}</div>
+  <div class="bar">${btn('create','＋ 新建世界書','primary')}${btn('templates','世界觀範本')}${btn('import','匯入 JSON／長文')}${btn('legacy','角色舊詞條')}${search()}</div>
   <nav>${['全部',...types].map((x,i)=>btn('filter',x,'',i)).join('')}</nav>
   <div class="cards">${cards()}</div>
   <p class="fine">新建與匯入的書預設停用。請先檢查內容、設定角色，再到世界設定啟用。未綁定的書會套用到所有角色。</p></div>`
@@ -168,6 +195,18 @@ main.onclick=async ev=>{
     switch(action){
       case 'advance':if(future){simulation=future;round++;preview()}return
       case 'reset':resetSimulation();preview();return
+      case 'templates':
+        main.innerHTML=`<div class="library"><div class="bar"><h2>世界觀範本</h2>${btn('home','返回書庫')}</div><p>選擇範本即可建立一份停用的草稿。</p><div class="cards">${templates.map(([title,type,entries],index)=>btn('copy-template',`<h2>${title}</h2><small>${type} · ${entries.length} 條設定</small>`,'card',index)).join('')}</div></div>`
+        return
+      case 'copy-template': {
+        const [title,type,entries]=templates[Number(i)]
+        const copy={...book(title),type}
+        copy.entries=entries.map(([name,category,keys,content])=>({
+          ...entry(name,keys,content),category,constant:!keys,priority:keys?50:100
+        }))
+        add(copy)
+        break
+      }
       case 'create':add(book('未命名世界'));break
       case 'legacy':await legacy();return
       case 'filter':q=i==='0'?'':types[i-1];break
