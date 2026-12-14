@@ -75,6 +75,7 @@ img[src$="/avatars/aotu-palos.jpg"] { object-position: 98% center; }
 img[src$="/avatars/aotu-pelley.jpg"] { object-position: 76% center; }
 img[src$="/avatars/aotu-anmicius.jpg"] { object-position: 77% center; }
 img[src$="/avatars/aotu-lemon.jpg"] { object-position: 82% center; }
+img[src$="/avatars/yiren-baobao.jpg"] { object-position: 68% center; }
 /* 直式封面依人物眼睛所在位置微調，讓橫幅劇照中的五官留在畫面內。 */
 .hb-dcov img.fg[src$="/avatars/dn-light.jpg"] { object-position: 26% center; }
 .hb-dcov img.fg[src$="/avatars/kami-nanami.webp"] { object-position: 72% center; }

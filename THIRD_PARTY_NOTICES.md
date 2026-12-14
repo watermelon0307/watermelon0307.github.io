@@ -552,3 +552,12 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 安迷修 | /avatars/aotu-anmicius.jpg | [第三季第 9 集《無色雪原》](https://i0.hdslb.com/bfs/archive/7b6382acaaab62e9835cf9bb2861cd954e56a28b.jpg) |
 | 凱莉 | /avatars/aotu-kalie.jpg | [第一季第 30 集](https://i0.hdslb.com/bfs/archive/782682ca3099d942bc3bf4b220d5ed99ab5034ff.jpg) |
 | 安莉潔 | /avatars/aotu-lemon.jpg | [第三季第 8 集《聖女與魔女》](https://i0.hdslb.com/bfs/archive/42b051d58f5b76dad400ef544a64a0293cd91fa8.jpg) |
+
+## 一人之下・張楚嵐、馮寶寶角色頭像
+
+米二原作。參照 [B 站日語版第一季](https://www.bilibili.com/bangumi/play/ss5210)、[第二季](https://www.bilibili.com/bangumi/play/ss22082)演員表與[日語維基百科人物條目](https://ja.wikipedia.org/wiki/一人之下)，背景以所標時間線為準。故事、心理詮釋、初遇與對話為二創。分集圖權利歸原權利人，公開再散布權利尚未核實，圖片不適用專案授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 張楚嵐 | /avatars/yiren-chulan.jpg | [日語版第一季第 5 集](https://i1.hdslb.com/bfs/archive/ff6fe219da6aacbea382ed73f52edf8242303909.jpg) |
+| 馮寶寶 | /avatars/yiren-baobao.jpg | [日語版第一季第 10 集](https://i0.hdslb.com/bfs/archive/02d1c1a96c81d822a49bd1948497b5d7a528d3ba.jpg) |
