@@ -362,6 +362,21 @@ async function run(BR) {
   ok(await dm.evaluate(()=>localStorage.getItem('warmth.chat.recentCommands')==='["search"]'
     && document.querySelector('#yw-commands button').textContent.includes('最近使用')),
     '最近使用只儲存指令名稱');
+  await dm.locator('#yw-edit-aliases').evaluate(el=>el.click());
+  const editor=dm.locator('#yw-aliases');
+  await editor.locator('input').fill('memory');
+  await editor.locator('form button').evaluate(el=>el.click());
+  ok((await editor.locator('[role=status]').innerText()).includes('保留字'),'禁止覆寫內建指令');
+  for (const name of ['找','移除測試']) {
+    await editor.locator('input').fill(name);
+    await editor.locator('form button').evaluate(el=>el.click());
+  }
+  await editor.locator('[aria-label="移除 /移除測試"]').evaluate(el=>el.click());
+  await editor.locator(':scope > button').evaluate(el=>el.click());
+  await editor.waitFor({state:'detached',timeout:3000});
+  await draft.fill('/找');
+  ok(await dm.locator('[data-command="找"]').count()===1 &&
+    await dm.evaluate(()=>localStorage.getItem('warmth.chat.commandAliases')==='[["找","search"]]'),'新增與移除別名，中文篩選生效');
   await draft.fill('保留草稿');
   await draft.evaluate(async box=>{
     const dt=new DataTransfer();
@@ -427,7 +442,7 @@ async function run(BR) {
       send();
       if (fail || S.draft || !document.querySelector('#gsheet [data-in="mt"]')) throw Error('未開啟群組記憶');
       document.querySelector('#gsheet [data-sx="close"]').click();
-      type('/search 下午茶');
+      type('/找 下午茶');
       send();
       if (fail || S.draft || document.querySelector('[data-in="sq"]')?.value!=='下午茶')
         throw Error('群聊搜尋指令誤送');

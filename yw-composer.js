@@ -61,6 +61,64 @@ window.ywDraftImage = function (id, preview, warn) {
     ['model', '查看與設定對話模型', '']
   ];
   const key = 'warmth.chat.recentCommands';
+  const aliasKey = 'warmth.chat.commandAliases';
+  const validName = n => typeof n === 'string' && /^[\p{L}][\p{L}\p{N}_-]{0,15}$/u.test(n)
+    && !entries.some(([id]) => id === n) && !['note','scene','game','worldbook','translate'].includes(n);
+  function aliases() {
+    const map = new Map();
+    try {
+      const rows = JSON.parse(localStorage.getItem(aliasKey));
+      if (Array.isArray(rows)) for (const row of rows) {
+        if (Array.isArray(row) && validName(row[0]) && entries.some(([id]) => id === row[1])) map.set(row[0],row[1]);
+      }
+    } catch {}
+    return map;
+  }
+  window.ywIsAlias = text => aliases().has(text.trim().split(/\s/)[0].slice(1).toLowerCase()) && text.trim().startsWith('/');
+  function manage(box) {
+    close();
+    const dialog = document.createElement('dialog');
+    dialog.id = 'yw-aliases';
+    dialog.setAttribute('aria-label','自訂快捷指令');
+    dialog.style.cssText='border:0;border-radius:20px;width:min(82%,360px);padding:20px;box-shadow:0 10px 50px #211d3440;color:#382c40;background:white';
+    dialog.innerHTML = '<b>自訂快捷指令</b><p>替常用指令取別名，例如用 /找 搜尋聊天。</p><form><input aria-label="指令別名" placeholder="別名，不用輸入 /" required><select aria-label="原指令"></select><button>新增</button></form><p role="status"></p><div></div><button type="button">完成</button>';
+    const form = dialog.querySelector('form'), field = form.querySelector('input'), select = form.querySelector('select');
+    const status = dialog.querySelector('[role=status]'), list = dialog.querySelector('div');
+    for (const [id] of entries) select.add(new Option('/'+id,id));
+    function save(map) {
+      try { localStorage.setItem(aliasKey, JSON.stringify([...map])); status.textContent=''; render(); }
+      catch { status.textContent='無法儲存，請檢查瀏覽器儲存權限'; }
+    }
+    function render() {
+      list.replaceChildren();
+      for (const [alias,target] of aliases()) {
+        const row = document.createElement('div'), remove = document.createElement('button');
+        row.textContent = '/' + alias + ' → /' + target + ' ';
+        remove.textContent='移除';
+        remove.setAttribute('aria-label','移除 /'+alias);
+        remove.onclick=()=>{ const map=aliases(); map.delete(alias); save(map); };
+        row.append(remove);
+        list.append(row);
+      }
+      for (const el of dialog.querySelectorAll('input,select,button')) el.style.cssText='max-width:100%;font:inherit;border:0;border-radius:10px;padding:10px;margin:3px;background:#f1edf5;color:#493456';
+    }
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const name=field.value.trim().replace(/^\//,'').toLowerCase(), map=aliases();
+      if (!validName(name) || map.has(name)) {
+        status.textContent='別名不可重複或使用保留字。請用字母或漢字開頭，最多 16 字，可含數字、底線或連字號。';
+        return;
+      }
+      map.set(name,select.value);
+      save(map);
+      if (!status.textContent) field.value='';
+    };
+    dialog.lastElementChild.onclick=()=>dialog.close();
+    dialog.onclose=()=>{ dialog.remove(); if (box.isConnected) { box.focus(); show(box); } };
+    render();
+    document.body.append(dialog);
+    dialog.showModal();
+  }
   function recent() {
     try {
       const names = JSON.parse(localStorage.getItem(key));
@@ -72,9 +130,10 @@ window.ywDraftImage = function (id, preview, warn) {
   window.ywChatCommand = (text, actions, warn) => {
     const match = /^\/(\S*)(?:\s+([\s\S]*))?$/.exec(text.trim());
     if (!match) return false;
-    const name = match[1].toLowerCase(), arg = match[2] || '';
+    const token = match[1].toLowerCase(), map = aliases();
+    const name = map.get(token) || token, arg = match[2] || '';
     if (!entries.some(([n]) => n === name)) {
-      if (!entries.some(([n, label]) => n.startsWith(name) || label.includes(name))) return false;
+      if (![...map.keys()].some(n => n.startsWith(token)) && !entries.some(([n, label]) => n.startsWith(name) || label.includes(name))) return false;
       warn('請先選擇完整指令');
       return 'keep';
     }
@@ -90,7 +149,11 @@ window.ywDraftImage = function (id, preview, warn) {
     const token = box.value.slice(1).split(/\s/)[0].toLowerCase();
     const names = recent();
     const rank = n => names.includes(n) ? names.indexOf(n) : 10;
-    const choices = entries.filter(([n,label]) => n.startsWith(token) || label.includes(token))
+    const custom = [...aliases()].map(([alias,id]) => {
+      const [,label,hint] = entries.find(([n]) => n === id);
+      return [alias,label + ' · /' + id,hint && hint + ' · /' + id];
+    });
+    const choices = entries.concat(custom).filter(([n,label]) => n.startsWith(token) || label.includes(token))
       .sort(([a],[b]) => rank(a)-rank(b));
     if (!choices.length) return;
     const rect = box.getBoundingClientRect();
@@ -116,6 +179,14 @@ window.ywDraftImage = function (id, preview, warn) {
         close();
       };
       menu.append(button);
+    }
+    if (!token) {
+      const edit = menu.firstElementChild.cloneNode(false);
+      delete edit.dataset.command;
+      edit.id='yw-edit-aliases';
+      edit.textContent='＋ 自訂快捷指令';
+      edit.onclick=()=>manage(box);
+      menu.append(edit);
     }
     document.body.append(menu);
   }
