@@ -339,3 +339,17 @@ SOFTWARE.
 | 漢吉 | /avatars/aot-hange.jpg | [第 15 集・3](https://shingeki.tv/season1/story/img/15/15_cut_03.jpg) |
 | 萊納 | /avatars/aot-reiner.jpg | [第 52 集・1](https://shingeki.tv/season3/story/img/season3/episode_52.jpg) |
 | 亞妮 | /avatars/aot-annie.jpg | [第 23 集・4](https://shingeki.tv/season1/story/img/23/23_cut_04.jpg) |
+
+## 鏈鋸人（Chainsaw Man）角色頭像
+
+依[電視動畫人物介紹](https://chainsawman.dog/tvseries/character/)與[劇場版人物介紹](https://chainsawman.dog/movie_reze/character/)比對，使用電視動畫各話及劇場版預告公告所附的原始劇照。© 藤本タツキ／集英社・ＭＡＰＰＡ。圖片不適用本專案授權，未核實另行公開再散布的權利。吉田寬文、岸邊和三鷹朝沒有附圖。人物心理、十篇故事和對話為非官方二創。
+
+| 角色 | 檔案 | 動畫官網原圖 |
+|---|---|---|
+| 電次 | /avatars/csm-denji.jpg | [第 2 集・3](https://chainsawman.dog/tvseries/episodes/img/02_3.jpg) |
+| 帕瓦 | /avatars/csm-power.jpg | [第 6 集・2](https://chainsawman.dog/tvseries/episodes/img/06_2.jpg) |
+| 早川秋 | /avatars/csm-aki.jpg | [第 2 集・1](https://chainsawman.dog/tvseries/episodes/img/02_1.jpg) |
+| 瑪奇瑪 | /avatars/csm-makima.jpg | [第 11 集・3](https://chainsawman.dog/tvseries/episodes/img/11_3.jpg) |
+| 蕾塞 | /avatars/csm-reze.jpg | [劇場版〈蕾塞篇〉本預告劇照 2](https://chainsawman.dog/newsimages/2025/07/2-1200x501.jpg) |
+| 東山小紅 | /avatars/csm-kobeni.jpg | [第 5 集・5](https://chainsawman.dog/tvseries/episodes/img/05_5.jpg) |
+| 天使惡魔 | /avatars/csm-angel.jpg | [第 12 集・4](https://chainsawman.dog/tvseries/episodes/img/12_4.jpg) |

@@ -39,11 +39,17 @@ function buildPack(series,pack) {
       [relation,likes,dislikes],[past,turn,persona,secret],[intro,notes,phrases,guard],[opening,scene,response,terms]]=rows;
     const [rational,humor,empathy,clingy,candor]=stats.split(',').map(Number);
     const [ep,num]=pic.split('_').map(Number);
-    const avatar='/avatars/'+series+'-'+key+'.jpg';
-    const source=pack.sources?.[pic] || pack.images.replaceAll('{episode}',ep).replaceAll('{number}',num)
-      .replaceAll('{ep}',String(ep).padStart(2,'0')).replaceAll('{no}',String(num).padStart(2,'0'));
-    assert.equal(fs.readFileSync('.'+avatar).readUInt16BE(),0xffd8);
-    images.push('| '+name+' | '+avatar+' | [第 '+ep+' 集・'+num+']('+source+') |');
+    const missing=pack.pending?.[key];
+    assert.equal(pic==='-',!!missing,'請明確登記缺圖狀態 '+key);
+    const avatar=missing?'':'/avatars/'+series+'-'+key+'.jpg';
+    if(!missing){
+      const source=pack.sources?.[pic] || pack.images.replaceAll('{episode}',ep).replaceAll('{number}',num)
+        .replaceAll('{ep}',String(ep).padStart(2,'0')).replaceAll('{no}',String(num).padStart(2,'0'));
+      const label=pack.labels?.[pic] || '第 '+ep+' 集・'+num;
+      assert(!/NaN/.test(source+label) && source.startsWith('https://'));
+      assert.equal(fs.readFileSync('.'+avatar).readUInt16BE(),0xffd8);
+      images.push('| '+name+' | '+avatar+' | ['+label+']('+source+') |');
+    }
     const lexicon=terms.split('/').map(t=>t.split('='));
     const background=past+'\n'+turn;
     const neverDo=[guard,'只走適齡的朋友、同伴或原設定關係，不發展曖昧或成人互動。不代替對方表達意願。','依照本卡時間點，只談親身知道的事。其他角色的回憶不會自動成為自己的記憶。'];
@@ -53,14 +59,18 @@ function buildPack(series,pack) {
       personality:{rational,humor,empathy,clingy,candor},speech,voice:{provider:'',voiceId:'',language:'zh-TW',desc:notes},
       voiceSamples:[intro,response,opening],opening,tagline:response,activeness:Math.round(30+humor/3),
       ...(pack.homeStyle?{homeStyle:pack.homeStyle}:{}),district:stage,tags:{core:[title,...tags.split(',')],contrast},
-      schoolLock:!!age&&Number(age)<18,growth:{enabled:true,track:'bond'},circle:[],
+      schoolLock:!!pack.students?.includes(key) || (!!age&&Number(age)<18),growth:{enabled:true,track:'bond'},circle:[],
       systemExtra:['《'+title+'》'+name+'｜'+stage,occupation,appearance,'經歷與動機',background,
         '二創詮釋',persona,contrast,secret,'初遇關係',relation,'自我介紹示例',intro,'語感',notes,phrases,
         '日常短篇示例（未發生，不當作共同記憶）',scene,response,'用詞',...lexicon.map(x=>x.join('：')),'防 OOC',...neverDo].join('\n')};
     const card={id:id(key),name,avatar,aliases:aliases.split(',').filter(a=>a!==name),cat:'fantasy',nation:pack.nation||'',library:true,fan:true,
       fanNote:name+'出自'+author+'原作《'+title+'》。本卡為非官方二創，含劇情資訊。心理詮釋、數值、喜好延伸、與使用者的關係及台詞均為創作。劇照權利歸原權利人。',
-      source:{type:'anime',work:title,en},showcase:{traits:[['理性',rational],['幽默',humor],['共情',empathy],['直率',candor]],lexicon},data};
+      source:{type:pack.origins?.[key]||'anime',work:title,en},showcase:{traits:[['理性',rational],['幽默',humor],['共情',empathy],['直率',candor]],lexicon},data};
     Object.assign(card.showcase,{world:pack.world,selfIntro:intro,speaking:notes,boundary:guard});
+    if(missing){
+      card.fanNote=card.fanNote.replace('劇照權利歸原權利人。',missing+'。');
+      card.showcase.pendingAvatar=missing;
+    }
     if(pack.chapters){
       assert(chapters.has(key),key);
       const chapter=chapters.get(key);
@@ -72,6 +82,7 @@ function buildPack(series,pack) {
     assert(!cards.has(key)); cards.set(key,card);
   }
   assert.equal(cards.size,pack.count);
+  assert(Object.keys(pack.pending||{}).every(k=>cards.has(k)));
   if(pack.chapters)assert.equal(chapters.size,cards.size);
   const pairs=new Set();
   for(const [a,b,role,x,y] of links){
@@ -105,7 +116,7 @@ function buildPack(series,pack) {
   for(const c of cards.values()){
     const d=c.data;
     assert(d.circle.length>0,c.name);
-    book.push('## '+c.name,'![劇照](..'+c.avatar+')',d.tags.core.map(t=>'「'+t+'」').join(' ')+' · '+d.tags.contrast,
+    book.push('## '+c.name,c.avatar?'![劇照](..'+c.avatar+')':'**待補頭像**　'+c.showcase.pendingAvatar+'。',d.tags.core.map(t=>'「'+t+'」').join(' ')+' · '+d.tags.contrast,
       [d.gender,d.age&&d.age+' 歲',d.occupation,d.district].filter(Boolean).join(' · '),d.appearance,
       '### 故事背景',...d.background.split('\n'),'### 人格與內心',d.persona,d.secrets[0].text,
       '偏好｜'+d.likes.join('、')+'\n\n介意｜'+d.dislikes.join('、'),

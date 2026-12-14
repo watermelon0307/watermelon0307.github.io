@@ -9,5 +9,19 @@
     "images": "https://shingeki.tv/season1/story/img/{ep}/{ep}_cut_{no}.jpg",
     "sources": {"52_1": "https://shingeki.tv/season3/story/img/season3/episode_52.jpg"},
     "chapters": true
+  },
+  "csm": {
+    "title": "鏈鋸人", "en": "Chainsaw Man", "author": "藤本樹", "count": 10, "world": "weird",
+    "homeStyle": "japanese", "chapters": true,
+    "images": "https://chainsawman.dog/tvseries/episodes/img/{ep}_{number}.jpg",
+    "sources": {"film": "https://chainsawman.dog/newsimages/2025/07/2-1200x501.jpg"},
+    "labels": {"film": "劇場版〈蕾塞篇〉本預告劇照 2"},
+    "pending": {
+      "yoshida": "已查刺客篇預告頁，未核實吉田寬文的單人劇照",
+      "kishibe": "電視版官網有角色立繪，待核對岸邊的動畫截圖",
+      "asa": "本卡依漫畫第二部撰寫，尚未找到可核實的三鷹朝動畫截圖"
+    },
+    "students": ["denji", "yoshida", "asa", "reze"],
+    "origins": {"asa": "manga"}
   }
 }

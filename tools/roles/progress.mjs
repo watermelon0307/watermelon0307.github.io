@@ -9,6 +9,7 @@ const db=JSON.parse(Buffer.from(read('index.app.js').match(/ZdA\s*=\s*"data:appl
 const aliases=new Map([['主播女孩重度依賴|超絕最可愛天使醬','official_kangel']]);
 const rows=read('tools/roles/roster.txt').trim().split('\n');
 const used=new Set(),titles=new Set(),pending=[],done=[],review=[];
+const waiting=[];
 let count=0;
 for(const [i,row] of rows.entries()){
   const [title,names,extra]=row.split('|');
@@ -29,7 +30,10 @@ for(const [i,row] of rows.entries()){
     used.add(card.id);
     if(pack && card.id.startsWith('official_'+pack+'_')){
       assert(card.data?.tags?.core?.includes(title) && card.data.background && card.data.opening && card.data.systemExtra);
-      assert(card.avatar?.startsWith('/avatars/') && fs.existsSync('.'+card.avatar),name);
+      if(card.showcase?.pendingAvatar){
+        assert(!card.avatar);
+        waiting.push('- 《'+title+'》'+name+'　'+card.showcase.pendingAvatar+'。');
+      }else assert(card.avatar?.startsWith('/avatars/') && fs.existsSync('.'+card.avatar),name);
       added.push(name);
     }else previous.push(name===card.name?name:name+'（庫名「'+card.name+'」）');
   }
@@ -43,12 +47,12 @@ for(const [i,row] of rows.entries()){
 }
 assert(Object.values(series).every(p=>titles.has(p.title)));
 const written=Object.values(series).reduce((n,p)=>n+p.count,0);
-const summary=rows.length+' 組作品，共 '+count+' 項。本次新增 '+written+' 項，既有待核對 '+(used.size-written)+' 項，待建 '+(count-used.size)+' 項。';
+const summary=rows.length+' 組作品，共 '+count+' 項。本次新增文字卡 '+written+' 項，其中 '+(written-waiting.length)+' 項已配劇照，'+waiting.length+' 項待補圖。既有待核對 '+(used.size-written)+' 項，待建 '+(count-used.size)+' 項。';
 const table=(name,data)=>['## '+name,'','| 序號 | 作品 | 項數 | 角色與形態 |','|---:|---|---:|---|',...data,''];
 const result=['# 餘溫角色庫進度表','',summary,'',
   '同名角色按作品分開計數。不同時期、化名和形態可共用同一人物的版本。記憶管理局含 FM-001 至 FM-020 和另列的七項。中野、朝日奈兩家依名單補全姓氏。','',
-  '「新增」指工作分支已包含帶頭像、人設和標籤的角色資料。正式站上線情況另計。電影、漫畫及遊戲若查無相應動畫截圖，保留待核對狀態。','',
-  ...table('新增設定集',done),...table('已有角色，待逐一核對',review),...table('待建清單',pending)].join('\n');
+  '「新增」指工作分支已包含角色人設、故事和標籤。正式站上線情況另計。電影、漫畫及遊戲若查無相應動畫截圖，保留待核對狀態。','',
+  ...table('新增設定集',done),...(waiting.length?['## 待補動畫截圖','',...waiting,'']:[]),...table('已有角色，待逐一核對',review),...table('待建清單',pending)].join('\n');
 const out='docs/character-progress.md';
 if(process.argv.includes('--check'))assert(read(out)===result,'角色進度表需更新');
 else fs.writeFileSync(out,result);

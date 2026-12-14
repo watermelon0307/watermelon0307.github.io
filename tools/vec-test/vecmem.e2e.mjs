@@ -131,6 +131,10 @@ async function run(BR) {
         const c=S.byId[id],r=S.raw[id];
         H.openDetail(id);
         contains(r.likes[0],id+' 喜好');
+        if(r.showcase.pendingAvatar){
+          contains(r.showcase.pendingAvatar,id+' 缺圖註記');
+          if(!document.querySelector('.hb-page .hb-dcov .mono') || r.avatar)errors.push(id+' 缺圖顯示');
+        }
         if(world && c.worlds[0]!==world)errors.push(id+' 世界觀');
         if(id.endsWith('aot_reiner')){
           const portrait=document.querySelector('.hb-page img.fg[src$="/avatars/aot-reiner.jpg"]');
@@ -161,10 +165,11 @@ async function run(BR) {
     if(spec.chapters)await hf.evaluate(()=>{document.querySelector('[data-v="chapter"]').closest('.hb-blk').scrollIntoView();});
     await shot(p,'roles-'+key);
     for(const c of group){
-      const imageOK=await p.evaluate(async src=>{ const img=new Image(); img.src=src; await img.decode(); return img.naturalWidth>0; },c.avatar);
+      const missing=spec.pending?.[c.id.slice(('official_'+key+'_').length)];
+      const imageOK=missing ? !c.avatar && c.showcase?.pendingAvatar===missing : await p.evaluate(async src=>{ const img=new Image(); img.src=src; await img.decode(); return img.naturalWidth>0; },c.avatar);
       const added=await api(p,'/api/officials/'+c.id+'/add',{body:{}});
       const d=added.body.character?.data;
-      ok(imageOK&&c.library&&c.fan&&c.tags.core.length>=4&&c.circle.length>0&&d?.opening===c.opening&&d?.systemExtra?.includes('防 OOC')&&(!c.age||+c.age>=18||d.schoolLock),c.name+' 頭像、標籤、關係、加入及設定',added.status);
+      ok(imageOK&&c.library&&c.fan&&c.tags.core.length>=4&&c.circle.length>0&&d?.opening===c.opening&&d?.systemExtra?.includes('防 OOC')&&(!c.age||+c.age>=18||d.schoolLock),c.name+(missing?' 缺圖標記':' 頭像')+'、標籤、關係、加入及設定',added.status);
     }
     ok(!errs.length,'無頁面錯誤',errs);
     await ctx.close();return;
